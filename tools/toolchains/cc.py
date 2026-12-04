@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Compile one C/C++ source with a psp-gcc on the compile host and bring back its .s and .o.
 
-The two compilers (psp-gcc 1.3.1 and 1.7.1) are 32-bit Intel Linux programs, so they run on a
-Linux host reached over SSH. The host and key come from the environment, never from tracked
-files:
+The two compilers (psp-gcc 1.3.1 and 1.7.1) are 32-bit Intel Linux programs. On a Linux machine
+with an i386 libc.so.6 they run locally, under build/rrpsp/ (the same layout as the host's
+~/rrpsp/), when RRPSP_CC_HOST is not set. Elsewhere they run on a Linux host reached over SSH.
+The host and key come from the environment, never from tracked files:
 
     RRPSP_CC_HOST   user@host of the compile host
     RRPSP_CC_KEY    path to the SSH private key for it
@@ -44,6 +45,9 @@ import time
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BUILD = os.path.join(REPO, 'build')
 REMOTE_ROOT = 'rrpsp'  # relative to the remote home directory
+# Local mode: no compile host given, and this machine runs the i386 Linux compilers itself.
+LOCAL = not os.environ.get('RRPSP_CC_HOST') and sys.platform.startswith('linux')
+ROOT_EXPR = shlex.quote(os.path.join(BUILD, 'rrpsp')) if LOCAL else '~/' + REMOTE_ROOT
 
 # Each compiler: its tarball (verified by sha256), the driver inside the unpacked tree, and
 # extra -B prefixes. The 1.7.1 tarball ships its driver only as psp/bin/gcc, which cannot find
@@ -104,6 +108,9 @@ def ssh_base():
 
 
 def ssh(cmd, data=None, timeout=120):
+    if LOCAL:
+        p = subprocess.run(['sh', '-c', cmd], input=data, capture_output=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
     p = subprocess.run(ssh_base() + [cmd], input=data, capture_output=True, timeout=timeout)
     return p.returncode, p.stdout, p.stderr
 
@@ -119,8 +126,9 @@ def references_dir():
 
 def setup():
     refs = references_dir()
-    host, key = host_and_key()
-    rc, _, err = ssh('mkdir -p ~/%s/dist ~/%s/work' % (REMOTE_ROOT, REMOTE_ROOT))
+    if not LOCAL:
+        host, key = host_and_key()
+    rc, _, err = ssh('mkdir -p %s/dist %s/work' % (ROOT_EXPR, ROOT_EXPR))
     if rc:
         die(err.decode())
     for ver, c in COMPILERS.items():
@@ -130,11 +138,14 @@ def setup():
         h = hashlib.sha256(open(local, 'rb').read()).hexdigest()
         if h != c['sha256']:
             die('%s: sha256 %s, expected %s' % (local, h, c['sha256']))
+        if LOCAL:
+            shutil.copyfile(local, os.path.join(BUILD, 'rrpsp', 'dist', c['tarball']))
+            continue
         e = ' '.join(shlex.quote(x) for x in ssh_base()[:-1])
         subprocess.run(['rsync', '-a', '-e', e, local, '%s:%s/dist/' % (host, REMOTE_ROOT)],
                        check=True, timeout=300)
     script = r'''set -e
-cd ~/%(root)s
+cd %(root)s
 %(checks)s
 for v in 1.3.1 1.7.1; do rm -rf tc/$v; mkdir -p tc/$v; tar -xzf dist/psp-gcc-$v.tar.gz -C tc/$v; done
 mkdir -p tc/1.7.1/bin && cp tc/1.7.1/psp/bin/gcc tc/1.7.1/bin/psp-gcc
@@ -152,12 +163,16 @@ for v in 1.3.1 1.7.1; do
   echo "$v driver:  $(tc/$v/bin/psp-gcc --version 2>/dev/null | head -1)"
 done
 echo "as:         $(tc/1.3.1/psp/bin/as --version | head -1)"
-''' % {'root': REMOTE_ROOT,
+''' % {'root': ROOT_EXPR,
        'checks': '\n'.join('echo "%s  dist/%s" | sha256sum -c -' % (c['sha256'], c['tarball'])
                            for c in COMPILERS.values() if 'base' not in c)}
-    e = ' '.join(shlex.quote(x) for x in ssh_base()[:-1])
-    subprocess.run(['rsync', '-a', '-e', e, os.path.join(os.path.dirname(__file__), 'nocmov.py'),
-                    '%s:%s/dist/' % (host, REMOTE_ROOT)], check=True, timeout=60)
+    if LOCAL:
+        shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nocmov.py'),
+                        os.path.join(BUILD, 'rrpsp', 'dist', 'nocmov.py'))
+    else:
+        e = ' '.join(shlex.quote(x) for x in ssh_base()[:-1])
+        subprocess.run(['rsync', '-a', '-e', e, os.path.join(os.path.dirname(__file__), 'nocmov.py'),
+                        '%s:%s/dist/' % (host, REMOTE_ROOT)], check=True, timeout=60)
     rc, out, err = ssh(script, timeout=300)
     sys.stdout.write(out.decode())
     if rc:
@@ -245,7 +260,7 @@ def compile_file(src, ver=None, flags=(), use_defaults=True, use_cache=True, ver
     q = shlex.quote
     bflags = ' '.join('-B"$R"/%s' % q(p) for p in c['prefixes'])
     fl = ' '.join(q(x) for x in all_flags)
-    script = r'''R=~/%(root)s
+    script = r'''R=%(root)s
 J=$(mktemp -d "$R"/work/job.XXXXXX) || exit 3
 cd "$J" && tar -xf - || exit 3
 mkdir out
@@ -253,7 +268,7 @@ mkdir out
   "$R"/%(drv)s %(B)s %(fl)s -c out/out.s -o out/out.o; echo $? > out/rc; } > out/log 2>&1
 tar -cf - -C out .
 cd / && rm -rf "$J"
-''' % {'root': REMOTE_ROOT, 'drv': c['driver'], 'B': bflags, 'fl': fl, 'src': q(src_rel)}
+''' % {'root': ROOT_EXPR, 'drv': c['driver'], 'B': bflags, 'fl': fl, 'src': q(src_rel)}
     if verbose:
         sys.stderr.write(script)
     rc, out, err = ssh(script, data=buf.getvalue())
@@ -285,6 +300,8 @@ cd / && rm -rf "$J"
 
 
 def close():
+    if LOCAL:
+        return
     host, _ = host_and_key()
     subprocess.run(ssh_base()[:-1] + ['-O', 'exit', host], capture_output=True, timeout=30)
 

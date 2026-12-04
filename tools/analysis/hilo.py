@@ -35,14 +35,24 @@ CLOBBER_CALLS = True
 LUI_OVERWRITES = True
 
 
+_CANON = {}
+
+
+def _canon(p, a, his):
+    """One representative lui address per value (immediate, address base segment): two luis
+    that load the same high half against the same segment give the same register value, so
+    paths through either agree at a meet."""
+    return _CANON.setdefault((p.word(a) & 0xffff, his[a].addrbase), a)
+
+
 def _step(p, a, st, his):
-    """Apply the instruction at a to state st (reg -> lui addr), in place."""
+    """Apply the instruction at a to state st (reg -> representative lui addr), in place."""
     i = decode(p.word(a), a)
     if a in his and i.name == 'lui':
         if LUI_OVERWRITES:
-            st[i.rt] = a
+            st[i.rt] = _canon(p, a, his)
         else:
-            st.setdefault(i.rt, a)
+            st.setdefault(i.rt, _canon(p, a, his))
         return i
     for r in i.writes:
         st.pop(r, None)

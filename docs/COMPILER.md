@@ -182,7 +182,10 @@ identical under 1.3.1-nocmov and 1.7.1-nocmov.
 
 ## Tooling and timing
 
-- The compilers run on the compile host. `RRPSP_CC_HOST` (user@host) and `RRPSP_CC_KEY` (key
+- On a Linux machine with an i386 `libc.so.6`, the compilers run locally under `build/rrpsp/`
+  when `RRPSP_CC_HOST` is not set (same layout and job script as the host; `cc.py --setup`
+  gives the same cc1/cc1plus hashes as the table above).
+- Otherwise they run on the compile host. `RRPSP_CC_HOST` (user@host) and `RRPSP_CC_KEY` (key
   path) must be set; nothing about the host is in tracked files. Everything there lives under
   `~/rrpsp/`. Run `python3 tools/toolchains/cc.py --setup` once: it checks both tarballs by
   sha256 (1.3.1 `788b6d2c…ea2e2e`, 1.7.1 `55d4267b…2f3484`), unpacks them, and builds the

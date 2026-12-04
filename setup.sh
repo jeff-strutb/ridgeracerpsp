@@ -10,7 +10,7 @@
 # Output goes to $RR_ORIG if set, else <repo>/orig.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-default_iso=/Users/jeffreywilbur/projects/strutb/ridgeracerpsp/references
+default_iso=$here/references
 
 iso_us='Ridge Racer (USA) (En,Fr,De,Es,It).iso'
 iso_eu='Ridge Racer (Europe, Australia) (En,Fr,De,Es,It).iso'
@@ -23,14 +23,12 @@ extract() {   # extract ISO_DIR OUT_DIR
         if [ ! -f "$iso_dir/$iso" ]; then
             echo "setup: missing ISO $iso_dir/$iso" >&2; return 1
         fi
-        tmp=$(mktemp -d)
-        bsdtar -xf "$iso_dir/$iso" -C "$tmp" \
-            PSP_GAME/SYSDIR/BOOT.BIN PSP_GAME/SYSDIR/EBOOT.BIN
         mkdir -p "$out/$region"
-        mv "$tmp/PSP_GAME/SYSDIR/BOOT.BIN" "$tmp/PSP_GAME/SYSDIR/EBOOT.BIN" \
-            "$out/$region/"
+        for f in BOOT.BIN EBOOT.BIN; do
+            python3 -I "$here/tools/common/isoget.py" "$iso_dir/$iso" \
+                "PSP_GAME/SYSDIR/$f" "$out/$region/$f"
+        done
         chmod 644 "$out/$region/BOOT.BIN" "$out/$region/EBOOT.BIN"
-        rm -rf "$tmp"
     done
     RR_ORIG="$out" python3 "$here/tools/refcheck.py"
 }
