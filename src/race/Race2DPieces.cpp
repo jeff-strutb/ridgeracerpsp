@@ -698,7 +698,14 @@ int C2DCourseMapNormal::Draw()
    ra at 28) and s in s1, so the kind-2 branch reads lw 32044(s2). Ours holds the %hi in s1
    only up to the second f_101f7c and re-forms it with lui in the kind-2 branch, saving one
    register fewer. Which pass ends the %hi pseudo's life early (CSE path following past the
-   f_0f6438 test vs gcse) is not yet determined. */
+   f_0f6438 test vs gcse) is not yet determined.
+   Determined (w82, -da 09.cse/11.gcse): cse1's path stops at the `blink` join (label with two
+   uses), so the `cars < 2` block forms its own %hi (reg 216), which cse then carries into the
+   kind-2 block. GCSE's PRE finds that %hi redundant (reaching reg 261, set from the entry
+   %hi), but CPROP pass 2 turns the copy `216 = 261` back into `216 = %hi` (261 is a known
+   constant), so the kind-2 block keeps a %hi of its own and reload re-forms it. Retail's
+   kind-2 block uses the entry %hi, so no %hi was formed after the join there; retail's code
+   has the same join, and the source behind the difference is not found. */
 int C2DCourseMapNormal::StepPiece()
 {
     float mx, my;
