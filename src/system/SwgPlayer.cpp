@@ -5281,8 +5281,9 @@ void f_05bf40(char **out, char **src, unsigned pos, unsigned n) {
     G2 g; G2 g0;
     if (pos > *(unsigned *)(*src - 12)) f_131378(D_1a3084);
     char *d = *src;
+    unsigned c = n;
     unsigned rest = *(unsigned *)(d - 12) - pos;
-    unsigned c = n; if (!(n < rest)) c = rest;
+    if (!(n < rest)) c = rest;
     char *b = d + pos;
     *out = f_061cc8(b, b + c, &g, 0);
 }
@@ -6424,27 +6425,6 @@ struct T44 {
     int w[10];
 };
 
-/* @draft 0x061ee0 us f_061ee0
-   WHAT IT DOES: assignment copy of a range of 44-byte records from [first, last) to res, returning the end of res. */
-T44 *f_061ee0(T44 *first, T44 *last, T44 *res)
-{
-    for (; first != last; ++first, ++res) {
-        if (res) {
-            res->w[0] = first->w[0];
-            res->w[1] = first->w[1];
-            res->w[2] = first->w[2];
-            res->w[3] = first->w[3];
-            res->w[4] = first->w[4];
-            res->w[5] = first->w[5];
-            res->w[6] = first->w[6];
-            res->w[7] = first->w[7];
-            res->w[8] = first->w[8];
-            res->w[9] = first->w[9];
-            res->vt = D_1a4868;
-        }
-    }
-    return res;
-}
 
 struct T56 {
     int w[14];
@@ -15651,11 +15631,25 @@ struct JI { int a, b, c; };
 struct JL { JI *b, *e; };
 struct V56 { int al; Nd9 *b, *e, *c; };
 
-void *f_061ee0(void *, void *, void *, int);
 void SwgHeapFree(void *);
+struct It44 {
+    E44 *p;
+    E44 &operator*() const { return *p; }
+    It44 &operator++() { ++p; return *this; }
+    bool operator!=(const It44 &o) const { return p != o.p; }
+};
+static inline It44 mkIt44(E44 *p) { It44 i; i.p = p; return i; }
 static inline void kill44(E44 *f, E44 *l) {
     for (; f != l; ++f) (*(void (**)(void *))*(void **)f)(f);
 }
+/* @draft 0x061ee0 us f_061ee0
+   Remaining difference (41 of 42 words, 152 vs 168 bytes): moved into the E44 namespace so the record is constructed by the shared copy constructor; retail keeps the by-value class iterator in a stack slot (sw at entry, lw/sw around the increment) and reads the record fields in the order sub8, +40, +4..+16, sub4, +28..+36 with the vtable stored last; here the iterator is promoted to a register (no call in the loop to force the slot, unlike f_0659fc) and the field order is the constructor's own.
+   WHAT IT DOES: uninitialized copy of 44-byte polymorphic records through a class iterator: copy-constructs each record of [first, last) in place at res (skipping a null slot) and returns the end of res; the fourth argument is the library's empty type tag. */
+extern "C" E44 *f_061ee0(It44 first, It44 last, E44 *res, int tag) {
+    for (; first != last; ++first, ++res) new (res) E44(*first);
+    return res;
+}
+
 /* @draft 0x05c2b0 us f_05c2b0
    WHAT IT DOES: vector insert helper (_M_insert_aux) for a vector of 44-byte polymorphic elements: with spare capacity it copy-constructs the last element one slot up, shifts [pos, end-1) up by one and assigns a copy of the value to pos; otherwise it allocates twice the size (1 when empty), copies [begin,pos), the value and [pos,end) into it (destroying and freeing the new block and rethrowing on an exception), destroys and frees the old block and stores the new begin, end and capacity. */
 void f_05c2b0(V44 *vv, E44 *pos, const E44 *x) {
@@ -15677,10 +15671,10 @@ void f_05c2b0(V44 *vv, E44 *pos, const E44 *x) {
   E44 *ns = (E44 *)SwgHeapAlloc(len * 44);
   E44 *nf = ns;
   try {
-    nf = (E44 *)f_061ee0(v->b, pos, nf, 0);
+    nf = f_061ee0(mkIt44(v->b), mkIt44(pos), nf, 0);
     new (nf) E44(*x);
     ++nf;
-    nf = (E44 *)f_061ee0(pos, v->e, nf, 0);
+    nf = f_061ee0(mkIt44(pos), mkIt44(v->e), nf, 0);
   } catch (...) {
     kill44(ns, nf);
     if (ns) SwgHeapFree(ns);
