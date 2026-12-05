@@ -16,53 +16,53 @@ public:
 }
 
 extern "C" {
-void f_0023d4(const char *name);
-void f_002380(int a, int b);
-void f_002410(void);
-int f_002574(void);
-void f_002304(void);
-void f_002550(int i, int *kind, int *id);
-int f_002184(const char *name, int idx);
-void f_001ff4(int);
-void f_001c1c(void *);
-void f_001c24(void *);
-void f_001e2c(void *);
-void f_00204c(void);
-const char *f_01c26c(const char *name);
-void f_036f84(void);
-void f_03702c(void);
-void f_036cb8(void);
-void f_036dec(void);
-void f_037108(void);
-void f_037448(void);
-void f_03749c(void);
-void f_0374f0(void);
-void f_031e8c(void);
-void f_037568(void);
-void f_040c90(void);
-void f_01cd54(void *);
-void f_01cdf4(void *);
-void f_01ca80(void *);
-void f_01cec4(void *);
-int f_01d174(void *);
-void f_01d994(void *);
-void f_094344(void *);
-void f_09437c(void *);
-int f_094398(void *);
-void f_094360(void *);
-void f_0970e4(void *);
-void f_097100(void *);
-int f_09711c(void *);
-void f_097124(void *);
-void f_092398(void *);
-void f_092488(void *);
-void f_0924a4(void *);
-void f_018b10(void *);
-void f_099710(void);
-void f_021bbc(void);
-void f_021720(void);
-void f_0221e8(int);
-void f_021750(void);
+void WantPackage(const char *name);
+void WantFile(int a, int b);
+void BuildWantedList(void);
+int WantedBufferSize(void);
+void ClearWanted(void);
+void GetWantedEntry(int i, int *kind, int *id);
+int FindFileInPackage(const char *name, int idx);
+void OpenArchive(int);
+void CLoadJob5Begin(void *);
+void CLoadJob4Step(void *);
+void CLoadJob3End(void *);
+void CloseArchive(void);
+const char *AddLanguageSuffix(const char *name);
+void RequestRivalCarScenes(void);
+void RequestRivalCarScenesTwice(void);
+void RequestPlayerCarFreeScenes(void);
+void RequestPlayerCarScenes(void);
+void LoadCarTextures(void);
+void ShowFreeScene(void);
+void ShowScene(void);
+void LoadFreeTextures(void);
+void LoadEffectTextures(void);
+void LoadCourse(void);
+void LoadPacePackage(void);
+void RaceSoundRequestFreeScenes(void *);
+void RaceSoundRequestScenes(void *);
+void RaceSoundPlanEngineSamples(void *);
+void RaceSoundLoadBanks(void *);
+int RaceSoundIsReady(void *);
+void RaceSoundEnd(void *);
+void RadioInterfaceRequestBanks(void *);
+void RadioInterfaceTransferBanks(void *);
+int RadioInterfaceAreBanksReady(void *);
+void RadioInterfaceFreeBanks(void *);
+void CEnvBankRequestFreeScene(void *) __asm__("_ZN8CEnvBank16RequestFreeSceneEv");
+void CEnvBankLoad(void *) __asm__("_ZN8CEnvBank4LoadEv");
+int CEnvBankIsReady(void *) __asm__("_ZN8CEnvBank7IsReadyEv");
+void CEnvBankUnload(void *) __asm__("_ZN8CEnvBank6UnloadEv");
+void CDjSoundReleaseLanguageData(void *) __asm__("_ZN8CDjSound19ReleaseLanguageDataEv");
+void CDjSoundLoad(void *) __asm__("_ZN8CDjSound4LoadEv");
+void CDjSoundFree(void *) __asm__("_ZN8CDjSound4FreeEv");
+void ScreenManagerRefreshMainMenu(void *);
+void StackHeapCheck(void);
+void FlipFrame(void);
+void BeginCallList(void);
+void ClearScreen(int);
+void EndCallList(void);
 }
 
 /* A value pair kept per game parameter; only the first word is ever set when clearing. */
@@ -78,11 +78,11 @@ struct Elem280 {
     int idx;
     char m4[276];
     Elem280() { idx = -1; }
-    ~Elem280() { f_0026cc(); }
-    void f_0026cc();
-    void f_00260c(int id, struct Elem24 *t, int a, int b);
-    void f_002734(unsigned char flag);
-    int f_002acc(const char *name);
+    ~Elem280() { Release(); }
+    void Release();
+    void Allocate(int id, struct Elem24 *t, int a, int b);
+    void Load(unsigned char flag);
+    int FindFile(const char *name);
 };
 
 /* A sub-player (28 bytes): idx names its entry in the second table, -1 when unused. */
@@ -90,11 +90,11 @@ struct Elem28 {
     int idx;
     char m4[24];
     Elem28() { idx = -1; }
-    ~Elem28() { f_002be8(); }
-    void f_002be8();
-    void f_002b34(int kind, int id, struct Elem24 *t);
-    void f_002c50(unsigned char flag);
-    int f_002e5c();
+    ~Elem28() { Release(); }
+    void Release();
+    void Allocate(int kind, int id, struct Elem24 *t);
+    void Load(unsigned char flag);
+    int Data();
 };
 
 /* A timer (24 bytes). */
@@ -104,11 +104,11 @@ struct Elem24 {
     char m8[16];
     Elem24() { m4 = 0; }
     ~Elem24() {}
-    void f_0995e0(int length, int start);
-    void f_099640();
-    Param f_0996b0(int);
-    int f_099684(int t, int b);
-    void f_0996dc(Param p);
+    void Init(int length, int start);
+    void Free();
+    Param Mark(int);
+    int Alloc(int t, int b);
+    void Release(Param p);
 };
 
 /* A group of players started together: the timer it runs on, and the player index ranges. */
@@ -132,49 +132,49 @@ struct SubEntry {
     char m4[20];
 };
 
-extern SceneEntry D_1b8c04[];
-extern SubEntry D_1c0614[];
+extern SceneEntry g_packageTable[];
+extern SubEntry g_fileTable[];
 
 class CSequence;
 typedef void (CSequence::*Handler)();
 
 class CSequence {
 public:
-    unsigned char m0;
+    unsigned char noWait;
     int m4;
-    int m8;
+    int nextSequence;
     int m12;
     int m16;
     unsigned char m20;
-    Param m24[15];
-    int m144;
+    Param rivals[15];
+    int currentSequence;
     int m148;
     int m152;
-    Param m156[15];
-    Param m276;
-    int m284;
+    Param playerCars[15];
+    Param course;
+    int demoNumber;
     char m288[44];
-    int m332;
-    int m336;
-    unsigned char m340;
-    int m344;
-    Elem280 *m348[80];
-    Elem280 m668[80];
-    Elem28 m23068[40];
-    Elem24 m24188[16];
-    Slot m24572[14];
-    Handler m25020;
-    Handler m25028;
+    int heapMargin;
+    int menuHeapMark;
+    unsigned char resetRequested;
+    int numActive;
+    Elem280 *active[80];
+    Elem280 scenePlayers[80];
+    Elem28 subPlayers[40];
+    Elem24 heaps[16];
+    Slot slots[14];
+    Handler stepHandler;
+    Handler leaveHandler;
 
-    CSequence() : m20(0), m344(0)
+    CSequence() : m20(0), numActive(0)
     {
-        m25020 = 0;
-        m25028 = 0;
+        stepHandler = 0;
+        leaveHandler = 0;
         ResetSequence();
     }
-    int f_0031b8();
-    Param f_0031dc(int i);
-    void f_003150(int i, Param p);
+    int GetSequenceNumber();
+    Param GetRival(int i);
+    void SetRival(int i, Param p);
 
     void EnterMenuSequence();
     void LeaveMenuSequence();
@@ -193,7 +193,7 @@ public:
     void LeaveAltMenuSequence();
     void EnterSequence3();
     void LeaveSequence3();
-    void f_004198();
+    void EnterSingleRace();
     void RememberSingleRaceParams();
     void LeaveSingleRace();
     void EnterTimeAttack();
@@ -252,7 +252,7 @@ struct Loader {
         int tail;
         bool Empty() { return tail == head; }
     } queue;
-    unsigned char m12348;
+    unsigned char busy;
 };
 
 struct Queue2 {
@@ -262,28 +262,28 @@ struct Queue2 {
     bool Empty() { return tail == head; }
 };
 
-extern Loader D_1da468;
-extern Queue2 D_1d9c5c;
-extern char D_23be80[];
-extern char D_242c90[];
-extern char D_242c4c[];
-extern void *D_242dec;
-extern char D_2301b0[];
-extern char D_240740[];
-extern char D_240768[];
-extern char D_2407d0[];
-extern unsigned char D_24063c[];
-extern const int D_1a2120;
+extern Loader g_loadJob;
+extern Queue2 g_startupFlags;
+extern char g_raceSound[];
+extern char g_radioInterface[];
+extern char g_menuDj[];
+extern void *g_envBank;
+extern char g_screenManager[];
+extern char g_carDataBase[];
+extern char g_carBlockName[];
+extern char g_sequenceDataBase[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSizeByte;
 
-CSequence D_1dd6b0;
-char D_1e387c[64];
-char D_1e38bc[32];
-int D_1e38dc;
-int D_1e38e0;
-int D_1e38e4;
-int D_1e38e8;
-int D_1e38ec;
-int D_1e38f0;
+CSequence g_sequence;
+char g_courseSceneName[64];
+char g_demoSceneName[32];
+int g_openingEffectsSize;
+int g_openingNextStageSize;
+int g_openingRaceStartSize;
+int g_openingShowSceneSize;
+int g_openingCarScenesSize;
+int g_openingPauseMenuSize;
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
@@ -293,36 +293,36 @@ int D_1e38f0;
    console's language. */
 void ShowSequenceMenuScene()
 {
-    switch (D_1dd6b0.f_0031b8()) {
+    switch (g_sequence.GetSequenceNumber()) {
     case 17:
-        D_1dd6b0.RequestScene(f_01c26c("TestMainMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("TestMainMenu"));
         break;
     case 9:
-        D_1dd6b0.RequestScene(f_01c26c("Loading"));
+        g_sequence.RequestScene(AddLanguageSuffix("Loading"));
         break;
     case 10:
-        D_1dd6b0.RequestScene(f_01c26c("StartMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("StartMenu"));
         break;
     case 12:
-        D_1dd6b0.RequestScene(f_01c26c("MainMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("MainMenu"));
         break;
     case 13:
-        D_1dd6b0.RequestScene(f_01c26c("ResultMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("ResultMenu"));
         break;
     case 14:
-        D_1dd6b0.RequestScene(f_01c26c("PauseMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("PauseMenu"));
         break;
     case 15:
-        D_1dd6b0.RequestScene(f_01c26c("WirelessResultMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("WirelessResultMenu"));
         break;
     case 16:
-        D_1dd6b0.RequestScene(f_01c26c("WirelessPauseMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("WirelessPauseMenu"));
         break;
     case 18:
-        D_1dd6b0.RequestScene(f_01c26c("TestResultMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("TestResultMenu"));
         break;
     case 19:
-        D_1dd6b0.RequestScene(f_01c26c("TestPauseMenu"));
+        g_sequence.RequestScene(AddLanguageSuffix("TestPauseMenu"));
         break;
     }
 }
@@ -331,8 +331,8 @@ void ShowSequenceMenuScene()
    WHAT IT DOES: In the test sequences (20 to 24), shows the scene shared by all test modes. */
 void ShowTestCommonScene()
 {
-    if ((unsigned)(D_1dd6b0.f_0031b8() - 20) < 5)
-        D_1dd6b0.RequestScene("TestCommon");
+    if ((unsigned)(g_sequence.GetSequenceNumber() - 20) < 5)
+        g_sequence.RequestScene("TestCommon");
 }
 
 /* @implements 0x00335c us ShowTestModeScene
@@ -340,76 +340,76 @@ void ShowTestCommonScene()
    menu, ridge, single race or time attack. */
 void ShowTestModeScene()
 {
-    switch (D_1dd6b0.f_0031b8()) {
+    switch (g_sequence.GetSequenceNumber()) {
     case 20:
-        D_1dd6b0.RequestScene("TestTitle");
+        g_sequence.RequestScene("TestTitle");
         break;
     case 21:
-        D_1dd6b0.RequestScene("TestMainMenu2");
+        g_sequence.RequestScene("TestMainMenu2");
         break;
     case 22:
-        D_1dd6b0.RequestScene("TestRidge");
+        g_sequence.RequestScene("TestRidge");
         break;
     case 23:
-        D_1dd6b0.RequestScene("TestSingle");
+        g_sequence.RequestScene("TestSingle");
         break;
     case 24:
-        D_1dd6b0.RequestScene("TestTA");
+        g_sequence.RequestScene("TestTA");
         break;
     }
 }
 
-/* @draft 0x003404 us f_003404
+/* @draft 0x003404 us _Z24RequestCarAndSoundScenesv
    WHAT IT DOES: Prepares the race scenes for the chosen car: looks up the car's course block
    and shows "Course<block>", copies the car's class record, and shows the engine sound scene
    for a plane-type car or for a truck-type car.
-   Remaining difference: scheduling only; retail loads the address of D_240768 into s0
+   Remaining difference: scheduling only; retail loads the address of g_carBlockName into s0
    before the first call (in its delay slot), this build after it, shifting the prologue.
    2026-11-16 (sched2 dump): no EH region here, so sched2 hoists the saved-register address
    sets across calls; lui s0 (insn 30) waits on the s0 save (anti dependence), which issues
    last, and then the call wins the tie; retail issues lui s0 first. A scheduling order, not
    the source's statement order. */
-void f_003404()
+void RequestCarAndSoundScenes()
 {
-    char *block = ((DB::CDataBase *)D_240740)->Field("CarGetBlock", (const char *)D_1dd6b0.f_0031dc(0).a, -1);
-    strcpy(D_240768, block);
-    sprintf(D_1e387c, "Course%s", D_240768);
-    D_1dd6b0.RequestScene(D_1e387c);
-    void *cls = ((DB::CDataBase *)D_240740)->Get("Class", (const char *)D_1dd6b0.f_0031dc(0).a, 0, 0);
-    memcpy(D_24063c, cls, D_1a2120);
-    if (D_24063c[0] == 7)
-        D_1dd6b0.RequestScene("SoundCarGetPlane");
+    char *block = ((DB::CDataBase *)g_carDataBase)->Field("CarGetBlock", (const char *)g_sequence.GetRival(0).a, -1);
+    strcpy(g_carBlockName, block);
+    sprintf(g_courseSceneName, "Course%s", g_carBlockName);
+    g_sequence.RequestScene(g_courseSceneName);
+    void *cls = ((DB::CDataBase *)g_carDataBase)->Get("Class", (const char *)g_sequence.GetRival(0).a, 0, 0);
+    memcpy(g_cellValue, cls, s_cellSizeByte);
+    if (g_cellValue[0] == 7)
+        g_sequence.RequestScene("SoundCarGetPlane");
     else
-        D_1dd6b0.RequestScene("SoundCarGetTruck");
+        g_sequence.RequestScene("SoundCarGetTruck");
 }
 
-/* @implements 0x00352c us f_00352c
+/* @implements 0x00352c us _Z18LoadRivalCarScenesv
    WHAT IT DOES: Starts the two effect sets used by the race result screen. */
-void f_00352c()
+void LoadRivalCarScenes()
 {
-    f_036f84();
-    f_03702c();
+    RequestRivalCarScenes();
+    RequestRivalCarScenesTwice();
 }
 
-/* @implements 0x003550 us f_003550
+/* @implements 0x003550 us _Z22ReleasePlayerCarScenesv
    WHAT IT DOES: Starts one effect set. */
-void f_003550()
+void ReleasePlayerCarScenes()
 {
-    f_036cb8();
+    RequestPlayerCarFreeScenes();
 }
 
-/* @implements 0x00356c us f_00356c
+/* @implements 0x00356c us _Z19LoadPlayerCarScenesv
    WHAT IT DOES: Starts one effect set. */
-void f_00356c()
+void LoadPlayerCarScenes()
 {
-    f_036dec();
+    RequestPlayerCarScenes();
 }
 
-/* @implements 0x003588 us f_003588
+/* @implements 0x003588 us _Z21LoadPlayerCarTexturesv
    WHAT IT DOES: Starts one effect set. */
-void f_003588()
+void LoadPlayerCarTextures()
 {
-    f_037108();
+    LoadCarTextures();
 }
 
 /* @implements 0x0035a4 us f_0035a4
@@ -422,46 +422,46 @@ void f_0035a4()
    WHAT IT DOES: Starts the race: the race world, the race controller and the race object. */
 void StartRaceObjects()
 {
-    f_01cd54(D_23be80);
-    f_094344(D_242c90);
-    f_0970e4(D_242dec);
+    RaceSoundRequestFreeScenes(g_raceSound);
+    RadioInterfaceRequestBanks(g_radioInterface);
+    CEnvBankRequestFreeScene(g_envBank);
 }
 
 /* @implements 0x0035e4 us RequestNextRaceStage
    WHAT IT DOES: Tells the race world to prepare its next stage. */
 void RequestNextRaceStage()
 {
-    f_01cdf4(D_23be80);
+    RaceSoundRequestScenes(g_raceSound);
 }
 
 /* @implements 0x003604 us FreeCommonEffects
    WHAT IT DOES: Frees the common effects and shows the scene that releases them. */
 void FreeCommonEffects()
 {
-    f_037448();
-    D_1dd6b0.RequestScene("EffectCommon_Free");
+    ShowFreeScene();
+    g_sequence.RequestScene("EffectCommon_Free");
 }
 
-/* @implements 0x003634 us f_003634
+/* @implements 0x003634 us _Z14StartShowScenev
    WHAT IT DOES: Starts one effect set. */
-void f_003634()
+void StartShowScene()
 {
-    f_03749c();
+    ShowScene();
 }
 
-/* @implements 0x003650 us f_003650
+/* @implements 0x003650 us _Z16LoadRaceTexturesv
    WHAT IT DOES: Starts one effect set and its companion. */
-void f_003650()
+void LoadRaceTextures()
 {
-    f_0374f0();
-    f_031e8c();
+    LoadFreeTextures();
+    LoadEffectTextures();
 }
 
-/* @implements 0x003674 us f_003674
+/* @implements 0x003674 us _Z15StartLoadCoursev
    WHAT IT DOES: Starts one effect set. */
-void f_003674()
+void StartLoadCourse()
 {
-    f_037568();
+    LoadCourse();
 }
 
 /* @implements 0x003690 us f_003690
@@ -478,48 +478,48 @@ void f_003698()
 
 static inline bool IsWireless()
 {
-    return D_24063c[0] == 3;
+    return g_cellValue[0] == 3;
 }
 
-/* @draft 0x0036a0 us f_0036a0
+/* @draft 0x0036a0 us _Z13ShowPauseMenuv
    WHAT IT DOES: Copies the record for the current sequence number and shows the pause menu,
    the wireless pause menu when the record says the race is wireless.
-   Remaining difference: retail keeps &D_1dd6b0.m276 in s1 across the calls and forms
-   &D_1dd6b0 as s1-276 for the last call; this build keeps &D_1dd6b0 in s1 (prologue order
-   and the final addiu differ). Tried 2026-11-16: a Param *pm = &D_1dd6b0.m276 local with the
-   call on D_1dd6b0 itself folds every address to constants (no saved register, 36 words). */
-void f_0036a0()
+   Remaining difference: retail keeps &g_sequence.course in s1 across the calls and forms
+   &g_sequence as s1-276 for the last call; this build keeps &g_sequence in s1 (prologue order
+   and the final addiu differ). Tried 2026-11-16: a Param *pm = &g_sequence.course local with the
+   call on g_sequence itself folds every address to constants (no saved register, 36 words). */
+void ShowPauseMenu()
 {
-    CSequence *seq = &D_1dd6b0;
-    Param p = seq->m276;
-    void *rec = ((DB::CDataBase *)D_2407d0)->Get("SequenceNumber", (const char *)p.a, 0, 0);
-    memcpy(D_24063c, rec, D_1a2120);
+    CSequence *seq = &g_sequence;
+    Param p = seq->course;
+    void *rec = ((DB::CDataBase *)g_sequenceDataBase)->Get("SequenceNumber", (const char *)p.a, 0, 0);
+    memcpy(g_cellValue, rec, s_cellSizeByte);
     const char *name;
     if (IsWireless())
         name = "WirelessPauseMenu";
     else
         name = "PauseMenu";
-    seq->RequestScene(f_01c26c(name));
+    seq->RequestScene(AddLanguageSuffix(name));
 }
 
 /* @implements 0x003744 us StartTitleScene
    WHAT IT DOES: Starts the title screen's scene. */
 void StartTitleScene()
 {
-    f_040c90();
+    LoadPacePackage();
 }
 
 /* @implements 0x003760 us ShowDemoScene
    WHAT IT DOES: Shows the scene of the demo whose number the manager holds ("Demo<n>"). */
 void ShowDemoScene()
 {
-    sprintf(D_1e38bc, "Demo%d", D_1dd6b0.m284);
-    D_1dd6b0.RequestScene(D_1e38bc);
+    sprintf(g_demoSceneName, "Demo%d", g_sequence.demoNumber);
+    g_sequence.RequestScene(g_demoSceneName);
 }
 
-/* @implements 0x0037b4 us f_0037b4
+/* @implements 0x0037b4 us _Z18ShowSequence2Scenev
    WHAT IT DOES: Nothing (an empty hook). */
-void f_0037b4()
+void ShowSequence2Scene()
 {
 }
 
@@ -527,9 +527,9 @@ void f_0037b4()
    WHAT IT DOES: Returns the length in frames of the scenes just requested. */
 int GetRequestedSceneLength()
 {
-    f_002410();
-    int r = f_002574();
-    f_002304();
+    BuildWantedList();
+    int r = WantedBufferSize();
+    ClearWanted();
     return r;
 }
 
@@ -547,12 +547,12 @@ int GetTimeAttackIntroLength()
     return 0x80000;
 }
 
-/* @implements 0x003800 us f_003800
+/* @implements 0x003800 us _Z28LoadPlayerCarScenesGetLengthv
    WHAT IT DOES: Starts an effect set and returns the length of its scenes (never negative). */
-int f_003800()
+int LoadPlayerCarScenesGetLength()
 {
     int len = 0;
-    f_00356c();
+    LoadPlayerCarScenes();
     int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
@@ -580,25 +580,25 @@ int PrepareNextRaceStageAndLength()
     return len;
 }
 
-/* @implements 0x003890 us f_003890
+/* @implements 0x003890 us _Z32FreeEffectsAndCarScenesGetLengthv
    WHAT IT DOES: Frees the common effects, starts an effect set and returns the length of
    their scenes (never negative). */
-int f_003890()
+int FreeEffectsAndCarScenesGetLength()
 {
     int len = 0;
     FreeCommonEffects();
-    f_003550();
+    ReleasePlayerCarScenes();
     int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
 }
 
-/* @implements 0x0038c8 us f_0038c8
+/* @implements 0x0038c8 us _Z23StartShowSceneGetLengthv
    WHAT IT DOES: Starts an effect set and returns the length of its scenes (never negative). */
-int f_0038c8()
+int StartShowSceneGetLength()
 {
     int len = 0;
-    f_003634();
+    StartShowScene();
     int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
@@ -608,7 +608,7 @@ int f_0038c8()
    WHAT IT DOES: Shows the pause menu for the current sequence and returns its length. */
 int ShowPauseMenuGetLength()
 {
-    f_0036a0();
+    ShowPauseMenu();
     return GetRequestedSceneLength();
 }
 
@@ -619,25 +619,25 @@ void CSequence::EnterMenuSequence()
 {
     ResetSequence();
     ShowSequenceMenuScene();
-    m24188[0].f_0995e0(GetRequestedSceneLength() + m332, 0);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
+    heaps[0].Init(GetRequestedSceneLength() + heapMargin, 0);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
     ShowSequenceMenuScene();
-    StartSlot(&m24572[1]);
-    m336 = m24188[0].f_099684(m332, 0);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveMenuSequence;
+    StartSlot(&slots[1]);
+    menuHeapMark = heaps[0].Alloc(heapMargin, 0);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveMenuSequence;
 }
 
 /* @implements 0x0039c4 us LeaveMenuSequence
    WHAT IT DOES: Leaves a menu sequence: stops its players and the main timer. */
 void CSequence::LeaveMenuSequence()
 {
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x0039fc us EnterStartMenu
@@ -646,20 +646,20 @@ void CSequence::LeaveMenuSequence()
 void CSequence::EnterStartMenu()
 {
     ResetSequence();
-    f_092398(D_242c4c);
+    CDjSoundReleaseLanguageData(g_menuDj);
     int a = GetRequestedSceneLength();
-    D_1dd6b0.RequestScene(f_01c26c("MainMenu"));
+    g_sequence.RequestScene(AddLanguageSuffix("MainMenu"));
     int b = GetRequestedSceneLength();
-    m24188[0].f_0995e0(MAX(a, b), 0);
-    D_1dd6b0.RequestScene(f_01c26c("StartMenu"));
-    m24188[1].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[0].timer = 1;
-    m24572[0].b = 0;
-    m24572[0].first = 0;
-    m24572[0].subFirst = 0;
-    D_1dd6b0.RequestScene(f_01c26c("StartMenu"));
-    StartSlot(&m24572[0]);
-    m25020 = 0;
+    heaps[0].Init(MAX(a, b), 0);
+    g_sequence.RequestScene(AddLanguageSuffix("StartMenu"));
+    heaps[1].Init(GetRequestedSceneLength(), 0);
+    slots[0].timer = 1;
+    slots[0].b = 0;
+    slots[0].first = 0;
+    slots[0].subFirst = 0;
+    g_sequence.RequestScene(AddLanguageSuffix("StartMenu"));
+    StartSlot(&slots[0]);
+    stepHandler = 0;
 }
 
 /* @implements 0x003af4 us EnterStartToMainMenu
@@ -668,17 +668,17 @@ void CSequence::EnterStartMenu()
    SwitchToMainMenuScene. */
 void CSequence::EnterStartToMainMenu()
 {
-    if (m144 == 11) {
-        m25020 = 0;
+    if (currentSequence == 11) {
+        stepHandler = 0;
         return;
     }
-    m24572[1].first = 1;
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].subFirst = 0;
-    f_092398(D_242c4c);
-    StartSlot(&m24572[1]);
-    m25020 = &CSequence::SwitchToMainMenuScene;
+    slots[1].first = 1;
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].subFirst = 0;
+    CDjSoundReleaseLanguageData(g_menuDj);
+    StartSlot(&slots[1]);
+    stepHandler = &CSequence::SwitchToMainMenuScene;
 }
 
 /* @implements 0x003b70 us SwitchToMainMenuScene
@@ -686,16 +686,16 @@ void CSequence::EnterStartToMainMenu()
    in LeaveMainMenu to leave. */
 void CSequence::SwitchToMainMenuScene()
 {
-    f_092488(D_242c4c);
-    StopSlot(&m24572[1]);
-    m24572[1].first = 1;
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].subFirst = 0;
-    D_1dd6b0.RequestScene(f_01c26c("MainMenu"));
-    StartSlot(&m24572[1]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveMainMenu;
+    CDjSoundLoad(g_menuDj);
+    StopSlot(&slots[1]);
+    slots[1].first = 1;
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].subFirst = 0;
+    g_sequence.RequestScene(AddLanguageSuffix("MainMenu"));
+    StartSlot(&slots[1]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveMainMenu;
 }
 
 /* @implements 0x003c10 us LeaveMainMenu
@@ -703,10 +703,10 @@ void CSequence::SwitchToMainMenuScene()
    main timer. */
 void CSequence::LeaveMainMenu()
 {
-    f_0924a4(D_242c4c);
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    CDjSoundFree(g_menuDj);
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x003c58 us EnterMainMenu
@@ -715,41 +715,41 @@ void CSequence::LeaveMainMenu()
    menu scenes and runs the players, then continues in RestartMenuPlayers. */
 void CSequence::EnterMainMenu()
 {
-    if (m144 == 11) {
-        StopSlot(&m24572[0]);
-        m24188[1].f_099640();
-        m25020 = 0;
+    if (currentSequence == 11) {
+        StopSlot(&slots[0]);
+        heaps[1].Free();
+        stepHandler = 0;
         return;
     }
     ResetSequence();
-    f_092398(D_242c4c);
+    CDjSoundReleaseLanguageData(g_menuDj);
     int a = GetRequestedSceneLength();
     ShowSequenceMenuScene();
     int b = GetRequestedSceneLength();
-    m24188[0].f_0995e0(MAX(a, b), 0);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
-    f_092398(D_242c4c);
-    StartSlot(&m24572[1]);
-    m25020 = &CSequence::RestartMenuPlayers;
+    heaps[0].Init(MAX(a, b), 0);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
+    CDjSoundReleaseLanguageData(g_menuDj);
+    StartSlot(&slots[1]);
+    stepHandler = &CSequence::RestartMenuPlayers;
 }
 
 /* @implements 0x003d30 us RestartMenuPlayers
    WHAT IT DOES: Restarts the menu's players once and waits in LeaveRunningMenu to leave. */
 void CSequence::RestartMenuPlayers()
 {
-    f_092488(D_242c4c);
-    StopSlot(&m24572[1]);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
+    CDjSoundLoad(g_menuDj);
+    StopSlot(&slots[1]);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
     ShowSequenceMenuScene();
-    StartSlot(&m24572[1]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveRunningMenu;
+    StartSlot(&slots[1]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveRunningMenu;
 }
 
 /* @implements 0x003db4 us LeaveRunningMenu
@@ -757,10 +757,10 @@ void CSequence::RestartMenuPlayers()
    timer. */
 void CSequence::LeaveRunningMenu()
 {
-    f_0924a4(D_242c4c);
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    CDjSoundFree(g_menuDj);
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x003dfc us EnterTestSequence
@@ -769,22 +769,22 @@ void CSequence::LeaveRunningMenu()
    then switches to the test mode's scene in StartTestModeScene. */
 void CSequence::EnterTestSequence()
 {
-    Elem24 *t = &m24188[0];
-    if ((unsigned)(m144 - 20) < 5) {
+    Elem24 *t = &heaps[0];
+    if ((unsigned)(currentSequence - 20) < 5) {
         StopTestMode();
         StartTestModeScene();
         return;
     }
     ResetSequence();
-    t->f_0995e0(0x800000, 0);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
+    t->Init(0x800000, 0);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
     ShowTestCommonScene();
-    StartSlot(&m24572[1]);
-    m336 = t->f_099684(m332, 0);
-    m25020 = &CSequence::StartTestModeScene;
+    StartSlot(&slots[1]);
+    menuHeapMark = t->Alloc(heapMargin, 0);
+    stepHandler = &CSequence::StartTestModeScene;
 }
 
 /* @implements 0x003eb0 us StartTestModeScene
@@ -792,28 +792,28 @@ void CSequence::EnterTestSequence()
    the main timer, runs its players and waits in LeaveTestSequence to leave. */
 void CSequence::StartTestModeScene()
 {
-    m24572[2].timer = 1;
-    m24572[2].b = 0;
-    Elem24 *t = &m24188[0];
-    m24572[2].saved = t->f_0996b0(0);
+    slots[2].timer = 1;
+    slots[2].b = 0;
+    Elem24 *t = &heaps[0];
+    slots[2].saved = t->Mark(0);
     ShowTestModeScene();
     int len = GetRequestedSceneLength();
-    m24188[1].f_0995e0(len, t->f_099684(len, 0));
+    heaps[1].Init(len, t->Alloc(len, 0));
     ShowTestModeScene();
-    m24572[2].first = 8;
-    m24572[2].subFirst = 4;
-    StartSlot(&m24572[2]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveTestSequence;
+    slots[2].first = 8;
+    slots[2].subFirst = 4;
+    StartSlot(&slots[2]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveTestSequence;
 }
 
 /* @implements 0x003f80 us StopTestMode
    WHAT IT DOES: Stops the test mode's players and timer and restores the main timer. */
 void CSequence::StopTestMode()
 {
-    StopSlot(&m24572[2]);
-    m24188[1].f_099640();
-    m24188[0].f_0996dc(m24572[2].saved);
+    StopSlot(&slots[2]);
+    heaps[1].Free();
+    heaps[0].Release(slots[2].saved);
 }
 
 /* @implements 0x003fd0 us LeaveTestSequence
@@ -821,9 +821,9 @@ void CSequence::StopTestMode()
 void CSequence::LeaveTestSequence()
 {
     StopTestMode();
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x004010 us EnterAltMenuSequence
@@ -832,25 +832,25 @@ void CSequence::EnterAltMenuSequence()
 {
     ResetSequence();
     ShowSequenceMenuScene();
-    m24188[0].f_0995e0(GetRequestedSceneLength() + m332, 0);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
+    heaps[0].Init(GetRequestedSceneLength() + heapMargin, 0);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
     ShowSequenceMenuScene();
-    StartSlot(&m24572[1]);
-    m336 = m24188[0].f_099684(m332, 0);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveAltMenuSequence;
+    StartSlot(&slots[1]);
+    menuHeapMark = heaps[0].Alloc(heapMargin, 0);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveAltMenuSequence;
 }
 
 /* @implements 0x0040b8 us LeaveAltMenuSequence
    WHAT IT DOES: Leaves a menu sequence: stops its players and the main timer. */
 void CSequence::LeaveAltMenuSequence()
 {
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x0040f0 us EnterSequence3
@@ -859,26 +859,26 @@ void CSequence::LeaveAltMenuSequence()
 void CSequence::EnterSequence3()
 {
     ShowSequenceMenuScene();
-    m24188[1].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[3].timer = 1;
-    m24572[3].first = 8;
-    m24572[3].subFirst = 4;
-    m24572[3].b = 0;
+    heaps[1].Init(GetRequestedSceneLength(), 0);
+    slots[3].timer = 1;
+    slots[3].first = 8;
+    slots[3].subFirst = 4;
+    slots[3].b = 0;
     ShowSequenceMenuScene();
-    StartSlot(&m24572[3]);
-    m25020 = 0;
+    StartSlot(&slots[3]);
+    stepHandler = 0;
 }
 
 /* @implements 0x004160 us LeaveSequence3
    WHAT IT DOES: Leaves sequence 3: stops its players and the second timer. */
 void CSequence::LeaveSequence3()
 {
-    StopSlot(&m24572[3]);
-    m24188[1].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[3]);
+    heaps[1].Free();
+    leaveHandler = 0;
 }
 
-/* @draft 0x004198 us f_004198
+/* @draft 0x004198 us _ZN9CSequence15EnterSingleRaceEv
    WHAT IT DOES: Enters the single race (sequence 5). It saves the 14 game parameters and
    clears them; coming from the race setup it stops the old car scenes, from sequence 4 it
    resets. It starts the intro timer and, when a car is chosen, shows the result effects and
@@ -889,50 +889,50 @@ void CSequence::LeaveSequence3()
    s1/s4. With -fno-thread-jumps only the reload remains. Retail's reload means saved[0] is
    not CSE'd across the first block's calls; a `const Param &sv = saved[0]` test changes
    nothing (same 136 words). */
-void CSequence::f_004198()
+void CSequence::EnterSingleRace()
 {
     Param saved[14];
     int i;
 
     for (i = 0; i < 14; i++) {
-        saved[i] = f_0031dc(i);
-        f_003150(i, Param(0));
+        saved[i] = GetRival(i);
+        SetRival(i, Param(0));
     }
-    if (m144 == 5) {
-        if (m156[0].a) {
-            StopSlot(&m24572[4]);
-            StopSlot(&m24572[5]);
+    if (currentSequence == 5) {
+        if (playerCars[0].a) {
+            StopSlot(&slots[4]);
+            StopSlot(&slots[5]);
         }
     } else {
-        if (m144 == 4)
+        if (currentSequence == 4)
             ResetSequence();
-        m24188[2].f_0995e0(GetSingleRaceIntroLength(), 0);
+        heaps[2].Init(GetSingleRaceIntroLength(), 0);
     }
     if (saved[0].a) {
-        Slot *s = &m24572[5];
-        m24572[5].timer = 2;
-        m24572[5].first = 24;
-        m24572[5].subFirst = 12;
-        m24572[5].b = 0;
-        f_003150(0, saved[0]);
-        f_00352c();
+        Slot *s = &slots[5];
+        slots[5].timer = 2;
+        slots[5].first = 24;
+        slots[5].subFirst = 12;
+        slots[5].b = 0;
+        SetRival(0, saved[0]);
+        LoadRivalCarScenes();
         StartSlot(s);
-        f_003150(0, Param(0));
+        SetRival(0, Param(0));
     }
     if (saved[0].a) {
-        Slot *s = &m24572[4];
-        m24572[4].timer = 2;
-        m24572[4].first = 48;
-        m24572[4].subFirst = 24;
-        m24572[4].b = 0;
-        f_003150(0, saved[0]);
-        f_003404();
+        Slot *s = &slots[4];
+        slots[4].timer = 2;
+        slots[4].first = 48;
+        slots[4].subFirst = 24;
+        slots[4].b = 0;
+        SetRival(0, saved[0]);
+        RequestCarAndSoundScenes();
         StartSlot(s);
-        f_003150(0, Param(0));
+        SetRival(0, Param(0));
     }
     for (i = 0; i < 14; i++)
-        f_003150(i, saved[i]);
-    m25020 = &CSequence::RememberSingleRaceParams;
+        SetRival(i, saved[i]);
+    stepHandler = &CSequence::RememberSingleRaceParams;
 }
 
 /* @implements 0x0043c8 us RememberSingleRaceParams
@@ -941,9 +941,9 @@ void CSequence::f_004198()
 void CSequence::RememberSingleRaceParams()
 {
     for (int i = 0; i < 14; i++)
-        m156[i] = m24[i];
-    m25020 = 0;
-    m25028 = &CSequence::LeaveSingleRace;
+        playerCars[i] = rivals[i];
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveSingleRace;
 }
 
 /* @implements 0x004410 us LeaveSingleRace
@@ -951,17 +951,17 @@ void CSequence::RememberSingleRaceParams()
    remembered parameters and leaves through LeaveRunningMenu. */
 void CSequence::LeaveSingleRace()
 {
-    StopSlot(&m24572[4]);
-    StopSlot(&m24572[5]);
-    m24188[2].f_099640();
+    StopSlot(&slots[4]);
+    StopSlot(&slots[5]);
+    heaps[2].Free();
     for (int i = 0; i < 14; i++)
-        m156[i] = Param(0);
-    m25028 = &CSequence::LeaveRunningMenu;
+        playerCars[i] = Param(0);
+    leaveHandler = &CSequence::LeaveRunningMenu;
 }
 
 /* @implements 0x004484 us EnterTimeAttack
-   WHAT IT DOES: Enters the time attack (sequence 4), like f_004198 but with only the result
-   effects scenes, and continues in RememberTimeAttackParams. The m156[0] word is tested through a pointer
+   WHAT IT DOES: Enters the time attack (sequence 4), like EnterSingleRace but with only the result
+   effects scenes, and continues in RememberTimeAttackParams. The playerCars[0] word is tested through a pointer
    local: the pointer heuristic outweighs the call heuristic, so dbr fills the beqz slot from
    the fall-through as retail does. */
 void CSequence::EnterTimeAttack()
@@ -970,32 +970,32 @@ void CSequence::EnterTimeAttack()
     int i;
 
     for (i = 0; i < 14; i++) {
-        saved[i] = f_0031dc(i);
-        f_003150(i, Param(0));
+        saved[i] = GetRival(i);
+        SetRival(i, Param(0));
     }
-    if (m144 == 4) {
-        void *q = (void *)m156[0].a;
+    if (currentSequence == 4) {
+        void *q = (void *)playerCars[0].a;
         if (q)
-            StopSlot(&m24572[5]);
+            StopSlot(&slots[5]);
     } else {
-        if (m144 == 5)
+        if (currentSequence == 5)
             ResetSequence();
-        m24188[2].f_0995e0(GetTimeAttackIntroLength(), 0);
+        heaps[2].Init(GetTimeAttackIntroLength(), 0);
     }
     if (saved[0].a) {
-        Slot *s = &m24572[5];
-        m24572[5].timer = 2;
-        m24572[5].first = 24;
-        m24572[5].subFirst = 12;
-        m24572[5].b = 0;
-        f_003150(0, saved[0]);
-        f_00352c();
+        Slot *s = &slots[5];
+        slots[5].timer = 2;
+        slots[5].first = 24;
+        slots[5].subFirst = 12;
+        slots[5].b = 0;
+        SetRival(0, saved[0]);
+        LoadRivalCarScenes();
         StartSlot(s);
-        f_003150(0, Param(0));
+        SetRival(0, Param(0));
     }
     for (i = 0; i < 14; i++)
-        f_003150(i, saved[i]);
-    m25020 = &CSequence::RememberTimeAttackParams;
+        SetRival(i, saved[i]);
+    stepHandler = &CSequence::RememberTimeAttackParams;
 }
 
 /* @implements 0x004630 us RememberTimeAttackParams
@@ -1004,9 +1004,9 @@ void CSequence::EnterTimeAttack()
 void CSequence::RememberTimeAttackParams()
 {
     for (int i = 0; i < 14; i++)
-        m156[i] = m24[i];
-    m25020 = 0;
-    m25028 = &CSequence::LeaveTimeAttack;
+        playerCars[i] = rivals[i];
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveTimeAttack;
 }
 
 /* @implements 0x004678 us LeaveTimeAttack
@@ -1014,12 +1014,12 @@ void CSequence::RememberTimeAttackParams()
    remembered parameters and leaves through LeaveRunningMenu. */
 void CSequence::LeaveTimeAttack()
 {
-    Elem24 *t = &m24188[2];
-    StopSlot(&m24572[5]);
-    t->f_099640();
+    Elem24 *t = &heaps[2];
+    StopSlot(&slots[5]);
+    t->Free();
     for (int i = 0; i < 14; i++)
-        m156[i] = Param(0);
-    m25028 = &CSequence::LeaveRunningMenu;
+        playerCars[i] = Param(0);
+    leaveHandler = &CSequence::LeaveRunningMenu;
 }
 
 /* @implements 0x0046ec us EnterSequence6
@@ -1028,25 +1028,25 @@ void CSequence::LeaveTimeAttack()
 void CSequence::EnterSequence6()
 {
     ResetSequence();
-    f_003550();
-    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[10].timer = 0;
-    m24572[10].b = 0;
-    m24572[10].first = 0;
-    m24572[10].subFirst = 0;
-    f_003550();
-    StartSlot(&m24572[10]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveSequence6;
+    ReleasePlayerCarScenes();
+    heaps[0].Init(GetRequestedSceneLength(), 0);
+    slots[10].timer = 0;
+    slots[10].b = 0;
+    slots[10].first = 0;
+    slots[10].subFirst = 0;
+    ReleasePlayerCarScenes();
+    StartSlot(&slots[10]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveSequence6;
 }
 
 /* @implements 0x004770 us LeaveSequence6
    WHAT IT DOES: Leaves sequence 6: stops its players and the main timer. */
 void CSequence::LeaveSequence6()
 {
-    StopSlot(&m24572[10]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[10]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x0047a8 us EnterSequence7
@@ -1055,25 +1055,25 @@ void CSequence::LeaveSequence6()
 void CSequence::EnterSequence7()
 {
     ResetSequence();
-    f_00356c();
-    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[10].timer = 0;
-    m24572[10].b = 0;
-    m24572[10].first = 0;
-    m24572[10].subFirst = 0;
-    f_00356c();
-    StartSlot(&m24572[10]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveSequence7;
+    LoadPlayerCarScenes();
+    heaps[0].Init(GetRequestedSceneLength(), 0);
+    slots[10].timer = 0;
+    slots[10].b = 0;
+    slots[10].first = 0;
+    slots[10].subFirst = 0;
+    LoadPlayerCarScenes();
+    StartSlot(&slots[10]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveSequence7;
 }
 
 /* @implements 0x00482c us LeaveSequence7
    WHAT IT DOES: Leaves sequence 7: stops its players and the main timer. */
 void CSequence::LeaveSequence7()
 {
-    StopSlot(&m24572[10]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[10]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x004864 us MeasureRaceOpening
@@ -1082,24 +1082,24 @@ void CSequence::LeaveSequence7()
    menu) and starts the main timer on the longest path through them. */
 void CSequence::MeasureRaceOpening()
 {
-    f_01ca80(D_23be80);
-    D_1e38dc = f_003890();
-    D_1e38e0 = PrepareNextRaceStageAndLength();
-    D_1e38e4 = StartRaceGetLength();
-    D_1e38e8 = f_0038c8();
-    D_1e38ec = f_003800();
-    D_1e38f0 = ShowPauseMenuGetLength();
-    int len = D_1e38dc;
-    len = MAX(D_1e38e0 + D_1e38e4, len);
-    len = MAX(D_1e38e0 + D_1e38e8 + D_1e38ec + D_1e38f0, len);
-    m24188[0].f_0995e0(len, 0);
+    RaceSoundPlanEngineSamples(g_raceSound);
+    g_openingEffectsSize = FreeEffectsAndCarScenesGetLength();
+    g_openingNextStageSize = PrepareNextRaceStageAndLength();
+    g_openingRaceStartSize = StartRaceGetLength();
+    g_openingShowSceneSize = StartShowSceneGetLength();
+    g_openingCarScenesSize = LoadPlayerCarScenesGetLength();
+    g_openingPauseMenuSize = ShowPauseMenuGetLength();
+    int len = g_openingEffectsSize;
+    len = MAX(g_openingNextStageSize + g_openingRaceStartSize, len);
+    len = MAX(g_openingNextStageSize + g_openingShowSceneSize + g_openingCarScenesSize + g_openingPauseMenuSize, len);
+    heaps[0].Init(len, 0);
 }
 
 /* @implements 0x00493c us StopMainTimer
    WHAT IT DOES: Stops the main timer. */
 void CSequence::StopMainTimer()
 {
-    m24188[0].f_099640();
+    heaps[0].Free();
 }
 
 /* @implements 0x004958 us StartOpeningStage1
@@ -1107,60 +1107,60 @@ void CSequence::StopMainTimer()
    synchronised to the main timer, saving the main timer's state. */
 void CSequence::StartOpeningStage1()
 {
-    m24572[6].timer = 1;
-    m24572[6].b = 0;
-    Elem24 *t = &m24188[0];
-    m24572[6].saved = t->f_0996b0(0);
-    int len = D_1e38dc;
-    m24188[1].f_0995e0(len, t->f_099684(len, 0));
+    slots[6].timer = 1;
+    slots[6].b = 0;
+    Elem24 *t = &heaps[0];
+    slots[6].saved = t->Mark(0);
+    int len = g_openingEffectsSize;
+    heaps[1].Init(len, t->Alloc(len, 0));
 }
 
 /* @implements 0x0049e0 us StopOpeningStage1
    WHAT IT DOES: Stops the first opening stage and restores the main timer. */
 void CSequence::StopOpeningStage1()
 {
-    m24188[1].f_099640();
-    m24188[0].f_0996dc(m24572[6].saved);
+    heaps[1].Free();
+    heaps[0].Release(slots[6].saved);
 }
 
 /* @implements 0x004a28 us StartOpeningStage2
    WHAT IT DOES: Starts the second stage of the race opening on the second timer. */
 void CSequence::StartOpeningStage2()
 {
-    m24572[7].timer = 1;
-    m24572[7].b = 0;
-    Elem24 *t = &m24188[0];
-    m24572[7].saved = t->f_0996b0(0);
-    int len = D_1e38e0;
-    m24188[1].f_0995e0(len, t->f_099684(len, 0));
+    slots[7].timer = 1;
+    slots[7].b = 0;
+    Elem24 *t = &heaps[0];
+    slots[7].saved = t->Mark(0);
+    int len = g_openingNextStageSize;
+    heaps[1].Init(len, t->Alloc(len, 0));
 }
 
 /* @implements 0x004ab0 us StopOpeningStage2
    WHAT IT DOES: Stops the second opening stage and restores the main timer. */
 void CSequence::StopOpeningStage2()
 {
-    m24188[1].f_099640();
-    m24188[0].f_0996dc(m24572[7].saved);
+    heaps[1].Free();
+    heaps[0].Release(slots[7].saved);
 }
 
 /* @implements 0x004af8 us StartOpeningStage3
    WHAT IT DOES: Starts the third stage of the race opening on the third timer. */
 void CSequence::StartOpeningStage3()
 {
-    m24572[8].timer = 2;
-    m24572[8].b = 0;
-    Elem24 *t = &m24188[0];
-    m24572[8].saved = t->f_0996b0(0);
-    int len = D_1e38e4;
-    m24188[2].f_0995e0(len, t->f_099684(len, 0));
+    slots[8].timer = 2;
+    slots[8].b = 0;
+    Elem24 *t = &heaps[0];
+    slots[8].saved = t->Mark(0);
+    int len = g_openingRaceStartSize;
+    heaps[2].Init(len, t->Alloc(len, 0));
 }
 
 /* @implements 0x004b80 us StopOpeningStage3
    WHAT IT DOES: Stops the third opening stage and restores the main timer. */
 void CSequence::StopOpeningStage3()
 {
-    m24188[2].f_099640();
-    m24188[0].f_0996dc(m24572[8].saved);
+    heaps[2].Free();
+    heaps[0].Release(slots[8].saved);
 }
 
 /* @implements 0x004bc8 us StartOpeningStages4To6
@@ -1168,34 +1168,34 @@ void CSequence::StopOpeningStage3()
    fifth timers. */
 void CSequence::StartOpeningStages4To6()
 {
-    Elem24 *t = &m24188[0];
-    m24572[9].timer = 2;
-    m24572[9].b = 0;
-    m24572[9].saved = t->f_0996b0(0);
-    int len = D_1e38e8;
-    m24188[2].f_0995e0(len, t->f_099684(len, 0));
-    m24572[10].timer = 3;
-    m24572[10].b = 0;
-    m24572[10].saved = t->f_0996b0(0);
-    len = D_1e38ec;
-    m24188[3].f_0995e0(len, t->f_099684(len, 0));
-    m24572[12].timer = 4;
-    m24572[12].b = 0;
-    m24572[12].saved = t->f_0996b0(0);
-    len = D_1e38f0;
-    m24188[4].f_0995e0(len, t->f_099684(len, 0));
+    Elem24 *t = &heaps[0];
+    slots[9].timer = 2;
+    slots[9].b = 0;
+    slots[9].saved = t->Mark(0);
+    int len = g_openingShowSceneSize;
+    heaps[2].Init(len, t->Alloc(len, 0));
+    slots[10].timer = 3;
+    slots[10].b = 0;
+    slots[10].saved = t->Mark(0);
+    len = g_openingCarScenesSize;
+    heaps[3].Init(len, t->Alloc(len, 0));
+    slots[12].timer = 4;
+    slots[12].b = 0;
+    slots[12].saved = t->Mark(0);
+    len = g_openingPauseMenuSize;
+    heaps[4].Init(len, t->Alloc(len, 0));
 }
 
 /* @implements 0x004cf0 us StopOpeningStages4To6
    WHAT IT DOES: Stops the last three opening stages, restoring the main timer each time. */
 void CSequence::StopOpeningStages4To6()
 {
-    m24188[4].f_099640();
-    m24188[0].f_0996dc(m24572[12].saved);
-    m24188[3].f_099640();
-    m24188[0].f_0996dc(m24572[10].saved);
-    m24188[2].f_099640();
-    m24188[0].f_0996dc(m24572[9].saved);
+    heaps[4].Free();
+    heaps[0].Release(slots[12].saved);
+    heaps[3].Free();
+    heaps[0].Release(slots[10].saved);
+    heaps[2].Free();
+    heaps[0].Release(slots[9].saved);
 }
 
 /* @implements 0x004d88 us EnterRace
@@ -1207,11 +1207,11 @@ void CSequence::EnterRace()
     MeasureRaceOpening();
     StartOpeningStage1();
     FreeCommonEffects();
-    f_003550();
-    m24572[6].first = 0;
-    m24572[6].subFirst = 0;
-    StartSlot(&m24572[6]);
-    m25020 = &CSequence::AdvanceRaceOpening;
+    ReleasePlayerCarScenes();
+    slots[6].first = 0;
+    slots[6].subFirst = 0;
+    StartSlot(&slots[6]);
+    stepHandler = &CSequence::AdvanceRaceOpening;
 }
 
 /* @implements 0x004df8 us AdvanceRaceOpening
@@ -1219,21 +1219,21 @@ void CSequence::EnterRace()
    race stage) and the third (the race start), then waits for the race in FinishRaceOpening. */
 void CSequence::AdvanceRaceOpening()
 {
-    f_003650();
-    f_003588();
-    StopSlot(&m24572[6]);
+    LoadRaceTextures();
+    LoadPlayerCarTextures();
+    StopSlot(&slots[6]);
     StopOpeningStage1();
     StartOpeningStage2();
     RequestNextRaceStage();
-    m24572[7].first = 0;
-    m24572[7].subFirst = 0;
-    StartSlot(&m24572[7]);
+    slots[7].first = 0;
+    slots[7].subFirst = 0;
+    StartSlot(&slots[7]);
     StartOpeningStage3();
     StartRaceObjects();
-    m24572[8].first = 16;
-    m24572[8].subFirst = 8;
-    StartSlot(&m24572[8]);
-    m25020 = &CSequence::FinishRaceOpening;
+    slots[8].first = 16;
+    slots[8].subFirst = 8;
+    StartSlot(&slots[8]);
+    stepHandler = &CSequence::FinishRaceOpening;
 }
 
 /* @implements 0x004ea0 us FinishRaceOpening
@@ -1241,10 +1241,10 @@ void CSequence::AdvanceRaceOpening()
    then waits in RunRaceFinalStages for all three to be ready. */
 void CSequence::FinishRaceOpening()
 {
-    f_01cec4(D_23be80);
-    f_09437c(D_242c90);
-    f_097100(D_242dec);
-    m25020 = &CSequence::RunRaceFinalStages;
+    RaceSoundLoadBanks(g_raceSound);
+    RadioInterfaceTransferBanks(g_radioInterface);
+    CEnvBankLoad(g_envBank);
+    stepHandler = &CSequence::RunRaceFinalStages;
 }
 
 /* @implements 0x004efc us RunRaceFinalStages
@@ -1253,23 +1253,23 @@ void CSequence::FinishRaceOpening()
    continues in StartRaceLastEffect. */
 void CSequence::RunRaceFinalStages()
 {
-    if (f_01d174(D_23be80) == 1 && f_094398(D_242c90) && f_09711c(D_242dec)) {
-        StopSlot(&m24572[8]);
+    if (RaceSoundIsReady(g_raceSound) == 1 && RadioInterfaceAreBanksReady(g_radioInterface) && CEnvBankIsReady(g_envBank)) {
+        StopSlot(&slots[8]);
         StopOpeningStage3();
         StartOpeningStages4To6();
-        f_003634();
-        m24572[9].first = 16;
-        m24572[9].subFirst = 8;
-        StartSlot(&m24572[9]);
-        f_00356c();
-        m24572[10].first = 24;
-        m24572[10].subFirst = 12;
-        StartSlot(&m24572[10]);
-        f_0036a0();
-        m24572[12].first = 76;
-        m24572[12].subFirst = 38;
-        StartSlot(&m24572[12]);
-        m25020 = &CSequence::StartRaceLastEffect;
+        StartShowScene();
+        slots[9].first = 16;
+        slots[9].subFirst = 8;
+        StartSlot(&slots[9]);
+        LoadPlayerCarScenes();
+        slots[10].first = 24;
+        slots[10].subFirst = 12;
+        StartSlot(&slots[10]);
+        ShowPauseMenu();
+        slots[12].first = 76;
+        slots[12].subFirst = 38;
+        StartSlot(&slots[12]);
+        stepHandler = &CSequence::StartRaceLastEffect;
     }
 }
 
@@ -1277,9 +1277,9 @@ void CSequence::RunRaceFinalStages()
    WHAT IT DOES: Starts the race's last effect set and waits in LeaveRace to leave. */
 void CSequence::StartRaceLastEffect()
 {
-    f_003674();
-    m25020 = 0;
-    m25028 = &CSequence::LeaveRace;
+    StartLoadCourse();
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveRace;
 }
 
 /* @implements 0x005044 us LeaveRace
@@ -1287,19 +1287,19 @@ void CSequence::StartRaceLastEffect()
    opening stage's players and timers and the main timer. */
 void CSequence::LeaveRace()
 {
-    f_097124(D_242dec);
-    f_094360(D_242c90);
-    f_01d994(D_23be80);
+    CEnvBankUnload(g_envBank);
+    RadioInterfaceFreeBanks(g_radioInterface);
+    RaceSoundEnd(g_raceSound);
     f_003690();
     f_0035a4();
-    StopSlot(&m24572[12]);
-    StopSlot(&m24572[10]);
-    StopSlot(&m24572[9]);
-    StopSlot(&m24572[7]);
+    StopSlot(&slots[12]);
+    StopSlot(&slots[10]);
+    StopSlot(&slots[9]);
+    StopSlot(&slots[7]);
     StopOpeningStages4To6();
     StopOpeningStage2();
     StopMainTimer();
-    m25028 = 0;
+    leaveHandler = 0;
 }
 
 /* @implements 0x0050ec us EnterTitle
@@ -1309,24 +1309,24 @@ void CSequence::EnterTitle()
 {
     ResetSequence();
     StartTitleScene();
-    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
+    heaps[0].Init(GetRequestedSceneLength(), 0);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
     StartTitleScene();
-    StartSlot(&m24572[1]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveTitle;
+    StartSlot(&slots[1]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveTitle;
 }
 
 /* @implements 0x005170 us LeaveTitle
    WHAT IT DOES: Leaves the title: stops its players and the main timer. */
 void CSequence::LeaveTitle()
 {
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x0051a8 us EnterDemo
@@ -1336,24 +1336,24 @@ void CSequence::EnterDemo()
 {
     ResetSequence();
     ShowDemoScene();
-    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[1].timer = 0;
-    m24572[1].b = 0;
-    m24572[1].first = 0;
-    m24572[1].subFirst = 0;
+    heaps[0].Init(GetRequestedSceneLength(), 0);
+    slots[1].timer = 0;
+    slots[1].b = 0;
+    slots[1].first = 0;
+    slots[1].subFirst = 0;
     ShowDemoScene();
-    StartSlot(&m24572[1]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveDemo;
+    StartSlot(&slots[1]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveDemo;
 }
 
 /* @implements 0x00522c us LeaveDemo
    WHAT IT DOES: Leaves the demo: stops its players and the main timer. */
 void CSequence::LeaveDemo()
 {
-    StopSlot(&m24572[1]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[1]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x005264 us EnterSequence2
@@ -1362,25 +1362,25 @@ void CSequence::LeaveDemo()
 void CSequence::EnterSequence2()
 {
     ResetSequence();
-    f_0037b4();
-    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
-    m24572[13].timer = 0;
-    m24572[13].b = 0;
-    m24572[13].first = 0;
-    m24572[13].subFirst = 0;
-    f_0037b4();
-    StartSlot(&m24572[13]);
-    m25020 = 0;
-    m25028 = &CSequence::LeaveSequence2;
+    ShowSequence2Scene();
+    heaps[0].Init(GetRequestedSceneLength(), 0);
+    slots[13].timer = 0;
+    slots[13].b = 0;
+    slots[13].first = 0;
+    slots[13].subFirst = 0;
+    ShowSequence2Scene();
+    StartSlot(&slots[13]);
+    stepHandler = 0;
+    leaveHandler = &CSequence::LeaveSequence2;
 }
 
 /* @implements 0x0052e8 us LeaveSequence2
    WHAT IT DOES: Leaves sequence 2: stops its players and the main timer. */
 void CSequence::LeaveSequence2()
 {
-    StopSlot(&m24572[13]);
-    m24188[0].f_099640();
-    m25028 = 0;
+    StopSlot(&slots[13]);
+    heaps[0].Free();
+    leaveHandler = 0;
 }
 
 /* @implements 0x005320 us StartSlot
@@ -1396,29 +1396,29 @@ void CSequence::StartSlot(Slot *s)
 {
     int i;
 
-    f_002410();
+    BuildWantedList();
     int n = s->first;
     int m = s->subFirst;
     int timer = s->timer;
     int b = s->b;
     for (i = 0; i < 64; i++) {
         int kind, id;
-        f_002550(i, &kind, &id);
+        GetWantedEntry(i, &kind, &id);
         if (id == 0)
             continue;
         if (kind == 0) {
-            m668[n].f_00260c(id, &m24188[timer], b, b);
-            m668[n].f_002734(m0);
+            scenePlayers[n].Allocate(id, &heaps[timer], b, b);
+            scenePlayers[n].Load(noWait);
             n++;
         } else {
-            m23068[m].f_002b34(kind, id, &m24188[timer]);
-            m23068[m].f_002c50(m0);
+            subPlayers[m].Allocate(kind, id, &heaps[timer]);
+            subPlayers[m].Load(noWait);
             m++;
         }
     }
     s->last = n;
     s->subLast = m;
-    f_002304();
+    ClearWanted();
 }
 
 /* @implements 0x005470 us StopSlot
@@ -1432,9 +1432,9 @@ void CSequence::StopSlot(Slot *s)
     int i;
 
     for (i = s->last - 1; i >= first; i--)
-        m668[i].f_0026cc();
+        scenePlayers[i].Release();
     for (i = subLast - 1; i >= subFirst; i--)
-        m23068[i].f_002be8();
+        subPlayers[i].Release();
     s->first = 0;
     s->subFirst = 0;
     s->last = 0;
@@ -1447,54 +1447,54 @@ void CSequence::StopSlot(Slot *s)
    entering. */
 void CSequence::StartSequence(unsigned char nowait)
 {
-    f_099710();
-    m0 = nowait;
-    switch (m8) {
+    StackHeapCheck();
+    noWait = nowait;
+    switch (nextSequence) {
     case 9:
-        m25020 = &CSequence::EnterMenuSequence;
+        stepHandler = &CSequence::EnterMenuSequence;
         break;
     case 20:
     case 21:
     case 22:
     case 23:
     case 24:
-        m25020 = &CSequence::EnterTestSequence;
+        stepHandler = &CSequence::EnterTestSequence;
         break;
     case 10:
-        m25020 = &CSequence::EnterStartMenu;
+        stepHandler = &CSequence::EnterStartMenu;
         break;
     case 11:
-        m25020 = &CSequence::EnterStartToMainMenu;
+        stepHandler = &CSequence::EnterStartToMainMenu;
         break;
     case 12:
-        m25020 = &CSequence::EnterMainMenu;
+        stepHandler = &CSequence::EnterMainMenu;
         break;
     case 3:
-        m25020 = &CSequence::EnterSequence3;
+        stepHandler = &CSequence::EnterSequence3;
         break;
     case 5:
-        m25020 = &CSequence::f_004198;
+        stepHandler = &CSequence::EnterSingleRace;
         break;
     case 4:
-        m25020 = &CSequence::EnterTimeAttack;
+        stepHandler = &CSequence::EnterTimeAttack;
         break;
     case 6:
-        m25020 = &CSequence::EnterSequence6;
+        stepHandler = &CSequence::EnterSequence6;
         break;
     case 7:
-        m25020 = &CSequence::EnterSequence7;
+        stepHandler = &CSequence::EnterSequence7;
         break;
     case 8:
-        m25020 = &CSequence::EnterRace;
+        stepHandler = &CSequence::EnterRace;
         break;
     case 0:
-        m25020 = &CSequence::EnterTitle;
+        stepHandler = &CSequence::EnterTitle;
         break;
     case 1:
-        m25020 = &CSequence::EnterDemo;
+        stepHandler = &CSequence::EnterDemo;
         break;
     case 2:
-        m25020 = &CSequence::EnterSequence2;
+        stepHandler = &CSequence::EnterSequence2;
         break;
     case 13:
     case 14:
@@ -1503,10 +1503,10 @@ void CSequence::StartSequence(unsigned char nowait)
     case 17:
     case 18:
     case 19:
-        m25020 = &CSequence::EnterMenuSequence;
+        stepHandler = &CSequence::EnterMenuSequence;
         break;
     }
-    if (m0 == 0) {
+    if (noWait == 0) {
         while (IsSequenceBusy() == 1)
             StepSequence();
     }
@@ -1516,7 +1516,7 @@ void CSequence::StartSequence(unsigned char nowait)
    WHAT IT DOES: Records the requested sequence as the current one. */
 void CSequence::SetCurrentSequence()
 {
-    m144 = m8;
+    currentSequence = nextSequence;
 }
 
 /* @implements 0x0056d0 us _ZN9CSequence14IsSequenceBusyEv
@@ -1524,9 +1524,9 @@ void CSequence::SetCurrentSequence()
    queued requests, or a handler is still pending. */
 int CSequence::IsSequenceBusy()
 {
-    if (D_1da468.m12348 || !D_1da468.queue.Empty() || !D_1d9c5c.Empty())
+    if (g_loadJob.busy || !g_loadJob.queue.Empty() || !g_startupFlags.Empty())
         return 1;
-    return m25020 != 0;
+    return stepHandler != 0;
 }
 
 /* @implements 0x005720 us _ZN9CSequence20RunSequenceUntilIdleEv
@@ -1536,10 +1536,10 @@ void CSequence::RunSequenceUntilIdle()
 {
     while (IsSequenceBusy() == 1) {
         StepSequence();
-        f_021bbc();
-        f_021720();
-        f_0221e8(7);
-        f_021750();
+        FlipFrame();
+        BeginCallList();
+        ClearScreen(7);
+        EndCallList();
     }
 }
 
@@ -1549,7 +1549,7 @@ void CSequence::RunSequenceUntilIdle()
 void CSequence::RequestReset()
 {
     if (IsSequenceBusy())
-        m340 = 1;
+        resetRequested = 1;
     else
         ResetSequence();
 }
@@ -1560,18 +1560,18 @@ void CSequence::RequestReset()
    timer. */
 void CSequence::ResetSequence()
 {
-    f_018b10(D_2301b0);
-    m144 = -1;
-    if (m25028) {
-        (this->*m25028)();
+    ScreenManagerRefreshMainMenu(g_screenManager);
+    currentSequence = -1;
+    if (leaveHandler) {
+        (this->*leaveHandler)();
     } else {
         int i;
         for (i = 0; i < 80; i++)
-            m668[i].f_0026cc();
+            scenePlayers[i].Release();
         for (i = 0; i < 40; i++)
-            m23068[i].f_002be8();
+            subPlayers[i].Release();
         for (i = 0; i < 16; i++)
-            m24188[i].f_099640();
+            heaps[i].Free();
     }
 }
 
@@ -1581,12 +1581,12 @@ void CSequence::ResetSequence()
    copies. */
 void CSequence::InitEnvironment()
 {
-    m332 = 0;
-    f_001ff4(0);
-    f_001c1c(&D_1da468);
+    heapMargin = 0;
+    OpenArchive(0);
+    CLoadJob5Begin(&g_loadJob);
     for (int i = 0; i < 15; i++) {
-        m24[i] = Param(0);
-        m156[i] = Param(0);
+        rivals[i] = Param(0);
+        playerCars[i] = Param(0);
     }
 }
 
@@ -1596,32 +1596,32 @@ void CSequence::InitEnvironment()
    performs a reset that was asked for meanwhile. Then lets the loader run. */
 void CSequence::StepSequence()
 {
-    if (!D_1da468.m12348 && D_1da468.queue.Empty() && D_1d9c5c.Empty() && m25020) {
-        (this->*m25020)();
-        if (!m25020) {
+    if (!g_loadJob.busy && g_loadJob.queue.Empty() && g_startupFlags.Empty() && stepHandler) {
+        (this->*stepHandler)();
+        if (!stepHandler) {
             SetCurrentSequence();
-            if (m340) {
-                m340 = 0;
+            if (resetRequested) {
+                resetRequested = 0;
                 ResetSequence();
             }
         }
     }
-    f_001c24(&D_1da468);
+    CLoadJob4Step(&g_loadJob);
 }
 
 /* @implements 0x0059f4 us _ZN9CSequence14ShutdownLoaderEv
    WHAT IT DOES: Shuts the loader and the scene tables down. */
 void CSequence::ShutdownLoader()
 {
-    f_001e2c(&D_1da468);
-    f_00204c();
+    CLoadJob3End(&g_loadJob);
+    CloseArchive();
 }
 
 /* @implements 0x005a1c us _ZN9CSequence14AddScenePlayerEP7Elem280
    WHAT IT DOES: Adds an outside scene player to the list searched by name. */
 void CSequence::AddScenePlayer(Elem280 *e)
 {
-    m348[m344++] = e;
+    active[numActive++] = e;
 }
 
 static inline bool Match(const char *s, const char *name)
@@ -1642,15 +1642,15 @@ Elem280 *CSequence::FindScenePlayer(const char *name)
     int i;
 
     for (i = 0; i < 80; i++)
-        if (m668[i].idx != -1 && Match(D_1b8c04[m668[i].idx].name, name))
+        if (scenePlayers[i].idx != -1 && Match(g_packageTable[scenePlayers[i].idx].name, name))
             break;
     if (i < 80)
-        return &m668[i];
+        return &scenePlayers[i];
     for (i = 0; i < 80; i++)
-        if (m348[i]->idx != -1 && Match(D_1b8c04[m348[i]->idx].name, name))
+        if (active[i]->idx != -1 && Match(g_packageTable[active[i]->idx].name, name))
             break;
     if (i < 80)
-        return m348[i];
+        return active[i];
 }
 
 /* @implements 0x005b8c us _ZN9CSequence13FindSubPlayerEPKc
@@ -1661,9 +1661,9 @@ Elem28 *CSequence::FindSubPlayer(const char *name)
     int i;
 
     for (i = 0; i < 40; i++)
-        if (m23068[i].idx != -1 && Match(D_1c0614[m23068[i].idx].name, name))
+        if (subPlayers[i].idx != -1 && Match(g_fileTable[subPlayers[i].idx].name, name))
             break;
-    return &m23068[i];
+    return &subPlayers[i];
 }
 
 /* @draft 0x005c34 us FindNamedData
@@ -1674,20 +1674,20 @@ Elem28 *CSequence::FindSubPlayer(const char *name)
 int CSequence::FindNamedData(const char *name)
 {
     for (int i = 0; i < 80; i++) {
-        int idx = m668[i].idx;
+        int idx = scenePlayers[i].idx;
         if (idx == -1)
             continue;
-        if (f_002184(name, idx) == -1)
+        if (FindFileInPackage(name, idx) == -1)
             continue;
-        return m668[i].f_002acc(name);
+        return scenePlayers[i].FindFile(name);
     }
     for (int i = 0; i < 40; i++) {
-        int idx = m23068[i].idx;
+        int idx = subPlayers[i].idx;
         if (idx == -1)
             continue;
-        if (strcmp(D_1c0614[idx].name, name) != 0)
+        if (strcmp(g_fileTable[idx].name, name) != 0)
             continue;
-        return m23068[i].f_002e5c();
+        return subPlayers[i].Data();
     }
     return 0;
 }
@@ -1696,23 +1696,23 @@ int CSequence::FindNamedData(const char *name)
    WHAT IT DOES: Requests the named scene. */
 void CSequence::RequestScene(const char *name)
 {
-    f_0023d4(name);
+    WantPackage(name);
 }
 
 /* @implements 0x005d68 us _ZN9CSequence16RequestScenePartEii
    WHAT IT DOES: Requests a scene part by its owner and name. */
 void CSequence::RequestScenePart(int a, int b)
 {
-    f_002380(a, b);
+    WantFile(a, b);
 }
 
 /* @implements 0x005d88 us __static_initialization_and_destruction_0
    WHAT IT DOES: Builds the sequence manager at program start and tears it down at exit. */
 
-/* @implements 0x005ea4 us _GLOBAL__I_D_1dd6b0
+/* @implements 0x005ea4 us _GLOBAL__I_g_sequence
    WHAT IT DOES: The program-start hook that builds the sequence manager. */
 
-/* @implements 0x005ec4 us _GLOBAL__D_D_1dd6b0
+/* @implements 0x005ec4 us _GLOBAL__D_g_sequence
    WHAT IT DOES: The program-exit hook that tears the sequence manager down. */
 
 /* @implements 0x005ee4 us _ZN9CSequenceC1Ev
