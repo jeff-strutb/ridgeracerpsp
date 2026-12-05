@@ -7826,9 +7826,11 @@ int *f_0650fc(int *out, char *t, char *x, char *y, void *key) {
 void f_064c6c(void *);
 struct NodeIt4 { char *n; int pad[3]; };
 
-/* @draft 0x0617f4 us f_0617f4
+/* @implements 0x0617f4 us f_0617f4
    WHAT IT DOES: unique insert into the tree: walks down comparing the key, finds the insertion parent, checks the predecessor for an equal key and either inserts through f_065348 (returning the node and 1) or returns the existing node and 0.
-   Remaining difference: global-alloc order only (s0/s1 and s2/s3 swapped). greg allocates y(10 refs) before x(7) and key before out (key's loop use raises its freq); retail gives x s0, y s1, out s2, key s3, so in retail x outranks y and out outranks key. */
+   HOW: the libstdc++ insert_unique shape with the node insert written at both of its call sites (cross-jumped later), which changes the register counts the allocator sees: x then y get s0 and s1, out s2, key s3.
+   WAITS: no
+   entry: a0 = result pair, a1 = tree owner, a2 = key; exit: v0 = a0 */
 struct InsRes4 { char *it; unsigned char ok; };
 InsRes4 *f_0617f4(InsRes4 *out, char *t, unsigned *key) {
     char *x;
@@ -7846,27 +7848,29 @@ InsRes4 *f_0617f4(InsRes4 *out, char *t, unsigned *key) {
     j.n = y;
     if (comp) {
         lm.n = *(char **)(*(char **)(t + 4) + 8);
-        if (j.n != lm.n)
-            f_064c6c(&j);
-        else
-            goto ins;
+        if (j.n == lm.n) {
+            f_065348((int *)&r, t, x, y, key);
+            out->ok = 1;
+            out->it = r.n;
+            return out;
+        }
+        f_064c6c(&j);
     }
-    if (!lt4d(*(unsigned *)(j.n + 16), *key)) {
-        out->ok = 0;
-        out->it = j.n;
-        return out;
-    }
-ins:
-    {
+    if (lt4d(*(unsigned *)(j.n + 16), *key)) {
         f_065348((int *)&r, t, x, y, key);
         out->ok = 1;
         out->it = r.n;
+        return out;
     }
+    out->ok = 0;
+    out->it = j.n;
     return out;
 }
-/* @draft 0x061910 us f_061910
+/* @implements 0x061910 us f_061910
    WHAT IT DOES: unique insert into the tree (twin of f_0617f4, inserting through f_0654a0): finds the insertion parent, checks the predecessor for an equal key and either inserts (returning the node and 1) or returns the existing node and 0.
-   Remaining difference: global-alloc order only (s0/s1 and s2/s3 swapped). greg allocates y(10 refs) before x(7) and key before out (key's loop use raises its freq); retail gives x s0, y s1, out s2, key s3, so in retail x outranks y and out outranks key. */
+   HOW: the libstdc++ insert_unique shape with the node insert written at both of its call sites (cross-jumped later), which changes the register counts the allocator sees: x then y get s0 and s1, out s2, key s3.
+   WAITS: no
+   entry: a0 = result pair, a1 = tree owner, a2 = key; exit: v0 = a0 */
 InsRes4 *f_061910(InsRes4 *out, char *t, unsigned *key) {
     char *x;
     char *y = *(char **)(t + 4);
@@ -7883,22 +7887,22 @@ InsRes4 *f_061910(InsRes4 *out, char *t, unsigned *key) {
     j.n = y;
     if (comp) {
         lm.n = *(char **)(*(char **)(t + 4) + 8);
-        if (j.n != lm.n)
-            f_064c6c(&j);
-        else
-            goto ins;
+        if (j.n == lm.n) {
+            f_0654a0((int *)&r, t, x, y, key);
+            out->ok = 1;
+            out->it = r.n;
+            return out;
+        }
+        f_064c6c(&j);
     }
-    if (!lt4d(*(unsigned *)(j.n + 16), *key)) {
-        out->ok = 0;
-        out->it = j.n;
-        return out;
-    }
-ins:
-    {
+    if (lt4d(*(unsigned *)(j.n + 16), *key)) {
         f_0654a0((int *)&r, t, x, y, key);
         out->ok = 1;
         out->it = r.n;
+        return out;
     }
+    out->ok = 0;
+    out->it = j.n;
     return out;
 }
 struct E44 { void **vt; int w1, w2, w3, w4, w5, w6, w7, w8, w9, w10; };
