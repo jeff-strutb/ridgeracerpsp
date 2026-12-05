@@ -60,7 +60,9 @@ public:
         dec = 1 << 1
     };
     ios_base() throw();
+    ~ios_base();
     void _M_init();
+    void _M_dispose_callbacks();
     locale imbue(const locale &loc);
     void _M_call_callbacks(event ev) throw();
     void register_callback(event_callback fn, int index);
@@ -76,6 +78,7 @@ public:
             : _M_next(cb), _M_fn(fn), _M_index(index), _M_refcount(0)
         {
         }
+        int _M_remove_reference() { return __exchange_and_add(&_M_refcount, -1); }
     };
     class Init {
     public:
@@ -244,6 +247,23 @@ ios_base::ios_base() throw()
 {
 }
 
+/* @implements 0x132288 us _ZNSt8ios_baseD2Ev
+   WHAT IT DOES: takes a stream down: tells the callbacks (erase event), frees them, frees the
+   user word array when it is not the one inside the stream, and releases the locale.
+   WAITS: no
+   entry: this; exit: nothing */
+/* @implements 0x132304 us _ZNSt8ios_baseD1Ev
+   WHAT IT DOES: the same destructor (complete object version). */
+ios_base::~ios_base()
+{
+    _M_call_callbacks(erase_event);
+    _M_dispose_callbacks();
+    if (_M_word != _M_local_word) {
+        delete[] _M_word;
+        _M_word = 0;
+    }
+}
+
 /* @implements 0x132380 us _ZNSt8ios_base17register_callbackEPFvNS_5eventERS_iEi
    WHAT IT DOES: adds an event callback (with its index) at the head of the stream's callback
    list.
@@ -252,6 +272,39 @@ ios_base::ios_base() throw()
 void ios_base::register_callback(event_callback fn, int index)
 {
     _M_callbacks = new _Callback_list(fn, index, _M_callbacks);
+}
+
+/* @implements 0x1323d8 us _ZNSt8ios_base17_M_call_callbacksENS_5eventE
+   WHAT IT DOES: calls every registered callback with the event, the stream and the callback's
+   index; an exception from a callback is swallowed.
+   WAITS: no
+   entry: this, the event; exit: nothing */
+void ios_base::_M_call_callbacks(event ev) throw()
+{
+    _Callback_list *p = _M_callbacks;
+    while (p) {
+        try {
+            (*p->_M_fn)(ev, *this, p->_M_index);
+        } catch (...) {
+        }
+        p = p->_M_next;
+    }
+}
+
+/* @implements 0x132468 us _ZNSt8ios_base20_M_dispose_callbacksEv
+   WHAT IT DOES: drops the stream's reference on each callback in the list, freeing each one that
+   had no other users, and empties the list.
+   WAITS: no
+   entry: this; exit: nothing */
+void ios_base::_M_dispose_callbacks()
+{
+    _Callback_list *p = _M_callbacks;
+    while (p && p->_M_remove_reference() == 0) {
+        _Callback_list *next = p->_M_next;
+        delete p;
+        p = next;
+    }
+    _M_callbacks = 0;
 }
 
 /* @implements 0x1324e4 us _ZNSt8ios_base15sync_with_stdioEb
