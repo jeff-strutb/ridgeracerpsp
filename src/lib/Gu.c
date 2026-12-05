@@ -1005,6 +1005,95 @@ void f_117180(int a, int b, void *c, void *d)
     GuPutCommand(9, 0);
 }
 
+/* @implements 0x117288 us GuEndObject
+   WHAT IT DOES: sceGuEndObject: closes a bounding-box call; the call's return slot is rewritten to jump to the current write position.
+   HOW: pops the saved position off the call stack D_2828c0, makes it the write pointer, writes base (16) and the command 9 with the address bits, restores the write pointer and tells the GE the new stall address.
+   WAITS: no
+   entry: none; exit: none */
+void GuEndObject(void)
+{
+    unsigned int *cur = D_282888->current;
+    D_282888->current = (unsigned int *)D_2828c0[D_282940 - 1];
+    GuPutCommand(16, ((unsigned int)cur >> 8) & 0xf0000);
+    GuPutCommand(9, (unsigned int)cur & 0xffffff);
+    D_282888->current = cur;
+    sceGeListUpdateStallAddr(D_282838[0], cur);
+    D_282940--;
+}
+
+/* Two 2D sprite corners: texture u,v then screen x,y,z, as 16 bit values at unaligned addresses in the draw buffer. */
+struct __attribute__((packed)) GuSpriteVert {
+    unsigned short u, v, x, y, z;
+};
+
+/* @implements 0x11732c us f_11732c
+   WHAT IT DOES: Draws one sprite as two 16 bit corner vertices (primitive 6, vertex type 0x800102: 16 bit texture and position, 2D). The second corner is the first plus the four extents in the current context's +60 array; flipU / flipV exchange the corners' u, v (1: u, 2: v, 3: both) and y, x and y, x (1: y, 2: x and y, 3: x).
+   HOW: allocates 20 bytes in the draw buffer, fills them, swaps fields per the two flip arguments through a stack temporary, draws.
+   WAITS: no
+   entry: x, y, z, u, v, flipU, flipV; exit: none */
+void f_11732c(int x, int y, int z, int u, int v, int flipU, int flipV)
+{
+    struct { unsigned short u, v, x, y; } t;
+    struct GuSpriteVert *p = (struct GuSpriteVert *)f_115dec(20);
+    unsigned short zz = z;
+
+    p[0].u = u;
+    p[0].v = v;
+    p[0].x = x;
+    p[0].y = y;
+    p[0].z = zz;
+    p[1].u = (unsigned short)D_282724[D_28288c].m60[0] + u;
+    p[1].v = (unsigned short)D_282724[D_28288c].m60[1] + v;
+    p[1].x = (unsigned short)D_282724[D_28288c].m60[2] + x;
+    p[1].y = (unsigned short)D_282724[D_28288c].m60[3] + y;
+    p[1].z = zz;
+    switch (flipU) {
+    case 0:
+        break;
+    case 1:
+        t.u = p[0].u;
+        p[0].u = p[1].u;
+        p[1].u = t.u;
+        break;
+    case 2:
+        t.v = p[0].v;
+        p[0].v = p[1].v;
+        p[1].v = t.v;
+        break;
+    case 3:
+        t.u = p[0].u;
+        t.v = p[0].v;
+        p[0].u = p[1].u;
+        p[0].v = p[1].v;
+        p[1].u = t.u;
+        p[1].v = t.v;
+        break;
+    }
+    switch (flipV) {
+    case 0:
+        break;
+    case 1:
+        t.y = p[0].y;
+        p[0].y = p[1].y;
+        p[1].y = t.y;
+        break;
+    case 2:
+        t.x = p[0].x;
+        t.y = p[0].y;
+        p[0].x = p[1].x;
+        p[0].y = p[1].y;
+        p[1].x = t.x;
+        p[1].y = t.y;
+        break;
+    case 3:
+        t.x = p[0].x;
+        p[0].x = p[1].x;
+        p[1].x = t.x;
+        break;
+    }
+    f_116dfc(6, 0x800102, 2, 0, p);
+}
+
 /* @implements 0x117738 us f_117738
    WHAT IT DOES: Stores four values into the current GU context's array at +60.
    HOW: D_282724[D_28288c].m60[0..3] = a, b, c, d.
