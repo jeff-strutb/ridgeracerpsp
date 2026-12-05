@@ -21,3 +21,5 @@ addr,name,evidence
 0x1b6018,_ZNSt10money_base18_S_default_patternE,rodata bytes 02 03 00 04 (symbol sign none value) copied by _S_construct_pattern 0x151520 and the moneypunct initialisers
 0x16ae70,strcoll,called by collate<char>::_M_compare 0x1514a4 with the two strings (result folded to -1/0/1)
 0x16af1c,strftime,called by __timepunct<char>::_M_put 0x151844 with (buf, maxlen, format, tm)
+0x1377f8,_ZNSt6locale2idC1Ev,called by ctype<char>'s static initialisation 0x154d8c with the address of ctype<char>::id (0x290bd8)
+0x290bd8,_ZNSt5ctypeIcE2idE,locale::id of ctype<char>: its index is read by use_facet<ctype<char>> 0x154ab8 and constructed by 0x154d8c
