@@ -11,9 +11,9 @@ extern "C" {
 
 /* Cubic pieces of the arc cosine (for |x| < 0.75) and arc sine over 32 steps, and quintic
    pieces of the arc tangent over 4 steps. */
-extern const float D_1ad730[][4];
-extern const float D_1ad8b0[][4];
-extern const float D_1ada30[][6];
+extern const float g_acosTable[][4];
+extern const float g_asinTable[][4];
+extern const float g_atanTable[][6];
 
 typedef struct Angle {
     float a;
@@ -35,9 +35,12 @@ static inline int Round(float f)
     return i;
 }
 
-/* @implements 0x0ccaec us f_0ccaec
-   WHAT IT DOES: Wraps an angle into (-pi, pi] by whole turns and returns it. */
-Angle *f_0ccaec(Angle *p)
+/* @implements 0x0ccaec us WrapAngle
+   WHAT IT DOES: Wraps an angle into (-pi, pi] by whole turns and returns it.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: Angle *p; exit: returns Angle */
+Angle *WrapAngle(Angle *p)
 {
     if (p->a > 3.14159274f) {
         do
@@ -50,10 +53,13 @@ Angle *f_0ccaec(Angle *p)
     return p;
 }
 
-/* @implements 0x0ccb84 us f_0ccb84
+/* @implements 0x0ccb84 us SinPoly
    WHAT IT DOES: Sine by a degree 11 polynomial for an angle within a half turn (mirrored
-   about a quarter turn). */
-float f_0ccb84(float x)
+   about a quarter turn).
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float SinPoly(float x)
 {
     float a = Abs(x);
     float z, p;
@@ -66,10 +72,13 @@ float f_0ccb84(float x)
     return p;
 }
 
-/* @implements 0x0ccc24 us f_0ccc24
+/* @implements 0x0ccc24 us CosPoly
    WHAT IT DOES: Cosine by a degree 12 polynomial for an angle within a half turn (mirrored
-   about a quarter turn, negated past it). */
-float f_0ccc24(float x)
+   about a quarter turn, negated past it).
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float CosPoly(float x)
 {
     float a = Abs(x);
     float t = a;
@@ -83,10 +92,13 @@ float f_0ccc24(float x)
     return p;
 }
 
-/* @implements 0x0cccd8 us f_0cccd8
+/* @implements 0x0cccd8 us TanSeries
    WHAT IT DOES: Tangent by its degree 11 series (the argument folded by pi past a full
-   turn). */
-float f_0cccd8(float x)
+   turn).
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float TanSeries(float x)
 {
     float a = Abs(x);
     float z, p;
@@ -99,9 +111,12 @@ float f_0cccd8(float x)
     return p;
 }
 
-/* @implements 0x0ccd78 us f_0ccd78
-   WHAT IT DOES: Arc sine by its degree 11 series. */
-float f_0ccd78(float x)
+/* @implements 0x0ccd78 us AsinSeries
+   WHAT IT DOES: Arc sine by its degree 11 series.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float AsinSeries(float x)
 {
     float a = Abs(x);
     float z, p;
@@ -114,9 +129,12 @@ float f_0ccd78(float x)
     return p;
 }
 
-/* @implements 0x0cce04 us f_0cce04
-   WHAT IT DOES: Arc cosine as pi/2 minus the arc sine series. */
-float f_0cce04(float x)
+/* @implements 0x0cce04 us AcosSeries
+   WHAT IT DOES: Arc cosine as pi/2 minus the arc sine series.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float AcosSeries(float x)
 {
     float a = Abs(x);
     float z, p;
@@ -129,10 +147,13 @@ float f_0cce04(float x)
     return p;
 }
 
-/* @implements 0x0cce9c us f_0cce9c
+/* @implements 0x0cce9c us AcosTable
    WHAT IT DOES: Arc cosine from the tables: the arc cosine table below 0.75, else twice the
-   arc sine of sqrt((1 - |x|) / 2); pi minus the result for negative x. */
-float f_0cce9c(float x)
+   arc sine of sqrt((1 - |x|) / 2); pi minus the result for negative x.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float AcosTable(float x)
 {
     float a = Abs(x);
     int i;
@@ -140,7 +161,7 @@ float f_0cce9c(float x)
     if (a < 0.75f) {
         i = Round(a * 32.0f);
         a = a - (float)i * 0.03125f;
-        c = D_1ad730[i];
+        c = g_acosTable[i];
         a = ((c[0] * a + c[1]) * a + c[2]) * a + c[3];
         if (x < 0.0f)
             return -8.90890988e-06f - a + 3.14160156f;
@@ -149,7 +170,7 @@ float f_0cce9c(float x)
     a = __builtin_sqrtf((1.0f - a) * 0.5f);
     i = Round(a * 32.0f);
     a = a - (float)i * 0.03125f;
-    c = D_1ad8b0[i];
+    c = g_asinTable[i];
     float r = ((c[0] * a + c[1]) * a + c[2]) * a + c[3];
     a = r + r;
     if (x < 0.0f)
@@ -157,10 +178,13 @@ float f_0cce9c(float x)
     return a;
 }
 
-/* @implements 0x0ccfe0 us f_0ccfe0
+/* @implements 0x0ccfe0 us AsinTable
    WHAT IT DOES: Arc sine from the arc sine table below 0.75, else pi/2 minus twice the arc
-   sine of sqrt((1 - |x|) / 2); negated for negative x. */
-float f_0ccfe0(float x)
+   sine of sqrt((1 - |x|) / 2); negated for negative x.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float AsinTable(float x)
 {
     float a = Abs(x);
     int i;
@@ -168,7 +192,7 @@ float f_0ccfe0(float x)
     if (a < 0.75f) {
         i = Round(a * 32.0f);
         a = a - (float)i * 0.03125f;
-        c = D_1ad8b0[i];
+        c = g_asinTable[i];
         a = ((c[0] * a + c[1]) * a + c[2]) * a + c[3];
         if (!(x < 0.0f))
             return a;
@@ -177,7 +201,7 @@ float f_0ccfe0(float x)
     a = __builtin_sqrtf((1.0f - a) * 0.5f);
     i = Round(a * 32.0f);
     a = a - (float)i * 0.03125f;
-    c = D_1ad8b0[i];
+    c = g_asinTable[i];
     float r = ((c[0] * a + c[1]) * a + c[2]) * a + c[3];
     float q = -4.45445494e-06f - (r + r) + 1.57080078f;
     if (x < 0.0f)
@@ -185,71 +209,83 @@ float f_0ccfe0(float x)
     return q;
 }
 
-float f_0cd1b0(float t);
+float AtanKernel(float t);
 
-/* @implements 0x0cd12c us f_0cd12c
+/* @implements 0x0cd12c us AtanTable
    WHAT IT DOES: Arc tangent: the table kernel for |x| <= 1, else pi/2 minus the kernel of
-   1/|x|; negated for negative x. */
-float f_0cd12c(float x)
+   1/|x|; negated for negative x.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float AtanTable(float x)
 {
     float a = Abs(x);
     float r;
     float t;
     if (a <= 1.0f)
-        t = f_0cd1b0(a);
+        t = AtanKernel(a);
     else
-        t = -4.45445494e-06f - f_0cd1b0(1.0f / a) + 1.57080078f;
+        t = -4.45445494e-06f - AtanKernel(1.0f / a) + 1.57080078f;
     r = t;
     if (x < 0.0f)
         r = -r;
     return r;
 }
 
-/* @implements 0x0cd1b0 us f_0cd1b0
-   WHAT IT DOES: Arc tangent of t in [0, 1] from the table of quintic pieces. */
-float f_0cd1b0(float t)
+/* @implements 0x0cd1b0 us AtanKernel
+   WHAT IT DOES: Arc tangent of t in [0, 1] from the table of quintic pieces.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float t; exit: returns float */
+float AtanKernel(float t)
 {
     int i = Round(t * 4.0f);
     const float *c;
     t = t - (float)i * 0.25f;
-    c = D_1ada30[i];
+    c = g_atanTable[i];
     return ((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5];
 }
 
-/* @implements 0x0cd238 us f_0cd238
-   WHAT IT DOES: Arc tangent of y / x over the full turn (0 for the origin), by octant. */
-float f_0cd238(float y, float x)
+/* @implements 0x0cd238 us Atan2Table
+   WHAT IT DOES: Arc tangent of y / x over the full turn (0 for the origin), by octant.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float y, float x; exit: returns float */
+float Atan2Table(float y, float x)
 {
     if (x == 0.0f && y == 0.0f)
         return 0.0f;
     if (0.0f <= y) {
         if (0.0f <= x) {
             if (y <= x)
-                return f_0cd1b0(y / x);
-            return -4.45445494e-06f - f_0cd1b0(x / y) + 1.57080078f;
+                return AtanKernel(y / x);
+            return -4.45445494e-06f - AtanKernel(x / y) + 1.57080078f;
         }
         x = -x;
         if (y <= x)
-            return -8.90890988e-06f - f_0cd1b0(y / x) + 3.14160156f;
-        return f_0cd1b0(x / y) - 4.45445494e-06f + 1.57080078f;
+            return -8.90890988e-06f - AtanKernel(y / x) + 3.14160156f;
+        return AtanKernel(x / y) - 4.45445494e-06f + 1.57080078f;
     }
     y = -y;
     if (0.0f <= x) {
         if (y <= x)
-            return -f_0cd1b0(y / x);
-        return f_0cd1b0(x / y) + 4.45445494e-06f - 1.57080078f;
+            return -AtanKernel(y / x);
+        return AtanKernel(x / y) + 4.45445494e-06f - 1.57080078f;
     }
     x = -x;
     if (y <= x)
-        return f_0cd1b0(y / x) + 8.90890988e-06f - 3.14160156f;
-    return 4.45445494e-06f - f_0cd1b0(x / y) - 1.57080078f;
+        return AtanKernel(y / x) + 8.90890988e-06f - 3.14160156f;
+    return 4.45445494e-06f - AtanKernel(x / y) - 1.57080078f;
 }
 
-/* @implements 0x0cd3cc us f_0cd3cc
+/* @implements 0x0cd3cc us TanRational
    WHAT IT DOES: Tangent: reduces by the nearest multiple of pi/2 and uses a rational
    approximation, inverted (negative reciprocal) for odd multiples; the largest float for
-   an odd multiple's zero. */
-float f_0cd3cc(float x)
+   an odd multiple's zero.
+   HOW: series, table or rational approximation in plain floating point
+   WAITS: no
+   entry: float x; exit: returns float */
+float TanRational(float x)
 {
     float k = x * 0.636619747f;
     int n;

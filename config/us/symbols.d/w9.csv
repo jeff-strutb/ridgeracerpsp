@@ -102,3 +102,6 @@ addr,name,evidence
 0x1d1110,g_menuChoice,item the player chose on the main menu screen (screen answer 6): stored by the menu state 3 and switched on by the leave state (0x0086c0) to pick the game mode to request
 0x1d110c,g_selectedMode,race mode taken from the settings the main menu screen returns (Settings +8) and given back to it by FillScreenSettings (0x007d80); SingleRaceModeJob switches on it
 0x1d1108,g_selectedCourse,the course taken from the settings the main menu screen returns (Settings +280); FillScreenSettings sets it to -1 to forget it
+0x1ad730,g_acosTable,rows of four floats the arc cosine routine AcosTable (0x0cce9c) indexes for |x| below 0.75 (src/system/MathFunc.cpp)
+0x1ad8b0,g_asinTable,rows of four floats AsinTable (0x0ccfe0) indexes for |x| below 0.75 and AcosTable reuses for the upper range (src/system/MathFunc.cpp)
+0x1ada30,g_atanTable,rows of six floats (quintic pieces) AtanKernel (0x0cd1b0) indexes for t in [0, 1] (src/system/MathFunc.cpp)
