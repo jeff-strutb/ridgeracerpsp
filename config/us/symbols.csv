@@ -624,3 +624,15 @@ addr,name,evidence
 0x27f150,g_fadeLevel,"the screen fade level (the edges' alpha): nothing is drawn at zero or below; ResetFade clears it (src/race/ScreenFade.cpp)"
 0x27f154,g_fadeCentreAlpha,"the screen fade's centre alpha (src/race/ScreenFade.cpp WriteFadeFan)"
 0x27f158,g_fadeGrey,"the grey level of both colours of the screen fade (src/race/ScreenFade.cpp WriteFadeFan)"
+0x2910c4,_ZSt3cin,istream object built by ios_base::Init::_S_ios_create 0x131b30 (istream vtable _ZTVSi+12 stored at +0; its stdin buffer buf_cin 0x290f74)
+0x291154,_ZSt4cout,ostream object built by _S_ios_create 0x131b30 (vtable _ZTVSo+12 at +0, buffer 0x290ecc); cin.tie(&cout) stores it at cin+0x70
+0x2911e0,_ZSt4cerr,ostream object built by _S_ios_create 0x131b30; flags(unitbuf=8192) stored at its ios_base flags
+0x29126c,_ZSt4clog,ostream object built by _S_ios_create 0x131b30 on the same buffer as cerr (0x29101c)
+0x1b6c48,_ZTVSo,vtable of basic_ostream<char>: _S_ios_create stores 0x1b6c54 (+12) as the object's vptr
+0x1b5e80,_ZTVSi,vtable of basic_istream<char>: _S_ios_create stores 0x1b5e8c (+12) as the object's vptr
+0x1d827c,_ZNSt6locale13_S_categoriesE,array of the 6 LC_* names walked by locale::locale(const char*) 0x135b1c: each is the getenv argument (strings "LC_CTYPE", ...)
+0x28cb98,_ZNSt6locale10_S_classicE,the classic locale's _Impl pointer: locale::classic() 0x1373e0 tests it and stores the new _Impl there
+0x28cb9c,_ZNSt6locale9_S_globalE,the global locale's _Impl pointer: locale::classic() stores it right after _S_classic; locale::global() 0x137010 swaps it
+0x1d8278,_ZNSt10__num_base12_S_atoms_outE,pointer to the output digit table ("-+xX0123456789abcdef0123456789ABCDEF") read by the __locale_cache<numpunct<char> > constructors (0x13bfc4 widens it through ctype) 
+0x15a0dc,_ZNSt12__basic_fileIcEC1EPi,called by the basic_filebuf constructor 0x15572c with the address of its lock member (the 4 byte single-thread mutex)
+0x1b81bc,__clz_tab,libgcc table of leading-zero counts (256 bytes, indexed by the top byte of a divisor): read by __udivdi3 0x163544 and __umoddi3 0x163a94
