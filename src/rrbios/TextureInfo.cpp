@@ -140,8 +140,8 @@ public:
 template <class T> class CKeyTable {
 public:
     struct Node {
-        Node *m0;
-        Node *m4;
+        Node *high;
+        Node *low;
         unsigned int key;
         T *value;
     };
@@ -189,7 +189,7 @@ using namespace RRBios::TextureManager;
 typedef CLinkList<CInfo>::Node InfoNode;
 
 extern signed char D_1d1a00[];
-CKeyLinkList<CInfo> D_23c240;
+CKeyLinkList<CInfo> g_textureInfoStore;
 
 /* The smallest power of two at least n (n up to 512). */
 static inline int Pow2(int n)
@@ -228,45 +228,45 @@ static inline void ClutList(unsigned int *c, unsigned int fmt, unsigned int num,
     sceKernelDcacheWritebackInvalidateRange(c, 32);
 }
 
-/* @implements 0x023340 us f_023340
+/* @implements 0x023340 us TextureInfoAlloc
    WHAT IT DOES: Makes room for n textures: the keyed table and the pool of n records, all on
    the free list. Returns 0 if the table cannot be made. */
-int f_023340(unsigned int n)
+int TextureInfoAlloc(unsigned int n)
 {
-    CKeyLinkList<CInfo> *g = &D_23c240;
+    CKeyLinkList<CInfo> *g = &g_textureInfoStore;
     if (!g->m_table.Alloc(n))
         return 0;
     return g->Alloc(n);
 }
 
-/* @implements 0x0233dc us f_0233dc
+/* @implements 0x0233dc us TextureInfoFree
    WHAT IT DOES: Frees the keyed table and the record pool. */
-void f_0233dc(void)
+void TextureInfoFree(void)
 {
-    CKeyLinkList<CInfo> *g = &D_23c240;
+    CKeyLinkList<CInfo> *g = &g_textureInfoStore;
     g->m_table.Free();
     g->Free();
 }
 
-/* @implements 0x023444 us f_023444
+/* @implements 0x023444 us TextureInfoClear
    WHAT IT DOES: Forgets every texture: empties the keyed table and puts every record back on
    the free list. */
-void f_023444(void)
+void TextureInfoClear(void)
 {
-    CKeyLinkList<CInfo> *g = &D_23c240;
+    CKeyLinkList<CInfo> *g = &g_textureInfoStore;
     g->m_table.Reset();
     g->Reset();
 }
 
-/* @implements 0x02347c us f_02347c
+/* @implements 0x02347c us TextureInfoFind
    WHAT IT DOES: Finds the record of the texture with the given id, or 0. */
-CInfo *f_02347c(unsigned int id)
+CInfo *TextureInfoFind(unsigned int id)
 {
-    CKeyLinkList<CInfo> *g = &D_23c240;
+    CKeyLinkList<CInfo> *g = &g_textureInfoStore;
     return g->m_table.Find(id);
 }
 
-/* @draft 0x0234a4 us f_0234a4
+/* @draft 0x0234a4 us TextureInfoAdd
    WHAT IT DOES: Takes a record for a new texture id, at the front of the used list, and enters
    it in the table with its command lists cleared. If the id is already present the record goes
    back to the free list and 0 is returned.
@@ -274,11 +274,11 @@ CInfo *f_02347c(unsigned int id)
    Retail returns 0 from the Erase arm and p from the other (a null p jumps to the `move v0,zero`
    block), but writing two returns (`Erase; return 0;` / `return p;`) makes the success arm the
    fall-through and still uses a2 (49 words). */
-CInfo *f_0234a4(unsigned int id)
+CInfo *TextureInfoAdd(unsigned int id)
 {
     CInfo tmp;
-    CKeyLinkList<CInfo> *g = &D_23c240;
-    CLinkList<CInfo> *l = &D_23c240;
+    CKeyLinkList<CInfo> *g = &g_textureInfoStore;
+    CLinkList<CInfo> *l = &g_textureInfoStore;
     InfoNode *n = l->Insert(l->m_used.next, tmp);
     CInfo *p = &n->data;
     CInfo *r = 0;
@@ -297,14 +297,14 @@ CInfo *f_0234a4(unsigned int id)
     return r;
 }
 
-/* @implements 0x023588 us f_023588
+/* @implements 0x023588 us TextureInfoRemove
    WHAT IT DOES: Drops the texture with the given id. Returns 1 if it was present. */
-int f_023588(unsigned int id)
+int TextureInfoRemove(unsigned int id)
 {
-    return D_23c240.Remove(id);
+    return g_textureInfoStore.Remove(id);
 }
 
-/* @draft 0x0235ac us f_0235ac
+/* @draft 0x0235ac us TextureInfoBuild
    WHAT IT DOES: Builds a texture's GE command lists from its file header: the palette load list
    (mode, address, load) if it has a palette, and the select list (texture mode, pixel format,
    then the address, buffer width and size of every mipmap level), and flushes both from the
@@ -313,7 +313,7 @@ int f_023588(unsigned int id)
    Writing `int a = img;` right after the tex[0] store gives retail's separate copy (move t8,img)
    but img lands in t2 not a3 and the function grows a word (189 words): retail's img in a3 is
    decided elsewhere (the div check sits 16 insns after the div in retail, next to it here). */
-void f_0235ac(CInfo *info, TexHeader *h)
+void TextureInfoBuild(CInfo *info, TexHeader *h)
 {
     info->head = *h;
     if (h->clutOfs) {
@@ -363,11 +363,11 @@ void f_0235ac(CInfo *info, TexHeader *h)
     info->texList = start;
 }
 
-/* @implements 0x023988 us f_023988
+/* @implements 0x023988 us TextureInfoSetClut
    WHAT IT DOES: Builds only a palette load list (mode, address, count) for a texture whose
    palette is given directly, flushes it from the data cache, and marks the record as having no
    select list. */
-void f_023988(CInfo *info, unsigned int fmt, unsigned int num, int a)
+void TextureInfoSetClut(CInfo *info, unsigned int fmt, unsigned int num, int a)
 {
     ClutList(info->clut, fmt, num, a);
     info->clutList = info->clut;
@@ -375,10 +375,10 @@ void f_023988(CInfo *info, unsigned int fmt, unsigned int num, int a)
     info->texList = 0;
 }
 
-/* @implements 0x023a20 us f_023a20
+/* @implements 0x023a20 us TextureInfoSetImage
    WHAT IT DOES: Builds the select list of a texture given directly (pixel format, width, height
    and video memory address): no mipmaps, buffer width rounded up to 64, and flushes it. */
-void f_023a20(CInfo *info, unsigned int format, int w, int h, int a)
+void TextureInfoSetImage(CInfo *info, unsigned int format, int w, int h, int a)
 {
     unsigned int *start = info->tex;
     int bw = (w + 63) / 64 * 64;
@@ -463,10 +463,10 @@ template <class T> void CKeyTable<T>::Reset()
         unsigned int i;
         m_free = n;
         for (i = 0; i < m_capacity - 1; i++) {
-            n->m0 = n + 1;
+            n->high = n + 1;
             n++;
         }
-        n->m0 = 0;
+        n->high = 0;
         Node **b = m_bucket;
         for (i = 0; i < 101; i++)
             *b++ = &m_nil;
@@ -509,22 +509,22 @@ template <class T> int CKeyTable<T>::Insert(unsigned int key, T *value)
     Node **link = &m_bucket[h];
     while (key != (*link)->key) {
         if ((*link)->key < key)
-            link = &(*link)->m0;
+            link = &(*link)->high;
         else
-            link = &(*link)->m4;
+            link = &(*link)->low;
     }
     Node *n = *link;
     if (n != &m_nil)
         return 0;
     Node *f = m_free;
-    Node *next = f->m0;
+    Node *next = f->high;
     if (next == 0)
         return 0;
     f->key = key;
     f->value = value;
     m_num++;
     m_free = next;
-    f->m0 = f->m4 = n;
+    f->high = f->low = n;
     *link = f;
     return 1;
 }
@@ -558,29 +558,29 @@ template <class T> int CKeyTable<T>::Remove(unsigned int key)
     Node **link = &m_bucket[h];
     while (key != (*link)->key) {
         if ((*link)->key < key)
-            link = &(*link)->m0;
+            link = &(*link)->high;
         else
-            link = &(*link)->m4;
+            link = &(*link)->low;
     }
     Node *n = *link;
     if (n == &m_nil)
         return 0;
-    if (n->m0 == &m_nil) {
-        *link = n->m4;
-    } else if (n->m4 == &m_nil) {
-        *link = n->m0;
+    if (n->high == &m_nil) {
+        *link = n->low;
+    } else if (n->low == &m_nil) {
+        *link = n->high;
     } else {
-        Node **pl = &n->m4;
-        while ((*pl)->m0 != &m_nil)
-            pl = &(*pl)->m0;
+        Node **pl = &n->low;
+        while ((*pl)->high != &m_nil)
+            pl = &(*pl)->high;
         Node *s = *pl;
-        *pl = s->m4;
-        s->m0 = n->m0;
-        s->m4 = n->m4;
+        *pl = s->low;
+        s->high = n->high;
+        s->low = n->low;
         *link = s;
     }
     m_num--;
-    n->m0 = m_free;
+    n->high = m_free;
     m_free = n;
     return 1;
 }
@@ -601,9 +601,9 @@ template <class T> typename CKeyTable<T>::Node *CKeyTable<T>::FindNode(unsigned 
     Node *n = m_bucket[h];
     while (key != n->key) {
         if (n->key < key)
-            n = n->m0;
+            n = n->high;
         else
-            n = n->m4;
+            n = n->low;
     }
     if (n == &m_nil)
         return 0;

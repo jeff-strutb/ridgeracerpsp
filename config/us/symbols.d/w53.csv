@@ -1,0 +1,8 @@
+addr,name,evidence
+0x23c240,g_textureInfoStore,CKeyLinkList<CInfo> (vtable _ZTV12CKeyLinkListIN6RRBios14TextureManager5CInfoEE) built by the static init 0x023b6c and used by every TextureInfo* function in src/rrbios/TextureInfo.cpp: the texture info store
+0x0c6078,PolyTreeLoad,src/race/PolyTree.cpp: loads a tree from course data (WallHit calls it with the course's "WallHit" data)
+0x0c61b4,PolyTreeFree,src/race/PolyTree.cpp: frees the unpacked node array of a loaded tree; WallHit Free and the PolySet destructor call it
+0x0c6580,PolyTreeFindIds,src/race/PolyTree.cpp: gathers the polygon ids under a point from one root; WallHit FindPolygons returns its count
+0x0c6078,PolyTreeLoad,src/race/PolyTree.cpp: loads a tree from course data (WallHit calls it with the course's "WallHit" data)
+0x0c61b4,PolyTreeFree,src/race/PolyTree.cpp: frees the unpacked node array of a loaded tree; WallHit Free and the PolySet destructor call it
+0x0c6580,PolyTreeFindIds,src/race/PolyTree.cpp: gathers the polygon ids under a point from one root; WallHit FindPolygons returns its count

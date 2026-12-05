@@ -4,9 +4,9 @@
    its bounding box, found through a slot table. One global instance (g_wallHit). */
 
 extern "C" {
-void f_0c6078(void *set, void *data);
-void f_0c61b4(void *set);
-int f_0c6580(void *set, void **found, int max, float x, float z);
+void PolyTreeLoad(void *set, void *data);
+void PolyTreeFree(void *set);
+int PolyTreeFindIds(void *set, void **found, int max, float x, float z);
 }
 
 struct Vec4 {
@@ -27,7 +27,7 @@ struct PolySet {
         m16 = 0;
         m20 = 0;
     }
-    ~PolySet() { f_0c61b4(this); }
+    ~PolySet() { PolyTreeFree(this); }
     int m0, m4, m8, m12, m16, m20;
 };
 
@@ -46,13 +46,13 @@ struct Wall {
 class CManagerBase {
 public:
     CManagerBase() : m4(0) {}
-    virtual ~CManagerBase() { f_0c5954(); }
-    virtual void f_0c5938(void *data);
-    void f_0c5954();
-    int f_0c5970(void **found, Vec4 *pos, int max);
-    int f_0c5998(void **found, Vec4 *pos, int max, int *nPoly);
-    int f_0c5b04(float a, float b, float w, float d);
-    void f_0c5cf4(int id);
+    virtual ~CManagerBase() { Free(); }
+    virtual void Load(void *data);
+    void Free();
+    int FindPolygons(void **found, Vec4 *pos, int max);
+    int FindPolygonsAndAddedWalls(void **found, Vec4 *pos, int max, int *nPoly);
+    int AddWall(float a, float b, float w, float d);
+    void RemoveWall(int id);
 
     void *m4;
     PolySet set;
@@ -70,38 +70,38 @@ public:
             slot[i] = -1;
     }
     virtual ~CManager() {}
-    virtual void f_0c5938(void *data);
+    virtual void Load(void *data);
 };
 
-/* @implements 0x0c5938 us _ZN3Map7WallHit12CManagerBase8f_0c5938EPv
+/* @implements 0x0c5938 us _ZN3Map7WallHit12CManagerBase4LoadEPv
    WHAT IT DOES: Loads the course's wall polygons. */
-void CManagerBase::f_0c5938(void *data)
+void CManagerBase::Load(void *data)
 {
-    f_0c6078(&set, data);
+    PolyTreeLoad(&set, data);
 }
 
-/* @implements 0x0c5954 us _ZN3Map7WallHit12CManagerBase8f_0c5954Ev
+/* @implements 0x0c5954 us _ZN3Map7WallHit12CManagerBase4FreeEv
    WHAT IT DOES: Frees the course's wall polygons. */
-void CManagerBase::f_0c5954()
+void CManagerBase::Free()
 {
-    f_0c61b4(&set);
+    PolyTreeFree(&set);
 }
 
-/* @implements 0x0c5970 us _ZN3Map7WallHit12CManagerBase8f_0c5970EPPvP4Vec4i
+/* @implements 0x0c5970 us _ZN3Map7WallHit12CManagerBase12FindPolygonsEPPvP4Vec4i
    WHAT IT DOES: Finds up to max course wall polygons under a point; returns how many. */
-int CManagerBase::f_0c5970(void **found, Vec4 *pos, int max)
+int CManagerBase::FindPolygons(void **found, Vec4 *pos, int max)
 {
-    return f_0c6580(&set, found, max, pos->x, pos->z);
+    return PolyTreeFindIds(&set, found, max, pos->x, pos->z);
 }
 
-/* @implements 0x0c5998 us _ZN3Map7WallHit12CManagerBase8f_0c5998EPPvP4Vec4iPi
+/* @implements 0x0c5998 us _ZN3Map7WallHit12CManagerBase25FindPolygonsAndAddedWallsEPPvP4Vec4iPi
    WHAT IT DOES: Finds the course wall polygons under a point (their count stored through
    nPoly when given), then appends the outline points of every added wall whose box holds the
    point and that lie within 15000 of it (from the third point to the third last). At most 64
    are stored and counted. */
-int CManagerBase::f_0c5998(void **found, Vec4 *pos, int max, int *nPoly)
+int CManagerBase::FindPolygonsAndAddedWalls(void **found, Vec4 *pos, int max, int *nPoly)
 {
-    int n = f_0c6580(&set, found, max, pos->x, pos->z);
+    int n = PolyTreeFindIds(&set, found, max, pos->x, pos->z);
     int k, j;
 
     if (nPoly)
@@ -125,7 +125,7 @@ int CManagerBase::f_0c5998(void **found, Vec4 *pos, int max, int *nPoly)
     return n;
 }
 
-/* @draft 0x0c5b04 us _ZN3Map7WallHit12CManagerBase8f_0c5b04Effff
+/* @draft 0x0c5b04 us _ZN3Map7WallHit12CManagerBase7AddWallEffff
    DRAFT: two words differ, the register holding the wall size 84 for the multiply (v0 in
    retail, a1 here); every ordering of the count and slot statements tried keeps it.
    Named cause (lreg dump): local-alloc's combine_regs ties the constant 84 (r199, dies in
@@ -135,7 +135,7 @@ int CManagerBase::f_0c5998(void **found, Vec4 *pos, int max, int *nPoly)
    product's quantity was taken first). No source shape identified; no change made.
    WHAT IT DOES: Adds a wall in the first free slot: an 8 point outline and its bounding box
    grown by 15000 on every side. Returns the slot. */
-int CManagerBase::f_0c5b04(float a, float b, float w, float d)
+int CManagerBase::AddWall(float a, float b, float w, float d)
 {
     int id = -1;
     int i;
@@ -183,10 +183,10 @@ int CManagerBase::f_0c5b04(float a, float b, float w, float d)
     return id;
 }
 
-/* @implements 0x0c5cf4 us _ZN3Map7WallHit12CManagerBase8f_0c5cf4Ei
+/* @implements 0x0c5cf4 us _ZN3Map7WallHit12CManagerBase10RemoveWallEi
    WHAT IT DOES: Removes the wall in a slot: the last wall moves into its place and the slot
    that held the last wall is pointed there; the slot is freed. */
-void CManagerBase::f_0c5cf4(int id)
+void CManagerBase::RemoveWall(int id)
 {
     int i;
 
@@ -203,11 +203,11 @@ void CManagerBase::f_0c5cf4(int id)
     slot[id] = -1;
 }
 
-/* @implements 0x0c6034 us _ZN3Map7WallHit8CManager8f_0c5938EPv
+/* @implements 0x0c6034 us _ZN3Map7WallHit8CManager4LoadEPv
    WHAT IT DOES: Loads the course's wall polygons and removes every added wall. */
-void CManager::f_0c5938(void *data)
+void CManager::Load(void *data)
 {
-    CManagerBase::f_0c5938(data);
+    CManagerBase::Load(data);
     count = 0;
     for (int i = 0; i < 128; i++)
         slot[i] = -1;
@@ -228,7 +228,7 @@ void CManager::f_0c5938(void *data)
 Map::WallHit::CManager g_wallHit;
 
 /* @implements 0x0c5dc4 us __static_initialization_and_destruction_0
-   HOW: the inlined constructor's zero stores are ordered by sched2; m4 is a pointer and count a
+   HOW: the inlined constructor's zero stores are ordered by sched2; the pointer member is a pointer and count a
    long so no store-store dependence ties them to the polygon set's int words (handbook rule 50).
    WHAT IT DOES: Constructs the global wall hit manager at start up and destroys it at exit. */
 /* @implements 0x0c5ea4 us _GLOBAL__I
