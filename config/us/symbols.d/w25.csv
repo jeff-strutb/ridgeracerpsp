@@ -26,3 +26,7 @@ addr,name,evidence
 0x23c1e4,g_clearColor,"the colour the screen is cleared to: SetClearColor (0x021ff8) stores color&0xffffff here and the clear command writer 0x02202c reads it"
 0x23c1e8,g_clearStencil,"the stencil value the screen is cleared to: 0x022010 stores stencil&0xff here and 0x02202c moves it into the alpha bits of the clear colour"
 0x23c1ec,g_clearDepth,"the depth the screen is cleared to: 0x022020 stores it and 0x02202c writes it as the depth of the clearing sprites"
+0x1157f8,_ZN12CNuCPackFileC1Ev,"called with the address of the pack file reader D_2826d4 by the static constructor of src/sound/SoundPack.cpp; an empty function directly before the reader's three getters (0x115800 CNuCPackFile::GetFileCount, src/sound/NuCPackFile.cpp): the complete object constructor of that class (the base one is 0x1157f0)"
+0x1157c8,NuDebugPrint,"the sound library's debug print, compiled out (src/sound/SoundMath.c f_1157c8 body is empty); called by the pack file getters (0x115800..) and the preload pack reader (0x114bfc..) to report a null header or a bad id"
+0x2826d4,g_nuPackFile,"the CNuCPackFile pack directory reader object: constructed by the static initialiser in SoundPack.cpp and called by PackFileCount/PackFileOffset/PackUnitSize (0x114a4c..)"
+0x2826d8,g_packPreload,"the CPackPreload preload pack reader object: constructed by the static initialiser in SoundPack.cpp (0x114bf4) and called by PreloadUnitSize/PreloadStreamCount/PreloadSize/PreloadStreamOffset (0x114ac0..)"

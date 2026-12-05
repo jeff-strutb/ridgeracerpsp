@@ -1,85 +1,82 @@
 /* The sound pack globals (retail 0x114a4c to 0x114bec): the pack file directory reader
-   (D_2826d4, 0x115800) and the preload pack reader (D_2826d8, 0x114bfc), constructed at
+   (g_nuPackFile, 0x115800) and the preload pack reader (g_packPreload, 0x114bfc), constructed at
    start up, and the plain functions the sound code calls them through. */
 
-class CPackFile;
-class CPackPreload;
+struct PackDataHeader;
+struct PreloadHeader;
 
-extern "C" {
-void f_1157f8(CPackFile *p);    /* CPackFile's constructor */
-void f_114bf4(CPackPreload *p); /* CPackPreload's constructor */
-}
-
-class CPackFile {
+/* The pack directory reader (src/sound/NuCPackFile.cpp) and the preload pack reader
+   (src/sound/PackPreload.cpp); the constructors are out of line in their object files. */
+class CNuCPackFile {
 public:
-    CPackFile() { f_1157f8(this); }
-    ~CPackFile() {}
-    int f_115800(void *data);
-    int f_115834(void *data, int i);
-    int f_1158a4(void *data);
+    CNuCPackFile();
+    ~CNuCPackFile() {}
+    int GetFileCount(PackDataHeader *h);
+    int GetFileOffset(PackDataHeader *h, int fileNo);
+    int GetUnitSize(PackDataHeader *h);
 };
 
 class CPackPreload {
 public:
-    CPackPreload() { f_114bf4(this); }
+    CPackPreload();
     ~CPackPreload() {}
-    int f_114bfc(void *data);
-    int f_114c30(void *data);
-    int f_114c64(void *data);
-    int f_114ca4(void *data, int id);
+    int GetUnitSize(PreloadHeader *h);
+    int GetStreamCount(PreloadHeader *h);
+    int GetSize(PreloadHeader *h);
+    int GetStreamOffset(PreloadHeader *h, int id);
 };
 
-CPackFile D_2826d4;
-CPackPreload D_2826d8;
+CNuCPackFile g_nuPackFile;
+CPackPreload g_packPreload;
 
 extern "C" {
-/* @implements 0x114a4c us f_114a4c
+/* @implements 0x114a4c us PackFileCount
    WHAT IT DOES: Returns the number of files in a pack file. */
-int f_114a4c(void *data)
+int PackFileCount(PackDataHeader *data)
 {
-    return D_2826d4.f_115800(data);
+    return g_nuPackFile.GetFileCount(data);
 }
 
-/* @implements 0x114a70 us f_114a70
+/* @implements 0x114a70 us PackFileOffset
    WHAT IT DOES: Returns file i's offset in a pack file. */
-int f_114a70(void *data, int i)
+int PackFileOffset(PackDataHeader *data, int i)
 {
-    return D_2826d4.f_115834(data, i);
+    return g_nuPackFile.GetFileOffset(data, i);
 }
 
-/* @implements 0x114a9c us f_114a9c
+/* @implements 0x114a9c us PackUnitSize
    WHAT IT DOES: Returns a pack file's unit size. */
-int f_114a9c(void *data)
+int PackUnitSize(PackDataHeader *data)
 {
-    return D_2826d4.f_1158a4(data);
+    return g_nuPackFile.GetUnitSize(data);
 }
 
-/* @implements 0x114ac0 us f_114ac0
+/* @implements 0x114ac0 us PreloadUnitSize
    WHAT IT DOES: Returns a preload pack's unit size. */
-int f_114ac0(void *data)
+int PreloadUnitSize(PreloadHeader *data)
 {
-    return D_2826d8.f_114bfc(data);
+    return g_packPreload.GetUnitSize(data);
 }
 
-/* @implements 0x114ae4 us f_114ae4
+/* @implements 0x114ae4 us PreloadStreamCount
    WHAT IT DOES: Returns a preload pack's stream count. */
-int f_114ae4(void *data)
+int PreloadStreamCount(PreloadHeader *data)
 {
-    return D_2826d8.f_114c30(data);
+    return g_packPreload.GetStreamCount(data);
 }
 
-/* @implements 0x114b08 us f_114b08
+/* @implements 0x114b08 us PreloadSize
    WHAT IT DOES: Returns a preload pack's size. */
-int f_114b08(void *data)
+int PreloadSize(PreloadHeader *data)
 {
-    return D_2826d8.f_114c64(data);
+    return g_packPreload.GetSize(data);
 }
 
-/* @implements 0x114b2c us f_114b2c
+/* @implements 0x114b2c us PreloadStreamOffset
    WHAT IT DOES: Returns stream id's offset in a preload pack. */
-int f_114b2c(void *data, int id)
+int PreloadStreamOffset(PreloadHeader *data, int id)
 {
-    return D_2826d8.f_114ca4(data, id);
+    return g_packPreload.GetStreamOffset(data, id);
 }
 }
 
