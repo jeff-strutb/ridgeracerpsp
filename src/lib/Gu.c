@@ -100,6 +100,7 @@ extern int D_1b3c44[8];
 extern int D_1b3c64[8];
 extern int D_1b3c84[8];
 
+extern int D_2828c0[];
 
 /* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
@@ -794,6 +795,29 @@ void f_117088(int a, int b, int c, int d, int e, void *f, void *g)
     GuPutAndStall(6, (e << 18) | (d << 16) | (c << 8) | b);
 }
 
+/* @implements 0x117180 us f_117180
+   WHAT IT DOES: Calls a list: command 18 when a is set, two address pairs for c and d, command 7, and records the return address in the call stack D_2828c0 before the base and return commands 16 and 9.
+   HOW: D_2828c0[D_282940++] = current write pointer.
+   WAITS: no
+   entry: a, b, c, d; exit: none */
+void f_117180(int a, int b, void *c, void *d)
+{
+    if (a)
+        GuPutCommand(18, a);
+    if (c) {
+        GuPutCommand(16, ((unsigned int)c >> 8) & 0xf0000);
+        GuPutCommand(2, (unsigned int)c & 0xffffff);
+    }
+    if (d) {
+        GuPutCommand(16, ((unsigned int)d >> 8) & 0xf0000);
+        GuPutCommand(1, (unsigned int)d & 0xffffff);
+    }
+    GuPutCommand(7, b);
+    D_2828c0[D_282940++] = (int)D_282888->current;
+    GuPutCommand(16, 0);
+    GuPutCommand(9, 0);
+}
+
 /* @implements 0x117738 us f_117738
    WHAT IT DOES: Stores four values into the current GU context's array at +60.
    HOW: D_282724[D_28288c].m60[0..3] = a, b, c, d.
@@ -836,6 +860,30 @@ void f_1178d0(int v)
 void f_1178f8(int v)
 {
     D_282724[D_28288c].m84 = v;
+}
+
+/* @implements 0x117b98 us f_117b98
+   WHAT IT DOES: Sets the draw buffer (sceGuDrawBuffer): format, address and width into the display block, a default depth buffer address and width when none was set, and sends commands 210, 156, 157, 158 and 159.
+   HOW: the depth address defaults to the draw address plus height * width * 4.
+   WAITS: no
+   entry: a, b, c; exit: none */
+void f_117b98(int a, int b, int c)
+{
+    int t = D_2828a0[4];
+    D_2828a0[0] = a;
+    D_2828a0[2] = b;
+    D_2828a0[1] = c;
+    if (!t) {
+        if (D_2828a0[7])
+            D_2828a0[4] = b + ((D_2828a0[7] * c) << 2);
+    }
+    if (!D_2828a0[5])
+        D_2828a0[5] = c;
+    GuPutCommand(210, a);
+    GuPutCommand(156, D_2828a0[2] & 0xffffff);
+    GuPutCommand(157, ((D_2828a0[2] & 0xff000000) >> 8) | c);
+    GuPutCommand(158, D_2828a0[4] & 0xffffff);
+    GuPutCommand(159, ((D_2828a0[4] & 0xff000000) >> 8) | D_2828a0[5]);
 }
 
 /* @implements 0x117c90 us f_117c90
