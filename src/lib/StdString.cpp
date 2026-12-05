@@ -32,6 +32,122 @@ template S& S::_M_replace_safe<const char*>(S::iterator, S::iterator, const char
 template bool __gnu_cxx::operator==<char*, const char*, S>(const __gnu_cxx::__normal_iterator<char*, S>&, const __gnu_cxx::__normal_iterator<const char*, S>&);
 template bool __gnu_cxx::operator==<char*, S>(const __gnu_cxx::__normal_iterator<char*, S>&, const __gnu_cxx::__normal_iterator<char*, S>&);
 
+/* @implements 0x1509ec us _ZN9__gnu_cxxeqIPcSsEEbRKNS_17__normal_iteratorIT_T0_EES7_
+   WHAT IT DOES: libstdc++ 3.3.3 operator== of two string iterators (char*): compares the underlying pointers.
+   HOW: the library template body from the compiler's own <string>.
+   WAITS: no */
+/* @implements 0x14d310 us _ZNKSs7_M_dataEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d330 us _ZNKSs9_M_ibeginEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d4d0 us _ZNKSs13get_allocatorEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d54c us _ZNSs4_Rep15_M_set_sharableEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d760 us _ZNSs12_Alloc_hiderC2EPcRKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d768 us _ZNSs12_Alloc_hiderC1EPcRKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14e120 us _ZNKSs5beginEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14f9b0 us _ZNKSs4dataEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14e228 us _ZNKSs6lengthEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14e158 us _ZNKSs3endEv
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d464 us _ZNSs13_S_copy_charsEPcN9__gnu_cxx17__normal_iteratorIS_SsEES2_
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d480 us _ZNSs13_S_copy_charsEPcPKcS1_
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d49c us _ZNSs13_S_copy_charsEPcN9__gnu_cxx17__normal_iteratorIPKcSsEES4_
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14dff0 us _ZNSsaSEPKc
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14e6e0 us _ZNSspLEPKc
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14d8cc us _ZNSsC1ERKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14dcd4 us _ZNSsC1EPKcjRKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14de5c us _ZNSsC1EjcRKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14f900 us _ZNSsC1IN9__gnu_cxx17__normal_iteratorIPcSsEEEET_S4_RKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x150a54 us _ZNSsC1IPcEET_S1_RKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x150afc us _ZNSsC1IPKcEET_S2_RKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x150ba4 us _ZNSsC1IN9__gnu_cxx17__normal_iteratorIPKcSsEEEET_S5_RKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14dd98 us _ZNSsC1EPKcRKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14f630 us _ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_PKcS4_
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14f6a8 us _ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_S2_S2_
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14f720 us _ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_NS0_IPKcSsEES5_
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14dab0 us _ZNSsC1ERKSsjj
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
+/* @implements 0x14dbe4 us _ZNSsC1ERKSsjjRKSaIcE
+   WHAT IT DOES: libstdc++ 3.3.3 std::string member, the out-of-line copy this object holds.
+   HOW: the library template body from the compiler's own <string>, instantiated whole.
+   WAITS: no */
 /* @implements 0x14d3f4 us _ZNKSs7_M_foldEjj
    WHAT IT DOES: clamps a count to what is left of the string after pos
    HOW: returns min(n, size() - pos)
