@@ -16,43 +16,43 @@ int sceKernelCheckCallback(void);
 int sceKernelExitGame(void);
 }
 
-void f_0213a0(int size);
-void f_022c30(int n);
-void f_028bac(void *p, int a, int b, int c, int d);
-void f_021720(void);
-void f_021ff8(int color);
-void f_021750(void);
-int f_01c260(void);
+void InitGraphics(int size);
+void InitTextureMemory(int n);
+void InitMatrixStacks(void *p, int a, int b, int c, int d);
+void BeginCallList(void);
+void SetClearColor(int color);
+void EndCallList(void);
+int GetLanguage(void);
 void f_118f8c(int x, int y, int color, const char *text);
-void f_021bbc(void);
-void f_021b9c(void);
+void FlipFrame(void);
+void WaitGraphics(void);
 void f_006040(void);
 void f_0058b4(void *p);
-void f_005910(void *p);
-void f_0059f4(void *p);
+void StepSequence(void *p);
+void ShutSequence(void *p);
 void f_005a1c(void *p, void *pack);
 void f_01c2cc(void *p, void *data);
 void f_01c458(void *p, void *a, void *b, int c, int d);
-void f_01c5dc(void *p);
-void f_01c648(void *p);
+void PopAllBanks(void *p);
+void UpdateSound(void *p);
 const char *f_01c26c(const char *name);
 void f_095f9c(void *p);
 void f_095854(void *p, int a, void *data);
 void f_096334(void *p);
-void f_0960cc(void *p);
+void DeleteStreamManager(void *p);
 void f_093fe0(void *p, void *a, void *b);
-void f_09411c(void *p);
+void DeleteRadioInterface(void *p);
 void f_02c870(void);
 void f_0451b4(int size);
 void f_017d94(void *p);
-void f_02db94(void);
-void f_0221e8(int n);
-void f_08a864(void);
-void f_027830(void);
-void f_088138(void *p);
-void f_113488(int n);
-void f_10be40(void);
-void f_021cb8(void);
+void CountDitherFrame(void);
+void ClearScreen(int n);
+void StepMovie(void);
+void RemoveDiscMapping(void);
+void EndNetSession(void *p);
+void FinishStreamChannel(int n);
+void UpdateNuSound(void);
+void ShutGraphics(void);
 
 namespace Ng {
 class CJob {
@@ -79,14 +79,14 @@ struct CDisplayTiming : f_0992fc_t {
 
 /* The pad reader. */
 struct CPad {
-    void f_09936c(int repeatDelay, int repeatRate);
-    void f_0993fc();
+    void InitPad(int repeatDelay, int repeatRate);
+    void ReadPad();
 };
 
 /* Heap statistics. */
 struct CMemoryStats {
-    void f_0992ac();
-    void f_09923c();
+    void InitHeapStats();
+    void UpdateHeapStats();
     int m[11];
 };
 
@@ -98,7 +98,7 @@ public:
     CCustomController() {}
     virtual void f_0425b0(int a, int b, int c);
     virtual ~CCustomController();
-    virtual void f_041e48();
+    virtual void Update();
     int m4[29];
 };
 }
@@ -138,92 +138,92 @@ struct CFlags {
 namespace System {
 class CMainLoopJob : public Ng::CJob {
 public:
-    void f_000810();
+    void InitSystem();
     virtual void Begin();
     virtual int Step();
     virtual void End();
-    void f_000f08();
-    int f_001154(bool first);
-    void f_001380(Ng::CJob *job);
+    void StartFrameTiming();
+    int RunFrame(bool first);
+    void SwitchJob(Ng::CJob *next);
 
-    int m4;
+    int frame;
     bool m8;
     bool m9;
     bool m10;
     bool m11;
     bool m12;
     bool m13;
-    bool m14;
-    Ng::CJob *m16;
+    bool catchUp;
+    Ng::CJob *job;
     int m20;
     int m24;
-    int m28;
-    bool m32;
+    int frameStartTime;
+    bool powerTickDefault;
 };
 }
 
 extern const char *D_1b8be0[];
-extern int D_1b8bfc;
-extern int D_1d9c20;
-extern int D_1d9c24;
-extern int D_1d9c28;
-extern CFlags D_1d9c5c;
+extern int g_catchUpFrame;
+extern int g_startupStage;
+extern int g_frameStartHcount;
+extern int g_frameStartTime;
+extern CFlags g_startupFlags;
 extern char D_1d9020[];
-extern char D_1dd6b0[];
-extern char D_23bb4c[];
-extern char D_241810[];
-extern CStream D_242ca8;
+extern char g_sequence[];
+extern char g_sound[];
+extern char g_netSession[];
+extern CStream g_streamManager;
 extern char D_242cb0[];
-extern char D_242c90[];
+extern char g_radioInterface[];
 extern CTable D_2407a8;
 extern CTable D_240740;
 extern CTable D_2407d0;
 extern CTable D_24504c;
-extern char D_2301b0[];
+extern char g_screenManager[];
 extern CPackage D_2301d4;
 extern int D_24517c;
 extern int D_245178;
-extern CPad D_24518c;
+extern CPad g_padReader;
 
-CDisplayTiming D_1d88a4;
-CMemoryStats D_1d88e4;
-Controller::CCustomController D_1d8910[1];
-CPackage D_1d8988;
+CDisplayTiming X;
+CMemoryStats g_memoryStats;
+Controller::CCustomController g_pad[1];
+CPackage g_soundCommonPackage;
 CPackage D_1d8aa0;
 CPackage D_1d8bb8;
 CPackage D_1d8cd0;
 CPackage D_1d8de8;
 CPackage D_1d8f00;
 
-/* @implements 0x000810 us f_000810
+/* @implements 0x000810 us _ZN6System12CMainLoopJob10InitSystemEv
    WHAT IT DOES: The first setup when the game starts. It records the heap statistics, sets up
    the memory and the display, clears the screen, and shows NOW LOADING (in the console's
    language, centred) on both display buffers; in German it adds the two dots of the umlaut. */
-void System::CMainLoopJob::f_000810()
+void System::CMainLoopJob::InitSystem()
 {
     const char *msg;
     int w;
 
-    D_1d88e4.f_0992ac();
-    f_0213a0(0x180000);
-    f_022c30(1000);
-    f_028bac(D_1d9020, 8, 8, 32, 0);
-    f_021720();
-    f_021ff8(0);
-    f_021750();
-    msg = D_1b8be0[f_01c260()];
+    g_memoryStats.InitHeapStats();
+    InitGraphics(0x180000);
+    InitTextureMemory(1000);
+    InitMatrixStacks(D_1d9020, 8, 8, 32, 0);
+    BeginCallList();
+    SetClearColor(0);
+    EndCallList();
+    msg = D_1b8be0[GetLanguage()];
     w = strlen(msg) * 4;
     f_118f8c(240 - w, 131, -1, msg);
-    if (f_01c260() == 4) {
+    if (GetLanguage() == 4) {
         f_118f8c(247 - w, 123, -1, ".");
         f_118f8c(250 - w, 123, -1, ".");
     }
-    f_021bbc();
-    f_021720();
-    f_021ff8(0);
-    f_021750();
+    FlipFrame();
+    BeginCallList();
+    SetClearColor(0);
+    EndCallList();
     f_118f8c(240 - w, 131, -1, msg);
-    if (f_01c260() == 4) {
+    if (GetLanguage() == 4) {
         f_118f8c(247 - w, 123, -1, ".");
         f_118f8c(250 - w, 123, -1, ".");
     }
@@ -236,36 +236,36 @@ void System::CMainLoopJob::f_000810()
    Rally-X data and the main menu package, and finally starts the first job. */
 void System::CMainLoopJob::Begin()
 {
-    m4 = 0;
-    D_1d9c20 = 1;
+    frame = 0;
+    g_startupStage = 1;
     m8 = true;
     m9 = true;
     m10 = true;
     m11 = false;
     m12 = false;
     m13 = false;
-    m14 = false;
-    D_1d8910[0].f_0425b0(0, 10, 5);
+    catchUp = false;
+    g_pad[0].f_0425b0(0, 10, 5);
     D_24517c = -1;
     D_245178 = -1;
-    D_1d88a4.Reset();
-    D_24518c.f_09936c(10, 5);
-    D_1d88a4.f_099354(256, 8);
+    X.Reset();
+    g_padReader.InitPad(10, 5);
+    X.f_099354(256, 8);
     f_006040();
-    f_0058b4(D_1dd6b0);
-    D_1d9c5c.loaded = false;
-    D_1d9c20 = 2;
+    f_0058b4(g_sequence);
+    g_startupFlags.loaded = false;
+    g_startupStage = 2;
 
-    int lang = f_01c260();
+    int lang = GetLanguage();
     switch (lang) {
-    case 2: D_1d8988.f_00260c("SoundCommonHD_Fr", 0, 0); break;
-    case 3: D_1d8988.f_00260c("SoundCommonHD_Sp", 0, 0); break;
-    case 4: D_1d8988.f_00260c("SoundCommonHD_Ge", 0, 0); break;
-    case 5: D_1d8988.f_00260c("SoundCommonHD_It", 0, 0); break;
-    default: D_1d8988.f_00260c("SoundCommonHD_En", 0, 0); break;
+    case 2: g_soundCommonPackage.f_00260c("SoundCommonHD_Fr", 0, 0); break;
+    case 3: g_soundCommonPackage.f_00260c("SoundCommonHD_Sp", 0, 0); break;
+    case 4: g_soundCommonPackage.f_00260c("SoundCommonHD_Ge", 0, 0); break;
+    case 5: g_soundCommonPackage.f_00260c("SoundCommonHD_It", 0, 0); break;
+    default: g_soundCommonPackage.f_00260c("SoundCommonHD_En", 0, 0); break;
     }
-    D_1d8988.f_002734(0);
-    f_01c2cc(D_23bb4c, D_1d8988.f_002acc("SndCnfg"));
+    g_soundCommonPackage.f_002734(0);
+    f_01c2cc(g_sound, g_soundCommonPackage.f_002acc("SndCnfg"));
     {
         CPackage bd;
         switch (lang) {
@@ -276,22 +276,22 @@ void System::CMainLoopJob::Begin()
         default: bd.f_00260c("SoundCommonBD_En", 0, 0); break;
         }
         bd.f_002734(0);
-        f_01c458(D_23bb4c, D_1d8988.f_002acc("System"), bd.f_002acc("System"), 0, 0);
-        f_01c458(D_23bb4c, D_1d8988.f_002acc("RallyX"), bd.f_002acc("RallyX"), 0, 0);
-        f_01c458(D_23bb4c, D_1d8988.f_002acc("M_PLAYER"), bd.f_002acc("M_PLAYER"), 0, 0);
+        f_01c458(g_sound, g_soundCommonPackage.f_002acc("System"), bd.f_002acc("System"), 0, 0);
+        f_01c458(g_sound, g_soundCommonPackage.f_002acc("RallyX"), bd.f_002acc("RallyX"), 0, 0);
+        f_01c458(g_sound, g_soundCommonPackage.f_002acc("M_PLAYER"), bd.f_002acc("M_PLAYER"), 0, 0);
         bd.f_0026cc();
     }
-    D_1d9c20 = 3;
-    f_005a1c(D_1dd6b0, &D_1d8988);
+    g_startupStage = 3;
+    f_005a1c(g_sequence, &g_soundCommonPackage);
     D_1d8aa0.f_00260c("EngineSoundData", 0, 0);
-    f_095f9c(&D_242ca8);
+    f_095f9c(&g_streamManager);
     D_1d8f00.f_00260c("StreamCommon", 0, 0);
     D_1d8f00.f_002734(0);
-    f_095854(D_242ca8.m4, 0, D_1d8f00.f_002acc("BgmHeader"));
+    f_095854(g_streamManager.m4, 0, D_1d8f00.f_002acc("BgmHeader"));
     f_096334(D_242cb0);
     void *tbl = D_1d8f00.f_002acc("DjTbl");
-    f_093fe0(D_242c90, tbl, D_1d8f00.f_002acc("DjDrive"));
-    D_1d9c20 = 4;
+    f_093fe0(g_radioInterface, tbl, D_1d8f00.f_002acc("DjDrive"));
+    g_startupStage = 4;
     D_1d8de8.f_00260c("DB", 0, 0);
     D_1d8de8.f_002734(0);
     D_2407a8.f_03680c(D_1d8de8.f_002acc("Course"));
@@ -300,165 +300,192 @@ void System::CMainLoopJob::Begin()
     D_24504c.f_03680c(D_1d8de8.f_002acc("MenuBgm"));
     f_02c870();
     f_0451b4(0x100000);
-    f_017d94(D_2301b0);
+    f_017d94(g_screenManager);
     D_1d8bb8.f_00260c("RallyXCommon", 0, 0);
     D_1d8cd0.f_00260c("RallyX_BGM", 0, 0);
     D_2301d4.f_00260c(f_01c26c("MainMenuSwg"), 0, 0);
-    D_1d9c5c.loaded = true;
-    m16->Begin();
+    g_startupFlags.loaded = true;
+    job->Begin();
 }
 
-/* @implements 0x000f08 us f_000f08
+/* @implements 0x000f08 us _ZN6System12CMainLoopJob16StartFrameTimingEv
    WHAT IT DOES: Marks the start of a frame: it records how far the display is through the
-   current scanline count and the system time at which this frame's first line began. */
-void System::CMainLoopJob::f_000f08()
+   current scanline count and the system time at which this frame's first line began.
+   HOW: reads the display's hcount and the system time and derives the frame's start from them
+   WAITS: no
+   entry: this; exit: g_frameStartHcount, g_frameStartTime written */
+void System::CMainLoopJob::StartFrameTiming()
 {
     int line = sceDisplayGetCurrentHcount();
-    D_1d9c24 = sceDisplayGetAccumulatedHcount() - line;
+    g_frameStartHcount = sceDisplayGetAccumulatedHcount() - line;
     volatile int now = sceKernelGetSystemTimeLow();
-    D_1d9c28 = now - line * 16683 / 286;
+    g_frameStartTime = now - line * 16683 / 286;
 }
 
-/* @implements 0x000f7c us f_000f7c
+/* @implements 0x000f7c us _Z12FramePercentv
    WHAT IT DOES: Returns how much of a frame time (as a percentage of 1/60 s) has passed since
-   the frame started. */
-float f_000f7c(void)
+   the frame started.
+   HOW: (now - g_frameStartTime) * 100 / 16683
+   WAITS: no
+   entry: none; exit: percent of a frame */
+float FramePercent(void)
 {
     volatile int now = sceKernelGetSystemTimeLow();
-    return (float)(now - D_1d9c28) * 100.0f / 16683.0f;
+    return (float)(now - g_frameStartTime) * 100.0f / 16683.0f;
 }
 
-/* @implements 0x000fcc us f_000fcc
+/* @implements 0x000fcc us _Z8IsBehindi
    WHAT IT DOES: Tells whether the display has already passed the given number of frames since
-   this frame started (less a few scanlines of slack), that is whether the game is behind. */
-int f_000fcc(int frames)
+   this frame started (less a few scanlines of slack), that is whether the game is behind.
+   HOW: compares the hcount elapsed since the frame start with frames * 286 - 5
+   WAITS: no
+   entry: frames; exit: nonzero when the display is ahead */
+int IsBehind(int frames)
 {
-    return sceDisplayGetAccumulatedHcount() - D_1d9c24 > frames * 286 - 5;
+    return sceDisplayGetAccumulatedHcount() - g_frameStartHcount > frames * 286 - 5;
 }
 
-/* @implements 0x001014 us f_001014
+/* @implements 0x001014 us _Z13FramesElapsedv
    WHAT IT DOES: Returns how many frames have passed since this frame started, counting a frame
-   once 201 of its 286 scanlines have gone. */
-int f_001014(void)
+   once 201 of its 286 scanlines have gone.
+   HOW: elapsed hcount divided by 286, rounding up once 201 lines of the frame have passed
+   WAITS: no
+   entry: none; exit: frames elapsed */
+int FramesElapsed(void)
 {
     int t, z;
     t = sceDisplayGetAccumulatedHcount();
-    t -= D_1d9c24;
+    t -= g_frameStartHcount;
     t -= sceDisplayGetCurrentHcount();
     z = t % 286 < 201;
     return t / 286 + (z == 0);
 }
 
-/* @implements 0x001088 us f_001088
-   WHAT IT DOES: Returns the time since the frame started in microseconds. */
-int f_001088(void)
+/* @implements 0x001088 us _Z17FrameMicrosecondsv
+   WHAT IT DOES: Returns the time since the frame started in microseconds.
+   HOW: FramePercent times 166.83
+   WAITS: no
+   entry: none; exit: microseconds since the frame start */
+int FrameMicroseconds(void)
 {
-    return (int)(f_000f7c() * 166.83f);
+    return (int)(FramePercent() * 166.83f);
 }
 
 /* @implements 0x0010b8 us _ZN6System12CMainLoopJob4StepEv
    WHAT IT DOES: Runs one display frame of the game. It waits for the display, runs a normal
    frame, then, while the display has already moved past the frames done, runs up to two more
-   frames without drawing to catch up. The main loop never ends from here. */
+   frames without drawing to catch up. The main loop never ends from here.
+   HOW: FlipFrame, RunFrame(true), then up to two more RunFrame(false) while IsBehind
+   WAITS: no
+   entry: this; exit: 0 (never ends); g_catchUpFrame written */
 int System::CMainLoopJob::Step()
 {
     int n;
 
-    f_021bbc();
+    FlipFrame();
     sceKernelGetSystemTimeLow();
     n = 0;
-    f_001154(true);
-    D_1b8bfc = 1;
+    RunFrame(true);
+    g_catchUpFrame = 1;
     do {
         sceKernelGetSystemTimeLow();
         n++;
-        if (!f_000fcc(D_1b8bfc))
+        if (!IsBehind(g_catchUpFrame))
             return 0;
-        f_001154(false);
-        D_1b8bfc++;
+        RunFrame(false);
+        g_catchUpFrame++;
     } while (n < 3);
     return 0;
 }
 
-/* @implements 0x001154 us f_001154
+/* @implements 0x001154 us _ZN6System12CMainLoopJob8RunFrameEb
    WHAT IT DOES: Runs one game frame. A first frame of a display frame starts the frame timing
    and the draw lists; a catch up frame skips drawing. It reads the pad and the controller,
    steps the current job, keeps the console awake, and updates sound, the heap statistics and
-   the sound banks, then counts the frame. */
-int System::CMainLoopJob::f_001154(bool first)
+   the sound banks, then counts the frame.
+   HOW: on a full frame times the frame, counts dither and records the clear call list; reads the pad, updates the controller, steps the movie (full frame) and the current job, ticks the power timer, steps the sequence, heap statistics and sound, waits for the graphics
+   WAITS: no
+   entry: this, first; exit: 0; frame counted */
+int System::CMainLoopJob::RunFrame(bool first)
 {
-    m32 = true;
-    m14 = !first;
-    if (!m14) {
-        f_000f08();
-        m28 = sceKernelGetSystemTimeLow();
-        f_02db94();
-        f_021720();
-        f_0221e8(7);
-        f_021750();
+    powerTickDefault = true;
+    catchUp = !first;
+    if (!catchUp) {
+        StartFrameTiming();
+        frameStartTime = sceKernelGetSystemTimeLow();
+        CountDitherFrame();
+        BeginCallList();
+        ClearScreen(7);
+        EndCallList();
     }
-    D_24518c.f_0993fc();
+    g_padReader.ReadPad();
     {
-        Controller::CCustomController *pad = D_1d8910;
-        pad->f_041e48();
+        Controller::CCustomController *pad = g_pad;
+        pad->Update();
     }
-    if (!m14)
-        f_08a864();
-    m16->Step();
-    if (m32)
+    if (!catchUp)
+        StepMovie();
+    job->Step();
+    if (powerTickDefault)
         sceKernelPowerTick(0);
     else
         sceKernelPowerTick(1);
-    f_005910(D_1dd6b0);
-    D_1d88e4.f_09923c();
-    f_01c648(D_23bb4c);
-    f_000f7c();
-    f_021b9c();
-    f_000f7c();
-    m4++;
+    StepSequence(g_sequence);
+    g_memoryStats.UpdateHeapStats();
+    UpdateSound(g_sound);
+    FramePercent();
+    WaitGraphics();
+    FramePercent();
+    frame++;
     return 0;
 }
 
 /* @implements 0x00127c us _ZN6System12CMainLoopJob3EndEv
    WHAT IT DOES: Shuts the game down. It ends the current job, then undoes each startup stage
    that was reached: the display, the sound, the streamed music and the sound banks. It lets
-   the system run its callbacks for 300 more frames and then exits the game. */
+   the system run its callbacks for 300 more frames and then exits the game.
+   HOW: ends the job, then undoes each start up stage by g_startupStage, waits 300 frames of callbacks and exits the game
+   WAITS: no
+   entry: this, g_startupStage; exit: does not return */
 void System::CMainLoopJob::End()
 {
     int i;
 
-    if (m16) {
-        m16->End();
-        m16 = 0;
+    if (job) {
+        job->End();
+        job = 0;
     }
-    f_027830();
-    if (D_1d9c20 > 0)
-        f_088138(D_241810);
-    if (D_1d9c20 >= 2)
-        f_0059f4(D_1dd6b0);
-    if (D_1d9c20 >= 4) {
-        f_09411c(D_242c90);
-        f_0960cc(&D_242ca8);
+    RemoveDiscMapping();
+    if (g_startupStage > 0)
+        EndNetSession(g_netSession);
+    if (g_startupStage >= 2)
+        ShutSequence(g_sequence);
+    if (g_startupStage >= 4) {
+        DeleteRadioInterface(g_radioInterface);
+        DeleteStreamManager(&g_streamManager);
     }
-    if (D_1d9c20 >= 3) {
-        f_113488(0);
-        f_01c5dc(D_23bb4c);
-        f_10be40();
+    if (g_startupStage >= 3) {
+        FinishStreamChannel(0);
+        PopAllBanks(g_sound);
+        UpdateNuSound();
     }
     for (i = 0; i < 300; i++) {
         sceKernelCheckCallback();
-        f_021bbc();
+        FlipFrame();
     }
-    f_021cb8();
+    ShutGraphics();
     sceKernelExitGame();
 }
 
-/* @implements 0x001380 us f_001380
-   WHAT IT DOES: Switches to another job: ends the current one, then starts the new one. */
-void System::CMainLoopJob::f_001380(Ng::CJob *job)
+/* @implements 0x001380 us SwitchJob
+   WHAT IT DOES: Switches to another job: ends the current one, then starts the new one.
+   HOW: ends the current job, stores the new one and begins it
+   WAITS: no
+   entry: this, next; exit: job = next */
+void System::CMainLoopJob::SwitchJob(Ng::CJob *next)
 {
-    m16->End();
-    m16 = job;
+    job->End();
+    job = next;
     job->Begin();
 }
 
@@ -473,6 +500,6 @@ void System::CMainLoopJob::f_001380(Ng::CJob *job)
 /* @implements 0x001534 us _GLOBAL__D_
    WHAT IT DOES: The shutdown entry for this file's static data. */
 
-/* @implements 0x001554 us CDisplayTimingC1Ev
+/* @implements 0x001554 us _ZN14CDisplayTimingC1Ev
    (the compiler emits it outside .text, in a link once section)
    WHAT IT DOES: The display timing block's constructor as the startup code calls it. */

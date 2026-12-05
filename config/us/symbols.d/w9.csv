@@ -110,3 +110,45 @@ addr,name,evidence
 0x245ed8,g_random2State,state of the second generator: seeded by SeedRandom2 (0x0c2a40) and stepped by Random2 (0x0c2a88)
 0x2456b0,g_fullTurn,float full turn (2 pi): the scale of a lap in the rubber banding progress (lap * g_fullTurn + position, src/race/RaceRandom.c); a lap is one turn
 0x099b98,WrapAngleSplitTurn,wraps an angle into (-pi, pi] by whole turns, the turn split in two parts for precision (src/system/FastMath.c f_099b98); CarMatrix calls it on the scaled angle before building a rotation
+0x01c260,_Z11GetLanguagev,returns the game's current text language (src/system/Language.cpp f_01c260)
+0x0213a0,_Z12InitGraphicsi,brings up the graphics engine with two display list buffers (src/system/Graphics.cpp f_0213a0)
+0x021720,_Z13BeginCallListv,starts recording a call list into the open chunk of this frame's buffer (src/system/Graphics.cpp f_021720)
+0x021750,_Z11EndCallListv,finishes the call list being recorded and chains it into this frame (src/system/Graphics.cpp f_021750)
+0x021bbc,_Z9FlipFramev,the frame flip: waits for the previous frame's drawing and the vertical blank, swaps the screen buffers (src/system/Graphics.cpp f_021bbc)
+0x021ff8,_Z13SetClearColori,sets the colour the screen is cleared to (src/system/GraphicsDraw.cpp f_021ff8)
+0x0221e8,_Z11ClearScreeni,clears the screen, the buffers chosen by the flags, through a small call list (src/system/GraphicsDraw.cpp f_0221e8)
+0x022c30,_Z17InitTextureMemoryi,sets up texture memory for n textures (src/rrbios/TextureManager.cpp f_022c30)
+0x028bac,_Z16InitMatrixStacksPviiii,sets up the four matrix stacks in one buffer (src/system/MatrixStack.cpp f_028bac)
+0x0992ac,_ZN12CMemoryStats13InitHeapStatsEv,MemoryStats method: reads the heap statistics then estimates the heap's start (src/system/MemoryStats.cpp f_0992ac)
+0x09923c,_ZN12CMemoryStats15UpdateHeapStatsEv,MemoryStats method: reads the heap statistics (mallinfo) into the monitor (src/system/MemoryStats.cpp f_09923c)
+0x0993fc,_ZN4CPad7ReadPadEv,Pad method: reads the pad and the stick and runs the key repeat (src/system/Pad.cpp f_0993fc)
+0x09936c,_ZN4CPad7InitPadEii,Pad method: clears the pad state and sets the key repeat's first delay and rate (src/system/Pad.cpp f_09936c)
+0x02db94,_Z16CountDitherFramev,counts one frame, the counter's low bit picks the dither matrix (src/system/Dither.c f_02db94)
+0x08a864,_Z9StepMoviev,steps the running movie once per game frame and draws its subtitles (src/system/MoviePlayer.cpp f_08a864)
+0x005910,_Z12StepSequencePv,one step of the sequence: runs the pending handler when the loaders are idle (src/sequence/SequenceManager.cpp f_005910)
+0x01c648,_Z11UpdateSoundPv,called every frame: steps the sound library's update and checks the banks being transferred (src/sound/Sound.cpp f_01c648)
+0x021b9c,_Z12WaitGraphicsv,waits until the graphics engine has finished drawing (src/system/Graphics.cpp f_021b9c)
+0x027830,_Z17RemoveDiscMappingv,removes the disc device mapping when the game shuts down (src/system/FileIo.cpp f_027830)
+0x088138,_Z13EndNetSessionPv,ends the session: closes the socket, stops and deletes the matching context, ends the library (src/system/NetSession.cpp f_088138)
+0x0059f4,_Z12ShutSequencePv,shuts the loader and the scene tables down (src/sequence/SequenceManager.cpp f_0059f4)
+0x09411c,_Z20DeleteRadioInterfacePv,deletes the drive data reader, stream player and condition table and clears the interface (src/sound/RadioInterface.cpp f_09411c)
+0x0960cc,_Z19DeleteStreamManagerPv,deletes the stream data and the stream state and clears the manager (src/sound/StreamManager.cpp f_0960cc)
+0x113488,_Z19FinishStreamChanneli,marks channel ch as done (src/sound/StreamChannelThreads.c f_113488)
+0x01c5dc,_Z11PopAllBanksPv,pops every sound bank (src/sound/Sound.cpp f_01c5dc)
+0x10be40,_Z13UpdateNuSoundv,the per frame sound update (src/sound/NuSound.c f_10be40)
+0x021cb8,_Z12ShutGraphicsv,shuts the graphics engine down (src/system/Graphics.cpp f_021cb8)
+0x1d88e4,g_memoryStats,the CMemoryStats object defined in src/system/MainLoopJob.cpp: InitHeapStats (0x0992ac) at start up and UpdateHeapStats (0x09923c) every frame
+0x241810,g_netSession,object ended by EndNetSession (0x088138) when the startup stage is above 0 (src/system/MainLoopJob.cpp End)
+0x242c90,g_radioInterface,object created by the radio interface set up (0x093fe0) in the main loop job's Begin and deleted by DeleteRadioInterface (0x09411c) in End
+0x242ca8,g_streamManager,stream manager created by the stream manager set up (0x095f9c) in the main loop job's Begin and deleted by DeleteStreamManager (0x0960cc) in End
+0x23bb4c,g_sound,sound library object started in the main loop job's Begin (0x01c2cc), updated every frame by UpdateSound (0x01c648) and emptied by PopAllBanks (0x01c5dc)
+0x1d88a4,g_displayTiming,the CDisplayTiming block defined in src/system/MainLoopJob.cpp (reset, then 0x099354 set in Begin)
+0x24518c,g_padReader,the pad state object: InitPad (0x09936c) in Begin and ReadPad (0x0993fc) every frame (src/system/Pad.cpp)
+0x1d9c24,g_frameStartHcount,written by StartFrameTiming (0x000f08): accumulated hcount minus the current hcount at the frame start; IsBehind and FramesElapsed subtract it
+0x1d9c28,g_frameStartTime,written by StartFrameTiming (0x000f08): the system time (microseconds) at which the frame's first line began; FramePercent subtracts it
+0x1b8bfc,g_catchUpFrame,number of display frames already run in the current Step (0x0010b8): set to 1 after the normal frame and incremented per catch up frame
+0x1d9c20,g_startupStage,start up progress (1 to 4) written by Begin and tested by End (0x00127c) to undo exactly the stages reached
+0x1b8be0,g_loadingText,table of the NOW LOADING message per language: InitSystem (0x000810) indexes it with GetLanguage and centres the text
+0x1d9020,g_matrixStackBuffer,buffer InitSystem (0x000810) passes to InitMatrixStacks (0x028bac) with depths 8, 8, 32, 0
+0x1d8988,g_soundCommonPackage,CPackage Begin (0x0009b8) loads "SoundCommonHD_<language>" into and queries for SndCnfg, System, RallyX and M_PLAYER
+0x1d9c5c,g_startupFlags,object whose byte at +2056 Begin clears at the start and sets once all startup data is loaded
