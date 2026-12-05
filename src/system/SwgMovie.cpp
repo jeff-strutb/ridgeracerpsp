@@ -56,6 +56,13 @@ struct Transform {
 
 
 struct Movie;
+struct Item252 {
+    char pad[24];
+    int m24;
+    char pad28[8];
+    int m36;
+    int m40;
+};
 
 /* The renderer; the slots used here are named by what the callers pass. */
 struct Renderer {
@@ -67,7 +74,7 @@ struct Renderer {
     virtual void v5();
     virtual void v6();
     virtual void v7();
-    virtual void v8();
+    virtual Item252 *v8(...);
     virtual void v9();
     virtual void v10();
     virtual void v11();
@@ -103,10 +110,6 @@ struct Entry {
     int offset;
 };
 
-struct Item252 {
-    char pad[24];
-    int m24;
-};
 struct Item244 {
     char pad[164];
     int m164;
@@ -115,6 +118,7 @@ struct Item244 {
 }
 
 void f_15a754(void *);
+void f_15fe18(void *);
 void *f_161e94(void *, void *, int, int, int, int);
 void f_15e168(void *, int, int);
 void *f_15ab74(void *, int);
@@ -221,6 +225,7 @@ struct Movie {
     bool f_15d100(int id, bool imm);
     bool f_15d124(int id, int v, bool imm);
     bool QueueSetVisible(int id, bool v, bool imm);
+    void f_15c200();
     void *f_15c35c(int a, int b, int c, int d);
     char *EntryOfType0(int i);
     char *EntryOfType1(int i);
@@ -426,6 +431,30 @@ void Movie::SetRange(int a, int b, int c)
     if (a != -1) {
         range272 = b;
         m276 = f_15e0f4(b);
+    }
+}
+
+/* @draft 0x15c200 us _ZN3swg5Movie8f_15c200Ev
+   WHAT IT DOES: Refreshes the object at +252 from the stored range: with no range the object is
+   cleared; otherwise the renderer provides one for the range start, it receives the range end
+   and its derived value, and when it is a new object it is stored and f_15fe18 is run on it.
+   HOW: renderer virtual slot 8, two stores, compare with the old object.
+   (Draft: 7 words differ after the call: retail copies the result to a2 first and loads +276 before +272;
+   the store order in the source makes no difference. Cause not found.)
+   WAITS: no
+   entry: a0 this; exit: none */
+void Movie::f_15c200()
+{
+    if (range256 == -1) {
+        item252 = 0;
+        return;
+    }
+    Item252 *n = renderer->v8(range256);
+    n->m40 = m276;
+    n->m36 = range272;
+    if (n != item252) {
+        item252 = n;
+        f_15fe18(n);
     }
 }
 
