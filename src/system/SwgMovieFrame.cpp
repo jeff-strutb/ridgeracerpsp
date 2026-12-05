@@ -159,7 +159,7 @@ public:
     virtual void h0();
     virtual void h4();
     virtual void h8();
-    virtual Controller *GetController(int);
+    virtual int GetController(int);
     virtual Controller *Find(int);
     virtual void Register(int, Controller *);
     virtual MovieController *CreateChild(MovieController *, MovieFile *, char *, int, int);
@@ -609,7 +609,7 @@ void MovieController::f_16137c(const Record *cmd, int *cur)
     }
 }
 
-/* @draft 0x1616d8 us _ZN3swg15MovieController8f_1616d8EPKNS_6RecordEPi
+/* @implements 0x1616d8 us _ZN3swg15MovieController8f_1616d8EPKNS_6RecordEPi
    WHAT IT DOES: draw kind: when the owner has a loader, hands it the command's list with the
    composed matrix, the clip's id standing in the matrix's depth word during the call.
    WAITS: no
@@ -622,10 +622,11 @@ void MovieController::f_1616d8(const Record *cmd, int *cur)
     const int *list = (const int *)(data.file->base + e->offset);
     Placed p;
     p.m96 = 0;
-    if (!cur)
-        cur = (int *)cmd;
-    Mul(p.matrix, world, *GetMatrix((const Record *)cur));
-    worldCx.Compose(GetCxform((const Record *)cur), &p.cxform);
+    const Record *k = (const Record *)cur;
+    if (!k)
+        k = cmd;
+    Mul(p.matrix, world, *GetMatrix(k));
+    worldCx.Compose(GetCxform(k), &p.cxform);
     if (owner->m280)
         f_15c2a4(owner, &p, &world, cmd->w[4]);
     float saved = p.matrix.depth;
@@ -634,19 +635,18 @@ void MovieController::f_1616d8(const Record *cmd, int *cur)
     p.matrix.depth = saved;
 }
 
-/* @draft 0x161950 us _ZN3swg15MovieController8f_161950EPKNS_6RecordEPi
+/* @implements 0x161950 us _ZN3swg15MovieController8f_161950EPKNS_6RecordEPi
    WHAT IT DOES: draw kind: draws a button the command names (the host's controller for the
    command's key, when it is a button and its state flag is set) through the owner's loader.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0); exit: nothing */
 void MovieController::f_161950(const Record *cmd, int *cur)
 {
-    if (!owner->loader)
+    Loader *l = owner->loader;
+    if (!l)
         return;
-    Controller *c = host->GetController(cmd->w[1]);
-    if (!c)
-        return;
-    ButtonController *b = dynamic_cast<ButtonController *>(c);
+    int h = host->GetController(cmd->w[1]);
+    ButtonController *b = dynamic_cast<ButtonController *>((Controller *)h);
     if (!b)
         return;
     const Record *r = b->shape;
@@ -654,30 +654,30 @@ void MovieController::f_161950(const Record *cmd, int *cur)
         return;
     Matrix t;
     Placed p;
-    p.m96 = 0;
-    if (!cur)
-        cur = (int *)cmd;
-    Mul(t, world, *GetMatrix((const Record *)cur));
-    Mul(p.matrix, t, *(data.file->matrices + r->w[4]));
-    worldCx.Compose(GetCxform((const Record *)cur), &p.cxform);
+    Placed *pp = &p;
+    pp->m96 = 0;
+    const Record *k = (const Record *)cur;
+    if (!k)
+        k = cmd;
+    Mul(t, world, *GetMatrix(k));
+    Mul(pp->matrix, t, *(data.file->matrices + r->w[4]));
+    worldCx.Compose(GetCxform(k), &pp->cxform);
     if (owner->m280)
-        f_15c2a4(owner, &p, &world, cmd->w[4]);
-    owner->loader->l36(owner->renderer, b, &p.matrix);
+        f_15c2a4(owner, pp, &world, cmd->w[4]);
+    owner->loader->l36(owner->renderer, b, &pp->matrix);
 }
 
-/* @draft 0x161cdc us _ZN3swg15MovieController12DrawChildRefEPKNS_6RecordEPi
+/* @implements 0x161cdc us _ZN3swg15MovieController12DrawChildRefEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: looks the controller the command names up in the host and, when it
    is a movie controller, draws it against this clip's world matrix.
    HOW: dynamic_cast of the host's answer.
    WAITS: no
    entry: this, the command (the controller's key in word 1, the hook argument in word 4), the
-   cursor (unused); exit: nothing
-   Not exact (size 164, retail 172): retail places the dynamic_cast call block after the return path
-   (c != 0 branches forward to it); ours branches around the cast inline. */
+   cursor (unused); exit: nothing */
 void MovieController::DrawChildRef(const Record *cmd, int *)
 {
-    Controller *c = host->GetController(cmd->w[1]);
-    MovieController *m = dynamic_cast<MovieController *>(c);
+    int h = host->GetController(cmd->w[1]);
+    MovieController *m = dynamic_cast<MovieController *>((Controller *)h);
     if (!m)
         return;
     if (owner->m280)
