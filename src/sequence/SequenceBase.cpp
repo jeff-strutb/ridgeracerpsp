@@ -39,7 +39,7 @@ struct CTable {
     int m28[2];
     char *base;
 };
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
 extern char D_242be0[];
@@ -357,10 +357,10 @@ void CSequenceBase::f_03913c(SeqArgs *a)
 {
     char *name = a->course;
     if (name)
-        m4 = f_036984(&D_2407d0, name, 0, D_2407d0.index, D_2407d0.count);
+        m4 = f_036984(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
     else
         m4 = 0;
-    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", m4, 0, 0);
+    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", m4, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     m12 = g_cellValue[0];
     m16 = a->seed;

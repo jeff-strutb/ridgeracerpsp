@@ -20,12 +20,12 @@ public:
 };
 
 void f_0030c8(void *loader, int n);
-const char *f_01c26c(const char *name);
+const char *AddLanguageSuffix(const char *name);
 void f_08a71c(int, int);
 void f_08a998(void);
 void f_092d10(void);
 void f_09299c(void);
-void f_096408(void *);
+extern "C" void BgmStopAndClear(void *);
 
 void f_07183c(void *);
 void f_071d18(void *);
@@ -365,7 +365,7 @@ struct ScreenMgr {
 };
 
 ScreenMgr g_screenManager;
-CPackage D_2301d4;
+CPackage g_menuPackage;
 Select::CStartMenu D_2302ec;
 MainMenu D_2304f8;
 PauseMenu D_2322cc;
@@ -413,8 +413,8 @@ void ScreenMgr::f_017bfc()
 {
     if (m5) {
         m5 = 0;
-        void *swg = D_2301d4.FindFile("Swg");
-        D_2337c8.f_076328(swg, D_2301d4.FindFile("SwgTex"));
+        void *swg = g_menuPackage.FindFile("Swg");
+        D_2337c8.f_076328(swg, g_menuPackage.FindFile("SwgTex"));
     }
     D_2337c8.f_06c61c();
 }
@@ -441,7 +441,7 @@ void ScreenMgr::f_017cb8()
    message text and its texture, which every menu draws its words from. */
 void ScreenMgr::f_017ccc()
 {
-    D_2339cc.Allocate(f_01c26c("MsgList"), 0, 0);
+    D_2339cc.Allocate(AddLanguageSuffix("MsgList"), 0, 0);
     D_2339cc.f_002734(0);
     D_233ae4 = D_2339cc.FindFile("Text");
     D_233ae8 = D_2339cc.FindFile("TextTex");
@@ -639,28 +639,28 @@ void ScreenMgr::f_018784()
 
     switch (kind) {
     case 9:
-        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("StartMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(AddLanguageSuffix("StartMenu"));
         break;
     case 10:
-        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("MainMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(AddLanguageSuffix("MainMenu"));
         break;
     case 11:
-        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("PauseMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(AddLanguageSuffix("PauseMenu"));
         break;
     case 12:
-        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("ResultMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(AddLanguageSuffix("ResultMenu"));
         break;
     case 13:
-        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("WirelessResultMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(AddLanguageSuffix("WirelessResultMenu"));
         break;
     case 14:
-        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("ResultMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(AddLanguageSuffix("ResultMenu"));
         break;
     }
     if (!reopen) {
         void *swg;
         if (kind == 10)
-            swg = D_2301d4.FindFile("MainSwg");
+            swg = g_menuPackage.FindFile("MainSwg");
         else
             swg = pkg->FindFile("Swg");
         layer->v5(swg, pkg->FindFile("SwgTex"));
@@ -673,7 +673,7 @@ void ScreenMgr::f_018784()
     case 10:
         break;
     case 14:
-        f_096408(g_bgm);
+        BgmStopAndClear(g_bgm);
         WirelessResult *w = new WirelessResult;
         D_2337c4 = w;
         w->f_088b58(layer);

@@ -11,7 +11,7 @@ void f_07dff0(void *cam, void *view0, void *view1, void *car, void *table, int c
               int a8, int a9, int a10);
 void f_01d17c(void *, char *course, int count, void *table, void *views, int a5);
 void f_0941c8(void *, int);
-void f_096368(void *, struct Name);
+void SetupCourse(void *, struct Name);
 void f_08d764(char *);
 void f_031b98(void *, int);
 void f_0eaca0(void *, int, void *);
@@ -61,7 +61,7 @@ struct CDataBase {
 };
 }
 typedef DB::CDataBase CTable;
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
 
 /* The course the race runs on, as the course code reads it. */
@@ -292,13 +292,13 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     else
         m56 = 1;
     Name sel;
-    sel = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", m4, 0, 0));
+    sel = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", m4, 0, 0));
     D_27ecd0.Set(sel);
     m16 = m16 * 0x19660d + 0x3c6ef35f;
     m32->f_03a51c(&m4, m16, &a->list);
     RaceJob *job = (RaceJob *)new RaceJobBlock;
     RaceJobArgs r;
-    r.course = D_2407d0.Find(m4);
+    r.course = g_raceDataBase.Find(m4);
     m16 = m16 * 0x19660d + 0x3c6ef35f;
     r.seed = m16;
     r.m12 = a->m12;
@@ -331,9 +331,9 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     f_07dff0(m52, &m36[0], &m36[1], car, m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, m32->m32, m36, 0);
     {
-        Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", m4, 0, 0));
+        Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", m4, 0, 0));
         f_0941c8(g_radioInterface, c.a);
-        f_096368(g_bgm, c);
+        SetupCourse(g_bgm, c);
     }
     f_08d764(m48);
     f_031b98(D_2402e0, m32->m12 + m32->m16);

@@ -44,7 +44,7 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 extern const int s_cellSize[];
@@ -58,7 +58,7 @@ struct Rec {
 /* Whether a sequence record has the given sequence number. */
 inline bool IsSequence(const Rec &r, int n)
 {
-    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", r.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
     memcpy(g_cellValue, f, D_1a2120);
     return g_cellValue[0] == n;
 }
@@ -132,7 +132,7 @@ struct RandOwner {
     int m0[2];
     unsigned int seed;
 };
-extern CTable D_240740;
+extern CTable g_carDataBase;
 void f_040dfc(int arg);
 int f_040e44(RandOwner *o, int *vals, int *pn);
 int f_01fa10(int i);
@@ -156,27 +156,27 @@ inline unsigned char ByteCell(CTable *t, const char *field, char *rec)
 /* Whether a sequence record has the given sequence number (the cell size read afresh). */
 inline bool IsSeqF(const Rec &r, int n)
 {
-    return ByteCell(&D_2407d0, "SequenceNumber", r.rec) == n;
+    return ByteCell(&g_raceDataBase, "SequenceNumber", r.rec) == n;
 }
 
 /* Whether a sequence record has the given sequence number (the cell size already read). */
 inline bool IsSeq(const Rec &r, int n, int bs)
 {
-    return ByteCell(&D_2407d0, "SequenceNumber", r.rec, bs) == n;
+    return ByteCell(&g_raceDataBase, "SequenceNumber", r.rec, bs) == n;
 }
 
 /* The record of a car table row: the key of the row, then the record under that key. */
 inline char *CarRow(int i)
 {
-    char *k = ((DB::CDataBase *)&D_240740)->Lookup(0, i, D_240740.index, D_240740.count);
-    return k ? ((DB::CDataBase *)&D_240740)->Lookup(k, 0, D_240740.index, D_240740.count) : 0;
+    char *k = ((DB::CDataBase *)&g_carDataBase)->Lookup(0, i, g_carDataBase.index, g_carDataBase.count);
+    return k ? ((DB::CDataBase *)&g_carDataBase)->Lookup(k, 0, g_carDataBase.index, g_carDataBase.count) : 0;
 }
 
 /* The record a sequence record names in a car table column. */
 inline char *RivalRec(const char *field, const Rec &r)
 {
-    char *k = ((DB::CDataBase *)&D_2407d0)->Get(field, r.rec, 0, 0);
-    return k ? ((DB::CDataBase *)&D_240740)->Lookup(k, 0, D_240740.index, D_240740.count) : 0;
+    char *k = ((DB::CDataBase *)&g_raceDataBase)->Get(field, r.rec, 0, 0);
+    return k ? ((DB::CDataBase *)&g_carDataBase)->Lookup(k, 0, g_carDataBase.index, g_carDataBase.count) : 0;
 }
 
 /* @draft 0x03fe80 us _ZN8RaceCars8f_03fe80ERKiRK3Recii
@@ -206,13 +206,13 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
 
     this->seq = seq;
     seed = mode;
-    f = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", seq.rec, 0, 0);
+    f = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", seq.rec, 0, 0);
     memcpy(g_cellValue, f, bs = s_cellSize[1]);
     cls = g_cellValue[0];
-    count = ByteCell(&D_2407d0, "CCar_Num", seq.rec, bs);
+    count = ByteCell(&g_raceDataBase, "CCar_Num", seq.rec, bs);
     m332 = 13;
     if (IsSeq(seq, 1, bs) || IsSeq(seq, 4, bs) || IsSeq(seq, 5, bs))
-        f_040dfc(ByteCell(&D_2407d0, "CCar_Each", this->seq.rec));
+        f_040dfc(ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec));
     n = 0;
     c356 = 0;
     c360 = 0;
@@ -224,9 +224,9 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
         same[i] = 0;
     }
     if (cls) {
-        for (i = 0; i < D_240740.count; i++) {
+        for (i = 0; i < g_carDataBase.count; i++) {
             tmp.rec = CarRow(i);
-            if (ByteCell(&D_240740, "Class", tmp.rec) == cls) {
+            if (ByteCell(&g_carDataBase, "Class", tmp.rec) == cls) {
                 pairs[n] = tmp;
                 n++;
                 if (n == 13)
@@ -252,11 +252,11 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
             }
             if (same[s]) {
                 for (j = 0; j < n; j++)
-                    if (((DB::CDataBase *)&D_240740)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&D_240740)->Get("CarName", pairs[j].rec, 0, 0))
+                    if (((DB::CDataBase *)&g_carDataBase)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&g_carDataBase)->Get("CarName", pairs[j].rec, 0, 0))
                         vals[j] += 3;
             } else {
                 for (j = 0; j < n; j++)
-                    if (((DB::CDataBase *)&D_240740)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&D_240740)->Get("CarName", pairs[j].rec, 0, 0)) {
+                    if (((DB::CDataBase *)&g_carDataBase)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&g_carDataBase)->Get("CarName", pairs[j].rec, 0, 0)) {
                         same[j] = 1;
                         vals[j] += 3;
                     }
@@ -273,7 +273,7 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
         pairs[1].rec = RivalRec("CCar_Rival1", seq);
         n = 2;
     }
-    if (ByteCell(&D_2407d0, "CCar_Each", this->seq.rec)) {
+    if (ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec)) {
         if (!cls) {
             cars[0].rec = RivalRec("CCar_Rival0", seq);
             cars[1].rec = RivalRec("CCar_Rival1", seq);
@@ -299,7 +299,7 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
             counts[i] = 0;
     }
     for (k = 0; k < count; k++) {
-        if (ByteCell(&D_240740, "Class", cars[k].rec) == 7) {
+        if (ByteCell(&g_carDataBase, "Class", cars[k].rec) == 7) {
             m124[k] = -1;
             m176[k] = -1;
         } else {
@@ -354,8 +354,8 @@ void RaceCars::f_0408b8(NetName n)
         if (e->used) {
             Rec *c = &cars[j];
             int sel = e->m19;
-            for (s = 0; s < D_240740.count; s++) {
-                memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("SelectNum", 0, 0, s), s_cellSize[1]);
+            for (s = 0; s < g_carDataBase.count; s++) {
+                memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, s), s_cellSize[1]);
                 if (sel == g_cellValue[0])
                     break;
             }

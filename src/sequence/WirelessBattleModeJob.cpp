@@ -376,7 +376,7 @@ void StartRaceRules(void);
 void AbandonRace(void);
 void EndRaceKeepResults(void);
 void EndRace(void);
-int f_0194c4(void);
+int HasUnsavedChanges(void);
 int f_014a08(void);
 int f_014a28(void);
 void f_014fb0(int team, int car);
@@ -390,9 +390,9 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern CTable D_240740;
+extern CTable g_carDataBase;
 extern CTable g_courseDataBase;
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
 char *f_036984(CTable *t, char *key, int i, int *index, int count);
@@ -494,14 +494,14 @@ extern int g_selectedCourse;
         Rec *o_ = (out);                                                                 \
         int key_ = (num);                                                                \
         int i_;                                                                          \
-        for (i_ = 0; i_ < D_240740.count; i_++) {                                        \
-            memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("SelectNum", 0, 0, i_), s_cellSize[1]);   \
+        for (i_ = 0; i_ < g_carDataBase.count; i_++) {                                        \
+            memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, i_), s_cellSize[1]);   \
             if (key_ == g_cellValue[0])                                                     \
                 break;                                                                   \
         }                                                                                \
-        char *p_ = f_036984(&D_240740, 0, i_, D_240740.index, D_240740.count);           \
+        char *p_ = f_036984(&g_carDataBase, 0, i_, g_carDataBase.index, g_carDataBase.count);           \
         if (p_)                                                                          \
-            o_->rec = f_036984(&D_240740, p_, 0, D_240740.index, D_240740.count);        \
+            o_->rec = f_036984(&g_carDataBase, p_, 0, g_carDataBase.index, g_carDataBase.count);        \
         else                                                                             \
             o_->rec = 0;                                                                 \
     } while (0)
@@ -516,7 +516,7 @@ inline int CourseIndex(Rec c)
 inline Rec ChosenCourse(Rec sel)
 {
     Rec r;
-    char *n = ((DB::CDataBase *)&D_2407d0)->Get("CourseNumber", sel.rec, 0, 0);
+    char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", sel.rec, 0, 0);
     if (n)
         r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
@@ -585,10 +585,10 @@ extern Controller::CCustomController g_pad[1];
 
 /* The network race's message display. */
 extern char g_bgm[];
-void f_096408(char *);
-void f_096434(char *, int);
-int f_0968e0(char *);
-int f_096918(char *);
+extern "C" void BgmStopAndClear(char *);
+extern "C" void BgmStartGame(char *, int);
+extern "C" int BgmPauseMusic(char *);
+extern "C" int BgmResumeMusic(char *);
 
 /* Sets the player's team and car, finds the course chosen in the lobby and takes its
    settings, then shows the race entry (event 12). */
@@ -597,7 +597,7 @@ int f_096918(char *);
         f_014fb0((team), m3164);                                                         \
         Rec car_;                                                                        \
         FIND_CAR(&car_, m3164);                                                           \
-        char *f_ = ((DB::CDataBase *)&D_240740)->Get("Class", car_.rec, 0, 0);                        \
+        char *f_ = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car_.rec, 0, 0);                        \
         memcpy(g_cellValue, f_, s_cellSize[1]);                                               \
         int cls_ = g_cellValue[0] - 1;                                                      \
         int idx_ = CourseIndex(ChosenCourse(D_1dd7c4));                                  \
@@ -1370,7 +1370,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     f_014fb0(m3168, m3164);
     Rec c;
     FIND_CAR(&c, m3164);
-    char *f = ((DB::CDataBase *)&D_240740)->Get("Class", c.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", c.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
@@ -1477,7 +1477,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
     int r = GetRulesResult();
     if (r) {
         EndRaceKeepResults();
-        f_096408(g_bgm);
+        BgmStopAndClear(g_bgm);
         if (r == 2 || r == 3) {
             EndSession();
             D_1ee170 = r;
@@ -1488,7 +1488,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
         return;
     }
     if (f_014a28() == 1)
-        f_096434(g_bgm, -1);
+        BgmStartGame(g_bgm, -1);
     if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
         m3212 = 1;
     } else if (m3212 > 0 && (g_pad[0].Held(2) || g_pad[0].Held(0x400000))) {
@@ -1496,7 +1496,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
         if (m3212 >= 6) {
             m3212 = 0;
             if (f_014a08()) {
-                f_0968e0(g_bgm);
+                BgmPauseMusic(g_bgm);
                 queue.Push(8);
             }
         }
@@ -1526,23 +1526,23 @@ void Sequence::CWirelessBattleModeJob::WirelessState13RaceEntry()
     switch (f_016168()) {
     case 2:
         if (!g_netSession.m4 && f_0865e8(&g_netSession)) {
-            f_096408(g_bgm);
+            BgmStopAndClear(g_bgm);
             f_086470(&g_netSession);
         }
         break;
     case 4:
     case 5:
         EndSession();
-        f_096408(g_bgm);
+        BgmStopAndClear(g_bgm);
         queue.Push(10);
         break;
     case 1:
-        f_096918(g_bgm);
+        BgmResumeMusic(g_bgm);
         queue.Push(6);
         break;
     default:
         if (f_08550c(&g_netSession) != 7) {
-            f_096918(g_bgm);
+            BgmResumeMusic(g_bgm);
             queue.Push(6);
         }
         break;
@@ -1595,7 +1595,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     int me = g_raceResult.me;
     Rec car;
     FIND_CAR(&car, m3164);
-    char *f = ((DB::CDataBase *)&D_240740)->Get("Class", car.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
@@ -1862,7 +1862,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState30Idle()
 void Sequence::CWirelessBattleModeJob::WirelessState31FlushSettings()
 {
     StoreKeptSettings();
-    if (!f_0194c4())
+    if (!HasUnsavedChanges())
         queue.Push(15);
     else if (WasStickInserted() || !g_gameSaved)
         queue.Push(16);

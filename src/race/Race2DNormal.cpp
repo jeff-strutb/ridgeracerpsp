@@ -136,8 +136,8 @@ extern PanelPart D_1d43ec[36];
 
 /* The game database's tables (their own object file). */
 struct CTable;
-extern CTable D_240740;
-extern CTable D_2407d0;
+extern CTable g_carDataBase;
+extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 
@@ -185,22 +185,22 @@ int CRace2DNormal::f_089464(int a, int b)
     m20 = 0;
     if (g_raceInfo) {
         m8 = g_raceInfo->kind;
-        char *f = ((DB::CDataBase *)&D_240740)->Get("PanelType", g_raceInfo->car, 0, 0);
+        char *f = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
         memcpy(g_cellValue, f, D_1a2120);
         type = g_cellValue[0];
         char *c = g_raceInfo->course;
         if (c)
             m32 = f_08a060(c);
         if (m8 == 4 || m8 == 5) {
-            f = ((DB::CDataBase *)&D_2407d0)->Get("TourNum", g_raceInfo->m0, 0, 0);
+            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->m0, 0, 0);
             memcpy(g_cellValue, f, D_1a2120);
             int n = g_cellValue[0];
             m16 = n;
-            f = ((DB::CDataBase *)&D_2407d0)->Get("TourExtra", g_raceInfo->m0, 0, 0);
+            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->m0, 0, 0);
             memcpy(g_cellValue, f, D_1a2120);
             n = g_cellValue[0];
             if (n < 2) {
-                f = ((DB::CDataBase *)&D_2407d0)->Get("TourSubNum", g_raceInfo->m0, 0, 0);
+                f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->m0, 0, 0);
                 memcpy(g_cellValue, f, D_1a2120);
                 n = g_cellValue[0];
             } else
@@ -353,10 +353,10 @@ int CRace2DNormal::f_089cd4(int arg)
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
                                                     && f_0937f0())))) {
             sprintf(mph, "%s%s", name, "_MPH");
-            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", g_raceInfo->car, 0, 0));
+            sprintf(buf, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get("CarName", g_raceInfo->car, 0, 0));
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(mph);
         } else {
-            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", g_raceInfo->car, 0, 0));
+            sprintf(buf, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get("CarName", g_raceInfo->car, 0, 0));
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(name);
         }
         if (kind == 0)

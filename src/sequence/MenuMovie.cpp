@@ -3153,7 +3153,7 @@ out:
 
 extern int sprintf(char *, const char *, ...);
 void f_078e4c(void *);
-void f_01c7a4(void *, int);
+void SetVolumePercent(void *, int);
 void f_113488(int);
 void f_08a71c(int, int);
 void *_Znwj(unsigned);
@@ -3235,15 +3235,15 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         break;
     case 61:
         at<int>(PTR, 1516) = v;
-        f_01c7a4(g_sound, 1);
+        SetVolumePercent(g_sound, 1);
         break;
     case 62:
         at<int>(PTR, 1520) = v;
-        f_01c7a4(g_sound, 0);
+        SetVolumePercent(g_sound, 0);
         break;
     case 63:
         at<int>(PTR, 1524) = v;
-        f_01c7a4(g_sound, 2);
+        SetVolumePercent(g_sound, 2);
         break;
     case 81:
         if (D_1d46f4 == 1) {

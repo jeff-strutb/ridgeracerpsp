@@ -87,9 +87,9 @@ struct CDataBase {
 };
 }
 typedef DB::CDataBase CTable;
-extern CTable D_2407d0; /* the race sequences */
+extern CTable g_raceDataBase; /* the race sequences */
 extern CTable g_courseDataBase; /* the courses */
-extern CTable D_240740; /* the cars */
+extern CTable g_carDataBase; /* the cars */
 extern unsigned char g_cellValue[]; /* a field read from a table */
 extern const int s_cellSize[];     /* the size of each field type */
 extern "C" void *memcpy(void *, const void *, unsigned int);
@@ -456,7 +456,7 @@ void CInfoRaceNet::f_038a64()
    number. */
 static inline Name CourseOf(const char *seq)
 {
-    Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", seq, 0));
+    Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
     return c;
 }
 
@@ -494,10 +494,10 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
     }
     const char *name = s->m0;
     if (name)
-        m4[0] = (int)D_2407d0.Lookup(name, 0, D_2407d0.rowNames, D_2407d0.nRows);
+        m4[0] = (int)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
     else
         m4[0] = 0;
-    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), s_cellSize[1]);
+    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (const char *)m4[0], 0), s_cellSize[1]);
     m4[2] = g_cellValue[0];
     m4[3] = 0;
     m20 = s->m8;
@@ -530,7 +530,7 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
         m80->f_037d6c(0, s->m92);
         m84->f_0386a8();
     }
-    Name seq = D_2407d0.Find((const char *)m4[0]);
+    Name seq = g_raceDataBase.Find((const char *)m4[0]);
     g_raceInfoOwner->seq = seq;
     Name course = CourseOf((const char *)m4[0]);
     g_raceInfoOwner->course = course;
@@ -567,10 +567,10 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
     ri->m120 = 0;
     ri->m132 = 0;
     ri->m136 = 0;
-    memcpy(g_cellValue, D_240740.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
+    memcpy(g_cellValue, g_carDataBase.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
     ri->m156 = *(short *)g_cellValue;
     ri = g_raceInfoOwner;
-    memcpy(g_cellValue, D_240740.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
+    memcpy(g_cellValue, g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
     ri->m160 = *(short *)g_cellValue;
     f_038a80(0);
     RaceLaps *l = g_raceInfoOwner->m200;

@@ -51,7 +51,7 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern CTable D_240740;
+extern CTable g_carDataBase;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 extern const int s_cellSize[];   /* the database's field sizes by type (D_1a2120 is [1]) */
@@ -669,7 +669,7 @@ void CCarBufferPSP::f_0ed314(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1964 = 0;
     m1956 = 0;
     m1960 = 0;
-    memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("EffectType", name.rec, 0, 0), D_1a2120);
+    memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("EffectType", name.rec, 0, 0), D_1a2120);
     hit = 0;
     m2124 = g_cellValue[0];
     f_100ef8(this);
@@ -702,11 +702,11 @@ void CCarBufferPSP::f_0ed58c()
     case 0x1001:
     case 0x8001: {
         const char *col = "CarName";
-        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&D_240740)->Get(col, rec, 0, 0));
+        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get(col, rec, 0, 0));
         mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Mdl");
         sprintf(D_240768, "%s_M", name.rec);
         clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Clut");
-        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&D_240740)->Get(col, name.rec, 0, 0));
+        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get(col, name.rec, 0, 0));
         hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Hit");
         sprintf(D_240768, "%s_M", name.rec);
         dyn = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Dyn");
@@ -714,15 +714,15 @@ void CCarBufferPSP::f_0ed58c()
     }
     case 2:
     case 0x2002:
-        memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", rec, 0, 0), D_1a2120);
+        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Mdl%d", g_cellValue[0]);
         mdl = FindNamedData((CSequence *)g_sequence, D_240768);
-        sprintf(D_240768, "Clut%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
+        sprintf(D_240768, "Clut%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
         clut = FindNamedData((CSequence *)g_sequence, D_240768);
-        memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", name.rec, 0, 0), D_1a2120);
+        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Hit%d", g_cellValue[0]);
         hit = FindNamedData((CSequence *)g_sequence, D_240768);
-        sprintf(D_240768, "Dyn%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
+        sprintf(D_240768, "Dyn%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
         dyn = FindNamedData((CSequence *)g_sequence, D_240768);
         break;
     case 0x4001:
@@ -743,7 +743,7 @@ void CCarBufferPSP::f_0ed58c()
    colour's three bytes and the model's light levels. */
 void CCarBufferPSP::f_0ed938()
 {
-    char *f = ((DB::CDataBase *)&D_240740)->Get("Grade", name.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Grade", name.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     model.f_01dbc4(mdl, 1, clut, rec_byte() % 3);
     if (colour >= 0 && light >= 0) {

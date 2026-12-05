@@ -77,7 +77,7 @@ struct Screen {
     bool IsStatus(int s) { return status == s; }
 };
 extern Screen g_screenManager;
-extern char D_2301d4[];
+extern char g_menuPackage[];
 
 /* The global game state words this mode saves, restores and sets. */
 struct SavedPair {
@@ -123,7 +123,7 @@ extern char g_sequence[];
 
 void f_002734(void *loader, unsigned char nowait);
 void f_0030c8(void *, int);
-extern "C" void f_00600c(void);
+extern "C" void ClearStickInserted(void);
 int f_006094(void);
 void f_017e1c(Screen *, void *msg);
 void f_018abc(Screen *, int);
@@ -340,7 +340,7 @@ void Sequence::CTitleModeJob::TitleState1StartTitle()
         f_002734(D_1d8bb8, 1);
         f_002734(D_1d8cd0, 1);
         f_002734(D_1d8aa0, 1);
-        f_002734(D_2301d4, 1);
+        f_002734(g_menuPackage, 1);
         f_0030c8(g_sequence, 11);
         StartSequence((CSequence *)g_sequence, 1);
         queue.Push(2);
@@ -381,7 +381,7 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
         msg.m8 = 0;
     } else if (m244) {
         msg.m8 = 1;
-        f_00600c();
+        ClearStickInserted();
         queue.Push(3);
     } else if (!g_memoryStick.inserted) {
         queue.Push(4);

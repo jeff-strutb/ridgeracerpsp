@@ -21,7 +21,7 @@ struct CTable {
     int *index;
     void *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
 };
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
@@ -420,7 +420,7 @@ static inline int Sequence(int mode)
     /* The key in a local: its address is formed before the database's, which ends the high
        half's life one insn sooner and gives it s6 ahead of the list argument in f_03a51c. */
     const char *name = "SequenceNumber";
-    void *rec = D_2407d0.f_0368e8(name, (char *)mode, 0, 0);
+    void *rec = g_raceDataBase.f_0368e8(name, (char *)mode, 0, 0);
     memcpy(g_cellValue, rec, s_cellSize[1]);
     return g_cellValue[0];
 }
@@ -437,13 +437,13 @@ void CCarJobCtrlPSP::f_03a51c(CarSetup *s, int seed, CarList *l)
     m4 = s->m4;
     m40 = seed;
     m36 = seed;
-    void *rec = D_2407d0.f_0368e8("CCar_Each", (char *)m0, 0, 0);
+    void *rec = g_raceDataBase.f_0368e8("CCar_Each", (char *)m0, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, rec, size);
     int each = g_cellValue[0];
     int mode = s->m0;
     m48 = each;
-    memcpy(g_cellValue, D_2407d0.f_0368e8("SequenceNumber", (char *)mode, 0, 0), size);
+    memcpy(g_cellValue, g_raceDataBase.f_0368e8("SequenceNumber", (char *)mode, 0, 0), size);
     switch (g_cellValue[0]) {
     case 1:
     case 4:
@@ -851,7 +851,7 @@ extern char D_2456e0[];
 static inline Row CourseRow(int course)
 {
     Row r;
-    char *rec = (char *)D_2407d0.f_0368e8("CourseNumber", (char *)course, 0, 0);
+    char *rec = (char *)g_raceDataBase.f_0368e8("CourseNumber", (char *)course, 0, 0);
     if (rec)
         r.rec = f_036984(&g_courseDataBase, rec, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
@@ -873,7 +873,7 @@ static inline unsigned Rand(int &seed)
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
    Remaining difference: the calls, arguments and stores all match in order, but retail keeps
-   `this` in s2 and the HIGH halves of "CourseNumber", D_2407d0, s_cellSize and g_cellValue in s8,
+   `this` in s2 and the HIGH halves of "CourseNumber", g_raceDataBase, s_cellSize and g_cellValue in s8,
    s7, s5, s3 (this build holds full addresses), sets m12 with a branch (this build if-converts
    the ternary to 2 - (x == 0)) and keeps the second car's block in line (here it is moved out
    of line); 1428 vs 1416 bytes. */

@@ -24,7 +24,7 @@ struct CPackage {
 
 /* The sequence manager, as far as its car settings and scene players are concerned. */
 struct CSequence {
-    Pair f_0031dc(int i);
+    Pair GetRival(int i);
     Pair f_003200(int i);
     CPackage *FindScenePlayer(const char *name);
     void *FindNamedData(const char *name);
@@ -63,7 +63,7 @@ extern const int s_cellSize[];
 /* A computer car's settings. */
 static inline Pair GetS(int i)
 {
-    Pair r = g_sequence.f_0031dc(i);
+    Pair r = g_sequence.GetRival(i);
     return r;
 }
 
@@ -75,7 +75,7 @@ static inline Pair GetM(int i)
 }
 
 /* The car database. */
-DB::CDataBase D_240740;
+DB::CDataBase g_carDataBase;
 /* A scene name being built. */
 char D_240768[64];
 
@@ -91,11 +91,11 @@ void f_036cb8(void)
             g_sequence.RequestScene(D_240768);
         }
     }
-    Pair p = g_sequence.f_0031dc(0);
+    Pair p = g_sequence.GetRival(0);
     char *n = p.a;
     if (n) {
-        char *c = g_sequence.f_0031dc(0).a;
-        char *f = D_240740.Get("Class", c, 0, 0);
+        char *c = g_sequence.GetRival(0).a;
+        char *f = g_carDataBase.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         sprintf(D_240768, "C%d_Free", g_cellValue[0]);
         g_sequence.RequestScene(D_240768);
@@ -112,17 +112,17 @@ void f_036dec(void)
         char *n = p.a;
         if (n) {
             const char *col = "CarName";
-            sprintf(D_240768, "%s_M", D_240740.Get(col, g_sequence.f_003200(i).a, 0, 0));
+            sprintf(D_240768, "%s_M", g_carDataBase.Get(col, g_sequence.f_003200(i).a, 0, 0));
             g_sequence.RequestScene(D_240768);
             sprintf(D_240768, "%s_M", g_sequence.f_003200(i).a);
             g_sequence.RequestScene(D_240768);
         }
     }
-    Pair p = g_sequence.f_0031dc(0);
+    Pair p = g_sequence.GetRival(0);
     char *n = p.a;
     if (n) {
-        char *c = g_sequence.f_0031dc(0).a;
-        char *f = D_240740.Get("Class", c, 0, 0);
+        char *c = g_sequence.GetRival(0).a;
+        char *f = g_carDataBase.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         sprintf(D_240768, "C%d", g_cellValue[0]);
         g_sequence.RequestScene(D_240768);
@@ -134,10 +134,10 @@ void f_036dec(void)
 void f_036f84(void)
 {
     for (int i = 0; i < 14; i++) {
-        Pair p = g_sequence.f_0031dc(i);
+        Pair p = g_sequence.GetRival(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
+            sprintf(D_240768, "%s_S", g_sequence.GetRival(i).a);
             g_sequence.RequestScene(D_240768);
         }
     }
@@ -148,12 +148,12 @@ void f_036f84(void)
 void f_03702c(void)
 {
     for (int i = 0; i < 14; i++) {
-        Pair p = g_sequence.f_0031dc(i);
+        Pair p = g_sequence.GetRival(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
+            sprintf(D_240768, "%s_S", g_sequence.GetRival(i).a);
             g_sequence.RequestScene(D_240768);
-            sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
+            sprintf(D_240768, "%s_S", g_sequence.GetRival(i).a);
             g_sequence.RequestScene(D_240768);
         }
     }
@@ -188,7 +188,7 @@ void f_037108(void)
         Pair p = GetS(i);
         if (p.a) {
             sprintf(D_240768, "Tex%d",
-                    D_240740.Find(p.a, (int *)D_240740.rowName, D_240740.rows));
+                    g_carDataBase.Find(p.a, (int *)g_carDataBase.rowName, g_carDataBase.rows));
             if (!f_022de4(1, g_sequence.FindNamedData(D_240768), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
@@ -204,7 +204,7 @@ void f_037294(void)
 {
     for (int i = 0; i < 14; i++) {
         Pair p = GetS(i);
-        char *n = g_sequence.f_0031dc(i).a;
+        char *n = g_sequence.GetRival(i).a;
         if (n) {
             sprintf(D_240768, "%s_S", p.a);
             if (!f_022de4(1, g_sequence.FindScenePlayer(D_240768)->FindFile("Tex"), 0)) {
