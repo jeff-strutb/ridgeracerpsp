@@ -168,3 +168,5 @@ addr,name,evidence
 0x23c7c8,g_transformStackTop,top pointer of the stack that saves and restores M700 itself (starts n0 + n1 into the buffer; the main loop job gives it depth 32): PushTransform (0x028c70) stores M700 there, PopTransform (0x028ca8) loads it back
 0x23c7cc,g_stack4Top,top pointer of the fourth matrix stack (starts n0 + n1 + n2 into the buffer); PushStack4 (0x028d54) and PopStack4 move it
 0x23c7d0,g_matrixBuffer,start of the buffer InitMatrixStacks (0x028bac) is given and cuts into the four stacks
+0x116b04,SetGeMatrix,graphics engine call SetViewMatrix forwards its type (projection 0, view 1) and matrix to (src/system/ViewFrustum.cpp 0x0ce068, a one call wrapper)
+0x117f20,SetGeViewport,graphics engine call SetViewport forwards its rectangle to (src/system/ViewFrustum.cpp 0x0ce084, a one call wrapper)
