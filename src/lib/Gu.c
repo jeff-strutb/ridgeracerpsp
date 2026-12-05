@@ -887,3 +887,57 @@ int f_11b4ec(void)
     }
     return r;
 }
+
+int f_117fb4(int a, int b, int c);
+
+/* @implements 0x125028 us f_125028
+   WHAT IT DOES: Library stub that returns 0.
+   HOW: returns zero.
+   WAITS: no
+   entry: none; exit: 0 */
+int f_125028(void)
+{
+    return 0;
+}
+
+/* @implements 0x117738 us f_117738
+   WHAT IT DOES: Stores four values into the current GU context's array at +60.
+   HOW: D_282724[D_28288c].m60[0..3] = a, b, c, d.
+   WAITS: no
+   entry: see the signature; exit: none */
+void f_117738(int a, int b, int c, int d)
+{
+    struct GuContext *x = &D_282724[D_28288c];
+    x->m60[0] = a;
+    x->m60[1] = b;
+    x->m60[2] = c;
+    x->m60[3] = d;
+}
+
+/* @draft 0x119cfc us f_119cfc
+   WHAT IT DOES: Claims record i of the eight record table at D_28b7d4: sets its flag at +28.
+   HOW: returns 0x80440005 for a bad index, else 0 (a record already claimed stays claimed).
+   WAITS: no
+   entry: i = record index; exit: 0 or the error code */
+int f_119cfc(unsigned int i)
+{
+    int r = 0x80440005;
+    if (i < 8) {
+        r = 0;
+        if (D_28b7d4[i].m28 == 0)
+            D_28b7d4[i].m28 = 1;
+    }
+    return r;
+}
+
+/* @draft 0x118080 us f_118080
+   WHAT IT DOES: Stores a into the current context at +40 and calls f_117fb4 with the context's values at +32 and +36.
+   HOW: indexes D_282724 by D_28288c.
+   WAITS: no
+   entry: a; exit: none */
+void f_118080(int a)
+{
+    struct GuContext *x = &D_282724[D_28288c];
+    x->m0[10] = a;
+    f_117fb4(x->m0[8], x->m0[9], a);
+}
