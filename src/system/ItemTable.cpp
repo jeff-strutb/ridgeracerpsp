@@ -4,9 +4,15 @@
 #include <algorithm>
 #include <vector>
 
+/* A way out of an item: the item reached and the sound to play for it. */
+struct Link {
+    int next;
+    int sound;
+};
+
 struct Item36 {
     int id;
-    char rest[32];
+    Link link[4];
 };
 
 /* The predicate: an item matches when its id equals the one searched for. */
@@ -79,8 +85,13 @@ template Item36 *std::find_if<Item36 *, IdMatch>(Item36 *, Item36 *, IdMatch, st
 
 struct EventTable {
     char p0[28];
-    unsigned a : 1;
-    unsigned b : 1;
+    union {
+        unsigned flags;
+        struct {
+            unsigned a : 1;
+            unsigned b : 1;
+        };
+    };
     bool Audible() const { return !b; }
 };
 extern "C" void FireEventTable(EventTable *t, unsigned mask) __asm__("_Z14FireEventTableP10EventTablej");
@@ -129,6 +140,12 @@ struct ItemRecord {
 };
 extern "C" int f_15ab74(SwgFile *file, int kind, const char *name);
 
+struct NavInput {
+    int p0;
+    int dir;
+};
+extern int D_1d8470[];
+
 struct ItemSelector;
 typedef void (ItemSelector::*CommandHandler)(const Command *);
 extern CommandHandler D_1d8438[];
@@ -148,6 +165,7 @@ struct ItemSelector {
     void f_1603a0();
     void f_160250(HitQuery *q);
     void f_1601c4(const Command *c);
+    void f_160000(const NavInput *in);
     ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemRecord *rec);
 };
 
@@ -347,4 +365,61 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
     p44 = f_15ab74(file, 5, "_CANTPRESSBUTTON");
     p48 = f_15ab74(file, 5, "_CANTTHROUGHBUTTON");
     p52 = f_15ab74(file, 5, "_NOFOCUSRULE");
+}
+
+/* @draft 0x160000 us _ZN12ItemSelector8f_160000EPK8NavInput
+   WHAT IT DOES: moves the hot item one step in the direction the input names: follows the
+   current item's link in that direction, skipping items whose event table is of kind 8, and
+   plays the sound of the link, of a blocked item (kind 4) or of running out of links.
+   WAITS: no
+   NOTE: DRAFT, 456 bytes against 452, all the control flow and field accesses match. Retail keeps
+   one pseudo holding -1 from the entry compare through the first sound test (`li s1,-1` before the
+   first call; saved register s1) and puts the input in s2; here each compare loads its own -1 and the
+   input takes s1. What makes CSE share the constant across the call is not found.
+   entry: this, the input; exit: nothing */
+void ItemSelector::f_160000(const NavInput *in)
+{
+    int h = hot;
+    if (h == -1) {
+        h = current;
+        hot = h;
+        if (h == -1) {
+            hot = -1;
+            return;
+        }
+    }
+    EventTable *t = owner->lookup->Find(items.first[h].id);
+    if (!t) {
+        hot = -1;
+        return;
+    }
+    if (t->flags & 0xc) {
+        hot = -1;
+        return;
+    }
+    if (in->dir == 0)
+        return;
+    int k = D_1d8470[in->dir - 1];
+    Link *l = &items.first[hot].link[k];
+    if (l->sound != -1)
+        f_15c104(owner, l->sound, owner->m244, 0);
+    for (;;) {
+        int n = l->next;
+        if (n == -1) {
+            f_15c104(owner, p52, owner->m244, 0);
+            return;
+        }
+        EventTable *u = owner->lookup->Find(items.first[n].id);
+        if (u) {
+            if (u->flags != 8) {
+                if (u->flags == 4) {
+                    f_15c104(owner, p48, owner->m244, 0);
+                    return;
+                }
+                SetHotItem(this, l->next);
+                return;
+            }
+        }
+        l = &items.first[l->next].link[k];
+    }
 }
