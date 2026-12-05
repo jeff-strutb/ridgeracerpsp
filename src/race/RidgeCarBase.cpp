@@ -13,23 +13,23 @@ void f_0bd1c4(void *);
 void f_0bd1d4(void *);
 void f_0bc7cc(void *);
 void f_0bc88c(void *);
-void f_0bd880(void *);
-void f_0b71c0(void *);
-void f_0b86ac(void *);
+void CarUpdateWheels(void *);
+void RidgeCarCalcOrientation(void *);
+void RidgeCarBookkeeping(void *);
 void f_0b9e0c(void *);
 float f_0bb40c(void *cp, float *v);
-void f_0b6e44(void *);
-void f_0b89e8(void *);
-void f_0b8884(void *);
-void f_0a74cc(void *);
+void RidgeCarCalcBodyMatrix(void *);
+void RidgeCarCalcCourseZones(void *);
+void RidgeCarCalcHeading(void *);
+void CarPhysicsStep(void *);
 void QuatToEulerDup(void *out, void *m, int axis);
 void f_0bd234(void *o, float a, float b);
 void *Vec3ScaleInl(void *out, void *m, float f);
 void *Vec3AddSelf(void *d, void *b);
 float Vec3LengthInl(void *v);
-void f_0bc954(void *o, float a, float b, float c, float d, float e, float g, float h);
+void CarBlockApplySteering(void *o, float a, float b, float c, float d, float e, float g, float h);
 void Vec3SetTransformedPointMat43pWrap(void *out, void *m, void *v);
-void f_0be874(void *list, void *car);
+void CarBuildFrameBlock(void *list, void *car);
 float *WrapAngleSplitTurn(float *a);
 void Vec3ScaleSelf(void *v, float len);
 
@@ -43,7 +43,7 @@ float AngleDifference(float a, float b);
 
 struct MapMgr {
     char m0[12240];
-    char m12240[1];
+    char areas[1];
 };
 extern MapMgr g_mapManager;
 struct CTable {
@@ -63,7 +63,7 @@ char *f_036984(CTable *t, char *key, int i, int *index, int count);
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 }
 extern char D_1acab8[];
-extern char D_245ec0[];
+extern char g_carEventList[];
 
 /* A database record handle: kept in memory because it has two words. */
 struct DbRec {
@@ -85,12 +85,12 @@ struct V4w {
     FloatBits x, y, z, w;
 };
 
-extern void *D_2456d0;
+extern void *g_bodyRecord;
 extern "C" float sqrtf(float);
 extern "C" {
 void Vec3TransformM100(void *out, void *m, void *v);
-void *f_09ff44(void *m);
-void *f_0a082c(void *m, FloatBits angle, int i, int j);
+void *_ZN5Mat3411SetIdentityEv(void *m);
+void *_ZN5Mat3411RotatePlaneE5Angleii(void *m, FloatBits angle, int i, int j);
 }
 
 #define CHR(p, o) (*(signed char *)((char *)(p) + (o)))
@@ -188,10 +188,10 @@ CRidgeCar::CRidgeCar()
 /* @implements 0x0b682c us _ZN3Car9CRidgeCarC1Ev
    WHAT IT DOES: Complete object constructor, the same as the base object one. */
 
-/* @implements 0x0b6904 us f_0b6904
+/* @implements 0x0b6904 us RidgeCarBaseDestructor
    WHAT IT DOES: Base object destructor: stores the vtable pointer, then destroys the sub-objects
    at +8064, +7996 and +7680 in turn, then the base object. */
-/* @implements 0x0b6990 us f_0b6990
+/* @implements 0x0b6990 us RidgeCarCompleteDestructor
    WHAT IT DOES: Complete object destructor, the same as the base object one. */
 
 /* @implements 0x0b6ab0 us f_0b6ab0
@@ -201,10 +201,10 @@ extern "C" void f_0b6ab0(void *c)
     (void)c;
 }
 
-/* @implements 0x0b6a1c us f_0b6a1c
+/* @implements 0x0b6a1c us RidgeCarDeletingDestructor
    WHAT IT DOES: The deleting destructor: runs the destructor on the car and frees it.
    Remaining difference: not yet compared. */
-extern "C" void f_0b6a1c(void *p)
+extern "C" void RidgeCarDeletingDestructor(void *p)
 {
     Car::CRidgeCar *c = (Car::CRidgeCar *)p;
     c->~CRidgeCar();
@@ -218,11 +218,11 @@ extern "C" void f_0b6ab8(void *c)
     (void)c;
 }
 
-/* @implements 0x0b6ac0 us f_0b6ac0
+/* @implements 0x0b6ac0 us RidgeCarStepPhysics
    WHAT IT DOES: Copies the two floats at +144 and +152 into +2128 and +2132, takes the second
-   float of QuatToEulerDup's result for axis 4 of the matrix at +208 into +2136, then calls f_0a74cc on
+   float of QuatToEulerDup's result for axis 4 of the matrix at +208 into +2136, then calls CarPhysicsStep on
    the pair at +2128. */
-extern "C" void f_0b6ac0(void *cp)
+extern "C" void RidgeCarStepPhysics(void *cp)
 {
     char *c = (char *)cp;
     float out[2];
@@ -232,25 +232,25 @@ extern "C" void f_0b6ac0(void *cp)
     FLT(c, 2132) = b;
     QuatToEulerDup(out, c + 208, 4);
     FLT(c, 2136) = out[1];
-    f_0a74cc(c + 2128);
+    CarPhysicsStep(c + 2128);
 }
 
-/* @implements 0x0b6b10 us f_0b6b10
-   WHAT IT DOES: Calls f_0bd880 on the car. */
+/* @implements 0x0b6b10 us RidgeCarUpdateWheels
+   WHAT IT DOES: Calls CarUpdateWheels on the car. */
 extern "C" void f_0bd880_b(void *c);
-extern "C" void f_0b6b10(void *c)
+extern "C" void RidgeCarUpdateWheels(void *c)
 {
-    f_0bd880(c);
+    CarUpdateWheels(c);
 }
 
-/* @implements 0x0b6b2c us f_0b6b2c
-   WHAT IT DOES: Calls f_0b71c0 on the car. */
-extern "C" void f_0b6b2c(void *c)
+/* @implements 0x0b6b2c us RidgeCarUpdateOrientation
+   WHAT IT DOES: Calls RidgeCarCalcOrientation on the car. */
+extern "C" void RidgeCarUpdateOrientation(void *c)
 {
-    f_0b71c0(c);
+    RidgeCarCalcOrientation(c);
 }
 
-/* @draft 0x0b6b48 us f_0b6b48
+/* @draft 0x0b6b48 us RidgeCarUpdateCoursePosition
    WHAT IT DOES: Updates the car's course position: stores the truncated course coordinate at
    +2144 as the record's segment (+428), keeping the old one at +432. When the segment
    changed, adds the step (wrapped to half the course's segment count either way) times 102
@@ -262,14 +262,14 @@ extern "C" void f_0b6b2c(void *c)
    Remaining difference: retail forms the course areas address in two steps (g_mapManager, then
    +12240) and loads +8 from it; combine folds this build's single-use address into the load
    (lw 12248), so everything after +0x48 is shifted by two words. The expand RTL is already
-   high/lo_sum of g_mapManager then a separate plus 12240; the fold happens later (see f_0b86ac for
+   high/lo_sum of g_mapManager then a separate plus 12240; the fold happens later (see RidgeCarBookkeeping for
    the Areas() accessor tried). */
-extern "C" void f_0b6b48(void *cp)
+extern "C" void RidgeCarUpdateCoursePosition(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
     char *q = c + 7816;
-    char *g = (char *)D_2456d0;
+    char *g = (char *)g_bodyRecord;
     int old = INT(ph, 428);
     int k = (int)FLT(c, 2144);
     INT(ph, 432) = old;
@@ -277,7 +277,7 @@ extern "C" void f_0b6b48(void *cp)
     INT(ph, 436) = 0;
     if (old != k) {
         MapMgr *mp = &g_mapManager;
-        char *mm = mp->m12240;
+        char *mm = mp->areas;
         int n = INT(mm, 8);
         int d = k - old;
         int h = n >> 1;
@@ -308,11 +308,11 @@ extern "C" void f_0b6b48(void *cp)
     FLT(q, 88) = FLT(ph, 1096) * 3.125f;
 }
 
-/* @implements 0x0b6d1c us f_0b6d1c
+/* @implements 0x0b6d1c us RidgeCarApplySteering
    WHAT IT DOES: Passes the car's speed, lateral values and the body's height and the follower
-   offset to f_0bc954 at +8064.
+   offset to CarBlockApplySteering at +8064.
    Remaining difference: not yet compared. */
-extern "C" void f_0b6d1c(void *cp)
+extern "C" void RidgeCarApplySteering(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
@@ -321,7 +321,7 @@ extern "C" void f_0b6d1c(void *cp)
     float f = FLT(c, 7836);
     float d = FLT(ph, 1136);
     float g = FLT(ph, 1108);
-    f_0bc954(c + 8064, a, b, f, d, b, g, a);
+    CarBlockApplySteering(c + 8064, a, b, f, d, b, g, a);
 }
 
 /* @implements 0x0b6d58 us f_0b6d58
@@ -334,25 +334,25 @@ extern "C" void f_0b6d58(void *cp)
     f_0bd234(c + 7996, FLT(ph, 1096), FLT(ph, 1088));
 }
 
-/* @implements 0x0b6d80 us f_0b6d80
-   WHAT IT DOES: Calls f_0b6e44 on the car. */
-extern "C" void f_0b6d80(void *c)
+/* @implements 0x0b6d80 us RidgeCarUpdateBodyMatrix
+   WHAT IT DOES: Calls RidgeCarCalcBodyMatrix on the car. */
+extern "C" void RidgeCarUpdateBodyMatrix(void *c)
 {
-    f_0b6e44(c);
+    RidgeCarCalcBodyMatrix(c);
 }
 
-/* @implements 0x0b6d9c us f_0b6d9c
-   WHAT IT DOES: Calls f_0b89e8 on the car. */
-extern "C" void f_0b6d9c(void *c)
+/* @implements 0x0b6d9c us RidgeCarUpdateCourseZones
+   WHAT IT DOES: Calls RidgeCarCalcCourseZones on the car. */
+extern "C" void RidgeCarUpdateCourseZones(void *c)
 {
-    f_0b89e8(c);
+    RidgeCarCalcCourseZones(c);
 }
 
-/* @implements 0x0b6db8 us f_0b6db8
-   WHAT IT DOES: Calls f_0b8884 on the car. */
-extern "C" void f_0b6db8(void *c)
+/* @implements 0x0b6db8 us RidgeCarUpdateHeading
+   WHAT IT DOES: Calls RidgeCarCalcHeading on the car. */
+extern "C" void RidgeCarUpdateHeading(void *c)
 {
-    f_0b8884(c);
+    RidgeCarCalcHeading(c);
 }
 
 /* @implements 0x0b6dd4 us f_0b6dd4
@@ -366,18 +366,18 @@ extern "C" void f_0b6dd4(void *c)
     }
 }
 
-/* @implements 0x0b6e08 us f_0b6e08
-   WHAT IT DOES: Calls f_0b86ac, f_0b6e44, f_0b89e8 and f_0b8884 on the car in that order.
+/* @implements 0x0b6e08 us RidgeCarUpdateAll
+   WHAT IT DOES: Calls RidgeCarBookkeeping, RidgeCarCalcBodyMatrix, RidgeCarCalcCourseZones and RidgeCarCalcHeading on the car in that order.
    Remaining difference: not yet compared. */
-extern "C" void f_0b6e08(void *c)
+extern "C" void RidgeCarUpdateAll(void *c)
 {
-    f_0b86ac(c);
-    f_0b6e44(c);
-    f_0b89e8(c);
-    f_0b8884(c);
+    RidgeCarBookkeeping(c);
+    RidgeCarCalcBodyMatrix(c);
+    RidgeCarCalcCourseZones(c);
+    RidgeCarCalcHeading(c);
 }
 
-/* @draft 0x0b6e44 us f_0b6e44
+/* @draft 0x0b6e44 us RidgeCarCalcBodyMatrix
    WHAT IT DOES: Builds the body matrix at +576 of the physics record: the heading angle (the
    negated angle of the record's +904 and -+900) and the pitch angle (of +896 against the
    length of +900 and +904) rotate an identity matrix. Then combines the wheel contact
@@ -390,7 +390,7 @@ extern "C" void f_0b6e08(void *c)
    swaps s2/s3 between the car and the +8064 pointer, retail reloads the spec's flag word at
    the join after the first contact test where this build's gcse keeps it in a register, and
    the closing float block is scheduled differently (68 of 147 words, size 588 vs 584). */
-extern "C" void f_0b6e44(void *cp)
+extern "C" void RidgeCarCalcBodyMatrix(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
@@ -400,9 +400,9 @@ extern "C" void f_0b6e44(void *cp)
     float len = sqrtf(FLT(ph, 900) * FLT(ph, 900) + FLT(ph, 904) * FLT(ph, 904));
     r.a[2] = Angle(Atan2Poly(FLT(ph, 896), len));
     char *m = ph + 576;
-    f_09ff44(m);
-    f_0a082c(m, r.a[2].v, 0, 1);
-    f_0a082c(m, r.a[0].v, 1, 2);
+    _ZN5Mat3411SetIdentityEv(m);
+    _ZN5Mat3411RotatePlaneE5Angleii(m, r.a[2].v, 0, 1);
+    _ZN5Mat3411RotatePlaneE5Angleii(m, r.a[0].v, 1, 2);
     INT(ph, 972) = 0;
     char *sp = *(char **)(ph + 1104);
     SHT(ph, 968) = USH(sc, 128) & USH(sc, 496);
@@ -432,12 +432,12 @@ extern "C" void f_0b6e44(void *cp)
 
 void operator delete(void *);
 
-extern "C" void f_0b6904(void *p)
+extern "C" void RidgeCarBaseDestructor(void *p)
 {
     ((Car::CRidgeCar *)p)->~CRidgeCar();
 }
 
-extern "C" void f_0b6990(void *p)
+extern "C" void RidgeCarCompleteDestructor(void *p)
 {
     ((Car::CRidgeCar *)p)->~CRidgeCar();
 }
@@ -447,14 +447,14 @@ extern "C" void f_0b6990(void *p)
    scales it to length 1000, asks the course manager for the road segment, then steps the
    segment index forward until it matches the stored one, and stores the resulting distance
    (102 per step, less the manager's word at +8 when the car's word at +2212 is negative) at
-   +496 and +472 of the record before calling f_0b6e44.
+   +496 and +472 of the record before calling RidgeCarCalcBodyMatrix.
    Remaining difference: 23 of 77 words. Retail's lw v1,5792(a0) reads c through a0 (postreload's copy of s4), so in its pre-sched2 order the c[5792] load preceded a0=&v; here sched1 (-fsched-verbose) has a0=&v ready from t=0 and issues it at t=10 while the memory unit is busy, and ranks the two constant HIGHs above g_mapManager's (retail builds D first); trunc.w.s uses f0 not f1 (local-alloc). */
 extern "C" void f_0b708c(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
     MapMgr *mp = &g_mapManager;
-    char *mm = mp->m12240;
+    char *mm = mp->areas;
     int dist = 0;
     int j = 0;
     FloatBits v[4];
@@ -482,10 +482,10 @@ extern "C" void f_0b708c(void *cp)
     INT(ph, 472) = dist;
     INT(ph, 496) = dist;
     INT(ph, 492) = 0;
-    f_0b6e44(c);
+    RidgeCarCalcBodyMatrix(c);
 }
 
-/* @implements 0x0b71c0 us f_0b71c0
+/* @implements 0x0b71c0 us RidgeCarCalcOrientation
    WHAT IT DOES: Sets up the car's orientation: copies the vector at +2192 into +6688 (y and z
    negated, w 1.0), transforms it by the matrix at +6560 into the global body record's +48,
    takes the heading angle (the negated angle of its z and -y) into +6624 and the pitch angle
@@ -494,11 +494,11 @@ extern "C" void f_0b708c(void *cp)
    negated angles, and transforms the vectors at +6016 and +6048 by it into +864 and +880 of
    the physics record. The transform helpers are declared void here: retail's copies after
    them allocate v0 first, so the calls do not set v0. */
-extern "C" void f_0b71c0(void *cp)
+extern "C" void RidgeCarCalcOrientation(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
-    char *g = (char *)D_2456d0;
+    char *g = (char *)g_bodyRecord;
     V4w tmp;
     FloatBits t1;
     FloatBits t2;
@@ -522,48 +522,48 @@ extern "C" void f_0b71c0(void *cp)
     WrapAngleSplitTurn(&t2.f);
     *(FloatBits *)(c + 6632) = t2;
     char *m = c + 6416;
-    f_09ff44(m);
+    _ZN5Mat3411SetIdentityEv(m);
     t3.f = -FLT(c, 6624);
     WrapAngleSplitTurn(&t3.f);
-    f_0a082c(m, t3, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(m, t3, 1, 2);
     t4.f = -FLT(c, 6632);
     WrapAngleSplitTurn(&t4.f);
-    f_0a082c(m, t4, 0, 1);
+    _ZN5Mat3411RotatePlaneE5Angleii(m, t4, 0, 1);
     Vec3TransformBankE100(&tmp, m, c + 6016);
     *(V4w *)(ph + 864) = tmp;
     Vec3TransformBankE100(&tmp, m, c + 6048);
     *(V4w *)(ph + 880) = tmp;
 }
 
-/* @draft 0x0b86ac us f_0b86ac
-   WHAT IT DOES: The car's per frame bookkeeping: runs f_0bd880 and f_0b71c0, stores the
+/* @draft 0x0b86ac us RidgeCarBookkeeping
+   WHAT IT DOES: The car's per frame bookkeeping: runs CarUpdateWheels and RidgeCarCalcOrientation, stores the
    truncated course coordinate at +2144 as the record's segment (+428, the old one at +432),
    adds the wrapped segment step times 102 to the distance at +472 when it changed and sets
    the moved flag at +436. Then stores the ground speed at +496 of the global body record,
    the full speed at +1096 of the record and that speed times 3.6 at +1092, the values scaled
    by 3.125 at +7816+96 and +7816+88, and passes the speeds to the sub-objects at +8064
-   (f_0bc954) and +7996 (f_0bd234).
-   Remaining difference: the same as f_0b6b48: retail forms the course areas address in two
+   (CarBlockApplySteering) and +7996 (f_0bd234).
+   Remaining difference: the same as RidgeCarUpdateCoursePosition: retail forms the course areas address in two
    steps (g_mapManager, then +12240) and loads +8 from it; this build folds it into lw 12248.
-   Tried: an inline MapMgr::Areas() returning m12240 (the accessor CamTable uses, whose retail
+   Tried: an inline MapMgr::Areas() returning areas (the accessor CamTable uses, whose retail
    call site f_08249c has the same la + addiu 12240 pair): no change, since there the address
    is a call argument, while here combine still folds the +8 load into one lw. */
-extern "C" void f_0b86ac(void *cp)
+extern "C" void RidgeCarBookkeeping(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
     char *q = c + 7816;
     char *sb = c + 7996;
-    char *g = (char *)D_2456d0;
-    f_0bd880(c);
-    f_0b71c0(c);
+    char *g = (char *)g_bodyRecord;
+    CarUpdateWheels(c);
+    RidgeCarCalcOrientation(c);
     int old = INT(ph, 428);
     int k = (int)FLT(c, 2144);
     INT(ph, 432) = old;
     INT(ph, 428) = k;
     if (old != k) {
         MapMgr *mp = &g_mapManager;
-        char *mm = mp->m12240;
+        char *mm = mp->areas;
         int n = INT(mm, 8);
         int d = k - old;
         int h = n >> 1;
@@ -585,7 +585,7 @@ extern "C" void f_0b86ac(void *cp)
     FLT(ph, 1092) = l * 3.6f;
     FLT(q, 96) = FLT(ph, 232) * 3.125f;
     FLT(q, 88) = FLT(ph, 1096) * 3.125f;
-    f_0bc954(c + 8064, FLT(q, 96), FLT(q, 80), FLT(q, 20), FLT(ph, 1136), FLT(ph, 1096),
+    CarBlockApplySteering(c + 8064, FLT(q, 96), FLT(q, 80), FLT(q, 20), FLT(ph, 1136), FLT(ph, 1096),
              FLT(ph, 1108), FLT(ph, 232));
     f_0bd234(sb, FLT(ph, 1096), FLT(ph, 1088));
 }
@@ -622,13 +622,13 @@ struct Vec4 {
 
 extern "C" {
 void *memset(void *d, int v, unsigned int n) throw();
-void f_0ecc4c(void *c);
-void f_0ed314(void *c, int type, int a, CarName n, int b, Quat q, Vec4 p);
-void f_0bb350(void *p);
-void f_0bd1dc(void *p);
-void f_0bc894(void *p);
+void _ZN3Car13CCarBufferPSP5ResetEv(void *c);
+void _ZN3Car13CCarBufferPSP5SetupEii7CarNamei4Quat4Vec4(void *c, int type, int a, CarName n, int b, Quat q, Vec4 p);
+void RidgeCarClearState(void *p);
+void CarBlockClearUnit(void *p);
+void CarBlockClear(void *p);
 float CourseAreas8f_0e26dc(void *m, float d);
-void f_0b94b0(void *c);
+void RidgeCarLoadDriftValues(void *c);
 void f_0b9e04(void *c, int v);
 }
 
@@ -651,13 +651,13 @@ static inline void zero4i(char *v)
     INT(v, 12) = 0;
 }
 
-/* @draft 0x0b8884 us f_0b8884
+/* @draft 0x0b8884 us RidgeCarCalcHeading
    WHAT IT DOES: Finds the car's heading angles: the angle of the velocity and of the body's
    direction in the physics record (+960, +964), then, against the road direction at the
    course position, sets the two flags at +468 and +464 when the car points more than a quarter
    turn away from the road, and stores the lateral offset term at +1024.
    Remaining difference: retail copies the first abs() result into a second register ($f2) before the negate; here it is negated in place (45 of 89 words, size 352 vs 356). 'b = a; if (a < 0) b = -a;' gives the same code as the ternary (copy coalesced); the copy needs a second live value, perhaps an inline helper's parameter. */
-extern "C" void f_0b8884(void *cp)
+extern "C" void RidgeCarCalcHeading(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
@@ -671,7 +671,7 @@ extern "C" void f_0b8884(void *cp)
     t[3].i = u[3].i;
     FLT(ph, 964) = Atan2Poly(t[2].f, t[0].f);
     MapMgr *mp = &g_mapManager;
-    float road = CourseAreas8f_0e2260(mp->m12240, (int)FLT(c, 2144));
+    float road = CourseAreas8f_0e2260(mp->areas, (int)FLT(c, 2144));
     float a = AngleDifference(Atan2Poly(-t[0].f, t[2].f), road);
     float b = a < 0.0f ? -a : a;
     if (1.5707963705f < b)
@@ -693,7 +693,7 @@ unsigned int Random1(void);
 float CourseAreas8f_0e3b3c(void *m, float a, float b);
 }
 
-/* @implements 0x0b89e8 us f_0b89e8
+/* @implements 0x0b89e8 us RidgeCarCalcCourseZones
    WHAT IT DOES: The course zone checks. While no zone is held (+1036 of the record is 0) the
    grip factor at +9900 is 1.0, and at 27.78 or more with the spin flag (+468) clear the car's
    course and lateral coordinates are tested against the zone table at +9592: an entry the car
@@ -703,12 +703,12 @@ float CourseAreas8f_0e3b3c(void *m, float a, float b);
    +9672 is 255 (which sets +2112 to 1) the table at +9676 decides a hit: the countdown at
    +9692 is started from a random value (negative on a hit), counted towards zero, and the
    flag at +2112 is toggled when it runs out. */
-extern "C" void f_0b89e8(void *cp)
+extern "C" void RidgeCarCalcCourseZones(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
     MapMgr *mp = &g_mapManager;
-    char *areas = mp->m12240;
+    char *areas = mp->areas;
     if (SHT(ph, 1036) == 0) {
         FLT(c, 9900) = 1.0f;
         if (FLT(ph, 1096) >= 27.78f && SHT(ph, 468) == 0) {
@@ -804,29 +804,29 @@ extern "C" void f_0b8d1c(void *c)
     (void)c;
 }
 
-/* @implements 0x0b8d24 us f_0b8d24
-   WHAT IT DOES: Sets the race car up for a race: runs the car buffer's reset (f_0ecc4c) and
-   set up (f_0ed314, with an identity orientation and a zero position), stores the type and the
+/* @implements 0x0b8d24 us RidgeCarSetupRace
+   WHAT IT DOES: Sets the race car up for a race: runs the car buffer's reset (_ZN3Car13CCarBufferPSP5ResetEv) and
+   set up (_ZN3Car13CCarBufferPSP5SetupEii7CarNamei4Quat4Vec4, with an identity orientation and a zero position), stores the type and the
    database name, clears the physics record, sets the not-type-bit-0 flag at +6208, resets
    the sub-objects at +7816, +7996 and +8064, clears the block at +7696, takes the road point
    of the start distance from the course areas into +9572 with the second float at +9576 and
    the last word at +9580, clears the course zone tables (the zone factor at +9668 is 1.0),
-   reads the drift values from the database (f_0b94b0), clears the vectors and matrices from
+   reads the drift values from the database (RidgeCarLoadDriftValues), clears the vectors and matrices from
    +9728 to +9840 and the step values, and sets the timing constants (1/60 and 60) and the
    1.0 scales from +9920 to +10040, clearing the rest up to +10112. */
-extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, float d, float f)
+extern "C" void RidgeCarSetupRace(void *cp, int type, int a, CarName n, int b, int last, float d, float f)
 {
     char *c = (char *)cp;
-    f_0ecc4c(c);
+    _ZN3Car13CCarBufferPSP5ResetEv(c);
     CarName nm = n;
-    f_0ed314(c, type, a, nm, b, Quat(0.0f, 0.0f, 0.0f, 1.0f), Vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    _ZN3Car13CCarBufferPSP5SetupEii7CarNamei4Quat4Vec4(c, type, a, nm, b, Quat(0.0f, 0.0f, 0.0f, 1.0f), Vec4(0.0f, 0.0f, 0.0f, 0.0f));
     INT(c, 80) = type;
     *(CarName *)(c + 92) = n;
     memset(c + 5792, 0, 1888);
     INT(c, 6208) = !(type & 1);
-    f_0bb350(c + 7816);
-    f_0bd1dc(c + 7996);
-    f_0bc894(c + 8064);
+    RidgeCarClearState(c + 7816);
+    CarBlockClearUnit(c + 7996);
+    CarBlockClear(c + 8064);
     memset(c + 7696, 0, 80);
     INT(c, 7776) = 0;
     INT(c, 7780) = 0;
@@ -839,7 +839,7 @@ extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, 
     INT(c, 7808) = 0;
     INT(c, 7812) = 0;
     MapMgr *mp = &g_mapManager;
-    FLT(c, 9572) = CourseAreas8f_0e26dc(mp->m12240, d);
+    FLT(c, 9572) = CourseAreas8f_0e26dc(mp->areas, d);
     FLT(c, 9576) = f;
     INT(c, 9580) = last;
     INT(c, 9584) = 0;
@@ -870,7 +870,7 @@ extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, 
     INT(c, 9716) = 0;
     INT(c, 9720) = 0;
     INT(c, 9724) = 0;
-    f_0b94b0(c);
+    RidgeCarLoadDriftValues(c);
     zero4i(c + 9728);
     INT(c, 9776) = 0;
     INT(c, 9744) = 0;
@@ -881,8 +881,8 @@ extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, 
     INT(c, 9764) = 0;
     INT(c, 9768) = 0;
     INT(c, 9772) = 0;
-    f_09ff44(c + 9792);
-    f_09ff44(c + 9840);
+    _ZN5Mat3411SetIdentityEv(c + 9792);
+    _ZN5Mat3411SetIdentityEv(c + 9840);
     INT(c, 9888) = 0;
     INT(c, 9892) = 0;
     INT(c, 9896) = 0;
@@ -930,10 +930,10 @@ extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, 
     INT(c, 10112) = 0;
 }
 
-/* @implements 0x0b9098 us f_0b9098
+/* @implements 0x0b9098 us Matrix44CopyRotation
    WHAT IT DOES: Copies the first three entries of each row of a 4x4 matrix and sets the last
    column to zero, except the bottom right entry which is 1.0. */
-extern "C" void f_0b9098(float *dst, float *src)
+extern "C" void Matrix44CopyRotation(float *dst, float *src)
 {
     for (int i = 0; i < 4; i++)
         for (int k = 0; k < 3; k++)
@@ -944,7 +944,7 @@ extern "C" void f_0b9098(float *dst, float *src)
     FLT(dst, 12) = 0.0f;
 }
 
-/* @draft 0x0b90ec us f_0b90ec
+/* @draft 0x0b90ec us RidgeCarLoadPointLists
    WHAT IT DOES: Reads the car's three point lists from the game database: when the car has a
    record key it finds that record, then reads the jump points ("JumpPointNum" and per point
    the start and end angles and the ratio), the steer points ("SteerPointNum", same fields) and
@@ -955,7 +955,7 @@ extern "C" void f_0b9098(float *dst, float *src)
    Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0 before lw a2;
    here sched2 issues the lw first (the lui's v0 gives it one dependent fewer than the lw, a tie then
    broken by order). Cause of the different register not found. */
-extern "C" void f_0b90ec(void *cp, char *key)
+extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
 {
     char *c = (char *)cp;
     DbRec r;
@@ -1049,14 +1049,14 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
     r.w = 1.0f;
 }
 
-/* @draft 0x0b94b0 us f_0b94b0
+/* @draft 0x0b94b0 us RidgeCarLoadDriftValues
    WHAT IT DOES: Reads the car's drift and nitro tuning values from the game database: when the
    car has a record key (+92) it finds that record, then copies the "DriftType", "Grade",
    "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
    and +9724 of the car.
    The key is tested as a pointer local (the pointer heuristic beats the call heuristic), which puts the no-key arm out of line as retail does (416 -> 412 bytes).
    Remaining difference: sched1 hoists &g_carDataBase and the 0 argument above the key test into s2; retail materialises lui s3 on both arms (the no-key arm's delay slot) and does all six saved-register stores first. */
-extern "C" void f_0b94b0(void *cp)
+extern "C" void RidgeCarLoadDriftValues(void *cp)
 {
     char *c = (char *)cp;
     char *volatile rec;
@@ -1078,7 +1078,7 @@ extern "C" void f_0b94b0(void *cp)
     FLT(c, 9724) = *(float *)g_cellValue;
 }
 
-/* @draft 0x0b9644 us f_0b9644
+/* @draft 0x0b9644 us RidgeCarPlaceWheels
    WHAT IT DOES: Places the body and the wheels: each wheel offset's height (+260 + 16 i) is
    the front (+9744) or rear (+9748) ride height plus the wheel's own (+9752 + 4 i), also kept
    at +452 + 16 i. Sets the front and rear wheel angles at +384 and +400 (steering from the
@@ -1092,7 +1092,7 @@ extern "C" void f_0b94b0(void *cp)
    priority 16 against 13 for the others and is issued first; its add is then ready at t=20,
    before the p.x load, and sched2 keeps that luid order. Retail's p.x load comes first, so
    c.y was issued one slot later there. Not found what shortens the y chain. */
-extern "C" void f_0b9644(void *cp)
+extern "C" void RidgeCarPlaceWheels(void *cp)
 {
     char *c = (char *)cp;
     M44 mat;
@@ -1122,7 +1122,7 @@ extern "C" void f_0b9644(void *cp)
     QuatToMat34(&t, c + 208);
     *(M34 *)mat.m = t;
     *(M44 *)(c + 1152) = mat;
-    f_0b9098((float *)(c + 576), (float *)&mat);
+    Matrix44CopyRotation((float *)(c + 576), (float *)&mat);
 #define wp ((V4f *)(c + 320))
     for (int i = 0; i < 4; i++) {
         ((V4f *)(c + 2000))[i] = wp[i];
@@ -1142,14 +1142,14 @@ extern "C" int f_0b99c8(void *c)
     return INT(c, 1952);
 }
 
-/* @implements 0x0b99d0 us f_0b99d0
+/* @implements 0x0b99d0 us RidgeCarMove
    WHAT IT DOES: Moves the car: adds the velocity at +1936 to the position at +144, then adds
    the velocity scaled by 0.001 (y and z negated, w 1.0) to the physics record's position.
    Unless the car's state at +80 is 1 with a mode word at +2108 other than 0 or 3, it also
    adds the vector at +1920 scaled by 0.06 (y and z negated) to the record's +192. Then takes
    the length of the +1920 vector scaled by 0.06, signed by the float at +1960, and stores it
    at +10112 when its size is larger than the size of the value there. */
-extern "C" void f_0b99d0(void *cp)
+extern "C" void RidgeCarMove(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
@@ -1184,14 +1184,14 @@ extern "C" void f_0b99d0(void *cp)
         FLT(c, 10112) = f1;
 }
 
-/* @implements 0x0b9b8c us f_0b9b8c
+/* @implements 0x0b9b8c us RidgeCarBuildDirections
    WHAT IT DOES: When the car's state at +128 is not 1, sets four vectors in the physics record
    at +64 (each 16 bytes): each is a matrix row transformed by Vec3SetTransformedPointMat43pWrap, with y and z negated,
-   w set to 1.0, then scaled by Vec3ScaleSelf to length 1000. Then calls f_0be874 on the list at
-   D_245ec0 and returns the word at +1888; returns 0 otherwise.
+   w set to 1.0, then scaled by Vec3ScaleSelf to length 1000. Then calls CarBuildFrameBlock on the list at
+   g_carEventList and returns the word at +1888; returns 0 otherwise.
    The row is copied from the local result as a struct of three floats (`*(V3f *)(p + 128) = o`): a block move,
    so the three word loads come first in retail's order, and the float negations still depend on the stores. */
-extern "C" int f_0b9b8c(void *cp)
+extern "C" int RidgeCarBuildDirections(void *cp)
 {
     char *c = (char *)cp;
     int r = 0;
@@ -1210,16 +1210,16 @@ extern "C" int f_0b9b8c(void *cp)
             FLT(p, 140) = one;
             Vec3ScaleSelf(p + 128, 1000.0f);
         }
-        f_0be874(D_245ec0, c);
+        CarBuildFrameBlock(g_carEventList, c);
         r = INT(c, 1888);
     }
     return r;
 }
 
-/* @implements 0x0b9c78 us f_0b9c78
+/* @implements 0x0b9c78 us RidgeCarTrackPeakSpeed
    WHAT IT DOES: Takes a vector from the car's field at +1856 scaled by 0.06 and its length
    along the car's heading, and stores the sign-corrected value at +10112 when it is larger. */
-extern "C" void f_0b9c78(void *cp)
+extern "C" void RidgeCarTrackPeakSpeed(void *cp)
 {
     char *c = (char *)cp;
     struct V4 {
@@ -1249,7 +1249,7 @@ extern "C" void f_0b9c78(void *cp)
    the first argument: case 0 sets +9912 and +9916 to 2, case 2 runs f_0b9e0c and clears
    +9912 when the word is 2, case 4 sets +9912 to 1; then stores the word at +7948.
    Retail's jump table (D_1ac944) has 7 entries, so cases 1, 3, 5 and 6 are listed empty; the old word lives in a2 itself; sched2 reverses independent stores, so the first arm's stores are written 9912, 9916, 7948.
-   Remaining difference: one word (the jump table's data now matches since the functions follow address order): the table index shift reads s1 in retail and a1 here. Postreload leaves both uses as s1; the a1 comes from copyprop_hardreg_forward (cprop_registers), which carries s1 == a1 from block 0 into the bounds-check block and on into the dispatch block (each has one predecessor laid out before it). Retail's dispatch block did not inherit that value, so in retail it must have had a second predecessor or an earlier-laid-out source. The .rodata word after the table: retail has f_0b94b0's "DriftType" strings at 0x1ac900, before the table at 0x1ac944, then the floats; here f_0b94b0 is defined after this function, so its strings land after the table. That is source order in this file, not this function. */
+   Remaining difference: one word (the jump table's data now matches since the functions follow address order): the table index shift reads s1 in retail and a1 here. Postreload leaves both uses as s1; the a1 comes from copyprop_hardreg_forward (cprop_registers), which carries s1 == a1 from block 0 into the bounds-check block and on into the dispatch block (each has one predecessor laid out before it). Retail's dispatch block did not inherit that value, so in retail it must have had a second predecessor or an earlier-laid-out source. The .rodata word after the table: retail has RidgeCarLoadDriftValues's "DriftType" strings at 0x1ac900, before the table at 0x1ac944, then the floats; here RidgeCarLoadDriftValues is defined after this function, so its strings land after the table. That is source order in this file, not this function. */
 extern "C" void f_0b9d28(void *cp, int a1, int a2)
 {
     char *c = (char *)cp;
@@ -1308,14 +1308,14 @@ extern "C" void f_0b9e0c(void *c)
 }
 
 
-/* @implements 0x0bb154 us f_0bb154
+/* @implements 0x0bb154 us RidgeCarSyncPhysicsRecord
    WHAT IT DOES: Builds a vector from the car's words at +144, +148 and +152 (the last two
    negated, the w component 1.0), normalises it to length 0.001 with Vec3ScaleSelf and stores it in
    the physics record. Then stores the truncated word at +2144 into the record at +428, adds the
    word at +980 of the record to the float at +4 of the record, and writes the result of
    WrapAngleSplitTurn on the word at +2136 to +20 of the record. The record words are copied as
    the float/int union, so the reload of +5796 (the record's second word) stays after them. */
-extern "C" void f_0bb154(void *cp)
+extern "C" void RidgeCarSyncPhysicsRecord(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
@@ -1340,7 +1340,7 @@ extern "C" void f_0bb154(void *cp)
     INT(c, 5812) = t.i;
 }
 
-/* @implements 0x0bb220 us f_0bb220
+/* @implements 0x0bb220 us RidgeCarApplySpec
    WHAT IT DOES: Takes the spec record (the second argument). Stores 1.0 divided by its word at
    +12 at +9888 and stores the word at +12 at +1060 of the physics record. Then runs four
    records of 368 bytes from +8336 (each takes its +16 word into +36 and +40, adds the spec's
@@ -1350,7 +1350,7 @@ extern "C" void f_0bb154(void *cp)
    +212 word by 1/3.6 when its +236 word is 0 (then sets that word to 1), and sets +9892 to
    1.0 divided by the word at +16 of that record.
    The word at +8048 is reached through the sub-object at +7996 (address taken before the call). */
-extern "C" void f_0bb220(void *cp, void *spec)
+extern "C" void RidgeCarApplySpec(void *cp, void *spec)
 {
     char *c = (char *)cp;
     char *s = (char *)spec;
@@ -1386,11 +1386,11 @@ extern "C" void f_0bb220(void *cp, void *spec)
     FLT(c, 9892) = 1.0f / FLT(q, 16);
 }
 
-/* @implements 0x0bb350 us f_0bb350
+/* @implements 0x0bb350 us RidgeCarClearState
    WHAT IT DOES: Clears the car's fields from +4 to +176 (the words at +140 are set to 1.0).
    Remaining difference: the constant is read from .rodata at 0x1acb30 and written as a literal;
    not yet compared. */
-extern "C" void f_0bb350(void *cp)
+extern "C" void RidgeCarClearState(void *cp)
 {
     char *c = (char *)cp;
     INT(c, 4) = 0;

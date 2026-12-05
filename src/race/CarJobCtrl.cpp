@@ -335,7 +335,7 @@ void f_0c7dc4(int n, CCar **cars);
 void f_0c38f8(int n, CCar *cars, int flag);
 void CRidgeCarC2ERKS0_(void *dst, void *src);
 int f_0bfcd4(void *);
-void f_0b9c78(void *);
+void RidgeCarTrackPeakSpeed(void *);
 void f_0b6dd4(void *);
 extern "C" void _ZN3RRP11CRidgeMycarD1Ev(void *);
 }
@@ -502,7 +502,7 @@ void CCarJobCtrlPSP::Step()
                         list[0] = (CCar *)&tmp;
                         f_0c3e34(1, list);
                         if (((CCar *)&tmp)->active && f_0bfcd4(&tmp))
-                            f_0b9c78(&tmp);
+                            RidgeCarTrackPeakSpeed(&tmp);
                         f_0c40b4(1, list);
                         f_0b6dd4(&tmp);
                         CarState st;
@@ -840,14 +840,14 @@ void CCarJobCtrlPSP::f_03bbb4()
 }
 
 extern "C" {
-void f_0b8d24(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
+void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
 void f_0c071c(void *car, int v);
 void f_0ba4a4(void *car);
-void f_0b90ec(void *car, char *rec);
+void RidgeCarLoadPointLists(void *car, char *rec);
 void f_0b9e04(void *car, int v);
 void f_0c42ac(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
 }
-extern void *D_2456d0;
+extern void *g_bodyRecord;
 extern char D_2456e0[];
 
 /* The course's row of the course table (rec 0 when the course is not in the database). */
@@ -905,11 +905,11 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
         memcpy(g_cellValue, g_courseDataBase.Get("GridRxp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
         rx = *(float *)g_cellValue;
     }
-    f_0b8d24(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
     myCars->m5776 = l->m256;
     myCars->m5780 = l->m264;
     if (l->my[1].car) {
-        f_0b8d24(&myCars[1], 0x8001, 1, l->my[1], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+        RidgeCarSetupRace(&myCars[1], 0x8001, 1, l->my[1], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
         myCars[1].m5776 = l->m260;
         myCars[1].m5780 = l->m268;
     }
@@ -920,11 +920,11 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
     myCars->m10088 = l->m40;
     {
         Row r = CourseRow(raceMode);
-        f_0b90ec(myCars, r.rec);
+        RidgeCarLoadPointLists(myCars, r.rec);
     }
     f_0b9e04(myCars, 0);
     f_0b9d28(myCars, myCars->m124, 0);
-    D_2456d0 = D_2456e0;
+    g_bodyRecord = D_2456e0;
     myCars->v1();
     if (l->my[1].car) {
         f_0c071c(&myCars[1], myCars[1].m3028);
@@ -933,7 +933,7 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
         myCars[1].m10088 = l->m44;
         {
             Row r = CourseRow(raceMode);
-            f_0b90ec(&myCars[1], r.rec);
+            RidgeCarLoadPointLists(&myCars[1], r.rec);
         }
         f_0b9e04(&myCars[1], 0);
         f_0b9d28(&myCars[1], myCars[1].m124, 0);

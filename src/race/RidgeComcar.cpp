@@ -16,10 +16,10 @@ struct Vec4 {
 
 extern "C" {
 extern "C" void _ZN3Car9CRidgeCarC2Ev(void *car);
-void f_0b6904(void *car);
+void RidgeCarBaseDestructor(void *car);
 void Vec3ScaleSelf(Vec4 *v, float len);
 void WrapAngleSplitTurn(Angle *a);
-void f_0bb220(void *car, void *param);
+void RidgeCarApplySpec(void *car, void *param);
 void f_0bcc4c(void *o, Vec4 v, float f);
 void f_0bdbdc(void *car);
 void f_0b73b4(void *car, int a);
@@ -56,7 +56,7 @@ struct Pose {
     float rw;
 };
 
-extern void *D_2456d0;
+extern void *g_bodyRecord;
 extern int g_comcarCatchUp;
 extern int g_playerCar;
 
@@ -79,10 +79,10 @@ extern MapMgr g_mapManager;
 /* The race car base (another object file). */
 struct CRidgeCar {
     CRidgeCar() { _ZN3Car9CRidgeCarC2Ev(this); }
-    ~CRidgeCar() { f_0b6904(this); }
+    ~CRidgeCar() { RidgeCarBaseDestructor(this); }
 };
 
-/* The car's parameter block (360 bytes), as loaded by f_0bb220. */
+/* The car's parameter block (360 bytes), as loaded by RidgeCarApplySpec. */
 struct CarParam {
     int m[90];
 };
@@ -422,7 +422,7 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     memset(p, 0, sizeof(Phys));
     CarRow *r = &tab[i];
     CarParam *prm = &r->param;
-    f_0bb220(this, prm);
+    RidgeCarApplySpec(this, prm);
     d->m156 = prm;
     d->m152 = r->m392;
     d->m80 = 2.0f;
@@ -466,7 +466,7 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     Follow *f = &m7816;
     Drive *d = (Drive *)((char *)this + 7092);
     memset(p, 0, sizeof(Phys));
-    f_0bb220(this, &s->m28);
+    RidgeCarApplySpec(this, &s->m28);
     f_0c0d00(s);
     d->m152 = 0.0f;
     d->m80 = 2.0f;
@@ -516,7 +516,7 @@ void CRidgeComcar::f_0c0d00(Spec *s)
 void CRidgeComcar::f_0c0d98()
 {
     Phys *p = &phys;
-    memset(D_2456d0, 0, 1632);
+    memset(g_bodyRecord, 0, 1632);
     if (m9912 != 2) {
         v32();
         v33();
@@ -652,7 +652,7 @@ void CRidgeComcar::f_0c1190()
    WHAT IT DOES: Time scale, then clears the global body record. */
 void CRidgeComcar::f_0c11dc()
 {
-    void *b = D_2456d0;
+    void *b = g_bodyRecord;
     f_0c10e8();
     memset(b, 0, 1632);
 }

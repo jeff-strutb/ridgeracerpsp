@@ -48,3 +48,11 @@ addr,name,evidence
 0x1b07bc,g_bigDigitRects,table of digit texture rectangles src/race/Race2DPieces.cpp indexes by digit for the place and lap numbers (ShowPosition, ShowLapCount)
 0x1b084c,g_bigDigitRectsAlt,second table of digit rectangles ShowPosition uses for the place when its third argument is set
 0x1b071c,g_smallDigitRects,table of small digit texture rectangles for the number of cars (ShowPosition) and the number of laps (ShowLapCount)
+0x0bd880,CarUpdateWheels,src/race/CarPhysUpdate.cpp doc: runs the four wheel updates, the per wheel smoothing and the body bookkeeping; the car's update-wheels virtual (0x0b6b10) calls it
+0x0bc954,CarBlockApplySteering,src/race/CarInitBlock.cpp doc: applies one frame of steering input to the car block at +8064; the car's apply-steering virtual (0x0b6d1c) calls it
+0x0a74cc,CarPhysicsStep,src/race/CarPhysics.cpp doc: the per frame physics step of one car; the car's step-physics virtual (0x0b6ac0) calls it
+0x0be874,CarBuildFrameBlock,src/race/CarEventDispatch.cpp doc: builds the car's per frame block from its wheel and body vectors; called with the list at 0x245ec0 and the car by RidgeCarBuildDirections
+0x2456d0,g_bodyRecord,global body record the RidgeCar functions write the heading and pitch angles and the ground speed into (+48, +496, +560)
+0x245ec0,g_carEventList,list RidgeCarBuildDirections passes with the car to CarBuildFrameBlock (src/race/CarEventDispatch.cpp)
+0x0bd1dc,CarBlockClearUnit,src/race/CarInitBlock.cpp doc: zeroes the unit's first word and copies that zero into the unit's output words; RidgeCarSetupRace calls it on the block at +7996
+0x0bc894,CarBlockClear,src/race/CarInitBlock.cpp doc: clears the four units and the first two tail words of the car block; RidgeCarSetupRace calls it on the block at +8064

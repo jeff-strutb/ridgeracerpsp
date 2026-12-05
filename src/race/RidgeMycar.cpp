@@ -20,18 +20,18 @@ struct Vec3 {
 
 extern "C" {
 extern "C" void _ZN3Car9CRidgeCarC2Ev(void *car);
-void f_0b6904(void *car);
+void RidgeCarBaseDestructor(void *car);
 void Vec3ScaleSelf(Vec4 *v, float len);
 void WrapAngleSplitTurn(float *a);
 void Vec3SetTransformedPointMat43pWrap(Vec4 *out, void *m, Vec4 *v);
-void f_0be874(void *list, void *car);
+void CarBuildFrameBlock(void *list, void *car);
 void f_0b1ccc(void *a, void *b, Vec3 *out);
 void f_0fe8a4(void *car);
 void f_0bcc4c(void *o, Vec4 v, float f);
 void f_0bdbdc(void *car);
 void f_0b73b4(void *car, int a);
 void f_0b7ff4(void *car);
-void f_0bb220(void *car, void *spec);
+void RidgeCarApplySpec(void *car, void *spec);
 void Vec3TransformM100(Vec4 *out, void *m, Vec4 *v);
 float Atan2Poly(float x, float z);
 extern "C" void _ZN5Mat3411SetIdentityEv(void *m);
@@ -40,12 +40,12 @@ void Vec3TransformBankE100(Vec4 *out, void *m, Vec4 *v);
 float CosPolyHalfTurn(float a);
 }
 
-extern char D_245ec0[];
+extern char g_carEventList[];
 
 /* The race car base (another object file). */
 struct CRidgeCar {
     CRidgeCar() { _ZN3Car9CRidgeCarC2Ev(this); }
-    ~CRidgeCar() { f_0b6904(this); }
+    ~CRidgeCar() { RidgeCarBaseDestructor(this); }
 };
 
 /* The car's spec record. */
@@ -105,7 +105,7 @@ struct Phys {
     char p1352[536];
 };
 
-/* The global body record (D_2456d0). */
+/* The global body record (g_bodyRecord). */
 struct Body {
     char p0[64];
     Vec4 m64;
@@ -117,7 +117,7 @@ struct Body {
     float m516;
     float m520;
 };
-extern Body *D_2456d0;
+extern Body *g_bodyRecord;
 
 struct Bits {
     unsigned b0 : 8;
@@ -305,7 +305,7 @@ int CRidgeMycar::f_0bfcd4()
         p->m128[i].z = -p->m128[i].z;
         Vec3ScaleSelf(&p->m128[i], 1000.0f);
     }
-    f_0be874(D_245ec0, this);
+    CarBuildFrameBlock(g_carEventList, this);
     f_0b1ccc(m2756, m144, (Vec3 *)&t);
     m1764.x = t.x;
     m1764.y = t.y;
@@ -494,7 +494,7 @@ void CRidgeMycar::StepBoostAndTimeScale()
 void CRidgeMycar::UpdateBodyRecord()
 {
     Phys *p = &phys;
-    Body *b = D_2456d0;
+    Body *b = g_bodyRecord;
     Spec *spec = p->m1300.m48;
     Vec4 *up = &b->m64;
     Vec4 t;
@@ -570,7 +570,7 @@ void CRidgeMycar::UpdateBodyRecord()
 void CRidgeMycar::ClearBodyAndStepSubsystems()
 {
     Phys *p = &phys;
-    memset(D_2456d0, 0, 1632);
+    memset(g_bodyRecord, 0, 1632);
     f_0bcc4c(m8064, p->m384, p->m1060);
     f_0bdbdc(this);
     UpdateBodyRecord();
@@ -598,7 +598,7 @@ void CRidgeMycar::f_0c071c(Spec *s)
 {
     Phys *p = &phys;
     memset(p, 0, sizeof(Phys));
-    f_0bb220(this, s->m28);
+    RidgeCarApplySpec(this, s->m28);
     phys.m1300.Set(s);
     m7688 = s;
     p->m1300.m0 = 0;

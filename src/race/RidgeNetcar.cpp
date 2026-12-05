@@ -43,7 +43,7 @@ struct Vec4 {
 extern "C" {
 extern "C" void _ZN3RRP12CRidgeComcarC2Ev(void *car);
 extern "C" void _ZN3RRP12CRidgeComcarD2Ev(void *car);
-void f_0b89e8(void *car);
+void RidgeCarCalcCourseZones(void *car);
 void QuatToEulerDup(struct AVec *out, void *m, int axis);
 void Vec3ScaleSelf(struct Vec4 *v, float len);
 void Vec3AddSelf(struct Vec4 *v, void *m);
@@ -53,7 +53,7 @@ void f_09b394(union Angle a, float *x, float *y);
 float Vec3LengthInl(struct Vec4 *v);
 float Atan2Poly(float x, float z);
 void f_0bc3e0(void *f, float a, float b);
-void f_0bc954(void *o, float a, float b, float c, float d, float e, float g, float h);
+void CarBlockApplySteering(void *o, float a, float b, float c, float d, float e, float g, float h);
 void f_0c2908(void *car, void *bits);
 void Vec3SetTransformedPointMat43pWrap(struct Vec4 *out, struct Mat43p *m, struct Vec4 *v);
 void QuatToMat34(struct Mat34 *m, const struct Quat *q);
@@ -394,10 +394,10 @@ void CRidgeNetcar::f_0c1b04()
 }
 
 /* @implements 0x0c1b0c us f_0c1b0c
-   WHAT IT DOES: Runs the race car's step f_0b89e8. */
+   WHAT IT DOES: Runs the race car's step RidgeCarCalcCourseZones. */
 void CRidgeNetcar::f_0c1b0c()
 {
-    f_0b89e8(this);
+    RidgeCarCalcCourseZones(this);
 }
 
 /* @implements 0x0c1b28 us f_0c1b28
@@ -751,7 +751,7 @@ void CRidgeNetcar::f_0c24e8()
         m7692.b0 = -127;
     p->m48 = p->m16;
     f_0c2908(this, &m7692);
-    f_0bc954(m8064, p->m224.z, p->m1096, f->m20, p->m1136, p->m1096, p->m1108, p->m224.z);
+    CarBlockApplySteering(m8064, p->m224.z, p->m1096, f->m20, p->m1136, p->m1096, p->m1108, p->m224.z);
 }
 
 /* @implements 0x0c2824 us f_0c2824
