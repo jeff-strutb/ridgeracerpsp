@@ -31,7 +31,10 @@ extern void sceKernelExitThread(int);
 extern int sceKernelSelfStopUnloadModule(int, unsigned, void *);
 extern void f_169920(void);
 extern unsigned sce_newlib_heap_kb_size __attribute__((weak));
-extern void _exit_weak_hook(void) __attribute__((weak));
+/* The start-up hook is an unresolved weak reference: the linker gave it the address 0, so retail's
+   test is `lui/addiu` of the constant 0 with no relocation. The label `(0)` makes it an absolute
+   symbol, which the assembler folds the same way. */
+extern void _exit_weak_hook(void) __asm__("(0)") __attribute__((weak));
 static char *heap_cur;
 static char *heap_bottom;
 static char *heap_top;
@@ -191,12 +194,11 @@ int _isatty(int fd) {
     return 1;
 }
 
-/* @draft 0x1698a4 us _exit
+/* @implements 0x1698a4 us _exit
    WHAT IT DOES: ends the program with a status
    HOW: with the weak start-up hook present, frees the heap block on status 0 and exits the thread; without it frees the heap block and stops and unloads the module
    WAITS: no
    entry/exit: a0 = status; does not return. */
-/* Remaining difference: retail's address of the unresolved weak hook is the constant 0 (lui/addiu with no relocation, resolved at link time); the compiled one carries HI16/LO16 relocations. Every other word agrees. */
 void _exit(int status) {
     if (&_exit_weak_hook) {
         if (status == 0) f_169920();
