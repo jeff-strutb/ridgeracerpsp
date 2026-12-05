@@ -13,6 +13,298 @@ struct MusicText {
     int third[40];
 };
 
+namespace Select {
+
+struct CMenuData {
+    CMenuData();
+    virtual ~CMenuData();
+    virtual void Init() = 0;
+    int Type() const;
+    int type; /* the menu id */
+};
+struct CTextureMenuData : CMenuData {
+    CTextureMenuData();
+    ~CTextureMenuData();
+    void Init();
+    int m8;
+};
+struct CCarObjMenuData : CMenuData {
+    CCarObjMenuData();
+    ~CCarObjMenuData();
+    void Init();
+    int m8;
+    int m12;
+    int m16;
+    int m20;
+    int m24;
+};
+struct CCarGetObjMenuData : CMenuData {
+    CCarGetObjMenuData();
+    ~CCarGetObjMenuData();
+    void Init();
+    int m8[16][5];
+};
+struct CCarGetNumberMenuData : CMenuData {
+    CCarGetNumberMenuData();
+    ~CCarGetNumberMenuData();
+    void Init();
+    int m8[5];
+    int m28;
+};
+struct CSaveMenuData : CMenuData {
+    CSaveMenuData();
+    ~CSaveMenuData();
+    void Init();
+    bool dataPresent;
+    bool stickInserted;
+};
+struct CGhostSaveMenuData : CMenuData {
+    CGhostSaveMenuData();
+    ~CGhostSaveMenuData();
+    void Init();
+    bool m8;
+    bool m9;
+    int m12;
+};
+struct CSoundMenuData : CMenuData {
+    CSoundMenuData();
+    ~CSoundMenuData();
+    void Init();
+    bool m8;
+    int m12;
+    int m16;
+    int m20;
+    int m24;
+};
+struct CBestTimeData : CMenuData {
+    CBestTimeData();
+    ~CBestTimeData();
+    void Init();
+    char m8[0xd200];
+};
+struct CMainMenuSetData : CMenuData {
+    CMainMenuSetData();
+    ~CMainMenuSetData();
+    void Init();
+    int tourProgress[12]; /* one byte per tour (48), cleared as 12 words */
+    bool bonusUnlocked;
+    float distanceMiles;
+    int gamesPlayed;
+};
+/* The save record the main menu set-up reads its unlock state from. */
+struct MainMenuRecord {
+    unsigned char m0[145];
+    unsigned char m145[47][10];
+    unsigned char pad615[9];
+    unsigned char m624[48];
+    unsigned char m672[48];
+    unsigned char m720;
+    unsigned char pad721[1344];
+    unsigned char m2065[60];
+    unsigned char m2125[843];
+    unsigned char m2968;
+};
+struct CMainMenuSetData2 : CMainMenuSetData {
+    CMainMenuSetData2();
+    ~CMainMenuSetData2();
+    void Init();
+    void f_078f20(MainMenuRecord *d);
+    bool m68[60];
+    bool m128[26];
+    bool m154[8];
+    bool m162[5];
+    int m168;
+};
+struct CRaceResultData : CMenuData {
+    CRaceResultData();
+    ~CRaceResultData();
+    void Init();
+    int m8;
+    int m12;
+    int m16;
+    int m20;
+    int m24;
+    int m28[14];
+    int m84;
+    int m88;
+    bool m92;
+    char m93[16];
+    int m112;
+    int m116;
+    int m120;
+    int m124;
+};
+struct CWirelessLanSwitchData : CMenuData {
+    CWirelessLanSwitchData();
+    ~CWirelessLanSwitchData();
+    void Init();
+    bool linkUsable;
+};
+struct CWirelessRaceOpenData : CMenuData {
+    CWirelessRaceOpenData();
+    ~CWirelessRaceOpenData();
+    void Init();
+    int rank;
+    int group;
+    int color;
+};
+struct CWirelessRaceOpenOpponentData : CMenuData {
+    CWirelessRaceOpenOpponentData();
+    ~CWirelessRaceOpenOpponentData();
+    void Init();
+    int m8;
+    int m12;
+    int m16;
+    int m20;
+};
+struct CWirelessRaceEntryListData : CMenuData {
+    CWirelessRaceEntryListData();
+    ~CWirelessRaceEntryListData();
+    void Init();
+    int count;
+    char names[64]; /* eight names of eight characters */
+    int consoleStats[24]; /* the games, win percentage and car of each of the eight consoles */
+};
+struct CWirelessRaceListData : CMenuData {
+    CWirelessRaceListData();
+    ~CWirelessRaceListData();
+    void Init();
+    int count;
+    int names;
+    int car;
+    int pct;
+    int games;
+    int rank;
+    int group;
+    int color;
+};
+struct CWirelessRacePermData : CMenuData {
+    CWirelessRacePermData();
+    ~CWirelessRacePermData();
+    void Init();
+    bool m8;
+};
+struct CWirelessRaceEntryInfoData : CMenuData {
+    CWirelessRaceEntryInfoData();
+    ~CWirelessRaceEntryInfoData();
+    void Init();
+    bool m8;
+};
+struct CWirelessRaceEntryData : CMenuData {
+    CWirelessRaceEntryData();
+    ~CWirelessRaceEntryData();
+    void Init();
+    int index;
+};
+struct CWirelessOpponentListData : CMenuData {
+    CWirelessOpponentListData();
+    ~CWirelessOpponentListData();
+    void Init();
+    int m8;
+    int m12;
+    int m16;
+    int m20;
+    int m24;
+    int m28;
+};
+/* One wireless race result row: the sort key (the race time) and six more words. */
+struct WirelessResult {
+    unsigned int key;
+    int m4[6];
+};
+struct CWirelessRaceResultData : CMenuData {
+    CWirelessRaceResultData();
+    ~CWirelessRaceResultData();
+    void Init();
+    void f_07a19c();
+    int m8;
+    WirelessResult m12[8];
+};
+struct CMainMenuData : CMenuData {
+    CMainMenuData();
+    ~CMainMenuData();
+    void Init();
+    int m8;
+    int m12;
+    int m16;
+    int m20;
+    int m24;
+    int m28;
+    int m32[10];
+    int m72[14];
+    char m128[56];
+    bool m184[60];
+    bool m244[26];
+    bool m270[10];
+    int m280;
+    int m284;
+    bool m288;
+    bool m289;
+    bool m290;
+    bool m291;
+};
+struct COptionMenuData : CMenuData {
+    COptionMenuData();
+    ~COptionMenuData();
+    void Init();
+    int m8;
+    int m12;
+    int m16;
+    int m20;
+    int m24;
+    bool m28;
+    bool m29;
+    bool m30;
+    bool m31;
+    bool m32;
+    bool m33;
+    bool m34;
+    bool m35;
+    bool m36;
+    bool m37;
+    bool m38;
+    char m39[18];
+    char m57[18];
+    bool m75;
+    int m76;
+    int m80;
+    int m84[60];
+};
+struct CMusicPlayerData : CMenuData {
+    CMusicPlayerData();
+    ~CMusicPlayerData();
+    void Init();
+    int disc;
+    int track;
+};
+struct CPauseMenuData : CMenuData {
+    CPauseMenuData();
+    ~CPauseMenuData();
+    void Init();
+    int m8;
+    int m12;
+    bool m16;
+    int m20;
+};
+struct CResultMenuData : CMenuData {
+    CResultMenuData();
+    ~CResultMenuData();
+    void Init();
+    bool m8;
+    int m12;
+    bool m16;
+    bool m17;
+    bool m18;
+};
+struct CStartMenuData : CMenuData {
+    CStartMenuData();
+    ~CStartMenuData();
+    void Init();
+    int m8;
+    bool m12;
+};
+}
+
 extern "C" {
 
 /* @implements 0x077b0c us MusicTrackNumber
@@ -120,10 +412,10 @@ int MusicTrackNumber(MusicText *t, int disc, int track)
     return 0;
 }
 
-/* @implements 0x077d38 us f_077d38
+/* @implements 0x077d38 us RaceMusicMenuForCourse
    WHAT IT DOES: Maps a track number (1 to 48) to its slot in a repeating order of twelve:
    7, 9, 4, 10, 3, 5, 8, 11, 2, 6, 1, 12; 0 for anything else. */
-int f_077d38(MusicText *t, int n)
+int RaceMusicMenuForCourse(MusicText *t, int n)
 {
     switch (n) {
     case 11: case 23: case 35: case 47:
@@ -162,17 +454,17 @@ int f_077dc4(MusicText *t, int n)
     return n + 0x01036e10;
 }
 
-/* @implements 0x077dd4 us f_077dd4
+/* @implements 0x077dd4 us MusicDiscNameTextId
    WHAT IT DOES: Returns the text id of entry n of the 0x01038198 text block. */
-int f_077dd4(MusicText *t, int n)
+int MusicDiscNameTextId(MusicText *t, int n)
 {
     return n + 0x01038198;
 }
 
-/* @implements 0x077de4 us f_077de4
+/* @implements 0x077de4 us MusicTrackTextId
    WHAT IT DOES: Returns the text id of a disc's track from list which (0 titles, 1 artists, 2
    the third list); 0 for any other list. */
-int f_077de4(MusicText *t, int disc, int track, int which)
+int MusicTrackTextId(MusicText *t, int disc, int track, int which)
 {
     switch (which) {
     case 0:
@@ -185,10 +477,10 @@ int f_077de4(MusicText *t, int disc, int track, int which)
     return 0;
 }
 
-/* @implements 0x077e74 us f_077e74
+/* @implements 0x077e74 us MusicTextEntry
    WHAT IT DOES: Returns entry n of list which (0 titles, 1 artists, 2 the third list); 0 for
    any other list. */
-int f_077e74(MusicText *t, int n, int which)
+int MusicTextEntry(MusicText *t, int n, int which)
 {
     switch (which) {
     case 0:
@@ -253,295 +545,6 @@ void FillMusicTextTable(MusicText *t)
 
 namespace Select {
 
-struct CMenuData {
-    CMenuData();
-    virtual ~CMenuData();
-    virtual void Init() = 0;
-    int Type() const;
-    int m4;
-};
-struct CTextureMenuData : CMenuData {
-    CTextureMenuData();
-    ~CTextureMenuData();
-    void Init();
-    int m8;
-};
-struct CCarObjMenuData : CMenuData {
-    CCarObjMenuData();
-    ~CCarObjMenuData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-};
-struct CCarGetObjMenuData : CMenuData {
-    CCarGetObjMenuData();
-    ~CCarGetObjMenuData();
-    void Init();
-    int m8[16][5];
-};
-struct CCarGetNumberMenuData : CMenuData {
-    CCarGetNumberMenuData();
-    ~CCarGetNumberMenuData();
-    void Init();
-    int m8[5];
-    int m28;
-};
-struct CSaveMenuData : CMenuData {
-    CSaveMenuData();
-    ~CSaveMenuData();
-    void Init();
-    bool m8;
-    bool m9;
-};
-struct CGhostSaveMenuData : CMenuData {
-    CGhostSaveMenuData();
-    ~CGhostSaveMenuData();
-    void Init();
-    bool m8;
-    bool m9;
-    int m12;
-};
-struct CSoundMenuData : CMenuData {
-    CSoundMenuData();
-    ~CSoundMenuData();
-    void Init();
-    bool m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-};
-struct CBestTimeData : CMenuData {
-    CBestTimeData();
-    ~CBestTimeData();
-    void Init();
-    char m8[0xd200];
-};
-struct CMainMenuSetData : CMenuData {
-    CMainMenuSetData();
-    ~CMainMenuSetData();
-    void Init();
-    int m8[12];
-    bool m56;
-    int m60;
-    int m64;
-};
-/* The save record the main menu set-up reads its unlock state from. */
-struct MainMenuRecord {
-    unsigned char m0[145];
-    unsigned char m145[47][10];
-    unsigned char pad615[9];
-    unsigned char m624[48];
-    unsigned char m672[48];
-    unsigned char m720;
-    unsigned char pad721[1344];
-    unsigned char m2065[60];
-    unsigned char m2125[843];
-    unsigned char m2968;
-};
-struct CMainMenuSetData2 : CMainMenuSetData {
-    CMainMenuSetData2();
-    ~CMainMenuSetData2();
-    void Init();
-    void f_078f20(MainMenuRecord *d);
-    bool m68[60];
-    bool m128[26];
-    bool m154[8];
-    bool m162[5];
-    int m168;
-};
-struct CRaceResultData : CMenuData {
-    CRaceResultData();
-    ~CRaceResultData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28[14];
-    int m84;
-    int m88;
-    bool m92;
-    char m93[16];
-    int m112;
-    int m116;
-    int m120;
-    int m124;
-};
-struct CWirelessLanSwitchData : CMenuData {
-    CWirelessLanSwitchData();
-    ~CWirelessLanSwitchData();
-    void Init();
-    bool m8;
-};
-struct CWirelessRaceOpenData : CMenuData {
-    CWirelessRaceOpenData();
-    ~CWirelessRaceOpenData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-};
-struct CWirelessRaceOpenOpponentData : CMenuData {
-    CWirelessRaceOpenOpponentData();
-    ~CWirelessRaceOpenOpponentData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-};
-struct CWirelessRaceEntryListData : CMenuData {
-    CWirelessRaceEntryListData();
-    ~CWirelessRaceEntryListData();
-    void Init();
-    int m8;
-    char m12[64];
-    int m76[24];
-};
-struct CWirelessRaceListData : CMenuData {
-    CWirelessRaceListData();
-    ~CWirelessRaceListData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    int m32;
-    int m36;
-};
-struct CWirelessRacePermData : CMenuData {
-    CWirelessRacePermData();
-    ~CWirelessRacePermData();
-    void Init();
-    bool m8;
-};
-struct CWirelessRaceEntryInfoData : CMenuData {
-    CWirelessRaceEntryInfoData();
-    ~CWirelessRaceEntryInfoData();
-    void Init();
-    bool m8;
-};
-struct CWirelessRaceEntryData : CMenuData {
-    CWirelessRaceEntryData();
-    ~CWirelessRaceEntryData();
-    void Init();
-    int m8;
-};
-struct CWirelessOpponentListData : CMenuData {
-    CWirelessOpponentListData();
-    ~CWirelessOpponentListData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-};
-/* One wireless race result row: the sort key (the race time) and six more words. */
-struct WirelessResult {
-    unsigned int key;
-    int m4[6];
-};
-struct CWirelessRaceResultData : CMenuData {
-    CWirelessRaceResultData();
-    ~CWirelessRaceResultData();
-    void Init();
-    void f_07a19c();
-    int m8;
-    WirelessResult m12[8];
-};
-struct CMainMenuData : CMenuData {
-    CMainMenuData();
-    ~CMainMenuData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    int m32[10];
-    int m72[14];
-    char m128[56];
-    bool m184[60];
-    bool m244[26];
-    bool m270[10];
-    int m280;
-    int m284;
-    bool m288;
-    bool m289;
-    bool m290;
-    bool m291;
-};
-struct COptionMenuData : CMenuData {
-    COptionMenuData();
-    ~COptionMenuData();
-    void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    bool m28;
-    bool m29;
-    bool m30;
-    bool m31;
-    bool m32;
-    bool m33;
-    bool m34;
-    bool m35;
-    bool m36;
-    bool m37;
-    bool m38;
-    char m39[18];
-    char m57[18];
-    bool m75;
-    int m76;
-    int m80;
-    int m84[60];
-};
-struct CMusicPlayerData : CMenuData {
-    CMusicPlayerData();
-    ~CMusicPlayerData();
-    void Init();
-    int m8;
-    int m12;
-};
-struct CPauseMenuData : CMenuData {
-    CPauseMenuData();
-    ~CPauseMenuData();
-    void Init();
-    int m8;
-    int m12;
-    bool m16;
-    int m20;
-};
-struct CResultMenuData : CMenuData {
-    CResultMenuData();
-    ~CResultMenuData();
-    void Init();
-    bool m8;
-    int m12;
-    bool m16;
-    bool m17;
-    bool m18;
-};
-struct CStartMenuData : CMenuData {
-    CStartMenuData();
-    ~CStartMenuData();
-    void Init();
-    int m8;
-    bool m12;
-};
-
 /* @implements 0x078078 us _ZN6Select9CMenuDataC2Ev
    WHAT IT DOES: Base object constructor: sets the vtable. */
 /* @implements 0x078088 us _ZN6Select9CMenuDataC1Ev
@@ -564,7 +567,7 @@ CMenuData::~CMenuData()
    WHAT IT DOES: Returns the menu id kept in the base word. */
 int CMenuData::Type() const
 {
-    return m4;
+    return type;
 }
 
 /* @implements 0x0780e8 us _ZN6Select16CTextureMenuDataC2Ev
@@ -591,7 +594,7 @@ CTextureMenuData::~CTextureMenuData()
    WHAT IT DOES: Sets the menu id (4) and clears the word at +8. */
 void CTextureMenuData::Init()
 {
-    m4 = 4;
+    type = 4;
     m8 = 0;
 }
 
@@ -619,7 +622,7 @@ CCarObjMenuData::~CCarObjMenuData()
    WHAT IT DOES: Sets the menu id (20) and clears the five words after it. */
 void CCarObjMenuData::Init()
 {
-    m4 = 20;
+    type = 20;
     m8 = 0;
     m12 = 0;
     m16 = 0;
@@ -653,7 +656,7 @@ void CCarGetObjMenuData::Init()
 {
     int i;
 
-    m4 = 26;
+    type = 26;
     for (i = 0; i < 5; i++) {
         m8[0][i] = 0;
         m8[1][i] = 0;
@@ -700,7 +703,7 @@ void CCarGetNumberMenuData::Init()
 {
     int i;
 
-    m4 = 27;
+    type = 27;
     m28 = 0;
     for (i = 0; i < 5; i++)
         m8[i] = 0;
@@ -730,9 +733,9 @@ CSaveMenuData::~CSaveMenuData()
    WHAT IT DOES: Sets the menu id (11) and clears both flags. */
 void CSaveMenuData::Init()
 {
-    m4 = 11;
-    m8 = 0;
-    m9 = 0;
+    type = 11;
+    dataPresent = 0;
+    stickInserted = 0;
 }
 
 /* @implements 0x0787a8 us _ZN6Select18CGhostSaveMenuDataC2Ev
@@ -759,7 +762,7 @@ CGhostSaveMenuData::~CGhostSaveMenuData()
    WHAT IT DOES: Sets the menu id (12), clears both flags and sets the word at +12 to 1. */
 void CGhostSaveMenuData::Init()
 {
-    m4 = 12;
+    type = 12;
     m8 = 0;
     m9 = 0;
     m12 = 1;
@@ -790,7 +793,7 @@ CSoundMenuData::~CSoundMenuData()
 void CSoundMenuData::Init()
 {
     m12 = 1;
-    m4 = 2;
+    type = 2;
     m20 = 0;
     m24 = 0;
     m8 = 0;
@@ -821,7 +824,7 @@ CBestTimeData::~CBestTimeData()
    WHAT IT DOES: Sets the menu id (17) and clears the 0xd200-byte table. */
 void CBestTimeData::Init()
 {
-    m4 = 17;
+    type = 17;
     memset(m8, 0, sizeof m8);
 }
 
@@ -849,22 +852,22 @@ CMainMenuSetData::~CMainMenuSetData()
    WHAT IT DOES: Sets the menu id (19) and clears every field. */
 void CMainMenuSetData::Init()
 {
-    m4 = 19;
-    m8[0] = 0;
-    m8[1] = 0;
-    m8[2] = 0;
-    m8[3] = 0;
-    m8[4] = 0;
-    m8[5] = 0;
-    m8[6] = 0;
-    m8[7] = 0;
-    m8[8] = 0;
-    m8[9] = 0;
-    m8[10] = 0;
-    m8[11] = 0;
-    m60 = 0;
-    m64 = 0;
-    m56 = 0;
+    type = 19;
+    tourProgress[0] = 0;
+    tourProgress[1] = 0;
+    tourProgress[2] = 0;
+    tourProgress[3] = 0;
+    tourProgress[4] = 0;
+    tourProgress[5] = 0;
+    tourProgress[6] = 0;
+    tourProgress[7] = 0;
+    tourProgress[8] = 0;
+    tourProgress[9] = 0;
+    tourProgress[10] = 0;
+    tourProgress[11] = 0;
+    distanceMiles = 0;
+    gamesPlayed = 0;
+    bonusUnlocked = 0;
 }
 
 /* @implements 0x078d1c us _ZN6Select17CMainMenuSetData2C2Ev
@@ -892,19 +895,19 @@ CMainMenuSetData2::~CMainMenuSetData2()
    the flags at +69 to +71 and every other flag from +129 to +139. */
 void CMainMenuSetData2::Init()
 {
-    m8[0] = 0;
-    m8[1] = 0;
-    m8[2] = 0;
-    m8[3] = 0;
-    m8[4] = 0;
-    m8[5] = 0;
-    m8[6] = 0;
-    m8[7] = 0;
-    m8[8] = 0;
-    m8[9] = 0;
-    m8[10] = 0;
-    m8[11] = 0;
-    m4 = 19;
+    tourProgress[0] = 0;
+    tourProgress[1] = 0;
+    tourProgress[2] = 0;
+    tourProgress[3] = 0;
+    tourProgress[4] = 0;
+    tourProgress[5] = 0;
+    tourProgress[6] = 0;
+    tourProgress[7] = 0;
+    tourProgress[8] = 0;
+    tourProgress[9] = 0;
+    tourProgress[10] = 0;
+    tourProgress[11] = 0;
+    type = 19;
     int i;
     for (i = 0; i < 60; i++)
         m68[i] = 0;
@@ -926,9 +929,9 @@ void CMainMenuSetData2::Init()
     m162[2] = 0;
     m162[3] = 0;
     m162[4] = 0;
-    m56 = 0;
-    m60 = 0;
-    m64 = 0;
+    bonusUnlocked = 0;
+    distanceMiles = 0;
+    gamesPlayed = 0;
     m168 = 0;
 }
 
@@ -950,8 +953,8 @@ void CMainMenuSetData2::f_078f20(MainMenuRecord *d)
     m68[1] = 1;
     m68[3] = 1;
     m68[2] = 1;
-    if (m56 && ((unsigned char *)m8)[18] == 10)
-        m68[58] = m56;
+    if (bonusUnlocked && ((unsigned char *)tourProgress)[18] == 10)
+        m68[58] = bonusUnlocked;
     for (i = 0; i < 26; i++)
         m128[i] = 0;
     m128[1] = 1;
@@ -969,7 +972,7 @@ void CMainMenuSetData2::f_078f20(MainMenuRecord *d)
     m162[4] = 0;
     m168 = 0;
     for (i = 1; i < d->m720; i++) {
-        switch (((unsigned char *)m8)[i]) {
+        switch (((unsigned char *)tourProgress)[i]) {
         case 10:
             m168 += d->m0[i];
             switch (d->m672[i]) {
@@ -1039,7 +1042,7 @@ CRaceResultData::~CRaceResultData()
    WHAT IT DOES: Sets the menu id (8), the five words at +8 to 1 and the one at +88 to -1, and clears every other field. */
 void CRaceResultData::Init()
 {
-    m4 = 8;
+    type = 8;
     m8 = 1;
     m12 = 1;
     m16 = 1;
@@ -1093,8 +1096,8 @@ CWirelessLanSwitchData::~CWirelessLanSwitchData()
    WHAT IT DOES: Sets the menu id (16) and sets the flag. */
 void CWirelessLanSwitchData::Init()
 {
-    m4 = 16;
-    m8 = 1;
+    type = 16;
+    linkUsable = 1;
 }
 
 /* @implements 0x079568 us _ZN6Select21CWirelessRaceOpenDataC2Ev
@@ -1121,10 +1124,10 @@ CWirelessRaceOpenData::~CWirelessRaceOpenData()
    WHAT IT DOES: Sets the menu id (21), clears the word at +8 and sets the two after it to 1. */
 void CWirelessRaceOpenData::Init()
 {
-    m4 = 21;
-    m8 = 0;
-    m12 = 1;
-    m16 = 1;
+    type = 21;
+    rank = 0;
+    group = 1;
+    color = 1;
 }
 
 /* @implements 0x0796b4 us _ZN6Select29CWirelessRaceOpenOpponentDataC2Ev
@@ -1151,7 +1154,7 @@ CWirelessRaceOpenOpponentData::~CWirelessRaceOpenOpponentData()
    WHAT IT DOES: Sets the menu id (22) and clears the four words after it. */
 void CWirelessRaceOpenOpponentData::Init()
 {
-    m4 = 22;
+    type = 22;
     m8 = 0;
     m12 = 0;
     m16 = 0;
@@ -1182,33 +1185,33 @@ CWirelessRaceEntryListData::~CWirelessRaceEntryListData()
    WHAT IT DOES: Sets the menu id (25) and clears every field. */
 void CWirelessRaceEntryListData::Init()
 {
-    m4 = 25;
-    m8 = 0;
-    memset(m12, 0, sizeof m12);
-    m76[0] = 0;
-    m76[1] = 0;
-    m76[2] = 0;
-    m76[3] = 0;
-    m76[4] = 0;
-    m76[5] = 0;
-    m76[6] = 0;
-    m76[7] = 0;
-    m76[8] = 0;
-    m76[9] = 0;
-    m76[10] = 0;
-    m76[11] = 0;
-    m76[12] = 0;
-    m76[13] = 0;
-    m76[14] = 0;
-    m76[15] = 0;
-    m76[16] = 0;
-    m76[17] = 0;
-    m76[18] = 0;
-    m76[19] = 0;
-    m76[20] = 0;
-    m76[21] = 0;
-    m76[22] = 0;
-    m76[23] = 0;
+    type = 25;
+    count = 0;
+    memset(names, 0, sizeof names);
+    consoleStats[0] = 0;
+    consoleStats[1] = 0;
+    consoleStats[2] = 0;
+    consoleStats[3] = 0;
+    consoleStats[4] = 0;
+    consoleStats[5] = 0;
+    consoleStats[6] = 0;
+    consoleStats[7] = 0;
+    consoleStats[8] = 0;
+    consoleStats[9] = 0;
+    consoleStats[10] = 0;
+    consoleStats[11] = 0;
+    consoleStats[12] = 0;
+    consoleStats[13] = 0;
+    consoleStats[14] = 0;
+    consoleStats[15] = 0;
+    consoleStats[16] = 0;
+    consoleStats[17] = 0;
+    consoleStats[18] = 0;
+    consoleStats[19] = 0;
+    consoleStats[20] = 0;
+    consoleStats[21] = 0;
+    consoleStats[22] = 0;
+    consoleStats[23] = 0;
 }
 
 /* @implements 0x0799cc us _ZN6Select21CWirelessRaceListDataC2Ev
@@ -1235,14 +1238,14 @@ CWirelessRaceListData::~CWirelessRaceListData()
    WHAT IT DOES: Sets the menu id (13) and clears every word but the one at +24. */
 void CWirelessRaceListData::Init()
 {
-    m4 = 13;
-    m8 = 0;
-    m16 = 0;
-    m12 = 0;
-    m20 = 0;
-    m28 = 0;
-    m32 = 0;
-    m36 = 0;
+    type = 13;
+    count = 0;
+    car = 0;
+    names = 0;
+    pct = 0;
+    rank = 0;
+    group = 0;
+    color = 0;
 }
 
 /* @implements 0x079b24 us _ZN6Select21CWirelessRacePermDataC2Ev
@@ -1269,7 +1272,7 @@ CWirelessRacePermData::~CWirelessRacePermData()
    WHAT IT DOES: Sets the menu id (23) and clears the flag. */
 void CWirelessRacePermData::Init()
 {
-    m4 = 23;
+    type = 23;
     m8 = 0;
 }
 
@@ -1297,7 +1300,7 @@ CWirelessRaceEntryInfoData::~CWirelessRaceEntryInfoData()
    WHAT IT DOES: Sets the menu id (28) and clears the flag. */
 void CWirelessRaceEntryInfoData::Init()
 {
-    m4 = 28;
+    type = 28;
     m8 = 0;
 }
 
@@ -1325,8 +1328,8 @@ CWirelessRaceEntryData::~CWirelessRaceEntryData()
    WHAT IT DOES: Sets the menu id (24) and clears the word at +8. */
 void CWirelessRaceEntryData::Init()
 {
-    m4 = 24;
-    m8 = 0;
+    type = 24;
+    index = 0;
 }
 
 /* @implements 0x079ee4 us _ZN6Select25CWirelessOpponentListDataC2Ev
@@ -1353,7 +1356,7 @@ CWirelessOpponentListData::~CWirelessOpponentListData()
    WHAT IT DOES: Sets the menu id (14) and clears the six words after it. */
 void CWirelessOpponentListData::Init()
 {
-    m4 = 14;
+    type = 14;
     m8 = 0;
     m12 = 0;
     m16 = 0;
@@ -1386,7 +1389,7 @@ CWirelessRaceResultData::~CWirelessRaceResultData()
    WHAT IT DOES: Sets the menu id (15), clears the word at +8 and the 224-byte table after it. */
 void CWirelessRaceResultData::Init()
 {
-    m4 = 15;
+    type = 15;
     m8 = 0;
     memset(m12, 0, sizeof m12);
 }
@@ -1433,7 +1436,7 @@ CMainMenuData::~CMainMenuData()
    every other flag from +245 to +255. */
 void CMainMenuData::Init()
 {
-    m4 = 5;
+    type = 5;
     m8 = 1;
     m12 = 1;
     m16 = 1;
@@ -1502,7 +1505,7 @@ COptionMenuData::~COptionMenuData()
    60-word table at +84. */
 void COptionMenuData::Init()
 {
-    m4 = 10;
+    type = 10;
     m29 = 1;
     m30 = 1;
     m8 = 100;
@@ -1551,9 +1554,9 @@ CMusicPlayerData::~CMusicPlayerData()
    WHAT IT DOES: Sets the menu id (18) and both words after it to 1. */
 void CMusicPlayerData::Init()
 {
-    m4 = 18;
-    m8 = 1;
-    m12 = 1;
+    type = 18;
+    disc = 1;
+    track = 1;
 }
 
 /* @implements 0x07a838 us _ZN6Select14CPauseMenuDataC2Ev
@@ -1580,7 +1583,7 @@ CPauseMenuData::~CPauseMenuData()
    WHAT IT DOES: Sets the menu id (1) and clears every field. */
 void CPauseMenuData::Init()
 {
-    m4 = 1;
+    type = 1;
     m8 = 0;
     m12 = 0;
     m16 = 0;
@@ -1611,7 +1614,7 @@ CResultMenuData::~CResultMenuData()
    WHAT IT DOES: Sets the menu id (3), clears the flags and sets the word at +12 to 1. */
 void CResultMenuData::Init()
 {
-    m4 = 3;
+    type = 3;
     m12 = 1;
     m17 = 0;
     m18 = 0;
