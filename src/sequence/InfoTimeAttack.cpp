@@ -213,7 +213,7 @@ struct CCarJobCtrlPSP {
 
 /* The recorder and player of a car's inputs (src/race/PlayerInputProxy.cpp). */
 struct CPlayerInputProxy {
-    void _ZN17CPlayerInputProxy4OpenEii(int m, int mirrored);
+    void Open(int m, int mirrored);
     char m0[2104];
     int m2104;
 };
@@ -430,11 +430,11 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     recording = 0;
     ghostPlaying = 0;
     if (replay) {
-        playerInput->_ZN17CPlayerInputProxy4OpenEii(1, s->m92);
-        ghostInput->_ZN17CPlayerInputProxy4OpenEii(1, s->m92);
+        playerInput->Open(1, s->m92);
+        ghostInput->Open(1, s->m92);
     } else {
-        playerInput->_ZN17CPlayerInputProxy4OpenEii(0, s->m92);
-        ghostInput->_ZN17CPlayerInputProxy4OpenEii(1, 0);
+        playerInput->Open(0, s->m92);
+        ghostInput->Open(1, 0);
     }
     Name seq = g_raceDataBase.Find((const char *)sequenceRow);
     g_raceInfoOwner->seq = seq;
