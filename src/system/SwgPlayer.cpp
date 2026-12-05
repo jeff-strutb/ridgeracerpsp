@@ -6727,7 +6727,7 @@ struct L062108b : L062108 {
     L062108b(void *a, void *b, const Tmp16 &c) { f_065634(this, a, b, (void *)&c); }
 };
 
-/* @draft 0x062108 us f_062108
+/* @implements 0x062108 us f_062108
    WHAT IT DOES: builds a temporary via f_065634, then calls f_05c950(a, b, c, t, t + t[-12]) with its first word and returns the result, destroying the temporary (f_05db84).
    HOW: the object is constructed by a ctor that takes a 16-byte empty-destructor temporary (so the object's dtor is registered only after f_065634 returns, the object sits at sp+0 and the temporary at sp+16, as retail).
    Remaining difference: retail has a second landing pad (a bare _Unwind_Resume stub for the f_065634 call, 8 bytes, which the other pad jumps to); the temporary's empty cleanup leaves no pad here, while a named empty-dtor local declared after the object gives the pad but puts the slots the wrong way round. */
