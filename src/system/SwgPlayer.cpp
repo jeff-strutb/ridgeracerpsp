@@ -10493,26 +10493,27 @@ void f_05c698(char *self, int *rng) {
 
 /* @draft 0x05f0b8 us f_05f0b8
    WHAT IT DOES: map subscript: finds the entry for the key (f_05f1f4); when it is the end or its key is greater than the requested one, builds a default value (zero fields, -1, an empty counted reference) and inserts the key/value pair at that position with f_05f238; returns the address of the value (+20) of the found or inserted node.
-   Remaining difference: not compared. */
+   HOW: the library map::operator[] with the iterator copies in order (i, end, result, by-value copy) and the temporaries kv and T0 built before the by-value hint copy (arguments in the wrapper are ordered kv, then pos, so the copy comes last in the frame); the assignment of the result is inside the full expression, before the temporaries are destroyed.
+   Remaining difference: 12 words. Retail keeps &T0 (the default value temporary) in s2 across the insert call and uses it for both destructor calls (addiu s2,sp,112 right after the null test); ours recomputes sp+112 at each use. The address is a saved pseudo in retail; what makes it one is not found. */
+struct KLess05f0b8 { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
+struct ItB05f0b8 { int p; int pad[3]; ItB05f0b8() {} ItB05f0b8(const ItB05f0b8 &o) { p = o.p; } ItB05f0b8 &operator=(const ItB05f0b8 &o) { p = o.p; return *this; } };
+struct VT05f0b8 { int a, b, c, d; RefH r; VT05f0b8() : a(0), b(-1), c(0), d(0), r((void *)0) {} };
+struct KV05f0b8 { int key; VT05f0b8 v; KV05f0b8(const unsigned &k, const VT05f0b8 &t) : key(k), v(t) {} };
+static inline void Ins05f0b8(ItB05f0b8 *res, ItB05f0b8 *dst, char *self, const KV05f0b8 &kv, ItB05f0b8 pos) {
+    f_05f238((It4 *)res, self, (It4 *)&pos, (unsigned *)&kv);
+    *dst = *res;
+}
 char *f_05f0b8(char *self, unsigned *key) {
-    It4 pos;
-    f_05f1f4(&pos, self, key);
-    int end = *(int *)(self + 4);
-    if (pos.p != end && !(*key < *(unsigned *)(pos.p + 16))) return (char *)pos.p + 20;
-    Val24 v;
-    v.a = 0;
-    v.b = -1;
-    v.c = 0;
-    v.d = 0;
-    KV28 kv;
-    kv.key = *key;
-    kv.v = v;
-    It4 h;
-    h.p = pos.p;
-    It4 res;
-    f_05f238(&res, self, &h, (unsigned *)&kv);
-    pos = res;
-    return (char *)pos.p + 20;
+    ItB05f0b8 i;
+    f_05f1f4(&i, self, key);
+    ItB05f0b8 e;
+    e.p = *(int *)(self + 4);
+    if (i.p == e.p || KLess05f0b8()(*key, *(unsigned *)(i.p + 16))) {
+        ItB05f0b8 res;
+        ItB05f0b8 a48(i);
+        Ins05f0b8(&res, &i, self, KV05f0b8(*key, VT05f0b8()), a48);
+    }
+    return (char *)i.p + 20;
 }
 
 struct KLessFn5f { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
