@@ -189,7 +189,15 @@ identical under 1.3.1-nocmov and 1.7.1-nocmov.
   path) must be set; nothing about the host is in tracked files. Everything there lives under
   `~/rrpsp/`. Run `python3 tools/toolchains/cc.py --setup` once: it checks both tarballs by
   sha256 (1.3.1 `788b6d2c…ea2e2e`, 1.7.1 `55d4267b…2f3484`), unpacks them, and builds the
-  `-nocmov` variants.
+  `-nocmov` variants. `RRPSP_CC_PORT` (optional) gives the host's SSH port.
+- On a Mac (arm64) the compile host is a local Lima VM: Debian 12 arm64 under `vmType: vz`,
+  no mounts, with `qemu-user-static`, `binfmt-support`, `libc6:i386` and `rsync` installed, so
+  the i386 compilers run under qemu user-mode emulation. The VM's SSH port is forwarded to
+  localhost (`ssh.localPort` in its Lima config); set `RRPSP_CC_HOST` to its user at
+  127.0.0.1, `RRPSP_CC_PORT` to that port and `RRPSP_CC_KEY` to `~/.lima/_config/user`.
+  Checked 2026-12-05: `cc.py --setup` there gives the eight cc1/cc1plus hashes in the table
+  above, and `tools/image.py` places 6,642 functions with 0 differing bytes (first compile of
+  the whole tree: 4 min 7 s).
 - 1.7.1 packaging. Its driver ships only as `psp/bin/gcc`, which cannot find its own headers
   from there, so setup copies it to `bin/psp-gcc`. Its `as`, `ld` and the other binutils are
   empty files, so both compilers use the 1.3.1 assembler.

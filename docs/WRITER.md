@@ -63,7 +63,8 @@ python3 tools/progress.py     # compiles and grades every source; M1/M2
 
 Set up once with `./setup.sh` (reference files) and
 `python3 tools/toolchains/cc.py --setup` (compilers; on Linux they run locally,
-elsewhere on the compile host given by `RRPSP_CC_HOST`).
+elsewhere on the compile host given by `RRPSP_CC_HOST`; on a Mac that is a local Lima VM,
+see [COMPILER.md](COMPILER.md)).
 
 Nothing else is run.
 

@@ -8,6 +8,7 @@ The host and key come from the environment, never from tracked files:
 
     RRPSP_CC_HOST   user@host of the compile host
     RRPSP_CC_KEY    path to the SSH private key for it
+    RRPSP_CC_PORT   (optional) its SSH port, e.g. a local Lima VM's forwarded port
     RRPSP_REFERENCES  (optional) the references folder holding the toolchain tarballs; default
                     <main checkout>/references
 
@@ -104,7 +105,8 @@ def ssh_base():
     return ['ssh', '-i', key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
             '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=5',
             '-o', 'ServerAliveCountMax=3', '-o', 'ControlMaster=auto',
-            '-o', 'ControlPath=/tmp/rrpsp-cm-%C', '-o', 'ControlPersist=120', host]
+            '-o', 'ControlPath=/tmp/rrpsp-cm-%C', '-o', 'ControlPersist=120'] + (
+                ['-p', os.environ['RRPSP_CC_PORT']] if os.environ.get('RRPSP_CC_PORT') else []) + [host]
 
 
 def ssh(cmd, data=None, timeout=120):
