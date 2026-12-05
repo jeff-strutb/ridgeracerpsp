@@ -11,11 +11,11 @@ void _ZdlPv(void *);
 void *memset(void *, int, unsigned int);
 void f_161e48(void *, int, void *);
 int f_15c07c(void *, int, int);
-char *f_15c098(void *, int, int);
+char *_ZN3swg5Movie9GetStringEii(void *, int, int);
 void f_15bbac(void *, const void *);
 void f_16091c(void *, unsigned int);
-void f_15bee8(void *, int);
-void f_15c2a4(void *, const void *, const void *, int);
+void _ZN3swg5Movie12DrawWithModeENS_4ModeE(void *, int);
+void _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(void *, const void *, const void *, int);
 }
 
 namespace swg {
@@ -233,30 +233,30 @@ public:
     char m232[4];
     Loader *loader;
     char m240[40];
-    bool m280;
+    bool modesEnabled;
 };
 
 struct ChildMovie {
     char m0[244];
     MovieController *controller;
     char m248[32];
-    bool m280;
+    bool modesEnabled;
 };
 
-extern Matrix D_1d82b8;
-extern Cxform D_1d82f8;
+extern "C" Matrix g_movieIdentityMatrix;
+extern "C" Cxform g_movieIdentityCxform;
 
 /* A position and colour transform with the default (identity) values. */
 struct Transform {
     Matrix matrix;
     Cxform cxform;
-    int m96;
+    int mode;
     Transform()
     {
-        matrix = D_1d82b8;
-        cxform = D_1d82f8;
+        matrix = g_movieIdentityMatrix;
+        cxform = g_movieIdentityCxform;
     }
-    void Clear() { m96 = 0; }
+    void Clear() { mode = 0; }
     void GetOffset(const Matrix *cur, float *x, float *y) const
     {
         float ax = matrix.tx;
@@ -304,9 +304,9 @@ public:
     bool m168;
     bool playing;
     bool jumped;
-    bool m171;
+    bool visible;
     int frame;
-    int m176;
+    int shownFrame;
     int m180;
     MovieController *children;
     MovieController *childTail;
@@ -317,16 +317,16 @@ public:
     Matrix *current;
     Matrix world;
     Cxform worldCx;
-    int m308;
+    int mode;
     int slots[5];
-    Loaded *m332;
+    Loaded *attachment;
     ChildMovie *child;
     bool dying;
 
     bool IsPlaying() const;
     int GetLabelFrame(int label);
     int FindFrame(int label);
-    int f_15e0f4() const;
+    int GetShownFrame() const;
     int GetFrameCount() const;
     MovieController *FindChild(int id, bool deep);
     void OnEvent(const int *event);
@@ -388,114 +388,114 @@ public:
     void Release(bool defer);
     void LoadMovie(int name);
     void Draw();
-    void f_160bb4();
-    void f_160c00();
-    void f_160c4c();
-    void f_160c98();
-    void f_160ce4();
-    void f_160d24();
+    void DrawMatrixRefCxformRef();
+    void DrawMatrixRefCxformIndex();
+    void DrawMatrixIndexCxformRef();
+    void DrawMatrixIndexCxformIndex();
+    void DrawInlineMatrix();
+    void DrawInlineMatrixCxform();
     void DrawCommand(const Record *cmd, int *cursor);
     void DrawChildRef(const Record *cmd, int *cursor);
     void DrawSubClip(MovieController *m);
-    void f_1610c0(const Record *r, const Matrix *parent, Matrix *out);
-    void f_16122c(const Record *r, const Matrix *parent, Matrix *out);
-    void f_160dec(const Record *cmd, int *cursor);
-    void f_16137c(const Record *cmd, int *cursor);
-    void f_1616d8(const Record *cmd, int *cursor);
-    void f_161950(const Record *cmd, int *cursor);
+    void DrawShapeAtDepth(const Record *r, const Matrix *parent, Matrix *out);
+    void DrawPlainShape(const Record *r, const Matrix *parent, Matrix *out);
+    void DrawShapeList(const Record *cmd, int *cursor);
+    void DrawRendererList(const Record *cmd, int *cursor);
+    void DrawLoaderList(const Record *cmd, int *cursor);
+    void DrawButton(const Record *cmd, int *cursor);
 };
 
 /* A placed object's matrix and colour transform, composed under the clip's world. */
 struct Placed {
     Matrix matrix;
     Cxform cxform;
-    int m96;
+    int mode;
 };
 
 typedef void (MovieController::*ShapeHandler)(const Record *, const Matrix *, Matrix *);
-extern ShapeHandler D_1d8500[];
+extern "C" ShapeHandler g_shapeKinds[];
 
 typedef const Matrix *(MovieController::*MatrixHandler)(const Record *);
 typedef const Cxform *(MovieController::*CxformHandler)(const Record *);
-extern MatrixHandler D_1d8398[];
-extern CxformHandler D_1d83e8[];
+extern "C" MatrixHandler g_matrixKinds[];
+extern "C" CxformHandler g_cxformKinds[];
 
 typedef void (MovieController::*KindHandler)(const CommandEntry *, const Record *, int *);
-extern KindHandler D_1d8368[];
+extern "C" KindHandler g_runKinds[];
 
 
 typedef void (MovieController::*OpHandler)();
-extern OpHandler D_1d8480[];
+extern "C" OpHandler g_drawOpcodes[];
 typedef void (MovieController::*DrawHandler)(const Record *, int *);
-extern DrawHandler D_1d84d0[];
+extern "C" DrawHandler g_drawKinds[];
 
-/* @implements 0x160bb4 us _ZN3swg15MovieController8f_160bb4Ev
+/* @implements 0x160bb4 us _ZN3swg15MovieController22DrawMatrixRefCxformRefEv
    WHAT IT DOES: draw opcode: draws the command the record at the cursor points to, then steps
    over the 16-byte record.
    HOW: finds the command in the movie data at the record's offset and dispatches it by kind.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_160bb4()
+void MovieController::DrawMatrixRefCxformRef()
 {
     int *cur = cursor;
     DrawCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x160c00 us _ZN3swg15MovieController8f_160c00Ev
+/* @implements 0x160c00 us _ZN3swg15MovieController24DrawMatrixRefCxformIndexEv
    WHAT IT DOES: draw opcode: draws the command the record at the cursor points to, then steps
    over the 16-byte record.
    HOW: finds the command in the movie data at the record's offset and dispatches it by kind.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_160c00()
+void MovieController::DrawMatrixRefCxformIndex()
 {
     int *cur = cursor;
     DrawCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x160c4c us _ZN3swg15MovieController8f_160c4cEv
+/* @implements 0x160c4c us _ZN3swg15MovieController24DrawMatrixIndexCxformRefEv
    WHAT IT DOES: draw opcode: draws the command the record at the cursor points to, then steps
    over the 16-byte record.
    HOW: finds the command in the movie data at the record's offset and dispatches it by kind.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_160c4c()
+void MovieController::DrawMatrixIndexCxformRef()
 {
     int *cur = cursor;
     DrawCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x160c98 us _ZN3swg15MovieController8f_160c98Ev
+/* @implements 0x160c98 us _ZN3swg15MovieController26DrawMatrixIndexCxformIndexEv
    WHAT IT DOES: draw opcode: draws the command the record at the cursor points to, then steps
    over the 16-byte record.
    HOW: finds the command in the movie data at the record's offset and dispatches it by kind.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_160c98()
+void MovieController::DrawMatrixIndexCxformIndex()
 {
     int *cur = cursor;
     DrawCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x160ce4 us _ZN3swg15MovieController8f_160ce4Ev
+/* @implements 0x160ce4 us _ZN3swg15MovieController16DrawInlineMatrixEv
    WHAT IT DOES: draw opcode: draws the command that is the record itself, then steps over its
    24 bytes.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_160ce4()
+void MovieController::DrawInlineMatrix()
 {
     int *cur = cursor;
     DrawCommand((const Record *)cur, 0);
     cursor = cur + 6;
 }
 
-/* @implements 0x160d24 us _ZN3swg15MovieController8f_160d24Ev
+/* @implements 0x160d24 us _ZN3swg15MovieController22DrawInlineMatrixCxformEv
    WHAT IT DOES: draw opcode: the same for a 28-byte record. */
-void MovieController::f_160d24()
+void MovieController::DrawInlineMatrixCxform()
 {
     int *cur = cursor;
     DrawCommand((const Record *)cur, 0);
@@ -505,14 +505,14 @@ void MovieController::f_160d24()
 /* @implements 0x160d64 us _ZN3swg15MovieController11DrawCommandEPKNS_6RecordEPi
    WHAT IT DOES: draws one command of the movie data.
    HOW: the command's third word indexes the movie data's command table; the entry's kind picks
-   a member function from the draw table (D_1d84d0), called with the command and the cursor when
+   a member function from the draw table (g_drawKinds), called with the command and the cursor when
    the table has one.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0); exit: nothing */
 void MovieController::DrawCommand(const Record *cmd, int *cur)
 {
     const CommandEntry *e = data.file->commands + cmd->w[2];
-    DrawHandler h = D_1d84d0[e->kind];
+    DrawHandler h = g_drawKinds[e->kind];
     if (h)
         (this->*h)(cmd, cur);
 }
@@ -521,42 +521,42 @@ void MovieController::DrawCommand(const Record *cmd, int *cur)
    WHAT IT DOES: draws the clip: runs the draw commands of the current frame, then lets the
    attached object and the loaded sub-movie draw.
    HOW: the frame table's entry gives where the frame's command stream starts and how many
-   opcodes it holds; each opcode picks a member function from the opcode table (D_1d8480).
+   opcodes it holds; each opcode picks a member function from the opcode table (g_drawOpcodes).
    WAITS: no
    entry: this; exit: nothing
    (e->b is read before e->a so the loads of e->a and the base are ordered as in retail: sched1 issues
    the load that kills its register first, ties by emission order.) */
 void MovieController::Draw()
 {
-    if (!m171)
+    if (!visible)
         return;
-    if (m176 < 0)
+    if (shownFrame < 0)
         return;
-    if (m176 >= data.frames.end - data.frames.begin)
+    if (shownFrame >= data.frames.end - data.frames.begin)
         return;
-    const Slot8 *e = data.frames.begin + m176;
+    const Slot8 *e = data.frames.begin + shownFrame;
     int n = e->b;
     int a = e->a;
     cursor = (int *)(data.file->base + a);
     for (int i = 0; i < n; i++) {
         int op = *cursor;
-        if (D_1d8480[op])
-            (this->*D_1d8480[op])();
+        if (g_drawOpcodes[op])
+            (this->*g_drawOpcodes[op])();
     }
-    if (m332)
-        m332->l12();
+    if (attachment)
+        attachment->l12();
     if (child)
-        f_15bee8(child, m308);
+        _ZN3swg5Movie12DrawWithModeENS_4ModeE(child, mode);
 }
 
-/* @implements 0x160dec us _ZN3swg15MovieController8f_160decEPKNS_6RecordEPi
+/* @implements 0x160dec us _ZN3swg15MovieController13DrawShapeListEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: draws a placed list of shapes under the clip's world matrix and
    colour transform composed with the ones the placing record names.
    HOW: the command's list is a count followed by records linked by offsets; each is drawn through
-   the shape-kind table (D_1d8500) with the composed matrix and a matrix to build.
+   the shape-kind table (g_shapeKinds) with the composed matrix and a matrix to build.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0 for the command itself); exit: nothing */
-void MovieController::f_160dec(const Record *cmd, int *cur)
+void MovieController::DrawShapeList(const Record *cmd, int *cur)
 {
     const CommandEntry *e = data.file->commands + cmd->w[2];
     const int *list = (const int *)(data.file->base + e->offset);
@@ -564,20 +564,20 @@ void MovieController::f_160dec(const Record *cmd, int *cur)
     Placed p;
     Placed *pp = &p;
     const int *rec = list + 1;
-    pp->m96 = 0;
+    pp->mode = 0;
     if (!cur)
         cur = (int *)cmd;
     Mul(t, world, *GetMatrix((const Record *)cur));
     worldCx.Compose(GetCxform((const Record *)cur), &pp->cxform);
-    if (owner->m280)
-        f_15c2a4(owner, pp, &world, cmd->w[4]);
+    if (owner->modesEnabled)
+        _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(owner, pp, &world, cmd->w[4]);
     for (int i = 0; i < list[0]; i++) {
-        (this->*D_1d8500[rec[0]])((const Record *)rec, &t, &pp->matrix);
+        (this->*g_shapeKinds[rec[0]])((const Record *)rec, &t, &pp->matrix);
         rec = (const int *)(data.file->base + rec[1]);
     }
 }
 
-/* @implements 0x16137c us _ZN3swg15MovieController8f_16137cEPKNS_6RecordEPi
+/* @implements 0x16137c us _ZN3swg15MovieController16DrawRendererListEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: draws a placed list of shapes through the renderer's list call, under
    the clip's world matrix composed with the placing record's and with the matrix the command's
    list names.
@@ -587,22 +587,22 @@ void MovieController::f_160dec(const Record *cmd, int *cur)
    is drawn with the result.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0); exit: nothing */
-void MovieController::f_16137c(const Record *cmd, int *cur)
+void MovieController::DrawRendererList(const Record *cmd, int *cur)
 {
     const CommandEntry *e = data.file->commands + cmd->w[2];
     const int *list = (const int *)(data.file->base + e->offset);
     Matrix t;
     Placed p;
     Placed *pp = &p;
-    pp->m96 = 0;
+    pp->mode = 0;
     if (!cur)
         cur = (int *)cmd;
     Mul(t, world, *GetMatrix((const Record *)cur));
     worldCx.Compose(GetCxform((const Record *)cur), &pp->cxform);
     const Matrix *m = data.file->matrices + list[1];
     Mul(pp->matrix, t, *m);
-    if (owner->m280)
-        f_15c2a4(owner, pp, &world, cmd->w[4]);
+    if (owner->modesEnabled)
+        _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(owner, pp, &world, cmd->w[4]);
     const int *rec = list + 2;
     for (int i = 0; i < list[0]; i++) {
         owner->renderer->r40(rec, rec + 6, &pp->matrix);
@@ -610,38 +610,38 @@ void MovieController::f_16137c(const Record *cmd, int *cur)
     }
 }
 
-/* @implements 0x1616d8 us _ZN3swg15MovieController8f_1616d8EPKNS_6RecordEPi
+/* @implements 0x1616d8 us _ZN3swg15MovieController14DrawLoaderListEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: when the owner has a loader, hands it the command's list with the
    composed matrix, the clip's id standing in the matrix's depth word during the call.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0); exit: nothing */
-void MovieController::f_1616d8(const Record *cmd, int *cur)
+void MovieController::DrawLoaderList(const Record *cmd, int *cur)
 {
     if (!owner->loader)
         return;
     const CommandEntry *e = data.file->commands + cmd->w[2];
     const int *list = (const int *)(data.file->base + e->offset);
     Placed p;
-    p.m96 = 0;
+    p.mode = 0;
     const Record *k = (const Record *)cur;
     if (!k)
         k = cmd;
     Mul(p.matrix, world, *GetMatrix(k));
     worldCx.Compose(GetCxform(k), &p.cxform);
-    if (owner->m280)
-        f_15c2a4(owner, &p, &world, cmd->w[4]);
+    if (owner->modesEnabled)
+        _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(owner, &p, &world, cmd->w[4]);
     float saved = p.matrix.depth;
     p.matrix.depth = (float)id;
     owner->loader->l40(owner->renderer, this, list, list + 7, &p.matrix);
     p.matrix.depth = saved;
 }
 
-/* @implements 0x161950 us _ZN3swg15MovieController8f_161950EPKNS_6RecordEPi
+/* @implements 0x161950 us _ZN3swg15MovieController10DrawButtonEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: draws a button the command names (the host's controller for the
    command's key, when it is a button and its state flag is set) through the owner's loader.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0); exit: nothing */
-void MovieController::f_161950(const Record *cmd, int *cur)
+void MovieController::DrawButton(const Record *cmd, int *cur)
 {
     Loader *l = owner->loader;
     if (!l)
@@ -651,20 +651,20 @@ void MovieController::f_161950(const Record *cmd, int *cur)
     if (!b)
         return;
     const Record *r = b->shape;
-    if (!*f_15c098(owner, 1, r->w[0]))
+    if (!*_ZN3swg5Movie9GetStringEii(owner, 1, r->w[0]))
         return;
     Matrix t;
     Placed p;
     Placed *pp = &p;
-    pp->m96 = 0;
+    pp->mode = 0;
     const Record *k = (const Record *)cur;
     if (!k)
         k = cmd;
     Mul(t, world, *GetMatrix(k));
     Mul(pp->matrix, t, *(data.file->matrices + r->w[4]));
     worldCx.Compose(GetCxform(k), &pp->cxform);
-    if (owner->m280)
-        f_15c2a4(owner, pp, &world, cmd->w[4]);
+    if (owner->modesEnabled)
+        _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(owner, pp, &world, cmd->w[4]);
     owner->loader->l36(owner->renderer, b, &pp->matrix);
 }
 
@@ -681,8 +681,8 @@ void MovieController::DrawChildRef(const Record *cmd, int *)
     MovieController *m = dynamic_cast<MovieController *>((Controller *)h);
     if (!m)
         return;
-    if (owner->m280)
-        f_15c2a4(owner, &m->world, &world, cmd->w[4]);
+    if (owner->modesEnabled)
+        _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(owner, &m->world, &world, cmd->w[4]);
     m->Draw();
 }
 
@@ -693,14 +693,14 @@ void MovieController::DrawChildRef(const Record *cmd, int *)
    entry: this, the clip; exit: nothing */
 void MovieController::DrawSubClip(MovieController *m)
 {
-    if (m->f_15e0f4() != -1) {
-        if (owner->m280)
-            f_15c2a4(owner, &m->world, &world, 0);
+    if (m->GetShownFrame() != -1) {
+        if (owner->modesEnabled)
+            _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(owner, &m->world, &world, 0);
         m->Draw();
     }
 }
 
-/* @implements 0x1610c0 us _ZN3swg15MovieController8f_1610c0EPKNS_6RecordEPKNS_6MatrixEPS4_
+/* @implements 0x1610c0 us _ZN3swg15MovieController16DrawShapeAtDepthEPKNS_6RecordEPKNS_6MatrixEPS4_
    WHAT IT DOES: draw sub-kind: draws a shape the record names, at the clip's depth, under a
    parent matrix.
    HOW: the shape's matrix (the movie data's matrix whose index is the record's third word) is
@@ -709,7 +709,7 @@ void MovieController::DrawSubClip(MovieController *m)
    WAITS: no
    entry: this, the record, the parent matrix, the matrix to build; exit: *out built
    entry: this, the record, the parent matrix, the matrix to build; exit: *out built, the renderer called */
-void MovieController::f_1610c0(const Record *r, const Matrix *parent, Matrix *out)
+void MovieController::DrawShapeAtDepth(const Record *r, const Matrix *parent, Matrix *out)
 {
     const Matrix *m = data.file->matrices + r->w[2];
     Mul(*out, *parent, *m);
@@ -719,12 +719,12 @@ void MovieController::f_1610c0(const Record *r, const Matrix *parent, Matrix *ou
     out->depth = saved;
 }
 
-/* @implements 0x16122c us _ZN3swg15MovieController8f_16122cEPKNS_6RecordEPKNS_6MatrixEPS4_
+/* @implements 0x16122c us _ZN3swg15MovieController14DrawPlainShapeEPKNS_6RecordEPKNS_6MatrixEPS4_
    WHAT IT DOES: draw sub-kind: the same with the renderer's next draw call, and without the
    depth word.
    WAITS: no
    entry: this, the record, the parent matrix, the matrix to build; exit: *out built */
-void MovieController::f_16122c(const Record *r, const Matrix *parent, Matrix *out)
+void MovieController::DrawPlainShape(const Record *r, const Matrix *parent, Matrix *out)
 {
     const Matrix *m = data.file->matrices + r->w[2];
     Mul(*out, *parent, *m);

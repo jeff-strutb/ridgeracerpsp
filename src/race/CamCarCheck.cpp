@@ -17,9 +17,9 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
     virtual void Stop() {}
 
     CamParam param;
@@ -134,8 +134,8 @@ public:
     virtual ~CCamCarCheck() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
     virtual void Stop();
 
     CView *View() { return (CView *)param.v[0]; }
@@ -163,10 +163,10 @@ void CCamCarCheck::Reset()
     CCamProto::Reset();
 }
 
-/* @implements 0x0f2f94 us _ZN7CamCtrl12CCamCarCheck8f_07f5e0EPi
+/* @implements 0x0f2f94 us _ZN7CamCtrl12CCamCarCheck5StartEPi
    WHAT IT DOES: Starts the camera: marks the view, puts lens setting 7 on it with a 48 degree
    lens angle (and its scale), and marks the previous camera's view. */
-void CCamCarCheck::f_07f5e0(int *arg)
+void CCamCarCheck::Start(int *arg)
 {
     CView *v = View();
     v->m668 = 1;
@@ -182,7 +182,7 @@ void CCamCarCheck::f_07f5e0(int *arg)
         o->m660 = -1;
 }
 
-/* @implements 0x0f3034 us _ZN7CamCtrl12CCamCarCheck8f_07f5e8Ev
+/* @implements 0x0f3034 us _ZN7CamCtrl12CCamCarCheck11ApplyToViewEv
    WHAT IT DOES: Steps the camera from the pad: one button toggles turning on its own, and
    pairs of analog keys (beyond a dead zone of 80) change the lens, the distance, the turn
    rate, the yaw and the pitch. The yaw wraps within two turns, the pitch stays between 0
@@ -190,7 +190,7 @@ void CCamCarCheck::f_07f5e0(int *arg)
    the distance behind the car, turned by pitch and yaw and by the car's orientation, and
    looks at the car; the lens, its scale and the car's setting, speed and the eye are
    copied to the view. */
-void CCamCarCheck::f_07f5e8()
+void CCamCarCheck::ApplyToView()
 {
     CPad *held = &g_pad;
     if (held->m16 & 0x1000) {

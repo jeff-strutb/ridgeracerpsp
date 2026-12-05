@@ -28,10 +28,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -199,10 +199,10 @@ public:
     virtual ~CCamBurial() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
+    virtual void Step() {}
+    virtual void Stop();
     int f_0f2de8();
 
     BView *View() { return (BView *)param.v[0]; }
@@ -235,13 +235,13 @@ void CCamBurial::Reset()
     CCamProto::Reset();
 }
 
-/* @implements 0x0f2814 us _ZN7CamCtrl10CCamBurial8f_07f5e0EPi
+/* @implements 0x0f2814 us _ZN7CamCtrl10CCamBurial5StartEPi
    WHAT IT DOES: Starts the camera at point *arg: marks the view, resets the sway, puts lens
    setting 2 on the view, places it at the point with the point's lens angle (and its scale),
    gives it the point's look angles with a far distance of 300 and the area under the point,
    marks the previous camera's view, clears the zoom, and finds the course area around the
    followed car (1000 either side of it) that the point looks onto. */
-void CCamBurial::f_07f5e0(int *arg)
+void CCamBurial::Start(int *arg)
 {
     BView *v = View();
     v->m668 = 1;
@@ -282,7 +282,7 @@ void CCamBurial::f_07f5e0(int *arg)
     areas->f_0e2f9c((int)m248, out, &m248, cur->pos.x, cur->pos.z);
 }
 
-/* @implements 0x0f29e0 us _ZN7CamCtrl10CCamBurial8f_07f5e8Ev
+/* @implements 0x0f29e0 us _ZN7CamCtrl10CCamBurial11ApplyToViewEv
    WHAT IT DOES: Steps the camera: finds the car nearest the point's camera; when it is
    nearer than the zoom distance, the zoom target grows as it comes closer (full inside the
    full zoom distance), scaled by the car's speed above a threshold, and the zoom keeps the
@@ -290,7 +290,7 @@ void CCamBurial::f_07f5e0(int *arg)
    turned by the point's angles plus the sway (stronger with more zoom), with the point's
    lens halved twice and its scale; the zoom then decays, and the car's setting, the lens
    span and the eye are copied to the view. */
-void CCamBurial::f_07f5e8()
+void CCamBurial::ApplyToView()
 {
     Vec4 p, d;
     BPoint *e = cur;
@@ -357,9 +357,9 @@ void CCamBurial::f_07f5e8()
     w->m708 = w->m480 + w->m480;
 }
 
-/* @implements 0x0f2de0 us _ZN7CamCtrl10CCamBurial8f_07f5f8Ev
+/* @implements 0x0f2de0 us _ZN7CamCtrl10CCamBurial4StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
-void CCamBurial::f_07f5f8()
+void CCamBurial::Stop()
 {
 }
 
@@ -396,6 +396,6 @@ namespace CamCtrl {
    base vtable. */
 /* @implements 0x0f2f2c us _ZN7CamCtrl10CCamBurialD0Ev
    WHAT IT DOES: Deleting destructor: restores the base vtable and frees the object. */
-/* @implements 0x0f2f54 us _ZN7CamCtrl10CCamBurial8f_07f5f0Ev
+/* @implements 0x0f2f54 us _ZN7CamCtrl10CCamBurial4StepEv
    WHAT IT DOES: Shows the camera: nothing to do (inline, emitted with the vtable). */
 }
