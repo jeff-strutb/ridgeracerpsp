@@ -158,3 +158,12 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
     interrupt-safe atomic add by hand (`sceKernelCpuSuspendIntr`, re-read the volatile,
     `sceKernelCpuResumeIntr`); a `throw()` caller gets an unexpected-exception pad (locale::facet,
     0x1376f8).
+48. **sched1 issues first the store that is the last use of its register** (REG_DEAD); the other
+    tied stores follow in source order. To put a store first, make its statement the last user
+    of that register in the source (0x0740ec; tail stores of 0x0759f0, 0x076778; the stores
+    before the call in 0x0760fc; w22).
+49. **Two stores through the same pointer type are kept 2 cycles apart by sched1**, so loop
+    setup fills the gap and the second store lands late; typing the first as a store of a
+    different pointer type, and the link as a member of a typed sub-object, removes the
+    dependence and stops CSE folding `sub+28` into `self+32` (0x076328, 0x0759f0, 0x0760fc,
+    0x076778; w22).
