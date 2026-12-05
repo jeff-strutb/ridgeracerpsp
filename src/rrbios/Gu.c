@@ -23,8 +23,7 @@ struct GuList *D_282888;
 extern int D_28288c;
 int D_282890;
 int D_282894;
-int D_282898;
-int D_28289c;
+
 int D_282940;
 int D_282838;
 
@@ -38,6 +37,8 @@ void f_115aac(void);
 void f_118200(int a, int b);
 void f_12937c(int a, int b);
 extern int D_282878[4];
+extern int D_282898;
+extern unsigned int D_28289c;
 extern int D_282870;
 extern int D_282874;
 extern int D_28bcc0;
@@ -55,6 +56,15 @@ struct GuContext {
     int m88;
 };
 extern struct GuContext D_282724[3];
+
+/* One 76 byte record of the table at D_28b7d4. */
+struct GuRec76 {
+    int m0[7];
+    unsigned int m28;
+    int m32[11];
+};
+extern struct GuRec76 D_28b7d4[8];
+extern int D_282844[2];
 extern int D_1d7e08;
 
 /* @implements 0x1158d8 us f_1158d8
@@ -118,6 +128,35 @@ void f_1159b4(int cmd, int arg)
     sceGeListUpdateStallAddr(D_282838, D_282888->current);
 }
 
+/* @implements 0x115a28 us f_115a28
+   WHAT IT DOES: Sets the scissor rectangle (sceGuScissor): commands 21 and 22 take the corners packed as y<<10|x.
+   HOW: the second corner is x+w-1, y+h-1.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_115a28(int x, int y, int w, int h)
+{
+    int x2 = x + w - 1;
+    int y2 = y + h - 1;
+    f_115984(21, (y << 10) | x);
+    f_115984(22, (y2 << 10) | x2);
+}
+
+/* @implements 0x115a84 us f_115a84
+   WHAT IT DOES: Returns the number of the highest set bit among bits 9 down to 1 (1 if none).
+   HOW: counts i down from 9 until bit i of a is set.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_115a84(int a)
+{
+    int i = 9;
+    do {
+        if ((a >> i) & 1)
+            break;
+        i--;
+    } while (i > 0);
+    return i;
+}
+
 /* @implements 0x115db4 us f_115db4
    WHAT IT DOES: Forwards a command and a float argument to f_115a08 unchanged.
    HOW: one call.
@@ -149,6 +188,16 @@ void f_115f60(void)
     sceGeUnsetCallback(D_282874);
 }
 
+/* @implements 0x116404 us f_116404
+   WHAT IT DOES: Sets the GU call mode.
+   HOW: stores v in D_282898.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_116404(int v)
+{
+    D_282898 = v;
+}
+
 /* @implements 0x11648c us f_11648c
    WHAT IT DOES: Breaks the GE list in execution (sceGuBreak): mode, and the library's 16 byte break buffer.
    HOW: one call.
@@ -167,6 +216,39 @@ void f_11648c(int mode)
 void f_1164ac(void)
 {
     sceGeContinue();
+}
+
+/* @implements 0x1165c4 us f_1165c4
+   WHAT IT DOES: Returns how many bytes of the display list have been written.
+   HOW: current minus start.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_1165c4(void)
+{
+    return (int)D_282888->current - (int)D_282888->start;
+}
+
+/* @implements 0x116a44 us f_116a44
+   WHAT IT DOES: Returns whether one of the 22 GU state bits is set.
+   HOW: shift the state mask by the state number and take bit 0.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_116a44(int state)
+{
+    int r = 0;
+    if (state < 22)
+        r = (D_28289c >> state) & 1;
+    return r;
+}
+
+/* @implements 0x116a68 us f_116a68
+   WHAT IT DOES: Returns the mask of GU state bits.
+   HOW: reads D_28289c.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_116a68(void)
+{
+    return D_28289c;
 }
 
 /* @implements 0x116a74 us f_116a74
@@ -212,6 +294,19 @@ void f_1178f8(int v)
     D_282724[D_28288c].m84 = v;
 }
 
+/* @implements 0x1180c8 us f_1180c8
+   WHAT IT DOES: Sets the drawing offset (sceGuOffset): commands 76 and 77 take 12.4 fixed point.
+   HOW: x and y shifted left by 4.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_1180c8(int x, int y)
+{
+    int ox = x << 4;
+    int oy = y << 4;
+    f_115984(76, ox);
+    f_115984(77, oy);
+}
+
 /* @implements 0x118104 us f_118104
    WHAT IT DOES: Sends GE command 54 with two bytes packed into its argument.
    HOW: a in bits 0-7, b in bits 8-15.
@@ -252,6 +347,17 @@ void f_118380(float arg)
     f_115a08(91, arg);
 }
 
+/* @draft 0x11839c us f_11839c
+   NOTE: retail is a branch (bnez, li a0,155 duplicated in the delay slot and fall-through, 52 bytes); ours folds the test into sltiu (36 bytes). Source shape not found.
+   WHAT IT DOES: Sends GE command 155 with 0 when a is set, else 1.
+   HOW: conditional argument.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_11839c(int a)
+{
+    f_115984(155, a ? 0 : 1);
+}
+
 /* @implements 0x1183d0 us f_1183d0
    WHAT IT DOES: Sends GE command 56 with an integer argument.
    HOW: one call.
@@ -260,6 +366,20 @@ void f_118380(float arg)
 void f_1183d0(int a)
 {
     f_115984(56, a);
+}
+
+/* @draft 0x1183f0 us f_1183f0
+   NOTE: 2 words: retail has move a1,zero before the beq and li a0,80 in its delay slot; ours the other way round.
+   WHAT IT DOES: Sends GE command 80 with 1 when a is 1, else 0.
+   HOW: conditional argument.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_1183f0(int a)
+{
+    int v = 0;
+    if (a == 1)
+        v = 1;
+    f_115984(80, v);
 }
 
 /* @implements 0x1184d8 us f_1184d8
@@ -312,6 +432,28 @@ void f_118928(void)
     f_115984(204, 0);
 }
 
+/* @implements 0x118a20 us f_118a20
+   WHAT IT DOES: Sends GE commands 72 and 73 with two float arguments.
+   HOW: two calls.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118a20(float a, float b)
+{
+    f_115a08(72, a);
+    f_115a08(73, b);
+}
+
+/* @implements 0x118a54 us f_118a54
+   WHAT IT DOES: Sends GE commands 74 and 75 with two float arguments.
+   HOW: two calls.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118a54(float a, float b)
+{
+    f_115a08(74, a);
+    f_115a08(75, b);
+}
+
 /* @implements 0x118a88 us f_118a88
    WHAT IT DOES: Sends GE command 203 with the float 0.
    HOW: one call.
@@ -332,6 +474,26 @@ void f_118aa8(float arg)
     f_115a08(208, arg);
 }
 
+/* @implements 0x118ac4 us f_118ac4
+   WHAT IT DOES: Sends GE command 197 with four fields packed into its argument.
+   HOW: a at bit 0, b at bit 2, c at bit 8, d at bit 16.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118ac4(int a, int b, int c, int d)
+{
+    f_115984(197, (d << 16) | (c << 8) | (b << 2) | a);
+}
+
+/* @implements 0x118c48 us f_118c48
+   WHAT IT DOES: Sends GE command 219 with three bytes packed into its argument.
+   HOW: b and c masked to a byte, a in bits 0-7.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118c48(int a, int b, int c)
+{
+    f_115984(219, ((c & 0xff) << 16) | ((b & 0xff) << 8) | a);
+}
+
 /* @implements 0x118c80 us f_118c80
    WHAT IT DOES: Sends GE command 222 with an integer argument.
    HOW: one call.
@@ -350,6 +512,16 @@ void f_118c80(int a)
 void f_118ca0(int a)
 {
     f_115984(231, a);
+}
+
+/* @implements 0x118da4 us f_118da4
+   WHAT IT DOES: Sends GE command 220 with three bytes packed into its argument.
+   HOW: as f_118c48.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118da4(int a, int b, int c)
+{
+    f_115984(220, ((c & 0xff) << 16) | ((b & 0xff) << 8) | a);
 }
 
 /* @implements 0x118ddc us f_118ddc
@@ -390,6 +562,39 @@ void f_118f70(int n, float arg)
 void f_1190d8(void)
 {
     f_115aac();
+}
+
+/* @draft 0x1190f4 us f_1190f4
+   NOTE: retail reads/writes entry 0 through %lo off the lui and entry 1 through an addiu-formed base +4; ours forms the base for both (64 bytes, retail 60). Source shape not found.
+   WHAT IT DOES: Replaces one of two saved values by index (1 or 4) and returns the old one (0 for any other index).
+   HOW: D_282844 holds the two values.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_1190f4(int which, int v)
+{
+    int old = 0;
+    if (which == 1) {
+        old = D_282844[0];
+        D_282844[0] = v;
+    } else if (which == 4) {
+        old = D_282844[1];
+        D_282844[1] = v;
+    }
+    return old;
+}
+
+/* @draft 0x11954c us f_11954c
+   NOTE: register allocation only: retail puts the table base in a2 and the 0x8044 hi in v0; ours reuses v0 for the base.
+   WHAT IT DOES: Reads field +28 of entry i of a table of eight 76 byte records, or the error code 0x80440005 when i is out of range.
+   HOW: bounds check then index.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+unsigned int f_11954c(unsigned int i)
+{
+    unsigned int v = 0x80440005;
+    if (i < 8)
+        v = D_28b7d4[i].m28;
+    return v;
 }
 
 /* @draft 0x11b4ec us f_11b4ec

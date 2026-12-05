@@ -1,15 +1,7 @@
 /* The newlib C library entry points in the unknown gap (retail 0x125c4c to 0x126f1c): the
    non-reentrant wrappers that pass the global reent (_impure_ptr) to the _r functions. */
 
-struct _Bigint {
-    struct _Bigint *_next;
-    int _k;
-};
-
-struct _reent {
-    char m0[76];
-    struct _Bigint **_freelist;
-};
+struct _reent;
 
 extern struct _reent *_impure_ptr;
 
@@ -66,17 +58,4 @@ void free(void *p)
 int puts(const char *s)
 {
     return _puts_r(_impure_ptr, s);
-}
-
-/* @implements 0x12e4b8 us _Bfree
-   WHAT IT DOES: Returns a big integer (the printf/strtod arithmetic type) to its size class free list.
-   HOW: pushes it on r->_freelist[k] when non-null.
-   WAITS: no
-   entry: see the signature; exit: see the signature */
-void _Bfree(struct _reent *r, struct _Bigint *v)
-{
-    if (v) {
-        v->_next = r->_freelist[v->_k];
-        r->_freelist[v->_k] = v;
-    }
 }
