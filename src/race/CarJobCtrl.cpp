@@ -84,6 +84,8 @@ struct CCar {
         m5776 = a;
         m5780 = b;
     }
+    /* Gives the car its input record. */
+    void SetPad(Pad *p) { m10116 = p; }
     char m4[72];
     int active;
     int type;
@@ -896,9 +898,10 @@ extern CCar *g_playerCar;
    HOW: as BuildTimeAttackCars, with a loop over the computer cars.
    Remaining difference (33 of 450 words): the order of the rx grid read's address set up
    (retail forms g_courseDataBase's high half in s2 before `move a2,v1`), which register the
-   loop's spilled Rand constants come back into (a1 in retail, a2 here), the raceMode load
+   loop's spilled Rand constants come back into (a1 in retail, a2 here) and the raceMode load
    before the m10088 store at +0x460 (retail does not order them, which an int store to the
-   car would), and the operand order of one addu at +0x55c. Causes not yet named.
+   car would). Causes not yet named. (The input record goes through an inline setter: its
+   `this` is a value, so the store's address adds base first, as retail.)
    WAITS: no
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
@@ -959,7 +962,7 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
     for (int i = 0; i < otherCarCount; i++) {
         f_0c0b3c(&otherCars[i], otherCars[i].m3028);
         f_0ba4a4(&otherCars[i]);
-        otherCars[i].m10116 = line;
+        otherCars[i].SetPad(line);
         {
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&otherCars[i], r.rec);
@@ -1157,7 +1160,7 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
     for (int i = 0; i < otherCarCount; i++) {
         f_0c0b3c(&otherCars[i], otherCars[i].m3028);
         f_0ba4a4(&otherCars[i]);
-        otherCars[i].m10116 = line;
+        otherCars[i].SetPad(line);
         {
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&otherCars[i], r.rec);
