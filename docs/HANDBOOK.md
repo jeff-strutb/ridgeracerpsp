@@ -192,3 +192,8 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
 56. **A pointer-to-member call with a null test indexes the table twice**: `if (T[op])
     (this->*T[op])();`; a local copy of the pointer-to-member spills it and gives a 32-byte frame
     (0x160a88; in 0x160d64 the stack copy is retail's, w30).
+57. **Write the remainder before the quotient**: `r = n % 10; q = n / 10;` lets the % expansion's
+    quotient pseudo be copied for q and its register reused for r (`move t0,a3; subu a3,a0,v0`)
+    (0x0e82c4, 0x0e8344, w27).
+58. **A member holding two empty loops is not inlined**; split into two inline members (Release and
+    Init) and it is; class templates are instantiated too late to inline (SwgIndex, 0x15adc0, w27).
