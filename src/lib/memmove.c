@@ -1,4 +1,6 @@
 /* PSP libc memmove: do_copy (forward) and do_rcopy (backward), word copies with a byte assembling path for mismatched alignment. */
+/* @cflags: -falign-loops=64 */
+/* Why: retail memmove.o has .text aligned 64 with nop padding before its word and byte loops; memcpy.o has none. */
 #include <string.h>
 
 /* The unaligned path builds a word from four byte loads and stores it as four byte stores. */
@@ -18,169 +20,164 @@
                      : "+r"(tmp) \
                      : "r"(p))
 
-static inline __attribute__((always_inline)) char *do_rcopy(char *dst0, const char *src0, int len0)
+static inline __attribute__((always_inline)) char *do_rcopy(char *dst0, const char *src0, size_t len0)
 {
-    char *dst = dst0 + len0;
-    const char *src = src0 + len0;
-    char *res = dst;
-    unsigned int *wdst;
-    const unsigned int *wsrc;
-    int len = len0;
+    char *dst;
+    const char *src;
+    const long *wsrc;
+    long *wdst;
+    int len;
     int lc;
-    int ofs;
-    unsigned int tmp;
 
-    if (len >= 8) {
-        if (!(((unsigned long)src ^ (unsigned long)dst) & 3)) {
-            ofs = (unsigned long)src & 3;
-            if (ofs) {
-                switch (ofs) {
-                case 3:
-                    *--dst = *--src;
-                case 2:
-                    *--dst = *--src;
-                case 1:
-                    *--dst = *--src;
-                }
-                len -= ofs;
+    dst0 += len0;
+    src0 += len0;
+    dst = dst0;
+    src = src0;
+    len = len0;
+    if (len0 < 8)
+        goto copy_with_byte;
+    if (!(((unsigned long)src ^ (unsigned long)dst) & 3)) {
+        int ofs = (unsigned long)src & 3;
+        if (ofs) {
+            switch (ofs) {
+            case 3:
+                *--dst = *--src;
+            case 2:
+                *--dst = *--src;
+            case 1:
+                *--dst = *--src;
             }
-            lc = (unsigned int)len >> 4;
-            wdst = (unsigned int *)dst;
-            wsrc = (const unsigned int *)src;
-            len = (unsigned int)len & 15;
-            if (lc) {
-                do {
-                    unsigned int tmp0, tmp1, tmp2, tmp3;
-                    wsrc -= 4;
-                    tmp0 = wsrc[0];
-                    tmp1 = wsrc[1];
-                    tmp2 = wsrc[2];
-                    tmp3 = wsrc[3];
-                    wdst -= 4;
-                    lc--;
-                    wdst[0] = tmp0;
-                    wdst[1] = tmp1;
-                    wdst[2] = tmp2;
-                    wdst[3] = tmp3;
-                } while (lc);
-            }
-            lc = (unsigned int)len >> 2;
-            len = (unsigned int)len & 3;
-            if (lc) {
-                do {
-                    wsrc--;
-                    tmp = *wsrc;
-                    wdst--;
-                    lc--;
-                    *wdst = tmp;
-                } while (lc);
-            }
-            dst = (char *)wdst;
-            src = (const char *)wsrc;
-        } else {
-            lc = len / 4;
-            len -= lc * 4;
-            if (lc) {
-                do {
-                    src -= 4;
-                    dst -= 4;
-                    LOAD_WORD_FROM_BYTES(tmp, src);
-                    STORE_WORD_AS_BYTES(tmp, dst);
-                } while (--lc);
-            }
+            len -= ofs;
+        }
+        lc = (unsigned int)len >> 4;
+        len &= 15;
+        wdst = (long *)dst;
+        wsrc = (const long *)src;
+        if (lc) {
+            do {
+                long tmp0, tmp1, tmp2, tmp3;
+                wsrc -= 4;
+                wdst -= 4;
+                tmp0 = wsrc[0];
+                tmp1 = wsrc[1];
+                tmp2 = wsrc[2];
+                tmp3 = wsrc[3];
+                wdst[0] = tmp0;
+                wdst[1] = tmp1;
+                wdst[2] = tmp2;
+                wdst[3] = tmp3;
+            } while (--lc);
+        }
+        lc = (unsigned int)len >> 2;
+        len &= 3;
+        if (lc) {
+            do {
+                *--wdst = *--wsrc;
+            } while (--lc);
+        }
+    } else {
+        unsigned int tmp;
+        wsrc = (const long *)src;
+        lc = len / 4;
+        len -= lc * 4;
+        wdst = (long *)dst;
+        while (lc) {
+            wsrc--;
+            LOAD_WORD_FROM_BYTES(tmp, wsrc);
+            wdst--;
+            lc--;
+            STORE_WORD_AS_BYTES(tmp, wdst);
         }
     }
+    dst = (char *)wdst;
+    src = (const char *)wsrc;
+copy_with_byte:
     while (len > 0) {
         *--dst = *--src;
         len--;
     }
-    return res;
+    return dst0;
 }
 
-static inline __attribute__((always_inline)) char *do_copy(char *dst0, const char *src0, int len0)
+static inline __attribute__((always_inline)) char *do_copy(char *dst0, const char *src0, size_t len0)
 {
     char *dst = dst0;
     const char *src = src0;
-    char *res = dst0;
-    unsigned int *wdst;
-    const unsigned int *wsrc;
+    const long *wsrc;
+    long *wdst;
     int len = len0;
     int lc;
-    int ofs;
-    unsigned int tmp;
 
-    if (len >= 8) {
-        if (!(((unsigned long)src ^ (unsigned long)dst) & 3)) {
-            ofs = (unsigned long)src & 3;
-            if (ofs) {
-                ofs = 4 - ofs;
-                switch (ofs) {
-                case 3:
-                    *dst++ = *src++;
-                case 2:
-                    *dst++ = *src++;
-                case 1:
-                    *dst++ = *src++;
-                }
-                len -= ofs;
+    if (len0 < 8)
+        goto copy_with_byte;
+    if (!(((unsigned long)src ^ (unsigned long)dst) & 3)) {
+        int ofs = (unsigned long)src & 3;
+        if (ofs) {
+            ofs = 4 - ofs;
+            switch (ofs) {
+            case 3:
+                *dst++ = *src++;
+            case 2:
+                *dst++ = *src++;
+            case 1:
+                *dst++ = *src++;
             }
-            lc = (unsigned int)len >> 4;
-            wdst = (unsigned int *)dst;
-            wsrc = (const unsigned int *)src;
-            len = (unsigned int)len & 15;
-            if (lc) {
-                do {
-                    unsigned int tmp0, tmp1, tmp2, tmp3;
-                    tmp0 = wsrc[0];
-                    tmp1 = wsrc[1];
-                    tmp2 = wsrc[2];
-                    tmp3 = wsrc[3];
-                    lc--;
-                    wdst[0] = tmp0;
-                    wsrc += 4;
-                    wdst[1] = tmp1;
-                    wdst[2] = tmp2;
-                    wdst[3] = tmp3;
-                    wdst += 4;
-                } while (lc);
-            }
-            lc = (unsigned int)len >> 2;
-            len = (unsigned int)len & 3;
-            if (lc) {
-                do {
-                    tmp = *wsrc;
-                    lc--;
-                    wsrc++;
-                    *wdst = tmp;
-                    wdst++;
-                } while (lc);
-            }
-            dst = (char *)wdst;
-            src = (const char *)wsrc;
-        } else {
-            lc = len / 4;
-            len -= lc * 4;
-            if (lc) {
-                do {
-                    LOAD_WORD_FROM_BYTES(tmp, src);
-                    src += 4;
-                    STORE_WORD_AS_BYTES(tmp, dst);
-                    dst += 4;
-                } while (--lc);
-            }
+            len -= ofs;
+        }
+        lc = (unsigned int)len >> 4;
+        len &= 15;
+        wdst = (long *)dst;
+        wsrc = (const long *)src;
+        if (lc) {
+            do {
+                long tmp0, tmp1, tmp2, tmp3;
+                tmp0 = wsrc[0];
+                tmp1 = wsrc[1];
+                tmp2 = wsrc[2];
+                tmp3 = wsrc[3];
+                wdst[0] = tmp0;
+                wdst[1] = tmp1;
+                wdst[2] = tmp2;
+                wdst[3] = tmp3;
+                wsrc += 4;
+                wdst += 4;
+            } while (--lc);
+        }
+        lc = (unsigned int)len >> 2;
+        len &= 3;
+        if (lc) {
+            do {
+                *wdst++ = *wsrc++;
+            } while (--lc);
+        }
+    } else {
+        unsigned int tmp;
+        wsrc = (const long *)src;
+        lc = len / 4;
+        len -= lc * 4;
+        wdst = (long *)dst;
+        while (lc) {
+            LOAD_WORD_FROM_BYTES(tmp, wsrc);
+            lc--;
+            wsrc++;
+            STORE_WORD_AS_BYTES(tmp, wdst);
+            wdst++;
         }
     }
+    dst = (char *)wdst;
+    src = (const char *)wsrc;
+copy_with_byte:
     while (len > 0) {
         *dst++ = *src++;
         len--;
     }
-    return res;
+    return dst0;
 }
 
 /* @draft 0x126800 us memmove
    WHAT IT DOES: Copies length bytes from src to dst, correct for overlapping blocks.
    HOW: a destructive overlap (src below dst, ranges crossing) is copied backwards, else forwards; 8 or more bytes with matching alignment move four words per step after aligning with bytes, mismatched alignment assembles words from bytes.
-   NOTE: 876 bytes against 992, 233 of 248 words differ. The structure is retail's (backward and forward copies inlined, switch on the 1-3 alignment bytes, 16 and 4 byte word loops, asm assembling loop), but retail keeps wsrc/wdst in registers separate from src/dst, aligns the forward word loops and both byte loops to 32 bytes with nops (probably a loop alignment option, not tried), and returns dst + len after a backward copy; the register choices are not reproduced. The do_copy/do_rcopy bodies are always_inline because the 3.3 inliner refuses them.
+   NOTE: size is exact (992), 125 of 248 words differ, all from one allocation choice: retail keeps wsrc in a2 and wdst in a3 in every word loop, here wdst gets a2 and wsrc a3 (cause not found; declaration order does not change it). The source follows the library's line table (libc.a memmove.o with -g): do_rcopy/do_copy with `goto copy_with_byte`, wdst/wsrc as long pointers, len0 unsigned for the `< 8` test, rcopy returns dst0 + len0. The do_copy/do_rcopy bodies are always_inline because the 3.3 inliner refuses them.
    WAITS: no
    entry: dst, src, len; exit: the destination (the end of it after a backward copy) */
 void *memmove(void *dst, const void *src, size_t len)
