@@ -682,7 +682,7 @@ int CMoviePlayer::Start(const char *name)
    stops the hoist (v0 comes back) but leaves a trailing j/li block and loses the reload. */
 int CMoviePlayer::Ready()
 {
-    if (*D_242b84->filled != *D_242b84->count)
+    if (*D_242b84->count != *D_242b84->filled)
         return -1;
     if (*D_242b8c->state == 1)
         goto start;
