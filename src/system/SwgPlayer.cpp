@@ -22,7 +22,7 @@ namespace swgA {
 extern "C" {
 
 extern int D_241000;
-extern char D_1a3998[];
+extern char AnCSwgSubVtable[];
 
 void f_04d8a4(void);
 void f_118738(int, int);
@@ -206,33 +206,33 @@ int f_04a530(char *s, void *a1) {
 }
 
 /* @implements 0x04a560 us f_04a560
-   WHAT IT DOES: stores the vtable address D_1a3998 into the first word of the object. */
+   WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
 void f_04a560(void **self) {
-    *self = D_1a3998;
+    *self = AnCSwgSubVtable;
 }
 
 /* @implements 0x04a570 us f_04a570
-   WHAT IT DOES: stores the vtable address D_1a3998 into the first word of the object. */
+   WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
 void f_04a570(void **self) {
-    *self = D_1a3998;
+    *self = AnCSwgSubVtable;
 }
 
 /* @implements 0x04a580 us f_04a580
-   WHAT IT DOES: stores the vtable address D_1a3998 into the first word of the object. */
+   WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
 void f_04a580(void **self) {
-    *self = D_1a3998;
+    *self = AnCSwgSubVtable;
 }
 
 /* @implements 0x04a590 us f_04a590
-   WHAT IT DOES: stores the vtable address D_1a3998 into the first word of the object. */
+   WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
 void f_04a590(void **self) {
-    *self = D_1a3998;
+    *self = AnCSwgSubVtable;
 }
 
 /* @implements 0x04a5a0 us f_04a5a0
-   WHAT IT DOES: deleting destructor: stores the vtable address D_1a3998 into the object and calls operator delete on it. */
+   WHAT IT DOES: deleting destructor: stores the vtable address AnCSwgSubVtable into the object and calls operator delete on it. */
 void f_04a5a0(void **self) {
-    *self = D_1a3998;
+    *self = AnCSwgSubVtable;
     _ZdlPv(self);
 }
 
@@ -551,12 +551,12 @@ struct GuardE { ~GuardE() {} };
 
 extern "C" {
 
-extern char D_1a3ad0[];
-extern char D_1a3ab0[];
-extern char D_1a47f0[];
-extern char D_1a47c0[];
-extern char D_1a4828[];
-extern char D_1a3810[];
+extern char SwgMemoryBaseVtable[];
+extern char SwgVariableBaseVtable[];
+extern char SwgRendererVtable[];
+extern char SwgSoundControllerVtable[];
+extern char SwgCallbackVtable[];
+extern char AnCASContextVtable[];
 
 void GuEnable(int);
 void EndCallList(void);
@@ -582,8 +582,8 @@ void sceKernelCpuResumeIntr(int);
 extern int D_291424;
 extern char D_291400[];
 extern char D_24100c[];
-extern char D_1a3760[];
-extern char D_1a4480[];
+extern char ASSObjectVtable[];
+extern char ASNullVtable[];
 
 /* @implements 0x04d19c us f_04d19c
    WHAT IT DOES: when the index a1 is not below the count at +32, sets the byte at +164 of the
@@ -615,17 +615,17 @@ void f_04d728(void) {
 }
 
 /* @implements 0x04d748 us f_04d748
-   WHAT IT DOES: stores the vtable address D_1a3ad0 into the object (constructor body with no
+   WHAT IT DOES: stores the vtable address SwgMemoryBaseVtable into the object (constructor body with no
    base or members). */
 void f_04d748(void *self) {
-    *(void **)self = D_1a3ad0;
+    *(void **)self = SwgMemoryBaseVtable;
 }
 
 /* @implements 0x04d758 us f_04d758
-   WHAT IT DOES: stores the vtable address D_1a3ad0 into the object, then frees the object
+   WHAT IT DOES: stores the vtable address SwgMemoryBaseVtable into the object, then frees the object
    with operator delete (deleting destructor). */
 void f_04d758(void *self) {
-    *(void **)self = D_1a3ad0;
+    *(void **)self = SwgMemoryBaseVtable;
     _ZdlPv(self);
 }
 
@@ -648,16 +648,16 @@ void f_04d790(void *self, int v) {
 }
 
 /* @implements 0x04d798 us f_04d798
-   WHAT IT DOES: stores the vtable address D_1a3ab0 into the object. */
+   WHAT IT DOES: stores the vtable address SwgVariableBaseVtable into the object. */
 void f_04d798(void *self) {
-    *(void **)self = D_1a3ab0;
+    *(void **)self = SwgVariableBaseVtable;
 }
 
 /* @implements 0x04d7a8 us f_04d7a8
-   WHAT IT DOES: stores the vtable address D_1a3ab0 into the object, then frees the object
+   WHAT IT DOES: stores the vtable address SwgVariableBaseVtable into the object, then frees the object
    with operator delete (deleting destructor). */
 void f_04d7a8(void *self) {
-    *(void **)self = D_1a3ab0;
+    *(void **)self = SwgVariableBaseVtable;
     _ZdlPv(self);
 }
 
@@ -728,16 +728,16 @@ void f_04d824(void *self) {
 }
 
 /* @implements 0x04db8c us f_04db8c
-   WHAT IT DOES: stores the vtable address D_1a47f0 into the object. */
+   WHAT IT DOES: stores the vtable address SwgRendererVtable into the object. */
 void f_04db8c(void *self) {
-    *(void **)self = D_1a47f0;
+    *(void **)self = SwgRendererVtable;
 }
 
 /* @implements 0x04db9c us f_04db9c
-   WHAT IT DOES: stores the vtable address D_1a47f0 into the object, then frees it with
+   WHAT IT DOES: stores the vtable address SwgRendererVtable into the object, then frees it with
    operator delete (deleting destructor). */
 void f_04db9c(void *self) {
-    *(void **)self = D_1a47f0;
+    *(void **)self = SwgRendererVtable;
     _ZdlPv(self);
 }
 
@@ -772,16 +772,16 @@ void f_04dbe4(void *self) {
 }
 
 /* @implements 0x04dbec us f_04dbec
-   WHAT IT DOES: stores the vtable address D_1a47f0 into the object. */
+   WHAT IT DOES: stores the vtable address SwgRendererVtable into the object. */
 void f_04dbec(void *self) {
-    *(void **)self = D_1a47f0;
+    *(void **)self = SwgRendererVtable;
 }
 
 /* @implements 0x04dbfc us f_04dbfc
-   WHAT IT DOES: stores the vtable address D_1a47f0 into the object, then frees it with
+   WHAT IT DOES: stores the vtable address SwgRendererVtable into the object, then frees it with
    operator delete (deleting destructor). */
 void f_04dbfc(void *self) {
-    *(void **)self = D_1a47f0;
+    *(void **)self = SwgRendererVtable;
     _ZdlPv(self);
 }
 
@@ -834,17 +834,17 @@ void f_04dc5c(void *self) {
 }
 
 /* @implements 0x04dc64 us f_04dc64
-   WHAT IT DOES: stores the vtable address D_1a47c0 into the object, then frees it with
+   WHAT IT DOES: stores the vtable address SwgSoundControllerVtable into the object, then frees it with
    operator delete (deleting destructor). */
 void f_04dc64(void *self) {
-    *(void **)self = D_1a47c0;
+    *(void **)self = SwgSoundControllerVtable;
     _ZdlPv(self);
 }
 
 /* @implements 0x04dc8c us f_04dc8c
-   WHAT IT DOES: stores the vtable address D_1a47c0 into the object. */
+   WHAT IT DOES: stores the vtable address SwgSoundControllerVtable into the object. */
 void f_04dc8c(void *self) {
-    *(void **)self = D_1a47c0;
+    *(void **)self = SwgSoundControllerVtable;
 }
 
 /* @implements 0x04dc9c us f_04dc9c
@@ -874,16 +874,16 @@ void f_04dcb4(void *self) {
 }
 
 /* @implements 0x04dcbc us f_04dcbc
-   WHAT IT DOES: stores the vtable address D_1a4828 into the object. */
+   WHAT IT DOES: stores the vtable address SwgCallbackVtable into the object. */
 void f_04dcbc(void *self) {
-    *(void **)self = D_1a4828;
+    *(void **)self = SwgCallbackVtable;
 }
 
 /* @implements 0x04dccc us f_04dccc
-   WHAT IT DOES: stores the vtable address D_1a4828 into the object, then frees it with
+   WHAT IT DOES: stores the vtable address SwgCallbackVtable into the object, then frees it with
    operator delete (deleting destructor). */
 void f_04dccc(void *self) {
-    *(void **)self = D_1a4828;
+    *(void **)self = SwgCallbackVtable;
     _ZdlPv(self);
 }
 
@@ -981,11 +981,11 @@ void f_04e694(void *self) {
 }
 
 /* @implements 0x04e8c0 us f_04e8c0
-   WHAT IT DOES: stores the vtable address D_1a3ab0 into the object.
+   WHAT IT DOES: stores the vtable address SwgVariableBaseVtable into the object.
    */
 void f_04e8c0(void *self) {
     GuardE g;
-    *(void **)self = D_1a3ab0;
+    *(void **)self = SwgVariableBaseVtable;
 }
 
 /* @implements 0x04ebf4 us f_04ebf4
@@ -1002,12 +1002,12 @@ char *f_04ebf4(void *a0, char *a1) {
 }
 
 /* @implements 0x04eec0 us f_04eec0
-   WHAT IT DOES: stores the vtable address D_1a3810 into the object, then calls the base
+   WHAT IT DOES: stores the vtable address AnCASContextVtable into the object, then calls the base
    destructor f_05d6dc (declared throw() so the guard needs no landing pad). */
 extern "C" void f_05d6dc_nt(void *) throw() __asm__("f_05d6dc");
 void f_04eec0(void *self) {
     GuardE g;
-    *(void **)self = D_1a3810;
+    *(void **)self = AnCASContextVtable;
     f_05d6dc_nt(self);
 }
 
@@ -1252,7 +1252,7 @@ void f_04e6d0(char *s) {
 }
 
 /* @implements 0x04e8d8 us f_04e8d8
-   WHAT IT DOES: sets the vtable address D_1a3760 into the object, runs f_04e6d0 on the sub-object at
+   WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs f_04e6d0 on the sub-object at
    +8 and then the base destructor f_04e8c0 on the object. */
 struct Base8c0 {
     int vt, x;
@@ -1263,7 +1263,7 @@ struct Mem6d0 {
 };
 struct Der8d8 : Base8c0 {
     Mem6d0 m;
-    ~Der8d8() { *(void **)this = D_1a3760; }
+    ~Der8d8() { *(void **)this = ASSObjectVtable; }
 };
 void f_04e8d8(char *a0) {
     GuardE g;
@@ -1287,7 +1287,7 @@ void f_04e930(void *s2, char *s1) {
 }
 
 /* @implements 0x04e990 us f_04e990
-   WHAT IT DOES: sets the vtable address D_1a3760 into the object, runs f_04e6d0 on the sub-object at +8
+   WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs f_04e6d0 on the sub-object at +8
    and then the base destructor f_04e8c0 on the object. */
 void f_04e990(char *a0) {
     GuardE g;
@@ -1295,7 +1295,7 @@ void f_04e990(char *a0) {
 }
 
 /* @implements 0x04e9e8 us f_04e9e8
-   WHAT IT DOES: sets the vtable address D_1a3760, runs f_04e6d0 on the sub-object at +8, the base
+   WHAT IT DOES: sets the vtable address ASSObjectVtable, runs f_04e6d0 on the sub-object at +8, the base
    destructor f_04e8c0 on the object and then frees the object at -4 with SwgHeapFree.
    The free call may throw and only an empty-dtor local is live around it: its landing pad is
    the _Unwind_Resume call itself (retail's LSDA), which leaves that call's delay slot a nop. */
@@ -1335,13 +1335,13 @@ void f_04ea4c(char *a0) {
 }
 
 /* @implements 0x04ec30 us f_04ec30
-   WHAT IT DOES: sets the vtable address D_1a3810 into the object, calls f_05d6dc on the object, then
+   WHAT IT DOES: sets the vtable address AnCASContextVtable into the object, calls f_05d6dc on the object, then
    frees the object at -4 with SwgHeapFree.
    The free may throw with only an empty-dtor local live; its landing pad is the _Unwind_Resume
    call (retail's LSDA). */
 extern "C" void f_04e4b4_nt(void *) throw() __asm__("SwgHeapFree");
 void f_04ec30(char *a0) {
-    *(void **)a0 = D_1a3810;
+    *(void **)a0 = AnCASContextVtable;
     f_05d6dc(a0);
     { GuardE g; SwgHeapFree(a0 - 4); }
 }
@@ -1427,7 +1427,7 @@ void f_04ee68(char *s2, char *s1) {
 
 /* @implements 0x04f1e0 us f_04f1e0
    WHAT IT DOES: allocates a 12-byte block whose first word is its size (12), builds an object in
-   the rest (vtable address D_1a4480, then a zero word) and returns the object.
+   the rest (vtable address ASNullVtable, then a zero word) and returns the object.
    HOW: `new` of a class whose operator new keeps the size header; the empty-destructor local
    gives the _Unwind_Resume landing pad.
    WAITS: no
@@ -1435,7 +1435,7 @@ void f_04ee68(char *s2, char *s1) {
 struct Obj04f1e0 {
     void *vt;
     int x;
-    Obj04f1e0() { vt = D_1a4480; x = 0; }
+    Obj04f1e0() { vt = ASNullVtable; x = 0; }
     static void *operator new(unsigned n) {
         unsigned *p = (unsigned *)SwgHeapAlloc((void *)(n + 4));
         *p = n + 4;
@@ -1983,13 +1983,13 @@ namespace swgD {
 
 extern "C" {
 
-extern char D_1a4888[];
-extern char D_1a4878[];
-extern char D_1a4828[];
-extern char D_1a47f0[];
-extern char D_1a47c0[];
-extern char D_1a4678[];
-extern char D_1a4868[];
+extern char SwgMovieMemoryBaseVtable[];
+extern char SwgControllerVtable[];
+extern char SwgCallbackVtable[];
+extern char SwgRendererVtable[];
+extern char SwgSoundControllerVtable[];
+extern char SwgASContextBaseVtable[];
+extern char SwgButtonControllerVtable[];
 extern char D_1a3278[];
 
 void SwgHandleReset(void *);
@@ -2046,42 +2046,42 @@ const char *f_0622b0(void *p)
    object's first word. */
 void f_05ca08(void **p)
 {
-    *(char **)p = D_1a4888;
+    *(char **)p = SwgMovieMemoryBaseVtable;
 }
 
 /* @implements 0x05ca40 us f_05ca40
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
 void f_05ca40(void **p)
 {
-    *(char **)p = D_1a4878;
+    *(char **)p = SwgControllerVtable;
 }
 
 /* @implements 0x05caf4 us f_05caf4
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
 void f_05caf4(void **p)
 {
-    *(char **)p = D_1a4828;
+    *(char **)p = SwgCallbackVtable;
 }
 
 /* @implements 0x05cb2c us f_05cb2c
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
 void f_05cb2c(void **p)
 {
-    *(char **)p = D_1a47f0;
+    *(char **)p = SwgRendererVtable;
 }
 
 /* @implements 0x05cb64 us f_05cb64
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
 void f_05cb64(void **p)
 {
-    *(char **)p = D_1a47c0;
+    *(char **)p = SwgSoundControllerVtable;
 }
 
 /* @implements 0x05cb9c us f_05cb9c
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
 void f_05cb9c(void **p)
 {
-    *(char **)p = D_1a4678;
+    *(char **)p = SwgASContextBaseVtable;
 }
 
 /* @implements 0x062408 us f_062408
@@ -2127,7 +2127,7 @@ void f_05db68(char *p)
    frees the object with operator delete. */
 void f_05ca18(void **p)
 {
-    *(char **)p = D_1a4888;
+    *(char **)p = SwgMovieMemoryBaseVtable;
     operator delete(p);
 }
 
@@ -2136,7 +2136,7 @@ void f_05ca18(void **p)
    frees the object. */
 void f_05ca50(void **p)
 {
-    *(char **)p = D_1a4878;
+    *(char **)p = SwgControllerVtable;
     operator delete(p);
 }
 
@@ -2145,7 +2145,7 @@ void f_05ca50(void **p)
    frees the object. */
 void f_05cb04(void **p)
 {
-    *(char **)p = D_1a4828;
+    *(char **)p = SwgCallbackVtable;
     operator delete(p);
 }
 
@@ -2154,7 +2154,7 @@ void f_05cb04(void **p)
    frees the object. */
 void f_05cb3c(void **p)
 {
-    *(char **)p = D_1a47f0;
+    *(char **)p = SwgRendererVtable;
     operator delete(p);
 }
 
@@ -2163,7 +2163,7 @@ void f_05cb3c(void **p)
    frees the object. */
 void f_05cb74(void **p)
 {
-    *(char **)p = D_1a47c0;
+    *(char **)p = SwgSoundControllerVtable;
     operator delete(p);
 }
 
@@ -2172,7 +2172,7 @@ void f_05cb74(void **p)
    frees the object. */
 void f_05cbac(void **p)
 {
-    *(char **)p = D_1a4678;
+    *(char **)p = SwgASContextBaseVtable;
     operator delete(p);
 }
 
@@ -2259,13 +2259,13 @@ void f_05ca78(int *p)
 {
     int *end = (int *)p[5];
     int *cur = (int *)p[4];
-    p[0] = (int)D_1a4868;
+    p[0] = (int)SwgButtonControllerVtable;
     if (cur != end) {
         do {
             cur += 2;
         } while (cur != end);
     }
-    p[0] = (int)D_1a4878;
+    p[0] = (int)SwgControllerVtable;
 }
 
 /* @implements 0x0623d0 us f_0623d0
@@ -2369,22 +2369,22 @@ void f_05caac(int *p)
 {
     int *end = (int *)p[5];
     int *cur = (int *)p[4];
-    p[0] = (int)D_1a4868;
+    p[0] = (int)SwgButtonControllerVtable;
     if (cur != end) {
         do {
             cur += 2;
         } while (cur != end);
     }
-    p[0] = (int)D_1a4878;
+    p[0] = (int)SwgControllerVtable;
     operator delete(p);
 }
 
-/* @implements 0x05daa4 us f_05daa4
+/* @implements 0x05daa4 us SwgHandleInit
    WHAT IT DOES: Constructor of a small holder object: stores the first argument in word 0, zeroes
    word 1, and when the argument is non-zero allocates a 4-byte cell holding 1 and points word 1
    at it. The empty-dtor guard gives retail's landing pad and 32-byte frame; the pointer-typed
    argument makes GCC predict the allocation path as the fall-through. */
-void f_05daa4(int *p, void *a1)
+void SwgHandleInit(int *p, void *a1)
 {
     swgB::GuardE g;
     p[0] = (int)a1;
@@ -2527,16 +2527,16 @@ extern char D_1a32c4[];
 extern char D_1a32d0[];
 extern char D_1a3360[];
 extern char D_1a3368[];
-extern char D_1a3f00[];
-extern char D_1a4060[];
-extern char D_1a4110[];
-extern char D_1a4270[];
-extern char D_1a4320[];
-extern char D_1a4480[];
+extern char ASStackPosValueVtable[];
+extern char ASBooleanVtable[];
+extern char ASUndefinedVtable[];
+extern char ASFloatVtable[];
+extern char ASIntegerVtable[];
+extern char ASNullVtable[];
 
 void f_04e8c0(void *self);
-void f_05db44(void *self);
-void *f_05db08(unsigned int size);
+void SwgObjectDelete(void *self);
+void *SwgObjectNew(unsigned int size);
 void __fixdfsi(long long v);
 int __nedf2(long long a, long long b);
 
@@ -2790,7 +2790,7 @@ void f_063a48(void *o)
    WHAT IT DOES: Destructor of the StackPosValue class: sets its vtable and runs the base destructor. */
 void f_062f70(void *o)
 {
-    *(void **)o = D_1a3f00;
+    *(void **)o = ASStackPosValueVtable;
     f_04e8c0(o);
 }
 
@@ -2798,16 +2798,16 @@ void f_062f70(void *o)
    WHAT IT DOES: Deleting destructor of the StackPosValue class: runs the base destructor and frees the object. */
 void f_062f98(void *o)
 {
-    *(void **)o = D_1a3f00;
+    *(void **)o = ASStackPosValueVtable;
     f_04e8c0(o);
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x063134 us f_063134
    WHAT IT DOES: Destructor of the Boolean class: sets its vtable and runs the base destructor. */
 void f_063134(void *o)
 {
-    *(void **)o = D_1a4060;
+    *(void **)o = ASBooleanVtable;
     f_04e8c0(o);
 }
 
@@ -2815,16 +2815,16 @@ void f_063134(void *o)
    WHAT IT DOES: Deleting destructor of the Boolean class. */
 void f_06315c(void *o)
 {
-    *(void **)o = D_1a4060;
+    *(void **)o = ASBooleanVtable;
     f_04e8c0(o);
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x063440 us f_063440
    WHAT IT DOES: Destructor of the Undefined class: sets its vtable and runs the base destructor. */
 void f_063440(void *o)
 {
-    *(void **)o = D_1a4110;
+    *(void **)o = ASUndefinedVtable;
     f_04e8c0(o);
 }
 
@@ -2832,16 +2832,16 @@ void f_063440(void *o)
    WHAT IT DOES: Deleting destructor of the Undefined class. */
 void f_063468(void *o)
 {
-    *(void **)o = D_1a4110;
+    *(void **)o = ASUndefinedVtable;
     f_04e8c0(o);
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x0638f8 us f_0638f8
    WHAT IT DOES: Destructor of the Float class: sets its vtable and runs the base destructor. */
 void f_0638f8(void *o)
 {
-    *(void **)o = D_1a4270;
+    *(void **)o = ASFloatVtable;
     f_04e8c0(o);
 }
 
@@ -2849,16 +2849,16 @@ void f_0638f8(void *o)
    WHAT IT DOES: Deleting destructor of the Float class. */
 void f_063920(void *o)
 {
-    *(void **)o = D_1a4270;
+    *(void **)o = ASFloatVtable;
     f_04e8c0(o);
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x063db4 us f_063db4
    WHAT IT DOES: Destructor of the Integer class: sets its vtable and runs the base destructor. */
 void f_063db4(void *o)
 {
-    *(void **)o = D_1a4320;
+    *(void **)o = ASIntegerVtable;
     f_04e8c0(o);
 }
 
@@ -2866,16 +2866,16 @@ void f_063db4(void *o)
    WHAT IT DOES: Deleting destructor of the Integer class. */
 void f_063ddc(void *o)
 {
-    *(void **)o = D_1a4320;
+    *(void **)o = ASIntegerVtable;
     f_04e8c0(o);
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x064b30 us f_064b30
    WHAT IT DOES: Destructor of the Null class: sets its vtable and runs the base destructor. */
 void f_064b30(void *o)
 {
-    *(void **)o = D_1a4480;
+    *(void **)o = ASNullVtable;
     f_04e8c0(o);
 }
 
@@ -2883,17 +2883,17 @@ void f_064b30(void *o)
    WHAT IT DOES: Deleting destructor of the Null class. */
 void f_064b58(void *o)
 {
-    *(void **)o = D_1a4480;
+    *(void **)o = ASNullVtable;
     f_04e8c0(o);
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x0634b4 us f_0634b4
    WHAT IT DOES: Allocates an 8-byte Undefined object, sets its vtable and clears its second word. */
 void *f_0634b4(void)
 {
-    void *p = f_05db08(8);
-    *(void **)p = D_1a4110;
+    void *p = SwgObjectNew(8);
+    *(void **)p = ASUndefinedVtable;
     W(p, 4) = 0;
     return p;
 }
@@ -2902,22 +2902,22 @@ void *f_0634b4(void)
    WHAT IT DOES: Allocates an 8-byte Null object, sets its vtable and clears its second word. */
 void *f_064ba4(void)
 {
-    void *p = f_05db08(8);
-    *(void **)p = D_1a4480;
+    void *p = SwgObjectNew(8);
+    *(void **)p = ASNullVtable;
     W(p, 4) = 0;
     return p;
 }
 
 /* @implements 0x062fe4 us f_062fe4
    WHAT IT DOES: Allocates a 12-byte StackPosValue, copies the word at +8 of the source and clears +4. */
-extern "C" void *f_05db08_nt(unsigned) throw() __asm__("f_05db08");
+extern "C" void *f_05db08_nt(unsigned) throw() __asm__("SwgObjectNew");
 struct G62fe4 { ~G62fe4() {} };
 void *f_062fe4(void *o)
 {
     G62fe4 g;
     void *p = f_05db08_nt(12);
     W(p, 8) = W(o, 8);
-    *(void **)p = D_1a3f00;
+    *(void **)p = ASStackPosValueVtable;
     W(p, 4) = 0;
     return p;
 }
@@ -2926,9 +2926,9 @@ void *f_062fe4(void *o)
    WHAT IT DOES: Allocates a 12-byte Boolean, copies the flag byte at +8 of the source and clears +4. */
 void *f_0631a8(void *o)
 {
-    void *p = f_05db08(12);
+    void *p = SwgObjectNew(12);
     B(p, 8) = B(o, 8);
-    *(void **)p = D_1a4060;
+    *(void **)p = ASBooleanVtable;
     W(p, 4) = 0;
     return p;
 }
@@ -2963,9 +2963,9 @@ int f_063a08(void *o)
    WHAT IT DOES: Allocates a 12-byte Integer, copies the word at +8 of the source and clears +4. */
 void *f_063e28(void *o)
 {
-    void *p = f_05db08(12);
+    void *p = SwgObjectNew(12);
     W(p, 8) = W(o, 8);
-    *(void **)p = D_1a4320;
+    *(void **)p = ASIntegerVtable;
     W(p, 4) = 0;
     return p;
 }
@@ -3071,8 +3071,8 @@ extern char D_1a32d8[];
 extern char D_1a3320[];
 extern double D_1a4d18;
 extern double D_1a4d20;
-extern char D_1a4270[];
-extern char D_1a3f00[];
+extern char ASFloatVtable[];
+extern char ASStackPosValueVtable[];
 
 void f_05a3e8(void *self, const char *s, void *tmp);
 int f_15e1f0(void *a, void *b);
@@ -3088,7 +3088,7 @@ double __subdf3(double a, double b);
 double __muldf3(double a, double b);
 void f_0604dc(void *self);
 void f_04e8d8(void *self);
-void *f_05db08(unsigned int size);
+void *SwgObjectNew(unsigned int size);
 
 /* @implements 0x063a74 us f_063a74
    WHAT IT DOES: Adds the constant double at D_1a4d18 to the double value at +8. */
@@ -3136,10 +3136,10 @@ void f_0632d8(void *o, void *a)
    Remaining difference: instruction order after the allocation; retail loads the source words and the vptr in a different interleaving. Retail issues the vtable lui first (v1), then a (a0) and b (a1), with the addiu after the restores; the same vtable-lui-first shape as f_06a534, so one cause likely covers both (not found). */
 void *f_06396c(void *o)
 {
-    void *p = f_05db08(16);
+    void *p = SwgObjectNew(16);
     int b = W(o, 12);
     int a = W(o, 8);
-    *(void **)p = D_1a4270;
+    *(void **)p = ASFloatVtable;
     W(p, 8) = a;
     W(p, 12) = b;
     W(p, 4) = 0;
@@ -3385,8 +3385,8 @@ void *f_15f6dc(void *);
 void *f_15fb50(void *, unsigned);
 void f_05e394(void *, void *, void *, void *);
 void SwgHandleAssign(void *, void *);
-extern char D_1a4320;
-extern char D_1a4270;
+extern char ASIntegerVtable;
+extern char ASFloatVtable;
 extern unsigned D_1a4d38;
 extern unsigned D_1a4d3c;
 extern unsigned D_1a4d40;
@@ -3409,8 +3409,8 @@ extern unsigned D_1a4d54;
 void f_05e4a8(void *, void *);
 void *SwgHeapAlloc(unsigned n);
 void f_0698e4(void *self, void *a1, void *a2, unsigned tag);
-void *f_05db08(unsigned n);
-void f_05daa4(void *self, void *a1);
+void *SwgObjectNew(unsigned n);
+void SwgHandleInit(void *self, void *a1);
 void f_069ea0(void *a0, void *a1);
 void *f_061620(void *a0, void *a1, void *a2, void *a3);
 void SwgHeapFree(void *self);
@@ -3583,76 +3583,76 @@ extern "C" void *f_066fe0(void *unused, Pair066fe0 *src) {
 }
 
 /* @implements 0x069e5c us f_069e5c
-   WHAT IT DOES: calls f_069ea0 with the two sub-object fields of the source object (the field at +40 offset by 364, and the field at +52) and then clears the reference-count link of this object through f_05daa4. Returns this. */
+   WHAT IT DOES: calls f_069ea0 with the two sub-object fields of the source object (the field at +40 offset by 364, and the field at +52) and then clears the reference-count link of this object through SwgHandleInit. Returns this. */
 extern "C" void *f_069e5c(void *self, unsigned *obj) {
     f_069ea0((void *)(obj[10] + 364), (void *)obj[13]);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x0687b8 us f_0687b8
-   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f754, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f754, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_0687b8(void *self, unsigned *obj) {
     void *v = (void *)obj[11];
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     f_15f754(r);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x068898 us f_068898
-   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f6f8, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f6f8, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_068898(void *self, unsigned *obj) {
     void *v = (void *)obj[11];
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     f_15f6f8(r);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x0688e8 us f_0688e8
-   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f798, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f798, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_0688e8(void *self, unsigned *obj) {
     void *v = (void *)obj[11];
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     f_15f798(r);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x068ab8 us f_068ab8
-   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f6dc, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15f6dc, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_068ab8(void *self, unsigned *obj) {
     void *v = (void *)obj[11];
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     f_15f6dc(r);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x068938 us f_068938
-   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15fb50 with a flag of 1, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15fb50 with a flag of 1, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_068938(void *self, unsigned *obj) {
     void *v = (void *)obj[11];
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     f_15fb50(r, 1);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x067e14 us f_067e14
    Remaining difference: the retail landing pad (jal _Unwind_Resume after the body) is not emitted.
    Remaining difference: the retail landing pad (jal _Unwind_Resume after the body) is not emitted.
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320, zeroes its two words after the vtable and hands it to f_05daa4 together with this. Returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable, zeroes its two words after the vtable and hands it to SwgHandleInit together with this. Returns this. */
 struct SwgFM { ~SwgFM() {} };
 struct SwgFC {
     SwgFM m;
     SwgFC() {
-        unsigned *n = (unsigned *)f_05db08(12);
-        n[0] = (unsigned)&D_1a4320;
+        unsigned *n = (unsigned *)SwgObjectNew(12);
+        n[0] = (unsigned)&ASIntegerVtable;
         n[1] = 0;
         n[2] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 inline void *operator new(unsigned, void *p) { return p; }
@@ -3663,15 +3663,15 @@ extern "C" void *f_067e14(void *self) {
 }
 
 /* @implements 0x067e68 us f_067e68
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320, zeroes its two words after the vtable and hands it to f_05daa4 together with this. Returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable, zeroes its two words after the vtable and hands it to SwgHandleInit together with this. Returns this. */
 struct SwgFC067e68 {
     SwgFM m;
     SwgFC067e68() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[1] = 0;
     n[2] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3681,15 +3681,15 @@ extern "C" void *f_067e68(void *self) {
 }
 
 /* @implements 0x069ad0 us f_069ad0
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320 and tag 38 in its third word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable and tag 38 in its third word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069ad0 {
     SwgFM m;
     SwgFC069ad0() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[2] = 38;
     n[1] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3699,15 +3699,15 @@ extern "C" void *f_069ad0(void *self) {
 }
 
 /* @implements 0x069b28 us f_069b28
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320 and tag 40 in its third word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable and tag 40 in its third word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069b28 {
     SwgFM m;
     SwgFC069b28() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[2] = 40;
     n[1] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3717,15 +3717,15 @@ extern "C" void *f_069b28(void *self) {
 }
 
 /* @implements 0x069b80 us f_069b80
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320 and tag 39 in its third word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable and tag 39 in its third word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069b80 {
     SwgFM m;
     SwgFC069b80() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[2] = 39;
     n[1] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3735,15 +3735,15 @@ extern "C" void *f_069b80(void *self) {
 }
 
 /* @implements 0x069bd8 us f_069bd8
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320 and tag 37 in its third word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable and tag 37 in its third word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069bd8 {
     SwgFM m;
     SwgFC069bd8() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[2] = 37;
     n[1] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3753,15 +3753,15 @@ extern "C" void *f_069bd8(void *self) {
 }
 
 /* @implements 0x069c30 us f_069c30
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320 and tag 32 in its third word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable and tag 32 in its third word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069c30 {
     SwgFM m;
     SwgFC069c30() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[2] = 32;
     n[1] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3771,15 +3771,15 @@ extern "C" void *f_069c30(void *self) {
 }
 
 /* @implements 0x069c88 us f_069c88
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320 and tag 8 in its third word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable and tag 8 in its third word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069c88 {
     SwgFM m;
     SwgFC069c88() {
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)&D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)&ASIntegerVtable;
     n[2] = 8;
     n[1] = 0;
-    f_05daa4(this, n);
+    SwgHandleInit(this, n);
     
     }
 };
@@ -3789,152 +3789,152 @@ extern "C" void *f_069c88(void *self) {
 }
 
 /* @implements 0x069ce0 us f_069ce0
-   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320, takes the byte at offset 328 of the object held at +56 of the source as its tag word, hands it to f_05daa4 together with this, and returns this. */
+   WHAT IT DOES: allocates a 12-byte object with the rodata vtable at ASIntegerVtable, takes the byte at offset 328 of the object held at +56 of the source as its tag word, hands it to SwgHandleInit together with this, and returns this. */
 struct SwgFC069ce0 {
     SwgFM m;
     SwgFC069ce0(unsigned *n, unsigned *obj) {
         unsigned char *src = (unsigned char *)obj[14];
         unsigned tag = (unsigned)(int)(signed char)src[328];
-        n[0] = (unsigned)&D_1a4320;
+        n[0] = (unsigned)&ASIntegerVtable;
         n[2] = tag;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_069ce0(void *self, unsigned *obj) {
-    unsigned *n = (unsigned *)f_05db08(12);
+    unsigned *n = (unsigned *)SwgObjectNew(12);
     new (self) SwgFC069ce0(n, obj);
     return self;
 }
 
 /* @implements 0x069e08 us f_069e08
-   WHAT IT DOES: calls f_05e394 with two stack temporaries, the first receiving the sub-object at +40 offset by 364 and the second holding that sub-object's second word, and the object's field at +52, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: calls f_05e394 with two stack temporaries, the first receiving the sub-object at +40 offset by 364 and the second holding that sub-object's second word, and the object's field at +52, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_069e08(void *self, unsigned *obj) {
     unsigned L1[4];
     unsigned L2[4];
     unsigned *sub = (unsigned *)(obj[10] + 364);
     L2[0] = sub[1];
     f_05e394(L1, sub, L2, (void *)obj[13]);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x06a534 us f_06a534
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant Math.E (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant Math.E (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06a534 {
     SwgFM m;
     SwgFC06a534(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 2.718281828459045;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06a534(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06a534(n);
     return self;
 }
 
 /* @implements 0x06a7b8 us f_06a7b8
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LOG2E (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant LOG2E (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06a7b8 {
     SwgFM m;
     SwgFC06a7b8(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 1.4426950408889634;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06a7b8(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06a7b8(n);
     return self;
 }
 
 /* @implements 0x06a8f0 us f_06a8f0
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LN10 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant LN10 (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06a8f0 {
     SwgFM m;
     SwgFC06a8f0(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 2.302585092994046;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06a8f0(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06a8f0(n);
     return self;
 }
 
 /* @implements 0x06aa50 us f_06aa50
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant PI (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant PI (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06aa50 {
     SwgFM m;
     SwgFC06aa50(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 3.141592653589793;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06aa50(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06aa50(n);
     return self;
 }
 
 /* @implements 0x06aecc us f_06aecc
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant SQRT1_2 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant SQRT1_2 (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06aecc {
     SwgFM m;
     SwgFC06aecc(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 0.7071067811865476;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06aecc(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06aecc(n);
     return self;
 }
 
 /* @implements 0x06af34 us f_06af34
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant SQRT2 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant SQRT2 (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06af34 {
     SwgFM m;
     SwgFC06af34(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 1.4142135623730951;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06af34(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06af34(n);
     return self;
 }
@@ -3973,7 +3973,7 @@ extern "C" void *f_066e1c(void *unused, Six066e1c *src) {
 }
 
 /* @implements 0x0672b0 us f_0672b0
-   WHAT IT DOES: when the object at +228 of the source's child is non-null, calls its virtual slot 23 on the object at +52 and passes that result to its virtual slot 6, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: when the object at +228 of the source's child is non-null, calls its virtual slot 23 on the object at +52 and passes that result to its virtual slot 6, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_0672b0(void *self, unsigned *obj) {
     unsigned *s = (unsigned *)((unsigned *)obj[14])[57];
     if (s != 0) {
@@ -3981,12 +3981,12 @@ extern "C" void *f_0672b0(void *self, unsigned *obj) {
         void *r = ((void *(*)(void *))((void **)*(void **)o)[23])(o);
         ((void (*)(void *, void *))((void **)*(void **)s)[6])(s, r);
     }
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
 /* @implements 0x067320 us f_067320
-   WHAT IT DOES: when the object at +228 of the source's child is non-null, calls its virtual slot 23 on the object at +52 and passes that result to its virtual slot 8, then clears this object's link through f_05daa4. Returns this. */
+   WHAT IT DOES: when the object at +228 of the source's child is non-null, calls its virtual slot 23 on the object at +52 and passes that result to its virtual slot 8, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *f_067320(void *self, unsigned *obj) {
     unsigned *s = (unsigned *)((unsigned *)obj[14])[57];
     if (s != 0) {
@@ -3994,7 +3994,7 @@ extern "C" void *f_067320(void *self, unsigned *obj) {
         void *r = ((void *(*)(void *))((void **)*(void **)o)[23])(o);
         ((void (*)(void *, void *))((void **)*(void **)s)[8])(s, r);
     }
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 /* @draft 0x065aa0 us f_065aa0
@@ -4051,41 +4051,41 @@ extern "C" HandleIter8 f_0659fc(HandleIter8 first, HandleIter8 last, void *arg) 
 }
 
 /* @implements 0x06a820 us f_06a820
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LOG10E (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant LOG10E (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06a820 {
     SwgFM m;
     SwgFC06a820(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 0.4342944819032518;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06a820(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06a820(n);
     return self;
 }
 
 /* @implements 0x06a888 us f_06a888
-   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LN2 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at ASFloatVtable, a zero word and the double constant LN2 (the Math object's constant) in its last two words, hands it to SwgHandleInit together with this, and returns this.
    HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
    WAITS: no
    entry: a0 = this; exit: v0 = this */
 struct SwgFC06a888 {
     SwgFM m;
     SwgFC06a888(unsigned *n) {
-        n[0] = (unsigned)&D_1a4270;
+        n[0] = (unsigned)&ASFloatVtable;
         *(double *)(n + 2) = 0.6931471805599453;
         n[1] = 0;
-        f_05daa4(this, n);
+        SwgHandleInit(this, n);
     }
 };
 extern "C" void *f_06a888(void *self) {
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     new (self) SwgFC06a888(n);
     return self;
 }
@@ -4133,11 +4133,11 @@ void SwgHeapFree(void *p);
 void *SwgHeapAlloc(void *n);
 void SwgHandleReset(void *s);
 void f_04eee8(void *s, void *tag);
-void f_05daa4(void *s, int z);
+void SwgHandleInit(void *s, int z);
 void f_05c7dc(void *a, void *b);
 void f_05c7dcn(void *, unsigned) __asm__("f_05c7dc");
 void f_05c950(void *a, char *e1, char *e2, char *b, char *e3);
-void f_05daa4(void *s, int z);
+void SwgHandleInit(void *s, int z);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 
@@ -4162,19 +4162,19 @@ struct Pr {
 
 extern "C" {
 
-/* @implements 0x05db44 us f_05db44
+/* @implements 0x05db44 us SwgObjectDelete
    WHAT IT DOES: calls SwgHeapFree on the pointer minus 4.
    Remaining difference: not yet compared. */
-void f_05db44(char *a0) {
+void SwgObjectDelete(char *a0) {
     G2 g;
     SwgHeapFree(a0 - 4);
 }
 
-/* @implements 0x05db08 us f_05db08
+/* @implements 0x05db08 us SwgObjectNew
    WHAT IT DOES: allocates a node through SwgHeapAlloc for the pointer at +4, stores that pointer in it
    and returns the node address plus 4.
    Remaining difference: not yet compared. */
-void *f_05db08(char *a0) {
+void *SwgObjectNew(char *a0) {
     G2 g;
     char *s0 = a0 + 4;
     char **v0 = (char **)SwgHeapAlloc(s0);
@@ -4309,12 +4309,12 @@ int f_05de94(char *a0, void *a1, Pr *a2) {
 
 /* @draft 0x05dbf4 us f_05dbf4
    WHAT IT DOES: when the object at +4 of a1 is non-null, asks its virtual slot 44 for a pair,
-   stores that pair in the object at a0 (with a reference) or clears a0 through f_05daa4.
+   stores that pair in the object at a0 (with a reference) or clears a0 through SwgHandleInit.
    Remaining difference: not yet compared. */
 void *f_05dbf4(char *s0, char *a1, void *a2) {
     char *obj = *(char **)(a1 + 4);
     if (!obj) {
-        f_05daa4(s0, 0);
+        SwgHandleInit(s0, 0);
         return s0;
     }
     Pr tmp;
@@ -4322,7 +4322,7 @@ void *f_05dbf4(char *s0, char *a1, void *a2) {
     ((vf)(*(void ***)obj)[44])(&tmp, obj, a1, a2);
     if (!tmp.a) {
         SwgHandleReset(&tmp);
-        f_05daa4(s0, 0);
+        SwgHandleInit(s0, 0);
         return s0;
     }
     *(void **)s0 = tmp.a;
@@ -4350,7 +4350,7 @@ namespace swg2c {
 
 extern "C" {
 
-extern char D_1a43d0[];
+extern char ASStringVtable[];
 extern char D_1a3134[];
 extern char D_1a30d0[];
 
@@ -4368,7 +4368,7 @@ void _Unwind_Resume(void *);
 void *f_065008(void *, void *);
 void *f_0655a4(void *, void *);
 unsigned char f_05dcb8(char *, void *);
-void f_05db44(void *);
+void SwgObjectDelete(void *);
 
 /* @draft 0x061c7c us f_061c7c
    WHAT IT DOES: copies the 8-byte entries from the first argument up to the second into the
@@ -4433,7 +4433,7 @@ void f_05f4d0(char *self) {
 }
 
 /* @implements 0x061b28 us f_061b28
-   WHAT IT DOES: stores the vtable address D_1a43d0 into the object, destroys the sub-object at +28 with f_05db84, then runs the base destructor f_04e8c0 on the object.
+   WHAT IT DOES: stores the vtable address ASStringVtable into the object, destroys the sub-object at +28 with f_05db84, then runs the base destructor f_04e8c0 on the object.
    HOW: derived destructor that sets the vtable, a member whose destructor calls f_05db84, and a base whose destructor calls f_04e8c0 (the base destruction gives the landing pad around the member destructor); same pattern as f_04e8d8.
    WAITS: no
    entry: a0 = object; exit: none */
@@ -4447,7 +4447,7 @@ struct Mem061b28 {
 };
 struct Der061b28 : Base061b28 {
     Mem061b28 m;
-    ~Der061b28() { vt = D_1a43d0; }
+    ~Der061b28() { vt = ASStringVtable; }
 };
 void f_061b28(char *s) {
     ((Der061b28 *)s)->~Der061b28();
@@ -4539,13 +4539,13 @@ void *SwgHandleAssign(char *self, char *o) {
 }
 
 /* @implements 0x061b80 us f_061b80
-   WHAT IT DOES: stores the vtable address D_1a43d0 into the object, destroys the sub-object at +28 with f_05db84 and runs the base destructor f_04e8c0, then calls f_05db44 on the object (the deleting destructor).
+   WHAT IT DOES: stores the vtable address ASStringVtable into the object, destroys the sub-object at +28 with f_05db84 and runs the base destructor f_04e8c0, then calls SwgObjectDelete on the object (the deleting destructor).
    HOW: the destructor of f_061b28 followed by the free call.
    WAITS: no
    entry: a0 = object; exit: none */
 void f_061b80(char *s) {
     ((Der061b28 *)s)->~Der061b28();
-    f_05db44(s);
+    SwgObjectDelete(s);
 }
 
 /* @implements 0x05f708 us f_05f708
@@ -4711,16 +4711,16 @@ namespace swg3e {
 
 extern "C" {
 void *SwgHeapAlloc(unsigned n);
-void *f_05db08(unsigned n);
-void f_05daa4(void *self, void *a1);
-void f_05db44(void *);
+void *SwgObjectNew(unsigned n);
+void SwgHandleInit(void *self, void *a1);
+void SwgObjectDelete(void *);
 double drand48(void);
 int f_06b624(void *, void *, void *);
 void f_15f714(void *, void *);
 void f_15f6f8(void *);
-extern char D_1a4320[];
-extern char D_1a4270[];
-extern char D_1a4060[];
+extern char ASIntegerVtable[];
+extern char ASFloatVtable[];
+extern char ASBooleanVtable[];
 int f_15e0f4(void *);
 void f_15f190(void *, float *, float *);
 void f_15f1bc(void *, float *, float *);
@@ -4732,18 +4732,18 @@ int f_15c278(void *, int);
 }
 
 struct Ref { int a, b; Ref(void *p); ~Ref() {} };
-inline Ref::Ref(void *p) { f_05daa4(this, p); }
+inline Ref::Ref(void *p) { SwgHandleInit(this, p); }
 struct NumD {
     void *vt; int z; double d;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumD(double x) { vt = (void *)D_1a4270; d = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumD(double x) { vt = (void *)ASFloatVtable; d = x; z = 0; }
 };
 struct NumI {
     void *vt; int z; int v;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumI(int x) { vt = (void *)D_1a4320; v = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumI(int x) { vt = (void *)ASIntegerVtable; v = x; z = 0; }
 };
 extern "C" {
 double f_11c448(double);
@@ -4780,9 +4780,9 @@ inline void *vc9(char *obj) {
 
 struct NumB {
     void *vt; int z; char b;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumB(char x) { vt = (void *)D_1a4060; b = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumB(char x) { vt = (void *)ASBooleanVtable; b = x; z = 0; }
 };
 struct Ref0 { int a, b; ~Ref0() {} };
 struct H { int a; int *rc; H(const H &o) { a = o.a; rc = o.rc; if (rc) ++*rc; } };
@@ -4791,9 +4791,9 @@ struct N { int l, r, p, q; V v; };
 inline void *operator new(unsigned, void *p) throw() { return p; }
 struct Num {
     void *vt; int z; double d;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    Num() { double t = drand48(); vt = (void *)D_1a4270; d = t; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    Num() { double t = drand48(); vt = (void *)ASFloatVtable; d = t; z = 0; }
 };
 
 extern "C" {
@@ -4811,71 +4811,71 @@ double f_11d280(double);
 double f_11c12c(double);
 
 /* @implements 0x0671b0 us f_0671b0
-   WHAT IT DOES: builds a 12-byte integer value object (vtable D_1a4320) holding the result of a virtual call on the object at +228 of the one at +56 (0 when absent) and stores it into the returned reference through f_05daa4. */
+   WHAT IT DOES: builds a 12-byte integer value object (vtable ASIntegerVtable) holding the result of a virtual call on the object at +228 of the one at +56 (0 when absent) and stores it into the returned reference through SwgHandleInit. */
 Ref0 f_0671b0(char *obj) {
     void *p = *(void **)(*(char **)(obj + 56) + 228);
     int v = 0;
     if (p) v = ((int (*)(void *))((void **)*(void **)p)[5])(p);
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)ASIntegerVtable;
     n[2] = v;
     n[1] = 0;
     Ref0 r;
-    f_05daa4(&r, n);
+    SwgHandleInit(&r, n);
     return r;
 }
 
 /* @implements 0x067230 us f_067230
-   WHAT IT DOES: builds a 12-byte integer value object (vtable D_1a4320) holding the result of a virtual call on the object at +228 of the one at +56 (0 when absent) and stores it into the returned reference through f_05daa4. */
+   WHAT IT DOES: builds a 12-byte integer value object (vtable ASIntegerVtable) holding the result of a virtual call on the object at +228 of the one at +56 (0 when absent) and stores it into the returned reference through SwgHandleInit. */
 Ref0 f_067230(char *obj) {
     void *p = *(void **)(*(char **)(obj + 56) + 228);
     int v = 0;
     if (p) v = ((int (*)(void *))((void **)*(void **)p)[7])(p);
-    unsigned *n = (unsigned *)f_05db08(12);
-    n[0] = (unsigned)D_1a4320;
+    unsigned *n = (unsigned *)SwgObjectNew(12);
+    n[0] = (unsigned)ASIntegerVtable;
     n[2] = v;
     n[1] = 0;
     Ref0 r;
-    f_05daa4(&r, n);
+    SwgHandleInit(&r, n);
     return r;
 }
 
 /* @implements 0x0694bc us f_0694bc
-   WHAT IT DOES: builds a 16-byte double value object (vtable D_1a4270) from a float field of the object at +56 and stores it into the returned reference through f_05daa4. */
+   WHAT IT DOES: builds a 16-byte double value object (vtable ASFloatVtable) from a float field of the object at +56 and stores it into the returned reference through SwgHandleInit. */
 Ref0 f_0694bc(char *obj) {
     float f = *(float *)(*(char **)(obj + 56) + 288);
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     double d = f;
-    n[0] = (unsigned)D_1a4270;
+    n[0] = (unsigned)ASFloatVtable;
     ((double *)n)[1] = d;
     n[1] = 0;
     Ref0 r;
-    f_05daa4(&r, n);
+    SwgHandleInit(&r, n);
     return r;
 }
 
 /* @implements 0x069738 us f_069738
-   WHAT IT DOES: builds a 16-byte double value object (vtable D_1a4270) from a float field of the object at +56 and stores it into the returned reference through f_05daa4. */
+   WHAT IT DOES: builds a 16-byte double value object (vtable ASFloatVtable) from a float field of the object at +56 and stores it into the returned reference through SwgHandleInit. */
 Ref0 f_069738(char *obj) {
     float f = *(float *)(*(char **)(obj + 56) + 292);
-    unsigned *n = (unsigned *)f_05db08(16);
+    unsigned *n = (unsigned *)SwgObjectNew(16);
     double d = f;
-    n[0] = (unsigned)D_1a4270;
+    n[0] = (unsigned)ASFloatVtable;
     ((double *)n)[1] = d;
     n[1] = 0;
     Ref0 r;
-    f_05daa4(&r, n);
+    SwgHandleInit(&r, n);
     return r;
 }
 
 /* @implements 0x0681cc us f_0681cc
-   WHAT IT DOES: calls virtual slot 9 on the object at +44, converts through f_06b624 and f_15f714 (and f_15f6f8 in the second form), then clears the returned reference through f_05daa4; returns the result slot. */
+   WHAT IT DOES: calls virtual slot 9 on the object at +44, converts through f_06b624 and f_15f714 (and f_15f6f8 in the second form), then clears the returned reference through SwgHandleInit; returns the result slot. */
 void *f_0681cc(void *self, char *obj) {
     void *v = *(void **)(obj + 44);
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     int t = f_06b624(*(void **)(obj + 40), r, *(void **)(obj + 52));
     f_15f714(r, &t);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
@@ -4915,14 +4915,14 @@ N *f_066f5c(int unused, V *src) {
 }
 
 /* @implements 0x068148 us f_068148
-   WHAT IT DOES: calls virtual slot 9 on the object at +44, converts through f_06b624 and f_15f714 (and f_15f6f8 in the second form), then clears the returned reference through f_05daa4; returns the result slot. */
+   WHAT IT DOES: calls virtual slot 9 on the object at +44, converts through f_06b624 and f_15f714 (and f_15f6f8 in the second form), then clears the returned reference through SwgHandleInit; returns the result slot. */
 void *f_068148(void *self, char *obj) {
     void *v = *(void **)(obj + 44);
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
     int t = f_06b624(*(void **)(obj + 40), r, *(void **)(obj + 52));
     f_15f714(r, &t);
     f_15f6f8(r);
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 
@@ -5027,7 +5027,7 @@ Ref f_0676d0(char *obj) {
     return r;
 }
 /* @implements 0x069d48 us f_069d48
-   WHAT IT DOES: builds a 12-byte byte-value object (vtable D_1a4060) from f_15c278 applied to the field at +56 and the byte result of virtual slot 22 of the object at +52. */
+   WHAT IT DOES: builds a 12-byte byte-value object (vtable ASBooleanVtable) from f_15c278 applied to the field at +56 and the byte result of virtual slot 22 of the object at +52. */
 Ref f_069d48(char *obj) {
     Ref r(new NumB(f_15c278(*(void **)(obj + 56), (char)((int (*)(void *))((void **)*(void **)**(void ***)(obj + 52))[23])(**(void ***)(obj + 52)))));
     return r;
@@ -5045,7 +5045,7 @@ void *f_068b08(void *self, char *obj) {
         void *b = **(void ***)(obj + 52);
         f_068e6c(*(void **)(obj + 40), x, ((int (*)(void *))((void **)*(void **)b)[23])(b));
     }
-    f_05daa4(self, 0);
+    SwgHandleInit(self, 0);
     return self;
 }
 /* @implements 0x06a2e0 us f_06a2e0
@@ -5069,16 +5069,16 @@ Ref0 f_0692fc(char *obj, int a2) {
     Ref0 r;
     if (!a2) {
         NumB *n = new NumB((unsigned char)x[171]);
-        f_05daa4(&r, n);
+        SwgHandleInit(&r, n);
         return r;
     }
     void *a = **(void ***)(obj + 52);
     x[171] = ((int (*)(void *))((void **)*(void **)a)[22])(a);
-    f_05daa4(&r, 0);
+    SwgHandleInit(&r, 0);
     return r;
 }
 /* @draft 0x0693c0 us f_0693c0
-   Remaining difference (31 of 63 words, size 248 vs 252): ours cross-jumps the two arms' `jal f_05daa4; move v0,s3` into one call; retail keeps two calls (the first with `sw zero,4(s0)` in its delay slot), so the two calls carry different EH regions or different preceding insns in retail. Separate returns of per-arm Ref0 objects (copies) and `return Ref(n)` / `Ref(0)` constructions were tried against the dump and do not give it (268 and 244 bytes).
+   Remaining difference (31 of 63 words, size 248 vs 252): ours cross-jumps the two arms' `jal SwgHandleInit; move v0,s3` into one call; retail keeps two calls (the first with `sw zero,4(s0)` in its delay slot), so the two calls carry different EH regions or different preceding insns in retail. Separate returns of per-arm Ref0 objects (copies) and `return Ref(n)` / `Ref(0)` constructions were tried against the dump and do not give it (268 and 244 bytes).
    WHAT IT DOES: float property accessor: fetches two floats via f_15f190 and returns one as a double value object when the flag is clear, otherwise sets it from a virtual double result via f_15f1bc. */
 Ref0 f_0693c0(char *obj, int a2) {
     float a, b, c;
@@ -5086,21 +5086,21 @@ Ref0 f_0693c0(char *obj, int a2) {
     f_15f190(x, &a, &b);
     Ref0 r;
     if (!a2) {
-        unsigned *n = (unsigned *)f_05db08(16);
+        unsigned *n = (unsigned *)SwgObjectNew(16);
         double d = a;
-        n[0] = (unsigned)D_1a4270;
+        n[0] = (unsigned)ASFloatVtable;
         ((double *)n)[1] = d;
         n[1] = 0;
-        f_05daa4(&r, n);
+        SwgHandleInit(&r, n);
     } else {
     c = (float)vc(obj);
     f_15f1bc(x, &c, &b);
-    f_05daa4(&r, 0);
+    SwgHandleInit(&r, 0);
     }
     return r;
 }
 /* @draft 0x06963c us f_06963c
-   Remaining difference (31 of 63 words, size 248 vs 252): ours cross-jumps the two arms' `jal f_05daa4; move v0,s3` into one call; retail keeps two calls (the first with `sw zero,4(s0)` in its delay slot), so the two calls carry different EH regions or different preceding insns in retail. Separate returns of per-arm Ref0 objects (copies) and `return Ref(n)` / `Ref(0)` constructions were tried against the dump and do not give it (268 and 244 bytes).
+   Remaining difference (31 of 63 words, size 248 vs 252): ours cross-jumps the two arms' `jal SwgHandleInit; move v0,s3` into one call; retail keeps two calls (the first with `sw zero,4(s0)` in its delay slot), so the two calls carry different EH regions or different preceding insns in retail. Separate returns of per-arm Ref0 objects (copies) and `return Ref(n)` / `Ref(0)` constructions were tried against the dump and do not give it (268 and 244 bytes).
    WHAT IT DOES: float property accessor: fetches two floats via f_15f190 and returns one as a double value object when the flag is clear, otherwise sets it from a virtual double result via f_15f1bc. */
 Ref0 f_06963c(char *obj, int a2) {
     float a, b, c;
@@ -5108,16 +5108,16 @@ Ref0 f_06963c(char *obj, int a2) {
     f_15f190(x, &a, &b);
     Ref0 r;
     if (!a2) {
-        unsigned *n = (unsigned *)f_05db08(16);
+        unsigned *n = (unsigned *)SwgObjectNew(16);
         double d = b;
-        n[0] = (unsigned)D_1a4270;
+        n[0] = (unsigned)ASFloatVtable;
         ((double *)n)[1] = d;
         n[1] = 0;
-        f_05daa4(&r, n);
+        SwgHandleInit(&r, n);
     } else {
     c = (float)vc(obj);
     f_15f1bc(x, &a, &c);
-    f_05daa4(&r, 0);
+    SwgHandleInit(&r, 0);
     }
     return r;
 }
@@ -5168,15 +5168,15 @@ char *f_05e7bc(char **out, char *tree, void *key) {
     return (char *)out;
 }
 
-void *f_05db08(int);
-void f_05daa4(void *, void *);
+void *SwgObjectNew(int);
+void SwgHandleInit(void *, void *);
 void f_05e394(void *, void *, void *, void *);
 void SwgHandleReset(void *);
-extern char D_1a4480[];
+extern char ASNullVtable[];
 struct Holder { int a, b; ~Holder() { SwgHandleReset(this); } };
 
 /* @implements 0x05fbdc us f_05fbdc
-   WHAT IT DOES: allocates an 8-byte object via f_05db08 holding the D_1a4480 vtable and a zero, wraps it in a Holder via f_05daa4, and inserts the keyed entry into the tree with f_05e394.
+   WHAT IT DOES: allocates an 8-byte object via SwgObjectNew holding the ASNullVtable vtable and a zero, wraps it in a Holder via SwgHandleInit, and inserts the keyed entry into the tree with f_05e394.
    HOW: a constructor of a class with an empty-destructor member (its cleanup region is the second, empty landing pad); the allocation is made by the caller, before the region, so the first call stays in the prologue's block; the Holder local gives the destructor pad.
    WAITS: no
    entry: a0 = this (unused), a1 = the tree owner; exit: none */
@@ -5184,10 +5184,10 @@ struct Guard05fbdc { ~Guard05fbdc() {} };
 struct Ctor05fbdc {
     Guard05fbdc g;
     Ctor05fbdc(char *s, int *p) {
-        p[0] = (int)D_1a4480;
+        p[0] = (int)ASNullVtable;
         p[1] = 0;
         Holder h;
-        f_05daa4(&h, p);
+        SwgHandleInit(&h, p);
         int out[4];
         int v = *(int *)(s + 4);
         f_05e394(out, s, &v, &h);
@@ -5195,12 +5195,12 @@ struct Ctor05fbdc {
 };
 inline void *operator new(unsigned, void *p) { return p; }
 void f_05fbdc(void *self, char *s) {
-    int *p = (int *)f_05db08(8);
+    int *p = (int *)SwgObjectNew(8);
     new (self) Ctor05fbdc(s, p);
 }
 
 /* @implements 0x05fc60 us f_05fc60
-   WHAT IT DOES: allocates an 8-byte object via f_05db08 holding the D_1a4480 vtable and a zero, wraps it in a Holder via f_05daa4, and inserts the keyed entry into the tree with f_05e394.
+   WHAT IT DOES: allocates an 8-byte object via SwgObjectNew holding the ASNullVtable vtable and a zero, wraps it in a Holder via SwgHandleInit, and inserts the keyed entry into the tree with f_05e394.
    HOW: a constructor of a class with an empty-destructor member (its cleanup region is the second, empty landing pad); the allocation is made by the caller, before the region, so the first call stays in the prologue's block; the Holder local gives the destructor pad.
    WAITS: no
    entry: a0 = this (unused), a1 = the tree owner; exit: none */
@@ -5208,17 +5208,17 @@ struct Guard05fc60 { ~Guard05fc60() {} };
 struct Ctor05fc60 {
     Guard05fc60 g;
     Ctor05fc60(char *s, int *p) {
-        p[0] = (int)D_1a4480;
+        p[0] = (int)ASNullVtable;
         p[1] = 0;
         Holder h;
-        f_05daa4(&h, p);
+        SwgHandleInit(&h, p);
         int out[4];
         int v = *(int *)(s + 4);
         f_05e394(out, s, &v, &h);
     }
 };
 void f_05fc60(void *self, char *s) {
-    int *p = (int *)f_05db08(8);
+    int *p = (int *)SwgObjectNew(8);
     new (self) Ctor05fc60(s, p);
 }
 
@@ -5297,7 +5297,7 @@ void f_05bf40(char **out, char **src, unsigned pos, unsigned n) {
 
 typedef Holder (*VF1e1b4)(char *self, char *obj, int a2, int cnt, int beg);
 /* @implements 0x05e1b4 us f_05e1b4
-   WHAT IT DOES: asks the object's owner (virtual call at +184) to look up a reference-counted pair for the given range; if found, stores it in the output with its count incremented, otherwise initialises the output as empty with f_05daa4. */
+   WHAT IT DOES: asks the object's owner (virtual call at +184) to look up a reference-counted pair for the given range; if found, stores it in the output with its count incremented, otherwise initialises the output as empty with SwgHandleInit. */
 int *f_05e1b4(int *out, char *obj, int k, char *r) {
     char *t = *(char **)(obj + 4);
     if (t) {
@@ -5309,7 +5309,7 @@ int *f_05e1b4(int *out, char *obj, int k, char *r) {
             return out;
         }
     }
-    f_05daa4(out, 0);
+    SwgHandleInit(out, 0);
     return out;
 }
 
@@ -5561,7 +5561,7 @@ void SwgHeapFree(void *pp) {
 /* @implements 0x04eaa0 us f_04eaa0
    WHAT IT DOES: destructor of a container object: stores its vtable, clears the list member, frees it and runs the base destructor. */
 
-extern char D_1a3698[];
+extern char ASPropertyHandlerVtable[];
 void f_04ee68(void*,void*); void f_04e8d8(void*);
 void SwgHeapFree(void *);
 struct Base { int a; ~Base() { f_04e8d8(this);} };
@@ -5581,7 +5581,7 @@ struct G4eaa0 { ~G4eaa0() {} };
 void f_04eaa0(Outer *o){
   {
     G4eaa0 g;
-    *(void**)o = D_1a3698;
+    *(void**)o = ASPropertyHandlerVtable;
   }
   o->~Outer();
 }
@@ -5594,7 +5594,7 @@ extern "C" void f_04e4b4_nt3b(void *) throw() __asm__("SwgHeapFree");
 void f_04eb44(Outer *o){
   {
     G4eaa0 g;
-    *(void**)o = D_1a3698;
+    *(void**)o = ASPropertyHandlerVtable;
   }
   o->~Outer();
   { G4eaa0 g; SwgHeapFree((char*)o - 4); }
@@ -5602,14 +5602,14 @@ void f_04eb44(Outer *o){
 
 
 
-extern char D_1a4480[];
+extern char ASNullVtable[];
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void*); void f_05e394(void*,void*,void*,void*);
 struct Em { ~Em(){} };
 struct Ob {
   void *vt; int x;
   static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
-  Ob(){ Em e; vt = D_1a4480; x = 0; }
+  Ob(){ Em e; vt = ASNullVtable; x = 0; }
 };
 struct Pair { Ob *p; int *cnt; Pair(Ob *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair(){ SwgHandleReset(this);} };
 /* @draft 0x0529a4 us f_0529a4
@@ -5645,12 +5645,12 @@ void f_04ec74(void *a, int *n) {
   }
 }
 
-extern char D_1a4110[];
+extern char ASUndefinedVtable[];
 struct Ob2 {
   void *vt; int x;
   static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
-  Ob2(){ Em e; vt = D_1a4110; x = 0; }
+  Ob2(){ Em e; vt = ASUndefinedVtable; x = 0; }
 };
 struct Pair2 { Ob2 *p; int *cnt; Pair2(Ob2 *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair2(){ SwgHandleReset(this);} };
 /* @draft 0x052a5c us f_052a5c
@@ -6227,21 +6227,21 @@ extern "C" {
 
 extern char D_1a32b4[];
 extern char D_1a32bc[];
-extern char D_1a3fb0[];
-extern char D_1a3d60[];
-extern char D_1a43d0[];
+extern char ASFunctionVtable[];
+extern char ASSoundObjectVtable[];
+extern char ASStringVtable[];
 extern char D_1a4d14[];
 extern char D_1a30b4[];
-extern char D_1a4868[];
+extern char SwgButtonControllerVtable[];
 extern char D_1a32dc[];
 extern double D_1a4d28;
-extern char D_1a3698[];
+extern char ASPropertyHandlerVtable[];
 extern char D_1a3370[];
 
 void f_05a3e8(void *self, const char *s, void *tmp);
 void f_0604dc(void *self);
 void f_04e8d8(void *self);
-void f_05db44(void *self);
+void SwgObjectDelete(void *self);
 int f_15fb50(void *a, int b);
 int f_161d88(void *a, void *b);
 int f_15e1f0(void *a, void *b);
@@ -6281,12 +6281,12 @@ struct D0630c0 : B04e8d8 {
 };
 
 /* @implements 0x0630c0 us f_0630c0
-   WHAT IT DOES: destructor: stores the vtable D_1a3fb0, destroys the member at +32 (f_0604dc) and the base (f_04e8d8), then calls f_05db44(self). */
+   WHAT IT DOES: destructor: stores the vtable ASFunctionVtable, destroys the member at +32 (f_0604dc) and the base (f_04e8d8), then calls SwgObjectDelete(self). */
 void f_0630c0(void *o)
 {
-    *(void **)o = D_1a3fb0;
+    *(void **)o = ASFunctionVtable;
     ((D0630c0 *)o)->~D0630c0();
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x063880 us f_063880
@@ -6383,12 +6383,12 @@ struct D_21a0 : B1_21a0, B2_21a0 {
 };
 
 /* @implements 0x0621a0 us f_0621a0
-   WHAT IT DOES: destructor body: stores vtables D_1a3d60 and D_1a43d0, then destroys the member (f_05db84) and the two bases (f_04e8c0, f_04e8d8). */
+   WHAT IT DOES: destructor body: stores vtables ASSoundObjectVtable and ASStringVtable, then destroys the member (f_05db84) and the two bases (f_04e8c0, f_04e8d8). */
 void f_0621a0(void *o)
 {
     D_21a0 *d = (D_21a0 *)o;
-    *(void **)o = D_1a3d60;
-    ((B2_21a0 *)d)->vt = D_1a43d0;
+    *(void **)o = ASSoundObjectVtable;
+    ((B2_21a0 *)d)->vt = ASStringVtable;
     d->~D_21a0();
 }
 
@@ -6469,7 +6469,7 @@ struct Base65b30 {
 struct Tr65b30 : Base65b30 {
     Hdr65b30 m;
     ~Tr65b30() {
-        vt = D_1a3698;
+        vt = ASPropertyHandlerVtable;
         Hdr65b30 *mp = &m;
         if (mp->cnt) {
             f_04ee68(mp, W(mp->hdr, 4));
@@ -6496,19 +6496,19 @@ void f_065e10(void *o)
 }
 
 /* @implements 0x065bd4 us f_065bd4
-   WHAT IT DOES: deleting destructor of the tree container: runs the destructor, then calls f_05db44(self). */
+   WHAT IT DOES: deleting destructor of the tree container: runs the destructor, then calls SwgObjectDelete(self). */
 void f_065bd4(void *o)
 {
     ((Tr65b30 *)o)->~Tr65b30();
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* @implements 0x065eb4 us f_065eb4
-   WHAT IT DOES: deleting destructor of the tree container (twin of f_065bd4): runs the destructor, then calls f_05db44(self). */
+   WHAT IT DOES: deleting destructor of the tree container (twin of f_065bd4): runs the destructor, then calls SwgObjectDelete(self). */
 void f_065eb4(void *o)
 {
     ((Tr65b30 *)o)->~Tr65b30();
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 struct T44 {
@@ -6662,17 +6662,17 @@ InsRes *f_061528(InsRes *out, char *t, void *key)
     return out;
 }
 
-extern char D_1a3e10[];
-extern char D_1a4888[];
-extern char D_1a3e50[];
+extern char SwgMovieMemoryVtable[];
+extern char SwgMovieMemoryBaseVtable[];
+extern char ASArrayVtable[];
 void f_0606a0(void *a, void *b, int c);
 void f_060670(void *p);
 
-struct VB4888 { ~VB4888() { *(void **)this = D_1a4888; } };
+struct VB4888 { ~VB4888() { *(void **)this = SwgMovieMemoryBaseVtable; } };
 struct D0622bc : VB4888 {
     ~D0622bc() {
         Tmp16 tt;
-        *(void **)this = D_1a3e10;
+        *(void **)this = SwgMovieMemoryVtable;
         void *c = (void *)W(this, 4);
         ((int (*)(void *, int))((void **)*(void **)c)[3])(c, W(this, 28));
         c = (void *)W(this, 4);
@@ -6683,7 +6683,7 @@ struct D0622bc : VB4888 {
 };
 
 /* @implements 0x0622bc us f_0622bc
-   WHAT IT DOES: destructor: stores vtable D_1a3e10, releases three entries (+28, +12, +16) through virtual slot 3 of the object at +4, then stores vtable D_1a4888. */
+   WHAT IT DOES: destructor: stores vtable SwgMovieMemoryVtable, releases three entries (+28, +12, +16) through virtual slot 3 of the object at +4, then stores vtable SwgMovieMemoryBaseVtable. */
 void f_0622bc(void *o)
 {
     ((D0622bc *)o)->~D0622bc();
@@ -6696,27 +6696,27 @@ struct D062528 : B04e8d8 {
     ~D062528() {
         M060670 *p = &m;
         void *a = (void *)W(p, 4); void *b = (void *)W(p, 8);
-        *(void **)this = D_1a3e50;
+        *(void **)this = ASArrayVtable;
         f_0606a0(a, b, 0);
     }
 };
 
 /* @implements 0x062528 us f_062528
-   WHAT IT DOES: destructor: stores vtable D_1a3e50, calls f_0606a0 on the member at +24, destroys it (f_060670), then destroys the base (f_04e8d8). */
+   WHAT IT DOES: destructor: stores vtable ASArrayVtable, calls f_0606a0 on the member at +24, destroys it (f_060670), then destroys the base (f_04e8d8). */
 void f_062528(void *o)
 {
     ((D062528 *)o)->~D062528();
 }
 
 /* @implements 0x062220 us f_062220
-   WHAT IT DOES: deleting destructor: same as f_0621a0, then calls f_05db44(self). */
+   WHAT IT DOES: deleting destructor: same as f_0621a0, then calls SwgObjectDelete(self). */
 void f_062220(void *o)
 {
     D_21a0 *d = (D_21a0 *)o;
-    *(void **)o = D_1a3d60;
-    ((B2_21a0 *)d)->vt = D_1a43d0;
+    *(void **)o = ASSoundObjectVtable;
+    ((B2_21a0 *)d)->vt = ASStringVtable;
     d->~D_21a0();
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 struct Sub44 { int a, b, c; };
@@ -6724,7 +6724,7 @@ struct E44 {
     int vt; int w1, w2, w3, w4; int b, c; int d1, d2, d3, d4;
 };
 /* @draft 0x061da4 us f_061da4
-   WHAT IT DOES: uninitialized copy: copy-constructs 44-byte records (vtable D_1a4868 plus fields) from [first, last) into dest and returns the end of dest.
+   WHAT IT DOES: uninitialized copy: copy-constructs 44-byte records (vtable SwgButtonControllerVtable plus fields) from [first, last) into dest and returns the end of dest.
    Remaining difference (30/35 words, but every load and store is now in retail's order: c, b, w1..w4, d1..d4 loaded; c, w1..w4, b, d1..d4, vt stored; the vt field is an int so its store stays behind the loads): the cursor and temporary registers are numbered differently (retail first = t6, dest = t5, last = t7, vtable = t8; here first = t5, dest = t4) because retail's two sub-object pointers share v0 while ours leaves v0 as a load temporary. */
 void *f_061da4(char *first, char *last, char *dest)
 {
@@ -6740,25 +6740,25 @@ void *f_061da4(char *first, char *last, char *dest)
             d->w1 = w1; d->w2 = w2; d->w3 = w3; d->w4 = w4;
             ds->b = b;
             d->d1 = d1; d->d2 = d2; d->d3 = d3; d->d4 = d4;
-            d->vt = (int)D_1a4868;
+            d->vt = (int)SwgButtonControllerVtable;
         }
     }
     return dest;
 }
 
 /* @implements 0x0625ac us f_0625ac
-   WHAT IT DOES: deleting destructor: same as f_062528, then calls f_05db44(self). */
+   WHAT IT DOES: deleting destructor: same as f_062528, then calls SwgObjectDelete(self). */
 void f_0625ac(void *o)
 {
     ((D062528 *)o)->~D062528();
-    f_05db44(o);
+    SwgObjectDelete(o);
 }
 
 /* the f_0622bc destructor body without its scratch local; the deleting twin keeps that
    local (Tmp16) around the free call instead */
 struct D062340 : VB4888 {
     ~D062340() {
-        *(void **)this = D_1a3e10;
+        *(void **)this = SwgMovieMemoryVtable;
         void *c = (void *)W(this, 4);
         ((int (*)(void *, int))((void **)*(void **)c)[3])(c, W(this, 28));
         c = (void *)W(this, 4);
@@ -6837,7 +6837,7 @@ int f_062108(void *a, void *b, void *c, void *d, void *e)
     return f_05c950(a, b, c, t, t + W(t, -12));
 }
 
-extern char D_1a41c0[];
+extern char ASMovieClipVtable[];
 void f_0655dc(void *t, int n);
 void f_05f4a0(void *p);
 struct EmA063 { ~EmA063() {} };
@@ -6860,11 +6860,11 @@ struct D06357c : B04e8d8 {
     int w[8];
     M05f4a0 m;
     Tree063 t;
-    ~D06357c() { *(void **)this = D_1a41c0; }
+    ~D06357c() { *(void **)this = ASMovieClipVtable; }
 };
 
 /* @implements 0x06357c us f_06357c
-   WHAT IT DOES: destructor: stores vtable D_1a41c0, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8).
+   WHAT IT DOES: destructor: stores vtable ASMovieClipVtable, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8).
    HOW: the tree header owner has an empty-destructor base (retail's bare second landing pad) and frees through an inline function (the argument stays a pseudo, so sched1 hoists its load above the exception-pointer copy), as f_04e6d0.
    WAITS: no
    entry: a0 = object; exit: none */
@@ -6961,16 +6961,16 @@ namespace swg4e {
 
 extern "C" {
 void *SwgHeapAlloc(unsigned n);
-void *f_05db08(unsigned n);
-void f_05daa4(void *self, void *a1);
-void f_05db44(void *);
+void *SwgObjectNew(unsigned n);
+void SwgHandleInit(void *self, void *a1);
+void SwgObjectDelete(void *);
 double drand48(void);
 int f_06b624(void *, void *, void *);
 void f_15f714(void *, void *);
 void f_15f6f8(void *);
-extern char D_1a4320[];
-extern char D_1a4270[];
-extern char D_1a4060[];
+extern char ASIntegerVtable[];
+extern char ASFloatVtable[];
+extern char ASBooleanVtable[];
 int f_15e0f4(void *);
 void f_15f190(void *, float *, float *);
 void f_15f1bc(void *, float *, float *);
@@ -6982,18 +6982,18 @@ int f_15c278(void *, int);
 }
 
 struct Ref { int a, b; Ref(void *p); ~Ref() {} };
-inline Ref::Ref(void *p) { f_05daa4(this, p); }
+inline Ref::Ref(void *p) { SwgHandleInit(this, p); }
 struct NumD {
     void *vt; int z; double d;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumD(double x) { vt = (void *)D_1a4270; d = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumD(double x) { vt = (void *)ASFloatVtable; d = x; z = 0; }
 };
 struct NumI {
     void *vt; int z; int v;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumI(int x) { vt = (void *)D_1a4320; v = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumI(int x) { vt = (void *)ASIntegerVtable; v = x; z = 0; }
 };
 extern "C" {
 double f_11c448(double);
@@ -7030,9 +7030,9 @@ inline void *vc9(char *obj) {
 
 struct NumB {
     void *vt; int z; char b;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumB(char x) { vt = (void *)D_1a4060; b = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumB(char x) { vt = (void *)ASBooleanVtable; b = x; z = 0; }
 };
 struct Ref0 { int a, b; ~Ref0() {} };
 struct H { int a; int *rc; H(const H &o) { a = o.a; rc = o.rc; if (rc) ++*rc; } };
@@ -7041,9 +7041,9 @@ struct N { int l, r, p, q; V v; };
 inline void *operator new(unsigned, void *p) throw() { return p; }
 struct Num {
     void *vt; int z; double d;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    Num() { double t = drand48(); vt = (void *)D_1a4270; d = t; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    Num() { double t = drand48(); vt = (void *)ASFloatVtable; d = t; z = 0; }
 };
 
 extern "C" {
@@ -7133,7 +7133,7 @@ struct Q2 {
 };
 void f_06b0f0(void *, int, void *, int);
 /* @implements 0x067cbc us f_067cbc
-   WHAT IT DOES: calls virtual slot 20 of the object at +52 (with the object at +40, result into a local), virtual slot 23 of its second element, and passes the slot-9 result of the +44 object, the local and that value with the +40 object to f_06b0f0; returns an empty reference through f_05daa4. */
+   WHAT IT DOES: calls virtual slot 20 of the object at +52 (with the object at +40, result into a local), virtual slot 23 of its second element, and passes the slot-9 result of the +44 object, the local and that value with the +40 object to f_06b0f0; returns an empty reference through SwgHandleInit. */
 Ref f_067cbc(char *o) {
     void *v = *(void **)(o + 44);
     int s1 = ((int (*)(void *))((void **)*(void **)v)[9])(v);
@@ -7250,7 +7250,7 @@ void SwgHandleReset(void *);
 void f_0678b0(void *, void *, void *, void *, int, void *);
 struct Hd {
     int a; int *rc;
-    Hd(void *p) { f_05daa4(this, p); }
+    Hd(void *p) { SwgHandleInit(this, p); }
     Hd(const Hd &o) { a = o.a; rc = o.rc; if (rc) ++*rc; }
     ~Hd() { SwgHandleReset(this); }
 };
@@ -7291,8 +7291,8 @@ extern char D_1a4900[];
 extern char D_1a4960[];
 struct Ob48 {
     char b[48];
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
     Ob48(char *o, int c, int d, int e) { f_06b4a4(this, *(void **)(o + 40), c, d, e); }
 };
 /* @draft 0x0698e4 us f_0698e4
@@ -7681,25 +7681,25 @@ struct It2 {
     It2 &operator++() { ++p; return *this; }
     bool operator!=(const It2 &o) const { return p != o.p; }
 };
-void *f_05db08(unsigned n);
-void f_05db44(void *);
+void *SwgObjectNew(unsigned n);
+void SwgObjectDelete(void *);
 void f_04e8c0(void *) throw();
 void f_04e8d8(void *);
 void SwgHeapFree(void *);
 void f_04ee68(void *, void *);
 void f_05e4a8(void *, void *);
-extern char D_1a43d0[];
-extern char D_1a3698[];
-extern char D_1a41c0[];
+extern char ASStringVtable[];
+extern char ASPropertyHandlerVtable[];
+extern char ASMovieClipVtable[];
 }
 struct Base0 { void *vt; int z; unsigned char b; int w0, w1, w2, w3; ~Base0() { f_04e8c0(this); } };
 struct Obj0 : Base0 {
     int s;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
     Obj0(Obj0 *o) {
         z = 0;
-        vt = D_1a43d0;
+        vt = ASStringVtable;
         b = ((Base0*)o)->b; w0 = o->w0; w1 = o->w1; w2 = o->w2; w3 = o->w3;
         f_05e4a8(&s, &o->s);
     }
@@ -7725,7 +7725,7 @@ struct Lst1 { int pad; Node1 *head; int size;
   } }
  ~Lst1(){ Node1 *h = head; SwgHeapFree(h);} };
 struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
-struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = D_1a3698; m.clear(); } };
+struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = ASPropertyHandlerVtable; m.clear(); } };
 void f_05f4a0(void *);
 void f_0655dc(void *, void *);
 struct Lst2 { int pad; Node1 *head; int size;
@@ -7739,7 +7739,7 @@ struct Lst2 { int pad; Node1 *head; int size;
   } }
  ~Lst2(){ Node1 *h = head; SwgHeapFree(h);} };
 struct M32 { int w[4]; ~M32() { f_05f4a0(this); } };
-struct Tr2 : BaseT { int pad2[2]; M32 m32; Lst2 m; ~Tr2() { vt = D_1a41c0; m.clear(); } };
+struct Tr2 : BaseT { int pad2[2]; M32 m32; Lst2 m; ~Tr2() { vt = ASMovieClipVtable; m.clear(); } };
 extern "C" {
 /* @implements 0x06646c us f_06646c
    WHAT IT DOES: destructor of a tree container: empties the tree and frees its header node. */
@@ -7748,14 +7748,14 @@ void f_06646c(Tr1 *o) { o->~Tr1(); }
    WHAT IT DOES: destructor of a tree container (twin of f_06646c): empties the tree and frees its header node. */
 void f_0667a4(Tr1 *o) { o->~Tr1(); }
 /* @implements 0x066510 us f_066510
-   WHAT IT DOES: deleting destructor of the tree container: runs the destructor, then frees the object with f_05db44. */
-void f_066510(Tr1 *o) { o->~Tr1(); f_05db44(o); }
+   WHAT IT DOES: deleting destructor of the tree container: runs the destructor, then frees the object with SwgObjectDelete. */
+void f_066510(Tr1 *o) { o->~Tr1(); SwgObjectDelete(o); }
 /* @implements 0x066848 us f_066848
    WHAT IT DOES: deleting destructor of the tree container (twin of f_066510). */
-void f_066848(Tr1 *o) { o->~Tr1(); f_05db44(o); }
+void f_066848(Tr1 *o) { o->~Tr1(); SwgObjectDelete(o); }
 /* @implements 0x063638 us f_063638
-   WHAT IT DOES: deleting destructor of a tree container with an extra member at +32: empties the tree at +48, frees its header, destroys the member and base, then frees the object with f_05db44. */
-void f_063638(Tr2 *o) { o->~Tr2(); f_05db44(o); }
+   WHAT IT DOES: deleting destructor of a tree container with an extra member at +32: empties the tree at +48, frees its header, destroys the member and base, then frees the object with SwgObjectDelete. */
+void f_063638(Tr2 *o) { o->~Tr2(); SwgObjectDelete(o); }
 inline bool lt4d(unsigned a, unsigned b) { return a < b; }
 char *f_066f5c(void *, void *);
 void f_066cdc(void *, void *);
@@ -8575,7 +8575,7 @@ void *f_154448(void*,void*,void*,int); void f_05cbd4(void*); extern char D_1a490
 void f_05dd24(void*,void*,void*); void f_05e264(void*,int);
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void*); void f_05e394(void*,void*,void*,void*);
 void f_05f64c(void*,void*,void*); void f_05dd24(void*,void*,void*); void f_05e264(void*,int); void f_05dbf4(void*,void*,void*); void f_05dddc(void*,void*,void*);
-extern char D_1a4060[]; extern char D_1a4320[];
+extern char ASBooleanVtable[]; extern char ASIntegerVtable[];
 struct Em { ~Em(){} };
 struct H { int *o; int *cnt; ~H(){ SwgHandleReset(this);} };
 struct PP { void *p; ~PP(){} };
@@ -8584,20 +8584,20 @@ struct ObB {
   void *vt; int x; char c;
   static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
-  ObB(int v){ Em e; vt = D_1a4060; x = 0; c = v; }
+  ObB(int v){ Em e; vt = ASBooleanVtable; x = 0; c = v; }
 };
 struct ObI {
   void *vt; int x; int c;
   static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
-  ObI(int v){ Em e; vt = D_1a4320; x = 0; c = v; }
+  ObI(int v){ Em e; vt = ASIntegerVtable; x = 0; c = v; }
 };
-extern char D_1a4270[];
+extern char ASFloatVtable[];
 struct ObD {
   void *vt; int x; double c;
   static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
-  ObD(double v){ Em e; vt = D_1a4270; x = 0; c = v; }
+  ObD(double v){ Em e; vt = ASFloatVtable; x = 0; c = v; }
 };
 struct R { int *a; int *c; ~R(){ SwgHandleReset(this);} };
 struct It { int *p; It(){} It(const It&o){p=o.p;} };
@@ -8807,9 +8807,9 @@ extern char D_1a3234[];
 extern char D_291400[];
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
-void *f_05db08(unsigned n);
-void f_05db44(void *);
-void f_05daa4(void *, void *);
+void *SwgObjectNew(unsigned n);
+void SwgObjectDelete(void *);
+void SwgHandleInit(void *, void *);
 void f_05e394(void *, void *, void *, void *);
 void SwgHandleReset(void *);
 void SwgHeapFree(void *);
@@ -9081,9 +9081,9 @@ bool f_0649b0(unsigned char *self, int *other) {
 namespace swg6a {
 extern "C" {
 void *SwgHeapAlloc(unsigned n);
-void *f_05db08(unsigned n);
-void f_05daa4(void *self, void *a1);
-void f_05db44(void *);
+void *SwgObjectNew(unsigned n);
+void SwgHandleInit(void *self, void *a1);
+void SwgObjectDelete(void *);
 void SwgHandleReset(void *);
 void *f_15c098(void *, int, int);
 int f_15c07c(void *, int, int);
@@ -9104,14 +9104,14 @@ extern char D_1a4900[], D_1a493c[], D_1a4d14[];
 }
 
 struct Ref { int a, b; Ref(void *p); ~Ref() {} };
-inline Ref::Ref(void *p) { f_05daa4(this, p); }
+inline Ref::Ref(void *p) { SwgHandleInit(this, p); }
 struct It4 { int *p; It4() {} It4(const It4 &o) { p = o.p; } };
 struct Pr { int k, v; };
 struct Hd { int a, b; ~Hd() { SwgHandleReset(this); } };
 struct Obj64 {
     char pad[64];
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
     Obj64(void *x) { f_05f374(this, x, 1); }
 };
 
@@ -9346,7 +9346,7 @@ extern "C" {
 
 void *SwgHeapAlloc(int);
 int rand(void);
-extern char D_1a4320[];
+extern char ASIntegerVtable[];
 void SwgHandleReset(void *);
 void SwgHeapFree(void *);
 void f_04e8c0(void *);
@@ -9354,7 +9354,7 @@ void f_04e8d8(void *);
 int f_05df80(void *, void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 void f_05daec(void *);
 void f_05db84(void *);
 void f_05e4a8(void *, void *);
@@ -9366,8 +9366,8 @@ void *f_05b964(void *, void *, void *, void *, int);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern char D_291400[];
-extern char D_1a3014[], D_1a301c[], D_1a3024[], D_1a302c[], D_1a4060[], D_1a4270[], D_1a43d0[];
-extern char D_1a3760[], D_1a3d60[], D_1a4900[], D_1a4960[], D_1a4d14[];
+extern char D_1a3014[], D_1a301c[], D_1a3024[], D_1a302c[], ASBooleanVtable[], ASFloatVtable[], ASStringVtable[];
+extern char ASSObjectVtable[], ASSoundObjectVtable[], D_1a4900[], D_1a4960[], D_1a4d14[];
 
 /* reference-counted pointer pair: object and a heap count; the destructor is SwgHandleReset */
 struct Ref {
@@ -9423,7 +9423,7 @@ static inline void init_map(char *m) {
 }
 
 /* @draft 0x05aaf8 us f_05aaf8
-   WHAT IT DOES: ActionScript context native-call dispatcher. Asks the called object (virtual +80) for a tag, then compares it with the name entries at +168..+248 of the context. +168 and +216 run virtual hooks +264 and +268. +184, +200 and +232 pop the argument on top of the stack at +328, call a pointer-to-member getter on the next argument (char, 8-byte pair or string), pop that many further entries and push a new boxed value object (vtables D_1a4060, D_1a4270, D_1a43d0). +248 pops its arguments and pushes a new 60-byte object configured via virtual +56 with the context's reference at +380. Otherwise it looks the tag up with f_05a61c and, if the result casts (f_154448) builds a 28-byte object and hands it to f_05b964; if not it prints the "ASContextImpl::NewInternal" diagnostic via iprintf and discards the arguments. Always finishes with virtual +68 on the context and returns the hidden result pointer.
+   WHAT IT DOES: ActionScript context native-call dispatcher. Asks the called object (virtual +80) for a tag, then compares it with the name entries at +168..+248 of the context. +168 and +216 run virtual hooks +264 and +268. +184, +200 and +232 pop the argument on top of the stack at +328, call a pointer-to-member getter on the next argument (char, 8-byte pair or string), pop that many further entries and push a new boxed value object (vtables ASBooleanVtable, ASFloatVtable, ASStringVtable). +248 pops its arguments and pushes a new 60-byte object configured via virtual +56 with the context's reference at +380. Otherwise it looks the tag up with f_05a61c and, if the result casts (f_154448) builds a 28-byte object and hands it to f_05b964; if not it prints the "ASContextImpl::NewInternal" diagnostic via iprintf and discards the arguments. Always finishes with virtual +68 on the context and returns the hidden result pointer.
    Remaining difference: not compared; draft transcription of the whole body, register allocation and landing-pad layout will differ. */
 char *f_05aaf8(char *s0, char *s6, void **a2) {
     Tag tag;
@@ -9449,12 +9449,12 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
             Pa *tg = (Pa *)*(char **)(top(t) + 8);
             v = (tg->*pm)();
         }
-        ob[0] = (int)D_1a4060;
+        ob[0] = (int)ASBooleanVtable;
         *(char *)(ob + 2) = v;
         ob[1] = 0;
         for (int i = 0; i < n; i++) pop(t);
         Ref h;
-        f_05daa4(&h, ob);
+        SwgHandleInit(&h, ob);
         push(t, &h);
         ((void (*)(void *))vf(s0, 17))(s0);
         return s6;
@@ -9475,13 +9475,13 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
             Pb *tg = (Pb *)*(char **)(top(t) + 8);
             v = (tg->*pm)();
         }
-        ob[0] = (int)D_1a4270;
+        ob[0] = (int)ASFloatVtable;
         ob[2] = v.a;
         ob[3] = v.b;
         ob[1] = 0;
         for (int i = 0; i < n; i++) pop(t);
         Ref h;
-        f_05daa4(&h, ob);
+        SwgHandleInit(&h, ob);
         push(t, &h);
         ((void (*)(void *))vf(s0, 17))(s0);
         return s6;
@@ -9508,7 +9508,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         } else {
             str.p = empty_str();
         }
-        ob[0] = (int)D_1a43d0;
+        ob[0] = (int)ASStringVtable;
         *(char *)(ob + 2) = 1;
         ob[4] = -1;
         ob[1] = 0;
@@ -9520,7 +9520,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         f_05db84(&str);
         for (int i = 0; i < n; i++) pop(t);
         Ref h;
-        f_05daa4(&h, ob);
+        SwgHandleInit(&h, ob);
         push(t, &h);
         f_05daec(&h);
         ((void (*)(void *))vf(s0, 17))(s0);
@@ -9535,12 +9535,12 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         o[0] = 60;
         char *s1 = (char *)(o + 1);
         char *s3 = (char *)(o + 3);
-        *(char **)s1 = D_1a3760;
+        *(char **)s1 = ASSObjectVtable;
         *(int *)(s1 + 4) = 0;
         *(int *)(s3 + 4) = 0;
         init_map(s3);
-        *(char **)s1 = D_1a3d60;
-        *(char **)(s1 + 24) = D_1a43d0;
+        *(char **)s1 = ASSoundObjectVtable;
+        *(char **)(s1 + 24) = ASStringVtable;
         *(char *)(s1 + 32) = 1;
         *(int *)(s1 + 40) = -1;
         *(int *)(s1 + 36) = 0;
@@ -9572,7 +9572,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         *(int *)o = 28;
         char *s2 = o + 4;
         char *s1 = o + 12;
-        *(char **)s2 = D_1a3760;
+        *(char **)s2 = ASSObjectVtable;
         *(int *)(s2 + 4) = 0;
         init_map(s1);
         Ref r2;
@@ -9649,7 +9649,7 @@ static inline It end_it(char *t) { It r; r.n = *(char **)(t + 4); return r; }
 static inline It insert(char *t, It pos, Ref *h) { It r; f_05e394(&r, t, &pos, h); return r; }
 
 /* @draft 0x058c10 us f_058c10
-   WHAT IT DOES: pops the top argument off the stack at +328 and asks it for a count (virtual +92), then pushes a new 16-byte boxed object (vtable D_1a4320) holding rand() modulo that count (zero when the count is zero).
+   WHAT IT DOES: pops the top argument off the stack at +328 and asks it for a count (virtual +92), then pushes a new 16-byte boxed object (vtable ASIntegerVtable) holding rand() modulo that count (zero when the count is zero).
    Remaining difference: the stack-slot iterator temporaries (size 364 vs 388); the iterator class does not yet reproduce retail's 16/32/48 slot layout. */
 void f_058c10(char *s) {
     char *t = s + 328;
@@ -9663,7 +9663,7 @@ void f_058c10(char *s) {
     int r = rand();
     int v = 0;
     if (n) v = r % n;
-    ob[0] = (int)D_1a4320;
+    ob[0] = (int)ASIntegerVtable;
     ob[2] = v;
     ob[1] = 0;
     Ref h;
@@ -9686,13 +9686,13 @@ namespace swg6b {
 extern "C" {
 #define Q6(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void f_04eee8(void *, void *);
-void f_05f4d0(void *, void *, void *); void f_05daa4(void *, void *);
+void f_05f4d0(void *, void *, void *); void SwgHandleInit(void *, void *);
 int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void f_05f1f4(void *, void *, void *); void f_05f238(void *, void *, void *, void *);
 void f_05a3e8(void *, void *, void *); void f_05e540(void *, void *, void *);
 int sprintf(char *, const char *, ...);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
-extern char D_1a3760[], D_1a41c0[];
+extern char ASSObjectVtable[], ASMovieClipVtable[];
 struct Em6 { ~Em6() {} };
 struct Hd6 { int *p; int *c; ~Hd6() { SwgHandleReset(this); } };
 struct Str6 {
@@ -9712,11 +9712,11 @@ struct Obj6 {
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Obj6(void *owner) {
     Em6 e;
-    Q6(this, 0) = (int)D_1a3760;
+    Q6(this, 0) = (int)ASSObjectVtable;
     Q6(this, 4) = 0; Q6(this, 12) = 0;
     int *n = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)n; n[1] = 0;
-    Q6(this, 0) = (int)D_1a41c0;
+    Q6(this, 0) = (int)ASMovieClipVtable;
     n[2] = (int)n; n[3] = (int)n;
     Q6(this, 24) = (int)owner;
     Q6(this, 16) = 0; n[0] = 0;
@@ -9739,7 +9739,7 @@ static inline char *slot6(char *tree, int *kp) {
   if (it == end || (unsigned)*kp < (unsigned)Q6(it, 16)) {
     int tmp[6]; char *hint = it, *res;
     tmp[0] = 0; tmp[1] = -1; tmp[2] = 0; tmp[3] = 0;
-    f_05daa4(&tmp[4], 0);
+    SwgHandleInit(&tmp[4], 0);
     int pr[7];
     pr[0] = *kp; pr[1] = tmp[0]; pr[2] = tmp[1]; pr[3] = tmp[2]; pr[4] = tmp[3]; pr[5] = tmp[4]; pr[6] = tmp[5];
     if (pr[6]) ++*(int *)pr[6];
@@ -9817,13 +9817,13 @@ void f_050e04(char *self, char *P) {
 void f_05f64c(void *, void *, void *); void f_05e394(void *, void *, void *, void *);
 void f_05e4a8(void *, void *); int f_15c098(int, int);
 void f_05a44c(void *, const char *, void *); void f_05a578(void *, void *, void *); void f_05fadc(void *, void *);
-extern char D_291400[], D_1a43d0[], D_1a2e9c[], D_1a2ea0[];
+extern char D_291400[], ASStringVtable[], D_1a2e9c[], D_1a2ea0[];
 struct Ob36 {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Ob36(void *path) {
     Em6 e;
-    Q6(this, 0) = (int)D_1a43d0; Q6(this, 16) = -1; Q6(this, 4) = 0;
+    Q6(this, 0) = (int)ASStringVtable; Q6(this, 16) = -1; Q6(this, 4) = 0;
     *((char *)this + 8) = 1;
     Q6(this, 12) = 0; Q6(this, 24) = 0;
     f_05e4a8((char *)this + 28, path);
@@ -9879,7 +9879,7 @@ void f_051ecc(char *self) {
 
 
 void *f_154448(void *, void *, void *, int); void *f_15fa60(int, void *); void f_15fb50(void *, int);
-void *f_05db08(int); void f_05f374(void *, void *, int); void f_05dc90(void *, void *); void f_05daec(void *);
+void *SwgObjectNew(int); void f_05f374(void *, void *, int); void f_05dc90(void *, void *); void f_05daec(void *);
 char *f_05f0b8(void *, void *); void f_05f524(void *, void *, void *); void SwgHandleAssign(void *, void *); void f_05db68(void *);
 void f_05f6a8(void *, int, void *); void f_05f954(void *, void *, void *); void f_05f998(void *, void *, void *, void *);
 extern char D_1a4900[], D_1a493c[];
@@ -9922,9 +9922,9 @@ void f_0517f8(char *self) {
       if ((unsigned)s3 < sz) e = (void *)((int *)Q6(s5, 36))[s3];
       if (e) f_15fb50(e, 0);
     }
-    void *o = f_05db08(64);
+    void *o = SwgObjectNew(64);
     f_05f374(o, P, 1);
-    Hd6 r; f_05daa4(&r, o);
+    Hd6 r; SwgHandleInit(&r, o);
     Q6(P, 332) = (int)r.p;
     char t1[8];
     f_05dc90(t1, self + 372);
@@ -9966,7 +9966,7 @@ void f_0517f8(char *self) {
 
 
 void f_05b780(void *, int); void f_05b858(void *, void *); void f_06053c(void *, void *, void *); void f_04ea4c(void *, void *, void *);
-extern char D_1a3fb0[], D_1a3698[];
+extern char ASFunctionVtable[], ASPropertyHandlerVtable[];
 struct Pt6 {
   void *p; int *cnt;
   Pt6(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
@@ -9981,10 +9981,10 @@ struct ObA6 {
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObA6(void *a, void *b, int n) {
     Em6 e;
-    Q6(this, 0) = (int)D_1a3760; Q6(this, 4) = 0; Q6(this, 12) = 0;
+    Q6(this, 0) = (int)ASSObjectVtable; Q6(this, 4) = 0; Q6(this, 12) = 0;
     int *nd = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)nd; nd[1] = 0;
-    Q6(this, 0) = (int)D_1a3fb0;
+    Q6(this, 0) = (int)ASFunctionVtable;
     nd[2] = (int)nd; Q6(this, 16) = 0; nd[3] = (int)nd;
     Q6(this, 28) = (int)b; nd[0] = 0; Q6(this, 24) = (int)a;
     Q6(this, 36) = 0; Q6(this, 40) = 0; Q6(this, 44) = 0;
@@ -9992,10 +9992,10 @@ struct ObA6 {
   }
   ObA6(ObA6 *src) {
     Em6 e;
-    Q6(this, 0) = (int)D_1a3760; Q6(this, 4) = 0; Q6(this, 12) = 0;
+    Q6(this, 0) = (int)ASSObjectVtable; Q6(this, 4) = 0; Q6(this, 12) = 0;
     int *nd = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)nd; nd[1] = 0;
-    Q6(this, 0) = (int)D_1a3fb0;
+    Q6(this, 0) = (int)ASFunctionVtable;
     Q6(this, 16) = 0; nd[2] = (int)nd;
     Q6(this, 36) = 0; Q6(this, 40) = 0;
     nd[3] = (int)nd; Q6(this, 24) = Q6(src, 24); Q6(this, 28) = Q6(src, 28); nd[0] = 0;
@@ -10008,10 +10008,10 @@ struct ObB6 {
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObB6() {
     Em6 e;
-    Q6(this, 0) = (int)D_1a3760; Q6(this, 4) = 0; Q6(this, 12) = 0;
+    Q6(this, 0) = (int)ASSObjectVtable; Q6(this, 4) = 0; Q6(this, 12) = 0;
     int *nd = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)nd; nd[1] = 0;
-    Q6(this, 0) = (int)D_1a3698;
+    Q6(this, 0) = (int)ASPropertyHandlerVtable;
     nd[2] = (int)nd; Q6(this, 16) = 0; nd[3] = (int)nd; nd[0] = 0;
     int tag[16]; int junk;
     f_04ea4c((char *)this + 24, &junk, tag);
@@ -10059,12 +10059,12 @@ void f_056390(char *self, void *x, int id, int n, const unsigned char *bytes) {
 }
 
 
-int f_05df80(void *, void *); extern const char *D_1d2d7c[20]; extern char D_1a4110[];
+int f_05df80(void *, void *); extern const char *D_1d2d7c[20]; extern char ASUndefinedVtable[];
 struct Ob12 {
   void *vt; int x;
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  Ob12() { Em6 e; vt = D_1a4110; x = 0; }
+  Ob12() { Em6 e; vt = ASUndefinedVtable; x = 0; }
 };
 static inline int vcall0(void *o, int slot) { return ((int (*)(void *))(*(void ***)o)[slot])(o); }
 /* @draft 0x053534 us f_053534
@@ -10172,23 +10172,23 @@ void f_0530a8(char *self) {
 #undef FLD
 #undef DBL
 namespace swg6d { extern "C" {
-void *f_05db08(int);
-void f_05daa4(void *, void *);
+void *SwgObjectNew(int);
+void SwgHandleInit(void *, void *);
 void f_05e394(void *, void *, void *, void *);
 void SwgHandleReset(void *);
-extern char D_1a4480[];
+extern char ASNullVtable[];
 struct Holder { int a, b; ~Holder() { SwgHandleReset(this); } };
 struct Itr { char *p; Itr(char*q){p=q;} Itr(const Itr&o){p=o.p;} };
 struct It { char *p; It(char*q){p=q;} It(const It&o){p=o.p;} };
 /* @draft 0x062e80 us f_062e80
-   WHAT IT DOES: allocates an 8-byte object holding the D_1a4480 vtable and a zero, wraps it in a Holder, inserts the keyed entry into the tree with f_05e394, then walks the element array at +28..+32 of the first argument (8-byte entries) inserting each into the tree.
+   WHAT IT DOES: allocates an 8-byte object holding the ASNullVtable vtable and a zero, wraps it in a Holder, inserts the keyed entry into the tree with f_05e394, then walks the element array at +28..+32 of the first argument (8-byte entries) inserting each into the tree.
    Remaining difference: stack layout of the insert temporaries and the iterator slot; two landing pads missing */
 void f_062e80(char *s0, char *s) {
-    int *p = (int *)f_05db08(8);
-    p[0] = (int)D_1a4480;
+    int *p = (int *)SwgObjectNew(8);
+    p[0] = (int)ASNullVtable;
     p[1] = 0;
     Holder h;
-    f_05daa4(&h, p);
+    SwgHandleInit(&h, p);
     int out[4];
     int v = *(int *)(s + 4);
     f_05e394(out, s, &v, &h);
@@ -10201,18 +10201,18 @@ void f_062e80(char *s0, char *s) {
         it.p += 8;
     }
 }
-extern char D_1a4320[];
+extern char ASIntegerVtable[];
 struct Vec8 { int a, b, c; int size() { return (c - b) >> 3; } };
 /* @draft 0x062d5c us f_062d5c
-   WHAT IT DOES: builds the same 8-byte keyed entry as f_062e80 and inserts it, then for each index of the 8-byte-element vector at +24 allocates a 12-byte object (vtable D_1a4320, zero, index), wraps it in a Holder and inserts it into the tree with f_05e394.
+   WHAT IT DOES: builds the same 8-byte keyed entry as f_062e80 and inserts it, then for each index of the 8-byte-element vector at +24 allocates a 12-byte object (vtable ASIntegerVtable, zero, index), wraps it in a Holder and inserts it into the tree with f_05e394.
    Remaining difference: register allocation (object and key pointers swapped between s0/s1) and landing-pad placement */
 void f_062d5c(char *s0, char *s) {
-    int *p = (int *)f_05db08(8);
-    p[0] = (int)D_1a4480;
+    int *p = (int *)SwgObjectNew(8);
+    p[0] = (int)ASNullVtable;
     p[1] = 0;
     {
     Holder h;
-    f_05daa4(&h, p);
+    SwgHandleInit(&h, p);
     int out[4];
     int v = *(int *)(s + 4);
     f_05e394(out, s, &v, &h);
@@ -10221,11 +10221,11 @@ void f_062d5c(char *s0, char *s) {
     unsigned i = 0;
     for (;;) {
         if (!(i < (unsigned)vec->size())) break;
-        int *q = (int *)f_05db08(12);
-        q[0] = (int)D_1a4320;
+        int *q = (int *)SwgObjectNew(12);
+        q[0] = (int)ASIntegerVtable;
         q[1] = 0;
         Holder h;
-        f_05daa4(&h, q);
+        SwgHandleInit(&h, q);
         q[2] = i;
         int v2 = *(int *)(s + 4);
         int out2[4];
@@ -10301,23 +10301,23 @@ R4 f_06435c(char *o, char *x) {
 }
 
 extern unsigned char D_1a4d14;
-extern char D_1a43d0[];
+extern char ASStringVtable[];
 int f_15c098(int, int);
 void f_05a3e8(void *, int, void *);
 void f_05e4a8(void *, void *);
 int f_06264c(void *);
 void f_05db84(void *);
 void f_04e8c0(void *);
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 void SwgHandleAssign(void *, void *);
 void SwgHandleReset(void *);
 struct StrT { int w; ~StrT() { f_05db84(this); } };
 struct Sx {
     char *vt; int w4; unsigned char b8; int w12, w16, w20, w24; int s28;
-    ~Sx() { vt = D_1a43d0; f_05db84(&s28); f_04e8c0(this); }
+    ~Sx() { vt = ASStringVtable; f_05db84(&s28); f_04e8c0(this); }
 };
 /* @draft 0x062bd4 us f_062bd4
-   WHAT IT DOES: builds a source string pointer (via f_15c098 when the key at +4 is not -1, else by terminating the string held through the pointer at +12), wraps it in a COW string with f_05a3e8, builds a local stream-like object (vtable D_1a43d0, byte flag 1, field -1, string copy via f_05e4a8), gets an index from f_06264c, destroys the object, then stores a default Holder into slot idx (8-byte stride) of the array at self+28 with SwgHandleAssign.
+   WHAT IT DOES: builds a source string pointer (via f_15c098 when the key at +4 is not -1, else by terminating the string held through the pointer at +12), wraps it in a COW string with f_05a3e8, builds a local stream-like object (vtable ASStringVtable, byte flag 1, field -1, string copy via f_05e4a8), gets an index from f_06264c, destroys the object, then stores a default Holder into slot idx (8-byte stride) of the array at self+28 with SwgHandleAssign.
    Remaining difference: stack slot layout of the locals, landing-pad blocks and the register for the source pointer; 74 of 98 words differ */
 void f_062bd4(char *self, int *a) {
     StrT tmp;
@@ -10335,7 +10335,7 @@ void f_062bd4(char *self, int *a) {
     int idx;
     {
     Sx o;
-    o.vt = D_1a43d0;
+    o.vt = ASStringVtable;
     o.b8 = 1;
     o.w16 = -1;
     o.w4 = 0; o.w12 = 0; o.w20 = 0; o.w24 = 0;
@@ -10344,7 +10344,7 @@ void f_062bd4(char *self, int *a) {
     }
     char *ptr = *(char **)(self + 28) + idx * 8;
     Holder h;
-    f_05daa4(&h, 0);
+    SwgHandleInit(&h, 0);
     SwgHandleAssign(ptr, &h);
 }
 
@@ -10406,7 +10406,7 @@ extern "C" {
 void *SwgHeapAlloc(int);
 void SwgHandleReset(void *);
 void SwgHeapFree(void *);
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 void f_05db84(void *);
 void f_05e4a8(void *, void *);
 void f_05dff0(void *, void *, void *);
@@ -10417,14 +10417,14 @@ void f_064c6c(void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
 void f_04e8c0(void *);
-extern char D_1a3760[];
+extern char ASSObjectVtable[];
 struct RbN { int color; RbN *parent, *left, *right; };
 void f_064cfc(RbN *, RbN **);
 void f_064d44(RbN *, RbN **);
 void f_04eda0(void *);
 void f_04ee08(void *, void *);
 void f_04ec74(void *, void *);
-extern char D_1a4530[], D_1a4678[];
+extern char ASContextVtable[], SwgASContextBaseVtable[];
 void f_061da4(void *, void *, void *, int);
 void f_061e30(void *, void *, void *, int);
 void f_04e65c2(void *, void *, int) __asm__("f_04e65c");
@@ -10442,7 +10442,7 @@ void f_05a3e8(void *, void *, void *);
 void f_05e540(void *, void *, void *);
 int f_15c07c(void *, int);
 struct It4 { int p; It4() {} It4(const It4 &o) { p = o.p; } };
-struct RefH { int p, rc; RefH() {} RefH(void *x) { f_05daa4(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
+struct RefH { int p, rc; RefH() {} RefH(void *x) { SwgHandleInit(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
 struct Val24 { int a, b, c, d; RefH r; Val24() : r((void *)0) {} };
 struct KV28 { int key; Val24 v; };
 struct KV28;
@@ -10499,18 +10499,18 @@ void f_05e6cc(int *self, char *owner, void *name) {
     }
 }
 
-extern char D_1a3760[], D_1a41c0[];
+extern char ASSObjectVtable[], ASMovieClipVtable[];
 /* @draft 0x05f374 us f_05f374
-   WHAT IT DOES: constructs a movie-clip style object: base part (vtable D_1a3760, an empty tree at +8 with an allocated 40-byte header node linked to itself), then the derived vtable D_1a41c0, a pointer at +24, a flag byte at +28, an empty four-word vector at +32 and a second empty tree at +48 with a 24-byte header node linked to itself.
+   WHAT IT DOES: constructs a movie-clip style object: base part (vtable ASSObjectVtable, an empty tree at +8 with an allocated 40-byte header node linked to itself), then the derived vtable ASMovieClipVtable, a pointer at +24, a flag byte at +28, an empty four-word vector at +32 and a second empty tree at +48 with a 24-byte header node linked to itself.
    Remaining difference: the three landing pads (base destroy f_04e8c0, vector buffer free SwgHeapFree, map destroy f_04e8d8) are not reproduced. */
 void f_05f374(char *s0, char *a1, int flag) {
-    *(char **)s0 = D_1a3760;
+    *(char **)s0 = ASSObjectVtable;
     *(int *)(s0 + 4) = 0;
     *(int *)(s0 + 12) = 0;
     int *n = (int *)SwgHeapAlloc(40);
     *(int **)(s0 + 12) = n;
     n[1] = 0;
-    *(char **)s0 = D_1a41c0;
+    *(char **)s0 = ASMovieClipVtable;
     int *h = *(int **)(s0 + 12);
     h[2] = (int)h;
     int *h2 = *(int **)(s0 + 12);
@@ -10791,7 +10791,7 @@ struct MapE16 { int a; int *hdr; int cnt; int d;
     ~MapE16() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct MapF { int a; int *hdr; int cnt;
     ~MapF() { if (cnt) f_04ec74(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
-struct CtxBase { char *vt; ~CtxBase() { vt = D_1a4678; } };
+struct CtxBase { char *vt; ~CtxBase() { vt = SwgASContextBaseVtable; } };
 struct Ctx : CtxBase {
     int pad4;
     MapF m8;
@@ -10803,10 +10803,10 @@ struct Ctx : CtxBase {
     MapE16 m348;
     VecD2 v364;
     RefD r372, r380;
-    ~Ctx() { vt = D_1a4530; }
+    ~Ctx() { vt = ASContextVtable; }
 };
 /* @draft 0x05d368 us f_05d368
-   WHAT IT DOES: destructor of the ActionScript context object: sets the derived vtable (D_1a4530), then destroys the members from the last to the first (two counted references at +380 and +372, the vector at +364, the tree at +348, the vectors at +340 and +328, the array of four references at +296, the references at +288..+264, and the tree at +8) and finally stores the base vtable D_1a4678. The landing pads destroy the not yet destroyed members when one destructor throws.
+   WHAT IT DOES: destructor of the ActionScript context object: sets the derived vtable (ASContextVtable), then destroys the members from the last to the first (two counted references at +380 and +372, the vector at +364, the tree at +348, the vectors at +340 and +328, the array of four references at +296, the references at +288..+264, and the tree at +8) and finally stores the base vtable SwgASContextBaseVtable. The landing pads destroy the not yet destroyed members when one destructor throws.
    Remaining difference: not compared. */
 void f_05d368(Ctx *self) {
     self->~Ctx();
@@ -10942,7 +10942,7 @@ void f_05cfe8(Ctx *self) {
 }
 
 /* @draft 0x057c08 us f_057c08
-   WHAT IT DOES: builds a new 28-byte dictionary object (base vtable D_1a3760 plus an empty tree) from the argument stack at +328: pops the count argument and asks it for a number n (virtual +92); then n times pops a value and a key, asks the key for its name tag (virtual +20) and stores the value under it with the object's virtual +56; finally wraps the object in a new counted reference and pushes it on the stack.
+   WHAT IT DOES: builds a new 28-byte dictionary object (base vtable ASSObjectVtable plus an empty tree) from the argument stack at +328: pops the count argument and asks it for a number n (virtual +92); then n times pops a value and a key, asks the key for its name tag (virtual +20) and stores the value under it with the object's virtual +56; finally wraps the object in a new counted reference and pushes it on the stack.
    Remaining difference: not compared; the stack-slot iterator temporaries of the pop/push helpers do not reproduce retail's 224-byte frame. */
 void f_057c08(char *s3) {
     char *t = s3 + 328;
@@ -10954,7 +10954,7 @@ void f_057c08(char *s3) {
     o[0] = 28;
     char *s4 = (char *)(o + 1);
     char *s1 = (char *)(o + 3);
-    *(char **)s4 = D_1a3760;
+    *(char **)s4 = ASSObjectVtable;
     *(int *)(s4 + 4) = 0;
     init_map_(s1);
     for (int i = 0; i < n; i++) {
@@ -10996,7 +10996,7 @@ namespace swg7b {
 extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void f_04eee8(void *, void *);
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void f_05a3e8(void *, void *, void *); void f_05e540(void *, void *, void *);
 void f_05f64c(void *, void *, void *); int f_05df80(void *, void *);
@@ -11127,7 +11127,7 @@ seven:
 
 /* --- f_0502bc: native-call marshalling --- */
 void *f_04ebf4(void *, int);
-extern char *D_1a2c08[5]; extern char *D_1a2e60[5]; extern char D_1a4320[]; extern char D_1a4270[];
+extern char *D_1a2c08[5]; extern char *D_1a2e60[5]; extern char ASIntegerVtable[]; extern char ASFloatVtable[];
 extern void *D_1a2e74[];
 struct T5 { char *w[5]; };
 struct Cb {
@@ -11137,12 +11137,12 @@ struct Cb {
 struct ObI {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  ObI(int v) { Q7(this, 4) = 0; Q7(this, 0) = (int)D_1a4320; Q7(this, 8) = v; }
+  ObI(int v) { Q7(this, 4) = 0; Q7(this, 0) = (int)ASIntegerVtable; Q7(this, 8) = v; }
 };
 struct ObF {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  ObF(float v) { double d = v; Q7(this, 0) = (int)D_1a4270; *(double *)((char *)this + 8) = d; Q7(this, 4) = 0; }
+  ObF(float v) { double d = v; Q7(this, 0) = (int)ASFloatVtable; *(double *)((char *)this + 8) = d; Q7(this, 4) = 0; }
 };
 struct Pr7 {
   void *p; int *cnt;
@@ -11195,7 +11195,7 @@ Pr7 f_0502bc(char *args, int unused, char *desc) {
 
 /* --- f_04e1a0: constructor of the player core object --- */
 void f_04ec74(void *, void *); void f_04eda0(void *); void f_04ee08(void *, void *);
-extern char D_1a4530[]; extern char D_1a4678[];
+extern char ASContextVtable[]; extern char SwgASContextBaseVtable[];
 struct Hn { int *p; int *c; Hn() { p = 0; c = 0; } ~Hn() { SwgHandleReset(this); } };
 struct Ent7 { int a, b, c, d; Ent7() { a = 0; b = -1; c = 0; d = 0; } };
 struct NdA { int a, b, c, d, e; };
@@ -11225,12 +11225,12 @@ struct TrD {
   TrD() { h = (int *)SwgHeapAlloc(16); h[1] = (int)h; h[0] = (int)h; }
   ~TrD() { SwgHeapFree(h); }
 };
-struct CoreB { void *vt; CoreB() { vt = D_1a4678; } ~CoreB() {} };
+struct CoreB { void *vt; CoreB() { vt = SwgASContextBaseVtable; } ~CoreB() {} };
 struct Core : CoreB {
   TrA tree8; Ent7 ent[14]; char u1[16];
   Hn h264, h272, h280, h288; Hn arr[4];
   TrB t328; TrB t340; TrC t348; TrD t364; Hn h372; int w380, w384;
-  inline __attribute__((always_inline)) Core() { vt = D_1a4530; w384 = 0; w380 = 0; }
+  inline __attribute__((always_inline)) Core() { vt = ASContextVtable; w384 = 0; w380 = 0; }
 };
 inline void *operator new(unsigned, void *p) throw() { return p; }
 
@@ -11242,18 +11242,18 @@ void f_04e1a0(void *self) { new (self) Core; }
 /* --- f_04f940: emits the dotted names of a list of owners --- */
 void f_05e394(void *, void *, void *, void *); void f_05e4a8(void *, void *); int f_15c098(int, int);
 void f_05cbd4(void *);
-extern char D_1a4480[]; extern char D_1a43d0[];
+extern char ASNullVtable[]; extern char ASStringVtable[];
 struct ObN {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  ObN() { Q7(this, 0) = (int)D_1a4480; Q7(this, 4) = 0; }
+  ObN() { Q7(this, 0) = (int)ASNullVtable; Q7(this, 4) = 0; }
 };
 struct Ob37 {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Ob37(void *path) {
     Em7 e;
-    Q7(this, 0) = (int)D_1a43d0; Q7(this, 16) = -1; Q7(this, 4) = 0;
+    Q7(this, 0) = (int)ASStringVtable; Q7(this, 16) = -1; Q7(this, 4) = 0;
     *((char *)this + 8) = 1;
     Q7(this, 12) = 0; Q7(this, 24) = 0;
     f_05e4a8((char *)this + 28, path);
@@ -11404,7 +11404,7 @@ static inline char *slot7(char *tree, int *kp) {
   if (it == end || (unsigned)*kp < (unsigned)Q7(it, 16)) {
     int tmp[6]; char *hint = it, *res;
     tmp[0] = 0; tmp[1] = -1; tmp[2] = 0; tmp[3] = 0;
-    f_05daa4(&tmp[4], 0);
+    SwgHandleInit(&tmp[4], 0);
     int pr[7];
     pr[0] = *kp; pr[1] = tmp[0]; pr[2] = tmp[1]; pr[3] = tmp[2]; pr[4] = tmp[3]; pr[5] = tmp[4]; pr[6] = tmp[5];
     if (pr[6]) ++*(int *)pr[6];
@@ -11501,11 +11501,11 @@ void f_050018(Vo *self, char *tbl) {
 }
 
 /* --- f_053e2c --- */
-extern char D_1a4110[];
+extern char ASUndefinedVtable[];
 struct ObM {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  ObM() { Q7(this, 0) = (int)D_1a4110; Q7(this, 4) = 0; }
+  ObM() { Q7(this, 0) = (int)ASUndefinedVtable; Q7(this, 4) = 0; }
 };
 
 /* @draft 0x053e2c us f_053e2c
@@ -11564,11 +11564,11 @@ void f_05582c(char *self) {
 }
 
 /* --- f_054574 --- */
-extern char D_1a4060[]; extern unsigned char D_1d2dc8[];
+extern char ASBooleanVtable[]; extern unsigned char D_1d2dc8[];
 struct ObT {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  ObT(bool b) { Q7(this, 0) = (int)D_1a4060; Q7(this, 4) = 0; *((char *)this + 8) = b; }
+  ObT(bool b) { Q7(this, 0) = (int)ASBooleanVtable; Q7(this, 4) = 0; *((char *)this + 8) = b; }
 };
 
 /* @draft 0x054574 us f_054574
@@ -11604,13 +11604,13 @@ void f_0555d4(char *self) {
 
 /* --- f_050754: first-use setup of the root clip --- */
 void f_05e980(void); void f_05dc90(void *, void *); void f_05daec(void *); void f_05e6cc(void *, void *, void *);
-extern char D_1a3760[]; extern char D_1a2e90[];
+extern char ASSObjectVtable[]; extern char D_1a2e90[];
 struct ObR {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObR() {
     Em7 e;
-    Q7(this, 0) = (int)D_1a3760; Q7(this, 4) = 0; Q7(this, 12) = 0;
+    Q7(this, 0) = (int)ASSObjectVtable; Q7(this, 4) = 0; Q7(this, 12) = 0;
     int *n = (int *)SwgHeapAlloc(40);
     Q7(this, 12) = (int)n; n[1] = 0;
     Q7(this, 16) = 0; n[2] = (int)n; n[0] = 0; n[3] = (int)n;
@@ -11718,11 +11718,11 @@ void f_054c08(char *self) {
 /* --- f_054358 / f_0547d0 / f_0549ec: member-pointer predicate wrappers --- */
 extern char D_1a2fc4[], D_1a2fcc[], D_1a2fd4[];
 typedef char (Vo::*Pm7)(Vo *);
-struct Rf7 { void *p; int *c; Rf7(void *o) { f_05daa4(this, o); } ~Rf7() { SwgHandleReset(this); } };
+struct Rf7 { void *p; int *c; Rf7(void *o) { SwgHandleInit(this, o); } ~Rf7() { SwgHandleReset(this); } };
 struct ObT2 {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  ObT2(char b) { Q7(this, 0) = (int)D_1a4060; *((char *)this + 8) = b; Q7(this, 4) = 0; }
+  ObT2(char b) { Q7(this, 0) = (int)ASBooleanVtable; *((char *)this + 8) = b; Q7(this, 4) = 0; }
 };
 
 /* @draft 0x054358 us f_054358
@@ -11814,9 +11814,9 @@ void f_055fa4(char *self) {
 
 namespace swg7a {
 extern "C" {
-void *f_05db08(unsigned n);
-void f_05daa4(void *self, void *a1);
-void f_05db44(void *);
+void *SwgObjectNew(unsigned n);
+void SwgHandleInit(void *self, void *a1);
+void SwgObjectDelete(void *);
 void SwgHandleReset(void *);
 void SwgHandleAssign(void *, void *);
 void f_05e6cc(void *, int, void *);
@@ -11831,7 +11831,7 @@ char *f_15c098(void *, int, int);
 void f_04e8c0(void *) throw();
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
-extern char D_291400[], D_1a43d0[], D_1a2e9c[], D_1a2ea0[];
+extern char D_291400[], ASStringVtable[], D_1a2e9c[], D_1a2ea0[];
 int f_15c0f0(int, int);
 void *f_154448(void *, void *, void *, int);
 void f_06b050(void *, int);
@@ -11844,23 +11844,23 @@ void f_0604dc(void *);
 void f_05b780(void *, int);
 void f_06053c(void *, void *, void *);
 void *SwgHeapAlloc(unsigned n);
-extern char D_1a3760[], D_1a3fb0[];
+extern char ASSObjectVtable[], ASFunctionVtable[];
 extern char D_1a4900[], D_1a4990[], D_1a493c[];
-extern char D_1a4270[], D_1a35bc[], D_1a35c0[];
+extern char ASFloatVtable[], D_1a35bc[], D_1a35c0[];
 }
 
 struct Rf {
     int a, b;
     Rf() {}
-    Rf(void *p) { f_05daa4(this, p); }
+    Rf(void *p) { SwgHandleInit(this, p); }
     ~Rf() { SwgHandleReset(this); }
     Rf &operator=(const Rf &o) { SwgHandleAssign(this, (void *)&o); return *this; }
 };
 struct NumD {
     void *vt; int z; double d;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    NumD(double x) { vt = (void *)D_1a4270; d = x; z = 0; }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    NumD(double x) { vt = (void *)ASFloatVtable; d = x; z = 0; }
 };
 struct VA { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
     virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void *v9(); };
@@ -11898,10 +11898,10 @@ struct Pr { int k, v; };
 struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { f_04e8c0(this); } };
 struct ObjS : ObjBase {
     StrT s;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
     ObjS(StrT &a) {
-        vt = D_1a43d0; b = 1; w[0] = -1;
+        vt = ASStringVtable; b = 1; w[0] = -1;
         z = 0; w[1] = 0; w[2] = 0; w[3] = 0;
         f_05e4a8(&s, &a);
     }
@@ -11909,11 +11909,11 @@ struct ObjS : ObjBase {
 struct Key4 { int a, b, c, d; };
 struct ObjR : ObjBase {
     StrT s;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
     void fin(const Key4 &k) {
         Tmp16 g;
-        vt = D_1a43d0; z = 0; b = 0;
+        vt = ASStringVtable; z = 0; b = 0;
         w[0] = k.a; w[1] = k.b; w[2] = k.c; w[3] = k.d;
         char *e = D_291400;
         int st = sceKernelCpuSuspendIntr();
@@ -11936,14 +11936,14 @@ struct ObjR : ObjBase {
 };
 struct ObjSt : ObjS {
     ObjSt(StrT &a) : ObjS(a) {}
-    ~ObjSt() { vt = D_1a43d0; }
+    ~ObjSt() { vt = ASStringVtable; }
 };
 struct VS { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
     virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
     virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
     virtual void v20(); virtual StrT v21(); };
-struct B8c0 { void *vt; int x; B8c0() { vt = D_1a3760; x = 0; } ~B8c0() { f_04e8c0(this); } };
+struct B8c0 { void *vt; int x; B8c0() { vt = ASSObjectVtable; x = 0; } ~B8c0() { f_04e8c0(this); } };
 struct M6d0 {
     int w8; int *hdr; int cnt; int w20;
     M6d0() {
@@ -11962,7 +11962,7 @@ struct Fin6b4 : Mid {
     Fin6b4(int a1, int a2, int n, unsigned char *p) __attribute__((always_inline));
 };
 inline Fin6b4::Fin6b4(int a1, int a2, int n, unsigned char *p) {
-    vt = D_1a3fb0;
+    vt = ASFunctionVtable;
     a24 = a1; a28 = a2;
     vec.b = 0; vec.e = 0; vec.c = 0;
     f_05b780(&vec, n);
@@ -12033,7 +12033,7 @@ Rf f_067ebc(char *self)
     return Rf(0);
 }
 /* @draft 0x068ff8 us f_068ff8
-   WHAT IT DOES: builds a dotted path string for an object: starts from an empty string, walks the parent chain from the object's first link (virtual slot 9 of the object at +44), and for each parent looks up its record in the map at +348 of the owner, takes its stored name or the name built from the id (f_15c098/f_05a3e8), joins it with a separator ("." style D_1a2ea0 when more parents follow, D_1a2e9c otherwise) in front of the string built so far, and finally returns a new 32-byte string object (vtable D_1a43d0) holding the result, wrapped in a handle.
+   WHAT IT DOES: builds a dotted path string for an object: starts from an empty string, walks the parent chain from the object's first link (virtual slot 9 of the object at +44), and for each parent looks up its record in the map at +348 of the owner, takes its stored name or the name built from the id (f_15c098/f_05a3e8), joins it with a separator ("." style D_1a2ea0 when more parents follow, D_1a2e9c otherwise) in front of the string built so far, and finally returns a new 32-byte string object (vtable ASStringVtable) holding the result, wrapped in a handle.
    Remaining difference: the compiler threads the s0==0 separator test into a duplicated loop tail, and the string temporaries take s3..s5 in a different order. */
 Rf f_068ff8(char *self)
 {
@@ -12061,7 +12061,7 @@ Rf f_068ff8(char *self)
     return Rf(new ObjS(r));
 }
 /* @draft 0x068588 us f_068588
-   WHAT IT DOES: takes the first parent of the object (virtual slot 9 of the object at +44) and returns a handle to a new 32-byte string object (vtable D_1a43d0) holding an empty string and a four-word record: when the parent's id at +164 is set the record is {object's key at +40, f_15c0f0(object's table at +56, id), 0, 0}, otherwise it is built by f_05e6cc from the key and D_1a2e9c.
+   WHAT IT DOES: takes the first parent of the object (virtual slot 9 of the object at +44) and returns a handle to a new 32-byte string object (vtable ASStringVtable) holding an empty string and a four-word record: when the parent's id at +164 is set the record is {object's key at +40, f_15c0f0(object's table at +56, id), 0, 0}, otherwise it is built by f_05e6cc from the key and D_1a2e9c.
    Remaining difference: landing pads and frame (retail 560 bytes, the build 464). */
 Rf f_068588(char *self)
 {
@@ -12072,7 +12072,7 @@ Rf f_068588(char *self)
     return Rf(new ObjR(self));
 }
 /* @draft 0x067024 us f_067024
-   WHAT IT DOES: when the object has a parent at +44 that casts (f_154448) to the target type, builds a string through virtual slot 21 of the object's helper at +52, puts it in a temporary string object (vtable D_1a43d0, flag 1, id -1), copies the temporary's flag byte and four words into the target at +24 and assigns its string to the target's string at +52 (f_05fadc), then destroys the temporary; always returns an empty handle.
+   WHAT IT DOES: when the object has a parent at +44 that casts (f_154448) to the target type, builds a string through virtual slot 21 of the object's helper at +52, puts it in a temporary string object (vtable ASStringVtable, flag 1, id -1), copies the temporary's flag byte and four words into the target at +24 and assigns its string to the target's string at +52 (f_05fadc), then destroys the temporary; always returns an empty handle.
    Remaining difference: block order (retail places the shared empty-handle return before the body), s0/s1 swapped, 8 bytes of size. */
 Rf f_067024(char *self)
 {
@@ -12130,7 +12130,7 @@ void f_068e6c(char *self, char *obj, unsigned idx)
     }
 }
 /* @draft 0x06b4a4 us f_06b4a4
-   WHAT IT DOES: constructor of a table object: stores the vtables D_1a3760 then D_1a3fb0, builds an empty 40-byte tree header node (SwgHeapAlloc), keeps the two leading arguments at +24 and +28, reserves room (f_05b780) for count entries in the vector at +32 and fills it with count little-endian 32-bit words read from the byte pointer, using f_06053c when the vector is full.
+   WHAT IT DOES: constructor of a table object: stores the vtables ASSObjectVtable then ASFunctionVtable, builds an empty 40-byte tree header node (SwgHeapAlloc), keeps the two leading arguments at +24 and +28, reserves room (f_05b780) for count entries in the vector at +32 and fills it with count little-endian 32-bit words read from the byte pointer, using f_06053c when the vector is full.
    Remaining difference: landing-pad block layout (12 bytes) and a smaller frame than retail's 80 bytes. */
 void f_06b4a4(void *self, int a1, int a2, int n, unsigned char *p)
 {
@@ -12172,7 +12172,7 @@ void *f_154448(void *, void *, void *, int);
 void f_04ea4c(void *, void *, void *);
 void *f_04ebf4(void *, int);
 unsigned strlen(const char *);
-extern int D_1a3958, D_1a3a78, D_1a3a10, D_1a39d0, D_1a3810, D_1a3760, D_1a3698, D_1a35d0;
+extern int SwgMemoryVtable, AnCSwgRendererVtable, AnCSwgSoundControllerVtable, AnCSwgCallBackVtable, AnCASContextVtable, ASSObjectVtable, ASPropertyHandlerVtable, AnCASContextSWGHandlerVtable;
 extern int D_1a2be8[5], D_1a2c08[5];
 extern char D_1a3b18[], D_1a3b64[];
 extern int D_24100c;
@@ -12190,7 +12190,7 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
     f_04b724(out);
     if (!data || !SwgDataIsValid(data)) return 0;
     int *s6 = (int *)SwgHeapAlloc(80);
-    s6[0] = (int)&D_1a3958;
+    s6[0] = (int)&SwgMemoryVtable;
     Y<int>(s6, 16) = 0; Y<int>(s6, 20) = 0; Y<int>(s6, 24) = 0;
     Y<int>(s6, 32) = 0; Y<int>(s6, 36) = 0; Y<int>(s6, 40) = 0;
     char buf[64];
@@ -12202,7 +12202,7 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
         char *p = (char *)SwgHeapAlloc(32);
         if (p) {
             h2 = p;
-            Y<int>(p, 0) = (int)&D_1a3a78;
+            Y<int>(p, 0) = (int)&AnCSwgRendererVtable;
             Y<int>(p, 24) = (int)&D_24100c;
             Y<int>(p, 20) = 0;
         }
@@ -12216,7 +12216,7 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
         Y<int>(out, 8) = 1;
         s1 = 0;
         char *p = (char *)SwgHeapAlloc(16);
-        if (p) { s1 = p; Y<int>(p, 0) = (int)&D_1a3a10; }
+        if (p) { s1 = p; Y<int>(p, 0) = (int)&AnCSwgSoundControllerVtable; }
         Y<int>(s1, 12) = 0; Y<int>(s1, 8) = 0;
     } else {
         s1 = t1;
@@ -12227,7 +12227,7 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
         Y<int>(out, 12) = 1;
         s4 = 0;
         char *p = (char *)SwgHeapAlloc(28);
-        if (p) { s4 = p; Y<int>(p, 0) = (int)&D_1a39d0; }
+        if (p) { s4 = p; Y<int>(p, 0) = (int)&AnCSwgCallBackVtable; }
         Y<int>(s4, 16) = 0;
         Y<int>(s4, 20) = 0;
         Y<int>(s4, 16) = Y<int>(out, 28);
@@ -12247,7 +12247,7 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
         Y<int>(q, 0) = 400;
         char *r = q + 4;
         f_04e1a0(r);
-        Y<int>(q, 4) = (int)&D_1a3810;
+        Y<int>(q, 4) = (int)&AnCASContextVtable;
         Y<int>(r, 388) = 0;
         Y<char>(r, 392) = 0;
         f_15ba34(s2, r);
@@ -12261,13 +12261,13 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
             char *p = (char *)SwgHeapAlloc(68);
             char *s0 = p + 12, *s5 = p + 4;
             Y<int>(p, 0) = 68;
-            Y<int>(p, 4) = (int)&D_1a3760;
+            Y<int>(p, 4) = (int)&ASSObjectVtable;
             Y<int>(s5, 4) = 0;
             Y<int>(s0, 4) = 0;
             char *n = (char *)SwgHeapAlloc(40);
             Y<char *>(s0, 4) = n;
             Y<int>(n, 4) = 0;
-            Y<int>(s5, 0) = (int)&D_1a3698;
+            Y<int>(s5, 0) = (int)&ASPropertyHandlerVtable;
             Y<char *>(Y<char *>(s0, 4), 8) = Y<char *>(s0, 4);
             Y<int>(s0, 8) = 0;
             Y<char *>(Y<char *>(s0, 4), 12) = Y<char *>(s0, 4);
@@ -12277,7 +12277,7 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
             int ta[5], tb[5];
             for (int k = 0; k < 5; k++) ta[k] = D_1a2be8[k];
             for (int k = 0; k < 5; k++) tb[k] = D_1a2c08[k];
-            Y<int>(s5, 0) = (int)&D_1a35d0;
+            Y<int>(s5, 0) = (int)&AnCASContextSWGHandlerVtable;
             Y<char *>(found, 388) = s5;
             Y<int>(s5, 60) = s6o;
             Y<int>(s5, 56) = 0;
@@ -12707,12 +12707,12 @@ ins:
     return out;
 }
 
-extern char D_1a4320[];
+extern char ASIntegerVtable[];
 struct ObL {
     void *vt; int x; int c;
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *p) { SwgHeapFree((unsigned *)p - 1); }
-    ObL(const Str &s) { vt = D_1a4320; x = 0; c = *(int *)(s.p - 12); }
+    ObL(const Str &s) { vt = ASIntegerVtable; x = 0; c = *(int *)(s.p - 12); }
 };
 struct RefN {
     char *p; int *rc;
@@ -12724,7 +12724,7 @@ static inline void ins8(It *out, char *t, It *pos, const RefN &h) {
     f_05e394(out, t, pos, (void *)&h);
 }
 
-extern char D_1a3958[], D_1a3ad0[];
+extern char SwgMemoryVtable[], SwgMemoryBaseVtable[];
 void f_060c80(void *, void *, void *);
 void f_05da50(void *);
 void f_04e65c(void *, void *, int);
@@ -12738,14 +12738,14 @@ struct Vc {
     }
 };
 struct Tmp16 { int w[4]; ~Tmp16() {} };
-struct Base9 { void *vt; ~Base9() { vt = D_1a3ad0; } };
+struct Base9 { void *vt; ~Base9() { vt = SwgMemoryBaseVtable; } };
 struct Obj9 : Base9 {
     int w[2];
     Vc c;
     Vb b;
     Lm a;
     ~Obj9() {
-        vt = D_1a3958;
+        vt = SwgMemoryVtable;
         char *s0 = (char *)this + 44;
         void *out[4];
         void *x;
@@ -12766,7 +12766,7 @@ struct Obj9b : Base9 {
     Lm a;
     static void operator delete(void *p) { SwgHeapFree(p); }
     ~Obj9b() {
-        vt = D_1a3958;
+        vt = SwgMemoryVtable;
         f_059848(this);
     }
 };
@@ -12846,7 +12846,7 @@ void f_05f774(Vec8 *v, unsigned *pos, unsigned n, const unsigned *x) {
 
 /* @draft 0x057f2c us f_057f2c
    Remaining difference: retail guards the allocated block with a conditional-free flag (s6) across the name call and keeps the string at sp+96 with its tag at sp+80; here the new-expression leaves no guard (512 vs 544 bytes).
-   WHAT IT DOES: pops the top argument as a handle, asks its object (virtual slot 21) for a name string, builds a 12-byte value object (vtable D_1a4320, zero, the string's length) wrapped in a counted handle and pushes it on the argument stack; frees the string and the temporaries. */
+   WHAT IT DOES: pops the top argument as a handle, asks its object (virtual slot 21) for a name string, builds a 12-byte value object (vtable ASIntegerVtable, zero, the string's length) wrapped in a counted handle and pushes it on the argument stack; frees the string and the temporaries. */
 void f_057f2c(char *s) {
     char *t = s + 328;
     Ref a;
@@ -12865,14 +12865,14 @@ void f_057f2c(char *s) {
 
 /* @draft 0x059890 us f_059890
    Remaining difference: 452 vs 508 bytes; retail has a separate unwind stub per member-destructor call site (six small landing pads), here they merge; the vtable store is scheduled differently.
-   WHAT IT DOES: destructor: sets the derived vtable D_1a3958, empties the list at +44 (f_060c80 over its range, then f_05da50 and freeing its head), destroys the byte-range vector at +28, runs the virtual destructor slot of every 44-byte element of the vector at +12 and frees it, then sets the base vtable D_1a3ad0. */
+   WHAT IT DOES: destructor: sets the derived vtable SwgMemoryVtable, empties the list at +44 (f_060c80 over its range, then f_05da50 and freeing its head), destroys the byte-range vector at +28, runs the virtual destructor slot of every 44-byte element of the vector at +12 and frees it, then sets the base vtable SwgMemoryBaseVtable. */
 void f_059890(Obj9 *o) {
     o->~Obj9();
 }
 
 /* @draft 0x059a8c us f_059a8c
    Remaining difference: 424 vs 488 bytes; same missing per-call-site unwind stubs as f_059890.
-   WHAT IT DOES: deleting destructor of the object destroyed by f_059890: sets the derived vtable D_1a3958, empties the list at +44 through f_059848, destroys the members (list, byte-range vector, virtual-destructor element vector), sets the base vtable D_1a3ad0 and frees the object with SwgHeapFree. */
+   WHAT IT DOES: deleting destructor of the object destroyed by f_059890: sets the derived vtable SwgMemoryVtable, empties the list at +44 through f_059848, destroys the members (list, byte-range vector, virtual-destructor element vector), sets the base vtable SwgMemoryBaseVtable and frees the object with SwgHeapFree. */
 void f_059a8c(Obj9b *o) {
     o->~Obj9b();
     Obj9b::operator delete(o);
@@ -12891,7 +12891,7 @@ namespace swg8bd {
 extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void f_04eee8(void *, void *);
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void f_05a3e8(void *, void *, void *); void f_05e540(void *, void *, void *);
 void f_05f64c(void *, void *, void *); int f_05df80(void *, void *);
@@ -13074,20 +13074,20 @@ void f_052f84(Vo *self) {
   out[0] = Q7(q, 4);
   f_05e394(&b, q, out, &r2);
 }
-extern char D_1a4480[];
+extern char ASNullVtable[];
 void f_05cbd4(void *);
 struct Ob12 {
   void *vt; int x;
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
-  Ob12() { Em7 e; vt = D_1a4480; x = 0; }
+  Ob12() { Em7 e; vt = ASNullVtable; x = 0; }
 };
 struct Pq { void *p; int *cnt;
   Pq(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
   ~Pq() { SwgHandleReset(this); } };
 struct Ik { int *n; Ik() {} Ik(const Ik &o) { n = o.n; } };
 /* @draft 0x04fc40 us f_04fc40
-   WHAT IT DOES: creates a new 8-byte object (vtable D_1a4480) in a counted handle, calls f_05e394 with it and the argument, then walks the circular list headed at the node in field +12 of this object and calls f_05e394 again for the value of every node.
+   WHAT IT DOES: creates a new 8-byte object (vtable ASNullVtable) in a counted handle, calls f_05e394 with it and the argument, then walks the circular list headed at the node in field +12 of this object and calls f_05e394 again for the value of every node.
    Remaining difference: retail frame is 144 bytes with the two word buffers at sp+48/64 (32 bytes of unexplained slots below), ours 128 (56 of 74 words). */
 void f_04fc40(char *self, char *arg) {
   Pq pr(new Ob12);
@@ -13157,7 +13157,7 @@ void f_050cc4(char *self) {
   { Rz t; *(Rz *)(self + 288) = t; }
 }
 void f_04ee68(void *, void *); void f_04e8d8(void *);
-extern char D_1a3698[]; extern char D_1a35d0[];
+extern char ASPropertyHandlerVtable[]; extern char AnCASContextSWGHandlerVtable[];
 struct Node1 { Node1 *l; Node1 *p; Node1 *r; Node1 *q; };
 struct EmL1 { ~EmL1() {} };
 static inline void FreeL1(void *p) { SwgHeapFree(p); }
@@ -13165,8 +13165,8 @@ struct Lst1 : EmL1 { int pad; Node1 *head; int size;
   void clear() { if (size) { f_04ee68(this, head->p); size = 0; head->r = head; head->p = 0; head->q = head; } }
   ~Lst1() { Node1 *h = head; FreeL1(h); } };
 struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
-struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = D_1a3698; m.clear(); } };
-struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { SwgHeapFree((char *)p - 4); } ~Tr3() { vt = D_1a35d0; if (buf) SwgHeapFree(buf - 4); } };
+struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = ASPropertyHandlerVtable; m.clear(); } };
+struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { SwgHeapFree((char *)p - 4); } ~Tr3() { vt = AnCASContextSWGHandlerVtable; if (buf) SwgHeapFree(buf - 4); } };
 /* @draft 0x04ef20 us f_04ef20
    WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor).
    Remaining difference (4 of 86 words, 344 vs 336 bytes): the header owner Lst1 now has an empty-destructor base and frees its header through an inline function (the pattern of f_04e6d0: it gives retail's s2/s0-based header-free pads), and everything but the pad stubs matches; ours has one plain stub (`j L; move s0,a0`) more than retail's three, i.e. one region too many around the header free or the base-destructor call. */
@@ -13268,7 +13268,7 @@ extern float D_1a2b20, D_1a2b24, D_1a2b28, D_1a2b2c;
 static inline unsigned cvq(float f) { return (unsigned)(f * D_1a2b2c); }
 extern char D_1a2c1c[]; /* "NotSWGFILE" */
 extern char D_1a3b18[], D_1a3b64[];
-extern int D_1a3958, D_1a3a40, D_1a3a10, D_1a39d0, D_1a3810, D_1a3760, D_1a3698, D_1a35d0, D_24100c;
+extern int SwgMemoryVtable, AnCSwgRenderer2Vtable, AnCSwgSoundControllerVtable, AnCSwgCallBackVtable, AnCASContextVtable, ASSObjectVtable, ASPropertyHandlerVtable, AnCASContextSWGHandlerVtable, D_24100c;
 void f_126f1c(char *);
 void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
@@ -14024,7 +14024,7 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
         return 0;
     }
     int *s3 = (int *)SwgHeapAlloc(80);
-    s3[0] = (int)&D_1a3958;
+    s3[0] = (int)&SwgMemoryVtable;
     Y<int>(s3, 16) = 0; Y<int>(s3, 20) = 0; Y<int>(s3, 24) = 0;
     Y<int>(s3, 32) = 0; Y<int>(s3, 36) = 0; Y<int>(s3, 40) = 0;
     char buf[64];
@@ -14034,20 +14034,20 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
     char *p = (char *)SwgHeapAlloc(36);
     if (p) {
         h2 = p;
-        Y<int>(p, 0) = (int)&D_1a3a40;
+        Y<int>(p, 0) = (int)&AnCSwgRenderer2Vtable;
         Y<int>(p, 24) = (int)&D_24100c;
         Y<int>(p, 28) = 0;
     }
     Y<int>(out, 8) = 1;
     char *s2 = 0;
     p = (char *)SwgHeapAlloc(16);
-    if (p) { s2 = p; Y<int>(p, 0) = (int)&D_1a3a10; }
+    if (p) { s2 = p; Y<int>(p, 0) = (int)&AnCSwgSoundControllerVtable; }
     Y<int>(out, 12) = 1;
     Y<int>(s2, 12) = 0;
     Y<int>(s2, 8) = 0;
     char *s0 = 0;
     p = (char *)SwgHeapAlloc(28);
-    if (p) { s0 = p; Y<int>(p, 0) = (int)&D_1a39d0; }
+    if (p) { s0 = p; Y<int>(p, 0) = (int)&AnCSwgCallBackVtable; }
     Y<int>(s0, 16) = 0;
     Y<int>(s0, 20) = 0;
     Y<int>(s0, 16) = Y<int>(out, 28);
@@ -14064,7 +14064,7 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
         Y<int>(q, 0) = 400;
         char *r = q + 4;
         f_04e1a0(r);
-        Y<int>(q, 4) = (int)&D_1a3810;
+        Y<int>(q, 4) = (int)&AnCASContextVtable;
         Y<int>(r, 388) = 0;
         f_15ba34(m, r);
         Y<char>(r, 392) = 0;
@@ -14076,20 +14076,20 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
         char *t = (char *)SwgHeapAlloc(68);
         Y<int>(t, 0) = 68;
         char *st = t + 12, *sb = t + 4;
-        Y<int>(t, 4) = (int)&D_1a3760;
+        Y<int>(t, 4) = (int)&ASSObjectVtable;
         Y<int>(sb, 4) = 0;
         char *n = (char *)SwgHeapAlloc(40);
         Y<int>(st, 4) = 0;
         Y<char *>(st, 4) = n;
         Y<int>(n, 4) = 0;
-        Y<int>(sb, 0) = (int)&D_1a3698;
+        Y<int>(sb, 0) = (int)&ASPropertyHandlerVtable;
         Y<char *>(Y<char *>(st, 4), 8) = Y<char *>(st, 4);
         Y<int>(st, 8) = 0;
         Y<char *>(Y<char *>(st, 4), 12) = Y<char *>(st, 4);
         char b2[16], b3[16];
         Y<int>(n, 0) = 0;
         f_04ea4c(sb + 24, b3, b2);
-        Y<int>(sb, 0) = (int)&D_1a35d0;
+        Y<int>(sb, 0) = (int)&AnCASContextSWGHandlerVtable;
         Y<char *>(found, 388) = sb;
         f_04e74c(sb, own);
         Y<int>(sb, 56) = 0;
@@ -14136,7 +14136,7 @@ void f_05e4a8(void *, void *);
 void f_05a3e8(void *, void *, void *);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
-extern char D_1a43d0[];
+extern char ASStringVtable[];
 struct Ref {
     char *p;
     int *rc;
@@ -14175,7 +14175,7 @@ struct Ob37 : ObjBase {
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     Ob37(void *a) {
-        vt = D_1a43d0; b = 1; w[0] = -1;
+        vt = ASStringVtable; b = 1; w[0] = -1;
         z = 0; w[1] = 0; w[2] = 0; w[3] = 0;
         f_05e4a8(&s, a);
     }
@@ -14209,7 +14209,7 @@ void f_0587d8(char *s) {
 }
 
 void f_060ac4(void *);
-extern char D_1a4320[];
+extern char ASIntegerVtable[];
 struct Vo {
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
     virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9();
@@ -14223,7 +14223,7 @@ struct ObC {
     ObC(const Str &a) {
         Em e;
         if (*(int *)(a.p - 4) < 0) f_060ac4((void *)&a);
-        Q9(this, 0) = (int)D_1a4320; Q9(this, 4) = 0;
+        Q9(this, 0) = (int)ASIntegerVtable; Q9(this, 4) = 0;
         *((char *)this + 8) = a.p[0];
     }
 };
@@ -14507,7 +14507,7 @@ void *f_0668f4(void) {
 
 /* ---- vector of 8-byte counted handles: fill insert ---- */
 void SwgHandleReset(void *);
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 void *f_061c38(void *, void *, void *, int);
 void *f_061c7c(void *, void *, void *, int);
 void *f_065a5c(void *, unsigned, void *, int);
@@ -14516,7 +14516,7 @@ void *f_065aec(void *, unsigned, void *, int);
 void SwgHandleAssign(void *, void *);
 void f_0659fc(void *, void *, void *);
 void f_0606a0(void *, void *, int);
-struct Hd9 { void *p; int *c; static void *operator new(unsigned, void *q) throw() { return q; } Hd9(void *o) { f_05daa4(this, o); } Hd9(const Hd9 &o) { p = o.p; c = o.c; if (c) ++*c; } ~Hd9() { SwgHandleReset(this); } };
+struct Hd9 { void *p; int *c; static void *operator new(unsigned, void *q) throw() { return q; } Hd9(void *o) { SwgHandleInit(this, o); } Hd9(const Hd9 &o) { p = o.p; c = o.c; if (c) ++*c; } ~Hd9() { SwgHandleReset(this); } };
 struct Hv9 { int al; Hd9 *b, *e, *c; };
 static inline const unsigned &mx9(const unsigned &a, const unsigned &b) { return a < b ? b : a; }
 /* @draft 0x06574c us f_06574c
@@ -14569,22 +14569,22 @@ void f_05db84(void *);
 void f_04e8c0(void *) throw();
 void f_05a3e8(void *, void *, void *);
 void f_05e4a8(void *, void *);
-void f_05daa4(void *, void *);
-void *f_05db08(unsigned);
+void SwgHandleInit(void *, void *);
+void *SwgObjectNew(unsigned);
 int f_15c098(int, int);
 int f_06264c(void *);
 int f_05de94(void *, void *, void *);
 void f_065670(void *, void *, void *);
-extern char D_1a43d0[];
-extern char D_1a4110[];
+extern char ASStringVtable[];
+extern char ASUndefinedVtable[];
 extern unsigned char D_1a4d14;
 struct Ar9 { int *o; int k; int pad; int **st; };
 struct St9 { char *p; ~St9() { f_05db84(this); } };
 struct Bs9 { void *vt; int z; char b; int w[4]; ~Bs9() { f_04e8c0(this); } };
 struct Ob9 : Bs9 {
   St9 s;
-  Ob9(St9 *t) { vt = D_1a43d0; w[1] = -1; z = 0; b = 1; w[0] = 0; w[2] = 0; w[3] = 0; f_05e4a8(&s, t); }
-  ~Ob9() { vt = D_1a43d0; }
+  Ob9(St9 *t) { vt = ASStringVtable; w[1] = -1; z = 0; b = 1; w[0] = 0; w[2] = 0; w[3] = 0; f_05e4a8(&s, t); }
+  ~Ob9() { vt = ASStringVtable; }
 };
 struct Hh9 { int *p; int *c; Hh9() {} ~Hh9() { SwgHandleReset(this); } };
 /* the slot-index object's name: read from the argument's stream when its index is -1 */
@@ -14599,7 +14599,7 @@ static inline int slotidx9(Ar9 *a) {
   return f_06264c(&o);
 }
 /* @draft 0x06297c us f_06297c
-   WHAT IT DOES: stores the handle a2 under a key: if f_05de94 already accepts it for the key argument it returns 1; otherwise it derives a slot index from the key argument (through a temporary name object), and in the slot vector at +24 either replaces the handle at that index or, when the index is past the end, builds a fresh 8-byte default object (vtable D_1a4110) handle, resizes the vector to index+1 with it, and then assigns the handle; returns 1.
+   WHAT IT DOES: stores the handle a2 under a key: if f_05de94 already accepts it for the key argument it returns 1; otherwise it derives a slot index from the key argument (through a temporary name object), and in the slot vector at +24 either replaces the handle at that index or, when the index is past the end, builds a fresh 8-byte default object (vtable ASUndefinedVtable) handle, resizes the vector to index+1 with it, and then assigns the handle; returns 1.
    Remaining difference: not scored beyond the draft; landing pads and register allocation unchecked. */
 int f_06297c(char *self, Ar9 *a, Hd9 *val) {
   int found;
@@ -14611,9 +14611,9 @@ int f_06297c(char *self, Ar9 *a, Hd9 *val) {
     SwgHandleAssign(v->b + idx, val);
     return 1;
   }
-  unsigned *o = (unsigned *)f_05db08(8);
-  o[0] = (unsigned)D_1a4110; o[1] = 0;
-  Hh9 r; f_05daa4(&r, o);
+  unsigned *o = (unsigned *)SwgObjectNew(8);
+  o[0] = (unsigned)ASUndefinedVtable; o[1] = 0;
+  Hh9 r; SwgHandleInit(&r, o);
   unsigned n1 = idx + 1;
   if (n1 < (unsigned)(v->e - v->b)) f_065670(v, v->b + n1, v->e);
   else f_06574c(v, v->e, n1 - (v->e - v->b), (Hd9 *)&r);
@@ -14624,7 +14624,7 @@ int f_06297c(char *self, Ar9 *a, Hd9 *val) {
 int strtol(void *, int, int);
 void f_05dbf4(void *, void *, void *);
 /* @draft 0x0626ec us f_0626ec
-   WHAT IT DOES: looks the key argument up with f_05dbf4 and returns a copy of the found counted handle; when nothing is found it parses the key's name (the string of a temporary name object, terminated in place, converted with strtol base 0) into a slot index and returns a copy of the handle at that index in the slot vector at +24, or, when the index is past the end, a fresh handle around a new 8-byte default object (vtable D_1a4110).
+   WHAT IT DOES: looks the key argument up with f_05dbf4 and returns a copy of the found counted handle; when nothing is found it parses the key's name (the string of a temporary name object, terminated in place, converted with strtol base 0) into a slot index and returns a copy of the handle at that index in the slot vector at +24, or, when the index is past the end, a fresh handle around a new 8-byte default object (vtable ASUndefinedVtable).
    Remaining difference: not scored beyond the draft; landing pads and register allocation unchecked. */
 Hd9 f_0626ec(char *self, Ar9 *a) {
   Hh9 t;
@@ -14645,8 +14645,8 @@ Hd9 f_0626ec(char *self, Ar9 *a) {
   }
   Hv9 *v = (Hv9 *)(self + 24);
   if (idx < (unsigned)(v->e - v->b)) return v->b[idx];
-  unsigned *o = (unsigned *)f_05db08(8);
-  o[0] = (unsigned)D_1a4110; o[1] = 0;
+  unsigned *o = (unsigned *)SwgObjectNew(8);
+  o[0] = (unsigned)ASUndefinedVtable; o[1] = 0;
   return Hd9(o);
 }
 
@@ -14815,7 +14815,7 @@ void f_060920(char **self, unsigned pos, unsigned len1, unsigned len2) {
 
 /* ---- pointer-to-member call on a value object (0x0602c0) ---- */
 void f_05f64c(void *, void *, void *);
-extern char D_1a4320[];
+extern char ASIntegerVtable[];
 struct Pa9 { };
 typedef void (Pa9::*Pm9)();
 struct Vz9 {
@@ -14824,7 +14824,7 @@ struct Vz9 {
 };
 struct Hz9 { Vz9 *p; int *c; ~Hz9() { SwgHandleReset(this); } };
 /* @draft 0x0602c0 us f_0602c0
-   WHAT IT DOES: takes the counted handle two links down the chain at +328, builds a counted handle around a value object (a fresh 12-byte zeroed number object, vtable D_1a4320, when virtual slot 6 of the handle's object returns 3, otherwise the result of its virtual slot 8), calls the given pointer-to-member function on that value object, then records the result in the map at +328 through f_05e394.
+   WHAT IT DOES: takes the counted handle two links down the chain at +328, builds a counted handle around a value object (a fresh 12-byte zeroed number object, vtable ASIntegerVtable, when virtual slot 6 of the handle's object returns 3, otherwise the result of its virtual slot 8), calls the given pointer-to-member function on that value object, then records the result in the map at +328 through f_05e394.
    Remaining difference: not scored beyond the draft; temporaries are open-coded and stack slots may differ. */
 void f_0602c0(char *self, const Pm9 &pm) {
   Pm9 m = pm;
@@ -14838,8 +14838,8 @@ void f_0602c0(char *self, const Pm9 &pm) {
   f_05f64c(out, q, &b);
   void *obj;
   if (h.p->s6() == 3) {
-    unsigned *o = (unsigned *)f_05db08(12);
-    o[0] = (unsigned)D_1a4320; o[1] = 0; o[2] = 0;
+    unsigned *o = (unsigned *)SwgObjectNew(12);
+    o[0] = (unsigned)ASIntegerVtable; o[1] = 0; o[2] = 0;
     obj = o;
   } else obj = h.p->s8();
   Hd9 r(obj);
@@ -14863,9 +14863,9 @@ void SwgHeapFree(void *);
 void *memset(void *, int, unsigned);
 void f_15db40(void *, void *, void *, int, int, int *, int);
 void f_05c698(void *, void *);
-extern char D_1a3e10[];
-extern char D_1a4888[];
-struct VB4888 { void *vt; ~VB4888() { vt = D_1a4888; } };
+extern char SwgMovieMemoryVtable[];
+extern char SwgMovieMemoryBaseVtable[];
+struct VB4888 { void *vt; ~VB4888() { vt = SwgMovieMemoryBaseVtable; } };
 struct Bg {
     char pad[344];
     static void *operator new(unsigned n) throw() { return SwgHeapAlloc(n); }
@@ -14877,7 +14877,7 @@ struct O36 : VB4888 {
     static void *operator new(unsigned n) { return SwgHeapAlloc(n); }
     static void operator delete(void *p) { SwgHeapFree(p); }
     O36(char *s, int *np) {
-        vt = D_1a3e10;
+        vt = SwgMovieMemoryVtable;
         int k;
         self = s; k = *np << 2; n = *np;
         a = (char *)((Vx *)s)->s2(k);
@@ -14908,7 +14908,7 @@ void f_05e394(void *, void *, void *, void *);
 void *f_154448(void *, void *, void *, int);
 extern char D_1a4900[];
 extern char D_1a496c[];
-extern char D_1a4110[];
+extern char ASUndefinedVtable[];
 struct Rf {
     char *p; int *rc;
     Rf() {}
@@ -14931,7 +14931,7 @@ struct It { char *n; It() {} It(const It &o) { n = o.n; } };
 struct Ob8 {
     char *vt; int z;
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
-    Ob8() { vt = D_1a4110; z = 0; }
+    Ob8() { vt = ASUndefinedVtable; z = 0; }
 };
 struct Vq { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
     virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9();
@@ -15010,8 +15010,8 @@ void f_0606e4(void *, void *, void *);
 void f_0606a0(void *, void *, int);
 void f_060670(void *);
 void f_04e8c0(void *) throw();
-extern char D_1a3760[];
-extern char D_1a3e50[];
+extern char ASSObjectVtable[];
+extern char ASArrayVtable[];
 struct Rf2 {
     char *p; int *rc;
     Rf2() {}
@@ -15035,11 +15035,11 @@ struct Ob44 : Bs {
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     Ob44(int n) {
-        vt = (int)D_1a3760; x = 0;
+        vt = (int)ASSObjectVtable; x = 0;
         head = 0;
         char *h = (char *)SwgHeapAlloc(40);
         head = h; ((char **)h)[1] = 0;
-        vt = (int)D_1a3e50;
+        vt = (int)ASArrayVtable;
         ((char **)h)[2] = h; cnt = 0; ((char **)head)[3] = head; ((int *)h)[0] = 0;
         m.w[1] = 0; m.w[2] = 0; m.w[3] = 0;
         f_05be04(&m, n);
@@ -15116,8 +15116,8 @@ void *f_154448(void *, void *, void *, int);
 int f_15c35c(int, void *, void *, void *, int);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
-extern char D_1a43d0[];
-extern char D_1a4110[];
+extern char ASStringVtable[];
+extern char ASUndefinedVtable[];
 extern char D_1a4900[];
 extern char D_1a4960[];
 extern char D_1a4d14[];
@@ -15161,7 +15161,7 @@ struct Ob37 : ObjBase {
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     Ob37(const Str &a) {
-        vt = D_1a43d0; b = 1; w[0] = -1;
+        vt = ASStringVtable; b = 1; w[0] = -1;
         z = 0; w[1] = 0; w[2] = 0; w[3] = 0;
         f_05e4a8(&s, (void *)&a);
     }
@@ -15170,7 +15170,7 @@ struct Ob8 {
     void *vt; int x;
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *) {}
-    Ob8() { Em e; vt = D_1a4110; x = 0; }
+    Ob8() { Em e; vt = ASUndefinedVtable; x = 0; }
 };
 struct K16 { int a, b, c, d; };
 struct RfVec {
@@ -15303,22 +15303,22 @@ int f_0569f0(char *s, int arg0) {
     return arg0;
 }
 
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 void f_05dc90(void *, const void *);
 void SwgHandleAssign(void *, void *);
-void *f_05db08(unsigned);
+void *SwgObjectNew(unsigned);
 void f_050018(void *, void *);
 void f_04ea4c(void *, void *, void *);
 void f_04ec74(void *, int);
 void f_04ee08(void *, int);
 void f_04eda0(void *);
 K16 f_05e6cc(void *, const char *);
-extern char D_1a3760[];
-extern char D_1a3698[];
-extern char D_1a4fe0[];
-extern char D_1a4f18[];
-extern char D_1a4e50[];
-extern char D_1a4d88[];
+extern char ASSObjectVtable[];
+extern char ASPropertyHandlerVtable[];
+extern char ASMathHandlerVtable[];
+extern char ASKeyHandlerVtable[];
+extern char ASMovieClipHandlerVtable[];
+extern char ASSoundObjectHandlerVtable[];
 extern char D_1a3214[]; /* "Math" */
 extern char D_1a321c[]; /* "Key" */
 extern char *D_1d2e8c[];
@@ -15326,7 +15326,7 @@ extern char *D_1d2e8c[];
 
 struct Rg {
     char *p; int *rc;
-    Rg(void *o) { f_05daa4(this, o); }
+    Rg(void *o) { SwgHandleInit(this, o); }
     Rg(const Rg &o) { f_05dc90(this, &o); }
     ~Rg() { SwgHandleReset(this); }
 };
@@ -15349,9 +15349,9 @@ struct Vm {
 };
 /* the 24-byte tree-bearing object: vtable, a zero word and a tree whose header node is 40 bytes */
 static inline char *mk_tree_obj(unsigned n) {
-    char *o = (char *)f_05db08(n);
+    char *o = (char *)SwgObjectNew(n);
     char *t = o + 8;
-    I5(o, 0) = (int)D_1a3760;
+    I5(o, 0) = (int)ASSObjectVtable;
     I5(o, 4) = 0;
     I5(t, 4) = 0;
     char *nd = (char *)SwgHeapAlloc(40);
@@ -15402,8 +15402,8 @@ void f_05e980(char *s, int a1) {
         Rg r(o);
         SwgHandleAssign(s + 264, &r);
     }
-    char *o2 = (char *)f_05db08(56);
-    I5(o2, 0) = (int)D_1a3760;
+    char *o2 = (char *)SwgObjectNew(56);
+    I5(o2, 0) = (int)ASSObjectVtable;
     I5(o2, 4) = 0;
     I5(o2 + 8, 4) = 0;
     {
@@ -15416,9 +15416,9 @@ void f_05e980(char *s, int a1) {
         I5(nd, 0) = 0;
     }
     char c1[16], c2[16];
-    I5(o2, 0) = (int)D_1a3698;
+    I5(o2, 0) = (int)ASPropertyHandlerVtable;
     f_04ea4c(o2 + 24, c1, c2);
-    I5(o2, 0) = (int)D_1a4fe0;
+    I5(o2, 0) = (int)ASMathHandlerVtable;
     ((Vm *)o2)->s42(s);
     Rg e2(o2);
     Rg r1(mk_tree_obj(24));
@@ -15431,8 +15431,8 @@ void f_05e980(char *s, int a1) {
         Rg cp(r1);
         ((Vk *)I5(s, 264))->s14(k, cp);
     }
-    char *o4 = (char *)f_05db08(60);
-    I5(o4, 0) = (int)D_1a3760;
+    char *o4 = (char *)SwgObjectNew(60);
+    I5(o4, 0) = (int)ASSObjectVtable;
     I5(o4, 4) = 0;
     I5(o4 + 8, 4) = 0;
     {
@@ -15444,9 +15444,9 @@ void f_05e980(char *s, int a1) {
         I5(h, 8) = h;
         I5(nd, 0) = 0;
     }
-    I5(o4, 0) = (int)D_1a3698;
+    I5(o4, 0) = (int)ASPropertyHandlerVtable;
     f_04ea4c(o4 + 24, c1 + 1, c2);
-    I5(o4, 0) = (int)D_1a4f18;
+    I5(o4, 0) = (int)ASKeyHandlerVtable;
     f_050018(o4, s);
     I5(o4, 56) = I5(s, 4);
     Rg e4(o4);
@@ -15460,8 +15460,8 @@ void f_05e980(char *s, int a1) {
         Rg cp(r2);
         ((Vk *)I5(s, 264))->s14(k, cp);
     }
-    char *o6 = (char *)f_05db08(60);
-    I5(o6, 0) = (int)D_1a3760;
+    char *o6 = (char *)SwgObjectNew(60);
+    I5(o6, 0) = (int)ASSObjectVtable;
     I5(o6, 4) = 0;
     I5(o6 + 8, 4) = 0;
     {
@@ -15473,17 +15473,17 @@ void f_05e980(char *s, int a1) {
         I5(h, 8) = h;
         I5(nd, 0) = 0;
     }
-    I5(o6, 0) = (int)D_1a3698;
+    I5(o6, 0) = (int)ASPropertyHandlerVtable;
     f_04ea4c(o6 + 24, c1 + 2, c2);
-    I5(o6, 0) = (int)D_1a4e50;
+    I5(o6, 0) = (int)ASMovieClipHandlerVtable;
     f_050018(o6, s);
     I5(o6, 56) = I5(s, 4);
     {
         Rg h6(o6);
         SwgHandleAssign(s + 372, &h6);
     }
-    char *o7 = (char *)f_05db08(60);
-    I5(o7, 0) = (int)D_1a3760;
+    char *o7 = (char *)SwgObjectNew(60);
+    I5(o7, 0) = (int)ASSObjectVtable;
     I5(o7, 4) = 0;
     I5(o7 + 8, 4) = 0;
     {
@@ -15495,9 +15495,9 @@ void f_05e980(char *s, int a1) {
         I5(h, 8) = h;
         I5(nd, 0) = 0;
     }
-    I5(o7, 0) = (int)D_1a3698;
+    I5(o7, 0) = (int)ASPropertyHandlerVtable;
     f_04ea4c(o7 + 24, c1 + 3, c2);
-    I5(o7, 0) = (int)D_1a4d88;
+    I5(o7, 0) = (int)ASSoundObjectHandlerVtable;
     f_050018(o7, s);
     I5(o7, 56) = I5(s, 4);
     {
@@ -15517,7 +15517,7 @@ void f_05e980(char *s, int a1) {
 #undef DBL
 namespace swg10b {
 extern "C" {
-void f_05daa4(void *, void *);
+void SwgHandleInit(void *, void *);
 void SwgHandleReset(void *);
 void f_05f1f4(void *, void *, void *);
 void f_04eee8(void *s, void *tag);
@@ -15555,7 +15555,7 @@ struct Vs {
 
 };
 struct It4 { int p; int pad[3]; It4() {} It4(int v) { p = v; } It4(const It4 &o) { p = o.p; } It4 &operator=(const It4 &o) { p = o.p; return *this; } };
-struct RefH { int p, rc; RefH() {} RefH(void *x) { f_05daa4(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
+struct RefH { int p, rc; RefH() {} RefH(void *x) { SwgHandleInit(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
 void f_05e394(void *, void *, void *, void *);
 struct Val24 { int a, b, c, d; RefH r; };
 struct V32 { int a, b, c, d; RefH r; int pad[2]; V32() : a(0), b(-1), c(0), d(0), r((void *)0) {} };
@@ -15658,8 +15658,8 @@ namespace swg11c {
 extern "C" {
 void *SwgHeapAlloc(unsigned);
 void SwgHeapFree(void *);
-extern char D_1a4868[];
-extern char D_1a4878[];
+extern char SwgButtonControllerVtable[];
+extern char SwgControllerVtable[];
 void f_060d18(void *, void *, void *);
 void f_05bfe4(void *, unsigned);
 void f_160834(void *, void *);
@@ -15669,7 +15669,7 @@ void f_05c154(void *, unsigned);
 void f_161df8(void *, void *);
 void f_060e40(void *, void *, void *);
 
-struct B44 { void *vt; ~B44() { vt = D_1a4878; } };
+struct B44 { void *vt; ~B44() { vt = SwgControllerVtable; } };
 struct Sub44 { int a, b, c; };
 struct E44 : B44 {
     int w1, w2, w3, w4, b, c, d1, d2, d3, d4;
@@ -15679,7 +15679,7 @@ struct E44 : B44 {
         const Sub44 *ss = (const Sub44 *)&o.w4;
         Sub44 *ds = (Sub44 *)&w4;
         d3 = o.d3; ds->c = ss->c; d4 = o.d4;
-        vt = D_1a4868;
+        vt = SwgButtonControllerVtable;
         w1 = o.w1; w2 = o.w2; w3 = o.w3; w4 = o.w4;
         d1 = o.d1; d2 = o.d2; ds->b = ss->b;
     }
@@ -15691,7 +15691,7 @@ struct E44 : B44 {
         d1 = o.d1; d2 = o.d2; d3 = o.d3; d4 = o.d4;
         return *this;
     }
-    ~E44() { vt = D_1a4868; for (char *p = (char *)w4; p != (char *)b; p += 8) { } }
+    ~E44() { vt = SwgButtonControllerVtable; for (char *p = (char *)w4; p != (char *)b; p += 8) { } }
 };
 struct V44 { int al; unsigned b, e, c; };
 struct In9 { int w; char *b, *e, *c; In9() {} In9(const In9 &o) : w(o.w), b(o.b), e(o.e), c(o.c) {} ~In9() { for (char *p = b; p != e; p += 36) { } } };
@@ -15803,21 +15803,21 @@ namespace swg11d {
 extern "C" {
 
 void SwgHandleReset(void *);
-void *f_05db08(unsigned);
-void f_05db44(void *);
-void f_05daa4(void *, void *);
+void *SwgObjectNew(unsigned);
+void SwgObjectDelete(void *);
+void SwgHandleInit(void *, void *);
 void f_04e8c0(void *) throw();
 void f_05db84(void *);
 void f_05e4a8(void *, void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
-extern char D_1a4270[];
-extern char D_1a4320[];
-extern char D_1a43d0[];
+extern char ASFloatVtable[];
+extern char ASIntegerVtable[];
+extern char ASStringVtable[];
 extern int D_1a2f88; /* constant member pointer, second word */
 
 struct Hn { char *p; int *rc; int pad[2]; ~Hn() { SwgHandleReset(this); } };
-struct Hr { char *p; int *rc; int pad[2]; Hr(void *o) { f_05daa4(this, o); } ~Hr() { SwgHandleReset(this); } };
+struct Hr { char *p; int *rc; int pad[2]; Hr(void *o) { SwgHandleInit(this, o); } ~Hr() { SwgHandleReset(this); } };
 struct It { char *n; It() {} It(const It &o) { n = o.n; } };
 struct P8 { int a, b; };
 struct Em { ~Em() {} };
@@ -15839,25 +15839,25 @@ struct ObBase {
 };
 struct ObS : ObBase {
     char *s;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
     ObS(const Sg &a) {
-        vt = D_1a43d0; b = 1; w[0] = -1;
+        vt = ASStringVtable; b = 1; w[0] = -1;
         z = 0; w[1] = 0; w[2] = 0; w[3] = 0;
         f_05e4a8(&s, (void *)&a);
     }
 };
 struct ObP {
     void *vt; int z; int a, b;
-    static void *operator new(unsigned n) { return f_05db08(n); }
-    static void operator delete(void *p) { f_05db44(p); }
-    ObP(long long v) { vt = D_1a4270; z = 0; a = (int)v; b = (int)(v >> 32); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+    ObP(long long v) { vt = ASFloatVtable; z = 0; a = (int)v; b = (int)(v >> 32); }
 };
 struct ObI {
     void *vt; int z; int c;
-    static void *operator new(unsigned n) { return f_05db08(n); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
     static void operator delete(void *) {}
-    ObI() { Em e; vt = D_1a4320; z = 0; c = 0; }
+    ObI() { Em e; vt = ASIntegerVtable; z = 0; c = 0; }
 };
 
 /* @draft 0x05fce4 us f_05fce4
@@ -15927,12 +15927,12 @@ void f_05fce4(char *self, Pm *pmp) {
 /* ---- w60: functions written after the first pass ---- */
 namespace swgW60 {
 extern "C" {
-extern char D_1a3fb0[];
+extern char ASFunctionVtable[];
 void f_0604dc(void *);
 void f_04e8d8(void *);
 
 /* @implements 0x063068 us f_063068
-   WHAT IT DOES: stores the vtable address D_1a3fb0 into the object, destroys the sub-object at +32 with f_0604dc, then runs the base destructor f_04e8d8 on the object.
+   WHAT IT DOES: stores the vtable address ASFunctionVtable into the object, destroys the sub-object at +32 with f_0604dc, then runs the base destructor f_04e8d8 on the object.
    HOW: derived destructor that sets the vtable, a member whose destructor calls f_0604dc and a base whose destructor calls f_04e8d8 (the base gives the landing pad around the member destructor); same pattern as f_061b28.
    WAITS: no
    entry: a0 = object; exit: none */
@@ -15946,7 +15946,7 @@ struct Mem063068 {
 };
 struct Der063068 : Base063068 {
     Mem063068 m;
-    ~Der063068() { vt = D_1a3fb0; }
+    ~Der063068() { vt = ASFunctionVtable; }
 };
 void f_063068(char *s) {
     ((Der063068 *)s)->~Der063068();
