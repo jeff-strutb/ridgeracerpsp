@@ -43,18 +43,26 @@ The only mechanical checks before a push are the two in
 5. **Libraries are their own project.** Code that `config/us/fence.csv` classes
    as library (libstdc++, libsupc++, newlib, libgcc, libm, the CRT, import stubs)
    is never counted in the game's progress.
-6. **Functions are named by retail address and filed by object file.** The tag
+6. **Unknown code is decompiled, tracked, and not counted.** Code the fence
+   classes as unknown (proven neither game nor library) is decompiled to the
+   same standard and tracked as its own class with its own M1/M2, outside the
+   official count until it is identified. Whoever finds evidence of what an
+   unknown function is (game: RTTI, a vtable reference, its object; library: a
+   fingerprint) writes it in their handover file with that evidence; the owner
+   reclassifies it, and game code then joins the official count.
+7. **Functions are named by retail address and filed by object file.** The tag
    is `@implements 0xADDR us Name`; the file is the translation unit the
    function was linked from (`config/us/tus.csv`), never an address range.
-7. **Copies count once.** Game functions with identical bytes are one routine.
+8. **Copies count once.** Game functions with identical bytes are one routine.
    Search for a finished copy before writing any function.
-8. **M1 and M2**, both in code bytes over every function of `config/us/funcs.csv`
-   that the fence does not class as library (the game class and the unknown
-   class), copies once:
+9. **M1 and M2**, both in code bytes over the game class of the fence (the
+   official count), copies once; the same two numbers are kept separately for
+   the unknown class:
    - **M1**: functions filed byte exact.
    - **M2**: M1 functions that are fully symbolic: no address-named placeholder
      (`f_XXXXXX`, `D_XXXXXX`) and no offset-named field (`mN`) in the
      function's name or body.
 
-`python3 tools/progress.py` gives both numbers (and the game class alone, for
-reference); `python3 tools/todo.py` lists what is left by object.
+`python3 tools/progress.py` gives both numbers for the game class and, apart,
+for the unknown class; `python3 tools/todo.py` lists what is left by object,
+with each object's class.
