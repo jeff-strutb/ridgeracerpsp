@@ -218,11 +218,11 @@ extern "C" void f_0b6ab8(void *c)
     (void)c;
 }
 
-/* @implements 0x0b6ac0 us RidgeCarStepPhysics
+/* @implements 0x0b6ac0 us RidgeCarStep
    WHAT IT DOES: Copies the two floats at +144 and +152 into +2128 and +2132, takes the second
    float of QuatToEulerDup's result for axis 4 of the matrix at +208 into +2136, then calls CarPhysicsStep on
    the pair at +2128. */
-extern "C" void RidgeCarStepPhysics(void *cp)
+extern "C" void RidgeCarStep(void *cp)
 {
     char *c = (char *)cp;
     float out[2];

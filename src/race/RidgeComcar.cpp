@@ -144,7 +144,7 @@ struct Phys {
     char p984[76];
     float m1060;           /* 1060 */
     char p1064[32];
-    float m1096;           /* 1096: speed */
+    float speed;           /* 1096: speed */
     float m1100;           /* 1100 */
     char p1104[168];
     char m1272[616];       /* 1272 */
@@ -197,7 +197,7 @@ public:
     CRidgeComcar();
     virtual ~CRidgeComcar();
     virtual void f_0c08bc();
-    virtual void f_0c08c4();
+    virtual void Step();
     virtual void v4();
     virtual void v5();
     virtual void v6();
@@ -216,7 +216,7 @@ public:
     virtual void v19();
     virtual void v20();
     virtual void v21();
-    virtual void f_0c0908();
+    virtual void UpdateDirection();
     virtual void v23();
     virtual void v24();
     virtual void v25();
@@ -232,8 +232,8 @@ public:
     virtual void v35();
     virtual void v36();
     virtual void v37();
-    virtual void f_0c0d98();
-    virtual void f_0c11dc();
+    virtual void FrameSteps();
+    virtual void TimeScaleStep();
     virtual void f_0c121c();
     virtual void f_0c1250();
     virtual void f_0c1284();
@@ -241,13 +241,13 @@ public:
     virtual void f_0c12f0();
     virtual void f_0c1314();
     virtual void f_0c1348();
-    virtual void f_0c13c0();
-    virtual void f_0c13dc();
-    virtual void f_0c1400();
-    virtual void f_0c141c();
-    virtual void f_0c1438();
-    virtual void f_0c145c(float a, float b, float c);
-    virtual void f_0c1860();
+    virtual void CameraStep();
+    virtual void BodyStep();
+    virtual void EffectStep();
+    virtual void LightStep();
+    virtual void DirectionStep();
+    virtual void MoveAlongCourse(float a, float b, float c);
+    virtual void TrackCourse();
     virtual void v54();
     virtual void v55();
     virtual void v56();
@@ -260,9 +260,9 @@ public:
     virtual void v63();
     virtual void v64();
     virtual void v65();
-    virtual void f_0c0edc();
-    virtual void f_0c10e8();
-    virtual void f_0c1190();
+    virtual void BoostGaugeStep();
+    virtual void StepBoostAndTimeScale();
+    virtual void Frame();
 
     /* The direction record: x and z of the direction vector and the heading. */
     void SetDir(float h, float x, float z)
@@ -273,7 +273,7 @@ public:
     }
     void f_0c0984(int i, CarRow *tab);
     void f_0c0b3c(Spec *s);
-    void f_0c0d00(Spec *s);
+    void LoadSpec(Spec *s);
 
     char p4[2124];
     float m2128;           /* 2128 */
@@ -291,40 +291,40 @@ public:
     Spec *m7688;           /* 7688 */
     unsigned m7692;        /* 7692: input bits */
     char p7696[84];
-    float m7780;           /* 7780 */
+    float boostStart;           /* 7780 */
     char p7784[4];
-    float m7788;           /* 7788 */
+    float boostMax;           /* 7788 */
     char p7792[24];
     Follow m7816;          /* 7816 */
     char p7844[112];
-    float m7956;           /* 7956 */
+    float effectScale;           /* 7956 */
     char p7960[104];
     char m8064[1508];      /* 8064 */
     float m9572;           /* 9572 */
     char p9576[336];
-    int m9912;             /* 9912: 2 while replayed */
+    int replayState;             /* 9912: 2 while replayed */
     char p9916[4];
-    float m9920;           /* 9920 */
-    float m9924;
-    float m9928;
-    float m9932;
-    float m9936;
-    float m9940;
-    float m9944;
+    float timeScaleBase;           /* 9920 */
+    float timeScaleCar;
+    float timeScale;
+    float timeScaleInv;
+    float stepTime;
+    float stepRate;
+    float stepTimeInv;
     char p9948[88];
-    float m10036;          /* 10036 */
-    float m10040;
-    int m10044;            /* boost state */
-    float m10048;
-    int m10052;
-    float m10056;
-    float m10060;
-    float m10064;
-    float m10068;
+    float boostLevel;          /* 10036 */
+    float boostFactor;
+    int boostState;            /* boost state */
+    float boostCharge;
+    int boostCount;
+    float boostHold;
+    float boostHoldStep;
+    float boostFallStep;
+    float boostFallScale;
     char p10072[4];
-    float m10076;
+    float boostRiseStep;
     char p10080[4];
-    float m10084;
+    float boostFallGain;
     char p10088[28];
     CourseLine *m10116;    /* 10116: the course line */
     int m10120;
@@ -372,12 +372,12 @@ void CRidgeComcar::f_0c08bc()
 {
 }
 
-/* @implements 0x0c08c4 us f_0c08c4
+/* @implements 0x0c08c4 us _ZN3RRP12CRidgeComcar4StepEv
    WHAT IT DOES: The per frame move: the computer car's frame (slot 68), then the car's
    virtual step at slot 20. */
-void CRidgeComcar::f_0c08c4()
+void CRidgeComcar::Step()
 {
-    f_0c1190();
+    Frame();
     v20();
 }
 
@@ -387,10 +387,10 @@ void CRidgeComcar::f_0c0900()
 {
 }
 
-/* @implements 0x0c0908 us f_0c0908
+/* @implements 0x0c0908 us _ZN3RRP12CRidgeComcar15UpdateDirectionEv
    WHAT IT DOES: Builds the car's direction vector from its position (y relative to the
    ground height), scales it to length 1000, and stores it with the heading. */
-void CRidgeComcar::f_0c0908()
+void CRidgeComcar::UpdateDirection()
 {
     Vec4 v;
     v.x = phys.cur.pos.x;
@@ -467,7 +467,7 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     Drive *d = (Drive *)((char *)this + 7092);
     memset(p, 0, sizeof(Phys));
     RidgeCarApplySpec(this, &s->m28);
-    f_0c0d00(s);
+    LoadSpec(s);
     d->m152 = 0.0f;
     d->m80 = 2.0f;
     m7688 = s;
@@ -499,9 +499,9 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     m10132 = 0;
 }
 
-/* @implements 0x0c0d00 us f_0c0d00
+/* @implements 0x0c0d00 us _ZN3RRP12CRidgeComcar8LoadSpecEP4Spec
    WHAT IT DOES: Copies the spec's parameter block into the car's own copy and uses it. */
-void CRidgeComcar::f_0c0d00(Spec *s)
+void CRidgeComcar::LoadSpec(Spec *s)
 {
     Drive *d = (Drive *)((char *)this + 7092);
     memset(&d->m160, 0, sizeof(ParamCopy));
@@ -509,15 +509,15 @@ void CRidgeComcar::f_0c0d00(Spec *s)
     d->m156 = &d->m160.param;
 }
 
-/* @implements 0x0c0d98 us f_0c0d98
+/* @implements 0x0c0d98 us _ZN3RRP12CRidgeComcar10FrameStepsEv
    WHAT IT DOES: The computer car's frame steps: clears the global body record, runs the
    driving steps (only the replay step and the body step while replayed), then the sound,
    camera, effect and light steps. */
-void CRidgeComcar::f_0c0d98()
+void CRidgeComcar::FrameSteps()
 {
     Phys *p = &phys;
     memset(g_bodyRecord, 0, 1632);
-    if (m9912 != 2) {
+    if (replayState != 2) {
         v32();
         v33();
         v34();
@@ -536,12 +536,12 @@ void CRidgeComcar::f_0c0d98()
     f_0b7ff4(this);
 }
 
-/* @draft 0x0c0edc us f_0c0edc
+/* @draft 0x0c0edc us _ZN3RRP12CRidgeComcar14BoostGaugeStepEv
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling): the
    computer car boosts whenever its boost input is set. Sets the speed factor, capped at 2.
    DIFFERS: one word: retail stores the hold time's zero floor from f4 (add's register); this
    build stores sw zero. (The falling factor's multiplies now match: the intermediate product
-   is add itself, `add = ...; add *= m10068;`, a global pseudo local-alloc cannot tie a
+   is add itself, `add = ...; add *= boostFallScale;`, a global pseudo local-alloc cannot tie a
    temporary into, so both mul.s write f4.) If-chains and declaration orders do not fix the
    store.
    Deciding pass for the store: gcse's GLOBAL CONST-PROP replaces add with 0.0 in the case 2
@@ -554,106 +554,106 @@ void CRidgeComcar::f_0c0d98()
    uses are 0, while follow-jumps needs a 1-use label after a barrier. Retail's c.le.s/swc1
    both read f4, the register add holds live across the switch, so retail's store read add's
    pseudo after gcse: either no gcse cprop in this TU (flags) or a non-const set of add on a
-   path into case 2, which retail's code has no room for. Volatile m10056 is ruled out
+   path into case 2, which retail's code has no room for. Volatile boostHold is ruled out
    (retail compares the subtracted value without a reload). No source change made; the
    -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
    (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
    out for these files. */
-void CRidgeComcar::f_0c0edc()
+void CRidgeComcar::BoostGaugeStep()
 {
     Phys *p = &phys;
     float add = 0.0f;
     int done = 0;
 
-    switch (m10044) {
+    switch (boostState) {
     case 0:
         if (m7692 & 0x10000) {
-            m10036 = m7780;
-            m10044 = 1;
-            m10056 = 100.0f;
+            boostLevel = boostStart;
+            boostState = 1;
+            boostHold = 100.0f;
         } else {
-            m10036 = 1.0f;
+            boostLevel = 1.0f;
         }
         break;
     case 1:
-        m10036 += m10076;
-        if (m7788 < m10036) {
-            m10036 = m7788;
-            m10044 = 2;
+        boostLevel += boostRiseStep;
+        if (boostMax < boostLevel) {
+            boostLevel = boostMax;
+            boostState = 2;
         }
     case 2:
-        m10056 -= m10060;
-        if (m10056 <= add) {
+        boostHold -= boostHoldStep;
+        if (boostHold <= add) {
             done = 1;
-            m10056 = add;
+            boostHold = add;
         }
         break;
     case 3:
-        m10036 += m10064;
-        if (m10036 < 1.0f) {
-            m10036 = 1.0f;
-            m10044 = 0;
+        boostLevel += boostFallStep;
+        if (boostLevel < 1.0f) {
+            boostLevel = 1.0f;
+            boostState = 0;
         }
         if (m7692 & 0x10000) {
-            m10044 = 1;
-            m10056 = 100.0f;
+            boostState = 1;
+            boostHold = 100.0f;
         }
         break;
     }
-    if (m10044 == 1 || m10044 == 2) {
-        if (p->m1096 <= 55.6f)
-            add = (55.6f - p->m1096) / 55.6f;
+    if (boostState == 1 || boostState == 2) {
+        if (p->speed <= 55.6f)
+            add = (55.6f - p->speed) / 55.6f;
     }
-    if (m10044 == 3) {
-        add = (m10036 - 1.0f) * m10084;
-        add *= m10068;
+    if (boostState == 3) {
+        add = (boostLevel - 1.0f) * boostFallGain;
+        add *= boostFallScale;
     }
     if (done == 1) {
-        m10064 = (1.0f - m10036) * 0.008333f;
-        m10052 = (m10052 + 1) % 3;
-        m10044 = 3;
-        m10068 = add;
+        boostFallStep = (1.0f - boostLevel) * 0.008333f;
+        boostCount = (boostCount + 1) % 3;
+        boostState = 3;
+        boostFallScale = add;
     }
-    m10040 = m10036 + add;
-    m10040 = m10040 < 2.0f ? m10040 : 2.0f;
+    boostFactor = boostLevel + add;
+    boostFactor = boostFactor < 2.0f ? boostFactor : 2.0f;
 }
 
-/* @implements 0x0c10e8 us f_0c10e8
+/* @implements 0x0c10e8 us _ZN3RRP12CRidgeComcar21StepBoostAndTimeScaleEv
    WHAT IT DOES: Runs the boost step, then sets the frame time scale (base scale times the
    car's own scale times the boost factor, capped at 3), its reciprocal and per-second forms,
    and the effect scale (at least 1). */
-void CRidgeComcar::f_0c10e8()
+void CRidgeComcar::StepBoostAndTimeScale()
 {
-    f_0c0edc();
-    m9928 = m9920 * m9924 * m10040;
-    float s = m9928 < 3.0f ? m9928 : 3.0f;
-    m9928 = s;
-    m9932 = 1.0f / s;
-    m9936 = s * 0.016666668f;
-    m9940 = 1.0f / m9936;
-    m9944 = m9932 * 0.016666668f;
+    BoostGaugeStep();
+    timeScale = timeScaleBase * timeScaleCar * boostFactor;
+    float s = timeScale < 3.0f ? timeScale : 3.0f;
+    timeScale = s;
+    timeScaleInv = 1.0f / s;
+    stepTime = s * 0.016666668f;
+    stepRate = 1.0f / stepTime;
+    stepTimeInv = timeScaleInv * 0.016666668f;
     if (1.0f < s)
-        m7956 = s;
+        effectScale = s;
     else
-        m7956 = 1.0f;
+        effectScale = 1.0f;
 }
 
-/* @implements 0x0c1190 us f_0c1190
+/* @implements 0x0c1190 us _ZN3RRP12CRidgeComcar5FrameEv
    WHAT IT DOES: The computer car's frame: time scale, the frame steps, the direction
    vector. */
-void CRidgeComcar::f_0c1190()
+void CRidgeComcar::Frame()
 {
-    f_0c10e8();
-    f_0c0d98();
-    f_0c0908();
+    StepBoostAndTimeScale();
+    FrameSteps();
+    UpdateDirection();
 }
 
-/* @implements 0x0c11dc us f_0c11dc
+/* @implements 0x0c11dc us _ZN3RRP12CRidgeComcar13TimeScaleStepEv
    WHAT IT DOES: Time scale, then clears the global body record. */
-void CRidgeComcar::f_0c11dc()
+void CRidgeComcar::TimeScaleStep()
 {
     void *b = g_bodyRecord;
-    f_0c10e8();
+    StepBoostAndTimeScale();
     memset(b, 0, 1632);
 }
 
@@ -661,7 +661,7 @@ void CRidgeComcar::f_0c11dc()
    WHAT IT DOES: Driving step 32 unless replayed. */
 void CRidgeComcar::f_0c121c()
 {
-    if (m9912 != 2)
+    if (replayState != 2)
         v32();
 }
 
@@ -669,7 +669,7 @@ void CRidgeComcar::f_0c121c()
    WHAT IT DOES: Driving step 33 unless replayed. */
 void CRidgeComcar::f_0c1250()
 {
-    if (m9912 != 2)
+    if (replayState != 2)
         v33();
 }
 
@@ -677,7 +677,7 @@ void CRidgeComcar::f_0c1250()
    WHAT IT DOES: Driving step 34 unless replayed. */
 void CRidgeComcar::f_0c1284()
 {
-    if (m9912 != 2)
+    if (replayState != 2)
         v34();
 }
 
@@ -685,7 +685,7 @@ void CRidgeComcar::f_0c1284()
    WHAT IT DOES: The replay step when replayed, otherwise driving step 35. */
 void CRidgeComcar::f_0c12b8()
 {
-    if (m9912 == 2)
+    if (replayState == 2)
         v64();
     else
         v35();
@@ -702,7 +702,7 @@ void CRidgeComcar::f_0c12f0()
    WHAT IT DOES: Driving step 37 unless replayed. */
 void CRidgeComcar::f_0c1314()
 {
-    if (m9912 != 2)
+    if (replayState != 2)
         v37();
 }
 
@@ -711,47 +711,47 @@ void CRidgeComcar::f_0c1314()
 void CRidgeComcar::f_0c1348()
 {
     Phys *p = &phys;
-    if (m9912 != 2)
+    if (replayState != 2)
         v63();
     f_0bcc4c(m8064, p->m384, p->m1060);
 }
 
-/* @implements 0x0c13c0 us f_0c13c0
+/* @implements 0x0c13c0 us _ZN3RRP12CRidgeComcar10CameraStepEv
    WHAT IT DOES: The camera step. */
-void CRidgeComcar::f_0c13c0()
+void CRidgeComcar::CameraStep()
 {
     f_0bdbdc(this);
 }
 
-/* @implements 0x0c13dc us f_0c13dc
+/* @implements 0x0c13dc us _ZN3RRP12CRidgeComcar8BodyStepEv
    WHAT IT DOES: The body step (slot 23). */
-void CRidgeComcar::f_0c13dc()
+void CRidgeComcar::BodyStep()
 {
     v23();
 }
 
-/* @implements 0x0c1400 us f_0c1400
+/* @implements 0x0c1400 us _ZN3RRP12CRidgeComcar10EffectStepEv
    WHAT IT DOES: The effect step. */
-void CRidgeComcar::f_0c1400()
+void CRidgeComcar::EffectStep()
 {
     f_0b73b4(this, 0);
 }
 
-/* @implements 0x0c141c us f_0c141c
+/* @implements 0x0c141c us _ZN3RRP12CRidgeComcar9LightStepEv
    WHAT IT DOES: The light step. */
-void CRidgeComcar::f_0c141c()
+void CRidgeComcar::LightStep()
 {
     f_0b7ff4(this);
 }
 
-/* @implements 0x0c1438 us f_0c1438
+/* @implements 0x0c1438 us _ZN3RRP12CRidgeComcar13DirectionStepEv
    WHAT IT DOES: The direction vector (slot 22). */
-void CRidgeComcar::f_0c1438()
+void CRidgeComcar::DirectionStep()
 {
-    f_0c0908();
+    UpdateDirection();
 }
 
-/* @draft 0x0c145c us f_0c145c
+/* @draft 0x0c145c us _ZN3RRP12CRidgeComcar15MoveAlongCourseEfff
    WHAT IT DOES: Moves the computer car along the course line (skipped while replayed): keeps
    the previous pose and velocities, advances the distance by a * (frame scale * b + c) and
    lets the course areas wrap it, looks up the course line point (lateral offset and heading)
@@ -771,13 +771,13 @@ void CRidgeComcar::f_0c1438()
    has the lower luid: both are class 3 against the lui, so 569 has the higher priority or
    more dependents (its f0 output dependence on the next call). Retail picks 290 there. No
    source lever identified from this; no change made. */
-void CRidgeComcar::f_0c145c(float a, float b, float c)
+void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
 {
     CourseAreas *ar = g_mapManager.Areas();
     Phys *p = &phys;
     Vec4 v = {0.0f, 0.0f, 0.0f, 0.0f};
 
-    if (m9912 == 2)
+    if (replayState == 2)
         return;
     m2256 = m2144;
     m2260 = m2140;
@@ -785,7 +785,7 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
     p->prev = p->cur;
     p->m336 = p->m224;
     p->m352 = p->m192;
-    float step = a * (m9928 * b + c);
+    float step = a * (timeScale * b + c);
     float dist = m2144 + step;
     dist = ar->CourseAreas8f_0e26dc(dist);
     int sec = (int)dist;
@@ -845,10 +845,10 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
     Vec3SubInl(&t, &p->cur.pos, &p->prev.pos);
     p->m192 = t;
     Vec3ScaleSelf(&p->m192, 60.0f);
-    p->m1096 = Vec3LengthInl(&p->m192);
+    p->speed = Vec3LengthInl(&p->m192);
 }
 
-/* @draft 0x0c1860 us f_0c1860
+/* @draft 0x0c1860 us _ZN3RRP12CRidgeComcar11TrackCourseEv
    WHAT IT DOES: Tracks the car along the course: when the course section changed, adds the
    section step (102 per section, wrapped around the lap) to the distance and the absolute
    change to the total distance (capped at 2e9); then splits the position along the course
@@ -861,7 +861,7 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
    the sub-object), but here the inline Count() load lets combine fold 12240 + 8 into %lo.
    Retail needs the sub-object pointer to survive as a value (e.g. passed on or reused); the
    exact source form is not derived. The rest of the 90 words is the schedule shift after it. */
-void CRidgeComcar::f_0c1860()
+void CRidgeComcar::TrackCourse()
 {
     Phys *p = &phys;
     p->m436 = 0;
@@ -896,10 +896,10 @@ void CRidgeComcar::f_0c1860()
     p->m484 = p->m472 + (int)(p->m440 * 100.0f);
     p->m480 = (int)(m2144 * 100.0f);
     p->m1100 = (m2144 - m2256) / 0.016666668f;
-    f_0c0908();
+    UpdateDirection();
 }
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 typedef char check_drive[sizeof(Drive) == 580 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeComcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(m7816) == 7816 && OFS(m9572) == 9572 && OFS(m9912) == 9912 && OFS(m10036) == 10036 && OFS(m10116) == 10116 && OFS(m10140) == 10140 && OFS(m8064) == 8064 && OFS(m7956) == 7956 && OFS(m2128) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(m7816) == 7816 && OFS(m9572) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(m10116) == 10116 && OFS(m10140) == 10140 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(m2128) == 2128 ? 1 : -1];

@@ -95,7 +95,7 @@ struct Phys {
     char p984[76];
     float m1060;           /* 1060 */
     char p1064[32];
-    float m1096;           /* 1096 */
+    float speed;           /* 1096 */
     char p1100[20];
     Vec4 m1120;            /* 1120 */
     float m1136;           /* 1136 */
@@ -136,7 +136,7 @@ public:
     CRidgeMycar();
     virtual ~CRidgeMycar();
     virtual void f_0bfc04();
-    virtual void f_0bfc0c();
+    virtual void RidgeMycarStep();
     virtual void v4();
     virtual void v5();
     virtual void v6();
@@ -150,7 +150,7 @@ public:
     virtual void v14();
     virtual void v15();
     virtual void v16();
-    virtual int f_0bfcd4();
+    virtual int RidgeMycarBuildDirections();
     virtual void v18();
     virtual void v19();
     virtual void v20();
@@ -165,7 +165,7 @@ public:
     void UpdateBodyRecord();
     void ClearBodyAndStepSubsystems();
     void PlayerFrameStep();
-    void f_0c071c(Spec *s);
+    void RidgeMycarLoadSpec(Spec *s);
 
     char p4[140];
     char m144[1620];       /* 144 */
@@ -183,38 +183,38 @@ public:
     Spec *m7688;           /* 7688 */
     Bits m7692;            /* 7692 */
     char p7696[84];
-    float m7780;           /* 7780 */
+    float boostStart;           /* 7780 */
     char p7784[4];
-    float m7788;           /* 7788 */
+    float boostMax;           /* 7788 */
     char p7792[48];
     float m7840;           /* 7840 */
     char p7844[112];
-    float m7956;           /* 7956 */
+    float effectScale;           /* 7956 */
     char p7960[104];
     char m8064[1848];      /* 8064 */
-    int m9912;             /* 9912 */
+    int replayState;             /* 9912 */
     char p9916[4];
-    float m9920;           /* 9920 */
+    float timeScaleBase;           /* 9920 */
     char p9924[4];
-    float m9928;           /* 9928 */
-    float m9932;
-    float m9936;
-    float m9940;
-    float m9944;
+    float timeScale;           /* 9928 */
+    float timeScaleInv;
+    float stepTime;
+    float stepRate;
+    float stepTimeInv;
     char p9948[88];
-    float m10036;          /* 10036 */
-    float m10040;
-    int m10044;            /* boost state */
-    float m10048;
-    int m10052;
-    float m10056;
-    float m10060;
-    float m10064;
-    float m10068;
+    float boostLevel;          /* 10036 */
+    float boostFactor;
+    int boostState;            /* boost state */
+    float boostCharge;
+    int boostCount;
+    float boostHold;
+    float boostHoldStep;
+    float boostFallStep;
+    float boostFallScale;
     char p10072[4];
-    float m10076;
+    float boostRiseStep;
     char p10080[4];
-    float m10084;
+    float boostFallGain;
     char p10088[28];
     Pad *m10116;           /* 10116 */
     char p10120[8];
@@ -252,10 +252,10 @@ void CRidgeMycar::f_0bfc04()
 {
 }
 
-/* @implements 0x0bfc0c us f_0bfc0c
+/* @implements 0x0bfc0c us RidgeMycarStep
    WHAT IT DOES: The per frame move: runs the player's steps, then the car's virtual step at
    slot 20. */
-void CRidgeMycar::f_0bfc0c()
+void CRidgeMycar::RidgeMycarStep()
 {
     PlayerFrameStep();
     v20();
@@ -288,11 +288,11 @@ void CRidgeMycar::BuildDirectionVector()
     m2128 = v.x;
 }
 
-/* @implements 0x0bfcd4 us f_0bfcd4
+/* @implements 0x0bfcd4 us RidgeMycarBuildDirections
    WHAT IT DOES: Transforms the four wheel points by the body matrix (y and z flipped, w 1,
    scaled to length 1000), registers the car with the draw list, and reads back its
    position vector; returns the draw flag. */
-int CRidgeMycar::f_0bfcd4()
+int CRidgeMycar::RidgeMycarBuildDirections()
 {
     Phys *p = &phys;
     int i;
@@ -367,7 +367,7 @@ void CRidgeMycar::f_0bfe38()
     m7692.b11 = l2;
     m7692.b14 = d == 1;
     m7692.b15 = d == -1;
-    if (m9912 == 2)
+    if (replayState == 2)
         m7692.b16 = 0;
     else
         m7692.b16 = e;
@@ -384,7 +384,7 @@ void CRidgeMycar::f_0bff90()
    the resulting speed factor, capped at 2.
    DIFFERS: one word: retail stores the hold time's zero floor from f4 (add's register); this
    build stores sw zero. (The falling factor's multiplies now match: the intermediate product
-   is add itself, `add = ...; add *= m10068;`, a global pseudo local-alloc cannot tie a
+   is add itself, `add = ...; add *= boostFallScale;`, a global pseudo local-alloc cannot tie a
    temporary into, so both mul.s write f4.) If-chains and declaration orders do not fix the
    store.
    Deciding pass for the store: gcse's GLOBAL CONST-PROP replaces add with 0.0 in the case 2
@@ -397,7 +397,7 @@ void CRidgeMycar::f_0bff90()
    uses are 0, while follow-jumps needs a 1-use label after a barrier. Retail's c.le.s/swc1
    both read f4, the register add holds live across the switch, so retail's store read add's
    pseudo after gcse: either no gcse cprop in this TU (flags) or a non-const set of add on a
-   path into case 2, which retail's code has no room for. Volatile m10056 is ruled out
+   path into case 2, which retail's code has no room for. Volatile boostHold is ruled out
    (retail compares the subtracted value without a reload). No source change made; the
    -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
    (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
@@ -408,61 +408,61 @@ void CRidgeMycar::BoostGaugeStep()
     float add = 0.0f;
     int done = 0;
 
-    switch (m10044) {
+    switch (boostState) {
     case 0:
         if (m7692.b16) {
-            if (100.0f <= m10048) {
-                m10036 = m7780;
-                m10048 -= 100.0f;
-                m10044 = 1;
-                m10056 = 100.0f;
+            if (100.0f <= boostCharge) {
+                boostLevel = boostStart;
+                boostCharge -= 100.0f;
+                boostState = 1;
+                boostHold = 100.0f;
             }
         } else {
-            m10036 = 1.0f;
+            boostLevel = 1.0f;
         }
         break;
     case 1:
-        m10036 += m10076;
-        if (m7788 < m10036) {
-            m10036 = m7788;
-            m10044 = 2;
+        boostLevel += boostRiseStep;
+        if (boostMax < boostLevel) {
+            boostLevel = boostMax;
+            boostState = 2;
         }
     case 2:
-        m10056 -= m10060;
-        if (m10056 <= add) {
+        boostHold -= boostHoldStep;
+        if (boostHold <= add) {
             done = 1;
-            m10056 = add;
+            boostHold = add;
         }
         break;
     case 3:
-        m10036 += m10064;
-        if (m10036 < 1.0f) {
-            m10036 = 1.0f;
-            m10044 = 0;
+        boostLevel += boostFallStep;
+        if (boostLevel < 1.0f) {
+            boostLevel = 1.0f;
+            boostState = 0;
         }
-        if (m7692.b16 && 100.0f <= m10048) {
-            m10048 -= 100.0f;
-            m10044 = 1;
-            m10056 = 100.0f;
+        if (m7692.b16 && 100.0f <= boostCharge) {
+            boostCharge -= 100.0f;
+            boostState = 1;
+            boostHold = 100.0f;
         }
         break;
     }
-    if (m10044 == 1 || m10044 == 2) {
-        if (p->m1096 <= 55.6f)
-            add = (55.6f - p->m1096) / 55.6f;
+    if (boostState == 1 || boostState == 2) {
+        if (p->speed <= 55.6f)
+            add = (55.6f - p->speed) / 55.6f;
     }
-    if (m10044 == 3) {
-        add = (m10036 - 1.0f) * m10084;
-        add *= m10068;
+    if (boostState == 3) {
+        add = (boostLevel - 1.0f) * boostFallGain;
+        add *= boostFallScale;
     }
     if (done == 1) {
-        m10064 = (1.0f - m10036) * 0.008333f;
-        m10052 = (m10052 + 1) % 3;
-        m10044 = 3;
-        m10068 = add;
+        boostFallStep = (1.0f - boostLevel) * 0.008333f;
+        boostCount = (boostCount + 1) % 3;
+        boostState = 3;
+        boostFallScale = add;
     }
-    m10040 = m10036 + add;
-    m10040 = m10040 < 2.0f ? m10040 : 2.0f;
+    boostFactor = boostLevel + add;
+    boostFactor = boostFactor < 2.0f ? boostFactor : 2.0f;
 }
 
 /* @implements 0x0c01e8 us StepBoostAndTimeScale
@@ -471,14 +471,14 @@ void CRidgeMycar::BoostGaugeStep()
 void CRidgeMycar::StepBoostAndTimeScale()
 {
     BoostGaugeStep();
-    m9928 = m9920 * m10040;
-    float s = m9928 < 3.0f ? m9928 : 3.0f;
-    m7956 = s;
-    m9928 = s;
-    m9932 = 1.0f / s;
-    m9936 = s * 0.016666668f;
-    m9940 = 1.0f / m9936;
-    m9944 = m9932 * 0.016666668f;
+    timeScale = timeScaleBase * boostFactor;
+    float s = timeScale < 3.0f ? timeScale : 3.0f;
+    effectScale = s;
+    timeScale = s;
+    timeScaleInv = 1.0f / s;
+    stepTime = s * 0.016666668f;
+    stepRate = 1.0f / stepTime;
+    stepTimeInv = timeScaleInv * 0.016666668f;
 }
 
 /* @draft 0x0c0270 us UpdateBodyRecord
@@ -520,11 +520,11 @@ void CRidgeMycar::UpdateBodyRecord()
         p->m1140 = 1;
         b->m508 = p->m1060 * 9.8f * spec->m4;
     }
-    b->m508 = b->m508 * m9928;
+    b->m508 = b->m508 * timeScale;
     if (p->m1136 < 0.0f)
         b->m508 = -b->m508;
-    if (p->m1096 < 10.0f)
-        b->m508 = b->m508 * (p->m1096 * 0.1f);
+    if (p->speed < 10.0f)
+        b->m508 = b->m508 * (p->speed * 0.1f);
     up->y = 0.0f;
     up->z = 0.0f;
     up->w = 0.0f;
@@ -584,17 +584,17 @@ void CRidgeMycar::ClearBodyAndStepSubsystems()
 void CRidgeMycar::PlayerFrameStep()
 {
     StepBoostAndTimeScale();
-    if (m9912 >= 0)
+    if (replayState >= 0)
         f_0fe8a4(this);
     ClearBodyAndStepSubsystems();
     BuildDirectionVector();
 }
 
-/* @draft 0x0c071c us f_0c071c
+/* @draft 0x0c071c us RidgeMycarLoadSpec
    WHAT IT DOES: Clears the physics record, loads the spec, and keeps the spec pointer.
    DIFFERS: retail keeps this in s1 and the spec in s0 (swapped here), and stores the spec
    pointer through this+7092 with offset 48 instead of folding it to 7140. */
-void CRidgeMycar::f_0c071c(Spec *s)
+void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;
     memset(p, 0, sizeof(Phys));
@@ -607,4 +607,4 @@ void CRidgeMycar::f_0c071c(Spec *s)
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeMycar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(m9912) == 9912 && OFS(m10036) == 10036 && OFS(m10116) == 10116 && OFS(m10128) == 10128 && OFS(m8064) == 8064 && OFS(m7956) == 7956 && OFS(m1888) == 1888 && OFS(m2128) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(m10116) == 10116 && OFS(m10128) == 10128 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(m1888) == 1888 && OFS(m2128) == 2128 ? 1 : -1];

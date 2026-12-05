@@ -99,7 +99,7 @@ struct Phys {
     Vec4 m224;             /* 224: velocity */
     char p240[736];
     char m976[120];        /* 976 */
-    float m1096;           /* 1096: speed */
+    float speed;           /* 1096: speed */
     char p1100[8];
     float m1108;
     char p1112[24];
@@ -133,15 +133,15 @@ public:
     CRidgeNetcar();
     virtual ~CRidgeNetcar();
     virtual void f_0c1acc();
-    virtual void f_0c1ad4();
-    virtual void f_0c1adc();
-    virtual void f_0c1ae4();
-    virtual void f_0c1aec();
-    virtual void f_0c1af4();
+    virtual void Step();
+    virtual void UpdateWheels();
+    virtual void UpdateOrientation();
+    virtual void UpdateCoursePosition();
+    virtual void ApplySteering();
     virtual void f_0c1afc();
-    virtual void f_0c1b04();
-    virtual void f_0c1b0c();
-    virtual void f_0c1b28();
+    virtual void UpdateBodyMatrix();
+    virtual void UpdateCourseZones();
+    virtual void UpdateHeading();
     virtual void v12();
     virtual void f_0c1b30();
     virtual void v14();
@@ -149,10 +149,10 @@ public:
     virtual void v16();
     virtual void v17();
     virtual void v18();
-    virtual void f_0c1e54();
-    virtual void f_0c1b80();
+    virtual void PlaceWheels();
+    virtual void BodyStep();
     virtual void v21();
-    virtual void f_0c1b38();
+    virtual void UpdateDirection();
     virtual void v23();
     virtual void v24();
     virtual void v25();
@@ -169,8 +169,8 @@ public:
     virtual void v36();
     virtual void v37();
     virtual void f_0c21b0();
-    virtual void f_0c24c4();
-    virtual void f_0c24e8();
+    virtual void TimeScaleStep();
+    virtual void ApplyReceivedState();
     virtual void f_0c2824();
     virtual void f_0c282c();
     virtual void f_0c2834();
@@ -196,9 +196,9 @@ public:
     virtual void v63();
     virtual void v64();
     virtual void v65();
-    virtual void f_0c21b8();
-    virtual void f_0c23d8();
-    virtual void f_0c2478();
+    virtual void BoostGaugeStep();
+    virtual void StepBoostAndTimeScale();
+    virtual void Frame();
 
     void Offset(Vec4 &r, const Vec4 &p)
     {
@@ -267,13 +267,13 @@ public:
     char p7680[12];
     Bits m7692;            /* 7692: input bits */
     char p7696[84];
-    float m7780;           /* 7780 */
+    float boostStart;           /* 7780 */
     char p7784[4];
-    float m7788;           /* 7788 */
+    float boostMax;           /* 7788 */
     char p7792[24];
     Follow m7816;          /* 7816 */
     char p7864[92];
-    float m7956;           /* 7956 */
+    float effectScale;           /* 7956 */
     char p7960[104];
     char m8064[48];        /* 8064: the engine sound */
     float m8112;           /* 8112: wheel 0 steering */
@@ -295,29 +295,29 @@ public:
     float m9772;
     int m9776;
     char p9780[132];
-    int m9912;             /* 9912: 2 while replayed */
+    int replayState;             /* 9912: 2 while replayed */
     char p9916[12];
-    float m9928;           /* 9928 */
-    float m9932;
-    float m9936;
-    float m9940;
-    float m9944;
+    float timeScale;           /* 9928 */
+    float timeScaleInv;
+    float stepTime;
+    float stepRate;
+    float stepTimeInv;
     char p9948[76];
     float m10024;          /* 10024 */
     char p10028[8];
-    float m10036;          /* 10036 */
-    float m10040;
-    int m10044;            /* boost state */
-    float m10048;
-    int m10052;
-    float m10056;
-    float m10060;
-    float m10064;
-    float m10068;
+    float boostLevel;          /* 10036 */
+    float boostFactor;
+    int boostState;            /* boost state */
+    float boostCharge;
+    int boostCount;
+    float boostHold;
+    float boostHoldStep;
+    float boostFallStep;
+    float boostFallScale;
     char p10072[4];
-    float m10076;
+    float boostRiseStep;
     char p10080[4];
-    float m10084;
+    float boostFallGain;
     char p10088[4];
     float m10092;          /* 10092 */
     float m10096;
@@ -351,33 +351,33 @@ void CRidgeNetcar::f_0c1acc()
 {
 }
 
-/* @implements 0x0c1ad4 us f_0c1ad4
+/* @implements 0x0c1ad4 us _ZN3RRP12CRidgeNetcar4StepEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1ad4()
+void CRidgeNetcar::Step()
 {
 }
 
-/* @implements 0x0c1adc us f_0c1adc
+/* @implements 0x0c1adc us _ZN3RRP12CRidgeNetcar12UpdateWheelsEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1adc()
+void CRidgeNetcar::UpdateWheels()
 {
 }
 
-/* @implements 0x0c1ae4 us f_0c1ae4
+/* @implements 0x0c1ae4 us _ZN3RRP12CRidgeNetcar17UpdateOrientationEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1ae4()
+void CRidgeNetcar::UpdateOrientation()
 {
 }
 
-/* @implements 0x0c1aec us f_0c1aec
+/* @implements 0x0c1aec us _ZN3RRP12CRidgeNetcar20UpdateCoursePositionEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1aec()
+void CRidgeNetcar::UpdateCoursePosition()
 {
 }
 
-/* @implements 0x0c1af4 us f_0c1af4
+/* @implements 0x0c1af4 us _ZN3RRP12CRidgeNetcar13ApplySteeringEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1af4()
+void CRidgeNetcar::ApplySteering()
 {
 }
 
@@ -387,22 +387,22 @@ void CRidgeNetcar::f_0c1afc()
 {
 }
 
-/* @implements 0x0c1b04 us f_0c1b04
+/* @implements 0x0c1b04 us _ZN3RRP12CRidgeNetcar16UpdateBodyMatrixEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1b04()
+void CRidgeNetcar::UpdateBodyMatrix()
 {
 }
 
-/* @implements 0x0c1b0c us f_0c1b0c
+/* @implements 0x0c1b0c us _ZN3RRP12CRidgeNetcar17UpdateCourseZonesEv
    WHAT IT DOES: Runs the race car's step RidgeCarCalcCourseZones. */
-void CRidgeNetcar::f_0c1b0c()
+void CRidgeNetcar::UpdateCourseZones()
 {
     RidgeCarCalcCourseZones(this);
 }
 
-/* @implements 0x0c1b28 us f_0c1b28
+/* @implements 0x0c1b28 us _ZN3RRP12CRidgeNetcar13UpdateHeadingEv
    WHAT IT DOES: Nothing for a network car. */
-void CRidgeNetcar::f_0c1b28()
+void CRidgeNetcar::UpdateHeading()
 {
 }
 
@@ -412,10 +412,10 @@ void CRidgeNetcar::f_0c1b30()
 {
 }
 
-/* @implements 0x0c1b38 us f_0c1b38
+/* @implements 0x0c1b38 us _ZN3RRP12CRidgeNetcar15UpdateDirectionEv
    WHAT IT DOES: Stores the car's position (x, z) and the heading read from its orientation
    matrix. */
-void CRidgeNetcar::f_0c1b38()
+void CRidgeNetcar::UpdateDirection()
 {
     AVec r;
     QuatToEulerDup(&r, m208, 0);
@@ -424,13 +424,13 @@ void CRidgeNetcar::f_0c1b38()
     m2136 = r.y.a;
 }
 
-/* @implements 0x0c1b80 us f_0c1b80
+/* @implements 0x0c1b80 us _ZN3RRP12CRidgeNetcar8BodyStepEv
    WHAT IT DOES: The network car's body step: copies the received course position, sets the
    boost glow (from the boost factor, at most 1), the per frame forward speed and the speed
    gauge, the brake lights (lit in mode 1), the gear shown (unless replayed), fades the
    exhaust flame in while the throttle bits are set and the car is above 41.7 and out
    otherwise, and drives the engine shake from the throttle level. */
-void CRidgeNetcar::f_0c1b80()
+void CRidgeNetcar::BodyStep()
 {
     Phys *p = &phys;
     Follow *f = &m7816;
@@ -440,17 +440,17 @@ void CRidgeNetcar::f_0c1b80()
     m1756 = f->m44;
     m9776 = f->m16 + 1;
     m1752 = f->m16 + 1;
-    m1792 = (m10036 - 1.0f) * m10084;
+    m1792 = (boostLevel - 1.0f) * boostFallGain;
     m1792 = m1792 < 1.0f ? m1792 : 1.0f;
-    m2116 = p->m224.z * m9936 / m10024;
-    m192 = p->m1096 * 16.66667f;
+    m2116 = p->m224.z * stepTime / m10024;
+    m192 = p->speed * 16.66667f;
     if (m2104 == 1)
         m10092 = 1.0f;
     else
         m10092 = 0.0f;
     m1784 = m1788 = m1776 = m1780 = m10092;
-    if (m9912 != 2)
-        m2108 = m10044;
+    if (replayState != 2)
+        m2108 = boostState;
     float v = sqrtf(p->m224.Len2());
     if (m7692.b11 == 0 || v < 41.6667f) {
         float t = m10096 - 0.1f;
@@ -472,9 +472,9 @@ void CRidgeNetcar::f_0c1b80()
     }
 }
 
-/* @implements 0x0c1e00 us f_0c1e00
+/* @implements 0x0c1e00 us Matrix43To44
    WHAT IT DOES: Expands a 4x3 matrix into a 4x4 one (last column 0, 0, 0, 1). */
-extern "C" void f_0c1e00(Mat44 *d, const Mat43p *s)
+extern "C" void Matrix43To44(Mat44 *d, const Mat43p *s)
 {
     int i, j;
     for (i = 0; i < 4; i++)
@@ -484,7 +484,7 @@ extern "C" void f_0c1e00(Mat44 *d, const Mat43p *s)
     d->m[3][3] = 1.0f;
 }
 
-/* @draft 0x0c1e54 us f_0c1e54
+/* @draft 0x0c1e54 us _ZN3RRP12CRidgeNetcar11PlaceWheelsEv
    WHAT IT DOES: Places the body and the wheels from the received state: copies the wheel
    heights, sets the front and rear wheel angles (steering, spin), builds the body matrix
    from the orientation quaternion and the offset position, keeps it in both the 4x3 and the
@@ -493,7 +493,7 @@ extern "C" void f_0c1e00(Mat44 *d, const Mat43p *s)
    DIFFERS: retail holds the first angle's address (sp+128, also the end of the rotation
    copy) in s4 and so uses one more saved register; the rest follows with a one-instruction
    shift. */
-void CRidgeNetcar::f_0c1e54()
+void CRidgeNetcar::PlaceWheels()
 {
     AVec *fr = &m384;
     AVec *rr = &m400;
@@ -545,7 +545,7 @@ void CRidgeNetcar::f_0c1e54()
     QuatToMat34(&t, (Quat *)m208);
     *(Mat34 *)mat.m = t;
     m1152 = mat;
-    f_0c1e00(&m576, &mat);
+    Matrix43To44(&m576, &mat);
     int i;
     for (i = 0; i < 4; i++) {
         m2000[i] = m320[i];
@@ -566,7 +566,7 @@ void CRidgeNetcar::f_0c21b0()
 {
 }
 
-/* @draft 0x0c21b8 us f_0c21b8
+/* @draft 0x0c21b8 us _ZN3RRP12CRidgeNetcar14BoostGaugeStepEv
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling),
    started by a received boost level above 0.01 (which it consumes). Sets the speed factor,
    capped at 2.
@@ -574,7 +574,7 @@ void CRidgeNetcar::f_0c21b0()
    flag in a1 (here a1 and t0), multiplies the falling factor straight into f4, and stores the
    hold time's zero floor from f4 (here sw zero).
    Cycle 2026-11-16 (-da dumps) on the sw zero: GCSE cprop replaces add (pseudo 183) with
-   0.0 in all three stores of it inside the switch (insns 53 and 195, m1836; 134, m10056);
+   0.0 in all three stores of it inside the switch (insns 53 and 195, m1836; 134, boostHold);
    cse2 then turns 53 and 195 back into reg 183 because their blocks lie on a CSE path from
    the entry block where 183 = 0.0 is known, but not 134: case 2's block is also entered by
    case 1's fall-through, so CSE cannot follow into it. Retail keeps f4 there, so in retail
@@ -587,107 +587,107 @@ void CRidgeNetcar::f_0c21b0()
    uses are 0, while follow-jumps needs a 1-use label after a barrier. Retail's c.le.s/swc1
    both read f4, the register add holds live across the switch, so retail's store read add's
    pseudo after gcse: either no gcse cprop in this TU (flags) or a non-const set of add on a
-   path into case 2, which retail's code has no room for. Volatile m10056 is ruled out
+   path into case 2, which retail's code has no room for. Volatile boostHold is ruled out
    (retail compares the subtracted value without a reload). No source change made; the
    -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
    (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
    out for these files. */
-void CRidgeNetcar::f_0c21b8()
+void CRidgeNetcar::BoostGaugeStep()
 {
     Phys *p = &phys;
     float add = 0.0f;
     int done = 0;
 
-    switch (m10044) {
+    switch (boostState) {
     case 0:
         if (0.01f < m1836) {
-            m10036 = m7780;
-            m10044 = 1;
+            boostLevel = boostStart;
+            boostState = 1;
             m1836 = add;
-            m10056 = 100.0f;
+            boostHold = 100.0f;
         } else {
-            m10036 = 1.0f;
+            boostLevel = 1.0f;
         }
         break;
     case 1:
-        m10036 += m10076;
-        if (m7788 < m10036) {
-            m10036 = m7788;
-            m10044 = 2;
+        boostLevel += boostRiseStep;
+        if (boostMax < boostLevel) {
+            boostLevel = boostMax;
+            boostState = 2;
         }
     case 2:
-        m10056 -= m10060;
-        if (m10056 <= add) {
+        boostHold -= boostHoldStep;
+        if (boostHold <= add) {
             done = 1;
-            m10056 = add;
+            boostHold = add;
         }
         break;
     case 3:
-        m10036 += m10064;
-        if (m10036 < 1.0f) {
-            m10036 = 1.0f;
-            m10044 = 0;
+        boostLevel += boostFallStep;
+        if (boostLevel < 1.0f) {
+            boostLevel = 1.0f;
+            boostState = 0;
         }
         if (0.01f < m1836) {
-            m10044 = 1;
+            boostState = 1;
             m1836 = add;
-            m10056 = 100.0f;
+            boostHold = 100.0f;
         }
         break;
     }
-    if (m10044 == 1 || m10044 == 2) {
-        if (p->m1096 <= 55.6f)
-            add = (55.6f - p->m1096) / 55.6f;
+    if (boostState == 1 || boostState == 2) {
+        if (p->speed <= 55.6f)
+            add = (55.6f - p->speed) / 55.6f;
     }
-    if (m10044 == 3)
-        add = (m10036 - 1.0f) * m10084 * m10068;
+    if (boostState == 3)
+        add = (boostLevel - 1.0f) * boostFallGain * boostFallScale;
     if (done == 1) {
-        m10064 = (1.0f - m10036) * 0.008333f;
-        m10052 = (m10052 + 1) % 3;
-        m10044 = 3;
-        m10068 = add;
+        boostFallStep = (1.0f - boostLevel) * 0.008333f;
+        boostCount = (boostCount + 1) % 3;
+        boostState = 3;
+        boostFallScale = add;
     }
-    m10040 = m10036 + add;
-    m10040 = m10040 < 2.0f ? m10040 : 2.0f;
+    boostFactor = boostLevel + add;
+    boostFactor = boostFactor < 2.0f ? boostFactor : 2.0f;
 }
 
-/* @implements 0x0c23d8 us f_0c23d8
+/* @implements 0x0c23d8 us _ZN3RRP12CRidgeNetcar21StepBoostAndTimeScaleEv
    WHAT IT DOES: Runs the boost step, then scales the frame time by the boost factor (capped
    at 3), sets its reciprocal and per-second forms and the effect scale (at least 1). */
-void CRidgeNetcar::f_0c23d8()
+void CRidgeNetcar::StepBoostAndTimeScale()
 {
-    f_0c21b8();
-    m9928 = m9928 * m10040;
-    float s = m9928 < 3.0f ? m9928 : 3.0f;
-    m9928 = s;
-    m9932 = 1.0f / s;
-    m9936 = s * 0.016666668f;
-    m9940 = 1.0f / m9936;
-    m9944 = m9932 * 0.016666668f;
+    BoostGaugeStep();
+    timeScale = timeScale * boostFactor;
+    float s = timeScale < 3.0f ? timeScale : 3.0f;
+    timeScale = s;
+    timeScaleInv = 1.0f / s;
+    stepTime = s * 0.016666668f;
+    stepRate = 1.0f / stepTime;
+    stepTimeInv = timeScaleInv * 0.016666668f;
     if (1.0f < s)
-        m7956 = s;
+        effectScale = s;
     else
-        m7956 = 1.0f;
+        effectScale = 1.0f;
 }
 
-/* @implements 0x0c2478 us f_0c2478
+/* @implements 0x0c2478 us _ZN3RRP12CRidgeNetcar5FrameEv
    WHAT IT DOES: The network car's frame: time scale, the frame steps, the direction
    vector. */
-void CRidgeNetcar::f_0c2478()
+void CRidgeNetcar::Frame()
 {
-    f_0c23d8();
+    StepBoostAndTimeScale();
     f_0c21b0();
-    f_0c1b38();
+    UpdateDirection();
 }
 
-/* @implements 0x0c24c4 us f_0c24c4
+/* @implements 0x0c24c4 us _ZN3RRP12CRidgeNetcar13TimeScaleStepEv
    WHAT IT DOES: The time scale step. */
-void CRidgeNetcar::f_0c24c4()
+void CRidgeNetcar::TimeScaleStep()
 {
-    f_0c23d8();
+    StepBoostAndTimeScale();
 }
 
-/* @draft 0x0c24e8 us f_0c24e8
+/* @draft 0x0c24e8 us _ZN3RRP12CRidgeNetcar18ApplyReceivedStateEv
    WHAT IT DOES: Applies the received state to the car: sets the brake and throttle input
    bits from the received levels, takes the received position (scaled by 1/1000, y and z
    flipped) and moves it into the body, derives the velocity from the previous position (per
@@ -697,7 +697,7 @@ void CRidgeNetcar::f_0c24c4()
    DIFFERS: two register/schedule details: retail loads the previous position's first two
    words into v1/v0 (here v0/v1), and loads the yaw argument before the first velocity word
    store. */
-void CRidgeNetcar::f_0c24e8()
+void CRidgeNetcar::ApplyReceivedState()
 {
     Phys *p = &phys;
     Follow *f = &m7816;
@@ -736,11 +736,11 @@ void CRidgeNetcar::f_0c24e8()
     f_09b394(r.x, &t.y, &t.z);
     f_09b394(r.y, &t.z, &t.x);
     m2192 = t;
-    p->m1096 = Vec3LengthInl(&p->m192);
+    p->speed = Vec3LengthInl(&p->m192);
     p->m224 = p->m192;
     f_09b394(r.y, &p->m224.z, &p->m224.x);
     p->m1136 = -Atan2Poly(p->m224.x, p->m224.z);
-    f_0bc3e0(f, p->m1096, p->m224.z);
+    f_0bc3e0(f, p->speed, p->m224.z);
     Angle b;
     b.a = p->m16.y.a - p->m48.y.a;
     WrapAngleSplitTurn(&b);
@@ -751,7 +751,7 @@ void CRidgeNetcar::f_0c24e8()
         m7692.b0 = -127;
     p->m48 = p->m16;
     f_0c2908(this, &m7692);
-    CarBlockApplySteering(m8064, p->m224.z, p->m1096, f->m20, p->m1136, p->m1096, p->m1108, p->m224.z);
+    CarBlockApplySteering(m8064, p->m224.z, p->speed, f->m20, p->m1136, p->speed, p->m1108, p->m224.z);
 }
 
 /* @implements 0x0c2824 us f_0c2824
@@ -818,15 +818,15 @@ void CRidgeNetcar::f_0c286c()
    WHAT IT DOES: The direction vector (slot 22). */
 void CRidgeNetcar::f_0c2874()
 {
-    f_0c1b38();
+    UpdateDirection();
 }
 
 /* @implements 0x0c2898 us f_0c2898
    WHAT IT DOES: The time scale, the state apply and an empty step (slots 39 to 41). */
 void CRidgeNetcar::f_0c2898()
 {
-    f_0c24c4();
-    f_0c24e8();
+    TimeScaleStep();
+    ApplyReceivedState();
     f_0c2824();
 }
 
@@ -834,9 +834,9 @@ void CRidgeNetcar::f_0c2898()
    WHAT IT DOES: The direction vector (slot 22). */
 void CRidgeNetcar::f_0c28e4()
 {
-    f_0c1b38();
+    UpdateDirection();
 }
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeNetcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m1836) == 1836 && OFS(m2128) == 2128 && OFS(m7692) == 7692 && OFS(m7956) == 7956 && OFS(m9928) == 9928 && OFS(m10036) == 10036 && OFS(m10084) == 10084 && OFS(m208) == 208 && OFS(m1836) == 1836 && OFS(m2104) == 2104 && OFS(m7816) == 7816 && OFS(m9544) == 9544 && OFS(m9912) == 9912 && OFS(m10024) == 10024 && OFS(m10096) == 10096 && OFS(m1792) == 1792 && OFS(m2192) == 2192 && OFS(m8064) == 8064 && OFS(m1744) == 1744 && OFS(m1152) == 1152 && OFS(m2000) == 2000 && OFS(m9216) == 9216 && OFS(m9728) == 9728 && OFS(m532) == 532 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(m1836) == 1836 && OFS(m2128) == 2128 && OFS(m7692) == 7692 && OFS(effectScale) == 7956 && OFS(timeScale) == 9928 && OFS(boostLevel) == 10036 && OFS(boostFallGain) == 10084 && OFS(m208) == 208 && OFS(m1836) == 1836 && OFS(m2104) == 2104 && OFS(m7816) == 7816 && OFS(m9544) == 9544 && OFS(replayState) == 9912 && OFS(m10024) == 10024 && OFS(m10096) == 10096 && OFS(m1792) == 1792 && OFS(m2192) == 2192 && OFS(m8064) == 8064 && OFS(m1744) == 1744 && OFS(m1152) == 1152 && OFS(m2000) == 2000 && OFS(m9216) == 9216 && OFS(m9728) == 9728 && OFS(m532) == 532 ? 1 : -1];
