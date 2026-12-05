@@ -1135,9 +1135,9 @@ extern "C" void RidgeCarPlaceWheels(void *cp)
 #undef wp
 }
 
-/* @implements 0x0b99c8 us f_0b99c8
-   WHAT IT DOES: Returns the car's word at +1952. */
-extern "C" int f_0b99c8(void *c)
+/* @implements 0x0b99c8 us RidgeCarGetHitFlag
+   WHAT IT DOES: Returns the car's hit flag, the word at +1952 that CarCollision sets on both cars of a hit. */
+extern "C" int RidgeCarGetHitFlag(void *c)
 {
     return INT(c, 1952);
 }
