@@ -1087,3 +1087,79 @@ addr,name,evidence
 0x1ac050,kMat34ToQuatGimbalEpsilon,gimbal threshold of 0x0a0a2c (src/system/RotationMath.cpp Mat34ToQuatViaEuler)
 0x1ac054,kMat34ToQuatDupGimbalEpsilon,gimbal threshold of the twin 0x0a0bfc (src/system/RotationMath.cpp Mat34ToQuatViaEulerDup)
 0x1ac118,Orthonormalize33RowOrder,"six row orders (kept, made perpendicular, replaced by the cross product) indexed by the order argument, three signed bytes each (src/system/Matrix33.cpp Mat33::Orthonormalize)"
+0x23c240,g_textureInfoStore,CKeyLinkList<CInfo> (vtable _ZTV12CKeyLinkListIN6RRBios14TextureManager5CInfoEE) built by the static init 0x023b6c and used by every TextureInfo* function in src/rrbios/TextureInfo.cpp: the texture info store
+0x0c6078,PolyTreeLoad,src/race/PolyTree.cpp: loads a tree from course data (WallHit calls it with the course's "WallHit" data)
+0x0c61b4,PolyTreeFree,src/race/PolyTree.cpp: frees the unpacked node array of a loaded tree; WallHit Free and the PolySet destructor call it
+0x0c6580,PolyTreeFindIds,src/race/PolyTree.cpp: gathers the polygon ids under a point from one root; WallHit FindPolygons returns its count
+0x240768,g_sceneName,64 byte buffer src/race/CarData.cpp formats each "<car>_M" / "<car>_S" / "<car>_M_Free" scene name into (sprintf) before RequestScene or FindScenePlayer
+0x2424f4,g_race2DNormal,Fj::CRace2DNormal object defined in src/race/Race2DBase.cpp; SelectOverlay (0x089438) points g_currentOverlay at it when mode is 0
+0x241eb4,g_race2DAvPlayer,Fj::CRace2DAvPlayer object defined in src/race/Race2DBase.cpp; SelectOverlay (0x089438) points g_currentOverlay at it when mode is set
+0x242b30,g_fadeMask,Fj::CFadeMask object defined in src/race/Race2DBase.cpp; CRace2DBase::Begin (0x089464) attaches it and the fade routines drive it
+0x0231c8,DropTextureFile,src/rrbios/TextureManager.cpp doc: drops every texture of a texture file; Race2DNormal End calls it for each panel part it loaded
+0x04b724,MovieTeardown,src/system/SwgPlayer.cpp doc: tears down the sub-objects owned by the movie object; Race2DNormal End calls it before freeing the movie
+0x04d648,MovieFreeBlock,src/system/SwgPlayer.cpp doc: clears a word and frees the block handle (SwgHeapFree); Race2DNormal End calls it after MovieTeardown
+0x04b914,MovieConstruct,src/system/SwgPlayer.cpp doc: placement-constructs the movie object in the storage passed; the CMovie constructor of Race2DNormal calls it
+0x04b978,MovieDestruct,src/system/SwgPlayer.cpp doc: calls the object destructor body (0x04a610); the CMovie destructor of Race2DNormal calls it
+0x04d350,MovieDrawBegin,src/system/SwgPlayer.cpp doc: sets the draw state (calls 0x021720 and the GE state setters); Race2DNormal Draw calls it first on the movie
+0x04d3b4,MovieDrawState,src/system/SwgPlayer.cpp doc: sets a draw state then calls 0x021750; Race2DNormal Draw calls it after the subtitles
+0x04d548,MovieDrawEntries,src/system/SwgPlayer.cpp doc: runs the bracketed pass over the entries of the 172 byte array dispatching each by its flags; Race2DNormal Draw calls it last before the fade mask
+0x1d40a4,g_panelPartsPm,table of 36 PanelPart (kind, id, name) the overlay loads for panel type 20; Race2DNormal LoadPanelParts takes the package soukou_pm_swg for type 20 and End tests kind in this table
+0x1d43ec,g_panelPartsRx,table of 36 PanelPart the overlay loads for panel type 21 (package soukou_rx_swg), read by Race2DNormal LoadPanelParts and End
+0x1d3d44,g_panelPartsNm,table of 36 PanelPart the overlay loads for the other panel types (package soukou_nm_swg), read by Race2DNormal LoadPanelParts and End
+0x04c248,SpriteGroupShow,src/race/Decoration2D.cpp ShowAllSprites passes it (group, sprite handle, on) for each sprite of a piece
+0x04d224,SpriteGroupAlloc,src/race/Decoration2D.cpp AllocSprites passes it (group, sprite count, &n) and numbers the piece's sprites from its result
+0x242be0,g_djEvent,CDjEvent object defined in src/sound/DjEvent.cpp (D_242be0); CSequenceBase::AttachDjEvent (0x03924c) stores its address in the sequence's djEvent field
+0x029688,RequestShadeRefresh,src/race/MapManager.cpp doc: requests a shading refresh and resets the frame counter; CSequenceBase::Initialize (0x03913c) calls it on g_mapManager as its last step
+0x1d5da4,g_degToRad,0.017453292 (pi/180): CamTV.cpp static init multiplies it into the ramp tuning values ("degrees to radians")
+0x1d5d94,g_speedUnitFactor,4.6296296: CamTV.cpp static init: g_tvSpeedUnit = it * 150; the speed unit conversion the camera divides 80 by
+0x1d5d98,g_camTimeScale,1.0: the time scale CamTV UpdateShake and UpdateSway multiply the step by before stepping the sway arms
+0x1d5d90,g_pi,3.1415927: CamTV StepTurn wraps the turn angles into plus or minus this; UpdateShake and UpdateSway scale 16 sway units by it
+0x1d3a68,g_swayUnitToRadian,3.0517578e-5 (1/32768): CamTV UpdateSway/UpdateShake turn 16 sway units times pi times it into the angle step
+0x1d5da0,g_shotFrameStep,5.0: the frames the shot timings (move, glide, turn) count per step; CamTV divides the ease frames by it
+0x1d5d9c,g_aimChangeScale,1.0: scale CamTV AimChange applies to the distance between the aim directions
+0x1d3a64,g_cameraHeight,350.0: the camera height CamTV Aim and Step raise the followed object by ("the camera height")
+0x24144c,g_tvSpeedUnit,float built by CamTV static init as g_speedUnitFactor * 150; LookAheadOffset divides 80 by it
+0x241458,g_tvRampFar,ramp (4 floats) built by CamTV static init (1.65 and 6 degrees steps); StepTiming reads it when the distance is over 40000
+0x241468,g_tvRampNear,ramp built by CamTV static init; StepTiming reads it when the distance is 40000 or less
+0x1d3a6c,g_tvLookRamp,Ramp read by CamTV StepTiming and Step at the ramp value (the look ahead distance ramp)
+0x1d3a7c,g_lensSteps,6 LensStep (field of view key, distance scale) pairs; CamTV ApplyToView interpolates the view distance scale from them
+0x1d3aac,g_tvFixedShots,two TVShot records: SearchTVCameraData returns the first for fixed mode 1 and the second for fixed mode 2; PlaceFixedShot fills them
+0x1a73c0,g_tvStartShot,TVShot SearchTVCameraData returns before the first lap
+0x241454,g_tvLap,current lap of the TV camera: SearchTVCameraData picks the shot list of this lap (0 before the first, past 6 stops the game); ApplyToView scales the view in a lap
+0x241450,g_tvClock,race time in the units of the shots start times: SearchTVCameraData and the shot timings compare the shot start against it
+0x23ff60,g_courseViewDistance,course value CamTV Start multiplies by 1000 for the view near distance when a lap is running
+0x082588,_Z8ReadRampP4Rampf,src/race/CamTable.cpp doc: reads a ramp at x; CamTV reads its shot and distance ramps with it
+0x0a8fa8,GetCarCourseDirection,src/race/CarPhysics.cpp doc: writes the course direction at the car course position into out; CamTV LookAheadOffset calls it
+0x0823f0,SetLensSetting,src/race/CamTable.cpp doc: puts lens setting n on a camera view; CamTV Start calls it with 4
+0x04c1c8,SpriteGroupSetRect,src/race/Race2DPieces.cpp RECT macro: sets the texture rectangle of a sprite of a group from a 16 byte record passed by value (digit rectangles)
+0x04c3c8,SpriteGroupMove,src/system/SwgPlayer.cpp doc: offsets the four corner points of a sprite by (x,y); src/race/Race2DPieces.cpp MOVE macro
+0x1b07bc,g_bigDigitRects,table of digit texture rectangles src/race/Race2DPieces.cpp indexes by digit for the place and lap numbers (ShowPosition, ShowLapCount)
+0x1b084c,g_bigDigitRectsAlt,second table of digit rectangles ShowPosition uses for the place when its third argument is set
+0x1b071c,g_smallDigitRects,table of small digit texture rectangles for the number of cars (ShowPosition) and the number of laps (ShowLapCount)
+0x0bd880,CarUpdateWheels,src/race/CarPhysUpdate.cpp doc: runs the four wheel updates, the per wheel smoothing and the body bookkeeping; the car's update-wheels virtual (0x0b6b10) calls it
+0x0bc954,CarBlockApplySteering,src/race/CarInitBlock.cpp doc: applies one frame of steering input to the car block at +8064; the car's apply-steering virtual (0x0b6d1c) calls it
+0x0a74cc,CarPhysicsStep,src/race/CarPhysics.cpp doc: the per frame physics step of one car; the car's step-physics virtual (0x0b6ac0) calls it
+0x0be874,CarBuildFrameBlock,src/race/CarEventDispatch.cpp doc: builds the car's per frame block from its wheel and body vectors; called with the list at 0x245ec0 and the car by RidgeCarBuildDirections
+0x2456d0,g_bodyRecord,global body record the RidgeCar functions write the heading and pitch angles and the ground speed into (+48, +496, +560)
+0x245ec0,g_carEventList,list RidgeCarBuildDirections passes with the car to CarBuildFrameBlock (src/race/CarEventDispatch.cpp)
+0x0bd1dc,CarBlockClearUnit,src/race/CarInitBlock.cpp doc: zeroes the unit's first word and copies that zero into the unit's output words; RidgeCarSetupRace calls it on the block at +7996
+0x0bc894,CarBlockClear,src/race/CarInitBlock.cpp doc: clears the four units and the first two tail words of the car block; RidgeCarSetupRace calls it on the block at +8064
+0x1d5a98,g_timeAttackStates,table of the time attack information's state handlers (countdown, race, final lap, result, finish, replay) that CInfoTimeAttack Step indexes by its state
+0x1d1c2c,g_timeAttackSequenceStates,state handler table of CSequenceTimeAttack indexed by its state (Step runs this->*table[state])
+0x0eae7c,EndRaceSequence,src/sequence/RaceCommon.cpp doc: ends a race sequence (ends the fade, releases the car manager cars and the race texture); the End of every race sequence calls it first
+0x094214,RadioInterfaceResetPlayer,src/sound/RadioInterface.cpp doc: resets the radio player and the drive data; called by the race sequences End with g_radioInterface
+0x01d934,RaceSoundStopEngines,src/sound/RaceSound.cpp doc: stops every car engine sound; called by the race sequences End with g_raceSound
+0x08d7f0,DjEventDestroyParts,src/sound/DjEvent.cpp doc: deletes the DJ event monitor parts and clears the pointers; called by the race sequences End on the djEvent
+0x07e6d0,ReplayControlReset,src/race/ReplayControl.cpp doc: resets the replay and the nine cameras; called by the race sequences End on the camera
+0x2402e0,g_raceEffects,CRaceEffects object (src/race/RaceEffects.cpp) the race sequences Start and End call Start/Stop on (_ZN12CRaceEffects4StopEv)
+0x1d1c14,g_circuitStates,state handler table of CSequenceRaceNormalCircuit indexed by its state (Step runs this->*table[state])
+0x1d1c7c,g_raceNetStates,state handler table of CSequenceRaceNet indexed by its state (Step runs this->*table[state])
+0x04bf6c,SpriteGroupSetCorners,src/system/SwgPlayer.cpp doc: loads the four corner points of a sprite from 16 byte records and stores the scaled min and max x; src/race/Race2DMeters.cpp passes it a Corner[4] per dial piece
+0x04c130,SpriteGroupSetBarCells,src/system/SwgPlayer.cpp doc: stores two words (the bar strip and the cell count) in a sprite entry; src/race/Race2DMeters.cpp FillBar passes the lit or dark strip and the number of cells to light
+0x1d5fe8,g_meterLayouts,table of MeterLayout rectangles per panel type (C2DList::GetPanelType); every analog meter piece in src/race/Race2DMeters.cpp reads its dial rectangles from it
+0x1d74e0,g_barCellsDark,Bar strips of the digital meter's unlit cells indexed through g_barStripOfType by the meter type (FillBar with on = 0)
+0x1d7600,g_barCellsLit,Bar strips of the digital meter's lit cells indexed through g_barStripOfType by the meter type (FillBar with on set)
+0x1d7720,g_barStripOfType,table of the strip index of each digital meter type, used by FillBar into the lit and dark Bar tables
+0x27ecfc,g_onBoardMounts,10 OPoint records of the on board camera indexed by the start argument (src/race/CamOnBoard.cpp Start picks cur = &g_onBoardMounts[*arg]); built by its static init
+0x27ecf4,g_onBoardMaxSwaySpeed,speed unit factor * 350: the speed at which the swaying mounts reach full sway (CamOnBoard Step normalises the car speed between this and g_onBoardMinSwaySpeed)
+0x27ecf8,g_onBoardMinSwaySpeed,speed unit factor * 150: the speed below which the swaying mounts do not sway (CamOnBoard Step)
