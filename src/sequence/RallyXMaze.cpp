@@ -29,7 +29,7 @@ struct Flag {
 };
 
 extern "C" {
-extern Map *D_27ebf0;
+extern Map *g_rallyMap;
 extern Stage *D_1d5a7c;
 extern signed char D_27ec74;
 extern int D_1d5584;
@@ -39,7 +39,7 @@ extern int D_27ebd4;
 
 extern "C" {
 
-/* @draft 0x0e821c us f_0e821c
+/* @draft 0x0e821c us GetHudSlotPosition
    WHAT IT DOES: Gives the slot position of a number n on the 19-slot HUD row: slot 19 is the
    current stage's marker (its start column, row 120); any other slot is laid out as a 10-wide
    grid of 24-unit cells from row 72.
@@ -49,7 +49,7 @@ extern "C" {
    Remaining difference: px's copy (t1, set in the beq slot) and the sign word (t0) swap
    registers, and the slot-19 path differs: retail indexes as idx*28 + base into v0, loads
    s->m0 into a0 and sets the 120 first, ending with its own jr ra (one word shorter). */
-void f_0e821c(int n, int *px, int *py)
+void GetHudSlotPosition(int n, int *px, int *py)
 {
     int v = n - 1;
     if (n == 19) {
@@ -64,7 +64,7 @@ void f_0e821c(int n, int *px, int *py)
     *py = 24 * q + 72;
 }
 
-/* @implements 0x0e82c4 us f_0e82c4
+/* @implements 0x0e82c4 us GetPlayerCarSpriteCell
    WHAT IT DOES: Lays out a count n in a 12-slot ring: the remainder after dividing by 3
    twelve at a time, then the tens of that remainder, each as a 24-unit step, the first for x
    and the second for y.
@@ -72,7 +72,7 @@ void f_0e821c(int n, int *px, int *py)
    so the % expansion's quotient pseudo is copied for q and its register reused for r.
    WAITS: no
    entry: a0 n, a1 px, a2 py; exit: *px, *py written */
-void f_0e82c4(int n, int *px, int *py)
+void GetPlayerCarSpriteCell(int n, int *px, int *py)
 {
     n %= 12;
     int r = n % 10;
@@ -81,15 +81,15 @@ void f_0e82c4(int n, int *px, int *py)
     *py = 24 * q;
 }
 
-/* @implements 0x0e8344 us f_0e8344
-   WHAT IT DOES: The same slot layout as f_0e82c4 with two variants: when flag is set, x is the
+/* @implements 0x0e8344 us GetEnemyCarSpriteCell
+   WHAT IT DOES: The same slot layout as GetPlayerCarSpriteCell with two variants: when flag is set, x is the
    remainder of the tens and y is the tens plus 168; when clear, x is the remainder of the
    tens of n + 2 and y is the eighths plus 24.
    HOW: n %= 12 in place; each remainder is written before its quotient (the % expansion's
    quotient pseudo is copied for q, its register reused for r).
    WAITS: no
    entry: a0 n, a1 px, a2 py, a3 flag; exit: *px, *py written */
-void f_0e8344(int n, int *px, int *py, int flag)
+void GetEnemyCarSpriteCell(int n, int *px, int *py, int flag)
 {
     n %= 12;
     if (flag) {
@@ -106,10 +106,10 @@ void f_0e8344(int n, int *px, int *py, int flag)
     }
 }
 
-/* @draft 0x0e842c us f_0e842c
+/* @draft 0x0e842c us GetMazeCellKind
    WHAT IT DOES: The maze cell kind at (x, y) with bit 7 masked off (the car-occupied mark);
    a point off the 32 x 56 grid is the maze edge, kind 19. */
-unsigned char f_0e842c(int x, int y)
+unsigned char GetMazeCellKind(int x, int y)
 {
     unsigned char r;
     r = 19;
@@ -117,7 +117,7 @@ unsigned char f_0e842c(int x, int y)
         if (x < 32) {
             if (y >= 0) {
                 if (y < 56) {
-                    r = D_27ebf0->cell[y * 32 + x] & 0x7f;
+                    r = g_rallyMap->cell[y * 32 + x] & 0x7f;
                 }
             }
         }
@@ -125,17 +125,17 @@ unsigned char f_0e842c(int x, int y)
     return r;
 }
 
-/* @draft 0x0e8470 us f_0e8470
+/* @draft 0x0e8470 us GetMazeCellByte
    WHAT IT DOES: The maze cell byte at (x, y) as stored, with its car-occupied bit; a point off
    the grid is the maze edge, kind 19. */
-unsigned char f_0e8470(int x, int y) throw()
+unsigned char GetMazeCellByte(int x, int y) throw()
 {
     unsigned char r = 19;
     if (x >= 0) {
         if (x < 32) {
             if (y >= 0) {
                 if (y < 56) {
-                    r = D_27ebf0->cell[y * 32 + x];
+                    r = g_rallyMap->cell[y * 32 + x];
                 }
             }
         }
@@ -143,16 +143,16 @@ unsigned char f_0e8470(int x, int y) throw()
     return r;
 }
 
-/* @implements 0x0e84b0 us f_0e84b0
+/* @implements 0x0e84b0 us ClearMazeMarks
    WHAT IT DOES: Clears the cells that hold a smoke screen (kind 18) or a set car-occupied bit
    (bit 7) across the whole 32 x 56 grid, so no stale smoke or car mark survives a new maze. */
-void f_0e84b0(void)
+void ClearMazeMarks(void)
 {
     for (int i = 0; i < 1792; i++) {
-        if ((D_27ebf0->cell[i] & 0x7f) == 18) {
-            D_27ebf0->cell[i] = 0;
-        } else if ((signed char)D_27ebf0->cell[i] < 0) {
-            D_27ebf0->cell[i] = 0;
+        if ((g_rallyMap->cell[i] & 0x7f) == 18) {
+            g_rallyMap->cell[i] = 0;
+        } else if ((signed char)g_rallyMap->cell[i] < 0) {
+            g_rallyMap->cell[i] = 0;
         }
     }
 }
@@ -161,7 +161,7 @@ static inline unsigned UMod(unsigned x, unsigned n) { return x % n; }
 static inline int Col(int c, int w) { return c % w; }
 static inline int Row(int c, int w) { return c / w; }
 
-/* @draft 0x0e84fc us f_0e84fc
+/* @draft 0x0e84fc us PlaceMazeMarks
    WHAT IT DOES: Builds a new maze's cell marks: clears the bit 7 mark of the sixteen start
    cells, then places the round's flags on random free start cells (each flag's cell, column
    and row; the first two get states 2 and 3, the rest 1) and marks their cells, then places
@@ -176,12 +176,12 @@ static inline int Row(int c, int w) { return c / w; }
    which retail schedules before the used[r] load (so the base reload fills the delay slot);
    cause not named.
 */
-void f_0e84fc(void *map)
+void PlaceMazeMarks(void *map)
 {
     int used[16];
     for (int i = 0; i < 16; i++) {
-        short c = D_27ebf0->m8[i];
-        { unsigned char *q = D_27ebf0->cell + c; *q &= 0x80; }
+        short c = g_rallyMap->m8[i];
+        { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
     if (D_1d5584 > 0) {
@@ -199,19 +199,19 @@ void f_0e84fc(void *map)
             while (used[r] == 0) {
                 r = (r + 1) % 16;
             }
-            short c = D_27ebf0->m8[r];
+            short c = g_rallyMap->m8[r];
             D_27ebf4[k].cell = c;
             int cy = Row(c, 32);
             int cx = Col(c, 32);
             D_27ebf4[k].cx = cx;
             D_27ebf4[k].cy = cy;
-            { unsigned char *q = D_27ebf0->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x14; }
+            { unsigned char *q = g_rallyMap->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x14; }
             used[r] = 0;
         }
     }
     for (int i = 0; i < 12; i++) {
-        short c = D_27ebf0->m8[16 + i];
-        { unsigned char *q = D_27ebf0->cell + c; *q &= 0x80; }
+        short c = g_rallyMap->m8[16 + i];
+        { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
     for (int k = 0; k < D_1d5a7c[D_27ec74].m10; k++) {
@@ -221,10 +221,10 @@ void f_0e84fc(void *map)
         while (used[r] == 0) {
             r = (r + 1) % 12;
         }
-        short c = D_27ebf0->m8[16 + r];
+        short c = g_rallyMap->m8[16 + r];
         int cy = Row(c, 32);
         int cx = Col(c, 32);
-        { unsigned char *q = D_27ebf0->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x11; }
+        { unsigned char *q = g_rallyMap->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x11; }
         used[r] = 0;
     }
 }
