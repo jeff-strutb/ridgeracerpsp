@@ -1344,12 +1344,16 @@ void f_04ec30(char *a0) {
     { GuardE g; SwgHeapFree(a0 - 4); }
 }
 
-/* @draft 0x04ed28 us SwgHandleReset
-   WHAT IT DOES: releases the reference-counted object at +4: decrements its count at +0 and, when
-   it reaches zero, frees it with SwgHeapFree and calls its virtual slot 1; then clears the object's
-   +0 and +4 links.
-   Remaining difference: 23/30 words differ, first at +0x0; size 112 vs 120. */
+/* @implements 0x04ed28 us SwgHandleReset
+   WHAT IT DOES: releases the counted handle (object at +0, count block at +4): decrements the count;
+   when it reaches zero frees the count block with SwgHeapFree and calls virtual slot 1 of the
+   object; then clears the +4 and +0 links.
+   HOW: an empty-destructor local gives the 32-byte frame and the _Unwind_Resume landing pad.
+   WAITS: no
+   entry: a0 = handle; exit: none. */
+struct ResetGuard { ~ResetGuard() {} };
 void SwgHandleReset(char *s) {
+    ResetGuard g;
     char *p = FLD(char *, s, 4);
     if (p) {
         int v = FLD(int, p, 0) - 1;
@@ -1362,8 +1366,8 @@ void SwgHandleReset(char *s) {
                 ((void (*)(void *))vt[1])(a);
             }
         }
-        FLD(void *, s, 0) = 0;
         FLD(void *, s, 4) = 0;
+        FLD(void *, s, 0) = 0;
     }
 }
 
@@ -4567,19 +4571,24 @@ char *f_05f708(char *self, char *pos, char *end, int x) {
     return pos;
 }
 
-/* @draft 0x05df80 us f_05df80
-   WHAT IT DOES: compares two tagged values: when both keys at +4 are not -1 it returns whether
-   they are equal; otherwise it returns 0 unless both are -1, and then compares the words at +12.
-   Remaining difference: branch shape not yet matched. */
-int f_05df80(char *self, char *o) {
-    int a = *(int *)(self + 4);
-    if (a != -1) {
-        int b = *(int *)(o + 4);
-        if (b != -1) return (a ^ b) == 0;
-        return 0;
+/* @implements 0x05df80 us f_05df80
+   WHAT IT DOES: equality of two tagged iterator values: when both tags at +4 are valid (not -1)
+   they are equal if the tags are equal; when exactly one is -1 they differ; when both are -1 the
+   words at +12 are compared.
+   HOW: the tag test is spelled as separate steps, so the second tag is re-read after the first
+   test, as retail does.
+   WAITS: no
+   entry: a0, a1 = the two values; exit: v0 = 1 when equal. */
+struct TagVal05df80 { int pad; int tag; int pad2; int x; };
+bool f_05df80(TagVal05df80 *self, TagVal05df80 *o) {
+    if (self->tag != -1 && o->tag != -1) return self->tag == o->tag;
+    if (self->tag != -1) {
+        if (o->tag == -1) return false;
     }
-    if (*(int *)(o + 4) != -1) return 0;
-    return *(int *)(self + 12) == *(int *)(o + 12);
+    if (self->tag == -1) {
+        if (o->tag != self->tag) return false;
+    }
+    return self->x == o->x;
 }
 
 /* @implements 0x05e394 us f_05e394
