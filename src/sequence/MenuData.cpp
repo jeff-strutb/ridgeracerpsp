@@ -13,6 +13,82 @@ struct MusicText {
     int third[40];
 };
 
+/* The game database (src/system/DataBase.cpp): the part this file uses. */
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+    void *vtable;
+    unsigned int cols;
+    unsigned int rows;
+    int type;
+    int offset;
+    int colName;
+    int *rowName;
+};
+}
+extern DB::CDataBase g_carDataBase;
+extern DB::CDataBase g_courseDataBase;
+extern DB::CDataBase g_raceDataBase;
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
+extern "C" void *memcpy(void *d, const void *s, unsigned int n) throw();
+
+/* A database row handle: the row's name, as the cell lookups take it. */
+struct DbRow {
+    char *name;
+    int pad;
+};
+
+/* The row of a table named name (the table's own copy of the name), or none. */
+static inline DbRow RowNamed(DB::CDataBase &db, const char *name)
+{
+    DbRow r;
+    if (name)
+        r.name = db.Lookup(name, 0, db.rowName, db.rows);
+    else
+        r.name = 0;
+    return r;
+}
+
+/* A cell of a row, size bytes copied out through g_cellValue, read as a byte, a short and a word. */
+#define CELL(db, col, row, size) (memcpy(g_cellValue, (db).Get(col, row, 0, 0), size), g_cellValue)
+#define CellByte(db, col, row, size) (*(unsigned char *)CELL(db, col, row, size))
+#define CellShort(db, col, row, size) (*(short *)CELL(db, col, row, size))
+#define CellWord(db, col, row, size) (*(int *)CELL(db, col, row, size))
+
+/* The start menu's settings record: the tours, courses and cars of the game as the start
+   menu shows them, read from the car, course and race tables. Indexes are the tables' own
+   numbers (TourNum, SelectNum). */
+struct StartMenuRecord {
+    unsigned char tourRaces[48];        /* races in each tour */
+    unsigned char tourQualifyCP[48];
+    unsigned char tourCarLevel[48];     /* MyCar_Level */
+    unsigned char tourCourse[48][10];   /* course SelectNum of each race (from 1) */
+    unsigned char tourPrize[48];
+    unsigned char tourPrizeType[48];
+    unsigned char tourCount;
+    unsigned char tourType[48];
+    int m772[48];
+    int courseLength[26];
+    int m1068[26];
+    int courseClassTime[8][26];         /* CLASS1TIME..CLASS7TIME in 1..7, times 1000 */
+    unsigned char courseCount;
+    unsigned char carClass[60];
+    unsigned char carMaker[60];
+    unsigned char carGrade[60];
+    unsigned char carDriftType[60];
+    int carTextId[60];
+    int carMaxSpeed[60];
+    int carPrizeTour[60];               /* the tour whose prize is the car */
+    unsigned char carCount;
+    char *courseRow[26];
+    unsigned char minQualifyCP[3];      /* lowest QualifyCP of tour types 2, 3 and 4 */
+};
+
+extern "C" void ClearStartMenuRecord(StartMenuRecord *s);
+
 namespace Select {
 
 struct CMenuData {
@@ -91,24 +167,11 @@ struct CMainMenuSetData : CMenuData {
     float distanceMiles;
     int gamesPlayed;
 };
-/* The save record the main menu set-up reads its unlock state from. */
-struct MainMenuRecord {
-    unsigned char m0[145];
-    unsigned char m145[47][10];
-    unsigned char pad615[9];
-    unsigned char m624[48];
-    unsigned char m672[48];
-    unsigned char m720;
-    unsigned char pad721[1344];
-    unsigned char m2065[60];
-    unsigned char m2125[843];
-    unsigned char m2968;
-};
 struct CMainMenuSetData2 : CMainMenuSetData {
     CMainMenuSetData2();
     ~CMainMenuSetData2();
     void Init();
-    void f_078f20(MainMenuRecord *d);
+    void f_078f20(StartMenuRecord *d);
     bool m68[60];
     bool m128[26];
     bool m154[8];
@@ -304,6 +367,152 @@ struct CStartMenuData : CMenuData {
     int m8;
     bool m12;
 };
+}
+
+
+/* @draft 0x076f98 us LoadStartMenuRecord
+   WHAT IT DOES: Fills the start menu's settings record from the game tables: each car's class,
+   maker, grade, drift type, text id and top speed (car table, by SelectNum); each course's
+   length, class times and row (course table, by SelectNum); and for each race of sequence 4
+   or 5 its tour's race count, QualifyCP, car level, prize, the course of each race and the
+   tour's type, keeping the lowest QualifyCP of tour types 2 to 4 (race table). Then marks
+   which tour awards each car: prize type 1 names the car, prize type 2 a maker and grade.
+   HOW: every row of each table by index; each cell copied through g_cellValue
+   WAITS: no
+   entry: the record; reads g_carDataBase, g_courseDataBase, g_raceDataBase; exit: the record filled
+   Settled from the listing: the three row handles are separate function-scope locals (retail
+   slots 0/16/32; block-scope ones share one slot); the nested course row is the by-value return
+   of RowNamed (temp at 64 copied to 48); byte stores are written `dst = Cell(...)` so the
+   destination address is computed before the cell read's calls and combine (which never merges
+   across a call) leaves the field-offset split `addiu base,2000; sb 5(base)`; the cell size is a
+   variable read after the first Get (the const load is not reused across calls); each loop's
+   count reset follows its bound read (it fills the blez delay slot); the tour type test is an
+   if/else chain with the minimum read into an int first (lbu before the call, signed slt).
+   Remaining difference (406 of 733 words): which saved register each loop-local address pseudo
+   gets (course table vs g_cellValue in loop 2, s1..s5 roles in loop 3), and loop 3's g_cellValue
+   and race table addresses, which retail rematerialises in each block and this hoists out of the
+   loop (loop.c's move threshold). Not analysed further. */
+extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
+{
+    int i;
+    DbRow car, course, race;
+
+    ClearStartMenuRecord(s);
+    int cars = g_carDataBase.rows;
+    s->carCount = 0;
+    for (i = 0; i < cars; i++) {
+        char *name = g_carDataBase.Lookup(0, i, g_carDataBase.rowName, g_carDataBase.rows);
+        if (name)
+            car.name = g_carDataBase.Lookup(name, 0, g_carDataBase.rowName, g_carDataBase.rows);
+        else
+            car.name = 0;
+        char *cell = g_carDataBase.Get("SelectNum", car.name, 0, 0);
+        int n = s_cellSize[1];
+        memcpy(g_cellValue, cell, n);
+        int k = g_cellValue[0];
+        s->carClass[k] = CellByte(g_carDataBase, "Class", car.name, n);
+        s->carMaker[k] = CellByte(g_carDataBase, "SelectMaker", car.name, n);
+        s->carGrade[k] = CellByte(g_carDataBase, "Grade", car.name, n);
+        s->carDriftType[k] = CellByte(g_carDataBase, "DriftType", car.name, n);
+        s->carTextId[k] = CellWord(g_carDataBase, "SelectTextID", car.name, s_cellSize[3]);
+        s->carMaxSpeed[k] = CellShort(g_carDataBase, "SelectMaxSpeed", car.name, s_cellSize[2]);
+        if (s->carCount < k)
+            s->carCount = k;
+    }
+    s->carCount++;
+
+    int courses = g_courseDataBase.rows;
+    s->courseCount = 0;
+    for (i = 0; i < courses; i++) {
+        char *name = g_courseDataBase.Lookup(0, i, g_courseDataBase.rowName, g_courseDataBase.rows);
+        if (name)
+            course.name = g_courseDataBase.Lookup(name, 0, g_courseDataBase.rowName, g_courseDataBase.rows);
+        else
+            course.name = 0;
+        int k = CellByte(g_courseDataBase, "SelectNum", course.name, s_cellSize[1]);
+        char *cell = g_courseDataBase.Get("SelectLength", course.name, 0, 0);
+        int n = s_cellSize[2];
+        memcpy(g_cellValue, cell, n);
+        s->courseLength[k] = *(short *)g_cellValue;
+        if (s->courseCount < k)
+            s->courseCount = k;
+        s->courseClassTime[1][k] = CellShort(g_courseDataBase, "CLASS1TIME", course.name, n) * 1000;
+        s->courseClassTime[2][k] = CellShort(g_courseDataBase, "CLASS2TIME", course.name, n) * 1000;
+        s->courseClassTime[3][k] = CellShort(g_courseDataBase, "CLASS3TIME", course.name, n) * 1000;
+        s->courseClassTime[4][k] = CellShort(g_courseDataBase, "CLASS4TIME", course.name, n) * 1000;
+        s->courseClassTime[5][k] = CellShort(g_courseDataBase, "CLASS5TIME", course.name, n) * 1000;
+        s->courseClassTime[6][k] = CellShort(g_courseDataBase, "CLASS6TIME", course.name, n) * 1000;
+        s->courseClassTime[7][k] = CellShort(g_courseDataBase, "CLASS7TIME", course.name, n) * 1000;
+        s->courseRow[k] = course.name;
+    }
+    s->courseCount++;
+
+    s->minQualifyCP[0] = 255;
+    s->minQualifyCP[1] = 255;
+    s->minQualifyCP[2] = 255;
+    int lastTour = 0;
+    int raceInTour = 0;
+    int races = g_raceDataBase.rows;
+    s->tourCount = 0;
+    for (i = 0; i < races; i++) {
+        char *name = g_raceDataBase.Lookup(0, i, g_raceDataBase.rowName, g_raceDataBase.rows);
+        if (name)
+            race.name = g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowName, g_raceDataBase.rows);
+        else
+            race.name = 0;
+        char *cell = g_raceDataBase.Get("SequenceNumber", race.name, 0, 0);
+        int n = s_cellSize[1];
+        memcpy(g_cellValue, cell, n);
+        if (g_cellValue[0] == 4 ||
+            CellByte(g_raceDataBase, "SequenceNumber", race.name, n) == 5) {
+            int tour = CellByte(g_raceDataBase, "TourNum", race.name, n);
+            s->tourRaces[tour]++;
+            s->tourQualifyCP[tour] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+            s->tourCarLevel[tour] = CellByte(g_raceDataBase, "MyCar_Level", race.name, n);
+            s->tourPrizeType[tour] = CellByte(g_raceDataBase, "PrizeType", race.name, n);
+            s->tourPrize[tour] = CellByte(g_raceDataBase, "Prize", race.name, n);
+            if (lastTour != tour) {
+                raceInTour = 0;
+                lastTour = tour;
+            }
+            raceInTour++;
+            if (s->tourCount < tour)
+                s->tourCount = tour;
+            s->tourCourse[tour][raceInTour] = CellByte(g_courseDataBase, "SelectNum",
+                RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name, n);
+            s->tourType[tour] = CellByte(g_raceDataBase, "TourType", race.name, n);
+            int type = s->tourType[tour];
+            if (type == 2) {
+                int m = s->minQualifyCP[0];
+                if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
+                    s->minQualifyCP[0] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+            } else if (type == 3) {
+                int m = s->minQualifyCP[1];
+                if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
+                    s->minQualifyCP[1] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+            } else if (type == 4) {
+                int m = s->minQualifyCP[2];
+                if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
+                    s->minQualifyCP[2] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+            }
+        }
+    }
+    s->tourCount++;
+
+    int tours = s->tourCount;
+    for (i = 0; i < tours; i++) {
+        if (s->tourPrizeType[i] == 1) {
+            s->carPrizeTour[s->tourPrize[i]] = i;
+        } else if (s->tourPrizeType[i] == 2) {
+            int code = s->tourPrize[i] + 1;
+            int maker = code / 2;
+            int grade = code - maker * 2 + 1;
+            for (int j = 1; j < s->carCount - 4; j++) {
+                if (s->carMaker[j] == maker && s->carGrade[j] == grade)
+                    s->carPrizeTour[j] = i;
+            }
+        }
+    }
 }
 
 extern "C" {
@@ -936,7 +1145,7 @@ void CMainMenuSetData2::Init()
     m168 = 0;
 }
 
-/* @draft 0x078f20 us _ZN6Select17CMainMenuSetData28f_078f20EPNS_14MainMenuRecordE
+/* @implements 0x078f20 us _ZN6Select17CMainMenuSetData28f_078f20EP15StartMenuRecord
    WHAT IT DOES: Rebuilds the flag tables from a save record: clears them and sets the default
    flags as Init does (plus the flag at +126 when the flag at +56 is set and selection byte 18 is
    10), then for every selection byte from index 1 up to the record's count: type 10 adds the
@@ -944,9 +1153,11 @@ void CMainMenuSetData2::Init()
    third or fourth table, or (kind 2) sets each first-table flag whose record entry matches the
    pair derived from the record's value and whose flag three or six places back is set; types 1
    to 6 (and 10) then set the second-table flags named by the record's first 1 to 6 entries.
-   Remaining difference: in the kind-2 loop retail strength-reduces the record pointer d+k (own
-   register, +1 per pass); loop.c here rates that giv "not worth while" (benefit 4 - add 4 = 0). */
-void CMainMenuSetData2::f_078f20(MainMenuRecord *d)
+   The record is the start menu record LoadStartMenuRecord fills (both get self+3656 from the
+   main menu's Setup). Its layout matters: carMaker at 2065 and carGrade at 2125 expand as
+   (d+k)+2064 and (d+k)+2112 plus a byte offset, two givs loop.c finds worth reducing (the old
+   flat layout gave one d+k giv of benefit 4, not reduced). */
+void CMainMenuSetData2::f_078f20(StartMenuRecord *d)
 {
     int i;
     for (i = 0; i < 60; i++)
@@ -972,48 +1183,48 @@ void CMainMenuSetData2::f_078f20(MainMenuRecord *d)
     m162[3] = 0;
     m162[4] = 0;
     m168 = 0;
-    for (i = 1; i < d->m720; i++) {
+    for (i = 1; i < d->tourCount; i++) {
         switch (((unsigned char *)tourProgress)[i]) {
         case 10:
-            m168 += d->m0[i];
-            switch (d->m672[i]) {
+            m168 += d->tourRaces[i];
+            switch (d->tourPrizeType[i]) {
             case 1:
-                m68[d->m624[i]] = 1;
+                m68[d->tourPrize[i]] = 1;
                 break;
             case 2: {
-                int a = (d->m624[i] + 1) / 2;
-                int b = (d->m624[i] + 1) % 2 + 1;
-                for (int k = 1; k < d->m2968 - 4; k++) {
-                    if (a == d->m2065[k] && b == d->m2125[k] && m68[k - 3 * b])
+                int a = (d->tourPrize[i] + 1) / 2;
+                int b = (d->tourPrize[i] + 1) % 2 + 1;
+                for (int k = 1; k < d->carCount - 4; k++) {
+                    if (a == d->carMaker[k] && b == d->carGrade[k] && m68[k - 3 * b])
                         m68[k] = 1;
                 }
                 break;
             }
             case 3:
-                m154[d->m624[i]] = 1;
+                m154[d->tourPrize[i]] = 1;
                 break;
             case 4:
-                m162[d->m624[i]] = 1;
+                m162[d->tourPrize[i]] = 1;
                 break;
             }
         case 6:
-            if (d->m145[i][5])
-                m128[d->m145[i][5]] = 1;
+            if (d->tourCourse[i][6])
+                m128[d->tourCourse[i][6]] = 1;
         case 5:
-            if (d->m145[i][4])
-                m128[d->m145[i][4]] = 1;
+            if (d->tourCourse[i][5])
+                m128[d->tourCourse[i][5]] = 1;
         case 4:
-            if (d->m145[i][3])
-                m128[d->m145[i][3]] = 1;
+            if (d->tourCourse[i][4])
+                m128[d->tourCourse[i][4]] = 1;
         case 3:
-            if (d->m145[i][2])
-                m128[d->m145[i][2]] = 1;
+            if (d->tourCourse[i][3])
+                m128[d->tourCourse[i][3]] = 1;
         case 2:
-            if (d->m145[i][1])
-                m128[d->m145[i][1]] = 1;
+            if (d->tourCourse[i][2])
+                m128[d->tourCourse[i][2]] = 1;
         case 1:
-            if (d->m145[i][0])
-                m128[d->m145[i][0]] = 1;
+            if (d->tourCourse[i][1])
+                m128[d->tourCourse[i][1]] = 1;
             break;
         }
     }
