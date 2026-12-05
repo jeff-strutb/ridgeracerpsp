@@ -374,6 +374,10 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     order and pick the form. Evidence: SetHotItem 0x15feb4 45 of 56 words -> EXACT (the expand
     RTL had (plus off base) where retail has base first); all item adds in 0x160000; one word of
     BuildCircuitCars 0x03bc38 +0x55c through an inline setter (w80).
+    Loops too: indexed `w->wheel[i]` puts loop.c's hoisted invariants before the giv and reversed
+    counter inits; an explicit pointer and counter put the hoisted invariant last (0x0bcc4c loop 1,
+    retail s6=&l before s1/s3). CSE does not match the index-first (MEM) and base-first
+    (address-of) orders (w79).
 81. **Fetch into a local before copying**: `memcpy(dst, db.Get(...), size)` makes expand_call
     precompute dst and size into pseudos live across the inner call. Retail fetches the record
     into a local first, then copies (BuildCircuitCars 0x03bc38 420 -> 143 words, w80).
@@ -822,6 +826,25 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     sign-extends the promoted argument and combine folds that into lb where retail has lbu
     (0x0692fc, w78). Compare rules 30, 41 and 92.
 
+145. **Declare callees with their real return type: a load right after a call that returns a value
+    takes v1, not v0.** With sched2 on, local-alloc widens a block-local pseudo's life by one insn on
+    each side, so it conflicts with the call's v0 set even when the result is unused. CarWheelsSetLoad
+    0x0bcc4c 2 of 262 words -> EXACT once WrapAngleSplitTurn is declared `float *` (it returns its
+    argument), giving the reload `lw v1,32(sp)`; CarBlockApplySteering 0x0bc954 25 -> 23 (w79). May
+    explain the 0x065d94 family's "v1 although v0 free" (w77, Not yet explained).
+146. **Typed fields and pointer helpers set the order of two objects' accesses**: GCC's MEM_EXPR
+    check (two different fields of one struct type cannot overlap) lets typed field accesses pass
+    each other in sched1; accesses through a pointer helper (an inline taking `float *`) carry no
+    field and stay ordered against every possibly aliasing store. When retail lets some of q's loads
+    pass p's stores but not others, write the free parts as typed fields and the rest through
+    pointer helpers. CarPhysics blend twins 0x0aeacc/0x0aedb0: all casts 21 words each, all typed 33,
+    typed plus `AngleBlend(float *, const float *, t)` and `CourseBlend(const float *to, const float
+    *from, t)` returning the value stored as a typed field: both EXACT, 740 and 692 B (w79).
+147. **A fresh local per repeated block, not one reused variable**: `share = b / (a + b)` in a reused
+    variable is one global pseudo that local-alloc cannot tie to the sum it divides by; as locals,
+    sum and share tie into one register as retail (0x0bcc4c 37 of 263 words -> 7 of 262 from that
+    alone: the f0/f1 swaps in both weight pairs, w79).
+
 ## Shared facts
 
 Layouts, globals and callees that several files use. Name them the same way everywhere.
@@ -872,6 +895,14 @@ Layouts, globals and callees that several files use. Name them the same way ever
   0x15c03c and with one by 0x15c200, so the source declares it `v8(...)` (w11); a method of a global
   object takes the object in a0, so declare it with the pointer argument and pass the loaded pointer
   (f_088bc8, f_088bd4, w76).
+
+- **WrapAngleSplitTurn** 0x099b98 returns its argument (w79).
+- **CarPhys** (CarPhysics.cpp, w79): +44, +48, +80 are floats (blended as floats).
+- **g_bodyRecord** (written by CarWheelsSetLoad, w79): +16 Vec4 weight vector, +48 scratch Vec4,
+  +304 Mat34 attitude, +496..+508 spans, +512..+524 axle and side weights, +528..+540 per-wheel
+  weights, +560 y/z length.
+- **Wheel record** (368 bytes, the car's +8064 block, w79): +16 mount Vec4, +32 pos, +80/+96/+112
+  load vectors, +128 int contact, +136 radius, +224 3x4 matrix.
 
 ## Contradictions to settle
 
@@ -1207,3 +1238,6 @@ Narrowed causes. A writer who hits the same symptom adds to the entry instead of
 - **Combine distributes `(hi + 1.0f) * (1/64)` where retail keeps the add** (the min/max tail family,
   0x04c3c8 and siblings, w78). Writing `/ 64.0f` gives the same bytes.
 - **0x061c7c uninitialized_copy** (w78): retail keeps an extra pointer copy of `first`.
+- **0x0af140: p's element must be i4+p (the MEM-context form)**; written as an address-of it comes
+  out p+i4 (w79, see rule 80).
+- **0x0bc954 switch arm layout** (case 1/3 tails, bc1fl against bc1f) is open (w79).
