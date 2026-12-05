@@ -14,3 +14,8 @@ addr,name,evidence
 0x240900,g_rivalCars,"src/sequence/RacePace.cpp: the race's per car record (the computer cars picked from the car table, their colours and names) that RaceSetup fills and MakeOrTakeDownPace clears"
 0x24ec70,g_engineCurvePoints,"src/sound/EngineCurve.c: the ten control points of both rows of the engine sound curve that InvertEngineCurve loads from its two short arrays and EvaluateEngineCurve sums with the basis weights"
 0x1ee170,g_sessionEndReason,"src/sequence/WirelessBattleModeJob.cpp: WirelessState11InLobby stores the lobby result (2 or 3) there when it ends the session and WirelessState22Message picks the message dialog from it (3 gives message 2)"
+0x1d8aa0,g_engineSoundPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"EngineSoundData\""
+0x1d8bb8,g_rallyXCommonPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"RallyXCommon\" (RallyXSetup.cpp reads RallyXTex and Map1..6 from it)"
+0x1d8cd0,g_rallyXBgmPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"RallyX_BGM\" (RallyX.cpp plays its entries by name, TitleModeJob looks up HIGH)"
+0x1d8de8,g_dataBasePackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"DB\" (the Course, Car, Race and MenuBgm tables are read from it)"
+0x1d8f00,g_streamCommonPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"StreamCommon\" (BgmHeader, DjTbl, DjDrive)"

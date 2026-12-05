@@ -71,8 +71,8 @@ struct Screen {
     CLayer *layer;
     int m4[3];
     int status;
-    int m20;
-    int m24;
+    int request;
+    int result;
     int m28[2];
     bool IsStatus(int s) { return status == s; }
 };
@@ -91,15 +91,15 @@ struct SavedPair {
 };
 struct GameState {
     int m0[3];
-    int m12;
-    int m16;
-    int m20;
+    int rallyXScore0;
+    int rallyXScore1;
+    int rallyXBonus;
     char p24[14808 - 24];
     int m14808;
     char p14812[15476 - 14812];
-    int m15476;
+    int gameCompleted;
     char p15480[15676 - 15480];
-    int m15676;
+    int bonusUnlocked;
     char p15680[15708 - 15680];
     int m15708;
 };
@@ -110,18 +110,18 @@ extern int D_237ccc;
 
 /* The memory stick state the title polls. */
 struct MemoryStick {
-    int m0;
+    int result;
     char m4[2];
     unsigned char inserted;
 };
 extern MemoryStick g_memoryStick;
 extern char g_msgDialog[];
-extern char D_1d8bb8[];
-extern char D_1d8cd0[];
-extern char D_1d8aa0[];
+extern char g_rallyXCommonPackage[];
+extern char g_rallyXBgmPackage[];
+extern char g_engineSoundPackage[];
 extern char g_sequence[];
 
-void f_002734(void *loader, unsigned char nowait);
+extern "C" void _ZN8CPackage4LoadEh(void *loader, unsigned char nowait);
 extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *, int);
 extern "C" void ClearStickInserted(void);
 extern "C" int GetMemoryStickFreeKB(void);
@@ -236,8 +236,8 @@ public:
     int frames;
     CStateQueue queue;
     State states[12];
-    int m240;
-    unsigned char m244;
+    int freeKB;
+    unsigned char freeSpaceError;
 };
 }
 
@@ -305,11 +305,11 @@ int Sequence::CTitleModeJob::Step()
 void Sequence::CTitleModeJob::End()
 {
     if (g_rallyXBonusEarned)
-        g_gameSaveData.m20 = 1;
-    if (g_gameSaveData.m20 && g_gameSaveData.m15476)
-        g_gameSaveData.m15676 = 1;
-    g_gameSaveData.m12 = g_raceSettingWords.a;
-    g_gameSaveData.m16 = g_raceSettingWords.b;
+        g_gameSaveData.rallyXBonus = 1;
+    if (g_gameSaveData.rallyXBonus && g_gameSaveData.gameCompleted)
+        g_gameSaveData.bonusUnlocked = 1;
+    g_gameSaveData.rallyXScore0 = g_raceSettingWords.a;
+    g_gameSaveData.rallyXScore1 = g_raceSettingWords.b;
 }
 
 /* @draft 0x0070ec us TitleState0OpenLayer
@@ -321,8 +321,8 @@ void Sequence::CTitleModeJob::End()
    and an inline setter all give the same order. */
 void Sequence::CTitleModeJob::TitleState0OpenLayer()
 {
-    g_raceSettingWords.a = g_gameSaveData.m12;
-    g_raceSettingWords.b = g_gameSaveData.m16;
+    g_raceSettingWords.a = g_gameSaveData.rallyXScore0;
+    g_raceSettingWords.b = g_gameSaveData.rallyXScore1;
     LayerMsg msg;
     msg.m12 = 1;
     msg.m8 = 0;
@@ -331,16 +331,16 @@ void Sequence::CTitleModeJob::TitleState0OpenLayer()
 }
 
 /* @implements 0x007178 us TitleState1StartTitle
-   WHAT IT DOES: State 1: once the screen reports it is ready, starts the title layer, releases
-   four loaded packages, starts the title music and queues event 2. */
+   WHAT IT DOES: State 1: once the screen reports it is ready, starts the title layer, queues the
+   loading of four packages, starts the title music and queues event 2. */
 void Sequence::CTitleModeJob::TitleState1StartTitle()
 {
     if (g_screenManager.IsStatus(4)) {
         g_screenManager.layer->v10(3);
-        f_002734(D_1d8bb8, 1);
-        f_002734(D_1d8cd0, 1);
-        f_002734(D_1d8aa0, 1);
-        f_002734(g_menuPackage, 1);
+        _ZN8CPackage4LoadEh(g_rallyXCommonPackage, 1);
+        _ZN8CPackage4LoadEh(g_rallyXBgmPackage, 1);
+        _ZN8CPackage4LoadEh(g_engineSoundPackage, 1);
+        _ZN8CPackage4LoadEh(g_menuPackage, 1);
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 11);
         StartSequence((CSequence *)g_sequence, 1);
         queue.Push(2);
@@ -352,11 +352,11 @@ void Sequence::CTitleModeJob::TitleState1StartTitle()
    error flag, when the stick cannot be asked), then starts the memory stick check. */
 void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
 {
-    m244 = 0;
-    m240 = GetMemoryStickFreeKB();
-    if (m240 < 0) {
-        m244 = 1;
-        m240 = 0;
+    freeSpaceError = 0;
+    freeKB = GetMemoryStickFreeKB();
+    if (freeKB < 0) {
+        freeSpaceError = 1;
+        freeKB = 0;
     }
     StartLoad(&g_memoryStick, 1);
 }
@@ -379,14 +379,14 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
     if (Succeeded(&g_memoryStick)) {
         queue.Push(3);
         msg.m8 = 0;
-    } else if (m244) {
+    } else if (freeSpaceError) {
         msg.m8 = 1;
         ClearStickInserted();
         queue.Push(3);
     } else if (!g_memoryStick.inserted) {
         queue.Push(4);
         return;
-    } else if (m240 < 700) {
+    } else if (freeKB < 700) {
         queue.Push(3);
         msg.m8 = 2;
     } else {
@@ -412,7 +412,7 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
    WHAT IT DOES: State 4: opens the system message dialog about the memory stick. */
 void Sequence::CTitleModeJob::TitleState4StickMessage()
 {
-    OpenErrorDialog(g_msgDialog, g_memoryStick.m0);
+    OpenErrorDialog(g_msgDialog, g_memoryStick.result);
 }
 
 /* @implements 0x0074f8 us TitleState5MessageClosed
@@ -460,11 +460,11 @@ void Sequence::CTitleModeJob::TitleState8WaitForPlayer()
         queue.Push(6);
         return;
     }
-    if (((CPackage *)D_1d8cd0)->FindFile("HIGH"))
+    if (((CPackage *)g_rallyXBgmPackage)->FindFile("HIGH"))
         g_screenManager.layer->v18();
     if (!IsSequenceBusy((CSequence *)g_sequence))
         g_screenManager.layer->v17();
-    if (g_screenManager.m24)
+    if (g_screenManager.result)
         queue.Push(2);
 }
 
