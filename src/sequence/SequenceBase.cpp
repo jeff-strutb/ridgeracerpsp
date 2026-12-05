@@ -13,10 +13,10 @@ public:
 
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
-void f_029688(void *);
-void f_03e344(void);
-int f_096f70(void *);
-int f_096fdc(void *);
+void RequestShadeRefresh(void *);
+void ResetRaceCounter(void);
+int _ZN8CEnviron5StartEv(void *);
+int _ZN8CEnviron4StopEv(void *);
 float TanRational(float);
 void CCarJobCtrlPSPC1E(void *);
 void CCarJobCtrlPSPD1E(void *);
@@ -42,8 +42,8 @@ struct CTable {
 extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-extern char D_242be0[];
-extern char D_242dec[];
+extern char g_djEvent[];
+extern char g_envBank[];
 extern char g_mapManager[];
 
 extern "C" void _ZN7RacePSP9CInfoBase9ResetInfoEv();
@@ -242,39 +242,39 @@ class CSequenceBase {
 public:
     CSequenceBase();
     virtual ~CSequenceBase();
-    virtual void f_038fd4();
-    virtual int f_038fdc();
-    virtual void f_038fe4();
-    void f_03913c(SeqArgs *a);
-    void f_03924c();
-    void f_03925c();
-    void f_0392b0();
-    void f_039480();
-    int f_039588();
-    int f_03959c();
-    void f_0395b4();
-    void f_039608();
-    void f_03965c();
-    int Sent(int bit) { return m28 & bit; }
-    static CSequenceBase *f_0396b0(unsigned int kind);
+    virtual void Start();
+    virtual int Step();
+    virtual void End();
+    void Initialize(SeqArgs *a);
+    void AttachDjEvent();
+    void CreateCarCtrl();
+    void CreateViews();
+    void CreateCamera();
+    int GetResult();
+    int IsFinished();
+    void StartEnvironSound();
+    void StopEnvironSound();
+    void StopEnvironSoundAgain();
+    int Sent(int bit) { return sent & bit; }
+    static CSequenceBase *CreateSequence(unsigned int kind);
 
-    char *m4;
+    char *courseRecord;
     int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    RaceState *m32;
-    View *m36;
-    RaceJob *m40;
+    int sequenceNumber;
+    int seed;
+    int mode;
+    int finished;
+    int sent;
+    RaceState *carCtrl;
+    View *views;
+    RaceJob *info;
     int m44;
-    char *m48;
-    Camera *m52;
+    char *djEvent;
+    Camera *camera;
     int m56;
     int m60;
-    int m64;
-    int m68;
+    int infoResult;
+    int result;
     int m72;
     int m76;
 };
@@ -286,14 +286,14 @@ using namespace RacePSP;
    WHAT IT DOES: Makes the sequence base with none of its working objects. */
 CSequenceBase::CSequenceBase()
 {
-    m16 = 0;
-    m32 = 0;
-    m36 = 0;
-    m40 = 0;
-    m52 = 0;
+    seed = 0;
+    carCtrl = 0;
+    views = 0;
+    info = 0;
+    camera = 0;
     m60 = 0;
-    m68 = 0;
-    m48 = 0;
+    result = 0;
+    djEvent = 0;
 }
 
 /* @implements 0x038c00 us _ZN7RacePSP13CSequenceBaseC1Ev
@@ -304,11 +304,11 @@ CSequenceBase::CSequenceBase()
    views and the race state. */
 CSequenceBase::~CSequenceBase()
 {
-    delete[] m52;
-    delete m40;
-    if (m36)
-        delete[] m36;
-    delete m32;
+    delete[] camera;
+    delete info;
+    if (views)
+        delete[] views;
+    delete carCtrl;
 }
 
 /* @implements 0x038d64 us _ZN7RacePSP13CSequenceBaseD1Ev
@@ -317,152 +317,152 @@ CSequenceBase::~CSequenceBase()
 /* @implements 0x038e98 us _ZN7RacePSP13CSequenceBaseD0Ev
    WHAT IT DOES: The same, then frees the sequence. */
 
-/* @implements 0x038fd4 us f_038fd4
+/* @implements 0x038fd4 us _ZN7RacePSP13CSequenceBase5StartEv
    WHAT IT DOES: Default sequence hook: nothing. */
-void CSequenceBase::f_038fd4()
+void CSequenceBase::Start()
 {
 }
 
-/* @implements 0x038fdc us f_038fdc
+/* @implements 0x038fdc us _ZN7RacePSP13CSequenceBase4StepEv
    WHAT IT DOES: Default sequence hook: done. */
-int CSequenceBase::f_038fdc()
+int CSequenceBase::Step()
 {
     return 1;
 }
 
-/* @implements 0x038fe4 us f_038fe4
+/* @implements 0x038fe4 us _ZN7RacePSP13CSequenceBase3EndEv
    WHAT IT DOES: Ends the sequence: keeps the race job's result and two of the race
    information's values, then takes down the working objects. */
-void CSequenceBase::f_038fe4()
+void CSequenceBase::End()
 {
-    m64 = m40->m28;
+    infoResult = info->m28;
     m72 = g_raceInfoOwner->m76;
     m76 = g_raceInfoOwner->m80;
-    delete[] m52;
-    delete m40;
-    if (m36)
-        delete[] m36;
-    delete m32;
-    m32 = 0;
-    m36 = 0;
-    m40 = 0;
-    m52 = 0;
+    delete[] camera;
+    delete info;
+    if (views)
+        delete[] views;
+    delete carCtrl;
+    carCtrl = 0;
+    views = 0;
+    info = 0;
+    camera = 0;
 }
 
-/* @implements 0x03913c us f_03913c
+/* @implements 0x03913c us _ZN7RacePSP13CSequenceBase10InitializeEP7SeqArgs
    WHAT IT DOES: Starts the sequence: finds the course record by name and its sequence number,
    takes the random seed and the mode, resets the race information (and the result when the
    mode is 0), builds the race state, the views and the camera, and resets the map. */
-void CSequenceBase::f_03913c(SeqArgs *a)
+void CSequenceBase::Initialize(SeqArgs *a)
 {
     char *name = a->course;
     if (name)
-        m4 = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
+        courseRecord = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
     else
-        m4 = 0;
-    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", m4, 0, 0);
+        courseRecord = 0;
+    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", courseRecord, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
-    m12 = g_cellValue[0];
-    m16 = a->seed;
-    m20 = a->mode;
+    sequenceNumber = g_cellValue[0];
+    seed = a->seed;
+    mode = a->mode;
     _ZN7RacePSP9CInfoBase9ResetInfoEv();
-    if (m20 == 0)
+    if (mode == 0)
         _ZN7RacePSP9CInfoBase11ClearResultEv();
-    f_03925c();
-    f_0392b0();
-    f_039480();
-    f_03924c();
-    m24 = 0;
-    m28 = 0;
-    f_03e344();
-    f_029688(g_mapManager);
+    CreateCarCtrl();
+    CreateViews();
+    CreateCamera();
+    AttachDjEvent();
+    finished = 0;
+    sent = 0;
+    ResetRaceCounter();
+    RequestShadeRefresh(g_mapManager);
 }
 
-/* @implements 0x03924c us f_03924c
+/* @implements 0x03924c us _ZN7RacePSP13CSequenceBase13AttachDjEventEv
    WHAT IT DOES: Points the sequence at the race's settings block. */
-void CSequenceBase::f_03924c()
+void CSequenceBase::AttachDjEvent()
 {
-    m48 = D_242be0;
+    djEvent = g_djEvent;
 }
 
-/* @implements 0x03925c us f_03925c
+/* @implements 0x03925c us _ZN7RacePSP13CSequenceBase13CreateCarCtrlEv
    WHAT IT DOES: Builds the race state. */
-void CSequenceBase::f_03925c()
+void CSequenceBase::CreateCarCtrl()
 {
-    m32 = new RaceState;
+    carCtrl = new RaceState;
 }
 
-/* @draft 0x0392b0 us f_0392b0
+/* @draft 0x0392b0 us _ZN7RacePSP13CSequenceBase11CreateViewsEv
    WHAT IT DOES: Builds the two views: each full screen (480 by 272, centred), 30 degrees of
    field of view, with its depth range.
    Draft: the stores and calls follow retail; the allocation differs: the loop's -1 is hoisted
    into fp, the 1 and 2048 swap saved registers, and the aspect's FPR depends on where its
    constant is first used (retail's literal pool order is 1.0, aspect, 300, 2e6, 1400, 3e6,
    the field of view, 240, 136). */
-void CSequenceBase::f_0392b0()
+void CSequenceBase::CreateViews()
 {
-    m36 = new View[2];
+    views = new View[2];
 }
 
-/* @draft 0x039480 us f_039480
+/* @draft 0x039480 us _ZN7RacePSP13CSequenceBase12CreateCameraEv
    WHAT IT DOES: Builds the race camera and clears its state.
    Draft: retail forms the state's address (raw block + 3120) in s1 before the eyes'
    constructor call and stores through it after; this source forms it after the call.
    sched1 lets a pseudo set after a call move above it only if that pseudo already crosses a
    call (REG_N_CALLS_CROSSED), so retail's state pointer must be a value also live across
    another call (not yet found; m0 is stored from the raw block, the rest through s1). */
-void CSequenceBase::f_039480()
+void CSequenceBase::CreateCamera()
 {
-    m52 = new Camera[1];
+    camera = new Camera[1];
 }
 
-/* @implements 0x039588 us f_039588
+/* @implements 0x039588 us _ZN7RacePSP13CSequenceBase9GetResultEv
    WHAT IT DOES: Returns the sequence's result, 1 when none was set. */
-int CSequenceBase::f_039588()
+int CSequenceBase::GetResult()
 {
-    int r = m68;
+    int r = result;
     if (r == 0)
         r = 1;
     return r;
 }
 
-/* @implements 0x03959c us f_03959c
+/* @implements 0x03959c us _ZN7RacePSP13CSequenceBase10IsFinishedEv
    WHAT IT DOES: Tells whether the sequence's flag is set. */
-int CSequenceBase::f_03959c()
+int CSequenceBase::IsFinished()
 {
     int r = 0;
-    if (m24)
+    if (finished)
         r = 1;
     return r;
 }
 
-/* @implements 0x0395b4 us f_0395b4
+/* @implements 0x0395b4 us _ZN7RacePSP13CSequenceBase17StartEnvironSoundEv
    WHAT IT DOES: In mode 0, sends the first race message once. */
-void CSequenceBase::f_0395b4()
+void CSequenceBase::StartEnvironSound()
 {
-    if (m20 == 0 && !Sent(1)) {
-        f_096f70(D_242dec);
-        m28 |= 1;
+    if (mode == 0 && !Sent(1)) {
+        _ZN8CEnviron5StartEv(g_envBank);
+        sent |= 1;
     }
 }
 
-/* @implements 0x039608 us f_039608
+/* @implements 0x039608 us _ZN7RacePSP13CSequenceBase16StopEnvironSoundEv
    WHAT IT DOES: In mode 0, sends the second race message once. */
-void CSequenceBase::f_039608()
+void CSequenceBase::StopEnvironSound()
 {
-    if (m20 == 0 && !Sent(2)) {
-        f_096fdc(D_242dec);
-        m28 |= 2;
+    if (mode == 0 && !Sent(2)) {
+        _ZN8CEnviron4StopEv(g_envBank);
+        sent |= 2;
     }
 }
 
-/* @implements 0x03965c us f_03965c
+/* @implements 0x03965c us _ZN7RacePSP13CSequenceBase21StopEnvironSoundAgainEv
    WHAT IT DOES: In mode 0, sends the second race message once more (its own flag). */
-void CSequenceBase::f_03965c()
+void CSequenceBase::StopEnvironSoundAgain()
 {
-    if (m20 == 0 && !Sent(4)) {
-        f_096fdc(D_242dec);
-        m28 |= 4;
+    if (mode == 0 && !Sent(4)) {
+        _ZN8CEnviron4StopEv(g_envBank);
+        sent |= 4;
     }
 }
 
@@ -480,10 +480,10 @@ struct SeqKind3 {
     char m[80];
 };
 
-/* @implements 0x0396b0 us f_0396b0
+/* @implements 0x0396b0 us _ZN7RacePSP13CSequenceBase14CreateSequenceEj
    WHAT IT DOES: Makes the sequence of the given kind: 1, 4 and 5 are the normal circuit
    race, 2 and 3 two other kinds; 0 and anything else make none. */
-CSequenceBase *CSequenceBase::f_0396b0(unsigned int kind)
+CSequenceBase *CSequenceBase::CreateSequence(unsigned int kind)
 {
     CSequenceBase *s;
 

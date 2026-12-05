@@ -3,21 +3,10 @@ addr,name,evidence
 0x0c6078,PolyTreeLoad,src/race/PolyTree.cpp: loads a tree from course data (WallHit calls it with the course's "WallHit" data)
 0x0c61b4,PolyTreeFree,src/race/PolyTree.cpp: frees the unpacked node array of a loaded tree; WallHit Free and the PolySet destructor call it
 0x0c6580,PolyTreeFindIds,src/race/PolyTree.cpp: gathers the polygon ids under a point from one root; WallHit FindPolygons returns its count
-0x0c6078,PolyTreeLoad,src/race/PolyTree.cpp: loads a tree from course data (WallHit calls it with the course's "WallHit" data)
-0x0c61b4,PolyTreeFree,src/race/PolyTree.cpp: frees the unpacked node array of a loaded tree; WallHit Free and the PolySet destructor call it
-0x0c6580,PolyTreeFindIds,src/race/PolyTree.cpp: gathers the polygon ids under a point from one root; WallHit FindPolygons returns its count
 0x240768,g_sceneName,64 byte buffer src/race/CarData.cpp formats each "<car>_M" / "<car>_S" / "<car>_M_Free" scene name into (sprintf) before RequestScene or FindScenePlayer
 0x2424f4,g_race2DNormal,Fj::CRace2DNormal object defined in src/race/Race2DBase.cpp; SelectOverlay (0x089438) points g_currentOverlay at it when mode is 0
 0x241eb4,g_race2DAvPlayer,Fj::CRace2DAvPlayer object defined in src/race/Race2DBase.cpp; SelectOverlay (0x089438) points g_currentOverlay at it when mode is set
 0x242b30,g_fadeMask,Fj::CFadeMask object defined in src/race/Race2DBase.cpp; CRace2DBase::Begin (0x089464) attaches it and the fade routines drive it
-0x0231c8,DropTextureFile,src/rrbios/TextureManager.cpp doc: drops every texture of a texture file; Race2DNormal End calls it for each panel part it loaded
-0x04b724,MovieTeardown,src/system/SwgPlayer.cpp doc: tears down the sub-objects owned by the movie object; Race2DNormal End calls it before freeing the movie
-0x04d648,MovieFreeBlock,src/system/SwgPlayer.cpp doc: clears a word and frees the block handle (SwgHeapFree); Race2DNormal End calls it after MovieTeardown
-0x04b914,MovieConstruct,src/system/SwgPlayer.cpp doc: placement-constructs the movie object in the storage passed; the CMovie constructor of Race2DNormal calls it
-0x04b978,MovieDestruct,src/system/SwgPlayer.cpp doc: calls the object destructor body (0x04a610); the CMovie destructor of Race2DNormal calls it
-0x04d350,MovieDrawBegin,src/system/SwgPlayer.cpp doc: sets the draw state (calls 0x021720 and the GE state setters); Race2DNormal Draw calls it first on the movie
-0x04d3b4,MovieDrawState,src/system/SwgPlayer.cpp doc: sets a draw state then calls 0x021750; Race2DNormal Draw calls it after the subtitles
-0x04d548,MovieDrawEntries,src/system/SwgPlayer.cpp doc: runs the bracketed pass over the entries of the 172 byte array dispatching each by its flags; Race2DNormal Draw calls it last before the fade mask
 0x0231c8,DropTextureFile,src/rrbios/TextureManager.cpp doc: drops every texture of a texture file; Race2DNormal End calls it for each panel part it loaded
 0x04b724,MovieTeardown,src/system/SwgPlayer.cpp doc: tears down the sub-objects owned by the movie object; Race2DNormal End calls it before freeing the movie
 0x04d648,MovieFreeBlock,src/system/SwgPlayer.cpp doc: clears a word and frees the block handle (SwgHeapFree); Race2DNormal End calls it after MovieTeardown
@@ -31,3 +20,5 @@ addr,name,evidence
 0x1d3d44,g_panelPartsNm,table of 36 PanelPart the overlay loads for the other panel types (package soukou_nm_swg), read by Race2DNormal LoadPanelParts and End
 0x04c248,SpriteGroupShow,src/race/Decoration2D.cpp ShowAllSprites passes it (group, sprite handle, on) for each sprite of a piece
 0x04d224,SpriteGroupAlloc,src/race/Decoration2D.cpp AllocSprites passes it (group, sprite count, &n) and numbers the piece's sprites from its result
+0x242be0,g_djEvent,CDjEvent object defined in src/sound/DjEvent.cpp (D_242be0); CSequenceBase::AttachDjEvent (0x03924c) stores its address in the sequence's djEvent field
+0x029688,RequestShadeRefresh,src/race/MapManager.cpp doc: requests a shading refresh and resets the frame counter; CSequenceBase::Initialize (0x03913c) calls it on g_mapManager as its last step
