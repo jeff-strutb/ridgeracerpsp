@@ -102,10 +102,10 @@ static inline float Cross(Vec2 a, Vec2 b)
     return a.x * b.y - a.y * b.x;
 }
 
-/* @implements 0x0b1b28 us f_0b1b28
+/* @implements 0x0b1b28 us TriangleCross2D
    WHAT IT DOES: Returns the z component of the cross product of the vectors from the first
    point to the second and to the third point. */
-float f_0b1b28(const Vec2 *a, const Vec2 *b, const Vec2 *c)
+float TriangleCross2D(const Vec2 *a, const Vec2 *b, const Vec2 *c)
 {
     return Cross(Diff(b, a), Diff(c, a));
 }
@@ -758,7 +758,7 @@ struct MapMgr2 {
 };
 extern MapMgr2 D_23c820;
 
-/* f_0b1b28 as f_0b2f18 calls it: a declaration the compiler has not analysed, so the call is
+/* TriangleCross2D as f_0b2f18 calls it: a declaration the compiler has not analysed, so the call is
    not a pure-function libcall block (whose REG_EQUAL note would give each argument pseudo a
    second use and keep loop.c from substituting it into the argument register). */
 float f_0b1b28_call(const Vec2 *a, const Vec2 *b, const Vec2 *c) __asm__("_Z8f_0b1b28PK4Vec2S1_S1_");
@@ -889,7 +889,7 @@ struct Flag {
    (after len), and so are the later bounds and radius sums; the second cull loop has retail's while guard. Inner loops whose tests skip to
    the next element are for loops with continue (not goto to the increment), which gives
    retail's out-of-line placement of the code after the first test. Open: retail keeps hitAny in memory (spilled) and hoists the angle addresses and the
-   constant 1 out of the first cull loop; the block with f_0b1b28 at retail 0x1e78 is still
+   constant 1 out of the first cull loop; the block with TriangleCross2D at retail 0x1e78 is still
    placed differently (resolved: it was the seg loop). The seg loop's edge ends ea and eb are
    written at each use (retail recomputes (s2 + 1) % 2 per use). Register choice and scheduling
    still differ throughout.
@@ -915,7 +915,7 @@ struct Flag {
    Layout aids with no counterpart in the original: the two unused angle locals (retail leaves
    a hole of two slots after the first outline loop) and the packed scratch array tt.
    The second look's k loop re-forms ep as its first statement (retail's move s4,v0 copy,
-   ep reloaded from it); f_0b1b28 is called through a declaration the compiler has not marked
+   ep reloaded from it); TriangleCross2D is called through a declaration the compiler has not marked
    pure, so &ep[2] is formed in the loop as retail's addiu a2,s4,8 (a pure call's libcall note
    gives the argument a second use, and loop.c then hoists and spills it). Size now matches.
    The cull loops write their flag through a local holding 1 (unsigned short out = 1): the 1 is

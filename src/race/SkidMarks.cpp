@@ -95,18 +95,18 @@ struct SkidMarks {
     void *buf;
 };
 
-/* @implements 0x034c0c us f_034c0c
+/* @implements 0x034c0c us SkidPoolBytes
    WHAT IT DOES: Returns how many bytes a pool of the given number of strips needs, each strip
    holding the given number of points (two vertices per point). */
-extern "C" unsigned int f_034c0c(SkidPool *p, int nvert, int nrec)
+extern "C" unsigned int SkidPoolBytes(SkidPool *p, int nvert, int nrec)
 {
     return nvert * nrec * 2 * sizeof(SkidVtx) + nrec * sizeof(SkidRec);
 }
 
-/* @implements 0x034c2c us f_034c2c
+/* @implements 0x034c2c us SkidPoolInit
    WHAT IT DOES: Lays out the strip pool in the given buffer: the strip records first, then
    each strip's vertices, every strip empty and unused. */
-extern "C" void f_034c2c(SkidPool *p, void *buf, int nvert, int nrec)
+extern "C" void SkidPoolInit(SkidPool *p, void *buf, int nvert, int nrec)
 {
     unsigned int i;
     SkidVtx *v;
@@ -160,9 +160,9 @@ out:
     return r;
 }
 
-/* @implements 0x034df4 us f_034df4
+/* @implements 0x034df4 us SkidPoolFree
    WHAT IT DOES: Gives a strip back to the pool. */
-extern "C" void f_034df4(SkidPool *p, SkidRec *r)
+extern "C" void SkidPoolFree(SkidPool *p, SkidRec *r)
 {
     r->state = 0;
     r->count = 0;
@@ -170,10 +170,10 @@ extern "C" void f_034df4(SkidPool *p, SkidRec *r)
         p->used = 0;
 }
 
-/* @implements 0x034e24 us f_034e24
+/* @implements 0x034e24 us SkidStripAddPoint
    WHAT IT DOES: Appends one point to a strip: two vertices either side of the tyre's path,
    with the given opacity, the texture coordinates cycling down the strip. */
-extern "C" void f_034e24(SkidPool *p, SkidRec *r, SkidPoint *s, int alpha)
+extern "C" void SkidStripAddPoint(SkidPool *p, SkidRec *r, SkidPoint *s, int alpha)
 {
     unsigned int n = r->count;
     SkidVtx *v = &r->verts[n];
@@ -195,44 +195,44 @@ extern "C" void f_034e24(SkidPool *p, SkidRec *r, SkidPoint *s, int alpha)
     r->count += 2;
 }
 
-/* @implements 0x034f5c us f_034f5c
+/* @implements 0x034f5c us SkidStripStart
    WHAT IT DOES: Starts a strip at a point, fully transparent, and records the point's mark as
    the strip's start and end. */
-extern "C" void f_034f5c(SkidPool *p, SkidRec *r, SkidPoint *s)
+extern "C" void SkidStripStart(SkidPool *p, SkidRec *r, SkidPoint *s)
 {
-    f_034e24(p, r, s, 0);
+    SkidStripAddPoint(p, r, s, 0);
     r->start = s->mark;
     r->end = s->mark;
 }
 
-extern "C" void f_03505c(SkidPool *p, SkidRec *r, SkidPoint *s);
+extern "C" void SkidStripClose(SkidPool *p, SkidRec *r, SkidPoint *s);
 
-/* @implements 0x034fd0 us f_034fd0
+/* @implements 0x034fd0 us SkidStripExtend
    WHAT IT DOES: Extends a strip to a point. When the strip has no room left it is closed at
    that point instead and 0 is returned. */
-extern "C" int f_034fd0(SkidPool *p, SkidRec *r, SkidPoint *s)
+extern "C" int SkidStripExtend(SkidPool *p, SkidRec *r, SkidPoint *s)
 {
     if (!(r->count < p->stride - 4)) {
-        f_03505c(p, r, s);
+        SkidStripClose(p, r, s);
         return 0;
     }
-    f_034e24(p, r, s, s->alpha);
+    SkidStripAddPoint(p, r, s, s->alpha);
     r->end = s->mark;
     return 1;
 }
 
-/* @implements 0x03505c us f_03505c
+/* @implements 0x03505c us SkidStripClose
    WHAT IT DOES: Closes a strip with a transparent last point, so it starts to fade. */
-extern "C" void f_03505c(SkidPool *p, SkidRec *r, SkidPoint *s)
+extern "C" void SkidStripClose(SkidPool *p, SkidRec *r, SkidPoint *s)
 {
-    f_034e24(p, r, s, 0);
+    SkidStripAddPoint(p, r, s, 0);
     r->end = s->mark;
     r->state = 2;
 }
 
-/* @implements 0x0350bc us f_0350bc
+/* @implements 0x0350bc us SkidTrackClear
    WHAT IT DOES: Empties a tyre track (no points, no strip). */
-extern "C" void f_0350bc(SkidTrack *t)
+extern "C" void SkidTrackClear(SkidTrack *t)
 {
     t->rec = 0;
     t->count = 0;
@@ -257,10 +257,10 @@ static inline Vec4 Sub(const Vec4 *a, const Vec4 *b)
     return r;
 }
 
-/* @implements 0x0351a8 us f_0351a8
+/* @implements 0x0351a8 us SkidTrackStart
    WHAT IT DOES: Starts a track at a point: both remembered points at the tyre's position with
    no width, the older one transparent. */
-extern "C" void f_0351a8(SkidTrack *t, const Vec4 *pos, const Vec4 *dir, float mark, float alpha)
+extern "C" void SkidTrackStart(SkidTrack *t, const Vec4 *pos, const Vec4 *dir, float mark, float alpha)
 {
     Vec4 zero = {0, 0, 0, 0};
 
@@ -270,13 +270,13 @@ extern "C" void f_0351a8(SkidTrack *t, const Vec4 *pos, const Vec4 *dir, float m
     t->count = 1;
 }
 
-/* @implements 0x03529c us f_03529c
+/* @implements 0x03529c us SkidTrackMove
    WHAT IT DOES: Moves a track's tyre to a new point. The width vector is the step's direction
    crossed with the given up vector and scaled. Once the tyre has moved far enough the point
    is committed: the first committed point starts the track's strip, later ones extend it,
    and when the strip is full the track is closed and emptied (returning 0). Returns 0 also
    when the tyre has not moved at all. */
-extern "C" int f_03529c(SkidTrack *t, SkidPool *pool, const Vec4 *pos, const Vec4 *up, float mark, float alpha)
+extern "C" int SkidTrackMove(SkidTrack *t, SkidPool *pool, const Vec4 *pos, const Vec4 *up, float mark, float alpha)
 {
     Vec4 v;
     float len;
@@ -294,15 +294,15 @@ extern "C" int f_03529c(SkidTrack *t, SkidPool *pool, const Vec4 *pos, const Vec
         if (t->count == 1) {
             SkidPoint *p1 = &t->pt[1];
             t->pt[0].d = p1->d;
-            f_034f5c(pool, t->rec, &t->pt[0]);
-            f_034fd0(pool, t->rec, p1);
+            SkidStripStart(pool, t->rec, &t->pt[0]);
+            SkidStripExtend(pool, t->rec, p1);
         } else if (t->count != 0) {
-            if (!f_034fd0(pool, t->rec, &t->pt[t->cur])) {
+            if (!SkidStripExtend(pool, t->rec, &t->pt[t->cur])) {
                 t->count++;
                 t->cur = (t->cur + 1) & 1;
                 SetPoint(&t->pt[t->cur], pos, v, mark, (unsigned int)(alpha * 255.0f));
-                f_03505c(pool, t->rec, &t->pt[t->cur]);
-                f_0350bc(t);
+                SkidStripClose(pool, t->rec, &t->pt[t->cur]);
+                SkidTrackClear(t);
                 return 0;
             }
         }
@@ -324,11 +324,11 @@ extern "C" int f_0350cc(SkidTrack *t, SkidPool *pool, const Vec4 *pos, const Vec
     q.y = pos->y + ofs->y * 200.0f;
     q.z = pos->z + ofs->z * 200.0f;
     if (t->rec)
-        return f_03529c(t, pool, &q, ofs, mark, alpha);
+        return SkidTrackMove(t, pool, &q, ofs, mark, alpha);
     t->rec = f_034cfc(pool);
     if (t->rec == 0)
         return 0;
-    f_0351a8(t, &q, ofs, mark, alpha);
+    SkidTrackStart(t, &q, ofs, mark, alpha);
     return 1;
 }
 
@@ -338,8 +338,8 @@ extern "C" int f_0350cc(SkidTrack *t, SkidPool *pool, const Vec4 *pos, const Vec
 extern "C" void f_035660(SkidTrack *t, SkidPool *pool)
 {
     if (t->rec) {
-        f_03505c(pool, t->rec, &t->pt[t->cur]);
-        f_0350bc(t);
+        SkidStripClose(pool, t->rec, &t->pt[t->cur]);
+        SkidTrackClear(t);
     }
 }
 
@@ -361,10 +361,10 @@ extern "C" unsigned int f_0356b0(SkidMarks *m, int ncars, int nrec, int nvert, i
     for (i = 0; i < m->ncars; i++)
         for (j = 0; j < 4; j++) {
             SkidCar *c = &m->cars[i];
-            f_0350bc(&c->t[j]);
+            SkidTrackClear(&c->t[j]);
         }
-    size = f_034c0c(&m->pool, nvert, nrec);
-    f_034c2c(&m->pool, m->buf = f_125c4c(64, size), nvert, nrec);
+    size = SkidPoolBytes(&m->pool, nvert, nrec);
+    SkidPoolInit(&m->pool, m->buf = f_125c4c(64, size), nvert, nrec);
     m->tex = f_02347c(0xa000004);
     return size;
 }
@@ -381,7 +381,7 @@ extern "C" void f_0357cc(SkidMarks *m)
 }
 
 extern "C" unsigned int *f_035aa0(SkidMarks *m, unsigned int *dl, float x, float y, float z);
-extern "C" unsigned int *f_035d1c(SkidMarks *m, SkidTrack *t, unsigned int *dl);
+extern "C" unsigned int *SkidTrackDraw(SkidMarks *m, SkidTrack *t, unsigned int *dl);
 
 /* @implements 0x035818 us f_035818
    WHAT IT DOES: Draws the skid marks in the car's frame: selects the Blackmark texture, sets
@@ -425,7 +425,7 @@ extern "C" unsigned int *f_035818(SkidMarks *m, char *car, unsigned int *dl, flo
         {
             SkidCar *c = &m->cars[i];
             if (c->t[j].Drawable())
-                dl = f_035d1c(m, &c->t[j], dl);
+                dl = SkidTrackDraw(m, &c->t[j], dl);
         }
     f_028ca8();
     *dl++ = 0xdbff0006;
@@ -449,7 +449,7 @@ extern "C" unsigned int *f_035aa0(SkidMarks *m, unsigned int *dl, float x, float
         SkidRec *r = &m->pool.recs[i];
         float a, b;
         if (r->state == 3) {
-            f_034df4(&m->pool, r);
+            SkidPoolFree(&m->pool, r);
             continue;
         }
         if (r->count < 3)
@@ -471,10 +471,10 @@ extern "C" unsigned int *f_035aa0(SkidMarks *m, unsigned int *dl, float x, float
     return dl;
 }
 
-/* @implements 0x035d1c us f_035d1c
+/* @implements 0x035d1c us SkidTrackDraw
    WHAT IT DOES: Draws the piece of a track between its two remembered points, the part its
    strip does not cover yet, as a four vertex strip. */
-extern "C" unsigned int *f_035d1c(SkidMarks *m, SkidTrack *t, unsigned int *dl)
+extern "C" unsigned int *SkidTrackDraw(SkidMarks *m, SkidTrack *t, unsigned int *dl)
 {
     SkidVtx *v = (SkidVtx *)f_021b38(80);
     SkidVtx *v0 = v;

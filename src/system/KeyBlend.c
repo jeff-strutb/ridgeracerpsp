@@ -205,9 +205,9 @@ void f_0e1aa8(struct Blend *b, struct Key *out)
     }
 }
 
-/* @implements 0x0e1ca8 us f_0e1ca8
+/* @implements 0x0e1ca8 us KeyApplySwapList
    WHAT IT DOES: Applies a swap list to a key array: for each list entry that is not -1, the key at the entry's position is exchanged with the key whose index the entry holds. */
-void f_0e1ca8(struct Key *keys, struct SwapList *list)
+void KeyApplySwapList(struct Key *keys, struct SwapList *list)
 {
     int i;
     struct Key tmp;
@@ -221,18 +221,18 @@ void f_0e1ca8(struct Key *keys, struct SwapList *list)
     }
 }
 
-/* @implements 0x0e1dac us f_0e1dac
+/* @implements 0x0e1dac us KeyCursorNext
    WHAT IT DOES: Advances a key cursor to the next key index, wrapping to zero at the end of its key list. */
-void f_0e1dac(struct Cursor *c)
+void KeyCursorNext(struct Cursor *c)
 {
     c->idx++;
     if (c->idx >= c->seq->count)
         c->idx = 0;
 }
 
-/* @implements 0x0e1dd8 us f_0e1dd8
+/* @implements 0x0e1dd8 us KeyCursorAdvance
    WHAT IT DOES: Moves a key cursor's fractional position by a step, wrapping to zero once it reaches the last key and to the key count when it goes below zero. */
-void f_0e1dd8(struct Cursor *c, float step)
+void KeyCursorAdvance(struct Cursor *c, float step)
 {
     float p = c->pos + step;
 

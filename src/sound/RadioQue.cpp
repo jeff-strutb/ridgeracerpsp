@@ -57,24 +57,24 @@ public:
     CQue();
     ~CQue();
     void f_0f7b6c(int stop);
-    Node *f_0f7bd0();
-    Ent *f_0f7be8(int i);
-    int f_0f7c44();
+    Node *GetSelected();
+    Ent *GetScript(int i);
+    int GetScriptCount();
     Node *f_0f7c5c(int node);
     Ent *f_0f7cc4(int node, int i);
     int f_0f7d40(int node);
     int f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b);
-    int f_0f7f00();
-    void f_0f7f50();
+    int RemoveSelected();
+    void Reset();
     int f_0f7f8c(short max);
-    int f_0f7ff4();
-    int f_0f8000();
+    int HasStaged();
+    int CountDown();
     int f_0f80c8();
-    int f_0f82c0();
-    int f_0f8318(Node *p);
-    int f_0f83a8();
-    void f_0f8560();
-    int f_0f8568(signed char pri);
+    int SelectReady();
+    int Unlink(Node *p);
+    int AddStaged();
+    void ClearStaged();
+    int DropBelow(signed char pri);
 
     short m0;          /* queue length limit */
     int m4;            /* nodes queued */
@@ -118,17 +118,17 @@ CQue::~CQue()
 void CQue::f_0f7b6c(int stop)
 {
     m6088 = 0;
-    f_0f83a8();
-    f_0f8560();
+    AddStaged();
+    ClearStaged();
     if (!stop)
-        f_0f8000();
+        CountDown();
     f_0f80c8();
-    f_0f82c0();
+    SelectReady();
 }
 
-/* @implements 0x0f7bd0 us f_0f7bd0
+/* @implements 0x0f7bd0 us _ZN5Radio4CQue11GetSelectedEv
    WHAT IT DOES: The selected node, or 0. */
-Node *CQue::f_0f7bd0()
+Node *CQue::GetSelected()
 {
     Node *p = m6088;
     if (!p)
@@ -136,9 +136,9 @@ Node *CQue::f_0f7bd0()
     return p;
 }
 
-/* @implements 0x0f7be8 us f_0f7be8
+/* @implements 0x0f7be8 us _ZN5Radio4CQue9GetScriptEi
    WHAT IT DOES: Script i's entry of the selected node; 0 with a message if i is out of range. */
-Ent *CQue::f_0f7be8(int i)
+Ent *CQue::GetScript(int i)
 {
     Node *p = m6088;
     if (!p)
@@ -150,9 +150,9 @@ Ent *CQue::f_0f7be8(int i)
     return p->e[i].ent;
 }
 
-/* @implements 0x0f7c44 us f_0f7c44
+/* @implements 0x0f7c44 us _ZN5Radio4CQue14GetScriptCountEv
    WHAT IT DOES: The number of scripts of the selected node, or -1. */
-int CQue::f_0f7c44()
+int CQue::GetScriptCount()
 {
     Node *p = m6088;
     if (!p)
@@ -267,7 +267,7 @@ int CQue::f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
             return -1;
     }
     if (t->flags & 2)
-        f_0f8568(t->pri);
+        DropBelow(t->pri);
     m5900.n = n;
     m5900.wait = ents[0]->m24;
     m5900.delay = ents[0]->m28;
@@ -284,23 +284,23 @@ int CQue::f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
     return 0;
 }
 
-/* @implements 0x0f7f00 us f_0f7f00
+/* @implements 0x0f7f00 us _ZN5Radio4CQue14RemoveSelectedEv
    WHAT IT DOES: Removes the selected node from the queue (it has been handed to the player). */
-int CQue::f_0f7f00()
+int CQue::RemoveSelected()
 {
     Node *p = m6088;
     if (!p) {
         f_093f90("RadioQue: Error: Shift Que Failed! No Select Que\n");
         return -1;
     }
-    f_0f8318(p);
+    Unlink(p);
     m6088 = 0;
     return 0;
 }
 
-/* @implements 0x0f7f50 us f_0f7f50
+/* @implements 0x0f7f50 us _ZN5Radio4CQue5ResetEv
    WHAT IT DOES: Empties the queue and the staged run. */
-void CQue::f_0f7f50()
+void CQue::Reset()
 {
     m4 = 0;
     m8 = 0;
@@ -338,17 +338,17 @@ int CQue::f_0f7f8c(short max)
     return -1;
 }
 
-/* @implements 0x0f7ff4 us f_0f7ff4
+/* @implements 0x0f7ff4 us _ZN5Radio4CQue9HasStagedEv
    WHAT IT DOES: Tells whether a run is staged. */
-int CQue::f_0f7ff4()
+int CQue::HasStaged()
 {
     return m5900.n != 0;
 }
 
-/* @implements 0x0f8000 us f_0f8000
+/* @implements 0x0f8000 us _ZN5Radio4CQue9CountDownEv
    WHAT IT DOES: Counts every queued node's wait time and start delay down by 16, and drops a
    node whose wait time has run out if its first script has one. */
-int CQue::f_0f8000()
+int CQue::CountDown()
 {
     if (m4 <= 0)
         return -1;
@@ -367,7 +367,7 @@ int CQue::f_0f8000()
             p->delay = d - 16;
         if (w <= 0 && e->m24 != 0) {
             f_093f90("RadioQue: Wait Time up! Table[%d] Scr[%d]\n", e->m0, e->m2);
-            f_0f8318(p);
+            Unlink(p);
         }
         p = next;
     }
@@ -441,9 +441,9 @@ int CQue::f_0f80c8()
     return 0;
 }
 
-/* @implements 0x0f82c0 us f_0f82c0
+/* @implements 0x0f82c0 us _ZN5Radio4CQue11SelectReadyEv
    WHAT IT DOES: Selects the first node of the list whose start delay has passed; -1 if none. */
-int CQue::f_0f82c0()
+int CQue::SelectReady()
 {
     if (m4 <= 0)
         return -1;
@@ -461,9 +461,9 @@ int CQue::f_0f82c0()
     return -1;
 }
 
-/* @implements 0x0f8318 us f_0f8318
+/* @implements 0x0f8318 us _ZN5Radio4CQue6UnlinkEPNS_4NodeE
    WHAT IT DOES: Unlinks a node from the list and frees it. */
-int CQue::f_0f8318(Node *p)
+int CQue::Unlink(Node *p)
 {
     if (!p) {
         f_093f90("RadioQue: Error: Delete Que Failed! QueNode Addr is NULL\n");
@@ -489,11 +489,11 @@ int CQue::f_0f8318(Node *p)
     return 0;
 }
 
-/* @implements 0x0f83a8 us f_0f83a8
+/* @implements 0x0f83a8 us _ZN5Radio4CQue9AddStagedEv
    WHAT IT DOES: Adds the staged run to the queue: into a free slot linked in at the list's
    end, or, when the queue is full, over the least important node if the run is more
    important. Returns -1 if nothing was staged or there was no room. */
-int CQue::f_0f83a8()
+int CQue::AddStaged()
 {
     int best = -1;
     if (m5900.n == 0)
@@ -542,23 +542,23 @@ int CQue::f_0f83a8()
     return 0;
 }
 
-/* @implements 0x0f8560 us f_0f8560
+/* @implements 0x0f8560 us _ZN5Radio4CQue11ClearStagedEv
    WHAT IT DOES: Clears the staged run. */
-void CQue::f_0f8560()
+void CQue::ClearStaged()
 {
     m5900.n = 0;
 }
 
-/* @implements 0x0f8568 us f_0f8568
+/* @implements 0x0f8568 us _ZN5Radio4CQue9DropBelowEa
    WHAT IT DOES: Drops every queued node whose run is not more important than pri. */
-int CQue::f_0f8568(signed char pri)
+int CQue::DropBelow(signed char pri)
 {
     if (m4 <= 0)
         return -1;
     for (int i = 0; i < m0; i++) {
         Node *p = &m12[i];
         if (p->prev && !(p->e[0].tab->pri < pri))
-            f_0f8318(p);
+            Unlink(p);
     }
     return 0;
 }

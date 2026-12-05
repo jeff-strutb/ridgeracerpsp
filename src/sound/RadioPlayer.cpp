@@ -147,38 +147,38 @@ public:
     int f_0f6f2c();
     void f_0f6f60();
     void f_0f6f7c();
-    void f_0f6fb8();
+    void ClearQueue();
     void f_0f6fd4();
     int f_0f6ff0();
     int f_0f7018();
     int f_0f703c();
     int f_0f7208(unsigned short voice, short cond, const Opt *opt, int b);
-    int f_0f72d8(unsigned short voice, const short *conds, unsigned short n);
+    int QueueConditions(unsigned short voice, const short *conds, unsigned short n);
     int f_0f7404(unsigned short id);
     int f_0f74c0(Ent *p);
     int f_0f75b0(unsigned short id);
     int f_0f75d8(int i);
     int f_0f75fc(int i);
     int f_0f7620();
-    int f_0f7684();
-    int f_0f76a4(unsigned short voice, short cond, const Opt *opt);
+    int IsSelectIdle();
+    int QueueCondition(unsigned short voice, short cond, const Opt *opt);
     int f_0f7724(int i);
     int f_0f7738(int i);
     short f_0f774c(int i);
     int f_0f7774(int i);
     int f_0f7788(int i);
-    int f_0f779c();
+    int QueuedCount();
     int f_0f77a8();
     int f_0f77c4();
     int f_0f77e0(unsigned short id);
-    int f_0f7800(unsigned short voice, short cond);
+    int GetCondition(unsigned short voice, short cond);
     int f_0f7834(int set);
     int f_0f7850();
     int f_0f7858();
     int f_0f7860(unsigned short voice, short cond, Opt *opt, int b);
-    int f_0f7a1c(int ch);
-    int f_0f7a34(int ch);
-    int f_0f7a5c(int ch);
+    int FindSelectOnStream(int ch);
+    int FindBusySelect(int ch);
+    int FindFreeSelect(int ch);
 
     int m0;        /* stopped */
     CQue *m4;
@@ -266,9 +266,9 @@ void CPlayer::f_0f6f7c()
     f_0f8b48(m8[0]);
 }
 
-/* @implements 0x0f6fb8 us f_0f6fb8
+/* @implements 0x0f6fb8 us _ZN5Radio7CPlayer10ClearQueueEv
    WHAT IT DOES: Clears the speech queue. */
-void CPlayer::f_0f6fb8()
+void CPlayer::ClearQueue()
 {
     f_0f7f50(m4);
 }
@@ -318,16 +318,16 @@ int CPlayer::f_0f703c()
             f_093f90("RadioManager: Invalid Stream Ch:%d Speaker:%d\n", ch, spk);
             f_0f7f00(m4);
         } else {
-            int sel = f_0f7a5c(ch);
+            int sel = FindFreeSelect(ch);
             if (flags[1] & 1) {
-                int k = f_0f7a1c(ch);
+                int k = FindSelectOnStream(ch);
                 if (k >= 0) {
                     if (f_0f8a98(m8[k]) == 1) {
                         sel = k;
                         f_0f8b48(m8[k]);
                     }
                 }
-                k = f_0f7a34(ch);
+                k = FindBusySelect(ch);
                 if (k >= 0)
                     f_0f8b78(m8[k]);
             }
@@ -369,11 +369,11 @@ int CPlayer::f_0f7208(unsigned short voice, short cond, const Opt *opt, int b)
     return r;
 }
 
-/* @implements 0x0f72d8 us f_0f72d8
+/* @implements 0x0f72d8 us _ZN5Radio7CPlayer15QueueConditionsEtPKst
    WHAT IT DOES: Queues a fixed list of a voice's conditions (ended early by a negative one):
    looks up each condition's script entry and play record, then the table of the first entry,
    and sets them into the queue. Returns -1 on any failure, else 0. */
-int CPlayer::f_0f72d8(unsigned short voice, const short *conds, unsigned short n)
+int CPlayer::QueueConditions(unsigned short voice, const short *conds, unsigned short n)
 {
     Rec recs[8];
     Ent *ents[8];
@@ -475,17 +475,17 @@ int CPlayer::f_0f7620()
     return 1;
 }
 
-/* @implements 0x0f7684 us f_0f7684
+/* @implements 0x0f7684 us _ZN5Radio7CPlayer12IsSelectIdleEv
    WHAT IT DOES: Tells whether the select channel is idle. */
-int CPlayer::f_0f7684()
+int CPlayer::IsSelectIdle()
 {
     return f_0f8ac8(m8[0]) != 0;
 }
 
-/* @implements 0x0f76a4 us f_0f76a4
+/* @implements 0x0f76a4 us _ZN5Radio7CPlayer14QueueConditionEtsPKNS_3OptE
    WHAT IT DOES: Queues a given script condition directly with the given speaker options (all
    -1 when none are given). */
-int CPlayer::f_0f76a4(unsigned short voice, short cond, const Opt *opt)
+int CPlayer::QueueCondition(unsigned short voice, short cond, const Opt *opt)
 {
     Opt o;
     if (opt) {
@@ -532,9 +532,9 @@ int CPlayer::f_0f7788(int i)
     return m8[i]->m52;
 }
 
-/* @implements 0x0f779c us f_0f779c
+/* @implements 0x0f779c us _ZN5Radio7CPlayer11QueuedCountEv
    WHAT IT DOES: The number of queued nodes. */
-int CPlayer::f_0f779c()
+int CPlayer::QueuedCount()
 {
     return m4->m4;
 }
@@ -560,9 +560,9 @@ int CPlayer::f_0f77e0(unsigned short id)
     return f_10b508(m12, id);
 }
 
-/* @implements 0x0f7800 us f_0f7800
+/* @implements 0x0f7800 us _ZN5Radio7CPlayer12GetConditionEts
    WHAT IT DOES: The condition number of a voice's script entry, or -1 if there is none. */
-int CPlayer::f_0f7800(unsigned short voice, short cond)
+int CPlayer::GetCondition(unsigned short voice, short cond)
 {
     Ent *e = (Ent *)f_10ae6c(m12, voice, cond);
     if (!e)
@@ -644,9 +644,9 @@ int CPlayer::f_0f7860(unsigned short voice, short cond, Opt *opt, int b)
     return -1;
 }
 
-/* @implements 0x0f7a1c us f_0f7a1c
+/* @implements 0x0f7a1c us _ZN5Radio7CPlayer18FindSelectOnStreamEi
    WHAT IT DOES: The select channel playing on stream channel ch: 0, or -1 if none. */
-int CPlayer::f_0f7a1c(int ch)
+int CPlayer::FindSelectOnStream(int ch)
 {
     for (int i = 0; i < 1; i++) {
         if (ch == m8[i]->m8)
@@ -655,9 +655,9 @@ int CPlayer::f_0f7a1c(int ch)
     return -1;
 }
 
-/* @implements 0x0f7a34 us f_0f7a34
+/* @implements 0x0f7a34 us _ZN5Radio7CPlayer14FindBusySelectEi
    WHAT IT DOES: The select channel that is busy: 0, or -1 if none. */
-int CPlayer::f_0f7a34(int ch)
+int CPlayer::FindBusySelect(int ch)
 {
     for (int i = 0; i < 1; i++) {
         if (f_0f89d0(m8[i]) == 1)
@@ -666,10 +666,10 @@ int CPlayer::f_0f7a34(int ch)
     return -1;
 }
 
-/* @implements 0x0f7a5c us f_0f7a5c
+/* @implements 0x0f7a5c us _ZN5Radio7CPlayer14FindFreeSelectEi
    WHAT IT DOES: A free select channel for stream channel ch: -1 if a channel already plays
    on ch or is busy, else the last idle channel (-1 if none). */
-int CPlayer::f_0f7a5c(int ch)
+int CPlayer::FindFreeSelect(int ch)
 {
     int r = -1;
     for (int i = 0; i < 1; i++) {
