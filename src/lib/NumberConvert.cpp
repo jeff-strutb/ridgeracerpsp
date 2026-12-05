@@ -21,7 +21,7 @@ void free(void *p);
 struct Reent {
     int err;
 };
-extern "C" Reent *__getreent(void);
+extern "C" int *__errno(void);
 
 enum { ERR_FAILBIT = 4, ERR_RANGE = 34 };
 
@@ -41,13 +41,13 @@ extern "C" void ConvertSigned32(const char *s, long *value, int *err, int unused
 
     if (*err & ERR_FAILBIT)
         return;
-    __getreent()->err = 0;
+    *__errno() = 0;
     r = strtol(s, &end, base);
     if (end == s || *end != 0) {
         *err |= ERR_FAILBIT;
         return;
     }
-    if (__getreent()->err == ERR_RANGE) {
+    if (*__errno() == ERR_RANGE) {
         *err |= ERR_FAILBIT;
         return;
     }
@@ -70,13 +70,13 @@ extern "C" void ConvertUnsigned32(const char *s, unsigned long *value, int *err,
 
     if (*err & ERR_FAILBIT)
         return;
-    __getreent()->err = 0;
+    *__errno() = 0;
     r = strtoul(s, &end, base);
     if (end == s || *end != 0) {
         *err |= ERR_FAILBIT;
         return;
     }
-    if (__getreent()->err == ERR_RANGE) {
+    if (*__errno() == ERR_RANGE) {
         *err |= ERR_FAILBIT;
         return;
     }
@@ -99,13 +99,13 @@ extern "C" void ConvertSigned64(const char *s, long long *value, int *err, int u
 
     if (*err & ERR_FAILBIT)
         return;
-    __getreent()->err = 0;
+    *__errno() = 0;
     r = strtoll(s, &end, base);
     if (end == s || *end != 0) {
         *err |= ERR_FAILBIT;
         return;
     }
-    if (__getreent()->err == ERR_RANGE) {
+    if (*__errno() == ERR_RANGE) {
         *err |= ERR_FAILBIT;
         return;
     }
@@ -128,13 +128,13 @@ extern "C" void ConvertUnsigned64(const char *s, unsigned long long *value, int 
 
     if (*err & ERR_FAILBIT)
         return;
-    __getreent()->err = 0;
+    *__errno() = 0;
     r = strtoull(s, &end, base);
     if (end == s || *end != 0) {
         *err |= ERR_FAILBIT;
         return;
     }
-    if (__getreent()->err == ERR_RANGE) {
+    if (*__errno() == ERR_RANGE) {
         *err |= ERR_FAILBIT;
         return;
     }
@@ -170,15 +170,15 @@ extern "C" void ConvertFloat(const char *s, float *value, int *err)
         return;
     char *saved = strdup(setlocale(0, 0));
     setlocale(0, "C");
-    __getreent()->err = 0;
+    *__errno() = 0;
     f = d = strtod(s, &end);
     if (d < 0)
         d = -d;
     if (d > FloatMax())
-        __getreent()->err = ERR_RANGE;
+        *__errno() = ERR_RANGE;
     if (end == s || *end != 0)
         *err |= ERR_FAILBIT;
-    else if (__getreent()->err == ERR_RANGE)
+    else if (*__errno() == ERR_RANGE)
         *err |= ERR_FAILBIT;
     else
         *value = f;
@@ -204,11 +204,11 @@ extern "C" void ConvertDouble(const char *s, double *value, int *err)
         return;
     char *saved = strdup(setlocale(0, 0));
     setlocale(0, "C");
-    __getreent()->err = 0;
+    *__errno() = 0;
     r = strtod(s, &end);
     if (end == s || *end != 0)
         *err |= ERR_FAILBIT;
-    else if (__getreent()->err == ERR_RANGE)
+    else if (*__errno() == ERR_RANGE)
         *err |= ERR_FAILBIT;
     else
         *value = r;
@@ -233,9 +233,9 @@ extern "C" void ConvertLongDouble(const char *s, double *value, int *err)
         return;
     char *saved = strdup(setlocale(0, 0));
     setlocale(0, "C");
-    __getreent()->err = 0;
+    *__errno() = 0;
     int n = sscanf(s, "%Lf", &d);
-    if (__getreent()->err == ERR_RANGE)
+    if (*__errno() == ERR_RANGE)
         n = 0;
     if (n == 0)
         *err |= ERR_FAILBIT;

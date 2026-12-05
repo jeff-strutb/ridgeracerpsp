@@ -327,12 +327,12 @@ char *__sccl(char *tab, char *fmt) {
     }
 }
 
-/* @implements 0x16da00 us _mbrtowc_r
+/* @implements 0x16da00 us _mbtowc_r
    WHAT IT DOES: mbrtowc for the single byte C locale: the byte becomes the wide char
    HOW: returns -2 for an empty non-NULL string, 0 for NULL, else stores the byte (when a destination is given) and returns whether it was non-zero
    WAITS: no
    entry/exit: see the C signature. */
-unsigned _mbrtowc_r(struct Reent_ *ptr, int *pwc, const u_char *s, unsigned n, void *ps) {
+unsigned _mbtowc_r(struct Reent_ *ptr, int *pwc, const u_char *s, unsigned n, void *ps) {
     int dummy;
     if (pwc == 0) pwc = &dummy;
     if (s != 0 && n == 0) return -2;

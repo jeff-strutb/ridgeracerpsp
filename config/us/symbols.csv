@@ -229,7 +229,6 @@ addr,name,evidence
 0x23c7b4,g_readCallbackArg,argument CreateReadCallback (0x027c24) stores with the callback and ReadDataFileAsync passes to sceIoSetAsyncCallback
 0x04dfa0,SwgHeapAlloc,"size-class pool allocator: class index from the byte count via 0x04d82c (SwgHeapSizeClass), per-class list head loaded from table 0x291690 (04dfdc lw a0 / 04dfe8 lw a1 0(a2)); every node factory here calls it with the byte count (li a0 12/16/36)"
 0x129590,strtol,"newlib strtol wrapper: calls _strtol_r (0x1293e0) with the reent block; its result is used as a long by the num_get helper 0x151af0"
-0x125b50,__getreent,"returns the reent block pointer (a global); callers store 0 to its first word (errno = 0) and compare it to 34 (ERANGE)"
 0x16bc5c,strtoul,"52 byte wrapper of the same shape as strtol 0x129590 calling _strtoul_r (0x16babc, no signed limit constants); used for unsigned long by the num_get helper 0x151ba8"
 0x16b7b4,strtoll,"52 byte wrapper calling 0x16b7e8, which loads the signed limits 0x7fffffff/0x80000000 as a 64 bit pair; the helper 0x151c60 stores both result words"
 0x16bc90,strtoull,"52 byte wrapper calling 0x16bcc4 (unsigned, no signed limit constants); the helper 0x151d30 stores both result words"
