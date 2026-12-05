@@ -1,0 +1,2 @@
+addr,name,evidence
+0x164e34,__fixdfsi,"libgcc fp-bit double to int (calls __unpack_d 0x1690dc, shifts the fraction by the exponent): the compiler's call for (int)x in k_sin 0x123c60 and k_cos 0x122c18 comes where retail calls 0x164e34"
