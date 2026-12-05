@@ -224,7 +224,7 @@ addr,name,evidence
 0x23c7d0,g_matrixBuffer,start of the buffer InitMatrixStacks (0x028bac) is given and cuts into the four stacks
 0x116b04,SetGeMatrix,graphics engine call SetViewMatrix forwards its type (projection 0, view 1) and matrix to (src/system/ViewFrustum.cpp 0x0ce068, a one call wrapper)
 0x117f20,SetGeViewport,graphics engine call SetViewport forwards its rectangle to (src/system/ViewFrustum.cpp 0x0ce084, a one call wrapper)
-0x126f1c,ErrorPrint,36 byte wrapper: moves its format argument to a1 and calls 0x126e9c with the word loaded from 0x1d7e08 in a0 (the library print used with the current output); called with an "ERROR : ..." text by every file I/O failure path (not the printf at 0x126e54)
+0x126f1c,ErrorPrint,"WRONG NAME, kept only until its callers are renamed: this is newlib puts (w10: 36-byte wrapper calling _puts_r 0x126e9c with _impure_ptr, EXACT as puts)"
 0x23c7b0,g_readCallback,callback id CreateReadCallback (0x027c24) stores from sceKernelCreateCallback and ReadDataFileAsync (0x027b30) attaches to the file
 0x23c7b4,g_readCallbackArg,argument CreateReadCallback (0x027c24) stores with the callback and ReadDataFileAsync passes to sceIoSetAsyncCallback
 0x04dfa0,SwgHeapAlloc,"size-class pool allocator: class index from the byte count via 0x04d82c (SwgHeapSizeClass), per-class list head loaded from table 0x291690 (04dfdc lw a0 / 04dfe8 lw a1 0(a2)); every node factory here calls it with the byte count (li a0 12/16/36)"
@@ -325,3 +325,20 @@ addr,name,evidence
 0x0996b0,StackHeapMark,"returns the position {side, top[side] at offset 16+4*side} of one end of the two ended heap (src/system/StackHeap.c f_0996b0); LoadJob stores it before allocating a package or file buffer"
 0x099684,StackHeapAlloc,"takes size bytes from the low end of the two ended heap, or the high end when fromTop is nonzero (src/system/StackHeap.c f_099684); LoadJob allocates package and file buffers with it"
 0x0996dc,StackHeapRelease,"sets the heap end recorded in the mark {side,pos} back to the marked position (src/system/StackHeap.c f_0996dc); LoadJob releases a package or file buffer with it"
+0x1d7e08,_impure_ptr,loaded as the first argument (the reent) by malloc 0x125e14 / free 0x125e38 / realloc 0x125c4c / puts 0x126f1c before calling their _r forms
+0x126090,_malloc_r,called by malloc 0x125e14 with (_impure_ptr, size) and by _realloc_r 0x125c78 when it must grow
+0x1b58e8,__mprec_tens,indexed by dig (stride 8, dig < 24) in the 160 byte routine at 0x12f264 (newlib mprec_log10); first entry 1.0
+0x125c78,_memalign_r,called by memalign 0x125c4c with (_impure_ptr, align, size); calls _malloc_r (0x126090), __malloc_lock/__malloc_unlock and _free_r; 412 bytes = libc.a(malignr.o) _memalign_r size
+0x12d8d4,__sfvwrite,called by _puts_r 0x126e9c with (stdout, &uio) where uio is {iov ptr, iovcnt 2, resid strlen+1}: newlib __sfvwrite(fp, uio); 1004 bytes (libc.a fvwrite.o: 992)
+0x129730,_vfprintf_r,called by vfprintf 0x1296b8 with (_impure_ptr, fp, fmt, ap); 6664 bytes (libc.a vfprintf.o _vfprintf_r 6624)
+0x12fdb8,_vfiprintf_r,called by vfiprintf 0x12fd40 with (_impure_ptr, fp, fmt, ap); 4008 bytes (libc.a vfiprintf.o _vfiprintf_r 3988)
+0x1b56b7,_ctype_,the character class table: indexed (c + 1) with bits 1 upper, 2 lower, 4 digit, 8 space in 0x1293e0 (newlib strtol); base used as _ctype_+1 = 0x1b56b8
+0x128318,_strtod_r,called by strtod 0x12937c and strtof 0x1293a8 with (_impure_ptr, s, ptr); 4196 bytes = libc.a strtod.o _strtod_r size
+0x169940,_sbrk,called by _sbrk_r 0x127a0c (newlib sbrkr.o shape) with the increment; result -1 on failure with errno set
+0x291b54,errno,cleared before the 0x169940 call and read after it by _sbrk_r 0x127a0c (newlib errno-copy shape: if result == -1 and errno != 0 then r->_errno = errno)
+0x125e60,malloc_extend_top,the only function calling _sbrk_r 0x127a0c apart from the allocator; 560 bytes (libc.a mallocr.o malloc_extend_top 564)
+0x127a0c,_sbrk_r,errno cleared, 0x169940 called with the increment, errno copied into r->_errno when the result is -1; called twice by malloc_extend_top 0x125e60
+0x12bdc8,_dtoa_r,called by cvt 0x12b138 with (reent, value, mode 2 or 3, ndigits, decpt, &sign, &rve): newlib _dtoa_r; 5016 bytes (libc.a dtoa.o _dtoa_r 5004)
+0x164a28,__eqdf2,gcc soft-float compare called for value == 0 in vfprintf cvt 0x12b138; result zero when equal
+0x164ab0,__nedf2,gcc soft-float compare called for value != 0 in vfprintf cvt 0x12b138; result non-zero when different
+0x1b51f0,_LIB_VERSION,compared with -1 (_IEEE_) and 2 (_POSIX_) by the libm wrappers acos 0x11c448 / asin 0x11c590 (newlib fdlibm_version)
