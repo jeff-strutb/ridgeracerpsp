@@ -4,24 +4,24 @@
 
 #include <stdio.h>
 
-int f_10bda4(void);
+extern "C" int GetRegion(void);
 
 /* The current text language. */
-int D_1d1730 = 1;
-extern char D_23bacc[];
+int g_language = 1;
+extern char g_languageNameBuffer[];
 
-/* @implements 0x01c1e4 us f_01c1e4
+/* @implements 0x01c1e4 us _Z14SelectLanguagei
    WHAT IT DOES: Picks the game's text language from the console's language setting. French,
    Spanish, German, Italian and Dutch (system languages 2 to 6) map straight across; Japanese,
    English and anything unknown use English, or language 6 when the region query says so. */
-void f_01c1e4(int language)
+void SelectLanguage(int language)
 {
     int l;
 
     switch (language) {
     default:
         l = 1;
-        if (f_10bda4() == 1)
+        if (GetRegion() == 1)
             l = 6;
         break;
     case 6:
@@ -40,24 +40,24 @@ void f_01c1e4(int language)
         l = 5;
         break;
     }
-    D_1d1730 = l;
+    g_language = l;
 }
 
-/* @implements 0x01c260 us f_01c260
+/* @implements 0x01c260 us _Z11GetLanguagev
    WHAT IT DOES: Returns the game's current text language. */
-int f_01c260(void)
+int GetLanguage(void)
 {
-    return D_1d1730;
+    return g_language;
 }
 
-/* @implements 0x01c26c us f_01c26c
+/* @implements 0x01c26c us _Z17AddLanguageSuffixPKc
    WHAT IT DOES: Builds the name of a language specific file: the given name followed by the
    current language's suffix, in a shared buffer it returns. */
-char *f_01c26c(const char *name)
+char *AddLanguageSuffix(const char *name)
 {
     /* Each language's file name suffix (6 is American English). */
     static const char *suffix[] = { "JP", "EN", "FR", "SP", "GE", "IT", "AM" };
-    char *buf = D_23bacc;
-    sprintf(buf, "%s%s", name, suffix[f_01c260()]);
+    char *buf = g_languageNameBuffer;
+    sprintf(buf, "%s%s", name, suffix[GetLanguage()]);
     return buf;
 }

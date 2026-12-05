@@ -58,7 +58,7 @@ unsigned int *ChunkLinkAddress(void *p);
 void SwapDisplayList(void);
 }
 
-unsigned int f_021d38(void);
+unsigned int GetDrawBufferOffset(void);
 
 /* The two display list buffers, the size of each, which one is being filled this frame, the
    end of the open call list chunk, and the low end of the data taken from the back. */
@@ -71,34 +71,34 @@ char *g_frameDataLow;
 /* The pixel format, which screen buffer is drawn this frame, the buffers' offsets in video
    memory (draw, display, depth) and their addresses, and whether depth is off for the
    current target. */
-int D_23c1c0;
-int D_23c1c4;
-unsigned int D_23c1c8[3];
-void *D_23c1d4[3];
-int D_23c1e0;
+int g_pixelFormat;
+int g_displayBufferIndex;
+unsigned int g_bufferOffsets[3];
+void *g_bufferAddresses[3];
+int g_depthOff;
 
 /* The dither matrix and the identity matrix. */
-int D_1d1980[16] = {
+int g_ditherMatrix[16] = {
     -4, 0, -3, 1,
     2, -2, 3, -1,
     -3, 1, -4, 0,
     3, -1, 2, -2,
 };
-float D_1d19c0[16] = {
+float g_identityMatrix[16] = {
     1.0f, 0.0f, 0.0f, 0.0f,
     0.0f, 1.0f, 0.0f, 0.0f,
     0.0f, 0.0f, 1.0f, 0.0f,
     0.0f, 0.0f, 0.0f, 1.0f,
 };
 
-/* @implements 0x0213a0 us f_0213a0
+/* @implements 0x0213a0 us _Z12InitGraphicsj
    WHAT IT DOES: brings up the graphics engine. Allocates the two display list buffers, each
    half of the given size (stopping the game with a message if memory runs out), places the
    draw, display and depth buffers in video memory for the 16 bit format, and sets the whole
    default render state: viewport, scissor, depth range and test, culling, shading, blending,
    texture filtering and wrapping, dithering and identity matrices. It then turns the display
    on, waits for the vertical blank and opens the first frame's list buffer. */
-void f_0213a0(unsigned int size)
+void InitGraphics(unsigned int size)
 {
     size = (size >> 1) & ~15;
     g_displayListSize = size;
@@ -110,17 +110,17 @@ void f_0213a0(unsigned int size)
     }
     f_115e98();
     f_115f8c(0, g_displayLists[0], g_displayListSize);
-    D_23c1c4 = 0;
+    g_displayBufferIndex = 0;
     f_117b98(1, 0, 512);
-    D_23c1c0 = 1;
-    D_23c1c8[0] = 0;
-    D_23c1d4[0] = sceGeEdramGetAddr();
+    g_pixelFormat = 1;
+    g_bufferOffsets[0] = 0;
+    g_bufferAddresses[0] = sceGeEdramGetAddr();
     f_117d74(480, 272, 0x44000, 512);
-    D_23c1c8[1] = 0x44000;
-    D_23c1d4[1] = (char *)sceGeEdramGetAddr() + 0x44000;
+    g_bufferOffsets[1] = 0x44000;
+    g_bufferAddresses[1] = (char *)sceGeEdramGetAddr() + 0x44000;
     f_117cf8(0x88000, 512);
-    D_23c1c8[2] = 0x88000;
-    D_23c1d4[2] = (char *)sceGeEdramGetAddr() + 0x88000;
+    g_bufferOffsets[2] = 0x88000;
+    g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x88000;
     f_1180c8(1808, 1912);
     SetGeViewport(2048, 2048, 480, 272);
     f_1178a8(0);
@@ -140,7 +140,7 @@ void f_0213a0(unsigned int size)
     f_11839c(0);
     f_1166d4(5);
     f_1183f0(1);
-    f_11610c(D_1d1980);
+    f_11610c(g_ditherMatrix);
     f_1166d4(6);
     f_116898(7);
     f_1166d4(8);
@@ -159,10 +159,10 @@ void f_0213a0(unsigned int size)
     f_116898(18);
     f_116898(19);
     f_116898(20);
-    SetGeMatrix(0, D_1d19c0);
-    SetGeMatrix(1, D_1d19c0);
-    SetGeMatrix(2, D_1d19c0);
-    SetGeMatrix(3, D_1d19c0);
+    SetGeMatrix(0, g_identityMatrix);
+    SetGeMatrix(1, g_identityMatrix);
+    SetGeMatrix(2, g_identityMatrix);
+    SetGeMatrix(3, g_identityMatrix);
     f_117e34(1);
     f_116258();
     f_1165dc(0, 0);
@@ -171,10 +171,10 @@ void f_0213a0(unsigned int size)
     SwapDisplayList();
 }
 
-/* @implements 0x0216d8 us f_0216d8
+/* @implements 0x0216d8 us _Z17NextCallListStartv
    WHAT IT DOES: returns where the next recorded call list starts: just past the open chunk's
    link word. */
-unsigned int *f_0216d8(void)
+unsigned int *NextCallListStart(void)
 {
     return g_openChunk + 1;
 }
@@ -191,19 +191,19 @@ static inline void Link(void *p)
     *prev = (unsigned int *)p;
 }
 
-/* @implements 0x0216e8 us f_0216e8
+/* @implements 0x0216e8 us _Z13CloseCallListPj
    WHAT IT DOES: closes a call list that was written by hand: puts a return command at the given
    end, links the open chunk to a new chunk aligned just after it, and makes that the open
    chunk. */
-void f_0216e8(unsigned int *p)
+void CloseCallList(unsigned int *p)
 {
     *p = 0x0b000000;
     Link(p + 1);
 }
 
-/* @implements 0x021720 us f_021720
+/* @implements 0x021720 us _Z13BeginCallListv
    WHAT IT DOES: starts recording a call list into the open chunk of this frame's buffer. */
-void f_021720(void)
+void BeginCallList(void)
 {
     f_115f8c(1, g_openChunk + 1, g_displayListSize);
 }
@@ -216,9 +216,9 @@ static inline void EndList(void)
     f_116258();
 }
 
-/* @implements 0x021750 us f_021750
+/* @implements 0x021750 us _Z11EndCallListv
    WHAT IT DOES: finishes the call list being recorded and chains it into this frame. */
-void f_021750(void)
+void EndCallList(void)
 {
     EndList();
 }
@@ -229,12 +229,12 @@ static inline unsigned int Align64(unsigned int w)
     return (w + 63) >> 6 << 6;
 }
 
-/* @implements 0x021798 us f_021798
+/* @implements 0x021798 us _Z14WriteSetTargetijijPv
    WHAT IT DOES: writes the graphics engine commands that point drawing at another target
    (pixel format, colour buffer and width, and the depth buffer, or depth writes and depth test
    off when there is none) and set the scissor to the target's size. Returns the end of the
    commands written. */
-unsigned int *f_021798(int psm, unsigned int width, int height, unsigned int fbp, void *zbp)
+unsigned int *WriteSetTarget(int psm, unsigned int width, int height, unsigned int fbp, void *zbp)
 {
     unsigned int *p = g_openChunk + 1;
     unsigned int bw = Align64(width);
@@ -245,34 +245,34 @@ unsigned int *f_021798(int psm, unsigned int width, int height, unsigned int fbp
     if (zbp == 0) {
         *p++ = 0xe7000001;
         *p++ = 0x23000000;
-        D_23c1e0 = 1;
+        g_depthOff = 1;
     } else {
         *p++ = 0x9e000000 | ((unsigned int)zbp & 0xffffff);
         *p++ = 0x9f000000 | (bw | (((unsigned int)zbp >> 24) << 16));
-        D_23c1e0 = 0;
+        g_depthOff = 0;
     }
     *p++ = 0xd4000000;
     *p++ = 0xd5000000 | (width - 1) | ((height - 1) << 10);
     return p;
 }
 
-/* @implements 0x021880 us f_021880
+/* @implements 0x021880 us _Z16WriteResetTargetPj
    WHAT IT DOES: writes the commands that point drawing back at the screen's back buffer
    (restoring the depth buffer, or depth writes and test if they were turned off), resets the
    scissor to the full screen, and closes the hand written call list there. */
-void f_021880(unsigned int *p)
+void WriteResetTarget(unsigned int *p)
 {
-    unsigned int fbp = f_021d38();
+    unsigned int fbp = GetDrawBufferOffset();
     unsigned int **prev;
 
-    *p++ = 0xd2000000 | D_23c1c0;
+    *p++ = 0xd2000000 | g_pixelFormat;
     *p++ = 0x9c000000 | (fbp & 0xffffff);
     *p++ = 0x9d000000 | ((fbp >> 24) << 16) | 512;
-    if (D_23c1e0) {
+    if (g_depthOff) {
         *p++ = 0xe7000000;
         *p++ = 0x23000001;
     } else {
-        unsigned int zbp = D_23c1c8[2];
+        unsigned int zbp = g_bufferOffsets[2];
 
         *p++ = 0x9e000000 | (zbp & 0xffffff);
         *p++ = 0x9f000000 | ((zbp >> 24) << 16) | 512;
@@ -287,11 +287,11 @@ void f_021880(unsigned int *p)
     *prev = p;
 }
 
-/* @implements 0x02199c us f_02199c
+/* @implements 0x02199c us _Z19BeginTargetCallListijijj
    WHAT IT DOES: starts recording a call list that draws into another target: sets the pixel
    format and colour buffer, the depth buffer (or turns depth writes and test off when there is
    none), and a scissor of the target's size. */
-void f_02199c(int psm, unsigned int width, int height, unsigned int fbp, unsigned int zbp)
+void BeginTargetCallList(int psm, unsigned int width, int height, unsigned int fbp, unsigned int zbp)
 {
     unsigned int bw;
 
@@ -300,76 +300,76 @@ void f_02199c(int psm, unsigned int width, int height, unsigned int fbp, unsigne
     f_117c90(psm, fbp, bw);
     if (zbp) {
         f_117cf8(zbp, bw);
-        D_23c1e0 = 0;
+        g_depthOff = 0;
     } else {
         f_118ca0(1);
         f_116898(1);
-        D_23c1e0 = 1;
+        g_depthOff = 1;
     }
     f_118d04(0, 0, width, height);
 }
 
-/* @implements 0x021a80 us f_021a80
-   WHAT IT DOES: ends a call list started by f_02199c: points drawing back at the screen's back
+/* @implements 0x021a80 us _Z17EndTargetCallListv
+   WHAT IT DOES: ends a call list started by BeginTargetCallList: points drawing back at the screen's back
    buffer, restores the depth buffer (or depth writes and test), resets the full screen
    scissor, and chains the list into this frame. */
-void f_021a80(void)
+void EndTargetCallList(void)
 {
-    f_117c90(D_23c1c0, f_021d38(), 512);
-    if (D_23c1e0) {
+    f_117c90(g_pixelFormat, GetDrawBufferOffset(), 512);
+    if (g_depthOff) {
         f_118ca0(0);
         f_1166d4(1);
     } else {
-        f_117cf8(D_23c1c8[2], 512);
+        f_117cf8(g_bufferOffsets[2], 512);
     }
     f_118d04(0, 0, 480, 272);
     f_118928();
     EndList();
 }
 
-/* @implements 0x021b38 us f_021b38
+/* @implements 0x021b38 us _Z14AllocFrameDataj
    WHAT IT DOES: takes a block of the given size (rounded up to 64 bytes) from the back of this
    frame's list buffer, for vertex data that lives until the frame is drawn. */
-char *f_021b38(unsigned int size)
+char *AllocFrameData(unsigned int size)
 {
     g_frameDataLow -= (size + 63) >> 6 << 6;
     return g_frameDataLow;
 }
 
-/* @implements 0x021b58 us f_021b58
+/* @implements 0x021b58 us _Z17GetListBufferUsedv
    WHAT IT DOES: returns how much of this frame's list buffer is in use. */
-int f_021b58(void)
+int GetListBufferUsed(void)
 {
     return g_displayListSize + ((char *)g_openChunk - g_frameDataLow) + 4;
 }
 
-/* @implements 0x021b80 us f_021b80
+/* @implements 0x021b80 us _Z17GetListBufferFreev
    WHAT IT DOES: returns how much of this frame's list buffer is still free. */
-int f_021b80(void)
+int GetListBufferFree(void)
 {
     return g_frameDataLow - (char *)g_openChunk - 4;
 }
 
-/* @implements 0x021b9c us f_021b9c
+/* @implements 0x021b9c us _Z12WaitGraphicsv
    WHAT IT DOES: waits until the graphics engine has finished drawing. */
-void f_021b9c(void)
+void WaitGraphics(void)
 {
     f_1165dc(0, 0);
 }
 
-/* @implements 0x021bbc us f_021bbc
+/* @implements 0x021bbc us _Z9FlipFramev
    WHAT IT DOES: the frame flip. Writes the data cache back, waits for the previous frame's
    drawing and for the vertical blank, swaps the screen buffers, then ends this frame's chain
    of call lists and draws it from one direct list, and opens the other list buffer for the
    next frame. */
-void f_021bbc(void)
+void FlipFrame(void)
 {
     unsigned int *p;
 
     sceKernelDcacheWritebackAll();
     f_1165dc(0, 0);
     sceDisplayWaitVblankStart();
-    D_23c1c4 = (unsigned int)f_117e9c() != D_23c1c8[0];
+    g_displayBufferIndex = (unsigned int)f_117e9c() != g_bufferOffsets[0];
     *g_openChunk = 0;
     p = (unsigned int *)g_displayLists[g_displayListIndex];
     p = ChunkLinkAddress(p);
@@ -382,107 +382,107 @@ void f_021bbc(void)
     SwapDisplayList();
 }
 
-/* @implements 0x021c9c us f_021c9c
+/* @implements 0x021c9c us _Z10WaitVblankv
    WHAT IT DOES: waits for the vertical blank. */
-void f_021c9c(void)
+void WaitVblank(void)
 {
     sceDisplayWaitVblankStart();
 }
 
-/* @implements 0x021cb8 us f_021cb8
+/* @implements 0x021cb8 us _Z12ShutGraphicsv
    WHAT IT DOES: shuts the graphics engine down: waits for drawing to finish, frees both list
    buffers and stops the engine. */
-void f_021cb8(void)
+void ShutGraphics(void)
 {
-    f_021b9c();
+    WaitGraphics();
     free(g_displayLists[0]);
     free(g_displayLists[1]);
     f_115f60();
 }
 
-/* @implements 0x021cf8 us f_021cf8
+/* @implements 0x021cf8 us _Z22GetDisplayBufferOffsetv
    WHAT IT DOES: returns the video memory offset of the buffer shown this frame. */
-unsigned int f_021cf8(void)
+unsigned int GetDisplayBufferOffset(void)
 {
-    return D_23c1c8[D_23c1c4];
+    return g_bufferOffsets[g_displayBufferIndex];
 }
 
-/* @implements 0x021d18 us f_021d18
+/* @implements 0x021d18 us _Z23GetDisplayBufferAddressv
    WHAT IT DOES: returns the address of the buffer shown this frame. */
-void *f_021d18(void)
+void *GetDisplayBufferAddress(void)
 {
-    return D_23c1d4[D_23c1c4];
+    return g_bufferAddresses[g_displayBufferIndex];
 }
 
-/* @implements 0x021d38 us f_021d38
+/* @implements 0x021d38 us _Z19GetDrawBufferOffsetv
    WHAT IT DOES: returns the video memory offset of the buffer being drawn this frame. */
-unsigned int f_021d38(void)
+unsigned int GetDrawBufferOffset(void)
 {
-    return D_23c1c8[D_23c1c4 ^ 1];
+    return g_bufferOffsets[g_displayBufferIndex ^ 1];
 }
 
-/* @implements 0x021d5c us f_021d5c
+/* @implements 0x021d5c us _Z20GetDrawBufferAddressv
    WHAT IT DOES: returns the address of the buffer being drawn this frame. */
-void *f_021d5c(void)
+void *GetDrawBufferAddress(void)
 {
-    return D_23c1d4[D_23c1c4 ^ 1];
+    return g_bufferAddresses[g_displayBufferIndex ^ 1];
 }
 
-/* @implements 0x021d80 us f_021d80
-   WHAT IT DOES: the same as f_021d38, under another name. */
-unsigned int f_021d80(void)
+/* @implements 0x021d80 us _Z19GetBackBufferOffsetv
+   WHAT IT DOES: the same as GetDrawBufferOffset, under another name. */
+unsigned int GetBackBufferOffset(void)
 {
-    return D_23c1c8[D_23c1c4 ^ 1];
+    return g_bufferOffsets[g_displayBufferIndex ^ 1];
 }
 
-/* @implements 0x021da4 us f_021da4
-   WHAT IT DOES: the same as f_021d5c, under another name. */
-void *f_021da4(void)
+/* @implements 0x021da4 us _Z20GetBackBufferAddressv
+   WHAT IT DOES: the same as GetDrawBufferAddress, under another name. */
+void *GetBackBufferAddress(void)
 {
-    return D_23c1d4[D_23c1c4 ^ 1];
+    return g_bufferAddresses[g_displayBufferIndex ^ 1];
 }
 
-/* @implements 0x021dc8 us f_021dc8
-   WHAT IT DOES: the same as f_021cf8, under another name. */
-unsigned int f_021dc8(void)
+/* @implements 0x021dc8 us _Z20GetFrontBufferOffsetv
+   WHAT IT DOES: the same as GetDisplayBufferOffset, under another name. */
+unsigned int GetFrontBufferOffset(void)
 {
-    return D_23c1c8[D_23c1c4];
+    return g_bufferOffsets[g_displayBufferIndex];
 }
 
-/* @implements 0x021de8 us f_021de8
-   WHAT IT DOES: the same as f_021d18, under another name. */
-void *f_021de8(void)
+/* @implements 0x021de8 us _Z21GetFrontBufferAddressv
+   WHAT IT DOES: the same as GetDisplayBufferAddress, under another name. */
+void *GetFrontBufferAddress(void)
 {
-    return D_23c1d4[D_23c1c4];
+    return g_bufferAddresses[g_displayBufferIndex];
 }
 
-/* @implements 0x021e08 us f_021e08
+/* @implements 0x021e08 us _Z20GetDepthBufferOffsetv
    WHAT IT DOES: returns the video memory offset of the depth buffer. */
-unsigned int f_021e08(void)
+unsigned int GetDepthBufferOffset(void)
 {
-    return D_23c1c8[2];
+    return g_bufferOffsets[2];
 }
 
-/* @implements 0x021e14 us f_021e14
+/* @implements 0x021e14 us _Z21GetDepthBufferAddressv
    WHAT IT DOES: returns the address of the depth buffer. */
-void *f_021e14(void)
+void *GetDepthBufferAddress(void)
 {
-    return D_23c1d4[2];
+    return g_bufferAddresses[2];
 }
 
-/* @implements 0x021e20 us f_021e20
+/* @implements 0x021e20 us _Z17SwitchPixelFormatij
    WHAT IT DOES: switches the screen to another pixel format. Flips twice so nothing is being
    drawn, fills all of video memory with the given value, then, through a temporary direct
    list, lays the draw, display and depth buffers out again (twice as far apart for the 32 bit
    format) and flips once more. */
-void f_021e20(int psm, unsigned int fill)
+void SwitchPixelFormat(int psm, unsigned int fill)
 {
     unsigned int *v;
     void *list;
     int i;
 
-    f_021bbc();
-    f_021bbc();
+    FlipFrame();
+    FlipFrame();
     v = (unsigned int *)sceGeEdramGetAddr();
     for (i = 0; i < 0x44000; i++)
         *v++ = fill;
@@ -490,28 +490,28 @@ void f_021e20(int psm, unsigned int fill)
     f_115f8c(0, list, 1024);
     if (psm == 3) {
         f_117b98(3, 0, 512);
-        D_23c1c8[0] = 0;
-        D_23c1d4[0] = sceGeEdramGetAddr();
+        g_bufferOffsets[0] = 0;
+        g_bufferAddresses[0] = sceGeEdramGetAddr();
         f_117d74(480, 272, 0x88000, 512);
-        D_23c1c8[1] = 0x88000;
-        D_23c1d4[1] = (char *)sceGeEdramGetAddr() + 0x88000;
+        g_bufferOffsets[1] = 0x88000;
+        g_bufferAddresses[1] = (char *)sceGeEdramGetAddr() + 0x88000;
         f_117cf8(0x110000, 512);
-        D_23c1c8[2] = 0x110000;
-        D_23c1d4[2] = (char *)sceGeEdramGetAddr() + 0x110000;
+        g_bufferOffsets[2] = 0x110000;
+        g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x110000;
     } else {
         f_117b98(psm, 0, 512);
-        D_23c1c8[0] = 0;
-        D_23c1d4[0] = sceGeEdramGetAddr();
+        g_bufferOffsets[0] = 0;
+        g_bufferAddresses[0] = sceGeEdramGetAddr();
         f_117d74(480, 272, 0x44000, 512);
-        D_23c1c8[1] = 0x44000;
-        D_23c1d4[1] = (char *)sceGeEdramGetAddr() + 0x44000;
+        g_bufferOffsets[1] = 0x44000;
+        g_bufferAddresses[1] = (char *)sceGeEdramGetAddr() + 0x44000;
         f_117cf8(0x88000, 512);
-        D_23c1c8[2] = 0x88000;
-        D_23c1d4[2] = (char *)sceGeEdramGetAddr() + 0x88000;
+        g_bufferOffsets[2] = 0x88000;
+        g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x88000;
     }
-    D_23c1c0 = psm;
+    g_pixelFormat = psm;
     f_116258();
     f_1165dc(0, 0);
-    f_021bbc();
+    FlipFrame();
     free(list);
 }

@@ -31,11 +31,11 @@ int sceUtilityMsgDialogShutdownStart(void);
 }
 
 /* The game's dialog messages, seven languages per message. */
-extern const char *D_1d49f4[][7];
+extern const char *g_dialogMessages[][7];
 
-/* @implements 0x099718 us f_099718
+/* @implements 0x099718 us _Z15OpenErrorDialogP25SceUtilityMsgDialogParamsi
    WHAT IT DOES: Opens the message dialog for a system error code. */
-void f_099718(SceUtilityMsgDialogParams *p, int error)
+void OpenErrorDialog(SceUtilityMsgDialogParams *p, int error)
 {
     memset(p, 0, sizeof *p);
     p->size = sizeof *p;
@@ -53,10 +53,10 @@ void f_099718(SceUtilityMsgDialogParams *p, int error)
     sceUtilityMsgDialogInitStart(p);
 }
 
-/* @implements 0x0997ac us f_0997ac
+/* @implements 0x0997ac us _Z17OpenMessageDialogP25SceUtilityMsgDialogParamsi
    WHAT IT DOES: Opens the message dialog with one of the game's messages in the current
    language. */
-void f_0997ac(SceUtilityMsgDialogParams *p, int msg)
+void OpenMessageDialog(SceUtilityMsgDialogParams *p, int msg)
 {
     memset(p, 0, sizeof *p);
     p->size = sizeof *p;
@@ -70,14 +70,14 @@ void f_0997ac(SceUtilityMsgDialogParams *p, int msg)
     p->fontThread = 18;
     p->soundThread = 16;
     p->mode = 1;
-    memcpy(p->message, D_1d49f4[msg][GetLanguage()], sizeof p->message);
+    memcpy(p->message, g_dialogMessages[msg][GetLanguage()], sizeof p->message);
     sceUtilityMsgDialogInitStart(p);
 }
 
-/* @implements 0x0998d0 us f_0998d0
+/* @implements 0x0998d0 us _Z10StepDialogP25SceUtilityMsgDialogParams
    WHAT IT DOES: Steps the open dialog: updates it while visible, starts its shutdown when
    the player has answered; returns 1 once it has closed, else the step's result. */
-int f_0998d0(SceUtilityMsgDialogParams *p)
+int StepDialog(SceUtilityMsgDialogParams *p)
 {
     int r = 0;
     WaitGraphics();
