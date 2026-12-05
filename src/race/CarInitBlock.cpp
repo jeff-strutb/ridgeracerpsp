@@ -267,14 +267,16 @@ extern "C" float f_0bd210(float x, Unit *u) {
     return t * u->w[0].f;
 }
 
-/* @draft 0x0bd234 us f_0bd234
+/* @implements 0x0bd234 us f_0bd234
    WHAT IT DOES: clamps the input to the limit record's first value, sets the unit's first and
    second outputs from it, blends the unit's angle with the second argument, and derives the
    unit's remaining outputs from the limit record's third value.
-   Remaining difference (14 words, tail only): the w1 block as `if (x < l->w[1].f)` with the
-   limit re-read (retail reloads it after the w0 store) and the zero store in the else fixed
-   the layout. Left: retail keeps -r in f3 and r/60 in f2 (ours f2/f1), divisors reload into
-   f1, and the w6 store comes after the w8 store and the second divisor load. */
+   HOW: the w1 block tests the input against a fresh read of the limit (retail reloads it
+   after the w0 store). The w6 store of r follows the second division in source: with r still
+   live there, the second divisor load cannot take f0, which gives retail's f1/f2/f3 for the
+   divisors, r/60 and -r (local-alloc's call-widened lives).
+   WAITS: no
+   entry: s, x, y; exit: none */
 extern "C" void f_0bd234(Unit *s, float x, float y) {
     Lim *l = (Lim *)s->w[13].p;
     float lim = l->w[1].f;
@@ -301,8 +303,8 @@ extern "C" void f_0bd234(Unit *s, float x, float y) {
     float b = nr * 0.01666666753590107f;
     a = a / l->w[3].f;
     s->w[8].f = a;
-    s->w[6].f = r;
     b = b / l->w[3].f;
+    s->w[6].f = r;
     s->w[9].f = b;
 }
 
