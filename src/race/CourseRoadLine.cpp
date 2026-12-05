@@ -154,7 +154,9 @@ struct Phys {
     float m964;
     char p968[4];
     int m972;
-    char p976[44];
+    char p976[16];
+    float m992;
+    char p996[24];
     int m1020;
     char p1024[36];
     float m1060;
@@ -1160,128 +1162,143 @@ extern "C" void f_0fc4a8(char *o)
 }
 
 /* @draft 0x0fc6e8 us f_0fc6e8
-   WHAT IT DOES: Walks the road line ahead of the car over a distance taken from the car's
-   value at +88 (clamped to 10..100). It sums the heading changes between successive road
-   points, splitting them into a negative and a positive sum, and records the total of their
-   absolute values and the change with the largest absolute value. The first heading comes
-   from the angle helper. When the car's int at +0 is zero the walk reads each road record's
-   short at +4 for its heading; otherwise it takes the heading from the road line's heading
-   query. Writes the sums and the mean-scaled total to the car block. Not yet byte-exact. */
+   WHAT IT DOES: Measures the road's bend ahead of the car. The look-ahead distance is the
+   speed clamped to 10..100 (stored at +88 of the road line block). Starting from the heading
+   difference between the steering target (+112) and physics +992, it walks the road from the
+   index a distance / 2.5 ahead, one record per 1.024: the heading of each road point (the
+   record's short +4 as a turn when the block's +0 is zero, else the course areas' heading
+   query) less the previous one, wrapped into -pi..pi, is summed into a negative or a positive
+   sum, its size into a total, and the change of largest size kept. Stores the change (+104),
+   the total (+100), the two sums (+92, +96) and the total over 60 (+116).
+   Remaining difference (21 of 328 words, register choice only): (1) global-alloc order of
+   `peak` (pri 166) and the two loop-hoisted zeros (164, 138): here peak is allocated first
+   and takes f27, retail's zeros have f27 and peak f28; (2) the heading formula's middle
+   product is in f0 here, f13 (the heading's own register) in retail; (3) the final loads of
+   the two sums and the stores to +92/+96 issue in another order. Settled from the bytes: the
+   loops are `while (0.0f < rest)` over a copy of the distance (the rotated entry test is
+   predicted to enter, so reorg fills its slot from the fall-through, and CSE reads the
+   distance there); the heading is recomputed for t at the end of each iteration; the sums are
+   a two-float stack array; the loop's wrapped difference is the same variable as the first
+   difference (a saved FPR); t = w precedes the index call; i is loaded from +428 first. */
 extern "C" void f_0fc6e8(MapOwner *o)
 {
-    char *s8 = (char *)o + 5792;
-    CarBlock *car = (CarBlock *)((char *)o + 7092);
+    Phys *ph = &o->phys;
+    CarBlock *c = &o->phys.car;
     char *base = g_mapManager;
     char *areas = base + 12240;
-    volatile float acc0 = 0.0f;
-    volatile float acc4 = 0.0f;
-    float sum = 0.0f;
-    float peak = 0.0f;
-    float m, t, ang, f20, w;
+    float acc[2];
+    float sum, peak, dist, rest, ang, t, w, d, ab;
     int i;
 
-    car->m88 = *(float *)(s8 + 1096);
-    if (100.0f < car->m88)
-        car->m88 = 100.0f;
-    m = car->m88;
-    if (m < 10.0f) {
-        car->m88 = 10.0f;
-        m = 10.0f;
+    c->m88 = ph->speed;
+    if (100.0f < c->m88)
+        c->m88 = 100.0f;
+    dist = c->m88;
+    if (dist < 10.0f) {
+        c->m88 = 10.0f;
+        dist = 10.0f;
     }
+    sum = 0.0f;
+    acc[1] = sum;
+    peak = sum;
+    rest = dist;
+    acc[0] = sum;
 
-    ang = AngleDifference(car->m112, *(float *)(s8 + 992));
-    t = ang + *(float *)(s8 + 992);
-    if (3.14159265f < t)
-        t -= 6.28318548f;
-    else if (t < -3.14159265f)
-        t += 6.28318548f;
-
-    i = _ZN11CourseAreas9WrapIndexEi(areas, *(int *)(s8 + 428) + (int)(car->m88 / 2.5f));
+    ang = AngleDifference(c->m112, ph->m992);
+    t = ang + ph->m992;
+    if (3.1415927f < t)
+        t -= 6.2831855f;
+    else if (t < -3.1415927f)
+        t += 6.2831855f;
+    i = ph->m428;
+    i += (int)(c->m88 / 2.5f);
+    i = _ZN11CourseAreas9WrapIndexEi(areas, i);
     if (ang < 0.0f)
-        acc0 += ang;
+        acc[0] += ang;
     else
-        acc4 += ang;
-    {
-        float ab = ang;
-        if (ang < 0.0f)
-            ab = -ang;
-        sum += ab;
-    }
+        acc[1] += ang;
+    ab = ang;
+    if (ang < 0.0f)
+        ab = -ang;
+    sum += ab;
 
-    if (car->m0 == 0) {
-        if (0.0f < m) {
-            do {
-                const RoadRec *r = (const RoadRec *)(o->recs + i * 8);
-                w = (float)(-(int)r->s4) * 3.14159265f * (1.0f / 32768.0f) + 1.57079637f;
-                if (3.14159265f < w)
-                    w -= 6.28318548f;
-                else if (w < -3.14159265f)
-                    w += 6.28318548f;
-                ang = AngleDifference(t, w);
-                f20 = ang;
-                if (3.14159265f < ang)
-                    f20 = ang - 6.28318548f;
-                else if (ang < -3.14159265f)
-                    f20 = ang + 6.28318548f;
-                if (f20 < 0.0f)
-                    acc0 += f20;
-                else
-                    acc4 += f20;
-                {
-                    float ab = f20;
-                    if (f20 < 0.0f)
-                        ab = -f20;
-                    sum += ab;
-                }
-                if (peak < (f20 < 0.0f ? -f20 : f20))
-                    peak = f20;
-                m -= 1.024f;
-                i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
-                t = w;
-            } while (0.0f < m);
+    if (c->m0 == 0) {
+        while (0.0f < rest) {
+            w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f)
+                + 1.5707964f;
+            if (3.1415927f < w)
+                w -= 6.2831855f;
+            else if (w < -3.1415927f)
+                w += 6.2831855f;
+            d = AngleDifference(t, w);
+            ang = d;
+            if (3.1415927f < d)
+                ang = d - 6.2831855f;
+            else if (d < -3.1415927f)
+                ang = d + 6.2831855f;
+            if (ang < 0.0f)
+                acc[0] += ang;
+            else
+                acc[1] += ang;
+            ab = ang;
+            if (ang < 0.0f)
+                ab = -ang;
+            sum += ab;
+            ab = ang;
+            if (ang < 0.0f)
+                ab = -ang;
+            if (peak < ab)
+                peak = ang;
+            w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f)
+                + 1.5707964f;
+            if (3.1415927f < w)
+                w -= 6.2831855f;
+            else if (w < -3.1415927f)
+                w += 6.2831855f;
+            rest -= 1.024f;
+            t = w;
+            i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
         }
     } else {
-        if (0.0f < m) {
-            do {
-                float a = CourseAreas8f_0e2260(areas, i) + 1.57079637f;
-                if (3.14159265f < a)
-                    a -= 6.28318548f;
-                else if (a < -3.14159265f)
-                    a += 6.28318548f;
-                f20 = t - a;
-                if (3.14159265f < f20)
-                    f20 -= 6.28318548f;
-                else if (f20 < -3.14159265f)
-                    f20 += 6.28318548f;
-                if (f20 < 0.0f)
-                    acc0 += f20;
-                else
-                    acc4 += f20;
-                {
-                    float ab = f20;
-                    if (f20 < 0.0f)
-                        ab = -f20;
-                    sum += ab;
-                }
-                if (peak < (f20 < 0.0f ? -f20 : f20))
-                    peak = f20;
-                a = CourseAreas8f_0e2260(areas, i) + 1.57079637f;
-                if (3.14159265f < a)
-                    a -= 6.28318548f;
-                else if (a < -3.14159265f)
-                    a += 6.28318548f;
-                m -= 1.024f;
-                i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
-                t = a;
-            } while (0.0f < m);
+        while (0.0f < rest) {
+            w = CourseAreas8f_0e2260(areas, i) + 1.5707964f;
+            if (3.1415927f < w)
+                w -= 6.2831855f;
+            else if (w < -3.1415927f)
+                w += 6.2831855f;
+            ang = t - w;
+            if (3.1415927f < ang)
+                ang -= 6.2831855f;
+            else if (ang < -3.1415927f)
+                ang += 6.2831855f;
+            if (ang < 0.0f)
+                acc[0] += ang;
+            else
+                acc[1] += ang;
+            ab = ang;
+            if (ang < 0.0f)
+                ab = -ang;
+            sum += ab;
+            ab = ang;
+            if (ang < 0.0f)
+                ab = -ang;
+            if (peak < ab)
+                peak = ang;
+            w = CourseAreas8f_0e2260(areas, i) + 1.5707964f;
+            if (3.1415927f < w)
+                w -= 6.2831855f;
+            else if (w < -3.1415927f)
+                w += 6.2831855f;
+            rest -= 1.024f;
+            t = w;
+            i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
         }
     }
-
-    car->m104 = peak;
-    car->m100 = sum;
-    car->m92 = acc0;
-    car->m116 = sum * 0.0166666668f;
-    car->m96 = acc4;
+    c->m104 = peak;
+    c->m100 = sum;
+    c->m92 = acc[0];
+    c->m116 = sum * (1.0f / 60.0f);
+    c->m96 = acc[1];
 }
 
 /* @draft 0x0fcc08 us f_0fcc08
