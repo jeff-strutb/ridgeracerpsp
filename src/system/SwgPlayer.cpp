@@ -5627,6 +5627,7 @@ void f_15cef8(void *, int, int);
 void f_15ced4(void *, int, int);
 void f_07d880a(void *) asm("f_07d880");
 void f_15c870d(void *, int, int, float, float) asm("f_15c870");
+void f_15ca34f(void *, int, float, int) asm("f_15ca34");
 void f_15d0ac(void *, int, int, int);
 void f_15d124(void *, int, int, int);
 void f_118e30(int, int, int, int, int);
@@ -5720,6 +5721,16 @@ void f_045378(void) {
         D_241004 = 0;
         D_241000 = 0;
     }
+}
+
+/* @implements 0x04b464 us f_04b464
+   WHAT IT DOES: resolves the clip id for a1 and calls f_15ca34 with the float x and a zero flag.
+   HOW: the player's movie object is read once into a saved register; x stays in a saved float register across the id lookup.
+   WAITS: no
+   entry: a0 = player, a1 = clip name, f12 = x; exit: none */
+void f_04b464(char *s, int a1, float x) {
+    void *o = *(void **)s;
+    f_15ca34f(o, f_15c07c(o, 3, a1), x, 0);
 }
 
 /* @implements 0x04b368 us f_04b368
@@ -15819,6 +15830,125 @@ void f_05fce4(char *self, Pm *pmp) {
     (((Pa *)r.p)->**pq)(h1.p);
     o[0] = *(int *)(t + 4);
     f_05e394(&b, t, o, &r);
+}
+
+}
+}
+
+/* ---- w60: functions written after the first pass ---- */
+namespace swgW60 {
+extern "C" {
+extern char D_1a3fb0[];
+void f_0604dc(void *);
+void f_04e8d8(void *);
+
+/* @implements 0x063068 us f_063068
+   WHAT IT DOES: stores the vtable address D_1a3fb0 into the object, destroys the sub-object at +32 with f_0604dc, then runs the base destructor f_04e8d8 on the object.
+   HOW: derived destructor that sets the vtable, a member whose destructor calls f_0604dc and a base whose destructor calls f_04e8d8 (the base gives the landing pad around the member destructor); same pattern as f_061b28.
+   WAITS: no
+   entry: a0 = object; exit: none */
+struct Base063068 {
+    void *vt; int pad[7];
+    ~Base063068() { f_04e8d8(this); }
+};
+struct Mem063068 {
+    int p;
+    ~Mem063068() { f_0604dc(this); }
+};
+struct Der063068 : Base063068 {
+    Mem063068 m;
+    ~Der063068() { vt = D_1a3fb0; }
+};
+void f_063068(char *s) {
+    ((Der063068 *)s)->~Der063068();
+}
+
+extern const char *f_15c098(void *, int, int);
+void f_05a3e8(void *, const char *, void *);
+void f_05e4a8(void *, void *) throw();
+struct EmptyAlloc064454 { ~EmptyAlloc064454() {} };
+struct Str064454 {
+    char *p;
+    Str064454(const char *s, EmptyAlloc064454 &a) { f_05a3e8(this, s, &a); }
+    Str064454(const Str064454 &o) { f_05e4a8(this, (void *)&o); }
+};
+struct Owner064454 { int m0, m4; };
+struct Item064454 {
+    int m0, m4;
+    unsigned char flag;
+    Owner064454 *owner;
+    int idx;
+    int m20;
+    Str064454 *shared;
+    Str064454 inl;
+};
+/* @implements 0x064454 us f_064454
+   WHAT IT DOES: returns by value the name of an item: the embedded string at +28 when the item is flagged, the shared string at +24 when it has no table index, otherwise the string looked up in the owner's table at the index.
+   HOW: three separate returns (cross-jumping merges the two copy constructions only after register allocation, which is what puts a1 = item + 28 in the jump's delay slot); the flag is an unsigned char (lbu); the lookup builds a string from the table's C string with an empty-destructor allocator at sp+0.
+   WAITS: no
+   entry: a0 = result string, a1 = item; exit: v0 = a0 */
+Str064454 f_064454(Item064454 *o) {
+    if (o->flag) {
+        return Str064454(o->inl);
+    }
+    int idx = o->idx;
+    if (idx == -1) {
+        return Str064454(*o->shared);
+    }
+    EmptyAlloc064454 a;
+    return Str064454(f_15c098((void *)o->owner->m4, 7, idx), a);
+}
+
+extern char D_1a4d14[];
+int f_15e078(void *, char *);
+void f_05db84(void *);
+struct Str06b624 {
+    char *p;
+    ~Str06b624() { f_05db84(this); }
+};
+struct Val06b624 {
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual int kind();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual Str06b624 text();
+    virtual void v22();
+    virtual int count();
+};
+/* @implements 0x06b624 us f_06b624
+   WHAT IT DOES: for a value whose kind (slot 6) is 7 (string) and a non-null out, takes the value's text (slot 21, a string returned by value), writes the byte D_1a4d14 at the end of its data and hands the data to f_15e078 with out, returning that result; for any other kind returns the value's count (slot 23) minus one; -1 when out is null.
+   HOW: the string temporary has a destructor (f_05db84), which gives the landing pad; every virtual call re-reads the value through the pointer.
+   WAITS: no
+   entry: a1 = out, a2 = pointer to the value; exit: v0 = result */
+int f_06b624(void *self, void *out, Val06b624 **pp) {
+    int r = -1;
+    if ((*pp)->kind() == 7) {
+        if (out) {
+            Str06b624 s = (*pp)->text();
+            s.p[*(int *)(s.p - 12)] = D_1a4d14[0];
+            r = f_15e078(out, s.p);
+        }
+    } else {
+        r = (*pp)->count() - 1;
+    }
+    return r;
 }
 
 }
