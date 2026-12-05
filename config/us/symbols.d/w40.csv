@@ -1,0 +1,4 @@
+addr,name,evidence
+0x16f200,__DTOR_LIST__,start of .dtors: 0x000040 loads the static p initialised to __DTOR_LIST__+1 (0x16f204) and calls the entries until a zero word
+0x16f2c4,__EH_FRAME_BEGIN__,start of .eh_frame: 0x0000c8 passes it (lui 0x17 / addiu -3388) as the first argument of __register_frame_info
+0x16f2c0,__JCR_LIST__,the .jcr section: 0x0000c8 loads its first word and passes its address to _Jv_RegisterClasses when it is non-zero
