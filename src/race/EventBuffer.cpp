@@ -53,12 +53,12 @@ public:
         state = 0;
         m30 = 0;
         m24 = 0;
-        m12 = 0;
+        typeData = 0;
     }
 
     Event *ev;
     void *data;
-    void *m12;
+    void *typeData;
     int count;
     int index;
     int m24;
@@ -88,12 +88,12 @@ struct Block {
 
 class CEventDataMgr;
 }
-void f_0cf778(Map::CEventDataMgr *m);
+extern "C" void EventDataMgrClear(Map::CEventDataMgr *m);
 namespace Map {
 
 class CEventDataMgr {
 public:
-    CEventDataMgr() { f_0cf778(this); }
+    CEventDataMgr() { EventDataMgrClear(this); }
     virtual ~CEventDataMgr() {}
     Block *First() { return &blk[0]; }
     Block blk[3];
@@ -127,40 +127,40 @@ typedef float (*EvalFn)(CEventBuffer *b);
 typedef void (*ReleaseFn)(CEventBuffer *b);
 
 extern "C" {
-float *f_0dad68(Event *e, int flag, int arg);
-int f_0dae44(Event *e, int arg);
-void f_0da41c(Block *b);
-void f_0da4c0(Block *b);
-void f_0d2ef0(Block *b);
-void f_0d37bc(void);
-void f_0d3b2c(int a, View *v, void *s);
-void f_0d3d94(void);
-void f_0e764c(void *p);
-void f_0e766c(void *p);
-void f_0e7674(void *p);
+float *GetEventParam(Event *e, int flag, int arg);
+int EventIsActiveOnLap(Event *e, int arg);
+void LoadEventBlock(Block *b);
+void FreeEventBlock(Block *b);
+void CreateEventWorks(Block *b);
+void StopEventWorks(void);
+void UpdateEventWorks(int a, View *v, void *s);
+void ResetEventWorkCameraCuts(void);
+void ResetCourseEmitters(void *p);
+void CourseEmittersStop(void *p);
+void CourseEmittersStep(void *p);
 }
 
 extern MapMgr g_mapManager;
-extern int D_23f7f8;
-extern char D_27eac0[];
-extern EvalFn D_1d4a5c[];
-extern ReleaseFn D_1d4b7c[];
+extern int g_courseLength;
+extern char g_courseEmitters[];
+extern EvalFn g_eventEvalHandlers[];
+extern ReleaseFn g_eventReleaseHandlers[];
 
-void f_0ce6c4(EventList *l, CEventDataMgr *m);
-void f_0ce944(EventList *l);
-void f_0cec9c(EventList *l, View *v, void *a, int b, int pos);
-void f_0cee28(EventList *l, int n);
-void f_0cefe8(EventList *l, Event *e, int *data, int i);
-void f_0cf104(EventList *l, int i);
-void f_0cf1c0(EventList *l, int len, int pos);
-int f_0cf5e0(EventList *l, int pos);
-int f_0cf64c(EventList *l, int pos);
-unsigned int f_0cf6d4(EventList *l, Event *e);
-void f_0cf778(CEventDataMgr *m);
+extern "C" void EventListSetData(EventList *l, CEventDataMgr *m);
+extern "C" void EventListBuildEndOrder(EventList *l);
+extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int pos);
+extern "C" void EventListSortBands(EventList *l, int n);
+extern "C" void EventListTakeBuffer(EventList *l, Event *e, int *data, int i);
+extern "C" void EventListReleaseBuffer(EventList *l, int i);
+extern "C" void EventListCompact(EventList *l, int len, int pos);
+extern "C" int EventListFindNextStart(EventList *l, int pos);
+extern "C" int EventListFindLastEnd(EventList *l, int pos);
+extern "C" unsigned int EventListEventEnd(EventList *l, Event *e);
+extern "C" void EventDataMgrClear(CEventDataMgr *m);
 
-/* @implements 0x0ce454 us f_0ce454
+/* @implements 0x0ce454 us EventListInit
    WHAT IT DOES: Constructs an empty event list. */
-void f_0ce454(EventList *l)
+extern "C" void EventListInit(EventList *l)
 {
     l->bufs = 0;
     l->active = 0;
@@ -169,21 +169,21 @@ void f_0ce454(EventList *l)
     l->size = 0;
 }
 
-/* @implements 0x0ce46c us f_0ce46c
+/* @implements 0x0ce46c us EventListCreate
    WHAT IT DOES: Allocates the ring of 512 event buffers and the band list, then sets the list
    up for the given event data. */
-void f_0ce46c(EventList *l, CEventDataMgr *m)
+extern "C" void EventListCreate(EventList *l, CEventDataMgr *m)
 {
     l->size = 512;
     l->bufs = new CEventBuffer[512];
     l->bands = new Band[l->size];
     l->bands[0].buf = 0;
-    f_0ce6c4(l, m);
+    EventListSetData(l, m);
 }
 
-/* @implements 0x0ce520 us f_0ce520
+/* @implements 0x0ce520 us EventListFree
    WHAT IT DOES: Frees the buffers, the active bits, the end order and the band list. */
-void f_0ce520(EventList *l)
+extern "C" void EventListFree(EventList *l)
 {
     delete[] l->bufs;
     l->bufs = 0;
@@ -198,26 +198,26 @@ void f_0ce520(EventList *l)
     l->bands = 0;
 }
 
-/* @implements 0x0ce5e8 us f_0ce5e8
+/* @implements 0x0ce5e8 us EventListTakesEvent
    WHAT IT DOES: Decides whether an event is taken on this lap: flag 4 asks the event data,
    flag 0x20000 takes it with the probability stored in the event. */
-int f_0ce5e8(EventList *l, Event *e, int lap)
+extern "C" int EventListTakesEvent(EventList *l, Event *e, int lap)
 {
-    if ((e->flags & 4) && !f_0dae44(e, lap))
+    if ((e->flags & 4) && !EventIsActiveOnLap(e, lap))
         return 0;
     if (e->flags & 0x20000) {
-        float *p = f_0dad68(e, 0x20000, 0);
+        float *p = GetEventParam(e, 0x20000, 0);
         if ((int)(*p * 32767.0f) < g_mapManager.Rand())
             return 0;
     }
     return 1;
 }
 
-/* @implements 0x0ce6c4 us f_0ce6c4
+/* @implements 0x0ce6c4 us EventListSetData
    WHAT IT DOES: Takes the first event data block: its events, their data and the type table;
    reallocates the active bits, clears every buffer and empties the ring, and builds the end
    order. */
-void f_0ce6c4(EventList *l, CEventDataMgr *m)
+extern "C" void EventListSetData(EventList *l, CEventDataMgr *m)
 {
     int i, n;
     unsigned int *p;
@@ -244,10 +244,10 @@ void f_0ce6c4(EventList *l, CEventDataMgr *m)
     for (i = 0; i < l->size; i++)
         l->bufs[i].Clear();
     l->head = l->tail = 0;
-    f_0ce944(l);
+    EventListBuildEndOrder(l);
 }
 
-/* @draft 0x0ce7e4 us f_0ce7e4
+/* @draft 0x0ce7e4 us EventListRestart
    WHAT IT DOES: Restarts the list at a position: releases every buffer, places both cursors
    and takes every event whose range holds the position.
    DIFFERS: 3 words after the second cursor call: retail stores the cursor before loading the
@@ -257,7 +257,7 @@ void f_0ce6c4(EventList *l, CEventDataMgr *m)
    result copy) and wins on priority (it feeds the branch); the two addresses are s2+24 and
    s2+40, so no dependence holds it back. Retail needs the load not ready before the store;
    the source shape is not yet known. */
-void f_0ce7e4(EventList *l, int lap, int pos)
+extern "C" void EventListRestart(EventList *l, int lap, int pos)
 {
     int i, len, d;
     Event *e;
@@ -265,12 +265,12 @@ void f_0ce7e4(EventList *l, int lap, int pos)
     i = l->head;
     while (i != l->tail) {
         i = (i + l->size - 1) % l->size;
-        f_0cf104(l, i);
+        EventListReleaseBuffer(l, i);
     }
     l->head = l->tail = 0;
-    l->cur0 = f_0cf5e0(l, pos);
-    l->cur1 = f_0cf64c(l, pos);
-    len = D_23f7f8;
+    l->cur0 = EventListFindNextStart(l, pos);
+    l->cur1 = EventListFindLastEnd(l, pos);
+    len = g_courseLength;
     for (i = 0; i < l->n; i++) {
         e = l->events[i];
         d = pos - e->start;
@@ -278,14 +278,14 @@ void f_0ce7e4(EventList *l, int lap, int pos)
             d += len;
         if (e->len < d)
             continue;
-        if (f_0ce5e8(l, e, lap - (pos < e->start)))
-            f_0cefe8(l, e, &l->data[i], i);
+        if (EventListTakesEvent(l, e, lap - (pos < e->start)))
+            EventListTakeBuffer(l, e, &l->data[i], i);
     }
 }
 
-/* @implements 0x0ce944 us f_0ce944
+/* @implements 0x0ce944 us EventListBuildEndOrder
    WHAT IT DOES: Builds the end order: the events sorted by where they end, last first. */
-void f_0ce944(EventList *l)
+extern "C" void EventListBuildEndOrder(EventList *l)
 {
     int n = l->n;
     int i, j, best;
@@ -300,7 +300,7 @@ void f_0ce944(EventList *l)
     ends = new unsigned int[n];
     for (i = 0; i < n; i++) {
         used[i] = 0;
-        ends[i] = f_0cf6d4(l, l->events[i]);
+        ends[i] = EventListEventEnd(l, l->events[i]);
     }
     for (i = 0; i < n; i++) {
         best = -1;
@@ -322,11 +322,11 @@ void f_0ce944(EventList *l)
         delete[] ends;
 }
 
-/* @implements 0x0ceaac us f_0ceaac
+/* @implements 0x0ceaac us EventListStep
    WHAT IT DOES: The per frame step: moves both cursors over the events the camera has reached
    (ahead in start order, behind in end order), taking each one not yet active, then scores
    the live buffers. */
-void f_0ceaac(EventList *l, View *v, void *a, int b)
+extern "C" void EventListStep(EventList *l, View *v, void *a, int b)
 {
     int n = l->n;
     int pos, len, lap, k, first, i, d;
@@ -336,7 +336,7 @@ void f_0ceaac(EventList *l, View *v, void *a, int b)
     if (n == 0)
         return;
     pos = (int)v->dist;
-    len = D_23f7f8;
+    len = g_courseLength;
     lap = v->lap;
     for (k = 0; k < 2; k++) {
         if (k == 0) {
@@ -358,13 +358,13 @@ void f_0ceaac(EventList *l, View *v, void *a, int b)
                     d += len;
                 if (!(d < e->len) && e->len)
                     break;
-                if (f_0ce5e8(l, e, k ? lap - (pos < e->start) : lap + (len < pos + (e->start - pos) % len)))
-                    f_0cefe8(l, e, &l->data[i], i);
+                if (EventListTakesEvent(l, e, k ? lap - (pos < e->start) : lap + (len < pos + (e->start - pos) % len)))
+                    EventListTakeBuffer(l, e, &l->data[i], i);
             }
             *cur = (*cur + 1) % n;
         } while (*cur != first);
     }
-    f_0cec9c(l, v, a, b, pos);
+    EventListScoreBuffers(l, v, a, b, pos);
 }
 
 /* Whether the position has gone past an event's range (events of length 0 never end). */
@@ -383,15 +383,15 @@ static inline int Passed(Event *e, int pos, int len)
     return r;
 }
 
-/* @implements 0x0cec9c us f_0cec9c
+/* @implements 0x0cec9c us EventListScoreBuffers
    WHAT IT DOES: Scores every live buffer with its type's handler; marks those left behind
    for release, lists those that want to run in the band list, then compacts the ring and
    sorts the bands. */
-void f_0cec9c(EventList *l, View *v, void *a, int b, int pos)
+extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int pos)
 {
     Band *band = l->bands;
     int i = l->tail;
-    int len = D_23f7f8;
+    int len = g_courseLength;
     int n = 0;
     CEventBuffer *buf;
     Event *e;
@@ -405,7 +405,7 @@ void f_0cec9c(EventList *l, View *v, void *a, int b, int pos)
             buf->state = -1;
         } else {
             buf->count++;
-            band->dist = D_1d4a5c[e->type](buf);
+            band->dist = g_eventEvalHandlers[e->type](buf);
             if (band->dist >= 0.0f) {
                 band->buf = buf;
                 n++;
@@ -420,15 +420,15 @@ void f_0cec9c(EventList *l, View *v, void *a, int b, int pos)
         if (i == l->size)
             i = 0;
     }
-    f_0cf1c0(l, len, pos);
-    f_0cee28(l, n);
+    EventListCompact(l, len, pos);
+    EventListSortBands(l, n);
 }
 
-/* @draft 0x0cee28 us f_0cee28
+/* @draft 0x0cee28 us EventListSortBands
    WHAT IT DOES: Sorts the first n bands by score (a heap sort, highest last).
    DIFFERS: register choice only: retail keeps the child offset j*8 in a0 (ours v1) and the
    second phase's element pointer in t3 (ours t2). */
-void f_0cee28(EventList *l, int n)
+extern "C" void EventListSortBands(EventList *l, int n)
 {
     Band *a = l->bands - 1;
     Band t;
@@ -464,16 +464,16 @@ void f_0cee28(EventList *l, int n)
     }
 }
 
-/* @implements 0x0cefe8 us f_0cefe8
+/* @implements 0x0cefe8 us EventListTakeBuffer
    WHAT IT DOES: Takes the next buffer of the ring for an event (releasing the oldest when the
    ring is full) and marks the event active. */
-void f_0cefe8(EventList *l, Event *e, int *data, int i)
+extern "C" void EventListTakeBuffer(EventList *l, Event *e, int *data, int i)
 {
     int next = (l->head + 1) % l->size;
     CEventBuffer *b;
 
     if (next == l->tail) {
-        f_0cf104(l, next);
+        EventListReleaseBuffer(l, next);
         l->tail = (l->tail + 1) % l->size;
     }
     b = &l->bufs[l->head];
@@ -482,17 +482,17 @@ void f_0cefe8(EventList *l, Event *e, int *data, int i)
     b->m24 = 0;
     b->ev = e;
     l->active[i >> 5] |= 1 << (i & 31);
-    b->m12 = l->table[e->type];
+    b->typeData = l->table[e->type];
     l->head = next;
     b->state = 0;
     b->m30 = 0;
     b->data = data;
 }
 
-/* @implements 0x0cf104 us f_0cf104
+/* @implements 0x0cf104 us EventListReleaseBuffer
    WHAT IT DOES: Releases a buffer: lets its type's handler go, clears its event's active bit
    and marks it dead. */
-void f_0cf104(EventList *l, int i)
+extern "C" void EventListReleaseBuffer(EventList *l, int i)
 {
     CEventBuffer *b;
 
@@ -500,7 +500,7 @@ void f_0cf104(EventList *l, int i)
         return;
     b = &l->bufs[i];
     if (b->index >= 0) {
-        D_1d4b7c[b->ev->type](b);
+        g_eventReleaseHandlers[b->ev->type](b);
         b->ev = 0;
         l->active[b->index >> 5] &= ~(1 << (b->index & 31));
         b->index = -1;
@@ -508,14 +508,14 @@ void f_0cf104(EventList *l, int i)
     b->state = -1;
 }
 
-/* @draft 0x0cf1c0 us f_0cf1c0
+/* @draft 0x0cf1c0 us EventListCompact
    WHAT IT DOES: Compacts the ring (moving live buffers over dead ones toward the head),
    advances the tail past dead buffers, then moves both cursors back over inactive events that
    are still in reach.
    DIFFERS: retail keeps the compaction loop's index twice (s1 for the slot and the loop test,
    s4 for the next step) and saves s8; ours keeps one, so the frame and every later register
    choice differ. The control flow and the cursor scans agree. */
-void f_0cf1c0(EventList *l, int len, int pos)
+extern "C" void EventListCompact(EventList *l, int len, int pos)
 {
     int i, j, k, cur, best, dist, d;
     Event *e;
@@ -526,7 +526,7 @@ void f_0cf1c0(EventList *l, int len, int pos)
         j = l->Prev(i);
         i = j;
         if (l->bufs[j].state == -1) {
-            f_0cf104(l, j);
+            EventListReleaseBuffer(l, j);
             for (d = j; d != l->tail; ) {
                 k = d;
                 d = l->Prev(k);
@@ -536,10 +536,10 @@ void f_0cf1c0(EventList *l, int len, int pos)
                         s->band->buf = &l->bufs[j];
                     l->bufs[j] = l->bufs[d];
                     l->bufs[d].index = -1;
-                    f_0cf104(l, d);
+                    EventListReleaseBuffer(l, d);
                     break;
                 }
-                f_0cf104(l, d);
+                EventListReleaseBuffer(l, d);
             }
         }
     }
@@ -592,11 +592,11 @@ void f_0cf1c0(EventList *l, int len, int pos)
     l->cur1 = best;
 }
 
-/* @implements 0x0cf5e0 us f_0cf5e0
+/* @implements 0x0cf5e0 us EventListFindNextStart
    WHAT IT DOES: Returns the event whose start is the nearest ahead of a position. */
-int f_0cf5e0(EventList *l, int pos)
+extern "C" int EventListFindNextStart(EventList *l, int pos)
 {
-    int len = D_23f7f8;
+    int len = g_courseLength;
     int min = len;
     int best = 0;
     int i, d;
@@ -611,12 +611,12 @@ int f_0cf5e0(EventList *l, int pos)
     return best;
 }
 
-/* @implements 0x0cf64c us f_0cf64c
+/* @implements 0x0cf64c us EventListFindLastEnd
    WHAT IT DOES: Returns the place in the end order of the event whose end is the nearest
    behind a position. */
-int f_0cf64c(EventList *l, int pos)
+extern "C" int EventListFindLastEnd(EventList *l, int pos)
 {
-    int len = D_23f7f8;
+    int len = g_courseLength;
     int min = len + 1;
     int best = 0;
     int i, d;
@@ -633,39 +633,39 @@ int f_0cf64c(EventList *l, int pos)
     return best;
 }
 
-/* @implements 0x0cf6d4 us f_0cf6d4
+/* @implements 0x0cf6d4 us EventListEventEnd
    WHAT IT DOES: Returns where an event ends, wrapped into the course length. */
-unsigned int f_0cf6d4(EventList *l, Event *e)
+extern "C" unsigned int EventListEventEnd(EventList *l, Event *e)
 {
     unsigned int v = e->start + e->len;
-    unsigned int len = D_23f7f8;
+    unsigned int len = g_courseLength;
     while (v >= len)
         v -= len;
     return v;
 }
 
-/* @implements 0x0cf70c us f_0cf70c
+/* @implements 0x0cf70c us EventDataMgrLoad
    WHAT IT DOES: Sets up the event data from its two arguments and loads the first block. */
-void f_0cf70c(CEventDataMgr *m, int a, int b)
+extern "C" void EventDataMgrLoad(CEventDataMgr *m, int a, int b)
 {
     m->blk[1].m12 = b;
     m->blk[0].m16 = m->blk[0].m12 = a;
-    f_0da41c(&m->blk[0]);
+    LoadEventBlock(&m->blk[0]);
 }
 
-/* @implements 0x0cf738 us f_0cf738
+/* @implements 0x0cf738 us EventDataMgrFree
    WHAT IT DOES: Frees the event data (the first block, three times over). */
-void f_0cf738(CEventDataMgr *m)
+extern "C" void EventDataMgrFree(CEventDataMgr *m)
 {
     int i;
 
     for (i = 0; i < 3; i++)
-        f_0da4c0(m->blk);
+        FreeEventBlock(m->blk);
 }
 
-/* @implements 0x0cf778 us f_0cf778
+/* @implements 0x0cf778 us EventDataMgrClear
    WHAT IT DOES: Clears the three event data blocks. */
-void f_0cf778(CEventDataMgr *m)
+extern "C" void EventDataMgrClear(CEventDataMgr *m)
 {
     int k, j;
 
@@ -686,77 +686,77 @@ void f_0cf7d4(void)
 {
 }
 
-CEventDataMgr D_25417c;
+CEventDataMgr g_eventDataMgr;
 
-/* @implements 0x0cf7dc us f_0cf7dc
+/* @implements 0x0cf7dc us StartCourseEvents
    WHAT IT DOES: Loads the course event data and starts the event jobs and the course
    objects. */
-void f_0cf7dc(int a, int b)
+extern "C" void StartCourseEvents(int a, int b)
 {
-    f_0cf70c(&D_25417c, a, b);
-    f_0d2ef0(D_25417c.blk);
-    f_0e764c(D_27eac0);
+    EventDataMgrLoad(&g_eventDataMgr, a, b);
+    CreateEventWorks(g_eventDataMgr.blk);
+    ResetCourseEmitters(g_courseEmitters);
 }
 
-/* @implements 0x0cf828 us f_0cf828
+/* @implements 0x0cf828 us StopCourseEvents
    WHAT IT DOES: Frees the course event data, the event jobs and the course objects. */
-void f_0cf828(void)
+extern "C" void StopCourseEvents(void)
 {
-    f_0cf738(&D_25417c);
-    f_0d37bc();
-    f_0e766c(D_27eac0);
+    EventDataMgrFree(&g_eventDataMgr);
+    StopEventWorks();
+    CourseEmittersStop(g_courseEmitters);
 }
 
-/* @implements 0x0cf85c us f_0cf85c
+/* @implements 0x0cf85c us ResetEventList
    WHAT IT DOES: Empties an event list and clears the event data. */
-void f_0cf85c(EventList *l)
+extern "C" void ResetEventList(EventList *l)
 {
-    f_0ce454(l);
-    f_0cf778(&D_25417c);
+    EventListInit(l);
+    EventDataMgrClear(&g_eventDataMgr);
 }
 
-/* @implements 0x0cf884 us f_0cf884
+/* @implements 0x0cf884 us AllocEventList
    WHAT IT DOES: Allocates an event list over the course event data. */
-void f_0cf884(EventList *l, int b)
+extern "C" void AllocEventList(EventList *l, int b)
 {
-    f_0ce46c(l, &D_25417c);
+    EventListCreate(l, &g_eventDataMgr);
 }
 
-/* @implements 0x0cf8a4 us f_0cf8a4
+/* @implements 0x0cf8a4 us FreeEventList
    WHAT IT DOES: Frees an event list. */
-void f_0cf8a4(EventList *l)
+extern "C" void FreeEventList(EventList *l)
 {
-    f_0ce520(l);
+    EventListFree(l);
 }
 
-/* @implements 0x0cf8c0 us f_0cf8c0
+/* @implements 0x0cf8c0 us StepEventList
    WHAT IT DOES: Runs an event list's per frame step for a view. */
-void f_0cf8c0(EventList *l, int a, View *v)
+extern "C" void StepEventList(EventList *l, int a, View *v)
 {
-    f_0ceaac(l, v, l, a);
+    EventListStep(l, v, l, a);
 }
 
-/* @implements 0x0cf8e4 us f_0cf8e4
+/* @implements 0x0cf8e4 us UpdateCourseEvents
    WHAT IT DOES: Runs the event jobs and the course objects for a view. */
-void f_0cf8e4(int a, View *v, void *s)
+extern "C" void UpdateCourseEvents(int a, View *v, void *s)
 {
-    f_0d3b2c(a, v, s);
-    f_0e7674(D_27eac0);
+    UpdateEventWorks(a, v, s);
+    CourseEmittersStep(g_courseEmitters);
 }
 
-/* @implements 0x0cf90c us f_0cf90c
+/* @implements 0x0cf90c us RestartEventList
    WHAT IT DOES: Restarts an event list at a view's position. */
-void f_0cf90c(EventList *l, View *v)
+extern "C" void RestartEventList(EventList *l, View *v)
 {
     int lap = v->lap;
-    f_0ce7e4(l, lap, (int)v->dist);
+    EventListRestart(l, lap, (int)v->dist);
 }
 
-/* @implements 0x0cf934 us f_0cf934
-   WHAT IT DOES: Draws the event jobs. */
-void f_0cf934(void)
+/* @implements 0x0cf934 us ResetCourseEventCameraCuts
+   WHAT IT DOES: Resets the camera cut counters of the event jobs (the callee, ResetEventWorkCameraCuts). */
+extern "C" void ResetCourseEventCameraCuts(void)
 {
-    f_0d3d94();
+    ResetEventWorkCameraCuts();
 }
 
 /* @implements 0x0cf950 us __static_initialization_and_destruction_0

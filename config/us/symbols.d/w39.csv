@@ -50,3 +50,19 @@ addr,name,evidence
 0x240740,g_carDataBase,"src/sound/Bgm.cpp: the database read for the columns ""BgmPackman"", ""Grade"", ""EffectType"", ""PanelType"" of a car record (src/race/CarBuffer.cpp)"
 0x2407d0,g_raceDataBase,"src/sound/Bgm.cpp: the database read for the ""SequenceNumber"" column of the current race record"
 0x240910,g_comCarCount,"src/sound/Bgm.cpp: logged as ""Invalid ComCar Num"" when not above 0 before the first computer car is read"
+0x0dad68,GetEventParam,"src/race/EventData.cpp: the i-th value of the event's parameter of the given key, or 0 when it has fewer"
+0x0dae44,EventIsActiveOnLap,"src/race/EventData.cpp: whether the event is active on a lap, by its lap parameter"
+0x0da41c,LoadEventBlock,src/race/EventData.cpp: takes an event file: turns its event offsets into pointers and allocates a work word per event
+0x0da4c0,FreeEventBlock,src/race/EventData.cpp: frees the work words and empties the list
+0x0d2ef0,CreateEventWorks,src/race/EventJob.cpp: builds the work objects of every kind from a set of event data
+0x0d37bc,StopEventWorks,src/race/EventJob.cpp: stops every work object of every kind and frees the arrays
+0x0d3b2c,UpdateEventWorks,src/race/EventJob.cpp: updates every work object of every kind for a frame
+0x0d3d94,ResetEventWorkCameraCuts,src/race/EventJob.cpp: resets the work objects of the kinds that keep a camera cut counter
+0x0e764c,ResetCourseEmitters,src/race/CourseEmitterReset.c: marks all four emitters of the list as unused
+0x0e766c,CourseEmittersStop,"src/race/CourseEmitterReset.c: the course stop hook for the emitter list, nothing to release"
+0x0e7674,CourseEmittersStep,"src/race/CourseEmitterReset.c: the course per frame hook for the emitter list, nothing to do"
+0x23f7f8,g_courseLength,"src/race/EventBuffer.cpp: every event position is wrapped into it (EventListEventEnd), it is the loop length of the course"
+0x27eac0,g_courseEmitters,"src/race/EventBuffer.cpp: the emitter list the course start, stop and step hooks take"
+0x1d4a5c,g_eventEvalHandlers,"src/race/EventBuffer.cpp: per event type function called with the buffer each frame, returns its score"
+0x1d4b7c,g_eventReleaseHandlers,src/race/EventBuffer.cpp: per event type function called with the buffer when it is released
+0x25417c,g_eventDataMgr,src/race/EventBuffer.cpp: the global Map::CEventDataMgr (course event data)
