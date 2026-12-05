@@ -202,3 +202,21 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
     REG_UNUSED, so a store that kills its source goes before a load that defines a register,
     whatever the source order (rule 48 is this weight). Argument moves tie and keep emission
     order unless one has an extra dependant (0x0e4128, 0x031c40, w36).
+
+From swg::MovieController's drawing code (w37; each rule made the named functions EXACT):
+
+60. **Matrices and colour transforms are structs of named float fields, not `float f[N]`**: GCC
+    3.3's alias analysis tells named fields apart but not array elements, so with an array every
+    operand reloads after every store, while retail reloads only the field just stored
+    (0x1610c0, 0x16122c, 0x160dec, 0x16137c, 0x1616d8, 0x161950).
+61. **Branch probabilities decide block layout; the `-da` dump `14.bp` shows them**. A pointer
+    test is a heuristic only on a pointer-typed variable; a block holding a call is predicted
+    unlikely; `Loader *l = owner->loader; if (!l) return;` keeps the body in line where the bare
+    field test moves it behind the epilogue (0x161950, 0x161cdc).
+62. **A parameter copied to a local after an early branch** (`k = cur; if (!k) k = cmd;`) stays in
+    its argument register until the branch; assigning the parameter itself copies it at entry
+    (0x1616d8, 0x161950). `Placed *pp = &p;` keeps the frame address in one saved register from
+    entry (0x160dec).
+63. **A copy through an inline method with reference parameters** (`xf.Set(world, worldCx)`) gives
+    pointer-based copies through shared base registers; a direct member assignment gives constant
+    offsets (0x15e2e0).
