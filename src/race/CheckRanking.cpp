@@ -88,9 +88,9 @@ struct Entry {
     int done;   /* finished */
     int index;  /* the car's number in the controller */
 
-    int f_0edcf0(int lap, int time, int done, float dist);
-    int f_0edd74(int lap, int time, int done, float dist);
-    void f_0eddf8();
+    int IsBehind(int lap, int time, int done, float dist);
+    int IsBehindSecondOrder(int lap, int time, int done, float dist);
+    void Refresh();
 };
 
 class CCheckRanking {
@@ -98,18 +98,18 @@ public:
     CCheckRanking();
     ~CCheckRanking();
     void InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single, float f);
-    void f_0ee178();
-    void f_0ee1d8(int from);
-    void f_0ee3cc();
-    void f_0ee584();
-    void f_0ee624();
-    int f_0ee66c();
-    CCar *f_0ee6b8();
-    void f_0ee704(int time, int time2);
-    void f_0ee76c();
-    void f_0ee788();
-    void f_0ee7a4();
-    void f_0eec50();
+    void RefreshAll();
+    void SortFirstOrder(int from);
+    void SortSecondOrder();
+    void WriteResult();
+    void FreeRecords();
+    int GetPlayerPlace();
+    CCar *GetPlayerCar();
+    void MarkPlayerFinished(int time, int time2);
+    void UpdateRace();
+    void UpdateTimeAttack();
+    void UpdateRaceRanking();
+    void UpdateTimeAttackRanking();
 
     Entry *m_pSortBuffers;
     int count;
@@ -125,29 +125,29 @@ public:
 
 using namespace Component;
 
-/* @implements 0x0edc98 us f_0edc98
+/* @implements 0x0edc98 us CompareFirstOrder
    WHAT IT DOES: Compares record a with record b in the first order (by the first finishing
    time): returns nonzero when b is ahead of a. */
-extern "C" int f_0edc98(Entry *a, Entry *b)
+extern "C" int CompareFirstOrder(Entry *a, Entry *b)
 {
     int lap = b->lap;
-    return a->f_0edcf0(lap, b->time, b->done, b->dist);
+    return a->IsBehind(lap, b->time, b->done, b->dist);
 }
 
-/* @implements 0x0edcc4 us f_0edcc4
+/* @implements 0x0edcc4 us CompareSecondOrder
    WHAT IT DOES: The same comparison in the second order (by the second finishing time). */
-extern "C" int f_0edcc4(Entry *a, Entry *b)
+extern "C" int CompareSecondOrder(Entry *a, Entry *b)
 {
     int lap = b->lap;
-    return a->f_0edcf0(lap, b->time2, b->done, b->dist);
+    return a->IsBehind(lap, b->time2, b->done, b->dist);
 }
 
-/* @implements 0x0edcf0 us f_0edcf0
+/* @implements 0x0edcf0 us _ZN9Component5Entry8IsBehindEiiif
    WHAT IT DOES: Returns 1 when a car with the given lap, distance, first finishing time and
    finished flag is ahead of this record: more laps wins; on equal laps two finished cars
    compare times, a finished car is ahead of a running one only when the ranking is by laps,
    and two running cars compare distance. */
-int Entry::f_0edcf0(int l, int t, int f, float d)
+int Entry::IsBehind(int l, int t, int f, float d)
 {
     if (l < lap)
         return 1;
@@ -168,9 +168,9 @@ int Entry::f_0edcf0(int l, int t, int f, float d)
     return 0;
 }
 
-/* @implements 0x0edd74 us f_0edd74
+/* @implements 0x0edd74 us _ZN9Component5Entry19IsBehindSecondOrderEiiif
    WHAT IT DOES: The same test with the second finishing time. */
-int Entry::f_0edd74(int l, int t, int f, float d)
+int Entry::IsBehindSecondOrder(int l, int t, int f, float d)
 {
     if (l < lap)
         return 1;
@@ -191,11 +191,11 @@ int Entry::f_0edd74(int l, int t, int f, float d)
     return 0;
 }
 
-/* @implements 0x0eddf8 us f_0eddf8
+/* @implements 0x0eddf8 us _ZN9Component5Entry7RefreshEv
    WHAT IT DOES: Until the car has finished, copies its distance along the lap and (when the
    ranking is by laps) its lap count plus the lap offset into the record; otherwise the lap is
    zero. */
-void Entry::f_0eddf8()
+void Entry::Refresh()
 {
     if (!done) {
         CCar *c = car;
@@ -267,7 +267,7 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
     m_pSortBuffers[0].done = 0;
     m_pSortBuffers[0].time = 10800000;
     m_pSortBuffers[0].time2 = 10800000;
-    m_pSortBuffers[0].f_0eddf8();
+    m_pSortBuffers[0].Refresh();
     m_pSortBuffers[0].index = -1;
     if (!single) {
         for (int i = 1; i < count; i++) {
@@ -276,7 +276,7 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
             m_pSortBuffers[i].done = 0;
             m_pSortBuffers[i].time = 10800000;
             m_pSortBuffers[i].time2 = 10800000;
-            m_pSortBuffers[i].f_0eddf8();
+            m_pSortBuffers[i].Refresh();
         }
     } else {
         m_pSortBuffers[1].car = ctrl->f_03b518(1);
@@ -284,22 +284,22 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
         m_pSortBuffers[1].done = 0;
         m_pSortBuffers[1].time = 10800000;
         m_pSortBuffers[1].index = 0;
-        m_pSortBuffers[1].f_0eddf8();
+        m_pSortBuffers[1].Refresh();
     }
-    f_0ee1d8(0);
+    SortFirstOrder(0);
     carCtrl = ctrl;
     m32 = f;
 }
 
-/* @implements 0x0ee178 us f_0ee178
+/* @implements 0x0ee178 us _ZN9Component13CCheckRanking10RefreshAllEv
    WHAT IT DOES: Refreshes every record from its car. */
-void CCheckRanking::f_0ee178()
+void CCheckRanking::RefreshAll()
 {
     for (int i = 0; i < count; i++)
-        m_pSortBuffers[i].f_0eddf8();
+        m_pSortBuffers[i].Refresh();
 }
 
-/* @draft 0x0ee1d8 us f_0ee1d8
+/* @draft 0x0ee1d8 us _ZN9Component13CCheckRanking14SortFirstOrderEi
    WHAT IT DOES: Insertion-sorts the records after index from into the first order, from the
    back: each record moves down past the records it is ahead of (records of cars not taking
    part stop the move), then copies the sorted cars into the standing table.
@@ -310,7 +310,7 @@ void CCheckRanking::f_0ee178()
    crossing the call; 3.3 ranks by frequency-weighted refs, not printed, so no source lever is
    derivable from the dumps. The other 4 words are sched1: ours issues the time2/index stack
    stores before the lap load; retail loads car, lap, then stores, then dist. No change made. */
-void CCheckRanking::f_0ee1d8(int from)
+void CCheckRanking::SortFirstOrder(int from)
 {
     Entry *e = m_pSortBuffers;
     int i, j;
@@ -328,7 +328,7 @@ void CCheckRanking::f_0ee1d8(int from)
         for (j = i; j < count; j++) {
             if (!e[i].car->inRanking)
                 break;
-            if (car->inRanking && !e[j].f_0edcf0(lap, time, done, dist))
+            if (car->inRanking && !e[j].IsBehind(lap, time, done, dist))
                 break;
             e[j - 1] = e[j];
         }
@@ -346,15 +346,15 @@ void CCheckRanking::f_0ee1d8(int from)
         m_pStandingCarBuffer[i] = e[i].car;
 }
 
-/* @draft 0x0ee3cc us f_0ee3cc
+/* @draft 0x0ee3cc us _ZN9Component13CCheckRanking15SortSecondOrderEv
    WHAT IT DOES: The same insertion sort of all the records in the second order, without the
    standing table copy.
    Remaining difference: the order of the loads of the moved record and of two closing stores.
    Cycle 2026-11-16: retail loads and stores dist after done/index; declaring dist last (as in
-   f_0ee1d8) fixed the s8 load slot, 10 -> 9 words. Still: sched1 places move s1,s3 and the dist
+   SortFirstOrder) fixed the s8 load slot, 10 -> 9 words. Still: sched1 places move s1,s3 and the dist
    lwc1 earlier than retail, and stores dist before done. Untried: closing stores with done
    before dist (retail order car, lap, index, time, done, dist, time2). */
-void CCheckRanking::f_0ee3cc()
+void CCheckRanking::SortSecondOrder()
 {
     Entry *e = m_pSortBuffers;
     int i, j;
@@ -372,7 +372,7 @@ void CCheckRanking::f_0ee3cc()
         for (j = i; j < count; j++) {
             if (!e[i].car->inRanking)
                 break;
-            if (car->inRanking && !e[j].f_0edd74(lap, time2, done, dist))
+            if (car->inRanking && !e[j].IsBehindSecondOrder(lap, time2, done, dist))
                 break;
             e[j - 1] = e[j];
         }
@@ -388,13 +388,13 @@ void CCheckRanking::f_0ee3cc()
     }
 }
 
-/* @implements 0x0ee584 us f_0ee584
+/* @implements 0x0ee584 us _ZN9Component13CCheckRanking11WriteResultEv
    WHAT IT DOES: Sorts, then writes the finishing order into the race result: the number of
    cars, each car's result pair and its second finishing time (-1 when it has not
    finished). */
-void CCheckRanking::f_0ee584()
+void CCheckRanking::WriteResult()
 {
-    f_0ee1d8(0);
+    SortFirstOrder(0);
     g_raceResult.count = count;
     for (int i = 0; i < count; i++) {
         Pair p = m_pSortBuffers[i].car->resultPair;
@@ -406,9 +406,9 @@ void CCheckRanking::f_0ee584()
     }
 }
 
-/* @implements 0x0ee624 us f_0ee624
+/* @implements 0x0ee624 us _ZN9Component13CCheckRanking11FreeRecordsEv
    WHAT IT DOES: Frees the records and clears the buffer, the count and the player's car. */
-void CCheckRanking::f_0ee624()
+void CCheckRanking::FreeRecords()
 {
     if (m_pSortBuffers)
         delete[] m_pSortBuffers;
@@ -417,10 +417,10 @@ void CCheckRanking::f_0ee624()
     playerCar = 0;
 }
 
-/* @implements 0x0ee66c us f_0ee66c
+/* @implements 0x0ee66c us _ZN9Component13CCheckRanking14GetPlayerPlaceEv
    WHAT IT DOES: Returns the player's car's place in the standing (0 with no records, -1 when
    it is not found). */
-int CCheckRanking::f_0ee66c()
+int CCheckRanking::GetPlayerPlace()
 {
     if (!m_pSortBuffers)
         return 0;
@@ -430,10 +430,10 @@ int CCheckRanking::f_0ee66c()
     return -1;
 }
 
-/* @implements 0x0ee6b8 us f_0ee6b8
+/* @implements 0x0ee6b8 us _ZN9Component13CCheckRanking12GetPlayerCarEv
    WHAT IT DOES: Returns the first car in the standing flagged as the player's (state bit
    1), or 0. */
-CCar *CCheckRanking::f_0ee6b8()
+CCar *CCheckRanking::GetPlayerCar()
 {
     if (!m_pSortBuffers)
         return 0;
@@ -445,12 +445,12 @@ CCar *CCheckRanking::f_0ee6b8()
     return 0;
 }
 
-/* @implements 0x0ee704 us f_0ee704
+/* @implements 0x0ee704 us _ZN9Component13CCheckRanking18MarkPlayerFinishedEii
    WHAT IT DOES: Marks the player's car's record finished with the two given times and a
    zero distance. */
-void CCheckRanking::f_0ee704(int t, int t2)
+void CCheckRanking::MarkPlayerFinished(int t, int t2)
 {
-    int i = f_0ee66c();
+    int i = GetPlayerPlace();
     if (i >= 0) {
         m_pSortBuffers[i].time2 = t2;
         m_pSortBuffers[i].done = 1;
@@ -459,21 +459,21 @@ void CCheckRanking::f_0ee704(int t, int t2)
     }
 }
 
-/* @implements 0x0ee76c us f_0ee76c
+/* @implements 0x0ee76c us _ZN9Component13CCheckRanking10UpdateRaceEv
    WHAT IT DOES: Runs the race's ranking step (0x0ee7a4). */
-void CCheckRanking::f_0ee76c()
+void CCheckRanking::UpdateRace()
 {
-    f_0ee7a4();
+    UpdateRaceRanking();
 }
 
-/* @implements 0x0ee788 us f_0ee788
+/* @implements 0x0ee788 us _ZN9Component13CCheckRanking16UpdateTimeAttackEv
    WHAT IT DOES: Runs the time attack ranking step (0x0eec50). */
-void CCheckRanking::f_0ee788()
+void CCheckRanking::UpdateTimeAttack()
 {
-    f_0eec50();
+    UpdateTimeAttackRanking();
 }
 
-/* @draft 0x0ee7a4 us f_0ee7a4
+/* @draft 0x0ee7a4 us _ZN9Component13CCheckRanking17UpdateRaceRankingEv
    WHAT IT DOES: The race ranking step. Refreshes the records and sorts the cars after the
    leading cars whose finish is already recorded. Once a car has finished, every unfinished
    car still running is given its finishing time (the race clock plus the time the position
@@ -487,7 +487,7 @@ void CCheckRanking::f_0ee788()
    the race's best and marking the ranking finished.
    Remaining difference: the frame and allocation (the same remainder hoisting as 0x0eec50),
    not yet compared block by block. */
-void CCheckRanking::f_0ee7a4()
+void CCheckRanking::UpdateRaceRanking()
 {
     Race *race = g_raceInfoOwner;
     int best = 51;
@@ -499,13 +499,13 @@ void CCheckRanking::f_0ee7a4()
     int k = 0;
     int i;
 
-    f_0ee178();
+    RefreshAll();
     if (m_pSortBuffers[0].car->finishRecorded == 1) {
         do
             k++;
         while (m_pSortBuffers[k].car->finishRecorded == 1);
     }
-    f_0ee1d8(k);
+    SortFirstOrder(k);
     if (k) {
         for (i = k; i < count; i++) {
             if (m_pSortBuffers[i].done)
@@ -595,7 +595,7 @@ void CCheckRanking::f_0ee7a4()
     }
 }
 
-/* @draft 0x0eec50 us f_0eec50
+/* @draft 0x0eec50 us _ZN9Component13CCheckRanking23UpdateTimeAttackRankingEv
    WHAT IT DOES: The time attack ranking step: refreshes the records, sorts the cars after the
    leading cars whose finish is already recorded, and gives every unfinished running car on
    the last lap its finishing time (the race clock plus the time the position tracker says it
@@ -603,21 +603,21 @@ void CCheckRanking::f_0ee7a4()
    Remaining difference: retail hoists only the multiply and sign of clock / 3 out of the loop
    and computes the remainder straight into the fifth argument register each pass (one more
    saved register, a 64-byte frame); this build hoists the whole quotient. */
-void CCheckRanking::f_0eec50()
+void CCheckRanking::UpdateTimeAttackRanking()
 {
     Race *race = g_raceInfoOwner;
     int clock = race->clock;
     int k = 0;
     int i;
 
-    f_0ee178();
+    RefreshAll();
     int n = count;
     if (n > 0 && m_pSortBuffers[0].car->finishRecorded == 1) {
         do
             k++;
         while (k < n && m_pSortBuffers[k].car->finishRecorded == 1);
     }
-    f_0ee1d8(k);
+    SortFirstOrder(k);
     for (i = k; i < count; i++) {
         if (m_pSortBuffers[i].done)
             continue;
@@ -636,10 +636,10 @@ void CCheckRanking::f_0eec50()
     }
 }
 
-/* @implements 0x0eede0 us f_0eede0
+/* @implements 0x0eede0 us SectorDistanceToTime
    WHAT IT DOES: Converts a sector distance into a time: zero when count is not positive,
    otherwise x * 10800 * n / count * 1.024. */
-extern "C" float f_0eede0(int count, int n, float x)
+extern "C" float SectorDistanceToTime(int count, int n, float x)
 {
     if (count <= 0)
         return 0;
