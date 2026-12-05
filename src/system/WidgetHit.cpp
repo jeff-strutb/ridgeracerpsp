@@ -1,0 +1,114 @@
+/* Hit testing and event matching of an on-screen widget (retail 0x16089c to 0x160a30): the
+   screen point is converted into the widget's own space and compared with its size; the event
+   table of the widget is walked to find the entries a mask selects. */
+
+struct WidgetShape {
+    int p0;
+    int p4;
+    float width;
+    float height;
+    int index;
+};
+
+struct WidgetBase {
+    int p0;
+    int p4;
+    char *mats;
+};
+
+struct WidgetOwner {
+    char p0[32];
+    WidgetBase *base;
+};
+
+struct Widget {
+    int p0;
+    int m4;
+    int m8;
+    WidgetShape *shape;
+    int m16;
+    int m20;
+    int m24;
+    int m28;
+    WidgetOwner *owner;
+};
+
+extern "C" void f_15f3bc(WidgetOwner *owner, float *x, float *y, char *mat, int a, int b);
+
+struct EventEntry {
+    unsigned flags;
+    int value;
+};
+
+struct EventSource {
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void *Current();
+};
+
+struct EventTarget {
+    char p0[16];
+    EventSource *source;
+};
+
+struct EventTable {
+    char p0[16];
+    EventEntry *begin;
+    EventEntry *end;
+    char p24[8];
+    EventTarget *target;
+};
+
+extern "C" void f_161e6c(void *a, int b, EventTable *c);
+
+/* @implements 0x16089c us f_16089c
+   WHAT IT DOES: fires one event table entry when the mask selects it.
+   HOW: the entry fires when its flags share a bit with the mask and, if the mask has bit 0x1000,
+   when its low byte also equals the mask's low byte; it then asks the target's source for its
+   current object and passes it, the entry's value and the table to f_161e6c.
+   WAITS: no
+   entry: a0 = table, a1 = entry, a2 = mask; exit: nothing */
+void f_16089c(EventTable *t, EventEntry *e, unsigned mask)
+{
+    if (e->flags & mask) {
+        if (!(mask & 0x1000) || (e->flags & 0xff) == (mask & 0xff))
+            f_161e6c(t->target->source->Current(), e->value, t);
+    }
+}
+
+/* @implements 0x16091c us f_16091c
+   WHAT IT DOES: fires every entry of the event table the mask selects.
+   HOW: walks the entries from begin to the end read once on entry and calls f_16089c on each.
+   WAITS: no
+   entry: a0 = table, a1 = mask; exit: nothing */
+void f_16091c(EventTable *t, unsigned mask)
+{
+    EventEntry *e = t->begin;
+    EventEntry *end = t->end;
+    for (; e != end; e++)
+        f_16089c(t, e, mask);
+}
+
+/* @implements 0x160980 us f_160980
+   WHAT IT DOES: tells whether the screen point (x, y) lies inside the widget.
+   HOW: converts the point into the widget's own space with the owner's matrix for the widget's
+   index (64 bytes each), then compares it with the shape's width and height.
+   WAITS: no
+   entry: a0 = widget, f12 = x, f13 = y; exit: v0 = 1 inside, 0 outside */
+int f_160980(Widget *w, float x, float y)
+{
+    float pt[2];
+    pt[0] = x;
+    pt[1] = y;
+    f_15f3bc(w->owner, &pt[0], &pt[1], w->owner->base->mats + (w->shape->index << 6), w->m4, w->m8);
+    if (pt[0] >= 0 && pt[0] < w->shape->width && pt[1] >= 0 && pt[1] < w->shape->height)
+        return 1;
+    return 0;
+}
