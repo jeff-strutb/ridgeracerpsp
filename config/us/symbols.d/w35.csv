@@ -10,3 +10,4 @@ addr,name,evidence
 0x28cb9c,_ZNSt6locale9_S_globalE,the global locale's _Impl pointer: locale::classic() stores it right after _S_classic; locale::global() 0x137010 swaps it
 0x1d8278,_ZNSt10__num_base12_S_atoms_outE,pointer to the output digit table ("-+xX0123456789abcdef0123456789ABCDEF") read by the __locale_cache<numpunct<char> > constructors (0x13bfc4 widens it through ctype) 
 0x15a0dc,_ZNSt12__basic_fileIcEC1EPi,called by the basic_filebuf constructor 0x15572c with the address of its lock member (the 4 byte single-thread mutex)
+0x1b81bc,__clz_tab,libgcc table of leading-zero counts (256 bytes, indexed by the top byte of a divisor): read by __udivdi3 0x163544 and __umoddi3 0x163a94
