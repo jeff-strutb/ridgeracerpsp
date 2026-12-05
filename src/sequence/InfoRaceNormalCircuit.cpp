@@ -5,24 +5,24 @@
    replay and the camera changes happen. */
 
 extern "C" {
-void f_0ede54(void *);
-void f_0edec0(void *);
-void f_0ee584(void *);
-void f_0ee624(void *);
-int f_0ee6b8(void *);
-void f_0ee788(void *);
-void f_0ee76c(void *);
-void f_0ee1d8(void *, int);
-int f_0ee66c(void *);
-void f_0ee704(void *, int, int);
-int f_0a8d5c(void *pos, float *at, int a, int b, int c);
-void f_037d50(void *);
-void f_037f48(void *);
+void ConstructCheckRanking(void *) __asm__("_ZN9Component13CCheckRankingC1Ev");
+void DestroyCheckRanking(void *) __asm__("_ZN9Component13CCheckRankingD1Ev");
+void WriteResult(void *) __asm__("_ZN9Component13CCheckRanking11WriteResultEv");
+void FreeRecords(void *) __asm__("_ZN9Component13CCheckRanking11FreeRecordsEv");
+int GetPlayerCar(void *) __asm__("_ZN9Component13CCheckRanking12GetPlayerCarEv");
+void UpdateTimeAttack(void *) __asm__("_ZN9Component13CCheckRanking16UpdateTimeAttackEv");
+void UpdateRace(void *) __asm__("_ZN9Component13CCheckRanking10UpdateRaceEv");
+void SortFirstOrder(void *, int) __asm__("_ZN9Component13CCheckRanking14SortFirstOrderEi");
+int GetPlayerPlace(void *) __asm__("_ZN9Component13CCheckRanking14GetPlayerPlaceEv");
+void MarkPlayerFinished(void *, int, int) __asm__("_ZN9Component13CCheckRanking18MarkPlayerFinishedEii");
+int CrossingStep(void *pos, float *at, int a, int b, int c);
+void FinishRecording(void *) __asm__("_ZN17CPlayerInputProxy15FinishRecordingEv");
+void StepInput(void *) __asm__("_ZN17CPlayerInputProxy2DoEv");
 int f_094254(void *);
-float f_0eede0(int count, int n, float x);
+float SectorDistanceToTime(int count, int n, float x);
 }
 extern char g_radioInterface[];
-extern int D_27eccc;
+extern int g_racePhase;
 
 /* A row of a table named by its interned name, as the lookups return it (see
    src/sequence/RaceSetup.cpp). */
@@ -75,9 +75,9 @@ struct CDataBase {
 };
 }
 typedef DB::CDataBase CTable;
-extern CTable D_2407d0; /* the race sequences */
+extern CTable g_raceDataBase; /* the race sequences */
 extern CTable g_courseDataBase; /* the courses */
-extern CTable D_240740; /* the cars */
+extern CTable g_carDataBase; /* the cars */
 extern unsigned char g_cellValue[]; /* a field read from a table */
 extern const int s_cellSize[];     /* the size of each field type */
 extern "C" void *memcpy(void *, const void *, unsigned int);
@@ -88,20 +88,20 @@ struct InfoCar;
 struct RaceInfo {
     Slot seq;    /* the race sequence (its row in the sequence table) */
     Slot course; /* the course (its row in the course table) */
-    int m16;     /* the sequence number */
-    int m20;     /* a replay */
-    int m24;   /* laps of the race */
-    int m28;
-    int m32;   /* laps to go */
-    int m36;
+    int sequenceNumber;     /* the sequence number */
+    int replay;     /* a replay */
+    int recordTime;   /* the race time to beat */
+    int recordLapTime; /* the lap time to beat (the best lap starts at it) */
+    int timeLeft;   /* laps to go */
+    int laps;
     int m40;
     int m44;
-    int m48;   /* race clock */
+    int clock;   /* race clock */
     int m52;
-    int m56;   /* race phase */
-    int m60;   /* cars racing */
-    int m64;   /* a time trial sequence */
-    int m68;   /* the qualifying place */
+    int phase;   /* race phase */
+    int cars;   /* cars racing */
+    int timeTrial;   /* a time trial sequence */
+    int qualifyPlace;   /* the qualifying place */
     int m72;
     int m76;
     int m80;
@@ -109,45 +109,45 @@ struct RaceInfo {
     int m88;
     int m92;
     Slot car;  /* the player's car (its row in the car table) */
-    int m104;
-    int m108;  /* the player's laps */
-    int m112;  /* the player's place */
-    int m116;  /* lap clock */
-    int m120;  /* last lap time */
-    int m124;  /* best lap time */
-    int m128;  /* best lap */
-    int m132;  /* race time */
-    int m136;  /* finishing time */
+    int playerFinishKind;
+    int lap;  /* the player's laps */
+    int position;  /* the player's place */
+    int lapClock;  /* lap clock */
+    int lastLapTime;  /* last lap time */
+    int bestLapTime;  /* best lap time */
+    int bestLap;  /* best lap */
+    int raceTime;  /* race time */
+    int finishTime;  /* finishing time */
     int m140[4];
-    float m156; /* the engine's red zone */
-    float m160; /* the engine's top revs */
+    float redZone; /* the engine's red zone */
+    float topRevs; /* the engine's top revs */
     int m164[8];
-    InfoCar *m196; /* the player's car */
-    RaceLaps *m200;
+    InfoCar *playerCar; /* the player's car */
+    RaceLaps *lapTimes;
     int m204;
     int m208;
-    void *m212; /* the ranking's standing table */
+    void *standing; /* the ranking's standing table */
     int m216;
-    int m220;
+    int cameraShot;
 };
 extern RaceInfo *g_raceInfoOwner;
 extern RaceInfo *g_raceInfo;
 
 /* The race's lap timing block (see src/sequence/InfoTimeAttack.cpp). */
 struct RaceLaps {
-    int m0[99][3];      /* the player's time at each sector end, per lap */
+    int sectorTimes[99][3];      /* the player's time at each sector end, per lap */
     int m1188[99][3];
-    int m2376;          /* the player's sector */
+    int sector;          /* the player's sector */
     int m2380;
-    int m2384;          /* the player's lap */
+    int lap;          /* the player's lap */
     int m2388;
-    float m2392[3];     /* where each sector ends */
-    int m2404;          /* sectors per lap */
-    int m2408[13][99][3]; /* every car's time at each sector end */
-    int m17852[13];     /* every car's sector */
-    int m17904[13];     /* every car's lap */
-    InfoCar *m17956[13]; /* the cars */
-    int m18008[3][3];   /* the target times of each lap's sectors */
+    float sectorEnd[3];     /* where each sector ends */
+    int sectorCount;          /* sectors per lap */
+    int carSectorTimes[13][99][3]; /* every car's time at each sector end */
+    int carSector[13];     /* every car's sector */
+    int carLap[13];     /* every car's lap */
+    InfoCar *cars[13]; /* the cars */
+    int targetTimes[3][3];   /* the target times of each lap's sectors */
 };
 
 /* The race result (see src/sequence/SingleRaceModeJob.cpp). */
@@ -155,7 +155,7 @@ struct Tri {
     int v[3];
 };
 struct RaceResult {
-    int m0;
+    int finalPhase;
     int m4[29];
     int time[14];
     float lap[3];
@@ -168,47 +168,47 @@ extern RaceResult g_raceResult;
 /* The race settings (made elsewhere). */
 struct RaceSettings {
     int m0[2];
-    int m8;
+    int ringLength;   /* the course road line ring length */
 };
-extern RaceSettings D_23f7f0;
+extern RaceSettings g_courseAreas;
 
 /* The game's settings that pause the race. */
 struct GameFlags {
-    char m0[11];
-    unsigned char m11;
-    unsigned char m12;
+    char pad0[11];
+    unsigned char pauseMenuOpen;
+    unsigned char paused;
 };
 extern GameFlags *g_mainLoopJob;
 
 /* The player's car as the information reads it. */
 struct InfoCar {
-    char m0[92];
-    Name m92;        /* the car (its row in the car table) */
-    char m100[24];
-    int m124;
-    char m128[2000];
-    char m2128[84];  /* the course position tracker */
-    int m2212;       /* laps done */
-    char m2216[7900];
-    void *m10116;    /* the car's input */
+    char pad0[92];
+    Name carName;        /* the car (its row in the car table) */
+    char pad100[24];
+    int finishKind;
+    char pad128[2000];
+    char tracker[84];  /* the course position tracker */
+    int lapsDone;       /* laps done */
+    char pad2216[7900];
+    void *input;    /* the car's input */
 };
 
 /* The car job controller (src/race/CarJobCtrl.cpp). */
 struct CCarJobCtrlPSP {
-    char m0[12];
-    int m12;  /* the player's cars */
-    int m16;  /* the other cars */
-    char m20[8];
+    char pad0[12];
+    int playerCars;  /* the player's cars */
+    int otherCars;  /* the other cars */
+    char pad20[8];
     int m28;
     int m32;
-    InfoCar *f_03b518(int i);
-    InfoCar *f_03b530(int i);
+    InfoCar *GetPlayerCar(int i);
+    InfoCar *GetOtherCar(int i);
 };
 
 /* The recorder and player of a car's inputs (src/race/PlayerInputProxy.cpp). */
 struct CPlayerInputProxy {
-    void f_037d6c(int m, int mirrored);
-    void f_0386a8();
+    void Open(int m, int mirrored);
+    void ResetChannels();
 };
 
 /* What the race information is made from (the sequence's race setup). */
@@ -238,22 +238,22 @@ extern "C" void InitCheckRanking(void *, CCarJobCtrlPSP *ctrl, Slot laps, int si
 /* The ranking checker and race camera director (src/race/CheckRanking.cpp), made and
    destroyed with the information. */
 struct CDirector {
-    CDirector() { f_0ede54(this); }
-    ~CDirector() { f_0edec0(this); }
-    void f_0ee584() { ::f_0ee584(this); }
-    void f_0ee624() { ::f_0ee624(this); }
-    int f_0ee6b8() { return ::f_0ee6b8(this); }
-    void f_0ee788() { ::f_0ee788(this); }
-    void f_0ee76c() { ::f_0ee76c(this); }
-    void f_0ee1d8(int from) { ::f_0ee1d8(this, from); }
-    int f_0ee66c() { return ::f_0ee66c(this); }
-    void f_0ee704(int t, int t2) { ::f_0ee704(this, t, t2); }
+    CDirector() { ConstructCheckRanking(this); }
+    ~CDirector() { DestroyCheckRanking(this); }
+    void WriteResult() { ::WriteResult(this); }
+    void FreeRecords() { ::FreeRecords(this); }
+    int GetPlayerCar() { return ::GetPlayerCar(this); }
+    void UpdateTimeAttack() { ::UpdateTimeAttack(this); }
+    void UpdateRace() { ::UpdateRace(this); }
+    void SortFirstOrder(int from) { ::SortFirstOrder(this, from); }
+    int GetPlayerPlace() { return ::GetPlayerPlace(this); }
+    void MarkPlayerFinished(int t, int t2) { ::MarkPlayerFinished(this, t, t2); }
     void Init(CCarJobCtrlPSP *ctrl, Slot laps, int single, float f) { InitCheckRanking(this, ctrl, laps, single, f); }
-    int Running() { return m20; }
-    void *Standing() { return m24; }
-    char m0[20];
-    int m20;
-    void *m24; /* the standing table */
+    int CarFinished() { return carFinished; }
+    void *Standing() { return standingCars; }
+    char pad0[20];
+    int carFinished;
+    void *standingCars; /* the standing table */
 };
 
 namespace RacePSP {
@@ -262,15 +262,18 @@ class CInfoBase {
 public:
     CInfoBase();
     virtual ~CInfoBase();
-    virtual int f_038a54();
-    virtual void f_038a5c();
-    virtual void f_038a64();
-    virtual void f_038a78();
-    void f_038a6c();
-    int f_038af4();
-    void f_038a80(int);
-    int m4[4];
-    unsigned int m20;
+    virtual int Step();
+    virtual void Update();
+    virtual void Finish();
+    virtual void StepInputProxy();
+    void ClearLapOffset();
+    int RandomTime();
+    void CopyCarState(int);
+    int sequenceRow;
+    int reserved8;
+    int sequenceNumber;
+    int frameCount;
+    unsigned int seed;
 };
 
 class CInfoRaceNormalCircuit;
@@ -280,13 +283,13 @@ class CInfoRaceNormalCircuit : public CInfoBase {
 public:
     CInfoRaceNormalCircuit();
     virtual ~CInfoRaceNormalCircuit();
-    virtual int f_038a54();
-    virtual void f_038a64();
-    virtual void f_038a78();
+    virtual int Step();
+    virtual void Finish();
+    virtual void StepInputProxy();
     void f_03e51c(InfoSetup *s);
     int Qualify()
     {
-        memcpy(g_cellValue, D_2407d0.Get("QualifyPos", (const char *)m4[0], 0), s_cellSize[1]);
+        memcpy(g_cellValue, g_raceDataBase.Get("QualifyPos", (const char *)sequenceRow, 0), s_cellSize[1]);
         return g_cellValue[0];
     }
     int NormalCircuitCountdownState();
@@ -299,36 +302,36 @@ public:
     void NormalCircuitFinalLapsStep();
     void NormalCircuitEarlyLapsStep();
 
-    int frame() { return m4[3]; }
+    int frame() { return frameCount; }
 
-    int m24;
-    int m28;
-    int m32;
-    int m36;
-    int m40;
-    int m44;
-    int m48;
-    int m52;
-    int m56;
-    int m60;
-    int m64;
-    int m68;
-    int m72;
-    int m76;
-    CPlayerInputProxy *m80; /* the player's inputs */
-    CPlayerInputProxy *m84;
+    int replay;
+    int finishFrame;
+    int unused32;
+    int raceRunning;
+    int startEvent;
+    int startEventFrame;
+    int fadeOut;
+    int unused52;
+    int unused56;
+    int fadeOutFrame;
+    int unused64;
+    int unused68;
+    int resultPulse;
+    int started;
+    CPlayerInputProxy *playerInput; /* the player's inputs */
+    CPlayerInputProxy *secondInput;
     int state;
     InfoCar *car;
-    int m96;
-    int m100;
-    int m104;
+    int endFrame;
+    int finishWait;
+    int lapKind;
     CDirector director;
 };
 }
 
 using namespace RacePSP;
 
-extern InfoHandler D_1d1c44[];
+extern InfoHandler g_normalCircuitStates[];
 
 /* @implements 0x03e364 us _ZN7RacePSP22CInfoRaceNormalCircuitC2Ev
    WHAT IT DOES: builds the information on its base and makes its camera director. */
@@ -355,14 +358,14 @@ CInfoRaceNormalCircuit::~CInfoRaceNormalCircuit()
    number. */
 static inline Name CourseOf(const char *seq)
 {
-    Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", seq, 0));
+    Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
     return c;
 }
 
 /* Whether the race's sequence has the given number. */
 static inline bool SeqIs(int n)
 {
-    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)g_raceInfoOwner->seq.a, 0), s_cellSize[1]);
+    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (const char *)g_raceInfoOwner->seq.a, 0), s_cellSize[1]);
     return g_cellValue[0] == n;
 }
 
@@ -389,227 +392,227 @@ static inline bool SeqIs(int n)
    every read and keeps the pointer in s7. */
 void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
 {
-    f_038a6c();
+    ClearLapOffset();
     const char *name = s->m0;
     if (name)
-        m4[0] = (int)D_2407d0.Lookup(name, 0, D_2407d0.rowNames, D_2407d0.nRows);
+        sequenceRow = (int)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
     else
-        m4[0] = 0;
-    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), s_cellSize[1]);
-    m4[2] = g_cellValue[0];
-    m4[3] = 0;
-    m20 = s->m8;
+        sequenceRow = 0;
+    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0), s_cellSize[1]);
+    sequenceNumber = g_cellValue[0];
+    frameCount = 0;
+    seed = s->m8;
     state = 0;
-    m24 = s->m16;
-    if (m24) {
-        m96 = s->m20;
-        m48 = 0;
-        m28 = s->m20;
-        m60 = s->m20 - 60;
+    replay = s->m16;
+    if (replay) {
+        endFrame = s->m20;
+        fadeOut = 0;
+        finishFrame = s->m20;
+        fadeOutFrame = s->m20 - 60;
     } else {
-        m60 = -1;
-        m96 = -1;
-        m28 = -1;
-        m48 = 0;
+        fadeOutFrame = -1;
+        endFrame = -1;
+        finishFrame = -1;
+        fadeOut = 0;
     }
-    m80 = s->m28;
-    m84 = s->m32;
-    m44 = -1;
-    m36 = 0;
-    m40 = 0;
-    m72 = 0;
-    m104 = 0;
-    m76 = 0;
-    if (m24) {
-        m80->f_037d6c(1, s->m92);
+    playerInput = s->m28;
+    secondInput = s->m32;
+    startEventFrame = -1;
+    raceRunning = 0;
+    startEvent = 0;
+    resultPulse = 0;
+    lapKind = 0;
+    started = 0;
+    if (replay) {
+        playerInput->Open(1, s->m92);
     } else {
-        m80->f_037d6c(0, s->m92);
-        m84->f_0386a8();
+        playerInput->Open(0, s->m92);
+        secondInput->ResetChannels();
     }
-    g_raceInfoOwner->seq = D_2407d0.Find((const char *)m4[0]);
-    g_raceInfoOwner->course = CourseOf((const char *)m4[0]);
+    g_raceInfoOwner->seq = g_raceDataBase.Find((const char *)sequenceRow);
+    g_raceInfoOwner->course = CourseOf((const char *)sequenceRow);
     RaceInfo *ri = g_raceInfoOwner;
-    ri->m16 = m4[2];
-    ri->m20 = s->m16;
-    ri->m24 = s->m44;
-    ri->m28 = s->m48;
-    ri->m32 = 10800000;
-    ri->m36 = s->m12;
-    ri->m52 = -f_038af4();
+    ri->sequenceNumber = sequenceNumber;
+    ri->replay = s->m16;
+    ri->recordTime = s->m44;
+    ri->recordLapTime = s->m48;
+    ri->timeLeft = 10800000;
+    ri->laps = s->m12;
+    ri->m52 = -RandomTime();
     ri = g_raceInfoOwner;
-    ri->m48 = ri->m52 - s->m52 * 50 - 3000;
-    ri->m60 = s->m24->m12 + s->m24->m16;
-    ri->m64 = SeqIs(5);
-    g_raceInfoOwner->m68 = (SeqIs(4) || SeqIs(5)) ? Qualify() : 0;
+    ri->clock = ri->m52 - s->m52 * 50 - 3000;
+    ri->cars = s->m24->playerCars + s->m24->otherCars;
+    ri->timeTrial = SeqIs(5);
+    g_raceInfoOwner->qualifyPlace = (SeqIs(4) || SeqIs(5)) ? Qualify() : 0;
     ri = g_raceInfoOwner;
     ri->m72 = 0;
     ri->m84 = 0;
     ri->m88 = s->m100;
     ri->m92 = s->m104;
-    ri->m196 = s->m24->f_03b518(0);
-    InfoCar *c = s->m24->f_03b518(0);
-    c->m124 = 2;
+    ri->playerCar = s->m24->GetPlayerCar(0);
+    InfoCar *c = s->m24->GetPlayerCar(0);
+    c->finishKind = 2;
     car = c;
     ri = g_raceInfoOwner;
-    ri->car = Name(c->m92);
-    c->m10116 = m80;
-    ri->m112 = ri->m60 - 1;
-    ri->m124 = ri->m28;
-    ri->m104 = c->m124;
-    ri->m128 = -1;
-    ri->m108 = 0;
-    ri->m116 = 0;
-    ri->m120 = 0;
-    ri->m132 = 0;
-    ri->m136 = 0;
-    memcpy(g_cellValue, D_240740.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
-    ri->m156 = *(short *)g_cellValue;
+    ri->car = Name(c->carName);
+    c->input = playerInput;
+    ri->position = ri->cars - 1;
+    ri->bestLapTime = ri->recordLapTime;
+    ri->playerFinishKind = c->finishKind;
+    ri->bestLap = -1;
+    ri->lap = 0;
+    ri->lapClock = 0;
+    ri->lastLapTime = 0;
+    ri->raceTime = 0;
+    ri->finishTime = 0;
+    memcpy(g_cellValue, g_carDataBase.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
+    ri->redZone = *(short *)g_cellValue;
     ri = g_raceInfoOwner;
-    memcpy(g_cellValue, D_240740.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
-    ri->m160 = *(short *)g_cellValue;
-    f_038a80(0);
-    RaceLaps *l = g_raceInfoOwner->m200;
-    l->m2376 = 0;
-    l->m2384 = 0;
+    memcpy(g_cellValue, g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
+    ri->topRevs = *(short *)g_cellValue;
+    CopyCarState(0);
+    RaceLaps *l = g_raceInfoOwner->lapTimes;
+    l->sector = 0;
+    l->lap = 0;
     memcpy(g_cellValue, g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0), s_cellSize[1]);
-    l->m2404 = g_cellValue[0];
-    for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++) {
-        RaceLaps *l2 = g_raceInfoOwner->m200;
+    l->sectorCount = g_cellValue[0];
+    for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++) {
+        RaceLaps *l2 = g_raceInfoOwner->lapTimes;
         memcpy(g_cellValue, g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
-        l2->m2392[j] = *(short *)g_cellValue;
+        l2->sectorEnd[j] = *(short *)g_cellValue;
         for (int k = 0; k < 99; k++)
-            g_raceInfoOwner->m200->m0[k][j] = -1;
+            g_raceInfoOwner->lapTimes->sectorTimes[k][j] = -1;
     }
-    if (g_raceInfoOwner->m20 == 0) {
+    if (g_raceInfoOwner->replay == 0) {
         if (s->m56[0][0] == 0x7fffffff) {
-            RaceLaps *l3 = g_raceInfoOwner->m200;
+            RaceLaps *l3 = g_raceInfoOwner->lapTimes;
             int t = 0;
-            if (l3->m2404 == 2) {
+            if (l3->sectorCount == 2) {
                 for (int i = 0; i < 3; i++) {
                     t += 899295;
-                    l3->m18008[i][0] = t;
+                    l3->targetTimes[i][0] = t;
                     t += 900000;
-                    l3->m18008[i][1] = t;
-                    l3->m18008[i][2] = -1;
+                    l3->targetTimes[i][1] = t;
+                    l3->targetTimes[i][2] = -1;
                 }
-            } else if (l3->m2404 == 3) {
+            } else if (l3->sectorCount == 3) {
                 for (int i = 0; i < 3; i++) {
                     t += 719295;
-                    l3->m18008[i][0] = t;
+                    l3->targetTimes[i][0] = t;
                     t += 540000;
-                    l3->m18008[i][1] = t;
+                    l3->targetTimes[i][1] = t;
                     t += 540000;
-                    l3->m18008[i][2] = t;
+                    l3->targetTimes[i][2] = t;
                 }
             }
         } else {
             for (int i = 0; i < 3; i++)
-                for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++)
-                    g_raceInfoOwner->m200->m18008[i][j] = s->m56[i][j];
+                for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
+                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
         }
     }
     CCarJobCtrlPSP *ctrl = s->m24;
     ri = g_raceInfoOwner;
-    ri->m56 = 0;
-    ri->m216 = ctrl->m12 + ctrl->m16;
+    ri->phase = 0;
+    ri->m216 = ctrl->playerCars + ctrl->otherCars;
     ri->m204 = ctrl->m32;
     ri->m208 = ctrl->m28;
-    D_27eccc = 0;
-    director.Init(ctrl, ri->course, 0, D_23f7f0.m8);
+    g_racePhase = 0;
+    director.Init(ctrl, ri->course, 0, g_courseAreas.ringLength);
     ri = g_raceInfoOwner;
-    ri->m212 = director.Standing();
-    ri->m220 = director.f_0ee6b8();
-    for (int i = 0; i < s->m24->m16; i++)
-        g_raceInfoOwner->m200->m17956[i] = s->m24->f_03b530(i);
+    ri->standing = director.Standing();
+    ri->cameraShot = director.GetPlayerCar();
+    for (int i = 0; i < s->m24->otherCars; i++)
+        g_raceInfoOwner->lapTimes->cars[i] = s->m24->GetOtherCar(i);
 }
 
-/* @implements 0x03ed4c us CInfoRaceNormalCircuit8f_038a54
+/* @implements 0x03ed4c us _ZN7RacePSP22CInfoRaceNormalCircuit4StepEv
    WHAT IT DOES: the per frame step. Does nothing while the game is paused; otherwise runs the
    current state's handler, counts the frame and raises the flags whose frame has come: the
    end (returned), and the two timed events at +40 and +48. */
-int CInfoRaceNormalCircuit::f_038a54()
+int CInfoRaceNormalCircuit::Step()
 {
     GameFlags *g = g_mainLoopJob;
-    if (g->m11 || g->m12)
+    if (g->pauseMenuOpen || g->paused)
         return 0;
-    if (m72 == 1)
-        m72 = 2;
-    int r = (this->*D_1d1c44[state])();
-    int f = ++m4[3];
-    if (f == m96)
+    if (resultPulse == 1)
+        resultPulse = 2;
+    int r = (this->*g_normalCircuitStates[state])();
+    int f = ++frameCount;
+    if (f == endFrame)
         r = 1;
-    if (f == m44)
-        m40 = 1;
-    if (m4[3] == m60)
-        m48 = 1;
+    if (f == startEventFrame)
+        startEvent = 1;
+    if (frameCount == fadeOutFrame)
+        fadeOut = 1;
     return r;
 }
 
-/* @implements 0x03ee54 us CInfoRaceNormalCircuit8f_038a64
+/* @implements 0x03ee54 us _ZN7RacePSP22CInfoRaceNormalCircuit6FinishEv
    WHAT IT DOES: the end of the race: outside the replay writes the ranking into the race
    result, frees the ranking checker and the object at +80, and, outside the replay, notes the
    frame the race ended on and fills the race result: the final phase, the player's place,
    each lap's time from the player's sector times measured from the start line time (sectors
    2 or 3 a lap; -1 for a lap not timed), each lap's time converted for display and, when the
-   race was not completed, the player's sector times from the start (-1 elsewhere). */
-void CInfoRaceNormalCircuit::f_038a64()
+   race time is under the record time, the player's sector times from the start (-1 elsewhere). */
+void CInfoRaceNormalCircuit::Finish()
 {
-    if (m24 == 0)
-        director.f_0ee584();
-    director.f_0ee624();
-    if (m80)
-        f_037d50(m80);
-    if (m24)
+    if (replay == 0)
+        director.WriteResult();
+    director.FreeRecords();
+    if (playerInput)
+        FinishRecording(playerInput);
+    if (replay)
         return;
-    if (m28 < 0)
-        m28 = m4[3];
+    if (finishFrame < 0)
+        finishFrame = frameCount;
     RaceInfo *ri = g_raceInfoOwner;
     RaceResult *r = &g_raceResult;
-    g_raceResult.m0 = ri->m56;
-    r->me = ri->m112;
+    g_raceResult.finalPhase = ri->phase;
+    r->me = ri->position;
     r->best[2] = r->best[1] = r->best[0] = -1;
-    RaceLaps *l = ri->m200;
-    if (l->m2404 == 2) {
-        if (l->m0[0][0] >= 0 && l->m0[0][1] >= 0) {
-            r->best[0] = l->m0[0][1] - l->m0[ri->m36][0];
-            if (l->m0[1][0] >= 0 && l->m0[1][1] >= 0) {
-                r->best[1] = l->m0[1][1] - l->m0[0][1];
-                if (l->m0[2][0] >= 0 && l->m0[2][1] >= 0)
-                    r->best[2] = l->m0[2][1] - l->m0[1][1];
+    RaceLaps *l = ri->lapTimes;
+    if (l->sectorCount == 2) {
+        if (l->sectorTimes[0][0] >= 0 && l->sectorTimes[0][1] >= 0) {
+            r->best[0] = l->sectorTimes[0][1] - l->sectorTimes[ri->laps][0];
+            if (l->sectorTimes[1][0] >= 0 && l->sectorTimes[1][1] >= 0) {
+                r->best[1] = l->sectorTimes[1][1] - l->sectorTimes[0][1];
+                if (l->sectorTimes[2][0] >= 0 && l->sectorTimes[2][1] >= 0)
+                    r->best[2] = l->sectorTimes[2][1] - l->sectorTimes[1][1];
             }
         }
-    } else if (l->m2404 == 3) {
-        if (l->m0[0][0] >= 0 && l->m0[0][1] >= 0 && l->m0[0][2] >= 0) {
-            r->best[0] = l->m0[0][2] - l->m0[ri->m36][0];
-            if (l->m0[1][0] >= 0 && l->m0[1][1] >= 0 && l->m0[1][2] >= 0) {
-                r->best[1] = l->m0[1][2] - l->m0[0][2];
-                if (l->m0[2][0] >= 0 && l->m0[2][1] >= 0 && l->m0[2][2] >= 0)
-                    r->best[2] = l->m0[2][2] - l->m0[1][2];
+    } else if (l->sectorCount == 3) {
+        if (l->sectorTimes[0][0] >= 0 && l->sectorTimes[0][1] >= 0 && l->sectorTimes[0][2] >= 0) {
+            r->best[0] = l->sectorTimes[0][2] - l->sectorTimes[ri->laps][0];
+            if (l->sectorTimes[1][0] >= 0 && l->sectorTimes[1][1] >= 0 && l->sectorTimes[1][2] >= 0) {
+                r->best[1] = l->sectorTimes[1][2] - l->sectorTimes[0][2];
+                if (l->sectorTimes[2][0] >= 0 && l->sectorTimes[2][1] >= 0 && l->sectorTimes[2][2] >= 0)
+                    r->best[2] = l->sectorTimes[2][2] - l->sectorTimes[1][2];
             }
         }
     }
-    for (int i = 0; i < g_raceInfo->m36; i++) {
+    for (int i = 0; i < g_raceInfo->laps; i++) {
         if (g_raceResult.best[i] > 0)
-            g_raceResult.lap[i] = f_0eede0(g_raceResult.best[i], 1, D_23f7f0.m8);
+            g_raceResult.lap[i] = SectorDistanceToTime(g_raceResult.best[i], 1, g_courseAreas.ringLength);
         else
             g_raceResult.lap[i] = 0;
     }
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
             g_raceResult.rec[i].v[j] = -1;
-    if (g_raceInfoOwner->m132 < g_raceInfoOwner->m24) {
+    if (g_raceInfoOwner->raceTime < g_raceInfoOwner->recordTime) {
         for (int i = 0; i < 3; i++)
-            for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++)
-                g_raceResult.rec[i].v[j] = g_raceInfoOwner->m200->m0[i][j]
-                    - g_raceInfoOwner->m200->m0[g_raceInfoOwner->m36][0];
+            for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
+                g_raceResult.rec[i].v[j] = g_raceInfoOwner->lapTimes->sectorTimes[i][j]
+                    - g_raceInfoOwner->lapTimes->sectorTimes[g_raceInfoOwner->laps][0];
     }
 }
 
-/* @implements 0x03f1ac us CInfoRaceNormalCircuit8f_038a78
+/* @implements 0x03f1ac us _ZN7RacePSP22CInfoRaceNormalCircuit14StepInputProxyEv
    WHAT IT DOES: passes the object at +80 on to its handler. */
-void CInfoRaceNormalCircuit::f_038a78()
+void CInfoRaceNormalCircuit::StepInputProxy()
 {
-    f_037f48(m80);
+    StepInput(playerInput);
 }
 
 /* @implements 0x03f1c8 us NormalCircuitCountdownState
@@ -618,19 +621,19 @@ void CInfoRaceNormalCircuit::f_038a78()
    event two seconds on. */
 int CInfoRaceNormalCircuit::NormalCircuitCountdownState()
 {
-    f_038a80(0);
+    CopyCarState(0);
     RaceInfo *ri = g_raceInfoOwner;
-    ri->m48 += 50;
-    if (ri->m48 >= 0) {
+    ri->clock += 50;
+    if (ri->clock >= 0) {
         state = 1;
-        ri->m56 = 5;
-        D_27eccc = 5;
-        car->m124 = 0;
-        if (m24 == 0)
-            m44 = m4[3] + 120;
-        m76 = 1;
+        ri->phase = 5;
+        g_racePhase = 5;
+        car->finishKind = 0;
+        if (replay == 0)
+            startEventFrame = frameCount + 120;
+        started = 1;
     }
-    g_raceInfoOwner->m104 = car->m124;
+    g_raceInfoOwner->playerFinishKind = car->finishKind;
     return 0;
 }
 
@@ -639,21 +642,21 @@ int CInfoRaceNormalCircuit::NormalCircuitCountdownState()
    (state 5, phase 3) for two seconds; advances the race clock. */
 int CInfoRaceNormalCircuit::NormalCircuitRaceState()
 {
-    if (m24 == 0)
-        m36 = 1;
+    if (replay == 0)
+        raceRunning = 1;
     NormalCircuitEarlyLapsStep();
     RaceInfo *ri = g_raceInfoOwner;
-    if (ri->m32 <= 0) {
-        ri->m56 = 3;
-        D_27eccc = 3;
-        car->m124 = 3;
+    if (ri->timeLeft <= 0) {
+        ri->phase = 3;
+        g_racePhase = 3;
+        car->finishKind = 3;
         state = 5;
-        m100 = 120;
-        m36 = 0;
+        finishWait = 120;
+        raceRunning = 0;
     }
-    int c = car->m124;
-    ri->m104 = c;
-    ri->m48 += 50;
+    int c = car->finishKind;
+    ri->playerFinishKind = c;
+    ri->clock += 50;
     return 0;
 }
 
@@ -662,20 +665,20 @@ int CInfoRaceNormalCircuit::NormalCircuitRaceState()
    car's finish is of kind 2; then goes to state 4. */
 int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
 {
-    if (m24 == 0)
-        m36 = 1;
+    if (replay == 0)
+        raceRunning = 1;
     NormalCircuitFinalLapsStep();
     RaceInfo *ri = g_raceInfoOwner;
-    if (ri->m32 <= 0 && m104 != 2) {
-        ri->m56 = 3;
-        D_27eccc = 3;
-        car->m124 = 3;
+    if (ri->timeLeft <= 0 && lapKind != 2) {
+        ri->phase = 3;
+        g_racePhase = 3;
+        car->finishKind = 3;
         state = 4;
-        m100 = 120;
-        m36 = 0;
+        finishWait = 120;
+        raceRunning = 0;
     }
-    g_raceInfoOwner->m104 = car->m124;
-    g_raceInfoOwner->m48 += 50;
+    g_raceInfoOwner->playerFinishKind = car->finishKind;
+    g_raceInfoOwner->clock += 50;
     return 0;
 }
 
@@ -688,19 +691,19 @@ int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
    registers); here the load comes first and a fourth saved register is used. */
 int CInfoRaceNormalCircuit::NormalCircuitResultState()
 {
-    director.f_0ee788();
-    g_raceInfoOwner->m220 = director.f_0ee6b8();
-    g_raceInfoOwner->m104 = car->m124;
-    f_038a80(0);
-    g_raceInfoOwner->m48 += 50;
-    m104 = 0;
-    if (m24 == 0 && m96 < 0) {
+    director.UpdateTimeAttack();
+    g_raceInfoOwner->cameraShot = director.GetPlayerCar();
+    g_raceInfoOwner->playerFinishKind = car->finishKind;
+    CopyCarState(0);
+    g_raceInfoOwner->clock += 50;
+    lapKind = 0;
+    if (replay == 0 && endFrame < 0) {
         if (f_094254(g_radioInterface) == 1) {
-            m60 = m4[3] + 60;
-            m96 = m4[3] + 120;
-        } else if (m28 + 480 < m4[3]) {
-            m60 = m4[3] + 60;
-            m96 = m4[3] + 120;
+            fadeOutFrame = frameCount + 60;
+            endFrame = frameCount + 120;
+        } else if (finishFrame + 480 < frameCount) {
+            fadeOutFrame = frameCount + 60;
+            endFrame = frameCount + 120;
         }
     }
     return 0;
@@ -712,18 +715,18 @@ int CInfoRaceNormalCircuit::NormalCircuitResultState()
 int CInfoRaceNormalCircuit::NormalCircuitFinishAfterFinalLap()
 {
     NormalCircuitFinalLapsStep();
-    if (--m100 == 0 && m104 != 2) {
-        g_raceInfoOwner->m56 = 4;
+    if (--finishWait == 0 && lapKind != 2) {
+        g_raceInfoOwner->phase = 4;
         state = 6;
-        m72 = 1;
-        if (m24 == 0) {
-            m96 = m4[3] + 120;
-            m60 = m4[3] + 60;
+        resultPulse = 1;
+        if (replay == 0) {
+            endFrame = frameCount + 120;
+            fadeOutFrame = frameCount + 60;
         }
     }
-    int c = car->m124;
-    g_raceInfoOwner->m104 = c;
-    g_raceInfoOwner->m48 += 50;
+    int c = car->finishKind;
+    g_raceInfoOwner->playerFinishKind = c;
+    g_raceInfoOwner->clock += 50;
     return 0;
 }
 
@@ -732,18 +735,18 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterFinalLap()
 int CInfoRaceNormalCircuit::NormalCircuitFinishAfterRace()
 {
     NormalCircuitEarlyLapsStep();
-    if (--m100 == 0 && m104 != 2) {
-        g_raceInfoOwner->m56 = 4;
+    if (--finishWait == 0 && lapKind != 2) {
+        g_raceInfoOwner->phase = 4;
         state = 6;
-        m72 = 1;
-        if (m24 == 0) {
-            m96 = m4[3] + 120;
-            m60 = m4[3] + 60;
+        resultPulse = 1;
+        if (replay == 0) {
+            endFrame = frameCount + 120;
+            fadeOutFrame = frameCount + 60;
         }
     }
-    int c = car->m124;
-    g_raceInfoOwner->m104 = c;
-    g_raceInfoOwner->m48 += 50;
+    int c = car->finishKind;
+    g_raceInfoOwner->playerFinishKind = c;
+    g_raceInfoOwner->clock += 50;
     return 0;
 }
 
@@ -753,9 +756,9 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterRace()
    pointer are swapped (retail s1/s2), and retail loads the pointer in the call's slot. */
 int CInfoRaceNormalCircuit::NormalCircuitReplayState()
 {
-    g_raceInfoOwner->m220 = director.f_0ee6b8();
-    g_raceInfoOwner->m104 = car->m124;
-    f_038a80(0);
+    g_raceInfoOwner->cameraShot = director.GetPlayerCar();
+    g_raceInfoOwner->playerFinishKind = car->finishKind;
+    CopyCarState(0);
     return 0;
 }
 
@@ -767,139 +770,139 @@ int CInfoRaceNormalCircuit::NormalCircuitReplayState()
    and finishing times, the finish phase (state 3), the end schedule outside the replay, the
    last sector time and the ranking's finish. Otherwise kind 0 times the player's sector ends.
    Then the best lap, the ranking sort, the player's place and the director's shot, every
-   other car's sector and lap times, and the race clock (held at 900000 while the ranking
-   runs and the race is not over).
+   other car's sector and lap times, and the race clock (held at 900000 once a car has finished
+   and the race is not over).
    Remaining difference: two words, the same as the time attack's 0x0f013c. Retail keeps the
    sector end step's tracker result in a3, a register of its own; here it shares t0 with the
    first tracker result. */
 void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
 {
-    f_038a80(0);
-    director.f_0ee76c();
+    CopyCarState(0);
+    director.UpdateRace();
     float at = 0;
-    int clk = g_raceInfoOwner->m116;
+    int clk = g_raceInfoOwner->lapClock;
     int ph = clk / 3;
     ph = clk - ph * 3;
-    int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
+    int r = CrossingStep(car->tracker, &at, 50, 3, ph);
     if (r < -2) {
-        m104 = 0;
+        lapKind = 0;
     } else {
         InfoCar *c = car;
         RaceInfo *ri = g_raceInfoOwner;
-        int laps = c->m2212;
-        if (ri->m108 < laps) {
-            ri->m108 = laps;
-            if (laps == ri->m36)
-                m104 = 2;
+        int laps = c->lapsDone;
+        if (ri->lap < laps) {
+            ri->lap = laps;
+            if (laps == ri->laps)
+                lapKind = 2;
             else
-                m104 = 1;
+                lapKind = 1;
         } else {
-            m104 = 0;
+            lapKind = 0;
         }
     }
     RaceInfo *ri = g_raceInfoOwner;
-    RaceLaps *l = ri->m200;
-    int sec = l->m2376;
-    int lap = l->m2384;
-    float end = l->m2392[sec];
-    switch (m104) {
+    RaceLaps *l = ri->lapTimes;
+    int sec = l->sector;
+    int lap = l->lap;
+    float end = l->sectorEnd[sec];
+    switch (lapKind) {
     case 0: {
         float at2 = end;
-        int clk2 = ri->m132;
+        int clk2 = ri->raceTime;
         int ph2 = clk2 / 3;
         ph2 = clk2 - ph2 * 3;
-        r = f_0a8d5c(car->m2128, &at2, 50, 3, ph2);
-        if (r >= -2 && car->m2212 == lap) {
+        r = CrossingStep(car->tracker, &at2, 50, 3, ph2);
+        if (r >= -2 && car->lapsDone == lap) {
             RaceInfo *q = g_raceInfoOwner;
-            RaceLaps *l2 = q->m200;
-            if (sec != l2->m2404 - 1) {
-                l2->m0[lap][sec] = q->m48 + r;
-                l2->m2376++;
+            RaceLaps *l2 = q->lapTimes;
+            if (sec != l2->sectorCount - 1) {
+                l2->sectorTimes[lap][sec] = q->clock + r;
+                l2->sector++;
             }
         }
-        g_raceInfoOwner->m116 += 50;
-        g_raceInfoOwner->m132 += 50;
+        g_raceInfoOwner->lapClock += 50;
+        g_raceInfoOwner->raceTime += 50;
         break;
     }
     case 1:
-        ri->m120 = ri->m116 + r;
-        ri->m116 = 50 - r;
-        l->m0[lap][sec] = ri->m48 + r;
-        l->m2384++;
-        l->m2376 = 0;
-        ri->m132 += 50;
+        ri->lastLapTime = ri->lapClock + r;
+        ri->lapClock = 50 - r;
+        l->sectorTimes[lap][sec] = ri->clock + r;
+        l->lap++;
+        l->sector = 0;
+        ri->raceTime += 50;
         break;
     case 2:
-        ri->m116 = ri->m120 = ri->m116 + r;
-        ri->m132 += r;
-        ri->m136 = ri->m48 + r;
-        car->m124 = 1;
-        ri->m56 = 2;
-        D_27eccc = 2;
+        ri->lapClock = ri->lastLapTime = ri->lapClock + r;
+        ri->raceTime += r;
+        ri->finishTime = ri->clock + r;
+        car->finishKind = 1;
+        ri->phase = 2;
+        g_racePhase = 2;
         state = 3;
-        if (m24 == 0) {
-            if (m28 < 0)
-                m28 = m4[3] + 120;
-            if (m96 < 0) {
+        if (replay == 0) {
+            if (finishFrame < 0)
+                finishFrame = frameCount + 120;
+            if (endFrame < 0) {
                 if (f_094254(g_radioInterface) == 1) {
-                    m96 = m4[3] + 120;
-                    m60 = m4[3] + 60;
-                } else if (m28 + 480 < m4[3]) {
-                    m96 = m4[3] + 120;
-                    m60 = m4[3] + 60;
+                    endFrame = frameCount + 120;
+                    fadeOutFrame = frameCount + 60;
+                } else if (finishFrame + 480 < frameCount) {
+                    endFrame = frameCount + 120;
+                    fadeOutFrame = frameCount + 60;
                 }
             }
         }
         {
             RaceInfo *q = g_raceInfoOwner;
-            q->m200->m0[lap][sec] = q->m136;
-            q->m200->m2384++;
-            q->m200->m2376 = 0;
-            director.f_0ee704(q->m136, q->m132);
+            q->lapTimes->sectorTimes[lap][sec] = q->finishTime;
+            q->lapTimes->lap++;
+            q->lapTimes->sector = 0;
+            director.MarkPlayerFinished(q->finishTime, q->raceTime);
         }
-        m36 = 0;
+        raceRunning = 0;
         break;
     }
-    if (m104) {
+    if (lapKind) {
         RaceInfo *q = g_raceInfoOwner;
-        if (q->m120 < q->m124) {
-            q->m124 = q->m120;
-            q->m128 = q->m108 - 1;
+        if (q->lastLapTime < q->bestLapTime) {
+            q->bestLapTime = q->lastLapTime;
+            q->bestLap = q->lap - 1;
         }
     }
-    director.f_0ee1d8(0);
+    director.SortFirstOrder(0);
     RaceInfo *q = g_raceInfoOwner;
-    q->m112 = director.f_0ee66c();
+    q->position = director.GetPlayerPlace();
     RaceInfo *q2 = g_raceInfoOwner;
-    q2->m220 = director.f_0ee6b8();
+    q2->cameraShot = director.GetPlayerCar();
     for (int i = 0; i < 13; i++) {
-        InfoCar *c = g_raceInfoOwner->m200->m17956[i];
+        InfoCar *c = g_raceInfoOwner->lapTimes->cars[i];
         if (!c)
             break;
-        int lp = g_raceInfoOwner->m200->m17904[i];
-        if (lp == g_raceInfoOwner->m36)
+        int lp = g_raceInfoOwner->lapTimes->carLap[i];
+        if (lp == g_raceInfoOwner->laps)
             continue;
-        int clk3 = g_raceInfoOwner->m48;
-        sec = g_raceInfoOwner->m200->m17852[i];
-        float at3 = g_raceInfoOwner->m200->m2392[sec];
+        int clk3 = g_raceInfoOwner->clock;
+        sec = g_raceInfoOwner->lapTimes->carSector[i];
+        float at3 = g_raceInfoOwner->lapTimes->sectorEnd[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
+        int r3 = CrossingStep(c->tracker, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
-        RaceLaps *l3 = g_raceInfoOwner->m200;
-        if (l3->m17956[i]->m2212 < lp)
+        RaceLaps *l3 = g_raceInfoOwner->lapTimes;
+        if (l3->cars[i]->lapsDone < lp)
             continue;
-        l3->m2408[i][lp][sec] = g_raceInfoOwner->m48 + r3;
-        if (++l3->m17852[i] == l3->m2404) {
-            l3->m17852[i] = 0;
-            l3->m17904[i]++;
+        l3->carSectorTimes[i][lp][sec] = g_raceInfoOwner->clock + r3;
+        if (++l3->carSector[i] == l3->sectorCount) {
+            l3->carSector[i] = 0;
+            l3->carLap[i]++;
         }
     }
-    if (director.Running() && m104 != 2 && g_raceInfoOwner->m32 > 900050)
-        g_raceInfoOwner->m32 = 900000;
+    if (director.CarFinished() && lapKind != 2 && g_raceInfoOwner->timeLeft > 900050)
+        g_raceInfoOwner->timeLeft = 900000;
     else
-        g_raceInfoOwner->m32 -= 50;
+        g_raceInfoOwner->timeLeft -= 50;
 }
 
 /* @implements 0x03fb40 us NormalCircuitEarlyLapsStep
@@ -907,68 +910,68 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
    once the car has crossed the line onto its first lap, notes the start line time, starts the
    lap clock and the race time and goes to the race state (state 2, phase 1). Then the ranking
    sort, the player's place and the director's shot, every other car's sector and lap times,
-   and the race clock (held at 900000 while the ranking runs and the race is not over). */
+   and the race clock (held at 900000 once a car has finished and the race is not over). */
 void CInfoRaceNormalCircuit::NormalCircuitEarlyLapsStep()
 {
-    f_038a80(0);
-    director.f_0ee76c();
+    CopyCarState(0);
+    director.UpdateRace();
     float at = 0;
-    int clk = g_raceInfoOwner->m116;
+    int clk = g_raceInfoOwner->lapClock;
     int ph = clk / 3;
     ph = clk - ph * 3;
-    int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
+    int r = CrossingStep(car->tracker, &at, 50, 3, ph);
     if (r < -2) {
-        m104 = 0;
+        lapKind = 0;
     } else {
         InfoCar *c = car;
-        if (c->m2212 < 0) {
-            m104 = 0;
+        if (c->lapsDone < 0) {
+            lapKind = 0;
         } else {
-            m104 = 1;
-            g_raceInfoOwner->m108 = c->m2212;
+            lapKind = 1;
+            g_raceInfoOwner->lap = c->lapsDone;
         }
     }
-    if (m104) {
+    if (lapKind) {
         RaceInfo *ri = g_raceInfoOwner;
-        ri->m132 = ri->m116 = 50 - r;
-        ri->m200->m0[ri->m36][0] = ri->m48 + r;
+        ri->raceTime = ri->lapClock = 50 - r;
+        ri->lapTimes->sectorTimes[ri->laps][0] = ri->clock + r;
         state = 2;
-        ri->m56 = 1;
-        D_27eccc = 1;
+        ri->phase = 1;
+        g_racePhase = 1;
     }
-    director.f_0ee1d8(0);
+    director.SortFirstOrder(0);
     RaceInfo *ri = g_raceInfoOwner;
-    ri->m112 = director.f_0ee66c();
+    ri->position = director.GetPlayerPlace();
     RaceInfo *q2 = g_raceInfoOwner;
-    q2->m220 = director.f_0ee6b8();
+    q2->cameraShot = director.GetPlayerCar();
     for (int i = 0; i < 13; i++) {
-        InfoCar *c = g_raceInfoOwner->m200->m17956[i];
+        InfoCar *c = g_raceInfoOwner->lapTimes->cars[i];
         if (!c)
             break;
-        int lp = g_raceInfoOwner->m200->m17904[i];
-        if (lp == g_raceInfoOwner->m36)
+        int lp = g_raceInfoOwner->lapTimes->carLap[i];
+        if (lp == g_raceInfoOwner->laps)
             continue;
-        int clk3 = g_raceInfoOwner->m48;
-        int s3 = g_raceInfoOwner->m200->m17852[i];
-        float at3 = g_raceInfoOwner->m200->m2392[s3];
+        int clk3 = g_raceInfoOwner->clock;
+        int s3 = g_raceInfoOwner->lapTimes->carSector[i];
+        float at3 = g_raceInfoOwner->lapTimes->sectorEnd[s3];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
+        int r3 = CrossingStep(c->tracker, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
-        RaceLaps *l3 = g_raceInfoOwner->m200;
-        if (l3->m17956[i]->m2212 < lp)
+        RaceLaps *l3 = g_raceInfoOwner->lapTimes;
+        if (l3->cars[i]->lapsDone < lp)
             continue;
-        l3->m2408[i][lp][s3] = g_raceInfoOwner->m48 + r3;
-        if (++l3->m17852[i] == l3->m2404) {
-            l3->m17852[i] = 0;
-            l3->m17904[i]++;
+        l3->carSectorTimes[i][lp][s3] = g_raceInfoOwner->clock + r3;
+        if (++l3->carSector[i] == l3->sectorCount) {
+            l3->carSector[i] = 0;
+            l3->carLap[i]++;
         }
     }
-    if (director.Running() && m104 != 2 && g_raceInfoOwner->m32 > 900050)
-        g_raceInfoOwner->m32 = 900000;
+    if (director.CarFinished() && lapKind != 2 && g_raceInfoOwner->timeLeft > 900050)
+        g_raceInfoOwner->timeLeft = 900000;
     else
-        g_raceInfoOwner->m32 -= 50;
+        g_raceInfoOwner->timeLeft -= 50;
 }
 
 /* Two words of which only the first is set when made. */
