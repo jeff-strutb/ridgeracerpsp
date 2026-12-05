@@ -4129,6 +4129,7 @@ void SwgHandleReset(void *s);
 void f_04eee8(void *s, void *tag);
 void f_05daa4(void *s, int z);
 void f_05c7dc(void *a, void *b);
+void f_05c7dcn(void *, unsigned) __asm__("f_05c7dc");
 void f_05c950(void *a, char *e1, char *e2, char *b, char *e3);
 void f_05daa4(void *s, int z);
 int sceKernelCpuSuspendIntr(void);
@@ -4214,14 +4215,15 @@ bool f_05dcb8(TagVal05dcb8 *self, TagVal05dcb8 *o) {
 /* @draft 0x05db84 us f_05db84
    WHAT IT DOES: reads the object at the first word of *a0, decrements its counter at -4 inside an
    interrupt-disabled section, and calls f_04eee8 when the old counter was zero or less.
-   Remaining difference: not yet compared. */
+   Remaining difference (9 of 28 words): with the volatile counter form of the other string releases the body is retail's; only the delay slot of the final `blez s1` differs: retail fills it from the branch target (`move a0,s2`, the call argument) and keeps `lw ra` behind the call arm, ours fills it with the epilogue's `lw ra` (reorg takes the fall-through thread because the call arm is predicted unlikely; the same cause as f_058a44 and f_0552c4). */
 void f_05db84(char **a0) {
     G2 g;
     char *s0 = *a0;
     char *s2 = s0 - 12;
     int intr = sceKernelCpuSuspendIntr();
-    int s1 = *(int *)(s0 - 4);
-    *(int *)(s0 - 4) = *(int *)(s0 - 4) - 1;
+    volatile int *c = (volatile int *)(s0 - 4);
+    int s1 = *c;
+    *c += -1;
     sceKernelCpuResumeIntr(intr);
     if (s1 <= 0) f_04eee8(s2, &g);
 }
@@ -4229,12 +4231,13 @@ void f_05db84(char **a0) {
 /* @draft 0x05c8d0 us f_05c8d0
    WHAT IT DOES: appends the string at *a1 to the string at *a0 (rep layout: length at -12,
    capacity at -8), growing through f_05c7dc when the capacity is too small.
-   Remaining difference: not yet compared. */
+   Remaining difference (27 of 32 words): the reserve call takes the needed length (size + other size) as in retail, size now 124 bytes as retail; the string pointers sit in a2/t1 in retail and the source pointer is copied to a3 only for the call, while here the allocation puts the second string in a3/t0 from the first load (register numbering of the two reloaded pseudos, not analysed further). */
 void f_05c8d0(char **a0, char **a1) {
     char *A = *a0;
     char *B = *a1;
-    if ((unsigned)*(int *)(A - 8) < (unsigned)(*(int *)(B - 12) + *(int *)(A - 12))) {
-        f_05c7dc(a0, a1);
+    unsigned n = *(int *)(B - 12) + *(int *)(A - 12);
+    if (*(unsigned *)(A - 8) < n) {
+        f_05c7dcn(a0, n);
         B = *a1;
         A = *a0;
     }
