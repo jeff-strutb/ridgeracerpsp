@@ -1,18 +1,20 @@
 /* Retail 0x002fe8 to 0x00322c: one step of the decoder for the packed format of RRP.DAT, and
-   the accessors of a record of settings made of single values and tables of value pairs. */
+   the accessors of the sequence manager's request record (CSequence, the object g_sequence):
+   the sequence number to run, the course, and the tables of rival and player cars, each held as a
+   pair (name, second value). */
 
 #include <string.h>
 
 /* The decoder of the packed format; it keeps no state of its own. */
 struct Lz {
-    void f_002fe8(unsigned char **dst, unsigned char **src);
+    void DecodeStep(unsigned char **dst, unsigned char **src);
 };
 
-/* @implements 0x002fe8 us f_002fe8
+/* @implements 0x002fe8 us _ZN2Lz10DecodeStepEPPhS1_
    WHAT IT DOES: Decodes one token of the packed format. A 16 bit code above 0xfeff is a run of
    1 to 256 literal bytes copied from the input; any other code copies 3 to 34 bytes from 1 to
    2048 bytes back in the output. Both pointers are advanced. */
-void Lz::f_002fe8(unsigned char **dst, unsigned char **src)
+void Lz::DecodeStep(unsigned char **dst, unsigned char **src)
 {
     int code;
 
@@ -40,148 +42,149 @@ struct Pair {
     Pair() { a = 0; }
 };
 
-/* The record of settings. */
-struct Settings {
+/* The sequence manager (its full definition is in src/sequence/SequenceManager.cpp): the request
+   record the sequence is started from. */
+struct CSequence {
     int m0;
     int m4;
-    int m8;
-    Pair m12;
+    int sequenceNumber;
+    Pair course;
     unsigned char m20;
-    Pair first[16];
+    Pair rivals[16];
     int m152;
     Pair second[16];
     int m284;
     int m288;
     int m292;
-    Pair third[16];
+    Pair playerCars[16];
 
     void f_0030c0(int v);
-    void f_0030c8(int v);
-    void f_0030d0(Pair p);
+    void SetSequenceNumber(int v);
+    void SetCourse(Pair p);
     void f_0030ec(unsigned char v);
     void f_0030f4();
-    void f_003150(int i, Pair p);
-    void f_00317c(int i, Pair p);
+    void SetRival(int i, Pair p);
+    void SetPlayerCar(int i, Pair p);
     void f_0031a8(int v);
     int f_0031b0();
-    int f_0031b8();
-    Pair f_0031c0();
+    int GetSequenceNumber();
+    Pair GetCourse();
     unsigned char f_0031d4();
-    Pair f_0031dc(int i);
-    Pair f_003200(int i);
+    Pair GetRival(int i);
+    Pair GetPlayerCar(int i);
     int f_003224();
 };
 
 /* @implements 0x0030c0 us f_0030c0
-   WHAT IT DOES: Sets the first single value. */
-void Settings::f_0030c0(int v)
+   WHAT IT DOES: Sets the first single value (kept as it was: nothing reads it by name). */
+void CSequence::f_0030c0(int v)
 {
     m4 = v;
 }
 
-/* @implements 0x0030c8 us f_0030c8
-   WHAT IT DOES: Sets the second single value. */
-void Settings::f_0030c8(int v)
+/* @implements 0x0030c8 us _ZN9CSequence17SetSequenceNumberEi
+   WHAT IT DOES: Sets the number of the sequence to run (the menus, the demo, the race ...). */
+void CSequence::SetSequenceNumber(int v)
 {
-    m8 = v;
+    sequenceNumber = v;
 }
 
-/* @implements 0x0030d0 us f_0030d0
-   WHAT IT DOES: Sets the pair of values. */
-void Settings::f_0030d0(Pair p)
+/* @implements 0x0030d0 us _ZN9CSequence9SetCourseE4Pair
+   WHAT IT DOES: Sets the course (name and second value) the sequence will load. */
+void CSequence::SetCourse(Pair p)
 {
-    m12 = p;
+    course = p;
 }
 
 /* @implements 0x0030ec us f_0030ec
    WHAT IT DOES: Sets the flag. */
-void Settings::f_0030ec(unsigned char v)
+void CSequence::f_0030ec(unsigned char v)
 {
     m20 = v;
 }
 
 /* @implements 0x0030f4 us f_0030f4
-   WHAT IT DOES: Clears the first value of every pair in the first two tables. */
-void Settings::f_0030f4()
+   WHAT IT DOES: Clears the first value of every pair in the rival table and in the table after it. */
+void CSequence::f_0030f4()
 {
     int i, j;
 
     for (j = 0; j < 2; j++) {
-        first[j] = Pair();
+        rivals[j] = Pair();
         second[j] = Pair();
     }
     for (i = 0; i < 15; i++) {
-        first[i] = Pair();
+        rivals[i] = Pair();
         second[i] = Pair();
     }
 }
 
-/* @implements 0x003150 us f_003150
-   WHAT IT DOES: Sets one pair of the first table. */
-void Settings::f_003150(int i, Pair p)
+/* @implements 0x003150 us _ZN9CSequence8SetRivalEi4Pair
+   WHAT IT DOES: Sets rival car i (a computer car's record and its name). */
+void CSequence::SetRival(int i, Pair p)
 {
-    first[i] = p;
+    rivals[i] = p;
 }
 
-/* @implements 0x00317c us f_00317c
-   WHAT IT DOES: Sets one pair of the third table. */
-void Settings::f_00317c(int i, Pair p)
+/* @implements 0x00317c us _ZN9CSequence12SetPlayerCarEi4Pair
+   WHAT IT DOES: Sets player car i (a player's car record and its name). */
+void CSequence::SetPlayerCar(int i, Pair p)
 {
-    third[i] = p;
+    playerCars[i] = p;
 }
 
 /* @implements 0x0031a8 us f_0031a8
    WHAT IT DOES: Sets the third single value. */
-void Settings::f_0031a8(int v)
+void CSequence::f_0031a8(int v)
 {
     m288 = v;
 }
 
 /* @implements 0x0031b0 us f_0031b0
    WHAT IT DOES: Returns the first single value. */
-int Settings::f_0031b0()
+int CSequence::f_0031b0()
 {
     return m4;
 }
 
-/* @implements 0x0031b8 us f_0031b8
-   WHAT IT DOES: Returns the second single value. */
-int Settings::f_0031b8()
+/* @implements 0x0031b8 us _ZN9CSequence17GetSequenceNumberEv
+   WHAT IT DOES: Returns the number of the sequence to run. */
+int CSequence::GetSequenceNumber()
 {
-    return m8;
+    return sequenceNumber;
 }
 
-/* @implements 0x0031c0 us f_0031c0
-   WHAT IT DOES: Returns the pair of values. */
-Pair Settings::f_0031c0()
+/* @implements 0x0031c0 us _ZN9CSequence9GetCourseEv
+   WHAT IT DOES: Returns the course (name and second value). */
+Pair CSequence::GetCourse()
 {
-    return m12;
+    return course;
 }
 
 /* @implements 0x0031d4 us f_0031d4
    WHAT IT DOES: Returns the flag. */
-unsigned char Settings::f_0031d4()
+unsigned char CSequence::f_0031d4()
 {
     return m20;
 }
 
-/* @implements 0x0031dc us f_0031dc
-   WHAT IT DOES: Returns one pair of the first table. */
-Pair Settings::f_0031dc(int i)
+/* @implements 0x0031dc us _ZN9CSequence8GetRivalEi
+   WHAT IT DOES: Returns rival car i. */
+Pair CSequence::GetRival(int i)
 {
-    return first[i];
+    return rivals[i];
 }
 
-/* @implements 0x003200 us f_003200
-   WHAT IT DOES: Returns one pair of the third table. */
-Pair Settings::f_003200(int i)
+/* @implements 0x003200 us _ZN9CSequence12GetPlayerCarEi
+   WHAT IT DOES: Returns player car i. */
+Pair CSequence::GetPlayerCar(int i)
 {
-    return third[i];
+    return playerCars[i];
 }
 
 /* @implements 0x003224 us f_003224
    WHAT IT DOES: Returns the third single value. */
-int Settings::f_003224()
+int CSequence::f_003224()
 {
     return m288;
 }
