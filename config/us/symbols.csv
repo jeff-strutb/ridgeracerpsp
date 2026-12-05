@@ -660,3 +660,6 @@ addr,name,evidence
 0x169348,__pack_f,"libgcc fp-bit pack_f: the whole body of __make_fp 0x168e10 after it stores class, sign, exponent and the 32 bit fraction to a 16 byte unpacked struct on the stack"
 0x1b7dd8,__thenan_df,"libgcc fp-bit's quiet NaN constant: _fpadd_parts 0x164068 returns its address when infinities of opposite sign are added (makenan)"
 0x16da00,_mbtowc_r,"called by _mbrtowc_r 0x16d950 with (ptr, pwc, s, n, ps) and an error value of -1 sets EILSEQ there; src/lib/LibcStdio.c tags this address _mbrtowc_r, but the fingerprint of 0x16d950 (116 bytes) is _mbrtowc_r and 0x16da00 is libc.a mbtowc_r"
+0x16f200,__DTOR_LIST__,start of .dtors: 0x000040 loads the static p initialised to __DTOR_LIST__+1 (0x16f204) and calls the entries until a zero word
+0x16f2c4,__EH_FRAME_BEGIN__,start of .eh_frame: 0x0000c8 passes it (lui 0x17 / addiu -3388) as the first argument of __register_frame_info
+0x16f2c0,__JCR_LIST__,the .jcr section: 0x0000c8 loads its first word and passes its address to _Jv_RegisterClasses when it is non-zero
