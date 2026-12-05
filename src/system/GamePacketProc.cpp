@@ -219,10 +219,10 @@ void GamePacketProc::Clear()
     }
 }
 
-/* @implements 0x082fec us f_082fec
+/* @implements 0x082fec us DecodePacketHeader
    WHAT IT DOES: Decodes a packet header: the data type from bits 8 to 15 selects the queue and
    size from the table, the low byte is the channel. */
-void f_082fec(int header, PacketInfo *info)
+void DecodePacketHeader(int header, PacketInfo *info)
 {
     /* The data types: queue, channel and data size. */
     static const PacketInfo D_1a75c4[4] = {
@@ -362,7 +362,7 @@ struct Reply {
 void GamePacketProc::Receive(int from, int header, char *data, int size)
 {
     PacketInfo info;
-    f_082fec(header, &info);
+    DecodePacketHeader(header, &info);
     if (size < info.size) {
         iprintf("GamePacketProc::ERROR: size=%d, ndh.DataType=%d(%s), DataSize=%d\n", size,
                 info.type, f_082e34(info.type), info.size);
@@ -372,7 +372,7 @@ void GamePacketProc::Receive(int from, int header, char *data, int size)
         PacketInfo r;
         Reply rep;
         int t;
-        f_082fec(0x300, &r);
+        DecodePacketHeader(0x300, &r);
         t = m0 - 50;
         if (t < 0)
             t = 0;
@@ -389,7 +389,7 @@ void GamePacketProc::Receive(int from, int header, char *data, int size)
     }
 }
 
-GamePacketProc D_241760;
+GamePacketProc g_gamePacketProc;
 
 /* @implements 0x083480 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global packet processor at start up and destroys it at exit. */

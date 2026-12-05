@@ -21,10 +21,10 @@ void f_100ef0(void);
 
 extern int D_1d5e08;            /* use the second pass */
 extern unsigned char D_1d5a88[]; /* the picture fade is on */
-extern int D_1d5e20;            /* fade colours (ScreenFade.cpp) */
-extern int D_27f150;
-extern int D_27f154;
-extern int D_27f158;
+extern int g_fadeInset;            /* fade colours (ScreenFade.cpp) */
+extern int g_fadeLevel;
+extern int g_fadeCentreAlpha;
+extern int g_fadeGrey;
 
 class CFadeSequence {
 public:
@@ -118,24 +118,24 @@ int CFadeSequence::f_0ff81c(int a, int b)
             if (m0 >= 30)
                 m20 = 1;
             float t = (float)m0 / 30.0f;
-            D_1d5e20 = 7;
-            D_27f158 = 37;
+            g_fadeInset = 7;
+            g_fadeGrey = 37;
             float u = 1.0f - t;
-            D_27f154 = (int)(u * 110.0f + t * 0.0f);
-            D_27f150 = (int)(u * 145.0f + t * 150.0f);
+            g_fadeCentreAlpha = (int)(u * 110.0f + t * 0.0f);
+            g_fadeLevel = (int)(u * 145.0f + t * 150.0f);
             break;
         }
     case 2:
-        D_27f150 = 150;
-        D_1d5e20 = 7;
-        D_27f158 = 37;
-        D_27f154 = 0;
+        g_fadeLevel = 150;
+        g_fadeInset = 7;
+        g_fadeGrey = 37;
+        g_fadeCentreAlpha = 0;
         break;
     case 3:
-        D_27f154 = (int)(m16 * 0.0f);
-        D_1d5e20 = (int)(m16 * 7.0f);
-        D_27f150 = (int)(m16 * 150.0f);
-        D_27f158 = 37;
+        g_fadeCentreAlpha = (int)(m16 * 0.0f);
+        g_fadeInset = (int)(m16 * 7.0f);
+        g_fadeLevel = (int)(m16 * 150.0f);
+        g_fadeGrey = 37;
         break;
     }
     b = f_100bc4(b);

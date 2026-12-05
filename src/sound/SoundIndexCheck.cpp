@@ -4,10 +4,10 @@
 
 int f_10bd9c(int a, int idx);
 
-/* @implements 0x10bd3c us f_10bd3c
+/* @implements 0x10bd3c us RadioConditionNumber
    WHAT IT DOES: Returns the 16 bit index in the second argument when it is below 84; otherwise
    passes the first argument and the index on to the fallback f_10bd9c and returns its result. */
-int f_10bd3c(int a, short idx)
+int RadioConditionNumber(int a, short idx)
 {
     if (idx < 84)
         return idx;

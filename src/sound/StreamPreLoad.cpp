@@ -6,10 +6,10 @@
 void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
-int f_114ac0(void *header);
-int f_114ae4(void *header);
-int f_114b08(void *header);
-int f_114b2c(void *header, int stream);
+int PreloadUnitSize(void *header);
+int PreloadStreamCount(void *header);
+int PreloadSize(void *header);
+int PreloadStreamOffset(void *header, int stream);
 }
 
 namespace Stream {
@@ -118,7 +118,7 @@ int CStreamPreLoad::GetUnitSize(int pack)
         SoundDebugPrint("StreamPreLoad: GetUnitSize Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114ac0(packHeader);
+    return PreloadUnitSize(packHeader);
 }
 
 /* @implements 0x095e70 us _ZN6Stream14CStreamPreLoad12GetStreamNumEi
@@ -133,7 +133,7 @@ int CStreamPreLoad::GetStreamNum(int pack)
         SoundDebugPrint("StreamPreLoad: GetStreamNum Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114ae4(packHeader);
+    return PreloadStreamCount(packHeader);
 }
 
 /* @implements 0x095ebc us _ZN6Stream14CStreamPreLoad11GetPackSizeEi
@@ -148,7 +148,7 @@ int CStreamPreLoad::GetPackSize(int pack)
         SoundDebugPrint("StreamPreLoad: GetPackSize Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114b08(packHeader);
+    return PreloadSize(packHeader);
 }
 
 /* @draft 0x095f08 us _ZN6Stream14CStreamPreLoad14SearchBuffAddrEii
@@ -168,7 +168,7 @@ int CStreamPreLoad::SearchBuffAddr(int pack, int stream)
     } else if (!buffer) {
         SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
     } else {
-        int off = f_114b2c(packHeader, stream);
+        int off = PreloadStreamOffset(packHeader, stream);
         if (off < 0)
             return 0;
         return (int)(buffer + off);

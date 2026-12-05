@@ -293,12 +293,12 @@ void f_024930(struct H024 *h)
     h->flags = fl | 1;
 }
 
-/* @draft 0x0249a0 us f_0249a0
+/* @draft 0x0249a0 us WriteTextureSelect
    WHAT IT DOES: Writes into a display list the GE calls of a texture's palette load list and
    select list (base, then call, for each one it has). Returns the new end of the list.
    Remaining: retail rematerialises 0x10000000 and 0x0a000000 per block (only the 0xffffff mask is shared); here both stay in registers. nmQ: an inline put(p, a) helper called twice gives retail's
    `move t0,a0` copy of info but still shares the constants and copies p (34 words), reverted. */
-unsigned int *f_0249a0(struct CInfo *info, unsigned int *p)
+unsigned int *WriteTextureSelect(struct CInfo *info, unsigned int *p)
 {
     int a = info->clutCall;
     unsigned int base = ((a >> 24) & 0xf) << 16 | 0x10000000;
@@ -317,22 +317,22 @@ unsigned int *f_0249a0(struct CInfo *info, unsigned int *p)
     return p;
 }
 
-/* @implements 0x024a28 us f_024a28
+/* @implements 0x024a28 us ForgetLastTexture
    WHAT IT DOES: Forgets the last palette and texture selected. */
-void f_024a28(void)
+void ForgetLastTexture(void)
 {
     D_23c7a4 = 0;
     D_23c7a8 = 0;
 }
 
-/* @draft 0x024a3c us f_024a3c
-   WHAT IT DOES: Like f_0249a0, but skips the palette or select list call when it is the one
+/* @draft 0x024a3c us WriteTextureSelectCached
+   WHAT IT DOES: Like WriteTextureSelect, but skips the palette or select list call when it is the one
    selected last. Returns the new end of the list.
-   Remaining: same constant sharing difference as f_0249a0, and the cache compare is scheduled earlier in retail.
+   Remaining: same constant sharing difference as WriteTextureSelect, and the cache compare is scheduled earlier in retail.
    nmQ: here sched1's interblock pass speculates the base/call arithmetic above `beqz a`
    (retail computes it after the test, constants per block). -fno-sched-interblock for the
    file gives retail's size (176) but still 43 words and loses three EXACT; not the answer. */
-unsigned int *f_024a3c(struct CInfo *info, unsigned int *p)
+unsigned int *WriteTextureSelectCached(struct CInfo *info, unsigned int *p)
 {
     int a = info->clutCall;
     if (a) {

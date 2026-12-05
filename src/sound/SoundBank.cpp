@@ -242,25 +242,25 @@ void f_10d900(unsigned int size)
     D_27f170->f_10d44c(size);
 }
 
-/* @implements 0x10d93c us f_10d93c
+/* @implements 0x10d93c us DeleteBankList
    WHAT IT DOES: Frees the bank buffer and deletes the bank list. */
-void f_10d93c(void)
+void DeleteBankList(void)
 {
     D_27f170->f_10d4b0();
     delete D_27f170;
     D_27f170 = 0;
 }
 
-/* @implements 0x10d988 us f_10d988
+/* @implements 0x10d988 us LoadBank
    WHAT IT DOES: Loads a bank. */
-int f_10d988(BankHeader *h, void *src, unsigned short *id)
+int LoadBank(BankHeader *h, void *src, unsigned short *id)
 {
     return D_27f170->f_10d4d4(h, src, id);
 }
 
-/* @implements 0x10d9bc us f_10d9bc
+/* @implements 0x10d9bc us ReleaseLastBank
    WHAT IT DOES: Releases the most recently loaded bank. */
-int f_10d9bc(void)
+int ReleaseLastBank(void)
 {
     return D_27f170->f_10d6f8();
 }
@@ -272,16 +272,16 @@ void f_10d9dc(unsigned short i, int a)
     D_27f170->f_10d858(i, a);
 }
 
-/* @implements 0x10da0c us f_10da0c
+/* @implements 0x10da0c us ReleaseAllBanks
    WHAT IT DOES: Releases every bank. */
-void f_10da0c(void)
+void ReleaseAllBanks(void)
 {
     D_27f170->f_10d810();
 }
 
-/* @implements 0x10da30 us f_10da30
+/* @implements 0x10da30 us IsBankSlotFree
    WHAT IT DOES: Returns 0 when slot i holds a bank. */
-int f_10da30(unsigned short i)
+int IsBankSlotFree(unsigned short i)
 {
     return D_27f170->f_10d7c0(i);
 }

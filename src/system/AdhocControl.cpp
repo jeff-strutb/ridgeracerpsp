@@ -2,7 +2,7 @@
    the console's wireless ad hoc networking up and down. It initialises the network
    libraries, scans for other consoles on the configured channel, joins the game's group and
    tracks the progress through a state number that the library's event handler advances.
-   The single instance is D_241e98; the static data's start and exit entries end the file
+   The single instance is g_adhocControl; the static data's start and exit entries end the file
    (0x088b18). The function at 0x0882d0 before it returns an empty name. */
 
 #include <stdlib.h>
@@ -24,7 +24,7 @@ int sceNetAdhocctlGetState(int *state);
 int sceNetAdhocctlGetScanInfo(int *size, void *buf);
 int sceUtilityGetSystemParamInt(int id, int *value);
 int sceKernelDelayThread(unsigned int usec);
-char *f_10bdac(void);
+char *GetProductCode(void);
 }
 
 /* The game's ad hoc id: the type and the product code. */
@@ -84,7 +84,7 @@ public:
     bool joining;
 };
 
-CAdhocControl D_241e98;
+CAdhocControl g_adhocControl;
 
 /* @implements 0x0882d0 us f_0882d0
    WHAT IT DOES: Returns an empty name. */
@@ -151,7 +151,7 @@ void CAdhocControl::f_088350()
    WHAT IT DOES: The library's event handler: passes the event to the object. */
 void f_08835c(int event, int error, void *arg)
 {
-    D_241e98.f_088390(event, error, arg);
+    g_adhocControl.f_088390(event, error, arg);
 }
 
 /* @implements 0x088390 us f_088390
@@ -227,7 +227,7 @@ int CAdhocControl::f_0884f0()
     if (r < 0)
         goto fail;
     started = 1;
-    memcpy(D_1d3d24.product, f_10bdac(), 9);
+    memcpy(D_1d3d24.product, GetProductCode(), 9);
     r = sceNetAdhocctlInit(0x4000, 18, &D_1d3d24);
     if (r < 0)
         goto fail;

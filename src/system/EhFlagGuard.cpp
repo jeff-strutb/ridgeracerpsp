@@ -21,19 +21,19 @@ extern "C" void f_1525d0(void)
         D_1d8294 = 0;
 }
 
-/* @implements 0x1525fc us f_1525fc
+/* @implements 0x1525fc us __cxa_get_globals_fast
    WHAT IT DOES: returns the runtime object at D_290bc0 when the flag word is zero, else null.
    HOW: tests the flag and returns the address or 0.
    WAITS: no
    entry: reads D_1d8294; exit: v0 = &D_290bc0 or 0 */
-extern "C" char *f_1525fc(void)
+extern "C" char *__cxa_get_globals_fast(void)
 {
     if (D_1d8294 != 0)
         return 0;
     return D_290bc0;
 }
 
-/* @draft 0x15261c us f_15261c
+/* @draft 0x15261c us __cxa_get_globals
    WHAT IT DOES: hands out the runtime object at D_290bc0 once the flag word is zero.
    HOW: a negative flag is cleared by f_1525d0; any flag still non zero calls malloc(8) and
    terminates.
@@ -42,7 +42,7 @@ extern "C" char *f_1525fc(void)
    Remaining difference: same blocks as retail, but retail keeps the flag address as one
    hi part in s0 and builds &D_290bc0 before the first test; ours hoists a second copy
    (move s0,v1) and builds it at the exit. Cause not found. */
-extern "C" char *f_15261c(void)
+extern "C" char *__cxa_get_globals(void)
 {
     while (D_1d8294 != 0) {
         if (D_1d8294 >= 0) {

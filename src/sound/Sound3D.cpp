@@ -72,7 +72,7 @@ struct SasVoice3 {
 };
 
 extern "C" {
-float *f_10e18c(void);
+float *GetSound3DParams(void);
 SasVoice3 *f_10d160(int a, int ch);
 int f_10fb44(int ch, short pitch);
 void f_10fc04(int ch, float scale);
@@ -117,7 +117,7 @@ public:
    the bank tables and the voices. */
 int C3DSound::f_114234()
 {
-    float *cfg = f_10e18c();
+    float *cfg = GetSound3DParams();
     int i;
 
     m2880 = cfg[0];

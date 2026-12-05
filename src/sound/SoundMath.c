@@ -39,8 +39,8 @@ typedef struct FxDef {
     FxParams p;
 } FxDef;
 
-int f_10dfcc(short id, BusMix *m);
-FxDef *f_10e0b4(int i);
+int MixBusChain(short id, BusMix *m);
+FxDef *GetFxDef(int i);
 void f_11b30c(int type);                 /* SAS effect type */
 void f_11b274(int dry, int wet);         /* SAS effect dry and wet switches */
 void f_11b2c0(int delay, int feedback);  /* SAS effect parameters */
@@ -74,7 +74,7 @@ static __inline__ int Round(float f)
 /* Applies FX slot i's settings to the SAS effect unit. */
 static __inline__ int ApplyFx(unsigned char i)
 {
-    FxParams *p = &f_10e0b4(i)->p;
+    FxParams *p = &GetFxDef(i)->p;
     f_11b30c(p->type - 1);
     f_11b274(1, 1);
     f_11b2c0(p->delay, p->feedback);
@@ -88,7 +88,7 @@ static __inline__ int ApplyFx(unsigned char i)
 int f_11529c(void)
 {
     BusMix m;
-    int r = f_10dfcc(1, &m);
+    int r = MixBusChain(1, &m);
 
     if (r < 0)
         return r;
@@ -271,9 +271,9 @@ float f_115744(float x)
     return r;
 }
 
-/* @implements 0x1157c8 us f_1157c8
+/* @implements 0x1157c8 us NuDebugPrint
    WHAT IT DOES: The debug print, compiled out. */
-void f_1157c8(const char *fmt, ...)
+void NuDebugPrint(const char *fmt, ...)
 {
 }
 

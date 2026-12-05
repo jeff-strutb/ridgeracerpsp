@@ -16,7 +16,7 @@ struct BusMix {
 };
 
 extern "C" {
-int f_10dfcc(short id, BusMix *m);
+int MixBusChain(short id, BusMix *m);
 int f_110630(int t, int level);
 void f_110664(int pan, int *l, int *r);
 void f_110d24(int ch);
@@ -159,9 +159,9 @@ int CSasVoices::f_10ca04()
             int l, r, sl, sr;
             float s;
 
-            f_10dfcc(v->busA, &a);
+            MixBusChain(v->busA, &a);
             v->level = f_110630(v->curve, (int)(a.vol * v->gain * (v->mod * v->vol + v->base) * 255.0f)) << 4;
-            f_10dfcc(v->busB, &b);
+            MixBusChain(v->busB, &b);
             if (b.n == 1 && b.bus[0] == 1)
                 s = b.vol * v->send / 127.0f;
             else

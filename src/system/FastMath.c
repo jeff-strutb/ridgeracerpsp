@@ -124,10 +124,10 @@ float CosTableHalfTurn(float x)
     return ((c[0] * x + c[1]) * x + c[2]) * x + c[3];
 }
 
-/* @implements 0x099efc us f_099efc
+/* @implements 0x099efc us SinPolyReduced
    WHAT IT DOES: Sine by a degree 11 polynomial after reducing the angle by the nearest
    multiple of pi (negated for odd multiples). */
-float f_099efc(float x)
+float SinPolyReduced(float x)
 {
     float k = x * 0.318309873f;
     int n;
@@ -146,13 +146,13 @@ float f_099efc(float x)
     return p;
 }
 
-/* @draft 0x099fc4 us f_099fc4
+/* @draft 0x099fc4 us SinPolyHalfTurn
    WHAT IT DOES: Sine by a degree 11 polynomial for an angle within a half turn (mirrored
    about a quarter turn).
    Remaining difference: retail builds |x| in f0, then copies it to f3 (mov.s f3,f0) for the
    rest; here |x| goes straight to f3 (one word shorter). nmQ tried |x| in the result
    variable p then `a = p;`: 43 words differ, reverted. */
-float f_099fc4(float x)
+float SinPolyHalfTurn(float x)
 {
     float a = x;
     float z, p;
@@ -167,10 +167,10 @@ float f_099fc4(float x)
     return p;
 }
 
-/* @implements 0x09a07c us f_09a07c
+/* @implements 0x09a07c us CosPolyReduced
    WHAT IT DOES: Cosine by a degree 10 polynomial after reducing the angle by the nearest
    multiple of pi (negated for odd multiples). */
-float f_09a07c(float x)
+float CosPolyReduced(float x)
 {
     float k = x * 0.318309873f;
     int n;
@@ -189,10 +189,10 @@ float f_09a07c(float x)
     return p;
 }
 
-/* @implements 0x09a154 us f_09a154
+/* @implements 0x09a154 us CosPolyHalfTurn
    WHAT IT DOES: Cosine by a degree 10 polynomial for an angle within a half turn (mirrored
    about a quarter turn, negated past it). */
-float f_09a154(float x)
+float CosPolyHalfTurn(float x)
 {
     float a, z, p;
     if (x < 0.0f)
@@ -207,11 +207,11 @@ float f_09a154(float x)
     return p;
 }
 
-/* @implements 0x09a218 us f_09a218
+/* @implements 0x09a218 us TanPoly
    WHAT IT DOES: Tangent: reduces the angle by the nearest multiple of a quarter turn, takes
    a rational approximation of the reduced angle's tangent and returns it, or for odd
    multiples minus its reciprocal (the largest float when the reduced angle is zero). */
-float f_09a218(float x)
+float TanPoly(float x)
 {
     float k = x * 0.636619747f;
     int n;
@@ -363,10 +363,10 @@ float AtanPoly(float x)
     return r;
 }
 
-/* @implements 0x09a86c us f_09a86c
+/* @implements 0x09a86c us Atan2PolyUnchecked
    WHAT IT DOES: Two argument arctangent of y over x by the polynomial, by octant (as
    Atan2Table). */
-float f_09a86c(float y, float x)
+float Atan2PolyUnchecked(float y, float x)
 {
     if (y >= 0.0f) {
         if (x >= 0.0f) {
@@ -391,10 +391,10 @@ float f_09a86c(float y, float x)
     return 4.45445494e-06f - AtanPolyUnit(x / y) - 1.57080078f;
 }
 
-/* @implements 0x09a9dc us f_09a9dc
+/* @implements 0x09a9dc us Atan2Poly
    WHAT IT DOES: The polynomial two argument arctangent, returning zero when both
    arguments are within float epsilon of zero. */
-float f_09a9dc(float y, float x)
+float Atan2Poly(float y, float x)
 {
     if (fabsf(x) < 1.1920929e-07f && fabsf(y) < 1.1920929e-07f)
         return 0.0f;

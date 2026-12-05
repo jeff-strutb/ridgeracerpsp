@@ -28,7 +28,7 @@ struct SasVoice {
 };
 
 extern "C" {
-GroupRow *f_10e180(void);
+GroupRow *GetBusGroups(void);
 SasVoice *f_10d160(int a, int ch);
 void f_10d29c(int ch);
 void f_10d2e8(int ch);
@@ -55,7 +55,7 @@ extern CVoiceGroups *D_281eb8;
    WHAT IT DOES: Sets every configured group up empty with its voice limit. */
 void CVoiceGroups::f_110790()
 {
-    GroupRow *row = f_10e180();
+    GroupRow *row = GetBusGroups();
     int i, j;
 
     for (i = 0; i < 32; i++) {

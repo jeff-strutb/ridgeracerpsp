@@ -29,10 +29,10 @@ extern "C" {
 int f_10da7c(unsigned short name);
 int f_10dad4(unsigned short bank);
 int f_10fd4c(unsigned short bank, unsigned short idx, short a, short b, SoundReq *q, int mode, float vol, int bus, float gain);
-void f_10c5a4(SoundReq *r);
-int f_10c764(SoundReq *r, float v);
-void f_10d334(struct Listener *l, int a, unsigned short *b);
-int f_10d360(void);
+void nuSoundKeyOff(SoundReq *r);
+int nuSoundSetVol(SoundReq *r, float v);
+void NuSoundLoadBank(struct Listener *l, int a, unsigned short *b);
+int NuSoundReleaseLastBank(void);
 }
 
 /* The 3D sound object of the next object file. */
@@ -247,7 +247,7 @@ int f_113ff8(void *pos, void *vel, void *x, SoundReq *r)
 int f_114048(int unused, short a, void *pos, void *vel, void *x, SoundReq *r, float vol)
 {
     if ((unsigned int)r->ch < 32) {
-        f_10c764(r, vol);
+        nuSoundSetVol(r, vol);
         D_2826d0->f_114854(r->ch, a);
         D_2826d0->f_1147dc(r, pos, vel, x);
         return 0;
@@ -259,7 +259,7 @@ int f_114048(int unused, short a, void *pos, void *vel, void *x, SoundReq *r, fl
    WHAT IT DOES: Stops sound r (0x10c5a4). */
 int f_1140f4(SoundReq *r)
 {
-    f_10c5a4(r);
+    nuSoundKeyOff(r);
     return 0;
 }
 
@@ -301,7 +301,7 @@ int f_114170(float v)
    (the record's own register) before copying it to a3; here the two are swapped. */
 int f_114184(Listener *l, int a, unsigned short *b)
 {
-    f_10d334(l, a, b);
+    NuSoundLoadBank(l, a, b);
     D_2826d0->f_1148f4(l->n, *b, &l->e[l->n]);
     return 0;
 }
@@ -311,7 +311,7 @@ int f_114184(Listener *l, int a, unsigned short *b)
 void f_1141e8(void)
 {
     D_2826d0->f_11490c();
-    f_10d360();
+    NuSoundReleaseLastBank();
 }
 
 /* @implements 0x114210 us f_114210

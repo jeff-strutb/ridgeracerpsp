@@ -128,11 +128,11 @@ extern unsigned char D_1d77b8[][256];
 extern unsigned char D_1d79b8[];
 extern int D_281eb4;
 
-int f_10c09c(unsigned short bank, unsigned short idx, short a, short b, SoundReq *r, float v);
-int f_10c1f8(unsigned short bank, unsigned short idx, short a, short b, SoundReq *r, float v);
-int f_10c5a4(SoundReq *r);
+int nuSoundKeySetOnID(unsigned short bank, unsigned short idx, short a, short b, SoundReq *r, float v);
+int nuSoundKeySetOnHandle(unsigned short bank, unsigned short idx, short a, short b, SoundReq *r, float v);
+int nuSoundKeyOff(SoundReq *r);
 float f_10c698(SoundReq *r);
-int f_10c764(SoundReq *r, float v);
+int nuSoundSetVol(SoundReq *r, float v);
 int f_10d0a4(void);
 int f_10d0d0(void);
 int f_10d140(void);
@@ -145,11 +145,11 @@ int f_10d274(int ch);
 int f_10d2c4(void);
 int f_10d2e8(int ch);
 int f_10d310(void);
-int f_10da30(unsigned short bank);
+int IsBankSlotFree(unsigned short bank);
 unsigned int f_10da58(unsigned short bank);
 SoundEntry *f_10daa4(unsigned short bank, unsigned short idx);
-int f_10dd90(int i);
-int f_10dfcc(short id, BusMix *m);
+int TakeBusDirty(int i);
+int MixBusChain(short id, BusMix *m);
 int f_10eaec(SoundReq *r);
 int f_10eb28(SoundReq *q, SoundVoice *v, int flag);
 int f_110dbc(int a, int *out, int bus);
@@ -167,7 +167,7 @@ int f_11afdc(int ch, int a, int b, int c);
 int f_11b1a8(int ch, int a, int b);
 int f_11b394(int a);
 int f_11b3ec(void);
-int f_125c4c(int align, int size);
+int memalign(int align, int size);
 float powf(float x, float y);
 void free(void *p);
 int sceKernelCreateThread(const char *name, int (*entry)(int, void *), int prio, int stack, int attr, void *opt);
@@ -205,16 +205,16 @@ static __inline__ int Valid(SoundReq *r)
     return r && r->ch < 32;
 }
 
-/* @implements 0x10ed74 us f_10ed74
+/* @implements 0x10ed74 us nuSoundFade
    WHAT IT DOES: Fades sound r's volume to a target over n ticks (0x10ee74). */
-int f_10ed74(int n, SoundReq *r, float target)
+int nuSoundFade(int n, SoundReq *r, float target)
 {
     return f_10ee74(n, r, target);
 }
 
-/* @implements 0x10ed90 us f_10ed90
+/* @implements 0x10ed90 us nuSoundFadeKeyOnID
    WHAT IT DOES: Starts a sound with a fade in over n ticks (0x10ef34). */
-int f_10ed90(unsigned short bank, unsigned short idx, int n, SoundReq *r, float vol)
+int nuSoundFadeKeyOnID(unsigned short bank, unsigned short idx, int n, SoundReq *r, float vol)
 {
     return f_10ef34(bank, idx, n, r, vol);
 }
@@ -241,9 +241,9 @@ int f_10edf8(unsigned short bank, unsigned short idx, short a, short b, float vo
     return f_10f138(bank, idx, a, b, vol, n, r);
 }
 
-/* @implements 0x10ee20 us f_10ee20
+/* @implements 0x10ee20 us nuSoundFadeKeyOff
    WHAT IT DOES: Fades sound r out over n ticks (0x10f1c4). */
-int f_10ee20(int n, SoundReq *r)
+int nuSoundFadeKeyOff(int n, SoundReq *r)
 {
     return f_10f1c4(n, r);
 }
@@ -296,10 +296,10 @@ int f_10ef34(unsigned short bank, unsigned short idx, int n, SoundReq *r, float 
     if (n < 0)
         return 0x80000000;
     if (n == 0) {
-        ret = f_10c09c(bank, idx, 0, 0, r, vol);
+        ret = nuSoundKeySetOnID(bank, idx, 0, 0, r, vol);
         D_281498[r->ch].step = vol;
     } else {
-        ret = f_10c09c(bank, idx, 0, 0, r, 0.0f);
+        ret = nuSoundKeySetOnID(bank, idx, 0, 0, r, 0.0f);
         D_281498[r->ch].step = vol / (float)n;
     }
     D_281498[r->ch].count = n;
@@ -313,7 +313,7 @@ int f_10ef34(unsigned short bank, unsigned short idx, int n, SoundReq *r, float 
    over n ticks. */
 int f_10f018(unsigned short bank, unsigned short idx, short a, short b, float vol, int n, SoundReq *r)
 {
-    int ret = f_10c09c(bank, idx, a, b, r, 0.0f);
+    int ret = nuSoundKeySetOnID(bank, idx, a, b, r, 0.0f);
 
     D_281498[r->ch].step = vol / (float)n;
     D_281498[r->ch].count = n;
@@ -327,7 +327,7 @@ int f_10f018(unsigned short bank, unsigned short idx, short a, short b, float vo
    n ticks. */
 int f_10f0a8(unsigned short bank, unsigned short idx, int n, SoundReq *r, float vol)
 {
-    int ret = f_10c1f8(bank, idx, 0, 0, r, 0.0f);
+    int ret = nuSoundKeySetOnHandle(bank, idx, 0, 0, r, 0.0f);
 
     D_281498[r->ch].step = vol / (float)n;
     D_281498[r->ch].count = n;
@@ -341,7 +341,7 @@ int f_10f0a8(unsigned short bank, unsigned short idx, int n, SoundReq *r, float 
    volume by vol / n per tick over n ticks. */
 int f_10f138(unsigned short bank, unsigned short idx, short a, short b, float vol, int n, SoundReq *r)
 {
-    int ret = f_10c1f8(bank, idx, a, b, r, vol);
+    int ret = nuSoundKeySetOnHandle(bank, idx, a, b, r, vol);
 
     D_281498[r->ch].step = vol / (float)n;
     D_281498[r->ch].count = n;
@@ -370,7 +370,7 @@ int f_10f1c4(int n, SoundReq *r)
         step = -f_10c698(r) / (float)n;
         D_281498[r->ch].step = step;
         if (step >= 0.0f) {
-            f_10c5a4(r);
+            nuSoundKeyOff(r);
             ret = 0;
         } else {
             D_281498[r->ch].count = n;
@@ -407,10 +407,10 @@ void f_10f2d4(int dt)
 
     for (i = 31; i >= 0; i--, f++) {
         if (f->count > 0 && f->req) {
-            f_10c764(f->req, f->req->vol + f->step * (float)dt);
+            nuSoundSetVol(f->req, f->req->vol + f->step * (float)dt);
             f->count -= dt;
             if (f->count <= 0 && f->stop)
-                f_10c5a4(f->req);
+                nuSoundKeyOff(f->req);
         }
     }
 }
@@ -434,8 +434,8 @@ int f_10f378(void)
         return r;
     f_11529c();
     f_10d0a4();
-    D_2816a8[0] = f_125c4c(64, 3072);
-    D_2816a8[1] = f_125c4c(64, 3072);
+    D_2816a8[0] = memalign(64, 3072);
+    D_2816a8[1] = memalign(64, 3072);
     D_2816a0 = 1;
     D_2816a4 = sceKernelCreateThread("SasCore thread", f_10f4c4, 16, 0x10000, 0, 0);
     sceKernelStartThread(D_2816a4, 0, 0);
@@ -484,7 +484,7 @@ int f_10f5ac(void)
 {
     int r;
 
-    if (f_10dd90(1))
+    if (TakeBusDirty(1))
         f_115304(1);
     f_10d250();
     f_10d2c4();
@@ -735,7 +735,7 @@ int f_10fd4c(unsigned short bank, unsigned short idx, short a, short b, SoundReq
                     v->m28 = e->m24;
                     v->m52 = vol;
                     v->bus = bus;
-                    if ((res = f_10dfcc(e->bus0, &m0)) >= 0 && (res = f_10dfcc(e->bus1, &m1)) >= 0) {
+                    if ((res = MixBusChain(e->bus0, &m0)) >= 0 && (res = MixBusChain(e->bus1, &m1)) >= 0) {
                         x = v->m28;
                         v->m72 = (unsigned int)(x * f_10f9dc(b + v->pitch));
                         v->pan2 = a + v->pan + m0.pan - 64;
@@ -803,7 +803,7 @@ unsigned int f_110364(void)
    bank or index. */
 int f_110390(unsigned short bank, unsigned short idx, SoundReq *r)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (!(idx < f_10da58(bank)))
         return 0x80000011;
@@ -816,7 +816,7 @@ int f_110390(unsigned short bank, unsigned short idx, SoundReq *r)
    index. */
 int f_11041c(unsigned short bank, unsigned short idx, SoundVoice *v)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (!(idx < f_10da58(bank)))
         return 0x80000011;
@@ -837,7 +837,7 @@ int f_11041c(unsigned short bank, unsigned short idx, SoundVoice *v)
    a0/a1 moves. The three loads then issue in source order (lh, lh, lwc1). */
 int f_1104ec(unsigned short bank, unsigned short idx, SoundReq *r)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (!(idx < f_10da58(bank)))
         return 0x80000011;

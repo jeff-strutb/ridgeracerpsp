@@ -40,7 +40,7 @@ extern char D_1d77a8[];         /* the product code */
 extern int D_27f168;            /* paused */
 
 int f_10e198(void *config);
-int f_10db3c(void);
+int InitBuses(void);
 int f_10f378(void);
 void f_110cac(void);
 void f_10d900(unsigned int size);
@@ -48,9 +48,9 @@ void f_10ea3c(int n);
 void f_10ea80(void);
 void f_10e788(void);
 void f_110f10(void);
-void f_10d93c(void);
+void DeleteBankList(void);
 void f_10f470(void);
-int f_10df5c(int t);
+int StepBusFades(int t);
 void f_10ee58(int t);
 int f_10f5ac(void);
 void f_111a48(int t);
@@ -58,12 +58,12 @@ int f_111e04(void);
 int f_10eac8(int t);
 void f_110778(int a);
 int f_110784(void);
-int f_10e0e8(int i);
-int f_10ddac(unsigned char i, float vol, short pan);
-int f_10e104(int a);
+int GetBusPan(int i);
+int SetBusPanVolume(unsigned char i, float vol, short pan);
+int GetBusVolume(int a);
 int f_10da7c(unsigned short name);
 unsigned int f_10da58(int bank);
-int f_10da30(unsigned short bank);
+int IsBankSlotFree(unsigned short bank);
 int f_10fd4c(unsigned short bank, unsigned short idx, float vol, short a, short b, SoundReq *q, int mode, int bus, float gain);
 int f_10d18c(int a, int key);
 SasVoice *f_10d160(int a, int ch);
@@ -102,16 +102,16 @@ int f_10bd9c(void)
     return -1;
 }
 
-/* @implements 0x10bda4 us f_10bda4
+/* @implements 0x10bda4 us GetRegion
    WHAT IT DOES: Returns 1 (the region). */
-int f_10bda4(void)
+int GetRegion(void)
 {
     return 1;
 }
 
-/* @implements 0x10bdac us f_10bdac
+/* @implements 0x10bdac us GetProductCode
    WHAT IT DOES: Returns the product code string. */
-char *f_10bdac(void)
+char *GetProductCode(void)
 {
     return D_1d77a8;
 }
@@ -129,7 +129,7 @@ int f_10bdb8(unsigned int size, void *config)
     r = f_10e198(config);
     if (r)
         return r;
-    r = f_10db3c();
+    r = InitBuses();
     if (r)
         return r;
     r = f_10f378();
@@ -148,7 +148,7 @@ int f_10be40(void)
     f_10ea80();
     f_10e788();
     f_110f10();
-    f_10d93c();
+    DeleteBankList();
     f_10f470();
     return 0;
 }
@@ -158,7 +158,7 @@ int f_10be40(void)
    and the fades (stopped while paused). Returns a negative error or 0. */
 int f_10be80(int t)
 {
-    int r = f_10df5c(t);
+    int r = StepBusFades(t);
 
     if (r < 0)
         return r;
@@ -177,9 +177,9 @@ int f_10be80(int t)
     return r < 0 ? r : 0;
 }
 
-/* @implements 0x10bf04 us f_10bf04
+/* @implements 0x10bf04 us nuSoundSetPauseMode
    WHAT IT DOES: Sets the pause flag. */
-int f_10bf04(int pause)
+int nuSoundSetPauseMode(int pause)
 {
     D_27f168 = pause;
     return 0;
@@ -216,16 +216,16 @@ short NuSoundGetOutputMode(void)
 
 /* @implements 0x10bf78 us NuSoundSetMasterVolume
    WHAT IT DOES: Sets the master volume (not negative); a negative volume returns 0x80000030.
-   HOW: calls f_10e0e8(0) for the pan and passes it with the volume to f_10ddac(0, vol, pan);
-   f_10ddac stores the float at +4 and the short at +8 of its entry, so its parameters are
-   (index, volume, pan). f_10e0e8 is declared int: retail's caller does the seh for the short.
+   HOW: calls GetBusPan(0) for the pan and passes it with the volume to SetBusPanVolume(0, vol, pan);
+   SetBusPanVolume stores the float at +4 and the short at +8 of its entry, so its parameters are
+   (index, volume, pan). GetBusPan is declared int: retail's caller does the seh for the short.
    WAITS: no
    entry: vol; exit: 0, or 0x80000030 for a negative volume. */
 int NuSoundSetMasterVolume(float vol)
 {
     if (vol < 0.0f)
         return 0x80000030;
-    f_10ddac(0, vol, f_10e0e8(0));
+    SetBusPanVolume(0, vol, GetBusPan(0));
     return 0;
 }
 
@@ -233,7 +233,7 @@ int NuSoundSetMasterVolume(float vol)
    WHAT IT DOES: The master volume. */
 int NuSoundGetMasterVolume(void)
 {
-    return f_10e104(0);
+    return GetBusVolume(0);
 }
 
 /* @implements 0x10bfec us f_10bfec
@@ -257,9 +257,9 @@ int f_10bffc(void)
     return 0;
 }
 
-/* @implements 0x10c004 us f_10c004
+/* @implements 0x10c004 us nuSoundKeyOnID
    WHAT IT DOES: Starts tone of the bank named name. */
-int f_10c004(unsigned short name, unsigned short tone, SoundReq *voice)
+int nuSoundKeyOnID(unsigned short name, unsigned short tone, SoundReq *voice)
 {
     int id = f_10da7c(name);
 
@@ -270,9 +270,9 @@ int f_10c004(unsigned short name, unsigned short tone, SoundReq *voice)
     return f_10fd4c(id, tone, 1.0f, 0, 0, voice, 0, -1, 1.0f);
 }
 
-/* @implements 0x10c09c us f_10c09c
+/* @implements 0x10c09c us nuSoundKeySetOnID
    WHAT IT DOES: Starts tone of the bank named name with start settings and a volume. */
-int f_10c09c(unsigned short name, unsigned short tone, short a, short b, SoundReq *voice, float vol)
+int nuSoundKeySetOnID(unsigned short name, unsigned short tone, short a, short b, SoundReq *voice, float vol)
 {
     int id = f_10da7c(name);
 
@@ -283,22 +283,22 @@ int f_10c09c(unsigned short name, unsigned short tone, short a, short b, SoundRe
     return f_10fd4c(id, tone, vol, a, b, voice, 0, -1, 1.0f);
 }
 
-/* @implements 0x10c158 us f_10c158
+/* @implements 0x10c158 us nuSoundKeyOnHandle
    WHAT IT DOES: Starts tone of a bank. */
-int f_10c158(unsigned short bank, unsigned short tone, SoundReq *voice)
+int nuSoundKeyOnHandle(unsigned short bank, unsigned short tone, SoundReq *voice)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (tone >= f_10da58(bank))
         return 0x80000011;
     return f_10fd4c(bank, tone, 1.0f, 0, 0, voice, 0, -1, 1.0f);
 }
 
-/* @implements 0x10c1f8 us f_10c1f8
+/* @implements 0x10c1f8 us nuSoundKeySetOnHandle
    WHAT IT DOES: Starts tone of a bank with start settings and a volume. */
-int f_10c1f8(unsigned short bank, unsigned short tone, short a, short b, SoundReq *voice, float vol)
+int nuSoundKeySetOnHandle(unsigned short bank, unsigned short tone, short a, short b, SoundReq *voice, float vol)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (tone >= f_10da58(bank))
         return 0x80000011;
@@ -336,7 +336,7 @@ int f_10c360(unsigned short name, unsigned short tone, signed char bus, short a,
    WHAT IT DOES: Starts tone of a bank on a bus. */
 int f_10c428(unsigned short bank, unsigned short tone, signed char bus, SoundReq *voice)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (tone >= f_10da58(bank))
         return 0x80000011;
@@ -347,17 +347,17 @@ int f_10c428(unsigned short bank, unsigned short tone, signed char bus, SoundReq
    WHAT IT DOES: Starts tone of a bank on a bus with start settings and a volume. */
 int f_10c4d4(unsigned short bank, unsigned short tone, signed char bus, short a, short b, SoundReq *voice, float vol)
 {
-    if (f_10da30(bank) == 0x80000010)
+    if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
     if (tone >= f_10da58(bank))
         return 0x80000011;
     return f_10fd4c(bank, tone, vol, a, b, voice, 0, bus, 1.0f);
 }
 
-/* @implements 0x10c5a4 us f_10c5a4
+/* @implements 0x10c5a4 us nuSoundKeyOff
    WHAT IT DOES: Stops a playing sound: finds its voice by key, keys it off, clears the
    handle and frees the voice. 1 when the handle holds no sound. */
-int f_10c5a4(SoundReq *r)
+int nuSoundKeyOff(SoundReq *r)
 {
     int ch;
 
@@ -383,9 +383,9 @@ int f_10c624(signed char ch)
     return 0x80000000;
 }
 
-/* @implements 0x10c65c us f_10c65c
+/* @implements 0x10c65c us nuSoundKeyAllOff
    WHAT IT DOES: Stops all 32 voices. */
-int f_10c65c(void)
+int nuSoundKeyAllOff(void)
 {
     int i;
 
@@ -427,9 +427,9 @@ int f_10c6dc(SoundReq *r)
     return v;
 }
 
-/* @implements 0x10c6fc us f_10c6fc
+/* @implements 0x10c6fc us nuSoundSetVolPanPitch
    WHAT IT DOES: Sets a playing sound's volume, pan and pitch. */
-int f_10c6fc(SoundReq *r, short pan, short pitch, float vol)
+int nuSoundSetVolPanPitch(SoundReq *r, short pan, short pitch, float vol)
 {
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
@@ -441,9 +441,9 @@ int f_10c6fc(SoundReq *r, short pan, short pitch, float vol)
     return 0;
 }
 
-/* @implements 0x10c764 us f_10c764
+/* @implements 0x10c764 us nuSoundSetVol
    WHAT IT DOES: Sets a playing sound's volume. */
-int f_10c764(SoundReq *r, float vol)
+int nuSoundSetVol(SoundReq *r, float vol)
 {
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
@@ -453,9 +453,9 @@ int f_10c764(SoundReq *r, float vol)
     return 0;
 }
 
-/* @implements 0x10c7b4 us f_10c7b4
+/* @implements 0x10c7b4 us nuSoundSetPan
    WHAT IT DOES: Sets a playing sound's pan. */
-int f_10c7b4(short pan, SoundReq *r)
+int nuSoundSetPan(short pan, SoundReq *r)
 {
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
@@ -465,9 +465,9 @@ int f_10c7b4(short pan, SoundReq *r)
     return 0;
 }
 
-/* @implements 0x10c810 us f_10c810
+/* @implements 0x10c810 us nuSoundSetPitch
    WHAT IT DOES: Sets a playing sound's pitch. */
-int f_10c810(short pitch, SoundReq *r)
+int nuSoundSetPitch(short pitch, SoundReq *r)
 {
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
@@ -477,9 +477,9 @@ int f_10c810(short pitch, SoundReq *r)
     return 0;
 }
 
-/* @implements 0x10c86c us f_10c86c
+/* @implements 0x10c86c us SoundHasEnded
    WHAT IT DOES: 0 while the handle's sound still plays, 1 once it has ended. */
-int f_10c86c(SoundReq *r)
+int SoundHasEnded(SoundReq *r)
 {
     int ch = r->ch;
     SasVoice *v;

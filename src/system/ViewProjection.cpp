@@ -86,11 +86,11 @@ void f_0cd500(void)
 
 #define VIEW_WORD(k) *p = (m[k] >> 8) | 0x3d000000; p++;
 
-/* @implements 0x0cd528 us f_0cd528
+/* @implements 0x0cd528 us WriteViewMatrix
    WHAT IT DOES: Writes the view matrix into a display list as graphics engine commands: the
    matrix upload start, then the twelve entries of its upper 4x3 part. Returns the next free
    word. */
-unsigned int *f_0cd528(unsigned int *p)
+unsigned int *WriteViewMatrix(unsigned int *p)
 {
     const unsigned int *m = (const unsigned int *)Stack2Top();
     *p = 0x3c000000;
@@ -258,7 +258,7 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
    as a full matrix with no translation. Returns the output.
    DIFFERS: the nine loads are scheduled in another order (retail loads entry 5 last and gives it
    $f2); the stores agree.
-   2026-11-16 (lreg dump of f_0cdbc4, same body): local-alloc gives m[5] retail's $f2, i.e.
+   2026-11-16 (lreg dump of WriteRotationTranspose, same body): local-alloc gives m[5] retail's $f2, i.e.
    the highest priority = shortest live range, so retail's sched1 put m[5]'s load last. Here
    sched1 issues m[10]'s load (the last non-constant SetMatrix argument) first and the rest
    in argument order, and m[5] lands 5th ($f5). The source order that makes m[5] the late
@@ -273,12 +273,12 @@ Matrix *f_0cdb2c(Matrix *out)
     return out;
 }
 
-/* @draft 0x0cdbc4 us f_0cdbc4
+/* @draft 0x0cdbc4 us WriteRotationTranspose
    WHAT IT DOES: Writes the transpose of a matrix's rotation part as a full matrix with no
    translation. Returns the output.
    DIFFERS: as f_0cdb2c, only the load order and FP registers (see the 2026-11-16 note
    there). */
-Matrix *f_0cdbc4(const Matrix *m, Matrix *out)
+Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out)
 {
     SetMatrix(out, m->m[0], m->m[4], m->m[8], 0.0f,
               m->m[1], m->m[5], m->m[9], 0.0f,

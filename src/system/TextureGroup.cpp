@@ -6,7 +6,7 @@
 
 extern "C" {
 int iprintf(const char *fmt, ...);
-void *f_02347c(void *name);
+void *FindTextureInfo(void *name);
 void f_1166d4(int n);
 }
 
@@ -336,7 +336,7 @@ void RelocTexRecord(TexRecord *r)
     int op;
 
     if (r->tex) {
-        void *t = f_02347c(r->tex);
+        void *t = FindTextureInfo(r->tex);
         if (t)
             r->tex = t;
         else

@@ -8,8 +8,8 @@
 void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
-int f_114a4c(void *header);
-int f_114a70(void *header, int file);
+int PackFileCount(void *header);
+int PackFileOffset(void *header, int file);
 }
 
 /* Packs whose files are fixed rather than listed in a header (none). */
@@ -115,7 +115,7 @@ int CStreamData::GetFileNum(int pack)
         SoundDebugPrint("StreamData: GetFileNum Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114a4c(packHeader);
+    return PackFileCount(packHeader);
 }
 
 /* @draft 0x09590c us _ZN6Stream11CStreamData9GetOffsetEii
@@ -132,7 +132,7 @@ int CStreamData::GetOffset(int pack, int file)
     } else if (D_1a9778[pack]) {
         r = 0;
     } else if (packHeader) {
-        r = f_114a70(packHeader, file);
+        r = PackFileOffset(packHeader, file);
     } else {
         SoundDebugPrint("StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n", pack);
         r = -1;
