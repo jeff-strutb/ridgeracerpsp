@@ -59,7 +59,7 @@ int f_10eac8(int t);
 void f_110778(int a);
 int f_110784(void);
 int f_10e0e8(int i);
-int f_10ddac(unsigned char i, short pan, float vol);
+int f_10ddac(unsigned char i, float vol, short pan);
 int f_10e104(int a);
 int f_10da7c(unsigned short name);
 unsigned int f_10da58(int bank);
@@ -207,30 +207,31 @@ call:
     return 0;
 }
 
-/* @implements 0x10bf58 us f_10bf58
+/* @implements 0x10bf58 us NuSoundGetOutputMode
    WHAT IT DOES: The output mode. */
-short f_10bf58(void)
+short NuSoundGetOutputMode(void)
 {
     return f_110784();
 }
 
-/* @draft 0x10bf78 us f_10bf78
-   WHAT IT DOES: Sets the master volume (not negative).
-   DRAFT: one swapped pair; retail sets $f12 before a1 for the f_10ddac call. Float
-   temporaries and a short local for the pan tried. The callee's real prototype
-   (short f_10e0e8(unsigned char)) drops the caller's seh (84 B vs 88): retail's caller saw an
-   int-returning declaration, so keep `int f_10e0e8(int)` here. */
-int f_10bf78(float vol)
+/* @implements 0x10bf78 us NuSoundSetMasterVolume
+   WHAT IT DOES: Sets the master volume (not negative); a negative volume returns 0x80000030.
+   HOW: calls f_10e0e8(0) for the pan and passes it with the volume to f_10ddac(0, vol, pan);
+   f_10ddac stores the float at +4 and the short at +8 of its entry, so its parameters are
+   (index, volume, pan). f_10e0e8 is declared int: retail's caller does the seh for the short.
+   WAITS: no
+   entry: vol; exit: 0, or 0x80000030 for a negative volume. */
+int NuSoundSetMasterVolume(float vol)
 {
     if (vol < 0.0f)
         return 0x80000030;
-    f_10ddac(0, f_10e0e8(0), vol);
+    f_10ddac(0, vol, f_10e0e8(0));
     return 0;
 }
 
-/* @implements 0x10bfd0 us f_10bfd0
+/* @implements 0x10bfd0 us NuSoundGetMasterVolume
    WHAT IT DOES: The master volume. */
-int f_10bfd0(void)
+int NuSoundGetMasterVolume(void)
 {
     return f_10e104(0);
 }

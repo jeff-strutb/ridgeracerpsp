@@ -17,9 +17,6 @@ float f_09a9dc(float a, float b);
 void f_09ff44(void *p);
 void f_099b98(void *p);
 void f_0a082c(void *p, int bits, int a2, int a3);
-void f_0be85c(void *p);
-void f_0be86c(void *p);
-void f_0bf190(int a, int b);
 void f_0bef6c(void *a0, void *a1, void *a2, void *a3);
 void f_0a6bf4(void *out, void *m, void *v);
 void f_0a6c18(void *out, void *m, void *v);
@@ -34,8 +31,7 @@ float f_0e286c(void *self, void *n, float x, float z);
 extern "C" float sqrtf(float);
 }
 
-/* @cflags: -fno-schedule-insns2 */
-extern char D_245ec0[];
+/* @cflags: -fno-schedule-insns2 -fno-reorder-blocks */
 extern float D_1acc90;
 extern float D_1acc78;
 extern float D_1acc7c;
@@ -317,36 +313,32 @@ extern "C" void f_0bef6c(void *a0, void *a1, void *a2, void *a3)
     WR(row, 12) = WR(sp, 124);
 }
 
-/* @draft 0x0bf190 us f_0bf190
-   WHAT IT DOES: calls the handler f_0be85c on D_245ec0 when the event is 1 with the code
-   0xffff, and f_0be86c when it is 0 with the code 0xffff.
-   Remaining difference: 17 of 29 words differ, size 116 vs 108; the retail code saves the
-   first argument across the call and orders the two tests differently. nmQ: retail keeps
-   both calls on the fall-through (beqz around them) and tests the second as and(ok, a==0);
-   here bb-reorder moves the calls out of line and combine splits the second test into
-   bnez/bnezl. The `and` operands are ok first (and v0,s0,v0). */
-extern "C" void f_0bf190(int a, int b)
-{
-    int t1 = (a == 1);
-    int ok = (b == 0xffff);
-    if (t1 & ok) {
-        f_0be85c(D_245ec0);
-    }
-    if ((a == 0) & ok) {
-        f_0be86c(D_245ec0);
-    }
-}
+/* The global event block at D_245ec0 is constructed and destroyed by a pair of out-of-line
+   functions of another object (0x0be85c, 0x0be86c; each is only a return). */
+class CCarEventBlock {
+public:
+    CCarEventBlock();
+    ~CCarEventBlock();
+    char m0[0x100];
+};
 
-/* @implements 0x0bf1fc us f_0bf1fc
-   WHAT IT DOES: calls the dispatcher with the event pair (1, 0xffff). */
-extern "C" void f_0bf1fc(void)
-{
-    f_0bf190(1, 0xffff);
-}
+CCarEventBlock g_carEventBlock;
 
-/* @implements 0x0bf21c us f_0bf21c
-   WHAT IT DOES: calls the dispatcher with the event pair (0, 0xffff). */
-extern "C" void f_0bf21c(void)
-{
-    f_0bf190(0, 0xffff);
-}
+/* @draft 0x0bf190 us __static_initialization_and_destruction_0
+   WHAT IT DOES: constructs the global car event block at startup (event 1, priority 0xffff)
+   and destroys it at shutdown (event 0, priority 0xffff). Compiler generated.
+   HOW: the compiler makes it from the definition of g_carEventBlock above.
+   WAITS: no
+   entry: the initialize flag and the priority; exit: none
+   Remaining difference: retail's body is the compiler's own text, with the calls left in line
+   (-fno-reorder-blocks gives that layout; the default moves the call blocks out of line) and
+   the prologue stores mixed into the body by the second scheduling pass. The two wrappers
+   below need -fno-schedule-insns2 (with it the store of ra comes first; without it the load
+   of a0 does). Both cannot hold at once in one TU, so 11 of 27 words differ here. With
+   -fno-reorder-blocks and scheduling on, this function alone is EXACT (108 bytes). */
+/* @implements 0x0bf1fc us _GLOBAL__I_
+   WHAT IT DOES: startup entry of the object file's static data: calls the function above with
+   (1, 0xffff). Compiler generated. */
+/* @implements 0x0bf21c us _GLOBAL__D_
+   WHAT IT DOES: shutdown entry of the object file's static data: calls the function above with
+   (0, 0xffff). Compiler generated. */
