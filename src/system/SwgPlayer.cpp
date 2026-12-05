@@ -556,8 +556,8 @@ extern char D_1a3810[];
 void f_1166d4(int);
 void f_021750(void);
 void f_04d68c(int, int);
-void *f_04dfa0(void *);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(void *);
+void SwgHeapFree(void *);
 void f_05d6dc(void *);
 void f_05e2c4(void *);
 void _ZdlPv(void *);
@@ -568,7 +568,7 @@ void f_0466ac(void *);
 void f_0466f0(void *);
 void f_05e1b4(void *);
 void f_04e930(void *, char *);
-void f_04ed28(char *);
+void SwgHandleReset(char *);
 void f_04e6d0(char *);
 void f_04ee08(char *, char *);
 void f_04ee68(char *, char *);
@@ -932,11 +932,11 @@ void f_04df98(void *self) {
 }
 
 /* @implements 0x04e638 us f_04e638
-   WHAT IT DOES: if the second argument is non-null, passes it to f_04e4b4. */
+   WHAT IT DOES: if the second argument is non-null, passes it to SwgHeapFree. */
 void f_04e638(void *self, void *a1) {
     (void)self;
     if (a1) {
-        f_04e4b4(a1);
+        SwgHeapFree(a1);
     }
 }
 
@@ -964,7 +964,7 @@ struct GuardC694 {
     void *b;
     GuardE m;
     GuardC694() {
-        void *p = f_04dfa0((void *)12);
+        void *p = SwgHeapAlloc((void *)12);
         b = p;
         *(void **)p = p;
         FLD(void *, p, 4) = p;
@@ -991,7 +991,7 @@ char *f_04ebf4(void *a0, char *a1) {
     (void)a0;
     GuardE g;
     char *s0 = a1 + 4;
-    char *v0 = (char *)f_04dfa0(s0);
+    char *v0 = (char *)SwgHeapAlloc(s0);
     *(char **)v0 = s0;
     return v0 + 4;
 }
@@ -1007,12 +1007,12 @@ void f_04eec0(void *self) {
 }
 
 /* @implements 0x04eee8 us f_04eee8
-   WHAT IT DOES: calls f_04e4b4 on the object; a throw() function, so the exception path is
+   WHAT IT DOES: calls SwgHeapFree on the object; a throw() function, so the exception path is
    __cxa_call_unexpected.
    */
 void f_04eee8(void *self) throw() {
     GuardE g;
-    f_04e4b4(self);
+    SwgHeapFree(self);
 }
 
 /* @implements 0x04f1cc us f_04f1cc
@@ -1166,7 +1166,7 @@ void f_04d350(void) {
 
 /* @implements 0x04d648 us f_04d648
    WHAT IT DOES: clears the word at +48; if the block handle at +36 is non-zero, frees it
-   (f_04e4b4); then clears the handle.
+   (SwgHeapFree); then clears the handle.
    HOW: the handle is tested as an int, so the compiler predicts the test false and puts the call
    out of line (a pointer test would predict it true and keep the call inline).
    WAITS: no
@@ -1175,7 +1175,7 @@ void f_04d648(char *self) {
     int v = FLD(int, self, 36);
     FLD(int, self, 48) = 0;
     if (v) {
-        f_04e4b4((void *)v);
+        SwgHeapFree((void *)v);
     }
     FLD(int, self, 36) = 0;
 }
@@ -1193,14 +1193,14 @@ void f_04d68c(int a0, int a1) {
     }
 }
 
-/* @draft 0x04d82c us f_04d82c
+/* @draft 0x04d82c us SwgHeapSizeClass
    WHAT IT DOES: returns the bit index of the most significant set bit of a0 (a normalising shift
    search), compared against a limit at D_291424; returns 0 for a0 == 0 and -1 when the result
    reaches the limit.
    Remaining difference: 16/30 words; the argument is modified in place (matches), but retail keeps
    the clamped result in a1 and copies it to v0 (move v0,a1) and uses v0 for the (a0-16384)>>16
    temporary; this body returns in v0 directly (116 vs 120 bytes). */
-int f_04d82c(unsigned a0) {
+int SwgHeapSizeClass(unsigned a0) {
     unsigned a2 = ((a0 - 256) >> 16) & 8;
     if (a0 == 0) {
         return 0;
@@ -1224,12 +1224,12 @@ int f_04d82c(unsigned a0) {
 /* @draft 0x04e6d0 us f_04e6d0
    WHAT IT DOES: destroys a red-black tree: when the count at +8 is non-zero, erases the nodes
    below the header (f_04e930) and resets the header to the empty state; then frees the header
-   node (f_04e4b4). */
+   node (SwgHeapFree). */
 struct TreeNode04e6d0 { int color; TreeNode04e6d0 *parent; TreeNode04e6d0 *left; TreeNode04e6d0 *right; };
 struct TreeBase04e6d0 {
     int pad;
     TreeNode04e6d0 *header;
-    ~TreeBase04e6d0() { f_04e4b4(header); }
+    ~TreeBase04e6d0() { SwgHeapFree(header); }
 };
 struct Tree04e6d0 : TreeBase04e6d0 {
     int count;
@@ -1270,15 +1270,15 @@ void f_04e8d8(char *a0) {
 
 /* @implements 0x04e930 us f_04e930
    WHAT IT DOES: walks a singly linked list of nodes starting at a1 (link at +8, child at +12): for each
-   node recurses on its child, runs f_04ed28 on the node's +32 sub-object and frees the node with
-   f_04e4b4. */
+   node recurses on its child, runs SwgHandleReset on the node's +32 sub-object and frees the node with
+   SwgHeapFree. */
 void f_04e930(void *s2, char *s1) {
     if (s1) {
         do {
             f_04e930(s2, FLD(char *, s1, 12));
             char *s0 = FLD(char *, s1, 8);
-            f_04ed28(s1 + 32);
-            f_04e4b4(s1);
+            SwgHandleReset(s1 + 32);
+            SwgHeapFree(s1);
             s1 = s0;
         } while (s1);
     }
@@ -1294,13 +1294,13 @@ void f_04e990(char *a0) {
 
 /* @implements 0x04e9e8 us f_04e9e8
    WHAT IT DOES: sets the vtable address D_1a3760, runs f_04e6d0 on the sub-object at +8, the base
-   destructor f_04e8c0 on the object and then frees the object at -4 with f_04e4b4.
+   destructor f_04e8c0 on the object and then frees the object at -4 with SwgHeapFree.
    The free call may throw and only an empty-dtor local is live around it: its landing pad is
    the _Unwind_Resume call itself (retail's LSDA), which leaves that call's delay slot a nop. */
-extern "C" void f_04e4b4_nt(void *) throw() __asm__("f_04e4b4");
+extern "C" void f_04e4b4_nt(void *) throw() __asm__("SwgHeapFree");
 void f_04e9e8(char *a0) {
     ((Der8d8 *)a0)->~Der8d8();
-    { GuardE g; f_04e4b4(a0 - 4); }
+    { GuardE g; SwgHeapFree(a0 - 4); }
 }
 
 /* @implements 0x04ea4c us f_04ea4c
@@ -1316,7 +1316,7 @@ struct TreeBase04ea4c : GuardE {
     int pad;
     TreeNode04ea4c *header;
     TreeBase04ea4c() : header(0) {
-        header = (TreeNode04ea4c *)f_04dfa0((void *)36);
+        header = (TreeNode04ea4c *)SwgHeapAlloc((void *)36);
     }
 };
 struct TreeHdr04ea4c : TreeBase04ea4c {
@@ -1334,28 +1334,28 @@ void f_04ea4c(char *a0) {
 
 /* @implements 0x04ec30 us f_04ec30
    WHAT IT DOES: sets the vtable address D_1a3810 into the object, calls f_05d6dc on the object, then
-   frees the object at -4 with f_04e4b4.
+   frees the object at -4 with SwgHeapFree.
    The free may throw with only an empty-dtor local live; its landing pad is the _Unwind_Resume
    call (retail's LSDA). */
-extern "C" void f_04e4b4_nt(void *) throw() __asm__("f_04e4b4");
+extern "C" void f_04e4b4_nt(void *) throw() __asm__("SwgHeapFree");
 void f_04ec30(char *a0) {
     *(void **)a0 = D_1a3810;
     f_05d6dc(a0);
-    { GuardE g; f_04e4b4(a0 - 4); }
+    { GuardE g; SwgHeapFree(a0 - 4); }
 }
 
-/* @draft 0x04ed28 us f_04ed28
+/* @draft 0x04ed28 us SwgHandleReset
    WHAT IT DOES: releases the reference-counted object at +4: decrements its count at +0 and, when
-   it reaches zero, frees it with f_04e4b4 and calls its virtual slot 1; then clears the object's
+   it reaches zero, frees it with SwgHeapFree and calls its virtual slot 1; then clears the object's
    +0 and +4 links.
    Remaining difference: 23/30 words differ, first at +0x0; size 112 vs 120. */
-void f_04ed28(char *s) {
+void SwgHandleReset(char *s) {
     char *p = FLD(char *, s, 4);
     if (p) {
         int v = FLD(int, p, 0) - 1;
         FLD(int, p, 0) = v;
         if (v == 0) {
-            f_04e4b4(p);
+            SwgHeapFree(p);
             void *a = FLD(void *, s, 0);
             if (a) {
                 void **vt = *(void ***)a;
@@ -1369,7 +1369,7 @@ void f_04ed28(char *s) {
 
 /* @implements 0x04eda0 us f_04eda0
    WHAT IT DOES: clears a circular list whose header node is at +4 of the argument: for each node
-   runs f_04ed28 on its +8 sub-object and frees the node with f_04e4b4; then makes the header
+   runs SwgHandleReset on its +8 sub-object and frees the node with SwgHeapFree; then makes the header
    self-linked.
    HOW: list clear(); the link type (base of the node) differs from the header field's type, so
    the stores into the header do not force a reload of the header pointer.
@@ -1383,8 +1383,8 @@ void f_04eda0(List04eda0 *l) {
     while (cur != l->node) {
         ListLinks04eda0 *tmp = cur;
         cur = cur->next;
-        f_04ed28((char *)tmp + 8);
-        f_04e4b4(tmp);
+        SwgHandleReset((char *)tmp + 8);
+        SwgHeapFree(tmp);
     }
     l->node->next = l->node;
     l->node->prev = l->node;
@@ -1392,14 +1392,14 @@ void f_04eda0(List04eda0 *l) {
 
 /* @implements 0x04ee08 us f_04ee08
    WHAT IT DOES: recursively destroys a tree of nodes (child at +12, link at +8): for each node in the
-   chain it recurses on the child, runs f_04ed28 on the node's +36 sub-object and frees the node. */
+   chain it recurses on the child, runs SwgHandleReset on the node's +36 sub-object and frees the node. */
 void f_04ee08(char *s2, char *s1) {
     if (s1) {
         do {
             f_04ee08(s2, FLD(char *, s1, 12));
             char *s0 = FLD(char *, s1, 8);
-            f_04ed28(s1 + 36);
-            f_04e4b4(s1);
+            SwgHandleReset(s1 + 36);
+            SwgHeapFree(s1);
             s1 = s0;
         } while (s1);
     }
@@ -1407,13 +1407,13 @@ void f_04ee08(char *s2, char *s1) {
 
 /* @implements 0x04ee68 us f_04ee68
    WHAT IT DOES: recursively destroys a chain of nodes (child at +12, link at +8): recurses on the child,
-   then frees the node with f_04e4b4. */
+   then frees the node with SwgHeapFree. */
 void f_04ee68(char *s2, char *s1) {
     if (s1) {
         do {
             f_04ee68(s2, FLD(char *, s1, 12));
             char *s0 = FLD(char *, s1, 8);
-            f_04e4b4(s1);
+            SwgHeapFree(s1);
             s1 = s0;
         } while (s1);
     }
@@ -1431,7 +1431,7 @@ struct Obj04f1e0 {
     int x;
     Obj04f1e0() { vt = D_1a4480; x = 0; }
     static void *operator new(unsigned n) {
-        unsigned *p = (unsigned *)f_04dfa0((void *)(n + 4));
+        unsigned *p = (unsigned *)SwgHeapAlloc((void *)(n + 4));
         *p = n + 4;
         return p + 1;
     }
@@ -1443,7 +1443,7 @@ void *f_04f1e0(void) {
 
 /* @draft 0x04f7ec us f_04f7ec
    WHAT IT DOES: loads a reference-counted pair through f_05e1b4 into a local, stores the pair in the
-   object (incrementing the count of the second when present), releases the local with f_04ed28 and
+   object (incrementing the count of the second when present), releases the local with SwgHandleReset and
    returns the object; a null first word clears both fields.
    Remaining difference: 20/27 words differ, first at +0x0; size 100 vs 108. */
 char *f_04f7ec(char *self) {
@@ -1459,7 +1459,7 @@ char *f_04f7ec(char *self) {
         FLD(void *, self, 0) = 0;
         FLD(void *, self, 4) = 0;
     }
-    f_04ed28((char *)t);
+    SwgHandleReset((char *)t);
     return self;
 }
 
@@ -1512,8 +1512,8 @@ extern const char D_1a2fe4[];
 void f_05fce4(void *self, const char *name);
 void f_0602c0(void *self, const char *name);
 void f_060b14(void *self, void *arg, int flag);
-void f_04e4b4(void *p);
-void *f_04dfa0(void *p);
+void SwgHeapFree(void *p);
+void *SwgHeapAlloc(void *p);
 void f_061458(void *obj, void *pair);
 void f_0613e8(void *out, void *obj, int *a, void *b);
 void f_050018(void);
@@ -1776,12 +1776,12 @@ void f_05506c(void *p)
 }
 
 /* @implements 0x059cb0 us f_059cb0
-   WHAT IT DOES: Calls f_04e4b4 with the pointer 4 bytes below the argument. */
+   WHAT IT DOES: Calls SwgHeapFree with the pointer 4 bytes below the argument. */
 void f_059cb0(void *p, char *q)
 {
     Guard4 g;
     (void)p;
-    f_04e4b4(q - 4);
+    SwgHeapFree(q - 4);
 }
 
 /* @implements 0x05a3b0 us f_05a3b0
@@ -1828,13 +1828,13 @@ void f_05a378(char *p, char *arg)
 }
 
 /* @implements 0x059c74 us f_059c74
-   WHAT IT DOES: Calls f_04dfa0 to allocate a block, stores the pointer 4 bytes past the
+   WHAT IT DOES: Calls SwgHeapAlloc to allocate a block, stores the pointer 4 bytes past the
    argument at its start, and returns the block advanced by 4. */
 void *f_059c74(void *p, char *q)
 {
     Guard4 g;
     char *s = q + 4;
-    char **r = (char **)f_04dfa0(s);
+    char **r = (char **)SwgHeapAlloc(s);
     *r = s;
     (void)p;
     return (char *)r + 4;
@@ -1968,10 +1968,10 @@ extern char D_1a4678[];
 extern char D_1a4868[];
 extern char D_1a3278[];
 
-void f_04ed28(void *);
-void f_04e4b4(void *);
+void SwgHandleReset(void *);
+void SwgHeapFree(void *);
 extern "C" void *memset(void *, int, unsigned int);
-void *f_04dfa0(unsigned);
+void *SwgHeapAlloc(unsigned);
 void f_04e8c0(void *);
 void f_05db84(void *);
 void f_060920(void *);
@@ -2085,17 +2085,17 @@ void f_062430(int *p, int i, int v)
 }
 
 /* @implements 0x05daec us f_05daec
-   WHAT IT DOES: Calls f_04ed28 on the object. */
+   WHAT IT DOES: Calls SwgHandleReset on the object. */
 void f_05daec(void *p)
 {
-    f_04ed28(p);
+    SwgHandleReset(p);
 }
 
 /* @implements 0x05db68 us f_05db68
-   WHAT IT DOES: Calls f_04ed28 on the sub-object at +16 of the object. */
+   WHAT IT DOES: Calls SwgHandleReset on the sub-object at +16 of the object. */
 void f_05db68(char *p)
 {
-    f_04ed28(p + 16);
+    SwgHandleReset(p + 16);
 }
 
 /* @implements 0x05ca18 us f_05ca18
@@ -2176,13 +2176,13 @@ void f_062444(int *p, int a1, int a2, int a3, int a4, unsigned char a5)
 }
 
 /* @implements 0x05f4a0 us f_05f4a0
-   WHAT IT DOES: Releases the object at +4 through f_04e4b4 when that pointer is non-null. */
+   WHAT IT DOES: Releases the object at +4 through SwgHeapFree when that pointer is non-null. */
 struct SwgDM { ~SwgDM() {} };
 struct SwgD5f4a0 {
     int a;
     void *b;
     SwgDM m;
-    ~SwgD5f4a0() { if (!b) return; f_04e4b4(b); }
+    ~SwgD5f4a0() { if (!b) return; SwgHeapFree(b); }
 };
 void f_05f4a0(int *p)
 {
@@ -2190,12 +2190,12 @@ void f_05f4a0(int *p)
 }
 
 /* @implements 0x0604dc us f_0604dc
-   WHAT IT DOES: Releases the object at +4 through f_04e4b4 when that pointer is non-null. */
+   WHAT IT DOES: Releases the object at +4 through SwgHeapFree when that pointer is non-null. */
 struct SwgD0604dc {
     int a;
     void *b;
     SwgDM m;
-    ~SwgD0604dc() { if (!b) return; f_04e4b4(b); }
+    ~SwgD0604dc() { if (!b) return; SwgHeapFree(b); }
 };
 void f_0604dc(int *p)
 {
@@ -2203,12 +2203,12 @@ void f_0604dc(int *p)
 }
 
 /* @implements 0x06050c us f_06050c
-   WHAT IT DOES: Releases the object at +4 through f_04e4b4 when that pointer is non-null. */
+   WHAT IT DOES: Releases the object at +4 through SwgHeapFree when that pointer is non-null. */
 struct SwgD06050c {
     int a;
     void *b;
     SwgDM m;
-    ~SwgD06050c() { if (!b) return; f_04e4b4(b); }
+    ~SwgD06050c() { if (!b) return; SwgHeapFree(b); }
 };
 void f_06050c(int *p)
 {
@@ -2216,12 +2216,12 @@ void f_06050c(int *p)
 }
 
 /* @implements 0x060670 us f_060670
-   WHAT IT DOES: Releases the object at +4 through f_04e4b4 when that pointer is non-null. */
+   WHAT IT DOES: Releases the object at +4 through SwgHeapFree when that pointer is non-null. */
 struct SwgD060670 {
     int a;
     void *b;
     SwgDM m;
-    ~SwgD060670() { if (!b) return; f_04e4b4(b); }
+    ~SwgD060670() { if (!b) return; SwgHeapFree(b); }
 };
 void f_060670(int *p)
 {
@@ -2272,13 +2272,13 @@ int *f_0618ec(int *d, int n, int *s)
 }
 
 /* @implements 0x0606a0 us f_0606a0
-   WHAT IT DOES: Calls f_04ed28 on each 8-byte element from first up to last. */
+   WHAT IT DOES: Calls SwgHandleReset on each 8-byte element from first up to last. */
 void f_0606a0(char *first, char *last)
 {
     char *p = first;
     if (p != last) {
         do {
-            f_04ed28(p);
+            SwgHandleReset(p);
             p += 8;
         } while (p != last);
     }
@@ -2356,7 +2356,7 @@ void f_05daa4(int *p, void *a1)
     p[0] = (int)a1;
     p[1] = 0;
     if (a1) {
-        int *q = (int *)f_04dfa0(4);
+        int *q = (int *)SwgHeapAlloc(4);
         *q = 1;
         p[1] = (int)q;
     }
@@ -2381,7 +2381,7 @@ void f_05f524(int *d, int *s, int *t)
 
 /* @implements 0x05c790 us f_05c790
    WHAT IT DOES: Links the node found at the pointer in the third argument into the list whose
-   head is the node's first word, stores the result in the return slot and calls f_04e4b4 on
+   head is the node's first word, stores the result in the return slot and calls SwgHeapFree on
    that node. */
 int *f_05c790(int *p, int a1, int **a2)
 {
@@ -2391,7 +2391,7 @@ int *f_05c790(int *p, int a1, int **a2)
     (void)a1;
     n[1] = (int)v;
     v[0] = (int)n;
-    f_04e4b4(x);
+    SwgHeapFree(x);
     p[0] = (int)n;
     return p;
 }
@@ -3347,7 +3347,7 @@ void *f_15f798(void *);
 void *f_15f6dc(void *);
 void *f_15fb50(void *, unsigned);
 void f_05e394(void *, void *, void *, void *);
-void f_05df24(void *, void *);
+void SwgHandleAssign(void *, void *);
 extern char D_1a4320;
 extern char D_1a4270;
 extern unsigned D_1a4d38;
@@ -3370,13 +3370,13 @@ extern char D_1d2ec8;
 extern char D_1d2f00;
 extern char D_1d3018;
 void f_05e4a8(void *, void *);
-void *f_04dfa0(unsigned n);
+void *SwgHeapAlloc(unsigned n);
 void f_0698e4(void *self, void *a1, void *a2, unsigned tag);
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_069ea0(void *a0, void *a1);
 void *f_061620(void *a0, void *a1, void *a2, void *a3);
-void f_04e4b4(void *self);
+void SwgHeapFree(void *self);
 void _Unwind_Resume(void *e);
 }
 
@@ -3449,7 +3449,7 @@ extern "C" void *f_069aa4(void *self, void *a1, void *a2) {
    Remaining difference: retail returns through a restored frame of 56 bytes with the ra reload scheduled after the null test; this body is 60 bytes.
    WHAT IT DOES: allocates a 12-byte node and, when the node is non-null, stores the first word of the source at its third word. Returns nothing. */
 extern "C" void f_0655a4(void *unused, unsigned *src) {
-    unsigned *node = (unsigned *)f_04dfa0(12);
+    unsigned *node = (unsigned *)SwgHeapAlloc(12);
     if (node + 2 != 0) {
         node[2] = *src;
     }
@@ -3522,7 +3522,7 @@ struct HandleNode {
    entry: a1 = source handle; exit: v0 = node. */
 extern "C" HandleNode *f_065008(void *unused, const CountedHandle *src) {
     (void)unused;
-    HandleNode *node = (HandleNode *)f_04dfa0(sizeof(HandleNode));
+    HandleNode *node = (HandleNode *)SwgHeapAlloc(sizeof(HandleNode));
     new (&node->value) CountedHandle(*src);
     return node;
 }
@@ -3531,7 +3531,7 @@ extern "C" HandleNode *f_065008(void *unused, const CountedHandle *src) {
    Remaining difference: retail keeps the sub-object pointer in a register and stores the pair through it; the store offsets are the same but the schedule is 68 bytes against 64.
    WHAT IT DOES: allocates a 24-byte node and, when the node's sub-pair slot is non-null, copies the two-word source pair into it at offset 16. Returns the node. */
 extern "C" void *f_066fe0(void *unused, unsigned *src) {
-    unsigned *node = (unsigned *)f_04dfa0(24);
+    unsigned *node = (unsigned *)SwgHeapAlloc(24);
     unsigned *p = node + 4;
     if (p != 0) {
         node[4] = src[0];
@@ -3910,19 +3910,19 @@ extern "C" void *f_06af34(void *self) {
 
 /* @implements 0x066e94 us f_066e94
    WHAT IT DOES: allocates a 20-byte list node and constructs its element (at +16) from the
-   source with f_05e4a8; if the construction throws, the node is freed (f_04e4b4) and the
+   source with f_05e4a8; if the construction throws, the node is freed (SwgHeapFree) and the
    exception rethrown. Returns the node.
    HOW: allocate; try { null-checked construct } catch (...) { free node; throw; }.
    WAITS: no
    entry: a1 = source element; exit: v0 = node. */
 extern "C" void *f_066e94(void *unused, void *a1) {
     (void)unused;
-    char *n = (char *)f_04dfa0(20);
+    char *n = (char *)SwgHeapAlloc(20);
     try {
         char *p = n + 16;
         if (p) f_05e4a8(p, a1);
     } catch (...) {
-        f_04e4b4(n);
+        SwgHeapFree(n);
         throw;
     }
     return n;
@@ -3932,7 +3932,7 @@ extern "C" void *f_066e94(void *unused, void *a1) {
    Remaining difference: retail copies the six source words in its own register order; this body is 124 bytes against 120.
    WHAT IT DOES: allocates a 40-byte node and, when its sub-object at offset 16 is non-null, copies the source's first five words and a sixth pointer into it, bumping that pointer's reference count when non-null. Returns the node. */
 extern "C" void *f_066e1c(void *unused, unsigned *src) {
-    unsigned *n = (unsigned *)f_04dfa0(40);
+    unsigned *n = (unsigned *)SwgHeapAlloc(40);
     unsigned *p = n + 4;
     if (p != 0) {
         unsigned w5 = src[5];
@@ -4002,12 +4002,12 @@ extern "C" SwgFPair *f_065aa0(SwgFPair *first, SwgFPair *last, SwgFPair *dst) {
 }
 
 /* @implements 0x0655dc us f_0655dc
-   WHAT IT DOES: walks a singly linked list of nodes (next at +8, child at +12), recursing into each child and then releasing the node through f_04e4b4. */
+   WHAT IT DOES: walks a singly linked list of nodes (next at +8, child at +12), recursing into each child and then releasing the node through SwgHeapFree. */
 extern "C" void f_0655dc(void *self, unsigned *node) {
     while (node != 0) {
         f_0655dc(self, (unsigned *)node[3]);
         unsigned *next = (unsigned *)node[2];
-        f_04e4b4(node);
+        SwgHeapFree(node);
         node = next;
     }
 }
@@ -4017,7 +4017,7 @@ extern "C" void f_0655dc(void *self, unsigned *node) {
    WHAT IT DOES: allocates a 36-byte record and, when the record's inner pointer is not null, copies five words from the source record into its words 4 through 8. */
 extern "C" void f_066f04(void *unused, unsigned *src) {
     (void)unused;
-    unsigned *q = (unsigned *)((char *)f_04dfa0(36) + 16);
+    unsigned *q = (unsigned *)((char *)SwgHeapAlloc(36) + 16);
     if (q != 0) {
         q[4] = src[4];
         q[3] = src[3];
@@ -4028,11 +4028,11 @@ extern "C" void f_066f04(void *unused, unsigned *src) {
 }
 /* @draft 0x0659fc us f_0659fc
    Remaining difference: the retail loop keeps the cursor in v0 across iterations and only spills it around the call; this volatile cursor reloads it at the loop head and the prologue order differs. Retail's sw a0,0(sp) in the prologue's slot looks like an address-taken `first` (frame 32: 0..15 locals); a one-word struct cursor with an inline inc() is put back in a register by addressof (88 vs 96, all in s-regs), so the address must escape some way addressof cannot undo.
-   WHAT IT DOES: calls f_05df24 on every 8-byte element from first up to last, passing the arg each time, and returns last. */
+   WHAT IT DOES: calls SwgHandleAssign on every 8-byte element from first up to last, passing the arg each time, and returns last. */
 extern "C" void *f_0659fc(void *first, void *last, void *arg) {
     void *volatile cur = first;
     while (cur != last) {
-        f_05df24(cur, arg);
+        SwgHandleAssign(cur, arg);
         cur = (void *)((char *)cur + 8);
     }
     return cur;
@@ -4137,9 +4137,9 @@ namespace swg2b {
 
 extern "C" {
 
-void f_04e4b4(void *p);
-void *f_04dfa0(void *n);
-void f_04ed28(void *s);
+void SwgHeapFree(void *p);
+void *SwgHeapAlloc(void *n);
+void SwgHandleReset(void *s);
 void f_04eee8(void *s, void *tag);
 void f_05daa4(void *s, int z);
 void f_05c7dc(void *a, void *b);
@@ -4170,27 +4170,27 @@ struct Pr {
 extern "C" {
 
 /* @implements 0x05db44 us f_05db44
-   WHAT IT DOES: calls f_04e4b4 on the pointer minus 4.
+   WHAT IT DOES: calls SwgHeapFree on the pointer minus 4.
    Remaining difference: not yet compared. */
 void f_05db44(char *a0) {
     G2 g;
-    f_04e4b4(a0 - 4);
+    SwgHeapFree(a0 - 4);
 }
 
 /* @implements 0x05db08 us f_05db08
-   WHAT IT DOES: allocates a node through f_04dfa0 for the pointer at +4, stores that pointer in it
+   WHAT IT DOES: allocates a node through SwgHeapAlloc for the pointer at +4, stores that pointer in it
    and returns the node address plus 4.
    Remaining difference: not yet compared. */
 void *f_05db08(char *a0) {
     G2 g;
     char *s0 = a0 + 4;
-    char **v0 = (char **)f_04dfa0(s0);
+    char **v0 = (char **)SwgHeapAlloc(s0);
     *v0 = s0;
     return (char *)v0 + 4;
 }
 
 /* @implements 0x05da50 us f_05da50
-   WHAT IT DOES: frees each node of the circular list headed at +4 with f_04e4b4, then makes the
+   WHAT IT DOES: frees each node of the circular list headed at +4 with SwgHeapFree, then makes the
    head self-linked. */
 void f_05da50(char *a0) {
     char *head = *(char **)(a0 + 4);
@@ -4199,7 +4199,7 @@ void f_05da50(char *a0) {
         do {
             char *t = s0;
             s0 = *(char **)s0;
-            f_04e4b4(t);
+            SwgHeapFree(t);
             head = *(char **)(a0 + 4);
         } while (s0 != head);
     }
@@ -4265,7 +4265,7 @@ void f_052788(char *a0, unsigned a1) {
     char *s0 = *(char **)(v0 + 4);
     char *s2 = s0 + 8;
     if (s1 == s2) return;
-    f_04ed28(s1);
+    SwgHandleReset(s1);
     *(char **)s1 = *(char **)(s0 + 8);
     char *v1 = *(char **)(s2 + 4);
     if (v1) {
@@ -4327,21 +4327,21 @@ void *f_05dbf4(char *s0, char *a1, void *a2) {
     typedef void (*vf)(void *, void *, void *, void *);
     ((vf)(*(void ***)obj)[44])(&tmp, obj, a1, a2);
     if (!tmp.a) {
-        f_04ed28(&tmp);
+        SwgHandleReset(&tmp);
         f_05daa4(s0, 0);
         return s0;
     }
     *(void **)s0 = tmp.a;
     *(void **)(s0 + 4) = tmp.b;
     if (tmp.b) ++*(int *)tmp.b;
-    f_04ed28(&tmp);
+    SwgHandleReset(&tmp);
     return s0;
 }
 
 }
 
 Pr::~Pr() {
-    f_04ed28(this);
+    SwgHandleReset(this);
 }
 
 }
@@ -4360,10 +4360,10 @@ extern char D_1a43d0[];
 extern char D_1a3134[];
 extern char D_1a30d0[];
 
-void *f_04dfa0(void *);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(void *);
+void SwgHeapFree(void *);
 void f_04e8c0(void *);
-void f_04ed28(char *);
+void SwgHandleReset(char *);
 void f_05db84(void *);
 char *f_05f708(char *, char *, char *, int);
 void f_05f774(char *, char *, int, int);
@@ -4413,7 +4413,7 @@ void f_060ac4(char **s) {
    Remaining difference: landing pad not yet reproduced. */
 void f_05f4d0(char *self) {
     *(void **)(self + 4) = 0;
-    void *n = f_04dfa0((void *)24);
+    void *n = SwgHeapAlloc((void *)24);
     *(void **)(self + 4) = n;
     *(void **)((char *)n + 4) = 0;
     *(void **)(self + 8) = 0;
@@ -4438,23 +4438,23 @@ void f_061b28(char *s) {
 void *f_061be0(void *self, unsigned n, char *first, char *last) {
     (void)self;
     unsigned count = (unsigned)(last - first);
-    void *d = f_04dfa0((void *)(n << 2));
+    void *d = SwgHeapAlloc((void *)(n << 2));
     memmove(d, first, count);
     return d;
 }
 
 /* @draft 0x05f64c us f_05f64c
    WHAT IT DOES: moves the node at the pointer held in the third argument into the object
-   given first: takes the node's next link, relinks the neighbour, runs f_04ed28 on the node's
-   sub-object, frees the node with f_04e4b4, and stores the link into the first argument. */
+   given first: takes the node's next link, relinks the neighbour, runs SwgHandleReset on the node's
+   sub-object, frees the node with SwgHeapFree, and stores the link into the first argument. */
 void *f_05f64c(char *self, int unused, char **pp) {
     (void)unused;
     char *s0 = *pp;
     char *s1 = *(char **)s0;
     *(char **)(s1 + 4) = *(char **)(s0 + 4);
-    f_04ed28(s0 + 8);
+    SwgHandleReset(s0 + 8);
     *(char **)(*(char **)(s0 + 4)) = s1;
-    f_04e4b4(s0);
+    SwgHeapFree(s0);
     *(char **)self = s1;
     return self;
 }
@@ -4491,13 +4491,13 @@ void f_05f6a8(char *self, unsigned i, int x) {
     }
 }
 
-/* @implements 0x05df24 us f_05df24
+/* @implements 0x05df24 us SwgHandleAssign
    WHAT IT DOES: copy assignment of a reference-counted pointer pair: when the source is a
-   different object, releases this object with f_04ed28, copies the two words from the source
+   different object, releases this object with SwgHandleReset, copies the two words from the source
    and bumps the count of the second word's target. */
-void *f_05df24(char *self, char *o) {
+void *SwgHandleAssign(char *self, char *o) {
     if (self != o) {
-        f_04ed28(self);
+        SwgHandleReset(self);
         char *v0 = *(char **)o;
         char *v1 = *(char **)(o + 4);
         *(char **)(self + 4) = v1;
@@ -4659,7 +4659,7 @@ namespace swg3e {
 
 
 extern "C" {
-void *f_04dfa0(unsigned n);
+void *SwgHeapAlloc(unsigned n);
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_05db44(void *);
@@ -4858,7 +4858,7 @@ Ref f_06aba4(void) {
 /* @draft 0x066f5c us f_066f5c
    WHAT IT DOES: allocates a 44-byte tree node and copy-constructs the 28-byte value (six words plus a refcounted pointer) at node+16 from the source, incrementing the refcount. */
 N *f_066f5c(int unused, V *src) {
-    N *n = (N *)f_04dfa0(44);
+    N *n = (N *)SwgHeapAlloc(44);
     new (&n->v) V(*src);
     return n;
 }
@@ -5118,9 +5118,9 @@ char *f_05e7bc(char **out, char *tree, void *key) {
 void *f_05db08(int);
 void f_05daa4(void *, void *);
 void f_05e394(void *, void *, void *, void *);
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 extern char D_1a4480[];
-struct Holder { int a, b; ~Holder() { f_04ed28(this); } };
+struct Holder { int a, b; ~Holder() { SwgHandleReset(this); } };
 
 /* @draft 0x05fbdc us f_05fbdc
    WHAT IT DOES: allocates an 8-byte object via f_05db08 holding the D_1a4480 vtable and a zero, wraps it in a Holder via f_05daa4, and inserts the keyed entry into the tree with f_05e394.
@@ -5361,10 +5361,10 @@ int iprintf(const char *, ...);
 extern unsigned D_291680, D_291420, D_291410, D_291424, D_291744, D_291748, D_29166c, D_29174c;
 extern unsigned *D_291690;
 extern char D_1a2db0[], D_1a2e14[], D_1a2ddc[];
-/* @draft 0x04e4b4 us f_04e4b4
+/* @draft 0x04e4b4 us SwgHeapFree
    WHAT IT DOES: frees a block in the lightweight allocator, validating alignment and range, unlinking it and returning it to a free list or the heap top.
    lwalloc free. Remaining difference: the block size is held in a0 where retail uses a1 (50 of 97 words differ). */
-void f_04e4b4(void *pp) {
+void SwgHeapFree(void *pp) {
     unsigned p = (unsigned)pp;
     if (p == 0) return;
     unsigned *b = (unsigned *)(p - 16);
@@ -5394,7 +5394,7 @@ void f_04e4b4(void *pp) {
 
 extern char D_1a3698[];
 void f_04ee68(void*,void*); void f_04e8d8(void*);
-void f_04e4b4(void *);
+void SwgHeapFree(void *);
 struct Base { int a; ~Base() { f_04e8d8(this);} };
 struct Node { Node*l; Node*p; Node*r; Node*q; };
 struct Lst { int pad; Node *head; int size;
@@ -5406,7 +5406,7 @@ struct Lst { int pad; Node *head; int size;
     head->p = 0;
     head->q = head;
   } }
- ~Lst(){ Node *h = head; f_04e4b4(h);} };
+ ~Lst(){ Node *h = head; SwgHeapFree(h);} };
 struct Outer : Base { int b[5]; Lst m; ~Outer() { m.clear(); } };
 struct G4eaa0 { ~G4eaa0() {} };
 void f_04eaa0(Outer *o){
@@ -5421,28 +5421,28 @@ void f_04eaa0(Outer *o){
    WHAT IT DOES: deleting twin of the container destructor, also freeing the block header at -4.
    Deleting twin of f_04eaa0 (frees the block header at -4 afterwards). The free may throw with
    only an empty-dtor local live: its landing pad is the _Unwind_Resume call (nop in its slot). */
-extern "C" void f_04e4b4_nt3b(void *) throw() __asm__("f_04e4b4");
+extern "C" void f_04e4b4_nt3b(void *) throw() __asm__("SwgHeapFree");
 void f_04eb44(Outer *o){
   {
     G4eaa0 g;
     *(void**)o = D_1a3698;
   }
   o->~Outer();
-  { G4eaa0 g; f_04e4b4((char*)o - 4); }
+  { G4eaa0 g; SwgHeapFree((char*)o - 4); }
 }
 
 
 
 extern char D_1a4480[];
-void *f_04dfa0(unsigned); void f_04ed28(void*); void f_05e394(void*,void*,void*,void*);
+void *SwgHeapAlloc(unsigned); void SwgHandleReset(void*); void f_05e394(void*,void*,void*,void*);
 struct Em { ~Em(){} };
 struct Ob {
   void *vt; int x;
-  static void *operator new(unsigned n){ unsigned *p=(unsigned*)f_04dfa0(n+4); *p=n+4; return p+1; }
+  static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
   Ob(){ Em e; vt = D_1a4480; x = 0; }
 };
-struct Pair { Ob *p; int *cnt; Pair(Ob *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)f_04dfa0(4); *cnt=1; } } ~Pair(){ f_04ed28(this);} };
+struct Pair { Ob *p; int *cnt; Pair(Ob *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair(){ SwgHandleReset(this);} };
 /* @draft 0x0529a4 us f_0529a4
    WHAT IT DOES: allocates a ref-counted object, then calls f_05e394 with it and a field of the player, releasing the holder afterwards.
    Remaining difference: register assignment (retail keeps the object pointer in s1 and the exception pointer in s0) and one missing landing pad (26 of 46 words differ). */
@@ -5456,7 +5456,7 @@ void f_0529a4(char *s){
 
 /* @draft 0x04ec74 us f_04ec74
    WHAT IT DOES: releases a tree of nodes: recurses on the child, decrements the refcount of each node's payload under interrupt suspend, and frees the node.
-   Tree release. Remaining difference: blezl -> blez fixed by calling f_04e4b4 through its throw() alias (dbr liveness, handbook row 59); left: register assignment (retail a in s4, c in s2, blk in s3) and the two -4(s0) loads in the other order (retail loads c first). */
+   Tree release. Remaining difference: blezl -> blez fixed by calling SwgHeapFree through its throw() alias (dbr liveness, handbook row 59); left: register assignment (retail a in s4, c in s2, blk in s3) and the two -4(s0) loads in the other order (retail loads c first). */
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
 void f_04eee8(void*, void*);
 void f_04ec74(void *a, int *n) {
@@ -5479,11 +5479,11 @@ void f_04ec74(void *a, int *n) {
 extern char D_1a4110[];
 struct Ob2 {
   void *vt; int x;
-  static void *operator new(unsigned n){ unsigned *p=(unsigned*)f_04dfa0(n+4); *p=n+4; return p+1; }
+  static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
   Ob2(){ Em e; vt = D_1a4110; x = 0; }
 };
-struct Pair2 { Ob2 *p; int *cnt; Pair2(Ob2 *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)f_04dfa0(4); *cnt=1; } } ~Pair2(){ f_04ed28(this);} };
+struct Pair2 { Ob2 *p; int *cnt; Pair2(Ob2 *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair2(){ SwgHandleReset(this);} };
 /* @draft 0x052a5c us f_052a5c
    WHAT IT DOES: like f_0529a4 with another object class: allocates a ref-counted object and calls f_05e394 with it.
    Same shape as f_0529a4 with another vtable; same remaining differences (scheduling and the first landing pad). */
@@ -5513,7 +5513,7 @@ int f_050650(char *s, int x, int y, int z) {
       f_05e264(nd, 1);
       void **vt = *(void ***)W(s, 0);
       R5 t = ((R5 (*)(void *, int, int))vt[43])(s, 1, W(it.n, 32));
-      f_04ed28(&t);
+      SwgHandleReset(&t);
       return 1;
     }
   }
@@ -5551,7 +5551,7 @@ void f_1166d4(int);
 void f_04d648(void *);
 void f_04b290(void *);
 void f_04b2b4(void *);
-void *f_04dfa0(int);
+void *SwgHeapAlloc(int);
 void *f_15bfe4(void *, int);
 void f_15f190(void *, float *, float *);
 void f_07d764(void *);
@@ -5707,7 +5707,7 @@ void f_04bef8(char *s) {
     f_04b2b4(s);
     int n = *(int *)(q + 32);
     *(int *)(s + 32) = n;
-    void *p = f_04dfa0(n * 172);
+    void *p = SwgHeapAlloc(n * 172);
     *(void **)(s + 36) = p;
     *(void **)(q + 28) = p;
     *(int *)(q + 32) = 0;
@@ -6072,9 +6072,9 @@ int iprintf(const char *fmt, ...);
 int f_12937c(void *a, int b);
 int f_129590(void *a, int b, int c);
 void f_04ee68(void *a, int b);
-void f_04e4b4(void *p);
+void SwgHeapFree(void *p);
 void f_064c6c(char **it);
-void *f_04dfa0(unsigned n);
+void *SwgHeapAlloc(unsigned n);
 void f_1312d4(const char *s);
 
 /* @implements 0x0631e8 us f_0631e8
@@ -6261,7 +6261,7 @@ void *f_065060(unsigned cap)
     } else if (cap + 13 > 128) {
         cap += (-(adj & 0x7f)) & 0x7f;
     }
-    int *p = (int *)f_04dfa0(cap + 13);
+    int *p = (int *)SwgHeapAlloc(cap + 13);
     p[1] = cap;
     p[2] = 0;
     p[0] = 0;
@@ -6272,7 +6272,7 @@ struct Hdr65b30 {
     int w0;
     void *hdr;
     int cnt;
-    ~Hdr65b30() { void *h = hdr; f_04e4b4(h); }
+    ~Hdr65b30() { void *h = hdr; SwgHeapFree(h); }
 };
 struct Base65b30 {
     void *vt;
@@ -6594,13 +6594,13 @@ struct D062340 : VB4888 {
     }
 };
 /* @implements 0x062340 us f_062340
-   WHAT IT DOES: deleting destructor: same as f_0622bc, then calls f_04e4b4(self).
+   WHAT IT DOES: deleting destructor: same as f_0622bc, then calls SwgHeapFree(self).
    The empty-dtor local lives only around the free call: its landing pad is the _Unwind_Resume
    call itself (retail's LSDA), leaving a nop in that call's delay slot. */
 void f_062340(void *o)
 {
     ((D062340 *)o)->~D062340();
-    { Tmp16 g; f_04e4b4(o); }
+    { Tmp16 g; SwgHeapFree(o); }
 }
 
 /* @draft 0x064c6c us f_064c6c
@@ -6663,7 +6663,7 @@ int f_062108(void *a, void *b, void *c, void *d, void *e)
 extern char D_1a41c0[];
 void f_0655dc(void *t, int n);
 void f_05f4a0(void *p);
-struct HdrA { int a; int hdr; ~HdrA() { f_04e4b4((void *)hdr); } };
+struct HdrA { int a; int hdr; ~HdrA() { SwgHeapFree((void *)hdr); } };
 struct Tree063 : HdrA {
     int cnt;
     ~Tree063() {
@@ -6685,7 +6685,7 @@ struct D06357c : B04e8d8 {
 };
 
 /* @draft 0x06357c us f_06357c
-   WHAT IT DOES: destructor: stores vtable D_1a41c0, empties the tree member at +48 (f_0655dc, reset header), frees its header (f_04e4b4), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8). */
+   WHAT IT DOES: destructor: stores vtable D_1a41c0, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8). */
 void f_06357c(void *o)
 {
     ((D06357c *)o)->~D06357c();
@@ -6712,25 +6712,25 @@ void *f_061f88(char *first, char *last, char *dest)
     return dest;
 }
 
-void f_05df24(void *d, void *s);
-void f_04ed28(void *p);
+void SwgHandleAssign(void *d, void *s);
+void SwgHandleReset(void *p);
 struct Rng8 { char *b; char *c; };
 /* @draft 0x065670 us f_065670
-   WHAT IT DOES: vector erase of [first, last) with 8-byte elements: assigns the tail down with f_05df24, destroys the vacated elements with f_04ed28, shrinks the end pointer at +8 and returns first. */
+   WHAT IT DOES: vector erase of [first, last) with 8-byte elements: assigns the tail down with SwgHandleAssign, destroys the vacated elements with SwgHandleReset, shrinks the end pointer at +8 and returns first. */
 char *f_065670(void *v, char *first, char *last)
 {
     char *s = last;
     char *d = first;
     int n = (W(v, 8) - (int)last) >> 3;
     for (; n > 0; --n) {
-        f_05df24(d, s);
+        SwgHandleAssign(d, s);
         s += 8; d += 8;
     }
     char *end = (char *)W(v, 8);
     Rng8 r; r.b = d; r.c = d;
     char *c = r.c;
     while (c != end) {
-        f_04ed28(c);
+        SwgHandleReset(c);
         r.c += 8;
         c = r.c;
     }
@@ -6778,7 +6778,7 @@ namespace swg4e {
 
 
 extern "C" {
-void *f_04dfa0(unsigned n);
+void *SwgHeapAlloc(unsigned n);
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_05db44(void *);
@@ -6921,9 +6921,9 @@ H f_068808(char *o) {
 
 void f_05f5dc(void *, void *, void *);
 void *f_05cc58(void *, void *, void *, void *);
-void f_04e4b4(void *);
+void SwgHeapFree(void *);
 /* @implements 0x06b050 us f_06b050
-   WHAT IT DOES: finds the node for the key in the tree at +48 (f_05f5dc); if found, clears the slot of the table at +36 indexed by the node's field +20 when it still holds the key, unlinks the node (f_05cc58), frees it (f_04e4b4) and decrements the tree's count at +8. */
+   WHAT IT DOES: finds the node for the key in the tree at +48 (f_05f5dc); if found, clears the slot of the table at +36 indexed by the node's field +20 when it still holds the key, unlinks the node (f_05cc58), frees it (SwgHeapFree) and decrements the tree's count at +8. */
 void f_06b050(char *self, int k) {
     It4 out; It4 end; It4 c1; It4 c2;
     char *t = self + 48;
@@ -6935,7 +6935,7 @@ void f_06b050(char *self, int k) {
         if ((int)*slot == k) *slot = 0;
         c1.p = n;
         c2.p = n;
-        f_04e4b4(f_05cc58(n, hdr + 1, hdr + 2, hdr + 3));
+        SwgHeapFree(f_05cc58(n, hdr + 1, hdr + 2, hdr + 3));
         --*(int *)(t + 8);
     }
 }
@@ -7063,13 +7063,13 @@ Ref f_06898c(char *o, int flag) {
     return Ref(0);
 }
 
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void f_0678b0(void *, void *, void *, void *, int, void *);
 struct Hd {
     int a; int *rc;
     Hd(void *p) { f_05daa4(this, p); }
     Hd(const Hd &o) { a = o.a; rc = o.rc; if (rc) ++*rc; }
-    ~Hd() { f_04ed28(this); }
+    ~Hd() { SwgHandleReset(this); }
 };
 /* @implements 0x067788 us f_067788
    WHAT IT DOES: builds two stream-like results from virtual slot 20 of the first and third elements of the +52 table (with the +40 object), takes the slot-23 value of its fifth element, makes a handle (a copy of the one at +24 of the table when the mode at +48 is 4, otherwise empty) and passes everything with the +40 and +44 objects to f_0678b0; destroys the handle and returns an empty reference. */
@@ -7232,12 +7232,12 @@ extern void *D_241004;
 extern unsigned D_291680, D_291420, D_291410, D_291424, D_291744, D_291748, D_29166c, D_29174c, D_291668;
 extern unsigned *D_291690;
 void *f_153558(unsigned) __asm__("_Znaj");
-int f_04d82c(int);
+int SwgHeapSizeClass(int);
 void *memset(void *, int, unsigned);
 int f_046c8c(void *, int);
 void f_046de0a(void *, int, int, int, int, int, float, float, float, float) __asm__("f_046de0");
 void f_0477b0a(void *, int, int, int, int, int, float, float, float, float) __asm__("f_0477b0");
-void f_04e4b4(void *);
+void SwgHeapFree(void *);
 void f_15b670(void *);
 #define VC(o, k) ((*(void (***)(void *))(o))[k](o))
 void f_024aec(int);
@@ -7390,7 +7390,7 @@ void f_04c7b8(char *s, int a1, float *r, float *g, float *b, float *a) {
 }
 
 /* @draft 0x04b724 us f_04b724
-   WHAT IT DOES: tears down the sub-objects owned by the object at s[0]: frees the entry at +236 (clearing its two fields, virtual destructor, f_04e4b4) when s[12] is set, likewise the ones at +228 and +224 under s[8] and s[4], then destroys and frees the object itself, calls virtual slot 1 on the members at +232 and +220 and clears s[0]. */
+   WHAT IT DOES: tears down the sub-objects owned by the object at s[0]: frees the entry at +236 (clearing its two fields, virtual destructor, SwgHeapFree) when s[12] is set, likewise the ones at +228 and +224 under s[8] and s[4], then destroys and frees the object itself, calls virtual slot 1 on the members at +232 and +220 and clears s[0]. */
 void f_04b724(char *s) {
     char *p = *(char **)s;
     if (p) {
@@ -7399,24 +7399,24 @@ void f_04b724(char *s) {
         char *c = *(char **)(p + 224);
         char *b = *(char **)(p + 228);
         if (a && *(int *)(s + 12)) {
-            if (*(void **)(a + 8)) f_04e4b4(*(void **)(a + 8));
+            if (*(void **)(a + 8)) SwgHeapFree(*(void **)(a + 8));
             *(int *)(a + 8) = 0;
-            if (*(void **)(a + 12)) f_04e4b4(*(void **)(a + 12));
+            if (*(void **)(a + 12)) SwgHeapFree(*(void **)(a + 12));
             *(int *)(a + 12) = 0;
             VC(a, 0);
-            f_04e4b4(a);
+            SwgHeapFree(a);
         }
         if (b && *(int *)(s + 8)) {
             VC(b, 0);
-            f_04e4b4(b);
+            SwgHeapFree(b);
         }
         if (c && *(int *)(s + 4)) {
             VC(c, 0);
-            f_04e4b4(c);
+            SwgHeapFree(c);
         }
         if (p) {
             f_15b670(p);
-            f_04e4b4(p);
+            SwgHeapFree(p);
         }
         void *d = *(void **)(p + 232);
         if (d) VC(d, 1);
@@ -7459,7 +7459,7 @@ int f_0451b4(unsigned a0) {
     D_291680 = (unsigned)p;
     D_291424 = 10;
     D_291420 = a0;
-    D_291744 = f_04d82c(16) - 1;
+    D_291744 = SwgHeapSizeClass(16) - 1;
     unsigned n = D_291424 << 2;
     D_291690 = (unsigned *)D_291680;
     memset((void *)D_291680, 0, n);
@@ -7497,7 +7497,7 @@ void *f_05db08(unsigned n);
 void f_05db44(void *);
 void f_04e8c0(void *) throw();
 void f_04e8d8(void *);
-void f_04e4b4(void *);
+void SwgHeapFree(void *);
 void f_04ee68(void *, void *);
 void f_05e4a8(void *, void *);
 extern char D_1a43d0[];
@@ -7532,7 +7532,7 @@ struct Lst1 { int pad; Node1 *head; int size;
     head->p = 0;
     head->q = head;
   } }
- ~Lst1(){ Node1 *h = head; f_04e4b4(h);} };
+ ~Lst1(){ Node1 *h = head; SwgHeapFree(h);} };
 struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
 struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = D_1a3698; m.clear(); } };
 void f_05f4a0(void *);
@@ -7546,7 +7546,7 @@ struct Lst2 { int pad; Node1 *head; int size;
     head->p = 0;
     head->q = head;
   } }
- ~Lst2(){ Node1 *h = head; f_04e4b4(h);} };
+ ~Lst2(){ Node1 *h = head; SwgHeapFree(h);} };
 struct M32 { int w[4]; ~M32() { f_05f4a0(this); } };
 struct Tr2 : BaseT { int pad2[2]; M32 m32; Lst2 m; ~Tr2() { vt = D_1a41c0; m.clear(); } };
 extern "C" {
@@ -7838,7 +7838,7 @@ namespace swg4c {
 extern "C" {
 
 void f_15f12c(void *, int);
-void f_04e4b4(void *);
+void SwgHeapFree(void *);
 struct Tmp16 { int w[4]; ~Tmp16() {} };
 
 struct Lsn { virtual void a0(); virtual void a1(); virtual void a2(); virtual void a3(); virtual void a4(); virtual void a5(); virtual void a6(void *); };
@@ -7849,7 +7849,7 @@ struct Par { int p0; Cf0 *c; };
 struct Obj { virtual void v0(); int p[3]; Own *own; char pad[312]; int x; };
 
 /* @draft 0x05a258 us f_05a258
-   WHAT IT DOES: calls f_15f12c(obj,1), invokes the object's first virtual slot, then if a flag in the owner's config is set and the object has a field at 332 notifies the owner's listener through virtual slot 6, releases the object kept at +16 through its slot 1 and finishes with f_04e4b4. */
+   WHAT IT DOES: calls f_15f12c(obj,1), invokes the object's first virtual slot, then if a flag in the owner's config is set and the object has a field at 332 notifies the owner's listener through virtual slot 6, releases the object kept at +16 through its slot 1 and finishes with SwgHeapFree. */
 void f_05a258(Par *self, Obj *o) {
     Tmp16 t;
     f_15f12c(o, 1);
@@ -7857,10 +7857,10 @@ void f_05a258(Par *self, Obj *o) {
     o->v0();
     if ((self->c->cfg->fl & 1) && o->x) self->c->lsn->a6(o);
     if (k) k->v1();
-    f_04e4b4(o);
+    SwgHeapFree(o);
 }
 
-void *f_04dfa0(unsigned);
+void *SwgHeapAlloc(unsigned);
 void *memmove(void *, const void *, unsigned);
 void f_1312d4(const char *);
 extern char D_1a3074[];
@@ -7872,10 +7872,10 @@ void f_05b780(char *v, unsigned n) {
     char *b = *(char **)(v + 4);
     if ((unsigned)((*(char **)(v + 12) - b) >> 2) < n) {
         char *e = *(char **)(v + 8);
-        char *nb = (char *)f_04dfa0(n * 4);
+        char *nb = (char *)SwgHeapAlloc(n * 4);
         unsigned cnt = e - b;
         memmove(nb, b, cnt);
-        if (*(char **)(v + 4)) f_04e4b4(*(char **)(v + 4));
+        if (*(char **)(v + 4)) SwgHeapFree(*(char **)(v + 4));
         *(char **)(v + 12) = nb + n * 4;
         *(char **)(v + 8) = nb + (cnt >> 2) * 4;
         *(char **)(v + 4) = nb;
@@ -7960,7 +7960,7 @@ Vec *f_05b858(Vec *self, Vec *x) {
         unsigned n = x->e - x->b;
         if ((unsigned)(self->c - self->b) < n) {
             int *nb = (int *)f_061be0(n, (char *)x->b, (char *)x->e);
-            if (self->b) f_04e4b4(self->b);
+            if (self->b) SwgHeapFree(self->b);
             self->b = nb;
             self->c = nb + n;
         } else {
@@ -8398,33 +8398,33 @@ namespace swg4b {
 extern "C" {
 void *f_154448(void*,void*,void*,int); void f_05cbd4(void*); extern char D_1a4900[], D_1a3b70[];
 void f_05dd24(void*,void*,void*); void f_05e264(void*,int);
-void *f_04dfa0(unsigned); void f_04ed28(void*); void f_05e394(void*,void*,void*,void*);
+void *SwgHeapAlloc(unsigned); void SwgHandleReset(void*); void f_05e394(void*,void*,void*,void*);
 void f_05f64c(void*,void*,void*); void f_05dd24(void*,void*,void*); void f_05e264(void*,int); void f_05dbf4(void*,void*,void*); void f_05dddc(void*,void*,void*);
 extern char D_1a4060[]; extern char D_1a4320[];
 struct Em { ~Em(){} };
-struct H { int *o; int *cnt; ~H(){ f_04ed28(this);} };
+struct H { int *o; int *cnt; ~H(){ SwgHandleReset(this);} };
 struct PP { void *p; ~PP(){} };
-struct Pair { PP p; int *cnt; Pair(void *o){ p.p=o; cnt=0; if(o){ cnt=(int*)f_04dfa0(4); *cnt=1; } } ~Pair(){ f_04ed28(this);} };
+struct Pair { PP p; int *cnt; Pair(void *o){ p.p=o; cnt=0; if(o){ cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair(){ SwgHandleReset(this);} };
 struct ObB {
   void *vt; int x; char c;
-  static void *operator new(unsigned n){ unsigned *p=(unsigned*)f_04dfa0(n+4); *p=n+4; return p+1; }
+  static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
   ObB(int v){ Em e; vt = D_1a4060; x = 0; c = v; }
 };
 struct ObI {
   void *vt; int x; int c;
-  static void *operator new(unsigned n){ unsigned *p=(unsigned*)f_04dfa0(n+4); *p=n+4; return p+1; }
+  static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
   ObI(int v){ Em e; vt = D_1a4320; x = 0; c = v; }
 };
 extern char D_1a4270[];
 struct ObD {
   void *vt; int x; double c;
-  static void *operator new(unsigned n){ unsigned *p=(unsigned*)f_04dfa0(n+4); *p=n+4; return p+1; }
+  static void *operator new(unsigned n){ unsigned *p=(unsigned*)SwgHeapAlloc(n+4); *p=n+4; return p+1; }
   static void operator delete(void*) {}
   ObD(double v){ Em e; vt = D_1a4270; x = 0; c = v; }
 };
-struct R { int *a; int *c; ~R(){ f_04ed28(this);} };
+struct R { int *a; int *c; ~R(){ SwgHandleReset(this);} };
 struct It { int *p; It(){} It(const It&o){p=o.p;} };
 
 /* @implements 0x055220 us f_055220
@@ -8589,7 +8589,7 @@ struct B5 { const char *v[5]; };
 void f_04e74c(char *self, int arg) {
   A5 a = *(A5*)D_1a2be8; B5 b = *(B5*)D_1a2c08;
   *(int*)(self+60) = arg;
-  unsigned *p = (unsigned*)f_04dfa0(100);
+  unsigned *p = (unsigned*)SwgHeapAlloc(100);
   *p = 100;
   E *blk = (E*)(p+1);
   *(E**)(self+56) = blk;
@@ -8636,8 +8636,8 @@ void *f_05db08(unsigned n);
 void f_05db44(void *);
 void f_05daa4(void *, void *);
 void f_05e394(void *, void *, void *, void *);
-void f_04ed28(void *);
-void f_04e4b4(void *);
+void SwgHandleReset(void *);
+void SwgHeapFree(void *);
 /* @implements 0x061cc8 us f_061cc8
    WHAT IT DOES: builds a string rep from a char range [b,e): for an empty range shares the static empty rep (bumping its count under interrupt suspend); otherwise throws on a null begin, allocates a rep, copies the characters, stores the length and terminates it.
    f_065060 is declared throw() here: its call then no longer ends a block, so n, r and d are block-local and local-alloc gives retail's registers (35 -> 6 words).
@@ -8691,7 +8691,7 @@ void f_05cbd4(void *);
 char *f_05cc58(void *, void *, void *, void *);
 struct It4 { int *p; int pad[3]; It4() {} It4(const It4 &o) { p = o.p; } It4 operator++(int) { It4 t(*this); f_05cbd4(this); return t; } };
 /* @draft 0x064f10 us f_064f10
-   WHAT IT DOES: tree range erase: when the range is the whole tree it empties it (f_04e930 and the header reset); otherwise it unlinks each node in [first,last) with f_05cc58, destroys its value (f_04ed28), frees it (f_04e4b4) and decrements the count.
+   WHAT IT DOES: tree range erase: when the range is the whole tree it empties it (f_04e930 and the header reset); otherwise it unlinks each node in [first,last) with f_05cc58, destroys its value (SwgHandleReset), frees it (SwgHeapFree) and decrements the count.
    Remaining difference: block layout of the clear branch versus the loop (57/62 words) */
 void f_064f10(char *t, char **first, char **last) {
     char *hdr = *(char **)(t + 4);
@@ -8710,8 +8710,8 @@ void f_064f10(char *t, char **first, char **last) {
             It4 c = (*(It4 *)first)++;
             char *hh = *(char **)(t + 4);
             char *n = f_05cc58(c.p, hh + 4, hh + 8, hh + 12);
-            f_04ed28(n + 32);
-            f_04e4b4(n);
+            SwgHandleReset(n + 32);
+            SwgHeapFree(n);
             *(int *)(t + 8) -= 1;
         }
     }
@@ -8899,11 +8899,11 @@ bool f_0649b0(unsigned char *self, int *other) {
 
 namespace swg6a {
 extern "C" {
-void *f_04dfa0(unsigned n);
+void *SwgHeapAlloc(unsigned n);
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_05db44(void *);
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void *f_15c098(void *, int, int);
 int f_15c07c(void *, int, int);
 void *f_154448(void *, void *, void *, int);
@@ -8913,7 +8913,7 @@ void *f_15fa60(void *, void *);
 void f_05f374(void *, void *, int);
 char *f_05f0b8(void *, void *);
 void f_05f524(void *, void *, void *);
-void f_05df24(void *, void *);
+void SwgHandleAssign(void *, void *);
 void f_05f6a8(void *, unsigned, void *);
 void f_05f954(void *, void *, void *);
 void f_05f998(void *, void *, void *, void *);
@@ -8926,7 +8926,7 @@ struct Ref { int a, b; Ref(void *p); ~Ref() {} };
 inline Ref::Ref(void *p) { f_05daa4(this, p); }
 struct It4 { int *p; It4() {} It4(const It4 &o) { p = o.p; } };
 struct Pr { int k, v; };
-struct Hd { int a, b; ~Hd() { f_04ed28(this); } };
+struct Hd { int a, b; ~Hd() { SwgHandleReset(this); } };
 struct Obj64 {
     char pad[64];
     static void *operator new(unsigned n) { return f_05db08(n); }
@@ -8983,7 +8983,7 @@ void f_0678b0(char *self, char *obj, int *strm, int *rec, int idx, int *flag)
         f_05f524(out, rec2, &h);
         *(int *)s3 = out[0]; *(int *)(s3 + 12) = out[3];
         *(int *)(s3 + 4) = out[1]; *(int *)(s3 + 8) = out[2];
-        f_05df24(s3 + 16, out + 4);
+        SwgHandleAssign(s3 + 16, out + 4);
     }
     {
         Hd h;
@@ -9054,7 +9054,7 @@ void f_06b0f0(char *self, char *obj, int *rec, int idx)
         f_05f524(out, rec2, &h);
         *(int *)s1 = out[0]; *(int *)(s1 + 12) = out[3];
         *(int *)(s1 + 4) = out[1]; *(int *)(s1 + 8) = out[2];
-        f_05df24(s1 + 16, out + 4);
+        SwgHandleAssign(s1 + 16, out + 4);
     }
     if (p192) {
         {
@@ -9163,11 +9163,11 @@ void f_068bc0(char *self, char *a, char *b)
 namespace swg6c {
 extern "C" {
 
-void *f_04dfa0(int);
+void *SwgHeapAlloc(int);
 int rand(void);
 extern char D_1a4320[];
-void f_04ed28(void *);
-void f_04e4b4(void *);
+void SwgHandleReset(void *);
+void SwgHeapFree(void *);
 void f_04e8c0(void *);
 void f_04e8d8(void *);
 int f_05df80(void *, void *);
@@ -9188,11 +9188,11 @@ extern char D_291400[];
 extern char D_1a3014[], D_1a301c[], D_1a3024[], D_1a302c[], D_1a4060[], D_1a4270[], D_1a43d0[];
 extern char D_1a3760[], D_1a3d60[], D_1a4900[], D_1a4960[], D_1a4d14[];
 
-/* reference-counted pointer pair: object and a heap count; the destructor is f_04ed28 */
+/* reference-counted pointer pair: object and a heap count; the destructor is SwgHandleReset */
 struct Ref {
     char *p;
     int *rc;
-    ~Ref() { f_04ed28(this); }
+    ~Ref() { SwgHandleReset(this); }
 };
 struct Tag { char *p0; int b; int p2; char *p3; };
 struct StrH { char *p; StrH() {} StrH(const StrH &a) { f_05e4a8(this, (void *)&a); } };
@@ -9232,7 +9232,7 @@ static inline char *empty_str() {
 /* empty tree header: node allocated and linked to itself */
 static inline void init_map(char *m) {
     *(int *)(m + 4) = 0;
-    int *n = (int *)f_04dfa0(40);
+    int *n = (int *)SwgHeapAlloc(40);
     *(int **)(m + 4) = n;
     n[1] = 0;
     *(int *)(m + 8) = 0;
@@ -9260,7 +9260,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         ref_load(&a, t);
         pop(t);
         int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        int *o = (int *)f_04dfa0(16);
+        int *o = (int *)SwgHeapAlloc(16);
         o[0] = 16;
         int *ob = o + 1;
         char v = 0;
@@ -9284,7 +9284,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         ref_load(&a, t);
         pop(t);
         int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        int *o = (int *)f_04dfa0(20);
+        int *o = (int *)SwgHeapAlloc(20);
         o[0] = 20;
         int *ob = o + 1;
         P8 v;
@@ -9316,7 +9316,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         ref_load(&a, t);
         pop(t);
         int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        int *o = (int *)f_04dfa0(36);
+        int *o = (int *)SwgHeapAlloc(36);
         o[0] = 36;
         int *ob = o + 1;
         StrH str;
@@ -9350,7 +9350,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         int n = ((int (*)(void *))vf(a1, 23))(a1);
         pop(t);
         while (n > 0) { n--; pop(t); }
-        int *o = (int *)f_04dfa0(60);
+        int *o = (int *)SwgHeapAlloc(60);
         o[0] = 60;
         char *s1 = (char *)(o + 1);
         char *s3 = (char *)(o + 3);
@@ -9377,7 +9377,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         Ref h;
         h.p = s1;
         h.rc = 0;
-        int *c = (int *)f_04dfa0(4);
+        int *c = (int *)SwgHeapAlloc(4);
         *c = 1;
         h.rc = c;
         push(t, &h);
@@ -9387,7 +9387,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
     f_05a61c(&r, s0, &tag);
     void *s3;
     if (r.p && (s3 = f_154448(r.p, D_1a4900, D_1a4960, 0)) != 0) {
-        char *o = (char *)f_04dfa0(28);
+        char *o = (char *)SwgHeapAlloc(28);
         *(int *)o = 28;
         char *s2 = o + 4;
         char *s1 = o + 12;
@@ -9398,7 +9398,7 @@ char *f_05aaf8(char *s0, char *s6, void **a2) {
         r2.p = s2;
         r2.rc = 0;
         if (s2) {
-            int *c = (int *)f_04dfa0(4);
+            int *c = (int *)SwgHeapAlloc(4);
             *c = 1;
             r2.rc = c;
         }
@@ -9476,7 +9476,7 @@ void f_058c10(char *s) {
     load(&a, begin_it(t));
     erase(t, begin_it(t));
     int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-    int *o = (int *)f_04dfa0(16);
+    int *o = (int *)SwgHeapAlloc(16);
     o[0] = 16;
     int *ob = o + 1;
     int r = rand();
@@ -9488,7 +9488,7 @@ void f_058c10(char *s) {
     Ref h;
     h.p = (char *)ob;
     h.rc = 0;
-    if (ob) { int *c = (int *)f_04dfa0(4); *c = 1; h.rc = c; }
+    if (ob) { int *c = (int *)SwgHeapAlloc(4); *c = 1; h.rc = c; }
     insert(t, end_it(t), &h);
 }
 
@@ -9504,7 +9504,7 @@ void f_058c10(char *s) {
 namespace swg6b {
 extern "C" {
 #define Q6(o, off) (*(int *)((char *)(o) + (off)))
-void *f_04dfa0(unsigned); void f_04ed28(void *); void f_04e4b4(void *); void f_04eee8(void *, void *);
+void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void f_04eee8(void *, void *);
 void f_05f4d0(void *, void *, void *); void f_05daa4(void *, void *);
 int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void f_05f1f4(void *, void *, void *); void f_05f238(void *, void *, void *, void *);
@@ -9513,7 +9513,7 @@ int sprintf(char *, const char *, ...);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
 extern char D_1a3760[], D_1a41c0[];
 struct Em6 { ~Em6() {} };
-struct Hd6 { int *p; int *c; ~Hd6() { f_04ed28(this); } };
+struct Hd6 { int *p; int *c; ~Hd6() { SwgHandleReset(this); } };
 struct Str6 {
   char *p;
   ~Str6() {
@@ -9527,13 +9527,13 @@ struct Str6 {
 };
 /* the 68-byte object built by f_050e04: a vtable, a tree header, the owner key and a sub-object */
 struct Obj6 {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Obj6(void *owner) {
     Em6 e;
     Q6(this, 0) = (int)D_1a3760;
     Q6(this, 4) = 0; Q6(this, 12) = 0;
-    int *n = (int *)f_04dfa0(40);
+    int *n = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)n; n[1] = 0;
     Q6(this, 0) = (int)D_1a41c0;
     n[2] = (int)n; n[3] = (int)n;
@@ -9547,8 +9547,8 @@ struct Obj6 {
 };
 struct Pr6 {
   Obj6 *p; int *cnt;
-  Pr6(Obj6 *o) { p = o; cnt = 0; if (o) { cnt = (int *)f_04dfa0(4); *cnt = 1; } }
-  ~Pr6() { f_04ed28(this); }
+  Pr6(Obj6 *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
+  ~Pr6() { SwgHandleReset(this); }
 };
 /* find the node for *kp in the tree, inserting a default entry (key, 4 zero-ish words, empty handle) when absent */
 static inline char *slot6(char *tree, int *kp) {
@@ -9564,8 +9564,8 @@ static inline char *slot6(char *tree, int *kp) {
     if (pr[6]) ++*(int *)pr[6];
     f_05f238(&res, tree, &hint, pr);
     it = res;
-    f_04ed28(&pr[5]);
-    f_04ed28(&tmp[4]);
+    SwgHandleReset(&pr[5]);
+    SwgHandleReset(&tmp[4]);
   }
   return it;
 }
@@ -9610,7 +9610,7 @@ void f_050e04(char *self, char *P) {
     Hd6 t2 = t; if (t2.c) ++*t2.c;
     Q6(node, 20) = rec[0]; Q6(node, 24) = rec[1]; Q6(node, 28) = rec[2]; Q6(node, 32) = rec[3];
     if (node + 36 != (char *)&t2) {
-      f_04ed28(node + 36);
+      SwgHandleReset(node + 36);
       Q6(node, 40) = (int)t2.c; Q6(node, 36) = (int)t2.p;
       if (t2.c) ++*t2.c;
     }
@@ -9625,7 +9625,7 @@ void f_050e04(char *self, char *P) {
   } else {
     char *m = self + 280;
     if (m != (char *)&pr) {
-      f_04ed28(m);
+      SwgHandleReset(m);
       Q6(m, 4) = (int)pr.cnt; Q6(self, 280) = (int)pr.p;
       if (pr.cnt) ++*pr.cnt;
     }
@@ -9638,8 +9638,8 @@ void f_05e4a8(void *, void *); int f_15c098(int, int);
 void f_05a44c(void *, const char *, void *); void f_05a578(void *, void *, void *); void f_05fadc(void *, void *);
 extern char D_291400[], D_1a43d0[], D_1a2e9c[], D_1a2ea0[];
 struct Ob36 {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Ob36(void *path) {
     Em6 e;
     Q6(this, 0) = (int)D_1a43d0; Q6(this, 16) = -1; Q6(this, 4) = 0;
@@ -9650,8 +9650,8 @@ struct Ob36 {
 };
 struct Pr36 {
   Ob36 *p; int *cnt;
-  Pr36(Ob36 *o) { p = o; cnt = 0; if (o) { cnt = (int *)f_04dfa0(4); *cnt = 1; } }
-  ~Pr36() { f_04ed28(this); }
+  Pr36(Ob36 *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
+  ~Pr36() { SwgHandleReset(this); }
 };
 /* @draft 0x051ecc us f_051ecc
    WHAT IT DOES: builds the dotted path name of a chain of parent objects: starting from a copy of the handle two links down the chain at +328, walks the owner chain (virtual slot 9 of the handle, then the parent link at +20 of each registered record found or defaulted in the map at +348), prepending each record's name (the stored string, or one built from the owner's id through f_15c098) and a separator chosen by whether more parents follow; then allocates a 36-byte named object holding the resulting string and hands it to f_05e394 with the +328 sub-object.
@@ -9699,7 +9699,7 @@ void f_051ecc(char *self) {
 
 void *f_154448(void *, void *, void *, int); void *f_15fa60(int, void *); void f_15fb50(void *, int);
 void *f_05db08(int); void f_05f374(void *, void *, int); void f_05dc90(void *, void *); void f_05daec(void *);
-char *f_05f0b8(void *, void *); void f_05f524(void *, void *, void *); void f_05df24(void *, void *); void f_05db68(void *);
+char *f_05f0b8(void *, void *); void f_05f524(void *, void *, void *); void SwgHandleAssign(void *, void *); void f_05db68(void *);
 void f_05f6a8(void *, int, void *); void f_05f954(void *, void *, void *); void f_05f998(void *, void *, void *, void *);
 extern char D_1a4900[], D_1a493c[];
 struct Rc4 { int w[4]; };
@@ -9755,7 +9755,7 @@ void f_0517f8(char *self) {
     int ent[8];
     f_05f524(ent, &rc, t2);
     val[0] = ent[0]; val[1] = ent[1]; val[2] = ent[2]; val[3] = ent[3];
-    f_05df24(val + 4, ent + 4);
+    SwgHandleAssign(val + 4, ent + 4);
     f_05db68(ent);
     f_05daec(t2);
     if (parent) {
@@ -9788,20 +9788,20 @@ void f_05b780(void *, int); void f_05b858(void *, void *); void f_06053c(void *,
 extern char D_1a3fb0[], D_1a3698[];
 struct Pt6 {
   void *p; int *cnt;
-  Pt6(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)f_04dfa0(4); *cnt = 1; } }
-  ~Pt6() { f_04ed28(this); }
+  Pt6(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
+  ~Pt6() { SwgHandleReset(this); }
 };
 static inline void tree6(void *o, int base) {
-  int *n = (int *)f_04dfa0(40);
+  int *n = (int *)SwgHeapAlloc(40);
   Q6(o, base + 4) = (int)n; n[1] = 0;
 }
 struct ObA6 {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObA6(void *a, void *b, int n) {
     Em6 e;
     Q6(this, 0) = (int)D_1a3760; Q6(this, 4) = 0; Q6(this, 12) = 0;
-    int *nd = (int *)f_04dfa0(40);
+    int *nd = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)nd; nd[1] = 0;
     Q6(this, 0) = (int)D_1a3fb0;
     nd[2] = (int)nd; Q6(this, 16) = 0; nd[3] = (int)nd;
@@ -9812,7 +9812,7 @@ struct ObA6 {
   ObA6(ObA6 *src) {
     Em6 e;
     Q6(this, 0) = (int)D_1a3760; Q6(this, 4) = 0; Q6(this, 12) = 0;
-    int *nd = (int *)f_04dfa0(40);
+    int *nd = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)nd; nd[1] = 0;
     Q6(this, 0) = (int)D_1a3fb0;
     Q6(this, 16) = 0; nd[2] = (int)nd;
@@ -9823,12 +9823,12 @@ struct ObA6 {
   }
 };
 struct ObB6 {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObB6() {
     Em6 e;
     Q6(this, 0) = (int)D_1a3760; Q6(this, 4) = 0; Q6(this, 12) = 0;
-    int *nd = (int *)f_04dfa0(40);
+    int *nd = (int *)SwgHeapAlloc(40);
     Q6(this, 12) = (int)nd; nd[1] = 0;
     Q6(this, 0) = (int)D_1a3698;
     nd[2] = (int)nd; Q6(this, 16) = 0; nd[3] = (int)nd; nd[0] = 0;
@@ -9881,8 +9881,8 @@ void f_056390(char *self, void *x, int id, int n, const unsigned char *bytes) {
 int f_05df80(void *, void *); extern const char *D_1d2d7c[20]; extern char D_1a4110[];
 struct Ob12 {
   void *vt; int x;
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Ob12() { Em6 e; vt = D_1a4110; x = 0; }
 };
 static inline int vcall0(void *o, int slot) { return ((int (*)(void *))(*(void ***)o)[slot])(o); }
@@ -9899,7 +9899,7 @@ void f_053534(char *self) {
       int *t = (int *)Q6(self, 344);
       int *s3 = (int *)t[1];
       if ((char *)&h1 != (char *)(s3 + 2)) {
-        f_04ed28(&h1);
+        SwgHandleReset(&h1);
         h1.p = (int *)s3[2]; h1.c = (int *)s3[3];
         if (h1.c) ++*h1.c;
       }
@@ -9929,7 +9929,7 @@ void f_053534(char *self) {
   } else {
     Ob12 *o = new Ob12;
     pr.p = (int *)o; pr.c = 0;
-    if (o) { pr.c = (int *)f_04dfa0(4); *pr.c = 1; }
+    if (o) { pr.c = (int *)SwgHeapAlloc(4); *pr.c = 1; }
   }
   int out[4]; int a = Q6(q, 4);
   f_05e394(out, q, &a, &pr);
@@ -9940,7 +9940,7 @@ void f_053534(char *self) {
 static inline void asg6(Hd6 &out, void *o, Rc4 *r) {
   Hd6 t = ((Hd6 (*)(void *, void *))(*(void ***)o)[13])(o, r);
   if (&out != &t) {
-    f_04ed28(&out);
+    SwgHandleReset(&out);
     out.p = t.p; out.c = t.c;
     if (out.c) ++*out.c;
   }
@@ -9994,9 +9994,9 @@ namespace swg6d { extern "C" {
 void *f_05db08(int);
 void f_05daa4(void *, void *);
 void f_05e394(void *, void *, void *, void *);
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 extern char D_1a4480[];
-struct Holder { int a, b; ~Holder() { f_04ed28(this); } };
+struct Holder { int a, b; ~Holder() { SwgHandleReset(this); } };
 struct Itr { char *p; Itr(char*q){p=q;} Itr(const Itr&o){p=o.p;} };
 struct It { char *p; It(char*q){p=q;} It(const It&o){p=o.p;} };
 /* @draft 0x062e80 us f_062e80
@@ -10128,15 +10128,15 @@ int f_06264c(void *);
 void f_05db84(void *);
 void f_04e8c0(void *);
 void f_05daa4(void *, void *);
-void f_05df24(void *, void *);
-void f_04ed28(void *);
+void SwgHandleAssign(void *, void *);
+void SwgHandleReset(void *);
 struct StrT { int w; ~StrT() { f_05db84(this); } };
 struct Sx {
     char *vt; int w4; unsigned char b8; int w12, w16, w20, w24; int s28;
     ~Sx() { vt = D_1a43d0; f_05db84(&s28); f_04e8c0(this); }
 };
 /* @draft 0x062bd4 us f_062bd4
-   WHAT IT DOES: builds a source string pointer (via f_15c098 when the key at +4 is not -1, else by terminating the string held through the pointer at +12), wraps it in a COW string with f_05a3e8, builds a local stream-like object (vtable D_1a43d0, byte flag 1, field -1, string copy via f_05e4a8), gets an index from f_06264c, destroys the object, then stores a default Holder into slot idx (8-byte stride) of the array at self+28 with f_05df24.
+   WHAT IT DOES: builds a source string pointer (via f_15c098 when the key at +4 is not -1, else by terminating the string held through the pointer at +12), wraps it in a COW string with f_05a3e8, builds a local stream-like object (vtable D_1a43d0, byte flag 1, field -1, string copy via f_05e4a8), gets an index from f_06264c, destroys the object, then stores a default Holder into slot idx (8-byte stride) of the array at self+28 with SwgHandleAssign.
    Remaining difference: stack slot layout of the locals, landing-pad blocks and the register for the source pointer; 74 of 98 words differ */
 void f_062bd4(char *self, int *a) {
     StrT tmp;
@@ -10164,7 +10164,7 @@ void f_062bd4(char *self, int *a) {
     char *ptr = *(char **)(self + 28) + idx * 8;
     Holder h;
     f_05daa4(&h, 0);
-    f_05df24(ptr, &h);
+    SwgHandleAssign(ptr, &h);
 }
 
 struct KEnt { const char *name; int a, b, c; };
@@ -10222,9 +10222,9 @@ KEnt *f_0665bc(void) {
 #undef DBL
 namespace swg7c {
 extern "C" {
-void *f_04dfa0(int);
-void f_04ed28(void *);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(int);
+void SwgHandleReset(void *);
+void SwgHeapFree(void *);
 void f_05daa4(void *, void *);
 void f_05db84(void *);
 void f_05e4a8(void *, void *);
@@ -10261,7 +10261,7 @@ void f_05a3e8(void *, void *, void *);
 void f_05e540(void *, void *, void *);
 int f_15c07c(void *, int);
 struct It4 { int p; It4() {} It4(const It4 &o) { p = o.p; } };
-struct RefH { int p, rc; RefH() {} RefH(void *x) { f_05daa4(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { f_04ed28(this); } };
+struct RefH { int p, rc; RefH() {} RefH(void *x) { f_05daa4(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
 struct Val24 { int a, b, c, d; RefH r; Val24() : r((void *)0) {} };
 struct KV28 { int key; Val24 v; };
 struct KV28;
@@ -10322,12 +10322,12 @@ void f_05e6cc(int *self, char *owner, void *name) {
 extern char D_1a3760[], D_1a41c0[];
 /* @draft 0x05f374 us f_05f374
    WHAT IT DOES: constructs a movie-clip style object: base part (vtable D_1a3760, an empty tree at +8 with an allocated 40-byte header node linked to itself), then the derived vtable D_1a41c0, a pointer at +24, a flag byte at +28, an empty four-word vector at +32 and a second empty tree at +48 with a 24-byte header node linked to itself.
-   Remaining difference: the three landing pads (base destroy f_04e8c0, vector buffer free f_04e4b4, map destroy f_04e8d8) are not reproduced. */
+   Remaining difference: the three landing pads (base destroy f_04e8c0, vector buffer free SwgHeapFree, map destroy f_04e8d8) are not reproduced. */
 void f_05f374(char *s0, char *a1, int flag) {
     *(char **)s0 = D_1a3760;
     *(int *)(s0 + 4) = 0;
     *(int *)(s0 + 12) = 0;
-    int *n = (int *)f_04dfa0(40);
+    int *n = (int *)SwgHeapAlloc(40);
     *(int **)(s0 + 12) = n;
     n[1] = 0;
     *(char **)s0 = D_1a41c0;
@@ -10343,7 +10343,7 @@ void f_05f374(char *s0, char *a1, int flag) {
     *(int *)(s0 + 40) = 0;
     *(int *)(s0 + 44) = 0;
     *(int *)(s0 + 52) = 0;
-    int *m = (int *)f_04dfa0(24);
+    int *m = (int *)SwgHeapAlloc(24);
     *(int **)(s0 + 52) = m;
     m[1] = 0;
     int *m1 = *(int **)(s0 + 52);
@@ -10476,9 +10476,9 @@ It4 *f_05f998(It4 *out, char *self, It4 *pos, unsigned *v) {
     return out;
 }
 
-static inline void destroy_r(char *f, char *l) { for (;;) { if (f == l) break; f_04ed28(f); f += 8; } }
+static inline void destroy_r(char *f, char *l) { for (;;) { if (f == l) break; SwgHandleReset(f); f += 8; } }
 /* @draft 0x05be04 us f_05be04
-   WHAT IT DOES: vector reserve for a vector of 8-byte counted references (start +4, finish +8, end of storage +12): throws length_error "vector::reserve" above 0x1fffffff elements; if the capacity is smaller, allocates n*8 bytes, copies the elements over (f_061c38, freeing the new block and rethrowing on an exception), destroys the old elements (f_04ed28), frees the old block (f_04e4b4) and installs the new start/finish/end.
+   WHAT IT DOES: vector reserve for a vector of 8-byte counted references (start +4, finish +8, end of storage +12): throws length_error "vector::reserve" above 0x1fffffff elements; if the capacity is smaller, allocates n*8 bytes, copies the elements over (f_061c38, freeing the new block and rethrowing on an exception), destroys the old elements (SwgHandleReset), frees the old block (SwgHeapFree) and installs the new start/finish/end.
    Remaining difference: not compared. */
 void f_05be04(int *v, unsigned n) {
     if (n > 0x1fffffff) f_1312d4(D_1a3074);
@@ -10486,15 +10486,15 @@ void f_05be04(int *v, unsigned n) {
         char *s2 = (char *)v[1];
         char *s0 = (char *)v[2];
         int cnt = (s0 - s2) >> 3;
-        char *tmp = (char *)f_04dfa0(n * 8);
+        char *tmp = (char *)SwgHeapAlloc(n * 8);
         try {
             f_061c38(s2, s0, tmp, 0);
         } catch (...) {
-            if (tmp) f_04e4b4(tmp);
+            if (tmp) SwgHeapFree(tmp);
             throw;
         }
         destroy_r((char *)v[1], (char *)v[2]);
-        if (v[1]) f_04e4b4((void *)v[1]);
+        if (v[1]) SwgHeapFree((void *)v[1]);
         v[3] = (int)(tmp + n * 8);
         v[2] = (int)(tmp + cnt * 8);
         v[1] = (int)tmp;
@@ -10510,7 +10510,7 @@ static inline void destroy_44(E44 *f, E44 *l) {
     }
 }
 /* @draft 0x05bfe4 us f_05bfe4
-   WHAT IT DOES: vector reserve for a vector of 44-byte polymorphic elements (start +4, finish +8, end of storage +12): throws length_error "vector::reserve" above 0x5d1745d elements; if the capacity is smaller, allocates n*44 bytes, copies the elements over (f_061da4, freeing the new block and rethrowing on an exception), calls each old element's virtual +0, frees the old block (f_04e4b4) and installs the new start/finish/end.
+   WHAT IT DOES: vector reserve for a vector of 44-byte polymorphic elements (start +4, finish +8, end of storage +12): throws length_error "vector::reserve" above 0x5d1745d elements; if the capacity is smaller, allocates n*44 bytes, copies the elements over (f_061da4, freeing the new block and rethrowing on an exception), calls each old element's virtual +0, frees the old block (SwgHeapFree) and installs the new start/finish/end.
    Remaining difference: not compared. */
 void f_05bfe4(int *v, unsigned n) {
     if (n > 0x5d1745d) f_1312d4(D_1a3074);
@@ -10518,15 +10518,15 @@ void f_05bfe4(int *v, unsigned n) {
         E44 *s1 = (E44 *)v[1];
         E44 *s0 = (E44 *)v[2];
         int cnt = s0 - s1;
-        E44 *tmp = (E44 *)f_04dfa0(n * 44);
+        E44 *tmp = (E44 *)SwgHeapAlloc(n * 44);
         try {
             f_061da4(s1, s0, tmp, 0);
         } catch (...) {
-            if (tmp) f_04e4b4(tmp);
+            if (tmp) SwgHeapFree(tmp);
             throw;
         }
         destroy_44((E44 *)v[1], (E44 *)v[2]);
-        if (v[1]) f_04e4b4((void *)v[1]);
+        if (v[1]) SwgHeapFree((void *)v[1]);
         v[1] = (int)tmp;
         v[3] = (int)(tmp + n);
         v[2] = (int)(tmp + cnt);
@@ -10535,7 +10535,7 @@ void f_05bfe4(int *v, unsigned n) {
 
 struct E56 { char b[56]; };
 /* @draft 0x05c154 us f_05c154
-   WHAT IT DOES: vector reserve for a vector of 56-byte elements (start +4, finish +8, end of storage +12): throws length_error "vector::reserve" above the maximum element count; if the capacity is smaller, allocates n*56 bytes, copies the elements over (f_061e30, freeing the new block and rethrowing on an exception), destroys the old range (f_04e65c), frees the old block (f_04e4b4) and installs the new start/finish/end.
+   WHAT IT DOES: vector reserve for a vector of 56-byte elements (start +4, finish +8, end of storage +12): throws length_error "vector::reserve" above the maximum element count; if the capacity is smaller, allocates n*56 bytes, copies the elements over (f_061e30, freeing the new block and rethrowing on an exception), destroys the old range (f_04e65c), frees the old block (SwgHeapFree) and installs the new start/finish/end.
    Remaining difference: not compared. */
 void f_05c154(int *v, unsigned n) {
     if (n > 0x4924924) f_1312d4(D_1a3074);
@@ -10543,22 +10543,22 @@ void f_05c154(int *v, unsigned n) {
         E56 *s1 = (E56 *)v[1];
         E56 *s0 = (E56 *)v[2];
         int cnt = s0 - s1;
-        E56 *tmp = (E56 *)f_04dfa0(n * 56);
+        E56 *tmp = (E56 *)SwgHeapAlloc(n * 56);
         try {
             f_061e30(s1, s0, tmp, 0);
         } catch (...) {
-            if (tmp) f_04e4b4(tmp);
+            if (tmp) SwgHeapFree(tmp);
             throw;
         }
         f_04e65c2((void *)v[1], (void *)v[2], 0);
-        if (v[1]) f_04e4b4((void *)v[1]);
+        if (v[1]) SwgHeapFree((void *)v[1]);
         v[3] = (int)(tmp + n);
         v[2] = (int)(tmp + cnt);
         v[1] = (int)tmp;
     }
 }
 
-struct HRef { char *p; int *rc; ~HRef() { f_04ed28(this); } };
+struct HRef { char *p; int *rc; ~HRef() { SwgHandleReset(this); } };
 struct HTag { char *p0; int b; int p2; char *p3; };
 static inline void *vfn(void *p, int i) { return (*(void ***)p)[i]; }
 static inline char *top_(char *t) { return *(char **)(*(char **)(t + 4) + 4); }
@@ -10580,7 +10580,7 @@ static inline void push_(char *t, HRef *h) {
 }
 static inline void init_map_(char *m) {
     *(int *)(m + 4) = 0;
-    int *n = (int *)f_04dfa0(40);
+    int *n = (int *)SwgHeapAlloc(40);
     *(int **)(m + 4) = n;
     n[1] = 0;
     *(int *)(m + 8) = 0;
@@ -10589,15 +10589,15 @@ static inline void init_map_(char *m) {
     n[3] = (int)n;
 }
 
-struct RefD { char *p; int *rc; ~RefD() { f_04ed28(this); } };
-struct VecD3 { int a, b, c; ~VecD3() { f_04eda0(this); f_04e4b4((void *)b); } };
-struct VecD2 { int a, b; ~VecD2() { f_04eda0(this); f_04e4b4((void *)b); } };
+struct RefD { char *p; int *rc; ~RefD() { SwgHandleReset(this); } };
+struct VecD3 { int a, b, c; ~VecD3() { f_04eda0(this); SwgHeapFree((void *)b); } };
+struct VecD2 { int a, b; ~VecD2() { f_04eda0(this); SwgHeapFree((void *)b); } };
 struct MapE { int a; int *hdr; int cnt;
-    ~MapE() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; f_04e4b4(hdr); } };
+    ~MapE() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct MapE16 { int a; int *hdr; int cnt; int d;
-    ~MapE16() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; f_04e4b4(hdr); } };
+    ~MapE16() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct MapF { int a; int *hdr; int cnt;
-    ~MapF() { if (cnt) f_04ec74(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; f_04e4b4(hdr); } };
+    ~MapF() { if (cnt) f_04ec74(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct CtxBase { char *vt; ~CtxBase() { vt = D_1a4678; } };
 struct Ctx : CtxBase {
     int pad4;
@@ -10741,11 +10741,11 @@ RbN *f_05cc58(RbN *z, RbN **root, RbN **lm, RbN **rm) {
 }
 
 /* @draft 0x05cfe8 us f_05cfe8
-   WHAT IT DOES: deleting destructor of the ActionScript context object: runs the same member destruction sequence as f_05d368 and then frees the allocation, which starts 4 bytes before the object (the size word written by the allocator), with f_04e4b4.
+   WHAT IT DOES: deleting destructor of the ActionScript context object: runs the same member destruction sequence as f_05d368 and then frees the allocation, which starts 4 bytes before the object (the size word written by the allocator), with SwgHeapFree.
    Remaining difference: not compared. */
 void f_05cfe8(Ctx *self) {
     self->~Ctx();
-    f_04e4b4((char *)self - 4);
+    SwgHeapFree((char *)self - 4);
 }
 
 /* @draft 0x057c08 us f_057c08
@@ -10757,7 +10757,7 @@ void f_057c08(char *s3) {
     ref_load_(&a, t);
     pop_(t);
     int n = ((int (*)(void *))vfn(a.p, 23))(a.p);
-    int *o = (int *)f_04dfa0(28);
+    int *o = (int *)SwgHeapAlloc(28);
     o[0] = 28;
     char *s4 = (char *)(o + 1);
     char *s1 = (char *)(o + 3);
@@ -10783,7 +10783,7 @@ void f_057c08(char *s3) {
     h.p = s4;
     h.rc = 0;
     if (s4) {
-        int *cnt = (int *)f_04dfa0(4);
+        int *cnt = (int *)SwgHeapAlloc(4);
         *cnt = 1;
         h.rc = cnt;
     }
@@ -10802,7 +10802,7 @@ void f_057c08(char *s3) {
 namespace swg7b {
 extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
-void *f_04dfa0(unsigned); void f_04ed28(void *); void f_04e4b4(void *); void f_04eee8(void *, void *);
+void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void f_04eee8(void *, void *);
 void f_05daa4(void *, void *);
 int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void f_05a3e8(void *, void *, void *); void f_05e540(void *, void *, void *);
@@ -10824,7 +10824,7 @@ struct Str7 {
   }
 };
 struct Vo;
-struct Hd7 { Vo *p; int *c; ~Hd7() { f_04ed28(this); } };
+struct Hd7 { Vo *p; int *c; ~Hd7() { SwgHandleReset(this); } };
 struct Vo {
   virtual void s0();
   virtual void s1();
@@ -10924,7 +10924,7 @@ seven:
   if (f_05df80(&rec, self + 24)) {
     char *nd = *(char **)(Q7(self, 344) + 4);
     if (&h2 != (Hd7 *)(nd + 8)) {
-      f_04ed28(&h2);
+      SwgHandleReset(&h2);
       h2.p = *(Vo **)(nd + 8); h2.c = *(int **)(nd + 12);
       if (h2.c) ++*h2.c;
     }
@@ -10942,19 +10942,19 @@ struct Cb {
   virtual void c5(int, int); virtual void c6(int, float);
 };
 struct ObI {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObI(int v) { Q7(this, 4) = 0; Q7(this, 0) = (int)D_1a4320; Q7(this, 8) = v; }
 };
 struct ObF {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObF(float v) { double d = v; Q7(this, 0) = (int)D_1a4270; *(double *)((char *)this + 8) = d; Q7(this, 4) = 0; }
 };
 struct Pr7 {
   void *p; int *cnt;
-  Pr7(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)f_04dfa0(4); *cnt = 1; } }
-  ~Pr7() { f_04ed28(this); }
+  Pr7(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
+  ~Pr7() { SwgHandleReset(this); }
 };
 struct Ar { Vo *o; int x; };
 
@@ -10992,7 +10992,7 @@ Pr7 f_0502bc(char *args, int unused, char *desc) {
         case 4: iv = t->c3(buf[0], buf[1]); break;
       }
     }
-    if (buf) f_04e4b4((char *)buf - 4);
+    if (buf) SwgHeapFree((char *)buf - 4);
     int c = rf.w[kind][0];
     if (c == 70) return Pr7(new ObF(fv));
     if (c == 73) return Pr7(new ObI(iv));
@@ -11003,34 +11003,34 @@ Pr7 f_0502bc(char *args, int unused, char *desc) {
 /* --- f_04e1a0: constructor of the player core object --- */
 void f_04ec74(void *, void *); void f_04eda0(void *); void f_04ee08(void *, void *);
 extern char D_1a4530[]; extern char D_1a4678[];
-struct Hn { int *p; int *c; Hn() { p = 0; c = 0; } ~Hn() { f_04ed28(this); } };
+struct Hn { int *p; int *c; Hn() { p = 0; c = 0; } ~Hn() { SwgHandleReset(this); } };
 struct Ent7 { int a, b, c, d; Ent7() { a = 0; b = -1; c = 0; d = 0; } };
 struct NdA { int a, b, c, d, e; };
 struct TrA {
   int pad; NdA *h; int n;
-  TrA() { pad = 0; h = (NdA *)f_04dfa0(20); h->b = 0; n = 0; h->c = (int)h; h->a = 0; h->d = (int)h; }
+  TrA() { pad = 0; h = (NdA *)SwgHeapAlloc(20); h->b = 0; n = 0; h->c = (int)h; h->a = 0; h->d = (int)h; }
   ~TrA() {
     if (n) { f_04ec74(this, (void *)h->b); n = 0; h->c = (int)h; h->b = 0; h->d = (int)h; }
-    f_04e4b4(h);
+    SwgHeapFree(h);
   }
 };
 struct TrB {
   int pad; int *h;
-  TrB() { h = (int *)f_04dfa0(16); h[1] = (int)h; h[0] = (int)h; }
-  ~TrB() { f_04eda0(this); f_04e4b4((void *)h); }
+  TrB() { h = (int *)SwgHeapAlloc(16); h[1] = (int)h; h[0] = (int)h; }
+  ~TrB() { f_04eda0(this); SwgHeapFree((void *)h); }
 };
 struct TrC {
   int pad; int *h; int n;
-  TrC() { h = 0; h = (int *)f_04dfa0(44); h[1] = 0; n = 0; h[2] = (int)h; h[0] = 0; h[3] = (int)h; }
+  TrC() { h = 0; h = (int *)SwgHeapAlloc(44); h[1] = 0; n = 0; h[2] = (int)h; h[0] = 0; h[3] = (int)h; }
   ~TrC() {
     if (n) { f_04ee08(this, (void *)h[1]); n = 0; h[2] = (int)h; h[1] = 0; h[3] = (int)h; }
-    f_04e4b4(h);
+    SwgHeapFree(h);
   }
 };
 struct TrD {
   int pad; int *h;
-  TrD() { h = (int *)f_04dfa0(16); h[1] = (int)h; h[0] = (int)h; }
-  ~TrD() { f_04e4b4(h); }
+  TrD() { h = (int *)SwgHeapAlloc(16); h[1] = (int)h; h[0] = (int)h; }
+  ~TrD() { SwgHeapFree(h); }
 };
 struct CoreB { void *vt; CoreB() { vt = D_1a4678; } ~CoreB() {} };
 struct Core : CoreB {
@@ -11051,13 +11051,13 @@ void f_05e394(void *, void *, void *, void *); void f_05e4a8(void *, void *); in
 void f_05cbd4(void *);
 extern char D_1a4480[]; extern char D_1a43d0[];
 struct ObN {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObN() { Q7(this, 0) = (int)D_1a4480; Q7(this, 4) = 0; }
 };
 struct Ob37 {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Ob37(void *path) {
     Em7 e;
     Q7(this, 0) = (int)D_1a43d0; Q7(this, 16) = -1; Q7(this, 4) = 0;
@@ -11124,11 +11124,11 @@ int f_04f428(Vo *self, int *rec, Hd7 *h) {
     pair[0] = rec[0]; pair[1] = rec[1]; pair[2] = rec[2]; pair[3] = rec[3]; pair[4] = 0; pair[5] = 0;
     f_05e068(&res, tr, &hint, pair);
     it = res;
-    f_04ed28(&pair[4]);
+    SwgHandleReset(&pair[4]);
   }
   char *dst = it + 32;
   if (dst != (char *)h) {
-    f_04ed28(dst);
+    SwgHandleReset(dst);
     Q7(it, 32) = (int)h->p; Q7(it, 36) = (int)h->c;
     if (h->c) ++*h->c;
   }
@@ -11217,8 +11217,8 @@ static inline char *slot7(char *tree, int *kp) {
     if (pr[6]) ++*(int *)pr[6];
     f_05f238(&res, tree, &hint, pr);
     it = res;
-    f_04ed28(&pr[5]);
-    f_04ed28(&tmp[4]);
+    SwgHandleReset(&pr[5]);
+    SwgHandleReset(&tmp[4]);
   }
   return it;
 }
@@ -11249,7 +11249,7 @@ void f_05152c(char *self, char *P) {
         int *slot = &((int *)Q7(tgt, 36))[idx];
         if (*slot == k2) *slot = 0;
         void *nd = f_05cc58(it3, e3 + 4, e3 + 8, e3 + 12);
-        f_04e4b4(nd);
+        SwgHeapFree(nd);
         Q7(m, 8) = Q7(m, 8) - 1;
       }
       Hd7 t = ((Vo *)tgt)->s13(it0 + 20);
@@ -11257,8 +11257,8 @@ void f_05152c(char *self, char *P) {
     }
     char *e = *(char **)(tree + 4);
     char *nd = (char *)f_05cc58(it0, e + 4, e + 8, e + 12);
-    f_04ed28(nd + 36);
-    f_04e4b4(nd);
+    SwgHandleReset(nd + 36);
+    SwgHeapFree(nd);
     Q7(tree, 8) = Q7(tree, 8) - 1;
   }
 }
@@ -11310,8 +11310,8 @@ void f_050018(Vo *self, char *tbl) {
 /* --- f_053e2c --- */
 extern char D_1a4110[];
 struct ObM {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObM() { Q7(this, 0) = (int)D_1a4110; Q7(this, 4) = 0; }
 };
 
@@ -11326,14 +11326,14 @@ void f_053e2c(char *self, unsigned flag) {
     int *a = *(int **)(q + 4);
     int *v = (int *)a[1];
     if ((char *)&hold != (char *)(v + 2)) {
-      f_04ed28(&hold);
+      SwgHandleReset(&hold);
       hold.p = (Vo *)v[2]; hold.c = (int *)v[3];
       if (hold.c) ++*hold.c;
     }
   } else {
     Pr7 pr(new ObM);
     if ((char *)&hold != (char *)&pr) {
-      f_04ed28(&hold);
+      SwgHandleReset(&hold);
       hold.p = (Vo *)pr.p; hold.c = pr.cnt;
       if (hold.c) ++*hold.c;
     }
@@ -11373,8 +11373,8 @@ void f_05582c(char *self) {
 /* --- f_054574 --- */
 extern char D_1a4060[]; extern unsigned char D_1d2dc8[];
 struct ObT {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObT(bool b) { Q7(this, 0) = (int)D_1a4060; Q7(this, 4) = 0; *((char *)this + 8) = b; }
 };
 
@@ -11413,17 +11413,17 @@ void f_0555d4(char *self) {
 void f_05e980(void); void f_05dc90(void *, void *); void f_05daec(void *); void f_05e6cc(void *, void *, void *);
 extern char D_1a3760[]; extern char D_1a2e90[];
 struct ObR {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObR() {
     Em7 e;
     Q7(this, 0) = (int)D_1a3760; Q7(this, 4) = 0; Q7(this, 12) = 0;
-    int *n = (int *)f_04dfa0(40);
+    int *n = (int *)SwgHeapAlloc(40);
     Q7(this, 12) = (int)n; n[1] = 0;
     Q7(this, 16) = 0; n[2] = (int)n; n[0] = 0; n[3] = (int)n;
   }
 };
-struct HdR { Vo *p; int *c; HdR(Vo *o) { p = o; c = 0; if (o) { c = (int *)f_04dfa0(4); *c = 1; } } ~HdR() { f_04ed28(this); } };
+struct HdR { Vo *p; int *c; HdR(Vo *o) { p = o; c = 0; if (o) { c = (int *)SwgHeapAlloc(4); *c = 1; } } ~HdR() { SwgHandleReset(this); } };
 
 /* @draft 0x050754 us f_050754
    WHAT IT DOES: once per player (when the root object at +388 exists and the done-flag at +392 is clear): runs f_05e980, tells the root object about this player (virtual slot 42), builds an empty 24-byte registry object held by a counted handle, hands it a copy of its own handle plus the player's key record at +152 through virtual slot 14, then creates the "SWG" record with f_05e6cc and registers that too, and finally sets the done-flag.
@@ -11438,7 +11438,7 @@ void f_050754(char *self) {
     char t[8];
     f_05dc90(t, &root);
     o->s14(self + 152, t);
-    f_04ed28(t);
+    SwgHandleReset(t);
     char rec[16];
     f_05e6cc(rec, self, D_1a2e90);
     f_05dc90(t, &pr);
@@ -11525,10 +11525,10 @@ void f_054c08(char *self) {
 /* --- f_054358 / f_0547d0 / f_0549ec: member-pointer predicate wrappers --- */
 extern char D_1a2fc4[], D_1a2fcc[], D_1a2fd4[];
 typedef char (Vo::*Pm7)(Vo *);
-struct Rf7 { void *p; int *c; Rf7(void *o) { f_05daa4(this, o); } ~Rf7() { f_04ed28(this); } };
+struct Rf7 { void *p; int *c; Rf7(void *o) { f_05daa4(this, o); } ~Rf7() { SwgHandleReset(this); } };
 struct ObT2 {
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   ObT2(char b) { Q7(this, 0) = (int)D_1a4060; *((char *)this + 8) = b; Q7(this, 4) = 0; }
 };
 
@@ -11624,8 +11624,8 @@ extern "C" {
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_05db44(void *);
-void f_04ed28(void *);
-void f_05df24(void *, void *);
+void SwgHandleReset(void *);
+void SwgHandleAssign(void *, void *);
 void f_05e6cc(void *, int, void *);
 void f_15f1e8(void *, float *, float *);
 void f_15f238(void *, float *, float *);
@@ -11650,7 +11650,7 @@ void f_04e6d0(void *);
 void f_0604dc(void *);
 void f_05b780(void *, int);
 void f_06053c(void *, void *, void *);
-void *f_04dfa0(unsigned n);
+void *SwgHeapAlloc(unsigned n);
 extern char D_1a3760[], D_1a3fb0[];
 extern char D_1a4900[], D_1a4990[], D_1a493c[];
 extern char D_1a4270[], D_1a35bc[], D_1a35c0[];
@@ -11660,8 +11660,8 @@ struct Rf {
     int a, b;
     Rf() {}
     Rf(void *p) { f_05daa4(this, p); }
-    ~Rf() { f_04ed28(this); }
-    Rf &operator=(const Rf &o) { f_05df24(this, (void *)&o); return *this; }
+    ~Rf() { SwgHandleReset(this); }
+    Rf &operator=(const Rf &o) { SwgHandleAssign(this, (void *)&o); return *this; }
 };
 struct NumD {
     void *vt; int z; double d;
@@ -11755,7 +11755,7 @@ struct M6d0 {
     int w8; int *hdr; int cnt; int w20;
     M6d0() {
         hdr = 0;
-        int *nd = (int *)f_04dfa0(40);
+        int *nd = (int *)SwgHeapAlloc(40);
         hdr = nd; nd[1] = 0;
         nd[2] = (int)nd; cnt = 0; nd[3] = (int)nd; nd[0] = 0;
     }
@@ -11937,7 +11937,7 @@ void f_068e6c(char *self, char *obj, unsigned idx)
     }
 }
 /* @draft 0x06b4a4 us f_06b4a4
-   WHAT IT DOES: constructor of a table object: stores the vtables D_1a3760 then D_1a3fb0, builds an empty 40-byte tree header node (f_04dfa0), keeps the two leading arguments at +24 and +28, reserves room (f_05b780) for count entries in the vector at +32 and fills it with count little-endian 32-bit words read from the byte pointer, using f_06053c when the vector is full.
+   WHAT IT DOES: constructor of a table object: stores the vtables D_1a3760 then D_1a3fb0, builds an empty 40-byte tree header node (SwgHeapAlloc), keeps the two leading arguments at +24 and +28, reserves room (f_05b780) for count entries in the vector at +32 and fills it with count little-endian 32-bit words read from the byte pointer, using f_06053c when the vector is full.
    Remaining difference: landing-pad block layout (12 bytes) and a smaller frame than retail's 80 bytes. */
 void f_06b4a4(void *self, int a1, int a2, int n, unsigned char *p)
 {
@@ -11967,7 +11967,7 @@ static inline float VSin(float a) {
     return r;
 }
 extern "C" {
-void *f_04dfa0(unsigned);
+void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
 int f_15a754(void *);
 void f_04e694(void *, void *);
@@ -11996,7 +11996,7 @@ extern float D_1a2b10, D_1a2b50, D_1a2b54, D_1a2b58, D_1a2b7c, D_1a2b80, D_1a2b8
 int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char *t2) {
     f_04b724(out);
     if (!data || !f_15a754(data)) return 0;
-    int *s6 = (int *)f_04dfa0(80);
+    int *s6 = (int *)SwgHeapAlloc(80);
     s6[0] = (int)&D_1a3958;
     Y<int>(s6, 16) = 0; Y<int>(s6, 20) = 0; Y<int>(s6, 24) = 0;
     Y<int>(s6, 32) = 0; Y<int>(s6, 36) = 0; Y<int>(s6, 40) = 0;
@@ -12006,7 +12006,7 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
     if (!t2) {
         Y<int>(out, 4) = 1;
         h2 = 0;
-        char *p = (char *)f_04dfa0(32);
+        char *p = (char *)SwgHeapAlloc(32);
         if (p) {
             h2 = p;
             Y<int>(p, 0) = (int)&D_1a3a78;
@@ -12022,7 +12022,7 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
     if (!t1) {
         Y<int>(out, 8) = 1;
         s1 = 0;
-        char *p = (char *)f_04dfa0(16);
+        char *p = (char *)SwgHeapAlloc(16);
         if (p) { s1 = p; Y<int>(p, 0) = (int)&D_1a3a10; }
         Y<int>(s1, 12) = 0; Y<int>(s1, 8) = 0;
     } else {
@@ -12033,7 +12033,7 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
     if (!t0) {
         Y<int>(out, 12) = 1;
         s4 = 0;
-        char *p = (char *)f_04dfa0(28);
+        char *p = (char *)SwgHeapAlloc(28);
         if (p) { s4 = p; Y<int>(p, 0) = (int)&D_1a39d0; }
         Y<int>(s4, 16) = 0;
         Y<int>(s4, 20) = 0;
@@ -12044,13 +12044,13 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
         Y<int>(out, 12) = 0;
     }
     char *s2 = 0;
-    char *m = (char *)f_04dfa0(332);
+    char *m = (char *)SwgHeapAlloc(332);
     if (m) {
         f_15b170(m, s6, data, h2, s1, 0, s4, 60, 0);
         s2 = m;
     }
     if (Y<int>(Y<char *>(s2, 12), 40) & 1) {
-        char *q = (char *)f_04dfa0(400);
+        char *q = (char *)SwgHeapAlloc(400);
         Y<int>(q, 0) = 400;
         char *r = q + 4;
         f_04e1a0(r);
@@ -12065,13 +12065,13 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
         if (a0) found = (char *)f_154448(a0, D_1a3b18, D_1a3b64, 0);
         if (found) {
             int s6o = Y<int>(out, 28);
-            char *p = (char *)f_04dfa0(68);
+            char *p = (char *)SwgHeapAlloc(68);
             char *s0 = p + 12, *s5 = p + 4;
             Y<int>(p, 0) = 68;
             Y<int>(p, 4) = (int)&D_1a3760;
             Y<int>(s5, 4) = 0;
             Y<int>(s0, 4) = 0;
-            char *n = (char *)f_04dfa0(40);
+            char *n = (char *)SwgHeapAlloc(40);
             Y<char *>(s0, 4) = n;
             Y<int>(n, 4) = 0;
             Y<int>(s5, 0) = (int)&D_1a3698;
@@ -12118,7 +12118,7 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
             Y<char *>(s4, 24) = out + 24;
             int off = Y<int>(data, 148);
             if (n0 > 0) {
-                int *d = (int *)f_04dfa0(n0 * 4);
+                int *d = (int *)SwgHeapAlloc(n0 * 4);
                 Y<int *>(s4, 8) = d;
                 int *src = (int *)(off + data);
                 for (int i = 0; i < n0; i++) d[i] = (int)(data + src[i]);
@@ -12126,7 +12126,7 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
             int n1 = Y<int>(data, 168);
             int off1 = Y<int>(data, 172);
             if (n1 > 0) {
-                int *d = (int *)f_04dfa0(n1 * 4);
+                int *d = (int *)SwgHeapAlloc(n1 * 4);
                 Y<int *>(s4, 12) = d;
                 int *src = (int *)(off1 + data);
                 for (int i = 0; i < n1; i++) d[i] = (int)(data + src[i]);
@@ -12375,13 +12375,13 @@ int f_04699c(int unused, int ox, int oy, char *P, int row0, int *tab, float c1, 
 namespace swg8c {
 extern "C" {
 
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
 struct Ref {
     char *p;
     int *rc;
-    ~Ref() { f_04ed28(this); }
+    ~Ref() { SwgHandleReset(this); }
 };
 
 void f_05e4a8(void *, void *) throw();
@@ -12412,8 +12412,8 @@ static inline void *vf8(void *p, int i) { return (*(void ***)p)[i]; }
 int f_15e078(int, char *);
 
 void *memmove(void *, const void *, unsigned);
-void *f_04dfa0(int);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(int);
+void SwgHeapFree(void *);
 void f_06544c(unsigned *, unsigned *, const unsigned *);
 unsigned *f_06547c(unsigned *, unsigned, const unsigned *);
 unsigned *f_0618ec(unsigned *, unsigned, const unsigned *);
@@ -12517,14 +12517,14 @@ ins:
 extern char D_1a4320[];
 struct ObL {
     void *vt; int x; int c;
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-    static void operator delete(void *p) { f_04e4b4((unsigned *)p - 1); }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { SwgHeapFree((unsigned *)p - 1); }
     ObL(const Str &s) { vt = D_1a4320; x = 0; c = *(int *)(s.p - 12); }
 };
 struct RefN {
     char *p; int *rc;
-    RefN(char *o) { p = o; rc = 0; if (o) { int *c = (int *)f_04dfa0(4); *c = 1; rc = c; } }
-    ~RefN() { f_04ed28(this); }
+    RefN(char *o) { p = o; rc = 0; if (o) { int *c = (int *)SwgHeapAlloc(4); *c = 1; rc = c; } }
+    ~RefN() { SwgHandleReset(this); }
 };
 static inline void ins8(It *out, char *t, It *pos, const RefN &h) {
     pos->n = *(char **)(t + 4);
@@ -12535,13 +12535,13 @@ extern char D_1a3958[], D_1a3ad0[];
 void f_060c80(void *, void *, void *);
 void f_05da50(void *);
 void f_04e65c(void *, void *, int);
-struct Lm { int pad; char *hd; ~Lm() { f_05da50(this); f_04e4b4(hd); } };
-struct Vb { int pad; char *b, *e, *c; ~Vb() { f_04e65c(b, e, 0); if (b) f_04e4b4(b); } };
+struct Lm { int pad; char *hd; ~Lm() { f_05da50(this); SwgHeapFree(hd); } };
+struct Vb { int pad; char *b, *e, *c; ~Vb() { f_04e65c(b, e, 0); if (b) SwgHeapFree(b); } };
 struct Vc {
     int pad; char *b, *e, *c;
     ~Vc() {
         for (char *p = b; p != e; p += 44) ((void (*)(void *))vf8(p, 0))(p);
-        if (b) f_04e4b4(b);
+        if (b) SwgHeapFree(b);
     }
 };
 struct Tmp16 { int w[4]; ~Tmp16() {} };
@@ -12571,7 +12571,7 @@ struct Obj9b : Base9 {
     Vc c;
     Vb b;
     Lm a;
-    static void operator delete(void *p) { f_04e4b4(p); }
+    static void operator delete(void *p) { SwgHeapFree(p); }
     ~Obj9b() {
         vt = D_1a3958;
         f_059848(this);
@@ -12579,7 +12579,7 @@ struct Obj9b : Base9 {
 };
 
 /* @draft 0x058a44 us f_058a44
-   Remaining difference: one word, the inlined string destructor on the unwind path uses blez where retail has blezl (branch likely). dbr fills the slot from the target block (move a0,s2 for f_04eee8, label used once) non-annulled because a0 is set first at the fall-through (move a0,sp for f_04ed28, REG_BR_PROB 531); retail's annul means a0 counted as live there (opposite_needed), cause not found. Checked 2026-11-16 (f1fb5e, .s): the block layout, the three j stubs and the filled jal f_04ed28 / move a0,sp slot all match retail, and the f_04eee8 call sits in its own EH region (LEHB898); the fall-through label starts a block, so mark_target_live_regs takes a0 from live_at_start (dead). Row 59's throw() lever runs the other way (it removed a blezl), so it is not the fix here.
+   Remaining difference: one word, the inlined string destructor on the unwind path uses blez where retail has blezl (branch likely). dbr fills the slot from the target block (move a0,s2 for f_04eee8, label used once) non-annulled because a0 is set first at the fall-through (move a0,sp for SwgHandleReset, REG_BR_PROB 531); retail's annul means a0 counted as live there (opposite_needed), cause not found. Checked 2026-11-16 (f1fb5e, .s): the block layout, the three j stubs and the filled jal SwgHandleReset / move a0,sp slot all match retail, and the f_04eee8 call sits in its own EH region (LEHB898); the fall-through label starts a block, so mark_target_live_regs takes a0 from live_at_start (dead). Row 59's throw() lever runs the other way (it removed a blezl), so it is not the fix here.
    WHAT IT DOES: pops the top argument as a handle; asks the object at the next entry of the list at +344 (virtual slot 9) for a value, then if the handle's type (slot 6) is 7 and the value is nonzero, fetches its name string (slot 21), terminates it and passes it to f_15e078, otherwise returns slot 23 of the handle minus one; returns -1 for the null value case. */
 int f_058a44(char *s) {
     char *t = s + 328;
@@ -12637,13 +12637,13 @@ void f_05f774(Vec8 *v, unsigned *pos, unsigned n, const unsigned *x) {
         } else {
             unsigned osz = v->e - v->b;
             unsigned len = osz + mx8(osz, n);
-            unsigned *nb = (unsigned *)f_04dfa0(len * 4);
+            unsigned *nb = (unsigned *)SwgHeapAlloc(len * 4);
             unsigned bytes = (char *)pos - (char *)v->b;
             memmove(nb, v->b, bytes);
             unsigned *p = f_0618ec((unsigned *)((char *)nb + bytes), n, x);
             unsigned tail = (char *)v->e - (char *)pos;
             memmove(p, pos, tail);
-            if (v->b) f_04e4b4(v->b);
+            if (v->b) SwgHeapFree(v->b);
             v->c = nb + len;
             v->e = (unsigned *)((char *)p + tail);
             v->b = nb;
@@ -12679,7 +12679,7 @@ void f_059890(Obj9 *o) {
 
 /* @draft 0x059a8c us f_059a8c
    Remaining difference: 424 vs 488 bytes; same missing per-call-site unwind stubs as f_059890.
-   WHAT IT DOES: deleting destructor of the object destroyed by f_059890: sets the derived vtable D_1a3958, empties the list at +44 through f_059848, destroys the members (list, byte-range vector, virtual-destructor element vector), sets the base vtable D_1a3ad0 and frees the object with f_04e4b4. */
+   WHAT IT DOES: deleting destructor of the object destroyed by f_059890: sets the derived vtable D_1a3958, empties the list at +44 through f_059848, destroys the members (list, byte-range vector, virtual-destructor element vector), sets the base vtable D_1a3ad0 and frees the object with SwgHeapFree. */
 void f_059a8c(Obj9b *o) {
     o->~Obj9b();
     Obj9b::operator delete(o);
@@ -12697,7 +12697,7 @@ void f_059a8c(Obj9b *o) {
 namespace swg8bd {
 extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
-void *f_04dfa0(unsigned); void f_04ed28(void *); void f_04e4b4(void *); void f_04eee8(void *, void *);
+void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void f_04eee8(void *, void *);
 void f_05daa4(void *, void *);
 int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void f_05a3e8(void *, void *, void *); void f_05e540(void *, void *, void *);
@@ -12719,14 +12719,14 @@ struct Str7 {
   }
 };
 struct Vo;
-struct Hd7 { Vo *p; int *c; ~Hd7() { f_04ed28(this); } };
+struct Hd7 { Vo *p; int *c; ~Hd7() { SwgHandleReset(this); } };
 struct Hr {
   Vo *p; int *c;
   Hr(Vo *a, int *b) { p = a; c = b; }
   Hr(const Hr &o) { p = o.p; c = o.c; if (c) ++*c; }
-  ~Hr() { f_04ed28(this); }
+  ~Hr() { SwgHandleReset(this); }
 };
-struct Hu { Vo *p; int *c; ~Hu() { f_04ed28(this); } };
+struct Hu { Vo *p; int *c; ~Hu() { SwgHandleReset(this); } };
 struct Vo {
   virtual void s0();
   virtual void s1();
@@ -12885,13 +12885,13 @@ extern char D_1a4480[];
 void f_05cbd4(void *);
 struct Ob12 {
   void *vt; int x;
-  static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-  static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+  static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+  static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
   Ob12() { Em7 e; vt = D_1a4480; x = 0; }
 };
 struct Pq { void *p; int *cnt;
-  Pq(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)f_04dfa0(4); *cnt = 1; } }
-  ~Pq() { f_04ed28(this); } };
+  Pq(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
+  ~Pq() { SwgHandleReset(this); } };
 struct Ik { int *n; Ik() {} Ik(const Ik &o) { n = o.n; } };
 /* @draft 0x04fc40 us f_04fc40
    WHAT IT DOES: creates a new 8-byte object (vtable D_1a4480) in a counted handle, calls f_05e394 with it and the argument, then walks the circular list headed at the node in field +12 of this object and calls f_05e394 again for the value of every node.
@@ -12948,9 +12948,9 @@ void f_04eda0(void *);
 struct Rz {
   int *p; int *c; int pad[6];
   Rz() { p = 0; c = 0; }
-  ~Rz() { f_04ed28(this); }
+  ~Rz() { SwgHandleReset(this); }
   Rz &operator=(const Rz &o) {
-    if (this != &o) { f_04ed28(this); c = o.c; p = o.p; if (c) ++*c; }
+    if (this != &o) { SwgHandleReset(this); c = o.c; p = o.p; if (c) ++*c; }
     return *this;
   }
 };
@@ -12968,10 +12968,10 @@ extern char D_1a3698[]; extern char D_1a35d0[];
 struct Node1 { Node1 *l; Node1 *p; Node1 *r; Node1 *q; };
 struct Lst1 { int pad; Node1 *head; int size;
   void clear() { if (size) { f_04ee68(this, head->p); size = 0; head->r = head; head->p = 0; head->q = head; } }
-  ~Lst1() { Node1 *h = head; f_04e4b4(h); } };
+  ~Lst1() { Node1 *h = head; SwgHeapFree(h); } };
 struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
 struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = D_1a3698; m.clear(); } };
-struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { f_04e4b4((char *)p - 4); } ~Tr3() { vt = D_1a35d0; if (buf) f_04e4b4(buf - 4); } };
+struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { SwgHeapFree((char *)p - 4); } ~Tr3() { vt = D_1a35d0; if (buf) SwgHeapFree(buf - 4); } };
 /* @draft 0x04ef20 us f_04ef20
    WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor).
    Remaining difference: landing-pad registers and the trailing cleanup chain (25 of 84 words; 304 vs 336 bytes). */
@@ -13015,8 +13015,8 @@ void f_052dfc(char *self) {
    Remaining difference: same landing-pad chain as f_04ef20 (32 of 87 words). */
 void f_04f070(Tr3 *o) { Tmp16 g; o->~Tr3(); Tr3::operator delete(o); }
 int f_05aaf8(void *, void *, void *, void *);
-struct Hq { Vo *p; int *c; Hq(const Hd7 &o) { c = o.c; p = o.p; if (c) ++*c; } ~Hq() { f_04ed28(this); } };
-struct Rq { int *p; int *c; int pad[6]; Rq() { p = 0; c = 0; } ~Rq() { f_04ed28(this); } };
+struct Hq { Vo *p; int *c; Hq(const Hd7 &o) { c = o.c; p = o.p; if (c) ++*c; } ~Hq() { SwgHandleReset(this); } };
+struct Rq { int *p; int *c; int pad[6]; Rq() { p = 0; c = 0; } ~Rq() { SwgHandleReset(this); } };
 /* @implements 0x055a98 us f_055a98
    WHAT IT DOES: takes the counted handle two links down the chain at +328, builds the +328 output buffer with f_05f64c, then calls f_05aaf8 with this object, the argument, a counted copy of the handle and an empty handle, returning its result. The link is read as an int so it aliases the spill to buf[0] and stays after it. */
 int f_055a98(char *self, void *arg) {
@@ -13075,7 +13075,7 @@ extern char D_1a2c1c[]; /* "NotSWGFILE" */
 extern char D_1a3b18[], D_1a3b64[];
 extern int D_1a3958, D_1a3a40, D_1a3a10, D_1a39d0, D_1a3810, D_1a3760, D_1a3698, D_1a35d0, D_24100c;
 void f_126f1c(char *);
-void *f_04dfa0(unsigned);
+void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
 int f_15a754(void *);
 void f_04e694(void *, void *);
@@ -13828,7 +13828,7 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
         f_126f1c(D_1a2c1c);
         return 0;
     }
-    int *s3 = (int *)f_04dfa0(80);
+    int *s3 = (int *)SwgHeapAlloc(80);
     s3[0] = (int)&D_1a3958;
     Y<int>(s3, 16) = 0; Y<int>(s3, 20) = 0; Y<int>(s3, 24) = 0;
     Y<int>(s3, 32) = 0; Y<int>(s3, 36) = 0; Y<int>(s3, 40) = 0;
@@ -13836,7 +13836,7 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
     f_04e694((char *)s3 + 44, buf);
     Y<int>(out, 4) = 1;
     char *h2 = 0;
-    char *p = (char *)f_04dfa0(36);
+    char *p = (char *)SwgHeapAlloc(36);
     if (p) {
         h2 = p;
         Y<int>(p, 0) = (int)&D_1a3a40;
@@ -13845,27 +13845,27 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
     }
     Y<int>(out, 8) = 1;
     char *s2 = 0;
-    p = (char *)f_04dfa0(16);
+    p = (char *)SwgHeapAlloc(16);
     if (p) { s2 = p; Y<int>(p, 0) = (int)&D_1a3a10; }
     Y<int>(out, 12) = 1;
     Y<int>(s2, 12) = 0;
     Y<int>(s2, 8) = 0;
     char *s0 = 0;
-    p = (char *)f_04dfa0(28);
+    p = (char *)SwgHeapAlloc(28);
     if (p) { s0 = p; Y<int>(p, 0) = (int)&D_1a39d0; }
     Y<int>(s0, 16) = 0;
     Y<int>(s0, 20) = 0;
     Y<int>(s0, 16) = Y<int>(out, 28);
     Y<int>(s0, 8) = 0; Y<int>(s0, 12) = 0; Y<int>(s0, 24) = 0;
     char *m = 0;
-    p = (char *)f_04dfa0(332);
+    p = (char *)SwgHeapAlloc(332);
     if (p) {
         f_15b170(p, s3, data, h2, s2, 0, s0, 60, 0);
         m = p;
     }
     if (!(Y<int>(Y<char *>(m, 12), 40) & 1)) {
     } else {
-        char *q = (char *)f_04dfa0(400);
+        char *q = (char *)SwgHeapAlloc(400);
         Y<int>(q, 0) = 400;
         char *r = q + 4;
         f_04e1a0(r);
@@ -13878,12 +13878,12 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
     if (Y<char *>(m, 232)) found = (char *)f_154448(Y<char *>(m, 232), D_1a3b18, D_1a3b64, 0);
     if (found) {
         int own = Y<int>(out, 28);
-        char *t = (char *)f_04dfa0(68);
+        char *t = (char *)SwgHeapAlloc(68);
         Y<int>(t, 0) = 68;
         char *st = t + 12, *sb = t + 4;
         Y<int>(t, 4) = (int)&D_1a3760;
         Y<int>(sb, 4) = 0;
-        char *n = (char *)f_04dfa0(40);
+        char *n = (char *)SwgHeapAlloc(40);
         Y<int>(st, 4) = 0;
         Y<char *>(st, 4) = n;
         Y<int>(n, 4) = 0;
@@ -13931,11 +13931,11 @@ namespace swg9c {
 extern "C" {
 
 #define Q9(o, off) (*(int *)((char *)(o) + (off)))
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void f_05a61c(void *, void *, void *);
 void f_05f64c(void *, void *, void *);
-void *f_04dfa0(unsigned);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(unsigned);
+void SwgHeapFree(void *);
 void f_04eee8(void *s, void *tag);
 void f_05e4a8(void *, void *);
 void f_05a3e8(void *, void *, void *);
@@ -13945,7 +13945,7 @@ extern char D_1a43d0[];
 struct Ref {
     char *p;
     int *rc;
-    ~Ref() { f_04ed28(this); }
+    ~Ref() { SwgHandleReset(this); }
 };
 struct G2 { int w[4]; ~G2() {} };
 struct Str {
@@ -13970,15 +13970,15 @@ void f_05e394v(void *, void *, void *, void *) __asm__("f_05e394");
 struct Pr {
 
     void *p; int *cnt;
-    Pr(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)f_04dfa0(4); *cnt = 1; } }
-    ~Pr() { f_04ed28(this); }
+    Pr(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
+    ~Pr() { SwgHandleReset(this); }
 };
 void f_04e8c0(void *) throw();
 struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { f_04e8c0(this); } };
 struct Ob37 : ObjBase {
     char *s;
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-    static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     Ob37(void *a) {
         vt = D_1a43d0; b = 1; w[0] = -1;
         z = 0; w[1] = 0; w[2] = 0; w[3] = 0;
@@ -14023,8 +14023,8 @@ struct Vo {
     virtual void s20(); virtual Str s21();
 };
 struct ObC {
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-    static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     ObC(const Str &a) {
         Em e;
         if (*(int *)(a.p - 4) < 0) f_060ac4((void *)&a);
@@ -14202,7 +14202,7 @@ void *f_065f60(void) {
 }
 
 /* ---- vector of 56-byte nodes (each holding a vector of 36-byte records) ---- */
-void *f_04dfa0(unsigned); void f_04e4b4(void *);
+void *SwgHeapAlloc(unsigned); void SwgHeapFree(void *);
 void *f_061f88(void *, void *, void *, int);
 struct In9 { int w; char *b, *e, *c; In9() {} In9(const In9 &o) : w(o.w), b(o.b), e(o.e), c(o.c) {} In9 &operator=(const In9 &o) { c = o.c; b = o.b; e = o.e; w = o.w; return *this; } ~In9() { for (char *p = b; p != e; p += 36) { } } };
 struct Nd9 { int f0, f1; In9 v; int g[8]; static void *operator new(unsigned, void *p) throw() { return p; } };
@@ -14224,7 +14224,7 @@ void f_060f8c(Vc9 *v, Nd9 *pos, const Nd9 *x) {
   }
   unsigned old = v->e - v->b;
   unsigned len = old != 0 ? 2 * old : 1;
-  Nd9 *ns = (Nd9 *)f_04dfa0(len * 56);
+  Nd9 *ns = (Nd9 *)SwgHeapAlloc(len * 56);
   Nd9 *nf = ns;
   try {
     nf = (Nd9 *)f_061f88(v->b, pos, nf, 0);
@@ -14233,11 +14233,11 @@ void f_060f8c(Vc9 *v, Nd9 *pos, const Nd9 *x) {
     nf = (Nd9 *)f_061f88(pos, v->e, nf, 0);
   } catch (...) {
     for (Nd9 *p = ns; p != nf; ++p) p->~Nd9();
-    if (ns) f_04e4b4(ns);
+    if (ns) SwgHeapFree(ns);
     throw;
   }
   for (Nd9 *p = v->b; p != v->e; ++p) p->~Nd9();
-  if (v->b) f_04e4b4(v->b);
+  if (v->b) SwgHeapFree(v->b);
   v->c = ns + len;
   v->e = nf;
   v->b = ns;
@@ -14311,17 +14311,17 @@ void *f_0668f4(void) {
 }
 
 /* ---- vector of 8-byte counted handles: fill insert ---- */
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void f_05daa4(void *, void *);
 void *f_061c38(void *, void *, void *, int);
 void *f_061c7c(void *, void *, void *, int);
 void *f_065a5c(void *, unsigned, void *, int);
 void *f_065aa0(void *, void *, void *, int);
 void *f_065aec(void *, unsigned, void *, int);
-void f_05df24(void *, void *);
+void SwgHandleAssign(void *, void *);
 void f_0659fc(void *, void *, void *);
 void f_0606a0(void *, void *, int);
-struct Hd9 { void *p; int *c; static void *operator new(unsigned, void *q) throw() { return q; } Hd9(void *o) { f_05daa4(this, o); } Hd9(const Hd9 &o) { p = o.p; c = o.c; if (c) ++*c; } ~Hd9() { f_04ed28(this); } };
+struct Hd9 { void *p; int *c; static void *operator new(unsigned, void *q) throw() { return q; } Hd9(void *o) { f_05daa4(this, o); } Hd9(const Hd9 &o) { p = o.p; c = o.c; if (c) ++*c; } ~Hd9() { SwgHandleReset(this); } };
 struct Hv9 { int al; Hd9 *b, *e, *c; };
 static inline const unsigned &mx9(const unsigned &a, const unsigned &b) { return a < b ? b : a; }
 /* @draft 0x06574c us f_06574c
@@ -14338,7 +14338,7 @@ void f_06574c(Hv9 *v, Hd9 *pos, unsigned n, const Hd9 *x) {
       v->e += n;
       Hd9 *s = old - n, *d = old;
       int k = s - pos;
-      while (k > 0) { --s; --d; f_05df24(d, s); --k; }
+      while (k > 0) { --s; --d; SwgHandleAssign(d, s); --k; }
       f_0659fc(pos, pos + n, &xc);
     } else {
       f_065a5c(old, n - after, &xc, 0);
@@ -14351,7 +14351,7 @@ void f_06574c(Hv9 *v, Hd9 *pos, unsigned n, const Hd9 *x) {
   }
   unsigned osz = v->e - v->b;
   unsigned len = osz + mx9(osz, n);
-  Hd9 *ns = (Hd9 *)f_04dfa0(len * 8);
+  Hd9 *ns = (Hd9 *)SwgHeapAlloc(len * 8);
   Hd9 *nf = ns;
   try {
     nf = (Hd9 *)f_061c7c(v->b, pos, ns, 0);
@@ -14359,11 +14359,11 @@ void f_06574c(Hv9 *v, Hd9 *pos, unsigned n, const Hd9 *x) {
     nf = (Hd9 *)f_061c7c(pos, v->e, nf, 0);
   } catch (...) {
     for (Hd9 *q = ns; q != nf; ++q) q->~Hd9();
-    if (ns) f_04e4b4(ns);
+    if (ns) SwgHeapFree(ns);
     throw;
   }
   f_0606a0(v->b, v->e, 0);
-  if (v->b) f_04e4b4(v->b);
+  if (v->b) SwgHeapFree(v->b);
   v->c = ns + len;
   v->e = nf;
   v->b = ns;
@@ -14391,7 +14391,7 @@ struct Ob9 : Bs9 {
   Ob9(St9 *t) { vt = D_1a43d0; w[1] = -1; z = 0; b = 1; w[0] = 0; w[2] = 0; w[3] = 0; f_05e4a8(&s, t); }
   ~Ob9() { vt = D_1a43d0; }
 };
-struct Hh9 { int *p; int *c; Hh9() {} ~Hh9() { f_04ed28(this); } };
+struct Hh9 { int *p; int *c; Hh9() {} ~Hh9() { SwgHandleReset(this); } };
 /* the slot-index object's name: read from the argument's stream when its index is -1 */
 static inline int slotidx9(Ar9 *a) {
   int *obj;
@@ -14413,7 +14413,7 @@ int f_06297c(char *self, Ar9 *a, Hd9 *val) {
   unsigned idx = slotidx9(a);
   Hv9 *v = (Hv9 *)(self + 24);
   if (idx < (unsigned)(v->e - v->b)) {
-    f_05df24(v->b + idx, val);
+    SwgHandleAssign(v->b + idx, val);
     return 1;
   }
   unsigned *o = (unsigned *)f_05db08(8);
@@ -14422,7 +14422,7 @@ int f_06297c(char *self, Ar9 *a, Hd9 *val) {
   unsigned n1 = idx + 1;
   if (n1 < (unsigned)(v->e - v->b)) f_065670(v, v->b + n1, v->e);
   else f_06574c(v, v->e, n1 - (v->e - v->b), (Hd9 *)&r);
-  f_05df24(((Hv9 *)(self + 24))->b + idx, val);
+  SwgHandleAssign(((Hv9 *)(self + 24))->b + idx, val);
   return 1;
 }
 
@@ -14466,13 +14466,13 @@ void f_0606e4(Hv9 *v, Hd9 *pos, const Hd9 *x) {
     Hd9 xc(*x);
     Hd9 *last = v->e - 2, *dst = v->e - 1;
     int n = last - pos;
-    while (n > 0) { --dst; --last; f_05df24(dst, last); --n; }
-    f_05df24(pos, &xc);
+    while (n > 0) { --dst; --last; SwgHandleAssign(dst, last); --n; }
+    SwgHandleAssign(pos, &xc);
     return;
   }
   unsigned old = v->e - v->b;
   unsigned len = old != 0 ? 2 * old : 1;
-  Hd9 *ns = (Hd9 *)f_04dfa0(len * 8);
+  Hd9 *ns = (Hd9 *)SwgHeapAlloc(len * 8);
   Hd9 *nf = ns;
   try {
     nf = (Hd9 *)f_061c7c(v->b, pos, nf, 0);
@@ -14481,11 +14481,11 @@ void f_0606e4(Hv9 *v, Hd9 *pos, const Hd9 *x) {
     nf = (Hd9 *)f_061c7c(pos, v->e, nf, 0);
   } catch (...) {
     for (Hd9 *q = ns; q != nf; ++q) q->~Hd9();
-    if (ns) f_04e4b4(ns);
+    if (ns) SwgHeapFree(ns);
     throw;
   }
   for (Hd9 *q = v->b; q != v->e; ++q) q->~Hd9();
-  if (v->b) f_04e4b4(v->b);
+  if (v->b) SwgHeapFree(v->b);
   v->c = ns + len;
   v->e = nf;
   v->b = ns;
@@ -14509,7 +14509,7 @@ void f_06053c(Vi9 *v, int *pos, const int *x) {
   }
   unsigned old = v->e - v->b;
   unsigned len = old != 0 ? 2 * old : 1;
-  int *ns = (int *)f_04dfa0(len * 4);
+  int *ns = (int *)SwgHeapAlloc(len * 4);
   int nb = pos - v->b;
   memmove(ns, v->b, nb * 4);
   int *nf = ns + nb;
@@ -14517,7 +14517,7 @@ void f_06053c(Vi9 *v, int *pos, const int *x) {
   ++nf;
   int tail = v->e - pos;
   memmove(nf, pos, tail * 4);
-  if (v->b) f_04e4b4(v->b);
+  if (v->b) SwgHeapFree(v->b);
   v->c = ns + len;
   v->e = nf + tail;
   v->b = ns;
@@ -14544,7 +14544,7 @@ void f_05e394(void *, void *, void *, void *);
 extern char D_1a3220[]; /* "onKeyDown" */
 extern char D_1a322c[]; /* "onKeyUp" */
 extern char D_1a4900[], D_1a4960[];
-struct Hq9 { int *p; int *c; Hq9() {} ~Hq9() { f_04ed28(this); } };
+struct Hq9 { int *p; int *c; Hq9() {} ~Hq9() { SwgHandleReset(this); } };
 struct Vq9 {
   virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
   virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8();
@@ -14627,7 +14627,7 @@ struct Vz9 {
   virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5();
   virtual int s6(); virtual void s7(); virtual void *s8();
 };
-struct Hz9 { Vz9 *p; int *c; ~Hz9() { f_04ed28(this); } };
+struct Hz9 { Vz9 *p; int *c; ~Hz9() { SwgHandleReset(this); } };
 /* @draft 0x0602c0 us f_0602c0
    WHAT IT DOES: takes the counted handle two links down the chain at +328, builds a counted handle around a value object (a fresh 12-byte zeroed number object, vtable D_1a4320, when virtual slot 6 of the handle's object returns 3, otherwise the result of its virtual slot 8), calls the given pointer-to-member function on that value object, then records the result in the map at +328 through f_05e394.
    Remaining difference: not scored beyond the draft; temporaries are open-coded and stack slots may differ. */
@@ -14663,8 +14663,8 @@ void f_0602c0(char *self, const Pm9 &pm) {
 /* TU 117 wave 4, worker swg10c */
 namespace swg10c {
 extern "C" {
-void *f_04dfa0(unsigned);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(unsigned);
+void SwgHeapFree(void *);
 void *memset(void *, int, unsigned);
 void f_15db40(void *, void *, void *, int, int, int *, int);
 void f_05c698(void *, void *);
@@ -14673,14 +14673,14 @@ extern char D_1a4888[];
 struct VB4888 { void *vt; ~VB4888() { vt = D_1a4888; } };
 struct Bg {
     char pad[344];
-    static void *operator new(unsigned n) throw() { return f_04dfa0(n); }
+    static void *operator new(unsigned n) throw() { return SwgHeapAlloc(n); }
     Bg(void *b, void *a, int c, int d, int *e, int f) { f_15db40(this, a, b, c, d, e, f); }
 };
 struct Vx { virtual void s0(); virtual void s1(); virtual void *s2(int); virtual void s3(); virtual void s4(); virtual void s5(void *); };
 struct O36 : VB4888 {
     char *self; int n; char *a; char *b; char *c; char *d; int e; int z;
-    static void *operator new(unsigned n) { return f_04dfa0(n); }
-    static void operator delete(void *p) { f_04e4b4(p); }
+    static void *operator new(unsigned n) { return SwgHeapAlloc(n); }
+    static void operator delete(void *p) { SwgHeapFree(p); }
     O36(char *s, int *np) {
         vt = D_1a3e10;
         int k;
@@ -14706,8 +14706,8 @@ void *f_05a01c(char *s, int a1, int a2, int *n, int k, unsigned char fl) {
     return o;
 }
 
-void *f_04dfa0(unsigned);
-void f_04ed28(void *);
+void *SwgHeapAlloc(unsigned);
+void SwgHandleReset(void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
 void *f_154448(void *, void *, void *, int);
@@ -14717,10 +14717,10 @@ extern char D_1a4110[];
 struct Rf {
     char *p; int *rc;
     Rf() {}
-    ~Rf() { f_04ed28(this); }
+    ~Rf() { SwgHandleReset(this); }
     Rf &operator=(const Rf &o) {
         if (this != &o) {
-            f_04ed28(this);
+            SwgHandleReset(this);
             char *q = o.p; int *r2 = o.rc;
             p = q; rc = r2;
             if (r2) *r2 += 1;
@@ -14730,12 +14730,12 @@ struct Rf {
 };
 struct Pq;
 struct Pq : Rf {
-    Pq(char *o) { p = o; rc = 0; if (o) { rc = (int *)f_04dfa0(4); *rc = 1; } }
+    Pq(char *o) { p = o; rc = 0; if (o) { rc = (int *)SwgHeapAlloc(4); *rc = 1; } }
 };
 struct It { char *n; It() {} It(const It &o) { n = o.n; } };
 struct Ob8 {
     char *vt; int z;
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     Ob8() { vt = D_1a4110; z = 0; }
 };
 struct Vq { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
@@ -14805,9 +14805,9 @@ int f_0575c0(char *s, unsigned char flag) {
     return res;
 }
 }
-void *f_04dfa0(unsigned);
-void f_04e4b4(void *);
-void f_04ed28(void *);
+void *SwgHeapAlloc(unsigned);
+void SwgHeapFree(void *);
+void SwgHandleReset(void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
 void f_05be04(void *, int);
@@ -14820,10 +14820,10 @@ extern char D_1a3e50[];
 struct Rf2 {
     char *p; int *rc;
     Rf2() {}
-    ~Rf2() { f_04ed28(this); }
+    ~Rf2() { SwgHandleReset(this); }
 };
 struct Pq2 : Rf2 {
-    Pq2(char *o) { p = o; rc = 0; if (o) { rc = (int *)f_04dfa0(4); *rc = 1; } }
+    Pq2(char *o) { p = o; rc = 0; if (o) { rc = (int *)SwgHeapAlloc(4); *rc = 1; } }
 };
 struct E16b { char *n; int pad[3]; E16b() {} E16b(const E16b &o) { n = o.n; } };
 struct Vq2 { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
@@ -14837,12 +14837,12 @@ struct Vc { int pad; Rf2 *b, *e, *c; };
 struct Ob44 : Bs {
     int pad8; char *head; int cnt; int pad20;
     M60670 m;
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-    static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     Ob44(int n) {
         vt = (int)D_1a3760; x = 0;
         head = 0;
-        char *h = (char *)f_04dfa0(40);
+        char *h = (char *)SwgHeapAlloc(40);
         head = h; ((char **)h)[1] = 0;
         vt = (int)D_1a3e50;
         ((char **)h)[2] = h; cnt = 0; ((char **)head)[3] = head; ((int *)h)[0] = 0;
@@ -14906,9 +14906,9 @@ void f_0578dc(char *s) {
 namespace swg10d {
 extern "C" {
 
-void f_04ed28(void *);
-void *f_04dfa0(unsigned);
-void f_04e4b4(void *);
+void SwgHandleReset(void *);
+void *SwgHeapAlloc(unsigned);
+void SwgHeapFree(void *);
 void f_04eee8(void *s, void *tag);
 void f_04e8c0(void *) throw();
 void f_05e4a8(void *, void *);
@@ -14932,13 +14932,13 @@ struct Rf {
     char *p;
     int *rc;
     Rf() {}
-    Rf(void *o) { p = (char *)o; rc = 0; if (o) { rc = (int *)f_04dfa0(4); *rc = 1; } }
+    Rf(void *o) { p = (char *)o; rc = 0; if (o) { rc = (int *)SwgHeapAlloc(4); *rc = 1; } }
     Rf(const Rf &o) { p = o.p; rc = o.rc; if (rc) *rc += 1; }
     Rf &operator=(const Rf &o) {
-        if (this != &o) { f_04ed28(this); rc = o.rc; p = o.p; if (rc) *rc += 1; }
+        if (this != &o) { SwgHandleReset(this); rc = o.rc; p = o.p; if (rc) *rc += 1; }
         return *this;
     }
-    ~Rf() { f_04ed28(this); }
+    ~Rf() { SwgHandleReset(this); }
 };
 int f_05b964(void *, Rf, void *, int, int);
 struct G2 { int w[4]; ~G2() {} };
@@ -14963,8 +14963,8 @@ struct Em { ~Em() {} };
 struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { f_04e8c0(this); } };
 struct Ob37 : ObjBase {
     char *s;
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
-    static void operator delete(void *p) { f_04e4b4((char *)p - 4); }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
     Ob37(const Str &a) {
         vt = D_1a43d0; b = 1; w[0] = -1;
         z = 0; w[1] = 0; w[2] = 0; w[3] = 0;
@@ -14973,7 +14973,7 @@ struct Ob37 : ObjBase {
 };
 struct Ob8 {
     void *vt; int x;
-    static void *operator new(unsigned n) { unsigned *p = (unsigned *)f_04dfa0(n + 4); *p = n + 4; return p + 1; }
+    static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *) {}
     Ob8() { Em e; vt = D_1a4110; x = 0; }
 };
@@ -14982,7 +14982,7 @@ struct RfVec {
     int pad; Rf *b; Rf *e; Rf *c;
     ~RfVec() {
         for (Rf *q = b; q != e; q++) q->~Rf();
-        if (b) f_04e4b4(b);
+        if (b) SwgHeapFree(b);
     }
 };
 struct Vq {
@@ -15110,7 +15110,7 @@ int f_0569f0(char *s, int arg0) {
 
 void f_05daa4(void *, void *);
 void f_05dc90(void *, const void *);
-void f_05df24(void *, void *);
+void SwgHandleAssign(void *, void *);
 void *f_05db08(unsigned);
 void f_050018(void *, void *);
 void f_04ea4c(void *, void *, void *);
@@ -15133,7 +15133,7 @@ struct Rg {
     char *p; int *rc;
     Rg(void *o) { f_05daa4(this, o); }
     Rg(const Rg &o) { f_05dc90(this, &o); }
-    ~Rg() { f_04ed28(this); }
+    ~Rg() { SwgHandleReset(this); }
 };
 struct Vk {
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
@@ -15159,7 +15159,7 @@ static inline char *mk_tree_obj(unsigned n) {
     I5(o, 0) = (int)D_1a3760;
     I5(o, 4) = 0;
     I5(t, 4) = 0;
-    char *nd = (char *)f_04dfa0(40);
+    char *nd = (char *)SwgHeapAlloc(40);
     I5(t, 4) = (int)nd;
     I5(nd, 4) = 0;
     int h = I5(t, 4);
@@ -15200,19 +15200,19 @@ void f_05e980(char *s, int a1) {
     }
     {
         Rg e(0);
-        f_05df24(s + 280, &e);
+        SwgHandleAssign(s + 280, &e);
     }
     {
         char *o = mk_tree_obj(24);
         Rg r(o);
-        f_05df24(s + 264, &r);
+        SwgHandleAssign(s + 264, &r);
     }
     char *o2 = (char *)f_05db08(56);
     I5(o2, 0) = (int)D_1a3760;
     I5(o2, 4) = 0;
     I5(o2 + 8, 4) = 0;
     {
-        char *nd = (char *)f_04dfa0(40);
+        char *nd = (char *)SwgHeapAlloc(40);
         I5(o2 + 8, 4) = (int)nd;
         I5(nd, 4) = 0;
         int h = I5(o2 + 8, 4);
@@ -15241,7 +15241,7 @@ void f_05e980(char *s, int a1) {
     I5(o4, 4) = 0;
     I5(o4 + 8, 4) = 0;
     {
-        char *nd = (char *)f_04dfa0(40);
+        char *nd = (char *)SwgHeapAlloc(40);
         I5(o4 + 8, 4) = (int)nd;
         I5(nd, 4) = 0;
         int h = I5(o4 + 8, 4);
@@ -15270,7 +15270,7 @@ void f_05e980(char *s, int a1) {
     I5(o6, 4) = 0;
     I5(o6 + 8, 4) = 0;
     {
-        char *nd = (char *)f_04dfa0(40);
+        char *nd = (char *)SwgHeapAlloc(40);
         I5(o6 + 8, 4) = (int)nd;
         I5(nd, 4) = 0;
         int h = I5(o6 + 8, 4);
@@ -15285,14 +15285,14 @@ void f_05e980(char *s, int a1) {
     I5(o6, 56) = I5(s, 4);
     {
         Rg h6(o6);
-        f_05df24(s + 372, &h6);
+        SwgHandleAssign(s + 372, &h6);
     }
     char *o7 = (char *)f_05db08(60);
     I5(o7, 0) = (int)D_1a3760;
     I5(o7, 4) = 0;
     I5(o7 + 8, 4) = 0;
     {
-        char *nd = (char *)f_04dfa0(40);
+        char *nd = (char *)SwgHeapAlloc(40);
         I5(o7 + 8, 4) = (int)nd;
         I5(nd, 4) = 0;
         int h = I5(o7 + 8, 4);
@@ -15307,7 +15307,7 @@ void f_05e980(char *s, int a1) {
     I5(o7, 56) = I5(s, 4);
     {
         Rg h7(o7);
-        f_05df24(s + 380, &h7);
+        SwgHandleAssign(s + 380, &h7);
     }
     f_04eda0(s + 364);
 }
@@ -15323,7 +15323,7 @@ void f_05e980(char *s, int a1) {
 namespace swg10b {
 extern "C" {
 void f_05daa4(void *, void *);
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void f_05f1f4(void *, void *, void *);
 void f_04eee8(void *s, void *tag);
 int sceKernelCpuSuspendIntr(void);
@@ -15360,7 +15360,7 @@ struct Vs {
 
 };
 struct It4 { int p; int pad[3]; It4() {} It4(int v) { p = v; } It4(const It4 &o) { p = o.p; } It4 &operator=(const It4 &o) { p = o.p; return *this; } };
-struct RefH { int p, rc; RefH() {} RefH(void *x) { f_05daa4(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { f_04ed28(this); } };
+struct RefH { int p, rc; RefH() {} RefH(void *x) { f_05daa4(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
 void f_05e394(void *, void *, void *, void *);
 struct Val24 { int a, b, c, d; RefH r; };
 struct V32 { int a, b, c, d; RefH r; int pad[2]; V32() : a(0), b(-1), c(0), d(0), r((void *)0) {} };
@@ -15423,7 +15423,7 @@ Hd *f_04fddc(Hd *self, char *obj, char *owner) {
 
 int f_126e54x(const char *, ...) __asm__("iprintf");
 extern char D_1a2fec[];
-struct Hn { Vs *p; int *c; Hn() {} ~Hn() { f_04ed28(this); } };
+struct Hn { Vs *p; int *c; Hn() {} ~Hn() { SwgHandleReset(this); } };
 
 /* @draft 0x0552c4 us f_0552c4
    WHAT IT DOES: takes the top node of the registry tree at +328, copies its counted handle (+8/+12), erases the node (f_05f64c), then asks the handle's object for an integer (virtual slot 7) and its name string (virtual slot 21), terminates the name and prints both with iprintf (D_1a2fec); releases the name and the handle.
@@ -15461,8 +15461,8 @@ void f_0552c4(char *self) {
 /* TU 117 wave 3, worker swg11c */
 namespace swg11c {
 extern "C" {
-void *f_04dfa0(unsigned);
-void f_04e4b4(void *);
+void *SwgHeapAlloc(unsigned);
+void SwgHeapFree(void *);
 extern char D_1a4868[];
 extern char D_1a4878[];
 void f_060d18(void *, void *, void *);
@@ -15507,7 +15507,7 @@ struct JL { JI *b, *e; };
 struct V56 { int al; Nd9 *b, *e, *c; };
 
 void *f_061ee0(void *, void *, void *, int);
-void f_04e4b4(void *);
+void SwgHeapFree(void *);
 static inline void kill44(E44 *f, E44 *l) {
     for (; f != l; ++f) (*(void (**)(void *))*(void **)f)(f);
 }
@@ -15529,7 +15529,7 @@ void f_05c2b0(V44 *vv, E44 *pos, const E44 *x) {
   }
   unsigned old = v->e - v->b;
   unsigned len = old != 0 ? 2 * old : 1;
-  E44 *ns = (E44 *)f_04dfa0(len * 44);
+  E44 *ns = (E44 *)SwgHeapAlloc(len * 44);
   E44 *nf = ns;
   try {
     nf = (E44 *)f_061ee0(v->b, pos, nf, 0);
@@ -15538,11 +15538,11 @@ void f_05c2b0(V44 *vv, E44 *pos, const E44 *x) {
     nf = (E44 *)f_061ee0(pos, v->e, nf, 0);
   } catch (...) {
     kill44(ns, nf);
-    if (ns) f_04e4b4(ns);
+    if (ns) SwgHeapFree(ns);
     throw;
   }
   kill44(v->b, v->e);
-  if (v->b) f_04e4b4(v->b);
+  if (v->b) SwgHeapFree(v->b);
   v->c = ns + len;
   v->e = nf;
   v->b = ns;
@@ -15593,7 +15593,7 @@ void f_059cd4(char *self, int a1, char *src) {
 namespace swg11d {
 extern "C" {
 
-void f_04ed28(void *);
+void SwgHandleReset(void *);
 void *f_05db08(unsigned);
 void f_05db44(void *);
 void f_05daa4(void *, void *);
@@ -15607,8 +15607,8 @@ extern char D_1a4320[];
 extern char D_1a43d0[];
 extern int D_1a2f88; /* constant member pointer, second word */
 
-struct Hn { char *p; int *rc; int pad[2]; ~Hn() { f_04ed28(this); } };
-struct Hr { char *p; int *rc; int pad[2]; Hr(void *o) { f_05daa4(this, o); } ~Hr() { f_04ed28(this); } };
+struct Hn { char *p; int *rc; int pad[2]; ~Hn() { SwgHandleReset(this); } };
+struct Hr { char *p; int *rc; int pad[2]; Hr(void *o) { f_05daa4(this, o); } ~Hr() { SwgHandleReset(this); } };
 struct It { char *n; It() {} It(const It &o) { n = o.n; } };
 struct P8 { int a, b; };
 struct Em { ~Em() {} };
