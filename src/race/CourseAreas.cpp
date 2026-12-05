@@ -405,18 +405,15 @@ float CourseAreas::GetGroundHeight(float x, float z)
     return h;
 }
 
-/* @draft 0x0e286c us _ZN11CourseAreas24GetGroundHeightAndNormalEffP4Vec4
+/* @implements 0x0e286c us _ZN11CourseAreas24GetGroundHeightAndNormalEffP4Vec4
    WHAT IT DOES: Returns the ground height under a point and the ground's normal there.
-   Remaining difference: 42/62 words. Retail cross-jumps the run-off arm into the road arm's
-   PolySetGetNormal call (j with move a1,s3 in the slot), so both arms' copy-outs of the returned
-   vector were identical RTL after reload; here the two copies are scheduled differently and
-   stay separate. Retail also keeps n in s0 and the road set in s1. Pointer locals for the two
-   sets (tried once) change nothing that matters (49 words).
-   2026-11-16: one PolySet *p switched in the if and a single PolySetGetNormal(p, ...) after the join
-   (the shape 0x0e29b8 also wants): 30/54 words, 204 vs 216 bytes, n in s0 and road in s1 as in
-   retail. Remaining difference: retail computes this+112 into s3 in the prologue and its
-   run-off arm ends j back to the jal with move a1,s3 in the slot; here s3 = this and the arm
-   does addiu s1,s3,112 (p reuses s1), and the copy-out stores are scheduled differently. */
+   HOW: looks the point up in the road polygons, then the run-off polygons.
+   WAITS: no
+   entry: this, the point (and out vector n); exit: the height; n gets the ground normal.
+   Both arms call PolySetGetNormal themselves, the found-in-road arm first in the source: sched1's
+   interblock motion hoists the argument moves of the arm that comes LATER in the stream above the
+   branch (retail hoists the run-off arm's), and cross-jumping then merges the two identical
+   tails into the one jal. Written with one shared call after the join it cannot be exact. */
 float CourseAreas::GetGroundHeightAndNormal(float x, float z, Vec4 *n)
 {
     unsigned short id;
@@ -428,13 +425,13 @@ float CourseAreas::GetGroundHeightAndNormal(float x, float z, Vec4 *n)
     v.z = z;
     v.w = 1.0f;
     v.y = 0.0f;
-    p = &roadPoly;
-    id = PolySetFindTriangleWithHeight(p, &v, &h);
-    if (id == 0xffff) {
-        p = &runOffPoly;
-        id = PolySetFindTriangleWithHeight(p, &v, &h);
+    id = PolySetFindTriangleWithHeight(&roadPoly, &v, &h);
+    if (id != 0xffff) {
+        *n = PolySetGetNormal(&roadPoly, &v, &id);
+    } else {
+        id = PolySetFindTriangleWithHeight(&runOffPoly, &v, &h);
+        *n = PolySetGetNormal(&runOffPoly, &v, &id);
     }
-    *n = PolySetGetNormal(p, &v, &id);
     return h;
 }
 
@@ -487,13 +484,15 @@ int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
     return 1;
 }
 
-/* @draft 0x0e2a54 us _ZN11CourseAreas23GetHeightBelowAndNormalEP4Vec4fff
+/* @implements 0x0e2a54 us _ZN11CourseAreas23GetHeightBelowAndNormalEP4Vec4fff
    WHAT IT DOES: Returns the ground height below a point in space and the ground's normal.
-   Was 42/62 words with a PolySetGetNormal call in each arm (248 bytes). 2026-11-16: one PolySet *p
-   switched in the if and one call after the join (as 0x0e286c): 30/54 words, 204 vs 216 bytes.
-   Remaining difference (same as 0x0e286c): retail holds this+112 in s3 from the prologue and the
-   run-off arm jumps back to the jal with move a1,s3 in the slot; here s3 = this and the arm
-   computes addiu s1,s3,112; the copy-out stores are scheduled differently. */
+   HOW: same two-set lookup with the height search.
+   WAITS: no
+   entry: this, the point (and out vector n); exit: the height; n gets the ground normal.
+   Both arms call PolySetGetNormal themselves, the found-in-road arm first in the source: sched1's
+   interblock motion hoists the argument moves of the arm that comes LATER in the stream above the
+   branch (retail hoists the run-off arm's), and cross-jumping then merges the two identical
+   tails into the one jal. Written with one shared call after the join it cannot be exact. */
 float CourseAreas::GetHeightBelowAndNormal(Vec4 *n, float x, float y, float z)
 {
     unsigned short id;
@@ -505,13 +504,13 @@ float CourseAreas::GetHeightBelowAndNormal(Vec4 *n, float x, float y, float z)
     v.y = y;
     v.z = z;
     v.w = 1.0f;
-    p = &roadPoly;
-    id = PolySetFindHeight(p, &v, &h);
-    if (id == 0xffff) {
-        p = &runOffPoly;
-        id = PolySetFindHeight(p, &v, &h);
+    id = PolySetFindHeight(&roadPoly, &v, &h);
+    if (id != 0xffff) {
+        *n = PolySetGetNormal(&roadPoly, &v, &id);
+    } else {
+        id = PolySetFindHeight(&runOffPoly, &v, &h);
+        *n = PolySetGetNormal(&runOffPoly, &v, &id);
     }
-    *n = PolySetGetNormal(p, &v, &id);
     return h;
 }
 
