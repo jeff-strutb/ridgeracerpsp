@@ -13,14 +13,17 @@ unsigned int sceKernelGetSystemTimeLow(void);
 extern char g_logBuffer[];
 
 /* A table of the game database (made elsewhere). */
-struct CTable {
+namespace DB {
+struct CDataBase {
     int m0;
     int m4;
     int count;
     int m12[3];
     int *index;
-    void *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+    void *Get(const char *col, const char *row, int colAdd, int rowAdd);
 };
+}
+typedef DB::CDataBase CTable;
 extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
 extern unsigned char g_cellValue[];
@@ -74,17 +77,17 @@ struct CCar {
     virtual void v64();
     virtual int v68();
     virtual void v72();
-    int Active() { return m76; }
+    int Active() { return active; }
     char m4[72];
-    int m76;
-    int m80;
+    int active;
+    int type;
     char m84[16];
-    int m100;
+    int linkId;
     char m104[6];
     char m110[14];
     int m124;
     char m128[2016];
-    float m2144;
+    float progress;
     char m2148[880];
     int m3028;
     char m3032[2744];
@@ -92,30 +95,30 @@ struct CCar {
     int m5780;
     char m5784[8];
     char m5792[472];
-    int m6264;
+    int raceProgress;
     char m6268[668];
-    CarSub *m6936;
-    CarSub *m6940;
+    CarSub *ahead1;
+    CarSub *ahead2;
     char m6944[20];
-    int m6964;
-    int m6968;
+    int gapToAhead1;
+    int gapToAhead2;
     char m6972[20];
-    CarSub *m6992;
-    CarSub *m6996;
+    CarSub *behind1;
+    CarSub *behind2;
     char m7000[20];
-    int m7020;
-    int m7024;
+    int gapToBehind1;
+    int gapToBehind2;
     char m7028[792];
     int m7820;
     char m7824[1880];
     int m9704;
     char m9708[4];
-    float m9712;
-    float m9716;
+    float boostTime;
+    float boostFactor;
     int m9720;
     char m9724[196];
     float m9920;
-    float m9924;
+    float speedFactor;
     char m9928[160];
     int m10088;
     char m10092[24];
@@ -130,7 +133,7 @@ struct CCarOther : CCar {
 };
 
 extern "C" {
-void f_0eda14(CCar *);
+void CarBufferReleaseModel(CCar *);
 void f_0ed58c(CCar *);
 void f_0ed938(CCar *);
 void f_0bfb30(void *);
@@ -157,14 +160,14 @@ struct CGhostCar {
 
 /* One entry of the list of cars to make. */
 struct CarEntry {
-    int m0;
+    int car;
     int m4;
 };
 
 /* What the race passes in: its mode and course, then the player's and the other cars. */
 struct CarSetup {
-    int m0;
-    int m4;
+    int mode;
+    int course;
 };
 struct CarList {
     CarEntry my[2];
@@ -356,33 +359,33 @@ struct CCarCopy {
 } __attribute__((aligned(16)));
 
 struct CCarJobCtrlPSP {
-    int m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16;
-    CCarMine *m20;
-    CCarOther *m24;
-    CCar **m28;
-    CCar **m32;
-    int m36;
-    int m40;
-    int m44;
-    int m48;
+    int raceMode;
+    int raceCourse;
+    int stepFlags;
+    int myCarCount;
+    int otherCarCount;
+    CCarMine *myCars;
+    CCarOther *otherCars;
+    CCar **allCars;
+    CCar **sortedCars;
+    int startSeed;
+    int raceSeed;
+    int stepTime;
+    int carEach;
 
     CCarJobCtrlPSP();
     ~CCarJobCtrlPSP();
-    void f_03a51c(CarSetup *s, int a, CarList *l);
-    void f_03a70c();
-    void f_03b400();
-    CCar *f_03b518(int i);
-    CCar *f_03b530(int i);
-    CCar *f_03b548(int i);
-    int f_03b55c(int i);
-    void f_03b614();
-    void f_03b640(CarList *l, int ghost);
-    void f_03b9bc();
-    void f_03bab8();
+    void Init(CarSetup *s, int a, CarList *l);
+    void Step();
+    void Shutdown();
+    CCar *GetMyCar(int i);
+    CCar *GetOtherCar(int i);
+    CCar *GetCarBySlot(int i);
+    int GetSlotOfMyCar(int i);
+    void Clear();
+    void BuildCars(CarList *l, int ghost);
+    void FreeCars();
+    void SortCars();
     void f_03bbb4();
     void f_03bc38(CarList *l);
     void f_03c340(CarList *l);
@@ -395,8 +398,8 @@ struct CCarJobCtrlPSP {
    WHAT IT DOES: The complete-object copy of the constructor above. */
 CCarJobCtrlPSP::CCarJobCtrlPSP()
 {
-    m36 = 0;
-    f_03b614();
+    startSeed = 0;
+    Clear();
 }
 
 /* @implements 0x03a33c us CCarJobCtrlPSPD2E
@@ -406,70 +409,70 @@ CCarJobCtrlPSP::CCarJobCtrlPSP()
    WHAT IT DOES: The complete-object copy of the destructor above. */
 CCarJobCtrlPSP::~CCarJobCtrlPSP()
 {
-    if (m32)
-        delete[] m32;
-    if (m28)
-        delete[] m28;
-    delete[] m24;
-    delete[] m20;
+    if (sortedCars)
+        delete[] sortedCars;
+    if (allCars)
+        delete[] allCars;
+    delete[] otherCars;
+    delete[] myCars;
 }
 
 /* Reads the sequence number of a race mode from the game database. */
 static inline int Sequence(int mode)
 {
     /* The key in a local: its address is formed before the database's, which ends the high
-       half's life one insn sooner and gives it s6 ahead of the list argument in f_03a51c. */
+       half's life one insn sooner and gives it s6 ahead of the list argument in Init. */
     const char *name = "SequenceNumber";
-    void *rec = g_raceDataBase.f_0368e8(name, (char *)mode, 0, 0);
+    void *rec = g_raceDataBase.Get(name, (char *)mode, 0, 0);
     memcpy(g_cellValue, rec, s_cellSize[1]);
     return g_cellValue[0];
 }
 
-/* @implements 0x03a51c us f_03a51c
+/* @implements 0x03a51c us _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList
    WHAT IT DOES: Sets the controller up for a race: clears it, keeps the race mode and course
    and the random seed, reads the mode's car flags and sequence number from the game database
    and builds the cars the sequence needs (logging an error for an unknown sequence), then
    sorts the cars. */
-void CCarJobCtrlPSP::f_03a51c(CarSetup *s, int seed, CarList *l)
+void CCarJobCtrlPSP::Init(CarSetup *s, int seed, CarList *l)
 {
-    f_03b614();
-    m0 = s->m0;
-    m4 = s->m4;
-    m40 = seed;
-    m36 = seed;
-    void *rec = g_raceDataBase.f_0368e8("CCar_Each", (char *)m0, 0, 0);
+    Clear();
+    raceMode = s->mode;
+    raceCourse = s->course;
+    raceSeed = seed;
+    startSeed = seed;
+    void *rec = g_raceDataBase.Get("CCar_Each", (char *)raceMode, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, rec, size);
     int each = g_cellValue[0];
-    int mode = s->m0;
-    m48 = each;
-    memcpy(g_cellValue, g_raceDataBase.f_0368e8("SequenceNumber", (char *)mode, 0, 0), size);
+    int mode = s->mode;
+    carEach = each;
+    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (char *)mode, 0, 0), size);
     switch (g_cellValue[0]) {
     case 1:
     case 4:
     case 5:
-        m8 = 3;
+        stepFlags = 3;
         f_03bc38(l);
         break;
     case 2:
-        m8 = 1;
+        stepFlags = 1;
         f_03c340(l);
         break;
     case 3:
-        m8 = 3;
+        stepFlags = 3;
         f_03c8c8(l);
         break;
     default: {
-        int mode = s->m0;
+        int mode = s->mode;
         Printf(g_logBuffer, 0x4000, "Error(%s): %s = %d, %s = %d\n", "CCarJobCtrlPSP::Init", "mode_num", mode,
                  "sequence", Sequence(mode));
         break;
     }
     }
-    f_03bab8();
+    SortCars();
 }
 
-/* @implements 0x03a70c us f_03a70c
+/* @implements 0x03a70c us _ZN14CCarJobCtrlPSP4StepEv
    WHAT IT DOES: Runs the cars for one frame, timing it. The cars in use are started (the
    player's cars also run the rubber band against the other cars and, when the car is in the
    state 0x1001, every third frame a copy of it is stepped to send its state over the wireless
@@ -478,27 +481,27 @@ void CCarJobCtrlPSP::f_03a51c(CarSetup *s, int seed, CarList *l)
    factors are worked out from their distance to the player through the rubber band table, and
    every car is stepped through the virtual steps (the collision steps first when the mode
    has bit 2). */
-void CCarJobCtrlPSP::f_03a70c()
+void CCarJobCtrlPSP::Step()
 {
-    if (m8 == 0)
+    if (stepFlags == 0)
         return;
     unsigned start = Now();
-    if (m20) {
-        for (int i = 0; i < m12; i++) {
-            if (m20[i].Active()) {
-                ApplyRubberBand(m16, m20, m24);
-                f_0bfe38(&m20[i]);
-                f_0b9d28(&m20[i], m20->m124, 0);
-                m20[i].v2();
-                CCar *car = &m20[i];
-                if (car->m80 == 0x1001) {
-                    int id = car->m100;
+    if (myCars) {
+        for (int i = 0; i < myCarCount; i++) {
+            if (myCars[i].Active()) {
+                ApplyRubberBand(otherCarCount, myCars, otherCars);
+                f_0bfe38(&myCars[i]);
+                f_0b9d28(&myCars[i], myCars->m124, 0);
+                myCars[i].v2();
+                CCar *car = &myCars[i];
+                if (car->type == 0x1001) {
+                    int id = car->linkId;
                     if (++D_2408f4 % 3 == 0) {
                         CCarCopy tmp(car);
                         CCar *list[1];
                         list[0] = (CCar *)&tmp;
                         f_0c3e34(1, list);
-                        if (((CCar *)&tmp)->m76 && f_0bfcd4(&tmp))
+                        if (((CCar *)&tmp)->active && f_0bfcd4(&tmp))
                             f_0b9c78(&tmp);
                         f_0c40b4(1, list);
                         f_0b6dd4(&tmp);
@@ -512,61 +515,61 @@ void CCarJobCtrlPSP::f_03a70c()
             }
         }
     }
-    if (m24) {
-        for (int i = 0; i < m16; i++) {
-            if (m24[i].Active())
-                f_0b9d28(&m24[i], m20->m124, 0);
+    if (otherCars) {
+        for (int i = 0; i < otherCarCount; i++) {
+            if (otherCars[i].Active())
+                f_0b9d28(&otherCars[i], myCars->m124, 0);
         }
-        if (m24->m80 == 0x2002) {
-            f_0c38f8(m16, m24, 0);
-            f_0c3514(m16, m20, m24);
+        if (otherCars->type == 0x2002) {
+            f_0c38f8(otherCarCount, otherCars, 0);
+            f_0c3514(otherCarCount, myCars, otherCars);
         } else
-            f_0c3514(m16, m20, m24);
+            f_0c3514(otherCarCount, myCars, otherCars);
     }
-    f_03bab8();
-    if (m16 > 0 && f_03b518(0)->m80 == 1) {
-        int n = m12 + m16;
+    SortCars();
+    if (otherCarCount > 0 && GetMyCar(0)->type == 1) {
+        int n = myCarCount + otherCarCount;
         for (int i = 0; i < n; i++) {
             {
-                CCar *me = m28[i];
-                CCar *p1 = m28[(i + n - 1) % n];
+                CCar *me = allCars[i];
+                CCar *p1 = allCars[(i + n - 1) % n];
                 if (p1) {
-                    me->m6936 = (CarSub *)((char *)p1 + 5792);
-                    me->m6964 = me->m6264 - p1->m6264;
+                    me->ahead1 = (CarSub *)((char *)p1 + 5792);
+                    me->gapToAhead1 = me->raceProgress - p1->raceProgress;
                 } else
-                    me->m6936 = 0;
+                    me->ahead1 = 0;
             }
             {
-                CCar *me = m28[i];
-                CCar *p2 = n < 3 ? 0 : m28[(i + n - 2) % n];
+                CCar *me = allCars[i];
+                CCar *p2 = n < 3 ? 0 : allCars[(i + n - 2) % n];
                 if (p2) {
-                    me->m6940 = (CarSub *)((char *)p2 + 5792);
-                    me->m6968 = me->m6264 - p2->m6264;
+                    me->ahead2 = (CarSub *)((char *)p2 + 5792);
+                    me->gapToAhead2 = me->raceProgress - p2->raceProgress;
                 } else
-                    me->m6940 = 0;
+                    me->ahead2 = 0;
             }
             {
-                CCar *me = m28[i];
-                CCar *n1 = m28[(i + 1) % n];
+                CCar *me = allCars[i];
+                CCar *n1 = allCars[(i + 1) % n];
                 if (n1) {
-                    me->m6992 = (CarSub *)((char *)n1 + 5792);
-                    me->m7020 = n1->m6264 - me->m6264;
+                    me->behind1 = (CarSub *)((char *)n1 + 5792);
+                    me->gapToBehind1 = n1->raceProgress - me->raceProgress;
                 } else
-                    me->m6992 = 0;
+                    me->behind1 = 0;
             }
             {
-                CCar *me = m28[i];
-                CCar *n2 = n < 3 ? 0 : m28[(i + 2) % n];
+                CCar *me = allCars[i];
+                CCar *n2 = n < 3 ? 0 : allCars[(i + 2) % n];
                 if (n2) {
-                    me->m6996 = (CarSub *)((char *)n2 + 5792);
-                    me->m7024 = n2->m6264 - me->m6264;
+                    me->behind2 = (CarSub *)((char *)n2 + 5792);
+                    me->gapToBehind2 = n2->raceProgress - me->raceProgress;
                 } else
-                    me->m6996 = 0;
+                    me->behind2 = 0;
             }
         }
-        if (m48) {
-            for (int j = 0; j < m16; j++) {
-                float d = (float)f_03b530(j)->m6264 * 0.009765f - (float)f_03b518(0)->m6264 * 0.009765f;
+        if (carEach) {
+            for (int j = 0; j < otherCarCount; j++) {
+                float d = (float)GetOtherCar(j)->raceProgress * 0.009765f - (float)GetMyCar(0)->raceProgress * 0.009765f;
                 float f = 1.0f;
                 if (0.0f < d) {
                     if (Hi(j) < d)
@@ -579,14 +582,14 @@ void CCarJobCtrlPSP::f_03a70c()
                     else if (d < Hi2(j))
                         f = (d - Hi2(j)) * SlopeDown(j) + 1.0f;
                 }
-                if (0.0f < m24[j].m9712 && m20->m124 != 2) {
-                    m24[j].m9712 = m24[j].m9712 - 0.016666668f;
-                    m24[j].m9924 = f * m24[j].m9716;
+                if (0.0f < otherCars[j].boostTime && myCars->m124 != 2) {
+                    otherCars[j].boostTime = otherCars[j].boostTime - 0.016666668f;
+                    otherCars[j].speedFactor = f * otherCars[j].boostFactor;
                 } else
-                    m24[j].m9924 = f;
+                    otherCars[j].speedFactor = f;
             }
         } else {
-            float d = (float)f_03b530(D_240af4.i[60])->m6264 * 0.009765f - (float)f_03b518(0)->m6264 * 0.009765f;
+            float d = (float)GetOtherCar(D_240af4.i[60])->raceProgress * 0.009765f - (float)GetMyCar(0)->raceProgress * 0.009765f;
             float f = 1.0f;
             if (0.0f < d) {
                 if (D_240af4.f[16] < d)
@@ -599,113 +602,113 @@ void CCarJobCtrlPSP::f_03a70c()
                 else if (d < D_240af4.f[12])
                     f = (d - D_240af4.f[12]) * D_240af4.f[13] + 1.0f;
             }
-            for (int j = 0; j < m16; j++) {
-                if (0.0f < m24[j].m9712 && m20->m124 != 2) {
-                    m24[j].m9712 = m24[j].m9712 - 0.016666668f;
-                    m24[j].m9924 = f * m24[j].m9716;
+            for (int j = 0; j < otherCarCount; j++) {
+                if (0.0f < otherCars[j].boostTime && myCars->m124 != 2) {
+                    otherCars[j].boostTime = otherCars[j].boostTime - 0.016666668f;
+                    otherCars[j].speedFactor = f * otherCars[j].boostFactor;
                 } else
-                    m24[j].m9924 = f;
+                    otherCars[j].speedFactor = f;
             }
         }
     }
-    f_0c3e34(m12 + m16, m28);
-    if (m8 & 2) {
-        f_0c7dc4(m12 + m16, m28);
-        if (m20) {
-            for (int i = 0; i < m12; i++) {
-                if (m20[i].Active() && m20[i].v60())
-                    m20[i].v64();
+    f_0c3e34(myCarCount + otherCarCount, allCars);
+    if (stepFlags & 2) {
+        f_0c7dc4(myCarCount + otherCarCount, allCars);
+        if (myCars) {
+            for (int i = 0; i < myCarCount; i++) {
+                if (myCars[i].Active() && myCars[i].v60())
+                    myCars[i].v64();
             }
         }
-        if (m24) {
-            for (int i = 0; i < m16; i++) {
-                if (m24[i].Active() && m24[i].v60())
-                    m24[i].v64();
+        if (otherCars) {
+            for (int i = 0; i < otherCarCount; i++) {
+                if (otherCars[i].Active() && otherCars[i].v60())
+                    otherCars[i].v64();
             }
         }
     }
-    if (m20) {
-        for (int i = 0; i < m12; i++) {
-            if (m20[i].Active() && m20[i].v68())
-                m20[i].v72();
+    if (myCars) {
+        for (int i = 0; i < myCarCount; i++) {
+            if (myCars[i].Active() && myCars[i].v68())
+                myCars[i].v72();
         }
     }
-    if (m24) {
-        for (int i = 0; i < m16; i++) {
-            if (m24[i].Active() && m24[i].v68())
-                m24[i].v72();
+    if (otherCars) {
+        for (int i = 0; i < otherCarCount; i++) {
+            if (otherCars[i].Active() && otherCars[i].v68())
+                otherCars[i].v72();
         }
     }
-    f_0c40b4(m12 + m16, m28);
-    if (m20) {
-        for (int i = 0; i < m12; i++) {
-            if (m20[i].Active())
-                m20[i].v11();
+    f_0c40b4(myCarCount + otherCarCount, allCars);
+    if (myCars) {
+        for (int i = 0; i < myCarCount; i++) {
+            if (myCars[i].Active())
+                myCars[i].v11();
         }
     }
-    if (m24) {
-        for (int i = 0; i < m16; i++) {
-            if (m24[i].Active())
-                m24[i].v11();
+    if (otherCars) {
+        for (int i = 0; i < otherCarCount; i++) {
+            if (otherCars[i].Active())
+                otherCars[i].v11();
         }
     }
-    if (m20->m80 == 0x1001)
-        f_0c38f8(m16, m24, 1);
+    if (myCars->type == 0x1001)
+        f_0c38f8(otherCarCount, otherCars, 1);
     start = Now() - start;
-    m44 = start;
+    stepTime = start;
 }
 
-/* @implements 0x03b400 us f_03b400
+/* @implements 0x03b400 us _ZN14CCarJobCtrlPSP8ShutdownEv
    WHAT IT DOES: Shuts the cars down: a virtual call on every car, then each car's own stop
    routine, then frees the arrays and clears the controller. */
-void CCarJobCtrlPSP::f_03b400()
+void CCarJobCtrlPSP::Shutdown()
 {
     int i;
-    for (i = 0; i < m12; i++)
-        m20[i].f_v13();
-    for (i = 0; i < m16; i++)
-        m24[i].f_v13();
-    for (i = 0; i < m12; i++)
-        f_0eda14(&m20[i]);
-    for (i = 0; i < m16; i++)
-        f_0eda14(&m24[i]);
-    f_03b9bc();
-    f_03b614();
+    for (i = 0; i < myCarCount; i++)
+        myCars[i].f_v13();
+    for (i = 0; i < otherCarCount; i++)
+        otherCars[i].f_v13();
+    for (i = 0; i < myCarCount; i++)
+        CarBufferReleaseModel(&myCars[i]);
+    for (i = 0; i < otherCarCount; i++)
+        CarBufferReleaseModel(&otherCars[i]);
+    FreeCars();
+    Clear();
 }
 
-/* @implements 0x03b518 us f_03b518
+/* @implements 0x03b518 us _ZN14CCarJobCtrlPSP8GetMyCarEi
    WHAT IT DOES: Returns the player's car with the given index. */
-CCar *CCarJobCtrlPSP::f_03b518(int i)
+CCar *CCarJobCtrlPSP::GetMyCar(int i)
 {
-    return &m20[i];
+    return &myCars[i];
 }
 
-/* @implements 0x03b530 us f_03b530
+/* @implements 0x03b530 us _ZN14CCarJobCtrlPSP11GetOtherCarEi
    WHAT IT DOES: Returns the other car with the given index. */
-CCar *CCarJobCtrlPSP::f_03b530(int i)
+CCar *CCarJobCtrlPSP::GetOtherCar(int i)
 {
-    return &m24[i];
+    return &otherCars[i];
 }
 
-/* @implements 0x03b548 us f_03b548
+/* @implements 0x03b548 us _ZN14CCarJobCtrlPSP12GetCarBySlotEi
    WHAT IT DOES: Returns the car in the given slot of the table of every car. */
-CCar *CCarJobCtrlPSP::f_03b548(int i)
+CCar *CCarJobCtrlPSP::GetCarBySlot(int i)
 {
-    return m28[i];
+    return allCars[i];
 }
 
-/* @implements 0x03b55c us f_03b55c
+/* @implements 0x03b55c us _ZN14CCarJobCtrlPSP14GetSlotOfMyCarEi
    WHAT IT DOES: Returns the slot of the given player's car in the table of every car (its
    race position once sorted); 0 when there is no table, -1 with a warning when it is not in
    it. */
-int CCarJobCtrlPSP::f_03b55c(int n)
+int CCarJobCtrlPSP::GetSlotOfMyCar(int n)
 {
-    if (m28) {
-        CCar *me = f_03b518(n);
-        int count = m12 + m16;
+    if (allCars) {
+        CCar *me = GetMyCar(n);
+        int count = myCarCount + otherCarCount;
         int i;
         for (i = 0; i < count; i++) {
-            if (me == f_03b548(i))
+            if (me == GetCarBySlot(i))
                 return i;
         }
         Printf(g_logBuffer, 16, "Warning(%s): %s\n", "CCarJobCtrlPSP::GetMyCarPosition", "Buffer not found");
@@ -713,114 +716,114 @@ int CCarJobCtrlPSP::f_03b55c(int n)
     }
     return 0;
 }
-/* @implements 0x03b614 us f_03b614
+/* @implements 0x03b614 us _ZN14CCarJobCtrlPSP5ClearEv
    WHAT IT DOES: Clears the controller's mode, counts, arrays and tables. */
-void CCarJobCtrlPSP::f_03b614()
+void CCarJobCtrlPSP::Clear()
 {
-    m8 = 0;
-    m12 = 0;
-    m16 = 0;
-    m20 = 0;
-    m24 = 0;
-    m28 = 0;
-    m32 = 0;
-    m36 = 0;
-    m40 = 0;
-    m44 = 0;
+    stepFlags = 0;
+    myCarCount = 0;
+    otherCarCount = 0;
+    myCars = 0;
+    otherCars = 0;
+    allCars = 0;
+    sortedCars = 0;
+    startSeed = 0;
+    raceSeed = 0;
+    stepTime = 0;
 }
 
-/* @implements 0x03b640 us f_03b640
+/* @implements 0x03b640 us _ZN14CCarJobCtrlPSP9BuildCarsEP7CarListi
    WHAT IT DOES: Builds the car arrays from the list of cars to make: counts the player's cars
    (at most 2) and the other cars (at most 13), makes the player's cars and then the other cars
    (rivals, or ghosts when the flag is clear), and fills the table of every car and its sorted
    copy with the player's cars first. With no player's car it logs an error. */
-void CCarJobCtrlPSP::f_03b640(CarList *l, int rival)
+void CCarJobCtrlPSP::BuildCars(CarList *l, int rival)
 {
     int i;
     int n = 0;
     for (i = 0; i < 2; i++) {
-        if (!l->my[i].m0)
+        if (!l->my[i].car)
             break;
         n++;
     }
     if (n > 0) {
-        m12 = n;
-        m20 = (CCarMine *)new CMyCar[n];
+        myCarCount = n;
+        myCars = (CCarMine *)new CMyCar[n];
     } else {
         Printf(g_logBuffer, 16, "Error(%s): %s = %d\n", "CCarJobCtrlPSP::CreateBuffers", "m_iNumMyCars", n);
     }
     for (i = 0, n = 0; i < 13; i++) {
-        if (!l->other[i].m0)
+        if (!l->other[i].car)
             break;
         n++;
     }
     if (n > 0) {
-        m16 = n;
+        otherCarCount = n;
         if (rival)
-            m24 = (CCarOther *)new CRivalCar[n];
+            otherCars = (CCarOther *)new CRivalCar[n];
         else
-            m24 = (CCarOther *)new CGhostCar[n];
+            otherCars = (CCarOther *)new CGhostCar[n];
     } else {
-        m16 = 0;
-        m24 = 0;
+        otherCarCount = 0;
+        otherCars = 0;
     }
-    m28 = new CCar *[m12 + m16];
-    for (i = 0; i < m12; i++)
-        m28[i] = &m20[i];
-    for (i = 0; i < m16; i++)
-        m28[m12 + i] = &m24[i];
-    m32 = new CCar *[m12 + m16];
-    for (i = 0; i < m12; i++)
-        m32[i] = &m20[i];
-    for (i = 0; i < m16; i++)
-        m32[m12 + i] = &m24[i];
+    allCars = new CCar *[myCarCount + otherCarCount];
+    for (i = 0; i < myCarCount; i++)
+        allCars[i] = &myCars[i];
+    for (i = 0; i < otherCarCount; i++)
+        allCars[myCarCount + i] = &otherCars[i];
+    sortedCars = new CCar *[myCarCount + otherCarCount];
+    for (i = 0; i < myCarCount; i++)
+        sortedCars[i] = &myCars[i];
+    for (i = 0; i < otherCarCount; i++)
+        sortedCars[myCarCount + i] = &otherCars[i];
 }
 
-/* @implements 0x03b9bc us f_03b9bc
+/* @implements 0x03b9bc us _ZN14CCarJobCtrlPSP8FreeCarsEv
    WHAT IT DOES: Frees the two car tables and the two car arrays (each car destroyed) and
    clears their pointers and counts. */
-void CCarJobCtrlPSP::f_03b9bc()
+void CCarJobCtrlPSP::FreeCars()
 {
-    if (m32)
-        delete[] m32;
-    m32 = 0;
-    if (m28)
-        delete[] m28;
-    m28 = 0;
-    delete[] m24;
-    m24 = 0;
-    m16 = 0;
-    delete[] m20;
-    m20 = 0;
-    m12 = 0;
+    if (sortedCars)
+        delete[] sortedCars;
+    sortedCars = 0;
+    if (allCars)
+        delete[] allCars;
+    allCars = 0;
+    delete[] otherCars;
+    otherCars = 0;
+    otherCarCount = 0;
+    delete[] myCars;
+    myCars = 0;
+    myCarCount = 0;
 }
 
-/* @implements 0x03bab8 us f_03bab8
+/* @implements 0x03bab8 us _ZN14CCarJobCtrlPSP8SortCarsEv
    WHAT IT DOES: Sorts the table of every car by each car's race progress, highest first (an
    insertion sort from the end); with no table it only warns, in the modes that sort. */
-void CCarJobCtrlPSP::f_03bab8()
+void CCarJobCtrlPSP::SortCars()
 {
-    if (m28 == 0) {
-        if (m8 & 2)
-            Printf(g_logBuffer, 16, "Warning(%s): %s = %d, (%s)\n", "CCarJobCtrlPSP::Sorting", "m_iMode", m8,
+    if (allCars == 0) {
+        if (stepFlags & 2)
+            Printf(g_logBuffer, 16, "Warning(%s): %s = %d, (%s)\n", "CCarJobCtrlPSP::Sorting", "m_iMode", stepFlags,
                      "Nothing SortCarBuffers");
         return;
     }
-    if (m8 & 2) {
-        int n = m12 + m16;
+    if (stepFlags & 2) {
+        int n = myCarCount + otherCarCount;
         int i;
         for (i = n - 1; i > 0; i--) {
-            CCar *c = m28[i - 1];
-            float k = c->m2144;
+            CCar *c = allCars[i - 1];
+            float k = c->progress;
             int j;
             for (j = i; j < n; j++) {
-                CCar *o = m28[j];
-                if (!(k < o->m2144))
+                CCar *o = allCars[j];
+                if (!(k < o->progress))
                     break;
-                m28[j - 1] = o;
+                allCars[j - 1] = o;
             }
             if (j != i)
-                m28[j - 1] = c;
+                allCars[j - 1] = c;
         }
     }
 }
@@ -830,9 +833,9 @@ void CCarJobCtrlPSP::f_03bab8()
 void CCarJobCtrlPSP::f_03bbb4()
 {
     int i;
-    for (i = 0; i < m12 + m16; i++) {
-        f_0ed58c(m32[i]);
-        f_0ed938(m32[i]);
+    for (i = 0; i < myCarCount + otherCarCount; i++) {
+        f_0ed58c(sortedCars[i]);
+        f_0ed938(sortedCars[i]);
     }
 }
 
@@ -851,7 +854,7 @@ extern char D_2456e0[];
 static inline Row CourseRow(int course)
 {
     Row r;
-    char *rec = (char *)g_raceDataBase.f_0368e8("CourseNumber", (char *)course, 0, 0);
+    char *rec = (char *)g_raceDataBase.Get("CourseNumber", (char *)course, 0, 0);
     if (rec)
         r.rec = f_036984(&g_courseDataBase, rec, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
@@ -874,7 +877,7 @@ static inline unsigned Rand(int &seed)
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
    Remaining difference: the calls, arguments and stores all match in order, but retail keeps
    `this` in s2 and the HIGH halves of "CourseNumber", g_raceDataBase, s_cellSize and g_cellValue in s8,
-   s7, s5, s3 (this build holds full addresses), sets m12 with a branch (this build if-converts
+   s7, s5, s3 (this build holds full addresses), sets myCarCount with a branch (this build if-converts
    the ternary to 2 - (x == 0)) and keeps the second car's block in line (here it is moved out
    of line); 1428 vs 1416 bytes. */
 void CCarJobCtrlPSP::f_03c340(CarList *l)
@@ -882,60 +885,60 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
     int i;
     float rz, rx;
 
-    m12 = l->my[1].m0 ? 2 : 1;
-    m20 = (CCarMine *)new CMyCar[2];
-    m16 = 0;
-    m24 = 0;
-    m28 = new CCar *[m12];
-    for (i = 0; i < m12; i++)
-        m28[i] = &m20[i];
-    m32 = new CCar *[m12];
-    for (i = 0; i < m12; i++)
-        m32[i] = &m20[i];
+    myCarCount = l->my[1].car ? 2 : 1;
+    myCars = (CCarMine *)new CMyCar[2];
+    otherCarCount = 0;
+    otherCars = 0;
+    allCars = new CCar *[myCarCount];
+    for (i = 0; i < myCarCount; i++)
+        allCars[i] = &myCars[i];
+    sortedCars = new CCar *[myCarCount];
+    for (i = 0; i < myCarCount; i++)
+        sortedCars[i] = &myCars[i];
     {
-        Row r = CourseRow(m0);
-        memcpy(g_cellValue, g_courseDataBase.f_0368e8("GridRzp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
+        Row r = CourseRow(raceMode);
+        memcpy(g_cellValue, g_courseDataBase.Get("GridRzp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
         rz = *(float *)g_cellValue;
     }
     {
-        Row r = CourseRow(m0);
-        memcpy(g_cellValue, g_courseDataBase.f_0368e8("GridRxp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
+        Row r = CourseRow(raceMode);
+        memcpy(g_cellValue, g_courseDataBase.Get("GridRxp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
         rx = *(float *)g_cellValue;
     }
-    f_0b8d24(m20, 1, 1, l->my[0], (Rand(m36) + Rand(m36)) >> 1, -1, rz, rx);
-    m20->m5776 = l->m256;
-    m20->m5780 = l->m264;
-    if (l->my[1].m0) {
-        f_0b8d24(&m20[1], 0x8001, 1, l->my[1], (Rand(m36) + Rand(m36)) >> 1, -1, rz, rx);
-        m20[1].m5776 = l->m260;
-        m20[1].m5780 = l->m268;
+    f_0b8d24(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    myCars->m5776 = l->m256;
+    myCars->m5780 = l->m264;
+    if (l->my[1].car) {
+        f_0b8d24(&myCars[1], 0x8001, 1, l->my[1], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+        myCars[1].m5776 = l->m260;
+        myCars[1].m5780 = l->m268;
     }
     f_03bbb4();
-    f_0c071c(m20, m20->m3028);
-    f_0ba4a4(m20);
-    m20->m7820 = l->m32;
-    m20->m10088 = l->m40;
+    f_0c071c(myCars, myCars->m3028);
+    f_0ba4a4(myCars);
+    myCars->m7820 = l->m32;
+    myCars->m10088 = l->m40;
     {
-        Row r = CourseRow(m0);
-        f_0b90ec(m20, r.rec);
+        Row r = CourseRow(raceMode);
+        f_0b90ec(myCars, r.rec);
     }
-    f_0b9e04(m20, 0);
-    f_0b9d28(m20, m20->m124, 0);
+    f_0b9e04(myCars, 0);
+    f_0b9d28(myCars, myCars->m124, 0);
     D_2456d0 = D_2456e0;
-    m20->v1();
-    if (l->my[1].m0) {
-        f_0c071c(&m20[1], m20[1].m3028);
-        f_0ba4a4(&m20[1]);
-        m20[1].m7820 = l->m36;
-        m20[1].m10088 = l->m44;
+    myCars->v1();
+    if (l->my[1].car) {
+        f_0c071c(&myCars[1], myCars[1].m3028);
+        f_0ba4a4(&myCars[1]);
+        myCars[1].m7820 = l->m36;
+        myCars[1].m10088 = l->m44;
         {
-            Row r = CourseRow(m0);
-            f_0b90ec(&m20[1], r.rec);
+            Row r = CourseRow(raceMode);
+            f_0b90ec(&myCars[1], r.rec);
         }
-        f_0b9e04(&m20[1], 0);
-        f_0b9d28(&m20[1], m20[1].m124, 0);
-        m20[1].v1();
-        m20[1].m76 = 0x8001;
+        f_0b9e04(&myCars[1], 0);
+        f_0b9d28(&myCars[1], myCars[1].m124, 0);
+        myCars[1].v1();
+        myCars[1].active = 0x8001;
     }
-    f_0c42ac(m12 + m16, m32, m12, m20, m16, m24);
+    f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }

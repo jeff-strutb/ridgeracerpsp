@@ -229,3 +229,7 @@ addr,name,evidence
 0x241e98,g_adhocControl,src/sequence/WirelessBattleModeJob.cpp: the object AdhocGetState reads the link state of
 0x1ee168,g_hosting,src/sequence/WirelessBattleModeJob.cpp: 1 when this console hosts the session (the lobby sets 0 or 1)
 0x1ee174,g_wirelessScreenRequest,src/sequence/WirelessBattleModeJob.cpp: a ScreenReq this file keeps (built and destroyed by its static initialisation)
+0x01dbc4,_ZN9CCarModel10SetupModelEPviS0_i,"src/race/CarModel.cpp: sets the model up from its model data: resource, wheel/light/axle positions, colour set"
+0x01dee4,_ZN9CCarModel7ReleaseEv,src/race/CarModel.cpp: releases the model resource and switches its animation table off
+0x026bc8,PaintCarPalette,src/race/CarPalette.cpp: paints the car: every palette colour from the base colour plus the mask colour scaled by the body colour
+0x0eda14,CarBufferReleaseModel,plain alias of the Car::CCarBufferPSP method named in src/race/CarBuffer.cpp

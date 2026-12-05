@@ -39,7 +39,7 @@ void f_0a6f88(void *m);
 void f_0a6fac(void *m);
 void CCarModelC1Ev(void *m);
 void SetIdentityTransform(void);
-void f_026bc8(void *res, int r, int g, int b);
+void PaintCarPalette(void *res, int r, int g, int b);
 void f_100ef8(void *car);
 }
 
@@ -55,7 +55,7 @@ extern CTable g_carDataBase;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 extern const int s_cellSize[];   /* the database's field sizes by type (D_1a2120 is [1]) */
-extern char D_240768[];
+extern char g_resourceName[];
 extern char g_sequence[];
 
 /* The first byte of the record last read from the database. */
@@ -196,8 +196,8 @@ struct CCarModel {
     char res[16];
     char m2016[720];
     CCarModel() { CCarModelC1Ev(this); }
-    int f_01dbc4(void *data, int a, void *b, int colour);
-    void f_01dee4();
+    int SetupModel(void *data, int a, void *b, int colour);
+    void Release();
 };
 
 /* The car's dynamics block: four sets of Euler angles among plain data. */
@@ -237,31 +237,31 @@ public:
     virtual int f_0edaa8();
     virtual void f_0edab0();
 
-    void f_0ec708(Vec3 &out) const;
-    Mat43p f_0ec724() const;
-    void f_0ec780(Mat43p &out) const;
-    void f_0ec818(Mat44 &out) const;
-    Mat43p f_0ec8b8(int i) const;
-    void f_0ec91c(int i, Mat43p &out) const;
-    void f_0ec9c8(int i, Mat44 &out) const;
-    Mat43p f_0eca68(int i) const;
-    void f_0ecacc(int i, Mat43p &out) const;
-    void f_0ecb78(int i, Mat44 &out) const;
-    void f_0ecc18(const char *c);
-    void f_0ecc4c();
-    void f_0ed314(int type, int a, CarName name, int b, Quat q, Vec4 p);
-    void f_0ed568();
-    void f_0ed58c();
-    void f_0ed938();
-    void f_0eda14();
+    void GetPosition(Vec3 &out) const;
+    Mat43p GetMatrix() const;
+    void GetMatrixInto(Mat43p &out) const;
+    void GetMatrix44(Mat44 &out) const;
+    Mat43p GetWheelMatrix(int i) const;
+    void GetWheelMatrixInto(int i, Mat43p &out) const;
+    void GetWheelMatrix44(int i, Mat44 &out) const;
+    Mat43p GetSecondWheelMatrix(int i) const;
+    void GetSecondWheelMatrixInto(int i, Mat43p &out) const;
+    void GetSecondWheelMatrix44(int i, Mat44 &out) const;
+    void SetColourBytes(const char *c);
+    void Reset();
+    void Setup(int type, int a, CarName name, int b, Quat q, Vec4 p);
+    void SetupHitState();
+    void LoadResources();
+    void BuildModel();
+    void ReleaseModel();
 
     char m4[72];
-    int m76;
-    int m80;
+    int active;
+    int carType;
     int m84;
     int m88;
     CarName name;
-    int m100;
+    int linkId;
     int m104;
     short m108[8];
     int m124;
@@ -368,7 +368,7 @@ using namespace Car;
    WHAT IT DOES: The same, as the complete object constructor. */
 CCarBufferPSP::CCarBufferPSP() : m88(0)
 {
-    f_0ecc4c();
+    Reset();
 }
 
 /* @implements 0x0ec67c us _ZN3Car13CCarBufferPSPD2Ev
@@ -381,101 +381,101 @@ CCarBufferPSP::~CCarBufferPSP()
 {
 }
 
-/* @implements 0x0ec708 us _ZNK3Car13CCarBufferPSP8f_0ec708ER4Vec3
+/* @implements 0x0ec708 us _ZNK3Car13CCarBufferPSP11GetPositionER4Vec3
    WHAT IT DOES: Returns the car's position. */
-void CCarBufferPSP::f_0ec708(Vec3 &out) const
+void CCarBufferPSP::GetPosition(Vec3 &out) const
 {
     out.x = pos.x;
     out.y = pos.y;
     out.z = pos.z;
 }
 
-/* @implements 0x0ec724 us _ZNK3Car13CCarBufferPSP8f_0ec724Ev
+/* @implements 0x0ec724 us _ZNK3Car13CCarBufferPSP9GetMatrixEv
    WHAT IT DOES: Returns the car's matrix: its orientation, translated to its position. */
-Mat43p CCarBufferPSP::f_0ec724() const
+Mat43p CCarBufferPSP::GetMatrix() const
 {
     Mat43p m(rot);
     m.T() = pos;
     return m;
 }
 
-/* @implements 0x0ec780 us _ZNK3Car13CCarBufferPSP8f_0ec780ER6Mat43p
+/* @implements 0x0ec780 us _ZNK3Car13CCarBufferPSP13GetMatrixIntoER6Mat43p
    WHAT IT DOES: The same, into the given matrix. */
-void CCarBufferPSP::f_0ec780(Mat43p &out) const
+void CCarBufferPSP::GetMatrixInto(Mat43p &out) const
 {
     out = Mat43p(rot);
     out.T() = pos;
 }
 
-/* @implements 0x0ec818 us _ZNK3Car13CCarBufferPSP8f_0ec818ER5Mat44
+/* @implements 0x0ec818 us _ZNK3Car13CCarBufferPSP11GetMatrix44ER5Mat44
    WHAT IT DOES: The same, as a 4x4 matrix. */
-void CCarBufferPSP::f_0ec818(Mat44 &out) const
+void CCarBufferPSP::GetMatrix44(Mat44 &out) const
 {
     Mat43p m;
-    f_0ec780(m);
+    GetMatrixInto(m);
     mat44_set(out, m);
 }
 
-/* @implements 0x0ec8b8 us _ZNK3Car13CCarBufferPSP8f_0ec8b8Ei
+/* @implements 0x0ec8b8 us _ZNK3Car13CCarBufferPSP14GetWheelMatrixEi
    WHAT IT DOES: Returns wheel i's matrix: its angles, translated to its position. */
-Mat43p CCarBufferPSP::f_0ec8b8(int i) const
+Mat43p CCarBufferPSP::GetWheelMatrix(int i) const
 {
     Mat43p m(wheelAng[i]);
     m.T() = wheel[i];
     return m;
 }
 
-/* @implements 0x0ec91c us _ZNK3Car13CCarBufferPSP8f_0ec91cEiR6Mat43p
+/* @implements 0x0ec91c us _ZNK3Car13CCarBufferPSP18GetWheelMatrixIntoEiR6Mat43p
    WHAT IT DOES: The same, into the given matrix. */
-void CCarBufferPSP::f_0ec91c(int i, Mat43p &out) const
+void CCarBufferPSP::GetWheelMatrixInto(int i, Mat43p &out) const
 {
     out = Mat43p(wheelAng[i]);
     out.T() = wheel[i];
 }
 
-/* @implements 0x0ec9c8 us _ZNK3Car13CCarBufferPSP8f_0ec9c8EiR5Mat44
+/* @implements 0x0ec9c8 us _ZNK3Car13CCarBufferPSP16GetWheelMatrix44EiR5Mat44
    WHAT IT DOES: The same, as a 4x4 matrix. */
-void CCarBufferPSP::f_0ec9c8(int i, Mat44 &out) const
+void CCarBufferPSP::GetWheelMatrix44(int i, Mat44 &out) const
 {
     Mat43p m;
-    f_0ec91c(i, m);
+    GetWheelMatrixInto(i, m);
     mat44_set(out, m);
 }
 
-/* @implements 0x0eca68 us _ZNK3Car13CCarBufferPSP8f_0eca68Ei
+/* @implements 0x0eca68 us _ZNK3Car13CCarBufferPSP20GetSecondWheelMatrixEi
    WHAT IT DOES: Returns wheel i's matrix from the second set of wheel angles and positions. */
-Mat43p CCarBufferPSP::f_0eca68(int i) const
+Mat43p CCarBufferPSP::GetSecondWheelMatrix(int i) const
 {
     Mat43p m(wheelAng2[i]);
     m.T() = wheel2[i];
     return m;
 }
 
-/* @implements 0x0ecacc us _ZNK3Car13CCarBufferPSP8f_0ecaccEiR6Mat43p
+/* @implements 0x0ecacc us _ZNK3Car13CCarBufferPSP24GetSecondWheelMatrixIntoEiR6Mat43p
    WHAT IT DOES: The same, into the given matrix. */
-void CCarBufferPSP::f_0ecacc(int i, Mat43p &out) const
+void CCarBufferPSP::GetSecondWheelMatrixInto(int i, Mat43p &out) const
 {
     out = Mat43p(wheelAng2[i]);
     out.T() = wheel2[i];
 }
 
-/* @implements 0x0ecb78 us _ZNK3Car13CCarBufferPSP8f_0ecb78EiR5Mat44
+/* @implements 0x0ecb78 us _ZNK3Car13CCarBufferPSP22GetSecondWheelMatrix44EiR5Mat44
    WHAT IT DOES: The same, as a 4x4 matrix. */
-void CCarBufferPSP::f_0ecb78(int i, Mat44 &out) const
+void CCarBufferPSP::GetSecondWheelMatrix44(int i, Mat44 &out) const
 {
     Mat43p m;
-    f_0ecacc(i, m);
+    GetSecondWheelMatrixInto(i, m);
     mat44_set(out, m);
 }
 
-/* @implements 0x0ecc18 us _ZN3Car13CCarBufferPSP8f_0ecc18EPKc
+/* @implements 0x0ecc18 us _ZN3Car13CCarBufferPSP14SetColourBytesEPKc
    WHAT IT DOES: Copies the car's six colour bytes. */
-void CCarBufferPSP::f_0ecc18(const char *c)
+void CCarBufferPSP::SetColourBytes(const char *c)
 {
     memcpy(&m104, c, 6);
 }
 
-/* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP8f_0ecc4cEv
+/* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
    WHAT IT DOES: Resets the car's state: no record, the identity orientation at the origin, the
    wheels at (+-1000, 300, +-1000) with zero angles, and the wheel matrices from the current
    view matrix and the identity.
@@ -485,18 +485,18 @@ void CCarBufferPSP::f_0ecc18(const char *c)
    stores near field order (stack temp zeroed first, then copied out), here sched2 moves the s8-based
    int clears freely past the pointer-based float stores. Both drafts point at one alias fact that
    retail lacks (TBAA/component disambiguation of the inlined stores); not settled, nothing tried. */
-void CCarBufferPSP::f_0ecc4c()
+void CCarBufferPSP::Reset()
 {
     CarName n;
     int i;
 
-    m76 = 0;
-    m80 = 0;
+    active = 0;
+    carType = 0;
     m84 = 0;
     m88 = 0;
     n.rec = 0;
     name = n;
-    m100 = -1;
+    linkId = -1;
     m104 = 0;
     m108[0] = 0;
     m108[1] = 0;
@@ -616,27 +616,27 @@ void CCarBufferPSP::f_0ecc4c()
         m1152[i] = *(Mat *)&id;
 }
 
-/* @draft 0x0ed314 us _ZN3Car13CCarBufferPSP8f_0ed314Eii7CarNamei4Quat4Vec4
+/* @draft 0x0ed314 us _ZN3Car13CCarBufferPSP5SetupEii7CarNamei4Quat4Vec4
    WHAT IT DOES: Sets the car up: its type, record, orientation and position, with the
    velocities and the other motion values cleared, reads its effect type from the database and
    sets up its wheel effects.
    DRAFT: same stores; the argument loads take other registers and the vectors' x
    stores and the integer clears are scheduled later than retail's.
    Cycle 2026-11-16 (diff only, no edit): retail's stores run in source order, each Set as
-   x (via s0+off), w, y, z (via a this+off pointer), with the int sets (m76, m1752, m124...) between
+   x (via s0+off), w, y, z (via a this+off pointer), with the int sets (active, m1752, m124...) between
    them; here sched2 is free to move every s0-based store (all x's and the int clears) to the end, so
    it sees them as independent of the pointer-based ones where retail does not. Not settled: which
    alias fact (MEM attrs of the inlined Vec4::Set stores) differs; no source change tried. */
-void CCarBufferPSP::f_0ed314(int type, int a, CarName n, int b, Quat q, Vec4 p)
+void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
 {
-    m80 = type;
+    carType = type;
     m84 = a;
     name = n;
     m88 = b;
     rot = q;
     pos = p;
     m160.Set(0, 0, 0);
-    m76 = 1;
+    active = 1;
     m1752 = 1;
     m176.Set(0, 0, 0);
     m124 = 0;
@@ -675,14 +675,14 @@ void CCarBufferPSP::f_0ed314(int type, int a, CarName n, int b, Quat q, Vec4 p)
     f_100ef8(this);
 }
 
-/* @implements 0x0ed568 us _ZN3Car13CCarBufferPSP8f_0ed568Ev
+/* @implements 0x0ed568 us _ZN3Car13CCarBufferPSP13SetupHitStateEv
    WHAT IT DOES: Sets up the hit state from the hit model for the car's type. */
-void CCarBufferPSP::f_0ed568()
+void CCarBufferPSP::SetupHitState()
 {
-    hitState.f_0b1ba8(hit, m80);
+    hitState.f_0b1ba8(hit, carType);
 }
 
-/* @draft 0x0ed58c us _ZN3Car13CCarBufferPSP8f_0ed58cEv
+/* @draft 0x0ed58c us _ZN3Car13CCarBufferPSP13LoadResourcesEv
    WHAT IT DOES: Loads the car's model, colour table, hit model and dynamics data: for the
    player's and the other cars by the record's car name ("<name>_M"), for a panel car by its
    panel type's numbered entries, and for type 0x4001 the "<record>_S" set with no dynamics.
@@ -692,71 +692,71 @@ void CCarBufferPSP::f_0ed568()
    in a different order at the two sites, so the deciding difference is in the surrounding
    dependence graph, not the call's own spelling. (The column name held in a const char *
    local, handbook row 214, fixed the s3/s4 swap.) */
-void CCarBufferPSP::f_0ed58c()
+void CCarBufferPSP::LoadResources()
 {
     char *rec = name.rec;
     if (rec == 0)
         return;
-    switch (m80) {
+    switch (carType) {
     case 1:
     case 0x1001:
     case 0x8001: {
         const char *col = "CarName";
-        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get(col, rec, 0, 0));
-        mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Mdl");
-        sprintf(D_240768, "%s_M", name.rec);
-        clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Clut");
-        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get(col, name.rec, 0, 0));
-        hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Hit");
-        sprintf(D_240768, "%s_M", name.rec);
-        dyn = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Dyn");
+        sprintf(g_resourceName, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get(col, rec, 0, 0));
+        mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Mdl");
+        sprintf(g_resourceName, "%s_M", name.rec);
+        clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Clut");
+        sprintf(g_resourceName, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get(col, name.rec, 0, 0));
+        hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Hit");
+        sprintf(g_resourceName, "%s_M", name.rec);
+        dyn = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Dyn");
         break;
     }
     case 2:
     case 0x2002:
         memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), D_1a2120);
-        sprintf(D_240768, "Mdl%d", g_cellValue[0]);
-        mdl = FindNamedData((CSequence *)g_sequence, D_240768);
-        sprintf(D_240768, "Clut%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
-        clut = FindNamedData((CSequence *)g_sequence, D_240768);
+        sprintf(g_resourceName, "Mdl%d", g_cellValue[0]);
+        mdl = FindNamedData((CSequence *)g_sequence, g_resourceName);
+        sprintf(g_resourceName, "Clut%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
+        clut = FindNamedData((CSequence *)g_sequence, g_resourceName);
         memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), D_1a2120);
-        sprintf(D_240768, "Hit%d", g_cellValue[0]);
-        hit = FindNamedData((CSequence *)g_sequence, D_240768);
-        sprintf(D_240768, "Dyn%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
-        dyn = FindNamedData((CSequence *)g_sequence, D_240768);
+        sprintf(g_resourceName, "Hit%d", g_cellValue[0]);
+        hit = FindNamedData((CSequence *)g_sequence, g_resourceName);
+        sprintf(g_resourceName, "Dyn%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
+        dyn = FindNamedData((CSequence *)g_sequence, g_resourceName);
         break;
     case 0x4001:
-        sprintf(D_240768, "%s_S", rec);
-        mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Mdl");
-        sprintf(D_240768, "%s_S", name.rec);
-        clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Clut");
-        sprintf(D_240768, "%s_S", name.rec);
-        hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Hit");
+        sprintf(g_resourceName, "%s_S", rec);
+        mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Mdl");
+        sprintf(g_resourceName, "%s_S", name.rec);
+        clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Clut");
+        sprintf(g_resourceName, "%s_S", name.rec);
+        hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_resourceName))->FindFile("Hit");
         dyn = 0;
         break;
     }
 }
 
-/* @implements 0x0ed938 us _ZN3Car13CCarBufferPSP8f_0ed938Ev
+/* @implements 0x0ed938 us _ZN3Car13CCarBufferPSP10BuildModelEv
    WHAT IT DOES: Builds the car model from the loaded model and colour table in the colour of
    the car's grade, and when the car has a colour and a light level sets the palette from the
    colour's three bytes and the model's light levels. */
-void CCarBufferPSP::f_0ed938()
+void CCarBufferPSP::BuildModel()
 {
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Grade", name.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
-    model.f_01dbc4(mdl, 1, clut, rec_byte() % 3);
+    model.SetupModel(mdl, 1, clut, rec_byte() % 3);
     if (colour >= 0 && light >= 0) {
-        f_026bc8(model.res, colour & 0xff, (colour >> 8) & 0xff, (colour >> 16) & 0xff);
+        PaintCarPalette(model.res, colour & 0xff, (colour >> 8) & 0xff, (colour >> 16) & 0xff);
         model.model.SetLight(light);
     }
 }
 
-/* @implements 0x0eda14 us _ZN3Car13CCarBufferPSP8f_0eda14Ev
-   WHAT IT DOES: Runs the car model's per-frame update. */
-void CCarBufferPSP::f_0eda14()
+/* @implements 0x0eda14 us _ZN3Car13CCarBufferPSP12ReleaseModelEv
+   WHAT IT DOES: Releases the car model's resource (the callee's own description). */
+void CCarBufferPSP::ReleaseModel()
 {
-    model.f_01dee4();
+    model.Release();
 }
 
 /* @implements 0x0eda30 us _ZN3Car13CCarBufferPSP8f_0eda30Ev
