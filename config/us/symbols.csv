@@ -49,3 +49,6 @@ addr,name,evidence
 0x166df8,_Unwind_Resume,every landing-pad resume call in the filed functions (263 sites whose words match retail) targets it; the earlier fingerprint matched libgcc unwind-dw2.o; the library fence leaves it unknown (1.5.1 library)
 0x153138,__cxa_call_unexpected,all 4 calls from word-exact filed functions target it; the earlier fingerprint matched libstdc++ eh_personality.o
 0x126e54,iprintf,the library fence fingerprints libc printf.o here (same code as iprintf.o); all 19 iprintf calls from word-exact filed functions target it
+0x1d88a0,g_mainLoopJob,main(): new System::CMainLoopJob stored here; End/Step/Begin virtual calls and delete go through it
+0x1d889c,g_powerCallbackId,main(): sceKernelCreateCallback("PowerCallback") result stored here then passed to scePowerRegisterCallback
+0x1b8ae0,g_dataDir,SetDataDir: sprintf(g_dataDir "disc0:%s") and LoadModule builds path from it with sprintf "%s%s"
