@@ -11,7 +11,7 @@ int ReleaseLastBank(void);
 void f_10d9dc(unsigned short h, int *id);
 void ReleaseAllBanks(void);
 int IsBankSlotFree(unsigned short bank);
-void StopAllVoices(void);
+void nuSoundKeyAllOff(void);
 
 /* @implements 0x10d334 us NuSoundLoadBank
    WHAT IT DOES: Loads a bank (its header, its source data and the slot id it gets back): the
@@ -53,7 +53,7 @@ int NuSoundGetBankStatus(unsigned short ch, unsigned short *status)
    WHAT IT DOES: Calls the routines at 0x10c65c and 0x10da0c in turn and returns 0. */
 int NuSoundFreeBanks(void)
 {
-    StopAllVoices();
+    nuSoundKeyAllOff();
     ReleaseAllBanks();
     return 0;
 }
