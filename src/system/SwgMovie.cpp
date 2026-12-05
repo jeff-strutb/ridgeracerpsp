@@ -133,13 +133,21 @@ struct Item244 {
 /* A growable array as the movie file reader keeps them: begin, end, capacity. Its destructor only
    walks the (trivially destroyed) elements. */
 template <class T>
+inline void destroy(T *first, T *last)
+{
+    for (; first != last; ++first) {
+    }
+}
+template <class T>
 struct Vec {
     T *b, *e, *c;
     Vec() : b(0), e(0), c(0) {}
+    T *begin() { return b; }
+    T *end() { return e; }
     ~Vec()
     {
-        for (T *p = b; p != e; ++p) {
-        }
+        T *last = e;
+        destroy(b, last);
     }
 };
 struct E12 {
@@ -242,7 +250,7 @@ struct Movie {
     int range256;
     int m260;
     float m264;
-    char m268;
+    unsigned char m268;
     char pad269[3];
     int range272;
     int m276;
@@ -253,7 +261,7 @@ struct Movie {
     int bits[8];
     char m328;
 
-    Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, char v268);
+    Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, unsigned char v268);
     ~Movie();
     void f_15b950(void *file);
     void f_15ba88();
@@ -268,7 +276,7 @@ struct Movie {
     void f_15ba34(int v);
     void SetSound(SoundController *s);
     void f_15ba78(int v);
-    void f_15ba80(char v);
+    void f_15ba80(unsigned char v);
     MovieController *f_15bfe4(int id);
     void f_15c014();
     void f_15c03c();
@@ -322,7 +330,7 @@ struct Movie {
    entry: a0 the data; exit: none */
 MovieData::MovieData() : base(0), header(0) {}
 
-/* @draft 0x15af2c us _ZN3swg5MovieC2EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEic
+/* @draft 0x15af2c us _ZN3swg5MovieC2EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
    WHAT IT DOES: Constructs a movie: clears the file data, the renderer, the +244 and +252 objects
    and sets its flags, then installs the renderer, both hooks, the word at +232, the sound
    controller, loads the movie file and sets the word at +260 and the byte at +268.
@@ -330,7 +338,7 @@ MovieData::MovieData() : base(0), header(0) {}
    WAITS: no
    entry: a0 this, a1 renderer, a2 file, a3 hook, t0 hook, t1 +232 value, t2 sound controller,
    t3 +260 value, 64(sp) +268 byte; exit: none */
-Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, char v268)
+Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, unsigned char v268)
 {
     flag2 = 1;
     flag0 = 0;
@@ -348,7 +356,7 @@ Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundCon
     f_15ba80(v268);
 }
 
-/* @draft 0x15b3b4 us _ZN3swg5MovieD2Ev
+/* @implements 0x15b3b4 us _ZN3swg5MovieD2Ev
    WHAT IT DOES: Destroys a movie: when it has a +244 object, calls the renderer's slot 6; then
    the file data goes away.
    HOW: one virtual call, then the inline destruction of the file data tables.
@@ -359,6 +367,13 @@ Movie::~Movie()
     if (item244)
         renderer->v6(item244);
 }
+
+/* @implements 0x15b670 us _ZN3swg5MovieD1Ev
+   WHAT IT DOES: The complete-object destructor of Movie: identical to the base-object destructor above
+   (the class has no virtual bases), compiled as a second copy of the same source.
+   HOW: as _ZN3swg5MovieD2Ev.
+   WAITS: no
+   entry: a0 this; exit: none */
 
 /* @implements 0x15b950 us _ZN3swg5Movie8f_15b950EPv
    WHAT IT DOES: Loads the movie file into the file data and reads its header flag: bit 1 of the
@@ -563,12 +578,12 @@ void Movie::f_15ba78(int v)
     m260 = v;
 }
 
-/* @implements 0x15ba80 us _ZN3swg5Movie8f_15ba80Ec
+/* @implements 0x15ba80 us _ZN3swg5Movie8f_15ba80Eh
    WHAT IT DOES: Sets the byte at +268.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::f_15ba80(char v)
+void Movie::f_15ba80(unsigned char v)
 {
     m268 = v;
 }
