@@ -16,7 +16,7 @@ extern struct Curve D_1d551c;
 
 /* @implements 0x0e40b8 us BezierCoordinate
    WHAT IT DOES: One coordinate of a cubic Bezier curve at parameter t. */
-float BezierCoordinate(const float *p, float t)
+float BezierCoordinate(float t, const float *p)
 {
     float u = 1.0f - t;
     float w[4];
@@ -28,17 +28,11 @@ float BezierCoordinate(const float *p, float t)
     return p[0] * w[0] + p[1] * w[1] + p[2] * w[2] + p[3] * w[3];
 }
 
-/* @draft 0x0e4128 us f_0e4128
-   DRAFT: 3 words. Retail branches to the found path with a plain bc1t (the parameter copy to
-   $f12 in its delay slot, done on both paths); here the found path is predicted taken and
-   gets a bc1tl with the pointer move. goto, break, continue, inverted tests, a do loop and
-   __builtin_expect were tried.
-   -da (2026-11-16): BezierCoordinate is detected pure (defined earlier in the TU), so each call is a
-   libcall block (call_insn/u) whose arg moves are emitted a0 first. In the loop block (c and t
-   both live after) sched1 issues the $f12 move first (retail's order, both calls); in the found
-   block the moves kill their sources (c->y's hoisted pseudo and t) and sched1 keeps a0 first,
-   so dbr has a0's move as the target's first insn and annuls it. Retail needs the found
-   block's two moves to schedule like the loop block's; the source shape is not yet known.
+/* @implements 0x0e4128 us f_0e4128
+   Compiler choice (handbook rule 1): BezierCoordinate takes (t, p), so the call emits the $f12 move
+   before the $a0 move. In the loop call sched1 puts $f12 first anyway (that move has the extra
+   dependent, the later t update, and so more depend_count); in the found call the two moves tie
+   and keep emission order, which gives retail's $f12 move in the bc1t delay slot.
    WHAT IT DOES: The curve's y where its x first reaches the input (its last y if never),
    kept to its end values when it leaves 0..1. */
 float f_0e4128(struct Curve *c, float x)
@@ -46,8 +40,8 @@ float f_0e4128(struct Curve *c, float x)
     float t;
 
     for (t = 0; t < 1.0f; t += 0.00390625f) {
-        if (x <= BezierCoordinate(c->x, t)) {
-            float y = BezierCoordinate(c->y, t);
+        if (x <= BezierCoordinate(t, c->x)) {
+            float y = BezierCoordinate(t, c->y);
 
             if (y < 0)
                 y = c->y[0];
