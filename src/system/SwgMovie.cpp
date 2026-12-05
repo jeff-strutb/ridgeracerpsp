@@ -177,7 +177,8 @@ struct E64 {
 struct MovieHeader {
     char pad[40];
     unsigned flags40;
-    char pad44[148];
+    int m44;
+    char pad48[144];
     int m192;
 };
 
@@ -245,6 +246,7 @@ struct MovieController {
     void SetMatrix(const Matrix &m);
     void SetAlpha(const float &a);
     void SetCxform(const Cxform &c);
+    void Update(const Matrix *parent);
     /* members defined in the next object file (the commands queued below point at them) */
     void f_15f1bc(const float &, const float &);
     void f_15f6dc();
@@ -257,7 +259,7 @@ struct MovieController {
 
 struct Movie {
     bool flag0, flag1, flag2;
-    int m4;
+    float m4;
     MovieData data;
     Renderer *renderer;
     Hook *hook224;
@@ -287,6 +289,7 @@ struct Movie {
     void f_15b950(void *file);
     void f_15ba88();
     void f_15bbac(const Event *e);
+    void f_15bd20(float dt);
     void f_15bee8(Mode v);
     int f_15c0f0(int i);
     const char *f_15c098(int k, int i);
@@ -308,7 +311,7 @@ struct Movie {
     void f_15c13c();
     void f_15c174();
     void f_15c19c();
-    void SetRange(int a, int b, int c);
+    void SetRange(int a, int b);
     bool TestBit(signed char i);
     template <class A, class B>
     bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
@@ -505,6 +508,50 @@ void Movie::f_15bbac(const Event *e)
             f_15ff90(item252, e);
         break;
     }
+}
+
+/* The default (identity) transform handed to a clip's Update: matrix, colour transform, zero tail. */
+extern Matrix D_1d82b8;
+extern Cxform D_1d82f8;
+struct Identity {
+    Matrix matrix;
+    Cxform cxform;
+    float m96;
+    Identity()
+    {
+        matrix = D_1d82b8;
+        cxform = D_1d82f8;
+        m96 = 0;
+    }
+};
+
+/* @implements 0x15bd20 us _ZN3swg5Movie8f_15bd20Ef
+   WHAT IT DOES: Advances the running movie by dt: adds dt to the clock at +4, tells the sound controller (slot 5), then
+   for every whole frame stored in +264 (the frame length in +260) clears the range, takes one frame
+   off, updates the root clip with the identity transform and refreshes the +252 object; the
+   remainder is topped up with the file's frame rate times dt and the +244 object is told.
+   HOW: float loop with the frame-length compare at the bottom; Update is MovieController::Update.
+   WAITS: no
+   entry: a0 this, f12 dt; exit: none */
+void Movie::f_15bd20(float dt)
+{
+    if (flag1)
+        return;
+    if (flag0)
+        return;
+    m4 += dt;
+    if (sound)
+        sound->v5();
+    while ((float)m260 <= m264) {
+        SetRange(-1, 0);
+        m264 -= (float)m260;
+        Identity t;
+        ((MovieController *)item244)->Update(&t.matrix);
+        f_15c200();
+    }
+    if (sound)
+        sound->v6();
+    m264 += (float)data.header->m44 * dt;
 }
 
 /* @implements 0x15bee8 us _ZN3swg5Movie8f_15bee8ENS_4ModeE
@@ -769,13 +816,13 @@ void Movie::f_15c19c()
     renderer->v11();
 }
 
-/* @implements 0x15c1c4 us _ZN3swg5Movie8SetRangeEiii
+/* @implements 0x15c1c4 us _ZN3swg5Movie8SetRangeEii
    WHAT IT DOES: Stores a range start (+256) and, unless it is -1, the range end (+272) and
    f_15e0f4 of it (+276).
    HOW: stores, one call.
    WAITS: no
    entry: a0 this, a1 start, a2 end; exit: none */
-void Movie::SetRange(int a, int b, int c)
+void Movie::SetRange(int a, int b)
 {
     range256 = a;
     if (a != -1) {
