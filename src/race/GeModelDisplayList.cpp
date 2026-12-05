@@ -1,6 +1,6 @@
-/* The GE display list writers of object file 337 (retail 0x0fea50 to 0x0ff778). f_0fea50 writes
-   a world matrix as packed GE commands. f_0fed1c writes the three commands that end a part's
-   list. Not yet transcribed: f_0fed54 (per-model list writer, 920 bytes), f_0ff0ec and f_0ff388
+/* The GE display list writers of object file 337 (retail 0x0fea50 to 0x0ff778). WriteWorldMatrix writes
+   a world matrix as packed GE commands. WritePartListEnd writes the three commands that end a part's
+   list. Not yet transcribed: WriteModelListAtMatrix (per-model list writer, 920 bytes), WriteModelListAtScreenPoint and WriteModelListFromMatrixFloats
    (two similar per-model list writers, 668 and 1008 bytes). Listed in the report. */
 
 /* A 4x4 block of 32 bit words: rows of four words, the fourth word of each row is not written
@@ -27,14 +27,14 @@ static __inline__ unsigned int PackWord(unsigned int w)
     return (w >> 8) | 0x3b000000;
 }
 
-/* @draft 0x0fea50 us f_0fea50
+/* @draft 0x0fea50 us WriteWorldMatrix
    WHAT IT DOES: Writes a model's world matrix as GE commands: a 0x3a command, then the
    twelve matrix words of the 4x3 block (each row's first three words, packed), then a 0x1f
    command whose low bit is the flag bit 0x10. When flag bit 0x20 is set, the first three rows
    are first multiplied component by component by a fixed scale vector (into a temporary) and
    that copy is written instead; the last row is always written as stored and no 0x1f word
    follows. Returns the pointer past the last written word. */
-extern "C" unsigned int *f_0fea50(const Mat43 *m, unsigned int *p, unsigned int flags)
+extern "C" unsigned int *WriteWorldMatrix(const Mat43 *m, unsigned int *p, unsigned int flags)
 {
     unsigned int *q;
     unsigned int ext;
@@ -86,8 +86,8 @@ extern "C" unsigned int D_27f0b0;
 extern "C" unsigned int *D_27f0b4_ptr;
 extern "C" unsigned int D_1b0550[];
 extern "C" unsigned int *WriteTextureSelect(void *info, unsigned int *p);
-extern "C" unsigned int *f_0fea50(const Mat43 *m, unsigned int *p, unsigned int flags);
-extern "C" unsigned int *f_0fed1c(unsigned int *p);
+extern "C" unsigned int *WriteWorldMatrix(const Mat43 *m, unsigned int *p, unsigned int flags);
+extern "C" unsigned int *WritePartListEnd(unsigned int *p);
 extern "C" float floorf(float x);
 
 struct Vec3f {
@@ -137,20 +137,20 @@ struct ModelTable {
     Entry *entries;
 };
 
-/* @draft 0x0fed54 us f_0fed54
+/* @draft 0x0fed54 us WriteModelListAtMatrix
    WHAT IT DOES: Writes one model's display list at a place given by a matrix and a clip word:
-   the world matrix (through f_0fea50, with the model's flags), then for each part of the
+   the world matrix (through WriteWorldMatrix, with the model's flags), then for each part of the
    model a texture or sub-record block, and for position type 1 and 3 parts the float position
    is wrapped by the table's modulus (trunc, div, floor) before being written as two commands.
-   Ends with the f_0fed1c tail. Not yet exact. */
-extern "C" unsigned int *f_0fed54(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
+   Ends with the WritePartListEnd tail. Not yet exact. */
+extern "C" unsigned int *WriteModelListAtMatrix(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
 {
     ModelTable *tb = (ModelTable *)(g_mapManager + 27840);
     Entry *e = (Entry *)((char *)tb->entries + (idx << 6));
     PartList *list = e->holder->list;
     unsigned int i;
 
-    p = f_0fea50(mat, p, e->flags);
+    p = WriteWorldMatrix(mat, p, e->flags);
     for (i = 0; i < list->n; i++) {
         Part *pt = list->parts[i];
         if (pt != (Part *)D_27f0b4_ptr) {
@@ -168,22 +168,22 @@ extern "C" unsigned int *f_0fed54(int idx, const Mat43 *mat, unsigned int *p, un
             *p++ = 0x0a000000 | (((unsigned int)sr + sr->size * 16 + 96) & 0x00ffffff);
         }
     }
-    return f_0fed1c(p);
+    return WritePartListEnd(p);
 }
 
-/* @draft 0x0ff0ec us f_0ff0ec
+/* @draft 0x0ff0ec us WriteModelListAtScreenPoint
    WHAT IT DOES: Writes a model's display list placed at a screen point: the world matrix
-   (through f_0fea50), a position command pair from the two float arguments (x, y), the clip
-   word as two region commands, then the part and sub-record blocks as in f_0fed54, and the
-   f_0fed1c tail. Not yet exact. */
-extern "C" unsigned int *f_0ff0ec(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip, float x, float y)
+   (through WriteWorldMatrix), a position command pair from the two float arguments (x, y), the clip
+   word as two region commands, then the part and sub-record blocks as in WriteModelListAtMatrix, and the
+   WritePartListEnd tail. Not yet exact. */
+extern "C" unsigned int *WriteModelListAtScreenPoint(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip, float x, float y)
 {
     ModelTable *tb = (ModelTable *)(g_mapManager + 27840);
     Entry *e = (Entry *)((char *)tb->entries + (idx << 6));
     PartList *list = e->holder->list;
     unsigned int i;
 
-    p = f_0fea50(mat, p, e->flags);
+    p = WriteWorldMatrix(mat, p, e->flags);
     *p++ = 0x4a000000 | ((unsigned int)(*(int *)&x) >> 8);
     *p++ = 0x4b000000 | ((unsigned int)(*(int *)&y) >> 8);
     *p++ = 0xc0000000 | (clip & 0x00ffffff);
@@ -204,22 +204,22 @@ extern "C" unsigned int *f_0ff0ec(int idx, const Mat43 *mat, unsigned int *p, un
             *p++ = 0x0a000000 | (((unsigned int)sr + sr->size * 16 + 96) & 0x00ffffff);
         }
     }
-    return f_0fed1c(p);
+    return WritePartListEnd(p);
 }
 
-/* @draft 0x0ff388 us f_0ff388
-   WHAT IT DOES: Like f_0fed54 but the position comes from the matrix argument's floats: they
+/* @draft 0x0ff388 us WriteModelListFromMatrixFloats
+   WHAT IT DOES: Like WriteModelListAtMatrix but the position comes from the matrix argument's floats: they
    are wrapped by the table's modulus (trunc, div, floor, with the table's divisor at offset
    13004) and written as two commands, then the part and sub-record blocks, then a 0x1b word
-   and the f_0fed1c tail. Not yet exact. */
-extern "C" unsigned int *f_0ff388(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
+   and the WritePartListEnd tail. Not yet exact. */
+extern "C" unsigned int *WriteModelListFromMatrixFloats(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
 {
     ModelTable *tb = (ModelTable *)(g_mapManager + 27840);
     Entry *e = (Entry *)((char *)tb->entries + (idx << 6));
     PartList *list = e->holder->list;
     unsigned int i;
 
-    p = f_0fea50(mat, p, e->flags);
+    p = WriteWorldMatrix(mat, p, e->flags);
     *p++ = 0x5c000000 | (clip & 0x00ffffff);
     *p++ = 0x5d000000 | (clip >> 24);
     for (i = 0; i < list->n; i++) {
@@ -240,14 +240,14 @@ extern "C" unsigned int *f_0ff388(int idx, const Mat43 *mat, unsigned int *p, un
         }
     }
     *p++ = 0x1b000000;
-    return f_0fed1c(p);
+    return WritePartListEnd(p);
 }
 
-/* @implements 0x0fed1c us f_0fed1c
+/* @implements 0x0fed1c us WritePartListEnd
    WHAT IT DOES: Writes three GE commands at the list pointer: a clip region command (0x5c)
    with 0xffffff, a 0x5d command with 0xff, and a 0x20 command with 1; returns the pointer past
    them. */
-extern "C" unsigned int *f_0fed1c(unsigned int *p)
+extern "C" unsigned int *WritePartListEnd(unsigned int *p)
 {
     *p = 0x5cffffff;
     p++;
