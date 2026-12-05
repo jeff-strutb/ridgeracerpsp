@@ -1,35 +1,45 @@
 /* The movie player sequence object file (retail 0x041a74 to 0x041d34,
-   "RacePSP::CSequenceAVPlayer"). The sequence that plays a movie: it stops the music, fades the
-   sound out and runs one state until the movie's fade has reached its end, then returns to the
-   idle state. */
+   "RacePSP::CSequenceAVPlayer"). The sequence that plays a movie: it sets the music up, selects
+   the movie overlay and fades it in, and runs one state until the overlay's fade out has reached
+   its end, then returns to the idle state. */
 
-extern "C" {
-void f_096368(void *bgm, struct Rec r);
-void f_096048(void *);
-void f_089438(int);
-void f_0894b0(void *snd, int ms);
-void f_089500(void *snd, int ms);
-}
-extern char D_242cb0[];
-extern char g_streamManager[];
+/* The stream manager (src/sound/StreamManager.cpp). */
+class CStreamManager {
+public:
+    void UpdateBgm();
+};
+extern CStreamManager g_streamManager;
 
 /* A record found in a database table. */
-struct Rec {
-    char *rec;
-    int m4;
+struct Pair {
+    char *a;
+    int b;
 };
 
-/* The sound system. */
-class CSound {
+/* The background music (src/sound/Bgm.cpp). */
+class CBgm {
 public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2(int a, int b);
-    virtual void v3(int a);
-    virtual void v4();
-    virtual void v5();
+    void SetupCourseBgm(Pair course);
 };
-extern CSound *D_1d3d40;
+extern CBgm g_bgm;
+
+void SelectOverlay(int mode);
+
+namespace Fj {
+/* The race 2D overlay in use (src/race/Race2DBase.cpp): started, ended, stepped and drawn each
+   frame, with a screen fade of its own. */
+class CRace2DBase {
+public:
+    virtual ~CRace2DBase();
+    virtual int Begin(int a, int b);
+    virtual int End(int a);
+    virtual int Step();
+    virtual void Draw();
+    void StartFadeIn(int frames);
+    void StartFadeOut(int frames);
+};
+}
+extern Fj::CRace2DBase *g_currentOverlay;
 
 namespace RacePSP {
 class CSequenceBase;
@@ -40,17 +50,17 @@ class CSequenceBase {
 public:
     CSequenceBase();
     virtual ~CSequenceBase();
-    virtual void f_038fd4(int arg);
-    virtual int f_038fdc();
-    virtual void f_038fe4();
-    int f_03959c();
+    virtual void Begin(int arg);
+    virtual int Step();
+    virtual void End();
+    int IsEndRequested();
     int f_039588();
     int m4;
     int m8;
     int m12;
     int m16;
     int m20;
-    int m24;
+    int endRequested;
     int m28;
     void *m32;
     void *m36;
@@ -76,17 +86,17 @@ class CSequenceAVPlayer : public CSequenceStandard {
 public:
     CSequenceAVPlayer();
     virtual ~CSequenceAVPlayer();
-    virtual int f_038fdc();
-    virtual void f_038fe4();
-    int f_041b5c();
-    int f_041c78();
+    virtual int Step();
+    virtual void End();
+    int StartMovie();
+    int StatePlay();
     int fade;
 };
 }
 
 using namespace RacePSP;
 
-extern Handler D_1d1c94[];
+extern Handler g_avPlayerStates[];
 
 /* @implements 0x041a74 us _ZN7RacePSP17CSequenceAVPlayerC2Ev
    WHAT IT DOES: builds the sequence on its base. */
@@ -109,50 +119,52 @@ CSequenceAVPlayer::~CSequenceAVPlayer()
 /* @implements 0x041b24 us _ZN7RacePSP17CSequenceAVPlayerD0Ev
    WHAT IT DOES: the deleting destructor. */
 
-/* @implements 0x041b5c us f_041b5c
-   WHAT IT DOES: starts the movie: the fade counter at -9000, the play state, the flag at +24
-   cleared; stops the music, mutes the sound and starts a 3 second sound fade. */
-int CSequenceAVPlayer::f_041b5c()
+/* @implements 0x041b5c us _ZN7RacePSP17CSequenceAVPlayer10StartMovieEv
+   WHAT IT DOES: starts the movie: the fade counter at -9000, the play state, the end request
+   cleared; sets the course music up with no course, selects the movie overlay (mode 2), begins
+   it and starts its fade in over 3000. */
+int CSequenceAVPlayer::StartMovie()
 {
     state = 1;
     fade = -9000;
-    m24 = 0;
-    Rec r;
-    r.rec = 0;
-    f_096368(D_242cb0, r);
-    f_089438(2);
-    D_1d3d40->v2(0, 0);
-    f_0894b0(D_1d3d40, 3000);
+    endRequested = 0;
+    Pair r;
+    r.a = 0;
+    g_bgm.SetupCourseBgm(r);
+    SelectOverlay(2);
+    g_currentOverlay->Begin(0, 0);
+    g_currentOverlay->StartFadeIn(3000);
 }
 
-/* @implements 0x041bd4 us CSequenceAVPlayer8f_038fdc
+/* @implements 0x041bd4 us _ZN7RacePSP17CSequenceAVPlayer4StepEv
    WHAT IT DOES: runs the handler of the current state. */
-int CSequenceAVPlayer::f_038fdc()
+int CSequenceAVPlayer::Step()
 {
-    return (this->*D_1d1c94[state])();
+    return (this->*g_avPlayerStates[state])();
 }
 
-/* @implements 0x041c4c us CSequenceAVPlayer8f_038fe4
-   WHAT IT DOES: ends the sequence by telling the sound system. */
-void CSequenceAVPlayer::f_038fe4()
+/* @implements 0x041c4c us _ZN7RacePSP17CSequenceAVPlayer3EndEv
+   WHAT IT DOES: ends the sequence by ending the overlay in use. */
+void CSequenceAVPlayer::End()
 {
-    D_1d3d40->v3(0);
+    g_currentOverlay->End(0);
 }
 
-/* @implements 0x041c78 us f_041c78
-   WHAT IT DOES: the play state: advances the fade, starts it once the movie has ended, updates
-   the menu music and the sound, and goes idle when the fade is complete. */
-int CSequenceAVPlayer::f_041c78()
+/* @implements 0x041c78 us _ZN7RacePSP17CSequenceAVPlayer9StatePlayEv
+   WHAT IT DOES: the play state: advances the fade counter, starts the overlay's fade out once
+   the end is requested, steps the stream manager, steps and draws the overlay, and goes idle
+   when the fade counter is complete. */
+int CSequenceAVPlayer::StatePlay()
 {
     if (fade)
         fade += 50;
-    if (f_03959c() && fade == 0) {
+    if (IsEndRequested() && fade == 0) {
         fade = 50;
-        f_089500(D_1d3d40, 3000);
+        g_currentOverlay->StartFadeOut(3000);
     }
-    f_096048(g_streamManager);
-    D_1d3d40->v4();
-    D_1d3d40->v5();
+    g_streamManager.UpdateBgm();
+    g_currentOverlay->Step();
+    g_currentOverlay->Draw();
     if (fade >= 9000)
         state = 0;
     return 0;
