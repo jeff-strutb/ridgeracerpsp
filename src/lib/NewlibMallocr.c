@@ -68,7 +68,7 @@ void __malloc_unlock(struct _reent *);
 #define top (bin_at(0)->fd)
 #define initial_top ((mchunkptr)(bin_at(0)))
 #define last_remainder (bin_at(1))
-#define binblocks ((unsigned long)(av_[1]))
+#define binblocks (bin_at(0)->size)  /* a chunk field: stores to it do not alias the fd/bk loads (w46) */
 
 #define smallbin_index(sz) (((unsigned long)(sz)) >> 3)
 #define bin_index(sz) \
@@ -203,7 +203,7 @@ void malloc_extend_top(struct _reent *reent_ptr, INTERNAL_SIZE_T nb)
         max_total_mem = sbrked_mem;
 }
 
-/* @draft 0x126090 us _malloc_r
+/* @implements 0x126090 us _malloc_r
    WHAT IT DOES: C malloc: takes a block of at least bytes bytes from the heap.
    HOW: pads the request to a 16 byte chunk; tries the exact size bin, the last split off
    remainder, the best fitting bin found through the bin bit map, and the top chunk (extending
@@ -336,7 +336,7 @@ void *_malloc_r(struct _reent *reent_ptr, unsigned int bytes)
 
             do {
                 if ((startidx & (BINBLOCKWIDTH - 1)) == 0) {
-                    av_[1] = (mbinptr)(binblocks & ~block);
+                    binblocks &= ~block;
                     break;
                 }
                 --startidx;
