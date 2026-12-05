@@ -535,6 +535,98 @@ void EulerToMat33Dup(Mat33 *o, const void *in)
     m[rk + k] = cj * ci;
 }
 
+/* @implements 0x09f704 us EulerToMat34
+   WHAT IT DOES: Builds the rotation matrix of three Euler angles with an axis order code (the
+   axis triple from the table at EulerAxisOrderTable; odd parity negates all three angles) from their
+   cosines and sines, written transposed (column by column).
+   The matrix is written flat through row bases i*4, j*4, k*4 held in locals, so each index is
+   formed as row + column before the *4 (m[i][i] folds to i*20). */
+void EulerToMat34(Mat34 *o, const void *in)
+{
+    const EulIn *e = (const EulIn *)in;
+    const signed char *t = EulerAxisOrderTable + e->order * 3;
+    int i = t[0];
+    int j = t[1];
+    int k = t[2];
+    float ti, tj, th;
+    if (e->order & 1) {
+        ti = -e->a[i];
+        tj = -e->a[j];
+        th = -e->a[k];
+    } else {
+        ti = e->a[i];
+        tj = e->a[j];
+        th = e->a[k];
+    }
+    float ci = CosPolyHalfTurn(ti);
+    float cj = CosPolyHalfTurn(tj);
+    float ch = CosPolyHalfTurn(th);
+    float si = SinPolyHalfTurn(ti);
+    float sj = SinPolyHalfTurn(tj);
+    float sh = SinPolyHalfTurn(th);
+    float cc = ci * ch;
+    float cs = ci * sh;
+    float sc = si * ch;
+    float ss = si * sh;
+    float *m = &o->m[0][0];
+    int ri = i * 4, rj = j * 4, rk = k * 4;
+    m[ri + i] = cj * ch;
+    m[rj + i] = sj * sc - cs;
+    m[rk + i] = sj * cc + ss;
+    m[ri + j] = cj * sh;
+    m[rj + j] = sj * ss + cc;
+    m[rk + j] = sj * cs - sc;
+    m[ri + k] = -sj;
+    m[rj + k] = cj * si;
+    m[rk + k] = cj * ci;
+}
+
+/* @implements 0x09f92c us EulerToMat34Dup
+   WHAT IT DOES: Builds the rotation matrix of three Euler angles with an axis order code (the
+   axis triple from the table at EulerAxisOrderTable; odd parity negates all three angles) from their
+   cosines and sines, written transposed (column by column).
+   The matrix is written flat through row bases i*4, j*4, k*4 held in locals, so each index is
+   formed as row + column before the *4 (m[i][i] folds to i*20). (Twin of EulerToMat34.) */
+void EulerToMat34Dup(Mat34 *o, const void *in)
+{
+    const EulIn *e = (const EulIn *)in;
+    const signed char *t = EulerAxisOrderTable + e->order * 3;
+    int i = t[0];
+    int j = t[1];
+    int k = t[2];
+    float ti, tj, th;
+    if (e->order & 1) {
+        ti = -e->a[i];
+        tj = -e->a[j];
+        th = -e->a[k];
+    } else {
+        ti = e->a[i];
+        tj = e->a[j];
+        th = e->a[k];
+    }
+    float ci = CosPolyHalfTurn(ti);
+    float cj = CosPolyHalfTurn(tj);
+    float ch = CosPolyHalfTurn(th);
+    float si = SinPolyHalfTurn(ti);
+    float sj = SinPolyHalfTurn(tj);
+    float sh = SinPolyHalfTurn(th);
+    float cc = ci * ch;
+    float cs = ci * sh;
+    float sc = si * ch;
+    float ss = si * sh;
+    float *m = &o->m[0][0];
+    int ri = i * 4, rj = j * 4, rk = k * 4;
+    m[ri + i] = cj * ch;
+    m[rj + i] = sj * sc - cs;
+    m[rk + i] = sj * cc + ss;
+    m[ri + j] = cj * sh;
+    m[rj + j] = sj * ss + cc;
+    m[rk + j] = sj * cs - sc;
+    m[ri + k] = -sj;
+    m[rj + k] = cj * si;
+    m[rk + k] = cj * ci;
+}
+
 float *WrapAngleSplitTurn(float *a);
 float SinPolyHalfTurn(float a);
 float cosf(float);
