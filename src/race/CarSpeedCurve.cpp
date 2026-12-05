@@ -63,21 +63,28 @@ extern "C" float f_0bbc1c(float x, Obj *o) {
     return f0 * span;
 }
 
-/* @draft 0x0bc138 us f_0bc138
+/* @implements 0x0bc138 us f_0bc138
    WHAT IT DOES: the per-frame ramp of the state record: while the mode gate holds, it tracks
    the lateral offset, accumulates a clamped step into word 43, and counts word 42 down to
    zero, raising word 41 every eighth step.
-   Remaining difference: 62/67 words differ, first at +0x4; size 268 vs 264 (first transcription, not yet iterated). */
+   HOW: the curve scale times the span is read before the gate (retail hoists it into the
+   first block); the 10.0 overflow arm clears word 43 with an integer store so the zero
+   register is not live across it and the clamp reuses it; the count is decremented into a
+   separate local (a pseudo local to its block takes v1 and the loaded count v0) and the
+   eighth-step test is written `<= 0` (retail's blez).
+   WAITS: no
+   entry: o state record, x lateral offset; exit: none, writes words 41 to 44 */
 extern "C" void f_0bc138(Obj *o, float x) {
     Curve *c = (Curve *)o->w[0].p;
+    float k = c->w[31].f * o->w[35].f;
     o->w[41].i = 0;
     if (o->w[7].f < 0.001f) {
-        float t = c->w[31].f * o->w[35].f - 2000.0f;
+        float t = k - 2000.0f;
         if (t < o->w[10].f && o->w[2].i != 1) {
             float e = x - o->w[10].f;
             if (e < 0.0f) {
-                o->w[44].f = 0.0f;
                 o->w[43].f = 0.0f;
+                o->w[44].f = 0.0f;
             } else {
                 float r = e - o->w[44].f;
                 float g = 0.0f;
@@ -85,7 +92,7 @@ extern "C" void f_0bc138(Obj *o, float x) {
                 float s = o->w[43].f + g;
                 o->w[43].f = s;
                 if (10.0f < s) {
-                    o->w[43].f = 0.0f;
+                    o->w[43].i = 0;
                     o->w[42].i += 7;
                 }
                 o->w[44].f = e;
@@ -98,9 +105,9 @@ extern "C" void f_0bc138(Obj *o, float x) {
     }
     int v = o->w[42].i;
     if (v > 0) {
-        v = v - 1;
-        o->w[42].i = v;
-        if ((v & 7) == 0) o->w[41].i = 1;
+        int n = v - 1;
+        o->w[42].i = n;
+        if ((n & 7) <= 0) o->w[41].i = 1;
     }
 }
 

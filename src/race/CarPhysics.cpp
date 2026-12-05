@@ -575,9 +575,19 @@ extern "C" void f_0ab43c(CarPhys *p, int i)
 
 extern float g_fullTurn;
 
+struct Sub64 {
+    float x, y, z, w;
+    void Set(float a, float b, float c)
+    {
+        y = a;
+        z = b;
+        w = c;
+    }
+};
+
 /* @draft 0x0a737c us f_0a737c
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
-   Remaining difference: retail holds p+64 in v1 (addiu v1,s0,64) and stores 76, 68, 72 through it (12/4/8(v1)) while 64 itself goes through s0: the 68..76 writes come from an inline helper on the +64 sub-object (handbook row 2), whose x store is not v1-based; which helper is not yet known. */
+   The y, z, w stores of the +64 sub-object go through an inline method (Sub64::Set), which gives retail's v1 = s0 + 64 base and its w, y, z order (size 176 now, was 172). Remaining difference (21 of 44 words): retail issues `li -1; addiu v1,s0,64; sw 84; li 1` and then the float stores, so the -1 and the 1 share v0; here sw 84 has no dependants (an int store through s0 does not conflict with the float stores through either base), so sched1 (priority 3, dependants 0) issues it after the three float stores (dependants 3 each), the two constants are live together (v1 and v0) and the sub-object pointer lands in a0. Retail's sw 84 must outrank them in sched1 (it would need three dependants, i.e. an alias conflict with the later float stores); not found what gives it that. */
 extern "C" void f_0a737c(CarPhys *p, float x, float y, float z, float w)
 {
     f_0a6fb4(p);
@@ -587,8 +597,7 @@ extern "C" void f_0a737c(CarPhys *p, float x, float y, float z, float w)
     p->posZ = z;
     p->m64 = p->heading = 0.0f;
     p->m116 = 1;
-    p->m68 = p->m76 = 1.0f;
-    p->m72 = 0.0f;
+    ((Sub64 *)&p->m64)->Set(1.0f, 0.0f, 1.0f);
     p->m117 = 0;
     p->m120 = p->m128 = p->courseT = w;
     p->m28 = p->m20 = p->m24 = 0.0f;
