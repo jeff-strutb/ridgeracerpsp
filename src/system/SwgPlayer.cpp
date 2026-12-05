@@ -3812,13 +3812,14 @@ extern "C" void *f_069e08(void *self, unsigned *obj) {
     return self;
 }
 
-/* @draft 0x06a534 us f_06a534
-   WHAT IT DOES: allocates a 16-byte object with the rodata vtable at D_1a4270 and the two words of the rodata globals D_1a4d38 and D_1a4d3c after it, hands it to f_05daa4 together with this, and returns this.
-   Remaining difference: 5 words, the sched2 order of the three address loads after f_05db08 (retail: vtable lui, x, y, vtable addiu; ours: y, x, then the vtable pair). Reading x before y was tried: worse (7 words), it swaps x and y between a2 and a3. */
+/* @implements 0x06a534 us f_06a534
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant Math.E (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
 struct SwgFC06a534 {
     SwgFM m;
-    SwgFC06a534() {
-        unsigned *n = (unsigned *)f_05db08(16);
+    SwgFC06a534(unsigned *n) {
         n[0] = (unsigned)&D_1a4270;
         *(double *)(n + 2) = 2.718281828459045;
         n[1] = 0;
@@ -3826,117 +3827,108 @@ struct SwgFC06a534 {
     }
 };
 extern "C" void *f_06a534(void *self) {
-    new (self) SwgFC06a534;
+    unsigned *n = (unsigned *)f_05db08(16);
+    new (self) SwgFC06a534(n);
     return self;
 }
 
-/* @draft 0x06a7b8 us f_06a7b8
-   WHAT IT DOES: allocates a 16-byte object with the rodata vtable at D_1a4270 and the two words of the rodata globals D_1a4d40 and D_1a4d44 after it, hands it to f_05daa4 together with this, and returns this.
-   Remaining difference: 5 words with f_06a534's shape (y, x read into locals first; 11 -> 5). Storing the vtable through void ** alone also put n[1]=0 in the jal slot (11 -> 10). Left: retail does lui vt, lui a2/lw a2 (x), lui a3/lw a3 (y), addiu vt: each global's lui uses its own load's register, so each hi/lw pair stayed adjacent with the vt la first; ours hoists both luis (sched1 -fsched-verbose=4: the load chains outrank the la). Same open cause as f_06a534 ("vtable lui first"). */
+/* @implements 0x06a7b8 us f_06a7b8
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LOG2E (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
 struct SwgFC06a7b8 {
     SwgFM m;
-    SwgFC06a7b8() {
-    unsigned *n = (unsigned *)f_05db08(16);
-    unsigned y = D_1a4d44;
-    unsigned x = D_1a4d40;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = x;
-    n[3] = y;
-    n[1] = 0;
-    f_05daa4(this, n);
-    
+    SwgFC06a7b8(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 1.4426950408889634;
+        n[1] = 0;
+        f_05daa4(this, n);
     }
 };
 extern "C" void *f_06a7b8(void *self) {
-    new (self) SwgFC06a7b8;
+    unsigned *n = (unsigned *)f_05db08(16);
+    new (self) SwgFC06a7b8(n);
     return self;
 }
 
-/* @draft 0x06a8f0 us f_06a8f0
-   WHAT IT DOES: allocates a 16-byte object with the rodata vtable at D_1a4270 and the two words of the rodata globals D_1a4d58 and D_1a4d5c after it, hands it to f_05daa4 together with this, and returns this.
-   Remaining difference: f_06a534's shape (y, x read into locals first) gives 5 words; left: the order of the three address luis after f_05db08 (see f_06a7b8's note). */
+/* @implements 0x06a8f0 us f_06a8f0
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LN10 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
 struct SwgFC06a8f0 {
     SwgFM m;
-    SwgFC06a8f0() {
-    unsigned *n = (unsigned *)f_05db08(16);
-    unsigned y = D_1a4d5c;
-    unsigned x = D_1a4d58;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = x;
-    n[3] = y;
-    n[1] = 0;
-    f_05daa4(this, n);
-    
+    SwgFC06a8f0(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 2.302585092994046;
+        n[1] = 0;
+        f_05daa4(this, n);
     }
 };
 extern "C" void *f_06a8f0(void *self) {
-    new (self) SwgFC06a8f0;
+    unsigned *n = (unsigned *)f_05db08(16);
+    new (self) SwgFC06a8f0(n);
     return self;
 }
 
-/* @draft 0x06aa50 us f_06aa50
-   WHAT IT DOES: allocates a 16-byte object with the rodata vtable at D_1a4270 and the two words of the rodata globals D_1a4d60 and D_1a4d64 after it, hands it to f_05daa4 together with this, and returns this.
-   Remaining difference: f_06a534's shape (y, x read into locals first) gives 5 words; left: the order of the three address luis after f_05db08 (see f_06a7b8's note). */
+/* @implements 0x06aa50 us f_06aa50
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant PI (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
 struct SwgFC06aa50 {
     SwgFM m;
-    SwgFC06aa50() {
-    unsigned *n = (unsigned *)f_05db08(16);
-    unsigned y = D_1a4d64;
-    unsigned x = D_1a4d60;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = x;
-    n[3] = y;
-    n[1] = 0;
-    f_05daa4(this, n);
-    
+    SwgFC06aa50(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 3.141592653589793;
+        n[1] = 0;
+        f_05daa4(this, n);
     }
 };
 extern "C" void *f_06aa50(void *self) {
-    new (self) SwgFC06aa50;
+    unsigned *n = (unsigned *)f_05db08(16);
+    new (self) SwgFC06aa50(n);
     return self;
 }
 
-/* @draft 0x06aecc us f_06aecc
-   WHAT IT DOES: allocates a 16-byte object with the rodata vtable at D_1a4270 and the two words of the rodata globals D_1a4d70 and D_1a4d74 after it, hands it to f_05daa4 together with this, and returns this.
-   Remaining difference: f_06a534's shape (y, x read into locals first) gives 5 words; left: the order of the three address luis after f_05db08 (see f_06a7b8's note). */
+/* @implements 0x06aecc us f_06aecc
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant SQRT1_2 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
 struct SwgFC06aecc {
     SwgFM m;
-    SwgFC06aecc() {
-    unsigned *n = (unsigned *)f_05db08(16);
-    unsigned y = D_1a4d74;
-    unsigned x = D_1a4d70;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = x;
-    n[3] = y;
-    n[1] = 0;
-    f_05daa4(this, n);
-    
+    SwgFC06aecc(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 0.7071067811865476;
+        n[1] = 0;
+        f_05daa4(this, n);
     }
 };
 extern "C" void *f_06aecc(void *self) {
-    new (self) SwgFC06aecc;
+    unsigned *n = (unsigned *)f_05db08(16);
+    new (self) SwgFC06aecc(n);
     return self;
 }
 
-/* @draft 0x06af34 us f_06af34
-   WHAT IT DOES: allocates a 16-byte object with the rodata vtable at D_1a4270 and the two words of the rodata globals D_1a4d78 and D_1a4d7c after it, hands it to f_05daa4 together with this, and returns this.
-   Remaining difference: f_06a534's shape (y, x read into locals first) gives 5 words; left: the order of the three address luis after f_05db08 (see f_06a7b8's note). */
+/* @implements 0x06af34 us f_06af34
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant SQRT2 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
 struct SwgFC06af34 {
     SwgFM m;
-    SwgFC06af34() {
-    unsigned *n = (unsigned *)f_05db08(16);
-    unsigned y = D_1a4d7c;
-    unsigned x = D_1a4d78;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = x;
-    n[3] = y;
-    n[1] = 0;
-    f_05daa4(this, n);
-    
+    SwgFC06af34(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 1.4142135623730951;
+        n[1] = 0;
+        f_05daa4(this, n);
     }
 };
 extern "C" void *f_06af34(void *self) {
-    new (self) SwgFC06af34;
+    unsigned *n = (unsigned *)f_05db08(16);
+    new (self) SwgFC06af34(n);
     return self;
 }
 
@@ -4060,33 +4052,43 @@ extern "C" void *f_0659fc(void *first, void *last, void *arg) {
     return cur;
 }
 
-/* @draft 0x06a820 us f_06a820
-   Remaining difference: the 8-byte _Unwind_Resume landing pad (the cleanup for the 16-byte record) is not modelled, and the compiler picks a different register for the first rodata word (a0 where retail uses a2).
-   WHAT IT DOES: allocates a 16-byte record, stores the vtable at word 0 and two rodata words at words 2 and 3, clears word 1, and hands it to f_05daa4 together with self; returns self. */
+/* @implements 0x06a820 us f_06a820
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LOG10E (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
+struct SwgFC06a820 {
+    SwgFM m;
+    SwgFC06a820(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 0.4342944819032518;
+        n[1] = 0;
+        f_05daa4(this, n);
+    }
+};
 extern "C" void *f_06a820(void *self) {
     unsigned *n = (unsigned *)f_05db08(16);
-    unsigned w2 = D_1a4d48;
-    unsigned w3 = D_1a4d4c;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = w2;
-    n[3] = w3;
-    n[1] = 0;
-    f_05daa4(self, n);
+    new (self) SwgFC06a820(n);
     return self;
 }
 
-/* @draft 0x06a888 us f_06a888
-   Remaining difference: the 8-byte _Unwind_Resume landing pad (the cleanup for the 16-byte record) is not modelled, and the compiler picks a different register for the first rodata word (a0 where retail uses a2).
-   WHAT IT DOES: allocates a 16-byte record, stores the vtable at word 0 and two rodata words at words 2 and 3, clears word 1, and hands it to f_05daa4 together with self; returns self. */
+/* @implements 0x06a888 us f_06a888
+   WHAT IT DOES: allocates a 16-byte object holding the rodata vtable at D_1a4270, a zero word and the double constant LN2 (the Math object's constant) in its last two words, hands it to f_05daa4 together with this, and returns this.
+   HOW: the allocation is made by the caller, outside the constructor's cleanup region (the empty-destructor member), so the call does not end a basic block in sched2 and the memory unit left busy by the prologue stores delays the constant load, which puts the vtable lui first; the constant is a double literal (a literal pool load).
+   WAITS: no
+   entry: a0 = this; exit: v0 = this */
+struct SwgFC06a888 {
+    SwgFM m;
+    SwgFC06a888(unsigned *n) {
+        n[0] = (unsigned)&D_1a4270;
+        *(double *)(n + 2) = 0.6931471805599453;
+        n[1] = 0;
+        f_05daa4(this, n);
+    }
+};
 extern "C" void *f_06a888(void *self) {
     unsigned *n = (unsigned *)f_05db08(16);
-    unsigned w2 = D_1a4d50;
-    unsigned w3 = D_1a4d54;
-    n[0] = (unsigned)&D_1a4270;
-    n[2] = w2;
-    n[3] = w3;
-    n[1] = 0;
-    f_05daa4(self, n);
+    new (self) SwgFC06a888(n);
     return self;
 }
 /* @draft 0x065d94 us f_065d94
