@@ -197,9 +197,24 @@ public:
     virtual void Unload(ChildMovie *);
 };
 
+class Renderer {
+public:
+    virtual void r0();
+    virtual void r4();
+    virtual void r8();
+    virtual void r12();
+    virtual void r16();
+    virtual void r20();
+    virtual void r24();
+    virtual void r28();
+    virtual void r32(const Record *, const Matrix *);
+    virtual void r36(const Record *, const Matrix *);
+};
+
 class Owner {
 public:
-    char m0[228];
+    char m0[224];
+    Renderer *renderer;
     Sound *sound;
     char m232[4];
     Loader *loader;
@@ -367,6 +382,8 @@ public:
     void DrawCommand(const Record *cmd, int *cursor);
     void DrawChildRef(const Record *cmd, int *cursor);
     void DrawSubClip(MovieController *m);
+    void f_1610c0(const Record *r, const Matrix *parent, Matrix *out);
+    void f_16122c(const Record *r, const Matrix *parent, Matrix *out);
 };
 
 typedef const Matrix *(MovieController::*MatrixHandler)(const Record *);
@@ -534,6 +551,36 @@ void MovieController::DrawSubClip(MovieController *m)
             f_15c2a4(owner, &m->world, &world, 0);
         m->Draw();
     }
+}
+
+/* @draft 0x1610c0 us _ZN3swg15MovieController8f_1610c0EPKNS_6RecordEPKNS_6MatrixEPS4_
+   WHAT IT DOES: draw sub-kind: draws a shape the record names, at the clip's depth, under a
+   parent matrix.
+   HOW: the shape's matrix (the movie data's matrix whose index is the record's third word) is
+   multiplied by the parent into the output matrix, the output's word 3 holds the clip's id
+   as a float while the owner's renderer draws, then is put back.
+   WAITS: no
+   entry: this, the record, the parent matrix, the matrix to build; exit: *out built
+   Not exact (compiled 392 bytes, retail 364): the structure matches; the multiply schedules 7 words
+   longer (retail's store order 0,16,4,48,20,52 differs from the source order tried). */
+void MovieController::f_1610c0(const Record *r, const Matrix *parent, Matrix *out)
+{
+    const Matrix *m = data.file->matrices + r->w[2];
+    Mul(*out, *parent, *m);
+    float saved = out->f[3];
+    out->f[3] = (float)id;
+    owner->renderer->r32(r, out);
+    out->f[3] = saved;
+}
+
+/* @draft 0x16122c us _ZN3swg15MovieController8f_16122cEPKNS_6RecordEPKNS_6MatrixEPS4_
+   WHAT IT DOES: draw sub-kind: the same with the renderer's next draw call, and without the
+   depth word. */
+void MovieController::f_16122c(const Record *r, const Matrix *parent, Matrix *out)
+{
+    const Matrix *m = data.file->matrices + r->w[2];
+    Mul(*out, *parent, *m);
+    owner->renderer->r36(r, out);
 }
 
 }
