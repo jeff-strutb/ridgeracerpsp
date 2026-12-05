@@ -112,7 +112,7 @@ int f_0350cc(Flare *f, void *sub, const void *pos, const void *ofs, float mark, 
 void f_035660(Flare *f, void *sub);
 void f_0356b0(CSun *s, void *view, int w, int h, int n);
 void f_0357cc(CSun *s);
-unsigned int *f_035818(CSun *s, void *view, unsigned int *p, float lo, float hi, float y);
+unsigned int *f_035818(float lo, float hi, float y, CSun *s, void *view, unsigned int *p);
 }
 
 struct View {
@@ -164,17 +164,17 @@ void CRaceEffects::f_031c04()
     f_035ff8(&leaves);
 }
 
-/* @draft 0x031c40 us f_031c40
+/* @implements 0x031c40 us f_031c40
    WHAT IT DOES: Draws the sunshine flares within 200 units above or below the camera height.
-   Remaining difference: argument moves after f_0216d8: retail f14, f13, f12, a1, a0 (a2 in the
-   slot), the reverse of expand order; here f14, a1, f12, f13, a0. Verbose sched2: the moves of
-   a1, f12, f13 tie on priority (9) and dependents (5) and go by luid; prototypes of all three
-   callees checked against their retail bodies. Retail's order needs a different RTL order. */
+   Compiler choice (handbook rule 1): f_035818 is declared with its three floats first, so the
+   call's argument moves are emitted f12, f13, f14, a0, a1, a2 and sched2 issues them
+   f14, f13, f12, a1, a0 (a2 in the delay slot), retail's order. The registers are the same
+   whichever order the declaration gives. */
 void CRaceEffects::f_031c40(View *view)
 {
     float lo = view->m704 - 200.0f;
     float hi = view->m704 + 200.0f;
-    f_0216e8(f_035818(&sun, view, f_0216d8(), lo, hi, view->m704));
+    f_0216e8(f_035818(lo, hi, view->m704, &sun, view, f_0216d8()));
 }
 
 /* @implements 0x031cbc us f_031cbc
