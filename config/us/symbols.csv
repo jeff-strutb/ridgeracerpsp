@@ -498,3 +498,5 @@ addr,name,evidence
 0x291ba8,_ZGVNSt8time_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
 0x291ba0,_ZGVNSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
 0x291b68,_ZGVNSt9money_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x1b59b0,__mprec_bigtens,"5 doubles 1e16 1e32 1e64 1e128 1e256: _dtoa_r at 0x12bdc8 multiplies ds by [i] for each set bit of k>>4 and divides d by [4] (0x1b59d0)"
+0x1b59d8,__mprec_tinytens,"5 doubles 1e-16 .. 1e-256 (newlib mprec): follows __mprec_bigtens; used by _strtod_r"
