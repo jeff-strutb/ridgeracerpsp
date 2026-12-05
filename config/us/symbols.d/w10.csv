@@ -15,3 +15,4 @@ addr,name,evidence
 0x12bdc8,_dtoa_r,called by cvt 0x12b138 with (reent, value, mode 2 or 3, ndigits, decpt, &sign, &rve): newlib _dtoa_r; 5016 bytes (libc.a dtoa.o _dtoa_r 5004)
 0x164a28,__eqdf2,gcc soft-float compare called for value == 0 in vfprintf cvt 0x12b138; result zero when equal
 0x164ab0,__nedf2,gcc soft-float compare called for value != 0 in vfprintf cvt 0x12b138; result non-zero when different
+0x1b51f0,_LIB_VERSION,compared with -1 (_IEEE_) and 2 (_POSIX_) by the libm wrappers acos 0x11c448 / asin 0x11c590 (newlib fdlibm_version)

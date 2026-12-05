@@ -10,14 +10,15 @@ void *_memalign_r(struct _reent *r, unsigned int align, unsigned int n);
 void _free_r(struct _reent *r, void *p);
 int _puts_r(struct _reent *r, const char *s);
 
-/* @implements 0x125b50 us __getreent
-   WHAT IT DOES: Returns the current reent structure (the global one: there is a single thread of C library state).
+/* @implements 0x125b50 us __errno
+   WHAT IT DOES: C errno access: returns the address of errno, which is the first field of the
+   global reent.
    HOW: loads _impure_ptr.
    WAITS: no
-   entry: see the signature; exit: see the signature */
-struct _reent *__getreent(void)
+   entry: none; exit: &_impure_ptr->_errno */
+int *__errno(void)
 {
-    return _impure_ptr;
+    return (int *)_impure_ptr;
 }
 
 /* @implements 0x125c4c us memalign
