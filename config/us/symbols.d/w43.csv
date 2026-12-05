@@ -6,3 +6,6 @@ addr,name,evidence
 0x094fb0,_ZN6Stream11CStreamBase9IsStoppedEv,"src/sound/StreamBase.cpp doc: whether the stream is stopped (info.m16 == 0); the AV player waits on it for the music to stop"
 0x095404,_ZN6Stream11CStreamBase12GetRemainingEv,"src/sound/StreamBase.cpp doc: what is left to play (length less the converted play cursor); the AV player fades out when it is at most 4000"
 0x0964c4,_ZN6Stream4CBgm13StartAvPlayerEi,"its own debug string 'Stream CBgm: StartAvPlayer: BGM:%d MenuNo:%d' (src/sound/Bgm.cpp)"
+0x1d3d3c,g_raceMusicMenu,"passed as the menu number to the BGM's StartGame (0x096434) by SingleRaceModeJob, saved to the option m15780 there, and set by RaceSetup (0x015ed8) to 27 or to the course's music row"
+0x101998,ResetBlink,"src/race/Decoration2D.cpp doc: resets a pulse (the blink state of pieces that pulse); called by C2DList::Build (0x0f52a4) on its blink"
+0x1019cc,StepBlink,"src/race/Decoration2D.cpp doc: advances a pulse by the race clock's movement and works out its two brightness levels; called by C2DList::StepPieces (0x0f5ac8)"

@@ -6,15 +6,15 @@
    accessors. */
 
 extern "C" {
-void f_101998(void *b);
-void f_1019cc(void *b);
+void ResetBlink(void *b);
+void StepBlink(void *b);
 }
 
 /* The game's settings that pause the race. */
 struct GameFlags {
-    char m0[11];
-    unsigned char m11;
-    unsigned char m12;
+    char pad0[11];
+    unsigned char pauseMenuOpen;   /* set while the race's pause menu is open */
+    unsigned char paused;
 };
 extern GameFlags *g_mainLoopJob;
 
@@ -24,7 +24,7 @@ struct RaceInfo {
     int m20;   /* the race's kind */
 };
 extern RaceInfo *g_raceInfo;
-extern int D_1d3d3c;
+extern int g_raceMusicMenu;
 
 namespace Fj {
 
@@ -65,121 +65,121 @@ class C2DCourseMapNormal : public C2DDecorationBase {
 public:
     virtual ~C2DCourseMapNormal();
     virtual int Free();
-    char m24[52];
+    char own[52];
 };
 class C2DCourseMapWbattle : public C2DDecorationBase {
 public:
     virtual ~C2DCourseMapWbattle();
     virtual int Free();
-    char m24[48];
+    char own[48];
 };
 class C2DTimeLimit : public C2DDecorationBase {
 public:
     virtual ~C2DTimeLimit();
     virtual int Free();
-    char m24[8];
+    char own[8];
 };
 class C2DLapTime : public C2DDecorationBase {
 public:
     virtual ~C2DLapTime();
     virtual int Free();
-    char m24[4];
+    char own[4];
 };
 class C2DNitro : public C2DDecorationBase {
 public:
     virtual ~C2DNitro();
     virtual int Free();
-    char m24[48];
+    char own[48];
 };
 class C2DTotalTime : public C2DDecorationBase {
 public:
     virtual ~C2DTotalTime();
     virtual int Free();
-    char m24[4];
+    char own[4];
 };
 class C2DRecordTime : public C2DDecorationBase {
 public:
     virtual ~C2DRecordTime();
     virtual int Free();
-    char m24[4];
+    char own[4];
 };
 class C2DPosition : public C2DDecorationBase {
 public:
     virtual ~C2DPosition();
     virtual int Free();
-    char m24[24];
+    char own[24];
 };
 class C2DPositionTour : public C2DDecorationBase {
 public:
     virtual ~C2DPositionTour();
     virtual int Free();
-    char m24[24];
+    char own[24];
 };
 class C2DLap : public C2DDecorationBase {
 public:
     virtual ~C2DLap();
     virtual int Free();
-    char m24[24];
+    char own[24];
 };
 class C2DFlag : public C2DDecorationBase {
 public:
     virtual ~C2DFlag();
     virtual int Free();
-    char m24[8];
+    char own[8];
 };
 class C2DRaceInfo : public C2DDecorationBase {
 public:
     virtual ~C2DRaceInfo();
     virtual int Free();
-    char m24[8];
+    char own[8];
 };
 class C2DRaceInfoStart : public C2DDecorationBase {
 public:
     virtual ~C2DRaceInfoStart();
     virtual int Free();
-    char m24[16];
+    char own[16];
 };
 class C2DRaceInfoFinish : public C2DDecorationBase {
 public:
     virtual ~C2DRaceInfoFinish();
     virtual int Free();
-    char m24[4];
+    char own[4];
 };
 class C2DInfoWin : public C2DDecorationBase {
 public:
     virtual ~C2DInfoWin();
     virtual int Free();
-    char m24[200];
+    char own[200];
 };
 class C2DAnalogMeter : public C2DDecorationBase {
 public:
     virtual ~C2DAnalogMeter();
     virtual int Free();
-    char m24[48];
+    char own[48];
 };
 class C2DDigitalMeter : public C2DDecorationBase {
 public:
     virtual ~C2DDigitalMeter();
     virtual int Free();
-    char m24[48];
+    char own[48];
 };
 class C2DPacmanMeter : public C2DDecorationBase {
 public:
     virtual ~C2DPacmanMeter();
     virtual int Free();
-    char m24[48];
+    char own[48];
 };
 class C2DRallyXMeter : public C2DDecorationBase {
 public:
     virtual ~C2DRallyXMeter();
     virtual int Free();
-    char m24[28];
+    char own[28];
 };
 class C2DBeforeRace : public C2DDecorationBase {
 public:
     virtual ~C2DBeforeRace();
     virtual int Free();
-    char m24[144];
+    char own[144];
 };
 class C2DReplay : public C2DDecorationBase {
 public:
@@ -195,57 +195,57 @@ class C2DAllTime : public C2DDecorationBase {
 public:
     virtual ~C2DAllTime();
     virtual int Free();
-    char m24[248];
+    char own[248];
 };
 
 /* The overlay the list belongs to. */
 struct COwner {
-    char m0[8];
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;   /* the race kind */
-    int m32;
-    int m36;
-    int m40;
-    char m44[1540];
-    void *m1584;  /* the sprite group */
+    char pad0[8];
+    int raceKind;
+    int qualifyPosition;
+    int tourNum;
+    int tourSubNum;
+    int startLevel;
+    int panelType;   /* the car's panel type: 20 and 21 are the Pac-Man and Rally-X meters */
+    int courseIndex;
+    int courseMirrored;
+    int recordsShown;
+    char pad44[1540];
+    void *spriteGroup;
 };
 
 class C2DList {
 public:
-    int f_0f52a4(int kind, COwner *owner);
-    int f_0f5380(COwner *owner);
-    int f_0f5520(COwner *owner);
-    int f_0f56c0(COwner *owner);
-    int f_0f5854(COwner *owner);
-    int f_0f59f4(COwner *owner);
-    int f_0f5a14(COwner *owner);
-    int f_0f5a34();
-    int f_0f5ac8();
-    void f_0f5b70();
-    void f_0f5be8();
-    void f_0f5c08();
-    int f_0f5ce4(int id);
-    int f_0f62e4(C2DDecorationBase *p);
-    void f_0f6314(int id, unsigned char on);
-    int f_0f63a8();
-    int f_0f63c0();
-    int f_0f63d8();
-    int f_0f63f0();
-    int f_0f6408();
-    int f_0f6420();
-    int f_0f6438();
-    int f_0f6450();
+    int Build(int kind, COwner *owner);
+    int CreateNormalPieces(COwner *owner);
+    int CreateLapPieces(COwner *owner);
+    int CreateWirelessBattlePieces(COwner *owner);
+    int CreateTourPieces(COwner *owner);
+    int CreateReplayPieces(COwner *owner);
+    int CreateAvPlayerPieces(COwner *owner);
+    int FreePieces();
+    int StepPieces();
+    void DrawPieces();
+    void Clear();
+    void BindPieces();
+    int CreatePiece(int id);
+    int AddPiece(C2DDecorationBase *p);
+    void ShowPieceKind(int id, unsigned char on);
+    int GetStartLevel();
+    int GetPanelType();
+    int GetCourseIndex();
+    int GetTourNum();
+    int GetTourSubNum();
+    int GetQualifyPosition();
+    int GetRaceKind();
+    int IsCourseMirrored();
     int f_0f6468();
     int f_0f6494();
-    void f_0f64c0(int v);
-    int f_0f64d8();
-    void f_0f64f4(int v);
-    int f_0f6508();
-    void f_0f6520();
+    void SetRaceMusicMenu(int v);
+    int GetRaceMusicMenu();
+    void SetRecordsShown(int v);
+    int GetRecordsShown();
+    void ClearRecordsShown();
 
     C2DDecorationBase *piece[32];
     int count;
@@ -253,181 +253,181 @@ public:
     char blink[20];
 };
 
-/* @implements 0x0f52a4 us _ZN2Fj7C2DList8f_0f52a4EiPNS_6COwnerE
+/* @implements 0x0f52a4 us _ZN2Fj7C2DList5BuildEiPNS_6COwnerE
    WHAT IT DOES: Sets the list up for an overlay: clears it, creates the pieces of the given
    kind of overlay (0 to 3 the race overlays, 4 and 5 the movie overlays), binds them to the
    overlay and resets the list's blink. Returns 1. */
-int C2DList::f_0f52a4(int kind, COwner *o)
+int C2DList::Build(int kind, COwner *o)
 {
     owner = o;
-    f_0f5be8();
+    Clear();
     switch (kind) {
     case 4:
-        f_0f5a14(owner);
+        CreateAvPlayerPieces(owner);
         break;
     case 0:
-        f_0f5380(owner);
+        CreateNormalPieces(owner);
         break;
     case 1:
-        f_0f5520(owner);
+        CreateLapPieces(owner);
         break;
     case 2:
-        f_0f56c0(owner);
+        CreateWirelessBattlePieces(owner);
         break;
     case 3:
-        f_0f5854(owner);
+        CreateTourPieces(owner);
         break;
     case 5:
-        f_0f59f4(owner);
+        CreateReplayPieces(owner);
         break;
     }
-    f_0f5c08();
-    f_101998(blink);
+    BindPieces();
+    ResetBlink(blink);
     return 1;
 }
 
-/* @implements 0x0f5380 us _ZN2Fj7C2DList8f_0f5380EPNS_6COwnerE
+/* @implements 0x0f5380 us _ZN2Fj7C2DList18CreateNormalPiecesEPNS_6COwnerE
    WHAT IT DOES: Creates the pieces of the first race overlay: the common pieces, piece 8 and
-   piece 20, then the course map for the race kind (18 for kind 20, 19 for kind 21, 17 for
-   kinds 2, 4, 6, 11, 13, 15, 18 and 19, otherwise 16). Returns 1. */
-int C2DList::f_0f5380(COwner *o)
+   piece 20, then the course map for the panel type (18 for type 20, 19 for type 21, 17 for
+   types 2, 4, 6, 11, 13, 15, 18 and 19, otherwise 16). Returns 1. */
+int C2DList::CreateNormalPieces(COwner *o)
 {
-    f_0f5ce4(3);
-    f_0f5ce4(4);
-    f_0f5ce4(5);
-    f_0f5ce4(6);
-    f_0f5ce4(7);
-    f_0f5ce4(11);
-    f_0f5ce4(12);
-    f_0f5ce4(13);
-    f_0f5ce4(15);
-    f_0f5ce4(23);
-    f_0f5ce4(1);
-    f_0f5ce4(8);
-    f_0f5ce4(20);
-    if (f_0f63c0() == 20)
-        f_0f5ce4(18);
-    else if (f_0f63c0() == 21)
-        f_0f5ce4(19);
-    else if (f_0f63c0() == 2 || f_0f63c0() == 4 || f_0f63c0() == 6 || f_0f63c0() == 11 ||
-             f_0f63c0() == 13 || f_0f63c0() == 15 || f_0f63c0() == 18 || f_0f63c0() == 19)
-        f_0f5ce4(17);
+    CreatePiece(3);
+    CreatePiece(4);
+    CreatePiece(5);
+    CreatePiece(6);
+    CreatePiece(7);
+    CreatePiece(11);
+    CreatePiece(12);
+    CreatePiece(13);
+    CreatePiece(15);
+    CreatePiece(23);
+    CreatePiece(1);
+    CreatePiece(8);
+    CreatePiece(20);
+    if (GetPanelType() == 20)
+        CreatePiece(18);
+    else if (GetPanelType() == 21)
+        CreatePiece(19);
+    else if (GetPanelType() == 2 || GetPanelType() == 4 || GetPanelType() == 6 || GetPanelType() == 11 ||
+             GetPanelType() == 13 || GetPanelType() == 15 || GetPanelType() == 18 || GetPanelType() == 19)
+        CreatePiece(17);
     else
-        f_0f5ce4(16);
+        CreatePiece(16);
     return 1;
 }
 
-/* @implements 0x0f5520 us _ZN2Fj7C2DList8f_0f5520EPNS_6COwnerE
+/* @implements 0x0f5520 us _ZN2Fj7C2DList15CreateLapPiecesEPNS_6COwnerE
    WHAT IT DOES: Creates the pieces of the second race overlay: as the first, with piece 10 in
    place of piece 8. Returns 1. */
-int C2DList::f_0f5520(COwner *o)
+int C2DList::CreateLapPieces(COwner *o)
 {
-    f_0f5ce4(3);
-    f_0f5ce4(4);
-    f_0f5ce4(5);
-    f_0f5ce4(6);
-    f_0f5ce4(7);
-    f_0f5ce4(11);
-    f_0f5ce4(12);
-    f_0f5ce4(13);
-    f_0f5ce4(15);
-    f_0f5ce4(23);
-    f_0f5ce4(1);
-    f_0f5ce4(10);
-    f_0f5ce4(20);
-    if (f_0f63c0() == 20)
-        f_0f5ce4(18);
-    else if (f_0f63c0() == 21)
-        f_0f5ce4(19);
-    else if (f_0f63c0() == 2 || f_0f63c0() == 4 || f_0f63c0() == 6 || f_0f63c0() == 11 ||
-             f_0f63c0() == 13 || f_0f63c0() == 15 || f_0f63c0() == 18 || f_0f63c0() == 19)
-        f_0f5ce4(17);
+    CreatePiece(3);
+    CreatePiece(4);
+    CreatePiece(5);
+    CreatePiece(6);
+    CreatePiece(7);
+    CreatePiece(11);
+    CreatePiece(12);
+    CreatePiece(13);
+    CreatePiece(15);
+    CreatePiece(23);
+    CreatePiece(1);
+    CreatePiece(10);
+    CreatePiece(20);
+    if (GetPanelType() == 20)
+        CreatePiece(18);
+    else if (GetPanelType() == 21)
+        CreatePiece(19);
+    else if (GetPanelType() == 2 || GetPanelType() == 4 || GetPanelType() == 6 || GetPanelType() == 11 ||
+             GetPanelType() == 13 || GetPanelType() == 15 || GetPanelType() == 18 || GetPanelType() == 19)
+        CreatePiece(17);
     else
-        f_0f5ce4(16);
+        CreatePiece(16);
     return 1;
 }
 
-/* @implements 0x0f56c0 us _ZN2Fj7C2DList8f_0f56c0EPNS_6COwnerE
+/* @implements 0x0f56c0 us _ZN2Fj7C2DList26CreateWirelessBattlePiecesEPNS_6COwnerE
    WHAT IT DOES: Creates the pieces of the third race overlay: the common pieces, pieces 2 and 8
-   (no piece 1 or 20), then the course map for the race kind. Returns 1. */
-int C2DList::f_0f56c0(COwner *o)
+   (no piece 1 or 20), then the course map for the panel type. Returns 1. */
+int C2DList::CreateWirelessBattlePieces(COwner *o)
 {
-    f_0f5ce4(3);
-    f_0f5ce4(4);
-    f_0f5ce4(5);
-    f_0f5ce4(6);
-    f_0f5ce4(7);
-    f_0f5ce4(11);
-    f_0f5ce4(12);
-    f_0f5ce4(13);
-    f_0f5ce4(15);
-    f_0f5ce4(23);
-    f_0f5ce4(2);
-    f_0f5ce4(8);
-    if (f_0f63c0() == 20)
-        f_0f5ce4(18);
-    else if (f_0f63c0() == 21)
-        f_0f5ce4(19);
-    else if (f_0f63c0() == 2 || f_0f63c0() == 4 || f_0f63c0() == 6 || f_0f63c0() == 11 ||
-             f_0f63c0() == 13 || f_0f63c0() == 15 || f_0f63c0() == 18 || f_0f63c0() == 19)
-        f_0f5ce4(17);
+    CreatePiece(3);
+    CreatePiece(4);
+    CreatePiece(5);
+    CreatePiece(6);
+    CreatePiece(7);
+    CreatePiece(11);
+    CreatePiece(12);
+    CreatePiece(13);
+    CreatePiece(15);
+    CreatePiece(23);
+    CreatePiece(2);
+    CreatePiece(8);
+    if (GetPanelType() == 20)
+        CreatePiece(18);
+    else if (GetPanelType() == 21)
+        CreatePiece(19);
+    else if (GetPanelType() == 2 || GetPanelType() == 4 || GetPanelType() == 6 || GetPanelType() == 11 ||
+             GetPanelType() == 13 || GetPanelType() == 15 || GetPanelType() == 18 || GetPanelType() == 19)
+        CreatePiece(17);
     else
-        f_0f5ce4(16);
+        CreatePiece(16);
     return 1;
 }
 
-/* @implements 0x0f5854 us _ZN2Fj7C2DList8f_0f5854EPNS_6COwnerE
+/* @implements 0x0f5854 us _ZN2Fj7C2DList16CreateTourPiecesEPNS_6COwnerE
    WHAT IT DOES: Creates the pieces of the fourth race overlay: as the first, with piece 9 in
    place of piece 8. Returns 1. */
-int C2DList::f_0f5854(COwner *o)
+int C2DList::CreateTourPieces(COwner *o)
 {
-    f_0f5ce4(3);
-    f_0f5ce4(4);
-    f_0f5ce4(5);
-    f_0f5ce4(6);
-    f_0f5ce4(7);
-    f_0f5ce4(11);
-    f_0f5ce4(12);
-    f_0f5ce4(13);
-    f_0f5ce4(15);
-    f_0f5ce4(23);
-    f_0f5ce4(1);
-    f_0f5ce4(9);
-    f_0f5ce4(20);
-    if (f_0f63c0() == 20)
-        f_0f5ce4(18);
-    else if (f_0f63c0() == 21)
-        f_0f5ce4(19);
-    else if (f_0f63c0() == 2 || f_0f63c0() == 4 || f_0f63c0() == 6 || f_0f63c0() == 11 ||
-             f_0f63c0() == 13 || f_0f63c0() == 15 || f_0f63c0() == 18 || f_0f63c0() == 19)
-        f_0f5ce4(17);
+    CreatePiece(3);
+    CreatePiece(4);
+    CreatePiece(5);
+    CreatePiece(6);
+    CreatePiece(7);
+    CreatePiece(11);
+    CreatePiece(12);
+    CreatePiece(13);
+    CreatePiece(15);
+    CreatePiece(23);
+    CreatePiece(1);
+    CreatePiece(9);
+    CreatePiece(20);
+    if (GetPanelType() == 20)
+        CreatePiece(18);
+    else if (GetPanelType() == 21)
+        CreatePiece(19);
+    else if (GetPanelType() == 2 || GetPanelType() == 4 || GetPanelType() == 6 || GetPanelType() == 11 ||
+             GetPanelType() == 13 || GetPanelType() == 15 || GetPanelType() == 18 || GetPanelType() == 19)
+        CreatePiece(17);
     else
-        f_0f5ce4(16);
+        CreatePiece(16);
     return 1;
 }
 
-/* @implements 0x0f59f4 us _ZN2Fj7C2DList8f_0f59f4EPNS_6COwnerE
+/* @implements 0x0f59f4 us _ZN2Fj7C2DList18CreateReplayPiecesEPNS_6COwnerE
    WHAT IT DOES: Creates the piece of the second movie overlay (piece 21). Returns 1. */
-int C2DList::f_0f59f4(COwner *o)
+int C2DList::CreateReplayPieces(COwner *o)
 {
-    f_0f5ce4(21);
+    CreatePiece(21);
     return 1;
 }
 
-/* @implements 0x0f5a14 us _ZN2Fj7C2DList8f_0f5a14EPNS_6COwnerE
+/* @implements 0x0f5a14 us _ZN2Fj7C2DList20CreateAvPlayerPiecesEPNS_6COwnerE
    WHAT IT DOES: Creates the piece of the first movie overlay (piece 22). Returns 1. */
-int C2DList::f_0f5a14(COwner *o)
+int C2DList::CreateAvPlayerPieces(COwner *o)
 {
-    f_0f5ce4(22);
+    CreatePiece(22);
     return 1;
 }
 
-/* @implements 0x0f5a34 us _ZN2Fj7C2DList8f_0f5a34Ev
+/* @implements 0x0f5a34 us _ZN2Fj7C2DList10FreePiecesEv
    WHAT IT DOES: Frees every piece (its own release, then deletes it) and empties the list.
    Returns 1.
    Matched by the slot-24 method returning int (Race2DPieces.cpp's Draw returns int): the
    call then sets v0, so the piece and its vtable go to v1 and the call address to v0. */
-int C2DList::f_0f5a34()
+int C2DList::FreePieces()
 {
     for (int i = 0; i < 32; i++) {
         if (piece[i]) {
@@ -440,55 +440,55 @@ int C2DList::f_0f5a34()
     return 1;
 }
 
-/* @implements 0x0f5ac8 us _ZN2Fj7C2DList8f_0f5ac8Ev
+/* @implements 0x0f5ac8 us _ZN2Fj7C2DList10StepPiecesEv
    WHAT IT DOES: Steps the list once a frame unless the game is paused: advances the blink
    and steps every piece. Returns 0.
    Matched by C2DDecorationBase9StepPiece returning int (as in Race2DPieces.cpp): the call's v0 result moves
    the count to a1 and each piece to v1. */
-int C2DList::f_0f5ac8()
+int C2DList::StepPieces()
 {
     GameFlags *g = g_mainLoopJob;
-    if (g->m11 || g->m12)
+    if (g->pauseMenuOpen || g->paused)
         return 0;
-    f_1019cc(blink);
+    StepBlink(blink);
     for (int i = 0; i < count; i++)
         if (piece[i])
             piece[i]->C2DDecorationBase9StepPiece();
     return 0;
 }
 
-/* @implements 0x0f5b70 us _ZN2Fj7C2DList8f_0f5b70Ev
+/* @implements 0x0f5b70 us _ZN2Fj7C2DList10DrawPiecesEv
    WHAT IT DOES: Draws every piece. */
-void C2DList::f_0f5b70()
+void C2DList::DrawPieces()
 {
     for (int i = 0; i < count; i++)
         if (piece[i])
             piece[i]->C2DDecorationBase11DrawOverlay();
 }
 
-/* @implements 0x0f5be8 us _ZN2Fj7C2DList8f_0f5be8Ev
+/* @implements 0x0f5be8 us _ZN2Fj7C2DList5ClearEv
    WHAT IT DOES: Empties the list. */
-void C2DList::f_0f5be8()
+void C2DList::Clear()
 {
     for (int i = 0; i < 32; i++)
         piece[i] = 0;
     count = 0;
 }
 
-/* @implements 0x0f5c08 us _ZN2Fj7C2DList8f_0f5c08Ev
+/* @implements 0x0f5c08 us _ZN2Fj7C2DList10BindPiecesEv
    WHAT IT DOES: Binds every piece to the overlay's sprite group and the list and, during a
    race, starts every piece's animation at time zero.
    C2DDecorationBase9BindPiece returning int (as in Race2DPieces.cpp) put the piece in v1: 12 -> 8 words.
    Remaining difference: the first loop's call block. Retail loads owner, the vtable, then
-   owner->m1584 into a1 and the method into v0 (jalr v0, nop slot); here the vtable first,
-   the method into a3 and m1584 in the jalr slot, one word longer. Fixed 2026-11-16: m1584
+   owner->spriteGroup into a1 and the method into v0 (jalr v0, nop slot); here the vtable first,
+   the method into a3 and spriteGroup in the jalr slot, one word longer. Fixed 2026-11-16: spriteGroup
    read into a local before the call, so it is loaded before the method and owner and method
    share v0 (the reuse is what keeps retail's jalr slot a nop): byte-exact. */
-void C2DList::f_0f5c08()
+void C2DList::BindPieces()
 {
     for (int i = 0; i < count; i++)
         if (piece[i]) {
-            void *g = owner->m1584;
+            void *g = owner->spriteGroup;
 
             piece[i]->C2DDecorationBase9BindPiece(g, this);
         }
@@ -499,89 +499,89 @@ void C2DList::f_0f5c08()
     }
 }
 
-/* @implements 0x0f5ce4 us _ZN2Fj7C2DList8f_0f5ce4Ei
+/* @implements 0x0f5ce4 us _ZN2Fj7C2DList11CreatePieceEi
    WHAT IT DOES: Creates piece id (1 to 23: the course maps, the timers, the nitro gauge, the
    position and lap counters, the flag, the race information panels, the meters, the before
    race panel, the replay and movie marks and the all time panel) and adds it to the list.
    Returns its place, or -1 for an unknown id or a full list. */
-int C2DList::f_0f5ce4(int id)
+int C2DList::CreatePiece(int id)
 {
     int r = -1;
     switch (id) {
     case 1:
-        r = f_0f62e4(new C2DCourseMapNormal);
+        r = AddPiece(new C2DCourseMapNormal);
         break;
     case 2:
-        r = f_0f62e4(new C2DCourseMapWbattle);
+        r = AddPiece(new C2DCourseMapWbattle);
         break;
     case 3:
-        r = f_0f62e4(new C2DTimeLimit);
+        r = AddPiece(new C2DTimeLimit);
         break;
     case 4:
-        r = f_0f62e4(new C2DLapTime);
+        r = AddPiece(new C2DLapTime);
         break;
     case 5:
-        r = f_0f62e4(new C2DNitro);
+        r = AddPiece(new C2DNitro);
         break;
     case 6:
-        r = f_0f62e4(new C2DTotalTime);
+        r = AddPiece(new C2DTotalTime);
         break;
     case 7:
-        r = f_0f62e4(new C2DRecordTime);
+        r = AddPiece(new C2DRecordTime);
         break;
     case 8:
-        r = f_0f62e4(new C2DPosition);
+        r = AddPiece(new C2DPosition);
         break;
     case 9:
-        r = f_0f62e4(new C2DPositionTour);
+        r = AddPiece(new C2DPositionTour);
         break;
     case 10:
-        r = f_0f62e4(new C2DLap);
+        r = AddPiece(new C2DLap);
         break;
     case 11:
-        r = f_0f62e4(new C2DFlag);
+        r = AddPiece(new C2DFlag);
         break;
     case 12:
-        r = f_0f62e4(new C2DRaceInfo);
+        r = AddPiece(new C2DRaceInfo);
         break;
     case 13:
-        r = f_0f62e4(new C2DRaceInfoStart);
+        r = AddPiece(new C2DRaceInfoStart);
         break;
     case 14:
-        r = f_0f62e4(new C2DRaceInfoFinish);
+        r = AddPiece(new C2DRaceInfoFinish);
         break;
     case 15:
-        r = f_0f62e4(new C2DInfoWin);
+        r = AddPiece(new C2DInfoWin);
         break;
     case 16:
-        r = f_0f62e4(new C2DAnalogMeter);
+        r = AddPiece(new C2DAnalogMeter);
         break;
     case 17:
-        r = f_0f62e4(new C2DDigitalMeter);
+        r = AddPiece(new C2DDigitalMeter);
         break;
     case 18:
-        r = f_0f62e4(new C2DPacmanMeter);
+        r = AddPiece(new C2DPacmanMeter);
         break;
     case 19:
-        r = f_0f62e4(new C2DRallyXMeter);
+        r = AddPiece(new C2DRallyXMeter);
         break;
     case 20:
-        r = f_0f62e4(new C2DBeforeRace);
+        r = AddPiece(new C2DBeforeRace);
         break;
     case 21:
-        r = f_0f62e4(new C2DReplay);
+        r = AddPiece(new C2DReplay);
         break;
     case 22:
-        r = f_0f62e4(new C2DAvPlayer);
+        r = AddPiece(new C2DAvPlayer);
         break;
     case 23:
-        r = f_0f62e4(new C2DAllTime);
+        r = AddPiece(new C2DAllTime);
         break;
     }
     return r;
 }
 
-/* @draft 0x0f62e4 us _ZN2Fj7C2DList8f_0f62e4EPNS_17C2DDecorationBaseE
+/* @draft 0x0f62e4 us _ZN2Fj7C2DList8AddPieceEPNS_17C2DDecorationBaseE
    WHAT IT DOES: Adds a piece to the list (up to 31). Returns its place, or -1 when the list
    is full.
    Remaining difference: allocation; retail sets the -1 result first into t0 and builds the
@@ -592,7 +592,7 @@ int C2DList::f_0f5ce4(int id)
    a2 slot / a3 count / t0 r means its count+1 was a global pseudo ranked above r, and r
    came last; the source shape that makes count+1 cross a block (or r rank lowest) is not
    yet found. No change made. */
-int C2DList::f_0f62e4(C2DDecorationBase *p)
+int C2DList::AddPiece(C2DDecorationBase *p)
 {
     int r = -1;
     int n = count;
@@ -604,84 +604,84 @@ int C2DList::f_0f62e4(C2DDecorationBase *p)
     return r;
 }
 
-/* @implements 0x0f6314 us _ZN2Fj7C2DList8f_0f6314Eih
+/* @implements 0x0f6314 us _ZN2Fj7C2DList13ShowPieceKindEih
    WHAT IT DOES: Passes an on/off message to every piece whose id is id. */
-void C2DList::f_0f6314(int id, unsigned char on)
+void C2DList::ShowPieceKind(int id, unsigned char on)
 {
     for (int i = 0; i < count; i++)
         if (piece[i]->C2DDecorationBase9PieceKind() == id)
             piece[i]->ShowAllSprites(on);
 }
 
-/* @implements 0x0f63a8 us _ZN2Fj7C2DList8f_0f63a8Ev
-   WHAT IT DOES: The overlay's word at +24 (0 without an overlay). */
-int C2DList::f_0f63a8()
+/* @implements 0x0f63a8 us _ZN2Fj7C2DList13GetStartLevelEv
+   WHAT IT DOES: The overlay's start level, which the pieces wait to reach 16 before their slide-in (0 without an overlay). */
+int C2DList::GetStartLevel()
 {
     if (owner)
-        return owner->m24;
+        return owner->startLevel;
     return 0;
 }
 
-/* @implements 0x0f63c0 us _ZN2Fj7C2DList8f_0f63c0Ev
-   WHAT IT DOES: The overlay's race kind (0 without an overlay). */
-int C2DList::f_0f63c0()
+/* @implements 0x0f63c0 us _ZN2Fj7C2DList12GetPanelTypeEv
+   WHAT IT DOES: The overlay's panel type (the car's meter style; 0 without an overlay). */
+int C2DList::GetPanelType()
 {
     if (owner)
-        return owner->m28;
+        return owner->panelType;
     return 0;
 }
 
-/* @implements 0x0f63d8 us _ZN2Fj7C2DList8f_0f63d8Ev
-   WHAT IT DOES: The overlay's word at +32 (0 without an overlay). */
-int C2DList::f_0f63d8()
+/* @implements 0x0f63d8 us _ZN2Fj7C2DList14GetCourseIndexEv
+   WHAT IT DOES: The overlay's course index in the course list (0 without an overlay). */
+int C2DList::GetCourseIndex()
 {
     if (owner)
-        return owner->m32;
+        return owner->courseIndex;
     return 0;
 }
 
-/* @implements 0x0f63f0 us _ZN2Fj7C2DList8f_0f63f0Ev
-   WHAT IT DOES: The overlay's word at +16 (0 without an overlay). */
-int C2DList::f_0f63f0()
+/* @implements 0x0f63f0 us _ZN2Fj7C2DList10GetTourNumEv
+   WHAT IT DOES: The overlay's tour number (0 without an overlay). */
+int C2DList::GetTourNum()
 {
     if (owner)
-        return owner->m16;
+        return owner->tourNum;
     return 0;
 }
 
-/* @implements 0x0f6408 us _ZN2Fj7C2DList8f_0f6408Ev
-   WHAT IT DOES: The overlay's word at +20 (0 without an overlay). */
-int C2DList::f_0f6408()
+/* @implements 0x0f6408 us _ZN2Fj7C2DList13GetTourSubNumEv
+   WHAT IT DOES: The overlay's tour sub number (0 without an overlay). */
+int C2DList::GetTourSubNum()
 {
     if (owner)
-        return owner->m20;
+        return owner->tourSubNum;
     return 0;
 }
 
-/* @implements 0x0f6420 us _ZN2Fj7C2DList8f_0f6420Ev
-   WHAT IT DOES: The overlay's word at +12 (0 without an overlay). */
-int C2DList::f_0f6420()
+/* @implements 0x0f6420 us _ZN2Fj7C2DList18GetQualifyPositionEv
+   WHAT IT DOES: The position the player must beat in a tour race (0 without an overlay). */
+int C2DList::GetQualifyPosition()
 {
     if (owner)
-        return owner->m12;
+        return owner->qualifyPosition;
     return 0;
 }
 
-/* @implements 0x0f6438 us _ZN2Fj7C2DList8f_0f6438Ev
-   WHAT IT DOES: The overlay's word at +8 (0 without an overlay). */
-int C2DList::f_0f6438()
+/* @implements 0x0f6438 us _ZN2Fj7C2DList11GetRaceKindEv
+   WHAT IT DOES: The overlay's race kind, 1 to 5 (0 without an overlay). */
+int C2DList::GetRaceKind()
 {
     if (owner)
-        return owner->m8;
+        return owner->raceKind;
     return 0;
 }
 
-/* @implements 0x0f6450 us _ZN2Fj7C2DList8f_0f6450Ev
-   WHAT IT DOES: The overlay's word at +36 (0 without an overlay). */
-int C2DList::f_0f6450()
+/* @implements 0x0f6450 us _ZN2Fj7C2DList16IsCourseMirroredEv
+   WHAT IT DOES: Whether the course runs mirrored (0 without an overlay). */
+int C2DList::IsCourseMirrored()
 {
     if (owner)
-        return owner->m36;
+        return owner->courseMirrored;
     return 0;
 }
 
@@ -712,46 +712,46 @@ int C2DList::f_0f6494()
     return r;
 }
 
-/* @implements 0x0f64c0 us _ZN2Fj7C2DList8f_0f64c0Ei
-   WHAT IT DOES: With an overlay, sets the shared overlay setting D_1d3d3c. */
-void C2DList::f_0f64c0(int v)
+/* @implements 0x0f64c0 us _ZN2Fj7C2DList16SetRaceMusicMenuEi
+   WHAT IT DOES: With an overlay, sets the race music menu number g_raceMusicMenu. */
+void C2DList::SetRaceMusicMenu(int v)
 {
     if (owner)
-        D_1d3d3c = v;
+        g_raceMusicMenu = v;
 }
 
-/* @implements 0x0f64d8 us _ZN2Fj7C2DList8f_0f64d8Ev
-   WHAT IT DOES: The shared overlay setting D_1d3d3c (1 without an overlay). */
-int C2DList::f_0f64d8()
+/* @implements 0x0f64d8 us _ZN2Fj7C2DList16GetRaceMusicMenuEv
+   WHAT IT DOES: The shared overlay setting g_raceMusicMenu (1 without an overlay). */
+int C2DList::GetRaceMusicMenu()
 {
     if (owner)
-        return D_1d3d3c;
+        return g_raceMusicMenu;
     return 1;
 }
 
-/* @implements 0x0f64f4 us _ZN2Fj7C2DList8f_0f64f4Ei
-   WHAT IT DOES: With an overlay, sets its word at +40. */
-void C2DList::f_0f64f4(int v)
+/* @implements 0x0f64f4 us _ZN2Fj7C2DList15SetRecordsShownEi
+   WHAT IT DOES: With an overlay, sets its records-shown flag. */
+void C2DList::SetRecordsShown(int v)
 {
     if (owner)
-        owner->m40 = v;
+        owner->recordsShown = v;
 }
 
-/* @implements 0x0f6508 us _ZN2Fj7C2DList8f_0f6508Ev
-   WHAT IT DOES: The overlay's word at +40 (0 without an overlay). */
-int C2DList::f_0f6508()
+/* @implements 0x0f6508 us _ZN2Fj7C2DList15GetRecordsShownEv
+   WHAT IT DOES: The overlay's records-shown flag (0 without an overlay). */
+int C2DList::GetRecordsShown()
 {
     if (owner)
-        return owner->m40;
+        return owner->recordsShown;
     return 0;
 }
 
-/* @implements 0x0f6520 us _ZN2Fj7C2DList8f_0f6520Ev
-   WHAT IT DOES: With an overlay, clears its word at +40. */
-void C2DList::f_0f6520()
+/* @implements 0x0f6520 us _ZN2Fj7C2DList17ClearRecordsShownEv
+   WHAT IT DOES: With an overlay, clears its records-shown flag. */
+void C2DList::ClearRecordsShown()
 {
     if (owner)
-        owner->m40 = 0;
+        owner->recordsShown = 0;
 }
 
 }
