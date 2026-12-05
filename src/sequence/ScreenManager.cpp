@@ -322,8 +322,8 @@ extern char g_menuBgm[];
    loading, running and closing it. */
 struct ScreenMgr {
     Select::CBaseMenu *layer;
-    bool m4;
-    bool m5;
+    bool packageLoaded;
+    bool loadingScreenPending;
     void *text;
     void *textTex;
     int phase;
@@ -331,195 +331,195 @@ struct ScreenMgr {
     int result;
     int kind;
     bool reopen;
-    bool m33;
+    bool resultListFinished;
 
-    void f_017be0();
-    void f_017bfc();
-    void f_017c88();
-    void f_017cb8();
-    void f_017ccc();
-    void f_017d64();
-    void f_017d94();
-    void f_017de0();
-    void f_017e1c(const StartMenuData &d);
-    void f_017e40(const ResultMenuData &d);
+    void MarkPackageLoaded();
+    void ShowLoadingScreen();
+    void RestartLoadingScreen();
+    void ClearPackageLoaded();
+    void LoadMessagePackage();
+    void ReleaseMessagePackage();
+    void Init();
+    void Shutdown();
+    void SetStartMenuSettings(const StartMenuData &d);
+    void SetResultMenuSettings(const ResultMenuData &d);
     void f_018004(const Data233c20 &d);
     void f_018070(const Data233c64 &d);
-    void f_01808c(const Options &d);
+    void SetMainMenuOptions(const Options &d);
     void f_0182c0(const Data233db4 &d);
-    void f_0182e4(const ScreenMsg &d);
-    void f_018308(const Data233dd0 &d);
+    void SetMainMenuNotice(const ScreenMsg &d);
+    void SetPauseMenuSettings(const Data233dd0 &d);
     void f_01833c(const Data233de8 &d);
     void f_018380(const Data233e00 &d);
     void f_0184e8(const Data233e80 &d);
-    void f_018540();
-    void f_01869c();
-    void f_018784();
-    int f_01896c();
-    void f_018a48();
-    void f_018abc(int k);
-    void f_018af8();
-    void f_018b04();
-    void f_018b10();
-    void f_018b48();
+    void GiveMenuSettings();
+    void OpenMenu();
+    void SetupOpenMenu();
+    int StepMenu();
+    void CloseMenu();
+    void RequestMenu(int k);
+    void FinishMenu();
+    void SetReopen();
+    void NotifyScreenChange();
+    void UpdateScreens();
 };
 
 ScreenMgr g_screenManager;
 CPackage g_menuPackage;
-Select::CStartMenu D_2302ec;
-MainMenu D_2304f8;
-PauseMenu D_2322cc;
-ResultMenu D_2326bc;
-WirelessResult *D_2337c4;
-Select::CLoading D_2337c8;
-CPackage D_2339cc;
-void *D_233ae4;
-void *D_233ae8;
-StartMenuData D_233aec;
-ResultMenuData D_233afc;
-Data233c20 D_233c20;
-Data233c64 D_233c64;
-Options D_233c70;
+Select::CStartMenu g_startMenu;
+MainMenu g_mainMenu;
+PauseMenu g_pauseMenu;
+ResultMenu g_resultMenu;
+WirelessResult *g_wirelessResultList;
+Select::CLoading g_loadingScreen;
+CPackage g_messagePackage;
+void *g_messageText;
+void *g_messageTexture;
+StartMenuData g_startMenuSettings;
+ResultMenuData g_resultMenuSettings;
+Data233c20 g_mainMenuRecords;
+Data233c64 g_mainMenuFlags;
+Options g_mainMenuOptions;
 Data233db4 D_233db4;
-ScreenMsg D_233dc4;
-Data233dd0 D_233dd0;
-Data233de8 D_233de8;
-Data233e00 D_233e00;
-Data233e80 D_233e80;
-int D_233f6c;
+ScreenMsg g_mainMenuNotice;
+Data233dd0 g_pauseMenuSettings;
+Data233de8 g_resultMenuBlock1;
+Data233e00 g_resultMenuBlock2;
+Data233e80 g_resultMenuBlock3;
+int g_closeWaitFrames;
 
 /* @implements 0x017bd4 us f_017bd4
    WHAT IT DOES: Returns the main menu object. */
 MainMenu *f_017bd4()
 {
-    return &D_2304f8;
+    return &g_mainMenu;
 }
 
-/* @implements 0x017be0 us f_017be0
+/* @implements 0x017be0 us _ZN9ScreenMgr17MarkPackageLoadedEv
    WHAT IT DOES: Marks the menu package as loaded (once), so the loading screen is not set up
    again. */
-void ScreenMgr::f_017be0()
+void ScreenMgr::MarkPackageLoaded()
 {
-    if (!m4) {
-        m4 = 1;
-        m5 = 0;
+    if (!packageLoaded) {
+        packageLoaded = 1;
+        loadingScreenPending = 0;
     }
 }
 
-/* @implements 0x017bfc us f_017bfc
+/* @implements 0x017bfc us _ZN9ScreenMgr17ShowLoadingScreenEv
    WHAT IT DOES: Shows the loading screen. The first time after it was requested, it first
    hands the loading screen its animation and texture from the menu package. */
-void ScreenMgr::f_017bfc()
+void ScreenMgr::ShowLoadingScreen()
 {
-    if (m5) {
-        m5 = 0;
+    if (loadingScreenPending) {
+        loadingScreenPending = 0;
         void *swg = g_menuPackage.FindFile("Swg");
-        D_2337c8.f_076328(swg, g_menuPackage.FindFile("SwgTex"));
+        g_loadingScreen.f_076328(swg, g_menuPackage.FindFile("SwgTex"));
     }
-    D_2337c8.f_06c61c();
+    g_loadingScreen.f_06c61c();
 }
 
-/* @implements 0x017c88 us f_017c88
+/* @implements 0x017c88 us _ZN9ScreenMgr20RestartLoadingScreenEv
    WHAT IT DOES: Asks for the loading screen to be shown again from the start. */
-void ScreenMgr::f_017c88()
+void ScreenMgr::RestartLoadingScreen()
 {
-    m5 = 1;
-    D_2337c8.m472 = 1;
-    D_2337c8.f_07649c();
+    loadingScreenPending = 1;
+    g_loadingScreen.m472 = 1;
+    g_loadingScreen.f_07649c();
 }
 
-/* @implements 0x017cb8 us f_017cb8
+/* @implements 0x017cb8 us _ZN9ScreenMgr18ClearPackageLoadedEv
    WHAT IT DOES: Clears the flag that the menu package is loaded. */
-void ScreenMgr::f_017cb8()
+void ScreenMgr::ClearPackageLoaded()
 {
-    if (m4)
-        m4 = 0;
+    if (packageLoaded)
+        packageLoaded = 0;
 }
 
-/* @implements 0x017ccc us f_017ccc
+/* @implements 0x017ccc us _ZN9ScreenMgr18LoadMessagePackageEv
    WHAT IT DOES: Loads the message list package for the console's language and looks up the
    message text and its texture, which every menu draws its words from. */
-void ScreenMgr::f_017ccc()
+void ScreenMgr::LoadMessagePackage()
 {
-    D_2339cc.Allocate(AddLanguageSuffix("MsgList"), 0, 0);
-    D_2339cc.f_002734(0);
-    D_233ae4 = D_2339cc.FindFile("Text");
-    D_233ae8 = D_2339cc.FindFile("TextTex");
-    text = D_233ae4;
-    textTex = D_233ae8;
+    g_messagePackage.Allocate(AddLanguageSuffix("MsgList"), 0, 0);
+    g_messagePackage.f_002734(0);
+    g_messageText = g_messagePackage.FindFile("Text");
+    g_messageTexture = g_messagePackage.FindFile("TextTex");
+    text = g_messageText;
+    textTex = g_messageTexture;
 }
 
-/* @implements 0x017d64 us f_017d64
+/* @implements 0x017d64 us _ZN9ScreenMgr21ReleaseMessagePackageEv
    WHAT IT DOES: Releases the message list package. */
-void ScreenMgr::f_017d64()
+void ScreenMgr::ReleaseMessagePackage()
 {
-    D_2339cc.Release();
-    D_233ae4 = 0;
-    D_233ae8 = 0;
+    g_messagePackage.Release();
+    g_messageText = 0;
+    g_messageTexture = 0;
 }
 
-/* @implements 0x017d94 us f_017d94
+/* @implements 0x017d94 us _ZN9ScreenMgr4InitEv
    WHAT IT DOES: Sets the screen manager up when the game starts: no menu, nothing requested,
    then loads the message text and the menu package. */
-void ScreenMgr::f_017d94()
+void ScreenMgr::Init()
 {
     request = 6;
     kind = -1;
     phase = 0;
     result = 0;
-    m4 = 0;
+    packageLoaded = 0;
     layer = 0;
-    f_017ccc();
-    f_017be0();
+    LoadMessagePackage();
+    MarkPackageLoaded();
 }
 
-/* @implements 0x017de0 us f_017de0
+/* @implements 0x017de0 us _ZN9ScreenMgr8ShutdownEv
    WHAT IT DOES: Shuts the screen manager down and releases its packages. */
-void ScreenMgr::f_017de0()
+void ScreenMgr::Shutdown()
 {
     request = 6;
     phase = 0;
     result = 0;
-    f_017cb8();
-    f_017d64();
+    ClearPackageLoaded();
+    ReleaseMessagePackage();
 }
 
-/* @implements 0x017e1c us f_017e1c
+/* @implements 0x017e1c us _ZN9ScreenMgr20SetStartMenuSettingsERK13StartMenuData
    WHAT IT DOES: Stores the settings for the start menu. */
-void ScreenMgr::f_017e1c(const StartMenuData &d)
+void ScreenMgr::SetStartMenuSettings(const StartMenuData &d)
 {
-    D_233aec = d;
+    g_startMenuSettings = d;
 }
 
-/* @draft 0x017e40 us f_017e40
+/* @draft 0x017e40 us _ZN9ScreenMgr21SetResultMenuSettingsERK14ResultMenuData
    WHAT IT DOES: Stores the settings for the race result menu.
    Remaining difference: the copy after the arrays (offsets 244 to 291) is scheduled with every
    load first and needs s1 to s4; retail interleaves the loads and stores and saves only s0.
    As one flat class the copy is not inlined at all (more than 22 member statements). */
-void ScreenMgr::f_017e40(const ResultMenuData &d)
+void ScreenMgr::SetResultMenuSettings(const ResultMenuData &d)
 {
-    D_233afc = d;
+    g_resultMenuSettings = d;
 }
 
 /* @implements 0x018004 us f_018004
    WHAT IT DOES: Stores one block of the main menu's settings. */
 void ScreenMgr::f_018004(const Data233c20 &d)
 {
-    D_233c20 = d;
+    g_mainMenuRecords = d;
 }
 
 /* @implements 0x018070 us f_018070
    WHAT IT DOES: Stores one block of the main menu's settings. */
 void ScreenMgr::f_018070(const Data233c64 &d)
 {
-    D_233c64 = d;
+    g_mainMenuFlags = d;
 }
 
-/* @implements 0x01808c us f_01808c
+/* @implements 0x01808c us _ZN9ScreenMgr18SetMainMenuOptionsERK7Options
    WHAT IT DOES: Stores the option settings shown by the main menu. */
-void ScreenMgr::f_01808c(const Options &d)
+void ScreenMgr::SetMainMenuOptions(const Options &d)
 {
-    D_233c70 = d;
+    g_mainMenuOptions = d;
 }
 
 /* @implements 0x0182c0 us f_0182c0
@@ -529,25 +529,25 @@ void ScreenMgr::f_0182c0(const Data233db4 &d)
     D_233db4 = d;
 }
 
-/* @implements 0x0182e4 us f_0182e4
+/* @implements 0x0182e4 us _ZN9ScreenMgr17SetMainMenuNoticeERK9ScreenMsg
    WHAT IT DOES: Stores the notice the main menu shows. */
-void ScreenMgr::f_0182e4(const ScreenMsg &d)
+void ScreenMgr::SetMainMenuNotice(const ScreenMsg &d)
 {
-    D_233dc4 = d;
+    g_mainMenuNotice = d;
 }
 
-/* @implements 0x018308 us f_018308
+/* @implements 0x018308 us _ZN9ScreenMgr20SetPauseMenuSettingsERK10Data233dd0
    WHAT IT DOES: Stores the settings for the pause menu. */
-void ScreenMgr::f_018308(const Data233dd0 &d)
+void ScreenMgr::SetPauseMenuSettings(const Data233dd0 &d)
 {
-    D_233dd0 = d;
+    g_pauseMenuSettings = d;
 }
 
 /* @implements 0x01833c us f_01833c
    WHAT IT DOES: Stores the first block of the result menus' settings. */
 void ScreenMgr::f_01833c(const Data233de8 &d)
 {
-    D_233de8 = d;
+    g_resultMenuBlock1 = d;
 }
 
 /* @draft 0x018380 us f_018380
@@ -558,82 +558,82 @@ void ScreenMgr::f_01833c(const Data233de8 &d)
    not inlined (more than 22 member statements). */
 void ScreenMgr::f_018380(const Data233e00 &d)
 {
-    D_233e00 = d;
+    g_resultMenuBlock2 = d;
 }
 
 /* @implements 0x0184e8 us f_0184e8
    WHAT IT DOES: Stores the third block of the result menus' settings. */
 void ScreenMgr::f_0184e8(const Data233e80 &d)
 {
-    D_233e80 = d;
+    g_resultMenuBlock3 = d;
 }
 
-/* @implements 0x018540 us f_018540
+/* @implements 0x018540 us _ZN9ScreenMgr16GiveMenuSettingsEv
    WHAT IT DOES: Hands the open menu the settings stored for it. */
-void ScreenMgr::f_018540()
+void ScreenMgr::GiveMenuSettings()
 {
     switch (kind) {
     case 9:
-        layer->v2(&D_233aec, 0);
+        layer->v2(&g_startMenuSettings, 0);
         break;
     case 10:
-        layer->v2(&D_233afc, 0);
-        layer->v2(&D_233c20, 0);
-        layer->v2(&D_233c64, 0);
-        layer->v2(&D_233c70, 0);
+        layer->v2(&g_resultMenuSettings, 0);
+        layer->v2(&g_mainMenuRecords, 0);
+        layer->v2(&g_mainMenuFlags, 0);
+        layer->v2(&g_mainMenuOptions, 0);
         layer->v2(&D_233db4, 0);
-        layer->v2(&D_233dc4, 0);
+        layer->v2(&g_mainMenuNotice, 0);
         break;
     case 11:
-        layer->v2(&D_233dd0, 0);
+        layer->v2(&g_pauseMenuSettings, 0);
         break;
     case 12:
     case 13:
     case 14:
-        layer->v2(&D_233de8, 0);
-        layer->v2(&D_233e00, 0);
-        layer->v2(&D_233e80, 0);
+        layer->v2(&g_resultMenuBlock1, 0);
+        layer->v2(&g_resultMenuBlock2, 0);
+        layer->v2(&g_resultMenuBlock3, 0);
         break;
     }
 }
 
-/* @implements 0x01869c us f_01869c
+/* @implements 0x01869c us _ZN9ScreenMgr8OpenMenuEv
    WHAT IT DOES: Makes the requested menu the current screen layer and tells the package
    loader which menu package to load. */
-void ScreenMgr::f_01869c()
+void ScreenMgr::OpenMenu()
 {
     switch (kind) {
     case 9:
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 10);
-        layer = &D_2302ec;
+        layer = &g_startMenu;
         break;
     case 10:
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 12);
-        layer = (Select::CBaseMenu *)&D_2304f8;
+        layer = (Select::CBaseMenu *)&g_mainMenu;
         break;
     case 11:
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 14);
-        layer = (Select::CBaseMenu *)&D_2322cc;
+        layer = (Select::CBaseMenu *)&g_pauseMenu;
         break;
     case 12:
     case 14:
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 13);
-        layer = (Select::CBaseMenu *)&D_2326bc;
+        layer = (Select::CBaseMenu *)&g_resultMenu;
         break;
     case 13:
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 15);
-        layer = (Select::CBaseMenu *)&D_2326bc;
+        layer = (Select::CBaseMenu *)&g_resultMenu;
         break;
     }
     StartSequence((CSequence *)g_sequence, 1);
 }
 
-/* @implements 0x018784 us f_018784
+/* @implements 0x018784 us _ZN9ScreenMgr13SetupOpenMenuEv
    WHAT IT DOES: Once the menu package is loaded, gives the menu its animation and texture and
    the message text (or, when the menu is only being reopened, a new texture and a sound), and
    for the wireless result menu creates the list of players. Unless reopened, the menu then
    gets its settings. */
-void ScreenMgr::f_018784()
+void ScreenMgr::SetupOpenMenu()
 {
     CPackage *pkg = 0;
 
@@ -664,7 +664,7 @@ void ScreenMgr::f_018784()
         else
             swg = pkg->FindFile("Swg");
         layer->v5(swg, pkg->FindFile("SwgTex"));
-        layer->f_06c954(D_233ae4, D_233ae8);
+        layer->f_06c954(g_messageText, g_messageTexture);
     } else {
         layer->v4(pkg->FindFile("SwgTex"));
         StartMenuMusic(g_menuBgm, 8, -1);
@@ -675,45 +675,45 @@ void ScreenMgr::f_018784()
     case 14:
         BgmStopAndClear(g_bgm);
         WirelessResult *w = new WirelessResult;
-        D_2337c4 = w;
+        g_wirelessResultList = w;
         w->f_088b58(layer);
         f_08a71c(12, 1);
-        m33 = 0;
+        resultListFinished = 0;
         break;
     }
     if (!reopen)
-        f_018540();
+        GiveMenuSettings();
     reopen = 0;
 }
 
-/* @implements 0x01896c us f_01896c
+/* @implements 0x01896c us _ZN9ScreenMgr8StepMenuEv
    WHAT IT DOES: Runs one frame of the open menu and returns what it reports (zero while the
    player is still busy). The wireless result menu with the player list first waits until the
    list is done or the player presses a button, then frees the list and turns into the plain
    result menu. */
-int ScreenMgr::f_01896c()
+int ScreenMgr::StepMenu()
 {
     if (kind == 14) {
-        D_2337c4->f_088bd4();
-        D_2337c4->f_088bdc();
-        if (!m33) {
-            if (D_2337c4->done || (D_1d8920 & 2) || D_2413b8)
-                m33 = 1;
+        g_wirelessResultList->f_088bd4();
+        g_wirelessResultList->f_088bdc();
+        if (!resultListFinished) {
+            if (g_wirelessResultList->done || (D_1d8920 & 2) || D_2413b8)
+                resultListFinished = 1;
         }
-        if (!m33 || !D_1d46f0)
+        if (!resultListFinished || !D_1d46f0)
             return 0;
-        D_2337c4->f_088bc8();
-        delete D_2337c4;
+        g_wirelessResultList->f_088bc8();
+        delete g_wirelessResultList;
         f_08a998();
         kind = 12;
     }
     return layer->f_06c61c();
 }
 
-/* @implements 0x018a48 us f_018a48
+/* @implements 0x018a48 us _ZN9ScreenMgr9CloseMenuEv
    WHAT IT DOES: Closes the open menu (unless it is only being reopened) and forgets which menu
    was open; closing the main menu also stops two of its sound and display effects. */
-void ScreenMgr::f_018a48()
+void ScreenMgr::CloseMenu()
 {
     if (!reopen)
         layer->v8();
@@ -724,13 +724,13 @@ void ScreenMgr::f_018a48()
     kind = -1;
 }
 
-/* @implements 0x018abc us f_018abc
+/* @implements 0x018abc us _ZN9ScreenMgr11RequestMenuEi
    WHAT IT DOES: Requests a menu. If that menu is already open it is only given its settings
    again. */
-void ScreenMgr::f_018abc(int k)
+void ScreenMgr::RequestMenu(int k)
 {
     if (kind == k) {
-        f_018540();
+        GiveMenuSettings();
     } else {
         request = 7;
         kind = k;
@@ -738,34 +738,34 @@ void ScreenMgr::f_018abc(int k)
     }
 }
 
-/* @implements 0x018af8 us f_018af8
+/* @implements 0x018af8 us _ZN9ScreenMgr10FinishMenuEv
    WHAT IT DOES: Asks the open menu to finish. */
-void ScreenMgr::f_018af8()
+void ScreenMgr::FinishMenu()
 {
     request = 8;
 }
 
-/* @implements 0x018b04 us f_018b04
+/* @implements 0x018b04 us _ZN9ScreenMgr9SetReopenEv
    WHAT IT DOES: Marks the next menu as a reopening of the current one. */
-void ScreenMgr::f_018b04()
+void ScreenMgr::SetReopen()
 {
     reopen = 1;
 }
 
-/* @implements 0x018b10 us f_018b10
+/* @implements 0x018b10 us _ZN9ScreenMgr18NotifyScreenChangeEv
    WHAT IT DOES: Lets the main menu, if it is the one open, react to a change of screen. */
-void ScreenMgr::f_018b10()
+void ScreenMgr::NotifyScreenChange()
 {
     if (kind == 10)
-        D_2304f8.f_073fa8();
+        g_mainMenu.f_073fa8();
 }
 
-/* @implements 0x018b48 us f_018b48
+/* @implements 0x018b48 us _ZN9ScreenMgr13UpdateScreensEv
    WHAT IT DOES: Steps the screen manager once a frame: waits for a menu request, opens the
    menu, waits for its package, sets it up, runs it until the player is done or it is asked
    to finish, then, after the package loader is idle (and at least three frames later),
    closes it and waits for the next request. */
-void ScreenMgr::f_018b48()
+void ScreenMgr::UpdateScreens()
 {
     for (;;) {
         switch (phase) {
@@ -776,7 +776,7 @@ void ScreenMgr::f_018b48()
             phase = 1;
             break;
         case 1:
-            f_01869c();
+            OpenMenu();
             phase = 2;
             break;
         case 2:
@@ -785,7 +785,7 @@ void ScreenMgr::f_018b48()
             phase = 3;
             break;
         case 3:
-            f_018784();
+            SetupOpenMenu();
             phase = 4;
             break;
         case 4:
@@ -793,20 +793,20 @@ void ScreenMgr::f_018b48()
                 request = 6;
                 result = 1;
             } else {
-                result = f_01896c();
+                result = StepMenu();
             }
             if (!result)
                 return;
             phase = 5;
-            D_233f6c = 0;
+            g_closeWaitFrames = 0;
             return;
         case 5:
-            D_233f6c++;
+            g_closeWaitFrames++;
             if (IsSequenceBusy((CSequence *)g_sequence) && kind != 9)
                 return;
-            if (D_233f6c < 3)
+            if (g_closeWaitFrames < 3)
                 return;
-            f_018a48();
+            CloseMenu();
             phase = 0;
             break;
         }

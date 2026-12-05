@@ -233,3 +233,26 @@ addr,name,evidence
 0x01dee4,_ZN9CCarModel7ReleaseEv,src/race/CarModel.cpp: releases the model resource and switches its animation table off
 0x026bc8,PaintCarPalette,src/race/CarPalette.cpp: paints the car: every palette colour from the base colour plus the mask colour scaled by the body colour
 0x0eda14,CarBufferReleaseModel,plain alias of the Car::CCarBufferPSP method named in src/race/CarBuffer.cpp
+0x1d1074,g_titleScriptTable,src/sequence/TitleModeJob.cpp: the CTitleModeJob constructor stores it as the script table
+0x1d1090,g_titleScriptCode,src/sequence/TitleModeJob.cpp: the CTitleModeJob constructor stores it as the script code
+0x006094,GetMemoryStickFreeKB,"src/system/SaveData.cpp: returns the free space on the memory stick in kilobytes, or -1"
+0x2302ec,g_startMenu,src/sequence/ScreenManager.cpp: the Select::CStartMenu object (vtable _ZTVN6Select10CStartMenuE)
+0x2304f8,g_mainMenu,src/sequence/ScreenManager.cpp: the main menu object returned by GetMainMenu
+0x2322cc,g_pauseMenu,src/sequence/ScreenManager.cpp: the pause menu object
+0x2326bc,g_resultMenu,src/sequence/ScreenManager.cpp: the result menu object
+0x2337c4,g_wirelessResultList,"src/sequence/ScreenManager.cpp: the list of players made for the wireless result menu, freed when done"
+0x2337c8,g_loadingScreen,src/sequence/ScreenManager.cpp: the Select::CLoading screen shown by ShowLoadingScreen
+0x2339cc,g_messagePackage,src/sequence/ScreenManager.cpp: the message list package LoadMessagePackage loads
+0x233ae4,g_messageText,src/sequence/ScreenManager.cpp: the message text looked up in the message package
+0x233ae8,g_messageTexture,src/sequence/ScreenManager.cpp: the message texture looked up in the message package
+0x233aec,g_startMenuSettings,src/sequence/ScreenManager.cpp: the settings SetStartMenuSettings stores
+0x233afc,g_resultMenuSettings,src/sequence/ScreenManager.cpp: the settings SetResultMenuSettings stores
+0x233c20,g_mainMenuRecords,src/sequence/ScreenManager.cpp: the block f_018004 stores: the records message of the main menu (MainMenuModeJob.cpp)
+0x233c64,g_mainMenuFlags,src/sequence/ScreenManager.cpp: the block f_018070 stores: the flag message of the main menu (MainMenuModeJob.cpp)
+0x233c70,g_mainMenuOptions,src/sequence/ScreenManager.cpp: the settings SetMainMenuOptions stores
+0x233dc4,g_mainMenuNotice,src/sequence/ScreenManager.cpp: the notice SetMainMenuNotice stores
+0x233dd0,g_pauseMenuSettings,src/sequence/ScreenManager.cpp: the settings SetPauseMenuSettings stores
+0x233de8,g_resultMenuBlock1,src/sequence/ScreenManager.cpp: the first block of the result menus settings
+0x233e00,g_resultMenuBlock2,src/sequence/ScreenManager.cpp: the second block of the result menus settings
+0x233e80,g_resultMenuBlock3,src/sequence/ScreenManager.cpp: the third block of the result menus settings
+0x233f6c,g_closeWaitFrames,src/sequence/ScreenManager.cpp: counts the frames since the package loader went idle; the menu closes at three

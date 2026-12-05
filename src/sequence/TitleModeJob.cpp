@@ -25,8 +25,8 @@ public:
     int FindFile(const char *name);
 };
 
-extern short D_1d1074[];
-extern unsigned char D_1d1090[];
+extern short g_titleScriptTable[];
+extern unsigned char g_titleScriptCode[];
 
 /* The part of the main loop job this object file reads: a flag byte set while the game is
    paused. */
@@ -124,7 +124,7 @@ extern char g_sequence[];
 void f_002734(void *loader, unsigned char nowait);
 extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *, int);
 extern "C" void ClearStickInserted(void);
-int f_006094(void);
+extern "C" int GetMemoryStickFreeKB(void);
 void f_017e1c(Screen *, void *msg);
 void f_018abc(Screen *, int);
 void f_0182e4(Screen *, void *msg);
@@ -156,7 +156,7 @@ struct ScreenMsg {
 namespace System {
 class CGameModeJob {
 public:
-    void f_0069ec(int mode);
+    void RequestMode(int mode);
 };
 }
 extern System::CGameModeJob g_gameModeJob;
@@ -177,7 +177,7 @@ class CModeJob : public Ng::CJob {
 public:
     virtual void f_3(int);
     virtual void f_4();
-    int f_099948(int state, int event);
+    int DeliverEvent(int state, int event);
 };
 
 /* A queue of sixteen script events, read at head and written at tail. */
@@ -229,11 +229,11 @@ public:
 
     int state;
     int m8[11];
-    short *m52;
-    unsigned char *m56;
-    bool m60;
-    int m64;
-    int m68;
+    short *table;
+    unsigned char *code;
+    bool entered;
+    int currentState;
+    int frames;
     CStateQueue queue;
     State states[12];
     int m240;
@@ -260,18 +260,18 @@ Sequence::CTitleModeJob::CTitleModeJob()
     states[9] = &CTitleModeJob::TitleState9Idle;
     states[10] = &CTitleModeJob::TitleState10WaitIdle;
     states[11] = &CTitleModeJob::TitleState11ToMainMenu;
-    m52 = D_1d1074;
-    m56 = D_1d1090;
+    table = g_titleScriptTable;
+    code = g_titleScriptCode;
 }
 
 /* @implements 0x006f1c us _ZN8Sequence13CTitleModeJob5BeginEv
    WHAT IT DOES: Starts the title screen from its first state. */
 void Sequence::CTitleModeJob::Begin()
 {
-    m64 = 0;
-    m68 = 0;
+    currentState = 0;
+    frames = 0;
     state = 0;
-    m60 = 1;
+    entered = 1;
 }
 
 /* @implements 0x006f34 us _ZN8Sequence13CTitleModeJob4StepEv
@@ -283,17 +283,17 @@ int Sequence::CTitleModeJob::Step()
     int e;
 
     if (!g_mainLoopJob->paused) {
-        if (m60) {
+        if (entered) {
             queue.Push(0);
             while ((e = queue.Pop()) >= 0)
-                f_099948(m64, e);
+                DeliverEvent(currentState, e);
         }
-        m60 = 0;
+        entered = 0;
         queue.Push(1);
-        int s = m64;
+        int s = currentState;
         while ((e = queue.Pop()) >= 0)
-            f_099948(s, e);
-        m68++;
+            DeliverEvent(s, e);
+        frames++;
     }
     UpdateScreens((ScreenMgr *)&g_screenManager);
     return 0;
@@ -353,7 +353,7 @@ void Sequence::CTitleModeJob::TitleState1StartTitle()
 void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
 {
     m244 = 0;
-    m240 = f_006094();
+    m240 = GetMemoryStickFreeKB();
     if (m240 < 0) {
         m244 = 1;
         m240 = 0;
@@ -486,7 +486,7 @@ void Sequence::CTitleModeJob::TitleState10WaitIdle()
    WHAT IT DOES: State 11: asks the game mode job to switch to mode 1 (the main menu). */
 void Sequence::CTitleModeJob::TitleState11ToMainMenu()
 {
-    g_gameModeJob.f_0069ec(1);
+    g_gameModeJob.RequestMode(1);
 }
 
 /* @implements 0x0077d0 us _ZN8Sequence13CTitleModeJob3f_3Ei
