@@ -58,6 +58,7 @@ extern struct mallinfo __malloc_sbrked_mem;
 void *_sbrk_r(struct _reent *, int);
 void *_malloc_r(struct _reent *, size_t);
 int _malloc_trim_r(struct _reent *, size_t);
+void __malloc_update_mallinfo(void);
 void _free_r(struct _reent *, void *);
 void __malloc_lock(struct _reent *);
 void __malloc_unlock(struct _reent *);
