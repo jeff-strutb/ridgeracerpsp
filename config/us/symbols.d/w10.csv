@@ -2,3 +2,4 @@ addr,name,evidence
 0x1d7e08,_impure_ptr,loaded as the first argument (the reent) by malloc 0x125e14 / free 0x125e38 / realloc 0x125c4c / puts 0x126f1c before calling their _r forms
 0x126090,_malloc_r,called by malloc 0x125e14 with (_impure_ptr, size) and by _realloc_r 0x125c78 when it must grow
 0x126e9c,_puts_r,called by puts 0x126f1c with (_impure_ptr, s): strlen(s) then __sfvwrite_r with a two element iovec {s,len},{"\n",1}; returns 0 or EOF|0xa style code (-(r!=0) | 0xa)
+0x1b58e8,__mprec_tens,indexed by dig (stride 8, dig < 24) in the 160 byte routine at 0x12f264 (newlib mprec_log10); first entry 1.0
