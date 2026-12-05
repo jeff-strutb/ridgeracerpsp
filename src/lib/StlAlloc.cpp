@@ -10,6 +10,61 @@ template class allocator<char>;
 template class allocator<wchar_t>;
 }
 
+/* @implements 0x159b10 us _ZNKSaIcE8max_sizeEv
+   WHAT IT DOES: allocator<char>::max_size: the largest request (all ones).
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c38 us _ZNSaIcE7destroyEPc
+   WHAT IT DOES: allocator<char>::destroy: nothing to do for a char.
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c40 us _ZNSaIwEC2Ev
+   WHAT IT DOES: allocator<wchar_t> constructor (base object): empty.
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c48 us _ZNSaIwEC1Ev
+   WHAT IT DOES: the same constructor (complete object).
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c50 us _ZNSaIwEC2ERKS_
+   WHAT IT DOES: allocator<wchar_t> copy constructor (base object): empty.
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c58 us _ZNSaIwEC1ERKS_
+   WHAT IT DOES: the same copy constructor (complete object).
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c60 us _ZNSaIwED2Ev
+   WHAT IT DOES: allocator<wchar_t> destructor (base object): empty.
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c68 us _ZNSaIwED1Ev
+   WHAT IT DOES: the same destructor (complete object).
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c70 us _ZNKSaIwE7addressERw
+   WHAT IT DOES: allocator<wchar_t>::address: the address of the reference.
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159c78 us _ZNKSaIwE7addressERKw
+   WHAT IT DOES: allocator<wchar_t>::address (const).
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
+/* @implements 0x159d20 us _ZNSaIwE7destroyEPw
+   WHAT IT DOES: allocator<wchar_t>::destroy: nothing to do.
+   HOW: the library template body from the compiler's own <memory>, instantiated whole.
+   WAITS: no */
+
 /* @implements 0x159c00 us _ZNSaIcE10deallocateEPcj
    WHAT IT DOES: std::allocator<char>::deallocate(p, n): returns a string block to the pool.
    HOW: calls the pool allocator's deallocate with the pointer and the size.
