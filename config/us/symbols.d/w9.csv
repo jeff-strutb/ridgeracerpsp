@@ -109,3 +109,4 @@ addr,name,evidence
 0x245ed4,g_random1State,state of the first linear congruential generator (x * 0x41c64e6d + 12345): stepped by Random1 (0x0c2a60), restarted from g_random1Seed
 0x245ed8,g_random2State,state of the second generator: seeded by SeedRandom2 (0x0c2a40) and stepped by Random2 (0x0c2a88)
 0x2456b0,g_fullTurn,float full turn (2 pi): the scale of a lap in the rubber banding progress (lap * g_fullTurn + position, src/race/RaceRandom.c); a lap is one turn
+0x099b98,WrapAngleSplitTurn,wraps an angle into (-pi, pi] by whole turns, the turn split in two parts for precision (src/system/FastMath.c f_099b98); CarMatrix calls it on the scaled angle before building a rotation
