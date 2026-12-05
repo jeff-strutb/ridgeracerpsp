@@ -25,7 +25,7 @@ int D_282890;
 int D_282894;
 
 int D_282940;
-int D_282838;
+int D_282838[2];
 
 int sceKernelSetEventFlag(int flag, unsigned int bits);
 int sceGeListUpdateStallAddr(int list, void *stall);
@@ -42,8 +42,13 @@ extern int D_282870;
 extern int D_282874;
 int sceKernelDeleteEventFlag(int flag);
 int sceGeUnsetCallback(int id);
-void f_1166d4(int a, int b);
-void f_116898(int a, int b);
+void f_1166d4(int a);
+void f_116898(int a);
+int sceGeListEnQueue(void *list, void *stall, int cbid, void *arg);
+int sceGeListEnQueueHead(void *list, void *stall, int cbid, void *arg);
+int sceGeListSync(int id, int mode);
+int sceGeDrawSync(int mode);
+extern int D_28286c;
 
 /* One GU context: 92 bytes, three of them at D_282724. */
 struct GuContext {
@@ -119,7 +124,7 @@ void GuPutAndStall(int cmd, int arg)
         return;
     if (D_28288c)
         return;
-    sceGeListUpdateStallAddr(D_282838, D_282888->current);
+    sceGeListUpdateStallAddr(D_282838[0], D_282888->current);
 }
 
 /* @draft 0x115a08 us GuPutFloatCommand
@@ -269,9 +274,9 @@ int GuGetAllStatus(void)
 void f_116a74(int a, int b)
 {
     if (!b)
-        f_116898(a, b);
+        f_116898(a);
     else
-        f_1166d4(a, b);
+        f_1166d4(a);
 }
 
 /* @implements 0x1178a8 us f_1178a8
@@ -760,4 +765,77 @@ void f_118080(int a)
     struct GuContext *x = &D_282724[D_28288c];
     x->m0[10] = a;
     f_117fb4(x->m0[8], x->m0[9], a);
+}
+
+/* @implements 0x116aa4 us f_116aa4
+   WHAT IT DOES: Applies a mask of the 22 GU states: each state whose bit is set is enabled, each other disabled.
+   HOW: loop over 0 to 21.
+   WAITS: no
+   entry: mask; exit: none */
+void f_116aa4(unsigned int mask)
+{
+    int i;
+    for (i = 0; i < 22; i++) {
+        if ((mask >> i) & 1)
+            f_1166d4(i);
+        else
+            f_116898(i);
+    }
+}
+
+/* @draft 0x116558 us f_116558
+   NOTE: 124 against 108 bytes: retail sets a0, a1 and a3 once before the branch and shares the tail that stores the id;
+   ours copies the list to t0 and sets the arguments again in the second arm. Cause not named.
+   WHAT IT DOES: Queues a display list on the GE (tail or head), remembering its id in the second slot of D_282838.
+   HOW: mode 1 queues at the head; the argument block is {8, a2}; the callback id is D_282874.
+   WAITS: no
+   entry: mode, list, a2; exit: none */
+void f_116558(int mode, void *list, int a2)
+{
+    struct {
+        int size;
+        int arg;
+    } args;
+    int id;
+    D_28286c = 0;
+    args.size = 8;
+    args.arg = a2;
+    if (mode == 1)
+        id = sceGeListEnQueueHead(list, 0, D_282874, &args);
+    else
+        id = sceGeListEnQueue(list, 0, D_282874, &args);
+    D_282838[1] = id;
+}
+
+/* @implements 0x1165dc us f_1165dc
+   WHAT IT DOES: Waits for the GE: type 0 for drawing to finish, 3 for the first list, 4 for the second.
+   HOW: switch over the type; 0 for the other types.
+   WAITS: yes
+   entry: type, mode; exit: the SDK status */
+int f_1165dc(int type, int mode)
+{
+    switch (type) {
+    case 0:
+        return sceGeDrawSync(mode);
+    case 1:
+    case 2:
+        break;
+    case 3:
+        return sceGeListSync(D_282838[0], mode);
+    case 4:
+        return sceGeListSync(D_282838[1], mode);
+    }
+    return 0;
+}
+
+/* @implements 0x118bdc us f_118bdc
+   WHAT IT DOES: Sends GE commands 216, 217 and 218: a 2 bit mode and two 24 bit values.
+   HOW: three GuPutCommand calls.
+   WAITS: no
+   entry: a, b, c; exit: none */
+void f_118bdc(int a, int b, int c)
+{
+    GuPutCommand(216, a & 3);
+    GuPutCommand(217, b & 0xffffff);
+    GuPutCommand(218, c & 0xffffff);
 }
