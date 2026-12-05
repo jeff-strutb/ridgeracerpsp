@@ -38,6 +38,11 @@
    HOW: returns the _M_ok byte at +0.
    WAITS: no
    entry: a0 = this; exit: v0 = ok */
+/* @implements 0x1339f8 us _ZNKSi6gcountEv
+   WHAT IT DOES: istream::gcount(): the number of characters the last unformatted input read.
+   HOW: returns _M_gcount at +4.
+   WAITS: no
+   entry: a0 = this; exit: v0 = count */
 /* @implements 0x133a00 us _ZNSi3getEv
    WHAT IT DOES: istream::get(): reads one character and returns it as an int.
    HOW: builds a sentry, takes the next character from the stream buffer with sbumpc and sets eofbit/failbit on end.

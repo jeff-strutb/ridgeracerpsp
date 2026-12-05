@@ -183,6 +183,8 @@ underflow_error::~underflow_error() throw() {}
    HOW: copies c_str() (which writes the terminator) into the 256-byte name, then ends it with 0.
    WAITS: no
    entry: a0 = this, a1 = message string; exit: nothing */
+/* @implements 0x131a48 us _ZNSt8ios_base7failureC1ERKSs
+   WHAT IT DOES: the same constructor (complete object version). */
 ios_base::failure::failure(const string &str)
 {
     strncpy(_M_name, str.c_str(), 256);
@@ -194,6 +196,8 @@ ios_base::failure::failure(const string &str)
    WAITS: no
    entry: a0 = this; exit: nothing */
 
+/* @implements 0x131ac8 us _ZNSt8ios_base7failureD1Ev
+   WHAT IT DOES: the same destructor (complete object version). */
 /* @implements 0x131af0 us _ZNSt8ios_base7failureD0Ev
    WHAT IT DOES: deleting destructor of ios_base::failure.
    HOW: the destructor above, then operator delete(this).

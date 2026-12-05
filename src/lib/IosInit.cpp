@@ -1,116 +1,33 @@
-/* The C++ standard streams' start-up object (retail 0x131b30 to 0x13253c, libstdc++ ios_init.cc):
-   std::ios_base::Init counts its users and builds the standard streams when the first one is made
-   and takes them down when the last one goes. The libstdc++ headers need the PSP SDK, so the
-   classes involved are declared here. */
+/* The C++ standard streams' start-up object (retail 0x131b30 to 0x13253c, libstdc++ ios_init.cc
+   and ios.cc): std::ios_base::Init counts its users and builds the standard streams when the first
+   one is made and takes them down when the last one goes; the ios_base members. Written through the
+   toolchain's own headers (the real classes, rule 28 of the handbook). */
 
-extern "C" {
-int sceKernelCpuSuspendIntr(void);
-void sceKernelCpuResumeIntr(int);
-}
-
-/* libstdc++'s atomic add on the PSP: interrupts are off around the update. */
-static inline int __exchange_and_add(volatile int *mem, int val)
-{
-    int intr = sceKernelCpuSuspendIntr();
-    int result = *mem;
-    *mem += val;
-    sceKernelCpuResumeIntr(intr);
-    return result;
-}
+#define _IN_GCC_LIB
+#include <ostream>
+#include <istream>
+#include <ext/stdio_filebuf.h>
+#include <cstdio>
+#include <new>
+#include <limits>
 
 namespace __gnu_cxx {
+extern template class stdio_filebuf<char>;
+}
 
-/* The stdio-backed stream buffer of the standard streams (one of three, 168 bytes each). */
-class stdio_filebuf {
-public:
-    ~stdio_filebuf();
-};
-
+namespace std {
+extern istream cin;
+extern ostream cout, cerr, clog;
 }
 
 namespace std {
 
-void __throw_ios_failure(const char *);
+using std::locale;
 
-class locale {
-public:
-    locale() throw();
-    locale(const locale &other) throw();
-    ~locale() throw();
-    const locale &operator=(const locale &other) throw();
-private:
-    void *_M_impl;
-};
+typedef char stdio_filebuf_storage[sizeof(__gnu_cxx::stdio_filebuf<char>)] __attribute__((aligned(8)));
+static stdio_filebuf_storage buf_cout, buf_cin, buf_cerr;
 
-class ios_base {
-public:
-    struct _Words {
-        void *_M_pword;
-        long _M_iword;
-        _Words() : _M_pword(0), _M_iword(0) {}
-    };
-    enum event {
-        erase_event,
-        imbue_event,
-        copyfmt_event
-    };
-    typedef void (*event_callback)(event, ios_base &, int);
-    enum {
-        skipws = 1 << 12,
-        dec = 1 << 1
-    };
-    ios_base() throw();
-    ~ios_base();
-    void _M_init();
-    void _M_dispose_callbacks();
-    locale imbue(const locale &loc);
-    void _M_call_callbacks(event ev) throw();
-    void register_callback(event_callback fn, int index);
-    static bool sync_with_stdio(bool sync);
-    _Words &_M_grow_words(int ix);
-    static int xalloc() throw();
-    struct _Callback_list {
-        _Callback_list *_M_next;
-        event_callback _M_fn;
-        int _M_index;
-        int _M_refcount;
-        _Callback_list(event_callback fn, int index, _Callback_list *cb)
-            : _M_next(cb), _M_fn(fn), _M_index(index), _M_refcount(0)
-        {
-        }
-        int _M_remove_reference() { return __exchange_and_add(&_M_refcount, -1); }
-    };
-    class Init {
-    public:
-        Init();
-        ~Init();
-        static void _S_ios_create(bool sync);
-        static void _S_ios_destroy();
-    public:
-        static int _S_refcount;
-        static bool _S_synced_with_stdio;
-    };
-
-private:
-    enum { _S_local_word_size = 8 };
-    int _M_precision;
-    int _M_width;
-    int _M_flags;
-    int _M_exception;
-    int _M_streambuf_state;
-    _Callback_list *_M_callbacks;
-    _Words _M_word_zero;
-    _Words _M_local_word[_S_local_word_size];
-    int _M_word_size;
-    _Words *_M_word;
-    locale _M_ios_locale;
-};
-
-static char buf_cout[168] __attribute__((aligned(8)));
-static char buf_cin[168] __attribute__((aligned(8)));
-static char buf_cerr[168] __attribute__((aligned(8)));
-
-int ios_base::Init::_S_refcount;
+int ios_base::Init::_S_ios_base_init;
 bool ios_base::Init::_S_synced_with_stdio = true;
 
 /* @implements 0x131ddc us _ZNSt8ios_base4Init14_S_ios_destroyEv
@@ -120,9 +37,35 @@ bool ios_base::Init::_S_synced_with_stdio = true;
    entry: nothing; exit: nothing */
 void ios_base::Init::_S_ios_destroy()
 {
-    ((__gnu_cxx::stdio_filebuf *)buf_cout)->~stdio_filebuf();
-    ((__gnu_cxx::stdio_filebuf *)buf_cin)->~stdio_filebuf();
-    ((__gnu_cxx::stdio_filebuf *)buf_cerr)->~stdio_filebuf();
+    reinterpret_cast<__gnu_cxx::stdio_filebuf<char> *>(&buf_cout)->__gnu_cxx::stdio_filebuf<char>::~stdio_filebuf();
+    reinterpret_cast<__gnu_cxx::stdio_filebuf<char> *>(&buf_cin)->__gnu_cxx::stdio_filebuf<char>::~stdio_filebuf();
+    reinterpret_cast<__gnu_cxx::stdio_filebuf<char> *>(&buf_cerr)->__gnu_cxx::stdio_filebuf<char>::~stdio_filebuf();
+}
+
+/* @implements 0x131b30 us _ZNSt8ios_base4Init13_S_ios_createEb
+   WHAT IT DOES: builds the standard streams: the three stdio-backed stream buffers (output and
+   error unbuffered when synchronised with stdio, else BUFSIZ-sized; input with size 1), then cout,
+   cin, cerr and clog on them, ties cin to cout and makes cerr unit-buffered.
+   HOW: placement new into static storage, twice for each stream (the constructor and then
+   init, as libstdc++ 3.3.3 does).
+   WAITS: no
+   entry: sync; exit: nothing */
+void ios_base::Init::_S_ios_create(bool __sync)
+{
+    int __bufsize = __sync ? 0 : static_cast<int>(BUFSIZ);
+    new (&buf_cout) __gnu_cxx::stdio_filebuf<char>(stdout, ios_base::out, __bufsize);
+    new (&buf_cin) __gnu_cxx::stdio_filebuf<char>(stdin, ios_base::in, 1);
+    new (&buf_cerr) __gnu_cxx::stdio_filebuf<char>(stderr, ios_base::out, __bufsize);
+    new (&cout) ostream(reinterpret_cast<streambuf *>(&buf_cout));
+    new (&cin) istream(reinterpret_cast<streambuf *>(&buf_cin));
+    new (&cerr) ostream(reinterpret_cast<streambuf *>(&buf_cerr));
+    new (&clog) ostream(reinterpret_cast<streambuf *>(&buf_cerr));
+    cout.init(reinterpret_cast<streambuf *>(&buf_cout));
+    cin.init(reinterpret_cast<streambuf *>(&buf_cin));
+    cerr.init(reinterpret_cast<streambuf *>(&buf_cerr));
+    clog.init(reinterpret_cast<streambuf *>(&buf_cerr));
+    cin.tie(&cout);
+    cerr.flags(ios_base::unitbuf);
 }
 
 /* @implements 0x131e14 us _ZNSt8ios_base4InitC2Ev
@@ -134,11 +77,11 @@ void ios_base::Init::_S_ios_destroy()
    WHAT IT DOES: the same constructor (complete object version). */
 ios_base::Init::Init()
 {
-    if (_S_refcount == 0) {
+    if (_S_ios_base_init == 0) {
         _S_synced_with_stdio = true;
         _S_ios_create(true);
     }
-    ++_S_refcount;
+    ++_S_ios_base_init;
 }
 
 /* @implements 0x131eac us _ZNSt8ios_base4InitD2Ev
@@ -149,7 +92,7 @@ ios_base::Init::Init()
    WHAT IT DOES: the same destructor (complete object version). */
 ios_base::Init::~Init()
 {
-    if (--_S_refcount == 0)
+    if (--_S_ios_base_init == 0)
         _S_ios_destroy();
 }
 
@@ -165,30 +108,27 @@ int ios_base::xalloc() throw()
     return __exchange_and_add(&_S_top, 1) + 4;
 }
 
-/* @draft 0x131f80 us _ZNSt8ios_base13_M_grow_wordsEi
+/* @implements 0x131f80 us _ZNSt8ios_base13_M_grow_wordsEi
    WHAT IT DOES: makes the stream's user-defined word array big enough for an index and returns
    that word. Up to 8 words live inside the stream; more are allocated, the old ones copied over
    and the old array freed. A failure to allocate, or an index of INT_MAX or over, sets the bad
    bit (and throws ios_base::failure when the exception mask asks for it) and answers the dummy
    word.
-   HOW: new[] inside a catch-all.
+   HOW: new[] inside a catch-all; the limit is numeric_limits<int>::max() (a call to the inline
+   function keeps retail's run-time slt; the bare constant folds to a compare for equality).
    WAITS: no
-   entry: this, the index; exit: the word
-   Not exact (86 of 101 words; 400 against 404 bytes): the statements and calls match but the
-   block order does not. Retail tests ix < INT_MAX and branches forward to the allocation
-   (placed after the shared tail), with the bad-bit error block falling through; ours places the
-   allocation first. No source shape found yet. */
+   entry: this, the index; exit: the word*/
 ios_base::_Words &ios_base::_M_grow_words(int ix)
 {
     int newsize = _S_local_word_size;
     _Words *words = _M_local_word;
     if (ix > _S_local_word_size - 1) {
-        if (ix < 0x7fffffff) {
+        if (ix < numeric_limits<int>::max()) {
             newsize = ix + 1;
             try {
                 words = new _Words[newsize];
             } catch (...) {
-                _M_streambuf_state |= 1;
+                _M_streambuf_state |= badbit;
                 if (_M_streambuf_state & _M_exception)
                     __throw_ios_failure("ios_base::_M_grow_words failure");
                 return _M_word_zero;
@@ -200,7 +140,7 @@ ios_base::_Words &ios_base::_M_grow_words(int ix)
                 _M_word = 0;
             }
         } else {
-            _M_streambuf_state |= 1;
+            _M_streambuf_state |= badbit;
             if (_M_streambuf_state & _M_exception)
                 __throw_ios_failure("ios_base::_M_grow_words failure");
             return _M_word_zero;
@@ -237,11 +177,13 @@ locale ios_base::imbue(const locale &loc)
     return old;
 }
 
-/* @implements 0x1321d0 us _ZNSt8ios_baseC1Ev
+/* @implements 0x1321d0 us _ZNSt8ios_baseC2Ev
    WHAT IT DOES: the stream base constructor: no callbacks, the dummy word cleared, the 8 local
    words cleared and in use, and the stream's locale set to the default locale.
    WAITS: no
    entry: this; exit: nothing */
+/* @implements 0x13222c us _ZNSt8ios_baseC1Ev
+   WHAT IT DOES: the same constructor (complete object version). */
 ios_base::ios_base() throw()
     : _M_callbacks(0), _M_word_size(_S_local_word_size), _M_word(_M_local_word)
 {
