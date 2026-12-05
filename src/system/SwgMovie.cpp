@@ -86,7 +86,7 @@ struct Renderer {
     virtual void v9();
     virtual void v10();
     virtual void v11();
-    virtual void *v12(int, int, int, int);
+    virtual void *v12();
 };
 
 /* The two attached controller objects at +224 and +228: slot 2 attaches them to the movie. */
@@ -120,6 +120,17 @@ struct SoundController {
 struct Entry {
     int type;
     int offset;
+};
+
+/* An input event: a type, then a bit index (types 5 and 6) or two floats (type 1). */
+enum EventType { EvNone = 0, EvPoint = 1, EvDown = 5, EvUp = 6 };
+struct Event {
+    EventType type;
+    union {
+        float f;
+        signed char bit;
+    } a;
+    float g;
 };
 
 enum Mode { Mode0, Mode1, Mode2 };
@@ -199,7 +210,12 @@ struct MovieData {
 
 }
 
+struct Replay;
+extern "C" void f_161fbc(Replay *);
+extern "C" void f_161ff8(Replay *);
 void f_15a754(void *);
+int f_15e1f0(void *, const swg::Event *);
+void f_15ff90(swg::Item252 *, const swg::Event *);
 void f_15a7b0(void *, void *);
 void f_160a88(void *);
 void f_15fe18(void *);
@@ -264,12 +280,13 @@ struct Movie {
     int m284;
     float m288, m292;
     int bits[8];
-    bool m328;
+    signed char m328;
 
     Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, unsigned char v268);
     ~Movie();
     void f_15b950(void *file);
     void f_15ba88();
+    void f_15bbac(const Event *e);
     void f_15bee8(Mode v);
     int f_15c0f0(int i);
     const char *f_15c098(int k, int i);
@@ -361,6 +378,14 @@ Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundCon
     f_15ba80(v268);
 }
 
+/* @draft 0x15b170 us _ZN3swg5MovieC1EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
+   WHAT IT DOES: The complete-object constructor of Movie: the same source as the base-object
+   constructor above (no virtual bases), compiled as a second copy; it differs from 0x15af2c only in
+   its jump targets.
+   HOW: as _ZN3swg5MovieC2EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih.
+   WAITS: no
+   entry: as above; exit: none */
+
 /* @implements 0x15b3b4 us _ZN3swg5MovieD2Ev
    WHAT IT DOES: Destroys a movie: when it has a +244 object, calls the renderer's slot 6; then
    the file data goes away.
@@ -404,8 +429,10 @@ void Movie::f_15b950(void *file)
    entry: a0 this; exit: none
    Remaining difference (15 of 73 words): retail stores the result of f_15c07c (+248) before loading the
    arguments of the next renderer call (the file data pointers); here those loads are issued first. The
-   flag at +328 is a bool (a char store would be ordered against every other store): that moved the nine
-   clearing stores into retail's order (24 -> 15 words). */
+   flag at +328 is a signed char now (f_15bbac stores the raw bit index there and its reload of the event type
+   after that store needs a char store); as a bool the nine clearing stores came in retail's order (15 words),
+   as a char sched1 issues the byte store first (it has dependants in the later blocks: alias set 0
+   against the loads through the file data pointer), 24 words. */
 void Movie::f_15ba88()
 {
     int p = item244;
@@ -429,6 +456,55 @@ void Movie::f_15ba88()
     item244 = renderer->v5(0, d, d->base + d->entries.b[d->header->m192].offset, item248, 0);
     if (sound)
         sound->v4();
+}
+
+/* @implements 0x15bbac us _ZN3swg5Movie8f_15bbacEPKNS_5EventE
+   WHAT IT DOES: Takes an input event while the movie runs: type 1 stores two floats (+288, +292),
+   type 5 sets and type 6 clears a bit of the word array at +296 (type 5 also remembers the
+   bit index at +328); then types 5 and 6 are passed to the +244 object and to the replayer the
+   renderer provides, and any other type goes to the +252 object when it belongs to the current range.
+   HOW: two switches on the type; the second reads the event again. The type is an enum, so an
+   int store (the bit word) does not make the second read reload it, while the byte store of the
+   bit index (a char, alias set 0) does (type 5 reloads it, type 6 does not).
+   WAITS: no
+   entry: a0 this, a1 event; exit: none */
+void Movie::f_15bbac(const Event *e)
+{
+    if (flag0)
+        return;
+    if (!flag2)
+        return;
+    switch (e->type) {
+    case 1:
+        m288 = e->a.f;
+        m292 = e->g;
+        break;
+    case 5: {
+        signed char b = e->a.bit;
+        m328 = b;
+        bits[b >> 5] |= 1 << (b & 31);
+        break;
+    }
+    case 6: {
+        signed char b = e->a.bit;
+        bits[b >> 5] &= ~(1 << (b & 31));
+        break;
+    }
+    }
+    switch (e->type) {
+    case 5:
+        f_15e1f0((void *)item244, e);
+        f_161ff8((Replay *)renderer->v12());
+        break;
+    case 6:
+        f_15e1f0((void *)item244, e);
+        f_161fbc((Replay *)renderer->v12());
+        break;
+    default:
+        if (item252 && item252->m24 == range256)
+            f_15ff90(item252, e);
+        break;
+    }
 }
 
 /* @implements 0x15bee8 us _ZN3swg5Movie8f_15bee8ENS_4ModeE
@@ -750,7 +826,7 @@ bool Movie::TestBit(signed char i)
    entry: a0 this, a1..a3 and t0 values; exit: v0 the built object */
 void *Movie::f_15c35c(int a, int b, int c, int d)
 {
-    void *r = renderer->v12(a, b, c, d);
+    void *r = renderer->v12();
     return f_161e94(r, (void *)item244, a, b, c, d);
 }
 

@@ -344,6 +344,12 @@ void ItemSelector::f_1601c4(const Command *c)
    entry: a0 = first, a1 = last, a2 = predicate by reference; exit: v0 = match or last */
 template Item36 *std::find_if<Item36 *, HitTest>(Item36 *, Item36 *, HitTest, std::random_access_iterator_tag);
 
+/* @draft 0x15fd18 us _ZN12ItemSelectorC1EP9ItemOwnerPvP7SwgFileiP10ItemRecord
+   WHAT IT DOES: The complete-object constructor of ItemSelector: a second copy of the base-object
+   constructor below (no virtual bases), same differences.
+   WAITS: no
+   entry: as 0x15fc18; exit: none */
+
 /* @draft 0x15fc18 us _ZN12ItemSelectorC2EP9ItemOwnerPvP7SwgFileiP10ItemRecord
    WHAT IT DOES: builds a selector over the items of one record of the movie file and looks up its
    three sounds by name ("_CANTPRESSBUTTON", "_CANTTHROUGHBUTTON", "_NOFOCUSRULE").

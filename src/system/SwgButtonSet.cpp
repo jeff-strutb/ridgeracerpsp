@@ -43,6 +43,12 @@ struct ButtonController {
 };
 }
 
+/* @draft 0x160834 us _ZN3swg16ButtonControllerC1EP8SwgTable
+   WHAT IT DOES: The complete-object constructor of a button controller: a second copy of the
+   base-object constructor below (no virtual bases), same differences.
+   WAITS: no
+   entry: as 0x1607cc; exit: none */
+
 /* @draft 0x1607cc us _ZN3swg16ButtonControllerC2EP8SwgTable
    WHAT IT DOES: Base-object constructor of a button controller: sets its vtable, clears two
    words, stores the source table and the table's item range (first, end = first + count, count),
