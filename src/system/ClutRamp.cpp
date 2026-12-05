@@ -11,7 +11,7 @@ unsigned char *f_021b38(unsigned int size);
 unsigned int f_021d38(void);
 
 /* The pixel format (owned by the graphics system). */
-extern int D_23c1c0;
+extern int g_pixelFormat;
 
 /* A point of the ramp: where its segment ends, its colour up to the limit and past it. The
    list ends with an end of -1. */
@@ -98,7 +98,7 @@ extern "C" unsigned int *f_0cb3f4(const RampPoint *pts, int limit, const RampTex
     *p++ = (((unsigned int)v >> 24) & 0xf) << 16 | 0x10000000;
     *p++ = ((unsigned int)v & 0xffffff) | 0x01000000;
     *p++ = nv | 0x04010000;
-    *p++ = D_23c1c0 | 0xd2000000;
+    *p++ = g_pixelFormat | 0xd2000000;
     unsigned int r = f_021d38();
     *p++ = (r & 0xffffff) | 0x9c000000;
     *p++ = ((r >> 24) << 16) | 0x9d000200;

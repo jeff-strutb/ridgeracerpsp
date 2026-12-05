@@ -26,7 +26,7 @@ struct View {
 struct CInfo;
 
 extern "C" {
-void *f_125c4c(unsigned int align, unsigned int size);
+void *memalign(unsigned int align, unsigned int size);
 CInfo *f_02347c(unsigned int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 unsigned int *f_0cd528(unsigned int *p);
@@ -61,7 +61,7 @@ struct Particle {
 template <class T> struct Ring {
     void Init(int n)
     {
-        buf = (T *)f_125c4c(64, n * sizeof(T));
+        buf = (T *)memalign(64, n * sizeof(T));
         tail = head = 0;
         size = n;
     }

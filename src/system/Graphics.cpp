@@ -14,10 +14,10 @@ void sceKernelDcacheWritebackAll(void);
 int sceDisplayWaitVblankStart(void);
 void *sceGeEdramGetAddr(void);
 
-void *f_125c4c(unsigned int align, unsigned int size);
+void *memalign(unsigned int align, unsigned int size);
 int puts(const char *fmt, ...);
 void f_115e98(void);
-void f_115f60(void);
+void GuTerm(void);
 void f_115f8c(int cid, void *list, int size);
 void f_116258(void);
 int f_1165c4(void);
@@ -38,7 +38,7 @@ void f_117fb4(int x, int y);
 void f_1178a8(int mode);
 void f_1178d0(int mode);
 void f_1178f8(int mode);
-void f_1180c8(int x, int y);
+void GuOffset(int x, int y);
 void f_11839c(int mode);
 void f_1183f0(int mode);
 void f_118738(int op, int src);
@@ -53,7 +53,7 @@ void f_118c48(int func, int ref, int mask);
 void f_118c80(int func);
 void f_118ca0(int mask);
 void f_118d04(int x, int y, int w, int h);
-void f_118e30(int op, int src, int dst, unsigned int srcfix, unsigned int dstfix);
+void GuBlendFunc(int op, int src, int dst, unsigned int srcfix, unsigned int dstfix);
 unsigned int *ChunkLinkAddress(void *p);
 void SwapDisplayList(void);
 }
@@ -102,8 +102,8 @@ void InitGraphics(unsigned int size)
 {
     size = (size >> 1) & ~15;
     g_displayListSize = size;
-    g_displayLists[0] = f_125c4c(64, size);
-    g_displayLists[1] = f_125c4c(64, size);
+    g_displayLists[0] = memalign(64, size);
+    g_displayLists[1] = memalign(64, size);
     if (g_displayLists[0] == 0 || g_displayLists[1] == 0) {
         puts("Error(PSPInit) : Displaylist buffer memory not allocated.");
         abort();
@@ -121,7 +121,7 @@ void InitGraphics(unsigned int size)
     f_117cf8(0x88000, 512);
     g_bufferOffsets[2] = 0x88000;
     g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x88000;
-    f_1180c8(1808, 1912);
+    GuOffset(1808, 1912);
     SetGeViewport(2048, 2048, 480, 272);
     f_1178a8(0);
     f_1178f8(0);
@@ -135,7 +135,7 @@ void InitGraphics(unsigned int size)
     f_118d04(0, 0, 480, 272);
     f_1166d4(2);
     f_116898(3);
-    f_118e30(0, 2, 3, 0, 0);
+    GuBlendFunc(0, 2, 3, 0, 0);
     f_1166d4(4);
     f_11839c(0);
     f_1166d4(5);
@@ -397,7 +397,7 @@ void ShutGraphics(void)
     WaitGraphics();
     free(g_displayLists[0]);
     free(g_displayLists[1]);
-    f_115f60();
+    GuTerm();
 }
 
 /* @implements 0x021cf8 us _Z22GetDisplayBufferOffsetv
@@ -486,7 +486,7 @@ void SwitchPixelFormat(int psm, unsigned int fill)
     v = (unsigned int *)sceGeEdramGetAddr();
     for (i = 0; i < 0x44000; i++)
         *v++ = fill;
-    list = f_125c4c(64, 1024);
+    list = memalign(64, 1024);
     f_115f8c(0, list, 1024);
     if (psm == 3) {
         f_117b98(3, 0, 512);

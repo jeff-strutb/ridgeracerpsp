@@ -5,8 +5,8 @@
 #include <math.h>
 
 extern "C" {
-float f_099fc4(float a);
-float f_09a154(float a);
+float SinPolyHalfTurn(float a);
+float CosPolyHalfTurn(float a);
 }
 
 /* An angle in radians, passed by value in an integer register. */
@@ -46,8 +46,8 @@ struct Vec4 {
    WHAT IT DOES: Rotates the pair (x, y) by the angle in its plane. */
 void f_09b394(Angle a, float &x, float &y)
 {
-    float c = f_099fc4(a.Rad());
-    float s = f_09a154(a.Rad());
+    float c = SinPolyHalfTurn(a.Rad());
+    float s = CosPolyHalfTurn(a.Rad());
     float px = x, py = y;
     x = px * s - py * c;
     y = px * c + py * s;

@@ -7,7 +7,7 @@ namespace std { void terminate(); }
 extern int D_1d8294;
 extern char D_290bc0[];
 extern "C" void f_1525c4(void);
-extern "C" void f_125e14(int n);
+extern "C" void malloc(int n);
 
 /* @implements 0x1525d0 us f_1525d0
    WHAT IT DOES: clears the flag word, and forces it to zero when it is negative.
@@ -35,7 +35,7 @@ extern "C" char *f_1525fc(void)
 
 /* @draft 0x15261c us f_15261c
    WHAT IT DOES: hands out the runtime object at D_290bc0 once the flag word is zero.
-   HOW: a negative flag is cleared by f_1525d0; any flag still non zero calls f_125e14(8) and
+   HOW: a negative flag is cleared by f_1525d0; any flag still non zero calls malloc(8) and
    terminates.
    WAITS: no
    entry: reads D_1d8294; exit: v0 = &D_290bc0
@@ -46,7 +46,7 @@ extern "C" char *f_15261c(void)
 {
     while (D_1d8294 != 0) {
         if (D_1d8294 >= 0) {
-            f_125e14(8);
+            malloc(8);
             std::terminate();
         }
         f_1525d0();

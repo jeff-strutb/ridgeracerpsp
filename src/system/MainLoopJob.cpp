@@ -173,7 +173,7 @@ extern char g_sequence[];
 extern char g_sound[];
 extern char g_netSession[];
 extern CStream g_streamManager;
-extern char D_242cb0[];
+extern char g_bgm[];
 extern char g_radioInterface[];
 extern CTable g_courseDataBase;
 extern CTable D_240740;
@@ -288,7 +288,7 @@ void System::CMainLoopJob::Begin()
     D_1d8f00.Allocate("StreamCommon", 0, 0);
     D_1d8f00.f_002734(0);
     f_095854(g_streamManager.m4, 0, D_1d8f00.FindFile("BgmHeader"));
-    f_096334(D_242cb0);
+    f_096334(g_bgm);
     void *tbl = D_1d8f00.FindFile("DjTbl");
     f_093fe0(g_radioInterface, tbl, D_1d8f00.FindFile("DjDrive"));
     g_startupStage = 4;

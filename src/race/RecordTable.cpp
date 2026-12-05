@@ -19,12 +19,12 @@ struct Matrix {
 };
 
 extern "C" {
-void f_02842c(void);
-void f_0284bc(float a);
-void f_0284fc(float a);
-void f_02853c(float a);
-void f_0287cc(float x, float y, float z);
-void f_02884c(float x, float y, float z);
+void SetIdentityTransform(void);
+void RotateX(float a);
+void RotateY(float a);
+void RotateZ(float a);
+void Translate(float x, float y, float z);
+void Scale(float x, float y, float z);
 void f_028c70(void);
 void f_028ca8(void);
 void f_028d94(Matrix *m);
@@ -116,7 +116,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
     az.v = 0;
     f_028c70();
     if (!useBase)
-        f_02842c();
+        SetIdentityTransform();
     else
         f_028e9c(base);
     p = pb->nodes;
@@ -128,13 +128,13 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                 AnimRec *rec = &pb->recs[id];
                 switch (rec->kind) {
                 case 0:
-                    f_02884c((float)d[0], 1.0f, 1.0f);
+                    Scale((float)d[0], 1.0f, 1.0f);
                     break;
                 case 1:
-                    f_02884c(1.0f, (float)d[0], 1.0f);
+                    Scale(1.0f, (float)d[0], 1.0f);
                     break;
                 case 2:
-                    f_02884c(1.0f, 1.0f, (float)d[0]);
+                    Scale(1.0f, 1.0f, (float)d[0]);
                     break;
                 case 3: {
                     Bytes4 x, y, z;
@@ -143,7 +143,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                     y.b.b0 = d[0]; y.b.b1 = d[1]; y.b.b2 = d[2]; y.b.b3 = d[3];
                     d += 4;
                     z.b.b0 = d[0]; z.b.b1 = d[1]; z.b.b2 = d[2]; z.b.b3 = d[3];
-                    f_02884c(x.f, y.f, z.f);
+                    Scale(x.f, y.f, z.f);
                     break;
                 }
                 case 4: {
@@ -153,7 +153,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                         unsigned short a = ax.v;
                         rx = a;
                     }
-                    f_0284bc(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 }
                 case 5: {
@@ -163,7 +163,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                         unsigned short a = ay.v;
                         rx = a;
                     }
-                    f_0284fc(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 }
                 case 6: {
@@ -173,24 +173,24 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                         unsigned short a = az.v;
                         rx = a;
                     }
-                    f_02853c(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 }
                 case 7: {
                     f_0e1e34(pb, d, &rx, &ry, &rz);
-                    f_02853c(rz * 6.28318548f * (1.0f / 65536.0f));
-                    f_0284fc(ry * 6.28318548f * (1.0f / 65536.0f));
-                    f_0284bc(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 }
                 case 8:
-                    f_0287cc((float)d[0], 0.0f, 0.0f);
+                    Translate((float)d[0], 0.0f, 0.0f);
                     break;
                 case 9:
-                    f_0287cc(0.0f, (float)d[0], 0.0f);
+                    Translate(0.0f, (float)d[0], 0.0f);
                     break;
                 case 10:
-                    f_0287cc(0.0f, 0.0f, (float)d[0]);
+                    Translate(0.0f, 0.0f, (float)d[0]);
                     break;
                 case 11: {
                     Bytes4 x, y, z;
@@ -199,7 +199,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                     y.b.b0 = d[0]; y.b.b1 = d[1]; y.b.b2 = d[2]; y.b.b3 = d[3];
                     d += 4;
                     z.b.b0 = d[0]; z.b.b1 = d[1]; z.b.b2 = d[2]; z.b.b3 = d[3];
-                    f_0287cc(x.f, y.f, z.f);
+                    Translate(x.f, y.f, z.f);
                     break;
                 }
                 }
@@ -207,7 +207,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
             }
         } else {
             if (!useBase)
-                f_02842c();
+                SetIdentityTransform();
             else
                 f_028e9c(base);
         }
@@ -241,7 +241,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
     short id;
 
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     ax.v = 0;
     ay.v = 0;
     az.v = 0;
@@ -255,13 +255,13 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                 AnimRec *rec = &pb->recs[id];
                 switch (rec->kind) {
                 case 0:
-                    f_02884c((float)d[0], 1.0f, 1.0f);
+                    Scale((float)d[0], 1.0f, 1.0f);
                     break;
                 case 1:
-                    f_02884c(1.0f, (float)d[0], 1.0f);
+                    Scale(1.0f, (float)d[0], 1.0f);
                     break;
                 case 2:
-                    f_02884c(1.0f, 1.0f, (float)d[0]);
+                    Scale(1.0f, 1.0f, (float)d[0]);
                     break;
                 case 3: {
                     Bytes4 x, y, z;
@@ -270,7 +270,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                     y.b.b0 = d[0]; y.b.b1 = d[1]; y.b.b2 = d[2]; y.b.b3 = d[3];
                     d += 4;
                     z.b.b0 = d[0]; z.b.b1 = d[1]; z.b.b2 = d[2]; z.b.b3 = d[3];
-                    f_02884c(x.f, y.f, z.f);
+                    Scale(x.f, y.f, z.f);
                     break;
                 }
                 case 4:
@@ -280,7 +280,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                         unsigned short a = ax.v;
                         rx = a;
                     }
-                    f_0284bc(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 case 5:
                     ay.b[0] = d[0];
@@ -289,7 +289,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                         unsigned short a = ay.v;
                         rx = a;
                     }
-                    f_0284fc(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 case 6:
                     az.b[0] = d[0];
@@ -298,7 +298,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                         unsigned short a = az.v;
                         rx = a;
                     }
-                    f_02853c(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 case 7: {
                     Bytes4 x, y, z;
@@ -307,21 +307,21 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                     y.b.b0 = t[0]; y.b.b1 = t[1]; y.b.b2 = t[2]; y.b.b3 = t[3];
                     t += 4;
                     z.b.b0 = t[0]; z.b.b1 = t[1]; z.b.b2 = t[2]; z.b.b3 = t[3];
-                    f_0287cc(x.f, y.f, z.f);
+                    Translate(x.f, y.f, z.f);
                     f_0e1e34(pb, d, &rx, &ry, &rz);
-                    f_02853c(rz * 6.28318548f * (1.0f / 65536.0f));
-                    f_0284fc(ry * 6.28318548f * (1.0f / 65536.0f));
-                    f_0284bc(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
                     break;
                 }
                 case 8:
-                    f_0287cc((float)d[0], 0.0f, 0.0f);
+                    Translate((float)d[0], 0.0f, 0.0f);
                     break;
                 case 9:
-                    f_0287cc(0.0f, (float)d[0], 0.0f);
+                    Translate(0.0f, (float)d[0], 0.0f);
                     break;
                 case 10:
-                    f_0287cc(0.0f, 0.0f, (float)d[0]);
+                    Translate(0.0f, 0.0f, (float)d[0]);
                     break;
                 case 11: {
                     Bytes4 x, y, z;
@@ -330,7 +330,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                     y.b.b0 = d[0]; y.b.b1 = d[1]; y.b.b2 = d[2]; y.b.b3 = d[3];
                     d += 4;
                     z.b.b0 = d[0]; z.b.b1 = d[1]; z.b.b2 = d[2]; z.b.b3 = d[3];
-                    f_0287cc(x.f, y.f, z.f);
+                    Translate(x.f, y.f, z.f);
                     break;
                 }
                 case 12:
@@ -342,7 +342,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                 f_028d94(&out[id]);
             }
         } else {
-            f_02842c();
+            SetIdentityTransform();
         }
     }
     f_028ca8();
@@ -1048,9 +1048,9 @@ extern "C" void f_0e0efc(Matrix *out, Key *keys, AnimData *pb, int mirror, int m
     if (mode == 1)
         f_028e9c(base);
     else
-        f_02842c();
+        SetIdentityTransform();
     if (mirror == 1)
-        f_02884c(-1.0f, 1.0f, 1.0f);
+        Scale(-1.0f, 1.0f, 1.0f);
     p = pb->nodes;
     while ((id = Read16(p)) != -2) {
         p += 2;
@@ -1059,43 +1059,43 @@ extern "C" void f_0e0efc(Matrix *out, Key *keys, AnimData *pb, int mirror, int m
             Key *k = &keys[id];
             switch (rec->kind) {
             case 0:
-                f_02884c(k->s[0], 1.0f, 1.0f);
+                Scale(k->s[0], 1.0f, 1.0f);
                 break;
             case 1:
-                f_02884c(1.0f, k->s[1], 1.0f);
+                Scale(1.0f, k->s[1], 1.0f);
                 break;
             case 2:
-                f_02884c(1.0f, 1.0f, k->s[2]);
+                Scale(1.0f, 1.0f, k->s[2]);
                 break;
             case 3:
-                f_02884c(k->s[0], k->s[1], k->s[2]);
+                Scale(k->s[0], k->s[1], k->s[2]);
                 break;
             case 4:
-                f_0284bc(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 5:
-                f_0284fc(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 6:
-                f_02853c(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
+                RotateZ(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 7:
-                f_0287cc(k->t[0], k->t[1], k->t[2]);
-                f_02853c(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
-                f_0284fc(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
-                f_0284bc(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
+                Translate(k->t[0], k->t[1], k->t[2]);
+                RotateZ(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 8:
-                f_0287cc(k->t[0], 0.0f, 0.0f);
+                Translate(k->t[0], 0.0f, 0.0f);
                 break;
             case 9:
-                f_0287cc(0.0f, k->t[1], 0.0f);
+                Translate(0.0f, k->t[1], 0.0f);
                 break;
             case 10:
-                f_0287cc(0.0f, 0.0f, k->t[2]);
+                Translate(0.0f, 0.0f, k->t[2]);
                 break;
             case 11:
-                f_0287cc(k->t[0], k->t[1], k->t[2]);
+                Translate(k->t[0], k->t[1], k->t[2]);
                 break;
             case 12:
             case 13:
@@ -1108,9 +1108,9 @@ extern "C" void f_0e0efc(Matrix *out, Key *keys, AnimData *pb, int mirror, int m
             if (mode == 1)
                 f_028e9c(base);
             else
-                f_02842c();
+                SetIdentityTransform();
             if (mirror == 1)
-                f_02884c(-1.0f, 1.0f, 1.0f);
+                Scale(-1.0f, 1.0f, 1.0f);
         }
     }
     f_028ca8();
@@ -1160,7 +1160,7 @@ extern "C" void f_0e12c0(Matrix *out, Key *keys, AnimData *pb, int mode, Matrix 
     if (mode == 1)
         f_028e9c(base);
     else
-        f_02842c();
+        SetIdentityTransform();
     p = pb->nodes;
     while ((id = Read16(p)) != -2) {
         p += 2;
@@ -1169,18 +1169,18 @@ extern "C" void f_0e12c0(Matrix *out, Key *keys, AnimData *pb, int mode, Matrix 
             if (rec->parent == -1) {
                 int k = rec->key;
                 Key *kk = &keys[k];
-                f_0287cc(kk->t[0], kk->t[1], kk->t[2]);
-                f_02853c(kk->r[2] * 6.28318548f * (1.0f / 65536.0f));
-                f_0284fc(kk->r[1] * 6.28318548f * (1.0f / 65536.0f));
-                f_0284bc(kk->r[0] * 6.28318548f * (1.0f / 65536.0f));
-                f_02884c(kk->s[0], kk->s[1], kk->s[2]);
+                Translate(kk->t[0], kk->t[1], kk->t[2]);
+                RotateZ(kk->r[2] * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(kk->r[1] * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(kk->r[0] * 6.28318548f * (1.0f / 65536.0f));
+                Scale(kk->s[0], kk->s[1], kk->s[2]);
                 f_028d94(&out[k]);
             }
         } else {
             if (mode == 1)
                 f_028e9c(base);
             else
-                f_02842c();
+                SetIdentityTransform();
         }
     }
     f_028ca8();

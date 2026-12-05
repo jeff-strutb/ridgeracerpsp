@@ -69,7 +69,7 @@ public:
     virtual void v4() = 0;
     virtual void v5() = 0;
 };
-extern CRace2DBase *D_1d3d40;
+extern CRace2DBase *g_currentOverlay;
 
 /* The part of the main loop job read here. */
 struct MainLoopJobView {
@@ -321,7 +321,7 @@ void f_1184d8(int a);
 void f_1185dc(int light, int what, int color);
 void f_118428(int light, int what, int n, const float *v);
 void f_116898(int a);
-void f_118b64(int a, float b, float c);
+void GuFog(int a, float b, float c);
 
 /* The camera and matrix helpers (Transform.cpp and others). */
 struct Matrix {
@@ -816,7 +816,7 @@ void f_0eb440(View *v2, View *v, int unused)
    with the full screen copy when the race is the second one. Clears the first blink flag.
    Each pass's display list pointer is its own variable (one shared variable is allocated to
    a2, the fade pass's register, instead of a1).
-   Remaining difference: 2 words, the second pass's f_118b64 float arguments are loaded 240
+   Remaining difference: 2 words, the second pass's GuFog float arguments are loaded 240
    then 236 (retail 236 then 240). Named cause (sched1, -da): in the second pass ls dies at
    the m240 load (its last use), so that insn's register weight is 0 and rank_for_schedule
    issues it first; in the first pass ls stays live and the loads keep retail's order. Retail
@@ -852,7 +852,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_116898(12);
     f_116898(13);
     f_116898(14);
-    f_118b64(ls->m232, ls->m236, ls->m240);
+    GuFog(ls->m232, ls->m236, ls->m240);
     EndCallList();
     unsigned int *p = f_0216d8();
     p = f_0cc584(v, p);
@@ -882,7 +882,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_116898(12);
     f_116898(13);
     f_116898(14);
-    f_118b64(ls->m232, ls->m236, ls->m240);
+    GuFog(ls->m232, ls->m236, ls->m240);
     EndCallList();
     unsigned int *q = f_0216d8();
     q = f_0cc584(v, q);
@@ -918,7 +918,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
    the game is running normally with the blink on and its second flag off. */
 void f_0ec1cc(void)
 {
-    D_1d3d40->v4();
+    g_currentOverlay->v4();
     if (g_mainLoopJob->m11 || g_mainLoopJob->m12 || !D_27ecb1 || D_27ecb2)
-        D_1d3d40->v5();
+        g_currentOverlay->v5();
 }

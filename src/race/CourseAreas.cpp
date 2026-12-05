@@ -39,7 +39,7 @@ extern "C" {
 void f_0af678(PolySet *p, void *data);
 unsigned short f_0af9c4(PolySet *p, const Vec4 *v, float *h);
 unsigned short f_0b0234(PolySet *p, const Vec4 *v, float *h);
-void f_0af5e8(PolySet *p, unsigned short *id);
+void LookupStepTable(PolySet *p, unsigned short *id);
 float atan2f(float y, float x);
 float sqrtf(float x);
 }
@@ -50,22 +50,22 @@ union Angle {
 };
 
 extern "C" {
-Angle *f_099b98(Angle *a);
+Angle *WrapAngleSplitTurn(Angle *a);
 float f_099efc(float x);
 float f_09a07c(float x);
 float f_09a86c(float y, float x);
-float f_099fc4(float a);
-float f_09a154(float a);
+float SinPolyHalfTurn(float a);
+float CosPolyHalfTurn(float a);
 float f_09a218(float a);
-int f_0af550(const int *a);
+int IntWrapPeriod(const int *a);
 }
 Vec4 f_0b0d98(PolySet *p, const Vec4 *v, unsigned short *id);
 
-extern float D_2456b0;
-extern float D_2456b4;
-extern int D_2456b8;
-extern int D_2456bc;
-extern int D_2456c0;
+extern float g_fullTurn;
+extern float g_halfTurn;
+extern int g_intPeriod;
+extern int g_intHalfPeriod;
+extern int g_intPeriod2;
 extern int D_2456c4;
 
 class CourseAreas {
@@ -126,14 +126,14 @@ void CourseAreas::f_0e1eec(RoadPoint *road, unsigned int roadSize, Danmen *danme
 
     this->n = n;
     this->runOff = runOff;
-    D_2456b4 = (float)n * 0.5f;
+    g_halfTurn = (float)n * 0.5f;
     this->road = road;
     this->danmen = danmen;
-    D_2456bc = n / 2;
+    g_intHalfPeriod = n / 2;
     D_2456c4 = m >> 1;
-    D_2456b0 = (float)n;
-    D_2456b8 = n;
-    D_2456c0 = m;
+    g_fullTurn = (float)n;
+    g_intPeriod = n;
+    g_intPeriod2 = m;
     f_0af678(&this->roadPoly, roadPoly);
     f_0af678(&this->runOffPoly, runOffPoly);
 }
@@ -531,7 +531,7 @@ extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__
    first point is picked by whether the slope (half the difference of the two interpolated
    fields, each scaled by 1/1024) is above a.
    HOW: the ground query of f_0e286c with the run-off set as fallback, then the distance is
-   split into an index and a fraction, the next index wrapped by f_0af550.
+   split into an index and a fraction, the next index wrapped by IntWrapPeriod.
    WAITS: no
    entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction */
 float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
@@ -559,7 +559,7 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
     t = d - (float)i;
     RoadPoint *p0 = &road[i];
     k = i + 1;
-    RoadPoint *p1 = &road[f_0af550(&k)];
+    RoadPoint *p1 = &road[IntWrapPeriod(&k)];
     float k0 = 0.0009765625f;
     float s14 = ((float)p1->m14 - (float)p0->m14) * t + (float)p0->m14;
     float s16 = ((float)p1->m16 - (float)p0->m16) * t + (float)p0->m16;
@@ -569,7 +569,7 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
 }
 
 extern "C" {
-float f_0af478(float *d);
+float AngleWrapTurn(float *d);
 void f_09b394(Angle a, float *z, float *x);
 }
 
@@ -581,7 +581,7 @@ struct ZX {
    WHAT IT DOES: Returns the position on the road at a distance d and a sideways offset (in
    cross section steps): the point between the two road points around d, moved sideways along the
    interpolated heading, and its height from the cross section heights at the offset.
-   HOW: the distance is wrapped (f_0af478) and split into an index and a fraction; the next point
+   HOW: the distance is wrapped (AngleWrapTurn) and split into an index and a fraction; the next point
    wraps to the first when it is past the ring; heading and position are interpolated (the
    heading difference wrapped first); the offset is turned by the heading (f_09b394); the cross
    section index is the offset + 32 clamped to 1..62; the heights of both points are read at that
@@ -594,11 +594,11 @@ void CourseAreas::f_0e2d10(float *outX, float *outY, float *outZ, float side, fl
     ZX pos, off;
     Angle ang, dang, ang2;
 
-    float t = f_0af478(&d);
+    float t = AngleWrapTurn(&d);
     int i = (int)t;
     RoadPoint *p0 = &road[i];
     RoadPoint *p1 = road;
-    if (i + 1 < D_2456b8)
+    if (i + 1 < g_intPeriod)
         p1 = p0 + 1;
     t -= (float)i;
 
@@ -607,14 +607,14 @@ void CourseAreas::f_0e2d10(float *outX, float *outY, float *outZ, float side, fl
     dang.a = (float)p1->angle * 3.14159274f * 3.05175781e-05f - ang.a;
     pos.x += (p1->x - pos.x) * t;
     pos.z = p0->z;
-    f_099b98(&dang);
+    WrapAngleSplitTurn(&dang);
     pos.z += (p1->z - pos.z) * t;
-    ang.a += f_099b98(&dang)->a * t;
-    f_099b98(&ang);
+    ang.a += WrapAngleSplitTurn(&dang)->a * t;
+    WrapAngleSplitTurn(&ang);
     ang2.a = ang.a;
     off.x = side * 1024.0f;
     off.z = 0.0f;
-    f_099b98(&ang2);
+    WrapAngleSplitTurn(&ang2);
     f_09b394(ang2, &off.z, &off.x);
 
     float v = side + 32.0f;
@@ -638,7 +638,7 @@ void CourseAreas::f_0e2d10(float *outX, float *outY, float *outZ, float side, fl
 /* The point index i wrapped into the ring. */
 static inline int RoadWrap(int i)
 {
-    return f_0af550(&i);
+    return IntWrapPeriod(&i);
 }
 
 /* Which side of road point k's heading line the position v lies on (negative: ahead). */
@@ -647,7 +647,7 @@ static inline float RoadSide(const float *v, RoadPoint *list, int k)
     RoadPoint *e = &list[k];
     Angle a;
     a.a = e->angle * 9.5873802e-05f;
-    float t = f_099b98(&a)->a;
+    float t = WrapAngleSplitTurn(&a)->a;
     return (v[1] - e->z) * f_09a07c(t) + (v[0] - e->x) * f_099efc(t);
 }
 
@@ -777,23 +777,23 @@ void CourseAreas::f_0e2f9c(int n, float *side, float *pos, float x, float z)
     float dz = ez - f->z;
     float dx = ex - f->x;
     h.a = f_09a86c(dx, dz);
-    f_099b98(&h);
-    float c = f_099fc4(h.a);
-    float sn = f_09a154(h.a);
+    WrapAngleSplitTurn(&h);
+    float c = SinPolyHalfTurn(h.a);
+    float sn = CosPolyHalfTurn(h.a);
     float den = dx * c + dz * sn;
     float num = (ex - x) * c + (ez - z) * sn;
     float u = (x - ex) * sn - (z - ez) * c;
     ra.a = e->angle * 3.14159274f * 3.05175781e-05f;
-    f_099b98(&ra);
+    WrapAngleSplitTurn(&ra);
     rb.a = f->angle * 3.14159274f * 3.05175781e-05f;
-    f_099b98(&rb);
+    WrapAngleSplitTurn(&rb);
     da.a = h.a - ra.a;
-    f_099b98(&da);
+    WrapAngleSplitTurn(&da);
     float t = u * f_09a218(da.a);
     num += t;
     den += t;
     db.a = h.a - rb.a;
-    f_099b98(&db);
+    WrapAngleSplitTurn(&db);
     den -= u * f_09a218(db.a);
     float r = num / den;
     if (r > 1.0f)
@@ -817,7 +817,7 @@ void CourseAreas::f_0e3a74(int i, unsigned short *a, unsigned short *b)
 /* @draft 0x0e3a9c us CourseAreas8f_0e3a9c
    WHAT IT DOES: Passes the ground polygon below a point in space on to its polygon set.
    Remaining difference: 15/37 words. Retail builds &roadPoly (s0), &v (s1) and &runOffPoly
-   (s2) in the prologue and cross-jumps the run-off arm into the shared f_0af5e8 call (j with
+   (s2) in the prologue and cross-jumps the run-off arm into the shared LookupStepTable call (j with
    move a0,s2 in the slot). Two pointer locals with a call in each arm (tried once) get the
    prologue pointers but neither the cross-jump nor that register order (36 words).
    Tried (2026-11-16): a second pointer local q = &runOffPoly at the top, p = q in the if: this+112
@@ -839,7 +839,7 @@ void CourseAreas::f_0e3a9c(float x, float y, float z)
         p = &runOffPoly;
         id = f_0b0234(p, &v, &h);
     }
-    f_0af5e8(p, &id);
+    LookupStepTable(p, &id);
 }
 
 /* @implements 0x0e3b30 us CourseAreas8f_0e3b30
@@ -889,7 +889,7 @@ struct MapBlock {
     char m12144[16];
     void *Sectors() { return m12144; }
 };
-extern MapBlock D_23c820;
+extern MapBlock g_mapManager;
 
 extern "C" {
 int f_0d5f78(void *d, int v);
@@ -928,7 +928,7 @@ void CourseAreas::f_0e3bb0(int i, float x, float z, float *px, float *py, float 
     Angle t2;
     Angle t3;
     Angle w;
-    int sect = f_0d5f78(D_23c820.Sectors(), i);
+    int sect = f_0d5f78(g_mapManager.Sectors(), i);
     int k;
     int hit;
 
@@ -994,17 +994,17 @@ void CourseAreas::f_0e3bb0(int i, float x, float z, float *px, float *py, float 
     if (hit) {
         float a = f_09a86c(s.x, s.z);
         t1.a = -a;
-        f_099b98(&t1);
+        WrapAngleSplitTurn(&t1);
         f_09b394(t1, &e.z, &e.x);
         t2.a = f_09a86c(e.z, e.y);
         v.x = 0.0f;
         v.y = 0.0f;
         v.z = 1.0f;
         v.w = 1.0f;
-        f_099b98(&t2);
+        WrapAngleSplitTurn(&t2);
         f_09b394(t2, &v.y, &v.z);
         t3.a = a;
-        f_099b98(&t3);
+        WrapAngleSplitTurn(&t3);
         f_09b394(t3, &v.z, &v.x);
         *ux = v.x;
         *uy = v.y;
@@ -1014,8 +1014,8 @@ void CourseAreas::f_0e3bb0(int i, float x, float z, float *px, float *py, float 
     float a = f_0e2260(k);
     float b = f_0e2260(f_0e2690(k + 1));
     w.a = b - a;
-    f_099b98(&w);
+    WrapAngleSplitTurn(&w);
     w.a = w.a * (a - (int)a);
-    f_099b98(&w);
+    WrapAngleSplitTurn(&w);
     *head = a + w.a;
 }

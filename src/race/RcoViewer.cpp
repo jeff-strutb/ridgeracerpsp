@@ -507,7 +507,7 @@ void f_118380(float a);
 void f_1184d8(int a);
 void f_116898(int a);
 void f_1166d4(int a);
-void f_118b64(int a, float b, float c);
+void GuFog(int a, float b, float c);
 void MapManager6Update(MapMgr *mm, int a, RcoViewer *v);
 unsigned int *MapManager4Draw(MapMgr *mm, int a, RcoViewer *v, unsigned int *p);
 void f_11817c(unsigned int c);
@@ -627,7 +627,7 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     f_116898(13);
     f_116898(14);
     f_0e66cc(&v->l1, 3, 0);
-    f_118b64(ls->m232, ls->m236, ls->m240);
+    GuFog(ls->m232, ls->m236, ls->m240);
     EndCallList();
     mm->light.m492++;
     mm->light.m496 += 1.0f;

@@ -26,7 +26,7 @@ struct Matrix {
 struct CInfo;
 
 extern "C" {
-void *f_125c4c(unsigned int align, unsigned int size);
+void *memalign(unsigned int align, unsigned int size);
 CInfo *f_02347c(unsigned int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 void SetIdentityTransform(void);
@@ -122,7 +122,7 @@ public:
    v0 = 0 first (its pseudo then conflicts with v0 and takes a0). Cause not found. */
 int CLeaves::f_035ef0(int n)
 {
-    Leaf *b = (Leaf *)f_125c4c(64, n * sizeof(Leaf));
+    Leaf *b = (Leaf *)memalign(64, n * sizeof(Leaf));
     step = 1;
     buf = b;
     size = n;

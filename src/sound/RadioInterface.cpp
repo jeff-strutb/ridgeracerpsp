@@ -49,7 +49,7 @@ public:
 
 extern "C" {
 void f_0f6ea4(CPlayer *p, void *data);
-void f_0f6bc0(unsigned int seed);
+void SeedSoundRandom(unsigned int seed);
 int f_0f703c(CPlayer *p);
 int f_0f6f60(CPlayer *p);
 void f_0f6f7c(CPlayer *p);
@@ -131,7 +131,7 @@ void CInterface::f_093fe0(void *stream, void *drive)
     f_0f9a08(m0);
     m4 = 0;
     m5 = 0;
-    f_0f6bc0(sceKernelGetSystemTimeLow());
+    SeedSoundRandom(sceKernelGetSystemTimeLow());
     SoundDebugPrint("Radio CInterface: Random Seed:%d\n", sceKernelGetSystemTimeLow());
 }
 

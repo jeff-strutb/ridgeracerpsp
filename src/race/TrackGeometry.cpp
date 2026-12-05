@@ -161,7 +161,7 @@ union Angle {
 };
 
 extern "C" {
-float f_09a9dc(float x, float z);
+float Atan2Poly(float x, float z);
 Angle *WrapAngleSplitTurn(Angle *a);
 void f_09b394(Angle a, float *x, float *y);
 }
@@ -175,7 +175,7 @@ int f_0b1a78(const Vec2 *a, const Vec2 *b)
 {
     Vec2 p = *a;
     Vec2 q = *b;
-    float ang = -f_09a9dc(a->y, a->x);
+    float ang = -Atan2Poly(a->y, a->x);
     Angle t1;
     t1.a = ang;
     WrapAngleSplitTurn(&t1);
@@ -200,7 +200,7 @@ int f_0b1988(const Vec2 *a, const Vec2 *b, const Vec2 *c)
 {
     Vec2 p = *b - *a;
     Vec2 q = *c - *a;
-    float ang = -f_09a9dc(p.y, p.x);
+    float ang = -Atan2Poly(p.y, p.x);
     Angle t1;
     t1.a = ang;
     WrapAngleSplitTurn(&t1);
@@ -674,11 +674,11 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
     Vec2 d;
     d.x = e->z - e->x;
     d.y = e->w - e->y;
-    float edgeAng = f_09a9dc(d.y, d.x);
+    float edgeAng = Atan2Poly(d.y, d.x);
     Vec2 v;
     v.x = -out->x;
     v.y = -out->y;
-    float vAng = -f_09a9dc(v.y, v.x);
+    float vAng = -Atan2Poly(v.y, v.x);
     float vLen = Len2(v);
     Angle diff;
     diff.a = vAng - -edgeAng;
@@ -707,10 +707,10 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
     Angle da;
     if (diff.a < 1.5707963705062866f) {
         n = (const PlaneRec *)((const char *)e + 8);
-        da.a = -f_09a9dc(n->w - n->y, n->z - n->x) - -edgeAng;
+        da.a = -Atan2Poly(n->w - n->y, n->z - n->x) - -edgeAng;
     } else {
         n = (const PlaneRec *)((const char *)e - 8);
-        da.a = -edgeAng + f_09a9dc(n->w - n->y, n->z - n->x);
+        da.a = -edgeAng + Atan2Poly(n->w - n->y, n->z - n->x);
     }
     WrapAngleSplitTurn(&da);
     if (da.a < -1.5717964172363281f)
@@ -1022,7 +1022,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     V1808 = V1872;
     V1840 = V1872;
     V1856 = V1872;
-    ang = -f_09a9dc(V1808.y, V1808.x);
+    ang = -Atan2Poly(V1808.y, V1808.x);
     rad = o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
     xlo = -rad;
     xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) - xlo;
@@ -1123,7 +1123,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         V1808 = V1840;
         V1872 = V1840;
         V1856 = V1840;
-        ang = -f_09a9dc(V1808.y, V1808.x);
+        ang = -Atan2Poly(V1808.y, V1808.x);
         xlo = -(o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
         xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) + o->m4->r
               + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
@@ -1222,7 +1222,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                             V1840 = V1904;
                             V1824 = V1904;
                             V1856 = V1904;
-                            ang = -f_09a9dc(V1824.y, V1824.x);
+                            ang = -Atan2Poly(V1824.y, V1824.x);
                             Rot(ang, &V464.x, &V464.y);
                             Rot(ang, &V480.x, &V480.y);
                             if (V464.y * V480.y > 0.0f)
@@ -1361,7 +1361,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                             float dx = ep[2] - ep[0], dy = ep[3] - ep[1];
                             V464.x = dx;
                             V464.y = dy;
-                            ang = -f_09a9dc(V464.y, V464.x);
+                            ang = -Atan2Poly(V464.y, V464.x);
                             V1856.x = __builtin_sqrtf(V464.x * V464.x + V464.y * V464.y);
                             V1856.y = 0.0f;
                             k = 0;
@@ -1494,11 +1494,11 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             float dx = e->z - e->x, dy = e->w - e->y;
             V448.x = dx;
             V448.y = dy;
-            f22 = f_09a9dc(V448.y, V448.x);
+            f22 = Atan2Poly(V448.y, V448.x);
             f21 = -f22;
             V1808.y = -out3[2];
             V1808.x = -out3[0];
-            f20 = -f_09a9dc(V1808.y, V1808.x);
+            f20 = -Atan2Poly(V1808.y, V1808.x);
             float lenv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
             a2172.a = f20 - f21;
             WrapAngleSplitTurn(&a2172);
@@ -1508,7 +1508,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V1824.y = zero;
             V1824.x = along;
             Rot(f22, &V1824.x, &V1824.y);
-            ang = -f_09a9dc(V1824.y, V1824.x);
+            ang = -Atan2Poly(V1824.y, V1824.x);
             V1904.x = zero;
             V1904.y = eps;
             Rot(f22, &V1904.x, &V1904.y);
@@ -1547,15 +1547,15 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V1824 = V1840;
             V1984 = V1840;
             V2000 = V1840;
-            f22 = f_09a9dc(V1824.y, V1824.x);
+            f22 = Atan2Poly(V1824.y, V1824.x);
             f24 = -f22;
             f20 = __builtin_sqrtf(out3[0] * out3[0] + out3[1] * out3[1] + out3[2] * out3[2]);
-            a2172.a = f24 + f_09a9dc(-out3[2], -out3[0]);
+            a2172.a = f24 + Atan2Poly(-out3[2], -out3[0]);
             float along = f20 * f_09a07c(a2172.a);
             V1856.y = zero;
             V1856.x = along;
             Rot(f22, &V1856.x, &V1856.y);
-            ang = -f_09a9dc(V1856.y, V1856.x);
+            ang = -Atan2Poly(V1856.y, V1856.x);
             V1904.y = -eps;
             V1904.x = zero;
             Rot(f22, &V1904.x, &V1904.y);
@@ -1708,7 +1708,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V2000.y = P->z + out3[2];
             V1984.x = V2000.x + acc.a[0];
             V1984.y = V2000.y + acc.a[2];
-            ang = -f_09a9dc(acc.a[2], acc.a[0]);
+            ang = -Atan2Poly(acc.a[2], acc.a[0]);
             rad = o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
             {
                 float lv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
@@ -1812,7 +1812,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         float dx = e->z - e->x, dy = e->w - e->y;
         V448.x = dx;
         V448.y = dy;
-        float eang = f_09a9dc(V448.y, V448.x);
+        float eang = Atan2Poly(V448.y, V448.x);
         v2096.a[0] = v2080.a[0] - P->x;
         v2096.a[1] = v2080.a[1] - P->y;
         v2096.a[2] = v2080.a[2] - P->z;
@@ -1856,7 +1856,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V448 = V2016;
             V2032 = V2016;
             V2048 = V2016;
-            *outAng = -f_09a9dc(V448.x, -V448.y);
+            *outAng = -Atan2Poly(V448.x, -V448.y);
         }
         *outSpd = __builtin_sqrtf(SQ3(out4[0], out4[1], out4[2])) * 0.009999999776482582f;
         PlaneRec *ee = o->m8[bestEdge];

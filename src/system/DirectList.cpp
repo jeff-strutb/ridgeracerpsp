@@ -7,15 +7,15 @@ void f_116258(void);
 }
 
 /* The two display list buffers and the size of each (owned by the graphics system). */
-extern void *D_23c1a8[2];
-extern unsigned int D_23c1b0;
+extern void *g_displayLists[2];
+extern unsigned int g_displayListSize;
 
 /* @implements 0x022b78 us f_022b78
    WHAT IT DOES: opens a direct display list. It passes the address of the table of the two
    list buffers, not a buffer itself, as the list memory. */
 void f_022b78(void)
 {
-    f_115f8c(0, D_23c1a8, D_23c1b0);
+    f_115f8c(0, g_displayLists, g_displayListSize);
 }
 
 /* @implements 0x022ba4 us f_022ba4

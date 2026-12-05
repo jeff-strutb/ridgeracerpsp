@@ -144,7 +144,7 @@ int f_11b1a8(int ch, int a, int b);
 int f_11af28(int ch, int l, int r, int sl, int sr);
 int f_11af8c(int ch, int pitch);
 int f_112b70(int nch, int pos, int n, int dst, int blk);
-void *f_125c4c(int align, int size);
+void *memalign(int align, int size);
 int f_112c98(int args, void *argp);
 int f_113050(int args, void *argp);
 int sceKernelCreateThread(const char *name, int (*entry)(int, void *), int prio, int stack, int attr, void *opt);
@@ -936,10 +936,10 @@ int f_1131dc(int n0, int n1)
     for (i = 0; i < 2; i++) {
         c = &D_291a54[i];
         if (c->count > 0)
-            c->buf = f_125c4c(64, c->count + 2);
+            c->buf = memalign(64, c->count + 2);
         else
             c->buf = 0;
-        c->m12 = f_125c4c(64, 32764);
+        c->m12 = memalign(64, 32764);
     }
     D_291a54[0].thread2 = sceKernelCreateThread("ATRAC3 play thread", f_112c98, 17, 0x10000, 0, 0);
     D_291a54[0].thread = sceKernelCreateThread("ATRAC3 read thread", f_113050, 112, 0x10000, 0, 0);

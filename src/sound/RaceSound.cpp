@@ -10,7 +10,7 @@
 extern "C" {
 void Printf(char *buf, int size, const char *fmt, ...);
 void f_10fcbc(void);
-void f_10c65c(void);
+void nuSoundKeyAllOff(void);
 int f_10c910(signed char);
 int f_10c8f4(signed char);
 void f_10ddac(int, float, int);
@@ -560,7 +560,7 @@ void CRaceSound::f_01d994()
     g_sound.f_01c7a4(7, 0);
     g_sound.f_01c7a4(3, 100);
     f_10ddac(1, 0.8f, 64);
-    f_10c65c();
+    nuSoundKeyAllOff();
 }
 
 /* @implements 0x01dac0 us f_01dac0

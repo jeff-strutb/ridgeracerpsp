@@ -104,15 +104,15 @@ void f_0aea84(CarPhys *p);
 void f_0ae9f8(CarPhys *p);
 void f_0a6fac(CarPhys *p);
 void f_0a6f88(CarPhys *p);
-void *f_099b98(void *p);
-float f_0af380(const float *a, const float *b);
+void *WrapAngleSplitTurn(void *p);
+float AngleDiffWrap(const float *a, const float *b);
 short f_0aff7c(void *t, const float *v);
 short f_0af788(void *t, const float *v);
-int f_0af5e8(void *t, const short *key);
+int LookupStepTable(void *t, const short *key);
 }
 
 /* The state of the car's MapMgr sub-object used by the two track lookups. */
-extern char D_23c820[];
+extern char g_mapManager[];
 extern int D_2456a0;
 extern "C" {
 void f_0aa3f8(CarPhys *p);
@@ -391,10 +391,10 @@ extern "C" void f_0a853c(CarPhys *p)
     v[1] = p->posY;
     v[2] = p->posZ;
     v[3] = 1.0f;
-    char *b = (char *)&D_23c820;
+    char *b = (char *)&g_mapManager;
     char *s = b + 12256;
     p->m92 = f_0aff7c(s, v);
-    p->m104 = f_0af5e8(s, &p->m92);
+    p->m104 = LookupStepTable(s, &p->m92);
 }
 
 /* @implements 0x0a85b4 us f_0a85b4
@@ -406,22 +406,22 @@ extern "C" void f_0a85b4(CarPhys *p)
     v[1] = p->posY;
     v[2] = p->posZ;
     v[3] = 1.0f;
-    char *b = (char *)&D_23c820;
+    char *b = (char *)&g_mapManager;
     char *s = b + 12256;
     p->m92 = f_0af788(s, v);
-    p->m104 = f_0af5e8(s, &p->m92);
+    p->m104 = LookupStepTable(s, &p->m92);
 }
 
 /* @implements 0x0a862c us f_0a862c
    WHAT IT DOES: Copies the car's position and height to their stored copies, updates the car's mode flag from its index and runs the matching step.
-   f_099b98 returns its argument; with that prototype v0 stays live across the call as in retail. */
+   WrapAngleSplitTurn returns its argument; with that prototype v0 stays live across the call as in retail. */
 extern "C" void f_0a862c(CarPhys *p)
 {
     p->m24 = p->courseT;
     p->m28 = p->m20;
     int m = p->m108;
     f_0ae9f8(p);
-    f_099b98((char *)p + 8);
+    WrapAngleSplitTurn((char *)p + 8);
     if (p->m104 < 0) {
         p->m108 = 2;
         return;
@@ -473,7 +473,7 @@ extern "C" void f_0aea84(CarPhys *p)
 {
     float t = p->courseT;
     p->m28 = p->m20 - p->m28;
-    p->m24 = f_0af380(&t, &p->m24);
+    p->m24 = AngleDiffWrap(&t, &p->m24);
 }
 
 /* @implements 0x0a742c us f_0a742c
@@ -573,7 +573,7 @@ extern "C" void f_0ab43c(CarPhys *p, int i)
 }
 
 
-extern float D_2456b0;
+extern float g_fullTurn;
 
 /* @draft 0x0a737c us f_0a737c
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
@@ -601,19 +601,19 @@ extern "C" void f_0a78f0(CarPhys *p)
     p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
-    f_099b98((char *)p + 8);
+    WrapAngleSplitTurn((char *)p + 8);
     float v[4];
     v[0] = p->posX;
     v[1] = p->posY;
     v[2] = p->posZ;
     v[3] = 1.0f;
-    char *b = (char *)&D_23c820;
+    char *b = (char *)&g_mapManager;
     char *s = b + 12256;
     if (p->m116 != 0)
         p->m92 = f_0aff7c(s, v);
     else
         p->m92 = f_0af788(s, v);
-    p->m104 = f_0af5e8(s, &p->m92);
+    p->m104 = LookupStepTable(s, &p->m92);
 }
 
 /* @implements 0x0a881c us f_0a881c
@@ -622,7 +622,7 @@ extern "C" void f_0a881c(CarPhys *p)
 {
     p->m24 = p->courseT;
     p->m28 = p->m20;
-    f_099b98((char *)p + 8);
+    WrapAngleSplitTurn((char *)p + 8);
     p->m108 = 0;
     p->m120 = p->courseT;
     p->m100 = -1;
@@ -644,11 +644,11 @@ extern "C" int f_0a8f0c(CarPhys *p, float x)
     float a;
     float b;
     if (p->courseT < x)
-        a = (p->courseT + D_2456b0) - x;
+        a = (p->courseT + g_fullTurn) - x;
     else
         a = p->courseT - x;
     if (p->m128 < x)
-        b = (p->m128 + D_2456b0) - x;
+        b = (p->m128 + g_fullTurn) - x;
     else
         b = p->m128 - x;
     float d = a - b;
@@ -687,7 +687,7 @@ extern "C" void f_0a88ac(CarPhys *p)
     p->m20 = p->m140;
     p->m100 = p->m164;
     p->courseT = p->m136;
-    char *d = (char *)&D_23c820;
+    char *d = (char *)&g_mapManager;
     p->m112 = f_0d5f78(d + 12144, (int)p->m136);
     char *s5 = d + 12240;
     char *set = d + 12256;
@@ -700,13 +700,13 @@ extern "C" void f_0a88ac(CarPhys *p)
         p->m92 = f_0b0234(set, v, &p->posY);
     else
         p->m92 = f_0af9c4(set, v, &p->posY);
-    p->m104 = f_0af5e8(set, &p->m92);
+    p->m104 = LookupStepTable(set, &p->m92);
     if ((unsigned short)p->m92 == 0xffff) {
         f_0ab370(p);
         p->posY = p->m144;
         p->m92 = p->m184;
         set = s5 + 112;
-        p->m104 = f_0af5e8(set, &p->m92);
+        p->m104 = LookupStepTable(set, &p->m92);
     }
     if ((unsigned short)p->m92 == 0xffff) {
         p->posY = saved12;
@@ -717,7 +717,7 @@ extern "C" void f_0a88ac(CarPhys *p)
 }
 
 /* The ground lookup's query point (16-byte aligned), one 6-byte result record, and the
-   polygon set inside the race state at D_23c820 + 12352 whose record table is at +80. */
+   polygon set inside the race state at g_mapManager + 12352 whose record table is at +80. */
 struct GroundPt {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -737,7 +737,7 @@ struct CourseArea {
     unsigned short row;
     int m20;
 };
-/* The course areas at D_23c820 + 12240: the area list and a table of 64 heights per row. */
+/* The course areas at g_mapManager + 12240: the area list and a table of 64 heights per row. */
 struct CourseAreas {
     CourseArea *list;
     short *tab;
@@ -750,12 +750,12 @@ struct RaceState {
     CourseAreas *Areas() { return &areas; }
     GroundSet *Polys() { return &polys; }
 };
-extern RaceState D_23c820_state __asm__("D_23c820");
+extern RaceState D_23c820_state __asm__("g_mapManager");
 
 extern "C" {
 unsigned short f_0b0500(GroundSet *p, const GroundPt *v, float *h, const GroundRec **rec);
 unsigned short f_0afc38(GroundSet *p, const GroundPt *v, float *h, const GroundRec **rec);
-float f_0af478(const float *a);
+float AngleWrapTurn(const float *a);
 }
 
 /* @implements 0x0ab2a4 us f_0ab2a4
@@ -820,7 +820,7 @@ struct PlaceNode {
     int m20;
 };
 extern PlaceNode *D_23f7f0_pl __asm__("D_23f7f0");
-extern "C" int f_0af550(const int *a);
+extern "C" int IntWrapPeriod(const int *a);
 
 /* @draft 0x0a7118 us f_0a7118
    WHAT IT DOES: Sets the car physics state from a position, the four wheel offsets (two arrays of four) and a course position: clears the state, stores the position, the identity rotations and, for each wheel, its offset and its world position; then derives the two side values from the offsets, the course position and its two neighbouring course points (the next one wrapped) interpolated into the two course fields, and flags the state as placed. 
@@ -866,7 +866,7 @@ extern "C" void f_0a7118(CarPhys *p, Vec4 v, const float *xs, const float *zs, i
     p->m28 = 0.0f;
     int m = n + 1;
     PlaceNode *list = D_23f7f0_pl;
-    int k = f_0af550(&m);
+    int k = IntWrapPeriod(&m);
     PlaceNode *e = &list[n];
     PlaceNode *f = &list[k];
     float a0 = e->m14;
@@ -895,7 +895,7 @@ extern "C" void f_0a9158(CarPhys *p)
         v.z = ((float *)((char *)p + 240))[i];
         v.w = 1.0f;
         a.a = p->heading;
-        f_099b98(pa);
+        WrapAngleSplitTurn(pa);
         f_09b394(a, &v.z, &v.x);
         float x = p->posX + v.x;
         float z = p->posZ + v.z;
@@ -926,7 +926,7 @@ extern "C" void f_0a9248(CarPhys *p)
         v.z = ((float *)((char *)p + 240))[i];
         v.w = 1.0f;
         a.a = p->heading;
-        f_099b98(pa);
+        WrapAngleSplitTurn(pa);
         f_09b394(a, &v.z, &v.x);
         float x = p->posX + v.x;
         float z = p->posZ + v.z;
@@ -943,7 +943,7 @@ extern "C" void f_0a9248(CarPhys *p)
 }
 
 /* @draft 0x0af064 us f_0af064
-   WHAT IT DOES: Blends the four wheel records of the car p toward those of q by the factor t: a negative surface index is taken from q, the wheel angle moves along the shortest turn (f_0af380) and is wrapped (f_0af478), the surface id is copied and the wheel height is interpolated linearly.
+   WHAT IT DOES: Blends the four wheel records of the car p toward those of q by the factor t: a negative surface index is taken from q, the wheel angle moves along the shortest turn (AngleDiffWrap) and is wrapped (AngleWrapTurn), the surface id is copied and the wheel height is interpolated linearly.
    Remaining difference: retail loads p's height before q's for the final blend; here q's comes first. Verbose sched1: both loads tie on priority (16) and dependents (4); q's wins on INSN_REG_WEIGHT because it is the last use of q+4i (REG_DEAD), while p+4i lives on for the stores. Retail's order needs p's load to kill its base, or q+4i to live past it. */
 extern "C" void f_0af064(CarPhys *p, CarPhys *q, float t)
 {
@@ -951,8 +951,8 @@ extern "C" void f_0af064(CarPhys *p, CarPhys *q, float t)
         if (((int *)((char *)p + 496))[i] < 0)
             ((int *)((char *)p + 496))[i] = ((int *)((char *)q + 496))[i];
         float a = ((float *)((char *)q + 288))[i];
-        float b = f_0af380(&a, &((float *)((char *)p + 288))[i]) * t + ((float *)((char *)p + 288))[i];
-        float r = f_0af478(&b);
+        float b = AngleDiffWrap(&a, &((float *)((char *)p + 288))[i]) * t + ((float *)((char *)p + 288))[i];
+        float r = AngleWrapTurn(&b);
         float c = ((float *)((char *)p + 352))[i];
         float e = (((float *)((char *)q + 352))[i] - c) * t + c;
         ((unsigned short *)((char *)p + 368))[i] = ((unsigned short *)((char *)q + 368))[i];
@@ -1010,7 +1010,7 @@ extern "C" void f_0aa608(CarPhys *p)
         v.z = ((float *)((char *)p + 240))[i];
         v.w = 1.0f;
         a.a = p->heading;
-        f_099b98(pa);
+        WrapAngleSplitTurn(pa);
         f_09b394(a, pz, &v.x);
         float x = p->posX + v.x;
         float z = p->posZ + v.z;
@@ -1048,7 +1048,7 @@ extern "C" void f_0aaf68(CarPhys *p, int i)
     v.x = ((float *)((char *)p + 224))[i];
     v.w = 1.0f;
     p->m180 = (int)p->courseT;
-    f_099b98(&a);
+    WrapAngleSplitTurn(&a);
     f_09b394(a, &v.z, &v.x);
     float vx = v.x;
     float vz = v.z;
@@ -1080,12 +1080,12 @@ static inline float Abs(float x) { return x < 0.0f ? -x : x; }
 extern "C" int f_0a8bf4(CarPhys *p, const float *b)
 {
     float t0 = p->m128;
-    float d0 = f_0af380(&t0, b);
+    float d0 = AngleDiffWrap(&t0, b);
     if (Abs(d0) > 6.0f)
         return -1;
     float t1 = p->courseT;
     float *pt = &t1;
-    float d1 = f_0af380(pt, b);
+    float d1 = AngleDiffWrap(pt, b);
     if (Abs(d1) > 6.0f)
         return -1;
     if (d0 == d1)
@@ -1107,12 +1107,12 @@ extern "C" int f_0a8bf4(CarPhys *p, const float *b)
 extern "C" int f_0a8d5c(CarPhys *p, const float *b, int c, int n, int e)
 {
     float t0 = p->m128;
-    float d0 = f_0af380(&t0, b);
+    float d0 = AngleDiffWrap(&t0, b);
     if (Abs(d0) > 7.0f)
         return -n;
     float t1 = p->courseT;
     float *pt = &t1;
-    float d1 = f_0af380(pt, b);
+    float d1 = AngleDiffWrap(pt, b);
     if (Abs(d1) > 7.0f)
         return -n;
     if (d0 == d1)
@@ -1132,7 +1132,7 @@ extern "C" int f_0a8d5c(CarPhys *p, const float *b, int c, int n, int e)
     return k - (k + e) % n;
 }
 
-/* One course point (24 bytes) of the point list D_23f7f0, D_2456b8 points in a ring. */
+/* One course point (24 bytes) of the point list D_23f7f0, g_intPeriod points in a ring. */
 struct CoursePt {
     float x, y, z;
     int m12, m16, m20;
@@ -1141,7 +1141,7 @@ struct CoursePos {
     float a, b, c;
 };
 extern CoursePt *D_23f7f0_pts __asm__("D_23f7f0");
-extern int D_2456b8;
+extern int g_intPeriod;
 
 /* The course position at s: the points either side of s (wrapping to the first), interpolated. */
 static inline CoursePos CourseAt(CoursePt *list, float s)
@@ -1150,7 +1150,7 @@ static inline CoursePos CourseAt(CoursePt *list, float s)
     float f = s - n;
     CoursePt *a = &list[n];
     CoursePt *b = a + 1;
-    if (n + 1 >= D_2456b8)
+    if (n + 1 >= g_intPeriod)
         b = list;
     CoursePos r;
     r.a = (b->x - a->x) * f + a->x;
@@ -1160,7 +1160,7 @@ static inline CoursePos CourseAt(CoursePt *list, float s)
 }
 
 /* @draft 0x0a8fa8 us f_0a8fa8
-   WHAT IT DOES: Writes into out the course direction at the car's course position: the course point d ahead (wrapped by f_0af478) minus the point at the position, with a last word of 1.0; returns out.
+   WHAT IT DOES: Writes into out the course direction at the car's course position: the course point d ahead (wrapped by AngleWrapTurn) minus the point at the position, with a last word of 1.0; returns out.
    Remaining difference: retail copies the wrapped position to a new register and converts the second point index back through an integer register (mtc1); register choices follow from that. Both CourseAt expansions are identical in cse (fix:SI into the SI index pseudo, float:SF of it); the direct cvt here is reload reusing the fix's FP output, so retail's mtc1 means that FP value was not available at the second cvt: retail holds u in f3 (mov.s f3,f0) and puts (float)n in f0, here u stays in f0. Look at why u's pseudo is not tied to the call's f0 in retail (a second use of u, or u reaching CourseAt through a different expression). */
 extern "C" float *f_0a8fa8(float *out, CarPhys *c, const float *d)
 {
@@ -1168,7 +1168,7 @@ extern "C" float *f_0a8fa8(float *out, CarPhys *c, const float *d)
     float s = c->courseT;
     CoursePos v = CourseAt(list, s);
     float s2 = s + *d;
-    float u = f_0af478(&s2);
+    float u = AngleWrapTurn(&s2);
     CoursePos w = CourseAt(list, u);
     out[1] = w.b - v.b;
     out[0] = w.a - v.a;
@@ -1200,8 +1200,8 @@ extern "C" void f_0af140(CarPhys *p, CarPhys *q, int i)
     else
         ((int *)((char *)q + 496))[i] = ((int *)((char *)p + 496))[i];
     float qa = ((float *)((char *)q + 288))[i];
-    float w = f_0af380(&qa, &((float *)((char *)p + 288))[i]) * t + ((float *)((char *)p + 288))[i];
-    float r = f_0af478(&w);
+    float w = AngleDiffWrap(&qa, &((float *)((char *)p + 288))[i]) * t + ((float *)((char *)p + 288))[i];
+    float r = AngleWrapTurn(&w);
     float c = ((float *)((char *)p + 352))[i];
     float d = ((float *)((char *)p + 336))[i];
     float e = (((float *)((char *)q + 352))[i] - c) * t + c;
@@ -1512,10 +1512,10 @@ struct CourseNode {
 extern CourseNode *D_23f7f0_nodes __asm__("D_23f7f0");
 
 extern "C" {
-Angle *f_099b98_a(Angle *a) __asm__("f_099b98");
+Angle *f_099b98_a(Angle *a) __asm__("WrapAngleSplitTurn");
 float f_099efc(float x);
 float f_09a07c(float x);
-int f_0af550(const int *a);
+int IntWrapPeriod(const int *a);
 }
 
 /* @draft 0x0a8a60 us f_0a8a60
@@ -1532,7 +1532,7 @@ extern "C" void f_0a8a60(CarPhys *p)
     float s = p->courseT;
     int n = (int)s;
     CourseNode *a = &b[n];
-    if (n + 1 < D_2456b8)
+    if (n + 1 < g_intPeriod)
         b = a + 1;
     s -= n;
     pos[1] = a->x;
@@ -1542,11 +1542,11 @@ extern "C" void f_0a8a60(CarPhys *p)
     p->m32 = a->ang * 9.58738019107841e-05f;
     d.a = b->ang * 9.58738019107841e-05f - p->m32;
     p->m32 += f_099b98_a(&d)->a * s;
-    f_099b98(h);
+    WrapAngleSplitTurn(h);
     e.a = p->m32;
     off[1] = p->m20 * 1024.0f;
     off[0] = 0.0f;
-    f_099b98(&e);
+    WrapAngleSplitTurn(&e);
     f_09b394(e, &off[0], &off[1]);
     pos[0] += off[0];
     pos[1] += off[1];
@@ -1558,8 +1558,8 @@ extern "C" void f_0a8a60(CarPhys *p)
 
 extern "C" {
 float f_09a86c(float x, float z);
-float f_099fc4(float a);
-float f_09a154(float a);
+float SinPolyHalfTurn(float a);
+float CosPolyHalfTurn(float a);
 float f_09a218(float a);
 }
 
@@ -1582,25 +1582,25 @@ extern "C" void f_0aa3f8(CarPhys *p)
     float dy = ey - f->y;
     float dx = ex - f->x;
     a.a = f_09a86c(dx, dy);
-    f_099b98(&a);
-    float c = f_099fc4(a.a);
-    float sn = f_09a154(a.a);
+    WrapAngleSplitTurn(&a);
+    float c = SinPolyHalfTurn(a.a);
+    float sn = CosPolyHalfTurn(a.a);
     float den = dx * c + dy * sn;
     float px = p->m148;
     float pz = p->m152;
     float u = (px - ex) * sn - (pz - ey) * c;
     float num = (ex - px) * c + (ey - pz) * sn;
     ra.a = e->ang * 9.58738019107841e-05f;
-    f_099b98(&ra);
+    WrapAngleSplitTurn(&ra);
     rb.a = f->ang * 9.58738019107841e-05f;
-    f_099b98(&rb);
+    WrapAngleSplitTurn(&rb);
     da.a = a.a - ra.a;
-    f_099b98(&da);
+    WrapAngleSplitTurn(&da);
     float t = u * f_09a218(da.a);
     num += t;
     den += t;
     db.a = a.a - rb.a;
-    f_099b98(&db);
+    WrapAngleSplitTurn(&db);
     den -= u * f_09a218(db.a);
     num /= den;
     if (num > 1.0f)
@@ -1608,7 +1608,7 @@ extern "C" void f_0aa3f8(CarPhys *p)
     else if (num < 0.0f)
         num = 0.0f;
     w = p->m156 + num;
-    p->m136 = f_0af478(&w);
+    p->m136 = AngleWrapTurn(&w);
     p->m168 = num;
     p->m140 = u * 0.0009765625f;
 }
@@ -1662,7 +1662,7 @@ extern "C" float f_0ac400(CarPhys *p, const float *v, int *k)
 /* The point index i wrapped into the ring. */
 static inline int CourseWrap(int i)
 {
-    return f_0af550(&i);
+    return IntWrapPeriod(&i);
 }
 
 /* Which side of course point k's heading line the position v lies on (negative: ahead). */
@@ -1808,9 +1808,9 @@ extern "C" void f_0a74cc(CarPhys *p)
     p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
-    f_099b98((char *)p + 8);
+    WrapAngleSplitTurn((char *)p + 8);
     CarPhysWork w;
-    char *b = (char *)&D_23c820;
+    char *b = (char *)&g_mapManager;
     char *s = b + 12256;
     char *ar = b + 12240;
     GroundPt pt;
@@ -1822,7 +1822,7 @@ extern "C" void f_0a74cc(CarPhys *p)
         p->m92 = f_0aff7c(s, &pt.x);
     else
         p->m92 = f_0af788(s, &pt.x);
-    p->m104 = f_0af5e8(s, &p->m92);
+    p->m104 = LookupStepTable(s, &p->m92);
     f_0aa608(p);
     float d = p->m40 + -4.0f;
     if (d <= p->m20 && p->m20 <= p->m36 + 4.0f) {
@@ -1879,7 +1879,7 @@ extern "C" void f_0a74cc(CarPhys *p)
                     p->m92 = f_0aff7c(ps, &pt.x);
                 else
                     p->m92 = f_0af788(ps, &pt.x);
-                p->m104 = f_0af5e8(ps, &p->m92);
+                p->m104 = LookupStepTable(ps, &p->m92);
             }
             p->m100 = -1;
             for (int i = 0; i < 4; i++) {
@@ -1926,9 +1926,9 @@ extern "C" void f_0a7eac(CarPhys *p)
     p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
-    f_099b98((char *)p + 8);
+    WrapAngleSplitTurn((char *)p + 8);
     CarPhysWork w;
-    char *b = (char *)&D_23c820;
+    char *b = (char *)&g_mapManager;
     char *s = b + 12256;
     GroundPt pt;
     pt.x = p->posX;
@@ -1939,7 +1939,7 @@ extern "C" void f_0a7eac(CarPhys *p)
         p->m92 = f_0aff7c(s, &pt.x);
     else
         p->m92 = f_0af788(s, &pt.x);
-    p->m104 = f_0af5e8(s, &p->m92);
+    p->m104 = LookupStepTable(s, &p->m92);
     if (p->m104 < 0) {
         p->m108 = 2;
         f_0aa608(p);
@@ -2072,7 +2072,7 @@ extern "C" void f_0a7b60(CarPhys *p)
         f_0aeacc(p, &w);
     } else {
         if ((unsigned short)p->m92 == 0xffff) {
-            char *ps = (char *)&D_23c820 + 12352;
+            char *ps = (char *)&g_mapManager + 12352;
             GroundPt pt;
             pt.x = p->m592;
             pt.y = p->m600;
@@ -2082,7 +2082,7 @@ extern "C" void f_0a7b60(CarPhys *p)
                 p->m92 = f_0aff7c(ps, &pt.x);
             else
                 p->m92 = f_0af788(ps, &pt.x);
-            p->m104 = f_0af5e8(ps, &p->m92);
+            p->m104 = LookupStepTable(ps, &p->m92);
         }
         p->m100 = -1;
         for (int i = 0; i < 4; i++) {
@@ -2117,12 +2117,12 @@ extern "C" void f_0a7b60(CarPhys *p)
     }
 }
 
-extern "C" int f_0af4e0(const int *a, const int *b);
+extern "C" int IntAngleDiffWrap(const int *a, const int *b);
 
 /* The ring distance from point b to point a (within half the ring). */
 static inline int CourseDiff(int a, const int &b)
 {
-    return f_0af4e0(&a, &b);
+    return IntAngleDiffWrap(&a, &b);
 }
 
 /* @draft 0x0aa204 us f_0aa204
@@ -2156,7 +2156,7 @@ struct CVec2 {
     float Len() const { return sqrtf(x * x + y * y); }
 };
 
-/* One course segment (40 bytes) of the list at D_23f7fc, D_2456c0 segments in a ring: its
+/* One course segment (40 bytes) of the list at D_23f7fc, g_intPeriod2 segments in a ring: its
    course position, start point, forward direction, a curve flag, the curve's centre or the
    straight's direction, and the cross line used for the projection. */
 struct CourseSeg {
@@ -2168,13 +2168,13 @@ struct CourseSeg {
     CVec2 e;
 };
 extern CourseSeg *D_23f7fc_segs __asm__("D_23f7fc");
-extern int D_2456c0;
-extern "C" int f_0af59c(const int *a);
+extern int g_intPeriod2;
+extern "C" int IntWrapPeriod2(const int *a);
 
 /* The segment index i wrapped into the ring. */
 static inline int SegWrap(int i)
 {
-    return f_0af59c(&i);
+    return IntWrapPeriod2(&i);
 }
 
 /* @draft 0x0aa748 us f_0aa748
@@ -2185,14 +2185,14 @@ extern "C" void f_0aa748(CarPhys *p)
     CourseSeg *list = D_23f7fc_segs;
     if (p->m164 < 0) {
         if (p->m128 < list[0].pos) {
-            p->m164 = D_2456c0 - 1;
+            p->m164 = g_intPeriod2 - 1;
         } else {
-            int k = D_2456c0 >> 1;
+            int k = g_intPeriod2 >> 1;
             if (p->m128 < list[k].pos)
                 k = 1;
             else
                 k = k + 1;
-            for (; k < D_2456c0; k++)
+            for (; k < g_intPeriod2; k++)
                 if (p->m128 < list[k].pos)
                     break;
             p->m164 = SegWrap(k - 1);
@@ -2203,7 +2203,7 @@ extern "C" void f_0aa748(CarPhys *p)
         CVec2 v(p->m148, p->m152);
         CourseSeg *s = &list[idx];
         if (s->dir.Dot(v - s->p) >= 0.0f) {
-            for (int k = 1; k < D_2456c0; k++) {
+            for (int k = 1; k < g_intPeriod2; k++) {
                 CourseSeg *t = &list[SegWrap(idx + k)];
                 if (t->dir.Dot(v - t->p) < 0.0f) {
                     p->m164 = SegWrap(idx + k - 1);
@@ -2211,7 +2211,7 @@ extern "C" void f_0aa748(CarPhys *p)
                 }
             }
         } else {
-            for (int k = 1; k < D_2456c0; k++) {
+            for (int k = 1; k < g_intPeriod2; k++) {
                 int j = SegWrap(idx - k);
                 CourseSeg *t = &list[j];
                 if (t->dir.Dot(v - t->p) >= 0.0f) {
@@ -2236,8 +2236,8 @@ extern "C" void f_0aa748(CarPhys *p)
     float len = (n->p - s->p).Len();
     float ratio = (q - s->p).Len() / len;
     float a = n->pos;
-    float d = f_0af380(&a, &s->pos) * ratio + s->pos;
-    float pos = f_0af478(&d);
+    float d = AngleDiffWrap(&a, &s->pos) * ratio + s->pos;
+    float pos = AngleWrapTurn(&d);
     p->m136 = pos;
     p->m168 = pos - (int)pos;
     float dist = (q - v).Len() * 0.0009765625f;

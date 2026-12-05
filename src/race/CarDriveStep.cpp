@@ -33,12 +33,12 @@ void f_0bc240(void *sub, int v);
 void f_0fd6f8(void *car);
 void f_0fd80c(void *car, void *bits);
 float CourseAreas8f_0e26dc(void *obj, float x);
-void f_0e2d10(void *obj, float *a, float *b, float *c, float x, float y);
+void CourseAreas8f_0e2d10(void *obj, float *a, float *b, float *c, float x, float y);
 void Vec3ScaleSelf(void *v, float len);
 void Vec3SubInl(void *out, void *v, void *phys);
 void Vec3TransformBankE100(void *out, void *m, void *v);
 void Vec3TransformM100(void *out, void *m, void *v);
-float f_09a9dc(float x, float z);
+float Atan2Poly(float x, float z);
 }
 
 extern char g_mapManager[];
@@ -352,9 +352,9 @@ extern "C" void f_0fdee0(void *car, void *bits)
 /* @draft 0x0fe064 us f_0fe064
    WHAT IT DOES: Returns a float: the car's value from the input k (negated when the halfword
    at +468 is set), offset by the float at +2144, passed through the helper CourseAreas8f_0e26dc into the
-   global block at g_mapManager; the three outputs of f_0e2d10 (y and z negated) form a vector
+   global block at g_mapManager; the three outputs of CourseAreas8f_0e2d10 (y and z negated) form a vector
    that is normalised by Vec3ScaleSelf, transformed by Vec3SubInl and Vec3TransformM100 against the matrix at
-   +576, and its x and z components are passed to f_09a9dc. */
+   +576, and its x and z components are passed to Atan2Poly. */
 struct Vec4Out {
     float x, y, z, w;
 };
@@ -368,7 +368,7 @@ extern "C" float f_0fe064(void *car, int k)
     float t = FR(car, 2144) + (float)(h != 0 ? -k : k);
     float r = CourseAreas8f_0e26dc(g, t);
     Vec4Out v;
-    f_0e2d10(g, &v.x, &v.y, &v.z, FR(car, 2148), r);
+    CourseAreas8f_0e2d10(g, &v.x, &v.y, &v.z, FR(car, 2148), r);
     v.z = -v.z;
     v.y = -v.y;
     v.w = 1.0f;
@@ -378,7 +378,7 @@ extern "C" float f_0fe064(void *car, int k)
     Vec3SubInl(&o, &w, ph);
     Vec4Out tmp = o;
     Vec3TransformM100(&o, ph + 576, &tmp);
-    return f_09a9dc(o.z, o.x);
+    return Atan2Poly(o.z, o.x);
 }
 
 /* @draft 0x0fe674 us f_0fe674

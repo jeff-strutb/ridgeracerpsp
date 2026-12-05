@@ -81,7 +81,7 @@ extern const float D_1b2e8c;
 int sceUmdCheckMedium(void);
 int sceKernelCreateCallback(const char *, int (*)(int, int, void *), void *);
 int sceUmdRegisterUMDCallBack(int);
-void *f_125c4c(unsigned int align, unsigned int size);
+void *memalign(unsigned int align, unsigned int size);
 void free(void *p);
 int f_111b18(int ch, int a1, int a2, int a3);
 int f_111e04(void);
@@ -345,9 +345,9 @@ int f_11154c(void)
    WHAT IT DOES: Allocates channel 0's three 64-byte buffers (sizes from its two size words). */
 int f_111554(void)
 {
-    D_291980[0].m192 = f_125c4c(64, D_291980[0].m148);
-    D_291980[0].m184 = f_125c4c(64, D_291980[0].m144);
-    D_291980[0].m188 = f_125c4c(64, D_291980[0].m144);
+    D_291980[0].m192 = memalign(64, D_291980[0].m148);
+    D_291980[0].m184 = memalign(64, D_291980[0].m144);
+    D_291980[0].m188 = memalign(64, D_291980[0].m144);
     return 0;
 }
 

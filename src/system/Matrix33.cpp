@@ -1,8 +1,8 @@
 /* The three by three float matrix of the camera math library (retail 0x09d038 to 0x09d228). */
 
 extern "C" {
-float f_099fc4(float a);
-float f_09a154(float a);
+float SinPolyHalfTurn(float a);
+float CosPolyHalfTurn(float a);
 }
 
 /* An angle in radians, passed by value in an integer register. */
@@ -273,8 +273,8 @@ Mat33::Mat33(const VMatrix &s)
    matrix. */
 Mat33 &Mat33::f_09e3a0(Angle a, int i, int j)
 {
-    float c = f_099fc4(a.Rad());
-    float s = f_09a154(a.Rad());
+    float c = SinPolyHalfTurn(a.Rad());
+    float s = CosPolyHalfTurn(a.Rad());
     for (int r = 0; r < 3; r++) {
         float x = m[r][i], y = m[r][j];
         m[r][i] = x * s - y * c;

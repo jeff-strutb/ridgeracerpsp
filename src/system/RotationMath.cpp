@@ -360,8 +360,8 @@ struct EulIn {
     int order;
 };
 extern const signed char D_1abf6c[];
-float f_09a154(float a);
-float f_099fc4(float a);
+float CosPolyHalfTurn(float a);
+float SinPolyHalfTurn(float a);
 
 /* @implements 0x09bd84 us f_09bd84
    WHAT IT DOES: Builds the quaternion of three Euler angles with an axis order code (the
@@ -381,12 +381,12 @@ void f_09bd84(Quat *o, const void *in)
     float th = e->a[k] * 0.5f;
     if (odd)
         tj = -tj;
-    float ci = f_09a154(ti);
-    float cj = f_09a154(tj);
-    float ch = f_09a154(th);
-    float si = f_099fc4(ti);
-    float sj = f_099fc4(tj);
-    float sh = f_099fc4(th);
+    float ci = CosPolyHalfTurn(ti);
+    float cj = CosPolyHalfTurn(tj);
+    float ch = CosPolyHalfTurn(th);
+    float si = SinPolyHalfTurn(ti);
+    float sj = SinPolyHalfTurn(tj);
+    float sh = SinPolyHalfTurn(th);
     float cc = ci * ch;
     float cs = ci * sh;
     float sc = si * ch;
@@ -421,12 +421,12 @@ void f_09bf24(Quat *o, const void *in)
     float th = e->a[k] * 0.5f;
     if (odd)
         tj = -tj;
-    float ci = f_09a154(ti);
-    float cj = f_09a154(tj);
-    float ch = f_09a154(th);
-    float si = f_099fc4(ti);
-    float sj = f_099fc4(tj);
-    float sh = f_099fc4(th);
+    float ci = CosPolyHalfTurn(ti);
+    float cj = CosPolyHalfTurn(tj);
+    float ch = CosPolyHalfTurn(th);
+    float si = SinPolyHalfTurn(ti);
+    float sj = SinPolyHalfTurn(tj);
+    float sh = SinPolyHalfTurn(th);
     float cc = ci * ch;
     float cs = ci * sh;
     float sc = si * ch;
@@ -466,12 +466,12 @@ void f_09d228(Mat33 *o, const void *in)
         tj = e->a[j];
         th = e->a[k];
     }
-    float ci = f_09a154(ti);
-    float cj = f_09a154(tj);
-    float ch = f_09a154(th);
-    float si = f_099fc4(ti);
-    float sj = f_099fc4(tj);
-    float sh = f_099fc4(th);
+    float ci = CosPolyHalfTurn(ti);
+    float cj = CosPolyHalfTurn(tj);
+    float ch = CosPolyHalfTurn(th);
+    float si = SinPolyHalfTurn(ti);
+    float sj = SinPolyHalfTurn(tj);
+    float sh = SinPolyHalfTurn(th);
     float cc = ci * ch;
     float cs = ci * sh;
     float sc = si * ch;
@@ -512,12 +512,12 @@ void f_09d450(Mat33 *o, const void *in)
         tj = e->a[j];
         th = e->a[k];
     }
-    float ci = f_09a154(ti);
-    float cj = f_09a154(tj);
-    float ch = f_09a154(th);
-    float si = f_099fc4(ti);
-    float sj = f_099fc4(tj);
-    float sh = f_099fc4(th);
+    float ci = CosPolyHalfTurn(ti);
+    float cj = CosPolyHalfTurn(tj);
+    float ch = CosPolyHalfTurn(th);
+    float si = SinPolyHalfTurn(ti);
+    float sj = SinPolyHalfTurn(tj);
+    float sh = SinPolyHalfTurn(th);
     float cc = ci * ch;
     float cs = ci * sh;
     float sc = si * ch;
@@ -535,8 +535,8 @@ void f_09d450(Mat33 *o, const void *in)
     m[rk + k] = cj * ci;
 }
 
-float *f_099b98(float *a);
-float f_099fc4(float a);
+float *WrapAngleSplitTurn(float *a);
+float SinPolyHalfTurn(float a);
 float cosf(float);
 extern const float D_1abfa4, D_1abfa8;
 
@@ -548,13 +548,13 @@ void f_09c0c4(Quat *d, const Vec3 *ax, int a)
 {
     float h = D_1abfa4 * *(float *)&a;
     float h1 = h;
-    f_099b98(&h1);
-    float s = f_099fc4(h1);
+    WrapAngleSplitTurn(&h1);
+    float s = SinPolyHalfTurn(h1);
     float h2 = h;
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
-    f_099b98(&h2);
+    WrapAngleSplitTurn(&h2);
     d->v[3] = cosf(h2);
 }
 
@@ -565,13 +565,13 @@ void f_09c158(Quat *d, const Vec3 *ax, int a)
 {
     float h = D_1abfa8 * *(float *)&a;
     float h1 = h;
-    f_099b98(&h1);
-    float s = f_099fc4(h1);
+    WrapAngleSplitTurn(&h1);
+    float s = SinPolyHalfTurn(h1);
     float h2 = h;
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
-    f_099b98(&h2);
+    WrapAngleSplitTurn(&h2);
     d->v[3] = cosf(h2);
 }
 
@@ -940,26 +940,26 @@ Mat44 *f_0a1898(Mat44 *d, const Mat44 *a, const Mat44 *b)
     return d;
 }
 
-float f_09ab88(float x);
+float FastAcosTable(float x);
 /* @implements 0x09b1bc us f_09b1bc
-   WHAT IT DOES: Builds a rotation vector from a quaternion: copies the axis part with a constant fourth component, then scales it by twice f_09ab88 of the quaternion's w over the axis length. */
+   WHAT IT DOES: Builds a rotation vector from a quaternion: copies the axis part with a constant fourth component, then scales it by twice FastAcosTable of the quaternion's w over the axis length. */
 void f_09b1bc(QuatC *d, const QuatC *q)
 {
     *d = QuatC(q->v[0], q->v[1], q->v[2], 1.0f);
     float len = sqrtf(d->v[0] * d->v[0] + d->v[1] * d->v[1] + d->v[2] * d->v[2]);
-    float s = 2.0f * f_09ab88(q->v[3]) / len;
+    float s = 2.0f * FastAcosTable(q->v[3]) / len;
     d->v[0] *= s;
     d->v[1] *= s;
     d->v[2] *= s;
 }
 
 /* @implements 0x09b2a8 us f_09b2a8
-   WHAT IT DOES: Builds a rotation vector from a quaternion: copies the axis part with a constant fourth component, then scales it by twice f_09ab88 of the quaternion's w over the axis length. (Twin of f_09b1bc with its own constant.) */
+   WHAT IT DOES: Builds a rotation vector from a quaternion: copies the axis part with a constant fourth component, then scales it by twice FastAcosTable of the quaternion's w over the axis length. (Twin of f_09b1bc with its own constant.) */
 void f_09b2a8(QuatC *d, const QuatC *q)
 {
     *d = QuatC(q->v[0], q->v[1], q->v[2], 1.0f);
     float len = sqrtf(d->v[0] * d->v[0] + d->v[1] * d->v[1] + d->v[2] * d->v[2]);
-    float s = 2.0f * f_09ab88(q->v[3]) / len;
+    float s = 2.0f * FastAcosTable(q->v[3]) / len;
     d->v[0] *= s;
     d->v[1] *= s;
     d->v[2] *= s;
@@ -1038,11 +1038,11 @@ Mat43 *f_0a26b4(Mat43 *d, const Mat43 *a, const Mat43 *b)
 }
 
 extern const float D_1abfac, D_1abfb0, D_1abfb4, D_1abfb8;
-float *f_099b98(float *a);
+float *WrapAngleSplitTurn(float *a);
 void f_09c158(Quat *d, const Vec4a *ax, int a);
 
 /* @implements 0x09c1ec us f_09c1ec
-   WHAT IT DOES: Builds the rotation quaternion of a rotation vector: if its length is below a small epsilon the result is (0, 0, 0, 1); otherwise the unit axis and the length (adjusted through f_099b98) go to f_09c158 and the result is copied out. */
+   WHAT IT DOES: Builds the rotation quaternion of a rotation vector: if its length is below a small epsilon the result is (0, 0, 0, 1); otherwise the unit axis and the length (adjusted through WrapAngleSplitTurn) go to f_09c158 and the result is copied out. */
 void f_09c1ec(Vec4a *d, const FVec3 *v)
 {
     Vec4a ax;
@@ -1059,13 +1059,13 @@ void f_09c1ec(Vec4a *d, const FVec3 *v)
     float uz = v->v[2] / n;
     ax = Vec4a(v->v[0] / n, uy, uz, 1.0f);
     Quat r;
-    f_099b98(&n);
+    WrapAngleSplitTurn(&n);
     f_09c158(&r, &ax, *(int *)&n);
     *d = *(Vec4a *)&r;
 }
 
 /* @implements 0x09c314 us f_09c314
-   WHAT IT DOES: The same as f_09c1ec (twin at another address): builds the rotation quaternion of a rotation vector: if its length is below a small epsilon the result is (0, 0, 0, 1); otherwise the unit axis and the length (adjusted through f_099b98) go to f_09c158 and the result is copied out. */
+   WHAT IT DOES: The same as f_09c1ec (twin at another address): builds the rotation quaternion of a rotation vector: if its length is below a small epsilon the result is (0, 0, 0, 1); otherwise the unit axis and the length (adjusted through WrapAngleSplitTurn) go to f_09c158 and the result is copied out. */
 void f_09c314(Vec4a *d, const FVec3 *v)
 {
     Vec4a ax;
@@ -1082,7 +1082,7 @@ void f_09c314(Vec4a *d, const FVec3 *v)
     float uz = v->v[2] / n;
     ax = Vec4a(v->v[0] / n, uy, uz, 1.0f);
     Quat r;
-    f_099b98(&n);
+    WrapAngleSplitTurn(&n);
     f_09c158(&r, &ax, *(int *)&n);
     *d = *(Vec4a *)&r;
 }
@@ -1129,16 +1129,16 @@ union Angle {
     float a;
 };
 
-/* An angle wrapped into (-pi, pi] on construction (through f_099b98, in memory). */
-extern "C" float *f_099b98(float *a);
+/* An angle wrapped into (-pi, pi] on construction (through WrapAngleSplitTurn, in memory). */
+extern "C" float *WrapAngleSplitTurn(float *a);
 struct WAng {
     float a;
-    WAng(float x) : a(x) { f_099b98(&a); }
+    WAng(float x) : a(x) { WrapAngleSplitTurn(&a); }
 };
 
 extern "C" {
-float f_09ab88(float x);
-float f_099fc4(float a);
+float FastAcosTable(float x);
+float SinPolyHalfTurn(float a);
 
 /* @implements 0x09ca50 us f_09ca50
    WHAT IT DOES: Quaternion interpolation from a toward b by a half angle: when a and b differ
@@ -1157,14 +1157,14 @@ Quat *f_09ca50(Quat *o, const Quat *a, const Quat *b, Angle t)
     } else
         flip = 0;
     if (1.0f - cosom > 9.99999975e-06f) {
-        float omega = f_09ab88(cosom);
-        float sinom = f_099fc4(omega);
+        float omega = FastAcosTable(cosom);
+        float sinom = SinPolyHalfTurn(omega);
         float ta = t.a;
         WAng h(ta * 0.5f);
         WAng d(omega - h.a);
-        float scale0 = f_099fc4(d.a) / sinom;
+        float scale0 = SinPolyHalfTurn(d.a) / sinom;
         WAng e(ta * 0.5f);
-        float scale1 = f_099fc4(e.a) / sinom;
+        float scale1 = SinPolyHalfTurn(e.a) / sinom;
         if (flip)
             scale1 = -scale1;
         Sum(*o, scale0 * *a, scale1 * *b);
@@ -1189,10 +1189,10 @@ Quat *f_09cc50(Quat *o, const Quat *a, const Quat *b, float t)
     } else
         flip = 0;
     if (1.0f - cosom > 9.99999975e-06f) {
-        float omega = f_09ab88(cosom);
-        float sinom = f_099fc4(omega);
-        scale0 = f_099fc4((1.0f - t) * omega) / sinom;
-        t = f_099fc4(t * omega) / sinom;
+        float omega = FastAcosTable(cosom);
+        float sinom = SinPolyHalfTurn(omega);
+        scale0 = SinPolyHalfTurn((1.0f - t) * omega) / sinom;
+        t = SinPolyHalfTurn(t * omega) / sinom;
     } else
         scale0 = 1.0f - t;
     if (flip)
@@ -1219,10 +1219,10 @@ Quat *f_09ce44(Quat *o, const Quat *a, const Quat *b, float t)
     } else
         flip = 0;
     if (1.0f - cosom > 9.99999975e-06f) {
-        float omega = f_09ab88(cosom);
-        float sinom = f_099fc4(omega);
-        scale0 = f_099fc4((1.0f - t) * omega) / sinom;
-        t = f_099fc4(t * omega) / sinom;
+        float omega = FastAcosTable(cosom);
+        float sinom = SinPolyHalfTurn(omega);
+        scale0 = SinPolyHalfTurn((1.0f - t) * omega) / sinom;
+        t = SinPolyHalfTurn(t * omega) / sinom;
     } else
         scale0 = 1.0f - t;
     if (flip)
@@ -1373,9 +1373,9 @@ Quat2 *f_09c930(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 struct Vec3 { float v[3]; };
 struct Quat4 { float v[4]; };
 extern "C" {
-float c_acos(float x) __asm__("f_09ab88");
+float c_acos(float x) __asm__("FastAcosTable");
 float c_atan2(float y, float x) __asm__("f_09a86c");
-float *c_wrap(float *a) __asm__("f_099b98");
+float *c_wrap(float *a) __asm__("WrapAngleSplitTurn");
 void c_eul2quat(Quat4 *o, const void *in) __asm__("f_09bf24");
 void c_quat2rv(Quat4 *o, const Quat4 *a) __asm__("f_09b2a8");
 }
@@ -1404,7 +1404,7 @@ extern const float D_1ac0d0, D_1ac0d4, D_1ac0d8, D_1ac0dc, D_1ac0e0, D_1ac0e4;
 extern const float D_1ac0e8, D_1ac0ec, D_1ac0f0, D_1ac0f4, D_1ac0f8, D_1ac0fc;
 
 /* @implements 0x0a4408 us f_0a4408
-   WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by f_099b98, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
+   WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
 void f_0a4408(Vec3 *d, const float *m)
 {
     d->v[0] = m[5] - m[7];
@@ -1442,7 +1442,7 @@ void f_0a4408(Vec3 *d, const float *m)
 }
 
 /* @implements 0x0a4724 us f_0a4724
-   WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by f_099b98, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
+   WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
 void f_0a4724(Vec3 *d, const float *m)
 {
     d->v[0] = m[5] - m[7];
@@ -1480,7 +1480,7 @@ void f_0a4724(Vec3 *d, const float *m)
 }
 
 /* @implements 0x0a4a40 us f_0a4a40
-   WHAT IT DOES: Converts a rotation matrix (3x4, rows of four) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by f_099b98, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
+   WHAT IT DOES: Converts a rotation matrix (3x4, rows of four) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
 void f_0a4a40(Vec3 *d, const float *m)
 {
     d->v[0] = m[6] - m[9];
@@ -1518,7 +1518,7 @@ void f_0a4a40(Vec3 *d, const float *m)
 }
 
 /* @implements 0x0a4d5c us f_0a4d5c
-   WHAT IT DOES: Converts a rotation matrix (3x4, rows of four) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by f_099b98, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
+   WHAT IT DOES: Converts a rotation matrix (3x4, rows of four) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with f_09bf24 and converts it with f_09b2a8. */
 void f_0a4d5c(Vec3 *d, const float *m)
 {
     d->v[0] = m[6] - m[9];
@@ -1589,7 +1589,7 @@ inline EulOut::EulOut(const float *m, int order_, const float &eps)
 }
 extern "C" { extern const float D_1ac090; extern const float D_1ac094; }
 /* @draft 0x0a3938 us f_0a3938
-   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by f_099b98, negated first when the order's low bit is set, and the order code is stored after the three angles.
+   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by WrapAngleSplitTurn, negated first when the order's low bit is set, and the order code is stored after the three angles.
    e[k] is stored in each branch (as in EulOutB), so &e[j] and &e[k] are formed before the calls, as retail does.
    Remaining difference: global-alloc swaps j and m (retail j in s1, m in s2; here the reverse), so both branches end up storing e[k] through s0 and cross-jumping merges the two stores into the join (one word short; retail stores through s1 in the first branch and s0 in the second, then bnezl). */
 void f_0a3938(EulOut *d, const float *m, int order)
@@ -1598,7 +1598,7 @@ void f_0a3938(EulOut *d, const float *m, int order)
 }
 
 /* @draft 0x0a3bf8 us f_0a3bf8
-   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by f_099b98, negated first when the order's low bit is set, and the order code is stored after the three angles.
+   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by WrapAngleSplitTurn, negated first when the order's low bit is set, and the order code is stored after the three angles.
    e[k] is stored in each branch (as in EulOutB), so &e[j] and &e[k] are formed before the calls, as retail does.
    Remaining difference: global-alloc swaps j and m (retail j in s1, m in s2; here the reverse), so both branches end up storing e[k] through s0 and cross-jumping merges the two stores into the join (one word short; retail stores through s1 in the first branch and s0 in the second, then bnezl). */
 void f_0a3bf8(EulOut *d, const float *m, int order)
@@ -1639,14 +1639,14 @@ inline EulOutB::EulOutB(const float *m, int order_, const float &eps)
 extern "C" { extern const float D_1ac098; extern const float D_1ac09c; }
 
 /* @implements 0x0a3eb8 us f_0a3eb8
-   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by f_099b98, negated first when the order's low bit is set; the rows of the matrix are four floats wide. */
+   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by WrapAngleSplitTurn, negated first when the order's low bit is set; the rows of the matrix are four floats wide. */
 void f_0a3eb8(EulOutB *d, const float *m, int order)
 {
     new (d) EulOutB(m, order, D_1ac098);
 }
 
 /* @implements 0x0a4160 us f_0a4160
-   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by f_099b98, negated first when the order's low bit is set; the rows of the matrix are four floats wide. */
+   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at D_1abf6c plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by WrapAngleSplitTurn, negated first when the order's low bit is set; the rows of the matrix are four floats wide. */
 void f_0a4160(EulOutB *d, const float *m, int order)
 {
     new (d) EulOutB(m, order, D_1ac09c);

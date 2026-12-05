@@ -2,8 +2,8 @@
    a translation in the fourth (retail 0x0a1980 to 0x0a22cc). */
 
 extern "C" {
-float f_099fc4(float a);
-float f_09a154(float a);
+float SinPolyHalfTurn(float a);
+float CosPolyHalfTurn(float a);
 }
 
 /* An angle in radians, passed by value in an integer register. */
@@ -284,8 +284,8 @@ Mat44::Mat44(const Mat43 &s)
    angle and returns the matrix. */
 Mat43 &Mat43::f_0a218c(Angle a, int i, int j)
 {
-    float c = f_099fc4(a.Rad());
-    float s = f_09a154(a.Rad());
+    float c = SinPolyHalfTurn(a.Rad());
+    float s = CosPolyHalfTurn(a.Rad());
     for (int r = 0; r < 4; r++) {
         float x = m[r][i], y = m[r][j];
         m[r][i] = x * s - y * c;

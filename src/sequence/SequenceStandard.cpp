@@ -53,7 +53,7 @@ public:
     virtual void v4();
     virtual void v5();
 };
-extern CSound *D_1d3d40;
+extern CSound *g_currentOverlay;
 
 /* The race information. */
 class CInfo {
@@ -151,7 +151,7 @@ int CSequenceStandard::f_039de0()
         int end = m40->m48;
         m40->m48 = 0;
         if (end) {
-            f_089500(D_1d3d40, 3000);
+            f_089500(g_currentOverlay, 3000);
             D_23be80.m548 = 0.99f;
         }
     }

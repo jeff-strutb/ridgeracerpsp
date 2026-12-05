@@ -28,7 +28,7 @@ struct STVert {
 struct Pos16 { unsigned short x, y, z; };
 
 /* The pixel format (owned by the graphics system). */
-extern int D_23c1c0;
+extern int g_pixelFormat;
 
 /* The one pixel line, and the 32 by 1 and 32 by 16 texture sprites, used to read the sums
    back. */
@@ -100,7 +100,7 @@ unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int
     *p++ = 0x01000000 | ((unsigned int)marker & 0xffffff);
     *p++ = 0x04060002;
     *p++ = 0xc2000000;
-    *p++ = 0xc3000000 | D_23c1c0;
+    *p++ = 0xc3000000 | g_pixelFormat;
     {
         unsigned int src = (unsigned int)f_021d5c();
 
@@ -199,7 +199,7 @@ unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int
         *p++ = 0x01000000 | ((unsigned int)D_1d194c & 0xffffff);
     }
     *p++ = 0x04060002;
-    *p++ = 0xd2000000 | D_23c1c0;
+    *p++ = 0xd2000000 | g_pixelFormat;
     {
         unsigned int dst = f_021d38();
 
@@ -275,7 +275,7 @@ unsigned int *f_020cd4(const Pos16 *pos, int mode, unsigned int *p)
     *p++ = 0x01000000 | ((unsigned int)marker & 0xffffff);
     *p++ = 0x04060002;
     *p++ = 0xc2000000;
-    *p++ = 0xc3000000 | D_23c1c0;
+    *p++ = 0xc3000000 | g_pixelFormat;
     {
         unsigned int src = (unsigned int)f_021d5c();
 
@@ -349,7 +349,7 @@ unsigned int *f_020cd4(const Pos16 *pos, int mode, unsigned int *p)
     *p++ = 0xa0000000 | ((unsigned int)tex & 0xffffff);
     *p++ = 0xa8000200 | ((((unsigned int)tex >> 24) & 0xf) << 16);
     *p++ = 0xb8000000;
-    *p++ = 0xd2000000 | D_23c1c0;
+    *p++ = 0xd2000000 | g_pixelFormat;
     {
         unsigned int dst = f_021d38();
 

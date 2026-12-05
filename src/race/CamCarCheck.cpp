@@ -112,7 +112,7 @@ CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
 CamCtrl::Vec4 f_09c720(void *m, CamCtrl::Vec4 *v);
 CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
-float f_09a9dc(float y, float x);
+float Atan2Poly(float y, float x);
 CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 }
@@ -256,7 +256,7 @@ void CCamCarCheck::f_07f5e8()
     v.z += Car()->pos.z;
     M34 m;
     f_09ff44(&m);
-    float h = f_09a9dc(v.x - Car()->pos.x, v.z - Car()->pos.z);
+    float h = Atan2Poly(v.x - Car()->pos.x, v.z - Car()->pos.z);
     f_0a082c(&m, Rad(0.0f).a, 0, 1);
     f_0a082c(&m, Rad(-pitch).a, 1, 2);
     f_0a082c(&m, Rad(h).a, 2, 0);

@@ -24,10 +24,10 @@ int f_10bf1c(int);
 float f_10e104(int channel);
 void f_10ddac(int, int, float);
 void f_10de18(int channel, float volume);
-int f_10d334(void *hd, void *bd, unsigned short *id);
+int NuSoundLoadBank(void *hd, void *bd, unsigned short *id);
 int f_114184(void *hd, void *bd, unsigned short *id);
-void f_10d360(void);
-int f_10d37c(unsigned short id, unsigned short *status);
+void NuSoundReleaseLastBank(void);
+int NuSoundGetBankStatus(unsigned short id, unsigned short *status);
 void f_114210(int);
 void f_10be80(int);
 void Printf(char *buf, int size, const char *fmt, ...);
@@ -139,7 +139,7 @@ int CSound::f_01c458(void *h, void *b, int is3d, unsigned short *out)
             return r;
         }
     } else {
-        r = f_10d334(h, b, &id);
+        r = NuSoundLoadBank(h, b, &id);
         if (r != 0) {
             Printf(g_logBuffer, 128, "Bank Puch Failed. code:%x\n", r);
             return r;
@@ -161,7 +161,7 @@ int CSound::f_01c458(void *h, void *b, int is3d, unsigned short *out)
 void CSound::f_01c578()
 {
     if (top >= 0) {
-        f_10d360();
+        NuSoundReleaseLastBank();
         Printf(g_logBuffer, 128, "BankPop %d\n", top);
         state[top--] = 0;
     }
@@ -211,7 +211,7 @@ void CSound::f_01c648()
     D_23be78 = 0;
     for (i = 0, done = 0; i <= count; i++) {
         if (state[i] == 1) {
-            f_10d37c(i, &status);
+            NuSoundGetBankStatus(i, &status);
             if (status == 3) {
                 done++;
                 state[i] = 4;

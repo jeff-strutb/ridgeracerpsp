@@ -8,7 +8,7 @@
 extern "C" {
 void WrapAngleSplitTurn(void *a);
 void f_09b394(int angle, float *x, float *y);
-float f_09a9dc(float z, float x);
+float Atan2Poly(float z, float x);
 float f_09a218(float a);
 float Vec3LengthInl(const void *v);
 void *Vec3AddInl(void *d, const void *a, const void *b);
@@ -265,7 +265,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
                 return 0;
         }
     }
-    float theta = f_09a9dc(-d.x, -d.z);
+    float theta = Atan2Poly(-d.x, -d.z);
     for (i = 0; i < nA; i++) {
         u.x = ax[i];
         u.z = az[i];
@@ -309,7 +309,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
             if (FAbs(bx[j] - bx[jm]) < 1.1920929e-07f) {
                 depth = (bz[j] < bz[jm] ? bz[j] : bz[jm]) - az[i];
             } else {
-                float ang = f_09a9dc(bz[jm] - bz[j], bx[jm] - bx[j]);
+                float ang = Atan2Poly(bz[jm] - bz[j], bx[jm] - bx[j]);
                 depth = bz[j] + (ax[i] - bx[j]) * f_09a218(ang) - az[i];
             }
             if (depth < 0.0f)
@@ -362,7 +362,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
             if (FAbs(ax[j] - ax[jm]) < 1.1920929e-07f) {
                 depth = (az[j] < az[jm] ? az[j] : az[jm]) - bz[i];
             } else {
-                float ang = f_09a9dc(az[jm] - az[j], ax[jm] - ax[j]);
+                float ang = Atan2Poly(az[jm] - az[j], ax[jm] - ax[j]);
                 depth = az[j] + (bx[i] - ax[j]) * f_09a218(ang) - bz[i];
             }
             if (0.0f < depth)
@@ -459,7 +459,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
             ed.z = q0.z - q1.z;
             f_09b394(*(int *)&q, &ed.x, &ed.z);
         }
-        float eang = f_09a9dc(ed.z, ed.x);
+        float eang = Atan2Poly(ed.z, ed.x);
         g.x = dc.x;
         g.y = 0.0f;
         g.z = dc.z;
@@ -472,8 +472,8 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         Vec3AddSelf(&a->m1920, &g);
         Vec3SubSelf(&b->m1920, &g);
     }
-    a->m1960 = -f_09a9dc(p0.x, -p0.z);
-    b->m1960 = -f_09a9dc(p1.x, -p1.z);
+    a->m1960 = -Atan2Poly(p0.x, -p0.z);
+    b->m1960 = -Atan2Poly(p1.x, -p1.z);
     a->m1964 = Vec3LengthInl(&a->m1920) * 0.01f;
     b->m1964 = Vec3LengthInl(&b->m1920) * 0.01f;
     return 1;

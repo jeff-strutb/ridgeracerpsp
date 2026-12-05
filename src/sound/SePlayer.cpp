@@ -10,11 +10,11 @@ void f_01c618(void *sys, void *ch);
 void f_01c96c(void *sys, const char *name, int a, unsigned short *handle);
 void f_01c578(void *sys);
 void f_10c1f8(unsigned short bank, unsigned short snd, short pan, int a, void *h, float vol);
-void f_10c09c(unsigned short bank, unsigned short snd, short pan, int a, void *h, float vol);
-void f_10c5a4(void *h);
-int f_10c764(void *h, float vol);
-int f_10c86c(void *h);
-int f_10d37c(unsigned short ch, int *state);
+void nuSoundKeySetOnID(unsigned short bank, unsigned short snd, short pan, int a, void *h, float vol);
+void nuSoundKeyOff(void *h);
+int nuSoundSetVol(void *h, float vol);
+int SoundHasEnded(void *h);
+int NuSoundGetBankStatus(unsigned short ch, int *state);
 }
 extern char g_sound[];
 
@@ -168,7 +168,7 @@ int CSePlayer::f_0f67c0(int bank, int snd, float vol)
 {
     int i = f_0f6a08();
     if (i != -1) {
-        f_10c09c(bank, snd, 0, 0, &ch[i], vol);
+        nuSoundKeySetOnID(bank, snd, 0, 0, &ch[i], vol);
         last = i;
         return i;
     }
@@ -179,7 +179,7 @@ int CSePlayer::f_0f67c0(int bank, int snd, float vol)
    WHAT IT DOES: Stops channel i. Returns 1. */
 int CSePlayer::f_0f6864(int i)
 {
-    f_10c5a4(&ch[i]);
+    nuSoundKeyOff(&ch[i]);
     return 1;
 }
 
@@ -188,7 +188,7 @@ int CSePlayer::f_0f6864(int i)
 int CSePlayer::f_0f6894()
 {
     for (int i = 0; i < 16; i++)
-        f_10c5a4(&ch[i]);
+        nuSoundKeyOff(&ch[i]);
     return 1;
 }
 
@@ -196,7 +196,7 @@ int CSePlayer::f_0f6894()
    WHAT IT DOES: Sets channel i's volume. */
 int CSePlayer::f_0f68d8(int i, float vol)
 {
-    return f_10c764(&ch[i], vol);
+    return nuSoundSetVol(&ch[i], vol);
 }
 
 /* @implements 0x0f6904 us _ZN9CSePlayer8f_0f6904Ef
@@ -204,7 +204,7 @@ int CSePlayer::f_0f68d8(int i, float vol)
 void CSePlayer::f_0f6904(float vol)
 {
     for (int i = 0; i < 16; i++)
-        f_10c764(&ch[i], vol);
+        nuSoundSetVol(&ch[i], vol);
 }
 
 /* @implements 0x0f6954 us _ZN9CSePlayer8f_0f6954Ei
@@ -213,7 +213,7 @@ void CSePlayer::f_0f6904(float vol)
 int CSePlayer::f_0f6954(int i)
 {
     SeChannel *c = &ch[i];
-    if (f_10c86c(c) == 1 || f_10c86c(c) == (int)0x80000000)
+    if (SoundHasEnded(c) == 1 || SoundHasEnded(c) == (int)0x80000000)
         return 1;
     return 0;
 }
@@ -224,7 +224,7 @@ extern "C" int f_0f69b8()
 {
     int state = 0;
     for (int i = 0;; i++) {
-        f_10d37c(i, &state);
+        NuSoundGetBankStatus(i, &state);
         if (state != 3)
             return i;
     }
@@ -252,7 +252,7 @@ int CSePlayer::f_0f6a7c()
 {
     int n = 0;
     for (int i = 0; i < 16; i++)
-        n += f_10c86c(&ch[i]) == 0;
+        n += SoundHasEnded(&ch[i]) == 0;
     return n;
 }
 
