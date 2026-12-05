@@ -66,3 +66,9 @@ addr,name,evidence
 0x2402e0,g_raceEffects,CRaceEffects object (src/race/RaceEffects.cpp) the race sequences Start and End call Start/Stop on (_ZN12CRaceEffects4StopEv)
 0x1d1c14,g_circuitStates,state handler table of CSequenceRaceNormalCircuit indexed by its state (Step runs this->*table[state])
 0x1d1c7c,g_raceNetStates,state handler table of CSequenceRaceNet indexed by its state (Step runs this->*table[state])
+0x04bf6c,SpriteGroupSetCorners,src/system/SwgPlayer.cpp doc: loads the four corner points of a sprite from 16 byte records and stores the scaled min and max x; src/race/Race2DMeters.cpp passes it a Corner[4] per dial piece
+0x04c130,SpriteGroupSetBarCells,src/system/SwgPlayer.cpp doc: stores two words (the bar strip and the cell count) in a sprite entry; src/race/Race2DMeters.cpp FillBar passes the lit or dark strip and the number of cells to light
+0x1d5fe8,g_meterLayouts,table of MeterLayout rectangles per panel type (C2DList::GetPanelType); every analog meter piece in src/race/Race2DMeters.cpp reads its dial rectangles from it
+0x1d74e0,g_barCellsDark,Bar strips of the digital meter's unlit cells indexed through g_barStripOfType by the meter type (FillBar with on = 0)
+0x1d7600,g_barCellsLit,Bar strips of the digital meter's lit cells indexed through g_barStripOfType by the meter type (FillBar with on set)
+0x1d7720,g_barStripOfType,table of the strip index of each digital meter type, used by FillBar into the lit and dark Bar tables

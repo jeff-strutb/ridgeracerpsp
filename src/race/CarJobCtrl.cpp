@@ -334,7 +334,7 @@ void f_0c40b4(int n, CCar **cars);
 void f_0c7dc4(int n, CCar **cars);
 void f_0c38f8(int n, CCar *cars, int flag);
 void CRidgeCarC2ERKS0_(void *dst, void *src);
-int f_0bfcd4(void *);
+int RidgeMycarBuildDirections(void *);
 void RidgeCarTrackPeakSpeed(void *);
 void f_0b6dd4(void *);
 extern "C" void _ZN3RRP11CRidgeMycarD1Ev(void *);
@@ -501,7 +501,7 @@ void CCarJobCtrlPSP::Step()
                         CCar *list[1];
                         list[0] = (CCar *)&tmp;
                         f_0c3e34(1, list);
-                        if (((CCar *)&tmp)->active && f_0bfcd4(&tmp))
+                        if (((CCar *)&tmp)->active && RidgeMycarBuildDirections(&tmp))
                             RidgeCarTrackPeakSpeed(&tmp);
                         f_0c40b4(1, list);
                         f_0b6dd4(&tmp);
@@ -841,7 +841,7 @@ void CCarJobCtrlPSP::f_03bbb4()
 
 extern "C" {
 void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
-void f_0c071c(void *car, int v);
+void RidgeMycarLoadSpec(void *car, int v);
 void f_0ba4a4(void *car);
 void RidgeCarLoadPointLists(void *car, char *rec);
 void f_0b9e04(void *car, int v);
@@ -914,7 +914,7 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
         myCars[1].m5780 = l->m268;
     }
     f_03bbb4();
-    f_0c071c(myCars, myCars->m3028);
+    RidgeMycarLoadSpec(myCars, myCars->m3028);
     f_0ba4a4(myCars);
     myCars->m7820 = l->m32;
     myCars->m10088 = l->m40;
@@ -927,7 +927,7 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
     g_bodyRecord = D_2456e0;
     myCars->v1();
     if (l->my[1].car) {
-        f_0c071c(&myCars[1], myCars[1].m3028);
+        RidgeMycarLoadSpec(&myCars[1], myCars[1].m3028);
         f_0ba4a4(&myCars[1]);
         myCars[1].m7820 = l->m36;
         myCars[1].m10088 = l->m44;

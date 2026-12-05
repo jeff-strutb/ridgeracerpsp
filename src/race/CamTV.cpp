@@ -926,7 +926,7 @@ public:
     Mat43p f_0ec724() const;
 };
 }
-extern "C" void f_0a6d4c(CamCtrl::Vec4 *out, Car::Mat43p *m, CamCtrl::Vec4 *v);
+extern "C" void Vec3SetTransformedPointMat43pWrap(CamCtrl::Vec4 *out, Car::Mat43p *m, CamCtrl::Vec4 *v);
 
 namespace CamCtrl {
 
@@ -960,7 +960,7 @@ void CCamTV::StepGlide()
                     p.w = 1.0f;
                     Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
                     Vec4 q;
-                    f_0a6d4c(&q, &m, &p);
+                    Vec3SetTransformedPointMat43pWrap(&q, &m, &p);
                     glidePos = q;
                 } else {
                     glidePos.x = shot->pos.x;
@@ -982,7 +982,7 @@ void CCamTV::StepGlide()
             if (shot->fixed == 2) {
                 Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
                 Vec4 r;
-                f_0a6d4c(&r, &m, &v);
+                Vec3SetTransformedPointMat43pWrap(&r, &m, &v);
                 v = r;
                 TVOwner *o = (TVOwner *)param.v[2];
                 v.x -= o->m144.x;
@@ -1198,7 +1198,7 @@ extern "C" {
 void Vec3TransformBankE100(CamCtrl::Vec4 *out, CamCtrl::Mat34 *m, CamCtrl::Vec4 *v);
 CamCtrl::Euler f_0825dc(CamCtrl::Vec4 v);
 CamCtrl::Mat34 *Mat3Mul(CamCtrl::Mat34 *d, const CamCtrl::Mat34 *a, const CamCtrl::Mat34 *b);
-void f_0a4160(CamCtrl::Vec4 *o, const CamCtrl::Mat34 *m, int order);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, const CamCtrl::Mat34 *m, int order);
 }
 
 namespace CamCtrl {
@@ -1245,7 +1245,7 @@ void CCamTV::Step()
             p.w = 1.0f;
             Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
             Vec4 q;
-            f_0a6d4c(&q, &m, &p);
+            Vec3SetTransformedPointMat43pWrap(&q, &m, &p);
             shotPos = q;
         }
         TVGlide *g = &shot->glide;
@@ -1275,7 +1275,7 @@ void CCamTV::Step()
         p.w = 1.0f;
         Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
         Vec4 q;
-        f_0a6d4c(&q, &m, &p);
+        Vec3SetTransformedPointMat43pWrap(&q, &m, &p);
         shotPos = q;
     } else {
         shotPos.x = shot->pos.x;
@@ -1358,7 +1358,7 @@ void CCamTV::Step()
     Mat3Mul(&mt, &m, &t);
     m = mt;
     Vec4 out;
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     aim = out;
     m528 = fieldOfView + shot->m264;
     switch (shot->lookFrom) {

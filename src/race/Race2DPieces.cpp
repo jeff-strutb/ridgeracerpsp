@@ -137,7 +137,7 @@ struct Corner {
 }
 using Fj::Corner;
 
-extern "C" void f_04bf6c(Group *g, int sprite, Corner *c);
+extern "C" void SpriteGroupSetCorners(Group *g, int sprite, Corner *c);
 extern "C" void SpriteGroupSetRect(Group *g, int sprite, Rgba c);
 extern "C" void SpriteGroupShow(Group *g, int sprite, unsigned char on);
 extern "C" void f_04c0a8(Group *g, int sprite, int x0, int y0, int x1, int y1);
@@ -575,7 +575,7 @@ void C2DCourseMap::PlaceMapSprite()
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(0), c);
+        SpriteGroupSetCorners(g, SpriteHandle(0), c);
     }
 }
 
@@ -592,7 +592,7 @@ extern Corner D_1d5e44[];
    words): retail keeps this in s2 and the sprite s in s1 (ours swapped).
    2026-11-16 second cycle, diagnosed (no change made): global-alloc priority. lreg: this
    (pseudo 181) 3 refs over 25 insns, s (182) 2 refs over 18 insns, so this is allocated first
-   and gets s1. s has only 2 refs because the first f_04bf6c call reads the incoming a1
+   and gets s1. s has only 2 refs because the first SpriteGroupSetCorners call reads the incoming a1
    directly. Retail needs s ahead of this: a 3rd ref of s or a shorter/longer life; no source
    shape for that found yet. */
 void C2DCourseMap::f_102190(int s, int rect, unsigned char show, float x, float y)
@@ -608,7 +608,7 @@ void C2DCourseMap::f_102190(int s, int rect, unsigned char show, float x, float 
     c[0].v = c[1].v = r->y;
     c[1].u = c[3].u = r->x + r->u;
     c[2].v = c[3].v = r->y + r->v;
-    f_04bf6c(group, s, c);
+    SpriteGroupSetCorners(group, s, c);
     SpriteGroupShow(group, s, show);
 }
 
@@ -995,7 +995,7 @@ void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(idx[i]), c[0]);
+        SpriteGroupSetCorners(g, SpriteHandle(idx[i]), c[0]);
     }
     for (k = 1; k < 3; k++) {
         x0 = x + tbl[k][0] * 0.7f;
@@ -1011,7 +1011,7 @@ void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
         {
             Group *g = group;
 
-            f_04bf6c(g, SpriteHandle(idx[i + 3 * k]), c[k]);
+            SpriteGroupSetCorners(g, SpriteHandle(idx[i + 3 * k]), c[k]);
         }
     }
     {
@@ -1386,7 +1386,7 @@ void C2DRaceInfo::ShowComment(int kind)
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(0), c);
+        SpriteGroupSetCorners(g, SpriteHandle(0), c);
     }
 }
 
@@ -1870,7 +1870,7 @@ void C2DInfoWin::f_105fa8(float x, float y)
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(0), c);
+        SpriteGroupSetCorners(g, SpriteHandle(0), c);
     }
 }
 
@@ -1899,7 +1899,7 @@ void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
     c[2].y = c[3].y = y + s;
     c[1].u = c[3].u = s;
     c[2].v = c[3].v = v1;
-    f_04bf6c(group, sprite, c);
+    SpriteGroupSetCorners(group, sprite, c);
 }
 
 /* @draft 0x106120 us C2DInfoWin8f_106120
@@ -1946,7 +1946,7 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(29), c);
+        SpriteGroupSetCorners(g, SpriteHandle(29), c);
     }
     if (a == 1) {
         Show(11, 1);

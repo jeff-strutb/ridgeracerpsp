@@ -71,8 +71,8 @@ struct Race {
     char m0[136];
     int clock;
 };
-int f_0f63c0(Race *r);
-int f_0937f0();
+extern "C" int _ZN2Fj7C2DList12GetPanelTypeEv(Race *r);
+extern "C" int _Z17IsAmericanEnglishv();
 
 /* The sprite group the pieces draw with. */
 struct Group;
@@ -98,7 +98,7 @@ struct Rect {
 }
 using Fj::Rect;
 
-void f_04bf6c(Group *g, int sprite, Corner *c);
+extern "C" void SpriteGroupSetCorners(Group *g, int sprite, Corner *c);
 void f_04c104(Group *g, int sprite, int cell);
 
 /* A bar's cell strip: the number of cells at +12. */
@@ -107,7 +107,7 @@ struct Bar {
     int count;
     int m16[5];
 };
-void f_04c130(Group *g, int sprite, Bar *b, int cell);
+extern "C" void SpriteGroupSetBarCells(Group *g, int sprite, Bar *b, int cell);
 void f_04c1c8(Group *g, int sprite, Rgba c);
 void f_04c248(Group *g, int sprite, unsigned char on);
 void f_04c278(Group *g, int sprite, float x, float y);
@@ -195,12 +195,12 @@ struct MeterLayout {
     int flag;
     Rect r[15];
 };
-extern MeterLayout D_1d5fe8[];
+extern "C" MeterLayout g_meterLayouts[];
 
 /* Each meter type's bar, and the bars' cell strips dark and lit. */
-extern int D_1d7720[];
-extern Bar D_1d74e0[];
-extern Bar D_1d7600[];
+extern "C" int g_barStripOfType[];
+extern "C" Bar g_barCellsDark[];
+extern "C" Bar g_barCellsLit[];
 
 /* A meter: the car's meter type and its sprites. */
 class C2DMeterBase : public C2DDecorationBase {
@@ -210,7 +210,7 @@ public:
     void ShowNumber(int s, int on, float x);
 
     int type;
-    unsigned char m28;
+    unsigned char blinkStarted;
 };
 
 class C2DAnalogMeter : public C2DMeterBase {
@@ -278,10 +278,10 @@ using namespace Fj;
 void C2DMeterBase::ShowLamp(int s, int on)
 {
     Corner c[4];
-    float x = D_1d5fe8[type].r[2 + on].x;
-    float y = D_1d5fe8[type].r[2 + on].y;
-    float w = D_1d5fe8[type].r[2 + on].w;
-    float h = D_1d5fe8[type].r[2 + on].h;
+    float x = g_meterLayouts[type].r[2 + on].x;
+    float y = g_meterLayouts[type].r[2 + on].y;
+    float w = g_meterLayouts[type].r[2 + on].w;
+    float h = g_meterLayouts[type].r[2 + on].h;
     float u0, v0;
 
     c[0].x = c[2].x = x;
@@ -297,7 +297,7 @@ void C2DMeterBase::ShowLamp(int s, int on)
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(s), c);
+        SpriteGroupSetCorners(g, SpriteHandle(s), c);
     }
 }
 
@@ -310,17 +310,17 @@ void C2DMeterBase::ShowDigit(int s, int n)
     float u0, v0;
 
     n %= 10;
-    MakeCorners(c, &D_1d5fe8[type].r[3 + n]);
+    MakeCorners(c, &g_meterLayouts[type].r[3 + n]);
     u0 = 0;
-    v0 = D_1d5fe8[type].r[3 + n].h * n;
+    v0 = g_meterLayouts[type].r[3 + n].h * n;
     c[0].u = c[2].u = u0;
     c[0].v = c[1].v = v0;
-    c[1].u = c[3].u = D_1d5fe8[type].r[3 + n].w + u0;
-    c[2].v = c[3].v = v0 + D_1d5fe8[type].r[3 + n].h;
+    c[1].u = c[3].u = g_meterLayouts[type].r[3 + n].w + u0;
+    c[2].v = c[3].v = v0 + g_meterLayouts[type].r[3 + n].h;
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(s), c);
+        SpriteGroupSetCorners(g, SpriteHandle(s), c);
     }
 }
 
@@ -340,8 +340,8 @@ void C2DMeterBase::ShowNumber(int s, int n, float step)
     d[1] = n % 100 / 10;
     d[2] = n % 10;
     for (i = 0; i < 3; i++) {
-        float x = D_1d5fe8[type].r[1].x + i * step;
-        float y = D_1d5fe8[type].r[1].y;
+        float x = g_meterLayouts[type].r[1].x + i * step;
+        float y = g_meterLayouts[type].r[1].y;
         float v = d[i] * 16.0f;
 
         c[0].x = c[2].x = x;
@@ -355,7 +355,7 @@ void C2DMeterBase::ShowNumber(int s, int n, float step)
         {
             Group *g = group;
 
-            f_04bf6c(g, SpriteHandle(s + i), c);
+            SpriteGroupSetCorners(g, SpriteHandle(s + i), c);
         }
     }
 }
@@ -371,29 +371,29 @@ int C2DAnalogMeter::BindPiece(Group *g, Race *r)
     int lit = 0;
 
     C2DDecorationBase::BindPiece(g, r);
-    type = f_0f63c0(race);
+    type = _ZN2Fj7C2DList12GetPanelTypeEv(race);
     if (g_raceInfo)
         lit = g_raceInfo->player->dark == 0;
-    MakeCorners(c, &D_1d5fe8[type].r[0]);
+    MakeCorners(c, &g_meterLayouts[type].r[0]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, SpriteHandle(3), c);
+        SpriteGroupSetCorners(gr, SpriteHandle(3), c);
     }
-    MakeCorners(c, &D_1d5fe8[type].r[11]);
+    MakeCorners(c, &g_meterLayouts[type].r[11]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, SpriteHandle(6), c);
+        SpriteGroupSetCorners(gr, SpriteHandle(6), c);
     }
-    if (!D_1d5fe8[type].flag) {
+    if (!g_meterLayouts[type].flag) {
         Show(2, 0);
     } else {
-        MakeCorners(c, &D_1d5fe8[type].r[13]);
+        MakeCorners(c, &g_meterLayouts[type].r[13]);
         {
             Group *gr = group;
 
-            f_04bf6c(gr, SpriteHandle(2), c);
+            SpriteGroupSetCorners(gr, SpriteHandle(2), c);
         }
     }
     ShowLamp(5, lit);
@@ -423,43 +423,43 @@ int C2DAnalogMeter::StepPiece()
     if (!C2DDecorationBase::StepPiece())
         return 0;
     {
-        float lo = D_1d5fe8[type].r[12].w;
-        float hi = D_1d5fe8[type].r[12].h;
+        float lo = g_meterLayouts[type].r[12].w;
+        float hi = g_meterLayouts[type].r[12].h;
 
-        if (D_1d5fe8[type].flag >= 0) {
+        if (g_meterLayouts[type].flag >= 0) {
             float v = g_raceInfo->rpm - 1000.0f;
             float a;
 
-            if (D_1d5fe8[type].flag == 2 && v < 0)
+            if (g_meterLayouts[type].flag == 2 && v < 0)
                 v *= 0.5f;
             a = 1.0f / (g_raceInfo->maxRpm - 1000.0f) * (hi - lo);
             a = lo + a * v;
             if (a < 0)
                 a += 360.0f;
             a *= 0.017453292f;
-            BuildNeedle(c, &D_1d5fe8[type].r[11], a);
+            BuildNeedle(c, &g_meterLayouts[type].r[11], a);
             {
                 Group *g = group;
 
-                f_04bf6c(g, SpriteHandle(6), c);
+                SpriteGroupSetCorners(g, SpriteHandle(6), c);
             }
-            if (D_1d5fe8[type].flag == 1) {
+            if (g_meterLayouts[type].flag == 1) {
                 float m, t;
 
                 v = (g_raceInfo->boost + 1.0f) * 0.33333334f;
-                lo = D_1d5fe8[type].r[14].w;
-                hi = D_1d5fe8[type].r[14].h;
+                lo = g_meterLayouts[type].r[14].w;
+                hi = g_meterLayouts[type].r[14].h;
                 m = MAX(v, 0.0f);
                 t = MIN(m, 1.0f);
                 a = t * (hi - lo) + lo;
                 if (a < 0)
                     a += 360.0f;
                 a *= 0.017453292f;
-                BuildNeedle(c, &D_1d5fe8[type].r[13], a);
+                BuildNeedle(c, &g_meterLayouts[type].r[13], a);
                 {
                     Group *g = group;
 
-                    f_04bf6c(g, SpriteHandle(2), c);
+                    SpriteGroupSetCorners(g, SpriteHandle(2), c);
                 }
             }
         }
@@ -471,7 +471,7 @@ int C2DAnalogMeter::StepPiece()
     {
         float k = 0.216f;
 
-        if (f_0937f0())
+        if (_Z17IsAmericanEnglishv())
             k *= 0.6213712f;
         ShowNumber(7, (int)(g_raceInfo->speed * k), 10.0f);
     }
@@ -481,16 +481,16 @@ int C2DAnalogMeter::StepPiece()
         float b = lit ? 1.0f : 0.1f;
         float v = b;
 
-        if (!m28) {
+        if (!blinkStarted) {
             if (b == 0.1f)
                 v = 1.0f;
             else
-                m28 = 1;
+                blinkStarted = 1;
         }
         Tint(3, v);
     } else {
         Tint(3, 0.1f);
-        m28 = 0;
+        blinkStarted = 0;
     }
     return 0;
 }
@@ -545,24 +545,24 @@ int C2DDigitalMeter::BindPiece(Group *g, Race *r)
     int lit = 0;
 
     C2DDecorationBase::BindPiece(g, r);
-    type = f_0f63c0(race);
+    type = _ZN2Fj7C2DList12GetPanelTypeEv(race);
     if (g_raceInfo)
         lit = g_raceInfo->player->dark == 0;
-    MakeCorners(c, &D_1d5fe8[type].r[0]);
+    MakeCorners(c, &g_meterLayouts[type].r[0]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, SpriteHandle(3), c);
+        SpriteGroupSetCorners(gr, SpriteHandle(3), c);
     }
     ShowLamp(5, lit);
     ShowDigit(4, 1);
     ShowNumber(7, 0, 10.0f);
-    if (D_1d5fe8[type].flag == -1) {
-        MakeCorners(c, &D_1d5fe8[type].r[11]);
+    if (g_meterLayouts[type].flag == -1) {
+        MakeCorners(c, &g_meterLayouts[type].r[11]);
         {
             Group *gr = group;
 
-            f_04bf6c(gr, SpriteHandle(6), c);
+            SpriteGroupSetCorners(gr, SpriteHandle(6), c);
         }
     } else {
         Show(6, 0);
@@ -613,7 +613,7 @@ int C2DDigitalMeter::StepPiece()
     {
         float k = 0.216f;
 
-        if (f_0937f0())
+        if (_Z17IsAmericanEnglishv())
             k *= 0.6213712f;
         ShowNumber(7, (int)(g_raceInfo->speed * k), 10.0f);
     }
@@ -623,16 +623,16 @@ int C2DDigitalMeter::StepPiece()
         float b = lit ? 1.0f : 0.1f;
         float v = b;
 
-        if (!m28) {
+        if (!blinkStarted) {
             if (b == 0.1f)
                 v = 1.0f;
             else
-                m28 = 1;
+                blinkStarted = 1;
         }
         Tint(3, v);
     } else {
         Tint(3, 0.1f);
-        m28 = 0;
+        blinkStarted = 0;
     }
     return 0;
 }
@@ -655,13 +655,13 @@ void C2DDigitalMeter::FillBar(int on, float t)
     Bar *b;
 
     if (!on)
-        b = &D_1d74e0[D_1d7720[type]];
+        b = &g_barCellsDark[g_barStripOfType[type]];
     else
-        b = &D_1d7600[D_1d7720[type]];
+        b = &g_barCellsLit[g_barStripOfType[type]];
     {
         Group *g = group;
 
-        f_04c130(g, SpriteHandle(0), b, (int)(t * b->count));
+        SpriteGroupSetBarCells(g, SpriteHandle(0), b, (int)(t * b->count));
     }
 }
 
@@ -675,14 +675,14 @@ int C2DPacmanMeter::BindPiece(Group *g, Race *r)
 
     C2DDecorationBase::BindPiece(g, r);
     C2DDecorationBase::BindPiece(g, r);
-    type = f_0f63c0(race);
+    type = _ZN2Fj7C2DList12GetPanelTypeEv(race);
     if (g_raceInfo)
         lit = g_raceInfo->player->dark == 0;
-    MakeCorners(c, &D_1d5fe8[type].r[0]);
+    MakeCorners(c, &g_meterLayouts[type].r[0]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, SpriteHandle(4), c);
+        SpriteGroupSetCorners(gr, SpriteHandle(4), c);
     }
     ShowLamp(9, lit);
     ShowDigit(5, 1);
@@ -703,7 +703,7 @@ int C2DPacmanMeter::Draw()
    pixels), shows the road speed (km/h, or mph when the game says so) and the gear, and
    blinks the shift lamp at the redline (dim below it).
    Remaining difference (6 words, register choice): the first marker call's table row
-   (type * 244 + D_1d5fe8: pseudos 212, 213, 215) is in a2 in retail, a1 here. Diagnosed
+   (type * 244 + g_meterLayouts: pseudos 212, 213, 215) is in a2 in retail, a1 here. Diagnosed
    2026-11-16 (sched1/greg dumps, no source change made): sched1 issues the x load into $f12
    (insn 118, the row's last use) ahead of `a1 = SpriteHandle result` (insn 117), so the row no
    longer overlaps a1 and local-alloc gives it a1. In retail a1 was still live over the row
@@ -723,18 +723,18 @@ int C2DPacmanMeter::StepPiece()
     {
         Group *g = group;
 
-        f_04c278(g, SpriteHandle(1), D_1d5fe8[type].r[11].x, D_1d5fe8[type].r[11].y - t * 75.0f);
+        f_04c278(g, SpriteHandle(1), g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y - t * 75.0f);
     }
     {
         Group *g = group;
 
-        f_04c278(g, SpriteHandle(2), D_1d5fe8[type].r[11].x + 82.0f,
-                 D_1d5fe8[type].r[11].y - t * 75.0f);
+        f_04c278(g, SpriteHandle(2), g_meterLayouts[type].r[11].x + 82.0f,
+                 g_meterLayouts[type].r[11].y - t * 75.0f);
     }
     {
         float k = 0.216f;
 
-        if (f_0937f0())
+        if (_Z17IsAmericanEnglishv())
             k *= 0.6213712f;
         ShowNumber(6, (int)(g_raceInfo->speed * k), 10.0f);
     }
@@ -744,16 +744,16 @@ int C2DPacmanMeter::StepPiece()
         float b = lit ? 1.0f : 0.1f;
         float v = b;
 
-        if (!m28) {
+        if (!blinkStarted) {
             if (b == 0.1f)
                 v = 1.0f;
             else
-                m28 = 1;
+                blinkStarted = 1;
         }
         Tint(4, v);
     } else {
         Tint(4, 0.1f);
-        m28 = 0;
+        blinkStarted = 0;
     }
     return 0;
 }
@@ -774,7 +774,7 @@ int C2DRallyXMeter::BindPiece(Group *g, Race *r)
 {
     C2DDecorationBase::BindPiece(g, r);
     C2DDecorationBase::BindPiece(g, r);
-    type = f_0f63c0(race);
+    type = _ZN2Fj7C2DList12GetPanelTypeEv(race);
     ShowNumber(2, 0, 16.0f);
     return 1;
 }
@@ -804,12 +804,12 @@ int C2DRallyXMeter::StepPiece()
         float m = MAX(v, 0.0f);
         float t = MIN(m, 1.0f);
 
-        ShowGauge(D_1d5fe8[type].r[11].x, D_1d5fe8[type].r[11].y, t);
+        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, t);
     }
     {
         float k = 0.216f;
 
-        if (f_0937f0())
+        if (_Z17IsAmericanEnglishv())
             k *= 0.6213712f;
         ShowNumber(2, (int)(g_raceInfo->speed * k), 16.0f);
     }
@@ -837,7 +837,7 @@ void C2DRallyXMeter::ShowGauge(float x, float y, float t)
     {
         Group *g = group;
 
-        f_04bf6c(g, SpriteHandle(1), c);
+        SpriteGroupSetCorners(g, SpriteHandle(1), c);
     }
 }
 

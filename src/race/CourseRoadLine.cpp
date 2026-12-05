@@ -119,7 +119,7 @@ struct MapOwner {
 /* The map manager object (g_mapManager); the course areas sit at +12240. */
 extern char g_mapManager[];
 extern char *g_playerCar; /* the player's car */
-extern char *D_2456d0; /* the global body record */
+extern char *g_bodyRecord; /* the global body record */
 
 extern "C" {
 /* CourseAreas members (src/race/CourseAreas.cpp) reached through the areas pointer. */
@@ -247,14 +247,14 @@ extern "C" void f_0fa928(MapOwner *o)
 }
 
 /* @draft 0x0fadd4 us f_0fadd4
-   WHAT IT DOES: Per-frame update of the global body record (D_2456d0) from the player's car
+   WHAT IT DOES: Per-frame update of the global body record (g_bodyRecord) from the player's car
    and the owner's float state: it derives the record's angle floats, runs the two matrix helpers
    on the vector at +64, and copies the resulting vector into the owner's block at +1120.
    Not yet byte-exact. */
 extern "C" void f_0fadd4(char *o)
 {
     char *b = o + 5792;
-    char *s3 = D_2456d0;
+    char *s3 = g_bodyRecord;
     char *s1 = s3 + 304;
     char *s0 = s3 + 64;
     float z = 0.0f;

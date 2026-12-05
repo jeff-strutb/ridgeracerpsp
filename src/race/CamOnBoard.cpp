@@ -114,7 +114,7 @@ extern float D_27ecf4;
 extern float D_27ecf8;
 
 extern "C" {
-void f_0823f0(int n, CamCtrl::OView *v);
+void SetLensSetting(int n, CamCtrl::OView *v);
 float TanRational(float a);
 void WrapAngleSplitTurn(CamCtrl::Angle *);
 void QuatRotateVector(CamCtrl::Vec4 *o, void *q, CamCtrl::Vec4 *v);
@@ -127,12 +127,12 @@ float Vec3LengthInl(const void *v);
 }
 
 /* The time scale, the degree, the sway speed and the sway unit. */
-extern float D_1d5d98;
-extern float D_1d5da4;
+extern float g_camTimeScale;
+extern float g_degToRad;
 extern float D_1d5da8;
 extern float D_1d5db0;
 /* Run time units per frame. */
-extern float D_1d5d94;
+extern float g_speedUnitFactor;
 
 namespace CamCtrl {
 
@@ -214,7 +214,7 @@ void CCamOnBoard::Start(int *arg)
     OView *v = View();
     v->m672 = 1;
     v->m668 = cur->lens;
-    f_0823f0(3, v);
+    SetLensSetting(3, v);
     Vec4 *pp = (Vec4 *)param.car->posv;
     OPoint *e = cur;
     OView *w = View();
@@ -267,7 +267,7 @@ void CCamOnBoard::ApplyToView()
             if (m260 < a)
                 m260 = a;
         }
-        sway.f_0f411c(a * D_1d5da8 * D_1d5d98 * 60.0f);
+        sway.f_0f411c(a * D_1d5da8 * g_camTimeScale * 60.0f);
         float k = (a + 0.01f) * 3.14159274f * D_1d5db0;
         a = k * 1.2f * sway.m196;
         b = k * 0.6f * sway.m200;
@@ -308,29 +308,29 @@ void CCamOnBoard::Stop()
 }
 
 /* The speeds over which the swaying mounts reach full sway, in run time units. */
-float D_27ecf4 = D_1d5d94 * 350.0f;
-float D_27ecf8 = D_1d5d94 * 150.0f;
+float D_27ecf4 = g_speedUnitFactor * 350.0f;
+float D_27ecf8 = g_speedUnitFactor * 150.0f;
 
 /* The ten mount points: in front, behind, the four sides at three heights and two far
    above, all with a 38 degree lens. */
 CamCtrl::OPoint D_27ecfc[10] = {
-    {{0.0f, 600.0f, -500.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * 0.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{0.0f, 600.0f, 500.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * 180.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{800.0f, 300.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * -90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{-800.0f, 300.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * 90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{800.0f, 1000.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * -90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{-800.0f, 1000.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * 90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{800.0f, 2000.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * -90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{-800.0f, 2000.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * 90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{800.0f, 5000.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * -90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
-    {{-800.0f, 5000.0f, 0.0f}, {D_1d5da4 * 0.0f, D_1d5da4 * 90.0f, D_1d5da4 * 0.0f}, D_1d5da4 * 38.0f, 0, 1},
+    {{0.0f, 600.0f, -500.0f}, {g_degToRad * 0.0f, g_degToRad * 0.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{0.0f, 600.0f, 500.0f}, {g_degToRad * 0.0f, g_degToRad * 180.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{800.0f, 300.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * -90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{-800.0f, 300.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * 90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{800.0f, 1000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * -90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{-800.0f, 1000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * 90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{800.0f, 2000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * -90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{-800.0f, 2000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * 90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{800.0f, 5000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * -90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
+    {{-800.0f, 5000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * 90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
 };
 
 /* @draft 0x0f47c4 us __static_initialization_and_destruction_0
    WHAT IT DOES: Converts the sway speeds and builds the mount point table at start up.
    Remaining difference: same size and stores; the constant loads and stores are scheduled
    in another order.
-   2026-11-16 (sched1/lreg): same insns; retail loads D_1d5da4 (f7) before the reload of the
+   2026-11-16 (sched1/lreg): same insns; retail loads g_degToRad (f7) before the reload of the
    table's first 0.0 (f6), here sched1 issues the table store + reload (insns 79, 91) first so
    the two FP regs swap and every later product renames. No source change implied by the
    dump (the reload is CSE's memory equivalent of 0.0 in both); not changed. */
