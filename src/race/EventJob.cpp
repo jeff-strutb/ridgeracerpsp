@@ -24,7 +24,7 @@ int puts(const char *fmt, ...);
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
-int f_0cc8c8(void *view, const Vec4 &centre, float r);
+int CViewInSphere(void *view, const Vec4 &centre, float r);
 void SetIdentityTransform(void);
 void RotateX(float a);
 void RotateY(float a);
@@ -33,7 +33,7 @@ void Translate(float x, float y, float z);
 void Scale(float x, float y, float z);
 void SetTranslation(float x, float y, float z);
 void MultiplyTransform(const Matrix *m);
-int f_0fed54(int obj, Matrix *m, int arg, int mode);
+int WriteModelDisplayList(int obj, Matrix *m, int arg, int mode);
 }
 
 void PushTransform(void);
@@ -45,7 +45,8 @@ void LoadTransform(const Matrix *m);
    and its draw radius. */
 struct EvObject {
     char *name;
-    int m4[3];          /* m4[0]: flags */
+    int flags;
+    int m8[2];
     void *data;         /* +16: its pack data */
     int nBoxes;
     Vec4 *boxes;
@@ -69,8 +70,8 @@ struct MapClass {
 /* The map manager (src/race/MapManager.cpp), holding the event data at +12144. */
 struct MapMgr {
     MapClass *Classes() { return &m12976; }
-    EvData *Events() { return &m12144; }
-    EvObject &Object(int i) { return m12144.objs[i]; }
+    EvData *Events() { return &eventData; }
+    EvObject &Object(int i) { return eventData.objs[i]; }
     int Rand()
     {
         seed = seed * 0x19660d + 0x3c6ef35f;
@@ -83,7 +84,7 @@ struct MapMgr {
         return (seed >> 1) % 32768;
     }
     char m0[12144];
-    EvData m12144;
+    EvData eventData;
     char m12152[96];
     int length;         /* +12248: the course's length */
     char m12252[724];
@@ -100,22 +101,22 @@ struct MapMgr {
 extern MapMgr g_mapManager;
 
 /* The camera of the frame being run: its position first. */
-extern Vec4 *D_2542a0;
+extern Vec4 *g_eventView;
 
 /* The camera's distance along the course. */
-#define VIEW_DIST() (*(float *)((char *)D_2542a0 + 704))
+#define VIEW_DIST() (*(float *)((char *)g_eventView + 704))
 
 /* Whether a sphere is in the camera's view. */
 static inline int InView(const Vec4 &c, float r)
 {
-    return f_0cc8c8(D_2542a0, c, r);
+    return CViewInSphere(g_eventView, c, r);
 }
 
 /* The camera-facing matrix of the frame being run (built by Begin). */
-extern Matrix D_2542b0;
+extern Matrix g_eventViewTranspose;
 
 /* The camera-facing matrix about the vertical axis only (built by Begin). */
-extern Matrix D_2542f0;
+extern Matrix g_eventBillboardMatrix;
 
 static inline Vec4 ToVec4(const Vec3 &p)
 {
@@ -148,56 +149,56 @@ static inline Vec4 operator-(Vec4 a, const Vec4 &b)
 /* A course event as loaded from the event file. */
 struct Event {
     short type;
-    short m2;
+    short scene;
     unsigned int flags;
-    int m8;
-    int m12;
+    int rzpBegin;
+    int rzpEnd;
     Vec3 pos;
     int obj;
-    Vec3 m32;           /* the rotation when flag 1 is set */
-    Vec3 m44;
+    Vec3 rotation;          /* the rotation when flag 1 is set */
+    Vec3 scale;
 };
 
 /* The event's rotation (zero without flag 1) and scale (one without flag 2), from the event
    data's own object file. */
-extern "C" Vec3 f_0dacd4(Event *ev);
-extern "C" Vec3 f_0dad14(Event *ev);
+extern "C" Vec3 GetEventRotation(Event *ev);
+extern "C" Vec3 GetEventScale(Event *ev);
 
 /* An event parameter by key and index, from the event data's object file. */
-extern "C" int *f_0dad68(Event *ev, int key, int i);
+extern "C" int *GetEventParam(Event *ev, int key, int i);
 
 /* The course's sound emitters. */
-extern char D_27eac0[];
-extern "C" void f_0e767c(void *emitters, int kind, float x, float y, float z);
-extern "C" int f_0ff388(int obj, Matrix *m, int arg, int colour);
-extern "C" void f_0ccaec(float *angle);
-extern "C" int f_0ff0ec(int obj, Matrix *m, int arg, int colour, float a, float b);
+extern char g_courseEmitters[];
+extern "C" void StartCourseEmitter(void *emitters, int kind, float x, float y, float z);
+extern "C" int WriteModelDisplayListFromMatrix(int obj, Matrix *m, int arg, int colour);
+extern "C" void WrapAngle(float *angle);
+extern "C" int WriteModelDisplayListAtScreenPoint(int obj, Matrix *m, int arg, int colour, float a, float b);
 
 /* The course's effect manager and the replay flag it is told. */
 struct EffectMgr {
     char m0[173156];
     int replay;
 };
-extern EffectMgr D_2543a0;
-extern "C" int f_0e4d28(EffectMgr *m, int arg, Vec4 *view, float x, float y, float z);
+extern EffectMgr g_effectMgr;
+extern "C" int FireworksDraw(EffectMgr *m, int arg, Vec4 *view, float x, float y, float z);
 
 /* A looping sound held by the shared object of type 33 (at +16). */
 struct EvLoop {
     int m0[4];
     int snd;
 };
-extern "C" char *f_0d8114(MapClass *c, int id);
-extern "C" void f_0daf30(void *pb, char *d);
-extern "C" void f_0ec2b8(void *snd);
-extern "C" void f_0ec2cc(void *snd);
-extern "C" void f_0ec35c(void *snd);
-extern "C" void f_0ec2a8(void *snd);
+extern "C" char *CExcelDataAt(MapClass *c, int id);
+extern "C" void SetupParamBlock(void *pb, char *d);
+extern "C" void LeafLoopSetup(void *snd);
+extern "C" void LeafLoopTick(void *snd);
+extern "C" void LeafLoopStop(void *snd);
+extern "C" void LeafLoopStart(void *snd);
 extern "C" void f_0ec2b0(void *snd);
-extern "C" void f_0e428c(EffectMgr *m, void *data);
-extern "C" void f_0e43ec(EffectMgr *m, void *owner);
+extern "C" void FireworksSetup(EffectMgr *m, void *data);
+extern "C" void FireworksFree(EffectMgr *m, void *owner);
 
 /* The frame counter. */
-extern int D_23faec;
+extern int g_frameCounter;
 
 #define VFPU_BEGIN ".set push\n\t.set noreorder\n\t"
 #define VFPU_END "\n\t.set pop"
@@ -236,12 +237,12 @@ struct EvShared {
     int m24[2];
     int angle;          /* +32: a turning angle, 65536 to the turn */
     int m36[3];
-    Vec4 m48[4];        /* its placement matrix, the last row its offset */
+    Vec4 placement[4];        /* its placement matrix, the last row its offset */
     int m112[256];
-    int m1136;
-    int m1140[2];
+    int animTime;
+    int animSpeed[2];
     int m1148;          /* the camera it was last set up for */
-    int m1152;          /* a turning angle, 65536 to the turn */
+    int rotorAngle;         /* a turning angle, 65536 to the turn */
 };
 
 /* The shared object of type 34: a frame animation started once the camera passes a point. */
@@ -257,7 +258,7 @@ struct EvTimer {
     int m36;
 };
 
-/* An animation's parameter block (set up by f_0daf30 in the event data's object file). */
+/* An animation's parameter block (set up by SetupParamBlock in the event data's object file). */
 struct AnimHdr {
     int m0;
     unsigned short frames;
@@ -276,7 +277,7 @@ struct MotKey {
     short r[3];
     short pad;
 };
-extern "C" void f_0e0778(MotKey *k, AnimBlock *a, int b, int c);
+extern "C" void BuildPoseKey(MotKey *k, AnimBlock *a, int b, int c);
 
 /* An angle of 65536 to the turn in radians. */
 static inline float Rad(int a)
@@ -330,8 +331,8 @@ struct HatoBird {
             break;
         }
         MotKey k0, k1;
-        f_0e0778(&k0, &anim, 0, 0);
-        f_0e0778(&k1, &anim, 0, 1);
+        BuildPoseKey(&k0, &anim, 0, 0);
+        BuildPoseKey(&k1, &anim, 0, 1);
         PushTransform();
         SetIdentityTransform();
         Translate(k0.t[0], k0.t[1], k0.t[2]);
@@ -364,9 +365,9 @@ struct EventWork {
     Event *ev;
     EvSharedHolder *shared;
     int m12;
-    int m16;
+    int frames;       /* frames since the event was taken */
     int m20;
-    int m24;
+    int typeState;    /* per type: the start frame (types 17, 20) or the alpha (types 19, 23, 24) */
     int m28;
     int m32;
 };
@@ -416,51 +417,51 @@ public:
 };
 
 extern "C" {
-Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
+Matrix *TransposeMatrixRotation(const Matrix *m, Matrix *out);
 Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 }
 
 /* The shading and the mode of the frame being run (set by Begin). */
-extern void *D_2542a4;
-extern int D_2542a8;
+extern void *g_eventShade;
+extern int g_eventMode;
 
-/* @implements 0x0cfaf4 us f_0cfaf4
+/* @implements 0x0cfaf4 us BeginEventFrame
    WHAT IT DOES: Begins a frame of the course events: records the camera, the shading and the
    mode, builds the camera-facing matrix from the camera's (the transpose of its rotation),
    and from it the matrix that faces the camera about the vertical axis only (the camera's
    direction flattened and normalised, with the side and top axes crossed from it). The up
    vector is copied from a static constant (retail's four word loads from .rodata; a local
    initialiser stores the elements one by one). */
-extern "C" void f_0cfaf4(void *view, void *shade, int mode)
+extern "C" void BeginEventFrame(void *view, void *shade, int mode)
 {
-    D_2542a4 = shade;
-    D_2542a8 = mode;
-    D_2542a0 = (Vec4 *)view;
-    f_0cdbc4((Matrix *)((char *)view + 288), &D_2542b0);
-    D_2542f0 = D_2542b0;
+    g_eventShade = shade;
+    g_eventMode = mode;
+    g_eventView = (Vec4 *)view;
+    TransposeMatrixRotation((Matrix *)((char *)view + 288), &g_eventViewTranspose);
+    g_eventBillboardMatrix = g_eventViewTranspose;
     static const Vec4 kUp = {0, 1, 0, 0};
     Vec4 up = kUp;
     Vec4 side, top, dir;
-    dir.x = -D_2542b0.m[2][0];
+    dir.x = -g_eventViewTranspose.m[2][0];
     dir.y = 0;
-    dir.z = -D_2542b0.m[2][2];
+    dir.z = -g_eventViewTranspose.m[2][2];
     Vec3Normalize(&dir, &dir);
     Vec3Cross(&side, &dir, &up);
     Vec3Normalize(&side, &side);
     Vec3Cross(&top, &side, &dir);
-    D_2542f0.m[0][0] = side.x;
-    D_2542f0.m[0][1] = top.x;
-    D_2542f0.m[0][2] = dir.x;
-    D_2542f0.m[0][3] = 0;
-    D_2542f0.m[1][0] = side.y;
-    D_2542f0.m[1][1] = top.y;
-    D_2542f0.m[1][2] = dir.y;
-    D_2542f0.m[1][3] = 0;
-    D_2542f0.m[2][0] = side.z;
-    D_2542f0.m[2][1] = top.z;
-    D_2542f0.m[2][2] = dir.z;
-    D_2542f0.m[2][3] = 0;
+    g_eventBillboardMatrix.m[0][0] = side.x;
+    g_eventBillboardMatrix.m[0][1] = top.x;
+    g_eventBillboardMatrix.m[0][2] = dir.x;
+    g_eventBillboardMatrix.m[0][3] = 0;
+    g_eventBillboardMatrix.m[1][0] = side.y;
+    g_eventBillboardMatrix.m[1][1] = top.y;
+    g_eventBillboardMatrix.m[1][2] = dir.y;
+    g_eventBillboardMatrix.m[1][3] = 0;
+    g_eventBillboardMatrix.m[2][0] = side.z;
+    g_eventBillboardMatrix.m[2][1] = top.z;
+    g_eventBillboardMatrix.m[2][2] = dir.z;
+    g_eventBillboardMatrix.m[2][3] = 0;
 }
 
 /* @implements 0x0cfc6c us _ZN8CEvent004Eval
@@ -481,7 +482,7 @@ float CEvent00::Eval(EventWork *w)
     p.y = ev->pos.y;
     p.z = ev->pos.z;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         o = &d->objs[n];
@@ -490,7 +491,7 @@ float CEvent00::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -519,18 +520,18 @@ int CEvent00::Run(EventWork *w, int arg)
     SetIdentityTransform();
     Translate(p.x, p.y, p.z);
     if (w->ev->flags & 1) {
-        Vec3 r = f_0dacd4(w->ev);
+        Vec3 r = GetEventRotation(w->ev);
         RotateZ(r.z);
         RotateY(r.y);
         RotateX(r.x);
     }
     if (w->ev->flags & 2) {
-        Vec3 s = f_0dad14(w->ev);
+        Vec3 s = GetEventScale(w->ev);
         Scale(s.x, s.y, s.z);
     }
     StoreTransform(&m);
     PopTransform();
-    return f_0fed54(obj, &m, arg, -1);
+    return WriteModelDisplayList(obj, &m, arg, -1);
 }
 
 /* @implements 0x0cff30 us _ZN8CEvent007Release
@@ -555,7 +556,7 @@ float CEvent01::Eval(EventWork *w)
     p.y = ev->pos.y;
     p.z = ev->pos.z;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         o = d->Obj(w->ev->obj);
@@ -564,7 +565,7 @@ float CEvent01::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -583,18 +584,18 @@ int CEvent01::Run(EventWork *w, int arg)
     Matrix m;
 
     if (ev->flags & 2) {
-        Vec3 s = f_0dad14(ev);
+        Vec3 s = GetEventScale(ev);
         SetIdentityTransform();
-        MultiplyTransform(&D_2542b0);
+        MultiplyTransform(&g_eventViewTranspose);
         Scale(s.x, s.y, s.z);
         StoreTransform(&m);
         ev = w->ev;
     } else
-        m = D_2542b0;
+        m = g_eventViewTranspose;
     m.m[3][0] = ev->pos.x;
     m.m[3][1] = ev->pos.y;
     m.m[3][2] = ev->pos.z;
-    return f_0fed54(ev->obj, &m, arg, -1);
+    return WriteModelDisplayList(ev->obj, &m, arg, -1);
 }
 
 /* @implements 0x0d01c0 us _ZN8CEvent017Release
@@ -619,7 +620,7 @@ float CEvent20::Eval(EventWork *w)
     p.y = ev->pos.y;
     p.z = ev->pos.z;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         o = d->Obj(w->ev->obj);
@@ -628,7 +629,7 @@ float CEvent20::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -644,17 +645,17 @@ float CEvent20::Eval(EventWork *w)
    negative, else from the job's own time); outside the cycle it draws nothing. */
 int CEvent20::Run(EventWork *w, int arg)
 {
-    int period = *f_0dad68(w->ev, 0x3800, 0);
-    int hold = *f_0dad68(w->ev, 0xe00000, 0);
-    int fade = *f_0dad68(w->ev, 0xe00000, 1);
+    int period = *GetEventParam(w->ev, 0x3800, 0);
+    int hold = *GetEventParam(w->ev, 0xe00000, 0);
+    int fade = *GetEventParam(w->ev, 0xe00000, 1);
     int t;
     float a;
 
     if (period < 0) {
-        t = D_23faec;
+        t = g_frameCounter;
         period = -period;
     } else
-        t = (w->m16 << 10) / 60;
+        t = (w->frames << 10) / 60;
     t %= period;
     a = 1.0f;
     if (t < fade)
@@ -670,12 +671,12 @@ int CEvent20::Run(EventWork *w, int arg)
     }
     {
         int colour = ((int)(a * 255.0f) << 24) | 0xffffff;
-        Matrix m = D_2542b0;
+        Matrix m = g_eventViewTranspose;
         Event *ev = w->ev;
         m.m[3][0] = ev->pos.x;
         m.m[3][1] = ev->pos.y;
         m.m[3][2] = ev->pos.z;
-        return f_0fed54(ev->obj, &m, arg, colour);
+        return WriteModelDisplayList(ev->obj, &m, arg, colour);
     }
 }
 
@@ -695,20 +696,20 @@ void CEvent20::Release(EventWork *w)
    followed by y's load, so x's widened life touches y and x takes $f1, and z (right after y's
    store) takes $f1 too. Retail's x $f0, y $f0, z $f1 needs one more insn between x's store
    and y's load in the order local-alloc sees (after sched1 and update_equiv_regs, which moves
-   the c = q word loads and the D_2542a0 lui down to their uses), e.g. the D_2542a0 load
+   the c = q word loads and the g_eventView lui down to their uses), e.g. the g_eventView load
    scheduled after x's store by sched1. Not yet found which source shape does that.
    Confirmed from the -da sched dump: sched1 issues x's load (60) at clock 23, the a2 =
-   D_2542a0 load (99, ready since clock 7, lowest priority as it only feeds the call) at 24 to
+   g_eventView load (99, ready since clock 7, lowest priority as it only feeds the call) at 24 to
    fill the load delay, x's store (61) at 26, y's load (65) at 29; y's load waits on x's
    store because the event pointer may alias the stack copy. With 99 between 61 and 65 instead
    (60 61 99 65), x and y both have two-insn lives that do not touch even widened, so x and y
    take $f0 and z $f1 (retail); sched2 would then still hoist 99 into the x load delay, giving
    retail's final order. So retail's 99 was not ready at clock 24 (or 61 was): the lever is
-   whatever delays the D_2542a0 load in sched1. Same in types 4, 16 and 18. */
+   whatever delays the g_eventView load in sched1. Same in types 4, 16 and 18. */
 float CEvent02::Eval(EventWork *w)
 {
     Event *ev = w->ev;
-    EvObject *o = &g_mapManager.m12144.objs[ev->obj];
+    EvObject *o = &g_mapManager.eventData.objs[ev->obj];
     float r2 = o->radius;
     float dist = o->dist;
     float l2;
@@ -717,7 +718,7 @@ float CEvent02::Eval(EventWork *w)
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, D_2542a0);
+    Vec3Sub(&q, &c, g_eventView);
     l2 = Vec3Dot(&q, &q);
     float r;
     if (r2 < l2)
@@ -737,18 +738,18 @@ int CEvent02::Run(EventWork *w, int arg)
     Matrix m;
 
     if (ev->flags & 2) {
-        Vec3 s = f_0dad14(ev);
+        Vec3 s = GetEventScale(ev);
         SetIdentityTransform();
-        MultiplyTransform(&D_2542f0);
+        MultiplyTransform(&g_eventBillboardMatrix);
         Scale(s.x, s.y, s.z);
         StoreTransform(&m);
         ev = w->ev;
     } else
-        m = D_2542f0;
+        m = g_eventBillboardMatrix;
     m.m[3][0] = ev->pos.x;
     m.m[3][1] = ev->pos.y;
     m.m[3][2] = ev->pos.z;
-    return f_0fed54(obj, &m, arg, -1);
+    return WriteModelDisplayList(obj, &m, arg, -1);
 }
 
 /* @implements 0x0d0720 us _ZN8CEvent027Release
@@ -783,7 +784,7 @@ void CEvent03::Release(EventWork *w)
 float CEvent04::Eval(EventWork *w)
 {
     Event *ev = w->ev;
-    EvObject *o = &g_mapManager.m12144.objs[ev->obj];
+    EvObject *o = &g_mapManager.eventData.objs[ev->obj];
     float r2 = o->radius;
     float dist = o->dist;
     float l2;
@@ -792,7 +793,7 @@ float CEvent04::Eval(EventWork *w)
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, D_2542a0);
+    Vec3Sub(&q, &c, g_eventView);
     l2 = Vec3Dot(&q, &q);
     float r;
     if (r2 < l2)
@@ -817,14 +818,14 @@ int CEvent04::Run(EventWork *w, int arg)
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    m = D_2542b0;
+    m = g_eventViewTranspose;
     PushTransform();
     SetIdentityTransform();
     SetTranslation(p.x, p.y, p.z);
     MultiplyTransform(&m);
     StoreTransform(&m);
     PopTransform();
-    return f_0fed54(obj, &m, arg, -1);
+    return WriteModelDisplayList(obj, &m, arg, -1);
 }
 
 /* @implements 0x0d0930 us _ZN8CEvent047Release
@@ -876,17 +877,17 @@ float CEvent06::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    if (w->m16 == 0) {
+    if (w->frames == 0) {
         if (++sh->ref == 1)
             sh->vt->Init(sh);
-        if (*(int *)((char *)D_2542a0 + 572) != sh->m1148) {
-            sh->m1148 = *(int *)((char *)D_2542a0 + 572);
-            sh->m1136 = 0;
+        if (*(int *)((char *)g_eventView + 572) != sh->m1148) {
+            sh->m1148 = *(int *)((char *)g_eventView + 572);
+            sh->animTime = 0;
         }
     }
-    Vec3Add(&p, &p, &sh->m48[3]);
+    Vec3Add(&p, &p, &sh->placement[3]);
     if (w->ev->flags & 0x80000)
-        f_0e767c(D_27eac0, 1, p.x, p.y, p.z);
+        StartCourseEmitter(g_courseEmitters, 1, p.x, p.y, p.z);
     EvData *d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
     Vec3Add(&c, box, &p);
@@ -902,7 +903,7 @@ float CEvent06::Eval(EventWork *w)
         q.y = p.y;
         q.z = p.z;
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -922,13 +923,13 @@ int CEvent06::Run(EventWork *w, int arg)
     Matrix m;
 
     PushTransform();
-    LoadTransform((const Matrix *)sh->m48);
+    LoadTransform((const Matrix *)sh->placement);
     Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     StoreTransform(&m);
     PopTransform();
-    if (g_mapManager.m12144.Obj(n)->m4[0] & 0x40)
-        return f_0ff388(n, &m, arg, -1);
-    return f_0fed54(n, &m, arg, -1);
+    if (g_mapManager.eventData.Obj(n)->flags & 0x40)
+        return WriteModelDisplayListFromMatrix(n, &m, arg, -1);
+    return WriteModelDisplayList(n, &m, arg, -1);
 }
 
 /* @implements 0x0d0c3c us _ZN8CEvent067Release
@@ -958,19 +959,19 @@ float CEvent21::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    if (w->m16 == 0) {
+    if (w->frames == 0) {
         if (++sh->ref == 1)
             sh->vt->Init(sh);
     }
-    Vec3Add(&p, &p, &sh->m48[3]);
+    Vec3Add(&p, &p, &sh->placement[3]);
     if (!(w->ev->flags & 0x80000))
-        f_0e767c(D_27eac0, 0, p.x, p.y, p.z);
+        StartCourseEmitter(g_courseEmitters, 0, p.x, p.y, p.z);
     else
-        f_0e767c(D_27eac0, 3, p.x, p.y, p.z);
+        StartCourseEmitter(g_courseEmitters, 3, p.x, p.y, p.z);
     EvData *d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         o = &d->objs[n];
@@ -982,7 +983,7 @@ float CEvent21::Eval(EventWork *w)
         q.y = p.y;
         q.z = p.z;
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -1003,16 +1004,16 @@ int CEvent21::Run(EventWork *w, int arg)
     int k;
 
     PushTransform();
-    LoadTransform((const Matrix *)sh->m48);
+    LoadTransform((const Matrix *)sh->placement);
     Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
-        Vec3 r = f_0dacd4(w->ev);
+        Vec3 r = GetEventRotation(w->ev);
         RotateZ(r.z);
         RotateY(r.y);
         RotateX(r.x);
     }
     StoreTransform(&m);
-    arg = f_0fed54(w->ev->obj, &m, arg, -1);
+    arg = WriteModelDisplayList(w->ev->obj, &m, arg, -1);
     k = (w->ev->flags >> 14) & 7;
     PushTransform();
     if (k > 0) {
@@ -1023,17 +1024,17 @@ int CEvent21::Run(EventWork *w, int arg)
             Translate(0.0f, 0.0f, -8200.0f);
             RotateY(3.14159f);
         }
-        RotateZ(sh->m1152 * 6.2831855f * 1.52587890625e-05f);
+        RotateZ(sh->rotorAngle * 6.2831855f * 1.52587890625e-05f);
         StoreTransform(&m);
-        arg = f_0fed54(*f_0dad68(w->ev, 0x1c000, 0), &m, arg, -1);
+        arg = WriteModelDisplayList(*GetEventParam(w->ev, 0x1c000, 0), &m, arg, -1);
     }
     PopTransform();
     if (k >= 2) {
         Translate(0.0f, 774.0f, -5477.0f);
         RotateY(1.5707964f);
-        RotateZ(sh->m1152 * 6.2831855f * 1.52587890625e-05f);
+        RotateZ(sh->rotorAngle * 6.2831855f * 1.52587890625e-05f);
         StoreTransform(&m);
-        arg = f_0fed54(*f_0dad68(w->ev, 0x1c000, 1), &m, arg, -1);
+        arg = WriteModelDisplayList(*GetEventParam(w->ev, 0x1c000, 1), &m, arg, -1);
     }
     PopTransform();
     return arg;
@@ -1059,18 +1060,18 @@ float CEvent16::Eval(EventWork *w)
     float r2, dist, l2, r;
     Vec4 c;
 
-    if (w->m16 == 0) {
+    if (w->frames == 0) {
         if (++sh->ref == 1)
             sh->vt->Init(sh);
     }
     Event *ev = w->ev;
-    o = &g_mapManager.m12144.objs[ev->obj];
+    o = &g_mapManager.eventData.objs[ev->obj];
     r2 = o->radius;
     dist = o->dist;
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, D_2542a0);
+    Vec3Sub(&q, &c, g_eventView);
     l2 = Vec3Dot(&q, &q);
     if (r2 < l2)
         r = -1.0f;
@@ -1093,17 +1094,17 @@ int CEvent16::Run(EventWork *w, int arg)
     SetIdentityTransform();
     SetTranslation(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
-        Vec3 r = f_0dacd4(w->ev);
+        Vec3 r = GetEventRotation(w->ev);
         RotateZ(r.z);
         RotateY(r.y);
         RotateX(r.x);
     }
     a = sh->angle * 6.2831855f * 1.52587890625e-05f;
-    f_0ccaec(&a);
+    WrapAngle(&a);
     RotateZ(a);
     StoreTransform(&m);
     PopTransform();
-    return f_0fed54(n, &m, arg, -1);
+    return WriteModelDisplayList(n, &m, arg, -1);
 }
 
 /* @implements 0x0d135c us _ZN8CEvent167Release
@@ -1152,16 +1153,16 @@ float CEvent24::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    if (w->m16 == 0) {
-        if (*f_0dad68(ev, 0x3800, 0) < 0)
-            w->m24 = g_mapManager.Rand();
+    if (w->frames == 0) {
+        if (*GetEventParam(ev, 0x3800, 0) < 0)
+            w->typeState = g_mapManager.Rand();
         else
-            w->m24 = g_mapManager.frame;
+            w->typeState = g_mapManager.frame;
     }
     d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         o = &d->objs[n];
@@ -1170,7 +1171,7 @@ float CEvent24::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -1197,18 +1198,18 @@ int CEvent24::Run(EventWork *w, int arg)
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    period = *f_0dad68(ev, 0x3800, 0);
-    count = *f_0dad68(w->ev, 0x40000, 0);
-    int num = *f_0dad68(w->ev, 0xe00000, 1);
-    int den = *f_0dad68(w->ev, 0xe00000, 2);
-    k = ((D_23faec - w->m24) << 10) / (period * 60) % count;
+    period = *GetEventParam(ev, 0x3800, 0);
+    count = *GetEventParam(w->ev, 0x40000, 0);
+    int num = *GetEventParam(w->ev, 0xe00000, 1);
+    int den = *GetEventParam(w->ev, 0xe00000, 2);
+    k = ((g_frameCounter - w->typeState) << 10) / (period * 60) % count;
     a = (float)num / (float)den;
     PushTransform();
     SetIdentityTransform();
     SetTranslation(p.x, p.y, p.z);
     StoreTransform(&m);
     PopTransform();
-    return f_0ff0ec(obj + k, &m, arg, -1, a, 0.0f);
+    return WriteModelDisplayListAtScreenPoint(obj + k, &m, arg, -1, a, 0.0f);
 }
 
 /* @implements 0x0d1730 us _ZN8CEvent247Release
@@ -1235,20 +1236,20 @@ float CEvent23::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    if (w->m16 == 0) {
-        if (*f_0dad68(ev, 0x3800, 0) < 0) {
+    if (w->frames == 0) {
+        if (*GetEventParam(ev, 0x3800, 0) < 0) {
             int f = g_mapManager.frame;
             if (f == 0)
-                w->m24 = 0;
+                w->typeState = 0;
             else
-                w->m24 = g_mapManager.Rand() % f;
+                w->typeState = g_mapManager.Rand() % f;
         } else
-            w->m24 = g_mapManager.frame;
+            w->typeState = g_mapManager.frame;
     }
     d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         o = &d->objs[n];
@@ -1257,7 +1258,7 @@ float CEvent23::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -1274,7 +1275,7 @@ float CEvent23::Eval(EventWork *w)
    DIFFERS: retail keeps the fade-time block in line after its test; this build moves it out
    of line, shifting the code that follows.
    2026-11-16 cycle (bp dump): the fade test's only heuristic is the call heuristic (70% for
-   skipping the guarded f_0dad68 call); (leu x 0x800) gets no opcode heuristic. Retail needs
+   skipping the guarded GetEventParam call); (leu x 0x800) gets no opcode heuristic. Retail needs
    the block at >= 50%, i.e. some heuristic for entering it; no source form found that
    gives one and keeps `andi 0x3800; sltiu 2049`. No change made. */
 int CEvent23::Run(EventWork *w, int arg)
@@ -1291,21 +1292,21 @@ int CEvent23::Run(EventWork *w, int arg)
     p.w = 1.0f;
     obj = ev->obj;
     if ((ev->flags & 0x3800) > 0x800) {
-        fade = *f_0dad68(ev, 0x3800, 1) * 60.0f;
+        fade = *GetEventParam(ev, 0x3800, 1) * 60.0f;
         if (fade < 0.0f)
             fade = -fade;
     }
-    period = *f_0dad68(w->ev, 0x3800, 0) * 60;
-    count = *f_0dad68(w->ev, 0x40000, 0);
+    period = *GetEventParam(w->ev, 0x3800, 0) * 60;
+    count = *GetEventParam(w->ev, 0x40000, 0);
     if (period < 0)
         period = -period;
-    t = (D_23faec - w->m24) << 10;
+    t = (g_frameCounter - w->typeState) << 10;
     cur = t / period % count;
     PushTransform();
     SetIdentityTransform();
     SetTranslation(p.x, p.y, p.z);
     if (w->ev->flags & 1) {
-        Vec3 r = f_0dacd4(w->ev);
+        Vec3 r = GetEventRotation(w->ev);
         RotateZ(r.z);
         RotateY(r.y);
         RotateX(r.x);
@@ -1322,9 +1323,9 @@ int CEvent23::Run(EventWork *w, int arg)
                     f = 0.0f;
                 if (1.0f < f)
                     f = 1.0f;
-                arg = f_0fed54(obj + i, &m, arg, ((int)(f * 254.0f) << 24) | 0xffffff);
+                arg = WriteModelDisplayList(obj + i, &m, arg, ((int)(f * 254.0f) << 24) | 0xffffff);
             } else
-                arg = f_0fed54(obj + i, &m, arg, -1);
+                arg = WriteModelDisplayList(obj + i, &m, arg, -1);
         } else {
             float f = (float)((t - (i + 1) * period) % cycle);
             if (0.0f <= f && f < fade) {
@@ -1333,7 +1334,7 @@ int CEvent23::Run(EventWork *w, int arg)
                     f = 0.0f;
                 if (1.0f < f)
                     f = 1.0f;
-                arg = f_0fed54(obj + i, &m, arg, ((int)(f * 254.0f) << 24) | 0xffffff);
+                arg = WriteModelDisplayList(obj + i, &m, arg, ((int)(f * 254.0f) << 24) | 0xffffff);
             }
         }
     }
@@ -1356,19 +1357,19 @@ float CEvent18::Eval(EventWork *w)
     float r2, dist, l2, r;
     Vec4 c;
 
-    if (w->m16 == 0) {
+    if (w->frames == 0) {
         EvShared *sh = w->shared->p;
         if (++sh->ref == 1)
             sh->vt->Init(sh);
     }
     Event *ev = w->ev;
-    o = &g_mapManager.m12144.objs[ev->obj];
+    o = &g_mapManager.eventData.objs[ev->obj];
     r2 = o->radius;
     dist = o->dist;
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, D_2542a0);
+    Vec3Sub(&q, &c, g_eventView);
     l2 = Vec3Dot(&q, &q);
     if (r2 < l2)
         r = -1.0f;
@@ -1407,7 +1408,7 @@ int CEvent18::Run(EventWork *w, int arg)
         SetIdentityTransform();
         Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
         if (w->ev->flags & 1) {
-            Vec3 r = f_0dacd4(w->ev);
+            Vec3 r = GetEventRotation(w->ev);
             RotateZ(WrapAngle(r.z));
             RotateY(WrapAngle(r.y));
             RotateX(WrapAngle(r.x));
@@ -1417,19 +1418,19 @@ int CEvent18::Run(EventWork *w, int arg)
             Translate(o->x, o->y, o->z);
         }
         if (w->ev->flags & 1) {
-            Vec3 r = f_0dacd4(w->ev);
+            Vec3 r = GetEventRotation(w->ev);
             RotateX(ReverseAngle(r.x));
             RotateY(ReverseAngle(r.y));
             RotateZ(ReverseAngle(r.z));
         }
         if (w->ev->flags & 2) {
-            Vec3 sc = f_0dad14(w->ev);
+            Vec3 sc = GetEventScale(w->ev);
             Scale(sc.x, sc.y, sc.z);
         }
-        MultiplyTransform(&D_2542b0);
+        MultiplyTransform(&g_eventViewTranspose);
         StoreTransform(&m);
         PopTransform();
-        arg = f_0fed54(obj, &m, arg, -1);
+        arg = WriteModelDisplayList(obj, &m, arg, -1);
     }
     return arg;
 }
@@ -1455,9 +1456,9 @@ float CEvent32::Eval(EventWork *w)
    effect manager there, telling it whether this is a replay. */
 int CEvent32::Run(EventWork *w, int arg)
 {
-    f_0e767c(D_27eac0, 2, w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
-    D_2543a0.replay = g_mapManager.replay;
-    return f_0e4d28(&D_2543a0, arg, D_2542a0, w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    StartCourseEmitter(g_courseEmitters, 2, w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    g_effectMgr.replay = g_mapManager.replay;
+    return FireworksDraw(&g_effectMgr, arg, g_eventView, w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
 }
 
 /* @implements 0x0d2184 us _ZN8CEvent327Release
@@ -1472,9 +1473,9 @@ void CEvent32::Release(EventWork *w)
 float CEvent33::Eval(EventWork *w)
 {
     EvLoop *l = (EvLoop *)w->shared->p;
-    if (w->m16 == 0)
-        f_0ec2b8(&l->snd);
-    f_0ec2cc(&l->snd);
+    if (w->frames == 0)
+        LeafLoopSetup(&l->snd);
+    LeafLoopTick(&l->snd);
     return 0.0f;
 }
 
@@ -1489,7 +1490,7 @@ int CEvent33::Run(EventWork *w, int arg)
    WHAT IT DOES: Stops the shared looping sound. */
 void CEvent33::Release(EventWork *w)
 {
-    f_0ec35c(&((EvLoop *)w->shared->p)->snd);
+    LeafLoopStop(&((EvLoop *)w->shared->p)->snd);
 }
 
 /* @implements 0x0d2204 us _ZN8CEvent174Eval
@@ -1501,10 +1502,10 @@ float CEvent17::Eval(EventWork *w)
 {
     EvHato *sh = (EvHato *)w->shared->p;
 
-    if (w->m16 == 0) {
+    if (w->frames == 0) {
         if (++sh->ref == 1)
             sh->vt->Init((EvShared *)sh);
-        int cam = *(int *)((char *)D_2542a0 + 572);
+        int cam = *(int *)((char *)g_eventView + 572);
         if (cam != sh->cam) {
             sh->cam = cam;
             for (int i = 0; i < sh->count; i++) {
@@ -1521,10 +1522,10 @@ float CEvent17::Eval(EventWork *w)
     }
     if (sh->birds->state == 0) {
         int len = g_mapManager.length;
-        int at = (int)VIEW_DIST() + len - w->ev->m8;
+        int at = (int)VIEW_DIST() + len - w->ev->rzpBegin;
         while (at >= len)
             at -= len;
-        if (at >= *f_0dad68(w->ev, 0x700, 0))
+        if (at >= *GetEventParam(w->ev, 0x700, 0))
             for (int i = 0; i < sh->count; i++)
                 sh->birds[i].state = 1;
     }
@@ -1541,15 +1542,15 @@ float CEvent17::Eval(EventWork *w)
 int CEvent17::Run(EventWork *w, int arg)
 {
     EvHato *sh = (EvHato *)w->shared->p;
-    int frames = *f_0dad68(w->ev, 0x40000, 0);
-    int period = *f_0dad68(w->ev, 0xe00000, 0);
+    int frames = *GetEventParam(w->ev, 0x40000, 0);
+    int period = *GetEventParam(w->ev, 0xe00000, 0);
     int from = -1, len = -1;
     Matrix m;
 
     int keys = (w->ev->flags >> 21) & 7;
     if (keys >= 6) {
-        from = *f_0dad68(w->ev, 0xe00000, 4);
-        len = *f_0dad68(w->ev, 0xe00000, 5);
+        from = *GetEventParam(w->ev, 0xe00000, 4);
+        len = *GetEventParam(w->ev, 0xe00000, 5);
     }
     int face = !(w->ev->flags & 0x80000);
     PushTransform();
@@ -1561,16 +1562,16 @@ int CEvent17::Run(EventWork *w, int arg)
         float tx = w->ev->pos.x + bx;
         Translate(tx, w->ev->pos.y, tz);
         if (!face && (w->ev->flags & 1)) {
-            Vec3 r = f_0dacd4(w->ev);
+            Vec3 r = GetEventRotation(w->ev);
             RotateZ(r.z);
             RotateY(r.y);
             RotateX(r.x);
         }
         MultiplyTransform(&b->m);
         if (face)
-            MultiplyTransform(&D_2542b0);
+            MultiplyTransform(&g_eventViewTranspose);
         else if (w->ev->flags & 1) {
-            Vec3 r = f_0dacd4(w->ev);
+            Vec3 r = GetEventRotation(w->ev);
             RotateZ(r.z);
             RotateY(r.y);
             RotateX(r.x);
@@ -1583,7 +1584,7 @@ int CEvent17::Run(EventWork *w, int arg)
             if (from >= 0 && len > 0 && (int)(t / 60.0f) % (from + len) > from)
                 frame = frames - 1;
         }
-        arg = f_0fed54(w->ev->obj + frame, &m, arg, -1);
+        arg = WriteModelDisplayList(w->ev->obj + frame, &m, arg, -1);
     }
     PopTransform();
     return arg;
@@ -1613,7 +1614,7 @@ float CEvent19::Eval(EventWork *w)
     MapMgr *mm = &g_mapManager;
     Event *ev = w->ev;
     int obj = ev->obj;
-    Vec4 *box = mm->m12144.objs[obj].boxes;
+    Vec4 *box = mm->eventData.objs[obj].boxes;
     EvObject *o;
     float r2, dist, l2, r;
     Vec4 p = {0, 0, 0, 0};
@@ -1624,45 +1625,45 @@ float CEvent19::Eval(EventWork *w)
     p.y = ev->pos.y;
     p.z = ev->pos.z;
     Vec3Add(&c, box, &p);
-    if (!f_0cc8c8(D_2542a0, c, box->w))
+    if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
-        w->m24 = 100;
+        w->typeState = 100;
         ev = w->ev;
         n = (ev->flags >> 21) & 7;
         if (n == 0)
             r = -1.0f;
         else {
             int len = mm->length;
-            d = ((int)VIEW_DIST() + len - ev->m8) % len;
+            d = ((int)VIEW_DIST() + len - ev->rzpBegin) % len;
             nd = 0;
             na = 100;
             for (i = 0; i < n; i++) {
                 pa = na;
                 pd = nd;
-                nd = *f_0dad68(w->ev, 0x700, i);
-                na = *f_0dad68(w->ev, 0xe00000, i);
+                nd = *GetEventParam(w->ev, 0x700, i);
+                na = *GetEventParam(w->ev, 0xe00000, i);
                 if (d < nd)
                     break;
             }
             ev = w->ev;
             if (i == n) {
                 pd = nd;
-                nd = ev->m12;
+                nd = ev->rzpEnd;
                 pa = na;
                 na = 0;
             }
             if (nd - pd == 0)
-                w->m24 = na;
+                w->typeState = na;
             else
-                w->m24 = ((nd - d) * pa + (d - pd) * na) / (nd - pd);
-            o = &g_mapManager.m12144.objs[obj];
+                w->typeState = ((nd - d) * pa + (d - pd) * na) / (nd - pd);
+            o = &g_mapManager.eventData.objs[obj];
             r2 = o->radius;
             dist = o->dist;
             r2 = r2 * r2;
             Vec4 q = ToVec4(ev->pos);
             c = q;
-            Vec3Sub(&q, &c, D_2542a0);
+            Vec3Sub(&q, &c, g_eventView);
             l2 = Vec3Dot(&q, &q);
             if (r2 < l2)
                 r = -1.0f;
@@ -1685,20 +1686,20 @@ int CEvent19::Run(EventWork *w, int arg)
     SetIdentityTransform();
     Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
-        Vec3 r = f_0dacd4(w->ev);
+        Vec3 r = GetEventRotation(w->ev);
         RotateZ(r.z);
         RotateY(r.y);
         RotateX(r.x);
     }
     if (!(w->ev->flags & 0x80000))
-        MultiplyTransform(&D_2542b0);
+        MultiplyTransform(&g_eventViewTranspose);
     if (w->ev->flags & 2) {
-        Vec3 sc = f_0dad14(w->ev);
+        Vec3 sc = GetEventScale(w->ev);
         Scale(sc.x, sc.y, sc.z);
     }
     StoreTransform(&m);
     PopTransform();
-    return f_0fed54(w->ev->obj, &m, arg, (w->m24 << 24) | 0xffffff);
+    return WriteModelDisplayList(w->ev->obj, &m, arg, (w->typeState << 24) | 0xffffff);
 }
 
 /* @implements 0x0d2b74 us _ZN8CEvent197Release
@@ -1712,11 +1713,11 @@ void CEvent19::Release(EventWork *w)
    course reaches the event's start distance, then scores like type 0.
    DIFFERS: the object table load in the visible arm takes v1 rather than v0, and the camera
    pointer is loaded late for the subtraction (+4 B).
-   2026-11-16 cycle (cse/gcse/lreg dumps): retail reuses the D_2542a0 high (s5) in the visible
+   2026-11-16 cycle (cse/gcse/lreg dumps): retail reuses the g_eventView high (s5) in the visible
    arm. Here cse1 gives the InView block and the arm one high pseudo (229); gcse PRE makes
    the InView use a copy of the entry block's high (277), but global const-prop then turns
    that copy back into `229 = high`, so the arm's load keeps 229 and reload rematerialises a
-   lui. Type 0 matches because it has no D_2542a0 use before InView. No change made. */
+   lui. Type 0 matches because it has no g_eventView use before InView. No change made. */
 float CEvent34::Eval(EventWork *w)
 {
     Event *ev = w->ev;
@@ -1733,9 +1734,9 @@ float CEvent34::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    start = *f_0dad68(ev, 0x700, 0);
+    start = *GetEventParam(ev, 0x700, 0);
     len = g_mapManager.length;
-    at = (int)VIEW_DIST() + len - w->ev->m8;
+    at = (int)VIEW_DIST() + len - w->ev->rzpBegin;
     while (at >= len)
         at -= len;
     if (at >= start && t->started == 0) {
@@ -1755,7 +1756,7 @@ float CEvent34::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        Vec3Sub(&q, &c, D_2542a0);
+        Vec3Sub(&q, &c, g_eventView);
         l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
@@ -1777,18 +1778,18 @@ int CEvent34::Run(EventWork *w, int arg)
     SetIdentityTransform();
     Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
-        Vec3 r = f_0dacd4(w->ev);
+        Vec3 r = GetEventRotation(w->ev);
         RotateZ(r.z);
         RotateY(r.y);
         RotateX(r.x);
     }
     if (w->ev->flags & 2) {
-        Vec3 sc = f_0dad14(w->ev);
+        Vec3 sc = GetEventScale(w->ev);
         Scale(sc.x, sc.y, sc.z);
     }
     StoreTransform(&m);
     PopTransform();
-    return f_0fed54(w->ev->obj + t->time / (t->period * 60) % t->count, &m, arg, -1);
+    return WriteModelDisplayList(w->ev->obj + t->time / (t->period * 60) % t->count, &m, arg, -1);
 }
 
 /* @implements 0x0d2ecc us _ZN8CEvent347Release
@@ -1857,8 +1858,8 @@ public:
             return;
         MotKey k0, k1;
         Step();
-        f_0e0778(&k0, &anim, 0, 0);
-        f_0e0778(&k1, &anim, 0, 1);
+        BuildPoseKey(&k0, &anim, 0, 0);
+        BuildPoseKey(&k1, &anim, 0, 1);
         PushTransform();
         SetIdentityTransform();
         Translate(k0.t[0], k0.t[1], k0.t[2]);
@@ -1876,8 +1877,8 @@ public:
     AnimBlock anim;     /* +12 */
     Vec4 matrix[4];
     int m112[256];
-    float m1136;        /* the animation's start time */
-    float m1140;        /* its speed */
+    float animTime;        /* the animation's start time */
+    float animSpeed;        /* its speed */
     char loop;          /* +1144 */
     int cam;
 
@@ -1887,16 +1888,16 @@ public:
        end). */
     void Step()
     {
-        m1136 = m1136 + m1140;
+        animTime = animTime + animSpeed;
         float last = (float)(anim.hdr->frames - 1);
-        if (last <= m1136 / 60.0f) {
+        if (last <= animTime / 60.0f) {
             float end = last * 60.0f;
             if (loop)
-                m1136 = m1136 - end;
+                animTime = animTime - end;
             else
-                m1136 = end;
+                animTime = end;
         }
-        anim.time = m1136 / 60.0f;
+        anim.time = animTime / 60.0f;
     }
 };
 
@@ -1904,12 +1905,12 @@ public:
 class CHeliWork : public CMotWork {
 public:
     virtual void Update();
-    CHeliWork() { m1164 = 0; m1160 = 0; m1156 = 0; angle = 0; }
+    CHeliWork() { bobAngle = 0; swayAngle = 0; spareAngle = 0; rotorAngle = 0; }
 
-    int angle;
-    int m1156;
-    int m1160;
-    int m1164;
+    int rotorAngle;
+    int spareAngle;
+    int swayAngle;
+    int bobAngle;
 };
 
 /* The cyclists. */
@@ -1918,14 +1919,14 @@ public:
     virtual void Update();
     virtual void Setup(::Event *e);
     virtual void Stop();
-    CCycleWork() { m12 = 0; m16 = 0; }
+    CCycleWork() { intervals = 0; m16 = 0; }
 
-    int *m12;           /* per cyclist: its interval */
+    int *intervals;          /* per cyclist: its interval */
     int *m16;
     int count;          /* +20 */
     int cur;            /* +24: the cyclist due next */
     int time;           /* +28 */
-    int m32;
+    int position;
 };
 
 /* The flashes. */
@@ -1934,7 +1935,7 @@ public:
     virtual void Update();
     virtual void Setup(::Event *e);
     virtual void Stop();
-    CFlashWork() { m16 = 0; m20 = 0; }
+    CFlashWork() { periods = 0; flashes = 0; }
 
     /* One flash: its offset and its time. */
     struct Flash {
@@ -1943,9 +1944,9 @@ public:
         float level;
     };
 
-    int m12;            /* the flash count */
-    int *m16;           /* per flash: its period */
-    Flash *m20;
+    int flashCount;           /* the flash count */
+    int *periods;          /* per flash: its period */
+    Flash *flashes;
 };
 
 /* The fireworks: started through the effect manager. */
@@ -2057,70 +2058,70 @@ public:
     int count;
 };
 
-extern CWorkList<CMotWork> D_254330;
-extern CWorkList<CHeliWork> D_254338;
-extern CWorkList<CCycleWork> D_254340;
-extern CWorkList<CFlashWork> D_254348;
-extern CWorkList<CHanabiWork> D_254350;
-extern CWorkList<CLeafWork> D_254358;
-extern CWorkList<CHatoWork> D_254360;
-extern CWorkList<CUshiWork> D_254368;
+extern CWorkList<CMotWork> g_motWorks;
+extern CWorkList<CHeliWork> g_heliWorks;
+extern CWorkList<CCycleWork> g_cycleWorks;
+extern CWorkList<CFlashWork> g_flashWorks;
+extern CWorkList<CHanabiWork> g_hanabiWorks;
+extern CWorkList<CLeafWork> g_leafWorks;
+extern CWorkList<CHatoWork> g_hatoWorks;
+extern CWorkList<CUshiWork> g_ushiWorks;
 
-/* @implements 0x0d2ef0 us f_0d2ef0
+/* @implements 0x0d2ef0 us CreateEventWorks
    WHAT IT DOES: Builds the work objects of every kind from a set of event data: for each kind,
    counts the events of its type, allocates that many objects, sets each up from its event and
    records it as the event's work object. */
-extern "C" void f_0d2ef0(Block *b)
+extern "C" void CreateEventWorks(Block *b)
 {
-    D_254330.Build(b, 6);
-    D_254338.Build(b, 21);
-    D_254340.Build(b, 16);
-    D_254348.Build(b, 18);
-    D_254350.Build(b, 32);
-    D_254358.Build(b, 33);
-    D_254360.Build(b, 17);
-    D_254368.Build(b, 34);
+    g_motWorks.Build(b, 6);
+    g_heliWorks.Build(b, 21);
+    g_cycleWorks.Build(b, 16);
+    g_flashWorks.Build(b, 18);
+    g_hanabiWorks.Build(b, 32);
+    g_leafWorks.Build(b, 33);
+    g_hatoWorks.Build(b, 17);
+    g_ushiWorks.Build(b, 34);
 }
 
-/* @implements 0x0d37bc us f_0d37bc
+/* @implements 0x0d37bc us StopEventWorks
    WHAT IT DOES: Stops every work object of every kind and frees the arrays. Free's first call
    is instantiated eagerly too, and is inlined only when written with a plain `delete[] arr`
    (the compiler's own null test): with an explicit `if` the eager instance is refused. */
-extern "C" void f_0d37bc(void)
+extern "C" void StopEventWorks(void)
 {
-    D_254330.Free();
-    D_254338.Free();
-    D_254340.Free();
-    D_254348.Free();
-    D_254350.Free();
-    D_254358.Free();
-    D_254360.Free();
-    D_254368.Free();
+    g_motWorks.Free();
+    g_heliWorks.Free();
+    g_cycleWorks.Free();
+    g_flashWorks.Free();
+    g_hanabiWorks.Free();
+    g_leafWorks.Free();
+    g_hatoWorks.Free();
+    g_ushiWorks.Free();
 }
 
-/* @implements 0x0d3b2c us f_0d3b2c
+/* @implements 0x0d3b2c us UpdateEventWorks
    WHAT IT DOES: Updates every work object of every kind for a frame (the view arguments are
    not used). */
-extern "C" void f_0d3b2c(int a, void *view, void *s)
+extern "C" void UpdateEventWorks(int a, void *view, void *s)
 {
-    D_254330.UpdateAll();
-    D_254338.UpdateAll();
-    D_254340.UpdateAll();
-    D_254348.UpdateAll();
-    D_254350.UpdateAll();
-    D_254358.UpdateAll();
-    D_254360.UpdateAll();
-    D_254368.UpdateAll();
+    g_motWorks.UpdateAll();
+    g_heliWorks.UpdateAll();
+    g_cycleWorks.UpdateAll();
+    g_flashWorks.UpdateAll();
+    g_hanabiWorks.UpdateAll();
+    g_leafWorks.UpdateAll();
+    g_hatoWorks.UpdateAll();
+    g_ushiWorks.UpdateAll();
 }
 
-/* @implements 0x0d3d94 us f_0d3d94
+/* @implements 0x0d3d94 us ResetEventWorkCameraCuts
    WHAT IT DOES: Resets the work objects of the kinds that keep a camera cut counter (the
    moving models, the helicopter and the cows). */
-extern "C" void f_0d3d94(void)
+extern "C" void ResetEventWorkCameraCuts(void)
 {
-    D_254330.ResetAll();
-    D_254338.ResetAll();
-    D_254368.ResetAll();
+    g_motWorks.ResetAll();
+    g_heliWorks.ResetAll();
+    g_ushiWorks.ResetAll();
 }
 
 /* @implements 0x0d3e98 us _ZN3Map5Event8CMotWork5Setup
@@ -2152,19 +2153,19 @@ void CEventJobWorkBase::Reset()
    canonicalised to (gt n 1), whose opcode-positive heuristic (79%) made the call arm 61.7%. */
 void CMotWork::Init()
 {
-    int id = *f_0dad68(ev, 0xe0, 0);
+    int id = *GetEventParam(ev, 0xe0, 0);
     memset(&anim, 0, sizeof anim);
-    f_0daf30(&anim, f_0d8114(g_mapManager.Classes(), id));
+    SetupParamBlock(&anim, CExcelDataAt(g_mapManager.Classes(), id));
     int n = (ev->flags & 0x3800) >> 11;
     if (n >= 2)
-        m1136 = (float)*f_0dad68(ev, 0x3800, 1) * 60.0f;
+        animTime = (float)*GetEventParam(ev, 0x3800, 1) * 60.0f;
     else
-        m1136 = 0;
+        animTime = 0;
     if (n < 3)
-        m1140 = 60.0f;
+        animSpeed = 60.0f;
     else
-        m1140 = (float)*f_0dad68(ev, 0x3800, 2) * 0.6f;
-    if (*f_0dad68(ev, 0x3800, 0))
+        animSpeed = (float)*GetEventParam(ev, 0x3800, 2) * 0.6f;
+    if (*GetEventParam(ev, 0x3800, 0))
         loop = 0;
     else
         loop = 1;
@@ -2175,7 +2176,7 @@ void CMotWork::Init()
    WHAT IT DOES: Clears the cut counter. */
 void CMotWork::Reset()
 {
-    m1136 = 0;
+    animTime = 0;
 }
 
 /* @implements 0x0d3ff0 us _ZN3Map5Event9CHeliWork6Update
@@ -2189,22 +2190,22 @@ void CHeliWork::Update()
 {
     if (ref == 0)
         return;
-    angle = (angle - 7827) & 0xffff;
-    m1156 = (m1156 - 4187) & 0xffff;
-    m1160 = (m1160 + 236) & 0xffff;
-    m1164 = (m1164 + 509) & 0xffff;
+    rotorAngle = (rotorAngle - 7827) & 0xffff;
+    spareAngle = (spareAngle - 4187) & 0xffff;
+    swayAngle = (swayAngle + 236) & 0xffff;
+    bobAngle = (bobAngle + 509) & 0xffff;
     if (g_mapManager.replay)
         return;
     MotKey k0, k1;
     Step();
-    f_0e0778(&k0, &anim, 0, 0);
-    f_0e0778(&k1, &anim, 0, 1);
+    BuildPoseKey(&k0, &anim, 0, 0);
+    BuildPoseKey(&k1, &anim, 0, 1);
     PushTransform();
     SetIdentityTransform();
-    Translate(k0.t[0], k0.t[1] + VSin(Rad(m1164) * 0.63661975f) * 150.0f, k0.t[2]);
+    Translate(k0.t[0], k0.t[1] + VSin(Rad(bobAngle) * 0.63661975f) * 150.0f, k0.t[2]);
     RotateZ(Rad(k1.r[2]));
     RotateY(Rad(k1.r[1]));
-    RotateY(VSin(Rad(m1160) * 0.63661975f) * 0.031459f);
+    RotateY(VSin(Rad(swayAngle) * 0.63661975f) * 0.031459f);
     RotateX(Rad(k1.r[0]));
     Scale(k0.s[0], k0.s[1], k0.s[2]);
     StoreTransform((Matrix *)matrix);
@@ -2224,16 +2225,16 @@ void CCycleWork::Setup(::Event *e)
 
     ev = e;
     count = (e->flags & 0x3800) >> 11;
-    m12 = new int[count];
+    intervals = new int[count];
     m16 = new int[count];
     for (i = 0; i < count; i++) {
-        m12[i] = *f_0dad68(e, 0x3800, i);
-        int v = m12[i];
+        intervals[i] = *GetEventParam(e, 0x3800, i);
+        int v = intervals[i];
         m16[i] = (i == 0 ? v == -1 : v == 0) ? m16[i - 1] : 0;
     }
-    if (m12[0] > 0) {
+    if (intervals[0] > 0) {
         cur = 0x1e3779af % count;
-        time = 0x23a81499 % m12[cur];
+        time = 0x23a81499 % intervals[cur];
     } else {
         time = 0;
         cur = 0;
@@ -2244,8 +2245,8 @@ void CCycleWork::Setup(::Event *e)
    WHAT IT DOES: Frees the two tables. */
 void CCycleWork::Stop()
 {
-    if (m12)
-        delete[] m12;
+    if (intervals)
+        delete[] intervals;
     if (m16)
         delete[] m16;
 }
@@ -2261,11 +2262,11 @@ void CCycleWork::Update()
     if (g_mapManager.replay)
         return;
     time += 1024;
-    while (time >= m12[cur] * 60) {
-        time -= m12[cur] * 60;
+    while (time >= intervals[cur] * 60) {
+        time -= intervals[cur] * 60;
         cur = (cur + 1) % count;
     }
-    m32 = (int)((float)(cur * 65535) + (float)time * 65535.0f / (float)(m12[cur] * 60)) / count;
+    position = (int)((float)(cur * 65535) + (float)time * 65535.0f / (float)(intervals[cur] * 60)) / count;
 }
 
 /* @draft 0x0d4510 us _ZN3Map5Event10CFlashWork5Setup
@@ -2277,23 +2278,23 @@ void CCycleWork::Update()
    first stays signed (srl/sll/subu, as all three of HatoBird::Scatter's): they now call
    RandU (`(seed >> 1) % 32768` unsigned, returned as int). Size 480 -> 464 = retail.
    Remaining difference (33 words, scheduling only): around the first draw retail loads h
-   and forms m16+i*4 before the m20 load and issues `time = 0` before the m16[i] store;
-   ours loads m20 first and stores m16[i] first (sched1/register choice, a0 vs a1 for the
+   and forms periods+i*4 before the flashes load and issues `time = 0` before the periods[i] store;
+   ours loads flashes first and stores periods[i] first (sched1/register choice, a0 vs a1 for the
    seed). Not yet diagnosed. CFlashWork::Update has the same change and remainder. */
 void CFlashWork::Setup(::Event *e)
 {
     ev = e;
-    m12 = *f_0dad68(e, 0xe00000, 0);
-    m16 = new int[m12];
-    m20 = new Flash[m12];
-    for (int i = 0; i < m12; i++) {
-        int period = *f_0dad68(ev, 0xe00000, 1);
-        int w = *f_0dad68(ev, 0xe00000, 2);
-        int h = *f_0dad68(ev, 0xe00000, 3);
-        m16[i] = period * g_mapManager.Rand() / 32768;
-        m20[i].time = 0;
-        m20[i].x = (float)(w * (g_mapManager.RandU() - 16384) / 32768);
-        m20[i].y = (float)(h * g_mapManager.RandU() / 32768);
+    flashCount = *GetEventParam(e, 0xe00000, 0);
+    periods = new int[flashCount];
+    flashes = new Flash[flashCount];
+    for (int i = 0; i < flashCount; i++) {
+        int period = *GetEventParam(ev, 0xe00000, 1);
+        int w = *GetEventParam(ev, 0xe00000, 2);
+        int h = *GetEventParam(ev, 0xe00000, 3);
+        periods[i] = period * g_mapManager.Rand() / 32768;
+        flashes[i].time = 0;
+        flashes[i].x = (float)(w * (g_mapManager.RandU() - 16384) / 32768);
+        flashes[i].y = (float)(h * g_mapManager.RandU() / 32768);
     }
 }
 
@@ -2301,10 +2302,10 @@ void CFlashWork::Setup(::Event *e)
    WHAT IT DOES: Frees the two tables. */
 void CFlashWork::Stop()
 {
-    if (m16)
-        delete[] m16;
-    if (m20)
-        delete[] m20;
+    if (periods)
+        delete[] periods;
+    if (flashes)
+        delete[] flashes;
 }
 
 /* @draft 0x0d4738 us _ZN3Map5Event10CFlashWork6Update
@@ -2312,7 +2313,7 @@ void CFlashWork::Stop()
    when one runs out it fires again at full level with a new random period and offset.
    2026-11-16: second and third draws via RandU (unsigned modulo), as in Setup: 516 -> 500 B
    = retail. Remaining difference (27 words, scheduling only): retail loads h and forms
-   m16+i before the m20 load, and stores level/time after the m16[i] store and the next
+   periods+i before the flashes load, and stores level/time after the periods[i] store and the next
    seed load; same open cause as Setup. */
 void CFlashWork::Update()
 {
@@ -2320,16 +2321,16 @@ void CFlashWork::Update()
         return;
     if (g_mapManager.replay)
         return;
-    for (int i = 0; i < m12; i++) {
-        if (--m16[i] < -1) {
-            int period = *f_0dad68(ev, 0xe00000, 1);
-            int w = *f_0dad68(ev, 0xe00000, 2);
-            int h = *f_0dad68(ev, 0xe00000, 3);
-            m16[i] = period * g_mapManager.Rand() / 32768;
-            m20[i].level = 1.0f;
-            m20[i].time = 0;
-            m20[i].x = (float)(w * (g_mapManager.RandU() - 16384) / 32768);
-            m20[i].y = (float)(h * g_mapManager.RandU() / 32768);
+    for (int i = 0; i < flashCount; i++) {
+        if (--periods[i] < -1) {
+            int period = *GetEventParam(ev, 0xe00000, 1);
+            int w = *GetEventParam(ev, 0xe00000, 2);
+            int h = *GetEventParam(ev, 0xe00000, 3);
+            periods[i] = period * g_mapManager.Rand() / 32768;
+            flashes[i].level = 1.0f;
+            flashes[i].time = 0;
+            flashes[i].x = (float)(w * (g_mapManager.RandU() - 16384) / 32768);
+            flashes[i].y = (float)(h * g_mapManager.RandU() / 32768);
         }
     }
 }
@@ -2340,14 +2341,14 @@ void CHanabiWork::Setup(::Event *e)
 {
     if (active == 0) {
         active = 1;
-        f_0e428c(&D_2543a0, g_mapManager.m12144.Obj(e->obj)->data);
+        FireworksSetup(&g_effectMgr, g_mapManager.eventData.Obj(e->obj)->data);
     }
 }
 
 /* @draft 0x0d4980 us _ZN3Map5Event11CHanabiWork4Stop
    WHAT IT DOES: Stops the firework if it is running.
    DIFFERS: the field test is scheduled differently against the prologue (+4 B).
-   2026-11-16 cycle (lreg): sched1 moves the call's argument setup (a0 = &D_2543a0,
+   2026-11-16 cycle (lreg): sched1 moves the call's argument setup (a0 = &g_effectMgr,
    a1 = this) up into the test block, so `this` is live across the a1 set and gets a2.
    Retail keeps `this` in a1 (the store uses a1) and lays the call block out of line after
    the epilogue, as CLeafWork::Stop does here. No source cause found; no change made. */
@@ -2355,7 +2356,7 @@ void CHanabiWork::Stop()
 {
     if (active == 1) {
         active = 0;
-        f_0e43ec(&D_2543a0, this);
+        FireworksFree(&g_effectMgr, this);
     }
 }
 
@@ -2373,13 +2374,13 @@ void CLeafWork::Setup(::Event *e)
     ev = e;
     if (active == 0) {
         active = 1;
-        f_0ec2a8(this);
+        LeafLoopStart(this);
     }
     pos[0] = ev->pos.x;
     pos[1] = ev->pos.y;
     pos[2] = ev->pos.z;
     if (ev->flags & 1) {
-        Vec3 r = f_0dacd4(ev);
+        Vec3 r = GetEventRotation(ev);
         rot[0] = r.x;
         rot[1] = r.y;
         rot[2] = r.z;
@@ -2388,10 +2389,10 @@ void CLeafWork::Setup(::Event *e)
         rot[1] = 0;
         rot[2] = 0;
     }
-    count = *f_0dad68(ev, 0x40000, 0);
-    colour[0] = *f_0dad68(ev, 0xe00000, 0);
-    colour[1] = *f_0dad68(ev, 0xe00000, 1);
-    colour[2] = *f_0dad68(ev, 0xe00000, 2);
+    count = *GetEventParam(ev, 0x40000, 0);
+    colour[0] = *GetEventParam(ev, 0xe00000, 0);
+    colour[1] = *GetEventParam(ev, 0xe00000, 1);
+    colour[2] = *GetEventParam(ev, 0xe00000, 2);
 }
 
 /* @draft 0x0d4ac4 us _ZN3Map5Event9CLeafWork4Stop
@@ -2423,15 +2424,15 @@ void CLeafWork::Update()
 void CHatoWork::Setup(::Event *e)
 {
     ev = e;
-    float rate = (float)*f_0dad68(e, 0xe00000, 2);
-    float range = (float)*f_0dad68(e, 0xe00000, 3);
-    count = *f_0dad68(e, 0xe00000, 1);
+    float rate = (float)*GetEventParam(e, 0xe00000, 2);
+    float range = (float)*GetEventParam(e, 0xe00000, 3);
+    count = *GetEventParam(e, 0xe00000, 1);
     birds = new HatoBird[count];
     for (int i = 0; i < count; i++) {
         HatoBird *b = &birds[i];
-        int id = *f_0dad68(e, 0xe0, 0);
+        int id = *GetEventParam(e, 0xe0, 0);
         memset(&b->anim, 0, sizeof b->anim);
-        f_0daf30(&b->anim, f_0d8114(g_mapManager.Classes(), id));
+        SetupParamBlock(&b->anim, CExcelDataAt(g_mapManager.Classes(), id));
         b->rate = rate;
         b->range = range;
         b->Scatter();
@@ -2467,10 +2468,10 @@ void CUshiWork::Setup(::Event *e)
 {
     ev = e;
     if (e->flags & 8)
-        period = *f_0dad68(e, 0x700, 0);
+        period = *GetEventParam(e, 0x700, 0);
     else
         period = 32;
-    int n = *f_0dad68(e, 0x40000, 0);
+    int n = *GetEventParam(e, 0x40000, 0);
     cam = -9999;
     m36 = 0;
     count = n;
@@ -2510,10 +2511,10 @@ void CUshiWork::Update()
         break;
     case 3:
         if (cam == -9999)
-            cam = *(int *)((char *)D_2542a0 + 572);
-        if (cam != *(int *)((char *)D_2542a0 + 572))
+            cam = *(int *)((char *)g_eventView + 572);
+        if (cam != *(int *)((char *)g_eventView + 572))
             state = 0;
-        cam = *(int *)((char *)D_2542a0 + 572);
+        cam = *(int *)((char *)g_eventView + 572);
         break;
     }
 }
@@ -2531,7 +2532,7 @@ void CUshiWork::Reset()
 /* @implements 0x0d4fb4 us _ZN3Map5Event9CWorkListINS0_8CMotWorkEE5Build
    WHAT IT DOES: CWorkList<CMotWork>::Build (defined in the class above), emitted out of line.
    With -fexceptions, mark_used instantiates a template called before the caller is known to
-   throw (the first call of f_0d2ef0) at once, and that instance meets the inliner's size limit
+   throw (the first call of CreateEventWorks) at once, and that instance meets the inliner's size limit
    with its real statement count; the later instances are instantiated by the inliner itself
    and inlined. */
 
@@ -2564,10 +2565,10 @@ typedef int (*FlagFn)();
     &CEvent32::f, &CEvent33::f, &CEvent34::f, &BASE::f
 
 /* The handler tables, indexed by event type. */
-EvalFn D_1d4a5c[36] = { ROW4(Eval) };
-RunFn D_1d4aec[36] = { ROW4(Run) };
-ReleaseFn D_1d4b7c[36] = { ROW4(Release) };
-FlagFn D_1d4c0c[36] = { ROW4(Flag) };
+EvalFn g_eventEvalHandlers[36] = { ROW4(Eval) };
+RunFn g_eventRunHandlers[36] = { ROW4(Run) };
+ReleaseFn g_eventReleaseHandlers[36] = { ROW4(Release) };
+FlagFn g_eventFlagHandlers[36] = { ROW4(Flag) };
 
 /* @implements 0x0d5430 us _ZN8CEvent004Flag
    WHAT IT DOES: Answers 1. */

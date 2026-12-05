@@ -66,3 +66,38 @@ addr,name,evidence
 0x1d4a5c,g_eventEvalHandlers,"src/race/EventBuffer.cpp: per event type function called with the buffer each frame, returns its score"
 0x1d4b7c,g_eventReleaseHandlers,src/race/EventBuffer.cpp: per event type function called with the buffer when it is released
 0x25417c,g_eventDataMgr,src/race/EventBuffer.cpp: the global Map::CEventDataMgr (course event data)
+0x0cc8c8,CViewInSphere,"src/system/CameraView.cpp: CView::InSphere, tagged _ZN5CView8InSphere without its signature; plain alias for callers that pass the view as a pointer"
+0x0d8114,CExcelDataAt,"src/race/MapEnv.cpp: Map::CExcelData::At, tagged without its signature; plain alias for callers that pass the object as a pointer"
+0x0cdbc4,TransposeMatrixRotation,src/system/ViewProjection.cpp: writes the transpose of a matrix rotation part as a full matrix with no translation
+0x0dacd4,GetEventRotation,src/race/EventData.cpp: the event rotation (zero without flag 1)
+0x0dad14,GetEventScale,src/race/EventData.cpp: the event scale (one without flag 2)
+0x0daf30,SetupParamBlock,src/race/EventData.cpp: sets a parameter block up from its data
+0x0e767c,StartCourseEmitter,"src/race/CourseEmitterStart.cpp: starts the emitter of the given kind at (x, y, z)"
+0x0ec2a8,LeafLoopStart,"src/race/LeafLoopSetup.c: nothing, the start hook of the leaf loop"
+0x0ec2b8,LeafLoopSetup,src/race/LeafLoopSetup.c: starts the loop: clears its frame counter and copies its threshold byte
+0x0ec2cc,LeafLoopTick,src/race/LeafLoopTick.cpp: advances the loop frame counter and blows a leaf burst at 61
+0x0ec35c,LeafLoopStop,"src/race/LeafLoopStop.c: nothing, the stop hook of the leaf loop"
+0x0fed54,WriteModelDisplayList,src/race/GeModelDisplayList.cpp: writes one model display list at a place given by a matrix and a clip word
+0x0ff388,WriteModelDisplayListFromMatrix,src/race/GeModelDisplayList.cpp: like WriteModelDisplayList but the position comes from the matrix floats
+0x0ff0ec,WriteModelDisplayListAtScreenPoint,"src/race/GeModelDisplayList.cpp: writes a model display list placed at a screen point (x, y)"
+0x1d4aec,g_eventRunHandlers,"src/race/EventJob.cpp: the per type Run handler table, the second of the four 36 entry tables (Eval, Run, Release, Flag)"
+0x1d4c0c,g_eventFlagHandlers,"src/race/EventJob.cpp: the per type Flag handler table, the fourth of the four 36 entry tables"
+0x23faec,g_frameCounter,"src/race/EventJob.cpp: commented as the frame counter, read by event types 20 and 24"
+0x2542a0,g_eventView,src/race/EventJob.cpp BeginEventFrame stores its view argument; CViewInSphere and the distance at +704 read it
+0x2542a4,g_eventShade,src/race/EventJob.cpp BeginEventFrame stores its shade argument
+0x2542a8,g_eventMode,src/race/EventJob.cpp BeginEventFrame stores its mode argument
+0x2542b0,g_eventViewTranspose,src/race/EventJob.cpp BeginEventFrame: TransposeMatrixRotation of the view matrix at +288 written here
+0x2542f0,g_eventBillboardMatrix,src/race/EventJob.cpp BeginEventFrame: the matrix facing the camera about the vertical axis only
+0x254330,_ZN3Map5Event10g_motWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CMotWork> built for event kind 6
+0x254338,_ZN3Map5Event11g_heliWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CHeliWork> built for event kind 21
+0x254340,_ZN3Map5Event12g_cycleWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CCycleWork> built for event kind 16
+0x254348,_ZN3Map5Event12g_flashWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CFlashWork> built for event kind 18
+0x254350,_ZN3Map5Event13g_hanabiWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CHanabiWork> built for event kind 32
+0x254358,_ZN3Map5Event11g_leafWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CLeafWork> built for event kind 33
+0x254360,_ZN3Map5Event11g_hatoWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CHatoWork> built for event kind 17
+0x254368,_ZN3Map5Event11g_ushiWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CUshiWork> built for event kind 34
+0x2543a0,g_effectMgr,src/race/EventJob.cpp: the course effect manager (EffectMgr with the replay flag at +173156)
+0x0e0778,BuildPoseKey,"src/race/RecordTable.cpp: builds one record pose key at the animation current time, blending the two frames around it"
+0x0e428c,FireworksSetup,"src/race/Fireworks.cpp: sets the fireworks up: spark texture, settings, quad, sixteen shells, curve tables"
+0x0e4d28,FireworksDraw,"src/race/Fireworks.cpp: draws the fireworks into the display list, returns the end of the list"
+0x0e43ec,FireworksFree,src/race/Fireworks.cpp: frees the four curve tables
