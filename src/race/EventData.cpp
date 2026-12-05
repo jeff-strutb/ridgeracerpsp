@@ -205,27 +205,40 @@ void f_0da780(EventFull *out, Event *e)
     }
 }
 
-/* (0x0da8a0, inside the mapped 0x0da780) Packs an unpacked event: the header field by field,
-   then every parameter present by the flags, from its fixed place. */
+/* @implements 0x0da8a0 us f_0da8a0
+   WHAT IT DOES: Packs an unpacked event (the inverse of f_0da780): the header field by field,
+   then every parameter present by the flags, from its fixed place in the unpacked form.
+   HOW: the header is read through the unpacked form's word array and cast pointers, so no loads
+   move above the stores to the packed header (retail keeps each load behind the previous store
+   of its type); a vector is three separate float copies through float pointers, for the same
+   reason. The switch has a case per kind (2, 3 and 4 spelled separately) so it keeps its
+   five-entry jump table.
+   WAITS: no
+   entry: out (the packed event), in (the unpacked one); globals: the parameter table D_1d4cfc up
+   to D_254390; exit: nothing. */
 void f_0da8a0(Event *out, EventFull *in)
 {
     Event *h = (Event *)in;
-    out->flags = h->flags;
-    out->pos.x = h->pos.x;
-    out->m8 = h->m8;
-    out->type = h->type;
-    out->m12 = h->m12;
-    out->pos.y = h->pos.y;
-    out->m2 = h->m2;
-    out->pos.z = h->pos.z;
-    out->obj = h->obj;
+    out->flags = in->w[1];
+    out->pos.x = *(float *)&in->w[4];
+    out->m8 = in->w[2];
+    out->type = *(unsigned short *)&in->w[0];
+    out->m12 = in->w[3];
+    out->pos.y = *(float *)&in->w[5];
+    out->m2 = *((unsigned short *)&in->w[0] + 1);
+    out->pos.z = *(float *)&in->w[6];
+    out->obj = in->w[7];
     int *p = out->params;
     for (EventParam *t = D_1d4cfc; t != D_254390; t++) {
         int n = (h->flags & t->mask) >> t->shift;
         for (int k = 0; k < n; k++) {
             switch (t->type) {
             case 0:
-                *(Vec3 *)p = ((Vec3 *)((char *)in + t->offset))[k];
+                {
+                    ((float *)p)[0] = ((float *)&((Vec3 *)((char *)in + t->offset))[k])[0];
+                    ((float *)p)[1] = ((float *)&((Vec3 *)((char *)in + t->offset))[k])[1];
+                    ((float *)p)[2] = ((float *)&((Vec3 *)((char *)in + t->offset))[k])[2];
+                }
                 p += 3;
                 break;
             case 1:
@@ -233,7 +246,13 @@ void f_0da8a0(Event *out, EventFull *in)
                 p++;
                 break;
             case 2:
+                *p = ((int *)((char *)in + t->offset))[k];
+                p++;
+                break;
             case 3:
+                *p = ((int *)((char *)in + t->offset))[k];
+                p++;
+                break;
             case 4:
                 *p = ((int *)((char *)in + t->offset))[k];
                 p++;
