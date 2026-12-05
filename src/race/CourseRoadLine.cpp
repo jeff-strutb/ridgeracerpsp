@@ -317,16 +317,22 @@ cont:
     *(struct V4 *)(b + 1120) = t;
 }
 
-/* @draft 0x0fafe8 us f_0fafe8
+/* @implements 0x0fafe8 us f_0fafe8
    WHAT IT DOES: The signed gap between two boxes along one axis, plus a margin of 0.5. The
-   flag picks which box's upper bound is taken first. Not yet byte-exact. */
+   flag picks which box's upper bound is taken first.
+   HOW: the second arm reads b's bound into a local first, so its load is issued before a's
+   (expand evaluates the minuend first when written inline, which would share the sub with
+   the first arm).
+   WAITS: no  entry: a, b, flag; exit: the gap. */
 extern "C" float f_0fafe8(void *unused, const Box *a, const Box *b, int flag)
 {
     float r;
     if (!flag)
         r = b->m72 - a->m104;
-    else
-        r = a->m72 - b->m104;
+    else {
+        float hi = b->m104;
+        r = a->m72 - hi;
+    }
     r += 0.5f;
     return r;
 }
