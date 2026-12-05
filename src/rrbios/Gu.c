@@ -41,6 +41,16 @@ extern unsigned int D_28289c;
 extern int D_282870;
 extern int D_282874;
 extern int D_28bcc0;
+extern char D_28bd00[];
+extern int D_28bca8[4];
+int sceAudioChangeChannelConfig(int ch, int cfg);
+int sceAudioGetChannelRestLen(int ch);
+int __sceSasSetKeyOn(void *core, int voice);
+int __sceSasSetKeyOff(void *core, int voice);
+int __sceSasGetEnvelopeHeight(void *core, int voice);
+int __sceSasRevType(void *core, int type);
+int __sceSasGetEndFlag(void *core);
+int __sceSasSetNoise(void *core, int voice, int v);
 int sceKernelDeleteEventFlag(int flag);
 int sceGeUnsetCallback(int id);
 void f_1166d4(int a, int b);
@@ -596,6 +606,119 @@ unsigned int f_11954c(unsigned int i)
     return v;
 }
 
+/* @draft 0x119ea0 us f_119ea0
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Changes the configuration of audio channel ch (0 to 3) through its reserved hardware channel.
+   HOW: error code 0x80440010 for a channel number out of range.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_119ea0(unsigned int ch, int cfg)
+{
+    if (ch < 4)
+        return sceAudioChangeChannelConfig(D_28bca8[ch], cfg);
+    return 0x80440010;
+}
+
+/* @draft 0x119edc us f_119edc
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Returns how many samples audio channel ch (0 to 3) still has queued.
+   HOW: error code 0x80440010 for a channel number out of range.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_119edc(unsigned int ch)
+{
+    if (ch < 4)
+        return sceAudioGetChannelRestLen(D_28bca8[ch]);
+    return 0x80440010;
+}
+
+/* @draft 0x11aeb0 us f_11aeb0
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Starts a SAS voice (key on).
+   HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_11aeb0(int voice)
+{
+    if (D_28bcc0)
+        return __sceSasSetKeyOn(&D_28bd00, voice);
+    return 0x80420100;
+}
+
+/* @draft 0x11aeec us f_11aeec
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Releases a SAS voice (key off).
+   HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_11aeec(int voice)
+{
+    if (D_28bcc0)
+        return __sceSasSetKeyOff(&D_28bd00, voice);
+    return 0x80420100;
+}
+
+/* @draft 0x11b038 us f_11b038
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Sets the noise parameter of a SAS voice.
+   HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_11b038(int voice, int v)
+{
+    int r = 0x80420100;
+    if (D_28bcc0)
+        r = __sceSasSetNoise(&D_28bd00, voice, v);
+    return r;
+}
+
+/* @draft 0x11b1fc us f_11b1fc
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Returns the SAS end flag mask (which voices have finished), 0 until the SAS core is set up.
+   HOW: one call.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_11b1fc(void)
+{
+    if (D_28bcc0)
+        return __sceSasGetEndFlag(&D_28bd00);
+    return 0;
+}
+
+/* @draft 0x11b238 us f_11b238
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Returns the current envelope height of a SAS voice.
+   HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_11b238(int voice)
+{
+    if (D_28bcc0)
+        return __sceSasGetEnvelopeHeight(&D_28bd00, voice);
+    return 0x80420100;
+}
+
+/* @draft 0x11b30c us f_11b30c
+   NOTE: structure and size match retail (early return of the error code, call inline); only the instruction
+   order differs (retail schedules the flag load / table address first). Cause not found.
+   WHAT IT DOES: Sets the SAS reverb type.
+   HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+int f_11b30c(int type)
+{
+    if (D_28bcc0)
+        return __sceSasRevType(&D_28bd00, type);
+    return 0x80420100;
+}
+
 /* @draft 0x11b4ec us f_11b4ec
    NOTE: retail returns through a0 (ori a0 / move a0,zero / move v0,a0, 40 bytes); ours is 44 bytes
    with the return value in v0 and a branch-likely. Not explained.
@@ -612,4 +735,3 @@ int f_11b4ec(void)
     }
     return r;
 }
-
