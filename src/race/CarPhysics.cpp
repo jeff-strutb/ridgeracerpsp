@@ -942,6 +942,82 @@ extern "C" void f_0a9248(CarPhys *p)
     }
 }
 
+extern "C" {
+Vec4 *Vec3SubInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3AddInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3NormalizeInl(Vec4 *d, const Vec4 *a);
+float AngleWrapTurn(const float *a);
+float *WrapAngleSplitF(float *p) __asm__("WrapAngleSplitTurn");
+}
+
+/* @draft 0x0aedb0 us f_0aedb0
+   WHAT IT DOES: Blends the car p toward the car q along the course: the blend factor is how far the
+   course position m20 has come between the two bounds m36 and m40 (measured round the ring from the
+   nearer one, clamped to 0..1); the heights, the course angle (shortest turn, wrapped), the lateral
+   values, the four floats at 36 to 48 and the second angle are interpolated linearly, the rotation at
+   +64 is moved along the line and renormalised, and the flags at 92, 100 and 104 are taken from q when
+   p has none.
+   WAITS: no
+   NOTE: DRAFT, 21 of 173 words differ, all in the order of independent loads and stores. Two places:
+   (1) after AngleWrapTurn retail loads p+20 and q+20 before storing the angle to p+16, here the store
+   goes first: sched1 gives the store priority 63 because the loads of q conflict with it (unknown
+   base), and no typed-field spelling of p and q removes that (all fields typed: 33 words differ);
+   (2) in the four-float blend retail loads p44 and p48 before q's four values, here p48 comes last
+   (sched1 ready list at t=88 ranks insn 204, p48, below the q loads although its luid is lower; the
+   tie-break that does it is not named). The first half (the ring distance, the angle, the vector
+   step and normalise) matches word for word, with every access written through PF so that loads and
+   stores of p and q conflict as in retail, and `x + -3.0f` (a subtraction of 3.0f gives the wrong
+   constant).
+   entry: p, q; exit: nothing */
+extern "C" void f_0aedb0(CarPhys *p, CarPhys *q)
+{
+    Vec4 rot;
+    Vec4 sum;
+    Vec4 step;
+    Vec4 diff;
+    float a, b, c, d, e, f;
+    float t;
+    if (*PF(p, 20) < (*PF(p, 40) + *PF(p, 36)) * 0.5f)
+        t = *PF(p, 40) + -3.0f - *PF(p, 20);
+    else
+        t = -3.0f - *PF(p, 36) + *PF(p, 20);
+    if (t < 0.0f)
+        t = 0.0f;
+    else if (1.0f < t)
+        t = 1.0f;
+    *PF(p, 12) = (*PF(q, 12) - *PF(p, 12)) * t + *PF(p, 12);
+    a = *PF(q, 16);
+    b = AngleDiffWrap(&a, PF(p, 16)) * t + *PF(p, 16);
+    *PF(p, 16) = AngleWrapTurn(&b);
+    *PF(p, 20) = (*PF(q, 20) - *PF(p, 20)) * t + *PF(p, 20);
+    c = *PF(q, 32) - *PF(p, 32);
+    d = *WrapAngleSplitF(&c) * t + *PF(p, 32);
+    *PF(p, 32) = *WrapAngleSplitF(&d);
+    float p0 = *PF(p, 36), p1 = *PF(p, 40), p2 = *PF(p, 44), p3 = *PF(p, 48);
+    float q0 = *PF(q, 36), q1 = *PF(q, 40), q2 = *PF(q, 44), q3 = *PF(q, 48);
+    *PF(p, 36) = (q0 - p0) * t + p0;
+    *PF(p, 40) = (q1 - p1) * t + p1;
+    *PF(p, 44) = (q2 - p2) * t + p2;
+    *PF(p, 48) = (q3 - p3) * t + p3;
+    if (*(unsigned short *)&q->m92 != 0xffff)
+        p->m92 = q->m92;
+    Vec3SubInl(&diff, (Vec4 *)PF(q, 64), (Vec4 *)PF(p, 64));
+    step.x = t * diff.x;
+    step.y = t * diff.y;
+    step.z = t * diff.z;
+    step.w = 1.0f;
+    Vec3AddInl(&sum, &step, (Vec4 *)PF(p, 64));
+    Vec3NormalizeInl(&rot, &sum);
+    *(Vec4 *)PF(p, 64) = rot;
+    e = *PF(q, 80) - *PF(p, 80);
+    f = *WrapAngleSplitF(&e) * t + *PF(p, 80);
+    *PF(p, 80) = *WrapAngleSplitF(&f);
+    if (p->m104 < 0)
+        p->m104 = q->m104;
+    if (q->m100 >= 0)
+        p->m100 = q->m100;
+}
+
 /* @draft 0x0af064 us f_0af064
    WHAT IT DOES: Blends the four wheel records of the car p toward those of q by the factor t: a negative surface index is taken from q, the wheel angle moves along the shortest turn (AngleDiffWrap) and is wrapped (AngleWrapTurn), the surface id is copied and the wheel height is interpolated linearly.
    Remaining difference: retail loads p's height before q's for the final blend; here q's comes first. Verbose sched1: both loads tie on priority (16) and dependents (4); q's wins on INSN_REG_WEIGHT because it is the last use of q+4i (REG_DEAD), while p+4i lives on for the stores. Retail's order needs p's load to kill its base, or q+4i to live past it. */
