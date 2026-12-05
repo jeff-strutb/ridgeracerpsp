@@ -35,7 +35,6 @@ void f_115984(int cmd, int arg);
 void f_115a08(int cmd, float arg);
 void f_115aac(void);
 void f_118200(int a, int b);
-void f_12937c(int a, int b);
 extern int D_282878[4];
 extern int D_282898;
 extern unsigned int D_28289c;
@@ -614,12 +613,3 @@ int f_11b4ec(void)
     return r;
 }
 
-/* @implements 0x125954 us f_125954
-   WHAT IT DOES: Calls f_12937c with a second argument of 0.
-   HOW: one call.
-   WAITS: no
-   entry: see the signature; exit: none */
-void f_125954(int a)
-{
-    f_12937c(a, 0);
-}

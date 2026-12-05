@@ -6,7 +6,7 @@ struct _reent;
 extern struct _reent *_impure_ptr;
 
 void *_malloc_r(struct _reent *r, unsigned int n);
-void *f_125c78(struct _reent *r, void *p, unsigned int n);
+void *_memalign_r(struct _reent *r, unsigned int align, unsigned int n);
 void _free_r(struct _reent *r, void *p);
 int _puts_r(struct _reent *r, const char *s);
 
@@ -20,14 +20,14 @@ struct _reent *__getreent(void)
     return _impure_ptr;
 }
 
-/* @implements 0x125c4c us realloc
-   WHAT IT DOES: C realloc: resizes a heap block.
-   HOW: f_125c78 with the global reent.
+/* @implements 0x125c4c us memalign
+   WHAT IT DOES: C memalign: takes an aligned block from the heap.
+   HOW: _memalign_r with the global reent.
    WAITS: no
-   entry: p = block or 0, n = new size; exit: the new block or 0 */
-void *realloc(void *p, unsigned int n)
+   entry: align = alignment, n = size; exit: the block or 0 */
+void *memalign(unsigned int align, unsigned int n)
 {
-    return f_125c78(_impure_ptr, p, n);
+    return _memalign_r(_impure_ptr, align, n);
 }
 
 /* @implements 0x125e14 us malloc
