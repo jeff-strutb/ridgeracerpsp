@@ -181,3 +181,9 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
 53. **A tree walk calling an out-of-line comparison**: `unsigned char lt = cmp(...); if (!lt) { y =
     x; x = x->left; } else x = x->right;` with cmp declared returning `int`, so the `andi 0xff`
     appears (0x05dff0, w21).
+54. **An inlined constructor's zero-store order comes from sched2's store dependences**: a store
+    through `this` and a store into a sub-object through another register can't be proved
+    disjoint when both are `int`, so they chain and the chained ones overtake an unchained store.
+    Typing one field differently (`void *m4` in the base, `long count` in the derived class)
+    removes the chain (WallHit static init 0x0c5dc4, w31). To see the priorities, compile with
+    `-da -fsched-verbose=7`: the dump lists every insn's dependants, priority and ready list.
