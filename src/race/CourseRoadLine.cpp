@@ -39,9 +39,9 @@ struct RoadRec {
 /* A box with the two float bounds this object file reads (offsets 72 and 104). */
 struct Box {
     char m0[72];
-    float m72;
+    float low;
     char m76[28];
-    float m104;
+    float high;
 };
 
 struct FlagHolder {
@@ -123,7 +123,7 @@ extern char *g_bodyRecord; /* the global body record */
 
 extern "C" {
 /* CourseAreas members (src/race/CourseAreas.cpp) reached through the areas pointer. */
-int CourseAreas8f_0e2690(void *areas, int i);
+int _ZN11CourseAreas9WrapIndexEi(void *areas, int i);
 void CourseAreas8f_0e3a74(void *areas, int i, short *a, short *b);
 float CourseAreas8f_0e2260(void *areas, int i);
 void CourseAreas8f_0e1ff8(void *areas, float d, float *px, float *py, float *pz);
@@ -151,13 +151,13 @@ Vec4 *Vec3ScaleSelf(Vec4 *d, float s);
 float sqrtf(float);
 }
 
-/* @implements 0x0fa900 us f_0fa900
+/* @implements 0x0fa900 us WrapRoadIndexSum
    WHAT IT DOES: Returns the road line's index for the sum of two distances (the course areas
    map the sum to a road point). */
-extern "C" int f_0fa900(int unused, int a, int b)
+extern "C" int WrapRoadIndexSum(int unused, int a, int b)
 {
     char *base = g_mapManager;
-    return CourseAreas8f_0e2690(base + 12240, a + b);
+    return _ZN11CourseAreas9WrapIndexEi(base + 12240, a + b);
 }
 
 /* @draft 0x0fa928 us f_0fa928
@@ -174,7 +174,7 @@ extern "C" void f_0fa928(MapOwner *o)
     float x = o->m2144;
     float frac = x - (float)(int)x;
     int k = ((int (**)(void *, int, int))o->vt)[54](o, *(int *)(s8 + 428), 10);
-    int j = CourseAreas8f_0e2690(areas, k + 1);
+    int j = _ZN11CourseAreas9WrapIndexEi(areas, k + 1);
     short s0, s2, s4;
     Vec4 pk, pj, d, q, t, tc;
     float h, dh, f20, f22;
@@ -317,27 +317,27 @@ cont:
     *(struct V4 *)(b + 1120) = t;
 }
 
-/* @implements 0x0fafe8 us f_0fafe8
+/* @implements 0x0fafe8 us BoxGap
    WHAT IT DOES: The signed gap between two boxes along one axis, plus a margin of 0.5. The
    flag picks which box's upper bound is taken first.
    HOW: the second arm reads b's bound into a local first, so its load is issued before a's
    (expand evaluates the minuend first when written inline, which would share the sub with
    the first arm).
    WAITS: no  entry: a, b, flag; exit: the gap. */
-extern "C" float f_0fafe8(void *unused, const Box *a, const Box *b, int flag)
+extern "C" float BoxGap(void *unused, const Box *a, const Box *b, int flag)
 {
     float r;
     if (!flag)
-        r = b->m72 - a->m104;
+        r = b->low - a->high;
     else {
-        float hi = b->m104;
-        r = a->m72 - hi;
+        float hi = b->high;
+        r = a->low - hi;
     }
     r += 0.5f;
     return r;
 }
 
-/* @implements 0x0fb01c us f_0fb01c
+/* @implements 0x0fb01c us LateralShareFromLine
    WHAT IT DOES: Finds a value between -1 and 0 for road record k and the lateral value x: it
    takes the road line's two short values at the record's position and returns the ratio of x
    to the record's span, clamped to -1..0 on the left side of the road and 0..1 on the right.
@@ -345,7 +345,7 @@ extern "C" float f_0fafe8(void *unused, const Box *a, const Box *b, int flag)
    f20 across the call). den holds the sum before the 2.0 is taken off (r = t / (den - 2.0)):
    set in both arms it is a global pseudo, so local-alloc cannot tie it to the dying partial
    sum and global-alloc gives it f1 (f0 holds the 2.0), which is retail's left-arm add.s f1. */
-extern "C" float f_0fb01c(MapOwner *o, int k, float x)
+extern "C" float LateralShareFromLine(MapOwner *o, int k, float x)
 {
     char *base = g_mapManager;
     short a, b;
@@ -371,11 +371,11 @@ extern "C" float f_0fb01c(MapOwner *o, int k, float x)
     return r;
 }
 
-/* @implements 0x0fb194 us f_0fb194
+/* @implements 0x0fb194 us LateralShareOfRoom
    WHAT IT DOES: Looks up the road line's two short values for a point (one picked by the sign
    of x), and returns x over their scaled value, or the sign of x when that value is not
    positive. */
-extern "C" float f_0fb194(void *self, int i, float x)
+extern "C" float LateralShareOfRoom(void *self, int i, float x)
 {
     short a, b;
     char *base = g_mapManager;
@@ -392,11 +392,11 @@ extern "C" float f_0fb194(void *self, int i, float x)
     return x >= 0.0f ? 1.0f : -1.0f;
 }
 
-/* @implements 0x0fb240 us f_0fb240
+/* @implements 0x0fb240 us LateralFromLineShare
    WHAT IT DOES: Takes the road line's short value at the lower or upper side (chosen by the sign
    of x) for record k, scales it with the record's first float, clamps the sum at zero and
    returns the record's scaled value plus that clamped value times x. */
-extern "C" float f_0fb240(MapOwner *o, int k, float x)
+extern "C" float LateralFromLineShare(MapOwner *o, int k, float x)
 {
     short a, b;
     float d;
@@ -414,10 +414,10 @@ extern "C" float f_0fb240(MapOwner *o, int k, float x)
     return d;
 }
 
-/* @implements 0x0fb364 us f_0fb364
-   WHAT IT DOES: Looks up the same road line pair as f_0fb194 and returns x times a scaled
+/* @implements 0x0fb364 us LateralFromRoomShare
+   WHAT IT DOES: Looks up the same road line pair as LateralShareOfRoom and returns x times a scaled
    value of it, or zero when that value is negative. */
-extern "C" float f_0fb364(void *self, int i, float x)
+extern "C" float LateralFromRoomShare(void *self, int i, float x)
 {
     short a, b;
     char *base = g_mapManager;
@@ -1094,7 +1094,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
     else if (t < -3.14159265f)
         t += 6.28318548f;
 
-    i = CourseAreas8f_0e2690(areas, *(int *)(s8 + 428) + (int)(car->m88 / 2.5f));
+    i = _ZN11CourseAreas9WrapIndexEi(areas, *(int *)(s8 + 428) + (int)(car->m88 / 2.5f));
     if (ang < 0.0f)
         acc0 += ang;
     else
@@ -1134,7 +1134,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
                 if (peak < (f20 < 0.0f ? -f20 : f20))
                     peak = f20;
                 m -= 1.024f;
-                i = CourseAreas8f_0e2690(areas, i + 1);
+                i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
                 t = w;
             } while (0.0f < m);
         }
@@ -1169,7 +1169,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
                 else if (a < -3.14159265f)
                     a += 6.28318548f;
                 m -= 1.024f;
-                i = CourseAreas8f_0e2690(areas, i + 1);
+                i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
                 t = a;
             } while (0.0f < m);
         }
@@ -1210,7 +1210,7 @@ extern "C" void f_0fcc08(char *o)
     do {
         f20 = f21;
         f22 = f22 + FLD(p, 1096);
-        idx = CourseAreas8f_0e2690(areas, (int)f22);
+        idx = _ZN11CourseAreas9WrapIndexEi(areas, (int)f22);
         INT(c, 132) = idx;
         val = CourseAreas8f_0e2260(areas, idx);
         f21 = val;
