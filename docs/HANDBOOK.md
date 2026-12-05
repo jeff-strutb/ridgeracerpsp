@@ -139,3 +139,22 @@ Library code (w15, w16; each rule made the named functions EXACT):
 40. **`unsigned m = 1 << n; return (w & m) != 0;`** keeps `li/sllv/and/sltu`, not `srlv/andi 1`
     (0x15c278, w19). `if (m == 0) a->f = c; else a->f = m;` gives `bnezl m; sw m` (0x15c2a4).
 41. **A byte stack argument must be `unsigned char` for `lbu`**; `char` gives `lb` (w19).
+
+From swg::MovieController and libstdc++/libgcc (w13; each rule made the named functions EXACT):
+
+42. **A recursive member that returns a value compiles to `jal self` only when it is `const`**;
+    non-const gives `j`, a tail call (0x15e044, 0x15e0f4, 0x15e128).
+43. **A pointer-to-member table call `(this->*tbl[k])(r)` needs `int k = r->w[0];` first**;
+    indexing inline copies r to a temporary (0x15f82c, 0x15f94c).
+44. **Loop shapes**: `for (int n = 5; n--;) *p++ = -1;` tests `bne n,-1`, the `k < 5` form tests
+    `bgez`; a top-tested loop with a `j` back and no rotation is `for (;;) { if (!c->child)
+    break; c = ...; }`, while `while (c->child)` is rotated (0x15f714–0x15f7dc).
+45. **`Type *p = base + i; *p = v;` gives `addu a0,a0,a1` with the base first** (0x15f10c,
+    0x15f11c, 0x15f12c).
+46. **libgcc fp-bit**: `fp_number_type` and `FLO_union_type` are 32 and 16 bytes on this target,
+    declare both `__attribute__((aligned(16)))`; `iszero` and `isinf` are `static inline`
+    functions, `isnan` stays a macro (0x164a28–0x164f7c).
+47. **Without the PSP libstdc++ headers, declare the classes in the source** and write the
+    interrupt-safe atomic add by hand (`sceKernelCpuSuspendIntr`, re-read the volatile,
+    `sceKernelCpuResumeIntr`); a `throw()` caller gets an unexpected-exception pad (locale::facet,
+    0x1376f8).
