@@ -183,21 +183,21 @@ struct Movie {
 
     void SetRenderer(Renderer *r);
     void f_15b934();
-    void SetHook224(Hook *h);
-    void SetHook228(Hook *h);
-    void SetM232(int v);
+    void f_15b9bc(Hook *h);
+    void f_15b9f8(Hook *h);
+    void f_15ba34(int v);
     void SetSound(SoundController *s);
-    void SetM260(int v);
-    void SetM268(char v);
+    void f_15ba78(int v);
+    void f_15ba80(char v);
     void SetItem244Value(int v);
-    void RendererV7();
-    void RendererV8();
-    int GetItem252Size();
+    void f_15c014();
+    void f_15c03c();
+    int f_15c064();
     void *f_15c07c(int k);
-    void SoundV7();
-    void SoundV8();
-    void RendererV10();
-    void RendererV11();
+    void f_15c104();
+    void f_15c13c();
+    void f_15c174();
+    void f_15c19c();
     void SetRange(int a, int b, int c);
     bool TestBit(signed char i);
     template <class A, class B>
@@ -255,44 +255,44 @@ void Movie::f_15b934()
     f_15a754(this);
 }
 
-/* @implements 0x15b9bc us _ZN3swg5Movie10SetHook224EPNS_4HookE
+/* @implements 0x15b9bc us _ZN3swg5Movie8f_15b9bcEPNS_4HookE
    WHAT IT DOES: Sets the controller object at +224 and, when there is one, attaches it to this
    movie (its virtual slot 2).
    HOW: store, null check, virtual call.
    WAITS: no
    entry: a0 this, a1 controller; exit: none */
-void Movie::SetHook224(Hook *h)
+void Movie::f_15b9bc(Hook *h)
 {
     hook224 = h;
     if (h)
         h->Attach(this);
 }
 
-/* @implements 0x15b9f8 us _ZN3swg5Movie10SetHook228EPNS_4HookE
+/* @implements 0x15b9f8 us _ZN3swg5Movie8f_15b9f8EPNS_4HookE
    WHAT IT DOES: Sets the controller object at +228 and attaches it to this movie.
-   HOW: as SetHook224.
+   HOW: as f_15b9bc.
    WAITS: no
    entry: a0 this, a1 controller; exit: none */
-void Movie::SetHook228(Hook *h)
+void Movie::f_15b9f8(Hook *h)
 {
     hook228 = h;
     if (h)
         h->Attach(this);
 }
 
-/* @implements 0x15ba34 us _ZN3swg5Movie7SetM232Ei
+/* @implements 0x15ba34 us _ZN3swg5Movie8f_15ba34Ei
    WHAT IT DOES: Sets the word at +232.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::SetM232(int v)
+void Movie::f_15ba34(int v)
 {
     m232 = v;
 }
 
 /* @implements 0x15ba3c us _ZN3swg5Movie8SetSoundEPNS_15SoundControllerE
    WHAT IT DOES: Sets the sound controller at +236 and attaches it to this movie.
-   HOW: as SetHook224.
+   HOW: as f_15b9bc.
    WAITS: no
    entry: a0 this, a1 controller; exit: none */
 void Movie::SetSound(SoundController *s)
@@ -302,22 +302,22 @@ void Movie::SetSound(SoundController *s)
         s->Attach(this);
 }
 
-/* @implements 0x15ba78 us _ZN3swg5Movie7SetM260Ei
+/* @implements 0x15ba78 us _ZN3swg5Movie8f_15ba78Ei
    WHAT IT DOES: Sets the word at +260.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::SetM260(int v)
+void Movie::f_15ba78(int v)
 {
     m260 = v;
 }
 
-/* @implements 0x15ba80 us _ZN3swg5Movie7SetM268Ec
+/* @implements 0x15ba80 us _ZN3swg5Movie8f_15ba80Ec
    WHAT IT DOES: Sets the byte at +268.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::SetM268(char v)
+void Movie::f_15ba80(char v)
 {
     m268 = v;
 }
@@ -337,32 +337,32 @@ void Movie::SetItem244Value(int v)
         f_15e168(p, v, 1);
 }
 
-/* @implements 0x15c014 us _ZN3swg5Movie10RendererV7Ev
+/* @implements 0x15c014 us _ZN3swg5Movie8f_15c014Ev
    WHAT IT DOES: Calls the renderer's virtual slot 7.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::RendererV7()
+void Movie::f_15c014()
 {
     renderer->v7();
 }
 
-/* @implements 0x15c03c us _ZN3swg5Movie10RendererV8Ev
+/* @implements 0x15c03c us _ZN3swg5Movie8f_15c03cEv
    WHAT IT DOES: Calls the renderer's virtual slot 8.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::RendererV8()
+void Movie::f_15c03c()
 {
     renderer->v8();
 }
 
-/* @implements 0x15c064 us _ZN3swg5Movie14GetItem252SizeEv
+/* @implements 0x15c064 us _ZN3swg5Movie8f_15c064Ev
    WHAT IT DOES: Returns the word at +24 of the object at +252, or -1 when there is none.
    HOW: null check.
    WAITS: no
    entry: a0 this; exit: v0 value */
-int Movie::GetItem252Size()
+int Movie::f_15c064()
 {
     return item252 ? item252->m24 : -1;
 }
@@ -377,44 +377,44 @@ void *Movie::f_15c07c(int k)
     return f_15ab74(&base, k);
 }
 
-/* @implements 0x15c104 us _ZN3swg5Movie7SoundV7Ev
+/* @implements 0x15c104 us _ZN3swg5Movie8f_15c104Ev
    WHAT IT DOES: Calls the sound controller's virtual slot 7, if there is one.
    HOW: null check, virtual call.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::SoundV7()
+void Movie::f_15c104()
 {
     if (sound)
         sound->v7();
 }
 
-/* @implements 0x15c13c us _ZN3swg5Movie7SoundV8Ev
+/* @implements 0x15c13c us _ZN3swg5Movie8f_15c13cEv
    WHAT IT DOES: Calls the sound controller's virtual slot 8, if there is one.
    HOW: null check, virtual call.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::SoundV8()
+void Movie::f_15c13c()
 {
     if (sound)
         sound->v8();
 }
 
-/* @implements 0x15c174 us _ZN3swg5Movie11RendererV10Ev
+/* @implements 0x15c174 us _ZN3swg5Movie8f_15c174Ev
    WHAT IT DOES: Calls the renderer's virtual slot 10.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::RendererV10()
+void Movie::f_15c174()
 {
     renderer->v10();
 }
 
-/* @implements 0x15c19c us _ZN3swg5Movie11RendererV11Ev
+/* @implements 0x15c19c us _ZN3swg5Movie8f_15c19cEv
    WHAT IT DOES: Calls the renderer's virtual slot 11.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::RendererV11()
+void Movie::f_15c19c()
 {
     renderer->v11();
 }
