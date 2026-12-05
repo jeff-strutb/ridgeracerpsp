@@ -28,3 +28,9 @@ addr,name,evidence
 0x1321d0,_ZNSt8ios_baseC2Ev,called first by basic_ios-derived constructors (istream/ostream C1 0x132598, 0x149a24) with the virtual base to construct ios_base
 0x132288,_ZNSt8ios_baseD2Ev,called by the istream/ostream complete and deleting destructors (0x13263c, 0x13269c) and by the constructors' unwind pads for the virtual base
 0x136f2c,_ZNSt6localeaSERKS_,called by basic_streambuf<char>::pubimbue 0x14c808 to store the new locale into _M_buf_locale (locale::operator=)
+0x1323d8,_ZNSt8ios_base17_M_call_callbacksENS_5eventE,called by basic_ios::copyfmt 0x159060 with the event (copyfmt_event) before and after copying the format state
+0x132468,_ZNSt8ios_base20_M_dispose_callbacksEv,called by basic_ios::copyfmt 0x159060 to drop the old callback list
+0x132168,_ZNSt8ios_base5imbueERKSt6locale,called by basic_ios::imbue 0x1592ac with the new locale
+0x132114,_ZNSt8ios_base7_M_initEv,called by basic_ios::init 0x1594dc on the ios_base sub-object (this+4)
+0x1b5df4,_ZNSt8ios_base7goodbitE,loaded by basic_ios::init 0x1594dc into _M_exception and the stream state when a streambuf is given
+0x1b5de8,_ZNSt8ios_base6badbitE,loaded by basic_ios::init 0x1594dc into the stream state when the streambuf is null
