@@ -9,3 +9,4 @@ addr,name,evidence
 0x2913d8,_daylight,"0x16da44 tests it before building the year's time zone change-over times"
 0x16bfc8,__tz_lock,"0x16da44 calls it before and 0x16bfd0 after the time zone fields are read; both are empty (no threads)"
 0x16bfd0,__tz_unlock,"the empty hook 0x16da44 calls after the time zone work"
+0x1d8834,_tzname,"0x16af1c indexes it with tm_isdst and takes strlen of the entry for %Z"
