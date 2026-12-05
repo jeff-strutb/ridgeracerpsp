@@ -857,92 +857,84 @@ extern "C" Phys *f_0fbbe8(MapOwner *o)
 }
 
 /* @draft 0x0fbe28 us f_0fbe28
-   WHAT IT DOES: Builds the car's box from the road point's two shorts (the lower bound from the
-   first, the upper from the second), widens it in two loops over the owner's object tables
-   (each object's float at +444 against the owner's float at +6236), then, when the car's
-   height flags put it outside the box, sets the car's height from the owner's virtual query
-   and calls the owner's virtual step with 1 or 0. Not yet byte-exact. */
+   WHAT IT DOES: Sets the car's height box (+72 lower, +76 upper, from the road point's two
+   shorts at physics +428), then narrows it by the cars of the two lists (+1144 and +1200, as
+   in 0x0fbbe8): a car passing virtual step 24 against its band raises the lower bound to its
+   +444 plus 3 when it is below this car, or lowers the upper bound to its +444 less 3 when
+   above. When the road record's height (first float times 1.024) or the car's +444 lies
+   outside the box: if the record does, the block's +16 is set from virtual step 28 and step 30
+   is called with 1; otherwise step 30 is called with 0.
+   Remaining difference (34 of 196 words): (1) bbro's chain after the `flags & 1` test: both
+   arms hold a guarded call (PRED_CALL not taken on each), so the branch is 50% here and bbro
+   keeps the set-bit arm as the fall-through; retail's clear-bit arm follows (its branch was
+   predicted above 50%), with the set-bit arm after the return jumping into the shared
+   `lw; jalr` tail. `!(flags & 1)` instead adds an xori and is not it. (2) The box test value
+   is in f12 in retail, f1 here (no copy to f12 is visible to explain a preference). Settled
+   from the bytes: the call result is taken before the band is computed; list entries and the
+   car's +444 are re-read after each call through the physics pointer; step 28 re-reads +428. */
 extern "C" void f_0fbe28(MapOwner *o)
 {
     char *base = g_mapManager;
     char *areas = base + 12240;
-    char *s2 = (char *)o + 5792;
-    CarBlock *car = &o->phys.car;
-    short m16s, m14s;
-    char *p;
-    int i;
+    Phys *ph = &o->phys;
+    CarBlock *c = &o->phys.car;
+    short lo, hi;
+    float h, ret;
+    int n, flags;
 
-    CourseAreas8f_0e3a74(areas, *(int *)(s2 + 428), &m16s, &m14s);
-    car->m72 = -((float)m16s * 0.001f - 2.0f);
-    car->m76 = (float)m14s * 0.001f - 2.0f;
-
-    p = s2;
-    for (i = 0; i < 2; i++, p += 4) {
-        void *obj = *(void **)(p + 1144);
-        float t, a, dd;
-        if (!obj)
+    CourseAreas8f_0e3a74(areas, ph->m428, &lo, &hi);
+    c->m72 = -((float)lo * 0.001f - 2.0f);
+    c->m76 = (float)hi * 0.001f - 2.0f;
+    for (n = 0; n < 2; n++) {
+        if (ph->m1144[n] == 0)
             break;
-        t = ((float (**)(void *, void *, void *, int))o->vt)[24](o, s2, obj, 0);
-        if ((float)*(int *)(p + 1172) * 0.01f < t) {
-            a = *(float *)((char *)obj + 444);
-            dd = a - o->phys.m444;
-            if (dd < 0.0f) {
-                float y = a + 3.0f;
-                if (car->m72 < y)
-                    car->m72 = y;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1144[n], 0);
+        if ((float)ph->m1172[n] * 0.01f < ret) {
+            if (ph->m1144[n]->m444 - ph->m444 < 0.0f) {
+                h = ph->m1144[n]->m444 + 3.0f;
+                if (c->m72 < h)
+                    c->m72 = h;
             } else {
-                float y = a - 3.0f;
-                if (y < car->m76)
-                    car->m76 = y;
+                h = ph->m1144[n]->m444 - 3.0f;
+                if (h < c->m76)
+                    c->m76 = h;
             }
         }
     }
-
-    p = s2;
-    for (i = 0; i < 2; i++, p += 4) {
-        void *obj = *(void **)(p + 1200);
-        float t, a, dd;
-        if (!obj)
+    for (n = 0; n < 2; n++) {
+        if (ph->m1200[n] == 0)
             break;
-        t = ((float (**)(void *, void *, void *, int))o->vt)[24](o, s2, obj, 1);
-        if ((float)*(int *)(p + 1228) * -0.01f < t) {
-            a = *(float *)((char *)obj + 444);
-            dd = a - o->phys.m444;
-            if (dd < 0.0f) {
-                float y = a + 3.0f;
-                if (car->m72 < y)
-                    car->m72 = y;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1200[n], 1);
+        if ((float)ph->m1228[n] * -0.01f < ret) {
+            if (ph->m1200[n]->m444 - ph->m444 < 0.0f) {
+                h = ph->m1200[n]->m444 + 3.0f;
+                if (c->m72 < h)
+                    c->m72 = h;
             } else {
-                float y = a - 3.0f;
-                if (y < car->m76)
-                    car->m76 = y;
+                h = ph->m1200[n]->m444 - 3.0f;
+                if (h < c->m76)
+                    c->m76 = h;
             }
         }
     }
-
-    {
-        int k = *(int *)(s2 + 428);
-        float *rec = (float *)(o->recs + k * 8);
-        float F = rec[0] * 1.024f;
-        float G;
-        int flags = 0;
-        if (F < car->m72)
-            flags = 1;
-        else if (car->m76 < F)
-            flags = 1;
-        G = o->phys.m444;
-        if (G < car->m72)
-            flags |= 2;
-        else if (car->m76 < G)
-            flags |= 2;
-        if (flags == 0)
-            return;
-        if (flags & 1) {
-            car->m16 = ((float (**)(void *, int))o->vt)[28](o, k);
-            ((void (**)(void *, int))o->vt)[30](o, 1);
-        } else {
-            ((void (**)(void *, int))o->vt)[30](o, 0);
-        }
+    flags = 0;
+    h = ((Record8 *)o->recs)[ph->m428].f0 * 1.024f;
+    if (h < c->m72)
+        flags = 1;
+    else if (c->m76 < h)
+        flags = 1;
+    h = ph->m444;
+    if (h < c->m72)
+        flags |= 2;
+    else if (c->m76 < h)
+        flags |= 2;
+    if (flags == 0)
+        return;
+    if (flags & 1) {
+        c->m16 = ((float (**)(void *, int))o->vt)[28](o, ph->m428);
+        ((void (**)(void *, int))o->vt)[30](o, 1);
+    } else {
+        ((void (**)(void *, int))o->vt)[30](o, 0);
     }
 }
 
