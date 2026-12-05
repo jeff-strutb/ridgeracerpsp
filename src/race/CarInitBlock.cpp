@@ -103,7 +103,9 @@ struct Wheel {
     W w0[12];
     Rot3 rot;              /* 48 */
     Rot3 rotB;             /* 64 */
-    W w20[20];
+    W w20[14];
+    float radius;          /* 136: the per-frame distance over it is the spin increment */
+    W w35[5];
     Rot3 rotC;             /* 160 */
     W w44[48];
     Wheel();
@@ -260,82 +262,107 @@ extern "C" void f_0bd234(Unit *s, float x, float y) {
     s->w[9].f = b;
 }
 
-/* @draft 0x0bc954 us f_0bc954
-   WHAT IT DOES: applies one frame of steering input to the car block. The two inputs are scaled
-   by 1/60; depending on the block's mode (word 368 of the tail) they are routed to the front
-   pair (units 0 and 1) and the rear pair (units 2 and 3) as angle increments, dead-zoned at
-   0.005 and normalised. Three further inputs are clamped to a steering angle, which is
-   stepped through the angle helper AngleDifference and stored, normalised, in the tail and in the
-   word 13 of units 0 and 1.
-   Remaining difference: 179/190 words differ, first at +0x8; size 732 vs 760 (first transcription, not yet iterated). */
-extern "C" void f_0bc954(CarBlock *b, float a, float bb, float c, float d, float e, float g, float h) {
-    a = a * 0.016666668f;
-    bb = bb * 0.016666668f;
-    float zero = 0.0f;
-    float f20, f21;
-    int mode = b->tail[0].i;
-    if (mode == 1) {
-        if (zero < c) {
-            f20 = a;
-            if (h < zero) f20 = -bb;
-            else f20 = bb;
-        } else {
-            f20 = a;
-        }
-        f21 = a;
-    } else if (mode == 3) {
-        if (zero < c) {
-            f21 = bb;
-            if (h < zero) f21 = -bb;
-            f20 = f21;
-        } else {
-            f21 = a;
-            f20 = f21;
-        }
-    } else {
-        f20 = a;
-        if (zero < c) {
-            f21 = bb;
-            if (h < zero) f21 = -bb;
-        } else {
-            f21 = a;
-        }
-    }
-    f20 = f20 / b->u[0].w[34].f;
-    f21 = f21 / b->u[2].w[34].f;
-    {
-        float m = f20 < zero ? -f20 : f20;
-        if (m < 0.005f) f20 = zero;
-        m = f21 < zero ? -f21 : f21;
-        if (m < 0.005f) f21 = zero;
-    }
-    b->u[0].w[12].f = b->u[0].w[12].f + f20;
-    WrapAngleSplitTurn(&b->u[0].w[12].f);
-    b->u[1].w[12].f = b->u[1].w[12].f + f20;
-    WrapAngleSplitTurn(&b->u[1].w[12].f);
-    b->u[2].w[12].f = b->u[2].w[12].f + f21;
-    WrapAngleSplitTurn(&b->u[2].w[12].f);
-    b->u[3].w[12].f = b->u[3].w[12].f + f21;
-    WrapAngleSplitTurn(&b->u[3].w[12].f);
-    float ang = d < zero ? -d : d;
-    if (e < 0.15f) ang = zero;
-    float lim = (g < zero ? -g : g) * 15.0f;
-    if (ang < lim) ang = lim;
-    if (0.6108653f < ang) ang = 0.6108653f;
+/* A float's size (the branch form retail uses, not fabsf). */
+static inline float Abs(float x)
+{
+    return x < 0.0f ? -x : x;
+}
+
+/* @draft 0x0bc954 us CarBlockApplySteering
+   WHAT IT DOES: one frame of wheel spin and steering. The forward velocity and the speed,
+   per frame (over 60), give each axle's rolling distance: the driven axle (front in mode 1,
+   both in mode 3, rear otherwise) rolls the speed, signed by the direction of travel, when
+   the gate is positive; the other rolls the forward velocity. Each distance over the axle's
+   wheel radius, dead-zoned at 0.005, is added to the two wheels' spin angles. The steering
+   target is the slip angle (zero below a speed of 0.15), at least 15 times the lateral
+   value, at most 35 degrees, signed by the lateral value; the steering angle moves toward
+   it (twice the difference per second, five times when the target is under 2 degrees) and
+   is copied, wrapped, into the front wheels.
+   STATUS 2026-12-05: 25/191 words, 764 vs 760 bytes. Three named differences, not settled:
+   1. Switch arms: retail's out-of-line blocks are, in order, a shared "rear = forward"
+      tail (Lbe0), case 1 (falls into Lbe0 with front in f20), case 3 (sets f21 before the
+      dir test, uses bc1f, not bc1fl) and a shared "front = rear" tail (Lc44). Ours puts
+      case 1's tail in the delay slot (bc1fl) and is one word larger. Moving
+      "rear = forward" after the if in case 1 made it 187/191 (register swap f20/f21 for
+      the whole function), so the arm order in source decides which pseudo is born first;
+      retail's shape for case 1 and 3 is still unknown.
+   2. least = |lateral| * 15 lands in f3 in retail, f0 here (local-alloc, not examined).
+   3. The second Angle temporary is reloaded into v1 in retail, v0 here, as if the
+      WrapAngleSplitTurn before it were a call_value; the constructors need it void. */
+extern "C" void CarBlockApplySteering(CarWheels *w, float forward, float speed, float gate,
+                                      float slip, float speed2, float lateral, float dir)
+{
     int small = 0;
-    if (ang < 0.0349066f) small = 1;
-    if (g < zero) ang = -ang;
-    float st = AngleDifference(ang, b->tail[2].f);
-    float step;
-    if (small != 0) step = st * 5.0f;
-    else step = st + st;
-    b->tail[2].f = b->tail[2].f + step * 0.016666668f;
-    float t0 = b->tail[2].f;
-    WrapAngleSplitTurn(&t0);
-    b->u[0].w[13].f = t0;
-    float t1 = b->tail[2].f;
-    WrapAngleSplitTurn(&t1);
-    b->u[1].w[13].f = t1;
+    forward = forward * 0.016666668f;
+    speed = speed * 0.016666668f;
+    float front, rear;
+    switch (w->mode) {
+    case 1:
+        rear = forward;
+        if (0.0f < gate) {
+            if (dir < 0.0f)
+                front = -speed;
+            else
+                front = speed;
+        } else
+            front = forward;
+        break;
+    case 2:
+    default:
+        front = forward;
+        if (0.0f < gate) {
+            if (dir < 0.0f)
+                rear = -speed;
+            else
+                rear = speed;
+        } else
+            rear = forward;
+        break;
+    case 3:
+        if (0.0f < gate) {
+            if (dir < 0.0f)
+                rear = -speed;
+            else
+                rear = speed;
+        } else
+            rear = forward;
+        front = rear;
+        break;
+    }
+    float zero = 0.0f;
+    front = front / w->wheel[0].radius;
+    rear = rear / w->wheel[2].radius;
+    if (Abs(front) < 0.005f)
+        front = zero;
+    if (Abs(rear) < 0.005f)
+        rear = zero;
+    w->wheel[0].rot.a[0].v.f += front;
+    WrapAngleSplitTurn(&w->wheel[0].rot.a[0].v.f);
+    w->wheel[1].rot.a[0].v.f += front;
+    WrapAngleSplitTurn(&w->wheel[1].rot.a[0].v.f);
+    w->wheel[2].rot.a[0].v.f += rear;
+    WrapAngleSplitTurn(&w->wheel[2].rot.a[0].v.f);
+    w->wheel[3].rot.a[0].v.f += rear;
+    WrapAngleSplitTurn(&w->wheel[3].rot.a[0].v.f);
+    float target = Abs(slip);
+    if (speed2 < 0.15f)
+        target = zero;
+    float least = Abs(lateral) * 15.0f;
+    if (target < least)
+        target = least;
+    if (0.6108653f < target)
+        target = 0.6108653f;
+    if (target < 0.034906585f)
+        small = 1;
+    if (lateral < zero)
+        target = -target;
+    float diff = AngleDifference(target, w->steer.f);
+    if (small == 0)
+        w->steer.f += (diff + diff) * 0.016666668f;
+    else
+        w->steer.f += diff * 5.0f * 0.016666668f;
+    w->wheel[0].rot.a[1] = Angle(w->steer.f);
+    w->wheel[1].rot.a[1] = Angle(w->steer.f);
 }
 
 /* @draft 0x0bcc4c us f_0bcc4c
