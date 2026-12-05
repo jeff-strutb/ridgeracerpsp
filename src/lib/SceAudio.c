@@ -9,7 +9,7 @@ extern char D_28a954[];
 extern char D_28a9c4[];
 extern char *D_28bca0;
 extern char *D_28bca4;
-extern int D_28bc94[2];
+extern int D_28bc94[3];
 extern int D_28bcc0;
 extern char D_28bd00[];
 extern int D_28bca8[4];
@@ -17,6 +17,17 @@ int sceAudioChangeChannelConfig(int ch, int cfg);
 int sceAudioGetChannelRestLen(int ch);
 int sceAudioChReserve(int ch, int samples, int format);
 int sceAudioChRelease(int ch);
+int sceAudioOutputBlocking(int ch, int vol, void *buf);
+int sceKernelCreateThread(const char *name, int (*entry)(int, void *), int prio, int stack, int attr, void *opt);
+int sceKernelDeleteThread(int thid);
+int sceKernelStartThread(int thid, int len, void *arg);
+int sceKernelExitThread(int status);
+int sceKernelWaitThreadEnd(int thid, void *timeout);
+int sceKernelDelayThread(unsigned int us);
+extern int D_28a950;
+extern char D_28a9d4[];
+int f_11a0c4(void *rec);
+int f_119fe8(int argc, void *argp);
 int sceAudioChangeChannelVolume(int ch, unsigned int l, unsigned int r);
 int sceAudioOutputPanned(int ch, unsigned int l, unsigned int r, void *buf);
 int sceAudioOutputPannedBlocking(int ch, unsigned int l, unsigned int r, void *buf);
@@ -524,6 +535,7 @@ int f_119a54(unsigned int i, unsigned int a, unsigned int b)
 }
 
 /* @draft 0x119130 us f_119130
+   NOTE: 356 against 360 bytes: retail keeps the error code in v1 and the flag in a0, ours the reverse (global allocation ranks the two pseudos the other way round); the two loops follow.
    WHAT IT DOES: Sets up the audio library once: clears the two record tables and reserves four hardware channels.
    HOW: error code 0x80440001 if already set up or if a reservation fails (the ones already made are released first).
    WAITS: no
@@ -672,5 +684,176 @@ int f_1194e0(unsigned int i, int *out)
         *out = D_28b7d4[i].m4 - D_28b7d4[i].m32;
     else
         *out = 0;
+    return 0;
+}
+
+/* @draft 0x1199d0 us f_1199d0
+   NOTE: 2 words: the order of the three stores at the end (bca4, a94c, bca0 in retail); source orders tried give other rotations; the sched1 weights that decide it are not worked out.
+   WHAT IT DOES: Shuts the audio library down: releases the four reserved channels and forgets the tables.
+   HOW: error code 0x80440002 unless it was set up (D_28a94c is 1).
+   WAITS: no
+   entry: none; exit: 0 or the error code */
+int f_1199d0(void)
+{
+    if (D_28a94c != 1)
+        return 0x80440002;
+    sceAudioChRelease(D_28bc94[1]);
+    sceAudioChRelease(D_28bca8[0]);
+    sceAudioChRelease(D_28bca8[1]);
+    sceAudioChRelease(D_28bca8[2]);
+    D_28bca0 = 0;
+    D_28a94c = 0;
+    D_28bca4 = 0;
+    return 0;
+}
+
+/* @implements 0x119580 us f_119580
+   WHAT IT DOES: Starts record i (0 to 7) with the two levels (0 to 127, scaled to 0 to 4096).
+   HOW: error codes 0x80440005 bad index, 0x8044000a bad level, 0x80440006 nothing to play (no buffer and not streaming).
+   A record already started has the new levels and a restart request (bits 16 and 20 of m24) put on the second table.
+   WAITS: no
+   entry: see the signature; exit: 0 or the error code */
+int f_119580(unsigned int i, unsigned int a, unsigned int b)
+{
+    if (i >= 8)
+        return 0x80440005;
+    if (a >= 128)
+        return 0x8044000a;
+    if (b >= 128)
+        return 0x8044000a;
+    if (!D_28b7d4[i].m0 && !(D_28b7d4[i].m24 & 0x400))
+        return 0x80440006;
+    if (D_28b7d4[i].m28) {
+        D_28ba34[i].m28 = 1;
+        D_28ba34[i].m32 = 0;
+        D_28ba34[i].m48 = 0;
+        D_28ba34[i].m52 = 0;
+        D_28b7d4[i].m24 |= 0x110000;
+        D_28ba34[i].m8 = ((int)a << 12) / 127;
+        D_28ba34[i].m12 = ((int)b << 12) / 127;
+        D_28ba34[i].m40 = 0;
+        D_28ba34[i].m44 = 0;
+    } else {
+        D_28b7d4[i].m28 = 1;
+        D_28b7d4[i].m32 = 0;
+        D_28b7d4[i].m48 = 0;
+        D_28b7d4[i].m52 = 0;
+        D_28b7d4[i].m40 = 0;
+        D_28b7d4[i].m8 = ((int)a << 12) / 127;
+        D_28b7d4[i].m12 = ((int)b << 12) / 127;
+        D_28b7d4[i].m44 = 0;
+    }
+    return 0;
+}
+
+/* @draft 0x1197e4 us f_1197e4
+   NOTE: 228 against 236 bytes: retail lays the success arm (DelayThread, state 3) out of line and the error return in line, ours the reverse; s1 and s2 swapped. Cause not named.
+   WHAT IT DOES: Starts the audio mixing thread "SceWaveMain" at priority prio (8 to 119).
+   HOW: error codes 0x80440003 unless the library is set up (D_28a94c is 1) or the thread cannot be made or started,
+   0x80440012 for a priority out of range; on success D_28a94c becomes 3.
+   WAITS: 10 ms after the start
+   entry: prio; exit: 0 or the error code */
+int f_1197e4(int prio)
+{
+    int r;
+    if (D_28a94c != 1)
+        return 0x80440003;
+    if ((unsigned int)(prio - 8) >= 112)
+        return 0x80440012;
+    D_28a950 = 0;
+    D_28bc94[0] = sceKernelCreateThread("SceWaveMain", f_119fe8, prio, 4096, 0, 0);
+    if (D_28bc94[0] < 0)
+        return 0x80440003;
+    D_28bc94[2] = prio;
+    if (sceKernelStartThread(D_28bc94[0], 12, D_28bc94) == 0) {
+        sceKernelDelayThread(10000);
+        D_28a94c = 3;
+        return 0;
+    }
+    return 0x80440003;
+}
+
+/* @draft 0x1198d0 us f_1198d0
+   NOTE: 5 words: retail puts the base of D_28a950 in s1 and the constant 1 in s2, ours the reverse (pseudo ranking).
+   WHAT IT DOES: Stops the audio mixing thread: resets all eight records, tells the thread to end, waits for it and deletes it.
+   HOW: error code 0x80440004 unless it is running (D_28a94c is 3); afterwards D_28a94c is 1.
+   WAITS: yes, until the thread has ended
+   entry: none; exit: 0 or the error code */
+int f_1198d0(void)
+{
+    int i;
+    if (D_28a94c != 3)
+        return 0x80440004;
+    for (i = 0; i < 8; i++)
+        f_119c10(i);
+    D_28a950 = 1;
+    sceKernelWaitThreadEnd(D_28bc94[0], 0);
+    sceKernelDeleteThread(D_28bc94[0]);
+    D_28a950 = 0;
+    D_28a94c = 1;
+    return 0;
+}
+
+/* @implements 0x119fe8 us f_119fe8
+   WHAT IT DOES: Body of the audio mixing thread: mixes 16 voices into one of two buffers and plays it, until told to stop.
+   HOW: argp[1] is the output channel; the buffer index alternates between 0 and 1; at the end the channel is silenced.
+   WAITS: yes, in the blocking output call
+   entry: argc, argp (the D_28bc94 block); exit: 0 */
+int f_119fe8(int argc, void *argp)
+{
+    int *a = (int *)argp;
+    int idx = 0;
+    while (!D_28a950) {
+        int off = idx * 1792;
+        char *buf = D_28a9d4 + off;
+        int k;
+        for (k = 15; k >= 0; k--) {
+            f_11a0c4(buf);
+            buf += 112;
+        }
+        sceAudioOutputBlocking(a[1], 0x8000, D_28a9d4 + off);
+        idx = (idx + 1) % 2;
+    }
+    sceAudioOutputBlocking(a[1], 0, 0);
+    sceKernelExitThread(0);
+    return 0;
+}
+
+/* @draft 0x1196ec us f_1196ec
+   NOTE: 7 words: the store order in the in-use arm (retail: 8, 28, 12, 44, 24, 32, 48, 52, 40); sched1 weights not worked out.
+   WHAT IT DOES: Starts record i (0 to 7) with the two raw levels a and b (each at most 0x1000).
+   HOW: as f_119580 without the scaling; error codes 0x80440005 bad index, 0x8044000a bad level, 0x80440006 nothing to play.
+   WAITS: no
+   entry: see the signature; exit: 0 or the error code */
+int f_1196ec(unsigned int i, unsigned int a, unsigned int b)
+{
+    if (i >= 8)
+        return 0x80440005;
+    if (a > 0x1000)
+        return 0x8044000a;
+    if (b > 0x1000)
+        return 0x8044000a;
+    if (!D_28b7d4[i].m0 && !(D_28b7d4[i].m24 & 0x400))
+        return 0x80440006;
+    if (D_28b7d4[i].m28) {
+        D_28ba34[i].m28 = 1;
+        D_28ba34[i].m12 = b;
+        D_28ba34[i].m44 = 0;
+        D_28b7d4[i].m24 |= 0x110000;
+        D_28ba34[i].m32 = 0;
+        D_28ba34[i].m48 = 0;
+        D_28ba34[i].m52 = 0;
+        D_28ba34[i].m40 = 0;
+        D_28ba34[i].m8 = a;
+    } else {
+        D_28b7d4[i].m28 = 1;
+        D_28b7d4[i].m8 = a;
+        D_28b7d4[i].m12 = b;
+        D_28b7d4[i].m44 = 0;
+        D_28b7d4[i].m32 = 0;
+        D_28b7d4[i].m48 = 0;
+        D_28b7d4[i].m52 = 0;
+        D_28b7d4[i].m40 = 0;
+    }
     return 0;
 }
