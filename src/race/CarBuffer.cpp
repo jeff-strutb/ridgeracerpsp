@@ -7,7 +7,7 @@
 
 struct CSequence;
 struct Matrix;
-void * SendNamedEvent(CSequence *, const char *);
+void * FindNamedData(CSequence *, const char *);
 void StoreTransform(Matrix *);
 
 class CPackage;
@@ -716,14 +716,14 @@ void CCarBufferPSP::f_0ed58c()
     case 0x2002:
         memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Mdl%d", g_cellValue[0]);
-        mdl = SendNamedEvent((CSequence *)g_sequence, D_240768);
+        mdl = FindNamedData((CSequence *)g_sequence, D_240768);
         sprintf(D_240768, "Clut%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
-        clut = SendNamedEvent((CSequence *)g_sequence, D_240768);
+        clut = FindNamedData((CSequence *)g_sequence, D_240768);
         memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", name.rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Hit%d", g_cellValue[0]);
-        hit = SendNamedEvent((CSequence *)g_sequence, D_240768);
+        hit = FindNamedData((CSequence *)g_sequence, D_240768);
         sprintf(D_240768, "Dyn%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
-        dyn = SendNamedEvent((CSequence *)g_sequence, D_240768);
+        dyn = FindNamedData((CSequence *)g_sequence, D_240768);
         break;
     case 0x4001:
         sprintf(D_240768, "%s_S", rec);

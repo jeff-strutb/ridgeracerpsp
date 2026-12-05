@@ -20,7 +20,7 @@ struct Matrix {
 } __attribute__((aligned(16)));
 
 extern "C" {
-int ErrorPrint(const char *fmt, ...);
+int puts(const char *fmt, ...);
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
@@ -937,7 +937,7 @@ void CEvent06::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
+        puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @implements 0x0d0c80 us _ZN8CEvent214Eval
@@ -1045,7 +1045,7 @@ void CEvent21::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
+        puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @draft 0x0d1108 us _ZN8CEvent164Eval
@@ -1112,7 +1112,7 @@ void CEvent16::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
+        puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @implements 0x0d13a0 us _ZN8CEvent124Eval
@@ -1440,7 +1440,7 @@ void CEvent18::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
+        puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @implements 0x0d20ec us _ZN8CEvent324Eval
@@ -1595,7 +1595,7 @@ void CEvent17::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
+        puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @draft 0x0d2790 us _ZN8CEvent194Eval

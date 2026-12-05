@@ -15,7 +15,7 @@ public:
 
 extern "C" {
 void *memcpy(void *, const void *, unsigned int) throw();
-int ErrorPrint(const char *fmt, ...);
+int puts(const char *fmt, ...);
 float sqrtf(float);
 float AngleDiffWrap(const float *a, const float *b);
 }
@@ -454,7 +454,7 @@ struct BufState : CarState {
 void f_0c38f8(int n, CCar *cars, int flag)
 {
     if (n >= 9) {
-        ErrorPrint("ERROR : iBufNum>MAX_NET_CAR_NUM");
+        puts("ERROR : iBufNum>MAX_NET_CAR_NUM");
         return;
     }
     static BufState a_[7];

@@ -29,7 +29,7 @@ struct ScreenMgr;
 struct ScreenMgr;
 struct ScreenMgr;
 struct ScreenMgr;
-int SendNamedEvent(CSequence *, const char *);
+int FindNamedData(CSequence *, const char *);
 int Succeeded(MemoryStick *);
 void StartSave(MemoryStick *, int);
 int StepSave(MemoryStick *);
@@ -1334,10 +1334,10 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             D_1ee118 = 0;
             ModelMsg mm;
             mm.Reset();
-            mm.mdl = SendNamedEvent((CSequence *)g_sequence, "Mdl");
-            mm.tex = SendNamedEvent((CSequence *)g_sequence, "Tex");
-            mm.clut = SendNamedEvent((CSequence *)g_sequence, "Clut");
-            mm.ref = SendNamedEvent((CSequence *)g_sequence, "Ref");
+            mm.mdl = FindNamedData((CSequence *)g_sequence, "Mdl");
+            mm.tex = FindNamedData((CSequence *)g_sequence, "Tex");
+            mm.clut = FindNamedData((CSequence *)g_sequence, "Clut");
+            mm.ref = FindNamedData((CSequence *)g_sequence, "Ref");
             g_screenManager.screen->v2(&mm, 0);
         }
     }

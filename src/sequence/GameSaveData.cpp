@@ -11,7 +11,7 @@
 struct CSequence;
 int GetLanguage();
 int FindFileIndex(const char *, const char *);
-void * SendNamedEvent(CSequence *, const char *);
+void * FindNamedData(CSequence *, const char *);
 
 extern "C" {
 int sceRtcGetCurrentTick(unsigned long long *tick);
@@ -1009,13 +1009,13 @@ void MemoryStick::f_01afa8()
     unsigned char *buf = stream->buf;
     D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
     D_1e38f4.f_0061b0(D_23bab4.f_019494(), D_23bab4.Text1(), replayText);
-    p = SendNamedEvent((CSequence *)ld, "RIcon0");
+    p = FindNamedData((CSequence *)ld, "RIcon0");
     int icon0 = FindFileIndex("RIcon0", f_01c26c("ResultMenu"));
     D_1e38f4.f_006260(p, D_1c0614[icon0].size);
-    p = SendNamedEvent((CSequence *)ld, "RIcon1");
+    p = FindNamedData((CSequence *)ld, "RIcon1");
     int icon1 = FindFileIndex("RIcon1", f_01c26c("ResultMenu"));
     D_1e38f4.f_006274(p, D_1c0614[icon1].size);
-    q = SendNamedEvent((CSequence *)ld, "Pic");
+    q = FindNamedData((CSequence *)ld, "Pic");
     int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
     D_1e38f4.f_006288(q, D_1c0614[pic].size);
     D_1e38f4.f_00629c();
@@ -1139,13 +1139,13 @@ void MemoryStick::f_01b4e8(int slot)
     const char *title = D_23bab4.f_019494();
     D_1e38f4.f_0061b0(title, D_1d16a8[GetLanguage()], replayText);
     void *p, *q;
-    p = SendNamedEvent((CSequence *)ld, "GIcon0");
+    p = FindNamedData((CSequence *)ld, "GIcon0");
     int icon0 = FindFileIndex("GIcon0", f_01c26c("ResultMenu"));
     D_1e38f4.f_006260(p, D_1c0614[icon0].size);
-    p = SendNamedEvent((CSequence *)ld, "GIcon1");
+    p = FindNamedData((CSequence *)ld, "GIcon1");
     int icon1 = FindFileIndex("GIcon1", f_01c26c("ResultMenu"));
     D_1e38f4.f_006274(p, D_1c0614[icon1].size);
-    q = SendNamedEvent((CSequence *)ld, "Pic");
+    q = FindNamedData((CSequence *)ld, "Pic");
     int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
     D_1e38f4.f_006288(q, D_1c0614[pic].size);
     D_1e38f4.f_0063fc(slot + 200);

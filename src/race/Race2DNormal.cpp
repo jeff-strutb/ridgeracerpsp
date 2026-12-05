@@ -6,7 +6,7 @@
 #include <string.h>
 
 struct CSequence;
-void * SendNamedEvent(CSequence *, const char *);
+void * FindNamedData(CSequence *, const char *);
 
 class CPackage;
 class CSequence {
@@ -345,7 +345,7 @@ int CRace2DNormal::f_089cd4(int arg)
         if (kind == -1)
             return 0;
         if (i == 27)
-            obj = SendNamedEvent((CSequence *)g_sequence, name);
+            obj = FindNamedData((CSequence *)g_sequence, name);
         else if (i < 28)
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile(name);
         else if ((type == 20 && (id == 0x400001f && f_0937f0()))

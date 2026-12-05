@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 extern "C" {
-int ErrorPrint(const char *fmt, ...);
+int puts(const char *fmt, ...);
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
@@ -122,7 +122,7 @@ void CStartingGridManager::BeginEntry(int n)
 {
     count = n;
     if (count >= 9) {
-        ErrorPrint("CStartingGridManager:Err in Begin()");
+        puts("CStartingGridManager:Err in Begin()");
         count = 8;
     }
     for (int i = 0; i < 8; i++) {
@@ -162,7 +162,7 @@ int CStartingGridManager::TakeEntry(int id)
     if (taken[id] == 0) {
         taken[id] = 1;
     } else {
-        ErrorPrint("CANNOT GET STARTING GRID ID");
+        puts("CANNOT GET STARTING GRID ID");
         id = -1;
     }
     return id;
@@ -264,7 +264,7 @@ void CStartingGridManager::MarkOwn(unsigned int id)
     if (id < 8)
         mine[id] = 1;
     else
-        ErrorPrint("CStartingGridManager::CheckMyID Error");
+        puts("CStartingGridManager::CheckMyID Error");
 }
 
 /* @implements 0x083e98 us _ZN20CStartingGridManager19MarkFirstOtherAsOwnEv

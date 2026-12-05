@@ -8,7 +8,7 @@
 extern "C" {
 void SetDitherSecondPair(void *p);
 int Printf(char *buf, int n, const char *fmt, ...);
-int ErrorPrint(const char *fmt, ...);
+int puts(const char *fmt, ...);
 }
 
 /* The size of a cell of each column type (the game database's table). */
@@ -472,7 +472,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         bfog.l1 = 255.0f;
         light[4] = 0.5f;
         light[5] = 0.5f;
-        ErrorPrint("Warnning!! BackMirror Fog Prameter undefined");
+        puts("Warnning!! BackMirror Fog Prameter undefined");
     } else {
         bfog.d0 = RDF(SF(fs), "BFogNear") * 1000.0f;
         bfog.d1 = RDF(fs, "BFogFar") * 1000.0f;

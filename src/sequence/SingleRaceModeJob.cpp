@@ -27,7 +27,7 @@ struct ScreenMgr;
 struct ScreenMgr;
 struct ScreenMgr;
 int GetLanguage();
-int SendNamedEvent(CSequence *, const char *);
+int FindNamedData(CSequence *, const char *);
 int Succeeded(MemoryStick *);
 void StartSave(MemoryStick *, int);
 int StepSave(MemoryStick *);
@@ -1065,10 +1065,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             D_1edf54 = 0;
             CarModels m;
             m.Reset();
-            m.mdl = SendNamedEvent((CSequence *)g_sequence, "Mdl");
-            m.tex = SendNamedEvent((CSequence *)g_sequence, "Tex");
-            m.clut = SendNamedEvent((CSequence *)g_sequence, "Clut");
-            m.ref = SendNamedEvent((CSequence *)g_sequence, "Ref");
+            m.mdl = FindNamedData((CSequence *)g_sequence, "Mdl");
+            m.tex = FindNamedData((CSequence *)g_sequence, "Tex");
+            m.clut = FindNamedData((CSequence *)g_sequence, "Clut");
+            m.ref = FindNamedData((CSequence *)g_sequence, "Ref");
             g_screenManager.layer->v2(&m, 0);
         }
     }
@@ -1100,9 +1100,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             D_1edf60 = 0;
             CourseModels m;
             m.Reset();
-            m.mdl = SendNamedEvent((CSequence *)g_sequence, "Mdl");
-            m.tex = SendNamedEvent((CSequence *)g_sequence, "Tex");
-            m.clut = SendNamedEvent((CSequence *)g_sequence, "Clut");
+            m.mdl = FindNamedData((CSequence *)g_sequence, "Mdl");
+            m.tex = FindNamedData((CSequence *)g_sequence, "Tex");
+            m.clut = FindNamedData((CSequence *)g_sequence, "Clut");
             Elem280 *e = f_005a38(g_sequence, "Course");
             m.model = ((CPackage *)e)->FindFile("Model");
             m.texVram = ((CPackage *)e)->FindFile("TexVram");

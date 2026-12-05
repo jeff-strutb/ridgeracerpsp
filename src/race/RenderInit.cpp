@@ -132,7 +132,7 @@ extern ModelTable D_23f790;
 extern Mat12 D_1d4c9c;
 extern Mat12 D_1d4ccc;
 extern DrawFn D_1d4aec[];
-int ErrorPrint(const char *fmt, ...);
+int puts(const char *fmt, ...);
 void f_0cc8a0(void *view);
 int f_0cc8c8(void *view, void *c, float r);
 int f_0cc9b8(void *view, void *c, float r);
@@ -437,11 +437,11 @@ done:
     self->cyl = cyl;
     self->scis = scis;
     if (scis - scis0 > 0x34fff) {
-        ErrorPrint("SCISSOR_BUFFER_SIZE overflow");
+        puts("SCISSOR_BUFFER_SIZE overflow");
         __asm__ volatile("break");
     }
     if (!(cyl - cyl0 < 8192)) {
-        ErrorPrint("CYLINDER_MAP_BUFFER_SIZE overflow");
+        puts("CYLINDER_MAP_BUFFER_SIZE overflow");
         __asm__ volatile("break");
     }
     return dl;
@@ -465,7 +465,7 @@ extern "C" void f_0d7114(void *self)
 extern "C" void f_0d711c(void *self)
 {
     if (f_0fe990(self) == 0)
-        ErrorPrint("Model Init Failed");
+        puts("Model Init Failed");
 }
 
 /* @implements 0x0d7154 us f_0d7154
@@ -478,12 +478,12 @@ extern "C" void f_0d7154(void *self, int unused, int id)
     if (id == -1) {
         r = f_022d00(self, 0);
         if (r == 0)
-            ErrorPrint("Texture Init Failed");
+            puts("Texture Init Failed");
         return;
     }
     r = f_022de4(id, self, 0);
     if (r == 0)
-        ErrorPrint("Texture Init Failed");
+        puts("Texture Init Failed");
 }
 
 /* @implements 0x0d71b8 us f_0d71b8
