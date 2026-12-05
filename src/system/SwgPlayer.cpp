@@ -6700,33 +6700,30 @@ void f_062340(void *o)
     { Tmp16 g; SwgHeapFree(o); }
 }
 
-/* @draft 0x064c6c us f_064c6c
-   WHAT IT DOES: red-black tree iterator increment: moves the node pointer in *it to its in-order successor. */
+/* @implements 0x064c6c us f_064c6c
+   WHAT IT DOES: red-black tree iterator decrement: moves the node pointer in *it to its in-order predecessor (the header's right child when the node is the header).
+   HOW: the library _Rb_tree_decrement, with the iterator's node field read and written through memory (the iterator is the argument), written directly in the function (a member with loops stays out of line).
+   WAITS: no
+   entry: a0 = iterator (node pointer); exit: *a0 updated */
+struct RbBase064c6c { int color; RbBase064c6c *parent; RbBase064c6c *left; RbBase064c6c *right; };
+struct RbIter064c6c { RbBase064c6c *node; };
 void f_064c6c(char **it)
 {
-    char *n = *it;
-    char *x;
-    if (W(n, 0) == 0 && W(W(n, 4), 4) == (int)n) {
-        *it = (char *)W(n, 12);
-        return;
-    }
-    x = (char *)W(n, 8);
-    if (x) {
-        char *y = x;
-        while ((y = (char *)W(y, 12))) x = y;
-        *it = x;
-        return;
-    }
-    char *p = (char *)W(n, 4);
-    if (W(p, 8) == (int)n) {
-        *it = p;
-        for (;;) {
-            p = (char *)W(p, 4);
-            if (*it != (char *)W(p, 8)) break;
-            *it = p;
+    RbIter064c6c *self = (RbIter064c6c *)it;
+    if (self->node->color == 0 && self->node->parent->parent == self->node) {
+        self->node = self->node->right;
+    } else if (self->node->left != 0) {
+        RbBase064c6c *y = self->node->left;
+        while (y->right != 0) y = y->right;
+        self->node = y;
+    } else {
+        RbBase064c6c *y = self->node->parent;
+        while (self->node == y->left) {
+            self->node = y;
+            y = y->parent;
         }
+        self->node = y;
     }
-    *it = p;
 }
 
 /* @draft 0x060c80 us f_060c80
