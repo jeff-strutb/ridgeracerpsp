@@ -18,13 +18,13 @@ int sceRtcGetCurrentTick(unsigned long long *tick);
 }
 
 const char *f_01c26c(const char *name);
-void f_00d354(void *log, int level, const char *fmt, ...);
+extern "C" void Printf(void *log, int level, const char *fmt, ...);
 extern "C" void f_00600c(void);
 void f_01c7a4(void *sound, int channel, int volume);
 
-extern char D_245178[];
-extern char D_1dd6b0[];
-extern char D_23bb4c[];
+extern char g_logBuffer[];
+extern char g_sequence[];
+extern char g_sound[];
 extern const char *D_1d1654[];
 extern const char *D_1d1670[];
 extern const char *D_1d168c[];
@@ -38,7 +38,7 @@ struct FileEntry {
     int size;
     int m16[2];
 };
-extern FileEntry D_1c0614[];
+extern FileEntry g_fileTable[];
 
 /* A data package: one archive file from the disc, whose entries are looked up by name. */
 class CPackage {
@@ -77,7 +77,7 @@ class CController {
 public:
     void f_042e1c(int layout);
 };
-extern CController D_1d8910[];
+extern CController g_pad[];
 
 /* The game mode job, for its random number generator. */
 struct GameModeJobView {
@@ -89,14 +89,14 @@ struct GameModeJobView {
     int m0[4];
     unsigned int seed;
 };
-extern GameModeJobView D_1e8ec4;
+extern GameModeJobView g_gameModeJob;
 
 /* The two game state words the race uses. */
 struct SavedPair {
     int a;
     int b;
 };
-extern SavedPair D_1d1a94;
+extern SavedPair g_raceSettingWords;
 
 /* @implements 0x01908c us f_01908c
    WHAT IT DOES: Returns the CRC-32 of a block of bytes, building the lookup table on the
@@ -337,9 +337,9 @@ struct MemoryStick {
     int f_01bc5c();
 };
 
-Sequence::CGameSaveData D_233f70;
+Sequence::CGameSaveData g_gameSaveData;
 Sequence::CGameSaveData D_237d00;
-MemoryStick D_23ba90;
+MemoryStick g_memoryStick;
 Sequence::CReplaySaveData D_23bab4;
 
 /* @implements 0x0191c4 us f_0191c4
@@ -411,14 +411,14 @@ int CSaveStream::f_0193a8()
     cur = body;
     for (int i = 0; i < count; i++) {
         if (items[i]->Load(this)) {
-            f_00d354(D_245178, 4, "DataVersion Error!\n");
+            Printf(g_logBuffer, 4, "DataVersion Error!\n");
             return -1;
         }
     }
     crc = f_01908c(body, cur - body);
     if (f_019158((unsigned char *)&crc, sig))
         return 0;
-    f_00d354(D_245178, 4, "WholeSignature Error!\n");
+    Printf(g_logBuffer, 4, "WholeSignature Error!\n");
     return -1;
 }
 
@@ -438,8 +438,8 @@ int f_0194c4(void)
 {
     int changed = 0;
 
-    if (D_233f70.m15704) {
-        const char *a = (const char *)&D_233f70;
+    if (g_gameSaveData.m15704) {
+        const char *a = (const char *)&g_gameSaveData;
         const char *b = (const char *)&D_237d00;
         for (unsigned int i = 0; i < sizeof(Sequence::CGameSaveData); i++) {
             if (*a++ != *b++)
@@ -479,12 +479,12 @@ Sequence::CGameSaveData::CGameSaveData()
    the two race settings words. */
 void Sequence::CGameSaveData::f_01959c()
 {
-    D_1d8910[0].f_042e1c(m15724 - 1);
-    f_01c7a4(D_23bb4c, 1, m15688);
-    f_01c7a4(D_23bb4c, 0, m15692);
-    f_01c7a4(D_23bb4c, 2, m15696);
-    D_1d1a94.a = m12[0];
-    D_1d1a94.b = m12[1];
+    g_pad[0].f_042e1c(m15724 - 1);
+    f_01c7a4(g_sound, 1, m15688);
+    f_01c7a4(g_sound, 0, m15692);
+    f_01c7a4(g_sound, 2, m15696);
+    g_raceSettingWords.a = m12[0];
+    g_raceSettingWords.b = m12[1];
 }
 
 /* @implements 0x019628 us f_019628
@@ -572,7 +572,7 @@ void Sequence::CGameSaveData::f_0196cc()
     m15704 = 0;
     m15708 = 1;
     m15712 = 1;
-    int idx = D_1e8ec4.Rand() % 10;
+    int idx = g_gameModeJob.Rand() % 10;
     f_019994(D_1d16e0[idx]);
     if (GetLanguage() == 6)
         m15728 = 1;
@@ -595,7 +595,7 @@ void Sequence::CGameSaveData::f_0196cc()
     m15744 = tick >> 32;
     m15748 = tick;
     m15756 = 0;
-    m15752 = D_1e8ec4.Rand();
+    m15752 = g_gameModeJob.Rand();
 }
 
 /* @implements 0x019994 us f_019994
@@ -859,27 +859,27 @@ void MemoryStick::f_01a91c(bool automatic)
     char detail[1024];
 
     if (GetLanguage() == 6)
-        sprintf(detail, D_1d16c4[GetLanguage()], D_233f70.name, (int)(D_233f70.m15680 / 1609.34f));
+        sprintf(detail, D_1d16c4[GetLanguage()], g_gameSaveData.name, (int)(g_gameSaveData.m15680 / 1609.34f));
     else
-        sprintf(detail, D_1d16c4[GetLanguage()], D_233f70.name, D_233f70.m15680 / 1000);
+        sprintf(detail, D_1d16c4[GetLanguage()], g_gameSaveData.name, g_gameSaveData.m15680 / 1000);
     stream = new CSaveStream;
     stream->f_0191c4(0x4000);
-    stream->f_019264(&D_233f70);
+    stream->f_019264(&g_gameSaveData);
     stream->f_0192f8();
     D_1e38f4.f_00612c();
     unsigned char *buf = stream->buf;
     D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
-    D_1e38f4.f_0061b0(D_233f70.f_019494(), D_233f70.Text1(), detail);
+    D_1e38f4.f_0061b0(g_gameSaveData.f_019494(), g_gameSaveData.Text1(), detail);
     void *p, *q;
     p = D_2301d4.FindFile("Icon0");
     int icon0 = FindFileIndex("Icon0", f_01c26c("MainMenuSwg"));
-    D_1e38f4.f_006260(p, D_1c0614[icon0].size);
+    D_1e38f4.f_006260(p, g_fileTable[icon0].size);
     p = D_2301d4.FindFile("Icon1");
     int icon1 = FindFileIndex("Icon1", f_01c26c("MainMenuSwg"));
-    D_1e38f4.f_006274(p, D_1c0614[icon1].size);
+    D_1e38f4.f_006274(p, g_fileTable[icon1].size);
     q = D_2301d4.FindFile("Pic");
     int pic = FindFileIndex("Pic", f_01c26c("MainMenuSwg"));
-    D_1e38f4.f_006288(q, D_1c0614[pic].size);
+    D_1e38f4.f_006288(q, g_fileTable[pic].size);
     D_1e38f4.f_00629c();
     if (automatic)
         D_1e38f4.f_0063b4(0);
@@ -913,8 +913,8 @@ int MemoryStick::f_01abf4()
             break;
         }
         if (f_01a900()) {
-            D_233f70.m15756 = 1;
-            D_237d00 = D_233f70;
+            g_gameSaveData.m15756 = 1;
+            D_237d00 = g_gameSaveData;
             f_00600c();
         }
         delete stream;
@@ -933,7 +933,7 @@ void MemoryStick::f_01ad04(bool automatic)
     stream->f_019264(game);
     D_1e38f4.f_00612c();
     D_1e38f4.f_0061a0(stream->buf, 0x4000, 0x4000);
-    D_1e38f4.f_0061b0(D_233f70.f_019494(), D_233f70.Text1(), D_233f70.Text2());
+    D_1e38f4.f_0061b0(g_gameSaveData.f_019494(), g_gameSaveData.Text1(), g_gameSaveData.Text2());
     D_1e38f4.f_006260(0, 0);
     D_1e38f4.f_006274(0, 0);
     D_1e38f4.f_006288(0, 0);
@@ -973,10 +973,10 @@ int MemoryStick::f_01ae50()
         }
         if (f_01a900()) {
             if (!stream->f_0193a8()) {
-                D_233f70 = *game;
-                D_233f70.m15756 = 1;
-                D_237d00 = D_233f70;
-                D_233f70.f_01959c();
+                g_gameSaveData = *game;
+                g_gameSaveData.m15756 = 1;
+                D_237d00 = g_gameSaveData;
+                g_gameSaveData.f_01959c();
                 f_00600c();
             } else {
                 broken = 1;
@@ -997,7 +997,7 @@ int MemoryStick::f_01ae50()
    it s1 first (retail: table in s1, "ResultMenu" in s2). */
 void MemoryStick::f_01afa8()
 {
-    char *ld = D_1dd6b0;
+    char *ld = g_sequence;
     void *p, *q;
     D_23bab4.data = replayData;
     D_23bab4.size = replaySize;
@@ -1011,13 +1011,13 @@ void MemoryStick::f_01afa8()
     D_1e38f4.f_0061b0(D_23bab4.f_019494(), D_23bab4.Text1(), replayText);
     p = FindNamedData((CSequence *)ld, "RIcon0");
     int icon0 = FindFileIndex("RIcon0", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006260(p, D_1c0614[icon0].size);
+    D_1e38f4.f_006260(p, g_fileTable[icon0].size);
     p = FindNamedData((CSequence *)ld, "RIcon1");
     int icon1 = FindFileIndex("RIcon1", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006274(p, D_1c0614[icon1].size);
+    D_1e38f4.f_006274(p, g_fileTable[icon1].size);
     q = FindNamedData((CSequence *)ld, "Pic");
     int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006288(q, D_1c0614[pic].size);
+    D_1e38f4.f_006288(q, g_fileTable[pic].size);
     D_1e38f4.f_00629c();
     D_1e38f4.f_0064dc(100, 99);
     D_1e38f4.f_006664();
@@ -1126,7 +1126,7 @@ int MemoryStick::f_01b3b8()
    at the top compiles identically: the add is folded into one set). */
 void MemoryStick::f_01b4e8(int slot)
 {
-    char *ld = D_1dd6b0;
+    char *ld = g_sequence;
     D_23bab4.data = replayData;
     D_23bab4.size = replaySize;
     stream = new CSaveStream;
@@ -1141,13 +1141,13 @@ void MemoryStick::f_01b4e8(int slot)
     void *p, *q;
     p = FindNamedData((CSequence *)ld, "GIcon0");
     int icon0 = FindFileIndex("GIcon0", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006260(p, D_1c0614[icon0].size);
+    D_1e38f4.f_006260(p, g_fileTable[icon0].size);
     p = FindNamedData((CSequence *)ld, "GIcon1");
     int icon1 = FindFileIndex("GIcon1", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006274(p, D_1c0614[icon1].size);
+    D_1e38f4.f_006274(p, g_fileTable[icon1].size);
     q = FindNamedData((CSequence *)ld, "Pic");
     int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006288(q, D_1c0614[pic].size);
+    D_1e38f4.f_006288(q, g_fileTable[pic].size);
     D_1e38f4.f_0063fc(slot + 200);
     D_1e38f4.f_006664();
 }
@@ -1297,7 +1297,7 @@ void MemoryStick::f_01bb3c()
     stream->f_019264(game);
     D_1e38f4.f_00612c();
     D_1e38f4.f_0061a0(stream->buf, 0x4000, 0x4000);
-    D_1e38f4.f_0061b0(D_233f70.f_019494(), D_233f70.Text1(), D_233f70.Text2());
+    D_1e38f4.f_0061b0(g_gameSaveData.f_019494(), g_gameSaveData.Text1(), g_gameSaveData.Text2());
     D_1e38f4.f_006260(0, 0);
     D_1e38f4.f_006274(0, 0);
     D_1e38f4.f_006288(0, 0);
@@ -1333,8 +1333,8 @@ int MemoryStick::f_01bc5c()
         }
         if (f_01a900()) {
             if (!stream->f_0193a8()) {
-                if (D_233f70.m15744 != game->m15744 || D_233f70.m15748 != game->m15748
-                    || D_233f70.m15752 != game->m15752)
+                if (g_gameSaveData.m15744 != game->m15744 || g_gameSaveData.m15748 != game->m15748
+                    || g_gameSaveData.m15752 != game->m15752)
                     broken = 1;
                 else
                     f_00600c();

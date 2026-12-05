@@ -158,7 +158,7 @@ struct NetSession {
 extern NetSession g_netSession;
 extern char D_241e98[];
 void f_085ed0(NetSession *, int);
-void f_087f34(NetSession *);
+extern "C" void NetSessionFrame(NetSession *);
 void f_085f58(NetSession *, int);
 int f_088338(void *);
 int f_086324(NetSession *);
@@ -584,7 +584,7 @@ public:
 extern Controller::CCustomController g_pad[1];
 
 /* The network race's message display. */
-extern char D_242cb0[];
+extern char g_bgm[];
 void f_096408(char *);
 void f_096434(char *, int);
 int f_0968e0(char *);
@@ -842,7 +842,7 @@ void Sequence::CWirelessBattleModeJob::Begin()
 int Sequence::CWirelessBattleModeJob::Step()
 {
     f_085ed0(&g_netSession, 84);
-    f_087f34(&g_netSession);
+    NetSessionFrame(&g_netSession);
     int r = f_00de58();
     f_085f58(&g_netSession, 84);
     return r;
@@ -1477,7 +1477,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
     int r = GetRulesResult();
     if (r) {
         EndRaceKeepResults();
-        f_096408(D_242cb0);
+        f_096408(g_bgm);
         if (r == 2 || r == 3) {
             EndSession();
             D_1ee170 = r;
@@ -1488,7 +1488,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
         return;
     }
     if (f_014a28() == 1)
-        f_096434(D_242cb0, -1);
+        f_096434(g_bgm, -1);
     if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
         m3212 = 1;
     } else if (m3212 > 0 && (g_pad[0].Held(2) || g_pad[0].Held(0x400000))) {
@@ -1496,7 +1496,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
         if (m3212 >= 6) {
             m3212 = 0;
             if (f_014a08()) {
-                f_0968e0(D_242cb0);
+                f_0968e0(g_bgm);
                 queue.Push(8);
             }
         }
@@ -1526,23 +1526,23 @@ void Sequence::CWirelessBattleModeJob::WirelessState13RaceEntry()
     switch (f_016168()) {
     case 2:
         if (!g_netSession.m4 && f_0865e8(&g_netSession)) {
-            f_096408(D_242cb0);
+            f_096408(g_bgm);
             f_086470(&g_netSession);
         }
         break;
     case 4:
     case 5:
         EndSession();
-        f_096408(D_242cb0);
+        f_096408(g_bgm);
         queue.Push(10);
         break;
     case 1:
-        f_096918(D_242cb0);
+        f_096918(g_bgm);
         queue.Push(6);
         break;
     default:
         if (f_08550c(&g_netSession) != 7) {
-            f_096918(D_242cb0);
+            f_096918(g_bgm);
             queue.Push(6);
         }
         break;

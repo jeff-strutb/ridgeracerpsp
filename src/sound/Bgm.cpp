@@ -8,7 +8,7 @@
 #include <string.h>
 
 void SoundDebugPrint(const char *fmt, ...);
-int f_0f6b90(void);     /* the random number */
+extern "C" int SoundRandom(void);     /* the random number */
 
 extern "C" {
 int f_111b0c(void);     /* 1 while the disc is out */
@@ -451,27 +451,27 @@ int CBgm::f_096b04(int menu)
         m296 = -1;
         break;
     case 31:
-        r = f_0f6b90() % 6;
+        r = SoundRandom() % 6;
         m296 = r + 1;
         break;
     case 32:
-        r = f_0f6b90() % 6;
+        r = SoundRandom() % 6;
         m296 = r + 7;
         break;
     case 33:
-        r = f_0f6b90() % 6;
+        r = SoundRandom() % 6;
         m296 = r + 13;
         break;
     case 34:
-        r = f_0f6b90() % 6;
+        r = SoundRandom() % 6;
         m296 = r + 19;
         break;
     case 35:
-        r = f_0f6b90() % 6;
+        r = SoundRandom() % 6;
         m296 = r + 25;
         break;
     case 255:
-        r = f_0f6b90() % 30;
+        r = SoundRandom() % 30;
         m296 = r + 1;
         break;
     default:
@@ -503,7 +503,7 @@ void CBgm::f_096d38()
 }
 
 /* The music stream. */
-Stream::CBgm D_242cb0;
+Stream::CBgm g_bgm;
 
 /* @implements 0x096d5c us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the music stream at start up and destroys it at exit. */

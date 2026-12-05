@@ -11,7 +11,7 @@ union Angle;
 }
 extern "C" CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 /* The eased ramp of x over [0, 1]. */
-extern "C" float f_0f4290(float x);
+extern "C" float HalfSineRamp(float x);
 
 namespace CamCtrl {
 
@@ -386,7 +386,7 @@ extern const CamCtrl::TVShot D_1a73c0;
 extern int D_241454;
 extern float D_241450;
 extern "C" int iprintf(const char *, ...);
-extern "C" void f_125b5c(int) __attribute__((noreturn));
+extern "C" void exit(int) __attribute__((noreturn));
 
 namespace CamCtrl {
 
@@ -501,7 +501,7 @@ TVShot *CCamTV::SearchTVCameraData()
         return r;
     }
     iprintf("!!!ERROR!!! No Such Data Lap %d @CCamTV::SearchTVCameraData\n", lap);
-    f_125b5c(1);
+    exit(1);
 }
 
 /* @implements 0x080b48 us _ZN7CamCtrl6CCamTV8f_080b48Ev
@@ -591,7 +591,7 @@ void CCamTV::UpdateShake(Mat34 *out, float t, float ry, float rx, float lim)
         x = 1.0f;
     else
         x = x / l;
-    x = f_0f4290(x) * m716 * 16.0f * D_1d5d90 * D_1d3a68;
+    x = HalfSineRamp(x) * m716 * 16.0f * D_1d5d90 * D_1d3a68;
     t40.f_0f411c(t * D_1d5d98);
     float *sw = &sway1X;
     Mat34 m;
@@ -778,7 +778,7 @@ float CCamTV::f_081610()
         m712 = 0.0f;
     else if (1.0f < m712)
         m712 = 1.0f;
-    m712 = f_0f4290(m712);
+    m712 = HalfSineRamp(m712);
     float k = 1.0f - (m592 + m596);
     m708 = m720;
     m704 = 0;
@@ -788,19 +788,19 @@ float CCamTV::f_081610()
         float x = (float)m448 / 150.0f;
         if (1.0f < x)
             x = 1.0f;
-        x = f_0f4290(x) * k;
+        x = HalfSineRamp(x) * k;
         m512 = a * x + m512 * (1.0f - x);
         int c = m448;
         float n = (float)c;
         if (c < 150) {
             n /= 150.0f;
-            n = f_0f4290(n) * k;
+            n = HalfSineRamp(n) * k;
             return n * f_082588(&D_1d3a6c, m656);
         }
         if (c < 750) {
             n -= 150.0f;
             n /= 600.0f;
-            n = 1.0f - f_0f4290(n);
+            n = 1.0f - HalfSineRamp(n);
             n *= k;
             return n * f_082588(&D_1d3a6c, m656);
         }
@@ -833,7 +833,7 @@ void CCamTV::f_080660()
                     m612 = 0;
             }
         }
-        m592 = f_0f4290((float)m612 / (float)lk->on);
+        m592 = HalfSineRamp((float)m612 / (float)lk->on);
         Vec4 dir = m624;
         float len = Vec3LengthInl(&dir);
         if (len <= 0.0f) {
@@ -890,14 +890,14 @@ void CCamTV::f_0808d0()
                     if (z->frames < m604)
                         m604 = z->frames;
                 }
-                m596 = f_0f4290((float)m604 / (float)z->frames);
+                m596 = HalfSineRamp((float)m604 / (float)z->frames);
                 m512 = z->value * 0.5f * m596 + m512 * (1.0f - m596);
             }
             if (m608 < z->blend) {
                 m608 += 5;
                 if (z->blend < m608)
                     m608 = z->blend;
-                m596 = f_0f4290((float)m608 / (float)z->blend);
+                m596 = HalfSineRamp((float)m608 / (float)z->blend);
                 Vec4 v = m624 - m640;
                 m624 = (1.0f - m596) * v + m640;
             } else {
