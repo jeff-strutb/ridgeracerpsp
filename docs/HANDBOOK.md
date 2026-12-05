@@ -241,3 +241,10 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     variable names and lines, and shows which members are PSP-specific (memcpy, memset, memmove,
     memchr). `_LIB_VERSION` is a const `__fdlib_version`; `HUGE_VAL` is `__infinity[0].d`; libm
     files that call `fabs` need `-fno-builtin` (w29).
+69. **A function that returns 0 after a store behind a call**: write the failure arm as `else {
+    print; return -1; }` and let the success arm fall to a shared `return 0;`, so the zero stays
+    after the store (0x10b65c, SetMaxNodes 0x0f7f8c; same shape as StreamPreLoad::SetHeader
+    0x095d8c; w38).
+70. **global-alloc ranks pseudos by floor_log2(refs) × weighted refs ÷ live length, ties to the
+    lower pseudo number**, so the order of two final stores can decide which saved register each
+    value gets (`s->last = n; s->subLast = m;` gives retail's s3/s4 in StartSlot 0x005320, w38).
