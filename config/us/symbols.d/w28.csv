@@ -43,3 +43,4 @@ addr,name,evidence
 0x155854,_ZNSt13basic_filebufIcSt11char_traitsIcEEC1Ev,called by the fstream classes' constructors to build their member filebuf
 0x155a18,_ZNSt13basic_filebufIcSt11char_traitsIcEED1Ev,called by the fstream classes' destructors to destroy their member filebuf
 0x16aaa0,setvbuf,called by __basic_file<char>::sys_open(fd) 0x15a1ac with (file, 0, _IONBF=2, 0) when fd is 0
+0x291c08,_ZNSt24__default_alloc_templateILb1ELi0EE12_S_free_listE,array of 16 free-list heads indexed by the rounded size; read by allocate 0x1599cc, deallocate 0x159b70, _S_refill 0x159d28 and _S_chunk_alloc 0x159dbc
