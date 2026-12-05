@@ -165,10 +165,10 @@ static __inline__ void Copy(Col3 *d, const Col3 *s)
     } while (0)
 
 void f_1010ac(RaceCar *c);
-void f_1010e4(RaceCar *c, unsigned int col);
-void f_1011fc(RaceCar *c, unsigned int col);
-void f_10156c(RaceCar *c, int idx, int all);
-void f_10177c(RaceCar *c, int idx);
+void PuffBoostExhaust(RaceCar *c, unsigned int col);
+void RearWheelSmoke(RaceCar *c, unsigned int col);
+void SkidMarks(RaceCar *c, int idx, int all);
+void Flames(RaceCar *c, int idx);
 
 /* @implements 0x100ef8 us f_100ef8
    WHAT IT DOES: Resets a car's wheel effects for a race: the smoke state, no skid marks, the
@@ -189,7 +189,7 @@ void f_100ef8(RaceCar *c)
     c->flameWait = c->flameOn = 0;
 }
 
-/* @implements 0x100f78 us f_100f78
+/* @implements 0x100f78 us _Z16StepWheelEffectsP7RaceCariji
    WHAT IT DOES: One frame of a car's wheel effects. A car with the id 0x8001 only shows
    its flames. A car still on the grid revs (exhaust puffs) and leaves
    skid marks; otherwise each wheel's slide is its grip times its load, then come the smoke,
@@ -198,7 +198,7 @@ void f_100ef8(RaceCar *c)
    jump entered the loop at its top, so loop.c put the pointer/counter setup ahead of the
    branch, live alongside onGrid's v0 (pointer v1, counter a2). As the fall-through arm the
    setup comes after the branch, as in retail. */
-void f_100f78(RaceCar *c, int idx, unsigned int col, int all)
+void StepWheelEffects(RaceCar *c, int idx, unsigned int col, int all)
 {
     if (c->id == 0x8001) {
         FLAMES(c, idx);
@@ -207,13 +207,13 @@ void f_100f78(RaceCar *c, int idx, unsigned int col, int all)
     if (!c->onGrid) {
         for (int i = 0; i < 4; i++)
             c->slide[i] = c->grip[i] * c->load[i];
-        f_1011fc(c, col);
-        f_1010e4(c, col);
-        f_10156c(c, idx, all);
-        f_10177c(c, idx);
+        RearWheelSmoke(c, col);
+        PuffBoostExhaust(c, col);
+        SkidMarks(c, idx, all);
+        Flames(c, idx);
     } else {
-        f_10156c(c, idx, all);
-        f_1010e4(c, col);
+        SkidMarks(c, idx, all);
+        PuffBoostExhaust(c, col);
     }
 }
 
@@ -263,14 +263,14 @@ static const Vec4 D_1b0580 = { 0.0f, -200.0f, 2500.0f, 0.0f };
         }                                                                        \
     } while (0)
 
-/* @draft 0x1010e4 us f_1010e4
+/* @draft 0x1010e4 us _Z16PuffBoostExhaustP7RaceCarj
    WHAT IT DOES: While the car is in state 1 with boost state 1 or 2, counts the distance
    driven and every 4500 units puffs exhaust smoke 2500 units ahead of and 200 below the
    car's centre, in the given colour slightly darkened.
    Remaining difference (10 words, scheduling): retail loads the offset constant's words in
    the order 0, 12, 8, 4 (stores 0, 12, 4, 8) with the distance clear after the address; here
    0, 12, 4, 8. */
-void f_1010e4(RaceCar *c, unsigned int col)
+void PuffBoostExhaust(RaceCar *c, unsigned int col)
 {
     Vec4 p;
     Vec4 off;
@@ -287,7 +287,7 @@ void f_1010e4(RaceCar *c, unsigned int col)
     }
 }
 
-/* @draft 0x1011fc us f_1011fc
+/* @draft 0x1011fc us _Z14RearWheelSmokeP7RaceCarj
    WHAT IT DOES: The rear wheels' smoke. On a smoking surface, while the car is fast enough
    and the wheel slides, a smoke puff in the course's smoke colour tinted by the given colour
    leaves the wheel every 3000 units. On a dusty surface, while the wheel has load, a dust puff
@@ -297,7 +297,7 @@ void f_1010e4(RaceCar *c, unsigned int col)
    from a separately stepped pointer, keeps the surface entry pointer as its own stepped
    register and rematerialises the -1 and table constants, where here they are hoisted;
    the control flow and the calls agree. */
-void f_1011fc(RaceCar *c, unsigned int col)
+void RearWheelSmoke(RaceCar *c, unsigned int col)
 {
     unsigned char *rgb = (unsigned char *)&col;
     int i;
@@ -373,7 +373,7 @@ void f_1011fc(RaceCar *c, unsigned int col)
     }
 }
 
-/* @draft 0x10156c us f_10156c
+/* @draft 0x10156c us _Z9SkidMarksP7RaceCarii
    WHAT IT DOES: The skid marks. Each wheel (only the rear ones unless all is set) that slides
    more than the skid threshold on a surface that marks, while the car is fast enough and off
    the grid, extends its skid mark along the car's direction, its width from the wheel and its
@@ -382,7 +382,7 @@ void f_1011fc(RaceCar *c, unsigned int col)
    Remaining difference: here loop.c hoists the race effects' address and 255 out of the
    loop, which spills the all-wheels flag to the stack and turns the non-short-circuit rear
    wheel test into branches; retail rematerialises both constants and keeps the flag in s8. */
-void f_10156c(RaceCar *c, int idx, int all)
+void SkidMarks(RaceCar *c, int idx, int all)
 {
     Tyres *t = &c->tyres;
     int i;
@@ -418,7 +418,7 @@ void f_10156c(RaceCar *c, int idx, int all)
 /* The up direction. */
 static const Vec4 D_1b0590 = { 0.0f, 1.0f, 0.0f, 0.0f };
 
-/* @draft 0x10177c us f_10177c
+/* @draft 0x10177c us _Z6FlamesP7RaceCari
    WHAT IT DOES: The flames. A car that has finished (and is not set to keep them) gets the
    finish flames; then the nitro flames by the boost state. When both rear wheels are on a
    surface that allows it, the car is fast and level and the mean load on the rear wheels is
@@ -427,7 +427,7 @@ static const Vec4 D_1b0590 = { 0.0f, 1.0f, 0.0f, 0.0f };
    Remaining difference: retail keeps boost states 1 and 2 as separate targets (the second
    jumping into the first's call) and lays the backfire burst out of line; here the two
    targets merge and the burst falls through. */
-void f_10177c(RaceCar *c, int idx)
+void Flames(RaceCar *c, int idx)
 {
     Matrix *m = &c->mtx;
     Tyres *t;

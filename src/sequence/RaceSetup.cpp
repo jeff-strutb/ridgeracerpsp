@@ -896,7 +896,7 @@ void f_0156d4()
     D_1dd6b0.m292 = 0;
 }
 
-/* @draft 0x015ce4 us f_015ce4
+/* @draft 0x015ce4 us WaitLinkPlayers
    WHAT IT DOES: One step of waiting for the players of a link race. When asked to (and the link
    is idle) it first sends the list of the players taking part. While the link is idle and not
    yet started it checks every other player: when all are ready the link is started; otherwise
@@ -909,7 +909,7 @@ void f_0156d4()
    lookup bases m4 (-164) on e's constant because e's sym+168 is seen first; retail bases e on
    &D_241810 (v0+168). A `Link *l = &D_241810` local holds the whole address in s2 for the
    function (lbu+seb for m93, 444 B): not it. */
-int f_015ce4()
+extern "C" int WaitLinkPlayers()
 {
     int i;
     LinkEntry *e = D_241810.entry;
@@ -1129,7 +1129,7 @@ unsigned int Stream::Read(unsigned char *dst, unsigned int n)
     return k;
 }
 
-void f_0177b0();
+void SwapRacePlayers();
 
 /* @draft 0x016348 us f_016348
    WHAT IT DOES: Saves the race setup and the two ghost records into the given buffer: a zero
@@ -1287,7 +1287,7 @@ done:
     void *rec = D_2407d0.Get("SequenceNumber", (const char *)D_1ee1f0.seq.a, 0);
     memcpy(D_24063c, rec, D_1a211c[1]);
     if (IsMode(2) && f_0151e8())
-        f_0177b0();
+        SwapRacePlayers();
     return status;
 }
 
@@ -1557,13 +1557,13 @@ template <class T> inline void Swap(T &a, T &b)
     b = t;
 }
 
-/* @draft 0x0177b0 us f_0177b0
+/* @draft 0x0177b0 us _Z15SwapRacePlayersv
    WHAT IT DOES: Swaps the two players of a two player race: their cars, options and colours,
    and which ghost record each one writes.
    Remaining difference: retail anchors every address on &car[1] with the setup's base derived
    from it and holds the loaded values in s0 to s4 (48 byte frame); this build anchors the int
    fields on &car[1] too and uses temporaries only (32 byte frame). */
-void f_0177b0()
+void SwapRacePlayers()
 {
     D_2407f8 = 1 - D_2407f8;
     Swap(D_1ee1f0.car.e[1], D_1ee1f0.car.e[0]);

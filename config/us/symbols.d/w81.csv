@@ -1,3 +1,4 @@
 addr,name,evidence
 0x23ffb0,g_reflectEye,"SetReflectionEye (0x02c960) stores the camera position x/y/z here; the reflection mapping (0x02c984) reads it as the eye for the sphere map coordinates"
 0x23ffbc,g_reflectTurn,"w of g_reflectEye: SetReflectionTurn (0x02c93c) stores angle / pi * 0.5 here, the sideways turn of the reflection texture"
+0x27e888,g_dispNameReady,"set to 1 by the name display setup once its font texture is loaded (DispName.cpp, after f_02347c) and to 0 by 0x0e68f8 when it releases it; every name display function returns early while it is 0"

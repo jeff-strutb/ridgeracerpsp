@@ -371,7 +371,7 @@ extern "C" void _ZN9CSequence12RequestResetEv(char *seq);
 int sprintf(char *, const char *, ...);
 int WasStickInserted(void);
 int HandSetupToRules(void);
-int f_015ce4(void);
+int WaitLinkPlayers(void);
 void BuildRaceSetup(void);
 void BuildWirelessRaceSetup(void);
 void StartRaceRules(void);
@@ -1423,7 +1423,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState2LeaveToMainMenu()
    down, stops the sound and sends event 7. */
 void Sequence::CWirelessBattleModeJob::WirelessState7LobbyStep()
 {
-    if (f_015ce4())
+    if (WaitLinkPlayers())
         queue.Push(2);
     if (!NetSessionIsUp(&g_netSession) || !NetSessionHasJoined(&g_netSession)) {
         ResetSequence((CSequence *)g_sequence);

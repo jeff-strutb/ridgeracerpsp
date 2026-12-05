@@ -81,7 +81,7 @@ extern char g_logBuffer[];         /* the debug message buffer */
 
 extern int D_27e880;            /* the font texture's id */
 extern CInfo *D_27e884;         /* its texture */
-extern int D_27e888;            /* set up */
+extern int g_dispNameReady;            /* set up */
 
 extern float D_1d553c;          /* the name's height above the point */
 extern float D_1d5540;          /* width and height scales */
@@ -105,7 +105,7 @@ public:
     CDispName();
     ~CDispName();
     void f_0e69e4(const char *name);
-    void f_0e6b1c();
+    void FreeSprites();
     unsigned int *f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl);
 };
 
@@ -126,7 +126,7 @@ extern "C" void f_0e6854(void)
     D_27e880 = 0x0a000280;
     f_022d00(tab[*(unsigned char *)&g[0]], D_27e880);
     D_27e884 = f_02347c(D_27e880);
-    D_27e888 = 1;
+    g_dispNameReady = 1;
 }
 
 /* @implements 0x0e68f8 us f_0e68f8
@@ -135,7 +135,7 @@ extern "C" void f_0e6854(void)
 extern "C" int f_0e68f8(void)
 {
     int r = f_023250(D_27e880);
-    D_27e888 = 0;
+    g_dispNameReady = 0;
     return r;
 }
 
@@ -144,7 +144,7 @@ extern "C" int f_0e68f8(void)
    drawing state (when set up). Returns the next command slot. */
 extern "C" unsigned int *f_0e6920(unsigned int *p)
 {
-    if (!D_27e888)
+    if (!g_dispNameReady)
         return p;
     p = f_0249a0(D_27e884, p);
     *p++ = 0x1e000001;
@@ -175,7 +175,7 @@ CDispName::CDispName()
    WHAT IT DOES: The complete-object copy of the destructor. */
 CDispName::~CDispName()
 {
-    f_0e6b1c();
+    FreeSprites();
 }
 
 /* @implements 0x0e69e4 us _ZN9CDispName8f_0e69e4EPKc
@@ -190,7 +190,7 @@ void CDispName::f_0e69e4(const char *name)
     int c;
     int j, i;
 
-    if (name == 0 || !D_27e888)
+    if (name == 0 || !g_dispNameReady)
         return;
     f_07ac1c((TextStyle *)st);
     Printf(g_logBuffer, 1024, "CDispName::Regist  Name:%s\n", name);
@@ -214,11 +214,11 @@ void CDispName::f_0e69e4(const char *name)
     frame = 0;
 }
 
-/* @implements 0x0e6b1c us _ZN9CDispName8f_0e6b1cEv
+/* @implements 0x0e6b1c us _ZN9CDispName11FreeSpritesEv
    WHAT IT DOES: Frees both sprite lists (when the display is set up). */
-void CDispName::f_0e6b1c()
+void CDispName::FreeSprites()
 {
-    if (!D_27e888)
+    if (!g_dispNameReady)
         return;
     if (buf[0])
         delete[] buf[0];
@@ -245,7 +245,7 @@ void CDispName::f_0e6b1c()
    Retail needs the counter first: its span would have to be 12 or less (or the address below 1388). */
 unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
 {
-    if (!D_27e888)
+    if (!g_dispNameReady)
         return dl;
     if (buf[0] == 0) {
         Printf(g_logBuffer, 1024, "CDispName::Render Error.  this instance is not initilized\n");
