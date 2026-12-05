@@ -17,12 +17,12 @@ void f_031b98(void *, int);
 void f_0eaca0(void *, int, void *);
 extern "C" void _Z13SelectOverlayi(int);
 extern "C" void _ZN2Fj11CRace2DBase11StartFadeInEi(void *, int);
-void f_0eae7c(void *);
-void f_031d4c(void *);
-void f_094214(void *);
-void f_01d934(void *);
-void f_08d7f0(char *);
-void f_07e6d0(void *);
+void EndRaceSequence(void *);
+void _ZN12CRaceEffects4StopEv(void *);
+void RadioInterfaceResetPlayer(void *);
+void RaceSoundStopEngines(void *);
+void DjEventDestroyParts(char *);
+void ReplayControlReset(void *);
 }
 
 /* A row of a table named by its interned name. */
@@ -79,7 +79,7 @@ extern CourseSel D_27ecd0;
 extern char g_radioInterface[];
 extern char g_bgm[];
 extern char g_raceSound[];
-extern char D_2402e0[];
+extern char g_raceEffects[];
 
 /* The sound player. */
 class CSound {
@@ -168,7 +168,7 @@ struct CCarJobCtrlPSP {
     int m48;
     void f_03a51c(void *setup, int seed, CarList *l);
     void *f_03b518(int i);
-    void f_03b400();
+    void Shutdown();
 };
 
 /* One view of the race (752 bytes). */
@@ -203,29 +203,29 @@ class CSequenceBase {
 public:
     CSequenceBase();
     virtual ~CSequenceBase();
-    virtual void f_038fd4(SeqArgs *a);
-    virtual int f_038fdc();
-    virtual void f_038fe4();
-    void f_03913c(SeqArgs *a);
-    int f_03959c();
+    virtual void Start(SeqArgs *a);
+    virtual int Step();
+    virtual void End();
+    void Initialize(SeqArgs *a);
+    int IsFinished();
 
-    char *m4;
+    char *courseRecord;
     int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    CCarJobCtrlPSP *m32;
-    View *m36;
-    RaceJob *m40;
+    int sequenceNumber;
+    int seed;
+    int mode;
+    int finished;
+    int sent;
+    CCarJobCtrlPSP *carCtrl;
+    View *views;
+    RaceJob *info;
     int m44;
-    char *m48;
-    void *m52;
-    int m56;
+    char *djEvent;
+    void *camera;
+    int state;
     int m60;
-    int m64;
-    int m68;
+    int infoResult;
+    int result;
     int m72;
     int m76;
 };
@@ -240,16 +240,16 @@ class CSequenceTimeAttack : public CSequenceStandard {
 public:
     CSequenceTimeAttack();
     virtual ~CSequenceTimeAttack();
-    virtual void f_038fd4(SeqArgs *a);
-    virtual int f_038fdc();
-    virtual void f_038fe4();
+    virtual void Start(SeqArgs *a);
+    virtual int Step();
+    virtual void End();
 };
 }
 
 using namespace RacePSP;
 
 typedef int (CSequenceTimeAttack::*SeqHandler)();
-extern SeqHandler D_1d1c2c[];
+extern SeqHandler g_timeAttackSequenceStates[];
 
 /* @implements 0x03dd70 us _ZN7RacePSP19CSequenceTimeAttackC2Ev
    WHAT IT DOES: Builds the time attack sequence on the sequence base. */
@@ -272,7 +272,7 @@ CSequenceTimeAttack::~CSequenceTimeAttack()
 /* @implements 0x03de20 us _ZN7RacePSP19CSequenceTimeAttackD0Ev
    WHAT IT DOES: The deleting destructor. */
 
-/* @draft 0x03de58 us CSequenceTimeAttack8f_038fd4
+/* @draft 0x03de58 us CSequenceTimeAttack5Start
    WHAT IT DOES: Starts a time attack race: starts the sequence base, picks the first state
    (2 in a replay), selects the course, sets the car job controller up with the next random
    seed, makes the race job from the race's settings, sets up the two views, the camera, the
@@ -280,31 +280,31 @@ CSequenceTimeAttack::~CSequenceTimeAttack()
    Draft: the calls and the race job's argument block follow retail; the stack slots of the
    course lookups differ (retail keeps the last lookup's result at +16 and its copy at +32, this
    source the reverse, and retail's lookup of the course row lands at +160), and the two
-   string and table bases swap s3 and s4. The m600 -> m56 loop copies the three fields (a
+   string and table bases swap s3 and s4. The m600 -> state loop copies the three fields (a
    plain struct copy forces &a->m600[k] and &r.m56[k] into registers, +1 word); retail keeps
    each word's load next to its store, here the three loads come first; r.m40's load of m572
    comes last here, first in retail. */
-void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
+void CSequenceTimeAttack::Start(SeqArgs *a)
 {
-    f_03913c(a);
-    if (m20)
-        m56 = 2;
+    Initialize(a);
+    if (mode)
+        state = 2;
     else
-        m56 = 1;
+        state = 1;
     Name sel;
-    sel = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", m4, 0, 0));
+    sel = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
     D_27ecd0.Set(sel);
-    m16 = m16 * 0x19660d + 0x3c6ef35f;
-    m32->f_03a51c(&m4, m16, &a->list);
+    seed = seed * 0x19660d + 0x3c6ef35f;
+    carCtrl->f_03a51c(&courseRecord, seed, &a->list);
     RaceJob *job = (RaceJob *)new RaceJobBlock;
     RaceJobArgs r;
-    r.course = g_raceDataBase.Find(m4);
-    m16 = m16 * 0x19660d + 0x3c6ef35f;
-    r.seed = m16;
+    r.course = g_raceDataBase.Find(courseRecord);
+    seed = seed * 0x19660d + 0x3c6ef35f;
+    r.seed = seed;
     r.m12 = a->m12;
-    r.mode = m20;
+    r.mode = mode;
     r.m20 = a->m28;
-    r.cars = m32;
+    r.cars = carCtrl;
     r.m28 = a->m580;
     r.m32 = a->m584;
     r.m44 = a->m588;
@@ -314,62 +314,62 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
         r.m56[k].y = a->m600[k].y;
         r.m56[k].z = a->m600[k].z;
     }
-    r.m52 = f_07df70(m52);
+    r.m52 = f_07df70(camera);
     r.m40 = a->m572;
     r.m96 = a->m640;
     r.m100 = a->m644;
     r.m104 = a->m648;
     r.m92 = a->m636;
     f_0eefd8(job, &r);
-    View *v = m36;
-    m40 = job;
+    View *v = views;
+    info = job;
     v[0].m668 = 1;
     v[0].m656 = 0;
     v[1].m668 = 0;
     v[1].m656 = 3;
-    void *car = m32->f_03b518(0);
-    f_07dff0(m52, &m36[0], &m36[1], car, m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
-    f_01d17c(g_raceSound, m4, m32->m12 + m32->m16, m32->m32, m36, 0);
+    void *car = carCtrl->f_03b518(0);
+    f_07dff0(camera, &views[0], &views[1], car, carCtrl->m32, carCtrl->m12 + carCtrl->m16, mode != 0, 0, 0, 0, 0);
+    f_01d17c(g_raceSound, courseRecord, carCtrl->m12 + carCtrl->m16, carCtrl->m32, views, 0);
     {
-        Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", m4, 0, 0));
+        Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
         f_0941c8(g_radioInterface, c.a);
         SetupCourse(g_bgm, c);
     }
-    f_08d764(m48);
-    f_031b98(D_2402e0, m32->m12 + m32->m16);
-    f_0eaca0(m32, a->m636, m52);
-    int k = m20 == 1;
-    if (m20 == 2)
+    f_08d764(djEvent);
+    f_031b98(g_raceEffects, carCtrl->m12 + carCtrl->m16);
+    f_0eaca0(carCtrl, a->m636, camera);
+    int k = mode == 1;
+    if (mode == 2)
         k = 2;
     _Z13SelectOverlayi(k);
     g_currentOverlay->v2(a->m636, 0);
     _ZN2Fj11CRace2DBase11StartFadeInEi(g_currentOverlay, 3000);
 }
 
-/* @implements 0x03e224 us CSequenceTimeAttack8f_038fdc
+/* @implements 0x03e224 us _ZN7RacePSP19CSequenceTimeAttack4StepEv
    WHAT IT DOES: The frame step: back to the first state once the sequence's flag is set, then
    runs the current state's handler and returns its result. */
-int CSequenceTimeAttack::f_038fdc()
+int CSequenceTimeAttack::Step()
 {
-    if (f_03959c())
-        m56 = 0;
-    return (this->*D_1d1c2c[m56])();
+    if (IsFinished())
+        state = 0;
+    return (this->*g_timeAttackSequenceStates[state])();
 }
 
-/* @implements 0x03e2b0 us CSequenceTimeAttack8f_038fe4
+/* @implements 0x03e2b0 us _ZN7RacePSP19CSequenceTimeAttack3EndEv
    WHAT IT DOES: Ends the race: takes down the sequence's course side, the ghost record, the
    map and the settings, stops the sound and the race job, frees the camera's race data and the
    cars, then ends the sequence base. */
-void CSequenceTimeAttack::f_038fe4()
+void CSequenceTimeAttack::End()
 {
-    f_0eae7c(this);
-    f_031d4c(D_2402e0);
-    f_094214(g_radioInterface);
-    f_01d934(g_raceSound);
-    f_08d7f0(m48);
+    EndRaceSequence(this);
+    _ZN12CRaceEffects4StopEv(g_raceEffects);
+    RadioInterfaceResetPlayer(g_radioInterface);
+    RaceSoundStopEngines(g_raceSound);
+    DjEventDestroyParts(djEvent);
     g_currentOverlay->v3(0);
-    m40->v4();
-    f_07e6d0(m52);
-    m32->f_03b400();
-    CSequenceBase::f_038fe4();
+    info->v4();
+    ReplayControlReset(camera);
+    carCtrl->Shutdown();
+    CSequenceBase::End();
 }

@@ -57,3 +57,12 @@ addr,name,evidence
 0x0bd1dc,CarBlockClearUnit,src/race/CarInitBlock.cpp doc: zeroes the unit's first word and copies that zero into the unit's output words; RidgeCarSetupRace calls it on the block at +7996
 0x0bc894,CarBlockClear,src/race/CarInitBlock.cpp doc: clears the four units and the first two tail words of the car block; RidgeCarSetupRace calls it on the block at +8064
 0x1d5a98,g_timeAttackStates,table of the time attack information's state handlers (countdown, race, final lap, result, finish, replay) that CInfoTimeAttack Step indexes by its state
+0x1d1c2c,g_timeAttackSequenceStates,state handler table of CSequenceTimeAttack indexed by its state (Step runs this->*table[state])
+0x0eae7c,EndRaceSequence,src/sequence/RaceCommon.cpp doc: ends a race sequence (ends the fade, releases the car manager cars and the race texture); the End of every race sequence calls it first
+0x094214,RadioInterfaceResetPlayer,src/sound/RadioInterface.cpp doc: resets the radio player and the drive data; called by the race sequences End with g_radioInterface
+0x01d934,RaceSoundStopEngines,src/sound/RaceSound.cpp doc: stops every car engine sound; called by the race sequences End with g_raceSound
+0x08d7f0,DjEventDestroyParts,src/sound/DjEvent.cpp doc: deletes the DJ event monitor parts and clears the pointers; called by the race sequences End on the djEvent
+0x07e6d0,ReplayControlReset,src/race/ReplayControl.cpp doc: resets the replay and the nine cameras; called by the race sequences End on the camera
+0x2402e0,g_raceEffects,CRaceEffects object (src/race/RaceEffects.cpp) the race sequences Start and End call Start/Stop on (_ZN12CRaceEffects4StopEv)
+0x1d1c14,g_circuitStates,state handler table of CSequenceRaceNormalCircuit indexed by its state (Step runs this->*table[state])
+0x1d1c7c,g_raceNetStates,state handler table of CSequenceRaceNet indexed by its state (Step runs this->*table[state])

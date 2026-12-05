@@ -12,12 +12,12 @@ public:
 }
 
 extern "C" {
-void f_0eae7c(void);
-void f_031d4c(void *);
-void f_094214(void *);
-void f_01d934(void *);
-void f_08d7f0(void *);
-void f_07e6d0(void *);
+void EndRaceSequence(void);
+void _ZN12CRaceEffects4StopEv(void *);
+void RadioInterfaceResetPlayer(void *);
+void RaceSoundStopEngines(void *);
+void DjEventDestroyParts(void *);
+void ReplayControlReset(void *);
 extern "C" void _ZN14CCarJobCtrlPSP8ShutdownEv(void *);
 void f_08d764(void *);
 void f_031b98(void *, int);
@@ -30,7 +30,7 @@ void f_07dff0(void *rp, void *v0, void *v1, void *car, int a, int b, int net, in
 void f_01d17c(void *snd, char *course, int b, int c, void *views, int d);
 extern "C" int _ZN14CCarJobCtrlPSP8GetMyCarEi(void *ctrl, int i);
 }
-extern char D_2402e0[];
+extern char g_raceEffects[];
 extern char g_radioInterface[];
 extern char g_bgm[];
 extern char g_raceSound[];
@@ -171,29 +171,29 @@ class CSequenceBase {
 public:
     CSequenceBase();
     virtual ~CSequenceBase();
-    virtual void f_038fd4(SeqArgs *a);
-    virtual int f_038fdc();
-    virtual void f_038fe4();
-    void f_03913c(SeqArgs *a);
-    int f_03959c();
-    int f_039588();
-    char *m4;
+    virtual void Start(SeqArgs *a);
+    virtual int Step();
+    virtual void End();
+    void Initialize(SeqArgs *a);
+    int IsFinished();
+    int GetResult();
+    char *courseRecord;
     int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    CarCtrl *m32;
-    View *m36;
-    void *m40;
+    int sequenceNumber;
+    int seed;
+    int mode;
+    int finished;
+    int sent;
+    CarCtrl *carCtrl;
+    View *views;
+    void *info;
     int m44;
-    void *m48;
-    void *m52;
+    void *djEvent;
+    void *camera;
     int state;
     int m60;
-    int m64;
-    int m68;
+    int infoResult;
+    int result;
     int m72;
     int m76;
 };
@@ -208,9 +208,9 @@ class CSequenceRaceNet : public CSequenceStandard {
 public:
     CSequenceRaceNet();
     virtual ~CSequenceRaceNet();
-    virtual void f_038fd4(SeqArgs *a);
-    virtual int f_038fdc();
-    virtual void f_038fe4();
+    virtual void Start(SeqArgs *a);
+    virtual int Step();
+    virtual void End();
 };
 }
 
@@ -226,7 +226,7 @@ public:
     virtual void v4();
 };
 
-extern Handler D_1d1c7c[];
+extern Handler g_raceNetStates[];
 
 /* @implements 0x0414b4 us _ZN7RacePSP16CSequenceRaceNetC2Ev
    WHAT IT DOES: builds the sequence on its base. */
@@ -249,7 +249,7 @@ CSequenceRaceNet::~CSequenceRaceNet()
 /* @implements 0x041564 us _ZN7RacePSP16CSequenceRaceNetD0Ev
    WHAT IT DOES: the deleting destructor. */
 
-/* @draft 0x04159c us CSequenceRaceNet8f_038fd4
+/* @draft 0x04159c us _ZN7RacePSP16CSequenceRaceNet5StartEP7SeqArgs
    WHAT IT DOES: Starts the wireless race: the base start, then state 2, the course's record,
    the cars (with a new random seed), the wireless race information (with another seed, the
    start arguments' grid and the replay), both views' modes, the replay, the race sound, the
@@ -258,33 +258,33 @@ CSequenceRaceNet::~CSequenceRaceNet()
    Remaining difference: gcse PRE keeps %hi(g_courseDataBase) in a sixth saved register across both
    lookups (frame 192 vs 208), where retail rebuilds it in each; the course record also shares
    sp+32 instead of retail's own slot at sp+160 (as in the normal circuit sibling 0x03989c). */
-void CSequenceRaceNet::f_038fd4(SeqArgs *a)
+void CSequenceRaceNet::Start(SeqArgs *a)
 {
-    CSequenceBase::f_03913c(a);
+    CSequenceBase::Initialize(a);
     state = 2;
     {
-        char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", m4, 0, 0);
+        char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0);
         Rec r = Find(&g_courseDataBase, n);
         D_27ecd0 = r;
-        m16 = m16 * 0x19660d + 0x3c6ef35f;
-        _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(m32, &m4, m16, a->m32);
+        seed = seed * 0x19660d + 0x3c6ef35f;
+        _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(carCtrl, &courseRecord, seed, a->m32);
     }
-    f_0f08f0_t *info = new f_0f08f0_t;
+    f_0f08f0_t *created = new f_0f08f0_t;
     {
         InfoParams p;
         Rec c;
-        char *name = m4;
+        char *name = courseRecord;
         if (name)
             c.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
         else
             c.rec = 0;
-        m16 = m16 * 0x19660d + 0x3c6ef35f;
+        seed = seed * 0x19660d + 0x3c6ef35f;
         p.course = c;
-        p.seed = m16;
+        p.seed = seed;
         p.m12 = a->m12;
-        p.mode = m20;
+        p.mode = mode;
         p.m20 = a->m28;
-        p.m24 = (int)m32;
+        p.m24 = (int)carCtrl;
         p.m28 = a->m580;
         p.m32 = a->m584;
         p.m44 = a->m588;
@@ -294,60 +294,60 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
             p.m56[i].v[1] = a->m600[i].v[1];
             p.m56[i].v[2] = a->m600[i].v[2];
         }
-        p.replay = f_07df70(m52);
+        p.replay = f_07df70(camera);
         p.m92 = a->m636;
         p.m96 = a->m640;
         p.m100 = a->m644;
         p.m104 = a->m648;
-        f_0f0a54(info, &p);
+        f_0f0a54(created, &p);
     }
-    m40 = info;
-    m36[0].Set(1, 0);
-    m36[1].Set(0, 3);
-    f_07dff0(m52, m36, &m36[1], (void *)_ZN14CCarJobCtrlPSP8GetMyCarEi(m32, 0), (int)m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
-    f_01d17c(g_raceSound, m4, m32->m12 + m32->m16, (int)m32->m32, m36, 0);
+    info = created;
+    views[0].Set(1, 0);
+    views[1].Set(0, 3);
+    f_07dff0(camera, views, &views[1], (void *)_ZN14CCarJobCtrlPSP8GetMyCarEi(carCtrl, 0), (int)carCtrl->m32, carCtrl->m12 + carCtrl->m16, mode != 0, 0, 0, 0, 0);
+    f_01d17c(g_raceSound, courseRecord, carCtrl->m12 + carCtrl->m16, (int)carCtrl->m32, views, 0);
     {
-        char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", m4, 0, 0);
+        char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0);
         Rec r = Find(&g_courseDataBase, n);
         f_0941c8(g_radioInterface, r.rec);
         SetupCourse(g_bgm, r);
     }
-    f_08d764(m48);
-    f_031b98(D_2402e0, m32->m12 + m32->m16);
-    f_0eaca0(m32, a->m636, m52);
+    f_08d764(djEvent);
+    f_031b98(g_raceEffects, carCtrl->m12 + carCtrl->m16);
+    f_0eaca0(carCtrl, a->m636, camera);
     int k;
-    if (m20 == 2)
+    if (mode == 2)
         k = 2;
     else
-        k = m20 == 1;
+        k = mode == 1;
     _Z13SelectOverlayi(k);
     g_currentOverlay->v2(a->m636, 0);
     _ZN2Fj11CRace2DBase11StartFadeInEi(g_currentOverlay, 3000);
 }
 
-/* @implements 0x041954 us CSequenceRaceNet8f_038fdc
+/* @implements 0x041954 us _ZN7RacePSP16CSequenceRaceNet4StepEv
    WHAT IT DOES: returns to the idle state once the base reports the end, then runs the handler
    of the current state. */
-int CSequenceRaceNet::f_038fdc()
+int CSequenceRaceNet::Step()
 {
-    if (f_03959c())
+    if (IsFinished())
         state = 0;
-    return (this->*D_1d1c7c[state])();
+    return (this->*g_raceNetStates[state])();
 }
 
-/* @implements 0x0419e0 us CSequenceRaceNet8f_038fe4
+/* @implements 0x0419e0 us _ZN7RacePSP16CSequenceRaceNet3EndEv
    WHAT IT DOES: ends the race: releases the race objects, the course, the music, the sound and
    the cars, then runs the base's end. */
-void CSequenceRaceNet::f_038fe4()
+void CSequenceRaceNet::End()
 {
-    f_0eae7c();
-    f_031d4c(D_2402e0);
-    f_094214(g_radioInterface);
-    f_01d934(g_raceSound);
-    f_08d7f0((void *)m48);
+    EndRaceSequence();
+    _ZN12CRaceEffects4StopEv(g_raceEffects);
+    RadioInterfaceResetPlayer(g_radioInterface);
+    RaceSoundStopEngines(g_raceSound);
+    DjEventDestroyParts((void *)djEvent);
     g_currentOverlay->v3(0);
-    ((CObj *)m40)->v4();
-    f_07e6d0((void *)m52);
-    _ZN14CCarJobCtrlPSP8ShutdownEv(m32);
-    CSequenceBase::f_038fe4();
+    ((CObj *)info)->v4();
+    ReplayControlReset((void *)camera);
+    _ZN14CCarJobCtrlPSP8ShutdownEv(carCtrl);
+    CSequenceBase::End();
 }
