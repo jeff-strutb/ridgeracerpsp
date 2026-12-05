@@ -2388,19 +2388,22 @@ void f_05daa4(int *p, void *a1)
     }
 }
 
-/* @draft 0x05f524 us f_05f524
-   WHAT IT DOES: Copies a six-word record from the source into the destination, taking the
-   sixth word from the second argument, and bumps the count word of that last pointer when it
-   is non-null.    Remaining difference: the loads of the source words are scheduled in a different order than retail's (t0 first, then the pointer word). */
-void f_05f524(int *d, int *s, int *t)
+/* @implements 0x05f524 us f_05f524
+   WHAT IT DOES: Copies a six-word record from the source into the destination, taking the fifth and sixth words from the second argument, and bumps the count word of that last pointer when it is non-null.
+   HOW: named fields (not arrays) with pointer-typed last two fields, so the loads are not ordered behind the stores and all six load first; the source's last use is the w3 load and the second argument's last use is the count load, so sched1 issues those first among their groups (REG_DEAD weight).
+   WAITS: no
+   entry: a0 = destination, a1 = source record, a2 = second record; exit: none */
+struct Rec05f524 { int w0, w1, w2, w3; void *w4; int *cnt; };
+struct Tail05f524 { void *w0; int *cnt; };
+void f_05f524(Rec05f524 *d, Rec05f524 *s, Tail05f524 *t)
 {
-    int *u = (int *)t[1];
-    d[1] = s[1];
-    d[0] = s[0];
-    d[2] = s[2];
-    d[3] = s[3];
-    d[4] = t[0];
-    d[5] = (int)u;
+    d->w1 = s->w1;
+    d->w0 = s->w0;
+    d->w2 = s->w2;
+    d->w3 = s->w3;
+    d->w4 = t->w0;
+    int *u = t->cnt;
+    d->cnt = u;
     if (u)
         u[0]++;
 }
