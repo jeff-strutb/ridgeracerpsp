@@ -874,6 +874,25 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     gets no guess and stays in line (0x0160fc GetRulesResult 3 of 15 -> EXACT as int, which its
     callers compare with 2 and 3, w81).
 
+156. **A loop counter reused by a later loop is never reversed**: loop.c check_dbra_loop reverses only
+    when the biv has no givs and its last use lies inside the loop. 0x0fb680 counts up in s0 because
+    the same `i` serves the sort loop after it; a separate counter counts down (w82).
+157. **`c->m68 = n + 1; n++;` differs from `n++; c->m68 = n;`**: the first gives a separate sum pseudo
+    that sched1 can hoist speculatively above a guard (retail 0x0fb680 +0x278 `addiu t0,a0,1` before
+    `bnez`); `++n` or `n++` on a register adds into n itself (expand_increment's single-insn path).
+    78 -> 59 words (w82).
+158. **Indexing a field array off the struct pointer keeps the pointer in the loop**: `(&c->m56)[j]`
+    gives `sll; addu v0,v0,s3; lwc1 56(v0)` and adds loop-weighted refs to that pointer's
+    global-alloc priority; a hoisted `float *s = &c->m56` does not (0x0fb680 s3/s4/s5 ranking, 96 ->
+    78 words, w82).
+159. **`n - 1` written in both loop heads** (`for (i = 0; i < n - 1; i++) for (j = n - 1; ...)`) gives
+    retail's `move a1,v0; move a0,v0` and the latch copy `move a0,a1`: GCSE gives the inner start a
+    reaching register, while `m = n - 1` once gives one shared register (0x0fb680 904 -> 912 B, 59 ->
+    26 words). `j > i` and `i < j` compile the same (canonical compare) (w82).
+160. **Retail re-reads memory where drafts hold locals**: the vtable, fields a call may change, list
+    entries after calls, a global record's field after each store. Spell those as reads (0x0fbbe8,
+    0x0fadd4 EXACT, w82).
+
 ## Shared facts
 
 Layouts, globals and callees that several files use. Name them the same way everywhere.
@@ -1279,3 +1298,20 @@ Narrowed causes. A writer who hits the same symptom adds to the entry instead of
 - **loop.c hoists addresses retail rematerialises** (WirelessState4Lobby 0x00e334, w81): ours hoists
   `&g_netSession.racers` and the "%s" address out of the racer loops; retail rebuilds them, so ours
   costs a caller-save slot (+16 frame) and shifts every saved register by one.
+- **A second `jr ra` stub** (0x0fc4a8 +0xa4, 8 B; w82): thread_prologue_and_epilogue_insns makes a
+  stub only from the empty block before the exit or a block holding just a jump to it, so retail
+  still had a jump-only block on those exits at flow2. A block emptied late (a copy reload deletes
+  when both sides share a hard register) would explain it.
+- **A %hi re-formed after a join** (C2DCourseMapNormal::StepPiece 0x102730; w82): cse1's path ends at
+  a label with two or more uses, so the block after it forms its own %hi; GCSE PRE finds it
+  redundant, then CPROP pass 2 const-props PRE's copy back to the %hi because the reaching register
+  is a known constant. Retail shares one %hi in s2.
+- **PRE store copies and FPR ties** (0x0fb680 best[] init; w82): a partially redundant load gets a
+  reaching register; local copy-prop then rewrites the init store to the constant's own register,
+  which stays live past the copy and cannot share the reaching register's FPR. Retail has one f2.
+- **Count and cse flag swapped** (0x0c40b4, 0x0c3e34, the same split loop; w82): global-alloc
+  priorities 185 for the count, 179 for the `0 < na` flag; retail has the flag first with the same
+  ref counts. Possibly a shared inline helper (0x0c40b4 fills b[] without reading nb); untested.
+- **Block order after a 50 percent branch** (0x0fbe28; w82): both arms hold a guarded call, so bbro
+  keeps the set-bit arm as the fall-through where retail keeps the clear-bit arm. `!(flags & 1)`
+  adds an xori and is not the fix.
