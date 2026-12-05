@@ -56,18 +56,18 @@ public:
 
 extern "C" {
 int GetRulesResult(void);
-int f_016168(void);
+int StepRaceRulesAndEffects(void);
 void AbandonRace(void);
 void HandSetupToRules(void);
 void EndRaceKeepResults(void);
 void EndRace(void);
-void f_015204(void);
-void f_0156d4(void);
-void f_015ec0(void);
+void BuildRaceSetup(void);
+void BuildWirelessRaceSetup(void);
+void MarkSetupFromReplay(void);
 void StartRaceRules(void);
-int f_0149e8(void);
-int f_014a08(void);
-int f_014a28(void);
+int IsGhostMode(void);
+int GetGhostValue(void);
+int TakeGhostPending(void);
 
 
 void BgmStopAndClear(char *);
@@ -83,20 +83,20 @@ int StreamBaseStop(char *);
 extern char g_sequence[];
 extern char g_bgm[];
 extern int g_selectedCourse;
-extern int D_1d3d3c;
-extern bool D_1edf50;
-extern int D_1edf54;
-extern int D_1edf58;
-extern bool D_1edf5c;
-extern bool D_1edf5d;
-extern int D_1edf60;
-extern int D_1edf64;
+extern int g_bgmMenuNo;
+extern bool g_carPreviewLoading;
+extern int g_carPreviewRequest;
+extern int g_carPreviewLoadingCar;
+extern bool g_carPreviewActive;
+extern bool g_coursePreviewActive;
+extern int g_coursePreviewRequest;
+extern int g_coursePreviewLoadingCourse;
 
 /* The pad, as far as this file uses it. */
 namespace Controller {
 class CCustomController {
 public:
-    int f_043030();
+    int PressedCircleOrCross();
     int Trig(int mask) { return m16 & mask; }
     int m0[4];
     int m16;
@@ -107,7 +107,7 @@ extern Controller::CCustomController g_pad[1];
 namespace System {
 class CGameModeJob {
 public:
-    void f_0069ec(int mode);
+    void RequestMode(int mode);
     unsigned int Rand()
     {
         seed = seed * 0x19660d + 0x3c6ef35f;
@@ -175,14 +175,16 @@ extern "C" {
 
 /* The memory stick state. */
 struct MemoryStick {
-    int m0;
-    char m4[3];
-    bool m7;
+    int result;
+    bool noStick;
+    bool full;
+    bool missing;
+    bool broken;
     int m8[3];
-    char *m20;
-    int m24;
-    char *m28;
-    int m32;
+    char *replayData;
+    int replaySize;
+    char *replayText;
+    int loadedSize;
 };
 extern MemoryStick g_memoryStick;
 extern "C" {
@@ -208,14 +210,13 @@ struct CLog {
 extern CLog g_logBuffer;
 
 extern "C" {
-int f_016348(char *buf, int *out, int *size);
-char *f_01730c(char *ghost, int arg);
-void f_014950(void);
-void f_1521c8(void *);
+int SaveRaceSetupAndGhosts(char *buf, int *out, int *size);
+char *LoadReplayIntoSecondPlayer(char *ghost, int arg);
+void ClearSecondCarAndGhosts(void);
 int HasUnsavedChanges(void);
 int WasStickInserted(void);
 }
-extern char *D_1ee084;
+extern char *g_ghostBuffer;
 
 /* A table of the game database: records found by index or by name. */
 struct CTable;
@@ -449,9 +450,9 @@ struct RaceResult {
 };
 extern RaceResult g_raceResult;
 extern unsigned char D_1edf68;
-extern char D_1edf84[];
-extern const char *D_1d12d8[];
-extern const char *D_1d12f4[];
+extern char g_ghostSaveText[];
+extern const char *g_ghostSaveTitleFormat[];
+extern const char *g_ghostSaveClassFormat[];
 
 /* The result screen's message: the player's place, car and times, the course records and
    whether a record was set. */
@@ -560,8 +561,8 @@ inline int CourseIndex(Rec c)
 
 /* The race mode the main menu selected, and this job's script. */
 extern int g_selectedMode;
-extern short D_1d1114[];
-extern unsigned char D_1d118c[];
+extern short g_singleRaceScriptTable[];
+extern unsigned char g_singleRaceScriptCode[];
 
 namespace Ng {
 class CJob {
@@ -602,7 +603,7 @@ class CModeJob : public Ng::CJob {
 public:
     virtual void f_3(int) {}
     virtual void f_4() {}
-    int f_099948(int state, int event);
+    int DeliverEvent(int state, int event);
 
     int sp;
     int pc;
@@ -685,13 +686,13 @@ public:
     void SingleRaceState53Idle();
 
     State states[54];
-    unsigned char m576;
+    unsigned char menuRequested;
     int m580[336];
     int m1924[336];
     Tri m3268[3][336];
-    int m15364;
+    int selectedCar;
     int m15368;
-    int m15372;
+    int selectedCourse;
     int m15376;
     int m15380;
     int m15384[24];
@@ -701,7 +702,7 @@ public:
     unsigned char m15680[60];
     unsigned char m15740[28];
     unsigned char m15768[10];
-    int m15780;
+    int bgmMenuNo;
     bool m15784;
     bool m15785;
     bool m15786;
@@ -709,16 +710,16 @@ public:
     int m15792[48];
     bool m15984;
     int m15988;
-    int m15992;
+    int useMiles;
     int m15996;
     unsigned char *m16000;
     unsigned char m16004;
     bool m16005;
     int m16008;
     int m16012;
-    char *m16016;
-    int m16020;
-    int m16024;
+    char *ghostSaveBuffer;
+    int ghostSaveSize;
+    int ghostSaveFirstEnd;
 };
 }
 
@@ -783,8 +784,8 @@ Sequence::CSingleRaceModeJob::CSingleRaceModeJob()
     states[51] = &CSingleRaceModeJob::SingleRaceState51SecondLinkStart;
     states[52] = &CSingleRaceModeJob::SingleRaceState52SecondLinkDone;
     states[53] = &CSingleRaceModeJob::SingleRaceState53Idle;
-    table = D_1d1114;
-    code = D_1d118c;
+    table = g_singleRaceScriptTable;
+    code = g_singleRaceScriptCode;
 }
 
 /* @implements 0x0093d0 us _ZN8Sequence18CSingleRaceModeJob5BeginEv
@@ -808,17 +809,17 @@ void Sequence::CSingleRaceModeJob::Begin()
         }
     switch (g_selectedMode) {
     case 1:
-        m15364 = g_gameSaveData.m14816[0];
+        selectedCar = g_gameSaveData.m14816[0];
         m15368 = g_gameSaveData.m14816[1];
         break;
     case 2:
-        m15364 = g_gameSaveData.m14824[0];
-        m15372 = g_gameSaveData.m14824[1];
+        selectedCar = g_gameSaveData.m14824[0];
+        selectedCourse = g_gameSaveData.m14824[1];
         m15368 = g_gameSaveData.m14824[2];
         break;
     case 3:
-        m15364 = g_gameSaveData.m14836[0];
-        m15372 = g_gameSaveData.m14836[1];
+        selectedCar = g_gameSaveData.m14836[0];
+        selectedCourse = g_gameSaveData.m14836[1];
         m15368 = g_gameSaveData.m14836[2];
         break;
     }
@@ -835,13 +836,13 @@ void Sequence::CSingleRaceModeJob::Begin()
         m15768[i] = g_gameSaveData.m15416[i] != 0;
     switch (g_selectedMode) {
     case 1:
-        m15780 = g_gameSaveData.m15456[0];
+        bgmMenuNo = g_gameSaveData.m15456[0];
         break;
     case 2:
-        m15780 = g_gameSaveData.m15456[1];
+        bgmMenuNo = g_gameSaveData.m15456[1];
         break;
     case 3:
-        m15780 = g_gameSaveData.m15456[2];
+        bgmMenuNo = g_gameSaveData.m15456[2];
         break;
     }
     m15784 = g_gameSaveData.m15472 != 0;
@@ -851,7 +852,7 @@ void Sequence::CSingleRaceModeJob::Begin()
         m15792[i] = g_gameSaveData.m15484[i];
     m15984 = g_gameSaveData.m15676 != 0;
     m15988 = g_gameSaveData.m15680;
-    m15992 = g_gameSaveData.m15728;
+    useMiles = g_gameSaveData.m15728;
     m16000 = g_gameSaveData.m15716;
     state = 0;
     frames = 0;
@@ -872,13 +873,13 @@ int Sequence::CSingleRaceModeJob::Step()
         if (entered) {
             queue.push(0);
             while ((e = queue.pop()) >= 0)
-                f_099948(state, e);
+                DeliverEvent(state, e);
         }
         entered = 0;
         queue.push(1);
         int s = state;
         while ((e = queue.pop()) >= 0)
-            f_099948(s, e);
+            DeliverEvent(s, e);
         frames++;
     }
     switch (state) {
@@ -895,7 +896,7 @@ int Sequence::CSingleRaceModeJob::Step()
         break;
     case 9:
         if (g_mainLoopJob->paused)
-            f_016168();
+            StepRaceRulesAndEffects();
         break;
     default:
         UpdateScreens(&g_screenManager);
@@ -957,8 +958,8 @@ void Sequence::CSingleRaceModeJob::TakeFrontEndSetup()
     Settings o;
 
     g_screenManager.layer->v3(&o, 0);
-    m15364 = o.m12;
-    m15372 = o.m16;
+    selectedCar = o.m12;
+    selectedCourse = o.m16;
     m15368 = o.m20;
     m15376 = o.m24;
     m15380 = o.m28;
@@ -974,7 +975,7 @@ void Sequence::CSingleRaceModeJob::TakeFrontEndSetup()
         m15740[i] = o.m244[i];
     for (unsigned int i = 0; i < 10; i++)
         m15768[i] = o.m270[i];
-    m15780 = o.m284;
+    bgmMenuNo = o.m284;
     m15788 = o.m291;
     m15786 = o.m290;
     m15784 = o.m288;
@@ -997,13 +998,13 @@ void Sequence::CSingleRaceModeJob::SingleRaceState1Advance()
    WHAT IT DOES: State 3: clears the status of the background save and load requests. */
 void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
 {
-    D_1edf50 = 0;
-    D_1edf54 = 0;
-    D_1edf58 = 0;
-    D_1edf5c = 0;
-    D_1edf5d = 0;
-    D_1edf60 = 0;
-    D_1edf64 = 0;
+    g_carPreviewLoading = 0;
+    g_carPreviewRequest = 0;
+    g_carPreviewLoadingCar = 0;
+    g_carPreviewActive = 0;
+    g_coursePreviewActive = 0;
+    g_coursePreviewRequest = 0;
+    g_coursePreviewLoadingCourse = 0;
 }
 
 /* @draft 0x009c30 us SingleRaceState4SetupScreens
@@ -1017,7 +1018,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    sequence that waits for something to load).
    Remaining difference: one word longer than retail and about 90 lines of register choice:
    the high halves of D_1dd7c4 and g_raceDataBase take s6 and s2 here, s2 and s6 in retail; the
-   race start stores load m15992 and m15780 into a2/a3 the other way round; retail loads
+   race start stores load useMiles and bgmMenuNo into a2/a3 the other way round; retail loads
    g_selectedMode before the second seed's store; and the course and race start block of
    D_1ee1d4/dc/e4 and D_1d1638[1] is scheduled differently. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
@@ -1028,23 +1029,23 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     int car = g_screenManager.layer->v10(7);
     if (car < 0) {
         car = 0;
-        if (D_1edf5c) {
-            D_1edf5c = 0;
-            D_1edf54 = 0;
-            D_1edf50 = 0;
+        if (g_carPreviewActive) {
+            g_carPreviewActive = 0;
+            g_carPreviewRequest = 0;
+            g_carPreviewLoading = 0;
             f_00578c(g_sequence);
         }
     }
-    if (car == 0 && !D_1edf50 && D_1edf54)
-        car = D_1edf54;
+    if (car == 0 && !g_carPreviewLoading && g_carPreviewRequest)
+        car = g_carPreviewRequest;
     if (car != 0) {
-        D_1edf54 = car;
-        if (!D_1edf50 && !IsSequenceBusy((CSequence *)g_sequence)) {
+        g_carPreviewRequest = car;
+        if (!g_carPreviewLoading && !IsSequenceBusy((CSequence *)g_sequence)) {
             if (car == -1) {
-                D_1edf54 = 0;
-                D_1edf50 = 0;
-                if (D_1edf5c) {
-                    D_1edf5c = 0;
+                g_carPreviewRequest = 0;
+                g_carPreviewLoading = 0;
+                if (g_carPreviewActive) {
+                    g_carPreviewActive = 0;
                     ResetSequence((CSequence *)g_sequence);
                 }
             } else {
@@ -1053,16 +1054,16 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
                 f_003150(g_sequence, 0, &row);
                 f_0030c8(g_sequence, 4);
                 StartSequence((CSequence *)g_sequence, 1);
-                D_1edf58 = car;
-                D_1edf5c = 1;
-                D_1edf50 = 1;
+                g_carPreviewLoadingCar = car;
+                g_carPreviewActive = 1;
+                g_carPreviewLoading = 1;
             }
         }
     }
-    if (D_1edf50 && !IsSequenceBusy((CSequence *)g_sequence)) {
-        D_1edf50 = 0;
-        if (D_1edf58 == D_1edf54) {
-            D_1edf54 = 0;
+    if (g_carPreviewLoading && !IsSequenceBusy((CSequence *)g_sequence)) {
+        g_carPreviewLoading = 0;
+        if (g_carPreviewLoadingCar == g_carPreviewRequest) {
+            g_carPreviewRequest = 0;
             CarModels m;
             m.Reset();
             m.mdl = FindNamedData((CSequence *)g_sequence, "Mdl");
@@ -1074,14 +1075,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     }
 
     int course = g_screenManager.layer->v10(8);
-    if (course == 0 && !D_1edf5d && D_1edf60)
-        course = D_1edf60;
+    if (course == 0 && !g_coursePreviewActive && g_coursePreviewRequest)
+        course = g_coursePreviewRequest;
     if (course != 0) {
-        D_1edf60 = course;
-        if (!D_1edf5d && !D_1edf50) {
+        g_coursePreviewRequest = course;
+        if (!g_coursePreviewActive && !g_carPreviewLoading) {
             if (course == -1) {
-                D_1edf60 = 0;
-                D_1edf5d = 0;
+                g_coursePreviewRequest = 0;
+                g_coursePreviewActive = 0;
                 ResetSequence((CSequence *)g_sequence);
             } else {
                 Row row;
@@ -1089,15 +1090,15 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
                 f_003150(g_sequence, 0, &row);
                 f_0030c8(g_sequence, 5);
                 StartSequence((CSequence *)g_sequence, 1);
-                D_1edf64 = course;
-                D_1edf5d = 1;
+                g_coursePreviewLoadingCourse = course;
+                g_coursePreviewActive = 1;
             }
         }
     }
-    if (D_1edf5d && !IsSequenceBusy((CSequence *)g_sequence)) {
-        D_1edf5d = 0;
-        if (D_1edf64 == D_1edf60) {
-            D_1edf60 = 0;
+    if (g_coursePreviewActive && !IsSequenceBusy((CSequence *)g_sequence)) {
+        g_coursePreviewActive = 0;
+        if (g_coursePreviewLoadingCourse == g_coursePreviewRequest) {
+            g_coursePreviewRequest = 0;
             CourseModels m;
             m.Reset();
             m.mdl = FindNamedData((CSequence *)g_sequence, "Mdl");
@@ -1143,10 +1144,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     {
         Options op;
         g_screenManager.layer->v3(&op, 0);
-        D_1d1638[0] = op.m84[m15364] - 1;
+        D_1d1638[0] = op.m84[selectedCar] - 1;
     }
-    D_1ee1ec = m15992;
-    D_1ee198 = m15780;
+    D_1ee1ec = useMiles;
+    D_1ee198 = bgmMenuNo;
     D_1ee19c = g_gameModeJob.Rand();
     D_1ee1a0 = g_gameModeJob.Rand();
     m16004 = 0;
@@ -1156,20 +1157,20 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             f_014cf8(m15376, m15380);
         } else {
             m16004 = 1;
-            m15372 = (&m15380)[m15380];
-            f_014dd0(m15372, m15364);
+            selectedCourse = (&m15380)[m15380];
+            f_014dd0(selectedCourse, selectedCar);
         }
         break;
     case 2:
-        f_014dd0(m15372, m15364);
+        f_014dd0(selectedCourse, selectedCar);
         break;
     case 3:
-        f_014ec8(m15372);
+        f_014ec8(selectedCourse);
         break;
     }
 
     Row carRow;
-    FIND_SELECT(&carRow, g_carDataBase, m15364);
+    FIND_SELECT(&carRow, g_carDataBase, selectedCar);
     char *f = g_carDataBase.Field("Class", carRow.rec);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
@@ -1181,7 +1182,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     D_1ee1a4 = m580[k];
     for (int i = 0; i < 3; i++)
         D_1ee1ac[i] = m3268[i][k];
-    D_1ee1d4[0] = m15364;
+    D_1ee1d4[0] = selectedCar;
     D_1ee1dc[0] = m15368 - 1;
     D_1ee1d4[1] = 0;
     D_1ee1e4[0] = m15788;
@@ -1189,7 +1190,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     D_1ee1dc[1] = 0;
     D_1ee1e4[1] = 0;
     D_1ee1d0 = 1;
-    f_014950();
+    ClearSecondCarAndGhosts();
     D_1d1640 = m15786;
     if (m16004) {
         D_1d1644 = m15484;
@@ -1200,7 +1201,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     } else {
         D_1d1648 = -1;
     }
-    D_1d3d3c = m15780;
+    g_bgmMenuNo = bgmMenuNo;
     if (!LoadingSequence(D_1dd7c4) || f_0151f4())
         queue.push(4);
     else
@@ -1225,7 +1226,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState6WaitFrontEnd()
    WHAT IT DOES: State 2: returns to the main menu mode. */
 void Sequence::CSingleRaceModeJob::SingleRaceState2ReturnToMainMenu()
 {
-    g_gameModeJob.f_0069ec(1);
+    g_gameModeJob.RequestMode(1);
 }
 
 /* @implements 0x00a964 us SingleRaceState9MenuScreen
@@ -1235,7 +1236,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState9MenuScreen()
 {
     if (frames == 1) {
         RunSequenceUntilIdle((CSequence *)g_sequence);
-        f_015204();
+        BuildRaceSetup();
         StartSequence((CSequence *)g_sequence, 1);
     } else if (!IsSequenceBusy((CSequence *)g_sequence)) {
         queue.push(2);
@@ -1249,7 +1250,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState9MenuScreen()
 void Sequence::CSingleRaceModeJob::SingleRaceState10ScreenAndMusic()
 {
     if (frames == 1) {
-        f_0156d4();
+        BuildWirelessRaceSetup();
         StartSequence((CSequence *)g_sequence, 1);
         ShowLoadingScreen(&g_screenManager);
     } else if (!IsSequenceBusy((CSequence *)g_sequence)) {
@@ -1277,7 +1278,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
 {
     if (GetRulesResult()) {
         EndRaceKeepResults();
-        if (f_0149e8()) {
+        if (IsGhostMode()) {
             BgmFadeOutGame(g_bgm);
             queue.push(2);
         } else {
@@ -1285,12 +1286,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
             queue.push(8);
         }
     } else {
-        if (f_014a28() == 1) {
-            m15780 = D_1d3d3c;
-            BgmStartGame(g_bgm, D_1d3d3c);
+        if (TakeGhostPending() == 1) {
+            bgmMenuNo = g_bgmMenuNo;
+            BgmStartGame(g_bgm, g_bgmMenuNo);
         }
         if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
-            if (f_014a08()) {
+            if (GetGhostValue()) {
                 g_mainLoopJob->m11 = 1;
                 BgmPauseMusic(g_bgm);
                 queue.push(7);
@@ -1310,7 +1311,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState13Idle()
    or quit to the menus. */
 void Sequence::CSingleRaceModeJob::SingleRaceState14PauseMenu()
 {
-    switch (f_016168()) {
+    switch (StepRaceRulesAndEffects()) {
     case 1:
         g_mainLoopJob->m11 = 0;
         BgmResumeMusic(g_bgm);
@@ -1367,7 +1368,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState17LeaveRaceScene()
    WHAT IT DOES: Branches on whether the race was finished. */
 void Sequence::CSingleRaceModeJob::SingleRaceState18BranchFinished()
 {
-    if (f_0149e8())
+    if (IsGhostMode())
         queue.push(2);
     else
         queue.push(8);
@@ -1377,7 +1378,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState18BranchFinished()
    WHAT IT DOES: Starts the result screen and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState19StartResultScreen()
 {
-    f_015ec0();
+    MarkSetupFromReplay();
     BgmStartReplay(g_bgm);
     queue.push(2);
 }
@@ -1387,7 +1388,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState19StartResultScreen()
 void Sequence::CSingleRaceModeJob::SingleRaceState20StartReplayScene()
 {
     HandSetupToRules();
-    m576 = 0;
+    menuRequested = 0;
     queue.push(2);
 }
 
@@ -1396,13 +1397,13 @@ void Sequence::CSingleRaceModeJob::SingleRaceState20StartReplayScene()
    button, and when the replay ends moves on (to the menu branch if it was requested). */
 void Sequence::CSingleRaceModeJob::SingleRaceState21ReplayRunning()
 {
-    if (g_pad[0].f_043030()) {
-        m576 = 1;
+    if (g_pad[0].PressedCircleOrCross()) {
+        menuRequested = 1;
         AbandonRace();
         BgmFadeOutReplay(g_bgm);
     }
     if (GetRulesResult()) {
-        if (m576 == 1)
+        if (menuRequested == 1)
             queue.push(12);
         else
             queue.push(2);
@@ -1440,7 +1441,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = g_raceResult.me;
     Row carRow;
-    FIND_SELECT(&carRow, g_carDataBase, m15364);
+    FIND_SELECT(&carRow, g_carDataBase, selectedCar);
     memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
     Param seq = D_1dd7c4;
     int k = g_cellValue[0] - 1;
@@ -1458,7 +1459,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     ScreenReq req;
     req.Reset();
     req.m12 = g_selectedMode;
-    req.m16 = m15992;
+    req.m16 = useMiles;
     req.m17 = 1;
     if (g_raceResult.time[me] <= 0)
         req.m17 = 0;
@@ -1474,8 +1475,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     ResultMsg m;
     m.Reset();
     m.time = g_raceResult.time[me] / 3;
-    m.car = m15364;
-    m.color = m15372;
+    m.car = selectedCar;
+    m.color = selectedCourse;
     m.m20 = m15376;
     m.m24 = m15380;
     m.place = me + 1;
@@ -1593,9 +1594,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState25BuildRaceData()
     ShowLoadingScreen(&g_screenManager);
     if (g_screenManager.Ready()) {
         RestartLoadingScreen(&g_screenManager);
-        m16020 = 0x80000;
-        m16016 = new char[0x80000];
-        f_016348(m16016, &m16024, &m16020);
+        ghostSaveSize = 0x80000;
+        ghostSaveBuffer = new char[0x80000];
+        SaveRaceSetupAndGhosts(ghostSaveBuffer, &ghostSaveFirstEnd, &ghostSaveSize);
         queue.push(2);
     }
 }
@@ -1617,7 +1618,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
    rest of the allocation; 1288 bytes against 1276. Cases 3 and 4 of the first switch are
    separate (retail tests them one by one). Cause: in case 2 cse replaces the inner switch's
    constant 2 with the choice register (known equal on that edge), so the choice lives across
-   f_1521c8 in s0; retail uses its constant-2 register there (and for g_selectedCourse = 2). */
+   operator delete[] in s0; retail uses its constant-2 register there (and for g_selectedCourse = 2). */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
     switch (g_screenManager.layer->v10(3)) {
@@ -1641,17 +1642,17 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     g_screenManager.layer->v3(&req, 0);
     switch (req.m12) {
     case 1:
-        if (m16016)
-            f_1521c8(m16016);
+        if (ghostSaveBuffer)
+            ::operator delete[](ghostSaveBuffer);
         queue.push(13);
         break;
     case 4: {
-        if (m16016)
-            f_1521c8(m16016);
+        if (ghostSaveBuffer)
+            ::operator delete[](ghostSaveBuffer);
         m15380++;
         if (m16004) {
-            m15372 = (&m15380)[m15380];
-            f_014dd0(m15372, m15364);
+            selectedCourse = (&m15380)[m15380];
+            f_014dd0(selectedCourse, selectedCar);
             if (m15380 < m15480)
                 D_1d1648 = m15380;
             else
@@ -1661,7 +1662,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         }
         D_1ee198 = -1;
         Row carRow;
-        FIND_SELECT(&carRow, g_carDataBase, m15364);
+        FIND_SELECT(&carRow, g_carDataBase, selectedCar);
         memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
         int k = g_cellValue[0] - 1;
         Param seq = D_1dd7c4;
@@ -1681,16 +1682,16 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         break;
     }
     case 3:
-        if (m16016)
-            f_1521c8(m16016);
+        if (ghostSaveBuffer)
+            ::operator delete[](ghostSaveBuffer);
         g_selectedCourse = 2;
         if (m16004 && !m16005)
             m15376 = 1;
         queue.push(9);
         break;
     case 2: {
-        if (m16016)
-            f_1521c8(m16016);
+        if (ghostSaveBuffer)
+            ::operator delete[](ghostSaveBuffer);
         int mode;
         switch (g_selectedMode) {
         case 2:
@@ -1727,12 +1728,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState28Idle()
    time in minutes, seconds and milliseconds, in the console's language.
    Remaining difference (5 words at +0x98): retail loads the car table's count (lw v0,8(a0))
    before the course copy's first store (sw v1,0(sp)); here sched2 issues the store first
-   (it has the higher priority through the copy's second word and the m15364 load). */
+   (it has the higher priority through the copy's second word and the selectedCar load). */
 void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
 {
     Rec course = ChosenCourse(D_1dd7c4);
     Row carRow;
-    FIND_SELECT(&carRow, g_carDataBase, m15364);
+    FIND_SELECT(&carRow, g_carDataBase, selectedCar);
     int time = g_raceResult.time[g_raceResult.me] / 3;
     int secs = time / 1000;
     int minutes = time / 60000;
@@ -1742,21 +1743,21 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
     int size = s_cellSize[1];
     memcpy(g_cellValue, p, size);
     if (g_cellValue[0] == 7) {
-        const char **fmt = &D_1d12d8[GetLanguage()];
+        const char **fmt = &g_ghostSaveTitleFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
-        sprintf(D_1edf84, *fmt, name, g_carDataBase.Field("CarFullName", carRow.rec),
+        sprintf(g_ghostSaveText, *fmt, name, g_carDataBase.Field("CarFullName", carRow.rec),
                 minutes, s, ms);
     } else {
-        const char **fmt = &D_1d12f4[GetLanguage()];
+        const char **fmt = &g_ghostSaveClassFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), size);
         int cls = g_cellValue[0];
-        sprintf(D_1edf84, *fmt, name, cls,
+        sprintf(g_ghostSaveText, *fmt, name, cls,
                 g_carDataBase.Field("CarFullName", carRow.rec), minutes, s, ms);
     }
-    g_memoryStick.m20 = m16016;
-    g_memoryStick.m24 = m16020;
-    g_memoryStick.m28 = D_1edf84;
+    g_memoryStick.replayData = ghostSaveBuffer;
+    g_memoryStick.replaySize = ghostSaveSize;
+    g_memoryStick.replayText = g_ghostSaveText;
     StartReplaySave(&g_memoryStick);
 }
 
@@ -1786,8 +1787,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
 {
     Row course, car;
 
-    FIND_SELECT(&course, g_courseDataBase, m15372);
-    FIND_SELECT(&car, g_carDataBase, m15364);
+    FIND_SELECT(&course, g_courseDataBase, selectedCourse);
+    FIND_SELECT(&car, g_carDataBase, selectedCar);
     char *p = g_courseDataBase.Field("SelectNum", course.rec);
     int size = s_cellSize[1];
     memcpy(g_cellValue, p, size);
@@ -1802,21 +1803,21 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
     int s = secs % 60;
     memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
     if (g_cellValue[0] == 7) {
-        const char **fmt = &D_1d12d8[GetLanguage()];
+        const char **fmt = &g_ghostSaveTitleFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
-        sprintf(D_1edf84, *fmt, name, g_carDataBase.Field("CarFullName", car.rec),
+        sprintf(g_ghostSaveText, *fmt, name, g_carDataBase.Field("CarFullName", car.rec),
                 minutes, s, ms);
     } else {
-        const char **fmt = &D_1d12f4[GetLanguage()];
+        const char **fmt = &g_ghostSaveClassFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
         int cls = g_cellValue[0];
-        sprintf(D_1edf84, *fmt, name, cls,
+        sprintf(g_ghostSaveText, *fmt, name, cls,
                 g_carDataBase.Field("CarFullName", car.rec), minutes, s, ms);
     }
-    g_memoryStick.m20 = m16016;
-    g_memoryStick.m24 = m16024;
-    g_memoryStick.m28 = D_1edf84;
+    g_memoryStick.replayData = ghostSaveBuffer;
+    g_memoryStick.replaySize = ghostSaveFirstEnd;
+    g_memoryStick.replayText = g_ghostSaveText;
     MemoryStickStartGhostSave(&g_memoryStick, slot);
 }
 
@@ -1844,8 +1845,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
 {
     Row course, car;
 
-    FIND_SELECT(&course, g_courseDataBase, m15372);
-    FIND_SELECT(&car, g_carDataBase, m15364);
+    FIND_SELECT(&course, g_courseDataBase, selectedCourse);
+    FIND_SELECT(&car, g_carDataBase, selectedCar);
     char *p = g_courseDataBase.Field("SelectNum", course.rec);
     int size = s_cellSize[1];
     memcpy(g_cellValue, p, size);
@@ -1853,9 +1854,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
     memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
     int k = g_cellValue[0] - 1;
     int n = c * 7 + k;
-    D_1ee084 = new char[0x80000];
-    g_memoryStick.m20 = D_1ee084;
-    g_memoryStick.m24 = 0x80000;
+    g_ghostBuffer = new char[0x80000];
+    g_memoryStick.replayData = g_ghostBuffer;
+    g_memoryStick.replaySize = 0x80000;
     MemoryStickStartGhostLoad(&g_memoryStick, n);
 }
 
@@ -1866,11 +1867,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState8ReadGhostDone()
 {
     if (MemoryStickStepGhostLoad(&g_memoryStick)) {
         if (Succeeded(&g_memoryStick))
-            g_logBuffer.Printf(4, "GhostLoad: %d\n", f_01730c(D_1ee084, g_memoryStick.m32));
+            g_logBuffer.Printf(4, "GhostLoad: %d\n", LoadReplayIntoSecondPlayer(g_ghostBuffer, g_memoryStick.loadedSize));
         else
-            f_014950();
-        if (D_1ee084)
-            f_1521c8(D_1ee084);
+            ClearSecondCarAndGhosts();
+        if (g_ghostBuffer)
+            ::operator delete[](g_ghostBuffer);
         queue.push(2);
     }
 }
@@ -1912,7 +1913,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState38StickOpBegin()
 void Sequence::CSingleRaceModeJob::SingleRaceState39StickOpResult()
 {
     if (StepVerify(&g_memoryStick)) {
-        if (g_memoryStick.m7 || !Succeeded(&g_memoryStick))
+        if (g_memoryStick.broken || !Succeeded(&g_memoryStick))
             queue.push(18);
         else
             queue.push(12);
@@ -1993,7 +1994,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState47Idle()
    WHAT IT DOES: Starts the wireless link exchange. */
 void Sequence::CSingleRaceModeJob::SingleRaceState48LinkStart()
 {
-    OpenErrorDialog((void *)&g_msgDialog, g_memoryStick.m0);
+    OpenErrorDialog((void *)&g_msgDialog, g_memoryStick.result);
 }
 
 /* @implements 0x00d1a4 us SingleRaceState49LinkDone
@@ -2034,7 +2035,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState53Idle()
 
 /* A screen request this file keeps for the whole game (built and destroyed by the screen
    code). */
-ScreenReq D_1edf6c;
+ScreenReq g_screenRequest;
 
 /* @implements 0x00d298 us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup constructs this file's screen request; at shutdown destroys it. */

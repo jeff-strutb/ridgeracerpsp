@@ -176,3 +176,31 @@ addr,name,evidence
 0x0192f8,SaveStreamWriteAll,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
 0x0193a8,SaveStreamReadAll,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
 0x01c7a4,SoundSetVolumePercent,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x014950,ClearSecondCarAndGhosts,src/sequence/RaceSetup.cpp: clears the parts of the setup that describe the second car and the ghosts
+0x0149e8,IsGhostMode,src/sequence/RaceSetup.cpp: tells whether the current race mode is one of the two ghost modes (2 or 6)
+0x014a08,GetGhostValue,"src/sequence/RaceSetup.cpp: returns a value of the current ghost, 0 when there is none"
+0x014a28,TakeGhostPending,"src/sequence/RaceSetup.cpp: takes the pending value of the current ghost, clearing it"
+0x015204,BuildRaceSetup,src/sequence/RaceSetup.cpp: builds the setup for a race from the player choices
+0x0156d4,BuildWirelessRaceSetup,src/sequence/RaceSetup.cpp: builds the setup of a wireless race
+0x015ec0,MarkSetupFromReplay,src/sequence/RaceSetup.cpp: marks the setup as coming from a replay
+0x016168,StepRaceRulesAndEffects,"src/sequence/RaceSetup.cpp: lets the rules object finish its result, then steps the race effects"
+0x016348,SaveRaceSetupAndGhosts,src/sequence/RaceSetup.cpp: saves the race setup and the two ghost records into the given buffer
+0x01730c,LoadReplayIntoSecondPlayer,src/sequence/RaceSetup.cpp: loads a saved replay into the second player slot
+0x099948,ModeJobDeliverEvent,plain alias of _ZN8Sequence8CModeJob12DeliverEventEii (src/sequence/ModeJobScript.cpp)
+0x0069ec,GameModeJobRequestMode,plain alias of _ZN6System12CGameModeJob11RequestModeEi (src/system/GameModeJob.cpp)
+0x043030,CustomControllerPressedCircleOrCross,plain alias of _ZN10Controller17CCustomController20PressedCircleOrCrossEv (src/system/CustomController.cpp)
+0x1d1114,g_singleRaceScriptTable,src/sequence/SingleRaceModeJob.cpp Begin stores it as the script table of the mode job
+0x1d118c,g_singleRaceScriptCode,src/sequence/SingleRaceModeJob.cpp Begin stores it as the script code of the mode job
+0x1edf50,g_carPreviewLoading,"src/sequence/SingleRaceModeJob.cpp state 4: set while the scene of the car being previewed loads, until it is no longer busy"
+0x1edf54,g_carPreviewRequest,src/sequence/SingleRaceModeJob.cpp state 4: the car the setup screen asked to show (v10(7))
+0x1edf58,g_carPreviewLoadingCar,src/sequence/SingleRaceModeJob.cpp state 4: the car whose scene was started; models are handed to the screen when it equals the request
+0x1edf5c,g_carPreviewActive,src/sequence/SingleRaceModeJob.cpp state 4: a car scene is up and must be reset when the player backs out
+0x1edf5d,g_coursePreviewActive,src/sequence/SingleRaceModeJob.cpp state 4: a course scene is up
+0x1edf60,g_coursePreviewRequest,src/sequence/SingleRaceModeJob.cpp state 4: the course the setup screen asked to show (v10(8))
+0x1edf64,g_coursePreviewLoadingCourse,src/sequence/SingleRaceModeJob.cpp state 4: the course whose scene was started
+0x1d3d3c,g_bgmMenuNo,src/sequence/SingleRaceModeJob.cpp state 12: the menu number passed to the music StartGame
+0x1d12d8,g_ghostSaveTitleFormat,"src/sequence/SingleRaceModeJob.cpp: per language sprintf format of the ghost save text (name, car full name)"
+0x1d12f4,g_ghostSaveClassFormat,"src/sequence/SingleRaceModeJob.cpp: per language sprintf format of the ghost save text (name, class)"
+0x1edf84,g_ghostSaveText,src/sequence/SingleRaceModeJob.cpp: the buffer the ghost save text is formatted into and handed to the memory stick
+0x1ee084,g_ghostBuffer,src/sequence/SingleRaceModeJob.cpp: the half megabyte buffer a ghost is read into (freed after LoadReplayIntoSecondPlayer)
+0x1edf6c,g_screenRequest,src/sequence/SingleRaceModeJob.cpp: a ScreenReq this file defines and keeps for the whole game (its static initialisation builds it)
