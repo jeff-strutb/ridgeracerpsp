@@ -34,7 +34,7 @@ int sceGeContinue(void);
 void GuPutCommand(int cmd, int arg);
 void GuPutFloatCommand(int cmd, float arg);
 void f_115aac(void);
-void f_118200(int a, int b);
+void f_118200(unsigned int flags, unsigned int v);
 extern int D_282878[4];
 extern int D_282898;
 extern unsigned int D_28289c;
@@ -847,8 +847,8 @@ void f_118a88(void);
 
 /* One 16 byte record of the table at D_1b3ca4; bytes 11 to 13 are used. */
 struct GuRec16 {
-    char pad[5];
-    unsigned char b5, b6, b7;
+    char pad0;
+    unsigned char b1, b2, b3, b4, b5, b6, b7;
     char pad1[3];
     unsigned char b11, b12, b13, b14, b15;
 };
@@ -1118,4 +1118,58 @@ void f_118d04(int x, int y, int w, int h)
         GuPutCommand(212, (y << 10) | x);
         GuPutCommand(213, (y2 << 10) | x2);
     }
+}
+
+/* @implements 0x115dec us f_115dec
+   WHAT IT DOES: Reserves n bytes (rounded up to words) in the display list behind a jump: writes a base-address command and a jump over the reserved space, moves the write pointer past it and returns the address of the reserved space.
+   HOW: end = current + (n + 3) / 4 * 4 + 8; command 16 gets bits 24 to 27 of end, command 8 (jump) the low 24 bits; lets the GE run unless a list is being built (D_28288c).
+   WAITS: no
+   entry: n; exit: the start of the reserved space */
+unsigned int *f_115dec(int n)
+{
+    struct GuList *l = D_282888;
+    unsigned int *p = l->current;
+    unsigned int end = (unsigned int)p + (n + 3) / 4 * 4 + 8;
+    *p++ = ((end >> 8) & 0xf0000) | 0x10000000;
+    *p++ = (end & 0xffffff) | 0x08000000;
+    l->current = (unsigned int *)end;
+    if (!D_28288c)
+        sceGeListUpdateStallAddr(D_282838[0], (void *)end);
+    return p;
+}
+
+/* @draft 0x118428 us f_118428
+   NOTE: 156 against 176 bytes: retail keeps the table offset (s4), its base (s3) and the record (s0), then copies the record into s4 in the
+   first call's delay slot and uses the copy for the last command; ours keeps one pointer. Cause not named.
+   WHAT IT DOES: Sends three float arguments from p to the commands named by bytes 2, 3 and 4 of record i of the 16 byte table, then the command named by byte 1 with a 2 bit mode and a kind flag.
+   HOW: kind 8 gives 2, kind 6 gives 1, else 0.
+   WAITS: no
+   entry: i, mode, kind, p; exit: none */
+void f_118428(int i, int mode, int kind, float *p)
+{
+    struct GuRec16 *r = &D_1b3ca4[i];
+    int m = mode & 3;
+    int k;
+    GuPutFloatCommand(r->b2, p[0]);
+    GuPutFloatCommand(r->b3, p[1]);
+    GuPutFloatCommand(r->b4, p[2]);
+    k = (kind == 8) ? 2 : (kind == 6);
+    GuPutCommand(r->b1, (m << 8) | k);
+}
+
+/* @implements 0x118200 us f_118200
+   WHAT IT DOES: Sends colour commands chosen by the bits of flags: bit 0 commands 85 and 88 (low 24 bits, top byte), bit 1 command 86, bit 2 command 87 (low 24 bits).
+   HOW: three tests.
+   WAITS: no
+   entry: flags, v; exit: none */
+void f_118200(unsigned int flags, unsigned int v)
+{
+    if (flags & 1) {
+        GuPutCommand(85, v & 0xffffff);
+        GuPutCommand(88, v >> 24);
+    }
+    if (flags & 2)
+        GuPutCommand(86, v & 0xffffff);
+    if (flags & 4)
+        GuPutCommand(87, v & 0xffffff);
 }
