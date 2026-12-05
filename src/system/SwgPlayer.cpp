@@ -1901,22 +1901,28 @@ void f_059848(char *p)
     f_05da50(s0);
 }
 
-/* @draft 0x05a30c us f_05a30c
-   WHAT IT DOES: Returns the element at index idx (44-byte records) of the array at +16 of
-   the object, or null when idx is negative or not below the element count (the count is
-   (end - begin) / 4 computed with a multiply by the constant 0xba2e8ba3).    Remaining difference: all 21 words differ: the constant-division count and branch order are not matched yet (size 76 vs 84).
-   */
-char *f_05a30c(char *p, int idx)
+/* @implements 0x05a30c us f_05a30c
+   WHAT IT DOES: returns the element at index idx (44-byte records) of the vector at +12 of the object, or null when idx is negative or not below the element count.
+   HOW: bounds test through the vector's inline size() (pointer difference of 44-byte records: the multiply by the inverse of 11); the address of the vector is taken after the null result is set, so the interblock scheduler's hoisted addiu lands behind the zero move; the element address reads the first pointer through the object.
+   WAITS: no
+   entry: a0 = object, a1 = index; exit: v0 = element or 0 */
+struct SwgE44 { char b[44]; };
+struct SwgVec44 {
+    int m0;
+    SwgE44 *first;
+    SwgE44 *last;
+    int size() { return last - first; }
+};
+struct SwgHold44 {
+    int m0, m4, m8;
+    SwgVec44 v;
+};
+extern "C" SwgE44 *f_05a30c(SwgHold44 *p, int idx)
 {
-    char *r = 0;
-    if (idx >= 0) {
-        int begin = *(int *)(p + 12 + 4);
-        int end = *(int *)(p + 12 + 8);
-        int n = (end - begin) >> 2;
-        if (idx < n * (int)0xba2e8ba3) {
-            char *base = *(char **)(p + 16);
-            r = base + idx * 44;
-        }
+    SwgE44 *r = 0;
+    SwgVec44 *v = &p->v;
+    if (idx >= 0 && idx < v->size()) {
+        r = p->v.first + idx;
     }
     return r;
 }
@@ -3395,9 +3401,9 @@ extern unsigned D_1a4d48;
 extern unsigned D_1a4d4c;
 extern unsigned D_1a4d50;
 extern unsigned D_1a4d54;
-extern char D_1d2ec8;
-extern char D_1d2f00;
-extern char D_1d3018;
+
+
+
 void f_05e4a8(void *, void *);
 void *SwgHeapAlloc(unsigned n);
 void f_0698e4(void *self, void *a1, void *a2, unsigned tag);
@@ -3990,30 +3996,17 @@ extern "C" void *f_067320(void *self, unsigned *obj) {
     return self;
 }
 /* @draft 0x065aa0 us f_065aa0
-   Remaining difference: retail keeps the loop cursor and the next pointer in two registers (two moves per iteration) and the body is 76 bytes; this body is 72 bytes with one register.
-   WHAT IT DOES: copies the two-word entries from [first, last) to dst, bumping the reference count of each non-null second word; returns the advanced dst. */
-struct SwgFPair {
-    unsigned w0;
-    unsigned *w1;
-};
-
-extern "C" SwgFPair *f_065aa0(SwgFPair *first, SwgFPair *last, SwgFPair *dst) {
-    if (first == last) {
-        return dst;
+   Remaining difference (14 of 19 words): retail keeps a second register for the source element (a3, set from a0 before the loop and from the incremented value at its end: a copy of the cursor that loop.c turned into a giv) and loads the count before the object; here the loads go straight through the cursor. A post-increment `*first++` does make a separate copy but moves the increment into the null-guarded arm (retail increments on both paths), so it is not the shape.
+   WHAT IT DOES: copies the counted handles of [first, last) into dst in place (std::uninitialized_copy), skipping null slots; returns the end of the filled range. */
+static inline void SwgConstructHandle(CountedHandle *p, const CountedHandle &v) { new (p) CountedHandle(v); }
+extern "C" CountedHandle *f_065aa0(CountedHandle *first, CountedHandle *last, CountedHandle *dst) {
+    CountedHandle *cur = dst;
+    try {
+        for (; first != last; ++first, ++cur) SwgConstructHandle(cur, *first);
+        return cur;
+    } catch (...) {
+        throw;
     }
-    SwgFPair *cur = first;
-    do {
-        if (dst != 0) {
-            dst->w0 = cur->w0;
-            dst->w1 = cur->w1;
-            if (cur->w1 != 0) {
-                *cur->w1 = *cur->w1 + 1;
-            }
-        }
-        cur++;
-        dst++;
-    } while (cur != last);
-    return dst;
 }
 
 /* @implements 0x0655dc us f_0655dc
@@ -4090,64 +4083,34 @@ extern "C" void *f_06a888(void *self) {
     new (self) SwgFC06a888(n);
     return self;
 }
+struct SwgPmRet { int a, b, c; };
+struct SwgPmObj { };
+typedef SwgPmRet (SwgPmObj::*SwgPmFn)(int);
 /* @draft 0x065d94 us f_065d94
-   Remaining difference: not yet compared word by word.
-   WHAT IT DOES: looks up the pointer-to-member entry in table D_1d2ec8 at the index in desc+12, applies its this-adjustment to obj, dispatches through the pointer directly or through the vtable when the adjustment's low bit is set, and returns self. */
-extern "C" void *f_065d94(void *self, unsigned char *obj, void *a2, unsigned *desc) {
-    unsigned *e = (unsigned *)((char *)&D_1d2ec8 + desc[3] * 8);
-    unsigned adj = e[1];
-    unsigned ptr = e[0];
-    volatile unsigned adjSlot = adj;
-    unsigned char *thisp = obj + ((int)adj >> 1);
-    void *fn;
-    if ((*(volatile unsigned char *)&adjSlot & 1) != 0) {
-        unsigned *vt = *(unsigned **)thisp;
-        fn = *(void **)((char *)vt + ptr);
-    } else {
-        fn = (void *)ptr;
-    }
-    ((void (*)(void *, void *, void *, void *))fn)(self, thisp, a2, thisp);
-    return self;
+   Remaining difference: the by-value result is built through the hidden pointer as retail does, but the flag chain (lbu/xori/andi) is allocated v1 and the function pointer v0; retail has them the other way (three words).
+   WHAT IT DOES: calls the pointer-to-member of table D_1d2ec8 selected by desc[3] on obj with x, returning the callee's by-value result through the hidden pointer (the pointer is the return value). */
+extern SwgPmFn D_1d2ec8[];
+extern "C" SwgPmRet f_065d94(SwgPmObj *obj, int x, int *desc) {
+    SwgPmFn pm = D_1d2ec8[desc[3]];
+    return (obj->*pm)(x);
 }
 
 /* @draft 0x0663f0 us f_0663f0
-   Remaining difference: not yet compared word by word.
-   WHAT IT DOES: looks up the pointer-to-member entry in table D_1d2f00 at the index in desc+12, applies its this-adjustment to obj, dispatches through the pointer directly or through the vtable when the adjustment's low bit is set, and returns self. */
-extern "C" void *f_0663f0(void *self, unsigned char *obj, void *a2, unsigned *desc) {
-    unsigned *e = (unsigned *)((char *)&D_1d2f00 + desc[3] * 8);
-    unsigned adj = e[1];
-    unsigned ptr = e[0];
-    volatile unsigned adjSlot = adj;
-    unsigned char *thisp = obj + ((int)adj >> 1);
-    void *fn;
-    if ((*(volatile unsigned char *)&adjSlot & 1) != 0) {
-        unsigned *vt = *(unsigned **)thisp;
-        fn = *(void **)((char *)vt + ptr);
-    } else {
-        fn = (void *)ptr;
-    }
-    ((void (*)(void *, void *, void *, void *))fn)(self, thisp, a2, thisp);
-    return self;
+   Remaining difference: the by-value result is built through the hidden pointer as retail does, but the flag chain (lbu/xori/andi) is allocated v1 and the function pointer v0; retail has them the other way (three words).
+   WHAT IT DOES: calls the pointer-to-member of table D_1d2f00 selected by desc[3] on obj with x, returning the callee's by-value result through the hidden pointer (the pointer is the return value). */
+extern SwgPmFn D_1d2f00[];
+extern "C" SwgPmRet f_0663f0(SwgPmObj *obj, int x, int *desc) {
+    SwgPmFn pm = D_1d2f00[desc[3]];
+    return (obj->*pm)(x);
 }
 
 /* @draft 0x066728 us f_066728
-   Remaining difference: not yet compared word by word.
-   WHAT IT DOES: looks up the pointer-to-member entry in table D_1d3018 at the index in desc+12, applies its this-adjustment to obj, dispatches through the pointer directly or through the vtable when the adjustment's low bit is set, and returns self. */
-extern "C" void *f_066728(void *self, unsigned char *obj, void *a2, unsigned *desc) {
-    unsigned *e = (unsigned *)((char *)&D_1d3018 + desc[3] * 8);
-    unsigned adj = e[1];
-    unsigned ptr = e[0];
-    volatile unsigned adjSlot = adj;
-    unsigned char *thisp = obj + ((int)adj >> 1);
-    void *fn;
-    if ((*(volatile unsigned char *)&adjSlot & 1) != 0) {
-        unsigned *vt = *(unsigned **)thisp;
-        fn = *(void **)((char *)vt + ptr);
-    } else {
-        fn = (void *)ptr;
-    }
-    ((void (*)(void *, void *, void *, void *))fn)(self, thisp, a2, thisp);
-    return self;
+   Remaining difference: the by-value result is built through the hidden pointer as retail does, but the flag chain (lbu/xori/andi) is allocated v1 and the function pointer v0; retail has them the other way (three words).
+   WHAT IT DOES: calls the pointer-to-member of table D_1d3018 selected by desc[3] on obj with x, returning the callee's by-value result through the hidden pointer (the pointer is the return value). */
+extern SwgPmFn D_1d3018[];
+extern "C" SwgPmRet f_066728(SwgPmObj *obj, int x, int *desc) {
+    SwgPmFn pm = D_1d3018[desc[3]];
+    return (obj->*pm)(x);
 }
 
 } /* namespace swgF */
