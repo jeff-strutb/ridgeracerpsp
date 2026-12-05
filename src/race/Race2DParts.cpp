@@ -581,27 +581,20 @@ int C2DList::CreatePiece(int id)
     return r;
 }
 
-/* @draft 0x0f62e4 us _ZN2Fj7C2DList8AddPieceEPNS_17C2DDecorationBaseE
+/* @implements 0x0f62e4 us _ZN2Fj7C2DList8AddPieceEPNS_17C2DDecorationBaseE
    WHAT IT DOES: Adds a piece to the list (up to 31). Returns its place, or -1 when the list
    is full.
-   Remaining difference: allocation; retail sets the -1 result first into t0 and builds the
-   slot address in a2 and the new count in a3 (here a3, a2 and v0, the -1 in the branch
-   slot).
-   Diagnosis (2026-11-16, greg): here the new count (reg 190) is local to its block and takes
-   v0, global order is 185 182 184 189 183 so r (184) gets a2 and the slot (189) a3. Retail's
-   a2 slot / a3 count / t0 r means its count+1 was a global pseudo ranked above r, and r
-   came last; the source shape that makes count+1 cross a block (or r rank lowest) is not
-   yet found. No change made. */
+   HOW: two returns (`return n` inside the guard, `return -1` after it); with the single result
+   variable r the allocator numbers the -1 last and gives the registers the other way round. */
 int C2DList::AddPiece(C2DDecorationBase *p)
 {
-    int r = -1;
     int n = count;
     if (n != 31) {
         piece[n] = p;
-        r = n;
         count = n + 1;
+        return n;
     }
-    return r;
+    return -1;
 }
 
 /* @implements 0x0f6314 us _ZN2Fj7C2DList13ShowPieceKindEih
@@ -685,21 +678,19 @@ int C2DList::IsCourseMirrored()
     return 0;
 }
 
-/* @draft 0x0f6468 us _ZN2Fj7C2DList8f_0f6468Ev
+/* @implements 0x0f6468 us _ZN2Fj7C2DList8f_0f6468Ev
    WHAT IT DOES: Returns 1 when a race is running and it is of kind 1.
-   Remaining difference: retail loads the compared kind 1 separately from the result's 1
-   (li a0,1 and li v0,1); here one register holds both. The same spelling for kind 2
-   (0x0f6494) is byte-exact.
-   Diagnosis (2026-11-16): cse1 (.09.cse) replaces the compare's constant pseudo with r (reg
-   183, set to 1 in the same extended block), so one register holds both. Retail's li v0,1
-   sits after the lw, as if the 1 were still a separate value at reload. No source lever
-   found that keeps r out of cse's const_int 1 class; untried: r of another type/mode. */
+   HOW: written as `if (race && kind == 1) return 1; return 0;` (two returns): the kind 1 compare
+   constant then stays a separate register from the result's 1. With the `int r = 1; ... r = 0`
+   spelling (as kind 2, 0x0f6494 uses) cse1 merges the compare's 1 into r, because the constant
+   is equal to r's 1; for kind 2 the constants differ so that spelling is exact there.
+   WAITS: no
+   entry: g_raceInfo; exit: 1 or 0 */
 int C2DList::f_0f6468()
 {
-    int r = 1;
-    if (!g_raceInfo || g_raceInfo->m20 != 1)
-        r = 0;
-    return r;
+    if (g_raceInfo && g_raceInfo->m20 == 1)
+        return 1;
+    return 0;
 }
 
 /* @implements 0x0f6494 us _ZN2Fj7C2DList8f_0f6494Ev

@@ -7,7 +7,7 @@
    scripts by their probability byte. A one byte condition helper (its own object file) maps
    file numbers of 30000 and above and tests the per-speaker options. */
 
-void SoundDebugPrint(const char *fmt, ...);
+int SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int SoundRandom(void);
@@ -209,11 +209,13 @@ Ent *CData::GetScriptEntry(unsigned short table, short sub)
     return (Ent *)((char *)tables + s->off) + sub;
 }
 
-/* @draft 0x10af20 us _ZN5Radio5CData17GetTableConditionEts
+/* @implements 0x10af20 us _ZN5Radio5CData17GetTableConditionEts
    WHAT IT DOES: Returns the condition table cell of the given table and condition (the
    table follows the sub headers, one row per table), or 0 for an unknown table.
-   DRAFT: the condition check's error print is placed out of line here; retail keeps it as
-   the fall-through, with the unknown-table print cross-jumped into its call. */
+   HOW: the condition arm writes `r = 0` into one result variable (so the print arm carries no
+   `return 0`, which would be predicted unlikely and moved out of line behind the epilogue); the
+   print function is declared int, so its call sets v0 and the `move v0,zero` after it stays
+   out of the jal delay slot (retail's `jal; nop; move v0,zero`). */
 short *CData::GetTableCondition(unsigned short table, short cond)
 {
     short idx = GetTableIndex(table);
@@ -224,12 +226,15 @@ short *CData::GetTableCondition(unsigned short table, short cond)
     int n = GetConditionNum();
     if (n < 0)
         return 0;
+    short *r;
     if ((cond < 0) & (cond >= n)) {
         SoundDebugPrint("RadioData: GetTableCondition Failed! Invaild Condition[%d]\n", cond);
-        return 0;
+        r = 0;
+    } else {
+        short k = cond + idx * n;
+        r = (short *)&tables->sub[GetTableNum()] + k;
     }
-    short k = cond + idx * n;
-    return (short *)&tables->sub[GetTableNum()] + k;
+    return r;
 }
 
 /* @implements 0x10aff0 us _ZN5Radio5CData11GetSubIndexEts
@@ -690,16 +695,12 @@ int CData::AddToLog(Ent *e)
     return 0;
 }
 
-static inline bool InQue(Ent *e)
-{
-    return g_radioPlayer->IsEntryQueued(e) == 1;
-}
-
-/* @draft 0x10bc58 us _ZN5Radio5CData16IsRecentlyPlayedEPNS_3EntE
+/* @implements 0x10bc58 us _ZN5Radio5CData16IsRecentlyPlayedEPNS_3EntE
    WHAT IT DOES: Tells whether the entry (as IsEqualFileNo compares) is in the log or the
    player's queue.
-   DRAFT: retail computes the queue test into v0 and copies it to the result register v1;
-   here it lands in v1 directly (one word short). */
+   HOW: the queue test is written `if (IsEntryQueued(e) == 1) return 1; return 0;`; if-conversion
+   then makes the flag in a temporary and copies it to the result register (the `move v1,v0`
+   retail has); `return IsEntryQueued(e) == 1` stores the flag into the result directly. */
 int CData::IsRecentlyPlayed(Ent *e)
 {
     int pos = logHead;
@@ -710,7 +711,9 @@ int CData::IsRecentlyPlayed(Ent *e)
         if (pos >= logMax)
             pos = 0;
     }
-    return InQue(e);
+    if (g_radioPlayer->IsEntryQueued(e) == 1)
+        return 1;
+    return 0;
 }
 
 }
