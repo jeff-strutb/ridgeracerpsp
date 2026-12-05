@@ -1837,7 +1837,7 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
 }
 /* @draft 0x073840 us f_073840
    WHAT IT DOES: opens the on-screen keyboard: clears and fills the 64-character title buffer D_1d3320 from the zero-terminated string in, clears the result block D_241434 and the 7-character initial text D_1d3310 and fills the latter from the signed bytes of init, then builds the OSK parameter block D_2413c0 (size 64, language from _Z11GetLanguagev mapped to 0/2/3/4/1, one data block D_241400 pointing at the buffers) and calls sceUtilityOskInitStart; returns 0.
-   Remaining difference (59 of 129 words, same size): the language chain now stores D_2413c0[1] in each arm, as retail. Left: global-alloc ranks the parameter `in` (183) before the copy pointer `d` (185) (equal costs 11096, the lower pseudo wins), so ours has in=s0, d=s1 where retail has d=s0, in=s1; a local copy `c = in` is propagated and changes nothing. The rest (the D_241434 zero stores and the D_2413c0/D_241400 store order) follows the register numbers. */
+   Remaining difference (59 of 129 words, same size): the language chain now stores D_2413c0[1] in each arm, as retail. Left: global-alloc ranks the parameter `in` (183: 5 refs, freq 2774, live length 14, priority 3962) above the copy pointer `d` (185: 5 refs, same freq, length 30, priority 1849); retail needs d first, which takes a length of `in` above 30 (born at entry) or d's below 14, neither reachable from the source, so ours has in=s0, d=s1 where retail has d=s0, in=s1; a local copy `c = in` is propagated and changes nothing. The rest (the D_241434 zero stores and the D_2413c0/D_241400 store order) follows the register numbers. */
 
 
 void *memset(void *, int, unsigned int);
@@ -4822,7 +4822,7 @@ void _ZN6Select9CMainMenu5SetupEPvS1_(void *self, int a, char *p)
     _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
 /* @draft 0x071510 us f_071510
-   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
+   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Allocation figures (allocpri, rule 74): block-local order is by priority, the second scale load B (302: refs 3, span 30) has priority 1 and the quotient A (253: refs 2) 0, so B takes $f2 first; A would go first only if B's span were 31 or more (its priority truncates to 0 and the earlier-born A wins), one instruction of live range the source does not control. Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
    WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with CarListAllocate and CarListSet. */
 
 extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
@@ -5011,7 +5011,7 @@ inline YDer::YDer() {
 void f_071510(void *self) { new (self) XDer; }
 
 /* @draft 0x07183c us f_07183c
-   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
+   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Allocation figures (allocpri, rule 74): block-local order is by priority, the second scale load B (302: refs 3, span 30) has priority 1 and the quotient A (253: refs 2) 0, so B takes $f2 first; A would go first only if B's span were 31 or more (its priority truncates to 0 and the earlier-born A wins), one instruction of live range the source does not control. Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
    WHAT IT DOES: twin of f_071510 using the float constants at D_1a5284..D_1a529c: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with CarListAllocate and CarListSet. */
 void f_07183c(void *self) { new (self) YDer; }
 
@@ -5039,7 +5039,8 @@ void f_0933f8(int, int);
 #define VT(self, i) ((*(int (***)(void *, ...))(self))[i])
 
 /* @draft 0x06c61c us _ZN6Select9CBaseMenu4StepEv
-   Remaining difference: retail reloads the lock byte (+36) into a1 before the D_2413bc store on the join paths (4 bytes larger, delay slots differ); the D_1d3290/D_1d32d0 address hi part is formed in a0 in retail (v1/v0 here).
+   Remaining difference (14 of 192 words, same size): the lock byte (+36) is a bool (74 -> 14 words: as a char it has alias set 0 and the lbu stayed behind the D_2413bc store).
+   Left: (1) the D_1d3290/D_1d32d0 address: retail forms hi and lo in the same register a0 (`lui a0; addiu a0,a0,lo`), here the hi part is a separate pseudo in v1/v0 (if/else and ?: spellings give the same); (2) in the D_2413b4 = 0 arm retail keeps `lbu a1,36(s0)` behind the store (delay slot of the jump) while here it moves above `lui v0; sw`, but in the D_2413bc join it is above the store as in retail, so the two stores do not alias the lock byte alike in retail; the type of D_2413b4 is not known; (3) virtual slot 9: retail takes the vtable pointer in v0 and the slot in v1, here the reverse; (4) `li v0,1; sb v0,454` is v1 in retail.
    WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16. */
 int _ZN6Select9CBaseMenu4StepEv(void *self)
 {
@@ -5047,7 +5048,7 @@ int _ZN6Select9CBaseMenu4StepEv(void *self)
     char *dp;
     if (at<int>(self, 4) == 0)
         return 1;
-    if (at<unsigned char>(self, 36) != 0) {
+    if (at<bool>(self, 36) != 0) {
         VT(self, 9)(self);
         return 0;
     }
@@ -5055,7 +5056,7 @@ int _ZN6Select9CBaseMenu4StepEv(void *self)
     if (g_mainLoopJob[12] == 0)
         goto slow;
 check:
-    if (at<unsigned char>(self, 36) != 0)
+    if (at<bool>(self, 36) != 0)
         return 0;
     if (g_mainLoopJob[14] != 0) {
         g_menuScrollStep += D_1a51d0;
@@ -5066,7 +5067,10 @@ check:
     _Z13BeginCallListv();
     GuDisable(1);
     f_1187d8(0, 0);
-    dp = (g_menuRandomSeedInit & 1) ? D_1d3290 : D_1d32d0;
+    if (g_menuRandomSeedInit & 1)
+        dp = D_1d3290;
+    else
+        dp = D_1d32d0;
     f_11610c(dp);
     g_menuRandomSeedInit = g_menuRandomSeedInit + 1;
     f_04b2b4(sub);
