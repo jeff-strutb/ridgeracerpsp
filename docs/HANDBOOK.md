@@ -94,3 +94,24 @@ From the stream replayer and libstdc++ fstream code (w14; each rule made the nam
     destructor only after the call returns (0x062108, w17).
 27. **Stack slots are handed out in declaration order, lowest address first**: `Pr t; G g;` with
     an empty-destructor G gives frame 48 with t at sp+0 (0x04f7ec, w17).
+
+Library code (w15, w16; each rule made the named functions EXACT):
+
+28. **Library objects are written from the library's own source, through the toolchain's own
+    headers**, and usually match on the first compile: newlib (fclose, _strtoul_r, __sccl,
+    0x169a84 ...), libsupc++ (<typeinfo>, <cxxabi.h>, 0x1535c0-0x154448), libgcc
+    unwind-dw2-fde (0x1677fc-0x16890c). Identify the library from rtti.csv vtables and strings
+    first.
+29. **A template class instantiated as a whole**: `template class std::basic_string<char>;` with
+    members tagged by mangled name. One member instantiated alone compiles differently (callees
+    not yet emitted get inlined: _M_mutate 428 bytes alone, 420 whole-class) (0x14d554).
+    `#define _IN_GCC_LIB` before `#include <string>` supplies what gthr-default.h needs.
+30. **Pointer signedness decides lb or lbu**: `char *` gives lb (__sccl 0x16d840), `const
+    unsigned char *` gives lbu (_mbrtowc_r 0x16da00).
+31. **`x == 0 || x == -1` folds into one unsigned range test**; written as `if (x == 0) A; else if
+    (x == -1) A;` the compares stay separate (0x152090).
+32. **`(double)FLT_MAX` written through `static inline float Max() { return __FLT_MAX__; }`**
+    stays a run-time __extendsfdf2 of a .rodata float; the bare constant folds (0x151e00).
+33. **PSP syscall glue**: `switch (fd) { case 0: h = sceKernelStdin(); ... default: h = fd; }`
+    into a separate `h`, then `r = -9; if (h >= 0) r = sceIoX(h, ...); return r;` (0x1694ac,
+    0x169550, 0x1696ac, 0x1697c8). Assigning back into fd changes the allocation.

@@ -1,9 +1,0 @@
-addr,name,evidence
-0x129590,strtol,"newlib strtol wrapper: calls _strtol_r (0x1293e0) with the reent block; its result is used as a long by the num_get helper 0x151af0"
-0x125b50,__getreent,"returns the reent block pointer (a global); callers store 0 to its first word (errno = 0) and compare it to 34 (ERANGE)"
-0x16bc5c,strtoul,"52 byte wrapper of the same shape as strtol 0x129590 calling _strtoul_r (0x16babc, no signed limit constants); used for unsigned long by the num_get helper 0x151ba8"
-0x16b7b4,strtoll,"52 byte wrapper calling 0x16b7e8, which loads the signed limits 0x7fffffff/0x80000000 as a 64 bit pair; the helper 0x151c60 stores both result words"
-0x16bc90,strtoull,"52 byte wrapper calling 0x16bcc4 (unsigned, no signed limit constants); the helper 0x151d30 stores both result words"
-0x16ae8c,strdup,"16 byte wrapper passing the reent block to _strdup_r (0x16aeb0); the num_get float helpers duplicate the setlocale result with it and free it afterwards"
-0x12937c,strtod,"wrapper taking (text, end pointer) and returning a 64 bit floating point value in v0/v1 (stored as a double by the num_get helper 0x151f84), after the reent block like strtol 0x129590"
-0x164b38,__gtdf2,"libgcc soft double compare: called with the magnitude and the widened largest float, result tested with blez (greater than) by the float converter 0x151e00"

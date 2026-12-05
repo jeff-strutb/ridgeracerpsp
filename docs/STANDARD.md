@@ -42,7 +42,8 @@ The only mechanical checks before a push are the two in
    excluded category.
 5. **Libraries are their own project.** Code that `config/us/fence.csv` classes
    as library (libstdc++, libsupc++, newlib, libgcc, libm, the CRT, import stubs)
-   is never counted in the game's progress.
+   is never counted in the game's progress. Library code identified by evidence
+   (`config/us/classified.csv`) and decompiled lives in `src/lib/`.
 6. **Unknown code is decompiled, tracked, and not counted.** Code the fence
    classes as unknown (proven neither game nor library) is decompiled to the
    same standard and tracked as its own class with its own M1/M2, outside the
