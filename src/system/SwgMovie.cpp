@@ -65,6 +65,11 @@ struct Item252 {
     char pad28[8];
     int m36;
     int m40;
+    void SetRange(int a, int b)
+    {
+        m36 = a;
+        m40 = b;
+    }
 };
 
 /* The renderer; the slots used here are named by what the callers pass. */
@@ -259,7 +264,7 @@ struct Movie {
     int m284;
     float m288, m292;
     int bits[8];
-    char m328;
+    bool m328;
 
     Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, unsigned char v268);
     ~Movie();
@@ -396,7 +401,11 @@ void Movie::f_15b950(void *file)
    and build the +244 object from the entry the header names, and tells the sound controller.
    HOW: renderer slots 6, 4 and 5, f_15c07c for the root name.
    WAITS: no
-   entry: a0 this; exit: none */
+   entry: a0 this; exit: none
+   Remaining difference (15 of 73 words): retail stores the result of f_15c07c (+248) before loading the
+   arguments of the next renderer call (the file data pointers); here those loads are issued first. The
+   flag at +328 is a bool (a char store would be ordered against every other store): that moved the nine
+   clearing stores into retail's order (24 -> 15 words). */
 void Movie::f_15ba88()
 {
     int p = item244;
@@ -699,13 +708,12 @@ void Movie::SetRange(int a, int b, int c)
     }
 }
 
-/* @draft 0x15c200 us _ZN3swg5Movie8f_15c200Ev
+/* @implements 0x15c200 us _ZN3swg5Movie8f_15c200Ev
    WHAT IT DOES: Refreshes the object at +252 from the stored range: with no range the object is
    cleared; otherwise the renderer provides one for the range start, it receives the range end
    and its derived value, and when it is a new object it is stored and f_15fe18 is run on it.
-   HOW: renderer virtual slot 8, two stores, compare with the old object.
-   (Draft: 7 words differ after the call: retail copies the result to a2 first and loads +276 before +272;
-   the store order in the source makes no difference. Cause not found.)
+   HOW: renderer virtual slot 8, then the two range words are passed to a setter, so both are loaded before either
+   is stored (the stored int and the loaded int would otherwise be ordered), compare with the old object.
    WAITS: no
    entry: a0 this; exit: none */
 void Movie::f_15c200()
@@ -715,8 +723,7 @@ void Movie::f_15c200()
         return;
     }
     Item252 *n = renderer->v8(range256);
-    n->m36 = range272;
-    n->m40 = m276;
+    n->SetRange(range272, m276);
     if (n != item252) {
         item252 = n;
         f_15fe18(n);
