@@ -15,6 +15,15 @@ struct IdMatch {
     bool operator()(const Item36 &item) const { return item.id == id; }
 };
 
+/* The selector's item array: first, one past the last, end of storage. */
+struct ItemVec {
+    Item36 *first;
+    Item36 *last;
+    Item36 *cap;
+    Item36 *begin() { return first; }
+    Item36 *end() { return last; }
+};
+
 class ItemTable {
 public:
     void SelectById(int id);
@@ -22,25 +31,26 @@ public:
     int p0;
     int p4;
     int p8;
-    std::vector<Item36> items;
+    ItemVec items;
     int p24;
     int selected;
 };
 
-/* @draft 0x15fe3c us _ZN9ItemTable10SelectByIdEi
+/* @implements 0x15fe3c us _ZN9ItemTable10SelectByIdEi
    WHAT IT DOES: selects the item with the given id: its index, or -1 when there is none.
    HOW: find_if over the item array with an id predicate; the index is the distance from the
    start in 36-byte items.
    WAITS: no
-   NOTE: DRAFT, 120 bytes in retail against 104 here: retail keeps this+12 (the item vector) in s0 and
-   reloads the end through it but the begin through this; the source shape that gives that is not found.
    entry: a0 = this, a1 = id; exit: writes selected */
 void ItemTable::SelectById(int id)
 {
     IdMatch match;
     match.id = id;
-    Item36 *found = std::find_if(items.begin().base(), items.end().base(), match);
-    selected = (found == items.end().base()) ? -1 : found - items.begin().base();
+    Item36 *found = std::find_if(items.begin(), items.end(), match);
+    if (found == items.end())
+        selected = -1;
+    else
+        selected = found - items.begin();
 }
 
 /* @implements 0x160454 us _ZSt7find_ifIP6Item367IdMatchET_S3_S3_T0_St26random_access_iterator_tag
@@ -100,7 +110,7 @@ struct ItemSelector {
     ItemOwner *owner;
     int p4;
     int p8;
-    std::vector<Item36> items;
+    ItemVec items;
     int p24;
     int current;
     int hot;
@@ -142,12 +152,12 @@ void SetHotItem(ItemSelector *s, int index)
 {
     if (s->hot != index) {
         if (s->hot != -1) {
-            EventTable *t = s->owner->lookup->Find(s->items[s->hot].id);
+            EventTable *t = s->owner->lookup->Find(s->items.first[s->hot].id);
             if (t)
                 FireEventTable(t, 0x800);
         }
         if (index != -1) {
-            EventTable *t = s->owner->lookup->Find(s->items[index].id);
+            EventTable *t = s->owner->lookup->Find(s->items.first[index].id);
             if (t)
                 FireEventTable(t, 0x400);
         }
@@ -183,7 +193,7 @@ void ItemSelector::f_1602ec()
     if (hot == -1)
         id = -1;
     else {
-        Item36 *p = items.begin().base() + hot;
+        Item36 *p = items.begin() + hot;
         id = p->id;
     }
     if (id == -1)
@@ -210,7 +220,7 @@ void ItemSelector::f_1603a0()
     if (hot == -1)
         id = -1;
     else {
-        Item36 *p = items.begin().base() + hot;
+        Item36 *p = items.begin() + hot;
         id = p->id;
     }
     if (id == -1)
@@ -254,26 +264,31 @@ struct HitTest {
    entry: this, the query; exit: nothing */
 void ItemSelector::f_160250(HitQuery *q)
 {
-    Item36 *found = std::find_if(items.begin().base(), items.end().base(), HitTest(owner, q));
-    SetHotItem(this, found == items.end().base() ? -1 : found - items.begin().base());
+    Item36 *found = std::find_if(items.begin(), items.end(), HitTest(owner, q));
+    if (found == items.end())
+        SetHotItem(this, -1);
+    else
+        SetHotItem(this, found - items.begin());
 }
 
-/* @draft 0x1601c4 us _ZN12ItemSelector8f_1601c4EPK7Command
+/* @implements 0x1601c4 us _ZN12ItemSelector8f_1601c4EPK7Command
    WHAT IT DOES: makes the item whose id the command names the hot one.
    WAITS: no
    entry: this, the command; exit: nothing */
 void ItemSelector::f_1601c4(const Command *c)
 {
     int id = c->id;
-    int index = -1;
-    if (id != -1) {
+    if (id == -1)
+        SetHotItem(this, -1);
+    else {
         IdMatch match;
         match.id = id;
-        Item36 *found = std::find_if(items.begin().base(), items.end().base(), match);
-        if (found != items.end().base())
-            index = found - items.begin().base();
+        Item36 *found = std::find_if(items.begin(), items.end(), match);
+        if (found == items.end())
+            SetHotItem(this, -1);
+        else
+            SetHotItem(this, found - items.begin());
     }
-    SetHotItem(this, index);
 }
 
 /* @implements 0x160544 us _ZSt7find_ifIP6Item367HitTestET_S3_S3_T0_St26random_access_iterator_tag
