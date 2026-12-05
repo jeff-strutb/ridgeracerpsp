@@ -3471,14 +3471,20 @@ extern "C" void *f_069aa4(void *self, void *a1, void *a2) {
     return self;
 }
 
-/* @draft 0x0655a4 us f_0655a4
-   Remaining difference: retail returns through a restored frame of 56 bytes with the ra reload scheduled after the null test; this body is 60 bytes.
-   WHAT IT DOES: allocates a 12-byte node and, when the node is non-null, stores the first word of the source at its third word. Returns nothing. */
-extern "C" void f_0655a4(void *unused, unsigned *src) {
-    unsigned *node = (unsigned *)SwgHeapAlloc(12);
-    if (node + 2 != 0) {
-        node[2] = *src;
-    }
+/* @implements 0x0655a4 us f_0655a4
+   WHAT IT DOES: allocates a 12-byte node and, when the address of its third word is non-null, constructs the first word of the source there. Returns the node.
+   HOW: placement new through a throw() operator keeps the null test on node + 8; returning the node gives the node pseudo enough references to keep v0 (the temporary address goes to v1).
+   WAITS: no
+   entry: a1 = source word pointer; exit: v0 = node */
+struct Word0655a4 {
+    unsigned v;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    Word0655a4(unsigned x) : v(x) {}
+};
+extern "C" void *f_0655a4(void *unused, unsigned *src) {
+    char *node = (char *)SwgHeapAlloc(12);
+    new (node + 8) Word0655a4(*src);
+    return node;
 }
 
 /* @implements 0x065634 us f_065634
