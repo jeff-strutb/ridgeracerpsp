@@ -231,6 +231,9 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     int stores, distinct fields of one struct never conflict, array elements do; a `bool` flag
     doesn't act as alias set 0 the way a `char` does (CCamOnBoard 0x0f4330, Movie 0x15ba88). Two
     products passed as setter arguments load both operands first (Scale 0x15d494, w34).
+    Check a field's real type before reordering source: CCamTV::Set 0x07f600 hoists the car+84
+    int load above the store to `shotData` only once that field is typed `TVCameraData *` (6 -> 0
+    words, w83).
 67. **Double comparisons are soft-float libcalls and take their natural spelling**: `x < c` calls
     `__ltdf2` (0x164c48) and `x >= c` calls `__gedf2` (0x164bc0). Those two addresses had their
     names swapped until 2026-12-04 (fixed from their NaN results, w13/w33), and earlier sources
@@ -276,3 +279,45 @@ From swg::MovieController's drawing code (w37; each rule made the named function
 77. **A weak reference the linker resolved to 0** is `lui/addiu` of 0 with no relocation in retail:
     declare it `void hook(void) __asm__("(0)") __attribute__((weak));` and test `if (&hook)`
     (0x1698a4 `_exit`, w65).
+78. **Declare a pointer into a global where retail forms it, not at the top**: when retail builds
+    a pointer into a global struct after an intervening call, only the shared `%hi` is hoisted
+    above the call (kept in a callee-saved register and reused). Write the declaration after the
+    call (`CCamProto::Set(cp); Areas *areas = ...;`). Likewise, when retail computes both operands
+    of two calls before the first call (`pos - 1000`, `pos + 1000`, then `WrapIndex` twice), write
+    both computations first. Evidence: CCamTV::Set 0x07f600, 104 -> 6 words (w83).
+79. **A tag's mangle fixes the callee's parameter types; a caller needing another spelling gets a
+    second name**: when a function's tag mangles pointer parameters (`EPKfS2_`) but callers pass it
+    as a pointer-to-member with const references, do not retag it; add the reference mangle for the
+    same address as a row in `symbols.d` (`_ZN3swg15MovieController11SetPositionERKfS2_`, and
+    `...9GotoFrameERKi`, `...9GotoLabelERKi` for 0x15f1bc, 0x15f714, 0x15f7dc; w83). For a callee
+    whose tag says `Ev` but whose callers pass arguments (CSeBank StopChannel, SetChannelVolume,
+    IsChannelFree), callers use an asm-labelled declaration that follows the tag (RallyX.cpp, w83).
+
+## Shared facts
+
+Layouts, globals and callees that several files use. Name them the same way everywhere.
+
+- **Race car** (w83): +76 active (CarBuffer.cpp); +128 hidden (CarModel.cpp returns early when
+  set); +1836 float[3] boostGauge (0..100; the net packet stores 100 or 0; RidgeNetcar reads it as
+  the received boost level); +2108 boostState (copied from car +10044 at 0x0ba0ec; 0 idle, 1 rising,
+  2 holding, 3 falling, w53); +1888 wallHit, +1896 wallHitAngle, +1900 wallHitDamage, +1952 carHit,
+  +1960 carHitAngle, +1964 carHitDamage (DjCheck's "WallHitDamage"/"CarHitDamage" strings); +2120 is
+  copied from the follower (+7816)+164 at 0x0b9f24 and set from the net packet's sixth flag (not
+  named). +1796 is not named. Older comments calling fields siren or horn have no evidence.
+- **g_raceInfo** 0x2407fc (w83): +16 mode, +20 replay (DjCheck plays 3D sounds at volume 1.0 and
+  skips the boost and final-lap checks when set), +56 phase, +196 player, +204 cars, +216 count.
+- **g_debugText** 0x24517c: the CDebugText object (Pad.cpp); every DebugPrint call passes it (w83).
+- **DjIsSoundPlaying** 0x08f54c returns `SoundHasEnded() != 0`, the reverse of its name (w83).
+- **Sound3DKeyOn / Sound3DMove / Sound3DKeyOff**: 0x1137cc, 0x113ff8, 0x1140f4 (w83).
+
+## Not yet explained
+
+Narrowed causes. A writer who hits the same symptom adds to the entry instead of starting over.
+
+- **sched1 hoists a symbol-address pair (`lui`/`addiu`) from a successor block into the entry
+  block; retail does not** (0x02e380 RallyXNewGame, 0x081b10 CCamTV::PlaceFixedShot; w83). Ruled
+  out: the 22.sched dump has one region of 5 blocks with bb_prob 50 (>= MIN_PROBABILITY 40), so the
+  move is legal (sched-rgn.c compute_trg_info); not the region caps (MAX_RGN_BLOCKS 10,
+  MAX_RGN_INSNS 100); not is_cfg_nonregular (no handlers, jump tables or forced labels). Retail does
+  speculate other instructions of PlaceFixedShot into its entry block, so it has multi-block
+  regions there. What keeps the address chain out in retail is unknown.
