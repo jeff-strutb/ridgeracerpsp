@@ -50,14 +50,14 @@ struct Matrix {
 static inline void Mul(Matrix &dst, const Matrix &p, const Matrix &q)
 {
     memset(&dst, 0, sizeof(dst));
-    dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
     dst.a = p.a * q.a + p.c * q.b;
     dst.c = p.a * q.c + p.c * q.d;
-    dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
+    dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
     dst.b = p.b * q.a + p.d * q.b;
     dst.d = p.b * q.c + p.d * q.d;
-    dst.m10 = 1.0f;
+    dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
     dst.m15 = 1.0f;
+    dst.m10 = 1.0f;
 }
 static inline void Invert(Matrix &dst, const Matrix &p)
 {
@@ -77,7 +77,7 @@ static inline void Invert(Matrix &dst, const Matrix &p)
     }
 }
 struct Cxform {
-    float f[8];
+    float rm, gm, bm, am, ra, ga, ba, aa;
 };
 
 /* One entry of the movie data's command table: the command's kind and where its data is. */
