@@ -31,8 +31,8 @@ int sceKernelSetEventFlag(int flag, unsigned int bits);
 int sceGeListUpdateStallAddr(int list, void *stall);
 int sceGeBreak(int mode, void *buf);
 int sceGeContinue(void);
-void f_115984(int cmd, int arg);
-void f_115a08(int cmd, float arg);
+void GuPutCommand(int cmd, int arg);
+void GuPutFloatCommand(int cmd, float arg);
 void f_115aac(void);
 void f_118200(int a, int b);
 extern int D_282878[4];
@@ -79,13 +79,13 @@ extern struct GuRec76 D_28b7d4[8];
 extern int D_282844[2];
 extern int D_1d7e08;
 
-/* @implements 0x1158d8 us f_1158d8
+/* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
    HOW: stores the 16 bit id in the 16 entry history ring (signed modulo, as written), calls the
    user's signal handler if there is one, then sets bit 1 of the settings' event flag.
    WAITS: no
    entry: id = signal id, s = the GuSettings passed when the callback was registered; exit: none */
-void f_1158d8(int id, struct GuSettings *s)
+void GuSignalCallback(int id, struct GuSettings *s)
 {
     int n = s->signalOffset;
     int sig = s->sig;
@@ -97,25 +97,25 @@ void f_1158d8(int id, struct GuSettings *s)
     sceKernelSetEventFlag(s->kernelEventFlag, 1);
 }
 
-/* @implements 0x115954 us f_115954
+/* @implements 0x115954 us GuFinishCallback
    WHAT IT DOES: GE finish callback: calls the user's finish handler if there is one.
    HOW: s->fin(id & 0xffff) when set.
    WAITS: no
    entry: id = finish id, s = the GuSettings; exit: none */
-void f_115954(int id, struct GuSettings *s)
+void GuFinishCallback(int id, struct GuSettings *s)
 {
     if (s->fin)
         s->fin(id & 0xffff);
 }
 
-/* @draft 0x115984 us f_115984
+/* @draft 0x115984 us GuPutCommand
    NOTE: 10 of 12 words differ, register allocation only: retail keeps the list pointer in a3, the
    mask in a2 and the shifted command in v0; ours a2, v1 and a0. Not explained.
    WHAT IT DOES: Appends one GE command word to the display list.
    HOW: (cmd << 24) | (arg & 0xffffff) at the write pointer, which then moves on by one word.
    WAITS: no
    entry: cmd = command byte, arg = 24 bit argument; exit: none */
-void f_115984(int cmd, int arg)
+void GuPutCommand(int cmd, int arg)
 {
     struct GuList *l = D_282888;
     unsigned int *p = l->current;
@@ -124,15 +124,15 @@ void f_115984(int cmd, int arg)
     l->current = p;
 }
 
-/* @implements 0x1159b4 us f_1159b4
+/* @implements 0x1159b4 us GuPutAndStall
    WHAT IT DOES: Appends a GE command word and, when drawing is not held back, lets the GE run up
    to the new end of the list.
-   HOW: f_115984, then sceGeListUpdateStallAddr(D_282890..., current) unless D_282940 or D_28288c.
+   HOW: GuPutCommand, then sceGeListUpdateStallAddr(D_282890..., current) unless D_282940 or D_28288c.
    WAITS: no
-   entry: cmd, arg as f_115984; exit: none */
-void f_1159b4(int cmd, int arg)
+   entry: cmd, arg as GuPutCommand; exit: none */
+void GuPutAndStall(int cmd, int arg)
 {
-    f_115984(cmd, arg);
+    GuPutCommand(cmd, arg);
     if (D_282940)
         return;
     if (D_28288c)
@@ -140,17 +140,33 @@ void f_1159b4(int cmd, int arg)
     sceGeListUpdateStallAddr(D_282838, D_282888->current);
 }
 
-/* @implements 0x115a28 us f_115a28
+/* @draft 0x115a08 us GuPutFloatCommand
+   NOTE: 2 words: retail keeps the float bits in a1 (mfc1 a1 / srl a1,a1,8); ours uses v0 then a1. Not explained.
+   WHAT IT DOES: Appends a GE command word whose argument is a float: its top 24 bits.
+   HOW: the float's bit pattern shifted right by 8.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void GuPutFloatCommand(int cmd, float arg)
+{
+    union {
+        float f;
+        unsigned int i;
+    } t;
+    t.f = arg;
+    GuPutCommand(cmd, t.i >> 8);
+}
+
+/* @implements 0x115a28 us GuScissor
    WHAT IT DOES: Sets the scissor rectangle (sceGuScissor): commands 21 and 22 take the corners packed as y<<10|x.
    HOW: the second corner is x+w-1, y+h-1.
    WAITS: no
    entry: see the signature; exit: see the signature */
-void f_115a28(int x, int y, int w, int h)
+void GuScissor(int x, int y, int w, int h)
 {
     int x2 = x + w - 1;
     int y2 = y + h - 1;
-    f_115984(21, (y << 10) | x);
-    f_115984(22, (y2 << 10) | x2);
+    GuPutCommand(21, (y << 10) | x);
+    GuPutCommand(22, (y2 << 10) | x2);
 }
 
 /* @implements 0x115a84 us f_115a84
@@ -170,62 +186,62 @@ int f_115a84(int a)
 }
 
 /* @implements 0x115db4 us f_115db4
-   WHAT IT DOES: Forwards a command and a float argument to f_115a08 unchanged.
+   WHAT IT DOES: Forwards a command and a float argument to GuPutFloatCommand unchanged.
    HOW: one call.
    WAITS: no
    entry: see the signature; exit: none */
 void f_115db4(int cmd, float arg)
 {
-    f_115a08(cmd, arg);
+    GuPutFloatCommand(cmd, arg);
 }
 
 /* @implements 0x115dd0 us f_115dd0
-   WHAT IT DOES: Forwards a command and an integer argument to f_115984 unchanged.
+   WHAT IT DOES: Forwards a command and an integer argument to GuPutCommand unchanged.
    HOW: one call.
    WAITS: no
    entry: see the signature; exit: none */
 void f_115dd0(int cmd, int arg)
 {
-    f_115984(cmd, arg);
+    GuPutCommand(cmd, arg);
 }
 
-/* @implements 0x115f60 us f_115f60
+/* @implements 0x115f60 us GuTerm
    WHAT IT DOES: Shuts the GE callback down: deletes the event flag and unregisters the GE callback.
    HOW: two calls.
    WAITS: no
    entry: see the signature; exit: see the signature */
-void f_115f60(void)
+void GuTerm(void)
 {
     sceKernelDeleteEventFlag(D_282870);
     sceGeUnsetCallback(D_282874);
 }
 
-/* @implements 0x116404 us f_116404
+/* @implements 0x116404 us GuCallMode
    WHAT IT DOES: Sets the GU call mode.
    HOW: stores v in D_282898.
    WAITS: no
    entry: see the signature; exit: see the signature */
-void f_116404(int v)
+void GuCallMode(int v)
 {
     D_282898 = v;
 }
 
-/* @implements 0x11648c us f_11648c
+/* @implements 0x11648c us GuBreak
    WHAT IT DOES: Breaks the GE list in execution (sceGuBreak): mode, and the library's 16 byte break buffer.
    HOW: one call.
    WAITS: no
    entry: see the signature; exit: none */
-void f_11648c(int mode)
+void GuBreak(int mode)
 {
     sceGeBreak(mode, D_282878);
 }
 
-/* @implements 0x1164ac us f_1164ac
+/* @implements 0x1164ac us GuContinue
    WHAT IT DOES: Resumes the GE after a break (sceGuContinue).
    HOW: one call.
    WAITS: no
    entry: see the signature; exit: none */
-void f_1164ac(void)
+void GuContinue(void)
 {
     sceGeContinue();
 }
@@ -240,12 +256,12 @@ int f_1165c4(void)
     return (int)D_282888->current - (int)D_282888->start;
 }
 
-/* @implements 0x116a44 us f_116a44
+/* @implements 0x116a44 us GuGetStatus
    WHAT IT DOES: Returns whether one of the 22 GU state bits is set.
    HOW: shift the state mask by the state number and take bit 0.
    WAITS: no
    entry: see the signature; exit: see the signature */
-int f_116a44(int state)
+int GuGetStatus(int state)
 {
     int r = 0;
     if (state < 22)
@@ -253,12 +269,12 @@ int f_116a44(int state)
     return r;
 }
 
-/* @implements 0x116a68 us f_116a68
+/* @implements 0x116a68 us GuGetAllStatus
    WHAT IT DOES: Returns the mask of GU state bits.
    HOW: reads D_28289c.
    WAITS: no
    entry: see the signature; exit: see the signature */
-int f_116a68(void)
+int GuGetAllStatus(void)
 {
     return D_28289c;
 }
@@ -306,17 +322,29 @@ void f_1178f8(int v)
     D_282724[D_28288c].m84 = v;
 }
 
-/* @implements 0x1180c8 us f_1180c8
+/* @implements 0x117c90 us f_117c90
+   WHAT IT DOES: Sends GE commands 210, 156 and 157: one value, then an address split over two commands with a third value merged into the top part.
+   HOW: address split: low 24 bits, then bits 24-31 shifted down to bit 16.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_117c90(int a, unsigned int b, int c)
+{
+    GuPutCommand(210, a);
+    GuPutCommand(156, b & 0xffffff);
+    GuPutCommand(157, ((b & 0xff000000) >> 8) | c);
+}
+
+/* @implements 0x1180c8 us GuOffset
    WHAT IT DOES: Sets the drawing offset (sceGuOffset): commands 76 and 77 take 12.4 fixed point.
    HOW: x and y shifted left by 4.
    WAITS: no
    entry: see the signature; exit: see the signature */
-void f_1180c8(int x, int y)
+void GuOffset(int x, int y)
 {
     int ox = x << 4;
     int oy = y << 4;
-    f_115984(76, ox);
-    f_115984(77, oy);
+    GuPutCommand(76, ox);
+    GuPutCommand(77, oy);
 }
 
 /* @implements 0x118104 us f_118104
@@ -326,7 +354,7 @@ void f_1180c8(int x, int y)
    entry: see the signature; exit: see the signature */
 void f_118104(int a, int b)
 {
-    f_115984(54, (b << 8) | a);
+    GuPutCommand(54, (b << 8) | a);
 }
 
 /* @draft 0x118128 us f_118128
@@ -347,7 +375,7 @@ void f_118128(int a)
         v = 2;
     else
         return;
-    f_115984(55, v);
+    GuPutCommand(55, v);
 }
 
 /* @implements 0x11817c us f_11817c
@@ -357,8 +385,8 @@ void f_118128(int a)
    entry: see the signature; exit: see the signature */
 void f_11817c(unsigned int c)
 {
-    f_115984(92, c & 0xffffff);
-    f_115984(93, c >> 24);
+    GuPutCommand(92, c & 0xffffff);
+    GuPutCommand(93, c >> 24);
 }
 
 /* @implements 0x1181c0 us f_1181c0
@@ -378,7 +406,7 @@ void f_1181c0(int a)
    entry: see the signature; exit: none */
 void f_1181e0(int a)
 {
-    f_115984(83, a);
+    GuPutCommand(83, a);
 }
 
 /* @implements 0x1182b4 us f_1182b4
@@ -388,8 +416,8 @@ void f_1181e0(int a)
    entry: see the signature; exit: see the signature */
 void f_1182b4(unsigned int c)
 {
-    f_115984(85, c & 0xffffff);
-    f_115984(88, c >> 24);
+    GuPutCommand(85, c & 0xffffff);
+    GuPutCommand(88, c >> 24);
 }
 
 /* @implements 0x118380 us f_118380
@@ -399,7 +427,7 @@ void f_1182b4(unsigned int c)
    entry: see the signature; exit: none */
 void f_118380(float arg)
 {
-    f_115a08(91, arg);
+    GuPutFloatCommand(91, arg);
 }
 
 /* @draft 0x11839c us f_11839c
@@ -410,7 +438,7 @@ void f_118380(float arg)
    entry: see the signature; exit: see the signature */
 void f_11839c(int a)
 {
-    f_115984(155, a ? 0 : 1);
+    GuPutCommand(155, a ? 0 : 1);
 }
 
 /* @implements 0x1183d0 us f_1183d0
@@ -420,7 +448,7 @@ void f_11839c(int a)
    entry: see the signature; exit: none */
 void f_1183d0(int a)
 {
-    f_115984(56, a);
+    GuPutCommand(56, a);
 }
 
 /* @draft 0x1183f0 us f_1183f0
@@ -434,7 +462,7 @@ void f_1183f0(int a)
     int v = 0;
     if (a == 1)
         v = 1;
-    f_115984(80, v);
+    GuPutCommand(80, v);
 }
 
 /* @implements 0x1184d8 us f_1184d8
@@ -444,7 +472,7 @@ void f_1183f0(int a)
    entry: see the signature; exit: see the signature */
 void f_1184d8(int a)
 {
-    f_115984(94, a & 1);
+    GuPutCommand(94, a & 1);
 }
 
 /* @implements 0x118738 us f_118738
@@ -454,7 +482,7 @@ void f_1184d8(int a)
    entry: see the signature; exit: see the signature */
 void f_118738(int a, int b)
 {
-    f_115984(198, (b << 8) | a);
+    GuPutCommand(198, (b << 8) | a);
 }
 
 /* @implements 0x1187ac us f_1187ac
@@ -464,7 +492,7 @@ void f_118738(int a, int b)
    entry: see the signature; exit: see the signature */
 void f_1187ac(int a)
 {
-    f_115984(202, a & 0xffffff);
+    GuPutCommand(202, a & 0xffffff);
 }
 
 /* @implements 0x1187d8 us f_1187d8
@@ -474,7 +502,7 @@ void f_1187ac(int a)
    entry: see the signature; exit: see the signature */
 void f_1187d8(int a, int b)
 {
-    f_115984(199, (b << 8) | a);
+    GuPutCommand(199, (b << 8) | a);
 }
 
 /* @implements 0x118858 us f_118858
@@ -487,8 +515,8 @@ void f_118858(int a, int b, int c)
     struct GuContext *x = &D_282724[D_28288c];
     int lo = a & 3;
     x->m56 = lo;
-    f_115984(192, x->m52 | lo);
-    f_115984(193, ((c & 3) << 8) | (b & 3));
+    GuPutCommand(192, x->m52 | lo);
+    GuPutCommand(193, ((c & 3) << 8) | (b & 3));
 }
 
 /* @implements 0x1188d8 us f_1188d8
@@ -501,7 +529,7 @@ void f_1188d8(int a)
     struct GuContext *c = &D_282724[D_28288c];
     int v = (a & 3) << 8;
     c->m52 = v;
-    f_115984(192, v | c->m56);
+    GuPutCommand(192, v | c->m56);
 }
 
 /* @implements 0x118928 us f_118928
@@ -511,7 +539,7 @@ void f_1188d8(int a)
    entry: see the signature; exit: none */
 void f_118928(void)
 {
-    f_115984(204, 0);
+    GuPutCommand(204, 0);
 }
 
 /* @implements 0x118a20 us f_118a20
@@ -521,8 +549,8 @@ void f_118928(void)
    entry: see the signature; exit: see the signature */
 void f_118a20(float a, float b)
 {
-    f_115a08(72, a);
-    f_115a08(73, b);
+    GuPutFloatCommand(72, a);
+    GuPutFloatCommand(73, b);
 }
 
 /* @implements 0x118a54 us f_118a54
@@ -532,8 +560,8 @@ void f_118a20(float a, float b)
    entry: see the signature; exit: see the signature */
 void f_118a54(float a, float b)
 {
-    f_115a08(74, a);
-    f_115a08(75, b);
+    GuPutFloatCommand(74, a);
+    GuPutFloatCommand(75, b);
 }
 
 /* @implements 0x118a88 us f_118a88
@@ -543,7 +571,7 @@ void f_118a54(float a, float b)
    entry: see the signature; exit: none */
 void f_118a88(void)
 {
-    f_115a08(203, 0.0f);
+    GuPutFloatCommand(203, 0.0f);
 }
 
 /* @implements 0x118aa8 us f_118aa8
@@ -553,7 +581,7 @@ void f_118a88(void)
    entry: see the signature; exit: none */
 void f_118aa8(float arg)
 {
-    f_115a08(208, arg);
+    GuPutFloatCommand(208, arg);
 }
 
 /* @implements 0x118ac4 us f_118ac4
@@ -563,7 +591,35 @@ void f_118aa8(float arg)
    entry: see the signature; exit: see the signature */
 void f_118ac4(int a, int b, int c, int d)
 {
-    f_115984(197, (d << 16) | (c << 8) | (b << 2) | a);
+    GuPutCommand(197, (d << 16) | (c << 8) | (b << 2) | a);
+}
+
+/* @implements 0x118afc us f_118afc
+   WHAT IT DOES: Sends GE commands 176, 177 and 196: an address split over two commands (low 24 bits, then bits 24-27 shifted down) and a second value.
+   HOW: address split.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118afc(int a, unsigned int b)
+{
+    GuPutCommand(176, b & 0xffffff);
+    GuPutCommand(177, (b >> 8) & 0xf0000);
+    GuPutCommand(196, a);
+}
+
+/* @implements 0x118b64 us GuFog
+   WHAT IT DOES: Sets the fog (sceGuFog): colour, the far plane and the reciprocal of the fog range.
+   HOW: distance = far - near, inverted unless zero.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void GuFog(float near, float far, unsigned int color)
+{
+    float range = far - near;
+    float distance = 0.0f;
+    if (range != 0.0f)
+        distance = 1.0f / range;
+    GuPutCommand(207, color & 0xffffff);
+    GuPutFloatCommand(205, far);
+    GuPutFloatCommand(206, distance);
 }
 
 /* @implements 0x118c48 us f_118c48
@@ -573,7 +629,7 @@ void f_118ac4(int a, int b, int c, int d)
    entry: see the signature; exit: see the signature */
 void f_118c48(int a, int b, int c)
 {
-    f_115984(219, ((c & 0xff) << 16) | ((b & 0xff) << 8) | a);
+    GuPutCommand(219, ((c & 0xff) << 16) | ((b & 0xff) << 8) | a);
 }
 
 /* @implements 0x118c80 us f_118c80
@@ -583,7 +639,7 @@ void f_118c48(int a, int b, int c)
    entry: see the signature; exit: none */
 void f_118c80(int a)
 {
-    f_115984(222, a);
+    GuPutCommand(222, a);
 }
 
 /* @implements 0x118ca0 us f_118ca0
@@ -593,7 +649,7 @@ void f_118c80(int a)
    entry: see the signature; exit: none */
 void f_118ca0(int a)
 {
-    f_115984(231, a);
+    GuPutCommand(231, a);
 }
 
 /* @implements 0x118cc0 us f_118cc0
@@ -603,8 +659,8 @@ void f_118ca0(int a)
    entry: see the signature; exit: see the signature */
 void f_118cc0(unsigned int c)
 {
-    f_115984(232, c & 0xffffff);
-    f_115984(233, c >> 24);
+    GuPutCommand(232, c & 0xffffff);
+    GuPutCommand(233, c >> 24);
 }
 
 /* @implements 0x118da4 us f_118da4
@@ -614,7 +670,7 @@ void f_118cc0(unsigned int c)
    entry: see the signature; exit: see the signature */
 void f_118da4(int a, int b, int c)
 {
-    f_115984(220, ((c & 0xff) << 16) | ((b & 0xff) << 8) | a);
+    GuPutCommand(220, ((c & 0xff) << 16) | ((b & 0xff) << 8) | a);
 }
 
 /* @implements 0x118ddc us f_118ddc
@@ -624,7 +680,7 @@ void f_118da4(int a, int b, int c)
    entry: see the signature; exit: see the signature */
 void f_118ddc(int a)
 {
-    f_115984(230, a & 0xf);
+    GuPutCommand(230, a & 0xf);
 }
 
 /* @implements 0x118e00 us f_118e00
@@ -634,7 +690,19 @@ void f_118ddc(int a)
    entry: see the signature; exit: see the signature */
 void f_118e00(int a, int b, int c)
 {
-    f_115984(221, (c << 16) | (b << 8) | a);
+    GuPutCommand(221, (c << 16) | (b << 8) | a);
+}
+
+/* @implements 0x118e30 us GuBlendFunc
+   WHAT IT DOES: Sets the blend function (sceGuBlendFunc): operation, source and destination factors, and the two fixed colours.
+   HOW: commands 223, 224, 225.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void GuBlendFunc(int op, int src, int dest, unsigned int srcfix, unsigned int destfix)
+{
+    GuPutCommand(223, (op << 8) | (dest << 4) | src);
+    GuPutCommand(224, srcfix & 0xffffff);
+    GuPutCommand(225, destfix & 0xffffff);
 }
 
 /* @implements 0x118f70 us f_118f70
@@ -644,7 +712,7 @@ void f_118e00(int a, int b, int c)
    entry: see the signature; exit: none */
 void f_118f70(int n, float arg)
 {
-    f_115a08(n + 44, arg);
+    GuPutFloatCommand(n + 44, arg);
 }
 
 /* @implements 0x1190d8 us f_1190d8
