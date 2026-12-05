@@ -436,3 +436,4 @@ addr,name,evidence
 0x28cb48,__malloc_max_sbrked_mem,"malloc_extend_top 0x125e60 raises it to sbrked_mem at its end"
 0x28cb4c,__malloc_max_total_mem,"malloc_extend_top 0x125e60 raises it to mmapped_mem + sbrked_mem at its end"
 0x28cb50,__malloc_sbrked_mem,"malloc_extend_top 0x125e60 adds each sbrk size to it"
+0x1377f8,_ZNSt6locale2idC1Ev,"empty constructor called on the codecvt<char,char,mbstate_t>::id static (0x290bd4) by the static initialiser 0x1546f0 (w27)"
