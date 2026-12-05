@@ -1001,3 +1001,58 @@ int f_117e9c(void)
     D_282720 = D_282720 == 0;
     return D_2828a0[2];
 }
+
+int sceKernelWaitEventFlag(int flag, unsigned int bits, int mode, unsigned int *out, void *timeout);
+int sceKernelClearEventFlag(int flag, unsigned int bits);
+
+/* @implements 0x1182f8 us f_1182f8
+   WHAT IT DOES: Sends commands 84, 86, 85 and 87 with four 24 bit values.
+   HOW: four GuPutCommand calls; the second and third values are swapped on the way.
+   WAITS: no
+   entry: a, b, c, d; exit: none */
+void f_1182f8(int a, int b, int c, int d)
+{
+    GuPutCommand(84, a & 0xffffff);
+    GuPutCommand(86, c & 0xffffff);
+    GuPutCommand(85, b & 0xffffff);
+    GuPutCommand(87, d & 0xffffff);
+}
+
+/* @draft 0x116648 us f_116648
+   NOTE: 144 against 140 bytes: retail has no guard before the scan loop (the i < count test is made once into a register and again at the
+   top of each pass, the i < 16 test at the bottom); ours rotates the loop and guards it. Loop forms tried: i < n && i < 16, i < 16 && i < n, break inside.
+   WHAT IT DOES: Waits until the 16 bit signal id is in the signal history (the GE signal callback's log).
+   HOW: scans the history (at most 16 entries, signalOffset valid ones); if absent, waits on the event flag and clears it, then scans again.
+   WAITS: yes, on the settings' event flag
+   entry: id; exit: none */
+void f_116648(int id)
+{
+    struct GuSettings *s = (struct GuSettings *)D_282844;
+    unsigned int v = id & 0xffff;
+    for (;;) {
+        int i;
+        for (i = 0; i < 16 && i < s->signalOffset; i++) {
+            if (s->signalHistory[i] == v)
+                return;
+        }
+        sceKernelWaitEventFlag(s->kernelEventFlag, 1, 0, 0, 0);
+        sceKernelClearEventFlag(s->kernelEventFlag, ~1);
+    }
+}
+
+/* @implements 0x1164c8 us f_1164c8
+   WHAT IT DOES: Sends a signal command: with call mode 1 commands 14 and 12 then a plain stall, otherwise command 16 and a stall on 10.
+   HOW: bit fields cut from a.
+   WAITS: no
+   entry: a; exit: none */
+void f_1164c8(unsigned int a)
+{
+    if (D_282898 == 1) {
+        GuPutCommand(14, (a >> 16) | 0x110000);
+        GuPutCommand(12, a & 0xffff);
+        GuPutAndStall(0, 0);
+    } else {
+        GuPutCommand(16, (a >> 8) & 0xf0000);
+        GuPutAndStall(10, a & 0xffffff);
+    }
+}
