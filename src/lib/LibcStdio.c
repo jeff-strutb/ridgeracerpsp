@@ -31,12 +31,15 @@ struct Reent_ {
     int err;
     int pad[13];
     int sdidinit;
+    void (*cleanup)(struct Reent_ *);
 };
 
 extern struct Reent_ *_impure_ptr;
 extern void __sinit(struct Reent_ *);
 extern int fflush(FILE_ *);
 extern void _free_r(struct Reent_ *, void *);
+extern void *malloc(unsigned);
+extern int _cleanup_r(struct Reent_ *);
 
 extern const char _ctype_[];
 #define isspace(c) ((_ctype_ + 1)[(c)] & 8)
@@ -339,4 +342,49 @@ unsigned _mbtowc_r(struct Reent_ *ptr, int *pwc, const u_char *s, unsigned n, vo
     if (s == 0) return 0;
     *pwc = *s;
     return *s != 0;
+}
+
+/* @draft 0x16aaa0 us setvbuf
+   WHAT IT DOES: setvbuf(fp, buf, mode, size): chooses full, line or no buffering for a stream
+   HOW: checks the mode and size, flushes the stream and drops its buffer, then (unless unbuffered) takes the caller's buffer or allocates one of size (BUFSIZ when 0, one more try of BUFSIZ), sets the line-buffer size, registers the library's cleanup hook and the buffer; an unbuffered stream uses its one byte buffer; returns 0, or -1 when the allocation of the first size failed
+   WAITS: no
+   entry/exit: see the C signature. */
+/* Remaining difference: 14 words, all register choices. Retail keeps the common return value pseudo in a1 (li a1,-1 / move a1,zero / move a1,s5, then move v0,a1) where ours picks v1, and the argument test orders srl before xori. Why retail's return value pseudo conflicts with v0 and v1 is not named. */
+int setvbuf(FILE_ *fp, char *buf, int mode, unsigned size) {
+    int ret = 0;
+    if (!_impure_ptr->sdidinit) __sinit(_impure_ptr);
+    if ((mode != 0 && mode != 1 && mode != 2) || (int)size < 0) return -1;
+    fflush(fp);
+    fp->r = 0;
+    fp->lbfsize = 0;
+    if (fp->flags & 0x80) _free_r(_impure_ptr, fp->buf_base);
+    fp->flags &= ~(1 | 2 | 0x80);
+    if (mode == 2) goto nbf;
+    if (buf == 0) {
+        if (size == 0) size = 1024;
+        if ((buf = malloc(size)) == 0) {
+            ret = -1;
+            size = 1024;
+            if ((buf = malloc(size)) == 0) goto nbf;
+        }
+        fp->flags |= 0x80;
+    }
+    switch (mode) {
+    case 1:
+        fp->flags |= 1;
+        fp->lbfsize = buf ? -size : 0;
+    case 0:
+        _impure_ptr->cleanup = (void (*)(struct Reent_ *))_cleanup_r;
+        fp->buf_base = fp->p = buf;
+        fp->buf_size = size;
+        break;
+    }
+    if (fp->flags & 8) fp->w = (fp->flags & 3) ? 0 : size;
+    return 0;
+nbf:
+    fp->flags |= 2;
+    fp->w = 0;
+    fp->buf_base = fp->p = fp->nbuf;
+    fp->buf_size = 1;
+    return ret;
 }
