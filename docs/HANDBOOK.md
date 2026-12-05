@@ -197,3 +197,8 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
     (0x0e82c4, 0x0e8344, w27).
 58. **A member holding two empty loops is not inlined**; split into two inline members (Release and
     Init) and it is; class templates are instantiated too late to inline (SwgIndex, 0x15adc0, w27).
+59. **sched1's tie-break order is priority, then register weight, then dependant count, then the
+    lower luid (emission order)**; weight is +1 for a register born and -1 for each REG_DEAD or
+    REG_UNUSED, so a store that kills its source goes before a load that defines a register,
+    whatever the source order (rule 48 is this weight). Argument moves tie and keep emission
+    order unless one has an extra dependant (0x0e4128, 0x031c40, w36).
