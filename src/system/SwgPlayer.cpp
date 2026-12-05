@@ -5442,6 +5442,84 @@ int iprintf(const char *, ...);
 extern unsigned D_291680, D_291420, D_291410, D_291424, D_291744, D_291748, D_29166c, D_29174c;
 extern unsigned *D_291690;
 extern char D_1a2db0[], D_1a2e14[], D_1a2ddc[];
+extern unsigned D_291668;
+extern char D_1a2d30[], D_1a2d60[], D_1a2d94[];
+int puts(const char *);
+int SwgHeapSizeClass(unsigned);
+/* @draft 0x04dfa0 us SwgHeapAlloc
+   WHAT IT DOES: the movie player's pool allocator: takes a block of n bytes from the size class's free list, else from the heap top, else by splitting (or taking whole) a block of the large free list at D_29174c, links it into the used list at D_291410 and returns the address after its 16-byte header (word 2 holds the class index, or the byte count for a large block). Prints a diagnostic and returns 0 for n == 0, a list head outside the heap, or no large block that fits.
+   HOW: the lightweight allocator of its free twin SwgHeapFree (0x04e4b4).
+   WAITS: no
+   entry: a0 = byte count; exit: v0 = block address or 0
+   Remaining differences (retail 512 bytes, ours 488): (1) after the shared iprintf call retail keeps `nop; move v0,zero`, ours moves the zero into the call's delay slot; the cause (why reorg can fill the call from its fall-through here and not in retail) is not named; (2) at the join before the size computation retail issues `li v0,-16` before `addiu v1,s0,15` (and `and` before `li -1`), ours the reverse: sched1 ties on priority 2 and takes the lower luid, so retail's chain order had the constant first; the cause of that chain order is not named. */
+void *SwgHeapAlloc(unsigned n) {
+    if (n == 0) {
+        puts(D_1a2d94);
+        return 0;
+    }
+    int cls = SwgHeapSizeClass((n - 1) >> D_291744);
+    unsigned *b;
+    if (cls != -1) {
+        unsigned *slot = D_291690 + cls;
+        b = (unsigned *)*slot;
+        if (b) {
+            unsigned lo = D_291680;
+            if ((unsigned)b < lo || !((unsigned)b < lo + D_291420)) {
+                iprintf(D_1a2d30, b);
+                return 0;
+            }
+            *slot = b[0];
+            goto have;
+        }
+    }
+    {
+        unsigned size = (n + 15) & ~15u;
+        b = (unsigned *)D_291748;
+        if (cls != -1) size = 1u << (D_291744 + cls + 1);
+        unsigned total = size + 16;
+        if (D_29166c >= total) {
+            unsigned left = D_29166c - total;
+            D_291748 += total;
+            D_29166c = left;
+            if (left < D_291668) D_291668 = left;
+        } else {
+            unsigned *f = (unsigned *)D_29174c;
+            for (;;) {
+                if (!f) {
+                    iprintf(D_1a2d60, n);
+                    return 0;
+                }
+                unsigned d = ((f[2] + 15) & ~15u) + 16 - total;
+                if (d == 0) {
+                    unsigned *pv = (unsigned *)f[1];
+                    if (pv) pv[0] = f[0];
+                    unsigned *nx = (unsigned *)f[0];
+                    if (nx) nx[1] = (unsigned)pv;
+                    if (D_29174c == (unsigned)f) D_29174c = (unsigned)nx;
+                    b = f;
+                    break;
+                }
+                if (d >= 17) {
+                    f[2] = f[2] - total;
+                    b = (unsigned *)((unsigned)f + d);
+                    break;
+                }
+                f = (unsigned *)f[0];
+            }
+        }
+    }
+have:
+    if (cls == -1) b[2] = n;
+    else b[2] = cls;
+    unsigned *h = (unsigned *)D_291410;
+    b[1] = 0;
+    if (h) h[1] = (unsigned)b;
+    b[0] = (unsigned)h;
+    D_291410 = (unsigned)b;
+    b[3] = 0;
+    return b + 4;
+}
+
 /* @draft 0x04e4b4 us SwgHeapFree
    WHAT IT DOES: frees a block in the lightweight allocator, validating alignment and range, unlinking it and returning it to a free list or the heap top.
    lwalloc free. Both size tests are written `sz >= D_291424` with the large case first (retail leaves the small-size arms out of line behind `bnez`; 50 -> 17 words).
