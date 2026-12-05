@@ -1097,8 +1097,9 @@ namespace std {
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
-/* @draft 0x146f60 us _ZSt16__convert_from_vIeEiPciPKcT_RKPii
-   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<long double>(char*, int, char const*, long double, int* const&, int).
+/* @draft 0x146f60 us _ZSt16__convert_from_vIdEiPciPKcT_RKPii
+   NOTE: DRAFT: words match; the grader compares the 64 bytes after the "C" literal and our .rdata order puts another string there (retail has padding): string emission order differs.
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<double>(char*, int, char const*, double, int* const&, int).
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
@@ -1119,6 +1120,49 @@ namespace std {
    entry: see the template; exit: see the template */
 /* @implements 0x147858 us _ZNSt19__locale_cache_baseD0Ev
    WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__locale_cache_base::~__locale_cache_base().
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x13c2b8 us _ZNSt8numpunctIcEC2Ej
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::numpunct<char>::numpunct(unsigned int).
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x13c310 us _ZNSt8numpunctIcEC1Ej
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::numpunct<char>::numpunct(unsigned int).
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x13c368 us _ZNSt8numpunctIcEC2EPij
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::numpunct<char>::numpunct(int*, unsigned int).
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x13c3c8 us _ZNSt8numpunctIcEC1EPij
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::numpunct<char>::numpunct(int*, unsigned int).
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x13c198 us _ZNSt14__locale_cacheISt8numpunctIcEED1Ev
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__locale_cache<std::numpunct<char> >::~__locale_cache().
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @draft 0x1415a0 us _ZNKSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE16_M_convert_floatIdEES3_S3_RSt8ios_baseccT_
+   NOTE: DRAFT: only the order of the argument moves before the __convert_from_v call differs (retail moves a0=sp last); cause not found.
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_convert_float<double>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, char, double) const.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @draft 0x141928 us _ZNKSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE16_M_convert_floatIeEES3_S3_RSt8ios_baseccT_
+   NOTE: DRAFT: same as 0x1415a0.
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_convert_float<long double>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, char, long double) const.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @draft 0x147064 us _ZSt16__convert_from_vIeEiPciPKcT_RKPii
+   NOTE: DRAFT: same as 0x146f60 (literal order after "C").
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<long double>(char*, int, char const*, long double, int* const&, int).
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
