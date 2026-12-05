@@ -14,10 +14,12 @@ extern "C" int sceKernelCpuResumeIntr(int);
 
 typedef int __gthread_key_t;
 typedef char __gthread_once_t;
-typedef int __gthread_mutex_t;
+typedef struct __gthread_mutex {
+    int state; /* interrupt state saved while the lock is held */
+} __gthread_mutex_t;
 
 #define __GTHREAD_ONCE_INIT 0
-#define __GTHREAD_MUTEX_INIT 0
+#define __GTHREAD_MUTEX_INIT { 0 }
 
 static inline int __gthread_once(__gthread_once_t *, void (*func)(void))
 {
@@ -33,13 +35,13 @@ static inline int __gthread_setspecific(__gthread_key_t, const void *) { return 
 
 static inline int __gthread_mutex_lock(__gthread_mutex_t *mutex)
 {
-    *mutex = sceKernelCpuSuspendIntr();
+    mutex->state = sceKernelCpuSuspendIntr();
     return 0;
 }
 
 static inline int __gthread_mutex_unlock(__gthread_mutex_t *mutex)
 {
-    sceKernelCpuResumeIntr(*mutex);
+    sceKernelCpuResumeIntr(mutex->state);
     return 0;
 }
 

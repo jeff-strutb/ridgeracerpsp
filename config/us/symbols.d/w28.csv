@@ -42,3 +42,4 @@ addr,name,evidence
 0x14d060,_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsputnEPKci,tail-called by basic_filebuf::xsputn 0x156d8c for the base class path
 0x155854,_ZNSt13basic_filebufIcSt11char_traitsIcEEC1Ev,called by the fstream classes' constructors to build their member filebuf
 0x155a18,_ZNSt13basic_filebufIcSt11char_traitsIcEED1Ev,called by the fstream classes' destructors to destroy their member filebuf
+0x16aaa0,setvbuf,called by __basic_file<char>::sys_open(fd) 0x15a1ac with (file, 0, _IONBF=2, 0) when fd is 0
