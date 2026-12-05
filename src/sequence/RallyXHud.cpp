@@ -35,9 +35,14 @@ void f_0e7c4c(int x, int y, const char *text, int n, unsigned int color)
     }
 }
 
-/* @draft 0x0e7cf4 us f_0e7cf4
+/* @implements 0x0e7cf4 us f_0e7cf4
    WHAT IT DOES: Draws a non-negative number in one colour as its digits, least significant
-   first, right to left from x (each digit 8 units wide), at least one digit. */
+   first, right to left from x (each digit 8 units wide), at least one digit.
+   HOW: the quotient is stored into the loop variable before the draw call, so its copy is the
+   last insn before the call and fills the call's delay slot; the loop branch then takes a copy
+   of the loop's first insn (mult) in its slot (188 bytes).
+   WAITS: no
+   entry: a0 x, a1 y, a2 value, a3 color; exit: none */
 void f_0e7cf4(int x, int y, int value, unsigned int color)
 {
     f_0e79c8(color);
@@ -46,8 +51,8 @@ void f_0e7cf4(int x, int y, int value, unsigned int color)
     do {
         x -= 8;
         int r = value % 10;
-        f_0e7a54(x, y, r * 8 + 128, 232);
         value = value / 10;
+        f_0e7a54(x, y, r * 8 + 128, 232);
     } while (value != 0);
 }
 
