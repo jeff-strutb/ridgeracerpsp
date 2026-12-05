@@ -12,3 +12,6 @@ addr,name,evidence
 0x291b54,errno,cleared before the 0x169940 call and read after it by _sbrk_r 0x127a0c (newlib errno-copy shape: if result == -1 and errno != 0 then r->_errno = errno)
 0x125e60,malloc_extend_top,the only function calling _sbrk_r 0x127a0c apart from the allocator; 560 bytes (libc.a mallocr.o malloc_extend_top 564)
 0x127a0c,_sbrk_r,errno cleared, 0x169940 called with the increment, errno copied into r->_errno when the result is -1; called twice by malloc_extend_top 0x125e60
+0x12bdc8,_dtoa_r,called by cvt 0x12b138 with (reent, value, mode 2 or 3, ndigits, decpt, &sign, &rve): newlib _dtoa_r; 5016 bytes (libc.a dtoa.o _dtoa_r 5004)
+0x164a28,__eqdf2,gcc soft-float compare called for value == 0 in vfprintf cvt 0x12b138; result zero when equal
+0x164ab0,__nedf2,gcc soft-float compare called for value != 0 in vfprintf cvt 0x12b138; result non-zero when different
