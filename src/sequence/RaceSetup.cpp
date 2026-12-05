@@ -235,23 +235,18 @@ struct Ghost {
     int m36;
     int m40;
 };
-/* The result of a race. */
-struct RaceResult {
-    int times[8];
-};
-
 /* The rules object of the race being run, made for the race's mode. */
 class CRaceRule {
 public:
     virtual ~CRaceRule();
     virtual void v8(struct RaceSetup *setup);
-    virtual struct RaceResult *v12();
-    struct RaceResult *Result()
+    virtual int v12();
+    int Result()
     {
-        struct RaceResult *r = v12();
-        if (!r)
-            return 0;
-        return r;
+        int r = v12();
+        if (r)
+            return r;
+        return 0;
     }
     virtual void v16();
     int m4[5];
@@ -1017,13 +1012,12 @@ void f_0160bc()
     r->v8(&D_1ee1f0);
 }
 
-/* @draft 0x0160fc us f_0160fc
-   WHAT IT DOES: Asks the rules object for its result; none (0) when it has none.
-   Remaining difference: retail tests with bnez and fills the slot with the result copy,
-   then zeroes on the fall through; this build tests with beqz (the two moves swap). Retail's
-   shape is x = r; if (r == 0) x = 0; the positive 'if (r) return r; return 0;' is worse
-   (7 words, 4 bytes longer). */
-RaceResult *f_0160fc()
+/* @implements 0x0160fc us GetRulesResult
+   WHAT IT DOES: Asks the rules object for its result; none (0) when it has none. The result
+   is an int (callers compare it with 2 and 3): an integer test against 0 gets no branch
+   prediction, so block reordering keeps the zero arm in line as retail; typed as a pointer
+   the 81% pointer guess moved it out of line. */
+extern "C" int GetRulesResult()
 {
     return D_1ee47c->Result();
 }

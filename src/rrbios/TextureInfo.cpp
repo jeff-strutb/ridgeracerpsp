@@ -273,7 +273,13 @@ CInfo *TextureInfoFind(unsigned int id)
    Remaining: the block layout matches, but the id and the record pointer swap s1/s2, and the result goes through a2 instead of v0.
    Retail returns 0 from the Erase arm and p from the other (a null p jumps to the `move v0,zero`
    block), but writing two returns (`Erase; return 0;` / `return p;`) makes the success arm the
-   fall-through and still uses a2 (49 words). */
+   fall-through and still uses a2 (49 words).
+   w81 (-da dumps of the two-return form): sched1's interblock motion hoists the Erase arm's
+   `result = 0` (insn 131) into block 0, ahead of the Insert test, where v0 still holds Insert's
+   result; the result pseudo then conflicts with v0 and greg gives it a2. In retail the 0 block
+   is also the target of the null-p test (`beqz s1` to `move v0,zero`), so it is shared and
+   stays put. The source form that makes the null-p path reach the return-0 block (cse
+   substituting p == 0 there) is not found. */
 CInfo *TextureInfoAdd(unsigned int id)
 {
     CInfo tmp;
