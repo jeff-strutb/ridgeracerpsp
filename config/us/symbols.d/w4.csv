@@ -1,4 +1,0 @@
-addr,name,evidence
-0x245ec0,g_carEventBlock,object constructed by __static_initialization_and_destruction_0 (0xbf190) via ctor 0xbe85c and dtor 0xbe86c
-0xbe85c,_ZN14CCarEventBlockC1Ev,called with &0x245ec0 by 0xbf190 when initialize==1
-0xbe86c,_ZN14CCarEventBlockD1Ev,called with &0x245ec0 by 0xbf190 when initialize==0

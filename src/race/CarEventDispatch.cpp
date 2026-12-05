@@ -31,7 +31,7 @@ float f_0e286c(void *self, void *n, float x, float z);
 extern "C" float sqrtf(float);
 }
 
-/* @cflags: -fno-schedule-insns2 -fno-reorder-blocks */
+/* @cflags: -fno-schedule-insns2 */
 extern float D_1acc90;
 extern float D_1acc78;
 extern float D_1acc7c;
