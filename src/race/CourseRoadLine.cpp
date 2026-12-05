@@ -54,6 +54,8 @@ struct EightBlock {
     float m8;
 };
 
+struct GripParams;
+
 /* The per-car block at +7092 of the map manager, as the road queries read it. The union at +20
    is the char view the sweep reads and the float view the road point queries read. */
 struct CarBlock {
@@ -85,7 +87,16 @@ struct CarBlock {
     char p108[4];
     float m112;
     float m116;
-    char m120[436];
+    char p120[8];
+    int m128;
+    int m132;
+    float m136;
+    float m140;
+    float m144;
+    char p148[4];
+    float m152;
+    GripParams *m156;
+    char p160[396];
     int m556;
     int m560;
 };
@@ -93,14 +104,51 @@ struct CarBlock {
 /* The map manager object: the virtual table, the floats of the owner, the car block at +7092,
    the flag word at +7692 and the road record table at +10116. */
 /* The car's physics record (+5792 of the car, 1888 bytes); the road line block is part of it. */
+struct DriveBits {
+    unsigned int flagLow : 8;
+    unsigned int belowLevel : 3;
+    unsigned int aboveLevel : 3;
+    unsigned int b14 : 1;
+    unsigned int b15 : 1;
+    unsigned int flagHigh : 16;
+};
+
+/* The course follower (+7816 of the car). */
+struct Follow {
+    char p0[36];
+    float m36;
+    char p40[36];
+    float m76;
+    char p80[44];
+    float m124;
+};
+
+/* What the road line block's +156 points to. */
+struct GripParams {
+    char p0[388];
+    float m388;
+    float m392;
+};
+
 struct Phys {
     char p0[428];
     int m428;
     char p432[12];
     float m444;
-    char p448[648];
+    char p448[408];
+    float m856;            /* the car's +6648 */
+    char p860[112];
+    int m972;
+    char p976[44];
+    int m1020;
+    char p1024[64];
+    float m1088;
+    char p1092[4];
     float speed;           /* 1096 */
-    char p1100[200];
+    char p1100[36];
+    float m1136;
+    char p1140[132];
+    char random[28];       /* 1272: a random number source */
     CarBlock car;          /* 1300 (the car's +7092) */
     char p1864[24];
 };
@@ -116,17 +164,19 @@ struct MapOwner {
     char p2148[3644];
     Phys phys;
     char p7680[12];
-    /* The flag word: two three-bit height bands (0x700: below the level, 0x3800: well above it).
-       As bitfields of this struct their stores carry its alias set, so float fields read
-       through sub-object pointers are reloaded after them (0x0fced0). */
-    unsigned int flagLow : 8;
-    unsigned int belowLevel : 3;
-    unsigned int aboveLevel : 3;
-    unsigned int flagHigh : 18;
-    char m7696[300];
+    /* The drive bits: two three-bit height bands (0x700: below the level, 0x3800: well above
+       it). A bitfield store is expanded on the outermost object (the car), so it carries the
+       car's alias set and float fields read through sub-object pointers reload after it
+       (0x0fced0). */
+    DriveBits bits;
+    char p7696[120];
+    Follow follow;         /* 7816 */
+    char p7944[52];
     EightBlock e;
-    char m8008[1920];
-    float m9928;
+    char p8008[1904];
+    int replayState;       /* 9912: 2 while replayed */
+    char p9916[12];
+    float timeScale;       /* 9928 */
     char m9932[184];
     char *recs;
 };
@@ -146,10 +196,10 @@ float RandomStepFloat(void *self);
 float AngleDifference(float a, float b);
 float AngleDiffWrap(float *a, float *b);
 void f_0fe674(void *o);
-void f_0bbcb0(void *q, float a, float b, int c);
-void f_0bb480(void *q, int a, int b, int c);
-void f_0fe1b8(void *o, void *flags);
-void f_0fe2a8(void *o, void *flags);
+void f_0bbcb0(Follow *q, float a, float b, int c);
+void f_0bb480(Follow *q, int a, int b, int c);
+void f_0fe1b8(void *o, DriveBits *bits);
+void f_0fe2a8(void *o, DriveBits *bits);
 /* Callees of the body record code, as their other files declare them. */
 float Atan2Poly(float x, float z);
 extern "C" void _ZN5Mat3411SetIdentityEv(void *m);
@@ -1225,47 +1275,51 @@ extern "C" void f_0fc6e8(MapOwner *o)
 }
 
 /* @draft 0x0fcc08 us f_0fcc08
-   WHAT IT DOES: Car road sampling: when the car's counter at +128 is clear and the owner's
-   state at +1020 is 4, it samples the road line three times along the car's distance, sums the
-   weighted results into +144, stores the last index at +132, and sets the car's +128 counter
-   with a derived bound at +140. Not yet byte-exact. */
-extern "C" void f_0fcc08(char *o)
+   WHAT IT DOES: Car road sampling: when the road line block's counter (+128) is clear and the
+   physics state (+1020) is 4, it samples the road line three times along the car's distance
+   (steps of the speed), sums half the angle differences into +144, keeps the last index at
+   +132, scales the sum by a random factor of 0.8 to 1.2, sets +140 to a random 2.5 to 3.5,
+   sets the counter and clears +136.
+   Remaining difference (11 words, w82 2026-12-05): register choice only. Retail has the areas
+   pointer in s3, the loop counter in s4 and the index in s2; global-alloc here ranks areas (4
+   refs, freq 1520, 72 insns: 422) over the counter (337) over the index (3 refs, freq 520, 16
+   insns: 325). Retail's order needs the index above areas, i.e. a live length under 12 insns;
+   with the loop at 3x the frequency of its preheader no frequency change alone gives retail's
+   order (index > areas needs 2L + b > 800, areas > counter needs 56b + 256L < 88000). The
+   `k < 3` loop compiles identically to the do-while (loop.c makes the same counter). Already
+   matched: the 0.5 literal used twice (its HI kept in s5), the index stored after the loop,
+   g_mapManager + 12240 through a local base.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void f_0fcc08(MapOwner *o)
 {
     char *base = g_mapManager;
     char *areas = base + 12240;
-    char *c = o + 7092;
-    char *p = o + 5792;
-    int v, idx, n;
-    float f21, f22, f23, f20, val, r, r2, half;
+    CarBlock *c = &o->phys.car;
+    Phys *p = &o->phys;
+    int n, idx;
+    float d, prev, cur, sum;
 
-    half = 0.5f;
-
-    if (INT(c, 128) != 0)
+    if (c->m128 != 0)
         return;
-    if (INT(p, 1020) != 4)
+    if (p->m1020 != 4)
         return;
-    v = INT(p, 428);
-    f22 = (float)v;
-    f21 = CourseAreas8f_0e2260(areas, v);
-    f23 = 0.0f;
-    n = 2;
-    do {
-        f20 = f21;
-        f22 = f22 + FLD(p, 1096);
-        idx = _ZN11CourseAreas9WrapIndexEi(areas, (int)f22);
-        INT(c, 132) = idx;
-        val = CourseAreas8f_0e2260(areas, idx);
-        f21 = val;
-        f23 = f23 + AngleDifference(val, f20) * half;
-        n--;
-    } while (n >= 0);
-    FLD(c, 144) = f23;
-    r = RandomStepFloat(p + 1272);
-    FLD(c, 144) = FLD(c, 144) * ((r * 0.4f - 0.2f) + 1.0f);
-    r2 = RandomStepFloat(p + 1272);
-    FLD(c, 140) = (r2 + 3.0f) - half;
-    INT(c, 128) = 1;
-    FLD(c, 136) = 0.0f;
+    d = (float)p->m428;
+    cur = CourseAreas8f_0e2260(areas, p->m428);
+    sum = 0.0f;
+    for (n = 0; n < 3; n++) {
+        prev = cur;
+        d = d + p->speed;
+        idx = _ZN11CourseAreas9WrapIndexEi(areas, (int)d);
+        cur = CourseAreas8f_0e2260(areas, idx);
+        sum = sum + AngleDifference(cur, prev) * 0.5f;
+    }
+    c->m144 = sum;
+    c->m132 = idx;
+    c->m144 = c->m144 * ((RandomStepFloat(p->random) * 0.4f - 0.2f) + 1.0f);
+    c->m140 = (RandomStepFloat(p->random) + 3.0f) - 0.5f;
+    c->m128 = 1;
+    c->m136 = 0.0f;
 }
 
 /* @implements 0x0fcd88 us f_0fcd88
@@ -1336,8 +1390,8 @@ extern "C" void f_0fcec0(FlagHolder *p)
    band; otherwise it clears it, sets the above band at twice the level or more and calls the
    car's virtual step 62 at the level or more. Then, while the physics speed is under 5.5 and
    the below band is clear, it sets the below band and clears the above band.
-   HOW: the bands are bitfields of the car itself, so their stores take the car's alias set and
-   the floats read through the sub-object pointers e and c are reloaded after each store (the
+   HOW: a bitfield store is expanded on the outermost object, so the band stores take the car's
+   alias set and the floats read through the sub-object pointers e and c reload after each (the
    time scale, read off the car pointer at a known offset, is not). c is declared before e
    (lower pseudo, so it wins the global-alloc tie and gets v1) but set after it.
    WAITS: no
@@ -1348,75 +1402,80 @@ extern "C" void f_0fced0(MapOwner *o)
     CarBlock *c;
     EightBlock *e;
 
-    o->belowLevel = 0;
-    o->aboveLevel = 0;
+    o->bits.belowLevel = 0;
+    o->bits.aboveLevel = 0;
     e = &o->e;
     c = &o->phys.car;
-    if (c->m116 < e->m8 * o->m9928) {
-        o->belowLevel = 7;
+    if (c->m116 < e->m8 * o->timeScale) {
+        o->bits.belowLevel = 7;
     } else {
-        o->belowLevel = 0;
-        if (e->m8 * o->m9928 + e->m8 * o->m9928 <= c->m116)
-            o->aboveLevel = 7;
-        if (e->m8 * o->m9928 <= c->m116)
+        o->bits.belowLevel = 0;
+        if (e->m8 * o->timeScale + e->m8 * o->timeScale <= c->m116)
+            o->bits.aboveLevel = 7;
+        if (e->m8 * o->timeScale <= c->m116)
             ((void (**)(void *))o->vt)[62](o);
     }
     if (!(ph->speed < 5.5f))
         return;
-    if (o->belowLevel == 0) {
-        o->belowLevel = 7;
-        o->aboveLevel = 0;
+    if (o->bits.belowLevel == 0) {
+        o->bits.belowLevel = 7;
+        o->bits.aboveLevel = 0;
     }
 }
 
 /* @draft 0x0fcfd8 us f_0fcfd8
-   WHAT IT DOES: Per-frame road update: runs the owner's three setup calls, then when the
-   owner's state at +972 is set it advances the owner's +6648 by the car's +76 value and a term
-   built from the car's +152 and +156 record, decays the car's +152 and clamps it at zero, then
-   writes the owner's +1088 constant and, when the car's +124 is clear, sets it to 1. Not yet
-   byte-exact. */
-extern "C" void f_0fcfd8(char *o)
+   WHAT IT DOES: Per-frame road update: runs the car's sub-step, feeds the follower the physics
+   values and the drive bits 14 and 15, runs the two drive-bit helpers; when the physics flag
+   +972 is set it adds the follower's +76 to the car's +6648 accumulator and, while the block's
+   +152 timer is positive, adds a grip term (the timer over the grip record's +388, squared above
+   60, times its +392, times 9.8 / 0.32) and counts the timer down by 1/60 to zero. Then it sets
+   the physics +1088 to 0.225 and, when the follower's +124 and +36 are clear and the car is not
+   being replayed, sets +124 to 1.
+   Remaining difference (24 of 107 words, w82 2026-12-05): the float registers of the first
+   block. Retail sets the zero for `0 < timer` (f3) in the block before the +972 branch; here
+   local-alloc's update_equiv_regs moves that set (insn 66) to its single use in the next block
+   (a set-once, used-once register with a REG_EQUIV constant is moved whatever the block), so
+   the zero, the accumulator and the timer take other registers. Retail's zero pseudo therefore
+   had more than two refs (or no REG_EQUIV) at local-alloc, although only one use survives;
+   sched2 is single-block in 3.3, so no later pass hoisted it. Declaring the zero after the
+   calls instead of at the top compiles identically. The source shape is not found.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void f_0fcfd8(MapOwner *o)
 {
-    char *p = o + 5792;
-    char *q = o + 7816;
-    char *c = o + 7092;
-    int fl;
-    float f4, m152, r, term, nm;
-    char *v3;
-    float zero = 0.0f;
+    Phys *ph = &o->phys;
+    Follow *q = &o->follow;
+    CarBlock *c = &o->phys.car;
+    DriveBits *bits = &o->bits;
 
     f_0fe674(o);
-    f_0bbcb0(q, FLD(p, 1136), FLD(p, 1096), INT(p, 972));
-    fl = INT(o, 7692);
-    f_0bb480(q, (fl >> 14) & 1, (fl >> 15) & 1, INT(p, 1020));
-    f_0fe1b8(o, o + 7692);
-    f_0fe2a8(o, o + 7692);
-    if (INT(p, 972) != 0) {
-        f4 = FLD(o, 6648) + FLD(q, 76);
-        FLD(o, 6648) = f4;
-        m152 = FLD(c, 152);
-        if (zero < m152) {
-            v3 = *(char **)(c + 156);
-            if (FLD(v3, 388) <= 60.0f) {
-                r = m152 / FLD(v3, 388);
-                term = r * FLD(v3, 392);
+    f_0bbcb0(q, ph->m1136, ph->speed, ph->m972);
+    f_0bb480(q, bits->b14, bits->b15, ph->m1020);
+    f_0fe1b8(o, bits);
+    f_0fe2a8(o, bits);
+    float zero = 0.0f;
+    if (ph->m972 != 0) {
+        float acc = o->phys.m856 + q->m76;
+        o->phys.m856 = acc;
+        if (zero < c->m152) {
+            GripParams *g = c->m156;
+            float t;
+            if (g->m388 <= 60.0f) {
+                t = c->m152 / g->m388 * g->m392;
             } else {
-                r = m152 / FLD(v3, 388);
-                term = (r * r) * FLD(v3, 392);
+                float r = c->m152 / g->m388;
+                t = r * r * g->m392;
             }
-            term = term * 9.8f / 0.32f;
-            FLD(o, 6648) = f4 + term;
-            nm = FLD(c, 152) - 0.016666668f;
-            FLD(c, 152) = nm;
-            if (nm < zero)
-                FLD(c, 152) = 0.0f;
+            o->phys.m856 = acc + t * 9.8f / 0.32f;
+            float n = c->m152 - 1.0f / 60.0f;
+            c->m152 = n;
+            if (n < 0.0f)
+                c->m152 = 0.0f;
         }
     }
-    FLD(p, 1088) = 0.225f;
-    if (FLD(q, 124) == 0.0f) {
-        if (INT(o, 9912) != 2 && FLD(q, 36) == 0.0f)
-            FLD(q, 124) = 1.0f;
-    }
+    ph->m1088 = 0.225f;
+    if (q->m124 == 0.0f && o->replayState != 2 && q->m36 == 0.0f)
+        q->m124 = 1.0f;
 }
 
 /* @draft 0x0fd184 us f_0fd184
