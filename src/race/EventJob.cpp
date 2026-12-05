@@ -193,7 +193,7 @@ extern "C" void LeafLoopSetup(void *snd);
 extern "C" void LeafLoopTick(void *snd);
 extern "C" void LeafLoopStop(void *snd);
 extern "C" void LeafLoopStart(void *snd);
-extern "C" void f_0ec2b0(void *snd);
+extern "C" void StopLeaves(void *snd);
 extern "C" void FireworksSetup(EffectMgr *m, void *data);
 extern "C" void FireworksFree(EffectMgr *m, void *owner);
 
@@ -2406,7 +2406,7 @@ void CLeafWork::Stop()
 {
     if (active == 1) {
         active = 0;
-        f_0ec2b0(this);
+        StopLeaves(this);
     }
 }
 

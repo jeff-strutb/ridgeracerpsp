@@ -44,7 +44,7 @@ void f_0ca0bc(void *unused, int step, float *a, float *b)
     }
 }
 
-/* @implements 0x0ca1a8 us f_0ca1a8
+/* @implements 0x0ca1a8 us InvertEngineCurve
    WHAT IT DOES: Inverts the curve. Loads the ten control points of both rows from two short
    arrays, then finds the segment (1..9) and the sub-step (1..8) whose first value reaches x
    by halving, evaluating the curve at each probe, and linearly interpolates the second value
@@ -53,7 +53,7 @@ void f_0ca0bc(void *unused, int step, float *a, float *b)
    index (retail keeps all of them in a1). */
 #define PROBE(i) f_0ca0bc(ctx, (i), &r1[(i)], &r2[(i)])
 
-float f_0ca1a8(void *ctx, int xi, short *a, short *b)
+float InvertEngineCurve(void *ctx, int xi, short *a, short *b)
 {
     float r1[76];
     float r2[76];

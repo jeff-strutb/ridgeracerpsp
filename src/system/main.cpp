@@ -7,9 +7,9 @@
 
 extern "C" {
 extern "C" void _Z14SelectLanguagei(int language);
-void f_08a998(void);
+void StopMovie(void);
 void f_0881ec(void *);
-void f_06c530(void);
+void MarkResumedFromSleep(void);
 }
 
 namespace Ng {
@@ -60,9 +60,9 @@ int ExitCallback(int arg1, int arg2, void *common)
 int PowerCallback(int unknown, int powerInfo, void *common)
 {
     if (powerInfo & 0x10000) {
-        f_08a998();
+        StopMovie();
         f_0881ec(g_netSession);
-        f_06c530();
+        MarkResumedFromSleep();
     }
     return 0;
 }

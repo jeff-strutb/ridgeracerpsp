@@ -201,11 +201,11 @@ int f_077e74(MusicText *t, int n, int which)
     return 0;
 }
 
-/* @implements 0x077ecc us f_077ecc
+/* @implements 0x077ecc us FillMusicTextTable
    WHAT IT DOES: Fills the music text table: clears all three lists, numbers titles 1 to 35 and
    third-list entries 1 to 30 from their text blocks (31 to 35 share one id), numbers artists 1
    to 6 and sets the rest of the artists one by one. */
-void f_077ecc(MusicText *t)
+void FillMusicTextTable(MusicText *t)
 {
     int i;
 

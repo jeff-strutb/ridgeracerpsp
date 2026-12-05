@@ -46,7 +46,7 @@ struct CTable {
 };
 extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
-extern const int D_1a2120;
+extern const int s_cellSizeByte;
 extern const int s_cellSize[];
 
 /* A record found in a database table. */
@@ -59,7 +59,7 @@ struct Rec {
 inline bool IsSequence(const Rec &r, int n)
 {
     char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
-    memcpy(g_cellValue, f, D_1a2120);
+    memcpy(g_cellValue, f, s_cellSizeByte);
     return g_cellValue[0] == n;
 }
 
@@ -68,7 +68,7 @@ extern "C" void f_041030(DB::CDataBase *db, void *data, int flag);
 
 /* The sequence manager (its own object file). */
 struct CSequence {
-    void *f_005c34(const char *name);
+    void *FindNamedData(const char *name);
     void RequestScene(const char *name);
     char m0[276];
     Rec m276;
@@ -378,14 +378,14 @@ void RaceCars::f_0408b8(NetName n)
     }
 }
 
-/* @draft 0x040c90 us f_040c90
+/* @draft 0x040c90 us LoadPacePackage
    WHAT IT DOES: for the sequences numbered 1, 4 and 5, loads the pace package named after the
    current sequence ("Pace_<name>").
    Remaining difference: only the saved register numbering. Retail gives the copy size
-   (D_1a2120) s1 and the table, field name and buffer addresses s2 to s5; here the size is s5
+   (s_cellSizeByte) s1 and the table, field name and buffer addresses s2 to s5; here the size is s5
    (global-alloc takes the size last; same pattern as 0x0897ec). Reading the size into a local
    before the lookup moves its load above the call (66 words, worse). */
-void f_040c90()
+void LoadPacePackage()
 {
     char name[64];
     Rec r = g_sequence.m276;
@@ -402,7 +402,7 @@ void f_040c90()
    WHAT IT DOES: loads the computer car pace database from the "ComCarPace" package entry. */
 void f_040dfc(int arg)
 {
-    f_041030(&D_240af4, g_sequence.f_005c34("ComCarPace"), arg);
+    f_041030(&D_240af4, g_sequence.FindNamedData("ComCarPace"), arg);
 }
 
 /* @implements 0x040e44 us f_040e44

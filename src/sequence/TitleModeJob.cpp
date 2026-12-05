@@ -105,7 +105,7 @@ struct GameState {
 };
 extern GameState g_gameSaveData;
 SavedPair g_raceSettingWords = {20000, 2000};
-extern int D_240100;
+extern int g_rallyXBonusEarned;
 extern int D_237ccc;
 
 /* The memory stick state the title polls. */
@@ -304,7 +304,7 @@ int Sequence::CTitleModeJob::Step()
    back the two game state words the title saved when it started. */
 void Sequence::CTitleModeJob::End()
 {
-    if (D_240100)
+    if (g_rallyXBonusEarned)
         g_gameSaveData.m20 = 1;
     if (g_gameSaveData.m20 && g_gameSaveData.m15476)
         g_gameSaveData.m15676 = 1;

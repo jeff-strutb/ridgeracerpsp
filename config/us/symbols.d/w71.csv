@@ -1,0 +1,12 @@
+addr,name,evidence
+0x233afc,g_mainMenuData,"src/sequence/ScreenManager.cpp: the Select::CMainMenuData settings object (GiveMenuSettings hands it first to the main menu, kind 10); the old name g_resultMenuSettings named it for the wrong menu"
+0x233db4,g_musicPlayerSettings,"src/sequence/ScreenManager.cpp: the Select::CMusicPlayerData settings object (vtable and constructor of its type) that SetMusicPlayerData stores and GiveMenuSettings hands the main menu"
+0x233dc4,g_saveMenuData,"src/sequence/ScreenManager.cpp: the Select::CSaveMenuData notice (data present, stick inserted: SaveLoadModeJob) that SetSaveMenuData stores"
+0x233de8,g_resultMenuData,"src/sequence/ScreenManager.cpp: the Select::CResultMenuData settings object (its constructor and destructor) that SetResultMenu stores"
+0x233e00,g_raceResultData,"src/sequence/ScreenManager.cpp: the Select::CRaceResultData settings object (its constructor and destructor) that SetRaceResult stores"
+0x233e80,g_wirelessRaceResultData,"src/sequence/ScreenManager.cpp: the Select::CWirelessRaceResultData settings object (its constructor and destructor) that SetWirelessRaceResult stores"
+0x2337c4,g_endRoll,"src/sequence/ScreenManager.cpp: the CEndRoll that SetupOpenMenu creates for the result menu of kind 14 (CEndRoll::Start 0x088b58 is called on it) and StepMenu frees"
+0x1d46f0,g_movieDataReady,"src/system/MoviePlayer.cpp: 0 while a short stream read is retried (f_08be98), tested before the played frame count advances"
+0x088bd4,_ZN8CEndRoll4StepEv,"src/sequence/EndRoll.cpp: empty per frame hook; src/sequence/ScreenManager.cpp StepMenu calls it every frame before CEndRoll::DrawFrame"
+0x08a71c,StartMovie,"src/system/MoviePlayer.cpp doc: starts movie number n unless a player exists; src/sequence/ScreenManager.cpp SetupOpenMenu starts movie 12 (Movie/ending.pmf) with it"
+0x002734,_ZN8CPackage4LoadEh,"src/system/LoadJob.cpp doc: queues the read of a package unless all its files are placed and, unless nowait, waits for the load; LoadMessagePackage calls it with 0 after Allocate"

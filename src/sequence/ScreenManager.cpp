@@ -21,8 +21,8 @@ public:
 
 extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *loader, int n);
 const char *AddLanguageSuffix(const char *name);
-void f_08a71c(int, int);
-void f_08a998(void);
+extern "C" void StartMovie(int, int);
+extern "C" void StopMovie(void);
 void f_092d10(void);
 void f_09299c(void);
 extern "C" void BgmStopAndClear(void *);
@@ -63,7 +63,7 @@ public:
     ~CPackage() { Release(); }
     void Allocate(const char *name, void *heap, int fromTop);
     void Release();
-    void f_002734(int a);
+    void Load(unsigned char nowait);
     void *FindFile(const char *name);
     int m0;
     int m4[69];
@@ -99,8 +99,8 @@ public:
     virtual void v8();
     virtual void v9();
     virtual int v10(int what);
-    int f_06c61c();
-    void f_06c954(void *text, void *textTex);
+    int Step();
+    void SetMessageText(void *text, void *textTex);
     char m4[456 - 4];
 };
 
@@ -123,21 +123,23 @@ public:
         virtual void s2();
     };
     virtual void v2(void *msg, int arg);
-    void f_076328(void *swg, void *tex);
-    void f_07649c();
+    void Setup(void *swg, void *tex);
+    void Close();
     CSub sub;
-    bool m472;
+    bool restartRequested;
     char m473[516 - 473];
 };
 }
 
 /* The other three menus, built and destroyed by their own object files. */
-struct MainMenu {
-    MainMenu() { f_07183c(this); }
-    ~MainMenu() { f_071d18(this); }
-    void f_073fa8();
+namespace Select {
+struct CMainMenu {
+    CMainMenu() { f_07183c(this); }
+    ~CMainMenu() { f_071d18(this); }
+    void ReleaseCarModel();
     char m[0x1dd4];
 };
+}
 struct PauseMenu {
     PauseMenu() { f_075e70(this); }
     ~PauseMenu() { f_075f34(this); }
@@ -167,7 +169,7 @@ struct StartMenuData : MenuData {
     int m8;
     bool m12;
 };
-struct ResultMenuHead : MenuData {
+struct MainMenuHead : MenuData {
     int m8;
     int m12;
     int m16;
@@ -175,9 +177,9 @@ struct ResultMenuHead : MenuData {
     int m24;
     int m28;
 };
-struct ResultMenuData : ResultMenuHead {
-    ResultMenuData() { _ZN6Select13CMainMenuDataC1Ev(this); }
-    ~ResultMenuData() { _ZN6Select13CMainMenuDataD1Ev(this); }
+struct MainMenuData : MainMenuHead {
+    MainMenuData() { _ZN6Select13CMainMenuDataC1Ev(this); }
+    ~MainMenuData() { _ZN6Select13CMainMenuDataD1Ev(this); }
     int m32[24];
     int m128;
     int m132;
@@ -198,22 +200,22 @@ struct ResultMenuData : ResultMenuHead {
     bool m290;
     bool m291;
 };
-struct Data233c20 : MenuData {
-    Data233c20() { _ZN6Select16CMainMenuSetDataC1Ev(this); }
-    ~Data233c20() { _ZN6Select16CMainMenuSetDataD1Ev(this); }
+struct MainMenuSetData : MenuData {
+    MainMenuSetData() { _ZN6Select16CMainMenuSetDataC1Ev(this); }
+    ~MainMenuSetData() { _ZN6Select16CMainMenuSetDataD1Ev(this); }
     int m8[12];
     bool m56;
     float m60;
     int m64;
 };
-struct Data233c64 : MenuData {
-    Data233c64() { _ZN6Select22CWirelessLanSwitchDataC1Ev(this); }
-    ~Data233c64() { _ZN6Select22CWirelessLanSwitchDataD1Ev(this); }
+struct WirelessLanSwitchData : MenuData {
+    WirelessLanSwitchData() { _ZN6Select22CWirelessLanSwitchDataC1Ev(this); }
+    ~WirelessLanSwitchData() { _ZN6Select22CWirelessLanSwitchDataD1Ev(this); }
     bool m8;
 };
-struct Options : MenuData {
-    Options() { _ZN6Select15COptionMenuDataC1Ev(this); }
-    ~Options() { _ZN6Select15COptionMenuDataD1Ev(this); }
+struct OptionMenuData : MenuData {
+    OptionMenuData() { _ZN6Select15COptionMenuDataC1Ev(this); }
+    ~OptionMenuData() { _ZN6Select15COptionMenuDataD1Ev(this); }
     int m8;
     int m12;
     int m16;
@@ -230,29 +232,29 @@ struct Options : MenuData {
     int m80;
     int m84[60];
 };
-struct Data233db4 : MenuData {
-    Data233db4() { _ZN6Select16CMusicPlayerDataC1Ev(this); }
-    ~Data233db4() { _ZN6Select16CMusicPlayerDataD1Ev(this); }
+struct MusicPlayerData : MenuData {
+    MusicPlayerData() { _ZN6Select16CMusicPlayerDataC1Ev(this); }
+    ~MusicPlayerData() { _ZN6Select16CMusicPlayerDataD1Ev(this); }
     int m8;
     int m12;
 };
-struct ScreenMsg : MenuData {
-    ScreenMsg() { _ZN6Select13CSaveMenuDataC1Ev(this); }
-    ~ScreenMsg() { _ZN6Select13CSaveMenuDataD1Ev(this); }
+struct SaveMenuData : MenuData {
+    SaveMenuData() { _ZN6Select13CSaveMenuDataC1Ev(this); }
+    ~SaveMenuData() { _ZN6Select13CSaveMenuDataD1Ev(this); }
     bool m8;
     bool m9;
 };
-struct Data233dd0 : MenuData {
-    Data233dd0() { _ZN6Select14CPauseMenuDataC1Ev(this); }
-    ~Data233dd0() { _ZN6Select14CPauseMenuDataD1Ev(this); }
+struct PauseMenuData : MenuData {
+    PauseMenuData() { _ZN6Select14CPauseMenuDataC1Ev(this); }
+    ~PauseMenuData() { _ZN6Select14CPauseMenuDataD1Ev(this); }
     int m8;
     int m12;
     bool m16;
     int m20;
 };
-struct Data233de8 : MenuData {
-    Data233de8() { _ZN6Select15CResultMenuDataC1Ev(this); }
-    ~Data233de8() { _ZN6Select15CResultMenuDataD1Ev(this); }
+struct ResultMenuData : MenuData {
+    ResultMenuData() { _ZN6Select15CResultMenuDataC1Ev(this); }
+    ~ResultMenuData() { _ZN6Select15CResultMenuDataD1Ev(this); }
     bool m8;
     int m12;
     unsigned char m16;
@@ -260,7 +262,7 @@ struct Data233de8 : MenuData {
     bool m18;
     int m20;
 };
-struct Data233e00Head : MenuData {
+struct RaceResultHead : MenuData {
     int m8;
     int m12;
     int m16;
@@ -273,9 +275,9 @@ struct Data233e00Head : MenuData {
     int m44;
     int m48;
 };
-struct Data233e00 : Data233e00Head {
-    Data233e00() { _ZN6Select15CRaceResultDataC1Ev(this); }
-    ~Data233e00() { _ZN6Select15CRaceResultDataD1Ev(this); }
+struct RaceResultData : RaceResultHead {
+    RaceResultData() { _ZN6Select15CRaceResultDataC1Ev(this); }
+    ~RaceResultData() { _ZN6Select15CRaceResultDataD1Ev(this); }
     int m52;
     int m56;
     int m60;
@@ -293,32 +295,49 @@ struct Data233e00 : Data233e00Head {
     int m120;
     int m124;
 };
-struct Data233e80 : MenuData {
-    Data233e80() { _ZN6Select23CWirelessRaceResultDataC1Ev(this); }
-    ~Data233e80() { _ZN6Select23CWirelessRaceResultDataD1Ev(this); }
+struct WirelessRaceResultData : MenuData {
+    WirelessRaceResultData() { _ZN6Select23CWirelessRaceResultDataC1Ev(this); }
+    ~WirelessRaceResultData() { _ZN6Select23CWirelessRaceResultDataD1Ev(this); }
     int m8;
     int m12[56];
 };
 
-/* The wireless result screen's player list, created while that menu is open. */
-struct WirelessResult {
-    int f_088b58(Select::CBaseMenu *menu);
-    int f_088bc8();
-    int f_088bd4();
-    int f_088bdc();
-    int m0;
+/* The staff roll (EndRoll.cpp), created while the result menu of kind 14 is open. */
+struct CMenuLayer;
+class CEndRoll {
+public:
+    int Start(CMenuLayer *menu);
+    int Stop();
+    int Step();
+    void DrawFrame();
+    CMenuLayer *menu;
     bool done;
-    char m5[32 - 5];
+    char *script;
+    int time;
+    int speed;
+    int pos;
+    int y;
+    int count;
 };
 
-extern int D_1d46f0;
-extern int D_1d8920;
-extern unsigned char D_2413b8;
+extern int g_movieDataReady;
+/* The game's pad, as far as the first four words after its header go: the buttons newly
+   pressed this frame are in trig (bit 2 is START). */
+struct PadView {
+    void *vt;
+    signed char port;
+    signed char mode;
+    int hold;
+    int last;
+    int trig;
+};
+extern PadView g_pad;
+extern unsigned char g_resumedFromSleep;
 extern char g_bgm[];
 extern char g_menuBgm[];
 
 /* The screen manager. kind is the menu wanted (9 start, 10 main, 11 pause, 12 result, 13
-   wireless result, 14 wireless result with the player list); phase steps through opening,
+   wireless result, 14 result menu behind the staff roll and the ending movie); phase steps through opening,
    loading, running and closing it. */
 struct ScreenMgr {
     Select::CBaseMenu *layer;
@@ -331,7 +350,7 @@ struct ScreenMgr {
     int result;
     int kind;
     bool reopen;
-    bool resultListFinished;
+    bool endRollFinished;
 
     void MarkPackageLoaded();
     void ShowLoadingScreen();
@@ -342,16 +361,16 @@ struct ScreenMgr {
     void Init();
     void Shutdown();
     void SetStartMenuSettings(const StartMenuData &d);
-    void SetResultMenuSettings(const ResultMenuData &d);
-    void f_018004(const Data233c20 &d);
-    void f_018070(const Data233c64 &d);
-    void SetMainMenuOptions(const Options &d);
-    void f_0182c0(const Data233db4 &d);
-    void SetMainMenuNotice(const ScreenMsg &d);
-    void SetPauseMenuSettings(const Data233dd0 &d);
-    void f_01833c(const Data233de8 &d);
-    void f_018380(const Data233e00 &d);
-    void f_0184e8(const Data233e80 &d);
+    void SetMainMenuData(const MainMenuData &d);
+    void SetMainMenuSetData(const MainMenuSetData &d);
+    void SetWirelessLanSwitch(const WirelessLanSwitchData &d);
+    void SetMainMenuOptions(const OptionMenuData &d);
+    void SetMusicPlayerData(const MusicPlayerData &d);
+    void SetSaveMenuData(const SaveMenuData &d);
+    void SetPauseMenuSettings(const PauseMenuData &d);
+    void SetResultMenu(const ResultMenuData &d);
+    void SetRaceResult(const RaceResultData &d);
+    void SetWirelessRaceResult(const WirelessRaceResultData &d);
     void GiveMenuSettings();
     void OpenMenu();
     void SetupOpenMenu();
@@ -367,30 +386,30 @@ struct ScreenMgr {
 ScreenMgr g_screenManager;
 CPackage g_menuPackage;
 Select::CStartMenu g_startMenu;
-MainMenu g_mainMenu;
+Select::CMainMenu g_mainMenu;
 PauseMenu g_pauseMenu;
 ResultMenu g_resultMenu;
-WirelessResult *g_wirelessResultList;
+CEndRoll *g_endRoll;
 Select::CLoading g_loadingScreen;
 CPackage g_messagePackage;
 void *g_messageText;
 void *g_messageTexture;
 StartMenuData g_startMenuSettings;
-ResultMenuData g_resultMenuSettings;
-Data233c20 g_mainMenuRecords;
-Data233c64 g_mainMenuFlags;
-Options g_mainMenuOptions;
-Data233db4 D_233db4;
-ScreenMsg g_mainMenuNotice;
-Data233dd0 g_pauseMenuSettings;
-Data233de8 g_resultMenuBlock1;
-Data233e00 g_resultMenuBlock2;
-Data233e80 g_resultMenuBlock3;
+MainMenuData g_mainMenuData;
+MainMenuSetData g_mainMenuRecords;
+WirelessLanSwitchData g_mainMenuFlags;
+OptionMenuData g_mainMenuOptions;
+MusicPlayerData g_musicPlayerSettings;
+SaveMenuData g_saveMenuData;
+PauseMenuData g_pauseMenuSettings;
+ResultMenuData g_resultMenuData;
+RaceResultData g_raceResultData;
+WirelessRaceResultData g_wirelessRaceResultData;
 int g_closeWaitFrames;
 
-/* @implements 0x017bd4 us f_017bd4
+/* @implements 0x017bd4 us GetMainMenu
    WHAT IT DOES: Returns the main menu object. */
-MainMenu *f_017bd4()
+Select::CMainMenu *GetMainMenu()
 {
     return &g_mainMenu;
 }
@@ -414,9 +433,9 @@ void ScreenMgr::ShowLoadingScreen()
     if (loadingScreenPending) {
         loadingScreenPending = 0;
         void *swg = g_menuPackage.FindFile("Swg");
-        g_loadingScreen.f_076328(swg, g_menuPackage.FindFile("SwgTex"));
+        g_loadingScreen.Setup(swg, g_menuPackage.FindFile("SwgTex"));
     }
-    g_loadingScreen.f_06c61c();
+    g_loadingScreen.Step();
 }
 
 /* @implements 0x017c88 us _ZN9ScreenMgr20RestartLoadingScreenEv
@@ -424,8 +443,8 @@ void ScreenMgr::ShowLoadingScreen()
 void ScreenMgr::RestartLoadingScreen()
 {
     loadingScreenPending = 1;
-    g_loadingScreen.m472 = 1;
-    g_loadingScreen.f_07649c();
+    g_loadingScreen.restartRequested = 1;
+    g_loadingScreen.Close();
 }
 
 /* @implements 0x017cb8 us _ZN9ScreenMgr18ClearPackageLoadedEv
@@ -442,7 +461,7 @@ void ScreenMgr::ClearPackageLoaded()
 void ScreenMgr::LoadMessagePackage()
 {
     g_messagePackage.Allocate(AddLanguageSuffix("MsgList"), 0, 0);
-    g_messagePackage.f_002734(0);
+    g_messagePackage.Load(0);
     g_messageText = g_messagePackage.FindFile("Text");
     g_messageTexture = g_messagePackage.FindFile("TextTex");
     text = g_messageText;
@@ -491,81 +510,81 @@ void ScreenMgr::SetStartMenuSettings(const StartMenuData &d)
     g_startMenuSettings = d;
 }
 
-/* @draft 0x017e40 us _ZN9ScreenMgr21SetResultMenuSettingsERK14ResultMenuData
+/* @draft 0x017e40 us _ZN9ScreenMgr15SetMainMenuDataERK12MainMenuData
    WHAT IT DOES: Stores the settings for the race result menu.
    Remaining difference: the copy after the arrays (offsets 244 to 291) is scheduled with every
    load first and needs s1 to s4; retail interleaves the loads and stores and saves only s0.
    As one flat class the copy is not inlined at all (more than 22 member statements). */
-void ScreenMgr::SetResultMenuSettings(const ResultMenuData &d)
+void ScreenMgr::SetMainMenuData(const MainMenuData &d)
 {
-    g_resultMenuSettings = d;
+    g_mainMenuData = d;
 }
 
-/* @implements 0x018004 us f_018004
+/* @implements 0x018004 us _ZN9ScreenMgr18SetMainMenuSetDataERK15MainMenuSetData
    WHAT IT DOES: Stores one block of the main menu's settings. */
-void ScreenMgr::f_018004(const Data233c20 &d)
+void ScreenMgr::SetMainMenuSetData(const MainMenuSetData &d)
 {
     g_mainMenuRecords = d;
 }
 
-/* @implements 0x018070 us f_018070
+/* @implements 0x018070 us _ZN9ScreenMgr20SetWirelessLanSwitchERK21WirelessLanSwitchData
    WHAT IT DOES: Stores one block of the main menu's settings. */
-void ScreenMgr::f_018070(const Data233c64 &d)
+void ScreenMgr::SetWirelessLanSwitch(const WirelessLanSwitchData &d)
 {
     g_mainMenuFlags = d;
 }
 
-/* @implements 0x01808c us _ZN9ScreenMgr18SetMainMenuOptionsERK7Options
+/* @implements 0x01808c us _ZN9ScreenMgr18SetMainMenuOptionsERK14OptionMenuData
    WHAT IT DOES: Stores the option settings shown by the main menu. */
-void ScreenMgr::SetMainMenuOptions(const Options &d)
+void ScreenMgr::SetMainMenuOptions(const OptionMenuData &d)
 {
     g_mainMenuOptions = d;
 }
 
-/* @implements 0x0182c0 us f_0182c0
+/* @implements 0x0182c0 us _ZN9ScreenMgr18SetMusicPlayerDataERK15MusicPlayerData
    WHAT IT DOES: Stores one block of the main menu's settings. */
-void ScreenMgr::f_0182c0(const Data233db4 &d)
+void ScreenMgr::SetMusicPlayerData(const MusicPlayerData &d)
 {
-    D_233db4 = d;
+    g_musicPlayerSettings = d;
 }
 
-/* @implements 0x0182e4 us _ZN9ScreenMgr17SetMainMenuNoticeERK9ScreenMsg
+/* @implements 0x0182e4 us _ZN9ScreenMgr15SetSaveMenuDataERK12SaveMenuData
    WHAT IT DOES: Stores the notice the main menu shows. */
-void ScreenMgr::SetMainMenuNotice(const ScreenMsg &d)
+void ScreenMgr::SetSaveMenuData(const SaveMenuData &d)
 {
-    g_mainMenuNotice = d;
+    g_saveMenuData = d;
 }
 
-/* @implements 0x018308 us _ZN9ScreenMgr20SetPauseMenuSettingsERK10Data233dd0
+/* @implements 0x018308 us _ZN9ScreenMgr20SetPauseMenuSettingsERK13PauseMenuData
    WHAT IT DOES: Stores the settings for the pause menu. */
-void ScreenMgr::SetPauseMenuSettings(const Data233dd0 &d)
+void ScreenMgr::SetPauseMenuSettings(const PauseMenuData &d)
 {
     g_pauseMenuSettings = d;
 }
 
-/* @implements 0x01833c us f_01833c
+/* @implements 0x01833c us _ZN9ScreenMgr13SetResultMenuERK14ResultMenuData
    WHAT IT DOES: Stores the first block of the result menus' settings. */
-void ScreenMgr::f_01833c(const Data233de8 &d)
+void ScreenMgr::SetResultMenu(const ResultMenuData &d)
 {
-    g_resultMenuBlock1 = d;
+    g_resultMenuData = d;
 }
 
-/* @draft 0x018380 us f_018380
+/* @draft 0x018380 us _ZN9ScreenMgr13SetRaceResultERK14RaceResultData
    WHAT IT DOES: Stores the second block of the result menus' settings.
    Remaining difference: retail copies the words 8 to 88 in one scattered schedule (8 to 20
    loaded first and stored together last, the pairs 24/28, 36/40, 44/48, 52/56 stored
    together); the member grouping that gives it is not found. As one flat class the copy is
    not inlined (more than 22 member statements). */
-void ScreenMgr::f_018380(const Data233e00 &d)
+void ScreenMgr::SetRaceResult(const RaceResultData &d)
 {
-    g_resultMenuBlock2 = d;
+    g_raceResultData = d;
 }
 
-/* @implements 0x0184e8 us f_0184e8
+/* @implements 0x0184e8 us _ZN9ScreenMgr21SetWirelessRaceResultERK22WirelessRaceResultData
    WHAT IT DOES: Stores the third block of the result menus' settings. */
-void ScreenMgr::f_0184e8(const Data233e80 &d)
+void ScreenMgr::SetWirelessRaceResult(const WirelessRaceResultData &d)
 {
-    g_resultMenuBlock3 = d;
+    g_wirelessRaceResultData = d;
 }
 
 /* @implements 0x018540 us _ZN9ScreenMgr16GiveMenuSettingsEv
@@ -577,12 +596,12 @@ void ScreenMgr::GiveMenuSettings()
         layer->v2(&g_startMenuSettings, 0);
         break;
     case 10:
-        layer->v2(&g_resultMenuSettings, 0);
+        layer->v2(&g_mainMenuData, 0);
         layer->v2(&g_mainMenuRecords, 0);
         layer->v2(&g_mainMenuFlags, 0);
         layer->v2(&g_mainMenuOptions, 0);
-        layer->v2(&D_233db4, 0);
-        layer->v2(&g_mainMenuNotice, 0);
+        layer->v2(&g_musicPlayerSettings, 0);
+        layer->v2(&g_saveMenuData, 0);
         break;
     case 11:
         layer->v2(&g_pauseMenuSettings, 0);
@@ -590,9 +609,9 @@ void ScreenMgr::GiveMenuSettings()
     case 12:
     case 13:
     case 14:
-        layer->v2(&g_resultMenuBlock1, 0);
-        layer->v2(&g_resultMenuBlock2, 0);
-        layer->v2(&g_resultMenuBlock3, 0);
+        layer->v2(&g_resultMenuData, 0);
+        layer->v2(&g_raceResultData, 0);
+        layer->v2(&g_wirelessRaceResultData, 0);
         break;
     }
 }
@@ -631,7 +650,7 @@ void ScreenMgr::OpenMenu()
 /* @implements 0x018784 us _ZN9ScreenMgr13SetupOpenMenuEv
    WHAT IT DOES: Once the menu package is loaded, gives the menu its animation and texture and
    the message text (or, when the menu is only being reopened, a new texture and a sound), and
-   for the wireless result menu creates the list of players. Unless reopened, the menu then
+   for the result menu with the staff roll (kind 14) starts the roll and the ending movie. Unless reopened, the menu then
    gets its settings. */
 void ScreenMgr::SetupOpenMenu()
 {
@@ -664,7 +683,7 @@ void ScreenMgr::SetupOpenMenu()
         else
             swg = pkg->FindFile("Swg");
         layer->v5(swg, pkg->FindFile("SwgTex"));
-        layer->f_06c954(g_messageText, g_messageTexture);
+        layer->SetMessageText(g_messageText, g_messageTexture);
     } else {
         layer->v4(pkg->FindFile("SwgTex"));
         StartMenuMusic(g_menuBgm, 8, -1);
@@ -674,11 +693,11 @@ void ScreenMgr::SetupOpenMenu()
         break;
     case 14:
         BgmStopAndClear(g_bgm);
-        WirelessResult *w = new WirelessResult;
-        g_wirelessResultList = w;
-        w->f_088b58(layer);
-        f_08a71c(12, 1);
-        resultListFinished = 0;
+        CEndRoll *w = new CEndRoll;
+        g_endRoll = w;
+        w->Start((CMenuLayer *)layer);
+        StartMovie(12, 1);
+        endRollFinished = 0;
         break;
     }
     if (!reopen)
@@ -688,26 +707,27 @@ void ScreenMgr::SetupOpenMenu()
 
 /* @implements 0x01896c us _ZN9ScreenMgr8StepMenuEv
    WHAT IT DOES: Runs one frame of the open menu and returns what it reports (zero while the
-   player is still busy). The wireless result menu with the player list first waits until the
-   list is done or the player presses a button, then frees the list and turns into the plain
-   result menu. */
+   player is still busy). The result menu behind the staff roll first waits until the roll
+   is done, START is pressed or the console was resumed from sleep, and the ending movie has
+   no read pending; then it frees the roll, stops the movie and turns into the plain result
+   menu. */
 int ScreenMgr::StepMenu()
 {
     if (kind == 14) {
-        g_wirelessResultList->f_088bd4();
-        g_wirelessResultList->f_088bdc();
-        if (!resultListFinished) {
-            if (g_wirelessResultList->done || (D_1d8920 & 2) || D_2413b8)
-                resultListFinished = 1;
+        g_endRoll->Step();
+        g_endRoll->DrawFrame();
+        if (!endRollFinished) {
+            if (g_endRoll->done || (g_pad.trig & 2) || g_resumedFromSleep)
+                endRollFinished = 1;
         }
-        if (!resultListFinished || !D_1d46f0)
+        if (!endRollFinished || !g_movieDataReady)
             return 0;
-        g_wirelessResultList->f_088bc8();
-        delete g_wirelessResultList;
-        f_08a998();
+        g_endRoll->Stop();
+        delete g_endRoll;
+        StopMovie();
         kind = 12;
     }
-    return layer->f_06c61c();
+    return layer->Step();
 }
 
 /* @implements 0x018a48 us _ZN9ScreenMgr9CloseMenuEv
@@ -757,7 +777,7 @@ void ScreenMgr::SetReopen()
 void ScreenMgr::NotifyScreenChange()
 {
     if (kind == 10)
-        g_mainMenu.f_073fa8();
+        g_mainMenu.ReleaseCarModel();
 }
 
 /* @implements 0x018b48 us _ZN9ScreenMgr13UpdateScreensEv

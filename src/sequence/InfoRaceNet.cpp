@@ -11,7 +11,7 @@ void _ZN9Component13CCheckRanking11WriteResultEv(void *);
 void _ZN9Component13CCheckRanking11FreeRecordsEv(void *);
 void _ZN17CPlayerInputProxy15FinishRecordingEv(void *);
 extern "C" void _ZN14GamePacketProc5ClearEv(void *);
-void f_126f40(void *base, int n, int size, int (*cmp)(const void *, const void *));
+void qsort(void *base, int n, int size, int (*cmp)(const void *, const void *));
 int CompareInts(const void *a, const void *b);
 float SectorDistanceToTime(int count, int n, float x);
 extern "C" void _ZN9Component13CCheckRankingC1Ev(void *);
@@ -860,7 +860,7 @@ int CInfoRaceNet::RaceNetCountdownState()
                     break;
                 m148[m144++] = (int)(t[1] + (t[2] - t[0]) * k) - g_gamePacketProc.clock;
                 if (m144 >= 3) {
-                    f_126f40(m148, 3, 4, CompareInts);
+                    qsort(m148, 3, 4, CompareInts);
                     g_gamePacketProc.clock += m148[m144 / 2];
                     net->Me()->m10 = 7;
                     net->f_086b40();
