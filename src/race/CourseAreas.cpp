@@ -91,6 +91,7 @@ public:
     int f_0e29b8(float *h, float x, float y, float z);
     float f_0e2a54(Vec4 *n, float x, float y, float z);
     float f_0e2b2c();
+    float f_0e2b38(Vec4 *n, float x, float z, float a, float d);
     void f_0e2f9c(int n, float *side, float *pos, float x, float z);
     void f_0e3a74(int i, unsigned short *a, unsigned short *b);
     void f_0e3a9c(float x, float y, float z);
@@ -518,6 +519,52 @@ float CourseAreas::f_0e2a54(Vec4 *n, float x, float y, float z)
 float CourseAreas::f_0e2b2c()
 {
     return 0.0f;
+}
+
+extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__("CourseAreas8f_0e2b2c");
+
+/* @draft 0x0e2b38 us CourseAreas8f_0e2b38
+   WHAT IT DOES: Returns the ground height under a point and the ground's normal, plus the
+   correction f_0e2b2c gives for the road point at a distance d: the cross section heights at
+   that distance are interpolated between the two road points around it, and a signed flag of the
+   first point is picked by whether the slope (half the difference of the two interpolated
+   fields, each scaled by 1/1024) is above a.
+   HOW: the ground query of f_0e286c with the run-off set as fallback, then the distance is
+   split into an index and a fraction, the next index wrapped by f_0af550.
+   WAITS: no
+   entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction */
+float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
+{
+    unsigned short id;
+    PolySet *p;
+    Vec4 v;
+    float h;
+    int k, flag, u;
+    float t;
+
+    v.x = x;
+    v.z = z;
+    v.w = 1.0f;
+    v.y = 0.0f;
+    p = &roadPoly;
+    id = f_0af9c4(p, &v, &h);
+    if (id == 0xffff) {
+        p = &runOffPoly;
+        id = f_0af9c4(p, &v, &h);
+    }
+    *n = f_0b0d98(p, &v, &id);
+
+    int i = (int)d;
+    t = d - (float)i;
+    RoadPoint *p0 = &road[i];
+    k = i + 1;
+    RoadPoint *p1 = &road[f_0af550(&k)];
+    float k0 = 0.0009765625f;
+    float s14 = ((float)p1->m14 - (float)p0->m14) * t + (float)p0->m14;
+    float s16 = ((float)p1->m16 - (float)p0->m16) * t + (float)p0->m16;
+    float slope = (s14 * k0 - k0 * s16) * 0.5f;
+    flag = a < slope ? p0->m23 : p0->m22;
+    return h + f_0e2b2c_3(this, &u, &t, &flag);
 }
 
 /* The point index i wrapped into the ring. */
