@@ -42,7 +42,7 @@ double exp(double x)
             if (exc.err != 0)
                 errno = exc.err;
             return exc.retval;
-        } else if (!(x >= u_threshold)) {
+        } else if (x < u_threshold) {
             /* exp(finite) underflow */
             exc.type = UNDERFLOW;
             exc.name = "exp";

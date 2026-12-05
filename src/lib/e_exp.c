@@ -45,7 +45,7 @@ double __ieee754_exp(double x) /* default IEEE double exp */
         }
         if (x > o_threshold)
             return huge * huge; /* overflow */
-        if (!(x >= u_threshold))
+        if (x < u_threshold)
             return twom1000 * twom1000; /* underflow */
     }
 

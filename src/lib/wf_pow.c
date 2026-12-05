@@ -114,12 +114,12 @@ float powf(float x, float y)
                 if (_LIB_VERSION == _SVID_) {
                     exc.retval = HUGE;
                     y *= 0.5;
-                    if (!(x >= zero) && rint(y) != y)
+                    if (x < zero && rint(y) != y)
                         exc.retval = -HUGE;
                 } else {
                     exc.retval = HUGE_VAL;
                     y *= 0.5;
-                    if (!(x >= zero) && rint(y) != y)
+                    if (x < zero && rint(y) != y)
                         exc.retval = -HUGE_VAL;
                 }
                 if (_LIB_VERSION == _POSIX_)

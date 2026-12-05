@@ -61,7 +61,7 @@ double pow(double x, double y)
                 errno = exc.err;
             return exc.retval;
         }
-        if (finite(y) && !(y >= zero)) {
+        if (finite(y) && y < zero) {
             /* 0**neg */
             exc.type = DOMAIN;
             exc.name = "pow";
@@ -114,12 +114,12 @@ double pow(double x, double y)
                 if (_LIB_VERSION == _SVID_) {
                     exc.retval = HUGE;
                     y *= 0.5;
-                    if (!(x >= zero) && rint(y) != y)
+                    if (x < zero && rint(y) != y)
                         exc.retval = -HUGE;
                 } else {
                     exc.retval = HUGE_VAL;
                     y *= 0.5;
-                    if (!(x >= zero) && rint(y) != y)
+                    if (x < zero && rint(y) != y)
                         exc.retval = -HUGE_VAL;
                 }
                 if (_LIB_VERSION == _POSIX_)

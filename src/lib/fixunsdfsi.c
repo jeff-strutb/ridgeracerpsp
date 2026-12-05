@@ -9,7 +9,7 @@ extern int __fixdfsi(double);
    entry: a; exit: the unsigned value */
 unsigned int __fixunsdfsi(double a)
 {
-    if (!(a < -(double)(-2147483647 - 1)))
+    if (a >= -(double)(-2147483647 - 1))
         return (int)(a + (-2147483647 - 1)) - (-2147483647 - 1);
     return (int)a;
 }

@@ -78,7 +78,7 @@ recompute:
         ih = iq[jz - 1] >> (23 - q0);
     } else if (q0 == 0)
         ih = iq[jz - 1] >> 23;
-    else if (!(z < 0.5))
+    else if (z >= 0.5)
         ih = 2;
 
     if (ih > 0) { /* q > 0.5 */
@@ -141,7 +141,7 @@ recompute:
         }
     } else { /* break z into 24-bit if necessary */
         z = scalbn(z, -q0);
-        if (!(z < two24)) {
+        if (z >= two24) {
             fw = (double)((__int32_t)(twon24 * z));
             iq[jz] = (__int32_t)(z - two24 * fw);
             jz += 1;

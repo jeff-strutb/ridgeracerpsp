@@ -20,7 +20,7 @@ double sqrt(double x)
     z = __ieee754_sqrt(x);
     if (_LIB_VERSION == _IEEE_ || isnan(x))
         return z;
-    if (x >= 0.0)
+    if (!(x < 0.0))
         return z;
     /* sqrt(negative) */
     exc.type = DOMAIN;
