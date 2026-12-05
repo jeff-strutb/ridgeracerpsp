@@ -6,55 +6,55 @@
 
 /* Loads a bank into the bank list; the id receives the new slot. Returns the load's error,
    or 0x80000000 when no id pointer was given. */
-int f_10d988(void *h, void *src, unsigned short *id);
-int f_10d9bc(void);
+int LoadBank(void *h, void *src, unsigned short *id);
+int ReleaseLastBank(void);
 void f_10d9dc(unsigned short h, int *id);
-void f_10da0c(void);
-int f_10da30(unsigned short bank);
-void f_10c65c(void);
+void ReleaseAllBanks(void);
+int IsBankSlotFree(unsigned short bank);
+void StopAllVoices(void);
 
-/* @implements 0x10d334 us f_10d334
+/* @implements 0x10d334 us NuSoundLoadBank
    WHAT IT DOES: Loads a bank (its header, its source data and the slot id it gets back): the
    load's own result, or 0x80000000 when no id pointer was given. */
-int f_10d334(void *h, void *src, unsigned short *id)
+int NuSoundLoadBank(void *h, void *src, unsigned short *id)
 {
     int r = 0x80000000;
 
     if (id)
-        r = f_10d988(h, src, id);
+        r = LoadBank(h, src, id);
     return r;
 }
 
-/* @implements 0x10d360 us f_10d360
+/* @implements 0x10d360 us NuSoundReleaseLastBank
    WHAT IT DOES: Runs the sound system's helper routine at 0x10d9bc and returns its result. */
-int f_10d360(void)
+int NuSoundReleaseLastBank(void)
 {
-    return f_10d9bc();
+    return ReleaseLastBank();
 }
 
-/* @implements 0x10d37c us f_10d37c
+/* @implements 0x10d37c us NuSoundGetBankStatus
    WHAT IT DOES: Reads the status of bank ch into *status: 3 when the bank is loaded (the
    lookup at 0x10da30 succeeds), else 0. Returns 0x8000001f for a bank number past 63, or
    0x80000024 when no status pointer was given. */
-int f_10d37c(unsigned short ch, unsigned short *status)
+int NuSoundGetBankStatus(unsigned short ch, unsigned short *status)
 {
     if (ch >= 64)
         return 0x8000001f;
     if (!status)
         return 0x80000024;
-    if (f_10da30(ch))
+    if (IsBankSlotFree(ch))
         *status = 0;
     else
         *status = 3;
     return 0;
 }
 
-/* @implements 0x10d3e0 us f_10d3e0
+/* @implements 0x10d3e0 us NuSoundFreeBanks
    WHAT IT DOES: Calls the routines at 0x10c65c and 0x10da0c in turn and returns 0. */
-int f_10d3e0(void)
+int NuSoundFreeBanks(void)
 {
-    f_10c65c();
-    f_10da0c();
+    StopAllVoices();
+    ReleaseAllBanks();
     return 0;
 }
 
