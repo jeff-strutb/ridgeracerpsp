@@ -42,9 +42,9 @@ extern "C" void f_076e90(StartMenu *m)
     m->m520 = 1;
 }
 
-/* @implements 0x076e9c us f_076e9c
+/* @implements 0x076e9c us _ZN6Select10CStartMenu11GetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: Answers 0 (the start menu's reply to this vtable query). */
-extern "C" int f_076e9c(StartMenu *m)
+extern "C" int _ZN6Select10CStartMenu11GetSettingsEPNS_9CMenuDataEi(StartMenu *m)
 {
     return 0;
 }
@@ -56,11 +56,11 @@ extern "C" void f_076ea4(StartMenu *m)
     m->m523 = 1;
 }
 
-/* @implements 0x076eb0 us f_076eb0
+/* @implements 0x076eb0 us ClearStartMenuRecord
    WHAT IT DOES: Clears the start menu's settings record: the 48 entry tables (flags, names
    and values), the 26 entry tables and the 60 entry tables, and the three single flags. The
    26 entry loop clears one name byte per entry from inside an empty inner loop of 8. */
-extern "C" void f_076eb0(StartMenuSet *s)
+extern "C" void ClearStartMenuRecord(StartMenuSet *s)
 {
     int i, j;
 

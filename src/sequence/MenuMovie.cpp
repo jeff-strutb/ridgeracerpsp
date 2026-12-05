@@ -5034,10 +5034,10 @@ int f_093330(void);
 void f_0933f8(int, int);
 #define VT(self, i) ((*(int (***)(void *, ...))(self))[i])
 
-/* @draft 0x06c61c us f_06c61c
+/* @draft 0x06c61c us _ZN6Select9CBaseMenu4StepEv
    Remaining difference: retail reloads the lock byte (+36) into a1 before the D_2413bc store on the join paths (4 bytes larger, delay slots differ); the D_1d3290/D_1d32d0 address hi part is formed in a0 in retail (v1/v0 here).
    WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16. */
-int f_06c61c(void *self)
+int _ZN6Select9CBaseMenu4StepEv(void *self)
 {
     char *sub = (char *)self + 4;
     char *dp;

@@ -4,10 +4,10 @@
    slots and the accessor of the overlay object. */
 
 extern "C" {
-void f_075e70(void *);
-void f_075f34(void *);
-void f_07a88c(void *);
-void f_07a908(void *);
+void _ZN6Select10CPauseMenuC1Ev(void *);
+void _ZN6Select10CPauseMenuD1Ev(void *);
+void _ZN6Select14CPauseMenuDataC1Ev(void *);
+void _ZN6Select14CPauseMenuDataD1Ev(void *);
 void f_09299c(void);
 }
 
@@ -27,23 +27,23 @@ struct SwgMessage {
     int m4;
     int value;
     char m12[20];
-    SwgMessage() { f_07a88c(this); }
-    ~SwgMessage() { f_07a908(this); }
-    void f_07a968();
+    SwgMessage() { _ZN6Select14CPauseMenuDataC1Ev(this); }
+    ~SwgMessage() { _ZN6Select14CPauseMenuDataD1Ev(this); }
+    void Init();
 };
 
 /* The overlay scene object (made and destroyed by the scene code). */
 class CSwg {
 public:
     char m0[0x3f0];
-    CSwg() { f_075e70(this); }
-    ~CSwg() { f_075f34(this); }
-    int f_06c61c();
-    void f_06c91c();
-    void f_06c954(int a, int b);
-    void f_0760a0(SwgMessage *m, int a);
-    void f_0760fc(int scene, int tex);
-    void f_076290();
+    CSwg() { _ZN6Select10CPauseMenuC1Ev(this); }
+    ~CSwg() { _ZN6Select10CPauseMenuD1Ev(this); }
+    int Step();
+    void RestartMovie();
+    void SetMessageText(int a, int b);
+    void GetSettings(SwgMessage *m, int a);
+    void Setup(int scene, int tex);
+    void Close();
 };
 
 /* The part of the sequence manager used here: it finds a scene by name. */
@@ -55,8 +55,8 @@ public:
 /* The part of the screen object used here. */
 struct Screen {
     int m0[2];
-    int m8;
-    int m12;
+    int text;     /* the message text file (ScreenMgr::text) */
+    int textTex;  /* its textures (ScreenMgr::textTex) */
 };
 
 extern CSequence g_sequence;
@@ -90,8 +90,8 @@ void StartSwgOverlay()
     g_swgMessageTaken = 0;
     int scene = g_sequence.FindNamedData("Swg");
     int tex = g_sequence.FindNamedData("SwgTex");
-    g_swgOverlay.f_0760fc(scene, tex);
-    g_swgOverlay.f_06c954(g_screenManager.m8, g_screenManager.m12);
+    g_swgOverlay.Setup(scene, tex);
+    g_swgOverlay.SetMessageText(g_screenManager.text, g_screenManager.textTex);
 }
 
 /* @implements 0x017a20 us _Z14StepSwgOverlayv
@@ -104,13 +104,13 @@ int StepSwgOverlay()
 
     if (g_swgMessageTaken) {
         g_swgMessageTaken = 0;
-        g_swgOverlay.f_06c91c();
+        g_swgOverlay.RestartMovie();
     }
-    if (!g_swgOverlay.f_06c61c())
+    if (!g_swgOverlay.Step())
         return 0;
     SwgMessage m;
-    m.f_07a968();
-    g_swgOverlay.f_0760a0(&m, 0);
+    m.Init();
+    g_swgOverlay.GetSettings(&m, 0);
     r = m.value;
     g_swgMessageTaken = 1;
     return r;
@@ -123,7 +123,7 @@ void StopSwgOverlay()
     if (!g_swgOverlayRunning)
         return;
     g_swgOverlayRunning = 0;
-    g_swgOverlay.f_076290();
+    g_swgOverlay.Close();
     f_09299c();
 }
 
