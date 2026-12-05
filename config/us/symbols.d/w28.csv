@@ -44,3 +44,7 @@ addr,name,evidence
 0x155a18,_ZNSt13basic_filebufIcSt11char_traitsIcEED1Ev,called by the fstream classes' destructors to destroy their member filebuf
 0x16aaa0,setvbuf,called by __basic_file<char>::sys_open(fd) 0x15a1ac with (file, 0, _IONBF=2, 0) when fd is 0
 0x291c08,_ZNSt24__default_alloc_templateILb1ELi0EE12_S_free_listE,array of 16 free-list heads indexed by the rounded size; read by allocate 0x1599cc, deallocate 0x159b70, _S_refill 0x159d28 and _S_chunk_alloc 0x159dbc
+0x14dcd4,_ZNSsC1EPKcjRKSaIcE,called by money_put::do_put(long double) 0x13a32c to build the string from (const char*, length): basic_string(const char*, size_type, const allocator&)
+0x14de5c,_ZNSsC1EjcRKSaIcE,called by money_put::do_put(string) 0x13a53c to build a padding string: basic_string(size_type n, char c, const allocator&)
+0x1d8278,_ZNSt10__num_base12_S_atoms_outE,read by __locale_cache<numpunct<char>> constructor 0x13bc04 next to _S_atoms_in 0x1d8274: the output character table pointer
+0x1d823c,_ZNSt11__timepunctIcE12_S_timezonesE,array of the 14 timezone name pointers read by time_get::_M_extract_via_format 0x143fdc
