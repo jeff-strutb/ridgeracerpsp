@@ -54,9 +54,9 @@ public:
     int f_0c5b04(float a, float b, float w, float d);
     void f_0c5cf4(int id);
 
-    int m4;
+    void *m4;
     PolySet set;
-    int count;
+    long count;
     int slot[128];
     Wall wall[128];
 };
@@ -227,9 +227,9 @@ void CManager::f_0c5938(void *data)
 
 Map::WallHit::CManager g_wallHit;
 
-/* @draft 0x0c5dc4 us __static_initialization_and_destruction_0
-   DRAFT: the zeroing stores of the constructor are scheduled in another order (retail stores
-   the last polygon set word, then m4 and the set's first word, before the rest).
+/* @implements 0x0c5dc4 us __static_initialization_and_destruction_0
+   HOW: the inlined constructor's zero stores are ordered by sched2; m4 is a pointer and count a
+   long so no store-store dependence ties them to the polygon set's int words (handbook rule 50).
    WHAT IT DOES: Constructs the global wall hit manager at start up and destroys it at exit. */
 /* @implements 0x0c5ea4 us _GLOBAL__I
    WHAT IT DOES: Runs the start up half of the above. */
