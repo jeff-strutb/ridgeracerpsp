@@ -226,6 +226,66 @@ Mat34 &Mat34::Orthonormalize(int order)
     return *this;
 }
 
+/* @implements 0x0a03d4 us _Z18Mat34LookDirectionP5Mat34PK4Vec4
+   WHAT IT DOES: Builds the rotation matrix whose third row is the unit vector opposite to dir,
+   whose second row is the world up (0, 1, 0) made perpendicular to it, and whose first row is
+   their cross product; returns the destination.
+   WAITS: no
+   entry: out, dir (x, y, z, w); exit: out filled. The 1.0f is a local (see Mat34::Orthonormalize); up is
+   built before the negation of the copy of dir, which puts its stores first. */
+Mat34 *Mat34LookDirection(Mat34 *out, const Vec4 *dir)
+{
+    Vec4 f = *dir;
+    Vec4 t;
+    float one = 1.0f;
+    Vec4 up(0.0f, one, 0.0f, one);
+    f.v[0] = -f.v[0];
+    f.v[1] = -f.v[1];
+    f.v[2] = -f.v[2];
+    Normalize(f.v, one);
+    float d = up.v[0] * f.v[0] + up.v[1] * f.v[1] + up.v[2] * f.v[2];
+    Vec4 p(d * f.v[0], d * f.v[1], d * f.v[2], one);
+    up.v[0] = up.v[0] - p.v[0];
+    up.v[1] = up.v[1] - p.v[1];
+    up.v[2] = up.v[2] - p.v[2];
+    Normalize(up.v, one);
+    ((Vec3 *)&p)->SetCross(*(Vec3 *)&up, *(Vec3 *)&f);
+    t = p;
+    Mat34 m(*(Vec3 *)&t, *(Vec3 *)&up, *(Vec3 *)&f);
+    *out = m;
+    return out;
+}
+
+/* @implements 0x0a05f8 us _Z18Mat34LookDirWithUpP5Mat344Vec4S1_
+   WHAT IT DOES: The same as Mat34LookDirection with the up vector given: the third row is the unit
+   vector opposite to dir, the second row is up made perpendicular to it and normalised, and
+   the first row is their cross product; returns the destination.
+   WAITS: no
+   entry: out, dir, up (by value); exit: out filled. `float one` comes after the negations: declared first
+   its load issues early, retail's is last, in the delay slot of the sqrt's branch.
+   dir and up are by-value Vec4 parameters: on this EABI the caller passes their addresses and
+   the callee copies them into its own frame. */
+Mat34 *Mat34LookDirWithUp(Mat34 *out, Vec4 f, Vec4 up)
+{
+    Vec4 t;
+    f.v[0] = -f.v[0];
+    f.v[1] = -f.v[1];
+    f.v[2] = -f.v[2];
+    float one = 1.0f;
+    Normalize(f.v, one);
+    float d = up.v[0] * f.v[0] + up.v[1] * f.v[1] + up.v[2] * f.v[2];
+    Vec4 p(d * f.v[0], d * f.v[1], d * f.v[2], one);
+    up.v[0] = up.v[0] - p.v[0];
+    up.v[1] = up.v[1] - p.v[1];
+    up.v[2] = up.v[2] - p.v[2];
+    Normalize(up.v, one);
+    ((Vec3 *)&p)->SetCross(*(Vec3 *)&up, *(Vec3 *)&f);
+    t = p;
+    Mat34 m(*(Vec3 *)&t, *(Vec3 *)&up, *(Vec3 *)&f);
+    *out = m;
+    return out;
+}
+
 /* @implements 0x0a0140 us _ZNK5Mat3411DeterminantEv
    WHAT IT DOES: Returns the determinant. */
 float Mat34::Determinant() const
