@@ -56,6 +56,7 @@ namespace std {
   template bool has_facet<messages<char> >(const locale&);
 }
 
+/* @implements 0x137964 us _Z41__static_initialization_and_destruction_0ii */
 /* @implements 0x138ef0 us _ZNKSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE3getES3_S3_bRSt8ios_baseRSt12_Ios_IostateRe */
 /* @implements 0x138f4c us _ZNKSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE3getES3_S3_bRSt8ios_baseRSt12_Ios_IostateRSs */
 /* @implements 0x139030 us _ZNKSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE6do_getES3_S3_bRSt8ios_baseRSt12_Ios_IostateRe */

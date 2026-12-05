@@ -48,3 +48,15 @@ addr,name,evidence
 0x14de5c,_ZNSsC1EjcRKSaIcE,called by money_put::do_put(string) 0x13a53c to build a padding string: basic_string(size_type n, char c, const allocator&)
 0x1d8278,_ZNSt10__num_base12_S_atoms_outE,read by __locale_cache<numpunct<char>> constructor 0x13bc04 next to _S_atoms_in 0x1d8274: the output character table pointer
 0x1d823c,_ZNSt11__timepunctIcE12_S_timezonesE,array of the 14 timezone name pointers read by time_get::_M_extract_via_format 0x143fdc
+0x291bb8,_ZGVNSt10moneypunctIcLb0EE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bb0,_ZGVNSt10moneypunctIcLb1EE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b88,_ZGVNSt11__timepunctIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b90,_ZGVNSt7collateIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b78,_ZGVNSt7num_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bc0,_ZGVNSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b60,_ZGVNSt8messagesIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bd8,_ZGVNSt8numpunctIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bf0,_ZGVNSt8time_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291ba8,_ZGVNSt8time_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291ba0,_ZGVNSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b68,_ZGVNSt9money_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
