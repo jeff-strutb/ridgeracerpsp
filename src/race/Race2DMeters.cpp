@@ -205,9 +205,9 @@ extern Bar D_1d7600[];
 /* A meter: the car's meter type and its sprites. */
 class C2DMeterBase : public C2DDecorationBase {
 public:
-    void f_107edc(int s, int on);
-    void f_107fb0(int s, int on);
-    void f_1080d8(int s, int on, float x);
+    void ShowLamp(int s, int on);
+    void ShowDigit(int s, int on);
+    void ShowNumber(int s, int on, float x);
 
     int type;
     unsigned char m28;
@@ -220,7 +220,7 @@ public:
     virtual int Draw();
     virtual int StepPiece();
     virtual void SlideIn(float t);
-    void f_1088ec(Corner *c, const Rect *r, float a);
+    void BuildNeedle(Corner *c, const Rect *r, float a);
 
     int sprite[10];
 };
@@ -232,7 +232,7 @@ public:
     virtual int Draw();
     virtual int StepPiece();
     virtual void SlideIn(float t);
-    void f_108f64(int on, float t);
+    void FillBar(int on, float t);
 
     int sprite[10];
 };
@@ -255,7 +255,7 @@ public:
     virtual int Draw();
     virtual int StepPiece();
     virtual void SlideIn(float t);
-    void f_1095fc(float x, float y, float t);
+    void ShowGauge(float x, float y, float t);
 
     int sprite[5];
 };
@@ -267,7 +267,7 @@ using namespace Fj;
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/* @draft 0x107edc us C2DMeterBase8f_107edc
+/* @draft 0x107edc us C2DMeterBase8ShowLamp
    WHAT IT DOES: Shows a meter lamp lit or dark: places the sprite at the lamp's rectangle
    for that state and picks the matching cell from the strip of two.
    Remaining difference (2026-11-16 cycle): retail loads w, x, h, y (x f6, y f5, w f0, h f1)
@@ -275,7 +275,7 @@ using namespace Fj;
    v0 comes late and reuses y's dead f5. Here sched1 hoists mtc1 zero to the top (0.0 takes
    f5 for the whole body), which shifts every FP register and the store order. No source
    lever for the late zero named yet; no change made. */
-void C2DMeterBase::f_107edc(int s, int on)
+void C2DMeterBase::ShowLamp(int s, int on)
 {
     Corner c[4];
     float x = D_1d5fe8[type].r[2 + on].x;
@@ -301,10 +301,10 @@ void C2DMeterBase::f_107edc(int s, int on)
     }
 }
 
-/* @implements 0x107fb0 us C2DMeterBase8f_107fb0
+/* @implements 0x107fb0 us C2DMeterBase9ShowDigit
    WHAT IT DOES: Shows a digit (the last decimal digit of n) in a meter sprite: places the
    sprite at the digit's rectangle and picks the digit's cell from the strip of ten. */
-void C2DMeterBase::f_107fb0(int s, int n)
+void C2DMeterBase::ShowDigit(int s, int n)
 {
     Corner c[4];
     float u0, v0;
@@ -324,12 +324,12 @@ void C2DMeterBase::f_107fb0(int s, int n)
     }
 }
 
-/* @implements 0x1080d8 us C2DMeterBase8f_1080d8
+/* @implements 0x1080d8 us C2DMeterBase10ShowNumber
    WHAT IT DOES: Shows a three-digit number (n below 1000) in three meter sprites from s on,
    the digits step apart from the readout's corner, each taking its 16-pixel cell from the
    strip of ten. The corners are written as the file's chained pairs (c[0].x = c[2].x = x, ...);
    sixteen separate stores gave another store order and swapped y/v registers. */
-void C2DMeterBase::f_1080d8(int s, int n, float step)
+void C2DMeterBase::ShowNumber(int s, int n, float step)
 {
     int d[3];
     Corner c[4];
@@ -396,9 +396,9 @@ int C2DAnalogMeter::BindPiece(Group *g, Race *r)
             f_04bf6c(gr, SpriteHandle(2), c);
         }
     }
-    f_107edc(5, lit);
-    f_107fb0(4, 1);
-    f_1080d8(7, 0, 10.0f);
+    ShowLamp(5, lit);
+    ShowDigit(4, 1);
+    ShowNumber(7, 0, 10.0f);
     Show(1, 0);
     return 1;
 }
@@ -437,7 +437,7 @@ int C2DAnalogMeter::StepPiece()
             if (a < 0)
                 a += 360.0f;
             a *= 0.017453292f;
-            f_1088ec(c, &D_1d5fe8[type].r[11], a);
+            BuildNeedle(c, &D_1d5fe8[type].r[11], a);
             {
                 Group *g = group;
 
@@ -455,7 +455,7 @@ int C2DAnalogMeter::StepPiece()
                 if (a < 0)
                     a += 360.0f;
                 a *= 0.017453292f;
-                f_1088ec(c, &D_1d5fe8[type].r[13], a);
+                BuildNeedle(c, &D_1d5fe8[type].r[13], a);
                 {
                     Group *g = group;
 
@@ -473,9 +473,9 @@ int C2DAnalogMeter::StepPiece()
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(7, (int)(g_raceInfo->speed * k), 10.0f);
+        ShowNumber(7, (int)(g_raceInfo->speed * k), 10.0f);
     }
-    f_107fb0(4, g_raceInfo->gear);
+    ShowDigit(4, g_raceInfo->gear);
     if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
         float b = lit ? 1.0f : 0.1f;
@@ -495,10 +495,10 @@ int C2DAnalogMeter::StepPiece()
     return 0;
 }
 
-/* @implements 0x1088ec us C2DAnalogMeter8f_1088ec
+/* @implements 0x1088ec us C2DAnalogMeter11BuildNeedle
    WHAT IT DOES: Builds a needle's corners: the needle rectangle r[0] placed about its pivot
    (r[1]'s corner), turned by the angle a (radians) and moved to the pivot. */
-void C2DAnalogMeter::f_1088ec(Corner *c, const Rect *r, float a)
+void C2DAnalogMeter::BuildNeedle(Corner *c, const Rect *r, float a)
 {
     float s, co;
     int i;
@@ -554,9 +554,9 @@ int C2DDigitalMeter::BindPiece(Group *g, Race *r)
 
         f_04bf6c(gr, SpriteHandle(3), c);
     }
-    f_107edc(5, lit);
-    f_107fb0(4, 1);
-    f_1080d8(7, 0, 10.0f);
+    ShowLamp(5, lit);
+    ShowDigit(4, 1);
+    ShowNumber(7, 0, 10.0f);
     if (D_1d5fe8[type].flag == -1) {
         MakeCorners(c, &D_1d5fe8[type].r[11]);
         {
@@ -587,7 +587,7 @@ int C2DDigitalMeter::Draw()
    Remaining difference (8 words, register choice in the clamp): retail has the product v in
    $f12, the MAX result m in $f2 and the MIN's 1.0 in $f0; here v is in $f2, m in $f12 and
    1.0 in $f2. Diagnosed 2026-11-16 (greg dump, no source change made): global-alloc takes m
-   (pseudo 199, preferences $f2 and $f12, the latter through t's copy into $f12 for f_108f64)
+   (pseudo 199, preferences $f2 and $f12, the latter through t's copy into $f12 for FillBar)
    first and gives it $f12, then v (186, preference $f2) gets $f2. Retail's assignment is the
    mirror image, so retail's v carries the $f12 preference instead (source shape not yet
    identified; Pac-Man's `v = MAX(v, 0)` form gives a bc1fl, not retail's two moves). */
@@ -605,19 +605,19 @@ int C2DDigitalMeter::StepPiece()
     }
     if (g_raceInfo->player->lamp) {
         Cell(0, 34);
-        f_108f64(1, t);
+        FillBar(1, t);
     } else {
         Cell(0, 35);
-        f_108f64(0, t);
+        FillBar(0, t);
     }
     {
         float k = 0.216f;
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(7, (int)(g_raceInfo->speed * k), 10.0f);
+        ShowNumber(7, (int)(g_raceInfo->speed * k), 10.0f);
     }
-    f_107fb0(4, g_raceInfo->gear);
+    ShowDigit(4, g_raceInfo->gear);
     if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
         float b = lit ? 1.0f : 0.1f;
@@ -647,10 +647,10 @@ void C2DDigitalMeter::SlideIn(float t)
         Fade(i, t);
 }
 
-/* @implements 0x108f64 us C2DDigitalMeter8f_108f64
+/* @implements 0x108f64 us C2DDigitalMeter7FillBar
    WHAT IT DOES: Fills the digital meter's bar to the fraction t of its cells, from the meter
    type's lit or dark cell strip. */
-void C2DDigitalMeter::f_108f64(int on, float t)
+void C2DDigitalMeter::FillBar(int on, float t)
 {
     Bar *b;
 
@@ -684,9 +684,9 @@ int C2DPacmanMeter::BindPiece(Group *g, Race *r)
 
         f_04bf6c(gr, SpriteHandle(4), c);
     }
-    f_107edc(9, lit);
-    f_107fb0(5, 1);
-    f_1080d8(6, 0, 10.0f);
+    ShowLamp(9, lit);
+    ShowDigit(5, 1);
+    ShowNumber(6, 0, 10.0f);
     return 1;
 }
 
@@ -736,9 +736,9 @@ int C2DPacmanMeter::StepPiece()
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(6, (int)(g_raceInfo->speed * k), 10.0f);
+        ShowNumber(6, (int)(g_raceInfo->speed * k), 10.0f);
     }
-    f_107fb0(5, g_raceInfo->gear);
+    ShowDigit(5, g_raceInfo->gear);
     if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
         float b = lit ? 1.0f : 0.1f;
@@ -775,7 +775,7 @@ int C2DRallyXMeter::BindPiece(Group *g, Race *r)
     C2DDecorationBase::BindPiece(g, r);
     C2DDecorationBase::BindPiece(g, r);
     type = f_0f63c0(race);
-    f_1080d8(2, 0, 16.0f);
+    ShowNumber(2, 0, 16.0f);
     return 1;
 }
 
@@ -804,22 +804,22 @@ int C2DRallyXMeter::StepPiece()
         float m = MAX(v, 0.0f);
         float t = MIN(m, 1.0f);
 
-        f_1095fc(D_1d5fe8[type].r[11].x, D_1d5fe8[type].r[11].y, t);
+        ShowGauge(D_1d5fe8[type].r[11].x, D_1d5fe8[type].r[11].y, t);
     }
     {
         float k = 0.216f;
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(2, (int)(g_raceInfo->speed * k), 16.0f);
+        ShowNumber(2, (int)(g_raceInfo->speed * k), 16.0f);
     }
     return 0;
 }
 
-/* @implements 0x1095fc us C2DRallyXMeter8f_1095fc
+/* @implements 0x1095fc us C2DRallyXMeter9ShowGauge
    WHAT IT DOES: Shows the Rally-X gauge at (x, y): a 126 by 32 sprite whose cell slides
    along its strip by t (0..1, over 315 pixels). */
-void C2DRallyXMeter::f_1095fc(float x, float y, float t)
+void C2DRallyXMeter::ShowGauge(float x, float y, float t)
 {
     Corner c[4];
     float u0, v0;
