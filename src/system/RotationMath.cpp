@@ -1403,6 +1403,104 @@ extern const float kMat33ToRotationVectorDupAxisEpsilon, kMat33ToRotationVectorD
 extern const float kMat34ToRotationVectorAxisEpsilon, kMat34ToRotationVectorTraceMin, kMat34ToRotationVectorTraceMax, kMat34ToRotationVectorOne, kMat34ToRotationVectorHalf, kMat34ToRotationVectorGimbalEpsilon;
 extern const float kMat34ToRotationVectorDupAxisEpsilon, kMat34ToRotationVectorDupTraceMin, kMat34ToRotationVectorDupTraceMax, kMat34ToRotationVectorDupOne, kMat34ToRotationVectorDupHalf, kMat34ToRotationVectorDupGimbalEpsilon;
 
+extern const float kMat33ToQuatGimbalEpsilon, kMat33ToQuatDupGimbalEpsilon, kMat34ToQuatGimbalEpsilon, kMat34ToQuatDupGimbalEpsilon;
+
+/* @implements 0x09e5a0 us Mat33ToQuatViaEuler
+   WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a quaternion through Euler angles: the angles are each wrapped by
+   WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
+   HOW: the Euler path of Mat33ToRotationVector without its axis shortcut.
+   WAITS: no
+   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+void Mat33ToQuatViaEuler(Quat4 *d, const float *m)
+{
+    Euler e;
+    float cy = sqrtf(m[0] * m[0] + m[1] * m[1]);
+    if (cy > kMat33ToQuatGimbalEpsilon) {
+        e.e[0] = Ang(c_atan2(m[5], m[8]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(c_atan2(m[1], m[0]));
+    } else {
+        e.e[0] = Ang(c_atan2(-m[7], m[4]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(0.0f);
+    }
+    Quat4 q;
+    c_eul2quat(&q, &e);
+    *d = q;
+}
+
+/* @implements 0x09e770 us Mat33ToQuatViaEulerDup
+   WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a quaternion through Euler angles: the angles are each wrapped by
+   WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
+   HOW: the Euler path of Mat33ToRotationVector without its axis shortcut.
+   WAITS: no
+   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+void Mat33ToQuatViaEulerDup(Quat4 *d, const float *m)
+{
+    Euler e;
+    float cy = sqrtf(m[0] * m[0] + m[1] * m[1]);
+    if (cy > kMat33ToQuatDupGimbalEpsilon) {
+        e.e[0] = Ang(c_atan2(m[5], m[8]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(c_atan2(m[1], m[0]));
+    } else {
+        e.e[0] = Ang(c_atan2(-m[7], m[4]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(0.0f);
+    }
+    Quat4 q;
+    c_eul2quat(&q, &e);
+    *d = q;
+}
+
+/* @implements 0x0a0a2c us Mat34ToQuatViaEuler
+   WHAT IT DOES: Converts a rotation matrix (3x4, rows of four) to a quaternion through Euler angles: the angles are each wrapped by
+   WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
+   HOW: the Euler path of Mat34ToRotationVector without its axis shortcut.
+   WAITS: no
+   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+void Mat34ToQuatViaEuler(Quat4 *d, const float *m)
+{
+    Euler e;
+    float cy = sqrtf(m[0] * m[0] + m[1] * m[1]);
+    if (cy > kMat34ToQuatGimbalEpsilon) {
+        e.e[0] = Ang(c_atan2(m[6], m[10]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(c_atan2(m[1], m[0]));
+    } else {
+        e.e[0] = Ang(c_atan2(-m[9], m[5]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(0.0f);
+    }
+    Quat4 q;
+    c_eul2quat(&q, &e);
+    *d = q;
+}
+
+/* @implements 0x0a0bfc us Mat34ToQuatViaEulerDup
+   WHAT IT DOES: Converts a rotation matrix (3x4, rows of four) to a quaternion through Euler angles: the angles are each wrapped by
+   WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
+   HOW: the Euler path of Mat34ToRotationVector without its axis shortcut.
+   WAITS: no
+   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+void Mat34ToQuatViaEulerDup(Quat4 *d, const float *m)
+{
+    Euler e;
+    float cy = sqrtf(m[0] * m[0] + m[1] * m[1]);
+    if (cy > kMat34ToQuatDupGimbalEpsilon) {
+        e.e[0] = Ang(c_atan2(m[6], m[10]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(c_atan2(m[1], m[0]));
+    } else {
+        e.e[0] = Ang(c_atan2(-m[9], m[5]));
+        e.e[1] = Ang(c_atan2(-m[2], cy));
+        e.e[2] = Ang(0.0f);
+    }
+    Quat4 q;
+    c_eul2quat(&q, &e);
+    *d = q;
+}
+
 /* @implements 0x0a4408 us Mat33ToRotationVector
    WHAT IT DOES: Converts a rotation matrix (3x3, rows of three) to a rotation vector in d: if the antisymmetric part of the matrix is above a small threshold the axis is that part scaled to the angle acos((clamped trace - 1) / 2); otherwise it extracts Euler angles (each wrapped by WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny), builds a quaternion with EulerToQuatDup and converts it with QuatToRotationVectorDup. */
 void Mat33ToRotationVector(Vec3 *d, const float *m)
