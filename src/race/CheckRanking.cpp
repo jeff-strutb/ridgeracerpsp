@@ -18,24 +18,24 @@ struct Pair {
 /* A car (made elsewhere); only the fields read here. */
 struct CCar {
     char p0[76];
-    int m76;         /* taking part in the ranking */
-    int m80;         /* state flags: bit 0 finished, bit 1 the player's car */
+    int inRanking;         /* taking part in the ranking */
+    int stateFlags;         /* state flags: bit 0 finished, bit 1 the player's car */
     char p84[8];
-    Pair m92;        /* copied into the race result */
+    Pair resultPair;        /* copied into the race result */
     char p100[24];
-    int m124;        /* finish recorded */
+    int finishRecorded;        /* finish recorded */
     char p128[2000];
-    char m2128[16];  /* the course position tracker */
-    float m2144;     /* distance along the lap */
+    char posTracker[16];  /* the course position tracker */
+    float lapDistance;     /* distance along the lap */
     char p2148[64];
-    int m2212;       /* laps done */
+    int lapsDone;       /* laps done */
 };
 
 /* The car job controller (src/race/CarJobCtrl.cpp). */
 struct CCarJobCtrlPSP {
     char p0[12];
-    int m12;  /* the player's cars */
-    int m16;  /* the other cars */
+    int playerCars;  /* the player's cars */
+    int otherCars;  /* the other cars */
     CCar *f_03b518(int i);
     CCar *f_03b530(int i);
 };
@@ -43,22 +43,22 @@ struct CCarJobCtrlPSP {
 /* The race state's lap timing record. */
 struct RaceLaps {
     char p0[1188];
-    int m1188[298];  /* the best time per lap and sector, three sectors a lap */
-    int m2380;       /* current sector */
+    int bestTimes[298];  /* the best time per lap and sector, three sectors a lap */
+    int sector;       /* current sector */
     int m2384;
-    int m2388;       /* current lap */
-    float m2392[3];  /* where each sector ends */
-    int m2404;       /* sectors */
+    int lap;       /* current lap */
+    float sectorEnd[3];  /* where each sector ends */
+    int sectorCount;       /* sectors */
 };
 
 /* The current race (made elsewhere). */
 struct Race {
     char p0[36];
-    int m36;  /* laps of the race */
+    int laps;  /* laps of the race */
     char p40[8];
-    int m48;  /* race clock */
+    int clock;  /* race clock */
     char p52[148];
-    RaceLaps *m200;
+    RaceLaps *lapTimes;
 };
 extern Race *g_raceInfoOwner;
 
@@ -72,7 +72,7 @@ struct RaceResult {
 extern RaceResult g_raceResult;
 
 extern int g_lapOffset; /* lap offset added to every car's lap count */
-extern int D_27ecdc; /* the ranking is by laps */
+extern int g_rankByLaps; /* the ranking is by laps */
 
 extern "C" int f_0a8d5c(void *pos, float *at, int a, int b, int c);
 
@@ -112,12 +112,12 @@ public:
     void f_0eec50();
 
     Entry *m_pSortBuffers;
-    int m4;
-    CCar *m8;  /* the player's car */
-    Pair m12;
-    int m20;
+    int count;
+    CCar *playerCar;  /* the player's car */
+    Pair lapPair;
+    int carFinished;
     CCar **m_pStandingCarBuffer;
-    CCarJobCtrlPSP *m28;
+    CCarJobCtrlPSP *carCtrl;
     float m32;
 };
 
@@ -159,10 +159,10 @@ int Entry::f_0edcf0(int l, int t, int f, float d)
                 return 0;
             return time < t;
         }
-        return D_27ecdc == 0;
+        return g_rankByLaps == 0;
     }
     if (f)
-        return D_27ecdc != 0;
+        return g_rankByLaps != 0;
     if (d < dist)
         return 1;
     return 0;
@@ -182,10 +182,10 @@ int Entry::f_0edd74(int l, int t, int f, float d)
                 return 0;
             return time2 < t;
         }
-        return D_27ecdc == 0;
+        return g_rankByLaps == 0;
     }
     if (f)
-        return D_27ecdc != 0;
+        return g_rankByLaps != 0;
     if (d < dist)
         return 1;
     return 0;
@@ -199,9 +199,9 @@ void Entry::f_0eddf8()
 {
     if (!done) {
         CCar *c = car;
-        dist = c->m2144;
-        if (D_27ecdc)
-            lap = c->m2212 + g_lapOffset;
+        dist = c->lapDistance;
+        if (g_rankByLaps)
+            lap = c->lapsDone + g_lapOffset;
         else
             lap = 0;
     }
@@ -214,8 +214,8 @@ void Entry::f_0eddf8()
 CCheckRanking::CCheckRanking()
 {
     m_pSortBuffers = 0;
-    m4 = 0;
-    m8 = 0;
+    count = 0;
+    playerCar = 0;
     m_pStandingCarBuffer = 0;
 }
 
@@ -254,23 +254,23 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
         Printf(g_logBuffer, 16, "Warning(%s): %s\n", "Component::CCheckRanking::InitCheckRanking",
                  "re-create m_pStandingCarBuffer because already exist");
     }
-    m4 = ctrl->m12 + ctrl->m16;
-    m_pSortBuffers = new Entry[m4];
-    m12 = laps;
-    m20 = 0;
-    m_pStandingCarBuffer = new CCar *[m4];
-    D_27ecdc = 1;
-    race->m200->m2388 = 0;
-    race->m200->m2380 = 0;
-    m8 = ctrl->f_03b518(0);
-    m_pSortBuffers[0].car = m8;
+    count = ctrl->playerCars + ctrl->otherCars;
+    m_pSortBuffers = new Entry[count];
+    lapPair = laps;
+    carFinished = 0;
+    m_pStandingCarBuffer = new CCar *[count];
+    g_rankByLaps = 1;
+    race->lapTimes->lap = 0;
+    race->lapTimes->sector = 0;
+    playerCar = ctrl->f_03b518(0);
+    m_pSortBuffers[0].car = playerCar;
     m_pSortBuffers[0].done = 0;
     m_pSortBuffers[0].time = 10800000;
     m_pSortBuffers[0].time2 = 10800000;
     m_pSortBuffers[0].f_0eddf8();
     m_pSortBuffers[0].index = -1;
     if (!single) {
-        for (int i = 1; i < m4; i++) {
+        for (int i = 1; i < count; i++) {
             m_pSortBuffers[i].car = ctrl->f_03b530(i - 1);
             m_pSortBuffers[i].index = i - 1;
             m_pSortBuffers[i].done = 0;
@@ -287,7 +287,7 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
         m_pSortBuffers[1].f_0eddf8();
     }
     f_0ee1d8(0);
-    m28 = ctrl;
+    carCtrl = ctrl;
     m32 = f;
 }
 
@@ -295,7 +295,7 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
    WHAT IT DOES: Refreshes every record from its car. */
 void CCheckRanking::f_0ee178()
 {
-    for (int i = 0; i < m4; i++)
+    for (int i = 0; i < count; i++)
         m_pSortBuffers[i].f_0eddf8();
 }
 
@@ -317,7 +317,7 @@ void CCheckRanking::f_0ee1d8(int from)
 
     if (!e)
         return;
-    for (i = m4 - 1; from < i; i--) {
+    for (i = count - 1; from < i; i--) {
         int time = e[i - 1].time;
         int time2 = e[i - 1].time2;
         int done = e[i - 1].done;
@@ -325,10 +325,10 @@ void CCheckRanking::f_0ee1d8(int from)
         CCar *car = e[i - 1].car;
         int lap = e[i - 1].lap;
         float dist = e[i - 1].dist;
-        for (j = i; j < m4; j++) {
-            if (!e[i].car->m76)
+        for (j = i; j < count; j++) {
+            if (!e[i].car->inRanking)
                 break;
-            if (car->m76 && !e[j].f_0edcf0(lap, time, done, dist))
+            if (car->inRanking && !e[j].f_0edcf0(lap, time, done, dist))
                 break;
             e[j - 1] = e[j];
         }
@@ -342,7 +342,7 @@ void CCheckRanking::f_0ee1d8(int from)
             e[j - 1].index = index;
         }
     }
-    for (i = 0; i < m4; i++)
+    for (i = 0; i < count; i++)
         m_pStandingCarBuffer[i] = e[i].car;
 }
 
@@ -361,7 +361,7 @@ void CCheckRanking::f_0ee3cc()
 
     if (!e)
         return;
-    for (i = m4 - 1; i > 0; i--) {
+    for (i = count - 1; i > 0; i--) {
         CCar *car = e[i - 1].car;
         int lap = e[i - 1].lap;
         int time = e[i - 1].time;
@@ -369,10 +369,10 @@ void CCheckRanking::f_0ee3cc()
         int done = e[i - 1].done;
         int index = e[i - 1].index;
         float dist = e[i - 1].dist;
-        for (j = i; j < m4; j++) {
-            if (!e[i].car->m76)
+        for (j = i; j < count; j++) {
+            if (!e[i].car->inRanking)
                 break;
-            if (car->m76 && !e[j].f_0edd74(lap, time2, done, dist))
+            if (car->inRanking && !e[j].f_0edd74(lap, time2, done, dist))
                 break;
             e[j - 1] = e[j];
         }
@@ -395,9 +395,9 @@ void CCheckRanking::f_0ee3cc()
 void CCheckRanking::f_0ee584()
 {
     f_0ee1d8(0);
-    g_raceResult.count = m4;
-    for (int i = 0; i < m4; i++) {
-        Pair p = m_pSortBuffers[i].car->m92;
+    g_raceResult.count = count;
+    for (int i = 0; i < count; i++) {
+        Pair p = m_pSortBuffers[i].car->resultPair;
         g_raceResult.car[i] = p;
         if (m_pSortBuffers[i].done)
             g_raceResult.time[i] = m_pSortBuffers[i].time2;
@@ -413,8 +413,8 @@ void CCheckRanking::f_0ee624()
     if (m_pSortBuffers)
         delete[] m_pSortBuffers;
     m_pSortBuffers = 0;
-    m4 = 0;
-    m8 = 0;
+    count = 0;
+    playerCar = 0;
 }
 
 /* @implements 0x0ee66c us f_0ee66c
@@ -424,8 +424,8 @@ int CCheckRanking::f_0ee66c()
 {
     if (!m_pSortBuffers)
         return 0;
-    for (int i = 0; i < m4; i++)
-        if (m8 == m_pSortBuffers[i].car)
+    for (int i = 0; i < count; i++)
+        if (playerCar == m_pSortBuffers[i].car)
             return i;
     return -1;
 }
@@ -437,9 +437,9 @@ CCar *CCheckRanking::f_0ee6b8()
 {
     if (!m_pSortBuffers)
         return 0;
-    for (int i = 0; i < m4; i++) {
+    for (int i = 0; i < count; i++) {
         CCar *c = m_pSortBuffers[i].car;
-        if (c->m80 & 2)
+        if (c->stateFlags & 2)
             return c;
     }
     return 0;
@@ -491,48 +491,48 @@ void CCheckRanking::f_0ee7a4()
 {
     Race *race = g_raceInfoOwner;
     int best = 51;
-    RaceLaps *g = race->m200;
-    int clock = race->m48;
-    int sectors = g->m2404;
-    int lap = g->m2388;
-    int sector = g->m2380;
+    RaceLaps *g = race->lapTimes;
+    int clock = race->clock;
+    int sectors = g->sectorCount;
+    int lap = g->lap;
+    int sector = g->sector;
     int k = 0;
     int i;
 
     f_0ee178();
-    if (m_pSortBuffers[0].car->m124 == 1) {
+    if (m_pSortBuffers[0].car->finishRecorded == 1) {
         do
             k++;
-        while (m_pSortBuffers[k].car->m124 == 1);
+        while (m_pSortBuffers[k].car->finishRecorded == 1);
     }
     f_0ee1d8(k);
     if (k) {
-        for (i = k; i < m4; i++) {
+        for (i = k; i < count; i++) {
             if (m_pSortBuffers[i].done)
                 continue;
             CCar *c = m_pSortBuffers[i].car;
-            if (c->m80 & 1)
+            if (c->stateFlags & 1)
                 continue;
             float at = 0;
-            int t = clock + f_0a8d5c(c->m2128, &at, 50, 3, clock % 3);
-            if (m_pSortBuffers[i].lap == race->m36) {
+            int t = clock + f_0a8d5c(c->posTracker, &at, 50, 3, clock % 3);
+            if (m_pSortBuffers[i].lap == race->laps) {
                 m_pSortBuffers[i].time2 = t;
                 m_pSortBuffers[i].done = 1;
                 m_pSortBuffers[i].time = t;
                 m_pSortBuffers[i].dist = 0;
-                m_pSortBuffers[i].car->m124 = 1;
+                m_pSortBuffers[i].car->finishRecorded = 1;
             }
         }
         return;
     }
     if (sector != sectors - 1) {
-        float end = race->m200->m2392[sector];
-        for (i = 0; i < m4; i++) {
+        float end = race->lapTimes->sectorEnd[sector];
+        for (i = 0; i < count; i++) {
             CCar *c = m_pSortBuffers[i].car;
-            if (c->m80 & 1)
+            if (c->stateFlags & 1)
                 continue;
             float at = end;
-            int r = f_0a8d5c(c->m2128, &at, 50, 3, clock % 3);
+            int r = f_0a8d5c(c->posTracker, &at, 50, 3, clock % 3);
             m_pSortBuffers[i].time = r;
             if (r < -2)
                 break;
@@ -540,19 +540,19 @@ void CCheckRanking::f_0ee7a4()
                 best = r;
         }
         if (best < 51) {
-            g = race->m200;
-            g->m1188[lap * 3 + sector] = clock + best;
-            g->m2380++;
+            g = race->lapTimes;
+            g->bestTimes[lap * 3 + sector] = clock + best;
+            g->sector++;
         }
         return;
     }
-    if (lap != race->m36 - 1) {
-        for (i = 0; i < m4; i++) {
+    if (lap != race->laps - 1) {
+        for (i = 0; i < count; i++) {
             CCar *c = m_pSortBuffers[i].car;
-            if (c->m80 & 1)
+            if (c->stateFlags & 1)
                 continue;
             float at = 0;
-            int r = f_0a8d5c(c->m2128, &at, 50, 3, clock % 3);
+            int r = f_0a8d5c(c->posTracker, &at, 50, 3, clock % 3);
             m_pSortBuffers[i].time = r;
             if (r < -2)
                 break;
@@ -560,37 +560,37 @@ void CCheckRanking::f_0ee7a4()
                 best = r;
         }
         if (best < 51) {
-            g = race->m200;
-            g->m1188[lap * 3 + sector] = clock + best;
-            g->m2388++;
-            g->m2380 = 0;
+            g = race->lapTimes;
+            g->bestTimes[lap * 3 + sector] = clock + best;
+            g->lap++;
+            g->sector = 0;
         }
         return;
     }
-    for (i = 0; i < m4; i++) {
+    for (i = 0; i < count; i++) {
         CCar *c = m_pSortBuffers[i].car;
         float at = 0;
-        int r = f_0a8d5c(c->m2128, &at, 50, 3, clock % 3);
+        int r = f_0a8d5c(c->posTracker, &at, 50, 3, clock % 3);
         m_pSortBuffers[i].time = r;
         if (r < -2)
             continue;
-        if (m_pSortBuffers[i].lap != race->m36)
+        if (m_pSortBuffers[i].lap != race->laps)
             continue;
-        if (!(m_pSortBuffers[i].car->m80 & 1)) {
+        if (!(m_pSortBuffers[i].car->stateFlags & 1)) {
             int t = clock + r;
             if (r < best) {
-                g = race->m200;
+                g = race->lapTimes;
                 best = r;
-                g->m1188[lap * 3 + sector] = t;
-                g->m2380 = 0;
-                g->m2388 = race->m36;
+                g->bestTimes[lap * 3 + sector] = t;
+                g->sector = 0;
+                g->lap = race->laps;
             }
             m_pSortBuffers[i].time2 = t;
             m_pSortBuffers[i].done = 1;
             m_pSortBuffers[i].time = t;
             m_pSortBuffers[i].dist = 0;
-            m_pSortBuffers[i].car->m124 = 1;
-            m20 = 1;
+            m_pSortBuffers[i].car->finishRecorded = 1;
+            carFinished = 1;
         }
     }
 }
@@ -606,32 +606,32 @@ void CCheckRanking::f_0ee7a4()
 void CCheckRanking::f_0eec50()
 {
     Race *race = g_raceInfoOwner;
-    int clock = race->m48;
+    int clock = race->clock;
     int k = 0;
     int i;
 
     f_0ee178();
-    int n = m4;
-    if (n > 0 && m_pSortBuffers[0].car->m124 == 1) {
+    int n = count;
+    if (n > 0 && m_pSortBuffers[0].car->finishRecorded == 1) {
         do
             k++;
-        while (k < n && m_pSortBuffers[k].car->m124 == 1);
+        while (k < n && m_pSortBuffers[k].car->finishRecorded == 1);
     }
     f_0ee1d8(k);
-    for (i = k; i < m4; i++) {
+    for (i = k; i < count; i++) {
         if (m_pSortBuffers[i].done)
             continue;
         CCar *c = m_pSortBuffers[i].car;
-        if (c->m80 & 1)
+        if (c->stateFlags & 1)
             continue;
         float at = 0;
-        int t = clock + f_0a8d5c(c->m2128, &at, 50, 3, clock % 3);
-        if (m_pSortBuffers[i].lap == race->m36) {
+        int t = clock + f_0a8d5c(c->posTracker, &at, 50, 3, clock % 3);
+        if (m_pSortBuffers[i].lap == race->laps) {
             m_pSortBuffers[i].time2 = t;
             m_pSortBuffers[i].done = 1;
             m_pSortBuffers[i].time = t;
             m_pSortBuffers[i].dist = 0;
-            m_pSortBuffers[i].car->m124 = 1;
+            m_pSortBuffers[i].car->finishRecorded = 1;
         }
     }
 }

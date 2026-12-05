@@ -99,3 +99,4 @@ addr,name,evidence
 0x1d33a0,g_glyphTable,"the 10 byte glyph records of the bitmap font: digits, capitals and lower case letters first, then the symbols (src/system/FontText.cpp doc)"
 0x0daf64,GetRecordData,"the data of record idx of an animation at a frame: none when the record is switched off, else from the frame table, the still frame or the record's frames (src/race/EventData.cpp doc); src/race/RecordTable.cpp reads each node's data with it"
 0x0db0d0,GetRecordDataDivided,"the same as 0x0daf64 with the frame first divided by the header's divider (src/race/EventData.cpp doc)"
+0x27ecdc,g_rankByLaps,"nonzero when the ranking is by laps: InitCheckRanking sets it to 1 and the record comparisons and refresh read it (src/race/CheckRanking.cpp: the ranking is by laps)"

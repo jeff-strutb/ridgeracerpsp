@@ -1091,23 +1091,23 @@ struct Stream {
     unsigned int pos;
     unsigned char *p;
 
-    void f_016280(unsigned char *buf, unsigned int n);
-    unsigned int f_016290(const unsigned char *src, unsigned int n);
-    unsigned int f_0162ec(unsigned char *dst, unsigned int n);
+    void Begin(unsigned char *buf, unsigned int n);
+    unsigned int Write(const unsigned char *src, unsigned int n);
+    unsigned int Read(unsigned char *dst, unsigned int n);
 };
 
-/* @implements 0x016280 us f_016280
+/* @implements 0x016280 us _ZN6Stream5BeginEPhj
    WHAT IT DOES: Starts the stream at the beginning of the given buffer. */
-void Stream::f_016280(unsigned char *buf, unsigned int n)
+void Stream::Begin(unsigned char *buf, unsigned int n)
 {
     p = buf;
     size = n;
     pos = 0;
 }
 
-/* @implements 0x016290 us f_016290
+/* @implements 0x016290 us _ZN6Stream5WriteEPKhj
    WHAT IT DOES: Writes up to n bytes into the stream (as many as fit) and returns how many. */
-unsigned int Stream::f_016290(const unsigned char *src, unsigned int n)
+unsigned int Stream::Write(const unsigned char *src, unsigned int n)
 {
     unsigned int i;
     unsigned int k = size - pos;
@@ -1120,9 +1120,9 @@ unsigned int Stream::f_016290(const unsigned char *src, unsigned int n)
     return k;
 }
 
-/* @implements 0x0162ec us f_0162ec
+/* @implements 0x0162ec us _ZN6Stream4ReadEPhj
    WHAT IT DOES: Reads up to n bytes from the stream (as many as are left) and returns how many. */
-unsigned int Stream::f_0162ec(unsigned char *dst, unsigned int n)
+unsigned int Stream::Read(unsigned char *dst, unsigned int n)
 {
     unsigned int i;
     unsigned int k = size - pos;
@@ -1159,17 +1159,17 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
     unsigned char *blk;
     unsigned char *q;
 
-    st.f_016280(data, *size);
+    st.Begin(data, *size);
     unsigned char *work = new unsigned char[0x20000];
     Codec codec;
     codec.f_044aa4(work, 512);
     magic = 0;
-    if (st.f_016290((unsigned char *)&magic, 4) != 4) {
+    if (st.Write((unsigned char *)&magic, 4) != 4) {
         status = -2;
         goto done;
     }
     idx = D_2407d0.Index((const char *)D_1ee1f0.seq.a);
-    if (st.f_016290((unsigned char *)&idx, 4) != 4) {
+    if (st.Write((unsigned char *)&idx, 4) != 4) {
         status = -2;
         goto done;
     }
@@ -1193,7 +1193,7 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
     codec.f_04461c(0);
     for (k = 0; k < n; k++)
         *q++ = codec.f_044644(0);
-    if (st.f_016290(blk, n + 4) != (unsigned int)(n + 4)) {
+    if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
         delete[] blk;
         codec.f_044c3c(0);
         status = -7;
@@ -1215,7 +1215,7 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
                 for (k = 0; k < cnt; k++)
                     *q++ = D_1ee480.track.f_044644(j);
             }
-            if (st.f_016290(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
                 delete[] blk;
                 status = -4;
                 goto done;
@@ -1236,7 +1236,7 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
                 for (k = 0; k < cnt; k++)
                     *q++ = D_20f0cc.track.f_044644(j);
             }
-            if (st.f_016290(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
                 delete[] blk;
                 status = -5;
                 goto done;
@@ -1257,7 +1257,7 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
                 for (k = 0; k < cnt; k++)
                     *q++ = D_20f0cc.track.f_044644(j);
             }
-            if (st.f_016290(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
                 delete[] blk;
                 status = -5;
                 goto done;
@@ -1278,7 +1278,7 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
                 for (k = 0; k < cnt; k++)
                     *q++ = D_1ee480.track.f_044644(j);
             }
-            if (st.f_016290(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
                 delete[] blk;
                 status = -4;
                 goto done;
@@ -1314,25 +1314,25 @@ int f_016b28(unsigned char *data, unsigned int size)
     int len;
     unsigned char *blk;
 
-    st.f_016280(data, size);
+    st.Begin(data, size);
     unsigned char *work = new unsigned char[0x20000];
     Codec codec;
     codec.f_044aa4(work, 512);
-    if (st.f_0162ec((unsigned char *)&magic, 4) != 4 || magic != 0) {
+    if (st.Read((unsigned char *)&magic, 4) != 4 || magic != 0) {
         status = -2;
         goto done;
     }
-    if (st.f_0162ec((unsigned char *)&idx, 4) != 4) {
+    if (st.Read((unsigned char *)&idx, 4) != 4) {
         status = -2;
         goto done;
     }
-    if (st.f_0162ec((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&len, 4) != 4) {
         status = -3;
         goto done;
     }
     if (len > 0) {
         blk = new unsigned char[len];
-        if (st.f_0162ec(blk, len) != (unsigned int)len) {
+        if (st.Read(blk, len) != (unsigned int)len) {
             delete[] blk;
             status = -3;
             goto done;
@@ -1360,13 +1360,13 @@ int f_016b28(unsigned char *data, unsigned int size)
         status = -3;
         goto done;
     }
-    if (st.f_0162ec((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&len, 4) != 4) {
         status = -2;
         goto done;
     }
     if (len > 0) {
         blk = new unsigned char[len];
-        if (st.f_0162ec(blk, len) != (unsigned int)len) {
+        if (st.Read(blk, len) != (unsigned int)len) {
             delete[] blk;
             status = -2;
             goto done;
@@ -1376,13 +1376,13 @@ int f_016b28(unsigned char *data, unsigned int size)
         D_1ee480.track.f_0447ac(blk, len);
         delete[] blk;
     }
-    if (st.f_0162ec((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&len, 4) != 4) {
         status = -2;
         goto done;
     }
     if (len > 0) {
         blk = new unsigned char[len];
-        if (st.f_0162ec(blk, len) != (unsigned int)len) {
+        if (st.Read(blk, len) != (unsigned int)len) {
             delete[] blk;
             status = -2;
             goto done;
@@ -1471,25 +1471,25 @@ int f_01730c(unsigned char *data, unsigned int size)
     int len;
     unsigned char *blk;
 
-    st.f_016280(data, size);
+    st.Begin(data, size);
     unsigned char *work = new unsigned char[0x20000];
     Codec codec;
     codec.f_044aa4(work, 512);
-    if (st.f_0162ec((unsigned char *)&magic, 4) != 4 || magic != 0) {
+    if (st.Read((unsigned char *)&magic, 4) != 4 || magic != 0) {
         status = -2;
         goto done;
     }
-    if (st.f_0162ec((unsigned char *)&idx, 4) != 4) {
+    if (st.Read((unsigned char *)&idx, 4) != 4) {
         status = -2;
         goto done;
     }
-    if (st.f_0162ec((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&len, 4) != 4) {
         status = -3;
         goto done;
     }
     if (len > 0) {
         blk = new unsigned char[len];
-        if (st.f_0162ec(blk, len) != (unsigned int)len) {
+        if (st.Read(blk, len) != (unsigned int)len) {
             delete[] blk;
             status = -3;
             goto done;
@@ -1517,13 +1517,13 @@ int f_01730c(unsigned char *data, unsigned int size)
         status = -3;
         goto done;
     }
-    if (st.f_0162ec((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&len, 4) != 4) {
         status = -2;
         goto done;
     }
     if (len > 0) {
         blk = new unsigned char[len];
-        if (st.f_0162ec(blk, len) != (unsigned int)len) {
+        if (st.Read(blk, len) != (unsigned int)len) {
             delete[] blk;
             status = -2;
             goto done;
