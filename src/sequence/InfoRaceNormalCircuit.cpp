@@ -986,41 +986,42 @@ struct CarPair2 {
     CarPair2() : a(0) {}
 };
 
-/* The race's per car record (at D_240900). */
+/* The race's rivals (g_raceRivals): the cars the race runs against, chosen from the car table or
+   made from the wireless link, with each one's paint colours and name. */
 struct RaceCars {
-    CarPair m0;
-    long m8;
-    int m12;
-    int m16;
-    CarPair2 m20[13];
-    int m124[13];
-    int m176[13];
-    int m228[13];
-    int m280[13];
-    int m332;
-    void f_03fe1c();
+    CarPair seq;
+    long seed;
+    int carClass;
+    int rivalCount;
+    CarPair2 cars[13];
+    int colour565[13];
+    int colour555[13];
+    int nameIndex[13];
+    int linkId[13];
+    int hostNameIndex;
+    void Clear();
 };
 
-/* @implements 0x03fe1c us f_03fe1c
+/* @implements 0x03fe1c us _ZN8RaceCars5ClearEv
    WHAT IT DOES: clears the per car record: the counters, every car's pair and the three
    per car slots (to -1).
-   Compiler choice (handbook rule 54): m8 is a `long`. The zero stores m12, m16, m332 and m8
+   Compiler choice (handbook rule 54): seed is a `long`. The zero stores carClass, rivalCount, hostNameIndex and seed
    are int stores that sched2 cannot prove disjoint from the stack store of the temporary and the
    later load, so each gets a dependence edge and priority 6 and they all go before the copy of
-   the temporary's second word (priority 3). Typing m8 differently removes its edges, so it
+   the temporary's second word (priority 3). Typing seed differently removes its edges, so it
    drops to the lowest priority and lands after that copy and the loop pointer move, retail's
    order. Types inferred from the schedule. */
-void RaceCars::f_03fe1c()
+void RaceCars::Clear()
 {
-    m12 = 0;
-    m16 = 0;
-    m332 = 0;
-    m8 = 0;
-    m0 = CarPair();
+    carClass = 0;
+    rivalCount = 0;
+    hostNameIndex = 0;
+    seed = 0;
+    seq = CarPair();
     for (int i = 0; i < 13; i++) {
-        m20[i] = CarPair2();
-        m124[i] = -1;
-        m176[i] = -1;
-        m228[i] = -1;
+        cars[i] = CarPair2();
+        colour565[i] = -1;
+        colour555[i] = -1;
+        nameIndex[i] = -1;
     }
 }

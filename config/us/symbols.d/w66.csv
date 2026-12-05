@@ -22,3 +22,4 @@ addr,name,evidence
 0x1d5d8c,g_burialInViewRange,"CamBurial::IsFollowedCarInView: the followed car is in view of the point's camera when its distance to the point is below this"
 0x27ecec,g_burialFastSpeed,"defined in src/race/CamBurial.cpp as the speed unit factor times 105: the car speed (length of its velocity) at and above which the zoom target is not reduced"
 0x27ecf0,g_burialSlowSpeed,"defined in src/race/CamBurial.cpp as the speed unit factor times 75: below this car speed the zoom target is left alone; the speed is scaled between it and g_burialFastSpeed"
+0x240900,g_raceRivals,"the race's rival cars record: RaceSetup copies its cars[] into the race setup's rival slots (D_1ee1f0.rival[i] = cars[i % count]), RacePace builds it from the race table (CCar_Level, CCar_Num) or from the wireless link (colours, ids, names) and clears it with 0x03fe1c (src/sequence/InfoRaceNormalCircuit.cpp RaceCars::Clear)"
