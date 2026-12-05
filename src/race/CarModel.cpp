@@ -341,7 +341,7 @@ extern float D_1d1770[];
 extern Vec4 D_1d1780;
 extern Vec4 D_1d1790;
 extern float D_1d17a0[];
-extern unsigned char D_1d17b0[][3];
+extern unsigned char g_bodyColours[][3];
 struct CColour12 {
     unsigned char r;
     char m1[3];
@@ -351,13 +351,13 @@ struct CColour12 {
     char m9[3];
 };
 extern CColour12 D_1d1800[];
-unsigned char f_01f9bc(int i);
-unsigned char f_01f9d8(int i);
-unsigned char f_01f9f4(int i);
+unsigned char GetBodyColourRed(int i);
+unsigned char GetBodyColourGreen(int i);
+unsigned char GetBodyColourBlue(int i);
 unsigned char LightColourRed(int i);
 unsigned char LightColourGreen(int i);
 unsigned char LightColourBlue(int i);
-unsigned int f_01fad0(int i);
+unsigned int GetLightColourPacked(int i);
 int D_23c0c0;
 int D_23c0c4;
 
@@ -1382,41 +1382,41 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
     return list;
 }
 
-/* @implements 0x01f9a0 us f_01f9a0
+/* @implements 0x01f9a0 us _Z12EndFlarePassv
    WHAT IT DOES: Ends the flare pass. */
-void f_01f9a0(void)
+void EndFlarePass(void)
 {
     WriteDither();
 }
 
-/* @implements 0x01f9bc us f_01f9bc
+/* @implements 0x01f9bc us _Z16GetBodyColourRedi
    WHAT IT DOES: Returns the red part of one of the body colours. */
-unsigned char f_01f9bc(int i)
+unsigned char GetBodyColourRed(int i)
 {
-    return D_1d17b0[i][0];
+    return g_bodyColours[i][0];
 }
 
-/* @implements 0x01f9d8 us f_01f9d8
+/* @implements 0x01f9d8 us _Z18GetBodyColourGreeni
    WHAT IT DOES: Returns the green part of one of the body colours. */
-unsigned char f_01f9d8(int i)
+unsigned char GetBodyColourGreen(int i)
 {
-    return D_1d17b0[i][1];
+    return g_bodyColours[i][1];
 }
 
-/* @implements 0x01f9f4 us f_01f9f4
+/* @implements 0x01f9f4 us _Z17GetBodyColourBluei
    WHAT IT DOES: Returns the blue part of one of the body colours. */
-unsigned char f_01f9f4(int i)
+unsigned char GetBodyColourBlue(int i)
 {
-    return D_1d17b0[i][2];
+    return g_bodyColours[i][2];
 }
 
-/* @implements 0x01fa10 us f_01fa10
+/* @implements 0x01fa10 us _Z19GetBodyColourPackedi
    WHAT IT DOES: Returns one of the body colours as a packed red, green, blue value. */
-unsigned int f_01fa10(int i)
+unsigned int GetBodyColourPacked(int i)
 {
-    unsigned int r = f_01f9bc(i);
-    unsigned int g = f_01f9d8(i);
-    unsigned int b = f_01f9f4(i);
+    unsigned int r = GetBodyColourRed(i);
+    unsigned int g = GetBodyColourGreen(i);
+    unsigned int b = GetBodyColourBlue(i);
     return r | g << 8 | b << 16;
 }
 
@@ -1441,9 +1441,9 @@ unsigned char LightColourBlue(int i)
     return D_1d1800[i].b;
 }
 
-/* @implements 0x01fad0 us f_01fad0
+/* @implements 0x01fad0 us _Z20GetLightColourPackedi
    WHAT IT DOES: Returns one of the light colours as a packed red, green, blue value. */
-unsigned int f_01fad0(int i)
+unsigned int GetLightColourPacked(int i)
 {
     unsigned int r = LightColourRed(i);
     unsigned int g = LightColourGreen(i);
@@ -1455,14 +1455,14 @@ unsigned int f_01fad0(int i)
    WHAT IT DOES: Returns light colour 24 packed. */
 unsigned int LightColour24(void)
 {
-    return f_01fad0(24);
+    return GetLightColourPacked(24);
 }
 
 /* @implements 0x01fb4c us LightColour25
    WHAT IT DOES: Returns light colour 25 packed. */
 unsigned int LightColour25(void)
 {
-    return f_01fad0(25);
+    return GetLightColourPacked(25);
 }
 
 /* The outlines of the two flare shapes, thirteen points each (the last closing the shape): a
