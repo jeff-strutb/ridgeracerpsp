@@ -63,7 +63,7 @@ typedef struct {
 struct dwarf_fde {
     unsigned length;
     int CIE_delta;
-    unsigned char pc_begin[1];
+    unsigned char pc_begin[];
 };
 
 /* The old (pre GCC 3) frame description __frame_state_for fills in. */
@@ -380,7 +380,485 @@ const unsigned char *extract_cie_info(struct dwarf_cie *cie, struct _Unwind_Cont
     return ret ? ret : p;
 }
 
-/* @draft 0x165fd0 us uw_frame_state_for
+static inline _Unwind_Word _Unwind_GetGR(struct _Unwind_Context *context, int index)
+{
+    return *(_Unwind_Word *)context->reg[index];
+}
+
+/* @implements 0x165558 us execute_stack_op
+   WHAT IT DOES: evaluates a DWARF expression (a location or CFA given as stack machine code)
+   and returns its value.
+   HOW: a 64 entry stack starts with the initial value; each opcode pushes a constant, a register
+   value or a register plus offset, or works on the top entries (dup, drop, pick, over, rot,
+   unary and binary arithmetic, comparisons, skip and branch); a stack under or overflow or an
+   unknown opcode aborts; the result is the top entry.
+   WAITS: no
+   entry: a0 = code start, a1 = code end, a2 = context, a3 = initial value; exit: the value */
+_Unwind_Ptr execute_stack_op(const unsigned char *op_ptr, const unsigned char *op_end,
+                             struct _Unwind_Context *context, _Unwind_Ptr initial)
+{
+    _Unwind_Word stack[64];
+    int stack_elt;
+
+    stack[0] = initial;
+    stack_elt = 1;
+
+    while (op_ptr < op_end) {
+        unsigned op = *op_ptr++;
+        _Unwind_Word result, reg, utmp;
+        _Unwind_Sword offset, stmp;
+
+        switch (op) {
+        case 0x30 ... 0x4f:
+            result = op - 0x30;
+            break;
+
+        case 0x03:
+            result = (_Unwind_Word)(_Unwind_Ptr)((union unaligned *)op_ptr)->ptr;
+            op_ptr += sizeof(void *);
+            break;
+
+        case 0x08:
+            result = *(unsigned char *)op_ptr;
+            op_ptr += 1;
+            break;
+        case 0x09:
+            result = *(signed char *)op_ptr;
+            op_ptr += 1;
+            break;
+        case 0x0a:
+            result = ((union unaligned *)op_ptr)->u2;
+            op_ptr += 2;
+            break;
+        case 0x0b:
+            result = ((union unaligned *)op_ptr)->s2;
+            op_ptr += 2;
+            break;
+        case 0x0c:
+            result = ((union unaligned *)op_ptr)->u4;
+            op_ptr += 4;
+            break;
+        case 0x0d:
+            result = ((union unaligned *)op_ptr)->s4;
+            op_ptr += 4;
+            break;
+        case 0x0e:
+            result = ((union unaligned *)op_ptr)->u8;
+            op_ptr += 8;
+            break;
+        case 0x0f:
+            result = ((union unaligned *)op_ptr)->s8;
+            op_ptr += 8;
+            break;
+        case 0x10:
+            op_ptr = read_uleb128(op_ptr, &result);
+            break;
+        case 0x11:
+            op_ptr = read_sleb128(op_ptr, &stmp);
+            result = stmp;
+            break;
+
+        case 0x50 ... 0x6f:
+            result = _Unwind_GetGR(context, op - 0x50);
+            break;
+        case 0x90:
+            op_ptr = read_uleb128(op_ptr, &reg);
+            result = _Unwind_GetGR(context, reg);
+            break;
+
+        case 0x70 ... 0x8f:
+            op_ptr = read_sleb128(op_ptr, &offset);
+            result = _Unwind_GetGR(context, op - 0x70) + offset;
+            break;
+        case 0x92:
+            op_ptr = read_uleb128(op_ptr, &reg);
+            op_ptr = read_sleb128(op_ptr, &offset);
+            result = _Unwind_GetGR(context, reg) + offset;
+            break;
+
+        case 0x12:
+            if (stack_elt < 1)
+                abort();
+            result = stack[stack_elt - 1];
+            break;
+
+        case 0x13:
+            if (--stack_elt < 0)
+                abort();
+            goto no_push;
+
+        case 0x15:
+            offset = *op_ptr++;
+            if (offset >= stack_elt - 1)
+                abort();
+            result = stack[stack_elt - 1 - offset];
+            break;
+
+        case 0x14:
+            if (stack_elt < 2)
+                abort();
+            result = stack[stack_elt - 2];
+            break;
+
+        case 0x17: {
+            _Unwind_Word t1, t2, t3;
+
+            if (stack_elt < 3)
+                abort();
+            t1 = stack[stack_elt - 1];
+            t2 = stack[stack_elt - 2];
+            t3 = stack[stack_elt - 3];
+            stack[stack_elt - 1] = t2;
+            stack[stack_elt - 2] = t3;
+            stack[stack_elt - 3] = t1;
+            goto no_push;
+        }
+
+        case 0x06:
+        case 0x94:
+        case 0x19:
+        case 0x1f:
+        case 0x20:
+        case 0x23:
+            if (--stack_elt < 0)
+                abort();
+            result = stack[stack_elt];
+
+            switch (op) {
+            case 0x06: {
+                void *ptr = (void *)(_Unwind_Ptr)result;
+                result = (_Unwind_Ptr)((union unaligned *)ptr)->ptr;
+            } break;
+
+            case 0x94: {
+                void *ptr = (void *)(_Unwind_Ptr)result;
+                switch (*op_ptr++) {
+                case 1:
+                    result = *(unsigned char *)ptr;
+                    break;
+                case 2:
+                    result = ((union unaligned *)ptr)->u2;
+                    break;
+                case 4:
+                    result = ((union unaligned *)ptr)->u4;
+                    break;
+                case 8:
+                    result = ((union unaligned *)ptr)->u8;
+                    break;
+                default:
+                    abort();
+                }
+            } break;
+
+            case 0x19:
+                if ((_Unwind_Sword)result < 0)
+                    result = -result;
+                break;
+            case 0x1f:
+                result = -result;
+                break;
+            case 0x20:
+                result = ~result;
+                break;
+            case 0x23:
+                op_ptr = read_uleb128(op_ptr, &utmp);
+                result += utmp;
+                break;
+            default:
+                abort();
+            }
+            break;
+
+        case 0x1a:
+        case 0x1b:
+        case 0x1c:
+        case 0x1d:
+        case 0x1e:
+        case 0x21:
+        case 0x22:
+        case 0x24:
+        case 0x25:
+        case 0x26:
+        case 0x27:
+        case 0x2c:
+        case 0x2a:
+        case 0x29:
+        case 0x2d:
+        case 0x2b:
+        case 0x2e: {
+            _Unwind_Word first, second;
+            if ((stack_elt -= 2) < 0)
+                abort();
+            second = stack[stack_elt];
+            first = stack[stack_elt + 1];
+
+            switch (op) {
+            case 0x1a:
+                result = second & first;
+                break;
+            case 0x1b:
+                result = (_Unwind_Sword)second / (_Unwind_Sword)first;
+                break;
+            case 0x1c:
+                result = second - first;
+                break;
+            case 0x1d:
+                result = (_Unwind_Sword)second % (_Unwind_Sword)first;
+                break;
+            case 0x1e:
+                result = second * first;
+                break;
+            case 0x21:
+                result = second | first;
+                break;
+            case 0x22:
+                result = second + first;
+                break;
+            case 0x24:
+                result = second << first;
+                break;
+            case 0x25:
+                result = second >> first;
+                break;
+            case 0x26:
+                result = (_Unwind_Sword)second >> first;
+                break;
+            case 0x27:
+                result = second ^ first;
+                break;
+            case 0x2c:
+                result = (_Unwind_Sword)first <= (_Unwind_Sword)second;
+                break;
+            case 0x2a:
+                result = (_Unwind_Sword)first >= (_Unwind_Sword)second;
+                break;
+            case 0x29:
+                result = (_Unwind_Sword)first == (_Unwind_Sword)second;
+                break;
+            case 0x2d:
+                result = (_Unwind_Sword)first < (_Unwind_Sword)second;
+                break;
+            case 0x2b:
+                result = (_Unwind_Sword)first > (_Unwind_Sword)second;
+                break;
+            case 0x2e:
+                result = (_Unwind_Sword)first != (_Unwind_Sword)second;
+                break;
+            default:
+                abort();
+            }
+        } break;
+
+        case 0x2f:
+            offset = ((union unaligned *)op_ptr)->s2;
+            op_ptr += 2;
+            op_ptr += offset;
+            goto no_push;
+
+        case 0x28:
+            if (--stack_elt < 0)
+                abort();
+            offset = ((union unaligned *)op_ptr)->s2;
+            op_ptr += 2;
+            if (stack[stack_elt] != 0)
+                op_ptr += offset;
+            goto no_push;
+
+        case 0x96:
+            goto no_push;
+
+        default:
+            abort();
+        }
+
+        if ((unsigned)stack_elt >= sizeof(stack) / sizeof(*stack))
+            abort();
+        stack[stack_elt++] = result;
+    no_push:;
+    }
+
+    if (--stack_elt < 0)
+        abort();
+    return stack[stack_elt];
+}
+
+/* @implements 0x165aa0 us execute_cfa_program
+   WHAT IT DOES: plays a DWARF call frame program (the instructions of a CIE or an FDE) on a frame
+   state, up to the context's return address.
+   HOW: a loop while the program has bytes and the state's pc is below the return address; the top
+   two bits of an opcode select advance_loc, offset and restore, the rest a switch over the
+   DW_CFA_ opcodes (set_loc, advance_loc1/2/4, the register save and restore forms, remember and
+   restore of the register state through a stack of states, the CFA definitions, expressions,
+   the GNU args size); an unknown opcode aborts.
+   WAITS: no
+   entry: a0 = program start, a1 = program end, a2 = context, a3 = frame state; exit: frame state updated */
+void execute_cfa_program(const unsigned char *insn_ptr, const unsigned char *insn_end,
+                         struct _Unwind_Context *context, _Unwind_FrameState *fs)
+{
+    struct frame_state_reg_info *unused_rs = 0;
+
+    fs->regs.prev = 0;
+
+    while (insn_ptr < insn_end && (_Unwind_Ptr)fs->pc < (_Unwind_Ptr)context->ra) {
+        unsigned char insn = *insn_ptr++;
+        _Unwind_Word reg, utmp;
+        _Unwind_Sword offset, stmp;
+
+        if ((insn & 0xc0) == 0x40)
+            fs->pc += (insn & 0x3f) * fs->code_align;
+        else if ((insn & 0xc0) == 0x80) {
+            reg = insn & 0x3f;
+            insn_ptr = read_uleb128(insn_ptr, &utmp);
+            offset = (_Unwind_Sword)utmp * fs->data_align;
+            fs->regs.reg[reg].how = REG_SAVED_OFFSET;
+            fs->regs.reg[reg].loc.offset = offset;
+        } else if ((insn & 0xc0) == 0xc0) {
+            reg = insn & 0x3f;
+            fs->regs.reg[reg].how = REG_UNSAVED;
+        } else
+            switch (insn) {
+            case 0x01:
+                insn_ptr = read_encoded_value(context, fs->fde_encoding, insn_ptr,
+                                              (_Unwind_Ptr *)&fs->pc);
+                break;
+
+            case 0x02:
+                fs->pc += *(unsigned char *)insn_ptr * fs->code_align;
+                insn_ptr += 1;
+                break;
+            case 0x03:
+                fs->pc += ((union unaligned *)insn_ptr)->u2 * fs->code_align;
+                insn_ptr += 2;
+                break;
+            case 0x04:
+                fs->pc += ((union unaligned *)insn_ptr)->u4 * fs->code_align;
+                insn_ptr += 4;
+                break;
+
+            case 0x05:
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                insn_ptr = read_uleb128(insn_ptr, &utmp);
+                offset = (_Unwind_Sword)utmp * fs->data_align;
+                fs->regs.reg[reg].how = REG_SAVED_OFFSET;
+                fs->regs.reg[reg].loc.offset = offset;
+                break;
+
+            case 0x06:
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                fs->regs.reg[reg].how = REG_UNSAVED;
+                break;
+
+            case 0x07:
+            case 0x08:
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                break;
+
+            case 0x00:
+                break;
+
+            case 0x09: {
+                _Unwind_Word reg2;
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                insn_ptr = read_uleb128(insn_ptr, &reg2);
+                fs->regs.reg[reg].how = REG_SAVED_REG;
+                fs->regs.reg[reg].loc.reg = reg2;
+            } break;
+
+            case 0x0a: {
+                struct frame_state_reg_info *new_rs;
+                if (unused_rs) {
+                    new_rs = unused_rs;
+                    unused_rs = unused_rs->prev;
+                } else
+                    new_rs = __builtin_alloca(sizeof(struct frame_state_reg_info));
+
+                *new_rs = fs->regs;
+                fs->regs.prev = new_rs;
+            } break;
+
+            case 0x0b: {
+                struct frame_state_reg_info *old_rs = fs->regs.prev;
+                fs->regs = *old_rs;
+                old_rs->prev = unused_rs;
+                unused_rs = old_rs;
+            } break;
+
+            case 0x0c:
+                insn_ptr = read_uleb128(insn_ptr, &fs->cfa_reg);
+                insn_ptr = read_uleb128(insn_ptr, &utmp);
+                fs->cfa_offset = utmp;
+                fs->cfa_how = CFA_REG_OFFSET;
+                break;
+
+            case 0x0d:
+                insn_ptr = read_uleb128(insn_ptr, &fs->cfa_reg);
+                fs->cfa_how = CFA_REG_OFFSET;
+                break;
+
+            case 0x0e:
+                insn_ptr = read_uleb128(insn_ptr, &utmp);
+                fs->cfa_offset = utmp;
+                break;
+
+            case 0x0f:
+                fs->cfa_exp = insn_ptr;
+                fs->cfa_how = CFA_EXP;
+                insn_ptr = read_uleb128(insn_ptr, &utmp);
+                insn_ptr += utmp;
+                break;
+
+            case 0x10:
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                fs->regs.reg[reg].how = REG_SAVED_EXP;
+                fs->regs.reg[reg].loc.exp = insn_ptr;
+                insn_ptr = read_uleb128(insn_ptr, &utmp);
+                insn_ptr += utmp;
+                break;
+
+            case 0x11:
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                insn_ptr = read_sleb128(insn_ptr, &stmp);
+                offset = stmp * fs->data_align;
+                fs->regs.reg[reg].how = REG_SAVED_OFFSET;
+                fs->regs.reg[reg].loc.offset = offset;
+                break;
+
+            case 0x12:
+                insn_ptr = read_uleb128(insn_ptr, &fs->cfa_reg);
+                insn_ptr = read_sleb128(insn_ptr, &fs->cfa_offset);
+                fs->cfa_how = CFA_REG_OFFSET;
+                break;
+
+            case 0x13:
+                insn_ptr = read_sleb128(insn_ptr, &fs->cfa_offset);
+                break;
+
+            case 0x2d:
+                for (reg = 16; reg < 32; ++reg) {
+                    fs->regs.reg[reg].how = REG_SAVED_OFFSET;
+                    fs->regs.reg[reg].loc.offset = (reg - 16) * sizeof(void *);
+                }
+                break;
+
+            case 0x2e:
+                insn_ptr = read_uleb128(insn_ptr, &context->args_size);
+                break;
+
+            case 0x2f:
+                insn_ptr = read_uleb128(insn_ptr, &reg);
+                insn_ptr = read_uleb128(insn_ptr, &utmp);
+                offset = (_Unwind_Word)utmp * fs->data_align;
+                fs->regs.reg[reg].how = REG_SAVED_OFFSET;
+                fs->regs.reg[reg].loc.offset = -offset;
+                break;
+
+            default:
+                abort();
+            }
+    }
+}
+
+/* @implements 0x165fd0 us uw_frame_state_for
    WHAT IT DOES: finds the frame description entry for the context's return address and plays
    its call frame program, giving the frame state at that address.
    HOW: clears the state; no return address ends the stack (5); looks the entry up, takes its CIE
@@ -482,7 +960,7 @@ struct frame_state *__frame_state_for(void *pc_target, struct frame_state *state
     return state_in;
 }
 
-/* @draft 0x16622c us uw_update_context_1
+/* @implements 0x16622c us uw_update_context_1
    WHAT IT DOES: moves a context from a frame to its caller using the frame state: computes the
    caller's CFA and where each saved register now lives.
    HOW: works from a copy of the old context; with no saved stack pointer the old CFA stands in
