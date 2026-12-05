@@ -654,52 +654,52 @@ public:
     virtual void f_4() { queue.Push(3); }
 
     int f_00de58();
-    void f_00e068();
-    void f_00e084();
-    void f_00e12c();
-    void f_00e238();
+    void StoreKeptSettings();
+    void TakeLobbySettings();
+    void ClearSession();
+    void ResetSessionAndRaceData();
 
-    void f_00e0f4();
-    void f_00e0fc();
-    void f_00fcb4();
-    void f_00e21c();
-    void f_00e334();
-    void f_00fc68();
-    void f_00fc70();
-    void f_00fcd8();
-    void f_00fd98();
-    void f_00fe44();
-    void f_00fefc();
-    void f_00ff74();
-    void f_010100();
-    void f_010170();
-    void f_010284();
-    void f_01028c();
-    void f_01031c();
-    void f_010378();
-    void f_010ac4();
-    void f_010b44();
-    void f_010b4c();
-    void f_011184();
-    void f_01118c();
-    void f_0111d0();
-    void f_01122c();
-    void f_011234();
-    void f_011254();
-    void f_011308();
-    void f_011310();
-    void f_011334();
-    void f_0113cc();
-    void f_0113d4();
-    void f_011490();
-    void f_0114b4();
-    void f_01154c();
-    void f_011554();
-    void f_01157c();
-    void f_0115d8();
-    void f_0115e0();
-    void f_01160c();
-    void f_011668();
+    void State0Idle();
+    void State1Advance();
+    void State2LeaveToMainMenu();
+    void State3Reset();
+    void State4Lobby();
+    void State5Idle();
+    void State6WaitScreens();
+    void State7LobbyStep();
+    void State8LobbyScreen();
+    void State9NextScreen();
+    void State10OpenLobby();
+    void State11InLobby();
+    void State12LobbyMessage();
+    void State13RaceEntry();
+    void State14Idle();
+    void State15WaitScreen();
+    void State16CloseLobby();
+    void State17Result();
+    void State18UpdateScreens();
+    void State19Idle();
+    void State20Lobby();
+    void State21Idle();
+    void State22Message();
+    void State23MessageClosed();
+    void State24Idle();
+    void State25StickCheckStart();
+    void State26StickCheckDone();
+    void State27Idle();
+    void State28LoadStart();
+    void State29LoadDone();
+    void State30Idle();
+    void State31FlushSettings();
+    void State32SaveStart();
+    void State33SaveDone();
+    void State34Idle();
+    void State35StickErrorMessage();
+    void State36MessageClosed();
+    void State37Idle();
+    void State38SaveMessage();
+    void State39MessageClosed();
+    void State40Idle();
 
     int state;
     int m8[11];
@@ -731,8 +731,8 @@ public:
 };
 }
 
-int f_00e2c8(void);
-void f_00e30c(void);
+int IsLinkUsable(void);
+void EndSession(void);
 
 /* @implements 0x00d46c us _ZN8Sequence22CWirelessBattleModeJobC2Ev
    WHAT IT DOES: Constructs the wireless battle mode job: an empty event queue, the table of
@@ -741,47 +741,47 @@ void f_00e30c(void);
    WHAT IT DOES: The same constructor, for a complete object. */
 Sequence::CWirelessBattleModeJob::CWirelessBattleModeJob()
 {
-    states[0] = &CWirelessBattleModeJob::f_00e0f4;
-    states[1] = &CWirelessBattleModeJob::f_00e0fc;
-    states[2] = &CWirelessBattleModeJob::f_00fcb4;
-    states[3] = &CWirelessBattleModeJob::f_00e21c;
-    states[4] = &CWirelessBattleModeJob::f_00e334;
-    states[5] = &CWirelessBattleModeJob::f_00fc68;
-    states[6] = &CWirelessBattleModeJob::f_00fc70;
-    states[7] = &CWirelessBattleModeJob::f_00fcd8;
-    states[8] = &CWirelessBattleModeJob::f_00fd98;
-    states[9] = &CWirelessBattleModeJob::f_00fe44;
-    states[10] = &CWirelessBattleModeJob::f_00fefc;
-    states[11] = &CWirelessBattleModeJob::f_00ff74;
-    states[12] = &CWirelessBattleModeJob::f_010100;
-    states[13] = &CWirelessBattleModeJob::f_010170;
-    states[14] = &CWirelessBattleModeJob::f_010284;
-    states[15] = &CWirelessBattleModeJob::f_01028c;
-    states[16] = &CWirelessBattleModeJob::f_01031c;
-    states[17] = &CWirelessBattleModeJob::f_010378;
-    states[18] = &CWirelessBattleModeJob::f_010ac4;
-    states[19] = &CWirelessBattleModeJob::f_010b44;
-    states[20] = &CWirelessBattleModeJob::f_010b4c;
-    states[21] = &CWirelessBattleModeJob::f_011184;
-    states[22] = &CWirelessBattleModeJob::f_01118c;
-    states[23] = &CWirelessBattleModeJob::f_0111d0;
-    states[24] = &CWirelessBattleModeJob::f_01122c;
-    states[25] = &CWirelessBattleModeJob::f_011234;
-    states[26] = &CWirelessBattleModeJob::f_011254;
-    states[27] = &CWirelessBattleModeJob::f_011308;
-    states[28] = &CWirelessBattleModeJob::f_011310;
-    states[29] = &CWirelessBattleModeJob::f_011334;
-    states[30] = &CWirelessBattleModeJob::f_0113cc;
-    states[31] = &CWirelessBattleModeJob::f_0113d4;
-    states[32] = &CWirelessBattleModeJob::f_011490;
-    states[33] = &CWirelessBattleModeJob::f_0114b4;
-    states[34] = &CWirelessBattleModeJob::f_01154c;
-    states[35] = &CWirelessBattleModeJob::f_011554;
-    states[36] = &CWirelessBattleModeJob::f_01157c;
-    states[37] = &CWirelessBattleModeJob::f_0115d8;
-    states[38] = &CWirelessBattleModeJob::f_0115e0;
-    states[39] = &CWirelessBattleModeJob::f_01160c;
-    states[40] = &CWirelessBattleModeJob::f_011668;
+    states[0] = &CWirelessBattleModeJob::State0Idle;
+    states[1] = &CWirelessBattleModeJob::State1Advance;
+    states[2] = &CWirelessBattleModeJob::State2LeaveToMainMenu;
+    states[3] = &CWirelessBattleModeJob::State3Reset;
+    states[4] = &CWirelessBattleModeJob::State4Lobby;
+    states[5] = &CWirelessBattleModeJob::State5Idle;
+    states[6] = &CWirelessBattleModeJob::State6WaitScreens;
+    states[7] = &CWirelessBattleModeJob::State7LobbyStep;
+    states[8] = &CWirelessBattleModeJob::State8LobbyScreen;
+    states[9] = &CWirelessBattleModeJob::State9NextScreen;
+    states[10] = &CWirelessBattleModeJob::State10OpenLobby;
+    states[11] = &CWirelessBattleModeJob::State11InLobby;
+    states[12] = &CWirelessBattleModeJob::State12LobbyMessage;
+    states[13] = &CWirelessBattleModeJob::State13RaceEntry;
+    states[14] = &CWirelessBattleModeJob::State14Idle;
+    states[15] = &CWirelessBattleModeJob::State15WaitScreen;
+    states[16] = &CWirelessBattleModeJob::State16CloseLobby;
+    states[17] = &CWirelessBattleModeJob::State17Result;
+    states[18] = &CWirelessBattleModeJob::State18UpdateScreens;
+    states[19] = &CWirelessBattleModeJob::State19Idle;
+    states[20] = &CWirelessBattleModeJob::State20Lobby;
+    states[21] = &CWirelessBattleModeJob::State21Idle;
+    states[22] = &CWirelessBattleModeJob::State22Message;
+    states[23] = &CWirelessBattleModeJob::State23MessageClosed;
+    states[24] = &CWirelessBattleModeJob::State24Idle;
+    states[25] = &CWirelessBattleModeJob::State25StickCheckStart;
+    states[26] = &CWirelessBattleModeJob::State26StickCheckDone;
+    states[27] = &CWirelessBattleModeJob::State27Idle;
+    states[28] = &CWirelessBattleModeJob::State28LoadStart;
+    states[29] = &CWirelessBattleModeJob::State29LoadDone;
+    states[30] = &CWirelessBattleModeJob::State30Idle;
+    states[31] = &CWirelessBattleModeJob::State31FlushSettings;
+    states[32] = &CWirelessBattleModeJob::State32SaveStart;
+    states[33] = &CWirelessBattleModeJob::State33SaveDone;
+    states[34] = &CWirelessBattleModeJob::State34Idle;
+    states[35] = &CWirelessBattleModeJob::State35StickErrorMessage;
+    states[36] = &CWirelessBattleModeJob::State36MessageClosed;
+    states[37] = &CWirelessBattleModeJob::State37Idle;
+    states[38] = &CWirelessBattleModeJob::State38SaveMessage;
+    states[39] = &CWirelessBattleModeJob::State39MessageClosed;
+    states[40] = &CWirelessBattleModeJob::State40Idle;
     m52 = D_1d1310;
     m56 = D_1d1368;
 }
@@ -874,21 +874,21 @@ int Sequence::CWirelessBattleModeJob::f_00de58()
 void Sequence::CWirelessBattleModeJob::End()
 {
     f_088138(&D_241810);
-    f_00e068();
+    StoreKeptSettings();
 }
 
-/* @implements 0x00e068 us f_00e068
+/* @implements 0x00e068 us StoreKeptSettings
    WHAT IT DOES: Writes the mode's two kept settings back into the race settings. */
-void Sequence::CWirelessBattleModeJob::f_00e068()
+void Sequence::CWirelessBattleModeJob::StoreKeptSettings()
 {
     D_233f70.m15684 = m3180;
     D_233f70.m15700 = m3184;
 }
 
-/* @implements 0x00e084 us f_00e084
+/* @implements 0x00e084 us TakeLobbySettings
    WHAT IT DOES: Asks the lobby screen for the race settings the player chose and keeps the
    course and the second setting. */
-void Sequence::CWirelessBattleModeJob::f_00e084()
+void Sequence::CWirelessBattleModeJob::TakeLobbySettings()
 {
     LobbyReply r;
     D_2301b0.screen->v3(&r, 0);
@@ -896,22 +896,22 @@ void Sequence::CWirelessBattleModeJob::f_00e084()
     m3176 = r.m284;
 }
 
-/* @implements 0x00e0f4 us f_00e0f4
+/* @implements 0x00e0f4 us State0Idle
    WHAT IT DOES: State 0: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_00e0f4()
+void Sequence::CWirelessBattleModeJob::State0Idle()
 {
 }
 
-/* @implements 0x00e0fc us f_00e0fc
+/* @implements 0x00e0fc us State1Advance
    WHAT IT DOES: State 1: sends the script event 2. */
-void Sequence::CWirelessBattleModeJob::f_00e0fc()
+void Sequence::CWirelessBattleModeJob::State1Advance()
 {
     queue.Push(2);
 }
 
-/* @implements 0x00e12c us f_00e12c
+/* @implements 0x00e12c us ClearSession
    WHAT IT DOES: Clears the racers' names and values and the session's counters. */
-void Sequence::CWirelessBattleModeJob::f_00e12c()
+void Sequence::CWirelessBattleModeJob::ClearSession()
 {
     memset(D_1ee0c4, 0, sizeof(D_1ee0c4));
     memset(D_1ee0d4, 0, sizeof(D_1ee0d4));
@@ -931,32 +931,32 @@ void Sequence::CWirelessBattleModeJob::f_00e12c()
     m3213 = 0;
 }
 
-/* @implements 0x00e21c us f_00e21c
+/* @implements 0x00e21c us State3Reset
    WHAT IT DOES: State 3: resets the session and this mode's race data. */
-void Sequence::CWirelessBattleModeJob::f_00e21c()
+void Sequence::CWirelessBattleModeJob::State3Reset()
 {
-    f_00e238();
+    ResetSessionAndRaceData();
 }
 
-/* @implements 0x00e238 us f_00e238
+/* @implements 0x00e238 us ResetSessionAndRaceData
    WHAT IT DOES: Ends any network session, clears the race data this mode exchanges, puts the
    player's name into both name slots and sets the default emblem colours. */
-void Sequence::CWirelessBattleModeJob::f_00e238()
+void Sequence::CWirelessBattleModeJob::ResetSessionAndRaceData()
 {
     f_088138(&D_241810);
     m3216 = 0;
     D_1ee088 = 0;
-    f_00e12c();
+    ClearSession();
     strncpy(D_1ee124.name, m3192, 9);
     strncpy(D_1ee140.name, m3192, 9);
     D_1ee140.emblem = (D_1ee140.emblem & 0xffff) + (0xfbe0 << 16);
     D_1ee140.emblem = (D_1ee140.emblem & 0xffff8000) + 0x1ff;
 }
 
-/* @implements 0x00e2c8 us f_00e2c8
+/* @implements 0x00e2c8 us IsLinkUsable
    WHAT IT DOES: Tells whether the network link is usable: true when no session is active, or
    when the link is not in one of its three failure states. */
-int f_00e2c8(void)
+int IsLinkUsable(void)
 {
     if (!D_1ee088)
         return 1;
@@ -965,15 +965,15 @@ int f_00e2c8(void)
     return failed == 0;
 }
 
-/* @implements 0x00e30c us f_00e30c
+/* @implements 0x00e30c us EndSession
    WHAT IT DOES: Ends the network session and marks it inactive. */
-void f_00e30c(void)
+void EndSession(void)
 {
     D_1ee088 = 0;
     f_088138(&D_241810);
 }
 
-/* @draft 0x00e334 us f_00e334
+/* @draft 0x00e334 us State4Lobby
    WHAT IT DOES: State 4: the wireless lobby itself, run every frame. It draws two random
    numbers for the session, tells the lobby screen how the link is (and whether this console
    hosts), and follows the session's state: it lists the consoles found while searching (state
@@ -989,7 +989,7 @@ void f_00e30c(void)
    registers are numbered one off from retail (this in s5, retail s4), the racer copy loops
    and the console list constructor are scheduled differently (both car lookups' null
    branches now match retail). 6412 bytes against 6452. */
-void Sequence::CWirelessBattleModeJob::f_00e334()
+void Sequence::CWirelessBattleModeJob::State4Lobby()
 {
     m3204 = D_1e8ec4.Rand();
     m3208 = D_1e8ec4.Rand();
@@ -997,11 +997,11 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
     int st = D_241810.state;
     if (st == 8) {
         LinkMsg msg;
-        msg.ok = f_00e2c8();
+        msg.ok = IsLinkUsable();
         D_2301b0.screen->v2(&msg, 0);
     } else if (D_241810.m4 == 1 && !m3213) {
         LinkMsg msg;
-        msg.ok = f_00e2c8();
+        msg.ok = IsLinkUsable();
         D_2301b0.screen->v2(&msg, 0);
         m3213 = 1;
     }
@@ -1009,7 +1009,7 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
         D_2301b0.screen->v13();
     else if (D_1ee088 && (link == 11 || st == 4 || st == 10 || st == 9))
         D_2301b0.screen->v11();
-    else if (!f_00e2c8())
+    else if (!IsLinkUsable())
         D_2301b0.screen->v12();
 
     int i, n;
@@ -1164,7 +1164,7 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
 
     switch (D_2301b0.screen->v10(2)) {
     case 1: {
-        f_00e12c();
+        ClearSession();
         int pct = 0;
         if (m3180)
             pct = m3184 * 100 / m3180;
@@ -1189,7 +1189,7 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
         break;
     }
     case 2:
-        f_00e12c();
+        ClearSession();
         f_088138(&D_241810);
         D_1ee088 = 1;
         D_1ee168 = 1;
@@ -1228,7 +1228,7 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
         f_087ac4(&D_241810, 1);
         break;
     case 7:
-        f_00e30c();
+        EndSession();
         break;
     case 8: {
         if (D_1d1469)
@@ -1321,9 +1321,9 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
 
     D_2301b0.screen->v10(3);
     if (D_2301b0.screen->v10(6) == 2) {
-        f_00e30c();
-        f_00e084();
-        f_00e068();
+        EndSession();
+        TakeLobbySettings();
+        StoreKeptSettings();
         queue.Push(6);
         return;
     }
@@ -1333,7 +1333,7 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
     D_2301b0.screen->v3(&r, 0);
     D_1d110c = r.m8;
     D_1d1108 = 6;
-    f_00e084();
+    TakeLobbySettings();
     f_0030f4(D_1dd6b0);
     {
         EmblemReply q;
@@ -1362,31 +1362,31 @@ void Sequence::CWirelessBattleModeJob::f_00e334()
     queue.Push(4);
 }
 
-/* @implements 0x00fc68 us f_00fc68
+/* @implements 0x00fc68 us State5Idle
    WHAT IT DOES: State 5: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_00fc68()
+void Sequence::CWirelessBattleModeJob::State5Idle()
 {
 }
 
-/* @implements 0x00fc70 us f_00fc70
+/* @implements 0x00fc70 us State6WaitScreens
    WHAT IT DOES: State 6: sends the script event 2 once the screen manager is idle. */
-void Sequence::CWirelessBattleModeJob::f_00fc70()
+void Sequence::CWirelessBattleModeJob::State6WaitScreens()
 {
     if (D_2301b0.phase == 0)
         queue.Push(2);
 }
 
-/* @implements 0x00fcb4 us f_00fcb4
+/* @implements 0x00fcb4 us State2LeaveToMainMenu
    WHAT IT DOES: State 2: asks the game mode job to switch to mode 1 (the main menu). */
-void Sequence::CWirelessBattleModeJob::f_00fcb4()
+void Sequence::CWirelessBattleModeJob::State2LeaveToMainMenu()
 {
     D_1e8ec4.f_0069ec(1);
 }
 
-/* @implements 0x00fcd8 us f_00fcd8
+/* @implements 0x00fcd8 us State7LobbyStep
    WHAT IT DOES: State 7: sends event 2 when the lobby step is done; if the network session is
    down, stops the sound and sends event 7. */
-void Sequence::CWirelessBattleModeJob::f_00fcd8()
+void Sequence::CWirelessBattleModeJob::State7LobbyStep()
 {
     if (f_015ce4())
         queue.Push(2);
@@ -1396,10 +1396,10 @@ void Sequence::CWirelessBattleModeJob::f_00fcd8()
     }
 }
 
-/* @implements 0x00fd98 us f_00fd98
+/* @implements 0x00fd98 us State8LobbyScreen
    WHAT IT DOES: State 8: on its first frame starts the lobby screen and its music; later sends
    event 2 once the music has stopped. The screen manager is updated every frame. */
-void Sequence::CWirelessBattleModeJob::f_00fd98()
+void Sequence::CWirelessBattleModeJob::State8LobbyScreen()
 {
     if (m68 == 1) {
         f_005720(D_1dd6b0);
@@ -1411,11 +1411,11 @@ void Sequence::CWirelessBattleModeJob::f_00fd98()
     f_017bfc(&D_2301b0);
 }
 
-/* @implements 0x00fe44 us f_00fe44
+/* @implements 0x00fe44 us State9NextScreen
    WHAT IT DOES: State 9: on its first frame starts the next screen and its music; once the
    music has stopped it closes the screen manager's step, finishes the screen and sends event
    2; otherwise the screen manager is updated. */
-void Sequence::CWirelessBattleModeJob::f_00fe44()
+void Sequence::CWirelessBattleModeJob::State9NextScreen()
 {
     if (m68 == 1) {
         f_0156d4();
@@ -1432,10 +1432,10 @@ update:
     f_017bfc(&D_2301b0);
 }
 
-/* @implements 0x00fefc us f_00fefc
+/* @implements 0x00fefc us State10OpenLobby
    WHAT IT DOES: State 10: clears the retry counter, opens the lobby, starts the network session
    if it is not running and sends event 2. */
-void Sequence::CWirelessBattleModeJob::f_00fefc()
+void Sequence::CWirelessBattleModeJob::State10OpenLobby()
 {
     m3212 = 0;
     f_0160bc();
@@ -1444,19 +1444,19 @@ void Sequence::CWirelessBattleModeJob::f_00fefc()
     queue.Push(2);
 }
 
-/* @implements 0x00ff74 us f_00ff74
+/* @implements 0x00ff74 us State11InLobby
    WHAT IT DOES: State 11: waits in the lobby. When the lobby closes, it ends the session for
    results 2 and 3 (remembering why, event 9) and goes on with event 5 otherwise. While the
    lobby is open, holding cancel or the second button for six frames after pressing it asks
    to leave (event 8). */
-void Sequence::CWirelessBattleModeJob::f_00ff74()
+void Sequence::CWirelessBattleModeJob::State11InLobby()
 {
     int r = f_0160fc();
     if (r) {
         f_0161b8();
         f_096408(D_242cb0);
         if (r == 2 || r == 3) {
-            f_00e30c();
+            EndSession();
             D_1ee170 = r;
             queue.Push(9);
         } else {
@@ -1482,10 +1482,10 @@ void Sequence::CWirelessBattleModeJob::f_00ff74()
     }
 }
 
-/* @implements 0x010100 us f_010100
+/* @implements 0x010100 us State12LobbyMessage
    WHAT IT DOES: State 12: shows the lobby message for the session's role (1 when joining, 2
    when hosting). */
-void Sequence::CWirelessBattleModeJob::f_010100()
+void Sequence::CWirelessBattleModeJob::State12LobbyMessage()
 {
     LobbyMsg msg;
     int hosting = D_1ee168 != 0;
@@ -1493,12 +1493,12 @@ void Sequence::CWirelessBattleModeJob::f_010100()
     f_017970()->v2(&msg, 0);
 }
 
-/* @implements 0x010170 us f_010170
+/* @implements 0x010170 us State13RaceEntry
    WHAT IT DOES: State 13: waits for the race entry screen. When the player enters, it starts
    the session as host if it is not running; when the entry is cancelled it ends the session
    and leaves (event 10); when the entry fails, or the session drops while waiting, it shows
    the error and goes back (event 6). */
-void Sequence::CWirelessBattleModeJob::f_010170()
+void Sequence::CWirelessBattleModeJob::State13RaceEntry()
 {
     switch (f_016168()) {
     case 2:
@@ -1509,7 +1509,7 @@ void Sequence::CWirelessBattleModeJob::f_010170()
         break;
     case 4:
     case 5:
-        f_00e30c();
+        EndSession();
         f_096408(D_242cb0);
         queue.Push(10);
         break;
@@ -1526,16 +1526,16 @@ void Sequence::CWirelessBattleModeJob::f_010170()
     }
 }
 
-/* @implements 0x010284 us f_010284
+/* @implements 0x010284 us State14Idle
    WHAT IT DOES: State 14: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_010284()
+void Sequence::CWirelessBattleModeJob::State14Idle()
 {
 }
 
-/* @implements 0x01028c us f_01028c
+/* @implements 0x01028c us State15WaitScreen
    WHAT IT DOES: State 15: on its first frame opens the wait screen; when the wait is over it
    closes it, sends event 2 and clears the main loop's flag. */
-void Sequence::CWirelessBattleModeJob::f_01028c()
+void Sequence::CWirelessBattleModeJob::State15WaitScreen()
 {
     if (m68 == 1)
         f_016138();
@@ -1546,16 +1546,16 @@ void Sequence::CWirelessBattleModeJob::f_01028c()
     }
 }
 
-/* @implements 0x01031c us f_01031c
+/* @implements 0x01031c us State16CloseLobby
    WHAT IT DOES: State 16: closes the lobby, stops the sound and sends event 2. */
-void Sequence::CWirelessBattleModeJob::f_01031c()
+void Sequence::CWirelessBattleModeJob::State16CloseLobby()
 {
     f_016220();
     f_0057d0(D_1dd6b0);
     queue.Push(2);
 }
 
-/* @draft 0x010378 us f_010378
+/* @draft 0x010378 us State17Result
    WHAT IT DOES: State 17: shows the race result. It finds the record slot of the chosen course
    and car class, opens the result screen, fills the result message with the player's place,
    car, finishing time, best laps, lap times and the course record, then ranks the consoles
@@ -1567,7 +1567,7 @@ void Sequence::CWirelessBattleModeJob::f_01031c()
    course record with lw a1/lw v0 then both stores (here lw v0/lw v1, move a1), and the result
    message's store order and the sort's inner compare (retail beqzl that assigns the best index
    in the slot) differ; 1852 bytes against 1868. */
-void Sequence::CWirelessBattleModeJob::f_010378()
+void Sequence::CWirelessBattleModeJob::State17Result()
 {
     int me = D_240800.me;
     Rec car;
@@ -1660,10 +1660,10 @@ void Sequence::CWirelessBattleModeJob::f_010378()
     f_018abc(&D_2301b0, 13);
 }
 
-/* @implements 0x010ac4 us f_010ac4
+/* @implements 0x010ac4 us State18UpdateScreens
    WHAT IT DOES: State 18: updates the screen manager; once it is ready, finishes its step and
    sends event 2. */
-void Sequence::CWirelessBattleModeJob::f_010ac4()
+void Sequence::CWirelessBattleModeJob::State18UpdateScreens()
 {
     f_017bfc(&D_2301b0);
     if (D_2301b0.Ready()) {
@@ -1672,13 +1672,13 @@ void Sequence::CWirelessBattleModeJob::f_010ac4()
     }
 }
 
-/* @implements 0x010b44 us f_010b44
+/* @implements 0x010b44 us State19Idle
    WHAT IT DOES: State 19: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_010b44()
+void Sequence::CWirelessBattleModeJob::State19Idle()
 {
 }
 
-/* @draft 0x010b4c us f_010b4c
+/* @draft 0x010b4c us State20Lobby
    WHAT IT DOES: State 20: the lobby. As a guest it keeps the screen's team choice and the
    session's in step; as host it follows the host's choice. When the session is ready the race
    course is picked (event 12); when the session is lost it ends it and goes back (event 7).
@@ -1691,7 +1691,7 @@ void Sequence::CWirelessBattleModeJob::f_010b44()
    D_1ee198+16 and +12 where this build forms one base register; 1612 bytes against 1592.
    PICK_COURSE now stores D_1ee1a8 (m1820) before D_1ee1a4 (m476) as retail; the f_036a3c call
    before it keeps a nop slot where retail has lw a3,8(a0). */
-void Sequence::CWirelessBattleModeJob::f_010b4c()
+void Sequence::CWirelessBattleModeJob::State20Lobby()
 {
     if (D_241810.m4 == 1) {
         D_2301b0.screen->SetTeam(D_241810.info.team);
@@ -1733,7 +1733,7 @@ void Sequence::CWirelessBattleModeJob::f_010b4c()
             f_086470(&D_241810);
         break;
     case 3:
-        f_00e30c();
+        EndSession();
         D_1d1108 = 2;
         queue.Push(10);
         break;
@@ -1742,23 +1742,23 @@ void Sequence::CWirelessBattleModeJob::f_010b4c()
         break;
     case 2:
     default:
-        f_00e30c();
+        EndSession();
         D_1d1108 = 6;
         queue.Push(10);
         break;
     }
 }
 
-/* @implements 0x011184 us f_011184
+/* @implements 0x011184 us State21Idle
    WHAT IT DOES: State 21: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_011184()
+void Sequence::CWirelessBattleModeJob::State21Idle()
 {
 }
 
-/* @implements 0x01118c us f_01118c
+/* @implements 0x01118c us State22Message
    WHAT IT DOES: State 22: opens the system message dialog, with message 2 when the race ended
    for reason 3 and message 0 otherwise. */
-void Sequence::CWirelessBattleModeJob::f_01118c()
+void Sequence::CWirelessBattleModeJob::State22Message()
 {
     if (D_1ee170 == 3)
         f_0997ac(D_2451f4, 2);
@@ -1766,31 +1766,31 @@ void Sequence::CWirelessBattleModeJob::f_01118c()
         f_0997ac(D_2451f4, 0);
 }
 
-/* @implements 0x0111d0 us f_0111d0
+/* @implements 0x0111d0 us State23MessageClosed
    WHAT IT DOES: State 23: sends event 2 when the message dialog closes. */
-void Sequence::CWirelessBattleModeJob::f_0111d0()
+void Sequence::CWirelessBattleModeJob::State23MessageClosed()
 {
     if (f_0998d0(D_2451f4))
         queue.Push(2);
 }
 
-/* @implements 0x01122c us f_01122c
+/* @implements 0x01122c us State24Idle
    WHAT IT DOES: State 24: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_01122c()
+void Sequence::CWirelessBattleModeJob::State24Idle()
 {
 }
 
-/* @implements 0x011234 us f_011234
+/* @implements 0x011234 us State25StickCheckStart
    WHAT IT DOES: State 25: starts checking the memory stick. */
-void Sequence::CWirelessBattleModeJob::f_011234()
+void Sequence::CWirelessBattleModeJob::State25StickCheckStart()
 {
     f_01bb3c(&D_23ba90);
 }
 
-/* @implements 0x011254 us f_011254
+/* @implements 0x011254 us State26StickCheckDone
    WHAT IT DOES: State 26: when the memory stick check is done, sends event 13 if the stick can
    be written, and event 7 otherwise. */
-void Sequence::CWirelessBattleModeJob::f_011254()
+void Sequence::CWirelessBattleModeJob::State26StickCheckDone()
 {
     if (!f_01bc5c(&D_23ba90))
         return;
@@ -1800,23 +1800,23 @@ void Sequence::CWirelessBattleModeJob::f_011254()
         queue.Push(7);
 }
 
-/* @implements 0x011308 us f_011308
+/* @implements 0x011308 us State27Idle
    WHAT IT DOES: State 27: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_011308()
+void Sequence::CWirelessBattleModeJob::State27Idle()
 {
 }
 
-/* @implements 0x011310 us f_011310
+/* @implements 0x011310 us State28LoadStart
    WHAT IT DOES: State 28: starts loading the save data from the memory stick. */
-void Sequence::CWirelessBattleModeJob::f_011310()
+void Sequence::CWirelessBattleModeJob::State28LoadStart()
 {
     f_01a91c(&D_23ba90, 0);
 }
 
-/* @implements 0x011334 us f_011334
+/* @implements 0x011334 us State29LoadDone
    WHAT IT DOES: State 29: when the memory stick access is done, sends event 13 on success and
    event 7 on failure. */
-void Sequence::CWirelessBattleModeJob::f_011334()
+void Sequence::CWirelessBattleModeJob::State29LoadDone()
 {
     if (!f_01abf4(&D_23ba90))
         return;
@@ -1826,19 +1826,19 @@ void Sequence::CWirelessBattleModeJob::f_011334()
         queue.Push(7);
 }
 
-/* @implements 0x0113cc us f_0113cc
+/* @implements 0x0113cc us State30Idle
    WHAT IT DOES: State 30: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_0113cc()
+void Sequence::CWirelessBattleModeJob::State30Idle()
 {
 }
 
-/* @implements 0x0113d4 us f_0113d4
+/* @implements 0x0113d4 us State31FlushSettings
    WHAT IT DOES: State 31: writes the kept settings back, then sends event 15 when there is
    nothing new to save, event 14 when the game should save automatically, and event 16
    otherwise. */
-void Sequence::CWirelessBattleModeJob::f_0113d4()
+void Sequence::CWirelessBattleModeJob::State31FlushSettings()
 {
-    f_00e068();
+    StoreKeptSettings();
     if (!f_0194c4())
         queue.Push(15);
     else if (f_006018() || !D_237cfc)
@@ -1847,17 +1847,17 @@ void Sequence::CWirelessBattleModeJob::f_0113d4()
         queue.Push(14);
 }
 
-/* @implements 0x011490 us f_011490
+/* @implements 0x011490 us State32SaveStart
    WHAT IT DOES: State 32: starts writing the save data to the memory stick. */
-void Sequence::CWirelessBattleModeJob::f_011490()
+void Sequence::CWirelessBattleModeJob::State32SaveStart()
 {
     f_01a91c(&D_23ba90, 1);
 }
 
-/* @implements 0x0114b4 us f_0114b4
+/* @implements 0x0114b4 us State33SaveDone
    WHAT IT DOES: State 33: when the memory stick access is done, sends event 13 on success and
    event 7 on failure. */
-void Sequence::CWirelessBattleModeJob::f_0114b4()
+void Sequence::CWirelessBattleModeJob::State33SaveDone()
 {
     if (!f_01abf4(&D_23ba90))
         return;
@@ -1867,53 +1867,53 @@ void Sequence::CWirelessBattleModeJob::f_0114b4()
         queue.Push(7);
 }
 
-/* @implements 0x01154c us f_01154c
+/* @implements 0x01154c us State34Idle
    WHAT IT DOES: State 34: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_01154c()
+void Sequence::CWirelessBattleModeJob::State34Idle()
 {
 }
 
-/* @implements 0x011554 us f_011554
+/* @implements 0x011554 us State35StickErrorMessage
    WHAT IT DOES: State 35: opens the system message dialog for the memory stick's error. */
-void Sequence::CWirelessBattleModeJob::f_011554()
+void Sequence::CWirelessBattleModeJob::State35StickErrorMessage()
 {
     f_099718(D_2451f4, D_23ba90.m0);
 }
 
-/* @implements 0x01157c us f_01157c
+/* @implements 0x01157c us State36MessageClosed
    WHAT IT DOES: State 36: sends event 2 when the message dialog closes. */
-void Sequence::CWirelessBattleModeJob::f_01157c()
+void Sequence::CWirelessBattleModeJob::State36MessageClosed()
 {
     if (f_0998d0(D_2451f4))
         queue.Push(2);
 }
 
-/* @implements 0x0115d8 us f_0115d8
+/* @implements 0x0115d8 us State37Idle
    WHAT IT DOES: State 37: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_0115d8()
+void Sequence::CWirelessBattleModeJob::State37Idle()
 {
 }
 
-/* @implements 0x0115e0 us f_0115e0
+/* @implements 0x0115e0 us State38SaveMessage
    WHAT IT DOES: State 38: clears the pending save flag and opens the system message dialog
    with message 1. */
-void Sequence::CWirelessBattleModeJob::f_0115e0()
+void Sequence::CWirelessBattleModeJob::State38SaveMessage()
 {
     D_237cc8 = 0;
     f_0997ac(D_2451f4, 1);
 }
 
-/* @implements 0x01160c us f_01160c
+/* @implements 0x01160c us State39MessageClosed
    WHAT IT DOES: State 39: sends event 2 when the message dialog closes. */
-void Sequence::CWirelessBattleModeJob::f_01160c()
+void Sequence::CWirelessBattleModeJob::State39MessageClosed()
 {
     if (f_0998d0(D_2451f4))
         queue.Push(2);
 }
 
-/* @implements 0x011668 us f_011668
+/* @implements 0x011668 us State40Idle
    WHAT IT DOES: State 40: nothing to do. */
-void Sequence::CWirelessBattleModeJob::f_011668()
+void Sequence::CWirelessBattleModeJob::State40Idle()
 {
 }
 
