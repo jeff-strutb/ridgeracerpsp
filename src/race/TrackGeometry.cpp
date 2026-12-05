@@ -247,13 +247,13 @@ extern char g_wallHit;
 int f_0c5998(void *g, void *arr, void *p, int n, unsigned short *out);
 }
 
-/* @draft 0x0b1bc0 us f_0b1bc0
+/* @draft 0x0b1bc0 us _Z13CollectPlanesP9PlaneListiff
    WHAT IT DOES: Builds the point (x, 0, z), runs the list search at 0x0c5998 on it, stores the
    count and the second halfword, then removes every record that duplicates the first pair of
    words (x equal to z and y equal to w), shifting the later pointers down, and returns the
    count.
    Remaining difference: 52 of 67 words differ, from +0x20 (the scheduling of the search call's argument setup and the shift loop). */
-int f_0b1bc0(PlaneList *o, int n, float x, float z)
+int CollectPlanes(PlaneList *o, int n, float x, float z)
 {
     Vec3 p;
     unsigned short out16;
@@ -449,7 +449,7 @@ int f_0b1e9c(const PlaneList *o, const PlaneRec *q, PlaneRec *out, PlaneRec *seg
 }
 
 extern "C" {
-float f_09a86c(float y, float x);
+float Atan2PolyUnchecked(float y, float x);
 }
 
 /* A point on the ground plane: x, an unused height and z. */
@@ -462,7 +462,7 @@ static inline float Len2(const Vec2 &v)
     return __builtin_sqrtf(v.x * v.x + v.y * v.y);
 }
 
-/* @draft 0x0b2a00 us f_0b2a00
+/* @draft 0x0b2a00 us WalkSegmentAgainstPlanes
    WHAT IT DOES: Walks the segment from the first point to the second against every edge of the
    list. For each edge that the segment crosses (both ends of the segment on opposite sides of
    the edge and both ends of the edge on opposite sides of the segment) it finds the crossing
@@ -473,7 +473,7 @@ static inline float Len2(const Vec2 &v)
    result is 1, otherwise 0.
    Remaining difference: not yet compared word by word against retail; the stack temporaries of
    the by-value vectors are not matched. */
-extern "C" int f_0b2a00(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Pt3 *out, PlaneRec *outn)
+extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Pt3 *out, PlaneRec *outn)
 {
     Vec2 B;
     B.x = pb->x;
@@ -557,7 +557,7 @@ extern "C" int f_0b2a00(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Pt3 *o
         u.y = d.y * s;
         u.x = d.x * s;
         Angle ang;
-        ang.a = f_09a86c(u.y, u.x);
+        ang.a = Atan2PolyUnchecked(u.y, u.x);
         WrapAngleSplitTurn(&ang);
         Vec2 v;
         v.x = 0.0f;
@@ -572,7 +572,7 @@ extern "C" int f_0b2a00(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Pt3 *o
 }
 
 extern "C" {
-float f_09a07c(float a);
+float CosPolyReduced(float a);
 }
 
 /* Tests whether the segment A to B crosses the edge e (its two ends on opposite sides of the
@@ -685,7 +685,7 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
     WrapAngleSplitTurn(&diff);
     if (diff.a < 0.0f)
         diff.a = -diff.a;
-    float along = vLen * f_09a07c(diff.a);
+    float along = vLen * CosPolyReduced(diff.a);
     Vec2 slide;
     slide.x = along;
     slide.y = 0.0f;
@@ -1504,7 +1504,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             WrapAngleSplitTurn(&a2172);
             if (a2172.a < zero)
                 a2172.a = -a2172.a;
-            float along = lenv * f_09a07c(a2172.a);
+            float along = lenv * CosPolyReduced(a2172.a);
             V1824.y = zero;
             V1824.x = along;
             Rot(f22, &V1824.x, &V1824.y);
@@ -1551,7 +1551,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             f24 = -f22;
             f20 = __builtin_sqrtf(out3[0] * out3[0] + out3[1] * out3[1] + out3[2] * out3[2]);
             a2172.a = f24 + Atan2Poly(-out3[2], -out3[0]);
-            float along = f20 * f_09a07c(a2172.a);
+            float along = f20 * CosPolyReduced(a2172.a);
             V1856.y = zero;
             V1856.x = along;
             Rot(f22, &V1856.x, &V1856.y);
