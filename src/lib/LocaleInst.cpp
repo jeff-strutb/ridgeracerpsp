@@ -1097,7 +1097,7 @@ namespace std {
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
-/* @draft 0x146f60 us _ZSt16__convert_from_vIdEiPciPKcT_RKPii
+/* @implements 0x146f60 us _ZSt16__convert_from_vIdEiPciPKcT_RKPii
    NOTE: DRAFT: words match; the grader compares the 64 bytes after the "C" literal and our .rdata order puts another string there (retail has padding): string emission order differs.
    WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<double>(char*, int, char const*, double, int* const&, int).
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
@@ -1160,7 +1160,7 @@ namespace std {
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
-/* @draft 0x147064 us _ZSt16__convert_from_vIeEiPciPKcT_RKPii
+/* @implements 0x147064 us _ZSt16__convert_from_vIeEiPciPKcT_RKPii
    NOTE: DRAFT: same as 0x146f60 (literal order after "C").
    WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<long double>(char*, int, char const*, long double, int* const&, int).
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.

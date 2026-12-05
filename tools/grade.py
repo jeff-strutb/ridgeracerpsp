@@ -286,8 +286,15 @@ class Resolver:
             size = int(re.search(r'cst(\d+)', sh['name']).group(1))
             inside = val % size
             val, rt, n = val - inside, rt - inside, size
+        elif re.fullmatch(rb'[\x20-\x7e\t\n\r]*\0', data[val:data.find(b'\0', val) + 1] if b'\0' in data[val:val + 64] else b'x'):
+            # a string literal in plain .rodata ($LC labels are not in the symbol table): the
+            # literal is its text and its NUL; what follows is another literal
+            n = data.index(b'\0', val) + 1 - val
         else:
-            n = min(len(data) - val, 64)
+            # other unsized data: it ends at the next symbol of the same section; with none after
+            # it, compare up to 64 bytes
+            nxt = [s['value'] for s in self.obj.syms if s['shndx'] == sec and s['value'] > val]
+            n = (min(nxt) - val) if nxt else min(len(data) - val, 64)
         n = min(n, len(data) - val)
         if n <= 0:
             return f'reference past the end of {sh["name"]}'

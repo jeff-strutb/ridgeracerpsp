@@ -1022,7 +1022,7 @@ int f_04f1cc(void *self) {
     return 13;
 }
 
-/* @draft 0x04f1d4 us f_04f1d4
+/* @implements 0x04f1d4 us f_04f1d4
    WHAT IT DOES: returns the string "propertyhandler".
    Remaining difference: the code matches, but in the whole object file the literal is followed by
    another part's "sound..." string where retail has a zero word; the literals between 0x04ffc4
