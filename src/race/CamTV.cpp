@@ -43,10 +43,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };

@@ -15,10 +15,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -238,10 +238,10 @@ public:
     virtual ~CCamEye3() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
-    virtual void f_07f5f0();
-    virtual void f_07f5f8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
+    virtual void Step();
+    virtual void Stop();
     void f_0c4c20();
 
     E3View *View() { return (E3View *)param.v[0]; }
@@ -335,7 +335,7 @@ void CCamEye3::f_0c4c20()
     m748 = 0.78539819f;
 }
 
-/* @draft 0x0c4df4 us _ZN7CamCtrl8CCamEye38f_07f5f0Ev
+/* @draft 0x0c4df4 us _ZN7CamCtrl8CCamEye34StepEv
    DRAFT: whole-function hand transcription, 2292 vs 2300 bytes. One cycle: declaring d and q
    before e gives retail's frame (r 0, d 16, q 32, e 48, up 64, t 80) -- kept. Remaining
    difference from the first word: retail keeps 0.0 in $f20 for the whole entry (mtc1 zero, the
@@ -349,7 +349,7 @@ void CCamEye3::f_0c4c20()
    direction once it starts to move), places the eye at the rotated offset behind the car kept
    300 above the ground, pushes it out of walls (else lets the push decay), and sets the angles
    the view looks along. */
-void CCamEye3::f_07f5f0()
+void CCamEye3::Step()
 {
     Rot4 r(0, 0, 0);
     Vec4 d;
@@ -502,10 +502,10 @@ void CCamEye3::f_07f5f0()
     v.r[2] = Rad(0);
 }
 
-/* @implements 0x0c56f0 us _ZN7CamCtrl8CCamEye38f_07f5e0EPi
+/* @implements 0x0c56f0 us _ZN7CamCtrl8CCamEye35StartEPi
    WHAT IT DOES: Starts the camera: marks its view, marks the previous camera's view and sets
    a far distance of 300. */
-void CCamEye3::f_07f5e0(int *arg)
+void CCamEye3::Start(int *arg)
 {
     E3View *v = View();
     E3View **pp = (E3View **)&param.v[1];
@@ -519,7 +519,7 @@ void CCamEye3::f_07f5e0(int *arg)
     v->m488 = 300.0f;
 }
 
-/* @draft 0x0c5728 us _ZN7CamCtrl8CCamEye38f_07f5e8Ev
+/* @draft 0x0c5728 us _ZN7CamCtrl8CCamEye311ApplyToViewEv
    DRAFT: 4 bytes long. Retail shares one stack slot between the zero rotation and the copy
    of the point looked at (frame 64), and its third angle store is dead; here they get
    separate slots and a fourth saved register.
@@ -528,7 +528,7 @@ void CCamEye3::f_07f5e0(int *arg)
    Cycle 2026-11-16: retail's At() copy (16 bytes, sp+16) lands on the Rot temporary's slot
    (s0 = sp+16), which is why r[2]'s store is dead; here the TARGET_EXPR slots both live to the end
    of the body. Tried { Rot(0, 0, 0); } in its own block to free its slot early: identical, reverted. */
-void CCamEye3::f_07f5e8()
+void CCamEye3::ApplyToView()
 {
     Vec4 eye;
     Rot(0, 0, 0);
@@ -548,9 +548,9 @@ void CCamEye3::f_07f5e8()
     w->m744 = c->m2128.m16;
 }
 
-/* @implements 0x0c5888 us _ZN7CamCtrl8CCamEye38f_07f5f8Ev
+/* @implements 0x0c5888 us _ZN7CamCtrl8CCamEye34StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
-void CCamEye3::f_07f5f8()
+void CCamEye3::Stop()
 {
 }
 

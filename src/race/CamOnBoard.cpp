@@ -19,10 +19,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -171,9 +171,9 @@ public:
     virtual ~CCamOnBoard() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
-    virtual void f_07f5f8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
+    virtual void Stop();
 
     OView *View() { return param.view; }
     OCar *Car() { return param.car; }
@@ -200,14 +200,14 @@ void CCamOnBoard::Reset()
     CCamProto::Reset();
 }
 
-/* @implements 0x0f4330 us _ZN7CamCtrl11CCamOnBoard8f_07f5e0EPi
+/* @implements 0x0f4330 us _ZN7CamCtrl11CCamOnBoard5StartEPi
    WHAT IT DOES: Starts the camera at mount point *arg: resets the sway, puts the point's lens
    on the view (lens setting 3), notes the car's position, sets the point's lens angle (and
    its scale) and a far distance of 300, numbers the view's setting after the point, clears
    the zoom and marks the previous camera's view.
    The camera parameter block holds typed pointers (view, previous view, car): the load of the
    previous view then does not alias the int store at +660, so it is not ordered after it. */
-void CCamOnBoard::f_07f5e0(int *arg)
+void CCamOnBoard::Start(int *arg)
 {
     cur = &D_27ecfc[*arg];
     sway.f_0f3f30();
@@ -231,7 +231,7 @@ void CCamOnBoard::f_07f5e0(int *arg)
         o->m660 = -1;
 }
 
-/* @draft 0x0f4444 us _ZN7CamCtrl11CCamOnBoard8f_07f5e8Ev
+/* @draft 0x0f4444 us _ZN7CamCtrl11CCamOnBoard11ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view each frame: the eye is the mount point turned
    with the car's orientation and added to the car's position; the view is turned by the
    point's angles (plus, for a swaying point, the sway scaled by the car's speed between the
@@ -243,7 +243,7 @@ void CCamOnBoard::f_07f5e0(int *arg)
    position to the eye one component at a time through the stack; with the array that part and the
    mount point's x, y, z load order match retail (52 -> 35 words). What is left: the three reloads of
    cur use v0 here and v1 in retail, and the view stores at the end are scheduled differently. */
-void CCamOnBoard::f_07f5e8()
+void CCamOnBoard::ApplyToView()
 {
     float b = 0.0f;
     float a = b;
@@ -299,9 +299,9 @@ void CCamOnBoard::f_07f5e8()
     w->m744 = d->m2144;
 }
 
-/* @implements 0x0f47bc us _ZN7CamCtrl11CCamOnBoard8f_07f5f8Ev
+/* @implements 0x0f47bc us _ZN7CamCtrl11CCamOnBoard4StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
-void CCamOnBoard::f_07f5f8()
+void CCamOnBoard::Stop()
 {
 }
 

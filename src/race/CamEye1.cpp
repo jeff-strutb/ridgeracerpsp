@@ -20,10 +20,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -189,9 +189,9 @@ public:
     virtual ~CCamEye1() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
+    virtual void Stop() {}
 
     E1View *View() { return (E1View *)param.v[0]; }
     E1View *Prev() { return (E1View *)param.v[1]; }
@@ -217,7 +217,7 @@ void CCamEye1::Reset()
     CCamProto::Reset();
 }
 
-/* @draft 0x0c4498 us _ZN7CamCtrl8CCamEye18f_07f5e0EPi
+/* @draft 0x0c4498 us _ZN7CamCtrl8CCamEye15StartEPi
    DRAFT: 12 words. The view stores match; retail schedules the height product before the
    w and z stores (constants loaded 0.9, 1, -100), here the 1.0 store goes first. All store
    orders, a reference, a pointer, an inline Set and reloading the car were tried.
@@ -227,7 +227,7 @@ void CCamEye1::Reset()
    WHAT IT DOES: Starts the camera: marks its view (and clears the previous camera's mark),
    sets a far distance of 300, and puts the eye's offset on the car (0.9 of its height up,
    100 forward) and takes a copy of it. */
-void CCamEye1::f_07f5e0(int *arg)
+void CCamEye1::Start(int *arg)
 {
     E1View *v = View();
     E1View *o = (E1View *)param.v[1];
@@ -248,7 +248,7 @@ void CCamEye1::f_07f5e0(int *arg)
     ofs = t;
 }
 
-/* @draft 0x0c453c us _ZN7CamCtrl8CCamEye18f_07f5e8Ev
+/* @draft 0x0c453c us _ZN7CamCtrl8CCamEye111ApplyToViewEv
    DRAFT: all the logic and the call sequence are in retail's order, and the stack frame
    layout (rot 0, the two points 16 and 32, the transform result 48, the up vector 64, the
    matrices 80/128/176, the angles 224, three eye copies 240) matches; 347/406 words differ,
@@ -269,7 +269,7 @@ void CCamEye1::f_07f5e0(int *arg)
    above a height taken from the car's four heights. If a previous view exists, it is set up
    as the mirror of this one (look angles negated, eye raised by the screen's offset) with
    the screen's lens, aspect, far distance and clip rectangle. */
-void CCamEye1::f_07f5e8()
+void CCamEye1::ApplyToView()
 {
     Rot rot(0, 0, 0);
     Vec4 v1, v2, t;
@@ -362,7 +362,7 @@ void CCamEye1::f_07f5e8()
     }
 }
 
-/* @implements 0x0c4b84 us _ZN7CamCtrl8CCamEye18f_07f5f8Ev
+/* @implements 0x0c4b84 us _ZN7CamCtrl8CCamEye14StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
 
 /* @implements 0x0c4b8c us _ZN7CamCtrl8CCamEye1D1Ev

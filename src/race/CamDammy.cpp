@@ -14,10 +14,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -172,16 +172,16 @@ public:
     virtual ~CCamDammy() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
-    virtual void f_07f5f8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
+    virtual void Stop();
 };
 
 class CCamDammyEye1 : public CCamProto {
 public:
     virtual ~CCamDammyEye1() {}
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
 
     DView *View() { return (DView *)param.v[0]; }
     DView *Prev() { return (DView *)param.v[1]; }
@@ -191,8 +191,8 @@ public:
 class CCamDammyEye3 : public CCamProto {
 public:
     virtual ~CCamDammyEye3() {}
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
 
     DView *View() { return (DView *)param.v[0]; }
     DCar *Car() { return (DCar *)param.v[2]; }
@@ -212,28 +212,28 @@ void CCamDammy::Reset()
     CCamProto::Reset();
 }
 
-/* @implements 0x0f35f8 us _ZN7CamCtrl9CCamDammy8f_07f5e0EPi
+/* @implements 0x0f35f8 us _ZN7CamCtrl9CCamDammy5StartEPi
    WHAT IT DOES: Starts the camera: nothing to do. */
-void CCamDammy::f_07f5e0(int *arg)
+void CCamDammy::Start(int *arg)
 {
 }
 
-/* @implements 0x0f3600 us _ZN7CamCtrl9CCamDammy8f_07f5e8Ev
+/* @implements 0x0f3600 us _ZN7CamCtrl9CCamDammy11ApplyToViewEv
    WHAT IT DOES: Steps the camera: nothing to do. */
-void CCamDammy::f_07f5e8()
+void CCamDammy::ApplyToView()
 {
 }
 
-/* @implements 0x0f3608 us _ZN7CamCtrl9CCamDammy8f_07f5f8Ev
+/* @implements 0x0f3608 us _ZN7CamCtrl9CCamDammy4StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
-void CCamDammy::f_07f5f8()
+void CCamDammy::Stop()
 {
 }
 
-/* @implements 0x0f3610 us _ZN7CamCtrl13CCamDammyEye18f_07f5e0EPi
+/* @implements 0x0f3610 us _ZN7CamCtrl13CCamDammyEye15StartEPi
    WHAT IT DOES: Starts the camera: clears the view's lens setting and marks it, clears the
    previous camera's view's setting, and sets the view's last two flags to 0 and 1. */
-void CCamDammyEye1::f_07f5e0(int *arg)
+void CCamDammyEye1::Start(int *arg)
 {
     DView *o = (DView *)param.v[1];
     DView *v = (DView *)param.v[0];
@@ -244,7 +244,7 @@ void CCamDammyEye1::f_07f5e0(int *arg)
     v->m664 = 1;
 }
 
-/* @draft 0x0f3634 us _ZN7CamCtrl13CCamDammyEye18f_07f5e8Ev
+/* @draft 0x0f3634 us _ZN7CamCtrl13CCamDammyEye111ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view: the eye is a point 0.9 of the car's height up
    and 100 back (turned with the car's orientation) and the look angles come from the car's
    orientation turned a fixed angle about one axis; a 55 degree lens halved and its scale,
@@ -258,8 +258,8 @@ void CCamDammyEye1::f_07f5e0(int *arg)
    the lens loads), plus the car setting's load scheduled after the previous view's load
    (retail loads the setting first; the store into the view is an int store, so the
    previous view must be read before it in the source, which sched1 then issues first).
-   2026-11-16: residues as recorded for CCamDammyEye3::f_07f5e8 below; no new lever. */
-void CCamDammyEye1::f_07f5e8()
+   2026-11-16: residues as recorded for CCamDammyEye3::ApplyToView below; no new lever. */
+void CCamDammyEye1::ApplyToView()
 {
     Vec4 eye;
     Vec4 ofs(0.0f, Car()->m7680->m448 * 0.9f, -100.0f, 1.0f);
@@ -352,10 +352,10 @@ void CCamDammyEye1::f_07f5e8()
     }
 }
 
-/* @implements 0x0f3b88 us _ZN7CamCtrl13CCamDammyEye38f_07f5e0EPi
+/* @implements 0x0f3b88 us _ZN7CamCtrl13CCamDammyEye35StartEPi
    WHAT IT DOES: Starts the camera: puts lens setting 1 on the view, sets its flags and
    marks the previous camera's view. */
-void CCamDammyEye3::f_07f5e0(int *arg)
+void CCamDammyEye3::Start(int *arg)
 {
     DView *o = (DView *)param.v[1];
     DView *v = (DView *)param.v[0];
@@ -366,7 +366,7 @@ void CCamDammyEye3::f_07f5e0(int *arg)
     v->m668 = 1;
 }
 
-/* @draft 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye38f_07f5e8Ev
+/* @draft 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye311ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view: the eye is a point 800 above and 5000 along
    the car (turned with the car's orientation) and the look angles come from the car's
    orientation turned a fixed angle about one axis; a 55 degree lens halved and its scale,
@@ -380,7 +380,7 @@ void CCamDammyEye3::f_07f5e0(int *arg)
    goes last into the jal slot, so it is not plain luid order. For (2) retail's rot.z reload
    precedes the rot.w zero store (load-delay fill); here the zero store issues first.
    No source lever named for either; no change made. */
-void CCamDammyEye3::f_07f5e8()
+void CCamDammyEye3::ApplyToView()
 {
     Vec4 eye;
     Vec4 ofs(0.0f, Car()->m7680->m448 + 800.0f, 5000.0f, 1.0f);
