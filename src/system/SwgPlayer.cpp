@@ -10511,69 +10511,81 @@ char *f_05f0b8(char *self, unsigned *key) {
     return (char *)pos.p + 20;
 }
 
-/* @draft 0x05f238 us f_05f238
+struct KLessFn5f { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
+struct It4w { int p; int pad[3]; It4w() {} };
+/* @implements 0x05f238 us f_05f238
    WHAT IT DOES: red-black tree unique insert with a position hint. At the leftmost position it inserts there when the tree is non-empty and the key is smaller; at the end position it inserts after the rightmost when that key is smaller; otherwise it steps the hint back one (f_064c6c) and inserts between neighbours when the key fits, choosing the left or right slot by the predecessor's right child. In every other case it falls back to the plain unique insert (f_0617f4). Result is written through the first argument.
-   Remaining difference: not compared. */
+   HOW: the libstdc++ shape: key compares through an inline bool functor (the andi), the hint re-read through pos each time (not cached across the call), two 16-byte iterator slots declared at function scope (r first, then before), and the end case written with an explicit else.
+   WAITS: no
+   entry: a0 = result, a1 = tree owner, a2 = hint iterator, a3 = key; exit: v0 = a0 */
 It4 *f_05f238(It4 *out, char *self, It4 *pos, unsigned *v) {
+    It4w r;
+    It4w before;
     char *hdr = *(char **)(self + 4);
-    char *p = (char *)pos->p;
-    if (p == *(char **)(hdr + 8)) {
-        if (*(int *)(self + 8) != 0 && *v < *(unsigned *)(p + 16)) {
-            f_065348(out, self, p, p, v);
+    if ((char *)pos->p == *(char **)(hdr + 8)) {
+        if (*(int *)(self + 8) != 0 && KLessFn5f()(*v, *(unsigned *)((char *)pos->p + 16))) {
+            f_065348(out, self, (char *)pos->p, (char *)pos->p, v);
             return out;
         }
-    } else if (p == hdr) {
-        char *rm = *(char **)(p + 12);
-        if (*(unsigned *)(rm + 16) < *v) {
+    } else if ((char *)pos->p == hdr) {
+        char *rm = *(char **)((char *)pos->p + 12);
+        if (KLessFn5f()(*(unsigned *)(rm + 16), *v)) {
             f_065348(out, self, 0, rm, v);
+            return out;
+        } else {
+            f_0617f4(&r, self, v);
+            out->p = r.p;
             return out;
         }
     } else {
-        It4 before;
-        before.p = (int)p;
-        f_064c6c(&before);
+        before.p = pos->p;
+        f_064c6c((void *)&before);
         char *b = (char *)before.p;
-        if (*(unsigned *)(b + 16) < *v && *v < *(unsigned *)(p + 16)) {
+        if (KLessFn5f()(*(unsigned *)(b + 16), *v) && KLessFn5f()(*v, *(unsigned *)((char *)pos->p + 16))) {
             if (*(int *)(b + 12) == 0) f_065348(out, self, 0, b, v);
-            else f_065348(out, self, p, p, v);
+            else f_065348(out, self, (char *)pos->p, (char *)pos->p, v);
             return out;
         }
     }
-    It4 r;
     f_0617f4(&r, self, v);
     out->p = r.p;
     return out;
 }
 
-/* @draft 0x05f998 us f_05f998
-   WHAT IT DOES: red-black tree unique insert with a position hint. At the leftmost position it inserts there when the tree is non-empty and the key is smaller; at the end position it inserts after the rightmost when that key is smaller; otherwise it steps the hint back one (f_064c6c) and inserts between neighbours when the key fits, choosing the left or right slot by the predecessor's right child. In every other case it falls back to the plain unique insert (f_061910). Result is written through the first argument.
-   Remaining difference: not compared. */
+/* @implements 0x05f998 us f_05f998
+   WHAT IT DOES: red-black tree unique insert with a position hint (twin of f_05f238 over f_0654a0 and f_061910). At the leftmost position it inserts there when the tree is non-empty and the key is smaller; at the end position it inserts after the rightmost when that key is smaller; otherwise it steps the hint back one (f_064c6c) and inserts between neighbours when the key fits. In every other case it falls back to the plain unique insert. Result is written through the first argument.
+   HOW: the libstdc++ shape: key compares through an inline bool functor (the andi), the hint re-read through pos each time (not cached across the call), two 16-byte iterator slots declared at function scope (r first, then before), and the end case written with an explicit else.
+   WAITS: no
+   entry: a0 = result, a1 = tree owner, a2 = hint iterator, a3 = key; exit: v0 = a0 */
 It4 *f_05f998(It4 *out, char *self, It4 *pos, unsigned *v) {
+    It4w r;
+    It4w before;
     char *hdr = *(char **)(self + 4);
-    char *p = (char *)pos->p;
-    if (p == *(char **)(hdr + 8)) {
-        if (*(int *)(self + 8) != 0 && *v < *(unsigned *)(p + 16)) {
-            f_0654a0(out, self, p, p, v);
+    if ((char *)pos->p == *(char **)(hdr + 8)) {
+        if (*(int *)(self + 8) != 0 && KLessFn5f()(*v, *(unsigned *)((char *)pos->p + 16))) {
+            f_0654a0(out, self, (char *)pos->p, (char *)pos->p, v);
             return out;
         }
-    } else if (p == hdr) {
-        char *rm = *(char **)(p + 12);
-        if (*(unsigned *)(rm + 16) < *v) {
+    } else if ((char *)pos->p == hdr) {
+        char *rm = *(char **)((char *)pos->p + 12);
+        if (KLessFn5f()(*(unsigned *)(rm + 16), *v)) {
             f_0654a0(out, self, 0, rm, v);
+            return out;
+        } else {
+            f_061910(&r, self, v);
+            out->p = r.p;
             return out;
         }
     } else {
-        It4 before;
-        before.p = (int)p;
-        f_064c6c(&before);
+        before.p = pos->p;
+        f_064c6c((void *)&before);
         char *b = (char *)before.p;
-        if (*(unsigned *)(b + 16) < *v && *v < *(unsigned *)(p + 16)) {
+        if (KLessFn5f()(*(unsigned *)(b + 16), *v) && KLessFn5f()(*v, *(unsigned *)((char *)pos->p + 16))) {
             if (*(int *)(b + 12) == 0) f_0654a0(out, self, 0, b, v);
-            else f_0654a0(out, self, p, p, v);
+            else f_0654a0(out, self, (char *)pos->p, (char *)pos->p, v);
             return out;
         }
     }
-    It4 r;
     f_061910(&r, self, v);
     out->p = r.p;
     return out;
