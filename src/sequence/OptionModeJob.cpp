@@ -117,7 +117,7 @@ public:
     int m440;
     int m444;
     int m448;
-    int m452;
+    int autoSave;
     int m456;
     bool m460;
     int m464;
@@ -126,8 +126,8 @@ public:
     int m476;
     unsigned char m480[8];
     int m488;
-    int m492;
-    int m496;
+    int disc;
+    int demo;
     bool m500;
     int m504;
     int m508;
@@ -272,7 +272,7 @@ void StartSequence(CSequence *, int);
 int IsSequenceBusy(CSequence *);
 void RunSequenceUntilIdle(CSequence *);
 void ResetSequence(CSequence *);
-int f_005c34(CSequence *, const char *);
+int SendNamedEvent(CSequence *, const char *);
 
 /* The replay being shown, built by the replay code. Its constructor (0x041aa4) belongs to
    that code, so the object is created through a plain block of its size that runs it. */
@@ -287,23 +287,23 @@ public:
     virtual void v2();
     virtual int v3();
     virtual void v4();
-    void f_041b5c();
+    void StartMovie();
     char p4[24 - 4];
     int m24;
     char p28[84 - 28];
 };
-extern CReplay *D_1ee18c;
-extern bool D_1ee190;
+extern CReplay *g_movieSequence;
+extern bool g_movieSkipped;
 extern char *g_replayBuffer;
 
 /* The race camera and the sound effects. */
-extern char D_245074[];
-void f_0981fc(void *, int);
-void f_0982c4(void *);
-void f_098290(void *);
-void f_0983bc(void *);
-extern char D_242e14[];
-void f_097680(void *, int, int);
+extern char g_avPlayer[];
+void StartAvDisc(void *, int);
+void StepAvPlayer(void *);
+void StopAvPlayer(void *);
+void RequestAvStart(void *);
+extern char g_menuBgm[];
+void StartMenuMusic(void *, int, int);
 
 /* The pad. */
 namespace Controller {
@@ -319,24 +319,24 @@ extern char g_logBuffer[];
 
 extern "C" {
 void Printf(void *log, int level, const char *fmt, ...);
-int f_006018(void);
-void f_0160bc(void);
-int f_0160fc(void);
-void f_016138(void);
-void f_0161b8(void);
-void f_016220(void);
-void f_015ed8(void);
-int f_016b28(void *, int);
-void f_016fd4(void);
-void f_0170a8(void);
-void f_017788(int);
+int WasStickInserted(void);
+void HandSetupToRules(void);
+int GetRulesResult(void);
+void AbandonRace(void);
+void EndRaceKeepResults(void);
+void EndRace(void);
+void StartRaceRules(void);
+int LoadSetup(void *, int);
+void PrepareReplay(void);
+void BuildWirelessSequenceView(void);
+void SetRivalRecord(int);
 void _ZdaPv(void *);
 }
-int f_00222c(const char *name, const char *package);
-int f_0022e4(int i);
+int FindFileIndex(const char *name, const char *package);
+int GetFileSize(int i);
 
 extern int D_1d1108;
-extern int D_237cc8;
+extern int g_autoSave;
 
 void f_07a558(void *);
 void f_07a5d4(void *);
@@ -356,7 +356,7 @@ struct Options {
     int m16;
     int m20;
     int m24;
-    bool m28;
+    bool autoSave;
     bool m29;
     bool m30;
     unsigned char m31[8];
@@ -460,7 +460,7 @@ void Sequence::COptionModeJob::Begin()
     m444 = g_gameSaveData.m15692;
     m448 = g_gameSaveData.m15696;
     m476 = g_gameSaveData.m15700;
-    m452 = g_gameSaveData.m15704;
+    autoSave = g_gameSaveData.m15704;
     m456 = g_gameSaveData.m15708;
     m460 = g_gameSaveData.m15712 != 0;
     for (int i = 0; i < 8; i++)
@@ -468,8 +468,8 @@ void Sequence::COptionModeJob::Begin()
     m464 = g_gameSaveData.m15728;
     m468 = g_gameSaveData.m15724;
     m488 = g_gameSaveData.m15732;
-    m492 = g_gameSaveData.m15736;
-    m496 = g_gameSaveData.m15740;
+    disc = g_gameSaveData.m15736;
+    demo = g_gameSaveData.m15740;
     m504 = g_gameSaveData.m12;
     m508 = g_gameSaveData.m16;
     m512 = g_gameSaveData.m20 != 0;
@@ -537,7 +537,7 @@ void Sequence::COptionModeJob::StoreSettings()
     g_gameSaveData.m15692 = m444;
     g_gameSaveData.m15696 = m448;
     g_gameSaveData.m15700 = m476;
-    g_gameSaveData.m15704 = m452;
+    g_gameSaveData.m15704 = autoSave;
     g_gameSaveData.m15708 = m456;
     g_gameSaveData.m15712 = m460;
     for (int i = 0; i < 8; i++)
@@ -545,8 +545,8 @@ void Sequence::COptionModeJob::StoreSettings()
     g_gameSaveData.m15728 = m464;
     g_gameSaveData.m15724 = m468;
     g_gameSaveData.m15732 = m488;
-    g_gameSaveData.m15736 = m492;
-    g_gameSaveData.m15740 = m496;
+    g_gameSaveData.m15736 = disc;
+    g_gameSaveData.m15740 = demo;
     g_gameSaveData.m12 = m504;
     g_gameSaveData.m16 = m508;
     g_gameSaveData.m20 = m512;
@@ -597,17 +597,17 @@ void Sequence::COptionModeJob::StateMenu()
     case 9: {
         PairMsg p;
         g_screenManager.layer->v3(&p, 0);
-        m492 = p.m8;
-        m496 = p.m12;
+        disc = p.m8;
+        demo = p.m12;
         f_0030f4(&g_sequence);
-        if (m496 >= 1 && m496 <= 6) {
-            g_sequence.m284 = m496;
+        if (demo >= 1 && demo <= 6) {
+            g_sequence.m284 = demo;
             SetReopen(&g_screenManager);
             FinishMenu(&g_screenManager);
             queue.Push(7);
-        } else if (m496 == 7) {
+        } else if (demo == 7) {
             queue.Push(6);
-        } else if (m496 == 8) {
+        } else if (demo == 8) {
             queue.Push(8);
         }
         break;
@@ -621,7 +621,7 @@ void Sequence::COptionModeJob::StateMenu()
     m444 = o.m12;
     m448 = o.m16;
     m476 = o.m24;
-    m452 = o.m28;
+    autoSave = o.autoSave;
     m456 = o.m29;
     m460 = o.m30;
     for (int i = 0; i < 8; i++)
@@ -631,8 +631,8 @@ void Sequence::COptionModeJob::StateMenu()
     m488 = o.m80;
     PairMsg p;
     g_screenManager.layer->v3(&p, 0);
-    m492 = p.m8;
-    m496 = p.m12;
+    disc = p.m8;
+    demo = p.m12;
     m504 = g_raceSettingWords.a;
     m508 = g_raceSettingWords.b;
     bool one = 1;
@@ -644,7 +644,7 @@ void Sequence::COptionModeJob::StateMenu()
     f_01959c(&g_gameSaveData);
     if (!save)
         queue.Push(2);
-    else if (f_006018() || !g_gameSaveData.m15756)
+    else if (WasStickInserted() || !g_gameSaveData.m15756)
         queue.Push(5);
     else
         queue.Push(4);
@@ -672,14 +672,17 @@ void Sequence::COptionModeJob::StateWaitScreensIdle()
 
 /* @implements 0x013bac us _ZN8Sequence14COptionModeJob16StateReplayStartEv
    WHAT IT DOES: State 6: creates the replay player for the chosen demo and starts the replay
-   camera and sound for it. */
+   camera and sound for it.
+   HOW: new CSequenceAVPlayer into g_movieSequence, StartMovie, StartAvDisc for the chosen disc, RequestAvStart
+   WAITS: no
+   entry: this, disc; exit: g_movieSequence made, g_movieSkipped = 0 */
 void Sequence::COptionModeJob::StateReplayStart()
 {
-    D_1ee18c = (CReplay *)new CReplayBlock;
-    D_1ee18c->f_041b5c();
-    f_0981fc(D_245074, m492);
-    f_0983bc(D_245074);
-    D_1ee190 = 0;
+    g_movieSequence = (CReplay *)new CReplayBlock;
+    g_movieSequence->StartMovie();
+    StartAvDisc(g_avPlayer, disc);
+    RequestAvStart(g_avPlayer);
+    g_movieSkipped = 0;
 }
 
 /* @implements 0x013c44 us _ZN8Sequence14COptionModeJob14StateReplayRunEv
@@ -689,24 +692,27 @@ void Sequence::COptionModeJob::StateReplayRun()
 {
     g_mainLoopJob->m32 = 0;
     if (g_pad[0].PressedCircleOrCross()) {
-        D_1ee18c->m24 = 1;
-        D_1ee190 = 1;
+        g_movieSequence->m24 = 1;
+        g_movieSkipped = 1;
     }
-    if (!D_1ee190)
-        f_0982c4(D_245074);
-    if (D_1ee18c->v3())
+    if (!g_movieSkipped)
+        StepAvPlayer(g_avPlayer);
+    if (g_movieSequence->v3())
         queue.Push(2);
 }
 
 /* @implements 0x013d0c us _ZN8Sequence14COptionModeJob14StateReplayEndEv
    WHAT IT DOES: State 8: stops the replay camera, ends and frees the replay player and fades
-   the screen back in. */
+   the screen back in.
+   HOW: StopAvPlayer, ends and deletes the movie sequence, StartMenuMusic(g_menuBgm, 8, -1)
+   WAITS: no
+   entry: this; exit: g_movieSequence freed */
 void Sequence::COptionModeJob::StateReplayEnd()
 {
-    f_098290(D_245074);
-    D_1ee18c->v4();
-    delete D_1ee18c;
-    f_097680(D_242e14, 8, -1);
+    StopAvPlayer(g_avPlayer);
+    g_movieSequence->v4();
+    delete g_movieSequence;
+    StartMenuMusic(g_menuBgm, 8, -1);
 }
 
 /* @implements 0x013d84 us _ZN8Sequence14COptionModeJob20StateStickReplayReadEv
@@ -726,19 +732,22 @@ void Sequence::COptionModeJob::StateStickReplayRead()
 /* @implements 0x013dc4 us _ZN8Sequence14COptionModeJob22StateStickReplayLoadedEv
    WHAT IT DOES: State 13: when the replay read is done, unpacks the replay and moves on to
    show it (event 9), or fades back in and reports the failure (event 10). Then it frees the
-   buffer. */
+   buffer.
+   HOW: when StepReplayLoad says closed: on success LoadSetup of g_replayBuffer, Printf the code, queue event 9 and tell the screens; else StartMenuMusic and event 10; then delete[] the buffer
+   WAITS: no
+   entry: this; exit: event 9 or 10 queued, g_replayBuffer freed */
 void Sequence::COptionModeJob::StateStickReplayLoaded()
 {
     if (!StepReplayLoad(&g_memoryStick))
         return;
     if (Succeeded(&g_memoryStick)) {
-        int n = f_016b28(g_replayBuffer, g_memoryStick.loadedSize);
+        int n = LoadSetup(g_replayBuffer, g_memoryStick.loadedSize);
         Printf(g_logBuffer, 4, "ReplayLoad: %d\n", n);
         queue.Push(9);
         SetReopen(&g_screenManager);
         FinishMenu(&g_screenManager);
     } else {
-        f_097680(D_242e14, 8, -1);
+        StartMenuMusic(g_menuBgm, 8, -1);
         queue.Push(10);
     }
     if (g_replayBuffer)
@@ -755,25 +764,31 @@ void Sequence::COptionModeJob::StateIdle14()
 }
 
 /* @implements 0x013ef0 us _ZN8Sequence14COptionModeJob14StateDemoStartEv
-   WHAT IT DOES: State 9: starts the chosen demo sequence. */
+   WHAT IT DOES: State 9: starts the chosen demo sequence.
+   HOW: stores the chosen demo in the sequence manager's settings, sets its second value to 1 and StartSequence
+   WAITS: no
+   entry: this, demo; exit: sequence started */
 void Sequence::COptionModeJob::StateDemoStart()
 {
-    g_sequence.m284 = m496;
+    g_sequence.m284 = demo;
     f_0030c8(&g_sequence, 1);
     StartSequence(&g_sequence, 1);
 }
 
 /* @implements 0x013f34 us _ZN8Sequence14COptionModeJob13StateDemoLoadEv
    WHAT IT DOES: State 10: keeps the menu screens going while the demo sequence loads; when it
-   is ready it unpacks the chosen demo's data, starts it and sends event 2. */
+   is ready it unpacks the chosen demo's data, starts it and sends event 2.
+   HOW: while the sequence is idle: SendNamedEvent("Data"), build "Demo<n>", LoadSetup the file's data, SetRivalRecord, queue event 2; every frame ShowLoadingScreen
+   WAITS: no
+   entry: this, demo; exit: event 2 queued when ready */
 void Sequence::COptionModeJob::StateDemoLoad()
 {
     if (!IsSequenceBusy(&g_sequence)) {
-        int data = f_005c34(&g_sequence, "Data");
+        int data = SendNamedEvent(&g_sequence, "Data");
         char name[256];
-        sprintf(name, "Demo%d", m496);
-        f_016b28((void *)data, f_0022e4(f_00222c("Data", name)));
-        f_017788(m496);
+        sprintf(name, "Demo%d", demo);
+        LoadSetup((void *)data, GetFileSize(FindFileIndex("Data", name)));
+        SetRivalRecord(demo);
         queue.Push(2);
     }
     ShowLoadingScreen(&g_screenManager);
@@ -796,7 +811,7 @@ void Sequence::COptionModeJob::StateSoundTestStart()
     if (frames == 1) {
         D_1d1108 = 7;
         RunSequenceUntilIdle(&g_sequence);
-        f_016fd4();
+        PrepareReplay();
         StartSequence(&g_sequence, 1);
     } else if (!IsSequenceBusy(&g_sequence)) {
         queue.Push(2);
@@ -806,17 +821,20 @@ void Sequence::COptionModeJob::StateSoundTestStart()
 
 /* @implements 0x0140c8 us _ZN8Sequence14COptionModeJob23StateBackToMenuSequenceEv
    WHAT IT DOES: State 16: on its first frame starts the sequence back to the menu; once it is
-   ready it reopens the menu screens, restarts the race camera and sends event 2. */
+   ready it reopens the menu screens, restarts the race camera and sends event 2.
+   HOW: first frame: BuildWirelessSequenceView and StartSequence; when idle again: RestartLoadingScreen, StartRaceRules, StartAvDisc, RequestAvStart, event 2; otherwise ShowLoadingScreen
+   WAITS: no
+   entry: this, frames, disc; exit: event 2 queued when ready */
 void Sequence::COptionModeJob::StateBackToMenuSequence()
 {
     if (frames == 1) {
-        f_0170a8();
+        BuildWirelessSequenceView();
         StartSequence(&g_sequence, 1);
     } else if (!IsSequenceBusy(&g_sequence)) {
         RestartLoadingScreen(&g_screenManager);
-        f_015ed8();
-        f_0981fc(D_245074, m492);
-        f_0983bc(D_245074);
+        StartRaceRules();
+        StartAvDisc(g_avPlayer, disc);
+        RequestAvStart(g_avPlayer);
         queue.Push(2);
         return;
     } else {
@@ -827,10 +845,13 @@ void Sequence::COptionModeJob::StateBackToMenuSequence()
 }
 
 /* @implements 0x01419c us _ZN8Sequence14COptionModeJob21StateStickReplayBeginEv
-   WHAT IT DOES: State 17: starts the replay shown from the memory stick and sends event 2. */
+   WHAT IT DOES: State 17: starts the replay shown from the memory stick and sends event 2.
+   HOW: HandSetupToRules, clears skipped, queues event 2
+   WAITS: no
+   entry: this; exit: skipped = 0, event 2 queued */
 void Sequence::COptionModeJob::StateStickReplayBegin()
 {
-    f_0160bc();
+    HandSetupToRules();
     skipped = 0;
     queue.Push(2);
 }
@@ -838,16 +859,19 @@ void Sequence::COptionModeJob::StateStickReplayBegin()
 /* @implements 0x0141f0 us _ZN8Sequence14COptionModeJob19StateStickReplayRunEv
    WHAT IT DOES: State 18: runs the replay from the memory stick. A press of the skip button
    stops the camera and the replay; when the replay has finished it sends event 9 if it was
-   skipped and event 2 otherwise. */
+   skipped and event 2 otherwise.
+   HOW: StepAvPlayer; on a circle or cross press marks skipped, AbandonRace, StopAvPlayer; when GetRulesResult is set queues 9 if skipped else 2
+   WAITS: no
+   entry: this; exit: event 9 or 2 queued when the rules are done */
 void Sequence::COptionModeJob::StateStickReplayRun()
 {
-    f_0982c4(D_245074);
+    StepAvPlayer(g_avPlayer);
     if (g_pad[0].PressedCircleOrCross()) {
         skipped = 1;
-        f_016138();
-        f_098290(D_245074);
+        AbandonRace();
+        StopAvPlayer(g_avPlayer);
     }
-    if (f_0160fc()) {
+    if (GetRulesResult()) {
         if (skipped == 1)
             queue.Push(9);
         else
@@ -856,20 +880,26 @@ void Sequence::COptionModeJob::StateStickReplayRun()
 }
 
 /* @implements 0x0142b8 us _ZN8Sequence14COptionModeJob19StateStickReplayEndEv
-   WHAT IT DOES: State 19: ends the replay and sends event 2. */
+   WHAT IT DOES: State 19: ends the replay and sends event 2.
+   HOW: EndRaceKeepResults, queues event 2
+   WAITS: no
+   entry: this; exit: event 2 queued */
 void Sequence::COptionModeJob::StateStickReplayEnd()
 {
-    f_0161b8();
+    EndRaceKeepResults();
     queue.Push(2);
 }
 
 /* @implements 0x014308 us _ZN8Sequence14COptionModeJob20StateStickReplayFreeEv
    WHAT IT DOES: State 20: ends the replay, frees its data, starts the sequence back to the
-   menu and sends event 2. */
+   menu and sends event 2.
+   HOW: EndRaceKeepResults, EndRace, ResetSequence, queues event 2
+   WAITS: no
+   entry: this; exit: event 2 queued */
 void Sequence::COptionModeJob::StateStickReplayFree()
 {
-    f_0161b8();
-    f_016220();
+    EndRaceKeepResults();
+    EndRace();
     ResetSequence(&g_sequence);
     queue.Push(2);
 }
@@ -887,7 +917,10 @@ void Sequence::COptionModeJob::StateStickCheckStart()
 /* @implements 0x01438c us _ZN8Sequence14COptionModeJob19StateStickCheckDoneEv
    WHAT IT DOES: State 22: when the memory stick check is done, sends event 9 if the stick can
    be written; otherwise it tells the screen about the problem, restarts the screen layer and
-   sends event 10. */
+   sends event 10.
+   HOW: when StepVerify says finished: event 9 if the stick is not broken and Succeeded, else tells the screen (noStick) and restarts the screen layer, event 10
+   WAITS: no
+   entry: this; exit: event 9 or 10 queued */
 void Sequence::COptionModeJob::StateStickCheckDone()
 {
     if (!StepVerify(&g_memoryStick))
@@ -1023,10 +1056,10 @@ void Sequence::COptionModeJob::StateNoticeDialogOpen()
     Options o;
     g_screenManager.layer->v3(&o, 0);
     CLayer *l = g_screenManager.layer;
-    o.m28 = 0;
+    o.autoSave = 0;
     l->v2(&o, 0);
-    m452 = 0;
-    D_237cc8 = 0;
+    autoSave = 0;
+    g_autoSave = 0;
     OpenMessageDialog(g_msgDialog, 1);
 }
 

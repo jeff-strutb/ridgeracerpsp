@@ -74,3 +74,26 @@ addr,name,evidence
 0x006018,WasStickInserted,returns whether a memory stick has been inserted since the flag was last cleared (src/system/MemoryStickEvent.c f_006018); the save mode jobs treat true as a stick needing attention
 0x237cc8,g_autoSave,address of m15704 of the saved game (0x233f70 + 15704): the options screen's boolean (Options +28) that the options and save and load mode jobs copy to and from the screen, clear after a message dialog and test before auto saving (GameSaveData f_0194c4 only compares the save when it is set)
 0x237cfc,g_gameSaved,address of m15756 of the saved game (0x233f70 + 15756): set to 1 by the memory stick save step (0x01abf4) when a save succeeded; the mode jobs test it before asking for a delete confirmation
+0x0160bc,HandSetupToRules,copies the chosen option into the race setup and hands the setup to the rules object (src/sequence/RaceSetup.cpp f_0160bc)
+0x0160fc,GetRulesResult,asks the rules object for its result, 0 when it has none (src/sequence/RaceSetup.cpp f_0160fc)
+0x016138,AbandonRace,tells the rules object the race has been abandoned (src/sequence/RaceSetup.cpp f_016138)
+0x0161b8,EndRaceKeepResults,ends the race in the rules object and keeps its results in the setup (src/sequence/RaceSetup.cpp f_0161b8)
+0x016220,EndRace,ends the race: stops the effects, deletes the rules object and frees the race resources (src/sequence/RaceSetup.cpp f_016220)
+0x0981fc,_Z11StartAvDiscPvi,AV player manager: starts the player on a disc 1 to 6 (src/sound/AvPlayerManager.cpp f_0981fc)
+0x0982c4,_Z12StepAvPlayerPv,AV player manager frame step: handles the pad then runs the current state (src/sound/AvPlayerManager.cpp f_0982c4)
+0x098290,_Z12StopAvPlayerPv,AV player manager: stops the music and both voices and initialises the player (src/sound/AvPlayerManager.cpp f_098290)
+0x0983bc,_Z14RequestAvStartPv,AV player manager: requests the start and looks up the current track (src/sound/AvPlayerManager.cpp f_0983bc)
+0x245074,g_avPlayer,the AV player manager object passed first to 0x0981fc, 0x0982c4, 0x098290 and 0x0983bc
+0x0022e4,_Z11GetFileSizei,returns the size of a file by its index (src/system/LoadJob.cpp f_0022e4)
+0x016b28,LoadSetup,loads what the setup save wrote: unpacks the setup record and ghost records, returns 0 or a negative code (src/sequence/RaceSetup.cpp f_016b28); the options job feeds it a replay buffer and a demo's data
+0x017788,SetRivalRecord,sets the rival record of the race setup from the table of records for the given course, 1 based (src/sequence/RaceSetup.cpp f_017788)
+0x097680,_Z14StartMenuMusicPvii,starts the music of a menu mode and part, -1 for invalid (src/sound/MenuBgm.cpp f_097680)
+0x242e14,g_menuBgm,the static CMenuBgm object of src/sound/MenuBgm.cpp (D_242e14), passed first to 0x097680
+0x041b5c,_ZN7CReplay10StartMovieEv,CSequenceAVPlayer method that starts the movie: fade counter, play state, stops the music and fades the sound (src/sequence/SequenceAVPlayer.cpp f_041b5c); called by the options job on the object it just created
+0x1ee18c,g_movieSequence,pointer to the CSequenceAVPlayer the option mode job creates (constructor 0x041aa4), starts with StartMovie and deletes when the movie ends
+0x1ee190,g_movieSkipped,byte the option mode job sets when the player presses circle or cross during the movie; while clear it steps the AV player each frame
+0x00222c,_Z13FindFileIndexPKcS0_,finds a file by name and package name (src/system/LoadJob.cpp f_00222c); same address as the plain FindFileIndex row used by CourseData
+0x005c34,_Z14SendNamedEventP9CSequencePKc,sends a named event to the scene player or sub-player that knows it and returns its answer (src/sequence/SequenceManager.cpp f_005c34); the options job asks for the "Data" file
+0x015ed8,StartRaceRules,starts the rules of the race about to be run: looks up the course, starts effects and music, makes the rules object (src/sequence/RaceSetup.cpp f_015ed8)
+0x0170a8,BuildWirelessSequenceView,builds the sequence manager's view of a wireless race from the setup (src/sequence/RaceSetup.cpp f_0170a8)
+0x016fd4,PrepareReplay,prepares a replay of the race just run: hands the race sequence back to the manager, marks the setup as a replay, resets the manager (src/sequence/RaceSetup.cpp f_016fd4)
