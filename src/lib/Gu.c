@@ -105,6 +105,8 @@ extern int D_2828c0[];
 extern int D_282890;
 extern int D_282720;
 
+void f_11610c(int *m);
+
 /* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
    HOW: stores the 16 bit id in the 16 entry history ring (signed modulo, as written), calls the
@@ -336,6 +338,44 @@ void GuTerm(void)
 {
     sceKernelDeleteEventFlag(D_282870);
     sceGeUnsetCallback(D_282874);
+}
+
+/* @draft 0x115f8c us f_115f8c
+   NOTE: 376 against 384 bytes: structure and constants match (dither table, GE queue call, address commands); the first block is scheduled
+   differently (retail stores the type into D_28288c in the delay slot of the type == 0 branch and keeps s1/s2 for the settings and state flag). Cause not named.
+   WHAT IT DOES: Starts building a display list (sceGuStart): makes context `type` the current one, points its start and write pointer at the list (uncached), remembers the enclosing context, and for the first context queues the list on the GE; the first time ever it also loads the default dither matrix and states; then sets the draw buffer address commands.
+   HOW: list | 0x40000000; context chain through the +8 field.
+   WAITS: no
+   entry: type, list; exit: none */
+void f_115f8c(int type, unsigned int list)
+{
+    struct GuContext *c = &D_282724[type];
+    list |= 0x40000000;
+    D_282888 = (struct GuList *)c;
+    c->m0[2] = D_28288c;
+    c->m0[0] = list;
+    c->m0[1] = list;
+    D_28288c = type;
+    if (type == 0) {
+        D_28286c = 0;
+        D_282838[0] = sceGeListEnQueue((void *)list, (void *)list, D_282874, 0);
+    }
+    if (!D_282890) {
+        int dither[16] = {-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2};
+        f_11610c(dither);
+        f_118104(16, 16);
+        f_1181e0(7);
+        f_118380(1.0f);
+        f_118a20(1.0f, 1.0f);
+        D_282890 = 1;
+    }
+    if (D_28288c == 0) {
+        int w = D_2828a0[1];
+        if (w) {
+            GuPutCommand(156, D_2828a0[2] & 0xffffff);
+            GuPutCommand(157, ((D_2828a0[2] & 0xff000000) >> 8) | w);
+        }
+    }
 }
 
 /* @implements 0x11610c us f_11610c
