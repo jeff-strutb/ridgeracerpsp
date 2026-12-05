@@ -15,11 +15,8 @@ struct Stage {
 
 /* A maze: its header, then the cell kinds from offset 88 on (32 cells per row, 56 rows). */
 struct Map {
-    short m0[2];
-    short startX, startY;
-    short m8[28];
-    short enemyStart[8];
-    short m80[4];
+    short m0[4];
+    short m8[40];
     unsigned char cell[1792];
 };
 
@@ -160,62 +157,74 @@ void f_0e84b0(void)
     }
 }
 
+static inline unsigned UMod(unsigned x, unsigned n) { return x % n; }
+static inline int Col(int c, int w) { return c % w; }
+static inline int Row(int c, int w) { return c / w; }
+
 /* @draft 0x0e84fc us f_0e84fc
    WHAT IT DOES: Builds a new maze's cell marks: clears the bit 7 mark of the sixteen start
    cells, then places the round's flags on random free start cells (each flag's cell, column
    and row; the first two get states 2 and 3, the rest 1) and marks their cells, then places
    the enemy crash marks from the twelve enemy start cells of the stage.
-   Diagnosis (2026-11-16, first look): 209/209 words, 744 vs 836 bytes. Retail has an 80-byte
-   frame saving s0-s2 (here 64, none), so its loops keep more values live; in the first loop
-   retail addresses the cell as lbu/sb 88(map + c) while here it is 'addiu 80' then 8(...).
-   Not yet traced to a pass; no change. */
+   Now 832 against 836 bytes with retail's shape (w27, 2026-12-04): the divisor 32 is a pseudo at
+   expansion time (Col/Row inline helpers taking the width, which gives `div` with a zero check
+   and (cy * 32 + cx) for the cell, as retail), cells are addressed through `cell + c` pointers
+   (the `cell[c] &= x` form splits 88 into 80 + 8), the flag states are D_27ebf4[0], [1], [k]
+   (so the offset k * 8 is computed per branch), the loop bounds re-read D_1d5584, and `% 16`
+   and `% 12` are signed on (int)(s >> 1) (known non-negative, giving retail's srl/sll/subu).
+   Remaining: register numbering (k in t0, offset t2, divisor t1 in retail) and the seed store,
+   which retail schedules before the used[r] load (so the base reload fills the delay slot);
+   cause not named.
+*/
 void f_0e84fc(void *map)
 {
     int used[16];
     for (int i = 0; i < 16; i++) {
         short c = D_27ebf0->m8[i];
-        D_27ebf0->cell[c] &= 0x80;
+        { unsigned char *q = D_27ebf0->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
-    int count = D_1d5584;
-    if (count > 0) {
-        for (int k = 0; k < count; k++) {
-            Flag *f = &D_27ebf4[k];
+    if (D_1d5584 > 0) {
+        for (int k = 0; k < D_1d5584; k++) {
             if (k == 0) {
-                f->state = 2;
+                D_27ebf4[0].state = 2;
             } else if (k == 1) {
-                f->state = 3;
+                D_27ebf4[1].state = 3;
             } else {
-                f->state = 1;
+                D_27ebf4[k].state = 1;
             }
             unsigned int s = (unsigned int)D_27ebd4 * 0x19660d + 0x3c6ef35f;
+            int r = (int)(s >> 1) % 16;
             D_27ebd4 = (int)s;
-            int r = (s >> 1) % 16;
             while (used[r] == 0) {
                 r = (r + 1) % 16;
             }
             short c = D_27ebf0->m8[r];
-            f->cell = c;
-            f->cx = c % 32;
-            f->cy = c / 32;
-            D_27ebf0->cell[c] = (D_27ebf0->cell[c] & 0x80) | 0x14;
+            D_27ebf4[k].cell = c;
+            int cy = Row(c, 32);
+            int cx = Col(c, 32);
+            D_27ebf4[k].cx = cx;
+            D_27ebf4[k].cy = cy;
+            { unsigned char *q = D_27ebf0->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x14; }
             used[r] = 0;
         }
     }
     for (int i = 0; i < 12; i++) {
         short c = D_27ebf0->m8[16 + i];
-        D_27ebf0->cell[c] &= 0x80;
+        { unsigned char *q = D_27ebf0->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
     for (int k = 0; k < D_1d5a7c[D_27ec74].m10; k++) {
         unsigned int s = (unsigned int)D_27ebd4 * 0x19660d + 0x3c6ef35f;
+        int r = (int)(s >> 1) % 12;
         D_27ebd4 = (int)s;
-        int r = (s >> 1) % 12;
         while (used[r] == 0) {
             r = (r + 1) % 12;
         }
         short c = D_27ebf0->m8[16 + r];
-        D_27ebf0->cell[c] = (D_27ebf0->cell[c] & 0x80) | 0x11;
+        int cy = Row(c, 32);
+        int cx = Col(c, 32);
+        { unsigned char *q = D_27ebf0->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x11; }
         used[r] = 0;
     }
 }
