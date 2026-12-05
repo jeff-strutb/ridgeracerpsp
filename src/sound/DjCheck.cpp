@@ -1,21 +1,20 @@
 /* The race sound checks object file (retail 0x08e06c to 0x08f608). Each frame the checks
    look at the player's car and the other cars and start one-shot sounds: wall and car hits
-   (louder the harder the hit, panned by the angle), cars passing with their horn or siren
-   state, the drift squeal, the course's ambient sounds (helicopter, jet, fireworks, plane)
-   and the final lap. Sounds play in 3D when the race mode asks for it. Debug lines show the
+   (louder the harder the hit, panned by the angle), the cars' sound 3 and sound 4 states, the
+   boost start and full boost gauges, the course's ambient sounds (helicopter, jet, fireworks, plane)
+   and the final lap. Sounds play in 3D during a replay. Debug lines show the
    hit damage and the ambient sound states. */
 
 extern "C" {
 float sqrtf(float);
+void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
+int FindLiveEmitter(void *list, int i);
+void nuSoundKeySetOnID(int bank, int snd, short pan, int a, float vol, void *h);
+int SoundHasEnded(void *h);
+int Sound3DKeyOn(int bank, int snd, int a, int b, float vol, void *pos, void *vel, void *dir, void *h);
+int Sound3DMove(void *pos, void *vel, void *dir, void *h);
+void Sound3DKeyOff(void *h);
 }
-
-void f_02db68(void *buf, int size, int x, int y, int color, const char *fmt, ...);
-int f_0e7718(void *list, int i);
-void f_10c09c(int bank, int snd, short pan, int a, float vol, void *h);
-int f_10c86c(void *h);
-int f_1137cc(int bank, int snd, int a, int b, float vol, void *pos, void *vel, void *dir, void *h);
-int f_113ff8(void *pos, void *vel, void *dir, void *h);
-void f_1140f4(void *h);
 
 struct Vec3 {
     float x, y, z;
@@ -27,77 +26,77 @@ struct Vec4 {
 
 /* A sound voice handle. */
 struct CSndHandle {
-    int m0[9];
+    int data[9];
 };
 
 struct CCar {
     char pad0[76];
-    int m76;
+    int active;
     char pad80[48];
-    int m128;
+    int hidden;
     char pad132[12];
     Vec4 pos;
     char pad160[1636];
     int m1796;
     char pad1800[36];
-    float m1836[3];
+    float boostGauge[3];
     char pad1848[40];
-    int m1888;
+    int wallHit;
     char pad1892[4];
-    float m1896;
-    float m1900;
+    float wallHitAngle;
+    float wallHitDamage;
     char pad1904[48];
-    int m1952;
+    int carHit;
     char pad1956[4];
-    float m1960;
-    float m1964;
+    float carHitAngle;
+    float carHitDamage;
     char pad1968[140];
-    int m2108;
+    int boostState;
     char pad2112[8];
     int m2120;
 };
 
 struct CRaceInfo {
-    int m0[4];
-    int m16;
-    int m20;
-    int m24[8];
-    int m56;
+    int pad0[4];
+    int mode;
+    int replay;
+    int pad24[8];
+    int phase;
     char pad60[136];
     CCar *player;
-    int m200;
+    int pad200;
     CCar **cars;
-    int m208[2];
+    int pad208[2];
     int count;
 };
-extern CRaceInfo *D_2407fc;
+extern CRaceInfo *g_raceInfo;
 
 struct CSystemFlags {
-    int m0;
+    int pad0;
     int seed;
-    char m8[3];
-    unsigned char m11;
-    unsigned char m12;
+    char pad8[3];
+    unsigned char pauseMenuOpen;
+    unsigned char paused;
 };
-extern CSystemFlags *D_1d88a0;
+extern CSystemFlags *g_mainLoopJob;
 
 struct CCourseFlags {
-    int m0[10];
+    int pad0[10];
     int finalLap;
 };
-extern CCourseFlags *D_1d3d40;
+extern CCourseFlags *g_currentOverlay;
 
-extern char D_24517c[];
-extern char D_27eac0[];
-extern float D_242c18;
-extern float D_242c1c;
-extern float D_242c20;
-extern float D_242c24;
-extern CSndHandle D_242c28;
+extern char g_debugText[];
+extern char g_courseEmitters[];
+extern float g_djWallHitPan;
+extern float g_djWallHitDamage;
+extern float g_djCarHitPan;
+extern float g_djCarHitDamage;
+extern CSndHandle g_djBoostSound;
 
 static inline CCar *RaceCar(int i)
 {
-    return D_2407fc->cars[i];
+    return g_raceInfo->cars[i];
 }
 
 class CDjCheck {
@@ -105,15 +104,15 @@ public:
     CDjCheck();
     ~CDjCheck();
     void DjClearCheckState();
-    void f_08e0c8();
-    void f_08e160();
-    void f_08e388();
-    void f_08e5d4();
-    void f_08e7a8();
-    void f_08e97c();
-    void f_08ea3c();
-    void f_08ee48();
-    void f_08ef74();
+    void DjCheckStep();
+    void DjCheckWallHit();
+    void DjCheckCarHit();
+    void DjCheckCarSound3();
+    void DjCheckCarSound4();
+    void DjCheckBoostStart();
+    void DjCheckAmbient();
+    void DjCheckBoostGauges();
+    void DjCheckFinalLap();
     CCar *DjGetPlayerCar();
     int DjCountRaceCars();
     CCar *DjGetCar(int i);
@@ -133,8 +132,8 @@ public:
     int DjCheckSoundNumber(int id);
 
     CSndHandle ambient[4];
-    int m144;
-    int m148;
+    int boostStarted;
+    int fullGauges;
     int wallWait;
     int carWait;
 };
@@ -159,44 +158,44 @@ CDjCheck::~CDjCheck()
    WHAT IT DOES: The same, as the complete object. */
 
 /* @implements 0x08e0b4 us DjClearCheckState
-   WHAT IT DOES: Clears the drift state, the squeal count and the two hit timers. */
+   WHAT IT DOES: Clears the boost start flag, the full gauge count and the two hit timers. */
 void CDjCheck::DjClearCheckState()
 {
-    m144 = 0;
-    m148 = 0;
+    boostStarted = 0;
+    fullGauges = 0;
     wallWait = 0;
     carWait = 0;
 }
 
-/* @implements 0x08e0c8 us f_08e0c8
-   WHAT IT DOES: One frame of the race sound checks. Unless system flag +11 or +12 is set it
-   checks wall hits, car hits, sirens, horns and the drift squeal, and, while race info word
-   +20 is clear, the wheel squeal count and the final lap. The course's ambient sounds are
+/* @implements 0x08e0c8 us DjCheckStep
+   WHAT IT DOES: One frame of the race sound checks. Unless the pause menu is open or the game
+   is paused it checks wall hits, car hits, the sound 3 and sound 4 states and the boost start,
+   and, outside a replay, the full boost gauges and the final lap. The course's ambient sounds are
    checked every frame. */
-void CDjCheck::f_08e0c8()
+void CDjCheck::DjCheckStep()
 {
-    CSystemFlags *g = D_1d88a0;
+    CSystemFlags *g = g_mainLoopJob;
 
-    if (!g->m11 && !g->m12) {
-        f_08e160();
-        f_08e388();
-        f_08e5d4();
-        f_08e7a8();
-        f_08e97c();
-        if (!D_2407fc->m20) {
-            f_08ee48();
-            f_08ef74();
+    if (!g->pauseMenuOpen && !g->paused) {
+        DjCheckWallHit();
+        DjCheckCarHit();
+        DjCheckCarSound3();
+        DjCheckCarSound4();
+        DjCheckBoostStart();
+        if (!g_raceInfo->replay) {
+            DjCheckBoostGauges();
+            DjCheckFinalLap();
         }
     }
-    f_08ea3c();
+    DjCheckAmbient();
 }
 
-/* @implements 0x08e160 us f_08e160
+/* @implements 0x08e160 us DjCheckWallHit
    WHAT IT DOES: Wall hits. While the wait timer runs it only counts down. When the player's
    car has hit a wall, the timer restarts at 10 frames, the hit angle is folded into -pi/2 to
    pi/2 and turned into a pan, and the damage picks the sound: a light knock under 0.8, a
    harder one up to 1.0, a crash from 1.0. Shows the damage on screen. */
-void CDjCheck::f_08e160()
+void CDjCheck::DjCheckWallHit()
 {
     float lo = 0.8f;
     float hi = 1.0f;
@@ -204,47 +203,47 @@ void CDjCheck::f_08e160()
         wallWait--;
         return;
     }
-    if (DjGetPlayerCar()->m1888 != 0) {
+    if (DjGetPlayerCar()->wallHit != 0) {
         CSndHandle h;
         wallWait = 10;
-        float a = DjGetPlayerCar()->m1896;
-        D_242c18 = a;
+        float a = DjGetPlayerCar()->wallHitAngle;
+        g_djWallHitPan = a;
         if (a > 1.5707964f)
-            D_242c18 = 3.1415927f - a;
+            g_djWallHitPan = 3.1415927f - a;
         else if (a < -1.5707964f)
-            D_242c18 = -3.1415927f - a;
-        float pan = -(D_242c18 + D_242c18) / 3.1415927f;
-        D_242c18 = pan;
-        D_242c1c = DjGetPlayerCar()->m1900;
-        if (D_242c1c < lo)
+            g_djWallHitPan = -3.1415927f - a;
+        float pan = -(g_djWallHitPan + g_djWallHitPan) / 3.1415927f;
+        g_djWallHitPan = pan;
+        g_djWallHitDamage = DjGetPlayerCar()->wallHitDamage;
+        if (g_djWallHitDamage < lo)
             {
                 float v = 0.9f;
-                if (D_2407fc->m20)
+                if (g_raceInfo->replay)
                     v = 1.0f;
                 DjPlayFlatCheckSound(0, v, pan, 0.0f, &h);
             }
-        if (lo < D_242c1c && D_242c1c < hi)
+        if (lo < g_djWallHitDamage && g_djWallHitDamage < hi)
             {
                 float v = 1.2f;
-                if (D_2407fc->m20)
+                if (g_raceInfo->replay)
                     v = 1.0f;
                 DjPlayFlatCheckSound(0, v, pan, 0.0f, &h);
             }
-        if (hi <= D_242c1c)
+        if (hi <= g_djWallHitDamage)
             {
                 float v = 1.5f;
-                if (D_2407fc->m20)
+                if (g_raceInfo->replay)
                     v = 1.0f;
                 DjPlayFlatCheckSound(1, v, pan, 0.0f, &h);
             }
     }
-    f_02db68(D_24517c, 0x800000, 1, 15, 0xffffff, "WallHitDamage = %f", D_242c1c);
+    DebugPrint(g_debugText, 0x800000, 1, 15, 0xffffff, "WallHitDamage = %f", g_djWallHitDamage);
 }
 
-/* @implements 0x08e388 us f_08e388
+/* @implements 0x08e388 us DjCheckCarHit
    WHAT IT DOES: Car hits, like the wall hits: a 10-frame wait, the hit angle as the pan, and
    the damage picking the volume (0.5 to 1.5, 1.5 to 3.0, from 3.0). Shows the damage. */
-void CDjCheck::f_08e388()
+void CDjCheck::DjCheckCarHit()
 {
     float lo = 0.5f;
     float mid = 1.5f;
@@ -253,48 +252,48 @@ void CDjCheck::f_08e388()
         carWait--;
         return;
     }
-    if (DjGetPlayerCar()->m1952 != 0) {
+    if (DjGetPlayerCar()->carHit != 0) {
         CSndHandle h;
         carWait = 10;
-        float a = DjGetPlayerCar()->m1960;
-        D_242c20 = a;
+        float a = DjGetPlayerCar()->carHitAngle;
+        g_djCarHitPan = a;
         if (a > 1.5707964f)
-            D_242c20 = 3.1415927f - a;
+            g_djCarHitPan = 3.1415927f - a;
         else if (a < -1.5707964f)
-            D_242c20 = -3.1415927f - a;
-        float pan = -(D_242c20 + D_242c20) / 3.1415927f;
-        D_242c20 = pan;
-        D_242c24 = DjGetPlayerCar()->m1964;
-        if (lo < D_242c24 && D_242c24 < mid)
+            g_djCarHitPan = -3.1415927f - a;
+        float pan = -(g_djCarHitPan + g_djCarHitPan) / 3.1415927f;
+        g_djCarHitPan = pan;
+        g_djCarHitDamage = DjGetPlayerCar()->carHitDamage;
+        if (lo < g_djCarHitDamage && g_djCarHitDamage < mid)
             {
                 float v = 0.9f;
-                if (D_2407fc->m20)
+                if (g_raceInfo->replay)
                     v = 1.0f;
                 DjPlayFlatCheckSound(2, v, pan, 0.0f, &h);
             }
-        if (mid < D_242c24 && D_242c24 < hi)
+        if (mid < g_djCarHitDamage && g_djCarHitDamage < hi)
             {
                 float v = 1.2f;
-                if (D_2407fc->m20)
+                if (g_raceInfo->replay)
                     v = 1.0f;
                 DjPlayFlatCheckSound(2, v, pan, 0.0f, &h);
             }
-        if (hi <= D_242c24)
+        if (hi <= g_djCarHitDamage)
             {
                 float v = 1.5f;
-                if (D_2407fc->m20)
+                if (g_raceInfo->replay)
                     v = 1.0f;
                 DjPlayFlatCheckSound(2, v, pan, 0.0f, &h);
             }
     }
-    f_02db68(D_24517c, 0x800000, 1, 16, 0xffffff, "CarHitDamage = %f", D_242c24);
+    DebugPrint(g_debugText, 0x800000, 1, 16, 0xffffff, "CarHitDamage = %f", g_djCarHitDamage);
 }
 
-/* @implements 0x08e5d4 us f_08e5d4
-   WHAT IT DOES: Sirens: plays the player's own siren when it is on (state 3), then, unless
-   the race is in mode 2, plays the siren of every other car whose siren is on, at that car's
-   position (in mode 3 with five or more cars only half the time). */
-void CDjCheck::f_08e5d4()
+/* @implements 0x08e5d4 us DjCheckCarSound3
+   WHAT IT DOES: Check sound 3 (bank sound 16): plays it flat when the player's car's +1796
+   word is 3, then, unless the race is in mode 2, plays it at the position of every other shown
+   car whose word is 3 (in mode 3 with five or more cars only half the time). */
+void CDjCheck::DjCheckCarSound3()
 {
     if (DjGetPlayerCar()->m1796 == 3) {
         CSndHandle s;
@@ -308,7 +307,7 @@ void CDjCheck::f_08e5d4()
         if (DjGetNthRaceCar(i) == DjGetPlayerCar())
             continue;
         if (!DjIsRaceMode3() || DjCountRaceCars() < 5 || DjRandomPositive() % 100 < 50) {
-            if (DjGetNthRaceCar(i)->m128 == 0) {
+            if (DjGetNthRaceCar(i)->hidden == 0) {
                 Vec3 pos;
                 Vec3 vel;
                 pos.x = DjGetNthRaceCar(i)->pos.x;
@@ -323,9 +322,10 @@ void CDjCheck::f_08e5d4()
     }
 }
 
-/* @implements 0x08e7a8 us f_08e7a8
-   WHAT IT DOES: Horns, like the sirens: the player's horn (state 1), then every other car's. */
-void CDjCheck::f_08e7a8()
+/* @implements 0x08e7a8 us DjCheckCarSound4
+   WHAT IT DOES: Check sound 4 (bank sound 33), the same way for the cars' +2120 word
+   being 1 (set from the network packet's sixth flag). */
+void CDjCheck::DjCheckCarSound4()
 {
     if (DjGetPlayerCar()->m2120 == 1) {
         CSndHandle s;
@@ -339,7 +339,7 @@ void CDjCheck::f_08e7a8()
         if (DjGetNthRaceCar(i) == DjGetPlayerCar())
             continue;
         if (!DjIsRaceMode3() || DjCountRaceCars() < 5 || DjRandomPositive() % 100 < 50) {
-            if (DjGetNthRaceCar(i)->m128 == 0) {
+            if (DjGetNthRaceCar(i)->hidden == 0) {
                 Vec3 pos;
                 Vec3 vel;
                 pos.x = DjGetNthRaceCar(i)->pos.x;
@@ -354,34 +354,35 @@ void CDjCheck::f_08e7a8()
     }
 }
 
-/* @implements 0x08e97c us f_08e97c
-   WHAT IT DOES: The drift squeal: starts it once when the player's car starts drifting
-   (state 1), and forgets it when the car is not drifting (state 0 or 3). */
-void CDjCheck::f_08e97c()
+/* @implements 0x08e97c us DjCheckBoostStart
+   WHAT IT DOES: The boost start: plays check sound 5 once when the player's car's boost
+   state (0 idle, 1 rising, 2 holding, 3 falling) becomes rising, and forgets it when the boost
+   is idle or falling. */
+void CDjCheck::DjCheckBoostStart()
 {
-    if (DjGetPlayerCar()->m2108 == 0)
-        m144 = 0;
-    else if (DjGetPlayerCar()->m2108 == 3)
-        m144 = 0;
-    int s = DjGetPlayerCar()->m2108;
-    if (s == 1 && m144 == 0) {
+    if (DjGetPlayerCar()->boostState == 0)
+        boostStarted = 0;
+    else if (DjGetPlayerCar()->boostState == 3)
+        boostStarted = 0;
+    int s = DjGetPlayerCar()->boostState;
+    if (s == 1 && boostStarted == 0) {
         float v = 1.2f;
-        if (D_2407fc->m20)
+        if (g_raceInfo->replay)
             v = 1.0f;
-        DjPlayFlatCheckSound(5, v, 0.0f, 0.0f, &D_242c28);
-        m144 = s;
+        DjPlayFlatCheckSound(5, v, 0.0f, 0.0f, &g_djBoostSound);
+        boostStarted = s;
     }
 }
 
 /* A course object as the ambient sounds read it: its position and velocity. */
 struct CCourseObj {
-    int m0[8];
+    int pad0[8];
     float pos[3];
-    int m44;
+    int pad44;
     float vel[3];
 };
 
-/* @implements 0x08ea3c us f_08ea3c
+/* @implements 0x08ea3c us DjCheckAmbient
    WHAT IT DOES: The course's four ambient sounds (helicopter, jet, fireworks, plane). For
    each one whose object exists: a free voice starts the sound at the object (the fireworks
    at a fixed spot), louder for the fireworks, unless the system is busy; a playing one is
@@ -390,12 +391,12 @@ struct CCourseObj {
    HOW: the object positions are float arrays: the copy into the locals then loads and stores in turn.
    WAITS: no
    entry: this; exit: none */
-void CDjCheck::f_08ea3c()
+void CDjCheck::DjCheckAmbient()
 {
     for (int i = 0; i < 4; i++) {
-        CCourseObj *o = (CCourseObj *)f_0e7718(D_27eac0, i);
+        CCourseObj *o = (CCourseObj *)FindLiveEmitter(g_courseEmitters, i);
         if (o) {
-            f_10c86c(&ambient[i]);
+            SoundHasEnded(&ambient[i]);
             Vec3 pos;
             Vec3 vel;
             pos.x = o->pos[0];
@@ -405,7 +406,7 @@ void CDjCheck::f_08ea3c()
             vel.y = o->vel[1];
             vel.z = o->vel[2];
             if (DjIsSoundPlaying(&ambient[i]) == 1) {
-                if (!D_1d88a0->m11 && !D_1d88a0->m12) {
+                if (!g_mainLoopJob->pauseMenuOpen && !g_mainLoopJob->paused) {
                     if (i == 0) {
                         DjPlayCheckSound3D(10, 1.2f, 0.0f, 0.0f, pos, vel, &ambient[0]);
                     } else if (i == 1) {
@@ -420,16 +421,16 @@ void CDjCheck::f_08ea3c()
                     }
                 }
                 if (i == 0) {
-                    f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Heli Sound KeyOn");
+                    DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Heli Sound KeyOn");
                 } else if (i == 1) {
-                    f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Jet Sound KeyOn");
+                    DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Jet Sound KeyOn");
                 } else if (i == 2) {
-                    f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Hanabi Sound KeyOn");
+                    DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Hanabi Sound KeyOn");
                 } else if (i == 3) {
-                    f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Cessna Sound KeyOn");
+                    DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Cessna Sound KeyOn");
                 }
             } else {
-                if (!D_1d88a0->m11 && !D_1d88a0->m12) {
+                if (!g_mainLoopJob->pauseMenuOpen && !g_mainLoopJob->paused) {
                     if (i == 2) {
                         pos.x = 630200.0f;
                         pos.y = 172600.0f;
@@ -440,41 +441,41 @@ void CDjCheck::f_08ea3c()
                     DjStopSound(&ambient[i]);
                 }
                 if (i == 0) {
-                    f_02db68(D_24517c, 0x800000, 1, 11, 0xffffff, "Heli Sound is On the Air");
+                    DebugPrint(g_debugText, 0x800000, 1, 11, 0xffffff, "Heli Sound is On the Air");
                 } else if (i == 1) {
-                    f_02db68(D_24517c, 0x800000, 1, 12, 0xffffff, "Jet Sound is On the Air");
+                    DebugPrint(g_debugText, 0x800000, 1, 12, 0xffffff, "Jet Sound is On the Air");
                 } else if (i == 2) {
-                    f_02db68(D_24517c, 0x800000, 1, 13, 0xffffff, "Hanabi Sound is On the Air");
+                    DebugPrint(g_debugText, 0x800000, 1, 13, 0xffffff, "Hanabi Sound is On the Air");
                 } else if (i == 3) {
-                    f_02db68(D_24517c, 0x800000, 1, 14, 0xffffff, "Cessna Sound is On the Air");
+                    DebugPrint(g_debugText, 0x800000, 1, 14, 0xffffff, "Cessna Sound is On the Air");
                 }
             }
         } else if (!DjIsSoundPlaying(&ambient[i])) {
             DjStopSound(&ambient[i]);
             if (i == 0) {
-                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Heli Sound KeyOff");
+                DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Heli Sound KeyOff");
             } else if (i == 1) {
-                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Jet Sound KeyOff");
+                DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Jet Sound KeyOff");
             } else if (i == 2) {
-                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Hanabi Sound KeyOff");
+                DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Hanabi Sound KeyOff");
             } else if (i == 3) {
-                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Cessna Sound KeyOff");
+                DebugPrint(g_debugText, 0x800000, 1, 10, 0xffffff, "Cessna Sound KeyOff");
             }
         }
     }
 }
 
-/* @implements 0x08ee48 us f_08ee48
-   WHAT IT DOES: Counts the player's wheels on full squeal (100); when the count rises during
-   a drift, plays the squeal for one, two or three wheels. */
-void CDjCheck::f_08ee48()
+/* @implements 0x08ee48 us DjCheckBoostGauges
+   WHAT IT DOES: Counts the player's full boost gauges (100 of the three); when the count
+   rises while racing, plays the sound for one, two or three full gauges. */
+void CDjCheck::DjCheckBoostGauges()
 {
     float full = 100.0f;
     int n = 0;
     for (int i = 0; i < 3; i++)
-        if (DjGetPlayerCar()->m1836[i] == full)
+        if (DjGetPlayerCar()->boostGauge[i] == full)
             n++;
-    if (m148 < n) {
+    if (fullGauges < n) {
         CSndHandle h;
         full = 1.0f;
         if (DjIsRacing()) {
@@ -486,17 +487,17 @@ void CDjCheck::f_08ee48()
                 DjPlayFlatCheckSound(8, full, 0.0f, 0.0f, &h);
         }
     }
-    m148 = n;
+    fullGauges = n;
 }
 
-/* @implements 0x08ef74 us f_08ef74
+/* @implements 0x08ef74 us DjCheckFinalLap
    WHAT IT DOES: Plays the final lap sound once when the course flags it. */
-void CDjCheck::f_08ef74()
+void CDjCheck::DjCheckFinalLap()
 {
     CSndHandle h;
-    if (D_1d3d40->finalLap) {
+    if (g_currentOverlay->finalLap) {
         DjPlayFlatCheckSound(9, 1.0f, 0.0f, 0.0f, &h);
-        D_1d3d40->finalLap = 0;
+        g_currentOverlay->finalLap = 0;
     }
 }
 
@@ -504,7 +505,7 @@ void CDjCheck::f_08ef74()
    WHAT IT DOES: Returns the player's car. */
 CCar *CDjCheck::DjGetPlayerCar()
 {
-    return D_2407fc->player;
+    return g_raceInfo->player;
 }
 
 /* @implements 0x08efd8 us DjCountRaceCars
@@ -512,8 +513,8 @@ CCar *CDjCheck::DjGetPlayerCar()
 int CDjCheck::DjCountRaceCars()
 {
     int n = 0;
-    for (int i = 0; i < D_2407fc->count; i++)
-        if (RaceCar(i)->m76)
+    for (int i = 0; i < g_raceInfo->count; i++)
+        if (RaceCar(i)->active)
             n++;
     return n;
 }
@@ -522,7 +523,7 @@ int CDjCheck::DjCountRaceCars()
    WHAT IT DOES: Returns car i of the race's car table. */
 CCar *CDjCheck::DjGetCar(int i)
 {
-    return D_2407fc->cars[i];
+    return g_raceInfo->cars[i];
 }
 
 /* @implements 0x08f048 us DjGetNthRaceCar
@@ -530,9 +531,9 @@ CCar *CDjCheck::DjGetCar(int i)
 CCar *CDjCheck::DjGetNthRaceCar(int n)
 {
     int k = -1;
-    for (int i = 0; i < D_2407fc->count; i++) {
-        CCar *c = D_2407fc->cars[i];
-        k += c->m76 != 0;
+    for (int i = 0; i < g_raceInfo->count; i++) {
+        CCar *c = g_raceInfo->cars[i];
+        k += c->active != 0;
         if (k == n)
             return c;
     }
@@ -559,35 +560,35 @@ float CDjCheck::DjDistanceToPlayer(CCar *c)
    WHAT IT DOES: Whether the race state is 0. */
 int CDjCheck::DjIsRaceState0()
 {
-    return D_2407fc->m56 == 0;
+    return g_raceInfo->phase == 0;
 }
 
 /* @implements 0x08f19c us DjIsRaceState5
    WHAT IT DOES: Whether the race state is 5. */
 int CDjCheck::DjIsRaceState5()
 {
-    return D_2407fc->m56 == 5;
+    return g_raceInfo->phase == 5;
 }
 
 /* @implements 0x08f1b4 us DjIsRacing
    WHAT IT DOES: Whether the race state is 1 (racing). */
 int CDjCheck::DjIsRacing()
 {
-    return D_2407fc->m56 == 1;
+    return g_raceInfo->phase == 1;
 }
 
 /* @implements 0x08f1cc us DjIsRaceMode2
    WHAT IT DOES: Whether the race mode is 2. */
 int CDjCheck::DjIsRaceMode2()
 {
-    return D_2407fc->m16 == 2;
+    return g_raceInfo->mode == 2;
 }
 
 /* @implements 0x08f1e4 us DjIsRaceMode3
    WHAT IT DOES: Whether the race mode is 3. */
 int CDjCheck::DjIsRaceMode3()
 {
-    return D_2407fc->m16 == 3;
+    return g_raceInfo->mode == 3;
 }
 
 /* @implements 0x08f1fc us DjRandomPositive
@@ -595,7 +596,7 @@ int CDjCheck::DjIsRaceMode3()
    made positive. */
 int CDjCheck::DjRandomPositive()
 {
-    int r = D_1d88a0->seed * 0x19660d + 0x3c6ef35f;
+    int r = g_mainLoopJob->seed * 0x19660d + 0x3c6ef35f;
     if (r < 0)
         r = -r;
     return r;
@@ -603,8 +604,8 @@ int CDjCheck::DjRandomPositive()
 
 /* @implements 0x08f234 us DjPlayFlatCheckSound
    WHAT IT DOES: Plays a check sound: looks up its sound number (37 means none), then plays it
-   flat with the pan, or in 3D at the player's car (scaled by 1/1000) when the race mode
-   asks for it. */
+   flat with the pan, or in 3D at the player's car (scaled by 1/1000) during a
+   replay. */
 void CDjCheck::DjPlayFlatCheckSound(int id, float vol, float pan, float c, CSndHandle *h)
 {
     unsigned short snd = DjCheckSoundNumber(id);
@@ -612,7 +613,7 @@ void CDjCheck::DjPlayFlatCheckSound(int id, float vol, float pan, float c, CSndH
     short p = (short)pan;
     if (snd == 37)
         return;
-    if (D_2407fc->m20 != 0) {
+    if (g_raceInfo->replay != 0) {
         Vec3 pos;
         pos.x = DjGetPlayerCar()->pos.x / 1000.0f;
         pos.y = DjGetPlayerCar()->pos.y / 1000.0f;
@@ -625,9 +626,9 @@ void CDjCheck::DjPlayFlatCheckSound(int id, float vol, float pan, float c, CSndH
         dir.z = 0.0f;
         dir.y = 0.0f;
         dir.x = 0.0f;
-        f_1137cc(562, snd, 0, 0, vol, &pos, &vel, &dir, h);
+        Sound3DKeyOn(562, snd, 0, 0, vol, &pos, &vel, &dir, h);
     } else {
-        f_10c09c(562, snd, p, 0, vol, h);
+        nuSoundKeySetOnID(562, snd, p, 0, vol, h);
     }
 }
 
@@ -650,8 +651,8 @@ void CDjCheck::DjPlayCheckSound3D(int id, float vol, float b, float c, Vec3 p, V
     dir.z = 0.0f;
     dir.y = 0.0f;
     dir.x = 0.0f;
-    int r = f_1137cc(562, snd, 0, 0, vol, &sp, &sv, &dir, h);
-    f_02db68(D_24517c, 0x800000, 1, 8, 0xffffff, "KeyOn3D result = %x", r);
+    int r = Sound3DKeyOn(562, snd, 0, 0, vol, &sp, &sv, &dir, h);
+    DebugPrint(g_debugText, 0x800000, 1, 8, 0xffffff, "KeyOn3D result = %x", r);
 }
 
 /* @implements 0x08f47c us DjMoveSound3D
@@ -666,21 +667,21 @@ void CDjCheck::DjMoveSound3D(Vec3 p, Vec3 v, CSndHandle *h)
     sv.x = v.x / 1000.0f;
     sv.y = v.y / 1000.0f;
     sv.z = v.z / 1000.0f;
-    f_113ff8(&sp, &sv, &dir, h);
+    Sound3DMove(&sp, &sv, &dir, h);
 }
 
 /* @implements 0x08f530 us DjStopSound
    WHAT IT DOES: Stops a sound. */
 void CDjCheck::DjStopSound(CSndHandle *h)
 {
-    f_1140f4(h);
+    Sound3DKeyOff(h);
 }
 
 /* @implements 0x08f54c us DjIsSoundPlaying
    WHAT IT DOES: Whether a sound is playing. */
 int CDjCheck::DjIsSoundPlaying(CSndHandle *h)
 {
-    return f_10c86c(h) != 0;
+    return SoundHasEnded(h) != 0;
 }
 
 /* @implements 0x08f56c us DjCheckSoundNumber
