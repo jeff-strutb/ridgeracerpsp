@@ -118,7 +118,7 @@ struct MapOwner {
 
 /* The map manager object (g_mapManager); the course areas sit at +12240. */
 extern char g_mapManager[];
-extern char *D_245ecc; /* the player's car */
+extern char *g_playerCar; /* the player's car */
 extern char *D_2456d0; /* the global body record */
 
 extern "C" {
@@ -136,7 +136,7 @@ void f_0bb480(void *q, int a, int b, int c);
 void f_0fe1b8(void *o, void *flags);
 void f_0fe2a8(void *o, void *flags);
 /* Callees of the body record code, as their other files declare them. */
-float f_09a9dc(float x, float z);
+float Atan2Poly(float x, float z);
 void f_09ff44(void *m);
 void WrapAngleSplitTurn(void *a);
 void f_0a082c(void *self, union Angle a, int i, int j);
@@ -243,7 +243,7 @@ extern "C" void f_0fa928(MapOwner *o)
     tc = t;
     Vec3TransformBankE100(&t, (char *)o + 6320, &tc);
     tc = t;
-    f_09a9dc(tc.z, tc.x);
+    Atan2Poly(tc.z, tc.x);
 }
 
 /* @draft 0x0fadd4 us f_0fadd4
@@ -300,7 +300,7 @@ cont:
     INT(s0, 4) = 0;
     INT(s0, 8) = 0;
     INT(s0, 12) = 0;
-    f0 = f_09a9dc(FLD(b, 224), FLD(b, 232));
+    f0 = Atan2Poly(FLD(b, 224), FLD(b, 232));
     f0 = -f0;
     FLD(b, 1136) = f0;
     f0 = -FLD(s3, 508);
@@ -845,7 +845,7 @@ extern "C" void f_0fbe28(MapOwner *o)
    WHAT IT DOES: When the car block is idle (both counters zero) and its level is above 0.2,
    it stores the player's car's value at +6248 into the car block and calls the owner's virtual step with
    1, but only when the lateral value lies in the band the table sets. The value is the float at
-   +6248 of the player's car (D_245ecc). */
+   +6248 of the player's car (g_playerCar). */
 extern "C" void f_0fc138(MapOwner *o)
 {
     CarBlock *c = &o->car;
@@ -865,7 +865,7 @@ extern "C" void f_0fc138(MapOwner *o)
         if (!(-10.0f < L))
             return;
     }
-    c->m16 = *(float *)(D_245ecc + 6248);
+    c->m16 = *(float *)(g_playerCar + 6248);
     ((void (**)(void *, int))o->vt)[30](o, 1);
 }
 
@@ -1423,7 +1423,7 @@ extern "C" void f_0fd184(char *o)
     }
     x2 = AngleDifference(x, FLD(car, 120));
     FLD(car, 120) = FLD(car, 120) + x2 * 30.0f * 0.01666666753590107f;
-    f0 = f_09a9dc(FLD(b, 224), FLD(b, 232));
+    f0 = Atan2Poly(FLD(b, 224), FLD(b, 232));
     f0 = -f0;
     FLD(b, 1108) = f0;
     if (INT(b, 1020) >= 3) {

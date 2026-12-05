@@ -32,7 +32,7 @@ int f_03b518(void *ctrl, int i);
 }
 extern char D_2402e0[];
 extern char g_radioInterface[];
-extern char D_242cb0[];
+extern char g_bgm[];
 extern char D_23be80[];
 
 /* A record found in a database table. */
@@ -79,7 +79,7 @@ public:
     virtual void v4();
     virtual void v5();
 };
-extern CSound *D_1d3d40;
+extern CSound *g_currentOverlay;
 
 /* Three words of the start arguments copied as a block. */
 struct Tri {
@@ -302,7 +302,7 @@ void CSequenceRaceNormalCircuit::f_038fd4(SeqArgs *a)
     {
         Rec r = Find(&g_courseDataBase, ((DB::CDataBase *)&D_2407d0)->Get("CourseNumber", m4, 0, 0));
         f_0941c8(g_radioInterface, r.rec);
-        f_096368(D_242cb0, r);
+        f_096368(g_bgm, r);
     }
     f_08d764(m48);
     f_031b98(D_2402e0, m32->m12 + m32->m16);
@@ -313,8 +313,8 @@ void CSequenceRaceNormalCircuit::f_038fd4(SeqArgs *a)
     else
         k = m20 == 1;
     f_089438(k);
-    D_1d3d40->v2(a->m636, 0);
-    f_0894b0(D_1d3d40, 3000);
+    g_currentOverlay->v2(a->m636, 0);
+    f_0894b0(g_currentOverlay, 3000);
 }
 
 /* @implements 0x039c60 us CSequenceRaceNormalCircuit8f_038fdc
@@ -337,7 +337,7 @@ void CSequenceRaceNormalCircuit::f_038fe4()
     f_094214(g_radioInterface);
     f_01d934(D_23be80);
     f_08d7f0(m48);
-    D_1d3d40->v3(0);
+    g_currentOverlay->v3(0);
     m40->v4();
     f_07e6d0(m52);
     f_03b400(m32);

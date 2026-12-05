@@ -107,7 +107,7 @@ using namespace Fj;
 CRace2DAvPlayer D_241eb4;
 CRace2DNormal D_2424f4;
 CFadeMask D_242b30;
-extern CRace2DBase *D_1d3d40;
+extern CRace2DBase *g_currentOverlay;
 
 /* @implements 0x089438 us f_089438
    WHAT IT DOES: Picks the overlay in use (the movie player one when mode is set, else the
@@ -115,10 +115,10 @@ extern CRace2DBase *D_1d3d40;
 void f_089438(int mode)
 {
     if (!mode)
-        D_1d3d40 = &D_2424f4;
+        g_currentOverlay = &D_2424f4;
     else
-        D_1d3d40 = &D_241eb4;
-    D_1d3d40->mode = mode;
+        g_currentOverlay = &D_241eb4;
+    g_currentOverlay->mode = mode;
 }
 
 /* @implements 0x089464 us CRace2DBase8f_089464

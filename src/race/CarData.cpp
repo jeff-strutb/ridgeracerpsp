@@ -27,7 +27,7 @@ struct CSequence {
     Pair f_0031dc(int i);
     Pair f_003200(int i);
     CPackage *FindScenePlayer(const char *name);
-    void *f_005c34(const char *name);
+    void *FindNamedData(const char *name);
     void RequestScene(const char *name);
 };
 extern CSequence g_sequence;
@@ -189,7 +189,7 @@ void f_037108(void)
         if (p.a) {
             sprintf(D_240768, "Tex%d",
                     D_240740.Find(p.a, (int *)D_240740.rowName, D_240740.rows));
-            if (!f_022de4(1, g_sequence.f_005c34(D_240768), 0)) {
+            if (!f_022de4(1, g_sequence.FindNamedData(D_240768), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }

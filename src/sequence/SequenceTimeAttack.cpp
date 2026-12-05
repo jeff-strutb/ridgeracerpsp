@@ -77,7 +77,7 @@ struct CourseSel {
 extern CourseSel D_27ecd0;
 
 extern char g_radioInterface[];
-extern char D_242cb0[];
+extern char g_bgm[];
 extern char D_23be80[];
 extern char D_2402e0[];
 
@@ -89,7 +89,7 @@ public:
     virtual void v2(int, int);
     virtual void v3(int);
 };
-extern CSound *D_1d3d40;
+extern CSound *g_currentOverlay;
 
 /* Three words copied as one. */
 struct Vec3 {
@@ -333,7 +333,7 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     {
         Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", m4, 0, 0));
         f_0941c8(g_radioInterface, c.a);
-        f_096368(D_242cb0, c);
+        f_096368(g_bgm, c);
     }
     f_08d764(m48);
     f_031b98(D_2402e0, m32->m12 + m32->m16);
@@ -342,8 +342,8 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     if (m20 == 2)
         k = 2;
     f_089438(k);
-    D_1d3d40->v2(a->m636, 0);
-    f_0894b0(D_1d3d40, 3000);
+    g_currentOverlay->v2(a->m636, 0);
+    f_0894b0(g_currentOverlay, 3000);
 }
 
 /* @implements 0x03e224 us CSequenceTimeAttack8f_038fdc
@@ -367,7 +367,7 @@ void CSequenceTimeAttack::f_038fe4()
     f_094214(g_radioInterface);
     f_01d934(D_23be80);
     f_08d7f0(m48);
-    D_1d3d40->v3(0);
+    g_currentOverlay->v3(0);
     m40->v4();
     f_07e6d0(m52);
     m32->f_03b400();

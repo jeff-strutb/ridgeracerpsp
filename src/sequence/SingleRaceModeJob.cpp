@@ -81,7 +81,7 @@ int f_094db0(char *);
 }
 
 extern char g_sequence[];
-extern char D_242cb0[];
+extern char g_bgm[];
 extern int g_selectedCourse;
 extern int D_1d3d3c;
 extern bool D_1edf50;
@@ -1278,21 +1278,21 @@ void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
     if (GetRulesResult()) {
         EndRaceKeepResults();
         if (f_0149e8()) {
-            f_0965b4(D_242cb0);
+            f_0965b4(g_bgm);
             queue.push(2);
         } else {
-            f_096408(D_242cb0);
+            f_096408(g_bgm);
             queue.push(8);
         }
     } else {
         if (f_014a28() == 1) {
             m15780 = D_1d3d3c;
-            f_096434(D_242cb0, D_1d3d3c);
+            f_096434(g_bgm, D_1d3d3c);
         }
         if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
             if (f_014a08()) {
                 g_mainLoopJob->m11 = 1;
-                f_0968e0(D_242cb0);
+                f_0968e0(g_bgm);
                 queue.push(7);
             }
         }
@@ -1313,22 +1313,22 @@ void Sequence::CSingleRaceModeJob::SingleRaceState14PauseMenu()
     switch (f_016168()) {
     case 1:
         g_mainLoopJob->m11 = 0;
-        f_096918(D_242cb0);
+        f_096918(g_bgm);
         queue.push(6);
         break;
     case 5:
-        f_094db0(D_242cb0);
+        f_094db0(g_bgm);
         queue.push(10);
         break;
     case 4:
         if (m16004)
             m15376 = 1;
         g_selectedCourse = 2;
-        f_096408(D_242cb0);
+        f_096408(g_bgm);
         queue.push(9);
         break;
     case 2:
-        f_096408(D_242cb0);
+        f_096408(g_bgm);
         queue.push(11);
         break;
     }
@@ -1378,7 +1378,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState18BranchFinished()
 void Sequence::CSingleRaceModeJob::SingleRaceState19StartResultScreen()
 {
     f_015ec0();
-    f_09654c(D_242cb0);
+    f_09654c(g_bgm);
     queue.push(2);
 }
 
@@ -1399,7 +1399,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState21ReplayRunning()
     if (g_pad[0].f_043030()) {
         m576 = 1;
         AbandonRace();
-        f_0965ec(D_242cb0);
+        f_0965ec(g_bgm);
     }
     if (GetRulesResult()) {
         if (m576 == 1)

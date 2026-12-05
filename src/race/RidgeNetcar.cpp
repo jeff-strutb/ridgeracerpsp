@@ -51,7 +51,7 @@ void Vec3SubInl(struct Vec4 *out, struct Vec4 *a, struct Vec4 *b);
 void WrapAngleSplitTurn(union Angle *a);
 void f_09b394(union Angle a, float *x, float *y);
 float Vec3LengthInl(struct Vec4 *v);
-float f_09a9dc(float x, float z);
+float Atan2Poly(float x, float z);
 void f_0bc3e0(void *f, float a, float b);
 void f_0bc954(void *o, float a, float b, float c, float d, float e, float g, float h);
 void f_0c2908(void *car, void *bits);
@@ -739,7 +739,7 @@ void CRidgeNetcar::f_0c24e8()
     p->m1096 = Vec3LengthInl(&p->m192);
     p->m224 = p->m192;
     f_09b394(r.y, &p->m224.z, &p->m224.x);
-    p->m1136 = -f_09a9dc(p->m224.x, p->m224.z);
+    p->m1136 = -Atan2Poly(p->m224.x, p->m224.z);
     f_0bc3e0(f, p->m1096, p->m224.z);
     Angle b;
     b.a = p->m16.y.a - p->m48.y.a;

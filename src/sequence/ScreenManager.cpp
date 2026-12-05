@@ -314,7 +314,7 @@ struct WirelessResult {
 extern int D_1d46f0;
 extern int D_1d8920;
 extern unsigned char D_2413b8;
-extern char D_242cb0[];
+extern char g_bgm[];
 extern char g_menuBgm[];
 
 /* The screen manager. kind is the menu wanted (9 start, 10 main, 11 pause, 12 result, 13
@@ -673,7 +673,7 @@ void ScreenMgr::f_018784()
     case 10:
         break;
     case 14:
-        f_096408(D_242cb0);
+        f_096408(g_bgm);
         WirelessResult *w = new WirelessResult;
         D_2337c4 = w;
         w->f_088b58(layer);

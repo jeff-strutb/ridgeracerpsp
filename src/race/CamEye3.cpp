@@ -62,14 +62,14 @@ union Angle {
 
 extern "C" {
 void WrapAngleSplitTurn(CamCtrl::Angle *);
-float f_09a9dc(float, float);
+float Atan2Poly(float, float);
 float TanRational(float a);
 void f_0a6fac(void *m);
 void f_09b070(void *d, const void *q, int order);
 float Vec3LengthInl(const CamCtrl::Vec4 *a);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
 void Vec3TransformBankE100(CamCtrl::Vec4 *d, const void *m, const CamCtrl::Vec4 *v);
-float f_099fc4(float a);
+float SinPolyHalfTurn(float a);
 void Vec3ScaleInl(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *a, float s);
 float FastAsinTable(float x);
 void f_0a88ac(void *p);
@@ -316,8 +316,8 @@ void CCamEye3::f_0c4c20()
     m832 = m784 = Point(c->pos, ofs);
     m800.Zero();
     dist = ofs.Length();
-    ang = f_09a9dc(ofs.y, ofs.z);
-    m756 = f_09a9dc(ofs.y, ofs.z);
+    ang = Atan2Poly(ofs.y, ofs.z);
+    m756 = Atan2Poly(ofs.y, ofs.z);
     c = Car();
     m680 = 0;
     Vec4 *pp = &c->pos;
@@ -421,7 +421,7 @@ void CCamEye3::f_07f5f0()
         h = 50.0f;
     else if (h < -50.0f)
         h = -50.0f;
-    carPos.y += f_099fc4(h / 50.0f * 3.1415927f * 0.5f) * 50.0f;
+    carPos.y += SinPolyHalfTurn(h / 50.0f * 3.1415927f * 0.5f) * 50.0f;
     Vec3ScaleInl(&t, &up, lift);
     carPos.Add(t);
     carPos.Add(d);
@@ -432,7 +432,7 @@ void CCamEye3::f_07f5f0()
         q = *(const Vec4 *)((const char *)&Car()->m2128 + 64);
         Rad n(-r.r[1].a.f);
         f_09b394(n.a, &q.z, &q.x);
-        float a = f_09a9dc(q.z, q.y);
+        float a = Atan2Poly(q.z, q.y);
         float f;
         if (a > 0)
             f = 0.25f;

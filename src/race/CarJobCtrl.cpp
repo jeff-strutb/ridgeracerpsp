@@ -7,10 +7,10 @@
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
 char *strcpy(char *, const char *);
-void f_00d354(void *log, int level, const char *fmt, ...);
+void Printf(void *log, int level, const char *fmt, ...);
 unsigned int sceKernelGetSystemTimeLow(void);
 }
-extern char D_245178[];
+extern char g_logBuffer[];
 
 /* A table of the game database (made elsewhere). */
 struct CTable {
@@ -22,9 +22,9 @@ struct CTable {
     void *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
 };
 extern CTable D_2407d0;
-extern CTable D_2407a8;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern CTable g_courseDataBase;
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern "C" char *f_036984(CTable *t, char *name, int i, int *index, int count);
 
 /* A row of a table as the lookups pass it on. */
@@ -322,7 +322,7 @@ public:
 extern CNetRacePacket D_241804;
 
 extern "C" {
-void f_0c2c44(int n, void *me, void *cars);
+void ApplyRubberBand(int n, void *me, void *cars);
 void f_0bfe38(CCar *);
 void f_0b9d28(void *car, int a, int b);
 void f_0c3514(int n, CCar *player, CCar *c);
@@ -330,7 +330,7 @@ void f_0c3e34(int n, CCar **cars);
 void f_0c40b4(int n, CCar **cars);
 void f_0c7dc4(int n, CCar **cars);
 void f_0c38f8(int n, CCar *cars, int flag);
-void f_03cf94(void *dst, void *src);
+void CRidgeCarC2ERKS0_(void *dst, void *src);
 int f_0bfcd4(void *);
 void f_0b9c78(void *);
 void f_0b6dd4(void *);
@@ -347,7 +347,7 @@ struct CCarCopy {
     Vec4 m10128;
     CCarCopy(CCar *c)
     {
-        f_03cf94(this, c);
+        CRidgeCarC2ERKS0_(this, c);
         *(void **)this = D_1acd08;
         m10116 = c->m10116;
         m10128 = c->m10128;
@@ -421,8 +421,8 @@ static inline int Sequence(int mode)
        half's life one insn sooner and gives it s6 ahead of the list argument in f_03a51c. */
     const char *name = "SequenceNumber";
     void *rec = D_2407d0.f_0368e8(name, (char *)mode, 0, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    return D_24063c[0];
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    return g_cellValue[0];
 }
 
 /* @implements 0x03a51c us f_03a51c
@@ -438,13 +438,13 @@ void CCarJobCtrlPSP::f_03a51c(CarSetup *s, int seed, CarList *l)
     m40 = seed;
     m36 = seed;
     void *rec = D_2407d0.f_0368e8("CCar_Each", (char *)m0, 0, 0);
-    int size = D_1a211c[1];
-    memcpy(D_24063c, rec, size);
-    int each = D_24063c[0];
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, rec, size);
+    int each = g_cellValue[0];
     int mode = s->m0;
     m48 = each;
-    memcpy(D_24063c, D_2407d0.f_0368e8("SequenceNumber", (char *)mode, 0, 0), size);
-    switch (D_24063c[0]) {
+    memcpy(g_cellValue, D_2407d0.f_0368e8("SequenceNumber", (char *)mode, 0, 0), size);
+    switch (g_cellValue[0]) {
     case 1:
     case 4:
     case 5:
@@ -461,7 +461,7 @@ void CCarJobCtrlPSP::f_03a51c(CarSetup *s, int seed, CarList *l)
         break;
     default: {
         int mode = s->m0;
-        f_00d354(D_245178, 0x4000, "Error(%s): %s = %d, %s = %d\n", "CCarJobCtrlPSP::Init", "mode_num", mode,
+        Printf(g_logBuffer, 0x4000, "Error(%s): %s = %d, %s = %d\n", "CCarJobCtrlPSP::Init", "mode_num", mode,
                  "sequence", Sequence(mode));
         break;
     }
@@ -486,7 +486,7 @@ void CCarJobCtrlPSP::f_03a70c()
     if (m20) {
         for (int i = 0; i < m12; i++) {
             if (m20[i].Active()) {
-                f_0c2c44(m16, m20, m24);
+                ApplyRubberBand(m16, m20, m24);
                 f_0bfe38(&m20[i]);
                 f_0b9d28(&m20[i], m20->m124, 0);
                 m20[i].v2();
@@ -708,7 +708,7 @@ int CCarJobCtrlPSP::f_03b55c(int n)
             if (me == f_03b548(i))
                 return i;
         }
-        f_00d354(D_245178, 16, "Warning(%s): %s\n", "CCarJobCtrlPSP::GetMyCarPosition", "Buffer not found");
+        Printf(g_logBuffer, 16, "Warning(%s): %s\n", "CCarJobCtrlPSP::GetMyCarPosition", "Buffer not found");
         return -1;
     }
     return 0;
@@ -747,7 +747,7 @@ void CCarJobCtrlPSP::f_03b640(CarList *l, int rival)
         m12 = n;
         m20 = (CCarMine *)new CMyCar[n];
     } else {
-        f_00d354(D_245178, 16, "Error(%s): %s = %d\n", "CCarJobCtrlPSP::CreateBuffers", "m_iNumMyCars", n);
+        Printf(g_logBuffer, 16, "Error(%s): %s = %d\n", "CCarJobCtrlPSP::CreateBuffers", "m_iNumMyCars", n);
     }
     for (i = 0, n = 0; i < 13; i++) {
         if (!l->other[i].m0)
@@ -802,7 +802,7 @@ void CCarJobCtrlPSP::f_03bab8()
 {
     if (m28 == 0) {
         if (m8 & 2)
-            f_00d354(D_245178, 16, "Warning(%s): %s = %d, (%s)\n", "CCarJobCtrlPSP::Sorting", "m_iMode", m8,
+            Printf(g_logBuffer, 16, "Warning(%s): %s = %d, (%s)\n", "CCarJobCtrlPSP::Sorting", "m_iMode", m8,
                      "Nothing SortCarBuffers");
         return;
     }
@@ -853,7 +853,7 @@ static inline Row CourseRow(int course)
     Row r;
     char *rec = (char *)D_2407d0.f_0368e8("CourseNumber", (char *)course, 0, 0);
     if (rec)
-        r.rec = f_036984(&D_2407a8, rec, 0, D_2407a8.index, D_2407a8.count);
+        r.rec = f_036984(&g_courseDataBase, rec, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;
@@ -873,7 +873,7 @@ static inline unsigned Rand(int &seed)
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
    Remaining difference: the calls, arguments and stores all match in order, but retail keeps
-   `this` in s2 and the HIGH halves of "CourseNumber", D_2407d0, D_1a211c and D_24063c in s8,
+   `this` in s2 and the HIGH halves of "CourseNumber", D_2407d0, s_cellSize and g_cellValue in s8,
    s7, s5, s3 (this build holds full addresses), sets m12 with a branch (this build if-converts
    the ternary to 2 - (x == 0)) and keeps the second car's block in line (here it is moved out
    of line); 1428 vs 1416 bytes. */
@@ -894,13 +894,13 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
         m32[i] = &m20[i];
     {
         Row r = CourseRow(m0);
-        memcpy(D_24063c, D_2407a8.f_0368e8("GridRzp_0", r.rec, l->m16 * 2, 0), D_1a211c[4]);
-        rz = *(float *)D_24063c;
+        memcpy(g_cellValue, g_courseDataBase.f_0368e8("GridRzp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
+        rz = *(float *)g_cellValue;
     }
     {
         Row r = CourseRow(m0);
-        memcpy(D_24063c, D_2407a8.f_0368e8("GridRxp_0", r.rec, l->m16 * 2, 0), D_1a211c[4]);
-        rx = *(float *)D_24063c;
+        memcpy(g_cellValue, g_courseDataBase.f_0368e8("GridRxp_0", r.rec, l->m16 * 2, 0), s_cellSize[4]);
+        rx = *(float *)g_cellValue;
     }
     f_0b8d24(m20, 1, 1, l->my[0], (Rand(m36) + Rand(m36)) >> 1, -1, rz, rx);
     m20->m5776 = l->m256;

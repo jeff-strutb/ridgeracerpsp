@@ -57,8 +57,8 @@ struct Pose {
 };
 
 extern void *D_2456d0;
-extern int D_245ec8;
-extern int D_245ecc;
+extern int g_comcarCatchUp;
+extern int g_playerCar;
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
@@ -66,7 +66,7 @@ struct CourseAreas {
     int m8;                /* sections */
     float CourseAreas8f_0e2260(int i) __asm__("CourseAreas8f_0e2260");
     float CourseAreas8f_0e26dc(float d) __asm__("CourseAreas8f_0e26dc");
-    void f_0e2d10(float x, float d, float *px, float *py, float *pz);
+    void CourseAreas8f_0e2d10(float x, float d, float *px, float *py, float *pz);
     int Count() { return m8; }
 };
 struct MapMgr {
@@ -187,7 +187,7 @@ struct Follow {
 
 /* Clears the shared computer car counter on construction. */
 struct ComCount {
-    ComCount() { D_245ec8 = 0; }
+    ComCount() { g_comcarCatchUp = 0; }
 };
 
 namespace RRP {
@@ -342,7 +342,7 @@ using namespace RRP;
 /* @draft 0x0c078c us _ZN3RRP12CRidgeComcarC2Ev
    WHAT IT DOES: Builds the race car, clears the two shared counters, and starts with no
    target (-1) and one lap (base object constructor).
-   DIFFERS: scheduling only: retail clears D_245ec8 before forming the vtable address and
+   DIFFERS: scheduling only: retail clears g_comcarCatchUp before forming the vtable address and
    stores 10140 before 10136; every statement order, a clearing base class and volatile
    globals were tried. */
 /* @draft 0x0c07e0 us _ZN3RRP12CRidgeComcarC1Ev
@@ -353,7 +353,7 @@ CRidgeComcar::CRidgeComcar()
     m10140 = 1;
     m10136 = -1;
     m10120 = 0;
-    D_245ecc = 0;
+    g_playerCar = 0;
 }
 
 /* @implements 0x0c0834 us _ZN3RRP12CRidgeComcarD2Ev
@@ -444,7 +444,7 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     d->m28 = RandomStepFloat(p->m1272) * 3.0f + 5.0f;
     Lane *l = f->m0;
     float g = RandomStepFloat(p->m1272);
-    D_245ec8 = 0;
+    g_comcarCatchUp = 0;
     d->m576 = l->m128 + g * 3000.0f;
     f->m24 = 1.0f;
     m10124 = 0;
@@ -489,7 +489,7 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     d->m28 = RandomStepFloat(p->m1272) * 3.0f + 5.0f;
     Lane *l = f->m0;
     float g = RandomStepFloat(p->m1272);
-    D_245ec8 = 0;
+    g_comcarCatchUp = 0;
     m10140 = 1;
     d->m576 = l->m128 + g * 3000.0f;
     m10136 = -1;
@@ -794,7 +794,7 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
     p->m432 = p->m428;
     p->m428 = sec;
     m2136 = h;
-    ar->f_0e2d10(x, dist, &v.x, &v.y, &v.z);
+    ar->CourseAreas8f_0e2d10(x, dist, &v.x, &v.y, &v.z);
     m2140 = v.y;
     m2148 = x;
     m2144 = dist;

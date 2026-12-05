@@ -33,11 +33,11 @@ void f_0b73b4(void *car, int a);
 void f_0b7ff4(void *car);
 void f_0bb220(void *car, void *spec);
 void Vec3TransformM100(Vec4 *out, void *m, Vec4 *v);
-float f_09a9dc(float x, float z);
+float Atan2Poly(float x, float z);
 void f_09ff44(void *m);
 void f_0a082c(void *m, Angle a, int axis, int b);
 void Vec3TransformBankE100(Vec4 *out, void *m, Vec4 *v);
-float f_09a154(float a);
+float CosPolyHalfTurn(float a);
 }
 
 extern char D_245ec0[];
@@ -503,7 +503,7 @@ void CRidgeMycar::UpdateBodyRecord()
     p->m1120.Clear();
     Vec3TransformM100(&t, p->m768, &p->m192);
     p->m224 = t;
-    float r = -f_09a9dc(phys.m224.x, phys.m224.z);
+    float r = -Atan2Poly(phys.m224.x, phys.m224.z);
     p->m1136 = r;
     b->m504 = r;
     if (r < 0.0f)
@@ -544,7 +544,7 @@ void CRidgeMycar::UpdateBodyRecord()
     b->m512 = b->m512 < p->m1060 * 9.8f ? b->m512 : p->m1060 * 9.8f;
     if (p->m1060 * 9.8f * spec->m12 < b->m512) {
         b->m520 = b->m520 + b->m520;
-        float c = f_09a154(b->m520);
+        float c = CosPolyHalfTurn(b->m520);
         b->m520 = c * c;
         b->m516 = (b->m512 - p->m1060 * 9.8f * spec->m12) * b->m520;
         b->m512 = b->m516 + p->m1060 * 9.8f * spec->m12;

@@ -3654,7 +3654,7 @@ void f_118380(float);
 void f_11817c(int);
 void f_1166d4(int);
 void f_116898(int);
-void f_118e30(int, int, int, int, int);
+void GuBlendFunc(int, int, int, int, int);
 void f_118738(int, int);
 void f_1187d8(int, int);
 void f_1187fc(int, float);
@@ -3688,7 +3688,7 @@ int f_06b714(int);
 
 static inline void geSetup(float z)
 {
-    f_118e30(0, 2, 3, 0, 0);
+    GuBlendFunc(0, 2, 3, 0, 0);
     f_1166d4(4);
     f_1166d4(5);
     f_116898(7);
@@ -3702,7 +3702,7 @@ static inline void geSetup(float z)
     f_1166d4(9);
     f_116898(10);
     f_116898(1);
-    f_118e30(0, 2, 3, 0, 0);
+    GuBlendFunc(0, 2, 3, 0, 0);
     f_1166d4(4);
 }
 
