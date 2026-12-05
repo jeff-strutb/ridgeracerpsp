@@ -39,23 +39,29 @@ static inline void zero3(W *p) {
 
 extern "C" {
 void *memset(void *d, int c, unsigned int n);
-void WrapAngleSplitTurn(float *p);
+float *WrapAngleSplitTurn(float *p); /* returns p (src/system/FastMath.c) */
 float f_0bd210(float x, Unit *u);
 float AngleDifference(float a, float b);
-float f_09a9dc(float a, float b);
-void f_09ff44(void *m);
-void f_0a082c(void *m, int a, int b, int c);
-void Vec3TransformBankE100(float *out, void *m, void *u);
-void Vec3TransformM100(float *out, void *m, void *u);
-void Vec3ScaleInl(float *out, float *in, float k);
+float Atan2Poly(float y, float x);
 float sqrtf(float);
 }
 
-/* The work record the wheel set-up fills (word k at byte offset 4k). */
-struct Work {
-    W w[160];
+/* A 4-word vector (x, y, z and a fourth word the vector unit loads with them). */
+struct Vec4 {
+    float x, y, z, w;
 };
-extern Work *D_2456d0;
+
+/* The vector unit's 3x4 matrix operand (three rows of four words). */
+struct Mat3 {
+    float m[3][4];
+};
+
+extern "C" {
+Vec4 *Vec3TransformBankE100(Vec4 *d, const Mat3 *m, const Vec4 *v);
+Vec4 *Vec3TransformM100(Vec4 *d, const Mat3 *m, const Vec4 *v);
+Vec4 *Vec3ScaleInl(Vec4 *d, const Vec4 *a, float s);
+}
+
 
 /* An angle, zero by default, wrapped by WrapAngleSplitTurn when made from a value (the same
    class as RidgeCarBase's). */
@@ -96,18 +102,56 @@ struct Rot3 {
     }
 };
 
+/* The 3x4 matrix class of src/system/Matrix34.cpp (only the two members used here). */
+struct Mat34 {
+    float m[3][4];
+    Mat34 &SetIdentity();
+    Mat34 &RotatePlane(Angle a, int i, int j);
+};
+
+/* The global body record (g_bodyRecord, 1632 bytes); the fields the wheel set-up writes. */
+struct Body {
+    char p0[16];
+    Vec4 down;             /* 16: the weight direction the car is set up with */
+    char p32[16];
+    Vec4 tmp;              /* 48: scratch vector of the wheel set-up */
+    char p64[240];
+    Mat34 attitude;        /* 304: built from the body pitch and roll */
+    char p352[144];
+    float frontSpan;       /* 496: |z of wheel 0 + z of wheel 1| */
+    float rearSpan;        /* 500: |z of wheel 2 + z of wheel 3| */
+    float span02;          /* 504: |x of wheel 0 + x of wheel 2| */
+    float span13;          /* 508: |x of wheel 1 + x of wheel 3| */
+    float frontWeight;     /* 512: rearSpan over the sum, the front axle's share */
+    float rearWeight;      /* 516 */
+    float weight0;         /* 520: span13 over the sum */
+    float weight1;         /* 524 */
+    float wheelWeight[4];  /* 528: each wheel's share, zero for a wheel off the ground */
+    char p544[16];
+    float downYZ;          /* 560: length of down's y, z part */
+};
+extern Body *g_bodyRecord;
+
 /* One wheel's 368-byte record as its constructor sees it: three angle triples among words
    whose use is not yet known. rot's first angle is the wheel's spin (the steering step adds
    the frame's increment to it) and its second the steering angle. */
 struct Wheel {
-    W w0[12];
+    W w0[4];
+    Vec4 mount;            /* 16: the wheel's position in the car, before the body angles */
+    Vec4 pos;              /* 32: mount turned by the body angles (CarWheelsSetLoad) */
     Rot3 rot;              /* 48 */
     Rot3 rotB;             /* 64 */
-    W w20[14];
+    Vec4 load;             /* 80: the wheel's share of the weight vector, sign flipped */
+    Vec4 loadLocal;        /* 96: load through the wheel matrix and back with x and z cleared */
+    Vec4 loadContact;      /* 112: loadLocal while the wheel touches, else zero */
+    int contact;           /* 128: nonzero while the wheel touches the ground */
+    W w33;
     float radius;          /* 136: the per-frame distance over it is the spin increment */
     W w35[5];
     Rot3 rotC;             /* 160 */
-    W w44[48];
+    W w44[12];
+    Mat3 frame;            /* 224: the wheel's matrix */
+    W w68[24];
     Wheel();
 };
 
@@ -278,7 +322,7 @@ static inline float Abs(float x)
    value, at most 35 degrees, signed by the lateral value; the steering angle moves toward
    it (twice the difference per second, five times when the target is under 2 degrees) and
    is copied, wrapped, into the front wheels.
-   STATUS 2026-12-05: 25/191 words, 764 vs 760 bytes. Three named differences, not settled:
+   STATUS 2026-12-05: 23/191 words, 764 vs 760 bytes. Two named differences, not settled:
    1. Switch arms: retail's out-of-line blocks are, in order, a shared "rear = forward"
       tail (Lbe0), case 1 (falls into Lbe0 with front in f20), case 3 (sets f21 before the
       dir test, uses bc1f, not bc1fl) and a shared "front = rear" tail (Lc44). Ours puts
@@ -286,9 +330,7 @@ static inline float Abs(float x)
       "rear = forward" after the if in case 1 made it 187/191 (register swap f20/f21 for
       the whole function), so the arm order in source decides which pseudo is born first;
       retail's shape for case 1 and 3 is still unknown.
-   2. least = |lateral| * 15 lands in f3 in retail, f0 here (local-alloc, not examined).
-   3. The second Angle temporary is reloaded into v1 in retail, v0 here, as if the
-      WrapAngleSplitTurn before it were a call_value; the constructors need it void. */
+   2. least = |lateral| * 15 lands in f3 in retail, f0 here (local-alloc, not examined). */
 extern "C" void CarBlockApplySteering(CarWheels *w, float forward, float speed, float gate,
                                       float slip, float speed2, float lateral, float dir)
 {
@@ -365,137 +407,110 @@ extern "C" void CarBlockApplySteering(CarWheels *w, float forward, float speed, 
     w->wheel[1].rot.a[1] = Angle(w->steer.f);
 }
 
-/* @draft 0x0bcc4c us f_0bcc4c
-   WHAT IT DOES: derives the car block's wheel orientation from a 4-word direction vector and a
-   scale. It stores the vector in the work record, computes the two direction angles (with
-   the length of its y/z part), builds the wheel matrix and writes a rotated quad into each of
-   the four units, derives the front and rear weight splits from the unit flags, and then
-   scales and writes the per-unit contact vectors and clears the force words.
-   Remaining difference: 258/262 words differ, first at +0x4; size 1028 vs 1048; bad refs: +0x7c: refers to 0x99b98, retail 0x9a9dc; +0x124: refers to 0xa6bf4, retail 0xa082c (first transcription, not yet iterated). */
-extern "C" void f_0bcc4c(CarBlock *b, float x, float *v) {
-    Work *wk = D_2456d0;
-    float sv[4];
-    float l[4];
-    float tmp;
-    sv[0] = v[0];
-    sv[1] = v[1];
-    sv[2] = v[2];
-    sv[3] = v[3];
-    wk->w[4].f = sv[0];
-    wk->w[5].f = sv[1];
-    wk->w[6].f = sv[2];
-    wk->w[7].f = sv[3];
-    tmp = -f_09a9dc(wk->w[6].f, wk->w[5].f);
-    WrapAngleSplitTurn(&tmp);
-    b->tail[3].f = tmp;
-    float len = sqrtf(wk->w[5].f * wk->w[5].f + wk->w[6].f * wk->w[6].f);
-    wk->w[140].f = len;
-    tmp = -f_09a9dc(wk->w[4].f, len);
-    WrapAngleSplitTurn(&tmp);
-    b->tail[5].f = tmp;
-    f_09ff44(&wk->w[76]);
-    f_0a082c(&wk->w[76], b->tail[3].i, 1, 2);
-    f_0a082c(&wk->w[76], b->tail[5].i, 0, 1);
-    {
-        Unit *u = b->u;
-        for (int n = 3; n >= 0; n--) {
-            Vec3TransformBankE100(l, &wk->w[76], &u->w[4]);
-            u->w[8].f = l[0];
-            u->w[9].f = l[1];
-            u->w[10].f = l[2];
-            u->w[11].f = l[3];
-            u++;
-        }
+/* @implements 0x0bcc4c us CarWheelsSetLoad
+   WHAT IT DOES: sets the wheel block up from the car's weight vector and its scale: keeps the
+   vector in the body record, takes the body roll (from its y, z part) and pitch (from x
+   against the y, z length) into the block's angle triple, builds the attitude matrix from
+   them and turns each wheel's mount point into its position; splits the weight between the
+   axles and the sides by the spans of those positions (all to one axle when the other is
+   off the ground) and gives each touching wheel its share; then each wheel's load is the
+   vector times its share and the negated scale, passed through the wheel matrix and back
+   with x and z cleared.
+   HOW: the vector is passed by value (a copy in the callee's frame); the angles are wrapped
+   Angle temporaries; the vectors move by struct assignment.
+   WAITS: no
+   entry: w, the weight vector, the scale; exit: none */
+extern "C" void CarWheelsSetLoad(CarWheels *w, Vec4 v, float scale)
+{
+    Body *g = g_bodyRecord;
+    Vec4 l;
+    g->down = v;
+    w->rot.a[0] = Angle(-Atan2Poly(g->down.z, g->down.y));
+    g->downYZ = sqrtf(g->down.y * g->down.y + g->down.z * g->down.z);
+    w->rot.a[2] = Angle(-Atan2Poly(g->down.x, g->downYZ));
+    g->attitude.SetIdentity();
+    g->attitude.RotatePlane(w->rot.a[0], 1, 2);
+    g->attitude.RotatePlane(w->rot.a[2], 0, 1);
+    for (int i = 0; i < 4; i++) {
+        Vec3TransformBankE100(&l, (Mat3 *)&g->attitude, &w->wheel[i].mount);
+        w->wheel[i].pos = l;
     }
-    float s = b->u[0].w[10].f + b->u[1].w[10].f;
-    if (s < 0.0f) s = -s;
-    wk->w[124].f = s;
-    float r = b->u[2].w[10].f + b->u[3].w[10].f;
-    if (r < 0.0f) r = -r;
-    wk->w[125].f = r;
-    float fr = r / (s + r);
-    wk->w[128].f = fr;
-    wk->w[129].f = 1.0f - fr;
-    s = b->u[0].w[8].f + b->u[2].w[8].f;
-    if (s < 0.0f) s = -s;
-    wk->w[126].f = s;
-    r = b->u[1].w[8].f + b->u[3].w[8].f;
-    if (r < 0.0f) r = -r;
-    wk->w[127].f = r;
-    fr = r / (s + r);
-    wk->w[130].f = fr;
-    wk->w[131].f = 1.0f - fr;
-    if (b->u[0].w[32].i == 0 && b->u[1].w[32].i == 0) {
-        wk->w[128].f = 0.0f;
-        wk->w[129].f = 1.0f;
-    } else if (b->u[2].w[32].i == 0 && b->u[3].w[32].i == 0) {
-        wk->w[129].f = 0.0f;
-        wk->w[128].f = 1.0f;
+    float a = w->wheel[0].pos.z + w->wheel[1].pos.z;
+    if (a < 0.0f)
+        a = -a;
+    g->frontSpan = a;
+    float b = w->wheel[2].pos.z + w->wheel[3].pos.z;
+    if (b < 0.0f)
+        b = -b;
+    g->rearSpan = b;
+    float front = b / (a + b);
+    g->frontWeight = front;
+    g->rearWeight = 1.0f - front;
+    a = w->wheel[0].pos.x + w->wheel[2].pos.x;
+    if (a < 0.0f)
+        a = -a;
+    g->span02 = a;
+    b = w->wheel[1].pos.x + w->wheel[3].pos.x;
+    if (b < 0.0f)
+        b = -b;
+    g->span13 = b;
+    float side = b / (a + b);
+    g->weight0 = side;
+    g->weight1 = 1.0f - side;
+    if (w->wheel[0].contact == 0 && w->wheel[1].contact == 0) {
+        g->frontWeight = 0.0f;
+        g->rearWeight = 1.0f;
+    } else if (w->wheel[2].contact == 0 && w->wheel[3].contact == 0) {
+        g->rearWeight = 0.0f;
+        g->frontWeight = 1.0f;
     }
-    if (b->u[0].w[32].i != 0) {
-        if (b->u[1].w[32].i != 0) {
-            wk->w[132].f = wk->w[128].f * wk->w[130].f;
-            wk->w[133].f = wk->w[128].f * wk->w[131].f;
-        } else {
-            wk->w[132].f = wk->w[128].f;
-            wk->w[133].i = 0;
-        }
+    if (w->wheel[0].contact == 0) {
+        g->wheelWeight[0] = 0.0f;
+        g->wheelWeight[1] = g->frontWeight;
+    } else if (w->wheel[1].contact == 0) {
+        g->wheelWeight[0] = g->frontWeight;
+        g->wheelWeight[1] = 0.0f;
     } else {
-        wk->w[132].i = 0;
-        wk->w[133].f = wk->w[128].f;
+        g->wheelWeight[0] = g->frontWeight * g->weight0;
+        g->wheelWeight[1] = g->frontWeight * g->weight1;
     }
-    if (b->u[2].w[32].i != 0) {
-        if (b->u[3].w[32].i != 0) {
-            wk->w[134].f = wk->w[129].f * wk->w[130].f;
-            wk->w[135].f = wk->w[129].f * wk->w[131].f;
-        } else {
-            wk->w[134].f = wk->w[129].f;
-            wk->w[135].i = 0;
-        }
+    if (w->wheel[2].contact == 0) {
+        g->wheelWeight[2] = 0.0f;
+        g->wheelWeight[3] = g->rearWeight;
+    } else if (w->wheel[3].contact == 0) {
+        g->wheelWeight[2] = g->rearWeight;
+        g->wheelWeight[3] = 0.0f;
     } else {
-        wk->w[134].i = 0;
-        wk->w[135].f = wk->w[129].f;
+        g->wheelWeight[2] = g->rearWeight * g->weight0;
+        g->wheelWeight[3] = g->rearWeight * g->weight1;
     }
-    x = -x;
+    scale = -scale;
     {
-        Unit *u = b->u;
-        float *k = &wk->w[132].f;
+        float *k = g->wheelWeight;
+        Wheel *wh = w->wheel;
         for (int n = 3; n >= 0; n--) {
-            Vec3ScaleInl(l, sv, x * *k);
+            Vec3ScaleInl(&l, &v, scale * *k);
             k++;
-            u->w[20].f = l[0];
-            u->w[21].f = l[1];
-            u->w[22].f = l[2];
-            u->w[23].f = l[3];
-            u++;
+            wh->load = l;
+            wh++;
         }
     }
     {
-        Unit *u = b->u;
+        Wheel *wh = w->wheel;
         for (int n = 3; n >= 0; n--) {
-            u->w[28].i = 0;
-            u->w[29].i = 0;
-            u->w[30].i = 0;
-            u->w[31].i = 0;
-            Vec3TransformBankE100(l, &u->w[56], &u->w[20]);
-            wk->w[12].f = l[0];
-            wk->w[13].f = l[1];
-            wk->w[14].f = l[2];
-            wk->w[14].i = 0;
-            wk->w[15].f = l[3];
-            wk->w[12].i = 0;
-            Vec3TransformM100(l, &u->w[56], &wk->w[12]);
-            u->w[24].f = l[0];
-            u->w[25].f = l[1];
-            u->w[26].f = l[2];
-            u->w[27].f = l[3];
-            if (u->w[32].i != 0) {
-                u->w[28].f = l[0];
-                u->w[29].f = l[1];
-                u->w[30].f = l[2];
-                u->w[31].f = l[3];
-            }
-            u++;
+            wh->loadContact.x = 0.0f;
+            wh->loadContact.y = 0.0f;
+            wh->loadContact.z = 0.0f;
+            wh->loadContact.w = 0.0f;
+            Vec3TransformBankE100(&l, &wh->frame, &wh->load);
+            g->tmp = l;
+            g->tmp.z = 0.0f;
+            g->tmp.x = 0.0f;
+            Vec3TransformM100(&l, &wh->frame, &g->tmp);
+            wh->loadLocal = l;
+            if (wh->contact != 0)
+                wh->loadContact = l;
+            wh++;
         }
     }
 }

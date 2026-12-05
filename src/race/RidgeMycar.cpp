@@ -27,7 +27,7 @@ void Vec3SetTransformedPointMat43pWrap(Vec4 *out, void *m, Vec4 *v);
 void CarBuildFrameBlock(void *list, void *car);
 void f_0b1ccc(void *a, void *b, Vec3 *out);
 void f_0fe8a4(void *car);
-void f_0bcc4c(void *o, Vec4 v, float f);
+void CarWheelsSetLoad(void *wheels, Vec4 weight, float scale);
 void f_0bdbdc(void *car);
 void f_0b73b4(void *car, int a);
 void f_0b7ff4(void *car);
@@ -585,7 +585,7 @@ void CRidgeMycar::ClearBodyAndStepSubsystems()
 {
     Phys *p = &phys;
     memset(g_bodyRecord, 0, 1632);
-    f_0bcc4c(m8064, p->m384, p->m1060);
+    CarWheelsSetLoad(m8064, p->m384, p->m1060);
     f_0bdbdc(this);
     UpdateBodyRecord();
     f_0b73b4(this, 0);

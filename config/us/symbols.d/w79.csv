@@ -1,0 +1,2 @@
+addr,name,evidence
+0x0bcc4c,CarWheelsSetLoad,"sets the wheel block (car +8064) up from a weight vector and scale: body roll and pitch angles from the vector into the block's angle triple, wheel positions through Mat34 SetIdentity/RotatePlane, axle and side weight shares from the wheel spans into g_bodyRecord +496..+540, per-wheel loads; called by RidgeMycar and RidgeComcar set-up right after memset(g_bodyRecord) (src/race/CarInitBlock.cpp)"
