@@ -10,6 +10,46 @@ struct Lz {
     void DecodeStep(unsigned char **dst, unsigned char **src);
 };
 
+/* Two values kept together. */
+struct Pair {
+    int a;
+    int b;
+    Pair() { a = 0; }
+};
+
+/* The sequence manager (its full definition is in src/sequence/SequenceManager.cpp): the request
+   record the sequence is started from. */
+struct CSequence {
+    int m0;
+    int m4;
+    int sequenceNumber;
+    Pair course;
+    unsigned char m20;
+    Pair rivals[16];
+    int m152;
+    Pair rememberedRivals[16];
+    int m284;
+    int m288;
+    int m292;
+    Pair playerCars[16];
+
+    void f_0030c0(int v);
+    void SetSequenceNumber(int v);
+    void SetCourse(Pair p);
+    void f_0030ec(unsigned char v);
+    void ClearRivals();
+    void SetRival(int i, Pair p);
+    void SetPlayerCar(int i, Pair p);
+    void f_0031a8(int v);
+    int f_0031b0();
+    int GetSequenceNumber();
+    Pair GetCourse();
+    unsigned char f_0031d4();
+    Pair GetRival(int i);
+    Pair GetPlayerCar(int i);
+    int f_003224();
+};
+
 /* @implements 0x002fe8 us _ZN2Lz10DecodeStepEPPhS1_
    WHAT IT DOES: Decodes one token of the packed format. A 16 bit code above 0xfeff is a run of
    1 to 256 literal bytes copied from the input; any other code copies 3 to 34 bytes from 1 to
@@ -34,46 +74,6 @@ void Lz::DecodeStep(unsigned char **dst, unsigned char **src)
         *dst += len;
     }
 }
-
-/* Two values kept together. */
-struct Pair {
-    int a;
-    int b;
-    Pair() { a = 0; }
-};
-
-/* The sequence manager (its full definition is in src/sequence/SequenceManager.cpp): the request
-   record the sequence is started from. */
-struct CSequence {
-    int m0;
-    int m4;
-    int sequenceNumber;
-    Pair course;
-    unsigned char m20;
-    Pair rivals[16];
-    int m152;
-    Pair second[16];
-    int m284;
-    int m288;
-    int m292;
-    Pair playerCars[16];
-
-    void f_0030c0(int v);
-    void SetSequenceNumber(int v);
-    void SetCourse(Pair p);
-    void f_0030ec(unsigned char v);
-    void f_0030f4();
-    void SetRival(int i, Pair p);
-    void SetPlayerCar(int i, Pair p);
-    void f_0031a8(int v);
-    int f_0031b0();
-    int GetSequenceNumber();
-    Pair GetCourse();
-    unsigned char f_0031d4();
-    Pair GetRival(int i);
-    Pair GetPlayerCar(int i);
-    int f_003224();
-};
 
 /* @implements 0x0030c0 us f_0030c0
    WHAT IT DOES: Sets the first single value (kept as it was: nothing reads it by name). */
@@ -103,19 +103,20 @@ void CSequence::f_0030ec(unsigned char v)
     m20 = v;
 }
 
-/* @implements 0x0030f4 us f_0030f4
-   WHAT IT DOES: Clears the first value of every pair in the rival table and in the table after it. */
-void CSequence::f_0030f4()
+/* @implements 0x0030f4 us _ZN9CSequence11ClearRivalsEv
+   WHAT IT DOES: Clears the first value of every rival car and of the remembered copy of the
+   rivals (the sequence manager copies the rivals to it when it remembers a race's settings). */
+void CSequence::ClearRivals()
 {
     int i, j;
 
     for (j = 0; j < 2; j++) {
         rivals[j] = Pair();
-        second[j] = Pair();
+        rememberedRivals[j] = Pair();
     }
     for (i = 0; i < 15; i++) {
         rivals[i] = Pair();
-        second[i] = Pair();
+        rememberedRivals[i] = Pair();
     }
 }
 
