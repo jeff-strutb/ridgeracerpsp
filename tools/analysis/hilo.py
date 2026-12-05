@@ -54,6 +54,9 @@ def _step(p, a, st, his):
         else:
             st.setdefault(i.rt, _canon(p, a, his))
         return i
+    if i.name == 'move' and i.rs in st and i.rd != 0:  # a copy of a lui register carries its value
+        st[i.rd] = st[i.rs]
+        return i
     for r in i.writes:
         st.pop(r, None)
     return i

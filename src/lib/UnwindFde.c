@@ -747,7 +747,7 @@ struct dwarf_eh_bases {
     void *func;
 };
 
-/* @draft 0x168774 us _Unwind_Find_FDE
+/* @implements 0x168774 us _Unwind_Find_FDE
    WHAT IT DOES: Finds the frame entry that covers a code address, among all registered frame
    tables, and reports the text base, data base and function start for it.
    HOW: with interrupts suspended, searches the already classified objects (kept in descending
