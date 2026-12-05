@@ -261,7 +261,10 @@ int f_075b74(void *self, int kind)
     return r;
 }
 
-/* @draft 0x0740ec us f_0740ec
+/* @implements 0x0740ec us f_0740ec
+   The stores are written with the last user of the constant 1 (the byte at 7532) and the last
+   user of self (the word at 2360) last: sched1 hoists the last use of a register ahead of the
+   others, so they come out first.
    WHAT IT DOES: Resets the object: clears the word at 2392, runs the routines at 0x079930 and
    0x079afc on two sub-objects, sets the byte at 7532 and the flag words, clears the flag bytes,
    and returns 0. */
@@ -271,8 +274,6 @@ int f_0740ec(void *self)
     f_079930((char *)self + 7296);
     f_079afc((char *)self + 7468);
     int one = 1;
-    at<bool>(self, 7532) = true;
-    at<int>(self, 2360) = 0;
     at<int>(self, 2364) = one;
     at<int>(self, 2368) = one;
     at<bool>(self, 2372) = false;
@@ -281,6 +282,8 @@ int f_0740ec(void *self)
     at<int>(self, 2376) = 0;
     at<bool>(self, 2357) = false;
     at<bool>(self, 2356) = false;
+    at<bool>(self, 7532) = true;
+    at<int>(self, 2360) = 0;
     return 0;
 }
 
@@ -1229,13 +1232,14 @@ void f_076328(void *self, int a, char *p)
     f_04a620(sub);
     at<void *>(self, 468) = self;
     at<void *>(sub, 28) = (char *)self + 456;
-    for (int k = 0; k < 10; k++)
-        at<int>(self, 476 + k * 4) = -1;
+    int i;
+    for (i = 0; i < 10; i++)
+        at<int>(self, 476 + i * 4) = -1;
     struct { B4 h, a, b; } t;
     t.h = *(B4 *)(p + 4);
     unsigned off = ((*(int *)&t.h & 1) == 0) * 8;
     unsigned o8 = off + 8;
-    int i = 0;
+    i = 0;
     if (*(int *)&t.h > 0) {
     char *q = (char *)(o8 + (unsigned)p);
     do {
@@ -1256,8 +1260,9 @@ void f_076328(void *self, int a, char *p)
 
 void f_076f98(void *);
 /* @draft 0x0759f0 us f_0759f0
-   Remaining difference: retail stores the link at sub+28 from the sub register (s4), not
-   folded into self+32; and the +453 and +36 byte stores are swapped. A typed Sub * (f_0731a0's
+   Remaining difference (1 word): retail stores the link at sub+28 from the sub register (s4), not
+   folded into self+32. The +453/+36 byte stores are right with 36 written first: sched1
+   hoists a store that is the last use of a register (REG_DEAD), here self. A typed Sub * (f_0731a0's
    form) gives sw 28(s4) but sched1 then puts the self+476 loop-pointer addiu above the link
    store (retail: 468 store, li -1, link store, addiu 476), so v0 is not reused: 3 -> 7 words.
    One shared `int i` for both loops was needed (the counter crosses calls, so sched1 hoists
@@ -1292,15 +1297,15 @@ void f_0759f0(void *self, int a, char *p)
     f_04a648(sub, a, (char *)self + 476, 0, 0, 0, 0);
     f_04b8a0(sub, (void *)f_06b7b4, 0);
     f_076f98((char *)self + 1272);
-    at<char>(self, 453) = 0;
     at<char>(self, 36) = 0;
+    at<char>(self, 453) = 0;
 }
 
 void f_077ecc(void *);
 /* @draft 0x0760fc us f_0760fc
    Remaining difference: retail stores self+456 at sub+28 from the sub register (s4), not
-   folded into self+32 (typed Sub * fixes it but adds 4 words, see f_0759f0); and the 960/964/36 stores come before the f_077ecc call (dbr puts
-   the +36 store in its slot). One shared `int i` for both loops was needed (counter in s1).
+   folded into self+32 (typed Sub * fixes it but adds 4 words, see f_0759f0); (1 word). The 956..36 stores are written before the f_077ecc call (dbr puts the +36
+   store in its slot). One shared `int i` for both loops was needed (counter in s1).
    WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the ten slots at self+968 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, clears the words at +956 and +960 and the bytes at +964 and +36, and runs f_077ecc on self+472. */
 void f_0760fc(void *self, int a, char *p)
 {
@@ -1331,10 +1336,10 @@ void f_0760fc(void *self, int a, char *p)
     f_04a648(sub, a, (char *)self + 968, 0, 0, 0, 0);
     f_04b8a0(sub, (void *)f_06b7b4, 0);
     at<int>(self, 956) = 0;
-    f_077ecc((char *)self + 472);
     at<int>(self, 960) = 0;
     at<char>(self, 964) = 0;
     at<char>(self, 36) = 0;
+    f_077ecc((char *)self + 472);
 }
 
 extern char D_1a5ffc[];
@@ -1363,7 +1368,7 @@ signed char f_073010(void *self, int c)
 
 /* @draft 0x076778 us f_076778
    Remaining difference: retail stores the link at sub+28 from the sub register (s4), not
-   folded into self+32 (typed Sub * fixes it but adds 4 words, see f_0759f0); and the tail stores come out 453, 523, 476, 521, 520, 36 where retail has 523, 476, 521, 520, 36, 453 (sched order).
+   folded into self+32 (typed Sub * fixes it but adds 4 words, see f_0759f0); (1 word). The tail stores match with the +522 store written last: it is then the last use of self and of the constant 1, and sched1 hoists it first.
    One shared `int i` for both loops was needed (the counter crosses calls, so sched1 hoists
    its li above f_04a620).
    WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+460 and self (at +472), sets the ten slots at self+480 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, sets the byte at +522 to 1 and clears the flags at +523, +521, +520, +36, +453 and the word at +476. */
@@ -1395,13 +1400,13 @@ void f_076778(void *self, int a, char *p)
     }
     f_04a648(sub, a, (char *)self + 480, 0, 0, 0, 0);
     f_04b8a0(sub, (void *)f_06b7b4, 0);
-    at<char>(self, 522) = 1;
     at<char>(self, 523) = 0;
     at<int>(self, 476) = 0;
     at<char>(self, 521) = 0;
     at<char>(self, 520) = 0;
     at<char>(self, 36) = 0;
     at<char>(self, 453) = 0;
+    at<char>(self, 522) = 1;
 }
 
 int atoi(const char *);
