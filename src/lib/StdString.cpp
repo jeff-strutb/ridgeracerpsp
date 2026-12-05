@@ -286,7 +286,7 @@ template bool __gnu_cxx::operator==<char*, S>(const __gnu_cxx::__normal_iterator
    WAITS: no
    entry/exit: as the C++ signature in the name. */
 
-/* @implements 0x14e240 us _ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_PKcS4_
+/* @implements 0x14e240 us _ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_S1_S1_
    WHAT IT DOES: replace(i1, i2, k1, k2): replaces the range with the chars k1..k2
    HOW: replace(i1 - begin, i2 - i1, k1, k2 - k1)
    WAITS: no

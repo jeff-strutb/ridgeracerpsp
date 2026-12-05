@@ -48,6 +48,19 @@ void f_1672a0(char *self, int v)
 
 extern void abort(void);
 
+static unsigned char dwarf_reg_size_table[176];
+
+/* @implements 0x1672a8 us init_dwarf_reg_size_table
+   WHAT IT DOES: fills the table of register sizes the unwinder uses when it copies registers:
+   every register of this target is 4 bytes.
+   HOW: the compiler's own __builtin_init_dwarf_reg_size_table writes the sizes.
+   WAITS: no
+   entry: nothing; exit: nothing */
+void init_dwarf_reg_size_table(void)
+{
+    __builtin_init_dwarf_reg_size_table(dwarf_reg_size_table);
+}
+
 /* @implements 0x167578 us f_167578
    WHAT IT DOES: Size in bytes of a value stored in an exception-table encoding: 0 for "omitted" (0xff),
    otherwise by the low three bits (0 pointer 4, 2 -> 2, 3 -> 4, 4 -> 8), anything else aborts.

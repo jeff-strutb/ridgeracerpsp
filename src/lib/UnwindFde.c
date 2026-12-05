@@ -19,9 +19,9 @@ extern unsigned int strlen(const char *);
 
 /* The encoded value readers of the previous object file (read_uleb128, read_sleb128,
    read_encoded_value_with_base and the others). */
-extern const ubyte *f_1675e8(const ubyte *p, uword *val);
-extern const ubyte *f_16761c(const ubyte *p, sword *val);
-extern const ubyte *f_167674(ubyte encoding, uword base, const ubyte *p, uword *val);
+extern const ubyte *read_uleb128_fde(const ubyte *p, uword *val);
+extern const ubyte *read_sleb128_fde(const ubyte *p, sword *val);
+extern const ubyte *read_encoded_value_with_base_fde(ubyte encoding, uword base, const ubyte *p, uword *val);
 extern unsigned int f_167578(ubyte encoding);
 
 #define DW_EH_PE_absptr 0x00
@@ -312,16 +312,16 @@ static int get_cie_encoding(const struct dwarf_cie *cie)
         return DW_EH_PE_absptr;
 
     p = aug + strlen((const char *)aug) + 1;
-    p = f_1675e8(p, &dummy);
-    p = f_16761c(p, &sdummy);
+    p = read_uleb128_fde(p, &dummy);
+    p = read_sleb128_fde(p, &sdummy);
     p++;
     aug++;
-    p = f_1675e8(p, &dummy);
+    p = read_uleb128_fde(p, &dummy);
     while (1) {
         if (*aug == 'R')
             return *p;
         else if (*aug == 'P')
-            p = f_167674(*p & 0x7F, 0, p + 1, &pdummy);
+            p = read_encoded_value_with_base_fde(*p & 0x7F, 0, p + 1, &pdummy);
         else if (*aug == 'L')
             p++;
         else
@@ -360,8 +360,8 @@ static int fde_single_encoding_compare(struct object *ob, const fde *x, const fd
     uword base, x_ptr, y_ptr;
 
     base = base_from_object(ob->s.b.encoding, ob);
-    f_167674(ob->s.b.encoding, base, x->pc_begin, &x_ptr);
-    f_167674(ob->s.b.encoding, base, y->pc_begin, &y_ptr);
+    read_encoded_value_with_base_fde(ob->s.b.encoding, base, x->pc_begin, &x_ptr);
+    read_encoded_value_with_base_fde(ob->s.b.encoding, base, y->pc_begin, &y_ptr);
 
     if (x_ptr > y_ptr)
         return 1;
@@ -382,10 +382,10 @@ static int fde_mixed_encoding_compare(struct object *ob, const fde *x, const fde
     uword x_ptr, y_ptr;
 
     x_encoding = get_cie_encoding((const struct dwarf_cie *)((const char *)&x->CIE_delta - x->CIE_delta));
-    f_167674(x_encoding, base_from_object(x_encoding, ob), x->pc_begin, &x_ptr);
+    read_encoded_value_with_base_fde(x_encoding, base_from_object(x_encoding, ob), x->pc_begin, &x_ptr);
 
     y_encoding = get_cie_encoding((const struct dwarf_cie *)((const char *)&y->CIE_delta - y->CIE_delta));
-    f_167674(y_encoding, base_from_object(y_encoding, ob), y->pc_begin, &y_ptr);
+    read_encoded_value_with_base_fde(y_encoding, base_from_object(y_encoding, ob), y->pc_begin, &y_ptr);
 
     if (x_ptr > y_ptr)
         return 1;
@@ -485,7 +485,7 @@ static unsigned long classify_object_over_fdes(struct object *ob, fde *this_fde)
                 ob->s.b.mixed_encoding = 1;
         }
 
-        f_167674(encoding, base, this_fde->pc_begin, &pc_begin);
+        read_encoded_value_with_base_fde(encoding, base, this_fde->pc_begin, &pc_begin);
 
         mask = f_167578(encoding);
         if (mask < sizeof(void *))
@@ -544,7 +544,7 @@ static void add_fdes(struct object *ob, struct fde_accumulator *accu, fde *this_
         } else {
             uword pc_begin, mask;
 
-            f_167674(encoding, base, this_fde->pc_begin, &pc_begin);
+            read_encoded_value_with_base_fde(encoding, base, this_fde->pc_begin, &pc_begin);
 
             mask = f_167578(encoding);
             if (mask < sizeof(void *))
@@ -599,8 +599,8 @@ static fde *linear_search_fdes(struct object *ob, fde *this_fde, void *pc)
             uword mask;
             const ubyte *p;
 
-            p = f_167674(encoding, base, this_fde->pc_begin, &pc_begin);
-            f_167674(encoding & 0x0F, 0, p, &pc_range);
+            p = read_encoded_value_with_base_fde(encoding, base, this_fde->pc_begin, &pc_begin);
+            read_encoded_value_with_base_fde(encoding & 0x0F, 0, p, &pc_range);
 
             mask = f_167578(encoding);
             if (mask < sizeof(void *))
@@ -660,8 +660,8 @@ static inline fde *binary_search_single_encoding_fdes(struct object *ob, void *p
         uword pc_begin, pc_range;
         const ubyte *p;
 
-        p = f_167674(encoding, base, f->pc_begin, &pc_begin);
-        f_167674(encoding & 0x0F, 0, p, &pc_range);
+        p = read_encoded_value_with_base_fde(encoding, base, f->pc_begin, &pc_begin);
+        read_encoded_value_with_base_fde(encoding & 0x0F, 0, p, &pc_range);
 
         if ((uword)pc < pc_begin)
             hi = i;
@@ -687,8 +687,8 @@ static inline fde *binary_search_mixed_encoding_fdes(struct object *ob, void *pc
         int encoding;
 
         encoding = get_cie_encoding(get_cie(f));
-        p = f_167674(encoding, base_from_object(encoding, ob), f->pc_begin, &pc_begin);
-        f_167674(encoding & 0x0F, 0, p, &pc_range);
+        p = read_encoded_value_with_base_fde(encoding, base_from_object(encoding, ob), f->pc_begin, &pc_begin);
+        read_encoded_value_with_base_fde(encoding & 0x0F, 0, p, &pc_range);
 
         if ((uword)pc < pc_begin)
             hi = i;
@@ -802,7 +802,7 @@ fini:
             encoding = get_cie_encoding(get_cie(ret));
         else
             encoding = ob->s.b.encoding;
-        f_167674(encoding, base_from_object(encoding, ob), ret->pc_begin, (uword *)&bases->func);
+        read_encoded_value_with_base_fde(encoding, base_from_object(encoding, ob), ret->pc_begin, (uword *)&bases->func);
     }
 
     return ret;
