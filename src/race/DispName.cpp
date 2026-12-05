@@ -72,7 +72,7 @@ Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 /* Absolute value in double precision. */
 static inline double Fabs(double x)
 {
-    if (x < 0.0)
+    if (!(x >= 0.0))
         x = -x;
     return x;
 }
@@ -235,12 +235,14 @@ void CDispName::f_0e6b1c()
    DRAFT: same size; everything past the first call matches. In the prologue retail keeps the
    frame counter in v0 and the corner initialiser's address in v1 (swapped here) and stores
    the initialiser's first word last, in the first call's delay slot; four statement orders
-   and declaration splits did not move it. The scorer also reports the second double
-   constant's high word (272.0) as differing, since it reads 8 bytes from the middle of the
-   constant.
+   and declaration splits did not move it. The two double compares of Fabs
+   are `!(x >= 0.0)` (retail calls __gedf2 and tests bltz; written `x < 0.0` it called __ltdf2).
    Cycle 2026-11-16: the m.m stores were issued y,z,x against retail's z,x,y (sched2 issues the
-   last independent store first); written x,y,z they now match (29 -> 23 words). The 23 left
-   are the prologue v0/v1 swap and the late initialiser word above, plus the 2 scorer words. */
+   last independent store first); written x,y,z they now match (29 -> 23 words). The 21 left
+   are the prologue v0/v1 swap and the late initialiser word above.
+   Swap, by allocpri (block-local ranking, rule 74): the initialiser address (8 refs, freq 2000, span 32)
+   ranks 3*2000/32*10 = 1875 and takes v0; the frame counter (5 refs, freq 1250, span 18) ranks 1388.
+   Retail needs the counter first: its span would have to be 12 or less (or the address below 1388). */
 unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
 {
     if (!D_27e888)
