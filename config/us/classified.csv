@@ -14,3 +14,8 @@ start,end,class,evidence
 0x163544,0x16401c,library,"libgcc __udivdi3 (0x163544) and __umoddi3 (0x163a94) (w16): _strtoull_r divides ULLONG_MAX by the base through them (a0:a1 = -1, a2:a3 = base)"
 0x167270,0x168d44,library,"libgcc unwind-dw2-fde.o (w15): __register_frame_info and the FDE search and sort EXACT under their library names; 0x1675e8 read_uleb128, 0x16761c read_sleb128, 0x167578 size_of_encoded_value, 0x167674 read_encoded_value_with_base"
 0x168d44,0x16e3fc,library,"newlib and its PSP syscall glue, libgcc fp-bit (w16): fclose, _strtoul_r, _strtoull_r, _strtoll_r, _open_r, __sccl, _mbrtowc_r, strchr, vfscanf, _read, _write, _close, _lseek and others EXACT from newlib's own text"
+0x131750,0x131b30,library,"libstdc++ <stdexcept> and ios_base::failure (w12): the D2/D0 destructors of domain_error ... underflow_error and failure's ctor/dtors/what EXACT from the toolchain's own headers"
+0x13253c,0x135814,library,"libstdc++ istream-inst (w12): `template class basic_istream<char>` members (sentry, get, getline, ignore, readsome, operator>>) EXACT from the toolchain's <istream>"
+0x137964,0x1479c8,library,"libstdc++ locale-inst (w12): 217 members of the char money/num/time/messages facets, __locale_cache, use_facet/has_facet and numpunct EXACT from the toolchain's <locale>"
+0x152190,0x1521e4,library,"libsupc++ operator delete 0x1521a8 and operator delete[] 0x1521c8 (w12), EXACT"
+0x159934,0x15a024,library,"libstdc++ stl_alloc pool allocator with its lock (w12): allocator<char>::deallocate 0x159c00 and the pool reallocate 0x159f5c EXACT"

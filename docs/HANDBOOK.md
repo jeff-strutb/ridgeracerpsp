@@ -115,3 +115,11 @@ Library code (w15, w16; each rule made the named functions EXACT):
 33. **PSP syscall glue**: `switch (fd) { case 0: h = sceKernelStdin(); ... default: h = fd; }`
     into a separate `h`, then `r = -9; if (h >= 0) r = sceIoX(h, ...); return r;` (0x1694ac,
     0x169550, 0x1696ac, 0x1697c8). Assigning back into fd changes the allocation.
+34. **Matching a library template object**: include the toolchain's header (`#define
+    _IN_GCC_LIB` first), write the explicit instantiations, compile to .s, align the compiler's
+    function order against retail's by size, tag each retail address with the aligned mangled
+    name, then name external callees and data from the grader's BADREF messages. The order of
+    explicit instantiations fixes the .bss id layout and the use_facet/has_facet order (tu 387,
+    w12).
+35. **An `extern "C"` callee not declared `throw()` adds an unwind landing pad** (0x1319f0 with
+    strncpy, w12).
