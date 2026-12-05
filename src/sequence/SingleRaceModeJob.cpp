@@ -537,7 +537,7 @@ void f_014dd0(int a, int b);
 void f_014ec8(int a);
 int f_0151f4(void);
 int f_0151e8(void);
-void StartReplaySave(MemoryStick *);
+void MemoryStickStartReplaySave(MemoryStick *);
 void MemoryStickStartGhostSave(MemoryStick *, int slot);
 int sprintf(char *, const char *, ...);
 void f_01833c(ScreenMgr *, ScreenReq *);
@@ -1758,7 +1758,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
     g_memoryStick.replayData = ghostSaveBuffer;
     g_memoryStick.replaySize = ghostSaveSize;
     g_memoryStick.replayText = g_ghostSaveText;
-    StartReplaySave(&g_memoryStick);
+    MemoryStickStartReplaySave(&g_memoryStick);
 }
 
 /* @implements 0x00c4b4 us SingleRaceState30SaveGhostDone
