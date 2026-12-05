@@ -14,7 +14,7 @@ extern "C" {
 unsigned int *WriteDitherAlternating(unsigned int *p);
 unsigned int *WriteDither(unsigned int *p);
 void *LoadTexturesIntoArea(int area, void *file, int id);
-void TransposeRotation(void *m, void *out);
+void WriteRotationTranspose(void *m, void *out);
 unsigned int *PutView(void *view, unsigned int *p) __asm__("_ZN5CView3Put");
 }
 
@@ -186,7 +186,7 @@ void CRaceEffects::DrawSkidMarks(View *view)
 void CRaceEffects::DrawView(View *view)
 {
     char *out = viewOverlay;
-    TransposeRotation(view->viewMatrix, out);
+    WriteRotationTranspose(view->viewMatrix, out);
     unsigned int *p = NextCallListStart();
     p = WriteDitherAlternating(p);
     p = LeavesDraw(&leaves, p);

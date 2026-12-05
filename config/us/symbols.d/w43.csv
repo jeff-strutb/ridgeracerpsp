@@ -36,4 +36,4 @@ addr,name,evidence
 0x0357cc,SkidMarksFree,"src/race/SkidMarks.cpp doc: frees the tracks and the strip pool"
 0x035818,SkidMarksDraw,"src/race/SkidMarks.cpp doc: draws the skid marks in the car's frame (selects the Blackmark texture, draws the pool's strips and each track's last piece)"
 0x022de4,LoadTexturesIntoArea,"src/rrbios/TextureManager.cpp doc: loads every texture of a texture file not yet loaded into a texture area, optionally renumbered from an id"
-0x0cdbc4,TransposeRotation,"src/system/ViewProjection.cpp doc: writes the transpose of a matrix's rotation part as a full matrix with no translation"
+0x0cdbc4,WriteRotationTranspose,"src/system/ViewProjection.cpp doc: writes the transpose of a matrix's rotation part as a full matrix with no translation"
