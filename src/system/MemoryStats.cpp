@@ -5,26 +5,26 @@
 #include <stdlib.h>
 
 struct CMemoryStats {
-    void f_0992ac();
-    void f_09923c();
+    void InitHeapStats();
+    void UpdateHeapStats();
 
     int top;
     struct mallinfo info;
 };
 
-/* @implements 0x09923c us f_09923c
+/* @implements 0x09923c us _ZN12CMemoryStats15UpdateHeapStatsEv
    WHAT IT DOES: Reads the heap statistics (mallinfo) into the monitor. */
-void CMemoryStats::f_09923c()
+void CMemoryStats::UpdateHeapStats()
 {
     info = mallinfo();
 }
 
-/* @implements 0x0992ac us f_0992ac
+/* @implements 0x0992ac us _ZN12CMemoryStats13InitHeapStatsEv
    WHAT IT DOES: Reads the heap statistics, then estimates the heap's start: the address of
    a freshly allocated (and freed) byte less the arena size in use. */
-void CMemoryStats::f_0992ac()
+void CMemoryStats::InitHeapStats()
 {
-    f_09923c();
+    UpdateHeapStats();
     top = (int)malloc(1);
     free((void *)top);
     top = top - (info.arena - info.keepcost);

@@ -26,13 +26,13 @@ union Word {
 
 class CRawCoder {
 public:
-    Code f_045128(unsigned char run, unsigned char sym);
-    int f_045168(Code *c);
+    Code Encode(unsigned char run, unsigned char sym);
+    int Decode(Code *c);
 };
 
-/* @implements 0x045128 us f_045128
+/* @implements 0x045128 us _ZN9CRawCoder6EncodeEhh
    WHAT IT DOES: The 9-bit code of a zero run (when run is given) or of a byte. */
-Code CRawCoder::f_045128(unsigned char run, unsigned char sym)
+Code CRawCoder::Encode(unsigned char run, unsigned char sym)
 {
     Code r;
     if (run != 0)
@@ -42,10 +42,10 @@ Code CRawCoder::f_045128(unsigned char run, unsigned char sym)
     return r;
 }
 
-/* @implements 0x045168 us f_045168
+/* @implements 0x045168 us _ZN9CRawCoder6DecodeEP4Code
    WHAT IT DOES: Decodes the 9-bit code at the top of c->bits into a byte (bits) or a zero run
    (len). Returns the code length, 9. */
-int CRawCoder::f_045168(Code *c)
+int CRawCoder::Decode(Code *c)
 {
     Word w;
     w.Set(c->bits);

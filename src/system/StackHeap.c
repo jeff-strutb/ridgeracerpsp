@@ -18,10 +18,10 @@ typedef struct Mark {
     char *pos;
 } Mark;
 
-/* @implements 0x0995e0 us f_0995e0
+/* @implements 0x0995e0 us StackHeapInit
    WHAT IT DOES: Sets the heap up on a block of the given size; without a block, allocates
    one (and owns it). Both ends start at the block's limits. */
-void f_0995e0(StackHeap *h, int size, char *block)
+void StackHeapInit(StackHeap *h, int size, char *block)
 {
     if (block == 0) {
         block = malloc(size);
@@ -34,9 +34,9 @@ void f_0995e0(StackHeap *h, int size, char *block)
     h->end[1] = h->limit;
 }
 
-/* @implements 0x099640 us f_099640
+/* @implements 0x099640 us StackHeapFree
    WHAT IT DOES: Frees the block if the heap owns it and clears the ends. */
-void f_099640(StackHeap *h)
+void StackHeapFree(StackHeap *h)
 {
     if (h->owned) {
         free(h->owned);
@@ -74,9 +74,9 @@ Mark StackHeapMark(StackHeap *h, int side)
     return r;
 }
 
-/* @implements 0x0996cc us f_0996cc
+/* @implements 0x0996cc us StackHeapFreeSpace
    WHAT IT DOES: Returns the free space between the two ends. */
-int f_0996cc(StackHeap *h)
+int StackHeapFreeSpace(StackHeap *h)
 {
     return h->end[1] - h->end[0];
 }
@@ -88,16 +88,16 @@ void StackHeapRelease(StackHeap *h, Mark m)
     h->end[m.side] = m.pos;
 }
 
-/* @implements 0x0996fc us f_0996fc
+/* @implements 0x0996fc us StackHeapReset
    WHAT IT DOES: Returns both ends to the block's limits. */
-void f_0996fc(StackHeap *h)
+void StackHeapReset(StackHeap *h)
 {
     h->end[0] = h->base;
     h->end[1] = h->limit;
 }
 
-/* @implements 0x099710 us f_099710
+/* @implements 0x099710 us StackHeapCheck
    WHAT IT DOES: Nothing (an empty check). */
-void f_099710(StackHeap *h)
+void StackHeapCheck(StackHeap *h)
 {
 }

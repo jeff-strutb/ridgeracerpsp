@@ -3,29 +3,29 @@
 
 /* The two display list buffers, the size of each, which one is being filled, the open chunk,
    and the low end of the frame's data taken from the back (owned by the graphics system). */
-extern void *D_23c1a8[2];
-extern unsigned int D_23c1b0;
-extern int D_23c1b4;
-extern unsigned int *D_23c1b8;
-extern char *D_23c1bc;
+extern void *g_displayLists[2];
+extern unsigned int g_displayListSize;
+extern int g_displayListIndex;
+extern unsigned int *g_openChunk;
+extern char *g_frameDataLow;
 
-/* @implements 0x022bc0 us f_022bc0
+/* @implements 0x022bc0 us ChunkLinkAddress
    WHAT IT DOES: returns where a chunk starting at or after the given address puts its link
    word, so that the commands after the link are 64 byte aligned. */
-unsigned int *f_022bc0(void *p)
+unsigned int *ChunkLinkAddress(void *p)
 {
     return (unsigned int *)((((unsigned int)p + 67) >> 6 << 6) - 4);
 }
 
-/* @implements 0x022bd4 us f_022bd4
+/* @implements 0x022bd4 us SwapDisplayList
    WHAT IT DOES: switches to the other display list buffer: its back end becomes the low end of
    the frame's data, and its first chunk becomes the open chunk. */
-void f_022bd4(void)
+void SwapDisplayList(void)
 {
-    int i = D_23c1b4 ^ 1;
-    char *buf = D_23c1a8[i];
+    int i = g_displayListIndex ^ 1;
+    char *buf = g_displayLists[i];
 
-    D_23c1bc = buf + D_23c1b0;
-    D_23c1b4 = i;
-    D_23c1b8 = f_022bc0(buf);
+    g_frameDataLow = buf + g_displayListSize;
+    g_displayListIndex = i;
+    g_openChunk = ChunkLinkAddress(buf);
 }

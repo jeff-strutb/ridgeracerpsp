@@ -54,19 +54,19 @@ void f_118c80(int func);
 void f_118ca0(int mask);
 void f_118d04(int x, int y, int w, int h);
 void f_118e30(int op, int src, int dst, unsigned int srcfix, unsigned int dstfix);
-unsigned int *f_022bc0(void *p);
-void f_022bd4(void);
+unsigned int *ChunkLinkAddress(void *p);
+void SwapDisplayList(void);
 }
 
 unsigned int f_021d38(void);
 
 /* The two display list buffers, the size of each, which one is being filled this frame, the
    end of the open call list chunk, and the low end of the data taken from the back. */
-void *D_23c1a8[2];
-unsigned int D_23c1b0;
-int D_23c1b4;
-unsigned int *D_23c1b8;
-char *D_23c1bc;
+void *g_displayLists[2];
+unsigned int g_displayListSize;
+int g_displayListIndex;
+unsigned int *g_openChunk;
+char *g_frameDataLow;
 
 /* The pixel format, which screen buffer is drawn this frame, the buffers' offsets in video
    memory (draw, display, depth) and their addresses, and whether depth is off for the
@@ -101,15 +101,15 @@ float D_1d19c0[16] = {
 void f_0213a0(unsigned int size)
 {
     size = (size >> 1) & ~15;
-    D_23c1b0 = size;
-    D_23c1a8[0] = f_125c4c(64, size);
-    D_23c1a8[1] = f_125c4c(64, size);
-    if (D_23c1a8[0] == 0 || D_23c1a8[1] == 0) {
+    g_displayListSize = size;
+    g_displayLists[0] = f_125c4c(64, size);
+    g_displayLists[1] = f_125c4c(64, size);
+    if (g_displayLists[0] == 0 || g_displayLists[1] == 0) {
         ErrorPrint("Error(PSPInit) : Displaylist buffer memory not allocated.");
         abort();
     }
     f_115e98();
-    f_115f8c(0, D_23c1a8[0], D_23c1b0);
+    f_115f8c(0, g_displayLists[0], g_displayListSize);
     D_23c1c4 = 0;
     f_117b98(1, 0, 512);
     D_23c1c0 = 1;
@@ -167,8 +167,8 @@ void f_0213a0(unsigned int size)
     f_116258();
     f_1165dc(0, 0);
     sceDisplayWaitVblankStart();
-    D_23c1b4 = 0;
-    f_022bd4();
+    g_displayListIndex = 0;
+    SwapDisplayList();
 }
 
 /* @implements 0x0216d8 us f_0216d8
@@ -176,7 +176,7 @@ void f_0213a0(unsigned int size)
    link word. */
 unsigned int *f_0216d8(void)
 {
-    return D_23c1b8 + 1;
+    return g_openChunk + 1;
 }
 
 /* Close the open chunk at p: link it to a new chunk aligned after p, which becomes the open
@@ -185,9 +185,9 @@ static inline void Link(void *p)
 {
     unsigned int **prev;
 
-    p = f_022bc0(p);
-    prev = (unsigned int **)D_23c1b8;
-    D_23c1b8 = (unsigned int *)p;
+    p = ChunkLinkAddress(p);
+    prev = (unsigned int **)g_openChunk;
+    g_openChunk = (unsigned int *)p;
     *prev = (unsigned int *)p;
 }
 
@@ -205,14 +205,14 @@ void f_0216e8(unsigned int *p)
    WHAT IT DOES: starts recording a call list into the open chunk of this frame's buffer. */
 void f_021720(void)
 {
-    f_115f8c(1, D_23c1b8 + 1, D_23c1b0);
+    f_115f8c(1, g_openChunk + 1, g_displayListSize);
 }
 
 /* The end of a recorded call list: link the open chunk to a new chunk after the list, then
    finish the list. */
 static inline void EndList(void)
 {
-    Link((char *)D_23c1b8 + f_1165c4() + 64);
+    Link((char *)g_openChunk + f_1165c4() + 64);
     f_116258();
 }
 
@@ -236,7 +236,7 @@ static inline unsigned int Align64(unsigned int w)
    commands written. */
 unsigned int *f_021798(int psm, unsigned int width, int height, unsigned int fbp, void *zbp)
 {
-    unsigned int *p = D_23c1b8 + 1;
+    unsigned int *p = g_openChunk + 1;
     unsigned int bw = Align64(width);
 
     *p++ = 0xd2000000 | psm;
@@ -281,9 +281,9 @@ void f_021880(unsigned int *p)
     *p++ = 0xd5000000 | 479 | (271 << 10);
     *p++ = 0xcc000000;
     *p++ = 0x0b000000;
-    p = f_022bc0(p);
-    prev = (unsigned int **)D_23c1b8;
-    D_23c1b8 = p;
+    p = ChunkLinkAddress(p);
+    prev = (unsigned int **)g_openChunk;
+    g_openChunk = p;
     *prev = p;
 }
 
@@ -295,7 +295,7 @@ void f_02199c(int psm, unsigned int width, int height, unsigned int fbp, unsigne
 {
     unsigned int bw;
 
-    f_115f8c(1, D_23c1b8 + 1, D_23c1b0);
+    f_115f8c(1, g_openChunk + 1, g_displayListSize);
     bw = (width + 63) >> 6 << 6;
     f_117c90(psm, fbp, bw);
     if (zbp) {
@@ -332,22 +332,22 @@ void f_021a80(void)
    frame's list buffer, for vertex data that lives until the frame is drawn. */
 char *f_021b38(unsigned int size)
 {
-    D_23c1bc -= (size + 63) >> 6 << 6;
-    return D_23c1bc;
+    g_frameDataLow -= (size + 63) >> 6 << 6;
+    return g_frameDataLow;
 }
 
 /* @implements 0x021b58 us f_021b58
    WHAT IT DOES: returns how much of this frame's list buffer is in use. */
 int f_021b58(void)
 {
-    return D_23c1b0 + ((char *)D_23c1b8 - D_23c1bc) + 4;
+    return g_displayListSize + ((char *)g_openChunk - g_frameDataLow) + 4;
 }
 
 /* @implements 0x021b80 us f_021b80
    WHAT IT DOES: returns how much of this frame's list buffer is still free. */
 int f_021b80(void)
 {
-    return D_23c1bc - (char *)D_23c1b8 - 4;
+    return g_frameDataLow - (char *)g_openChunk - 4;
 }
 
 /* @implements 0x021b9c us f_021b9c
@@ -370,16 +370,16 @@ void f_021bbc(void)
     f_1165dc(0, 0);
     sceDisplayWaitVblankStart();
     D_23c1c4 = (unsigned int)f_117e9c() != D_23c1c8[0];
-    *D_23c1b8 = 0;
-    p = (unsigned int *)D_23c1a8[D_23c1b4];
-    p = f_022bc0(p);
-    f_115f8c(0, D_23c1b8 + 1, D_23c1b0);
+    *g_openChunk = 0;
+    p = (unsigned int *)g_displayLists[g_displayListIndex];
+    p = ChunkLinkAddress(p);
+    f_115f8c(0, g_openChunk + 1, g_displayListSize);
     while (*p) {
         f_1164c8(p + 1);
         p = (unsigned int *)*p;
     }
     f_116258();
-    f_022bd4();
+    SwapDisplayList();
 }
 
 /* @implements 0x021c9c us f_021c9c
@@ -395,8 +395,8 @@ void f_021c9c(void)
 void f_021cb8(void)
 {
     f_021b9c();
-    free(D_23c1a8[0]);
-    free(D_23c1a8[1]);
+    free(g_displayLists[0]);
+    free(g_displayLists[1]);
     f_115f60();
 }
 

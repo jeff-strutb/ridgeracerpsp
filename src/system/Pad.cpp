@@ -15,9 +15,9 @@ int sceCtrlReadBufferPositive(SceCtrlData *pad_data, int count);
 }
 
 struct CPad {
-    void f_09936c(int repeatDelay, int repeatRate);
-    void f_0993ac(int i, unsigned int bit);
-    void f_0993fc();
+    void InitPad(int repeatDelay, int repeatRate);
+    void StepRepeat(int i, unsigned int bit);
+    void ReadPad();
 
     unsigned int buttons;
     unsigned int prev;
@@ -44,12 +44,12 @@ struct CDebugText {
 
 CDebugText D_24517c;
 CPad g_padReader;
-SceCtrlData D_2451e4;
+SceCtrlData g_padData;
 
-/* @implements 0x09936c us f_09936c
+/* @implements 0x09936c us _ZN4CPad7InitPadEii
    WHAT IT DOES: Clears the pad state and sets the key repeat's first delay and rate; every
    button's repeat count starts at the delay. */
-void CPad::f_09936c(int repeatDelay, int repeatRate)
+void CPad::InitPad(int repeatDelay, int repeatRate)
 {
     int i;
     this->repeatRate = repeatRate;
@@ -64,11 +64,11 @@ void CPad::f_09936c(int repeatDelay, int repeatRate)
         count[i] = repeatDelay;
 }
 
-/* @implements 0x0993ac us f_0993ac
+/* @implements 0x0993ac us _ZN4CPad10StepRepeatEij
    WHAT IT DOES: Key repeat of one button: while held, counts down and adds the button to
    the repeat set each time the count runs out (restarting at the rate); when released,
    restarts the count at the first delay. */
-void CPad::f_0993ac(int i, unsigned int bit)
+void CPad::StepRepeat(int i, unsigned int bit)
 {
     if (buttons & bit) {
         if (--count[i] == 0) {
@@ -80,13 +80,13 @@ void CPad::f_0993ac(int i, unsigned int bit)
     }
 }
 
-/* @implements 0x0993fc us f_0993fc
+/* @implements 0x0993fc us _ZN4CPad7ReadPadEv
    WHAT IT DOES: Reads the pad: keeps the previous buttons, reads the new ones and the
    stick (centred; zero while a hold or system button is down), sets the newly pressed
    buttons and runs the key repeat of the fourteen buttons. */
-void CPad::f_0993fc()
+void CPad::ReadPad()
 {
-    SceCtrlData *d = &D_2451e4;
+    SceCtrlData *d = &g_padData;
     prev = buttons;
     sceCtrlReadBufferPositive(d, 1);
     buttons = d->Buttons;
@@ -98,20 +98,20 @@ void CPad::f_0993fc()
         y = d->Ly - 128;
     }
     repeat = pressed = buttons & ~prev;
-    f_0993ac(0, 0x10);
-    f_0993ac(1, 0x40);
-    f_0993ac(2, 0x80);
-    f_0993ac(3, 0x20);
-    f_0993ac(4, 0x2000);
-    f_0993ac(5, 0x4000);
-    f_0993ac(6, 0x1000);
-    f_0993ac(7, 0x8000);
-    f_0993ac(8, 0x100);
-    f_0993ac(9, 0x200);
-    f_0993ac(10, 0x1);
-    f_0993ac(11, 0x8);
-    f_0993ac(12, 0x10000);
-    f_0993ac(13, 0x20000);
+    StepRepeat(0, 0x10);
+    StepRepeat(1, 0x40);
+    StepRepeat(2, 0x80);
+    StepRepeat(3, 0x20);
+    StepRepeat(4, 0x2000);
+    StepRepeat(5, 0x4000);
+    StepRepeat(6, 0x1000);
+    StepRepeat(7, 0x8000);
+    StepRepeat(8, 0x100);
+    StepRepeat(9, 0x200);
+    StepRepeat(10, 0x1);
+    StepRepeat(11, 0x8);
+    StepRepeat(12, 0x10000);
+    StepRepeat(13, 0x20000);
 }
 
 /* @implements 0x099570 us __static_initialization_and_destruction_0
