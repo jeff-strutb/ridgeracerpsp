@@ -220,3 +220,14 @@ From swg::MovieController's drawing code (w37; each rule made the named function
 63. **A copy through an inline method with reference parameters** (`xf.Set(world, worldCx)`) gives
     pointer-based copies through shared base registers; a direct member assignment gives constant
     offsets (0x15e2e0).
+64. **A `new` whose placement argument can throw, inside one full expression**
+    (`r->Submit(new (r->Alloc(20)) T(...))`), gives retail's unwind pad that re-evaluates the
+    placement call; two statements give no pad. Read the renderer into a local first, and use a
+    `throw()` placement new with an inline empty placement delete (the ApplyAndQueue templates
+    0x15c520, 0x15cac8, 0x15cce0, 0x15cf1c, 0x15d154, w34).
+65. **Explicit instantiations of a class whose constructors should inline go after the code that
+    constructs it**; placed first, the constructor stays a call (0x15c8a4 family, w34).
+66. **Alias sets decide what sched1 hoists above a store**: pointer-typed fields don't conflict with
+    int stores, distinct fields of one struct never conflict, array elements do; a `bool` flag
+    doesn't act as alias set 0 the way a `char` does (CCamOnBoard 0x0f4330, Movie 0x15ba88). Two
+    products passed as setter arguments load both operands first (Scale 0x15d494, w34).
