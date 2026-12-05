@@ -4,17 +4,16 @@
 #include <errno.h>
 #include <reent.h>
 
-/* @draft 0x169cc8 us __sflags
-   NOTE: 4 bytes over. Retail tests *mode == 0 first (skip), then *mode == '+', then mode[1] == '+' with no 'b' compare; the forms tried (*mode == '+' || (*mode == 'b' && mode[1] == '+'), the b skipped first, *mode && mode[1] == '+') all give 168 bytes; cause not found.
+/* @implements 0x169cc8 us __sflags
    WHAT IT DOES: Converts an fopen mode string to stdio flags and open flags.
-   HOW: the first letter (r, w, a) picks read, write (create, truncate) or append (create); a following + (or b+) turns it read/write; an unknown first letter sets EINVAL and gives 0.
+   HOW: the first letter (r, w, a) picks read, write (create, truncate) or append (create); a + or b+ after it turns it read/write (the mode string is read by offset, never advanced; append also sets __SAPP); an unknown first letter sets EINVAL and gives 0.
    WAITS: no
    entry: ptr, mode, optr; exit: the stdio flags (0 on error), *optr the open flags */
 int __sflags(struct _reent *ptr, const char *mode, int *optr)
 {
     register int ret, m, o;
 
-    switch (*mode++) {
+    switch (*mode) {
 
     case 'r': /* open for reading */
         ret = __SRD;
@@ -29,7 +28,7 @@ int __sflags(struct _reent *ptr, const char *mode, int *optr)
         break;
 
     case 'a': /* open for appending */
-        ret = __SWR;
+        ret = __SWR | __SAPP;
         m = O_WRONLY;
         o = O_CREAT | O_APPEND;
         break;
@@ -40,7 +39,7 @@ int __sflags(struct _reent *ptr, const char *mode, int *optr)
     }
 
     /* [rwa]\+ or [rwa]b\+ means read and write */
-    if (*mode == '+' || (*mode && mode[1] == '+')) {
+    if (mode[1] && (mode[1] == '+' || mode[2] == '+')) {
         ret = __SRW;
         m = O_RDWR;
     }
