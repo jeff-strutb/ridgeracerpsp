@@ -1410,7 +1410,7 @@ extern const float kMat33ToQuatGimbalEpsilon, kMat33ToQuatDupGimbalEpsilon, kMat
    WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
    HOW: the Euler path of Mat33ToRotationVector without its axis shortcut.
    WAITS: no
-   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+   entry: d = result quaternion, m = the matrix; exit: d filled  */
 void Mat33ToQuatViaEuler(Quat4 *d, const float *m)
 {
     Euler e;
@@ -1434,7 +1434,7 @@ void Mat33ToQuatViaEuler(Quat4 *d, const float *m)
    WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
    HOW: the Euler path of Mat33ToRotationVector without its axis shortcut.
    WAITS: no
-   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+   entry: d = result quaternion, m = the matrix; exit: d filled  */
 void Mat33ToQuatViaEulerDup(Quat4 *d, const float *m)
 {
     Euler e;
@@ -1458,7 +1458,7 @@ void Mat33ToQuatViaEulerDup(Quat4 *d, const float *m)
    WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
    HOW: the Euler path of Mat34ToRotationVector without its axis shortcut.
    WAITS: no
-   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+   entry: d = result quaternion, m = the matrix; exit: d filled  */
 void Mat34ToQuatViaEuler(Quat4 *d, const float *m)
 {
     Euler e;
@@ -1482,7 +1482,7 @@ void Mat34ToQuatViaEuler(Quat4 *d, const float *m)
    WrapAngleSplitTurn, with a gimbal fallback when the cosine of the middle angle is tiny, and EulerToQuatDup builds the quaternion.
    HOW: the Euler path of Mat34ToRotationVector without its axis shortcut.
    WAITS: no
-   entry: d = result quaternion, m = the matrix; exit: d filled (unreached: nothing in the static map calls it) */
+   entry: d = result quaternion, m = the matrix; exit: d filled  */
 void Mat34ToQuatViaEulerDup(Quat4 *d, const float *m)
 {
     Euler e;

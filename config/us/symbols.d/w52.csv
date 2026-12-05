@@ -3,3 +3,4 @@ addr,name,evidence
 0x1ac020,kMat33ToQuatDupGimbalEpsilon,gimbal threshold of the twin 0x09e770 (src/system/RotationMath.cpp Mat33ToQuatViaEulerDup)
 0x1ac050,kMat34ToQuatGimbalEpsilon,gimbal threshold of 0x0a0a2c (src/system/RotationMath.cpp Mat34ToQuatViaEuler)
 0x1ac054,kMat34ToQuatDupGimbalEpsilon,gimbal threshold of the twin 0x0a0bfc (src/system/RotationMath.cpp Mat34ToQuatViaEulerDup)
+0x1ac118,Orthonormalize33RowOrder,"six row orders (kept, made perpendicular, replaced by the cross product) indexed by the order argument, three signed bytes each (src/system/Matrix33.cpp Mat33::Orthonormalize)"

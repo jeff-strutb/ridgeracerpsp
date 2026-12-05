@@ -1,5 +1,7 @@
 /* The three by three float matrix of the camera math library (retail 0x09d038 to 0x09d228). */
 
+#include <math.h>
+
 extern "C" {
 float SinPolyHalfTurn(float a);
 float CosPolyHalfTurn(float a);
@@ -30,7 +32,25 @@ struct Vec3 {
     Vec3 &SetTransposedProduct(const Mat33 &m, const Vec3 &a);
     Vec3 &SetTransposedProductViaCall(const Mat33 &m, const Vec3 &a);
     Vec3 &SetProduct(const Mat33 &m, const Vec3 &a);
+    Vec3 &SetCross(const Vec3 &a, const Vec3 &b);
 };
+
+/* A row of four floats. */
+struct Vec4 {
+    float v[4];
+    Vec4() {}
+    Vec4(float x, float y, float z, float w)
+    {
+        v[0] = x;
+        v[1] = y;
+        v[2] = z;
+        v[3] = w;
+    }
+};
+
+/* Row orders for the orthonormalisation: kept, made perpendicular, replaced by the cross
+   product. */
+extern "C" const signed char Orthonormalize33RowOrder[6][3];
 
 struct Mat33 {
     float m[3][3];
@@ -45,6 +65,7 @@ struct Mat33 {
     Mat33(const Mat33 &s);
     Mat33(const VMatrix &s);
     Mat33 &SetIdentity();
+    Mat33 &Orthonormalize(int order);
     float Determinant() const __attribute__((weak));
     Mat33 &SetInverse(const Mat33 &s);
     Mat33 &Transpose();
@@ -165,6 +186,40 @@ Mat33 &Mat33::SetIdentity()
     m[2][0] = 0;
     m[2][1] = 0;
     m[0][0] = m[1][1] = m[2][2] = 1.0f;
+    return *this;
+}
+
+/* Scales the first three floats to unit length. */
+static inline void Normalize(float *v, float one)
+{
+    float inv = one / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    v[0] = v[0] * inv;
+    v[1] = v[1] * inv;
+    v[2] = v[2] * inv;
+}
+
+/* @implements 0x09dabc us _ZN5Mat3314OrthonormalizeEi
+   WHAT IT DOES: Re-orthonormalises the three rows in place (Gram-Schmidt) in the row order
+   chosen by the code: the first row normalised, the second made perpendicular to it and
+   normalised, the third replaced by their cross product (with 1 written after it, into the
+   next row's first word); returns the matrix. The 3x3 twin of Mat34::Orthonormalize.
+   WAITS: no
+   entry: this, row order code 0..5; exit: this. The constant 1.0f is a local (see Mat34::Orthonormalize). */
+Mat33 &Mat33::Orthonormalize(int order)
+{
+    float *a = m[Orthonormalize33RowOrder[order][0]];
+    float *b = m[Orthonormalize33RowOrder[order][1]];
+    float *c = m[Orthonormalize33RowOrder[order][2]];
+    float one = 1.0f;
+    Normalize(a, one);
+    float d = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
+    Vec4 p(d * a[0], d * a[1], d * a[2], one);
+    b[0] = b[0] - p.v[0];
+    b[1] = b[1] - p.v[1];
+    b[2] = b[2] - p.v[2];
+    Normalize(b, one);
+    ((Vec3 *)&p)->SetCross(*(Vec3 *)a, *(Vec3 *)b);
+    *(Vec4 *)c = p;
     return *this;
 }
 

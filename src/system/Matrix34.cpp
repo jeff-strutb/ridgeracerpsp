@@ -191,34 +191,36 @@ Mat34 &Mat34::SetIdentity()
 }
 
 /* Scales the first three floats to unit length. */
-static inline void Normalize(float *v)
+static inline void Normalize(float *v, float one)
 {
-    float inv = 1.0f / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    float inv = one / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     v[0] = v[0] * inv;
     v[1] = v[1] * inv;
     v[2] = v[2] * inv;
 }
 
-/* @draft 0x09ff78 us _ZN5Mat3414OrthonormalizeEi
+/* @implements 0x09ff78 us _ZN5Mat3414OrthonormalizeEi
    WHAT IT DOES: Re-orthonormalises the three rows in place (Gram-Schmidt) in the row order
    chosen by the code: the first row normalised, the second made perpendicular to it and
    normalised, the third replaced by their cross product (with 1 as its fourth word); returns
    the matrix.
-   Remaining difference: scheduling only. The row codes' second and third bytes load in the
-   opposite order to retail, and the third row's address and the constant's lui are placed
-   around the sqrt.s instead of after it (a tie in sched1/sched2, not yet pinned down). */
+   WAITS: no
+   entry: this, row order code 0..5; exit: this.
+   The constant 1.0f is a local passed to the normalising helper and stored as the fourth word:
+   the constant's load is then emitted before the first sqrt's branch (retail), not after it. */
 Mat34 &Mat34::Orthonormalize(int order)
 {
     float *a = m[OrthonormalizeRowOrder[order][0]];
     float *b = m[OrthonormalizeRowOrder[order][1]];
     float *c = m[OrthonormalizeRowOrder[order][2]];
-    Normalize(a);
+    float one = 1.0f;
+    Normalize(a, one);
     float d = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
-    Vec4 p(d * a[0], d * a[1], d * a[2], 1.0f);
+    Vec4 p(d * a[0], d * a[1], d * a[2], one);
     b[0] = b[0] - p.v[0];
     b[1] = b[1] - p.v[1];
     b[2] = b[2] - p.v[2];
-    Normalize(b);
+    Normalize(b, one);
     ((Vec3 *)&p)->SetCross(*(Vec3 *)a, *(Vec3 *)b);
     *(Vec4 *)c = p;
     return *this;
