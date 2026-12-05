@@ -25,20 +25,21 @@ Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
 int f_0cc8c8(void *view, const Vec4 &centre, float r);
-void f_028c70(void);
-void f_028ca8(void);
-void f_028d94(Matrix *m);
 void SetIdentityTransform(void);
-void f_0284bc(float a);
-void f_0284fc(float a);
-void f_02853c(float a);
-void f_0287cc(float x, float y, float z);
-void f_02884c(float x, float y, float z);
-void f_02880c(float x, float y, float z);
-void f_028748(const Matrix *m);
-void f_028e9c(const void *m);
+void RotateX(float a);
+void RotateY(float a);
+void RotateZ(float a);
+void Translate(float x, float y, float z);
+void Scale(float x, float y, float z);
+void SetTranslation(float x, float y, float z);
+void MultiplyTransform(const Matrix *m);
 int f_0fed54(int obj, Matrix *m, int arg, int mode);
 }
+
+void PushTransform(void);
+void PopTransform(void);
+void StoreTransform(Matrix *m);
+void LoadTransform(const Matrix *m);
 
 /* A course object of the event data: its bounding spheres, its distance along the course
    and its draw radius. */
@@ -331,15 +332,15 @@ struct HatoBird {
         MotKey k0, k1;
         f_0e0778(&k0, &anim, 0, 0);
         f_0e0778(&k1, &anim, 0, 1);
-        f_028c70();
+        PushTransform();
         SetIdentityTransform();
-        f_0287cc(k0.t[0], k0.t[1], k0.t[2]);
-        f_02853c(Rad(k1.r[2]));
-        f_0284fc(Rad(k1.r[1]));
-        f_0284bc(Rad(k1.r[0]));
-        f_02884c(k0.s[0], k0.s[1], k0.s[2]);
-        f_028d94(&m);
-        f_028ca8();
+        Translate(k0.t[0], k0.t[1], k0.t[2]);
+        RotateZ(Rad(k1.r[2]));
+        RotateY(Rad(k1.r[1]));
+        RotateX(Rad(k1.r[0]));
+        Scale(k0.s[0], k0.s[1], k0.s[2]);
+        StoreTransform(&m);
+        PopTransform();
     }
 };
 
@@ -514,21 +515,21 @@ int CEvent00::Run(EventWork *w, int arg)
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_0287cc(p.x, p.y, p.z);
+    Translate(p.x, p.y, p.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
-        f_02853c(r.z);
-        f_0284fc(r.y);
-        f_0284bc(r.x);
+        RotateZ(r.z);
+        RotateY(r.y);
+        RotateX(r.x);
     }
     if (w->ev->flags & 2) {
         Vec3 s = f_0dad14(w->ev);
-        f_02884c(s.x, s.y, s.z);
+        Scale(s.x, s.y, s.z);
     }
-    f_028d94(&m);
-    f_028ca8();
+    StoreTransform(&m);
+    PopTransform();
     return f_0fed54(obj, &m, arg, -1);
 }
 
@@ -584,9 +585,9 @@ int CEvent01::Run(EventWork *w, int arg)
     if (ev->flags & 2) {
         Vec3 s = f_0dad14(ev);
         SetIdentityTransform();
-        f_028748(&D_2542b0);
-        f_02884c(s.x, s.y, s.z);
-        f_028d94(&m);
+        MultiplyTransform(&D_2542b0);
+        Scale(s.x, s.y, s.z);
+        StoreTransform(&m);
         ev = w->ev;
     } else
         m = D_2542b0;
@@ -738,9 +739,9 @@ int CEvent02::Run(EventWork *w, int arg)
     if (ev->flags & 2) {
         Vec3 s = f_0dad14(ev);
         SetIdentityTransform();
-        f_028748(&D_2542f0);
-        f_02884c(s.x, s.y, s.z);
-        f_028d94(&m);
+        MultiplyTransform(&D_2542f0);
+        Scale(s.x, s.y, s.z);
+        StoreTransform(&m);
         ev = w->ev;
     } else
         m = D_2542f0;
@@ -817,12 +818,12 @@ int CEvent04::Run(EventWork *w, int arg)
     p.w = 1.0f;
     obj = ev->obj;
     m = D_2542b0;
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_02880c(p.x, p.y, p.z);
-    f_028748(&m);
-    f_028d94(&m);
-    f_028ca8();
+    SetTranslation(p.x, p.y, p.z);
+    MultiplyTransform(&m);
+    StoreTransform(&m);
+    PopTransform();
     return f_0fed54(obj, &m, arg, -1);
 }
 
@@ -920,11 +921,11 @@ int CEvent06::Run(EventWork *w, int arg)
     int n = w->ev->obj;
     Matrix m;
 
-    f_028c70();
-    f_028e9c(sh->m48);
-    f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
-    f_028d94(&m);
-    f_028ca8();
+    PushTransform();
+    LoadTransform((const Matrix *)sh->m48);
+    Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    StoreTransform(&m);
+    PopTransform();
     if (g_mapManager.m12144.Obj(n)->m4[0] & 0x40)
         return f_0ff388(n, &m, arg, -1);
     return f_0fed54(n, &m, arg, -1);
@@ -1001,40 +1002,40 @@ int CEvent21::Run(EventWork *w, int arg)
     Matrix m;
     int k;
 
-    f_028c70();
-    f_028e9c(sh->m48);
-    f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    PushTransform();
+    LoadTransform((const Matrix *)sh->m48);
+    Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
-        f_02853c(r.z);
-        f_0284fc(r.y);
-        f_0284bc(r.x);
+        RotateZ(r.z);
+        RotateY(r.y);
+        RotateX(r.x);
     }
-    f_028d94(&m);
+    StoreTransform(&m);
     arg = f_0fed54(w->ev->obj, &m, arg, -1);
     k = (w->ev->flags >> 14) & 7;
-    f_028c70();
+    PushTransform();
     if (k > 0) {
         if (!(w->ev->flags & 0x80000)) {
-            f_0287cc(0.0f, 4400.0f, 100.0f);
-            f_0284bc(1.5707964f);
+            Translate(0.0f, 4400.0f, 100.0f);
+            RotateX(1.5707964f);
         } else {
-            f_0287cc(0.0f, 0.0f, -8200.0f);
-            f_0284fc(3.14159f);
+            Translate(0.0f, 0.0f, -8200.0f);
+            RotateY(3.14159f);
         }
-        f_02853c(sh->m1152 * 6.2831855f * 1.52587890625e-05f);
-        f_028d94(&m);
+        RotateZ(sh->m1152 * 6.2831855f * 1.52587890625e-05f);
+        StoreTransform(&m);
         arg = f_0fed54(*f_0dad68(w->ev, 0x1c000, 0), &m, arg, -1);
     }
-    f_028ca8();
+    PopTransform();
     if (k >= 2) {
-        f_0287cc(0.0f, 774.0f, -5477.0f);
-        f_0284fc(1.5707964f);
-        f_02853c(sh->m1152 * 6.2831855f * 1.52587890625e-05f);
-        f_028d94(&m);
+        Translate(0.0f, 774.0f, -5477.0f);
+        RotateY(1.5707964f);
+        RotateZ(sh->m1152 * 6.2831855f * 1.52587890625e-05f);
+        StoreTransform(&m);
         arg = f_0fed54(*f_0dad68(w->ev, 0x1c000, 1), &m, arg, -1);
     }
-    f_028ca8();
+    PopTransform();
     return arg;
 }
 
@@ -1088,20 +1089,20 @@ int CEvent16::Run(EventWork *w, int arg)
     Matrix m;
     float a;
 
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_02880c(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    SetTranslation(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
-        f_02853c(r.z);
-        f_0284fc(r.y);
-        f_0284bc(r.x);
+        RotateZ(r.z);
+        RotateY(r.y);
+        RotateX(r.x);
     }
     a = sh->angle * 6.2831855f * 1.52587890625e-05f;
     f_0ccaec(&a);
-    f_02853c(a);
-    f_028d94(&m);
-    f_028ca8();
+    RotateZ(a);
+    StoreTransform(&m);
+    PopTransform();
     return f_0fed54(n, &m, arg, -1);
 }
 
@@ -1202,11 +1203,11 @@ int CEvent24::Run(EventWork *w, int arg)
     int den = *f_0dad68(w->ev, 0xe00000, 2);
     k = ((D_23faec - w->m24) << 10) / (period * 60) % count;
     a = (float)num / (float)den;
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_02880c(p.x, p.y, p.z);
-    f_028d94(&m);
-    f_028ca8();
+    SetTranslation(p.x, p.y, p.z);
+    StoreTransform(&m);
+    PopTransform();
     return f_0ff0ec(obj + k, &m, arg, -1, a, 0.0f);
 }
 
@@ -1300,17 +1301,17 @@ int CEvent23::Run(EventWork *w, int arg)
         period = -period;
     t = (D_23faec - w->m24) << 10;
     cur = t / period % count;
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_02880c(p.x, p.y, p.z);
+    SetTranslation(p.x, p.y, p.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
-        f_02853c(r.z);
-        f_0284fc(r.y);
-        f_0284bc(r.x);
+        RotateZ(r.z);
+        RotateY(r.y);
+        RotateX(r.x);
     }
-    f_028d94(&m);
-    f_028ca8();
+    StoreTransform(&m);
+    PopTransform();
     for (i = 0; i < count; i++) {
         cycle = count * period;
         if (i == cur) {
@@ -1402,32 +1403,32 @@ int CEvent18::Run(EventWork *w, int arg)
         int *h = &sh->hidden[i];
         if (*h > 0)
             continue;
-        f_028c70();
+        PushTransform();
         SetIdentityTransform();
-        f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+        Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
         if (w->ev->flags & 1) {
             Vec3 r = f_0dacd4(w->ev);
-            f_02853c(WrapAngle(r.z));
-            f_0284fc(WrapAngle(r.y));
-            f_0284bc(WrapAngle(r.x));
+            RotateZ(WrapAngle(r.z));
+            RotateY(WrapAngle(r.y));
+            RotateX(WrapAngle(r.x));
         }
         {
             Vec4 *o = &sh->offsets[i];
-            f_0287cc(o->x, o->y, o->z);
+            Translate(o->x, o->y, o->z);
         }
         if (w->ev->flags & 1) {
             Vec3 r = f_0dacd4(w->ev);
-            f_0284bc(ReverseAngle(r.x));
-            f_0284fc(ReverseAngle(r.y));
-            f_02853c(ReverseAngle(r.z));
+            RotateX(ReverseAngle(r.x));
+            RotateY(ReverseAngle(r.y));
+            RotateZ(ReverseAngle(r.z));
         }
         if (w->ev->flags & 2) {
             Vec3 sc = f_0dad14(w->ev);
-            f_02884c(sc.x, sc.y, sc.z);
+            Scale(sc.x, sc.y, sc.z);
         }
-        f_028748(&D_2542b0);
-        f_028d94(&m);
-        f_028ca8();
+        MultiplyTransform(&D_2542b0);
+        StoreTransform(&m);
+        PopTransform();
         arg = f_0fed54(obj, &m, arg, -1);
     }
     return arg;
@@ -1551,30 +1552,30 @@ int CEvent17::Run(EventWork *w, int arg)
         len = *f_0dad68(w->ev, 0xe00000, 5);
     }
     int face = !(w->ev->flags & 0x80000);
-    f_028c70();
+    PushTransform();
     for (int i = 0; i < sh->count; i++) {
         HatoBird *b = &sh->birds[i];
         SetIdentityTransform();
         float bx = b->x;
         float tz = w->ev->pos.z + b->z;
         float tx = w->ev->pos.x + bx;
-        f_0287cc(tx, w->ev->pos.y, tz);
+        Translate(tx, w->ev->pos.y, tz);
         if (!face && (w->ev->flags & 1)) {
             Vec3 r = f_0dacd4(w->ev);
-            f_02853c(r.z);
-            f_0284fc(r.y);
-            f_0284bc(r.x);
+            RotateZ(r.z);
+            RotateY(r.y);
+            RotateX(r.x);
         }
-        f_028748(&b->m);
+        MultiplyTransform(&b->m);
         if (face)
-            f_028748(&D_2542b0);
+            MultiplyTransform(&D_2542b0);
         else if (w->ev->flags & 1) {
             Vec3 r = f_0dacd4(w->ev);
-            f_02853c(r.z);
-            f_0284fc(r.y);
-            f_0284bc(r.x);
+            RotateZ(r.z);
+            RotateY(r.y);
+            RotateX(r.x);
         }
-        f_028d94(&m);
+        StoreTransform(&m);
         int frame = 0;
         if (b->state == 2) {
             float t = b->speed * 1024.0f;
@@ -1584,7 +1585,7 @@ int CEvent17::Run(EventWork *w, int arg)
         }
         arg = f_0fed54(w->ev->obj + frame, &m, arg, -1);
     }
-    f_028ca8();
+    PopTransform();
     return arg;
 }
 
@@ -1680,23 +1681,23 @@ int CEvent19::Run(EventWork *w, int arg)
 {
     Matrix m;
 
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
-        f_02853c(r.z);
-        f_0284fc(r.y);
-        f_0284bc(r.x);
+        RotateZ(r.z);
+        RotateY(r.y);
+        RotateX(r.x);
     }
     if (!(w->ev->flags & 0x80000))
-        f_028748(&D_2542b0);
+        MultiplyTransform(&D_2542b0);
     if (w->ev->flags & 2) {
         Vec3 sc = f_0dad14(w->ev);
-        f_02884c(sc.x, sc.y, sc.z);
+        Scale(sc.x, sc.y, sc.z);
     }
-    f_028d94(&m);
-    f_028ca8();
+    StoreTransform(&m);
+    PopTransform();
     return f_0fed54(w->ev->obj, &m, arg, (w->m24 << 24) | 0xffffff);
 }
 
@@ -1772,21 +1773,21 @@ int CEvent34::Run(EventWork *w, int arg)
     EvTimer *t = (EvTimer *)w->shared->p;
     Matrix m;
 
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
+    Translate(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
-        f_02853c(r.z);
-        f_0284fc(r.y);
-        f_0284bc(r.x);
+        RotateZ(r.z);
+        RotateY(r.y);
+        RotateX(r.x);
     }
     if (w->ev->flags & 2) {
         Vec3 sc = f_0dad14(w->ev);
-        f_02884c(sc.x, sc.y, sc.z);
+        Scale(sc.x, sc.y, sc.z);
     }
-    f_028d94(&m);
-    f_028ca8();
+    StoreTransform(&m);
+    PopTransform();
     return f_0fed54(w->ev->obj + t->time / (t->period * 60) % t->count, &m, arg, -1);
 }
 
@@ -1858,15 +1859,15 @@ public:
         Step();
         f_0e0778(&k0, &anim, 0, 0);
         f_0e0778(&k1, &anim, 0, 1);
-        f_028c70();
+        PushTransform();
         SetIdentityTransform();
-        f_0287cc(k0.t[0], k0.t[1], k0.t[2]);
-        f_02853c(Rad(k1.r[2]));
-        f_0284fc(Rad(k1.r[1]));
-        f_0284bc(Rad(k1.r[0]));
-        f_02884c(k0.s[0], k0.s[1], k0.s[2]);
-        f_028d94((Matrix *)matrix);
-        f_028ca8();
+        Translate(k0.t[0], k0.t[1], k0.t[2]);
+        RotateZ(Rad(k1.r[2]));
+        RotateY(Rad(k1.r[1]));
+        RotateX(Rad(k1.r[0]));
+        Scale(k0.s[0], k0.s[1], k0.s[2]);
+        StoreTransform((Matrix *)matrix);
+        PopTransform();
     }
     virtual void Setup(::Event *e);
     virtual void Stop();
@@ -2198,16 +2199,16 @@ void CHeliWork::Update()
     Step();
     f_0e0778(&k0, &anim, 0, 0);
     f_0e0778(&k1, &anim, 0, 1);
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
-    f_0287cc(k0.t[0], k0.t[1] + VSin(Rad(m1164) * 0.63661975f) * 150.0f, k0.t[2]);
-    f_02853c(Rad(k1.r[2]));
-    f_0284fc(Rad(k1.r[1]));
-    f_0284fc(VSin(Rad(m1160) * 0.63661975f) * 0.031459f);
-    f_0284bc(Rad(k1.r[0]));
-    f_02884c(k0.s[0], k0.s[1], k0.s[2]);
-    f_028d94((Matrix *)matrix);
-    f_028ca8();
+    Translate(k0.t[0], k0.t[1] + VSin(Rad(m1164) * 0.63661975f) * 150.0f, k0.t[2]);
+    RotateZ(Rad(k1.r[2]));
+    RotateY(Rad(k1.r[1]));
+    RotateY(VSin(Rad(m1160) * 0.63661975f) * 0.031459f);
+    RotateX(Rad(k1.r[0]));
+    Scale(k0.s[0], k0.s[1], k0.s[2]);
+    StoreTransform((Matrix *)matrix);
+    PopTransform();
 }
 
 /* @implements 0x0d4224 us _ZN3Map5Event10CCycleWork5Setup
