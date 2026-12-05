@@ -185,25 +185,27 @@ void RefreshHotItem(ItemSelector *s)
     SetHotItem(s, s->current);
 }
 
-/* @draft 0x15feb4 us SetHotItem
+/* @implements 0x15feb4 us SetHotItem
    WHAT IT DOES: moves the hot item to another index: the old item's event table gets mask 0x800
    (leave) and the new one's gets mask 0x400 (enter).
    HOW: looks each item's id up through the owner's lookup and runs FireEventTable on the table found;
    follows the hot index with the current one when the owner asks for it.
    WAITS: no
-   NOTE: DRAFT, 224 bytes against retail's 220: ours reloads the owner after the hot-index store
-   (retail loads it once before the store); the source shape that gives one load is not found.
+   The item's address is formed as a pointer value (first + index in a local), which expands
+   as base + offset; indexing in place builds offset + base.
    entry: a0 = selector, a1 = new index (-1 for none); exit: nothing */
 void SetHotItem(ItemSelector *s, int index)
 {
     if (s->hot != index) {
         if (s->hot != -1) {
-            EventTable *t = s->owner->lookup->Find(s->items.first[s->hot].id);
+            Item36 *it = s->items.first + s->hot;
+            EventTable *t = s->owner->lookup->Find(it->id);
             if (t)
                 FireEventTable(t, 0x800);
         }
         if (index != -1) {
-            EventTable *t = s->owner->lookup->Find(s->items.first[index].id);
+            Item36 *it = s->items.first + index;
+            EventTable *t = s->owner->lookup->Find(it->id);
             if (t)
                 FireEventTable(t, 0x400);
         }
@@ -381,7 +383,10 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
    NOTE: DRAFT, 456 bytes against 452, all the control flow and field accesses match. Retail keeps
    one pseudo holding -1 from the entry compare through the first sound test (`li s1,-1` before the
    first call; saved register s1) and puts the input in s2; here each compare loads its own -1 and the
-   input takes s1. What makes CSE share the constant across the call is not found.
+   input takes s1. What makes CSE share the constant across the call is not found. The item
+   addresses are pointer values (it = first + i), as in SetHotItem, which gives retail's
+   base + offset adds and (it + 8k) + 4 for the link. The loop's re-entry block (it = first +
+   l->next) is laid out before the sound calls here and after them in retail.
    entry: this, the input; exit: nothing */
 void ItemSelector::f_160000(const NavInput *in)
 {
@@ -394,7 +399,8 @@ void ItemSelector::f_160000(const NavInput *in)
             return;
         }
     }
-    EventTable *t = owner->lookup->Find(items.first[h].id);
+    Item36 *it = items.first + h;
+    EventTable *t = owner->lookup->Find(it->id);
     if (!t) {
         hot = -1;
         return;
@@ -406,7 +412,8 @@ void ItemSelector::f_160000(const NavInput *in)
     if (in->dir == 0)
         return;
     int k = D_1d8470[in->dir - 1];
-    Link *l = &items.first[hot].link[k];
+    it = items.first + hot;
+    Link *l = &it->link[k];
     if (l->sound != -1)
         f_15c104(owner, l->sound, owner->m244, 0);
     for (;;) {
@@ -415,7 +422,8 @@ void ItemSelector::f_160000(const NavInput *in)
             f_15c104(owner, p52, owner->m244, 0);
             return;
         }
-        EventTable *u = owner->lookup->Find(items.first[n].id);
+        it = items.first + n;
+        EventTable *u = owner->lookup->Find(it->id);
         if (u) {
             if (u->flags != 8) {
                 if (u->flags == 4) {
@@ -426,6 +434,7 @@ void ItemSelector::f_160000(const NavInput *in)
                 return;
             }
         }
-        l = &items.first[l->next].link[k];
+        it = items.first + l->next;
+        l = &it->link[k];
     }
 }

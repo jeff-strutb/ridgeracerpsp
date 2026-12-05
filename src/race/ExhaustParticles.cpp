@@ -222,7 +222,14 @@ Particle *CParticles::EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel)
 }
 
 /* @draft 0x0321ec us _ZN10CParticles9EmitSmokeEPK4Vec4i
-   WHAT IT DOES: Emits a still smoke puff of the given colour at a position. */
+   WHAT IT DOES: Emits a still smoke puff of the given colour at a position.
+   Remaining difference (9 of 40 words, worked from the sched/sched2 dumps): the registers of
+   the position copy and of the 0xff. sched1 here moves both constants (type 1, scale 0xff)
+   from the store block up into the first block (region of 7 blocks, interblock motion); they
+   then cross blocks, get no register and reload rebuilds each at its store, the 0xff in v0
+   after z's store (the copy alternates v0/v1). Retail holds the 0xff in v0 from before z's
+   load and copies w through a0, so its 0xff was a local of the store block and w's
+   temporary overlapped z's. What keeps retail's constant in its block is not found. */
 void CParticles::EmitSmoke(const Vec4 *pos, int color)
 {
     Particle *e = smoke.Push();
