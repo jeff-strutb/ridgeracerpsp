@@ -209,11 +209,11 @@ public:
     }
 
     char p4[140];
-    Vec4 m144;             /* 144: position */
+    Vec4 pos;             /* 144: position */
     char p160[32];
     float m192;            /* 192 */
     char p196[12];
-    char m208[16];         /* 208: orientation quaternion */
+    char rot[16];         /* 208: orientation quaternion */
     char p224[32];
     Vec4 m256[4];          /* 256: wheel offsets */
     Vec4 m320[4];          /* 320: wheel positions */
@@ -257,9 +257,9 @@ public:
     char p2112[4];
     float m2116;
     char p2120[8];
-    float m2128;           /* 2128 */
-    float m2132;
-    float m2136;
+    float directionX;           /* 2128 */
+    float directionZ;
+    float heading;
     char p2140[52];
     Vec4 m2192;            /* 2192: up vector */
     char p2208[3584];
@@ -418,10 +418,10 @@ void CRidgeNetcar::f_0c1b30()
 void CRidgeNetcar::UpdateDirection()
 {
     AVec r;
-    QuatToEulerDup(&r, m208, 0);
-    m2128 = m144.x;
-    m2132 = m144.z;
-    m2136 = r.y.a;
+    QuatToEulerDup(&r, rot, 0);
+    directionX = pos.x;
+    directionZ = pos.z;
+    heading = r.y.a;
 }
 
 /* @implements 0x0c1b80 us _ZN3RRP12CRidgeNetcar8BodyStepEv
@@ -539,10 +539,10 @@ void CRidgeNetcar::PlaceWheels()
     m532 = g;
     Mat43p mat(1.0f);
     Vec4 v;
-    Offset(v, m144);
+    Offset(v, pos);
     *(Vec4 *)mat.m[3] = v;
     Mat34 t;
-    QuatToMat34(&t, (Quat *)m208);
+    QuatToMat34(&t, (Quat *)rot);
     *(Mat34 *)mat.m = t;
     m1152 = mat;
     Matrix43To44(&m576, &mat);
@@ -710,7 +710,7 @@ void CRidgeNetcar::ApplyReceivedState()
         m7692.b11 = 0;
     else
         m7692.b11 = 7;
-    p->m0 = m144;
+    p->m0 = pos;
     Vec3ScaleSelf(&p->m0, 0.001f);
     p->m0.y = -p->m0.y;
     p->m0.z = -p->m0.z;
@@ -722,7 +722,7 @@ void CRidgeNetcar::ApplyReceivedState()
     Vec3ScaleSelf(&p->m192, 60.0f);
     p->m32 = p->m0;
     AVec r;
-    QuatToEulerDup(&r, m208, 4);
+    QuatToEulerDup(&r, rot, 4);
     p->m16 = r;
     Angle a;
     a.a = -p->m16.x.a;
@@ -839,4 +839,4 @@ void CRidgeNetcar::f_0c28e4()
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeNetcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m1836) == 1836 && OFS(m2128) == 2128 && OFS(m7692) == 7692 && OFS(effectScale) == 7956 && OFS(timeScale) == 9928 && OFS(boostLevel) == 10036 && OFS(boostFallGain) == 10084 && OFS(m208) == 208 && OFS(m1836) == 1836 && OFS(m2104) == 2104 && OFS(m7816) == 7816 && OFS(m9544) == 9544 && OFS(replayState) == 9912 && OFS(m10024) == 10024 && OFS(m10096) == 10096 && OFS(m1792) == 1792 && OFS(m2192) == 2192 && OFS(m8064) == 8064 && OFS(m1744) == 1744 && OFS(m1152) == 1152 && OFS(m2000) == 2000 && OFS(m9216) == 9216 && OFS(m9728) == 9728 && OFS(m532) == 532 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(m1836) == 1836 && OFS(directionX) == 2128 && OFS(m7692) == 7692 && OFS(effectScale) == 7956 && OFS(timeScale) == 9928 && OFS(boostLevel) == 10036 && OFS(boostFallGain) == 10084 && OFS(rot) == 208 && OFS(m1836) == 1836 && OFS(m2104) == 2104 && OFS(m7816) == 7816 && OFS(m9544) == 9544 && OFS(replayState) == 9912 && OFS(m10024) == 10024 && OFS(m10096) == 10096 && OFS(m1792) == 1792 && OFS(m2192) == 2192 && OFS(m8064) == 8064 && OFS(m1744) == 1744 && OFS(m1152) == 1152 && OFS(m2000) == 2000 && OFS(m9216) == 9216 && OFS(m9728) == 9728 && OFS(m532) == 532 ? 1 : -1];

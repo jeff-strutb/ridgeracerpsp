@@ -98,7 +98,7 @@ struct CarRow {
 /* A spec record. */
 struct Spec {
     char p0[28];
-    CarParam m28;
+    CarParam param;
 };
 
 /* The car's own copy of its parameter block. */
@@ -140,7 +140,7 @@ struct Phys {
     char p500[268];
     Mat43p m768;           /* 768: body matrix */
     char p832[148];
-    float m980;            /* 980: ground height */
+    float groundHeight;            /* 980: ground height */
     char p984[76];
     float m1060;           /* 1060 */
     char p1064[32];
@@ -167,8 +167,8 @@ struct Drive {
     char p132[16];
     float m148;
     float m152;
-    CarParam *m156;        /* the parameter block in use */
-    ParamCopy m160;        /* 160 */
+    CarParam *paramInUse;        /* the parameter block in use */
+    ParamCopy paramCopy;        /* 160 */
     char p556[20];
     float m576;
 };
@@ -267,18 +267,18 @@ public:
     /* The direction record: x and z of the direction vector and the heading. */
     void SetDir(float h, float x, float z)
     {
-        m2128 = x;
-        m2132 = z;
-        m2136 = h;
+        directionX = x;
+        directionZ = z;
+        heading = h;
     }
     void f_0c0984(int i, CarRow *tab);
     void f_0c0b3c(Spec *s);
     void LoadSpec(Spec *s);
 
     char p4[2124];
-    float m2128;           /* 2128 */
-    float m2132;
-    float m2136;
+    float directionX;           /* 2128 */
+    float directionZ;
+    float heading;
     float m2140;
     float m2144;           /* 2144: distance along the course */
     float m2148;
@@ -394,7 +394,7 @@ void CRidgeComcar::UpdateDirection()
 {
     Vec4 v;
     v.x = phys.cur.pos.x;
-    v.y = -(phys.cur.pos.y - phys.m980);
+    v.y = -(phys.cur.pos.y - phys.groundHeight);
     v.z = -phys.cur.pos.z;
     v.w = 1.0f;
     Vec3ScaleSelf(&v, 1000.0f);
@@ -423,11 +423,11 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     CarRow *r = &tab[i];
     CarParam *prm = &r->param;
     RidgeCarApplySpec(this, prm);
-    d->m156 = prm;
+    d->paramInUse = prm;
     d->m152 = r->m392;
     d->m80 = 2.0f;
     Angle a;
-    a.a = m2136;
+    a.a = heading;
     WrapAngleSplitTurn(&a);
     *(Angle *)&phys.cur.heading = a;
     Angle b;
@@ -466,7 +466,7 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     Follow *f = &m7816;
     Drive *d = (Drive *)((char *)this + 7092);
     memset(p, 0, sizeof(Phys));
-    RidgeCarApplySpec(this, &s->m28);
+    RidgeCarApplySpec(this, &s->param);
     LoadSpec(s);
     d->m152 = 0.0f;
     d->m80 = 2.0f;
@@ -504,9 +504,9 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
 void CRidgeComcar::LoadSpec(Spec *s)
 {
     Drive *d = (Drive *)((char *)this + 7092);
-    memset(&d->m160, 0, sizeof(ParamCopy));
-    d->m160.param = s->m28;
-    d->m156 = &d->m160.param;
+    memset(&d->paramCopy, 0, sizeof(ParamCopy));
+    d->paramCopy.param = s->param;
+    d->paramInUse = &d->paramCopy.param;
 }
 
 /* @implements 0x0c0d98 us _ZN3RRP12CRidgeComcar10FrameStepsEv
@@ -793,7 +793,7 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
     float h = (float)-m10116[sec].h * 9.58738e-05f;
     p->m432 = p->m428;
     p->m428 = sec;
-    m2136 = h;
+    heading = h;
     ar->CourseAreas8f_0e2d10(x, dist, &v.x, &v.y, &v.z);
     m2140 = v.y;
     m2148 = x;
@@ -902,4 +902,4 @@ void CRidgeComcar::TrackCourse()
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 typedef char check_drive[sizeof(Drive) == 580 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeComcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(m7816) == 7816 && OFS(m9572) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(m10116) == 10116 && OFS(m10140) == 10140 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(m2128) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(m7816) == 7816 && OFS(m9572) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(m10116) == 10116 && OFS(m10140) == 10140 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(directionX) == 2128 ? 1 : -1];

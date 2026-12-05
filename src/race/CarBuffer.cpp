@@ -259,10 +259,10 @@ public:
     int active;
     int carType;
     int m84;
-    int m88;
+    int randomValue;
     CarName name;
     int linkId;
-    int m104;
+    int colourBytes;
     short m108[8];
     int m124;
     int m128;
@@ -366,7 +366,7 @@ using namespace Car;
    block, then resets the car's state. */
 /* @implements 0x0ec4f0 us _ZN3Car13CCarBufferPSPC1Ev
    WHAT IT DOES: The same, as the complete object constructor. */
-CCarBufferPSP::CCarBufferPSP() : m88(0)
+CCarBufferPSP::CCarBufferPSP() : randomValue(0)
 {
     Reset();
 }
@@ -472,7 +472,7 @@ void CCarBufferPSP::GetSecondWheelMatrix44(int i, Mat44 &out) const
    WHAT IT DOES: Copies the car's six colour bytes. */
 void CCarBufferPSP::SetColourBytes(const char *c)
 {
-    memcpy(&m104, c, 6);
+    memcpy(&colourBytes, c, 6);
 }
 
 /* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
@@ -493,11 +493,11 @@ void CCarBufferPSP::Reset()
     active = 0;
     carType = 0;
     m84 = 0;
-    m88 = 0;
+    randomValue = 0;
     n.rec = 0;
     name = n;
     linkId = -1;
-    m104 = 0;
+    colourBytes = 0;
     m108[0] = 0;
     m108[1] = 0;
     m108[2] = 0;
@@ -632,7 +632,7 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     carType = type;
     m84 = a;
     name = n;
-    m88 = b;
+    randomValue = b;
     rot = q;
     pos = p;
     m160.Set(0, 0, 0);

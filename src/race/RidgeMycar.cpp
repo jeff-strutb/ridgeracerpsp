@@ -58,7 +58,7 @@ struct Spec {
     char m28[4];
 };
 
-/* The input record (m10116). */
+/* The input record (input). */
 struct Pad {
     char p0[3108];
     int m3108;
@@ -91,7 +91,7 @@ struct Phys {
     char p400[224];
     char m624[144];        /* 624 */
     char m768[212];        /* 768: the body matrix */
-    float m980;            /* 980 */
+    float groundHeight;            /* 980 */
     char p984[76];
     float m1060;           /* 1060 */
     char p1064[32];
@@ -173,9 +173,9 @@ public:
     char p1776[112];
     int m1888;             /* 1888 */
     char p1892[236];
-    float m2128;           /* 2128 */
-    float m2132;
-    float m2136;
+    float directionX;           /* 2128 */
+    float directionZ;
+    float heading;
     char p2140[616];
     char m2756[3036];      /* 2756 */
     Phys phys;             /* 5792 */
@@ -216,9 +216,9 @@ public:
     char p10080[4];
     float boostFallGain;
     char p10088[28];
-    Pad *m10116;           /* 10116 */
+    Pad *input;           /* 10116 */
     char p10120[8];
-    Vec4 m10128;           /* 10128 */
+    Vec4 eyeOffset;           /* 10128 */
 };
 
 }
@@ -232,8 +232,8 @@ using namespace RRP;
    WHAT IT DOES: The same (complete object constructor). */
 CRidgeMycar::CRidgeMycar()
 {
-    m10116 = 0;
-    m10128.Clear();
+    input = 0;
+    eyeOffset.Clear();
 }
 
 /* @implements 0x0bfb7c us _ZN3RRP11CRidgeMycarD2Ev
@@ -277,15 +277,15 @@ void CRidgeMycar::BuildDirectionVector()
 {
     Vec4 v;
     v.x = phys.x;
-    v.y = -(phys.y - phys.m980);
+    v.y = -(phys.y - phys.groundHeight);
     v.z = -phys.z;
     v.w = 1.0f;
     Vec3ScaleSelf(&v, 1000.0f);
     float a = phys.m20;
     WrapAngleSplitTurn(&a);
-    m2136 = a;
-    m2132 = v.z;
-    m2128 = v.x;
+    heading = a;
+    directionZ = v.z;
+    directionX = v.x;
 }
 
 /* @implements 0x0bfcd4 us RidgeMycarBuildDirections
@@ -348,7 +348,7 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
    shifts in the call slot. */
 void CRidgeMycar::f_0bfe38()
 {
-    Pad *pad = m10116;
+    Pad *pad = input;
     int a = pad->m3108;
     int b = pad->m3112;
     int d = pad->m3120;
@@ -607,4 +607,4 @@ void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeMycar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(m10116) == 10116 && OFS(m10128) == 10128 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(m1888) == 1888 && OFS(m2128) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(input) == 10116 && OFS(eyeOffset) == 10128 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(m1888) == 1888 && OFS(directionX) == 2128 ? 1 : -1];
