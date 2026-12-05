@@ -96,6 +96,9 @@ union Bytes4 {
     } b;
 };
 
+/* Four unaligned bytes at p into the union u. */
+#define LOAD4(u, p) ((u).b.b0 = (p)[0], (u).b.b1 = (p)[1], (u).b.b2 = (p)[2], (u).b.b3 = (p)[3])
+
 /* The 16-bit little-endian node index at p. */
 static inline short Read16(const unsigned char *p)
 {
@@ -400,9 +403,6 @@ extern "C" void ChooseShorterAngleTriple(AngLerp *a)
     else
         *a = l1;
 }
-
-/* Four unaligned bytes at p into the union u. */
-#define LOAD4(u, p) ((u).b.b0 = (p)[0], (u).b.b1 = (p)[1], (u).b.b2 = (p)[2], (u).b.b3 = (p)[3])
 
 /* A 16-bit angle cell: only its first halfword is used. */
 union AngleCell {
@@ -878,27 +878,16 @@ extern "C" void BuildKeyFromSplines(AnimData *pb, Key *k, int idx)
     }
 }
 
-/* A float from four unaligned bytes at p. */
-static inline float GetF(const unsigned char *p)
-{
-    Bytes4 u;
-
-    u.b.b0 = p[0];
-    u.b.b1 = p[1];
-    u.b.b2 = p[2];
-    u.b.b3 = p[3];
-    return u.f;
-}
-
-/* @draft 0x0dffd8 us BuildKeysFromSplines
+/* @implements 0x0dffd8 us BuildKeysFromSplines
    WHAT IT DOES: Builds the pose keys of every record from the spline tracks; for records of kind 7
    the translation comes instead from the second animation's frame data (three unaligned floats),
    unless that animation's header has flag 0x100 set, in which case nothing is built.
-   Remaining difference: 21 words in the kind-7 block. Here the third float's address (d + 8) is
-   formed with the second's, before the second store, in its own register (a3); retail forms it in
-   the same register as the second (a2), after the second store, which suggests the pointer is
-   stepped between the reads rather than offset. Tried (2026-11-16): `d += 4` between the reads
-   gives the same code (CSE folds both steps back to v0+4 and v0+8 as separate pseudos; 23 words). */
+   HOW: the three reads step one pointer variable `p` that is assigned twice (d + 4, then d + 8), so
+   the second assignment must wait for the last read through the first (same register, formed after the
+   previous store, as retail has it); steps taken on d itself or through an inline helper's parameter
+   (a fresh pseudo per call) give both pointers at once.
+   WAITS: no
+   entry: keys, pb, pos; exit: keys filled. */
 extern "C" void BuildKeysFromSplines(Key *keys, AnimData *pb, AnimData *pos)
 {
     int i;
@@ -909,10 +898,17 @@ extern "C" void BuildKeysFromSplines(Key *keys, AnimData *pb, AnimData *pos)
         BuildKeyFromSplines(pb, keys, i);
         AnimRec *rec = &pb->recs[i];
         if (rec->kind == 7) {
+            Bytes4 x, y, z;
             unsigned char *d = GetRecordData(pos, pos->frame, i);
-            keys->t[0] = GetF(d);
-            keys->t[1] = GetF(d + 4);
-            keys->t[2] = GetF(d + 8);
+            unsigned char *p;
+            LOAD4(x, d);
+            keys->t[0] = x.f;
+            p = d + 4;
+            LOAD4(y, p);
+            keys->t[1] = y.f;
+            p = d + 8;
+            LOAD4(z, p);
+            keys->t[2] = z.f;
         }
     }
 }
