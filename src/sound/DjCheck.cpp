@@ -126,7 +126,7 @@ public:
     int DjIsRaceMode3();
     int DjRandomPositive();
     void DjPlayFlatCheckSound(int id, float vol, float pan, float c, CSndHandle *h);
-    void DjPlayCheckSound3D(int id, Vec3 pos, Vec3 vel, float vol, float b, float c, CSndHandle *h);
+    void DjPlayCheckSound3D(int id, float vol, float b, float c, Vec3 pos, Vec3 vel, CSndHandle *h);
     void DjMoveSound3D(Vec3 pos, Vec3 vel, CSndHandle *h);
     void DjStopSound(CSndHandle *h);
     int DjIsSoundPlaying(CSndHandle *h);
@@ -317,7 +317,7 @@ void CDjCheck::f_08e5d4()
                 vel.x = 0.0f;
                 vel.z = vel.y = vel.x;
                 CSndHandle h;
-                DjPlayCheckSound3D(3, pos, vel, 1.4f, vel.x, vel.x, &h);
+                DjPlayCheckSound3D(3, 1.4f, vel.x, vel.x, pos, vel, &h);
             }
         }
     }
@@ -348,7 +348,7 @@ void CDjCheck::f_08e7a8()
                 vel.x = 0.0f;
                 vel.z = vel.y = vel.x;
                 CSndHandle h;
-                DjPlayCheckSound3D(4, pos, vel, 1.3f, vel.x, vel.x, &h);
+                DjPlayCheckSound3D(4, 1.3f, vel.x, vel.x, pos, vel, &h);
             }
         }
     }
@@ -376,20 +376,20 @@ void CDjCheck::f_08e97c()
 /* A course object as the ambient sounds read it: its position and velocity. */
 struct CCourseObj {
     int m0[8];
-    Vec3 pos;
+    float pos[3];
     int m44;
-    Vec3 vel;
+    float vel[3];
 };
 
-/* @draft 0x08ea3c us f_08ea3c
+/* @implements 0x08ea3c us f_08ea3c
    WHAT IT DOES: The course's four ambient sounds (helicopter, jet, fireworks, plane). For
    each one whose object exists: a free voice starts the sound at the object (the fireworks
    at a fixed spot), louder for the fireworks, unless the system is busy; a playing one is
    moved with the object, or stopped while the system is busy. When the object is gone a
    free voice is stopped. Each step is shown on screen.
-   Remaining difference (49 of 259 words; the not-busy arm first puts DjMoveSound3D on the
-   fall-through as retail): the pos/vel copy loads interleave with the stores in retail; the
-   DjPlayCheckSound3D calls move $f14 before a2/a3; the KeyOff message arms load lui t1/lui t0 per arm. */
+   HOW: the object positions are float arrays: the copy into the locals then loads and stores in turn.
+   WAITS: no
+   entry: this; exit: none */
 void CDjCheck::f_08ea3c()
 {
     for (int i = 0; i < 4; i++) {
@@ -398,25 +398,25 @@ void CDjCheck::f_08ea3c()
             f_10c86c(&ambient[i]);
             Vec3 pos;
             Vec3 vel;
-            pos.x = o->pos.x;
-            pos.y = o->pos.y;
-            pos.z = o->pos.z;
-            vel.x = o->vel.x;
-            vel.y = o->vel.y;
-            vel.z = o->vel.z;
+            pos.x = o->pos[0];
+            pos.y = o->pos[1];
+            pos.z = o->pos[2];
+            vel.x = o->vel[0];
+            vel.y = o->vel[1];
+            vel.z = o->vel[2];
             if (DjIsSoundPlaying(&ambient[i]) == 1) {
                 if (!D_1d88a0->m11 && !D_1d88a0->m12) {
                     if (i == 0) {
-                        DjPlayCheckSound3D(10, pos, vel, 1.2f, 0.0f, 0.0f, &ambient[0]);
+                        DjPlayCheckSound3D(10, 1.2f, 0.0f, 0.0f, pos, vel, &ambient[0]);
                     } else if (i == 1) {
-                        DjPlayCheckSound3D(11, pos, vel, 1.2f, 0.0f, 0.0f, &ambient[1]);
+                        DjPlayCheckSound3D(11, 1.2f, 0.0f, 0.0f, pos, vel, &ambient[1]);
                     } else if (i == 2) {
                         pos.x = 630200.0f;
                         pos.y = 172600.0f;
                         pos.z = 1040600.0f;
-                        DjPlayCheckSound3D(12, pos, vel, 5.0f, 0.0f, 0.0f, &ambient[2]);
+                        DjPlayCheckSound3D(12, 5.0f, 0.0f, 0.0f, pos, vel, &ambient[2]);
                     } else if (i == 3) {
-                        DjPlayCheckSound3D(13, pos, vel, 1.2f, 0.0f, 0.0f, &ambient[3]);
+                        DjPlayCheckSound3D(13, 1.2f, 0.0f, 0.0f, pos, vel, &ambient[3]);
                     }
                 }
                 if (i == 0) {
@@ -451,18 +451,15 @@ void CDjCheck::f_08ea3c()
             }
         } else if (!DjIsSoundPlaying(&ambient[i])) {
             DjStopSound(&ambient[i]);
-            const char *m;
-            if (i == 0)
-                m = "Heli Sound KeyOff";
-            else if (i == 1)
-                m = "Jet Sound KeyOff";
-            else if (i == 2)
-                m = "Hanabi Sound KeyOff";
-            else if (i == 3)
-                m = "Cessna Sound KeyOff";
-            else
-                continue;
-            f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, m);
+            if (i == 0) {
+                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Heli Sound KeyOff");
+            } else if (i == 1) {
+                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Jet Sound KeyOff");
+            } else if (i == 2) {
+                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Hanabi Sound KeyOff");
+            } else if (i == 3) {
+                f_02db68(D_24517c, 0x800000, 1, 10, 0xffffff, "Cessna Sound KeyOff");
+            }
         }
     }
 }
@@ -637,7 +634,7 @@ void CDjCheck::DjPlayFlatCheckSound(int id, float vol, float pan, float c, CSndH
 /* @implements 0x08f360 us DjPlayCheckSound3D
    WHAT IT DOES: Plays a check sound in 3D at a given position and velocity (scaled by
    1/1000), and shows the result. */
-void CDjCheck::DjPlayCheckSound3D(int id, Vec3 p, Vec3 v, float vol, float b, float c, CSndHandle *h)
+void CDjCheck::DjPlayCheckSound3D(int id, float vol, float b, float c, Vec3 p, Vec3 v, CSndHandle *h)
 {
     unsigned short snd = DjCheckSoundNumber(id);
     if (snd == 37)
