@@ -1,65 +1,65 @@
 /* The radio DJ manager object file (retail 0x0f6c14 to 0x0f7acc, Radio::CPlayer; its debug
-   prints say "RadioManager"). The 16 byte object kept in D_27f09c owns the DJ's speech queue
+   prints say "RadioManager"). The 16 byte object kept in g_radioPlayer owns the DJ's speech queue
    (RadioQue.cpp), one stream select channel and the script data tables. It looks up the
    scripts that fit a spoken condition, queues them, and each frame hands the queue's head to
    the stream channel when the channel is free. */
 
 namespace Radio { struct Ent; struct Rec; struct Tab; }
 
-int f_10ab7c(int);
-int f_10abd0();
+extern "C" int GetSpeakerChannel(int);
+extern "C" int CheckSpeakerChannels();
 
 void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 /* The speech queue (its own object file). */
-void f_0f7b14(void *q);
-void f_0f7b64(void *q);
-int f_0f7f8c(void *q, int max);
+void RadioQueCtor(void *q) __asm__("_ZN5Radio4CQueC1Ev");
+void RadioQueDtor(void *q) __asm__("_ZN5Radio4CQueD1Ev");
+int RadioQueSetMaxNodes(void *q, int max) __asm__("_ZN5Radio4CQue11SetMaxNodesEs");
 
 /* The stream select channel (its own object file). */
-void f_0f8694(void *s);
-void f_0f8790(void *s);
-void f_0f8808(void *s, int a, int b);
-int f_0f88b0(void *s);
-int f_0f894c(void *s);
-int f_0f8964(void *s);
-int f_0f897c(void *s, unsigned short id);
-int f_0f89d0(void *s);
-int f_0f8a74(void *s);
-int f_0f8a98(void *s);
-int f_0f8abc(void *s);
-int f_0f8ac8(void *s);
-void f_0f8aec(void *s, void *node, unsigned short n, int ch);
-void f_0f8b48(void *s);
-void f_0f8b78(void *s);
-int f_0f8b90(void *s);
-int f_0f8c0c(void *s);
-void f_0f8c6c(void *s);
+void RadioStateCtor(void *s) __asm__("_ZN5Radio6CStateC1Ev");
+void RadioStateDtor(void *s) __asm__("_ZN5Radio6CStateD1Ev");
+void RadioStateInitialize(void *s, int a, int b) __asm__("_ZN5Radio6CState10InitializeEii");
+int RadioStateGetCurrentFile(void *s) __asm__("_ZN5Radio6CState14GetCurrentFileEv");
+int RadioStateGetScriptId(void *s) __asm__("_ZN5Radio6CState11GetScriptIdEv");
+int RadioStateGetCondition(void *s) __asm__("_ZN5Radio6CState12GetConditionEv");
+int RadioStateIsPlayingScript(void *s, unsigned short id) __asm__("_ZN5Radio6CState15IsPlayingScriptEt");
+int RadioStateWillUseChannel(void *s) __asm__("_ZN5Radio6CState14WillUseChannelEi");
+int RadioStateCanQueue(void *s) __asm__("_ZN5Radio6CState8CanQueueEv");
+int RadioStateCanBeCut(void *s) __asm__("_ZN5Radio6CState8CanBeCutEv");
+int RadioStateIsIdle(void *s) __asm__("_ZN5Radio6CState6IsIdleEv");
+int RadioStateIsEmpty(void *s) __asm__("_ZN5Radio6CState7IsEmptyEv");
+void RadioStateTakeNode(void *s, void *node, unsigned short n, int ch) __asm__("_ZN5Radio6CState8TakeNodeEPNS_4NodeEti");
+void RadioStateStop(void *s) __asm__("_ZN5Radio6CState4StopEv");
+void RadioStateReserveStop(void *s) __asm__("_ZN5Radio6CState11ReserveStopEv");
+int RadioStatePauseOn(void *s) __asm__("_ZN5Radio6CState7PauseOnEv");
+int RadioStatePauseOff(void *s) __asm__("_ZN5Radio6CState8PauseOffEv");
+void RadioStateUpdate(void *s) __asm__("_ZN5Radio6CState6UpdateEv");
 
 /* The script data tables (their own object file). */
-void f_10ac78(void *d);
-void f_10ad18(void *d);
-int f_10ad64(void *d, void *data);
-int f_10ae00(void *d);
-void *f_10ae6c(void *d, unsigned short voice, short cond);
-void *f_10af20(void *d, unsigned short voice, short table);
-short f_10aff0(void *d, unsigned short voice, short cond);
-int f_10b0f8(void *d, unsigned short voice, short cond, void *opt);
-int f_10b3a4(void *d, void *ent, void *rec);
-int f_10b428(void *d);
-int f_10b460(void *d);
-int f_10b498(void *d);
-int f_10b4d0(void *d);
-int f_10b508(void *d, unsigned short id);
-void f_10b5c4(void *d);
-void f_10b63c(void *d, unsigned short id);
-void f_10b65c(void *d, int v);
-void f_10b6c4(void *d, void *x);
-int f_10b6f0(void *d, void *p, void *x);
-int f_10b788(void *d, int set);
-void f_10b7f0(void *d);
-short f_10bd3c(void *t, short v);
+void RadioDataCtor(void *d) __asm__("_ZN5Radio5CDataC1Ev");
+void RadioDataDtor(void *d) __asm__("_ZN5Radio5CDataD1Ev");
+int RadioDataSetData(void *d, void *data) __asm__("_ZN5Radio5CData7SetDataEPv");
+int RadioDataResetData(void *d) __asm__("_ZN5Radio5CData9ResetDataEv");
+void *RadioDataGetScriptEntry(void *d, unsigned short voice, short cond) __asm__("_ZN5Radio5CData14GetScriptEntryEts");
+void *RadioDataGetTableCondition(void *d, unsigned short voice, short table) __asm__("_ZN5Radio5CData17GetTableConditionEts");
+short RadioDataGetSubIndex(void *d, unsigned short voice, short cond) __asm__("_ZN5Radio5CData11GetSubIndexEts");
+int RadioDataSelectScript(void *d, unsigned short voice, short cond, void *opt) __asm__("_ZN5Radio5CData12SelectScriptEtsPNS_3OptE");
+int RadioDataGetFileNumbers(void *d, void *ent, void *rec) __asm__("_ZN5Radio5CData14GetFileNumbersEPNS_3EntEPs");
+int RadioDataGetTableNum(void *d) __asm__("_ZN5Radio5CData11GetTableNumEv");
+int RadioDataGetLogMax(void *d) __asm__("_ZN5Radio5CData9GetLogMaxEv");
+int RadioDataGetQueMax(void *d) __asm__("_ZN5Radio5CData9GetQueMaxEv");
+int RadioDataGetStreamNum(void *d) __asm__("_ZN5Radio5CData12GetStreamNumEv");
+int RadioDataGetScriptNum(void *d, unsigned short id) __asm__("_ZN5Radio5CData12GetScriptNumEt");
+void RadioDataClearPlayHistory(void *d) __asm__("_ZN5Radio5CData16ClearPlayHistoryEv");
+void RadioDataAddPlayCount(void *d, unsigned short id) __asm__("_ZN5Radio5CData12AddPlayCountEt");
+void RadioDataSetLogMax(void *d, int v) __asm__("_ZN5Radio5CData9SetLogMaxEs");
+void RadioDataLogPlayedScript(void *d, void *x) __asm__("_ZN5Radio5CData15LogPlayedScriptEPNS_3EntE");
+int RadioDataIsEqualFileNo(void *d, void *p, void *x) __asm__("_ZN5Radio5CData13IsEqualFileNoEPNS_3EntES2_");
+int RadioDataGetTableNo(void *d, int set) __asm__("_ZN5Radio5CData10GetTableNoEi");
+void RadioDataUpdate(void *d) __asm__("_ZN5Radio5CData6UpdateEv");
+short RadioConditionNumber(void *t, short v);
 }
 
 namespace Radio {
@@ -76,52 +76,61 @@ struct CQue {
     int RemoveSelected();
     void Reset();
     int HasStaged();
-    CQue() { f_0f7b14(this); }
-    ~CQue() { f_0f7b64(this); }
-    short m0;
-    int m4;
-    char m8[6084];
+    CQue() { RadioQueCtor(this); }
+    ~CQue() { RadioQueDtor(this); }
+    short maxNodes;
+    int queued;     /* nodes queued */
+    char nodes[6084];
 };
 
 /* The stream select channel. */
 struct CSel {
-    CSel() { f_0f8694(this); }
-    ~CSel() { f_0f8790(this); }
-    int m0;
-    int m4;
-    int m8;     /* the stream channel it plays on */
-    int m12[6];
-    int m36;
-    int m40;
-    int m44[2];
-    int m52;
-    int m56;
-    int m60;
-    int m64[44];
+    CSel() { RadioStateCtor(this); }
+    ~CSel() { RadioStateDtor(this); }
+    int firstCh;
+    int secondCh;
+    int channel;     /* the stream channel it plays on */
+    int streamState[6];   /* the streams and their indices */
+    int playing;
+    int step;
+    int savedStep;
+    int fileIndex;
+    int scriptIndex;
+    int scriptCount;
+    int blankLeft;
+    int items[44];
 };
 
 /* The script data tables. */
 struct CData {
-    CData() { f_10ac78(this); }
-    ~CData() { f_10ad18(this); }
-    char m0[436];
-    void *m436;
+    CData() { RadioDataCtor(this); }
+    ~CData() { RadioDataDtor(this); }
+    char data[436];
+    void *helper;
 };
 
 /* A script entry of the tables. */
 struct Ent {
-    unsigned short m0;
-    short m2;
-    unsigned short m4;
-    short m6;
-    char m8[4];
-    short m12;
-    short m14;
+    unsigned short table;
+    short key;
+    unsigned short id;
+    short cond;
+    char p8[4];
+    short next;       /* the next script's number, negative for none */
+    short tabCond;    /* the condition table reference when there is no next script */
+    char p16[1];
+    signed char speaker;
+};
+
+/* A script table's attributes. */
+struct Tab {
+    signed char pri;
+    unsigned char flags;   /* bit 0: it cuts off the playing node */
 };
 
 /* A script's play record. */
 struct Rec {
-    int m0[2];
+    int v[2];
 };
 
 /* Six per-speaker options passed along with a condition. */
@@ -131,62 +140,62 @@ struct Opt {
 
 /* A queue node: its play data. */
 struct Node {
-    int m0[2];
-    signed char *m8;
-    unsigned char *m12;
+    int rec[2];
+    Ent *ent;
+    Tab *tab;
 };
 
 /* A queue node's table attribute. */
 struct Attr {
-    int m0;
-    unsigned short m4;
+    int p0;
+    unsigned short id;
 };
 
 class CPlayer {
 public:
     CPlayer();
     ~CPlayer();
-    int f_0f6ea4(void *data);
-    int f_0f6f2c();
-    void f_0f6f60();
-    void f_0f6f7c();
+    int Initialize(void *tableData);
+    int Terminate();
+    void ResetPlayback();
+    void Reset();
     void ClearQueue();
-    void f_0f6fd4();
-    int f_0f6ff0();
-    int f_0f7018();
-    int f_0f703c();
-    int f_0f7208(unsigned short voice, short cond, const Opt *opt, int b);
+    void StopSelect();
+    int Pause();
+    int Resume();
+    int Update();
+    int PickAndQueue(unsigned short voice, short cond, const Opt *opt, int b);
     int QueueConditions(unsigned short voice, const short *conds, unsigned short n);
-    int f_0f7404(unsigned short id);
-    int f_0f74c0(Ent *p);
-    int f_0f75b0(unsigned short id);
-    int f_0f75d8(int i);
-    int f_0f75fc(int i);
-    int f_0f7620();
+    int IsScriptQueued(unsigned short id);
+    int IsEntryQueued(Ent *p);
+    int IsScriptPlaying(unsigned short id);
+    int GetPlayingScriptId(int i);
+    int GetPlayingCondition(int i);
+    int IsSilent();
     int IsSelectIdle();
     int QueueCondition(unsigned short voice, short cond, const Opt *opt);
-    int f_0f7724(int i);
-    int f_0f7738(int i);
-    short f_0f774c(int i);
-    int f_0f7774(int i);
-    int f_0f7788(int i);
+    int GetPlayState(int i);
+    int GetPlayStep(int i);
+    short GetPlayFile(int i);
+    int GetBlankTime(int i);
+    int GetScriptIndex(int i);
     int QueuedCount();
-    int f_0f77a8();
-    int f_0f77c4();
-    int f_0f77e0(unsigned short id);
+    int GetTableNum();
+    int GetStreamNum();
+    int GetScriptNum(unsigned short id);
     int GetCondition(unsigned short voice, short cond);
-    int f_0f7834(int set);
+    int GetTableNo(int set);
     int f_0f7850();
     int f_0f7858();
-    int f_0f7860(unsigned short voice, short cond, Opt *opt, int b);
+    int QueueChain(unsigned short voice, short cond, Opt *opt, int b);
     int FindSelectOnStream(int ch);
     int FindBusySelect(int ch);
     int FindFreeSelect(int ch);
 
-    int m0;        /* stopped */
-    CQue *m4;
-    CSel *m8[1];
-    CData *m12;
+    int stopped;
+    CQue *que;
+    CSel *select[1];   /* the select channels */
+    CData *data;
 };
 
 /* @implements 0x0f6c14 us _ZN5Radio7CPlayerC2Ev
@@ -197,9 +206,9 @@ public:
 CPlayer::CPlayer()
 {
     for (int i = 0; i < 1; i++)
-        m8[i] = new CSel;
-    m4 = new CQue;
-    m12 = new CData;
+        select[i] = new CSel;
+    que = new CQue;
+    data = new CData;
 }
 
 /* @implements 0x0f6d7c us _ZN5Radio7CPlayerD2Ev
@@ -209,155 +218,155 @@ CPlayer::CPlayer()
    WHAT IT DOES: The same, complete object destructor. */
 CPlayer::~CPlayer()
 {
-    if (m12) {
-        delete m12;
-        m12 = 0;
+    if (data) {
+        delete data;
+        data = 0;
     }
-    if (m8[0]) {
-        delete m8[0];
-        m8[0] = 0;
+    if (select[0]) {
+        delete select[0];
+        select[0] = 0;
     }
-    if (m4) {
-        delete m4;
-        m4 = 0;
+    if (que) {
+        delete que;
+        que = 0;
     }
 }
 
-/* @implements 0x0f6ea4 us f_0f6ea4
+/* @implements 0x0f6ea4 us _ZN5Radio7CPlayer10InitializeEPv
    WHAT IT DOES: Loads the script tables from the stream data, resets the select channel, sets
    the queue's speaker and length limits from the tables, clears everything and starts the
    tables' timer. Returns -1 if the tables would not load, else 0. */
-int CPlayer::f_0f6ea4(void *data)
+int CPlayer::Initialize(void *tableData)
 {
-    if (f_10ad64(m12, data))
+    if (RadioDataSetData(data, tableData))
         return -1;
-    f_0f8808(m8[0], 0, -1);
-    int v = f_10b460(m12);
+    RadioStateInitialize(select[0], 0, -1);
+    int v = RadioDataGetLogMax(data);
     if (v >= 0)
-        f_10b65c(m12, v);
-    v = f_10b498(m12);
+        RadioDataSetLogMax(data, v);
+    v = RadioDataGetQueMax(data);
     if (v >= 0)
-        f_0f7f8c(m4, v);
-    f_0f6f7c();
-    f_10abd0();
+        RadioQueSetMaxNodes(que, v);
+    Reset();
+    CheckSpeakerChannels();
     return 0;
 }
 
-/* @implements 0x0f6f2c us f_0f6f2c
+/* @implements 0x0f6f2c us _ZN5Radio7CPlayer9TerminateEv
    WHAT IT DOES: Clears everything and releases the script tables; -1 if that failed. */
-int CPlayer::f_0f6f2c()
+int CPlayer::Terminate()
 {
-    f_0f6f7c();
-    return f_10ae00(m12) ? -1 : 0;
+    Reset();
+    return RadioDataResetData(data) ? -1 : 0;
 }
 
-/* @implements 0x0f6f60 us f_0f6f60
+/* @implements 0x0f6f60 us _ZN5Radio7CPlayer13ResetPlaybackEv
    WHAT IT DOES: Clears everything. */
-void CPlayer::f_0f6f60()
+void CPlayer::ResetPlayback()
 {
-    f_0f6f7c();
+    Reset();
 }
 
-/* @implements 0x0f6f7c us f_0f6f7c
+/* @implements 0x0f6f7c us _ZN5Radio7CPlayer5ResetEv
    WHAT IT DOES: Marks the manager running and clears the tables' state, the queue and the
    select channel. */
-void CPlayer::f_0f6f7c()
+void CPlayer::Reset()
 {
-    m0 = 0;
-    f_10b5c4(m12);
-    ((Radio::CQue *)m4)->Reset();
-    f_0f8b48(m8[0]);
+    stopped = 0;
+    RadioDataClearPlayHistory(data);
+    ((Radio::CQue *)que)->Reset();
+    RadioStateStop(select[0]);
 }
 
 /* @implements 0x0f6fb8 us _ZN5Radio7CPlayer10ClearQueueEv
    WHAT IT DOES: Clears the speech queue. */
 void CPlayer::ClearQueue()
 {
-    ((Radio::CQue *)m4)->Reset();
+    ((Radio::CQue *)que)->Reset();
 }
 
-/* @implements 0x0f6fd4 us f_0f6fd4
+/* @implements 0x0f6fd4 us _ZN5Radio7CPlayer10StopSelectEv
    WHAT IT DOES: Stops the select channel. */
-void CPlayer::f_0f6fd4()
+void CPlayer::StopSelect()
 {
-    f_0f8b48(m8[0]);
+    RadioStateStop(select[0]);
 }
 
-/* @implements 0x0f6ff0 us f_0f6ff0
+/* @implements 0x0f6ff0 us _ZN5Radio7CPlayer5PauseEv
    WHAT IT DOES: Marks the manager stopped and pauses the select channel. */
-int CPlayer::f_0f6ff0()
+int CPlayer::Pause()
 {
-    m0 = 1;
-    f_0f8b90(m8[0]);
+    stopped = 1;
+    RadioStatePauseOn(select[0]);
     return 0;
 }
 
-/* @implements 0x0f7018 us f_0f7018
+/* @implements 0x0f7018 us _ZN5Radio7CPlayer6ResumeEv
    WHAT IT DOES: Marks the manager running and resumes the select channel. */
-int CPlayer::f_0f7018()
+int CPlayer::Resume()
 {
-    m0 = 0;
-    f_0f8c0c(m8[0]);
+    stopped = 0;
+    RadioStatePauseOff(select[0]);
     return 0;
 }
 
-/* @implements 0x0f703c us f_0f703c
+/* @implements 0x0f703c us _ZN5Radio7CPlayer6UpdateEv
    WHAT IT DOES: The per frame step. Updates the queue; while running, takes the queue's head
    node, finds the stream channel for its speaker, and if a channel is free (or the node may
    interrupt the one playing) hands the node and its scripts to the select channel, marks the
    scripts used and drops the node from the queue. Then updates the select channel and the
    tables. Returns -1 while stopped, else 0. */
-int CPlayer::f_0f703c()
+int CPlayer::Update()
 {
-    ((Radio::CQue *)m4)->Update(m0);
-    if (m0 != 0)
+    ((Radio::CQue *)que)->Update(stopped);
+    if (stopped != 0)
         return -1;
-    Node *n = (Node *)((Radio::CQue *)m4)->GetSelected();
+    Node *n = (Node *)((Radio::CQue *)que)->GetSelected();
     if (n) {
-        int spk = n->m8[17];
-        int ch = f_10ab7c(spk);
-        unsigned char *flags = n->m12;
+        int spk = n->ent->speaker;
+        int ch = GetSpeakerChannel(spk);
+        Tab *tab = n->tab;
         if (ch < 0) {
             SoundDebugPrint("RadioManager: Invalid Stream Ch:%d Speaker:%d\n", ch, spk);
-            ((Radio::CQue *)m4)->RemoveSelected();
+            ((Radio::CQue *)que)->RemoveSelected();
         } else {
             int sel = FindFreeSelect(ch);
-            if (flags[1] & 1) {
+            if (tab->flags & 1) {
                 int k = FindSelectOnStream(ch);
                 if (k >= 0) {
-                    if (f_0f8a98(m8[k]) == 1) {
+                    if (RadioStateCanBeCut(select[k]) == 1) {
                         sel = k;
-                        f_0f8b48(m8[k]);
+                        RadioStateStop(select[k]);
                     }
                 }
                 k = FindBusySelect(ch);
                 if (k >= 0)
-                    f_0f8b78(m8[k]);
+                    RadioStateReserveStop(select[k]);
             }
             if (sel >= 0) {
-                int num = ((Radio::CQue *)m4)->GetScriptCount();
-                f_0f8aec(m8[sel], n, num, ch);
+                int num = ((Radio::CQue *)que)->GetScriptCount();
+                RadioStateTakeNode(select[sel], n, num, ch);
                 for (int i = 0; i < num; i++) {
-                    Attr *a = (Attr *)((Radio::CQue *)m4)->GetScript(i);
+                    Attr *a = (Attr *)((Radio::CQue *)que)->GetScript(i);
                     if (a) {
-                        f_10b63c(m12, a->m4);
-                        f_10b6c4(m12, a);
+                        RadioDataAddPlayCount(data, a->id);
+                        RadioDataLogPlayedScript(data, a);
                     }
                 }
-                ((Radio::CQue *)m4)->RemoveSelected();
+                ((Radio::CQue *)que)->RemoveSelected();
             }
         }
     }
-    f_0f8c6c(m8[0]);
-    f_10b7f0(m12);
+    RadioStateUpdate(select[0]);
+    RadioDataUpdate(data);
     return 0;
 }
 
-/* @implements 0x0f7208 us f_0f7208
+/* @implements 0x0f7208 us _ZN5Radio7CPlayer12PickAndQueueEtsPKNS_3OptEi
    WHAT IT DOES: Asks for a voice's condition with the given speaker options (all -1 when none
    are given): the tables pick a script condition, and that condition is queued. Returns the
    picked condition, negative if none fits. */
-int CPlayer::f_0f7208(unsigned short voice, short cond, const Opt *opt, int b)
+int CPlayer::PickAndQueue(unsigned short voice, short cond, const Opt *opt, int b)
 {
     Opt o;
     if (opt) {
@@ -366,9 +375,9 @@ int CPlayer::f_0f7208(unsigned short voice, short cond, const Opt *opt, int b)
         for (int i = 0; i < 6; i++)
             o.v[i] = -1;
     }
-    int r = f_10b0f8(m12, voice, cond, &o);
+    int r = RadioDataSelectScript(data, voice, cond, &o);
     if (r >= 0)
-        f_0f7860(voice, r, &o, b);
+        QueueChain(voice, r, &o, b);
     return r;
 }
 
@@ -386,55 +395,55 @@ int CPlayer::QueueConditions(unsigned short voice, const short *conds, unsigned 
         short c = conds[i];
         if (c < 0)
             break;
-        c = f_10aff0(m12, voice, c);
+        c = RadioDataGetSubIndex(data, voice, c);
         if (c < 0)
             break;
-        e = (Ent *)f_10ae6c(m12, voice, c);
+        e = (Ent *)RadioDataGetScriptEntry(data, voice, c);
         if (!e)
             return -1;
-        f_10b3a4(m12, e, &recs[i]);
+        RadioDataGetFileNumbers(data, e, &recs[i]);
         ents[i] = e;
     }
     e = ents[0];
-    void *t = f_10af20(m12, voice, e->m6);
+    void *t = RadioDataGetTableCondition(data, voice, e->cond);
     if (!t) {
         SoundDebugPrint("RadioManager: SetScriptArray Failed! GetTabelCondition Failed \n");
         return -1;
     }
-    return ((Radio::CQue *)m4)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, -1) < 0 ? -1 : 0;
+    return ((Radio::CQue *)que)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, -1) < 0 ? -1 : 0;
 }
 
-/* @implements 0x0f7404 us f_0f7404
+/* @implements 0x0f7404 us _ZN5Radio7CPlayer14IsScriptQueuedEt
    WHAT IT DOES: Tells whether any queued node holds a script with the given id. */
-int CPlayer::f_0f7404(unsigned short id)
+int CPlayer::IsScriptQueued(unsigned short id)
 {
-    int nodes = m4->m4;
+    int nodes = que->queued;
     for (int i = 0; i < nodes; i++) {
-        int k = ((Radio::CQue *)m4)->GetNodeScriptCount(i);
+        int k = ((Radio::CQue *)que)->GetNodeScriptCount(i);
         for (int j = 0; j < k; j++) {
-            Attr *a = (Attr *)((Radio::CQue *)m4)->GetNodeScript(i, j);
-            if (a && a->m4 == id)
+            Attr *a = (Attr *)((Radio::CQue *)que)->GetNodeScript(i, j);
+            if (a && a->id == id)
                 return 1;
         }
     }
     return 0;
 }
 
-/* @implements 0x0f74c0 us f_0f74c0
+/* @implements 0x0f74c0 us _ZN5Radio7CPlayer13IsEntryQueuedEPNS_3EntE
    WHAT IT DOES: Tells whether the given script entry is already in the queue (as the tables
    compare them), printing its condition when it is. */
-int CPlayer::f_0f74c0(Ent *p)
+int CPlayer::IsEntryQueued(Ent *p)
 {
-    int nodes = m4->m4;
+    int nodes = que->queued;
     if (p == 0)
         return 0;
     for (int i = 0; i < nodes; i++) {
-        int k = ((Radio::CQue *)m4)->GetNodeScriptCount(i);
+        int k = ((Radio::CQue *)que)->GetNodeScriptCount(i);
         for (int j = 0; j < k; j++) {
-            void *a = ((Radio::CQue *)m4)->GetNodeScript(i, j);
+            void *a = ((Radio::CQue *)que)->GetNodeScript(i, j);
             if (a) {
-                if (f_10b6f0(m12, p, a) == 1) {
-                    SoundDebugPrint("RadioManager: Addr IN QUE no: %d\n", p->m2);
+                if (RadioDataIsEqualFileNo(data, p, a) == 1) {
+                    SoundDebugPrint("RadioManager: Addr IN QUE no: %d\n", p->key);
                     return 1;
                 }
             }
@@ -443,37 +452,37 @@ int CPlayer::f_0f74c0(Ent *p)
     return 0;
 }
 
-/* @implements 0x0f75b0 us f_0f75b0
+/* @implements 0x0f75b0 us _ZN5Radio7CPlayer15IsScriptPlayingEt
    WHAT IT DOES: Tells whether the select channel is playing the script with the given id. */
-int CPlayer::f_0f75b0(unsigned short id)
+int CPlayer::IsScriptPlaying(unsigned short id)
 {
-    return f_0f897c(m8[0], id) == 1;
+    return RadioStateIsPlayingScript(select[0], id) == 1;
 }
 
-/* @implements 0x0f75d8 us f_0f75d8
-   WHAT IT DOES: Passes on select channel i's f_0f894c. */
-int CPlayer::f_0f75d8(int i)
+/* @implements 0x0f75d8 us _ZN5Radio7CPlayer18GetPlayingScriptIdEi
+   WHAT IT DOES: Passes on select channel i's RadioStateGetScriptId. */
+int CPlayer::GetPlayingScriptId(int i)
 {
-    return f_0f894c(m8[i]);
+    return RadioStateGetScriptId(select[i]);
 }
 
-/* @implements 0x0f75fc us f_0f75fc
-   WHAT IT DOES: Passes on select channel i's f_0f8964. */
-int CPlayer::f_0f75fc(int i)
+/* @implements 0x0f75fc us _ZN5Radio7CPlayer19GetPlayingConditionEi
+   WHAT IT DOES: Passes on select channel i's RadioStateGetCondition. */
+int CPlayer::GetPlayingCondition(int i)
 {
-    return f_0f8964(m8[i]);
+    return RadioStateGetCondition(select[i]);
 }
 
-/* @implements 0x0f7620 us f_0f7620
+/* @implements 0x0f7620 us _ZN5Radio7CPlayer8IsSilentEv
    WHAT IT DOES: Tells whether the DJ has fallen silent: the select channel is idle, the queue
    is empty and no queue entry is selected. */
-int CPlayer::f_0f7620()
+int CPlayer::IsSilent()
 {
     for (int i = 0; i < 1; i++) {
-        if (!f_0f8ac8(m8[i]))
+        if (!RadioStateIsEmpty(select[i]))
             return 0;
     }
-    if (m4->m4 > 0 || ((Radio::CQue *)m4)->HasStaged() == 1)
+    if (que->queued > 0 || ((Radio::CQue *)que)->HasStaged() == 1)
         return 0;
     return 1;
 }
@@ -482,7 +491,7 @@ int CPlayer::f_0f7620()
    WHAT IT DOES: Tells whether the select channel is idle. */
 int CPlayer::IsSelectIdle()
 {
-    return f_0f8ac8(m8[0]) != 0;
+    return RadioStateIsEmpty(select[0]) != 0;
 }
 
 /* @implements 0x0f76a4 us _ZN5Radio7CPlayer14QueueConditionEtsPKNS_3OptE
@@ -497,87 +506,87 @@ int CPlayer::QueueCondition(unsigned short voice, short cond, const Opt *opt)
         for (int i = 0; i < 6; i++)
             o.v[i] = -1;
     }
-    return f_0f7860(voice, cond, &o, -1);
+    return QueueChain(voice, cond, &o, -1);
 }
 
-/* @implements 0x0f7724 us f_0f7724
+/* @implements 0x0f7724 us _ZN5Radio7CPlayer12GetPlayStateEi
    WHAT IT DOES: Select channel i's word at +36. */
-int CPlayer::f_0f7724(int i)
+int CPlayer::GetPlayState(int i)
 {
-    return m8[i]->m36;
+    return select[i]->playing;
 }
 
-/* @implements 0x0f7738 us f_0f7738
+/* @implements 0x0f7738 us _ZN5Radio7CPlayer11GetPlayStepEi
    WHAT IT DOES: Select channel i's word at +40. */
-int CPlayer::f_0f7738(int i)
+int CPlayer::GetPlayStep(int i)
 {
-    return m8[i]->m40;
+    return select[i]->step;
 }
 
-/* @implements 0x0f774c us f_0f774c
-   WHAT IT DOES: Select channel i's f_0f88b0, as a short. */
-short CPlayer::f_0f774c(int i)
+/* @implements 0x0f774c us _ZN5Radio7CPlayer11GetPlayFileEi
+   WHAT IT DOES: Select channel i's RadioStateGetCurrentFile, as a short. */
+short CPlayer::GetPlayFile(int i)
 {
-    return f_0f88b0(m8[i]);
+    return RadioStateGetCurrentFile(select[i]);
 }
 
-/* @implements 0x0f7774 us f_0f7774
+/* @implements 0x0f7774 us _ZN5Radio7CPlayer12GetBlankTimeEi
    WHAT IT DOES: Select channel i's word at +60. */
-int CPlayer::f_0f7774(int i)
+int CPlayer::GetBlankTime(int i)
 {
-    return m8[i]->m60;
+    return select[i]->blankLeft;
 }
 
-/* @implements 0x0f7788 us f_0f7788
+/* @implements 0x0f7788 us _ZN5Radio7CPlayer14GetScriptIndexEi
    WHAT IT DOES: Select channel i's word at +52. */
-int CPlayer::f_0f7788(int i)
+int CPlayer::GetScriptIndex(int i)
 {
-    return m8[i]->m52;
+    return select[i]->scriptIndex;
 }
 
 /* @implements 0x0f779c us _ZN5Radio7CPlayer11QueuedCountEv
    WHAT IT DOES: The number of queued nodes. */
 int CPlayer::QueuedCount()
 {
-    return m4->m4;
+    return que->queued;
 }
 
-/* @implements 0x0f77a8 us f_0f77a8
-   WHAT IT DOES: Passes on the tables' f_10b428. */
-int CPlayer::f_0f77a8()
+/* @implements 0x0f77a8 us _ZN5Radio7CPlayer11GetTableNumEv
+   WHAT IT DOES: Passes on the tables' RadioDataGetTableNum. */
+int CPlayer::GetTableNum()
 {
-    return f_10b428(m12);
+    return RadioDataGetTableNum(data);
 }
 
-/* @implements 0x0f77c4 us f_0f77c4
-   WHAT IT DOES: Passes on the tables' f_10b4d0. */
-int CPlayer::f_0f77c4()
+/* @implements 0x0f77c4 us _ZN5Radio7CPlayer12GetStreamNumEv
+   WHAT IT DOES: Passes on the tables' RadioDataGetStreamNum. */
+int CPlayer::GetStreamNum()
 {
-    return f_10b4d0(m12);
+    return RadioDataGetStreamNum(data);
 }
 
-/* @implements 0x0f77e0 us f_0f77e0
-   WHAT IT DOES: Passes on the tables' f_10b508 for an id. */
-int CPlayer::f_0f77e0(unsigned short id)
+/* @implements 0x0f77e0 us _ZN5Radio7CPlayer12GetScriptNumEt
+   WHAT IT DOES: Passes on the tables' RadioDataGetScriptNum for an id. */
+int CPlayer::GetScriptNum(unsigned short id)
 {
-    return f_10b508(m12, id);
+    return RadioDataGetScriptNum(data, id);
 }
 
 /* @implements 0x0f7800 us _ZN5Radio7CPlayer12GetConditionEts
    WHAT IT DOES: The condition number of a voice's script entry, or -1 if there is none. */
 int CPlayer::GetCondition(unsigned short voice, short cond)
 {
-    Ent *e = (Ent *)f_10ae6c(m12, voice, cond);
+    Ent *e = (Ent *)RadioDataGetScriptEntry(data, voice, cond);
     if (!e)
         return -1;
-    return e->m2;
+    return e->key;
 }
 
-/* @implements 0x0f7834 us f_0f7834
-   WHAT IT DOES: Passes on the tables' f_10b788 for a set. */
-int CPlayer::f_0f7834(int set)
+/* @implements 0x0f7834 us _ZN5Radio7CPlayer10GetTableNoEi
+   WHAT IT DOES: Passes on the tables' RadioDataGetTableNo for a set. */
+int CPlayer::GetTableNo(int set)
 {
-    return f_10b788(m12, set);
+    return RadioDataGetTableNo(data, set);
 }
 
 /* @implements 0x0f7850 us f_0f7850
@@ -594,7 +603,7 @@ int CPlayer::f_0f7858()
     return 0;
 }
 
-/* @draft 0x0f7860 us f_0f7860
+/* @draft 0x0f7860 us _ZN5Radio7CPlayer10QueueChainEtsPNS_3OptEi
    REMAINING DIFFERENCE: in retail the loop counter and the two record pointers are stepped in
    the loop's last block, after the next entry's lookup; here sched1's interblock pass hoists
    those increments into the loop's first block (seen in the -da sched dump), and the
@@ -603,40 +612,40 @@ int CPlayer::f_0f7858()
    each entry names its next condition, or a table from which the tables pick one with the
    speaker options. The entries, their play records and the first entry's table go into the
    queue. Returns -1 if the select channel cannot take more or a lookup fails, else 0. */
-int CPlayer::f_0f7860(unsigned short voice, short cond, Opt *opt, int b)
+int CPlayer::QueueChain(unsigned short voice, short cond, Opt *opt, int b)
 {
     short conds[8];
     Rec recs[8];
     Ent *ents[8];
     unsigned short n = 0;
 
-    if (f_0f8a74(m8[0])) {
-        Ent *e = (Ent *)f_10ae6c(m12, voice, cond);
+    if (RadioStateCanQueue(select[0])) {
+        Ent *e = (Ent *)RadioDataGetScriptEntry(data, voice, cond);
         if (!e)
             return -1;
-        void *t = f_10af20(m12, voice, e->m6);
+        void *t = RadioDataGetTableCondition(data, voice, e->cond);
         if (t) {
             conds[0] = cond;
             for (int i = 0; i < 8; i++) {
-                f_10b3a4(m12, e, &recs[i]);
-                short next = e->m12;
+                RadioDataGetFileNumbers(data, e, &recs[i]);
+                short next = e->next;
                 ents[i] = e;
                 n++;
                 if (next < 0) {
-                    short tab = e->m14;
+                    short tab = e->tabCond;
                     if (tab < 0)
                         break;
-                    int r = f_10b0f8(m12, voice, f_10bd3c(m12->m436, tab), opt);
+                    int r = RadioDataSelectScript(data, voice, RadioConditionNumber(data->helper, tab), opt);
                     if (r < 0)
                         break;
                     cond = r;
                 } else {
-                    cond = f_10aff0(m12, e->m0, next);
+                    cond = RadioDataGetSubIndex(data, e->table, next);
                 }
-                e = (Ent *)f_10ae6c(m12, voice, cond);
+                e = (Ent *)RadioDataGetScriptEntry(data, voice, cond);
                 conds[n] = cond;
             }
-            if (((Radio::CQue *)m4)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, b) >= 0)
+            if (((Radio::CQue *)que)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, b) >= 0)
                 return 0;
         } else {
             SoundDebugPrint("RadioManager: Add Que Failed! GetTabelCondition Failed \n");
@@ -652,7 +661,7 @@ int CPlayer::f_0f7860(unsigned short voice, short cond, Opt *opt, int b)
 int CPlayer::FindSelectOnStream(int ch)
 {
     for (int i = 0; i < 1; i++) {
-        if (ch == m8[i]->m8)
+        if (ch == select[i]->channel)
             return i;
     }
     return -1;
@@ -663,7 +672,7 @@ int CPlayer::FindSelectOnStream(int ch)
 int CPlayer::FindBusySelect(int ch)
 {
     for (int i = 0; i < 1; i++) {
-        if (f_0f89d0(m8[i]) == 1)
+        if (RadioStateWillUseChannel(select[i]) == 1)
             return i;
     }
     return -1;
@@ -676,9 +685,9 @@ int CPlayer::FindFreeSelect(int ch)
 {
     int r = -1;
     for (int i = 0; i < 1; i++) {
-        if (ch == m8[i]->m8 || f_0f89d0(m8[i]) == 1)
+        if (ch == select[i]->channel || RadioStateWillUseChannel(select[i]) == 1)
             return -1;
-        if (f_0f8abc(m8[i]) == 1)
+        if (RadioStateIsIdle(select[i]) == 1)
             r = i;
     }
     return r;

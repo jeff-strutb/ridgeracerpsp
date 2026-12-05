@@ -1,0 +1,10 @@
+addr,name,evidence
+0x10bd1c,_ZN5Radio5CCond4InitEv,empty stub the constructor of the one byte condition helper of Radio::CData calls (called from the CData constructor via new at 0x10ac24)
+0x10bd2c,_ZN5Radio5CCond4TermEv,empty stub its destructor calls (CData destructor deletes the helper)
+0x10bd34,_ZN5Radio5CCond15RemapFileNumberEs,"called by CData::GetFileNumbers (0x10b3a4) for every script file number of 30000 and above, passing the number minus 30000; the stub returns -1"
+0x10bd70,_ZN5Radio5CCond14SpeakerMatchesEaiPNS_3EntE,"called by CData::MatchesSpeakerOptions (0x10b9e4) per speaker i of a script entry: the byte at entry+34+i (Ent.spk[i]) equals the option value"
+0x27f09c,g_radioPlayer,"the 16 byte Radio::CPlayer: RadioInterface.cpp stores new CPlayer in it at set up (0x093fe0) and every CData / CState caller reads it"
+0x10ab7c,GetSpeakerChannel,"returns the stream channel of a speaker (0 to 3), -1 with the debug print 'GetPlayCh Failed! Invalid Speaker'; called by CPlayer::Update and the CState steps"
+0x10abd0,CheckSpeakerChannels,"debug print 'CheckPlayCh Failed! Invalid StreamCh'; called at the end of CPlayer::Initialize"
+0x27f0a0,g_radioReadyWait,"counted up each frame CState::StepWaitReady waits for the stream and cleared when a file is prepared (0x0f8f6c, 0x0f910c)"
+0x10bd3c,RadioConditionNumber,"CPlayer::QueueChain (0x0f7860) passes the condition table reference of a script entry (Ent+14) and the condition helper; below 84 the value itself is the condition number, else the NuSound fallback -1; the result is the condition given to CData::SelectScript"

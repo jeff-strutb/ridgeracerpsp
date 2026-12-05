@@ -10,7 +10,7 @@
 void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
-int f_0f6b90(void);
+int SoundRandom(void);
 }
 
 namespace Radio {
@@ -38,14 +38,15 @@ struct Header {
 
 /* A script entry (48 bytes). */
 struct Ent {
-    unsigned short m0;
-    short key;              /* sorted within its table */
+    unsigned short table;   /* the table it belongs to (its id) */
+    short key;              /* the script number, sorted within its table */
     unsigned short id;      /* index into the per-script arrays */
     short cond;
     char p8[2];
     unsigned char nfile;
     unsigned char flag;     /* logged when played */
-    char pc[6];
+    char pc[5];
+    signed char speaker;    /* the speaker of the script (a stream channel is chosen from it) */
     signed char prob;
     unsigned char max;      /* play count limit, 0 for none */
     char p14[12];
@@ -62,75 +63,75 @@ struct Opt {
 /* The condition helper (its own object file). */
 class CCond {
 public:
-    CCond() { f_10bd1c(); }
-    ~CCond() { f_10bd2c(); }
-    void f_10bd1c();
-    void f_10bd2c();
-    short f_10bd34(short v);
-    int f_10bd70(signed char v, int i, Ent *e);
-    char m0;
+    CCond() { Init(); }
+    ~CCond() { Term(); }
+    void Init();
+    void Term();
+    short RemapFileNumber(short v);
+    int SpeakerMatches(signed char v, int i, Ent *e);
+    char unused;
 };
 
 class CPlayer {
 public:
-    int f_0f7404(unsigned short id);
-    int f_0f74c0(Ent *p);
-    int f_0f75b0(unsigned short id);
-    int f_0f75d8(int i);
+    int IsScriptQueued(unsigned short id);
+    int IsEntryQueued(Ent *p);
+    int IsScriptPlaying(unsigned short id);
+    int GetPlayingScriptId(int i);
 };
 
 class CData {
 public:
     CData();
     ~CData();
-    int f_10ad64(void *data);
-    int f_10ae00();
-    Ent *f_10ae6c(unsigned short table, short sub);
-    short *f_10af20(unsigned short table, short cond);
-    short f_10aff0(unsigned short table, short key);
-    int f_10b0f8(unsigned short table, short cond, Opt *opt);
-    int f_10b3a4(Ent *e, short *out);
-    int f_10b428();
-    int f_10b460();
-    int f_10b498();
-    int f_10b4d0();
-    int f_10b508(unsigned short table);
-    int f_10b554();
-    int f_10b58c();
-    int f_10b5c4();
-    void f_10b63c(unsigned short id);
-    int f_10b65c(short v);
-    int f_10b6c4(Ent *e);
-    int f_10b6f0(Ent *a, Ent *b);
-    int f_10b788(int i);
-    void f_10b7f0();
-    int f_10b874(void *data);
-    int f_10b8b0();
-    Sub *f_10b8f4(unsigned short table);
-    int f_10b96c(unsigned short table);
-    int f_10b9e4(Opt *opt, Ent *e);
-    Ent *f_10ba78(unsigned short i);
-    int f_10bb08(unsigned short id, unsigned short again);
-    void f_10bbdc();
-    int f_10bbec(Ent *e);
-    int f_10bc58(Ent *e);
+    int SetData(void *data);
+    int ResetData();
+    Ent *GetScriptEntry(unsigned short table, short sub);
+    short *GetTableCondition(unsigned short table, short cond);
+    short GetSubIndex(unsigned short table, short key);
+    int SelectScript(unsigned short table, short cond, Opt *opt);
+    int GetFileNumbers(Ent *e, short *out);
+    int GetTableNum();
+    int GetLogMax();
+    int GetQueMax();
+    int GetStreamNum();
+    int GetScriptNum(unsigned short table);
+    int GetTotalScriptNum();
+    int GetConditionNum();
+    int ClearPlayHistory();
+    void AddPlayCount(unsigned short id);
+    int SetLogMax(short v);
+    int LogPlayedScript(Ent *e);
+    int IsEqualFileNo(Ent *a, Ent *b);
+    int GetTableNo(int i);
+    void Update();
+    int SetTableData(void *data);
+    int ResetTableData();
+    Sub *GetTableSubHeader(unsigned short table);
+    int GetTableIndex(unsigned short table);
+    int MatchesSpeakerOptions(Opt *opt, Ent *e);
+    Ent *GetScriptEntryOverall(unsigned short i);
+    int IsAgainTimeOk(unsigned short id, unsigned short again);
+    void ClearLog();
+    int AddToLog(Ent *e);
+    int IsRecentlyPlayed(Ent *e);
 
-    int m0;                 /* log: entries */
-    int m4;                 /* log: oldest */
-    int m8;                 /* log: next free */
-    Ent *m12[100];
-    short m412;             /* LogMax */
-    unsigned int *m416;     /* per script: frame of its last play */
-    int *m420;              /* per script: play count */
-    Header *m424;
-    unsigned int m428;      /* frame counter */
-    int m432;               /* the select channel's current stream */
-    CCond *m436;
+    int logCount;                 /* log: entries */
+    int logHead;                 /* log: oldest */
+    int logTail;                 /* log: next free */
+    Ent *log[100];
+    short logMax;             /* LogMax */
+    unsigned int *lastPlayFrame;     /* per script: frame of its last play */
+    int *playCount;              /* per script: play count */
+    Header *tables;
+    unsigned int frame;      /* frame counter */
+    int playingId;               /* the select channel's current stream */
+    CCond *helper;
 };
 
 }
 
-extern Radio::CPlayer *D_27f09c;
+extern Radio::CPlayer *g_radioPlayer;
 
 namespace Radio {
 
@@ -140,7 +141,7 @@ namespace Radio {
    WHAT IT DOES: The same, complete object constructor. */
 CData::CData()
 {
-    m436 = new CCond;
+    helper = new CCond;
 }
 
 /* @implements 0x10accc us _ZN5Radio5CDataD2Ev
@@ -149,54 +150,54 @@ CData::CData()
    WHAT IT DOES: The same, complete object destructor. */
 CData::~CData()
 {
-    if (m436) {
-        delete m436;
-        m436 = 0;
+    if (helper) {
+        delete helper;
+        helper = 0;
     }
 }
 
-/* @implements 0x10ad64 us _ZN5Radio5CData8f_10ad64EPv
+/* @implements 0x10ad64 us _ZN5Radio5CData7SetDataEPv
    WHAT IT DOES: Sets the table data, allocates the per-script play frame and count arrays,
    clears them and the log and sets LogMax to 100. Returns -1 for no data, else 0. */
-int CData::f_10ad64(void *data)
+int CData::SetData(void *data)
 {
-    if (f_10b874(data))
+    if (SetTableData(data))
         return -1;
-    Header *h = m424;
+    Header *h = tables;
     unsigned short n = h->total;
-    m416 = new unsigned int[n];
-    m420 = new int[n];
-    f_10b5c4();
-    f_10bbdc();
-    m412 = 100;
+    lastPlayFrame = new unsigned int[n];
+    playCount = new int[n];
+    ClearPlayHistory();
+    ClearLog();
+    logMax = 100;
     SoundDebugPrint("RadioData: Set Data: TableNum:%d ScriptNum:%d\n", h->num, n);
     return 0;
 }
 
-/* @implements 0x10ae00 us _ZN5Radio5CData8f_10ae00Ev
+/* @implements 0x10ae00 us _ZN5Radio5CData9ResetDataEv
    WHAT IT DOES: Drops the table data and frees the per-script arrays. Returns -1 when no
    data was set, else 0. */
-int CData::f_10ae00()
+int CData::ResetData()
 {
-    if (f_10b8b0())
+    if (ResetTableData())
         return -1;
-    if (m416) {
-        delete[] m416;
-        m416 = 0;
+    if (lastPlayFrame) {
+        delete[] lastPlayFrame;
+        lastPlayFrame = 0;
     }
-    if (m420) {
-        delete[] m420;
-        m420 = 0;
+    if (playCount) {
+        delete[] playCount;
+        playCount = 0;
     }
     return 0;
 }
 
-/* @implements 0x10ae6c us _ZN5Radio5CData8f_10ae6cEts
+/* @implements 0x10ae6c us _ZN5Radio5CData14GetScriptEntryEts
    WHAT IT DOES: Returns script entry sub of the given table, or 0 for an unknown table or an
    index out of range. */
-Ent *CData::f_10ae6c(unsigned short table, short sub)
+Ent *CData::GetScriptEntry(unsigned short table, short sub)
 {
-    Sub *s = f_10b8f4(table);
+    Sub *s = GetTableSubHeader(table);
     if (!s) {
         SoundDebugPrint("RadioData: Error: GetTableAttr Failed! Invaild TableNo[%d]\n", table);
         return 0;
@@ -205,22 +206,22 @@ Ent *CData::f_10ae6c(unsigned short table, short sub)
         SoundDebugPrint("RadioData: Error: Get TableAttr Failed! Invalid SubIndex[%d] ScriptNum[%d]\n", sub, s->count);
         return 0;
     }
-    return (Ent *)((char *)m424 + s->off) + sub;
+    return (Ent *)((char *)tables + s->off) + sub;
 }
 
-/* @draft 0x10af20 us _ZN5Radio5CData8f_10af20Ets
+/* @draft 0x10af20 us _ZN5Radio5CData17GetTableConditionEts
    WHAT IT DOES: Returns the condition table cell of the given table and condition (the
    table follows the sub headers, one row per table), or 0 for an unknown table.
    DRAFT: the condition check's error print is placed out of line here; retail keeps it as
    the fall-through, with the unknown-table print cross-jumped into its call. */
-short *CData::f_10af20(unsigned short table, short cond)
+short *CData::GetTableCondition(unsigned short table, short cond)
 {
-    short idx = f_10b96c(table);
+    short idx = GetTableIndex(table);
     if (idx < 0) {
         SoundDebugPrint("RadioData: GetTableCondition Failed! Invaild TableNo[%d]\n", table);
         return 0;
     }
-    int n = f_10b58c();
+    int n = GetConditionNum();
     if (n < 0)
         return 0;
     if ((cond < 0) & (cond >= n)) {
@@ -228,22 +229,22 @@ short *CData::f_10af20(unsigned short table, short cond)
         return 0;
     }
     short k = cond + idx * n;
-    return (short *)&m424->sub[f_10b428()] + k;
+    return (short *)&tables->sub[GetTableNum()] + k;
 }
 
-/* @implements 0x10aff0 us _ZN5Radio5CData8f_10aff0Ets
+/* @implements 0x10aff0 us _ZN5Radio5CData11GetSubIndexEts
    WHAT IT DOES: Binary searches the given table's entries for the key; returns its index or
    -1. */
-short CData::f_10aff0(unsigned short table, short key)
+short CData::GetSubIndex(unsigned short table, short key)
 {
-    Sub *t = f_10b8f4(table);
+    Sub *t = GetTableSubHeader(table);
     Ent *e, *q;
     short lo, hi, mid;
     if (!t) {
         SoundDebugPrint("RadioData: Error: GetSubIndex Failed! Invaild TableNo[%d]\n", table);
         return -1;
     }
-    e = (Ent *)((char *)m424 + t->off);
+    e = (Ent *)((char *)tables + t->off);
     hi = t->count - 1;
     lo = 0;
     while (lo < hi) {
@@ -265,16 +266,16 @@ short CData::f_10aff0(unsigned short table, short key)
     return -1;
 }
 
-/* @draft 0x10b0f8 us _ZN5Radio5CData8f_10b0f8EtsPNS_3OptE
+/* @draft 0x10b0f8 us _ZN5Radio5CData12SelectScriptEtsPNS_3OptE
    WHAT IT DOES: Picks a script of the given table for the condition. Candidates are the
    entries with that condition whose replay gap has passed, under their play limit, whose
    speaker options fit and (if logged) not in the log; one is drawn by probability (or
    uniformly when every probability is negative). Returns its index in the table, or
    0x80000001 for an unknown table, 0x80000002 for no candidate, 0x80000003 when the draw
    fails.
-   DRAFT: two registers: retail gives the probability total s6 and the f_10bb08 result s5
+   DRAFT: two registers: retail gives the probability total s6 and the IsAgainTimeOk result s5
    (swapped here), and builds the result in v0 where this builds it in v1 and copies it. */
-int CData::f_10b0f8(unsigned short table, short cond, Opt *opt)
+int CData::SelectScript(unsigned short table, short cond, Opt *opt)
 {
     short list[256];
     signed char prob[256];
@@ -283,23 +284,23 @@ int CData::f_10b0f8(unsigned short table, short cond, Opt *opt)
     int r;
     int total = 0;
     int i;
-    Sub *s = f_10b8f4(table);
+    Sub *s = GetTableSubHeader(table);
     if (!s)
         return 0x80000001;
-    Ent *e = (Ent *)((char *)m424 + s->off);
+    Ent *e = (Ent *)((char *)tables + s->off);
     int n = s->count;
     short *lp = list;
     for (i = 0; i < n; i++, e++) {
         if (e->cond != cond)
             continue;
-        r = f_10bb08(e->id, e->again);
+        r = IsAgainTimeOk(e->id, e->again);
         if (r != 1)
             continue;
-        if (e->max != 0 && m420[e->id] >= e->max)
+        if (e->max != 0 && playCount[e->id] >= e->max)
             continue;
-        if (f_10b9e4(opt, e) != 1)
+        if (MatchesSpeakerOptions(opt, e) != 1)
             continue;
-        if (e->flag != 0 && f_10bc58(e) != 0)
+        if (e->flag != 0 && IsRecentlyPlayed(e) != 0)
             continue;
         *lp++ = i;
         prob[num++] = e->prob;
@@ -313,7 +314,7 @@ int CData::f_10b0f8(unsigned short table, short cond, Opt *opt)
     for (i = 0; i < num; i++)
         total += prob[i];
     if (total > 0) {
-        unsigned char r = f_0f6b90() % 100;
+        unsigned char r = SoundRandom() % 100;
         unsigned char acc = 0;
         for (i = 0; i < num; i++) {
             if (prob[i] > 0) {
@@ -327,17 +328,17 @@ int CData::f_10b0f8(unsigned short table, short cond, Opt *opt)
     } else if (total == 0) {
         SoundDebugPrint("RadioData: Probability Total is Zero.\n");
     } else {
-        sel = f_0f6b90() % num;
+        sel = SoundRandom() % num;
     }
     if (sel >= 0)
         return list[sel];
     return 0x80000003;
 }
 
-/* @implements 0x10b3a4 us _ZN5Radio5CData8f_10b3a4EPNS_3EntEPs
+/* @implements 0x10b3a4 us _ZN5Radio5CData14GetFileNumbersEPNS_3EntEPs
    WHAT IT DOES: Copies the entry's four file numbers, mapping those of 30000 and above
    through the condition helper. */
-int CData::f_10b3a4(Ent *e, short *out)
+int CData::GetFileNumbers(Ent *e, short *out)
 {
     unsigned short *p = (unsigned short *)e->file;
     for (int i = 0; i < 4; i++) {
@@ -345,110 +346,110 @@ int CData::f_10b3a4(Ent *e, short *out)
         if ((short)v < 30000)
             *out = v;
         else
-            *out = m436->f_10bd34(v - 30000);
+            *out = helper->RemapFileNumber(v - 30000);
         p++;
         out++;
     }
     return 0;
 }
 
-/* @implements 0x10b428 us _ZN5Radio5CData8f_10b428Ev
+/* @implements 0x10b428 us _ZN5Radio5CData11GetTableNumEv
    WHAT IT DOES: Returns the number of tables, or -1 when no data is set. */
-int CData::f_10b428()
+int CData::GetTableNum()
 {
-    if (m424)
-        return m424->num;
+    if (tables)
+        return tables->num;
     SoundDebugPrint("RadioData: Error: Get TableNum Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
-/* @implements 0x10b460 us _ZN5Radio5CData8f_10b460Ev
+/* @implements 0x10b460 us _ZN5Radio5CData9GetLogMaxEv
    WHAT IT DOES: Returns the tables' LogMax, or -1 when no data is set. */
-int CData::f_10b460()
+int CData::GetLogMax()
 {
-    if (m424)
-        return m424->logMax;
+    if (tables)
+        return tables->logMax;
     SoundDebugPrint("RadioData: Error: Get LogMax Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
-/* @implements 0x10b498 us _ZN5Radio5CData8f_10b498Ev
+/* @implements 0x10b498 us _ZN5Radio5CData9GetQueMaxEv
    WHAT IT DOES: Returns the tables' QueMax, or -1 when no data is set. */
-int CData::f_10b498()
+int CData::GetQueMax()
 {
-    if (m424)
-        return m424->queMax;
+    if (tables)
+        return tables->queMax;
     SoundDebugPrint("RadioData: Error: Get QueMax Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
-/* @implements 0x10b4d0 us _ZN5Radio5CData8f_10b4d0Ev
+/* @implements 0x10b4d0 us _ZN5Radio5CData12GetStreamNumEv
    WHAT IT DOES: Returns the number of streams, or -1 when no data is set. */
-int CData::f_10b4d0()
+int CData::GetStreamNum()
 {
-    if (m424)
-        return m424->streams;
+    if (tables)
+        return tables->streams;
     SoundDebugPrint("RadioData: Error: Get StreamNum Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
-/* @implements 0x10b508 us _ZN5Radio5CData8f_10b508Et
+/* @implements 0x10b508 us _ZN5Radio5CData12GetScriptNumEt
    WHAT IT DOES: Returns the given table's script count, or -1 for an unknown table. */
-int CData::f_10b508(unsigned short table)
+int CData::GetScriptNum(unsigned short table)
 {
-    Sub *s = f_10b8f4(table);
+    Sub *s = GetTableSubHeader(table);
     if (s)
         return s->count;
     SoundDebugPrint("RadioData: Error: Get ScriptNum Failed! TableNo[%d]\n", table);
     return -1;
 }
 
-/* @implements 0x10b554 us _ZN5Radio5CData8f_10b554Ev
+/* @implements 0x10b554 us _ZN5Radio5CData17GetTotalScriptNumEv
    WHAT IT DOES: Returns the scripts in all tables, or -1 when no data is set. */
-int CData::f_10b554()
+int CData::GetTotalScriptNum()
 {
-    if (m424)
-        return m424->total;
+    if (tables)
+        return tables->total;
     SoundDebugPrint("RadioData: Error: Get Table Script TotalNum! Table Data has been Not Set yet\n");
     return -1;
 }
 
-/* @implements 0x10b58c us _ZN5Radio5CData8f_10b58cEv
+/* @implements 0x10b58c us _ZN5Radio5CData15GetConditionNumEv
    WHAT IT DOES: Returns the number of conditions, or -1 when no data is set. */
-int CData::f_10b58c()
+int CData::GetConditionNum()
 {
-    if (m424)
-        return m424->conds;
+    if (tables)
+        return tables->conds;
     SoundDebugPrint("RadioData: GetConditionNum Failed ! Table Data has been Not Set yet\n");
     return -1;
 }
 
-/* @implements 0x10b5c4 us _ZN5Radio5CData8f_10b5c4Ev
+/* @implements 0x10b5c4 us _ZN5Radio5CData16ClearPlayHistoryEv
    WHAT IT DOES: Clears every script's play frame and count, the log, the frame counter and
    the current stream. Returns -1 when no data is set, else 0. */
-int CData::f_10b5c4()
+int CData::ClearPlayHistory()
 {
-    int n = f_10b554();
+    int n = GetTotalScriptNum();
     if (n < 0)
         return -1;
     for (int i = 0; i < n; i++) {
-        m416[i] = 0;
-        m420[i] = 0;
+        lastPlayFrame[i] = 0;
+        playCount[i] = 0;
     }
-    f_10bbdc();
-    m428 = 0;
-    m432 = -1;
+    ClearLog();
+    frame = 0;
+    playingId = -1;
     return 0;
 }
 
-/* @implements 0x10b63c us _ZN5Radio5CData8f_10b63cEt
+/* @implements 0x10b63c us _ZN5Radio5CData12AddPlayCountEt
    WHAT IT DOES: Counts one play of the script. */
-void CData::f_10b63c(unsigned short id)
+void CData::AddPlayCount(unsigned short id)
 {
-    m420[id]++;
+    playCount[id]++;
 }
 
-/* @implements 0x10b65c us _ZN5Radio5CData8f_10b65cEs
+/* @implements 0x10b65c us _ZN5Radio5CData9SetLogMaxEs
    WHAT IT DOES: Sets LogMax (0 to 100). Returns -1 for a value out of range, else 0.
    HOW: the failure arm returns -1 inside the else; the success arm falls to a shared 'return 0',
    so the zero result sits in its own block and stays after the LogMax store (sched1 cannot
@@ -456,11 +457,11 @@ void CData::f_10b63c(unsigned short id)
    passes no argument: it reads the a1 left from the test, as retail's single 'move a1,s0'.
    WAITS: no
    entry: a0 this, a1 v (short); exit: LogMax written when in range */
-int CData::f_10b65c(short v)
+int CData::SetLogMax(short v)
 {
     if ((unsigned short)v <= 100) {
         SoundDebugPrint("RadioData: Set LogMax[%d]\n", v);
-        m412 = v;
+        logMax = v;
     } else {
         SoundDebugPrint("RadioData: Set LogMax Failed! Invalid LogMax[%d]\n");
         return -1;
@@ -468,17 +469,17 @@ int CData::f_10b65c(short v)
     return 0;
 }
 
-/* @implements 0x10b6c4 us _ZN5Radio5CData8f_10b6c4EPNS_3EntE
+/* @implements 0x10b6c4 us _ZN5Radio5CData15LogPlayedScriptEPNS_3EntE
    WHAT IT DOES: Logs the entry if it is a logged one. Returns -1 if it is not, else 0. */
-int CData::f_10b6c4(Ent *e)
+int CData::LogPlayedScript(Ent *e)
 {
     if (!e->flag)
         return -1;
-    f_10bbec(e);
+    AddToLog(e);
     return 0;
 }
 
-/* @draft 0x10b6f0 us _ZN5Radio5CData8f_10b6f0EPNS_3EntES2_
+/* @draft 0x10b6f0 us _ZN5Radio5CData13IsEqualFileNoEPNS_3EntES2_
    WHAT IT DOES: Tells whether two entries are the same script or play the same files.
    DRAFT: retail sets up the two file pointers after the loop's guard and keeps the count in
    t2 and the index in t1; here they are set up before it with the index in a3.
@@ -486,7 +487,7 @@ int CData::f_10b6c4(Ent *e)
    retail's guard, index and count order (beqz; i = 0; count in t2) but loop.c does not
    strength-reduce the addresses (sll/addu per iteration, 34/39 words): retail's pointers are
    reduced or written after the guard. Reverted. */
-int CData::f_10b6f0(Ent *a, Ent *b)
+int CData::IsEqualFileNo(Ent *a, Ent *b)
 {
     if (a == 0 || b == 0) {
         SoundDebugPrint("RadioData: IsEqualledFileNo Failed! Invalid Addr 0x%x 0x%x\n", a, b);
@@ -507,11 +508,11 @@ int CData::f_10b6f0(Ent *a, Ent *b)
     return 1;
 }
 
-/* @implements 0x10b788 us _ZN5Radio5CData8f_10b788Ei
+/* @implements 0x10b788 us _ZN5Radio5CData10GetTableNoEi
    WHAT IT DOES: Returns the id of table i, or -1. */
-int CData::f_10b788(int i)
+int CData::GetTableNo(int i)
 {
-    Header *h = m424;
+    Header *h = tables;
     if (!h) {
         SoundDebugPrint("RadioData: GetTableNo Failed! Table Data has been Not Set yet\n");
         return -1;
@@ -524,40 +525,40 @@ int CData::f_10b788(int i)
     return s->id;
 }
 
-/* @draft 0x10b7f0 us _ZN5Radio5CData8f_10b7f0Ev
+/* @draft 0x10b7f0 us _ZN5Radio5CData6UpdateEv
    WHAT IT DOES: The per-frame step: when the select channel's stream changes, stamps the
    previous stream's script with the frame and takes the new one; counts the frame.
    DRAFT: retail keeps a second copy of this (s1) for the final store of the new stream, and
    the player pointer's high half in s2; the source shape that keeps that copy is not found. */
-void CData::f_10b7f0()
+void CData::Update()
 {
-    if (m432 != D_27f09c->f_0f75d8(0)) {
-        if (m432 >= 0)
-            m416[m432] = m428;
-        m432 = D_27f09c->f_0f75d8(0);
+    if (playingId != g_radioPlayer->GetPlayingScriptId(0)) {
+        if (playingId >= 0)
+            lastPlayFrame[playingId] = frame;
+        playingId = g_radioPlayer->GetPlayingScriptId(0);
     }
-    m428++;
+    frame++;
 }
 
-/* @implements 0x10b874 us _ZN5Radio5CData8f_10b874EPv
+/* @implements 0x10b874 us _ZN5Radio5CData12SetTableDataEPv
    WHAT IT DOES: Sets the table data. Returns -1 for none, else 0. */
-int CData::f_10b874(void *data)
+int CData::SetTableData(void *data)
 {
     if (!data) {
         SoundDebugPrint("RadioData: Error: Set Table Data Failed! Data Addr is NULL\n");
         return -1;
     }
-    m424 = (Header *)data;
+    tables = (Header *)data;
     return 0;
 }
 
-/* @implements 0x10b8b0 us _ZN5Radio5CData8f_10b8b0Ev
+/* @implements 0x10b8b0 us _ZN5Radio5CData14ResetTableDataEv
    WHAT IT DOES: Drops the table data. Returns -1 when none was set, else 0. */
-int CData::f_10b8b0()
+int CData::ResetTableData()
 {
     int r = 0;
-    if (m424)
-        m424 = 0;
+    if (tables)
+        tables = 0;
     else {
         SoundDebugPrint("RadioData: Error: Reset Table Data Failed! Table Data has been Not Set yet\n");
         r = -1;
@@ -565,7 +566,7 @@ int CData::f_10b8b0()
     return r;
 }
 
-/* @draft 0x10b8f4 us _ZN5Radio5CData8f_10b8f4Et
+/* @draft 0x10b8f4 us _ZN5Radio5CData17GetTableSubHeaderEt
    WHAT IT DOES: Returns the sub header of the table with the given id, or 0.
    DRAFT: retail holds the found pointer in a3 and the table count in t0; here those two
    registers are swapped.
@@ -574,9 +575,9 @@ int CData::f_10b8b0()
    allocated before the return value (181: 4 refs over 14 insns, set 3 times), so n takes a3.
    Retail needs the return value allocated first; no source shape found that changes those
    ref counts or lives. No change made. */
-Sub *CData::f_10b8f4(unsigned short table)
+Sub *CData::GetTableSubHeader(unsigned short table)
 {
-    Header *h = m424;
+    Header *h = tables;
     if (!h) {
         SoundDebugPrint("RadioData: Error: Get Table SubHeader Failed! Table Data has been Not Set yet\n");
         return 0;
@@ -592,11 +593,11 @@ Sub *CData::f_10b8f4(unsigned short table)
     return 0;
 }
 
-/* @implements 0x10b96c us _ZN5Radio5CData8f_10b96cEt
+/* @implements 0x10b96c us _ZN5Radio5CData13GetTableIndexEt
    WHAT IT DOES: Returns the index of the table with the given id, or -1. */
-int CData::f_10b96c(unsigned short table)
+int CData::GetTableIndex(unsigned short table)
 {
-    Header *h = m424;
+    Header *h = tables;
     if (!h) {
         SoundDebugPrint("RadioData: GetTableIndex Failed! Table Data has been Not Set yet\n");
         return -1;
@@ -610,30 +611,30 @@ int CData::f_10b96c(unsigned short table)
     return -1;
 }
 
-/* @implements 0x10b9e4 us _ZN5Radio5CData8f_10b9e4EPNS_3OptEPNS_3EntE
+/* @implements 0x10b9e4 us _ZN5Radio5CData21MatchesSpeakerOptionsEPNS_3OptEPNS_3EntE
    WHAT IT DOES: Tells whether the entry fits the per-speaker options: each speaker set in
    both must pass the condition helper's test. */
-int CData::f_10b9e4(Opt *opt, Ent *e)
+int CData::MatchesSpeakerOptions(Opt *opt, Ent *e)
 {
     for (int i = 0; i < 6; i++) {
         if (opt->v[i] >= 0 && e->spk[i] >= 0) {
-            if (!m436->f_10bd70(opt->v[i], i, e))
+            if (!helper->SpeakerMatches(opt->v[i], i, e))
                 return 0;
         }
     }
     return 1;
 }
 
-/* @implements 0x10ba78 us _ZN5Radio5CData8f_10ba78Et
+/* @implements 0x10ba78 us _ZN5Radio5CData21GetScriptEntryOverallEt
    WHAT IT DOES: Returns script entry i counted over all tables, or 0. */
-Ent *CData::f_10ba78(unsigned short i)
+Ent *CData::GetScriptEntryOverall(unsigned short i)
 {
-    int n = f_10b554();
+    int n = GetTotalScriptNum();
     if (i >= n) {
         SoundDebugPrint("RadioData: GetTableAttr2 Failed! Invalid Index[%d] ScrTotal[%d]\n", i, n);
         return 0;
     }
-    Header *h = m424;
+    Header *h = tables;
     if (!h) {
         SoundDebugPrint("RadioData: GetTableAttr2 Failed! Table Data has been Not Set yet\n");
         return 0;
@@ -641,72 +642,72 @@ Ent *CData::f_10ba78(unsigned short i)
     return (Ent *)((char *)h + h->sub[0].off) + i;
 }
 
-/* @implements 0x10bb08 us _ZN5Radio5CData8f_10bb08Ett
+/* @implements 0x10bb08 us _ZN5Radio5CData13IsAgainTimeOkEtt
    WHAT IT DOES: Tells whether the script's replay gap has passed since its last play (always
    when never played). With a gap, also asks the player whether it is queued or playing; the
    answer is not used. */
-int CData::f_10bb08(unsigned short id, unsigned short again)
+int CData::IsAgainTimeOk(unsigned short id, unsigned short again)
 {
     if (again != 0) {
-        if (D_27f09c->f_0f7404(id) == 1 || D_27f09c->f_0f75b0(id) == 1) {
+        if (g_radioPlayer->IsScriptQueued(id) == 1 || g_radioPlayer->IsScriptPlaying(id) == 1) {
         }
     }
-    unsigned int t = m416[id];
+    unsigned int t = lastPlayFrame[id];
     if (t == 0)
         return 1;
-    if (t < m428)
-        return again * 100 < (m428 - t) * 16;
-    SoundDebugPrint("RadioData: IsAgainTimeOk Failed! Invalid AaginCnt[%d][%d] FrameCnt\n", id, t, m428);
+    if (t < frame)
+        return again * 100 < (frame - t) * 16;
+    SoundDebugPrint("RadioData: IsAgainTimeOk Failed! Invalid AaginCnt[%d][%d] FrameCnt\n", id, t, frame);
     return 0;
 }
 
-/* @implements 0x10bbdc us _ZN5Radio5CData8f_10bbdcEv
+/* @implements 0x10bbdc us _ZN5Radio5CData8ClearLogEv
    WHAT IT DOES: Empties the log. */
-void CData::f_10bbdc()
+void CData::ClearLog()
 {
-    m8 = m4 = m0 = 0;
+    logTail = logHead = logCount = 0;
 }
 
-/* @implements 0x10bbec us _ZN5Radio5CData8f_10bbecEPNS_3EntE
+/* @implements 0x10bbec us _ZN5Radio5CData8AddToLogEPNS_3EntE
    WHAT IT DOES: Adds the entry to the log, dropping the oldest when it holds LogMax. */
-int CData::f_10bbec(Ent *e)
+int CData::AddToLog(Ent *e)
 {
-    int count = m0;
-    int tail = m8;
-    int head = m4;
-    if (count >= m412) {
-        if (++head >= m412)
+    int count = logCount;
+    int tail = logTail;
+    int head = logHead;
+    if (count >= logMax) {
+        if (++head >= logMax)
             head = 0;
     } else
         count++;
-    m0 = count;
-    m4 = head;
-    m12[tail] = e;
+    logCount = count;
+    logHead = head;
+    log[tail] = e;
     tail++;
-    if (tail >= m412)
+    if (tail >= logMax)
         tail = 0;
-    m8 = tail;
+    logTail = tail;
     return 0;
 }
 
 static inline bool InQue(Ent *e)
 {
-    return D_27f09c->f_0f74c0(e) == 1;
+    return g_radioPlayer->IsEntryQueued(e) == 1;
 }
 
-/* @draft 0x10bc58 us _ZN5Radio5CData8f_10bc58EPNS_3EntE
-   WHAT IT DOES: Tells whether the entry (as f_10b6f0 compares) is in the log or the
+/* @draft 0x10bc58 us _ZN5Radio5CData16IsRecentlyPlayedEPNS_3EntE
+   WHAT IT DOES: Tells whether the entry (as IsEqualFileNo compares) is in the log or the
    player's queue.
    DRAFT: retail computes the queue test into v0 and copies it to the result register v1;
    here it lands in v1 directly (one word short). */
-int CData::f_10bc58(Ent *e)
+int CData::IsRecentlyPlayed(Ent *e)
 {
-    int pos = m4;
-    for (int i = 0; i < m0; i++) {
-        if (f_10b6f0(e, m12[pos]) == 1)
+    int pos = logHead;
+    for (int i = 0; i < logCount; i++) {
+        if (IsEqualFileNo(e, log[pos]) == 1)
             return 1;
         pos++;
-        if (pos >= m412)
+        if (pos >= logMax)
             pos = 0;
     }
     return InQue(e);
