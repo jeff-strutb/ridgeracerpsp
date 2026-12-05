@@ -1874,18 +1874,21 @@ void f_052dbc(char *p)
     f_05e394(L1, q, L2, (char *)v + 8);
 }
 
-/* @draft 0x059848 us f_059848
-   WHAT IT DOES: Reads the chain obj+44 -> +4 -> word 0, passes the value and the
-   pointer to f_060c80, then calls f_05da50 on the sub-object at +44.    Remaining difference: 11 of 19 words differ, first at +0x1c: the stack layout of the chain temporaries is not matched (size 76 vs 72).
-   */
+/* @implements 0x059848 us f_059848
+   WHAT IT DOES: reads the iterator at +4 of the sub-object at +44 and the value it points at, passes
+   the value block and the iterator to f_060c80 together with the object, then calls f_05da50 on
+   the sub-object at +44.
+   HOW: the iterator is address-taken (stack slot at sp+16), the value block at sp+0.
+   WAITS: no
+   entry: a0 = object; exit: none. */
 void f_059848(char *p)
 {
     char *s0 = p + 44;
     int out[4];
-    void *x = *(void **)(*(char **)(s0 + 4));
-    void *y = *(void **)x;
-    out[0] = (int)y;
-    f_060c80(out, &x, p);
+    int *it;
+    it = *(int **)(s0 + 4);
+    out[0] = *it;
+    f_060c80(out, &it, p);
     f_05da50(s0);
 }
 
