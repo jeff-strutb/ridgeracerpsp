@@ -22,7 +22,8 @@ struct Transform {
     Matrix matrix;
     Cxform cxform;
     float angle;
-    char pad[7];
+    int m164;
+    char pad[3];
     char visible;
 
     void Translate(float x, float y)
@@ -56,6 +57,12 @@ struct Transform {
 
 
 struct Movie;
+struct MovieData;
+struct Obj96 {
+    char pad[96];
+    int m96;
+};
+struct Item244;
 struct Item252 {
     char pad[24];
     int m24;
@@ -70,9 +77,9 @@ struct Renderer {
     virtual void v1();
     virtual void v2();
     virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
+    virtual void v4(Movie *, MovieData *);
+    virtual int v5(int, MovieData *, char *, void *, int);
+    virtual void v6(int);
     virtual void v7();
     virtual Item252 *v8(...);
     virtual void v9();
@@ -91,6 +98,10 @@ struct Hook {
     virtual void v5();
     virtual void v6();
     virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
 };
 
 struct SoundController {
@@ -110,18 +121,81 @@ struct Entry {
     int offset;
 };
 
+enum Mode { Mode0, Mode1, Mode2 };
+
 struct Item244 {
     char pad[164];
     int m164;
+    char pad168[140];
+    Mode m308;
+};
+
+/* A growable array as the movie file reader keeps them: begin, end, capacity. Its destructor only
+   walks the (trivially destroyed) elements. */
+template <class T>
+struct Vec {
+    T *b, *e, *c;
+    Vec() : b(0), e(0), c(0) {}
+    ~Vec()
+    {
+        for (T *p = b; p != e; ++p) {
+        }
+    }
+};
+struct E12 {
+    int a[3];
+};
+struct E32 {
+    int a[8];
+};
+struct E40 {
+    int a[10];
+};
+struct E64 {
+    int a[16];
+};
+struct MovieHeader {
+    char pad[40];
+    unsigned flags40;
+    char pad44[148];
+    int m192;
+};
+
+/* The movie file data: the file base and header, ten tables and eight lists of words. */
+struct MovieData {
+    char *base;
+    MovieHeader *header;
+    Vec<E64> t8;
+    Vec<E32> t20;
+    Vec<E12> t32;
+    Vec<E40> t44;
+    Vec<Entry> entries;
+    Vec<E12> t68;
+    Vec<int> w80, w92, w104;
+    Vec<int> lists[8];
+    MovieData();
+    int Word92(int i) { return w92.b[i]; }
+    const char *StringOf(int k, int i)
+    {
+        const char *s = "";
+        if (i >= 0 && i < lists[k].e - lists[k].b)
+            s = base + lists[k].b[i];
+        return s;
+    }
 };
 
 }
 
 void f_15a754(void *);
+void f_15a7b0(void *, void *);
+void f_160a88(void *);
 void f_15fe18(void *);
 void *f_161e94(void *, void *, int, int, int, int);
-void f_15e168(void *, int, int);
-void *f_15ab74(void *, int);
+namespace swg {
+struct MovieController;
+}
+swg::MovieController *f_15e168(swg::MovieController *, int, int);
+void *f_15ab74(void *, int, const char *);
 int f_15e0f4(int);
 
 namespace swg {
@@ -153,20 +227,17 @@ struct MovieController {
 };
 
 struct Movie {
-    char flag0, flag1, flag2;
+    bool flag0, flag1, flag2;
     int m4;
-    char *base;
-    char pad12[52];
-    Entry *entries;
-    char pad68[152];
+    MovieData data;
     Renderer *renderer;
     Hook *hook224;
     Hook *hook228;
     int m232;
     SoundController *sound;
     int pad240;
-    Item244 *item244;
-    int m248;
+    unsigned item244;
+    void *item248;
     Item252 *item252;
     int range256;
     int m260;
@@ -178,9 +249,18 @@ struct Movie {
     char m280;
     char pad281[3];
     int m284;
-    int pad288[2];
-    int bits[1];
+    float m288, m292;
+    int bits[8];
+    char m328;
 
+    Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, char v268);
+    ~Movie();
+    void f_15b950(void *file);
+    void f_15ba88();
+    void f_15bee8(Mode v);
+    int f_15c0f0(int i);
+    const char *f_15c098(int k, int i);
+    void f_15c2a4(Obj96 *a, Obj96 *b, int c);
     void SetRenderer(Renderer *r);
     void f_15b934();
     void f_15b9bc(Hook *h);
@@ -189,11 +269,11 @@ struct Movie {
     void SetSound(SoundController *s);
     void f_15ba78(int v);
     void f_15ba80(char v);
-    void SetItem244Value(int v);
+    MovieController *f_15bfe4(int id);
     void f_15c014();
     void f_15c03c();
     int f_15c064();
-    void *f_15c07c(int k);
+    void *f_15c07c(int k, const char *name);
     void f_15c104();
     void f_15c13c();
     void f_15c174();
@@ -234,6 +314,177 @@ struct Movie {
     char *EntryOfType4(int i);
     char *EntryOfType5(int i);
 };
+
+/* @draft 0x15d318 us _ZN3swg9MovieDataC1Ev
+   WHAT IT DOES: Clears the movie file data: file base, header, ten empty tables and eight empty word lists.
+   HOW: each table is three zero pointers (begin, end, capacity); the eight lists are a counted loop.
+   WAITS: no
+   entry: a0 the data; exit: none */
+MovieData::MovieData() : base(0), header(0) {}
+
+/* @draft 0x15af2c us _ZN3swg5MovieC2EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEic
+   WHAT IT DOES: Constructs a movie: clears the file data, the renderer, the +244 and +252 objects
+   and sets its flags, then installs the renderer, both hooks, the word at +232, the sound
+   controller, loads the movie file and sets the word at +260 and the byte at +268.
+   HOW: calls the setters in order; a throw from any of them destroys the file data.
+   WAITS: no
+   entry: a0 this, a1 renderer, a2 file, a3 hook, t0 hook, t1 +232 value, t2 sound controller,
+   t3 +260 value, 64(sp) +268 byte; exit: none */
+Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, char v268)
+{
+    flag2 = 1;
+    flag0 = 0;
+    flag1 = 0;
+    renderer = 0;
+    item244 = 0;
+    SetRenderer(r);
+    item252 = 0;
+    f_15b9bc(h224);
+    f_15b9f8(h228);
+    f_15ba34(v232);
+    SetSound(snd);
+    f_15b950(file);
+    f_15ba78(v260);
+    f_15ba80(v268);
+}
+
+/* @draft 0x15b3b4 us _ZN3swg5MovieD2Ev
+   WHAT IT DOES: Destroys a movie: when it has a +244 object, calls the renderer's slot 6; then
+   the file data goes away.
+   HOW: one virtual call, then the inline destruction of the file data tables.
+   WAITS: no
+   entry: a0 this; exit: none */
+Movie::~Movie()
+{
+    if (item244)
+        renderer->v6(item244);
+}
+
+/* @implements 0x15b950 us _ZN3swg5Movie8f_15b950EPv
+   WHAT IT DOES: Loads the movie file into the file data and reads its header flag: bit 1 of the
+   header word at +40 goes to the byte at +280; then calls the sound controller's slot 3.
+   HOW: f_15a7b0 on the data, bit test, virtual call when there is a sound controller.
+   WAITS: no
+   entry: a0 this, a1 file; exit: none */
+void Movie::f_15b950(void *file)
+{
+    MovieData *d = &data;
+    f_15a7b0(d, file);
+    m280 = (d->header->flags40 >> 1) & 1;
+    if (sound)
+        sound->v3();
+}
+
+/* @draft 0x15ba88 us _ZN3swg5Movie8f_15ba88Ev
+   WHAT IT DOES: Restarts the movie: converts the word at +260 to the float at +264, clears the bit
+   set at +296 and the byte at +328, drops the +252 object, has the renderer set up the file data
+   and build the +244 object from the entry the header names, and tells the sound controller.
+   HOW: renderer slots 6, 4 and 5, f_15c07c for the root name.
+   WAITS: no
+   entry: a0 this; exit: none */
+void Movie::f_15ba88()
+{
+    int p = item244;
+    m264 = (float)m260;
+    bits[0] = 0;
+    bits[1] = 0;
+    bits[2] = 0;
+    bits[3] = 0;
+    bits[4] = 0;
+    bits[5] = 0;
+    bits[6] = 0;
+    bits[7] = 0;
+    m328 = 0;
+    m4 = 0;
+    item252 = 0;
+    if (p)
+        renderer->v6(p);
+    MovieData *d = &data;
+    renderer->v4(this, d);
+    item248 = f_15c07c(3, "_root");
+    item244 = renderer->v5(0, d, d->base + d->entries.b[d->header->m192].offset, item248, 0);
+    if (sound)
+        sound->v4();
+}
+
+/* @implements 0x15bee8 us _ZN3swg5Movie8f_15bee8ENS_4ModeE
+   WHAT IT DOES: Sets the mode at +284 and the +244 object's word at +308, then runs the hook's
+   slots for the mode.
+   HOW: hook slot 3 first, hook slot 11 last, slots 5, 6, 7 or 7 between for mode 1 or 2.
+   WAITS: no
+   entry: a0 this, a1 mode; exit: none */
+void Movie::f_15bee8(Mode v)
+{
+    if (flag0 == 0 && hook224) {
+        hook224->v3();
+        m284 = v;
+        ((Item244 *)item244)->m308 = v;
+        f_160a88((void *)item244);
+        if (v == 0) {
+            if (m284 == 1) {
+                hook224->v5();
+                hook224->v6();
+                hook224->v7();
+            } else if (m284 == 2) {
+                hook224->v7();
+            }
+        }
+        hook224->v11();
+    }
+}
+
+/* @draft 0x15c0f0 us _ZN3swg5Movie8f_15c0f0Ei
+   WHAT IT DOES: Returns word i of the file data's word list at +92 (data +100).
+   HOW: one indexed load.
+   WAITS: no
+   entry: a0 this, a1 index; exit: v0 the word */
+int Movie::f_15c0f0(int i)
+{
+    return data.Word92(i);
+}
+
+/* @draft 0x15c098 us _ZN3swg5Movie8f_15c098Eii
+   WHAT IT DOES: Returns the string at index i of list k in the file data, or "" when the index is out of range.
+   HOW: list k is one of the eight lists at data +116; the entry is an offset from the file base.
+   WAITS: no
+   entry: a0 this, a1 list, a2 index; exit: v0 string */
+const char *Movie::f_15c098(int k, int i)
+{
+    return data.StringOf(k, i);
+}
+
+/* @implements 0x15c2a4 us _ZN3swg5Movie8f_15c2a4EPNS_5Obj96ES2_i
+   WHAT IT DOES: Sets the mode of the first object from the second's (or the default) and, when it
+   changed against the stored mode, calls the hook's slots for it.
+   HOW: switch on the mode: 0 slot 7, 1 slot 4, 2 slots 5 and 6.
+   WAITS: no
+   entry: a0 this, a1 first, a2 second, a3 default; exit: none */
+void Movie::f_15c2a4(Obj96 *a, Obj96 *b, int c)
+{
+    if (hook224) {
+        int m = b->m96;
+        if (m == 0)
+            a->m96 = c;
+        else
+            a->m96 = m;
+        int s = a->m96;
+        if (s != m284) {
+            switch (s) {
+            case 0:
+                hook224->v7();
+                break;
+            case 1:
+                hook224->v4();
+                break;
+            case 2:
+                hook224->v5();
+                hook224->v6();
+                break;
+            }
+            m284 = a->m96;
+        }
+    }
+}
 
 /* @implements 0x15b92c us _ZN3swg5Movie11SetRendererEPNS_8RendererE
    WHAT IT DOES: Sets the movie's renderer.
@@ -322,19 +573,18 @@ void Movie::f_15ba80(char v)
     m268 = v;
 }
 
-/* @draft 0x15bfe4 us _ZN3swg5Movie15SetItem244ValueEi
-   (Draft: retail loads the constant 1 into a2 before the lw of +244 and leaves the call's delay
-   slot empty; this source puts the li into the delay slot. Cause not found.)
-   WHAT IT DOES: Changes the value at +164 of the object at +244 when it differs from the
-   requested one.
-   HOW: compares, then calls f_15e168(object, value, 1).
+/* @implements 0x15bfe4 us _ZN3swg5Movie8f_15bfe4Ei
+   WHAT IT DOES: Returns the display object at +244, after switching it to the requested value
+   of its word at +164 when that differs.
+   HOW: compares, then calls f_15e168(object, value, 1) and returns its result.
    WAITS: no
-   entry: a0 this, a1 value; exit: none */
-void Movie::SetItem244Value(int v)
+   entry: a0 this, a1 value; exit: v0 the object */
+MovieController *Movie::f_15bfe4(int id)
 {
-    Item244 *p = item244;
-    if (p->m164 != v)
-        f_15e168(p, v, 1);
+    MovieController *p = (MovieController *)item244;
+    if (p->xf.m164 == id)
+        return p;
+    return f_15e168(p, id, 1);
 }
 
 /* @implements 0x15c014 us _ZN3swg5Movie8f_15c014Ev
@@ -372,9 +622,9 @@ int Movie::f_15c064()
    HOW: this + 8, tail value returned.
    WAITS: no
    entry: a0 this, a1 selector; exit: v0 result */
-void *Movie::f_15c07c(int k)
+void *Movie::f_15c07c(int k, const char *name)
 {
-    return f_15ab74(&base, k);
+    return f_15ab74(&data, k, name);
 }
 
 /* @implements 0x15c104 us _ZN3swg5Movie8f_15c104Ev
@@ -478,7 +728,7 @@ bool Movie::TestBit(signed char i)
 void *Movie::f_15c35c(int a, int b, int c, int d)
 {
     void *r = renderer->v12(a, b, c, d);
-    return f_161e94(r, item244, a, b, c, d);
+    return f_161e94(r, (void *)item244, a, b, c, d);
 }
 
 /* @implements 0x15c3d8 us _ZN3swg5Movie12EntryOfType0Ei
@@ -489,11 +739,11 @@ void *Movie::f_15c35c(int a, int b, int c, int d)
    entry: a0 this, a1 index; exit: v0 address or 0 */
 char *Movie::EntryOfType0(int i)
 {
-    Entry *e = &entries[i];
+    Entry *e = &data.entries.b[i];
     char *p = 0;
     if (e->type == 0) {
         int off = e->offset;
-        p = base + off;
+        p = data.base + off;
     }
     return p;
 }
@@ -505,11 +755,11 @@ char *Movie::EntryOfType0(int i)
    entry: a0 this, a1 index; exit: v0 address or 0 */
 char *Movie::EntryOfType1(int i)
 {
-    Entry *e = &entries[i];
+    Entry *e = &data.entries.b[i];
     char *p = 0;
     if (e->type == 1) {
         int off = e->offset;
-        p = base + off;
+        p = data.base + off;
     }
     return p;
 }
@@ -521,11 +771,11 @@ char *Movie::EntryOfType1(int i)
    entry: a0 this, a1 index; exit: v0 address or 0 */
 char *Movie::EntryOfType2(int i)
 {
-    Entry *e = &entries[i];
+    Entry *e = &data.entries.b[i];
     char *p = 0;
     if (e->type == 2) {
         int off = e->offset;
-        p = base + off;
+        p = data.base + off;
     }
     return p;
 }
@@ -537,11 +787,11 @@ char *Movie::EntryOfType2(int i)
    entry: a0 this, a1 index; exit: v0 address or 0 */
 char *Movie::EntryOfType3(int i)
 {
-    Entry *e = &entries[i];
+    Entry *e = &data.entries.b[i];
     char *p = 0;
     if (e->type == 3) {
         int off = e->offset;
-        p = base + off;
+        p = data.base + off;
     }
     return p;
 }
@@ -553,11 +803,11 @@ char *Movie::EntryOfType3(int i)
    entry: a0 this, a1 index; exit: v0 address or 0 */
 char *Movie::EntryOfType4(int i)
 {
-    Entry *e = &entries[i];
+    Entry *e = &data.entries.b[i];
     char *p = 0;
     if (e->type == 4) {
         int off = e->offset;
-        p = base + off;
+        p = data.base + off;
     }
     return p;
 }
@@ -569,11 +819,11 @@ char *Movie::EntryOfType4(int i)
    entry: a0 this, a1 index; exit: v0 address or 0 */
 char *Movie::EntryOfType5(int i)
 {
-    Entry *e = &entries[i];
+    Entry *e = &data.entries.b[i];
     char *p = 0;
     if (e->type == 5) {
         int off = e->offset;
-        p = base + off;
+        p = data.base + off;
     }
     return p;
 }
