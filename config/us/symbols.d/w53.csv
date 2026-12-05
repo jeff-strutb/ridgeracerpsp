@@ -56,3 +56,4 @@ addr,name,evidence
 0x245ec0,g_carEventList,list RidgeCarBuildDirections passes with the car to CarBuildFrameBlock (src/race/CarEventDispatch.cpp)
 0x0bd1dc,CarBlockClearUnit,src/race/CarInitBlock.cpp doc: zeroes the unit's first word and copies that zero into the unit's output words; RidgeCarSetupRace calls it on the block at +7996
 0x0bc894,CarBlockClear,src/race/CarInitBlock.cpp doc: clears the four units and the first two tail words of the car block; RidgeCarSetupRace calls it on the block at +8064
+0x1d5a98,g_timeAttackStates,table of the time attack information's state handlers (countdown, race, final lap, result, finish, replay) that CInfoTimeAttack Step indexes by its state
