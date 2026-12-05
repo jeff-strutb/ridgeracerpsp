@@ -207,18 +207,19 @@ struct CWirelessOpponentListData : CMenuData {
     int m24;
     int m28;
 };
-/* One wireless race result row: the sort key (the race time) and six more words. */
+/* One wireless race result row (RankLine in the wireless battle job): the place, then the six words
+   of the car, the gap to the winner, a flag and the name. */
 struct WirelessResult {
-    unsigned int key;
-    int m4[6];
+    unsigned int rank;
+    int rest[6];
 };
 struct CWirelessRaceResultData : CMenuData {
     CWirelessRaceResultData();
     ~CWirelessRaceResultData();
     void Init();
-    void f_07a19c();
-    int m8;
-    WirelessResult m12[8];
+    void SortRows();
+    int count;
+    WirelessResult row[8];
 };
 struct CMainMenuData : CMenuData {
     CMainMenuData();
@@ -1390,21 +1391,21 @@ CWirelessRaceResultData::~CWirelessRaceResultData()
 void CWirelessRaceResultData::Init()
 {
     type = 15;
-    m8 = 0;
-    memset(m12, 0, sizeof m12);
+    count = 0;
+    memset(row, 0, sizeof row);
 }
 
-/* @implements 0x07a19c us _ZN6Select23CWirelessRaceResultData8f_07a19cEv
-   WHAT IT DOES: Sorts the result rows into ascending order of their key (a selection-style
-   exchange sort over the row count at +8), swapping whole rows. */
-void CWirelessRaceResultData::f_07a19c()
+/* @implements 0x07a19c us _ZN6Select23CWirelessRaceResultData8SortRowsEv
+   WHAT IT DOES: Sorts the result rows into ascending order of their place (a selection-style
+   exchange sort over the row count), swapping whole rows. */
+void CWirelessRaceResultData::SortRows()
 {
-    for (int i = 0; i < m8 - 1; i++) {
-        for (int j = i; j < m8; j++) {
-            if (m12[j].key < m12[i].key) {
-                WirelessResult t = m12[i];
-                m12[i] = m12[j];
-                m12[j] = t;
+    for (int i = 0; i < count - 1; i++) {
+        for (int j = i; j < count; j++) {
+            if (row[j].rank < row[i].rank) {
+                WirelessResult t = row[i];
+                row[i] = row[j];
+                row[j] = t;
             }
         }
     }
