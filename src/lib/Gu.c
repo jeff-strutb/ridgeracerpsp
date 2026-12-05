@@ -1791,13 +1791,12 @@ void f_118928(void)
     GuPutCommand(204, 0);
 }
 
-/* @draft 0x118948 us f_118948
-   NOTE: 1 word: retail issues `lui v0,0xf` before `srl s0,s0,8` for the upper-part computation, ours the reverse (sched1 tie, not worked out).
+/* @implements 0x118948 us f_118948
    WHAT IT DOES: Sends three commands whose numbers come from three eight entry tables indexed by i: a 24 bit value, an upper part merged with c, and the two highest-bit numbers of a and b packed; then refreshes.
    HOW: f_115a84 gives the highest set bit of a value.
    WAITS: no
-   entry: i, a, b, c, d; exit: none */
-void f_118948(int i, int a, int b, int c, int d)
+   entry: i, a, b, c, d (an unsigned address: the shift is logical); exit: none */
+void f_118948(int i, int a, int b, int c, unsigned int d)
 {
     int p = f_115a84(a);
     int q = f_115a84(b);
