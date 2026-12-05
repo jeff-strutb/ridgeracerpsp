@@ -1383,12 +1383,15 @@ void CSequence::LeaveSequence2()
     m25028 = 0;
 }
 
-/* @draft 0x005320 us StartSlot
+/* @implements 0x005320 us StartSlot
    WHAT IT DOES: Starts a slot: for each of the 64 requested scenes, takes the next free scene
    player (or sub-player, for a scene with a part) from the slot's ranges, starts it on the
    slot's timer, and records where each range ends.
-   Remaining difference: register allocation only; retail has this in s4 and the sub-player
-   count in s3, this build the reverse. */
+   HOW: the two end stores are written 'last' then 'subLast': the store of the sub-player index
+   is then issued first and the global allocator ranks the sub-player index above this
+   (s3 and s4 as retail) because its live range ends earlier.
+   WAITS: no
+   entry: a0 this, a1 slot; exit: the slot's last and subLast written */
 void CSequence::StartSlot(Slot *s)
 {
     int i;
@@ -1413,8 +1416,8 @@ void CSequence::StartSlot(Slot *s)
             m++;
         }
     }
-    s->subLast = m;
     s->last = n;
+    s->subLast = m;
     f_002304();
 }
 

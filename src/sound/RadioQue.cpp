@@ -314,28 +314,23 @@ void CQue::Reset()
     staged.n = 0;
 }
 
-/* @draft 0x0f7f8c us _ZN5Radio4CQue11SetMaxNodesEs
-   REMAINING DIFFERENCE: retail keeps the limit store before the zero result after the first
-   print (its call slot stays a nop); here sched2 puts the result first and it lands in the call
-   slot.
-   The failure print passes no argument in retail (its jal has no a1 setup; the %d reads the
-   a1 left from the test): 7 -> 2 words. The remaining 2 are the order above (sched1 already
-   has the zero result ahead of the store in .24.greg).
-   Second pass 2026-11-16 (no edit): in .22.sched block 1 the zero set (insn 34, anti dep only
-   on the call) is ready at clock 1 while the maxNodes store (insn 30) is not ready until clock 10
-   (it waits on the call 26), so it is not a luid tie: sched1 hoists the zero. Both orders keep
-   the jal slot a nop. Matching needs the zero set not ready before the store (e.g. depending
-   on the call or the store); no source shape for that identified.
-   WHAT IT DOES: Sets the queue length limit (at most 32). */
+/* @implements 0x0f7f8c us _ZN5Radio4CQue11SetMaxNodesEs
+   WHAT IT DOES: Sets the queue length limit (at most 32). Returns -1 for a larger value, else 0.
+   HOW: the failure arm returns -1 inside the else; the success arm falls to a shared 'return 0'
+   (its own block), so the zero result stays after the limit store. The failure print passes no
+   argument: it reads the a1 left from the test, as retail's single 'move a1,s0'.
+   WAITS: no
+   entry: a0 this, a1 max (short); exit: maxNodes written when in range */
 int CQue::SetMaxNodes(short max)
 {
     if ((unsigned short)max <= 32) {
         SoundDebugPrint("RadioQue: Set QueMax[%d]\n", max);
         maxNodes = max;
-        return 0;
+    } else {
+        SoundDebugPrint("RadioQue: Set QueMax Failed! Invalid QueMax[%d]\n");
+        return -1;
     }
-    SoundDebugPrint("RadioQue: Set QueMax Failed! Invalid QueMax[%d]\n");
-    return -1;
+    return 0;
 }
 
 /* @implements 0x0f7ff4 us _ZN5Radio4CQue9HasStagedEv

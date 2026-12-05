@@ -448,19 +448,24 @@ void CData::f_10b63c(unsigned short id)
     m420[id]++;
 }
 
-/* @draft 0x10b65c us _ZN5Radio5CData8f_10b65cEs
+/* @implements 0x10b65c us _ZN5Radio5CData8f_10b65cEs
    WHAT IT DOES: Sets LogMax (0 to 100). Returns -1 for a value out of range, else 0.
-   DRAFT: the error print reloads a1 here (retail reuses the copy made before the branch)
-   and the LogMax store is scheduled after the zero result. */
+   HOW: the failure arm returns -1 inside the else; the success arm falls to a shared 'return 0',
+   so the zero result sits in its own block and stays after the LogMax store (sched1 cannot
+   hoist it over the store, which is slow to issue behind the print call). The failure print
+   passes no argument: it reads the a1 left from the test, as retail's single 'move a1,s0'.
+   WAITS: no
+   entry: a0 this, a1 v (short); exit: LogMax written when in range */
 int CData::f_10b65c(short v)
 {
     if ((unsigned short)v <= 100) {
         SoundDebugPrint("RadioData: Set LogMax[%d]\n", v);
         m412 = v;
-        return 0;
+    } else {
+        SoundDebugPrint("RadioData: Set LogMax Failed! Invalid LogMax[%d]\n");
+        return -1;
     }
-    SoundDebugPrint("RadioData: Set LogMax Failed! Invalid LogMax[%d]\n", v);
-    return -1;
+    return 0;
 }
 
 /* @implements 0x10b6c4 us _ZN5Radio5CData8f_10b6c4EPNS_3EntE
