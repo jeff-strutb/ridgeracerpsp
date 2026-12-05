@@ -114,17 +114,17 @@ public:
     int frames;
     CStateQueue queue;
     State states[37];
-    int m440;
-    int m444;
-    int m448;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
     int autoSave;
     int m456;
     bool m460;
-    int m464;
-    int m468;
+    int useMiles;
+    int padLayout;
     int m472;
-    int m476;
-    unsigned char m480[8];
+    int gamesWon;
+    unsigned char name[8];
     int m488;
     int disc;
     int demo;
@@ -204,24 +204,24 @@ struct GameState {
     char p15480[15676 - 15480];
     int bonusUnlocked;
     char p15680[15688 - 15680];
-    int m15688;
-    int m15692;
-    int m15696;
-    int m15700;
-    int m15704;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesWon;
+    int autoSave;
     int m15708;
     int m15712;
-    unsigned char m15716[8];
-    int m15724;
-    int m15728;
+    unsigned char name[8];
+    int padLayout;
+    int useMiles;
     int m15732;
-    int m15736;
-    int m15740;
+    int disc;
+    int demo;
     char p15744[15756 - 15744];
-    unsigned char m15756;
+    unsigned char gameSaved;
 };
 extern GameState g_gameSaveData;
-void f_01959c(GameState *);
+extern "C" void GameSaveDataApplySettings(GameState *);
 
 /* The two values the title keeps between modes. */
 struct RallyXScores {
@@ -267,7 +267,7 @@ struct CSequence {
     void SetSequenceNumber(int n);
 };
 extern CSequence g_sequence;
-void f_0030f4(CSequence *);
+extern "C" void _ZN9CSequence11ClearRivalsEv(CSequence *);
 void StartSequence(CSequence *, int);
 int IsSequenceBusy(CSequence *);
 void RunSequenceUntilIdle(CSequence *);
@@ -351,18 +351,18 @@ struct Options {
     ~Options() { f_07a5d4(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesPlayed;
+    int gamesWon;
     bool autoSave;
     bool m29;
     bool m30;
-    unsigned char m31[8];
+    unsigned char name[8];
     char p39[75 - 39];
-    signed char m75;
-    int m76;
+    signed char useMiles;
+    int padLayout;
     int m80;
     char p84[336 - 84];
 };
@@ -373,8 +373,8 @@ struct PairMsg {
     ~PairMsg() { f_07a7c0(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
+    int disc;
+    int demo;
 };
 
 /* A notice sent to the screen object. */
@@ -456,20 +456,20 @@ Sequence::COptionModeJob::COptionModeJob()
 void Sequence::COptionModeJob::Begin()
 {
     frames = 0;
-    m440 = g_gameSaveData.m15688;
-    m444 = g_gameSaveData.m15692;
-    m448 = g_gameSaveData.m15696;
-    m476 = g_gameSaveData.m15700;
-    autoSave = g_gameSaveData.m15704;
+    soundVolumeCh1 = g_gameSaveData.soundVolumeCh1;
+    soundVolumeCh0 = g_gameSaveData.soundVolumeCh0;
+    soundVolumeCh2 = g_gameSaveData.soundVolumeCh2;
+    gamesWon = g_gameSaveData.gamesWon;
+    autoSave = g_gameSaveData.autoSave;
     m456 = g_gameSaveData.m15708;
     m460 = g_gameSaveData.m15712 != 0;
     for (int i = 0; i < 8; i++)
-        m480[i] = g_gameSaveData.m15716[i];
-    m464 = g_gameSaveData.m15728;
-    m468 = g_gameSaveData.m15724;
+        name[i] = g_gameSaveData.name[i];
+    useMiles = g_gameSaveData.useMiles;
+    padLayout = g_gameSaveData.padLayout;
     m488 = g_gameSaveData.m15732;
-    disc = g_gameSaveData.m15736;
-    demo = g_gameSaveData.m15740;
+    disc = g_gameSaveData.disc;
+    demo = g_gameSaveData.demo;
     rallyXScore0 = g_gameSaveData.rallyXScore0;
     rallyXScore1 = g_gameSaveData.rallyXScore1;
     rallyXBonus = g_gameSaveData.rallyXBonus != 0;
@@ -533,20 +533,20 @@ void Sequence::COptionModeJob::End()
    WHAT IT DOES: Writes the edited settings back into the game's settings. */
 void Sequence::COptionModeJob::StoreSettings()
 {
-    g_gameSaveData.m15688 = m440;
-    g_gameSaveData.m15692 = m444;
-    g_gameSaveData.m15696 = m448;
-    g_gameSaveData.m15700 = m476;
-    g_gameSaveData.m15704 = autoSave;
+    g_gameSaveData.soundVolumeCh1 = soundVolumeCh1;
+    g_gameSaveData.soundVolumeCh0 = soundVolumeCh0;
+    g_gameSaveData.soundVolumeCh2 = soundVolumeCh2;
+    g_gameSaveData.gamesWon = gamesWon;
+    g_gameSaveData.autoSave = autoSave;
     g_gameSaveData.m15708 = m456;
     g_gameSaveData.m15712 = m460;
     for (int i = 0; i < 8; i++)
-        g_gameSaveData.m15716[i] = m480[i];
-    g_gameSaveData.m15728 = m464;
-    g_gameSaveData.m15724 = m468;
+        g_gameSaveData.name[i] = name[i];
+    g_gameSaveData.useMiles = useMiles;
+    g_gameSaveData.padLayout = padLayout;
     g_gameSaveData.m15732 = m488;
-    g_gameSaveData.m15736 = disc;
-    g_gameSaveData.m15740 = demo;
+    g_gameSaveData.disc = disc;
+    g_gameSaveData.demo = demo;
     g_gameSaveData.rallyXScore0 = rallyXScore0;
     g_gameSaveData.rallyXScore1 = rallyXScore1;
     g_gameSaveData.rallyXBonus = rallyXBonus;
@@ -597,9 +597,9 @@ void Sequence::COptionModeJob::StateMenu()
     case 9: {
         PairMsg p;
         g_screenManager.layer->v3(&p, 0);
-        disc = p.m8;
-        demo = p.m12;
-        f_0030f4(&g_sequence);
+        disc = p.disc;
+        demo = p.demo;
+        _ZN9CSequence11ClearRivalsEv(&g_sequence);
         if (demo >= 1 && demo <= 6) {
             g_sequence.demoNumber = demo;
             SetReopen(&g_screenManager);
@@ -617,22 +617,22 @@ void Sequence::COptionModeJob::StateMenu()
         return;
     Options o;
     g_screenManager.layer->v3(&o, 0);
-    m440 = o.m8;
-    m444 = o.m12;
-    m448 = o.m16;
-    m476 = o.m24;
+    soundVolumeCh1 = o.soundVolumeCh1;
+    soundVolumeCh0 = o.soundVolumeCh0;
+    soundVolumeCh2 = o.soundVolumeCh2;
+    gamesWon = o.gamesWon;
     autoSave = o.autoSave;
     m456 = o.m29;
     m460 = o.m30;
     for (int i = 0; i < 8; i++)
-        m480[i] = o.m31[i];
-    m464 = o.m75;
-    m468 = o.m76;
+        name[i] = o.name[i];
+    useMiles = o.useMiles;
+    padLayout = o.padLayout;
     m488 = o.m80;
     PairMsg p;
     g_screenManager.layer->v3(&p, 0);
-    disc = p.m8;
-    demo = p.m12;
+    disc = p.disc;
+    demo = p.demo;
     rallyXScore0 = g_rallyXHighScores.mode0;
     rallyXScore1 = g_rallyXHighScores.mode1;
     bool one = 1;
@@ -641,10 +641,10 @@ void Sequence::COptionModeJob::StateMenu()
     if (rallyXBonus && g_gameSaveData.m15476)
         bonusUnlocked = one;
     StoreSettings();
-    f_01959c(&g_gameSaveData);
+    GameSaveDataApplySettings(&g_gameSaveData);
     if (!save)
         queue.Push(2);
-    else if (WasStickInserted() || !g_gameSaveData.m15756)
+    else if (WasStickInserted() || !g_gameSaveData.gameSaved)
         queue.Push(5);
     else
         queue.Push(4);

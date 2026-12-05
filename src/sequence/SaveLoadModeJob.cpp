@@ -151,17 +151,17 @@ void UpdateScreens(ScreenMgr *);
 /* The game's settings, as far as this object file reads them. */
 struct GameState {
     char p0[15684];
-    int m15684;
-    int m15688;
-    int m15692;
-    int m15696;
-    int m15700;
-    int m15704;
+    int gamesPlayed;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesWon;
+    int autoSave;
     int m15708;
     int m15712;
-    unsigned char m15716[8];
-    int m15724;
-    int m15728;
+    unsigned char name[8];
+    int padLayout;
+    int useMiles;
 };
 extern GameState g_gameSaveData;
 
@@ -200,18 +200,18 @@ struct Options {
     ~Options() { f_07a5d4(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesPlayed;
+    int gamesWon;
     unsigned char autoSave;
     unsigned char m29;
     unsigned char m30;
-    unsigned char m31[8];
+    unsigned char name[8];
     char p39[75 - 39];
-    unsigned char m75;
-    int m76;
+    unsigned char useMiles;
+    int padLayout;
     char p80[336 - 80];
 };
 
@@ -477,18 +477,18 @@ void Sequence::CSaveLoadModeJob::StateLoadDone()
     g_screenManager.layer->Restart();
     if (Succeeded(&g_memoryStick)) {
         Options o;
-        o.m8 = g_gameSaveData.m15688;
-        o.m12 = g_gameSaveData.m15692;
-        o.m16 = g_gameSaveData.m15696;
-        o.m20 = g_gameSaveData.m15684;
-        o.m24 = g_gameSaveData.m15700;
-        o.autoSave = g_gameSaveData.m15704 != 0;
+        o.soundVolumeCh1 = g_gameSaveData.soundVolumeCh1;
+        o.soundVolumeCh0 = g_gameSaveData.soundVolumeCh0;
+        o.soundVolumeCh2 = g_gameSaveData.soundVolumeCh2;
+        o.gamesPlayed = g_gameSaveData.gamesPlayed;
+        o.gamesWon = g_gameSaveData.gamesWon;
+        o.autoSave = g_gameSaveData.autoSave != 0;
         o.m29 = g_gameSaveData.m15708 != 0;
         o.m30 = g_gameSaveData.m15712 != 0;
         for (int i = 0; i < 8; i++)
-            o.m31[i] = g_gameSaveData.m15716[i];
-        o.m75 = g_gameSaveData.m15728;
-        o.m76 = g_gameSaveData.m15724;
+            o.name[i] = g_gameSaveData.name[i];
+        o.useMiles = g_gameSaveData.useMiles;
+        o.padLayout = g_gameSaveData.padLayout;
         g_screenManager.layer->v2(&o, 0);
     }
     if (g_memoryStick.broken)

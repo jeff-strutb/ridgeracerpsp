@@ -1,4 +1,4 @@
-/* The course sound emitter lookup (retail 0x0e7718 to 0x0e7768). The emitter list (D_27eac0)
+/* The course sound emitter lookup (retail 0x0e7718 to 0x0e7768). The emitter list (g_courseEmitters)
    holds four emitters of 64 bytes, each stamped with a count when it is started (see
    0x0e767c). The lookup returns the emitter of a kind when its stamp is the current count,
    or NULL. The third kind (index 2) is looked up one count behind. */
@@ -11,7 +11,7 @@ struct Emitter {
     int m48[4];
 };
 
-extern int D_23faec;       /* the current count */
+extern int g_frameCounter;       /* the current count */
 
 /* @implements 0x0e7718 us f_0e7718
    WHAT IT DOES: Returns the emitter of the given kind if its stamp equals the count (for
@@ -23,10 +23,10 @@ struct Emitter *f_0e7718(void *emitters, int kind)
     struct Emitter *e = (struct Emitter *)emitters + kind;
 
     if (kind != 2) {
-        if (e->id != D_23faec)
+        if (e->id != g_frameCounter)
             return 0;
     } else {
-        if (e->id + 1 != D_23faec)
+        if (e->id + 1 != g_frameCounter)
             return 0;
     }
     return e;

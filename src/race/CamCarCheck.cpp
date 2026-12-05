@@ -3,8 +3,8 @@
    methods and the inline destructors emitted with its vtable. */
 
 /* Degrees to radians, and pi. */
-extern float D_1d5da4;
-extern float D_1d5d90;
+extern float g_degToRad;
+extern float g_pi;
 
 namespace CamCtrl {
 
@@ -106,7 +106,7 @@ struct CPad {
 extern CamCtrl::CPad g_pad;
 
 extern "C" {
-void f_0823f0(int n, CamCtrl::CView *v);
+void SetLensSetting(int n, CamCtrl::CView *v);
 float TanRational(float a);
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
@@ -170,9 +170,9 @@ void CCamCarCheck::f_07f5e0(int *arg)
 {
     CView *v = View();
     v->m668 = 1;
-    f_0823f0(7, v);
+    SetLensSetting(7, v);
     CView *w = View();
-    w->m480 = D_1d5da4 * 48.0f * 0.5f;
+    w->m480 = g_degToRad * 48.0f * 0.5f;
     w->m496 = 1.0f / TanRational(w->m480);
     CView *o = (CView *)param.v[1];
     CView *t = View();
@@ -222,30 +222,30 @@ void CCamCarCheck::f_07f5e8()
         spinRate += (float)(dr + 80) * 1e-6f;
     if (dy > 80) {
         dy -= 80;
-        yaw += D_1d5d90 * 0.005f * 0.01f * (float)dy;
+        yaw += g_pi * 0.005f * 0.01f * (float)dy;
     } else if (dy < -80) {
         dy += 80;
-        yaw += D_1d5d90 * 0.005f * 0.01f * (float)dy;
+        yaw += g_pi * 0.005f * 0.01f * (float)dy;
     } else
         dy = 0;
     if (dp > 80)
-        pitch += D_1d5d90 * 0.005f * 0.005f * (float)(dp - 80);
+        pitch += g_pi * 0.005f * 0.005f * (float)(dp - 80);
     else if (dp < -80)
-        pitch += D_1d5d90 * 0.005f * 0.005f * (float)(dp + 80);
+        pitch += g_pi * 0.005f * 0.005f * (float)(dp + 80);
     if ((spin != 0) & (dy == 0))
-        yaw += D_1d5d90 * spinRate;
-    if (yaw > D_1d5d90 * 2.0f)
-        yaw -= D_1d5d90 * 2.0f;
-    if (yaw < -D_1d5d90 * 2.0f)
-        yaw += D_1d5d90 * 2.0f;
-    if (pitch >= D_1d5d90 * 0.5f - 0.001f)
-        pitch = D_1d5d90 * 0.5f - 0.001f;
+        yaw += g_pi * spinRate;
+    if (yaw > g_pi * 2.0f)
+        yaw -= g_pi * 2.0f;
+    if (yaw < -g_pi * 2.0f)
+        yaw += g_pi * 2.0f;
+    if (pitch >= g_pi * 0.5f - 0.001f)
+        pitch = g_pi * 0.5f - 0.001f;
     if (pitch < 0.0f)
         pitch = 0.0f;
-    if (lens < D_1d5da4)
-        lens = D_1d5da4;
-    if (lens > D_1d5da4 * 75.0f)
-        lens = D_1d5da4 * 75.0f;
+    if (lens < g_degToRad)
+        lens = g_degToRad;
+    if (lens > g_degToRad * 75.0f)
+        lens = g_degToRad * 75.0f;
     Vec4 v(0.0f, 0.0f, -dist, 1.0f);
     f_09b394(Rad(pitch).a, &v.y, &v.z);
     f_09b394(Rad(yaw).a, &v.z, &v.x);

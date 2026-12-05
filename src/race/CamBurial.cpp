@@ -6,14 +6,14 @@
    vtable. */
 
 /* The speed unit conversion and the camera tuning set elsewhere. */
-extern float D_1d5d94;
+extern float g_speedUnitFactor;
 extern float D_1d5d74; /* how near a car must be to the point to zoom */
 extern float D_1d5d78; /* the distance of full zoom */
 extern float D_1d5d7c; /* the zoom curve */
 extern float D_1d5d80; /* the sway's time step */
 extern float D_1d5d84; /* the zoom's decay */
 extern float D_1d5d88; /* the sway's angle scale */
-extern float D_1d5d98;
+extern float g_camTimeScale;
 extern float D_27ecec, D_27ecf0;
 extern float D_1d5d8c; /* how close a car must come to a point's camera to be in view */
 
@@ -173,11 +173,11 @@ struct CamSway {
 extern CamCtrl::MapMgr g_mapManager;
 
 extern "C" {
-void f_0823f0(int n, CamCtrl::BView *v);
+void SetLensSetting(int n, CamCtrl::BView *v);
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
 CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
-void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 float TanRational(float a);
 float Vec3LengthInl(CamCtrl::Vec4 *v);
 }
@@ -248,7 +248,7 @@ void CCamBurial::f_07f5e0(int *arg)
     v->m672 = 0;
     sway.f_0f3f30();
     cur = &table[*arg];
-    f_0823f0(2, View());
+    SetLensSetting(2, View());
     BPoint *e = cur;
     BView *w = View();
     w->pos.x = e->pos.x;
@@ -329,7 +329,7 @@ void CCamBurial::f_07f5e8()
     }
     Vec4 eye(cur->pos.x, cur->pos.y, cur->pos.z);
     float *sw = &sway.m196;
-    sway.f_0f411c(D_1d5d80 * D_1d5d98);
+    sway.f_0f411c(D_1d5d80 * g_camTimeScale);
     float amp = (m240 + 0.01f) * 3.1415927f * D_1d5d88;
     M34 m;
     f_09ff44(&m);
@@ -338,7 +338,7 @@ void CCamBurial::f_07f5e8()
     f_0a082c(&m, Rad(amp * sw[1] + cur->at.y).a, 2, 0);
     Vec4 out;
     BView *v = View();
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     BPoint *g = cur;
     v->m608.x = out.x;
     v->m608.y = out.y;
@@ -382,8 +382,8 @@ int CCamBurial::f_0f2de8()
 }
 
 /* The camera's speed tuning, in run time units. */
-float D_27ecec = D_1d5d94 * 105.0f;
-float D_27ecf0 = D_1d5d94 * 75.0f;
+float D_27ecec = g_speedUnitFactor * 105.0f;
+float D_27ecf0 = g_speedUnitFactor * 75.0f;
 
 /* @implements 0x0f2eac us __static_initialization_and_destruction_0
    WHAT IT DOES: Converts the camera's tuning values at start up. */

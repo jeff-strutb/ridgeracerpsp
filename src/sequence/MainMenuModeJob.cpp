@@ -151,20 +151,20 @@ struct GameState {
     int m15484[48];
     int m15676;
     unsigned int m15680;
-    int m15684;
-    int m15688;
-    int m15692;
-    int m15696;
-    int m15700;
+    int gamesPlayed;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesWon;
     int autoSave;
     int m15708;
     int m15712;
-    unsigned char m15716[8];
-    int m15724;
-    int m15728;
+    unsigned char name[8];
+    int padLayout;
+    int useMiles;
     int m15732;
-    int m15736;
-    int m15740;
+    int disc;
+    int demo;
 };
 extern GameState g_gameSaveData;
 
@@ -189,9 +189,11 @@ void f_01808c(ScreenMgr *, void *);
 void f_0182c0(ScreenMgr *, void *);
 void f_0182e4(ScreenMgr *, void *);
 void f_018abc(ScreenMgr *, int);
-void f_019628(GameState *);
-void f_0196cc(GameState *);
-void f_01959c(GameState *);
+extern "C" {
+void GameSaveDataUnlockAll(GameState *);
+void GameSaveDataInitNewGame(GameState *);
+void GameSaveDataApplySettings(GameState *);
+}
 void StartSave(MemoryStick *, int);
 int StepSave(MemoryStick *);
 void f_07a314(void *);
@@ -261,18 +263,18 @@ struct Options {
     ~Options() { f_07a5d4(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesPlayed;
+    int gamesWon;
     unsigned char autoSave;
     unsigned char m29;
     unsigned char m30;
-    unsigned char m31[8];
+    unsigned char name[8];
     char p39[75 - 39];
-    unsigned char m75;
-    int m76;
+    unsigned char useMiles;
+    int padLayout;
     char p80[336 - 80];
 };
 
@@ -282,8 +284,8 @@ struct PairMsg {
     ~PairMsg() { f_07a7c0(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
+    int disc;
+    int demo;
 };
 
 /* A notice sent to the screen object. */
@@ -482,7 +484,7 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
         r.m8[i] = g_gameSaveData.m15484[i];
     r.m56 = g_gameSaveData.m15676 != 0;
     r.m60 = g_gameSaveData.m15680 / 1609.34f;
-    r.m64 = g_gameSaveData.m15684;
+    r.m64 = g_gameSaveData.gamesPlayed;
     f_018004(&g_screenManager, &r);
 
     FlagMsg f;
@@ -490,23 +492,23 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
     f_018070(&g_screenManager, &f);
 
     Options o;
-    o.m8 = g_gameSaveData.m15688;
-    o.m12 = g_gameSaveData.m15692;
-    o.m16 = g_gameSaveData.m15696;
-    o.m20 = g_gameSaveData.m15684;
-    o.m24 = g_gameSaveData.m15700;
+    o.soundVolumeCh1 = g_gameSaveData.soundVolumeCh1;
+    o.soundVolumeCh0 = g_gameSaveData.soundVolumeCh0;
+    o.soundVolumeCh2 = g_gameSaveData.soundVolumeCh2;
+    o.gamesPlayed = g_gameSaveData.gamesPlayed;
+    o.gamesWon = g_gameSaveData.gamesWon;
     o.autoSave = g_gameSaveData.autoSave != 0;
     o.m29 = g_gameSaveData.m15708 != 0;
     o.m30 = g_gameSaveData.m15712 != 0;
     for (int i = 0; i < 8; i++)
-        o.m31[i] = g_gameSaveData.m15716[i];
-    o.m75 = g_gameSaveData.m15728;
-    o.m76 = g_gameSaveData.m15724;
+        o.name[i] = g_gameSaveData.name[i];
+    o.useMiles = g_gameSaveData.useMiles;
+    o.padLayout = g_gameSaveData.padLayout;
     f_01808c(&g_screenManager, &o);
 
     PairMsg m;
-    m.m8 = g_gameSaveData.m15736;
-    m.m12 = g_gameSaveData.m15740;
+    m.disc = g_gameSaveData.disc;
+    m.demo = g_gameSaveData.demo;
     f_0182c0(&g_screenManager, &m);
     f_018abc(&g_screenManager, 10);
 }
@@ -530,29 +532,29 @@ void Sequence::CMainMenuModeJob::StateIdle2()
 void Sequence::CMainMenuModeJob::StateMenu()
 {
     if (g_screenManager.layer->v10(3) == 1) {
-        int a = g_gameSaveData.m15688;
-        int b = g_gameSaveData.m15692;
-        int c = g_gameSaveData.m15696;
+        int a = g_gameSaveData.soundVolumeCh1;
+        int b = g_gameSaveData.soundVolumeCh0;
+        int c = g_gameSaveData.soundVolumeCh2;
         int d = g_gameSaveData.autoSave;
         int e = g_gameSaveData.m15708;
         int f = g_gameSaveData.m15712;
-        int g = g_gameSaveData.m15728;
-        int h = g_gameSaveData.m15724;
-        f_0196cc(&g_gameSaveData);
-        g_gameSaveData.m15688 = a;
-        g_gameSaveData.m15692 = b;
-        g_gameSaveData.m15696 = c;
+        int g = g_gameSaveData.useMiles;
+        int h = g_gameSaveData.padLayout;
+        GameSaveDataInitNewGame(&g_gameSaveData);
+        g_gameSaveData.soundVolumeCh1 = a;
+        g_gameSaveData.soundVolumeCh0 = b;
+        g_gameSaveData.soundVolumeCh2 = c;
         g_gameSaveData.autoSave = d;
         g_gameSaveData.m15708 = e;
         g_gameSaveData.m15712 = f;
-        g_gameSaveData.m15728 = g;
-        g_gameSaveData.m15724 = h;
-        f_01959c(&g_gameSaveData);
+        g_gameSaveData.useMiles = g;
+        g_gameSaveData.padLayout = h;
+        GameSaveDataApplySettings(&g_gameSaveData);
         Options o;
         g_screenManager.layer->v3(&o, 0);
         g_gameSaveData.autoSave = o.autoSave;
         for (int i = 0; i < 8; i++)
-            g_gameSaveData.m15716[i] = o.m31[i];
+            g_gameSaveData.name[i] = o.name[i];
         FillScreenSettings();
         queue.Push(4);
     }
@@ -560,7 +562,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
     if (g_menuChoice != r)
         g_menuChoice = r;
     if (g_screenManager.layer->v10(9) == 1) {
-        f_019628(&g_gameSaveData);
+        GameSaveDataUnlockAll(&g_gameSaveData);
         {
             ScreenMsg n;
             n.dataPresent = 1;
