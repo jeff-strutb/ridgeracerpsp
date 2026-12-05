@@ -3784,19 +3784,18 @@ extern "C" void *f_069c88(void *self) {
    WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320, takes the byte at offset 328 of the object held at +56 of the source as its tag word, hands it to f_05daa4 together with this, and returns this. */
 struct SwgFC069ce0 {
     SwgFM m;
-    SwgFC069ce0(unsigned *obj) {
-    unsigned *n = (unsigned *)f_05db08(12);
-    unsigned char *src = (unsigned char *)obj[14];
-    unsigned tag = (unsigned)(int)(signed char)src[328];
-    n[0] = (unsigned)&D_1a4320;
-    n[2] = tag;
-    n[1] = 0;
-    f_05daa4(this, n);
-    
+    SwgFC069ce0(unsigned *n, unsigned *obj) {
+        unsigned char *src = (unsigned char *)obj[14];
+        unsigned tag = (unsigned)(int)(signed char)src[328];
+        n[0] = (unsigned)&D_1a4320;
+        n[2] = tag;
+        n[1] = 0;
+        f_05daa4(this, n);
     }
 };
 extern "C" void *f_069ce0(void *self, unsigned *obj) {
-    new (self) SwgFC069ce0(obj);
+    unsigned *n = (unsigned *)f_05db08(12);
+    new (self) SwgFC069ce0(n, obj);
     return self;
 }
 
