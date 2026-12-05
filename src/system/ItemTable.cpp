@@ -52,7 +52,12 @@ void ItemTable::SelectById(int id)
 
 template Item36 *std::find_if<Item36 *, IdMatch>(Item36 *, Item36 *, IdMatch, std::random_access_iterator_tag);
 
-struct EventTable;
+struct EventTable {
+    char p0[28];
+    unsigned a : 1;
+    unsigned b : 1;
+    bool Audible() const { return !b; }
+};
 extern "C" void FireEventTable(EventTable *t, unsigned mask) __asm__("_Z14FireEventTableP10EventTablej");
 
 struct TableLookup {
@@ -69,9 +74,19 @@ struct TableLookup {
 struct ItemOwner {
     char p0[220];
     TableLookup *lookup;
-    char p224[44];
-    unsigned char follow;
+    char p224[20];
+    int m244;
+    char p248[20];
+    bool follow;
 };
+
+struct Command {
+    int op;
+};
+
+struct ItemSelector;
+typedef void (ItemSelector::*CommandHandler)(const Command *);
+extern CommandHandler D_1d8438[];
 
 struct ItemSelector {
     ItemOwner *owner;
@@ -83,8 +98,14 @@ struct ItemSelector {
     int p24;
     int current;
     int hot;
+    int p36, p40;
+    int p44, p48, p52;
+    void f_15ff90(const Command *c);
+    void f_1602ec();
+    void f_1603a0();
 };
 
+extern "C" void f_15c104(ItemOwner *o, int sound, int a, int b);
 extern "C" void SetHotItem(ItemSelector *s, int index);
 
 /* @implements 0x15fe18 us _Z14RefreshHotItemP12ItemSelector
@@ -123,5 +144,75 @@ void SetHotItem(ItemSelector *s, int index)
         s->hot = index;
         if (s->owner->follow)
             s->current = index;
+    }
+}
+
+/* @implements 0x15ff90 us _ZN12ItemSelector8f_15ff90EPK7Command
+   WHAT IT DOES: runs a command: the member function the command's first word picks from a table.
+   HOW: indexes the handler table (D_1d8438) by the command's op and calls the handler with the
+   command when the table has one.
+   WAITS: no
+   entry: this, the command; exit: nothing */
+void ItemSelector::f_15ff90(const Command *c)
+{
+    CommandHandler h = D_1d8438[c->op];
+    if (h)
+        (this->*h)(c);
+}
+
+/* @implements 0x1602ec us _ZN12ItemSelector8f_1602ecEv
+   WHAT IT DOES: acts on the current item's event table: when it is not marked, fires mask 0x100
+   at it, else plays the selector's first sound.
+   HOW: finds the current item's id (or -1), looks its table up through the owner and tests bit 1
+   of the table's flags.
+   WAITS: no
+   entry: this; exit: nothing */
+void ItemSelector::f_1602ec()
+{
+    int id;
+    if (hot == -1)
+        id = -1;
+    else {
+        Item36 *p = items + hot;
+        id = p->id;
+    }
+    if (id == -1)
+        return;
+    EventTable *t = owner->lookup->Find(id);
+    if (!t)
+        return;
+    if (t->Audible())
+        FireEventTable(t, 0x100);
+    else {
+        ItemOwner *o = owner;
+        int h = o->m244;
+        f_15c104(o, p44, h, 0);
+    }
+}
+
+/* @implements 0x1603a0 us _ZN12ItemSelector8f_1603a0Ev
+   WHAT IT DOES: as f_1602ec with mask 0x200.
+   WAITS: no
+   entry: this; exit: nothing */
+void ItemSelector::f_1603a0()
+{
+    int id;
+    if (hot == -1)
+        id = -1;
+    else {
+        Item36 *p = items + hot;
+        id = p->id;
+    }
+    if (id == -1)
+        return;
+    EventTable *t = owner->lookup->Find(id);
+    if (!t)
+        return;
+    if (t->Audible())
+        FireEventTable(t, 0x200);
+    else {
+        ItemOwner *o = owner;
+        int h = o->m244;
+        f_15c104(o, p44, h, 0);
     }
 }
