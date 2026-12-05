@@ -12,8 +12,23 @@ typedef struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec4;
 
+struct Rec;
 struct PolySet {
-    char m[96];
+    Vec4 lo;
+    Vec4 hi;
+    Vec4 cell;
+    int nA;
+    char *pA;
+    char *pB;
+    int nB;
+    char *cells;
+    int nM;
+    float *verts;
+    int count;
+    Rec *recs;
+    unsigned int g;
+    char *blocks;
+    char pad92[4];
 };
 
 #define PF(T, p, off) (*(T *)((char *)(p) + (off)))
@@ -220,7 +235,7 @@ float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c)
 /* @draft 0x0af678 us f_0af678
    WHAT IT DOES: Loads a polygon set from its data block: the count, the cell list and the
    triangle table of the set, and the origin and cell size of its first record.
-   Remaining difference: size 272 vs 272; 49/68 words differ from +0x8 (the header stores are ordered differently around the Vec3AddInl call). 2026-11-16: the running pointer lands in a1 because sched1 issues the n load before data+4, so data dies in the add and local-alloc ties the pointer to it; retail adds first (data still live, pointer in a3, freeing a1 for the early move a1,s1). */
+   Remaining difference: 45/68 words differ (was 49) with PolySet now a typed struct (lo, hi, cell vectors and the list pointers) written through its fields. sched1 gives the n load (insn 12, priority 68) and data+4 (insn 4, priority 69) in retail's order here but the final listing has the pointer in a1 (data dies in the add) where retail adds first and keeps the pointer in a3 with `addiu a2,a0,32` second; moving the n read before the add in the source changes nothing. */
 void f_0af678(PolySet *p, void *data)
 {
     char *a3 = (char *)data + 4;
@@ -228,41 +243,36 @@ void f_0af678(PolySet *p, void *data)
     unsigned int m, k, g;
     char *v0;
     char *s0;
-    struct W4 {
-        int a, b, c, d;
-    } sum;
+    Vec4 sum;
 
-    PF(char *, p, 52) = a3;
-    PF(unsigned int, p, 48) = n;
+    p->pA = a3;
+    p->nA = n;
     a3 += n * 4;
-    PF(char *, p, 56) = a3;
+    p->pB = a3;
     a3 += n * 4;
     m = *(unsigned int *)a3;
     a3 += 4;
-    PF(char *, p, 72) = a3;
-    PF(unsigned int, p, 68) = m;
+    p->verts = (float *)a3;
+    p->nM = m;
     v0 = a3 + m * 12;
     k = *(unsigned int *)v0;
     a3 = v0 + 4;
-    PF(char *, p, 64) = a3;
-    PF(unsigned int, p, 60) = k;
+    p->cells = a3;
+    p->nB = k;
     s0 = a3 + k * 24;
-    PF(float, p, 0) = *(float *)(s0 + 0);
-    PF(float, p, 4) = *(float *)(s0 + 4);
-    PF(float, p, 8) = *(float *)(s0 + 8);
-    PF(float, p, 32) = *(float *)(s0 + 12);
-    PF(float, p, 36) = *(float *)(s0 + 16);
-    PF(float, p, 40) = *(float *)(s0 + 20);
-    Vec3AddInl((Vec4 *)&sum, (Vec4 *)p, (Vec4 *)((char *)p + 32));
-    PF(int, p, 16) = sum.a;
-    PF(int, p, 20) = sum.b;
-    PF(int, p, 24) = sum.c;
-    PF(int, p, 28) = sum.d;
+    p->lo.x = *(float *)(s0 + 0);
+    p->lo.y = *(float *)(s0 + 4);
+    p->lo.z = *(float *)(s0 + 8);
+    p->cell.x = *(float *)(s0 + 12);
+    p->cell.y = *(float *)(s0 + 16);
+    p->cell.z = *(float *)(s0 + 20);
+    Vec3AddInl(&sum, &p->lo, &p->cell);
+    p->hi = sum;
     g = *(unsigned int *)(s0 + 24);
-    PF(unsigned int, p, 84) = g;
-    PF(char *, p, 88) = s0 + 28;
-    PF(unsigned int, p, 76) = *(unsigned int *)(s0 + 28 + 32 * g);
-    PF(char *, p, 80) = s0 + 28 + 32 * g + 4;
+    p->g = g;
+    p->blocks = s0 + 28;
+    p->count = *(unsigned int *)(s0 + 28 + 32 * g);
+    p->recs = (Rec *)(s0 + 28 + 32 * g + 4);
 }
 
 /* The grid descent shared by the point queries (0x0af8b0 to 0x0af954 in each walk): starting
