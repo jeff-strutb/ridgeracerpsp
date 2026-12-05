@@ -1,0 +1,2 @@
+name,evidence
+size_of_encoded_value,"a static function in libgcc's unwind-pe.h: each object that includes it gets its own copy (0x15267c in the libsupc++ object, 0x164ff8 before unwind-dw2); symbols.csv names the copy unwind-dw2 calls"

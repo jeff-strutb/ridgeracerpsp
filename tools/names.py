@@ -79,6 +79,7 @@ def load(p=None):
         from prx import Prx
         p = Prx.from_ref('us')
     seen, problems = {}, []
+    statics = {r['name'] for r in _rows(os.path.join(CFG, 'static-names.csv'))}
 
     def add(name, addr, where):
         """A tag name two sources both use (a file-local static such as
@@ -89,10 +90,12 @@ def load(p=None):
             return
         if name in seen and seen[name][0] != addr:
             local = lambda w: w.startswith('src/') or w == 'libfuncs.csv'  # noqa: E731 (per-object names)
-            if where.startswith('src/') and not local(seen[name][1]) and seen[name][0] is not None:
-                # a static function with one copy per object (size_of_encoded_value from
-                # unwind-pe.h): the config row is the global name; the tag stays local to its own
-                # file, which the grader resolves first
+            if (where.startswith('src/') and not local(seen[name][1]) and seen[name][0] is not None
+                    and name in statics):
+                # a static function with one copy per object, listed with its evidence in
+                # config/us/static-names.csv: the config row is the global name; the tag stays
+                # local to its own file, which the grader resolves first. Any other clash between
+                # a config row and a tag is a problem (two things given one name).
                 return
             if not (local(where) and local(seen[name][1])):
                 old = 'cleared' if seen[name][0] is None else f'0x{seen[name][0]:06x}'
