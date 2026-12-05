@@ -63,9 +63,9 @@ float f_099c30(float x)
     return r;
 }
 
-/* @implements 0x099d14 us f_099d14
+/* @implements 0x099d14 us SinTableHalfTurn
    WHAT IT DOES: Sine from the 64 step table for an angle already within a half turn. */
-float f_099d14(float x)
+float SinTableHalfTurn(float x)
 {
     float a = x;
     int i;
@@ -82,10 +82,10 @@ float f_099d14(float x)
     return r;
 }
 
-/* @implements 0x099da0 us f_099da0
+/* @implements 0x099da0 us CosTable
    WHAT IT DOES: Cosine from the 32 step table: wraps the angle's magnitude to a half
-   turn. The index comes from a and the fraction is subtracted from x in place (as f_099e7c). */
-float f_099da0(float x)
+   turn. The index comes from a and the fraction is subtracted from x in place (as CosTableHalfTurn). */
+float CosTable(float x)
 {
     int i;
     float a;
@@ -106,10 +106,10 @@ float f_099da0(float x)
     return ((c[0] * x + c[1]) * x + c[2]) * x + c[3];
 }
 
-/* @implements 0x099e7c us f_099e7c
+/* @implements 0x099e7c us CosTableHalfTurn
    WHAT IT DOES: Cosine from the 32 step table for an angle already within a half turn. The
    index comes from a, and the fraction is subtracted from x in place (retail's sub.s into f12). */
-float f_099e7c(float x)
+float CosTableHalfTurn(float x)
 {
     int i;
     float a;
@@ -235,10 +235,10 @@ float f_09a218(float x)
 /* Arctangent table per quarter step of [0, 1]: a degree 5 polynomial in the offset. */
 extern const float D_1ab9f0[][6];
 
-/* @implements 0x09a308 us f_09a308
+/* @implements 0x09a308 us AtanTableUnit
    WHAT IT DOES: Arctangent of a value in [0, 1] from the four step table of degree 5
    pieces. */
-float f_09a308(float x)
+float AtanTableUnit(float x)
 {
     int i;
     float t;
@@ -254,14 +254,14 @@ float f_09a308(float x)
 static __inline__ float atan_table_pos(float a)
 {
     if (a <= 1.0f)
-        return f_09a308(a);
-    return -4.45445494e-06f - f_09a308(1.0f / a) + 1.57080078f;
+        return AtanTableUnit(a);
+    return -4.45445494e-06f - AtanTableUnit(1.0f / a) + 1.57080078f;
 }
 
-/* @implements 0x09a38c us f_09a38c
+/* @implements 0x09a38c us AtanTable
    WHAT IT DOES: Arctangent from the table: reflects magnitudes above one through a quarter
    turn minus the arctangent of the reciprocal, and restores the sign. */
-float f_09a38c(float x)
+float AtanTable(float x)
 {
     float a = x;
     float r;
@@ -273,68 +273,68 @@ float f_09a38c(float x)
     return r;
 }
 
-/* @implements 0x09a420 us f_09a420
+/* @implements 0x09a420 us Atan2Table
    WHAT IT DOES: Two argument arctangent of y over x from the table, by octant: the
    arctangent of the smaller magnitude over the larger, offset by a quarter or half turn
    and signed for the octant. */
-float f_09a420(float y, float x)
+float Atan2Table(float y, float x)
 {
     if (y >= 0.0f) {
         if (x >= 0.0f) {
             if (y <= x)
-                return f_09a308(y / x);
-            return -4.45445494e-06f - f_09a308(x / y) + 1.57080078f;
+                return AtanTableUnit(y / x);
+            return -4.45445494e-06f - AtanTableUnit(x / y) + 1.57080078f;
         }
         x = -x;
         if (y <= x)
-            return -8.90890988e-06f - f_09a308(y / x) + 3.14160156f;
-        return f_09a308(x / y) - 4.45445494e-06f + 1.57080078f;
+            return -8.90890988e-06f - AtanTableUnit(y / x) + 3.14160156f;
+        return AtanTableUnit(x / y) - 4.45445494e-06f + 1.57080078f;
     }
     y = -y;
     if (x >= 0.0f) {
         if (y <= x)
-            return -f_09a308(y / x);
-        return f_09a308(x / y) + 4.45445494e-06f - 1.57080078f;
+            return -AtanTableUnit(y / x);
+        return AtanTableUnit(x / y) + 4.45445494e-06f - 1.57080078f;
     }
     x = -x;
     if (y <= x)
-        return f_09a308(y / x) + 8.90890988e-06f - 3.14160156f;
-    return 4.45445494e-06f - f_09a308(x / y) - 1.57080078f;
+        return AtanTableUnit(y / x) + 8.90890988e-06f - 3.14160156f;
+    return 4.45445494e-06f - AtanTableUnit(x / y) - 1.57080078f;
 }
 
-/* @implements 0x09a590 us f_09a590
+/* @implements 0x09a590 us Atan2TableChecked
    WHAT IT DOES: The table two argument arctangent, returning zero when both arguments are
    within float epsilon of zero. */
-float f_09a590(float y, float x)
+float Atan2TableChecked(float y, float x)
 {
     if (fabsf(x) < 1.1920929e-07f && fabsf(y) < 1.1920929e-07f)
         return 0.0f;
     if (y >= 0.0f) {
         if (x >= 0.0f) {
             if (y <= x)
-                return f_09a308(y / x);
-            return -4.45445494e-06f - f_09a308(x / y) + 1.57080078f;
+                return AtanTableUnit(y / x);
+            return -4.45445494e-06f - AtanTableUnit(x / y) + 1.57080078f;
         }
         x = -x;
         if (y <= x)
-            return -8.90890988e-06f - f_09a308(y / x) + 3.14160156f;
-        return f_09a308(x / y) - 4.45445494e-06f + 1.57080078f;
+            return -8.90890988e-06f - AtanTableUnit(y / x) + 3.14160156f;
+        return AtanTableUnit(x / y) - 4.45445494e-06f + 1.57080078f;
     }
     y = -y;
     if (x >= 0.0f) {
         if (y <= x)
-            return -f_09a308(y / x);
-        return f_09a308(x / y) + 4.45445494e-06f - 1.57080078f;
+            return -AtanTableUnit(y / x);
+        return AtanTableUnit(x / y) + 4.45445494e-06f - 1.57080078f;
     }
     x = -x;
     if (y <= x)
-        return f_09a308(y / x) + 8.90890988e-06f - 3.14160156f;
-    return 4.45445494e-06f - f_09a308(x / y) - 1.57080078f;
+        return AtanTableUnit(y / x) + 8.90890988e-06f - 3.14160156f;
+    return 4.45445494e-06f - AtanTableUnit(x / y) - 1.57080078f;
 }
 
-/* @implements 0x09a73c us f_09a73c
+/* @implements 0x09a73c us AtanPolyUnit
    WHAT IT DOES: Arctangent of a value in [0, 1] by a degree 9 polynomial. */
-float f_09a73c(float x)
+float AtanPolyUnit(float x)
 {
     return ((((((((x * -0.0235559866f + 0.0950712338f) * x + -0.102869205f) * x + -0.0914973021f) * x + 0.256714284f) * x + -0.0179185495f) * x + -0.330302447f) * x + -0.000251847727f) * x + 1.00000799f) * x + -4.15739372e-08f;
 }
@@ -344,14 +344,14 @@ float f_09a73c(float x)
 static __inline__ float atan_poly_pos(float a)
 {
     if (a <= 1.0f)
-        return f_09a73c(a);
-    return -4.45445494e-06f - f_09a73c(1.0f / a) + 1.57080078f;
+        return AtanPolyUnit(a);
+    return -4.45445494e-06f - AtanPolyUnit(1.0f / a) + 1.57080078f;
 }
 
-/* @implements 0x09a7d8 us f_09a7d8
+/* @implements 0x09a7d8 us AtanPoly
    WHAT IT DOES: Polynomial arctangent: reflects magnitudes above one through a quarter
    turn minus the arctangent of the reciprocal, and restores the sign. */
-float f_09a7d8(float x)
+float AtanPoly(float x)
 {
     float a = x;
     float r;
@@ -365,30 +365,30 @@ float f_09a7d8(float x)
 
 /* @implements 0x09a86c us f_09a86c
    WHAT IT DOES: Two argument arctangent of y over x by the polynomial, by octant (as
-   f_09a420). */
+   Atan2Table). */
 float f_09a86c(float y, float x)
 {
     if (y >= 0.0f) {
         if (x >= 0.0f) {
             if (y <= x)
-                return f_09a73c(y / x);
-            return -4.45445494e-06f - f_09a73c(x / y) + 1.57080078f;
+                return AtanPolyUnit(y / x);
+            return -4.45445494e-06f - AtanPolyUnit(x / y) + 1.57080078f;
         }
         x = -x;
         if (y <= x)
-            return -8.90890988e-06f - f_09a73c(y / x) + 3.14160156f;
-        return f_09a73c(x / y) - 4.45445494e-06f + 1.57080078f;
+            return -8.90890988e-06f - AtanPolyUnit(y / x) + 3.14160156f;
+        return AtanPolyUnit(x / y) - 4.45445494e-06f + 1.57080078f;
     }
     y = -y;
     if (x >= 0.0f) {
         if (y <= x)
-            return -f_09a73c(y / x);
-        return f_09a73c(x / y) + 4.45445494e-06f - 1.57080078f;
+            return -AtanPolyUnit(y / x);
+        return AtanPolyUnit(x / y) + 4.45445494e-06f - 1.57080078f;
     }
     x = -x;
     if (y <= x)
-        return f_09a73c(y / x) + 8.90890988e-06f - 3.14160156f;
-    return 4.45445494e-06f - f_09a73c(x / y) - 1.57080078f;
+        return AtanPolyUnit(y / x) + 8.90890988e-06f - 3.14160156f;
+    return 4.45445494e-06f - AtanPolyUnit(x / y) - 1.57080078f;
 }
 
 /* @implements 0x09a9dc us f_09a9dc
@@ -401,22 +401,22 @@ float f_09a9dc(float y, float x)
     if (y >= 0.0f) {
         if (x >= 0.0f) {
             if (y <= x)
-                return f_09a73c(y / x);
-            return -4.45445494e-06f - f_09a73c(x / y) + 1.57080078f;
+                return AtanPolyUnit(y / x);
+            return -4.45445494e-06f - AtanPolyUnit(x / y) + 1.57080078f;
         }
         x = -x;
         if (y <= x)
-            return -8.90890988e-06f - f_09a73c(y / x) + 3.14160156f;
-        return f_09a73c(x / y) - 4.45445494e-06f + 1.57080078f;
+            return -8.90890988e-06f - AtanPolyUnit(y / x) + 3.14160156f;
+        return AtanPolyUnit(x / y) - 4.45445494e-06f + 1.57080078f;
     }
     y = -y;
     if (x >= 0.0f) {
         if (y <= x)
-            return -f_09a73c(y / x);
-        return f_09a73c(x / y) + 4.45445494e-06f - 1.57080078f;
+            return -AtanPolyUnit(y / x);
+        return AtanPolyUnit(x / y) + 4.45445494e-06f - 1.57080078f;
     }
     x = -x;
     if (y <= x)
-        return f_09a73c(y / x) + 8.90890988e-06f - 3.14160156f;
-    return 4.45445494e-06f - f_09a73c(x / y) - 1.57080078f;
+        return AtanPolyUnit(y / x) + 8.90890988e-06f - 3.14160156f;
+    return 4.45445494e-06f - AtanPolyUnit(x / y) - 1.57080078f;
 }
