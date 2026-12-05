@@ -5435,7 +5435,8 @@ extern unsigned *D_291690;
 extern char D_1a2db0[], D_1a2e14[], D_1a2ddc[];
 /* @draft 0x04e4b4 us SwgHeapFree
    WHAT IT DOES: frees a block in the lightweight allocator, validating alignment and range, unlinking it and returning it to a free list or the heap top.
-   lwalloc free. Remaining difference: the block size is held in a0 where retail uses a1 (50 of 97 words differ). */
+   lwalloc free. Both size tests are written `sz >= D_291424` with the large case first (retail leaves the small-size arms out of line behind `bnez`; 50 -> 17 words).
+   Remaining difference (17 words): the block size is held in a0 where retail uses a1 and the total in a1 where retail has a0 (global-alloc priority order of those two pseudos), and the table index is formed in place (`sll a0,a0,2`) where retail shifts into a fresh register after loading the table base. */
 void SwgHeapFree(void *pp) {
     unsigned p = (unsigned)pp;
     if (p == 0) return;
@@ -5451,14 +5452,17 @@ void SwgHeapFree(void *pp) {
     if (nx) nx[1] = (unsigned)pv;
     if (D_291410 == (unsigned)b) D_291410 = (unsigned)nx;
     unsigned sz = b[2];
-    unsigned tot = (sz < D_291424 ? 1u << (sz + D_291744 + 1) : (sz + 15) & ~15u) + 16;
+    unsigned tot = (sz >= D_291424 ? (sz + 15) & ~15u : 1u << (sz + D_291744 + 1)) + 16;
     if (D_291748 == (unsigned)b + tot) { D_291748 = (unsigned)b; D_29166c += tot; return; }
-    if (sz < D_291424) { unsigned *t = &D_291690[sz]; b[0] = *t; *t = (unsigned)b; return; }
-    unsigned *h = (unsigned *)D_29174c;
-    if (h) h[1] = (unsigned)b;
-    b[1] = 0;
-    b[0] = D_29174c;
-    D_29174c = (unsigned)b;
+    if (sz >= D_291424) {
+        unsigned *h = (unsigned *)D_29174c;
+        if (h) h[1] = (unsigned)b;
+        b[1] = 0;
+        b[0] = D_29174c;
+        D_29174c = (unsigned)b;
+        return;
+    }
+    unsigned *t = &D_291690[sz]; b[0] = *t; *t = (unsigned)b;
 }
 
 /* @implements 0x04eaa0 us f_04eaa0
@@ -6984,17 +6988,18 @@ void f_069ea0(int *l, int **k) {
     }
 }
 
-char *f_05f0b8(void *, void *);
-/* @draft 0x068808 us f_068808
-   WHAT IT DOES: returns a reference-counted handle copied from the entry the player's object at +40 holds for the key (virtual slot 9 of the +44 object, field +20): looked up through f_05f0b8 when the key is non-zero, otherwise the default handle at +280; the count is incremented. Retail has no self argument (the object is in a1). Remaining difference: the loads are after the join instead of in each branch. A separate `return *(H *)...` per arm gives retail's per-arm loads and cross-jumped stores (22/36) but with the arms swapped: the call arm goes out of line; source order of the arms and a pointer-typed key both leave that layout unchanged, so the decider is not prediction. */
+char *f_05f0b8(void *, void *) __attribute__((pure)); /* retail defines the (read-only) find earlier in this TU, so the compiler saw it as pure and gave its call arm no unlikely-call penalty */
+/* @implements 0x068808 us f_068808
+   WHAT IT DOES: returns a reference-counted handle copied from the entry the player's object at +40 holds for the key (virtual slot 9 of the +44 object, field +20): looked up through f_05f0b8 when the key is non-zero, otherwise the default handle at +280; the count is incremented.
+   HOW: one `return` per arm (per-arm loads, cross-jumped stores); the lookup is declared pure so its arm stays in line.
+   WAITS: no
+   entry: a0 = result slot, a1 = the object (retail has no self argument); exit: the handle copy. */
 H f_068808(char *o) {
     void *v = *(void **)(o + 44);
     char *w = ((char *(*)(void *))((void **)*(void **)v)[9])(v);
     int k = *(int *)(w + 20);
-    H *s;
-    if (k) s = (H *)(f_05f0b8(*(char **)(o + 40) + 348, &k) + 16);
-    else s = (H *)(*(char **)(o + 40) + 280);
-    return *s;
+    if (k) return *(H *)(f_05f0b8(*(char **)(o + 40) + 348, &k) + 16);
+    else return *(H *)(*(char **)(o + 40) + 280);
 }
 
 void f_05f5dc(void *, void *, void *);
