@@ -15,7 +15,7 @@ extern char g_logBuffer[];
 
 /* The sequence manager (its own object file). */
 struct CSequence {
-    char *f_005c34(const char *name);
+    char *FindNamedData(const char *name) __asm__("FindNamedData");
 };
 extern CSequence g_sequence;
 
@@ -29,15 +29,15 @@ struct CMenuLayer {
 
 class CEndRoll {
 public:
-    int f_088b58(CMenuLayer *menu);
-    int f_088bc8();
+    int Start(CMenuLayer *menu);
+    int Stop();
     int f_088bd4();
-    void f_088bdc();
-    void f_088c1c(int font, int x, int y);
-    void f_088cf4(int text, int x, int y, int size);
-    void f_088db0(int font, int x, int y, int size);
-    void f_088eb4(int text, int x, int y, int size);
-    int f_088f9c();
+    void DrawFrame();
+    void DrawFontLineShadowed(int font, int x, int y);
+    void DrawTextEntryShadowed(int text, int x, int y, int size);
+    void DrawFontLineScaled(int font, int x, int y, int size);
+    void DrawTextEntryScaled(int text, int x, int y, int size);
+    int ScrollAndDraw();
 
     CMenuLayer *menu;
     bool done;
@@ -49,10 +49,10 @@ public:
     int count;
 };
 
-/* @implements 0x088b58 us f_088b58
+/* @implements 0x088b58 us _ZN8CEndRoll5StartEP10CMenuLayer
    WHAT IT DOES: Starts the roll on a menu layer: clears the state and, given a layer, finds
    the "EndRoll" script in the sequence package. Returns 1 when started. */
-int CEndRoll::f_088b58(CMenuLayer *m)
+int CEndRoll::Start(CMenuLayer *m)
 {
     int r = 0;
     done = 0;
@@ -64,15 +64,15 @@ int CEndRoll::f_088b58(CMenuLayer *m)
     count = 0;
     menu = m;
     if (m) {
-        script = g_sequence.f_005c34("EndRoll");
+        script = g_sequence.FindNamedData("EndRoll");
         r = 1;
     }
     return r;
 }
 
-/* @implements 0x088bc8 us f_088bc8
+/* @implements 0x088bc8 us _ZN8CEndRoll4StopEv
    WHAT IT DOES: Forgets the script. */
-int CEndRoll::f_088bc8()
+int CEndRoll::Stop()
 {
     script = 0;
     return 1;
@@ -85,20 +85,20 @@ int CEndRoll::f_088bd4()
     return 1;
 }
 
-/* @implements 0x088bdc us f_088bdc
+/* @implements 0x088bdc us _ZN8CEndRoll9DrawFrameEv
    WHAT IT DOES: Draws one frame of the roll, noting when the script has ended. */
-void CEndRoll::f_088bdc()
+void CEndRoll::DrawFrame()
 {
     BeginCallList();
-    if (f_088f9c())
+    if (ScrollAndDraw())
         done = 1;
     EndCallList();
 }
 
-/* @implements 0x088c1c us f_088c1c
+/* @implements 0x088c1c us _ZN8CEndRoll20DrawFontLineShadowedEiii
    WHAT IT DOES: Draws a text line in the given font with a dark shadow one pixel down and
    right, then counts one more line drawn. */
-void CEndRoll::f_088c1c(int font, int x, int y)
+void CEndRoll::DrawFontLineShadowed(int font, int x, int y)
 {
     CMenuLayer *m = menu;
     m->f_06caa8(0, font, 0);
@@ -107,19 +107,19 @@ void CEndRoll::f_088c1c(int font, int x, int y)
     count++;
 }
 
-/* @implements 0x088cf4 us f_088cf4
+/* @implements 0x088cf4 us _ZN8CEndRoll21DrawTextEntryShadowedEiiii
    WHAT IT DOES: Draws a text entry with a dark shadow one pixel down and right. */
-void CEndRoll::f_088cf4(int text, int x, int y, int size)
+void CEndRoll::DrawTextEntryShadowed(int text, int x, int y, int size)
 {
     CMenuLayer *m = menu;
     m->f_06cb40(x + 1, y + 1, text, count + 480, 0.1f, 0.1f, 0.1f, 1.0f);
     m->f_06cb40(x, y, text, count + 480, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
-/* @implements 0x088db0 us f_088db0
+/* @implements 0x088db0 us _ZN8CEndRoll18DrawFontLineScaledEiiii
    WHAT IT DOES: Draws a text line in the given font, scaled by size, with a dark shadow one
    pixel down and right, then counts one more line drawn. */
-void CEndRoll::f_088db0(int font, int x, int y, int size)
+void CEndRoll::DrawFontLineScaled(int font, int x, int y, int size)
 {
     float s = (float)size * 0.014f;
     CMenuLayer *m = menu;
@@ -129,10 +129,10 @@ void CEndRoll::f_088db0(int font, int x, int y, int size)
     count++;
 }
 
-/* @implements 0x088eb4 us f_088eb4
+/* @implements 0x088eb4 us _ZN8CEndRoll19DrawTextEntryScaledEiiii
    WHAT IT DOES: Draws a text entry scaled by size, with a dark shadow one pixel down and
    right. */
-void CEndRoll::f_088eb4(int text, int x, int y, int size)
+void CEndRoll::DrawTextEntryScaled(int text, int x, int y, int size)
 {
     float s = (float)size * 0.014f;
     CMenuLayer *m = menu;
@@ -140,13 +140,13 @@ void CEndRoll::f_088eb4(int text, int x, int y, int size)
     m->f_06ccf8(x, y, text, count + 480, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
-/* @implements 0x088f9c us f_088f9c
+/* @implements 0x088f9c us _ZN8CEndRoll13ScrollAndDrawEv
    WHAT IT DOES: Advances the roll by its speed and draws the script lines now on screen. Each
    line starts with a command word: "SPEED n" sets the scroll speed, "STR x dy size text" and
    "STRC x dy size text" draw a text entry (STRC centred) dy below the previous line, "TEX"
    lines only move down, "END" ends the roll. Lines scrolled off the top are consumed for good.
    Returns 1 at the end of the script (or on an unknown command), 0 otherwise. */
-int CEndRoll::f_088f9c()
+int CEndRoll::ScrollAndDraw()
 {
     char work[80];
     char *buf = work;
@@ -194,10 +194,10 @@ int CEndRoll::f_088f9c()
                     if (text) {
                         if (strc == 0) {
                             x += 2400;
-                            f_088eb4(text, x / 10, yy - time / 10, size);
+                            DrawTextEntryScaled(text, x / 10, yy - time / 10, size);
                         }
                         else
-                            f_088cf4(text, x / 10, yy - time / 10, size);
+                            DrawTextEntryShadowed(text, x / 10, yy - time / 10, size);
                     }
                 } else {
                     while (*p++ != '\n')
