@@ -51,7 +51,8 @@ struct FlagHolder {
 
 struct EightBlock {
     char m0[8];
-    float m8;
+    float m8;              /* upper steering bound */
+    float m12;             /* lower steering bound */
 };
 
 struct GripParams;
@@ -87,13 +88,14 @@ struct CarBlock {
     char p108[4];
     float m112;
     float m116;
-    char p120[8];
+    float m120;            /* heading step */
+    float m124;            /* heading */
     int m128;
     int m132;
     float m136;
     float m140;
     float m144;
-    char p148[4];
+    float m148;
     float m152;
     GripParams *m156;
     char p160[396];
@@ -131,13 +133,24 @@ struct GripParams {
 };
 
 struct Phys {
-    char p0[428];
+    char p0[20];
+    float m20;
+    char p24[200];
+    float m224;
+    char p228[4];
+    float m232;
+    char p236[192];
     int m428;
     char p432[12];
     float m444;
     char p448[408];
     float m856;            /* the car's +6648 */
-    char p860[112];
+    char p860[52];
+    float m912;
+    float m916;
+    char p920[44];
+    float m964;
+    char p968[4];
     int m972;
     char p976[44];
     int m1020;
@@ -145,7 +158,9 @@ struct Phys {
     float m1088;
     char p1092[4];
     float speed;           /* 1096 */
-    char p1100[36];
+    char p1100[8];
+    float m1108;
+    char p1112[24];
     float m1136;
     char p1140[132];
     char random[28];       /* 1272: a random number source */
@@ -172,8 +187,10 @@ struct MapOwner {
     char p7696[120];
     Follow follow;         /* 7816 */
     char p7944[52];
-    EightBlock e;
-    char p8008[1904];
+    EightBlock e;          /* 7996 */
+    char p8012[1656];
+    float m9668;
+    char p9672[240];
     int replayState;       /* 9912: 2 while replayed */
     char p9916[12];
     float timeScale;       /* 9928 */
@@ -1478,69 +1495,80 @@ extern "C" void f_0fcfd8(MapOwner *o)
         q->m124 = 1.0f;
 }
 
-/* @draft 0x0fd184 us f_0fd184
-   WHAT IT DOES: Per-frame steering update of the car block: it takes the owner's virtual step 55
-   value, clamps it against the car's two angle bounds, advances the car's heading (+120) and
-   wraps the heading and the owner's two angle floats (+124, +912) into the range -pi..pi, then
-   stores the scaled sine-like ratios at +916 and +1108. Not yet byte-exact. */
-extern "C" void f_0fd184(char *o)
+/* @implements 0x0fd184 us f_0fd184
+   WHAT IT DOES: Per-frame steering update. It stores the car's virtual step 55 value (the
+   steering target) at +112 of the road line block, clamps its difference from the heading
+   (+124) between the two bounds of the block at +7996 (each times the time scale and +9668),
+   and moves the heading step (+120) half way to it (30/60 per frame). It stores the negated
+   Atan2 of the physics +224/+232 at +1108; when physics +1020 is 3 or more it adds the step to
+   the heading and wraps it into -pi..pi. It then sets physics +912 to the heading's
+   difference from the wrapped angle +20 plus a quarter turn, plus +148, each scaled by 1/60
+   and divided by 0.05, wrapped into -pi..pi; and +916 to the heading's difference from +964
+   scaled by 1/60 (divided by 0.05 when +1020 is 3 or more).
+   HOW: the angle differences are assigned to the variables that live across blocks (x, f0):
+   the call result's copy is then not a block-local pseudo, so local-alloc does not tie d to
+   it (a dying local input ties the output to its quantity and to the return register f0).
+   Untied, the +148 load takes f0 first, d takes f1 and the three constants f2..f4. d and the
+   sum f1 are separate variables: the sum is used in later blocks (global), d is not.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void f_0fd184(MapOwner *o)
 {
-    char *s3 = o + 7996;
-    char *b = o + 5792;
-    char *car = o + 7092;
-    void **vt = *(void ***)o;
-    float r1, x, t1, t2, x2, a, x3, x4, f0, f1, s;
+    EightBlock *e = &o->e;
+    Phys *ph = &o->phys;
+    CarBlock *c = &o->phys.car;
+    float target, x, hi, lo, a, f0, f1, s, d;
     union Angle sp;
 
-    r1 = ((float (*)(void *))vt[55])(o);
-    FLD(car, 112) = r1;
-    x = AngleDifference(r1, FLD(car, 124));
-    t1 = FLD(s3, 8) * FLD(o, 9928) * FLD(o, 9668);
-    if (t1 < x) {
-        x = t1;
+    target = ((float (**)(void *))o->vt)[55](o);
+    c->m112 = target;
+    x = AngleDifference(target, c->m124);
+    hi = e->m8 * o->timeScale * o->m9668;
+    if (hi < x) {
+        x = hi;
     } else {
-        t2 = FLD(s3, 12) * FLD(o, 9928) * FLD(o, 9668);
-        if (x < t2)
-            x = t2;
+        lo = e->m12 * o->timeScale * o->m9668;
+        if (x < lo)
+            x = lo;
     }
-    x2 = AngleDifference(x, FLD(car, 120));
-    FLD(car, 120) = FLD(car, 120) + x2 * 30.0f * 0.01666666753590107f;
-    f0 = Atan2Poly(FLD(b, 224), FLD(b, 232));
+    x = AngleDifference(x, c->m120);
+    c->m120 = c->m120 + x * 30.0f * (1.0f / 60.0f);
+    f0 = Atan2Poly(ph->m224, ph->m232);
     f0 = -f0;
-    FLD(b, 1108) = f0;
-    if (INT(b, 1020) >= 3) {
-        s = FLD(car, 124) + FLD(car, 120);
-        FLD(car, 124) = s;
-        if (3.1415927410125732f < s)
-            FLD(car, 124) = s - 6.2831854820251465f;
-        else if (s < -3.1415927410125732f)
-            FLD(car, 124) = s + 6.2831854820251465f;
+    ph->m1108 = f0;
+    if (ph->m1020 >= 3) {
+        s = c->m124 + c->m120;
+        c->m124 = s;
+        if (3.1415927f < s)
+            c->m124 = s - 6.2831855f;
+        else if (s < -3.1415927f)
+            c->m124 = s + 6.2831855f;
     }
-    sp.a = FLD(b, 20) + 1.5707963705062866f;
+    sp.a = ph->m20 + 1.5707964f;
     WrapAngleSplitTurn(&sp);
     a = sp.a;
-    if (3.1415927410125732f < a)
-        a = a - 6.2831854820251465f;
-    else if (a < -3.1415927410125732f)
-        a = a + 6.2831854820251465f;
-    x3 = AngleDifference(FLD(car, 124), a);
-    f1 = x3 * 0.01666666753590107f;
-    f1 = f1 / 0.05000000074505806f;
-    FLD(b, 912) = f1;
-    f0 = FLD(car, 148) * 0.01666666753590107f;
-    f0 = f0 / 0.05000000074505806f;
-    f1 = f1 + f0;
-    FLD(b, 912) = f1;
-    if (3.1415927410125732f < f1)
-        FLD(b, 912) = f1 - 6.2831854820251465f;
-    else if (f1 < -3.1415927410125732f)
-        FLD(b, 912) = f1 + 6.2831854820251465f;
-    x4 = AngleDifference(FLD(car, 124), FLD(b, 964));
-    if (INT(b, 1020) >= 3) {
-        f0 = x4 * 0.01666666753590107f;
-        f0 = f0 / 0.05000000074505806f;
-        FLD(b, 916) = f0;
+    if (3.1415927f < a)
+        a = a - 6.2831855f;
+    else if (a < -3.1415927f)
+        a = a + 6.2831855f;
+    f0 = AngleDifference(c->m124, a);
+    d = f0 * (1.0f / 60.0f);
+    d = d / 0.05f;
+    ph->m912 = d;
+    f0 = c->m148 * (1.0f / 60.0f);
+    f0 = f0 / 0.05f;
+    f1 = d + f0;
+    ph->m912 = f1;
+    if (3.1415927f < f1)
+        ph->m912 = f1 - 6.2831855f;
+    else if (f1 < -3.1415927f)
+        ph->m912 = f1 + 6.2831855f;
+    x = AngleDifference(c->m124, ph->m964);
+    if (ph->m1020 >= 3) {
+        f0 = x * (1.0f / 60.0f);
+        f0 = f0 / 0.05f;
+        ph->m916 = f0;
     } else {
-        FLD(b, 916) = x4 * 0.01666666753590107f;
+        ph->m916 = x * (1.0f / 60.0f);
     }
 }
