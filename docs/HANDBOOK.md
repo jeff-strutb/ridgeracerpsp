@@ -132,3 +132,10 @@ Library code (w15, w16; each rule made the named functions EXACT):
 38. **`extern template class X<...>;` stops a template member being emitted into the object**,
     so the call resolves to its retail address instead of a local copy (0x13c068 from 0x148a80,
     w24).
+39. **A container destructor that loops directly stops being inlined after a few instances**;
+    `~Vec() { T *last = e; destroy(b, last); }` with a separate inline `destroy` template keeps
+    every instance inlined, and reading `e` first gives retail's end-before-begin order
+    (Movie::~Movie 0x15b3b4, 0x15b670, w19).
+40. **`unsigned m = 1 << n; return (w & m) != 0;`** keeps `li/sllv/and/sltu`, not `srlv/andi 1`
+    (0x15c278, w19). `if (m == 0) a->f = c; else a->f = m;` gives `bnezl m; sw m` (0x15c2a4).
+41. **A byte stack argument must be `unsigned char` for `lbu`**; `char` gives `lb` (w19).
