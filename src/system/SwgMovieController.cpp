@@ -595,14 +595,18 @@ void MovieController::Update(const Matrix *parent)
         else
             m176 = 0;
         const Slot8 *e = data.frames.begin + m176;
-        cursor = (int *)(data.file->base + e->a);
         int n = e->b;
+        int a = e->a;
+        cursor = (int *)(data.file->base + a);
         for (int i = 0; i < n; i++) {
             int op = *cursor;
             (this->*D_1d8318[op])();
         }
-        for (MovieController *c = oldChildren; c; c = c->next)
-            host->Release(c);
+        for (MovieController *n2 = oldChildren; n2;) {
+            MovieController *cur = n2;
+            n2 = n2->next;
+            host->Release(cur);
+        }
         if (!m168) {
             RunSlot(0);
             m168 = 1;
