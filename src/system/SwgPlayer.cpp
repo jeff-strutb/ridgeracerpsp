@@ -5338,45 +5338,59 @@ char **f_05c950(char **s, char *b, char *e, char *sb, char *se) {
     return s;
 }
 
-/* @draft 0x05dd24 us f_05dd24
+struct FindNode { int color; FindNode *parent; FindNode *left; FindNode *right; unsigned key; };
+struct FindMap { int pad; FindNode *header; };
+struct FindIter {
+    FindNode *p;
+    FindIter(FindNode *n) : p(n) {}
+    FindIter(const FindIter &o) : p(o.p) {}
+    bool operator==(const FindIter &o) const { return p == o.p; }
+};
+/* @implements 0x05dd24 us f_05dd24
    WHAT IT DOES: tree find: takes the lower bound of the key with f_05dcb8, and returns the header (end) if no node matches or the key is less than the found node, else the found node.
-   Remaining difference: tree find; frame and loop match, prologue register choice and the two tail calls differ */
-char **f_05dd24(char **out, char *tree, void *key) {
-    char *hd = *(char **)(tree + 4);
-    char *y = hd;
-    char *x = *(char **)(hd + 4);
-    while (x) {
-        if (!(f_05dcb8(x + 16, key) & 0xff)) { y = x; x = *(char **)(x + 8); }
-        else x = *(char **)(x + 12);
+   HOW: the library loop of f_05f56c with the out-of-line key compare (byte result), then iterator temporaries j and end in the frame; the end iterator of the result is built again from the re-read header (a fresh FindIter), not copied from the temporary.
+   WAITS: no
+   entry: a0 = result iterator, a1 = tree owner, a2 = key; exit: v0 = a0 */
+int f_05dcb8c(void *, void *) __asm__("f_05dcb8");
+FindIter f_05dd24(FindMap *tree, void *key) {
+    FindNode *y = tree->header;
+    FindNode *x = y->parent;
+    while (x != 0) {
+        unsigned char lt = f_05dcb8c(&x->key, key);
+        if (!lt) {
+            y = x;
+            x = x->left;
+        } else {
+            x = x->right;
+        }
     }
-    struct { char *j; int pad[3]; char *e; } L;
-    L.j = y;
-    L.e = *(char **)(tree + 4);
-    char **pj = &L.j;
-    if (*pj == L.e) *out = L.e;
-    else if (f_05dcb8((char *)key, *pj + 16) & 0xff) *out = *(char **)(tree + 4);
-    else *out = L.j;
-    return out;
+    FindIter j(y);
+    FindIter e(tree->header);
+    if (j == e || (unsigned char)f_05dcb8c(key, &j.p->key)) return FindIter(tree->header);
+    return j;
 }
 
-/* @draft 0x05dddc us f_05dddc
-   WHAT IT DOES: tree find: takes the lower bound of the key with f_05dcb8, and returns the header (end) if no node matches or the key is less than the found node, else the found node. */
-char **f_05dddc(char **out, char *tree, void *key) {
-    char *hd = *(char **)(tree + 4);
-    char *y = hd;
-    char *x = *(char **)(hd + 4);
-    while (x) {
-        if (!(f_05dcb8(x + 16, key) & 0xff)) { y = x; x = *(char **)(x + 8); }
-        else x = *(char **)(x + 12);
+/* @implements 0x05dddc us f_05dddc
+   WHAT IT DOES: tree find: takes the lower bound of the key with f_05dcb8, and returns the header (end) if no node matches or the key is less than the found node, else the found node.
+   HOW: the library loop of f_05f56c with the out-of-line key compare (byte result), then iterator temporaries j and end in the frame; the end iterator of the result is built again from the re-read header (a fresh FindIter), not copied from the temporary.
+   WAITS: no
+   entry: a0 = result iterator, a1 = tree owner, a2 = key; exit: v0 = a0 */
+FindIter f_05dddc(FindMap *tree, void *key) {
+    FindNode *y = tree->header;
+    FindNode *x = y->parent;
+    while (x != 0) {
+        unsigned char lt = f_05dcb8c(&x->key, key);
+        if (!lt) {
+            y = x;
+            x = x->left;
+        } else {
+            x = x->right;
+        }
     }
-    struct { char *j; int pad[3]; char *e; } L;
-    L.j = y;
-    L.e = *(char **)(tree + 4);
-    char **pj = &L.j;
-    if (*pj == L.e) *out = L.e;
-    else if (f_05dcb8((char *)key, *pj + 16) & 0xff) *out = *(char **)(tree + 4);
-    else *out = L.j;
-    return out;
+    FindIter j(y);
+    FindIter e(tree->header);
+    if (j == e || (unsigned char)f_05dcb8c(key, &j.p->key)) return FindIter(tree->header);
+    return j;
 }
 
 extern char D_1a2e9c[];
