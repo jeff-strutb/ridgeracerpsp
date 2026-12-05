@@ -472,17 +472,17 @@ unsigned short f_0afc38(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
 /* @draft 0x0afebc us f_0afebc
    WHAT IT DOES: Walks the triangles of one cell record and returns the first id whose triangle
    holds the point, or 0xffff for none.
-   Remaining difference: size 192 vs 192; 21/48 words differ from +0x1c (the record pointer is held in t3 where retail uses a2: retail loads rec->base at the loop top before `move a2,sp`, so rec dies there and takes a2; here sched1 puts the argument moves first, rec conflicts with a2; retail also sets i = 0 in the prologue and shares the 0xffff return). */
+   Remaining difference: 15/48 words differ (was 21): `int i = 0` before the n1 test puts retail's `move s1,zero` in the prologue (prologue now word for word). Left: retail loads rec->base first in the loop body (before the argument moves; the copy of it sits in the bnezl slot at the loop end) and rec lives in a2, here the base load comes after the moves and rec is in a3 (a2 is taken by the argument move before rec dies). Retail's copy into the id is `move v0,v1`; every spelling tried gives `andi v0,v1,0xffff` (an unsigned short or int variable assigned from the HImode temp of rec->base: -fforce-mem makes the load a HImode pseudo and the zero_extend an andi) or another layout (sid assigned in if/else: 196 bytes). */
 unsigned short f_0afebc(PolySet *p, const Vec4 *v, const Rec **recp)
 {
     const Rec *rec = *recp;
     char *blk = PF(char *, p, 88) + 32 * rec->idx;
-    int i;
+    int i = 0;
     unsigned short sid;
 
     if (rec->n1 <= 0)
         return 0xffff;
-    for (i = 0; i < rec->n1; i++) {
+    for (; i < rec->n1; i++) {
         unsigned short base = rec->base;
         unsigned short x = base;
         if (i != 0)
@@ -605,18 +605,18 @@ unsigned short f_0b0500(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
    running deltas from the cell's table); each triangle that holds the point is tested by
    the height of its plane, and the one nearest the point's y (within 2000 units) is returned,
    or 0xffff for none.
-   Remaining difference: size 316 vs 316; 25/79 words differ from +0x24 (register allocation and slot filling around the id build). Tried 2026-11-16: reading rec->base twice (no base local) gives retail's gcse copy (lhu v1 at the loop top, rec in a2, the copy in the beqz slot) but the copy comes out andi v0,v1,0xffff (x is unsigned short, retail: move) and the early return no longer shares move v0,s5 (320 B); next: x as int with the cast only on the sum. */
+   Remaining difference: 17/79 words differ (was 25): `int i = 0` at the top, as f_0afebc. Left: the same base load / rec register / copy form as f_0afebc (retail: lhu v1,4(a2) first in the body, rec in a2, `move v0,v1` in the beqz slot). */
 unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
 {
     const Rec *rec = *recp;
     char *blk = PF(char *, p, 88) + 32 * rec->idx;
     unsigned short best = 0xffff;
     float bestd = 2000.0f;
-    int i;
+    int i = 0;
 
     if (rec->n1 <= 0)
         return 0xffff;
-    for (i = 0; i < rec->n1; i++) {
+    for (; i < rec->n1; i++) {
         unsigned short base = rec->base;
         unsigned short x = base;
         unsigned short sid;
