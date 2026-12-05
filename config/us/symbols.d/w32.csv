@@ -51,3 +51,4 @@ addr,name,evidence
 0x241e98,g_adhocControl,"the single CAdhocControl object (src/system/AdhocControl.cpp: The single instance is D_241e98)"
 0x241760,g_gamePacketProc,"the GamePacketProc object whose Receive (0x083328) CNetSession::ReceiveAndDispatch calls for type 5 packets (src/system/GamePacketProc.cpp: GamePacketProc D_241760)"
 0x1d3d1c,g_broadcastMac,"ff ff ff ff ff ff: the ad hoc broadcast MAC address CNetSession sends its table, entry, state and record packets to (read from the binary)"
+0x082fec,DecodePacketHeader,"decodes a packet header: data type from bits 8 to 15 selects the queue and size from the table, the low byte is the channel (src/system/GamePacketProc.cpp doc); declared extern C by src/race/NetRacePacket.cpp"

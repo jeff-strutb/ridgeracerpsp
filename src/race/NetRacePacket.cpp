@@ -3,14 +3,14 @@
    and speed as fixed point bit fields, the heading as 16-bit angles, the input flags, and
    a checksum) and unpacked on the other side; the starting grid travels as a type 1 packet,
    timing as types 2 and 3. Packets are sent through the network session (g_netSession) and read
-   back from the game packet processor's queues (D_241760). After them come the car state
+   back from the game packet processor's queues (g_gamePacketProc). After them come the car state
    copies between the race and the packets, and the smoothing of a remote car towards the
    last state received. */
 
 extern "C" {
-void f_09b070(float *out, const void *rot, int n);
+void QuatToEulerDup(float *out, const void *rot, int n);
 void WrapAngleSplitTurn(void *a);
-void f_09bf24(void *q, const void *e);
+void EulerToQuatDup(void *q, const void *e);
 }
 
 /* An angle in radians, wrapped into range by WrapAngleSplitTurn when made. */
@@ -20,7 +20,7 @@ union Angle {
     Angle(float r) : a(r) { WrapAngleSplitTurn(this); }
 };
 
-/* Three Euler angles and their axis order code, for f_09bf24. */
+/* Three Euler angles and their axis order code, for EulerToQuatDup. */
 struct Euler {
     Angle a[3];
     int order;
@@ -54,29 +54,32 @@ struct Packet {
     char data[28];
 };
 
-extern "C" void f_082fec(int header, PacketInfo *info);
+extern "C" void DecodePacketHeader(int header, PacketInfo *info);
 
-/* The game packet processor (D_241760) and its Get and GetLast. */
+/* The game packet processor (g_gamePacketProc) and its Get and GetLast. */
 struct GamePacketProc;
-extern GamePacketProc D_241760;
-extern "C" int f_083110(GamePacketProc *p, PacketInfo info, int *id, void *dst);
-extern "C" int f_08321c(GamePacketProc *p, PacketInfo info, int *id, void *dst);
+extern GamePacketProc g_gamePacketProc;
+extern "C" int GetPacket(GamePacketProc *p, PacketInfo info, int *id, void *dst)
+    __asm__("_ZN14GamePacketProc3GetE10PacketInfoPiPv");
+extern "C" int GetLastPacket(GamePacketProc *p, PacketInfo info, int *id, void *dst)
+    __asm__("_ZN14GamePacketProc7GetLastE10PacketInfoPiPv");
 
 /* The network session (g_netSession): sends a packet to an address. */
-struct NetSession {
-    char m0[96];
+struct CNetSession {
+    char pad0[96];
     char self[8];
-    void f_086a60(const char *to, int header, const void *data, int size);
+    int SendGamePacket(const char *to, int header, void *data, int size);
 };
-extern NetSession g_netSession;
+extern CNetSession g_netSession;
 
 /* The broadcast address. */
-extern char D_1d3d1c[];
+extern char g_broadcastMac[];
 
+struct GridMsg;
 class CStartingGridManager {
 public:
-    int f_083d20(char *d);
-    void f_083dac(char *s);
+    int WriteMessage(GridMsg *d);
+    void ReadMessage(GridMsg *s);
 };
 
 /* A position or velocity vector, and an orientation (a type of its own, so copies of the
@@ -196,46 +199,46 @@ struct CarState {
     }
     void f_0849a4(CCar *car);
     void f_084ad0(CCar *car);
-    void f_084bd8(int t);
-    void f_084c88();
+    void Extrapolate(int t);
+    void StepPosition();
 };
 
 class CNetRacePacket {
 public:
-    void f_083edc(int t);
-    int f_083f1c(int *a, int *b, int *c);
-    void f_083fa8(unsigned int ch, CarState *car, char *b);
-    int f_084048(unsigned int ch, CarState *car, char *b);
-    void f_0840f4(CStartingGridManager *g);
-    int f_084150(CStartingGridManager *g);
-    void f_0841e0(CarState *st, char *id, char *out);
-    int f_084580(char *in, CarState *car, char *b);
-    int f_084968(CStartingGridManager *g, char *out);
-    void f_084988(char *in, CStartingGridManager *g);
+    void SendTimingRequest(int t);
+    int TakeTimingReply(int *a, int *b, int *c);
+    void SendCarState(unsigned int ch, CarState *car, char *b);
+    int ReceiveCarState(unsigned int ch, CarState *car, char *b);
+    void SendStartingGrid(CStartingGridManager *g);
+    int TakeStartingGrid(CStartingGridManager *g);
+    void PackCarState(CarState *st, char *id, char *out);
+    int UnpackCarState(char *in, CarState *car, char *b);
+    int WriteStartingGrid(CStartingGridManager *g, char *out);
+    void ReadStartingGrid(char *in, CStartingGridManager *g);
 };
 
-/* @implements 0x083edc us f_083edc
+/* @implements 0x083edc us _ZN14CNetRacePacket17SendTimingRequestEi
    WHAT IT DOES: Sends a type 2 (timing request) packet carrying t to this console's own
    session address. */
-void CNetRacePacket::f_083edc(int t)
+void CNetRacePacket::SendTimingRequest(int t)
 {
     PacketInfo info;
-    f_082fec(0x200, &info);
-    g_netSession.f_086a60(g_netSession.self, 0x200, &t, info.size);
+    DecodePacketHeader(0x200, &info);
+    g_netSession.SendGamePacket(g_netSession.self, 0x200, &t, info.size);
 }
 
-/* @implements 0x083f1c us f_083f1c
+/* @implements 0x083f1c us _ZN14CNetRacePacket15TakeTimingReplyEPiS0_S0_
    WHAT IT DOES: Takes the oldest type 3 (timing reply) packet: its three words go to a, b
    and c. Returns -1 when there is none. */
-int CNetRacePacket::f_083f1c(int *a, int *b, int *c)
+int CNetRacePacket::TakeTimingReply(int *a, int *b, int *c)
 {
     PacketInfo info;
     struct {
         int id;
         int d[3];
     } rec;
-    f_082fec(0x300, &info);
-    int r = f_083110(&D_241760, info, &rec.id, rec.d);
+    DecodePacketHeader(0x300, &info);
+    int r = GetPacket(&g_gamePacketProc, info, &rec.id, rec.d);
     if (r == -1)
         return -1;
     *a = rec.d[0];
@@ -244,24 +247,24 @@ int CNetRacePacket::f_083f1c(int *a, int *b, int *c)
     return r;
 }
 
-/* @implements 0x083fa8 us f_083fa8
+/* @implements 0x083fa8 us _ZN14CNetRacePacket12SendCarStateEjP8CarStatePc
    WHAT IT DOES: Packs a car's state and broadcasts it on channel ch (0 to 7). */
-void CNetRacePacket::f_083fa8(unsigned int ch, CarState *car, char *b)
+void CNetRacePacket::SendCarState(unsigned int ch, CarState *car, char *b)
 {
     Packet pkt;
     PacketInfo info;
     if (ch < 8) {
         pkt.header = ch & 0xff;
-        f_082fec(pkt.header, &info);
-        f_0841e0(car, b, pkt.data);
-        g_netSession.f_086a60(D_1d3d1c, pkt.header, pkt.data, sizeof pkt.data);
+        DecodePacketHeader(pkt.header, &info);
+        PackCarState(car, b, pkt.data);
+        g_netSession.SendGamePacket(g_broadcastMac, pkt.header, pkt.data, sizeof pkt.data);
     }
 }
 
-/* @implements 0x084048 us f_084048
+/* @implements 0x084048 us _ZN14CNetRacePacket15ReceiveCarStateEjP8CarStatePc
    WHAT IT DOES: Unpacks the newest car state received on channel ch. Returns the unpack's
    result (0 when the checksum agrees), or -1 when there is no packet. */
-int CNetRacePacket::f_084048(unsigned int ch, CarState *car, char *b)
+int CNetRacePacket::ReceiveCarState(unsigned int ch, CarState *car, char *b)
 {
     PacketInfo info;
     struct {
@@ -270,43 +273,43 @@ int CNetRacePacket::f_084048(unsigned int ch, CarState *car, char *b)
     } rec;
     if (ch >= 8)
         return -1;
-    f_082fec(ch & 0xff, &info);
-    if (f_08321c(&D_241760, info, &rec.id, rec.d) == -1)
+    DecodePacketHeader(ch & 0xff, &info);
+    if (GetLastPacket(&g_gamePacketProc, info, &rec.id, rec.d) == -1)
         return -1;
-    return f_084580(rec.d, car, b);
+    return UnpackCarState(rec.d, car, b);
 }
 
-/* @implements 0x0840f4 us f_0840f4
+/* @implements 0x0840f4 us _ZN14CNetRacePacket16SendStartingGridEP20CStartingGridManager
    WHAT IT DOES: Broadcasts the starting grid as a type 1 packet. */
-void CNetRacePacket::f_0840f4(CStartingGridManager *g)
+void CNetRacePacket::SendStartingGrid(CStartingGridManager *g)
 {
     Packet pkt;
     PacketInfo info;
     pkt.header = 0x100;
-    f_084968(g, pkt.data);
-    f_082fec(pkt.header, &info);
-    g_netSession.f_086a60(D_1d3d1c, pkt.header, pkt.data, info.size);
+    WriteStartingGrid(g, pkt.data);
+    DecodePacketHeader(pkt.header, &info);
+    g_netSession.SendGamePacket(g_broadcastMac, pkt.header, pkt.data, info.size);
 }
 
-/* @implements 0x084150 us f_084150
+/* @implements 0x084150 us _ZN14CNetRacePacket16TakeStartingGridEP20CStartingGridManager
    WHAT IT DOES: Takes the oldest starting grid packet into g. Returns -1 when there is
    none. */
-int CNetRacePacket::f_084150(CStartingGridManager *g)
+int CNetRacePacket::TakeStartingGrid(CStartingGridManager *g)
 {
     PacketInfo info;
     struct {
         int id;
         char d[28];
     } rec;
-    f_082fec(0x100, &info);
-    int r = f_083110(&D_241760, info, &rec.id, rec.d);
+    DecodePacketHeader(0x100, &info);
+    int r = GetPacket(&g_gamePacketProc, info, &rec.id, rec.d);
     if (r == -1)
         return -1;
-    f_084988(rec.d, g);
+    ReadStartingGrid(rec.d, g);
     return r;
 }
 
-/* @draft 0x0841e0 us f_0841e0
+/* @draft 0x0841e0 us _ZN14CNetRacePacket12PackCarStateEP8CarStatePcS2_
    WHAT IT DOES: Packs a car state into a 28-byte packet: the sender id (4 bytes); the
    position (x and z offset by 2^21 in 22 bits each, y offset by 120000 and halved in 18
    bits) with two flags (8 bytes); the velocity (x and z times 16 offset by 32768 in 16 bits,
@@ -316,7 +319,7 @@ int CNetRacePacket::f_084150(CStartingGridManager *g)
    flag pair in a0 (this source swaps them), and its checksum loop compares against 6 held
    in a register (li t2,6 / sltu) where this source gets sltiu; a local, an inline helper's
    parameter and a reassigned variable for the bound all fold to the immediate. */
-void CNetRacePacket::f_0841e0(CarState *st, char *id, char *out)
+void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
 {
     char *p = out;
     *(Bytes4 *)p = *(Bytes4 *)id;
@@ -348,7 +351,7 @@ void CNetRacePacket::f_0841e0(CarState *st, char *id, char *out)
 
     p = out + 18;
     float a[3];
-    f_09b070(a, &st->rot, 4);
+    QuatToEulerDup(a, &st->rot, 4);
     unsigned int ax = (short)(a[0] * 10430.378f);
     unsigned int ay = (short)(a[1] * 10430.378f);
     unsigned int az = (short)(a[2] * 10430.378f);
@@ -366,8 +369,8 @@ void CNetRacePacket::f_0841e0(CarState *st, char *id, char *out)
     *(Bytes4 *)p = *(Bytes4 *)&sum;
 }
 
-/* @draft 0x084580 us f_084580
-   WHAT IT DOES: Unpacks a 28-byte car state packet (the inverse of f_0841e0): the sender id to
+/* @draft 0x084580 us _ZN14CNetRacePacket14UnpackCarStateEPcP8CarStateS0_
+   WHAT IT DOES: Unpacks a 28-byte car state packet (the inverse of PackCarState): the sender id to
    b; the position (x and z less 2^21, y doubled less 120000) and two flags; the velocity (x
    and z less 32768, y less 2048, all over 16) and four flags; the orientation from three
    16-bit angles (pi/32768 per step, axis order 4) as a quaternion. Returns 0 when the
@@ -376,8 +379,8 @@ void CNetRacePacket::f_0841e0(CarState *st, char *id, char *out)
    keeps (b & 0xf0) >> 4 as andi+sra; here expand's single-bit store-flag gives srl+andi and
    combine folds the mask into srl. Writing each flag as an if/else store (RTL store-flag) was
    tried and is wrong: nocmov leaves branches (1040 vs 1000 bytes). The checksum bound is
-   li 6 / sltu in retail against sltiu here, as in f_0841e0. */
-int CNetRacePacket::f_084580(char *in, CarState *car, char *b)
+   li 6 / sltu in retail against sltiu here, as in PackCarState. */
+int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
 {
     unsigned char *p;
     *(Bytes4 *)b = *(Bytes4 *)in;
@@ -413,7 +416,7 @@ int CNetRacePacket::f_084580(char *in, CarState *car, char *b)
     Euler e;
     Rot4 q;
     e.Set(Angle(ax), Angle(ay), Angle(az), 4);
-    f_09bf24(&q, &e);
+    EulerToQuatDup(&q, &e);
     car->rot = q;
 
     p = (unsigned char *)in + 24;
@@ -423,19 +426,19 @@ int CNetRacePacket::f_084580(char *in, CarState *car, char *b)
     return sum == *(int *)p ? 0 : -1;
 }
 
-/* @implements 0x084968 us f_084968
+/* @implements 0x084968 us _ZN14CNetRacePacket17WriteStartingGridEP20CStartingGridManagerPc
    WHAT IT DOES: Writes the starting grid's message. (Declared here as returning the copy's
    int, which the caller ignores; the void spelling changes the caller's schedule.) */
-int CNetRacePacket::f_084968(CStartingGridManager *g, char *out)
+int CNetRacePacket::WriteStartingGrid(CStartingGridManager *g, char *out)
 {
-    return g->f_083d20(out);
+    return g->WriteMessage((GridMsg *)out);
 }
 
-/* @implements 0x084988 us f_084988
+/* @implements 0x084988 us _ZN14CNetRacePacket16ReadStartingGridEPcP20CStartingGridManager
    WHAT IT DOES: Reads a starting grid message into g. */
-void CNetRacePacket::f_084988(char *in, CStartingGridManager *g)
+void CNetRacePacket::ReadStartingGrid(char *in, CStartingGridManager *g)
 {
-    g->f_083dac(in);
+    g->ReadMessage((GridMsg *)in);
 }
 
 /* @implements 0x0849a4 us f_0849a4
@@ -502,11 +505,11 @@ void CarState::f_084ad0(CCar *car)
         car->m2120 = 0;
 }
 
-/* @implements 0x084bd8 us f_084bd8
+/* @implements 0x084bd8 us _ZN8CarState11ExtrapolateEi
    WHAT IT DOES: Moves the state's position ahead by the velocity over n frames (the velocity
    is per 16 units of time, 50 frames to the unit; a negative n counts as 0), and clears the
    frame counter. */
-void CarState::f_084bd8(int n)
+void CarState::Extrapolate(int n)
 {
     if (n < 0)
         n = 0;
@@ -517,9 +520,9 @@ void CarState::f_084bd8(int n)
     pos = p;
 }
 
-/* @implements 0x084c88 us f_084c88
+/* @implements 0x084c88 us _ZN8CarState12StepPositionEv
    WHAT IT DOES: Moves the state's position on by one step of its velocity. */
-void CarState::f_084c88()
+void CarState::StepPosition()
 {
     pos = Step(pos);
 }
