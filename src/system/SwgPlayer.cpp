@@ -4236,19 +4236,22 @@ void f_05da50(char *a0) {
     *(char **)(head + 4) = head;
 }
 
-/* @draft 0x05dcb8 us f_05dcb8
-   WHAT IT DOES: compares two keys whose word at +4 may be -1 (empty); when both are set returns
-   the signed less-than of the +4 words, otherwise decides by the +12 words.
-   Remaining difference: not yet compared. */
-int f_05dcb8(char *a0, char *a1) {
-    int v1 = *(int *)(a0 + 4);
-    if (v1 != -1) {
-        int v0 = *(int *)(a1 + 4);
-        if (v0 != -1) return v1 < v0;
-        return 1;
+/* @implements 0x05dcb8 us f_05dcb8
+   WHAT IT DOES: less-than of two tagged iterator values: when both tags at +4 are valid (not -1) the signed tags compare; a valid tag orders before an empty one; when both are empty the words at +12 compare unsigned.
+   HOW: the same separate-step tag tests as f_05df80 (the second tag is re-read after the first test); the last compare goes through an inline bool helper, which gives the andi 0xff and keeps the result in a0.
+   WAITS: no
+   entry: a0, a1 = the two values; exit: v0 = 1 when a0 orders before a1. */
+struct TagVal05dcb8 { int pad; int tag; int pad2; unsigned x; };
+static inline bool LessWord05dcb8(unsigned a, unsigned b) { return a < b; }
+bool f_05dcb8(TagVal05dcb8 *self, TagVal05dcb8 *o) {
+    if (self->tag != -1 && o->tag != -1) return self->tag < o->tag;
+    if (self->tag != -1) {
+        if (o->tag == -1) return true;
     }
-    if (*(int *)(a1 + 4) != -1) return 0;
-    return (unsigned)*(int *)(a0 + 12) < (unsigned)*(int *)(a1 + 12);
+    if (self->tag == -1) {
+        if (o->tag != self->tag) return false;
+    }
+    return LessWord05dcb8(self->x, o->x);
 }
 
 /* @draft 0x05db84 us f_05db84
