@@ -49,3 +49,22 @@ C++ library-style code (from w1, SwgPlayer.cpp; each rule made the named functio
     (0x05df80); reading the element pointer once before a loop while re-reading the bound each
     pass matches retail (0x04d2c0).
 13. **`throw()` on a function gives the `__cxa_call_unexpected` landing pad** (0x04fd68).
+
+From the swg movie objects (w11; each rule made the named functions EXACT):
+
+14. **A pointer-to-member passed by value goes as the address of an 8-byte .rodata constant**
+    (`lui/addiu a3,&const`) and the callee copies {ptr, adj} from it; declare the parameter
+    `void (C::*fn)(...)`, not `const &` (0x15c83c–0x15d2e4). A call through one: ptr at +0, adj
+    at +4, virtual flag in bit 0 of adj (`lbu; xori 1; andi 1`), `this += adj >> 1`
+    (MovieCommand*::Execute, 0x15d59c–0x15d934).
+15. **A non-POD base's tail padding is reused**: a 9-byte base puts the derived member at +9
+    (MovieCommand1<bool>, 0x15d740: `addiu a1,a2,9`).
+16. **An inline empty virtual destructor gives a 16-byte D1 and a 40-byte D0** (vptr store, then
+    operator delete 0x1521a8), emitted for each class (0x15d564 and the MovieCommand family).
+17. **"Return base + offset if the type matches, else 0"**: `char *p = 0; if (e->type == k) {
+    int off = e->offset; p = base + off; } return p;` (0x15c3d8–0x15c4e8); an early `return 0`
+    gives another shape.
+18. **Inline methods on a sub-object** (`xf.Translate(...)`) give `addiu a0,a0,64` first and the
+    accesses off the new pointer (0x15d3e8, 0x15d4bc, 0x15d51c).
+19. **libstdc++ names without the SDK headers**: a minimal local std::basic_ostream in namespace
+    std mangles identically, and callees resolve by name (0x14a490, 0x14b728, 0x14b744).
