@@ -180,6 +180,12 @@ identical under 1.3.1-nocmov and 1.7.1-nocmov.
 | src/system/VectorInline.c | `-fno-math-errno` | 64/64 | 64/64 | not decided |
 | src/control/batch5.c | `-fexceptions` | 6/11 | 4/11 | supported, but the file is not a real TU |
 
+Library files carry their own flags, recorded in the handbook with their evidence: `-fno-builtin`
+on newlib, libm and libc sources (rule 84), `-frename-registers` on `src/lib/SceAudio.c` (rule 85),
+`-falign-loops=64` on `memmove.c` (rule 86) and `-fexceptions` on unwind-dw2.c (rule 50). One
+conflict is open: CarEventDispatch.cpp's static initialiser needs `-fno-reorder-blocks` and its two
+wrappers need `-fno-schedule-insns2`, and one object cannot have both (handbook, Not yet explained).
+
 ## Tooling and timing
 
 - On a Linux machine with an i386 `libc.so.6`, the compilers run locally under `build/rrpsp/`
