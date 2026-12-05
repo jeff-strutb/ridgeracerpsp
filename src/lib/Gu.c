@@ -1173,3 +1173,79 @@ void f_118200(unsigned int flags, unsigned int v)
     if (flags & 4)
         GuPutCommand(87, v & 0xffffff);
 }
+
+int sceGeSetCallback(void *cb);
+unsigned int sceGeEdramGetAddr(void);
+int sceKernelCreateEventFlag(const char *name, int attr, unsigned int bits, void *opt);
+extern char D_1b38d0[];
+void f_115c84(void);
+
+/* @implements 0x118ea8 us f_118ea8
+   WHAT IT DOES: Loads a 4x3 matrix from a 4x4 float matrix into the GE: command 42 with the index times 12, then command 43 with the twelve floats.
+   HOW: m[0..2], m[4..6], m[8..10], m[12..14].
+   WAITS: no
+   entry: i, m; exit: none */
+void f_118ea8(int i, float *m)
+{
+    GuPutCommand(42, i * 12);
+    GuPutFloatCommand(43, m[0]);
+    GuPutFloatCommand(43, m[1]);
+    GuPutFloatCommand(43, m[2]);
+    GuPutFloatCommand(43, m[4]);
+    GuPutFloatCommand(43, m[5]);
+    GuPutFloatCommand(43, m[6]);
+    GuPutFloatCommand(43, m[8]);
+    GuPutFloatCommand(43, m[9]);
+    GuPutFloatCommand(43, m[10]);
+    GuPutFloatCommand(43, m[12]);
+    GuPutFloatCommand(43, m[13]);
+    GuPutFloatCommand(43, m[14]);
+}
+
+/* @implements 0x116dfc us f_116dfc
+   WHAT IT DOES: Sets up a draw: command 18 when b is set, then base address and address commands for d (command 2) and e (command 1), then the draw command 4 with a << 16 | c, and lets the GE run.
+   HOW: each address is split: bits 24 to 27 into command 16, the low 24 bits into the command itself.
+   WAITS: no
+   entry: a, b, c, d, e; exit: none */
+void f_116dfc(int a, int b, int c, void *d, void *e)
+{
+    if (b)
+        GuPutCommand(18, b);
+    if (d) {
+        GuPutCommand(16, ((unsigned int)d >> 8) & 0xf0000);
+        GuPutCommand(2, (unsigned int)d & 0xffffff);
+    }
+    if (e) {
+        GuPutCommand(16, ((unsigned int)e >> 8) & 0xf0000);
+        GuPutCommand(1, (unsigned int)e & 0xffffff);
+    }
+    GuPutAndStall(4, (a << 16) | c);
+}
+
+/* @draft 0x115e98 us f_115e98
+   NOTE: 3 words: retail stores the event flag into the settings before loading D_282838[0] for the final sync; ours loads first (it can tell the
+   two objects apart). The settings access here is a cast of D_282844.
+   WHAT IT DOES: Starts the GU: registers the GE callbacks, remembers the edram address, queues the first list, sets up the signal event flag and waits for the list.
+   HOW: callback block {signal handler, settings, finish handler, settings}.
+   WAITS: yes, in the list sync
+   entry: none; exit: none */
+void f_115e98(void)
+{
+    struct {
+        void (*sig)(int, struct GuSettings *);
+        struct GuSettings *sigarg;
+        void (*fin)(int, struct GuSettings *);
+        struct GuSettings *finarg;
+    } cb;
+    struct GuSettings *s = (struct GuSettings *)D_282844;
+    cb.sig = GuSignalCallback;
+    cb.sigarg = s;
+    cb.fin = GuFinishCallback;
+    cb.finarg = s;
+    D_282874 = sceGeSetCallback(&cb);
+    D_282840 = sceGeEdramGetAddr();
+    D_282838[0] = sceGeListEnQueue((void *)((unsigned int)D_1b38d0 & 0x1fffffff), 0, D_282874, 0);
+    f_115c84();
+    s->kernelEventFlag = sceKernelCreateEventFlag("SceGuSignal", 512, 3, 0);
+    sceGeListSync(D_282838[0], 0);
+}

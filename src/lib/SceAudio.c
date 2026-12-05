@@ -594,7 +594,7 @@ int f_119130(void)
    0x80440006 null buffer; with flag 0x400 (streaming) buffer and length must be 0 and are not stored.
    WAITS: no
    entry: see the signature; exit: 0 or the error code */
-int f_119298(unsigned int i, int buf, int len, int flags)
+int f_119298(unsigned int i, void *buf, int len, int flags)
 {
     if (i >= 8)
         return 0x80440005;
@@ -607,7 +607,7 @@ int f_119298(unsigned int i, int buf, int len, int flags)
             return 0x80440006;
         if (len <= 0)
             return 0x80440007;
-        D_28b7d4[i].m0 = buf;
+        D_28b7d4[i].m0 = (int)buf;
         D_28b7d4[i].m4 = len;
         D_28b7d4[i].m24 = flags;
         D_28b7d4[i].m12 = 4096;
