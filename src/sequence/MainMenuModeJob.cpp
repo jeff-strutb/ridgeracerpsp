@@ -3,8 +3,8 @@
    script: a table of member functions, one per state, and a queue of events for the script.
    The object file runs from the constructors at 0x0078a0 to the destructors at 0x008810. */
 
-extern short D_1d10cc[];
-extern unsigned char D_1d10e0[];
+extern short g_mainMenuScriptRanges[];
+extern unsigned char g_mainMenuScriptCode[];
 
 namespace Ng {
 class CJob {
@@ -20,9 +20,9 @@ namespace Sequence {
    their vtable slot) run a state handler and send the script its "finished" event. */
 class CModeJob : public Ng::CJob {
 public:
-    virtual void f_3(int);
-    virtual void f_4();
-    int f_099948(int state, int event);
+    virtual void RunState(int);
+    virtual void LeaveState();
+    int DeliverEvent(int state, int event);
 };
 
 /* A queue of sixteen events, read at head and written at tail. */
@@ -56,27 +56,28 @@ public:
     virtual void Begin();
     virtual int Step();
     virtual void End();
-    virtual void f_3(int);
-    virtual void f_4();
+    virtual void RunState(int);
+    virtual void LeaveState();
 
-    void f_007cd4();
-    void f_007cf0();
-    void f_007d80();
-    void f_00823c();
-    void f_008244();
-    void f_0085a4();
-    void f_0085ac();
-    void f_0085d0();
-    void f_0086b8();
-    void f_0086c0();
+    void StateOpenMenu();
+    void StateWaitScreensReady();
+    void FillScreenSettings();
+    void StateIdle2();
+    void StateMenu();
+    void StateIdle4();
+    void StateSaveStart();
+    void StateSaveDone();
+    void StateIdle7();
+    void StateLeaveForMode();
 
+    int sp;
+    int pc;
+    int stack[10];
+    short *table;
+    unsigned char *code;
+    bool entered;
     int state;
-    int m8[11];
-    short *m52;
-    unsigned char *m56;
-    bool m60;
-    int m64;
-    int m68;
+    int frames;
     CStateQueue queue;
     State states[9];
 };
@@ -88,7 +89,7 @@ struct MainLoopJobView {
     char m0[12];
     unsigned char paused;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 /* The front end's screen manager. Its first member is the current screen layer, a polymorphic
    object that is given settings (v2) and asked for them (v3). */
@@ -126,7 +127,7 @@ struct ScreenMgr {
     int phase;
     bool Ready() { return phase == 4; }
 };
-extern ScreenMgr D_2301b0;
+extern ScreenMgr g_screenManager;
 
 /* The game's settings and progress, as far as this object file reads and writes them. */
 struct GameState {
@@ -155,7 +156,7 @@ struct GameState {
     int m15692;
     int m15696;
     int m15700;
-    int m15704;
+    int autoSave;
     int m15708;
     int m15712;
     unsigned char m15716[8];
@@ -165,22 +166,22 @@ struct GameState {
     int m15736;
     int m15740;
 };
-extern GameState D_233f70;
+extern GameState g_gameSaveData;
 
 /* The memory stick state. */
 struct MemoryStick {
-    int m0;
-    bool m4;
+    int result;
+    bool noStick;
 };
-extern MemoryStick D_23ba90;
+extern MemoryStick g_memoryStick;
 
-extern int D_1d1108;
-extern int D_1d110c;
-extern int D_1d1110;
+extern int g_selectedCourse;
+extern int g_selectedMode;
+extern int g_menuChoice;
 
-void f_017bfc(ScreenMgr *);
-void f_017c88(ScreenMgr *);
-void f_018b48(ScreenMgr *);
+void ShowLoadingScreen(ScreenMgr *);
+void RestartLoadingScreen(ScreenMgr *);
+void UpdateScreens(ScreenMgr *);
 void f_017e40(ScreenMgr *, void *);
 void f_018004(ScreenMgr *, void *);
 void f_018070(ScreenMgr *, void *);
@@ -191,8 +192,8 @@ void f_018abc(ScreenMgr *, int);
 void f_019628(GameState *);
 void f_0196cc(GameState *);
 void f_01959c(GameState *);
-void f_01a91c(MemoryStick *, int);
-int f_01abf4(MemoryStick *);
+void StartSave(MemoryStick *, int);
+int StepSave(MemoryStick *);
 void f_07a314(void *);
 void f_07a390(void *);
 void f_078bf8(void *);
@@ -265,7 +266,7 @@ struct Options {
     int m16;
     int m20;
     int m24;
-    unsigned char m28;
+    unsigned char autoSave;
     unsigned char m29;
     unsigned char m30;
     unsigned char m31[8];
@@ -298,347 +299,389 @@ struct ScreenMsg {
 namespace System {
 class CGameModeJob {
 public:
-    void f_0069ec(int mode);
+    void RequestMode(int mode);
 };
 }
-extern System::CGameModeJob D_1e8ec4;
+extern System::CGameModeJob g_gameModeJob;
 
 /* @implements 0x0078a0 us _ZN8Sequence16CMainMenuModeJobC2Ev
    WHAT IT DOES: Constructs the main menu mode job: an empty event queue, the table of state
-   handlers and the two script tables the main menu runs from. */
+   handlers and the two script tables the main menu runs from.
+   HOW: stores one member function pointer per state, then the two script table pointers
+   WAITS: no
+   entry: this; exit: states[], table, code set */
 /* @implements 0x0079f4 us _ZN8Sequence16CMainMenuModeJobC1Ev
-   WHAT IT DOES: The same constructor, for a complete object. */
+   WHAT IT DOES: The same constructor, for a complete object.
+   HOW: same as the base object constructor
+   WAITS: no
+   entry: this; exit: states[], table, code set */
 Sequence::CMainMenuModeJob::CMainMenuModeJob()
 {
-    states[0] = &CMainMenuModeJob::f_007cd4;
-    states[1] = &CMainMenuModeJob::f_007cf0;
-    states[2] = &CMainMenuModeJob::f_00823c;
-    states[3] = &CMainMenuModeJob::f_008244;
-    states[4] = &CMainMenuModeJob::f_0085a4;
-    states[5] = &CMainMenuModeJob::f_0085ac;
-    states[6] = &CMainMenuModeJob::f_0085d0;
-    states[7] = &CMainMenuModeJob::f_0086b8;
-    states[8] = &CMainMenuModeJob::f_0086c0;
-    m52 = D_1d10cc;
-    m56 = D_1d10e0;
+    states[0] = &CMainMenuModeJob::StateOpenMenu;
+    states[1] = &CMainMenuModeJob::StateWaitScreensReady;
+    states[2] = &CMainMenuModeJob::StateIdle2;
+    states[3] = &CMainMenuModeJob::StateMenu;
+    states[4] = &CMainMenuModeJob::StateIdle4;
+    states[5] = &CMainMenuModeJob::StateSaveStart;
+    states[6] = &CMainMenuModeJob::StateSaveDone;
+    states[7] = &CMainMenuModeJob::StateIdle7;
+    states[8] = &CMainMenuModeJob::StateLeaveForMode;
+    table = g_mainMenuScriptRanges;
+    code = g_mainMenuScriptCode;
 }
 
 /* @implements 0x007b48 us _ZN8Sequence16CMainMenuModeJob5BeginEv
-   WHAT IT DOES: Starts the main menu from its first state. */
+   WHAT IT DOES: Starts the main menu from its first state.
+   HOW: clears state, frames and sp and marks the first frame of the state
+   WAITS: no
+   entry: this; exit: state 0, entered = 1 */
 void Sequence::CMainMenuModeJob::Begin()
 {
-    m64 = 0;
-    m68 = 0;
     state = 0;
-    m60 = 1;
+    frames = 0;
+    sp = 0;
+    entered = 1;
 }
 
 /* @implements 0x007b60 us _ZN8Sequence16CMainMenuModeJob4StepEv
    WHAT IT DOES: Runs one frame of the main menu unless the game is paused. On the first frame
    of a state it sends the script the state's entry event; every frame it sends the update
    event, letting the script react to each queued event, and counts the frames spent in the
-   state. Unless the menu is leaving (state 2), it then updates the menu screens. */
+   state. Unless the menu is leaving (state 2), it then updates the menu screens.
+   HOW: unless paused: on the first frame of a state pushes event 0 and delivers every queued event, then pushes event 1 and does the same, and counts the frame; then UpdateScreens unless the state is 2
+   WAITS: no
+   entry: this; exit: 0 (never finishes); queue, entered, frames written */
 int Sequence::CMainMenuModeJob::Step()
 {
     int v;
 
-    if (!D_1d88a0->paused) {
-        if (m60) {
+    if (!g_mainLoopJob->paused) {
+        if (entered) {
             queue.Push(0);
             while ((v = queue.Pop()) >= 0)
-                f_099948(m64, v);
+                DeliverEvent(state, v);
         }
-        m60 = 0;
+        entered = 0;
         queue.Push(1);
-        int s = m64;
+        int s = state;
         while ((v = queue.Pop()) >= 0)
-            f_099948(s, v);
-        m68++;
+            DeliverEvent(s, v);
+        frames++;
     }
-    if (m64 != 2)
-        f_018b48(&D_2301b0);
+    if (state != 2)
+        UpdateScreens(&g_screenManager);
     return 0;
 }
 
 /* @implements 0x007ccc us _ZN8Sequence16CMainMenuModeJob3EndEv
-   WHAT IT DOES: Nothing to release when the main menu ends. */
+   WHAT IT DOES: Nothing to release when the main menu ends.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
 void Sequence::CMainMenuModeJob::End()
 {
 }
 
-/* @implements 0x007cd4 us f_007cd4
-   WHAT IT DOES: State 0: opens the main menu screen. */
-void Sequence::CMainMenuModeJob::f_007cd4()
+/* @implements 0x007cd4 us _ZN8Sequence16CMainMenuModeJob13StateOpenMenuEv
+   WHAT IT DOES: State 0: opens the main menu screen.
+   HOW: calls FillScreenSettings
+   WAITS: no
+   entry: this; exit: the screen has its settings */
+void Sequence::CMainMenuModeJob::StateOpenMenu()
 {
-    f_007d80();
+    FillScreenSettings();
 }
 
-/* @implements 0x007cf0 us f_007cf0
+/* @implements 0x007cf0 us _ZN8Sequence16CMainMenuModeJob21StateWaitScreensReadyEv
    WHAT IT DOES: State 1: waits for the screen manager to become ready, then finishes the
    opening and moves on with event 2; after two frames of waiting it keeps the manager
-   updating. */
-void Sequence::CMainMenuModeJob::f_007cf0()
+   updating.
+   HOW: if the screen manager is ready: RestartLoadingScreen and event 2; else after 2 frames ShowLoadingScreen
+   WAITS: no
+   entry: this, frames; exit: event 2 queued when ready */
+void Sequence::CMainMenuModeJob::StateWaitScreensReady()
 {
-    if (D_2301b0.Ready()) {
-        f_017c88(&D_2301b0);
+    if (g_screenManager.Ready()) {
+        RestartLoadingScreen(&g_screenManager);
         queue.Push(2);
-    } else if (m68 >= 2) {
-        f_017bfc(&D_2301b0);
+    } else if (frames >= 2) {
+        ShowLoadingScreen(&g_screenManager);
     }
 }
 
-/* @implements 0x007d80 us f_007d80
+/* @implements 0x007d80 us _ZN8Sequence16CMainMenuModeJob18FillScreenSettingsEv
    WHAT IT DOES: Hands the screen every setting the main menu shows. When the screen is already
    up, it first takes the current settings back from it and forgets the selected course. It
    then fills in the race settings for the selected mode, the unlocked cars, courses and
    options, the records (distance in miles), the machine and display options and the last two
    values, sends each to the screen and selects page 10. */
-void Sequence::CMainMenuModeJob::f_007d80()
+void Sequence::CMainMenuModeJob::FillScreenSettings()
 {
     Settings a;
 
-    if (D_2301b0.Ready()) {
-        D_2301b0.layer->v3(&a, 0);
-        D_1d110c = a.m8;
-        D_1d1108 = -1;
+    if (g_screenManager.Ready()) {
+        g_screenManager.layer->v3(&a, 0);
+        g_selectedMode = a.m8;
+        g_selectedCourse = -1;
     }
-    a.m8 = D_1d110c;
-    a.m280 = D_1d1108;
+    a.m8 = g_selectedMode;
+    a.m280 = g_selectedCourse;
     switch (a.m8) {
     case 1:
-        a.m12 = D_233f70.m14816[0];
-        a.m20 = D_233f70.m14816[1];
+        a.m12 = g_gameSaveData.m14816[0];
+        a.m20 = g_gameSaveData.m14816[1];
         break;
     case 2:
-        a.m12 = D_233f70.m14824[0];
-        a.m16 = D_233f70.m14824[1];
-        a.m20 = D_233f70.m14824[2];
+        a.m12 = g_gameSaveData.m14824[0];
+        a.m16 = g_gameSaveData.m14824[1];
+        a.m20 = g_gameSaveData.m14824[2];
         break;
     case 3:
-        a.m12 = D_233f70.m14836[0];
-        a.m16 = D_233f70.m14836[1];
-        a.m20 = D_233f70.m14836[2];
+        a.m12 = g_gameSaveData.m14836[0];
+        a.m16 = g_gameSaveData.m14836[1];
+        a.m20 = g_gameSaveData.m14836[2];
         break;
     case 4:
-        a.m12 = D_233f70.m14848[0];
-        a.m16 = D_233f70.m14848[1];
-        a.m20 = D_233f70.m14848[2];
+        a.m12 = g_gameSaveData.m14848[0];
+        a.m16 = g_gameSaveData.m14848[1];
+        a.m20 = g_gameSaveData.m14848[2];
         break;
     }
-    a.m24 = D_233f70.m14860;
-    a.m28 = D_233f70.m14864;
-    a.m132 = D_233f70.m14868;
+    a.m24 = g_gameSaveData.m14860;
+    a.m28 = g_gameSaveData.m14864;
+    a.m132 = g_gameSaveData.m14868;
     for (unsigned int i = 0; i < 48; i++)
-        a.m136[i] = D_233f70.m14872[i];
+        a.m136[i] = g_gameSaveData.m14872[i];
     for (unsigned int i = 0; i < 60; i++)
-        a.m184[i] = D_233f70.m15064[i] != 0;
+        a.m184[i] = g_gameSaveData.m15064[i] != 0;
     for (unsigned int i = 0; i < 28; i++)
-        a.m244[i] = D_233f70.m15304[i] != 0;
+        a.m244[i] = g_gameSaveData.m15304[i] != 0;
     for (unsigned int i = 0; i < 10; i++)
-        a.m270[i] = D_233f70.m15416[i] != 0;
-    switch (D_233f70.m14812) {
+        a.m270[i] = g_gameSaveData.m15416[i] != 0;
+    switch (g_gameSaveData.m14812) {
     case 1:
-        a.m284 = D_233f70.m15456[0];
+        a.m284 = g_gameSaveData.m15456[0];
         break;
     case 2:
-        a.m284 = D_233f70.m15456[1];
+        a.m284 = g_gameSaveData.m15456[1];
         break;
     case 3:
-        a.m284 = D_233f70.m15456[2];
+        a.m284 = g_gameSaveData.m15456[2];
         break;
     case 4:
-        a.m284 = D_233f70.m15456[3];
+        a.m284 = g_gameSaveData.m15456[3];
         break;
     }
-    a.m288 = D_233f70.m15472 != 0;
-    a.m289 = D_233f70.m15476 != 0;
-    a.m290 = D_233f70.m15480 != 0;
-    f_017e40(&D_2301b0, &a);
+    a.m288 = g_gameSaveData.m15472 != 0;
+    a.m289 = g_gameSaveData.m15476 != 0;
+    a.m290 = g_gameSaveData.m15480 != 0;
+    f_017e40(&g_screenManager, &a);
 
     Records r;
     for (int i = 0; i < 48; i++)
-        r.m8[i] = D_233f70.m15484[i];
-    r.m56 = D_233f70.m15676 != 0;
-    r.m60 = D_233f70.m15680 / 1609.34f;
-    r.m64 = D_233f70.m15684;
-    f_018004(&D_2301b0, &r);
+        r.m8[i] = g_gameSaveData.m15484[i];
+    r.m56 = g_gameSaveData.m15676 != 0;
+    r.m60 = g_gameSaveData.m15680 / 1609.34f;
+    r.m64 = g_gameSaveData.m15684;
+    f_018004(&g_screenManager, &r);
 
     FlagMsg f;
     f.m8 = 1;
-    f_018070(&D_2301b0, &f);
+    f_018070(&g_screenManager, &f);
 
     Options o;
-    o.m8 = D_233f70.m15688;
-    o.m12 = D_233f70.m15692;
-    o.m16 = D_233f70.m15696;
-    o.m20 = D_233f70.m15684;
-    o.m24 = D_233f70.m15700;
-    o.m28 = D_233f70.m15704 != 0;
-    o.m29 = D_233f70.m15708 != 0;
-    o.m30 = D_233f70.m15712 != 0;
+    o.m8 = g_gameSaveData.m15688;
+    o.m12 = g_gameSaveData.m15692;
+    o.m16 = g_gameSaveData.m15696;
+    o.m20 = g_gameSaveData.m15684;
+    o.m24 = g_gameSaveData.m15700;
+    o.autoSave = g_gameSaveData.autoSave != 0;
+    o.m29 = g_gameSaveData.m15708 != 0;
+    o.m30 = g_gameSaveData.m15712 != 0;
     for (int i = 0; i < 8; i++)
-        o.m31[i] = D_233f70.m15716[i];
-    o.m75 = D_233f70.m15728;
-    o.m76 = D_233f70.m15724;
-    f_01808c(&D_2301b0, &o);
+        o.m31[i] = g_gameSaveData.m15716[i];
+    o.m75 = g_gameSaveData.m15728;
+    o.m76 = g_gameSaveData.m15724;
+    f_01808c(&g_screenManager, &o);
 
     PairMsg m;
-    m.m8 = D_233f70.m15736;
-    m.m12 = D_233f70.m15740;
-    f_0182c0(&D_2301b0, &m);
-    f_018abc(&D_2301b0, 10);
+    m.m8 = g_gameSaveData.m15736;
+    m.m12 = g_gameSaveData.m15740;
+    f_0182c0(&g_screenManager, &m);
+    f_018abc(&g_screenManager, 10);
 }
 
-/* @implements 0x00823c us f_00823c
-   WHAT IT DOES: State 2: nothing to do while the menu runs its opening. */
-void Sequence::CMainMenuModeJob::f_00823c()
+/* @implements 0x00823c us _ZN8Sequence16CMainMenuModeJob10StateIdle2Ev
+   WHAT IT DOES: State 2: nothing to do while the menu runs its opening.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
+void Sequence::CMainMenuModeJob::StateIdle2()
 {
 }
 
-/* @implements 0x008244 us f_008244
+/* @implements 0x008244 us _ZN8Sequence16CMainMenuModeJob9StateMenuEv
    WHAT IT DOES: State 3: the main menu itself. When the screen reports request 3, it resets the
    game's settings but keeps the machine and display options, takes the screen's options back,
    shows everything again and sends event 4. It records the menu item the screen reports
    (request 6); on request 9 it reloads part of the game state and shows everything again.
    Unless the item is 1 or 2, it then takes the race settings and options from the screen,
    sends the screen a closing notice and sends event 2. */
-void Sequence::CMainMenuModeJob::f_008244()
+void Sequence::CMainMenuModeJob::StateMenu()
 {
-    if (D_2301b0.layer->v10(3) == 1) {
-        int a = D_233f70.m15688;
-        int b = D_233f70.m15692;
-        int c = D_233f70.m15696;
-        int d = D_233f70.m15704;
-        int e = D_233f70.m15708;
-        int f = D_233f70.m15712;
-        int g = D_233f70.m15728;
-        int h = D_233f70.m15724;
-        f_0196cc(&D_233f70);
-        D_233f70.m15688 = a;
-        D_233f70.m15692 = b;
-        D_233f70.m15696 = c;
-        D_233f70.m15704 = d;
-        D_233f70.m15708 = e;
-        D_233f70.m15712 = f;
-        D_233f70.m15728 = g;
-        D_233f70.m15724 = h;
-        f_01959c(&D_233f70);
+    if (g_screenManager.layer->v10(3) == 1) {
+        int a = g_gameSaveData.m15688;
+        int b = g_gameSaveData.m15692;
+        int c = g_gameSaveData.m15696;
+        int d = g_gameSaveData.autoSave;
+        int e = g_gameSaveData.m15708;
+        int f = g_gameSaveData.m15712;
+        int g = g_gameSaveData.m15728;
+        int h = g_gameSaveData.m15724;
+        f_0196cc(&g_gameSaveData);
+        g_gameSaveData.m15688 = a;
+        g_gameSaveData.m15692 = b;
+        g_gameSaveData.m15696 = c;
+        g_gameSaveData.autoSave = d;
+        g_gameSaveData.m15708 = e;
+        g_gameSaveData.m15712 = f;
+        g_gameSaveData.m15728 = g;
+        g_gameSaveData.m15724 = h;
+        f_01959c(&g_gameSaveData);
         Options o;
-        D_2301b0.layer->v3(&o, 0);
-        D_233f70.m15704 = o.m28;
+        g_screenManager.layer->v3(&o, 0);
+        g_gameSaveData.autoSave = o.autoSave;
         for (int i = 0; i < 8; i++)
-            D_233f70.m15716[i] = o.m31[i];
-        f_007d80();
+            g_gameSaveData.m15716[i] = o.m31[i];
+        FillScreenSettings();
         queue.Push(4);
     }
-    int r = D_2301b0.layer->v10(6);
-    if (D_1d1110 != r)
-        D_1d1110 = r;
-    if (D_2301b0.layer->v10(9) == 1) {
-        f_019628(&D_233f70);
+    int r = g_screenManager.layer->v10(6);
+    if (g_menuChoice != r)
+        g_menuChoice = r;
+    if (g_screenManager.layer->v10(9) == 1) {
+        f_019628(&g_gameSaveData);
         {
             ScreenMsg n;
             n.m8 = 1;
             n.m9 = 1;
-            f_0182e4(&D_2301b0, &n);
+            f_0182e4(&g_screenManager, &n);
         }
-        f_007d80();
+        FillScreenSettings();
     }
-    if (D_1d1110 == 1)
+    if (g_menuChoice == 1)
         return;
-    if (D_1d1110 == 2)
+    if (g_menuChoice == 2)
         return;
     Settings s;
-    D_2301b0.layer->v3(&s, 0);
-    D_1d110c = s.m8;
-    D_1d1108 = s.m280;
+    g_screenManager.layer->v3(&s, 0);
+    g_selectedMode = s.m8;
+    g_selectedCourse = s.m280;
     {
         ScreenMsg n;
         n.m8 = 1;
         n.m9 = 1;
-        f_0182e4(&D_2301b0, &n);
+        f_0182e4(&g_screenManager, &n);
     }
     {
         Options o;
-        D_2301b0.layer->v3(&o, 0);
-        D_233f70.m15704 = o.m28;
+        g_screenManager.layer->v3(&o, 0);
+        g_gameSaveData.autoSave = o.autoSave;
     }
     queue.Push(2);
 }
 
-/* @implements 0x0085a4 us f_0085a4
-   WHAT IT DOES: State 4: waits. */
-void Sequence::CMainMenuModeJob::f_0085a4()
+/* @implements 0x0085a4 us _ZN8Sequence16CMainMenuModeJob10StateIdle4Ev
+   WHAT IT DOES: State 4: waits.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
+void Sequence::CMainMenuModeJob::StateIdle4()
 {
 }
 
-/* @implements 0x0085ac us f_0085ac
-   WHAT IT DOES: State 5: starts saving the settings to the memory stick. */
-void Sequence::CMainMenuModeJob::f_0085ac()
+/* @implements 0x0085ac us _ZN8Sequence16CMainMenuModeJob14StateSaveStartEv
+   WHAT IT DOES: State 5: starts saving the settings to the memory stick.
+   HOW: StartSave with the confirm dialog (argument 0)
+   WAITS: no
+   entry: this; exit: g_memoryStick busy */
+void Sequence::CMainMenuModeJob::StateSaveStart()
 {
-    f_01a91c(&D_23ba90, 0);
+    StartSave(&g_memoryStick, 0);
 }
 
-/* @implements 0x0085d0 us f_0085d0
+/* @implements 0x0085d0 us _ZN8Sequence16CMainMenuModeJob13StateSaveDoneEv
    WHAT IT DOES: State 6: when the save has finished, tells the screen whether it succeeded,
    restarts the screen layer and sends event 2. */
-void Sequence::CMainMenuModeJob::f_0085d0()
+void Sequence::CMainMenuModeJob::StateSaveDone()
 {
-    if (f_01abf4(&D_23ba90)) {
+    if (StepSave(&g_memoryStick)) {
         ScreenMsg n;
-        n.m9 = !D_23ba90.m4;
+        n.m9 = !g_memoryStick.noStick;
         n.m8 = 1;
-        D_2301b0.layer->v2(&n, 0);
-        D_2301b0.layer->Restart();
+        g_screenManager.layer->v2(&n, 0);
+        g_screenManager.layer->Restart();
         queue.Push(2);
     }
 }
 
-/* @implements 0x0086b8 us f_0086b8
-   WHAT IT DOES: State 7: waits. */
-void Sequence::CMainMenuModeJob::f_0086b8()
+/* @implements 0x0086b8 us _ZN8Sequence16CMainMenuModeJob10StateIdle7Ev
+   WHAT IT DOES: State 7: waits.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
+void Sequence::CMainMenuModeJob::StateIdle7()
 {
 }
 
-/* @implements 0x0086c0 us f_0086c0
+/* @implements 0x0086c0 us _ZN8Sequence16CMainMenuModeJob17StateLeaveForModeEv
    WHAT IT DOES: State 8: leaves the main menu for the game mode of the item the player chose
-   (the races, wireless battle, save and load, or the options). */
-void Sequence::CMainMenuModeJob::f_0086c0()
+   (the races, wireless battle, save and load, or the options).
+   HOW: switch on g_menuChoice: 3 to 2, 4 and others to 3, 5 to 4, 6 and 7 to 5, 8 to 8, 9 to 7
+   WAITS: no
+   entry: this, g_menuChoice; exit: game mode job asked to switch mode */
+void Sequence::CMainMenuModeJob::StateLeaveForMode()
 {
-    switch (D_1d1110) {
+    switch (g_menuChoice) {
     case 3:
-        D_1e8ec4.f_0069ec(2);
+        g_gameModeJob.RequestMode(2);
         break;
     default:
     case 4:
-        D_1e8ec4.f_0069ec(3);
+        g_gameModeJob.RequestMode(3);
         break;
     case 5:
-        D_1e8ec4.f_0069ec(4);
+        g_gameModeJob.RequestMode(4);
         break;
     case 6:
     case 7:
-        D_1e8ec4.f_0069ec(5);
+        g_gameModeJob.RequestMode(5);
         break;
     case 8:
-        D_1e8ec4.f_0069ec(8);
+        g_gameModeJob.RequestMode(8);
         break;
     case 9:
-        D_1e8ec4.f_0069ec(7);
+        g_gameModeJob.RequestMode(7);
         break;
     }
 }
 
-/* @implements 0x008768 us _ZN8Sequence16CMainMenuModeJob3f_3Ei
-   WHAT IT DOES: Runs the handler of the given state. */
-void Sequence::CMainMenuModeJob::f_3(int i)
+/* @implements 0x008768 us _ZN8Sequence16CMainMenuModeJob8RunStateEi
+   WHAT IT DOES: Runs the handler of the given state.
+   HOW: calls states[i] on this
+   WAITS: no
+   entry: this, state index i; exit: whatever the state does */
+void Sequence::CMainMenuModeJob::RunState(int i)
 {
     (this->*states[i])();
 }
 
-/* @implements 0x0087d0 us _ZN8Sequence16CMainMenuModeJob3f_4Ev
-   WHAT IT DOES: Queues event 3. */
-void Sequence::CMainMenuModeJob::f_4()
+/* @implements 0x0087d0 us _ZN8Sequence16CMainMenuModeJob10LeaveStateEv
+   WHAT IT DOES: Queues event 3.
+   HOW: pushes script event 3 on the queue
+   WAITS: no
+   entry: this; exit: event 3 queued */
+void Sequence::CMainMenuModeJob::LeaveState()
 {
     queue.Push(3);
 }

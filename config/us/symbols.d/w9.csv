@@ -97,3 +97,8 @@ addr,name,evidence
 0x015ed8,StartRaceRules,starts the rules of the race about to be run: looks up the course, starts effects and music, makes the rules object (src/sequence/RaceSetup.cpp f_015ed8)
 0x0170a8,BuildWirelessSequenceView,builds the sequence manager's view of a wireless race from the setup (src/sequence/RaceSetup.cpp f_0170a8)
 0x016fd4,PrepareReplay,prepares a replay of the race just run: hands the race sequence back to the manager, marks the setup as a replay, resets the manager (src/sequence/RaceSetup.cpp f_016fd4)
+0x1d10cc,g_mainMenuScriptRanges,short table the main menu mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes
+0x1d10e0,g_mainMenuScriptCode,byte table the main menu mode job constructor stores in CModeJob's script code pointer (+56)
+0x1d1110,g_menuChoice,item the player chose on the main menu screen (screen answer 6): stored by the menu state 3 and switched on by the leave state (0x0086c0) to pick the game mode to request
+0x1d110c,g_selectedMode,race mode taken from the settings the main menu screen returns (Settings +8) and given back to it by FillScreenSettings (0x007d80); SingleRaceModeJob switches on it
+0x1d1108,g_selectedCourse,the course taken from the settings the main menu screen returns (Settings +280); FillScreenSettings sets it to -1 to forget it
