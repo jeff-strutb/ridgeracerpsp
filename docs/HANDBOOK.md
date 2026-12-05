@@ -175,3 +175,9 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
 51. **A parameter whose address is taken is spilled at entry**; where retail spills at the point
     of use, the source copies it to a local first (`cfa_slot = outer_cfa; reg[29] = &cfa_slot`,
     0x1663d8 family, w20).
+52. **A callee retail defines earlier in the same object is seen as pure**, so its call arm stays
+    in line; declare it `__attribute__((pure))` and write one `return` per arm (0x068808 calling
+    the map find f_05f0b8, w21). Compare rule 2, where an earlier callee had to be kept impure.
+53. **A tree walk calling an out-of-line comparison**: `unsigned char lt = cmp(...); if (!lt) { y =
+    x; x = x->left; } else x = x->right;` with cmp declared returning `int`, so the `andi 0xff`
+    appears (0x05dff0, w21).

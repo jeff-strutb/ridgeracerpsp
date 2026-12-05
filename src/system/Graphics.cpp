@@ -15,7 +15,7 @@ int sceDisplayWaitVblankStart(void);
 void *sceGeEdramGetAddr(void);
 
 void *f_125c4c(unsigned int align, unsigned int size);
-int ErrorPrint(const char *fmt, ...);
+int puts(const char *fmt, ...);
 void f_115e98(void);
 void f_115f60(void);
 void f_115f8c(int cid, void *list, int size);
@@ -105,7 +105,7 @@ void InitGraphics(unsigned int size)
     g_displayLists[0] = f_125c4c(64, size);
     g_displayLists[1] = f_125c4c(64, size);
     if (g_displayLists[0] == 0 || g_displayLists[1] == 0) {
-        ErrorPrint("Error(PSPInit) : Displaylist buffer memory not allocated.");
+        puts("Error(PSPInit) : Displaylist buffer memory not allocated.");
         abort();
     }
     f_115e98();

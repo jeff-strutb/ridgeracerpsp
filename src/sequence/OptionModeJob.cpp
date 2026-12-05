@@ -272,7 +272,7 @@ void StartSequence(CSequence *, int);
 int IsSequenceBusy(CSequence *);
 void RunSequenceUntilIdle(CSequence *);
 void ResetSequence(CSequence *);
-int SendNamedEvent(CSequence *, const char *);
+int FindNamedData(CSequence *, const char *);
 
 /* The replay being shown, built by the replay code. Its constructor (0x041aa4) belongs to
    that code, so the object is created through a plain block of its size that runs it. */
@@ -778,13 +778,13 @@ void Sequence::COptionModeJob::StateDemoStart()
 /* @implements 0x013f34 us _ZN8Sequence14COptionModeJob13StateDemoLoadEv
    WHAT IT DOES: State 10: keeps the menu screens going while the demo sequence loads; when it
    is ready it unpacks the chosen demo's data, starts it and sends event 2.
-   HOW: while the sequence is idle: SendNamedEvent("Data"), build "Demo<n>", LoadSetup the file's data, SetRivalRecord, queue event 2; every frame ShowLoadingScreen
+   HOW: while the sequence is idle: FindNamedData("Data"), build "Demo<n>", LoadSetup the file's data, SetRivalRecord, queue event 2; every frame ShowLoadingScreen
    WAITS: no
    entry: this, demo; exit: event 2 queued when ready */
 void Sequence::COptionModeJob::StateDemoLoad()
 {
     if (!IsSequenceBusy(&g_sequence)) {
-        int data = SendNamedEvent(&g_sequence, "Data");
+        int data = FindNamedData(&g_sequence, "Data");
         char name[256];
         sprintf(name, "Demo%d", demo);
         LoadSetup((void *)data, GetFileSize(FindFileIndex("Data", name)));
