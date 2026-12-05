@@ -8,7 +8,7 @@
 
 extern "C" {
 int iprintf(const char *fmt, ...);
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 int sceIoUnassign(const char *dev);
 int sceIoRead(SceUID fd, void *buf, int size);
 long long sceIoLseek(SceUID fd, long long offset, int whence);
@@ -20,13 +20,16 @@ int sceIoWaitAsync(SceUID fd, long long *res);
 int sceIoPollAsync(SceUID fd, long long *res);
 }
 
-extern SceUID D_23c7b0;
-extern void *D_23c7b4;
+extern SceUID g_readCallback;
+extern void *g_readCallbackArg;
 
-/* @implements 0x0277c4 us f_0277c4
+/* @implements 0x0277c4 us _Z9MountDiscv
    WHAT IT DOES: Maps the disc device (disc0:) onto the UMD drive's ISO file system, printing an
-   error if the system refuses. Returns the system's result. */
-int f_0277c4(void)
+   error if the system refuses. Returns the system's result.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: void; exit: returns int */
+int MountDisc(void)
 {
     int r = sceIoAssign("disc0:", "umd0:", "isofs0:", 1, 0, 0);
     if (r < 0)
@@ -34,19 +37,25 @@ int f_0277c4(void)
     return r;
 }
 
-/* @implements 0x027830 us f_027830
-   WHAT IT DOES: Removes the disc device mapping when the game shuts down. */
-void f_027830(void)
+/* @implements 0x027830 us _Z17RemoveDiscMappingv
+   WHAT IT DOES: Removes the disc device mapping when the game shuts down.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: void; exit: none */
+void RemoveDiscMapping(void)
 {
     sceIoUnassign("disc0:");
 }
 
-/* @implements 0x027850 us f_027850
+/* @implements 0x027850 us _Z12OpenDataFilePKcii
    WHAT IT DOES: Opens a data file for reading by its path under the game's data folder on the
    disc (a leading slash is dropped and backslashes become slashes). Opening for writing is
    refused with an error and returns -1; a failed open prints the system's error code and
-   returns it. */
-int f_027850(const char *name, int write, int mode)
+   returns it.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: const char *name, int write, int mode; exit: returns int */
+int OpenDataFile(const char *name, int write, int mode)
 {
     char path[256];
     SceUID fd;
@@ -59,7 +68,7 @@ int f_027850(const char *name, int write, int mode)
         if (*p == '\\')
             *p = '/';
     if (write) {
-        f_126f1c("ERROR : Cannot open write file");
+        ErrorPrint("ERROR : Cannot open write file");
         return -1;
     }
     fd = sceIoOpen(path, 1, 0644);
@@ -69,32 +78,44 @@ int f_027850(const char *name, int write, int mode)
     return fd;
 }
 
-/* @implements 0x02793c us f_02793c
-   WHAT IT DOES: Closes a data file. */
-void f_02793c(SceUID fd)
+/* @implements 0x02793c us _Z13CloseDataFilei
+   WHAT IT DOES: Closes a data file.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd; exit: none */
+void CloseDataFile(SceUID fd)
 {
     sceIoClose(fd);
 }
 
-/* @implements 0x027958 us f_027958
-   WHAT IT DOES: Reads bytes from a data file into a buffer and waits for them. */
-int f_027958(SceUID fd, void *buf, int size)
+/* @implements 0x027958 us _Z12ReadDataFileiPvi
+   WHAT IT DOES: Reads bytes from a data file into a buffer and waits for them.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd, void *buf, int size; exit: returns int */
+int ReadDataFile(SceUID fd, void *buf, int size)
 {
     return sceIoRead(fd, buf, size);
 }
 
-/* @implements 0x027974 us f_027974
+/* @implements 0x027974 us _Z12SeekDataFileiii
    WHAT IT DOES: Moves a data file's read position (from the start, the current position or the
-   end). */
-int f_027974(SceUID fd, int offset, int whence)
+   end).
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd, int offset, int whence; exit: returns int */
+int SeekDataFile(SceUID fd, int offset, int whence)
 {
     return sceIoLseek(fd, offset, whence);
 }
 
-/* @implements 0x02799c us f_02799c
+/* @implements 0x02799c us _Z15GetDataFileSizei
    WHAT IT DOES: Returns a data file's size in bytes by seeking to its end, then puts the read
-   position back where it was. */
-int f_02799c(SceUID fd)
+   position back where it was.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd; exit: returns int */
+int GetDataFileSize(SceUID fd)
 {
     int cur = sceIoLseek(fd, 0, 1);
     int size = sceIoLseek(fd, 0, 2);
@@ -102,11 +123,14 @@ int f_02799c(SceUID fd)
     return size;
 }
 
-/* @implements 0x027a28 us f_027a28
+/* @implements 0x027a28 us _Z17OpenDataFileAsyncPKcii
    WHAT IT DOES: The asynchronous form of the data file open: starts opening a file under the
    game's data folder and returns at once. Writing is refused; a failed request prints the
-   system's error code and returns it. */
-int f_027a28(const char *name, int write, int mode)
+   system's error code and returns it.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: const char *name, int write, int mode; exit: returns int */
+int OpenDataFileAsync(const char *name, int write, int mode)
 {
     char path[256];
     SceUID fd;
@@ -119,7 +143,7 @@ int f_027a28(const char *name, int write, int mode)
         if (*p == '\\')
             *p = '/';
     if (write) {
-        f_126f1c("ERROR : Cannot open file for writing");
+        ErrorPrint("ERROR : Cannot open file for writing");
         return -1;
     }
     fd = sceIoOpenAsync(path, 1, 0644);
@@ -129,53 +153,68 @@ int f_027a28(const char *name, int write, int mode)
     return fd;
 }
 
-/* @implements 0x027b14 us f_027b14
-   WHAT IT DOES: Starts closing a data file without waiting. */
-void f_027b14(SceUID fd)
+/* @implements 0x027b14 us _Z18CloseDataFileAsynci
+   WHAT IT DOES: Starts closing a data file without waiting.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd; exit: none */
+void CloseDataFileAsync(SceUID fd)
 {
     sceIoCloseAsync(fd);
 }
 
-/* @implements 0x027b30 us f_027b30
+/* @implements 0x027b30 us _Z17ReadDataFileAsynciPvi
    WHAT IT DOES: Starts an asynchronous read of a data file, first attaching the game's read
-   completion callback to the file. */
-int f_027b30(SceUID fd, void *buf, int size)
+   completion callback to the file.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd, void *buf, int size; exit: returns int */
+int ReadDataFileAsync(SceUID fd, void *buf, int size)
 {
-    int r = sceIoSetAsyncCallback(fd, D_23c7b0, D_23c7b4);
+    int r = sceIoSetAsyncCallback(fd, g_readCallback, g_readCallbackArg);
     if (r < 0)
         iprintf("ERROR : sceIoSetAsyncCallback(%x)\n", r);
     return sceIoReadAsync(fd, buf, size);
 }
 
-/* @implements 0x027bac us f_027bac
+/* @implements 0x027bac us _Z17WaitDataFileAsynciiPx
    WHAT IT DOES: Collects the result of an asynchronous file operation: mode 0 waits for it to
-   finish, mode 1 only checks whether it has. Any other mode is an error and returns -1. */
-int f_027bac(SceUID fd, int mode, long long *res)
+   finish, mode 1 only checks whether it has. Any other mode is an error and returns -1.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd, int mode, long long *res; exit: returns int */
+int WaitDataFileAsync(SceUID fd, int mode, long long *res)
 {
     if (mode == 0)
         return sceIoWaitAsync(fd, res);
     if (mode == 1)
         return sceIoPollAsync(fd, res);
-    f_126f1c("ERROR : Invalid mode");
+    ErrorPrint("ERROR : Invalid mode");
     return -1;
 }
 
-/* @implements 0x027c00 us f_027c00
-   WHAT IT DOES: Writing files to the disc is not possible; this reports it and returns -1. */
-int f_027c00(SceUID fd, const void *buf, int size)
+/* @implements 0x027c00 us _Z24WriteDataFileUnsupportediPKvi
+   WHAT IT DOES: Writing files to the disc is not possible; this reports it and returns -1.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: SceUID fd, const void *buf, int size; exit: returns int */
+int WriteDataFileUnsupported(SceUID fd, const void *buf, int size)
 {
-    f_126f1c("Cannot write!!");
+    ErrorPrint("Cannot write!!");
     return -1;
 }
 
-/* @implements 0x027c24 us f_027c24
+/* @implements 0x027c24 us _Z18CreateReadCallbackPKcPFiiiPvES1_
    WHAT IT DOES: Creates the callback that asynchronous reads report their completion to and
-   remembers it with its argument. Returns the callback's id. */
-SceUID f_027c24(const char *name, SceKernelCallbackFunction func, void *arg)
+   remembers it with its argument. Returns the callback's id.
+   HOW: calls the matching sce kernel I/O function and reports failures through ErrorPrint
+   WAITS: no
+   entry: const char *name, SceKernelCallbackFunction func, void *arg; exit: returns SceUID */
+SceUID CreateReadCallback(const char *name, SceKernelCallbackFunction func, void *arg)
 {
-    D_23c7b0 = sceKernelCreateCallback(name, func, arg);
-    if (D_23c7b0 < 0)
-        iprintf("ERROR : sceKernelCreateCallback(%x)\n", D_23c7b0);
-    D_23c7b4 = arg;
-    return D_23c7b0;
+    g_readCallback = sceKernelCreateCallback(name, func, arg);
+    if (g_readCallback < 0)
+        iprintf("ERROR : sceKernelCreateCallback(%x)\n", g_readCallback);
+    g_readCallbackArg = arg;
+    return g_readCallback;
 }
