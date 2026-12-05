@@ -1,60 +1,85 @@
-/* newlib 1.12 libc/string/memcpy.c: memcpy. */
+/* PSP libc memcpy (libc/machine/mips): 16 bytes per step when both pointers are word aligned, words assembled from bytes otherwise. */
 #include <string.h>
 
-/* Nonzero if either X or Y is not aligned on a "long" boundary.  */
-#define UNALIGNED(X, Y) (((long)X & (sizeof(long) - 1)) | ((long)Y & (sizeof(long) - 1)))
-
-/* How many bytes are copied each iteration of the 4X unrolled loop.  */
-#define BIGBLOCKSIZE (sizeof(long) << 2)
-
-/* How many bytes are copied each iteration of the word copy loop.  */
-#define LITTLEBLOCKSIZE (sizeof(long))
-
-/* Threshhold for punting to the byte copier.  */
-#define TOO_SMALL(LEN) ((LEN) < BIGBLOCKSIZE)
-
-/* @draft 0x12668c us memcpy
-   NOTE: not newlib's generic memcpy. The PSP libc member (libc.a memcpy.o, debug info: source memcpy.c lines 59-170, variables dst0 src0 len0 dst src aligned_dst aligned_src len iter tmp0..tmp3 tmp int_src int_dst) copies 16 bytes per step when both pointers are word aligned and assembles words from bytes (lbu/sll/or, ror) when they are not. 324 bytes retail; this generic source is 204. Needs a rewrite from the retail listing.
+/* @implements 0x12668c us memcpy
    WHAT IT DOES: Copies n bytes from src to dst (blocks must not overlap); returns dst.
-   HOW: newlib memcpy: when both pointers are long aligned and n is at least 16, copies four longs per step, then single longs, then the tail bytewise; otherwise bytewise.
+   HOW: both pointers word aligned: four words per step, then single words, then bytes; otherwise words are assembled from four byte loads and stored as four byte stores through rotates.
    WAITS: no
    entry: dst0, src0, len0; exit: dst0 */
 void *memcpy(void *dst0, const void *src0, size_t len0)
 {
     char *dst = dst0;
     const char *src = src0;
-    long *aligned_dst;
-    const long *aligned_src;
-    unsigned int len = len0;
+    unsigned int *aligned_dst;
+    const unsigned int *aligned_src;
+    int len = len0;
+    int iter;
 
-    /* If the size is small, or either SRC or DST is unaligned,
-       then punt into the byte copy loop.  This should be rare.  */
-    if (!TOO_SMALL(len) && !UNALIGNED(src, dst)) {
-        aligned_dst = (long *)dst;
-        aligned_src = (long *)src;
-
-        /* Copy 4X long words at a time if possible.  */
-        while (len >= BIGBLOCKSIZE) {
-            *aligned_dst++ = *aligned_src++;
-            *aligned_dst++ = *aligned_src++;
-            *aligned_dst++ = *aligned_src++;
-            *aligned_dst++ = *aligned_src++;
-            len -= BIGBLOCKSIZE;
+    if (!(((unsigned long)src | (unsigned long)dst) & 3)) {
+        iter = (unsigned int)len >> 4;
+        aligned_src = (const unsigned int *)src;
+        len = (unsigned int)len & 15;
+        aligned_dst = (unsigned int *)dst;
+        while (iter) {
+            unsigned int tmp0 = aligned_src[0];
+            unsigned int tmp1 = aligned_src[1];
+            unsigned int tmp2 = aligned_src[2];
+            unsigned int tmp3 = aligned_src[3];
+            iter--;
+            aligned_dst[0] = tmp0;
+            aligned_src += 4;
+            aligned_dst[1] = tmp1;
+            aligned_dst[2] = tmp2;
+            aligned_dst[3] = tmp3;
+            aligned_dst += 4;
         }
-
-        /* Copy one long word at a time if possible.  */
-        while (len >= LITTLEBLOCKSIZE) {
+        iter = (unsigned int)len >> 2;
+        len = (unsigned int)len & 3;
+        while (iter) {
             *aligned_dst++ = *aligned_src++;
-            len -= LITTLEBLOCKSIZE;
+            iter--;
         }
-
-        /* Pick up any residual with a byte copier.  */
         dst = (char *)aligned_dst;
-        src = (char *)aligned_src;
-    }
+        src = (const char *)aligned_src;
+        while (len > 0) {
+            *dst++ = *src++;
+            len--;
+        }
+    } else {
+        const unsigned char *int_src = (const unsigned char *)src;
+        unsigned char *int_dst = (unsigned char *)dst;
+        unsigned int tmp;
 
-    while (len--)
-        *dst++ = *src++;
+        iter = len / 4;
+        len -= iter * 4;
+        while (iter) {
+            iter--;
+            __asm__ volatile(
+                ".set push\n\t.set noat\n\t"
+                "lbu %0, 3(%1)\n\tsll %0, %0, 8\n\t"
+                "lbu $1, 2(%1)\n\tor %0, %0, $1\n\tsll %0, %0, 8\n\t"
+                "lbu $1, 1(%1)\n\tor %0, %0, $1\n\tsll %0, %0, 8\n\t"
+                "lbu $1, 0(%1)\n\tor %0, %0, $1\n\t"
+                ".set pop"
+                : "=&r"(tmp)
+                : "r"(int_src));
+            int_src += 4;
+            __asm__ volatile(
+                "sb %0, 0(%1)\n\trotr %0, %0, 8\n\t"
+                "sb %0, 1(%1)\n\trotr %0, %0, 8\n\t"
+                "sb %0, 2(%1)\n\trotr %0, %0, 8\n\t"
+                "sb %0, 3(%1)\n\trotr %0, %0, 8"
+                : "+r"(tmp)
+                : "r"(int_dst));
+            int_dst += 4;
+        }
+        dst = (char *)int_dst;
+        src = (const char *)int_src;
+        while (len > 0) {
+            *dst++ = *src++;
+            len--;
+        }
+    }
 
     return dst0;
 }
