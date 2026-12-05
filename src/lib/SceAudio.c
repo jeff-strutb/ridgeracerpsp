@@ -347,6 +347,54 @@ int f_11b394(unsigned int out)
     return __sceSasCore(&D_28bd00, out);
 }
 
+extern const signed char D_1b3e40[10];
+
+/* @draft 0x11a27c us f_11a27c
+   NOTE: 76 of 81 words differ but the code is the same instruction for instruction (316 against 324 bytes: ours loses the delay slot fill); only the saved registers are permuted: retail flags s0, -16 s1, h1 s2, h2 s3; ours -16 s0, h1 s1, h2 s2, flags s3. Allocation order not worked out.
+   WHAT IT DOES: Decodes one 16 byte ADPCM (VAG style) block into 28 16 bit samples. Byte 0 holds the shift (low nibble) and the filter number (high nibble), byte 1 the block flag, bytes 2 to 15 two 4 bit residues each (low nibble first).
+   HOW: each sample is (residue scaled by the shift + last * c0 + last2 * c1) >> 6 clamped to 16 bits, with the two coefficients taken from the five entry table D_1b3e40 (c0 at the filter number, c1 five bytes on). A block flagged 7 (end) is not decoded.
+   WAITS: no
+   entry: out = 28 samples, blk = the block, h1 = the previous sample, h2 = the one before it (both updated); exit: the block flag */
+int f_11a27c(short *out, const unsigned char *blk, int *h1, int *h2)
+{
+    int pred = blk[0] >> 4;
+    int shift = blk[0] & 0xf;
+    int flags = blk[1];
+    int s2 = *h2;
+    int s1 = *h1;
+    int c0 = D_1b3e40[pred];
+    int c1 = D_1b3e40[pred + 5];
+    int i;
+    int lo, hi;
+    if (flags == 7)
+        return 7;
+    for (i = 0; i < 14; i++) {
+        int b = (signed char)blk[2 + i];
+        int t;
+        hi = (b & -16) << (14 - shift);
+        t = s2 * c1;
+        s2 = (b << 28) >> (shift + 10);
+        lo = (s2 + s1 * c0 + t) >> 6;
+        if (lo > 32767)
+            lo = 32767;
+        if (lo < -32768)
+            lo = -32768;
+        t = lo * c0 + s1 * c1;
+        hi = (hi + t) >> 6;
+        if (hi > 32767)
+            hi = 32767;
+        if (hi < -32768)
+            hi = -32768;
+        out[2 * i] = lo;
+        out[2 * i + 1] = hi;
+        s2 = lo;
+        s1 = hi;
+    }
+    *h1 = hi;
+    *h2 = lo;
+    return flags;
+}
+
 /* @implements 0x11b3ec us f_11b3ec
    WHAT IT DOES: sceSasInit: sets up the SAS core (grain 256, 32 voices, 44100 Hz) and gives every voice its default pitch, envelope and volume; marks the core ready.
    HOW: returns the error code 0x80420101 when already set up. The per-voice setters are the wrappers above, inlined with their ready-flag test (still clear during the loop).
