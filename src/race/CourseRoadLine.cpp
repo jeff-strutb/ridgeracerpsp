@@ -133,13 +133,18 @@ struct GripParams {
 };
 
 struct Phys {
-    char p0[20];
+    Vec4 pos;              /* 0 */
+    char p16[4];
     float m20;
-    char p24[200];
+    char p24[8];
+    Vec4 m32;
+    char p48[176];
     float m224;
     char p228[4];
     float m232;
-    char p236[192];
+    char p236[180];
+    int m416;
+    char p420[8];
     int m428;
     char p432[12];
     float m444;
@@ -636,101 +641,97 @@ extern "C" void f_0fb534(char *o, char *s, char *out)
 }
 
 /* @draft 0x0fb680 us f_0fb680
-   WHAT IT DOES: Returns 0 when the owner's first object pointer is null, else 1. Writes the car's
-   value at +56 from the two object queries: for each of the two objects, a planar distance
-   difference divided by 1/60 gives a ratio, and the value is the ratio when it is nonzero (or the
-   negated gap when the ratio is zero and the object's float is under the threshold). Then it
-   keeps the two smallest of the ratios in a local triple and the matching object floats at +60
-   and +64, counts the inserts at +68 (up to 2), and bubble-sorts the values at +56..+64. Not yet
-   byte-exact. */
-extern "C" int f_0fb680(void *o)
+   WHAT IT DOES: Returns 0 when the first car of the first list (physics +1144) is null, else 1.
+   For each car of that list: the band left over after virtual step 24 (gap), and the closing
+   rate (the change of the planar distance, at +32 against +0, per 1/60 s); while closing,
+   gap over the rate is the time to reach it. The block's +56 is that time for a car whose
+   +416 is clear (or the negated rate when there is no time and the gap is under 0.8 of the
+   speed). Then the two shortest times under 2 go in order to +56..+64 with the cars' +444
+   at +60/+64, counting at +68 (up to 2), and +56..+64 are sorted.
+   Remaining difference (26 of 228 words, same size):
+   (1) The best-time init: the loop's read of best[1] is partially redundant, so GCSE's PRE
+   copies each store's value into a reaching register; local copy-prop then rewrites the init
+   store to use the constant's own register, which so stays live past the copy and cannot
+   share the reaching register's FPR (retail: one f2 for the constant and best[1], stores in
+   the order +80, +84; here f0 and +84 first).
+   (2) The sort: cse1 already gives the inner loop's start `n - 1` the outer test's register,
+   so CPROP and PRE turn the inner entry test into a reaching register (`li 1` at entry, a
+   copy in the latch). Retail has a separate start register (set at entry and, in the latch,
+   from the hoisted bound) and computes the entry test with slt each time. `j > i` for
+   `i < j` compiles the same (one canonical compare). The source form is not found.
+   Settled from the bytes: loop 2 and the sort reuse i (the sort's later use keeps loop 2 from
+   being reversed, check_dbra_loop); the sort indexes off the block (c + 4j, displacement 56),
+   which ranks c above o in global allocation; `c->m68 = n + 1; n++;` gives the separate sum
+   that sched1 hoists above the `n < 2` test (`++n` adds into n). */
+extern "C" int f_0fb680(MapOwner *o)
 {
-    char *P = (char *)o + 5792;
-    CarBlock *car = (CarBlock *)((char *)o + 7092);
-    float ar[16];
-    Vec4 tmp;
-    float mm[3];
-    float g, L1, L2, D, q;
-    float *tp;
-    char *p;
-    int i, j, cnt;
+    Phys *ph = &o->phys;
+    CarBlock *c = &o->phys.car;
+    float gap[8];
+    float time[8];
+    Vec4 d;
+    float best[3];
+    float ret, near, far, rate, t;
+    int i, j, n;
 
     for (i = 0; i < 2; i++) {
-        ar[i] = 0.0f;
-        ar[i + 8] = 0.0f;
+        gap[i] = 0.0f;
+        time[i] = 0.0f;
     }
-    car->m56 = -3.4028234663852886e+38f;
-    if (!*(void **)(P + 1144))
+    c->m56 = -3.4028234663852886e+38f;
+    if (ph->m1144[0] == 0)
         return 0;
 
-    tp = ar;
-    p = P;
-    for (i = 0; i < 2; i++, p += 4, tp++) {
-        if (!*(void **)(p + 1144))
+    for (i = 0; i < 2; i++) {
+        if (ph->m1144[i] == 0)
             break;
-        q = ((float (**)(void *, void *, void *, int))(*(void **)o))[24](o, P, *(void **)(p + 1144), 0);
-        *tp = (float)*(int *)(p + 1172) * 0.01f - q;
-
-        tmp = f_0a5e88_v((Vec4 *)(P + 32), (Vec4 *)((char *)*(void **)(p + 1144) + 32));
-        L1 = sqrtf(tmp.x * tmp.x + tmp.z * tmp.z);
-
-        tmp = f_0a5e88_v((Vec4 *)P, (Vec4 *)*(void **)(p + 1144));
-        L2 = sqrtf(tmp.x * tmp.x + tmp.z * tmp.z);
-
-        D = L2 - L1;
-        g = D / 0.016666668f;
-        if (g < 0.0f)
-            tp[8] = *tp / -g;
-        if (*(int *)((char *)*(void **)(p + 1144) + 416) != 0)
-            continue;
-        if (tp[8] != 0.0f)
-            car->m56 = tp[8];
-        else if (*tp < *(float *)(P + 1096) * 0.8f)
-            car->m56 = -g;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1144[i], 0);
+        gap[i] = (float)ph->m1172[i] * 0.01f - ret;
+        d = f_0a5e88_v(&ph->m32, &ph->m1144[i]->m32);
+        near = sqrtf(d.x * d.x + d.z * d.z);
+        d = f_0a5e88_v(&ph->pos, &ph->m1144[i]->pos);
+        far = sqrtf(d.x * d.x + d.z * d.z);
+        rate = (far - near) / 0.016666668f;
+        if (rate < 0.0f)
+            time[i] = gap[i] / -rate;
+        if (ph->m1144[i]->m416 == 0) {
+            if (time[i] != 0.0f)
+                c->m56 = time[i];
+            else if (gap[i] < ph->speed * 0.8f)
+                c->m56 = -rate;
+        }
     }
 
-    mm[0] = 3.4028234663852886e+38f;
-    mm[1] = 3.4028234663852886e+38f;
-    cnt = car->m68;
-    {
-        float *rp = ar + 8;
-        void **ap = (void **)(P + 1144);
-        for (j = 0; j < 2; j++, rp++, ap++) {
-            float rj = *rp;
-            if (rj < 2.0f && 0.0f < rj) {
-                float cur = mm[1];
-                if (rj < cur) {
-                    mm[1] = rj;
-                    cur = rj;
-                    car->m64 = *(float *)((char *)*ap + 444);
-                    if (cnt < 2) {
-                        cnt = cnt + 1;
-                        car->m68 = cnt;
-                    }
+    best[0] = 3.4028234663852886e+38f;
+    best[1] = 3.4028234663852886e+38f;
+    n = c->m68;
+    for (i = 0; i < 2; i++) {
+        if (time[i] < 2.0f && 0.0f < time[i]) {
+            if (time[i] < best[1]) {
+                best[1] = time[i];
+                c->m64 = ph->m1144[i]->m444;
+                if (n < 2) {
+                    c->m68 = n + 1;
+                    n++;
                 }
-                if (cur < mm[0]) {
-                    float a = car->m64;
-                    float b = car->m60;
-                    mm[2] = cur;
-                    mm[1] = mm[0];
-                    mm[0] = cur;
-                    car->m64 = b;
-                    car->m60 = a;
-                }
+            }
+            if (best[1] < best[0]) {
+                best[2] = best[1];
+                best[1] = best[0];
+                best[0] = best[2];
+                t = c->m64;
+                c->m64 = c->m60;
+                c->m60 = t;
             }
         }
     }
 
-    if (cnt - 1 > 0) {
-        int m = cnt - 1;
-        float *s = &car->m56;
-        for (i = 0; i < m; i++) {
-            for (j = m; j > i; j--) {
-                if (s[j + 1] < s[j]) {
-                    float tmp = s[j];
-                    s[j] = s[j + 1];
-                    s[j + 1] = tmp;
-                }
+    for (i = 0; i < n - 1; i++) {
+        for (j = n - 1; i < j; j--) {
+            if ((&c->m56)[j + 1] < (&c->m56)[j]) {
+                t = (&c->m56)[j + 1];
+                (&c->m56)[j + 1] = (&c->m56)[j];
+                (&c->m56)[j] = t;
             }
         }
     }
