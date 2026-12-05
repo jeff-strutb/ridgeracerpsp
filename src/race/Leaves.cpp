@@ -92,11 +92,11 @@ static const float D_1a20ec = 1.5f;
 
 class CLeaves {
 public:
-    int f_035ef0(int n);
-    void f_035fcc();
-    void f_035ff8();
-    unsigned int *f_0362a8(unsigned int *p);
-    Leaf *f_036600(const Vec4 *pos, const Vec4 *vel, unsigned char *count, float ground);
+    int Start(int n);
+    void Free();
+    void Step();
+    unsigned int *Draw(unsigned int *p);
+    Leaf *Throw(const Vec4 *pos, const Vec4 *vel, unsigned char *count, float ground);
 
     int Next(int i)
     {
@@ -113,14 +113,14 @@ public:
     int step;
 };
 
-/* @draft 0x035ef0 us f_035ef0
+/* @draft 0x035ef0 us _ZN7CLeaves5StartEi
    WHAT IT DOES: Starts the leaves: room for n of them, the four corners of the leaf quad (a
    flat square on the ground plane, its far edge in front) and the leaf texture.
    Remaining difference: retail keeps the texture record in a0 (move a0,v0) and stores it after
    setting the zero result; here it is stored from v0 first (retail is 1 word longer). The sched1
    dump issues the store right after its lui and only then v0 = 0; retail's sched1 must have put
    v0 = 0 first (its pseudo then conflicts with v0 and takes a0). Cause not found. */
-int CLeaves::f_035ef0(int n)
+int CLeaves::Start(int n)
 {
     Leaf *b = (Leaf *)memalign(64, n * sizeof(Leaf));
     step = 1;
@@ -151,15 +151,15 @@ int CLeaves::f_035ef0(int n)
     return 0;
 }
 
-/* @implements 0x035fcc us f_035fcc
+/* @implements 0x035fcc us _ZN7CLeaves4FreeEv
    WHAT IT DOES: Frees the leaves. */
-void CLeaves::f_035fcc()
+void CLeaves::Free()
 {
     free(buf);
     buf = 0;
 }
 
-/* @draft 0x035ff8 us f_035ff8
+/* @draft 0x035ff8 us _ZN7CLeaves4StepEv
    WHAT IT DOES: Moves every live leaf one frame. A leaf that has reached the ground or is older
    than 600 frames is retired (and its thrower's count lowered). Otherwise it is pushed by its
    gust (a new random gust starts when the old one has passed), falls under gravity, slows
@@ -169,7 +169,7 @@ void CLeaves::f_035fcc()
    follows the height test. The constants f23 to f27 are also assigned in a different order.
    Merging the two retire arms with || keeps the same layout (81 words): the retail
    compare is c.le.s y,g+1 (the <= as written), so the placement comes from bb-reorder. */
-void CLeaves::f_035ff8()
+void CLeaves::Step()
 {
     float gravity;
     float drag;
@@ -218,7 +218,7 @@ void CLeaves::f_035ff8()
     step = 0;
 }
 
-/* @draft 0x0362a8 us f_0362a8
+/* @draft 0x0362a8 us _ZN7CLeaves4DrawEPj
    WHAT IT DOES: Draws the leaves: sets the render state for the leaf texture, then for every
    leaf above the ground loads a transform (spun, stretched to 190 by 532, placed at the leaf)
    and draws the leaf quad in the leaf's colour.
@@ -229,7 +229,7 @@ void CLeaves::f_035ff8()
    RaceEffects f_031c40 and DjEvent f_08d484. greg: the two HIGHs (190 = lower pseudo, 532)
    tie on priority, so the lower allocno takes s7. `float h = 532.0f;` before the call (to
    create 532's pseudo first) wrecks the function (size 848); not the source. */
-unsigned int *CLeaves::f_0362a8(unsigned int *p)
+unsigned int *CLeaves::Draw(unsigned int *p)
 {
     p = WriteTextureSelect(D_240620, p);
     PushTransform();
@@ -278,11 +278,11 @@ unsigned int *CLeaves::f_0362a8(unsigned int *p)
     return p;
 }
 
-/* @implements 0x036600 us f_036600
+/* @implements 0x036600 us _ZN7CLeaves5ThrowEPK4Vec4S2_Phf
    WHAT IT DOES: Throws up one leaf (the oldest is dropped when all are in use) at a position
    with a velocity, a fresh gust due at once, random spin angles and the height it lands at; it
    remembers and raises the thrower's count of live leaves. Returns the leaf. */
-Leaf *CLeaves::f_036600(const Vec4 *pos, const Vec4 *vel, unsigned char *count, float ground)
+Leaf *CLeaves::Throw(const Vec4 *pos, const Vec4 *vel, unsigned char *count, float ground)
 {
     Angle a[2];
     Leaf *e = &buf[tail];

@@ -111,7 +111,7 @@ struct ReplayView {
     float rz;
     char m620[40];
     int m660;
-    int m664;
+    int redraw;         /* set to redraw it after a camera switch */
     char m668[20];
     int m688;
     int m692;
@@ -246,13 +246,13 @@ struct ReplayModes {
 
 struct Replay {
     void f_07ee80();
-    void f_07eec8();
+    void PlayFrame();
     void f_07f240();
     void f_07f3b4();
 
     char m0[3060];
     ReplayPart *cam[11];
-    ReplayView *m3104;
+    ReplayView *view;
     void *m3108;
     ReplayCar *car;
     int m3116;
@@ -295,7 +295,7 @@ struct Replay {
     int m3360;
 };
 
-extern "C" void f_07ee5c(Replay *r);
+extern "C" void AdvanceReplayClock(Replay *r);
 extern "C" void f_07e3a8(Replay *r, ReplayEvent *ev, struct ReplaySpot *spot, struct ReplayZone *zone);
 extern "C" void f_07e568(Replay *r, struct ReplayTrackRef *list);
 void f_082dc0(void *p, ReplayCar *car);
@@ -303,14 +303,14 @@ void *f_154448(void *p, const void *from, const void *to);
 extern char D_1a7248[];
 extern char D_1a73a0[];
 extern int D_24175c;
-extern "C" void f_07ebdc(Replay *r);
-extern "C" void f_07ecb8(Replay *r);
-extern "C" void f_07edd4(Replay *r);
+extern "C" void ToggleReplayView(Replay *r);
+extern "C" void StepReplayOverlay(Replay *r);
+extern "C" void SwitchReplayCamera(Replay *r);
 
-/* @implements 0x07df70 us f_07df70
+/* @implements 0x07df70 us FindRecordedReplay
    WHAT IT DOES: Finds the recorded replay ("Replay" in the race package), keeps its header
    and returns its length in units of five frames. */
-extern "C" int f_07df70(Replay *r)
+extern "C" int FindRecordedReplay(Replay *r)
 {
     ReplayInfo *info = (ReplayInfo *)FindNamedData((CSequence *)g_sequence, "Replay");
     r->info = info;
@@ -344,7 +344,7 @@ extern "C" void f_07dff0(Replay *r, ReplayView *view, void *p2, ReplayCar *car, 
     Printf(g_logBuffer, 0x40000, "Initalize CCamCtrl %x\n", r);
     f_082dc0(r->m3304, car);
     r->modes.handler[0][0] = &Replay::f_07ee80;
-    r->modes.handler[0][1] = &Replay::f_07eec8;
+    r->modes.handler[0][1] = &Replay::PlayFrame;
     r->modes.handler[1][0] = &Replay::f_07f240;
     r->modes.handler[1][1] = &Replay::f_07f3b4;
     r->m3120 = a5;
@@ -360,7 +360,7 @@ extern "C" void f_07dff0(Replay *r, ReplayView *view, void *p2, ReplayCar *car, 
     r->m3212 = 0;
     r->m3136 = r->m3304;
     r->curCam = r->cam[6];
-    r->m3104 = view;
+    r->view = view;
     r->m3108 = p2;
     r->car = car;
     if (D_24175c & 1) {
@@ -407,7 +407,7 @@ extern "C" void f_07dff0(Replay *r, ReplayView *view, void *p2, ReplayCar *car, 
     r->bestTime = 0;
     for (i = 0; i < 9; i++) {
         if (r->cam[i])
-            r->cam[i]->v2((CamArg *)&r->m3104);
+            r->cam[i]->v2((CamArg *)&r->view);
     }
     r->m3196 = 0;
     if (r->m3148) {
@@ -502,7 +502,7 @@ extern "C" int f_07e73c(Replay *r)
     SetCamera(r->m3352);
     r->m3208 = 1;
     if (r->m3168)
-        r->m3352->m664 = 1;
+        r->m3352->redraw = 1;
     if (r->m3196 < 3)
         return ret;
     if (r->m3200 >= r->m3196 && !g_pad[0].f_043030())
@@ -537,11 +537,11 @@ extern "C" void f_07ebd4(Replay *r)
 {
 }
 
-/* @implements 0x07ebdc us f_07ebdc
+/* @implements 0x07ebdc us ToggleReplayView
    WHAT IT DOES: On the camera button (pad trigger 5) toggles between the two replay views:
    from view 0 it asks for view 1 and clears the display flag that matches the screen mode,
    from view 1 it asks for view 0 and sets it again. */
-extern "C" void f_07ebdc(Replay *r)
+extern "C" void ToggleReplayView(Replay *r)
 {
     if (!g_pad[0].f_0437cc(5))
         return;
@@ -570,14 +570,14 @@ extern "C" void f_07ecb0(Replay *r)
 {
 }
 
-/* @implements 0x07ecb8 us f_07ecb8
+/* @implements 0x07ecb8 us StepReplayOverlay
    WHAT IT DOES: Advances the replay clock. While the recording lasts it shows the overlay,
    publishes the clock as a float and selects view 4, then steps the overlay (state 16). At
    the end (or at once for an empty recording) it settles the view once from the display
    flags, hides the overlay and steps the second part instead (state 17). */
-extern "C" void f_07ecb8(Replay *r)
+extern "C" void StepReplayOverlay(Replay *r)
 {
-    f_07ee5c(r);
+    AdvanceReplayClock(r);
     if (r->clock < r->info->length) {
         r->modes.overlay->m740 = 1;
         r->list = 0;
@@ -607,14 +607,14 @@ extern "C" void f_07ecb8(Replay *r)
     D_1d3d40->m24 = 17;
 }
 
-/* @implements 0x07edd4 us f_07edd4
+/* @implements 0x07edd4 us SwitchReplayCamera
    WHAT IT DOES: Switches the replay camera when the requested view changed: marks the view
    for a redraw, stops the current camera, takes the camera for the new view and starts it. */
-extern "C" void f_07edd4(Replay *r)
+extern "C" void SwitchReplayCamera(Replay *r)
 {
     if (r->mode == r->curMode)
         return;
-    r->m3104->m664 = 1;
+    r->view->redraw = 1;
     if (r->curCam)
         r->curCam->Stop();
     r->curMode = r->mode;
@@ -622,9 +622,9 @@ extern "C" void f_07edd4(Replay *r)
     r->curCam->Start(0);
 }
 
-/* @implements 0x07ee5c us f_07ee5c
+/* @implements 0x07ee5c us AdvanceReplayClock
    WHAT IT DOES: Advances the replay clock by 5, up to the limit of 1260000. */
-extern "C" void f_07ee5c(Replay *r)
+extern "C" void AdvanceReplayClock(Replay *r)
 {
     if (r->clock < 1260000)
         r->clock += 5;
@@ -633,27 +633,27 @@ extern "C" void f_07ee5c(Replay *r)
 /* @implements 0x07ee80 us f_07ee80
    WHAT IT DOES: One replay frame for the first replay kind (its state 0 handler): pad
    handling, the clock and overlays, the camera switch and the current camera's step. Its
-   body is the same as f_07eec8's. */
+   body is the same as PlayFrame's. */
 void Replay::f_07ee80()
 {
     Replay *r = this;
 
-    f_07ebdc(r);
-    f_07ecb8(r);
-    f_07edd4(r);
+    ToggleReplayView(r);
+    StepReplayOverlay(r);
+    SwitchReplayCamera(r);
     r->curCam->Step();
 }
 
-/* @implements 0x07eec8 us f_07eec8
+/* @implements 0x07eec8 us _ZN6Replay9PlayFrameEv
    WHAT IT DOES: One replay frame: pad handling, the clock and overlays, the camera switch and
    the current camera's step. */
-void Replay::f_07eec8()
+void Replay::PlayFrame()
 {
     Replay *r = this;
 
-    f_07ebdc(r);
-    f_07ecb8(r);
-    f_07edd4(r);
+    ToggleReplayView(r);
+    StepReplayOverlay(r);
+    SwitchReplayCamera(r);
     r->curCam->Step();
 }
 
@@ -760,7 +760,7 @@ extern "C" void f_07f194(Replay *r)
     f_07f0bc(r);
     r->curCam->Step();
     if (r->m3168)
-        r->m3104->m664 = 1;
+        r->view->redraw = 1;
 }
 
 /* @implements 0x07f240 us f_07f240
@@ -774,7 +774,7 @@ void Replay::f_07f240()
     Replay *r = this;
     int n;
 
-    f_07ee5c(r);
+    AdvanceReplayClock(r);
     f_07ef10(r);
     if (r->list == 0) {
         r->mode = 4;
@@ -817,7 +817,7 @@ void Replay::f_07f3b4()
     ReplayEvent *ev;
     int n;
 
-    f_07ee5c(r);
+    AdvanceReplayClock(r);
     f_07ef10(r);
     info = r->info;
     ev = info->List(r->list);
@@ -950,5 +950,5 @@ extern "C" void f_07ea64(Replay *r)
         if (r->m3356)
             r->m3356->m744 = r->m3356->m704;
     }
-    SetCamera(r->m3104);
+    SetCamera(r->view);
 }
