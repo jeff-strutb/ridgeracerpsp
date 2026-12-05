@@ -20,35 +20,6 @@ namespace swg {
 
 struct Matrix {
     float f[16];
-    void Mul(const Matrix *a, const Matrix *b)
-    {
-        memset(this, 0, sizeof(*this));
-        f[0] = a->f[0] * b->f[0] + a->f[4] * b->f[1];
-        f[1] = a->f[1] * b->f[0] + a->f[5] * b->f[1];
-        f[4] = a->f[0] * b->f[4] + a->f[4] * b->f[5];
-        f[5] = a->f[1] * b->f[4] + a->f[5] * b->f[5];
-        f[10] = 1.0f;
-        f[12] = a->f[0] * b->f[12] + a->f[4] * b->f[13] + a->f[12];
-        f[13] = a->f[1] * b->f[12] + a->f[5] * b->f[13] + a->f[13];
-        f[15] = 1.0f;
-    }
-    void Invert(const Matrix *a)
-    {
-        float det = a->f[0] * a->f[5] - a->f[4] * a->f[1];
-        if (det == 0.0f) {
-            *this = *a;
-        } else {
-            memset(this, 0, sizeof(*this));
-            f[0] = a->f[5] / det;
-            f[1] = -a->f[1] / det;
-            f[4] = -a->f[4] / det;
-            f[5] = a->f[0] / det;
-            f[10] = 1.0f;
-            f[12] = (a->f[4] * a->f[13] - a->f[12] * a->f[5]) / det;
-            f[13] = (a->f[12] * a->f[1] - a->f[0] * a->f[13]) / det;
-            f[15] = 1.0f;
-        }
-    }
     Matrix Inverse() const
     {
         float det = f[0] * f[5] - f[4] * f[1];
@@ -76,6 +47,35 @@ struct Matrix {
         *y = f[1] * px + f[5] * py + f[13];
     }
 };
+static inline void Mul(Matrix &d, const Matrix &a, const Matrix &b)
+{
+    memset(&d, 0, sizeof(d));
+    d.f[12] = a.f[0] * b.f[12] + a.f[4] * b.f[13] + a.f[12];
+    d.f[0] = a.f[0] * b.f[0] + a.f[4] * b.f[1];
+    d.f[4] = a.f[0] * b.f[4] + a.f[4] * b.f[5];
+    d.f[13] = a.f[1] * b.f[12] + a.f[5] * b.f[13] + a.f[13];
+    d.f[1] = a.f[1] * b.f[0] + a.f[5] * b.f[1];
+    d.f[5] = a.f[1] * b.f[4] + a.f[5] * b.f[5];
+    d.f[10] = 1.0f;
+    d.f[15] = 1.0f;
+}
+static inline void Invert(Matrix &d, const Matrix &a)
+{
+    float det = a.f[0] * a.f[5] - a.f[4] * a.f[1];
+    if (det == 0.0f) {
+        d = a;
+    } else {
+        memset(&d, 0, sizeof(d));
+        d.f[0] = a.f[5] / det;
+        d.f[1] = -a.f[1] / det;
+        d.f[4] = -a.f[4] / det;
+        d.f[5] = a.f[0] / det;
+        d.f[10] = 1.0f;
+        d.f[12] = (a.f[4] * a.f[13] - a.f[12] * a.f[5]) / det;
+        d.f[13] = (a.f[12] * a.f[1] - a.f[0] * a.f[13]) / det;
+        d.f[15] = 1.0f;
+    }
+}
 struct Cxform {
     float f[8];
 };
@@ -846,11 +846,11 @@ void MovieController::ToPlaced(float *x, float *y, const Matrix *shape, const Re
         b = a;
     Matrix t;
     if (b)
-        t.Mul(&world, GetMatrix(b));
+        Mul(t, world, *GetMatrix(b));
     Matrix s;
-    s.Mul(&t, shape);
+    Mul(s, t, *shape);
     Matrix inv;
-    inv.Invert(&s);
+    Invert(inv, s);
     inv.Apply(x, y);
 }
 
