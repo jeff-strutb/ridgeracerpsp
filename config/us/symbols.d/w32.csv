@@ -75,3 +75,6 @@ addr,name,evidence
 0x0e2d10,CourseAreas8f_0e2d10,"former tag name of _ZN11CourseAreas15GetRoadPositionEPfS0_S0_ff, still used by src/race/CarDriveStep.cpp"
 0x0e2f9c,CourseAreas8f_0e2f9c,"former tag name of _ZN11CourseAreas13ProjectOnRoadEiPfS0_ff, still used by src/race/CamScenery.cpp"
 0x0e3b3c,CourseAreas8f_0e3b3c,"former tag name of _ZN11CourseAreas15GetRingDistanceEff, still used by src/race/SkidMarks.cpp"
+0x02347c,FindTextureInfo,"finds the record of the texture with the given id, or 0 (src/rrbios/TextureInfo.cpp doc); src/system/Model.cpp looks up each primitive's textures with it"
+0x024a28,ForgetLastTexture,"forgets the last palette and texture selected (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it before writing model render state"
+0x024a3c,WriteTextureSelectCached,"writes the palette load and texture select GE calls of a texture, skipping the one selected last (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it per primitive texture"

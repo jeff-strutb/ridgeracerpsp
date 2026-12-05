@@ -56,7 +56,7 @@ struct ModelHeader {
     signed char done;
     short m6;
     ModelPart *part[8];
-    int m40;
+    int extraTable;
 };
 
 /* A 4x4 matrix. */
@@ -99,38 +99,38 @@ struct PrimList {
     char *prim[1];
 };
 
-static const float D_1a1914 = 4096.0f;
-static const float D_1a1918 = 4096.0f;
-static const float D_1a191c = 4096.0f;
+static const float kCullViewScale = 4096.0f;
+static const float kRenderViewScale = 4096.0f;
+static const float kFadeViewScale = 4096.0f;
 
 extern "C" {
 void sceKernelDcacheWritebackAll(void);
-void f_022010(int stencil);
-unsigned int *f_02202c(int flags, unsigned int *p);
-CInfo *f_02347c(unsigned int id);
-void f_024a28(void);
-unsigned int *f_024a3c(CInfo *info, unsigned int *p);
-ModelHeader *f_025280(ModelHeader *h);
-void f_025288(ModelPart *g);
-void f_0252f0(ModelMesh *m);
-void f_025364(ModelPrim *p);
-void f_025590(CModel *m, ModelPart *part);
+void SetClearStencilCall(int stencil) __asm__("_Z15SetClearStencili");
+unsigned int *WriteClearCommandsCall(int flags, unsigned int *p) __asm__("_Z18WriteClearCommandsiPj");
+CInfo *FindTextureInfo(unsigned int id);
+void ForgetLastTexture(void);
+unsigned int *WriteTextureSelectCached(CInfo *info, unsigned int *p);
+ModelHeader *GetModelFile(ModelHeader *h);
+void SetupPart(ModelPart *g);
+void SetupMesh(ModelMesh *m);
+void SetupPrim(ModelPrim *p);
+void RenderPart(CModel *m, ModelPart *part);
 float *Vec3TransformDirection(float *d, const float *a);
-void f_02546c(CModel *m);
-unsigned int *f_026898(unsigned int *p, PrimList *l, int idx);
-unsigned int *f_0269e8(unsigned int *p, PrimList *l);
-void f_025eb8(CModel *m, ModelPart *part, int arg);
-unsigned int *f_026948(unsigned int *p, char *prim, int idx);
-unsigned int *f_026a6c(unsigned int *p, int addr);
+void CullBones(CModel *m);
+unsigned int *WritePrimListCalls(unsigned int *p, PrimList *l, int idx);
+unsigned int *WritePrimListCallsUntextured(unsigned int *p, PrimList *l);
+void RenderPartFaded(CModel *m, ModelPart *part, int arg);
+unsigned int *WritePrimCall(unsigned int *p, char *prim, int idx);
+unsigned int *WritePrimCommandCall(unsigned int *p, int addr);
 
-/* @implements 0x024fb4 us f_024fb4
+/* @implements 0x024fb4 us SetupModel
    WHAT IT DOES: Sets a model up from its file the first time it is used: turns the offsets of
    its parts (and of the extra table at +40) into addresses, sets each part up, writes the
    data cache back so the GE sees the changes, and marks the file as set up. Returns the file,
    or 0 if there is none. */
-int f_024fb4(CModel *m)
+int SetupModel(CModel *m)
 {
-    ModelHeader *h = f_025280(m->data);
+    ModelHeader *h = GetModelFile(m->data);
     int i;
 
     if (h == 0)
@@ -140,23 +140,23 @@ int f_024fb4(CModel *m)
     for (i = 0; i < 8; i++) {
         if (h->part[i]) {
             h->part[i] = (ModelPart *)((char *)h->part[i] + (int)h);
-            f_025288(h->part[i]);
+            SetupPart(h->part[i]);
         }
     }
-    if (h->m40)
-        h->m40 += (int)h;
+    if (h->extraTable)
+        h->extraTable += (int)h;
     sceKernelDcacheWritebackAll();
     h->done |= 0x80;
     return (int)m->data;
 }
 
-/* @implements 0x025068 us f_025068
+/* @implements 0x025068 us WriteRenderState
    WHAT IT DOES: Forgets the last texture and palette selected, then writes the render state
    for drawing models without a stencil (alpha test, blending and depth function settings)
    to a GE list. Returns the end of the list. */
-unsigned int *f_025068(unsigned int *p)
+unsigned int *WriteRenderState(unsigned int *p)
 {
-    f_024a28();
+    ForgetLastTexture();
     *p = 0xe0000000;
     p++;
     *p = 0xe1ffffff;
@@ -178,27 +178,27 @@ unsigned int *f_025068(unsigned int *p)
     return p;
 }
 
-/* @implements 0x025118 us f_025118
+/* @implements 0x025118 us DrawPart
    WHAT IT DOES: Draws one part of a model, if the model has that part. */
-void f_025118(CModel *m, int part)
+void DrawPart(CModel *m, int part)
 {
     if (m->data->part[part])
-        f_025590(m, m->data->part[part]);
+        RenderPart(m, m->data->part[part]);
 }
 
-/* @implements 0x025154 us f_025154
-   WHAT IT DOES: Draws one part of a model the second way (f_025eb8), if the model has that
+/* @implements 0x025154 us DrawPartFaded
+   WHAT IT DOES: Draws one part of a model the second way (RenderPartFaded), if the model has that
    part. */
-void f_025154(CModel *m, int part, int arg)
+void DrawPartFaded(CModel *m, int part, int arg)
 {
     if (m->data->part[part])
-        f_025eb8(m, m->data->part[part], arg);
+        RenderPartFaded(m, m->data->part[part], arg);
 }
 
-/* @implements 0x025190 us f_025190
+/* @implements 0x025190 us WriteStencilEnd
    WHAT IT DOES: Writes two GE commands that end the stencil pass of model drawing. Returns the
    end of the list. */
-unsigned int *f_025190(unsigned int *p)
+unsigned int *WriteStencilEnd(unsigned int *p)
 {
     *p = 0xc0000000;
     p++;
@@ -207,13 +207,13 @@ unsigned int *f_025190(unsigned int *p)
     return p;
 }
 
-/* @implements 0x0251b4 us f_0251b4
+/* @implements 0x0251b4 us WriteStencilBegin
    WHAT IT DOES: Clears the stencil buffer to 0 and writes the render state for the stencil
    pass of model drawing. Returns the end of the list. */
-unsigned int *f_0251b4(unsigned int *p)
+unsigned int *WriteStencilBegin(unsigned int *p)
 {
-    f_022010(0);
-    p = f_02202c(2, p);
+    SetClearStencilCall(0);
+    p = WriteClearCommandsCall(2, p);
     *p = 0x24000001;
     p++;
     *p = 0xdcff0002;
@@ -233,10 +233,10 @@ unsigned int *f_0251b4(unsigned int *p)
     return p;
 }
 
-/* @implements 0x025264 us f_025264
+/* @implements 0x025264 us WriteStencilOff
    WHAT IT DOES: Writes two GE commands that switch the stencil test off again. Returns the end
    of the list. */
-unsigned int *f_025264(unsigned int *p)
+unsigned int *WriteStencilOff(unsigned int *p)
 {
     *p = 0x24000000;
     p++;
@@ -245,37 +245,37 @@ unsigned int *f_025264(unsigned int *p)
     return p;
 }
 
-/* @implements 0x025280 us f_025280
+/* @implements 0x025280 us GetModelFile
    WHAT IT DOES: Returns the model file it is given. */
-ModelHeader *f_025280(ModelHeader *h)
+ModelHeader *GetModelFile(ModelHeader *h)
 {
     return h;
 }
 
-/* @implements 0x025288 us f_025288
+/* @implements 0x025288 us SetupPart
    WHAT IT DOES: Sets a model part up: turns the offset of each of its meshes into an address
    and sets the mesh up. */
-void f_025288(ModelPart *g)
+void SetupPart(ModelPart *g)
 {
     unsigned int i;
 
     for (i = 0; i < g->count; i++) {
         g->e[i].mesh = (ModelMesh *)((char *)g->e[i].mesh + (int)g);
-        f_0252f0(g->e[i].mesh);
+        SetupMesh(g->e[i].mesh);
     }
 }
 
-/* @implements 0x0252f0 us f_0252f0
+/* @implements 0x0252f0 us SetupMesh
    WHAT IT DOES: Sets a mesh up: turns the offset of its data and of each primitive into
    addresses and sets each primitive up. */
-void f_0252f0(ModelMesh *m)
+void SetupMesh(ModelMesh *m)
 {
     unsigned int i;
 
     m->data += (int)m;
     for (i = 0; i < m->count; i++) {
         m->prim[i] = (ModelPrim *)((char *)m->prim[i] + (int)m);
-        f_025364(m->prim[i]);
+        SetupPrim(m->prim[i]);
     }
 }
 
@@ -289,19 +289,19 @@ static inline void Relocate(unsigned int *base, unsigned int *c, ModelPrim *p, u
     ((unsigned char *)c)[3] = op;
 }
 
-/* @implements 0x025364 us f_025364
+/* @implements 0x025364 us SetupPrim
    WHAT IT DOES: Sets a primitive up: replaces each of its three texture ids by the texture's
    record (0 if it is not loaded), then walks its GE command list up to the RET command and
    points every vertex and index address command at its data, writing the BASE command for
    the address's upper bits into the word before it. */
-void f_025364(ModelPrim *p)
+void SetupPrim(ModelPrim *p)
 {
     unsigned int *c;
     int i;
 
     for (i = 0; i < 3; i++) {
         if (p->tex[i]) {
-            CInfo *t = f_02347c((unsigned int)p->tex[i]);
+            CInfo *t = FindTextureInfo((unsigned int)p->tex[i]);
             if (t)
                 p->tex[i] = t;
             else
@@ -325,10 +325,10 @@ void f_025364(ModelPrim *p)
     }
 }
 
-/* @implements 0x025440 us f_025440
+/* @implements 0x025440 us BoneFacing
    WHAT IT DOES: Takes a bone matrix's x axis (row 0) and position (row 3) through the view
    matrix in M400 and returns their dot product: which way the bone faces the viewer. */
-float f_025440(const float *b)
+float BoneFacing(const float *b)
 {
     float r;
     __asm__ volatile(VFPU_BEGIN "lv.q C300, 0(%1)\n\tlv.q C330, 48(%1)\n\tvtfm3.t C310, E400, C300\n\t"
@@ -338,11 +338,11 @@ float f_025440(const float *b)
     return r;
 }
 
-/* @implements 0x02546c us f_02546c
+/* @implements 0x02546c us CullBones
    WHAT IT DOES: Loads the model's view matrix (rotation scaled by 4096) into M400 and tests
    which way eight bones (1 to 4 and 9 to 12) face the viewer, keeping the bones that can be
    culled as bits of the halfword at +1704. */
-void f_02546c(CModel *mm)
+void CullBones(CModel *mm)
 {
     char *m = (char *)mm;
     unsigned short bits;
@@ -350,24 +350,24 @@ void f_02546c(CModel *mm)
 
     __asm__ volatile(VFPU_BEGIN "lv.q C400, 0(%0)\n\tlv.q C410, 16(%0)\n\tlv.q C420, 32(%0)\n\tlv.q C430, 48(%0)\n\t"
                      "lv.s S300, %1\n\tvscl.t C400, C400, S300\n\tvscl.t C410, C410, S300\n\tvscl.t C420, C420, S300" VFPU_END
-                     : : "r"(m + 16), "m"(D_1a1914) : "memory");
+                     : : "r"(m + 16), "m"(kCullViewScale) : "memory");
     zero = 0.0f;
     bits = 0;
-    if (f_025440((float *)(m + 208)) <= zero)
+    if (BoneFacing((float *)(m + 208)) <= zero)
         bits = 0x22;
-    if (zero <= f_025440((float *)(m + 272)))
+    if (zero <= BoneFacing((float *)(m + 272)))
         bits |= 0x44;
-    if (f_025440((float *)(m + 336)) <= zero)
+    if (BoneFacing((float *)(m + 336)) <= zero)
         bits |= 0x88;
-    if (zero <= f_025440((float *)(m + 400)))
+    if (zero <= BoneFacing((float *)(m + 400)))
         bits |= 0x110;
-    if (f_025440((float *)(m + 720)) <= zero)
+    if (BoneFacing((float *)(m + 720)) <= zero)
         bits |= 0x200;
-    if (zero <= f_025440((float *)(m + 784)))
+    if (zero <= BoneFacing((float *)(m + 784)))
         bits |= 0x400;
-    if (f_025440((float *)(m + 848)) <= zero)
+    if (BoneFacing((float *)(m + 848)) <= zero)
         bits |= 0x800;
-    if (zero <= f_025440((float *)(m + 912)))
+    if (zero <= BoneFacing((float *)(m + 912)))
         bits |= 0x1000;
     *(unsigned short *)(m + 1704) = bits;
 }
@@ -411,7 +411,7 @@ static inline unsigned int *PutTexMatrix(unsigned int *p, const float *e)
     return p;
 }
 
-/* @draft 0x025590 us f_025590
+/* @draft 0x025590 us RenderPart
    WHAT IT DOES: Draws one part of a model into the model's GE list: sets up the two lights
    (direction through the light space matrix, colours, on or off), uploads the view matrix
    (scaled from model units), culls the bones against the view, then for every mesh that is
@@ -422,7 +422,7 @@ static inline unsigned int *PutTexMatrix(unsigned int *p, const float *e)
    Draft: the control flow and every command written follow retail; the code layout and
    register use are not matched (retail keeps the light command bases in stack slots, and its
    two texture matrix uploads are not merged). */
-void f_025590(CModel *m, ModelPart *part)
+void RenderPart(CModel *m, ModelPart *part)
 {
     unsigned int *p = m->list;
     unsigned int lastBone, lastEnv;
@@ -458,7 +458,7 @@ void f_025590(CModel *m, ModelPart *part)
     LoadTransform((const Matrix *)&m->view);
     __asm__ volatile(VFPU_BEGIN "lv.s S400, %0\n\tvscl.t C700, C700, S400\n\tvscl.t C710, C710, S400\n\t"
                      "vscl.t C720, C720, S400" VFPU_END
-                     : : "m"(D_1a1918) : "memory");
+                     : : "m"(kRenderViewScale) : "memory");
     StoreTransform((Matrix *)&v);
     *p = 0x3c000000;
     p++;
@@ -486,7 +486,7 @@ void f_025590(CModel *m, ModelPart *part)
     p++;
     *p = 0x3d000000 | F24(&v.m[14]);
     p++;
-    f_02546c(m);
+    CullBones(m);
     for (k = 0; k < part->count; k++) {
         ModelPartEntry *e = &part->e[k];
         unsigned int kind;
@@ -583,7 +583,7 @@ void f_025590(CModel *m, ModelPart *part)
             *p = m->boneCmd;
             p++;
         }
-        p = f_026898(p, (PrimList *)e->mesh, m->texSet);
+        p = WritePrimListCalls(p, (PrimList *)e->mesh, m->texSet);
         if (e->kind != 256)
             continue;
         if (m->envTex == 0 || m->envColour == 0)
@@ -595,7 +595,7 @@ void f_025590(CModel *m, ModelPart *part)
         p++;
         *p = m->envColour | 0x55000000;
         p++;
-        p = f_024a3c(m->envTex, p);
+        p = WriteTextureSelectCached(m->envTex, p);
         *p = 0x1e000001;
         p++;
         *p = 0xc0000301;
@@ -610,18 +610,18 @@ void f_025590(CModel *m, ModelPart *part)
         p++;
         *p = 0x17000000;
         p++;
-        p = f_0269e8(p, (PrimList *)e->mesh);
+        p = WritePrimListCallsUntextured(p, (PrimList *)e->mesh);
     }
     m->list = p;
 }
 
-/* @draft 0x025eb8 us f_025eb8
-   WHAT IT DOES: Draws one part of a model faded: like f_025590, but in two passes. The first
+/* @draft 0x025eb8 us RenderPartFaded
+   WHAT IT DOES: Draws one part of a model faded: like RenderPart, but in two passes. The first
    writes the meshes at full alpha into the stencil only (colour writes masked); the second
    draws them with every material alpha scaled by the fade level (0 to 255) where the stencil
    was set, and only this pass adds the environment mapped layer of kind 256 meshes.
-   Draft: same state as f_025590 (behaviour follows retail, layout and registers do not). */
-void f_025eb8(CModel *m, ModelPart *part, int fade)
+   Draft: same state as RenderPart (behaviour follows retail, layout and registers do not). */
+void RenderPartFaded(CModel *m, ModelPart *part, int fade)
 {
     unsigned int *p = m->list;
     unsigned int lastBone, lastEnv;
@@ -657,7 +657,7 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
     LoadTransform((const Matrix *)&m->view);
     __asm__ volatile(VFPU_BEGIN "lv.s S400, %0\n\tvscl.t C700, C700, S400\n\tvscl.t C710, C710, S400\n\t"
                      "vscl.t C720, C720, S400" VFPU_END
-                     : : "m"(D_1a191c) : "memory");
+                     : : "m"(kFadeViewScale) : "memory");
     StoreTransform((Matrix *)&v);
     *p = 0x3c000000;
     p++;
@@ -685,7 +685,7 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
     p++;
     *p = 0x3d000000 | F24(&v.m[14]);
     p++;
-    f_02546c(m);
+    CullBones(m);
     for (pass = 0; pass < 2; pass++) {
         if (pass == 0) {
             *p = 0xe8ffffff;
@@ -796,7 +796,7 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
                 *p = m->boneCmd;
                 p++;
             }
-            p = f_026898(p, (PrimList *)e->mesh, m->texSet);
+            p = WritePrimListCalls(p, (PrimList *)e->mesh, m->texSet);
             if (pass == 0)
                 continue;
             if (e->kind != 256)
@@ -807,7 +807,7 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
             p++;
             *p = m->envColour | 0x55000000;
             p++;
-            p = f_024a3c(m->envTex, p);
+            p = WriteTextureSelectCached(m->envTex, p);
             *p = 0x1e000001;
             p++;
             *p = 0xc0000301;
@@ -822,17 +822,17 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
             p++;
             *p = 0x17000000;
             p++;
-            p = f_0269e8(p, (PrimList *)e->mesh);
+            p = WritePrimListCallsUntextured(p, (PrimList *)e->mesh);
         }
     }
     m->list = p;
 }
 
-/* @implements 0x026898 us f_026898
+/* @implements 0x026898 us WritePrimListCalls
    WHAT IT DOES: Writes the GE calls that draw a primitive list: a call to the list's own
    commands, then each primitive's texture selection and command list. Returns the end of the
    list. */
-unsigned int *f_026898(unsigned int *p, PrimList *l, int idx)
+unsigned int *WritePrimListCalls(unsigned int *p, PrimList *l, int idx)
 {
     unsigned int i;
     int a = l->list;
@@ -842,20 +842,20 @@ unsigned int *f_026898(unsigned int *p, PrimList *l, int idx)
     *p = (a & 0xffffff) | 0x0a000000;
     p++;
     for (i = 0; i < l->count; i++)
-        p = f_026948(p, l->prim[i], idx);
+        p = WritePrimCall(p, l->prim[i], idx);
     return p;
 }
 
-/* @implements 0x026948 us f_026948
+/* @implements 0x026948 us WritePrimCall
    WHAT IT DOES: Writes the GE commands that draw one primitive with its texture number idx:
    texture mapping on with that texture selected (only if it changed), or off when it has none,
    then a call to the primitive's command list. Returns the end of the list. */
-unsigned int *f_026948(unsigned int *p, char *prim, int idx)
+unsigned int *WritePrimCall(unsigned int *p, char *prim, int idx)
 {
     int a;
 
     if (((CInfo **)prim)[idx]) {
-        p = f_024a3c(((CInfo **)prim)[idx], p);
+        p = WriteTextureSelectCached(((CInfo **)prim)[idx], p);
         *p = 0x1e000001;
     } else {
         *p = 0x1e000000;
@@ -869,26 +869,26 @@ unsigned int *f_026948(unsigned int *p, char *prim, int idx)
     return p;
 }
 
-/* @implements 0x0269e8 us f_0269e8
+/* @implements 0x0269e8 us WritePrimListCallsUntextured
    WHAT IT DOES: Writes the GE calls of every primitive of a list without textures, between two
    render state commands. Returns the end of the list. */
-unsigned int *f_0269e8(unsigned int *p, PrimList *l)
+unsigned int *WritePrimListCallsUntextured(unsigned int *p, PrimList *l)
 {
     unsigned int i;
 
     *p = 0xc9000000;
     p++;
     for (i = 0; i < l->count; i++)
-        p = f_026a6c(p, (int)l->prim[i]);
+        p = WritePrimCommandCall(p, (int)l->prim[i]);
     *p = 0xc9000100;
     p++;
     return p;
 }
 
-/* @implements 0x026a6c us f_026a6c
+/* @implements 0x026a6c us WritePrimCommandCall
    WHAT IT DOES: Writes a GE call to a primitive's command list (16 bytes into it). Returns the
    end of the list. */
-unsigned int *f_026a6c(unsigned int *p, int prim)
+unsigned int *WritePrimCommandCall(unsigned int *p, int prim)
 {
     int a = prim + 16;
 
