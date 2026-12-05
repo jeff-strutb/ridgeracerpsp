@@ -14,13 +14,15 @@ int sceKernelCheckCallback(void);
 int sceKernelDelayThread(int usec);
 unsigned int sceKernelGetSystemTimeLow(void);
 
-int f_027850(const char *name, int flags, int mode);
-int f_02793c(int fd);
-int f_027958(int fd, void *buf, int size);
-int f_02799c(int fd);
-int f_027bac(int fd, int wait, long long *res);
-void f_087f34(void *);
+void NetSessionFrame(void *);
+int FrameMicroseconds(void *job);
 }
+
+int OpenDataFile(const char *name, int flags, int mode);
+int CloseDataFile(int fd);
+int ReadDataFile(int fd, void *buf, int size);
+int GetDataFileSize(int fd);
+int WaitDataFileAsync(int fd, int wait, long long *res);
 
 /* A mark in a two ended heap: which end, and how far it had grown. */
 struct Mark {
@@ -29,9 +31,9 @@ struct Mark {
 };
 
 extern "C" {
-Mark f_0996b0(void *heap, int side);
-void *f_099684(void *heap, int size, int fromTop);
-void f_0996dc(void *heap, Mark m);
+Mark StackHeapMark(void *heap, int side);
+void *StackHeapAlloc(void *heap, int size, int fromTop);
+void StackHeapRelease(void *heap, Mark m);
 }
 
 typedef int (*IoDone)(int fd, int result, int arg);
@@ -104,8 +106,13 @@ struct UnpackQueue {
     bool Empty() { return tail == head; }
 };
 
-/* A package placed in memory. */
-struct PackageLoader {
+/* A package placed in memory: one archive entry of RRP.DAT whose files are found by name. */
+class CPackage {
+public:
+    void Allocate(const char *name, void *heap, int fromTop);
+    void Release();
+    void PlaceFile(int file);
+    void *FindFile(const char *name);
     int package;
     void *raw;
     unsigned char *buf;
@@ -170,7 +177,7 @@ public:
 
 /* The decoder of the packed format; it keeps no state of its own. */
 struct Lz {
-    void f_002fe8(unsigned char **dst, unsigned char **src);
+    void DecodeStep(unsigned char **dst, unsigned char **src);
 };
 
 /* The system clock, read through memory. */
@@ -180,11 +187,11 @@ static inline unsigned int Now()
     return t;
 }
 
-/* @implements 0x002edc us f_002edc
+/* @implements 0x002edc us UnpackSteps
    WHAT IT DOES: Unpacks a compressed block, 100 steps at a time, until it is done or the time
    budget (in microseconds) runs out. Returns whether the block is finished.
    An inline function emitted out of line, so retail places it after the constructors. */
-inline int f_002edc(Unpack *u, int budget)
+inline int UnpackSteps(Unpack *u, int budget)
 {
     Lz lz;
     unsigned int start;
@@ -192,14 +199,14 @@ inline int f_002edc(Unpack *u, int budget)
 
     if (budget == 0x7fffffff) {
         while (u->src < u->end)
-            lz.f_002fe8(&u->dst, &u->src);
+            lz.DecodeStep(&u->dst, &u->src);
     } else {
         start = Now();
         while ((int)(Now() - start) <= budget) {
             for (n = 0; n < 100; n++) {
                 if (!(u->src < u->end))
                     goto done;
-                lz.f_002fe8(&u->dst, &u->src);
+                lz.DecodeStep(&u->dst, &u->src);
             }
         }
     }
@@ -209,218 +216,216 @@ done:
 
 
 extern "C" {
-int f_001088(void *job);
-void f_002a74(PackageLoader *l, int file);
-void f_002de4(FileLoader *l);
+void FileLoaderPlace(FileLoader *l);
 }
 
 extern void *g_mainLoopJob;
 extern char g_netSession[];
 
-extern IoDone D_1d9c30;
-extern int D_1d9c34;
-extern int D_1d9c38;
-extern int D_1d9c3c;
-extern unsigned char D_1d9c40;
-extern int D_1d9c44;
-extern int D_1d9c48;
-extern void *D_1d9c4c;
-extern int D_1d9c50;
-extern int D_1d9c54;
-extern int D_1d9c58;
+extern IoDone g_asyncDone;
+extern int g_asyncDoneArg;
+extern int g_bytesRequested;
+extern int g_asyncFd;
+extern unsigned char g_fileReadBusy;
+extern int g_archiveReadBusy;
+extern int g_asyncResult;
+extern void *g_archiveBuf;
+extern int g_archiveBytes;
+extern int g_archiveSeekPos;
+extern int g_archiveRetrying;
 
-extern int D_1b8c00;
-extern Package D_1b8c04[];
+extern int g_loadMode;
+extern Package g_packageTable[];
 extern File g_fileTable[];
-extern int D_1d106c;
-extern int D_1d1070;
-extern int D_1dd4ac;
-extern Wanted D_1dd4b0[64];
+extern int g_packageCount;
+extern int g_fileCount;
+extern int g_archiveFd;
+extern Wanted g_wantedList[64];
 
 UnpackQueue g_startupFlags;
-System::CLoadJob D_1da468;
+System::CLoadJob g_loadJob;
 
 extern "C" {
 
-/* @implements 0x001570 us f_001570
+/* @implements 0x001570 us AsyncRead
    WHAT IT DOES: Starts an asynchronous read of the open file, remembering the function to call
    when it completes and its argument, and counts the bytes asked for. */
-int f_001570(int fd, void *buf, int size, IoDone done, int arg)
+int AsyncRead(int fd, void *buf, int size, IoDone done, int arg)
 {
-    D_1d9c38 += size;
-    D_1d9c30 = done;
-    D_1d9c34 = arg;
+    g_bytesRequested += size;
+    g_asyncDone = done;
+    g_asyncDoneArg = arg;
     sceIoReadAsync(fd, buf, size);
     return 0;
 }
 
-/* @implements 0x0015ac us f_0015ac
+/* @implements 0x0015ac us AsyncSeek
    WHAT IT DOES: Starts an asynchronous seek in the open file, remembering the function to call
    when it completes and its argument. */
-int f_0015ac(int fd, int offset, int whence, IoDone done, int arg)
+int AsyncSeek(int fd, int offset, int whence, IoDone done, int arg)
 {
-    D_1d9c30 = done;
-    D_1d9c34 = arg;
+    g_asyncDone = done;
+    g_asyncDoneArg = arg;
     sceIoLseekAsync(fd, offset, whence);
     return 0;
 }
 
-/* @implements 0x0015f8 us f_0015f8
+/* @implements 0x0015f8 us LoadFile
    WHAT IT DOES: Reads a whole file into a newly allocated buffer and returns it, storing its
    size if asked; when the file cannot be opened it returns nothing and a size of 0. */
-void *f_0015f8(const char *name, int *sizeOut)
+void *LoadFile(const char *name, int *sizeOut)
 {
     int fd, size;
     void *buf;
 
-    fd = f_027850(name, 0, 2);
+    fd = OpenDataFile(name, 0, 2);
     if (fd < 0) {
         *sizeOut = 0;
         return 0;
     }
-    size = f_02799c(fd);
+    size = GetDataFileSize(fd);
     buf = malloc(size);
-    f_027958(fd, buf, size);
-    f_02793c(fd);
+    ReadDataFile(fd, buf, size);
+    CloseDataFile(fd);
     sceKernelDcacheWritebackAll();
     if (sizeOut)
         *sizeOut = size;
     return buf;
 }
 
-/* @implements 0x001698 us f_001698
+/* @implements 0x001698 us PollAsyncIo
    WHAT IT DOES: Polls the asynchronous read or seek in progress. When it has finished it calls
    the completion function with the bytes transferred (0 on an error). Returns 0 when nothing is
    in progress, 1 otherwise. */
-int f_001698(void)
+int PollAsyncIo(void)
 {
     long long res;
     int r;
 
-    if (D_1d9c44 == 0 && D_1d9c40 == 0)
+    if (g_archiveReadBusy == 0 && g_fileReadBusy == 0)
         return 0;
-    r = f_027bac(D_1d9c3c, 1, &res);
+    r = WaitDataFileAsync(g_asyncFd, 1, &res);
     if (r == 0) {
-        if (D_1d9c30)
-            D_1d9c30(D_1d9c3c, (int)res, D_1d9c34);
+        if (g_asyncDone)
+            g_asyncDone(g_asyncFd, (int)res, g_asyncDoneArg);
     } else if (r < 0) {
-        if (D_1d9c30)
-            D_1d9c30(D_1d9c3c, 0, D_1d9c34);
+        if (g_asyncDone)
+            g_asyncDone(g_asyncFd, 0, g_asyncDoneArg);
     }
     return 1;
 }
 
-/* @implements 0x001744 us f_001744
+/* @implements 0x001744 us OnFileReadDone
    WHAT IT DOES: Completion of a plain file read: closes the file, makes the data visible to
    the hardware and marks the reader idle. */
-int f_001744(int unused, int result, int fd)
+int OnFileReadDone(int unused, int result, int fd)
 {
-    D_1d9c30 = 0;
-    f_02793c(fd);
+    g_asyncDone = 0;
+    CloseDataFile(fd);
     sceKernelDcacheWritebackAll();
-    D_1d9c40 = 0;
+    g_fileReadBusy = 0;
     return 0;
 }
 
-/* @implements 0x00177c us f_00177c
+/* @implements 0x00177c us GetFileSizeByName
    WHAT IT DOES: Returns the size of a file; stops the game if it cannot be opened. */
-int f_00177c(const char *name)
+int GetFileSizeByName(const char *name)
 {
     int fd, size;
 
-    fd = f_027850(name, 0, 2);
+    fd = OpenDataFile(name, 0, 2);
     if (fd < 0)
         for (;;)
             ;
-    size = f_02799c(fd);
-    f_02793c(fd);
+    size = GetDataFileSize(fd);
+    CloseDataFile(fd);
     return size;
 }
 
-/* @implements 0x0017d4 us f_0017d4
+/* @implements 0x0017d4 us StartFileRead
    WHAT IT DOES: Opens a file and starts reading it into the buffer in the background; the file
    is closed when the read completes. Stops the game if the file cannot be opened. */
-void f_0017d4(void *buf, const char *name, int size)
+void StartFileRead(void *buf, const char *name, int size)
 {
     int fd;
 
-    fd = f_027850(name, 0, 2);
+    fd = OpenDataFile(name, 0, 2);
     if (fd < 0)
         for (;;)
             ;
-    D_1d9c40 = 1;
-    D_1d9c3c = fd;
-    D_1d9c44 = 0;
-    D_1d9c48 = f_001570(fd, buf, size, f_001744, fd);
+    g_fileReadBusy = 1;
+    g_asyncFd = fd;
+    g_archiveReadBusy = 0;
+    g_asyncResult = AsyncRead(fd, buf, size, OnFileReadDone, fd);
 }
 
-/* @implements 0x001860 us f_001860
+/* @implements 0x001860 us LoadFileWait
    WHAT IT DOES: Reads a whole file into a newly allocated buffer through the asynchronous
    reader, waiting for it, and returns the buffer (and its size if asked). */
-void *f_001860(const char *name, int *sizeOut)
+void *LoadFileWait(const char *name, int *sizeOut)
 {
     int size;
     void *buf;
 
-    size = f_00177c(name);
+    size = GetFileSizeByName(name);
     buf = malloc(size);
-    f_0017d4(buf, name, size);
-    while (f_001698())
+    StartFileRead(buf, name, size);
+    while (PollAsyncIo())
         ;
     if (sizeOut)
         *sizeOut = size;
     return buf;
 }
 
-/* @implements 0x0018dc us f_0018dc
+/* @implements 0x0018dc us OnArchiveReadDone
    WHAT IT DOES: Completion of a read from RRP.DAT: if fewer bytes arrived than asked for it
    reads again, otherwise the reader is idle and the data is made visible to the hardware. */
-int f_0018dc(int fd, int result, int arg)
+int OnArchiveReadDone(int fd, int result, int arg)
 {
-    D_1d9c30 = 0;
-    if (result == D_1d9c50) {
-        D_1d9c44 = 0;
-        D_1d9c58 = 0;
+    g_asyncDone = 0;
+    if (result == g_archiveBytes) {
+        g_archiveReadBusy = 0;
+        g_archiveRetrying = 0;
         sceKernelDcacheWritebackAll();
     } else {
-        D_1d9c58 = 1;
-        D_1d9c48 = f_001570(D_1d9c3c, D_1d9c4c, D_1d9c50, f_0018dc, 0);
+        g_archiveRetrying = 1;
+        g_asyncResult = AsyncRead(g_asyncFd, g_archiveBuf, g_archiveBytes, OnArchiveReadDone, 0);
     }
     return 0;
 }
 
-/* @implements 0x00195c us f_00195c
+/* @implements 0x00195c us OnArchiveSeekDone
    WHAT IT DOES: Completion of a seek in RRP.DAT: if it did not reach the wanted position it
    seeks again, otherwise it starts reading the wanted bytes. */
-int f_00195c(int fd, int result, int arg)
+int OnArchiveSeekDone(int fd, int result, int arg)
 {
-    D_1d9c30 = 0;
-    if (result == D_1d9c54) {
-        D_1d9c58 = 0;
-        D_1d9c48 = f_001570(D_1d9c3c, D_1d9c4c, D_1d9c50, f_0018dc, 0);
+    g_asyncDone = 0;
+    if (result == g_archiveSeekPos) {
+        g_archiveRetrying = 0;
+        g_asyncResult = AsyncRead(g_asyncFd, g_archiveBuf, g_archiveBytes, OnArchiveReadDone, 0);
     } else {
-        D_1d9c58 = 1;
-        D_1d9c48 = f_0015ac(D_1d9c3c, D_1d9c54, 0, f_00195c, 0);
+        g_archiveRetrying = 1;
+        g_asyncResult = AsyncSeek(g_asyncFd, g_archiveSeekPos, 0, OnArchiveSeekDone, 0);
     }
     return 0;
 }
 
-/* @implements 0x0019f4 us f_0019f4
+/* @implements 0x0019f4 us StartArchiveRead
    WHAT IT DOES: Starts reading a run of 2048 byte sectors of RRP.DAT into the buffer in the
    background: a seek, then the read. */
-void f_0019f4(void *buf, int sector, int sectors)
+void StartArchiveRead(void *buf, int sector, int sectors)
 {
-    D_1d9c4c = buf;
-    D_1d9c50 = sectors << 11;
-    D_1d9c54 = sector << 11;
-    D_1d9c44 = 1;
-    D_1d9c48 = f_0015ac(D_1d9c3c, sector << 11, 0, f_00195c, 0);
+    g_archiveBuf = buf;
+    g_archiveBytes = sectors << 11;
+    g_archiveSeekPos = sector << 11;
+    g_archiveReadBusy = 1;
+    g_asyncResult = AsyncSeek(g_asyncFd, sector << 11, 0, OnArchiveSeekDone, 0);
 }
 
-/* @implements 0x001a60 us f_001a60
+/* @implements 0x001a60 us QueueUnpack
    WHAT IT DOES: Adds a compressed block that has just been read to the unpack queue: where the
    packed bytes start and end and where the unpacked data goes. */
-void f_001a60(UnpackQueue *q, Request r)
+void QueueUnpack(UnpackQueue *q, Request r)
 {
     q->req[q->tail] = r;
     int t = q->tail;
@@ -435,26 +440,26 @@ void f_001a60(UnpackQueue *q, Request r)
     q->tail = (t + 1) & 31;
 }
 
-/* @implements 0x001b3c us f_001b3c
+/* @implements 0x001b3c us StepUnpack
    WHAT IT DOES: Unpacks the block at the head of the queue for whatever time is left in this
    frame (or without limit when the queue is not timed). When the block is done it records where
    each file of its package now lies and moves to the next block. */
-void f_001b3c(UnpackQueue *q)
+void StepUnpack(UnpackQueue *q)
 {
     int budget;
     Request *r;
     int i;
 
     if (!q->Empty()) {
-        budget = 15800 - f_001088(g_mainLoopJob);
+        budget = 15800 - FrameMicroseconds(g_mainLoopJob);
         if (budget < 0)
             budget = 15800;
         if (q->timed == 0)
             budget = 0x7fffffff;
-        if (f_002edc(&q->work[q->head], budget)) {
+        if (UnpackSteps(&q->work[q->head], budget)) {
             r = &q->req[q->head];
             for (i = r->first; i < r->last; i++)
-                f_002a74((PackageLoader *)r->owner, i);
+                ((CPackage *)r->owner)->PlaceFile(i);
             q->head = (q->head + 1) & 31;
         }
     }
@@ -483,25 +488,25 @@ int System::CLoadJob::Step()
     Request *r;
 
     sceKernelCheckCallback();
-    f_001b3c(&g_startupFlags);
+    StepUnpack(&g_startupFlags);
     if (busy == 1) {
-        if (f_001698())
+        if (PollAsyncIo())
             return 0;
         busy = 0;
         ring.Pop();
         if (cur.type == 1) {
-            f_002de4((FileLoader *)cur.owner);
+            FileLoaderPlace((FileLoader *)cur.owner);
         } else if (cur.type == 2) {
-            if (D_1b8c00 == 2) {
+            if (g_loadMode == 2) {
                 if (cur.packedSize) {
-                    f_001a60(&g_startupFlags, cur);
+                    QueueUnpack(&g_startupFlags, cur);
                 } else {
                     int i;
                     for (i = cur.first; i < cur.last; i++)
-                        f_002a74((PackageLoader *)cur.owner, i);
+                        ((CPackage *)cur.owner)->PlaceFile(i);
                 }
             } else {
-                f_002a74((PackageLoader *)cur.owner, cur.file);
+                ((CPackage *)cur.owner)->PlaceFile(cur.file);
             }
         }
     }
@@ -509,12 +514,12 @@ int System::CLoadJob::Step()
     if (!ring.Empty()) {
         int mode;
         *r = ring.Front();
-        mode = D_1b8c00;
+        mode = g_loadMode;
         busy = 1;
         if (mode == 2)
-            f_0019f4(cur.buf, cur.sector, cur.sectors);
+            StartArchiveRead(cur.buf, cur.sector, cur.sectors);
         else
-            f_0017d4(cur.buf, cur.name, cur.size);
+            StartFileRead(cur.buf, cur.name, cur.size);
     }
     return 0;
 }
@@ -527,98 +532,98 @@ void System::CLoadJob::End()
 
 extern "C" {
 
-/* @implements 0x001e34 us f_001e34
+/* @implements 0x001e34 us WaitLoadJob
    WHAT IT DOES: Waits until every queued read and every queued unpack has finished, stepping
    the load job by hand and keeping the pad alive meanwhile. */
-void f_001e34(System::CLoadJob *job)
+void WaitLoadJob(System::CLoadJob *job)
 {
     while (job->busy || !job->ring.Empty() || !g_startupFlags.Empty()) {
         job->Step();
-        f_087f34(g_netSession);
+        NetSessionFrame(g_netSession);
         sceKernelDelayThread(100);
     }
 }
 
-/* @implements 0x001ecc us f_001ecc
+/* @implements 0x001ecc us QueueFileRead
    WHAT IT DOES: Allocates a buffer the size of a loose file and queues a read of the file into
    it; returns the buffer, and its size if asked. */
-void *f_001ecc(const char *name, int *sizeOut)
+void *QueueFileRead(const char *name, int *sizeOut)
 {
     int size;
     void *buf;
 
-    size = f_00177c(name);
+    size = GetFileSizeByName(name);
     buf = malloc(size);
     Request r = { 0, 0, buf, name, 0, size };
-    D_1da468.Add(r);
+    g_loadJob.Add(r);
     if (sizeOut)
         *sizeOut = size;
     return buf;
 }
 
-/* @implements 0x001ff4 us f_001ff4
+/* @implements 0x001ff4 us OpenArchive
    WHAT IT DOES: Switches loading to the RRP.DAT archive: opens it (stopping the game if it is
    missing), makes it the reader's file and clears every load request. */
-void f_001ff4(void)
+void OpenArchive(void)
 {
-    void f_002304(void);
+    void ClearWanted(void);
 
-    D_1b8c00 = 2;
-    D_1dd4ac = f_027850("RRP.DAT", 0, 2);
-    if (D_1dd4ac < 0)
+    g_loadMode = 2;
+    g_archiveFd = OpenDataFile("RRP.DAT", 0, 2);
+    if (g_archiveFd < 0)
         for (;;)
             ;
-    D_1d9c3c = D_1dd4ac;
-    f_002304();
+    g_asyncFd = g_archiveFd;
+    ClearWanted();
 }
 
-/* @implements 0x00204c us f_00204c
+/* @implements 0x00204c us CloseArchive
    WHAT IT DOES: Closes the RRP.DAT archive if loading uses it. */
-void f_00204c(void)
+void CloseArchive(void)
 {
-    if (D_1b8c00 == 2)
-        f_02793c(D_1dd4ac);
+    if (g_loadMode == 2)
+        CloseDataFile(g_archiveFd);
 }
 
-/* @implements 0x002084 us f_002084
+/* @implements 0x002084 us FindPackage
    WHAT IT DOES: Finds a package by name; -1 if there is none. */
-int f_002084(const char *name)
+int FindPackage(const char *name)
 {
     int i;
 
-    for (i = 0; i < D_1d106c; i++)
-        if (strcmp(D_1b8c04[i].name, name) == 0)
+    for (i = 0; i < g_packageCount; i++)
+        if (strcmp(g_packageTable[i].name, name) == 0)
             return i;
     return -1;
 }
 
-/* @implements 0x002108 us f_002108
+/* @implements 0x002108 us PackageBufferSize
    WHAT IT DOES: Returns the memory a package needs. From RRP.DAT that is its sectors, or for a
    compressed package the larger of its sectors and its unpacked size plus the packed data,
    with room for alignment; the result is remembered. */
-int f_002108(int i)
+int PackageBufferSize(int i)
 {
-    if (D_1b8c00 == 2) {
-        if (D_1b8c04[i].packed == 0) {
-            D_1b8c04[i].bufSize = D_1b8c04[i].sectors << 11;
+    if (g_loadMode == 2) {
+        if (g_packageTable[i].packed == 0) {
+            g_packageTable[i].bufSize = g_packageTable[i].sectors << 11;
         } else {
-            int a = D_1b8c04[i].size + D_1b8c04[i].extra;
-            if (a < D_1b8c04[i].sectors << 11)
-                a = D_1b8c04[i].sectors << 11;
-            D_1b8c04[i].bufSize = a + 127;
+            int a = g_packageTable[i].size + g_packageTable[i].extra;
+            if (a < g_packageTable[i].sectors << 11)
+                a = g_packageTable[i].sectors << 11;
+            g_packageTable[i].bufSize = a + 127;
         }
     }
-    return D_1b8c04[i].bufSize;
+    return g_packageTable[i].bufSize;
 }
 
-/* @implements 0x002184 us f_002184
+/* @implements 0x002184 us FindFileInPackage
    WHAT IT DOES: Finds a file by name among the files of one package; -1 if it is not there. */
-int f_002184(const char *name, int package)
+int FindFileInPackage(const char *name, int package)
 {
     int i;
-    int last = D_1b8c04[package].last;
+    int last = g_packageTable[package].last;
 
-    for (i = D_1b8c04[package].first; i < last; i++)
+    for (i = g_packageTable[package].first; i < last; i++)
         if (strcmp(g_fileTable[i].name, name) == 0)
             return i;
     return -1;
@@ -628,69 +633,73 @@ int f_002184(const char *name, int package)
    WHAT IT DOES: Finds a file by its name and its package's name. */
 int FindFileIndex(const char *name, const char *package)
 {
-    return f_002184(name, f_002084(package));
+    return FindFileInPackage(name, FindPackage(package));
 }
 
-/* @implements 0x002260 us f_002260
+/* @implements 0x002260 us FindFileByName
    WHAT IT DOES: Finds a file by name among all files; -1 if there is none. */
-int f_002260(const char *name)
+int FindFileByName(const char *name)
 {
     int i;
 
-    for (i = 0; i < D_1d1070; i++)
+    for (i = 0; i < g_fileCount; i++)
         if (strcmp(g_fileTable[i].name, name) == 0)
             return i;
     return -1;
 }
 
-/* @implements 0x0022e4 us f_0022e4
+}
+
+/* @implements 0x0022e4 us _Z11GetFileSizei
    WHAT IT DOES: Returns the size of a file. */
-int f_0022e4(int i)
+int GetFileSize(int i)
 {
     return g_fileTable[i].size;
 }
 
-/* @implements 0x002304 us f_002304
+extern "C" {
+
+/* @implements 0x002304 us ClearWanted
    WHAT IT DOES: Clears every package and file wanted mark and the list of what to load. */
-void f_002304(void)
+void ClearWanted(void)
 {
     int i;
 
-    for (i = 0; i < D_1d106c; i++)
-        D_1b8c04[i].wanted = 0;
-    for (i = 0; i < D_1d1070; i++)
+    for (i = 0; i < g_packageCount; i++)
+        g_packageTable[i].wanted = 0;
+    for (i = 0; i < g_fileCount; i++)
         g_fileTable[i].wanted = 0;
     for (i = 0; i < 64; i++) {
-        D_1dd4b0[i].file = 0;
-        D_1dd4b0[i].package = 0;
+        g_wantedList[i].file = 0;
+        g_wantedList[i].package = 0;
     }
 }
 
-/* @implements 0x002380 us f_002380
+/* @implements 0x002380 us WantFile
    WHAT IT DOES: Marks one file of a package as wanted. */
-void f_002380(const char *name, const char *package)
+void WantFile(const char *name, const char *package)
 {
-    g_fileTable[f_002184(name, f_002084(package))].wanted = 1;
+    g_fileTable[FindFileInPackage(name, FindPackage(package))].wanted = 1;
 }
 
-/* @implements 0x0023d4 us f_0023d4
+/* @implements 0x0023d4 us WantPackage
    WHAT IT DOES: Marks a whole package as wanted. */
-void f_0023d4(const char *package)
+void WantPackage(const char *package)
 {
-    D_1b8c04[f_002084(package)].wanted = 1;
+    g_packageTable[FindPackage(package)].wanted = 1;
 }
 
-/* @implements 0x002410 us f_002410
+/* @implements 0x002410 us BuildWantedList
    WHAT IT DOES: Builds the list of what to load from the wanted marks: a whole package when it
    is wanted or every one of its files is, otherwise each wanted file on its own. */
-void f_002410(void)
+void BuildWantedList(void)
 {
     int n = 0;
     int i, j;
 
-    for (i = 0; i < D_1d106c; i++) {
-        if (!D_1b8c04[i].wanted) {
-            int first = D_1b8c04[i].first, last = D_1b8c04[i].last;
+    for (i = 0; i < g_packageCount; i++) {
+        if (!g_packageTable[i].wanted) {
+            int first = g_packageTable[i].first, last = g_packageTable[i].last;
             if (first == last)
                 continue;
             for (j = first; j < last; j++)
@@ -699,64 +708,67 @@ void f_002410(void)
             if (j < last) {
                 for (j = first; j < last; j++) {
                     if (g_fileTable[j].wanted == 1) {
-                        D_1dd4b0[n].file = g_fileTable[j].name;
-                        D_1dd4b0[n].package = D_1b8c04[i].name;
+                        g_wantedList[n].file = g_fileTable[j].name;
+                        g_wantedList[n].package = g_packageTable[i].name;
                         n++;
                     }
                 }
                 continue;
             }
         }
-        D_1dd4b0[n].package = D_1b8c04[i].name;
-        D_1dd4b0[n].file = 0;
+        g_wantedList[n].package = g_packageTable[i].name;
+        g_wantedList[n].file = 0;
         n++;
     }
 }
 
-/* @implements 0x002550 us f_002550
+/* @implements 0x002550 us GetWantedEntry
    WHAT IT DOES: Returns one entry of the list of what to load. */
-void f_002550(int i, const char **file, const char **package)
+void GetWantedEntry(int i, const char **file, const char **package)
 {
-    *file = D_1dd4b0[i].file;
-    *package = D_1dd4b0[i].package;
+    *file = g_wantedList[i].file;
+    *package = g_wantedList[i].package;
 }
 
-/* @implements 0x002574 us f_002574
+/* @implements 0x002574 us WantedBufferSize
    WHAT IT DOES: Adds up the memory every entry of the list of what to load needs, with room
    for each to be aligned. */
-int f_002574(void)
+int WantedBufferSize(void)
 {
     int total = 0;
     int i;
     const char *file, *package;
 
     for (i = 0; i < 64; i++) {
-        f_002550(i, &file, &package);
+        GetWantedEntry(i, &file, &package);
         if (package) {
             if (file == 0)
-                total += f_002108(f_002084(package)) + 127;
+                total += PackageBufferSize(FindPackage(package)) + 127;
             else
-                total += f_0022e4(FindFileIndex(file, package)) + 127;
+                total += GetFileSize(FindFileIndex(file, package)) + 127;
         }
     }
     return total;
 }
 
-/* @implements 0x00260c us f_00260c
+}
+
+/* @implements 0x00260c us _ZN8CPackage8AllocateEPKcPvi
    WHAT IT DOES: Prepares to load a package: finds it and allocates its buffer, from the given
    heap or with malloc, aligned to 128 bytes; no file of it is placed yet. */
-void f_00260c(PackageLoader *l, const char *name, void *heap, int fromTop)
+void CPackage::Allocate(const char *name, void *heap, int fromTop)
 {
+    CPackage *l = this;
     int size;
     int i;
 
     l->heap = heap;
-    l->package = f_002084(name);
-    size = f_002108(l->package);
+    l->package = FindPackage(name);
+    size = PackageBufferSize(l->package);
     if (l->heap) {
-        Mark m = f_0996b0(l->heap, 0);
+        Mark m = StackHeapMark(l->heap, 0);
         l->mark = m;
-        l->raw = f_099684(l->heap, size + 127, fromTop);
+        l->raw = StackHeapAlloc(l->heap, size + 127, fromTop);
     } else {
         l->raw = malloc(size + 127);
     }
@@ -765,19 +777,22 @@ void f_00260c(PackageLoader *l, const char *name, void *heap, int fromTop)
         l->files[i] = 0;
 }
 
-/* @implements 0x0026cc us f_0026cc
+/* @implements 0x0026cc us _ZN8CPackage7ReleaseEv
    WHAT IT DOES: Releases a package's buffer, back to its heap or with free. */
-void f_0026cc(PackageLoader *l)
+void CPackage::Release()
 {
+    CPackage *l = this;
     if (l->package == -1)
         return;
     l->package = -1;
     if (l->heap)
-        f_0996dc(l->heap, l->mark);
+        StackHeapRelease(l->heap, l->mark);
     else
         free(l->raw);
     l->raw = 0;
 }
+
+extern "C" {
 
 /* @draft 0x002734 us f_002734
    WHAT IT DOES: Queues the read of a package from RRP.DAT unless all its files are already
@@ -789,9 +804,9 @@ void f_0026cc(PackageLoader *l)
    the current spelling. The lh (not lhu) loads of first/last/sectors for the halfword
    request fields mean retail's values pass through int (e.g. an inline Request builder
    with int parameters); a plain short-to-short copy gives lhu. Look there next. */
-void f_002734(PackageLoader *l, unsigned char nowait)
+void f_002734(CPackage *l, unsigned char nowait)
 {
-    int n = -(D_1b8c04[l->package].first - D_1b8c04[l->package].last);
+    int n = -(g_packageTable[l->package].first - g_packageTable[l->package].last);
     int i;
 
     for (i = 0; i < n; i++)
@@ -799,99 +814,105 @@ void f_002734(PackageLoader *l, unsigned char nowait)
             break;
     if (i >= n)
         return;
-    if (D_1b8c00 == 2) {
-        Package *p = &D_1b8c04[l->package];
+    if (g_loadMode == 2) {
+        Package *p = &g_packageTable[l->package];
         if (p->packed == 0) {
-            Request r = { D_1b8c00, l, l->buf, 0, 0, 0, p->sector, p->sectors, p->first, p->last };
-            D_1da468.Add(r);
+            Request r = { g_loadMode, l, l->buf, 0, 0, 0, p->sector, p->sectors, p->first, p->last };
+            g_loadJob.Add(r);
         } else {
             unsigned char *at = (unsigned char *)(((int)(l->buf + p->size + p->extra - (p->sectors << 11)) + 127) & -128);
-            Request r = { D_1b8c00, l, at, 0, 0, 0, p->sector, p->sectors, p->first, p->last,
+            Request r = { g_loadMode, l, at, 0, 0, 0, p->sector, p->sectors, p->first, p->last,
                           p->packedSize, at + (p->sectors << 11) - p->packedSize, l->buf };
-            D_1da468.Add(r);
+            g_loadJob.Add(r);
         }
     }
     if (!nowait)
-        f_001e34(&D_1da468);
+        WaitLoadJob(&g_loadJob);
 }
 
-/* @implements 0x002a74 us f_002a74
+}
+
+/* @implements 0x002a74 us _ZN8CPackage9PlaceFileEi
    WHAT IT DOES: Records where one file of a loaded package lies in its buffer. */
-void f_002a74(PackageLoader *l, int file)
+void CPackage::PlaceFile(int file)
 {
+    CPackage *l = this;
     int off = g_fileTable[file].offset;
-    l->files[file - D_1b8c04[l->package].first] = l->buf + off;
+    l->files[file - g_packageTable[l->package].first] = l->buf + off;
 }
 
-/* @implements 0x002acc us f_002acc
+/* @implements 0x002acc us _ZN8CPackage8FindFileEPKc
    WHAT IT DOES: Returns where a file of a loaded package lies; 0 if it is not in the
    package. */
-void *f_002acc(PackageLoader *l, const char *name)
+void *CPackage::FindFile(const char *name)
 {
-    int i = f_002184(name, l->package);
+    CPackage *l = this;
+    int i = FindFileInPackage(name, l->package);
 
     if (i < 0)
         return 0;
-    return l->files[i - D_1b8c04[l->package].first];
+    return l->files[i - g_packageTable[l->package].first];
 }
 
-/* @implements 0x002b34 us f_002b34
+extern "C" {
+
+/* @implements 0x002b34 us FileLoaderAllocate
    WHAT IT DOES: Prepares to load a single file: finds it and allocates its buffer, from the
    given heap or with malloc, aligned to 128 bytes. */
-void f_002b34(FileLoader *l, const char *name, int unused, void *heap, int fromTop)
+void FileLoaderAllocate(FileLoader *l, const char *name, int unused, void *heap, int fromTop)
 {
     int size;
 
     l->heap = heap;
     l->data = 0;
-    l->file = f_002260(name);
-    size = f_0022e4(l->file);
+    l->file = FindFileByName(name);
+    size = GetFileSize(l->file);
     if (l->heap) {
-        Mark m = f_0996b0(l->heap, 0);
+        Mark m = StackHeapMark(l->heap, 0);
         l->mark = m;
-        l->raw = f_099684(l->heap, size + 127, fromTop);
+        l->raw = StackHeapAlloc(l->heap, size + 127, fromTop);
     } else {
         l->raw = malloc(size + 127);
     }
     l->buf = (unsigned char *)(((int)l->raw + 127) & -128);
 }
 
-/* @implements 0x002be8 us f_002be8
+/* @implements 0x002be8 us FileLoaderRelease
    WHAT IT DOES: Releases a single file's buffer, back to its heap or with free. */
-void f_002be8(FileLoader *l)
+void FileLoaderRelease(FileLoader *l)
 {
     if (l->file == -1)
         return;
     l->file = -1;
     if (l->heap)
-        f_0996dc(l->heap, l->mark);
+        StackHeapRelease(l->heap, l->mark);
     else
         free(l->raw);
     l->raw = 0;
 }
 
-/* @implements 0x002c50 us f_002c50
+/* @implements 0x002c50 us FileLoaderLoad
    WHAT IT DOES: Queues the read of a single file from RRP.DAT unless it is already loaded and,
    unless asked not to, waits for the loading to finish. */
-void f_002c50(FileLoader *l, unsigned char nowait)
+void FileLoaderLoad(FileLoader *l, unsigned char nowait)
 {
     if (l->data)
         return;
-    if (D_1b8c00 == 2) {
+    if (g_loadMode == 2) {
         File *f = &g_fileTable[l->file];
         Request r = { 1, l, l->buf, 0, 0, 0, f->sector, f->sectors, l->file, l->file + 1, 0, 0, 0 };
-        D_1da468.Add(r);
+        g_loadJob.Add(r);
     }
     if (!nowait)
-        f_001e34(&D_1da468);
+        WaitLoadJob(&g_loadJob);
 }
 
-/* @implements 0x002de4 us f_002de4
+/* @implements 0x002de4 us FileLoaderPlace
    WHAT IT DOES: Records where a single file's data starts once it is read: the sector read
    from RRP.DAT starts the file's offset within its first sector early. */
-void f_002de4(FileLoader *l)
+void FileLoaderPlace(FileLoader *l)
 {
-    if (D_1b8c00 != 2) {
+    if (g_loadMode != 2) {
         l->data = l->buf;
         return;
     }
@@ -902,9 +923,9 @@ void f_002de4(FileLoader *l)
     l->data = l->buf + g_fileTable[l->file].offset % 2048;
 }
 
-/* @implements 0x002e5c us f_002e5c
+/* @implements 0x002e5c us FileLoaderData
    WHAT IT DOES: Returns a single file's data, or 0 while it is not loaded. */
-void *f_002e5c(FileLoader *l)
+void *FileLoaderData(FileLoader *l)
 {
     return l->data;
 }
