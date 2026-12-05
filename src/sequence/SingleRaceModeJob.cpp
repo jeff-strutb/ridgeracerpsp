@@ -125,7 +125,7 @@ extern System::CGameModeJob g_gameModeJob;
 /* The main loop job, as far as this file reads it. */
 struct MainLoopJobView {
     char m0[11];
-    bool m11;
+    bool pauseMenuOpen;
     bool paused;
 };
 extern MainLoopJobView *g_mainLoopJob;
@@ -1292,7 +1292,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
         }
         if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
             if (GetGhostValue()) {
-                g_mainLoopJob->m11 = 1;
+                g_mainLoopJob->pauseMenuOpen = 1;
                 BgmPauseMusic(g_bgm);
                 queue.push(7);
             }
@@ -1313,7 +1313,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState14PauseMenu()
 {
     switch (StepRaceRulesAndEffects()) {
     case 1:
-        g_mainLoopJob->m11 = 0;
+        g_mainLoopJob->pauseMenuOpen = 0;
         BgmResumeMusic(g_bgm);
         queue.push(6);
         break;
@@ -1351,7 +1351,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState16Replay()
     if (GetRulesResult()) {
         EndRaceKeepResults();
         queue.push(2);
-        g_mainLoopJob->m11 = 0;
+        g_mainLoopJob->pauseMenuOpen = 0;
     }
 }
 
