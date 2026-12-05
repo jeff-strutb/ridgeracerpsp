@@ -223,15 +223,17 @@ void f_04a580(void **self) {
     *self = AnCSwgSubVtable;
 }
 
-/* @implements 0x04a590 us f_04a590
+/* @implements 0x04a590 us _ZN2An7CSwgSubD1Ev
    WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
-void f_04a590(void **self) {
+void AnCSwgSub_dtor(void **self) __asm__("_ZN2An7CSwgSubD1Ev");
+void AnCSwgSub_dtor(void **self) {
     *self = AnCSwgSubVtable;
 }
 
-/* @implements 0x04a5a0 us f_04a5a0
+/* @implements 0x04a5a0 us _ZN2An7CSwgSubD0Ev
    WHAT IT DOES: deleting destructor: stores the vtable address AnCSwgSubVtable into the object and calls operator delete on it. */
-void f_04a5a0(void **self) {
+void AnCSwgSub_deleting_dtor(void **self) __asm__("_ZN2An7CSwgSubD0Ev");
+void AnCSwgSub_deleting_dtor(void **self) {
     *self = AnCSwgSubVtable;
     _ZdlPv(self);
 }
@@ -614,17 +616,19 @@ void f_04d728(void) {
     f_04d68c(0, 0xffff);
 }
 
-/* @implements 0x04d748 us f_04d748
+/* @implements 0x04d748 us _ZN3swg10MemoryBaseD1Ev
    WHAT IT DOES: stores the vtable address SwgMemoryBaseVtable into the object (constructor body with no
    base or members). */
-void f_04d748(void *self) {
+void SwgMemoryBase_dtor(void *self) __asm__("_ZN3swg10MemoryBaseD1Ev");
+void SwgMemoryBase_dtor(void *self) {
     *(void **)self = SwgMemoryBaseVtable;
 }
 
-/* @implements 0x04d758 us f_04d758
+/* @implements 0x04d758 us _ZN3swg10MemoryBaseD0Ev
    WHAT IT DOES: stores the vtable address SwgMemoryBaseVtable into the object, then frees the object
    with operator delete (deleting destructor). */
-void f_04d758(void *self) {
+void SwgMemoryBase_deleting_dtor(void *self) __asm__("_ZN3swg10MemoryBaseD0Ev");
+void SwgMemoryBase_deleting_dtor(void *self) {
     *(void **)self = SwgMemoryBaseVtable;
     _ZdlPv(self);
 }
@@ -647,16 +651,18 @@ void f_04d790(void *self, int v) {
     FLD(int, self, 4) = v;
 }
 
-/* @implements 0x04d798 us f_04d798
+/* @implements 0x04d798 us _ZN3swg12VariableBaseD1Ev
    WHAT IT DOES: stores the vtable address SwgVariableBaseVtable into the object. */
-void f_04d798(void *self) {
+void SwgVariableBase_dtor(void *self) __asm__("_ZN3swg12VariableBaseD1Ev");
+void SwgVariableBase_dtor(void *self) {
     *(void **)self = SwgVariableBaseVtable;
 }
 
-/* @implements 0x04d7a8 us f_04d7a8
+/* @implements 0x04d7a8 us _ZN3swg12VariableBaseD0Ev
    WHAT IT DOES: stores the vtable address SwgVariableBaseVtable into the object, then frees the object
    with operator delete (deleting destructor). */
-void f_04d7a8(void *self) {
+void SwgVariableBase_deleting_dtor(void *self) __asm__("_ZN3swg12VariableBaseD0Ev");
+void SwgVariableBase_deleting_dtor(void *self) {
     *(void **)self = SwgVariableBaseVtable;
     _ZdlPv(self);
 }
@@ -727,16 +733,18 @@ void f_04d824(void *self) {
     (void)self;
 }
 
-/* @implements 0x04db8c us f_04db8c
+/* @implements 0x04db8c us _ZN2An12CSwgRendererD1Ev
    WHAT IT DOES: stores the vtable address SwgRendererVtable into the object. */
-void f_04db8c(void *self) {
+void AnCSwgRenderer_dtor(void *self) __asm__("_ZN2An12CSwgRendererD1Ev");
+void AnCSwgRenderer_dtor(void *self) {
     *(void **)self = SwgRendererVtable;
 }
 
-/* @implements 0x04db9c us f_04db9c
+/* @implements 0x04db9c us _ZN2An12CSwgRendererD0Ev
    WHAT IT DOES: stores the vtable address SwgRendererVtable into the object, then frees it with
    operator delete (deleting destructor). */
-void f_04db9c(void *self) {
+void AnCSwgRenderer_deleting_dtor(void *self) __asm__("_ZN2An12CSwgRendererD0Ev");
+void AnCSwgRenderer_deleting_dtor(void *self) {
     *(void **)self = SwgRendererVtable;
     _ZdlPv(self);
 }
@@ -771,16 +779,18 @@ void f_04dbe4(void *self) {
     (void)self;
 }
 
-/* @implements 0x04dbec us f_04dbec
+/* @implements 0x04dbec us _ZN2An13CSwgRenderer2D1Ev
    WHAT IT DOES: stores the vtable address SwgRendererVtable into the object. */
-void f_04dbec(void *self) {
+void AnCSwgRenderer2_dtor(void *self) __asm__("_ZN2An13CSwgRenderer2D1Ev");
+void AnCSwgRenderer2_dtor(void *self) {
     *(void **)self = SwgRendererVtable;
 }
 
-/* @implements 0x04dbfc us f_04dbfc
+/* @implements 0x04dbfc us _ZN2An13CSwgRenderer2D0Ev
    WHAT IT DOES: stores the vtable address SwgRendererVtable into the object, then frees it with
    operator delete (deleting destructor). */
-void f_04dbfc(void *self) {
+void AnCSwgRenderer2_deleting_dtor(void *self) __asm__("_ZN2An13CSwgRenderer2D0Ev");
+void AnCSwgRenderer2_deleting_dtor(void *self) {
     *(void **)self = SwgRendererVtable;
     _ZdlPv(self);
 }
@@ -833,17 +843,19 @@ void f_04dc5c(void *self) {
     (void)self;
 }
 
-/* @implements 0x04dc64 us f_04dc64
+/* @implements 0x04dc64 us _ZN2An19CSwgSoundControllerD0Ev
    WHAT IT DOES: stores the vtable address SwgSoundControllerVtable into the object, then frees it with
    operator delete (deleting destructor). */
-void f_04dc64(void *self) {
+void AnCSwgSoundController_deleting_dtor(void *self) __asm__("_ZN2An19CSwgSoundControllerD0Ev");
+void AnCSwgSoundController_deleting_dtor(void *self) {
     *(void **)self = SwgSoundControllerVtable;
     _ZdlPv(self);
 }
 
-/* @implements 0x04dc8c us f_04dc8c
+/* @implements 0x04dc8c us _ZN2An19CSwgSoundControllerD1Ev
    WHAT IT DOES: stores the vtable address SwgSoundControllerVtable into the object. */
-void f_04dc8c(void *self) {
+void AnCSwgSoundController_dtor(void *self) __asm__("_ZN2An19CSwgSoundControllerD1Ev");
+void AnCSwgSoundController_dtor(void *self) {
     *(void **)self = SwgSoundControllerVtable;
 }
 
@@ -873,16 +885,18 @@ void f_04dcb4(void *self) {
     (void)self;
 }
 
-/* @implements 0x04dcbc us f_04dcbc
+/* @implements 0x04dcbc us _ZN2An12CSwgCallBackD1Ev
    WHAT IT DOES: stores the vtable address SwgCallbackVtable into the object. */
-void f_04dcbc(void *self) {
+void AnCSwgCallBack_dtor(void *self) __asm__("_ZN2An12CSwgCallBackD1Ev");
+void AnCSwgCallBack_dtor(void *self) {
     *(void **)self = SwgCallbackVtable;
 }
 
-/* @implements 0x04dccc us f_04dccc
+/* @implements 0x04dccc us _ZN2An12CSwgCallBackD0Ev
    WHAT IT DOES: stores the vtable address SwgCallbackVtable into the object, then frees it with
    operator delete (deleting destructor). */
-void f_04dccc(void *self) {
+void AnCSwgCallBack_deleting_dtor(void *self) __asm__("_ZN2An12CSwgCallBackD0Ev");
+void AnCSwgCallBack_deleting_dtor(void *self) {
     *(void **)self = SwgCallbackVtable;
     _ZdlPv(self);
 }
@@ -980,10 +994,11 @@ void f_04e694(void *self) {
     new (self) GuardC694;
 }
 
-/* @implements 0x04e8c0 us f_04e8c0
+/* @implements 0x04e8c0 us _ZN3swg12VariableBaseD2Ev
    WHAT IT DOES: stores the vtable address SwgVariableBaseVtable into the object.
    */
-void f_04e8c0(void *self) {
+void SwgVariableBase_base_dtor(void *self) __asm__("_ZN3swg12VariableBaseD2Ev");
+void SwgVariableBase_base_dtor(void *self) {
     GuardE g;
     *(void **)self = SwgVariableBaseVtable;
 }
@@ -1001,11 +1016,12 @@ char *f_04ebf4(void *a0, char *a1) {
     return v0 + 4;
 }
 
-/* @implements 0x04eec0 us f_04eec0
+/* @implements 0x04eec0 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEED1Ev
    WHAT IT DOES: stores the vtable address AnCASContextVtable into the object, then calls the base
    destructor f_05d6dc (declared throw() so the guard needs no landing pad). */
 extern "C" void f_05d6dc_nt(void *) throw() __asm__("f_05d6dc");
-void f_04eec0(void *self) {
+void AnCASContext_dtor(void *self) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEED1Ev");
+void AnCASContext_dtor(void *self) {
     GuardE g;
     *(void **)self = AnCASContextVtable;
     f_05d6dc_nt(self);
@@ -1251,12 +1267,12 @@ void f_04e6d0(char *s) {
     ((Tree04e6d0 *)s)->~Tree04e6d0();
 }
 
-/* @implements 0x04e8d8 us f_04e8d8
+/* @implements 0x04e8d8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev
    WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs f_04e6d0 on the sub-object at
-   +8 and then the base destructor f_04e8c0 on the object. */
+   +8 and then the base destructor SwgVariableBase_base_dtor on the object. */
 struct Base8c0 {
     int vt, x;
-    ~Base8c0() { f_04e8c0(this); }
+    ~Base8c0() { SwgVariableBase_base_dtor(this); }
 };
 struct Mem6d0 {
     ~Mem6d0() { f_04e6d0((char *)this); }
@@ -1265,7 +1281,8 @@ struct Der8d8 : Base8c0 {
     Mem6d0 m;
     ~Der8d8() { *(void **)this = ASSObjectVtable; }
 };
-void f_04e8d8(char *a0) {
+void ASSObject_base_dtor(char *a0) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
+void ASSObject_base_dtor(char *a0) {
     GuardE g;
     ((Der8d8 *)a0)->~Der8d8();
 }
@@ -1286,21 +1303,23 @@ void f_04e930(void *s2, char *s1) {
     }
 }
 
-/* @implements 0x04e990 us f_04e990
+/* @implements 0x04e990 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD1Ev
    WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs f_04e6d0 on the sub-object at +8
-   and then the base destructor f_04e8c0 on the object. */
-void f_04e990(char *a0) {
+   and then the base destructor SwgVariableBase_base_dtor on the object. */
+void ASSObject_dtor(char *a0) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD1Ev");
+void ASSObject_dtor(char *a0) {
     GuardE g;
     ((Der8d8 *)a0)->~Der8d8();
 }
 
-/* @implements 0x04e9e8 us f_04e9e8
+/* @implements 0x04e9e8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD0Ev
    WHAT IT DOES: sets the vtable address ASSObjectVtable, runs f_04e6d0 on the sub-object at +8, the base
-   destructor f_04e8c0 on the object and then frees the object at -4 with SwgHeapFree.
+   destructor SwgVariableBase_base_dtor on the object and then frees the object at -4 with SwgHeapFree.
    The free call may throw and only an empty-dtor local is live around it: its landing pad is
    the _Unwind_Resume call itself (retail's LSDA), which leaves that call's delay slot a nop. */
 extern "C" void f_04e4b4_nt(void *) throw() __asm__("SwgHeapFree");
-void f_04e9e8(char *a0) {
+void ASSObject_deleting_dtor(char *a0) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD0Ev");
+void ASSObject_deleting_dtor(char *a0) {
     ((Der8d8 *)a0)->~Der8d8();
     { GuardE g; SwgHeapFree(a0 - 4); }
 }
@@ -1334,13 +1353,14 @@ void f_04ea4c(char *a0) {
     new (a0) TreeHdr04ea4c;
 }
 
-/* @implements 0x04ec30 us f_04ec30
+/* @implements 0x04ec30 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEED0Ev
    WHAT IT DOES: sets the vtable address AnCASContextVtable into the object, calls f_05d6dc on the object, then
    frees the object at -4 with SwgHeapFree.
    The free may throw with only an empty-dtor local live; its landing pad is the _Unwind_Resume
    call (retail's LSDA). */
 extern "C" void f_04e4b4_nt(void *) throw() __asm__("SwgHeapFree");
-void f_04ec30(char *a0) {
+void AnCASContext_deleting_dtor(char *a0) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEED0Ev");
+void AnCASContext_deleting_dtor(char *a0) {
     *(void **)a0 = AnCASContextVtable;
     f_05d6dc(a0);
     { GuardE g; SwgHeapFree(a0 - 4); }
@@ -1996,7 +2016,7 @@ void SwgHandleReset(void *);
 void SwgHeapFree(void *);
 extern "C" void *memset(void *, int, unsigned int);
 void *SwgHeapAlloc(unsigned);
-void f_04e8c0(void *);
+void SwgVariableBase_base_dtor(void *) __asm__("_ZN3swg12VariableBaseD2Ev");
 void f_05db84(void *);
 void f_060920(void *);
 
@@ -2041,45 +2061,51 @@ const char *f_0622b0(void *p)
     return D_1a3278;
 }
 
-/* @implements 0x05ca08 us f_05ca08
+/* @implements 0x05ca08 us _ZN3swg15MovieMemoryBaseD1Ev
    WHAT IT DOES: Stores the vtable pointer of one class of the Flash object family into the
    object's first word. */
-void f_05ca08(void **p)
+void SwgMovieMemoryBase_dtor(void **p) __asm__("_ZN3swg15MovieMemoryBaseD1Ev");
+void SwgMovieMemoryBase_dtor(void **p)
 {
     *(char **)p = SwgMovieMemoryBaseVtable;
 }
 
-/* @implements 0x05ca40 us f_05ca40
+/* @implements 0x05ca40 us _ZN3swg10ControllerD1Ev
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
-void f_05ca40(void **p)
+void SwgController_dtor(void **p) __asm__("_ZN3swg10ControllerD1Ev");
+void SwgController_dtor(void **p)
 {
     *(char **)p = SwgControllerVtable;
 }
 
-/* @implements 0x05caf4 us f_05caf4
+/* @implements 0x05caf4 us _ZN3swg8CallbackD1Ev
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
-void f_05caf4(void **p)
+void SwgCallback_dtor(void **p) __asm__("_ZN3swg8CallbackD1Ev");
+void SwgCallback_dtor(void **p)
 {
     *(char **)p = SwgCallbackVtable;
 }
 
-/* @implements 0x05cb2c us f_05cb2c
+/* @implements 0x05cb2c us _ZN3swg8RendererD1Ev
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
-void f_05cb2c(void **p)
+void SwgRenderer_dtor(void **p) __asm__("_ZN3swg8RendererD1Ev");
+void SwgRenderer_dtor(void **p)
 {
     *(char **)p = SwgRendererVtable;
 }
 
-/* @implements 0x05cb64 us f_05cb64
+/* @implements 0x05cb64 us _ZN3swg15SoundControllerD1Ev
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
-void f_05cb64(void **p)
+void SwgSoundController_dtor(void **p) __asm__("_ZN3swg15SoundControllerD1Ev");
+void SwgSoundController_dtor(void **p)
 {
     *(char **)p = SwgSoundControllerVtable;
 }
 
-/* @implements 0x05cb9c us f_05cb9c
+/* @implements 0x05cb9c us _ZN3swg13ASContextBaseD1Ev
    WHAT IT DOES: Stores the vtable pointer of another class of the family into the first word. */
-void f_05cb9c(void **p)
+void SwgASContextBase_dtor(void **p) __asm__("_ZN3swg13ASContextBaseD1Ev");
+void SwgASContextBase_dtor(void **p)
 {
     *(char **)p = SwgASContextBaseVtable;
 }
@@ -2122,55 +2148,61 @@ void f_05db68(char *p)
     SwgHandleReset(p + 16);
 }
 
-/* @implements 0x05ca18 us f_05ca18
+/* @implements 0x05ca18 us _ZN3swg15MovieMemoryBaseD0Ev
    WHAT IT DOES: Deleting destructor of a class of the family: stores its vtable pointer and
    frees the object with operator delete. */
-void f_05ca18(void **p)
+void SwgMovieMemoryBase_deleting_dtor(void **p) __asm__("_ZN3swg15MovieMemoryBaseD0Ev");
+void SwgMovieMemoryBase_deleting_dtor(void **p)
 {
     *(char **)p = SwgMovieMemoryBaseVtable;
     operator delete(p);
 }
 
-/* @implements 0x05ca50 us f_05ca50
+/* @implements 0x05ca50 us _ZN3swg10ControllerD0Ev
    WHAT IT DOES: Deleting destructor of another class of the family: stores its vtable and
    frees the object. */
-void f_05ca50(void **p)
+void SwgController_deleting_dtor(void **p) __asm__("_ZN3swg10ControllerD0Ev");
+void SwgController_deleting_dtor(void **p)
 {
     *(char **)p = SwgControllerVtable;
     operator delete(p);
 }
 
-/* @implements 0x05cb04 us f_05cb04
+/* @implements 0x05cb04 us _ZN3swg8CallbackD0Ev
    WHAT IT DOES: Deleting destructor of another class of the family: stores its vtable and
    frees the object. */
-void f_05cb04(void **p)
+void SwgCallback_deleting_dtor(void **p) __asm__("_ZN3swg8CallbackD0Ev");
+void SwgCallback_deleting_dtor(void **p)
 {
     *(char **)p = SwgCallbackVtable;
     operator delete(p);
 }
 
-/* @implements 0x05cb3c us f_05cb3c
+/* @implements 0x05cb3c us _ZN3swg8RendererD0Ev
    WHAT IT DOES: Deleting destructor of another class of the family: stores its vtable and
    frees the object. */
-void f_05cb3c(void **p)
+void SwgRenderer_deleting_dtor(void **p) __asm__("_ZN3swg8RendererD0Ev");
+void SwgRenderer_deleting_dtor(void **p)
 {
     *(char **)p = SwgRendererVtable;
     operator delete(p);
 }
 
-/* @implements 0x05cb74 us f_05cb74
+/* @implements 0x05cb74 us _ZN3swg15SoundControllerD0Ev
    WHAT IT DOES: Deleting destructor of another class of the family: stores its vtable and
    frees the object. */
-void f_05cb74(void **p)
+void SwgSoundController_deleting_dtor(void **p) __asm__("_ZN3swg15SoundControllerD0Ev");
+void SwgSoundController_deleting_dtor(void **p)
 {
     *(char **)p = SwgSoundControllerVtable;
     operator delete(p);
 }
 
-/* @implements 0x05cbac us f_05cbac
+/* @implements 0x05cbac us _ZN3swg13ASContextBaseD0Ev
    WHAT IT DOES: Deleting destructor of another class of the family: stores its vtable and
    frees the object. */
-void f_05cbac(void **p)
+void SwgASContextBase_deleting_dtor(void **p) __asm__("_ZN3swg13ASContextBaseD0Ev");
+void SwgASContextBase_deleting_dtor(void **p)
 {
     *(char **)p = SwgASContextBaseVtable;
     operator delete(p);
@@ -2252,10 +2284,11 @@ void f_060670(int *p)
     ((SwgD060670 *)p)->~SwgD060670();
 }
 
-/* @implements 0x05ca78 us f_05ca78
+/* @implements 0x05ca78 us _ZN3swg16ButtonControllerD1Ev
    WHAT IT DOES: Sets the vtable pointer, walks the 8-byte-stride node chain from the field at +16
    up to the end at +20, then sets the vtable pointer of a related class. */
-void f_05ca78(int *p)
+void SwgButtonController_dtor(int *p) __asm__("_ZN3swg16ButtonControllerD1Ev");
+void SwgButtonController_dtor(int *p)
 {
     int *end = (int *)p[5];
     int *cur = (int *)p[4];
@@ -2361,11 +2394,12 @@ LbIter f_05f954(LbMap *map, const unsigned *key) {
     return LbIter(y);
 }
 
-/* @implements 0x05caac us f_05caac
+/* @implements 0x05caac us _ZN3swg16ButtonControllerD0Ev
    WHAT IT DOES: Deleting destructor of a class of the family: sets the vtable pointer, walks
    the node chain from +16 up to +20 in 8-byte steps, sets the final vtable pointer and frees
    the object. */
-void f_05caac(int *p)
+void SwgButtonController_deleting_dtor(int *p) __asm__("_ZN3swg16ButtonControllerD0Ev");
+void SwgButtonController_deleting_dtor(int *p)
 {
     int *end = (int *)p[5];
     int *cur = (int *)p[4];
@@ -2534,7 +2568,7 @@ extern char ASFloatVtable[];
 extern char ASIntegerVtable[];
 extern char ASNullVtable[];
 
-void f_04e8c0(void *self);
+void SwgVariableBase_base_dtor(void *self) __asm__("_ZN3swg12VariableBaseD2Ev");
 void SwgObjectDelete(void *self);
 void *SwgObjectNew(unsigned int size);
 void __fixdfsi(long long v);
@@ -2786,105 +2820,117 @@ void f_063a48(void *o)
     __fixdfsi(*(long long *)((char *)o + 8));
 }
 
-/* @implements 0x062f70 us f_062f70
+/* @implements 0x062f70 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE13StackPosValueD1Ev
    WHAT IT DOES: Destructor of the StackPosValue class: sets its vtable and runs the base destructor. */
-void f_062f70(void *o)
+void ASStackPosValue_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE13StackPosValueD1Ev");
+void ASStackPosValue_dtor(void *o)
 {
     *(void **)o = ASStackPosValueVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
 }
 
-/* @implements 0x062f98 us f_062f98
+/* @implements 0x062f98 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE13StackPosValueD0Ev
    WHAT IT DOES: Deleting destructor of the StackPosValue class: runs the base destructor and frees the object. */
-void f_062f98(void *o)
+void ASStackPosValue_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE13StackPosValueD0Ev");
+void ASStackPosValue_deleting_dtor(void *o)
 {
     *(void **)o = ASStackPosValueVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
     SwgObjectDelete(o);
 }
 
-/* @implements 0x063134 us f_063134
+/* @implements 0x063134 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7BooleanD1Ev
    WHAT IT DOES: Destructor of the Boolean class: sets its vtable and runs the base destructor. */
-void f_063134(void *o)
+void ASBoolean_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7BooleanD1Ev");
+void ASBoolean_dtor(void *o)
 {
     *(void **)o = ASBooleanVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
 }
 
-/* @implements 0x06315c us f_06315c
+/* @implements 0x06315c us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7BooleanD0Ev
    WHAT IT DOES: Deleting destructor of the Boolean class. */
-void f_06315c(void *o)
+void ASBoolean_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7BooleanD0Ev");
+void ASBoolean_deleting_dtor(void *o)
 {
     *(void **)o = ASBooleanVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
     SwgObjectDelete(o);
 }
 
-/* @implements 0x063440 us f_063440
+/* @implements 0x063440 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9UndefinedD1Ev
    WHAT IT DOES: Destructor of the Undefined class: sets its vtable and runs the base destructor. */
-void f_063440(void *o)
+void ASUndefined_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9UndefinedD1Ev");
+void ASUndefined_dtor(void *o)
 {
     *(void **)o = ASUndefinedVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
 }
 
-/* @implements 0x063468 us f_063468
+/* @implements 0x063468 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9UndefinedD0Ev
    WHAT IT DOES: Deleting destructor of the Undefined class. */
-void f_063468(void *o)
+void ASUndefined_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9UndefinedD0Ev");
+void ASUndefined_deleting_dtor(void *o)
 {
     *(void **)o = ASUndefinedVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
     SwgObjectDelete(o);
 }
 
-/* @implements 0x0638f8 us f_0638f8
+/* @implements 0x0638f8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5FloatD1Ev
    WHAT IT DOES: Destructor of the Float class: sets its vtable and runs the base destructor. */
-void f_0638f8(void *o)
+void ASFloat_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5FloatD1Ev");
+void ASFloat_dtor(void *o)
 {
     *(void **)o = ASFloatVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
 }
 
-/* @implements 0x063920 us f_063920
+/* @implements 0x063920 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5FloatD0Ev
    WHAT IT DOES: Deleting destructor of the Float class. */
-void f_063920(void *o)
+void ASFloat_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5FloatD0Ev");
+void ASFloat_deleting_dtor(void *o)
 {
     *(void **)o = ASFloatVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
     SwgObjectDelete(o);
 }
 
-/* @implements 0x063db4 us f_063db4
+/* @implements 0x063db4 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7IntegerD1Ev
    WHAT IT DOES: Destructor of the Integer class: sets its vtable and runs the base destructor. */
-void f_063db4(void *o)
+void ASInteger_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7IntegerD1Ev");
+void ASInteger_dtor(void *o)
 {
     *(void **)o = ASIntegerVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
 }
 
-/* @implements 0x063ddc us f_063ddc
+/* @implements 0x063ddc us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7IntegerD0Ev
    WHAT IT DOES: Deleting destructor of the Integer class. */
-void f_063ddc(void *o)
+void ASInteger_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7IntegerD0Ev");
+void ASInteger_deleting_dtor(void *o)
 {
     *(void **)o = ASIntegerVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
     SwgObjectDelete(o);
 }
 
-/* @implements 0x064b30 us f_064b30
+/* @implements 0x064b30 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE4NullD1Ev
    WHAT IT DOES: Destructor of the Null class: sets its vtable and runs the base destructor. */
-void f_064b30(void *o)
+void ASNull_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE4NullD1Ev");
+void ASNull_dtor(void *o)
 {
     *(void **)o = ASNullVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
 }
 
-/* @implements 0x064b58 us f_064b58
+/* @implements 0x064b58 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE4NullD0Ev
    WHAT IT DOES: Deleting destructor of the Null class. */
-void f_064b58(void *o)
+void ASNull_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE4NullD0Ev");
+void ASNull_deleting_dtor(void *o)
 {
     *(void **)o = ASNullVtable;
-    f_04e8c0(o);
+    SwgVariableBase_base_dtor(o);
     SwgObjectDelete(o);
 }
 
@@ -3087,7 +3133,7 @@ double __adddf3(double a, double b);
 double __subdf3(double a, double b);
 double __muldf3(double a, double b);
 void f_0604dc(void *self);
-void f_04e8d8(void *self);
+void ASSObject_base_dtor(void *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void *SwgObjectNew(unsigned int size);
 
 /* @implements 0x063a74 us f_063a74
@@ -4356,7 +4402,7 @@ extern char D_1a30d0[];
 
 void *SwgHeapAlloc(void *);
 void SwgHeapFree(void *);
-void f_04e8c0(void *);
+void SwgVariableBase_base_dtor(void *) __asm__("_ZN3swg12VariableBaseD2Ev");
 void SwgHandleReset(char *);
 void f_05db84(void *);
 char *f_05f708(char *, char *, char *, int);
@@ -4432,14 +4478,14 @@ void f_05f4d0(char *self) {
     new (self) TreeHdr05f4d0;
 }
 
-/* @implements 0x061b28 us f_061b28
-   WHAT IT DOES: stores the vtable address ASStringVtable into the object, destroys the sub-object at +28 with f_05db84, then runs the base destructor f_04e8c0 on the object.
-   HOW: derived destructor that sets the vtable, a member whose destructor calls f_05db84, and a base whose destructor calls f_04e8c0 (the base destruction gives the landing pad around the member destructor); same pattern as f_04e8d8.
+/* @implements 0x061b28 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE6StringD1Ev
+   WHAT IT DOES: stores the vtable address ASStringVtable into the object, destroys the sub-object at +28 with f_05db84, then runs the base destructor SwgVariableBase_base_dtor on the object.
+   HOW: derived destructor that sets the vtable, a member whose destructor calls f_05db84, and a base whose destructor calls SwgVariableBase_base_dtor (the base destruction gives the landing pad around the member destructor); same pattern as ASSObject_base_dtor.
    WAITS: no
    entry: a0 = object; exit: none */
 struct Base061b28 {
     void *vt; int pad[6];
-    ~Base061b28() { f_04e8c0(this); }
+    ~Base061b28() { SwgVariableBase_base_dtor(this); }
 };
 struct Mem061b28 {
     int p;
@@ -4449,7 +4495,8 @@ struct Der061b28 : Base061b28 {
     Mem061b28 m;
     ~Der061b28() { vt = ASStringVtable; }
 };
-void f_061b28(char *s) {
+void ASString_dtor(char *s) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE6StringD1Ev");
+void ASString_dtor(char *s) {
     ((Der061b28 *)s)->~Der061b28();
 }
 
@@ -4538,12 +4585,13 @@ void *SwgHandleAssign(char *self, char *o) {
     return self;
 }
 
-/* @implements 0x061b80 us f_061b80
-   WHAT IT DOES: stores the vtable address ASStringVtable into the object, destroys the sub-object at +28 with f_05db84 and runs the base destructor f_04e8c0, then calls SwgObjectDelete on the object (the deleting destructor).
-   HOW: the destructor of f_061b28 followed by the free call.
+/* @implements 0x061b80 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE6StringD0Ev
+   WHAT IT DOES: stores the vtable address ASStringVtable into the object, destroys the sub-object at +28 with f_05db84 and runs the base destructor SwgVariableBase_base_dtor, then calls SwgObjectDelete on the object (the deleting destructor).
+   HOW: the destructor of ASString_dtor followed by the free call.
    WAITS: no
    entry: a0 = object; exit: none */
-void f_061b80(char *s) {
+void ASString_deleting_dtor(char *s) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE6StringD0Ev");
+void ASString_deleting_dtor(char *s) {
     ((Der061b28 *)s)->~Der061b28();
     SwgObjectDelete(s);
 }
@@ -5558,13 +5606,14 @@ void SwgHeapFree(void *pp) {
     unsigned *t = &D_291690[sz]; b[0] = *t; *t = (unsigned)b;
 }
 
-/* @implements 0x04eaa0 us f_04eaa0
+/* @implements 0x04eaa0 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE15PropertyHandlerD1Ev
    WHAT IT DOES: destructor of a container object: stores its vtable, clears the list member, frees it and runs the base destructor. */
 
 extern char ASPropertyHandlerVtable[];
-void f_04ee68(void*,void*); void f_04e8d8(void*);
+void f_04ee68(void*,void*);
+void ASSObject_base_dtor(void*) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void SwgHeapFree(void *);
-struct Base { int a; ~Base() { f_04e8d8(this);} };
+struct Base { int a; ~Base() { ASSObject_base_dtor(this);} };
 struct Node { Node*l; Node*p; Node*r; Node*q; };
 struct Lst { int pad; Node *head; int size;
  void clear(){
@@ -5578,7 +5627,8 @@ struct Lst { int pad; Node *head; int size;
  ~Lst(){ Node *h = head; SwgHeapFree(h);} };
 struct Outer : Base { int b[5]; Lst m; ~Outer() { m.clear(); } };
 struct G4eaa0 { ~G4eaa0() {} };
-void f_04eaa0(Outer *o){
+void ASPropertyHandler_dtor(Outer *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE15PropertyHandlerD1Ev");
+void ASPropertyHandler_dtor(Outer *o){
   {
     G4eaa0 g;
     *(void**)o = ASPropertyHandlerVtable;
@@ -5586,12 +5636,13 @@ void f_04eaa0(Outer *o){
   o->~Outer();
 }
 
-/* @implements 0x04eb44 us f_04eb44
+/* @implements 0x04eb44 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE15PropertyHandlerD0Ev
    WHAT IT DOES: deleting twin of the container destructor, also freeing the block header at -4.
-   Deleting twin of f_04eaa0 (frees the block header at -4 afterwards). The free may throw with
+   Deleting twin of ASPropertyHandler_dtor (frees the block header at -4 afterwards). The free may throw with
    only an empty-dtor local live: its landing pad is the _Unwind_Resume call (nop in its slot). */
 extern "C" void f_04e4b4_nt3b(void *) throw() __asm__("SwgHeapFree");
-void f_04eb44(Outer *o){
+void ASPropertyHandler_deleting_dtor(Outer *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE15PropertyHandlerD0Ev");
+void ASPropertyHandler_deleting_dtor(Outer *o){
   {
     G4eaa0 g;
     *(void**)o = ASPropertyHandlerVtable;
@@ -6240,7 +6291,7 @@ extern char D_1a3370[];
 
 void f_05a3e8(void *self, const char *s, void *tmp);
 void f_0604dc(void *self);
-void f_04e8d8(void *self);
+void ASSObject_base_dtor(void *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void SwgObjectDelete(void *self);
 int f_15fb50(void *a, int b);
 int f_161d88(void *a, void *b);
@@ -6248,7 +6299,7 @@ int f_15e1f0(void *a, void *b);
 char *f_15c098(void *a, int b, int c);
 int f_05dcb8(void *a, void *b);
 void f_05db84(void *o);
-void f_04e8c0(void *o) throw();
+void SwgVariableBase_base_dtor(void *o) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void f_06523c(void *out, void *t, void *x, void *y, void *key);
 void f_064d8c(void *out, void *t, void *x, void *y, void *key);
 void f_060920(void *s, int pos, int n1, int n2);
@@ -6274,15 +6325,16 @@ void *f_0631e8(void *o, void *a)
 }
 
 struct B04e8d8 {
-    ~B04e8d8() { f_04e8d8(this); }
+    ~B04e8d8() { ASSObject_base_dtor(this); }
 };
 struct D0630c0 : B04e8d8 {
     ~D0630c0() { f_0604dc((char *)this + 32); }
 };
 
-/* @implements 0x0630c0 us f_0630c0
-   WHAT IT DOES: destructor: stores the vtable ASFunctionVtable, destroys the member at +32 (f_0604dc) and the base (f_04e8d8), then calls SwgObjectDelete(self). */
-void f_0630c0(void *o)
+/* @implements 0x0630c0 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionD0Ev
+   WHAT IT DOES: destructor: stores the vtable ASFunctionVtable, destroys the member at +32 (f_0604dc) and the base (ASSObject_base_dtor), then calls SwgObjectDelete(self). */
+void ASFunction_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionD0Ev");
+void ASFunction_deleting_dtor(void *o)
 {
     *(void **)o = ASFunctionVtable;
     ((D0630c0 *)o)->~D0630c0();
@@ -6374,17 +6426,18 @@ void *f_064e98(void **out, void *t, void *key)
     return out;
 }
 
-struct B1_21a0 { int w[6]; ~B1_21a0() { f_04e8d8(this); } };
-struct B2_21a0 { void *vt; int w[6]; ~B2_21a0() { f_04e8c0(this); } };
+struct B1_21a0 { int w[6]; ~B1_21a0() { ASSObject_base_dtor(this); } };
+struct B2_21a0 { void *vt; int w[6]; ~B2_21a0() { SwgVariableBase_base_dtor(this); } };
 struct M_21a0 { int w[1]; ~M_21a0() { f_05db84(this); } };
 struct D_21a0 : B1_21a0, B2_21a0 {
     M_21a0 m;
     ~D_21a0() {}
 };
 
-/* @implements 0x0621a0 us f_0621a0
-   WHAT IT DOES: destructor body: stores vtables ASSoundObjectVtable and ASStringVtable, then destroys the member (f_05db84) and the two bases (f_04e8c0, f_04e8d8). */
-void f_0621a0(void *o)
+/* @implements 0x0621a0 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11SoundObjectD1Ev
+   WHAT IT DOES: destructor body: stores vtables ASSoundObjectVtable and ASStringVtable, then destroys the member (f_05db84) and the two bases (SwgVariableBase_base_dtor, ASSObject_base_dtor). */
+void ASSoundObject_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11SoundObjectD1Ev");
+void ASSoundObject_dtor(void *o)
 {
     D_21a0 *d = (D_21a0 *)o;
     *(void **)o = ASSoundObjectVtable;
@@ -6464,7 +6517,7 @@ struct Hdr65b30 {
 struct Base65b30 {
     void *vt;
     int w[5];
-    ~Base65b30() { f_04e8d8(this); }
+    ~Base65b30() { ASSObject_base_dtor(this); }
 };
 struct Tr65b30 : Base65b30 {
     Hdr65b30 m;
@@ -6481,31 +6534,35 @@ struct Tr65b30 : Base65b30 {
     }
 };
 
-/* @implements 0x065b30 us f_065b30
+/* @implements 0x065b30 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE18SoundObjectHandlerD1Ev
    WHAT IT DOES: destructor of the tree container: empties the tree and frees its header node. */
-void f_065b30(void *o)
+void ASSoundObjectHandler_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE18SoundObjectHandlerD1Ev");
+void ASSoundObjectHandler_dtor(void *o)
 {
     ((Tr65b30 *)o)->~Tr65b30();
 }
 
-/* @implements 0x065e10 us f_065e10
-   WHAT IT DOES: destructor of the tree container (twin of f_065b30): empties the tree and frees its header node. */
-void f_065e10(void *o)
+/* @implements 0x065e10 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE16MovieClipHandlerD1Ev
+   WHAT IT DOES: destructor of the tree container (twin of ASSoundObjectHandler_dtor): empties the tree and frees its header node. */
+void ASMovieClipHandler_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE16MovieClipHandlerD1Ev");
+void ASMovieClipHandler_dtor(void *o)
 {
     ((Tr65b30 *)o)->~Tr65b30();
 }
 
-/* @implements 0x065bd4 us f_065bd4
+/* @implements 0x065bd4 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE18SoundObjectHandlerD0Ev
    WHAT IT DOES: deleting destructor of the tree container: runs the destructor, then calls SwgObjectDelete(self). */
-void f_065bd4(void *o)
+void ASSoundObjectHandler_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE18SoundObjectHandlerD0Ev");
+void ASSoundObjectHandler_deleting_dtor(void *o)
 {
     ((Tr65b30 *)o)->~Tr65b30();
     SwgObjectDelete(o);
 }
 
-/* @implements 0x065eb4 us f_065eb4
-   WHAT IT DOES: deleting destructor of the tree container (twin of f_065bd4): runs the destructor, then calls SwgObjectDelete(self). */
-void f_065eb4(void *o)
+/* @implements 0x065eb4 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE16MovieClipHandlerD0Ev
+   WHAT IT DOES: deleting destructor of the tree container (twin of ASSoundObjectHandler_deleting_dtor): runs the destructor, then calls SwgObjectDelete(self). */
+void ASMovieClipHandler_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE16MovieClipHandlerD0Ev");
+void ASMovieClipHandler_deleting_dtor(void *o)
 {
     ((Tr65b30 *)o)->~Tr65b30();
     SwgObjectDelete(o);
@@ -6682,9 +6739,10 @@ struct D0622bc : VB4888 {
     }
 };
 
-/* @implements 0x0622bc us f_0622bc
+/* @implements 0x0622bc us _ZN3swg11MovieMemoryIN3stx11lwallocatorIcLi0EEEED1Ev
    WHAT IT DOES: destructor: stores vtable SwgMovieMemoryVtable, releases three entries (+28, +12, +16) through virtual slot 3 of the object at +4, then stores vtable SwgMovieMemoryBaseVtable. */
-void f_0622bc(void *o)
+void SwgMovieMemory_dtor(void *o) __asm__("_ZN3swg11MovieMemoryIN3stx11lwallocatorIcLi0EEEED1Ev");
+void SwgMovieMemory_dtor(void *o)
 {
     ((D0622bc *)o)->~D0622bc();
 }
@@ -6701,16 +6759,18 @@ struct D062528 : B04e8d8 {
     }
 };
 
-/* @implements 0x062528 us f_062528
-   WHAT IT DOES: destructor: stores vtable ASArrayVtable, calls f_0606a0 on the member at +24, destroys it (f_060670), then destroys the base (f_04e8d8). */
-void f_062528(void *o)
+/* @implements 0x062528 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5ArrayD1Ev
+   WHAT IT DOES: destructor: stores vtable ASArrayVtable, calls f_0606a0 on the member at +24, destroys it (f_060670), then destroys the base (ASSObject_base_dtor). */
+void ASArray_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5ArrayD1Ev");
+void ASArray_dtor(void *o)
 {
     ((D062528 *)o)->~D062528();
 }
 
-/* @implements 0x062220 us f_062220
-   WHAT IT DOES: deleting destructor: same as f_0621a0, then calls SwgObjectDelete(self). */
-void f_062220(void *o)
+/* @implements 0x062220 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11SoundObjectD0Ev
+   WHAT IT DOES: deleting destructor: same as ASSoundObject_dtor, then calls SwgObjectDelete(self). */
+void ASSoundObject_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11SoundObjectD0Ev");
+void ASSoundObject_deleting_dtor(void *o)
 {
     D_21a0 *d = (D_21a0 *)o;
     *(void **)o = ASSoundObjectVtable;
@@ -6746,15 +6806,16 @@ void *f_061da4(char *first, char *last, char *dest)
     return dest;
 }
 
-/* @implements 0x0625ac us f_0625ac
-   WHAT IT DOES: deleting destructor: same as f_062528, then calls SwgObjectDelete(self). */
-void f_0625ac(void *o)
+/* @implements 0x0625ac us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5ArrayD0Ev
+   WHAT IT DOES: deleting destructor: same as ASArray_dtor, then calls SwgObjectDelete(self). */
+void ASArray_deleting_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5ArrayD0Ev");
+void ASArray_deleting_dtor(void *o)
 {
     ((D062528 *)o)->~D062528();
     SwgObjectDelete(o);
 }
 
-/* the f_0622bc destructor body without its scratch local; the deleting twin keeps that
+/* the SwgMovieMemory_dtor destructor body without its scratch local; the deleting twin keeps that
    local (Tmp16) around the free call instead */
 struct D062340 : VB4888 {
     ~D062340() {
@@ -6767,11 +6828,12 @@ struct D062340 : VB4888 {
         ((int (*)(void *, int))((void **)*(void **)c)[3])(c, W(this, 16));
     }
 };
-/* @implements 0x062340 us f_062340
-   WHAT IT DOES: deleting destructor: same as f_0622bc, then calls SwgHeapFree(self).
+/* @implements 0x062340 us _ZN3swg11MovieMemoryIN3stx11lwallocatorIcLi0EEEED0Ev
+   WHAT IT DOES: deleting destructor: same as SwgMovieMemory_dtor, then calls SwgHeapFree(self).
    The empty-dtor local lives only around the free call: its landing pad is the _Unwind_Resume
    call itself (retail's LSDA), leaving a nop in that call's delay slot. */
-void f_062340(void *o)
+void SwgMovieMemory_deleting_dtor(void *o) __asm__("_ZN3swg11MovieMemoryIN3stx11lwallocatorIcLi0EEEED0Ev");
+void SwgMovieMemory_deleting_dtor(void *o)
 {
     ((D062340 *)o)->~D062340();
     { Tmp16 g; SwgHeapFree(o); }
@@ -6863,12 +6925,13 @@ struct D06357c : B04e8d8 {
     ~D06357c() { *(void **)this = ASMovieClipVtable; }
 };
 
-/* @implements 0x06357c us f_06357c
-   WHAT IT DOES: destructor: stores vtable ASMovieClipVtable, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8).
+/* @implements 0x06357c us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipD1Ev
+   WHAT IT DOES: destructor: stores vtable ASMovieClipVtable, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (ASSObject_base_dtor).
    HOW: the tree header owner has an empty-destructor base (retail's bare second landing pad) and frees through an inline function (the argument stays a pseudo, so sched1 hoists its load above the exception-pointer copy), as f_04e6d0.
    WAITS: no
    entry: a0 = object; exit: none */
-void f_06357c(void *o)
+void ASMovieClip_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipD1Ev");
+void ASMovieClip_dtor(void *o)
 {
     ((D06357c *)o)->~D06357c();
 }
@@ -7683,8 +7746,8 @@ struct It2 {
 };
 void *SwgObjectNew(unsigned n);
 void SwgObjectDelete(void *);
-void f_04e8c0(void *) throw();
-void f_04e8d8(void *);
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
+void ASSObject_base_dtor(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void SwgHeapFree(void *);
 void f_04ee68(void *, void *);
 void f_05e4a8(void *, void *);
@@ -7692,7 +7755,7 @@ extern char ASStringVtable[];
 extern char ASPropertyHandlerVtable[];
 extern char ASMovieClipVtable[];
 }
-struct Base0 { void *vt; int z; unsigned char b; int w0, w1, w2, w3; ~Base0() { f_04e8c0(this); } };
+struct Base0 { void *vt; int z; unsigned char b; int w0, w1, w2, w3; ~Base0() { SwgVariableBase_base_dtor(this); } };
 struct Obj0 : Base0 {
     int s;
     static void *operator new(unsigned n) { return SwgObjectNew(n); }
@@ -7724,7 +7787,7 @@ struct Lst1 { int pad; Node1 *head; int size;
     head->q = head;
   } }
  ~Lst1(){ Node1 *h = head; SwgHeapFree(h);} };
-struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
+struct BaseT { void *vt; int w[5]; ~BaseT() { ASSObject_base_dtor(this); } };
 struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = ASPropertyHandlerVtable; m.clear(); } };
 void f_05f4a0(void *);
 void f_0655dc(void *, void *);
@@ -7741,21 +7804,26 @@ struct Lst2 { int pad; Node1 *head; int size;
 struct M32 { int w[4]; ~M32() { f_05f4a0(this); } };
 struct Tr2 : BaseT { int pad2[2]; M32 m32; Lst2 m; ~Tr2() { vt = ASMovieClipVtable; m.clear(); } };
 extern "C" {
-/* @implements 0x06646c us f_06646c
+/* @implements 0x06646c us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE10KeyHandlerD1Ev
    WHAT IT DOES: destructor of a tree container: empties the tree and frees its header node. */
-void f_06646c(Tr1 *o) { o->~Tr1(); }
-/* @implements 0x0667a4 us f_0667a4
-   WHAT IT DOES: destructor of a tree container (twin of f_06646c): empties the tree and frees its header node. */
-void f_0667a4(Tr1 *o) { o->~Tr1(); }
-/* @implements 0x066510 us f_066510
+void ASKeyHandler_dtor(Tr1 *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE10KeyHandlerD1Ev");
+void ASKeyHandler_dtor(Tr1 *o) { o->~Tr1(); }
+/* @implements 0x0667a4 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11MathHandlerD1Ev
+   WHAT IT DOES: destructor of a tree container (twin of ASKeyHandler_dtor): empties the tree and frees its header node. */
+void ASMathHandler_dtor(Tr1 *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11MathHandlerD1Ev");
+void ASMathHandler_dtor(Tr1 *o) { o->~Tr1(); }
+/* @implements 0x066510 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE10KeyHandlerD0Ev
    WHAT IT DOES: deleting destructor of the tree container: runs the destructor, then frees the object with SwgObjectDelete. */
-void f_066510(Tr1 *o) { o->~Tr1(); SwgObjectDelete(o); }
-/* @implements 0x066848 us f_066848
-   WHAT IT DOES: deleting destructor of the tree container (twin of f_066510). */
-void f_066848(Tr1 *o) { o->~Tr1(); SwgObjectDelete(o); }
-/* @implements 0x063638 us f_063638
+void ASKeyHandler_deleting_dtor(Tr1 *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE10KeyHandlerD0Ev");
+void ASKeyHandler_deleting_dtor(Tr1 *o) { o->~Tr1(); SwgObjectDelete(o); }
+/* @implements 0x066848 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11MathHandlerD0Ev
+   WHAT IT DOES: deleting destructor of the tree container (twin of ASKeyHandler_deleting_dtor). */
+void ASMathHandler_deleting_dtor(Tr1 *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE11MathHandlerD0Ev");
+void ASMathHandler_deleting_dtor(Tr1 *o) { o->~Tr1(); SwgObjectDelete(o); }
+/* @implements 0x063638 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipD0Ev
    WHAT IT DOES: deleting destructor of a tree container with an extra member at +32: empties the tree at +48, frees its header, destroys the member and base, then frees the object with SwgObjectDelete. */
-void f_063638(Tr2 *o) { o->~Tr2(); SwgObjectDelete(o); }
+void ASMovieClip_deleting_dtor(Tr2 *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipD0Ev");
+void ASMovieClip_deleting_dtor(Tr2 *o) { o->~Tr2(); SwgObjectDelete(o); }
 inline bool lt4d(unsigned a, unsigned b) { return a < b; }
 char *f_066f5c(void *, void *);
 void f_066cdc(void *, void *);
@@ -9349,8 +9417,8 @@ int rand(void);
 extern char ASIntegerVtable[];
 void SwgHandleReset(void *);
 void SwgHeapFree(void *);
-void f_04e8c0(void *);
-void f_04e8d8(void *);
+void SwgVariableBase_base_dtor(void *) __asm__("_ZN3swg12VariableBaseD2Ev");
+void ASSObject_base_dtor(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 int f_05df80(void *, void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
@@ -10307,14 +10375,14 @@ void f_05a3e8(void *, int, void *);
 void f_05e4a8(void *, void *);
 int f_06264c(void *);
 void f_05db84(void *);
-void f_04e8c0(void *);
+void SwgVariableBase_base_dtor(void *) __asm__("_ZN3swg12VariableBaseD2Ev");
 void SwgHandleInit(void *, void *);
 void SwgHandleAssign(void *, void *);
 void SwgHandleReset(void *);
 struct StrT { int w; ~StrT() { f_05db84(this); } };
 struct Sx {
     char *vt; int w4; unsigned char b8; int w12, w16, w20, w24; int s28;
-    ~Sx() { vt = ASStringVtable; f_05db84(&s28); f_04e8c0(this); }
+    ~Sx() { vt = ASStringVtable; f_05db84(&s28); SwgVariableBase_base_dtor(this); }
 };
 /* @draft 0x062bd4 us f_062bd4
    WHAT IT DOES: builds a source string pointer (via f_15c098 when the key at +4 is not -1, else by terminating the string held through the pointer at +12), wraps it in a COW string with f_05a3e8, builds a local stream-like object (vtable ASStringVtable, byte flag 1, field -1, string copy via f_05e4a8), gets an index from f_06264c, destroys the object, then stores a default Holder into slot idx (8-byte stride) of the array at self+28 with SwgHandleAssign.
@@ -10416,7 +10484,7 @@ void f_05cbd4(void *);
 void f_064c6c(void *);
 void f_05f64c(void *, void *, void *);
 void f_05e394(void *, void *, void *, void *);
-void f_04e8c0(void *);
+void SwgVariableBase_base_dtor(void *) __asm__("_ZN3swg12VariableBaseD2Ev");
 extern char ASSObjectVtable[];
 struct RbN { int color; RbN *parent, *left, *right; };
 void f_064cfc(RbN *, RbN **);
@@ -10502,7 +10570,7 @@ void f_05e6cc(int *self, char *owner, void *name) {
 extern char ASSObjectVtable[], ASMovieClipVtable[];
 /* @draft 0x05f374 us f_05f374
    WHAT IT DOES: constructs a movie-clip style object: base part (vtable ASSObjectVtable, an empty tree at +8 with an allocated 40-byte header node linked to itself), then the derived vtable ASMovieClipVtable, a pointer at +24, a flag byte at +28, an empty four-word vector at +32 and a second empty tree at +48 with a 24-byte header node linked to itself.
-   Remaining difference: the three landing pads (base destroy f_04e8c0, vector buffer free SwgHeapFree, map destroy f_04e8d8) are not reproduced. */
+   Remaining difference: the three landing pads (base destroy SwgVariableBase_base_dtor, vector buffer free SwgHeapFree, map destroy ASSObject_base_dtor) are not reproduced. */
 void f_05f374(char *s0, char *a1, int flag) {
     *(char **)s0 = ASSObjectVtable;
     *(int *)(s0 + 4) = 0;
@@ -10805,15 +10873,16 @@ struct Ctx : CtxBase {
     RefD r372, r380;
     ~Ctx() { vt = ASContextVtable; }
 };
-/* @draft 0x05d368 us f_05d368
+/* @draft 0x05d368 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED1Ev
    WHAT IT DOES: destructor of the ActionScript context object: sets the derived vtable (ASContextVtable), then destroys the members from the last to the first (two counted references at +380 and +372, the vector at +364, the tree at +348, the vectors at +340 and +328, the array of four references at +296, the references at +288..+264, and the tree at +8) and finally stores the base vtable SwgASContextBaseVtable. The landing pads destroy the not yet destroyed members when one destructor throws.
    Remaining difference: not compared. */
-void f_05d368(Ctx *self) {
+void ASContext_dtor(Ctx *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED1Ev");
+void ASContext_dtor(Ctx *self) {
     self->~Ctx();
 }
 
 /* @draft 0x05d6dc us f_05d6dc
-   WHAT IT DOES: second copy of the context object destructor (same member destruction sequence as f_05d368, at a different address).
+   WHAT IT DOES: second copy of the context object destructor (same member destruction sequence as ASContext_dtor, at a different address).
    Remaining difference: not compared. */
 void f_05d6dc(Ctx *self) {
     self->~Ctx();
@@ -10933,10 +11002,11 @@ RbN *f_05cc58(RbN *z, RbN **root, RbN **lm, RbN **rm) {
     return y;
 }
 
-/* @draft 0x05cfe8 us f_05cfe8
-   WHAT IT DOES: deleting destructor of the ActionScript context object: runs the same member destruction sequence as f_05d368 and then frees the allocation, which starts 4 bytes before the object (the size word written by the allocator), with SwgHeapFree.
+/* @draft 0x05cfe8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED0Ev
+   WHAT IT DOES: deleting destructor of the ActionScript context object: runs the same member destruction sequence as ASContext_dtor and then frees the allocation, which starts 4 bytes before the object (the size word written by the allocator), with SwgHeapFree.
    Remaining difference: not compared. */
-void f_05cfe8(Ctx *self) {
+void ASContext_deleting_dtor(Ctx *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED0Ev");
+void ASContext_deleting_dtor(Ctx *self) {
     self->~Ctx();
     SwgHeapFree((char *)self - 4);
 }
@@ -11828,7 +11898,7 @@ void f_05fadc(void *, void *);
 void f_05a3e8(void *, const char *, void *);
 char *f_05f0b8(void *, void *);
 char *f_15c098(void *, int, int);
-void f_04e8c0(void *) throw();
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern char D_291400[], ASStringVtable[], D_1a2e9c[], D_1a2ea0[];
@@ -11895,7 +11965,7 @@ struct NameStr : StrT {
 };
 struct It4 { int *p; It4() {} It4(const It4 &o) { p = o.p; } };
 struct Pr { int k, v; };
-struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { f_04e8c0(this); } };
+struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { SwgVariableBase_base_dtor(this); } };
 struct ObjS : ObjBase {
     StrT s;
     static void *operator new(unsigned n) { return SwgObjectNew(n); }
@@ -11943,7 +12013,7 @@ struct VS { virtual void v0(); virtual void v1(); virtual void v2(); virtual voi
     virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
     virtual void v20(); virtual StrT v21(); };
-struct B8c0 { void *vt; int x; B8c0() { vt = ASSObjectVtable; x = 0; } ~B8c0() { f_04e8c0(this); } };
+struct B8c0 { void *vt; int x; B8c0() { vt = ASSObjectVtable; x = 0; } ~B8c0() { SwgVariableBase_base_dtor(this); } };
 struct M6d0 {
     int w8; int *hdr; int cnt; int w20;
     M6d0() {
@@ -11954,7 +12024,7 @@ struct M6d0 {
     }
     ~M6d0() { f_04e6d0(this); }
 };
-struct Mid : B8c0 { M6d0 m; ~Mid() __asm__("f_04e8d8"); };
+struct Mid : B8c0 { M6d0 m; ~Mid() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev"); };
 struct VecM { int pad; int *b, *e, *c; ~VecM() { f_0604dc(this); } };
 struct Fin6b4 : Mid {
     int a24, a28;
@@ -12863,17 +12933,19 @@ void f_057f2c(char *s) {
     ins8(&arg, t, &r, RefN((char *)new ObL((*(VFs *)(*(char **)a.p + 84))(a.p))));
 }
 
-/* @draft 0x059890 us f_059890
+/* @draft 0x059890 us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED1Ev
    Remaining difference: 452 vs 508 bytes; retail has a separate unwind stub per member-destructor call site (six small landing pads), here they merge; the vtable store is scheduled differently.
    WHAT IT DOES: destructor: sets the derived vtable SwgMemoryVtable, empties the list at +44 (f_060c80 over its range, then f_05da50 and freeing its head), destroys the byte-range vector at +28, runs the virtual destructor slot of every 44-byte element of the vector at +12 and frees it, then sets the base vtable SwgMemoryBaseVtable. */
-void f_059890(Obj9 *o) {
+void SwgMemory_dtor(Obj9 *o) __asm__("_ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED1Ev");
+void SwgMemory_dtor(Obj9 *o) {
     o->~Obj9();
 }
 
-/* @draft 0x059a8c us f_059a8c
-   Remaining difference: 424 vs 488 bytes; same missing per-call-site unwind stubs as f_059890.
-   WHAT IT DOES: deleting destructor of the object destroyed by f_059890: sets the derived vtable SwgMemoryVtable, empties the list at +44 through f_059848, destroys the members (list, byte-range vector, virtual-destructor element vector), sets the base vtable SwgMemoryBaseVtable and frees the object with SwgHeapFree. */
-void f_059a8c(Obj9b *o) {
+/* @draft 0x059a8c us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED0Ev
+   Remaining difference: 424 vs 488 bytes; same missing per-call-site unwind stubs as SwgMemory_dtor.
+   WHAT IT DOES: deleting destructor of the object destroyed by SwgMemory_dtor: sets the derived vtable SwgMemoryVtable, empties the list at +44 through f_059848, destroys the members (list, byte-range vector, virtual-destructor element vector), sets the base vtable SwgMemoryBaseVtable and frees the object with SwgHeapFree. */
+void SwgMemory_deleting_dtor(Obj9b *o) __asm__("_ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED0Ev");
+void SwgMemory_deleting_dtor(Obj9b *o) {
     o->~Obj9b();
     Obj9b::operator delete(o);
 }
@@ -13156,7 +13228,7 @@ void f_050cc4(char *self) {
   f_04eda0(self + 340);
   { Rz t; *(Rz *)(self + 288) = t; }
 }
-void f_04ee68(void *, void *); void f_04e8d8(void *);
+void f_04ee68(void *, void *); void ASSObject_base_dtor(void *);
 extern char ASPropertyHandlerVtable[]; extern char AnCASContextSWGHandlerVtable[];
 struct Node1 { Node1 *l; Node1 *p; Node1 *r; Node1 *q; };
 struct EmL1 { ~EmL1() {} };
@@ -13164,14 +13236,15 @@ static inline void FreeL1(void *p) { SwgHeapFree(p); }
 struct Lst1 : EmL1 { int pad; Node1 *head; int size;
   void clear() { if (size) { f_04ee68(this, head->p); size = 0; head->r = head; head->p = 0; head->q = head; } }
   ~Lst1() { Node1 *h = head; FreeL1(h); } };
-struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
+struct BaseT { void *vt; int w[5]; ~BaseT() { ASSObject_base_dtor(this); } };
 struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = ASPropertyHandlerVtable; m.clear(); } };
 struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { SwgHeapFree((char *)p - 4); } ~Tr3() { vt = AnCASContextSWGHandlerVtable; if (buf) SwgHeapFree(buf - 4); } };
-/* @draft 0x04ef20 us f_04ef20
+/* @draft 0x04ef20 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev
    WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor).
    Remaining difference (4 of 86 words, 344 vs 336 bytes): the header owner Lst1 now has an empty-destructor base and frees its header through an inline function (the pattern of f_04e6d0: it gives retail's s2/s0-based header-free pads), and everything but the pad stubs matches; ours has one plain stub (`j L; move s0,a0`) more than retail's three, i.e. one region too many around the header free or the base-destructor call. */
 struct Tmp16 { int w[4]; ~Tmp16() {} };
-void f_04ef20(Tr3 *o) { Tmp16 g; o->~Tr3(); }
+void AnCASContextSWGHandler_dtor(Tr3 *o) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev");
+void AnCASContextSWGHandler_dtor(Tr3 *o) { Tmp16 g; o->~Tr3(); }
 /* @draft 0x052dfc us f_052dfc
    WHAT IT DOES: takes the counted handle two links down the chain at +328 twice (the second time in a second counted slot), builds the output buffers with f_05e394/f_05f64c over the +328 sub-object, and calls f_05e394 on it once with each handle.
    Remaining difference: register allocation and the order of the stack stores (53 of 85 words). */
@@ -13205,10 +13278,11 @@ void f_052dfc(char *self) {
   out[0] = Q7(q, 4);
   f_05e394(x48, q, out, &h2);
 }
-/* @draft 0x04f070 us f_04f070
-   WHAT IT DOES: deleting destructor of the tree container with an owned buffer: runs the destructor of f_04ef20 and then frees the object (pointer minus its 4-byte header).
-   Remaining difference: same landing-pad chain as f_04ef20 (32 of 87 words). */
-void f_04f070(Tr3 *o) { Tmp16 g; o->~Tr3(); Tr3::operator delete(o); }
+/* @draft 0x04f070 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD0Ev
+   WHAT IT DOES: deleting destructor of the tree container with an owned buffer: runs the destructor of AnCASContextSWGHandler_dtor and then frees the object (pointer minus its 4-byte header).
+   Remaining difference: same landing-pad chain as AnCASContextSWGHandler_dtor (32 of 87 words). */
+void AnCASContextSWGHandler_deleting_dtor(Tr3 *o) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD0Ev");
+void AnCASContextSWGHandler_deleting_dtor(Tr3 *o) { Tmp16 g; o->~Tr3(); Tr3::operator delete(o); }
 int f_05aaf8(void *, void *, void *, void *);
 struct Hq { Vo *p; int *c; Hq(const Hd7 &o) { c = o.c; p = o.p; if (c) ++*c; } ~Hq() { SwgHandleReset(this); } };
 struct Rq { int *p; int *c; int pad[6]; Rq() { p = 0; c = 0; } ~Rq() { SwgHandleReset(this); } };
@@ -14168,8 +14242,8 @@ struct Pr {
     Pr(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
     ~Pr() { SwgHandleReset(this); }
 };
-void f_04e8c0(void *) throw();
-struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { f_04e8c0(this); } };
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
+struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { SwgVariableBase_base_dtor(this); } };
 struct Ob37 : ObjBase {
     char *s;
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
@@ -14566,7 +14640,7 @@ void f_06574c(Hv9 *v, Hd9 *pos, unsigned n, const Hd9 *x) {
 
 /* ---- shared by the keyed-slot setters (0x06297c, 0x0626ec) ---- */
 void f_05db84(void *);
-void f_04e8c0(void *) throw();
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void f_05a3e8(void *, void *, void *);
 void f_05e4a8(void *, void *);
 void SwgHandleInit(void *, void *);
@@ -14580,7 +14654,7 @@ extern char ASUndefinedVtable[];
 extern unsigned char D_1a4d14;
 struct Ar9 { int *o; int k; int pad; int **st; };
 struct St9 { char *p; ~St9() { f_05db84(this); } };
-struct Bs9 { void *vt; int z; char b; int w[4]; ~Bs9() { f_04e8c0(this); } };
+struct Bs9 { void *vt; int z; char b; int w[4]; ~Bs9() { SwgVariableBase_base_dtor(this); } };
 struct Ob9 : Bs9 {
   St9 s;
   Ob9(St9 *t) { vt = ASStringVtable; w[1] = -1; z = 0; b = 1; w[0] = 0; w[2] = 0; w[3] = 0; f_05e4a8(&s, t); }
@@ -15009,7 +15083,7 @@ void f_05be04(void *, int);
 void f_0606e4(void *, void *, void *);
 void f_0606a0(void *, void *, int);
 void f_060670(void *);
-void f_04e8c0(void *) throw();
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 extern char ASSObjectVtable[];
 extern char ASArrayVtable[];
 struct Rf2 {
@@ -15026,7 +15100,7 @@ struct Vq2 { virtual void s0(); virtual void s1(); virtual void s2(); virtual vo
     virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14();
     virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18(); virtual void s19();
     virtual void s20(); virtual void s21(); virtual void s22(); virtual int s23(); };
-struct Bs { int vt, x; ~Bs() { f_04e8c0(this); } };
+struct Bs { int vt, x; ~Bs() { SwgVariableBase_base_dtor(this); } };
 struct M60670 { int w[4]; ~M60670() { f_060670(this); } };
 struct Vc { int pad; Rf2 *b, *e, *c; };
 struct Ob44 : Bs {
@@ -15105,7 +15179,7 @@ void SwgHandleReset(void *);
 void *SwgHeapAlloc(unsigned);
 void SwgHeapFree(void *);
 void f_04eee8(void *s, void *tag);
-void f_04e8c0(void *) throw();
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void f_05e4a8(void *, void *);
 void f_05a3e8(void *, void *, void *);
 void f_05f64c(void *, void *, void *);
@@ -15155,7 +15229,7 @@ struct Str {
 };
 struct It { char *n; It() {} It(const It &o) { n = o.n; } };
 struct Em { ~Em() {} };
-struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { f_04e8c0(this); } };
+struct ObjBase { void *vt; int z; unsigned char b; int w[4]; ~ObjBase() { SwgVariableBase_base_dtor(this); } };
 struct Ob37 : ObjBase {
     char *s;
     static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
@@ -15806,7 +15880,7 @@ void SwgHandleReset(void *);
 void *SwgObjectNew(unsigned);
 void SwgObjectDelete(void *);
 void SwgHandleInit(void *, void *);
-void f_04e8c0(void *) throw();
+void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void f_05db84(void *);
 void f_05e4a8(void *, void *);
 void f_05f64c(void *, void *, void *);
@@ -15835,7 +15909,7 @@ struct PmW { int a, b; };
 
 struct ObBase {
     void *vt; int z; unsigned char b; int w[4];
-    ~ObBase() { f_04e8c0(this); }
+    ~ObBase() { SwgVariableBase_base_dtor(this); }
 };
 struct ObS : ObBase {
     char *s;
@@ -15929,16 +16003,16 @@ namespace swgW60 {
 extern "C" {
 extern char ASFunctionVtable[];
 void f_0604dc(void *);
-void f_04e8d8(void *);
+void ASSObject_base_dtor(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 
-/* @implements 0x063068 us f_063068
-   WHAT IT DOES: stores the vtable address ASFunctionVtable into the object, destroys the sub-object at +32 with f_0604dc, then runs the base destructor f_04e8d8 on the object.
-   HOW: derived destructor that sets the vtable, a member whose destructor calls f_0604dc and a base whose destructor calls f_04e8d8 (the base gives the landing pad around the member destructor); same pattern as f_061b28.
+/* @implements 0x063068 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionD1Ev
+   WHAT IT DOES: stores the vtable address ASFunctionVtable into the object, destroys the sub-object at +32 with f_0604dc, then runs the base destructor ASSObject_base_dtor on the object.
+   HOW: derived destructor that sets the vtable, a member whose destructor calls f_0604dc and a base whose destructor calls ASSObject_base_dtor (the base gives the landing pad around the member destructor); same pattern as ASString_dtor.
    WAITS: no
    entry: a0 = object; exit: none */
 struct Base063068 {
     void *vt; int pad[7];
-    ~Base063068() { f_04e8d8(this); }
+    ~Base063068() { ASSObject_base_dtor(this); }
 };
 struct Mem063068 {
     int p;
@@ -15948,7 +16022,8 @@ struct Der063068 : Base063068 {
     Mem063068 m;
     ~Der063068() { vt = ASFunctionVtable; }
 };
-void f_063068(char *s) {
+void ASFunction_dtor(char *s) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionD1Ev");
+void ASFunction_dtor(char *s) {
     ((Der063068 *)s)->~Der063068();
 }
 
