@@ -167,3 +167,11 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
     different pointer type, and the link as a member of a typed sub-object, removes the
     dependence and stops CSE folding `sub+28` into `self+32` (0x076328, 0x0759f0, 0x0760fc,
     0x076778; w22).
+50. **libgcc unwind-dw2.c compiles exact as published, with `-fexceptions`** (0x165068–0x167128):
+    `static inline` helpers stay inlined (without `inline`, extract_cie_info keeps a call); an
+    index-parameter inline like `_Unwind_GetGR(context, i)` keeps `(op - 0x50) * 4` unfolded;
+    `__builtin_unwind_init()` gives the all-registers prologue and `__builtin_eh_return` the
+    epilogue; an inner switch needs its own `default: abort();` (w20).
+51. **A parameter whose address is taken is spilled at entry**; where retail spills at the point
+    of use, the source copies it to a local first (`cfa_slot = outer_cfa; reg[29] = &cfa_slot`,
+    0x1663d8 family, w20).
