@@ -1,20 +1,22 @@
 /* The race voice object file (retail 0x092c74 to 0x0932c0). The race voice player
-   (D_242c60) plays a voice for a race event on two voices of the race voice bank, skipping
+   (g_raceVoice) plays a voice for a race event on two voices of the race voice bank, skipping
    a repeat of the same event in the same frame; the voice set follows the console
    language. */
 
 int GetLanguage();
 
-int f_0f65a4(void);
-int f_0f67c0(int bank, int set, int voice, float vol);
-void f_0f6864(int bank, int h);
-int f_0f6894(int bank, int h);
-int f_0f6954(int bank, int h);
+/* The sound effect player (src/sound/SePlayer.cpp), called as plain functions with the player
+   in the first argument. */
+int GetSePlayer(void) __asm__("GetSePlayer");
+int SePlayerPlayByName(int player, int bank, int sound, float vol) __asm__("_ZN9CSePlayer10PlayByNameEiif");
+void SePlayerStopChannel(int player, int channel) __asm__("_ZN9CSePlayer11StopChannelEi");
+int SePlayerStopAll(int player, int unused) __asm__("_ZN9CSePlayer7StopAllEv");
+int SePlayerIsChannelFree(int player, int channel) __asm__("_ZN9CSePlayer13IsChannelFreeEi");
 
-extern int D_242c74;
+extern int g_raceVoiceSePlayer;
 
 struct CSystemFlags {
-    int m0;
+    int pad0;
     int frame;
 };
 extern CSystemFlags *g_mainLoopJob;
@@ -23,15 +25,15 @@ class CRaceVoice {
 public:
     CRaceVoice();
     ~CRaceVoice();
-    static CRaceVoice *f_092ce4();
+    static CRaceVoice *Get();
     void f_092d10();
-    void f_092d18();
-    void f_092d38();
-    void f_092d40(int ev);
-    void f_092e18();
-    void f_092e94(int h);
-    void f_092eb4();
-    int f_092ec0(int ev);
+    void Reset();
+    void Shutdown();
+    void PlayEvent(int ev);
+    void StopVoices();
+    void StopAllSounds(int h);
+    void ForgetLastEvent();
+    int PickSound(int ev);
 
     int set;
     int last;
@@ -43,7 +45,7 @@ public:
    WHAT IT DOES: Builds the voice player with nothing playing. */
 CRaceVoice::CRaceVoice()
 {
-    f_092d18();
+    Reset();
 }
 
 /* @implements 0x092c90 us _ZN10CRaceVoiceC1Ev
@@ -53,20 +55,20 @@ CRaceVoice::CRaceVoice()
    WHAT IT DOES: Takes the voice player down. */
 CRaceVoice::~CRaceVoice()
 {
-    f_092d38();
+    Shutdown();
 }
 
 /* @implements 0x092cc8 us _ZN10CRaceVoiceD1Ev
    WHAT IT DOES: The same, as the complete object. */
 
-extern CRaceVoice D_242c60;
+extern CRaceVoice g_raceVoice;
 
-/* @implements 0x092ce4 us f_092ce4
+/* @implements 0x092ce4 us _ZN10CRaceVoice3GetEv
    WHAT IT DOES: Opens the race voice bank and returns the voice player. */
-CRaceVoice *CRaceVoice::f_092ce4()
+CRaceVoice *CRaceVoice::Get()
 {
-    D_242c74 = f_0f65a4();
-    return &D_242c60;
+    g_raceVoiceSePlayer = GetSePlayer();
+    return &g_raceVoice;
 }
 
 /* @implements 0x092d10 us f_092d10
@@ -75,71 +77,71 @@ void CRaceVoice::f_092d10()
 {
 }
 
-/* @implements 0x092d18 us f_092d18
+/* @implements 0x092d18 us _ZN10CRaceVoice5ResetEv
    WHAT IT DOES: Clears the state: no last event (81), no voices, no frame. */
-void CRaceVoice::f_092d18()
+void CRaceVoice::Reset()
 {
     last = 81;
     voice[1] = voice[0] = -1;
     frame = -1000;
 }
 
-/* @implements 0x092d38 us f_092d38
+/* @implements 0x092d38 us _ZN10CRaceVoice8ShutdownEv
    WHAT IT DOES: Nothing (compiled out). */
-void CRaceVoice::f_092d38()
+void CRaceVoice::Shutdown()
 {
 }
 
-/* @draft 0x092d40 us f_092d40
+/* @draft 0x092d40 us _ZN10CRaceVoice9PlayEventEi
    WHAT IT DOES: Plays the voice for a race event, unless the same event was already played
    this frame: stops what is playing, picks the voice and starts it on both voices.
    Draft: retail loads the system flags pointer before storing the event (this source stores
    first), and jumps from the repeat test's failure back to the body. */
-void CRaceVoice::f_092d40(int ev)
+void CRaceVoice::PlayEvent(int ev)
 {
     if (last == ev && g_mainLoopJob->frame == frame)
         return;
-    f_092e18();
+    StopVoices();
     float vol = 1.0f;
-    int v = f_092ec0(ev);
-    voice[0] = f_0f67c0(D_242c74, set, v, vol);
-    voice[1] = f_0f67c0(D_242c74, set, v, vol);
+    int v = PickSound(ev);
+    voice[0] = SePlayerPlayByName(g_raceVoiceSePlayer, set, v, vol);
+    voice[1] = SePlayerPlayByName(g_raceVoiceSePlayer, set, v, vol);
     last = ev;
     frame = g_mainLoopJob->frame;
 }
 
-/* @implements 0x092e18 us f_092e18
+/* @implements 0x092e18 us _ZN10CRaceVoice10StopVoicesEv
    WHAT IT DOES: Stops both voices where they are still playing, and forgets the last event. */
-void CRaceVoice::f_092e18()
+void CRaceVoice::StopVoices()
 {
     for (int i = 0; i < 2; i++)
-        if (!f_0f6954(D_242c74, voice[i]))
-            f_0f6864(D_242c74, voice[i]);
+        if (!SePlayerIsChannelFree(g_raceVoiceSePlayer, voice[i]))
+            SePlayerStopChannel(g_raceVoiceSePlayer, voice[i]);
     last = 81;
 }
 
-/* @implements 0x092e94 us f_092e94
-   WHAT IT DOES: Passes a voice handle to the bank. f_0f6894 returns int (retail's li v0,1),
+/* @implements 0x092e94 us _ZN10CRaceVoice13StopAllSoundsEi
+   WHAT IT DOES: Stops every sound of the effect player (the handle is passed but unused). SePlayerStopAll returns int (retail's li v0,1),
    which keeps the bank load in the call's delay slot. */
-void CRaceVoice::f_092e94(int h)
+void CRaceVoice::StopAllSounds(int h)
 {
-    f_0f6894(D_242c74, h);
+    SePlayerStopAll(g_raceVoiceSePlayer, h);
 }
 
-/* @implements 0x092eb4 us f_092eb4
+/* @implements 0x092eb4 us _ZN10CRaceVoice15ForgetLastEventEv
    WHAT IT DOES: Forgets the last event. */
-void CRaceVoice::f_092eb4()
+void CRaceVoice::ForgetLastEvent()
 {
     last = 81;
 }
 
-/* @implements 0x092ec0 us f_092ec0
+/* @implements 0x092ec0 us _ZN10CRaceVoice9PickSoundEi
    WHAT IT DOES: Picks the voice for a race event. Sets the voice set from the console
    language (633 English, 557 French, 630 Spanish, 583 German, 605 Italian; English for
    American English and anything else) and returns the event's voice number. Events 0 and 1
    choose at random from the frame count: event 0 one of voices 0 to 3, event 1 voice 0 or
    1 from the second voice set (634, 558, 631, 584, 606). Unlisted events give voice 4. */
-int CRaceVoice::f_092ec0(int ev)
+int CRaceVoice::PickSound(int ev)
 {
     int r = 0;
     int rnd = g_mainLoopJob->frame * 0x19660d + 0x3c6ef35f;
@@ -239,7 +241,7 @@ int CRaceVoice::f_092ec0(int ev)
     return r;
 }
 
-CRaceVoice D_242c60;
+CRaceVoice g_raceVoice;
 
 /* @implements 0x093204 us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, constructs the voice player; at exit, destroys it. */
