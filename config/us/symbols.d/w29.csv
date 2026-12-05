@@ -16,3 +16,7 @@ addr,name,evidence
 0x130e88,_close_r,"whole body of __sclose 0x12fc28: _close_r (reent, fp->_file)"
 0x130ee4,_fstat_r,"called by __smakebuf 0x12dec0 with (reent, fp->_file, &st); a negative result or a negative descriptor makes the stream non-optimised (__SNPT)"
 0x16989c,_isatty_r,"called by __smakebuf 0x12dec0 with the stream's descriptor (a0 = fp->_file, no reent argument) after a successful malloc for a character device; nonzero sets __SLBF"
+0x16d918,__env_lock,"called first by _findenv_r 0x16a6ac with the reent block (newlib ENV_LOCK); 0x16d920 is called with it before every return"
+0x16d920,__env_unlock,"called by _findenv_r 0x16a6ac before each return, with the reent block (newlib ENV_UNLOCK)"
+0x1d8830,environ,"char **environ: _findenv_r 0x16a6ac loads it and walks the entries with strncmp 0x128074 against the name up to '='"
+0x16c830,_vfscanf_r,"called by sscanf 0x16ac68 and _sscanf_r 0x16ace8 with (reent, &string FILE, fmt, ap) and by the fscanf/scanf wrappers in LibcFileGlue (newlib vfscanf.c)"
