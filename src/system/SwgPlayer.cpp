@@ -4697,22 +4697,23 @@ char *f_0613e8(char *self, void *a1, char **pp, void *a3) {
     return self;
 }
 
-/* @draft 0x05dff0 us f_05dff0
-   WHAT IT DOES: tree search for the key pointer in the third argument from the root (the
-   second argument's header at +4, its own root at +4); walks right when the node test
-   f_05dcb8 is true and left otherwise, keeping the last left-turn node; stores it into the
-   first argument and returns that.
-   Remaining difference: draft from the listing, not yet compared. */
+/* @implements 0x05dff0 us f_05dff0
+   WHAT IT DOES: map lower_bound over a tree whose node test is the out-of-line key comparison f_05dcb8: walks from the root of the second argument's header (+4); when the test is false it keeps the node and goes left, when true it goes right; stores the last kept node (the header when none) into the first argument and returns that.
+   HOW: the library loop of rule 9 (`lt` kept in a local, the negated test first); the test result is a byte (`unsigned char lt`) taken from the int-returning call, which gives retail's `andi 0xff`.
+   WAITS: no
+   entry: a0 = result slot, a1 = the tree owner, a2 = key; exit: v0 = a0, *a0 = the node. */
+int f_05dcb8b(char *, void *) __asm__("f_05dcb8");
 char *f_05dff0(char *self, char *a1, void *a2) {
     char *s1 = *(char **)(a1 + 4);
     char *s0 = *(char **)(s1 + 4);
     if (s0) {
         do {
-            if (f_05dcb8(s0 + 16, a2)) {
-                s0 = *(char **)(s0 + 12);
-            } else {
+            unsigned char lt = f_05dcb8b(s0 + 16, a2);
+            if (!lt) {
                 s1 = s0;
                 s0 = *(char **)(s0 + 8);
+            } else {
+                s0 = *(char **)(s0 + 12);
             }
         } while (s0);
     }
