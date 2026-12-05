@@ -228,7 +228,7 @@ static inline void ClutList(unsigned int *c, unsigned int fmt, unsigned int num,
     sceKernelDcacheWritebackInvalidateRange(c, 32);
 }
 
-/* @implements 0x023340 us TextureInfoAlloc
+/* @implements 0x023340 us _Z16TextureInfoAllocj
    WHAT IT DOES: Makes room for n textures: the keyed table and the pool of n records, all on
    the free list. Returns 0 if the table cannot be made. */
 int TextureInfoAlloc(unsigned int n)
@@ -239,7 +239,7 @@ int TextureInfoAlloc(unsigned int n)
     return g->Alloc(n);
 }
 
-/* @implements 0x0233dc us TextureInfoFree
+/* @implements 0x0233dc us _Z15TextureInfoFreev
    WHAT IT DOES: Frees the keyed table and the record pool. */
 void TextureInfoFree(void)
 {
@@ -248,7 +248,7 @@ void TextureInfoFree(void)
     g->Free();
 }
 
-/* @implements 0x023444 us TextureInfoClear
+/* @implements 0x023444 us _Z16TextureInfoClearv
    WHAT IT DOES: Forgets every texture: empties the keyed table and puts every record back on
    the free list. */
 void TextureInfoClear(void)
@@ -258,7 +258,7 @@ void TextureInfoClear(void)
     g->Reset();
 }
 
-/* @implements 0x02347c us TextureInfoFind
+/* @implements 0x02347c us _Z15TextureInfoFindj
    WHAT IT DOES: Finds the record of the texture with the given id, or 0. */
 CInfo *TextureInfoFind(unsigned int id)
 {
@@ -266,7 +266,7 @@ CInfo *TextureInfoFind(unsigned int id)
     return g->m_table.Find(id);
 }
 
-/* @draft 0x0234a4 us TextureInfoAdd
+/* @draft 0x0234a4 us _Z14TextureInfoAddj
    WHAT IT DOES: Takes a record for a new texture id, at the front of the used list, and enters
    it in the table with its command lists cleared. If the id is already present the record goes
    back to the free list and 0 is returned.
@@ -297,14 +297,14 @@ CInfo *TextureInfoAdd(unsigned int id)
     return r;
 }
 
-/* @implements 0x023588 us TextureInfoRemove
+/* @implements 0x023588 us _Z17TextureInfoRemovej
    WHAT IT DOES: Drops the texture with the given id. Returns 1 if it was present. */
 int TextureInfoRemove(unsigned int id)
 {
     return g_textureInfoStore.Remove(id);
 }
 
-/* @draft 0x0235ac us TextureInfoBuild
+/* @draft 0x0235ac us _Z16TextureInfoBuildPN6RRBios14TextureManager5CInfoEP9TexHeader
    WHAT IT DOES: Builds a texture's GE command lists from its file header: the palette load list
    (mode, address, load) if it has a palette, and the select list (texture mode, pixel format,
    then the address, buffer width and size of every mipmap level), and flushes both from the
@@ -363,7 +363,7 @@ void TextureInfoBuild(CInfo *info, TexHeader *h)
     info->texList = start;
 }
 
-/* @implements 0x023988 us TextureInfoSetClut
+/* @implements 0x023988 us _Z18TextureInfoSetClutPN6RRBios14TextureManager5CInfoEjji
    WHAT IT DOES: Builds only a palette load list (mode, address, count) for a texture whose
    palette is given directly, flushes it from the data cache, and marks the record as having no
    select list. */
@@ -375,7 +375,7 @@ void TextureInfoSetClut(CInfo *info, unsigned int fmt, unsigned int num, int a)
     info->texList = 0;
 }
 
-/* @implements 0x023a20 us TextureInfoSetImage
+/* @implements 0x023a20 us _Z19TextureInfoSetImagePN6RRBios14TextureManager5CInfoEjiii
    WHAT IT DOES: Builds the select list of a texture given directly (pixel format, width, height
    and video memory address): no mipmaps, buffer width rounded up to 64, and flushes it. */
 void TextureInfoSetImage(CInfo *info, unsigned int format, int w, int h, int a)

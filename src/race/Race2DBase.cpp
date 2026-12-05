@@ -14,7 +14,7 @@ struct Pos16 {
     unsigned short x, y, z;
 };
 extern "C" void _Z10DrawRect2DPK5Pos16j(const Pos16 *v, unsigned int color);
-void f_0f6314(void *p, int a, unsigned char b);
+extern "C" void _ZN2Fj7C2DList13ShowPieceKindEih(void *list, int id, unsigned char on);
 
 namespace Fj {
 
@@ -32,8 +32,8 @@ public:
         alpha = 0xff000000;
     }
     virtual ~CFadeMask() {}
-    int f_089548();
-    void f_0895cc();
+    int Step();
+    void Draw();
 
     bool on;
     int hold;
@@ -57,14 +57,14 @@ public:
         fade = 0;
     }
     virtual ~CRace2DBase() {}
-    virtual int f_089464(int a, int b);
+    virtual int Begin(int a, int b);
     virtual void v3() = 0;
     virtual void v4() = 0;
     virtual void v5() = 0;
-    void f_089478(int a, int b);
-    void f_089498(bool on);
-    void f_0894b0(int frames);
-    void f_089500(int frames);
+    void ShowPieceKind(int a, int b);
+    void SetFadeVisible(bool on);
+    void FadeFromBlack(int frames);
+    void FadeToBlack(int frames);
 
     int mode;
     int m8[4];
@@ -76,14 +76,14 @@ public:
     int m1580;
     int m1584;
     CFadeMask *fade;
-    void *m1592;
+    void *pieceList;
 };
 
 class CRace2DNormal : public CRace2DBase {
 public:
     CRace2DNormal() {}
     virtual ~CRace2DNormal() {}
-    virtual int f_089464(int a, int b);
+    virtual int Begin(int a, int b);
     virtual void v3();
     virtual void v4();
     virtual void v5();
@@ -93,7 +93,7 @@ class CRace2DAvPlayer : public CRace2DBase {
 public:
     CRace2DAvPlayer() {}
     virtual ~CRace2DAvPlayer() {}
-    virtual int f_089464(int a, int b);
+    virtual int Begin(int a, int b);
     virtual void v3();
     virtual void v4();
     virtual void v5();
@@ -104,9 +104,9 @@ public:
 
 using namespace Fj;
 
-CRace2DAvPlayer D_241eb4;
-CRace2DNormal D_2424f4;
-CFadeMask D_242b30;
+CRace2DAvPlayer g_race2DAvPlayer;
+CRace2DNormal g_race2DNormal;
+CFadeMask g_fadeMask;
 extern CRace2DBase *g_currentOverlay;
 
 /* @implements 0x089438 us _Z13SelectOverlayi
@@ -115,30 +115,30 @@ extern CRace2DBase *g_currentOverlay;
 extern "C" void _Z13SelectOverlayi(int mode)
 {
     if (!mode)
-        g_currentOverlay = &D_2424f4;
+        g_currentOverlay = &g_race2DNormal;
     else
-        g_currentOverlay = &D_241eb4;
+        g_currentOverlay = &g_race2DAvPlayer;
     g_currentOverlay->mode = mode;
 }
 
-/* @implements 0x089464 us CRace2DBase8f_089464
+/* @implements 0x089464 us _ZN2Fj11CRace2DBase5BeginEii
    WHAT IT DOES: The common start: attaches the fade mask. */
-int CRace2DBase::f_089464(int a, int b)
+int CRace2DBase::Begin(int a, int b)
 {
-    fade = &D_242b30;
+    fade = &g_fadeMask;
     return 1;
 }
 
-/* @implements 0x089478 us f_089478
-   WHAT IT DOES: Passes a request on to the attached object at +1592. */
-void CRace2DBase::f_089478(int a, int b)
+/* @implements 0x089478 us _ZN2Fj11CRace2DBase13ShowPieceKindEii
+   WHAT IT DOES: Shows or hides every piece of a kind in the overlay's piece list (C2DList::ShowPieceKind). */
+void CRace2DBase::ShowPieceKind(int a, int b)
 {
-    f_0f6314(m1592, a, b);
+    _ZN2Fj7C2DList13ShowPieceKindEih(pieceList, a, b);
 }
 
-/* @implements 0x089498 us f_089498
+/* @implements 0x089498 us _ZN2Fj11CRace2DBase14SetFadeVisibleEb
    WHAT IT DOES: Shows or hides the fade mask, black and with no fade alpha. */
-void CRace2DBase::f_089498(bool on)
+void CRace2DBase::SetFadeVisible(bool on)
 {
     CFadeMask *f = fade;
     f->on = on;
@@ -146,10 +146,10 @@ void CRace2DBase::f_089498(bool on)
     f->alpha = 0;
 }
 
-/* @implements 0x0894b0 us f_0894b0
+/* @implements 0x0894b0 us _ZN2Fj11CRace2DBase13FadeFromBlackEi
    WHAT IT DOES: Starts a fade from black over the given number of frames (the mask hides when
    it is done). */
-void CRace2DBase::f_0894b0(int frames)
+void CRace2DBase::FadeFromBlack(int frames)
 {
     float n = (float)frames;
     CFadeMask *f = fade;
@@ -162,9 +162,9 @@ void CRace2DBase::f_0894b0(int frames)
     f->rate = -(1.0f / n) * 255.0f;
 }
 
-/* @implements 0x089500 us f_089500
+/* @implements 0x089500 us _ZN2Fj11CRace2DBase11FadeToBlackEi
    WHAT IT DOES: Starts a fade to black over the given number of frames (the mask stays). */
-void CRace2DBase::f_089500(int frames)
+void CRace2DBase::FadeToBlack(int frames)
 {
     float n = (float)frames;
     CFadeMask *f = fade;
@@ -178,10 +178,10 @@ void CRace2DBase::f_089500(int frames)
     f->rate = (1.0f / n) * 255.0f;
 }
 
-/* @implements 0x089548 us f_089548
+/* @implements 0x089548 us _ZN2Fj9CFadeMask4StepEv
    WHAT IT DOES: Steps a running fade by one frame and sets the mask's alpha from it; at the
    end stops the fade and, unless the mask is to stay, hides it. */
-int CFadeMask::f_089548()
+int CFadeMask::Step()
 {
     if (frames != 0.0f) {
         if (frame < frames) {
@@ -203,9 +203,9 @@ int CFadeMask::f_089548()
     return 1;
 }
 
-/* @implements 0x0895cc us f_0895cc
+/* @implements 0x0895cc us _ZN2Fj9CFadeMask4DrawEv
    WHAT IT DOES: Draws the mask over the whole screen while it is shown. */
-void CFadeMask::f_0895cc()
+void CFadeMask::Draw()
 {
     if (on) {
         Pos16 r[2];

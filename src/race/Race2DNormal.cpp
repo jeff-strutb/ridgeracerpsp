@@ -37,28 +37,28 @@ extern char g_sequence[];
 extern char D_240768[];
 
 void f_0451b4(int size);
-void f_0f52a4(void *sub, int kind, void *owner);
-void f_04b914(void *movie);
+extern "C" void _ZN2Fj7C2DList5BuildEiPNS_6COwnerE(void *list, int kind, void *owner);
+extern "C" void MovieConstruct(void *movie);
 void f_04b994(void *movie);
 void f_04b9c4(void *movie, void *swg, int *a, int b, int *c);
 void f_04bef8(void *movie);
-void f_0231c8(void *tex);
-int f_0f5a34(void *sub);
-void f_0f5ac8(void *sub);
-void f_0f5b70(void *sub);
-void f_04b724(void *movie);
-void f_04b978(void *movie);
-void f_04d350(void *movie);
-void f_04d3b4(void *movie);
-void f_04d548(void *movie);
-void f_04d648(void *movie);
+extern "C" int DropTextureFile(void *file);
+extern "C" int _ZN2Fj7C2DList10FreePiecesEv(void *list);
+extern "C" void _ZN2Fj7C2DList10StepPiecesEv(void *list);
+extern "C" void _ZN2Fj7C2DList10DrawPiecesEv(void *list);
+extern "C" void MovieTeardown(void *movie);
+extern "C" void MovieDestruct(void *movie);
+extern "C" void MovieDrawBegin(void *movie);
+extern "C" void MovieDrawState(void *movie);
+extern "C" void MovieDrawEntries(void *movie);
+extern "C" void MovieFreeBlock(void *movie);
 
 namespace Fj {
 
 /* The movie (its own object file). */
 struct CMovie {
-    CMovie() { f_04b914(this); }
-    ~CMovie() { f_04b978(this); }
+    CMovie() { MovieConstruct(this); }
+    ~CMovie() { MovieDestruct(this); }
     char m0[56];
 };
 
@@ -78,32 +78,32 @@ struct CSubtitle {
 class CFadeMask {
 public:
     virtual ~CFadeMask() {}
-    int f_089548();
-    void f_0895cc();
+    int Step();
+    void Draw();
 };
 
 class CRace2DBase {
 public:
     virtual ~CRace2DBase() {}
-    virtual int f_089464(int a, int b);
-    virtual int v3() = 0;
-    virtual int v4() = 0;
-    virtual void v5() = 0;
+    virtual int Begin(int a, int b);
+    virtual int End() = 0;
+    virtual int Step() = 0;
+    virtual void Draw() = 0;
 
     int mode;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
+    int raceKind;
+    int qualifyPosition;
+    int tourNum;
+    int tourSubNum;
     int m24;
     int type;
-    int m32;
-    int m36;
+    int courseIndex;
+    int courseMirrored;
     int m40;
-    void *m44[128];
+    void *panelPart[128];
     int m556[128];
     int m1068[128];
-    void *m1580;
+    void *panelFile;
     CMovie *movie;
     CFadeMask *fade;
     CSubtitle *sub;
@@ -112,12 +112,12 @@ public:
 class CRace2DNormal : public CRace2DBase {
 public:
     virtual ~CRace2DNormal() {}
-    virtual int f_089464(int a, int b);
-    virtual int v3();
-    virtual int v4();
-    virtual void v5();
-    int f_089cd4(int arg);
-    int f_08a060(const char *course);
+    virtual int Begin(int a, int b);
+    virtual int End();
+    virtual int Step();
+    virtual void Draw();
+    int LoadPanelParts(int arg);
+    int FindCourseIndex(const char *course);
 };
 
 }
@@ -130,9 +130,9 @@ struct PanelPart {
     int id;
     char name[16];
 };
-extern PanelPart D_1d3d44[36];
-extern PanelPart D_1d40a4[36];
-extern PanelPart D_1d43ec[36];
+extern PanelPart g_panelPartsNm[36];
+extern PanelPart g_panelPartsPm[36];
+extern PanelPart g_panelPartsRx[36];
 
 /* The game database's tables (their own object file). */
 struct CTable;
@@ -143,157 +143,157 @@ extern const int D_1a2120;
 
 /* The race being set up (its own object file). */
 struct RaceInfo {
-    char *m0;
+    char *raceKey;
     int m4;
     char *course;
     int m12;
     int kind;
     char m20[48];
-    int m68;
+    int qualifyPlace;
     char m72[24];
     char *car;
 };
 extern RaceInfo *g_raceInfo;
 
-/* @draft 0x0897ec us CRace2DNormal8f_089464
+/* @draft 0x0897ec us _ZN2Fj13CRace2DNormal5BeginEii
    WHAT IT DOES: Starts the overlay: clears the tables, reads the race's kind, panel type,
    course and (for the tour kinds 4 and 5) the tour numbers from the databases, loads the
    panel parts, creates and starts the movie (-1 when that fails) with the panel package when
    there is one, and the subtitle player (by race kind). Returns 1 (0 when the parts fail).
    Remaining difference: the database copy size, the copy buffer's address and its high half
    take saved registers s5, s1, s4 here against s1, s4, s5 in retail; the string pool also
-   needs the panel loader's strings (f_089cd4) ahead of the course names. After the first
+   needs the panel loader's strings (LoadPanelParts) ahead of the course names. After the first
    lookup retail loads the size (lui v1; lw s1) before `move a1,v0`, so the size pseudo is
    allocated first by global-alloc (s1, then the address s4, then its high half s5); here
    `move a1,v0` goes first and the order is address, high half, size. Also `lbu v0` vs v1
    for TourExtra. */
-int CRace2DNormal::f_089464(int a, int b)
+int CRace2DNormal::Begin(int a, int b)
 {
-    CRace2DBase::f_089464(a, b);
+    CRace2DBase::Begin(a, b);
     f_0451b4(0x200000);
     for (int i = 0; i < 128; i++) {
-        m44[i] = 0;
+        panelPart[i] = 0;
         m556[i] = 0;
         m1068[i] = 0;
     }
-    m12 = 4;
-    m8 = 1;
-    m36 = a;
+    qualifyPosition = 4;
+    raceKind = 1;
+    courseMirrored = a;
     type = 0;
-    m32 = 0;
-    m16 = 0;
-    m20 = 0;
+    courseIndex = 0;
+    tourNum = 0;
+    tourSubNum = 0;
     if (g_raceInfo) {
-        m8 = g_raceInfo->kind;
+        raceKind = g_raceInfo->kind;
         char *f = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
         memcpy(g_cellValue, f, D_1a2120);
         type = g_cellValue[0];
         char *c = g_raceInfo->course;
         if (c)
-            m32 = f_08a060(c);
-        if (m8 == 4 || m8 == 5) {
-            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->m0, 0, 0);
+            courseIndex = FindCourseIndex(c);
+        if (raceKind == 4 || raceKind == 5) {
+            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
             memcpy(g_cellValue, f, D_1a2120);
             int n = g_cellValue[0];
-            m16 = n;
-            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->m0, 0, 0);
+            tourNum = n;
+            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->raceKey, 0, 0);
             memcpy(g_cellValue, f, D_1a2120);
             n = g_cellValue[0];
             if (n < 2) {
-                f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->m0, 0, 0);
+                f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->raceKey, 0, 0);
                 memcpy(g_cellValue, f, D_1a2120);
                 n = g_cellValue[0];
             } else
                 n = 0;
-            m20 = n;
-            m12 = g_raceInfo->m68;
+            tourSubNum = n;
+            qualifyPosition = g_raceInfo->qualifyPlace;
         }
     }
-    if (f_089cd4(b))
+    if (LoadPanelParts(b))
         return 0;
     movie = new CMovie;
     if (!movie)
         return -1;
     f_04b994(movie);
-    if (m1580) {
-        f_04b9c4(movie, m1580, m1068, 0, m556);
+    if (panelFile) {
+        f_04b9c4(movie, panelFile, m1068, 0, m556);
         f_04bef8(movie);
     }
     sub = new CSubtitle;
     if (sub) {
-        if (m8 == 1)
-            f_0f52a4(sub, 0, this);
-        else if (m8 == 2)
-            f_0f52a4(sub, 1, this);
-        else if (m8 == 3)
-            f_0f52a4(sub, 2, this);
+        if (raceKind == 1)
+            _ZN2Fj7C2DList5BuildEiPNS_6COwnerE(sub, 0, this);
+        else if (raceKind == 2)
+            _ZN2Fj7C2DList5BuildEiPNS_6COwnerE(sub, 1, this);
+        else if (raceKind == 3)
+            _ZN2Fj7C2DList5BuildEiPNS_6COwnerE(sub, 2, this);
         else
-            f_0f52a4(sub, 3, this);
+            _ZN2Fj7C2DList5BuildEiPNS_6COwnerE(sub, 3, this);
     }
     return 1;
 }
 
-/* @implements 0x089ad0 us CRace2DNormal2v3
+/* @implements 0x089ad0 us _ZN2Fj13CRace2DNormal3EndEv
    WHAT IT DOES: Ends the overlay: frees the subtitle player, stops the movie, frees the panel
    parts the overlay loaded (kind 0 in the panel type's table), then frees the movie.
    Returns 1. */
-int CRace2DNormal::v3()
+int CRace2DNormal::End()
 {
     if (sub) {
-        f_0f5a34(sub);
+        _ZN2Fj7C2DList10FreePiecesEv(sub);
         if (sub)
             delete sub;
         sub = 0;
     }
     if (movie) {
-        f_04b724(movie);
-        f_04d648(movie);
+        MovieTeardown(movie);
+        MovieFreeBlock(movie);
     }
     for (int i = 0; i < 36; i++) {
         int kind;
         if (type == 20)
-            kind = D_1d40a4[i].kind;
+            kind = g_panelPartsPm[i].kind;
         else if (type == 21)
-            kind = D_1d43ec[i].kind;
+            kind = g_panelPartsRx[i].kind;
         else
-            kind = D_1d3d44[i].kind;
-        if (m44[i]) {
+            kind = g_panelPartsNm[i].kind;
+        if (panelPart[i]) {
             if (!kind)
-                f_0231c8(m44[i]);
-            m44[i] = 0;
+                DropTextureFile(panelPart[i]);
+            panelPart[i] = 0;
         }
     }
     if (movie) {
         delete movie;
         movie = 0;
     }
-    m1580 = 0;
+    panelFile = 0;
     return 1;
 }
 
-/* @implements 0x089c30 us CRace2DNormal2v4
+/* @implements 0x089c30 us _ZN2Fj13CRace2DNormal4StepEv
    WHAT IT DOES: Steps the subtitles and the fade. Returns 0. */
-int CRace2DNormal::v4()
+int CRace2DNormal::Step()
 {
     if (sub)
-        f_0f5ac8(sub);
-    fade->f_089548();
+        _ZN2Fj7C2DList10StepPiecesEv(sub);
+    fade->Step();
     return 0;
 }
 
-/* @implements 0x089c78 us CRace2DNormal2v5
+/* @implements 0x089c78 us _ZN2Fj13CRace2DNormal4DrawEv
    WHAT IT DOES: Draws the movie, the subtitles, the movie's overlay and the fade mask. */
-void CRace2DNormal::v5()
+void CRace2DNormal::Draw()
 {
-    f_04d350(movie);
+    MovieDrawBegin(movie);
     if (sub)
-        f_0f5b70(sub);
-    f_04d3b4(movie);
-    f_04d548(movie);
-    fade->f_0895cc();
+        _ZN2Fj7C2DList10DrawPiecesEv(sub);
+    MovieDrawState(movie);
+    MovieDrawEntries(movie);
+    fade->Draw();
 }
 
-/* @draft 0x089cd4 us f_089cd4
+/* @draft 0x089cd4 us LoadPanelParts
    WHAT IT DOES: Loads the race panel's parts. Takes the panel package for the panel type
    (soukou_pm_swg for type 20, soukou_rx_swg for 21, soukou_nm_swg otherwise) from the
    language's package, then walks the type's part table up to its -1 end: part 27 comes from
@@ -309,7 +309,7 @@ void CRace2DNormal::v5()
    show buf (5 refs, 290 insns) and the hoisted 21 (4 refs, 282 insns) competing for the last
    saved register; 3.3's priority weights refs by block frequency, so the 21's uses sit in
    hotter blocks here than in retail's source (counts and structure otherwise agree). */
-int CRace2DNormal::f_089cd4(int arg)
+int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];
     char mph[32];
@@ -317,11 +317,11 @@ int CRace2DNormal::f_089cd4(int arg)
     int i;
 
     if (type == 20)
-        m1580 = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_pm_swg");
+        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_pm_swg");
     else if (type == 21)
-        m1580 = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_rx_swg");
+        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_rx_swg");
     else
-        m1580 = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_nm_swg");
+        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_nm_swg");
     buf = D_240768;
     for (i = 0; i < 36; i++) {
         int kind;
@@ -330,17 +330,17 @@ int CRace2DNormal::f_089cd4(int arg)
         void *obj;
 
         if (type == 20) {
-            kind = D_1d40a4[i].kind;
-            id = D_1d40a4[i].id;
-            name = D_1d40a4[i].name;
+            kind = g_panelPartsPm[i].kind;
+            id = g_panelPartsPm[i].id;
+            name = g_panelPartsPm[i].name;
         } else if (type == 21) {
-            kind = D_1d43ec[i].kind;
-            id = D_1d43ec[i].id;
-            name = D_1d43ec[i].name;
+            kind = g_panelPartsRx[i].kind;
+            id = g_panelPartsRx[i].id;
+            name = g_panelPartsRx[i].name;
         } else {
-            kind = D_1d3d44[i].kind;
-            id = D_1d3d44[i].id;
-            name = D_1d3d44[i].name;
+            kind = g_panelPartsNm[i].kind;
+            id = g_panelPartsNm[i].id;
+            name = g_panelPartsNm[i].name;
         }
         if (kind == -1)
             return 0;
@@ -363,17 +363,17 @@ int CRace2DNormal::f_089cd4(int arg)
             f_022d00(obj, id);
         else
             f_022de4(1, obj, id);
-        m44[i] = obj;
+        panelPart[i] = obj;
         m556[i] = id;
         m1068[i] = id;
     }
     return 0;
 }
 
-/* @implements 0x08a060 us f_08a060
+/* @implements 0x08a060 us FindCourseIndex
    WHAT IT DOES: Returns the index of a course name (0 to 24) in the course list, or 0 when it
    is not there. */
-int CRace2DNormal::f_08a060(const char *course)
+int CRace2DNormal::FindCourseIndex(const char *course)
 {
     const char *names[25] = {
         "Mountain_N", "Mountain_R", "Advanced_N", "Advanced_R", "OverPassCity_N",

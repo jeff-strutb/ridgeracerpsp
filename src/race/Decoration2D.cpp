@@ -34,8 +34,8 @@ int f_0f63a8(Race *r);
 
 /* The sprite group the piece draws with. */
 struct Group;
-void f_04c248(Group *g, int sprite, unsigned char on);
-int f_04d224(Group *g, int count, int *n);
+extern "C" void SpriteGroupShow(Group *g, int sprite, unsigned char on);
+extern "C" int SpriteGroupAlloc(Group *g, int count, int *n);
 
 /* A pulse for blinking pieces: the time it has run and the race clock it last saw, and two
    brightness levels between 0.4 and 1.0 (one cycling every 1.8 s, one every 1.2 s). */
@@ -47,9 +47,9 @@ struct Blink {
     float fast;
 };
 
-/* @implements 0x101998 us f_101998
+/* @implements 0x101998 us _Z10ResetBlinkP5Blink
    WHAT IT DOES: Resets a pulse, taking the race clock when a race is running. */
-void f_101998(Blink *b)
+void ResetBlink(Blink *b)
 {
     b->clock = 0;
     b->time = 0;
@@ -60,11 +60,11 @@ void f_101998(Blink *b)
         b->clock = g_raceInfo->clock;
 }
 
-/* @implements 0x1019cc us f_1019cc
+/* @implements 0x1019cc us _Z9StepBlinkP5Blink
    WHAT IT DOES: Advances a pulse by the time the race clock moved (50 ms when no race clock
    runs) and works out its two brightness levels from the elapsed 50 ms steps: a sine over 90
    steps and one over 60, each scaled to between 0.4 and 1.0. */
-void f_1019cc(Blink *b)
+void StepBlink(Blink *b)
 {
     int step = 50;
     int n;
@@ -180,7 +180,7 @@ void C2DDecorationBase::ShowAllSprites(unsigned char show)
     for (i = 0; i < SpriteCount(); i++) {
         Group *g = group;
 
-        f_04c248(g, SpriteHandle(i), on);
+        SpriteGroupShow(g, SpriteHandle(i), on);
     }
 }
 
@@ -236,7 +236,7 @@ int C2DDecorationBase::AllocSprites()
         return 0;
     n = 0;
     g = group;
-    first = f_04d224(g, SpriteSetName(), &n);
+    first = SpriteGroupAlloc(g, SpriteSetName(), &n);
     for (i = 0; i < n; i++)
         *SpriteSlot(i) = first + i;
     return 1;

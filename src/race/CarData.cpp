@@ -8,7 +8,7 @@
 
 extern "C" void Printf(char *buf, int size, const char *fmt, ...);
 extern char g_logBuffer[];
-void *f_022de4(int area, void *file, int id);
+extern "C" void *LoadTexturesIntoArea(int area, void *file, int id);
 
 /* A pair of values the settings hand back by value. */
 struct Pair {
@@ -25,7 +25,7 @@ struct CPackage {
 /* The sequence manager, as far as its car settings and scene players are concerned. */
 struct CSequence {
     Pair GetRival(int i);
-    Pair f_003200(int i);
+    Pair GetPlayerCar(int i);
     CPackage *FindScenePlayer(const char *name);
     void *FindNamedData(const char *name);
     void RequestScene(const char *name);
@@ -70,25 +70,25 @@ static inline Pair GetS(int i)
 /* A player car's settings. */
 static inline Pair GetM(int i)
 {
-    Pair r = g_sequence.f_003200(i);
+    Pair r = g_sequence.GetPlayerCar(i);
     return r;
 }
 
 /* The car database. */
 DB::CDataBase g_carDataBase;
 /* A scene name being built. */
-char D_240768[64];
+char g_sceneName[64];
 
-/* @implements 0x036cb8 us f_036cb8
+/* @implements 0x036cb8 us _Z20RequestCarFreeScenesv
    WHAT IT DOES: Shows the free scenes of the two player cars and of the car class. */
-void f_036cb8(void)
+void RequestCarFreeScenes(void)
 {
     for (int i = 0; i < 2; i++) {
-        Pair p = g_sequence.f_003200(i);
+        Pair p = g_sequence.GetPlayerCar(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_M_Free", g_sequence.f_003200(i).a);
-            g_sequence.RequestScene(D_240768);
+            sprintf(g_sceneName, "%s_M_Free", g_sequence.GetPlayerCar(i).a);
+            g_sequence.RequestScene(g_sceneName);
         }
     }
     Pair p = g_sequence.GetRival(0);
@@ -97,25 +97,25 @@ void f_036cb8(void)
         char *c = g_sequence.GetRival(0).a;
         char *f = g_carDataBase.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
-        sprintf(D_240768, "C%d_Free", g_cellValue[0]);
-        g_sequence.RequestScene(D_240768);
+        sprintf(g_sceneName, "C%d_Free", g_cellValue[0]);
+        g_sequence.RequestScene(g_sceneName);
     }
 }
 
-/* @implements 0x036dec us f_036dec
+/* @implements 0x036dec us _Z22RequestPlayerCarScenesv
    WHAT IT DOES: Shows the scenes of the two player cars (by car name and by car) and of the
    car class. */
-void f_036dec(void)
+void RequestPlayerCarScenes(void)
 {
     for (int i = 0; i < 2; i++) {
-        Pair p = g_sequence.f_003200(i);
+        Pair p = g_sequence.GetPlayerCar(i);
         char *n = p.a;
         if (n) {
             const char *col = "CarName";
-            sprintf(D_240768, "%s_M", g_carDataBase.Get(col, g_sequence.f_003200(i).a, 0, 0));
-            g_sequence.RequestScene(D_240768);
-            sprintf(D_240768, "%s_M", g_sequence.f_003200(i).a);
-            g_sequence.RequestScene(D_240768);
+            sprintf(g_sceneName, "%s_M", g_carDataBase.Get(col, g_sequence.GetPlayerCar(i).a, 0, 0));
+            g_sequence.RequestScene(g_sceneName);
+            sprintf(g_sceneName, "%s_M", g_sequence.GetPlayerCar(i).a);
+            g_sequence.RequestScene(g_sceneName);
         }
     }
     Pair p = g_sequence.GetRival(0);
@@ -124,42 +124,42 @@ void f_036dec(void)
         char *c = g_sequence.GetRival(0).a;
         char *f = g_carDataBase.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
-        sprintf(D_240768, "C%d", g_cellValue[0]);
-        g_sequence.RequestScene(D_240768);
+        sprintf(g_sceneName, "C%d", g_cellValue[0]);
+        g_sequence.RequestScene(g_sceneName);
     }
 }
 
-/* @implements 0x036f84 us f_036f84
+/* @implements 0x036f84 us _Z18RequestRivalScenesv
    WHAT IT DOES: Shows the scenes of the computer cars. */
-void f_036f84(void)
+void RequestRivalScenes(void)
 {
     for (int i = 0; i < 14; i++) {
         Pair p = g_sequence.GetRival(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_S", g_sequence.GetRival(i).a);
-            g_sequence.RequestScene(D_240768);
+            sprintf(g_sceneName, "%s_S", g_sequence.GetRival(i).a);
+            g_sequence.RequestScene(g_sceneName);
         }
     }
 }
 
-/* @implements 0x03702c us f_03702c
+/* @implements 0x03702c us _Z26RequestEachRivalSceneTwicev
    WHAT IT DOES: Shows the scenes of the computer cars, each twice. */
-void f_03702c(void)
+void RequestEachRivalSceneTwice(void)
 {
     for (int i = 0; i < 14; i++) {
         Pair p = g_sequence.GetRival(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_S", g_sequence.GetRival(i).a);
-            g_sequence.RequestScene(D_240768);
-            sprintf(D_240768, "%s_S", g_sequence.GetRival(i).a);
-            g_sequence.RequestScene(D_240768);
+            sprintf(g_sceneName, "%s_S", g_sequence.GetRival(i).a);
+            g_sequence.RequestScene(g_sceneName);
+            sprintf(g_sceneName, "%s_S", g_sequence.GetRival(i).a);
+            g_sequence.RequestScene(g_sceneName);
         }
     }
 }
 
-/* @draft 0x037108 us f_037108
+/* @draft 0x037108 us _Z15LoadCarTexturesv
    WHAT IT DOES: Loads the textures of the two player cars' free scenes, then those of the
    computer cars by their row in the car database; stops the game when a texture file is not
    valid.
@@ -171,14 +171,14 @@ void f_03702c(void)
    (p at 16, r at 0) because temp-slot reuse hands the newest freed slot (r's) to the first
    decl (p). Retail keeps p at 0 in loop 2, so its loop 2 allocates r's slot before p's (or
    differs in nesting). One p at function scope for both loops grows the function to 412 B. */
-void f_037108(void)
+void LoadCarTextures(void)
 {
     int i;
     for (i = 0; i < 2; i++) {
         Pair p = GetM(i);
         if (p.a) {
-            sprintf(D_240768, "%s_M_Free", p.a);
-            if (!f_022de4(1, g_sequence.FindScenePlayer(D_240768)->FindFile("Tex"), 0)) {
+            sprintf(g_sceneName, "%s_M_Free", p.a);
+            if (!LoadTexturesIntoArea(1, g_sequence.FindScenePlayer(g_sceneName)->FindFile("Tex"), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
@@ -187,9 +187,9 @@ void f_037108(void)
     for (i = 0; i < 14; i++) {
         Pair p = GetS(i);
         if (p.a) {
-            sprintf(D_240768, "Tex%d",
+            sprintf(g_sceneName, "Tex%d",
                     g_carDataBase.Find(p.a, (int *)g_carDataBase.rowName, g_carDataBase.rows));
-            if (!f_022de4(1, g_sequence.FindNamedData(D_240768), 0)) {
+            if (!LoadTexturesIntoArea(1, g_sequence.FindNamedData(g_sceneName), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
@@ -197,17 +197,17 @@ void f_037108(void)
     }
 }
 
-/* @implements 0x037294 us f_037294
+/* @implements 0x037294 us _Z17LoadRivalTexturesv
    WHAT IT DOES: Loads the textures of the computer cars' scenes; stops the game when a
    texture file is not valid. */
-void f_037294(void)
+void LoadRivalTextures(void)
 {
     for (int i = 0; i < 14; i++) {
         Pair p = GetS(i);
         char *n = g_sequence.GetRival(i).a;
         if (n) {
-            sprintf(D_240768, "%s_S", p.a);
-            if (!f_022de4(1, g_sequence.FindScenePlayer(D_240768)->FindFile("Tex"), 0)) {
+            sprintf(g_sceneName, "%s_S", p.a);
+            if (!LoadTexturesIntoArea(1, g_sequence.FindScenePlayer(g_sceneName)->FindFile("Tex"), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
