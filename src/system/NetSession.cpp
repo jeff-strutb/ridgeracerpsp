@@ -1785,8 +1785,8 @@ void CNetSession::EndWithFailure()
 /* @implements 0x08821c us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, constructs the session object; at exit, destroys it. */
 
-/* @implements 0x088290 us _GLOBAL__I__Z16MemberListHasMacP6MemberPKc
+/* @implements 0x088290 us _GLOBAL__I_
    WHAT IT DOES: The startup entry for this file's static data. */
 
-/* @implements 0x0882b0 us _GLOBAL__D__Z16MemberListHasMacP6MemberPKc
+/* @implements 0x0882b0 us _GLOBAL__D_
    WHAT IT DOES: The exit entry for this file's static data. */

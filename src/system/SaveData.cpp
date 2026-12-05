@@ -398,8 +398,8 @@ CSaveData g_saveData;
 /* @implements 0x006730 us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, prepares the save data request's common settings. */
 
-/* @implements 0x006774 us _GLOBAL__I__Z27RegisterMemoryStickCallbackv
+/* @implements 0x006774 us _GLOBAL__I_
    WHAT IT DOES: The startup entry for this file's static data. */
 
-/* @implements 0x006794 us _GLOBAL__D__Z27RegisterMemoryStickCallbackv
+/* @implements 0x006794 us _GLOBAL__D_
    WHAT IT DOES: The shutdown entry for this file's static data. */
