@@ -294,14 +294,14 @@ struct Movie {
     void SetRange(int a, int b, int c);
     bool TestBit(signed char i);
     template <class A, class B>
-    bool f_15c698(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
     template <class A>
-    bool f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
-    bool f_15c520(int id, bool imm, void (MovieController::*fn)());
-    bool f_15cac8(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m);
-    bool f_15cce0(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c);
-    bool f_15cf1c(int id, bool imm, void (MovieController::*fn)(const int &), const int &v);
-    bool f_15d154(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)());
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const int &), const int &v);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v);
 
     bool QueueTranslate(int id, float x, float y, bool imm);
     bool f_15c870(int id, float x, float y, bool imm);
@@ -859,7 +859,7 @@ char *Movie::EntryOfType5(int i)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueTranslate(int id, float x, float y, bool imm)
 {
-    return f_15c698(id, imm, &MovieController::Translate, x, y);
+    return ApplyAndQueue(id, imm, &MovieController::Translate, x, y);
 }
 
 /* @implements 0x15c870 us _ZN3swg5Movie8f_15c870Eiffb
@@ -870,7 +870,7 @@ bool Movie::QueueTranslate(int id, float x, float y, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15c870(int id, float x, float y, bool imm)
 {
-    return f_15c698(id, imm, &MovieController::f_15f1bc, x, y);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f1bc, x, y);
 }
 
 /* @implements 0x15ca34 us _ZN3swg5Movie11QueueRotateEifb
@@ -881,7 +881,7 @@ bool Movie::f_15c870(int id, float x, float y, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueRotate(int id, float degrees, bool imm)
 {
-    return f_15c8a4(id, imm, &MovieController::Rotate, degrees);
+    return ApplyAndQueue(id, imm, &MovieController::Rotate, degrees);
 }
 
 /* @implements 0x15ca60 us _ZN3swg5Movie10QueueScaleEiffb
@@ -892,7 +892,7 @@ bool Movie::QueueRotate(int id, float degrees, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueScale(int id, float x, float y, bool imm)
 {
-    return f_15c698(id, imm, &MovieController::Scale, x, y);
+    return ApplyAndQueue(id, imm, &MovieController::Scale, x, y);
 }
 
 /* @implements 0x15ca94 us _ZN3swg5Movie13QueueSetScaleEiffb
@@ -903,7 +903,7 @@ bool Movie::QueueScale(int id, float x, float y, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueSetScale(int id, float x, float y, bool imm)
 {
-    return f_15c698(id, imm, &MovieController::SetScale, x, y);
+    return ApplyAndQueue(id, imm, &MovieController::SetScale, x, y);
 }
 
 /* @implements 0x15cc88 us _ZN3swg5Movie14QueueSetMatrixEiRKNS_6MatrixEb
@@ -914,7 +914,7 @@ bool Movie::QueueSetScale(int id, float x, float y, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueSetMatrix(int id, const Matrix &m, bool imm)
 {
-    return f_15cac8(id, imm, &MovieController::SetMatrix, m);
+    return ApplyAndQueue(id, imm, &MovieController::SetMatrix, m);
 }
 
 /* @implements 0x15ccb4 us _ZN3swg5Movie13QueueSetAlphaEifb
@@ -925,7 +925,7 @@ bool Movie::QueueSetMatrix(int id, const Matrix &m, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueSetAlpha(int id, float a, bool imm)
 {
-    return f_15c8a4(id, imm, &MovieController::SetAlpha, a);
+    return ApplyAndQueue(id, imm, &MovieController::SetAlpha, a);
 }
 
 /* @implements 0x15cea8 us _ZN3swg5Movie14QueueSetCxformEiRKNS_6CxformEb
@@ -936,7 +936,7 @@ bool Movie::QueueSetAlpha(int id, float a, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueSetCxform(int id, const Cxform &c, bool imm)
 {
-    return f_15cce0(id, imm, &MovieController::SetCxform, c);
+    return ApplyAndQueue(id, imm, &MovieController::SetCxform, c);
 }
 
 /* @implements 0x15ced4 us _ZN3swg5Movie8f_15ced4Eib
@@ -947,7 +947,7 @@ bool Movie::QueueSetCxform(int id, const Cxform &c, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15ced4(int id, bool imm)
 {
-    return f_15c520(id, imm, &MovieController::f_15f6dc);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f6dc);
 }
 
 /* @implements 0x15cef8 us _ZN3swg5Movie8f_15cef8Eib
@@ -958,7 +958,7 @@ bool Movie::f_15ced4(int id, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15cef8(int id, bool imm)
 {
-    return f_15c520(id, imm, &MovieController::f_15f6f8);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f6f8);
 }
 
 /* @implements 0x15d0ac us _ZN3swg5Movie8f_15d0acEiib
@@ -969,7 +969,7 @@ bool Movie::f_15cef8(int id, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15d0ac(int id, int v, bool imm)
 {
-    return f_15cf1c(id, imm, &MovieController::f_15f714, v);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f714, v);
 }
 
 /* @implements 0x15d0dc us _ZN3swg5Movie8f_15d0dcEib
@@ -980,7 +980,7 @@ bool Movie::f_15d0ac(int id, int v, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15d0dc(int id, bool imm)
 {
-    return f_15c520(id, imm, &MovieController::f_15f754);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f754);
 }
 
 /* @implements 0x15d100 us _ZN3swg5Movie8f_15d100Eib
@@ -991,7 +991,7 @@ bool Movie::f_15d0dc(int id, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15d100(int id, bool imm)
 {
-    return f_15c520(id, imm, &MovieController::f_15f798);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f798);
 }
 
 /* @implements 0x15d124 us _ZN3swg5Movie8f_15d124Eiib
@@ -1002,7 +1002,7 @@ bool Movie::f_15d100(int id, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::f_15d124(int id, int v, bool imm)
 {
-    return f_15cf1c(id, imm, &MovieController::f_15f7dc, v);
+    return ApplyAndQueue(id, imm, &MovieController::f_15f7dc, v);
 }
 
 /* @implements 0x15d2e4 us _ZN3swg5Movie15QueueSetVisibleEibb
@@ -1013,7 +1013,7 @@ bool Movie::f_15d124(int id, int v, bool imm)
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
 bool Movie::QueueSetVisible(int id, bool v, bool imm)
 {
-    return f_15d154(id, imm, &MovieController::SetVisible, v);
+    return ApplyAndQueue(id, imm, &MovieController::SetVisible, v);
 }
 
 /* @implements 0x15d3dc us _ZN3swg15MovieController10SetVisibleERKb

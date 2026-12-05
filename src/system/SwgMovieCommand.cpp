@@ -260,25 +260,25 @@ struct Movie {
     char pad[220];
     Renderer *renderer;
     MovieController *f_15bfe4(int id);
-    bool f_15c520(int id, bool imm, void (MovieController::*fn)());
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)());
     template <class A>
-    bool f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
     template <class A, class B>
-    bool f_15c698(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
-    bool f_15cac8(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m);
-    bool f_15cce0(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c);
-    bool f_15cf1c(int id, bool imm, void (MovieController::*fn)(const int &), const int &v);
-    bool f_15d154(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const int &), const int &v);
+    bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v);
 };
 
-/* @implements 0x15c520 us _ZN3swg5Movie8f_15c520EibMNS_15MovieControllerEFvvE
+/* @implements 0x15c520 us _ZN3swg5Movie13ApplyAndQueueEibMNS_15MovieControllerEFvvE
    WHAT IT DOES: Calls a no-argument controller function now on the display object of id (when it
    exists) and queues the same call as a MovieCommand0 (always when there is no object, otherwise only
    when imm is set); returns whether the call ran now.
    HOW: the new expression is one statement with the Submit call, so its unwind region covers both.
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer; exit: v0 ran now */
-bool Movie::f_15c520(int id, bool imm, void (MovieController::*fn)())
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)())
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -294,18 +294,18 @@ bool Movie::f_15c520(int id, bool imm, void (MovieController::*fn)())
 }
 
 
-/* @draft 0x15c8a4 us _ZN3swg5Movie8f_15c8a4IfEEbibMNS_15MovieControllerEFvRKT_ES5_
+/* @draft 0x15c8a4 us _ZN3swg5Movie13ApplyAndQueueIfEEbibMNS_15MovieControllerEFvRKT_ES5_
    WHAT IT DOES: Calls a one-argument controller function now on the display object of id (when it
    exists) and queues the same call as a MovieCommand1 holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
-   HOW: as f_15c520; the command is 24 bytes.
+   HOW: as ApplyAndQueue; the command is 24 bytes.
    Remaining difference (11 of 100 words): the argument store (swc1 12(a0)) is issued after the vtable
    store here; retail issues it right after the second word of the pointer-to-member temp is loaded, before
    the temp's second store. Here the temp stores carry alias set 0 and order every object store after them.
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0 argument; exit: v0 ran now */
 template <class A>
-bool Movie::f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), const A &a)
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &), const A &a)
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -320,19 +320,19 @@ bool Movie::f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), c
     return done;
 }
 
-template bool Movie::f_15c8a4<float>(int, bool, void (MovieController::*)(const float &), const float &);
+template bool Movie::ApplyAndQueue<float>(int, bool, void (MovieController::*)(const float &), const float &);
 
-/* @draft 0x15c698 us _ZN3swg5Movie8f_15c698IffEEbibMNS_15MovieControllerEFvRKT_RKT0_ES5_S8_
+/* @draft 0x15c698 us _ZN3swg5Movie13ApplyAndQueueIffEEbibMNS_15MovieControllerEFvRKT_RKT0_ES5_S8_
    WHAT IT DOES: Calls a controller function taking two floats now on the display object of id (when it
    exists) and queues the same call as a MovieCommand holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
-   HOW: as f_15c520 (two floats (28 byte command)).
-   Remaining difference (14 of 105 words): as f_15c8a4, the two float stores come after the pointer-to-member temp
+   HOW: as ApplyAndQueue (two floats (28 byte command)).
+   Remaining difference (14 of 105 words): as ApplyAndQueue, the two float stores come after the pointer-to-member temp
    stores here and retail issues them between the temp's two words.
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
 template <class A, class B>
-bool Movie::f_15c698(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b)
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b)
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -347,14 +347,14 @@ bool Movie::f_15c698(int id, bool imm, void (MovieController::*fn)(const A &, co
     return done;
 }
 
-/* @implements 0x15cac8 us _ZN3swg5Movie8f_15cac8EibMNS_15MovieControllerEFvRKNS_6MatrixEES4_
+/* @implements 0x15cac8 us _ZN3swg5Movie13ApplyAndQueueEibMNS_15MovieControllerEFvRKNS_6MatrixEES4_
    WHAT IT DOES: Calls a controller function taking a matrix now on the display object of id (when it
    exists) and queues the same call as a MovieCommand holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
-   HOW: as f_15c520 (a 64 byte matrix (84 byte command)).
+   HOW: as ApplyAndQueue (a 64 byte matrix (84 byte command)).
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
-bool Movie::f_15cac8(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m)
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m)
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -369,14 +369,14 @@ bool Movie::f_15cac8(int id, bool imm, void (MovieController::*fn)(const Matrix 
     return done;
 }
 
-/* @implements 0x15cce0 us _ZN3swg5Movie8f_15cce0EibMNS_15MovieControllerEFvRKNS_6CxformEES4_
+/* @implements 0x15cce0 us _ZN3swg5Movie13ApplyAndQueueEibMNS_15MovieControllerEFvRKNS_6CxformEES4_
    WHAT IT DOES: Calls a controller function taking a colour transform now on the display object of id (when it
    exists) and queues the same call as a MovieCommand holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
-   HOW: as f_15c520 (a 32 byte colour transform (52 byte command)).
+   HOW: as ApplyAndQueue (a 32 byte colour transform (52 byte command)).
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
-bool Movie::f_15cce0(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c2)
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c2)
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -391,14 +391,14 @@ bool Movie::f_15cce0(int id, bool imm, void (MovieController::*fn)(const Cxform 
     return done;
 }
 
-/* @implements 0x15cf1c us _ZN3swg5Movie8f_15cf1cEibMNS_15MovieControllerEFvRKiES3_
+/* @implements 0x15cf1c us _ZN3swg5Movie13ApplyAndQueueEibMNS_15MovieControllerEFvRKiES3_
    WHAT IT DOES: Calls a controller function taking an int now on the display object of id (when it
    exists) and queues the same call as a MovieCommand holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
-   HOW: as f_15c520 (an int (24 byte command)).
+   HOW: as ApplyAndQueue (an int (24 byte command)).
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
-bool Movie::f_15cf1c(int id, bool imm, void (MovieController::*fn)(const int &), const int &v)
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const int &), const int &v)
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -413,14 +413,14 @@ bool Movie::f_15cf1c(int id, bool imm, void (MovieController::*fn)(const int &),
     return done;
 }
 
-/* @implements 0x15d154 us _ZN3swg5Movie8f_15d154EibMNS_15MovieControllerEFvRKbES3_
+/* @implements 0x15d154 us _ZN3swg5Movie13ApplyAndQueueEibMNS_15MovieControllerEFvRKbES3_
    WHAT IT DOES: Calls a controller function taking a bool now on the display object of id (when it
    exists) and queues the same call as a MovieCommand holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
-   HOW: as f_15c520 (a bool (20 byte command)).
+   HOW: as ApplyAndQueue (a bool (20 byte command)).
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
-bool Movie::f_15d154(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v)
+bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v)
 {
     bool done = false;
     MovieController *c = f_15bfe4(id);
@@ -435,7 +435,7 @@ bool Movie::f_15d154(int id, bool imm, void (MovieController::*fn)(const bool &)
     return done;
 }
 
-template bool Movie::f_15c698<float, float>(int, bool, void (MovieController::*)(const float &, const float &), const float &, const float &);
+template bool Movie::ApplyAndQueue<float, float>(int, bool, void (MovieController::*)(const float &, const float &), const float &, const float &);
 
 template struct MovieCommand1<bool>;
 template struct MovieCommand1<int>;
