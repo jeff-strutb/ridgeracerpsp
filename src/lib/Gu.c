@@ -821,6 +821,82 @@ void f_116aa4(unsigned int mask)
     }
 }
 
+/* @implements 0x116b04 us GuSetMatrix
+   WHAT IT DOES: sceGuSetMatrix: loads a projection (0), view (1), model (2) or texture (3) matrix into the GE.
+   HOW: writes the matrix-number command with 0, then the element command once per element; the 3x4 matrices
+   send the first three floats of each of four rows, the projection all 16.
+   WAITS: no
+   entry: type, m = 16 floats; exit: none */
+void GuSetMatrix(int type, const float *m)
+{
+    switch (type) {
+    case 0:
+        GuPutFloatCommand(62, 0.0f);
+        GuPutFloatCommand(63, m[0]);
+        GuPutFloatCommand(63, m[1]);
+        GuPutFloatCommand(63, m[2]);
+        GuPutFloatCommand(63, m[3]);
+        GuPutFloatCommand(63, m[4]);
+        GuPutFloatCommand(63, m[5]);
+        GuPutFloatCommand(63, m[6]);
+        GuPutFloatCommand(63, m[7]);
+        GuPutFloatCommand(63, m[8]);
+        GuPutFloatCommand(63, m[9]);
+        GuPutFloatCommand(63, m[10]);
+        GuPutFloatCommand(63, m[11]);
+        GuPutFloatCommand(63, m[12]);
+        GuPutFloatCommand(63, m[13]);
+        GuPutFloatCommand(63, m[14]);
+        GuPutFloatCommand(63, m[15]);
+        break;
+    case 1:
+        GuPutFloatCommand(60, 0.0f);
+        GuPutFloatCommand(61, m[0]);
+        GuPutFloatCommand(61, m[1]);
+        GuPutFloatCommand(61, m[2]);
+        GuPutFloatCommand(61, m[4]);
+        GuPutFloatCommand(61, m[5]);
+        GuPutFloatCommand(61, m[6]);
+        GuPutFloatCommand(61, m[8]);
+        GuPutFloatCommand(61, m[9]);
+        GuPutFloatCommand(61, m[10]);
+        GuPutFloatCommand(61, m[12]);
+        GuPutFloatCommand(61, m[13]);
+        GuPutFloatCommand(61, m[14]);
+        break;
+    case 2:
+        GuPutFloatCommand(58, 0.0f);
+        GuPutFloatCommand(59, m[0]);
+        GuPutFloatCommand(59, m[1]);
+        GuPutFloatCommand(59, m[2]);
+        GuPutFloatCommand(59, m[4]);
+        GuPutFloatCommand(59, m[5]);
+        GuPutFloatCommand(59, m[6]);
+        GuPutFloatCommand(59, m[8]);
+        GuPutFloatCommand(59, m[9]);
+        GuPutFloatCommand(59, m[10]);
+        GuPutFloatCommand(59, m[12]);
+        GuPutFloatCommand(59, m[13]);
+        GuPutFloatCommand(59, m[14]);
+        break;
+    case 3:
+        GuPutFloatCommand(64, 0.0f);
+        GuPutFloatCommand(65, m[0]);
+        GuPutFloatCommand(65, m[1]);
+        GuPutFloatCommand(65, m[2]);
+        GuPutFloatCommand(65, m[4]);
+        GuPutFloatCommand(65, m[5]);
+        GuPutFloatCommand(65, m[6]);
+        GuPutFloatCommand(65, m[8]);
+        GuPutFloatCommand(65, m[9]);
+        GuPutFloatCommand(65, m[10]);
+        GuPutFloatCommand(65, m[12]);
+        GuPutFloatCommand(65, m[13]);
+        GuPutFloatCommand(65, m[14]);
+        break;
+    }
+}
+
 /* @implements 0x116dfc us f_116dfc
    WHAT IT DOES: Sets up a draw: command 18 when b is set, then base address and address commands for d (command 2) and e (command 1), then the draw command 4 with a << 16 | c, and lets the GE run.
    HOW: each address is split: bits 24 to 27 into command 16, the low 24 bits into the command itself.
