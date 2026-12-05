@@ -7794,7 +7794,7 @@ int *f_064d8c(int *out, char *t, char *x, char *y, void *key) {
 }
 int memcmp(const void *, const void *, unsigned);
 char *f_066e94(void *, void *);
-inline const unsigned &min4d(const unsigned &a, const unsigned &b) { return a <= b ? a : b; }
+inline const unsigned &min4d(const unsigned &a, const unsigned &b) { return b < a ? b : a; }
 struct Sp4d { char *p; };
 inline int cmp4d(Sp4d &ka, Sp4d &kb) {
     char *ap = ka.p;
