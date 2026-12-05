@@ -889,9 +889,11 @@ extern "C" void f_0a7118(CarPhys *p, Vec4 v, const float *xs, const float *zs, i
     p->m40 = ((b1 - b0) * fr + b0) * 0.0009765625f;
 }
 
-/* @draft 0x0a9158 us f_0a9158
+/* @implements 0x0a9158 us f_0a9158
    WHAT IT DOES: Stores the truncated speed, then for each of the four wheels turns the wheel's offset by the car's heading, adds the car's position, stores the result as the wheel's position and as the probe point, runs the ground probe f_0a98d8 and keeps its two results for the wheel.
-   Remaining difference: retail schedules the v.z load after the first sum (both reloads of v use $f0); sched1 here hoists it above. Not -fno-schedule-insns (breaks 10 others), local order, in-place sums or reading the position first. */
+   HOW: a loop over the four wheels: the wheel offset (ox, oz) is turned by the heading (WrapAngleSplitTurn, f_09b394), the car position is added, and the sums go to px/pz and to the probe point; written through the named wheel arrays so that the stores do not order the loads of the local vector (sched1 then issues the vector loads after the first sum, as retail).
+   WAITS: no
+   entry: p (car); exit: p wheel positions and probe results written */
 extern "C" void f_0a9158(CarPhys *p)
 {
     p->m180 = (int)p->m128;
@@ -899,17 +901,17 @@ extern "C" void f_0a9158(CarPhys *p)
     Angle a;
     Angle *pa = &a;
     for (int i = 0; i < 4; i++) {
-        v.x = ((float *)((char *)p + 224))[i];
+        v.x = p->ox[i];
         v.y = 0.0f;
-        v.z = ((float *)((char *)p + 240))[i];
+        v.z = p->oz[i];
         v.w = 1.0f;
         a.a = p->heading;
         WrapAngleSplitTurn(pa);
         f_09b394(a, &v.z, &v.x);
         float x = p->posX + v.x;
         float z = p->posZ + v.z;
-        ((float *)((char *)p + 192))[i] = x;
-        ((float *)((char *)p + 208))[i] = z;
+        p->px[i] = x;
+        p->pz[i] = z;
         p->m148 = x;
         p->m152 = z;
         f_0a98d8(p);
@@ -920,9 +922,11 @@ extern "C" void f_0a9158(CarPhys *p)
     }
 }
 
-/* @draft 0x0a9248 us f_0a9248
+/* @implements 0x0a9248 us f_0a9248
    WHAT IT DOES: Runs the wheel update f_0a9330, then for each of the four wheels turns the wheel's offset by the car's heading, adds the car's position, stores the result as the wheel's position and as the probe point, runs the ground probe f_0a98d8 and keeps its two results for the wheel.
-   Remaining difference: retail schedules the v.z load after the first sum (both reloads of v use $f0); sched1 here hoists it above. Not -fno-schedule-insns (breaks 10 others), local order, in-place sums or reading the position first. */
+   HOW: a loop over the four wheels: the wheel offset (ox, oz) is turned by the heading (WrapAngleSplitTurn, f_09b394), the car position is added, and the sums go to px/pz and to the probe point; written through the named wheel arrays so that the stores do not order the loads of the local vector (sched1 then issues the vector loads after the first sum, as retail).
+   WAITS: no
+   entry: p (car); exit: p wheel positions and probe results written */
 extern "C" void f_0a9248(CarPhys *p)
 {
     f_0a9330(p);
@@ -930,17 +934,17 @@ extern "C" void f_0a9248(CarPhys *p)
     Angle a;
     Angle *pa = &a;
     for (int i = 0; i < 4; i++) {
-        v.x = ((float *)((char *)p + 224))[i];
+        v.x = p->ox[i];
         v.y = 0.0f;
-        v.z = ((float *)((char *)p + 240))[i];
+        v.z = p->oz[i];
         v.w = 1.0f;
         a.a = p->heading;
         WrapAngleSplitTurn(pa);
         f_09b394(a, &v.z, &v.x);
         float x = p->posX + v.x;
         float z = p->posZ + v.z;
-        ((float *)((char *)p + 192))[i] = x;
-        ((float *)((char *)p + 208))[i] = z;
+        p->px[i] = x;
+        p->pz[i] = z;
         p->m148 = x;
         p->m152 = z;
         f_0a98d8(p);
