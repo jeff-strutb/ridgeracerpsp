@@ -69,7 +69,15 @@ struct CarPhys {
     float pz[4];
     float ox[4];
     float oz[4];
-    char p256[256];
+    int node0[4];
+    int node1[4];
+    float course[4];
+    float lat[4];
+    float frac[4];
+    char p336[56];
+    unsigned short seg[4];
+    char p400[96];
+    int index[4];
     Vec4 wq[4];
     char p576[16];
     float m592;
@@ -1099,9 +1107,11 @@ extern "C" void f_0ab0fc(CarPhys *p)
 
 extern "C" void f_0aa748(CarPhys *p);
 
-/* @draft 0x0aa608 us f_0aa608
+/* @implements 0x0aa608 us f_0aa608
    WHAT IT DOES: Stores the truncated height, then for each of the four wheels turns the wheel's offset by the car's heading, adds the car's position and stores it as the wheel's position and the probe point, takes the wheel's surface id (or -1 when the car has no index), runs the surface step f_0aa748 and keeps its results for the wheel; the last wheel's surface id becomes the car's index.
-   Remaining difference: retail schedules the v.z load after the first sum (both reloads of v in $f0), as in f_0a9158. */
+   HOW: a loop over the four wheels as f_0a9158; the wheel records are named fields (course, lat, frac, seg), and the m148/m152 probe stores come before the px/pz stores in the source so that px/pz are the last users of x and z and sched1 issues them first (retail order).
+   WAITS: no
+   entry: p (car); exit: p wheel records written, p->m100 = last wheel segment */
 extern "C" void f_0aa608(CarPhys *p)
 {
     p->m180 = (int)p->courseT;
@@ -1111,32 +1121,32 @@ extern "C" void f_0aa608(CarPhys *p)
     float *pz = &v.z;
     unsigned short s;
     for (int i = 0; i < 4; i++) {
-        v.x = ((float *)((char *)p + 224))[i];
+        v.x = p->ox[i];
         v.y = 0.0f;
-        v.z = ((float *)((char *)p + 240))[i];
+        v.z = p->oz[i];
         v.w = 1.0f;
         a.a = p->heading;
         WrapAngleSplitTurn(pa);
         f_09b394(a, pz, &v.x);
         float x = p->posX + v.x;
         float z = p->posZ + v.z;
-        ((float *)((char *)p + 192))[i] = x;
-        ((float *)((char *)p + 208))[i] = z;
         p->m148 = x;
         p->m152 = z;
+        p->px[i] = x;
+        p->pz[i] = z;
         if (p->m100 < 0)
             p->m164 = -1;
         else
-            p->m164 = ((short *)((char *)p + 392))[i];
+            p->m164 = p->seg[i];
         f_0aa748(p);
         float e = p->m140;
         float f = p->m136;
         float g = p->m168;
         s = p->m164;
-        ((float *)((char *)p + 304))[i] = e;
-        ((float *)((char *)p + 288))[i] = f;
-        ((float *)((char *)p + 320))[i] = g;
-        ((unsigned short *)((char *)p + 392))[i] = s;
+        p->lat[i] = e;
+        p->course[i] = f;
+        p->frac[i] = g;
+        p->seg[i] = s;
     }
     p->m100 = s;
 }
