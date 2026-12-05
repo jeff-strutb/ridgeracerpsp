@@ -3,8 +3,8 @@
    triangles from the screen centre to the corners, one 64 pixel wide column of the screen at
    a time. */
 
-unsigned char *f_021b38(unsigned int size);
-void *f_021de8(void);
+unsigned char *AllocFrameData(unsigned int size);
+void *GetFrontBufferAddress(void);
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
@@ -17,17 +17,17 @@ struct FadeVert {
 
 /* The texture inset of the screen's edges, the fade level (the edges' alpha; nothing is drawn
    at zero or below), the centre's alpha and the grey level of both colours. */
-extern int D_1d5e20;
-extern int D_27f150;
-extern int D_27f154;
-extern int D_27f158;
+extern int g_fadeInset;
+extern int g_fadeLevel;
+extern int g_fadeCentreAlpha;
+extern int g_fadeGrey;
 
-/* @implements 0x100ba4 us f_100ba4
+/* @implements 0x100ba4 us _Z9ResetFadev
    WHAT IT DOES: Resets the fade: an inset of one texel and the fade level at zero (off). */
-void f_100ba4(void)
+void ResetFade(void)
 {
-    D_1d5e20 = 1;
-    D_27f150 = 0;
+    g_fadeInset = 1;
+    g_fadeLevel = 0;
 }
 
 /* @implements 0x100bbc us f_100bbc
@@ -36,20 +36,20 @@ void f_100bbc(void)
 {
 }
 
-/* @implements 0x100bc4 us f_100bc4
+/* @implements 0x100bc4 us _Z12WriteFadeFanPj
    WHAT IT DOES: When the fade level is above zero, writes the commands that draw the frame
    just shown back over the screen as a triangle fan: the centre vertex in the grey level with
    the smaller of the centre alpha and the fade level, the four corners in the grey level with
    the fade level as alpha, their texture coordinates pulled in by the inset. Returns the end
    of the commands. */
-unsigned int *f_100bc4(unsigned int *p)
+unsigned int *WriteFadeFan(unsigned int *p)
 {
     FadeVert *v;
     FadeVert *q;
     unsigned int centre, edge;
     int i;
 
-    if (D_27f150 <= 0)
+    if (g_fadeLevel <= 0)
         return p;
     *p++ = 0x22000000;
     *p++ = 0x24000000;
@@ -66,7 +66,7 @@ unsigned int *f_100bc4(unsigned int *p)
     *p++ = 0xc2000000;
     *p++ = 0xc3000001;
     {
-        unsigned int src = (unsigned int)f_021de8();
+        unsigned int src = (unsigned int)GetFrontBufferAddress();
 
         *p++ = 0xa0000000 | (src & 0xffffff);
         *p++ = 0xa8000200 | (((src >> 24) & 0xf) << 16);
@@ -74,9 +74,9 @@ unsigned int *f_100bc4(unsigned int *p)
     *p++ = 0xb8000909;
     *p++ = 0xcb000000;
     *p++ = 0x1280011e;
-    v = (FadeVert *)f_021b38(96);
-    edge = D_27f150 << 24 | D_27f158 << 16 | D_27f158 << 8 | D_27f158;
-    centre = MIN(D_27f150, D_27f154) << 24 | D_27f158 << 16 | D_27f158 << 8 | D_27f158;
+    v = (FadeVert *)AllocFrameData(96);
+    edge = g_fadeLevel << 24 | g_fadeGrey << 16 | g_fadeGrey << 8 | g_fadeGrey;
+    centre = MIN(g_fadeLevel, g_fadeCentreAlpha) << 24 | g_fadeGrey << 16 | g_fadeGrey << 8 | g_fadeGrey;
     q = &v[0];
     q->x = 240;
     q->y = 136;
@@ -86,32 +86,32 @@ unsigned int *f_100bc4(unsigned int *p)
     q = &v[1];
     q->x = 0;
     q->y = 0;
-    q->u = D_1d5e20;
-    q->v = D_1d5e20;
+    q->u = g_fadeInset;
+    q->v = g_fadeInset;
     q->color = edge;
     q = &v[2];
     q->x = 480;
     q->y = 0;
-    q->u = 480 - D_1d5e20;
-    q->v = D_1d5e20;
+    q->u = 480 - g_fadeInset;
+    q->v = g_fadeInset;
     q->color = edge;
     q = &v[3];
     q->x = 480;
     q->y = 272;
-    q->u = 480 - D_1d5e20;
-    q->v = 272 - D_1d5e20;
+    q->u = 480 - g_fadeInset;
+    q->v = 272 - g_fadeInset;
     q->color = edge;
     q = &v[4];
     q->x = 0;
     q->y = 272;
-    q->u = D_1d5e20;
-    q->v = 272 - D_1d5e20;
+    q->u = g_fadeInset;
+    q->v = 272 - g_fadeInset;
     q->color = edge;
     q = &v[5];
     q->x = 0;
     q->y = 0;
-    q->u = D_1d5e20;
-    q->v = D_1d5e20;
+    q->u = g_fadeInset;
+    q->v = g_fadeInset;
     q->color = edge;
     *p++ = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
     for (i = 0; i < 8; i++) {

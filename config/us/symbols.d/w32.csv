@@ -119,3 +119,7 @@ addr,name,evidence
 0x27ebc0,g_spriteWidth,"sprite width stored by SetSpriteSize for the sprite emitters (src/sequence/SpriteDisplayList.c)"
 0x27ebc4,g_spriteHeight,"sprite height stored by SetSpriteSize for the sprite emitters (src/sequence/SpriteDisplayList.c)"
 0x27ebd0,g_spriteCounter,"the sprite counter: StepSpriteCounter adds one modulo 32, SpriteCounterHigh tells whether it is 16 or more (src/sequence/SpriteRect.c)"
+0x1d5e20,g_fadeInset,"the texture inset of the screen fade's edges, reset to 1 texel by ResetFade (src/race/ScreenFade.cpp)"
+0x27f150,g_fadeLevel,"the screen fade level (the edges' alpha): nothing is drawn at zero or below; ResetFade clears it (src/race/ScreenFade.cpp)"
+0x27f154,g_fadeCentreAlpha,"the screen fade's centre alpha (src/race/ScreenFade.cpp WriteFadeFan)"
+0x27f158,g_fadeGrey,"the grey level of both colours of the screen fade (src/race/ScreenFade.cpp WriteFadeFan)"
