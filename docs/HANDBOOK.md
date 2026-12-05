@@ -20,3 +20,32 @@ owner adds them here.
    and 0x0a01ac (Mat34 inverse, callee 0x0a0140) go from 4 differing words to EXACT. Not
    known: whether the original declared it weak, or had some other non-local binding the same
    compiler treats alike (one-only).
+
+C++ library-style code (from w1, SwgPlayer.cpp; each rule made the named function EXACT):
+
+3. **An iterator class passed by value and advanced through inline operators is address-taken**:
+   its cursor lives in a stack slot, stored at entry and again at loop exit (0x06544c, 0x059848).
+4. **`if (p) call(p);` on a pointer keeps the call inline** (predicted likely); the same test on
+   an int-typed field moves the call block out of line (0x04d648).
+5. **A `nop` delay slot in a function that looks void means it is declared non-void and falls off
+   its end**, so v0 stays live (0x04d1cc).
+6. **Placement `operator new` must be declared `throw()`** for the null test on the address to be
+   emitted (0x065a5c, 0x065008). `try { for (; n > 0; --n, ++cur) new (cur) T(*x); return cur; }
+   catch (...) { throw; }` is uninitialized_fill_n; a rethrow-only handler leaves no code.
+7. **A node factory with cleanup**: `char* n = alloc(); try { if (p) construct(n + 16, a1); }
+   catch (...) { free(n); throw; }` gives the catch, rethrow and `_Unwind_Resume` pads (0x066e94).
+8. **An empty-destructor base of a tree-header class puts the allocation inside its cleanup
+   region** (the lone `_Unwind_Resume` pad); as a member it only guards later code (0x04ea4c,
+   0x05f4d0). An empty-destructor local gives a 32-byte frame and the pad (0x04ed28).
+9. **Map lower_bound**: `bool lt = Less()(x->key, *k); if (!lt) { y = x; x = x->left; } else x =
+   x->right;` with an iterator class that has a copy constructor (result through a0).
+   `if (!Less()(...))` adds an `xori` and the other arm layout (0x05f1f4). find() adds
+   address-taken iterator temporaries (0x05f56c).
+10. **Link fields in a base struct** (`struct Node : Links`) with a `Node*` header field: stores
+    through `Links*` do not force a reload of the header pointer (0x04eda0).
+11. **list erase(iterator) takes the iterator by reference in a2, result through a0**; copy the
+    node pointer out first, or it is re-read around the calls (0x05f64c).
+12. **Tag tests written as separate re-reading steps** reproduce an unsimplified branch tree
+    (0x05df80); reading the element pointer once before a loop while re-reading the bound each
+    pass matches retail (0x04d2c0).
+13. **`throw()` on a function gives the `__cxa_call_unexpected` landing pad** (0x04fd68).
