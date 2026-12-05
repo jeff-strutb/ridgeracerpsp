@@ -16,6 +16,8 @@ void f_0bc88c(void *);
 void f_0bd880(void *);
 void f_0b71c0(void *);
 void f_0b86ac(void *);
+void f_0b9e0c(void *);
+float f_0bb40c(void *cp, float *v);
 void f_0b6e44(void *);
 void f_0b89e8(void *);
 void f_0b8884(void *);
@@ -199,6 +201,16 @@ extern "C" void f_0b6ab0(void *c)
     (void)c;
 }
 
+/* @implements 0x0b6a1c us f_0b6a1c
+   WHAT IT DOES: The deleting destructor: runs the destructor on the car and frees it.
+   Remaining difference: not yet compared. */
+extern "C" void f_0b6a1c(void *p)
+{
+    Car::CRidgeCar *c = (Car::CRidgeCar *)p;
+    c->~CRidgeCar();
+    operator delete(p);
+}
+
 /* @implements 0x0b6ab8 us f_0b6ab8
    WHAT IT DOES: An empty function. */
 extern "C" void f_0b6ab8(void *c)
@@ -294,56 +306,6 @@ extern "C" void f_0b6b48(void *cp)
     FLT(ph, 1092) = l * 3.6f;
     FLT(q, 96) = FLT(ph, 232) * 3.125f;
     FLT(q, 88) = FLT(ph, 1096) * 3.125f;
-}
-
-/* @implements 0x0b71c0 us f_0b71c0
-   WHAT IT DOES: Sets up the car's orientation: copies the vector at +2192 into +6688 (y and z
-   negated, w 1.0), transforms it by the matrix at +6560 into the global body record's +48,
-   takes the heading angle (the negated angle of its z and -y) into +6624 and the pitch angle
-   (of x against the length of y and z, which goes to +560 of the body record) into +6632,
-   both wrapped by f_099b98. Then builds the matrix at +6416 from identity rotated by the two
-   negated angles, and transforms the vectors at +6016 and +6048 by it into +864 and +880 of
-   the physics record. The transform helpers are declared void here: retail's copies after
-   them allocate v0 first, so the calls do not set v0. */
-extern "C" void f_0b71c0(void *cp)
-{
-    char *c = (char *)cp;
-    char *ph = c + 5792;
-    char *g = (char *)D_2456d0;
-    V4w tmp;
-    FloatBits t1;
-    FloatBits t2;
-    FloatBits t3;
-    FloatBits t4;
-    char *v = c + 6688;
-    *(V4w *)(ph + 896) = *(V4w *)(c + 2192);
-    float y = FLT(c, 6692);
-    float z = FLT(c, 6696);
-    FLT(v, 4) = -y;
-    FLT(v, 8) = -z;
-    FLT(v, 12) = 1.0f;
-    f_0a6c18(&tmp, c + 6560, v);
-    *(V4w *)(g + 48) = tmp;
-    t1.f = -f_09a9dc(FLT(g, 56), -FLT(g, 52));
-    f_099b98(&t1.f);
-    *(FloatBits *)(c + 6624) = t1;
-    float len = sqrtf(FLT(g, 52) * FLT(g, 52) + FLT(g, 56) * FLT(g, 56));
-    FLT(g, 560) = len;
-    t2.f = f_09a9dc(FLT(g, 48), len);
-    f_099b98(&t2.f);
-    *(FloatBits *)(c + 6632) = t2;
-    char *m = c + 6416;
-    f_09ff44(m);
-    t3.f = -FLT(c, 6624);
-    f_099b98(&t3.f);
-    f_0a082c(m, t3, 1, 2);
-    t4.f = -FLT(c, 6632);
-    f_099b98(&t4.f);
-    f_0a082c(m, t4, 0, 1);
-    f_0a6bf4(&tmp, m, c + 6016);
-    *(V4w *)(ph + 864) = tmp;
-    f_0a6bf4(&tmp, m, c + 6048);
-    *(V4w *)(ph + 880) = tmp;
 }
 
 /* @implements 0x0b6d1c us f_0b6d1c
@@ -480,14 +442,97 @@ extern "C" void f_0b6990(void *p)
     ((Car::CRidgeCar *)p)->~CRidgeCar();
 }
 
-/* @implements 0x0b6a1c us f_0b6a1c
-   WHAT IT DOES: The deleting destructor: runs the destructor on the car and frees it.
-   Remaining difference: not yet compared. */
-extern "C" void f_0b6a1c(void *p)
+/* @draft 0x0b708c us f_0b708c
+   WHAT IT DOES: Builds the heading vector from the physics record (y and z negated, w 1.0),
+   scales it to length 1000, asks the course manager for the road segment, then steps the
+   segment index forward until it matches the stored one, and stores the resulting distance
+   (102 per step, less the manager's word at +8 when the car's word at +2212 is negative) at
+   +496 and +472 of the record before calling f_0b6e44.
+   Remaining difference: 23 of 77 words. Retail's lw v1,5792(a0) reads c through a0 (postreload's copy of s4), so in its pre-sched2 order the c[5792] load preceded a0=&v; here sched1 (-fsched-verbose) has a0=&v ready from t=0 and issues it at t=10 while the memory unit is busy, and ranks the two constant HIGHs above D_23c820's (retail builds D first); trunc.w.s uses f0 not f1 (local-alloc). */
+extern "C" void f_0b708c(void *cp)
 {
-    Car::CRidgeCar *c = (Car::CRidgeCar *)p;
-    c->~CRidgeCar();
-    operator delete(p);
+    char *c = (char *)cp;
+    char *ph = c + 5792;
+    MapMgr *mp = &D_23c820;
+    char *mm = mp->m12240;
+    int dist = 0;
+    int j = 0;
+    FloatBits v[4];
+    float o[2];
+    v[2].i = INT(ph, 8);
+    v[1].i = INT(ph, 4);
+    v[2].f = -v[2].f;
+    v[1].f = -v[1].f;
+    v[0].i = INT(c, 5792);
+    v[3].f = 1.0f;
+    f_0a5e1c(v, 1000.0f);
+    f_0e2f9c(mm, v[0].f, v[2].f, INT(ph, 428), &o[0], &o[1]);
+    int idx = f_0e2690(mm, (int)o[1]);
+    INT(ph, 428) = idx;
+    INT(ph, 432) = idx;
+    for (;;) {
+        dist += 102;
+        if (INT(ph, 428) == j)
+            break;
+        j++;
+        j = f_0e2690(mm, j);
+    }
+    if (INT(c, 2212) < 0)
+        dist -= INT(mm, 8) * 102;
+    INT(ph, 472) = dist;
+    INT(ph, 496) = dist;
+    INT(ph, 492) = 0;
+    f_0b6e44(c);
+}
+
+/* @implements 0x0b71c0 us f_0b71c0
+   WHAT IT DOES: Sets up the car's orientation: copies the vector at +2192 into +6688 (y and z
+   negated, w 1.0), transforms it by the matrix at +6560 into the global body record's +48,
+   takes the heading angle (the negated angle of its z and -y) into +6624 and the pitch angle
+   (of x against the length of y and z, which goes to +560 of the body record) into +6632,
+   both wrapped by f_099b98. Then builds the matrix at +6416 from identity rotated by the two
+   negated angles, and transforms the vectors at +6016 and +6048 by it into +864 and +880 of
+   the physics record. The transform helpers are declared void here: retail's copies after
+   them allocate v0 first, so the calls do not set v0. */
+extern "C" void f_0b71c0(void *cp)
+{
+    char *c = (char *)cp;
+    char *ph = c + 5792;
+    char *g = (char *)D_2456d0;
+    V4w tmp;
+    FloatBits t1;
+    FloatBits t2;
+    FloatBits t3;
+    FloatBits t4;
+    char *v = c + 6688;
+    *(V4w *)(ph + 896) = *(V4w *)(c + 2192);
+    float y = FLT(c, 6692);
+    float z = FLT(c, 6696);
+    FLT(v, 4) = -y;
+    FLT(v, 8) = -z;
+    FLT(v, 12) = 1.0f;
+    f_0a6c18(&tmp, c + 6560, v);
+    *(V4w *)(g + 48) = tmp;
+    t1.f = -f_09a9dc(FLT(g, 56), -FLT(g, 52));
+    f_099b98(&t1.f);
+    *(FloatBits *)(c + 6624) = t1;
+    float len = sqrtf(FLT(g, 52) * FLT(g, 52) + FLT(g, 56) * FLT(g, 56));
+    FLT(g, 560) = len;
+    t2.f = f_09a9dc(FLT(g, 48), len);
+    f_099b98(&t2.f);
+    *(FloatBits *)(c + 6632) = t2;
+    char *m = c + 6416;
+    f_09ff44(m);
+    t3.f = -FLT(c, 6624);
+    f_099b98(&t3.f);
+    f_0a082c(m, t3, 1, 2);
+    t4.f = -FLT(c, 6632);
+    f_099b98(&t4.f);
+    f_0a082c(m, t4, 0, 1);
+    f_0a6bf4(&tmp, m, c + 6016);
+    *(V4w *)(ph + 864) = tmp;
+    f_0a6bf4(&tmp, m, c + 6048);
+    *(V4w *)(ph + 880) = tmp;
 }
 
 /* @draft 0x0b86ac us f_0b86ac
@@ -604,524 +649,6 @@ static inline void zero4i(char *v)
     INT(v, 4) = 0;
     INT(v, 8) = 0;
     INT(v, 12) = 0;
-}
-
-/* @implements 0x0b8d24 us f_0b8d24
-   WHAT IT DOES: Sets the race car up for a race: runs the car buffer's reset (f_0ecc4c) and
-   set up (f_0ed314, with an identity orientation and a zero position), stores the type and the
-   database name, clears the physics record, sets the not-type-bit-0 flag at +6208, resets
-   the sub-objects at +7816, +7996 and +8064, clears the block at +7696, takes the road point
-   of the start distance from the course areas into +9572 with the second float at +9576 and
-   the last word at +9580, clears the course zone tables (the zone factor at +9668 is 1.0),
-   reads the drift values from the database (f_0b94b0), clears the vectors and matrices from
-   +9728 to +9840 and the step values, and sets the timing constants (1/60 and 60) and the
-   1.0 scales from +9920 to +10040, clearing the rest up to +10112. */
-extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, float d, float f)
-{
-    char *c = (char *)cp;
-    f_0ecc4c(c);
-    CarName nm = n;
-    f_0ed314(c, type, a, nm, b, Quat(0.0f, 0.0f, 0.0f, 1.0f), Vec4(0.0f, 0.0f, 0.0f, 0.0f));
-    INT(c, 80) = type;
-    *(CarName *)(c + 92) = n;
-    memset(c + 5792, 0, 1888);
-    INT(c, 6208) = !(type & 1);
-    f_0bb350(c + 7816);
-    f_0bd1dc(c + 7996);
-    f_0bc894(c + 8064);
-    memset(c + 7696, 0, 80);
-    INT(c, 7776) = 0;
-    INT(c, 7780) = 0;
-    INT(c, 7784) = 0;
-    INT(c, 7788) = 0;
-    INT(c, 7792) = 0;
-    INT(c, 7796) = 0;
-    INT(c, 7800) = 0;
-    INT(c, 7804) = 0;
-    INT(c, 7808) = 0;
-    INT(c, 7812) = 0;
-    MapMgr *mp = &D_23c820;
-    FLT(c, 9572) = f_0e26dc(mp->m12240, d);
-    FLT(c, 9576) = f;
-    INT(c, 9580) = last;
-    INT(c, 9584) = 0;
-    INT(c, 9588) = 0;
-    for (int i = 0; i < 4; i++) {
-        INT(c, 9592 + i * 4) = 0;
-        INT(c, 9608 + i * 4) = 0;
-        INT(c, 9624 + i * 4) = 0;
-    }
-    INT(c, 9640) = 0;
-    for (int i = 0; i < 2; i++) {
-        INT(c, 9644 + i * 4) = 0;
-        INT(c, 9652 + i * 4) = 0;
-        INT(c, 9660 + i * 4) = 0;
-    }
-    FLT(c, 9668) = 1.0f;
-    INT(c, 9672) = 0;
-    for (int i = 0; i < 2; i++) {
-        INT(c, 9676 + i * 4) = 0;
-        INT(c, 9684 + i * 4) = 0;
-    }
-    INT(c, 9692) = 0;
-    INT(c, 9696) = 0;
-    INT(c, 9700) = 0;
-    INT(c, 9704) = 0;
-    INT(c, 9708) = 0;
-    INT(c, 9712) = 0;
-    INT(c, 9716) = 0;
-    INT(c, 9720) = 0;
-    INT(c, 9724) = 0;
-    f_0b94b0(c);
-    zero4i(c + 9728);
-    INT(c, 9776) = 0;
-    INT(c, 9744) = 0;
-    INT(c, 9748) = 0;
-    INT(c, 9752) = 0;
-    INT(c, 9756) = 0;
-    INT(c, 9760) = 0;
-    INT(c, 9764) = 0;
-    INT(c, 9768) = 0;
-    INT(c, 9772) = 0;
-    f_09ff44(c + 9792);
-    f_09ff44(c + 9840);
-    INT(c, 9888) = 0;
-    INT(c, 9892) = 0;
-    INT(c, 9896) = 0;
-    INT(c, 9900) = 0;
-    f_0b9e04(c, 0);
-    INT(c, 9908) = 0;
-    INT(c, 9912) = 0;
-    INT(c, 9916) = 0;
-    FLT(c, 9920) = 1.0f;
-    FLT(c, 9924) = 1.0f;
-    FLT(c, 9928) = 1.0f;
-    FLT(c, 9932) = 1.0f;
-    FLT(c, 9936) = 0.016666668f;
-    FLT(c, 9940) = 59.999996f;
-    FLT(c, 9944) = 0.016666668f;
-    FLT(c, 9948) = 0.0f;
-    zero4(c + 9952);
-    zero4(c + 9968);
-    zero4(c + 9984);
-    zero4(c + 10000);
-    FLT(c, 10016) = 1.0f;
-    FLT(c, 10020) = 1.0f;
-    FLT(c, 10024) = 1.0f;
-    FLT(c, 10028) = 1.0f;
-    FLT(c, 10032) = 1.0f;
-    FLT(c, 10036) = 1.0f;
-    FLT(c, 10040) = 1.0f;
-    INT(c, 10044) = 0;
-    INT(c, 10048) = 0;
-    INT(c, 10052) = 0;
-    INT(c, 10056) = 0;
-    INT(c, 10060) = 0;
-    INT(c, 10064) = 0;
-    INT(c, 10068) = 0;
-    INT(c, 10072) = 0;
-    INT(c, 10076) = 0;
-    INT(c, 10080) = 0;
-    INT(c, 10084) = 0;
-    INT(c, 10088) = 0;
-    INT(c, 10092) = 0;
-    INT(c, 10096) = 0;
-    INT(c, 10100) = 0;
-    INT(c, 10104) = 0;
-    INT(c, 10108) = 0;
-    INT(c, 10112) = 0;
-}
-
-/* @implements 0x0b8d1c us f_0b8d1c
-   WHAT IT DOES: An empty function. */
-extern "C" void f_0b8d1c(void *c)
-{
-    (void)c;
-}
-
-/* @implements 0x0b99c8 us f_0b99c8
-   WHAT IT DOES: Returns the car's word at +1952. */
-extern "C" int f_0b99c8(void *c)
-{
-    return INT(c, 1952);
-}
-
-/* @implements 0x0b99d0 us f_0b99d0
-   WHAT IT DOES: Moves the car: adds the velocity at +1936 to the position at +144, then adds
-   the velocity scaled by 0.001 (y and z negated, w 1.0) to the physics record's position.
-   Unless the car's state at +80 is 1 with a mode word at +2108 other than 0 or 3, it also
-   adds the vector at +1920 scaled by 0.06 (y and z negated) to the record's +192. Then takes
-   the length of the +1920 vector scaled by 0.06, signed by the float at +1960, and stores it
-   at +10112 when its size is larger than the size of the value there. */
-extern "C" void f_0b99d0(void *cp)
-{
-    char *c = (char *)cp;
-    char *ph = c + 5792;
-    V4w v;
-    V4w t;
-    f_0a5dc8(c + 144, c + 1936);
-    f_0a5ea4(&v, c + 1936, 0.001f);
-    v.y.f = -v.y.f;
-    v.z.f = -v.z.f;
-    v.w.f = 1.0f;
-    f_0a5dc8(ph, &v);
-    if (INT(c, 80) != 1 || INT(c, 2108) == 0 || INT(c, 2108) == 3) {
-        f_0a5ea4(&t, c + 1920, 0.06f);
-        v.y.i = t.y.i;
-        v.z.i = t.z.i;
-        v.x.i = t.x.i;
-        v.y.f = -v.y.f;
-        v.z.f = -v.z.f;
-        v.w.f = 1.0f;
-        f_0a5dc8(ph + 192, &v);
-    }
-    f_0a5ea4(&t, c + 1920, 0.06f);
-    v = t;
-    float f1 = f_0a65c4(&v);
-    if (FLT(c, 1960) < 0.0f)
-        f1 = -f1;
-    float f0 = FLT(c, 10112);
-    if (f0 < 0.0f)
-        f0 = -f0;
-    float f3 = f1 < 0.0f ? -f1 : f1;
-    if (f0 < f3)
-        FLT(c, 10112) = f1;
-}
-
-/* @implements 0x0b9e04 us f_0b9e04
-   WHAT IT DOES: Stores the second argument at +9904 of the car. */
-extern "C" void f_0b9e04(void *c, int v)
-{
-    INT(c, 9904) = v;
-}
-
-/* @implements 0x0b9e0c us f_0b9e0c
-   WHAT IT DOES: Stores 1.0 at +7836 of the car (the follower's offset field). */
-extern "C" void f_0b9e0c(void *c)
-{
-    FLT(c, 7836) = 1.0f;
-}
-
-
-/* @implements 0x0b9098 us f_0b9098
-   WHAT IT DOES: Copies the first three entries of each row of a 4x4 matrix and sets the last
-   column to zero, except the bottom right entry which is 1.0. */
-extern "C" void f_0b9098(float *dst, float *src)
-{
-    for (int i = 0; i < 4; i++)
-        for (int k = 0; k < 3; k++)
-            dst[i * 4 + k] = src[i * 4 + k];
-    FLT(dst, 28) = 0.0f;
-    FLT(dst, 44) = 0.0f;
-    FLT(dst, 60) = 1.0f;
-    FLT(dst, 12) = 0.0f;
-}
-
-/* @implements 0x0b9c78 us f_0b9c78
-   WHAT IT DOES: Takes a vector from the car's field at +1856 scaled by 0.06 and its length
-   along the car's heading, and stores the sign-corrected value at +10112 when it is larger. */
-extern "C" void f_0b9c78(void *cp)
-{
-    char *c = (char *)cp;
-    struct V4 {
-        float x, y, z, w;
-    };
-    V4 v;
-    V4 out;
-    f_0a5ea4(&out, c + 1856, 0.06f);
-    v = out;
-    float f1 = f_0a65c4(&v);
-    if (FLT(c, 1896) < 0.0f)
-        f1 = -f1;
-    float f0 = FLT(c, 10112);
-    float f3 = f1;
-    if (f0 < 0.0f)
-        f0 = -f0;
-    if (f1 < 0.0f)
-        f3 = -f1;
-    if (f0 < f3)
-        FLT(c, 10112) = f1;
-}
-
-/* @implements 0x0bb350 us f_0bb350
-   WHAT IT DOES: Clears the car's fields from +4 to +176 (the words at +140 are set to 1.0).
-   Remaining difference: the constant is read from .rodata at 0x1acb30 and written as a literal;
-   not yet compared. */
-extern "C" void f_0bb350(void *cp)
-{
-    char *c = (char *)cp;
-    INT(c, 4) = 0;
-    INT(c, 8) = 0;
-    INT(c, 12) = 0;
-    INT(c, 16) = 0;
-    INT(c, 20) = 0;
-    INT(c, 24) = 0;
-    INT(c, 28) = 0;
-    INT(c, 32) = 0;
-    INT(c, 36) = 0;
-    INT(c, 40) = 0;
-    INT(c, 44) = 0;
-    INT(c, 48) = 0;
-    INT(c, 52) = 0;
-    INT(c, 56) = 0;
-    INT(c, 60) = 0;
-    INT(c, 64) = 0;
-    INT(c, 68) = 0;
-    INT(c, 72) = 0;
-    INT(c, 76) = 0;
-    INT(c, 80) = 0;
-    INT(c, 84) = 0;
-    INT(c, 88) = 0;
-    INT(c, 92) = 0;
-    INT(c, 96) = 0;
-    INT(c, 100) = 0;
-    INT(c, 104) = 0;
-    INT(c, 108) = 0;
-    INT(c, 112) = 0;
-    INT(c, 116) = 0;
-    INT(c, 120) = 0;
-    INT(c, 124) = 0;
-    INT(c, 128) = 0;
-    INT(c, 132) = 0;
-    INT(c, 136) = 0;
-    FLT(c, 140) = 1.0f;
-    INT(c, 144) = 0;
-    INT(c, 148) = 0;
-    INT(c, 152) = 0;
-    INT(c, 156) = 0;
-    INT(c, 160) = 0;
-    INT(c, 164) = 0;
-    INT(c, 168) = 0;
-    INT(c, 172) = 0;
-    INT(c, 176) = 0;
-}
-
-/* @implements 0x0bb40c us f_0bb40c
-   WHAT IT DOES: Stores the pointer to a 20 float table in the car, keeps the largest of its
-   values at +152, stores that value over 15 at +160 and then overwrites it with the value
-   capped at 2.0, which it returns. */
-extern "C" float f_0bb40c(void *cp, float *v)
-{
-    char *c = (char *)cp;
-    INT(c, 152) = 0;
-    float *p = v + 1;
-    INT(c, 0) = (int)v;
-    for (int k = 19; k >= 0; k--) {
-        float x = *p;
-        float m = FLT(c, 152);
-        float r = x < m ? m : x;
-        FLT(c, 152) = r;
-        p++;
-    }
-    float m = FLT(c, 152);
-    FLT(c, 160) = m / 15.0f;
-    float r = m < 2.0f ? m : 2.0f;
-    FLT(c, 160) = r;
-    return r;
-}
-
-/* @draft 0x0b9b8c us f_0b9b8c
-   WHAT IT DOES: When the car's state at +128 is not 1, sets four vectors in the physics record
-   at +64 (each 16 bytes): each is a matrix row transformed by f_0a6d4c, with y and z negated,
-   w set to 1.0, then scaled by f_0a5e1c to length 1000. Then calls f_0be874 on the list at
-   D_245ec0 and returns the word at +1888; returns 0 otherwise.
-   The record base b is set before the test and each row is b + n * 16 (loop makes the moved copy s0 = a0); the row's three words are stored through the float union (handbook row 160).
-   Remaining difference: 8 words, same size: retail stores and negates +136 before +132 (lw 8(sp) first); here +132 goes first, and writing the 136 negation first only mirrors the registers. */
-extern "C" int f_0b9b8c(void *cp)
-{
-    char *c = (char *)cp;
-    int r = 0;
-    char *b = c + 5792;
-    if (INT(c, 128) != 1) {
-        float one = 1.0f;
-        for (int n = 0; n < 4; n++) {
-            char *p = b + n * 16;
-            int o[3];
-            f_0a6d4c(o, c + 6560, p + 64);
-            ((FloatBits *)(p + 136))->i = o[2];
-            ((FloatBits *)(p + 132))->i = o[1];
-            ((FloatBits *)(p + 128))->i = o[0];
-            FLT(p, 132) = -FLT(p, 132);
-            FLT(p, 136) = -FLT(p, 136);
-            FLT(p, 140) = one;
-            f_0a5e1c(p + 128, 1000.0f);
-        }
-        f_0be874(D_245ec0, c);
-        r = INT(c, 1888);
-    }
-    return r;
-}
-
-/* @implements 0x0bb154 us f_0bb154
-   WHAT IT DOES: Builds a vector from the car's words at +144, +148 and +152 (the last two
-   negated, the w component 1.0), normalises it to length 0.001 with f_0a5e1c and stores it in
-   the physics record. Then stores the truncated word at +2144 into the record at +428, adds the
-   word at +980 of the record to the float at +4 of the record, and writes the result of
-   f_099b98 on the word at +2136 to +20 of the record. The record words are copied as
-   the float/int union, so the reload of +5796 (the record's second word) stays after them. */
-extern "C" void f_0bb154(void *cp)
-{
-    char *c = (char *)cp;
-    char *ph = c + 5792;
-    FloatBits v[4];
-    v[0].i = INT(c, 144);
-    v[1].i = INT(c, 148);
-    v[2].i = INT(c, 152);
-    v[1].f = -v[1].f;
-    v[2].f = -v[2].f;
-    v[3].f = 1.0f;
-    f_0a5e1c(v, 0.001f);
-    ((FloatBits *)ph)[0] = v[0];
-    int k = (int)FLT(c, 2144);
-    ((FloatBits *)ph)[3] = v[3];
-    ((FloatBits *)ph)[1] = v[1];
-    ((FloatBits *)ph)[2] = v[2];
-    FLT(c, 5796) = FLT(c, 5796) + FLT(c, 6772);
-    INT(ph, 428) = k;
-    FloatBits t;
-    t.f = FLT(c, 2136);
-    f_099b98(&t.f);
-    INT(c, 5812) = t.i;
-}
-
-/* @draft 0x0b9d28 us f_0b9d28
-   WHAT IT DOES: When the second argument is zero, reads the word at +9912, runs f_0b9e0c
-   when that word is 2 and the first argument is 0, then stores the first argument at +7948
-   and +9912 and the old word at +9916. Otherwise stores the old word at +9916 and switches on
-   the first argument: case 0 sets +9912 and +9916 to 2, case 2 runs f_0b9e0c and clears
-   +9912 when the word is 2, case 4 sets +9912 to 1; then stores the word at +7948.
-   Retail's jump table (D_1ac944) has 7 entries, so cases 1, 3, 5 and 6 are listed empty; the old word lives in a2 itself; sched2 reverses independent stores, so the first arm's stores are written 9912, 9916, 7948.
-   Remaining difference: one word: the table index shift reads s1 in retail and a1 here. Postreload leaves both uses as s1; the a1 comes from copyprop_hardreg_forward (cprop_registers), which carries s1 == a1 from block 0 into the bounds-check block and on into the dispatch block (each has one predecessor laid out before it). Retail's dispatch block did not inherit that value, so in retail it must have had a second predecessor or an earlier-laid-out source. The .rodata word after the table: retail has f_0b94b0's "DriftType" strings at 0x1ac900, before the table at 0x1ac944, then the floats; here f_0b94b0 is defined after this function, so its strings land after the table. That is source order in this file, not this function. */
-extern "C" void f_0b9d28(void *cp, int a1, int a2)
-{
-    char *c = (char *)cp;
-    if (a2 == 0) {
-        a2 = INT(c, 9912);
-        if (a2 == 2 && a1 == 0) {
-            f_0b9e0c(c);
-            a2 = INT(c, 9912);
-        }
-        INT(c, 9912) = a1;
-        INT(c, 9916) = a2;
-        INT(c, 7948) = a1;
-        return;
-    }
-    a2 = INT(c, 9912);
-    INT(c, 9916) = a2;
-    switch (a1) {
-    case 0:
-        INT(c, 9912) = INT(c, 9916) = 2;
-        a2 = 2;
-        break;
-    case 1:
-    case 3:
-    case 5:
-    case 6:
-        break;
-    case 2:
-        if (a2 == 2) {
-            f_0b9e0c(c);
-            a2 = 0;
-            INT(c, 9912) = 0;
-        }
-        break;
-    case 4:
-        INT(c, 9912) = 1;
-        a2 = 1;
-        break;
-    default:
-        break;
-    }
-    INT(c, 7948) = a2;
-}
-
-/* @implements 0x0bb220 us f_0bb220
-   WHAT IT DOES: Takes the spec record (the second argument). Stores 1.0 divided by its word at
-   +12 at +9888 and stores the word at +12 at +1060 of the physics record. Then runs four
-   records of 368 bytes from +8336 (each takes its +16 word into +36 and +40, adds the spec's
-   +16 word to it, and sets +24 and +28 from the spec's +20 and +24 words scaled by 9.8 / 0.3
-   and +32 to 10.0). Sets +1080 and +1072 to the physics record's +1060 times 9.8, calls
-   f_0bb40c on +7816 with the spec's +28, stores the spec's +208 record at +8048, scales its
-   +212 word by 1/3.6 when its +236 word is 0 (then sets that word to 1), and sets +9892 to
-   1.0 divided by the word at +16 of that record.
-   The word at +8048 is reached through the sub-object at +7996 (address taken before the call). */
-extern "C" void f_0bb220(void *cp, void *spec)
-{
-    char *c = (char *)cp;
-    char *s = (char *)spec;
-    char *ph = c + 5792;
-    char *o = c + 7996;
-    float inv = 1.0f / FLT(s, 12);
-    FLT(ph, 1060) = FLT(s, 12);
-    *(void **)(ph + 1104) = spec;
-    FLT(c, 9888) = inv;
-    char *p = c + 8336;
-    for (int i = 3; i >= 0; i--) {
-        float v = FLT(p, 16);
-        FLT(p, 36) = v;
-        FLT(p, 40) = v;
-        FLT(p, 16) = v + FLT(s, 16);
-        FLT(p, 24) = FLT(s, 20) * 9.8f / 0.3f;
-        FLT(p, 28) = FLT(s, 24) * 9.8f / 0.3f;
-        FLT(p, 32) = 10.0f;
-        p += 368;
-    }
-    float t = FLT(ph, 1060) * 9.8f;
-    FLT(ph, 1072) = t;
-    FLT(ph, 1080) = t;
-    f_0bb40c(c + 7816, (float *)(s + 28));
-    char *a = s + 208;
-    *(void **)(o + 52) = a;
-    if (INT(a, 28) == 0) {
-        INT(a, 28) = 1;
-        FLT(a, 4) = FLT(a, 4) * 0.2777779996f;
-    }
-    INT(ph, 1272) = 0;
-    char *q = *(char **)(o + 52);
-    FLT(c, 9892) = 1.0f / FLT(q, 16);
-}
-
-/* @draft 0x0b708c us f_0b708c
-   WHAT IT DOES: Builds the heading vector from the physics record (y and z negated, w 1.0),
-   scales it to length 1000, asks the course manager for the road segment, then steps the
-   segment index forward until it matches the stored one, and stores the resulting distance
-   (102 per step, less the manager's word at +8 when the car's word at +2212 is negative) at
-   +496 and +472 of the record before calling f_0b6e44.
-   Remaining difference: 23 of 77 words. Retail's lw v1,5792(a0) reads c through a0 (postreload's copy of s4), so in its pre-sched2 order the c[5792] load preceded a0=&v; here sched1 (-fsched-verbose) has a0=&v ready from t=0 and issues it at t=10 while the memory unit is busy, and ranks the two constant HIGHs above D_23c820's (retail builds D first); trunc.w.s uses f0 not f1 (local-alloc). */
-extern "C" void f_0b708c(void *cp)
-{
-    char *c = (char *)cp;
-    char *ph = c + 5792;
-    MapMgr *mp = &D_23c820;
-    char *mm = mp->m12240;
-    int dist = 0;
-    int j = 0;
-    FloatBits v[4];
-    float o[2];
-    v[2].i = INT(ph, 8);
-    v[1].i = INT(ph, 4);
-    v[2].f = -v[2].f;
-    v[1].f = -v[1].f;
-    v[0].i = INT(c, 5792);
-    v[3].f = 1.0f;
-    f_0a5e1c(v, 1000.0f);
-    f_0e2f9c(mm, v[0].f, v[2].f, INT(ph, 428), &o[0], &o[1]);
-    int idx = f_0e2690(mm, (int)o[1]);
-    INT(ph, 428) = idx;
-    INT(ph, 432) = idx;
-    for (;;) {
-        dist += 102;
-        if (INT(ph, 428) == j)
-            break;
-        j++;
-        j = f_0e2690(mm, j);
-    }
-    if (INT(c, 2212) < 0)
-        dist -= INT(mm, 8) * 102;
-    INT(ph, 472) = dist;
-    INT(ph, 496) = dist;
-    INT(ph, 492) = 0;
-    f_0b6e44(c);
 }
 
 /* @draft 0x0b8884 us f_0b8884
@@ -1270,33 +797,151 @@ extern "C" void f_0b89e8(void *cp)
         INT(c, 2112) = 1 - INT(c, 2112);
 }
 
-/* @draft 0x0b94b0 us f_0b94b0
-   WHAT IT DOES: Reads the car's drift and nitro tuning values from the game database: when the
-   car has a record key (+92) it finds that record, then copies the "DriftType", "Grade",
-   "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
-   and +9724 of the car.
-   The key is tested as a pointer local (the pointer heuristic beats the call heuristic), which puts the no-key arm out of line as retail does (416 -> 412 bytes).
-   Remaining difference: sched1 hoists &D_240740 and the 0 argument above the key test into s2; retail materialises lui s3 on both arms (the no-key arm's delay slot) and does all six saved-register stores first. */
-extern "C" void f_0b94b0(void *cp)
+/* @implements 0x0b8d1c us f_0b8d1c
+   WHAT IT DOES: An empty function. */
+extern "C" void f_0b8d1c(void *c)
+{
+    (void)c;
+}
+
+/* @implements 0x0b8d24 us f_0b8d24
+   WHAT IT DOES: Sets the race car up for a race: runs the car buffer's reset (f_0ecc4c) and
+   set up (f_0ed314, with an identity orientation and a zero position), stores the type and the
+   database name, clears the physics record, sets the not-type-bit-0 flag at +6208, resets
+   the sub-objects at +7816, +7996 and +8064, clears the block at +7696, takes the road point
+   of the start distance from the course areas into +9572 with the second float at +9576 and
+   the last word at +9580, clears the course zone tables (the zone factor at +9668 is 1.0),
+   reads the drift values from the database (f_0b94b0), clears the vectors and matrices from
+   +9728 to +9840 and the step values, and sets the timing constants (1/60 and 60) and the
+   1.0 scales from +9920 to +10040, clearing the rest up to +10112. */
+extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, float d, float f)
 {
     char *c = (char *)cp;
-    char *volatile rec;
-    char *key = *(char **)(c + 92);
-    if (key != 0)
-        rec = f_036984(&D_240740, key, 0, D_240740.index, D_240740.count);
-    else
-        rec = 0;
-    int n = D_1a211c[1];
-    memcpy(D_24063c, f_0368e8(&D_240740, "DriftType", rec, 0, 0), n);
-    INT(c, 9696) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "Grade", rec, 0, 0), n);
-    INT(c, 9700) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "NitroFreq", rec, 0, 0), n);
-    INT(c, 9704) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "NitroTrigger", rec, 0, 0), n);
-    INT(c, 9708) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "CorneringLossRatio", rec, 0, 0), D_1a211c[4]);
-    FLT(c, 9724) = *(float *)D_24063c;
+    f_0ecc4c(c);
+    CarName nm = n;
+    f_0ed314(c, type, a, nm, b, Quat(0.0f, 0.0f, 0.0f, 1.0f), Vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    INT(c, 80) = type;
+    *(CarName *)(c + 92) = n;
+    memset(c + 5792, 0, 1888);
+    INT(c, 6208) = !(type & 1);
+    f_0bb350(c + 7816);
+    f_0bd1dc(c + 7996);
+    f_0bc894(c + 8064);
+    memset(c + 7696, 0, 80);
+    INT(c, 7776) = 0;
+    INT(c, 7780) = 0;
+    INT(c, 7784) = 0;
+    INT(c, 7788) = 0;
+    INT(c, 7792) = 0;
+    INT(c, 7796) = 0;
+    INT(c, 7800) = 0;
+    INT(c, 7804) = 0;
+    INT(c, 7808) = 0;
+    INT(c, 7812) = 0;
+    MapMgr *mp = &D_23c820;
+    FLT(c, 9572) = f_0e26dc(mp->m12240, d);
+    FLT(c, 9576) = f;
+    INT(c, 9580) = last;
+    INT(c, 9584) = 0;
+    INT(c, 9588) = 0;
+    for (int i = 0; i < 4; i++) {
+        INT(c, 9592 + i * 4) = 0;
+        INT(c, 9608 + i * 4) = 0;
+        INT(c, 9624 + i * 4) = 0;
+    }
+    INT(c, 9640) = 0;
+    for (int i = 0; i < 2; i++) {
+        INT(c, 9644 + i * 4) = 0;
+        INT(c, 9652 + i * 4) = 0;
+        INT(c, 9660 + i * 4) = 0;
+    }
+    FLT(c, 9668) = 1.0f;
+    INT(c, 9672) = 0;
+    for (int i = 0; i < 2; i++) {
+        INT(c, 9676 + i * 4) = 0;
+        INT(c, 9684 + i * 4) = 0;
+    }
+    INT(c, 9692) = 0;
+    INT(c, 9696) = 0;
+    INT(c, 9700) = 0;
+    INT(c, 9704) = 0;
+    INT(c, 9708) = 0;
+    INT(c, 9712) = 0;
+    INT(c, 9716) = 0;
+    INT(c, 9720) = 0;
+    INT(c, 9724) = 0;
+    f_0b94b0(c);
+    zero4i(c + 9728);
+    INT(c, 9776) = 0;
+    INT(c, 9744) = 0;
+    INT(c, 9748) = 0;
+    INT(c, 9752) = 0;
+    INT(c, 9756) = 0;
+    INT(c, 9760) = 0;
+    INT(c, 9764) = 0;
+    INT(c, 9768) = 0;
+    INT(c, 9772) = 0;
+    f_09ff44(c + 9792);
+    f_09ff44(c + 9840);
+    INT(c, 9888) = 0;
+    INT(c, 9892) = 0;
+    INT(c, 9896) = 0;
+    INT(c, 9900) = 0;
+    f_0b9e04(c, 0);
+    INT(c, 9908) = 0;
+    INT(c, 9912) = 0;
+    INT(c, 9916) = 0;
+    FLT(c, 9920) = 1.0f;
+    FLT(c, 9924) = 1.0f;
+    FLT(c, 9928) = 1.0f;
+    FLT(c, 9932) = 1.0f;
+    FLT(c, 9936) = 0.016666668f;
+    FLT(c, 9940) = 59.999996f;
+    FLT(c, 9944) = 0.016666668f;
+    FLT(c, 9948) = 0.0f;
+    zero4(c + 9952);
+    zero4(c + 9968);
+    zero4(c + 9984);
+    zero4(c + 10000);
+    FLT(c, 10016) = 1.0f;
+    FLT(c, 10020) = 1.0f;
+    FLT(c, 10024) = 1.0f;
+    FLT(c, 10028) = 1.0f;
+    FLT(c, 10032) = 1.0f;
+    FLT(c, 10036) = 1.0f;
+    FLT(c, 10040) = 1.0f;
+    INT(c, 10044) = 0;
+    INT(c, 10048) = 0;
+    INT(c, 10052) = 0;
+    INT(c, 10056) = 0;
+    INT(c, 10060) = 0;
+    INT(c, 10064) = 0;
+    INT(c, 10068) = 0;
+    INT(c, 10072) = 0;
+    INT(c, 10076) = 0;
+    INT(c, 10080) = 0;
+    INT(c, 10084) = 0;
+    INT(c, 10088) = 0;
+    INT(c, 10092) = 0;
+    INT(c, 10096) = 0;
+    INT(c, 10100) = 0;
+    INT(c, 10104) = 0;
+    INT(c, 10108) = 0;
+    INT(c, 10112) = 0;
+}
+
+/* @implements 0x0b9098 us f_0b9098
+   WHAT IT DOES: Copies the first three entries of each row of a 4x4 matrix and sets the last
+   column to zero, except the bottom right entry which is 1.0. */
+extern "C" void f_0b9098(float *dst, float *src)
+{
+    for (int i = 0; i < 4; i++)
+        for (int k = 0; k < 3; k++)
+            dst[i * 4 + k] = src[i * 4 + k];
+    FLT(dst, 28) = 0.0f;
+    FLT(dst, 44) = 0.0f;
+    FLT(dst, 60) = 1.0f;
+    FLT(dst, 12) = 0.0f;
 }
 
 /* @draft 0x0b90ec us f_0b90ec
@@ -1401,6 +1046,35 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
     r.w = 1.0f;
 }
 
+/* @draft 0x0b94b0 us f_0b94b0
+   WHAT IT DOES: Reads the car's drift and nitro tuning values from the game database: when the
+   car has a record key (+92) it finds that record, then copies the "DriftType", "Grade",
+   "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
+   and +9724 of the car.
+   The key is tested as a pointer local (the pointer heuristic beats the call heuristic), which puts the no-key arm out of line as retail does (416 -> 412 bytes).
+   Remaining difference: sched1 hoists &D_240740 and the 0 argument above the key test into s2; retail materialises lui s3 on both arms (the no-key arm's delay slot) and does all six saved-register stores first. */
+extern "C" void f_0b94b0(void *cp)
+{
+    char *c = (char *)cp;
+    char *volatile rec;
+    char *key = *(char **)(c + 92);
+    if (key != 0)
+        rec = f_036984(&D_240740, key, 0, D_240740.index, D_240740.count);
+    else
+        rec = 0;
+    int n = D_1a211c[1];
+    memcpy(D_24063c, f_0368e8(&D_240740, "DriftType", rec, 0, 0), n);
+    INT(c, 9696) = D_24063c[0];
+    memcpy(D_24063c, f_0368e8(&D_240740, "Grade", rec, 0, 0), n);
+    INT(c, 9700) = D_24063c[0];
+    memcpy(D_24063c, f_0368e8(&D_240740, "NitroFreq", rec, 0, 0), n);
+    INT(c, 9704) = D_24063c[0];
+    memcpy(D_24063c, f_0368e8(&D_240740, "NitroTrigger", rec, 0, 0), n);
+    INT(c, 9708) = D_24063c[0];
+    memcpy(D_24063c, f_0368e8(&D_240740, "CorneringLossRatio", rec, 0, 0), D_1a211c[4]);
+    FLT(c, 9724) = *(float *)D_24063c;
+}
+
 /* @draft 0x0b9644 us f_0b9644
    WHAT IT DOES: Places the body and the wheels: each wheel offset's height (+260 + 16 i) is
    the front (+9744) or rear (+9748) ride height plus the wheel's own (+9752 + 4 i), also kept
@@ -1453,4 +1127,332 @@ extern "C" void f_0b9644(void *cp)
         wp[i] = v;
     }
 #undef wp
+}
+
+/* @implements 0x0b99c8 us f_0b99c8
+   WHAT IT DOES: Returns the car's word at +1952. */
+extern "C" int f_0b99c8(void *c)
+{
+    return INT(c, 1952);
+}
+
+/* @implements 0x0b99d0 us f_0b99d0
+   WHAT IT DOES: Moves the car: adds the velocity at +1936 to the position at +144, then adds
+   the velocity scaled by 0.001 (y and z negated, w 1.0) to the physics record's position.
+   Unless the car's state at +80 is 1 with a mode word at +2108 other than 0 or 3, it also
+   adds the vector at +1920 scaled by 0.06 (y and z negated) to the record's +192. Then takes
+   the length of the +1920 vector scaled by 0.06, signed by the float at +1960, and stores it
+   at +10112 when its size is larger than the size of the value there. */
+extern "C" void f_0b99d0(void *cp)
+{
+    char *c = (char *)cp;
+    char *ph = c + 5792;
+    V4w v;
+    V4w t;
+    f_0a5dc8(c + 144, c + 1936);
+    f_0a5ea4(&v, c + 1936, 0.001f);
+    v.y.f = -v.y.f;
+    v.z.f = -v.z.f;
+    v.w.f = 1.0f;
+    f_0a5dc8(ph, &v);
+    if (INT(c, 80) != 1 || INT(c, 2108) == 0 || INT(c, 2108) == 3) {
+        f_0a5ea4(&t, c + 1920, 0.06f);
+        v.y.i = t.y.i;
+        v.z.i = t.z.i;
+        v.x.i = t.x.i;
+        v.y.f = -v.y.f;
+        v.z.f = -v.z.f;
+        v.w.f = 1.0f;
+        f_0a5dc8(ph + 192, &v);
+    }
+    f_0a5ea4(&t, c + 1920, 0.06f);
+    v = t;
+    float f1 = f_0a65c4(&v);
+    if (FLT(c, 1960) < 0.0f)
+        f1 = -f1;
+    float f0 = FLT(c, 10112);
+    if (f0 < 0.0f)
+        f0 = -f0;
+    float f3 = f1 < 0.0f ? -f1 : f1;
+    if (f0 < f3)
+        FLT(c, 10112) = f1;
+}
+
+/* @implements 0x0b9b8c us f_0b9b8c
+   WHAT IT DOES: When the car's state at +128 is not 1, sets four vectors in the physics record
+   at +64 (each 16 bytes): each is a matrix row transformed by f_0a6d4c, with y and z negated,
+   w set to 1.0, then scaled by f_0a5e1c to length 1000. Then calls f_0be874 on the list at
+   D_245ec0 and returns the word at +1888; returns 0 otherwise.
+   The row is copied from the local result as a struct of three floats (`*(V3f *)(p + 128) = o`): a block move,
+   so the three word loads come first in retail's order, and the float negations still depend on the stores. */
+extern "C" int f_0b9b8c(void *cp)
+{
+    char *c = (char *)cp;
+    int r = 0;
+    char *b = c + 5792;
+    if (INT(c, 128) != 1) {
+        float one = 1.0f;
+        for (int n = 0; n < 4; n++) {
+            char *p = b + n * 16;
+            struct V3f {
+                float x, y, z;
+            } o;
+            f_0a6d4c(&o, c + 6560, p + 64);
+            *(V3f *)(p + 128) = o;
+            FLT(p, 132) = -FLT(p, 132);
+            FLT(p, 136) = -FLT(p, 136);
+            FLT(p, 140) = one;
+            f_0a5e1c(p + 128, 1000.0f);
+        }
+        f_0be874(D_245ec0, c);
+        r = INT(c, 1888);
+    }
+    return r;
+}
+
+/* @implements 0x0b9c78 us f_0b9c78
+   WHAT IT DOES: Takes a vector from the car's field at +1856 scaled by 0.06 and its length
+   along the car's heading, and stores the sign-corrected value at +10112 when it is larger. */
+extern "C" void f_0b9c78(void *cp)
+{
+    char *c = (char *)cp;
+    struct V4 {
+        float x, y, z, w;
+    };
+    V4 v;
+    V4 out;
+    f_0a5ea4(&out, c + 1856, 0.06f);
+    v = out;
+    float f1 = f_0a65c4(&v);
+    if (FLT(c, 1896) < 0.0f)
+        f1 = -f1;
+    float f0 = FLT(c, 10112);
+    float f3 = f1;
+    if (f0 < 0.0f)
+        f0 = -f0;
+    if (f1 < 0.0f)
+        f3 = -f1;
+    if (f0 < f3)
+        FLT(c, 10112) = f1;
+}
+
+/* @draft 0x0b9d28 us f_0b9d28
+   WHAT IT DOES: When the second argument is zero, reads the word at +9912, runs f_0b9e0c
+   when that word is 2 and the first argument is 0, then stores the first argument at +7948
+   and +9912 and the old word at +9916. Otherwise stores the old word at +9916 and switches on
+   the first argument: case 0 sets +9912 and +9916 to 2, case 2 runs f_0b9e0c and clears
+   +9912 when the word is 2, case 4 sets +9912 to 1; then stores the word at +7948.
+   Retail's jump table (D_1ac944) has 7 entries, so cases 1, 3, 5 and 6 are listed empty; the old word lives in a2 itself; sched2 reverses independent stores, so the first arm's stores are written 9912, 9916, 7948.
+   Remaining difference: one word (the jump table's data now matches since the functions follow address order): the table index shift reads s1 in retail and a1 here. Postreload leaves both uses as s1; the a1 comes from copyprop_hardreg_forward (cprop_registers), which carries s1 == a1 from block 0 into the bounds-check block and on into the dispatch block (each has one predecessor laid out before it). Retail's dispatch block did not inherit that value, so in retail it must have had a second predecessor or an earlier-laid-out source. The .rodata word after the table: retail has f_0b94b0's "DriftType" strings at 0x1ac900, before the table at 0x1ac944, then the floats; here f_0b94b0 is defined after this function, so its strings land after the table. That is source order in this file, not this function. */
+extern "C" void f_0b9d28(void *cp, int a1, int a2)
+{
+    char *c = (char *)cp;
+    if (a2 == 0) {
+        a2 = INT(c, 9912);
+        if (a2 == 2 && a1 == 0) {
+            f_0b9e0c(c);
+            a2 = INT(c, 9912);
+        }
+        INT(c, 9912) = a1;
+        INT(c, 9916) = a2;
+        INT(c, 7948) = a1;
+        return;
+    }
+    a2 = INT(c, 9912);
+    INT(c, 9916) = a2;
+    switch (a1) {
+    case 0:
+        INT(c, 9912) = INT(c, 9916) = 2;
+        a2 = 2;
+        break;
+    case 1:
+    case 3:
+    case 5:
+    case 6:
+        break;
+    case 2:
+        if (a2 == 2) {
+            f_0b9e0c(c);
+            a2 = 0;
+            INT(c, 9912) = 0;
+        }
+        break;
+    case 4:
+        INT(c, 9912) = 1;
+        a2 = 1;
+        break;
+    default:
+        break;
+    }
+    INT(c, 7948) = a2;
+}
+
+/* @implements 0x0b9e04 us f_0b9e04
+   WHAT IT DOES: Stores the second argument at +9904 of the car. */
+extern "C" void f_0b9e04(void *c, int v)
+{
+    INT(c, 9904) = v;
+}
+
+/* @implements 0x0b9e0c us f_0b9e0c
+   WHAT IT DOES: Stores 1.0 at +7836 of the car (the follower's offset field). */
+extern "C" void f_0b9e0c(void *c)
+{
+    FLT(c, 7836) = 1.0f;
+}
+
+
+/* @implements 0x0bb154 us f_0bb154
+   WHAT IT DOES: Builds a vector from the car's words at +144, +148 and +152 (the last two
+   negated, the w component 1.0), normalises it to length 0.001 with f_0a5e1c and stores it in
+   the physics record. Then stores the truncated word at +2144 into the record at +428, adds the
+   word at +980 of the record to the float at +4 of the record, and writes the result of
+   f_099b98 on the word at +2136 to +20 of the record. The record words are copied as
+   the float/int union, so the reload of +5796 (the record's second word) stays after them. */
+extern "C" void f_0bb154(void *cp)
+{
+    char *c = (char *)cp;
+    char *ph = c + 5792;
+    FloatBits v[4];
+    v[0].i = INT(c, 144);
+    v[1].i = INT(c, 148);
+    v[2].i = INT(c, 152);
+    v[1].f = -v[1].f;
+    v[2].f = -v[2].f;
+    v[3].f = 1.0f;
+    f_0a5e1c(v, 0.001f);
+    ((FloatBits *)ph)[0] = v[0];
+    int k = (int)FLT(c, 2144);
+    ((FloatBits *)ph)[3] = v[3];
+    ((FloatBits *)ph)[1] = v[1];
+    ((FloatBits *)ph)[2] = v[2];
+    FLT(c, 5796) = FLT(c, 5796) + FLT(c, 6772);
+    INT(ph, 428) = k;
+    FloatBits t;
+    t.f = FLT(c, 2136);
+    f_099b98(&t.f);
+    INT(c, 5812) = t.i;
+}
+
+/* @implements 0x0bb220 us f_0bb220
+   WHAT IT DOES: Takes the spec record (the second argument). Stores 1.0 divided by its word at
+   +12 at +9888 and stores the word at +12 at +1060 of the physics record. Then runs four
+   records of 368 bytes from +8336 (each takes its +16 word into +36 and +40, adds the spec's
+   +16 word to it, and sets +24 and +28 from the spec's +20 and +24 words scaled by 9.8 / 0.3
+   and +32 to 10.0). Sets +1080 and +1072 to the physics record's +1060 times 9.8, calls
+   f_0bb40c on +7816 with the spec's +28, stores the spec's +208 record at +8048, scales its
+   +212 word by 1/3.6 when its +236 word is 0 (then sets that word to 1), and sets +9892 to
+   1.0 divided by the word at +16 of that record.
+   The word at +8048 is reached through the sub-object at +7996 (address taken before the call). */
+extern "C" void f_0bb220(void *cp, void *spec)
+{
+    char *c = (char *)cp;
+    char *s = (char *)spec;
+    char *ph = c + 5792;
+    char *o = c + 7996;
+    float inv = 1.0f / FLT(s, 12);
+    FLT(ph, 1060) = FLT(s, 12);
+    *(void **)(ph + 1104) = spec;
+    FLT(c, 9888) = inv;
+    char *p = c + 8336;
+    for (int i = 3; i >= 0; i--) {
+        float v = FLT(p, 16);
+        FLT(p, 36) = v;
+        FLT(p, 40) = v;
+        FLT(p, 16) = v + FLT(s, 16);
+        FLT(p, 24) = FLT(s, 20) * 9.8f / 0.3f;
+        FLT(p, 28) = FLT(s, 24) * 9.8f / 0.3f;
+        FLT(p, 32) = 10.0f;
+        p += 368;
+    }
+    float t = FLT(ph, 1060) * 9.8f;
+    FLT(ph, 1072) = t;
+    FLT(ph, 1080) = t;
+    f_0bb40c(c + 7816, (float *)(s + 28));
+    char *a = s + 208;
+    *(void **)(o + 52) = a;
+    if (INT(a, 28) == 0) {
+        INT(a, 28) = 1;
+        FLT(a, 4) = FLT(a, 4) * 0.2777779996f;
+    }
+    INT(ph, 1272) = 0;
+    char *q = *(char **)(o + 52);
+    FLT(c, 9892) = 1.0f / FLT(q, 16);
+}
+
+/* @implements 0x0bb350 us f_0bb350
+   WHAT IT DOES: Clears the car's fields from +4 to +176 (the words at +140 are set to 1.0).
+   Remaining difference: the constant is read from .rodata at 0x1acb30 and written as a literal;
+   not yet compared. */
+extern "C" void f_0bb350(void *cp)
+{
+    char *c = (char *)cp;
+    INT(c, 4) = 0;
+    INT(c, 8) = 0;
+    INT(c, 12) = 0;
+    INT(c, 16) = 0;
+    INT(c, 20) = 0;
+    INT(c, 24) = 0;
+    INT(c, 28) = 0;
+    INT(c, 32) = 0;
+    INT(c, 36) = 0;
+    INT(c, 40) = 0;
+    INT(c, 44) = 0;
+    INT(c, 48) = 0;
+    INT(c, 52) = 0;
+    INT(c, 56) = 0;
+    INT(c, 60) = 0;
+    INT(c, 64) = 0;
+    INT(c, 68) = 0;
+    INT(c, 72) = 0;
+    INT(c, 76) = 0;
+    INT(c, 80) = 0;
+    INT(c, 84) = 0;
+    INT(c, 88) = 0;
+    INT(c, 92) = 0;
+    INT(c, 96) = 0;
+    INT(c, 100) = 0;
+    INT(c, 104) = 0;
+    INT(c, 108) = 0;
+    INT(c, 112) = 0;
+    INT(c, 116) = 0;
+    INT(c, 120) = 0;
+    INT(c, 124) = 0;
+    INT(c, 128) = 0;
+    INT(c, 132) = 0;
+    INT(c, 136) = 0;
+    FLT(c, 140) = 1.0f;
+    INT(c, 144) = 0;
+    INT(c, 148) = 0;
+    INT(c, 152) = 0;
+    INT(c, 156) = 0;
+    INT(c, 160) = 0;
+    INT(c, 164) = 0;
+    INT(c, 168) = 0;
+    INT(c, 172) = 0;
+    INT(c, 176) = 0;
+}
+
+/* @implements 0x0bb40c us f_0bb40c
+   WHAT IT DOES: Stores the pointer to a 20 float table in the car, keeps the largest of its
+   values at +152, stores that value over 15 at +160 and then overwrites it with the value
+   capped at 2.0, which it returns. */
+extern "C" float f_0bb40c(void *cp, float *v)
+{
+    char *c = (char *)cp;
+    INT(c, 152) = 0;
+    float *p = v + 1;
+    INT(c, 0) = (int)v;
+    for (int k = 19; k >= 0; k--) {
+        float x = *p;
+        float m = FLT(c, 152);
+        float r = x < m ? m : x;
+        FLT(c, 152) = r;
+        p++;
+    }
+    float m = FLT(c, 152);
+    FLT(c, 160) = m / 15.0f;
+    float r = m < 2.0f ? m : 2.0f;
+    FLT(c, 160) = r;
+    return r;
 }
