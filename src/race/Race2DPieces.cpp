@@ -41,11 +41,11 @@ struct RaceInfo {
     int timeLeft;
     int laps;
     char m40[8];
-    int m48;
+    int clock;
     char m52[4];
     int mode;
     int cars;
-    int m64;
+    int timeTrial;
     char m68[16];
     int m84;
     char m88[20];
@@ -137,22 +137,22 @@ struct Corner {
 }
 using Fj::Corner;
 
-void f_04bf6c(Group *g, int sprite, Corner *c);
-void f_04c1c8(Group *g, int sprite, Rgba c);
-void f_04c248(Group *g, int sprite, unsigned char on);
-void f_04c0a8(Group *g, int sprite, int x0, int y0, int x1, int y1);
-void f_04c3c8(Group *g, int sprite, float x, float y);
-void f_04c278(Group *g, int sprite, float x, float y);
-void f_04c668(Group *g, int sprite, float r, float gr, float b, float a);
-void f_04d16c(Group *g, int sprite);
-void f_04d19c(Group *g, int sprite);
+extern "C" void f_04bf6c(Group *g, int sprite, Corner *c);
+extern "C" void SpriteGroupSetRect(Group *g, int sprite, Rgba c);
+extern "C" void SpriteGroupShow(Group *g, int sprite, unsigned char on);
+extern "C" void f_04c0a8(Group *g, int sprite, int x0, int y0, int x1, int y1);
+extern "C" void SpriteGroupMove(Group *g, int sprite, float x, float y);
+extern "C" void f_04c278(Group *g, int sprite, float x, float y);
+extern "C" void f_04c668(Group *g, int sprite, float r, float gr, float b, float a);
+extern "C" void f_04d16c(Group *g, int sprite);
+extern "C" void f_04d19c(Group *g, int sprite);
 
 /* The digit sprites' texture rectangles (the ten digits, then the plus and minus signs), and
    the two digit colours (white, red). */
 extern const Rgba D_1b065c[];
-extern const Rgba D_1b07bc[];
-extern const Rgba D_1b084c[];
-extern const Rgba D_1b071c[];
+extern const Rgba g_bigDigitRects[];
+extern const Rgba g_bigDigitRectsAlt[];
+extern const Rgba g_smallDigitRects[];
 extern const float D_1b063c[][4];
 extern const float D_1b0aa8[][4];   /* the race info comments' texture rectangles */
 
@@ -200,7 +200,7 @@ public:
     {
         Group *g = group;
 
-        f_04c248(g, SpriteHandle(i), on);
+        SpriteGroupShow(g, SpriteHandle(i), on);
     }
     /* Sets one sprite's alpha, at full brightness. */
     void Fade(int i, float t)
@@ -214,7 +214,7 @@ public:
     {
         Group *g = group;
 
-        f_04c3c8(g, SpriteHandle(i), x, y);
+        SpriteGroupMove(g, SpriteHandle(i), x, y);
     }
     /* The start animation has not finished. */
     bool Starting() { return state < 3; }
@@ -256,7 +256,7 @@ public:
     virtual const char *SpriteSetName() { return D_1d5fb4; }
     virtual void SlideIn(float t);
     void f_101f7c(float x, float z, float *mx, float *my);
-    void f_10207c();
+    void PlaceMapSprite();
     void f_102190(int s, int rect, unsigned char on, float x, float y);
     int FindCourse();
 
@@ -366,7 +366,7 @@ public:
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
-    void f_104184(int n, int of, float x);
+    void ShowLapCount(int n, int of, float x);
 };
 
 class C2DFlag : public C2DDecorationBase {
@@ -386,7 +386,7 @@ public:
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
-    void f_104620(int kind);
+    void ShowComment(int kind);
 
     int sprite[1];
     unsigned char shown;
@@ -472,7 +472,7 @@ using namespace Fj;
 #define MOVE(i, x, y)                                        \
     {                                                        \
         Group *g_ = group;                                   \
-        f_04c3c8(g_, SpriteHandle(i), x, y);                     \
+        SpriteGroupMove(g_, SpriteHandle(i), x, y);                     \
     }
 
 /* Colours a sprite of a time row by the row of the colour table. */
@@ -487,7 +487,7 @@ using namespace Fj;
 #define RECT(i, r)                                           \
     {                                                        \
         Group *g_ = group;                                   \
-        f_04c1c8(g_, SpriteHandle(i), r);                        \
+        SpriteGroupSetRect(g_, SpriteHandle(i), r);                        \
     }
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -526,7 +526,7 @@ void C2DCourseMap::f_101f7c(float x, float z, float *mx, float *my)
     *my = m->my + 2.0f + v - 8.0f;
 }
 
-/* @draft 0x10207c us C2DCourseMap8f_10207c
+/* @draft 0x10207c us _ZN2Fj12C2DCourseMap14PlaceMapSpriteEv
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Places the map sprite: 104 pixels square at the course's map centre, its
    texture mirrored when the course runs reversed.
@@ -535,7 +535,7 @@ void C2DCourseMap::f_101f7c(float x, float z, float *mx, float *my)
    around the f_0f6450 call (the second load fills the delay slot). Still differing: retail
    keeps my live in f20 and computes -my into f1 (ours negates f20 in place), adds mx+375 and
    my+2 first, and stores 44 56 24 60 (104.0) / 0 4 16 36 / 32 20 48 52 / zeros 40 8 28 12. */
-void C2DCourseMap::f_10207c()
+void C2DCourseMap::PlaceMapSprite()
 {
     const MapInfo *m = &D_1b0be4[course];
     float mx = m->mx;
@@ -609,7 +609,7 @@ void C2DCourseMap::f_102190(int s, int rect, unsigned char show, float x, float 
     c[1].u = c[3].u = r->x + r->u;
     c[2].v = c[3].v = r->y + r->v;
     f_04bf6c(group, s, c);
-    f_04c248(group, s, show);
+    SpriteGroupShow(group, s, show);
 }
 
 /* @implements 0x102254 us C2DCourseMap10FindCourse
@@ -673,7 +673,7 @@ int C2DCourseMapNormal::BindPiece(Group *g, Race *r)
     Show(8, 0);
     Show(9, 0);
     FindCourse();
-    f_10207c();
+    PlaceMapSprite();
     blink = 0;
     return 1;
 }
@@ -741,7 +741,7 @@ int C2DCourseMapWbattle::BindPiece(Group *g, Race *r)
     Show(8, 0);
     Show(9, 0);
     FindCourse();
-    f_10207c();
+    PlaceMapSprite();
     return 1;
 }
 
@@ -805,7 +805,7 @@ int C2DTimeLimit::BindPiece(Group *g, Race *r)
     {
         Group *gr = group;
 
-        f_04c3c8(gr, SpriteHandle(0), 0.0f, 16.0f);
+        SpriteGroupMove(gr, SpriteHandle(0), 0.0f, 16.0f);
     }
     shown = 0;
     return 1;
@@ -1133,11 +1133,11 @@ void C2DPosition::ShowPosition(int n, int of, int m)
         MOVE(5, 0.0f, 0.0f);
     }
     if (m == 0) {
-        RECT(4, D_1b07bc[tens]);
-        RECT(5, D_1b07bc[units]);
+        RECT(4, g_bigDigitRects[tens]);
+        RECT(5, g_bigDigitRects[units]);
     } else {
-        RECT(4, D_1b084c[units]);
-        RECT(5, D_1b084c[units]);
+        RECT(4, g_bigDigitRectsAlt[units]);
+        RECT(5, g_bigDigitRectsAlt[units]);
     }
     tens = of / 10;
     units = of % 10;
@@ -1148,8 +1148,8 @@ void C2DPosition::ShowPosition(int n, int of, int m)
         Show(2, 1);
         MOVE(3, 0.0f, 0.0f);
     }
-    RECT(2, D_1b071c[tens]);
-    RECT(3, D_1b071c[units]);
+    RECT(2, g_smallDigitRects[tens]);
+    RECT(3, g_smallDigitRects[units]);
 }
 
 /* @implements 0x103e9c us C2DPositionTour4Draw
@@ -1228,12 +1228,12 @@ int C2DLap::StepPiece()
 
         if (lap > g_raceInfo->laps)
             lap = g_raceInfo->laps;
-        f_104184(lap, g_raceInfo->laps, -20.0f);
+        ShowLapCount(lap, g_raceInfo->laps, -20.0f);
     }
     return 0;
 }
 
-/* @draft 0x104184 us C2DLap8f_104184
+/* @draft 0x104184 us _ZN2Fj6C2DLap12ShowLapCountEiif
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Shows the lap counter as sprites at a horizontal position: the label sprites
    (0 and 1) placed at the position (the first one 40 pixels right of it), the tens sprite (4)
@@ -1247,7 +1247,7 @@ int C2DLap::StepPiece()
    in a third saved FPR (f20; x in f21, y in f22, frame saves f20-f22); here x + 40 is formed
    after the call, so only two FPRs are saved (12 bytes short). Untried: a local
    `float x40 = x + 40.0f;` ahead of the first MOVE. */
-void C2DLap::f_104184(int n, int of, float x)
+void C2DLap::ShowLapCount(int n, int of, float x)
 {
     float y = 0.0f;
 
@@ -1259,16 +1259,16 @@ void C2DLap::f_104184(int n, int of, float x)
     {
         int s = SpriteHandle(5);
 
-        f_04c1c8(group, s, D_1b07bc[n % 10]);
-        f_04c3c8(group, s, x + -10.0f, y);
+        SpriteGroupSetRect(group, s, g_bigDigitRects[n % 10]);
+        SpriteGroupMove(group, s, x + -10.0f, y);
     }
     Show(2, 0);
     {
         int s = SpriteHandle(3);
 
-        f_04c1c8(group, s, D_1b071c[of % 10]);
+        SpriteGroupSetRect(group, s, g_smallDigitRects[of % 10]);
         x += -6.0f;
-        f_04c3c8(group, s, x, y);
+        SpriteGroupMove(group, s, x, y);
     }
 }
 
@@ -1301,7 +1301,7 @@ int C2DFlag::StepPiece()
 int C2DRaceInfo::BindPiece(Group *g, Race *r)
 {
     C2DDecorationBase::BindPiece(g, r);
-    f_104620(1);
+    ShowComment(1);
     Show(0, 0);
     shown = 0;
     return 1;
@@ -1324,20 +1324,20 @@ int C2DRaceInfo::StepPiece()
         return 0;
     RaceInfo *ri = g_raceInfo;
     if (ri->mode == 2) {
-        if (ri->m64 == 0) {
-            f_104620(0);
-        } else if (ri->m64 == 1) {
+        if (ri->timeTrial == 0) {
+            ShowComment(0);
+        } else if (ri->timeTrial == 1) {
             if (ri->position == 0)
-                f_104620(3);
+                ShowComment(3);
             else
-                f_104620(4);
+                ShowComment(4);
         }
         shown = 1;
     } else if (ri->mode == 4) {
-        f_104620(2);
+        ShowComment(2);
         shown = 1;
     } else if (ri->m192 != 0) {
-        f_104620(1);
+        ShowComment(1);
         shown = (((unsigned)(race->clk.t / 50) >> 3) ^ 1) & 1;
     } else {
         shown = 0;
@@ -1345,12 +1345,12 @@ int C2DRaceInfo::StepPiece()
     {
         Group *g = group;
 
-        f_04c248(g, SpriteHandle(0), shown);
+        SpriteGroupShow(g, SpriteHandle(0), shown);
     }
     return 0;
 }
 
-/* @draft 0x104620 us C2DRaceInfo8f_104620
+/* @draft 0x104620 us _ZN2Fj11C2DRaceInfo11ShowCommentEi
    WHAT IT DOES: Places comment kind's sprite centred on the screen (240, 136): its size from
    the table row, its texture rectangle the strip row kind (28 pixels a row, 200 wide).
    Remaining difference (8 words, the head only): retail loads the 0.5 constant (its HI in
@@ -1364,7 +1364,7 @@ int C2DRaceInfo::StepPiece()
    `float half = 0.5f;` declared before the table reads expands the constant load first: the row
    is now a2 and the HI v1, as in retail. Remaining (6 words): sched2 still issues the two table
    loads before the 0.5 load (retail: 0.5, +12, +8) and the 240/136 HI lui ahead of the sll. */
-void C2DRaceInfo::f_104620(int kind)
+void C2DRaceInfo::ShowComment(int kind)
 {
     Corner c[4];
     float half = 0.5f;
@@ -1420,54 +1420,54 @@ int C2DRaceInfoStart::StepPiece()
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
-    if (g_raceInfo->m48 > 0) {
-        if ((float)g_raceInfo->m48 < 3000.0f) {
+    if (g_raceInfo->clock > 0) {
+        if ((float)g_raceInfo->clock < 3000.0f) {
             Show(1, 0);
-            float f = (float)(g_raceInfo->m48 - g_raceInfo->m48 / 3000 * 3000);
+            float f = (float)(g_raceInfo->clock - g_raceInfo->clock / 3000 * 3000);
             f /= 1500.0f;
             if (f >= 1.0f)
                 f = 1.0f;
             Show(0, 1);
             FADE(0, f);
-        } else if ((float)g_raceInfo->m48 < 4500.0f) {
-            float f = (float)(g_raceInfo->m48 - g_raceInfo->m48 / 3000 * 3000);
+        } else if ((float)g_raceInfo->clock < 4500.0f) {
+            float f = (float)(g_raceInfo->clock - g_raceInfo->clock / 3000 * 3000);
             f /= 1500.0f;
             if (f >= 1.0f)
                 f = 1.0f;
             FADE(0, 1.0f - f);
             MOVE(0, 0.0f, -(f * 16.0f));
-        } else if ((float)g_raceInfo->m48 >= 4500.0f) {
+        } else if ((float)g_raceInfo->clock >= 4500.0f) {
             Show(0, 0);
         }
-    } else if ((float)g_raceInfo->m48 > -1500.0f) {
-        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
+    } else if ((float)g_raceInfo->clock > -1500.0f) {
+        float f = (float)(g_raceInfo->clock / 3000 * 3000 - g_raceInfo->clock);
             f /= 1500.0f;
         FADE(1, f);
         MOVE(1, 0.0f, -(1.0f - f) * 16.0f);
-    } else if (g_raceInfo->m48 >= -2999) {
+    } else if (g_raceInfo->clock >= -2999) {
         Show(2, 0);
-    } else if ((float)g_raceInfo->m48 > -4500.0f) {
+    } else if ((float)g_raceInfo->clock > -4500.0f) {
         Show(1, 1);
-        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
+        float f = (float)(g_raceInfo->clock / 3000 * 3000 - g_raceInfo->clock);
             f /= 1500.0f;
         FADE(1, 1.0f - f);
         MOVE(1, 0.0f, f * 16.0f);
         FADE(2, f);
         MOVE(2, 0.0f, -(1.0f - f) * 16.0f);
-    } else if (g_raceInfo->m48 >= -5999) {
+    } else if (g_raceInfo->clock >= -5999) {
         Show(3, 0);
-    } else if ((float)g_raceInfo->m48 > -7500.0f) {
+    } else if ((float)g_raceInfo->clock > -7500.0f) {
         Show(2, 1);
-        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
+        float f = (float)(g_raceInfo->clock / 3000 * 3000 - g_raceInfo->clock);
             f /= 1500.0f;
         FADE(2, 1.0f - f);
         MOVE(2, 0.0f, f * 16.0f);
         FADE(3, f);
         MOVE(3, 0.0f, -(1.0f - f) * 16.0f);
-    } else if (g_raceInfo->m48 >= -8999) {
-    } else if ((float)g_raceInfo->m48 > -10500.0f) {
+    } else if (g_raceInfo->clock >= -8999) {
+    } else if ((float)g_raceInfo->clock > -10500.0f) {
         Show(3, 1);
-        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
+        float f = (float)(g_raceInfo->clock / 3000 * 3000 - g_raceInfo->clock);
             f /= 1500.0f;
         FADE(3, 1.0f - f);
         MOVE(3, 0.0f, f * 16.0f);
@@ -1661,7 +1661,7 @@ int C2DInfoWin::StepPiece()
         }
         break;
     case 1:
-        m152 = g_raceInfo->m48 / 50;
+        m152 = g_raceInfo->clock / 50;
         Show(2, 1);
         Show(3, 1);
         m156 = 0;
@@ -1682,7 +1682,7 @@ int C2DInfoWin::StepPiece()
         /* fall through */
     case 2:
         {
-            int now = g_raceInfo->m48 / 50;
+            int now = g_raceInfo->clock / 50;
 
             m156 += now - m152;
             m152 = now;
@@ -1709,7 +1709,7 @@ int C2DInfoWin::StepPiece()
         break;
     case 3:
         {
-            int now = g_raceInfo->m48 / 50;
+            int now = g_raceInfo->clock / 50;
             float d = (float)(now - m152) * 2;
 
             m152 = now;
@@ -1732,7 +1732,7 @@ int C2DInfoWin::StepPiece()
         break;
     case 4:
         {
-            int now = g_raceInfo->m48 / 50;
+            int now = g_raceInfo->clock / 50;
 
             m156 += now - m152;
             m152 = now;
@@ -1783,7 +1783,7 @@ int C2DInfoWin::StepPiece()
         break;
     case 5:
         {
-            int now = g_raceInfo->m48 / 50;
+            int now = g_raceInfo->clock / 50;
             float d = (float)(now - m152) * 2;
 
             m152 = now;
@@ -1808,7 +1808,7 @@ int C2DInfoWin::StepPiece()
         break;
     case 6:
         {
-            int now = g_raceInfo->m48 / 50;
+            int now = g_raceInfo->clock / 50;
 
             m156 += now - m152;
             m152 = now;
@@ -1909,7 +1909,7 @@ void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
    clamped to 0 to 3). For kind a = 1 it also shows the number sprite (11) with the texture
    rectangle of the digit b, 2 right and 16 below the tag, in red.
    2026-11-16 cycle (16 -> 12 words): the digit move is f_04c278 (retail's call), not MOVE's
-   f_04c3c8; the corners are written as chained pairs (`c[0].x = c[2].x = x0`, as 0x104620),
+   SpriteGroupMove; the corners are written as chained pairs (`c[0].x = c[2].x = x0`, as 0x104620),
    which gives retail's x0/y0 store pairs (32,0 and 20,4). Remaining difference: the order of
    the twelve corner stores after the add.s block (sched1 rank). Retail: 44 24 16 36 48 52 40 8
    28 12 56 60 (offsets in c); ours: 8 48 52 12 56 60 16 36 40 28 24 44. Statement order or the
@@ -1989,12 +1989,12 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     if (slot == 0) {
         s = SpriteHandle(base + 11);
         if (value < 0) {
-            f_04c1c8(group, s, D_1b065c[11]);
+            SpriteGroupSetRect(group, s, D_1b065c[11]);
             value = -value;
         } else {
-            f_04c1c8(group, s, D_1b065c[10]);
+            SpriteGroupSetRect(group, s, D_1b065c[10]);
         }
-        f_04c248(group, s, 1);
+        SpriteGroupShow(group, s, 1);
         f_04c278(group, s, p[0] + x, p[1]);
         f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
@@ -2009,25 +2009,25 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     d[1] = mn % 10;
     s = SpriteHandle(base + 12);
     if (d[0]) {
-        f_04c248(group, s, 1);
-        f_04c1c8(group, s, D_1b065c[d[0]]);
+        SpriteGroupShow(group, s, 1);
+        SpriteGroupSetRect(group, s, D_1b065c[d[0]]);
         f_04c278(group, s, p[0] + x, p[1]);
         x += 11.0f;
         f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
         s++;
     } else {
-        f_04c248(group, s, 0);
+        SpriteGroupShow(group, s, 0);
     }
     s = SpriteHandle(base + 13);
-    f_04c248(group, s, 1);
-    f_04c1c8(group, s, D_1b065c[d[1]]);
+    SpriteGroupShow(group, s, 1);
+    SpriteGroupSetRect(group, s, D_1b065c[d[1]]);
     f_04c278(group, s, p[0] + x, p[1]);
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
     x += 11.0f;
     s = SpriteHandle(base + 9);
-    f_04c248(group, s, 1);
+    SpriteGroupShow(group, s, 1);
     f_04c278(group, s, p[0] + x, p[1]);
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
@@ -2036,8 +2036,8 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     x += 7.0f;
     s = SpriteHandle(base + 14);
     for (i = 0; i < 2; i++) {
-        f_04c248(group, s, 1);
-        f_04c1c8(group, s, D_1b065c[d[i]]);
+        SpriteGroupShow(group, s, 1);
+        SpriteGroupSetRect(group, s, D_1b065c[d[i]]);
         f_04c278(group, s, p[0] + x, p[1]);
         x += 11.0f;
         f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
@@ -2045,7 +2045,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
         s++;
     }
     s = SpriteHandle(base + 10);
-    f_04c248(group, s, 1);
+    SpriteGroupShow(group, s, 1);
     f_04c278(group, s, p[0] + x, p[1]);
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
@@ -2055,8 +2055,8 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     x += 7.0f;
     s = SpriteHandle(base + 16);
     for (i = 0; i < 3; i++) {
-        f_04c248(group, s, 1);
-        f_04c1c8(group, s, D_1b065c[d[i]]);
+        SpriteGroupShow(group, s, 1);
+        SpriteGroupSetRect(group, s, D_1b065c[d[i]]);
         f_04c278(group, s, p[0] + x, p[1]);
         x += 11.0f;
         f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
@@ -2090,7 +2090,7 @@ int C2DAllTime::BindPiece(Group *g, Race *r)
     f_106e8c(2, 0, 0, 0, 0, 0);
     base = SpriteHandle(18);
     for (i = 0; i < 9; i++)
-        f_04c3c8(group, base + i, -5.0f, 16.0f);
+        SpriteGroupMove(group, base + i, -5.0f, 16.0f);
     m248 = 1;
     m240 = -1;
     m260[0] = 0;
@@ -2195,7 +2195,7 @@ int C2DAllTime::StepPiece()
    Remaining difference: most words; the register assignment and the order of the scheduling around the sprite lookups differ.
    2026-11-16 cycle: retail has 17 SpriteHandle calls to our 16: the tens-of-minutes Show is two
    calls (the zero arm inline with a2 = 0, the shown arm out of line at +0x6b4 jumping back to
-   the shared f_04c248 call), so the source is an if/else of two Shows, not a ternary argument:
+   the shared SpriteGroupShow call), so the source is an if/else of two Shows, not a ternary argument:
    written so, 1692 -> 1720 bytes (retail 1752), 409 -> 413 words (shifted, not worse in
    kind). Remaining: register assignment from the prologue on (retail forms row * 9 as
    (row << 3) + row in v0 at +0x64 and holds different values in s4/s6/s7). */
@@ -2221,13 +2221,13 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         if ((sc | ms) == 0)
             d[1] = 11;
     }
-    f_04c1c8(group, SpriteHandle(s), D_1b065c[d[0]]);
+    SpriteGroupSetRect(group, SpriteHandle(s), D_1b065c[d[0]]);
     if (d[0] == 0)
         Show(s, 0);
     else
         Show(s, show);
     TCOLOR(s++, color);
-    f_04c1c8(group, SpriteHandle(s), D_1b065c[d[1]]);
+    SpriteGroupSetRect(group, SpriteHandle(s), D_1b065c[d[1]]);
     Show(s, show);
     TCOLOR(s, color);
     s = base + 4;
@@ -2240,7 +2240,7 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         }
     }
     for (i = 0; i < 2; i++) {
-        f_04c1c8(group, SpriteHandle(s + i), D_1b065c[d[i]]);
+        SpriteGroupSetRect(group, SpriteHandle(s + i), D_1b065c[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
@@ -2256,7 +2256,7 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         }
     }
     for (i = 0; i < 3; i++) {
-        f_04c1c8(group, SpriteHandle(s + i), D_1b065c[d[i]]);
+        SpriteGroupSetRect(group, SpriteHandle(s + i), D_1b065c[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
@@ -2595,7 +2595,7 @@ int C2DPosition::BindPiece(Group *g, Race *r)
         {
             Group *gr = group;
 
-            f_04c1c8(gr, SpriteHandle(0), (Rgba){ 0, 0, 128, 20 });
+            SpriteGroupSetRect(gr, SpriteHandle(0), (Rgba){ 0, 0, 128, 20 });
         }
         ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     }
@@ -2624,7 +2624,7 @@ int C2DPositionTour::BindPiece(Group *g, Race *r)
         {
             Group *gr = group;
 
-            f_04c1c8(gr, SpriteHandle(0), (Rgba){ 0, 0, 128, 20 });
+            SpriteGroupSetRect(gr, SpriteHandle(0), (Rgba){ 0, 0, 128, 20 });
         }
         ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     }
@@ -2641,9 +2641,9 @@ int C2DLap::BindPiece(Group *g, Race *r)
         {
             Group *gr = group;
 
-            f_04c1c8(gr, SpriteHandle(0), (Rgba){ 130, 0, 240, 20 });
+            SpriteGroupSetRect(gr, SpriteHandle(0), (Rgba){ 130, 0, 240, 20 });
         }
-        f_104184(g_raceInfo->lap + 1, g_raceInfo->laps, -20.0f);
+        ShowLapCount(g_raceInfo->lap + 1, g_raceInfo->laps, -20.0f);
     }
     return 1;
 }

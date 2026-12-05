@@ -43,3 +43,8 @@ addr,name,evidence
 0x082588,_Z8ReadRampP4Rampf,src/race/CamTable.cpp doc: reads a ramp at x; CamTV reads its shot and distance ramps with it
 0x0a8fa8,GetCarCourseDirection,src/race/CarPhysics.cpp doc: writes the course direction at the car course position into out; CamTV LookAheadOffset calls it
 0x0823f0,SetLensSetting,src/race/CamTable.cpp doc: puts lens setting n on a camera view; CamTV Start calls it with 4
+0x04c1c8,SpriteGroupSetRect,src/race/Race2DPieces.cpp RECT macro: sets the texture rectangle of a sprite of a group from a 16 byte record passed by value (digit rectangles)
+0x04c3c8,SpriteGroupMove,src/system/SwgPlayer.cpp doc: offsets the four corner points of a sprite by (x,y); src/race/Race2DPieces.cpp MOVE macro
+0x1b07bc,g_bigDigitRects,table of digit texture rectangles src/race/Race2DPieces.cpp indexes by digit for the place and lap numbers (ShowPosition, ShowLapCount)
+0x1b084c,g_bigDigitRectsAlt,second table of digit rectangles ShowPosition uses for the place when its third argument is set
+0x1b071c,g_smallDigitRects,table of small digit texture rectangles for the number of cars (ShowPosition) and the number of laps (ShowLapCount)
