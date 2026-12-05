@@ -58,42 +58,42 @@ class RadioDrive {
 public:
     RadioDrive();
     ~RadioDrive();
-    int f_09384c(void *data);
+    int Attach(void *data);
     void f_0938a4();
-    int f_0938ac(const char *course);
-    void f_093b74();
-    int f_093bac();
+    int SelectCourse(const char *course);
+    void ClearSelection();
+    int GetPointCount();
     int f_093bc8(int point, int cls);
     int f_093bf0(int point, int cls);
     int f_093c18(int point, int cls);
     int f_093c40(int point, int cls);
-    float f_093c68();
-    float f_093c70();
-    int f_093c78(int i);
-    int f_093c8c(int i);
-    int f_093ca0(int i);
-    int f_093cb4(int i);
-    RadioSub *f_093cc8(int course);
-    int f_093d30(int course);
-    char *f_093d5c(int course);
-    RadioCorner *f_093d88(int course, int point, int cls);
-    int f_093e38(int course);
+    float GetLastCornerPos();
+    float GetLastStraightPos();
+    int TalksAboutJump(int i);
+    int IsLargeJump(int i);
+    int TalksAboutCorner(int i);
+    int TalksAboutDrift(int i);
+    RadioSub *GetCourseSub(int course);
+    int GetCornerTableOffset(int course);
+    char *GetCourseName(int course);
+    RadioCorner *GetCornerEntry(int course, int point, int cls);
+    int GetCoursePointCount(int course);
     int f_093e64(int course, int point, int cls);
     int f_093e90(int course, int point, int cls);
     int f_093ebc(int course, int point, int cls);
     int f_093ee8(int course, int point, int cls);
-    int f_093f14(int cls);
-    void f_093f4c();
+    int ClassToColumn(int cls);
+    void ClearCourseValues();
 
-    RadioBin *m0;
-    int m4;     /* the current course's index, -1 for none */
-    int m8;     /* the course's database row */
-    float m12;  /* LastCornerRzp */
-    float m16;  /* LastStraightRzp */
-    int m20[4]; /* DjJump_0..3 */
-    int m36[4]; /* JumpLarge_0..3 */
-    int m52[3]; /* DJCorner_0..2 */
-    int m64[3]; /* DJDrift_0..2 */
+    RadioBin *bin;
+    int courseIndex;     /* the current course's index, -1 for none */
+    int courseRow;     /* the course's database row */
+    float lastCornerPos;  /* LastCornerRzp */
+    float lastStraightPos;  /* LastStraightRzp */
+    int talkJump[4]; /* DjJump_0..3 */
+    int jumpLarge[4]; /* JumpLarge_0..3 */
+    int talkCorner[3]; /* DJCorner_0..2 */
+    int talkDrift[3]; /* DJDrift_0..2 */
 };
 
 /* @implements 0x093814 us _ZN10RadioDriveC2Ev
@@ -102,9 +102,9 @@ public:
    WHAT IT DOES: Makes a reader with no data and no course (complete object constructor). */
 RadioDrive::RadioDrive()
 {
-    m8 = 0;
-    m0 = 0;
-    m4 = -1;
+    courseRow = 0;
+    bin = 0;
+    courseIndex = -1;
 }
 
 /* @implements 0x09383c us _ZN10RadioDriveD2Ev
@@ -115,19 +115,19 @@ RadioDrive::~RadioDrive()
 {
 }
 
-/* @implements 0x09384c us f_09384c
+/* @implements 0x09384c us _ZN10RadioDrive6AttachEPv
    WHAT IT DOES: Attaches the binary block, clears the course and the course values. Returns
    0, or -1 when no block was given. */
-int RadioDrive::f_09384c(void *data)
+int RadioDrive::Attach(void *data)
 {
     int r = -1;
     if (data) {
-        m0 = (RadioBin *)data;
+        bin = (RadioBin *)data;
         SoundDebugPrint("RadioDrive: Init:0x%x \n", data);
         r = 0;
     }
-    m4 = -1;
-    f_093f4c();
+    courseIndex = -1;
+    ClearCourseValues();
     return r;
 }
 
@@ -137,49 +137,49 @@ void RadioDrive::f_0938a4()
 {
 }
 
-/* @implements 0x0938ac us f_0938ac
+/* @implements 0x0938ac us _ZN10RadioDrive12SelectCourseEPKc
    WHAT IT DOES: Selects the course of the given name: finds its sub-header, finds its row of
    the course table and reads the last corner and straight positions and the DJ's jump,
    corner and drift flags. Returns 0, or -1 when there is no such course. */
-int RadioDrive::f_0938ac(const char *course)
+int RadioDrive::SelectCourse(const char *course)
 {
     int i, j;
     if (!course) {
-        m4 = -1;
+        courseIndex = -1;
         SoundDebugPrint("RadioDrive: Setup Failed! szCourse is NULL \n");
         return -1;
     }
     for (i = 0; i < 24; i++) {
-        if (strcmp(f_093d5c(i), course) == 0) {
-            m4 = i;
+        if (strcmp(GetCourseName(i), course) == 0) {
+            courseIndex = i;
             Rec r;
             if (course)
                 r.rec = g_courseDataBase.Lookup(course, 0, g_courseDataBase.index, g_courseDataBase.count);
             else
                 r.rec = 0;
-            m8 = (int)r.rec;
-            SoundDebugPrint("RadioDrive: Setup Course[%s] index[%i]\n", r.rec, m4);
+            courseRow = (int)r.rec;
+            SoundDebugPrint("RadioDrive: Setup Course[%s] index[%i]\n", r.rec, courseIndex);
             char *f = g_courseDataBase.Get("LastCornerRzp", r.rec, 0, 0);
             int size = s_cellSize[4];
             memcpy(g_cellValue, f, size);
-            m12 = *(float *)g_cellValue;
+            lastCornerPos = *(float *)g_cellValue;
             memcpy(g_cellValue, g_courseDataBase.Get("LastStraightRzp", r.rec, 0, 0), size);
-            m16 = *(float *)g_cellValue;
+            lastStraightPos = *(float *)g_cellValue;
             for (j = 0; j < 4; j++) {
                 char *g = g_courseDataBase.Get("DjJump_0", r.rec, j, 0);
                 int n = s_cellSize[1];
                 memcpy(g_cellValue, g, n);
-                m20[j] = g_cellValue[0];
+                talkJump[j] = g_cellValue[0];
                 memcpy(g_cellValue, g_courseDataBase.Get("JumpLarge_0", r.rec, j, 0), n);
-                m36[j] = g_cellValue[0];
+                jumpLarge[j] = g_cellValue[0];
             }
             for (j = 0; j < 3; j++) {
                 char *g = g_courseDataBase.Get("DJCorner_0", r.rec, j, 0);
                 int n = s_cellSize[1];
                 memcpy(g_cellValue, g, n);
-                m52[j] = g_cellValue[0];
+                talkCorner[j] = g_cellValue[0];
                 memcpy(g_cellValue, g_courseDataBase.Get("DJDrift_0", r.rec, j, 0), n);
-                m64[j] = g_cellValue[0];
+                talkDrift[j] = g_cellValue[0];
             }
             return 0;
         }
@@ -188,20 +188,20 @@ int RadioDrive::f_0938ac(const char *course)
     return -1;
 }
 
-/* @implements 0x093b74 us f_093b74
+/* @implements 0x093b74 us _ZN10RadioDrive14ClearSelectionEv
    WHAT IT DOES: Clears the course selection. */
-void RadioDrive::f_093b74()
+void RadioDrive::ClearSelection()
 {
     SoundDebugPrint("RadioDrive: Reset \n");
-    m4 = -1;
-    m8 = 0;
+    courseIndex = -1;
+    courseRow = 0;
 }
 
-/* @implements 0x093bac us f_093bac
+/* @implements 0x093bac us _ZN10RadioDrive13GetPointCountEv
    WHAT IT DOES: Returns the current course's number of points. */
-int RadioDrive::f_093bac()
+int RadioDrive::GetPointCount()
 {
-    return f_093e38(m4);
+    return GetCoursePointCount(courseIndex);
 }
 
 /* @implements 0x093bc8 us f_093bc8
@@ -209,80 +209,80 @@ int RadioDrive::f_093bac()
    car class. */
 int RadioDrive::f_093bc8(int point, int cls)
 {
-    return f_093e64(m4, point, cls);
+    return f_093e64(courseIndex, point, cls);
 }
 
 /* @implements 0x093bf0 us f_093bf0
    WHAT IT DOES: Returns the second value of the current course's corner entry. */
 int RadioDrive::f_093bf0(int point, int cls)
 {
-    return f_093e90(m4, point, cls);
+    return f_093e90(courseIndex, point, cls);
 }
 
 /* @implements 0x093c18 us f_093c18
    WHAT IT DOES: Returns the third value of the current course's corner entry. */
 int RadioDrive::f_093c18(int point, int cls)
 {
-    return f_093ebc(m4, point, cls);
+    return f_093ebc(courseIndex, point, cls);
 }
 
 /* @implements 0x093c40 us f_093c40
    WHAT IT DOES: Returns the fourth value of the current course's corner entry. */
 int RadioDrive::f_093c40(int point, int cls)
 {
-    return f_093ee8(m4, point, cls);
+    return f_093ee8(courseIndex, point, cls);
 }
 
-/* @implements 0x093c68 us f_093c68
+/* @implements 0x093c68 us _ZN10RadioDrive16GetLastCornerPosEv
    WHAT IT DOES: Returns the course's last corner position. */
-float RadioDrive::f_093c68()
+float RadioDrive::GetLastCornerPos()
 {
-    return m12;
+    return lastCornerPos;
 }
 
-/* @implements 0x093c70 us f_093c70
+/* @implements 0x093c70 us _ZN10RadioDrive18GetLastStraightPosEv
    WHAT IT DOES: Returns the course's last straight position. */
-float RadioDrive::f_093c70()
+float RadioDrive::GetLastStraightPos()
 {
-    return m16;
+    return lastStraightPos;
 }
 
-/* @implements 0x093c78 us f_093c78
+/* @implements 0x093c78 us _ZN10RadioDrive14TalksAboutJumpEi
    WHAT IT DOES: Whether the DJ talks about jump i. */
-int RadioDrive::f_093c78(int i)
+int RadioDrive::TalksAboutJump(int i)
 {
-    return m20[i] != 0;
+    return talkJump[i] != 0;
 }
 
-/* @implements 0x093c8c us f_093c8c
+/* @implements 0x093c8c us _ZN10RadioDrive11IsLargeJumpEi
    WHAT IT DOES: Whether jump i is a large one. */
-int RadioDrive::f_093c8c(int i)
+int RadioDrive::IsLargeJump(int i)
 {
-    return m36[i] != 0;
+    return jumpLarge[i] != 0;
 }
 
-/* @implements 0x093ca0 us f_093ca0
+/* @implements 0x093ca0 us _ZN10RadioDrive16TalksAboutCornerEi
    WHAT IT DOES: Whether the DJ talks about corner i. */
-int RadioDrive::f_093ca0(int i)
+int RadioDrive::TalksAboutCorner(int i)
 {
-    return m52[i] != 0;
+    return talkCorner[i] != 0;
 }
 
-/* @implements 0x093cb4 us f_093cb4
+/* @implements 0x093cb4 us _ZN10RadioDrive15TalksAboutDriftEi
    WHAT IT DOES: Whether the DJ talks about drift i. */
-int RadioDrive::f_093cb4(int i)
+int RadioDrive::TalksAboutDrift(int i)
 {
-    return m64[i] != 0;
+    return talkDrift[i] != 0;
 }
 
-/* @implements 0x093cc8 us f_093cc8
+/* @implements 0x093cc8 us _ZN10RadioDrive12GetCourseSubEi
    WHAT IT DOES: Returns a course's sub-header, or 0 for a bad index or no data. */
-RadioSub *RadioDrive::f_093cc8(int course)
+RadioSub *RadioDrive::GetCourseSub(int course)
 {
     RadioSub *s;
     if ((unsigned int)course < 24) {
-        if (m0) {
-            s = &m0->sub[course];
+        if (bin) {
+            s = &bin->sub[course];
         } else {
             SoundDebugPrint("RadioDrive: GetSubHeader Failed! BinData is NULL \n");
             s = 0;
@@ -294,51 +294,51 @@ RadioSub *RadioDrive::f_093cc8(int course)
     return s;
 }
 
-/* @implements 0x093d30 us f_093d30
+/* @implements 0x093d30 us _ZN10RadioDrive20GetCornerTableOffsetEi
    WHAT IT DOES: Returns a course's corner table offset, or 0. */
-int RadioDrive::f_093d30(int course)
+int RadioDrive::GetCornerTableOffset(int course)
 {
-    RadioSub *s = f_093cc8(course);
+    RadioSub *s = GetCourseSub(course);
     if (s)
         return s->corners;
     return 0;
 }
 
-/* @implements 0x093d5c us f_093d5c
+/* @implements 0x093d5c us _ZN10RadioDrive13GetCourseNameEi
    WHAT IT DOES: Returns a course's name, or 0. */
-char *RadioDrive::f_093d5c(int course)
+char *RadioDrive::GetCourseName(int course)
 {
-    RadioSub *s = f_093cc8(course);
+    RadioSub *s = GetCourseSub(course);
     char *n = 0;
     if (s)
         n = s->name;
     return n;
 }
 
-/* @implements 0x093d88 us f_093d88
+/* @implements 0x093d88 us _ZN10RadioDrive14GetCornerEntryEiii
    WHAT IT DOES: Returns a course's corner entry for a point and car class, or 0 for a bad
    point or class. */
-RadioCorner *RadioDrive::f_093d88(int course, int point, int cls)
+RadioCorner *RadioDrive::GetCornerEntry(int course, int point, int cls)
 {
-    RadioSub *s = f_093cc8(course);
+    RadioSub *s = GetCourseSub(course);
     if (!s)
         return 0;
     if (point < 0 || point >= s->points) {
         SoundDebugPrint("RadioDrive: GetCornerAddr Failed! Invalid Point[%d]\n", point);
         return 0;
     }
-    int c = f_093f14(cls);
+    int c = ClassToColumn(cls);
     if (c < 0)
         return 0;
     int k = point * 7 + c;
-    return (RadioCorner *)(k * 16 + ((int)m0 + s->corners));
+    return (RadioCorner *)(k * 16 + ((int)bin + s->corners));
 }
 
-/* @implements 0x093e38 us f_093e38
+/* @implements 0x093e38 us _ZN10RadioDrive19GetCoursePointCountEi
    WHAT IT DOES: Returns a course's number of points, or 0. */
-int RadioDrive::f_093e38(int course)
+int RadioDrive::GetCoursePointCount(int course)
 {
-    RadioSub *s = f_093cc8(course);
+    RadioSub *s = GetCourseSub(course);
     if (s)
         return s->points;
     return 0;
@@ -348,7 +348,7 @@ int RadioDrive::f_093e38(int course)
    WHAT IT DOES: Returns the first value of a corner entry, or -1. */
 int RadioDrive::f_093e64(int course, int point, int cls)
 {
-    RadioCorner *c = f_093d88(course, point, cls);
+    RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
         return c->m0;
     return -1;
@@ -358,7 +358,7 @@ int RadioDrive::f_093e64(int course, int point, int cls)
    WHAT IT DOES: Returns the second value of a corner entry, or -1. */
 int RadioDrive::f_093e90(int course, int point, int cls)
 {
-    RadioCorner *c = f_093d88(course, point, cls);
+    RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
         return c->m4;
     return -1;
@@ -368,7 +368,7 @@ int RadioDrive::f_093e90(int course, int point, int cls)
    WHAT IT DOES: Returns the third value of a corner entry, or -1. */
 int RadioDrive::f_093ebc(int course, int point, int cls)
 {
-    RadioCorner *c = f_093d88(course, point, cls);
+    RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
         return c->m8;
     return -1;
@@ -378,15 +378,15 @@ int RadioDrive::f_093ebc(int course, int point, int cls)
    WHAT IT DOES: Returns the fourth value of a corner entry, or -1. */
 int RadioDrive::f_093ee8(int course, int point, int cls)
 {
-    RadioCorner *c = f_093d88(course, point, cls);
+    RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
         return c->m12;
     return -1;
 }
 
-/* @implements 0x093f14 us f_093f14
+/* @implements 0x093f14 us _ZN10RadioDrive13ClassToColumnEi
    WHAT IT DOES: Turns a car class (1 to 7) into a table column (0 to 6), or -1. */
-int RadioDrive::f_093f14(int cls)
+int RadioDrive::ClassToColumn(int cls)
 {
     if (cls >= 1 && cls <= 7)
         return cls - 1;
@@ -394,20 +394,20 @@ int RadioDrive::f_093f14(int cls)
     return -1;
 }
 
-/* @implements 0x093f4c us f_093f4c
+/* @implements 0x093f4c us _ZN10RadioDrive17ClearCourseValuesEv
    WHAT IT DOES: Clears the course values. */
-void RadioDrive::f_093f4c()
+void RadioDrive::ClearCourseValues()
 {
     int i;
-    m12 = 0;
-    m16 = 0;
+    lastCornerPos = 0;
+    lastStraightPos = 0;
     for (i = 0; i < 4; i++) {
-        m20[i] = 0;
-        m36[i] = 0;
+        talkJump[i] = 0;
+        jumpLarge[i] = 0;
     }
     for (i = 0; i < 3; i++) {
-        m52[i] = 0;
-        m64[i] = 0;
+        talkCorner[i] = 0;
+        talkDrift[i] = 0;
     }
 }
 
