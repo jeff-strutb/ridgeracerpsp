@@ -533,3 +533,226 @@ extern "C" int f_163348(Wrapper *self)
 {
     return SLOT(self->target, 184)(self->target);
 }
+
+/* The wrapper's slots that do nothing: 22 empty virtual methods of the object, each just a
+   return. Their callers are the object's vtable and nothing in code. */
+
+/* @implements 0x1624cc us f_1624cc
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1624cc(Wrapper *)
+{
+}
+
+/* @implements 0x1624d4 us f_1624d4
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1624d4(Wrapper *)
+{
+}
+
+/* @implements 0x1624dc us f_1624dc
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1624dc(Wrapper *)
+{
+}
+
+/* @implements 0x1624e4 us f_1624e4
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1624e4(Wrapper *)
+{
+}
+
+/* @implements 0x1624ec us f_1624ec
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1624ec(Wrapper *)
+{
+}
+
+/* @implements 0x16256c us f_16256c
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_16256c(Wrapper *)
+{
+}
+
+/* @implements 0x162574 us f_162574
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_162574(Wrapper *)
+{
+}
+
+/* @implements 0x1625f4 us f_1625f4
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1625f4(Wrapper *)
+{
+}
+
+/* @implements 0x162728 us f_162728
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_162728(Wrapper *)
+{
+}
+
+/* @implements 0x162730 us f_162730
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_162730(Wrapper *)
+{
+}
+
+/* @implements 0x162738 us f_162738
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_162738(Wrapper *)
+{
+}
+
+/* @implements 0x1627e0 us f_1627e0
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1627e0(Wrapper *)
+{
+}
+
+/* @implements 0x1627e8 us f_1627e8
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1627e8(Wrapper *)
+{
+}
+
+/* @implements 0x162818 us f_162818
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_162818(Wrapper *)
+{
+}
+
+/* @implements 0x1628c0 us f_1628c0
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1628c0(Wrapper *)
+{
+}
+
+/* @implements 0x1628c8 us f_1628c8
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1628c8(Wrapper *)
+{
+}
+
+/* @implements 0x1628d0 us f_1628d0
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1628d0(Wrapper *)
+{
+}
+
+/* @implements 0x1628d8 us f_1628d8
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_1628d8(Wrapper *)
+{
+}
+
+/* @implements 0x162b18 us f_162b18
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_162b18(Wrapper *)
+{
+}
+
+/* @implements 0x163200 us f_163200
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_163200(Wrapper *)
+{
+}
+
+/* @implements 0x163370 us f_163370
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_163370(Wrapper *)
+{
+}
+
+/* @implements 0x163378 us f_163378
+   WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
+   HOW: returns at once.
+   WAITS: no
+   entry: a0 = wrapper; exit: nothing
+   (unreached: only the object's vtable refers to it) */
+extern "C" void f_163378(Wrapper *)
+{
+}

@@ -1,0 +1,5 @@
+addr,name,evidence
+0x168774,_Unwind_Find_FDE,called by 0x16533c (_Unwind_FindEnclosingFunction) and uw_frame_state_for with (pc-1 or pc, &bases) and the result tested; it walks the registered object list under a lock
+0x164ff8,size_of_encoded_value,called by uw_frame_state_for as size_of_encoded_value(fs->fde_encoding) and the result doubled to skip the two encoded pc fields; its body is the 0xff, &7 switch returning 0, 2, 4 or 8 and calling abort
+0x291300,dwarf_reg_size_table,176 byte table filled with 4 (and 8 for a few) by the register size initialiser 0x1672a8; read by uw_install_context_1 as the memcpy size per register
+0x1672a8,init_dwarf_reg_size_table,720 byte function that stores the register sizes (4, and a few 8) into the 176 byte table at 0x291300 (sb 4 to every entry); called first by uw_install_context_1 before it tests table[0]
