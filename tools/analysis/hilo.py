@@ -30,6 +30,7 @@ from prx import Prx         # noqa: E402
 from allegrex import decode  # noqa: E402
 import funcmap              # noqa: E402
 
+CALLEE_SAVED = {16, 17, 18, 19, 20, 21, 22, 23, 30}
 CALLER_SAVED = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 31}
 CLOBBER_CALLS = True
 LUI_OVERWRITES = True
@@ -83,7 +84,7 @@ def analyse(p, f, his, tables):
                 IN[a] = m
                 work.append(a)
     for e in [lo] + list(f.get('pads', [])):
-        join(e, {})
+        join(e, dict(f.get('pad_state', {})))
     while work:
         a = work.pop()
         st = dict(IN[a])
@@ -131,6 +132,27 @@ def recover(p, funcs, which=None):
     for k, addrs in byf.items():
         f = funcs[k]
         before = analyse(p, f, his, tables)
+        # Code the flow never reaches is entered by the unwinder (a landing pad): the callee-saved
+        # registers then hold their values at the throwing call, so take what every call site of
+        # the function agrees on, for s0-s7 and fp only.
+        pad = None
+        for c in sorted(before):
+            if decode(p.word(c), c).is_call and (c + 4) in before:
+                cs = {r: v for r, v in before[c + 4].items() if r in CALLEE_SAVED}
+                pad = cs if pad is None else _meet(pad, cs)
+        # each unreached run of code starts a pad: analyse it from there, with that state
+        # pads can follow one another (a pad ends in a jump, the next starts after its delay
+        # slot), so repeat until no new code is reached
+        while pad is not None:
+            starts = [x for x in range(f['addr'], f['addr'] + f['size'], 4)
+                      if x not in before and (x == f['addr'] or (x - 4) in before)]
+            if not starts:
+                break
+            more = analyse(p, dict(f, pads=starts, pad_state=pad), his, tables)
+            new = {x: v for x, v in more.items() if x not in before}
+            if not new:
+                break
+            before = {**before, **new}
         for a in addrs:
             st = before.get(a)
             if st is None:

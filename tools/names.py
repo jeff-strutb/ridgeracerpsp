@@ -114,7 +114,8 @@ def load(p=None):
         kind, t = n[:4], n[4:]
         ok = (kind == '_ZTS' and _cstr(p, a) == t) or \
              (kind == '_ZTI' and _ptr(p, a + 4) == by.get('_ZTS' + t)) or \
-             (kind == '_ZTV' and _ptr(p, a + 4) == by.get('_ZTI' + t))
+             (kind == '_ZTV' and (_ptr(p, a + 4) == by.get('_ZTI' + t) or
+                              _ptr(p, a + 8) == by.get('_ZTI' + t)))  # a vbase offset first
         if ok:
             add(n, a, 'rtti.csv')
         else:
