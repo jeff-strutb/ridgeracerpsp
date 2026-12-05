@@ -6,6 +6,7 @@
 #define TOO_SMALL(LEN) ((LEN) < LBLOCKSIZE)
 
 /* @draft 0x126c00 us memset
+   NOTE: not newlib's generic memset. The PSP libc member (debug info: variables s i buffer aligned_addr short_addr iter unaligned) also has a halfword path. 184 bytes retail; this source is 204. Needs a rewrite from the retail listing.
    WHAT IT DOES: Fills n bytes at m with the byte c; returns m.
    HOW: newlib memset: bytes up to a long boundary, then four longs per step of the byte replicated into a word, then single longs, then the tail bytewise.
    WAITS: no

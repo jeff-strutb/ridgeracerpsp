@@ -12,6 +12,7 @@ extern void __sinit(struct _reent *);
     } while (0)
 
 /* @draft 0x12d160 us fflush
+   NOTE: 7 of 61 words differ: retail keeps the flags (lh) in v1 and returns through v1, here the return value is formed in a0 (a register choice around the CHECK_INIT call); cause not found.
    WHAT IT DOES: Writes out the buffered data of a stream; fflush (NULL) flushes every open stream.
    HOW: newlib fflush: a null stream walks all streams with _fwalk; a stream that is not writing or has no buffer has nothing to do; otherwise the buffered bytes are written with the stream's write function until all are out, a failed write sets __SERR and gives EOF.
    WAITS: no

@@ -20,3 +20,7 @@ addr,name,evidence
 0x16d920,__env_unlock,"called by _findenv_r 0x16a6ac before each return, with the reent block (newlib ENV_UNLOCK)"
 0x1d8830,environ,"char **environ: _findenv_r 0x16a6ac loads it and walks the entries with strncmp 0x128074 against the name up to '='"
 0x16c830,_vfscanf_r,"called by sscanf 0x16ac68 and _sscanf_r 0x16ace8 with (reent, &string FILE, fmt, ap) and by the fscanf/scanf wrappers in LibcFileGlue (newlib vfscanf.c)"
+0x168e40,__pack_d,"libgcc fp-bit pack_d: called by __make_dp 0x164f48 (whole body but the struct stores) and __negdf2 0x164f04 with a pointer to the unpacked double (class, sign, exponent, 64 bit fraction at +16)"
+0x169348,__pack_f,"libgcc fp-bit pack_f: the whole body of __make_fp 0x168e10 after it stores class, sign, exponent and the 32 bit fraction to a 16 byte unpacked struct on the stack"
+0x1b7dd8,__thenan_df,"libgcc fp-bit's quiet NaN constant: _fpadd_parts 0x164068 returns its address when infinities of opposite sign are added (makenan)"
+0x16da00,_mbtowc_r,"called by _mbrtowc_r 0x16d950 with (ptr, pwc, s, n, ps) and an error value of -1 sets EILSEQ there; src/lib/LibcStdio.c tags this address _mbrtowc_r, but the fingerprint of 0x16d950 (116 bytes) is _mbrtowc_r and 0x16da00 is libc.a mbtowc_r"

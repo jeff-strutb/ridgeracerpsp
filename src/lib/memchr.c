@@ -15,6 +15,7 @@
 #define DETECTCHAR(X, MASK) (DETECTNULL(X ^ MASK))
 
 /* @draft 0x12e318 us memchr
+   NOTE: the PSP libc memchr (debug info: variables src asrc buffer mask i j) differs from the generic one; 232 bytes retail, this source is 208.
    WHAT IT DOES: Finds the first byte equal to c in the first length bytes of src; null when absent.
    HOW: newlib memchr: bytes up to a long boundary, then a long at a time (the word xor the replicated byte is tested for a zero byte) until a word holds the byte, then bytewise.
    WAITS: no

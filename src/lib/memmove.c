@@ -14,6 +14,7 @@
 #define TOO_SMALL(LEN) ((LEN) < BIGBLOCKSIZE)
 
 /* @draft 0x126800 us memmove
+   NOTE: not newlib's generic memmove. The PSP libc member (debug info: functions do_copy, do_rcopy, copy_with_byte; variables dst src wdst wsrc len lc ofs tmp res tmp0..tmp3) has forward and backward word copy with unaligned handling. 992 bytes retail; this generic source is 296. Needs a rewrite from the retail listing.
    WHAT IT DOES: Copies length bytes from src to dst, correct for overlapping blocks; returns dst.
    HOW: newlib memmove: a destructive overlap (src below dst, ranges crossing) is copied backwards bytewise; otherwise as memcpy: four longs per step when both pointers are long aligned and the block is at least 16 bytes, then longs, then bytes.
    WAITS: no
