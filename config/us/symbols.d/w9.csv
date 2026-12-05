@@ -152,3 +152,12 @@ addr,name,evidence
 0x1d9020,g_matrixStackBuffer,buffer InitSystem (0x000810) passes to InitMatrixStacks (0x028bac) with depths 8, 8, 32, 0
 0x1d8988,g_soundCommonPackage,CPackage Begin (0x0009b8) loads "SoundCommonHD_<language>" into and queries for SndCnfg, System, RallyX and M_PLAYER
 0x1d9c5c,g_startupFlags,object whose byte at +2056 Begin clears at the start and sets once all startup data is loaded
+0x2456b4,g_halfTurn,float half turn (pi): AngleDiffWrap (0x0af380) wraps *a - *b until it lies within plus or minus this
+0x2456b8,g_intPeriod,integer period: IntAngleDiffWrap (0x0af4e0) and IntWrapPeriod (0x0af550) wrap by it
+0x2456bc,g_intHalfPeriod,half of g_intPeriod: IntAngleDiffWrap (0x0af4e0) brings its difference within plus or minus this
+0x2456c0,g_intPeriod2,a second integer period: IntWrapPeriod2 (0x0af59c) wraps into [0, this)
+0x240050,g_ditherFrame,frame counter CountDitherFrame (0x02db94) increments; its low bit picks the dither matrix
+0x240054,g_ditherSecondPair,flag SetDitherSecondPair (0x02db7c) sets: selects the second pair of frame alternating dither matrices
+0x240058,g_ditherFixed,flag SetDitherFixed (0x02db88) sets: forces the fixed dither matrix
+0x1aba70,g_fastAcosTable,rows of four floats FastAcosTable (0x09ab88) indexes for |x| below 0.75 (src/system/FastArcTrig.cpp)
+0x1abbf0,g_fastAsinTable,rows of four floats FastAsinTable (0x09ad0c) indexes for |x| below 0.75 and FastAcosTable reuses for the upper range
