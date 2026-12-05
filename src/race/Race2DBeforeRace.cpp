@@ -111,7 +111,6 @@ struct Item {
 };
 extern const Item D_1b189c[];
 extern const int D_1b1aa0[];        /* text ids by number */
-extern const int D_1b17f8[];        /* text ids by course */
 
 int f_01c260();                     /* the system language */
 int f_06cb40(void *self, int x, int y, int text, float r, float g, float b, float a, int pri);
@@ -247,19 +246,27 @@ int C2DBeforeRace::Draw()
     return 1;
 }
 
-/* @draft 0x109af8 us _ZN2Fj13C2DBeforeRace8f_101b54Ev
+/* The right-press test: the button bit is computed first and the stick test second, but the
+   stick test is the or's first operand. Written inline either order gives retail's registers
+   only by chance: `bit | (lr > 0)` ties the or's result to the bit, `(lr > 0) | bit` makes
+   sched1 issue the slt before the andi (lr dies at the slt, so its weight drops). Passing the
+   two as arguments evaluates the bit first and returns the stick test as the first operand. */
+static inline int Pressed(int bit, int stick)
+{
+    return stick | bit;
+}
+
+/* @implements 0x109af8 us _ZN2Fj13C2DBeforeRace8f_101b54Ev
    WHAT IT DOES: Steps the overlay: once the countdown starts (in a wireless battle or a time
    attack) the two fades run over 30 steps of 50 clock units each, then the three labels
    slide in at their speeds as the countdown reaches 2, 3 and 16; at 16 the overlay is done.
    Until then left and right pick the music track (1 to 7, wrapping) and up and down the
    setting (0 to 6, wrapping). Returns 0.
-   DRAFT: same size; the race pointer now lives in a1 as in retail (the calls go through the
-   inline List() getter, so each call argument is a pseudo that GCSE merges). Left: the
-   right-press test, where retail computes the button bit first (srl/andi, bit in v1) and
-   or-s the comparison in v0 first; here local-alloc swaps v0/v1 (the srl result in v0, the
-   slt in v1). The slt used to come between srl and andi (lr dies at the slt; sched1 hoists the
-   last use of a register); writing the bit test first, ((b >> 5) & 1) | (lr > 0), puts andi
-   before it. 8 -> 6 words; the jump-table words differ with the rest of the object. */
+   HOW: a switch on the step (jump table of eight, kept with its neighbouring text-id table
+   defined below, so the table's neighbours match retail's data); the pad tests or a button
+   bit with a stick comparison.
+   WAITS: no
+   entry: a0 this; exit: v0 = 0 */
 int C2DBeforeRace::f_101b54()
 {
     switch (step) {
@@ -335,7 +342,7 @@ int C2DBeforeRace::f_101b54()
             if (--track <= 0)
                 track = 7;
             setting = 0;
-        } else if (((b >> 5) & 1) | (lr > 0)) {
+        } else if (Pressed((b >> 5) & 1, lr > 0)) {
             if (++track >= 8)
                 track = 1;
             setting = 0;
@@ -352,6 +359,13 @@ int C2DBeforeRace::f_101b54()
     }
     return 0;
 }
+
+/* Text ids by course (25 of them). Defined here because retail's read-only data of this object
+   keeps it between the step function's jump table and the draw function's strings. */
+extern const int D_1b17f8[25] = {
+    0xc6651b, 0xc66527, 0xc66514, 0xc66520, 0xc66515, 0xc66521, 0xc66517, 0xc66523, 0xc66511,
+    0xc6651d, 0xc66519, 0xc66525, 0xc6651c, 0xc66528, 0xc66513, 0xc6651f, 0xc66516, 0xc66522,
+    0xc66518, 0xc66524, 0xc66512, 0xc6651e, 0xc6651a, 0xc66526, 0xc66529};
 
 /* @draft 0x109f04 us _ZN2Fj13C2DBeforeRace8f_101f5cEv
    WHAT IT DOES: Draws the overlay while it runs (in a race, before step 6): the three bars
