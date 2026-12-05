@@ -23,3 +23,6 @@ addr,name,evidence
 0x23c1e0,g_depthOff,"nonzero while the current target has no depth buffer: the target setters write depth write and depth test off when it is set and 0x021880 restores them"
 0x1d1980,g_ditherMatrix,"the 4x4 dither matrix of values -4..3 that InitGraphics passes to f_11610c"
 0x1d19c0,g_identityMatrix,"the 4x4 float identity matrix InitGraphics loads into the GE world, view and projection matrices"
+0x23c1e4,g_clearColor,"the colour the screen is cleared to: SetClearColor (0x021ff8) stores color&0xffffff here and the clear command writer 0x02202c reads it"
+0x23c1e8,g_clearStencil,"the stencil value the screen is cleared to: 0x022010 stores stencil&0xff here and 0x02202c moves it into the alpha bits of the clear colour"
+0x23c1ec,g_clearDepth,"the depth the screen is cleared to: 0x022020 stores it and 0x02202c writes it as the depth of the clearing sprites"
