@@ -1,2 +1,5 @@
 addr,name,evidence
 0x1b8ad8,sce_newlib_heap_kb_size,"0x169940 tests its address against 0 and passes the word shifted left 10 as the size of sceKernelAllocPartitionMemory"
+0x167284,_Unwind_SetGR,"called by __gxx_personality_v0 with (context, 4 and 5, value): stores the value in the context's register slot (UnwindPe.cpp f_167284)"
+0x167298,_Unwind_GetIP,"called by __gxx_personality_v0 as ip = GetIP(context) - 1 (UnwindPe.cpp f_167298)"
+0x1672a0,_Unwind_SetIP,"called by __gxx_personality_v0 with the landing pad (UnwindPe.cpp f_1672a0)"

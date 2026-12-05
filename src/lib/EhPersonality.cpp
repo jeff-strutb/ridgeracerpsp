@@ -3,18 +3,11 @@
    411). The unwind-pe.h helpers are plain static functions here, so each keeps an out-of-line
    copy (size_of_encoded_value is the library's own, in the object before this one). */
 
-typedef unsigned int _Unwind_Word;
-typedef int _Unwind_Sword;
-typedef unsigned int _Unwind_Ptr;
-
-struct _Unwind_Context;
+#include "unwind-cxx.h"
 
 extern "C" {
 void abort(void);
 unsigned int size_of_encoded_value(unsigned char encoding) __asm__("f_15267c");
-_Unwind_Ptr _Unwind_GetRegionStart(struct _Unwind_Context *);
-_Unwind_Ptr _Unwind_GetTextRelBase(struct _Unwind_Context *);
-_Unwind_Ptr _Unwind_GetDataRelBase(struct _Unwind_Context *);
 }
 
 #define DW_EH_PE_omit 0xff
@@ -24,16 +17,6 @@ _Unwind_Ptr _Unwind_GetDataRelBase(struct _Unwind_Context *);
 #define DW_EH_PE_datarel 0x30
 #define DW_EH_PE_funcrel 0x40
 #define DW_EH_PE_aligned 0x50
-
-namespace std {
-class type_info {
-public:
-    virtual ~type_info();
-    virtual bool __is_pointer_p() const;
-    virtual bool __is_function_p() const;
-    virtual bool __do_catch(const type_info *thr_type, void **thr_obj, unsigned outer) const;
-};
-}
 
 /* @implements 0x1526ec us _Z21base_of_encoded_valuehP15_Unwind_Context
    WHAT IT DOES: the base address an encoded exception-table pointer is relative to: none for
@@ -318,4 +301,224 @@ static bool empty_exception_spec(lsda_header_info *info, _Unwind_Sword filter_va
 
     e = read_uleb128(e, &tmp);
     return tmp == 0;
+}
+
+using namespace __cxxabiv1;
+
+struct __end_catch_guard {
+    void *ptr;
+    ~__end_catch_guard() { __cxa_end_catch(); }
+};
+
+/* @draft 0x153138 us __cxa_call_unexpected
+   WHAT IT DOES: runs the unexpected handler for an exception that broke a throw() or exception specification
+   HOW: libsupc++ eh_personality.cc __cxa_call_unexpected: catches the exception, calls the handler saved in its header; whatever the handler throws is rethrown if the specification allows it, replaced by std::bad_exception if that is allowed, else the terminate handler runs
+   WAITS: no
+   entry: a0 = the exception's unwind header; does not return */
+/* Remaining difference: 5 words. The five header fields are loaded in a different order (retail catchTemp, switch value, unexpected handler, LSDA, terminate handler), and the guard object that keeps catchTemp (a dead store retail makes at sp+24, overlapping the LSDA info) sits at sp+0 here. What retail's object at sp+24 is, is not named. */
+extern "C" void __cxa_call_unexpected(void *exc_obj_in)
+{
+    _Unwind_Exception *exc_obj = reinterpret_cast<_Unwind_Exception *>(exc_obj_in);
+    __cxa_begin_catch(exc_obj);
+
+    __cxa_exception *xh = __get_exception_header_from_ue(exc_obj);
+    __end_catch_guard guard;
+    guard.ptr = xh->catchTemp;
+    std::unexpected_handler xh_unexpected = xh->unexpectedHandler;
+    std::terminate_handler xh_terminate = xh->terminateHandler;
+    const unsigned char *xh_lsda = xh->languageSpecificData;
+    _Unwind_Sword xh_switch_value = xh->handlerSwitchValue;
+
+    try {
+        __unexpected(xh_unexpected);
+    } catch (...) {
+        __cxa_eh_globals *globals = __cxa_get_globals_fast();
+        __cxa_exception *new_xh = globals->caughtExceptions;
+        void *new_ptr = new_xh + 1;
+
+        lsda_header_info info;
+        parse_lsda_header(0, xh_lsda, &info);
+
+        if (check_exception_spec(&info, new_xh->exceptionType, new_ptr, xh_switch_value))
+            throw;
+
+        const std::type_info &bad_exc = typeid(std::bad_exception);
+        if (check_exception_spec(&info, &bad_exc, 0, xh_switch_value))
+            throw std::bad_exception();
+
+        __terminate(xh_terminate);
+    }
+}
+
+enum found_handler_type { found_nothing, found_terminate, found_cleanup, found_handler };
+
+/* @draft 0x152c5c us __gxx_personality_v0
+   WHAT IT DOES: the C++ personality routine: finds, for one stack frame, the handler, cleanup or exception specification that applies to the pc, in the search phase and the cleanup phase
+   HOW: libsupc++ eh_personality.cc: reads the frame's LSDA, finds the call-site entry for the pc, walks its action chain (filters: zero cleanup, positive handler type, negative exception specification), caches the result in the exception header in phase 1 and installs the landing pad and the exception registers in phase 2
+   WAITS: no
+   entry: version, action flags, exception class, the exception, the unwind context; exit: an _Unwind_Reason_Code */
+/* Remaining difference: 10 words, all in the order of the five stores that cache the search result in the exception header (phase 1). Retail issues them in source order (24, 36, 32, 28, 40); ours issues the adjustedPtr store (40) first. -fsched-verbose=7 shows why: thrown_ptr is a stack variable (its address goes to get_adjusted_ptr), so its store has a load in front of it and priority 6 against 3 for the four register stores; retail gives the five equal priority, and the source change that does that is not named. */
+extern "C" _Unwind_Reason_Code __gxx_personality_v0(int version, _Unwind_Action actions,
+                                                    _Unwind_Exception_Class exception_class,
+                                                    struct _Unwind_Exception *ue_header,
+                                                    struct _Unwind_Context *context)
+{
+    enum found_handler_type found_type;
+    lsda_header_info info;
+    const unsigned char *language_specific_data;
+    const unsigned char *action_record;
+    const unsigned char *p;
+    _Unwind_Ptr landing_pad, ip;
+    int handler_switch_value;
+    __cxa_exception *xh = __get_exception_header_from_ue(ue_header);
+    void *thrown_ptr = reinterpret_cast<void *>(ue_header + 1);
+
+    if (version != 1)
+        return _URC_FATAL_PHASE1_ERROR;
+
+    if (actions == (_UA_CLEANUP_PHASE | _UA_HANDLER_FRAME) && exception_class == __gxx_exception_class) {
+        landing_pad = (_Unwind_Ptr)xh->catchTemp;
+        handler_switch_value = xh->handlerSwitchValue;
+        language_specific_data = (const unsigned char *)xh->languageSpecificData;
+        found_type = (landing_pad == 0 ? found_terminate : found_handler);
+        goto install_context;
+    }
+
+    language_specific_data = (const unsigned char *)_Unwind_GetLanguageSpecificData(context);
+
+    if (!language_specific_data)
+        return _URC_CONTINUE_UNWIND;
+
+    p = parse_lsda_header(context, language_specific_data, &info);
+    info.ttype_base = base_of_encoded_value(info.ttype_encoding, context);
+    ip = _Unwind_GetIP(context) - 1;
+    landing_pad = 0;
+    action_record = 0;
+    handler_switch_value = 0;
+
+    while (p < info.action_table) {
+        _Unwind_Ptr cs_start, cs_len, cs_lp;
+        _Unwind_Word cs_action;
+
+        p = read_encoded_value(0, info.call_site_encoding, p, &cs_start);
+        p = read_encoded_value(0, info.call_site_encoding, p, &cs_len);
+        p = read_encoded_value(0, info.call_site_encoding, p, &cs_lp);
+        p = read_uleb128(p, &cs_action);
+
+        if (ip < info.Start + cs_start)
+            p = info.action_table;
+        else if (ip < info.Start + cs_start + cs_len) {
+            if (cs_lp)
+                landing_pad = info.LPStart + cs_lp;
+            if (cs_action)
+                action_record = info.action_table + cs_action - 1;
+            goto found_something;
+        }
+    }
+
+    found_type = found_terminate;
+    goto do_something;
+
+found_something:
+    if (landing_pad == 0) {
+        found_type = found_nothing;
+    } else if (action_record == 0) {
+        found_type = found_cleanup;
+    } else {
+        _Unwind_Sword ar_filter, ar_disp;
+        bool saw_cleanup = false;
+        bool saw_handler = false;
+        const std::type_info *throw_type;
+
+        if ((actions & _UA_FORCE_UNWIND) || exception_class != __gxx_exception_class)
+            throw_type = 0;
+        else
+            throw_type = xh->exceptionType;
+
+        while (1) {
+            const std::type_info *catch_type;
+
+            p = action_record;
+            p = read_sleb128(p, &ar_filter);
+            read_sleb128(p, &ar_disp);
+
+            if (ar_filter == 0) {
+                saw_cleanup = true;
+            } else if (ar_filter > 0) {
+                catch_type = get_ttype_entry(&info, ar_filter);
+                if (!catch_type || (throw_type && get_adjusted_ptr(catch_type, throw_type, &thrown_ptr))) {
+                    saw_handler = true;
+                    break;
+                }
+            } else {
+                if (throw_type) {
+                    if (!check_exception_spec(&info, throw_type, thrown_ptr, ar_filter)) {
+                        saw_handler = true;
+                        break;
+                    }
+                } else if (empty_exception_spec(&info, ar_filter)) {
+                    saw_handler = true;
+                    break;
+                }
+            }
+
+            if (ar_disp == 0)
+                break;
+            action_record = p + ar_disp;
+        }
+
+        if (saw_handler) {
+            handler_switch_value = ar_filter;
+            found_type = found_handler;
+        } else
+            found_type = (saw_cleanup ? found_cleanup : found_nothing);
+    }
+
+do_something:
+    if (found_type == found_nothing)
+        return _URC_CONTINUE_UNWIND;
+
+    if (actions & _UA_SEARCH_PHASE) {
+        if (found_type == found_cleanup)
+            return _URC_CONTINUE_UNWIND;
+
+        if (exception_class == __gxx_exception_class) {
+                xh->handlerSwitchValue = handler_switch_value;
+            xh->catchTemp = (void *)landing_pad;
+            xh->languageSpecificData = language_specific_data;
+            xh->actionRecord = action_record;
+            xh->adjustedPtr = thrown_ptr;
+        }
+        return _URC_HANDLER_FOUND;
+    }
+
+install_context:
+    if ((actions & _UA_FORCE_UNWIND) || exception_class != __gxx_exception_class) {
+        if (found_type == found_terminate)
+            std::terminate();
+
+        if (handler_switch_value < 0) {
+            try {
+                std::unexpected();
+            } catch (...) {
+                std::terminate();
+            }
+        }
+    } else {
+
+        if (found_type == found_terminate) {
+            __cxa_begin_catch(&xh->unwindHeader);
+            __terminate(xh->terminateHandler);
+        }
+
+        if (handler_switch_value < 0) {
+            parse_lsda_header(context, language_specific_data, &info);
+            xh->catchTemp = (void *)base_of_encoded_value(info.ttype_encoding, context);
+        }
+    }
+
+    _Unwind_SetGR(context, 4, (_Unwind_Ptr)&xh->unwindHeader);
+    _Unwind_SetGR(context, 5, handler_switch_value);
+    _Unwind_SetIP(context, landing_pad);
+    return _URC_INSTALL_CONTEXT;
 }

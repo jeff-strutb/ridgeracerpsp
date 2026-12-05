@@ -41,7 +41,7 @@ extern "C" void *__cxa_begin_catch(void *exc_obj_in)
 }
 
 /* @draft 0x1523e8 us __cxa_end_catch
-   Not exact: 3 words, the foreign-exception paths compute the unwind header address (addiu a0,a0,48) before the shared store of zero; ours stores first. Cause not named. */
+   Not exact: 3 words. In the foreign-exception block retail puts `addiu a0,a0,48` before `sw zero,0(a1)`; sched1 here ranks the store first (-da -fsched-verbose=7: the store has priority 4, its memory dependence on the call costing 3, the addiu 3, luid order 124 then 128 would only decide a tie). What gives the addiu an equal or higher priority is not named. */
 extern "C" void __cxa_end_catch()
 {
     __cxa_eh_globals *globals = __cxa_get_globals_fast();
