@@ -19,23 +19,23 @@ void f_16091c(void *, unsigned int);
 namespace swg {
 
 struct Matrix {
-    float f[16];
+    float a, b, m2, depth, c, d, m6, m7, m8, m9, m10, m11, tx, ty, m14, m15;
     Matrix Inverse() const
     {
-        float det = f[0] * f[5] - f[4] * f[1];
+        float det = a * d - c * b;
         Matrix r;
         if (det == 0.0f) {
             r = *this;
         } else {
             memset(&r, 0, sizeof(r));
-            r.f[0] = f[5] / det;
-            r.f[1] = -f[1] / det;
-            r.f[4] = -f[4] / det;
-            r.f[5] = f[0] / det;
-            r.f[10] = 1.0f;
-            r.f[12] = (f[4] * f[13] - f[12] * f[5]) / det;
-            r.f[13] = (f[12] * f[1] - f[0] * f[13]) / det;
-            r.f[15] = 1.0f;
+            r.a = d / det;
+            r.b = -b / det;
+            r.c = -c / det;
+            r.d = a / det;
+            r.m10 = 1.0f;
+            r.tx = (c * ty - tx * d) / det;
+            r.ty = (tx * b - a * ty) / det;
+            r.m15 = 1.0f;
         }
         return r;
     }
@@ -43,37 +43,37 @@ struct Matrix {
     {
         float px = *x;
         float py = *y;
-        *x = f[0] * px + f[4] * py + f[12];
-        *y = f[1] * px + f[5] * py + f[13];
+        *x = a * px + c * py + tx;
+        *y = b * px + d * py + ty;
     }
 };
-static inline void Mul(Matrix &d, const Matrix &a, const Matrix &b)
+static inline void Mul(Matrix &dst, const Matrix &p, const Matrix &q)
 {
-    memset(&d, 0, sizeof(d));
-    d.f[12] = a.f[0] * b.f[12] + a.f[4] * b.f[13] + a.f[12];
-    d.f[0] = a.f[0] * b.f[0] + a.f[4] * b.f[1];
-    d.f[4] = a.f[0] * b.f[4] + a.f[4] * b.f[5];
-    d.f[13] = a.f[1] * b.f[12] + a.f[5] * b.f[13] + a.f[13];
-    d.f[1] = a.f[1] * b.f[0] + a.f[5] * b.f[1];
-    d.f[5] = a.f[1] * b.f[4] + a.f[5] * b.f[5];
-    d.f[10] = 1.0f;
-    d.f[15] = 1.0f;
+    memset(&dst, 0, sizeof(dst));
+    dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
+    dst.a = p.a * q.a + p.c * q.b;
+    dst.c = p.a * q.c + p.c * q.d;
+    dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
+    dst.b = p.b * q.a + p.d * q.b;
+    dst.d = p.b * q.c + p.d * q.d;
+    dst.m10 = 1.0f;
+    dst.m15 = 1.0f;
 }
-static inline void Invert(Matrix &d, const Matrix &a)
+static inline void Invert(Matrix &dst, const Matrix &p)
 {
-    float det = a.f[0] * a.f[5] - a.f[4] * a.f[1];
+    float det = p.a * p.d - p.c * p.b;
     if (det == 0.0f) {
-        d = a;
+        dst = p;
     } else {
-        memset(&d, 0, sizeof(d));
-        d.f[0] = a.f[5] / det;
-        d.f[1] = -a.f[1] / det;
-        d.f[4] = -a.f[4] / det;
-        d.f[5] = a.f[0] / det;
-        d.f[10] = 1.0f;
-        d.f[12] = (a.f[4] * a.f[13] - a.f[12] * a.f[5]) / det;
-        d.f[13] = (a.f[12] * a.f[1] - a.f[0] * a.f[13]) / det;
-        d.f[15] = 1.0f;
+        memset(&dst, 0, sizeof(dst));
+        dst.a = p.d / det;
+        dst.b = -p.b / det;
+        dst.c = -p.c / det;
+        dst.d = p.a / det;
+        dst.m10 = 1.0f;
+        dst.tx = (p.c * p.ty - p.tx * p.d) / det;
+        dst.ty = (p.tx * p.b - p.a * p.ty) / det;
+        dst.m15 = 1.0f;
     }
 }
 struct Cxform {
@@ -228,17 +228,17 @@ struct Transform {
     void Clear() { m96 = 0; }
     void GetOffset(const Matrix *cur, float *x, float *y) const
     {
-        float ax = matrix.f[12];
-        float ay = matrix.f[13];
-        *x = cur->f[12] + ax;
-        *y = cur->f[13] + ay;
+        float ax = matrix.tx;
+        float ay = matrix.ty;
+        *x = cur->tx + ax;
+        *y = cur->ty + ay;
     }
     void SetOffset(const Matrix *cur, const float *x, const float *y)
     {
-        float nx = *x - cur->f[12];
-        float ny = *y - cur->f[13];
-        matrix.f[12] = nx;
-        matrix.f[13] = ny;
+        float nx = *x - cur->tx;
+        float ny = *y - cur->ty;
+        matrix.tx = nx;
+        matrix.ty = ny;
     }
 };
 
