@@ -31,16 +31,12 @@ struct Transform {
         matrix.m[12] += x;
         matrix.m[13] += y;
     }
-    void Scale(float x, float y)
-    {
-        matrix.m[0] *= x;
-        matrix.m[5] *= y;
-    }
     void SetScale(float x, float y)
     {
         matrix.m[0] = x;
         matrix.m[5] = y;
     }
+    void Scale(float x, float y) { SetScale(matrix.m[0] * x, matrix.m[5] * y); }
     void SetCxform(const Cxform &c) { cxform = c; }
     void Rotate(float degrees)
     {
@@ -1045,11 +1041,11 @@ void MovieController::Rotate(const float &degrees)
     xf.Rotate(degrees);
 }
 
-/* @draft 0x15d494 us _ZN3swg15MovieController5ScaleERKfS2_
-   (Draft: retail takes v0 = this + 64 first, loads both arguments, then m0 via 64(a0) and m5 via 20(v0);
-   this source gives other registers and load order. Cause not found.)
+/* @implements 0x15d494 us _ZN3swg15MovieController5ScaleERKfS2_
    WHAT IT DOES: Multiplies the matrix x and y scale terms.
-   HOW: direct field accesses.
+   HOW: both products are computed as the arguments of SetScale, so both matrix words are read before
+   either is written (the two stores use different base registers and would otherwise order the second
+   load after the first store).
    WAITS: no
    entry: a0 this, a1.. arguments by reference; exit: none */
 void MovieController::Scale(const float &sx, const float &sy)
