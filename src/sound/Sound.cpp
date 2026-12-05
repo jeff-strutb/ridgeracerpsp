@@ -25,14 +25,14 @@ void f_10d360(void);
 int f_10d37c(unsigned short id, unsigned short *status);
 void f_114210(int);
 void f_10be80(int);
-void f_00d354(char *buf, int size, const char *fmt, ...);
+void Printf(char *buf, int size, const char *fmt, ...);
 int f_027850(const char *name, int, int);
 int f_02799c(int fd);
 void f_027958(int fd, void *buf, int size);
 void f_02793c(int fd);
 }
 
-extern char D_245178[];
+extern char g_logBuffer[];
 
 /* A sound bank's header and sample data addresses, as the bank stack records them. */
 struct CBankInfo {
@@ -71,7 +71,7 @@ public:
     float volume[8];
 };
 
-CSound D_23bb4c;
+CSound g_sound;
 int D_23be74;
 int D_23be78;
 
@@ -87,7 +87,7 @@ void CSound::f_01c2cc(void *config)
     if (config) {
         r = f_10bdb8(0x4b0000, config);
         if (r) {
-            f_00d354(D_245178, 128, "NU Sound Init Error : %x \n", r);
+            Printf(g_logBuffer, 128, "NU Sound Init Error : %x \n", r);
             for (;;)
                 ;
         }
@@ -95,7 +95,7 @@ void CSound::f_01c2cc(void *config)
         config = f_01c8b0("Sound/nus_config_ps2.txt");
         r = f_10bdb8(0x4b0000, config);
         if (r) {
-            f_00d354(D_245178, 128, "NU Sound Init Error : %x \n", r);
+            Printf(g_logBuffer, 128, "NU Sound Init Error : %x \n", r);
             for (;;)
                 ;
         }
@@ -134,13 +134,13 @@ int CSound::f_01c458(void *h, void *b, int is3d, unsigned short *out)
     if (is3d == 1) {
         r = f_114184(h, b, &id);
         if (r != 0) {
-            f_00d354(D_245178, 128, "Bank Puch Failed. code:%x\n", r);
+            Printf(g_logBuffer, 128, "Bank Puch Failed. code:%x\n", r);
             return r;
         }
     } else {
         r = f_10d334(h, b, &id);
         if (r != 0) {
-            f_00d354(D_245178, 128, "Bank Puch Failed. code:%x\n", r);
+            Printf(g_logBuffer, 128, "Bank Puch Failed. code:%x\n", r);
             return r;
         }
     }
@@ -149,7 +149,7 @@ int CSound::f_01c458(void *h, void *b, int is3d, unsigned short *out)
     bd[id] = b;
     top = id;
     count = id;
-    f_00d354(D_245178, 128, "hd_addr:%x bd_addr:%x tmp:%d\n", h, b, id);
+    Printf(g_logBuffer, 128, "hd_addr:%x bd_addr:%x tmp:%d\n", h, b, id);
     if (out)
         *out = id;
     return 0;
@@ -161,7 +161,7 @@ void CSound::f_01c578()
 {
     if (top >= 0) {
         f_10d360();
-        f_00d354(D_245178, 128, "BankPop %d\n", top);
+        Printf(g_logBuffer, 128, "BankPop %d\n", top);
         state[top--] = 0;
     }
 }
@@ -220,7 +220,7 @@ void CSound::f_01c648()
         }
     }
     if (done == count + 1) {
-        f_00d354(D_245178, 128, "Bank Transfer End\n");
+        Printf(g_logBuffer, 128, "Bank Transfer End\n");
         count = -10;
     }
 }
@@ -280,14 +280,14 @@ void *CSound::f_01c8b0(const char *name)
 {
     int fd = f_027850(name, 0, 2);
     if (fd >= 0) {
-        f_00d354(D_245178, 128, "FileOpen:%s\n", name);
+        Printf(g_logBuffer, 128, "FileOpen:%s\n", name);
         int size = f_02799c(fd);
         void *buf = malloc(size);
         f_027958(fd, buf, size);
         f_02793c(fd);
         return buf;
     }
-    f_00d354(D_245178, 128, "FileCan'tOpen:%s\n", name);
+    Printf(g_logBuffer, 128, "FileCan'tOpen:%s\n", name);
     for (;;)
         ;
 }

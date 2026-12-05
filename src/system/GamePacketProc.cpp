@@ -9,7 +9,7 @@ extern "C" void *memcpy(void *, const void *, unsigned int);
 extern "C" int iprintf(const char *, ...);
 
 /* The network session object. */
-extern char D_241810[];
+extern char g_netSession[];
 extern "C" int f_086a60(void *net, int to, int type, void *data, int size);
 
 /* A ring queue of records. Pushing onto a full queue drops the oldest record. */
@@ -379,7 +379,7 @@ void GamePacketProc::Receive(int from, int header, char *data, int size)
         int n = r.size;
         rep.stamp = *(Stamp *)data;
         rep.time = t;
-        f_086a60(D_241810, from, 0x300, &rep, n);
+        f_086a60(g_netSession, from, 0x300, &rep, n);
     } else if (info.type == 3) {
         Stamp *d = (Stamp *)(data + 8);
         *d = *(Stamp *)this;

@@ -29,10 +29,10 @@ int f_0e79bc(void);
 void f_0e79b0(int p);
 }
 
-extern int D_1d88a0;        /* the game's texture-set id */
+extern int g_mainLoopJob;        /* the game's texture-set id */
 extern int D_27ebd4;        /* the result of f_001088 */
 extern void *D_27ebd8[6];   /* the six maps */
-extern int D_24518c;       /* the screen flag word */
+extern int g_padReader;       /* the screen flag word */
 extern signed char D_2400c3;
 extern signed char D_2400c4;
 
@@ -52,7 +52,7 @@ void f_0e7768(void *arg)
     D_27ebd8[4] = D_1d8bb8.f_002acc("Map5");
     D_27ebd8[5] = D_1d8bb8.f_002acc("Map6");
     f_02e264(arg);
-    D_27ebd4 = f_001088(D_1d88a0);
+    D_27ebd4 = f_001088(g_mainLoopJob);
 }
 
 /* @draft 0x0e7858 us f_0e7858
@@ -76,7 +76,7 @@ void f_0e7768(void *arg)
    store, a0 = p + 4) already has retail's shape. */
 int f_0e7858(void)
 {
-    int v = D_24518c;
+    int v = g_padReader;
     int a = 0;
 
     if (v & 0x10)

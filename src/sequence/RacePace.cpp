@@ -21,9 +21,9 @@ struct CTable {
     int *index;
 };
 extern CTable D_2407d0;
-extern unsigned char D_24063c[];
+extern unsigned char g_cellValue[];
 extern const int D_1a2120;
-extern const int D_1a211c[];
+extern const int s_cellSize[];
 char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 
 /* A record found in a database table. */
@@ -36,8 +36,8 @@ struct Rec {
 inline bool IsSequence(const Rec &r, int n)
 {
     char *f = f_0368e8(&D_2407d0, "SequenceNumber", r.rec, 0, 0);
-    memcpy(D_24063c, f, D_1a2120);
-    return D_24063c[0] == n;
+    memcpy(g_cellValue, f, D_1a2120);
+    return g_cellValue[0] == n;
 }
 
 namespace DB {
@@ -71,7 +71,7 @@ struct CSequence {
     char m0[276];
     Rec m276;
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 /* A wireless link name (its own object file; passed by reference as it has a destructor). */
 struct NetName {
@@ -102,7 +102,7 @@ struct Link {
     LinkEntry entry[8];
     int f_0859b4();
 };
-extern Link D_241810;
+extern Link g_netSession;
 
 /* The race's per car record (cleared by its own function). */
 struct RaceCars {
@@ -141,16 +141,16 @@ int f_01fad0(int i);
 /* The first byte of a cell of a table, copied out. */
 inline unsigned char ByteCell(CTable *t, const char *field, char *rec, int bs)
 {
-    memcpy(D_24063c, f_0368e8(t, field, rec, 0, 0), bs);
-    return D_24063c[0];
+    memcpy(g_cellValue, f_0368e8(t, field, rec, 0, 0), bs);
+    return g_cellValue[0];
 }
 
 /* The same with the cell size read afresh after the lookup. */
 inline unsigned char ByteCell(CTable *t, const char *field, char *rec)
 {
     char *f = f_0368e8(t, field, rec, 0, 0);
-    memcpy(D_24063c, f, D_1a211c[1]);
-    return D_24063c[0];
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    return g_cellValue[0];
 }
 
 /* Whether a sequence record has the given sequence number (the cell size read afresh). */
@@ -207,8 +207,8 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
     this->seq = seq;
     seed = mode;
     f = f_0368e8(&D_2407d0, "CCar_Level", seq.rec, 0, 0);
-    memcpy(D_24063c, f, bs = D_1a211c[1]);
-    cls = D_24063c[0];
+    memcpy(g_cellValue, f, bs = s_cellSize[1]);
+    cls = g_cellValue[0];
     count = ByteCell(&D_2407d0, "CCar_Num", seq.rec, bs);
     m332 = 13;
     if (IsSeq(seq, 1, bs) || IsSeq(seq, 4, bs) || IsSeq(seq, 5, bs))
@@ -344,19 +344,19 @@ void RaceCars::f_0408b8(NetName n)
     LinkEntry *h;
     LinkEntry *e;
 
-    count = D_241810.f_0859b4() - 1;
-    h = &D_241810.entry[0];
+    count = g_netSession.f_0859b4() - 1;
+    h = &g_netSession.entry[0];
     m336 = h->id;
     m332 = n.m17[h->id] + 13;
     strcpy(names[0], h->m0);
     j = 0;
-    for (i = 1, e = &D_241810.entry[1]; i < 8; i++, e++) {
+    for (i = 1, e = &g_netSession.entry[1]; i < 8; i++, e++) {
         if (e->used) {
             Rec *c = &cars[j];
             int sel = e->m19;
             for (s = 0; s < D_240740.count; s++) {
-                memcpy(D_24063c, f_0368e8(&D_240740, "SelectNum", 0, 0, s), D_1a211c[1]);
-                if (sel == D_24063c[0])
+                memcpy(g_cellValue, f_0368e8(&D_240740, "SelectNum", 0, 0, s), s_cellSize[1]);
+                if (sel == g_cellValue[0])
                     break;
             }
             c->rec = CarRow(s);
@@ -388,12 +388,12 @@ void RaceCars::f_0408b8(NetName n)
 void f_040c90()
 {
     char name[64];
-    Rec r = D_1dd6b0.m276;
+    Rec r = g_sequence.m276;
     if (r.rec) {
         if (IsSequence(r, 1) || IsSequence(r, 4) || IsSequence(r, 5)) {
-            Rec c = D_1dd6b0.m276;
+            Rec c = g_sequence.m276;
             sprintf(name, "Pace_%s", c.rec);
-            D_1dd6b0.f_005d4c(name);
+            g_sequence.f_005d4c(name);
         }
     }
 }
@@ -402,7 +402,7 @@ void f_040c90()
    WHAT IT DOES: loads the computer car pace database from the "ComCarPace" package entry. */
 void f_040dfc(int arg)
 {
-    f_041030(&D_240af4, D_1dd6b0.f_005c34("ComCarPace"), arg);
+    f_041030(&D_240af4, g_sequence.f_005c34("ComCarPace"), arg);
 }
 
 /* @implements 0x040e44 us f_040e44
@@ -474,7 +474,7 @@ void f_041010()
    and the easy pace base, ratio and offset; then picks the three cars with the best normal rate
    (among the first three when the flag is set), skipping a car already picked.
    DRAFT: first transcription. */
-#define S16 (*(short *)D_24063c)
+#define S16 (*(short *)g_cellValue)
 extern "C" void f_041030(DB::CDataBase *db, void *data, int flag)
 {
     int c, i, j;
@@ -484,44 +484,44 @@ extern "C" void f_041030(DB::CDataBase *db, void *data, int flag)
 
     db->DB::CDataBase::f_03680c(data);
     f = f_0368e8((CTable *)db, "BHD_RATE", 0, 0, 0);
-    memcpy(D_24063c, f, a = D_1a211c[2]);
+    memcpy(g_cellValue, f, a = s_cellSize[2]);
     db->m40 = (float)S16 * 0.001f;
     f = f_0368e8((CTable *)db, "BHD_DIST_MIN", 0, 0, 0);
-    memcpy(D_24063c, f, a);
+    memcpy(g_cellValue, f, a);
     db->m44 = (float)S16;
     f = f_0368e8((CTable *)db, "BHD_DIST_MAX", 0, 0, 0);
-    memcpy(D_24063c, f, a);
+    memcpy(g_cellValue, f, a);
     db->m48 = (float)S16;
     db->m52 = (1.0f - db->m40) / (db->m48 - db->m44);
     f = f_0368e8((CTable *)db, "FWD_RATE", 0, 0, 0);
-    memcpy(D_24063c, f, a);
+    memcpy(g_cellValue, f, a);
     db->m56 = (float)S16 * 0.001f;
     f = f_0368e8((CTable *)db, "FWD_DIST_MIN", 0, 0, 0);
-    memcpy(D_24063c, f, a);
+    memcpy(g_cellValue, f, a);
     db->m60 = (float)S16;
     f = f_0368e8((CTable *)db, "FWD_DIST_MAX", 0, 0, 0);
-    memcpy(D_24063c, f, a);
+    memcpy(g_cellValue, f, a);
     db->m64 = (float)S16;
     db->m68 = (db->m56 - 1.0f) / (db->m64 - db->m60);
     for (c = 0; c < 13; c++) {
         f = f_0368e8((CTable *)db, "DSH_TIME_00", 0, c, 0);
-        memcpy(D_24063c, f, D_1a211c[1]);
-        db->m72[c] = (float)D_24063c[0];
+        memcpy(g_cellValue, f, s_cellSize[1]);
+        db->m72[c] = (float)g_cellValue[0];
         f = f_0368e8((CTable *)db, "DSH_RATE_00", 0, c, 0);
-        memcpy(D_24063c, f, b = D_1a211c[2]);
+        memcpy(g_cellValue, f, b = s_cellSize[2]);
         db->m124[c] = (float)S16 * 0.001f;
         f = f_0368e8((CTable *)db, "NRM_RATE_00", 0, c, 0);
-        memcpy(D_24063c, f, b);
+        memcpy(g_cellValue, f, b);
         db->m176[c] = (float)S16 * 0.001f;
     }
     f = f_0368e8((CTable *)db, "EASY_PACE_BASE", 0, 0, 0);
-    memcpy(D_24063c, f, b);
+    memcpy(g_cellValue, f, b);
     db->m228 = (float)S16 * 0.001f;
     f = f_0368e8((CTable *)db, "EASY_PACE_RATIO", 0, 0, 0);
-    memcpy(D_24063c, f, b);
+    memcpy(g_cellValue, f, b);
     db->m232 = (float)S16 * 0.001f;
     f = f_0368e8((CTable *)db, "EASY_PACE_OFFSET", 0, 0, 0);
-    memcpy(D_24063c, f, b);
+    memcpy(g_cellValue, f, b);
     db->m236 = (float)S16 * 0.001f;
     db->m240[2] = db->m240[1] = db->m240[0] = -1;
     for (j = 0; j < 3; j++) {

@@ -21,8 +21,8 @@ void f_0eba3c(int a, void *v0, void *v1, void *ctrl, int car);
 void f_0ec1cc(void);
 void f_089500(void *snd, int ms);
 }
-extern char D_242c90[];
-extern char D_242ca8[];
+extern char g_radioInterface[];
+extern char g_streamManager[];
 
 /* The main loop's pause flags. */
 struct MainLoopJobView {
@@ -33,7 +33,7 @@ struct MainLoopJobView {
     bool m14;
     bool Paused() { return m11 || m12; }
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 /* The race sound. */
 struct CRaceSound {
@@ -112,7 +112,7 @@ public:
     int f_03a19c();
     void Cameras()
     {
-        if (!D_1d88a0->m14 && state) {
+        if (!g_mainLoopJob->m14 && state) {
             f_0eba3c(0, m36, &m36[1], m32, f_03b518(m32, 0));
             f_0ec1cc();
         }
@@ -136,16 +136,16 @@ int CSequenceStandard::f_039de0()
     m40->m76 = 0;
     m36[0].m664 = 0;
     m36[1].m664 = 0;
-    if (!D_1d88a0->Paused() && m40->m72 == 0)
+    if (!g_mainLoopJob->Paused() && m40->m72 == 0)
         m40->f_038a78();
-    if (!D_1d88a0->Paused() && m40->m72 == 0)
+    if (!g_mainLoopJob->Paused() && m40->m72 == 0)
         f_03a70c(m32);
-    if (!D_1d88a0->Paused())
+    if (!g_mainLoopJob->Paused())
         r = m40->f_038a54();
     f_03e354();
     if (m40->m72 < 2)
         f_07ea64(m52);
-    if (!D_1d88a0->Paused())
+    if (!g_mainLoopJob->Paused())
         f_0ea8b4(0, m36, &m36[1], m40->m72);
     {
         int end = m40->m48;
@@ -155,13 +155,13 @@ int CSequenceStandard::f_039de0()
             D_23be80.m548 = 0.99f;
         }
     }
-    if (D_1d88a0->Paused())
-        f_094290(D_242c90);
+    if (g_mainLoopJob->Paused())
+        f_094290(g_radioInterface);
     else
-        f_0940e8(D_242c90);
-    f_096048(D_242ca8);
+        f_0940e8(g_radioInterface);
+    f_096048(g_streamManager);
     D_23be80.f_01d4b8(m40->m72);
-    if (!D_1d88a0->Paused())
+    if (!g_mainLoopJob->Paused())
         m40->f_038a5c();
     f_08d484(m48);
     if (r) {
@@ -185,16 +185,16 @@ int CSequenceStandard::f_03a06c()
     f_03e354();
     int step = f_07e73c(m52);
     f_0ea8b4(0, m36, &m36[1], 0);
-    if (D_1d88a0->Paused())
-        f_094290(D_242c90);
+    if (g_mainLoopJob->Paused())
+        f_094290(g_radioInterface);
     else
-        f_0940e8(D_242c90);
-    f_096048(D_242ca8);
+        f_0940e8(g_radioInterface);
+    f_096048(g_streamManager);
     f_08d644(m48);
     if (step) {
         state++;
         if (step == 2)
-            f_0942b4(D_242c90);
+            f_0942b4(g_radioInterface);
     }
     Cameras();
     return 0;
@@ -213,13 +213,13 @@ int CSequenceStandard::f_03a19c()
     f_03e354();
     f_07ea64(m52);
     f_0ea8b4(0, m36, &m36[1], 0);
-    if (D_1d88a0->Paused())
-        f_094290(D_242c90);
+    if (g_mainLoopJob->Paused())
+        f_094290(g_radioInterface);
     else
-        f_0940e8(D_242c90);
-    f_096048(D_242ca8);
+        f_0940e8(g_radioInterface);
+    f_096048(g_streamManager);
     D_23be80.f_01d4b8(0);
-    if (!D_1d88a0->Paused())
+    if (!g_mainLoopJob->Paused())
         m40->f_038a5c();
     if (done)
         state = 0;

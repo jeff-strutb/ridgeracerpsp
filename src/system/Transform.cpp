@@ -25,7 +25,7 @@ struct VMatrix {
 extern "C" {
 void f_028d94(Matrix *m);
 void f_028e9c(const Matrix *m);
-Vec4 *f_028128(Vec4 *d, const Vec4 *a);
+Vec4 *Vec4Transform(Vec4 *d, const Vec4 *a);
 }
 
 /* The vector unit's cosine and sine of an angle given in quarter turns. */
@@ -47,7 +47,7 @@ static inline float VSin(float a)
 
 extern "C" {
 
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_0284bc(float a);
 void f_0284fc(float a);
 void f_02853c(float a);
@@ -65,7 +65,7 @@ Vec4 *f_0281d8(Vec4 *d, const Vec4 *a)
 
     f_028d94(&save);
     f_0287a0();
-    f_028128(d, a);
+    Vec4Transform(d, a);
     f_028e9c(&save);
     return d;
 }
@@ -139,9 +139,9 @@ Matrix *f_02832c(Matrix *m, const float *axis, float angle)
     return m;
 }
 
-/* @implements 0x02842c us f_02842c
+/* @implements 0x02842c us SetIdentityTransform
    WHAT IT DOES: Sets the current transform to the identity. */
-void f_02842c(void)
+void SetIdentityTransform(void)
 {
     __asm__ volatile(VFPU_BEGIN "vmidt.q M700" VFPU_END : : : "memory");
 }
@@ -217,7 +217,7 @@ Matrix *f_02857c(Matrix *m, float x, float y, float z)
     Matrix save;
 
     f_028d94(&save);
-    f_02842c();
+    SetIdentityTransform();
     f_02853c(z);
     f_0284fc(y);
     f_0284bc(x);
@@ -234,7 +234,7 @@ Matrix *f_0285fc(Matrix *m, float x, float y, float z)
     Matrix save;
 
     f_028d94(&save);
-    f_02842c();
+    SetIdentityTransform();
     f_0284bc(x);
     f_0284fc(y);
     f_02853c(z);
@@ -251,7 +251,7 @@ Matrix *f_02867c(Matrix *m, float x, float y, float z)
     Matrix save;
 
     f_028d94(&save);
-    f_02842c();
+    SetIdentityTransform();
     f_0284fc(y);
     f_0284bc(x);
     f_02853c(z);

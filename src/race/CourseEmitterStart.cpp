@@ -15,7 +15,7 @@ struct Emitter {
     int m48[4];
 };
 
-extern "C" void f_027e0c(void);
+extern "C" void Vec3Sub(void);
 
 extern int D_23faec;        /* the count stamped into an emitter */
 
@@ -23,7 +23,7 @@ extern int D_23faec;        /* the count stamped into an emitter */
    WHAT IT DOES: Starts the emitter of the given kind at (x, y, z). Its previous position
    becomes the old current one, and the new position is stored with its w word; the
    stamp is the count. Unless the stamp is below the count less one, the three words after
-   the position are cleared first (otherwise f_027e0c runs). */
+   the position are cleared first (otherwise Vec3Sub runs). */
 extern "C" void f_0e767c(void *emitters, int kind, float x, float y, float z)
 {
     Emitter *e = (Emitter *)emitters + kind;
@@ -37,7 +37,7 @@ extern "C" void f_0e767c(void *emitters, int kind, float x, float y, float z)
         e->m48[1] = 0;
         e->m48[2] = 0;
     } else {
-        f_027e0c();
+        Vec3Sub();
     }
     e->id = n;
     e->prev = e->cur;

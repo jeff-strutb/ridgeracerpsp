@@ -21,8 +21,8 @@ struct Vec3 {
 extern "C" {
 void f_0b6754(void *car);
 void f_0b6904(void *car);
-void f_0a5e1c(Vec4 *v, float len);
-void f_099b98(float *a);
+void Vec3ScaleSelf(Vec4 *v, float len);
+void WrapAngleSplitTurn(float *a);
 void f_0a6d4c(Vec4 *out, void *m, Vec4 *v);
 void f_0be874(void *list, void *car);
 void f_0b1ccc(void *a, void *b, Vec3 *out);
@@ -32,11 +32,11 @@ void f_0bdbdc(void *car);
 void f_0b73b4(void *car, int a);
 void f_0b7ff4(void *car);
 void f_0bb220(void *car, void *spec);
-void f_0a6c18(Vec4 *out, void *m, Vec4 *v);
+void Vec3TransformM100(Vec4 *out, void *m, Vec4 *v);
 float f_09a9dc(float x, float z);
 void f_09ff44(void *m);
 void f_0a082c(void *m, Angle a, int axis, int b);
-void f_0a6bf4(Vec4 *out, void *m, Vec4 *v);
+void Vec3TransformBankE100(Vec4 *out, void *m, Vec4 *v);
 float f_09a154(float a);
 }
 
@@ -280,9 +280,9 @@ void CRidgeMycar::BuildDirectionVector()
     v.y = -(phys.y - phys.m980);
     v.z = -phys.z;
     v.w = 1.0f;
-    f_0a5e1c(&v, 1000.0f);
+    Vec3ScaleSelf(&v, 1000.0f);
     float a = phys.m20;
-    f_099b98(&a);
+    WrapAngleSplitTurn(&a);
     m2136 = a;
     m2132 = v.z;
     m2128 = v.x;
@@ -303,7 +303,7 @@ int CRidgeMycar::f_0bfcd4()
         p->m128[i].w = 1.0f;
         p->m128[i].y = -p->m128[i].y;
         p->m128[i].z = -p->m128[i].z;
-        f_0a5e1c(&p->m128[i], 1000.0f);
+        Vec3ScaleSelf(&p->m128[i], 1000.0f);
     }
     f_0be874(D_245ec0, this);
     f_0b1ccc(m2756, m144, (Vec3 *)&t);
@@ -501,7 +501,7 @@ void CRidgeMycar::UpdateBodyRecord()
 
     b->m64.x = up->w = up->z = up->y = 0.0f;
     p->m1120.Clear();
-    f_0a6c18(&t, p->m768, &p->m192);
+    Vec3TransformM100(&t, p->m768, &p->m192);
     p->m224 = t;
     float r = -f_09a9dc(phys.m224.x, phys.m224.z);
     p->m1136 = r;
@@ -532,9 +532,9 @@ void CRidgeMycar::UpdateBodyRecord()
     f_09ff44(b->m304);
     Angle a;
     a.a = p->m1136;
-    f_099b98(&a.a);
+    WrapAngleSplitTurn(&a.a);
     f_0a082c(b->m304, a, 2, 0);
-    f_0a6bf4(&t, b->m304, up);
+    Vec3TransformBankE100(&t, b->m304, up);
     p->m1120 = t;
     float half = 0.5f;
     float z = p->m1120.z;
@@ -556,11 +556,11 @@ void CRidgeMycar::UpdateBodyRecord()
     f_09ff44(b->m304);
     Angle a2;
     a2.a = -p->m1136;
-    f_099b98(&a2.a);
+    WrapAngleSplitTurn(&a2.a);
     f_0a082c(b->m304, a2, 2, 0);
-    f_0a6bf4(&t, b->m304, &p->m1120);
+    Vec3TransformBankE100(&t, b->m304, &p->m1120);
     p->m1120 = t;
-    f_0a6c18(&t, p->m624, &p->m1120);
+    Vec3TransformM100(&t, p->m624, &p->m1120);
     p->m1120 = t;
 }
 

@@ -26,7 +26,7 @@ struct CSequence {
     int m0[69];
     Pair seq;           /* the current race's record */
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 namespace DB {
 class CDataBase {
@@ -38,33 +38,33 @@ public:
 };
 }
 extern DB::CDataBase D_240740;  /* the cars */
-extern DB::CDataBase D_2407a8;  /* the courses */
+extern DB::CDataBase g_courseDataBase;  /* the courses */
 extern DB::CDataBase D_2407d0;  /* the races */
 
-extern unsigned char D_24063c[];
-extern const int D_1a211c[2];   /* the database field sizes */
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[2];   /* the database field sizes */
 extern const int D_1a2120;      /* the same, second entry */
 extern int D_240910;            /* the number of computer cars */
 
 /* A computer car's settings. */
 static inline Pair GetS(int i)
 {
-    Pair r = D_1dd6b0.f_0031dc(i);
+    Pair r = g_sequence.f_0031dc(i);
     return r;
 }
 
 /* Whether a race record has the given sequence number. */
 static inline bool IsSequence(const Pair &r, int n)
 {
-    memcpy(D_24063c, D_2407d0.f_0368e8("SequenceNumber", r.a, 0, 0), D_1a2120);
-    return D_24063c[0] == n;
+    memcpy(g_cellValue, D_2407d0.f_0368e8("SequenceNumber", r.a, 0, 0), D_1a2120);
+    return g_cellValue[0] == n;
 }
 
 /* Whether a car plays the Pac-Man music. */
 static inline bool IsPackman(Pair car)
 {
-    memcpy(D_24063c, D_240740.f_0368e8("BgmPackman", car.a, 0, 0), D_1a2120);
-    return D_24063c[0] != 0;
+    memcpy(g_cellValue, D_240740.f_0368e8("BgmPackman", car.a, 0, 0), D_1a2120);
+    return g_cellValue[0] != 0;
 }
 
 namespace Stream {
@@ -161,9 +161,9 @@ void CBgm::f_096334()
 void CBgm::f_096368(Pair course)
 {
     if (course.a) {
-        char *f = D_2407a8.f_0368e8("Bgm", course.a, 0, 0);
-        memcpy(D_24063c, f, D_1a211c[1]);
-        int bgm = D_24063c[0];
+        char *f = g_courseDataBase.f_0368e8("Bgm", course.a, 0, 0);
+        memcpy(g_cellValue, f, s_cellSize[1]);
+        int bgm = g_cellValue[0];
         m300 = bgm;
         f_093f90("Stream CBgm: Setup: Course BGM:%d\n", bgm);
     }
@@ -336,7 +336,7 @@ int CBgm::f_096728(int n)
 int CBgm::f_0967c4()
 {
     bool r;
-    Pair seq = D_1dd6b0.seq;
+    Pair seq = g_sequence.seq;
     if (IsSequence(seq, 5)) {
         if (D_240910 > 0) {
             r = IsPackman(GetS(0));

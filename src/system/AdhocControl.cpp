@@ -37,12 +37,12 @@ extern AdhocId D_1d3d24;
 /* The group name joined. */
 extern char D_1d3d34[];
 
-/* The network session object (D_241810, another object file): told about connection errors. */
+/* The network session object (g_netSession, another object file): told about connection errors. */
 struct NetSession {
     void f_085514();
     void f_085530(int error);
 };
-extern NetSession D_241810;
+extern NetSession g_netSession;
 
 /* One entry of the scan result list. */
 struct ScanInfo {
@@ -168,10 +168,10 @@ void CAdhocControl::f_088390(int event, int err, void *arg)
         case (int)0x80410b03:
         case (int)0x80410d0c:
             f_088348(8);
-            D_241810.f_085514();
+            g_netSession.f_085514();
             break;
         default:
-            D_241810.f_085530(err);
+            g_netSession.f_085530(err);
             f_088348(11);
             break;
         }

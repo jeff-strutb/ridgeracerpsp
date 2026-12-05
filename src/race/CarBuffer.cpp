@@ -8,11 +8,11 @@
 extern "C" {
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 int sprintf(char *buf, const char *fmt, ...) throw();
-void f_099b98(void *a);
+void WrapAngleSplitTurn(void *a);
 void f_0a6f88(void *m);
 void f_0a6fac(void *m);
-void f_0201d4(void *m);
-void f_02842c(void);
+void CCarModelC1Ev(void *m);
+void SetIdentityTransform(void);
 void f_028d94(void *m);
 void *f_005c34(void *loader, const char *name);
 void *f_005a38(void *loader, const char *name);
@@ -32,20 +32,20 @@ struct CTable {
 extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
 extern "C" int f_036a3c(CTable *t, char *rec, int *index, int count);
 extern CTable D_240740;
-extern unsigned char D_24063c[];
+extern unsigned char g_cellValue[];
 extern const int D_1a2120;
-extern const int D_1a211c[];   /* the database's field sizes by type (D_1a2120 is [1]) */
+extern const int s_cellSize[];   /* the database's field sizes by type (D_1a2120 is [1]) */
 extern char D_240768[];
-extern char D_1dd6b0[];
+extern char g_sequence[];
 
 /* The first byte of the record last read from the database. */
-static inline int rec_byte() { return D_24063c[0]; }
+static inline int rec_byte() { return g_cellValue[0]; }
 
-/* An angle in radians, kept in range by f_099b98. */
+/* An angle in radians, kept in range by WrapAngleSplitTurn. */
 union Angle {
     float a;
     Angle() : a(0) {}
-    Angle(float r) : a(r) { f_099b98(this); }
+    Angle(float r) : a(r) { WrapAngleSplitTurn(this); }
 };
 
 /* Euler angles with their axis order. */
@@ -175,7 +175,7 @@ struct CCarModel {
     CModelPart model;
     char res[16];
     char m2016[720];
-    CCarModel() { f_0201d4(this); }
+    CCarModel() { CCarModelC1Ev(this); }
     int f_01dbc4(void *data, int a, void *b, int colour);
     void f_01dee4();
 };
@@ -585,7 +585,7 @@ void CCarBufferPSP::f_0ecc4c()
     m1728 = m1732 = 1.0f;
     m1736 = 0;
     m1740 = 0;
-    f_02842c();
+    SetIdentityTransform();
     Mat view;
     f_028d94(&view);
     for (i = 0; i < 9; i++)
@@ -649,9 +649,9 @@ void CCarBufferPSP::f_0ed314(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1964 = 0;
     m1956 = 0;
     m1960 = 0;
-    memcpy(D_24063c, f_0368e8(&D_240740, "EffectType", name.rec, 0, 0), D_1a2120);
+    memcpy(g_cellValue, f_0368e8(&D_240740, "EffectType", name.rec, 0, 0), D_1a2120);
     hit = 0;
-    m2124 = D_24063c[0];
+    m2124 = g_cellValue[0];
     f_100ef8(this);
 }
 
@@ -683,35 +683,35 @@ void CCarBufferPSP::f_0ed58c()
     case 0x8001: {
         const char *col = "CarName";
         sprintf(D_240768, "%s_M", f_0368e8(&D_240740, col, rec, 0, 0));
-        mdl = f_002acc(f_005a38(D_1dd6b0, D_240768), "Mdl");
+        mdl = f_002acc(f_005a38(g_sequence, D_240768), "Mdl");
         sprintf(D_240768, "%s_M", name.rec);
-        clut = f_002acc(f_005a38(D_1dd6b0, D_240768), "Clut");
+        clut = f_002acc(f_005a38(g_sequence, D_240768), "Clut");
         sprintf(D_240768, "%s_M", f_0368e8(&D_240740, col, name.rec, 0, 0));
-        hit = f_002acc(f_005a38(D_1dd6b0, D_240768), "Hit");
+        hit = f_002acc(f_005a38(g_sequence, D_240768), "Hit");
         sprintf(D_240768, "%s_M", name.rec);
-        dyn = f_002acc(f_005a38(D_1dd6b0, D_240768), "Dyn");
+        dyn = f_002acc(f_005a38(g_sequence, D_240768), "Dyn");
         break;
     }
     case 2:
     case 0x2002:
-        memcpy(D_24063c, f_0368e8(&D_240740, "PanelType", rec, 0, 0), D_1a2120);
-        sprintf(D_240768, "Mdl%d", D_24063c[0]);
-        mdl = f_005c34(D_1dd6b0, D_240768);
+        memcpy(g_cellValue, f_0368e8(&D_240740, "PanelType", rec, 0, 0), D_1a2120);
+        sprintf(D_240768, "Mdl%d", g_cellValue[0]);
+        mdl = f_005c34(g_sequence, D_240768);
         sprintf(D_240768, "Clut%d", f_036a3c(&D_240740, name.rec, D_240740.index, D_240740.count));
-        clut = f_005c34(D_1dd6b0, D_240768);
-        memcpy(D_24063c, f_0368e8(&D_240740, "PanelType", name.rec, 0, 0), D_1a2120);
-        sprintf(D_240768, "Hit%d", D_24063c[0]);
-        hit = f_005c34(D_1dd6b0, D_240768);
+        clut = f_005c34(g_sequence, D_240768);
+        memcpy(g_cellValue, f_0368e8(&D_240740, "PanelType", name.rec, 0, 0), D_1a2120);
+        sprintf(D_240768, "Hit%d", g_cellValue[0]);
+        hit = f_005c34(g_sequence, D_240768);
         sprintf(D_240768, "Dyn%d", f_036a3c(&D_240740, name.rec, D_240740.index, D_240740.count));
-        dyn = f_005c34(D_1dd6b0, D_240768);
+        dyn = f_005c34(g_sequence, D_240768);
         break;
     case 0x4001:
         sprintf(D_240768, "%s_S", rec);
-        mdl = f_002acc(f_005a38(D_1dd6b0, D_240768), "Mdl");
+        mdl = f_002acc(f_005a38(g_sequence, D_240768), "Mdl");
         sprintf(D_240768, "%s_S", name.rec);
-        clut = f_002acc(f_005a38(D_1dd6b0, D_240768), "Clut");
+        clut = f_002acc(f_005a38(g_sequence, D_240768), "Clut");
         sprintf(D_240768, "%s_S", name.rec);
-        hit = f_002acc(f_005a38(D_1dd6b0, D_240768), "Hit");
+        hit = f_002acc(f_005a38(g_sequence, D_240768), "Hit");
         dyn = 0;
         break;
     }
@@ -724,7 +724,7 @@ void CCarBufferPSP::f_0ed58c()
 void CCarBufferPSP::f_0ed938()
 {
     char *f = f_0368e8(&D_240740, "Grade", name.rec, 0, 0);
-    memcpy(D_24063c, f, D_1a211c[1]);
+    memcpy(g_cellValue, f, s_cellSize[1]);
     model.f_01dbc4(mdl, 1, clut, rec_byte() % 3);
     if (colour >= 0 && light >= 0) {
         f_026bc8(model.res, colour & 0xff, (colour >> 8) & 0xff, (colour >> 16) & 0xff);

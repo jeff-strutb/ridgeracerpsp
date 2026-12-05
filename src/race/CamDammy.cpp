@@ -48,8 +48,8 @@ struct M34 {
 }
 
 extern "C" {
-CamCtrl::Angle *f_099b98(CamCtrl::Angle *);
-float f_0cd3cc(float a);
+CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
+float TanRational(float a);
 void f_09c720(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
 CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
 CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
@@ -67,7 +67,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -275,11 +275,11 @@ void CCamDammyEye1::f_07f5e8()
     f_09ff44(&m);
     Angle a1;
     a1.f = 0.017444444f;
-    f_099b98(&a1);
+    WrapAngleSplitTurn(&a1);
     f_0a082c(&m, a1, 1, 2);
     Angle a2;
     a2.f = 0;
-    f_099b98(&a2);
+    WrapAngleSplitTurn(&a2);
     f_0a082c(&m, a2, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
@@ -296,7 +296,7 @@ void CCamDammyEye1::f_07f5e8()
     float lens = 0.9599311f;
     float l = lens * half;
     v->m480 = l;
-    v->m496 = 1.0f / f_0cd3cc(l);
+    v->m496 = 1.0f / TanRational(l);
     DCar *c = Car();
     DView *w = View();
     int prev = param.v[1];
@@ -322,7 +322,7 @@ void CCamDammyEye1::f_07f5e8()
         q->eye.y = y;
         q->eye.z = d.z;
         q->m480 = l;
-        q->m496 = 1.0f / f_0cd3cc(l);
+        q->m496 = 1.0f / TanRational(l);
         c = Car();
         q = Prev();
         q->m572 = c->m2212;
@@ -335,7 +335,7 @@ void CCamDammyEye1::f_07f5e8()
         q->m492 = g->m32 * 1000.0f;
         float l2 = g->m36 / 180.0f * 3.14159f * half;
         q->m480 = l2;
-        float s = 1.0f / f_0cd3cc(l2);
+        float s = 1.0f / TanRational(l2);
         DView *r = Prev();
         int nw = -g->m12;
         int h = g->m16;
@@ -396,11 +396,11 @@ void CCamDammyEye3::f_07f5e8()
     f_09ff44(&m);
     Angle a1;
     a1.f = 0.017444444f;
-    f_099b98(&a1);
+    WrapAngleSplitTurn(&a1);
     f_0a082c(&m, a1, 1, 2);
     Angle a2;
     a2.f = 0;
-    f_099b98(&a2);
+    WrapAngleSplitTurn(&a2);
     f_0a082c(&m, a2, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
@@ -415,7 +415,7 @@ void CCamDammyEye3::f_07f5e8()
     v->eye.z = eye.z;
     float lens = 0.9599311f;
     v->m480 = lens * 0.5f;
-    v->m496 = 1.0f / f_0cd3cc(v->m480);
+    v->m496 = 1.0f / TanRational(v->m480);
     DCar *c = Car();
     DView *w = View();
     w->m572 = c->m2212;

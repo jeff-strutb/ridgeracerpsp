@@ -110,15 +110,15 @@ extern float D_27ecf8;
 
 extern "C" {
 void f_0823f0(int n, CamCtrl::OView *v);
-float f_0cd3cc(float a);
-void f_099b98(CamCtrl::Angle *);
+float TanRational(float a);
+void WrapAngleSplitTurn(CamCtrl::Angle *);
 void f_09c720(CamCtrl::Vec4 *o, void *q, CamCtrl::Vec4 *v);
 void f_09ff44(CamCtrl::M34 *m);
 void f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void f_09fd1c(CamCtrl::M34 *m, void *q);
 void f_0a12ac(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
 void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
-float f_0a65c4(const void *v);
+float Vec3LengthInl(const void *v);
 }
 
 /* The time scale, the degree, the sway speed and the sway unit. */
@@ -137,7 +137,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -216,7 +216,7 @@ void CCamOnBoard::f_07f5e0(int *arg)
     OView *w = View();
     m32 = *pp;
     w->m480 = e->fov * 0.5f;
-    w->m496 = 1.0f / f_0cd3cc(w->m480);
+    w->m496 = 1.0f / TanRational(w->m480);
     OView *t = View();
     t->m664 = 1;
     t->m488 = 300.0f;
@@ -258,7 +258,7 @@ void CCamOnBoard::f_07f5e8()
     eye.y += c->pos.y;
     eye.z += c->pos.z;
     if (cur->m30 != 0) {
-        a = f_0a65c4(&c->m160) - D_27ecf8;
+        a = Vec3LengthInl(&c->m160) - D_27ecf8;
         if (a < 0.0f) {
             a = 0.0f;
         } else {

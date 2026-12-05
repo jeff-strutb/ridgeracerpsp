@@ -21,7 +21,7 @@ void f_037f48(void *);
 int f_094254(void *);
 float f_0eede0(int count, int n, float x);
 }
-extern char D_242c90[];
+extern char g_radioInterface[];
 extern int D_27eccc;
 
 /* A row of a table named by its interned name, as the lookups return it (see
@@ -73,10 +73,10 @@ struct CTable {
     }
 };
 extern CTable D_2407d0; /* the race sequences */
-extern CTable D_2407a8; /* the courses */
+extern CTable g_courseDataBase; /* the courses */
 extern CTable D_240740; /* the cars */
-extern unsigned char D_24063c[]; /* a field read from a table */
-extern const int D_1a211c[];     /* the size of each field type */
+extern unsigned char g_cellValue[]; /* a field read from a table */
+extern const int s_cellSize[];     /* the size of each field type */
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
 /* The race information record shared by the sequences. */
@@ -127,8 +127,8 @@ struct RaceInfo {
     int m216;
     int m220;
 };
-extern RaceInfo *D_2408f0;
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfoOwner;
+extern RaceInfo *g_raceInfo;
 
 /* The race's lap timing block (see src/sequence/InfoTimeAttack.cpp). */
 struct RaceLaps {
@@ -160,7 +160,7 @@ struct RaceResult {
     int best[3];
     Tri rec[3];
 };
-extern RaceResult D_240800;
+extern RaceResult g_raceResult;
 
 /* The race settings (made elsewhere). */
 struct RaceSettings {
@@ -175,7 +175,7 @@ struct GameFlags {
     unsigned char m11;
     unsigned char m12;
 };
-extern GameFlags *D_1d88a0;
+extern GameFlags *g_mainLoopJob;
 
 /* The player's car as the information reads it. */
 struct InfoCar {
@@ -230,7 +230,7 @@ struct InfoSetup {
     int m104;
 };
 
-extern "C" void f_0edf18(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
+extern "C" void InitCheckRanking(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
 
 /* The ranking checker and race camera director (src/race/CheckRanking.cpp), made and
    destroyed with the information. */
@@ -245,7 +245,7 @@ struct CDirector {
     void f_0ee1d8(int from) { ::f_0ee1d8(this, from); }
     int f_0ee66c() { return ::f_0ee66c(this); }
     void f_0ee704(int t, int t2) { ::f_0ee704(this, t, t2); }
-    void Init(CCarJobCtrlPSP *ctrl, Slot laps, int single, float f) { f_0edf18(this, ctrl, laps, single, f); }
+    void Init(CCarJobCtrlPSP *ctrl, Slot laps, int single, float f) { InitCheckRanking(this, ctrl, laps, single, f); }
     int Running() { return m20; }
     void *Standing() { return m24; }
     char m0[20];
@@ -283,8 +283,8 @@ public:
     void f_03e51c(InfoSetup *s);
     int Qualify()
     {
-        memcpy(D_24063c, D_2407d0.Get("QualifyPos", (const char *)m4[0], 0), D_1a211c[1]);
-        return D_24063c[0];
+        memcpy(g_cellValue, D_2407d0.Get("QualifyPos", (const char *)m4[0], 0), s_cellSize[1]);
+        return g_cellValue[0];
     }
     int NormalCircuitCountdownState();
     int NormalCircuitRaceState();
@@ -352,15 +352,15 @@ CInfoRaceNormalCircuit::~CInfoRaceNormalCircuit()
    number. */
 static inline Name CourseOf(const char *seq)
 {
-    Name c = D_2407a8.Find((const char *)D_2407d0.Get("CourseNumber", seq, 0));
+    Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", seq, 0));
     return c;
 }
 
 /* Whether the race's sequence has the given number. */
 static inline bool SeqIs(int n)
 {
-    memcpy(D_24063c, D_2407d0.Get("SequenceNumber", (const char *)D_2408f0->seq.a, 0), D_1a211c[1]);
-    return D_24063c[0] == n;
+    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)g_raceInfoOwner->seq.a, 0), s_cellSize[1]);
+    return g_cellValue[0] == n;
 }
 
 /* @draft 0x03e51c us f_03e51c
@@ -381,7 +381,7 @@ static inline bool SeqIs(int n)
    96 bytes against 112. Retail gives each row temporary its own stack slot (the sequence row
    at 0, the course row found at 32 and copied to 16, the car row copied to 48; the ranking's
    laps reuse 32), here they all share 0 (the same open residue as the wireless 0x0f0aa8).
-   With fewer slots the registers differ: here D_2408f0's high part is held in fp and the
+   With fewer slots the registers differ: here g_raceInfoOwner's high part is held in fp and the
    record pointer for the qualifying place is spilled, where retail rematerialises the lui at
    every read and keeps the pointer in s7. */
 void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
@@ -392,8 +392,8 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         m4[0] = (int)D_2407d0.f_036984(name, 0, D_2407d0.rowNames, D_2407d0.nRows);
     else
         m4[0] = 0;
-    memcpy(D_24063c, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), D_1a211c[1]);
-    m4[2] = D_24063c[0];
+    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), s_cellSize[1]);
+    m4[2] = g_cellValue[0];
     m4[3] = 0;
     m20 = s->m8;
     state = 0;
@@ -423,9 +423,9 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         m80->f_037d6c(0, s->m92);
         m84->f_0386a8();
     }
-    D_2408f0->seq = D_2407d0.Find((const char *)m4[0]);
-    D_2408f0->course = CourseOf((const char *)m4[0]);
-    RaceInfo *ri = D_2408f0;
+    g_raceInfoOwner->seq = D_2407d0.Find((const char *)m4[0]);
+    g_raceInfoOwner->course = CourseOf((const char *)m4[0]);
+    RaceInfo *ri = g_raceInfoOwner;
     ri->m16 = m4[2];
     ri->m20 = s->m16;
     ri->m24 = s->m44;
@@ -433,12 +433,12 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     ri->m32 = 10800000;
     ri->m36 = s->m12;
     ri->m52 = -f_038af4();
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     ri->m48 = ri->m52 - s->m52 * 50 - 3000;
     ri->m60 = s->m24->m12 + s->m24->m16;
     ri->m64 = SeqIs(5);
-    D_2408f0->m68 = (SeqIs(4) || SeqIs(5)) ? Qualify() : 0;
-    ri = D_2408f0;
+    g_raceInfoOwner->m68 = (SeqIs(4) || SeqIs(5)) ? Qualify() : 0;
+    ri = g_raceInfoOwner;
     ri->m72 = 0;
     ri->m84 = 0;
     ri->m88 = s->m100;
@@ -447,7 +447,7 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     InfoCar *c = s->m24->f_03b518(0);
     c->m124 = 2;
     car = c;
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     ri->car = Name(c->m92);
     c->m10116 = m80;
     ri->m112 = ri->m60 - 1;
@@ -459,27 +459,27 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     ri->m120 = 0;
     ri->m132 = 0;
     ri->m136 = 0;
-    memcpy(D_24063c, D_240740.Get("RedRev", (const char *)D_2408f0->car.a, 0), D_1a211c[2]);
-    ri->m156 = *(short *)D_24063c;
-    ri = D_2408f0;
-    memcpy(D_24063c, D_240740.Get("MaxRev", (const char *)ri->car.a, 0), D_1a211c[2]);
-    ri->m160 = *(short *)D_24063c;
+    memcpy(g_cellValue, D_240740.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
+    ri->m156 = *(short *)g_cellValue;
+    ri = g_raceInfoOwner;
+    memcpy(g_cellValue, D_240740.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
+    ri->m160 = *(short *)g_cellValue;
     f_038a80(0);
-    RaceLaps *l = D_2408f0->m200;
+    RaceLaps *l = g_raceInfoOwner->m200;
     l->m2376 = 0;
     l->m2384 = 0;
-    memcpy(D_24063c, D_2407a8.Get("SectionNum", (const char *)D_2408f0->course.a, 0), D_1a211c[1]);
-    l->m2404 = D_24063c[0];
-    for (int j = 0; j < D_2408f0->m200->m2404; j++) {
-        RaceLaps *l2 = D_2408f0->m200;
-        memcpy(D_24063c, D_2407a8.f_0368e8("SectionRzp_0", (const char *)D_2408f0->course.a, j, 0), D_1a211c[2]);
-        l2->m2392[j] = *(short *)D_24063c;
+    memcpy(g_cellValue, g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0), s_cellSize[1]);
+    l->m2404 = g_cellValue[0];
+    for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++) {
+        RaceLaps *l2 = g_raceInfoOwner->m200;
+        memcpy(g_cellValue, g_courseDataBase.f_0368e8("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
+        l2->m2392[j] = *(short *)g_cellValue;
         for (int k = 0; k < 99; k++)
-            D_2408f0->m200->m0[k][j] = -1;
+            g_raceInfoOwner->m200->m0[k][j] = -1;
     }
-    if (D_2408f0->m20 == 0) {
+    if (g_raceInfoOwner->m20 == 0) {
         if (s->m56[0][0] == 0x7fffffff) {
-            RaceLaps *l3 = D_2408f0->m200;
+            RaceLaps *l3 = g_raceInfoOwner->m200;
             int t = 0;
             if (l3->m2404 == 2) {
                 for (int i = 0; i < 3; i++) {
@@ -501,23 +501,23 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
             }
         } else {
             for (int i = 0; i < 3; i++)
-                for (int j = 0; j < D_2408f0->m200->m2404; j++)
-                    D_2408f0->m200->m18008[i][j] = s->m56[i][j];
+                for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++)
+                    g_raceInfoOwner->m200->m18008[i][j] = s->m56[i][j];
         }
     }
     CCarJobCtrlPSP *ctrl = s->m24;
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     ri->m56 = 0;
     ri->m216 = ctrl->m12 + ctrl->m16;
     ri->m204 = ctrl->m32;
     ri->m208 = ctrl->m28;
     D_27eccc = 0;
     director.Init(ctrl, ri->course, 0, D_23f7f0.m8);
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     ri->m212 = director.Standing();
     ri->m220 = director.f_0ee6b8();
     for (int i = 0; i < s->m24->m16; i++)
-        D_2408f0->m200->m17956[i] = s->m24->f_03b530(i);
+        g_raceInfoOwner->m200->m17956[i] = s->m24->f_03b530(i);
 }
 
 /* @implements 0x03ed4c us CInfoRaceNormalCircuit8f_038a54
@@ -526,7 +526,7 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
    end (returned), and the two timed events at +40 and +48. */
 int CInfoRaceNormalCircuit::f_038a54()
 {
-    GameFlags *g = D_1d88a0;
+    GameFlags *g = g_mainLoopJob;
     if (g->m11 || g->m12)
         return 0;
     if (m72 == 1)
@@ -560,9 +560,9 @@ void CInfoRaceNormalCircuit::f_038a64()
         return;
     if (m28 < 0)
         m28 = m4[3];
-    RaceInfo *ri = D_2408f0;
-    RaceResult *r = &D_240800;
-    D_240800.m0 = ri->m56;
+    RaceInfo *ri = g_raceInfoOwner;
+    RaceResult *r = &g_raceResult;
+    g_raceResult.m0 = ri->m56;
     r->me = ri->m112;
     r->best[2] = r->best[1] = r->best[0] = -1;
     RaceLaps *l = ri->m200;
@@ -585,20 +585,20 @@ void CInfoRaceNormalCircuit::f_038a64()
             }
         }
     }
-    for (int i = 0; i < D_2407fc->m36; i++) {
-        if (D_240800.best[i] > 0)
-            D_240800.lap[i] = f_0eede0(D_240800.best[i], 1, D_23f7f0.m8);
+    for (int i = 0; i < g_raceInfo->m36; i++) {
+        if (g_raceResult.best[i] > 0)
+            g_raceResult.lap[i] = f_0eede0(g_raceResult.best[i], 1, D_23f7f0.m8);
         else
-            D_240800.lap[i] = 0;
+            g_raceResult.lap[i] = 0;
     }
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
-            D_240800.rec[i].v[j] = -1;
-    if (D_2408f0->m132 < D_2408f0->m24) {
+            g_raceResult.rec[i].v[j] = -1;
+    if (g_raceInfoOwner->m132 < g_raceInfoOwner->m24) {
         for (int i = 0; i < 3; i++)
-            for (int j = 0; j < D_2408f0->m200->m2404; j++)
-                D_240800.rec[i].v[j] = D_2408f0->m200->m0[i][j]
-                    - D_2408f0->m200->m0[D_2408f0->m36][0];
+            for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++)
+                g_raceResult.rec[i].v[j] = g_raceInfoOwner->m200->m0[i][j]
+                    - g_raceInfoOwner->m200->m0[g_raceInfoOwner->m36][0];
     }
 }
 
@@ -616,7 +616,7 @@ void CInfoRaceNormalCircuit::f_038a78()
 int CInfoRaceNormalCircuit::NormalCircuitCountdownState()
 {
     f_038a80(0);
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     ri->m48 += 50;
     if (ri->m48 >= 0) {
         state = 1;
@@ -627,7 +627,7 @@ int CInfoRaceNormalCircuit::NormalCircuitCountdownState()
             m44 = m4[3] + 120;
         m76 = 1;
     }
-    D_2408f0->m104 = car->m124;
+    g_raceInfoOwner->m104 = car->m124;
     return 0;
 }
 
@@ -639,7 +639,7 @@ int CInfoRaceNormalCircuit::NormalCircuitRaceState()
     if (m24 == 0)
         m36 = 1;
     NormalCircuitEarlyLapsStep();
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0) {
         ri->m56 = 3;
         D_27eccc = 3;
@@ -662,7 +662,7 @@ int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
     if (m24 == 0)
         m36 = 1;
     NormalCircuitFinalLapsStep();
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0 && m104 != 2) {
         ri->m56 = 3;
         D_27eccc = 3;
@@ -671,8 +671,8 @@ int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
         m100 = 120;
         m36 = 0;
     }
-    D_2408f0->m104 = car->m124;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = car->m124;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
@@ -680,19 +680,19 @@ int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
    WHAT IT DOES: the result state: steps the camera director and records its shot, records the
    car, advances the race clock and, outside the replay, schedules the end once the music
    allows (or after eight seconds).
-   Remaining difference: retail loads D_2408f0 for the director's shot after setting up the
+   Remaining difference: retail loads g_raceInfoOwner for the director's shot after setting up the
    call's argument, so the record pointer reuses the director's saved register (three saved
    registers); here the load comes first and a fourth saved register is used. */
 int CInfoRaceNormalCircuit::NormalCircuitResultState()
 {
     director.f_0ee788();
-    D_2408f0->m220 = director.f_0ee6b8();
-    D_2408f0->m104 = car->m124;
+    g_raceInfoOwner->m220 = director.f_0ee6b8();
+    g_raceInfoOwner->m104 = car->m124;
     f_038a80(0);
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m48 += 50;
     m104 = 0;
     if (m24 == 0 && m96 < 0) {
-        if (f_094254(D_242c90) == 1) {
+        if (f_094254(g_radioInterface) == 1) {
             m60 = m4[3] + 60;
             m96 = m4[3] + 120;
         } else if (m28 + 480 < m4[3]) {
@@ -710,7 +710,7 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterFinalLap()
 {
     NormalCircuitFinalLapsStep();
     if (--m100 == 0 && m104 != 2) {
-        D_2408f0->m56 = 4;
+        g_raceInfoOwner->m56 = 4;
         state = 6;
         m72 = 1;
         if (m24 == 0) {
@@ -719,8 +719,8 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterFinalLap()
         }
     }
     int c = car->m124;
-    D_2408f0->m104 = c;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = c;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
@@ -730,7 +730,7 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterRace()
 {
     NormalCircuitEarlyLapsStep();
     if (--m100 == 0 && m104 != 2) {
-        D_2408f0->m56 = 4;
+        g_raceInfoOwner->m56 = 4;
         state = 6;
         m72 = 1;
         if (m24 == 0) {
@@ -739,19 +739,19 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterRace()
         }
     }
     int c = car->m124;
-    D_2408f0->m104 = c;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = c;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
 /* @draft 0x03f5b8 us NormalCircuitReplayState
    WHAT IT DOES: the replay state: records the camera director's shot and the car.
-   Remaining difference: the saved registers of D_2408f0's high part and of the loaded record
+   Remaining difference: the saved registers of g_raceInfoOwner's high part and of the loaded record
    pointer are swapped (retail s1/s2), and retail loads the pointer in the call's slot. */
 int CInfoRaceNormalCircuit::NormalCircuitReplayState()
 {
-    D_2408f0->m220 = director.f_0ee6b8();
-    D_2408f0->m104 = car->m124;
+    g_raceInfoOwner->m220 = director.f_0ee6b8();
+    g_raceInfoOwner->m104 = car->m124;
     f_038a80(0);
     return 0;
 }
@@ -774,7 +774,7 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
     f_038a80(0);
     director.f_0ee76c();
     float at = 0;
-    int clk = D_2408f0->m116;
+    int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
     int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
@@ -782,7 +782,7 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
         m104 = 0;
     } else {
         InfoCar *c = car;
-        RaceInfo *ri = D_2408f0;
+        RaceInfo *ri = g_raceInfoOwner;
         int laps = c->m2212;
         if (ri->m108 < laps) {
             ri->m108 = laps;
@@ -794,7 +794,7 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
             m104 = 0;
         }
     }
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     RaceLaps *l = ri->m200;
     int sec = l->m2376;
     int lap = l->m2384;
@@ -807,15 +807,15 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
         ph2 = clk2 - ph2 * 3;
         r = f_0a8d5c(car->m2128, &at2, 50, 3, ph2);
         if (r >= -2 && car->m2212 == lap) {
-            RaceInfo *q = D_2408f0;
+            RaceInfo *q = g_raceInfoOwner;
             RaceLaps *l2 = q->m200;
             if (sec != l2->m2404 - 1) {
                 l2->m0[lap][sec] = q->m48 + r;
                 l2->m2376++;
             }
         }
-        D_2408f0->m116 += 50;
-        D_2408f0->m132 += 50;
+        g_raceInfoOwner->m116 += 50;
+        g_raceInfoOwner->m132 += 50;
         break;
     }
     case 1:
@@ -838,7 +838,7 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
             if (m28 < 0)
                 m28 = m4[3] + 120;
             if (m96 < 0) {
-                if (f_094254(D_242c90) == 1) {
+                if (f_094254(g_radioInterface) == 1) {
                     m96 = m4[3] + 120;
                     m60 = m4[3] + 60;
                 } else if (m28 + 480 < m4[3]) {
@@ -848,7 +848,7 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
             }
         }
         {
-            RaceInfo *q = D_2408f0;
+            RaceInfo *q = g_raceInfoOwner;
             q->m200->m0[lap][sec] = q->m136;
             q->m200->m2384++;
             q->m200->m2376 = 0;
@@ -858,45 +858,45 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
         break;
     }
     if (m104) {
-        RaceInfo *q = D_2408f0;
+        RaceInfo *q = g_raceInfoOwner;
         if (q->m120 < q->m124) {
             q->m124 = q->m120;
             q->m128 = q->m108 - 1;
         }
     }
     director.f_0ee1d8(0);
-    RaceInfo *q = D_2408f0;
+    RaceInfo *q = g_raceInfoOwner;
     q->m112 = director.f_0ee66c();
-    RaceInfo *q2 = D_2408f0;
+    RaceInfo *q2 = g_raceInfoOwner;
     q2->m220 = director.f_0ee6b8();
     for (int i = 0; i < 13; i++) {
-        InfoCar *c = D_2408f0->m200->m17956[i];
+        InfoCar *c = g_raceInfoOwner->m200->m17956[i];
         if (!c)
             break;
-        int lp = D_2408f0->m200->m17904[i];
-        if (lp == D_2408f0->m36)
+        int lp = g_raceInfoOwner->m200->m17904[i];
+        if (lp == g_raceInfoOwner->m36)
             continue;
-        int clk3 = D_2408f0->m48;
-        sec = D_2408f0->m200->m17852[i];
-        float at3 = D_2408f0->m200->m2392[sec];
+        int clk3 = g_raceInfoOwner->m48;
+        sec = g_raceInfoOwner->m200->m17852[i];
+        float at3 = g_raceInfoOwner->m200->m2392[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
         int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
-        RaceLaps *l3 = D_2408f0->m200;
+        RaceLaps *l3 = g_raceInfoOwner->m200;
         if (l3->m17956[i]->m2212 < lp)
             continue;
-        l3->m2408[i][lp][sec] = D_2408f0->m48 + r3;
+        l3->m2408[i][lp][sec] = g_raceInfoOwner->m48 + r3;
         if (++l3->m17852[i] == l3->m2404) {
             l3->m17852[i] = 0;
             l3->m17904[i]++;
         }
     }
-    if (director.Running() && m104 != 2 && D_2408f0->m32 > 900050)
-        D_2408f0->m32 = 900000;
+    if (director.Running() && m104 != 2 && g_raceInfoOwner->m32 > 900050)
+        g_raceInfoOwner->m32 = 900000;
     else
-        D_2408f0->m32 -= 50;
+        g_raceInfoOwner->m32 -= 50;
 }
 
 /* @implements 0x03fb40 us NormalCircuitEarlyLapsStep
@@ -910,7 +910,7 @@ void CInfoRaceNormalCircuit::NormalCircuitEarlyLapsStep()
     f_038a80(0);
     director.f_0ee76c();
     float at = 0;
-    int clk = D_2408f0->m116;
+    int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
     int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
@@ -922,11 +922,11 @@ void CInfoRaceNormalCircuit::NormalCircuitEarlyLapsStep()
             m104 = 0;
         } else {
             m104 = 1;
-            D_2408f0->m108 = c->m2212;
+            g_raceInfoOwner->m108 = c->m2212;
         }
     }
     if (m104) {
-        RaceInfo *ri = D_2408f0;
+        RaceInfo *ri = g_raceInfoOwner;
         ri->m132 = ri->m116 = 50 - r;
         ri->m200->m0[ri->m36][0] = ri->m48 + r;
         state = 2;
@@ -934,38 +934,38 @@ void CInfoRaceNormalCircuit::NormalCircuitEarlyLapsStep()
         D_27eccc = 1;
     }
     director.f_0ee1d8(0);
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     ri->m112 = director.f_0ee66c();
-    RaceInfo *q2 = D_2408f0;
+    RaceInfo *q2 = g_raceInfoOwner;
     q2->m220 = director.f_0ee6b8();
     for (int i = 0; i < 13; i++) {
-        InfoCar *c = D_2408f0->m200->m17956[i];
+        InfoCar *c = g_raceInfoOwner->m200->m17956[i];
         if (!c)
             break;
-        int lp = D_2408f0->m200->m17904[i];
-        if (lp == D_2408f0->m36)
+        int lp = g_raceInfoOwner->m200->m17904[i];
+        if (lp == g_raceInfoOwner->m36)
             continue;
-        int clk3 = D_2408f0->m48;
-        int s3 = D_2408f0->m200->m17852[i];
-        float at3 = D_2408f0->m200->m2392[s3];
+        int clk3 = g_raceInfoOwner->m48;
+        int s3 = g_raceInfoOwner->m200->m17852[i];
+        float at3 = g_raceInfoOwner->m200->m2392[s3];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
         int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
-        RaceLaps *l3 = D_2408f0->m200;
+        RaceLaps *l3 = g_raceInfoOwner->m200;
         if (l3->m17956[i]->m2212 < lp)
             continue;
-        l3->m2408[i][lp][s3] = D_2408f0->m48 + r3;
+        l3->m2408[i][lp][s3] = g_raceInfoOwner->m48 + r3;
         if (++l3->m17852[i] == l3->m2404) {
             l3->m17852[i] = 0;
             l3->m17904[i]++;
         }
     }
-    if (director.Running() && m104 != 2 && D_2408f0->m32 > 900050)
-        D_2408f0->m32 = 900000;
+    if (director.Running() && m104 != 2 && g_raceInfoOwner->m32 > 900050)
+        g_raceInfoOwner->m32 = 900000;
     else
-        D_2408f0->m32 -= 50;
+        g_raceInfoOwner->m32 -= 50;
 }
 
 /* Two words of which only the first is set when made. */

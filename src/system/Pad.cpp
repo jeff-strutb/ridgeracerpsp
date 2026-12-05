@@ -43,7 +43,7 @@ struct CDebugText {
 };
 
 CDebugText D_24517c;
-CPad D_24518c;
+CPad g_padReader;
 SceCtrlData D_2451e4;
 
 /* @implements 0x09936c us f_09936c

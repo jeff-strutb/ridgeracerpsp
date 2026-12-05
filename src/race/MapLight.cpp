@@ -8,10 +8,10 @@
 #include <math.h>
 
 extern "C" {
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 void f_028b3c(void *save);
 void f_028b74(void *save);
-void f_02db68(void *buf, int size, int x, int y, int color, const char *fmt, ...);
+void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 }
 
 /* The vector unit code is written in assembly with the assembler's reordering off. */
@@ -22,7 +22,7 @@ struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
 
-extern "C" Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
+extern "C" Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 
 /* The camera position (x, y, z) and, in w, the reflection's horizontal turn. */
 extern Vec4 D_23ffb0;
@@ -136,7 +136,7 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
         SrcVert *v;
 
         if ((base & 0xff000000) == 0x12000000) {
-            f_126f1c("Vetex Format Error!!");
+            ErrorPrint("Vetex Format Error!!");
             base = *src;
         }
         src++;
@@ -305,7 +305,7 @@ extern "C" Vec4 *f_02cf3c(MapLight *l, Vec4 *out, Vec4 *pos, int max)
         int clamped;
 
         if (det == 0) {
-            f_126f1c("Error!! Shadow Polygon det = 0");
+            ErrorPrint("Error!! Shadow Polygon det = 0");
             return White(out);
         }
         clamped = 0;
@@ -390,7 +390,7 @@ struct MapMgr {
     char p12252[260];
     LightSetup light;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 extern char D_24517c[];
 extern "C" float f_0da324(LightSetup *l, float dir, float n);
 
@@ -420,7 +420,7 @@ static inline float Smooth(float x, float lo, float hi)
    text. */
 extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
 {
-    MapMgr *mm = &D_23c820;
+    MapMgr *mm = &g_mapManager;
     LightSetup *ls = &mm->light;
     Vec4 p = *pos;
     Vec4 amb = mm->light.ambient;
@@ -457,12 +457,12 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
     l->m76 = f_02d3bc(&shd);
     rate = f_0da324(ls, dir, (float)mm->m12248);
     rest = 1.0f - rate;
-    f_027e6c(&t0, &amb, rest);
-    f_027e6c(&t1, &amb, rate);
-    f_027e6c(&t2, &dif, rest);
-    f_027e6c(&t3, &dif, rate);
-    f_027e6c(&t4, &spc, rest);
-    f_027e6c(&t5, &spc, rate);
+    Vec3Scale(&t0, &amb, rest);
+    Vec3Scale(&t1, &amb, rate);
+    Vec3Scale(&t2, &dif, rest);
+    Vec3Scale(&t3, &dif, rate);
+    Vec3Scale(&t4, &spc, rest);
+    Vec3Scale(&t5, &spc, rate);
     l->m52[0] = f_02d370(&t0) & 0xffffff;
     l->m52[2] = f_02d370(&t2) & 0xffffff;
     l->m52[4] = f_02d370(&t4) & 0xffffff;
@@ -475,11 +475,11 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
         l->m128 = 2;
     else
         l->m128 = 3;
-    f_02db68(D_24517c, 1024, 32, 20, -1, "Intensity : %5.2f%5.2f%5.2f", r.x, r.y, r.z);
-    f_02db68(D_24517c, 1024, 32, 21, -1, "Lit       : %5.2f", lit);
-    f_02db68(D_24517c, 1024, 32, 22, -1, "Specular  : %5.2f", spec);
-    f_02db68(D_24517c, 1024, 32, 23, -1, "Shadow    : %5.2f", shadow);
-    f_02db68(D_24517c, 1024, 32, 24, -1, "DirRate   : %5.2f %d", rate, l->m128);
+    DebugPrint(D_24517c, 1024, 32, 20, -1, "Intensity : %5.2f%5.2f%5.2f", r.x, r.y, r.z);
+    DebugPrint(D_24517c, 1024, 32, 21, -1, "Lit       : %5.2f", lit);
+    DebugPrint(D_24517c, 1024, 32, 22, -1, "Specular  : %5.2f", spec);
+    DebugPrint(D_24517c, 1024, 32, 23, -1, "Shadow    : %5.2f", shadow);
+    DebugPrint(D_24517c, 1024, 32, 24, -1, "DirRate   : %5.2f %d", rate, l->m128);
 }
 
 MapLight D_23ffc0;

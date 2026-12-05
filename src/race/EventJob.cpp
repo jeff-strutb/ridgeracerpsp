@@ -20,15 +20,15 @@ struct Matrix {
 } __attribute__((aligned(16)));
 
 extern "C" {
-int f_126f1c(const char *fmt, ...);
-Vec4 *f_027dc8(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027e0c(Vec4 *d, const Vec4 *a, const Vec4 *b);
-float f_027ebc(const Vec4 *a, const Vec4 *b);
+int ErrorPrint(const char *fmt, ...);
+Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
+float Vec3Dot(const Vec4 *a, const Vec4 *b);
 int f_0cc8c8(void *view, const Vec4 &centre, float r);
 void f_028c70(void);
 void f_028ca8(void);
 void f_028d94(Matrix *m);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_0284bc(float a);
 void f_0284fc(float a);
 void f_02853c(float a);
@@ -96,7 +96,7 @@ struct MapMgr {
     int m13008[3];
     unsigned int seed;  /* +13020 */
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* The camera of the frame being run: its position first. */
 extern Vec4 *D_2542a0;
@@ -128,19 +128,19 @@ static inline Vec4 ToVec4(const Vec3 &p)
 static inline Vec4 operator+(const Vec4 &a, const Vec4 &b)
 {
     Vec4 r;
-    f_027dc8(&r, &a, &b);
+    Vec3Add(&r, &a, &b);
     return r;
 }
 
 static inline void Sub(Vec4 *d, Vec4 a, const Vec4 &b)
 {
-    f_027e0c(d, &a, &b);
+    Vec3Sub(d, &a, &b);
 }
 
 static inline Vec4 operator-(Vec4 a, const Vec4 &b)
 {
     Vec4 r;
-    f_027e0c(&r, &a, &b);
+    Vec3Sub(&r, &a, &b);
     return r;
 }
 
@@ -298,9 +298,9 @@ struct HatoBird {
     void Scatter()
     {
         state = 0;
-        speed = rate * -1.7881393432617188e-06f * D_23c820.Rand();
-        float r = range * 3.0517578125e-05f * D_23c820.Rand();
-        float a = (float)(D_23c820.Rand() * 2) * 6.2831855f * 1.52587890625e-05f * 0.63661975f;
+        speed = rate * -1.7881393432617188e-06f * g_mapManager.Rand();
+        float r = range * 3.0517578125e-05f * g_mapManager.Rand();
+        float a = (float)(g_mapManager.Rand() * 2) * 6.2831855f * 1.52587890625e-05f * 0.63661975f;
         x = r * VCos(a);
         z = r * VSin(a);
         anim.time = 0;
@@ -332,7 +332,7 @@ struct HatoBird {
         f_0e0778(&k0, &anim, 0, 0);
         f_0e0778(&k1, &anim, 0, 1);
         f_028c70();
-        f_02842c();
+        SetIdentityTransform();
         f_0287cc(k0.t[0], k0.t[1], k0.t[2]);
         f_02853c(Rad(k1.r[2]));
         f_0284fc(Rad(k1.r[1]));
@@ -416,8 +416,8 @@ public:
 
 extern "C" {
 Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
-Vec4 *f_027edc(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027f18(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 }
 
 /* The shading and the mode of the frame being run (set by Begin). */
@@ -444,10 +444,10 @@ extern "C" void f_0cfaf4(void *view, void *shade, int mode)
     dir.x = -D_2542b0.m[2][0];
     dir.y = 0;
     dir.z = -D_2542b0.m[2][2];
-    f_027f18(&dir, &dir);
-    f_027edc(&side, &dir, &up);
-    f_027f18(&side, &side);
-    f_027edc(&top, &side, &dir);
+    Vec3Normalize(&dir, &dir);
+    Vec3Cross(&side, &dir, &up);
+    Vec3Normalize(&side, &side);
+    Vec3Cross(&top, &side, &dir);
     D_2542f0.m[0][0] = side.x;
     D_2542f0.m[0][1] = top.x;
     D_2542f0.m[0][2] = dir.x;
@@ -467,7 +467,7 @@ extern "C" void f_0cfaf4(void *view, void *shade, int mode)
    of the camera: nearer objects and objects further along the course score higher. */
 float CEvent00::Eval(EventWork *w)
 {
-    EvData *d = D_23c820.Events();
+    EvData *d = g_mapManager.Events();
     Event *ev = w->ev;
     int n = ev->obj;
     Vec4 *box = d->Obj(n)->boxes;
@@ -479,7 +479,7 @@ float CEvent00::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -489,8 +489,8 @@ float CEvent00::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -515,7 +515,7 @@ int CEvent00::Run(EventWork *w, int arg)
     p.w = 1.0f;
     obj = ev->obj;
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_0287cc(p.x, p.y, p.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
@@ -542,7 +542,7 @@ void CEvent00::Release(EventWork *w)
    WHAT IT DOES: The same score as type 0's (its own copy of the constants). */
 float CEvent01::Eval(EventWork *w)
 {
-    EvData *d = D_23c820.Events();
+    EvData *d = g_mapManager.Events();
     Event *ev = w->ev;
     Vec4 *box = d->Obj(ev->obj)->boxes;
     EvObject *o;
@@ -553,7 +553,7 @@ float CEvent01::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -563,8 +563,8 @@ float CEvent01::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -583,7 +583,7 @@ int CEvent01::Run(EventWork *w, int arg)
 
     if (ev->flags & 2) {
         Vec3 s = f_0dad14(ev);
-        f_02842c();
+        SetIdentityTransform();
         f_028748(&D_2542b0);
         f_02884c(s.x, s.y, s.z);
         f_028d94(&m);
@@ -606,7 +606,7 @@ void CEvent01::Release(EventWork *w)
    WHAT IT DOES: The same score as type 0's (its own copy of the constants). */
 float CEvent20::Eval(EventWork *w)
 {
-    EvData *d = D_23c820.Events();
+    EvData *d = g_mapManager.Events();
     Event *ev = w->ev;
     Vec4 *box = d->Obj(ev->obj)->boxes;
     EvObject *o;
@@ -617,7 +617,7 @@ float CEvent20::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -627,8 +627,8 @@ float CEvent20::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -707,7 +707,7 @@ void CEvent20::Release(EventWork *w)
 float CEvent02::Eval(EventWork *w)
 {
     Event *ev = w->ev;
-    EvObject *o = &D_23c820.m12144.objs[ev->obj];
+    EvObject *o = &g_mapManager.m12144.objs[ev->obj];
     float r2 = o->radius;
     float dist = o->dist;
     float l2;
@@ -716,8 +716,8 @@ float CEvent02::Eval(EventWork *w)
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    f_027e0c(&q, &c, D_2542a0);
-    l2 = f_027ebc(&q, &q);
+    Vec3Sub(&q, &c, D_2542a0);
+    l2 = Vec3Dot(&q, &q);
     float r;
     if (r2 < l2)
         r = -1.0f;
@@ -737,7 +737,7 @@ int CEvent02::Run(EventWork *w, int arg)
 
     if (ev->flags & 2) {
         Vec3 s = f_0dad14(ev);
-        f_02842c();
+        SetIdentityTransform();
         f_028748(&D_2542f0);
         f_02884c(s.x, s.y, s.z);
         f_028d94(&m);
@@ -782,7 +782,7 @@ void CEvent03::Release(EventWork *w)
 float CEvent04::Eval(EventWork *w)
 {
     Event *ev = w->ev;
-    EvObject *o = &D_23c820.m12144.objs[ev->obj];
+    EvObject *o = &g_mapManager.m12144.objs[ev->obj];
     float r2 = o->radius;
     float dist = o->dist;
     float l2;
@@ -791,8 +791,8 @@ float CEvent04::Eval(EventWork *w)
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    f_027e0c(&q, &c, D_2542a0);
-    l2 = f_027ebc(&q, &q);
+    Vec3Sub(&q, &c, D_2542a0);
+    l2 = Vec3Dot(&q, &q);
     float r;
     if (r2 < l2)
         r = -1.0f;
@@ -818,7 +818,7 @@ int CEvent04::Run(EventWork *w, int arg)
     obj = ev->obj;
     m = D_2542b0;
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_02880c(p.x, p.y, p.z);
     f_028748(&m);
     f_028d94(&m);
@@ -857,7 +857,7 @@ void CEvent05::Release(EventWork *w)
    the first taker, and restarting it when the camera has changed), places the event at the
    object's offset, starts the event's sound when it has one, and scores like type 0.
    DIFFERS: the first-frame block's layout and the copy of the placed position.
-   2026-11-16 cycle: the visible arm's camera load (third argument of f_027e0c) uses a fresh
+   2026-11-16 cycle: the visible arm's camera load (third argument of Vec3Sub) uses a fresh
    lui where retail reuses s4, as in type 34 (see the note there: gcse's global const-prop
    turns the InView block's copy of the PRE register back into a `high`, so the arm keeps
    that pseudo). No change made. */
@@ -883,12 +883,12 @@ float CEvent06::Eval(EventWork *w)
             sh->m1136 = 0;
         }
     }
-    f_027dc8(&p, &p, &sh->m48[3]);
+    Vec3Add(&p, &p, &sh->m48[3]);
     if (w->ev->flags & 0x80000)
         f_0e767c(D_27eac0, 1, p.x, p.y, p.z);
-    EvData *d = D_23c820.Events();
+    EvData *d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!InView(c, box->w))
         r = -1.0f;
     else {
@@ -901,8 +901,8 @@ float CEvent06::Eval(EventWork *w)
         q.y = p.y;
         q.z = p.z;
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -925,7 +925,7 @@ int CEvent06::Run(EventWork *w, int arg)
     f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     f_028d94(&m);
     f_028ca8();
-    if (D_23c820.m12144.Obj(n)->m4[0] & 0x40)
+    if (g_mapManager.m12144.Obj(n)->m4[0] & 0x40)
         return f_0ff388(n, &m, arg, -1);
     return f_0fed54(n, &m, arg, -1);
 }
@@ -936,7 +936,7 @@ void CEvent06::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        f_126f1c("CEventJobWorkBase  Refrence Counter Overflow!!");
+        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @implements 0x0d0c80 us _ZN8CEvent214Eval
@@ -961,14 +961,14 @@ float CEvent21::Eval(EventWork *w)
         if (++sh->ref == 1)
             sh->vt->Init(sh);
     }
-    f_027dc8(&p, &p, &sh->m48[3]);
+    Vec3Add(&p, &p, &sh->m48[3]);
     if (!(w->ev->flags & 0x80000))
         f_0e767c(D_27eac0, 0, p.x, p.y, p.z);
     else
         f_0e767c(D_27eac0, 3, p.x, p.y, p.z);
-    EvData *d = D_23c820.Events();
+    EvData *d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -981,8 +981,8 @@ float CEvent21::Eval(EventWork *w)
         q.y = p.y;
         q.z = p.z;
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -1044,7 +1044,7 @@ void CEvent21::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        f_126f1c("CEventJobWorkBase  Refrence Counter Overflow!!");
+        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @draft 0x0d1108 us _ZN8CEvent164Eval
@@ -1063,14 +1063,14 @@ float CEvent16::Eval(EventWork *w)
             sh->vt->Init(sh);
     }
     Event *ev = w->ev;
-    o = &D_23c820.m12144.objs[ev->obj];
+    o = &g_mapManager.m12144.objs[ev->obj];
     r2 = o->radius;
     dist = o->dist;
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    f_027e0c(&q, &c, D_2542a0);
-    l2 = f_027ebc(&q, &q);
+    Vec3Sub(&q, &c, D_2542a0);
+    l2 = Vec3Dot(&q, &q);
     if (r2 < l2)
         r = -1.0f;
     else
@@ -1089,7 +1089,7 @@ int CEvent16::Run(EventWork *w, int arg)
     float a;
 
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_02880c(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
@@ -1111,7 +1111,7 @@ void CEvent16::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        f_126f1c("CEventJobWorkBase  Refrence Counter Overflow!!");
+        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @implements 0x0d13a0 us _ZN8CEvent124Eval
@@ -1153,13 +1153,13 @@ float CEvent24::Eval(EventWork *w)
     p.z = ev->pos.z;
     if (w->m16 == 0) {
         if (*f_0dad68(ev, 0x3800, 0) < 0)
-            w->m24 = D_23c820.Rand();
+            w->m24 = g_mapManager.Rand();
         else
-            w->m24 = D_23c820.frame;
+            w->m24 = g_mapManager.frame;
     }
-    d = D_23c820.Events();
+    d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -1169,8 +1169,8 @@ float CEvent24::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -1203,7 +1203,7 @@ int CEvent24::Run(EventWork *w, int arg)
     k = ((D_23faec - w->m24) << 10) / (period * 60) % count;
     a = (float)num / (float)den;
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_02880c(p.x, p.y, p.z);
     f_028d94(&m);
     f_028ca8();
@@ -1236,17 +1236,17 @@ float CEvent23::Eval(EventWork *w)
     p.z = ev->pos.z;
     if (w->m16 == 0) {
         if (*f_0dad68(ev, 0x3800, 0) < 0) {
-            int f = D_23c820.frame;
+            int f = g_mapManager.frame;
             if (f == 0)
                 w->m24 = 0;
             else
-                w->m24 = D_23c820.Rand() % f;
+                w->m24 = g_mapManager.Rand() % f;
         } else
-            w->m24 = D_23c820.frame;
+            w->m24 = g_mapManager.frame;
     }
-    d = D_23c820.Events();
+    d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -1256,8 +1256,8 @@ float CEvent23::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -1301,7 +1301,7 @@ int CEvent23::Run(EventWork *w, int arg)
     t = (D_23faec - w->m24) << 10;
     cur = t / period % count;
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_02880c(p.x, p.y, p.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
@@ -1361,14 +1361,14 @@ float CEvent18::Eval(EventWork *w)
             sh->vt->Init(sh);
     }
     Event *ev = w->ev;
-    o = &D_23c820.m12144.objs[ev->obj];
+    o = &g_mapManager.m12144.objs[ev->obj];
     r2 = o->radius;
     dist = o->dist;
     r2 = r2 * r2;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    f_027e0c(&q, &c, D_2542a0);
-    l2 = f_027ebc(&q, &q);
+    Vec3Sub(&q, &c, D_2542a0);
+    l2 = Vec3Dot(&q, &q);
     if (r2 < l2)
         r = -1.0f;
     else
@@ -1403,7 +1403,7 @@ int CEvent18::Run(EventWork *w, int arg)
         if (*h > 0)
             continue;
         f_028c70();
-        f_02842c();
+        SetIdentityTransform();
         f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
         if (w->ev->flags & 1) {
             Vec3 r = f_0dacd4(w->ev);
@@ -1439,7 +1439,7 @@ void CEvent18::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        f_126f1c("CEventJobWorkBase  Refrence Counter Overflow!!");
+        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @implements 0x0d20ec us _ZN8CEvent324Eval
@@ -1455,7 +1455,7 @@ float CEvent32::Eval(EventWork *w)
 int CEvent32::Run(EventWork *w, int arg)
 {
     f_0e767c(D_27eac0, 2, w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
-    D_2543a0.replay = D_23c820.replay;
+    D_2543a0.replay = g_mapManager.replay;
     return f_0e4d28(&D_2543a0, arg, D_2542a0, w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
 }
 
@@ -1509,9 +1509,9 @@ float CEvent17::Eval(EventWork *w)
             for (int i = 0; i < sh->count; i++) {
                 HatoBird *b = &sh->birds[i];
                 b->state = 0;
-                b->speed = b->rate * -1.7881393432617188e-06f * D_23c820.Rand();
-                float r = b->range * 3.0517578125e-05f * D_23c820.Rand();
-                float a = (float)(D_23c820.Rand() * 2) * 6.2831855f * 1.52587890625e-05f * 0.63661975f;
+                b->speed = b->rate * -1.7881393432617188e-06f * g_mapManager.Rand();
+                float r = b->range * 3.0517578125e-05f * g_mapManager.Rand();
+                float a = (float)(g_mapManager.Rand() * 2) * 6.2831855f * 1.52587890625e-05f * 0.63661975f;
                 b->x = r * VCos(a);
                 b->z = r * VSin(a);
                 b->anim.time = 0;
@@ -1519,7 +1519,7 @@ float CEvent17::Eval(EventWork *w)
         }
     }
     if (sh->birds->state == 0) {
-        int len = D_23c820.length;
+        int len = g_mapManager.length;
         int at = (int)VIEW_DIST() + len - w->ev->m8;
         while (at >= len)
             at -= len;
@@ -1554,7 +1554,7 @@ int CEvent17::Run(EventWork *w, int arg)
     f_028c70();
     for (int i = 0; i < sh->count; i++) {
         HatoBird *b = &sh->birds[i];
-        f_02842c();
+        SetIdentityTransform();
         float bx = b->x;
         float tz = w->ev->pos.z + b->z;
         float tx = w->ev->pos.x + bx;
@@ -1594,7 +1594,7 @@ void CEvent17::Release(EventWork *w)
 {
     EvShared *sh = w->shared->p;
     if (--sh->ref < 0)
-        f_126f1c("CEventJobWorkBase  Refrence Counter Overflow!!");
+        ErrorPrint("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
 /* @draft 0x0d2790 us _ZN8CEvent194Eval
@@ -1609,7 +1609,7 @@ void CEvent17::Release(EventWork *w)
    manager's address is rebuilt after the key search. */
 float CEvent19::Eval(EventWork *w)
 {
-    MapMgr *mm = &D_23c820;
+    MapMgr *mm = &g_mapManager;
     Event *ev = w->ev;
     int obj = ev->obj;
     Vec4 *box = mm->m12144.objs[obj].boxes;
@@ -1622,7 +1622,7 @@ float CEvent19::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!f_0cc8c8(D_2542a0, c, box->w))
         r = -1.0f;
     else {
@@ -1655,14 +1655,14 @@ float CEvent19::Eval(EventWork *w)
                 w->m24 = na;
             else
                 w->m24 = ((nd - d) * pa + (d - pd) * na) / (nd - pd);
-            o = &D_23c820.m12144.objs[obj];
+            o = &g_mapManager.m12144.objs[obj];
             r2 = o->radius;
             dist = o->dist;
             r2 = r2 * r2;
             Vec4 q = ToVec4(ev->pos);
             c = q;
-            f_027e0c(&q, &c, D_2542a0);
-            l2 = f_027ebc(&q, &q);
+            Vec3Sub(&q, &c, D_2542a0);
+            l2 = Vec3Dot(&q, &q);
             if (r2 < l2)
                 r = -1.0f;
             else
@@ -1681,7 +1681,7 @@ int CEvent19::Run(EventWork *w, int arg)
     Matrix m;
 
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
@@ -1733,7 +1733,7 @@ float CEvent34::Eval(EventWork *w)
     p.y = ev->pos.y;
     p.z = ev->pos.z;
     start = *f_0dad68(ev, 0x700, 0);
-    len = D_23c820.length;
+    len = g_mapManager.length;
     at = (int)VIEW_DIST() + len - w->ev->m8;
     while (at >= len)
         at -= len;
@@ -1742,9 +1742,9 @@ float CEvent34::Eval(EventWork *w)
         t->time = 0;
         t->m36 = 0;
     }
-    d = D_23c820.Events();
+    d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
-    f_027dc8(&c, box, &p);
+    Vec3Add(&c, box, &p);
     if (!InView(c, box->w))
         r = -1.0f;
     else {
@@ -1754,8 +1754,8 @@ float CEvent34::Eval(EventWork *w)
         r2 = r2 * r2;
         Vec4 q = ToVec4(w->ev->pos);
         c = q;
-        f_027e0c(&q, &c, D_2542a0);
-        l2 = f_027ebc(&q, &q);
+        Vec3Sub(&q, &c, D_2542a0);
+        l2 = Vec3Dot(&q, &q);
         if (r2 < l2)
             r = -1.0f;
         else
@@ -1773,7 +1773,7 @@ int CEvent34::Run(EventWork *w, int arg)
     Matrix m;
 
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_0287cc(w->ev->pos.x, w->ev->pos.y, w->ev->pos.z);
     if (w->ev->flags & 1) {
         Vec3 r = f_0dacd4(w->ev);
@@ -1850,7 +1850,7 @@ public:
     /* Defined in the class, so emitted at the end of the object file (0x0d5124). */
     virtual void Update()
     {
-        if (D_23c820.replay)
+        if (g_mapManager.replay)
             return;
         if (ref == 0)
             return;
@@ -1859,7 +1859,7 @@ public:
         f_0e0778(&k0, &anim, 0, 0);
         f_0e0778(&k1, &anim, 0, 1);
         f_028c70();
-        f_02842c();
+        SetIdentityTransform();
         f_0287cc(k0.t[0], k0.t[1], k0.t[2]);
         f_02853c(Rad(k1.r[2]));
         f_0284fc(Rad(k1.r[1]));
@@ -2153,7 +2153,7 @@ void CMotWork::Init()
 {
     int id = *f_0dad68(ev, 0xe0, 0);
     memset(&anim, 0, sizeof anim);
-    f_0daf30(&anim, f_0d8114(D_23c820.Classes(), id));
+    f_0daf30(&anim, f_0d8114(g_mapManager.Classes(), id));
     int n = (ev->flags & 0x3800) >> 11;
     if (n >= 2)
         m1136 = (float)*f_0dad68(ev, 0x3800, 1) * 60.0f;
@@ -2192,14 +2192,14 @@ void CHeliWork::Update()
     m1156 = (m1156 - 4187) & 0xffff;
     m1160 = (m1160 + 236) & 0xffff;
     m1164 = (m1164 + 509) & 0xffff;
-    if (D_23c820.replay)
+    if (g_mapManager.replay)
         return;
     MotKey k0, k1;
     Step();
     f_0e0778(&k0, &anim, 0, 0);
     f_0e0778(&k1, &anim, 0, 1);
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_0287cc(k0.t[0], k0.t[1] + VSin(Rad(m1164) * 0.63661975f) * 150.0f, k0.t[2]);
     f_02853c(Rad(k1.r[2]));
     f_0284fc(Rad(k1.r[1]));
@@ -2257,7 +2257,7 @@ void CCycleWork::Update()
 {
     if (ref == 0)
         return;
-    if (D_23c820.replay)
+    if (g_mapManager.replay)
         return;
     time += 1024;
     while (time >= m12[cur] * 60) {
@@ -2289,10 +2289,10 @@ void CFlashWork::Setup(::Event *e)
         int period = *f_0dad68(ev, 0xe00000, 1);
         int w = *f_0dad68(ev, 0xe00000, 2);
         int h = *f_0dad68(ev, 0xe00000, 3);
-        m16[i] = period * D_23c820.Rand() / 32768;
+        m16[i] = period * g_mapManager.Rand() / 32768;
         m20[i].time = 0;
-        m20[i].x = (float)(w * (D_23c820.RandU() - 16384) / 32768);
-        m20[i].y = (float)(h * D_23c820.RandU() / 32768);
+        m20[i].x = (float)(w * (g_mapManager.RandU() - 16384) / 32768);
+        m20[i].y = (float)(h * g_mapManager.RandU() / 32768);
     }
 }
 
@@ -2317,18 +2317,18 @@ void CFlashWork::Update()
 {
     if (ref == 0)
         return;
-    if (D_23c820.replay)
+    if (g_mapManager.replay)
         return;
     for (int i = 0; i < m12; i++) {
         if (--m16[i] < -1) {
             int period = *f_0dad68(ev, 0xe00000, 1);
             int w = *f_0dad68(ev, 0xe00000, 2);
             int h = *f_0dad68(ev, 0xe00000, 3);
-            m16[i] = period * D_23c820.Rand() / 32768;
+            m16[i] = period * g_mapManager.Rand() / 32768;
             m20[i].level = 1.0f;
             m20[i].time = 0;
-            m20[i].x = (float)(w * (D_23c820.RandU() - 16384) / 32768);
-            m20[i].y = (float)(h * D_23c820.RandU() / 32768);
+            m20[i].x = (float)(w * (g_mapManager.RandU() - 16384) / 32768);
+            m20[i].y = (float)(h * g_mapManager.RandU() / 32768);
         }
     }
 }
@@ -2339,7 +2339,7 @@ void CHanabiWork::Setup(::Event *e)
 {
     if (active == 0) {
         active = 1;
-        f_0e428c(&D_2543a0, D_23c820.m12144.Obj(e->obj)->data);
+        f_0e428c(&D_2543a0, g_mapManager.m12144.Obj(e->obj)->data);
     }
 }
 
@@ -2430,7 +2430,7 @@ void CHatoWork::Setup(::Event *e)
         HatoBird *b = &birds[i];
         int id = *f_0dad68(e, 0xe0, 0);
         memset(&b->anim, 0, sizeof b->anim);
-        f_0daf30(&b->anim, f_0d8114(D_23c820.Classes(), id));
+        f_0daf30(&b->anim, f_0d8114(g_mapManager.Classes(), id));
         b->rate = rate;
         b->range = range;
         b->Scatter();
@@ -2453,7 +2453,7 @@ void CHatoWork::Update()
 {
     if (ref == 0)
         return;
-    if (D_23c820.replay)
+    if (g_mapManager.replay)
         return;
     for (int i = 0; i < count; i++)
         birds[i].Update();

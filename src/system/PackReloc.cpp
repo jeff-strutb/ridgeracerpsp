@@ -7,7 +7,7 @@ extern "C" {
 void sceKernelDcacheWritebackAll(void);
 void f_0cbaa0(void *pack);
 void f_0cbdc8(void *part);
-void f_0cbfb0(void *part);
+void TexInit0(void *part);
 void f_0cbfc8(void);
 }
 
@@ -34,10 +34,10 @@ Pack *f_0fe990(Pack *p)
 }
 
 /* @implements 0x0fea0c us f_0fea0c
-   WHAT IT DOES: Hands part i of a set up package to f_0cbfb0 (empty in retail), then calls
+   WHAT IT DOES: Hands part i of a set up package to TexInit0 (empty in retail), then calls
    f_0cbfc8. */
 void f_0fea0c(Pack *p, int i)
 {
-    f_0cbfb0((void *)p->part[i]);
+    TexInit0((void *)p->part[i]);
     f_0cbfc8();
 }

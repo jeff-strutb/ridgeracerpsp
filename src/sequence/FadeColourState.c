@@ -9,7 +9,7 @@ extern int D_1d5a8c;            /* the fade's second channel, from the caller */
 extern int D_27ec78;            /* the packed fade colour */
 extern int D_27ec7c;            /* the fade colour's third channel */
 extern int D_27ec80;            /* the fade colour's fourth channel */
-extern unsigned char D_23c820[]; /* the map (MapMgr); its light starts at 12512 */
+extern unsigned char g_mapManager[]; /* the map (MapMgr); its light starts at 12512 */
 
 static inline int Is(int x, int k)
 {
@@ -71,7 +71,7 @@ void f_0e9e50(void)
    also to D_27ec80; the third (434) goes to D_27ec7c. The argument is stored in D_1d5a8c. */
 void f_0e9e58(int a)
 {
-    unsigned char *l0 = D_23c820;
+    unsigned char *l0 = g_mapManager;
     unsigned char *lt = l0 + 12512;
     unsigned char g = lt[433];
     unsigned char r = lt[432];

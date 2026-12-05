@@ -335,7 +335,7 @@ void _ZdaPv(void *);
 int FindFileIndex(const char *name, const char *package);
 int GetFileSize(int i);
 
-extern int D_1d1108;
+extern int g_selectedCourse;
 extern int g_autoSave;
 
 void f_07a558(void *);
@@ -809,7 +809,7 @@ void Sequence::COptionModeJob::StateIdle11()
 void Sequence::COptionModeJob::StateSoundTestStart()
 {
     if (frames == 1) {
-        D_1d1108 = 7;
+        g_selectedCourse = 7;
         RunSequenceUntilIdle(&g_sequence);
         PrepareReplay();
         StartSequence(&g_sequence, 1);

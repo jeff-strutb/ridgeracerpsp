@@ -132,15 +132,15 @@ extern EmitRec D_251a78;
 struct CSound {
     void f_01c618(SoundReq *r);
 };
-extern CSound D_23bb4c;
+extern CSound g_sound;
 
 /* The game database table of the car settings. */
 struct CTable {
     char *f_0368e8(const char *field, char *rec, int a, int i);
 };
 extern CTable D_240740;
-extern int D_24063c;
-extern const int D_1a211c[];
+extern int g_cellValue;
+extern const int s_cellSize[];
 extern "C" {
 int f_0f6b90();
 void *memcpy(void *d, const void *s, unsigned int n);
@@ -190,7 +190,7 @@ struct CRaceInfo {
     char m52[4];
     int m56;
 };
-extern CRaceInfo *D_2407fc;
+extern CRaceInfo *g_raceInfo;
 
 /* A car, as far as its engine sound reads it. */
 struct EngCar {
@@ -227,7 +227,7 @@ struct EngCar {
     int m2632[2];
 };
 
-/* An angle, wrapped by f_099b98. */
+/* An angle, wrapped by WrapAngleSplitTurn. */
 union Angle {
     float f;
 };
@@ -235,7 +235,7 @@ union Angle {
 extern CRaceView D_23be80;
 
 extern "C" {
-float *f_099b98(float *a);
+float *WrapAngleSplitTurn(float *a);
 int f_0828c4(char *buf, int line, const char *fmt, ...);
 }
 extern char D_24517c[];
@@ -790,8 +790,8 @@ void CEngineSound::f_0c8fec(int c)
         slot[0][i].state = 0;
         slot[1][i].i8 = 0;
         slot[0][i].i8 = 0;
-        D_23bb4c.f_01c618(&slot[0][i].req);
-        D_23bb4c.f_01c618(&slot[1][i].req);
+        g_sound.f_01c618(&slot[0][i].req);
+        g_sound.f_01c618(&slot[1][i].req);
     }
     for (i = 0; i < 4; i++)
         m60[i] = 0;
@@ -811,8 +811,8 @@ void CEngineSound::f_0c8fec(int c)
     m176 = 0;
     Pair r = car->m92;
     char *f = D_240740.f_0368e8("MaxRev", (char *)r.a, 0, 0);
-    memcpy(&D_24063c, f, D_1a211c[2]);
-    m172 = 10000.0f / (float)(short)D_24063c;
+    memcpy(&g_cellValue, f, s_cellSize[2]);
+    m172 = 10000.0f / (float)(short)g_cellValue;
 }
 
 /* @draft 0x0c9310 us _ZN12CEngineSound8f_0c9310Ei
@@ -835,7 +835,7 @@ void CEngineSound::f_0c9310(int flags)
         return;
     if (c->m80 == 0x8001)
         return;
-    if (D_2407fc->mode != 3 || g->m4 < 4) {
+    if (g_raceInfo->mode != 3 || g->m4 < 4) {
         if (c->m128)
             f_0c9b24(1);
         else
@@ -881,7 +881,7 @@ void CEngineSound::f_0c9310(int flags)
     }
     c = car;
     if (m8 & 1) {
-        if (D_2407fc->m20)
+        if (g_raceInfo->m20)
             m112 = (int)g->cam->m744 / 2;
         count = 0;
         {
@@ -905,7 +905,7 @@ void CEngineSound::f_0c9310(int flags)
             level = b.f_09b4dc(l);
         }
         float v = 1.0f;
-        if (D_2407fc->m20 && m12 != 0 && m12 != 3 && D_2407fc->m48 > 0) {
+        if (g_raceInfo->m20 && m12 != 0 && m12 != 3 && g_raceInfo->m48 > 0) {
             if (level < 20.0f)
                 v = (20.0f - level) / 20.0f + 1.0f;
         }
@@ -940,8 +940,8 @@ void CEngineSound::f_0c9310(int flags)
                 level = b.f_09b4dc(l);
             }
             float v = 1.0f;
-            if (D_2407fc->m56) {
-                if (D_2407fc->m20) {
+            if (g_raceInfo->m56) {
+                if (g_raceInfo->m20) {
                     if (level < 20.0f)
                         v = (20.0f - level) / 20.0f + 1.0f;
                 } else {
@@ -950,8 +950,8 @@ void CEngineSound::f_0c9310(int flags)
                 }
             }
             m148 = v;
-            int q3 = -D_2407fc->m48 / 100;
-            if (q3 > 0 && D_2407fc->mode != 3) {
+            int q3 = -g_raceInfo->m48 / 100;
+            if (q3 > 0 && g_raceInfo->mode != 3) {
                 int w = 481 - q3;
                 if (w < 0)
                     w = 0;
@@ -1096,7 +1096,7 @@ void CEngineSound::f_0c9d2c()
     float h = car->m2160;
     Pos3 v = *pp;
     a.f = h - D_23be80.cam->m612;
-    float *r = f_099b98(&a.f);
+    float *r = WrapAngleSplitTurn(&a.f);
     float d2 = v.x * v.x + v.z * v.z;
 
     m184 = (int)(*r * 40.44f);

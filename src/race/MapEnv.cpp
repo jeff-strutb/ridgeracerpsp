@@ -6,13 +6,13 @@
 #include <string.h>
 
 extern "C" {
-void f_02db7c(void *p);
-int f_00d354(char *buf, int n, const char *fmt, ...);
-int f_126f1c(const char *fmt, ...);
+void SetDitherSecondPair(void *p);
+int Printf(char *buf, int n, const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 }
 
 /* The size of a cell of each column type (the game database's table). */
-extern const int D_1a211c[];
+extern const int s_cellSize[];
 
 /* The value of the last cell read from the game database (copied, as cells are not aligned). */
 union Cell {
@@ -20,10 +20,10 @@ union Cell {
     float f;
     int i;
 };
-extern Cell D_24063c;
+extern Cell g_cellValue;
 
 /* The log line buffer. */
-extern char D_245178[];
+extern char g_logBuffer[];
 extern char D_245177[];
 extern char D_245176[];
 extern char D_245175[];
@@ -33,7 +33,7 @@ extern char D_245174[];
 struct Vec4 {
     float x, y, z, w;
 };
-Vec4 *f_027f18(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 
 namespace DB {
 /* The game database (see src/system/DataBase.cpp); here the stack tables read by the loader. */
@@ -333,7 +333,7 @@ CMapEnv::~CMapEnv()
 void CMapEnv::SetModel(void *m)
 {
     model = m;
-    f_02db7c(m);
+    SetDitherSecondPair(m);
 }
 
 /* @implements 0x0d8210 us _ZN3Map7CMapEnv4Free
@@ -350,19 +350,19 @@ void CMapEnv::Free()
 
 /* Reads one cell of a table row: copies it to the read buffer and gives it as a byte, a float
    or a word. The size argument is a local that caches the cell size (loaded at its first use
-   in a stretch of reads, as "(bs = D_1a211c[1])", then reused). */
+   in a stretch of reads, as "(bs = s_cellSize[1])", then reused). */
 #define RDX(db, sz, name, row, T) \
-    ({ memcpy(&D_24063c, (db).f_0368e8(name, row, 0, 0), sz); D_24063c.T; })
+    ({ memcpy(&g_cellValue, (db).f_0368e8(name, row, 0, 0), sz); g_cellValue.T; })
 #define RDB(sz, name) RDX(db1, sz, name, "Course", b)
 #define RDF(sz, name) RDX(db1, sz, name, "Course", f)
 #define RDI(sz, name) RDX(db1, sz, name, "Course", i)
 #define RDX2(db, sz, name, T) \
-    ({ memcpy(&D_24063c, (db).f_0368e8(name, 0, 0, i), sz); D_24063c.T; })
+    ({ memcpy(&g_cellValue, (db).f_0368e8(name, 0, 0, i), sz); g_cellValue.T; })
 #define RDX3(db, name, T) \
-    ({ memcpy(&D_24063c, (db).f_0368e8(name, 0, 0, row), D_1a211c[4]); D_24063c.T; })
-#define SB(v) ((v) = D_1a211c[1])
-#define SI(v) ((v) = D_1a211c[3])
-#define SF(v) ((v) = D_1a211c[4])
+    ({ memcpy(&g_cellValue, (db).f_0368e8(name, 0, 0, row), s_cellSize[4]); g_cellValue.T; })
+#define SB(v) ((v) = s_cellSize[1])
+#define SI(v) ((v) = s_cellSize[3])
+#define SF(v) ((v) = s_cellSize[4])
 
 /* @draft 0x0d8270 us _ZN3Map7CMapEnv4Load
    DRAFT: complete transcription; the same instructions as retail up to register choice and
@@ -383,50 +383,50 @@ void CMapEnv::Free()
    DIFFERS: register allocation and spill slots. Retail keeps the read buffer's address in a
    saved register through each stretch of reads and spills the four light key field addresses
    (frame 192); here the frame is 176 and the key loop gives that register to a field address.
-   Also tried: the cell size is read once per stretch into a local ("(bs = D_1a211c[1])", as
+   Also tried: the cell size is read once per stretch into a local ("(bs = s_cellSize[1])", as
    array elements are never CSE'd across calls by this compiler, retail's are); the log
    buffer is named through five aliases (D_245177+1, D_245176+2...) because one address makes
    the global const-prop share its high half in a saved register for the whole function,
    which retail does not (retail's later log calls rebuild it); that costs the key loop its
    register.
-   Diagnosed 2026-11-02 (-da dumps): in the two counting loops retail loads D_24063c's high
+   Diagnosed 2026-11-02 (-da dumps): in the two counting loops retail loads g_cellValue's high
    half once per loop (lui s0 / lui s2 in each pre-header, loop.c's movable), while here
-   GCSE's PRE turns every D_24063c high half into one reaching register (set in five
+   GCSE's PRE turns every g_cellValue high half into one reaching register (set in five
    pre-headers, live across 176 calls) that global-alloc spills, so each use gets its own lui.
    -fno-gcse is ruled out: it breaks Update and FogAt.
    Diagnosed 2026-11-16 (greg/lreg dumps, gcc 3.3.3 source): the key loop's buffer address is
-   one pseudo (313: &D_24063c, hoisted by loop.c, 10 uses over 296 insns) and bs is another
+   one pseudo (313: &g_cellValue, hoisted by loop.c, 10 uses over 296 insns) and bs is another
    (258: 6 uses over 87 insns). Global alloc ranks by floor_log2(uses) * freq / live length,
    so bs wins s8 here and the address is rematerialised (lui/addiu per memcpy); retail gives s8
    to the address and spills bs right after its load (sw a0,112(sp)), so retail's bs pseudo
    must live longer or be used less. gcse is not skipped (its 50 MB limit is far off). The
-   D_1a211c loads are mem/s without /u: g++ 3.3 does not mark const data RTX_UNCHANGING
+   s_cellSize loads are mem/s without /u: g++ 3.3 does not mark const data RTX_UNCHANGING
    (lang_hooks.honor_readonly is off), which is why they are never CSE'd across calls. */
 void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
 {
     DB::CDataBase db1;
     DB::CDataBase db2;
-    f_00d354(D_245178, 1024, "MapEnv Init\n");
+    Printf(g_logBuffer, 1024, "MapEnv Init\n");
     db1.f_03680c(course);
     db2.f_03680c(lightDb);
-    f_00d354(D_245178, 1024, "MapEnv Init Num DynamicParam : %d\n", db2.rows);
+    Printf(g_logBuffer, 1024, "MapEnv Init Num DynamicParam : %d\n", db2.rows);
     int i = 0;
     nKeys = 0;
     nFogKeys = 0;
     for (; i < db2.rows; i++) {
-        memcpy(&D_24063c, db2.f_0368e8("RZP", 0, 0, i), D_1a211c[4]);
-        if (D_24063c.f < 0.0f)
+        memcpy(&g_cellValue, db2.f_0368e8("RZP", 0, 0, i), s_cellSize[4]);
+        if (g_cellValue.f < 0.0f)
             break;
         nKeys++;
     }
     i++;
     for (; i < db2.rows; i++) {
-        memcpy(&D_24063c, db2.f_0368e8("RZP", 0, 0, i), D_1a211c[4]);
-        if (D_24063c.f < 0.0f)
+        memcpy(&g_cellValue, db2.f_0368e8("RZP", 0, 0, i), s_cellSize[4]);
+        if (g_cellValue.f < 0.0f)
             break;
         nFogKeys++;
     }
-    f_00d354(D_245177+1, 1024, "NumDynamicParam : %d , %d\n", nKeys, nFogKeys);
+    Printf(D_245177+1, 1024, "NumDynamicParam : %d , %d\n", nKeys, nFogKeys);
     keys = new LightKey[nKeys];
     fogKeys = new FogKey[nFogKeys];
     for (i = 0; i < nKeys; i++) {
@@ -434,10 +434,10 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         int fs, bs;
         if (flip) {
             j = nKeys - i - 1;
-            keys[j].key = ((float)total - RDX(db2, D_1a211c[4], "RZP", 0, f)) - 1.0f;
+            keys[j].key = ((float)total - RDX(db2, s_cellSize[4], "RZP", 0, f)) - 1.0f;
         } else {
             j = i;
-            keys[i].key = RDX(db2, D_1a211c[4], "RZP", 0, f);
+            keys[i].key = RDX(db2, s_cellSize[4], "RZP", 0, f);
         }
         keys[j].fog[0] = RDX2(db2, SF(fs), "Near", f) * 1000.0f;
         keys[j].fog[1] = RDX2(db2, fs, "Far", f) * 1000.0f;
@@ -462,7 +462,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         }
         fogKeys[j].value = RDX3(db2, "Near", f);
     }
-    f_00d354(D_245176+2, 1024, "MapEnv Init  pass1\n");
+    Printf(D_245176+2, 1024, "MapEnv Init  pass1\n");
     int fs, bs, ws;
     if (db1.f_036a3c("BFogNear", db1.colName, db1.cols) == -1) {
         bfog.d0 = 200000.0f;
@@ -472,7 +472,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         bfog.l1 = 255.0f;
         light[4] = 0.5f;
         light[5] = 0.5f;
-        f_126f1c("Warnning!! BackMirror Fog Prameter undefined");
+        ErrorPrint("Warnning!! BackMirror Fog Prameter undefined");
     } else {
         bfog.d0 = RDF(SF(fs), "BFogNear") * 1000.0f;
         bfog.d1 = RDF(fs, "BFogFar") * 1000.0f;
@@ -521,12 +521,12 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     diffDir.x = RDF(fs, "DiffX");
     diffDir.y = RDF(fs, "DiffY");
     diffDir.z = RDF(fs, "DiffZ");
-    f_027f18(&diffDir, &diffDir);
+    Vec3Normalize(&diffDir, &diffDir);
     cull = RDF(fs, "CullRange") * 1000.0f;
     shadowDir.x = RDF(fs, "SdwX");
     shadowDir.y = RDF(fs, "SdwY");
     shadowDir.z = RDF(fs, "SdwZ");
-    f_027f18(&shadowDir, &shadowDir);
+    Vec3Normalize(&shadowDir, &shadowDir);
     sdw[0] = (float)RDB(bs, "SdwR") / 255.9f;
     sdw[1] = (float)RDB(bs, "SdwG") / 255.9f;
     sdw[2] = (float)RDB(bs, "SdwB") / 255.9f;
@@ -560,17 +560,17 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     }
     int dither = 0;
     if (db1.f_036a3c("Dither", db1.colName, db1.cols) != -1)
-        dither = RDB(D_1a211c[1], "Dither");
+        dither = RDB(s_cellSize[1], "Dither");
     SetModel((void *)dither);
     int c = db1.f_036a3c("Class", db1.colName, db1.cols);
     if (c != -1)
-        c = RDB(D_1a211c[1], "Class");
+        c = RDB(s_cellSize[1], "Class");
     cls = c;
     sunType = RDB(SB(bs), "SunS_Type");
     sun.x = RDF(SF(fs), "SunS_X");
     sun.y = RDF(fs, "SunS_Y");
     sun.z = RDF(fs, "SunS_Z");
-    f_027f18(&sun, &sun);
+    Vec3Normalize(&sun, &sun);
     sunR = RDB(bs, "SunS_R");
     sunG = RDB(bs, "SunS_G");
     sunB = RDB(bs, "SunS_B");
@@ -588,10 +588,10 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         tireRot = RDF(fs, "CarGetTireRot");
         fovY = RDF(fs, "CarGetFovY");
     }
-    f_00d354(D_245175+3, 1024, "MapEnv Init pass2\n");
+    Printf(D_245175+3, 1024, "MapEnv Init pass2\n");
     last = -1.0f;
     Update(0.0f, 10000.0f);
-    f_00d354(D_245174+4, 1024, "MapEnv Init Done\n");
+    Printf(D_245174+4, 1024, "MapEnv Init Done\n");
 }
 
 /* @draft 0x0d9f8c us _ZN3Map7CMapEnv7MakeFog

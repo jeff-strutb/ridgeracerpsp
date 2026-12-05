@@ -22,7 +22,7 @@ struct RaceInfo {
     char m0[48];
     int clock;
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 
 /* The race the piece belongs to: its clock in frames at +136. */
 struct Race {
@@ -56,8 +56,8 @@ void f_101998(Blink *b)
     b->phase = 0;
     b->slow = 0;
     b->fast = 0;
-    if (D_2407fc && D_2407fc->clock > 0)
-        b->clock = D_2407fc->clock;
+    if (g_raceInfo && g_raceInfo->clock > 0)
+        b->clock = g_raceInfo->clock;
 }
 
 /* @implements 0x1019cc us f_1019cc
@@ -69,9 +69,9 @@ void f_1019cc(Blink *b)
     int step = 50;
     int n;
 
-    if (D_2407fc && D_2407fc->clock > 0) {
-        step = D_2407fc->clock - b->clock;
-        b->clock = D_2407fc->clock;
+    if (g_raceInfo && g_raceInfo->clock > 0) {
+        step = g_raceInfo->clock - b->clock;
+        b->clock = g_raceInfo->clock;
     }
     b->time += step;
     b->phase += step;
@@ -144,7 +144,7 @@ int C2DDecorationBase::f_101b54()
     int t;
     float f;
 
-    if (!D_2407fc)
+    if (!g_raceInfo)
         return 0;
     if (f_0f6468(race))
         return 0;

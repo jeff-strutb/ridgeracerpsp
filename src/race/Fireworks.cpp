@@ -24,7 +24,7 @@ unsigned int *f_0cc584(void *view, unsigned int *p);
 Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
 void f_028c70(void);
 void f_028ca8(void);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_028748(const Matrix *m);
 void f_0287cc(float x, float y, float z);
 void f_028d94(Matrix *m);
@@ -137,7 +137,7 @@ struct MapMgr {
     }
     float Range(float lo, float hi) { return Rand01() * (hi - lo) + lo; }
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 struct Fireworks {
     Shell shell[16];
@@ -326,19 +326,19 @@ void f_0e428c(Fireworks *m, Data *data)
    ring) at the shell's speed. */
 void ReadyShell(Fireworks *m, Body *b)
 {
-    b->life = D_23c820.Rand() % m->cfg.m12;
+    b->life = g_mapManager.Rand() % m->cfg.m12;
     b->age = 0;
-    b->pos[0] = D_23c820.Range(-m->cfg.m32, m->cfg.m32);
-    b->pos[1] = D_23c820.Range(-m->cfg.m28, m->cfg.m28);
-    b->pos[2] = D_23c820.Range(-m->cfg.m32, m->cfg.m32);
-    b->palette = D_23c820.Rand() % 4;
+    b->pos[0] = g_mapManager.Range(-m->cfg.m32, m->cfg.m32);
+    b->pos[1] = g_mapManager.Range(-m->cfg.m28, m->cfg.m28);
+    b->pos[2] = g_mapManager.Range(-m->cfg.m32, m->cfg.m32);
+    b->palette = g_mapManager.Rand() % 4;
     b->pos[0] *= 1000.0f;
     b->pos[1] *= 1000.0f;
     b->pos[2] *= 1000.0f;
-    D_23c820.Rand();
-    b->size = m->cfg.m4 * 1000.0f * D_23c820.Range(0.7f, 1.0f);
-    b->m40 = m->cfg.tableLen * D_23c820.Range(0.7f, 1.0f);
-    if (D_23c820.Rand01() + b->age < m->cfg.m56)
+    g_mapManager.Rand();
+    b->size = m->cfg.m4 * 1000.0f * g_mapManager.Range(0.7f, 1.0f);
+    b->m40 = m->cfg.tableLen * g_mapManager.Range(0.7f, 1.0f);
+    if (g_mapManager.Rand01() + b->age < m->cfg.m56)
         b->size = m->cfg.m4 * 1000.0f * 1.3f;
     for (int ring = 0; ring < m->cfg.rings; ring++) {
         for (int col = 0; col < m->cfg.cols; col++) {
@@ -452,7 +452,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
 
             f_0cdbc4(vm, &inv);
             f_028c70();
-            f_02842c();
+            SetIdentityTransform();
             f_028748(vm);
             f_0287cc(x + sh->pos[0], y + sh->pos[1], z + sh->pos[2]);
             f_028748(&inv);

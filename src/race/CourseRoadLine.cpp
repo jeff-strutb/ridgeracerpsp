@@ -1,5 +1,5 @@
 /* The course road line queries (retail 0x0fa900 to 0x0fd3fc, the object file after the
-   sound voice manager): wrappers that the map manager's course areas (D_23c820 + 12240,
+   sound voice manager): wrappers that the map manager's course areas (g_mapManager + 12240,
    CourseAreas) answer for the cars. They read the road distance of a car, sample the road
    line in front of it and return the gap between two boxes along one axis. */
 
@@ -116,20 +116,20 @@ struct MapOwner {
     char *recs;
 };
 
-/* The map manager object (D_23c820); the course areas sit at +12240. */
-extern char D_23c820[];
+/* The map manager object (g_mapManager); the course areas sit at +12240. */
+extern char g_mapManager[];
 extern char *D_245ecc; /* the player's car */
 extern char *D_2456d0; /* the global body record */
 
 extern "C" {
 /* CourseAreas members (src/race/CourseAreas.cpp) reached through the areas pointer. */
-int f_0e2690(void *areas, int i);
-void f_0e3a74(void *areas, int i, short *a, short *b);
-float f_0e2260(void *areas, int i);
-void f_0e1ff8(void *areas, float d, float *px, float *py, float *pz);
-float f_0c2b7c(void *self);
-float f_0c2bd0(float a, float b);
-float f_0af380(float *a, float *b);
+int CourseAreas8f_0e2690(void *areas, int i);
+void CourseAreas8f_0e3a74(void *areas, int i, short *a, short *b);
+float CourseAreas8f_0e2260(void *areas, int i);
+void CourseAreas8f_0e1ff8(void *areas, float d, float *px, float *py, float *pz);
+float RandomStepFloat(void *self);
+float AngleDifference(float a, float b);
+float AngleDiffWrap(float *a, float *b);
 void f_0fe674(void *o);
 void f_0bbcb0(void *q, float a, float b, int c);
 void f_0bb480(void *q, int a, int b, int c);
@@ -138,16 +138,16 @@ void f_0fe2a8(void *o, void *flags);
 /* Callees of the body record code, as their other files declare them. */
 float f_09a9dc(float x, float z);
 void f_09ff44(void *m);
-void f_099b98(void *a);
+void WrapAngleSplitTurn(void *a);
 void f_0a082c(void *self, union Angle a, int i, int j);
-void f_0a6bf4(void *out, void *m, void *v);
+void Vec3TransformBankE100(void *out, void *m, void *v);
 float f_099efc(float x);
 float f_09a07c(float x);
 /* Vector helpers: the pointer-result form, and the by-value form of the same symbol. */
-Vec4 *f_0a5e88(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 f_0a5e88_v(const Vec4 *a, const Vec4 *b) __asm__("f_0a5e88");
-Vec4 *f_0a5dc8(Vec4 *d, const Vec4 *b);
-Vec4 *f_0a5e1c(Vec4 *d, float s);
+Vec4 *Vec3SubInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 f_0a5e88_v(const Vec4 *a, const Vec4 *b) __asm__("Vec3SubInl");
+Vec4 *Vec3AddSelf(Vec4 *d, const Vec4 *b);
+Vec4 *Vec3ScaleSelf(Vec4 *d, float s);
 float sqrtf(float);
 }
 
@@ -156,8 +156,8 @@ float sqrtf(float);
    map the sum to a road point). */
 extern "C" int f_0fa900(int unused, int a, int b)
 {
-    char *base = D_23c820;
-    return f_0e2690(base + 12240, a + b);
+    char *base = g_mapManager;
+    return CourseAreas8f_0e2690(base + 12240, a + b);
 }
 
 /* @draft 0x0fa928 us f_0fa928
@@ -168,13 +168,13 @@ extern "C" int f_0fa900(int unused, int a, int b)
    through the owner's matrix and passed to the angle helper. Not yet byte-exact. */
 extern "C" void f_0fa928(MapOwner *o)
 {
-    char *base = D_23c820;
+    char *base = g_mapManager;
     char *areas = base + 12240;
     char *s8 = (char *)o + 5792;
     float x = o->m2144;
     float frac = x - (float)(int)x;
     int k = ((int (**)(void *, int, int))o->vt)[54](o, *(int *)(s8 + 428), 10);
-    int j = f_0e2690(areas, k + 1);
+    int j = CourseAreas8f_0e2690(areas, k + 1);
     short s0, s2, s4;
     Vec4 pk, pj, d, q, t, tc;
     float h, dh, f20, f22;
@@ -184,15 +184,15 @@ extern "C" void f_0fa928(MapOwner *o)
         float rj = *(float *)(o->recs + j * 8);
         f20 = (rk + (rj - rk) * frac) * 1.024f;
         if (o->car.m12 < 0.0f) {
-            f_0e3a74(areas, k, &s2, &s0);
-            f_0e3a74(areas, j, &s4, &s0);
+            CourseAreas8f_0e3a74(areas, k, &s2, &s0);
+            CourseAreas8f_0e3a74(areas, j, &s4, &s0);
             f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 1.0f + f20 - 2.0f;
             if (f22 < 0.0f)
                 f22 = 0.0f;
             f22 = f22 * o->car.m12 + f20;
         } else {
-            f_0e3a74(areas, k, &s0, &s2);
-            f_0e3a74(areas, j, &s0, &s4);
+            CourseAreas8f_0e3a74(areas, k, &s0, &s2);
+            CourseAreas8f_0e3a74(areas, j, &s0, &s4);
             f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 1.0f + f20 - 2.0f;
             if (f22 < 0.0f)
                 f22 = 0.0f;
@@ -200,32 +200,32 @@ extern "C" void f_0fa928(MapOwner *o)
         }
     } else {
         if (o->car.m20f < 0.0f) {
-            f_0e3a74(areas, k, &s2, &s0);
-            f_0e3a74(areas, j, &s4, &s0);
+            CourseAreas8f_0e3a74(areas, k, &s2, &s0);
+            CourseAreas8f_0e3a74(areas, j, &s4, &s0);
         } else {
-            f_0e3a74(areas, k, &s0, &s2);
-            f_0e3a74(areas, j, &s0, &s4);
+            CourseAreas8f_0e3a74(areas, k, &s0, &s2);
+            CourseAreas8f_0e3a74(areas, j, &s0, &s4);
         }
         f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 2.0f;
         f22 = f22 * o->car.m20f;
     }
 
-    f_0e1ff8(areas, (float)k, (float *)&pk, &pk.y, &pk.z);
-    f_0e1ff8(areas, (float)j, (float *)&pj, &pj.y, &pj.z);
-    f_0a5e88(&d, &pj, &pk);
+    CourseAreas8f_0e1ff8(areas, (float)k, (float *)&pk, &pk.y, &pk.z);
+    CourseAreas8f_0e1ff8(areas, (float)j, (float *)&pj, &pj.y, &pj.z);
+    Vec3SubInl(&d, &pj, &pk);
     q = d;
-    f_0a5e1c(&q, frac);
-    f_0a5dc8(&q, &pk);
+    Vec3ScaleSelf(&q, frac);
+    Vec3AddSelf(&q, &pk);
     q.y = -q.y;
     q.z = -q.z;
     q.w = 1.0f;
-    f_0a5e1c(&q, 0.001f);
+    Vec3ScaleSelf(&q, 0.001f);
 
-    h = f_0e2260(areas, k);
-    dh = f_0e2260(areas, j) - h;
-    f_099b98(&dh);
+    h = CourseAreas8f_0e2260(areas, k);
+    dh = CourseAreas8f_0e2260(areas, j) - h;
+    WrapAngleSplitTurn(&dh);
     h = h + dh * frac;
-    f_099b98(&h);
+    WrapAngleSplitTurn(&h);
     {
         float sx = f_09a07c(h);
         q.x = q.x + sx * f22;
@@ -238,10 +238,10 @@ extern "C" void f_0fa928(MapOwner *o)
     d.y = -o->m2140;
     d.z = -o->m2132;
     d.w = 1.0f;
-    f_0a5e1c(&d, 0.001f);
-    f_0a5e88(&t, &q, &d);
+    Vec3ScaleSelf(&d, 0.001f);
+    Vec3SubInl(&t, &q, &d);
     tc = t;
-    f_0a6bf4(&t, (char *)o + 6320, &tc);
+    Vec3TransformBankE100(&t, (char *)o + 6320, &tc);
     tc = t;
     f_09a9dc(tc.z, tc.x);
 }
@@ -309,11 +309,11 @@ cont:
     FLD(s3, 72) = f0;
     f_09ff44(s1);
     a.a = FLD(b, 1136);
-    f_099b98(&a);
+    WrapAngleSplitTurn(&a);
     f_0a082c(s1, a, 2, 0);
-    f_0a6bf4(&t, s1, (struct V4 *)s0);
+    Vec3TransformBankE100(&t, s1, (struct V4 *)s0);
     *(struct V4 *)(b + 1120) = t;
-    f_0a6bf4(&t, b + 672, (struct V4 *)(b + 1120));
+    Vec3TransformBankE100(&t, b + 672, (struct V4 *)(b + 1120));
     *(struct V4 *)(b + 1120) = t;
 }
 
@@ -341,12 +341,12 @@ extern "C" float f_0fafe8(void *unused, const Box *a, const Box *b, int flag)
    sum and global-alloc gives it f1 (f0 holds the 2.0), which is retail's left-arm add.s f1. */
 extern "C" float f_0fb01c(MapOwner *o, int k, float x)
 {
-    char *base = D_23c820;
+    char *base = g_mapManager;
     short a, b;
     float t, den, r = 0.0f;
 
     t = x - *(float *)(o->recs + k * 8) * 1.024f;
-    f_0e3a74(base + 12240, k, &a, &b);
+    CourseAreas8f_0e3a74(base + 12240, k, &a, &b);
     if (t < 0.0f) {
         den = ((float)a * 0.001f - 1.0f) + *(float *)(o->recs + k * 8) * 1.024f;
         r = t / (den - 2.0f);
@@ -372,11 +372,11 @@ extern "C" float f_0fb01c(MapOwner *o, int k, float x)
 extern "C" float f_0fb194(void *self, int i, float x)
 {
     short a, b;
-    char *base = D_23c820;
+    char *base = g_mapManager;
     short v;
     float d;
 
-    f_0e3a74(base + 12240, i, &a, &b);
+    CourseAreas8f_0e3a74(base + 12240, i, &a, &b);
     v = x >= 0.0f ? b : a;
     d = (float)v;
     d *= 0.001f;
@@ -395,8 +395,8 @@ extern "C" float f_0fb240(MapOwner *o, int k, float x)
     short a, b;
     float d;
 
-    char *base = D_23c820;
-    f_0e3a74(base + 12240, k, &a, &b);
+    char *base = g_mapManager;
+    CourseAreas8f_0e3a74(base + 12240, k, &a, &b);
     if (x < 0.0f)
         d = ((float)a * 0.001f - 1.0f) + *(float *)(o->recs + k * 8) * 1.024f;
     else
@@ -414,11 +414,11 @@ extern "C" float f_0fb240(MapOwner *o, int k, float x)
 extern "C" float f_0fb364(void *self, int i, float x)
 {
     short a, b;
-    char *base = D_23c820;
+    char *base = g_mapManager;
     short v;
     float d;
 
-    f_0e3a74(base + 12240, i, &a, &b);
+    CourseAreas8f_0e3a74(base + 12240, i, &a, &b);
     v = x >= 0.0f ? b : a;
     d = (float)v;
     d *= 0.001f;
@@ -492,9 +492,9 @@ extern "C" void f_0fb534(char *o, char *s, char *out)
         INT(out, 4) = 0;
         return;
     }
-    char *base = D_23c820;
+    char *base = g_mapManager;
 
-    f_0e3a74(base + 12240, INT(s, 428), &a, &b);
+    CourseAreas8f_0e3a74(base + 12240, INT(s, 428), &a, &b);
     m = FLD(s, 444);
     if (m < 0.0f) {
         t2 = (((float)b * 0.001f - m) - 2.0f) * 0.5f;
@@ -759,7 +759,7 @@ extern "C" char *f_0fbbe8(char *o)
    and calls the owner's virtual step with 1 or 0. Not yet byte-exact. */
 extern "C" void f_0fbe28(MapOwner *o)
 {
-    char *base = D_23c820;
+    char *base = g_mapManager;
     char *areas = base + 12240;
     char *s2 = (char *)o + 5792;
     CarBlock *car = &o->car;
@@ -767,7 +767,7 @@ extern "C" void f_0fbe28(MapOwner *o)
     char *p;
     int i;
 
-    f_0e3a74(areas, *(int *)(s2 + 428), &m16s, &m14s);
+    CourseAreas8f_0e3a74(areas, *(int *)(s2 + 428), &m16s, &m14s);
     car->m72 = -((float)m16s * 0.001f - 2.0f);
     car->m76 = (float)m14s * 0.001f - 2.0f;
 
@@ -948,13 +948,13 @@ extern "C" void f_0fc2e8(char *o)
     }
     if (!(FLD(c, 28) <= 0.0f))
         return;
-    r1 = f_0c2b7c(p + 1272);
+    r1 = RandomStepFloat(p + 1272);
     t = (r1 - 0.5f) * 0.2f;
     FLD(c, 32) = 1.0f;
     FLD(c, 8) = t;
     FLD(c, 36) = t - FLD(c, 12);
     FLD(c, 24) = 1.0f;
-    r2 = f_0c2b7c(p + 1272);
+    r2 = RandomStepFloat(p + 1272);
     FLD(c, 28) = r2 + 1.0f;
 }
 
@@ -1097,7 +1097,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
 {
     char *s8 = (char *)o + 5792;
     CarBlock *car = (CarBlock *)((char *)o + 7092);
-    char *base = D_23c820;
+    char *base = g_mapManager;
     char *areas = base + 12240;
     volatile float acc0 = 0.0f;
     volatile float acc4 = 0.0f;
@@ -1115,14 +1115,14 @@ extern "C" void f_0fc6e8(MapOwner *o)
         m = 10.0f;
     }
 
-    ang = f_0c2bd0(car->m112, *(float *)(s8 + 992));
+    ang = AngleDifference(car->m112, *(float *)(s8 + 992));
     t = ang + *(float *)(s8 + 992);
     if (3.14159265f < t)
         t -= 6.28318548f;
     else if (t < -3.14159265f)
         t += 6.28318548f;
 
-    i = f_0e2690(areas, *(int *)(s8 + 428) + (int)(car->m88 / 2.5f));
+    i = CourseAreas8f_0e2690(areas, *(int *)(s8 + 428) + (int)(car->m88 / 2.5f));
     if (ang < 0.0f)
         acc0 += ang;
     else
@@ -1143,7 +1143,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
                     w -= 6.28318548f;
                 else if (w < -3.14159265f)
                     w += 6.28318548f;
-                ang = f_0c2bd0(t, w);
+                ang = AngleDifference(t, w);
                 f20 = ang;
                 if (3.14159265f < ang)
                     f20 = ang - 6.28318548f;
@@ -1162,14 +1162,14 @@ extern "C" void f_0fc6e8(MapOwner *o)
                 if (peak < (f20 < 0.0f ? -f20 : f20))
                     peak = f20;
                 m -= 1.024f;
-                i = f_0e2690(areas, i + 1);
+                i = CourseAreas8f_0e2690(areas, i + 1);
                 t = w;
             } while (0.0f < m);
         }
     } else {
         if (0.0f < m) {
             do {
-                float a = f_0e2260(areas, i) + 1.57079637f;
+                float a = CourseAreas8f_0e2260(areas, i) + 1.57079637f;
                 if (3.14159265f < a)
                     a -= 6.28318548f;
                 else if (a < -3.14159265f)
@@ -1191,13 +1191,13 @@ extern "C" void f_0fc6e8(MapOwner *o)
                 }
                 if (peak < (f20 < 0.0f ? -f20 : f20))
                     peak = f20;
-                a = f_0e2260(areas, i) + 1.57079637f;
+                a = CourseAreas8f_0e2260(areas, i) + 1.57079637f;
                 if (3.14159265f < a)
                     a -= 6.28318548f;
                 else if (a < -3.14159265f)
                     a += 6.28318548f;
                 m -= 1.024f;
-                i = f_0e2690(areas, i + 1);
+                i = CourseAreas8f_0e2690(areas, i + 1);
                 t = a;
             } while (0.0f < m);
         }
@@ -1217,7 +1217,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
    with a derived bound at +140. Not yet byte-exact. */
 extern "C" void f_0fcc08(char *o)
 {
-    char *base = D_23c820;
+    char *base = g_mapManager;
     char *areas = base + 12240;
     char *c = o + 7092;
     char *p = o + 5792;
@@ -1232,23 +1232,23 @@ extern "C" void f_0fcc08(char *o)
         return;
     v = INT(p, 428);
     f22 = (float)v;
-    f21 = f_0e2260(areas, v);
+    f21 = CourseAreas8f_0e2260(areas, v);
     f23 = 0.0f;
     n = 2;
     do {
         f20 = f21;
         f22 = f22 + FLD(p, 1096);
-        idx = f_0e2690(areas, (int)f22);
+        idx = CourseAreas8f_0e2690(areas, (int)f22);
         INT(c, 132) = idx;
-        val = f_0e2260(areas, idx);
+        val = CourseAreas8f_0e2260(areas, idx);
         f21 = val;
-        f23 = f23 + f_0c2bd0(val, f20) * half;
+        f23 = f23 + AngleDifference(val, f20) * half;
         n--;
     } while (n >= 0);
     FLD(c, 144) = f23;
-    r = f_0c2b7c(p + 1272);
+    r = RandomStepFloat(p + 1272);
     FLD(c, 144) = FLD(c, 144) * ((r * 0.4f - 0.2f) + 1.0f);
-    r2 = f_0c2b7c(p + 1272);
+    r2 = RandomStepFloat(p + 1272);
     FLD(c, 140) = (r2 + 3.0f) - half;
     INT(c, 128) = 1;
     FLD(c, 136) = 0.0f;
@@ -1303,7 +1303,7 @@ extern "C" void f_0fcd88(char *o)
         s1 = 1;
     fa[1] = (float)INT(c, 132);
     fa[0] = (float)INT(p, 428);
-    if ((int)f_0af380(fa, &fa[1]) >= 0)
+    if ((int)AngleDiffWrap(fa, &fa[1]) >= 0)
         s1 = 1;
     if (s1 == 0)
         return;
@@ -1415,7 +1415,7 @@ extern "C" void f_0fd184(char *o)
 
     r1 = ((float (*)(void *))vt[55])(o);
     FLD(car, 112) = r1;
-    x = f_0c2bd0(r1, FLD(car, 124));
+    x = AngleDifference(r1, FLD(car, 124));
     t1 = FLD(s3, 8) * FLD(o, 9928) * FLD(o, 9668);
     if (t1 < x) {
         x = t1;
@@ -1424,7 +1424,7 @@ extern "C" void f_0fd184(char *o)
         if (x < t2)
             x = t2;
     }
-    x2 = f_0c2bd0(x, FLD(car, 120));
+    x2 = AngleDifference(x, FLD(car, 120));
     FLD(car, 120) = FLD(car, 120) + x2 * 30.0f * 0.01666666753590107f;
     f0 = f_09a9dc(FLD(b, 224), FLD(b, 232));
     f0 = -f0;
@@ -1438,13 +1438,13 @@ extern "C" void f_0fd184(char *o)
             FLD(car, 124) = s + 6.2831854820251465f;
     }
     sp.a = FLD(b, 20) + 1.5707963705062866f;
-    f_099b98(&sp);
+    WrapAngleSplitTurn(&sp);
     a = sp.a;
     if (3.1415927410125732f < a)
         a = a - 6.2831854820251465f;
     else if (a < -3.1415927410125732f)
         a = a + 6.2831854820251465f;
-    x3 = f_0c2bd0(FLD(car, 124), a);
+    x3 = AngleDifference(FLD(car, 124), a);
     f1 = x3 * 0.01666666753590107f;
     f1 = f1 / 0.05000000074505806f;
     FLD(b, 912) = f1;
@@ -1456,7 +1456,7 @@ extern "C" void f_0fd184(char *o)
         FLD(b, 912) = f1 - 6.2831854820251465f;
     else if (f1 < -3.1415927410125732f)
         FLD(b, 912) = f1 + 6.2831854820251465f;
-    x4 = f_0c2bd0(FLD(car, 124), FLD(b, 964));
+    x4 = AngleDifference(FLD(car, 124), FLD(b, 964));
     if (INT(b, 1020) >= 3) {
         f0 = x4 * 0.01666666753590107f;
         f0 = f0 / 0.05000000074505806f;

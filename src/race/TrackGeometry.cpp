@@ -162,7 +162,7 @@ union Angle {
 
 extern "C" {
 float f_09a9dc(float x, float z);
-Angle *f_099b98(Angle *a);
+Angle *WrapAngleSplitTurn(Angle *a);
 void f_09b394(Angle a, float *x, float *y);
 }
 
@@ -170,7 +170,7 @@ void f_09b394(Angle a, float *x, float *y);
    WHAT IT DOES: Turns both points by the negated heading of the first point (its angle about
    the origin, wrapped and applied as a rotation to each), then returns whether the second point
    lies at a negative x, or the first's x is less than the second's.
-   f_099b98 returns its argument; with that prototype v0 stays live across the call as in retail. */
+   WrapAngleSplitTurn returns its argument; with that prototype v0 stays live across the call as in retail. */
 int f_0b1a78(const Vec2 *a, const Vec2 *b)
 {
     Vec2 p = *a;
@@ -178,11 +178,11 @@ int f_0b1a78(const Vec2 *a, const Vec2 *b)
     float ang = -f_09a9dc(a->y, a->x);
     Angle t1;
     t1.a = ang;
-    f_099b98(&t1);
+    WrapAngleSplitTurn(&t1);
     f_09b394(t1, &p.x, &p.y);
     Angle t2;
     t2.a = ang;
-    f_099b98(&t2);
+    WrapAngleSplitTurn(&t2);
     f_09b394(t2, &q.x, &q.y);
     if (q.x < 0.0f)
         return 1;
@@ -203,11 +203,11 @@ int f_0b1988(const Vec2 *a, const Vec2 *b, const Vec2 *c)
     float ang = -f_09a9dc(p.y, p.x);
     Angle t1;
     t1.a = ang;
-    f_099b98(&t1);
+    WrapAngleSplitTurn(&t1);
     f_09b394(t1, &p.x, &p.y);
     Angle t2;
     t2.a = ang;
-    f_099b98(&t2);
+    WrapAngleSplitTurn(&t2);
     f_09b394(t2, &q.x, &q.y);
     if (q.x < 0.0f)
         return 1;
@@ -243,7 +243,7 @@ struct PlaneList {
 };
 
 extern "C" {
-extern char D_246700;
+extern char g_wallHit;
 int f_0c5998(void *g, void *arr, void *p, int n, unsigned short *out);
 }
 
@@ -260,7 +260,7 @@ int f_0b1bc0(PlaneList *o, int n, float x, float z)
     p.x = x;
     p.y = 0.0f;
     p.z = z;
-    int cnt = f_0c5998(&D_246700, o->m8, &p, n, &out16);
+    int cnt = f_0c5998(&g_wallHit, o->m8, &p, n, &out16);
     o->m0 = (unsigned short)cnt;
     o->m2 = out16;
     if ((cnt & 0xffff) == 0)
@@ -558,7 +558,7 @@ extern "C" int f_0b2a00(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Pt3 *o
         u.x = d.x * s;
         Angle ang;
         ang.a = f_09a86c(u.y, u.x);
-        f_099b98(&ang);
+        WrapAngleSplitTurn(&ang);
         Vec2 v;
         v.x = 0.0f;
         v.y = 1.0f;
@@ -682,7 +682,7 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
     float vLen = Len2(v);
     Angle diff;
     diff.a = vAng - -edgeAng;
-    f_099b98(&diff);
+    WrapAngleSplitTurn(&diff);
     if (diff.a < 0.0f)
         diff.a = -diff.a;
     float along = vLen * f_09a07c(diff.a);
@@ -691,14 +691,14 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
     slide.y = 0.0f;
     Angle t1;
     t1.a = edgeAng;
-    f_099b98(&t1);
+    WrapAngleSplitTurn(&t1);
     f_09b394(t1, &slide.x, &slide.y);
     Vec2 push;
     push.x = 0.0f;
     push.y = eps;
     Angle t2;
     t2.a = edgeAng;
-    f_099b98(&t2);
+    WrapAngleSplitTurn(&t2);
     f_09b394(t2, &push.x, &push.y);
     best.x = slide.x + push.x;
     best.y = slide.y + push.y;
@@ -712,7 +712,7 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
         n = (const PlaneRec *)((const char *)e - 8);
         da.a = -edgeAng + f_09a9dc(n->w - n->y, n->z - n->x);
     }
-    f_099b98(&da);
+    WrapAngleSplitTurn(&da);
     if (da.a < -1.5717964172363281f)
         da.a = da.a + 3.1415927410125732f;
     if (da.a > 1.5717964172363281f)
@@ -749,14 +749,14 @@ extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *
 
 /* The height query of the course areas, reached through the map manager. */
 struct CourseAreas2 {
-    float f_0e2944(float x, float y, float z);
+    float CourseAreas8f_0e2944(float x, float y, float z);
 };
 struct MapMgr2 {
     CourseAreas2 *Areas() { return &m12240; }
     char m0[12240];
     CourseAreas2 m12240;
 };
-extern MapMgr2 D_23c820;
+extern MapMgr2 g_mapManager;
 
 /* TriangleCross2D as f_0b2f18 calls it: a declaration the compiler has not analysed, so the call is
    not a pure-function libcall block (whose REG_EQUAL note would give each argument pseudo a
@@ -766,14 +766,14 @@ float f_0b1b28_call(const Vec2 *a, const Vec2 *b, const Vec2 *c) __asm__("_Z8f_0
 /* The rotation helper used all over the body: wrap the angle, then rotate (x, y) by it.
    The angle temporary is reached through a pointer (as an inlined member call's this would
    be): t itself is a register local turned into ADDRESSOF, which never gets a pseudo as a call
-   argument, but the pointer is a pseudo, so cse1 hands f_099b98 that pointer and loop.c hoists
+   argument, but the pointer is a pseudo, so cse1 hands WrapAngleSplitTurn that pointer and loop.c hoists
    it out of loops (retail's addiu s2,sp,2120 before the outline loop, move a0,s2 inside). */
 static inline void Rot(float ang, float *x, float *y)
 {
     Angle t;
     Angle *p = &t;
     p->a = ang;
-    f_099b98(p);
+    WrapAngleSplitTurn(p);
     f_09b394(t, x, y);
 }
 
@@ -1501,7 +1501,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             f20 = -f_09a9dc(V1808.y, V1808.x);
             float lenv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
             a2172.a = f20 - f21;
-            f_099b98(&a2172);
+            WrapAngleSplitTurn(&a2172);
             if (a2172.a < zero)
                 a2172.a = -a2172.a;
             float along = lenv * f_09a07c(a2172.a);
@@ -1799,8 +1799,8 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     if (result == 0)
         return 0;
     {
-        float h1 = D_23c820.Areas()->f_0e2944(P->x + out3[0], P->y + out3[1], P->z + out3[2]);
-        float h0 = D_23c820.Areas()->f_0e2944(P->x, P->y, P->z);
+        float h1 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x + out3[0], P->y + out3[1], P->z + out3[2]);
+        float h0 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x, P->y, P->z);
         out3[1] = h1 - h0;
         v2080.a[0] = P->x + w.a[0];
         v2080.a[1] = P->y + out3[1];

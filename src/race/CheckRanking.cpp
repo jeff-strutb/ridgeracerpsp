@@ -2,13 +2,13 @@
    one 28-byte standing record per car of the race (the car, its lap, its distance along the
    course, two finishing times and a finished flag), sorts the records into race order after
    every update and copies the sorted cars into a standing table. It also writes the finishing
-   order and times into the race result (D_240800) and decides each car's final time when the
+   order and times into the race result (g_raceResult) and decides each car's final time when the
    leader crosses the line. */
 
 extern "C" {
-void f_00d354(void *log, int level, const char *fmt, ...);
+void Printf(void *log, int level, const char *fmt, ...);
 }
-extern char D_245178[];
+extern char g_logBuffer[];
 
 struct Pair {
     int a;
@@ -60,7 +60,7 @@ struct Race {
     char p52[148];
     RaceLaps *m200;
 };
-extern Race *D_2408f0;
+extern Race *g_raceInfoOwner;
 
 /* The race result (see src/sequence/SingleRaceModeJob.cpp). */
 struct RaceResult {
@@ -69,9 +69,9 @@ struct RaceResult {
     Pair car[14];
     int time[14];
 };
-extern RaceResult D_240800;
+extern RaceResult g_raceResult;
 
-extern int D_27ecd8; /* lap offset added to every car's lap count */
+extern int g_lapOffset; /* lap offset added to every car's lap count */
 extern int D_27ecdc; /* the ranking is by laps */
 
 extern "C" int f_0a8d5c(void *pos, float *at, int a, int b, int c);
@@ -201,7 +201,7 @@ void Entry::f_0eddf8()
         CCar *c = car;
         dist = c->m2144;
         if (D_27ecdc)
-            lap = c->m2212 + D_27ecd8;
+            lap = c->m2212 + g_lapOffset;
         else
             lap = 0;
     }
@@ -242,16 +242,16 @@ CCheckRanking::~CCheckRanking()
    the loop's record address after the car lookup call. The control flow and the stores match. */
 void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single, float f)
 {
-    Race *race = D_2408f0;
+    Race *race = g_raceInfoOwner;
 
     if (m_pSortBuffers) {
         delete[] m_pSortBuffers;
-        f_00d354(D_245178, 16, "Warning(%s): %s\n", "Component::CCheckRanking::InitCheckRanking",
+        Printf(g_logBuffer, 16, "Warning(%s): %s\n", "Component::CCheckRanking::InitCheckRanking",
                  "re-create m_pSortBuffers because already exist");
     }
     if (m_pStandingCarBuffer) {
         delete[] m_pStandingCarBuffer;
-        f_00d354(D_245178, 16, "Warning(%s): %s\n", "Component::CCheckRanking::InitCheckRanking",
+        Printf(g_logBuffer, 16, "Warning(%s): %s\n", "Component::CCheckRanking::InitCheckRanking",
                  "re-create m_pStandingCarBuffer because already exist");
     }
     m4 = ctrl->m12 + ctrl->m16;
@@ -395,14 +395,14 @@ void CCheckRanking::f_0ee3cc()
 void CCheckRanking::f_0ee584()
 {
     f_0ee1d8(0);
-    D_240800.count = m4;
+    g_raceResult.count = m4;
     for (int i = 0; i < m4; i++) {
         Pair p = m_pSortBuffers[i].car->m92;
-        D_240800.car[i] = p;
+        g_raceResult.car[i] = p;
         if (m_pSortBuffers[i].done)
-            D_240800.time[i] = m_pSortBuffers[i].time2;
+            g_raceResult.time[i] = m_pSortBuffers[i].time2;
         else
-            D_240800.time[i] = -1;
+            g_raceResult.time[i] = -1;
     }
 }
 
@@ -489,7 +489,7 @@ void CCheckRanking::f_0ee788()
    not yet compared block by block. */
 void CCheckRanking::f_0ee7a4()
 {
-    Race *race = D_2408f0;
+    Race *race = g_raceInfoOwner;
     int best = 51;
     RaceLaps *g = race->m200;
     int clock = race->m48;
@@ -605,7 +605,7 @@ void CCheckRanking::f_0ee7a4()
    saved register, a 64-byte frame); this build hoists the whole quotient. */
 void CCheckRanking::f_0eec50()
 {
-    Race *race = D_2408f0;
+    Race *race = g_raceInfoOwner;
     int clock = race->m48;
     int k = 0;
     int i;

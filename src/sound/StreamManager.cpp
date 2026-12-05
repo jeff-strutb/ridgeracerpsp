@@ -13,7 +13,7 @@ void f_1114f0(int, int, int, int);
 void f_111554(void);
 void f_111b04(void *work, int n);
 int f_1112a8(void (*callback)(int), int);
-void f_02db68(void *screen, int x, int y, int z, int color, const char *fmt, ...);
+void DebugPrint(void *screen, int x, int y, int z, int color, const char *fmt, ...);
 }
 
 /* The stream library's set up values. */
@@ -139,7 +139,7 @@ void CStreamManager::f_096048()
 {
     int disc = D_242cb0.f_09662c();
     int track = D_242cb0.f_09664c();
-    f_02db68(D_24517c, 8192, 2, 20, 0xffffff, "BGM: DISC[%d] TRACK[%d]", disc, track + 1);
+    DebugPrint(D_24517c, 8192, 2, 20, 0xffffff, "BGM: DISC[%d] TRACK[%d]", disc, track + 1);
     D_242cb0.f_0969ac();
     D_242cb0.f_09694c();
 }
@@ -158,7 +158,7 @@ void CStreamManager::f_0960cc()
 }
 
 /* The stream manager the game uses. */
-CStreamManager D_242ca8;
+CStreamManager g_streamManager;
 
 /* @implements 0x09615c us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global stream manager at startup (its destructor does

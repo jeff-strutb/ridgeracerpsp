@@ -43,8 +43,8 @@ public:
 }
 
 extern DB::CDataBase D_24504c;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 
 class CMenuBgm {
 public:
@@ -76,7 +76,7 @@ public:
     float vol[27][24];
 };
 
-static CMenuBgm D_242e14;
+static CMenuBgm g_menuBgm;
 
 /* @implements 0x097344 us _ZN8CMenuBgmC2Ev
    WHAT IT DOES: Constructs the 24 voices, resets the play state and clears the tone table
@@ -313,8 +313,8 @@ int CMenuBgm::MenuPartToTablePart(int part)
 /* @draft 0x097cbc us LoadMenuToneTable
    WHAT IT DOES: Loads the tone table from the menu music database: for each mode and part
    row, each tone's on flag, fade time and volume (three columns per tone).
-   Remaining difference: retail rebuilds the addresses of D_24063c and D_1a211c before each
-   copy (only D_24063c's high half is kept in s6) and keeps the tone counter in a stack slot
+   Remaining difference: retail rebuilds the addresses of g_cellValue and s_cellSize before each
+   copy (only g_cellValue's high half is kept in s6) and keeps the tone counter in a stack slot
    (not reversed into a down-counter); here loop.c hoists both addresses into saved registers,
    reverses the counter and spills the mode and part instead. Five loop spellings (column
    as i * 3, a separate column counter, row local, database pointer inside the loop) give
@@ -328,14 +328,14 @@ void CMenuBgm::LoadMenuToneTable()
             for (i = 0; i < 24; i++) {
                 char *f;
                 f = db->f_0368e8(0, db->f_036984(0, m * 3 + p, db->rowName, db->rows), i * 3, 0);
-                memcpy(D_24063c, f, D_1a211c[1]);
-                tone[m * 3 + p][i] = D_24063c[0];
+                memcpy(g_cellValue, f, s_cellSize[1]);
+                tone[m * 3 + p][i] = g_cellValue[0];
                 f = db->f_0368e8(0, db->f_036984(0, m * 3 + p, db->rowName, db->rows), i * 3 + 1, 0);
-                memcpy(D_24063c, f, D_1a211c[2]);
-                fade[m * 3 + p][i] = *(short *)D_24063c;
+                memcpy(g_cellValue, f, s_cellSize[2]);
+                fade[m * 3 + p][i] = *(short *)g_cellValue;
                 f = db->f_0368e8(0, db->f_036984(0, m * 3 + p, db->rowName, db->rows), i * 3 + 2, 0);
-                memcpy(D_24063c, f, D_1a211c[4]);
-                vol[m * 3 + p][i] = *(float *)D_24063c;
+                memcpy(g_cellValue, f, s_cellSize[4]);
+                vol[m * 3 + p][i] = *(float *)g_cellValue;
             }
         }
     }

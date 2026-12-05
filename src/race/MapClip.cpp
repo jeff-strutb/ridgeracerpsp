@@ -7,7 +7,7 @@ struct ClipEvents;
 
 extern "C" {
 unsigned int sceKernelGetSystemTimeLow(void);
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 int f_0cc8c8(void *view, void *box, float r);
 void f_0d710c(void *clip, short *list, void *out);
 int f_0d5fd8(ClipEvents *events, int dist, int *out, int start, float x, float z, int def);
@@ -316,7 +316,7 @@ void CMapClip::Build(int c, ClipView *view)
     }
     *p++ = 0x8007;
     if (p - list >= 2000) {
-        f_126f1c("MapClip Buffer overflow");
+        ErrorPrint("MapClip Buffer overflow");
         __asm__ volatile ("break");
     }
 }

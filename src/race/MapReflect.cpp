@@ -10,7 +10,7 @@ void *f_021b38(unsigned int size);
 void f_028c70(void);
 void f_028ca8(void);
 unsigned int *f_0249a0(void *tex, unsigned int *p);
-unsigned int *f_02dde8(unsigned int *p);
+unsigned int *WriteDitherCourse(unsigned int *p);
 void f_02b854(int reflect, void *buf, unsigned int *p, void *mesh, void **bufp, unsigned int **pp);
 }
 
@@ -22,7 +22,7 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 extern "C" char *f_036984(CTable *t, const char *key, int i, int *index, int count);
 
 /* A record found in a database table. */
@@ -174,7 +174,7 @@ struct CourseColor {
 extern CourseColor D_23f9a0;
 
 /* The map manager (src/race/MapManager.cpp): the course red and its frame counter. */
-extern char D_23c820[];
+extern char g_mapManager[];
 
 /* A scrolling texture: kind 1 scrolls by (u, v) every (uFrames, vFrames) frames. */
 struct Scroll {
@@ -294,7 +294,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
         *p++ = 0x20000000;
         *p++ = 0xe90000ff;
     }
-    p = f_02dde8(p);
+    p = WriteDitherCourse(p);
     *p++ = 0x20000001;
     while ((code = *c) != 0x8007) {
         step = 1;
@@ -326,7 +326,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
                     *p++ = 0x4a000000;
                     *p++ = 0x4b000000;
                 } else if (s->kind == 1) {
-                    int frame = *(int *)(D_23c820 + 13004);
+                    int frame = *(int *)(g_mapManager + 13004);
                     float u = s->u * (float)(frame / (int)s->uFrames);
                     float v = s->v * (float)(frame / (int)s->vFrames);
                     u -= floorf(u);
@@ -339,7 +339,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
                     *p++ = (FloatBits(v) >> 8) | 0x4b000000;
                 }
                 if (g->flags & 1) {
-                    int r = (int)(*(float *)(D_23c820 + 12672) * 255.0f);
+                    int r = (int)(*(float *)(g_mapManager + 12672) * 255.0f);
                     int gr = (int)(D_23f9a0.g * 255.0f);
                     int b = (int)(D_23f9a0.b * 255.0f);
                     *p++ = (r | gr << 8 | b << 16) | 0x5c000000;
@@ -435,7 +435,7 @@ extern "C" void f_02c870(void)
     Rec r;
     const char *n = "Mountain_N";
     if (n)
-        r.rec = f_036984(&D_2407a8, n, 0, D_2407a8.index, D_2407a8.count);
+        r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     m->m0 = r;

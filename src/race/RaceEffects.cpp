@@ -7,15 +7,15 @@
 extern "C" {
 unsigned int *f_0216d8(void);
 void f_0216e8(unsigned int *p);
-unsigned int *f_02df08(unsigned int *p);
-unsigned int *f_02dba8(unsigned int *p);
+unsigned int *WriteDitherAlternating(unsigned int *p);
+unsigned int *WriteDither(unsigned int *p);
 void *f_005c34(char *seq, const char *name);
 void *f_022de4(int area, void *file, int id);
 void f_0cdbc4(void *m, void *out);
 unsigned int *f_0cc584(void *view, unsigned int *p);
 }
 
-extern char D_1dd6b0[];
+extern char g_sequence[];
 
 struct Vec4 {
     float x, y, z, w;
@@ -183,12 +183,12 @@ void CRaceEffects::f_031cbc(View *view)
     char *out = m144;
     f_0cdbc4(view->m288, out);
     unsigned int *p = f_0216d8();
-    p = f_02df08(p);
+    p = WriteDitherAlternating(p);
     p = f_0362a8(&leaves, p);
     p = f_033034(&skid, view, p);
     p = f_032298(&particles, view, p);
     p = f_0cc584(view, p);
-    p = f_02dba8(p);
+    p = WriteDither(p);
     f_0216e8(p);
 }
 
@@ -244,7 +244,7 @@ void CRaceEffects::f_031e4c(int a, const Vec4 *pos, int b)
    fire, nitro, black (skid) mark, smoke, leaf and sunshine. */
 void CRaceEffects::f_031e8c()
 {
-    char *seq = D_1dd6b0;
+    char *seq = g_sequence;
     f_022de4(1, f_005c34(seq, "Spark"), 0xa000001);
     f_022de4(1, f_005c34(seq, "BackFireTex"), 0xa000002);
     f_022de4(1, f_005c34(seq, "NitroTex"), 0xa000007);

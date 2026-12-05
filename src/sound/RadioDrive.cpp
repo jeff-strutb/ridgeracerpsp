@@ -16,10 +16,10 @@ struct CTable {
     int *index;
     char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
 };
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 extern "C" char *f_036984(CTable *t, const char *key, int i, int *index, int count);
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 
 /* A record found in a database table. */
 struct Rec {
@@ -151,32 +151,32 @@ int RadioDrive::f_0938ac(const char *course)
             m4 = i;
             Rec r;
             if (course)
-                r.rec = f_036984(&D_2407a8, course, 0, D_2407a8.index, D_2407a8.count);
+                r.rec = f_036984(&g_courseDataBase, course, 0, g_courseDataBase.index, g_courseDataBase.count);
             else
                 r.rec = 0;
             m8 = (int)r.rec;
             f_093f90("RadioDrive: Setup Course[%s] index[%i]\n", r.rec, m4);
-            char *f = D_2407a8.f_0368e8("LastCornerRzp", r.rec, 0, 0);
-            int size = D_1a211c[4];
-            memcpy(D_24063c, f, size);
-            m12 = *(float *)D_24063c;
-            memcpy(D_24063c, D_2407a8.f_0368e8("LastStraightRzp", r.rec, 0, 0), size);
-            m16 = *(float *)D_24063c;
+            char *f = g_courseDataBase.f_0368e8("LastCornerRzp", r.rec, 0, 0);
+            int size = s_cellSize[4];
+            memcpy(g_cellValue, f, size);
+            m12 = *(float *)g_cellValue;
+            memcpy(g_cellValue, g_courseDataBase.f_0368e8("LastStraightRzp", r.rec, 0, 0), size);
+            m16 = *(float *)g_cellValue;
             for (j = 0; j < 4; j++) {
-                char *g = D_2407a8.f_0368e8("DjJump_0", r.rec, j, 0);
-                int n = D_1a211c[1];
-                memcpy(D_24063c, g, n);
-                m20[j] = D_24063c[0];
-                memcpy(D_24063c, D_2407a8.f_0368e8("JumpLarge_0", r.rec, j, 0), n);
-                m36[j] = D_24063c[0];
+                char *g = g_courseDataBase.f_0368e8("DjJump_0", r.rec, j, 0);
+                int n = s_cellSize[1];
+                memcpy(g_cellValue, g, n);
+                m20[j] = g_cellValue[0];
+                memcpy(g_cellValue, g_courseDataBase.f_0368e8("JumpLarge_0", r.rec, j, 0), n);
+                m36[j] = g_cellValue[0];
             }
             for (j = 0; j < 3; j++) {
-                char *g = D_2407a8.f_0368e8("DJCorner_0", r.rec, j, 0);
-                int n = D_1a211c[1];
-                memcpy(D_24063c, g, n);
-                m52[j] = D_24063c[0];
-                memcpy(D_24063c, D_2407a8.f_0368e8("DJDrift_0", r.rec, j, 0), n);
-                m64[j] = D_24063c[0];
+                char *g = g_courseDataBase.f_0368e8("DJCorner_0", r.rec, j, 0);
+                int n = s_cellSize[1];
+                memcpy(g_cellValue, g, n);
+                m52[j] = g_cellValue[0];
+                memcpy(g_cellValue, g_courseDataBase.f_0368e8("DJDrift_0", r.rec, j, 0), n);
+                m64[j] = g_cellValue[0];
             }
             return 0;
         }

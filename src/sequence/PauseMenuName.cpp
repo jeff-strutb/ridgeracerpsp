@@ -12,7 +12,7 @@ struct CGameMode {
     int m16;
 };
 
-extern CGameMode *D_2407fc;
+extern CGameMode *g_raceInfo;
 
 /* @implements 0x093680 us f_093680
    WHAT IT DOES: Returns the pause menu resource name for the current language (1 English,
@@ -22,19 +22,19 @@ const char *f_093680(void)
 {
     const char *name;
     if (f_01c260() == 1)
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuEN" : "PauseMenuEN";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuEN" : "PauseMenuEN";
     else if (f_01c260() == 2)
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuFR" : "PauseMenuFR";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuFR" : "PauseMenuFR";
     else if (f_01c260() == 3)
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuSP" : "PauseMenuSP";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuSP" : "PauseMenuSP";
     else if (f_01c260() == 4)
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuGE" : "PauseMenuGE";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuGE" : "PauseMenuGE";
     else if (f_01c260() == 5)
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuIT" : "PauseMenuIT";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuIT" : "PauseMenuIT";
     else if (f_01c260() == 6)
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuAM" : "PauseMenuAM";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuAM" : "PauseMenuAM";
     else
-        name = D_2407fc->m16 == 3 ? "WirelessPauseMenuEN" : "PauseMenuEN";
+        name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuEN" : "PauseMenuEN";
     return name;
 }
 

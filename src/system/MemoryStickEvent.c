@@ -11,10 +11,10 @@ void f_00600c(void)
     D_1e8ec0 = 0;
 }
 
-/* @implements 0x006018 us f_006018
+/* @implements 0x006018 us WasStickInserted
    WHAT IT DOES: Returns whether a memory stick has been inserted since the flag was last
    cleared. */
-unsigned char f_006018(void)
+unsigned char WasStickInserted(void)
 {
     return D_1e8ec0;
 }

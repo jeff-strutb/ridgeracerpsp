@@ -32,8 +32,8 @@ struct Dir {
 
 extern "C" {
 void f_028e9c(const Matrix *m);
-Vec4 *f_027f3c(Vec4 *d, const Vec4 *a);
-float f_027ebc(const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
+float Vec3Dot(const Vec4 *a, const Vec4 *b);
 }
 
 
@@ -98,7 +98,7 @@ struct MapMgr {
     char p0[12824];
     Col3 smoke;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 extern Col3 D_27f15c;
 
 /* The parts of a race car this file reads and keeps. */
@@ -182,7 +182,7 @@ void f_100ef8(RaceCar *c)
         c->skidWait[i] = 0;
     }
     c->dustWheel = 0;
-    mm = &D_23c820;
+    mm = &g_mapManager;
     Copy(&D_27f15c, &mm->smoke);
     c->flameWait = c->flameOn = 0;
 }
@@ -243,7 +243,7 @@ static const Vec4 D_1b0580 = { 0.0f, -200.0f, 2500.0f, 0.0f };
             (c)->exhaustDist = 0;                                                \
             off = D_1b0580;                                                      \
             f_028e9c(&(c)->mtx);                                                 \
-            f_027f3c(&p, &off);                                                  \
+            Vec3TransformPoint(&p, &off);                                                  \
             r = (unsigned int)(((unsigned char *)&col)[0] * 255) >> 8;           \
             g = (unsigned int)(((unsigned char *)&col)[1] * 255) >> 8;           \
             b = (unsigned int)(((unsigned char *)&col)[2] * 255) >> 8;           \
@@ -436,7 +436,7 @@ void f_10177c(RaceCar *c, int idx)
     t = &c->tyres;
     if (D_1d5e28[t->surface[2]].flame && D_1d5e28[t->surface[3]].flame &&
         !(c->load[3] < 0.8f && c->load[2] < 0.8f) && !(c->speed < D_1d1b34) &&
-        !(f_027ebc(&D_1b0590, &m->r[1]) < 0.998f)) {
+        !(Vec3Dot(&D_1b0590, &m->r[1]) < 0.998f)) {
         float sum = c->load[3] + c->load[2];
 
         if (sum != 0.0f && 0.8f < sum * 0.5f && c->flameOn < 50 && !(c->flameWait < 60)) {

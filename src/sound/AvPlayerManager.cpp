@@ -39,7 +39,7 @@ struct CCustomController {
     int f_04311c();
     int f_04316c();
 };
-extern CCustomController D_1d8910;
+extern CCustomController g_pad;
 extern int D_245194;
 
 /* A track's information, filled by 0x077b0c. */
@@ -106,7 +106,7 @@ public:
     int m256;
 };
 
-static CAvPlayerManager D_245074;
+static CAvPlayerManager g_avPlayer;
 
 /* @implements 0x09816c us _ZN16CAvPlayerManagerC2Ev
    WHAT IT DOES: Constructs the two voices and initialises the player (base object
@@ -315,8 +315,8 @@ void CAvPlayerManager::f_098674()
 void CAvPlayerManager::f_0986d8()
 {
     int pad = D_245194;
-    int x = D_1d8910.f_04311c();
-    int y = D_1d8910.f_04316c();
+    int x = g_pad.f_04311c();
+    int y = g_pad.f_04316c();
     if ((pad & 0x80) || x < 0)
         f_098824(3);
     if ((pad & 0x20) || x > 0)

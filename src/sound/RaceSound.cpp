@@ -8,7 +8,7 @@
 #include <string.h>
 
 extern "C" {
-void f_00d354(char *buf, int size, const char *fmt, ...);
+void Printf(char *buf, int size, const char *fmt, ...);
 void f_10fcbc(void);
 void f_10c65c(void);
 int f_10c910(signed char);
@@ -150,7 +150,7 @@ union Angle {
 };
 
 extern "C" {
-void f_099b98(Angle *);
+void WrapAngleSplitTurn(Angle *);
 void f_09b394(Angle, float *, float *);
 int f_114114(Vec3 *pos, Vec3 *vel, Vec3 *front, Vec3 *up);
 }
@@ -166,20 +166,20 @@ struct CSampleList {
     CSampleEntry e[1];
 };
 
-extern CSequence D_1dd6b0;
-extern CPackage D_1d8988;
+extern CSequence g_sequence;
+extern CPackage g_soundCommonPackage;
 extern CPackage D_1d8aa0;
 extern CTable D_240740;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern int D_240910;
-extern char D_245178[];
-extern CSound D_23bb4c;
+extern char g_logBuffer[];
+extern CSound g_sound;
 extern CEngine D_249330[];
 extern CEmitter D_24ecc0[];
 extern CEmitter D_251a78;
-extern CMainLoopView *D_1d88a0;
-extern CRaceInfo *D_2407fc;
+extern CMainLoopView *g_mainLoopJob;
+extern CRaceInfo *g_raceInfo;
 extern int D_23f7f8;
 
 class CRaceSound {
@@ -195,7 +195,7 @@ public:
     void f_01d934();
     void f_01d994();
     void f_01dac0(int f);
-    bool Busy() { return D_1d88a0->a || D_1d88a0->b; }
+    bool Busy() { return g_mainLoopJob->a || g_mainLoopJob->b; }
 
     int m0;
     int count;
@@ -237,7 +237,7 @@ void CRaceSound::f_01ca78()
    unhoisted (lui/addiu in each branch) and hoists the engine package's HI into s5; this build
    hoists the sequence manager's full address into s5, which shifts every saved register.
    The sort's inner guard is also tested once (slt/beqzl) here, twice (blez) in retail.
-   (2026-11-16, diagnosis only) The hoisted full address is &D_1a211c (the memcpy size), not the
+   (2026-11-16, diagnosis only) The hoisted full address is &s_cellSize (the memcpy size), not the
    sequence manager: retail builds it inside the loop (lui a0; addiu v1,a0,lo; lw a2,8(v1),
    the +8 not folded into the lo), so retail reads the size through a pointer value, not as a
    constant-array element; the string HIs (CarName s6, MaxRev s7) are what retail hoists. */
@@ -251,14 +251,14 @@ void CRaceSound::f_01ca80()
     for (i = 0; i < count; i++) {
         Pair p;
         if (i == 0) {
-            p = D_1dd6b0.f_003200(0);
+            p = g_sequence.f_003200(0);
             sprintf(name, "%s", D_240740.f_0368e8("CarName", (char *)p.a, 0, 0));
         } else {
-            p = D_1dd6b0.f_0031dc(i - 1);
+            p = g_sequence.f_0031dc(i - 1);
             sprintf(name, "com_%s", D_240740.f_0368e8("CarName", (char *)p.a, 0, 0));
         }
-        memcpy(D_24063c, D_240740.f_0368e8("MaxRev", (char *)p.a, 0, 0), D_1a211c[2]);
-        f_00d354(D_245178, 128, "%s %.1f\n", name, (float)*(short *)D_24063c);
+        memcpy(g_cellValue, D_240740.f_0368e8("MaxRev", (char *)p.a, 0, 0), s_cellSize[2]);
+        Printf(g_logBuffer, 128, "%s %.1f\n", name, (float)*(short *)g_cellValue);
         CSampleList *list = (CSampleList *)D_1d8aa0.f_002acc(name);
         for (j = 0; j < list->count; j++) {
             for (k = 0; k < nSample; k++)
@@ -278,9 +278,9 @@ void CRaceSound::f_01ca80()
             }
         }
     }
-    f_00d354(D_245178, 128, "Use EngineSample List\n");
+    Printf(g_logBuffer, 128, "Use EngineSample List\n");
     for (i = 0; i < nSample; i++)
-        f_00d354(D_245178, 128, "E%03d\n", sample[i] + 1);
+        Printf(g_logBuffer, 128, "E%03d\n", sample[i] + 1);
 }
 
 /* @implements 0x01cd54 us f_01cd54
@@ -291,10 +291,10 @@ void CRaceSound::f_01cd54()
     char name[48];
     int i;
 
-    D_1dd6b0.f_005d4c("Sound_Race_Free");
+    g_sequence.f_005d4c("Sound_Race_Free");
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d_Free", sample[i] + 1);
-        D_1dd6b0.f_005d4c(name);
+        g_sequence.f_005d4c(name);
     }
 }
 
@@ -306,13 +306,13 @@ void CRaceSound::f_01cdf4()
     char name[48];
     int i;
 
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.f_0031c0();
     sprintf(name, "WallSound_%s", (char *)p.a);
-    D_1dd6b0.f_005d4c(name);
-    D_1dd6b0.f_005d4c("Idling");
+    g_sequence.f_005d4c(name);
+    g_sequence.f_005d4c("Idling");
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d", sample[i] + 1);
-        D_1dd6b0.f_005d4c(name);
+        g_sequence.f_005d4c(name);
     }
 }
 
@@ -330,25 +330,25 @@ void CRaceSound::f_01cec4()
     char name[48];
     int i;
 
-    void *hd = D_1d8988.f_002acc("Race");
-    D_23bb4c.f_01c458(hd, D_1dd6b0.f_005a38("Sound_Race_Free")->f_002acc("RaceBd"), 1, 0);
+    void *hd = g_soundCommonPackage.f_002acc("Race");
+    g_sound.f_01c458(hd, g_sequence.f_005a38("Sound_Race_Free")->f_002acc("RaceBd"), 1, 0);
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d", sample[i] + 1);
-        hd = D_1dd6b0.f_005a38(name)->f_002acc("Hd");
+        hd = g_sequence.f_005a38(name)->f_002acc("Hd");
         sprintf(name, "EngineSampleE%03d_Free", sample[i] + 1);
-        D_23bb4c.f_01c458(hd, D_1dd6b0.f_005a38(name)->f_002acc("Bd"), 1, 0);
+        g_sound.f_01c458(hd, g_sequence.f_005a38(name)->f_002acc("Bd"), 1, 0);
     }
     Pair p;
-    p = D_1dd6b0.f_003200(0);
+    p = g_sequence.f_003200(0);
     D_24ecc0[0].f_0ca584(0, D_1d8aa0.f_002acc(D_240740.f_0368e8("CarName", (char *)p.a, 0, 0)));
     nEmitter++;
     for (i = 1; i < count; i++) {
-        p = D_1dd6b0.f_0031dc(i - 1);
+        p = g_sequence.f_0031dc(i - 1);
         sprintf(name, "com_%s", D_240740.f_0368e8("CarName", (char *)p.a, 0, 0));
         D_24ecc0[i].f_0ca584(0, D_1d8aa0.f_002acc(name));
         nEmitter++;
     }
-    D_251a78.f_0ca584(1, D_1d8988.f_002acc("MapDat"));
+    D_251a78.f_0ca584(1, g_soundCommonPackage.f_002acc("MapDat"));
     f_10fcbc();
 }
 
@@ -377,7 +377,7 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
     if (cam)
         camera = cam;
     else
-        f_00d354(D_245178, 128, "No Camera!!!!! Fatal Error\n");
+        Printf(g_logBuffer, 128, "No Camera!!!!! Fatal Error\n");
     m544 = c;
     m84 = 0;
     fade = 1.0f;
@@ -393,15 +393,15 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
     CIdling **ip = idling;
     int off = 0;
     for (int k = 0; k < 6; k++) {
-        *ip++ = (CIdling *)((char *)D_1dd6b0.f_005a38("Idling")->f_002acc("Data") + off);
+        *ip++ = (CIdling *)((char *)g_sequence.f_005a38("Idling")->f_002acc("Data") + off);
         off += sizeof(CIdling);
     }
     for (int n = 0; n < 4; n++)
         m520[n] = f_10c910(n) - f_10c8f4(n);
     m536 = m520[0] + m520[1] + m520[2] + m520[3];
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.f_0031c0();
     m20 = (D_23f7f8 / 2 + 15) / 16 * 16;
-    char *w = (char *)D_1dd6b0.f_005a38("WallSound_")->f_002acc("Dat");
+    char *w = (char *)g_sequence.f_005a38("WallSound_")->f_002acc("Dat");
     wall[0] = w;
     wall[1] = wall[0] + m20;
     wall[2] = wall[1] + m20;
@@ -414,16 +414,16 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
     wall[9] = wall[8] + m20;
     wall[10] = wall[9] + m20;
     wall[11] = wall[10] + m20;
-    if (D_2407fc->m20 == 2) {
-        D_23bb4c.f_01c7a4(4, 70);
-        D_23bb4c.f_01c7a4(5, 70);
-        D_23bb4c.f_01c7a4(6, 70);
-        D_23bb4c.f_01c7a4(7, 70);
+    if (g_raceInfo->m20 == 2) {
+        g_sound.f_01c7a4(4, 70);
+        g_sound.f_01c7a4(5, 70);
+        g_sound.f_01c7a4(6, 70);
+        g_sound.f_01c7a4(7, 70);
     } else {
-        D_23bb4c.f_01c7a4(4, 100);
-        D_23bb4c.f_01c7a4(5, 100);
-        D_23bb4c.f_01c7a4(6, 100);
-        D_23bb4c.f_01c7a4(7, 100);
+        g_sound.f_01c7a4(4, 100);
+        g_sound.f_01c7a4(5, 100);
+        g_sound.f_01c7a4(6, 100);
+        g_sound.f_01c7a4(7, 100);
     }
     f_10ddac(1, 0.0f, 64);
 }
@@ -462,15 +462,15 @@ void CRaceSound::f_01d4b8(int flags)
     Vec4 v(0.0f, 0.0f, -1.0f, 1.0f);
     Angle ang;
     ang.f = cam->m612;
-    f_099b98(&ang);
+    WrapAngleSplitTurn(&ang);
     f_09b394(ang, &v.z, &v.x);
     front.Set(v.x, v.y, v.z);
     v.Set(0.0f, 1.0f, 0.0f, 1.0f);
     up.Set(v.x, v.y, v.z);
     f_114114(&pos, &vel, &front, &up);
-    if (D_2407fc->mode == 3) {
+    if (g_raceInfo->mode == 3) {
         if (fade < 1.0f && 0.0f <= fade) {
-            D_23bb4c.f_01c7a4(3, (int)(fade * 100.0f));
+            g_sound.f_01c7a4(3, (int)(fade * 100.0f));
             f_10ddac(1, fade, 64);
             fade = fade - 0.01f;
         } else if (fade <= 0.0f) {
@@ -545,17 +545,17 @@ void CRaceSound::f_01d994()
     }
     while (nSample > 0) {
         nSample--;
-        D_23bb4c.f_01c578();
+        g_sound.f_01c578();
     }
     for (i = 0; i < 6; i++)
         idling[i] = 0;
     D_251a78.f_0ca77c();
-    D_23bb4c.f_01c578();
-    D_23bb4c.f_01c7a4(4, 0);
-    D_23bb4c.f_01c7a4(5, 0);
-    D_23bb4c.f_01c7a4(6, 0);
-    D_23bb4c.f_01c7a4(7, 0);
-    D_23bb4c.f_01c7a4(3, 100);
+    g_sound.f_01c578();
+    g_sound.f_01c7a4(4, 0);
+    g_sound.f_01c7a4(5, 0);
+    g_sound.f_01c7a4(6, 0);
+    g_sound.f_01c7a4(7, 0);
+    g_sound.f_01c7a4(3, 100);
     f_10ddac(1, 0.8f, 64);
     f_10c65c();
 }

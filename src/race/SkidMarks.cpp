@@ -23,11 +23,11 @@ char *f_021b38(unsigned int size);
 void f_028c70(void);
 void f_028ca8(void);
 void f_028e9c(const Matrix *m);
-float f_027ebc(const Vec4 *a, const Vec4 *b);
-Vec4 *f_027f18(Vec4 *d, const Vec4 *a);
-Vec4 *f_027edc(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
-float f_0e3b3c(void *view, float a, float b);
+float Vec3Dot(const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
+float CourseAreas8f_0e3b3c(void *view, float a, float b);
 }
 
 extern float D_1d1bd4;
@@ -282,13 +282,13 @@ extern "C" int SkidTrackMove(SkidTrack *t, SkidPool *pool, const Vec4 *pos, cons
     float len;
 
     v = Sub(pos, &t->pt[(t->cur + 1) & 1].p);
-    len = f_027ebc(&v, &v);
+    len = Vec3Dot(&v, &v);
 
     if (len == 0.0f)
         return 0;
-    f_027f18(&v, &v);
-    f_027edc(&v, &v, up);
-    f_027e6c(&v, &v, D_1d1bd8);
+    Vec3Normalize(&v, &v);
+    Vec3Cross(&v, &v, up);
+    Vec3Scale(&v, &v, D_1d1bd8);
     SetPoint(&t->pt[t->cur], pos, v, mark, (unsigned int)(alpha * 255.0f));
     if (D_1d1bd4 < len) {
         if (t->count == 1) {
@@ -456,8 +456,8 @@ extern "C" unsigned int *f_035aa0(SkidMarks *m, unsigned int *dl, float x, float
             continue;
         {
         float s0 = r->start, s1 = r->end;
-        a = 1.0f - f_0e3b3c(D_23f7f0, z, s0) / 700.0f;
-        b = 1.0f - f_0e3b3c(D_23f7f0, z, s1) / 700.0f;
+        a = 1.0f - CourseAreas8f_0e3b3c(D_23f7f0, z, s0) / 700.0f;
+        b = 1.0f - CourseAreas8f_0e3b3c(D_23f7f0, z, s1) / 700.0f;
         }
         if (a < 0 && b < 0) {
             if (r->state == 2 && m->keep < pool->used)

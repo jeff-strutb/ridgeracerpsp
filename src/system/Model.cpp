@@ -112,7 +112,7 @@ void f_025364(ModelPrim *p);
 void f_025590(CModel *m, ModelPart *part);
 void f_028d94(Mat *m);
 void f_028e9c(const Mat *m);
-float *f_027f5c(float *d, const float *a);
+float *Vec3TransformDirection(float *d, const float *a);
 void f_02546c(CModel *m);
 unsigned int *f_026898(unsigned int *p, PrimList *l, int idx);
 unsigned int *f_0269e8(unsigned int *p, PrimList *l);
@@ -433,7 +433,7 @@ void f_025590(CModel *m, ModelPart *part)
     lastEnv = 0xffff;
     for (i = 0; i < 2; i++) {
         if ((m->lights >> i) & 1) {
-            f_027f5c(d, m->lightDir[i]);
+            Vec3TransformDirection(d, m->lightDir[i]);
             *p = (0x63000000 + i * 0x03000000) | F24(&d[0]);
             p++;
             *p = (0x64000000 + i * 0x03000000) | F24(&d[1]);
@@ -632,7 +632,7 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
     lastEnv = 0xffff;
     for (i = 0; i < 2; i++) {
         if ((m->lights >> i) & 1) {
-            f_027f5c(d, m->lightDir[i]);
+            Vec3TransformDirection(d, m->lightDir[i]);
             *p = (0x63000000 + i * 0x03000000) | F24(&d[0]);
             p++;
             *p = (0x64000000 + i * 0x03000000) | F24(&d[1]);

@@ -6,8 +6,8 @@
 #include <string.h>
 #include <stdlib.h>
 
-extern "C" void f_00d354(char *buf, int size, const char *fmt, ...);
-extern char D_245178[];
+extern "C" void Printf(char *buf, int size, const char *fmt, ...);
+extern char g_logBuffer[];
 void *f_022de4(int area, void *file, int id);
 
 /* A pair of values the settings hand back by value. */
@@ -30,7 +30,7 @@ struct CSequence {
     void *f_005c34(const char *name);
     void f_005d4c(const char *name);
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 namespace DB {
 class CDataBase {
@@ -57,20 +57,20 @@ public:
 };
 }
 
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 
 /* A computer car's settings. */
 static inline Pair GetS(int i)
 {
-    Pair r = D_1dd6b0.f_0031dc(i);
+    Pair r = g_sequence.f_0031dc(i);
     return r;
 }
 
 /* A player car's settings. */
 static inline Pair GetM(int i)
 {
-    Pair r = D_1dd6b0.f_003200(i);
+    Pair r = g_sequence.f_003200(i);
     return r;
 }
 
@@ -84,21 +84,21 @@ char D_240768[64];
 void f_036cb8(void)
 {
     for (int i = 0; i < 2; i++) {
-        Pair p = D_1dd6b0.f_003200(i);
+        Pair p = g_sequence.f_003200(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_M_Free", D_1dd6b0.f_003200(i).a);
-            D_1dd6b0.f_005d4c(D_240768);
+            sprintf(D_240768, "%s_M_Free", g_sequence.f_003200(i).a);
+            g_sequence.f_005d4c(D_240768);
         }
     }
-    Pair p = D_1dd6b0.f_0031dc(0);
+    Pair p = g_sequence.f_0031dc(0);
     char *n = p.a;
     if (n) {
-        char *c = D_1dd6b0.f_0031dc(0).a;
+        char *c = g_sequence.f_0031dc(0).a;
         char *f = D_240740.f_0368e8("Class", c, 0, 0);
-        memcpy(D_24063c, f, D_1a211c[1]);
-        sprintf(D_240768, "C%d_Free", D_24063c[0]);
-        D_1dd6b0.f_005d4c(D_240768);
+        memcpy(g_cellValue, f, s_cellSize[1]);
+        sprintf(D_240768, "C%d_Free", g_cellValue[0]);
+        g_sequence.f_005d4c(D_240768);
     }
 }
 
@@ -108,24 +108,24 @@ void f_036cb8(void)
 void f_036dec(void)
 {
     for (int i = 0; i < 2; i++) {
-        Pair p = D_1dd6b0.f_003200(i);
+        Pair p = g_sequence.f_003200(i);
         char *n = p.a;
         if (n) {
             const char *col = "CarName";
-            sprintf(D_240768, "%s_M", D_240740.f_0368e8(col, D_1dd6b0.f_003200(i).a, 0, 0));
-            D_1dd6b0.f_005d4c(D_240768);
-            sprintf(D_240768, "%s_M", D_1dd6b0.f_003200(i).a);
-            D_1dd6b0.f_005d4c(D_240768);
+            sprintf(D_240768, "%s_M", D_240740.f_0368e8(col, g_sequence.f_003200(i).a, 0, 0));
+            g_sequence.f_005d4c(D_240768);
+            sprintf(D_240768, "%s_M", g_sequence.f_003200(i).a);
+            g_sequence.f_005d4c(D_240768);
         }
     }
-    Pair p = D_1dd6b0.f_0031dc(0);
+    Pair p = g_sequence.f_0031dc(0);
     char *n = p.a;
     if (n) {
-        char *c = D_1dd6b0.f_0031dc(0).a;
+        char *c = g_sequence.f_0031dc(0).a;
         char *f = D_240740.f_0368e8("Class", c, 0, 0);
-        memcpy(D_24063c, f, D_1a211c[1]);
-        sprintf(D_240768, "C%d", D_24063c[0]);
-        D_1dd6b0.f_005d4c(D_240768);
+        memcpy(g_cellValue, f, s_cellSize[1]);
+        sprintf(D_240768, "C%d", g_cellValue[0]);
+        g_sequence.f_005d4c(D_240768);
     }
 }
 
@@ -134,11 +134,11 @@ void f_036dec(void)
 void f_036f84(void)
 {
     for (int i = 0; i < 14; i++) {
-        Pair p = D_1dd6b0.f_0031dc(i);
+        Pair p = g_sequence.f_0031dc(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_S", D_1dd6b0.f_0031dc(i).a);
-            D_1dd6b0.f_005d4c(D_240768);
+            sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
+            g_sequence.f_005d4c(D_240768);
         }
     }
 }
@@ -148,13 +148,13 @@ void f_036f84(void)
 void f_03702c(void)
 {
     for (int i = 0; i < 14; i++) {
-        Pair p = D_1dd6b0.f_0031dc(i);
+        Pair p = g_sequence.f_0031dc(i);
         char *n = p.a;
         if (n) {
-            sprintf(D_240768, "%s_S", D_1dd6b0.f_0031dc(i).a);
-            D_1dd6b0.f_005d4c(D_240768);
-            sprintf(D_240768, "%s_S", D_1dd6b0.f_0031dc(i).a);
-            D_1dd6b0.f_005d4c(D_240768);
+            sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
+            g_sequence.f_005d4c(D_240768);
+            sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
+            g_sequence.f_005d4c(D_240768);
         }
     }
 }
@@ -178,8 +178,8 @@ void f_037108(void)
         Pair p = GetM(i);
         if (p.a) {
             sprintf(D_240768, "%s_M_Free", p.a);
-            if (!f_022de4(1, D_1dd6b0.f_005a38(D_240768)->f_002acc("Tex"), 0)) {
-                f_00d354(D_245178, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
+            if (!f_022de4(1, g_sequence.f_005a38(D_240768)->f_002acc("Tex"), 0)) {
+                Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
         }
@@ -189,8 +189,8 @@ void f_037108(void)
         if (p.a) {
             sprintf(D_240768, "Tex%d",
                     D_240740.f_036a3c(p.a, (int *)D_240740.rowName, D_240740.rows));
-            if (!f_022de4(1, D_1dd6b0.f_005c34(D_240768), 0)) {
-                f_00d354(D_245178, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
+            if (!f_022de4(1, g_sequence.f_005c34(D_240768), 0)) {
+                Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
         }
@@ -204,11 +204,11 @@ void f_037294(void)
 {
     for (int i = 0; i < 14; i++) {
         Pair p = GetS(i);
-        char *n = D_1dd6b0.f_0031dc(i).a;
+        char *n = g_sequence.f_0031dc(i).a;
         if (n) {
             sprintf(D_240768, "%s_S", p.a);
-            if (!f_022de4(1, D_1dd6b0.f_005a38(D_240768)->f_002acc("Tex"), 0)) {
-                f_00d354(D_245178, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
+            if (!f_022de4(1, g_sequence.f_005a38(D_240768)->f_002acc("Tex"), 0)) {
+                Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
         }

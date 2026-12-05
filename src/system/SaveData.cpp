@@ -26,7 +26,7 @@ struct MainLoopJobView {
     char m0[14];
     unsigned char held;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 struct MsSize {
     unsigned int maxClusters;
@@ -363,7 +363,7 @@ int CSaveData::f_006680()
 {
     int r;
 
-    if (D_1d88a0->held)
+    if (g_mainLoopJob->held)
         return 0;
     f_021b9c();
     r = 0;

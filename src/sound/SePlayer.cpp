@@ -16,7 +16,7 @@ int f_10c764(void *h, float vol);
 int f_10c86c(void *h);
 int f_10d37c(unsigned short ch, int *state);
 }
-extern char D_23bb4c[];
+extern char g_sound[];
 
 /* One playing channel's sound request (36 bytes). */
 struct SeChannel {
@@ -92,7 +92,7 @@ int CSePlayer::f_0f65b0()
     m16 = 0;
     m20 = 0;
     for (int i = 0; i < 16; i++)
-        f_01c618(D_23bb4c, &ch[i]);
+        f_01c618(g_sound, &ch[i]);
     last = 0;
     return 1;
 }
@@ -118,7 +118,7 @@ unsigned short CSePlayer::f_0f6664(const char *name)
     unsigned short h;
     char buf[64];
     sprintf(buf, "Sound/%s", name);
-    f_01c96c(D_23bb4c, buf, 0, &h);
+    f_01c96c(g_sound, buf, 0, &h);
     loads++;
     return h;
 }
@@ -127,7 +127,7 @@ unsigned short CSePlayer::f_0f6664(const char *name)
    WHAT IT DOES: Releases a bank from the sound system and counts it off. */
 void CSePlayer::f_0f66cc()
 {
-    f_01c578(D_23bb4c);
+    f_01c578(g_sound);
     loads--;
 }
 

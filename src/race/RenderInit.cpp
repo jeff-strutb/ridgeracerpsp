@@ -124,20 +124,20 @@ extern int D_254380;
 extern int D_254384;
 extern char *D_254388;
 extern int D_23ff04;
-extern char D_23c820[];
+extern char g_mapManager[];
 extern ModelTable D_23f790;
 extern Mat12 D_1d4c9c;
 extern Mat12 D_1d4ccc;
 extern DrawFn D_1d4aec[];
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 void f_0cc8a0(void *view);
 int f_0cc8c8(void *view, void *c, float r);
 int f_0cc9b8(void *view, void *c, float r);
 void *f_021b38(unsigned int size);
 void f_028c70(void);
 void f_028ca8(void);
-u32 *f_02dba8(u32 *p);
-u32 *f_02dcc8(u32 *p);
+u32 *WriteDither(u32 *p);
+u32 *WriteDither2(u32 *p);
 void f_02b67c(void *planes);
 void f_02b714(void *planes, float d);
 void f_0cb8e8(void *group);
@@ -146,7 +146,7 @@ void f_0fea38(void);
 int f_0fe990(void *self);
 void *f_022d00(void *file, int id);
 void *f_022de4(int area, void *file, int id);
-void f_0cbd88(void *self);
+void FreeTexGroups(void *self);
 void f_0231c8(void *self);
 void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, char **cyl, char **scis);
 }
@@ -261,7 +261,7 @@ extern "C" u32 *f_0d6280(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int
             step = 2;
         } else if (*cmd == 0x8004) {
             idx = cmd[1];
-            dl = f_02dba8(dl);
+            dl = WriteDither(dl);
             step = 2;
             D_25437c = 0;
             if (D_23f790.tab[idx].type == 1) {
@@ -272,9 +272,9 @@ extern "C" u32 *f_0d6280(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int
                 *dl++ = 0xdd000000;
                 *dl++ = 0xdcff0003;
                 *dl++ = 0x24000001;
-                dl = f_02dcc8(dl);
+                dl = WriteDither2(dl);
                 D_25437c = 1;
-                D_254380 = *(int *)(D_23c820 + 12820);
+                D_254380 = *(int *)(g_mapManager + 12820);
             } else if (cull) {
                 *dl++ = 0xdd020000;
                 *dl++ = 0xdcffff01;
@@ -436,11 +436,11 @@ done:
     self->cyl = cyl;
     self->scis = scis;
     if (scis - scis0 > 0x34fff) {
-        f_126f1c("SCISSOR_BUFFER_SIZE overflow");
+        ErrorPrint("SCISSOR_BUFFER_SIZE overflow");
         __asm__ volatile("break");
     }
     if (!(cyl - cyl0 < 8192)) {
-        f_126f1c("CYLINDER_MAP_BUFFER_SIZE overflow");
+        ErrorPrint("CYLINDER_MAP_BUFFER_SIZE overflow");
         __asm__ volatile("break");
     }
     return dl;
@@ -464,7 +464,7 @@ extern "C" void f_0d7114(void *self)
 extern "C" void f_0d711c(void *self)
 {
     if (f_0fe990(self) == 0)
-        f_126f1c("Model Init Failed");
+        ErrorPrint("Model Init Failed");
 }
 
 /* @implements 0x0d7154 us f_0d7154
@@ -477,19 +477,19 @@ extern "C" void f_0d7154(void *self, int unused, int id)
     if (id == -1) {
         r = f_022d00(self, 0);
         if (r == 0)
-            f_126f1c("Texture Init Failed");
+            ErrorPrint("Texture Init Failed");
         return;
     }
     r = f_022de4(id, self, 0);
     if (r == 0)
-        f_126f1c("Texture Init Failed");
+        ErrorPrint("Texture Init Failed");
 }
 
 /* @implements 0x0d71b8 us f_0d71b8
    WHAT IT DOES: Passes its argument on to 0x0cbd88. */
 extern "C" void f_0d71b8(void *self)
 {
-    f_0cbd88(self);
+    FreeTexGroups(self);
 }
 
 /* @implements 0x0d71d4 us f_0d71d4
@@ -550,7 +550,7 @@ struct DrawGroups {
     int cap;
 };
 
-/* The course length word of the map manager at D_23c820. */
+/* The course length word of the map manager at g_mapManager. */
 static inline int MapLen(char *m)
 {
     return *(int *)(m + 13004);
@@ -602,7 +602,7 @@ extern "C" void f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, char **pcyl, ch
                     } else {
                         switch ((unsigned)pos->type) {
                         case 1: {
-                            int len = MapLen(D_23c820);
+                            int len = MapLen(g_mapManager);
                             float u = pos->f4 * (float)(len / (int)pos->f12);
                             float v = pos->f8 * (float)(len / (int)pos->f16);
                             u = u - floorf(u);
@@ -686,7 +686,7 @@ extern "C" {
 extern MapWrap D_23fefc;
 extern char D_2543a0[];
 int f_0cca30(void *view, void *c, float r);
-float f_027ebc(const void *a, const void *b);
+float Vec3Dot(const void *a, const void *b);
 u32 *f_0e4c88(void *m, u32 *p);
 int iprintf(const char *fmt, ...);
 void f_02c984(void *out, u32 *dl, u32 *src, char **outEnd, char **dlEnd);
@@ -781,9 +781,9 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
             for (k = 0; k < 4; k++) {
                 if (mask & (1 << k)) {
                     V4 *pl = &view->planeB[k];
-                    float d32 = f_027ebc(&obj->ax[0], pl);
-                    float d64 = f_027ebc(&obj->ax[2], pl);
-                    float d48 = f_027ebc(&obj->ax[1], pl);
+                    float d32 = Vec3Dot(&obj->ax[0], pl);
+                    float d64 = Vec3Dot(&obj->ax[2], pl);
+                    float d48 = Vec3Dot(&obj->ax[1], pl);
                     float ext;
                     if (d32 < 0.0f)
                         d32 = -d32;
@@ -797,7 +797,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                         ext = ext + d64;
                     ext = ext * 0.5f;
                     pl = &view->planeB[k];
-                    if (!(ext < f_027ebc(&obj->ax[3], pl) + pl->w)) {
+                    if (!(ext < Vec3Dot(&obj->ax[3], pl) + pl->w)) {
                         keep = -1;
                         break;
                     }

@@ -51,8 +51,8 @@ struct TrailVertex {
 
 extern "C" {
 void *f_021b38(int size);
-unsigned int *f_02df08(unsigned int *p);
-unsigned int *f_02dba8(unsigned int *p);
+unsigned int *WriteDitherAlternating(unsigned int *p);
+unsigned int *WriteDither(unsigned int *p);
 }
 
 /* Stores a colour byte by byte (the vertex buffer is not word aligned for the GE's sake). */
@@ -186,7 +186,7 @@ unsigned int *f_026ffc(LightTable *t, const Mat *m, signed char visible, unsigne
 /* @implements 0x027524 us f_027524
    WHAT IT DOES: Writes the GE state for drawing the light trails: identity view and world
    matrices, then depth, culling, texturing and lighting off, additive blending with alpha, and
-   blending on, followed by the common trail state (f_02df08). Returns the end of the list. */
+   blending on, followed by the common trail state (WriteDitherAlternating). Returns the end of the list. */
 unsigned int *f_027524(unsigned int *p)
 {
     *p = 0x3c000000;
@@ -257,12 +257,12 @@ unsigned int *f_027524(unsigned int *p)
     p++;
     *p = 0x21000001;
     p++;
-    return f_02df08(p);
+    return WriteDitherAlternating(p);
 }
 
 /* @implements 0x02769c us f_02769c
    WHAT IT DOES: Ends the light trails' drawing: uploads the given view matrix again (if any),
-   writes the depth mask command and the common closing state (f_02dba8). Returns the end of
+   writes the depth mask command and the common closing state (WriteDither). Returns the end of
    the list. */
 unsigned int *f_02769c(unsigned int *p, const Mat *v)
 {
@@ -296,5 +296,5 @@ unsigned int *f_02769c(unsigned int *p, const Mat *v)
     }
     *p = 0xe7000000;
     p++;
-    return f_02dba8(p);
+    return WriteDither(p);
 }

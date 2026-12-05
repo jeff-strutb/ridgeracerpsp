@@ -15,7 +15,7 @@ int f_0fa768(void);
 int f_0943b4(void *iface);
 }
 
-extern char D_242c90[];
+extern char g_radioInterface[];
 
 namespace Radio {
 
@@ -74,7 +74,7 @@ CStream::~CStream()
    WHAT IT DOES: Loads a sound file of the voice bank in use into both voice channels. */
 int CStream::f_0f98a4(int table, int file)
 {
-    unsigned short bank = f_0943b4(D_242c90);
+    unsigned short bank = f_0943b4(g_radioInterface);
     f_0fa354(m4, bank, file);
     return f_0fa354(m0, bank, file);
 }

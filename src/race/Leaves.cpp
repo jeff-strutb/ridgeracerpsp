@@ -27,15 +27,15 @@ unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 void f_028c70(void);
 void f_028ca8(void);
 void f_028d94(Matrix *m);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_0284bc(float a);
 void f_02853c(float a);
 void f_02880c(float x, float y, float z);
 void f_02884c(float x, float y, float z);
-Vec4 *f_027dc8(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
+Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 union Angle;
-Angle *f_0ccaec(Angle *a);
+Angle *WrapAngle(Angle *a);
 }
 
 /* An angle in radians. */
@@ -199,18 +199,18 @@ void CLeaves::f_035ff8()
                                  : "+m"(e->vel) : "m"(e->gust), "m"(e->t) : "memory");
                 e->t += e->dt;
             } else {
-                f_027e6c(&e->gust, &r, D_1d1c08);
+                Vec3Scale(&e->gust, &r, D_1d1c08);
                 e->gust.y *= 0.7f;
                 e->t = 0;
                 e->dt = Rand() * 0.1f;
             }
             e->vel.y -= gravity;
-            f_027e6c(&e->vel, &e->vel, D_1d1be8 + r.x * drag);
-            f_027dc8(&e->pos, &e->pos, &e->vel);
+            Vec3Scale(&e->vel, &e->vel, D_1d1be8 + r.x * drag);
+            Vec3Add(&e->pos, &e->pos, &e->vel);
             e->rx.a += 0.147259027f;
-            f_0ccaec(&e->rx);
+            WrapAngle(&e->rx);
             e->rz.a += 0.392699082f;
-            f_0ccaec(&e->rz);
+            WrapAngle(&e->rz);
         }
     }
     step = 0;
@@ -246,7 +246,7 @@ unsigned int *CLeaves::f_0362a8(unsigned int *p)
             continue;
         {
             Matrix m;
-            f_02842c();
+            SetIdentityTransform();
             f_0284bc(e->rx.a);
             f_02853c(e->rz.a);
             f_02884c(190.0f, 1.0f, 532.0f);
@@ -291,10 +291,10 @@ Leaf *CLeaves::f_036600(const Vec4 *pos, const Vec4 *vel, unsigned char *count, 
     e->vel = *vel;
     e->pos = *pos;
     a[0].a = Rand() * 6.28318531f;
-    f_0ccaec(&a[0]);
+    WrapAngle(&a[0]);
     e->rx = a[0];
     a[1].a = Rand() * 6.28318531f;
-    f_0ccaec(&a[1]);
+    WrapAngle(&a[1]);
     e->rz = a[1];
     e->age = 0;
     e->ground = ground;

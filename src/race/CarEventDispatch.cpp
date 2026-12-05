@@ -12,22 +12,22 @@
 #define WR(p, o) (*(int *)((char *)(p) + (o)))
 
 extern "C" {
-void f_0a5e1c(void *v, float len);
+void Vec3ScaleSelf(void *v, float len);
 float f_09a9dc(float a, float b);
 void f_09ff44(void *p);
-void f_099b98(void *p);
+void WrapAngleSplitTurn(void *p);
 void f_0a082c(void *p, int bits, int a2, int a3);
 void f_0bef6c(void *a0, void *a1, void *a2, void *a3);
-void f_0a6bf4(void *out, void *m, void *v);
-void f_0a6c18(void *out, void *m, void *v);
-void f_0a5e6c(void *d, const void *a, const void *b);
-void f_0a5e88(void *d, const void *a, const void *b);
-void f_0a5f74(void *d, const void *a, const void *b);
-void f_0a5dc8(void *a, void *b);
-void f_0a6580(void *p);
+void Vec3TransformBankE100(void *out, void *m, void *v);
+void Vec3TransformM100(void *out, void *m, void *v);
+void Vec3AddInl(void *d, const void *a, const void *b);
+void Vec3SubInl(void *d, const void *a, const void *b);
+void Vec3CrossInl(void *d, const void *a, const void *b);
+void Vec3AddSelf(void *a, void *b);
+void Vec3NormalizeSelf(void *p);
 int f_0b1bc0(void *o, int n, float x, float z);
 int f_0b2f18(void *a0, void *a1, void *a2, void *a3, float x, float y, void *s, void *t);
-float f_0e286c(void *self, void *n, float x, float z);
+float CourseAreas8f_0e286c(void *self, void *n, float x, float z);
 extern "C" float sqrtf(float);
 }
 
@@ -40,7 +40,7 @@ extern float D_1acc84;
 extern float D_1acc88;
 extern float D_1acc8c;
 extern char *D_2456d0;
-extern char D_23c820[];
+extern char g_mapManager[];
 
 static inline void copy16(char *d, const char *s)
 {
@@ -54,7 +54,7 @@ static inline void copy16(char *d, const char *s)
    WHAT IT DOES: builds the car's per frame block from its wheel and body vectors: runs the
    vector helpers on the car's blocks, writes the derived vectors into the global block at
    D_2456d0, calls the matrix and angle helpers, and when the result is non zero writes the
-   final block values and runs the transform that ends in f_0a5dc8.
+   final block values and runs the transform that ends in Vec3AddSelf.
    Remaining difference: transcribed from the listing, not yet compared against retail. */
 extern "C" void f_0be874(void *a0, char *self)
 {
@@ -86,11 +86,11 @@ extern "C" void f_0be874(void *a0, char *self)
     WR(sp, 36) = WR(s5, 36);
     WR(sp, 40) = WR(s5, 40);
     WR(sp, 44) = WR(s5, 44);
-    f_0a5e1c(s1, D_1acc7c);
+    Vec3ScaleSelf(s1, D_1acc7c);
     FR(sp, 44) = D_1acc78;
     FR(sp, 36) = -FR(sp, 36);
     FR(sp, 40) = -FR(sp, 40);
-    f_0a5e1c(s0, D_1acc7c);
+    Vec3ScaleSelf(s0, D_1acc7c);
     int s1r = f_0b2f18(s2, s1, s0, sp + 48, FR(self, 5812), FR(self, 5844), sp + 96, sp + 112);
     WR(sp, 152) = 0;
     WR(sp, 156) = 0;
@@ -115,7 +115,7 @@ extern "C" void f_0be874(void *a0, char *self)
         return;
     }
     FR(self, 1896) = FR(sp, 240);
-    char *g = (char *)D_23c820;
+    char *g = (char *)g_mapManager;
     *(short *)(s5 + 470) = 1;
     WR(self, 1876) = WR(sp, 52);
     WR(self, 1880) = WR(sp, 56);
@@ -131,29 +131,29 @@ extern "C" void f_0be874(void *a0, char *self)
     WR(self, 1916) = WR(sp, 92);
     FR(self, 1900) = FR(sp, 244);
     WR(self, 1888) = s1r;
-    float e0 = f_0e286c(g, sp + 128, FR(sp, 96), FR(sp, 104));
+    float e0 = CourseAreas8f_0e286c(g, sp + 128, FR(sp, 96), FR(sp, 104));
     FR(sp, 116) = e0;
     FR(sp, 100) = e0;
     FR(sp, 52) = -FR(sp, 52);
     FR(sp, 56) = -FR(sp, 56);
     FR(sp, 60) = D_1acc78;
-    f_0a5e1c(sp + 48, D_1acc7c);
+    Vec3ScaleSelf(sp + 48, D_1acc7c);
     FR(sp, 68) = -FR(sp, 68);
     FR(sp, 72) = -FR(sp, 72);
     FR(sp, 76) = D_1acc78;
-    f_0a5e1c(sp + 64, D_1acc7c);
+    Vec3ScaleSelf(sp + 64, D_1acc7c);
     FR(sp, 84) = -FR(sp, 84);
     FR(sp, 88) = -FR(sp, 88);
     FR(sp, 92) = D_1acc78;
-    f_0a5e1c(sp + 80, D_1acc7c);
+    Vec3ScaleSelf(sp + 80, D_1acc7c);
     FR(sp, 100) = -FR(sp, 100);
     FR(sp, 104) = -FR(sp, 104);
     FR(sp, 108) = D_1acc78;
-    f_0a5e1c(sp + 96, D_1acc7c);
+    Vec3ScaleSelf(sp + 96, D_1acc7c);
     FR(sp, 116) = -FR(sp, 116);
     FR(sp, 120) = -FR(sp, 120);
     FR(sp, 124) = D_1acc78;
-    f_0a5e1c(sp + 112, D_1acc7c);
+    Vec3ScaleSelf(sp + 112, D_1acc7c);
     FR(sp, 132) = -FR(sp, 132);
     FR(sp, 136) = -FR(sp, 136);
     FR(sp, 140) = D_1acc78;
@@ -169,33 +169,33 @@ extern "C" void f_0be874(void *a0, char *self)
     WR(sp, 148) = WR(sp, 132);
     WR(sp, 152) = WR(sp, 136);
     WR(sp, 156) = WR(sp, 140);
-    f_0a5e1c(s8, D_1acc84);
-    f_0a5e6c(s7, s6 + 1120, s8);
+    Vec3ScaleSelf(s8, D_1acc84);
+    Vec3AddInl(s7, s6 + 1120, s8);
     WR(s4, 80) = WR(sp, 160);
     WR(s4, 84) = WR(sp, 164);
     WR(s4, 88) = WR(sp, 168);
-    f_0a5e6c(s7, s1, s8);
+    Vec3AddInl(s7, s1, s8);
     WR(s4, 92) = WR(sp, 172);
     WR(s4, 112) = WR(sp, 160);
     WR(s4, 116) = WR(sp, 164);
     WR(s4, 120) = WR(sp, 168);
-    f_0a5e88(s7, s1, s6 + 1136);
+    Vec3SubInl(s7, s1, s6 + 1136);
     WR(s4, 124) = WR(sp, 172);
     WR(s4, 128) = WR(sp, 160);
     WR(s4, 132) = WR(sp, 164);
     WR(s4, 136) = WR(sp, 168);
-    f_0a5e88(s7, s6 + 1168, s6 + 1120);
+    Vec3SubInl(s7, s6 + 1168, s6 + 1120);
     WR(s4, 140) = WR(sp, 172);
     WR(s4, 144) = WR(sp, 160);
     WR(s4, 148) = WR(sp, 164);
     WR(s4, 152) = WR(sp, 168);
-    f_0a5f74(s7, s6 + 1184, s6 + 1200);
+    Vec3CrossInl(s7, s6 + 1184, s6 + 1200);
     WR(s4, 156) = WR(sp, 172);
     WR(sp, 144) = WR(sp, 160);
     WR(sp, 148) = WR(sp, 164);
     WR(sp, 152) = WR(sp, 168);
     WR(sp, 156) = WR(sp, 172);
-    f_0a6580(s8);
+    Vec3NormalizeSelf(s8);
     WR(sp, 160) = WR(s6, 1056);
     WR(sp, 164) = WR(s4, 4);
     WR(sp, 168) = WR(s4, 8);
@@ -214,12 +214,12 @@ extern "C" void f_0be874(void *a0, char *self)
     FR(s4, 260) = r2;
     f_09ff44(s0b);
     FR(sp, 248) = FR(s4, 260);
-    f_099b98(sp + 248);
+    WrapAngleSplitTurn(sp + 248);
     f_0a082c(s0b, WR(sp, 248), 2, 0);
     FR(sp, 252) = FR(s4, 256);
-    f_099b98(sp + 252);
+    WrapAngleSplitTurn(sp + 252);
     f_0a082c(s0b, WR(sp, 252), 1, 2);
-    f_0a6bf4(s7, s0b, s5 + 192);
+    Vec3TransformBankE100(s7, s0b, s5 + 192);
     WR(s4, 368) = WR(sp, 160);
     WR(s4, 372) = WR(sp, 164);
     WR(s4, 376) = WR(sp, 168);
@@ -229,12 +229,12 @@ extern "C" void f_0be874(void *a0, char *self)
     if (FR(s4, 372) < 0.0f) {
         FR(s4, 372) = 0.0f;
     }
-    f_0a6c18(s7, s0b, s4 + 368);
+    Vec3TransformM100(s7, s0b, s4 + 368);
     WR(s5, 196) = WR(sp, 164);
     WR(s5, 192) = WR(sp, 160);
     WR(s5, 200) = WR(sp, 168);
     WR(s5, 204) = WR(sp, 172);
-    f_0a5dc8(s5, sp + 48);
+    Vec3AddSelf(s5, sp + 48);
 }
 
 /* @draft 0x0bef6c us f_0bef6c
@@ -289,10 +289,10 @@ extern "C" void f_0bef6c(void *a0, void *a1, void *a2, void *a3)
     f_09ff44(m);
     char *v = sp + 176;
     FR(sp, 176) = nd0;
-    f_099b98(v);
+    WrapAngleSplitTurn(v);
     f_0a082c(m, WR(sp, 176), 2, 0);
     FR(sp, 180) = c;
-    f_099b98(sp + 180);
+    WrapAngleSplitTurn(sp + 180);
     f_0a082c(m, WR(sp, 180), 1, 2);
     {
         char *d = s2;

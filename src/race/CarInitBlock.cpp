@@ -39,16 +39,16 @@ static inline void zero3(W *p) {
 
 extern "C" {
 void *memset(void *d, int c, unsigned int n);
-float *f_099b98(float *p);
+float *WrapAngleSplitTurn(float *p);
 void f_0bd06c(Unit *u);
 float f_0bd210(float x, Unit *u);
-float f_0c2bd0(float a, float b);
+float AngleDifference(float a, float b);
 float f_09a9dc(float a, float b);
 void f_09ff44(void *m);
 void f_0a082c(void *m, int a, int b, int c);
-void f_0a6bf4(float *out, void *m, void *u);
-void f_0a6c18(float *out, void *m, void *u);
-void f_0a5ea4(float *out, float *in, float k);
+void Vec3TransformBankE100(float *out, void *m, void *u);
+void Vec3TransformM100(float *out, void *m, void *u);
+void Vec3ScaleInl(float *out, float *in, float k);
 float sqrtf(float);
 }
 
@@ -76,15 +76,15 @@ extern "C" void f_0bc714(CarBlock *b) {
     zero3(t);
     W q[3];
     q[0].i = 0;
-    f_099b98(&q[0].f);
+    WrapAngleSplitTurn(&q[0].f);
     int r0 = q[0].i;
     q[1].i = 0;
     t[0].i = r0;
-    f_099b98(&q[1].f);
+    WrapAngleSplitTurn(&q[1].f);
     int r1 = q[1].i;
     q[2].i = 0;
     t[1].i = r1;
-    f_099b98(&q[2].f);
+    WrapAngleSplitTurn(&q[2].f);
     int r2 = q[2].i;
     t[3].i = 0;
     t[2].i = r2;
@@ -104,15 +104,15 @@ extern "C" void f_0bc7cc(CarBlock *b) {
     zero3(t);
     W q[3];
     q[0].i = 0;
-    f_099b98(&q[0].f);
+    WrapAngleSplitTurn(&q[0].f);
     int r0 = q[0].i;
     q[1].i = 0;
     t[0].i = r0;
-    f_099b98(&q[1].f);
+    WrapAngleSplitTurn(&q[1].f);
     int r1 = q[1].i;
     q[2].i = 0;
     t[1].i = r1;
-    f_099b98(&q[2].f);
+    WrapAngleSplitTurn(&q[2].f);
     int r2 = q[2].i;
     t[3].i = 0;
     t[2].i = r2;
@@ -144,11 +144,11 @@ extern "C" void f_0bc894(CarBlock *b) {
     b->tail[1].i = 0;
     W q[3];
     q[0].f = z;
-    f_099b98(&q[0].f);
+    WrapAngleSplitTurn(&q[0].f);
     q[1].f = z;
-    f_099b98(&q[1].f);
+    WrapAngleSplitTurn(&q[1].f);
     q[2].f = z;
-    f_099b98(&q[2].f);
+    WrapAngleSplitTurn(&q[2].f);
     t[3].i = 0;
     t[0].i = q[0].i;
     t[1].i = q[1].i;
@@ -169,45 +169,45 @@ extern "C" void f_0bd06c(Unit *u) {
     W *s = &u->w[12];
     zero3(s);
     t[0].i = 0;
-    f_099b98(&t[0].f);
+    WrapAngleSplitTurn(&t[0].f);
     int r0 = t[0].i;
     t[1].i = 0;
     s[0].i = r0;
-    f_099b98(&t[1].f);
+    WrapAngleSplitTurn(&t[1].f);
     int r1 = t[1].i;
     t[2].i = 0;
     s[1].i = r1;
-    f_099b98(&t[2].f);
+    WrapAngleSplitTurn(&t[2].f);
     int r2 = t[2].i;
     s[3].i = 0;
     s[2].i = r2;
     W *m = &u->w[16];
     zero3(m);
     t[3].i = 0;
-    f_099b98(&t[3].f);
+    WrapAngleSplitTurn(&t[3].f);
     int r3 = t[3].i;
     t[4].i = 0;
     m[0].i = r3;
-    f_099b98(&t[4].f);
+    WrapAngleSplitTurn(&t[4].f);
     int r4 = t[4].i;
     m[1].i = r4;
     t[5].i = 0;
-    f_099b98(&t[5].f);
+    WrapAngleSplitTurn(&t[5].f);
     int r5 = t[5].i;
     m[3].i = 0;
     m[2].i = r5;
     W *n = &u->w[40];
     zero3(n);
     t[6].i = 0;
-    f_099b98(&t[6].f);
+    WrapAngleSplitTurn(&t[6].f);
     int r6 = t[6].i;
     t[7].i = 0;
     n[0].i = r6;
-    f_099b98(&t[7].f);
+    WrapAngleSplitTurn(&t[7].f);
     int r7 = t[7].i;
     n[1].i = r7;
     t[8].i = 0;
-    f_099b98(&t[8].f);
+    WrapAngleSplitTurn(&t[8].f);
     int r8 = t[8].i;
     n[3].i = 0;
     n[2].i = r8;
@@ -299,7 +299,7 @@ extern "C" void f_0bd234(Unit *s, float x, float y) {
    by 1/60; depending on the block's mode (word 368 of the tail) they are routed to the front
    pair (units 0 and 1) and the rear pair (units 2 and 3) as angle increments, dead-zoned at
    0.005 and normalised. Three further inputs are clamped to a steering angle, which is
-   stepped through the angle helper f_0c2bd0 and stored, normalised, in the tail and in the
+   stepped through the angle helper AngleDifference and stored, normalised, in the tail and in the
    word 13 of units 0 and 1.
    Remaining difference: 179/190 words differ, first at +0x8; size 732 vs 760 (first transcription, not yet iterated). */
 extern "C" void f_0bc954(CarBlock *b, float a, float bb, float c, float d, float e, float g, float h) {
@@ -344,13 +344,13 @@ extern "C" void f_0bc954(CarBlock *b, float a, float bb, float c, float d, float
         if (m < 0.005f) f21 = zero;
     }
     b->u[0].w[12].f = b->u[0].w[12].f + f20;
-    f_099b98(&b->u[0].w[12].f);
+    WrapAngleSplitTurn(&b->u[0].w[12].f);
     b->u[1].w[12].f = b->u[1].w[12].f + f20;
-    f_099b98(&b->u[1].w[12].f);
+    WrapAngleSplitTurn(&b->u[1].w[12].f);
     b->u[2].w[12].f = b->u[2].w[12].f + f21;
-    f_099b98(&b->u[2].w[12].f);
+    WrapAngleSplitTurn(&b->u[2].w[12].f);
     b->u[3].w[12].f = b->u[3].w[12].f + f21;
-    f_099b98(&b->u[3].w[12].f);
+    WrapAngleSplitTurn(&b->u[3].w[12].f);
     float ang = d < zero ? -d : d;
     if (e < 0.15f) ang = zero;
     float lim = (g < zero ? -g : g) * 15.0f;
@@ -359,16 +359,16 @@ extern "C" void f_0bc954(CarBlock *b, float a, float bb, float c, float d, float
     int small = 0;
     if (ang < 0.0349066f) small = 1;
     if (g < zero) ang = -ang;
-    float st = f_0c2bd0(ang, b->tail[2].f);
+    float st = AngleDifference(ang, b->tail[2].f);
     float step;
     if (small != 0) step = st * 5.0f;
     else step = st + st;
     b->tail[2].f = b->tail[2].f + step * 0.016666668f;
     float t0 = b->tail[2].f;
-    f_099b98(&t0);
+    WrapAngleSplitTurn(&t0);
     b->u[0].w[13].f = t0;
     float t1 = b->tail[2].f;
-    f_099b98(&t1);
+    WrapAngleSplitTurn(&t1);
     b->u[1].w[13].f = t1;
 }
 
@@ -393,12 +393,12 @@ extern "C" void f_0bcc4c(CarBlock *b, float x, float *v) {
     wk->w[6].f = sv[2];
     wk->w[7].f = sv[3];
     tmp = -f_09a9dc(wk->w[6].f, wk->w[5].f);
-    f_099b98(&tmp);
+    WrapAngleSplitTurn(&tmp);
     b->tail[3].f = tmp;
     float len = sqrtf(wk->w[5].f * wk->w[5].f + wk->w[6].f * wk->w[6].f);
     wk->w[140].f = len;
     tmp = -f_09a9dc(wk->w[4].f, len);
-    f_099b98(&tmp);
+    WrapAngleSplitTurn(&tmp);
     b->tail[5].f = tmp;
     f_09ff44(&wk->w[76]);
     f_0a082c(&wk->w[76], b->tail[3].i, 1, 2);
@@ -406,7 +406,7 @@ extern "C" void f_0bcc4c(CarBlock *b, float x, float *v) {
     {
         Unit *u = b->u;
         for (int n = 3; n >= 0; n--) {
-            f_0a6bf4(l, &wk->w[76], &u->w[4]);
+            Vec3TransformBankE100(l, &wk->w[76], &u->w[4]);
             u->w[8].f = l[0];
             u->w[9].f = l[1];
             u->w[10].f = l[2];
@@ -468,7 +468,7 @@ extern "C" void f_0bcc4c(CarBlock *b, float x, float *v) {
         Unit *u = b->u;
         float *k = &wk->w[132].f;
         for (int n = 3; n >= 0; n--) {
-            f_0a5ea4(l, sv, x * *k);
+            Vec3ScaleInl(l, sv, x * *k);
             k++;
             u->w[20].f = l[0];
             u->w[21].f = l[1];
@@ -484,14 +484,14 @@ extern "C" void f_0bcc4c(CarBlock *b, float x, float *v) {
             u->w[29].i = 0;
             u->w[30].i = 0;
             u->w[31].i = 0;
-            f_0a6bf4(l, &u->w[56], &u->w[20]);
+            Vec3TransformBankE100(l, &u->w[56], &u->w[20]);
             wk->w[12].f = l[0];
             wk->w[13].f = l[1];
             wk->w[14].f = l[2];
             wk->w[14].i = 0;
             wk->w[15].f = l[3];
             wk->w[12].i = 0;
-            f_0a6c18(l, &u->w[56], &wk->w[12]);
+            Vec3TransformM100(l, &u->w[56], &wk->w[12]);
             u->w[24].f = l[0];
             u->w[25].f = l[1];
             u->w[26].f = l[2];

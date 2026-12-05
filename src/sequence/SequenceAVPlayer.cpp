@@ -11,7 +11,7 @@ void f_0894b0(void *snd, int ms);
 void f_089500(void *snd, int ms);
 }
 extern char D_242cb0[];
-extern char D_242ca8[];
+extern char g_streamManager[];
 
 /* A record found in a database table. */
 struct Rec {
@@ -150,7 +150,7 @@ int CSequenceAVPlayer::f_041c78()
         fade = 50;
         f_089500(D_1d3d40, 3000);
     }
-    f_096048(D_242ca8);
+    f_096048(g_streamManager);
     D_1d3d40->v4();
     D_1d3d40->v5();
     if (fade >= 9000)

@@ -78,9 +78,9 @@ extern const float D_1b2e84;
 extern const float D_1b2e88;
 extern const float D_1b2e8c;
 
-int f_16e978(void);
-int f_16e5c0(const char *, int (*)(int, int, void *), void *);
-int f_16e980(int);
+int sceUmdCheckMedium(void);
+int sceKernelCreateCallback(const char *, int (*)(int, int, void *), void *);
+int sceUmdRegisterUMDCallBack(int);
 void *f_125c4c(unsigned int align, unsigned int size);
 void free(void *p);
 int f_111b18(int ch, int a1, int a2, int a3);
@@ -120,12 +120,12 @@ int f_110e54(int n)
         D_291980[i].m104 = -1;
         D_291980[i].m176 = D_1b2e78;
     }
-    if (f_16e978())
+    if (sceUmdCheckMedium())
         D_291980[0].m140 = 0;
     else
         D_291980[0].m140 = 1;
-    D_281ec0 = f_16e5c0("UMD Check", f_110e2c, 0);
-    f_16e980(D_281ec0);
+    D_281ec0 = sceKernelCreateCallback("UMD Check", f_110e2c, 0);
+    sceUmdRegisterUMDCallBack(D_281ec0);
     return 0;
 }
 

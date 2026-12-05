@@ -14,23 +14,23 @@ static inline int fbits(float f)
 
 extern "C" {
 void f_0a6d4c(void *out, void *a, void *b);
-void f_0a6c18(void *out, void *m, void *v);
-void f_0a6580(void *p);
+void Vec3TransformM100(void *out, void *m, void *v);
+void Vec3NormalizeSelf(void *p);
 void f_09ff44(void *p);
 void f_0a082c(void *p, int bits, int a2, int a3);
-void f_099b98(void *p);
+void WrapAngleSplitTurn(void *p);
 float f_09a9dc(float a, float b);
 void f_0fa7f0(float a);
-void f_0a5f74(void *p);
-void f_0a6bf4(void *out, void *a, void *b);
+void Vec3CrossInl(void *p);
+void Vec3TransformBankE100(void *out, void *a, void *b);
 void f_0bd6b0(char *self, int i);
 void f_0bd400(char *self, int i);
 void f_0bdcb0(char *self);
 void f_09b394(int a, void *x, void *y);
 void f_0be470(char *self, const void *in, void *out, void *v3, float k);
-float f_0a65c4(void *v);
-void f_0a5ec8(void *d, void *a, float k);
-void f_0a5ea4(void *d, void *a, float k);
+float Vec3LengthInl(void *v);
+void Vec3DivInl(void *d, void *a, float k);
+void Vec3ScaleInl(void *d, void *a, float k);
 void f_0a2db0(void *m, void *v);
 }
 
@@ -95,7 +95,7 @@ extern "C" void f_0bd400(char *self, int i)
     WR(t1, 4) = WR(a3, 52);
     WR(t1, 8) = WR(a3, 56);
     WR(t1, 12) = WR(a3, 60);
-    f_0a6c18(vp, self + 6560, s4 + 624);
+    Vec3TransformM100(vp, self + 6560, s4 + 624);
     WR(s4, 112) = vp[0];
     WR(s4, 116) = vp[1];
     WR(s4, 120) = vp[2];
@@ -105,17 +105,17 @@ extern "C" void f_0bd400(char *self, int i)
     float a = f_09a9dc(FR(s4, 120), -FR(s4, 116));
     char *q = s4 + 304;
     float n = -a;
-    f_099b98(&n);
+    WrapAngleSplitTurn(&n);
     WR(s5, 160) = fbits(n);
     float c = f_09a9dc(FR(s4, 112), FR(s4, 560));
-    f_099b98(&c);
+    WrapAngleSplitTurn(&c);
     WR(s5, 168) = fbits(c);
     f_09ff44(q);
     float e = -FR(s5, 160);
-    f_099b98(&e);
+    WrapAngleSplitTurn(&e);
     f_0a082c(q, fbits(e), 1, 2);
     float h = -FR(s5, 168);
-    f_099b98(&h);
+    WrapAngleSplitTurn(&h);
     f_0a082c(q, fbits(h), 0, 1);
     char *d = s5 + 224;
     char *end = s4 + 352;
@@ -224,8 +224,8 @@ extern "C" void f_0bd6b0(char *self, int i)
    WHAT IT DOES: runs the four wheel updates, the per wheel smoothing and the body
    bookkeeping, then the second pass that copies the wheel vectors into the body.
    Remaining difference: 200 of 215 words differ, size 824 vs 860; the call order near the
-   end is wrong (retail calls f_0a5f74 where the source calls f_0a6580, and f_0a6580 where
-   it calls f_0a082c). Also the tail after f_0a6bf4 is written from the listing, not checked. */
+   end is wrong (retail calls Vec3CrossInl where the source calls Vec3NormalizeSelf, and Vec3NormalizeSelf where
+   it calls f_0a082c). Also the tail after Vec3TransformBankE100 is written from the listing, not checked. */
 extern "C" void f_0bd880(char *self)
 {
     char *s5 = self + 8064;
@@ -304,29 +304,29 @@ extern "C" void f_0bd880(char *self)
     WR(s3, 260) = fbits(sp[1]);
     WR(s3, 264) = fbits(sp[2]);
     WR(s3, 268) = fbits(sp[3]);
-    f_0a5f74(sp);
+    Vec3CrossInl(sp);
     char *s2 = s3 + 48;
     WR(s3, 48) = fbits(sp[0]);
     WR(s3, 52) = fbits(sp[1]);
     WR(s3, 56) = fbits(sp[2]);
     WR(s3, 60) = fbits(sp[3]);
-    f_0a6580(s2);
+    Vec3NormalizeSelf(s2);
     f_09ff44(s0 = s6 + 304);
     f_0a082c(s0, WR(s4, 24), 0, 1);
     f_0a082c(s0, WR(s4, 16), 1, 2);
-    f_0a6bf4(sp, s0, s2);
+    Vec3TransformBankE100(sp, s0, s2);
     WR(s4, 936) = WR(sp, 8);
     WR(s4, 940) = WR(sp, 12);
     WR(s4, 932) = WR(sp, 4);
     WR(s4, 928) = WR(sp, 0);
-    f_0a6580(s4 + 928);
+    Vec3NormalizeSelf(s4 + 928);
     float z0 = 0.0f;
     WR(sp, 0) = fbits(z0);
-    f_099b98(&z0);
+    WrapAngleSplitTurn(&z0);
     float z1 = 0.0f;
-    f_099b98(&z1);
+    WrapAngleSplitTurn(&z1);
     float z2 = 0.0f;
-    f_099b98(&z2);
+    WrapAngleSplitTurn(&z2);
     WR(s4, 944) = fbits(z0);
     WR(s4 + 944, 12) = 0;
     WR(s4 + 944, 4) = fbits(z1);
@@ -334,12 +334,12 @@ extern "C" void f_0bd880(char *self)
     float a = f_09a9dc(FR(s4, 932), -FR(s4, 936));
     a = -a;
     float b = a;
-    f_099b98(&b);
+    WrapAngleSplitTurn(&b);
     float q = sqrtf(FR(s4, 932) * FR(s4, 932) + FR(s4, 936) * FR(s4, 936));
     FR(s4, 500) = q;
     float c = f_09a9dc(FR(s4, 928), q);
     c = -c;
-    f_099b98(&c);
+    WrapAngleSplitTurn(&c);
     WR(s4, 952) = fbits(c);
 }
 
@@ -411,7 +411,7 @@ static inline void copy16p(char *d, const char *s)
 }
 
 /* @draft 0x0be470 us f_0be470
-   WHAT IT DOES: transforms the input vector through the car's matrices (f_0a6bf4 and f_0a6c18
+   WHAT IT DOES: transforms the input vector through the car's matrices (Vec3TransformBankE100 and Vec3TransformM100
    against the blocks at +6416, +6368 and +576), takes the angle of one component against the
    float argument and writes a 16 byte vector to the output; the sign of the first component
    selects one of two transform chains.
@@ -433,9 +433,9 @@ extern "C" void f_0be470(char *self, const void *in, void *out, void *v3, float 
     FR(sp, 84) = k;
     FR(sp, 88) = 0.0f;
     FR(sp, 92) = D_1acc74;
-    f_0a6bf4(s4, self + 6416, sp);
+    Vec3TransformBankE100(s4, self + 6416, sp);
     copy16p(sp + 16, s4);
-    f_0a6c18(s4, s2, v3);
+    Vec3TransformM100(s4, s2, v3);
     WR(sp, 32) = WR(sp, 16);
     WR(sp, 36) = WR(sp, 20);
     WR(sp, 40) = WR(sp, 24);
@@ -446,15 +446,15 @@ extern "C" void f_0be470(char *self, const void *in, void *out, void *v3, float 
     float r1 = f_09a9dc(FR(sp, 32), FR(sp, 40));
     float n1 = -r1;
     FR(sp, 176) = n1;
-    f_099b98(sp + 176);
+    WrapAngleSplitTurn(sp + 176);
     f_09b394(WR(sp, 176), sp + 40, sp + 32);
     FR(sp, 180) = n1;
-    f_099b98(sp + 180);
+    WrapAngleSplitTurn(sp + 180);
     f_0a082c(s1, WR(sp, 180), 2, 0);
     FR(sp, 52) = -FR(sp, 52);
     FR(sp, 56) = -FR(sp, 56);
     FR(sp, 60) = D_1acc74;
-    f_0a6bf4(s4, s1, sp + 48);
+    Vec3TransformBankE100(s4, s1, sp + 48);
     copy16p(sp + 64, s4);
     if (0.0f < FR(sp, 64)) {
         FR(sp, 76) = 0.0f;
@@ -465,14 +465,14 @@ extern "C" void f_0be470(char *self, const void *in, void *out, void *v3, float 
         FR(sp, 64) = -FR(sp, 64);
         FR(sp, 72) = 0.0f;
         FR(sp, 68) = 0.0f;
-        f_0a6c18(s4, s1, s7);
+        Vec3TransformM100(s4, s1, s7);
         WR(sp, 68) = WR(sp, 148);
         WR(sp, 64) = WR(sp, 144);
         WR(sp, 72) = WR(sp, 152);
         FR(sp, 76) = D_1acc74;
         FR(sp, 68) = -FR(sp, 68);
         FR(sp, 72) = -FR(sp, 72);
-        f_0a6bf4(s4, s2, s7);
+        Vec3TransformBankE100(s4, s2, s7);
         copy16p(sp + 64, s4);
     }
     WR(v3, 12) = WR(sp, 76);
@@ -481,27 +481,27 @@ extern "C" void f_0be470(char *self, const void *in, void *out, void *v3, float 
     WR(v3, 8) = WR(sp, 72);
     char *m576 = self + 576;
     float r2 = f_09a9dc(k, FR(sp, 40));
-    f_0a6c18(s0, m576, out);
+    Vec3TransformM100(s0, m576, out);
     WR(sp, 148) = WR(sp, 164);
     FR(sp, 156) = D_1acc74;
     WR(sp, 152) = WR(sp, 168);
     FR(sp, 148) = -FR(sp, 148);
     FR(sp, 152) = -FR(sp, 152);
     WR(sp, 144) = WR(sp, 160);
-    f_0a6bf4(s0, s1, s4);
+    Vec3TransformBankE100(s0, s1, s4);
     WR(sp, 144) = WR(sp, 160);
     WR(sp, 156) = WR(sp, 172);
     FR(sp, 144) = FR(sp, 144) - r2;
     WR(sp, 148) = WR(sp, 164);
     WR(sp, 152) = WR(sp, 168);
-    f_0a6c18(s0, s1, s4);
+    Vec3TransformM100(s0, s1, s4);
     WR(sp, 148) = WR(sp, 164);
     WR(sp, 144) = WR(sp, 160);
     WR(sp, 152) = WR(sp, 168);
     FR(sp, 148) = -FR(sp, 148);
     FR(sp, 156) = D_1acc74;
     FR(sp, 152) = -FR(sp, 152);
-    f_0a6bf4(s0, m576, s4);
+    Vec3TransformBankE100(s0, m576, s4);
     WR(out, 12) = WR(sp, 172);
     WR(out, 0) = WR(sp, 160);
     WR(out, 4) = WR(sp, 164);
@@ -626,7 +626,7 @@ extern "C" void f_0bdcb0(char *self)
         goto L424;
     }
 
-    /* E path: wheel vectors through f_0a65c4 and the two helpers, then the first compare. */
+    /* E path: wheel vectors through Vec3LengthInl and the two helpers, then the first compare. */
     f20 = D_1acc64;
     s0 = sp + 112;
     v0 = s3 + idx0 * 368;
@@ -652,8 +652,8 @@ extern "C" void f_0bdcb0(char *self)
     FR(sp, 124) = f20;
     f0 = -FR(sp, 120) - f3;
     FR(sp, 120) = f0;
-    r = f_0a65c4(s0);
-    f_0a5ec8(sp + 128, s0, r);
+    r = Vec3LengthInl(s0);
+    Vec3DivInl(sp + 128, s0, r);
     WR(sp, 112) = WR(sp, 128);
     f12 = -FR(sp, 96);
     WR(sp, 116) = WR(sp, 132);
@@ -669,7 +669,7 @@ extern "C" void f_0bdcb0(char *self)
     f0 = FR(sp, 120);
     f1 = f1 * f0;
     f12 = f12 - f1;
-    f_0a5ea4(sp + 128, sp + 112, f12);
+    Vec3ScaleInl(sp + 128, sp + 112, f12);
     f3 = FR(sp, 100) + FR(sp, 132);
     f0 = FR(sp, 132);
     f1 = D_1acc68;
@@ -796,10 +796,10 @@ L08c:
     FR(sp, 80) = f2;
     FR(sp, 84) = f1;
     FR(sp, 88) = f3;
-    f_099b98(s2 + 16);
+    WrapAngleSplitTurn(s2 + 16);
     f0 = FR(s2, 24) + FR(sp, 56);
     FR(s2, 24) = f0;
-    f_099b98(s2 + 24);
+    WrapAngleSplitTurn(s2 + 24);
     if (s5 == 2) {
         goto L380;
     }
@@ -811,15 +811,15 @@ L1b8:
     f_09ff44(s0);
     f0 = -FR(s2, 24);
     FR(sp, 192) = f0;
-    f_099b98(sp + 192);
+    WrapAngleSplitTurn(sp + 192);
     f_0a082c(s0, WR(sp, 192), 0, 1);
     f0 = -FR(s2, 16);
     FR(sp, 196) = f0;
-    f_099b98(sp + 196);
+    WrapAngleSplitTurn(sp + 196);
     f_0a082c(s0, WR(sp, 196), 1, 2);
     f0 = -FR(s2, 20);
     FR(sp, 200) = f0;
-    f_099b98(sp + 200);
+    WrapAngleSplitTurn(sp + 200);
     f_0a082c(s0, WR(sp, 200), 2, 0);
     {
         char *d = s3b;
@@ -838,12 +838,12 @@ L1b8:
     FR(s4 + 48, 12) = D_1acc64;
     FR(s4 + 48, 4) = D_1acc64;
     WR(s4 + 48, 8) = 0;
-    f_0a6c18(sp + 128, s3b, s4 + 48);
+    Vec3TransformM100(sp + 128, s3b, s4 + 48);
     WR(s4, 64) = WR(sp, 128);
     WR(s4, 68) = WR(sp, 132);
     WR(s4, 72) = WR(sp, 136);
     WR(s4, 76) = WR(sp, 140);
-    f_0a5ea4(sp + 128, s4 + 64, D_1acc70);
+    Vec3ScaleInl(sp + 128, s4 + 64, D_1acc70);
     WR(s2, 384) = WR(sp, 128);
     WR(s2, 388) = WR(sp, 132);
     WR(s2, 392) = WR(sp, 136);
@@ -855,7 +855,7 @@ L1b8:
     return;
 
 L380:
-    f_0a6bf4(sp + 128, s2 + 576, sp + 32);
+    Vec3TransformBankE100(sp + 128, s2 + 576, sp + 32);
     WR(sp, 32) = WR(sp, 128);
     WR(sp, 36) = WR(sp, 132);
     WR(sp, 40) = WR(sp, 136);

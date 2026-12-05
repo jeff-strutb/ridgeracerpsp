@@ -15,18 +15,18 @@ struct Matrix {
 #define VFPU_END "\n\t.set pop"
 
 extern "C" {
-float f_027ebc(const Vec4 *a, const Vec4 *b);
+float Vec3Dot(const Vec4 *a, const Vec4 *b);
 void f_028c70(void);
 void f_028ca8(void);
-int f_027f74(Vec4 *out, const Vec4 *in);
+int Vec3Project(Vec4 *out, const Vec4 *in);
 void f_028e9c(const Matrix *m);
 void f_028d94(Matrix *m);
 void f_028dac(Matrix *out);
 void f_028df0(Matrix *out);
 void f_0287a0(void);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_028748(const Matrix *m);
-Vec4 *f_027f5c(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
 void f_0cd4d0(const Matrix *m);
 void f_0cd688(const Vec4 *eye, const Vec4 *dir, const Vec4 *up);
 void f_0cd7c0(const Vec4 *eye, const Vec4 *at, const Vec4 *up);
@@ -107,7 +107,7 @@ int CView::Project(short *sx, short *sy, float *sz, const Vec4 *p)
 
     f_028c70();
     f_028e9c(&viewProj);
-    r = f_027f74(&v, p);
+    r = Vec3Project(&v, p);
     f_028ca8();
     if (!r)
         return 0;
@@ -197,10 +197,10 @@ void CView::Update()
     f_028e9c(&view);
     f_0287a0();
     for (i = 0; i < 4; i++) {
-        f_027f5c(&planeA[i], (Vec4 *)&clipA.m[i * 4]);
-        planeA[i].w = -f_027ebc(&planeA[i], &pos);
-        f_027f5c(&planeB[i], (Vec4 *)&clipB.m[i * 4]);
-        planeB[i].w = -f_027ebc(&planeB[i], &pos);
+        Vec3TransformDirection(&planeA[i], (Vec4 *)&clipA.m[i * 4]);
+        planeA[i].w = -Vec3Dot(&planeA[i], &pos);
+        Vec3TransformDirection(&planeB[i], (Vec4 *)&clipB.m[i * 4]);
+        planeB[i].w = -Vec3Dot(&planeB[i], &pos);
     }
     LoadClip();
     f_028e9c(&save);
@@ -222,7 +222,7 @@ void CView::Combine(Matrix *out)
     Matrix save;
 
     f_028d94(&save);
-    f_02842c();
+    SetIdentityTransform();
     f_028748(&proj);
     f_028748(&view);
     f_028d94(out);

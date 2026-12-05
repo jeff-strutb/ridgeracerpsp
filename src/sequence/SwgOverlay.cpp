@@ -59,8 +59,8 @@ struct Screen {
     int m12;
 };
 
-extern CSequence D_1dd6b0;
-extern Screen D_2301b0;
+extern CSequence g_sequence;
+extern Screen g_screenManager;
 extern bool D_2301ac;
 extern unsigned char D_1d1650;
 
@@ -88,10 +88,10 @@ void f_01797c()
         return;
     D_2301ac = 1;
     D_1d1650 = 0;
-    int scene = D_1dd6b0.f_005c34("Swg");
-    int tex = D_1dd6b0.f_005c34("SwgTex");
+    int scene = g_sequence.f_005c34("Swg");
+    int tex = g_sequence.f_005c34("SwgTex");
     D_22fdbc.f_0760fc(scene, tex);
-    D_22fdbc.f_06c954(D_2301b0.m8, D_2301b0.m12);
+    D_22fdbc.f_06c954(g_screenManager.m8, g_screenManager.m12);
 }
 
 /* @implements 0x017a20 us f_017a20

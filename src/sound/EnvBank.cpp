@@ -37,10 +37,10 @@ public:
 };
 }
 
-extern CSequence D_1dd6b0;
-extern DB::CDataBase D_2407a8;
-extern CPackage D_1d8988;
-extern char D_23bb4c[];
+extern CSequence g_sequence;
+extern DB::CDataBase g_courseDataBase;
+extern CPackage g_soundCommonPackage;
+extern char g_sound[];
 
 struct CEnvBank {
     CEnvBank();
@@ -102,7 +102,7 @@ void CEnvBank::f_097124()
 {
     while (m0 > 0) {
         m0--;
-        f_01c578(D_23bb4c);
+        f_01c578(g_sound);
         m4 = 0;
     }
 }
@@ -112,11 +112,11 @@ void CEnvBank::f_097124()
    request. */
 int CEnvBank::f_097174()
 {
-    CSequence *seq = &D_1dd6b0;
+    CSequence *seq = &g_sequence;
     Pair p = seq->f_0031c0();
     char buf[32];
     char *row = p.a;
-    char *name = D_2407a8.f_0368e8("DjCourseName", row, 0, 0);
+    char *name = g_courseDataBase.f_0368e8("DjCourseName", row, 0, 0);
     sprintf(buf, "Env%s_Free", name);
     seq->f_005d4c(buf);
     f_093f90("Sound CEnvBank: LoadRequest[%s]\n", buf);
@@ -129,15 +129,15 @@ int CEnvBank::f_097174()
    (which returns the bank handle), counts the load and logs it. */
 int CEnvBank::f_097208()
 {
-    CSequence *seq = &D_1dd6b0;
+    CSequence *seq = &g_sequence;
     const char *col = "DjCourseName";
-    DB::CDataBase *db = &D_2407a8;
+    DB::CDataBase *db = &g_courseDataBase;
     Pair p = seq->f_0031c0();
     char buf[32];
     sprintf(buf, "Env%s", db->f_0368e8(col, p.a, 0, 0));
-    void *header = D_1d8988.f_002acc(buf);
+    void *header = g_soundCommonPackage.f_002acc(buf);
     sprintf(buf, "Env%s_Free", db->f_0368e8(col, p.a, 0, 0));
-    f_01c458(D_23bb4c, header, seq->f_005a38(buf)->f_002acc("Bd"), 0, &m4);
+    f_01c458(g_sound, header, seq->f_005a38(buf)->f_002acc("Bd"), 0, &m4);
     m0++;
     f_093f90("Sound CEnvBank: Transfer[%s] BankHandle[%d]\n", buf, m4);
     return 0;

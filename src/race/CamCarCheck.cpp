@@ -103,12 +103,12 @@ struct CPad {
 
 }
 
-extern CamCtrl::CPad D_1d8910;
+extern CamCtrl::CPad g_pad;
 
 extern "C" {
 void f_0823f0(int n, CamCtrl::CView *v);
-float f_0cd3cc(float a);
-CamCtrl::Angle *f_099b98(CamCtrl::Angle *);
+float TanRational(float a);
+CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
 CamCtrl::Vec4 f_09c720(void *m, CamCtrl::Vec4 *v);
 CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
@@ -125,7 +125,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -173,7 +173,7 @@ void CCamCarCheck::f_07f5e0(int *arg)
     f_0823f0(7, v);
     CView *w = View();
     w->m480 = D_1d5da4 * 48.0f * 0.5f;
-    w->m496 = 1.0f / f_0cd3cc(w->m480);
+    w->m496 = 1.0f / TanRational(w->m480);
     CView *o = (CView *)param.v[1];
     CView *t = View();
     t->m664 = 1;
@@ -192,14 +192,14 @@ void CCamCarCheck::f_07f5e0(int *arg)
    copied to the view. */
 void CCamCarCheck::f_07f5e8()
 {
-    CPad *held = &D_1d8910;
+    CPad *held = &g_pad;
     if (held->m16 & 0x1000) {
         if (spin)
             spin = 0;
         else
             spin = 1;
     }
-    CPad *pad = &D_1d8910;
+    CPad *pad = &g_pad;
     int dy = pad->m54 - pad->m52;
     int dp = pad->m56 - pad->m58;
     int dr = pad->m28 - pad->m32;
@@ -271,7 +271,7 @@ void CCamCarCheck::f_07f5e8()
     u->eye.y = v.y;
     u->eye.z = v.z;
     u->m480 = lens * 0.5f;
-    u->m496 = 1.0f / f_0cd3cc(u->m480);
+    u->m496 = 1.0f / TanRational(u->m480);
     CCar *c = Car();
     CView *x = View();
     x->m572 = c->m2212;

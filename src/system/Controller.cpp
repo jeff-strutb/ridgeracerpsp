@@ -12,16 +12,16 @@ struct PadData {
     int stickX;
     int stickY;
 };
-extern PadData D_24518c;
+extern PadData g_padReader;
 extern signed char D_240bf0;
 
 /* Whether a button was pressed this frame. */
 inline bool Pressed(int m)
 {
-    return D_24518c.pressed & m;
+    return g_padReader.pressed & m;
 }
 extern char D_240bf4[2];
-extern signed char D_240bf8[];
+extern signed char g_portTable[];
 
 namespace Controller {
 class CController {
@@ -67,7 +67,7 @@ using namespace Controller;
 void CController::f_041d34(int p, unsigned char d, unsigned char r)
 {
     port = p;
-    D_240bf8[port] = p;
+    g_portTable[port] = p;
     D_240bf4[0] = 0;
     D_240bf4[1] = 0;
     rate = r;
@@ -118,7 +118,7 @@ bool f_041e00()
    WHAT IT DOES: whether button 0x4000 was pressed this frame. */
 int f_041e2c()
 {
-    if (D_24518c.pressed & 0x4000)
+    if (g_padReader.pressed & 0x4000)
         return 1;
     return 0;
 }
@@ -136,7 +136,7 @@ int f_041e40()
 void CController::f_041e48()
 {
     signed char old = mode;
-    mode = f_041df8(D_240bf8[port], old);
+    mode = f_041df8(g_portTable[port], old);
     if (mode != old) {
         hold = 0;
         last = 0;
@@ -165,7 +165,7 @@ void CController::f_041e48()
    doubled axes, and adds the newly pressed inputs to the repeating ones. */
 void CController::f_041f18()
 {
-    PadData *pad = &D_24518c;
+    PadData *pad = &g_padReader;
     int axis[2];
     int b = pad->buttons;
     int p = pad->pressed;

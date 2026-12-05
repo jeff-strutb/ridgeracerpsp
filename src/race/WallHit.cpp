@@ -1,7 +1,7 @@
 /* The course wall hits, Map::WallHit::CManagerBase and CManager (retail 0x0c5938 to 0x0c6078):
    the wall polygons loaded from the course's "WallHit" data (a polygon set, another object
    file's class), plus up to 128 extra walls added at run time, each an 8 point outline with
-   its bounding box, found through a slot table. One global instance (D_246700). */
+   its bounding box, found through a slot table. One global instance (g_wallHit). */
 
 extern "C" {
 void f_0c6078(void *set, void *data);
@@ -225,7 +225,7 @@ void CManager::f_0c5938(void *data)
 }
 }
 
-Map::WallHit::CManager D_246700;
+Map::WallHit::CManager g_wallHit;
 
 /* @draft 0x0c5dc4 us __static_initialization_and_destruction_0
    DRAFT: the zeroing stores of the constructor are scheduled in another order (retail stores

@@ -8,7 +8,7 @@
 struct Car;
 
 extern "C" {
-int f_00222c(const char *name, const char *package);
+int FindFileIndex(const char *name, const char *package);
 int f_113424(int ch, void *data, int arg);
 void f_113488(int ch);
 void f_1135b8(int ch, float volume);
@@ -65,7 +65,7 @@ struct BgmEntry {
     int arg;
     int m16[2];
 };
-extern BgmEntry D_1c0614[];
+extern BgmEntry g_fileTable[];
 
 /* One state of the mini game. */
 struct State {
@@ -149,7 +149,7 @@ extern Map *D_27ebd8[];
 extern Map *D_27ebf0;
 
 signed char D_1d1a90 = 1;
-unsigned int D_1d1a94[2] = { 20000, 2000 };
+unsigned int g_raceSettingWords[2] = { 20000, 2000 };
 int D_1d1a9c = 3;
 float D_1d1aa0 = 1.0f;
 float D_1d1aa4 = 0.8f;
@@ -195,7 +195,7 @@ static inline bool IsPlayState(int s)
 /* Starts a music cue of the RallyX_BGM package on channel 0. */
 static inline void PlayBgm(const char *name)
 {
-    int arg = D_1c0614[f_00222c(name, "RallyX_BGM")].arg;
+    int arg = g_fileTable[FindFileIndex(name, "RallyX_BGM")].arg;
     f_113424(0, D_1d8cd0.f_002acc(name), arg);
     f_1135b8(0, D_1d1aa4);
 }
@@ -262,10 +262,10 @@ void f_02e264(int demo)
     D_2400d8 = 0;
     D_2400c5 = 0;
     D_2400c1 = 0;
-    if (D_1d1a94[0] < 20000)
-        D_1d1a94[0] = 20000;
-    if (D_1d1a94[1] < 2000)
-        D_1d1a94[1] = 2000;
+    if (g_raceSettingWords[0] < 20000)
+        g_raceSettingWords[0] = 20000;
+    if (g_raceSettingWords[1] < 2000)
+        g_raceSettingWords[1] = 2000;
     D_240100 = 0;
     for (int i = 0; i < 11; i++) {
         D_240064.a[i] = -1;
@@ -553,7 +553,7 @@ void f_02ea2c(int pad)
         unsigned int score = D_2400e0;
         if (score > 49999)
             D_240100 = 1;
-        unsigned int *high = &D_1d1a94[D_2400c1];
+        unsigned int *high = &g_raceSettingWords[D_2400c1];
         if (*high < score) {
             *high = score;
             D_2400c2 = 1;
@@ -652,7 +652,7 @@ static inline void StopVoices(int id)
 /* Starts a music cue of the RallyX_BGM package on channel 0, waiting for the stream. */
 static inline void PlayBgmWait(const char *name)
 {
-    int arg = D_1c0614[f_00222c(name, "RallyX_BGM")].arg;
+    int arg = g_fileTable[FindFileIndex(name, "RallyX_BGM")].arg;
     while (f_113424(0, D_1d8cd0.f_002acc(name), arg))
         sceDisplayWaitVblankStart();
 }
@@ -696,7 +696,7 @@ void f_02ef14(int pad)
                 Stage *st = &D_1d5a7c[D_27ec74];
                 if (st->m4 == 1) {
                     const char *name = "BGM2";
-                    int arg = D_1c0614[f_00222c(name, "RallyX_BGM")].arg;
+                    int arg = g_fileTable[FindFileIndex(name, "RallyX_BGM")].arg;
                     f_113424(0, D_1d8cd0.f_002acc(name), arg);
                 } else {
                     PlayBgmWait("BGM1");
@@ -1286,7 +1286,7 @@ void f_031540(void)
     f_0e7a40(64, 224);
     f_0e7a54(224, 0, 0, 0);
     f_0e7c4c(224, 0, D_hiScoreA, 8, 0xffffffffu);
-    f_0e7cf4(288, 8, D_1d1a94[D_2400c1], 0xff0000ffu);
+    f_0e7cf4(288, 8, g_raceSettingWords[D_2400c1], 0xff0000ffu);
     if (D_1d1a90) {
         f_0e7c4c(224, 207, D_round, 5, 0xffffffffu);
         f_0e7cf4(288, 207, D_27ec74 + 1, 0xffffffffu);
@@ -1344,7 +1344,7 @@ void f_031634(void)
     f_0e7a40(level, 6);
     f_0e7a54(286 - level, 66, 0, 0);
     f_0e7c4c(224, 0, D_hiScoreB, 8, 0xffffffffu);
-    f_0e7cf4(288, 8, D_1d1a94[D_2400c1], 0xff0000ffu);
+    f_0e7cf4(288, 8, g_raceSettingWords[D_2400c1], 0xff0000ffu);
     f_0e7c4c(224, 16, D_score, 5, 0xffffffffu);
     f_0e7cf4(288, 24, D_2400e0 / 10 * 10, 0xffde9400u);
     f_0e7c4c(224, 207, D_round, 5, 0xffffffffu);

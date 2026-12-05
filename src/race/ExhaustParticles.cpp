@@ -29,9 +29,9 @@ void f_028ca8(void);
 void f_028e9c(const float *m);
 unsigned int *f_0cd528(unsigned int *p);
 int f_0cc8c8(View *view, Vec4 *pos, float range);
-Vec4 *f_027dc8(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
-Vec4 *f_027f3c(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
+Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
 char *f_021b38(unsigned int size);
 }
 
@@ -345,12 +345,12 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
 void CParticles::f_032780(View *view, Particle *e)
 {
     if (step) {
-        f_027e6c(&e->vel, &e->vel, D_1d1b48);
-        f_027dc8(&e->pos, &e->pos, &e->vel);
+        Vec3Scale(&e->vel, &e->vel, D_1d1b48);
+        Vec3Add(&e->pos, &e->pos, &e->vel);
     }
     if (!f_0cc8c8(view, &e->pos, 1000.0f))
         return;
-    f_027f3c(&e->screen, &e->pos);
+    Vec3TransformPoint(&e->screen, &e->pos);
     float z = e->screen.z;
     if (z < D_1d1b4c)
         return;

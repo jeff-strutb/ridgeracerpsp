@@ -2,8 +2,8 @@
    numbers): seeds the first generator of RaceRandom.c from the system clock. */
 
 extern "C" {
-extern unsigned int D_245ed0;   /* the seed the first generator is restarted from */
-extern unsigned int D_245ed4;   /* the first generator's state */
+extern unsigned int g_random1Seed;   /* the seed the first generator is restarted from */
+extern unsigned int g_random1State;   /* the first generator's state */
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
@@ -13,5 +13,5 @@ unsigned int sceKernelGetSystemTimeLow(void);
 extern "C" void f_0c2a08(void)
 {
     volatile unsigned int t = sceKernelGetSystemTimeLow();
-    D_245ed4 = D_245ed0 = t & 0xffff;
+    g_random1State = g_random1Seed = t & 0xffff;
 }

@@ -162,27 +162,27 @@ public:
 };
 }
 
-extern const char *D_1b8be0[];
+extern const char *g_loadingText[];
 extern int g_catchUpFrame;
 extern int g_startupStage;
 extern int g_frameStartHcount;
 extern int g_frameStartTime;
 extern CFlags g_startupFlags;
-extern char D_1d9020[];
+extern char g_matrixStackBuffer[];
 extern char g_sequence[];
 extern char g_sound[];
 extern char g_netSession[];
 extern CStream g_streamManager;
 extern char D_242cb0[];
 extern char g_radioInterface[];
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 extern CTable D_240740;
 extern CTable D_2407d0;
 extern CTable D_24504c;
 extern char g_screenManager[];
 extern CPackage D_2301d4;
 extern int D_24517c;
-extern int D_245178;
+extern int g_logBuffer;
 extern CPad g_padReader;
 
 CDisplayTiming X;
@@ -207,11 +207,11 @@ void System::CMainLoopJob::InitSystem()
     g_memoryStats.InitHeapStats();
     InitGraphics(0x180000);
     InitTextureMemory(1000);
-    InitMatrixStacks(D_1d9020, 8, 8, 32, 0);
+    InitMatrixStacks(g_matrixStackBuffer, 8, 8, 32, 0);
     BeginCallList();
     SetClearColor(0);
     EndCallList();
-    msg = D_1b8be0[GetLanguage()];
+    msg = g_loadingText[GetLanguage()];
     w = strlen(msg) * 4;
     f_118f8c(240 - w, 131, -1, msg);
     if (GetLanguage() == 4) {
@@ -247,7 +247,7 @@ void System::CMainLoopJob::Begin()
     catchUp = false;
     g_pad[0].f_0425b0(0, 10, 5);
     D_24517c = -1;
-    D_245178 = -1;
+    g_logBuffer = -1;
     X.Reset();
     g_padReader.InitPad(10, 5);
     X.f_099354(256, 8);
@@ -294,7 +294,7 @@ void System::CMainLoopJob::Begin()
     g_startupStage = 4;
     D_1d8de8.f_00260c("DB", 0, 0);
     D_1d8de8.f_002734(0);
-    D_2407a8.f_03680c(D_1d8de8.f_002acc("Course"));
+    g_courseDataBase.f_03680c(D_1d8de8.f_002acc("Course"));
     D_240740.f_03680c(D_1d8de8.f_002acc("Car"));
     D_2407d0.f_03680c(D_1d8de8.f_002acc("Race"));
     D_24504c.f_03680c(D_1d8de8.f_002acc("MenuBgm"));

@@ -9,9 +9,9 @@ void f_029688(void *);
 void f_03e344(void);
 int f_096f70(void *);
 int f_096fdc(void *);
-float f_0cd3cc(float);
-void f_03a31c(void *);
-void f_03a42c(void *);
+float TanRational(float);
+void CCarJobCtrlPSPC1E(void *);
+void CCarJobCtrlPSPD1E(void *);
 void f_0a6fac(void *);
 
 void f_0397e4(void *);
@@ -33,11 +33,11 @@ struct CTable {
     char *base;
 };
 extern CTable D_2407d0;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern char D_242be0[];
 extern char D_242dec[];
-extern char D_23c820[];
+extern char g_mapManager[];
 
 void f_038900();
 void f_0389c0();
@@ -48,7 +48,7 @@ struct SeqInfo {
     int m76;
     int m80;
 };
-extern SeqInfo *D_2408f0;
+extern SeqInfo *g_raceInfoOwner;
 
 namespace CamCtrl {
 class CCamProto {
@@ -174,7 +174,7 @@ struct View {
     void SetFov(float f)
     {
         fov = f;
-        cot = 1.0f / f_0cd3cc(f);
+        cot = 1.0f / TanRational(f);
     }
     View()
     {
@@ -208,8 +208,8 @@ struct View {
 
 /* The race state (52 bytes; made and destroyed elsewhere). */
 struct RaceState {
-    RaceState() { f_03a31c(this); }
-    ~RaceState() { f_03a42c(this); }
+    RaceState() { CCarJobCtrlPSPC1E(this); }
+    ~RaceState() { CCarJobCtrlPSPD1E(this); }
     char m0[52];
 };
 
@@ -329,8 +329,8 @@ int CSequenceBase::f_038fdc()
 void CSequenceBase::f_038fe4()
 {
     m64 = m40->m28;
-    m72 = D_2408f0->m76;
-    m76 = D_2408f0->m80;
+    m72 = g_raceInfoOwner->m76;
+    m76 = g_raceInfoOwner->m80;
     delete[] m52;
     delete m40;
     if (m36)
@@ -354,8 +354,8 @@ void CSequenceBase::f_03913c(SeqArgs *a)
     else
         m4 = 0;
     char *f = f_0368e8(&D_2407d0, "SequenceNumber", m4, 0, 0);
-    memcpy(D_24063c, f, D_1a211c[1]);
-    m12 = D_24063c[0];
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    m12 = g_cellValue[0];
     m16 = a->seed;
     m20 = a->mode;
     f_038900();
@@ -368,7 +368,7 @@ void CSequenceBase::f_03913c(SeqArgs *a)
     m24 = 0;
     m28 = 0;
     f_03e344();
-    f_029688(D_23c820);
+    f_029688(g_mapManager);
 }
 
 /* @implements 0x03924c us f_03924c

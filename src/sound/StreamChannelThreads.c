@@ -165,7 +165,7 @@ int sceIoLseek(int fd, long long offset, int whence);
 int sceIoClose(int fd);
 int f_119dc8(int channel, int samples);
 int f_119f80(int channel, int left, int right, void *buf);
-int f_126f1c(const char *s);
+int ErrorPrint(const char *s);
 void *memset(void *d, int c, unsigned int n);
 int sceKernelStartThread(int thid, unsigned int arglen, void *argp);
 int sceKernelWaitThreadEnd(int thid, unsigned int *timeout);
@@ -842,7 +842,7 @@ int f_112c98(int args, void *argp)
         }
         if ((remain == 0) & (reading > 0)) {
             sceIoGetAsyncStat(c->m20, 0, &res);
-            f_126f1c("nuSoundAtrac3:file read is too slow !");
+            ErrorPrint("nuSoundAtrac3:file read is too slow !");
         } else {
             if (sceIoGetAsyncStat(c->m20, 1, &res) == 0)
                 reading = -1;

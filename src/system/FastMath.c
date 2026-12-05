@@ -16,10 +16,10 @@ typedef struct Angle {
     float a;
 } Angle;
 
-/* @implements 0x099b98 us f_099b98
+/* @implements 0x099b98 us WrapAngleSplitTurn
    WHAT IT DOES: Wraps an angle into (-pi, pi] by whole turns (the turn split in two parts
    for precision) and returns it. */
-Angle *f_099b98(Angle *p)
+Angle *WrapAngleSplitTurn(Angle *p)
 {
     if (p->a > 3.14159274f) {
         do {

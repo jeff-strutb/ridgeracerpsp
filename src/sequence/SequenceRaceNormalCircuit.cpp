@@ -23,7 +23,7 @@ void f_01d17c(void *snd, char *course, int b, int c, void *views, int d);
 int f_03b518(void *ctrl, int i);
 }
 extern char D_2402e0[];
-extern char D_242c90[];
+extern char g_radioInterface[];
 extern char D_242cb0[];
 extern char D_23be80[];
 
@@ -48,7 +48,7 @@ struct CTable {
     int m28[2];
     char *base;
 };
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 extern CTable D_2407d0;
 
 /* Finds a record by name in a table (none for no name). */
@@ -251,7 +251,7 @@ void CSequenceRaceNormalCircuit::f_038fd4(SeqArgs *a)
         state = 2;
     else
         state = 1;
-    Rec r = Find(&D_2407a8, f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0));
+    Rec r = Find(&g_courseDataBase, f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0));
     D_27ecd0 = r;
     m16 = m16 * 0x19660d + 0x3c6ef35f;
     f_03a51c(m32, &m4, m16, a->m32);
@@ -293,8 +293,8 @@ void CSequenceRaceNormalCircuit::f_038fd4(SeqArgs *a)
     f_07dff0(m52, m36, &m36[1], (void *)f_03b518(m32, 0), (int)m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, (int)m32->m32, m36, 0);
     {
-        Rec r = Find(&D_2407a8, f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0));
-        f_0941c8(D_242c90, r.rec);
+        Rec r = Find(&g_courseDataBase, f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0));
+        f_0941c8(g_radioInterface, r.rec);
         f_096368(D_242cb0, r);
     }
     f_08d764(m48);
@@ -327,7 +327,7 @@ void CSequenceRaceNormalCircuit::f_038fe4()
 {
     f_0eae7c();
     f_031d4c(D_2402e0);
-    f_094214(D_242c90);
+    f_094214(g_radioInterface);
     f_01d934(D_23be80);
     f_08d7f0(m48);
     D_1d3d40->v3(0);

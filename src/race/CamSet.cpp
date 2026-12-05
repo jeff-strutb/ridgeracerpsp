@@ -11,7 +11,7 @@
 /* Degrees to radians. */
 extern float D_1d5da4;
 
-/* An angle in radians, kept in range by f_099b98. */
+/* An angle in radians, kept in range by WrapAngleSplitTurn. */
 union Angle {
     float a;
     Angle() : a(0) {}
@@ -19,14 +19,14 @@ union Angle {
 };
 
 extern "C" {
-Angle *f_099b98(Angle *a);
+Angle *WrapAngleSplitTurn(Angle *a);
 void f_0a6f88(void *m);
 void f_0a6fac(void *m);
 }
 
 inline Angle::Angle(float r) : a(r)
 {
-    f_099b98(this);
+    WrapAngleSplitTurn(this);
 }
 
 /* Euler angles with their axis order. */

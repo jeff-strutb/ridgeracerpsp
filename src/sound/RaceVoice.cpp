@@ -16,7 +16,7 @@ struct CSystemFlags {
     int m0;
     int frame;
 };
-extern CSystemFlags *D_1d88a0;
+extern CSystemFlags *g_mainLoopJob;
 
 class CRaceVoice {
 public:
@@ -96,7 +96,7 @@ void CRaceVoice::f_092d38()
    first), and jumps from the repeat test's failure back to the body. */
 void CRaceVoice::f_092d40(int ev)
 {
-    if (last == ev && D_1d88a0->frame == frame)
+    if (last == ev && g_mainLoopJob->frame == frame)
         return;
     f_092e18();
     float vol = 1.0f;
@@ -104,7 +104,7 @@ void CRaceVoice::f_092d40(int ev)
     voice[0] = f_0f67c0(D_242c74, set, v, vol);
     voice[1] = f_0f67c0(D_242c74, set, v, vol);
     last = ev;
-    frame = D_1d88a0->frame;
+    frame = g_mainLoopJob->frame;
 }
 
 /* @implements 0x092e18 us f_092e18
@@ -141,7 +141,7 @@ void CRaceVoice::f_092eb4()
 int CRaceVoice::f_092ec0(int ev)
 {
     int r = 0;
-    int rnd = D_1d88a0->frame * 0x19660d + 0x3c6ef35f;
+    int rnd = g_mainLoopJob->frame * 0x19660d + 0x3c6ef35f;
 
     set = 633;
     if (rnd < 0)

@@ -24,7 +24,7 @@ struct Pair {
 struct CPackage {
     int f_002acc(const char *name);
 };
-extern CPackage D_1d8988;
+extern CPackage g_soundCommonPackage;
 
 /* The sequence manager, as far as its settings and scene players are concerned. */
 struct CSequence {
@@ -35,25 +35,25 @@ struct CSequence {
     char m0[276];
     Pair m276;
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 /* The sound memory. */
 struct CSoundMem {
     void f_01c458(int id, int size, int b, unsigned short *out);
     void f_01c578();
 };
-extern CSoundMem D_23bb4c;
+extern CSoundMem g_sound;
 
 /* A game database table. */
 struct CTableDB {
     char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
 };
-extern CTableDB D_2407a8;   /* courses */
+extern CTableDB g_courseDataBase;   /* courses */
 extern CTableDB D_2407d0;   /* sequences */
 extern CTableDB D_240740;   /* cars */
 
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern int D_240910;        /* number of computer cars */
 
 /* The voice bank names. */
@@ -66,21 +66,21 @@ const char *D_1d5db8[20] = {
 /* Tells whether the sequence row read last has the given mode. */
 static inline bool IsSeq(int k)
 {
-    return D_24063c[0] == k;
+    return g_cellValue[0] == k;
 }
 
 /* Reads a sequence's row and tells whether its mode is k. */
 static inline bool Seq(const char *row, int k)
 {
     char *f = D_2407d0.f_0368e8("SequenceNumber", row, 0, 0);
-    memcpy(D_24063c, f, D_1a211c[1]);
-    return D_24063c[0] == k;
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    return g_cellValue[0] == k;
 }
 
 /* Computer car i's settings row. */
 static inline Pair Car(int i)
 {
-    Pair r = D_1dd6b0.f_0031dc(i);
+    Pair r = g_sequence.f_0031dc(i);
     return r;
 }
 
@@ -170,7 +170,7 @@ void CTable::f_0f9ad4()
 {
     while (m0 > 0) {
         m0--;
-        D_23bb4c.f_01c578();
+        g_sound.f_01c578();
     }
     m16 = -1;
     m20 = -1;
@@ -215,7 +215,7 @@ int CTable::RequestBankScene(int bank)
         break;
     }
     sprintf(name, "%s_%s_Free", D_1d5db8[bank], lang);
-    D_1dd6b0.f_005d4c(name);
+    g_sequence.f_005d4c(name);
     f_093f90("Radio CBank: LoadRequest[%s]\n", name);
     return 0;
 }
@@ -231,7 +231,7 @@ int CTable::f_0f9c68(int bank)
     char lang[3];
     if (bank >= 0 && bank < 20) {
         strcpy(name, D_1d5db8[bank]);
-        int h = D_1d8988.f_002acc(name);
+        int h = g_soundCommonPackage.f_002acc(name);
         switch (f_01c260()) {
         case 2:
             strcpy(lang, "Fr");
@@ -250,9 +250,9 @@ int CTable::f_0f9c68(int bank)
             break;
         }
         sprintf(name, "%s_%s_Free", D_1d5db8[bank], lang);
-        int size = D_1dd6b0.f_005a38(name)->f_002acc("Bd");
+        int size = g_sequence.f_005a38(name)->f_002acc("Bd");
         f_093f90("Radio CBank: Transfer[%s]\n", name);
-        D_23bb4c.f_01c458(h, size, 0, &id);
+        g_sound.f_01c458(h, size, 0, &id);
         int r = id;
         m0++;
         return r;
@@ -269,11 +269,11 @@ int CTable::f_0f9c68(int bank)
    one (in modes 0, 1 and 6), the female DJ for a car that has her, else the normal DJ. */
 int CTable::f_0f9e04()
 {
-    Pair r = D_1dd6b0.m276;
+    Pair r = g_sequence.m276;
     int mode = f_01c260();
     char *f = D_2407d0.f_0368e8("SequenceNumber", (char *)r.a, 0, 0);
-    int size = D_1a211c[1];
-    memcpy(D_24063c, f, size);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     if (!IsSeq(5))
         return 0;
     if (D_240910 <= 0) {
@@ -282,11 +282,11 @@ int CTable::f_0f9e04()
     }
     Pair c = Car(0);
     f = D_240740.f_0368e8("DjFake", (char *)c.a, 0, 0);
-    memcpy(D_24063c, f, size);
-    if (D_24063c[0] == 0) {
+    memcpy(g_cellValue, f, size);
+    if (g_cellValue[0] == 0) {
         f = D_240740.f_0368e8("DjFemale", (char *)c.a, 0, 0);
-        memcpy(D_24063c, f, size);
-        return (D_24063c[0] != 0) * 2;
+        memcpy(g_cellValue, f, size);
+        return (g_cellValue[0] != 0) * 2;
     }
     switch (mode) {
     case 0:
@@ -309,11 +309,11 @@ int CTable::f_0f9e04()
    -1 for an unknown mode or course. */
 int CTable::f_0f9f88()
 {
-    Pair r = D_1dd6b0.m276;
-    Pair c = D_1dd6b0.f_0031c0();
+    Pair r = g_sequence.m276;
+    Pair c = g_sequence.f_0031c0();
     char name[32];
     char *cn = (char *)c.a;
-    sprintf(name, "DjBs%s", D_2407a8.f_0368e8("DjCourseName", cn, 0, 0));
+    sprintf(name, "DjBs%s", g_courseDataBase.f_0368e8("DjCourseName", cn, 0, 0));
     int course = -1;
     for (int i = 0; i < 20; i++) {
         if (strcmp(name, D_1d5db8[i]) == 0) {
@@ -327,12 +327,12 @@ int CTable::f_0f9f88()
     }
     const char *col = "SequenceNumber";
     char *f = D_2407d0.f_0368e8(col, (char *)r.a, 0, 0);
-    int size = D_1a211c[1];
-    memcpy(D_24063c, f, size);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     int res;
     if (IsSeq(1))
         goto single;
-    memcpy(D_24063c, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+    memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
     if (IsSeq(4)) {
         int k;
 single:
@@ -344,16 +344,16 @@ single:
         else
             res = 6;
     } else {
-        memcpy(D_24063c, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+        memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
         if (IsSeq(2)) {
             int k = f_0f6b90() % 2;
             res = (k != 0) * 4;
             res += 3;
         } else {
-            memcpy(D_24063c, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
             if (IsSeq(5))
                 return -1;
-            memcpy(D_24063c, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
             if (IsSeq(3)) {
                 int k = f_0f6b90() % 3;
                 if (k == 0)

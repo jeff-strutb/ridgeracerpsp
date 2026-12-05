@@ -59,7 +59,7 @@ struct CTable {
     }
 };
 extern CTable D_2407d0;
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 
 /* The course the race runs on, as the course code reads it. */
 struct CourseSel {
@@ -73,7 +73,7 @@ struct CourseSel {
 };
 extern CourseSel D_27ecd0;
 
-extern char D_242c90[];
+extern char g_radioInterface[];
 extern char D_242cb0[];
 extern char D_23be80[];
 extern char D_2402e0[];
@@ -289,7 +289,7 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     else
         m56 = 1;
     Name sel;
-    sel = D_2407a8.Find((const char *)D_2407d0.f_0368e8("CourseNumber", m4, 0, 0));
+    sel = g_courseDataBase.Find((const char *)D_2407d0.f_0368e8("CourseNumber", m4, 0, 0));
     D_27ecd0.Set(sel);
     m16 = m16 * 0x19660d + 0x3c6ef35f;
     m32->f_03a51c(&m4, m16, &a->list);
@@ -328,8 +328,8 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     f_07dff0(m52, &m36[0], &m36[1], car, m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, m32->m32, m36, 0);
     {
-        Name c = D_2407a8.Find((const char *)D_2407d0.f_0368e8("CourseNumber", m4, 0, 0));
-        f_0941c8(D_242c90, c.a);
+        Name c = g_courseDataBase.Find((const char *)D_2407d0.f_0368e8("CourseNumber", m4, 0, 0));
+        f_0941c8(g_radioInterface, c.a);
         f_096368(D_242cb0, c);
     }
     f_08d764(m48);
@@ -361,7 +361,7 @@ void CSequenceTimeAttack::f_038fe4()
 {
     f_0eae7c(this);
     f_031d4c(D_2402e0);
-    f_094214(D_242c90);
+    f_094214(g_radioInterface);
     f_01d934(D_23be80);
     f_08d7f0(m48);
     D_1d3d40->v3(0);

@@ -6,7 +6,7 @@
 namespace CamCtrl {
 union Angle;
 }
-extern "C" void f_099b98(CamCtrl::Angle *);
+extern "C" void WrapAngleSplitTurn(CamCtrl::Angle *);
 
 namespace CamCtrl {
 
@@ -117,9 +117,9 @@ struct SView {
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
-    int f_0e2690(int pos);
-    int f_0e2448(int a, int b, float x, float z);
-    void f_0e2f9c(int area, int *out, float *at, float x, float z);
+    int CourseAreas8f_0e2690(int pos);
+    int CourseAreas8f_0e2448(int a, int b, float x, float z);
+    void CourseAreas8f_0e2f9c(int area, int *out, float *at, float x, float z);
     int m0;
 };
 struct MapMgr {
@@ -148,7 +148,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -163,7 +163,7 @@ struct Rot {
 extern "C" {
 CamCtrl::Rot f_0825dc(CamCtrl::Vec4 v);
 void f_09f92c(CamCtrl::M34 *m, const CamCtrl::Rot &e);
-CamCtrl::M34 *f_0a6aec(CamCtrl::M34 *d, const CamCtrl::M34 *a, const CamCtrl::M34 *b);
+CamCtrl::M34 *Mat3Mul(CamCtrl::M34 *d, const CamCtrl::M34 *a, const CamCtrl::M34 *b);
 void f_0a4160(CamCtrl::Vec4 *o, const CamCtrl::M34 *m, int order);
 }
 
@@ -186,7 +186,7 @@ inline M34 FromRot(const Rot &e)
 inline M34 Mul(const M34 &a, const M34 &b)
 {
     M34 r;
-    f_0a6aec(&r, &a, &b);
+    Mat3Mul(&r, &a, &b);
     return r;
 }
 
@@ -205,11 +205,11 @@ inline float Lerp(float a, float b, float t)
 
 }
 
-extern CamCtrl::MapMgr D_23c820;
+extern CamCtrl::MapMgr g_mapManager;
 
 extern "C" {
 void f_0823f0(int n, CamCtrl::SView *v);
-float f_0cd3cc(float a);
+float TanRational(float a);
 }
 
 namespace CamCtrl {
@@ -272,7 +272,7 @@ void CCamScenery::f_07f5e0(int *arg)
     sway2.f_0f3f30();
     sway.f_0f411c(50.0f);
     cur = &table[*arg];
-    CourseAreas *areas = D_23c820.Areas();
+    CourseAreas *areas = g_mapManager.Areas();
     f_0823f0(5, View());
     SPoint *e = cur;
     SView *w = View();
@@ -280,7 +280,7 @@ void CCamScenery::f_07f5e0(int *arg)
     w->pos.y = e->pos.y;
     w->pos.z = e->pos.z;
     w->m480 = e->fov * 0.5f * 0.5f;
-    w->m496 = 1.0f / f_0cd3cc(w->m480);
+    w->m496 = 1.0f / TanRational(w->m480);
     SPoint *f = cur;
     SView *u = View();
     SCar *car = (SCar *)param.v[2];
@@ -290,9 +290,9 @@ void CCamScenery::f_07f5e0(int *arg)
     int d = (int)car->m2144;
     int lo = d - 1000;
     int hi = d + 1000;
-    lo = areas->f_0e2690(lo);
-    hi = areas->f_0e2690(hi);
-    m448 = areas->f_0e2448(lo, hi, cur->pos.x, cur->pos.z);
+    lo = areas->CourseAreas8f_0e2690(lo);
+    hi = areas->CourseAreas8f_0e2690(hi);
+    m448 = areas->CourseAreas8f_0e2448(lo, hi, cur->pos.x, cur->pos.z);
     SView *t = View();
     SView *o = (SView *)param.v[1];
     t->m664 = 1;
@@ -347,7 +347,7 @@ void CCamScenery::f_07f5e8()
     SView *v = View();
     float amp = D_1d5db4 + (1.0f - D_1d5db4) * k;
     v->m480 = Lerp(e->fov, e->fov1, f) * 0.5f * 0.5f;
-    v->m496 = 1.0f / f_0cd3cc(v->m480);
+    v->m496 = 1.0f / TanRational(v->m480);
     SPoint *c = cur;
     SView *u = View();
     Vec4 p;
@@ -398,7 +398,7 @@ void CCamScenery::f_07f5e8()
     t->m708 = t->m480 + t->m480;
     {
         int area[2];
-        D_23c820.Areas()->f_0e2f9c((int)m448, area, &m448, p.x, p.z);
+        g_mapManager.Areas()->CourseAreas8f_0e2f9c((int)m448, area, &m448, p.x, p.z);
     }
 }
 

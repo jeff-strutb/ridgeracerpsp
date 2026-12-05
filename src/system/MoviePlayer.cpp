@@ -55,7 +55,7 @@ void *f_125c4c(unsigned int align, unsigned int size);
 void f_021720(void);
 void f_021750(void);
 void f_021e20(int psm, unsigned int fill);
-void f_02db68(void *buf, int size, int x, int y, int color, const char *fmt, ...);
+void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 int f_01c260(void);
 int f_06cafc(void *font, int id, int a);
 void f_06ccf8(void *font, int x, int y, int id, float sx, float sy, float r, float g, float b, float a, int w);
@@ -865,7 +865,7 @@ int CMovieHardSub::Draw()
             f_06ccf8(D_242b50, m184 - m196, y - m196, id[i], m200, m200, 1.0f, 1.0f, 1.0f, m212, 0);
         if (m204 > 0 && D_1d46fc)
             f_06ccf8(D_242b50, m184 + m196, y + m196, id[i], m200, m200, 1.0f, 1.0f, 1.0f, m212, 0);
-        f_02db68(D_24517c, 0x400000, 2, 10, 0, "m_nAlpha : %.2f", m212);
+        DebugPrint(D_24517c, 0x400000, 2, 10, 0, "m_nAlpha : %.2f", m212);
         if (D_1d46fc)
             f_06ccf8(D_242b50, m184, y, id[i], m200, m200, 0.0f, 0.0f, 0.0f, m212, 480);
         f_021750();

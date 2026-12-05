@@ -2,22 +2,22 @@
    during a wireless race. A car's state is packed into a 28-byte channel packet (position
    and speed as fixed point bit fields, the heading as 16-bit angles, the input flags, and
    a checksum) and unpacked on the other side; the starting grid travels as a type 1 packet,
-   timing as types 2 and 3. Packets are sent through the network session (D_241810) and read
+   timing as types 2 and 3. Packets are sent through the network session (g_netSession) and read
    back from the game packet processor's queues (D_241760). After them come the car state
    copies between the race and the packets, and the smoothing of a remote car towards the
    last state received. */
 
 extern "C" {
 void f_09b070(float *out, const void *rot, int n);
-void f_099b98(void *a);
+void WrapAngleSplitTurn(void *a);
 void f_09bf24(void *q, const void *e);
 }
 
-/* An angle in radians, wrapped into range by f_099b98 when made. */
+/* An angle in radians, wrapped into range by WrapAngleSplitTurn when made. */
 union Angle {
     float a;
     Angle() : a(0) {}
-    Angle(float r) : a(r) { f_099b98(this); }
+    Angle(float r) : a(r) { WrapAngleSplitTurn(this); }
 };
 
 /* Three Euler angles and their axis order code, for f_09bf24. */
@@ -62,13 +62,13 @@ extern GamePacketProc D_241760;
 extern "C" int f_083110(GamePacketProc *p, PacketInfo info, int *id, void *dst);
 extern "C" int f_08321c(GamePacketProc *p, PacketInfo info, int *id, void *dst);
 
-/* The network session (D_241810): sends a packet to an address. */
+/* The network session (g_netSession): sends a packet to an address. */
 struct NetSession {
     char m0[96];
     char self[8];
     void f_086a60(const char *to, int header, const void *data, int size);
 };
-extern NetSession D_241810;
+extern NetSession g_netSession;
 
 /* The broadcast address. */
 extern char D_1d3d1c[];
@@ -221,7 +221,7 @@ void CNetRacePacket::f_083edc(int t)
 {
     PacketInfo info;
     f_082fec(0x200, &info);
-    D_241810.f_086a60(D_241810.self, 0x200, &t, info.size);
+    g_netSession.f_086a60(g_netSession.self, 0x200, &t, info.size);
 }
 
 /* @implements 0x083f1c us f_083f1c
@@ -254,7 +254,7 @@ void CNetRacePacket::f_083fa8(unsigned int ch, CarState *car, char *b)
         pkt.header = ch & 0xff;
         f_082fec(pkt.header, &info);
         f_0841e0(car, b, pkt.data);
-        D_241810.f_086a60(D_1d3d1c, pkt.header, pkt.data, sizeof pkt.data);
+        g_netSession.f_086a60(D_1d3d1c, pkt.header, pkt.data, sizeof pkt.data);
     }
 }
 
@@ -285,7 +285,7 @@ void CNetRacePacket::f_0840f4(CStartingGridManager *g)
     pkt.header = 0x100;
     f_084968(g, pkt.data);
     f_082fec(pkt.header, &info);
-    D_241810.f_086a60(D_1d3d1c, pkt.header, pkt.data, info.size);
+    g_netSession.f_086a60(D_1d3d1c, pkt.header, pkt.data, info.size);
 }
 
 /* @implements 0x084150 us f_084150

@@ -9,7 +9,7 @@ unsigned char *f_021b38(int size) throw();
 unsigned int f_021d38(void) throw();
 unsigned int f_021d5c(unsigned int a) throw();
 unsigned int f_021e08(unsigned int a) throw();
-unsigned int *f_02dba8(unsigned int *list) throw();
+unsigned int *WriteDither(unsigned int *list) throw();
 unsigned int sceGeEdramGetAddr(unsigned int a) throw();
 int f_0e9f0c(int b);
 }
@@ -236,7 +236,7 @@ int f_0e9f0c(int b)
     }
 
     /* the end block: the cursor after the list is returned */
-    s3 = f_02dba8(s3);
+    s3 = WriteDither(s3);
     s3[0] = 0x20000001;
     v = f_021d38();
     s3[1] = (v & s1) | 0x9c000000;

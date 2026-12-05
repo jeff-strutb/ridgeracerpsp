@@ -140,7 +140,7 @@ void f_0e766c(void *p);
 void f_0e7674(void *p);
 }
 
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 extern int D_23f7f8;
 extern char D_27eac0[];
 extern EvalFn D_1d4a5c[];
@@ -207,7 +207,7 @@ int f_0ce5e8(EventList *l, Event *e, int lap)
         return 0;
     if (e->flags & 0x20000) {
         float *p = f_0dad68(e, 0x20000, 0);
-        if ((int)(*p * 32767.0f) < D_23c820.Rand())
+        if ((int)(*p * 32767.0f) < g_mapManager.Rand())
             return 0;
     }
     return 1;

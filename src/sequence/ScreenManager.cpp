@@ -60,7 +60,7 @@ public:
 
 /* The loader that owns the menu packages. */
 CPackage *f_005a38(void *loader, const char *name);
-extern char D_1dd6b0[];
+extern char g_sequence[];
 
 namespace An {
 /* The animation player part of a menu. */
@@ -305,7 +305,7 @@ extern int D_1d46f0;
 extern int D_1d8920;
 extern unsigned char D_2413b8;
 extern char D_242cb0[];
-extern char D_242e14[];
+extern char g_menuBgm[];
 
 /* The screen manager. kind is the menu wanted (9 start, 10 main, 11 pause, 12 result, 13
    wireless result, 14 wireless result with the player list); phase steps through opening,
@@ -354,7 +354,7 @@ struct ScreenMgr {
     void f_018b48();
 };
 
-ScreenMgr D_2301b0;
+ScreenMgr g_screenManager;
 CPackage D_2301d4;
 Select::CStartMenu D_2302ec;
 MainMenu D_2304f8;
@@ -594,28 +594,28 @@ void ScreenMgr::f_01869c()
 {
     switch (kind) {
     case 9:
-        f_0030c8(D_1dd6b0, 10);
+        f_0030c8(g_sequence, 10);
         layer = &D_2302ec;
         break;
     case 10:
-        f_0030c8(D_1dd6b0, 12);
+        f_0030c8(g_sequence, 12);
         layer = (Select::CBaseMenu *)&D_2304f8;
         break;
     case 11:
-        f_0030c8(D_1dd6b0, 14);
+        f_0030c8(g_sequence, 14);
         layer = (Select::CBaseMenu *)&D_2322cc;
         break;
     case 12:
     case 14:
-        f_0030c8(D_1dd6b0, 13);
+        f_0030c8(g_sequence, 13);
         layer = (Select::CBaseMenu *)&D_2326bc;
         break;
     case 13:
-        f_0030c8(D_1dd6b0, 15);
+        f_0030c8(g_sequence, 15);
         layer = (Select::CBaseMenu *)&D_2326bc;
         break;
     }
-    f_005554(D_1dd6b0, 1);
+    f_005554(g_sequence, 1);
 }
 
 /* @implements 0x018784 us f_018784
@@ -629,22 +629,22 @@ void ScreenMgr::f_018784()
 
     switch (kind) {
     case 9:
-        pkg = f_005a38(D_1dd6b0, f_01c26c("StartMenu"));
+        pkg = f_005a38(g_sequence, f_01c26c("StartMenu"));
         break;
     case 10:
-        pkg = f_005a38(D_1dd6b0, f_01c26c("MainMenu"));
+        pkg = f_005a38(g_sequence, f_01c26c("MainMenu"));
         break;
     case 11:
-        pkg = f_005a38(D_1dd6b0, f_01c26c("PauseMenu"));
+        pkg = f_005a38(g_sequence, f_01c26c("PauseMenu"));
         break;
     case 12:
-        pkg = f_005a38(D_1dd6b0, f_01c26c("ResultMenu"));
+        pkg = f_005a38(g_sequence, f_01c26c("ResultMenu"));
         break;
     case 13:
-        pkg = f_005a38(D_1dd6b0, f_01c26c("WirelessResultMenu"));
+        pkg = f_005a38(g_sequence, f_01c26c("WirelessResultMenu"));
         break;
     case 14:
-        pkg = f_005a38(D_1dd6b0, f_01c26c("ResultMenu"));
+        pkg = f_005a38(g_sequence, f_01c26c("ResultMenu"));
         break;
     }
     if (!reopen) {
@@ -657,7 +657,7 @@ void ScreenMgr::f_018784()
         layer->f_06c954(D_233ae4, D_233ae8);
     } else {
         layer->v4(pkg->f_002acc("SwgTex"));
-        f_097680(D_242e14, 8, -1);
+        f_097680(g_menuBgm, 8, -1);
     }
     switch (kind) {
     case 10:
@@ -770,7 +770,7 @@ void ScreenMgr::f_018b48()
             phase = 2;
             break;
         case 2:
-            if (f_0056d0(D_1dd6b0))
+            if (f_0056d0(g_sequence))
                 return;
             phase = 3;
             break;
@@ -792,7 +792,7 @@ void ScreenMgr::f_018b48()
             return;
         case 5:
             D_233f6c++;
-            if (f_0056d0(D_1dd6b0) && kind != 9)
+            if (f_0056d0(g_sequence) && kind != 9)
                 return;
             if (D_233f6c < 3)
                 return;

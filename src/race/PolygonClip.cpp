@@ -624,7 +624,7 @@ extern "C" {
 void f_028b3c(void *save);
 void f_028b74(const void *save);
 }
-void f_027e6c(Vector4 *out, const Vector4 *in, float t);
+void Vec3Scale(Vector4 *out, const Vector4 *in, float t);
 
 /* A strip vertex: texture coordinates and colour, then the position. */
 struct StripVertex {
@@ -658,7 +658,7 @@ void f_02b854(int mode, StripVertex *out, unsigned int *dl, const unsigned int *
     *dl++ = *cmds++;
     *dl++ = *cmds++;
     *dl++ = *cmds++;
-    f_027e6c(&cam, &D_23fb80, (float)(1 - mode));
+    Vec3Scale(&cam, &D_23fb80, (float)(1 - mode));
     __asm__ volatile(
         "lv.q C730.q, %0\n"
         "\tlv.s S720.s, %1\n"

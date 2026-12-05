@@ -41,8 +41,8 @@ public:
 extern System::CMainLoopJob *g_mainLoopJob;
 extern SceUID g_powerCallbackId;
 extern char g_dataDir[];
-extern char D_241810[];
-extern char D_1e8ec4[];
+extern char g_netSession[];
+extern char g_gameModeJob[];
 
 /* @implements 0x0003f0 us ExitCallback
    WHAT IT DOES: Runs when the player quits from the system menu. It lets the main loop job
@@ -61,7 +61,7 @@ int PowerCallback(int unknown, int powerInfo, void *common)
 {
     if (powerInfo & 0x10000) {
         f_08a998();
-        f_0881ec(D_241810);
+        f_0881ec(g_netSession);
         f_06c530();
     }
     return 0;
@@ -157,7 +157,7 @@ int main(void)
     LoadSystemModules();
     sceCtrlSetSamplingMode(1);
     sceCtrlSetSamplingCycle(0);
-    g_mainLoopJob->m16 = D_1e8ec4;
+    g_mainLoopJob->m16 = g_gameModeJob;
     g_mainLoopJob->Begin();
     while (!g_mainLoopJob->Step())
         ;

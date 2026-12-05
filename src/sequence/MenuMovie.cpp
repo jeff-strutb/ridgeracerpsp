@@ -702,8 +702,8 @@ void f_0e798c(void);
 extern bool D_241444;
 void f_0452cc(void);
 int f_04311c(void *);
-int f_006018(void);
-extern char D_1d8910[];
+int WasStickInserted(void);
+extern char g_pad[];
 
 /* @implements 0x076760 us f_076760
    WHAT IT DOES: copies the byte at src+12 into self+522 and the word at src+8 into self+476, returning 0. */
@@ -850,11 +850,11 @@ void f_074398(void *self, int a, int b)
 }
 
 /* @implements 0x075620 us f_075620
-   WHAT IT DOES: when self+880 is 4 and the flag at self+1020 is set, steps the selection at self+4356 by the sign of f_04311c(D_1d8910), wrapping it to the range 1..24. */
+   WHAT IT DOES: when self+880 is 4 and the flag at self+1020 is set, steps the selection at self+4356 by the sign of f_04311c(g_pad), wrapping it to the range 1..24. */
 void f_075620(void *self)
 {
     if (at<int>(self, 880) == 4 && at<bool>(self, 1020)) {
-        int r = f_04311c(D_1d8910);
+        int r = f_04311c(g_pad);
         if (r < 0)
             at<int>(self, 4356) = at<int>(self, 4356) - 1;
         else if (r > 0)
@@ -870,7 +870,7 @@ void f_075620(void *self)
 }
 
 /* @implements 0x0764b8 us f_0764b8
-   WHAT IT DOES: answers a query code: 4 returns the byte at parent+522, 5 returns and clears the flag at parent+453, 75 returns the word at parent+476, 100 returns f_006018(), 111 sets parent+456 to 1; else 0. */
+   WHAT IT DOES: answers a query code: 4 returns the byte at parent+522, 5 returns and clears the flag at parent+453, 75 returns the word at parent+476, 100 returns WasStickInserted(), 111 sets parent+456 to 1; else 0. */
 int f_0764b8(void *self, int a)
 {
     int r;
@@ -891,7 +891,7 @@ int f_0764b8(void *self, int a)
         r = at<int>(at<void *>(self, 12), 476);
         break;
     case 100:
-        r = f_006018();
+        r = WasStickInserted();
         break;
     case 111:
         at<int>(at<void *>(self, 12), 456) = 1;
@@ -1172,7 +1172,7 @@ void f_01dee4(int);
 void f_097ba8(void *);
 void f_0974f8(void *);
 void f_0e5740(void *);
-extern char D_242e14[];
+extern char g_menuBgm[];
 /* @implements 0x073fd8 us f_073fd8
    WHAT IT DOES: tears down the menu: calls f_092d40(f_092ce4(), 15) unless the state at +1224 is 3, closes f_08a998 if the byte at +36 is set, releases the 300 handles at self+2396 that are not -1, clears the flag at +520 (calling f_023250 first if set), shuts down the helpers and frees the object at self+524. */
 void f_073fd8(void *self)
@@ -1192,8 +1192,8 @@ void f_073fd8(void *self)
     at<bool>(self, 520) = 0;
     f_02326c(2);
     f_01dee4(at<int>(self, 512));
-    f_097ba8(D_242e14);
-    f_0974f8(D_242e14);
+    f_097ba8(g_menuBgm);
+    f_0974f8(g_menuBgm);
     void *o = at<void *>(self, 524);
     if (o) {
         f_0e5740(o);
@@ -1392,10 +1392,10 @@ void f_076778(void *self, int a, char *p)
 int atoi(const char *);
 int f_046c8c(void *, int, int);
 void f_049188(void *, int, int, float, float, float, float, int, int, int, int, void *, void *);
-extern unsigned int D_24518c;
+extern unsigned int g_padReader;
 extern float D_1d3140;
 /* @implements 0x075c74 us f_075c74
-   WHAT IT DOES: parses the number after the first four characters of the string; if it is above 99999999, flags the parent, measures it with f_046c8c and, when the result reaches 480, nudges the value at parent+444 by D_1d3140 according to the buttons in D_24518c (or bumps the counter at +448 up to 120) and calls f_049188 with the converted coordinates, returning 1; otherwise returns 0. */
+   WHAT IT DOES: parses the number after the first four characters of the string; if it is above 99999999, flags the parent, measures it with f_046c8c and, when the result reaches 480, nudges the value at parent+444 by D_1d3140 according to the buttons in g_padReader (or bumps the counter at +448 up to 120) and calls f_049188 with the converted coordinates, returning 1; otherwise returns 0. */
 int f_075c74(void *self, char *s, float x0, float x1, float x2, float x3, float x4, float x5)
 {
     void *o = f_04b280((char *)at<void *>(self, 12) + 4);
@@ -1407,9 +1407,9 @@ int f_075c74(void *self, char *s, float x0, float x1, float x2, float x3, float 
         char *p = at<char *>(self, 12);
         int c = at<int>(p, 448);
         if (c > 120) {
-            if (D_24518c & 0x100)
+            if (g_padReader & 0x100)
                 at<float>(p, 444) += D_1d3140;
-            else if (D_24518c & 0x200)
+            else if (g_padReader & 0x200)
                 at<float>(p, 444) -= D_1d3140 + D_1d3140;
             else
                 at<float>(p, 444) -= D_1d3140;
@@ -1523,7 +1523,7 @@ extern char *D_2413ac;
 extern int D_1d46f0;
 extern int D_242b78;
 extern int D_242b50;
-extern char D_242e14[];
+extern char g_menuBgm[];
 int f_08a9c0(void);
 void f_088bd4(void);
 void f_088bdc(void *);
@@ -1551,7 +1551,7 @@ void f_0736f0(char *self)
         if (!D_2413b8)
             return;
     }
-    f_097680(D_242e14, at<int>(self, 7236), at<unsigned char>(self, 7532));
+    f_097680(g_menuBgm, at<int>(self, 7236), at<unsigned char>(self, 7532));
     at<char>(self, 36) = 0;
     if (D_2413ac) {
         f_088bc8();
@@ -1882,7 +1882,7 @@ void f_021b9c(void);
 int f_097524(void *);
 void f_097878(void *, int, int);
 extern int D_24142c;
-extern char D_242e14[];
+extern char g_menuBgm[];
 extern int D_2413a8;
 /* @draft 0x073c88 us f_073c88
    WHAT IT DOES: per-frame update of the on-screen keyboard screen: while the keyboard is open (flag at +7512) it follows sceUtilityOskGetStatus (running: update; finished: close it, pick the result mode from D_24142c and copy up to seven result characters into the name field at +1539, or +1863 when +3652 is 1, padding with zero up to eight; shutting down: start the shutdown); otherwise it polls the pad type, tracks the button state at +7236 and +7532/+7533 and tells the pad object when it changes. Returns 1 while the keyboard is up, 0 otherwise.
@@ -1956,13 +1956,13 @@ int f_073c88(void *self)
         int (*fn)(void *, int) = (int (*)(void *, int))at<void **>(*(void **)self, 40);
         fn(self, 6);
     }
-    p = f_097524(D_242e14);
+    p = f_097524(g_menuBgm);
     if (p == 2)
         at<unsigned char>(s, 7532) = 1;
     v = at<int>(s, 7236);
     if (v != p) {
         if (v != -1)
-            f_097878(D_242e14, p, at<unsigned char>(s, 7532));
+            f_097878(g_menuBgm, p, at<unsigned char>(s, 7532));
         at<int>(s, 7236) = p;
         if (p == 6)
             D_2413a8 = 1;
@@ -1971,7 +1971,7 @@ int f_073c88(void *self)
     }
     if (at<unsigned char>(s, 7532) == at<unsigned char>(s, 7533))
         return 0;
-    f_097878(D_242e14, at<int>(s, 7236), at<unsigned char>(s, 7532));
+    f_097878(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
     at<unsigned char>(s, 7533) = at<unsigned char>(s, 7532);
     return 0;
 }
@@ -1985,7 +1985,7 @@ void f_04b4d8(void *, const char *, int);
 void f_04b5c8(void *, const char *, const char *, int);
 void f_04b664(void *, const char *, int);
 void f_097680(void *, int, int);
-extern char D_242e14[];
+extern char g_menuBgm[];
 extern char D_1a57fc[]; /* "rrm_307" */
 extern char D_1a5804[]; /* "r999_UNDERBAR" */
 extern char D_1a5814[]; /* "OPTION_ICON_GAME" */
@@ -2008,7 +2008,7 @@ extern char D_1a58c8[]; /* "Navi7" */
 extern char D_1a58d0[]; /* "Navi0" */
 extern char D_1a6058[]; /* "MiniGameEnd" */
 /* @implements 0x073a44 us f_073a44
-   WHAT IT DOES: when the screen's load flag (+7524) is set and the pad word D_245194 has bit 0 but not bit 3, clears the flag and registers twenty named movie parts (option icons, rrm_307, the course and navigation frames, the mini logo) on the sub-object at self+4 with f_04b4d8, then names the mini-game end clip and starts it, and refreshes the pad object D_242e14 with the stored state (+7236, +7532). */
+   WHAT IT DOES: when the screen's load flag (+7524) is set and the pad word D_245194 has bit 0 but not bit 3, clears the flag and registers twenty named movie parts (option icons, rrm_307, the course and navigation frames, the mini logo) on the sub-object at self+4 with f_04b4d8, then names the mini-game end clip and starts it, and refreshes the pad object g_menuBgm with the stored state (+7236, +7532). */
 void f_073a44(void *self)
 {
     char *s = (char *)self;
@@ -2046,7 +2046,7 @@ void f_073a44(void *self)
         f_04b4d8(s0, D_1a58d0, 1);
         f_04b5c8(s0, D_1a57fc, D_1a6058, 0);
         f_04b664(s0, D_1a57fc, 0);
-        f_097680(D_242e14, at<int>(s, 7236), at<unsigned char>(s, 7532));
+        f_097680(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
     }
 }
 
@@ -2409,7 +2409,7 @@ extern char D_1a620c[]; /* "+%02d:%02d.%03d" */
 extern char D_1a621c[]; /* "+%02d.%03d" */
 extern float D_1a52a4;
 extern float D_1d3140;
-extern unsigned int D_24518c;
+extern unsigned int g_padReader;
 int sprintf(char *, const char *, ...);
 void *f_04b280(void *);
 void f_046894(void *, int, int);
@@ -2458,9 +2458,9 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         char *p = at<char *>(self, 12);
         int c = at<int>(p, 448);
         if (c > 120) {
-            if (D_24518c & 0x100)
+            if (g_padReader & 0x100)
                 at<float>(p, 444) += D_1d3140;
-            else if (D_24518c & 0x200)
+            else if (g_padReader & 0x200)
                 at<float>(p, 444) -= D_1d3140 + D_1d3140;
             else
                 at<float>(p, 444) -= D_1d3140;
@@ -2747,8 +2747,8 @@ inline void *operator new(unsigned int, void *p) { return p; }
 extern "C" {
 int f_0740ec(void *);
 void f_097ba8(void *);
-extern char D_242e14[];
-extern unsigned int D_24518c;
+extern char g_menuBgm[];
+extern unsigned int g_padReader;
 extern double D_1a6230;
 extern int D_1a52d4[];
 
@@ -2999,7 +2999,7 @@ int f_06cfec(void *self, unsigned int cmd)
     case 45:
         { cmd = Q(int, 1224); goto out; }
     case 47:
-        if (!(D_24518c & 1))
+        if (!(g_padReader & 1))
             { cmd = 0; goto out; }
         if (Q(unsigned char, 1505))
             { cmd = 1; goto out; }
@@ -3051,7 +3051,7 @@ int f_06cfec(void *self, unsigned int cmd)
             }
         }
         if (Q(int, 928) == 0)
-            f_097ba8(D_242e14);
+            f_097ba8(g_menuBgm);
         { cmd = Q(int, 928); goto out; }
     }
     case 72:
@@ -3148,10 +3148,10 @@ extern char D_1a57f8[];
 extern unsigned D_24139c;
 extern unsigned char D_2413a0;
 extern unsigned D_2413a4;
-extern char D_23bb4c[];
+extern char g_sound[];
 extern int D_1d46f4;
 extern int D_242b78;
-extern char D_1dd6b0[];
+extern char g_sequence[];
 extern void *D_242b50;
 extern void *D_2413ac;
 extern int D_1d326c[];
@@ -3212,15 +3212,15 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         break;
     case 61:
         at<int>(PTR, 1516) = v;
-        f_01c7a4(D_23bb4c, 1);
+        f_01c7a4(g_sound, 1);
         break;
     case 62:
         at<int>(PTR, 1520) = v;
-        f_01c7a4(D_23bb4c, 0);
+        f_01c7a4(g_sound, 0);
         break;
     case 63:
         at<int>(PTR, 1524) = v;
-        f_01c7a4(D_23bb4c, 2);
+        f_01c7a4(g_sound, 2);
         break;
     case 81:
         if (D_1d46f4 == 1) {
@@ -3228,8 +3228,8 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             D_1d46f4 = 0;
             D_242b78 = 0;
             at<int>(p, 7528) = v;
-            f_005720(D_1dd6b0);
-            f_097ba8(D_242e14);
+            f_005720(g_sequence);
+            f_097ba8(g_menuBgm);
             f_113488(0);
             if ((unsigned)v < 9) {
                 switch (v) {
@@ -3406,7 +3406,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             f_04b4d8((char *)PTR + 4, D_1a58bc, 0);
             f_04b4d8((char *)PTR + 4, D_1a58c8, 0);
             f_04b4d8((char *)PTR + 4, D_1a58d0, 0);
-            f_097ba8(D_242e14);
+            f_097ba8(g_menuBgm);
             break;
         }
         break;
@@ -3475,7 +3475,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
     case 119:
         if (v) {
             at<int>(PTR, 3644) = 9;
-            f_097ba8(D_242e14);
+            f_097ba8(g_menuBgm);
         }
         break;
     case 120:
@@ -3616,7 +3616,7 @@ extern char D_1a5e90[]; /* "%02d/25]" */
 extern char D_1a5e9c[]; /* "[" */
 extern char D_1a5d88[]; /* "%d" */
 extern unsigned int D_245194;
-extern char D_242e14[];
+extern char g_menuBgm[];
 
 void f_021720(void);
 void f_021750(void);
@@ -3626,7 +3626,7 @@ void f_01f234(void *, int);
 void f_01e5d0(void *, void *);
 void f_0cc170(float, float, float);
 void f_0cc3e4(void *);
-float f_0cd3cc(float);
+float TanRational(float);
 void f_118380(float);
 void f_11817c(int);
 void f_1166d4(int);
@@ -3731,7 +3731,7 @@ void f_0702cc(void *self, int mode)
             at<int>(p, 932) = -1;
             at<unsigned char>(p, 864) = 1;
             at<int>(p, 524) = 0;
-            f_097680(D_242e14, at<int>(p, 7236), at<unsigned char>(p, 7532));
+            f_097680(g_menuBgm, at<int>(p, 7236), at<unsigned char>(p, 7532));
             return;
         }
         float z = 0.0f;
@@ -3906,7 +3906,7 @@ void f_0702cc(void *self, int mode)
     at<int>(ps, 8) = 0;
     float h = fov * 3.1415927f / 180.0f * 0.5f;
     at<float>(ps, 480) = h;
-    float tn = f_0cd3cc(h);
+    float tn = TanRational(h);
     int W = 480, H = 272;
     at<float>(ps, 484) = 1.7647059f;
     at<float>(ps, 488) = 300.0f;
@@ -4069,7 +4069,7 @@ int f_06e888(int);
 int f_06e86c(int);
 int f_06e8a8(int);
 void f_07b018(void *, int, int, int, float, float, float, float, char *);
-extern unsigned D_24518c[];
+extern unsigned g_padReader[];
 extern char D_2400c5;
 extern float D_1d3140, D_1a51d8, D_1a51dc, D_1a51e0, D_1a51e4, D_1a51e8;
 extern char D_1a5d80[]; /* "%d.%03d" */
@@ -4187,12 +4187,12 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             if (v < 480)
                 return 0;
             d = at<void *>(self, 12);
-            if (D_24518c[3] & 0x100)
+            if (g_padReader[3] & 0x100)
                 at<int>(d, 448) = 121;
             if (at<int>(d, 448) < 121) {
                 at<int>(d, 448) = at<int>(d, 448) + 1;
             } else {
-                unsigned p = D_24518c[0];
+                unsigned p = g_padReader[0];
                 if (p & 0x200)
                     at<float>(d, 444) += D_1d3140;
                 else if (p & 0x100)
@@ -4687,7 +4687,7 @@ inline T &at(void *p, unsigned int off)
 struct B4 { signed char c0, c1, c2, c3; };
 struct Sub { char b[28]; void *link; };
 extern "C" {
-extern char D_242e14[];
+extern char g_menuBgm[];
 void f_04a620(void *);
 void f_04a648(void *, int, void *, int, int, int, int);
 void f_04b8a0(void *, void *, int);
@@ -4709,7 +4709,7 @@ void f_097680(void *, int, int);
 /* @implements 0x0731a0 us f_0731a0
    The table's first entry is 8 or 16 bytes in: a select of two constants, which if-conversion
    turns into sltiu, sll and addiu with the flag in its own register.
-   WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the 300 slots at self+2396 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, runs the member initialisers (f_07a3f0, f_078e4c, f_07a634 x2, f_078358, f_078794, f_0784a8, f_079afc, f_079930, f_076f98, f_077ecc), clears many fields and starts the D_242e14 object (f_0974cc, f_097680). */
+   WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the 300 slots at self+2396 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, runs the member initialisers (f_07a3f0, f_078e4c, f_07a634 x2, f_078358, f_078794, f_0784a8, f_079afc, f_079930, f_076f98, f_077ecc), clears many fields and starts the g_menuBgm object (f_0974cc, f_097680). */
 void f_0731a0(void *self, int a, char *p)
 {
     Sub *sub = (Sub *)((char *)self + 4);
@@ -4791,8 +4791,8 @@ void f_0731a0(void *self, int a, char *p)
     at<int>(self, 7520) = 0;
     f_076f98((char *)self + 3656);
     f_077ecc((char *)self + 6736);
-    f_0974cc(D_242e14);
-    f_097680(D_242e14, 1, -1);
+    f_0974cc(g_menuBgm);
+    f_097680(g_menuBgm, 1, -1);
 }
 
 void f_06c540(void *);
@@ -4809,8 +4809,8 @@ void f_078d70(void *);  void f_078dec(void *);
 void f_07a744(void *);  void f_07a7c0(void *);
 void f_079854(void *);  void f_0798d0(void *);
 void f_079a20(void *);  void f_079a9c(void *);
-void f_0201d4(void *) throw();
-float f_0cd3cc(float);
+void CCarModelC1Ev(void *) throw();
+float TanRational(float);
 void f_0ca814(void *);
 void f_0caa5c(void *, int, int, int, int);
 extern char D_1a64c8[];
@@ -4848,7 +4848,7 @@ XMEM(XM8, 4956, f_07a744, f_07a7c0)
 XMEM(XM9, 172, f_079854, f_0798d0)
 XMEM(XM10, 8, f_079a20, f_079a9c)
 struct X12 { int a, b, c; X12() { a = 0; b = 0; c = 0; } };
-struct X2736 { char b[2736]; X2736() { f_0201d4(this); } };
+struct X2736 { char b[2736]; X2736() { CCarModelC1Ev(this); } };
 struct X576 {
     char b[576];
     X576() __attribute__((always_inline));
@@ -4860,7 +4860,7 @@ inline X576::X576() {
         at<int>(this, 8) = 0;
         float f = D_1a5268 * D_1a526c;
         at<float>(this, 480) = f;
-        float r = f_0cd3cc(f);
+        float r = TanRational(f);
         int w = 480;
         int h = 272;
         at<float>(this, 496) = D_1a5270 / r;
@@ -4925,7 +4925,7 @@ inline Y576::Y576() {
         at<int>(this, 8) = 0;
         float f = D_1a5284 * D_1a5288;
         at<float>(this, 480) = f;
-        float r = f_0cd3cc(f);
+        float r = TanRational(f);
         int w = 480;
         int h = 272;
         at<float>(this, 496) = D_1a528c / r;
@@ -4988,14 +4988,14 @@ void f_071510(void *self) { new (self) XDer; }
    WHAT IT DOES: twin of f_071510 using the float constants at D_1a5284..D_1a529c: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with f_0ca814 and f_0caa5c. */
 void f_07183c(void *self) { new (self) YDer; }
 
-extern unsigned char *D_1d88a0;
+extern unsigned char *g_mainLoopJob;
 extern float D_1d3140;
 extern const float D_1a51d0;
 extern unsigned D_2413a4;
 extern int D_2413b4;
 extern char D_2413b8;
 extern int D_2413bc;
-extern int D_24518c;
+extern int g_padReader;
 extern char D_1d3290[];
 extern char D_1d32d0[];
 void f_04b290(void *);
@@ -5013,7 +5013,7 @@ void f_0933f8(int, int);
 
 /* @draft 0x06c61c us f_06c61c
    Remaining difference: retail reloads the lock byte (+36) into a1 before the D_2413bc store on the join paths (4 bytes larger, delay slots differ); the D_1d3290/D_1d32d0 address hi part is formed in a0 in retail (v1/v0 here).
-   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global D_1d88a0 flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float D_1d3140 or calls virtual slot 14 and, if that returns 0, redraws (f_021720, f_116898, f_1187d8, f_11610c, f_04b2b4, f_021750, f_1166d4), calls slot 15 and returns the sub-object word at +16. */
+   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float D_1d3140 or calls virtual slot 14 and, if that returns 0, redraws (f_021720, f_116898, f_1187d8, f_11610c, f_04b2b4, f_021750, f_1166d4), calls slot 15 and returns the sub-object word at +16. */
 int f_06c61c(void *self)
 {
     char *sub = (char *)self + 4;
@@ -5025,12 +5025,12 @@ int f_06c61c(void *self)
         return 0;
     }
     at<char>(self, 452) = 0;
-    if (D_1d88a0[12] == 0)
+    if (g_mainLoopJob[12] == 0)
         goto slow;
 check:
     if (at<unsigned char>(self, 36) != 0)
         return 0;
-    if (D_1d88a0[14] != 0) {
+    if (g_mainLoopJob[14] != 0) {
         D_1d3140 += D_1a51d0;
         return 0;
     }
@@ -5062,7 +5062,7 @@ slow:
         goto check;
     }
     {
-        int s3 = D_24518c;
+        int s3 = g_padReader;
         if ((D_2413bc != s3) & (s3 != 0)) {
             if (D_2413b4 == 0 && (s3 & 0x80))
                 D_2413b4 = 1;
@@ -5101,7 +5101,7 @@ void *f_022d00(int, int);
 void f_01dbc4(void *, int, int, int, int);
 void f_0e55c0(void *);
 void f_0e5760(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
-int f_00222c(void *, void *);
+int FindFileIndex(void *, void *);
 void *f_005a38(void *, void *);
 void *f_002acc(void *, void *);
 void f_113424(int, void *, int);
@@ -5116,9 +5116,9 @@ extern char D_1a5ee0[]; /* "ATRAC" */
 extern char D_1a5ee8[]; /* "SoundCarGetTruck" */
 extern char D_1a5efc[]; /* "SoundCarGet" */
 extern char D_1a5f08[]; /* "SoundCarGetPlane" */
-extern char D_1c0614[];
-extern char D_1dd6b0[];
-extern char D_23bb4c[];
+extern char g_fileTable[];
+extern char g_sequence[];
+extern char g_sound[];
 extern const float D_1a52a0;
 
 struct X1136 { char b[1136]; X1136() { f_0e55c0(this); } };
@@ -5136,24 +5136,24 @@ int f_07251c(char *self, char *p)
             at<int>(self, 7232) = 2;
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ec0, 0);
             f_04b664(self + 4, D_1a5eb8, 0);
-            f_097ba8(D_242e14);
-            f_097680(D_242e14, 2, -1);
+            f_097ba8(g_menuBgm);
+            f_097680(g_menuBgm, 2, -1);
             break;
         case 3:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ec8, 0);
             f_04b664(self + 4, D_1a5eb8, 0);
             at<int>(self, 7232) = 5;
             at<int>(self, 1224) = 3;
-            f_097ba8(D_242e14);
-            f_097680(D_242e14, 5, -1);
+            f_097ba8(g_menuBgm);
+            f_097680(g_menuBgm, 5, -1);
             break;
         case 4:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ec8, 0);
             f_04b664(self + 4, D_1a5eb8, 0);
             at<int>(self, 7232) = 4;
             at<int>(self, 1224) = 2;
-            f_097ba8(D_242e14);
-            f_097680(D_242e14, 4, -1);
+            f_097ba8(g_menuBgm);
+            f_097680(g_menuBgm, 4, -1);
             break;
         case 5:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ed0, 0);
@@ -5161,15 +5161,15 @@ int f_07251c(char *self, char *p)
             at<char>(self, 866) = 1;
             at<int>(self, 7232) = 3;
             at<int>(self, 1224) = 1;
-            f_097ba8(D_242e14);
-            f_097680(D_242e14, 3, -1);
+            f_097ba8(g_menuBgm);
+            f_097680(g_menuBgm, 3, -1);
             break;
         case 6:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ed8, 0);
             f_04b664(self + 4, D_1a5eb8, 0);
             at<int>(self, 7232) = 6;
             at<int>(self, 1224) = 4;
-            f_097680(D_242e14, 6, -1);
+            f_097680(g_menuBgm, 6, -1);
             break;
         case 0:
         case 1:
@@ -5258,12 +5258,12 @@ int f_07251c(char *self, char *p)
                  at<int>(self, 844), k1);
         int r;
         if (k2 != 7)
-            r = f_00222c(D_1a5ee0, D_1a5ee8);
+            r = FindFileIndex(D_1a5ee0, D_1a5ee8);
         else
-            r = f_00222c(D_1a5ee0, D_1a5f08);
-        int x = at<int>(D_1c0614 + r * 24, 12);
-        f_113424(0, f_002acc(f_005a38(D_1dd6b0, D_1a5efc), D_1a5ee0), x);
-        f_1135b8(0, f_01c858(D_23bb4c, 1));
+            r = FindFileIndex(D_1a5ee0, D_1a5f08);
+        int x = at<int>(g_fileTable + r * 24, 12);
+        f_113424(0, f_002acc(f_005a38(g_sequence, D_1a5efc), D_1a5ee0), x);
+        f_1135b8(0, f_01c858(g_sound, 1));
         at<char>(self, 3636) = 1;
         f_04b290(self + 4);
         goto one;

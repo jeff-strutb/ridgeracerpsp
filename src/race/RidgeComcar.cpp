@@ -17,16 +17,16 @@ struct Vec4 {
 extern "C" {
 void f_0b6754(void *car);
 void f_0b6904(void *car);
-void f_0a5e1c(Vec4 *v, float len);
-void f_099b98(Angle *a);
+void Vec3ScaleSelf(Vec4 *v, float len);
+void WrapAngleSplitTurn(Angle *a);
 void f_0bb220(void *car, void *param);
 void f_0bcc4c(void *o, Vec4 v, float f);
 void f_0bdbdc(void *car);
 void f_0b73b4(void *car, int a);
 void f_0b7ff4(void *car);
-float f_0c2b7c(void *o);
-void f_0a5e88(Vec4 *out, Vec4 *a, Vec4 *b);
-float f_0a65c4(Vec4 *v);
+float RandomStepFloat(void *o);
+void Vec3SubInl(Vec4 *out, Vec4 *a, Vec4 *b);
+float Vec3LengthInl(Vec4 *v);
 }
 
 struct Mat34 {
@@ -64,8 +64,8 @@ extern int D_245ecc;
 struct CourseAreas {
     char p0[8];
     int m8;                /* sections */
-    float f_0e2260(int i);
-    float f_0e26dc(float d);
+    float CourseAreas8f_0e2260(int i);
+    float CourseAreas8f_0e26dc(float d);
     void f_0e2d10(float x, float d, float *px, float *py, float *pz);
     int Count() { return m8; }
 };
@@ -74,7 +74,7 @@ struct MapMgr {
     char m0[12240];
     CourseAreas m12240;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* The race car base (another object file). */
 struct CRidgeCar {
@@ -397,7 +397,7 @@ void CRidgeComcar::f_0c0908()
     v.y = -(phys.cur.pos.y - phys.m980);
     v.z = -phys.cur.pos.z;
     v.w = 1.0f;
-    f_0a5e1c(&v, 1000.0f);
+    Vec3ScaleSelf(&v, 1000.0f);
     SetDir(phys.cur.heading, v.x, v.z);
 }
 
@@ -428,11 +428,11 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     d->m80 = 2.0f;
     Angle a;
     a.a = m2136;
-    f_099b98(&a);
+    WrapAngleSplitTurn(&a);
     *(Angle *)&phys.cur.heading = a;
     Angle b;
     b.a = phys.cur.heading + 1.5707964f;
-    f_099b98(&b);
+    WrapAngleSplitTurn(&b);
     d->m124 = b.a;
     if (3.1415927f < b.a)
         d->m124 = b.a - 6.2831855f;
@@ -441,9 +441,9 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
-    d->m28 = f_0c2b7c(p->m1272) * 3.0f + 5.0f;
+    d->m28 = RandomStepFloat(p->m1272) * 3.0f + 5.0f;
     Lane *l = f->m0;
-    float g = f_0c2b7c(p->m1272);
+    float g = RandomStepFloat(p->m1272);
     D_245ec8 = 0;
     d->m576 = l->m128 + g * 3000.0f;
     f->m24 = 1.0f;
@@ -472,12 +472,12 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     d->m80 = 2.0f;
     m7688 = s;
     Angle a;
-    a.a = D_23c820.Areas()->f_0e2260((int)m9572);
-    f_099b98(&a);
+    a.a = g_mapManager.Areas()->CourseAreas8f_0e2260((int)m9572);
+    WrapAngleSplitTurn(&a);
     *(Angle *)&phys.cur.heading = a;
     Angle b;
     b.a = phys.cur.heading + 1.5707964f;
-    f_099b98(&b);
+    WrapAngleSplitTurn(&b);
     d->m124 = b.a;
     if (3.1415927f < b.a)
         d->m124 = b.a - 6.2831855f;
@@ -486,9 +486,9 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
-    d->m28 = f_0c2b7c(p->m1272) * 3.0f + 5.0f;
+    d->m28 = RandomStepFloat(p->m1272) * 3.0f + 5.0f;
     Lane *l = f->m0;
-    float g = f_0c2b7c(p->m1272);
+    float g = RandomStepFloat(p->m1272);
     D_245ec8 = 0;
     m10140 = 1;
     d->m576 = l->m128 + g * 3000.0f;
@@ -773,7 +773,7 @@ void CRidgeComcar::f_0c1438()
    source lever identified from this; no change made. */
 void CRidgeComcar::f_0c145c(float a, float b, float c)
 {
-    CourseAreas *ar = D_23c820.Areas();
+    CourseAreas *ar = g_mapManager.Areas();
     Phys *p = &phys;
     Vec4 v = {0.0f, 0.0f, 0.0f, 0.0f};
 
@@ -787,7 +787,7 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
     p->m352 = p->m192;
     float step = a * (m9928 * b + c);
     float dist = m2144 + step;
-    dist = ar->f_0e26dc(dist);
+    dist = ar->CourseAreas8f_0e26dc(dist);
     int sec = (int)dist;
     float x = m10116[sec].f;
     float h = (float)-m10116[sec].h * 9.58738e-05f;
@@ -801,20 +801,20 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
     v.y = -v.y;
     v.z = -v.z;
     v.w = 1.0f;
-    f_0a5e1c(&v, 0.001f);
+    Vec3ScaleSelf(&v, 0.001f);
     p->cur.pos = v;
     float hh = h;
-    f_099b98((Angle *)&hh);
+    WrapAngleSplitTurn((Angle *)&hh);
     Vec4 *vel = &p->m224;
     vel->x = 0.0f;
     *(Angle *)&phys.cur.heading = *(Angle *)&hh;
     vel->z = step;
     vel->w = 1.0f;
     vel->y = 0.0f;
-    f_0a5e1c(vel, 59.999996f);
+    Vec3ScaleSelf(vel, 59.999996f);
     Angle k;
     k.a = phys.cur.heading + 1.5707964f;
-    f_099b98(&k);
+    WrapAngleSplitTurn(&k);
     d->m124 = k.a;
     if (3.1415927f < k.a)
         d->m124 = k.a - 6.2831855f;
@@ -828,24 +828,24 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
     rot.f_09ff44();
     Angle m;
     m.a = -p->cur.rz;
-    f_099b98(&m);
+    WrapAngleSplitTurn(&m);
     rot.f_0a082c(m, 0, 1);
     Angle n;
     n.a = -p->cur.rx;
-    f_099b98(&n);
+    WrapAngleSplitTurn(&n);
     rot.f_0a082c(n, 1, 2);
     Angle o;
     o.a = -p->cur.heading;
-    f_099b98(&o);
+    WrapAngleSplitTurn(&o);
     rot.f_0a082c(o, 2, 0);
     *(Mat34 *)p->m768.m = rot;
     Vec4 *tr = (Vec4 *)p->m768.m[3];
     *tr = p->cur.pos;
     Vec4 t;
-    f_0a5e88(&t, &p->cur.pos, &p->prev.pos);
+    Vec3SubInl(&t, &p->cur.pos, &p->prev.pos);
     p->m192 = t;
-    f_0a5e1c(&p->m192, 60.0f);
-    p->m1096 = f_0a65c4(&p->m192);
+    Vec3ScaleSelf(&p->m192, 60.0f);
+    p->m1096 = Vec3LengthInl(&p->m192);
 }
 
 /* @draft 0x0c1860 us f_0c1860
@@ -856,8 +856,8 @@ void CRidgeComcar::f_0c145c(float a, float b, float c)
    the course per second, and runs the direction vector step.
    DIFFERS: retail forms the course areas' address with a separate +12240 before loading the
    section count (this build folds it into the load), which shifts the schedule after it.
-   2026-11-16 diagnosis (no edit): retail is lui/addiu %lo(D_23c820), addiu +12240, lw 8: the
-   inline Areas() result stays a separate register as in the handbook's f_037568 row (a call on
+   2026-11-16 diagnosis (no edit): retail is lui/addiu %lo(g_mapManager), addiu +12240, lw 8: the
+   inline Areas() result stays a separate register as in the handbook's LoadCourse row (a call on
    the sub-object), but here the inline Count() load lets combine fold 12240 + 8 into %lo.
    Retail needs the sub-object pointer to survive as a value (e.g. passed on or reused); the
    exact source form is not derived. The rest of the 90 words is the schedule shift after it. */
@@ -866,7 +866,7 @@ void CRidgeComcar::f_0c1860()
     Phys *p = &phys;
     p->m436 = 0;
     if (p->m432 != p->m428) {
-        int n = D_23c820.Areas()->Count();
+        int n = g_mapManager.Areas()->Count();
         int d = p->m428 - p->m432;
         if (n >> 1 < d)
             d -= n;

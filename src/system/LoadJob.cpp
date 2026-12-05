@@ -214,8 +214,8 @@ void f_002a74(PackageLoader *l, int file);
 void f_002de4(FileLoader *l);
 }
 
-extern void *D_1d88a0;
-extern char D_241810[];
+extern void *g_mainLoopJob;
+extern char g_netSession[];
 
 extern IoDone D_1d9c30;
 extern int D_1d9c34;
@@ -231,13 +231,13 @@ extern int D_1d9c58;
 
 extern int D_1b8c00;
 extern Package D_1b8c04[];
-extern File D_1c0614[];
+extern File g_fileTable[];
 extern int D_1d106c;
 extern int D_1d1070;
 extern int D_1dd4ac;
 extern Wanted D_1dd4b0[64];
 
-UnpackQueue D_1d9c5c;
+UnpackQueue g_startupFlags;
 System::CLoadJob D_1da468;
 
 extern "C" {
@@ -446,7 +446,7 @@ void f_001b3c(UnpackQueue *q)
     int i;
 
     if (!q->Empty()) {
-        budget = 15800 - f_001088(D_1d88a0);
+        budget = 15800 - f_001088(g_mainLoopJob);
         if (budget < 0)
             budget = 15800;
         if (q->timed == 0)
@@ -483,7 +483,7 @@ int System::CLoadJob::Step()
     Request *r;
 
     sceKernelCheckCallback();
-    f_001b3c(&D_1d9c5c);
+    f_001b3c(&g_startupFlags);
     if (busy == 1) {
         if (f_001698())
             return 0;
@@ -494,7 +494,7 @@ int System::CLoadJob::Step()
         } else if (cur.type == 2) {
             if (D_1b8c00 == 2) {
                 if (cur.packedSize) {
-                    f_001a60(&D_1d9c5c, cur);
+                    f_001a60(&g_startupFlags, cur);
                 } else {
                     int i;
                     for (i = cur.first; i < cur.last; i++)
@@ -532,9 +532,9 @@ extern "C" {
    the load job by hand and keeping the pad alive meanwhile. */
 void f_001e34(System::CLoadJob *job)
 {
-    while (job->busy || !job->ring.Empty() || !D_1d9c5c.Empty()) {
+    while (job->busy || !job->ring.Empty() || !g_startupFlags.Empty()) {
         job->Step();
-        f_087f34(D_241810);
+        f_087f34(g_netSession);
         sceKernelDelayThread(100);
     }
 }
@@ -619,14 +619,14 @@ int f_002184(const char *name, int package)
     int last = D_1b8c04[package].last;
 
     for (i = D_1b8c04[package].first; i < last; i++)
-        if (strcmp(D_1c0614[i].name, name) == 0)
+        if (strcmp(g_fileTable[i].name, name) == 0)
             return i;
     return -1;
 }
 
-/* @implements 0x00222c us f_00222c
+/* @implements 0x00222c us FindFileIndex
    WHAT IT DOES: Finds a file by its name and its package's name. */
-int f_00222c(const char *name, const char *package)
+int FindFileIndex(const char *name, const char *package)
 {
     return f_002184(name, f_002084(package));
 }
@@ -638,7 +638,7 @@ int f_002260(const char *name)
     int i;
 
     for (i = 0; i < D_1d1070; i++)
-        if (strcmp(D_1c0614[i].name, name) == 0)
+        if (strcmp(g_fileTable[i].name, name) == 0)
             return i;
     return -1;
 }
@@ -647,7 +647,7 @@ int f_002260(const char *name)
    WHAT IT DOES: Returns the size of a file. */
 int f_0022e4(int i)
 {
-    return D_1c0614[i].size;
+    return g_fileTable[i].size;
 }
 
 /* @implements 0x002304 us f_002304
@@ -659,7 +659,7 @@ void f_002304(void)
     for (i = 0; i < D_1d106c; i++)
         D_1b8c04[i].wanted = 0;
     for (i = 0; i < D_1d1070; i++)
-        D_1c0614[i].wanted = 0;
+        g_fileTable[i].wanted = 0;
     for (i = 0; i < 64; i++) {
         D_1dd4b0[i].file = 0;
         D_1dd4b0[i].package = 0;
@@ -670,7 +670,7 @@ void f_002304(void)
    WHAT IT DOES: Marks one file of a package as wanted. */
 void f_002380(const char *name, const char *package)
 {
-    D_1c0614[f_002184(name, f_002084(package))].wanted = 1;
+    g_fileTable[f_002184(name, f_002084(package))].wanted = 1;
 }
 
 /* @implements 0x0023d4 us f_0023d4
@@ -694,12 +694,12 @@ void f_002410(void)
             if (first == last)
                 continue;
             for (j = first; j < last; j++)
-                if (!D_1c0614[j].wanted)
+                if (!g_fileTable[j].wanted)
                     break;
             if (j < last) {
                 for (j = first; j < last; j++) {
-                    if (D_1c0614[j].wanted == 1) {
-                        D_1dd4b0[n].file = D_1c0614[j].name;
+                    if (g_fileTable[j].wanted == 1) {
+                        D_1dd4b0[n].file = g_fileTable[j].name;
                         D_1dd4b0[n].package = D_1b8c04[i].name;
                         n++;
                     }
@@ -736,7 +736,7 @@ int f_002574(void)
             if (file == 0)
                 total += f_002108(f_002084(package)) + 127;
             else
-                total += f_0022e4(f_00222c(file, package)) + 127;
+                total += f_0022e4(FindFileIndex(file, package)) + 127;
         }
     }
     return total;
@@ -819,7 +819,7 @@ void f_002734(PackageLoader *l, unsigned char nowait)
    WHAT IT DOES: Records where one file of a loaded package lies in its buffer. */
 void f_002a74(PackageLoader *l, int file)
 {
-    int off = D_1c0614[file].offset;
+    int off = g_fileTable[file].offset;
     l->files[file - D_1b8c04[l->package].first] = l->buf + off;
 }
 
@@ -878,7 +878,7 @@ void f_002c50(FileLoader *l, unsigned char nowait)
     if (l->data)
         return;
     if (D_1b8c00 == 2) {
-        File *f = &D_1c0614[l->file];
+        File *f = &g_fileTable[l->file];
         Request r = { 1, l, l->buf, 0, 0, 0, f->sector, f->sectors, l->file, l->file + 1, 0, 0, 0 };
         D_1da468.Add(r);
     }
@@ -899,7 +899,7 @@ void f_002de4(FileLoader *l)
         l->data = 0;
         return;
     }
-    l->data = l->buf + D_1c0614[l->file].offset % 2048;
+    l->data = l->buf + g_fileTable[l->file].offset % 2048;
 }
 
 /* @implements 0x002e5c us f_002e5c

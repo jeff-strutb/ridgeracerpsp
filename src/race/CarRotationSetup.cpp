@@ -14,11 +14,11 @@ static inline int fbits(float f)
 
 extern "C" {
 void f_09ff44(void *p);
-void f_099b98(void *p);
+void WrapAngleSplitTurn(void *p);
 void f_0a082c(void *p, int bits, int a2, int a3);
 void f_09fe84(void *out, void *m, void *v);
 float f_09a9dc(float a, float b);
-void f_0a6bf4(void *out, void *m, void *v);
+void Vec3TransformBankE100(void *out, void *m, void *v);
 void f_0bf3b4(const void *pa, const void *pb, void *out);
 }
 
@@ -69,10 +69,10 @@ extern "C" void f_0bf3b4(const void *pa, const void *pb, void *out)
     WR(out, 4) = fbits(f_09a9dc(-FR(sp, 96), FR(sp, 104)));
     f_09ff44(m);
     float t1 = FR(out, 4);
-    f_099b98(&t1);
+    WrapAngleSplitTurn(&t1);
     f_0a082c(m, fbits(t1), 2, 0);
     float t0 = FR(out, 0);
-    f_099b98(&t0);
+    WrapAngleSplitTurn(&t0);
     f_0a082c(m, fbits(t0), 1, 2);
     f_09fe84(sp + 128, m, sp + 112);
     WR(sp, 84) = WR(sp, 132);
@@ -92,7 +92,7 @@ static inline void copy16(char *d, const char *s)
 
 /* @draft 0x0bf604 us f_0bf604
    WHAT IT DOES: takes an input vector and a second vector, applies two matrix transforms
-   chosen by the magnitudes of the second vector's components (through f_0a6bf4 and
+   chosen by the magnitudes of the second vector's components (through Vec3TransformBankE100 and
    f_0bf3b4), rebuilds a matrix from the negated input and writes the resulting four words.
    Remaining difference: locals cut to retail's 240 bytes. Retail saves only
    f20/f21 (frame 304); this source keeps the |q| components in f22-f24 as well (320). */
@@ -131,13 +131,13 @@ extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
     FR(sp, 188) = 1.0f;
     f_09ff44(s3);
     FR(sp, 208) = -FR(sp, 8);
-    f_099b98(sp + 208);
+    WrapAngleSplitTurn(sp + 208);
     f_0a082c(s3, WR(sp, 208), 0, 1);
     FR(sp, 212) = -FR(sp, 0);
-    f_099b98(sp + 212);
+    WrapAngleSplitTurn(sp + 212);
     f_0a082c(s3, WR(sp, 212), 1, 2);
     FR(sp, 216) = -FR(sp, 4);
-    f_099b98(sp + 216);
+    WrapAngleSplitTurn(sp + 216);
     f_0a082c(s3, WR(sp, 216), 2, 0);
     FR(sp, 152) = 0.0f;
     FR(sp, 148) = -1.0f;
@@ -150,15 +150,15 @@ extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
     if (0.001f <= q0) {
         f_09ff44(s0);
         FR(sp, 220) = -FR(sp, 16);
-        f_099b98(sp + 220);
+        WrapAngleSplitTurn(sp + 220);
         f_0a082c(s0, WR(sp, 220), 1, 2);
-        f_0a6bf4(s1, s0, s5);
+        Vec3TransformBankE100(s1, s0, s5);
         copy16(s5, s1);
-        f_0a6bf4(s1, s0, s6);
+        Vec3TransformBankE100(s1, s0, s6);
         copy16(s6, s1);
-        f_0a6bf4(s1, s3, s5);
+        Vec3TransformBankE100(s1, s3, s5);
         copy16(s5, s1);
-        f_0a6bf4(s1, s3, s6);
+        Vec3TransformBankE100(s1, s3, s6);
         copy16(s6, s1);
         f_0bf3b4(s5, s6, p);
     } else {
@@ -166,13 +166,13 @@ extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
     }
     f_09ff44(s3);
     FR(sp, 224) = -FR(sp, 168);
-    f_099b98(sp + 224);
+    WrapAngleSplitTurn(sp + 224);
     f_0a082c(s3, WR(sp, 224), 0, 1);
     FR(sp, 228) = -FR(sp, 160);
-    f_099b98(sp + 228);
+    WrapAngleSplitTurn(sp + 228);
     f_0a082c(s3, WR(sp, 228), 1, 2);
     FR(sp, 232) = -FR(sp, 164);
-    f_099b98(sp + 232);
+    WrapAngleSplitTurn(sp + 232);
     f_0a082c(s3, WR(sp, 232), 2, 0);
     FR(sp, 156) = 1.0f;
     FR(sp, 148) = -1.0f;
@@ -185,13 +185,13 @@ extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
     if (0.001f <= q1) {
         f_09ff44(s0);
         FR(sp, 236) = -FR(sp, 20);
-        f_099b98(sp + 236);
+        WrapAngleSplitTurn(sp + 236);
         f_0a082c(s0, WR(sp, 236), 2, 0);
-        f_0a6bf4(s1, s0, s5);
+        Vec3TransformBankE100(s1, s0, s5);
         copy16(s5, s1);
-        f_0a6bf4(s1, s3, s5);
+        Vec3TransformBankE100(s1, s3, s5);
         copy16(s5, s1);
-        f_0a6bf4(s1, s3, s6);
+        Vec3TransformBankE100(s1, s3, s6);
         copy16(s6, s1);
         f_0bf3b4(s5, s6, p);
     }
@@ -206,7 +206,7 @@ extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
 
 /* @draft 0x0bf23c us f_0bf23c
    WHAT IT DOES: copies a 16 byte vector, builds a rotation matrix from its three components
-   (negated, each through f_099b98), applies it to two fixed vectors and writes both results
+   (negated, each through WrapAngleSplitTurn), applies it to two fixed vectors and writes both results
    to the two output vectors.
    Remaining difference: not yet compared; the transformed results are written from the
    listing and have not been scored. */
@@ -222,15 +222,15 @@ extern "C" void f_0bf23c(void *o1, void *o2, const void *in)
     f_09ff44(m);
     float t = -FR(sp, 8);
     FR(sp, 112) = t;
-    f_099b98(sp + 112);
+    WrapAngleSplitTurn(sp + 112);
     f_0a082c(m, WR(sp, 112), 0, 1);
     t = -FR(sp, 0);
     FR(sp, 116) = t;
-    f_099b98(sp + 116);
+    WrapAngleSplitTurn(sp + 116);
     f_0a082c(m, WR(sp, 116), 1, 2);
     t = -FR(sp, 4);
     FR(sp, 120) = t;
-    f_099b98(sp + 120);
+    WrapAngleSplitTurn(sp + 120);
     f_0a082c(m, WR(sp, 120), 2, 0);
     float f2 = D_1acc94;
     float f0 = D_1acc98;

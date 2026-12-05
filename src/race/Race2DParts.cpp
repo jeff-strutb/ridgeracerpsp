@@ -8,7 +8,7 @@
 extern "C" {
 void f_101998(void *b);
 void f_1019cc(void *b);
-void f_101c70(void *piece, unsigned char on);
+void C2DDecorationBase8f_101c70(void *piece, unsigned char on);
 }
 
 /* The game's settings that pause the race. */
@@ -17,14 +17,14 @@ struct GameFlags {
     unsigned char m11;
     unsigned char m12;
 };
-extern GameFlags *D_1d88a0;
+extern GameFlags *g_mainLoopJob;
 
 /* The race in progress (null outside a race). */
 struct RaceInfo {
     char m0[20];
     int m20;   /* the race's kind */
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 extern int D_1d3d3c;
 
 namespace Fj {
@@ -41,13 +41,13 @@ public:
         on = 1;
     }
     virtual ~C2DDecorationBase();
-    virtual int f_101f44();
-    virtual void f_101f4c();
-    virtual void f_101f54();
-    virtual int f_101b1c(void *group, C2DList *list);
+    virtual int C2DDecorationBase8f_101f44();
+    virtual void C2DDecorationBase8f_101f4c();
+    virtual void C2DDecorationBase8f_101f54();
+    virtual int C2DDecorationBase8f_101b1c(void *group, C2DList *list);
     virtual int Free() = 0;
-    virtual int f_101b54();
-    virtual void f_101f5c();
+    virtual int C2DDecorationBase8f_101b54();
+    virtual void C2DDecorationBase8f_101f5c();
     virtual void v9();
     virtual void v10();
     virtual void v11(float t);
@@ -443,17 +443,17 @@ int C2DList::f_0f5a34()
 /* @implements 0x0f5ac8 us _ZN2Fj7C2DList8f_0f5ac8Ev
    WHAT IT DOES: Steps the list once a frame unless the game is paused: advances the blink
    and steps every piece. Returns 0.
-   Matched by f_101b54 returning int (as in Race2DPieces.cpp): the call's v0 result moves
+   Matched by C2DDecorationBase8f_101b54 returning int (as in Race2DPieces.cpp): the call's v0 result moves
    the count to a1 and each piece to v1. */
 int C2DList::f_0f5ac8()
 {
-    GameFlags *g = D_1d88a0;
+    GameFlags *g = g_mainLoopJob;
     if (g->m11 || g->m12)
         return 0;
     f_1019cc(blink);
     for (int i = 0; i < count; i++)
         if (piece[i])
-            piece[i]->f_101b54();
+            piece[i]->C2DDecorationBase8f_101b54();
     return 0;
 }
 
@@ -463,7 +463,7 @@ void C2DList::f_0f5b70()
 {
     for (int i = 0; i < count; i++)
         if (piece[i])
-            piece[i]->f_101f5c();
+            piece[i]->C2DDecorationBase8f_101f5c();
 }
 
 /* @implements 0x0f5be8 us _ZN2Fj7C2DList8f_0f5be8Ev
@@ -478,7 +478,7 @@ void C2DList::f_0f5be8()
 /* @implements 0x0f5c08 us _ZN2Fj7C2DList8f_0f5c08Ev
    WHAT IT DOES: Binds every piece to the overlay's sprite group and the list and, during a
    race, starts every piece's animation at time zero.
-   f_101b1c returning int (as in Race2DPieces.cpp) put the piece in v1: 12 -> 8 words.
+   C2DDecorationBase8f_101b1c returning int (as in Race2DPieces.cpp) put the piece in v1: 12 -> 8 words.
    Remaining difference: the first loop's call block. Retail loads owner, the vtable, then
    owner->m1584 into a1 and the method into v0 (jalr v0, nop slot); here the vtable first,
    the method into a3 and m1584 in the jalr slot, one word longer. Fixed 2026-11-16: m1584
@@ -490,9 +490,9 @@ void C2DList::f_0f5c08()
         if (piece[i]) {
             void *g = owner->m1584;
 
-            piece[i]->f_101b1c(g, this);
+            piece[i]->C2DDecorationBase8f_101b1c(g, this);
         }
-    if (D_2407fc) {
+    if (g_raceInfo) {
         for (int i = 0; i < count; i++)
             if (piece[i])
                 piece[i]->v11(0);
@@ -609,8 +609,8 @@ int C2DList::f_0f62e4(C2DDecorationBase *p)
 void C2DList::f_0f6314(int id, unsigned char on)
 {
     for (int i = 0; i < count; i++)
-        if (piece[i]->f_101f44() == id)
-            f_101c70(piece[i], on);
+        if (piece[i]->C2DDecorationBase8f_101f44() == id)
+            C2DDecorationBase8f_101c70(piece[i], on);
 }
 
 /* @implements 0x0f63a8 us _ZN2Fj7C2DList8f_0f63a8Ev
@@ -697,7 +697,7 @@ int C2DList::f_0f6450()
 int C2DList::f_0f6468()
 {
     int r = 1;
-    if (!D_2407fc || D_2407fc->m20 != 1)
+    if (!g_raceInfo || g_raceInfo->m20 != 1)
         r = 0;
     return r;
 }
@@ -707,7 +707,7 @@ int C2DList::f_0f6468()
 int C2DList::f_0f6494()
 {
     int r = 1;
-    if (!D_2407fc || D_2407fc->m20 != 2)
+    if (!g_raceInfo || g_raceInfo->m20 != 2)
         r = 0;
     return r;
 }

@@ -11,7 +11,7 @@ struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
 
-extern "C" Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
+extern "C" Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 
 struct CInfo {
     char p0[228];
@@ -63,7 +63,7 @@ struct MapMgr {
     char p0[12512];
     LightSetup light;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* The sun sprite's colour, alpha, half sizes and texture address. */
 extern unsigned int D_1d5e10;
@@ -118,10 +118,10 @@ void f_0ffb1c(void)
     D_27f120 = f_023158(0x0a000005)->vram;
     D_27f124 = D_27f120 - (int)sceGeEdramGetAddr();
     f_021750();
-    mm = &D_23c820;
+    mm = &g_mapManager;
     D_27f128 = f_02347c(0x0a000005);
     Copy(&D_27f130, &mm->light.sunDir);
-    f_027e6c(&D_27f130, &D_27f130, 1000000.0f);
+    Vec3Scale(&D_27f130, &D_27f130, 1000000.0f);
     l = &mm->light;
     SetSprite(l->rgb[2] << 16 | l->rgb[1] << 8 | l->rgb[0], l->alpha, l->width, l->height);
     D_27f140 = (unsigned int)sceGeEdramGetAddr() + (unsigned int)D_1d5e1c;
@@ -151,7 +151,7 @@ unsigned int *f_0ffc48(Camera *cam, unsigned int *p)
     STVert *q;
     unsigned short i;
 
-    if (!D_23c820.light.sun)
+    if (!g_mapManager.light.sun)
         return p;
     v.y = D_27f130.y;
     v.x = cam->x + D_27f130.x;

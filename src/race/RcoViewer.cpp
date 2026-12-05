@@ -16,13 +16,13 @@ struct Matrix {
 } __attribute__((aligned(16)));
 
 extern "C" {
-void f_00d354(char *buf, int size, const char *fmt, ...);
-float f_0cd3cc(float x);
+void Printf(char *buf, int size, const char *fmt, ...);
+float TanRational(float x);
 void f_021e20(int psm, unsigned int fill);
-void *f_0ccaec(float *p);
+void *WrapAngle(float *p);
 void f_028c70(void);
 void f_028ca8(void);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_0284bc(float a);
 void f_0284fc(float a);
 void f_02853c(float a);
@@ -30,15 +30,15 @@ void f_02880c(float x, float y, float z);
 void f_0287b0(void);
 void f_028d94(Matrix *m);
 void f_028e9c(const Matrix *m);
-Vec4 *f_027f18(Vec4 *d, const Vec4 *a);
-Vec4 *f_027f5c(Vec4 *d, const Vec4 *a);
-int f_027f74(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
+int Vec3Project(Vec4 *d, const Vec4 *a);
 void f_0cc1f4(void *v, Matrix *m);
 void f_118428(int light, int what, int n, const Vec4 *v);
 void f_118560(int light, float a, float b, const Vec4 *v);
 void f_1184fc(int light, float a, float b, float c);
 void f_1185dc(int light, int what, int color);
-extern char D_245178[];
+extern char g_logBuffer[];
 }
 
 /* The texture record a sprite source fits to: its width at +4. */
@@ -196,7 +196,7 @@ struct MapMgr {
     char areas[272];
     LightSetup light;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 extern unsigned char D_1d5a88;
 
 /* The viewer: a camera (position, lens, orientation), the scene, the two sprite sources and
@@ -296,7 +296,7 @@ extern "C" void f_0e5460(RcoViewer *v)
     v->pos.y = zero;
     v->pos.z = zero;
     v->fov = fov;
-    float t = f_0cd3cc(fov);
+    float t = TanRational(fov);
     float one = 1.0f;
     float far = 300.0f;
     float r = one / t;
@@ -306,13 +306,13 @@ extern "C" void f_0e5460(RcoViewer *v)
     v->far = far;
     v->fov = fov;
     v->scale = r;
-    t = f_0cd3cc(fov);
+    t = TanRational(fov);
     r = one / t;
     v->far = far;
     v->near = 3000000.0f;
     v->fov = fov;
     v->scale = r;
-    t = f_0cd3cc(fov);
+    t = TanRational(fov);
     r = one / t;
     v->rz = zero;
     v->rx = zero;
@@ -336,7 +336,7 @@ extern "C" void f_0e55c0(RcoViewer *v)
     v->pos.y = zero;
     v->pos.z = zero;
     v->fov = fov;
-    float t = f_0cd3cc(fov);
+    float t = TanRational(fov);
     float one = 1.0f;
     float far = 300.0f;
     float r = one / t;
@@ -346,13 +346,13 @@ extern "C" void f_0e55c0(RcoViewer *v)
     v->far = far;
     v->fov = fov;
     v->scale = r;
-    t = f_0cd3cc(fov);
+    t = TanRational(fov);
     r = one / t;
     v->far = far;
     v->near = 3000000.0f;
     v->fov = fov;
     v->scale = r;
-    t = f_0cd3cc(fov);
+    t = TanRational(fov);
     r = one / t;
     v->rz = zero;
     v->rx = zero;
@@ -379,13 +379,13 @@ extern "C" void f_0e5740(void)
 extern "C" {
 void *f_022de4(int area, void *file, int id);
 void f_01dbc4(Scene *s, void *a, int b, void *c, void *d);
-void f_0201d4(void *p);
-void f_028f80(MapMgr *mm, void *pack, int area);
-void f_029040(MapMgr *mm, void *model, void *texMem, void *mapClip, void *event, void *envC,
+void CCarModelC1Ev(void *p);
+void MapManager12AllocateFree(MapMgr *mm, void *pack, int area);
+void MapManager8AllocateE(MapMgr *mm, void *model, void *texMem, void *mapClip, void *event, void *envC,
               void *envD, void *motion, void *roadArea, void *danmen, void *runOffArea,
               void *runOffPoly, void *roadPoly, void *wallHit, void *lightPoint,
               void *shadePoly, int reverse);
-void f_0e1fc8(void *areas, void *road, int roadSize, void *danmen);
+void CourseAreas8f_0e1fc8(void *areas, void *road, int roadSize, void *danmen);
 void f_0e9e58(int a);
 }
 
@@ -413,20 +413,20 @@ extern "C" void f_0e5760(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, v
                          void *p7, void *p8, void *p9, void *p10, void *p11, void *p12,
                          void *p13, void *p14, int p15, void *p16, void *p17, void *p18)
 {
-    MapMgr *mm = &D_23c820;
+    MapMgr *mm = &g_mapManager;
     Scene *sc;
     int i, j;
     unsigned long k;
 
-    f_0e1fc8(mm->areas, p13, p15, p14);
-    f_028f80(mm, p6, 2);
-    f_029040(mm, p5, p7, p8, p9, p10, p11, p12, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    CourseAreas8f_0e1fc8(mm->areas, p13, p15, p14);
+    MapManager12AllocateFree(mm, p6, 2);
+    MapManager8AllocateE(mm, p5, p7, p8, p9, p10, p11, p12, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     f_0e6124(v, v);
     sc = (Scene *)operator new(2736);
-    f_0201d4(sc);
+    CCarModelC1Ev(sc);
     v->scene = sc;
     if (!f_022de4(2, p3, 0)) {
-        f_00d354(D_245178, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
+        Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
         abort();
     }
     f_01dbc4(v->scene, p2, 2, p4, p18);
@@ -460,9 +460,9 @@ extern "C" void f_0e5760(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, v
             }
         }
     }
-    f_00d354(D_245178, 1024, "CarGet StaticEnvMap TexAddr : %p\n", v->m960);
+    Printf(g_logBuffer, 1024, "CarGet StaticEnvMap TexAddr : %p\n", v->m960);
     f_0e9e58(3);
-    MapMgr *m2 = &D_23c820;
+    MapMgr *m2 = &g_mapManager;
     LightSetup *ls = &m2->light;
     D_1d5a88 = 1;
     f_0e6474(&v->l1, 0, ls->cls);
@@ -471,7 +471,7 @@ extern "C" void f_0e5760(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, v
 
 /* A scene or map destructor pair the viewer calls on shutdown. */
 extern "C" {
-void f_0292fc(void *mm);
+void MapManager6Delete(void *mm);
 void f_01dee4(Scene *s);
 void f_0ea894(void);
 }
@@ -481,7 +481,7 @@ void f_0ea894(void);
    frees the scene object and runs the fade shutdown. */
 extern "C" void f_0e5a1c(RcoViewer *v)
 {
-    f_0292fc(&D_23c820);
+    MapManager6Delete(&g_mapManager);
     f_01dee4(v->scene);
     ::operator delete(v->scene);
     f_0ea894();
@@ -491,11 +491,11 @@ struct MainLoopJobView {
     char p0[14];
     unsigned char m14;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 extern "C" {
-Vec4 *f_027e0c(Vec4 *d, const Vec4 *a, const Vec4 *b);
-float f_027ef8(const Vec4 *a);
+Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
+float Vec3Length(const Vec4 *a);
 void f_01e5d0(Scene *s, void *world);
 void f_021720(void);
 void f_021750(void);
@@ -505,8 +505,8 @@ void f_1184d8(int a);
 void f_116898(int a);
 void f_1166d4(int a);
 void f_118b64(int a, float b, float c);
-void f_0293e4(MapMgr *mm, int a, RcoViewer *v);
-unsigned int *f_029524(MapMgr *mm, int a, RcoViewer *v, unsigned int *p);
+void MapManager6Update(MapMgr *mm, int a, RcoViewer *v);
+unsigned int *MapManager4Draw(MapMgr *mm, int a, RcoViewer *v, unsigned int *p);
 void f_11817c(unsigned int c);
 unsigned int *f_0216d8(void);
 void f_0216e8(unsigned int *p);
@@ -560,9 +560,9 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     float k1, k2, d;
     Vec4 tmp;
 
-    if (D_1d88a0->m14)
+    if (g_mainLoopJob->m14)
         return;
-    mm = &D_23c820;
+    mm = &g_mapManager;
     f_0e617c(v, v, t);
     b = &v->b;
     b->m36 = t;
@@ -583,8 +583,8 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     sc->rot = v->b.rot;
     k1 = sc->m288->m64 * 6.28318f;
     k2 = sc->m288->m52 * 6.28318f;
-    f_027e0c(&tmp, bp, &v->m944);
-    d = f_027ef8(&tmp);
+    Vec3Sub(&tmp, bp, &v->m944);
+    d = Vec3Length(&tmp);
     v->m944 = *bp;
     if (ls->m384 < t) {
         v->m932 = v->m932 - d / k1 * 3.14159f * 2.0f;
@@ -628,9 +628,9 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     f_021750();
     mm->light.m492++;
     mm->light.m496 += 1.0f;
-    f_0293e4(mm, 0, v);
+    MapManager6Update(mm, 0, v);
     unsigned int *dl = f_0216d8();
-    dl = f_029524(mm, 0, v, dl);
+    dl = MapManager4Draw(mm, 0, v, dl);
     f_0216e8(dl);
     f_021720();
     f_11817c(0xff000000);
@@ -693,7 +693,7 @@ extern "C" void f_0e617c(RcoViewer *v, RcoViewer *c, float size)
     s->m36 = size;
     f_0e6378(s);
     c->fov = D_23fa84 / 180.0f * 3.14159f * 0.5f;
-    c->scale = 1.0f / f_0cd3cc(c->fov);
+    c->scale = 1.0f / TanRational(c->fov);
     Vec4 *p = &s->pos;
     Vec4 *r = &s->rot;
     {
@@ -715,15 +715,15 @@ extern "C" void f_0e617c(RcoViewer *v, RcoViewer *c, float size)
         c->m696 = z;
     }
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     a = c->rz;
-    f_0ccaec(&a);
+    WrapAngle(&a);
     f_02853c(a);
     b = c->ry;
-    f_0ccaec(&b);
+    WrapAngle(&b);
     f_0284fc(b);
     d = c->rx;
-    f_0ccaec(&d);
+    WrapAngle(&d);
     f_0284bc(d);
     f_02880c(c->pos.x, c->pos.y, c->pos.z);
     f_0287b0();
@@ -810,7 +810,7 @@ extern "C" float f_0e6460(Sprite *s)
 extern "C" void f_0e6474(Light *l, int idx, int cls)
 {
     if (cls == 1) {
-        f_00d354(D_245178, 1024, "==== CarGet Spot Light Class 1 ====\n");
+        Printf(g_logBuffer, 1024, "==== CarGet Spot Light Class 1 ====\n");
         if (idx == 0) {
             l->m0 = 10.0f;
             l->m4 = 0;
@@ -855,7 +855,7 @@ extern "C" void f_0e6474(Light *l, int idx, int cls)
             l->m76 = 128;
         }
     } else {
-        f_00d354(D_245178, 1024, "==== CarGet Spot Light Class 2 ====\n");
+        Printf(g_logBuffer, 1024, "==== CarGet Spot Light Class 2 ====\n");
         if (idx == 0) {
             l->m0 = 6.0f;
             l->m4 = 0;
@@ -919,12 +919,12 @@ extern "C" void f_0e66cc(Light *l, int idx, Matrix *m)
     e.y = l->m36;
     e.z = l->m40;
     e.w = 0;
-    f_027f18(&e, &e);
+    Vec3Normalize(&e, &e);
     if (m) {
         f_028c70();
         f_028e9c(m);
-        f_027f74(&d, &d);
-        f_027f5c(&e, &e);
+        Vec3Project(&d, &d);
+        Vec3TransformDirection(&e, &e);
         f_028ca8();
     }
     f_118428(idx, 2, 6, &d);

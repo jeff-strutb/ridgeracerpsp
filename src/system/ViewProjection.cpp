@@ -38,15 +38,15 @@ Matrix *f_028e84(void);
 void f_028e9c(const Matrix *m);
 void f_028eb4(const Matrix *m);
 void f_028ef8(const Matrix *m);
-Vec4 *f_027e0c(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027edc(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027f18(Vec4 *d, const Vec4 *a);
-Vec4 *f_027f3c(Vec4 *d, const Vec4 *a);
-Vec4 *f_027f5c(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
 Matrix *f_02832c(Matrix *m, const Vec4 *axis, float angle);
 Matrix *f_0285fc(Matrix *m, float x, float y, float z);
 Matrix *f_02867c(Matrix *m, float x, float y, float z);
-float f_0cd3cc(float a);
+float TanRational(float a);
 void f_0ce068(int type, const Matrix *m);
 void f_0ce0a8(Matrix *m);
 }
@@ -137,9 +137,9 @@ static inline __attribute__((always_inline)) void LookAt(const Vec4 *eye, Vec4 *
     Vec4 t;
     Matrix *m;
 
-    f_027edc(&side, up, dir);
-    f_027f18(&side, &side);
-    f_027edc(&top, dir, &side);
+    Vec3Cross(&side, up, dir);
+    Vec3Normalize(&side, &side);
+    Vec3Cross(&top, dir, &side);
     m = f_028e78();
     SetMatrix(m, side.x, top.x, dir->x, 0.0f,
               side.y, top.y, dir->y, 0.0f,
@@ -147,7 +147,7 @@ static inline __attribute__((always_inline)) void LookAt(const Vec4 *eye, Vec4 *
               0.0f, 0.0f, 0.0f, 1.0f);
     f_028d94(&save);
     f_028e9c(m);
-    f_027f3c(&t, eye);
+    Vec3TransformPoint(&t, eye);
     f_028e9c(&save);
     SetNeg((Vec4 *)&m->m[12], &t);
 }
@@ -161,7 +161,7 @@ void f_0cd688(const Vec4 *eye, const Vec4 *dir, const Vec4 *up)
 {
     Vec4 d;
 
-    f_027f18(&d, dir);
+    Vec3Normalize(&d, dir);
     LookAt(eye, &d, up);
 }
 
@@ -181,8 +181,8 @@ void f_0cd7c0(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
 {
     Vec4 d;
 
-    f_027e0c(&d, eye, at);
-    f_027f18(&d, &d);
+    Vec3Sub(&d, eye, at);
+    Vec3Normalize(&d, &d);
     LookAt(eye, &d, up);
 }
 
@@ -198,7 +198,7 @@ void f_0cd90c(const Vec4 *eye, float x, float y, float z)
     f_0285fc(m, x, y, z);
     f_028d94(&save);
     f_028e9c(m);
-    f_027f5c(&t, eye);
+    Vec3TransformDirection(&t, eye);
     f_028e9c(&save);
     SetNegF((Vec4 *)&m->m[12], &t.x);
 }
@@ -215,7 +215,7 @@ void f_0cd9c0(const Vec4 *eye, float x, float y, float z)
     f_02867c(m, x, y, z);
     f_028d94(&save);
     f_028e9c(m);
-    f_027f5c(&t, eye);
+    Vec3TransformDirection(&t, eye);
     f_028e9c(&save);
     SetNegF((Vec4 *)&m->m[12], &t.x);
 }
@@ -231,14 +231,14 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
     Matrix save;
     Matrix *m;
 
-    f_027e0c(&axis, a, b);
-    f_027f18(&axis, &axis);
+    Vec3Sub(&axis, a, b);
+    Vec3Normalize(&axis, &axis);
     m = f_028e78();
     f_02832c(m, &axis, angle);
     Vec4 up = D_1adaf0;
     f_028d94(&save);
     f_028e9c(m);
-    f_027f5c(&up, &up);
+    Vec3TransformDirection(&up, &up);
     f_028e9c(&save);
 }
 
@@ -324,7 +324,7 @@ void f_0cdd90(float fov, float aspect, float n, float f)
     float t, ta, A, B;
     Matrix *m;
 
-    t = f_0cd3cc(fov);
+    t = TanRational(fov);
     ta = t * aspect;
     A = -(f + n) / (f - n);
     B = f * -2.0f * n / (f - n);
@@ -365,7 +365,7 @@ void f_0cdf38(float a, float b, float c, float d, float e, float g, float n, flo
     float *m;
     d = d + d;
     g = g + g;
-    t = f_0cd3cc(a);
+    t = TanRational(a);
     tb = t * b;
     A = -(f + n) / (f - n);
     B = f * -2.0f * n / (f - n);

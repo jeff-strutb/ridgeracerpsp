@@ -23,7 +23,7 @@ void f_01d17c(void *snd, char *course, int b, int c, void *views, int d);
 int f_03b518(void *ctrl, int i);
 }
 extern char D_2402e0[];
-extern char D_242c90[];
+extern char g_radioInterface[];
 extern char D_242cb0[];
 extern char D_23be80[];
 
@@ -48,7 +48,7 @@ struct CTable {
     int m28[2];
     char *base;
 };
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 extern CTable D_2407d0;
 
 /* Finds a record by name in a table (none for no name). */
@@ -248,7 +248,7 @@ CSequenceRaceNet::~CSequenceRaceNet()
    start arguments' grid and the replay), both views' modes, the replay, the race sound, the
    music, the race effects and the camera, and the race sound mode and a 3 second sound fade
    in.
-   Remaining difference: gcse PRE keeps %hi(D_2407a8) in a sixth saved register across both
+   Remaining difference: gcse PRE keeps %hi(g_courseDataBase) in a sixth saved register across both
    lookups (frame 192 vs 208), where retail rebuilds it in each; the course record also shares
    sp+32 instead of retail's own slot at sp+160 (as in the normal circuit sibling 0x03989c). */
 void CSequenceRaceNet::f_038fd4(SeqArgs *a)
@@ -257,7 +257,7 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
     state = 2;
     {
         char *n = f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0);
-        Rec r = Find(&D_2407a8, n);
+        Rec r = Find(&g_courseDataBase, n);
         D_27ecd0 = r;
         m16 = m16 * 0x19660d + 0x3c6ef35f;
         f_03a51c(m32, &m4, m16, a->m32);
@@ -301,8 +301,8 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, (int)m32->m32, m36, 0);
     {
         char *n = f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0);
-        Rec r = Find(&D_2407a8, n);
-        f_0941c8(D_242c90, r.rec);
+        Rec r = Find(&g_courseDataBase, n);
+        f_0941c8(g_radioInterface, r.rec);
         f_096368(D_242cb0, r);
     }
     f_08d764(m48);
@@ -335,7 +335,7 @@ void CSequenceRaceNet::f_038fe4()
 {
     f_0eae7c();
     f_031d4c(D_2402e0);
-    f_094214(D_242c90);
+    f_094214(g_radioInterface);
     f_01d934(D_23be80);
     f_08d7f0((void *)m48);
     D_1d3d40->v3(0);

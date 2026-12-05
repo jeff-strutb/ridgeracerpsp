@@ -18,7 +18,7 @@ extern "C" Mat43 D_27f0c0;
 /* The per-column scale vector (rodata). */
 extern "C" const Vec4 D_1b0540;
 
-extern "C" Vec4 *f_02805c(Vec4 *d, const Vec4 *a, const Vec4 *b);
+extern "C" Vec4 *Vec4Mul(Vec4 *d, const Vec4 *a, const Vec4 *b);
 
 /* Packs one word of a matrix row as a GE command data word: the bits shifted down a byte and
    the 0x3b command in the top byte. */
@@ -42,9 +42,9 @@ extern "C" unsigned int *f_0fea50(const Mat43 *m, unsigned int *p, unsigned int 
     if (flags & 0x20) {
         Vec4 scale = D_1b0540;
         Mat43 *t = &D_27f0c0;
-        f_02805c((Vec4 *)&t->w[0], (const Vec4 *)&m->w[0], &scale);
-        f_02805c((Vec4 *)&t->w[4], (const Vec4 *)&m->w[4], &scale);
-        f_02805c((Vec4 *)&t->w[8], (const Vec4 *)&m->w[8], &scale);
+        Vec4Mul((Vec4 *)&t->w[0], (const Vec4 *)&m->w[0], &scale);
+        Vec4Mul((Vec4 *)&t->w[4], (const Vec4 *)&m->w[4], &scale);
+        Vec4Mul((Vec4 *)&t->w[8], (const Vec4 *)&m->w[8], &scale);
         q = p;
         *q++ = 0x3a000000;
         *q++ = PackWord(t->w[0]);
@@ -80,8 +80,8 @@ extern "C" unsigned int *f_0fea50(const Mat43 *m, unsigned int *p, unsigned int 
     return q;
 }
 
-/* The model table at D_23c820 (its entries are 64 bytes, indexed by the model number). */
-extern "C" char D_23c820[];
+/* The model table at g_mapManager (its entries are 64 bytes, indexed by the model number). */
+extern "C" char g_mapManager[];
 extern "C" unsigned int D_27f0b0;
 extern "C" unsigned int *D_27f0b4_ptr;
 extern "C" unsigned int D_1b0550[];
@@ -131,7 +131,7 @@ struct Entry {
     char pad[40];
 };
 
-/* The table at D_23c820 + 27840 whose entries array is at offset 4. */
+/* The table at g_mapManager + 27840 whose entries array is at offset 4. */
 struct ModelTable {
     char p0[4];
     Entry *entries;
@@ -145,7 +145,7 @@ struct ModelTable {
    Ends with the f_0fed1c tail. Not yet exact. */
 extern "C" unsigned int *f_0fed54(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
 {
-    ModelTable *tb = (ModelTable *)(D_23c820 + 27840);
+    ModelTable *tb = (ModelTable *)(g_mapManager + 27840);
     Entry *e = (Entry *)((char *)tb->entries + (idx << 6));
     PartList *list = e->holder->list;
     unsigned int i;
@@ -178,7 +178,7 @@ extern "C" unsigned int *f_0fed54(int idx, const Mat43 *mat, unsigned int *p, un
    f_0fed1c tail. Not yet exact. */
 extern "C" unsigned int *f_0ff0ec(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip, float x, float y)
 {
-    ModelTable *tb = (ModelTable *)(D_23c820 + 27840);
+    ModelTable *tb = (ModelTable *)(g_mapManager + 27840);
     Entry *e = (Entry *)((char *)tb->entries + (idx << 6));
     PartList *list = e->holder->list;
     unsigned int i;
@@ -214,7 +214,7 @@ extern "C" unsigned int *f_0ff0ec(int idx, const Mat43 *mat, unsigned int *p, un
    and the f_0fed1c tail. Not yet exact. */
 extern "C" unsigned int *f_0ff388(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
 {
-    ModelTable *tb = (ModelTable *)(D_23c820 + 27840);
+    ModelTable *tb = (ModelTable *)(g_mapManager + 27840);
     Entry *e = (Entry *)((char *)tb->entries + (idx << 6));
     PartList *list = e->holder->list;
     unsigned int i;

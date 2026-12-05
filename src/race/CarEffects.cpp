@@ -23,11 +23,11 @@ unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 char *f_021b38(unsigned int size);
 void f_028e9c(const Matrix *m);
 void f_0cdb2c(Matrix *m);
-Vec4 *f_027dc8(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027e0c(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
-Vec4 *f_027f3c(Vec4 *d, const Vec4 *a);
-Vec4 *f_027f5c(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
+Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
 }
 
 extern float D_1d1bc8;
@@ -253,7 +253,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
             if (e->backfire < 10 || e->nitroOn) {
                 f_028e9c(&car->mtx);
                 for (k = 0; k < e->car->info->npipes; k++) {
-                    f_027f3c(&e->pipe[k], &e->car->info->pipe[k]);
+                    Vec3TransformPoint(&e->pipe[k], &e->car->info->pipe[k]);
                     if (e->car->flags & 4) {
                         dir.x = k ? 0.5f : -0.5f;
                         dir.y = 0;
@@ -267,7 +267,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
                         dir.y = 0;
                         dir.z = 1.0f;
                     }
-                    f_027f5c(&e->pipeDir[k], &dir);
+                    Vec3TransformDirection(&e->pipeDir[k], &dir);
                 }
             }
         }
@@ -387,10 +387,10 @@ extern "C" void f_033834(CarFxMgr *m, Spark *s)
     int k;
 
     for (k = 0; k < 4; k++) {
-        f_027e6c(&s->vel[k], &s->vel[k], D_1d1bc8);
+        Vec3Scale(&s->vel[k], &s->vel[k], D_1d1bc8);
         s->vel[k].y -= D_1d1bcc;
         s->prev[k] = s->pos[k];
-        f_027dc8(&s->pos[k], &s->pos[k], &s->vel[k]);
+        Vec3Add(&s->pos[k], &s->pos[k], &s->vel[k]);
         if (s->ground > s->pos[k].y) {
             s->vel[k].y = -s->vel[k].y;
             s->pos[k].y = s->ground;
@@ -439,7 +439,7 @@ extern "C" void f_033918(CarFxMgr *m, int i, float t)
         dx = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0 * 750.0f;
         dy = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0 * 750.0f;
         dz = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0 * 750.0f;
-        f_027e6c(&s->vel[k], &v, 600.0f);
+        Vec3Scale(&s->vel[k], &v, 600.0f);
         s->vel[k].x += dx;
         s->vel[k].y += dy;
         s->vel[k].z += dz;
@@ -658,7 +658,7 @@ extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned in
             e->flamePos[k][idx].x = 0;
             e->flamePos[k][idx].y = 0;
             e->flamePos[k][idx].z = 0;
-            f_027e6c(&e->flameVel[k][idx], &e->pipeDir[k], sp);
+            Vec3Scale(&e->flameVel[k][idx], &e->pipeDir[k], sp);
         }
         for (j = 0; j < 18; j++) {
             int n = (j + idx) % 18;
@@ -673,8 +673,8 @@ extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned in
                 continue;
             pos = &e->flamePos[k][n];
             vel = &e->flameVel[k][n];
-            f_027dc8(&tmp, pos, &e->pipe[k]);
-            f_027e0c(&tmp, &tmp, &view->pos);
+            Vec3Add(&tmp, pos, &e->pipe[k]);
+            Vec3Sub(&tmp, &tmp, &view->pos);
             *dl++ = 0x3a000009;
             *dl++ = ((t[0] >> 8) & 0xffffff) | 0x3b000000;
             *dl++ = ((t[1] >> 8) & 0xffffff) | 0x3b000000;
@@ -712,8 +712,8 @@ extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned in
             if (m->step && k == 0)
                 (*fr)++;
             if (m->step) {
-                f_027e6c(vel, vel, 0.9f);
-                f_027dc8(pos, pos, vel);
+                Vec3Scale(vel, vel, 0.9f);
+                Vec3Add(pos, pos, vel);
             }
         }
     }

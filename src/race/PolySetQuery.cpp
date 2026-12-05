@@ -35,12 +35,12 @@ struct Rec {
 };
 
 extern "C" {
-Vec4 *f_0a5e6c(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_0a5e88(Vec4 *d, const Vec4 *a, const Vec4 *b);
-Vec4 *f_0a5f74(Vec4 *d, const Vec4 *a, const Vec4 *b);
-float f_0a5f54(const Vec4 *a, const Vec4 *b);
-Vec4 *f_0a65e4(Vec4 *d, const Vec4 *a);
-float f_0a65c4(const Vec4 *a);
+Vec4 *Vec3AddInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3SubInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3CrossInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+float Vec3DotInl(const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3NormalizeInl(Vec4 *d, const Vec4 *a);
+float Vec3LengthInl(const Vec4 *a);
 int f_0b0910(PolySet *p, const Vec4 *v, const unsigned short *id);
 float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c);
 void f_0b1084(const void *a0, const Vec4 *a1, const Vec4 *a2, Vec4 *a3);
@@ -118,13 +118,13 @@ Vec4 f_0b0d98(PolySet *p, const Vec4 *v, unsigned short *id)
         }
         f_0b1084(p, v, &q[0], &o1[0]);
         f_0b1084(p, v, &q[1], &o2[0]);
-        f_0a5e88(&d2, &o2[1], &o2[0]);
+        Vec3SubInl(&d2, &o2[1], &o2[0]);
         dir1.x = o1[1].x - o1[0].x;
         dir1.y = o1[1].y - o1[0].y;
         dir1.z = o1[1].z - o1[0].z;
         dir1.w = 1.0f;
-        f_0a5f74(&n, &d2, &dir1);
-        f_0a65e4(&r, &n);
+        Vec3CrossInl(&n, &d2, &dir1);
+        Vec3NormalizeInl(&r, &n);
         return r;
     } else {
         tri[0].x = vt[3 * i0 + 0];
@@ -139,13 +139,13 @@ Vec4 f_0b0d98(PolySet *p, const Vec4 *v, unsigned short *id)
         tri[2].y = vt[3 * i2 + 1];
         tri[2].z = vt[3 * i2 + 2];
         tri[2].w = 1.0f;
-        f_0a5e88(&d2, &tri[2], &tri[1]);
+        Vec3SubInl(&d2, &tri[2], &tri[1]);
         n.x = tri[1].x - tri[0].x;
         n.y = tri[1].y - tri[0].y;
         n.z = tri[1].z - tri[0].z;
         n.w = 1.0f;
-        f_0a5f74(&dir1, &d2, &n);
-        f_0a65e4(&r, &dir1);
+        Vec3CrossInl(&dir1, &d2, &n);
+        Vec3NormalizeInl(&r, &dir1);
         return r;
     }
 }
@@ -156,7 +156,7 @@ Vec4 f_0b0d98(PolySet *p, const Vec4 *v, unsigned short *id)
    the crossing segment (by x or by z, whichever is the longer span); a triangle gives the
    point's y less the normal's dot product with the offset from the first vertex, over the
    normal's y.
-   Remaining difference: size 680 vs 696; 172/174 words differ from +0x0; a call to f_0a5e88 sits where retail calls f_0a65e4 (+0x280) because the normalise and the subtraction are scheduled differently. */
+   Remaining difference: size 680 vs 696; 172/174 words differ from +0x0; a call to Vec3SubInl sits where retail calls Vec3NormalizeInl (+0x280) because the normalise and the subtraction are scheduled differently. */
 float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c)
 {
     const float *vt = PF(const float *, p, 72);
@@ -204,15 +204,15 @@ float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c)
         P2.y = vt[3 * i2 + 1];
         P2.z = vt[3 * i2 + 2];
         P2.w = 1.0f;
-        f_0a5e88(&e0, &P2, &P1);
+        Vec3SubInl(&e0, &P2, &P1);
         dir.x = P1.x - P0.x;
         dir.y = P1.y - P0.y;
         dir.z = P1.z - P0.z;
         dir.w = 1.0f;
-        f_0a5f74(&n2, &e0, &dir);
-        f_0a65e4(&nrm, &n2);
-        f_0a5e88(&tmp, v, &P0);
-        dot = f_0a5f54(&nrm, &tmp);
+        Vec3CrossInl(&n2, &e0, &dir);
+        Vec3NormalizeInl(&nrm, &n2);
+        Vec3SubInl(&tmp, v, &P0);
+        dot = Vec3DotInl(&nrm, &tmp);
         return v->y - dot / nrm.y;
     }
 }
@@ -220,7 +220,7 @@ float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c)
 /* @draft 0x0af678 us f_0af678
    WHAT IT DOES: Loads a polygon set from its data block: the count, the cell list and the
    triangle table of the set, and the origin and cell size of its first record.
-   Remaining difference: size 272 vs 272; 49/68 words differ from +0x8 (the header stores are ordered differently around the f_0a5e6c call). 2026-11-16: the running pointer lands in a1 because sched1 issues the n load before data+4, so data dies in the add and local-alloc ties the pointer to it; retail adds first (data still live, pointer in a3, freeing a1 for the early move a1,s1). */
+   Remaining difference: size 272 vs 272; 49/68 words differ from +0x8 (the header stores are ordered differently around the Vec3AddInl call). 2026-11-16: the running pointer lands in a1 because sched1 issues the n load before data+4, so data dies in the add and local-alloc ties the pointer to it; retail adds first (data still live, pointer in a3, freeing a1 for the early move a1,s1). */
 void f_0af678(PolySet *p, void *data)
 {
     char *a3 = (char *)data + 4;
@@ -253,7 +253,7 @@ void f_0af678(PolySet *p, void *data)
     PF(float, p, 32) = *(float *)(s0 + 12);
     PF(float, p, 36) = *(float *)(s0 + 16);
     PF(float, p, 40) = *(float *)(s0 + 20);
-    f_0a5e6c((Vec4 *)&sum, (Vec4 *)p, (Vec4 *)((char *)p + 32));
+    Vec3AddInl((Vec4 *)&sum, (Vec4 *)p, (Vec4 *)((char *)p + 32));
     PF(int, p, 16) = sum.a;
     PF(int, p, 20) = sum.b;
     PF(int, p, 24) = sum.c;
@@ -675,9 +675,9 @@ int f_0b0910(PolySet *p, const Vec4 *v, const unsigned short *id)
     for (i = 0; i < n; i++) {
         int j = (i + 1) % n;
         float len, d;
-        f_0a5e88(&edge, &vert[j], &vert[i]);
+        Vec3SubInl(&edge, &vert[j], &vert[i]);
         edge.y = 0.0f;
-        len = f_0a65c4(&edge);
+        len = Vec3LengthInl(&edge);
         w.x = v->x - vert[i].x;
         w.z = v->z - vert[i].z;
         d = (edge.z * w.x - edge.x * w.z) / len;

@@ -22,7 +22,7 @@ void f_037f48(void *);
 int f_094254(void *);
 float f_0eede0(int count, int n, float x);
 }
-extern char D_242c90[];
+extern char g_radioInterface[];
 extern int D_27eccc;
 
 /* A row of a table named by its interned name, as the lookups return it (see
@@ -74,10 +74,10 @@ struct CTable {
     }
 };
 extern CTable D_2407d0; /* the race sequences */
-extern CTable D_2407a8; /* the courses */
+extern CTable g_courseDataBase; /* the courses */
 extern CTable D_240740; /* the cars */
-extern unsigned char D_24063c[]; /* a field read from a table */
-extern const int D_1a211c[];     /* the size of each field type */
+extern unsigned char g_cellValue[]; /* a field read from a table */
+extern const int s_cellSize[];     /* the size of each field type */
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
 /* The race information record shared by the sequences. */
@@ -131,8 +131,8 @@ struct RaceInfo {
     int m216;
     int m220;
 };
-extern RaceInfo *D_2408f0;
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfoOwner;
+extern RaceInfo *g_raceInfo;
 
 /* The race's lap timing block: the player's sector times per lap (cumulative within the
    lap), then the best times by lap and sector (see src/race/CheckRanking.cpp). */
@@ -165,7 +165,7 @@ struct RaceResult {
     int best[3];
     Tri rec[3];
 };
-extern RaceResult D_240800;
+extern RaceResult g_raceResult;
 
 /* The time attack settings (made elsewhere). */
 struct TimeAttackSetup {
@@ -180,7 +180,7 @@ struct GameFlags {
     unsigned char m11;
     unsigned char m12;
 };
-extern GameFlags *D_1d88a0;
+extern GameFlags *g_mainLoopJob;
 
 /* The player's car as the information reads it. */
 struct InfoCar {
@@ -246,7 +246,7 @@ struct InfoView {
 
 /* The ranking checker (src/race/CheckRanking.cpp), made and destroyed with the
    information. */
-extern "C" void f_0edf18(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
+extern "C" void InitCheckRanking(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
 struct CDirector {
     CDirector() { f_0ede54(this); }
     ~CDirector() { f_0edec0(this); }
@@ -257,7 +257,7 @@ struct CDirector {
     void f_0ee1d8(int from) { ::f_0ee1d8(this, from); }
     int f_0ee66c() { return ::f_0ee66c(this); }
     void f_0ee704(int t, int t2) { ::f_0ee704(this, t, t2); }
-    void Init(CCarJobCtrlPSP *ctrl, Slot laps, int single, float f) { f_0edf18(this, ctrl, laps, single, f); }
+    void Init(CCarJobCtrlPSP *ctrl, Slot laps, int single, float f) { InitCheckRanking(this, ctrl, laps, single, f); }
     void *Standing() { return m24; }
     char m0[24];
     void *m24; /* the standing table */
@@ -339,7 +339,7 @@ using namespace RacePSP;
    number. */
 static inline Name CourseOf(const char *seq)
 {
-    Name c = D_2407a8.Find((const char *)D_2407d0.Get("CourseNumber", seq, 0));
+    Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", seq, 0));
     return c;
 }
 
@@ -396,8 +396,8 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         m4[0] = (int)D_2407d0.f_036984(name, 0, D_2407d0.rowNames, D_2407d0.nRows);
     else
         m4[0] = 0;
-    memcpy(D_24063c, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), D_1a211c[1]);
-    m4[2] = D_24063c[0];
+    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), s_cellSize[1]);
+    m4[2] = g_cellValue[0];
     m4[3] = 0;
     m20 = s->m8;
     state = 0;
@@ -431,10 +431,10 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         m84->f_037d6c(1, 0);
     }
     Name seq = D_2407d0.Find((const char *)m4[0]);
-    D_2408f0->seq = seq;
+    g_raceInfoOwner->seq = seq;
     Name course = CourseOf((const char *)m4[0]);
-    D_2408f0->course = course;
-    RaceInfo *ri = D_2408f0;
+    g_raceInfoOwner->course = course;
+    RaceInfo *ri = g_raceInfoOwner;
     m156 = 0;
     ri->m16 = m4[2];
     ri->m20 = s->m16;
@@ -468,7 +468,7 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         m156 = m84->m2104;
     }
     c = car;
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     Name row = c->m92;
     ri->car = row;
     ri->m124 = ri->m28;
@@ -480,27 +480,27 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     ri->m120 = 0;
     ri->m132 = 0;
     ri->m136 = 0;
-    memcpy(D_24063c, D_240740.Get("RedRev", (const char *)D_2408f0->car.a, 0), D_1a211c[2]);
-    ri->m156 = *(short *)D_24063c;
-    ri = D_2408f0;
-    memcpy(D_24063c, D_240740.Get("MaxRev", (const char *)ri->car.a, 0), D_1a211c[2]);
-    ri->m160 = *(short *)D_24063c;
+    memcpy(g_cellValue, D_240740.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
+    ri->m156 = *(short *)g_cellValue;
+    ri = g_raceInfoOwner;
+    memcpy(g_cellValue, D_240740.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
+    ri->m160 = *(short *)g_cellValue;
     f_038a80(0);
-    RaceLaps *l = D_2408f0->m200;
+    RaceLaps *l = g_raceInfoOwner->m200;
     l->m2376 = 0;
     l->m2384 = 0;
-    memcpy(D_24063c, D_2407a8.Get("SectionNum", (const char *)D_2408f0->course.a, 0), D_1a211c[1]);
-    l->m2404 = D_24063c[0];
-    for (int j = 0; j < D_2408f0->m200->m2404; j++) {
-        RaceLaps *l2 = D_2408f0->m200;
-        memcpy(D_24063c, D_2407a8.f_0368e8("SectionRzp_0", (const char *)D_2408f0->course.a, j, 0), D_1a211c[2]);
-        l2->m2392[j] = *(short *)D_24063c;
+    memcpy(g_cellValue, g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0), s_cellSize[1]);
+    l->m2404 = g_cellValue[0];
+    for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++) {
+        RaceLaps *l2 = g_raceInfoOwner->m200;
+        memcpy(g_cellValue, g_courseDataBase.f_0368e8("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
+        l2->m2392[j] = *(short *)g_cellValue;
         for (int k = 0; k < 99; k++)
-            D_2408f0->m200->m0[k][j] = -1;
+            g_raceInfoOwner->m200->m0[k][j] = -1;
     }
-    if (D_2408f0->m20 == 0) {
+    if (g_raceInfoOwner->m20 == 0) {
         if (s->m56[0][0] == 0x7fffffff) {
-            RaceLaps *l3 = D_2408f0->m200;
+            RaceLaps *l3 = g_raceInfoOwner->m200;
             int t = 0;
             if (l3->m2404 == 2) {
                 for (int i = 0; i < 3; i++) {
@@ -522,8 +522,8 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
             }
         } else {
             for (int i = 0; i < 3; i++)
-                for (int j = 0; j < D_2408f0->m200->m2404; j++)
-                    D_2408f0->m200->m18008[i][j] = s->m56[i][j];
+                for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++)
+                    g_raceInfoOwner->m200->m18008[i][j] = s->m56[i][j];
         }
     }
     m148 = 1;
@@ -531,17 +531,17 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         m152 = 1;
     m160 = car->m6264 * 0.009765f - 10.0f;
     ctrl = s->m24;
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     ri->m216 = ctrl->m12 + ctrl->m16;
     ri->m56 = 0;
     ri->m204 = ctrl->m32;
     ri->m208 = ctrl->m28;
     D_27eccc = 0;
     director.Init(ctrl, ri->course, m32 >= 0, D_23f7f0.m8);
-    ri = D_2408f0;
+    ri = g_raceInfoOwner;
     ri->m212 = director.Standing();
     ri->m220 = m32 >= 0 ? (int)s->m24->f_03b518(1) : 0;
-    D_2408f0->m200->m17956[0] = m32 >= 0 ? s->m24->f_03b518(1) : 0;
+    g_raceInfoOwner->m200->m17956[0] = m32 >= 0 ? s->m24->f_03b518(1) : 0;
 }
 
 /* @implements 0x0ef790 us CInfoTimeAttack8f_038a54
@@ -551,7 +551,7 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
    pending display change's frame comes, clears it and switches the display flags. */
 int CInfoTimeAttack::f_038a54()
 {
-    GameFlags *g = D_1d88a0;
+    GameFlags *g = g_mainLoopJob;
     if (g->m11 || g->m12)
         return 0;
     if (m72 == 1)
@@ -592,9 +592,9 @@ void CInfoTimeAttack::f_038a64()
         return;
     if (m28 < 0)
         m28 = m4[3];
-    RaceInfo *ri = D_2408f0;
-    RaceResult *r = &D_240800;
-    D_240800.m0 = ri->m56;
+    RaceInfo *ri = g_raceInfoOwner;
+    RaceResult *r = &g_raceResult;
+    g_raceResult.m0 = ri->m56;
     if (r->time[1] > 0)
         r->time[0] = r->time[1];
     r->best[2] = r->best[1] = r->best[0] = -1;
@@ -619,19 +619,19 @@ void CInfoTimeAttack::f_038a64()
             }
         }
     }
-    for (int i = 0; i < D_2407fc->m36; i++) {
-        if (D_240800.best[i] > 0)
-            D_240800.lap[i] = f_0eede0(D_240800.best[i], 1, D_23f7f0.m8);
+    for (int i = 0; i < g_raceInfo->m36; i++) {
+        if (g_raceResult.best[i] > 0)
+            g_raceResult.lap[i] = f_0eede0(g_raceResult.best[i], 1, D_23f7f0.m8);
         else
-            D_240800.lap[i] = 0;
+            g_raceResult.lap[i] = 0;
     }
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
-            D_240800.rec[i].v[j] = -1;
-    if (D_2408f0->m132 < D_2408f0->m24) {
+            g_raceResult.rec[i].v[j] = -1;
+    if (g_raceInfoOwner->m132 < g_raceInfoOwner->m24) {
         for (int i = 0; i < 3; i++)
-            for (int j = 0; j < D_2408f0->m200->m2404; j++)
-                D_240800.rec[i].v[j] = D_2408f0->m200->m0[i][j];
+            for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++)
+                g_raceResult.rec[i].v[j] = g_raceInfoOwner->m200->m0[i][j];
     }
 }
 
@@ -640,7 +640,7 @@ void CInfoTimeAttack::f_038a64()
    and passes the objects at +80 and +84 on to their handler when their flags are set. */
 void CInfoTimeAttack::f_038a78()
 {
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     if (ri->m84 && m32 >= 0 && m152 && ri->m48 >= 0)
         view->m128 = 0;
     if (!m24 && m32 >= 0 && !m152)
@@ -658,7 +658,7 @@ void CInfoTimeAttack::f_038a78()
 int CInfoTimeAttack::f_0efcc8()
 {
     f_038a80(0);
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     ri->m48 += 50;
     if (ri->m48 >= 0) {
         state = 1;
@@ -669,7 +669,7 @@ int CInfoTimeAttack::f_0efcc8()
             m44 = m4[3] + 120;
         m76 = 1;
     }
-    D_2408f0->m104 = car->m124;
+    g_raceInfoOwner->m104 = car->m124;
     return 0;
 }
 
@@ -683,7 +683,7 @@ int CInfoTimeAttack::f_0efd5c()
     if (m24 == 0)
         m36 = 1;
     f_0f0638();
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0) {
         ri->m56 = 3;
         D_27eccc = 3;
@@ -703,8 +703,8 @@ int CInfoTimeAttack::f_0efd5c()
             m60 = m4[3] + 60;
         }
     }
-    D_2408f0->m104 = car->m124;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = car->m124;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
@@ -716,7 +716,7 @@ int CInfoTimeAttack::f_0efe5c()
     if (m24 == 0)
         m36 = 1;
     f_0f013c();
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0 && m108 != 2) {
         ri->m56 = 3;
         D_27eccc = 3;
@@ -725,8 +725,8 @@ int CInfoTimeAttack::f_0efe5c()
         m104 = 120;
         m36 = 0;
     }
-    D_2408f0->m104 = car->m124;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = car->m124;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
@@ -737,12 +737,12 @@ int CInfoTimeAttack::f_0efe5c()
 int CInfoTimeAttack::f_0eff00()
 {
     director.f_0ee788();
-    D_2408f0->m104 = car->m124;
+    g_raceInfoOwner->m104 = car->m124;
     f_038a80(0);
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m48 += 50;
     m108 = 0;
     if (m24 == 0 && m100 < 0) {
-        if (f_094254(D_242c90) == 1) {
+        if (f_094254(g_radioInterface) == 1) {
             m100 = m4[3] + 120;
             m60 = m4[3] + 60;
         } else if (m28 + 480 < m4[3]) {
@@ -760,7 +760,7 @@ int CInfoTimeAttack::f_0effd0()
 {
     f_0f013c();
     if (--m104 == 0 && m108 != 2) {
-        D_2408f0->m56 = 4;
+        g_raceInfoOwner->m56 = 4;
         state = 6;
         m72 = 1;
         if (m24 == 0) {
@@ -769,8 +769,8 @@ int CInfoTimeAttack::f_0effd0()
         }
     }
     int c = car->m124;
-    D_2408f0->m104 = c;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = c;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
@@ -780,7 +780,7 @@ int CInfoTimeAttack::f_0f006c()
 {
     f_0f0638();
     if (--m104 == 0 && m108 != 2) {
-        D_2408f0->m56 = 4;
+        g_raceInfoOwner->m56 = 4;
         state = 6;
         m72 = 1;
         if (m24 == 0) {
@@ -789,8 +789,8 @@ int CInfoTimeAttack::f_0f006c()
         }
     }
     int c = car->m124;
-    D_2408f0->m104 = c;
-    D_2408f0->m48 += 50;
+    g_raceInfoOwner->m104 = c;
+    g_raceInfoOwner->m48 += 50;
     return 0;
 }
 
@@ -798,7 +798,7 @@ int CInfoTimeAttack::f_0f006c()
    WHAT IT DOES: the replay state: records the car. */
 int CInfoTimeAttack::f_0f0108()
 {
-    D_2408f0->m104 = car->m124;
+    g_raceInfoOwner->m104 = car->m124;
     f_038a80(0);
     return 0;
 }
@@ -823,7 +823,7 @@ void CInfoTimeAttack::f_0f013c()
     f_038a80(0);
     director.f_0ee76c();
     float at = 0;
-    int clk = D_2408f0->m116;
+    int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
     int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
@@ -831,7 +831,7 @@ void CInfoTimeAttack::f_0f013c()
         m108 = 0;
     } else {
         InfoCar *c = car;
-        RaceInfo *ri = D_2408f0;
+        RaceInfo *ri = g_raceInfoOwner;
         int laps = c->m2212;
         if (ri->m108 < laps) {
             ri->m108 = laps;
@@ -843,7 +843,7 @@ void CInfoTimeAttack::f_0f013c()
             m108 = 0;
         }
     }
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     RaceLaps *l = ri->m200;
     int sec = l->m2376;
     int lap = l->m2384;
@@ -856,15 +856,15 @@ void CInfoTimeAttack::f_0f013c()
         ph2 = clk2 - ph2 * 3;
         r = f_0a8d5c(car->m2128, &at2, 50, 3, ph2);
         if (r >= -2 && car->m2212 == lap) {
-            RaceInfo *q = D_2408f0;
+            RaceInfo *q = g_raceInfoOwner;
             RaceLaps *l2 = q->m200;
             if (sec != l2->m2404 - 1) {
                 l2->m0[lap][sec] = q->m132 + r;
                 l2->m2376++;
             }
         }
-        D_2408f0->m116 += 50;
-        D_2408f0->m132 += 50;
+        g_raceInfoOwner->m116 += 50;
+        g_raceInfoOwner->m132 += 50;
         break;
     }
     case 1:
@@ -887,7 +887,7 @@ void CInfoTimeAttack::f_0f013c()
             if (m28 < 0)
                 m28 = m4[3] + 120;
             if (m100 < 0) {
-                if (f_094254(D_242c90) == 1) {
+                if (f_094254(g_radioInterface) == 1) {
                     m100 = m4[3] + 120;
                     m60 = m4[3] + 60;
                 } else if (m28 + 480 < m4[3]) {
@@ -895,15 +895,15 @@ void CInfoTimeAttack::f_0f013c()
                     m60 = m4[3] + 60;
                 }
             }
-            if (m32 < 0 || D_2408f0->m132 < D_2408f0->m76) {
-                D_2408f0->m80 = 1;
-                D_2408f0->m76 = D_2408f0->m132;
+            if (m32 < 0 || g_raceInfoOwner->m132 < g_raceInfoOwner->m76) {
+                g_raceInfoOwner->m80 = 1;
+                g_raceInfoOwner->m76 = g_raceInfoOwner->m132;
             } else {
-                D_2408f0->m80 = 0;
+                g_raceInfoOwner->m80 = 0;
             }
         }
         {
-            RaceInfo *q = D_2408f0;
+            RaceInfo *q = g_raceInfoOwner;
             q->m200->m0[lap][sec] = q->m132;
             q->m200->m2384++;
             q->m200->m2376 = 0;
@@ -913,40 +913,40 @@ void CInfoTimeAttack::f_0f013c()
         break;
     }
     if (m108) {
-        RaceInfo *q = D_2408f0;
+        RaceInfo *q = g_raceInfoOwner;
         if (q->m120 < q->m124) {
             q->m124 = q->m120;
             q->m128 = q->m108 - 1;
         }
     }
     director.f_0ee1d8(0);
-    RaceInfo *q = D_2408f0;
+    RaceInfo *q = g_raceInfoOwner;
     q->m112 = director.f_0ee66c();
     for (int i = 0; i < 13; i++) {
-        InfoCar *c = D_2408f0->m200->m17956[i];
+        InfoCar *c = g_raceInfoOwner->m200->m17956[i];
         if (!c)
             break;
-        int lp = D_2408f0->m200->m17904[i];
-        if (lp == D_2408f0->m36)
+        int lp = g_raceInfoOwner->m200->m17904[i];
+        if (lp == g_raceInfoOwner->m36)
             continue;
-        int clk3 = D_2408f0->m48;
-        sec = D_2408f0->m200->m17852[i];
-        float at3 = D_2408f0->m200->m2392[sec];
+        int clk3 = g_raceInfoOwner->m48;
+        sec = g_raceInfoOwner->m200->m17852[i];
+        float at3 = g_raceInfoOwner->m200->m2392[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
         int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
-        RaceLaps *l3 = D_2408f0->m200;
+        RaceLaps *l3 = g_raceInfoOwner->m200;
         if (l3->m17956[i]->m2212 < lp)
             continue;
-        l3->m2408[i][lp][sec] = D_2408f0->m48 + r3;
+        l3->m2408[i][lp][sec] = g_raceInfoOwner->m48 + r3;
         if (++l3->m17852[i] == l3->m2404) {
             l3->m17852[i] = 0;
             l3->m17904[i]++;
         }
     }
-    D_2408f0->m32 -= 50;
+    g_raceInfoOwner->m32 -= 50;
 }
 
 /* @implements 0x0f0638 us f_0f0638
@@ -960,7 +960,7 @@ void CInfoTimeAttack::f_0f0638()
     f_038a80(0);
     director.f_0ee76c();
     float at = 0;
-    int clk = D_2408f0->m116;
+    int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
     int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
@@ -972,42 +972,42 @@ void CInfoTimeAttack::f_0f0638()
             m108 = 0;
         } else {
             m108 = 1;
-            D_2408f0->m108 = c->m2212;
+            g_raceInfoOwner->m108 = c->m2212;
         }
     }
     if (m108) {
-        RaceInfo *ri = D_2408f0;
+        RaceInfo *ri = g_raceInfoOwner;
         ri->m132 = ri->m116 = 50 - r;
         state = 2;
         ri->m56 = 1;
         D_27eccc = 1;
     }
     director.f_0ee1d8(0);
-    RaceInfo *ri = D_2408f0;
+    RaceInfo *ri = g_raceInfoOwner;
     ri->m112 = director.f_0ee66c();
     for (int i = 0; i < 13; i++) {
-        InfoCar *c = D_2408f0->m200->m17956[i];
+        InfoCar *c = g_raceInfoOwner->m200->m17956[i];
         if (!c)
             break;
-        int lp = D_2408f0->m200->m17904[i];
-        if (lp == D_2408f0->m36)
+        int lp = g_raceInfoOwner->m200->m17904[i];
+        if (lp == g_raceInfoOwner->m36)
             continue;
-        int clk3 = D_2408f0->m48;
-        int s3 = D_2408f0->m200->m17852[i];
-        float at3 = D_2408f0->m200->m2392[s3];
+        int clk3 = g_raceInfoOwner->m48;
+        int s3 = g_raceInfoOwner->m200->m17852[i];
+        float at3 = g_raceInfoOwner->m200->m2392[s3];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
         int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
-        RaceLaps *l3 = D_2408f0->m200;
+        RaceLaps *l3 = g_raceInfoOwner->m200;
         if (l3->m17956[i]->m2212 < lp)
             continue;
-        l3->m2408[i][lp][s3] = D_2408f0->m48 + r3;
+        l3->m2408[i][lp][s3] = g_raceInfoOwner->m48 + r3;
         if (++l3->m17852[i] == l3->m2404) {
             l3->m17852[i] = 0;
             l3->m17904[i]++;
         }
     }
-    D_2408f0->m32 -= 50;
+    g_raceInfoOwner->m32 -= 50;
 }

@@ -9,7 +9,7 @@ union Angle {
 };
 
 extern "C" {
-Angle *f_099b98(Angle *a);
+Angle *WrapAngleSplitTurn(Angle *a);
 float f_099fc4(float a);
 }
 
@@ -19,7 +19,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -34,7 +34,7 @@ struct Mat34 {
     Mat34 &f_0a082c(Angle a, int i, int j);
 };
 
-extern "C" void f_0a6bf4(Vec4 *out, Mat34 *m, Vec4 *v);
+extern "C" void Vec3TransformBankE100(Vec4 *out, Mat34 *m, Vec4 *v);
 
 /* One arm: its angle, its turning speed and its length. */
 struct Arm {
@@ -107,14 +107,14 @@ void CamSway::f_0f411c(float t)
     for (int i = 0; i < n; i++) {
         Arm *e = &arm[i];
         e->a.f = e->a.f + t * e->speed;
-        f_099b98(&e->a);
+        WrapAngleSplitTurn(&e->a);
         m.f_09ff44();
         m.f_0a082c(Rad(e->a.f).a, 0, 1);
         v.x = e->len;
         v.y = 0;
         v.z = 0;
         v.w = 1.0f;
-        f_0a6bf4(&r, &m, &v);
+        Vec3TransformBankE100(&r, &m, &v);
         v = r;
         sum.x += v.x;
         sum.y += v.y;

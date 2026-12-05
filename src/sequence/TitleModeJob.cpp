@@ -13,7 +13,7 @@ struct MainLoopJobView {
     char m0[12];
     unsigned char paused;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 /* The front end screen object the title drives: its first member is the current screen layer,
    a polymorphic object; its other words are the screen's status. */
@@ -55,7 +55,7 @@ struct Screen {
     int m28[2];
     bool IsStatus(int s) { return status == s; }
 };
-extern Screen D_2301b0;
+extern Screen g_screenManager;
 extern char D_2301d4[];
 
 /* The global game state words this mode saves, restores and sets. */
@@ -82,8 +82,8 @@ struct GameState {
     char p15680[15708 - 15680];
     int m15708;
 };
-extern GameState D_233f70;
-SavedPair D_1d1a94 = {20000, 2000};
+extern GameState g_gameSaveData;
+SavedPair g_raceSettingWords = {20000, 2000};
 extern int D_240100;
 extern int D_237ccc;
 
@@ -93,12 +93,12 @@ struct MemoryStick {
     char m4[2];
     unsigned char inserted;
 };
-extern MemoryStick D_23ba90;
-extern char D_2451f4[];
+extern MemoryStick g_memoryStick;
+extern char g_msgDialog[];
 extern char D_1d8bb8[];
 extern char D_1d8cd0[];
 extern char D_1d8aa0[];
-extern char D_1dd6b0[];
+extern char g_sequence[];
 
 void f_002734(void *loader, unsigned char nowait);
 void f_0030c8(void *, int);
@@ -147,7 +147,7 @@ public:
     void f_0069ec(int mode);
 };
 }
-extern System::CGameModeJob D_1e8ec4;
+extern System::CGameModeJob g_gameModeJob;
 
 namespace Ng {
 class CJob {
@@ -270,7 +270,7 @@ int Sequence::CTitleModeJob::Step()
 {
     int e;
 
-    if (!D_1d88a0->paused) {
+    if (!g_mainLoopJob->paused) {
         if (m60) {
             queue.Push(0);
             while ((e = queue.Pop()) >= 0)
@@ -283,7 +283,7 @@ int Sequence::CTitleModeJob::Step()
             f_099948(s, e);
         m68++;
     }
-    f_018b48(&D_2301b0);
+    f_018b48(&g_screenManager);
     return 0;
 }
 
@@ -293,29 +293,29 @@ int Sequence::CTitleModeJob::Step()
 void Sequence::CTitleModeJob::End()
 {
     if (D_240100)
-        D_233f70.m20 = 1;
-    if (D_233f70.m20 && D_233f70.m15476)
-        D_233f70.m15676 = 1;
-    D_233f70.m12 = D_1d1a94.a;
-    D_233f70.m16 = D_1d1a94.b;
+        g_gameSaveData.m20 = 1;
+    if (g_gameSaveData.m20 && g_gameSaveData.m15476)
+        g_gameSaveData.m15676 = 1;
+    g_gameSaveData.m12 = g_raceSettingWords.a;
+    g_gameSaveData.m16 = g_raceSettingWords.b;
 }
 
 /* @draft 0x0070ec us TitleState0OpenLayer
    WHAT IT DOES: State 0: saves two game state words, then opens the title screen layer.
-   Remaining difference (4 words): the two loads from D_233f70 and the two stores to D_1d1a94
+   Remaining difference (4 words): the two loads from g_gameSaveData and the two stores to g_raceSettingWords
    come out second word first; retail does the first word first. sched2 ranks the second
    load higher because its store's base register (v0) is reused right after the constructor
-   call. The statement order, temporaries, an array, a struct copy (wrong base: D_233f70+12)
+   call. The statement order, temporaries, an array, a struct copy (wrong base: g_gameSaveData+12)
    and an inline setter all give the same order. */
 void Sequence::CTitleModeJob::TitleState0OpenLayer()
 {
-    D_1d1a94.a = D_233f70.m12;
-    D_1d1a94.b = D_233f70.m16;
+    g_raceSettingWords.a = g_gameSaveData.m12;
+    g_raceSettingWords.b = g_gameSaveData.m16;
     LayerMsg msg;
     msg.m12 = 1;
     msg.m8 = 0;
-    f_017e1c(&D_2301b0, &msg);
-    f_018abc(&D_2301b0, 9);
+    f_017e1c(&g_screenManager, &msg);
+    f_018abc(&g_screenManager, 9);
 }
 
 /* @implements 0x007178 us TitleState1StartTitle
@@ -323,14 +323,14 @@ void Sequence::CTitleModeJob::TitleState0OpenLayer()
    four loaded packages, starts the title music and queues event 2. */
 void Sequence::CTitleModeJob::TitleState1StartTitle()
 {
-    if (D_2301b0.IsStatus(4)) {
-        D_2301b0.layer->v10(3);
+    if (g_screenManager.IsStatus(4)) {
+        g_screenManager.layer->v10(3);
         f_002734(D_1d8bb8, 1);
         f_002734(D_1d8cd0, 1);
         f_002734(D_1d8aa0, 1);
         f_002734(D_2301d4, 1);
-        f_0030c8(D_1dd6b0, 11);
-        f_005554(D_1dd6b0, 1);
+        f_0030c8(g_sequence, 11);
+        f_005554(g_sequence, 1);
         queue.Push(2);
     }
 }
@@ -346,7 +346,7 @@ void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
         m244 = 1;
         m240 = 0;
     }
-    f_01ad04(&D_23ba90, 1);
+    f_01ad04(&g_memoryStick, 1);
 }
 
 /* @implements 0x0072b0 us TitleState3StickResult
@@ -357,21 +357,21 @@ void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
    It then starts the title layer with that notice, marks the game state and notifies the
    screen (event 3).
    The sub-object's pointer is read into a pointer-typed local before the test, so GCC's pointer
-   heuristic predicts the call; the lower frequency after it lets the D_233f70 base outrank
+   heuristic predicts the call; the lower frequency after it lets the g_gameSaveData base outrank
    the notice's address in global allocation (s1 versus s3), as in retail. */
 void Sequence::CTitleModeJob::TitleState3StickResult()
 {
-    if (!f_01ae50(&D_23ba90))
+    if (!f_01ae50(&g_memoryStick))
         return;
     LayerMsg msg;
-    if (f_01a900(&D_23ba90)) {
+    if (f_01a900(&g_memoryStick)) {
         queue.Push(3);
         msg.m8 = 0;
     } else if (m244) {
         msg.m8 = 1;
         f_00600c();
         queue.Push(3);
-    } else if (!D_23ba90.inserted) {
+    } else if (!g_memoryStick.inserted) {
         queue.Push(4);
         return;
     } else if (m240 < 700) {
@@ -381,26 +381,26 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
         queue.Push(3);
         msg.m8 = 0;
     }
-    msg.m12 = D_233f70.m15708 != 0;
-    D_2301b0.layer->v2(&msg, 0);
-    CLayer *l = D_2301b0.layer;
+    msg.m12 = g_gameSaveData.m15708 != 0;
+    g_screenManager.layer->v2(&msg, 0);
+    CLayer *l = g_screenManager.layer;
     LayerSub *sub = &l->m4;
     l->m453 = 1;
     void *q = sub->p;
     if (q)
         sub->f_04b290();
-    D_233f70.m14808 = 1;
+    g_gameSaveData.m14808 = 1;
     ScreenMsg n;
-    n.m8 = f_01a900(&D_23ba90);
+    n.m8 = f_01a900(&g_memoryStick);
     n.m9 = 1;
-    f_0182e4(&D_2301b0, &n);
+    f_0182e4(&g_screenManager, &n);
 }
 
 /* @implements 0x0074d0 us TitleState4StickMessage
    WHAT IT DOES: State 4: opens the system message dialog about the memory stick. */
 void Sequence::CTitleModeJob::TitleState4StickMessage()
 {
-    f_099718(D_2451f4, D_23ba90.m0);
+    f_099718(g_msgDialog, g_memoryStick.m0);
 }
 
 /* @implements 0x0074f8 us TitleState5MessageClosed
@@ -408,21 +408,21 @@ void Sequence::CTitleModeJob::TitleState4StickMessage()
    notifies the screen and queues event 2. */
 void Sequence::CTitleModeJob::TitleState5MessageClosed()
 {
-    if (!f_0998d0(D_2451f4))
+    if (!f_0998d0(g_msgDialog))
         return;
     LayerMsg msg;
     msg.m8 = 0;
     msg.m12 = D_237ccc != 0;
-    D_2301b0.layer->v2(&msg, 0);
-    CLayer *l = D_2301b0.layer;
+    g_screenManager.layer->v2(&msg, 0);
+    CLayer *l = g_screenManager.layer;
     LayerSub *sub = &l->m4;
     l->m453 = 1;
     if (sub->p)
         sub->f_04b290();
     ScreenMsg n;
-    n.m8 = f_01a900(&D_23ba90);
+    n.m8 = f_01a900(&g_memoryStick);
     n.m9 = 1;
-    f_0182e4(&D_2301b0, &n);
+    f_0182e4(&g_screenManager, &n);
     queue.Push(2);
 }
 
@@ -444,15 +444,15 @@ void Sequence::CTitleModeJob::TitleState7Idle()
    event 2 when the screen asks for it. */
 void Sequence::CTitleModeJob::TitleState8WaitForPlayer()
 {
-    if (D_2301b0.layer->v10(3) == 1) {
+    if (g_screenManager.layer->v10(3) == 1) {
         queue.Push(6);
         return;
     }
     if (f_002acc(D_1d8cd0, "HIGH"))
-        D_2301b0.layer->v18();
-    if (!f_0056d0(D_1dd6b0))
-        D_2301b0.layer->v17();
-    if (D_2301b0.m24)
+        g_screenManager.layer->v18();
+    if (!f_0056d0(g_sequence))
+        g_screenManager.layer->v17();
+    if (g_screenManager.m24)
         queue.Push(2);
 }
 
@@ -466,7 +466,7 @@ void Sequence::CTitleModeJob::TitleState9Idle()
    WHAT IT DOES: State 10: queues event 2 once the screen is idle. */
 void Sequence::CTitleModeJob::TitleState10WaitIdle()
 {
-    if (D_2301b0.status == 0)
+    if (g_screenManager.status == 0)
         queue.Push(2);
 }
 
@@ -474,7 +474,7 @@ void Sequence::CTitleModeJob::TitleState10WaitIdle()
    WHAT IT DOES: State 11: asks the game mode job to switch to mode 1 (the main menu). */
 void Sequence::CTitleModeJob::TitleState11ToMainMenu()
 {
-    D_1e8ec4.f_0069ec(1);
+    g_gameModeJob.f_0069ec(1);
 }
 
 /* @implements 0x0077d0 us _ZN8Sequence13CTitleModeJob3f_3Ei

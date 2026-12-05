@@ -1,6 +1,6 @@
 /* The display timing settings' object file (retail 0x0992fc to 0x09936c): the base part's
    constructors, which set the default frame layout, and three empty methods. The whole
-   object lives in the main loop's file (D_1d88a4). */
+   object lives in the main loop's file (g_displayTiming). */
 
 struct f_0992fc_t {
     f_0992fc_t();

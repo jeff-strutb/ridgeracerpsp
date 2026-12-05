@@ -58,14 +58,14 @@ void *f_022d00(int file, int id);
 CInfo *f_02347c(int id);
 int f_023250(int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
-int f_00d354(char *buf, int size, const char *fmt, ...);
+int Printf(char *buf, int size, const char *fmt, ...);
 Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
 void f_028c70(void);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_028748(const Matrix *m);
-Vec4 *f_027f3c(Vec4 *d, const Vec4 *a);
+Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
 void f_028ca8(void);
-Vec4 *f_027e6c(Vec4 *d, const Vec4 *a, float s);
+Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 }
 
 /* Absolute value in double precision. */
@@ -76,7 +76,7 @@ static inline double Fabs(double x)
     return x;
 }
 
-extern char D_245178[];         /* the debug message buffer */
+extern char g_logBuffer[];         /* the debug message buffer */
 
 extern int D_27e880;            /* the font texture's id */
 extern CInfo *D_27e884;         /* its texture */
@@ -192,7 +192,7 @@ void CDispName::f_0e69e4(const char *name)
     if (name == 0 || !D_27e888)
         return;
     f_07ac1c((TextStyle *)st);
-    f_00d354(D_245178, 1024, "CDispName::Regist  Name:%s\n", name);
+    Printf(g_logBuffer, 1024, "CDispName::Regist  Name:%s\n", name);
     c = f_07ac48((TextStyle *)st, name, g);
     nv = c * 2;
     n = c;
@@ -245,7 +245,7 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
     if (!D_27e888)
         return dl;
     if (buf[0] == 0) {
-        f_00d354(D_245178, 1024, "CDispName::Render Error.  this instance is not initilized\n");
+        Printf(g_logBuffer, 1024, "CDispName::Render Error.  this instance is not initilized\n");
         return dl;
     }
     pos->y = pos->y + D_1d553c;
@@ -262,16 +262,16 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
     m.m[13] = pos->y;
     m.m[14] = pos->z;
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     f_028748(&cam->proj);
     f_028748(&m);
-    f_027f3c(&a, &c[0]);
-    f_027f3c(&b, &c[1]);
+    Vec3TransformPoint(&a, &c[0]);
+    Vec3TransformPoint(&b, &c[1]);
     f_028ca8();
     if (a.w <= 0.0f)
         return dl;
-    f_027e6c(&a, &a, 1.0f / a.w);
-    f_027e6c(&b, &b, 1.0f / b.w);
+    Vec3Scale(&a, &a, 1.0f / a.w);
+    Vec3Scale(&b, &b, 1.0f / b.w);
     s.x = (a.x + b.x) * 0.5f * 240.0f + 240.0f;
     s.y = (a.y + b.y) * 0.5f * -136.0f + 136.0f;
     s.z = (a.z + b.z) * 0.5f * -32768.0f + 32767.0f;

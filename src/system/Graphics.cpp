@@ -15,7 +15,7 @@ int sceDisplayWaitVblankStart(void);
 void *sceGeEdramGetAddr(void);
 
 void *f_125c4c(unsigned int align, unsigned int size);
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 void f_115e98(void);
 void f_115f60(void);
 void f_115f8c(int cid, void *list, int size);
@@ -26,14 +26,14 @@ void f_1164c8(void *list);
 void f_1166d4(int state);
 void f_116898(int state);
 void f_11610c(const void *matrix);
-void f_116b04(int type, const void *matrix);
+void SetGeMatrix(int type, const void *matrix);
 void f_117b98(int psm, unsigned int fbp, int width);
 void f_117c90(int psm, unsigned int fbp, int width);
 void f_117cf8(unsigned int zbp, int width);
 void f_117d74(int width, int height, unsigned int dispbp, int dispbw);
 void f_117e34(int mode);
 void *f_117e9c(void);
-void f_117f20(int x, int y, int width, int height);
+void SetGeViewport(int x, int y, int width, int height);
 void f_117fb4(int x, int y);
 void f_1178a8(int mode);
 void f_1178d0(int mode);
@@ -105,7 +105,7 @@ void f_0213a0(unsigned int size)
     D_23c1a8[0] = f_125c4c(64, size);
     D_23c1a8[1] = f_125c4c(64, size);
     if (D_23c1a8[0] == 0 || D_23c1a8[1] == 0) {
-        f_126f1c("Error(PSPInit) : Displaylist buffer memory not allocated.");
+        ErrorPrint("Error(PSPInit) : Displaylist buffer memory not allocated.");
         abort();
     }
     f_115e98();
@@ -122,7 +122,7 @@ void f_0213a0(unsigned int size)
     D_23c1c8[2] = 0x88000;
     D_23c1d4[2] = (char *)sceGeEdramGetAddr() + 0x88000;
     f_1180c8(1808, 1912);
-    f_117f20(2048, 2048, 480, 272);
+    SetGeViewport(2048, 2048, 480, 272);
     f_1178a8(0);
     f_1178f8(0);
     f_1178d0(0);
@@ -159,10 +159,10 @@ void f_0213a0(unsigned int size)
     f_116898(18);
     f_116898(19);
     f_116898(20);
-    f_116b04(0, D_1d19c0);
-    f_116b04(1, D_1d19c0);
-    f_116b04(2, D_1d19c0);
-    f_116b04(3, D_1d19c0);
+    SetGeMatrix(0, D_1d19c0);
+    SetGeMatrix(1, D_1d19c0);
+    SetGeMatrix(2, D_1d19c0);
+    SetGeMatrix(3, D_1d19c0);
     f_117e34(1);
     f_116258();
     f_1165dc(0, 0);

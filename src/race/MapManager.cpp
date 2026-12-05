@@ -7,8 +7,8 @@
 #include <string.h>
 
 extern "C" {
-int f_126f1c(const char *fmt, ...);
-int f_00d354(char *buf, int size, const char *fmt);
+int ErrorPrint(const char *fmt, ...);
+int Printf(char *buf, int size, const char *fmt);
 void f_0299b8(void *pack);
 void f_0299f8(void *pack, void *data);
 int f_029a44(void *pack);
@@ -53,7 +53,7 @@ void f_02bbc0(void);
 void f_02cec4(void *p, int a, int b);
 }
 
-extern char D_245178[];
+extern char g_logBuffer[];
 extern char D_23ffc0[];
 
 struct MainLoopJobView {
@@ -61,7 +61,7 @@ struct MainLoopJobView {
     unsigned char m11;
     unsigned char m12;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 /* The view being drawn: its camera matrix sits at +288. */
 struct View {
@@ -173,7 +173,7 @@ extern CourseEvents *D_254374;
 void MapManager::AllocateFree(void *data, int area)
 {
     if (m_isValid)
-        f_126f1c("MapManager::Allocate  m_isValid == 0  in AllocateFree");
+        ErrorPrint("MapManager::Allocate  m_isValid == 0  in AllocateFree");
     Pack pack;
     int i;
     f_0299f8(&pack, data);
@@ -203,7 +203,7 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     int i;
 
     if (m_isValid)
-        f_126f1c("MapManager::Allocate  m_isValid == 0  in Allocate");
+        ErrorPrint("MapManager::Allocate  m_isValid == 0  in Allocate");
     Pack *motion = &m12192;
     f_0299f8(motion, motionPack);
     Pack *cls = &m12212;
@@ -224,18 +224,18 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
         f_0cb688(r->m0);
         f_0d711c(f_029a60(motion, i), cls);
     }
-    f_00d354(D_245178, 1024, "Motion init\n");
+    Printf(g_logBuffer, 1024, "Motion init\n");
     f_0d7f4c(&m12976, classArg);
-    f_00d354(D_245178, 1024, "MapClass init\n");
+    Printf(g_logBuffer, 1024, "MapClass init\n");
     D_254374 = ev;
     f_0d54e8(&m0[0], m12448);
     f_0d54e8(&m0[1], 0);
     f_0d54e8(&m0[2], 0);
-    f_00d354(D_245178, 1024, "Event init\n");
+    Printf(g_logBuffer, 1024, "Event init\n");
     f_0cf85c(m12448);
     f_0cf7dc(shadeArg, 0);
     f_0cf884(m12448, 0);
-    f_00d354(D_245178, 1024, "Shade init\n");
+    Printf(g_logBuffer, 1024, "Shade init\n");
     if (extra0 && extra1)
         f_02cec4(D_23ffc0, extra0, extra1);
     m13020 = 0x12dfc3e;
@@ -246,7 +246,7 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     m13004 = 0;
     m13008 = 0;
     f_02bbc0();
-    f_00d354(D_245178, 1024, "MapManager Allocate done\n");
+    Printf(g_logBuffer, 1024, "MapManager Allocate done\n");
 }
 
 /* @implements 0x0292fc us MapManager6Delete
@@ -257,7 +257,7 @@ void MapManager::Delete()
     int i;
 
     if (!m_isValid)
-        f_126f1c("MapManager::Allocate  m_isValid == 1  in Delete");
+        ErrorPrint("MapManager::Allocate  m_isValid == 1  in Delete");
     for (i = 0; i < f_029a44(&m12212); i++)
         f_0d71d4(f_029a60(&m12212, i));
     for (i = 0; i < f_029a44(&m12192); i++)
@@ -274,7 +274,7 @@ void MapManager::Delete()
    mode 0 the shading is updated first, and refreshed when a refresh was requested. */
 void MapManager::Update(int mode, View *view)
 {
-    MainLoopJobView *job = D_1d88a0;
+    MainLoopJobView *job = g_mainLoopJob;
 
     m13001 = job->m11 || job->m12;
     if (view->m664)
@@ -343,7 +343,7 @@ void MapManager::f_029688()
     f_0cf934();
 }
 
-MapManager D_23c820;
+MapManager g_mapManager;
 
 /* @implements 0x0296b0 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global map manager at start up and destroys it at exit. */

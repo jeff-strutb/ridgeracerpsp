@@ -48,7 +48,7 @@ extern CCarManager D_27eca4;
 class CRace2DBase {
 public:
     virtual ~CRace2DBase() {}
-    virtual int f_089464(int a, int b);
+    virtual int CRace2DBase8f_089464(int a, int b);
     virtual void v3() = 0;
     virtual void v4() = 0;
     virtual void v5() = 0;
@@ -61,20 +61,20 @@ struct MainLoopJobView {
     unsigned char m11;
     unsigned char m12;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 /* The race table (CTable) and the race being set up. */
 struct CTable;
 extern CTable D_2407d0;
 char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
-extern unsigned char D_24063c[];
+extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 struct RaceInfo {
     char *m0;
     char m4[16];
     int m20;
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 
 /* The race's per-car records (1280 bytes each). */
 struct CarSlot {
@@ -154,7 +154,7 @@ struct MapMgr {
     char p12252[260];
     LightSetup light;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* One view of the race (752 bytes). */
 struct View {
@@ -315,8 +315,8 @@ struct Matrix {
     float m[16];
 } __attribute__((aligned(16)));
 void f_028c70(void);
-void f_02842c(void);
-void *f_0ccaec(float *p);
+void SetIdentityTransform(void);
+void *WrapAngle(float *p);
 void f_0284fc(float a);
 void f_0284bc(float a);
 void f_02853c(float a);
@@ -325,7 +325,7 @@ void f_0287b0(void);
 void f_028d94(Matrix *m);
 void f_028ca8(void);
 void f_0cc1f4(View *v, Matrix *m);
-void f_0293e4(MapMgr *mm, int a, View *v);
+void MapManager6Update(MapMgr *mm, int a, View *v);
 void f_0da098(LightSetup *ls, float a, float b);
 
 /* The pad state. */
@@ -334,22 +334,22 @@ struct Pad {
     int m4;
     int m8;
 };
-extern Pad D_24518c;
+extern Pad g_padReader;
 extern int D_23ff04;
 
 /* Sets the camera of a view on the graphics engine and works out its matrix. */
 static inline void Camera(View *v, Matrix *m)
 {
     f_028c70();
-    f_02842c();
+    SetIdentityTransform();
     float rz = v->m612;
-    f_0ccaec(&rz);
+    WrapAngle(&rz);
     f_0284fc(rz);
     float ry = v->m608;
-    f_0ccaec(&ry);
+    WrapAngle(&ry);
     f_0284bc(ry);
     float rx = v->m616;
-    f_0ccaec(&rx);
+    WrapAngle(&rx);
     f_02853c(rx);
     f_02880c(v->m0, v->m4, v->m8);
     f_0287b0();
@@ -366,7 +366,7 @@ void f_022020(unsigned short depth);
 unsigned int *f_02202c(int flags, unsigned int *p);
 void f_02231c(const Pos16 *v, unsigned int color);
 unsigned int *f_0cc438(View *v, unsigned int *p);
-float f_0cd3cc(float x);
+float TanRational(float x);
 void f_02b848(float a);
 unsigned int *f_021798(int psm, unsigned int width, int height, unsigned int fbp, void *zbp);
 void f_021880(unsigned int *p);
@@ -399,7 +399,7 @@ struct MapScissor {
     unsigned int m24;
 };
 unsigned int *f_0cc584(View *view, unsigned int *p);
-unsigned int *f_029524(MapMgr *mm, int a, View *v, unsigned int *p);
+unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
 unsigned int *f_0cc4e4(int a, int b, int c, int d, unsigned int *p);
 extern "C" int f_0ea8a8(void);
 void f_0eb440(View *v2, View *v, int a);
@@ -423,9 +423,9 @@ void f_0eb6b8(View *v, RaceCar *car);
    blink-mode branches' layout. */
 void f_0ea8b4(int a, View *v, View *v2, int n)
 {
-    if (!(D_1d88a0->m11 || D_1d88a0->m12)) {
-        D_23c820.light.m492++;
-        D_23c820.light.m496 += 1.0f;
+    if (!(g_mainLoopJob->m11 || g_mainLoopJob->m12)) {
+        g_mapManager.light.m492++;
+        g_mapManager.light.m496 += 1.0f;
     }
     D_27ec84 = v2->m660 != -1;
     D_1d5a90 = v->m668 == 0;
@@ -440,18 +440,18 @@ void f_0ea8b4(int a, View *v, View *v2, int n)
     Matrix m;
     if (f_0ea8a8() && v2) {
         Camera(v2, &m);
-        f_0293e4(&D_23c820, 1, v2);
+        MapManager6Update(&g_mapManager, 1, v2);
     }
-    MapMgr *mm = &D_23c820;
+    MapMgr *mm = &g_mapManager;
     Camera(v, &m);
     D_27eca4.f_0caab4(v);
     f_0da098(&mm->light, v->m704, mm->m12248);
-    f_0293e4(mm, 0, v);
+    MapManager6Update(mm, 0, v);
     D_27f100.f_0ff7f0();
     D_2402e0.f_031c04();
-    int btn = D_24518c.m0;
-    if (D_24518c.m8 & 1) {
-        if (D_2407fc->m20) {
+    int btn = g_padReader.m0;
+    if (g_padReader.m8 & 1) {
+        if (g_raceInfo->m20) {
             D_27ecb1 = (D_27ecb1 + 1) % 2;
         } else if (D_1d5a90) {
             D_27ecb1 = (D_27ecb1 + 1) % 3;
@@ -515,9 +515,9 @@ void f_0eaca0(CarList *list, int number, void *seq)
     D_27ec88 = number;
     D_27f100.f_0ff798();
     f_0eb3a4();
-    char *f = f_0368e8(&D_2407d0, "SequenceNumber", D_2407fc->m0, 0, 0);
-    memcpy(D_24063c, f, D_1a2120);
-    D_27ec90 = D_24063c[0] == 3;
+    char *f = f_0368e8(&D_2407d0, "SequenceNumber", g_raceInfo->m0, 0, 0);
+    memcpy(g_cellValue, f, D_1a2120);
+    D_27ec90 = g_cellValue[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         D_24031c->slot[j].car = list->cars[j];
     D_27eca4.f_0ca814(list->nplayers + list->nrivals);
@@ -638,7 +638,7 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
     *p++ = 0x1b000000;
     *p++ = 0x1f000001;
     int flags;
-    if (D_2407fc->m20) {
+    if (g_raceInfo->m20) {
         flags = 0;
         if (v->m672)
             flags = v->m668 ? 2 : 7;
@@ -688,7 +688,7 @@ void f_0eb6b8(View *v, RaceCar *car)
     float fov = s->fov / 180.0f * 3.14159f * 0.5f;
     lv.m484 = 1.0f;
     lv.m480 = fov;
-    lv.m496 = 1.0f / f_0cd3cc(fov);
+    lv.m496 = 1.0f / TanRational(fov);
     if (D_27ec88)
         lv.SetScreen(-64, 64, 0.5f, 1840, 1944);
     else
@@ -722,9 +722,9 @@ void f_0eb6b8(View *v, RaceCar *car)
     p = f_0cc584(&lv, p);
     f_022020(0);
     p = f_02202c(4, p);
-    MapMgr *mm = &D_23c820;
-    f_0293e4(mm, 2, &lv);
-    p = f_029524(mm, 2, &lv, p);
+    MapMgr *mm = &g_mapManager;
+    MapManager6Update(mm, 2, &lv);
+    p = MapManager4Draw(mm, 2, &lv, p);
     p = f_02202c(4, p);
     f_021880(p);
 }
@@ -751,7 +751,7 @@ void f_0eb440(View *v2, View *v, int unused)
 {
     SubScreen *f = &D_23fefc;
     unsigned int cmd = 0x9b000000;
-    MapMgr *mm = &D_23c820;
+    MapMgr *mm = &g_mapManager;
     int cx = 240;
     f_021720();
     int w = f->w;
@@ -786,7 +786,7 @@ void f_0eb440(View *v2, View *v, int unused)
     p = f_02202c(5, p);
     f_022020(0);
     p = f_0cc584(v2, p);
-    p = f_029524(mm, 1, v2, p);
+    p = MapManager4Draw(mm, 1, v2, p);
     *p++ = (D_27ec88 != 0) | cmd;
     p = D_27eca4.f_0cb114(v2, p);
     *p++ = (D_27ec88 == 0) | cmd;
@@ -819,7 +819,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
         car = ctrl->f_03b518(a);
     f_0eb6b8(v, car);
     f_021720();
-    MapMgr *mm = &D_23c820;
+    MapMgr *mm = &g_mapManager;
     LightSetup *ls = &mm->light;
     float *c4 = ls->c4;
     float *dir = ls->dir;
@@ -847,7 +847,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_021750();
     unsigned int *p = f_0216d8();
     p = f_0cc584(v, p);
-    p = f_029524(mm, 0, v, p);
+    p = MapManager4Draw(mm, 0, v, p);
     if (D_27ec88)
         *p++ = 0x9b000000;
     f_0216e8(p);
@@ -877,7 +877,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_021750();
     unsigned int *q = f_0216d8();
     q = f_0cc584(v, q);
-    q = f_029524(mm, 4, v, q);
+    q = MapManager4Draw(mm, 4, v, q);
     if (D_27ec88)
         *q++ = 0x9b000000;
     f_0216e8(q);
@@ -888,7 +888,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
         if (D_27ecb1 != 2)
             f_0eb440(v2, v, 0);
     }
-    if (D_2407fc->m20)
+    if (g_raceInfo->m20)
         D_27f100.Set(0, 0.0f);
     else
         D_27f100.Set(car->m2108, car->m1792);
@@ -910,6 +910,6 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
 void f_0ec1cc(void)
 {
     D_1d3d40->v4();
-    if (D_1d88a0->m11 || D_1d88a0->m12 || !D_27ecb1 || D_27ecb2)
+    if (g_mainLoopJob->m11 || g_mainLoopJob->m12 || !D_27ecb1 || D_27ecb2)
         D_1d3d40->v5();
 }

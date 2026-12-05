@@ -6,16 +6,16 @@
    hit flag at +1952. */
 
 extern "C" {
-void f_099b98(void *a);
+void WrapAngleSplitTurn(void *a);
 void f_09b394(int angle, float *x, float *y);
 float f_09a9dc(float z, float x);
 float f_09a218(float a);
-float f_0a65c4(const void *v);
-void *f_0a5e6c(void *d, const void *a, const void *b);
-void *f_0a5e88(void *d, const void *a, const void *b);
-void *f_0a5dc8(void *d, const void *b);
-void *f_0a5de4(void *d, const void *b);
-void *f_0a5e1c(void *d, float s);
+float Vec3LengthInl(const void *v);
+void *Vec3AddInl(void *d, const void *a, const void *b);
+void *Vec3SubInl(void *d, const void *a, const void *b);
+void *Vec3AddSelf(void *d, const void *b);
+void *Vec3SubSelf(void *d, const void *b);
+void *Vec3ScaleSelf(void *d, float s);
 float sqrtf(float);
 int f_0c67e8(struct Car *a, struct Car *b, int mode);
 }
@@ -29,10 +29,10 @@ struct P2 {
     float x, z;
 };
 
-/* An angle in radians, wrapped into range by f_099b98 when made. */
+/* An angle in radians, wrapped into range by WrapAngleSplitTurn when made. */
 union Angle {
     float a;
-    Angle(float r) : a(r) { f_099b98(this); }
+    Angle(float r) : a(r) { WrapAngleSplitTurn(this); }
 };
 
 struct Vec4 {
@@ -160,11 +160,11 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     short nB = hb->count;
     float yawA = a->m2136;
     float yawB = b->m2136;
-    f_0a5e6c(&pa, &a->m144, &a->m1936);
-    f_0a5e6c(&pb, &b->m144, &b->m1936);
-    f_0a5e88(&d, &pb, &pa);
+    Vec3AddInl(&pa, &a->m144, &a->m1936);
+    Vec3AddInl(&pb, &b->m144, &b->m1936);
+    Vec3SubInl(&d, &pb, &pa);
     float rr = ha->radius + hb->radius;
-    if (rr < f_0a65c4(&d))
+    if (rr < Vec3LengthInl(&d))
         return 0;
     float len = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
     if (len < 1.0f) {
@@ -418,9 +418,9 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     Vec4 ca = a->m160;
     Vec4 cb = b->m160;
     Vec4 dc;
-    f_0a5e88(&dc, &cb, &ca);
-    float la = f_0a65c4(&ca);
-    float lb = f_0a65c4(&cb);
+    Vec3SubInl(&dc, &cb, &ca);
+    float la = Vec3LengthInl(&ca);
+    float lb = Vec3LengthInl(&cb);
     float diff = lb - la;
     float ratio;
     if (diff < 0.0f) {
@@ -439,8 +439,8 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     b->m1936.z = -n.z;
     b->m1936.w = 1.0f;
     b->m1936.y = 0.0f;
-    f_0a5e1c(&a->m1936, w);
-    f_0a5e1c(&b->m1936, 1.0f - w);
+    Vec3ScaleSelf(&a->m1936, w);
+    Vec3ScaleSelf(&b->m1936, 1.0f - w);
     {
         Vec4 g;
         V2 ed;
@@ -469,13 +469,13 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         g.x = 0.0f;
         Angle r2(-eang);
         f_09b394(*(int *)&r2, &g.z, &g.x);
-        f_0a5dc8(&a->m1920, &g);
-        f_0a5de4(&b->m1920, &g);
+        Vec3AddSelf(&a->m1920, &g);
+        Vec3SubSelf(&b->m1920, &g);
     }
     a->m1960 = -f_09a9dc(p0.x, -p0.z);
     b->m1960 = -f_09a9dc(p1.x, -p1.z);
-    a->m1964 = f_0a65c4(&a->m1920) * 0.01f;
-    b->m1964 = f_0a65c4(&b->m1920) * 0.01f;
+    a->m1964 = Vec3LengthInl(&a->m1920) * 0.01f;
+    b->m1964 = Vec3LengthInl(&b->m1920) * 0.01f;
     return 1;
 }
 

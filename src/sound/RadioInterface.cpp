@@ -290,7 +290,7 @@ int CInterface::f_0943d0(short cond)
 }
 
 /* The DJ interface the race uses. */
-Radio::CInterface D_242c90;
+Radio::CInterface g_radioInterface;
 
 /* @implements 0x094488 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global DJ interface at startup (its destructor does nothing). */

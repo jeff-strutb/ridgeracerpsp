@@ -21,14 +21,14 @@ void f_025154(void *model, int anim, int arg);
 int f_02347c(int);
 void f_028d94(void *m);
 void f_028e9c(void *m);
-void f_028188(void *out, void *pos, void *vel);
+void PlaneFromPointNormal(void *out, void *pos, void *vel);
 void f_028a00(void *a, void *b);
 void f_028748(void *m);
-void f_02842c(void);
+void SetIdentityTransform(void);
 void f_0287cc(float x, float y, float z);
 void f_0286fc(float x, float y, float z);
-void f_02df08(int);
-void f_02dba8(void);
+void WriteDitherAlternating(int);
+void WriteDither(void);
 unsigned int *f_020cd4(short *pos, int a, unsigned int *list);
 void *f_021b38(int size);
 }
@@ -738,7 +738,7 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
     VLoadM300(&model.part[0]);
     VMulStore(world, &model.world);
     VStoreInverse(&model.inverse);
-    f_028188(&tmp, p, v);
+    PlaneFromPointNormal(&tmp, p, v);
     f_028e9c(&model.inverse);
     f_028a00(&tmp, c);
     f_028748(&model.part[0]);
@@ -839,7 +839,7 @@ void CCarModel::PlaceModelFromBody(Mat *world, void *p, void *v, void *c)
     Mat save;
 
     f_028d94(&save);
-    f_02842c();
+    SetIdentityTransform();
     f_0287cc(pos.x, pos.y, pos.z);
     f_0286fc(rot.x, rot.y, rot.z);
     f_028d94(&model.part[0]);
@@ -855,7 +855,7 @@ void CCarModel::f_01e5d0(Mat *world)
     Mat save;
 
     f_028d94(&save);
-    f_02842c();
+    SetIdentityTransform();
     f_0287cc(pos.x, pos.y, pos.z);
     f_0286fc(rot.x, rot.y, rot.z);
     f_028d94(&model.part[0]);
@@ -941,7 +941,7 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         "\tvadd.t C200.t, C200.t, C210.t\n"
         "\tsv.q C200.q, 0(%1)"
         : : "r"(v), "r"(p), "m"(kLightLead) : "memory");
-    f_028188(&tmp, p, v);
+    PlaneFromPointNormal(&tmp, p, v);
     f_028e9c(&model.inverse);
     f_028a00(&tmp, c);
     f_028748(&model.part[0]);
@@ -1216,7 +1216,7 @@ void CCarModel::f_01f264(int a)
     int h = raw[127] / 2;
     D_23c0c0 = w;
     D_23c0c4 = h;
-    f_02df08(a);
+    WriteDitherAlternating(a);
 }
 
 /* Builds one flare: a fan of fourteen vertices (the centre in full colour, the rim of
@@ -1386,7 +1386,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
    WHAT IT DOES: Ends the flare pass. */
 void f_01f9a0(void)
 {
-    f_02dba8();
+    WriteDither();
 }
 
 /* @implements 0x01f9bc us f_01f9bc

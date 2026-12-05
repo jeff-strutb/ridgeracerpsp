@@ -4,7 +4,7 @@
    numbers the members, and sends the table, its own state and the session record to
    everyone over a PDP socket on port 12345; the clients ask to join, follow the host's
    table, and time members out when the matching library no longer lists them. The single
-   instance is D_241810; its static data's start and exit entries follow the file
+   instance is g_netSession; its static data's start and exit entries follow the file
    (0x088290, 0x0882b0). */
 
 #include <string.h>
@@ -240,7 +240,7 @@ int f_085344(Member *m, const char *mac)
     return 0;
 }
 
-CNetSession D_241810;
+CNetSession g_netSession;
 
 /* @implements 0x0853a0 us _ZN11CNetSessionC2Ev
    WHAT IT DOES: Constructs the session: clears it. */
@@ -346,7 +346,7 @@ void CNetSession::f_085530(int error)
    WHAT IT DOES: The matching library's event handler: passes the event to the session. */
 void f_08554c(int id, int event, unsigned char *mac, int optlen, void *opt)
 {
-    D_241810.f_085590(id, event, mac, optlen, opt);
+    g_netSession.f_085590(id, event, mac, optlen, opt);
 }
 
 /* @implements 0x085590 us f_085590
@@ -1719,7 +1719,7 @@ int CNetSession::f_087f34()
         f_088138();
         return 1;
     }
-    if (D_241e98.f_088338() == 11 && D_241810.state != 10)
+    if (D_241e98.f_088338() == 11 && g_netSession.state != 10)
         goto fail;
     if (D_241e98.f_088338() != 2 && D_241e98.f_088338() != 3 && D_241e98.f_088338() != 4
         && D_241e98.f_088338() != 5)

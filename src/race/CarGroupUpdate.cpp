@@ -7,9 +7,9 @@
 
 extern "C" {
 void *memcpy(void *, const void *, unsigned int) throw();
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 float sqrtf(float);
-float f_0af380(const float *a, const float *b);
+float AngleDiffWrap(const float *a, const float *b);
 }
 
 /* A table of the game database (made elsewhere) and the buffer its records are copied to. */
@@ -21,8 +21,8 @@ struct CTable {
     int *index;
 };
 extern CTable D_2407d0;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 extern int D_240900;
 
@@ -232,11 +232,11 @@ void f_0c2f24(int n, CCar *c)
 void f_0c32f0(int n, CCar *player, CCar *c)
 {
     char *rec = f_0368e8(&D_2407d0, "CCar_Each", (char *)D_240900, 0, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    if (D_24063c[0]) {
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    if (g_cellValue[0]) {
         rec = f_0368e8(&D_2407d0, "CCar_Level", (char *)D_240900, 0, 0);
-        memcpy(D_24063c, rec, D_1a211c[1]);
-        if (!D_24063c[0]) {
+        memcpy(g_cellValue, rec, s_cellSize[1]);
+        if (!g_cellValue[0]) {
             for (int i = 0; i < n; i++) c[i].m128 = 0;
             return;
         }
@@ -247,7 +247,7 @@ void f_0c32f0(int n, CCar *player, CCar *c)
             c[i].m128 = 1;
         } else if (c[i].m80 == 2) {
             float ref = ps->m16;
-            float d = f_0af380(&ref, &c[i].sub.m16);
+            float d = AngleDiffWrap(&ref, &c[i].sub.m16);
             float hi, lo, s;
             if (d < 0.0f) {
                 s = c[i].sub.m24;
@@ -447,7 +447,7 @@ struct BufState : CarState {
 void f_0c38f8(int n, CCar *cars, int flag)
 {
     if (n >= 9) {
-        f_126f1c("ERROR : iBufNum>MAX_NET_CAR_NUM");
+        ErrorPrint("ERROR : iBufNum>MAX_NET_CAR_NUM");
         return;
     }
     static BufState a_[7];

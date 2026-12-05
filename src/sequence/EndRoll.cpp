@@ -8,15 +8,15 @@
 extern "C" {
 void f_021720(void);
 void f_021750(void);
-void f_00d354(char *buf, int size, const char *fmt, ...);
+void Printf(char *buf, int size, const char *fmt, ...);
 }
-extern char D_245178[];
+extern char g_logBuffer[];
 
 /* The sequence manager (its own object file). */
 struct CSequence {
     char *f_005c34(const char *name);
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 /* The menu layer the roll draws into (its own object file). */
 struct CMenuLayer {
@@ -63,7 +63,7 @@ int CEndRoll::f_088b58(CMenuLayer *m)
     count = 0;
     menu = m;
     if (m) {
-        script = D_1dd6b0.f_005c34("EndRoll");
+        script = g_sequence.f_005c34("EndRoll");
         r = 1;
     }
     return r;
@@ -223,10 +223,10 @@ int CEndRoll::f_088f9c()
                     p++;
                 p++;
             } else if (strcmp("END", buf) == 0) {
-                f_00d354(D_245178, 0x200000, "END\n");
+                Printf(g_logBuffer, 0x200000, "END\n");
                 return 1;
             } else {
-                f_00d354(D_245178, 0x200000, "ERROR:%s\n", buf);
+                Printf(g_logBuffer, 0x200000, "ERROR:%s\n", buf);
                 return 1;
             }
         }

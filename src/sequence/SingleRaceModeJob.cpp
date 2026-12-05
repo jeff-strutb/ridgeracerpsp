@@ -9,16 +9,16 @@
 #include <string.h>
 
 extern "C" {
-int f_0160fc(void);
+int GetRulesResult(void);
 int f_016168(void);
-void f_016138(void);
-void f_0160bc(void);
-void f_0161b8(void);
-void f_016220(void);
+void AbandonRace(void);
+void HandSetupToRules(void);
+void EndRaceKeepResults(void);
+void EndRace(void);
 void f_015204(void);
 void f_0156d4(void);
 void f_015ec0(void);
-void f_015ed8(void);
+void StartRaceRules(void);
 int f_0149e8(void);
 int f_014a08(void);
 int f_014a28(void);
@@ -38,9 +38,9 @@ int f_096918(char *);
 int f_094db0(char *);
 }
 
-extern char D_1dd6b0[];
+extern char g_sequence[];
 extern char D_242cb0[];
-extern int D_1d1108;
+extern int g_selectedCourse;
 extern int D_1d3d3c;
 extern bool D_1edf50;
 extern int D_1edf54;
@@ -60,7 +60,7 @@ public:
     int m16;
 };
 }
-extern Controller::CCustomController D_1d8910[1];
+extern Controller::CCustomController g_pad[1];
 
 namespace System {
 class CGameModeJob {
@@ -78,7 +78,7 @@ public:
     unsigned int seed;
 };
 }
-extern System::CGameModeJob D_1e8ec4;
+extern System::CGameModeJob g_gameModeJob;
 
 /* The main loop job, as far as this file reads it. */
 struct MainLoopJobView {
@@ -86,7 +86,7 @@ struct MainLoopJobView {
     bool m11;
     bool paused;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 /* The front end's screen manager. Its first member is the current screen layer, a polymorphic
    object that is given settings (v2) and asked for them (v3). */
@@ -127,7 +127,7 @@ struct ScreenMgr {
     int m24;
     bool Ready() { return phase == 4; }
 };
-extern ScreenMgr D_2301b0;
+extern ScreenMgr g_screenManager;
 extern "C" {
 void f_018b48(ScreenMgr *);
 void f_017bfc(ScreenMgr *);
@@ -145,7 +145,7 @@ struct MemoryStick {
     char *m28;
     int m32;
 };
-extern MemoryStick D_23ba90;
+extern MemoryStick g_memoryStick;
 extern "C" {
 int f_01a900(MemoryStick *);
 void f_01a91c(MemoryStick *, int);
@@ -163,7 +163,7 @@ int f_01bc5c(MemoryStick *);
 struct Link {
     int m0;
 };
-extern Link D_2451f4;
+extern Link g_msgDialog;
 extern "C" {
 void f_099718(Link *, int);
 void f_0997ac(Link *, int);
@@ -174,7 +174,7 @@ int f_0998d0(Link *);
 struct CLog {
     void Printf(int level, const char *fmt, ...) {}
 };
-extern CLog D_245178;
+extern CLog g_logBuffer;
 
 extern "C" {
 int f_016348(char *buf, int *out, int *size);
@@ -182,7 +182,7 @@ char *f_01730c(char *ghost, int arg);
 void f_014950(void);
 void f_1521c8(void *);
 int f_0194c4(void);
-int f_006018(void);
+int WasStickInserted(void);
 }
 extern char *D_1ee084;
 
@@ -200,10 +200,10 @@ struct CTable {
     char *base;
 };
 extern CTable D_240740;
-extern CTable D_2407a8;
+extern CTable g_courseDataBase;
 extern CTable D_2407d0;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
 char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
@@ -226,8 +226,8 @@ struct Row {
         int i_;                                                                        \
         for (i_ = 0; i_ < (table).count; i_++) {                                       \
             char *f_ = f_0368e8(&(table), "SelectNum", 0, 0, i_);                      \
-            memcpy(D_24063c, f_, D_1a211c[1]);                                         \
-            if (key_ == D_24063c[0])                                                   \
+            memcpy(g_cellValue, f_, s_cellSize[1]);                                         \
+            if (key_ == g_cellValue[0])                                                   \
                 break;                                                                 \
         }                                                                              \
         char *r_ = f_036984(&(table), 0, i_, (table).index, (table).count);            \
@@ -236,8 +236,8 @@ struct Row {
         else                                                                           \
             o_->rec = 0;                                                               \
     } while (0)
-extern int D_237cc8;
-extern unsigned char D_237cfc;
+extern int g_autoSave;
+extern unsigned char g_gameSaved;
 
 extern "C" {
 void f_07a558(void *);
@@ -328,7 +328,7 @@ struct RaceSettings {
     int m15724;
     int m15728;
 };
-extern RaceSettings D_233f70;
+extern RaceSettings g_gameSaveData;
 
 /* The machine and display settings exchanged with the front end; it holds one value per
    car from +84. */
@@ -418,7 +418,7 @@ struct RaceResult {
     int best[3];
     Tri rec[3];
 };
-extern RaceResult D_240800;
+extern RaceResult g_raceResult;
 extern unsigned char D_1edf68;
 extern char D_1edf84[];
 extern const char *D_1d12d8[];
@@ -489,7 +489,7 @@ inline Rec ChosenCourse(Param sel)
     Rec r;
     char *n = D_2407d0.Field("CourseNumber", (char *)sel.a);
     if (n)
-        r.rec = f_036984(&D_2407a8, n, 0, D_2407a8.index, D_2407a8.count);
+        r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;
@@ -523,18 +523,18 @@ int f_036a3c(CTable *t, char *rec, int *index, int count);
 inline int LoadingSequence(Param sel)
 {
     char *f = D_2407d0.Field("SequenceNumber", (char *)sel.a);
-    memcpy(D_24063c, f, D_1a211c[1]);
-    return D_24063c[0] == 2;
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    return g_cellValue[0] == 2;
 }
 
 /* The course's index in the course table. */
 inline int CourseIndex(Rec c)
 {
-    return f_036a3c(&D_2407a8, c.rec, D_2407a8.index, D_2407a8.count);
+    return f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
 }
 
 /* The race mode the main menu selected, and this job's script. */
-extern int D_1d110c;
+extern int g_selectedMode;
 extern short D_1d1114[];
 extern unsigned char D_1d118c[];
 
@@ -771,63 +771,63 @@ void Sequence::CSingleRaceModeJob::Begin()
 {
     frames = 0;
     for (int i = 0; i < 336; i++) {
-        m580[i] = D_233f70.m24[i];
-        m1924[i] = D_233f70.m1368[i];
+        m580[i] = g_gameSaveData.m24[i];
+        m1924[i] = g_gameSaveData.m1368[i];
     }
     for (int j = 0; j < 3; j++)
         for (int k = 0; k < 336; k++)
         {
-            m3268[j][k].v[0] = D_233f70.m2712[j][k].v[0];
-            m3268[j][k].v[1] = D_233f70.m2712[j][k].v[1];
-            m3268[j][k].v[2] = D_233f70.m2712[j][k].v[2];
+            m3268[j][k].v[0] = g_gameSaveData.m2712[j][k].v[0];
+            m3268[j][k].v[1] = g_gameSaveData.m2712[j][k].v[1];
+            m3268[j][k].v[2] = g_gameSaveData.m2712[j][k].v[2];
         }
-    switch (D_1d110c) {
+    switch (g_selectedMode) {
     case 1:
-        m15364 = D_233f70.m14816[0];
-        m15368 = D_233f70.m14816[1];
+        m15364 = g_gameSaveData.m14816[0];
+        m15368 = g_gameSaveData.m14816[1];
         break;
     case 2:
-        m15364 = D_233f70.m14824[0];
-        m15372 = D_233f70.m14824[1];
-        m15368 = D_233f70.m14824[2];
+        m15364 = g_gameSaveData.m14824[0];
+        m15372 = g_gameSaveData.m14824[1];
+        m15368 = g_gameSaveData.m14824[2];
         break;
     case 3:
-        m15364 = D_233f70.m14836[0];
-        m15372 = D_233f70.m14836[1];
-        m15368 = D_233f70.m14836[2];
+        m15364 = g_gameSaveData.m14836[0];
+        m15372 = g_gameSaveData.m14836[1];
+        m15368 = g_gameSaveData.m14836[2];
         break;
     }
-    m15376 = D_233f70.m14860;
-    m15380 = D_233f70.m14864;
-    m15484 = D_233f70.m14868;
+    m15376 = g_gameSaveData.m14860;
+    m15380 = g_gameSaveData.m14864;
+    m15484 = g_gameSaveData.m14868;
     for (int i = 0; i < 48; i++)
-        m15488[i] = D_233f70.m14872[i];
+        m15488[i] = g_gameSaveData.m14872[i];
     for (int i = 0; i < 60; i++)
-        m15680[i] = D_233f70.m15064[i] != 0;
+        m15680[i] = g_gameSaveData.m15064[i] != 0;
     for (int i = 0; i < 28; i++)
-        m15740[i] = D_233f70.m15304[i] != 0;
+        m15740[i] = g_gameSaveData.m15304[i] != 0;
     for (int i = 0; i < 10; i++)
-        m15768[i] = D_233f70.m15416[i] != 0;
-    switch (D_1d110c) {
+        m15768[i] = g_gameSaveData.m15416[i] != 0;
+    switch (g_selectedMode) {
     case 1:
-        m15780 = D_233f70.m15456[0];
+        m15780 = g_gameSaveData.m15456[0];
         break;
     case 2:
-        m15780 = D_233f70.m15456[1];
+        m15780 = g_gameSaveData.m15456[1];
         break;
     case 3:
-        m15780 = D_233f70.m15456[2];
+        m15780 = g_gameSaveData.m15456[2];
         break;
     }
-    m15784 = D_233f70.m15472 != 0;
-    m15785 = D_233f70.m15476 != 0;
-    m15786 = D_233f70.m15480 != 0;
+    m15784 = g_gameSaveData.m15472 != 0;
+    m15785 = g_gameSaveData.m15476 != 0;
+    m15786 = g_gameSaveData.m15480 != 0;
     for (int i = 0; i < 48; i++)
-        m15792[i] = D_233f70.m15484[i];
-    m15984 = D_233f70.m15676 != 0;
-    m15988 = D_233f70.m15680;
-    m15992 = D_233f70.m15728;
-    m16000 = D_233f70.m15716;
+        m15792[i] = g_gameSaveData.m15484[i];
+    m15984 = g_gameSaveData.m15676 != 0;
+    m15988 = g_gameSaveData.m15680;
+    m15992 = g_gameSaveData.m15728;
+    m16000 = g_gameSaveData.m15716;
     state = 0;
     frames = 0;
     sp = 0;
@@ -843,7 +843,7 @@ int Sequence::CSingleRaceModeJob::Step()
 {
     int e;
 
-    if (!D_1d88a0->paused) {
+    if (!g_mainLoopJob->paused) {
         if (entered) {
             queue.push(0);
             while ((e = queue.pop()) >= 0)
@@ -859,8 +859,8 @@ int Sequence::CSingleRaceModeJob::Step()
     switch (state) {
     case 8:
     case 17:
-        if (D_1d88a0->paused)
-            f_0160fc();
+        if (g_mainLoopJob->paused)
+            GetRulesResult();
         break;
     case 21:
     case 22:
@@ -869,11 +869,11 @@ int Sequence::CSingleRaceModeJob::Step()
     case 28:
         break;
     case 9:
-        if (D_1d88a0->paused)
+        if (g_mainLoopJob->paused)
             f_016168();
         break;
     default:
-        f_018b48(&D_2301b0);
+        f_018b48(&g_screenManager);
         break;
     }
     return 0;
@@ -894,34 +894,34 @@ void Sequence::CSingleRaceModeJob::End()
 void Sequence::CSingleRaceModeJob::StoreRaceSetup()
 {
     for (int i = 0; i < 336; i++) {
-        D_233f70.m24[i] = m580[i];
-        D_233f70.m1368[i] = m1924[i];
+        g_gameSaveData.m24[i] = m580[i];
+        g_gameSaveData.m1368[i] = m1924[i];
     }
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 336; j++)
         {
-            D_233f70.m2712[i][j].v[0] = m3268[i][j].v[0];
-            D_233f70.m2712[i][j].v[1] = m3268[i][j].v[1];
-            D_233f70.m2712[i][j].v[2] = m3268[i][j].v[2];
+            g_gameSaveData.m2712[i][j].v[0] = m3268[i][j].v[0];
+            g_gameSaveData.m2712[i][j].v[1] = m3268[i][j].v[1];
+            g_gameSaveData.m2712[i][j].v[2] = m3268[i][j].v[2];
         }
-    D_233f70.m14860 = m15376;
-    D_233f70.m14868 = m15484;
+    g_gameSaveData.m14860 = m15376;
+    g_gameSaveData.m14868 = m15484;
     for (int i = 0; i < 48; i++)
-        D_233f70.m14872[i] = m15488[i];
+        g_gameSaveData.m14872[i] = m15488[i];
     for (int i = 0; i < 60; i++)
-        D_233f70.m15064[i] = m15680[i];
+        g_gameSaveData.m15064[i] = m15680[i];
     for (int i = 0; i < 28; i++)
-        D_233f70.m15304[i] = m15740[i];
+        g_gameSaveData.m15304[i] = m15740[i];
     for (int i = 0; i < 10; i++)
-        D_233f70.m15416[i] = m15768[i];
-    D_233f70.m15472 = m15784;
-    D_233f70.m15476 = m15785;
+        g_gameSaveData.m15416[i] = m15768[i];
+    g_gameSaveData.m15472 = m15784;
+    g_gameSaveData.m15476 = m15785;
     for (int i = 0; i < 48; i++)
-        D_233f70.m15484[i] = m15792[i];
-    if (D_233f70.m0[5] && D_233f70.m15476)
+        g_gameSaveData.m15484[i] = m15792[i];
+    if (g_gameSaveData.m0[5] && g_gameSaveData.m15476)
         m15984 = 1;
-    D_233f70.m15676 = m15984;
-    D_233f70.m15680 = m15988;
+    g_gameSaveData.m15676 = m15984;
+    g_gameSaveData.m15680 = m15988;
 }
 
 /* @implements 0x009a44 us TakeFrontEndSetup
@@ -931,7 +931,7 @@ void Sequence::CSingleRaceModeJob::TakeFrontEndSetup()
 {
     Settings o;
 
-    D_2301b0.layer->v3(&o, 0);
+    g_screenManager.layer->v3(&o, 0);
     m15364 = o.m12;
     m15372 = o.m16;
     m15368 = o.m20;
@@ -993,62 +993,62 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    Remaining difference: one word longer than retail and about 90 lines of register choice:
    the high halves of D_1dd7c4 and D_2407d0 take s6 and s2 here, s2 and s6 in retail; the
    race start stores load m15992 and m15780 into a2/a3 the other way round; retail loads
-   D_1d110c before the second seed's store; and the course and race start block of
+   g_selectedMode before the second seed's store; and the course and race start block of
    D_1ee1d4/dc/e4 and D_1d1638[1] is scheduled differently. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
-    m16008 = D_1e8ec4.Rand();
-    m16012 = D_1e8ec4.Rand();
+    m16008 = g_gameModeJob.Rand();
+    m16012 = g_gameModeJob.Rand();
 
-    int car = D_2301b0.layer->v10(7);
+    int car = g_screenManager.layer->v10(7);
     if (car < 0) {
         car = 0;
         if (D_1edf5c) {
             D_1edf5c = 0;
             D_1edf54 = 0;
             D_1edf50 = 0;
-            f_00578c(D_1dd6b0);
+            f_00578c(g_sequence);
         }
     }
     if (car == 0 && !D_1edf50 && D_1edf54)
         car = D_1edf54;
     if (car != 0) {
         D_1edf54 = car;
-        if (!D_1edf50 && !f_0056d0(D_1dd6b0)) {
+        if (!D_1edf50 && !f_0056d0(g_sequence)) {
             if (car == -1) {
                 D_1edf54 = 0;
                 D_1edf50 = 0;
                 if (D_1edf5c) {
                     D_1edf5c = 0;
-                    f_0057d0(D_1dd6b0);
+                    f_0057d0(g_sequence);
                 }
             } else {
                 Row row;
                 FIND_SELECT(&row, D_240740, car);
-                f_003150(D_1dd6b0, 0, &row);
-                f_0030c8(D_1dd6b0, 4);
-                f_005554(D_1dd6b0, 1);
+                f_003150(g_sequence, 0, &row);
+                f_0030c8(g_sequence, 4);
+                f_005554(g_sequence, 1);
                 D_1edf58 = car;
                 D_1edf5c = 1;
                 D_1edf50 = 1;
             }
         }
     }
-    if (D_1edf50 && !f_0056d0(D_1dd6b0)) {
+    if (D_1edf50 && !f_0056d0(g_sequence)) {
         D_1edf50 = 0;
         if (D_1edf58 == D_1edf54) {
             D_1edf54 = 0;
             CarModels m;
             m.Reset();
-            m.mdl = f_005c34(D_1dd6b0, "Mdl");
-            m.tex = f_005c34(D_1dd6b0, "Tex");
-            m.clut = f_005c34(D_1dd6b0, "Clut");
-            m.ref = f_005c34(D_1dd6b0, "Ref");
-            D_2301b0.layer->v2(&m, 0);
+            m.mdl = f_005c34(g_sequence, "Mdl");
+            m.tex = f_005c34(g_sequence, "Tex");
+            m.clut = f_005c34(g_sequence, "Clut");
+            m.ref = f_005c34(g_sequence, "Ref");
+            g_screenManager.layer->v2(&m, 0);
         }
     }
 
-    int course = D_2301b0.layer->v10(8);
+    int course = g_screenManager.layer->v10(8);
     if (course == 0 && !D_1edf5d && D_1edf60)
         course = D_1edf60;
     if (course != 0) {
@@ -1057,28 +1057,28 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             if (course == -1) {
                 D_1edf60 = 0;
                 D_1edf5d = 0;
-                f_0057d0(D_1dd6b0);
+                f_0057d0(g_sequence);
             } else {
                 Row row;
                 FIND_SELECT(&row, D_240740, course);
-                f_003150(D_1dd6b0, 0, &row);
-                f_0030c8(D_1dd6b0, 5);
-                f_005554(D_1dd6b0, 1);
+                f_003150(g_sequence, 0, &row);
+                f_0030c8(g_sequence, 5);
+                f_005554(g_sequence, 1);
                 D_1edf64 = course;
                 D_1edf5d = 1;
             }
         }
     }
-    if (D_1edf5d && !f_0056d0(D_1dd6b0)) {
+    if (D_1edf5d && !f_0056d0(g_sequence)) {
         D_1edf5d = 0;
         if (D_1edf64 == D_1edf60) {
             D_1edf60 = 0;
             CourseModels m;
             m.Reset();
-            m.mdl = f_005c34(D_1dd6b0, "Mdl");
-            m.tex = f_005c34(D_1dd6b0, "Tex");
-            m.clut = f_005c34(D_1dd6b0, "Clut");
-            Elem280 *e = f_005a38(D_1dd6b0, "Course");
+            m.mdl = f_005c34(g_sequence, "Mdl");
+            m.tex = f_005c34(g_sequence, "Tex");
+            m.clut = f_005c34(g_sequence, "Clut");
+            Elem280 *e = f_005a38(g_sequence, "Course");
             m.model = f_002acc(e, "Model");
             m.texVram = f_002acc(e, "TexVram");
             m.texMem = f_002acc(e, "TexMem");
@@ -1092,13 +1092,13 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             m.carMotion = f_002acc(e, "CarMotion");
             m.cameraMotion = f_002acc(e, "CameraMotion");
             m.roadArea = f_002acc(e, "RoadArea");
-            D_2301b0.layer->v2(&m, 0);
+            g_screenManager.layer->v2(&m, 0);
         }
     }
 
-    if (D_2301b0.layer->v10(3) == 7)
-        D_2301b0.layer->Restart();
-    if (D_2301b0.layer->v10(6) == 2) {
+    if (g_screenManager.layer->v10(3) == 7)
+        g_screenManager.layer->Restart();
+    if (g_screenManager.layer->v10(6) == 2) {
         TakeFrontEndSetup();
         if ((unsigned int)(m15376 - 1) >= 47)
             m15376 = 1;
@@ -1106,26 +1106,26 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
         queue.push(6);
         return;
     }
-    if (!D_2301b0.m24)
+    if (!g_screenManager.m24)
         return;
 
     Settings o;
-    D_2301b0.layer->v3(&o, 0);
-    D_1d1108 = 2;
-    D_1d110c = o.m8;
+    g_screenManager.layer->v3(&o, 0);
+    g_selectedCourse = 2;
+    g_selectedMode = o.m8;
     TakeFrontEndSetup();
-    f_0030f4(D_1dd6b0);
+    f_0030f4(g_sequence);
     {
         Options op;
-        D_2301b0.layer->v3(&op, 0);
+        g_screenManager.layer->v3(&op, 0);
         D_1d1638[0] = op.m84[m15364] - 1;
     }
     D_1ee1ec = m15992;
     D_1ee198 = m15780;
-    D_1ee19c = D_1e8ec4.Rand();
-    D_1ee1a0 = D_1e8ec4.Rand();
+    D_1ee19c = g_gameModeJob.Rand();
+    D_1ee1a0 = g_gameModeJob.Rand();
     m16004 = 0;
-    switch (D_1d110c) {
+    switch (g_selectedMode) {
     case 1:
         if ((unsigned int)(m15376 - 1) < 47) {
             f_014cf8(m15376, m15380);
@@ -1146,8 +1146,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     Row carRow;
     FIND_SELECT(&carRow, D_240740, m15364);
     char *f = D_240740.Field("Class", carRow.rec);
-    memcpy(D_24063c, f, D_1a211c[1]);
-    int cls = D_24063c[0] - 1;
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
     int k = cls * 24 + CourseIndex(crs);
     if (m15788)
@@ -1192,7 +1192,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState5Idle()
    WHAT IT DOES: State 6: waits until the front end is idle, then moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState6WaitFrontEnd()
 {
-    if (!D_2301b0.phase)
+    if (!g_screenManager.phase)
         queue.push(2);
 }
 
@@ -1200,7 +1200,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState6WaitFrontEnd()
    WHAT IT DOES: State 2: returns to the main menu mode. */
 void Sequence::CSingleRaceModeJob::SingleRaceState2ReturnToMainMenu()
 {
-    D_1e8ec4.f_0069ec(1);
+    g_gameModeJob.f_0069ec(1);
 }
 
 /* @implements 0x00a964 us SingleRaceState9MenuScreen
@@ -1209,13 +1209,13 @@ void Sequence::CSingleRaceModeJob::SingleRaceState2ReturnToMainMenu()
 void Sequence::CSingleRaceModeJob::SingleRaceState9MenuScreen()
 {
     if (frames == 1) {
-        f_005720(D_1dd6b0);
+        f_005720(g_sequence);
         f_015204();
-        f_005554(D_1dd6b0, 1);
-    } else if (!f_0056d0(D_1dd6b0)) {
+        f_005554(g_sequence, 1);
+    } else if (!f_0056d0(g_sequence)) {
         queue.push(2);
     }
-    f_017bfc(&D_2301b0);
+    f_017bfc(&g_screenManager);
 }
 
 /* @implements 0x00aa10 us SingleRaceState10ScreenAndMusic
@@ -1225,14 +1225,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState10ScreenAndMusic()
 {
     if (frames == 1) {
         f_0156d4();
-        f_005554(D_1dd6b0, 1);
-        f_017bfc(&D_2301b0);
-    } else if (!f_0056d0(D_1dd6b0)) {
-        f_017c88(&D_2301b0);
-        f_015ed8();
+        f_005554(g_sequence, 1);
+        f_017bfc(&g_screenManager);
+    } else if (!f_0056d0(g_sequence)) {
+        f_017c88(&g_screenManager);
+        StartRaceRules();
         queue.push(2);
     } else {
-        f_017bfc(&D_2301b0);
+        f_017bfc(&g_screenManager);
     }
 }
 
@@ -1240,7 +1240,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState10ScreenAndMusic()
    WHAT IT DOES: Starts the race scene and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState11StartRaceScene()
 {
-    f_0160bc();
+    HandSetupToRules();
     queue.push(2);
 }
 
@@ -1250,8 +1250,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState11StartRaceScene()
    when the player pauses, it opens the pause menu. */
 void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
 {
-    if (f_0160fc()) {
-        f_0161b8();
+    if (GetRulesResult()) {
+        EndRaceKeepResults();
         if (f_0149e8()) {
             f_0965b4(D_242cb0);
             queue.push(2);
@@ -1264,9 +1264,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
             m15780 = D_1d3d3c;
             f_096434(D_242cb0, D_1d3d3c);
         }
-        if (D_1d8910[0].Trig(2) || D_1d8910[0].Trig(0x400000)) {
+        if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
             if (f_014a08()) {
-                D_1d88a0->m11 = 1;
+                g_mainLoopJob->m11 = 1;
                 f_0968e0(D_242cb0);
                 queue.push(7);
             }
@@ -1287,7 +1287,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState14PauseMenu()
 {
     switch (f_016168()) {
     case 1:
-        D_1d88a0->m11 = 0;
+        g_mainLoopJob->m11 = 0;
         f_096918(D_242cb0);
         queue.push(6);
         break;
@@ -1298,7 +1298,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState14PauseMenu()
     case 4:
         if (m16004)
             m15376 = 1;
-        D_1d1108 = 2;
+        g_selectedCourse = 2;
         f_096408(D_242cb0);
         queue.push(9);
         break;
@@ -1321,11 +1321,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState15Idle()
 void Sequence::CSingleRaceModeJob::SingleRaceState16Replay()
 {
     if (frames == 1)
-        f_016138();
-    if (f_0160fc()) {
-        f_0161b8();
+        AbandonRace();
+    if (GetRulesResult()) {
+        EndRaceKeepResults();
         queue.push(2);
-        D_1d88a0->m11 = 0;
+        g_mainLoopJob->m11 = 0;
     }
 }
 
@@ -1333,8 +1333,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState16Replay()
    WHAT IT DOES: Leaves the race scene, stops the music and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState17LeaveRaceScene()
 {
-    f_016220();
-    f_0057d0(D_1dd6b0);
+    EndRace();
+    f_0057d0(g_sequence);
     queue.push(2);
 }
 
@@ -1361,7 +1361,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState19StartResultScreen()
    WHAT IT DOES: Starts the replay scene with no replay request pending and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState20StartReplayScene()
 {
-    f_0160bc();
+    HandSetupToRules();
     m576 = 0;
     queue.push(2);
 }
@@ -1371,12 +1371,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState20StartReplayScene()
    button, and when the replay ends moves on (to the menu branch if it was requested). */
 void Sequence::CSingleRaceModeJob::SingleRaceState21ReplayRunning()
 {
-    if (D_1d8910[0].f_043030()) {
+    if (g_pad[0].f_043030()) {
         m576 = 1;
-        f_016138();
+        AbandonRace();
         f_0965ec(D_242cb0);
     }
-    if (f_0160fc()) {
+    if (GetRulesResult()) {
         if (m576 == 1)
             queue.push(12);
         else
@@ -1388,7 +1388,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState21ReplayRunning()
    WHAT IT DOES: Closes the race scene and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState22CloseRaceScene()
 {
-    f_0161b8();
+    EndRaceKeepResults();
     queue.push(2);
 }
 
@@ -1396,9 +1396,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState22CloseRaceScene()
    WHAT IT DOES: Closes and leaves the race scene, stops the music and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
 {
-    f_0161b8();
-    f_016220();
-    f_0057d0(D_1dd6b0);
+    EndRaceKeepResults();
+    EndRace();
+    f_0057d0(g_sequence);
     queue.push(2);
 }
 
@@ -1413,42 +1413,42 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
    and moves the screen on (to the special page when a tour was completed). */
 void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
-    int me = D_240800.me;
+    int me = g_raceResult.me;
     Row carRow;
     FIND_SELECT(&carRow, D_240740, m15364);
-    memcpy(D_24063c, D_240740.Field("Class", carRow.rec), D_1a211c[1]);
+    memcpy(g_cellValue, D_240740.Field("Class", carRow.rec), s_cellSize[1]);
     Param seq = D_1dd7c4;
-    int k = D_24063c[0] - 1;
+    int k = g_cellValue[0] - 1;
     char *r = D_2407d0.Field("CourseNumber", (char *)seq.a);
     Row crs;
     if (r)
-        crs.rec = f_036984(&D_2407a8, r, 0, D_2407a8.index, D_2407a8.count);
+        crs.rec = f_036984(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         crs.rec = 0;
     Row c = crs;
-    k = k * 24 + f_036a3c(&D_2407a8, c.rec, D_2407a8.index, D_2407a8.count);
+    k = k * 24 + f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
     if (m15788)
         k += 168;
 
     ScreenReq req;
     req.Reset();
-    req.m12 = D_1d110c;
+    req.m12 = g_selectedMode;
     req.m16 = m15992;
     req.m17 = 1;
-    if (D_240800.time[me] <= 0)
+    if (g_raceResult.time[me] <= 0)
         req.m17 = 0;
     seq = D_1dd7c4;
     req.m18 = 0;
-    memcpy(D_24063c, D_2407d0.Field("SequenceNumber", (char *)seq.a), D_1a211c[1]);
-    if (D_24063c[0] == 2 && f_0151e8() && !f_0151f4() && !m15788) {
+    memcpy(g_cellValue, D_2407d0.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
+    if (g_cellValue[0] == 2 && f_0151e8() && !f_0151f4() && !m15788) {
         D_1edf68 = 1;
         req.m18 = 1;
     }
-    f_01833c(&D_2301b0, &req);
+    f_01833c(&g_screenManager, &req);
 
     ResultMsg m;
     m.Reset();
-    m.time = D_240800.time[me] / 3;
+    m.time = g_raceResult.time[me] / 3;
     m.car = m15364;
     m.color = m15372;
     m.m20 = m15376;
@@ -1461,7 +1461,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         m.lapMs[i] = 0;
     m.bestLap = -1;
     for (int i = 0; i < 3; i++) {
-        int t = D_240800.best[i];
+        int t = g_raceResult.best[i];
         m.laps[i] = t / 3;
         if (t > 0 && (unsigned int)t < (unsigned int)m1924[k]) {
             m1924[k] = t;
@@ -1469,12 +1469,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         }
     }
     for (int i = 0; i < 3; i++)
-        m.lapMs[i] = (unsigned int)(D_240800.lap[i] * 1000.0f);
+        m.lapMs[i] = (unsigned int)(g_raceResult.lap[i] * 1000.0f);
     m.avg = (m.lapMs[0] + m.lapMs[1] + m.lapMs[2]) / 3;
-    if (D_240800.lap[2] <= 0.0f)
+    if (g_raceResult.lap[2] <= 0.0f)
         m.avg = 0;
     m.newRecord = 0;
-    int t = D_240800.time[me];
+    int t = g_raceResult.time[me];
     if (t > 0 && (unsigned int)t < (unsigned int)m580[k]) {
         m580[k] = t;
         m.newRecord = 1;
@@ -1482,27 +1482,27 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     m.record = (unsigned int)m580[k] / 3;
     if (m.newRecord)
         for (int i = 0; i < 3; i++)
-            m3268[i][k] = D_240800.rec[i];
+            m3268[i][k] = g_raceResult.rec[i];
 
     m16005 = 0;
     int tourDone = 0;
     m.m93 = 0;
     seq = D_1dd7c4;
-    memcpy(D_24063c, D_2407d0.Field("SequenceNumber", (char *)seq.a), D_1a211c[1]);
-    bool tour = D_24063c[0] == 4;
+    memcpy(g_cellValue, D_2407d0.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
+    bool tour = g_cellValue[0] == 4;
     if (!tour) {
         seq = D_1dd7c4;
-        memcpy(D_24063c, D_2407d0.Field("SequenceNumber", (char *)seq.a), D_1a211c[1]);
-        tour = D_24063c[0] == 5;
+        memcpy(g_cellValue, D_2407d0.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
+        tour = g_cellValue[0] == 5;
     }
     if (tour) {
         seq = D_1dd7c4;
         m.m112 = 0;
-        memcpy(D_24063c, D_2407d0.Field("QualifyPos", (char *)seq.a), D_1a211c[1]);
-        if (D_24063c[0] >= m.place) {
+        memcpy(g_cellValue, D_2407d0.Field("QualifyPos", (char *)seq.a), s_cellSize[1]);
+        if (g_cellValue[0] >= m.place) {
             seq = D_1dd7c4;
-            memcpy(D_24063c, D_2407d0.Field("TourExtra", (char *)seq.a), D_1a211c[1]);
-            switch (D_24063c[0]) {
+            memcpy(g_cellValue, D_2407d0.Field("TourExtra", (char *)seq.a), s_cellSize[1]);
+            switch (g_cellValue[0]) {
             case 1:
                 m.m112 = 2;
                 if (m15792[m15376] < m15380)
@@ -1525,38 +1525,38 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 
     if (m.time) {
         seq = D_1dd7c4;
-        memcpy(D_24063c, D_2407d0.Field("SequenceNumber", (char *)seq.a), D_1a211c[1]);
-        bool counts = D_24063c[0] == 4;
+        memcpy(g_cellValue, D_2407d0.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
+        bool counts = g_cellValue[0] == 4;
         if (!counts) {
             seq = D_1dd7c4;
-            memcpy(D_24063c, D_2407d0.Field("SequenceNumber", (char *)seq.a), D_1a211c[1]);
-            counts = D_24063c[0] == 5 || m16004;
+            memcpy(g_cellValue, D_2407d0.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
+            counts = g_cellValue[0] == 5 || m16004;
         }
         if (counts) {
             seq = D_1dd7c4;
             char *r2 = D_2407d0.Field("CourseNumber", (char *)seq.a);
             Row c2;
             if (r2)
-                c2.rec = f_036984(&D_2407a8, r2, 0, D_2407a8.index, D_2407a8.count);
+                c2.rec = f_036984(&g_courseDataBase, r2, 0, g_courseDataBase.index, g_courseDataBase.count);
             else
                 c2.rec = 0;
             Row c3 = c2;
-            memcpy(D_24063c, D_2407a8.Field("SelectLength", c3.rec), D_1a211c[2]);
-            m15988 += *(short *)D_24063c * 3;
+            memcpy(g_cellValue, g_courseDataBase.Field("SelectLength", c3.rec), s_cellSize[2]);
+            m15988 += *(short *)g_cellValue * 3;
         }
     }
     m.m116 = m15484;
     m.m120 = m15480;
-    f_018380(&D_2301b0, &m);
+    f_018380(&g_screenManager, &m);
     for (int i = 0; i < 3; i++)
         D_1ee1ac[i] = m3268[i][k];
     D_1ee1a4 = m580[k];
     D_1ee1a8 = m1924[k];
     if (tourDone) {
         m15785 = 1;
-        f_018abc(&D_2301b0, 14);
+        f_018abc(&g_screenManager, 14);
     } else {
-        f_018abc(&D_2301b0, 12);
+        f_018abc(&g_screenManager, 12);
     }
 }
 
@@ -1565,9 +1565,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
    megabyte buffer and builds the race data in it, and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState25BuildRaceData()
 {
-    f_017bfc(&D_2301b0);
-    if (D_2301b0.Ready()) {
-        f_017c88(&D_2301b0);
+    f_017bfc(&g_screenManager);
+    if (g_screenManager.Ready()) {
+        f_017c88(&g_screenManager);
         m16020 = 0x80000;
         m16016 = new char[0x80000];
         f_016348(m16016, &m16024, &m16020);
@@ -1588,14 +1588,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
    series next race (moving on in the series, or preparing the next race of a time attack and
    its course records) or to retrying the race.
    Remaining difference: the screen's choice is kept in s0 and the constant 2 in s2 (retail:
-   choice in v1, 2 in s0, shared with D_1d1108 = 2 and the D_1d110c switch), which shifts the
+   choice in v1, 2 in s0, shared with g_selectedCourse = 2 and the g_selectedMode switch), which shifts the
    rest of the allocation; 1288 bytes against 1276. Cases 3 and 4 of the first switch are
    separate (retail tests them one by one). Cause: in case 2 cse replaces the inner switch's
    constant 2 with the choice register (known equal on that edge), so the choice lives across
-   f_1521c8 in s0; retail uses its constant-2 register there (and for D_1d1108 = 2). */
+   f_1521c8 in s0; retail uses its constant-2 register there (and for g_selectedCourse = 2). */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
-    switch (D_2301b0.layer->v10(3)) {
+    switch (g_screenManager.layer->v10(3)) {
     case 1:
         queue.push(16);
         break;
@@ -1609,11 +1609,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         queue.push(17);
         break;
     }
-    if (!D_2301b0.m24)
+    if (!g_screenManager.m24)
         return;
 
     ScreenReq req;
-    D_2301b0.layer->v3(&req, 0);
+    g_screenManager.layer->v3(&req, 0);
     switch (req.m12) {
     case 1:
         if (m16016)
@@ -1637,17 +1637,17 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         D_1ee198 = -1;
         Row carRow;
         FIND_SELECT(&carRow, D_240740, m15364);
-        memcpy(D_24063c, D_240740.Field("Class", carRow.rec), D_1a211c[1]);
-        int k = D_24063c[0] - 1;
+        memcpy(g_cellValue, D_240740.Field("Class", carRow.rec), s_cellSize[1]);
+        int k = g_cellValue[0] - 1;
         Param seq = D_1dd7c4;
         char *r = D_2407d0.Field("CourseNumber", (char *)seq.a);
         Row crs;
         if (r)
-            crs.rec = f_036984(&D_2407a8, r, 0, D_2407a8.index, D_2407a8.count);
+            crs.rec = f_036984(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
         else
             crs.rec = 0;
         Row c = crs;
-        k = k * 24 + f_036a3c(&D_2407a8, c.rec, D_2407a8.index, D_2407a8.count);
+        k = k * 24 + f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
         if (m15788)
             k += 168;
         D_1ee1a8 = m1924[k];
@@ -1658,7 +1658,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     case 3:
         if (m16016)
             f_1521c8(m16016);
-        D_1d1108 = 2;
+        g_selectedCourse = 2;
         if (m16004 && !m16005)
             m15376 = 1;
         queue.push(9);
@@ -1667,7 +1667,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         if (m16016)
             f_1521c8(m16016);
         int mode;
-        switch (D_1d110c) {
+        switch (g_selectedMode) {
         case 2:
             mode = 4;
             break;
@@ -1681,7 +1681,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
             mode = 4;
             break;
         }
-        D_1d1108 = mode;
+        g_selectedCourse = mode;
         if (m16004 && !m16005)
             m15376 = 1;
         queue.push(9);
@@ -1708,31 +1708,31 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
     Rec course = ChosenCourse(D_1dd7c4);
     Row carRow;
     FIND_SELECT(&carRow, D_240740, m15364);
-    int time = D_240800.time[D_240800.me] / 3;
+    int time = g_raceResult.time[g_raceResult.me] / 3;
     int secs = time / 1000;
     int minutes = time / 60000;
     int ms = time % 1000;
     int s = secs % 60;
     char *p = D_240740.Field("Class", carRow.rec);
-    int size = D_1a211c[1];
-    memcpy(D_24063c, p, size);
-    if (D_24063c[0] == 7) {
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, p, size);
+    if (g_cellValue[0] == 7) {
         const char **fmt = &D_1d12d8[f_01c260()];
-        char *name = D_2407a8.Field("CourseName", course.rec);
+        char *name = g_courseDataBase.Field("CourseName", course.rec);
         sprintf(D_1edf84, *fmt, name, D_240740.Field("CarFullName", carRow.rec),
                 minutes, s, ms);
     } else {
         const char **fmt = &D_1d12f4[f_01c260()];
-        char *name = D_2407a8.Field("CourseName", course.rec);
-        memcpy(D_24063c, D_240740.Field("Class", carRow.rec), size);
-        int cls = D_24063c[0];
+        char *name = g_courseDataBase.Field("CourseName", course.rec);
+        memcpy(g_cellValue, D_240740.Field("Class", carRow.rec), size);
+        int cls = g_cellValue[0];
         sprintf(D_1edf84, *fmt, name, cls,
                 D_240740.Field("CarFullName", carRow.rec), minutes, s, ms);
     }
-    D_23ba90.m20 = m16016;
-    D_23ba90.m24 = m16020;
-    D_23ba90.m28 = D_1edf84;
-    f_01afa8(&D_23ba90);
+    g_memoryStick.m20 = m16016;
+    g_memoryStick.m24 = m16020;
+    g_memoryStick.m28 = D_1edf84;
+    f_01afa8(&g_memoryStick);
 }
 
 /* @implements 0x00c4b4 us SingleRaceState30SaveGhostDone
@@ -1740,9 +1740,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
    moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState30SaveGhostDone()
 {
-    if (!f_01b1ac(&D_23ba90))
+    if (!f_01b1ac(&g_memoryStick))
         return;
-    D_2301b0.layer->Restart();
+    g_screenManager.layer->Restart();
     queue.push(2);
 }
 
@@ -1761,38 +1761,38 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
 {
     Row course, car;
 
-    FIND_SELECT(&course, D_2407a8, m15372);
+    FIND_SELECT(&course, g_courseDataBase, m15372);
     FIND_SELECT(&car, D_240740, m15364);
-    char *p = D_2407a8.Field("SelectNum", course.rec);
-    int size = D_1a211c[1];
-    memcpy(D_24063c, p, size);
-    int c = D_24063c[0] - 1;
-    memcpy(D_24063c, D_240740.Field("Class", car.rec), size);
-    int k = D_24063c[0] - 1;
+    char *p = g_courseDataBase.Field("SelectNum", course.rec);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, p, size);
+    int c = g_cellValue[0] - 1;
+    memcpy(g_cellValue, D_240740.Field("Class", car.rec), size);
+    int k = g_cellValue[0] - 1;
     int slot = c * 7 + k;
-    int time = D_240800.time[0] / 3;
+    int time = g_raceResult.time[0] / 3;
     int secs = time / 1000;
     int minutes = time / 60000;
     int ms = time % 1000;
     int s = secs % 60;
-    memcpy(D_24063c, D_240740.Field("Class", car.rec), size);
-    if (D_24063c[0] == 7) {
+    memcpy(g_cellValue, D_240740.Field("Class", car.rec), size);
+    if (g_cellValue[0] == 7) {
         const char **fmt = &D_1d12d8[f_01c260()];
-        char *name = D_2407a8.Field("CourseName", course.rec);
+        char *name = g_courseDataBase.Field("CourseName", course.rec);
         sprintf(D_1edf84, *fmt, name, D_240740.Field("CarFullName", car.rec),
                 minutes, s, ms);
     } else {
         const char **fmt = &D_1d12f4[f_01c260()];
-        char *name = D_2407a8.Field("CourseName", course.rec);
-        memcpy(D_24063c, D_240740.Field("Class", car.rec), size);
-        int cls = D_24063c[0];
+        char *name = g_courseDataBase.Field("CourseName", course.rec);
+        memcpy(g_cellValue, D_240740.Field("Class", car.rec), size);
+        int cls = g_cellValue[0];
         sprintf(D_1edf84, *fmt, name, cls,
                 D_240740.Field("CarFullName", car.rec), minutes, s, ms);
     }
-    D_23ba90.m20 = m16016;
-    D_23ba90.m24 = m16024;
-    D_23ba90.m28 = D_1edf84;
-    f_01b4e8(&D_23ba90, slot);
+    g_memoryStick.m20 = m16016;
+    g_memoryStick.m24 = m16024;
+    g_memoryStick.m28 = D_1edf84;
+    f_01b4e8(&g_memoryStick, slot);
 }
 
 /* @implements 0x00c9c8 us SingleRaceState33SaveGhostSlotDone
@@ -1800,8 +1800,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
    moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState33SaveGhostSlotDone()
 {
-    if (f_01b6fc(&D_23ba90)) {
-        D_2301b0.layer->Restart();
+    if (f_01b6fc(&g_memoryStick)) {
+        g_screenManager.layer->Restart();
         queue.push(2);
     }
 }
@@ -1819,19 +1819,19 @@ void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
 {
     Row course, car;
 
-    FIND_SELECT(&course, D_2407a8, m15372);
+    FIND_SELECT(&course, g_courseDataBase, m15372);
     FIND_SELECT(&car, D_240740, m15364);
-    char *p = D_2407a8.Field("SelectNum", course.rec);
-    int size = D_1a211c[1];
-    memcpy(D_24063c, p, size);
-    int c = D_24063c[0] - 1;
-    memcpy(D_24063c, D_240740.Field("Class", car.rec), size);
-    int k = D_24063c[0] - 1;
+    char *p = g_courseDataBase.Field("SelectNum", course.rec);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, p, size);
+    int c = g_cellValue[0] - 1;
+    memcpy(g_cellValue, D_240740.Field("Class", car.rec), size);
+    int k = g_cellValue[0] - 1;
     int n = c * 7 + k;
     D_1ee084 = new char[0x80000];
-    D_23ba90.m20 = D_1ee084;
-    D_23ba90.m24 = 0x80000;
-    f_01b7d4(&D_23ba90, n);
+    g_memoryStick.m20 = D_1ee084;
+    g_memoryStick.m24 = 0x80000;
+    f_01b7d4(&g_memoryStick, n);
 }
 
 /* @implements 0x00ccd4 us SingleRaceState8ReadGhostDone
@@ -1839,9 +1839,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
    the read failed, falls back to no ghost), frees the read buffer and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState8ReadGhostDone()
 {
-    if (f_01b91c(&D_23ba90)) {
-        if (f_01a900(&D_23ba90))
-            D_245178.Printf(4, "GhostLoad: %d\n", f_01730c(D_1ee084, D_23ba90.m32));
+    if (f_01b91c(&g_memoryStick)) {
+        if (f_01a900(&g_memoryStick))
+            g_logBuffer.Printf(4, "GhostLoad: %d\n", f_01730c(D_1ee084, g_memoryStick.m32));
         else
             f_014950();
         if (D_1ee084)
@@ -1854,7 +1854,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState8ReadGhostDone()
    WHAT IT DOES: Starts a memory stick operation. */
 void Sequence::CSingleRaceModeJob::SingleRaceState35StickOpStart()
 {
-    f_01ba4c(&D_23ba90);
+    f_01ba4c(&g_memoryStick);
 }
 
 /* @implements 0x00cdd0 us SingleRaceState36StickOpDone
@@ -1862,8 +1862,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState35StickOpStart()
    moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState36StickOpDone()
 {
-    if (f_01ba88(&D_23ba90)) {
-        D_2301b0.layer->Restart();
+    if (f_01ba88(&g_memoryStick)) {
+        g_screenManager.layer->Restart();
         queue.push(2);
     }
 }
@@ -1878,7 +1878,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState37Idle()
    WHAT IT DOES: Starts a memory stick operation. */
 void Sequence::CSingleRaceModeJob::SingleRaceState38StickOpBegin()
 {
-    f_01bb3c(&D_23ba90);
+    f_01bb3c(&g_memoryStick);
 }
 
 /* @implements 0x00ce7c us SingleRaceState39StickOpResult
@@ -1886,8 +1886,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState38StickOpBegin()
    cancelled or failed, and otherwise to the success branch. */
 void Sequence::CSingleRaceModeJob::SingleRaceState39StickOpResult()
 {
-    if (f_01bc5c(&D_23ba90)) {
-        if (D_23ba90.m7 || !f_01a900(&D_23ba90))
+    if (f_01bc5c(&g_memoryStick)) {
+        if (g_memoryStick.m7 || !f_01a900(&g_memoryStick))
             queue.push(18);
         else
             queue.push(12);
@@ -1904,15 +1904,15 @@ void Sequence::CSingleRaceModeJob::SingleRaceState40Idle()
    WHAT IT DOES: Starts saving to the memory stick (first kind of save). */
 void Sequence::CSingleRaceModeJob::SingleRaceState41SaveStart()
 {
-    f_01a91c(&D_23ba90, 0);
+    f_01a91c(&g_memoryStick, 0);
 }
 
 /* @implements 0x00cf5c us SingleRaceState42SaveDone
    WHAT IT DOES: When the save is done, goes on to the success or the error branch. */
 void Sequence::CSingleRaceModeJob::SingleRaceState42SaveDone()
 {
-    if (f_01abf4(&D_23ba90)) {
-        if (f_01a900(&D_23ba90))
+    if (f_01abf4(&g_memoryStick)) {
+        if (f_01a900(&g_memoryStick))
             queue.push(12);
         else
             queue.push(18);
@@ -1933,7 +1933,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState44AutosaveDecision()
     StoreRaceSetup();
     if (!f_0194c4())
         queue.push(20);
-    else if (f_006018() || !D_237cfc)
+    else if (WasStickInserted() || !g_gameSaved)
         queue.push(21);
     else
         queue.push(19);
@@ -1943,15 +1943,15 @@ void Sequence::CSingleRaceModeJob::SingleRaceState44AutosaveDecision()
    WHAT IT DOES: Starts saving to the memory stick (second kind of save). */
 void Sequence::CSingleRaceModeJob::SingleRaceState45SecondSaveStart()
 {
-    f_01a91c(&D_23ba90, 1);
+    f_01a91c(&g_memoryStick, 1);
 }
 
 /* @implements 0x00d0dc us SingleRaceState46SecondSaveDone
    WHAT IT DOES: When the save is done, goes on to the success or the error branch. */
 void Sequence::CSingleRaceModeJob::SingleRaceState46SecondSaveDone()
 {
-    if (f_01abf4(&D_23ba90)) {
-        if (f_01a900(&D_23ba90))
+    if (f_01abf4(&g_memoryStick)) {
+        if (f_01a900(&g_memoryStick))
             queue.push(12);
         else
             queue.push(18);
@@ -1968,14 +1968,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState47Idle()
    WHAT IT DOES: Starts the wireless link exchange. */
 void Sequence::CSingleRaceModeJob::SingleRaceState48LinkStart()
 {
-    f_099718(&D_2451f4, D_23ba90.m0);
+    f_099718(&g_msgDialog, g_memoryStick.m0);
 }
 
 /* @implements 0x00d1a4 us SingleRaceState49LinkDone
    WHAT IT DOES: Moves on when the wireless link exchange is done. */
 void Sequence::CSingleRaceModeJob::SingleRaceState49LinkDone()
 {
-    if (f_0998d0(&D_2451f4))
+    if (f_0998d0(&g_msgDialog))
         queue.push(2);
 }
 
@@ -1989,15 +1989,15 @@ void Sequence::CSingleRaceModeJob::SingleRaceState50Idle()
    WHAT IT DOES: Clears the pending link request and starts the second wireless exchange. */
 void Sequence::CSingleRaceModeJob::SingleRaceState51SecondLinkStart()
 {
-    D_237cc8 = 0;
-    f_0997ac(&D_2451f4, 1);
+    g_autoSave = 0;
+    f_0997ac(&g_msgDialog, 1);
 }
 
 /* @implements 0x00d234 us SingleRaceState52SecondLinkDone
    WHAT IT DOES: Moves on when the wireless link exchange is done. */
 void Sequence::CSingleRaceModeJob::SingleRaceState52SecondLinkDone()
 {
-    if (f_0998d0(&D_2451f4))
+    if (f_0998d0(&g_msgDialog))
         queue.push(2);
 }
 

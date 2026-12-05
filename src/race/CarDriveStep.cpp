@@ -21,7 +21,7 @@ struct DriveBits {
 };
 
 extern "C" {
-float f_0c2bd0(float a, float b);
+float AngleDifference(float a, float b);
 float f_0fe064(void *car, int k);
 void f_0fe674(void *car);
 void f_0fdee0(void *car, void *bits);
@@ -32,16 +32,16 @@ void f_0bb840(void *sub, int a, int b, int c);
 void f_0bc240(void *sub, int v);
 void f_0fd6f8(void *car);
 void f_0fd80c(void *car, void *bits);
-float f_0e26dc(void *obj, float x);
+float CourseAreas8f_0e26dc(void *obj, float x);
 void f_0e2d10(void *obj, float *a, float *b, float *c, float x, float y);
-void f_0a5e1c(void *v, float len);
-void f_0a5e88(void *out, void *v, void *phys);
-void f_0a6bf4(void *out, void *m, void *v);
-void f_0a6c18(void *out, void *m, void *v);
+void Vec3ScaleSelf(void *v, float len);
+void Vec3SubInl(void *out, void *v, void *phys);
+void Vec3TransformBankE100(void *out, void *m, void *v);
+void Vec3TransformM100(void *out, void *m, void *v);
 float f_09a9dc(float x, float z);
 }
 
-extern char D_23c820[];
+extern char g_mapManager[];
 
 /* @implements 0x0fe1b8 us f_0fe1b8
    WHAT IT DOES: Sets the sub-block's ratio (+32) from the 3 bit drive field (b8 / 7), then
@@ -79,12 +79,12 @@ extern "C" void f_0fe1b8(void *car, void *bp)
 
 /* @implements 0x0fddf8 us f_0fddf8
    WHAT IT DOES: Sets the car's per frame value at +916 from the result of the ground test
-   (f_0fe064 with k 2) run through the angle helper f_0c2bd0, scaled by 0.15 when the flag at
+   (f_0fe064 with k 2) run through the angle helper AngleDifference, scaled by 0.15 when the flag at
    +1020 is set, and zero otherwise. */
 extern "C" void f_0fddf8(void *car)
 {
     char *ph = (char *)car + 5792;
-    float r = f_0c2bd0(f_0fe064(car, 2), FR(ph, 964));
+    float r = AngleDifference(f_0fe064(car, 2), FR(ph, 964));
     if (WR(ph, 1020) != 0)
         FR(ph, 916) = r * 0.15000000596f;
     else
@@ -123,7 +123,7 @@ extern "C" void f_0fd6f8(void *car)
     char *d = (char *)car + 7092;
     char *q = *(char **)((char *)car + 8048);
     if (HR(ph, 968) != 0) {
-        float r = f_0c2bd0(FR(ph, 1108), FR(ph, 912));
+        float r = AngleDifference(FR(ph, 1108), FR(ph, 912));
         if (0.0166666675f < FR(q, 16))
             FR(ph, 912) = FR(ph, 912) + (r * 0.0166666675f) * FR(car, 9892);
         else
@@ -149,7 +149,7 @@ extern "C" void f_0fd6f8(void *car)
    opposite signs and on the spec's time step); in a high gear (+1020 above 1) it is also pulled
    back while the car is nearly straight. The angle is clamped to 3 degrees either way. The
    ground term at +916 and the sub-block's grip at +24 are set from the slope helper (f_0fe064
-   and f_0c2bd0) and the car's lean, the drive state is dropped to 0 (grip 1.0) whenever the car
+   and AngleDifference) and the car's lean, the drive state is dropped to 0 (grip 1.0) whenever the car
    is slow, straight or not steering, the slip ratio at +10092 is formed from the yaw against the
    spec's angle and scaled by the speed, and the boost at +10048 is raised with the speed curve
    at +7800..+7812 (up to 300).
@@ -189,7 +189,7 @@ extern "C" void f_0fd80c(void *car, void *bits)
     }
     FR(ph, 912) = FR(ph, 912) < 0.0523598827f ? FR(ph, 912) : 0.0523598827f;
     FR(ph, 912) = -0.0523598827f < FR(ph, 912) ? FR(ph, 912) : -0.0523598827f;
-    w = f_0c2bd0(f_0fe064(car, 2), FR(ph, 964));
+    w = AngleDifference(f_0fe064(car, 2), FR(ph, 964));
     if (WR(ph, 1020) != 0) {
         if (0.0f < FR(p, 36)) {
             float a = FR(ph, 1136);
@@ -351,9 +351,9 @@ extern "C" void f_0fdee0(void *car, void *bits)
 
 /* @draft 0x0fe064 us f_0fe064
    WHAT IT DOES: Returns a float: the car's value from the input k (negated when the halfword
-   at +468 is set), offset by the float at +2144, passed through the helper f_0e26dc into the
-   global block at D_23c820; the three outputs of f_0e2d10 (y and z negated) form a vector
-   that is normalised by f_0a5e1c, transformed by f_0a5e88 and f_0a6c18 against the matrix at
+   at +468 is set), offset by the float at +2144, passed through the helper CourseAreas8f_0e26dc into the
+   global block at g_mapManager; the three outputs of f_0e2d10 (y and z negated) form a vector
+   that is normalised by Vec3ScaleSelf, transformed by Vec3SubInl and Vec3TransformM100 against the matrix at
    +576, and its x and z components are passed to f_09a9dc. */
 struct Vec4Out {
     float x, y, z, w;
@@ -362,29 +362,29 @@ struct Vec4Out {
 extern "C" float f_0fe064(void *car, int k)
 {
     char *ph = (char *)car + 5792;
-    char *base = (char *)&D_23c820;
+    char *base = (char *)&g_mapManager;
     char *g = base + 12240;
     short h = HR(ph, 468);
     float t = FR(car, 2144) + (float)(h != 0 ? -k : k);
-    float r = f_0e26dc(g, t);
+    float r = CourseAreas8f_0e26dc(g, t);
     Vec4Out v;
     f_0e2d10(g, &v.x, &v.y, &v.z, FR(car, 2148), r);
     v.z = -v.z;
     v.y = -v.y;
     v.w = 1.0f;
-    f_0a5e1c(&v, 0.001f);
+    Vec3ScaleSelf(&v, 0.001f);
     Vec4Out w = v;
     Vec4Out o;
-    f_0a5e88(&o, &w, ph);
+    Vec3SubInl(&o, &w, ph);
     Vec4Out tmp = o;
-    f_0a6c18(&o, ph + 576, &tmp);
+    Vec3TransformM100(&o, ph + 576, &tmp);
     return f_09a9dc(o.z, o.x);
 }
 
 /* @draft 0x0fe674 us f_0fe674
    WHAT IT DOES: The car's brake and slip step. When the mode word at +9916 is 2 and the
    word at +9912 is zero, the block first takes the slip from the wheel record at +144 of the
-   sub-block (against 1000 and 2000) and the lateral limit, runs the transform f_0a6bf4 on the
+   sub-block (against 1000 and 2000) and the lateral limit, runs the transform Vec3TransformBankE100 on the
    physics block and copies its result into +192..+204, and records a state at +1804 (0, 1 or
    2) from the ratio. Then, for any mode, the decay at +104 is applied: while it is above zero
    it is reduced by 0.0166667 and the level at +24 is set from its ratio to +100, clamped to 0
@@ -425,7 +425,7 @@ extern "C" void f_0fe674(void *car)
                 FR(ph, 232) = f1;
                 FR(ph, 1096) = f1;
                 char tmp[16];
-                f_0a6bf4(tmp, ph + 768, ph + 224);
+                Vec3TransformBankE100(tmp, ph + 768, ph + 224);
                 WR(ph, 192) = WR(tmp, 0);
                 WR(ph, 196) = WR(tmp, 4);
                 WR(ph, 200) = WR(tmp, 8);

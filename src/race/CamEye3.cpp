@@ -61,22 +61,22 @@ union Angle {
 }
 
 extern "C" {
-void f_099b98(CamCtrl::Angle *);
+void WrapAngleSplitTurn(CamCtrl::Angle *);
 float f_09a9dc(float, float);
-float f_0cd3cc(float a);
+float TanRational(float a);
 void f_0a6fac(void *m);
 void f_09b070(void *d, const void *q, int order);
-float f_0a65c4(const CamCtrl::Vec4 *a);
+float Vec3LengthInl(const CamCtrl::Vec4 *a);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
-void f_0a6bf4(CamCtrl::Vec4 *d, const void *m, const CamCtrl::Vec4 *v);
+void Vec3TransformBankE100(CamCtrl::Vec4 *d, const void *m, const CamCtrl::Vec4 *v);
 float f_099fc4(float a);
-void f_0a5ea4(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *a, float s);
-float f_09ad0c(float x);
+void Vec3ScaleInl(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *a, float s);
+float FastAsinTable(float x);
 void f_0a88ac(void *p);
 int f_0b1bc0(void *hit, int area, float x, float z);
 int f_0b20d8(void *hit, CamCtrl::Vec4 *pos, CamCtrl::Vec4 *last, CamCtrl::Vec4 *out, float r);
-void f_0a5dc8(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *b);
-void f_0a5e1c(CamCtrl::Vec4 *d, float s);
+void Vec3AddSelf(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *b);
+void Vec3ScaleSelf(CamCtrl::Vec4 *d, float s);
 }
 
 namespace CamCtrl {
@@ -88,12 +88,12 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
     void Add(float f)
     {
         a.f += f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -367,7 +367,7 @@ void CCamEye3::f_07f5f0()
     if (m720 < 0)
         m720 = 0;
     float acc = d.x;
-    float k = f_0a65c4(&c->body.m864) - 1.944446f;
+    float k = Vec3LengthInl(&c->body.m864) - 1.944446f;
     if (k < 0)
         k = 0;
     else {
@@ -412,7 +412,7 @@ void CCamEye3::f_07f5f0()
     up.z = 0;
     up.w = 1.0f;
     Vec4 t;
-    f_0a6bf4(&t, b->m768, &up);
+    Vec3TransformBankE100(&t, b->m768, &up);
     up = t;
     Vec4 *pp = &Car()->pos;
     carPos = *pp;
@@ -422,7 +422,7 @@ void CCamEye3::f_07f5f0()
     else if (h < -50.0f)
         h = -50.0f;
     carPos.y += f_099fc4(h / 50.0f * 3.1415927f * 0.5f) * 50.0f;
-    f_0a5ea4(&t, &up, lift);
+    Vec3ScaleInl(&t, &up, lift);
     carPos.Add(t);
     carPos.Add(d);
 
@@ -472,7 +472,7 @@ void CCamEye3::f_07f5f0()
         float s = (lim - m784.y + y) / dist;
         if (!(s < 1.0f))
             s = 1.0f;
-        m688 = -(f_09ad0c(s) - ang);
+        m688 = -(FastAsinTable(s) - ang);
         m784 = ofs;
         Rad p2(m688);
         f_09b394(p2.a, &m784.y, &m784.z);
@@ -485,10 +485,10 @@ void CCamEye3::f_07f5f0()
     m784.Add(m800);
     f_0b1bc0(m848, motion.m112, m784.x, m784.z);
     if (f_0b20d8(m848, &m784, &m832, &t, 5.0f)) {
-        f_0a5dc8(&m784, &t);
-        f_0a5dc8(&m800, &t);
+        Vec3AddSelf(&m784, &t);
+        Vec3AddSelf(&m800, &t);
     } else
-        f_0a5e1c(&m800, 0.95f);
+        Vec3ScaleSelf(&m800, 0.95f);
     m832 = m784;
     E3Tune *tn = (E3Tune *)m816;
     r.r[1].Add(tn->m20 * 1.5f * 9.5873e-05f);
@@ -536,7 +536,7 @@ void CCamEye3::f_07f5e8()
     E3View *v = View();
     Look(v, At(), eye);
     v->m480 = 0.95993108f * 0.5f;
-    v->m496 = 1.0f / f_0cd3cc(v->m480);
+    v->m496 = 1.0f / TanRational(v->m480);
     E3Car *c = Car();
     E3View *w = View();
     w->m572 = c->m2212;

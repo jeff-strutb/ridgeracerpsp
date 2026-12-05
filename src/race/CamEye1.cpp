@@ -56,8 +56,8 @@ struct Eye1Param {
 }
 
 extern "C" {
-void f_099b98(CamCtrl::Angle *);
-float f_0cd3cc(float a);
+void WrapAngleSplitTurn(CamCtrl::Angle *);
+float TanRational(float a);
 void f_09c720(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
 void f_09ff44(CamCtrl::M34 *m);
 void f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
@@ -75,7 +75,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -288,7 +288,7 @@ void CCamEye1::f_07f5e8()
     f_09ff44(&m);
     Angle ang;
     ang.f = 0.017444444f;
-    f_099b98(&ang);
+    WrapAngleSplitTurn(&ang);
     f_0a082c(&m, ang, 1, 2);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
@@ -296,9 +296,9 @@ void CCamEye1::f_07f5e8()
     *(Vec4 *)&rot = out;
     E1Aux *aux = (E1Aux *)m48;
     rot.r[2].a.f += aux->m20 * 1.5f * 9.5873e-05f * 1.5f;
-    f_099b98(&rot.r[2].a);
+    WrapAngleSplitTurn(&rot.r[2].a);
     rot.r[0].a.f += aux->m36 * 0.00026844439f * 1.75f;
-    f_099b98(&rot.r[0].a);
+    WrapAngleSplitTurn(&rot.r[0].a);
     E1View *v = View();
     v->m608 = rot.r[0].a.f;
     v->m612 = rot.r[1].a.f;
@@ -314,7 +314,7 @@ void CCamEye1::f_07f5e8()
     float lens = 0.9599311f;
     lens *= half;
     v->m480 = lens;
-    v->m496 = 1.0f / f_0cd3cc(lens);
+    v->m496 = 1.0f / TanRational(lens);
     v = View();
     E1Car *c = Car();
     E1View *p = Prev();
@@ -336,7 +336,7 @@ void CCamEye1::f_07f5e8()
         p->eye.y = b.y;
         p->eye.z = d.z;
         p->m480 = lens;
-        p->m496 = 1.0f / f_0cd3cc(lens);
+        p->m496 = 1.0f / TanRational(lens);
         p = Prev();
         p->m572 = Car()->m2212;
         p->m704 = Car()->m2144;
@@ -348,7 +348,7 @@ void CCamEye1::f_07f5e8()
         p->m492 = g->m32 * 1000.0f;
         float l2 = g->m36 / 180.0f * 3.14159f * half;
         p->m480 = l2;
-        float s = 1.0f / f_0cd3cc(l2);
+        float s = 1.0f / TanRational(l2);
         p = Prev();
         p->m504 = -g->m12 * p->m500;
         p->m512 = 2048;

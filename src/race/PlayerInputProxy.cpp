@@ -7,10 +7,10 @@
 extern "C" {
 void f_043fa4(void *);
 void f_043fdc(void *);
-void f_00d354(void *log, int level, const char *fmt, ...);
+void Printf(void *log, int level, const char *fmt, ...);
 }
-extern char D_245178[];
-extern signed char D_240bf8[];
+extern char g_logBuffer[];
+extern signed char g_portTable[];
 
 /* The controller (made elsewhere). */
 struct CCustomController {
@@ -28,7 +28,7 @@ struct CCustomController {
     int f_0436d0(int ch);
     int f_0437cc(int ch);
 };
-extern CCustomController D_1d8910[];
+extern CCustomController g_pad[];
 
 /* The packer's dictionary (made and destroyed by the packer code). */
 struct CodecDict {
@@ -167,7 +167,7 @@ void CPlayerInputProxy::f_037d28(CCustomController *p)
    WHAT IT DOES: Sets the controller the proxy reads to the numbered one. */
 void CPlayerInputProxy::f_037d30(int n, int a)
 {
-    pad = &D_1d8910[n];
+    pad = &g_pad[n];
 }
 
 /* @implements 0x037d50 us f_037d50
@@ -268,7 +268,7 @@ void CPlayerInputProxy::Do()
             s.gas = 0;
             break;
         default:
-            f_00d354(D_245178, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceGas", s.rawGas);
+            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceGas", s.rawGas);
             s.gas = 0;
             break;
         }
@@ -284,7 +284,7 @@ void CPlayerInputProxy::Do()
             s.brake = 0;
             break;
         default:
-            f_00d354(D_245178, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceBrake", s.rawBrake);
+            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceBrake", s.rawBrake);
             s.brake = 0;
             break;
         }
@@ -303,7 +303,7 @@ void CPlayerInputProxy::Do()
             s.handle = 0;
             break;
         default:
-            f_00d354(D_245178, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceHandle", s.rawHandle);
+            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceHandle", s.rawHandle);
             s.handle = 0;
             break;
         }
@@ -316,7 +316,7 @@ void CPlayerInputProxy::Do()
             s.shift = 0;
             break;
         default:
-            f_00d354(D_245178, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceShift", k);
+            Printf(g_logBuffer, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceShift", k);
             s.shift = 0;
             break;
         }
@@ -329,13 +329,13 @@ void CPlayerInputProxy::Do()
             s.sideBrake = 0;
             break;
         default:
-            f_00d354(D_245178, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceSideBrake", k);
+            Printf(g_logBuffer, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceSideBrake", k);
             s.sideBrake = 0;
             break;
         }
         {
             CCustomController *p = pad;
-            s.gear = D_240bf8[p->m4] != -1 ? p->m5 : 3;
+            s.gear = g_portTable[p->m4] != -1 ? p->m5 : 3;
         }
         s.buttons = (s.sideBrake << 2) | (s.shift < 0 ? 3 : s.shift);
 
