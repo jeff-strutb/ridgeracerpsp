@@ -220,10 +220,13 @@ struct MapMgr {
     CourseAreas m12240;
 };
 
+/* The course's TV camera data: per lap, a list of shots and their start times. */
+struct TVCameraData;
+
 /* The extended parameter block of a TV camera. */
 struct TVParam {
     CamParam base;
-    int m24;
+    TVCameraData *cameraData;
 };
 
 /* A sub-object of the camera with a reset method elsewhere. */
@@ -314,7 +317,7 @@ public:
     Vec4 &LookPos() { return look; }
     Vec4 &LookRot() { return aim; }
 
-    int shotData;
+    TVCameraData *shotData;
     TVShot *shot;
     TVCar *car;
     TVTimer t40;
@@ -395,8 +398,7 @@ extern "C" void exit(int) __attribute__((noreturn));
 
 namespace CamCtrl {
 
-/* @draft 0x07f600 us _ZN7CamCtrl6CCamTV3SetEPKNS_8CamParamE
-   REMAINING DIFFERENCE: first transcription; member layout and scheduling unchecked.
+/* @implements 0x07f600 us _ZN7CamCtrl6CCamTV3SetEPKNS_8CamParamE
    WHAT IT DOES: Sets the camera up from a parameter block: the base parameters, the car
    followed and its position, the first shot (its position snapped to the course when the
    shot is not fixed, and its target likewise), then resets every part of the camera and
@@ -404,11 +406,11 @@ namespace CamCtrl {
 void CCamTV::Set(const CamParam *cp)
 {
     const TVParam *p = (const TVParam *)cp;
-    CourseAreas *areas = g_mapManager.Areas();
     TVShot *s;
     int pos, a, b;
     CCamProto::Set(cp);
-    shotData = p->m24;
+    CourseAreas *areas = g_mapManager.Areas();
+    shotData = p->cameraData;
     car = &((TVOwner *)param.v[2])->car;
     coursePos = car->pos;
     m532 = car->pos;
@@ -454,8 +456,10 @@ void CCamTV::Set(const CamParam *cp)
     timedMode = 0;
     shotIndex = 0;
     fixedMode = 0;
-    a = areas->WrapIndex(pos - 1000);
-    b = areas->WrapIndex(pos + 1000);
+    a = pos - 1000;
+    b = pos + 1000;
+    a = areas->WrapIndex(a);
+    b = areas->WrapIndex(b);
     m532 = (float)areas->FindNearestPointBetween(a, b, shotPos.x, shotPos.z);
 }
 
@@ -488,7 +492,7 @@ TVShot *CCamTV::SearchTVCameraData()
     if (lap == 0)
         return (TVShot *)&g_tvStartShot;
     if (lap < 7) {
-        int base = shotData;
+        int base = (int)shotData;
         int i = 0;
         int *e = (int *)(*(int *)(base + 32 + lap * 8) + base);
     next:

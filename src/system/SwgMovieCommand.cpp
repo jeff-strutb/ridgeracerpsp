@@ -259,7 +259,7 @@ struct Renderer {
 struct Movie {
     char pad[220];
     Renderer *renderer;
-    MovieController *f_15bfe4(int id);
+    MovieController *FindController(int id);
     bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)());
     template <class A>
     bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
@@ -281,7 +281,7 @@ struct Movie {
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)())
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)();
         done = true;
@@ -308,7 +308,7 @@ template <class A>
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &), const A &a)
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)(a);
         done = true;
@@ -335,7 +335,7 @@ template <class A, class B>
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b)
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)(a, b);
         done = true;
@@ -357,7 +357,7 @@ bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A 
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m)
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)(m);
         done = true;
@@ -379,7 +379,7 @@ bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Ma
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c2)
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)(c2);
         done = true;
@@ -401,7 +401,7 @@ bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const Cx
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const int &), const int &v)
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)(v);
         done = true;
@@ -423,7 +423,7 @@ bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const in
 bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v)
 {
     bool done = false;
-    MovieController *c = f_15bfe4(id);
+    MovieController *c = FindController(id);
     if (c) {
         (c->*fn)(v);
         done = true;

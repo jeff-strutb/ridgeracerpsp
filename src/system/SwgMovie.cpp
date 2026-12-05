@@ -22,7 +22,7 @@ struct Transform {
     Matrix matrix;
     Cxform cxform;
     float angle;
-    int m164;
+    int id;          /* the display object's id (MovieController::id, compared by FindChild) */
     char pad[3];
     char visible;
 
@@ -224,7 +224,6 @@ void *f_161e94(void *, void *, int, int, int, int);
 namespace swg {
 struct MovieController;
 }
-swg::MovieController *f_15e168(swg::MovieController *, int, int);
 void *f_15ab74(void *, int, const char *);
 int f_15e0f4(int);
 
@@ -238,6 +237,7 @@ struct MovieController {
     char pad0[64];
     Transform xf;
 
+    MovieController *FindChild(int id, bool deep);
     void SetVisible(const bool &v);
     void Translate(const float &dx, const float &dy);
     void Rotate(const float &degrees);
@@ -302,7 +302,7 @@ struct Movie {
     void SetSound(SoundController *s);
     void f_15ba78(int v);
     void f_15ba80(unsigned char v);
-    MovieController *f_15bfe4(int id);
+    MovieController *FindController(int id);
     void f_15c014();
     void f_15c03c();
     int f_15c064();
@@ -720,18 +720,18 @@ void Movie::f_15ba80(unsigned char v)
     m268 = v;
 }
 
-/* @implements 0x15bfe4 us _ZN3swg5Movie8f_15bfe4Ei
-   WHAT IT DOES: Returns the display object at +244, after switching it to the requested value
-   of its word at +164 when that differs.
-   HOW: compares, then calls f_15e168(object, value, 1) and returns its result.
+/* @implements 0x15bfe4 us _ZN3swg5Movie14FindControllerEi
+   WHAT IT DOES: Finds the display object (clip controller) with the given id: the movie's root
+   clip at +244 when it has that id, otherwise the first clip with it anywhere below the root.
+   HOW: compares the root's id, then MovieController::FindChild(id, deep).
    WAITS: no
-   entry: a0 this, a1 value; exit: v0 the object */
-MovieController *Movie::f_15bfe4(int id)
+   entry: a0 this, a1 id; exit: v0 the controller, or 0 */
+MovieController *Movie::FindController(int id)
 {
     MovieController *p = (MovieController *)item244;
-    if (p->xf.m164 == id)
+    if (p->xf.id == id)
         return p;
-    return f_15e168(p, id, 1);
+    return p->FindChild(id, true);
 }
 
 /* @implements 0x15c014 us _ZN3swg5Movie8f_15c014Ev
