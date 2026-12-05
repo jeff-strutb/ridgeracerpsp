@@ -102,6 +102,9 @@ extern int D_1b3c84[8];
 
 extern int D_2828c0[];
 
+extern int D_282890;
+extern int D_282720;
+
 /* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
    HOW: stores the 16 bit id in the 16 entry history ring (signed modulo, as written), calls the
@@ -208,6 +211,56 @@ int f_115a84(int a)
     return i;
 }
 
+/* @draft 0x115c84 us f_115c84
+   NOTE: 4 words: the stores of D_282720 and D_282940 are in the other order (and their %hi registers swapped); written in either source order one of the two pairs differs. sched1 tie not worked out.
+   WHAT IT DOES: Resets the GU state: loads the default display block (480 x 272), clears the state flags and call stack counters and sets the three contexts to their defaults.
+   HOW: a local table of eight words is copied into D_2828a0; the contexts are cleared in a loop.
+   WAITS: no
+   entry: none; exit: none */
+void f_115c84(void)
+{
+    int init[8] = {1, 480, 0, 0, 0, 0, 480, 272};
+    int i;
+    D_282890 = 0;
+    D_2828a0[0] = init[0];
+    D_28289c = 0;
+    D_282940 = 0;
+    D_282720 = 0;
+    D_2828a0[1] = init[1];
+    D_2828a0[2] = init[2];
+    D_2828a0[3] = init[3];
+    D_2828a0[4] = init[4];
+    D_2828a0[5] = init[5];
+    D_2828a0[6] = init[6];
+    D_2828a0[7] = init[7];
+    D_282894 = 0;
+    D_282898 = 0;
+    for (i = 0; i < 3; i++) {
+        D_282724[i].m0[3] = 0;
+        D_282724[i].m0[4] = 0;
+        D_282724[i].m0[5] = 0;
+        D_282724[i].m0[6] = 0;
+        D_282724[i].m0[7] = 0;
+        D_282724[i].m0[8] = 0;
+        D_282724[i].m0[9] = 1;
+        D_282724[i].m0[10] = 0;
+        D_282724[i].m60[0] = 0;
+        D_282724[i].m60[1] = 0;
+        D_282724[i].m60[2] = 0;
+        D_282724[i].m60[3] = 0;
+        D_282724[i].m76 = 0;
+        D_282724[i].m80 = 0;
+        D_282724[i].m84 = 0xffff;
+        D_282724[i].m88 = 0;
+        D_282724[i].m0[11] = 0;
+        D_282724[i].m0[12] = 0;
+        D_282724[i].m52 = 0;
+        D_282724[i].m56 = 0;
+    }
+    D_282844[0] = 0;
+    D_282844[1] = 0;
+}
+
 /* @implements 0x115db4 us f_115db4
    WHAT IT DOES: Forwards a command and a float argument to GuPutFloatCommand unchanged.
    HOW: one call.
@@ -283,6 +336,24 @@ void GuTerm(void)
 {
     sceKernelDeleteEventFlag(D_282870);
     sceGeUnsetCallback(D_282874);
+}
+
+/* @implements 0x11610c us f_11610c
+   WHAT IT DOES: Packs a 16 entry table of 4 bit values into four words (four nibbles each, low nibble first) and sends them as commands 226 to 229.
+   HOW: m[4k + j] & 15 shifted left by 4 * j.
+   WAITS: no
+   entry: m; exit: none */
+void f_11610c(int *m)
+{
+    int w[4];
+    w[0] = (m[0] & 0xf) | ((m[1] & 0xf) << 4) | ((m[2] & 0xf) << 8) | ((m[3] & 0xf) << 12);
+    w[1] = (m[4] & 0xf) | ((m[5] & 0xf) << 4) | ((m[6] & 0xf) << 8) | ((m[7] & 0xf) << 12);
+    w[2] = (m[8] & 0xf) | ((m[9] & 0xf) << 4) | ((m[10] & 0xf) << 8) | ((m[11] & 0xf) << 12);
+    w[3] = (m[12] & 0xf) | ((m[13] & 0xf) << 4) | ((m[14] & 0xf) << 8) | ((m[15] & 0xf) << 12);
+    GuPutCommand(226, w[0]);
+    GuPutCommand(227, w[1]);
+    GuPutCommand(228, w[2]);
+    GuPutCommand(229, w[3]);
 }
 
 /* @implements 0x116258 us f_116258
