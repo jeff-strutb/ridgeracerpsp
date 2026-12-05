@@ -571,30 +571,27 @@ int CData::ResetTableData()
     return r;
 }
 
-/* @draft 0x10b8f4 us _ZN5Radio5CData17GetTableSubHeaderEt
+/* @implements 0x10b8f4 us _ZN5Radio5CData17GetTableSubHeaderEt
    WHAT IT DOES: Returns the sub header of the table with the given id, or 0.
-   DRAFT: retail holds the found pointer in a3 and the table count in t0; here those two
-   registers are swapped.
-   Diagnosis (greg/lreg dumps, 2026-11-16): both are global-alloc pseudos; allocation order is
-   189 193 192 185 190 181 183, and n (190: 3 refs over 11 insns, one ref in the loop) is
-   allocated before the return value (181: 4 refs over 14 insns, set 3 times), so n takes a3.
-   Retail needs the return value allocated first; no source shape found that changes those
-   ref counts or lives. No change made. */
+   HOW: the table loop comes first in the source, the missing-data error arm last: the result
+   pseudo's first set is then the loop's `r = s`, not the invariant `return 0`, which would
+   double its live length (allocpri: 1804 -> 902, below the count's 1190, so the count took a3).
+   WAITS: no. entry: this, table id; exit: sub header pointer or 0. */
 Sub *CData::GetTableSubHeader(unsigned short table)
 {
     Header *h = tables;
-    if (!h) {
-        SoundDebugPrint("RadioData: Error: Get Table SubHeader Failed! Table Data has been Not Set yet\n");
+    if (h) {
+        Sub *s = h->sub;
+        int n = h->num;
+        for (int i = 0; i < n; i++, s++) {
+            Sub *r = s;
+            if (r->id == table)
+                return r;
+        }
+        SoundDebugPrint("RadioData: GetTableSubHeader Failed! Not Found Table[%d]\n", table);
         return 0;
     }
-    Sub *s = h->sub;
-    int n = h->num;
-    for (int i = 0; i < n; i++, s++) {
-        Sub *r = s;
-        if (r->id == table)
-            return r;
-    }
-    SoundDebugPrint("RadioData: GetTableSubHeader Failed! Not Found Table[%d]\n", table);
+    SoundDebugPrint("RadioData: Error: Get Table SubHeader Failed! Table Data has been Not Set yet\n");
     return 0;
 }
 
