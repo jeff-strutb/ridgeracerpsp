@@ -1082,3 +1082,8 @@ addr,name,evidence
 0x2913dc,_timezone,"_tzset_r 0x16bfd8 stores rule[0].offset here at the end, and 0 on the GMT path"
 0x2913e0,__tzyear,"_tzset_r 0x16bfd8 loads it as the argument of 0x16e0b8 (compared with 1970) after parsing the rules"
 0x1d883c,__tznorth,"__tzcalc_limits 0x16e0b8 stores (rule[0].change < rule[1].change) there at its end; initial value 1"
+0x1ac01c,kMat33ToQuatGimbalEpsilon,gimbal threshold compared with sqrt(m0*m0+m1*m1) in 0x09e5a0 (src/system/RotationMath.cpp Mat33ToQuatViaEuler)
+0x1ac020,kMat33ToQuatDupGimbalEpsilon,gimbal threshold of the twin 0x09e770 (src/system/RotationMath.cpp Mat33ToQuatViaEulerDup)
+0x1ac050,kMat34ToQuatGimbalEpsilon,gimbal threshold of 0x0a0a2c (src/system/RotationMath.cpp Mat34ToQuatViaEuler)
+0x1ac054,kMat34ToQuatDupGimbalEpsilon,gimbal threshold of the twin 0x0a0bfc (src/system/RotationMath.cpp Mat34ToQuatViaEulerDup)
+0x1ac118,Orthonormalize33RowOrder,"six row orders (kept, made perpendicular, replaced by the cross product) indexed by the order argument, three signed bytes each (src/system/Matrix33.cpp Mat33::Orthonormalize)"
