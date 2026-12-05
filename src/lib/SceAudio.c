@@ -48,6 +48,7 @@ int __sceSasSetVolume(void *core, int voice, int l, int r, int el, int er);
 int __sceSasSetPitch(void *core, int voice, int pitch);
 int __sceSasSetVoice(void *core, int voice, int a, int b, int c);
 int __sceSasSetADSR(void *core, int voice, int flags, int a, int d, int s, int r);
+int __sceSasInit(void *core, int grain, int voices, int mode, int rate);
 int __sceSasSetADSRmode(void *core, int voice, int flags, int a, int d, int s, int r);
 
 /* One 76 byte record of the table at D_28b7d4 (eight of them). */
@@ -224,7 +225,7 @@ int f_11b15c(int voice, int v)
    HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
    WAITS: no
    entry: see the signature; exit: the SDK status */
-int f_11b1a8(int voice, int a, int b)
+inline int f_11b1a8(int voice, int a, int b)
 {
     if (!D_28bcc0)
         return 0x80420100;
@@ -272,7 +273,7 @@ int f_11b348(int a, int b)
    HOW: returns the error code 0x80420100 until the SAS core is set up (D_28bcc0).
    WAITS: no
    entry: see the signature; exit: the SDK status */
-int f_11af28(int voice, int l, int r, int el, int er)
+inline int f_11af28(int voice, int l, int r, int el, int er)
 {
     if (!D_28bcc0)
         return 0x80420100;
@@ -320,7 +321,7 @@ int f_11b0f0(int voice, int flags, int a, int d, int s, int r)
    HOW: error code 0x80420100 until the SAS core is set up, 0x80420012 for a zero pitch.
    WAITS: no
    entry: see the signature; exit: the SDK status */
-int f_11af8c(int voice, int pitch)
+inline int f_11af8c(int voice, int pitch)
 {
     if (!D_28bcc0)
         return 0x80420100;
@@ -344,6 +345,29 @@ int f_11b394(unsigned int out)
     if (out & 0x3f)
         return 0x80420005;
     return __sceSasCore(&D_28bd00, out);
+}
+
+/* @implements 0x11b3ec us f_11b3ec
+   WHAT IT DOES: sceSasInit: sets up the SAS core (grain 256, 32 voices, 44100 Hz) and gives every voice its default pitch, envelope and volume; marks the core ready.
+   HOW: returns the error code 0x80420101 when already set up. The per-voice setters are the wrappers above, inlined with their ready-flag test (still clear during the loop).
+   WAITS: no
+   entry: none; exit: 0 or the error code */
+int f_11b3ec(void)
+{
+    int r;
+    int i;
+    if (D_28bcc0)
+        return 0x80420101;
+    r = __sceSasInit(&D_28bd00, 256, 32, 0, 0xac44);
+    if (r)
+        return r;
+    for (i = 0; i < 32; i++) {
+        f_11af8c(i, 4096);
+        f_11b1a8(i, 15, 24512);
+        f_11af28(i, 0, 0, 0, 0);
+    }
+    D_28bcc0 = 1;
+    return 0;
 }
 
 /* @implements 0x119e38 us f_119e38
