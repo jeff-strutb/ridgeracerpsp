@@ -66,7 +66,9 @@ struct AnimData {
 
 extern "C" unsigned char *GetRecordDataDivided(AnimData *pb, int frame, int idx);
 extern "C" unsigned char *GetRecordData(AnimData *pb, unsigned int frame, int idx);
-extern "C" void f_0de508(void *a, AnimData *pb);
+extern "C" void f_0de508(void *a, AnimData *pb, int arg);
+/* The same routine called with two arguments (the third register is left as the caller had it). */
+extern "C" void f_0de508_2(void *a, AnimData *pb) __asm__("f_0de508");
 extern "C" void UnpackAngles(AnimData *pb, const unsigned char *p, unsigned short *x, unsigned short *y,
                          unsigned short *z);
 
@@ -397,6 +399,243 @@ extern "C" void ChooseShorterAngleTriple(AngLerp *a)
         *a = l0;
     else
         *a = l1;
+}
+
+/* Four unaligned bytes at p into the union u. */
+#define LOAD4(u, p) ((u).b.b0 = (p)[0], (u).b.b1 = (p)[1], (u).b.b2 = (p)[2], (u).b.b3 = (p)[3])
+
+/* A 16-bit angle cell: only its first halfword is used. */
+union AngleCell {
+    unsigned short v;
+    char pad[16];
+};
+
+/* @draft 0x0de508 us f_0de508
+   WHAT IT DOES: Builds the pose key of every record of an animation at its current whole frame: the
+   same as f_0dedd0 for each record, with the record data fetched through the divided-frame reader
+   (0x0db0d0) and the translation of a kind 7 record taken from the second animation (may be null).
+   HOW: a loop over the records, with every case holding its own byte-assembled union (18 of them,
+   which is why retail spills most of them to the stack and keeps six in temporaries saved around the
+   calls); three zero-initialised 16-byte cells receive the angles of kinds 4-6 beside the key.
+   WAITS: no
+   entry: keys, pb, pos (second animation or null); exit: keys filled.
+   Remaining difference: see the grade; the third-component FPR store is the cause named for
+   WriteKeyFromRecord. */
+extern "C" void f_0de508(void *a, AnimData *pb, int arg)
+{
+    Key *keys = (Key *)a;
+    AnimData *pos = (AnimData *)arg;
+    AngleCell ax, ay, az;
+    Bytes4 c0, c1, c2, c3a, c3b, c3c, c7a, c7b, c7c, c8, c9, c10, c11a, c11b, c11c, n7a, n7b, n7c;
+    AnimHdr *h = pb->hdr;
+    int i;
+
+    ax.v = 0;
+    ay.v = 0;
+    az.v = 0;
+    for (i = 0; i < h->count; i++) {
+        unsigned char *d = GetRecordDataDivided(pb, pb->frame, i);
+        unsigned char *d2 = 0;
+        Key *k = &keys[i];
+
+        if (pos)
+            d2 = GetRecordData(pos, pos->frame, i);
+        k->t[0] = k->t[1] = k->t[2] = 0.0f;
+        k->s[0] = k->s[1] = k->s[2] = 1.0f;
+        k->r[0] = k->r[1] = k->r[2] = 0;
+        if (!d) {
+            if (d2 && pb->recs[i].kind == 7) {
+                LOAD4(n7a, d2);
+                k->t[0] = n7a.f;
+                d2 += 4;
+                LOAD4(n7b, d2);
+                k->t[1] = n7b.f;
+                d2 += 4;
+                LOAD4(n7c, d2);
+                k->t[2] = n7c.f;
+            }
+            continue;
+        }
+        switch (pb->recs[i].kind) {
+        case 0:
+            LOAD4(c0, d);
+            k->s[0] = c0.f;
+            break;
+        case 1:
+            LOAD4(c1, d);
+            k->s[1] = c1.f;
+            break;
+        case 2:
+            LOAD4(c2, d);
+            k->s[2] = c2.f;
+            break;
+        case 3:
+            LOAD4(c3a, d);
+            k->s[0] = c3a.f;
+            d += 4;
+            LOAD4(c3b, d);
+            k->s[1] = c3b.f;
+            d += 4;
+            LOAD4(c3c, d);
+            k->s[2] = c3c.f;
+            break;
+        case 4:
+            ax.v = d[0] | (d[1] << 8);
+            k->r[0] = ax.v;
+            break;
+        case 5:
+            ay.v = d[0] | (d[1] << 8);
+            k->r[1] = ay.v;
+            break;
+        case 6:
+            az.v = d[0] | (d[1] << 8);
+            k->r[2] = az.v;
+            break;
+        case 7:
+            if (d2) {
+                LOAD4(c7a, d2);
+                k->t[0] = c7a.f;
+                d2 += 4;
+                LOAD4(c7b, d2);
+                k->t[1] = c7b.f;
+                d2 += 4;
+                LOAD4(c7c, d2);
+                k->t[2] = c7c.f;
+            }
+            UnpackAngles(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
+            break;
+        case 8:
+            LOAD4(c8, d);
+            k->t[0] = c8.f;
+            break;
+        case 9:
+            LOAD4(c9, d);
+            k->t[1] = c9.f;
+            break;
+        case 10:
+            LOAD4(c10, d);
+            k->t[2] = c10.f;
+            break;
+        case 11:
+            LOAD4(c11a, d);
+            k->t[0] = c11a.f;
+            d += 4;
+            LOAD4(c11b, d);
+            k->t[1] = c11b.f;
+            d += 4;
+            LOAD4(c11c, d);
+            k->t[2] = c11c.f;
+            break;
+        }
+    }
+}
+
+/* @draft 0x0dedd0 us f_0dedd0
+   WHAT IT DOES: Like WriteKeyFromRecord (0x0df538), but also takes a second animation (the one
+   that supplies translations): for a kind 7 record the translation is read from the second
+   animation's frame data, whether or not the first has data for the record.
+   HOW: reads both animations' record data at their current frames; with no data in the first the key
+   is reset (no translation, unit scale, zero angles) and the kind 7 translation is still read; else
+   the kind selects the part of the key as in WriteKeyFromRecord.
+   WAITS: no
+   entry: k = output key, pb = animation, arg = the second animation (may be null), i = record.
+   Remaining difference: not graded yet; see WriteKeyFromRecord for the FPR store of the third
+   component. */
+extern "C" void f_0dedd0(Key *k, AnimData *pb, int arg, int i)
+{
+    Bytes4 x, y, z;
+    AnimData *pos = (AnimData *)arg;
+    unsigned char *d = GetRecordData(pb, pb->frame, i);
+    unsigned char *d2 = 0;
+    AnimRec *rec;
+
+    if (pos)
+        d2 = GetRecordData(pos, pos->frame, i);
+    rec = &pb->recs[i];
+    if (!d) {
+        k->t[0] = k->t[1] = k->t[2] = 0.0f;
+        k->s[0] = k->s[1] = k->s[2] = 1.0f;
+        k->r[0] = k->r[1] = k->r[2] = 0;
+        if (d2 && rec->kind == 7) {
+            x.b.b0 = d2[0]; x.b.b1 = d2[1]; x.b.b2 = d2[2]; x.b.b3 = d2[3];
+            k->t[0] = x.f;
+            d2 += 4;
+            y.b.b0 = d2[0]; y.b.b1 = d2[1]; y.b.b2 = d2[2]; y.b.b3 = d2[3];
+            k->t[1] = y.f;
+            d2 += 4;
+            z.b.b0 = d2[0]; z.b.b1 = d2[1]; z.b.b2 = d2[2]; z.b.b3 = d2[3];
+            k->t[2] = z.f;
+        }
+        return;
+    }
+    switch (rec->kind) {
+    case 0:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->s[0] = x.f;
+        break;
+    case 1:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->s[1] = x.f;
+        break;
+    case 2:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->s[2] = x.f;
+        break;
+    case 3:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->s[0] = x.f;
+        d += 4;
+        y.b.b0 = d[0]; y.b.b1 = d[1]; y.b.b2 = d[2]; y.b.b3 = d[3];
+        k->s[1] = y.f;
+        d += 4;
+        z.b.b0 = d[0]; z.b.b1 = d[1]; z.b.b2 = d[2]; z.b.b3 = d[3];
+        k->s[2] = z.f;
+        break;
+    case 4:
+        k->r[0] = d[0] | (d[1] << 8);
+        break;
+    case 5:
+        k->r[1] = d[0] | (d[1] << 8);
+        break;
+    case 6:
+        k->r[2] = d[0] | (d[1] << 8);
+        break;
+    case 7:
+        if (d2) {
+            x.b.b0 = d2[0]; x.b.b1 = d2[1]; x.b.b2 = d2[2]; x.b.b3 = d2[3];
+            k->t[0] = x.f;
+            d2 += 4;
+            y.b.b0 = d2[0]; y.b.b1 = d2[1]; y.b.b2 = d2[2]; y.b.b3 = d2[3];
+            k->t[1] = y.f;
+            d2 += 4;
+            z.b.b0 = d2[0]; z.b.b1 = d2[1]; z.b.b2 = d2[2]; z.b.b3 = d2[3];
+            k->t[2] = z.f;
+        }
+        UnpackAngles(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
+        break;
+    case 8:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->t[0] = x.f;
+        break;
+    case 9:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->t[1] = x.f;
+        break;
+    case 10:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->t[2] = x.f;
+        break;
+    case 11:
+        x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
+        k->t[0] = x.f;
+        d += 4;
+        y.b.b0 = d[0]; y.b.b1 = d[1]; y.b.b2 = d[2]; y.b.b3 = d[3];
+        k->t[1] = y.f;
+        d += 4;
+        z.b.b0 = d[0]; z.b.b1 = d[1]; z.b.b2 = d[2]; z.b.b3 = d[3];
+        k->t[2] = z.f;
+        break;
+    }
 }
 
 /* @draft 0x0df538 us WriteKeyFromRecord
@@ -791,7 +1030,7 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
                 }
             } else {
                 pb->frame = (unsigned int)time;
-                ((void (*)(Key *, AnimData *, int))f_0de508)(keys, pb, arg);
+                f_0de508(keys, pb, arg);
                 return;
             }
         } else {
@@ -859,7 +1098,7 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
 extern "C" void f_0e0724(void *a, AnimData *pb)
 {
     pb->frame = (unsigned int)pb->time;
-    f_0de508(a, pb);
+    f_0de508_2(a, pb);
 }
 
 /* @draft 0x0e0778 us BuildKeyAtTime
