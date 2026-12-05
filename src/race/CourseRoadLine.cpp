@@ -878,8 +878,12 @@ extern "C" void f_0fc138(MapOwner *o)
 /* @draft 0x0fc1fc us f_0fc1fc
    WHAT IT DOES: When the car block is in state 1 and idle, sets its value to plus or minus 0.9
    from the sign of its two bounds' sum and a latch, then calls the owner's virtual step with 1.
-   Remaining difference: after setting the latch, retail tests it again (li a2,1; beqz a2) where
-   jump threading here goes straight to the 0.9 store; s also takes f2 here, f1 in retail. */
+   Remaining difference (25 of 57 words): the latch is c->m560 itself, read back after the stores
+   (cse forwards the stored 1 and 0 into a2, so retail's second test of a2 survives; a separate
+   `latch` variable threaded it away). Retail's pool holds -0.9 (+844, used by the zero arm)
+   before 0.9 (+848) while the zero arm is the out-of-line one; here the then-arm's 0.9 is
+   created first, and `m560 == 0 ? -0.9f : 0.9f` gives the pool order but flips the layout.
+   Also retail loads the owner's vtable before the constant in each arm. */
 extern "C" void f_0fc1fc(MapOwner *o)
 {
     CarBlock *c = &o->car;
@@ -891,19 +895,14 @@ extern "C" void f_0fc1fc(MapOwner *o)
     if (c->m40 || c->m44)
         return;
     s = c->m92 + c->m96;
-    latch = c->m560;
     if (s < 0.0f) {
-        if (latch == 0 && s < -0.2f) {
+        if (c->m560 == 0 && s < -0.2f)
             c->m560 = 1;
-            latch = 1;
-        }
     } else {
-        if (latch == 1 && 0.2f < s) {
+        if (c->m560 == 1 && 0.2f < s)
             c->m560 = 0;
-            latch = 0;
-        }
     }
-    c->m16 = latch ? 0.9f : -0.9f;
+    c->m16 = c->m560 ? 0.9f : -0.9f;
     ((void (**)(void *, int))o->vt)[30](o, 1);
 }
 
