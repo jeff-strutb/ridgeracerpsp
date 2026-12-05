@@ -41,13 +41,13 @@ class CDataBase {
 public:
     CDataBase() { Clear(); }
     virtual ~CDataBase() {}
-    virtual int f_03680c(void *data);
+    virtual int Set(void *data);
     virtual int f_0368d8();
     virtual int f_0368e0();
     virtual char *Data() { return (char *)m36; }
     virtual void Clear();
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
-    int f_036a3c(const char *name, int names, int n);
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    int Find(const char *name, int names, int n);
 
     int cols;
     int rows;
@@ -352,14 +352,14 @@ void CMapEnv::Free()
    or a word. The size argument is a local that caches the cell size (loaded at its first use
    in a stretch of reads, as "(bs = s_cellSize[1])", then reused). */
 #define RDX(db, sz, name, row, T) \
-    ({ memcpy(&g_cellValue, (db).f_0368e8(name, row, 0, 0), sz); g_cellValue.T; })
+    ({ memcpy(&g_cellValue, (db).Get(name, row, 0, 0), sz); g_cellValue.T; })
 #define RDB(sz, name) RDX(db1, sz, name, "Course", b)
 #define RDF(sz, name) RDX(db1, sz, name, "Course", f)
 #define RDI(sz, name) RDX(db1, sz, name, "Course", i)
 #define RDX2(db, sz, name, T) \
-    ({ memcpy(&g_cellValue, (db).f_0368e8(name, 0, 0, i), sz); g_cellValue.T; })
+    ({ memcpy(&g_cellValue, (db).Get(name, 0, 0, i), sz); g_cellValue.T; })
 #define RDX3(db, name, T) \
-    ({ memcpy(&g_cellValue, (db).f_0368e8(name, 0, 0, row), s_cellSize[4]); g_cellValue.T; })
+    ({ memcpy(&g_cellValue, (db).Get(name, 0, 0, row), s_cellSize[4]); g_cellValue.T; })
 #define SB(v) ((v) = s_cellSize[1])
 #define SI(v) ((v) = s_cellSize[3])
 #define SF(v) ((v) = s_cellSize[4])
@@ -407,21 +407,21 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     DB::CDataBase db1;
     DB::CDataBase db2;
     Printf(g_logBuffer, 1024, "MapEnv Init\n");
-    db1.f_03680c(course);
-    db2.f_03680c(lightDb);
+    db1.Set(course);
+    db2.Set(lightDb);
     Printf(g_logBuffer, 1024, "MapEnv Init Num DynamicParam : %d\n", db2.rows);
     int i = 0;
     nKeys = 0;
     nFogKeys = 0;
     for (; i < db2.rows; i++) {
-        memcpy(&g_cellValue, db2.f_0368e8("RZP", 0, 0, i), s_cellSize[4]);
+        memcpy(&g_cellValue, db2.Get("RZP", 0, 0, i), s_cellSize[4]);
         if (g_cellValue.f < 0.0f)
             break;
         nKeys++;
     }
     i++;
     for (; i < db2.rows; i++) {
-        memcpy(&g_cellValue, db2.f_0368e8("RZP", 0, 0, i), s_cellSize[4]);
+        memcpy(&g_cellValue, db2.Get("RZP", 0, 0, i), s_cellSize[4]);
         if (g_cellValue.f < 0.0f)
             break;
         nFogKeys++;
@@ -447,7 +447,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         keys[j].g = RDX2(db2, bs, "FogG", b);
         keys[j].b = RDX2(db2, bs, "FogB", b);
         keys[j].a = RDX2(db2, bs, "FogA", b);
-        if (db2.f_036a3c("RoadRef", db2.colName, db2.cols) != -1)
+        if (db2.Find("RoadRef", db2.colName, db2.cols) != -1)
             keys[j].ambient = RDX2(db2, bs, "RoadRef", b);
     }
     for (i = 0; i < nFogKeys; i++) {
@@ -464,7 +464,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     }
     Printf(D_245176+2, 1024, "MapEnv Init  pass1\n");
     int fs, bs, ws;
-    if (db1.f_036a3c("BFogNear", db1.colName, db1.cols) == -1) {
+    if (db1.Find("BFogNear", db1.colName, db1.cols) == -1) {
         bfog.d0 = 200000.0f;
         light[6] = 0.5f;
         bfog.d1 = 1000000.0f;
@@ -537,7 +537,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         smoke[1] = (int)((float)RDB(bs, "SmokeG") * a);
         smoke[2] = (int)((float)RDB(bs, "SmokeB") * a);
     }
-    if (db1.f_036a3c("KeyR", db1.colName, db1.cols) == -1) {
+    if (db1.Find("KeyR", db1.colName, db1.cols) == -1) {
         key[0] = 0.0f;
         key[1] = 0.0f;
         key[2] = 1.0f;
@@ -559,10 +559,10 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         specMax = RDF(fs, "SpecMax");
     }
     int dither = 0;
-    if (db1.f_036a3c("Dither", db1.colName, db1.cols) != -1)
+    if (db1.Find("Dither", db1.colName, db1.cols) != -1)
         dither = RDB(s_cellSize[1], "Dither");
     SetModel((void *)dither);
-    int c = db1.f_036a3c("Class", db1.colName, db1.cols);
+    int c = db1.Find("Class", db1.colName, db1.cols);
     if (c != -1)
         c = RDB(s_cellSize[1], "Class");
     cls = c;
@@ -581,7 +581,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     glareMul = RDB(bs, "Glare_Baisuu");
     glareThr = RDB(bs, "Glare_Shikiichi");
     ambShade = (float)RDB(bs, "AmbShade") / 255.9f;
-    if (db1.f_036a3c("CarGetFovY", db1.colName, db1.cols) == -1) {
+    if (db1.Find("CarGetFovY", db1.colName, db1.cols) == -1) {
         tireRot = 0.0f;
         fovY = 30.0f;
     } else {

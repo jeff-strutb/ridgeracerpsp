@@ -10,6 +10,15 @@
 
 #include <string.h>
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+    int Find(const char *name, int *names, unsigned int n);
+};
+}
+
 extern "C" {
 int GetRulesResult(void);
 int f_016168(void);
@@ -370,9 +379,7 @@ extern CTable g_courseDataBase;
 extern CTable D_2407d0;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 char *f_036984(CTable *t, char *key, int i, int *index, int count);
-int f_036a3c(CTable *t, char *rec, int *index, int count);
 
 /* A record found in a database table. */
 struct Rec {
@@ -472,7 +479,7 @@ extern int g_selectedCourse;
         int key_ = (num);                                                                \
         int i_;                                                                          \
         for (i_ = 0; i_ < D_240740.count; i_++) {                                        \
-            memcpy(g_cellValue, f_0368e8(&D_240740, "SelectNum", 0, 0, i_), s_cellSize[1]);   \
+            memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("SelectNum", 0, 0, i_), s_cellSize[1]);   \
             if (key_ == g_cellValue[0])                                                     \
                 break;                                                                   \
         }                                                                                \
@@ -486,14 +493,14 @@ extern int g_selectedCourse;
 /* The course's index in its table. */
 inline int CourseIndex(Rec c)
 {
-    return f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
+    return ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
 }
 
 /* The record of the course the player chose. */
 inline Rec ChosenCourse(Rec sel)
 {
     Rec r;
-    char *n = f_0368e8(&D_2407d0, "CourseNumber", sel.rec, 0, 0);
+    char *n = ((DB::CDataBase *)&D_2407d0)->Get("CourseNumber", sel.rec, 0, 0);
     if (n)
         r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
@@ -574,7 +581,7 @@ int f_096918(char *);
         f_014fb0((team), m3164);                                                         \
         Rec car_;                                                                        \
         FIND_CAR(&car_, m3164);                                                           \
-        char *f_ = f_0368e8(&D_240740, "Class", car_.rec, 0, 0);                        \
+        char *f_ = ((DB::CDataBase *)&D_240740)->Get("Class", car_.rec, 0, 0);                        \
         memcpy(g_cellValue, f_, s_cellSize[1]);                                               \
         int cls_ = g_cellValue[0] - 1;                                                      \
         int idx_ = CourseIndex(ChosenCourse(D_1dd7c4));                                  \
@@ -1347,7 +1354,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     f_014fb0(m3168, m3164);
     Rec c;
     FIND_CAR(&c, m3164);
-    char *f = f_0368e8(&D_240740, "Class", c.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&D_240740)->Get("Class", c.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
@@ -1572,7 +1579,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     int me = g_raceResult.me;
     Rec car;
     FIND_CAR(&car, m3164);
-    char *f = f_0368e8(&D_240740, "Class", car.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&D_240740)->Get("Class", car.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
@@ -1689,7 +1696,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState19Idle()
    s3); in the course pick retail's chosen course record sits at 16(sp) and its copy at 48(sp)
    (here 0 and 32), and retail stores the two course records through separate lui of
    D_1ee198+16 and +12 where this build forms one base register; 1612 bytes against 1592.
-   PICK_COURSE now stores D_1ee1a8 (m1820) before D_1ee1a4 (m476) as retail; the f_036a3c call
+   PICK_COURSE now stores D_1ee1a8 (m1820) before D_1ee1a4 (m476) as retail; the Find call
    before it keeps a nop slot where retail has lw a3,8(a0). */
 void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
 {

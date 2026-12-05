@@ -29,8 +29,8 @@ struct CVoice {
 namespace DB {
 class CDataBase {
 public:
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
-    char *f_036984(const char *key, int i, int index, int count);
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int i, int *names, unsigned int count);
 
     void *vptr;
     unsigned int cols;
@@ -327,13 +327,13 @@ void CMenuBgm::LoadMenuToneTable()
         for (p = 0; p < 3; p++) {
             for (i = 0; i < 24; i++) {
                 char *f;
-                f = db->f_0368e8(0, db->f_036984(0, m * 3 + p, db->rowName, db->rows), i * 3, 0);
+                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3, 0);
                 memcpy(g_cellValue, f, s_cellSize[1]);
                 tone[m * 3 + p][i] = g_cellValue[0];
-                f = db->f_0368e8(0, db->f_036984(0, m * 3 + p, db->rowName, db->rows), i * 3 + 1, 0);
+                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 1, 0);
                 memcpy(g_cellValue, f, s_cellSize[2]);
                 fade[m * 3 + p][i] = *(short *)g_cellValue;
-                f = db->f_0368e8(0, db->f_036984(0, m * 3 + p, db->rowName, db->rows), i * 3 + 2, 0);
+                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 2, 0);
                 memcpy(g_cellValue, f, s_cellSize[4]);
                 vol[m * 3 + p][i] = *(float *)g_cellValue;
             }

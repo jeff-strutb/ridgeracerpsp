@@ -42,8 +42,8 @@ public:
     virtual int f_0368e0();
     virtual char *Data() { return (char *)m36; }
     virtual void Clear();
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
-    int f_036a3c(const char *name, int *names, unsigned int n);
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    int Find(const char *name, int *names, unsigned int n);
 
     unsigned int cols;
     unsigned int rows;
@@ -95,7 +95,7 @@ void f_036cb8(void)
     char *n = p.a;
     if (n) {
         char *c = g_sequence.f_0031dc(0).a;
-        char *f = D_240740.f_0368e8("Class", c, 0, 0);
+        char *f = D_240740.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         sprintf(D_240768, "C%d_Free", g_cellValue[0]);
         g_sequence.f_005d4c(D_240768);
@@ -112,7 +112,7 @@ void f_036dec(void)
         char *n = p.a;
         if (n) {
             const char *col = "CarName";
-            sprintf(D_240768, "%s_M", D_240740.f_0368e8(col, g_sequence.f_003200(i).a, 0, 0));
+            sprintf(D_240768, "%s_M", D_240740.Get(col, g_sequence.f_003200(i).a, 0, 0));
             g_sequence.f_005d4c(D_240768);
             sprintf(D_240768, "%s_M", g_sequence.f_003200(i).a);
             g_sequence.f_005d4c(D_240768);
@@ -122,7 +122,7 @@ void f_036dec(void)
     char *n = p.a;
     if (n) {
         char *c = g_sequence.f_0031dc(0).a;
-        char *f = D_240740.f_0368e8("Class", c, 0, 0);
+        char *f = D_240740.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         sprintf(D_240768, "C%d", g_cellValue[0]);
         g_sequence.f_005d4c(D_240768);
@@ -188,7 +188,7 @@ void f_037108(void)
         Pair p = GetS(i);
         if (p.a) {
             sprintf(D_240768, "Tex%d",
-                    D_240740.f_036a3c(p.a, (int *)D_240740.rowName, D_240740.rows));
+                    D_240740.Find(p.a, (int *)D_240740.rowName, D_240740.rows));
             if (!f_022de4(1, g_sequence.f_005c34(D_240768), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();

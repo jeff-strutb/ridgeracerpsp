@@ -5,6 +5,14 @@
    buffers and smooths each remote car towards it. The leveling step decides, from the angle
    of each car relative to the player, which cars are the ones to step normally. */
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+};
+}
+
 extern "C" {
 void *memcpy(void *, const void *, unsigned int) throw();
 int ErrorPrint(const char *fmt, ...);
@@ -23,7 +31,6 @@ struct CTable {
 extern CTable D_2407d0;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 extern int D_240900;
 
 /* A position or velocity vector. */
@@ -231,10 +238,10 @@ void f_0c2f24(int n, CCar *c)
    first threshold pair, which moves every later register, and a float register differs). */
 void f_0c32f0(int n, CCar *player, CCar *c)
 {
-    char *rec = f_0368e8(&D_2407d0, "CCar_Each", (char *)D_240900, 0, 0);
+    char *rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", (char *)D_240900, 0, 0);
     memcpy(g_cellValue, rec, s_cellSize[1]);
     if (g_cellValue[0]) {
-        rec = f_0368e8(&D_2407d0, "CCar_Level", (char *)D_240900, 0, 0);
+        rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", (char *)D_240900, 0, 0);
         memcpy(g_cellValue, rec, s_cellSize[1]);
         if (!g_cellValue[0]) {
             for (int i = 0; i < n; i++) c[i].m128 = 0;

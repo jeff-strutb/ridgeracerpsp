@@ -16,11 +16,14 @@ struct CSequence {
 extern CSequence D_1dd6b0;
 
 /* The car database. */
-struct CDataBase {
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
 };
-extern CDataBase D_240740;
-extern CDataBase D_2407d0;
+}
+extern DB::CDataBase D_240740;
+extern DB::CDataBase D_2407d0;
 
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
@@ -196,7 +199,7 @@ void CDjSection::f_08f680()
     m12 = 0;
     Pair p = GetM(0);
     char *c = p.a;
-    char *f = D_240740.f_0368e8("Class", c, 0, 0);
+    char *f = D_240740.Get("Class", c, 0, 0);
     memcpy(D_24063c, f, D_1a211c[1]);
     int cls = D_24063c[0];
     m16 = f_093bac(D_242c90.sections);
@@ -896,7 +899,7 @@ void CDjDetect::f_090c2c()
     }
     if (f_09069c()) {
         if (D_2407fc->m112 < D_2407fc->m68) {
-            char *f = D_2407d0.f_0368e8("TourExtra", (char *)D_2407fc->m0[0], 0, 0);
+            char *f = D_2407d0.Get("TourExtra", (char *)D_2407fc->m0[0], 0, 0);
             memcpy(D_24063c, f, D_1a211c[1]);
             int cls = D_24063c[0];
             if (cls == 1)

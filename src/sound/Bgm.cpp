@@ -33,7 +33,7 @@ class CDataBase {
 public:
     CDataBase();
     virtual ~CDataBase();
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
     int m4[9];
 };
 }
@@ -56,14 +56,14 @@ static inline Pair GetS(int i)
 /* Whether a race record has the given sequence number. */
 static inline bool IsSequence(const Pair &r, int n)
 {
-    memcpy(g_cellValue, D_2407d0.f_0368e8("SequenceNumber", r.a, 0, 0), D_1a2120);
+    memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", r.a, 0, 0), D_1a2120);
     return g_cellValue[0] == n;
 }
 
 /* Whether a car plays the Pac-Man music. */
 static inline bool IsPackman(Pair car)
 {
-    memcpy(g_cellValue, D_240740.f_0368e8("BgmPackman", car.a, 0, 0), D_1a2120);
+    memcpy(g_cellValue, D_240740.Get("BgmPackman", car.a, 0, 0), D_1a2120);
     return g_cellValue[0] != 0;
 }
 
@@ -161,7 +161,7 @@ void CBgm::f_096334()
 void CBgm::f_096368(Pair course)
 {
     if (course.a) {
-        char *f = g_courseDataBase.f_0368e8("Bgm", course.a, 0, 0);
+        char *f = g_courseDataBase.Get("Bgm", course.a, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         int bgm = g_cellValue[0];
         m300 = bgm;

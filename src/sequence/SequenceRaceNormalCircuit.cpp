@@ -3,6 +3,14 @@
    sets up the course, the cars, the race information, the views, the replay and the sound from
    the start arguments, runs the race states and tears the race objects down at its end. */
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+};
+}
+
 extern "C" {
 void f_0eae7c(void);
 void f_031d4c(void *);
@@ -37,7 +45,6 @@ extern Rec D_27ecd0;
 
 /* A table of the game database: records found by index or by name. */
 struct CTable;
-extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
 extern "C" char *f_036984(CTable *t, char *name, int i, int *index, int count);
 struct CTable {
     int m0;
@@ -251,7 +258,7 @@ void CSequenceRaceNormalCircuit::f_038fd4(SeqArgs *a)
         state = 2;
     else
         state = 1;
-    Rec r = Find(&g_courseDataBase, f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0));
+    Rec r = Find(&g_courseDataBase, ((DB::CDataBase *)&D_2407d0)->Get("CourseNumber", m4, 0, 0));
     D_27ecd0 = r;
     m16 = m16 * 0x19660d + 0x3c6ef35f;
     f_03a51c(m32, &m4, m16, a->m32);
@@ -293,7 +300,7 @@ void CSequenceRaceNormalCircuit::f_038fd4(SeqArgs *a)
     f_07dff0(m52, m36, &m36[1], (void *)f_03b518(m32, 0), (int)m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, (int)m32->m32, m36, 0);
     {
-        Rec r = Find(&g_courseDataBase, f_0368e8(&D_2407d0, "CourseNumber", m4, 0, 0));
+        Rec r = Find(&g_courseDataBase, ((DB::CDataBase *)&D_2407d0)->Get("CourseNumber", m4, 0, 0));
         f_0941c8(g_radioInterface, r.rec);
         f_096368(D_242cb0, r);
     }

@@ -5,6 +5,15 @@
    resets the state, sets a car up from its database record and loads its model, colour table,
    hit model and dynamics data by the record's type. */
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+    int Find(const char *name, int *names, unsigned int n);
+};
+}
+
 extern "C" {
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 int sprintf(char *buf, const char *fmt, ...) throw();
@@ -29,8 +38,6 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
-extern "C" int f_036a3c(CTable *t, char *rec, int *index, int count);
 extern CTable D_240740;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
@@ -649,7 +656,7 @@ void CCarBufferPSP::f_0ed314(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1964 = 0;
     m1956 = 0;
     m1960 = 0;
-    memcpy(g_cellValue, f_0368e8(&D_240740, "EffectType", name.rec, 0, 0), D_1a2120);
+    memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("EffectType", name.rec, 0, 0), D_1a2120);
     hit = 0;
     m2124 = g_cellValue[0];
     f_100ef8(this);
@@ -666,7 +673,7 @@ void CCarBufferPSP::f_0ed568()
    WHAT IT DOES: Loads the car's model, colour table, hit model and dynamics data: for the
    player's and the other cars by the record's car name ("<name>_M"), for a panel car by its
    panel type's numbered entries, and for type 0x4001 the "<record>_S" set with no dynamics.
-   DRAFT: 3 words: the panel case's second f_036a3c call ("Dyn%d") loads its arguments a3, a2,
+   DRAFT: 3 words: the panel case's second Find call ("Dyn%d") loads its arguments a3, a2,
    a1; retail loads a1, a3, a2 (the first call, "Clut%d", already matches with the same
    source). In sched2 the three loads have equal priority and the ready-list ranking puts them
    in a different order at the two sites, so the deciding difference is in the surrounding
@@ -682,11 +689,11 @@ void CCarBufferPSP::f_0ed58c()
     case 0x1001:
     case 0x8001: {
         const char *col = "CarName";
-        sprintf(D_240768, "%s_M", f_0368e8(&D_240740, col, rec, 0, 0));
+        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&D_240740)->Get(col, rec, 0, 0));
         mdl = f_002acc(f_005a38(g_sequence, D_240768), "Mdl");
         sprintf(D_240768, "%s_M", name.rec);
         clut = f_002acc(f_005a38(g_sequence, D_240768), "Clut");
-        sprintf(D_240768, "%s_M", f_0368e8(&D_240740, col, name.rec, 0, 0));
+        sprintf(D_240768, "%s_M", ((DB::CDataBase *)&D_240740)->Get(col, name.rec, 0, 0));
         hit = f_002acc(f_005a38(g_sequence, D_240768), "Hit");
         sprintf(D_240768, "%s_M", name.rec);
         dyn = f_002acc(f_005a38(g_sequence, D_240768), "Dyn");
@@ -694,15 +701,15 @@ void CCarBufferPSP::f_0ed58c()
     }
     case 2:
     case 0x2002:
-        memcpy(g_cellValue, f_0368e8(&D_240740, "PanelType", rec, 0, 0), D_1a2120);
+        memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Mdl%d", g_cellValue[0]);
         mdl = f_005c34(g_sequence, D_240768);
-        sprintf(D_240768, "Clut%d", f_036a3c(&D_240740, name.rec, D_240740.index, D_240740.count));
+        sprintf(D_240768, "Clut%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
         clut = f_005c34(g_sequence, D_240768);
-        memcpy(g_cellValue, f_0368e8(&D_240740, "PanelType", name.rec, 0, 0), D_1a2120);
+        memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", name.rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Hit%d", g_cellValue[0]);
         hit = f_005c34(g_sequence, D_240768);
-        sprintf(D_240768, "Dyn%d", f_036a3c(&D_240740, name.rec, D_240740.index, D_240740.count));
+        sprintf(D_240768, "Dyn%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
         dyn = f_005c34(g_sequence, D_240768);
         break;
     case 0x4001:
@@ -723,7 +730,7 @@ void CCarBufferPSP::f_0ed58c()
    colour's three bytes and the model's light levels. */
 void CCarBufferPSP::f_0ed938()
 {
-    char *f = f_0368e8(&D_240740, "Grade", name.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&D_240740)->Get("Grade", name.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     model.f_01dbc4(mdl, 1, clut, rec_byte() % 3);
     if (colour >= 0 && light >= 0) {

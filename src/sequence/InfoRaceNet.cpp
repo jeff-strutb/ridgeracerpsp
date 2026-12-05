@@ -58,7 +58,8 @@ struct Slot {
 };
 
 /* A table of the game database (src/system/DataBase.cpp). */
-struct CTable {
+namespace DB {
+struct CDataBase {
     int m0;
     int nCols;
     int nRows;
@@ -70,20 +71,22 @@ struct CTable {
     int m32;
     char *strings;
 
-    const char *f_036984(const char *name, int add, int *names, int count);
-    void *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+    const char *Lookup(const char *name, int add, int *names, unsigned int count);
+    void *Get(const char *col, const char *row, int colAdd, int rowAdd);
 
-    void *Get(const char *col, const char *row, int i) { return f_0368e8(col, row, i, 0); }
+    void *Get(const char *col, const char *row, int i) { return Get(col, row, i, 0); }
     Name Find(const char *name)
     {
         Name r;
         if (name)
-            r.a = (int)f_036984(name, 0, rowNames, nRows);
+            r.a = (int)Lookup(name, 0, rowNames, nRows);
         else
             r.a = 0;
         return r;
     }
 };
+}
+typedef DB::CDataBase CTable;
 extern CTable D_2407d0; /* the race sequences */
 extern CTable g_courseDataBase; /* the courses */
 extern CTable D_240740; /* the cars */
@@ -491,7 +494,7 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
     }
     const char *name = s->m0;
     if (name)
-        m4[0] = (int)D_2407d0.f_036984(name, 0, D_2407d0.rowNames, D_2407d0.nRows);
+        m4[0] = (int)D_2407d0.Lookup(name, 0, D_2407d0.rowNames, D_2407d0.nRows);
     else
         m4[0] = 0;
     memcpy(g_cellValue, D_2407d0.Get("SequenceNumber", (const char *)m4[0], 0), s_cellSize[1]);
@@ -577,7 +580,7 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
     l->m2404 = g_cellValue[0];
     for (int j = 0; j < g_raceInfoOwner->m200->m2404; j++) {
         RaceLaps *l2 = g_raceInfoOwner->m200;
-        memcpy(g_cellValue, g_courseDataBase.f_0368e8("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
+        memcpy(g_cellValue, g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
         l2->m2392[j] = *(short *)g_cellValue;
         for (int k = 0; k < 99; k++)
             g_raceInfoOwner->m200->m0[k][j] = -1;

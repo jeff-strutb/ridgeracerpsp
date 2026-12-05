@@ -48,17 +48,21 @@ struct RowRef {
 };
 
 /* A row of a table named by its interned name. */
+namespace DB { struct CDataBase; }
+typedef DB::CDataBase CTable;
+
 struct Name {
     int a;
     int b;
     Name() {}
     Name(const Name &o) { a = o.a; b = o.b; }
-    inline void Set(struct CTable &t, const char *name);
+    inline void Set(CTable &t, const char *name);
 };
 
 
 /* A table of the game database: named columns and named rows over a string pool. */
-struct CTable {
+namespace DB {
+struct CDataBase {
     int m0;
     int nCols;
     int nRows;
@@ -70,18 +74,18 @@ struct CTable {
     int m32;
     char *strings;
 
-    const char *f_036984(const char *name, int add, int *names, int count);
-    void *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
-    int f_036a3c(const char *name, int *names, int count);
+    const char *Lookup(const char *name, int add, int *names, unsigned int count);
+    void *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    int Find(const char *name, int *names, unsigned int count);
 
-    const char *Row(int i) { return f_036984(0, i, rowNames, nRows); }
-    int Index(const char *name) { return f_036a3c(name, rowNames, nRows); }
-    void *Get(const char *col, const char *row, int i) { return f_0368e8(col, row, 0, i); }
+    const char *Row(int i) { return Lookup(0, i, rowNames, nRows); }
+    int Index(const char *name) { return Find(name, rowNames, nRows); }
+    void *Get(const char *col, const char *row, int i) { return Get(col, row, 0, i); }
     RowRef FindRow(const char *name)
     {
         RowRef r;
         if (name)
-            r.a = (int)f_036984(name, 0, rowNames, nRows);
+            r.a = (int)Lookup(name, 0, rowNames, nRows);
         else
             r.a = 0;
         return r;
@@ -90,13 +94,13 @@ struct CTable {
     {
         Name r;
         if (name)
-            r.a = (int)f_036984(name, 0, rowNames, nRows);
+            r.a = (int)Lookup(name, 0, rowNames, nRows);
         else
             r.a = 0;
         return r;
     }
 };
-
+}
 
 inline Slot &Slot::operator=(const Name &n)
 {
@@ -121,7 +125,7 @@ inline void Pair::Set(const Name &n)
 inline void Name::Set(CTable &t, const char *name)
 {
     if (name)
-        a = (int)t.f_036984(name, 0, t.rowNames, t.nRows);
+        a = (int)t.Lookup(name, 0, t.rowNames, t.nRows);
     else
         a = 0;
 }

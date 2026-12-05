@@ -45,9 +45,12 @@ struct CSoundMem {
 extern CSoundMem g_sound;
 
 /* A game database table. */
-struct CTableDB {
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+namespace DB {
+struct CDataBase {
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
 };
+}
+typedef DB::CDataBase CTableDB;
 extern CTableDB g_courseDataBase;   /* courses */
 extern CTableDB D_2407d0;   /* sequences */
 extern CTableDB D_240740;   /* cars */
@@ -72,7 +75,7 @@ static inline bool IsSeq(int k)
 /* Reads a sequence's row and tells whether its mode is k. */
 static inline bool Seq(const char *row, int k)
 {
-    char *f = D_2407d0.f_0368e8("SequenceNumber", row, 0, 0);
+    char *f = D_2407d0.Get("SequenceNumber", row, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     return g_cellValue[0] == k;
 }
@@ -271,7 +274,7 @@ int CTable::f_0f9e04()
 {
     Pair r = g_sequence.m276;
     int mode = f_01c260();
-    char *f = D_2407d0.f_0368e8("SequenceNumber", (char *)r.a, 0, 0);
+    char *f = D_2407d0.Get("SequenceNumber", (char *)r.a, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
     if (!IsSeq(5))
@@ -281,10 +284,10 @@ int CTable::f_0f9e04()
         return -1;
     }
     Pair c = Car(0);
-    f = D_240740.f_0368e8("DjFake", (char *)c.a, 0, 0);
+    f = D_240740.Get("DjFake", (char *)c.a, 0, 0);
     memcpy(g_cellValue, f, size);
     if (g_cellValue[0] == 0) {
-        f = D_240740.f_0368e8("DjFemale", (char *)c.a, 0, 0);
+        f = D_240740.Get("DjFemale", (char *)c.a, 0, 0);
         memcpy(g_cellValue, f, size);
         return (g_cellValue[0] != 0) * 2;
     }
@@ -313,7 +316,7 @@ int CTable::f_0f9f88()
     Pair c = g_sequence.f_0031c0();
     char name[32];
     char *cn = (char *)c.a;
-    sprintf(name, "DjBs%s", g_courseDataBase.f_0368e8("DjCourseName", cn, 0, 0));
+    sprintf(name, "DjBs%s", g_courseDataBase.Get("DjCourseName", cn, 0, 0));
     int course = -1;
     for (int i = 0; i < 20; i++) {
         if (strcmp(name, D_1d5db8[i]) == 0) {
@@ -326,13 +329,13 @@ int CTable::f_0f9f88()
         return -1;
     }
     const char *col = "SequenceNumber";
-    char *f = D_2407d0.f_0368e8(col, (char *)r.a, 0, 0);
+    char *f = D_2407d0.Get(col, (char *)r.a, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
     int res;
     if (IsSeq(1))
         goto single;
-    memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+    memcpy(g_cellValue, D_2407d0.Get(col, (char *)r.a, 0, 0), size);
     if (IsSeq(4)) {
         int k;
 single:
@@ -344,16 +347,16 @@ single:
         else
             res = 6;
     } else {
-        memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+        memcpy(g_cellValue, D_2407d0.Get(col, (char *)r.a, 0, 0), size);
         if (IsSeq(2)) {
             int k = f_0f6b90() % 2;
             res = (k != 0) * 4;
             res += 3;
         } else {
-            memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellValue, D_2407d0.Get(col, (char *)r.a, 0, 0), size);
             if (IsSeq(5))
                 return -1;
-            memcpy(g_cellValue, D_2407d0.f_0368e8(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellValue, D_2407d0.Get(col, (char *)r.a, 0, 0), size);
             if (IsSeq(3)) {
                 int k = f_0f6b90() % 3;
                 if (k == 0)

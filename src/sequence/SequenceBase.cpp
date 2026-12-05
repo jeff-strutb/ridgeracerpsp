@@ -3,6 +3,14 @@
    builds the race's working objects (the race state, the two views and the camera), and
    takes them down again. Also here: the sequence factory. */
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+};
+}
+
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
 void f_029688(void *);
@@ -21,7 +29,6 @@ void f_0414e4(void *);
 
 /* A table of the game database: records found by index or by name. */
 struct CTable;
-extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
 extern "C" char *f_036984(CTable *t, char *name, int i, int *index, int count);
 struct CTable {
     int m0;
@@ -353,7 +360,7 @@ void CSequenceBase::f_03913c(SeqArgs *a)
         m4 = f_036984(&D_2407d0, name, 0, D_2407d0.index, D_2407d0.count);
     else
         m4 = 0;
-    char *f = f_0368e8(&D_2407d0, "SequenceNumber", m4, 0, 0);
+    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", m4, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     m12 = g_cellValue[0];
     m16 = a->seed;

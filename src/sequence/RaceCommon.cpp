@@ -7,6 +7,14 @@
 
 #include <string.h>
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+};
+}
+
 struct View;
 /* The fade sequence (FadeSequence.cpp). */
 class CFadeSequence {
@@ -66,7 +74,6 @@ extern MainLoopJobView *g_mainLoopJob;
 /* The race table (CTable) and the race being set up. */
 struct CTable;
 extern CTable D_2407d0;
-char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 struct RaceInfo {
@@ -515,7 +522,7 @@ void f_0eaca0(CarList *list, int number, void *seq)
     D_27ec88 = number;
     D_27f100.f_0ff798();
     f_0eb3a4();
-    char *f = f_0368e8(&D_2407d0, "SequenceNumber", g_raceInfo->m0, 0, 0);
+    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->m0, 0, 0);
     memcpy(g_cellValue, f, D_1a2120);
     D_27ec90 = g_cellValue[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)

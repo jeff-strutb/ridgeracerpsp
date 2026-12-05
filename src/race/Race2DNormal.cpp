@@ -5,6 +5,14 @@
 
 #include <string.h>
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+};
+}
+
 extern "C" int sprintf(char *buf, const char *fmt, ...);
 const char *f_093680(void);
 int f_0937f0(void);
@@ -118,7 +126,6 @@ extern PanelPart D_1d43ec[36];
 struct CTable;
 extern CTable D_240740;
 extern CTable D_2407d0;
-char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 extern unsigned char D_24063c[];
 extern const int D_1a2120;
 
@@ -166,22 +173,22 @@ int CRace2DNormal::f_089464(int a, int b)
     m20 = 0;
     if (D_2407fc) {
         m8 = D_2407fc->kind;
-        char *f = f_0368e8(&D_240740, "PanelType", D_2407fc->car, 0, 0);
+        char *f = ((DB::CDataBase *)&D_240740)->Get("PanelType", D_2407fc->car, 0, 0);
         memcpy(D_24063c, f, D_1a2120);
         type = D_24063c[0];
         char *c = D_2407fc->course;
         if (c)
             m32 = f_08a060(c);
         if (m8 == 4 || m8 == 5) {
-            f = f_0368e8(&D_2407d0, "TourNum", D_2407fc->m0, 0, 0);
+            f = ((DB::CDataBase *)&D_2407d0)->Get("TourNum", D_2407fc->m0, 0, 0);
             memcpy(D_24063c, f, D_1a2120);
             int n = D_24063c[0];
             m16 = n;
-            f = f_0368e8(&D_2407d0, "TourExtra", D_2407fc->m0, 0, 0);
+            f = ((DB::CDataBase *)&D_2407d0)->Get("TourExtra", D_2407fc->m0, 0, 0);
             memcpy(D_24063c, f, D_1a2120);
             n = D_24063c[0];
             if (n < 2) {
-                f = f_0368e8(&D_2407d0, "TourSubNum", D_2407fc->m0, 0, 0);
+                f = ((DB::CDataBase *)&D_2407d0)->Get("TourSubNum", D_2407fc->m0, 0, 0);
                 memcpy(D_24063c, f, D_1a2120);
                 n = D_24063c[0];
             } else
@@ -334,10 +341,10 @@ int CRace2DNormal::f_089cd4(int arg)
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
                                                     && f_0937f0())))) {
             sprintf(mph, "%s%s", name, "_MPH");
-            sprintf(buf, "%s_M", f_0368e8(&D_240740, "CarName", D_2407fc->car, 0, 0));
+            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", D_2407fc->car, 0, 0));
             obj = f_002acc(f_005a38(D_1dd6b0, buf), mph);
         } else {
-            sprintf(buf, "%s_M", f_0368e8(&D_240740, "CarName", D_2407fc->car, 0, 0));
+            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", D_2407fc->car, 0, 0));
             obj = f_002acc(f_005a38(D_1dd6b0, buf), name);
         }
         if (kind == 0)

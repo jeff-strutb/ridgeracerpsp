@@ -136,7 +136,7 @@ extern CSound g_sound;
 
 /* The game database table of the car settings. */
 struct CTable {
-    char *f_0368e8(const char *field, char *rec, int a, int i);
+    char *Get(const char *field, char *rec, int a, int i);
 };
 extern CTable D_240740;
 extern int g_cellValue;
@@ -810,7 +810,7 @@ void CEngineSound::f_0c8fec(int c)
     m180 = 0;
     m176 = 0;
     Pair r = car->m92;
-    char *f = D_240740.f_0368e8("MaxRev", (char *)r.a, 0, 0);
+    char *f = D_240740.Get("MaxRev", (char *)r.a, 0, 0);
     memcpy(&g_cellValue, f, s_cellSize[2]);
     m172 = 10000.0f / (float)(short)g_cellValue;
 }

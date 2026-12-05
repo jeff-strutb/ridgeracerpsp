@@ -38,10 +38,13 @@ struct CSequence {
 };
 
 /* A table of the game database. */
-struct CTable {
-    char *f_0368e8(const char *field, char *rec, int a, int i);
+namespace DB {
+struct CDataBase {
+    char *Get(const char *field, const char *rec, int a, int i);
     int m0[7];
 };
+}
+typedef DB::CDataBase CTable;
 
 /* The sound system. */
 struct CSound {
@@ -252,12 +255,12 @@ void CRaceSound::f_01ca80()
         Pair p;
         if (i == 0) {
             p = g_sequence.f_003200(0);
-            sprintf(name, "%s", D_240740.f_0368e8("CarName", (char *)p.a, 0, 0));
+            sprintf(name, "%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
         } else {
             p = g_sequence.f_0031dc(i - 1);
-            sprintf(name, "com_%s", D_240740.f_0368e8("CarName", (char *)p.a, 0, 0));
+            sprintf(name, "com_%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
         }
-        memcpy(g_cellValue, D_240740.f_0368e8("MaxRev", (char *)p.a, 0, 0), s_cellSize[2]);
+        memcpy(g_cellValue, D_240740.Get("MaxRev", (char *)p.a, 0, 0), s_cellSize[2]);
         Printf(g_logBuffer, 128, "%s %.1f\n", name, (float)*(short *)g_cellValue);
         CSampleList *list = (CSampleList *)D_1d8aa0.f_002acc(name);
         for (j = 0; j < list->count; j++) {
@@ -322,7 +325,7 @@ void CRaceSound::f_01cdf4()
    and each rival, using the car's engine data, and the course's map sound emitter.
    Remaining difference (6 words): the %hi of D_240740 and of "CarName", kept across the rival
    loop, land in s6 and s5 here and s5 and s6 in retail. Both pseudos cost the same in greg;
-   the D_240740 one is set first in the first f_0368e8 call (insn order this, then the
+   the D_240740 one is set first in the first Get call (insn order this, then the
    string), so it lives longer and is allocated second. Retail needs the string's %hi set
    first. */
 void CRaceSound::f_01cec4()
@@ -340,11 +343,11 @@ void CRaceSound::f_01cec4()
     }
     Pair p;
     p = g_sequence.f_003200(0);
-    D_24ecc0[0].f_0ca584(0, D_1d8aa0.f_002acc(D_240740.f_0368e8("CarName", (char *)p.a, 0, 0)));
+    D_24ecc0[0].f_0ca584(0, D_1d8aa0.f_002acc(D_240740.Get("CarName", (char *)p.a, 0, 0)));
     nEmitter++;
     for (i = 1; i < count; i++) {
         p = g_sequence.f_0031dc(i - 1);
-        sprintf(name, "com_%s", D_240740.f_0368e8("CarName", (char *)p.a, 0, 0));
+        sprintf(name, "com_%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
         D_24ecc0[i].f_0ca584(0, D_1d8aa0.f_002acc(name));
         nEmitter++;
     }

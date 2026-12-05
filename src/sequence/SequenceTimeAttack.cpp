@@ -38,7 +38,8 @@ struct Name {
 };
 
 /* A table of the game database. */
-struct CTable {
+namespace DB {
+struct CDataBase {
     int m0;
     int nCols;
     int nRows;
@@ -46,18 +47,20 @@ struct CTable {
     int m16;
     int *colNames;
     int *rowNames;
-    const char *f_036984(const char *name, int add, int *names, int count);
-    void *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+    const char *Lookup(const char *name, int add, int *names, unsigned int count);
+    void *Get(const char *col, const char *row, int colAdd, int rowAdd);
     Name Find(const char *name)
     {
         Name r;
         if (name)
-            r.a = (int)f_036984(name, 0, rowNames, nRows);
+            r.a = (int)Lookup(name, 0, rowNames, nRows);
         else
             r.a = 0;
         return r;
     }
 };
+}
+typedef DB::CDataBase CTable;
 extern CTable D_2407d0;
 extern CTable g_courseDataBase;
 
@@ -289,7 +292,7 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     else
         m56 = 1;
     Name sel;
-    sel = g_courseDataBase.Find((const char *)D_2407d0.f_0368e8("CourseNumber", m4, 0, 0));
+    sel = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", m4, 0, 0));
     D_27ecd0.Set(sel);
     m16 = m16 * 0x19660d + 0x3c6ef35f;
     m32->f_03a51c(&m4, m16, &a->list);
@@ -328,7 +331,7 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     f_07dff0(m52, &m36[0], &m36[1], car, m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, m32->m32, m36, 0);
     {
-        Name c = g_courseDataBase.Find((const char *)D_2407d0.f_0368e8("CourseNumber", m4, 0, 0));
+        Name c = g_courseDataBase.Find((const char *)D_2407d0.Get("CourseNumber", m4, 0, 0));
         f_0941c8(g_radioInterface, c.a);
         f_096368(D_242cb0, c);
     }

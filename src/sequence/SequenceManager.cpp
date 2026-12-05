@@ -7,6 +7,14 @@
 #include <stdio.h>
 #include <string.h>
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Field(const char *col, const char *row, int idx);
+};
+}
+
 extern "C" {
 void f_0023d4(const char *name);
 void f_002380(int a, int b);
@@ -21,8 +29,6 @@ void f_001c24(void *);
 void f_001e2c(void *);
 void f_00204c(void);
 const char *f_01c26c(const char *name);
-char *f_036b6c(void *db, const char *key, int id, int sub);
-void *f_0368e8(void *db, const char *key, int id, int a, int b);
 void f_036f84(void);
 void f_03702c(void);
 void f_036cb8(void);
@@ -365,11 +371,11 @@ void ShowTestModeScene()
    the source's statement order. */
 void f_003404()
 {
-    char *block = f_036b6c(D_240740, "CarGetBlock", D_1dd6b0.f_0031dc(0).a, -1);
+    char *block = ((DB::CDataBase *)D_240740)->Field("CarGetBlock", (const char *)D_1dd6b0.f_0031dc(0).a, -1);
     strcpy(D_240768, block);
     sprintf(D_1e387c, "Course%s", D_240768);
     D_1dd6b0.f_005d4c(D_1e387c);
-    void *cls = f_0368e8(D_240740, "Class", D_1dd6b0.f_0031dc(0).a, 0, 0);
+    void *cls = ((DB::CDataBase *)D_240740)->Get("Class", (const char *)D_1dd6b0.f_0031dc(0).a, 0, 0);
     memcpy(D_24063c, cls, D_1a2120);
     if (D_24063c[0] == 7)
         D_1dd6b0.f_005d4c("SoundCarGetPlane");
@@ -486,7 +492,7 @@ void f_0036a0()
 {
     CSequence *seq = &D_1dd6b0;
     Param p = seq->m276;
-    void *rec = f_0368e8(D_2407d0, "SequenceNumber", p.a, 0, 0);
+    void *rec = ((DB::CDataBase *)D_2407d0)->Get("SequenceNumber", (const char *)p.a, 0, 0);
     memcpy(D_24063c, rec, D_1a2120);
     const char *name;
     if (IsWireless())

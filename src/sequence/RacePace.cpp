@@ -12,6 +12,30 @@ inline void *operator new(unsigned int, void *p)
 #include <stdio.h>
 #include <string.h>
 
+namespace DB {
+/* A database read from a package (its own object file). */
+class CDataBase {
+public:
+    CDataBase() { Clear(); }
+    virtual ~CDataBase() {}
+    virtual void Set(void *data);
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void Clear();
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+    int m4[9];
+    /* The pace tables read from the package. */
+    float m40, m44, m48, m52, m56, m60, m64, m68;
+    float m72[13];
+    float m124[13];
+    float m176[13];
+    float m228, m232, m236;
+    int m240[3];
+};
+}
+
 /* The game database's tables (their own object file). */
 struct CTable {
     int m0;
@@ -24,7 +48,6 @@ extern CTable D_2407d0;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 extern const int s_cellSize[];
-char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 
 /* A record found in a database table. */
 struct Rec {
@@ -35,32 +58,11 @@ struct Rec {
 /* Whether a sequence record has the given sequence number. */
 inline bool IsSequence(const Rec &r, int n)
 {
-    char *f = f_0368e8(&D_2407d0, "SequenceNumber", r.rec, 0, 0);
+    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", r.rec, 0, 0);
     memcpy(g_cellValue, f, D_1a2120);
     return g_cellValue[0] == n;
 }
 
-namespace DB {
-/* A database read from a package (its own object file). */
-class CDataBase {
-public:
-    CDataBase() { f_0368b0(); }
-    virtual ~CDataBase() {}
-    virtual void f_03680c(void *data);
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void f_0368b0();
-    int m4[9];
-    /* The pace tables read from the package. */
-    float m40, m44, m48, m52, m56, m60, m64, m68;
-    float m72[13];
-    float m124[13];
-    float m176[13];
-    float m228, m232, m236;
-    int m240[3];
-};
-}
 
 extern "C" void f_041030(DB::CDataBase *db, void *data, int flag);
 
@@ -130,8 +132,6 @@ struct RandOwner {
     int m0[2];
     unsigned int seed;
 };
-
-char *f_036984(CTable *t, char *key, int i, int *index, int count);
 extern CTable D_240740;
 void f_040dfc(int arg);
 int f_040e44(RandOwner *o, int *vals, int *pn);
@@ -141,14 +141,14 @@ int f_01fad0(int i);
 /* The first byte of a cell of a table, copied out. */
 inline unsigned char ByteCell(CTable *t, const char *field, char *rec, int bs)
 {
-    memcpy(g_cellValue, f_0368e8(t, field, rec, 0, 0), bs);
+    memcpy(g_cellValue, ((DB::CDataBase *)t)->Get(field, rec, 0, 0), bs);
     return g_cellValue[0];
 }
 
 /* The same with the cell size read afresh after the lookup. */
 inline unsigned char ByteCell(CTable *t, const char *field, char *rec)
 {
-    char *f = f_0368e8(t, field, rec, 0, 0);
+    char *f = ((DB::CDataBase *)t)->Get(field, rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     return g_cellValue[0];
 }
@@ -168,15 +168,15 @@ inline bool IsSeq(const Rec &r, int n, int bs)
 /* The record of a car table row: the key of the row, then the record under that key. */
 inline char *CarRow(int i)
 {
-    char *k = f_036984(&D_240740, 0, i, D_240740.index, D_240740.count);
-    return k ? f_036984(&D_240740, k, 0, D_240740.index, D_240740.count) : 0;
+    char *k = ((DB::CDataBase *)&D_240740)->Lookup(0, i, D_240740.index, D_240740.count);
+    return k ? ((DB::CDataBase *)&D_240740)->Lookup(k, 0, D_240740.index, D_240740.count) : 0;
 }
 
 /* The record a sequence record names in a car table column. */
 inline char *RivalRec(const char *field, const Rec &r)
 {
-    char *k = f_0368e8(&D_2407d0, field, r.rec, 0, 0);
-    return k ? f_036984(&D_240740, k, 0, D_240740.index, D_240740.count) : 0;
+    char *k = ((DB::CDataBase *)&D_2407d0)->Get(field, r.rec, 0, 0);
+    return k ? ((DB::CDataBase *)&D_240740)->Lookup(k, 0, D_240740.index, D_240740.count) : 0;
 }
 
 /* @draft 0x03fe80 us _ZN8RaceCars8f_03fe80ERKiRK3Recii
@@ -206,7 +206,7 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
 
     this->seq = seq;
     seed = mode;
-    f = f_0368e8(&D_2407d0, "CCar_Level", seq.rec, 0, 0);
+    f = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", seq.rec, 0, 0);
     memcpy(g_cellValue, f, bs = s_cellSize[1]);
     cls = g_cellValue[0];
     count = ByteCell(&D_2407d0, "CCar_Num", seq.rec, bs);
@@ -252,11 +252,11 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
             }
             if (same[s]) {
                 for (j = 0; j < n; j++)
-                    if (f_0368e8(&D_240740, "CarName", cars[k].rec, 0, 0) == f_0368e8(&D_240740, "CarName", pairs[j].rec, 0, 0))
+                    if (((DB::CDataBase *)&D_240740)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&D_240740)->Get("CarName", pairs[j].rec, 0, 0))
                         vals[j] += 3;
             } else {
                 for (j = 0; j < n; j++)
-                    if (f_0368e8(&D_240740, "CarName", cars[k].rec, 0, 0) == f_0368e8(&D_240740, "CarName", pairs[j].rec, 0, 0)) {
+                    if (((DB::CDataBase *)&D_240740)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&D_240740)->Get("CarName", pairs[j].rec, 0, 0)) {
                         same[j] = 1;
                         vals[j] += 3;
                     }
@@ -355,7 +355,7 @@ void RaceCars::f_0408b8(NetName n)
             Rec *c = &cars[j];
             int sel = e->m19;
             for (s = 0; s < D_240740.count; s++) {
-                memcpy(g_cellValue, f_0368e8(&D_240740, "SelectNum", 0, 0, s), s_cellSize[1]);
+                memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("SelectNum", 0, 0, s), s_cellSize[1]);
                 if (sel == g_cellValue[0])
                     break;
             }
@@ -482,45 +482,45 @@ extern "C" void f_041030(DB::CDataBase *db, void *data, int flag)
     char *f;
     float best;
 
-    db->DB::CDataBase::f_03680c(data);
-    f = f_0368e8((CTable *)db, "BHD_RATE", 0, 0, 0);
+    db->DB::CDataBase::Set(data);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("BHD_RATE", 0, 0, 0);
     memcpy(g_cellValue, f, a = s_cellSize[2]);
     db->m40 = (float)S16 * 0.001f;
-    f = f_0368e8((CTable *)db, "BHD_DIST_MIN", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("BHD_DIST_MIN", 0, 0, 0);
     memcpy(g_cellValue, f, a);
     db->m44 = (float)S16;
-    f = f_0368e8((CTable *)db, "BHD_DIST_MAX", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("BHD_DIST_MAX", 0, 0, 0);
     memcpy(g_cellValue, f, a);
     db->m48 = (float)S16;
     db->m52 = (1.0f - db->m40) / (db->m48 - db->m44);
-    f = f_0368e8((CTable *)db, "FWD_RATE", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("FWD_RATE", 0, 0, 0);
     memcpy(g_cellValue, f, a);
     db->m56 = (float)S16 * 0.001f;
-    f = f_0368e8((CTable *)db, "FWD_DIST_MIN", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("FWD_DIST_MIN", 0, 0, 0);
     memcpy(g_cellValue, f, a);
     db->m60 = (float)S16;
-    f = f_0368e8((CTable *)db, "FWD_DIST_MAX", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("FWD_DIST_MAX", 0, 0, 0);
     memcpy(g_cellValue, f, a);
     db->m64 = (float)S16;
     db->m68 = (db->m56 - 1.0f) / (db->m64 - db->m60);
     for (c = 0; c < 13; c++) {
-        f = f_0368e8((CTable *)db, "DSH_TIME_00", 0, c, 0);
+        f = ((DB::CDataBase *)(CTable *)db)->Get("DSH_TIME_00", 0, c, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         db->m72[c] = (float)g_cellValue[0];
-        f = f_0368e8((CTable *)db, "DSH_RATE_00", 0, c, 0);
+        f = ((DB::CDataBase *)(CTable *)db)->Get("DSH_RATE_00", 0, c, 0);
         memcpy(g_cellValue, f, b = s_cellSize[2]);
         db->m124[c] = (float)S16 * 0.001f;
-        f = f_0368e8((CTable *)db, "NRM_RATE_00", 0, c, 0);
+        f = ((DB::CDataBase *)(CTable *)db)->Get("NRM_RATE_00", 0, c, 0);
         memcpy(g_cellValue, f, b);
         db->m176[c] = (float)S16 * 0.001f;
     }
-    f = f_0368e8((CTable *)db, "EASY_PACE_BASE", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("EASY_PACE_BASE", 0, 0, 0);
     memcpy(g_cellValue, f, b);
     db->m228 = (float)S16 * 0.001f;
-    f = f_0368e8((CTable *)db, "EASY_PACE_RATIO", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("EASY_PACE_RATIO", 0, 0, 0);
     memcpy(g_cellValue, f, b);
     db->m232 = (float)S16 * 0.001f;
-    f = f_0368e8((CTable *)db, "EASY_PACE_OFFSET", 0, 0, 0);
+    f = ((DB::CDataBase *)(CTable *)db)->Get("EASY_PACE_OFFSET", 0, 0, 0);
     memcpy(g_cellValue, f, b);
     db->m236 = (float)S16 * 0.001f;
     db->m240[2] = db->m240[1] = db->m240[0] = -1;

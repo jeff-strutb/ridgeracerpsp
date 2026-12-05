@@ -8,6 +8,15 @@
 
 #include <string.h>
 
+namespace DB {
+class CDataBase {
+public:
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Lookup(const char *key, int add, int *names, unsigned int n);
+    int Find(const char *name, int *names, unsigned int n);
+};
+}
+
 extern "C" {
 int GetRulesResult(void);
 int f_016168(void);
@@ -188,9 +197,8 @@ extern char *D_1ee084;
 
 /* A table of the game database: records found by index or by name. */
 struct CTable;
-extern "C" char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
 struct CTable {
-    char *Field(const char *f, char *rec) { return f_0368e8(this, f, rec, 0, 0); }
+    char *Field(const char *f, char *rec) { return ((DB::CDataBase *)this)->Get(f, rec, 0, 0); }
     int m0;
     int m4;
     int count;
@@ -206,7 +214,6 @@ extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
-char *f_0368e8(CTable *t, const char *field, char *rec, int a, int b);
 char *f_036984(CTable *t, char *name, int i, int *index, int count);
 void f_01b7d4(MemoryStick *, int);
 }
@@ -225,7 +232,7 @@ struct Row {
         Row *o_ = (out);                                                               \
         int i_;                                                                        \
         for (i_ = 0; i_ < (table).count; i_++) {                                       \
-            char *f_ = f_0368e8(&(table), "SelectNum", 0, 0, i_);                      \
+            char *f_ = ((DB::CDataBase *)&(table))->Get("SelectNum", 0, 0, i_);                      \
             memcpy(g_cellValue, f_, s_cellSize[1]);                                         \
             if (key_ == g_cellValue[0])                                                   \
                 break;                                                                 \
@@ -516,7 +523,6 @@ int sprintf(char *, const char *, ...);
 void f_01833c(ScreenMgr *, ScreenReq *);
 void f_018380(ScreenMgr *, ResultMsg *);
 void f_018abc(ScreenMgr *, int);
-int f_036a3c(CTable *t, char *rec, int *index, int count);
 }
 
 /* The chosen sequence is of kind 2 (it waits for something to load before the race). */
@@ -530,7 +536,7 @@ inline int LoadingSequence(Param sel)
 /* The course's index in the course table. */
 inline int CourseIndex(Rec c)
 {
-    return f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
+    return ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
 }
 
 /* The race mode the main menu selected, and this job's script. */
@@ -1426,7 +1432,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     else
         crs.rec = 0;
     Row c = crs;
-    k = k * 24 + f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
+    k = k * 24 + ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
     if (m15788)
         k += 168;
 
@@ -1647,7 +1653,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         else
             crs.rec = 0;
         Row c = crs;
-        k = k * 24 + f_036a3c(&g_courseDataBase, c.rec, g_courseDataBase.index, g_courseDataBase.count);
+        k = k * 24 + ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
         if (m15788)
             k += 168;
         D_1ee1a8 = m1924[k];

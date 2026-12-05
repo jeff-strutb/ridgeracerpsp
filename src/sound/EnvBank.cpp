@@ -33,7 +33,7 @@ struct CSequence {
 namespace DB {
 class CDataBase {
 public:
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
 };
 }
 
@@ -116,7 +116,7 @@ int CEnvBank::f_097174()
     Pair p = seq->f_0031c0();
     char buf[32];
     char *row = p.a;
-    char *name = g_courseDataBase.f_0368e8("DjCourseName", row, 0, 0);
+    char *name = g_courseDataBase.Get("DjCourseName", row, 0, 0);
     sprintf(buf, "Env%s_Free", name);
     seq->f_005d4c(buf);
     f_093f90("Sound CEnvBank: LoadRequest[%s]\n", buf);
@@ -134,9 +134,9 @@ int CEnvBank::f_097208()
     DB::CDataBase *db = &g_courseDataBase;
     Pair p = seq->f_0031c0();
     char buf[32];
-    sprintf(buf, "Env%s", db->f_0368e8(col, p.a, 0, 0));
+    sprintf(buf, "Env%s", db->Get(col, p.a, 0, 0));
     void *header = g_soundCommonPackage.f_002acc(buf);
-    sprintf(buf, "Env%s_Free", db->f_0368e8(col, p.a, 0, 0));
+    sprintf(buf, "Env%s_Free", db->Get(col, p.a, 0, 0));
     f_01c458(g_sound, header, seq->f_005a38(buf)->f_002acc("Bd"), 0, &m4);
     m0++;
     f_093f90("Sound CEnvBank: Transfer[%s] BankHandle[%d]\n", buf, m4);
