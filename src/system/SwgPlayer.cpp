@@ -1471,8 +1471,8 @@ char *f_04f7ec(char *self) {
    WHAT IT DOES: suspends interrupts, increments the counter at +8 of the global D_291400, resumes
    interrupts, stores the address of the global's +12 sub-object into the pointer argument and returns
    that argument.
-   Remaining difference: 26/29 words differ, first at +0x0; size 84 vs 116. */
-void *f_04fd68(void *a0) {
+   Remaining difference: 24/29 words; declared throw() it now has retail's unexpected-exception landing pad (112 vs 116 bytes). Retail keeps a 32-byte frame and loads the counter twice (lw v1 unused, lw a1); a volatile counter with a post-increment still gives one load here. */
+void *f_04fd68(void *a0) throw() {
     char *s0 = (char *)D_291400;
     int st = sceKernelCpuSuspendIntr();
     FLD(int, s0, 8) += 1;
