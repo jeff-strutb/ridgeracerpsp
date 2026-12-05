@@ -517,15 +517,15 @@ void MovieController::DrawCommand(const Record *cmd, int *cur)
         (this->*h)(cmd, cur);
 }
 
-/* @draft 0x160a88 us _ZN3swg15MovieController4DrawEv
+/* @implements 0x160a88 us _ZN3swg15MovieController4DrawEv
    WHAT IT DOES: draws the clip: runs the draw commands of the current frame, then lets the
    attached object and the loaded sub-movie draw.
    HOW: the frame table's entry gives where the frame's command stream starts and how many
    opcodes it holds; each opcode picks a member function from the opcode table (D_1d8480).
    WAITS: no
    entry: this; exit: nothing
-   Not exact (9 of 75 words): register roles only. Retail keeps the frame table entry in v1 (the shifted
-   frame's register) and the count in v1; ours puts the entry in v0 and the count in a1. */
+   (e->b is read before e->a so the loads of e->a and the base are ordered as in retail: sched1 issues
+   the load that kills its register first, ties by emission order.) */
 void MovieController::Draw()
 {
     if (!m171)
@@ -535,8 +535,9 @@ void MovieController::Draw()
     if (m176 >= data.frames.end - data.frames.begin)
         return;
     const Slot8 *e = data.frames.begin + m176;
-    cursor = (int *)(data.file->base + e->a);
     int n = e->b;
+    int a = e->a;
+    cursor = (int *)(data.file->base + a);
     for (int i = 0; i < n; i++) {
         int op = *cursor;
         if (D_1d8480[op])
