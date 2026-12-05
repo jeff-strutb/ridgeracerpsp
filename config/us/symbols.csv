@@ -300,3 +300,27 @@ addr,name,evidence
 0x137800,_ZNSt10__num_base15_S_format_floatERKSt8ios_basePcci,"called by num_put<char>::_M_convert_float<double> (0x1415a0+0xd8) to build the printf format string from the stream flags"
 0x16a860,realloc,"pool allocator reallocate (0x159f5c) calls it with (pointer, new size) when both sizes exceed 128, as libstdc++ stl_alloc.h __default_alloc_template::reallocate does"
 0x1d82b0,_ZNSt24__default_alloc_templateILb1ELi0EE22_S_node_allocator_lockE,"word written with the interrupt-suspend result at 0x159934 and passed to the resume call at 0x15997c: the pool allocator lock state"
+0x087f34,NetSessionFrame,"the network session's per-frame step: LoadJob WaitLoadJob calls it every iteration while it waits for loading; its draft in NetSession.cpp says it follows ad hoc networking, takes received packets and runs the state's step"
+0x001088,FrameMicroseconds,same function as _Z17FrameMicrosecondsv (MainLoopJob.cpp); LoadJob calls it as a plain C function with the main loop job pointer in a0 and the unpack budget is 15800 minus the result
+0x002fe8,_ZN2Lz10DecodeStepEPPhS1_,the function src/system/Lz.cpp tags f_002fe8: decodes one token of the packed format; LoadJob StepUnpack/UnpackSteps loop it until the source reaches the block end
+0x1d9c30,g_asyncDone,completion callback stored by AsyncRead (0x001570) and AsyncSeek (0x0015ac) and called by PollAsyncIo (0x001698) with the result
+0x1d9c34,g_asyncDoneArg,argument stored with the completion callback by AsyncRead/AsyncSeek and passed to it by PollAsyncIo (0x001698)
+0x1d9c38,g_bytesRequested,running total of the sizes asked of AsyncRead (0x001570 adds its size argument)
+0x1d9c3c,g_asyncFd,"file descriptor of the read in progress: set by StartFileRead (0x0017d4) and OpenArchive (0x001ff4), passed to WaitDataFileAsync by PollAsyncIo"
+0x1d9c40,g_fileReadBusy,1 from StartFileRead (0x0017d4) until OnFileReadDone (0x001744) clears it; PollAsyncIo returns 0 when this and g_archiveReadBusy are both 0
+0x1d9c44,g_archiveReadBusy,"set by StartArchiveRead (0x0019f4), cleared by OnArchiveReadDone (0x0018dc) when all the bytes arrived; tested by PollAsyncIo"
+0x1d9c48,g_asyncResult,result of the last AsyncRead/AsyncSeek call (always 0)
+0x1d9c4c,g_archiveBuf,"destination buffer of the archive read started by StartArchiveRead (0x0019f4), reused when OnArchiveSeekDone/OnArchiveReadDone read again"
+0x1d9c50,g_archiveBytes,"number of bytes to read, sectors << 11, stored by StartArchiveRead; OnArchiveReadDone compares the result with it"
+0x1d9c54,g_archiveSeekPos,"byte position to seek to, sector << 11, stored by StartArchiveRead; OnArchiveSeekDone compares the result with it"
+0x1d9c58,g_archiveRetrying,"1 while OnArchiveReadDone/OnArchiveSeekDone is repeating a short transfer, 0 once it reached the wanted size"
+0x1b8c00,g_loadMode,2 when loading from the RRP.DAT archive (set by OpenArchive 0x001ff4); every load function tests it against 2 to choose archive or loose files
+0x1b8c04,g_packageTable,"table of the packages of RRP.DAT, 36 bytes each (name, sector, sectors, first and last file, packed flag, sizes, wanted flag); FindPackage (0x002084) searches it by name"
+0x1d106c,g_packageCount,number of entries in g_packageTable: the loop bound of FindPackage (0x002084) and ClearWanted (0x002304)
+0x1d1070,g_fileCount,number of entries in g_fileTable: the loop bound of FindFileByName (0x002260) and ClearWanted (0x002304)
+0x1dd4ac,g_archiveFd,"file descriptor of RRP.DAT, stored by OpenArchive (0x001ff4) and closed by CloseArchive (0x00204c)"
+0x1dd4b0,g_wantedList,"64 entries of file and package name pointers cleared by ClearWanted (0x002304), filled by BuildWantedList (0x002410), read by GetWantedEntry (0x002550)"
+0x1da468,g_loadJob,the System::CLoadJob object (constructed by this file's static initialiser); every queue function Adds a Request to its ring and WaitLoadJob steps it
+0x0996b0,StackHeapMark,"returns the position {side, top[side] at offset 16+4*side} of one end of the two ended heap (src/system/StackHeap.c f_0996b0); LoadJob stores it before allocating a package or file buffer"
+0x099684,StackHeapAlloc,"takes size bytes from the low end of the two ended heap, or the high end when fromTop is nonzero (src/system/StackHeap.c f_099684); LoadJob allocates package and file buffers with it"
+0x0996dc,StackHeapRelease,"sets the heap end recorded in the mark {side,pos} back to the marked position (src/system/StackHeap.c f_0996dc); LoadJob releases a package or file buffer with it"
