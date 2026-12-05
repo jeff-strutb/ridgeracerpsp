@@ -202,18 +202,18 @@ public:
     virtual void f_3(int);
     virtual void f_4();
 
-    void f_0070ec();
-    void f_007178();
-    void f_00725c();
-    void f_0072b0();
-    void f_0074d0();
-    void f_0074f8();
-    void f_007630();
-    void f_007638();
-    void f_007640();
-    void f_007760();
-    void f_007768();
-    void f_0077ac();
+    void TitleState0OpenLayer();
+    void TitleState1StartTitle();
+    void TitleState2CheckStickSpace();
+    void TitleState3StickResult();
+    void TitleState4StickMessage();
+    void TitleState5MessageClosed();
+    void TitleState6Idle();
+    void TitleState7Idle();
+    void TitleState8WaitForPlayer();
+    void TitleState9Idle();
+    void TitleState10WaitIdle();
+    void TitleState11ToMainMenu();
 
     int state;
     int m8[11];
@@ -236,18 +236,18 @@ public:
    WHAT IT DOES: The same constructor, for a complete object. */
 Sequence::CTitleModeJob::CTitleModeJob()
 {
-    states[0] = &CTitleModeJob::f_0070ec;
-    states[1] = &CTitleModeJob::f_007178;
-    states[2] = &CTitleModeJob::f_00725c;
-    states[3] = &CTitleModeJob::f_0072b0;
-    states[4] = &CTitleModeJob::f_0074d0;
-    states[5] = &CTitleModeJob::f_0074f8;
-    states[6] = &CTitleModeJob::f_007630;
-    states[7] = &CTitleModeJob::f_007638;
-    states[8] = &CTitleModeJob::f_007640;
-    states[9] = &CTitleModeJob::f_007760;
-    states[10] = &CTitleModeJob::f_007768;
-    states[11] = &CTitleModeJob::f_0077ac;
+    states[0] = &CTitleModeJob::TitleState0OpenLayer;
+    states[1] = &CTitleModeJob::TitleState1StartTitle;
+    states[2] = &CTitleModeJob::TitleState2CheckStickSpace;
+    states[3] = &CTitleModeJob::TitleState3StickResult;
+    states[4] = &CTitleModeJob::TitleState4StickMessage;
+    states[5] = &CTitleModeJob::TitleState5MessageClosed;
+    states[6] = &CTitleModeJob::TitleState6Idle;
+    states[7] = &CTitleModeJob::TitleState7Idle;
+    states[8] = &CTitleModeJob::TitleState8WaitForPlayer;
+    states[9] = &CTitleModeJob::TitleState9Idle;
+    states[10] = &CTitleModeJob::TitleState10WaitIdle;
+    states[11] = &CTitleModeJob::TitleState11ToMainMenu;
     m52 = D_1d1074;
     m56 = D_1d1090;
 }
@@ -300,14 +300,14 @@ void Sequence::CTitleModeJob::End()
     D_233f70.m16 = D_1d1a94.b;
 }
 
-/* @draft 0x0070ec us f_0070ec
+/* @draft 0x0070ec us TitleState0OpenLayer
    WHAT IT DOES: State 0: saves two game state words, then opens the title screen layer.
    Remaining difference (4 words): the two loads from D_233f70 and the two stores to D_1d1a94
    come out second word first; retail does the first word first. sched2 ranks the second
    load higher because its store's base register (v0) is reused right after the constructor
    call. The statement order, temporaries, an array, a struct copy (wrong base: D_233f70+12)
    and an inline setter all give the same order. */
-void Sequence::CTitleModeJob::f_0070ec()
+void Sequence::CTitleModeJob::TitleState0OpenLayer()
 {
     D_1d1a94.a = D_233f70.m12;
     D_1d1a94.b = D_233f70.m16;
@@ -318,10 +318,10 @@ void Sequence::CTitleModeJob::f_0070ec()
     f_018abc(&D_2301b0, 9);
 }
 
-/* @implements 0x007178 us f_007178
+/* @implements 0x007178 us TitleState1StartTitle
    WHAT IT DOES: State 1: once the screen reports it is ready, starts the title layer, releases
    four loaded packages, starts the title music and queues event 2. */
-void Sequence::CTitleModeJob::f_007178()
+void Sequence::CTitleModeJob::TitleState1StartTitle()
 {
     if (D_2301b0.IsStatus(4)) {
         D_2301b0.layer->v10(3);
@@ -335,10 +335,10 @@ void Sequence::CTitleModeJob::f_007178()
     }
 }
 
-/* @implements 0x00725c us f_00725c
+/* @implements 0x00725c us TitleState2CheckStickSpace
    WHAT IT DOES: State 2: reads the free space on the memory stick in kilobytes (0, with an
    error flag, when the stick cannot be asked), then starts the memory stick check. */
-void Sequence::CTitleModeJob::f_00725c()
+void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
 {
     m244 = 0;
     m240 = f_006094();
@@ -349,7 +349,7 @@ void Sequence::CTitleModeJob::f_00725c()
     f_01ad04(&D_23ba90, 1);
 }
 
-/* @implements 0x0072b0 us f_0072b0
+/* @implements 0x0072b0 us TitleState3StickResult
    WHAT IT DOES: State 3: when the memory stick check has finished, decides what the title
    tells the player: nothing special (0) when the check reports its first result; a stick
    that could not be read (1, also forgetting the insertion); otherwise, with no stick it
@@ -359,7 +359,7 @@ void Sequence::CTitleModeJob::f_00725c()
    The sub-object's pointer is read into a pointer-typed local before the test, so GCC's pointer
    heuristic predicts the call; the lower frequency after it lets the D_233f70 base outrank
    the notice's address in global allocation (s1 versus s3), as in retail. */
-void Sequence::CTitleModeJob::f_0072b0()
+void Sequence::CTitleModeJob::TitleState3StickResult()
 {
     if (!f_01ae50(&D_23ba90))
         return;
@@ -396,17 +396,17 @@ void Sequence::CTitleModeJob::f_0072b0()
     f_0182e4(&D_2301b0, &n);
 }
 
-/* @implements 0x0074d0 us f_0074d0
+/* @implements 0x0074d0 us TitleState4StickMessage
    WHAT IT DOES: State 4: opens the system message dialog about the memory stick. */
-void Sequence::CTitleModeJob::f_0074d0()
+void Sequence::CTitleModeJob::TitleState4StickMessage()
 {
     f_099718(D_2451f4, D_23ba90.m0);
 }
 
-/* @implements 0x0074f8 us f_0074f8
+/* @implements 0x0074f8 us TitleState5MessageClosed
    WHAT IT DOES: State 5: when the message dialog closes, starts the title layer normally,
    notifies the screen and queues event 2. */
-void Sequence::CTitleModeJob::f_0074f8()
+void Sequence::CTitleModeJob::TitleState5MessageClosed()
 {
     if (!f_0998d0(D_2451f4))
         return;
@@ -426,23 +426,23 @@ void Sequence::CTitleModeJob::f_0074f8()
     queue.Push(2);
 }
 
-/* @implements 0x007630 us f_007630
+/* @implements 0x007630 us TitleState6Idle
    WHAT IT DOES: State 6: nothing to do. */
-void Sequence::CTitleModeJob::f_007630()
+void Sequence::CTitleModeJob::TitleState6Idle()
 {
 }
 
-/* @implements 0x007638 us f_007638
+/* @implements 0x007638 us TitleState7Idle
    WHAT IT DOES: State 7: nothing to do. */
-void Sequence::CTitleModeJob::f_007638()
+void Sequence::CTitleModeJob::TitleState7Idle()
 {
 }
 
-/* @implements 0x007640 us f_007640
+/* @implements 0x007640 us TitleState8WaitForPlayer
    WHAT IT DOES: State 8: the title waiting for the player. When the layer reports a choice it
    queues event 6. Otherwise it keeps the high score display and the music going, and queues
    event 2 when the screen asks for it. */
-void Sequence::CTitleModeJob::f_007640()
+void Sequence::CTitleModeJob::TitleState8WaitForPlayer()
 {
     if (D_2301b0.layer->v10(3) == 1) {
         queue.Push(6);
@@ -456,23 +456,23 @@ void Sequence::CTitleModeJob::f_007640()
         queue.Push(2);
 }
 
-/* @implements 0x007760 us f_007760
+/* @implements 0x007760 us TitleState9Idle
    WHAT IT DOES: State 9: nothing to do. */
-void Sequence::CTitleModeJob::f_007760()
+void Sequence::CTitleModeJob::TitleState9Idle()
 {
 }
 
-/* @implements 0x007768 us f_007768
+/* @implements 0x007768 us TitleState10WaitIdle
    WHAT IT DOES: State 10: queues event 2 once the screen is idle. */
-void Sequence::CTitleModeJob::f_007768()
+void Sequence::CTitleModeJob::TitleState10WaitIdle()
 {
     if (D_2301b0.status == 0)
         queue.Push(2);
 }
 
-/* @implements 0x0077ac us f_0077ac
+/* @implements 0x0077ac us TitleState11ToMainMenu
    WHAT IT DOES: State 11: asks the game mode job to switch to mode 1 (the main menu). */
-void Sequence::CTitleModeJob::f_0077ac()
+void Sequence::CTitleModeJob::TitleState11ToMainMenu()
 {
     D_1e8ec4.f_0069ec(1);
 }

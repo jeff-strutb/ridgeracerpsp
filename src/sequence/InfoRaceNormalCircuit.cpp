@@ -286,15 +286,15 @@ public:
         memcpy(D_24063c, D_2407d0.Get("QualifyPos", (const char *)m4[0], 0), D_1a211c[1]);
         return D_24063c[0];
     }
-    int f_03f1c8();
-    int f_03f25c();
-    int f_03f2f0();
-    int f_03f394();
-    int f_03f480();
-    int f_03f51c();
-    int f_03f5b8();
-    void f_03f61c();
-    void f_03fb40();
+    int NormalCircuitCountdownState();
+    int NormalCircuitRaceState();
+    int NormalCircuitFinalLapState();
+    int NormalCircuitResultState();
+    int NormalCircuitFinishAfterFinalLap();
+    int NormalCircuitFinishAfterRace();
+    int NormalCircuitReplayState();
+    void NormalCircuitFinalLapsStep();
+    void NormalCircuitEarlyLapsStep();
 
     int frame() { return m4[3]; }
 
@@ -609,11 +609,11 @@ void CInfoRaceNormalCircuit::f_038a78()
     f_037f48(m80);
 }
 
-/* @implements 0x03f1c8 us f_03f1c8
+/* @implements 0x03f1c8 us NormalCircuitCountdownState
    WHAT IT DOES: the countdown state: records the car, advances the race clock and, once the
    countdown is over, starts the race (state 1, race phase 5) and schedules the first timed
    event two seconds on. */
-int CInfoRaceNormalCircuit::f_03f1c8()
+int CInfoRaceNormalCircuit::NormalCircuitCountdownState()
 {
     f_038a80(0);
     RaceInfo *ri = D_2408f0;
@@ -631,14 +631,14 @@ int CInfoRaceNormalCircuit::f_03f1c8()
     return 0;
 }
 
-/* @implements 0x03f25c us f_03f25c
+/* @implements 0x03f25c us NormalCircuitRaceState
    WHAT IT DOES: the race state: steps the race; when the laps are done goes to the finish
    (state 5, phase 3) for two seconds; advances the race clock. */
-int CInfoRaceNormalCircuit::f_03f25c()
+int CInfoRaceNormalCircuit::NormalCircuitRaceState()
 {
     if (m24 == 0)
         m36 = 1;
-    f_03fb40();
+    NormalCircuitEarlyLapsStep();
     RaceInfo *ri = D_2408f0;
     if (ri->m32 <= 0) {
         ri->m56 = 3;
@@ -654,14 +654,14 @@ int CInfoRaceNormalCircuit::f_03f25c()
     return 0;
 }
 
-/* @implements 0x03f2f0 us f_03f2f0
+/* @implements 0x03f2f0 us NormalCircuitFinalLapState
    WHAT IT DOES: the final lap state: as the race state through the other step, unless the
    car's finish is of kind 2; then goes to state 4. */
-int CInfoRaceNormalCircuit::f_03f2f0()
+int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
 {
     if (m24 == 0)
         m36 = 1;
-    f_03f61c();
+    NormalCircuitFinalLapsStep();
     RaceInfo *ri = D_2408f0;
     if (ri->m32 <= 0 && m104 != 2) {
         ri->m56 = 3;
@@ -676,14 +676,14 @@ int CInfoRaceNormalCircuit::f_03f2f0()
     return 0;
 }
 
-/* @draft 0x03f394 us f_03f394
+/* @draft 0x03f394 us NormalCircuitResultState
    WHAT IT DOES: the result state: steps the camera director and records its shot, records the
    car, advances the race clock and, outside the replay, schedules the end once the music
    allows (or after eight seconds).
    Remaining difference: retail loads D_2408f0 for the director's shot after setting up the
    call's argument, so the record pointer reuses the director's saved register (three saved
    registers); here the load comes first and a fourth saved register is used. */
-int CInfoRaceNormalCircuit::f_03f394()
+int CInfoRaceNormalCircuit::NormalCircuitResultState()
 {
     director.f_0ee788();
     D_2408f0->m220 = director.f_0ee6b8();
@@ -703,12 +703,12 @@ int CInfoRaceNormalCircuit::f_03f394()
     return 0;
 }
 
-/* @implements 0x03f480 us f_03f480
+/* @implements 0x03f480 us NormalCircuitFinishAfterFinalLap
    WHAT IT DOES: the finish state after the final lap step: when its two seconds are up (and
    the finish is not of kind 2) goes to the result (state 6, phase 4) and schedules the end. */
-int CInfoRaceNormalCircuit::f_03f480()
+int CInfoRaceNormalCircuit::NormalCircuitFinishAfterFinalLap()
 {
-    f_03f61c();
+    NormalCircuitFinalLapsStep();
     if (--m100 == 0 && m104 != 2) {
         D_2408f0->m56 = 4;
         state = 6;
@@ -724,11 +724,11 @@ int CInfoRaceNormalCircuit::f_03f480()
     return 0;
 }
 
-/* @implements 0x03f51c us f_03f51c
+/* @implements 0x03f51c us NormalCircuitFinishAfterRace
    WHAT IT DOES: the same finish state after the race step. */
-int CInfoRaceNormalCircuit::f_03f51c()
+int CInfoRaceNormalCircuit::NormalCircuitFinishAfterRace()
 {
-    f_03fb40();
+    NormalCircuitEarlyLapsStep();
     if (--m100 == 0 && m104 != 2) {
         D_2408f0->m56 = 4;
         state = 6;
@@ -744,11 +744,11 @@ int CInfoRaceNormalCircuit::f_03f51c()
     return 0;
 }
 
-/* @draft 0x03f5b8 us f_03f5b8
+/* @draft 0x03f5b8 us NormalCircuitReplayState
    WHAT IT DOES: the replay state: records the camera director's shot and the car.
    Remaining difference: the saved registers of D_2408f0's high part and of the loaded record
    pointer are swapped (retail s1/s2), and retail loads the pointer in the call's slot. */
-int CInfoRaceNormalCircuit::f_03f5b8()
+int CInfoRaceNormalCircuit::NormalCircuitReplayState()
 {
     D_2408f0->m220 = director.f_0ee6b8();
     D_2408f0->m104 = car->m124;
@@ -756,7 +756,7 @@ int CInfoRaceNormalCircuit::f_03f5b8()
     return 0;
 }
 
-/* @draft 0x03f61c us f_03f61c
+/* @draft 0x03f61c us NormalCircuitFinalLapsStep
    WHAT IT DOES: the race step of the final laps: records the car, steps the ranking, then asks
    the car's position tracker how far it is from the line. A car that reaches a new lap is
    noted (kind 1, or 2 when it is the race's last). Kind 1 closes the lap: its time, the
@@ -769,7 +769,7 @@ int CInfoRaceNormalCircuit::f_03f5b8()
    Remaining difference: two words, the same as the time attack's 0x0f013c. Retail keeps the
    sector end step's tracker result in a3, a register of its own; here it shares t0 with the
    first tracker result. */
-void CInfoRaceNormalCircuit::f_03f61c()
+void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
 {
     f_038a80(0);
     director.f_0ee76c();
@@ -899,13 +899,13 @@ void CInfoRaceNormalCircuit::f_03f61c()
         D_2408f0->m32 -= 50;
 }
 
-/* @implements 0x03fb40 us f_03fb40
+/* @implements 0x03fb40 us NormalCircuitEarlyLapsStep
    WHAT IT DOES: the race step before the final laps: records the car, steps the ranking and,
    once the car has crossed the line onto its first lap, notes the start line time, starts the
    lap clock and the race time and goes to the race state (state 2, phase 1). Then the ranking
    sort, the player's place and the director's shot, every other car's sector and lap times,
    and the race clock (held at 900000 while the ranking runs and the race is not over). */
-void CInfoRaceNormalCircuit::f_03fb40()
+void CInfoRaceNormalCircuit::NormalCircuitEarlyLapsStep()
 {
     f_038a80(0);
     director.f_0ee76c();

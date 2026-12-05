@@ -270,13 +270,13 @@ public:
     }
     int f_01dbc4(CModelHeader *data, int a, int b, int colour);
     void f_01dee4();
-    void f_01e14c(Mat *world, void *pos, void *vel, void *c);
-    void f_01e500(Mat *world);
-    void f_01e528(Mat *world, void *pos, void *vel, void *c);
+    void PlaceModelWithLights(Mat *world, void *pos, void *vel, void *c);
+    void PlaceModelDefaultLight(Mat *world);
+    void PlaceModelFromBody(Mat *world, void *pos, void *vel, void *c);
     void f_01e5d0(Mat *world);
     void f_01e648(CCarState *s, Mat *world, Vec4 *pos, Vec4 *vel, void *c);
     void f_01ed64(Mat *world);
-    void f_01edfc();
+    void ComputeShadowVectors();
     void f_01ee78();
     void f_01ee98();
     void f_01eebc(int arg);
@@ -325,15 +325,15 @@ public:
 typedef char CCarModelSize[sizeof(CCarModel) == 2736 ? 1 : -1];
 typedef char CModelSize[sizeof(CModel) == 1712 ? 1 : -1];
 
-float f_01df1c(float x);
-float f_01df34(float x);
-float f_01df48(float x);
-float f_01df78(float x);
-float f_01dfd8(float x);
-void f_01e028(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c);
-void f_01e094(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c);
-void f_01e0ec(Vec4 *pivot, Vec4 *at, Mat *out, float angle);
-void f_01edb8(float *out, Mat *m);
+float LightRiseFifth(float x);
+float LightFallFifth(float x);
+float LightFadeTenth(float x);
+float LightBrighten(float x);
+float LightDim(float x);
+void BuildFrontWheelMatrices(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c);
+void BuildRearWheelMatrices(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c);
+void BuildKnuckleMatrix(Vec4 *pivot, Vec4 *at, Mat *out, float angle);
+void TransformShadowVectors(float *out, Mat *m);
 
 extern Vec4 D_1d1750;
 extern Vec4 D_1d1760;
@@ -354,9 +354,9 @@ extern CColour12 D_1d1800[];
 unsigned char f_01f9bc(int i);
 unsigned char f_01f9d8(int i);
 unsigned char f_01f9f4(int i);
-unsigned char f_01fa70(int i);
-unsigned char f_01fa90(int i);
-unsigned char f_01fab0(int i);
+unsigned char LightColourRed(int i);
+unsigned char LightColourGreen(int i);
+unsigned char LightColourBlue(int i);
 unsigned int f_01fad0(int i);
 int D_23c0c0;
 int D_23c0c4;
@@ -486,24 +486,24 @@ void CCarModel::f_01dee4()
     f_026efc(&table);
 }
 
-/* @implements 0x01df1c us f_01df1c
+/* @implements 0x01df1c us LightRiseFifth
    WHAT IT DOES: Moves a light level a fifth of the way up towards full. */
-float f_01df1c(float x)
+float LightRiseFifth(float x)
 {
     return x + 0.2f - x * 0.2f;
 }
 
-/* @implements 0x01df34 us f_01df34
+/* @implements 0x01df34 us LightFallFifth
    WHAT IT DOES: Moves a light level a fifth of the way down towards off. */
-float f_01df34(float x)
+float LightFallFifth(float x)
 {
     return x - x * 0.2f;
 }
 
-/* @implements 0x01df48 us f_01df48
+/* @implements 0x01df48 us LightFadeTenth
    WHAT IT DOES: Fades a light level down by a tenth (twice), switching it off once it drops
    below a tenth. */
-float f_01df48(float x)
+float LightFadeTenth(float x)
 {
     x = x - x * 0.1f;
     if (x < 0.1f)
@@ -511,10 +511,10 @@ float f_01df48(float x)
     return x - x * 0.1f;
 }
 
-/* @implements 0x01df78 us f_01df78
+/* @implements 0x01df78 us LightBrighten
    WHAT IT DOES: Brightens a light level: slowly while below 0.8 (jumping to 0.8 once past
    0.05), faster above it, up to full. */
-float f_01df78(float x)
+float LightBrighten(float x)
 {
     if (x < 0.8f) {
         x += 0.01f;
@@ -528,10 +528,10 @@ float f_01df78(float x)
     return x;
 }
 
-/* @implements 0x01dfd8 us f_01dfd8
+/* @implements 0x01dfd8 us LightDim
    WHAT IT DOES: Dims a light level: down to 0.2 at once, then by 0.02 a frame, off below a
    tenth. */
-float f_01dfd8(float x)
+float LightDim(float x)
 {
     if (0.2f < x) {
         x = 0.2f;
@@ -543,11 +543,11 @@ float f_01dfd8(float x)
     return x;
 }
 
-/* @implements 0x01e028 us f_01e028
+/* @implements 0x01e028 us BuildFrontWheelMatrices
    WHAT IT DOES: Builds a front wheel's three matrices on the vector unit: its position (the
    physics wheel position scaled by the model scale), its steering and spin rotations, and the
    combined placement of the wheel at its mounting point. */
-void f_01e028(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c)
+void BuildFrontWheelMatrices(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c)
 {
     __asm__ volatile(
         "lv.q C030.q, 0(%0)\n"
@@ -579,10 +579,10 @@ void f_01e028(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c)
         : : "r"(pos), "r"(at), "r"(rot), "r"(a), "r"(b), "r"(c) : "memory");
 }
 
-/* @implements 0x01e094 us f_01e094
+/* @implements 0x01e094 us BuildRearWheelMatrices
    WHAT IT DOES: Builds a rear wheel's three matrices on the vector unit: its position, its
    spin rotation, and its placement at the mounting point (rear wheels do not steer). */
-void f_01e094(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c)
+void BuildRearWheelMatrices(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c)
 {
     __asm__ volatile(
         "lv.q C030.q, 0(%0)\n"
@@ -609,11 +609,11 @@ void f_01e094(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b, Mat *c)
         : : "r"(pos), "r"(at), "r"(rot), "r"(a), "r"(b), "r"(c) : "memory");
 }
 
-/* @implements 0x01e0ec us f_01e0ec
+/* @implements 0x01e0ec us BuildKnuckleMatrix
    WHAT IT DOES: Builds the matrix of a steering knuckle on the vector unit: the pivot's
    rotations, then the steering angle (added to the knuckle's own angle), placed at the
    pivot. */
-void f_01e0ec(Vec4 *pivot, Vec4 *at, Mat *out, float angle)
+void BuildKnuckleMatrix(Vec4 *pivot, Vec4 *at, Mat *out, float angle)
 {
     __asm__ volatile(
         "lv.q C430.q, 0(%0)\n"
@@ -715,7 +715,7 @@ static inline void VWheelScale(const Vec4 *scale)
 }
 
 
-/* @draft 0x01e14c us f_01e14c
+/* @draft 0x01e14c us PlaceModelWithLights
    WHAT IT DOES: Places the model for drawing. It clears the hidden flags, saves the current
    matrix, computes the model's world matrix and its inverse, builds the light matrices from
    the given position, velocity and lighting, then builds every wheel's matrices (the front
@@ -724,7 +724,7 @@ static inline void VWheelScale(const Vec4 *scale)
    Remaining difference: CSE keeps the body matrix and inverse addresses (this+432, this+368)
    in saved registers across the calls; retail recomputes each address before use, so its
    frame saves two registers fewer. */
-void CCarModel::f_01e14c(Mat *world, void *p, void *v, void *c)
+void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
 {
     Vec4 tmp;
     Mat save;
@@ -767,7 +767,7 @@ void CCarModel::f_01e14c(Mat *world, void *p, void *v, void *c)
         wrot.y = wheelRot[0].y;
         wrot.z = wheelRot[0].z;
     }
-    f_01e028(&wpos, &wheel[0], &wrot, &model.part[5], &model.part[1], &model.part[9]);
+    BuildFrontWheelMatrices(&wpos, &wheel[0], &wrot, &model.part[5], &model.part[1], &model.part[9]);
     wpos.x = wheel[1].x;
     wpos.y = wheel[1].y;
     wpos.z = wheel[1].z;
@@ -784,15 +784,15 @@ void CCarModel::f_01e14c(Mat *world, void *p, void *v, void *c)
         wrot.y = wheelRot[1].y;
         wrot.z = wheelRot[1].z;
     }
-    f_01e028(&wpos, &wheel[1], &wrot, &model.part[6], &model.part[2], &model.part[10]);
+    BuildFrontWheelMatrices(&wpos, &wheel[1], &wrot, &model.part[6], &model.part[2], &model.part[10]);
     wpos.x = wheel[2].x;
     wpos.y = wheel[2].y;
     wpos.z = wheel[2].z;
-    f_01e094(&wpos, &wheel[2], &wheelRot[2], &model.part[7], &model.part[3], &model.part[11]);
+    BuildRearWheelMatrices(&wpos, &wheel[2], &wheelRot[2], &model.part[7], &model.part[3], &model.part[11]);
     wpos.x = wheel[3].x;
     wpos.y = wheel[3].y;
     wpos.z = wheel[3].z;
-    f_01e094(&wpos, &wheel[3], &wheelRot[3], &model.part[8], &model.part[4], &model.part[12]);
+    BuildRearWheelMatrices(&wpos, &wheel[3], &wheelRot[3], &model.part[8], &model.part[4], &model.part[12]);
 
     if (mode == 1) {
         a = 0.0f;
@@ -806,7 +806,7 @@ void CCarModel::f_01e14c(Mat *world, void *p, void *v, void *c)
     } else {
         a = steer;
     }
-    f_01e0ec(&pivot[0], &knuckle[0], &model.part[13], a);
+    BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], a);
     if (mode == 1) {
         a = 0.0f;
         if (!(a <= wheelRot[1].y)) {
@@ -819,22 +819,22 @@ void CCarModel::f_01e14c(Mat *world, void *p, void *v, void *c)
     } else {
         a = steer;
     }
-    f_01e0ec(&pivot[1], &knuckle[1], &model.part[14], a);
-    f_01edfc();
+    BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], a);
+    ComputeShadowVectors();
     f_028e9c(&save);
 }
 
-/* @implements 0x01e500 us f_01e500
+/* @implements 0x01e500 us PlaceModelDefaultLight
    WHAT IT DOES: Places the model for drawing with the default lighting and no velocity. */
-void CCarModel::f_01e500(Mat *world)
+void CCarModel::PlaceModelDefaultLight(Mat *world)
 {
-    f_01e14c(world, &model.part[0].m[12], &model.part[0].m[4], D_1d1770);
+    PlaceModelWithLights(world, &model.part[0].m[12], &model.part[0].m[4], D_1d1770);
 }
 
-/* @implements 0x01e528 us f_01e528
+/* @implements 0x01e528 us PlaceModelFromBody
    WHAT IT DOES: Builds the model's own matrix from its position and rotation, stores it as the
    body matrix, and places the model for drawing. */
-void CCarModel::f_01e528(Mat *world, void *p, void *v, void *c)
+void CCarModel::PlaceModelFromBody(Mat *world, void *p, void *v, void *c)
 {
     Mat save;
 
@@ -844,7 +844,7 @@ void CCarModel::f_01e528(Mat *world, void *p, void *v, void *c)
     f_0286fc(rot.x, rot.y, rot.z);
     f_028d94(&model.part[0]);
     f_028e9c(&save);
-    f_01e14c(world, p, v, c);
+    PlaceModelWithLights(world, p, v, c);
 }
 
 /* @implements 0x01e5d0 us f_01e5d0
@@ -860,7 +860,7 @@ void CCarModel::f_01e5d0(Mat *world)
     f_0286fc(rot.x, rot.y, rot.z);
     f_028d94(&model.part[0]);
     f_028e9c(&save);
-    f_01e500(world);
+    PlaceModelDefaultLight(world);
 }
 
 /* Converts a level from 0 to 255 to a byte, as the game does (through an unsigned int). */
@@ -875,7 +875,7 @@ static inline unsigned char Level(float f)
    light levels, the steering in one mode and the engine glow in another, the body and inverse
    matrices, the light matrices (moving the light along the velocity), then every wheel's
    matrices and the steering knuckles.
-   Remaining difference: as in f_01e14c (matrix addresses held across calls), plus retail
+   Remaining difference: as in PlaceModelWithLights (matrix addresses held across calls), plus retail
    reads the car state word at +2112 with lw where this build narrows it to lbu; the soft
    double helpers __ltdf2 (0x164bc0) and __truncdfsf2 (0x164f7c) are not in libfuncs.csv. */
 void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
@@ -966,7 +966,7 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         wrot.z = s->wheelRot[1].z;
         rp = &wrot;
     }
-    f_01e028(&s->wheelPos[1], &wheel[0], rp, &model.part[5], &model.part[1], &model.part[9]);
+    BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], rp, &model.part[5], &model.part[1], &model.part[9]);
     rp = &s->wheelRot[0];
     if (mode == 1) {
         wrot.x = 0;
@@ -979,10 +979,10 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         wrot.z = s->wheelRot[0].z;
         rp = &wrot;
     }
-    f_01e028(&s->wheelPos[0], &wheel[1], rp, &model.part[6], &model.part[2], &model.part[10]);
-    f_01e094(&s->wheelPos[3], &wheel[2], &s->wheelRot[3], &model.part[7], &model.part[3],
+    BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], rp, &model.part[6], &model.part[2], &model.part[10]);
+    BuildRearWheelMatrices(&s->wheelPos[3], &wheel[2], &s->wheelRot[3], &model.part[7], &model.part[3],
              &model.part[11]);
-    f_01e094(&s->wheelPos[2], &wheel[3], &s->wheelRot[2], &model.part[8], &model.part[4],
+    BuildRearWheelMatrices(&s->wheelPos[2], &wheel[3], &s->wheelRot[2], &model.part[8], &model.part[4],
              &model.part[12]);
 
     if (mode == 1) {
@@ -997,7 +997,7 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     } else {
         a = steer;
     }
-    f_01e0ec(&pivot[0], &knuckle[0], &model.part[13], a);
+    BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], a);
     if (mode == 1) {
         a = 0.0f;
         if (!(a <= s->wheelRot[0].y)) {
@@ -1010,8 +1010,8 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     } else {
         a = steer;
     }
-    f_01e0ec(&pivot[1], &knuckle[1], &model.part[14], a);
-    f_01edfc();
+    BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], a);
+    ComputeShadowVectors();
     f_028e9c(&save);
 }
 
@@ -1027,10 +1027,10 @@ void CCarModel::f_01ed64(Mat *world)
     }
 }
 
-/* @implements 0x01edb8 us f_01edb8
+/* @implements 0x01edb8 us TransformShadowVectors
    WHAT IT DOES: Transforms the two shadow vectors (left on the vector unit) by a matrix's
    rotation and stores the six results interleaved. */
-void f_01edb8(float *out, Mat *m)
+void TransformShadowVectors(float *out, Mat *m)
 {
     __asm__ volatile(
         "lv.q C300.q, 0(%1)\n"
@@ -1052,10 +1052,10 @@ void f_01edb8(float *out, Mat *m)
         : : "r"(out), "r"(m) : "memory");
 }
 
-/* @implements 0x01edfc us f_01edfc
+/* @implements 0x01edfc us ComputeShadowVectors
    WHAT IT DOES: Computes the shadow vectors: the world matrix's first two columns, negated,
    stored for the body and transformed into each steering knuckle's frame. */
-void CCarModel::f_01edfc()
+void CCarModel::ComputeShadowVectors()
 {
     __asm__ volatile(
         "lv.s S400.s, 0(%0)\n"
@@ -1075,8 +1075,8 @@ void CCarModel::f_01edfc()
         "\tsv.s S402.s, 16(%0)\n"
         "\tsv.s S412.s, 20(%0)"
         : : "r"(model.m1232[0]) : "memory");
-    f_01edb8(model.m1232[13], &model.part[13]);
-    f_01edb8(model.m1232[14], &model.part[14]);
+    TransformShadowVectors(model.m1232[13], &model.part[13]);
+    TransformShadowVectors(model.m1232[14], &model.part[14]);
 }
 
 /* @implements 0x01ee78 us f_01ee78
@@ -1117,19 +1117,19 @@ void CCarModel::f_01eee4()
     float f;
 
     if (m2725) {
-        m2704 = f_01df1c(m2704);
+        m2704 = LightRiseFifth(m2704);
         if (steerMax != 0.0f) {
             steer = steer + 0.017453292f;
             if (!(steerMax <= steer))
                 goto levels;
             steer = steerMax;
         }
-        m2708 = f_01df1c(m2708);
-        m2712 = f_01df78(m2712);
+        m2708 = LightRiseFifth(m2708);
+        m2712 = LightBrighten(m2712);
     } else {
-        m2704 = f_01df34(m2704);
-        float g = m2708 = f_01df48(m2708);
-        f = m2712 = f_01dfd8(m2712);
+        m2704 = LightFallFifth(m2704);
+        float g = m2708 = LightFadeTenth(m2708);
+        f = m2712 = LightDim(m2712);
         if (!m2723)
             f = g;
         if (f == 0.0f && steerMax != 0.0f) {
@@ -1420,23 +1420,23 @@ unsigned int f_01fa10(int i)
     return r | g << 8 | b << 16;
 }
 
-/* @implements 0x01fa70 us f_01fa70
+/* @implements 0x01fa70 us LightColourRed
    WHAT IT DOES: Returns the red part of one of the light colours. */
-unsigned char f_01fa70(int i)
+unsigned char LightColourRed(int i)
 {
     return D_1d1800[i].r;
 }
 
-/* @implements 0x01fa90 us f_01fa90
+/* @implements 0x01fa90 us LightColourGreen
    WHAT IT DOES: Returns the green part of one of the light colours. */
-unsigned char f_01fa90(int i)
+unsigned char LightColourGreen(int i)
 {
     return D_1d1800[i].g;
 }
 
-/* @implements 0x01fab0 us f_01fab0
+/* @implements 0x01fab0 us LightColourBlue
    WHAT IT DOES: Returns the blue part of one of the light colours. */
-unsigned char f_01fab0(int i)
+unsigned char LightColourBlue(int i)
 {
     return D_1d1800[i].b;
 }
@@ -1445,22 +1445,22 @@ unsigned char f_01fab0(int i)
    WHAT IT DOES: Returns one of the light colours as a packed red, green, blue value. */
 unsigned int f_01fad0(int i)
 {
-    unsigned int r = f_01fa70(i);
-    unsigned int g = f_01fa90(i);
-    unsigned int b = f_01fab0(i);
+    unsigned int r = LightColourRed(i);
+    unsigned int g = LightColourGreen(i);
+    unsigned int b = LightColourBlue(i);
     return r | g << 8 | b << 16;
 }
 
-/* @implements 0x01fb30 us f_01fb30
+/* @implements 0x01fb30 us LightColour24
    WHAT IT DOES: Returns light colour 24 packed. */
-unsigned int f_01fb30(void)
+unsigned int LightColour24(void)
 {
     return f_01fad0(24);
 }
 
-/* @implements 0x01fb4c us f_01fb4c
+/* @implements 0x01fb4c us LightColour25
    WHAT IT DOES: Returns light colour 25 packed. */
-unsigned int f_01fb4c(void)
+unsigned int LightColour25(void)
 {
     return f_01fad0(25);
 }
