@@ -1,0 +1,4 @@
+addr,name,evidence
+0x1d88a0,g_mainLoopJob,main(): new System::CMainLoopJob stored here; End/Step/Begin virtual calls and delete go through it
+0x1d889c,g_powerCallbackId,main(): sceKernelCreateCallback("PowerCallback") result stored here then passed to scePowerRegisterCallback
+0x1b8ae0,g_dataDir,SetDataDir: sprintf(g_dataDir "disc0:%s") and LoadModule builds path from it with sprintf "%s%s"

@@ -38,26 +38,26 @@ public:
 }
 
 
-extern System::CMainLoopJob *D_1d88a0;
-extern SceUID D_1d889c;
-extern char D_1b8ae0[];
+extern System::CMainLoopJob *g_mainLoopJob;
+extern SceUID g_powerCallbackId;
+extern char g_dataDir[];
 extern char D_241810[];
 extern char D_1e8ec4[];
 
-/* @implements 0x0003f0 us f_0003f0
+/* @implements 0x0003f0 us ExitCallback
    WHAT IT DOES: Runs when the player quits from the system menu. It lets the main loop job
    shut down the game, frees the job, and tells the system the callback succeeded. */
-int f_0003f0(int arg1, int arg2, void *common)
+int ExitCallback(int arg1, int arg2, void *common)
 {
-    D_1d88a0->End();
-    delete D_1d88a0;
+    g_mainLoopJob->End();
+    delete g_mainLoopJob;
     return 0;
 }
 
-/* @implements 0x000430 us f_000430
+/* @implements 0x000430 us PowerCallback
    WHAT IT DOES: Runs on power events. When the console has finished resuming from sleep, it
    restarts the three subsystems that do not survive suspend. */
-int f_000430(int unknown, int powerInfo, void *common)
+int PowerCallback(int unknown, int powerInfo, void *common)
 {
     if (powerInfo & 0x10000) {
         f_08a998();
@@ -67,19 +67,19 @@ int f_000430(int unknown, int powerInfo, void *common)
     return 0;
 }
 
-/* @implements 0x000478 us f_000478
+/* @implements 0x000478 us SetDataDir
    WHAT IT DOES: Sets the folder every data file is loaded from, as disc0: followed by the
    given path. */
-void f_000478(const char *dir)
+void SetDataDir(const char *dir)
 {
-    sprintf(D_1b8ae0, "disc0:%s", dir);
+    sprintf(g_dataDir, "disc0:%s", dir);
 }
 
-/* @draft 0x0004a4 us f_0004a4
+/* @draft 0x0004a4 us LoadModule
    WHAT IT DOES: Loads and starts one system module from the data folder into the given memory
    partition. It returns the module's id; 0 if the file cannot be opened; or, after undoing
    whatever had already succeeded, the error code of the load or start that failed. */
-SceUID f_0004a4(const char *name, int partition)
+SceUID LoadModule(const char *name, int partition)
 {
     SceKernelLMOption option;
     char path[256];
@@ -87,7 +87,7 @@ SceUID f_0004a4(const char *name, int partition)
     SceUID fd, mod;
     int ret;
 
-    sprintf(path, "%s%s", D_1b8ae0, name);
+    sprintf(path, "%s%s", g_dataDir, name);
     memset(&option, 0, sizeof(option));
     option.size = sizeof(option);
     option.mpidtext = partition;
@@ -113,26 +113,26 @@ SceUID f_0004a4(const char *name, int partition)
     return ret;
 }
 
-/* @implements 0x0005c8 us f_0005c8
+/* @implements 0x0005c8 us LoadSystemModules
    WHAT IT DOES: Points the data folder at the game's data on the disc and loads every system
    module the game uses: the kernel-side helpers, sound, video and audio codecs, networking
    for ad hoc play, movie playback and ATRAC3plus music. */
-void f_0005c8(void)
+void LoadSystemModules(void)
 {
-    f_000478("/PSP_GAME/USRDIR/Data/");
-    f_0004a4("Module/kmodule/ifhandle.prx", 1);
-    f_0004a4("Module/kmodule/memab.prx", 1);
-    f_0004a4("Module/kmodule/pspnet_adhoc_auth.prx", 1);
-    f_0004a4("Module/kmodule/sc_sascore.prx", 1);
-    f_0004a4("Module/kmodule/videocodec.prx", 1);
-    f_0004a4("Module/kmodule/audiocodec.prx", 1);
-    f_0004a4("Module/kmodule/mpegbase.prx", 1);
-    f_0004a4("Module/module/pspnet.prx", 2);
-    f_0004a4("Module/module/pspnet_adhoc.prx", 2);
-    f_0004a4("Module/module/pspnet_adhocctl.prx", 2);
-    f_0004a4("Module/module/pspnet_adhoc_matching.prx", 2);
-    f_0004a4("Module/module/mpeg.prx", 2);
-    f_0004a4("Module/module/libatrac3plus.prx", 2);
+    SetDataDir("/PSP_GAME/USRDIR/Data/");
+    LoadModule("Module/kmodule/ifhandle.prx", 1);
+    LoadModule("Module/kmodule/memab.prx", 1);
+    LoadModule("Module/kmodule/pspnet_adhoc_auth.prx", 1);
+    LoadModule("Module/kmodule/sc_sascore.prx", 1);
+    LoadModule("Module/kmodule/videocodec.prx", 1);
+    LoadModule("Module/kmodule/audiocodec.prx", 1);
+    LoadModule("Module/kmodule/mpegbase.prx", 1);
+    LoadModule("Module/module/pspnet.prx", 2);
+    LoadModule("Module/module/pspnet_adhoc.prx", 2);
+    LoadModule("Module/module/pspnet_adhocctl.prx", 2);
+    LoadModule("Module/module/pspnet_adhoc_matching.prx", 2);
+    LoadModule("Module/module/mpeg.prx", 2);
+    LoadModule("Module/module/libatrac3plus.prx", 2);
 }
 
 /* @implements 0x0006b8 us main
@@ -146,22 +146,22 @@ int main(void)
 
     sceUtilityGetSystemParamInt(8, &language);
     f_01c1e4(language);
-    sceKernelRegisterExitCallback(sceKernelCreateCallback("exit", f_0003f0, 0));
-    D_1d889c = sceKernelCreateCallback("PowerCallback", f_000430, 0);
-    scePowerRegisterCallback(0, D_1d889c);
+    sceKernelRegisterExitCallback(sceKernelCreateCallback("exit", ExitCallback, 0));
+    g_powerCallbackId = sceKernelCreateCallback("PowerCallback", PowerCallback, 0);
+    scePowerRegisterCallback(0, g_powerCallbackId);
     sceKernelChangeCurrentThreadAttr(0, 0x4000);
     sceKernelChangeThreadPriority(0, 111);
-    D_1d88a0 = new System::CMainLoopJob;
-    D_1d88a0->f_000810();
+    g_mainLoopJob = new System::CMainLoopJob;
+    g_mainLoopJob->f_000810();
     sceIoAssign("disc0:", "umd0:", "isofs0:", 1, 0, 0);
-    f_0005c8();
+    LoadSystemModules();
     sceCtrlSetSamplingMode(1);
     sceCtrlSetSamplingCycle(0);
-    D_1d88a0->m16 = D_1e8ec4;
-    D_1d88a0->Begin();
-    while (!D_1d88a0->Step())
+    g_mainLoopJob->m16 = D_1e8ec4;
+    g_mainLoopJob->Begin();
+    while (!g_mainLoopJob->Step())
         ;
-    D_1d88a0->End();
-    delete D_1d88a0;
+    g_mainLoopJob->End();
+    delete g_mainLoopJob;
     return 0;
 }
