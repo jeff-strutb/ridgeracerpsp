@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 extern "C" {
-int f_126f1c(const char *fmt, ...);
+int ErrorPrint(const char *fmt, ...);
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
@@ -77,17 +77,17 @@ public:
     CStartingGridManager();
     ~CStartingGridManager();
 
-    void f_083af4(int n);
-    int f_083b5c();
-    int f_083bd4(int id);
-    void f_083c18();
-    int f_083ce4();
-    int f_083d18();
-    void f_083d20(GridMsg *d);
-    void f_083dac(GridMsg *s);
-    void f_083e38();
-    void f_083e58(unsigned int id);
-    int f_083e98();
+    void BeginEntry(int n);
+    int TakeFirstFree();
+    int TakeEntry(int id);
+    void DealPositions();
+    int CountTaken();
+    int MessageSize();
+    void WriteMessage(GridMsg *d);
+    void ReadMessage(GridMsg *s);
+    void ClearOwn();
+    void MarkOwn(unsigned int id);
+    int MarkFirstOtherAsOwn();
 
     signed char count;
     signed char taken[8];
@@ -112,14 +112,17 @@ CStartingGridManager::~CStartingGridManager()
 {
 }
 
-/* @implements 0x083af4 us f_083af4
+/* @implements 0x083af4 us _ZN20CStartingGridManager10BeginEntryEi
    WHAT IT DOES: Starts a new entry for n places (at most 8): no entry is taken and no grid
-   position is dealt. */
-void CStartingGridManager::f_083af4(int n)
+   position is dealt.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: int n; exit: none */
+void CStartingGridManager::BeginEntry(int n)
 {
     count = n;
     if (count >= 9) {
-        f_126f1c("CStartingGridManager:Err in Begin()");
+        ErrorPrint("CStartingGridManager:Err in Begin()");
         count = 8;
     }
     for (int i = 0; i < 8; i++) {
@@ -128,12 +131,15 @@ void CStartingGridManager::f_083af4(int n)
     }
 }
 
-/* @implements 0x083b5c us f_083b5c
+/* @implements 0x083b5c us _ZN20CStartingGridManager13TakeFirstFreeEv
    WHAT IT DOES: Hands out the first free entry number and marks it taken. Returns -1 when
-   all places are taken. */
-int CStartingGridManager::f_083b5c()
+   all places are taken.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: none; exit: returns int */
+int CStartingGridManager::TakeFirstFree()
 {
-    int n = f_083ce4();
+    int n = CountTaken();
     if ((n >= count) | (n >= 9))
         return -1;
     for (int i = 0; i < 8; i++) {
@@ -145,27 +151,33 @@ int CStartingGridManager::f_083b5c()
     return -1;
 }
 
-/* @implements 0x083bd4 us f_083bd4
+/* @implements 0x083bd4 us _ZN20CStartingGridManager9TakeEntryEi
    WHAT IT DOES: Takes the given entry number. Returns it, or -1 (with an error message) when
-   it was taken already. */
-int CStartingGridManager::f_083bd4(int id)
+   it was taken already.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: int id; exit: returns int */
+int CStartingGridManager::TakeEntry(int id)
 {
     if (taken[id] == 0) {
         taken[id] = 1;
     } else {
-        f_126f1c("CANNOT GET STARTING GRID ID");
+        ErrorPrint("CANNOT GET STARTING GRID ID");
         id = -1;
     }
     return id;
 }
 
-/* @implements 0x083c18 us f_083c18
+/* @implements 0x083c18 us _ZN20CStartingGridManager13DealPositionsEv
    WHAT IT DOES: Deals the grid positions 1, 2, 3... to the taken entries in a random order:
    each round picks one of the entries still without a position at random. As in retail, a
-   round that finds no such entry stores its position one byte past the array. */
-void CStartingGridManager::f_083c18()
+   round that finds no such entry stores its position one byte past the array.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: none; exit: none */
+void CStartingGridManager::DealPositions()
 {
-    int n = f_083ce4();
+    int n = CountTaken();
     int k = 0;
     do {
         int r = rand() % (n - k);
@@ -182,9 +194,12 @@ void CStartingGridManager::f_083c18()
     } while (n - k > 0);
 }
 
-/* @implements 0x083ce4 us f_083ce4
-   WHAT IT DOES: Counts the taken entries. */
-int CStartingGridManager::f_083ce4()
+/* @implements 0x083ce4 us _ZN20CStartingGridManager10CountTakenEv
+   WHAT IT DOES: Counts the taken entries.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: none; exit: returns int */
+int CStartingGridManager::CountTaken()
 {
     int n = 0;
     for (int i = 0; i < 8; i++)
@@ -193,54 +208,72 @@ int CStartingGridManager::f_083ce4()
     return n;
 }
 
-/* @implements 0x083d18 us f_083d18
-   WHAT IT DOES: The size of the message the manager is sent as. */
-int CStartingGridManager::f_083d18()
+/* @implements 0x083d18 us _ZN20CStartingGridManager11MessageSizeEv
+   WHAT IT DOES: The size of the message the manager is sent as.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: none; exit: returns int */
+int CStartingGridManager::MessageSize()
 {
     return 17;
 }
 
-/* @implements 0x083d20 us f_083d20
-   WHAT IT DOES: Writes the message: the place count, the taken flags and the positions. */
-void CStartingGridManager::f_083d20(GridMsg *d)
+/* @implements 0x083d20 us _ZN20CStartingGridManager12WriteMessageEP7GridMsg
+   WHAT IT DOES: Writes the message: the place count, the taken flags and the positions.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: GridMsg *d; exit: none */
+void CStartingGridManager::WriteMessage(GridMsg *d)
 {
     d->count = count;
     *(Flags8 *)d->taken.f = *(Flags8 *)taken;
     *(Flags8 *)d->pos.f = *(Flags8 *)pos;
 }
 
-/* @implements 0x083dac us f_083dac
-   WHAT IT DOES: Reads a received message back into the manager. */
-void CStartingGridManager::f_083dac(GridMsg *s)
+/* @implements 0x083dac us _ZN20CStartingGridManager11ReadMessageEP7GridMsg
+   WHAT IT DOES: Reads a received message back into the manager.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: GridMsg *s; exit: none */
+void CStartingGridManager::ReadMessage(GridMsg *s)
 {
     count = s->count;
     *(Flags8 *)taken = s->taken;
     *(Flags8 *)pos = s->pos;
 }
 
-/* @implements 0x083e38 us f_083e38
-   WHAT IT DOES: Clears the "my own console" flags. */
-void CStartingGridManager::f_083e38()
+/* @implements 0x083e38 us _ZN20CStartingGridManager8ClearOwnEv
+   WHAT IT DOES: Clears the "my own console" flags.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: none; exit: none */
+void CStartingGridManager::ClearOwn()
 {
     for (int i = 0; i < 8; i++)
         mine[i] = 0;
 }
 
-/* @implements 0x083e58 us f_083e58
+/* @implements 0x083e58 us _ZN20CStartingGridManager7MarkOwnEj
    WHAT IT DOES: Marks an entry number as this console's own (an error message when it is out
-   of range). */
-void CStartingGridManager::f_083e58(unsigned int id)
+   of range).
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: unsigned int id; exit: none */
+void CStartingGridManager::MarkOwn(unsigned int id)
 {
     if (id < 8)
         mine[id] = 1;
     else
-        f_126f1c("CStartingGridManager::CheckMyID Error");
+        ErrorPrint("CStartingGridManager::CheckMyID Error");
 }
 
-/* @implements 0x083e98 us f_083e98
+/* @implements 0x083e98 us _ZN20CStartingGridManager19MarkFirstOtherAsOwnEv
    WHAT IT DOES: Finds the first taken entry that is not this console's own and marks it as
-   own (the flag is copied from the taken flag). Returns its number, or -1. */
-int CStartingGridManager::f_083e98()
+   own (the flag is copied from the taken flag). Returns its number, or -1.
+   HOW: walks the entries table (at most 8 places) with the taken, own and position flags; random numbers for the dealing
+   WAITS: no
+   entry: none; exit: returns int */
+int CStartingGridManager::MarkFirstOtherAsOwn()
 {
     for (int i = 0; i < 8; i++) {
         int t = taken[i];
