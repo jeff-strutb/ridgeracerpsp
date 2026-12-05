@@ -794,6 +794,34 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     load (`lw a2,LC / lw a3,LC+4`, which gas expands to lui/lw pairs), as in the Math.E ... SQRT2
     constructors (w45). Compare rule 6.
 
+136. **A GU vertex written as four byte stores per word is a store to a packed struct**
+    (`struct { unsigned color, x, y, z; } __attribute__((packed))`): GCC splits each unaligned word
+    store into srl 24/8/16 plus sb, and sched gives retail's order; explicit byte statements cannot
+    (0x0459d0, 0x045c14 EXACT, 580 B each, w78).
+137. **Float constants are literals, not globals**: retail .rodata has a per-function pool (255.0f,
+    then 2^31 for the unsigned conversion). Spelled `extern float D_...` the load is not hoisted out
+    of a loop with byte stores (they may alias it); as a literal loop.c hoists it (w78).
+138. **A colour packed in one expression gets a fresh pseudo per `|`** (`(r&0xff)|(g&0xff)<<8|...`,
+    retail a0, a0, v1, v0); a `c |=` accumulator keeps one register (w78).
+139. **Let loop.c make the induction pointer**: its init is placed after the hoisted invariants; an
+    explicit cursor written before the loop is issued first by sched1 (0x0459d0, w78).
+140. **Read an entry pointer, then advance it in its own statement** (`char *e = *(char **)(s + 36);
+    e += a1 * 172;`): the load writes e's own register; the one-line form loads into a temporary
+    local-alloc cannot tie. 0x04c668, 0x04c0a8 EXACT; 0x04c3c8 38 -> 22 words, 0x04c278 40 -> 22,
+    0x04bf6c 56 -> 50; 0x04c910 and 0x04ca04 got worse with it, so check per function (w78).
+141. **A dead iterator store retail keeps**: a 16-byte local whose int node word is written twice and
+    never read, with the load between the two stores also typed int (it may read the slot), so flow
+    keeps both stores; retail's frame has the 16 bytes at sp+0 (0x052788 EXACT, 132 B, w78).
+142. **A raw call result kept in s0 across a destructor, with 1/0 made by branches**: close the
+    local's scope before the test, `{ Pr tmp(..); r = call(..); } if (r) return 1; ... return 0;`.
+    The shared false block's two predecessors stop if-conversion making an sltu (0x05de94 EXACT,
+    w78).
+143. **No landing pad in retail means the local has no destructor**: use a POD and reset it
+    explicitly on each path (0x05dbf4 EXACT, w78).
+144. **Keep a byte unsigned all the way to a byte-field store**: a `char` constructor parameter
+    sign-extends the promoted argument and combine folds that into lb where retail has lbu
+    (0x0692fc, w78). Compare rules 30, 41 and 92.
+
 ## Shared facts
 
 Layouts, globals and callees that several files use. Name them the same way everywhere.
@@ -1170,3 +1198,12 @@ Narrowed causes. A writer who hits the same symptom adds to the entry instead of
   retail) (w69). 0x0e3a9c FindGroundPolygon (2 words: hoisted `move a1,s1` (run-off arm, insn 77)
   before `move a0,s0` (road arm, insn 63)), 0x0e29b8 (7 of 39 words), 0x02e8e8, 0x0e428c (9 words),
   0x0e5460/0x0e55c0 RcoViewer (FPR assignment of four constants) (w61).
+- **A call arm laid out of line in retail** (0x060ac4, w78): retail's branch estimate was below 50;
+  ours is 61.7, the bp dump's Dempster-Shafer combination of the opcode-positive heuristic (21) and
+  the call heuristic (70). Retail's signed compare with 0 somehow escaped the opcode heuristic.
+- **Copy-construct into node+16** (0x066f5c, 0x066e1c, w78): retail writes the words off the node
+  pointer; ours writes through the constructor's `this`, which is cse's canonical register for
+  node+16. The pair case 0x066fe0 matches.
+- **Combine distributes `(hi + 1.0f) * (1/64)` where retail keeps the add** (the min/max tail family,
+  0x04c3c8 and siblings, w78). Writing `/ 64.0f` gives the same bytes.
+- **0x061c7c uninitialized_copy** (w78): retail keeps an extra pointer copy of `first`.
