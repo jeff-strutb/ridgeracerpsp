@@ -58,12 +58,12 @@ struct Eye1Param {
 extern "C" {
 void WrapAngleSplitTurn(CamCtrl::Angle *);
 float TanRational(float a);
-void f_09c720(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
+void QuatRotateVector(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
 extern "C" void _ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
 extern "C" void _ZN5Mat3411RotatePlaneE5Angleii(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
-void f_09fd1c(CamCtrl::M34 *m, void *q);
-void f_0a12ac(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
-void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
+void QuatToMat34(CamCtrl::M34 *m, void *q);
+void MulMat44Mat44Mat44ColRow3(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 }
 
 namespace CamCtrl {
@@ -96,7 +96,7 @@ struct Rot {
 inline M34 FromQuat(float *q)
 {
     M34 m;
-    f_09fd1c(&m, q);
+    QuatToMat34(&m, q);
     return m;
 }
 
@@ -104,7 +104,7 @@ inline M34 FromQuat(float *q)
 inline M34 Mul(const M34 &a, const M34 &b)
 {
     M34 r;
-    f_0a12ac(&r, (M34 *)&a, (M34 *)&b);
+    MulMat44Mat44Mat44ColRow3(&r, (M34 *)&a, (M34 *)&b);
     return r;
 }
 
@@ -273,10 +273,10 @@ void CCamEye1::f_07f5e8()
 {
     Rot rot(0, 0, 0);
     Vec4 v1, v2, t;
-    f_09c720(&t, &Car()->q, &ofs);
+    QuatRotateVector(&t, &Car()->q, &ofs);
     v1 = t;
     Vec4 u(0.0f, 1000.0f, 0.0f, 1.0f);
-    f_09c720(&t, &Car()->q, &u);
+    QuatRotateVector(&t, &Car()->q, &u);
     v2 = t;
     v1.x += Car()->pos.x;
     v1.y += Car()->pos.y;
@@ -292,7 +292,7 @@ void CCamEye1::f_07f5e8()
     _ZN5Mat3411RotatePlaneE5Angleii(&m, ang, 1, 2);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     *(Vec4 *)&rot = out;
     E1Aux *aux = (E1Aux *)m48;
     rot.r[2].a.f += aux->m20 * 1.5f * 9.5873e-05f * 1.5f;

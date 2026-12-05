@@ -23,7 +23,7 @@ extern "C" void _ZN3Car9CRidgeCarC2Ev(void *car);
 void f_0b6904(void *car);
 void Vec3ScaleSelf(Vec4 *v, float len);
 void WrapAngleSplitTurn(float *a);
-void f_0a6d4c(Vec4 *out, void *m, Vec4 *v);
+void Vec3SetTransformedPointMat43pWrap(Vec4 *out, void *m, Vec4 *v);
 void f_0be874(void *list, void *car);
 void f_0b1ccc(void *a, void *b, Vec3 *out);
 void f_0fe8a4(void *car);
@@ -298,7 +298,7 @@ int CRidgeMycar::f_0bfcd4()
     int i;
     Vec4 t;
     for (i = 0; i < 4; i++) {
-        f_0a6d4c(&t, p->m768, &p->m64[i]);
+        Vec3SetTransformedPointMat43pWrap(&t, p->m768, &p->m64[i]);
         *(Vec3 *)&p->m128[i] = *(Vec3 *)&t;
         p->m128[i].w = 1.0f;
         p->m128[i].y = -p->m128[i].y;

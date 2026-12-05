@@ -50,12 +50,12 @@ struct M34 {
 extern "C" {
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 float TanRational(float a);
-void f_09c720(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
+void QuatRotateVector(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
 extern "C" CamCtrl::M34 *_ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
 extern "C" CamCtrl::M34 *_ZN5Mat3411RotatePlaneE5Angleii(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
-void f_09fd1c(CamCtrl::M34 *m, void *q);
-CamCtrl::M34 *f_0a12ac(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
-void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
+void QuatToMat34(CamCtrl::M34 *m, void *q);
+CamCtrl::M34 *MulMat44Mat44Mat44ColRow3(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 }
 
 namespace CamCtrl {
@@ -88,7 +88,7 @@ struct Rot {
 inline M34 FromQuat(float *q)
 {
     M34 m;
-    f_09fd1c(&m, q);
+    QuatToMat34(&m, q);
     return m;
 }
 
@@ -96,7 +96,7 @@ inline M34 FromQuat(float *q)
 inline M34 Mul(const M34 &a, const M34 &b)
 {
     M34 r;
-    f_0a12ac(&r, (M34 *)&a, (M34 *)&b);
+    MulMat44Mat44Mat44ColRow3(&r, (M34 *)&a, (M34 *)&b);
     return r;
 }
 
@@ -265,7 +265,7 @@ void CCamDammyEye1::f_07f5e8()
     Vec4 ofs(0.0f, Car()->m7680->m448 * 0.9f, -100.0f, 1.0f);
     Vec4 p(ofs.x, ofs.y + 0.0f, ofs.z, ofs.w);
     Vec4 t;
-    f_09c720(&t, &Car()->q, &p);
+    QuatRotateVector(&t, &Car()->q, &p);
     eye = t;
     eye.x += Car()->pos.x;
     eye.y += Car()->pos.y;
@@ -283,7 +283,7 @@ void CCamDammyEye1::f_07f5e8()
     _ZN5Mat3411RotatePlaneE5Angleii(&m, a2, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     *(Vec4 *)&rot = out;
     DView *v = View();
     v->m608 = rot.r[0].a;
@@ -386,7 +386,7 @@ void CCamDammyEye3::f_07f5e8()
     Vec4 ofs(0.0f, Car()->m7680->m448 + 800.0f, 5000.0f, 1.0f);
     Vec4 p(ofs.x, ofs.y + 0.0f, ofs.z, ofs.w);
     Vec4 t;
-    f_09c720(&t, &Car()->q, &p);
+    QuatRotateVector(&t, &Car()->q, &p);
     eye = t;
     eye.x += Car()->pos.x;
     eye.y += Car()->pos.y;
@@ -404,7 +404,7 @@ void CCamDammyEye3::f_07f5e8()
     _ZN5Mat3411RotatePlaneE5Angleii(&m, a2, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     *(Vec4 *)&rot = out;
     DView *v = View();
     v->m608 = rot.r[0].a;

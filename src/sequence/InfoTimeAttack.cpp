@@ -16,14 +16,14 @@ void f_0ee76c(void *);
 void f_0ee1d8(void *, int);
 int f_0ee66c(void *);
 void f_0ee704(void *, int, int);
-int f_0a8d5c(void *pos, float *at, int a, int b, int c);
+int CrossingStep(void *pos, float *at, int a, int b, int c);
 void f_037d50(void *);
 extern "C" void _ZN17CPlayerInputProxy2DoEv(void *);
 int f_094254(void *);
-float f_0eede0(int count, int n, float x);
+float SectorDistanceToTime(int count, int n, float x);
 }
 extern char g_radioInterface[];
-extern int D_27eccc;
+extern int g_racePhase;
 
 /* A row of a table named by its interned name, as the lookups return it (see
    src/sequence/RaceSetup.cpp). */
@@ -175,7 +175,7 @@ struct TimeAttackSetup {
     int m0[2];
     int m8;
 };
-extern TimeAttackSetup D_23f7f0;
+extern TimeAttackSetup g_courseAreas;
 
 /* The game's settings that pause the race. */
 struct GameFlags {
@@ -539,8 +539,8 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     ri->m56 = 0;
     ri->m204 = ctrl->m32;
     ri->m208 = ctrl->m28;
-    D_27eccc = 0;
-    director.Init(ctrl, ri->course, m32 >= 0, D_23f7f0.m8);
+    g_racePhase = 0;
+    director.Init(ctrl, ri->course, m32 >= 0, g_courseAreas.m8);
     ri = g_raceInfoOwner;
     ri->m212 = director.Standing();
     ri->m220 = m32 >= 0 ? (int)s->m24->f_03b518(1) : 0;
@@ -624,7 +624,7 @@ void CInfoTimeAttack::f_038a64()
     }
     for (int i = 0; i < g_raceInfo->m36; i++) {
         if (g_raceResult.best[i] > 0)
-            g_raceResult.lap[i] = f_0eede0(g_raceResult.best[i], 1, D_23f7f0.m8);
+            g_raceResult.lap[i] = SectorDistanceToTime(g_raceResult.best[i], 1, g_courseAreas.m8);
         else
             g_raceResult.lap[i] = 0;
     }
@@ -666,7 +666,7 @@ int CInfoTimeAttack::f_0efcc8()
     if (ri->m48 >= 0) {
         state = 1;
         ri->m56 = 5;
-        D_27eccc = 5;
+        g_racePhase = 5;
         car->m124 = 0;
         if (m24 == 0)
             m44 = m4[3] + 120;
@@ -689,7 +689,7 @@ int CInfoTimeAttack::f_0efd5c()
     RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0) {
         ri->m56 = 3;
-        D_27eccc = 3;
+        g_racePhase = 3;
         car->m124 = 3;
         state = 5;
         m104 = 120;
@@ -697,7 +697,7 @@ int CInfoTimeAttack::f_0efd5c()
     }
     if (car->m6264 * 0.009765f < m160) {
         ri->m56 = 7;
-        D_27eccc = 7;
+        g_racePhase = 7;
         car->m124 = 5;
         state = 6;
         m72 = 1;
@@ -722,7 +722,7 @@ int CInfoTimeAttack::f_0efe5c()
     RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0 && m108 != 2) {
         ri->m56 = 3;
-        D_27eccc = 3;
+        g_racePhase = 3;
         car->m124 = 3;
         state = 4;
         m104 = 120;
@@ -829,7 +829,7 @@ void CInfoTimeAttack::f_0f013c()
     int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
-    int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
+    int r = CrossingStep(car->m2128, &at, 50, 3, ph);
     if (r < -2) {
         m108 = 0;
     } else {
@@ -857,7 +857,7 @@ void CInfoTimeAttack::f_0f013c()
         int clk2 = ri->m132;
         int ph2 = clk2 / 3;
         ph2 = clk2 - ph2 * 3;
-        r = f_0a8d5c(car->m2128, &at2, 50, 3, ph2);
+        r = CrossingStep(car->m2128, &at2, 50, 3, ph2);
         if (r >= -2 && car->m2212 == lap) {
             RaceInfo *q = g_raceInfoOwner;
             RaceLaps *l2 = q->m200;
@@ -884,7 +884,7 @@ void CInfoTimeAttack::f_0f013c()
         ri->m136 = ri->m48 + r;
         car->m124 = 1;
         ri->m56 = 2;
-        D_27eccc = 2;
+        g_racePhase = 2;
         state = 3;
         if (m24 == 0) {
             if (m28 < 0)
@@ -937,7 +937,7 @@ void CInfoTimeAttack::f_0f013c()
         float at3 = g_raceInfoOwner->m200->m2392[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
+        int r3 = CrossingStep(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
         RaceLaps *l3 = g_raceInfoOwner->m200;
@@ -966,7 +966,7 @@ void CInfoTimeAttack::f_0f0638()
     int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
-    int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
+    int r = CrossingStep(car->m2128, &at, 50, 3, ph);
     if (r < -2) {
         m108 = 0;
     } else {
@@ -983,7 +983,7 @@ void CInfoTimeAttack::f_0f0638()
         ri->m132 = ri->m116 = 50 - r;
         state = 2;
         ri->m56 = 1;
-        D_27eccc = 1;
+        g_racePhase = 1;
     }
     director.f_0ee1d8(0);
     RaceInfo *ri = g_raceInfoOwner;
@@ -1000,7 +1000,7 @@ void CInfoTimeAttack::f_0f0638()
         float at3 = g_raceInfoOwner->m200->m2392[s3];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
+        int r3 = CrossingStep(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
         RaceLaps *l3 = g_raceInfoOwner->m200;

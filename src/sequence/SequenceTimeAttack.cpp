@@ -78,7 +78,7 @@ extern CourseSel D_27ecd0;
 
 extern char g_radioInterface[];
 extern char g_bgm[];
-extern char D_23be80[];
+extern char g_raceSound[];
 extern char D_2402e0[];
 
 /* The sound player. */
@@ -329,7 +329,7 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     v[1].m656 = 3;
     void *car = m32->f_03b518(0);
     f_07dff0(m52, &m36[0], &m36[1], car, m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
-    f_01d17c(D_23be80, m4, m32->m12 + m32->m16, m32->m32, m36, 0);
+    f_01d17c(g_raceSound, m4, m32->m12 + m32->m16, m32->m32, m36, 0);
     {
         Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", m4, 0, 0));
         f_0941c8(g_radioInterface, c.a);
@@ -365,7 +365,7 @@ void CSequenceTimeAttack::f_038fe4()
     f_0eae7c(this);
     f_031d4c(D_2402e0);
     f_094214(g_radioInterface);
-    f_01d934(D_23be80);
+    f_01d934(g_raceSound);
     f_08d7f0(m48);
     g_currentOverlay->v3(0);
     m40->v4();

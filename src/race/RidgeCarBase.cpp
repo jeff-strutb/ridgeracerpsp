@@ -22,30 +22,30 @@ void f_0b6e44(void *);
 void f_0b89e8(void *);
 void f_0b8884(void *);
 void f_0a74cc(void *);
-void f_09b070(void *out, void *m, int axis);
+void QuatToEulerDup(void *out, void *m, int axis);
 void f_0bd234(void *o, float a, float b);
-void *f_0a5ea4(void *out, void *m, float f);
-void *f_0a5dc8(void *d, void *b);
-float f_0a65c4(void *v);
+void *Vec3ScaleInl(void *out, void *m, float f);
+void *Vec3AddSelf(void *d, void *b);
+float Vec3LengthInl(void *v);
 void f_0bc954(void *o, float a, float b, float c, float d, float e, float g, float h);
-void f_0a6d4c(void *out, void *m, void *v);
+void Vec3SetTransformedPointMat43pWrap(void *out, void *m, void *v);
 void f_0be874(void *list, void *car);
-float *f_099b98(float *a);
-void f_0a5e1c(void *v, float len);
+float *WrapAngleSplitTurn(float *a);
+void Vec3ScaleSelf(void *v, float len);
 
-void f_0e2f9c(void *m, float a, float b, int i, float *o1, float *o2);
-int f_0e2690(void *m, int i);
-float f_0e2260(void *m, int i);
-float f_09a9dc(float x, float z);
-void f_0a6bf4(void *out, void *m, void *v);
-float f_0c2bd0(float a, float b);
+void CourseAreas8f_0e2f9c(void *m, float a, float b, int i, float *o1, float *o2);
+int CourseAreas8f_0e2690(void *m, int i);
+float CourseAreas8f_0e2260(void *m, int i);
+float Atan2Poly(float x, float z);
+void Vec3TransformBankE100(void *out, void *m, void *v);
+float AngleDifference(float a, float b);
 }
 
 struct MapMgr {
     char m0[12240];
     char m12240[1];
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 struct CTable {
     int m0;
     int m4;
@@ -53,10 +53,10 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern CTable D_240740;
-extern CTable D_2407a8;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern CTable g_carDataBase;
+extern CTable g_courseDataBase;
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 extern "C" {
 char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
 char *f_036984(CTable *t, char *key, int i, int *index, int count);
@@ -88,7 +88,7 @@ struct V4w {
 extern void *D_2456d0;
 extern "C" float sqrtf(float);
 extern "C" {
-void f_0a6c18(void *out, void *m, void *v);
+void Vec3TransformM100(void *out, void *m, void *v);
 void *f_09ff44(void *m);
 void *f_0a082c(void *m, FloatBits angle, int i, int j);
 }
@@ -128,14 +128,14 @@ struct SubC {
     char p[1024];
 };
 
-/* An angle wrapped by f_099b98 when it is made from a value (zero by default). */
+/* An angle wrapped by WrapAngleSplitTurn when it is made from a value (zero by default). */
 struct Angle {
     FloatBits v;
     Angle() { v.f = 0.0f; }
     Angle(float x)
     {
         v.f = x;
-        f_099b98(&v.f);
+        WrapAngleSplitTurn(&v.f);
     }
 };
 
@@ -220,7 +220,7 @@ extern "C" void f_0b6ab8(void *c)
 
 /* @implements 0x0b6ac0 us f_0b6ac0
    WHAT IT DOES: Copies the two floats at +144 and +152 into +2128 and +2132, takes the second
-   float of f_09b070's result for axis 4 of the matrix at +208 into +2136, then calls f_0a74cc on
+   float of QuatToEulerDup's result for axis 4 of the matrix at +208 into +2136, then calls f_0a74cc on
    the pair at +2128. */
 extern "C" void f_0b6ac0(void *cp)
 {
@@ -230,7 +230,7 @@ extern "C" void f_0b6ac0(void *cp)
     float b = FLT(c, 152);
     FLT(c, 2128) = a;
     FLT(c, 2132) = b;
-    f_09b070(out, c + 208, 4);
+    QuatToEulerDup(out, c + 208, 4);
     FLT(c, 2136) = out[1];
     f_0a74cc(c + 2128);
 }
@@ -259,10 +259,10 @@ extern "C" void f_0b6b2c(void *c)
    Then stores the ground speed (the length of x and z of the velocity at +9952) at +496 of
    the global body record, the full speed at +1096 of the record and that speed times 3.6 at
    +1092, and two values scaled by 3.125 at +7816+96 and +7816+88.
-   Remaining difference: retail forms the course areas address in two steps (D_23c820, then
+   Remaining difference: retail forms the course areas address in two steps (g_mapManager, then
    +12240) and loads +8 from it; combine folds this build's single-use address into the load
    (lw 12248), so everything after +0x48 is shifted by two words. The expand RTL is already
-   high/lo_sum of D_23c820 then a separate plus 12240; the fold happens later (see f_0b86ac for
+   high/lo_sum of g_mapManager then a separate plus 12240; the fold happens later (see f_0b86ac for
    the Areas() accessor tried). */
 extern "C" void f_0b6b48(void *cp)
 {
@@ -276,7 +276,7 @@ extern "C" void f_0b6b48(void *cp)
     INT(ph, 428) = k;
     INT(ph, 436) = 0;
     if (old != k) {
-        MapMgr *mp = &D_23c820;
+        MapMgr *mp = &g_mapManager;
         char *mm = mp->m12240;
         int n = INT(mm, 8);
         int d = k - old;
@@ -396,9 +396,9 @@ extern "C" void f_0b6e44(void *cp)
     char *ph = c + 5792;
     char *sc = c + 8064;
     Rot3 r(0.0f, 0.0f, 0.0f);
-    r.a[0] = Angle(-f_09a9dc(FLT(ph, 904), -FLT(ph, 900)));
+    r.a[0] = Angle(-Atan2Poly(FLT(ph, 904), -FLT(ph, 900)));
     float len = sqrtf(FLT(ph, 900) * FLT(ph, 900) + FLT(ph, 904) * FLT(ph, 904));
-    r.a[2] = Angle(f_09a9dc(FLT(ph, 896), len));
+    r.a[2] = Angle(Atan2Poly(FLT(ph, 896), len));
     char *m = ph + 576;
     f_09ff44(m);
     f_0a082c(m, r.a[2].v, 0, 1);
@@ -448,12 +448,12 @@ extern "C" void f_0b6990(void *p)
    segment index forward until it matches the stored one, and stores the resulting distance
    (102 per step, less the manager's word at +8 when the car's word at +2212 is negative) at
    +496 and +472 of the record before calling f_0b6e44.
-   Remaining difference: 23 of 77 words. Retail's lw v1,5792(a0) reads c through a0 (postreload's copy of s4), so in its pre-sched2 order the c[5792] load preceded a0=&v; here sched1 (-fsched-verbose) has a0=&v ready from t=0 and issues it at t=10 while the memory unit is busy, and ranks the two constant HIGHs above D_23c820's (retail builds D first); trunc.w.s uses f0 not f1 (local-alloc). */
+   Remaining difference: 23 of 77 words. Retail's lw v1,5792(a0) reads c through a0 (postreload's copy of s4), so in its pre-sched2 order the c[5792] load preceded a0=&v; here sched1 (-fsched-verbose) has a0=&v ready from t=0 and issues it at t=10 while the memory unit is busy, and ranks the two constant HIGHs above g_mapManager's (retail builds D first); trunc.w.s uses f0 not f1 (local-alloc). */
 extern "C" void f_0b708c(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
-    MapMgr *mp = &D_23c820;
+    MapMgr *mp = &g_mapManager;
     char *mm = mp->m12240;
     int dist = 0;
     int j = 0;
@@ -465,9 +465,9 @@ extern "C" void f_0b708c(void *cp)
     v[1].f = -v[1].f;
     v[0].i = INT(c, 5792);
     v[3].f = 1.0f;
-    f_0a5e1c(v, 1000.0f);
-    f_0e2f9c(mm, v[0].f, v[2].f, INT(ph, 428), &o[0], &o[1]);
-    int idx = f_0e2690(mm, (int)o[1]);
+    Vec3ScaleSelf(v, 1000.0f);
+    CourseAreas8f_0e2f9c(mm, v[0].f, v[2].f, INT(ph, 428), &o[0], &o[1]);
+    int idx = CourseAreas8f_0e2690(mm, (int)o[1]);
     INT(ph, 428) = idx;
     INT(ph, 432) = idx;
     for (;;) {
@@ -475,7 +475,7 @@ extern "C" void f_0b708c(void *cp)
         if (INT(ph, 428) == j)
             break;
         j++;
-        j = f_0e2690(mm, j);
+        j = CourseAreas8f_0e2690(mm, j);
     }
     if (INT(c, 2212) < 0)
         dist -= INT(mm, 8) * 102;
@@ -490,7 +490,7 @@ extern "C" void f_0b708c(void *cp)
    negated, w 1.0), transforms it by the matrix at +6560 into the global body record's +48,
    takes the heading angle (the negated angle of its z and -y) into +6624 and the pitch angle
    (of x against the length of y and z, which goes to +560 of the body record) into +6632,
-   both wrapped by f_099b98. Then builds the matrix at +6416 from identity rotated by the two
+   both wrapped by WrapAngleSplitTurn. Then builds the matrix at +6416 from identity rotated by the two
    negated angles, and transforms the vectors at +6016 and +6048 by it into +864 and +880 of
    the physics record. The transform helpers are declared void here: retail's copies after
    them allocate v0 first, so the calls do not set v0. */
@@ -511,27 +511,27 @@ extern "C" void f_0b71c0(void *cp)
     FLT(v, 4) = -y;
     FLT(v, 8) = -z;
     FLT(v, 12) = 1.0f;
-    f_0a6c18(&tmp, c + 6560, v);
+    Vec3TransformM100(&tmp, c + 6560, v);
     *(V4w *)(g + 48) = tmp;
-    t1.f = -f_09a9dc(FLT(g, 56), -FLT(g, 52));
-    f_099b98(&t1.f);
+    t1.f = -Atan2Poly(FLT(g, 56), -FLT(g, 52));
+    WrapAngleSplitTurn(&t1.f);
     *(FloatBits *)(c + 6624) = t1;
     float len = sqrtf(FLT(g, 52) * FLT(g, 52) + FLT(g, 56) * FLT(g, 56));
     FLT(g, 560) = len;
-    t2.f = f_09a9dc(FLT(g, 48), len);
-    f_099b98(&t2.f);
+    t2.f = Atan2Poly(FLT(g, 48), len);
+    WrapAngleSplitTurn(&t2.f);
     *(FloatBits *)(c + 6632) = t2;
     char *m = c + 6416;
     f_09ff44(m);
     t3.f = -FLT(c, 6624);
-    f_099b98(&t3.f);
+    WrapAngleSplitTurn(&t3.f);
     f_0a082c(m, t3, 1, 2);
     t4.f = -FLT(c, 6632);
-    f_099b98(&t4.f);
+    WrapAngleSplitTurn(&t4.f);
     f_0a082c(m, t4, 0, 1);
-    f_0a6bf4(&tmp, m, c + 6016);
+    Vec3TransformBankE100(&tmp, m, c + 6016);
     *(V4w *)(ph + 864) = tmp;
-    f_0a6bf4(&tmp, m, c + 6048);
+    Vec3TransformBankE100(&tmp, m, c + 6048);
     *(V4w *)(ph + 880) = tmp;
 }
 
@@ -544,7 +544,7 @@ extern "C" void f_0b71c0(void *cp)
    by 3.125 at +7816+96 and +7816+88, and passes the speeds to the sub-objects at +8064
    (f_0bc954) and +7996 (f_0bd234).
    Remaining difference: the same as f_0b6b48: retail forms the course areas address in two
-   steps (D_23c820, then +12240) and loads +8 from it; this build folds it into lw 12248.
+   steps (g_mapManager, then +12240) and loads +8 from it; this build folds it into lw 12248.
    Tried: an inline MapMgr::Areas() returning m12240 (the accessor CamTable uses, whose retail
    call site f_08249c has the same la + addiu 12240 pair): no change, since there the address
    is a call argument, while here combine still folds the +8 load into one lw. */
@@ -562,7 +562,7 @@ extern "C" void f_0b86ac(void *cp)
     INT(ph, 432) = old;
     INT(ph, 428) = k;
     if (old != k) {
-        MapMgr *mp = &D_23c820;
+        MapMgr *mp = &g_mapManager;
         char *mm = mp->m12240;
         int n = INT(mm, 8);
         int d = k - old;
@@ -627,7 +627,7 @@ void f_0ed314(void *c, int type, int a, CarName n, int b, Quat q, Vec4 p);
 void f_0bb350(void *p);
 void f_0bd1dc(void *p);
 void f_0bc894(void *p);
-float f_0e26dc(void *m, float d);
+float CourseAreas8f_0e26dc(void *m, float d);
 void f_0b94b0(void *c);
 void f_0b9e04(void *c, int v);
 }
@@ -663,22 +663,22 @@ extern "C" void f_0b8884(void *cp)
     char *ph = c + 5792;
     FloatBits t[4];
     FloatBits u[4];
-    FLT(ph, 960) = f_09a9dc(FLT(c, 6656), FLT(c, 6664));
-    f_0a6bf4(u, c + 6416, c + 5984);
+    FLT(ph, 960) = Atan2Poly(FLT(c, 6656), FLT(c, 6664));
+    Vec3TransformBankE100(u, c + 6416, c + 5984);
     t[0].i = u[0].i;
     t[2].i = u[2].i;
     t[1].i = u[1].i;
     t[3].i = u[3].i;
-    FLT(ph, 964) = f_09a9dc(t[2].f, t[0].f);
-    MapMgr *mp = &D_23c820;
-    float road = f_0e2260(mp->m12240, (int)FLT(c, 2144));
-    float a = f_0c2bd0(f_09a9dc(-t[0].f, t[2].f), road);
+    FLT(ph, 964) = Atan2Poly(t[2].f, t[0].f);
+    MapMgr *mp = &g_mapManager;
+    float road = CourseAreas8f_0e2260(mp->m12240, (int)FLT(c, 2144));
+    float a = AngleDifference(Atan2Poly(-t[0].f, t[2].f), road);
     float b = a < 0.0f ? -a : a;
     if (1.5707963705f < b)
         *(short *)(ph + 468) = 1;
     else
         *(short *)(ph + 468) = 0;
-    float d = f_0c2bd0(FLT(ph, 20), road);
+    float d = AngleDifference(FLT(ph, 20), road);
     if (d < 0.0f)
         d = -d;
     if (1.5707963705f < d)
@@ -689,8 +689,8 @@ extern "C" void f_0b8884(void *cp)
 }
 
 extern "C" {
-unsigned int f_0c2a60(void);
-float f_0e3b3c(void *m, float a, float b);
+unsigned int Random1(void);
+float CourseAreas8f_0e3b3c(void *m, float a, float b);
 }
 
 /* @implements 0x0b89e8 us f_0b89e8
@@ -707,7 +707,7 @@ extern "C" void f_0b89e8(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
-    MapMgr *mp = &D_23c820;
+    MapMgr *mp = &g_mapManager;
     char *areas = mp->m12240;
     if (SHT(ph, 1036) == 0) {
         FLT(c, 9900) = 1.0f;
@@ -727,8 +727,8 @@ extern "C" void f_0b89e8(void *cp)
         }
     }
     if (SHT(ph, 1036) == 1) {
-        int seg = f_0e2690(areas, INT(ph, 1040));
-        float d = f_0e3b3c(areas, FLT(c, 2144), (float)seg);
+        int seg = CourseAreas8f_0e2690(areas, INT(ph, 1040));
+        float d = CourseAreas8f_0e3b3c(areas, FLT(c, 2144), (float)seg);
         if (d < 0.0f)
             d = -d;
         if (10.0f < d)
@@ -762,11 +762,11 @@ extern "C" void f_0b89e8(void *cp)
     if (k == 0) {
         if (hit == 0) {
             if (INT(c, 2112) == 1) {
-                k = f_0c2a60() % 10;
+                k = Random1() % 10;
                 k = INT(c, 9692) = k + 1;
             }
         } else if (INT(c, 2112) == 0) {
-            k = f_0c2a60() % 10;
+            k = Random1() % 10;
             k = INT(c, 9692) = ~k;
         }
     }
@@ -838,8 +838,8 @@ extern "C" void f_0b8d24(void *cp, int type, int a, CarName n, int b, int last, 
     INT(c, 7804) = 0;
     INT(c, 7808) = 0;
     INT(c, 7812) = 0;
-    MapMgr *mp = &D_23c820;
-    FLT(c, 9572) = f_0e26dc(mp->m12240, d);
+    MapMgr *mp = &g_mapManager;
+    FLT(c, 9572) = CourseAreas8f_0e26dc(mp->m12240, d);
     FLT(c, 9576) = f;
     INT(c, 9580) = last;
     INT(c, 9584) = 0;
@@ -951,7 +951,7 @@ extern "C" void f_0b9098(float *dst, float *src)
    the headlight points ("HeadLightPointNum", start and end angles). The jump list is at
    +9584, the steer list at +9640 and the headlight list at +9672. A headlight count of 255
    sets the flag at +2112 instead.
-   HOW: f_0368e8 finds each cell, memcpy copies its value through D_24063c
+   HOW: f_0368e8 finds each cell, memcpy copies its value through g_cellValue
    Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0 before lw a2;
    here sched2 issues the lw first (the lui's v0 gives it one dependent fewer than the lw, a tie then
    broken by order). Cause of the different register not found. */
@@ -960,50 +960,50 @@ extern "C" void f_0b90ec(void *cp, char *key)
     char *c = (char *)cp;
     DbRec r;
     if (key != 0)
-        r.p = f_036984(&D_2407a8, key, 0, D_2407a8.index, D_2407a8.count);
+        r.p = f_036984(&g_courseDataBase, key, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.p = 0;
-    memcpy(D_24063c, f_0368e8(&D_2407a8, "JumpPointNum", r.p, 0, 0), D_1a211c[1]);
-    INT(c, 9584) = D_24063c[0];
+    memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "JumpPointNum", r.p, 0, 0), s_cellSize[1]);
+    INT(c, 9584) = g_cellValue[0];
     for (int i = 0; i < INT(c, 9584); i++) {
         char *e = c + 4 * i;
-        char *p = f_0368e8(&D_2407a8, "JumpStartRzp0", r.p, i * 3, 0);
-        int n = D_1a211c[2];
-        memcpy(D_24063c, p, n);
-        INT(e, 9592) = *(short *)D_24063c;
-        memcpy(D_24063c, f_0368e8(&D_2407a8, "JumpEndRzp0", r.p, i * 3, 0), n);
-        INT(e, 9608) = *(short *)D_24063c;
-        memcpy(D_24063c, f_0368e8(&D_2407a8, "JumpRatio0", r.p, i * 3, 0), D_1a211c[4]);
-        FLT(e, 9624) = *(float *)D_24063c;
+        char *p = f_0368e8(&g_courseDataBase, "JumpStartRzp0", r.p, i * 3, 0);
+        int n = s_cellSize[2];
+        memcpy(g_cellValue, p, n);
+        INT(e, 9592) = *(short *)g_cellValue;
+        memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "JumpEndRzp0", r.p, i * 3, 0), n);
+        INT(e, 9608) = *(short *)g_cellValue;
+        memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "JumpRatio0", r.p, i * 3, 0), s_cellSize[4]);
+        FLT(e, 9624) = *(float *)g_cellValue;
     }
-    memcpy(D_24063c, f_0368e8(&D_2407a8, "SteerPointNum", r.p, 0, 0), D_1a211c[1]);
-    INT(c, 9640) = D_24063c[0];
+    memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "SteerPointNum", r.p, 0, 0), s_cellSize[1]);
+    INT(c, 9640) = g_cellValue[0];
     for (int i = 0; i < INT(c, 9640); i++) {
         char *e = c + 4 * i;
-        char *p = f_0368e8(&D_2407a8, "SteerStartRzp0", r.p, i * 3, 0);
-        int n = D_1a211c[2];
-        memcpy(D_24063c, p, n);
-        INT(e, 9644) = *(short *)D_24063c;
-        memcpy(D_24063c, f_0368e8(&D_2407a8, "SteerEndRzp0", r.p, i * 3, 0), n);
-        INT(e, 9652) = *(short *)D_24063c;
-        memcpy(D_24063c, f_0368e8(&D_2407a8, "SteerRatio0", r.p, i * 3, 0), D_1a211c[4]);
-        FLT(e, 9660) = *(float *)D_24063c;
+        char *p = f_0368e8(&g_courseDataBase, "SteerStartRzp0", r.p, i * 3, 0);
+        int n = s_cellSize[2];
+        memcpy(g_cellValue, p, n);
+        INT(e, 9644) = *(short *)g_cellValue;
+        memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "SteerEndRzp0", r.p, i * 3, 0), n);
+        INT(e, 9652) = *(short *)g_cellValue;
+        memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "SteerRatio0", r.p, i * 3, 0), s_cellSize[4]);
+        FLT(e, 9660) = *(float *)g_cellValue;
     }
     INT(c, 9692) = 0;
-    memcpy(D_24063c, f_0368e8(&D_2407a8, "HeadLightPointNum", r.p, 0, 0), D_1a211c[1]);
-    int heads = D_24063c[0];
+    memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "HeadLightPointNum", r.p, 0, 0), s_cellSize[1]);
+    int heads = g_cellValue[0];
     INT(c, 9672) = heads;
     if (heads == 255) {
         INT(c, 2112) = 1;
     } else {
         for (int i = 0; i < INT(c, 9672); i++) {
             char *e = c + 4 * i;
-        char *p = f_0368e8(&D_2407a8, "HeadLightStartRzp0", r.p, i * 2, 0);
-            int n = D_1a211c[2];
-            memcpy(D_24063c, p, n);
-            INT(e, 9676) = *(short *)D_24063c;
-            memcpy(D_24063c, f_0368e8(&D_2407a8, "HeadLightEndRzp0", r.p, i * 2, 0), n);
-            *(long *)(e + 9684) = *(short *)D_24063c;
+        char *p = f_0368e8(&g_courseDataBase, "HeadLightStartRzp0", r.p, i * 2, 0);
+            int n = s_cellSize[2];
+            memcpy(g_cellValue, p, n);
+            INT(e, 9676) = *(short *)g_cellValue;
+            memcpy(g_cellValue, f_0368e8(&g_courseDataBase, "HeadLightEndRzp0", r.p, i * 2, 0), n);
+            *(long *)(e + 9684) = *(short *)g_cellValue;
         }
     }
 }
@@ -1035,7 +1035,7 @@ struct M34 {
 };
 
 extern "C" void f_0a28c4(void *m, float s);
-extern "C" void f_09fd1c(void *m, const void *q);
+extern "C" void QuatToMat34(void *m, const void *q);
 
 /* A point moved by the car's body offset at +9728, w set to 1.0. The offset is read as the
    fields of a V4f: fields of one struct type with different names never conflict with the
@@ -1055,27 +1055,27 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
    "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
    and +9724 of the car.
    The key is tested as a pointer local (the pointer heuristic beats the call heuristic), which puts the no-key arm out of line as retail does (416 -> 412 bytes).
-   Remaining difference: sched1 hoists &D_240740 and the 0 argument above the key test into s2; retail materialises lui s3 on both arms (the no-key arm's delay slot) and does all six saved-register stores first. */
+   Remaining difference: sched1 hoists &g_carDataBase and the 0 argument above the key test into s2; retail materialises lui s3 on both arms (the no-key arm's delay slot) and does all six saved-register stores first. */
 extern "C" void f_0b94b0(void *cp)
 {
     char *c = (char *)cp;
     char *volatile rec;
     char *key = *(char **)(c + 92);
     if (key != 0)
-        rec = f_036984(&D_240740, key, 0, D_240740.index, D_240740.count);
+        rec = f_036984(&g_carDataBase, key, 0, g_carDataBase.index, g_carDataBase.count);
     else
         rec = 0;
-    int n = D_1a211c[1];
-    memcpy(D_24063c, f_0368e8(&D_240740, "DriftType", rec, 0, 0), n);
-    INT(c, 9696) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "Grade", rec, 0, 0), n);
-    INT(c, 9700) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "NitroFreq", rec, 0, 0), n);
-    INT(c, 9704) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "NitroTrigger", rec, 0, 0), n);
-    INT(c, 9708) = D_24063c[0];
-    memcpy(D_24063c, f_0368e8(&D_240740, "CorneringLossRatio", rec, 0, 0), D_1a211c[4]);
-    FLT(c, 9724) = *(float *)D_24063c;
+    int n = s_cellSize[1];
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "DriftType", rec, 0, 0), n);
+    INT(c, 9696) = g_cellValue[0];
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "Grade", rec, 0, 0), n);
+    INT(c, 9700) = g_cellValue[0];
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "NitroFreq", rec, 0, 0), n);
+    INT(c, 9704) = g_cellValue[0];
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "NitroTrigger", rec, 0, 0), n);
+    INT(c, 9708) = g_cellValue[0];
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "CorneringLossRatio", rec, 0, 0), s_cellSize[4]);
+    FLT(c, 9724) = *(float *)g_cellValue;
 }
 
 /* @draft 0x0b9644 us f_0b9644
@@ -1119,7 +1119,7 @@ extern "C" void f_0b9644(void *cp)
     f_0a28c4(&mat, 1.0f);
     BodyOffset(v, c, *(V4f *)(c + 144));
     *(V4f *)mat.m[3] = v;
-    f_09fd1c(&t, c + 208);
+    QuatToMat34(&t, c + 208);
     *(M34 *)mat.m = t;
     *(M44 *)(c + 1152) = mat;
     f_0b9098((float *)(c + 576), (float *)&mat);
@@ -1129,7 +1129,7 @@ extern "C" void f_0b9644(void *cp)
         BodyOffset(v, c, ((V4f *)(c + 256))[i]);
         wp[i] = v;
         wp[i].y = wp[i].y - (i < 2 ? FLT(c, 9744) : FLT(c, 9748));
-        f_0a6d4c(&v, &mat, &wp[i]);
+        Vec3SetTransformedPointMat43pWrap(&v, &mat, &wp[i]);
         wp[i] = v;
     }
 #undef wp
@@ -1155,25 +1155,25 @@ extern "C" void f_0b99d0(void *cp)
     char *ph = c + 5792;
     V4w v;
     V4w t;
-    f_0a5dc8(c + 144, c + 1936);
-    f_0a5ea4(&v, c + 1936, 0.001f);
+    Vec3AddSelf(c + 144, c + 1936);
+    Vec3ScaleInl(&v, c + 1936, 0.001f);
     v.y.f = -v.y.f;
     v.z.f = -v.z.f;
     v.w.f = 1.0f;
-    f_0a5dc8(ph, &v);
+    Vec3AddSelf(ph, &v);
     if (INT(c, 80) != 1 || INT(c, 2108) == 0 || INT(c, 2108) == 3) {
-        f_0a5ea4(&t, c + 1920, 0.06f);
+        Vec3ScaleInl(&t, c + 1920, 0.06f);
         v.y.i = t.y.i;
         v.z.i = t.z.i;
         v.x.i = t.x.i;
         v.y.f = -v.y.f;
         v.z.f = -v.z.f;
         v.w.f = 1.0f;
-        f_0a5dc8(ph + 192, &v);
+        Vec3AddSelf(ph + 192, &v);
     }
-    f_0a5ea4(&t, c + 1920, 0.06f);
+    Vec3ScaleInl(&t, c + 1920, 0.06f);
     v = t;
-    float f1 = f_0a65c4(&v);
+    float f1 = Vec3LengthInl(&v);
     if (FLT(c, 1960) < 0.0f)
         f1 = -f1;
     float f0 = FLT(c, 10112);
@@ -1186,8 +1186,8 @@ extern "C" void f_0b99d0(void *cp)
 
 /* @implements 0x0b9b8c us f_0b9b8c
    WHAT IT DOES: When the car's state at +128 is not 1, sets four vectors in the physics record
-   at +64 (each 16 bytes): each is a matrix row transformed by f_0a6d4c, with y and z negated,
-   w set to 1.0, then scaled by f_0a5e1c to length 1000. Then calls f_0be874 on the list at
+   at +64 (each 16 bytes): each is a matrix row transformed by Vec3SetTransformedPointMat43pWrap, with y and z negated,
+   w set to 1.0, then scaled by Vec3ScaleSelf to length 1000. Then calls f_0be874 on the list at
    D_245ec0 and returns the word at +1888; returns 0 otherwise.
    The row is copied from the local result as a struct of three floats (`*(V3f *)(p + 128) = o`): a block move,
    so the three word loads come first in retail's order, and the float negations still depend on the stores. */
@@ -1203,12 +1203,12 @@ extern "C" int f_0b9b8c(void *cp)
             struct V3f {
                 float x, y, z;
             } o;
-            f_0a6d4c(&o, c + 6560, p + 64);
+            Vec3SetTransformedPointMat43pWrap(&o, c + 6560, p + 64);
             *(V3f *)(p + 128) = o;
             FLT(p, 132) = -FLT(p, 132);
             FLT(p, 136) = -FLT(p, 136);
             FLT(p, 140) = one;
-            f_0a5e1c(p + 128, 1000.0f);
+            Vec3ScaleSelf(p + 128, 1000.0f);
         }
         f_0be874(D_245ec0, c);
         r = INT(c, 1888);
@@ -1227,9 +1227,9 @@ extern "C" void f_0b9c78(void *cp)
     };
     V4 v;
     V4 out;
-    f_0a5ea4(&out, c + 1856, 0.06f);
+    Vec3ScaleInl(&out, c + 1856, 0.06f);
     v = out;
-    float f1 = f_0a65c4(&v);
+    float f1 = Vec3LengthInl(&v);
     if (FLT(c, 1896) < 0.0f)
         f1 = -f1;
     float f0 = FLT(c, 10112);
@@ -1310,10 +1310,10 @@ extern "C" void f_0b9e0c(void *c)
 
 /* @implements 0x0bb154 us f_0bb154
    WHAT IT DOES: Builds a vector from the car's words at +144, +148 and +152 (the last two
-   negated, the w component 1.0), normalises it to length 0.001 with f_0a5e1c and stores it in
+   negated, the w component 1.0), normalises it to length 0.001 with Vec3ScaleSelf and stores it in
    the physics record. Then stores the truncated word at +2144 into the record at +428, adds the
    word at +980 of the record to the float at +4 of the record, and writes the result of
-   f_099b98 on the word at +2136 to +20 of the record. The record words are copied as
+   WrapAngleSplitTurn on the word at +2136 to +20 of the record. The record words are copied as
    the float/int union, so the reload of +5796 (the record's second word) stays after them. */
 extern "C" void f_0bb154(void *cp)
 {
@@ -1326,7 +1326,7 @@ extern "C" void f_0bb154(void *cp)
     v[1].f = -v[1].f;
     v[2].f = -v[2].f;
     v[3].f = 1.0f;
-    f_0a5e1c(v, 0.001f);
+    Vec3ScaleSelf(v, 0.001f);
     ((FloatBits *)ph)[0] = v[0];
     int k = (int)FLT(c, 2144);
     ((FloatBits *)ph)[3] = v[3];
@@ -1336,7 +1336,7 @@ extern "C" void f_0bb154(void *cp)
     INT(ph, 428) = k;
     FloatBits t;
     t.f = FLT(c, 2136);
-    f_099b98(&t.f);
+    WrapAngleSplitTurn(&t.f);
     INT(c, 5812) = t.i;
 }
 

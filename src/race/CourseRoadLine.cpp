@@ -141,8 +141,8 @@ extern "C" void _ZN5Mat3411SetIdentityEv(void *m);
 void WrapAngleSplitTurn(void *a);
 extern "C" void _ZN5Mat3411RotatePlaneE5Angleii(void *self, union Angle a, int i, int j);
 void Vec3TransformBankE100(void *out, void *m, void *v);
-float f_099efc(float x);
-float f_09a07c(float x);
+float SinPolyReduced(float x);
+float CosPolyReduced(float x);
 /* Vector helpers: the pointer-result form, and the by-value form of the same symbol. */
 Vec4 *Vec3SubInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 f_0a5e88_v(const Vec4 *a, const Vec4 *b) __asm__("Vec3SubInl");
@@ -227,11 +227,11 @@ extern "C" void f_0fa928(MapOwner *o)
     h = h + dh * frac;
     WrapAngleSplitTurn(&h);
     {
-        float sx = f_09a07c(h);
+        float sx = CosPolyReduced(h);
         q.x = q.x + sx * f22;
     }
     {
-        float cz = f_099efc(h);
+        float cz = SinPolyReduced(h);
         q.z = q.z + cz * f22;
     }
     d.x = o->m2128;

@@ -32,7 +32,7 @@ extern "C" int sprintf(char *buf, const char *fmt, ...);
 const char *f_093680(void);
 int f_0937f0(void);
 void *f_022d00(void *file, int id);
-void *f_022de4(int area, void *file, int id);
+void *LoadTexturesIntoArea(int area, void *file, int id);
 extern char g_sequence[];
 extern char D_240768[];
 
@@ -139,7 +139,7 @@ struct CTable;
 extern CTable g_carDataBase;
 extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
-extern const int D_1a2120;
+extern const int s_cellSizeByte;
 
 /* The race being set up (its own object file). */
 struct RaceInfo {
@@ -186,22 +186,22 @@ int CRace2DNormal::Begin(int a, int b)
     if (g_raceInfo) {
         raceKind = g_raceInfo->kind;
         char *f = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
-        memcpy(g_cellValue, f, D_1a2120);
+        memcpy(g_cellValue, f, s_cellSizeByte);
         type = g_cellValue[0];
         char *c = g_raceInfo->course;
         if (c)
             courseIndex = FindCourseIndex(c);
         if (raceKind == 4 || raceKind == 5) {
             f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, D_1a2120);
+            memcpy(g_cellValue, f, s_cellSizeByte);
             int n = g_cellValue[0];
             tourNum = n;
             f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, D_1a2120);
+            memcpy(g_cellValue, f, s_cellSizeByte);
             n = g_cellValue[0];
             if (n < 2) {
                 f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->raceKey, 0, 0);
-                memcpy(g_cellValue, f, D_1a2120);
+                memcpy(g_cellValue, f, s_cellSizeByte);
                 n = g_cellValue[0];
             } else
                 n = 0;
@@ -362,7 +362,7 @@ int CRace2DNormal::LoadPanelParts(int arg)
         if (kind == 0)
             f_022d00(obj, id);
         else
-            f_022de4(1, obj, id);
+            LoadTexturesIntoArea(1, obj, id);
         panelPart[i] = obj;
         m556[i] = id;
         m1068[i] = id;

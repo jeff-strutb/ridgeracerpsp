@@ -15,11 +15,11 @@ struct MusicText {
 
 extern "C" {
 
-/* @implements 0x077b0c us f_077b0c
+/* @implements 0x077b0c us MusicTrackNumber
    WHAT IT DOES: Maps a disc (1 to 5) and a track on it (1 to 7) to a track number: tracks 1 to
    6 of disc n are 6(n-1)+1 to 6n, track 7 of disc n is 30+n. Disc 6 gives 255; anything else
    gives 0. */
-int f_077b0c(MusicText *t, int disc, int track)
+int MusicTrackNumber(MusicText *t, int disc, int track)
 {
     if (disc == 7)
         return 0;
@@ -176,11 +176,11 @@ int f_077de4(MusicText *t, int disc, int track, int which)
 {
     switch (which) {
     case 0:
-        return t->title[f_077b0c(t, disc, track)];
+        return t->title[MusicTrackNumber(t, disc, track)];
     case 1:
-        return t->artist[f_077b0c(t, disc, track)];
+        return t->artist[MusicTrackNumber(t, disc, track)];
     case 2:
-        return t->third[f_077b0c(t, disc, track)];
+        return t->third[MusicTrackNumber(t, disc, track)];
     }
     return 0;
 }

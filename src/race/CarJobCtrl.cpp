@@ -285,7 +285,7 @@ static inline float SlopeDown(int j)
 
 extern int D_2408f4;
 extern char D_24186d;
-extern char D_241760[];
+extern char g_gamePacketProc[];
 
 /* A car's state as exchanged between consoles. */
 struct CarState {
@@ -509,7 +509,7 @@ void CCarJobCtrlPSP::Step()
                         st.Init();
                         st.f_0849a4((CCar *)&tmp);
                         if (D_24186d == 7)
-                            D_241804.f_083fa8(id, &st, D_241760);
+                            D_241804.f_083fa8(id, &st, g_gamePacketProc);
                     }
                 }
             }

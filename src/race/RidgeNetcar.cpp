@@ -44,7 +44,7 @@ extern "C" {
 extern "C" void _ZN3RRP12CRidgeComcarC2Ev(void *car);
 extern "C" void _ZN3RRP12CRidgeComcarD2Ev(void *car);
 void f_0b89e8(void *car);
-void f_09b070(struct AVec *out, void *m, int axis);
+void QuatToEulerDup(struct AVec *out, void *m, int axis);
 void Vec3ScaleSelf(struct Vec4 *v, float len);
 void Vec3AddSelf(struct Vec4 *v, void *m);
 void Vec3SubInl(struct Vec4 *out, struct Vec4 *a, struct Vec4 *b);
@@ -55,8 +55,8 @@ float Atan2Poly(float x, float z);
 void f_0bc3e0(void *f, float a, float b);
 void f_0bc954(void *o, float a, float b, float c, float d, float e, float g, float h);
 void f_0c2908(void *car, void *bits);
-void f_0a6d4c(struct Vec4 *out, struct Mat43p *m, struct Vec4 *v);
-void f_09fd1c(struct Mat34 *m, const struct Quat *q);
+void Vec3SetTransformedPointMat43pWrap(struct Vec4 *out, struct Mat43p *m, struct Vec4 *v);
+void QuatToMat34(struct Mat34 *m, const struct Quat *q);
 extern "C" void _ZN6Mat43pC1Ef(void *m, float s);
 float sqrtf(float);
 }
@@ -418,7 +418,7 @@ void CRidgeNetcar::f_0c1b30()
 void CRidgeNetcar::f_0c1b38()
 {
     AVec r;
-    f_09b070(&r, m208, 0);
+    QuatToEulerDup(&r, m208, 0);
     m2128 = m144.x;
     m2132 = m144.z;
     m2136 = r.y.a;
@@ -542,7 +542,7 @@ void CRidgeNetcar::f_0c1e54()
     Offset(v, m144);
     *(Vec4 *)mat.m[3] = v;
     Mat34 t;
-    f_09fd1c(&t, (Quat *)m208);
+    QuatToMat34(&t, (Quat *)m208);
     *(Mat34 *)mat.m = t;
     m1152 = mat;
     f_0c1e00(&m576, &mat);
@@ -555,7 +555,7 @@ void CRidgeNetcar::f_0c1e54()
             m320[i].y = m320[i].y - m9744;
         else
             m320[i].y = m320[i].y - m9748;
-        f_0a6d4c(&v, &mat, &m320[i]);
+        Vec3SetTransformedPointMat43pWrap(&v, &mat, &m320[i]);
         m320[i] = v;
     }
 }
@@ -722,7 +722,7 @@ void CRidgeNetcar::f_0c24e8()
     Vec3ScaleSelf(&p->m192, 60.0f);
     p->m32 = p->m0;
     AVec r;
-    f_09b070(&r, m208, 4);
+    QuatToEulerDup(&r, m208, 4);
     p->m16 = r;
     Angle a;
     a.a = -p->m16.x.a;

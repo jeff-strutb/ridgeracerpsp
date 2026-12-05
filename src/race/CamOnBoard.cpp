@@ -117,12 +117,12 @@ extern "C" {
 void f_0823f0(int n, CamCtrl::OView *v);
 float TanRational(float a);
 void WrapAngleSplitTurn(CamCtrl::Angle *);
-void f_09c720(CamCtrl::Vec4 *o, void *q, CamCtrl::Vec4 *v);
+void QuatRotateVector(CamCtrl::Vec4 *o, void *q, CamCtrl::Vec4 *v);
 void f_09ff44(CamCtrl::M34 *m);
 void f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
-void f_09fd1c(CamCtrl::M34 *m, void *q);
-void f_0a12ac(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
-void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
+void QuatToMat34(CamCtrl::M34 *m, void *q);
+void MulMat44Mat44Mat44ColRow3(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 float Vec3LengthInl(const void *v);
 }
 
@@ -150,7 +150,7 @@ struct Rad {
 inline M34 FromQuat(float *q)
 {
     M34 m;
-    f_09fd1c(&m, q);
+    QuatToMat34(&m, q);
     return m;
 }
 
@@ -158,7 +158,7 @@ inline M34 FromQuat(float *q)
 inline M34 Mul(const M34 &a, const M34 &b)
 {
     M34 r;
-    f_0a12ac(&r, (M34 *)&a, (M34 *)&b);
+    MulMat44Mat44Mat44ColRow3(&r, (M34 *)&a, (M34 *)&b);
     return r;
 }
 
@@ -250,7 +250,7 @@ void CCamOnBoard::f_07f5e8()
     OPoint *e = cur;
     Vec4 eye(e->pos[0], e->pos[1], e->pos[2], 1.0f);
     Vec4 t;
-    f_09c720(&t, Car()->q, &eye);
+    QuatRotateVector(&t, Car()->q, &eye);
     eye = t;
     OCar *c = Car();
     eye.x += c->posv[0];
@@ -283,7 +283,7 @@ void CCamOnBoard::f_07f5e8()
     v->m668 = cur->lens;
     m32 = eye;
     Vec4 out;
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     v->m608 = out.x;
     v->m612 = out.y;
     v->m616 = out.z;

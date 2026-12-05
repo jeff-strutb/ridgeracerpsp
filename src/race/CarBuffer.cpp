@@ -53,8 +53,8 @@ struct CTable {
 };
 extern CTable g_carDataBase;
 extern unsigned char g_cellValue[];
-extern const int D_1a2120;
-extern const int s_cellSize[];   /* the database's field sizes by type (D_1a2120 is [1]) */
+extern const int s_cellSizeByte;
+extern const int s_cellSize[];   /* the database's field sizes by type (s_cellSizeByte is [1]) */
 extern char g_resourceName[];
 extern char g_sequence[];
 
@@ -669,7 +669,7 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1964 = 0;
     m1956 = 0;
     m1960 = 0;
-    memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("EffectType", name.rec, 0, 0), D_1a2120);
+    memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("EffectType", name.rec, 0, 0), s_cellSizeByte);
     hit = 0;
     m2124 = g_cellValue[0];
     f_100ef8(this);
@@ -714,12 +714,12 @@ void CCarBufferPSP::LoadResources()
     }
     case 2:
     case 0x2002:
-        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), D_1a2120);
+        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), s_cellSizeByte);
         sprintf(g_resourceName, "Mdl%d", g_cellValue[0]);
         mdl = FindNamedData((CSequence *)g_sequence, g_resourceName);
         sprintf(g_resourceName, "Clut%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
         clut = FindNamedData((CSequence *)g_sequence, g_resourceName);
-        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), D_1a2120);
+        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), s_cellSizeByte);
         sprintf(g_resourceName, "Hit%d", g_cellValue[0]);
         hit = FindNamedData((CSequence *)g_sequence, g_resourceName);
         sprintf(g_resourceName, "Dyn%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));

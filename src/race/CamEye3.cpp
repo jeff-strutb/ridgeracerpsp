@@ -65,7 +65,7 @@ void WrapAngleSplitTurn(CamCtrl::Angle *);
 float Atan2Poly(float, float);
 float TanRational(float a);
 void f_0a6fac(void *m);
-void f_09b070(void *d, const void *q, int order);
+void QuatToEulerDup(void *d, const void *q, int order);
 float Vec3LengthInl(const CamCtrl::Vec4 *a);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
 void Vec3TransformBankE100(CamCtrl::Vec4 *d, const void *m, const CamCtrl::Vec4 *v);
@@ -357,7 +357,7 @@ void CCamEye3::f_07f5f0()
     E3Car *c = Car();
     E3Body *b = &c->body;
     Ang4 e;
-    f_09b070(&e, c->m208, 4);
+    QuatToEulerDup(&e, c->m208, 4);
     *(Ang4 *)&r = e;
     d.x = 0;
     d.y = 0;

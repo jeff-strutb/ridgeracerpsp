@@ -13,7 +13,7 @@ void f_037d50(void *);
 extern "C" void _ZN14GamePacketProc5ClearEv(void *);
 void f_126f40(void *base, int n, int size, int (*cmp)(const void *, const void *));
 int f_0f088c(const void *a, const void *b);
-float f_0eede0(int count, int n, float x);
+float SectorDistanceToTime(int count, int n, float x);
 extern "C" void _ZN9Component13CCheckRankingC1Ev(void *);
 extern "C" void _ZN9Component13CCheckRankingD1Ev(void *);
 int f_0ee6b8(void *);
@@ -24,17 +24,17 @@ void f_0ee76c(void *);
 void f_0ee1d8(void *, int);
 int f_0ee66c(void *);
 void f_0ee704(void *, int, int);
-int f_0a8d5c(void *pos, float *at, int a, int b, int c);
+int CrossingStep(void *pos, float *at, int a, int b, int c);
 }
 extern char g_radioInterface[];
-extern int D_27eccc;
+extern int g_racePhase;
 /* The race settings (made elsewhere); +8 is the time a lap is worth in the session's
    converted times. */
 struct RaceSetup {
     int m0[2];
     int m8;
 };
-extern RaceSetup D_23f7f0;
+extern RaceSetup g_courseAreas;
 
 /* A row of a table named by its interned name, as the lookups return it (see
    src/sequence/RaceSetup.cpp). */
@@ -131,7 +131,7 @@ extern RaceResult g_raceResult;
 struct PacketProc {
     int clock;
 };
-extern PacketProc D_241760;
+extern PacketProc g_gamePacketProc;
 
 /* The race packet sender (src/race/NetRacePacket.cpp). */
 struct CNetRacePacket {
@@ -237,8 +237,8 @@ struct CNetSession {
     int f_086b40();
     int f_086b84();
     int f_086c50();
-    int f_086324();
-    bool f_08651c();
+    int NetSessionIsUp();
+    bool NetSessionHasJoined();
     void *f_085a1c(int n);
     void *f_085a9c(const char *mac, unsigned char self);
 };
@@ -246,9 +246,9 @@ extern CNetSession g_netSession;
 
 /* The ad hoc connection (src/system/AdhocControl.cpp). */
 struct CAdhocControl {
-    int f_088338();
+    int AdhocGetState();
 };
-extern CAdhocControl D_241e98;
+extern CAdhocControl g_adhocControl;
 extern "C" unsigned int sceKernelGetSystemTimeLow(void);
 extern unsigned int D_27ece0; /* the system time at the last frame */
 
@@ -485,7 +485,7 @@ static inline Name CourseOf(const char *seq)
 void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
 {
     f_038a6c();
-    _ZN14GamePacketProc5ClearEv(&D_241760);
+    _ZN14GamePacketProc5ClearEv(&g_gamePacketProc);
     NetMember *m = g_netSession.Me();
     for (int i = 0; i < 8; i++) {
         m[i].m28 = -2;
@@ -501,7 +501,7 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
     m4[2] = g_cellValue[0];
     m4[3] = 0;
     m20 = s->m8;
-    D_241760.clock = 0;
+    g_gamePacketProc.clock = 0;
     m144 = 0;
     state = 0;
     m24 = s->m16;
@@ -591,8 +591,8 @@ void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
     ri->m216 = ctrl->m12 + ctrl->m16;
     ri->m204 = ctrl->m32;
     ri->m208 = ctrl->m28;
-    D_27eccc = 0;
-    director.Init(ctrl, ri->course, 0, D_23f7f0.m8);
+    g_racePhase = 0;
+    director.Init(ctrl, ri->course, 0, g_courseAreas.m8);
     g_raceInfoOwner->m112 = director.f_0ee66c();
     g_raceInfoOwner->m212 = director.Standing();
     g_raceInfoOwner->m220 = director.f_0ee6b8();
@@ -631,9 +631,9 @@ int CInfoRaceNet::f_0f10bc()
         m72 = 2;
     int r = (this->*D_1d5ad0[state])();
     m4[3]++;
-    if (D_241e98.f_088338() != 5 || !g_netSession.f_086324())
-        return D_241e98.f_088338() == 10 ? 3 : 2;
-    if (!g_netSession.f_08651c())
+    if (g_adhocControl.AdhocGetState() != 5 || !g_netSession.NetSessionIsUp())
+        return g_adhocControl.AdhocGetState() == 10 ? 3 : 2;
+    if (!g_netSession.NetSessionHasJoined())
         return 2;
     if (!g_netSession.f_085a1c(0))
         return 2;
@@ -653,14 +653,14 @@ int CInfoRaceNet::f_0f10bc()
     unsigned int t = sceKernelGetSystemTimeLow();
     t -= 0x10000000;
     if (m160) {
-        D_241760.clock += 50;
+        g_gamePacketProc.clock += 50;
         m160 = 0;
     } else {
         unsigned int d = t - D_27ece0;
         unsigned int n = d / 16666;
         if (d % 16666 >= 8334)
             n++;
-        D_241760.clock += n * 50;
+        g_gamePacketProc.clock += n * 50;
     }
     D_27ece0 = t;
     if (m96 != -1 && g_netSession.State()->m9 != 8) {
@@ -751,7 +751,7 @@ void CInfoRaceNet::f_0f1474()
         }
         for (int i = 0; i < g_raceInfo->m36; i++) {
             if (g_raceResult.best[i] > 0)
-                g_raceResult.lap[i] = f_0eede0(g_raceResult.best[i], 1, D_23f7f0.m8);
+                g_raceResult.lap[i] = SectorDistanceToTime(g_raceResult.best[i], 1, g_courseAreas.m8);
             else
                 g_raceResult.lap[i] = 0;
         }
@@ -759,7 +759,7 @@ void CInfoRaceNet::f_0f1474()
             for (int j = 0; j < 3; j++)
                 g_raceResult.rec[i].v[j] = -1;
     }
-    _ZN14GamePacketProc5ClearEv(&D_241760);
+    _ZN14GamePacketProc5ClearEv(&g_gamePacketProc);
     CNetSession *net = &g_netSession;
     NetMember *me = net->Me();
     NetState *st = net->State();
@@ -802,7 +802,7 @@ int CInfoRaceNet::f_0f178c()
     CNetSession *net = &g_netSession;
     NetState *st = net->State();
     if (st->m9 == 7) {
-        int clk = D_241760.clock;
+        int clk = g_gamePacketProc.clock;
         if (clk < st->m24) {
             if (net->m4 == 0) {
                 if ((++D_27ece8 & 7) == 0)
@@ -818,7 +818,7 @@ int CInfoRaceNet::f_0f178c()
             if (ri->m48 >= 0) {
                 state = 1;
                 ri->m56 = 5;
-                D_27eccc = 5;
+                g_racePhase = 5;
                 car->m124 = 0;
                 if (m24 == 0)
                     m44 = m4[3] + 120;
@@ -836,7 +836,7 @@ int CInfoRaceNet::f_0f178c()
                 }
             }
             if (ok) {
-                st->m24 = D_241760.clock + 6000;
+                st->m24 = g_gamePacketProc.clock + 6000;
                 net->Me()->m10 = 7;
                 st->m9 = 7;
                 net->f_086c50();
@@ -845,7 +845,7 @@ int CInfoRaceNet::f_0f178c()
             net->f_086b40();
         } else {
             if ((D_27ece4 & 15) == 0 && st->m9 == 5)
-                D_241804.f_083edc(D_241760.clock);
+                D_241804.f_083edc(g_gamePacketProc.clock);
             D_27ece4++;
             float k = 0.5f;
             for (;;) {
@@ -854,10 +854,10 @@ int CInfoRaceNet::f_0f178c()
                     break;
                 if (!t[1])
                     break;
-                m148[m144++] = (int)(t[1] + (t[2] - t[0]) * k) - D_241760.clock;
+                m148[m144++] = (int)(t[1] + (t[2] - t[0]) * k) - g_gamePacketProc.clock;
                 if (m144 >= 3) {
                     f_126f40(m148, 3, 4, f_0f088c);
-                    D_241760.clock += m148[m144 / 2];
+                    g_gamePacketProc.clock += m148[m144 / 2];
                     net->Me()->m10 = 7;
                     net->f_086b40();
                     break;
@@ -880,7 +880,7 @@ int CInfoRaceNet::f_0f1aa0()
     RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0) {
         ri->m56 = 3;
-        D_27eccc = 3;
+        g_racePhase = 3;
         car->m124 = 3;
         state = 5;
         m100 = 120;
@@ -903,7 +903,7 @@ int CInfoRaceNet::f_0f1b34()
     RaceInfo *ri = g_raceInfoOwner;
     if (ri->m32 <= 0 && m104 != 2) {
         ri->m56 = 3;
-        D_27eccc = 3;
+        g_racePhase = 3;
         car->m124 = 3;
         state = 4;
         m100 = 120;
@@ -938,7 +938,7 @@ int CInfoRaceNet::f_0f1bd8()
         RaceInfo *ri = g_raceInfo;
         me->m28 = ri->m132;
         me->m32 = ri->m136;
-        me->m36 = D_23f7f0.m8 * ri->m108 + ri->m144;
+        me->m36 = g_courseAreas.m8 * ri->m108 + ri->m144;
         g_netSession.f_086afc();
     }
     g_netSession.f_086afc();
@@ -971,7 +971,7 @@ int CInfoRaceNet::f_0f1d44()
     if (me->m28 == -2 && me->m32 == -2) {
         me->m28 = -1;
         me->m32 = -1;
-        me->m36 = g_raceInfo->m108 * D_23f7f0.m8 + g_raceInfo->m144;
+        me->m36 = g_raceInfo->m108 * g_courseAreas.m8 + g_raceInfo->m144;
         g_netSession.f_086afc();
     }
     g_netSession.f_086afc();
@@ -1000,7 +1000,7 @@ int CInfoRaceNet::f_0f1e64()
     if (me->m28 == -2 && me->m32 == -2) {
         me->m28 = -1;
         me->m32 = -1;
-        me->m36 = -D_23f7f0.m8 + g_raceInfo->m144;
+        me->m36 = -g_courseAreas.m8 + g_raceInfo->m144;
         g_netSession.f_086afc();
     }
     g_netSession.f_086afc();
@@ -1062,7 +1062,7 @@ void CInfoRaceNet::f_0f1fdc()
     int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
-    int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
+    int r = CrossingStep(car->m2128, &at, 50, 3, ph);
     if (r < -2) {
         m104 = 0;
     } else {
@@ -1090,7 +1090,7 @@ void CInfoRaceNet::f_0f1fdc()
         int clk2 = ri->m132;
         int ph2 = clk2 / 3;
         ph2 = clk2 - ph2 * 3;
-        r = f_0a8d5c(car->m2128, &at2, 50, 3, ph2);
+        r = CrossingStep(car->m2128, &at2, 50, 3, ph2);
         if (r >= -2 && car->m2212 == lap) {
             RaceInfo *q = g_raceInfoOwner;
             RaceLaps *l2 = q->m200;
@@ -1117,7 +1117,7 @@ void CInfoRaceNet::f_0f1fdc()
         ri->m136 = ri->m48 + r;
         car->m124 = 1;
         ri->m56 = 2;
-        D_27eccc = 2;
+        g_racePhase = 2;
         state = 3;
         if (m24 == 0) {
             if (m28 < 0)
@@ -1165,7 +1165,7 @@ void CInfoRaceNet::f_0f1fdc()
         float at3 = g_raceInfoOwner->m200->m2392[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
+        int r3 = CrossingStep(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
         RaceLaps *l3 = g_raceInfoOwner->m200;
@@ -1198,7 +1198,7 @@ void CInfoRaceNet::f_0f24ec()
     int clk = g_raceInfoOwner->m116;
     int ph = clk / 3;
     ph = clk - ph * 3;
-    int r = f_0a8d5c(car->m2128, &at, 50, 3, ph);
+    int r = CrossingStep(car->m2128, &at, 50, 3, ph);
     if (r < -2) {
         m104 = 0;
     } else {
@@ -1216,7 +1216,7 @@ void CInfoRaceNet::f_0f24ec()
         ri->m200->m0[ri->m36][0] = ri->m48 + r;
         state = 2;
         ri->m56 = 1;
-        D_27eccc = 1;
+        g_racePhase = 1;
     }
     director.f_0ee1d8(0);
     RaceInfo *ri = g_raceInfoOwner;
@@ -1234,7 +1234,7 @@ void CInfoRaceNet::f_0f24ec()
         float at3 = g_raceInfoOwner->m200->m2392[s3];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = f_0a8d5c(c->m2128, &at3, 50, 3, ph3);
+        int r3 = CrossingStep(c->m2128, &at3, 50, 3, ph3);
         if (r3 < -2)
             continue;
         RaceLaps *l3 = g_raceInfoOwner->m200;
