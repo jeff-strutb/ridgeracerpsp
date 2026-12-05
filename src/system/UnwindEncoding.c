@@ -26,3 +26,23 @@ int size_of_encoded_value(unsigned char encoding)
     }
     abort();
 }
+
+/* @implements 0x164ff8 us eh_encoded_size
+   WHAT IT DOES: the same function again, as another libgcc unwinder object file carries its own
+   copy of the unwind-pe.h routine (size_of_encoded_value) in the soft-float object range. */
+int eh_encoded_size(unsigned char encoding)
+{
+    if (encoding == 0xff)
+        return 0;
+    switch (encoding & 0x07) {
+    case 0:
+        return 4;
+    case 2:
+        return 2;
+    case 3:
+        return 4;
+    case 4:
+        return 8;
+    }
+    abort();
+}
