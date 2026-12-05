@@ -37,22 +37,22 @@ inline T &at(void *p, unsigned int off)
 extern "C" {
 
 extern char _ZTVN6Select9CBaseMenuE[];
-extern char D_1a6078[];
-extern char D_1a6088[];
-extern char D_1a609c[];
-extern char D_1a60b4[];
+extern char kPartWirelessMenu[];
+extern char kLabelWirelessLanError[];
+extern char kLabelWirelessSwitchOFFType2[];
+extern char kLabelWirelessCError[];
 extern bool g_resumedFromSleep;
 
 void SwgMovieConstruct(void *);
 void SwgMovieDestruct(void *);
-void f_04ad30(void *);
+void SwgMovieRestart(void *);
 void f_04b2d4(void *);
 void *SwgMovieGetTextDrawer(void *);
-void SwgSelectText(void *, int, int);
+void SwgSetTextRef(void *, int, int);
 void f_046d50(void *, int, int);
 void SwgSetText(void *, int, int, int);
-void f_04b5c8(void *, const char *, const char *, int);
-void f_04b664(void *, const char *, int);
+void SwgMovieGotoLabel(void *, const char *, const char *, int);
+void SwgMoviePlay(void *, const char *, int);
 void f_04b290(void *);
 void ReleaseTextureArea(int);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
@@ -90,11 +90,11 @@ void MarkResumedFromSleep(void)
     g_resumedFromSleep = true;
 }
 
-/* @implements 0x06c91c us f_06c91c
+/* @implements 0x06c91c us _ZN6Select9CBaseMenu12RestartMovieEv
    WHAT IT DOES: Forwards to the routine at 0x04ad30 on the sub-object at offset 4. */
-void f_06c91c(void *self)
+void _ZN6Select9CBaseMenu12RestartMovieEv(void *self)
 {
-    f_04ad30((char *)self + 4);
+    SwgMovieRestart((char *)self + 4);
 }
 
 /* @implements 0x06c938 us f_06c938
@@ -175,10 +175,10 @@ void _ZN6Select9CBaseMenuD0Ev(void *self)
     ::operator delete(self);
 }
 
-/* @implements 0x073fa8 us f_073fa8
+/* @implements 0x073fa8 us _ZN6Select9CMainMenu15ReleaseCarModelEv
    WHAT IT DOES: Calls the routine at 0x02326c with 2, then the routine at 0x01dee4 with the
    word at offset 512. */
-void f_073fa8(void *self)
+void _ZN6Select9CMainMenu15ReleaseCarModelEv(void *self)
 {
     ReleaseTextureArea(2);
     _ZN9CCarModel7ReleaseEv(at<int>(self, 512));
@@ -189,7 +189,7 @@ void f_073fa8(void *self)
    the result and the two arguments. */
 void f_06ca64(void *self, int a1, int a2)
 {
-    SwgSelectText(SwgMovieGetTextDrawer((char *)self + 4), a1, a2);
+    SwgSetTextRef(SwgMovieGetTextDrawer((char *)self + 4), a1, a2);
 }
 
 /* @implements 0x06caa8 us f_06caa8
@@ -208,31 +208,31 @@ void f_06cafc(void *self, int a1, int a2)
     f_046d50(SwgMovieGetTextDrawer((char *)self + 4), a1, a2);
 }
 
-/* @implements 0x073ea0 us f_073ea0
+/* @implements 0x073ea0 us _ZN6Select9CMainMenu20ShowWirelessLanErrorEv
    WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessLanError text, then clears
    its second entry through the routine at 0x04b664. */
-void f_073ea0(void *self)
+void _ZN6Select9CMainMenu20ShowWirelessLanErrorEv(void *self)
 {
-    f_04b5c8((char *)self + 4, D_1a6078, D_1a6088, 0);
-    f_04b664((char *)self + 4, D_1a6078, 0);
+    SwgMovieGotoLabel((char *)self + 4, kPartWirelessMenu, kLabelWirelessLanError, 0);
+    SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
 }
 
-/* @implements 0x073ef8 us f_073ef8
+/* @implements 0x073ef8 us _ZN6Select9CMainMenu26ShowWirelessSwitchOffType2Ev
    WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessSwitchOFFType2 text, then
    clears its second entry through the routine at 0x04b664. */
-void f_073ef8(void *self)
+void _ZN6Select9CMainMenu26ShowWirelessSwitchOffType2Ev(void *self)
 {
-    f_04b5c8((char *)self + 4, D_1a6078, D_1a609c, 0);
-    f_04b664((char *)self + 4, D_1a6078, 0);
+    SwgMovieGotoLabel((char *)self + 4, kPartWirelessMenu, kLabelWirelessSwitchOFFType2, 0);
+    SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
 }
 
-/* @implements 0x073f50 us f_073f50
+/* @implements 0x073f50 us _ZN6Select9CMainMenu18ShowWirelessCErrorEv
    WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessCError text, then clears its
    second entry through the routine at 0x04b664. */
-void f_073f50(void *self)
+void _ZN6Select9CMainMenu18ShowWirelessCErrorEv(void *self)
 {
-    f_04b5c8((char *)self + 4, D_1a6078, D_1a60b4, 0);
-    f_04b664((char *)self + 4, D_1a6078, 0);
+    SwgMovieGotoLabel((char *)self + 4, kPartWirelessMenu, kLabelWirelessCError, 0);
+    SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
 }
 
 /* @draft 0x075b74 us f_075b74
@@ -304,23 +304,23 @@ extern "C" {
 
 void ReleaseTextureFile(void *p);
 void SwgMovieRelease(void *p);
-void f_0452cc(void *p);
+void SwgHeapReset(void *p);
 extern "C" void _ZN6Select9CBaseMenuC2Ev(void *p);
 extern "C" void _ZN6Select9CBaseMenuD2Ev(void *p);
 extern "C" void _ZN2An7CSwgSubC2Ev(void *p);
 extern "C" void _ZN2An7CSwgSubD2Ev(void *p);
 void _ZdlPv(void *p);
-extern int D_24139c;
+extern int g_menuRandomSeed;
 extern char _ZTVN6Select9CMainMenu4CSubE[];
 extern char _ZTVN6Select11CResultMenu4CSubE[];
 extern char _ZTVN6Select10CPauseMenu4CSubE[];
 extern char _ZTVN6Select8CLoading4CSubE[];
 extern char _ZTVN6Select10CStartMenu4CSubE[];
-void f_0769fc(int a, int b);
+void __static_initialization_and_destruction_0(int a, int b);
 
-/* @implements 0x075c48 us f_075c48
+/* @implements 0x075c48 us _ZN6Select10CPauseMenu4CSub11AnswerQueryEi
    WHAT IT DOES: Virtual method slot that does nothing and returns 0. */
-int f_075c48(void *self) { return 0; }
+int _ZN6Select10CPauseMenu4CSub11AnswerQueryEi(void *self) { return 0; }
 
 /* @implements 0x075c6c us f_075c6c
    WHAT IT DOES: Virtual method slot that does nothing. */
@@ -330,45 +330,45 @@ void f_075c6c(void *self) { }
    WHAT IT DOES: Virtual method slot that does nothing. */
 void f_076280(void *self) { }
 
-/* @implements 0x076288 us f_076288
+/* @implements 0x076288 us _ZN6Select10CPauseMenu10TakeResultEi
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076288(void *self) { return 0; }
+int _ZN6Select10CPauseMenu10TakeResultEi(void *self) { return 0; }
 
-/* @implements 0x076320 us f_076320
+/* @implements 0x076320 us _ZN6Select8CLoading4CSub11HandleEventEii
    WHAT IT DOES: Virtual method slot that does nothing. */
-void f_076320(void *self) { }
+void _ZN6Select8CLoading4CSub11HandleEventEii(void *self) { }
 
-/* @implements 0x076a44 us f_076a44
+/* @implements 0x076a44 us _ZN6Select9CBaseMenu11SetTexturesEPv
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a44(void *self) { }
+void _ZN6Select9CBaseMenu11SetTexturesEPv(void *self) { }
 
-/* @implements 0x076a4c us f_076a4c
+/* @implements 0x076a4c us _ZN6Select9CBaseMenu11AddTexturesEPv
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a4c(void *self) { }
+void _ZN6Select9CBaseMenu11AddTexturesEPv(void *self) { }
 
-/* @implements 0x076a54 us f_076a54
+/* @implements 0x076a54 us _ZN6Select9CBaseMenu14RemoveTexturesEPv
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a54(void *self) { }
+void _ZN6Select9CBaseMenu14RemoveTexturesEPv(void *self) { }
 
 /* @implements 0x076a5c us f_076a5c
    WHAT IT DOES: Empty virtual method slot. */
 void f_076a5c(void *self) { }
 
-/* @implements 0x076a64 us f_076a64
+/* @implements 0x076a64 us _ZN6Select9CBaseMenu10TakeResultEi
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076a64(void *self) { return 0; }
+int _ZN6Select9CBaseMenu10TakeResultEi(void *self) { return 0; }
 
-/* @implements 0x076a6c us f_076a6c
+/* @implements 0x076a6c us _ZN6Select9CBaseMenu20ShowWirelessLanErrorEv
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a6c(void *self) { }
+void _ZN6Select9CBaseMenu20ShowWirelessLanErrorEv(void *self) { }
 
-/* @implements 0x076a74 us f_076a74
+/* @implements 0x076a74 us _ZN6Select9CBaseMenu26ShowWirelessSwitchOffType2Ev
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a74(void *self) { }
+void _ZN6Select9CBaseMenu26ShowWirelessSwitchOffType2Ev(void *self) { }
 
-/* @implements 0x076a7c us f_076a7c
+/* @implements 0x076a7c us _ZN6Select9CBaseMenu18ShowWirelessCErrorEv
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a7c(void *self) { }
+void _ZN6Select9CBaseMenu18ShowWirelessCErrorEv(void *self) { }
 
 /* @implements 0x076a84 us f_076a84
    WHAT IT DOES: Virtual method slot that returns 0. */
@@ -426,21 +426,21 @@ int f_076ba4(char *self) { return FIELD(int, self, 4356); }
    WHAT IT DOES: Returns the address of the byte flag block at offset 472 of the object. */
 void *f_076c0c(char *self) { return self + 472; }
 
-/* @implements 0x076d50 us f_076d50
+/* @implements 0x076d50 us _ZN6Select8CLoading11SetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076d50(void *self) { return 0; }
+int _ZN6Select8CLoading11SetSettingsEPNS_9CMenuDataEi(void *self) { return 0; }
 
-/* @implements 0x076d58 us f_076d58
+/* @implements 0x076d58 us _ZN6Select8CLoading11GetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076d58(void *self) { return 0; }
+int _ZN6Select8CLoading11GetSettingsEPNS_9CMenuDataEi(void *self) { return 0; }
 
 /* @implements 0x076d44 us f_076d44
    WHAT IT DOES: Sets the flag byte at offset 472 of the object to 1. */
 void f_076d44(char *self) { FIELD(unsigned char, self, 472) = 1; }
 
-/* @implements 0x075c50 us f_075c50
+/* @implements 0x075c50 us _ZN6Select10CPauseMenu4CSub11HandleEventEii
    WHAT IT DOES: For message code 116, stores the value into a word of the object reached through the pointer at offset 12. */
-void f_075c50(char *self, int code, int val)
+void _ZN6Select10CPauseMenu4CSub11HandleEventEii(char *self, int code, int val)
 {
     if (code == 116) {
         char *p = FIELD(char *, self, 12);
@@ -448,23 +448,23 @@ void f_075c50(char *self, int code, int val)
     }
 }
 
-/* @implements 0x07649c us f_07649c
+/* @implements 0x07649c us _ZN6Select8CLoading5CloseEv
    WHAT IT DOES: Calls the sub-object's function at offset 4 of the object. */
-void f_07649c(char *self)
+void _ZN6Select8CLoading5CloseEv(char *self)
 {
     SwgMovieRelease(self + 4);
 }
 
-/* @implements 0x0769e0 us f_0769e0
+/* @implements 0x0769e0 us _ZN6Select10CStartMenu5CloseEv
    WHAT IT DOES: Calls the sub-object's function at offset 4 of the object. */
-void f_0769e0(char *self)
+void _ZN6Select10CStartMenu5CloseEv(char *self)
 {
     SwgMovieRelease(self + 4);
 }
 
-/* @implements 0x076300 us f_076300
+/* @implements 0x076300 us _ZN6Select8CLoading4CSub11AnswerQueryEi
    WHAT IT DOES: When the flag argument is zero, reads the flag byte at offset 472 of the object reached through the pointer at offset 12, clears it, and returns the old value; otherwise returns 0. */
-int f_076300(char *self, int flag)
+int _ZN6Select8CLoading4CSub11AnswerQueryEi(char *self, int flag)
 {
     int v = 0;
     if (flag == 0) {
@@ -475,16 +475,16 @@ int f_076300(char *self, int flag)
     return v;
 }
 
-/* @implements 0x076a24 us f_076a24
+/* @implements 0x076a24 us _GLOBAL__I_
    WHAT IT DOES: Calls the shared check at 0x0769fc with the arguments 1 and 0xffff. */
-void f_076a24(void *self)
+void _GLOBAL__I_(void *self)
 {
-    f_0769fc(1, 0xffff);
+    __static_initialization_and_destruction_0(1, 0xffff);
 }
 
-/* @implements 0x0769b8 us f_0769b8
+/* @implements 0x0769b8 us _ZN6Select10CStartMenu10TakeResultEi
    WHAT IT DOES: For code 3, takes the word at offset 456 of the object, clears it and returns the old value; otherwise returns 0. */
-int f_0769b8(char *self, int code)
+int _ZN6Select10CStartMenu10TakeResultEi(char *self, int code)
 {
     int r = 0;
     if (code == 3) {
@@ -496,11 +496,11 @@ int f_0769b8(char *self, int code)
     return r;
 }
 
-/* @implements 0x0769fc us f_0769fc
+/* @implements 0x0769fc us __static_initialization_and_destruction_0
    WHAT IT DOES: When the arguments are 1 and 0xffff, clears a word in the static area at 0x24139c. */
-void f_0769fc(int a, int b)
+void __static_initialization_and_destruction_0(int a, int b)
 {
-    if ((b == 0xffff) & (a == 1)) D_24139c = 0;
+    if ((b == 0xffff) & (a == 1)) g_menuRandomSeed = 0;
 }
 
 /* @implements 0x076acc us _ZN6Select9CMainMenu4CSubD1Ev
@@ -714,27 +714,27 @@ void *SwgDrawTextCentred(void *, int, int, float, float, float, float, int, int,
 void *SwgDrawTextScaled(void *, int, int, float, float, float, float, float, float, int, int, void *);
 void *SwgDrawTextFading(void *, int, int, float, float, float, float, int, int, void *, float, float);
 void *SwgDrawTextScrolling(void *, int, int, float, float, float, float, int, int, int, void *, int);
-int f_0e7858(void);
-void f_0e7768(int);
-void f_0e798c(void);
-extern bool D_241444;
-void f_0452cc(void);
+int RallyXFrame(void);
+void RallyXStart(int);
+void RallyXStop(void);
+extern bool g_rallyXStarted;
+void SwgHeapReset(void);
 extern "C" int _ZN10Controller17CCustomController17PressedHorizontalEv(void *);
 int WasStickInserted(void);
 extern char g_pad[];
 
-/* @implements 0x076760 us f_076760
+/* @implements 0x076760 us _ZN6Select10CStartMenu11SetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: copies the byte at src+12 into self+522 and the word at src+8 into self+476, returning 0. */
-int f_076760(void *self, void *src)
+int _ZN6Select10CStartMenu11SetSettingsEPNS_9CMenuDataEi(void *self, void *src)
 {
     at<bool>(self, 522) = at<bool>(src, 12);
     at<int>(self, 476) = at<int>(src, 8);
     return 0;
 }
 
-/* @implements 0x07655c us f_07655c
+/* @implements 0x07655c us _ZN6Select10CStartMenu4CSub11HandleEventEii
    WHAT IT DOES: handles a menu event: code 99 with value 314 sets the flag at parent+521, code 111 sets the word at parent+456 to 1. */
-void f_07655c(void *self, int a, int b)
+void _ZN6Select10CStartMenu4CSub11HandleEventEii(void *self, int a, int b)
 {
     if (a == 99) {
         if (b == 314) {
@@ -758,9 +758,9 @@ void f_076004(void *self)
     }
 }
 
-/* @implements 0x07604c us f_07604c
+/* @implements 0x07604c us _ZN6Select10CPauseMenu11SetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: if _ZNK6Select9CMenuData4TypeEv(p) returns 1, copies the word at p+12 into self+956 and returns 1, else returns 0. */
-int f_07604c(void *self, void *p)
+int _ZN6Select10CPauseMenu11SetSettingsEPNS_9CMenuDataEi(void *self, void *p)
 {
     int r = 0;
     if (_ZNK6Select9CMenuData4TypeEv(p) == 1) {
@@ -806,9 +806,9 @@ void _ZN6Select8CLoadingD0Ev(MD2 *self) { self->~MD2(); _ZdlPv(self); }
    WHAT IT DOES: destroys the menu object and then frees its memory with operator delete. */
 void _ZN6Select10CStartMenuD0Ev(MD3 *self) { self->~MD3(); _ZdlPv(self); }
 
-/* @implements 0x0760a0 us f_0760a0
+/* @implements 0x0760a0 us _ZN6Select10CPauseMenu11GetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: if _ZNK6Select9CMenuData4TypeEv(p) returns 1, stores self+956 into p+12 and self+952 into p+8 and returns 1, else returns 0. */
-int f_0760a0(void *self, void *p)
+int _ZN6Select10CPauseMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *p)
 {
     int r = 0;
     if (_ZNK6Select9CMenuData4TypeEv(p) == 1) {
@@ -819,9 +819,9 @@ int f_0760a0(void *self, void *p)
     return r;
 }
 
-/* @implements 0x076290 us f_076290
+/* @implements 0x076290 us _ZN6Select10CPauseMenu5CloseEv
    WHAT IT DOES: releases the ten handles at self+968 that are not -1 via ReleaseTextureFile, then calls SwgMovieRelease on the sub-object at self+4. */
-void f_076290(void *self)
+void _ZN6Select10CPauseMenu5CloseEv(void *self)
 {
     for (int i = 0; i < 10; i++) {
         int v = at<int>(self, 968 + i * 4);
@@ -831,9 +831,9 @@ void f_076290(void *self)
     SwgMovieRelease((char *)self + 4);
 }
 
-/* @implements 0x075bd0 us f_075bd0
-   WHAT IT DOES: releases the 101 handles at self+476 that are not -1 via ReleaseTextureFile, then calls SwgMovieRelease on self+4 and f_0452cc. */
-void f_075bd0(void *self)
+/* @implements 0x075bd0 us _ZN6Select11CResultMenu5CloseEv
+   WHAT IT DOES: releases the 101 handles at self+476 that are not -1 via ReleaseTextureFile, then calls SwgMovieRelease on self+4 and SwgHeapReset. */
+void _ZN6Select11CResultMenu5CloseEv(void *self)
 {
     for (int i = 0; i < 101; i++) {
         int v = at<int>(self, 476 + i * 4);
@@ -841,12 +841,12 @@ void f_075bd0(void *self)
             ReleaseTextureFile(v);
     }
     SwgMovieRelease((char *)self + 4);
-    f_0452cc();
+    SwgHeapReset();
 }
 
-/* @implements 0x074398 us f_074398
+/* @implements 0x074398 us _ZN6Select11CResultMenu4CSub11HandleEventEii
    WHAT IT DOES: handles a menu event: code 112 maps values 1..4 to 2,4,1,3 stored at parent+4352, code 115 stores the value at parent+1024. */
-void f_074398(void *self, int a, int b)
+void _ZN6Select11CResultMenu4CSub11HandleEventEii(void *self, int a, int b)
 {
     switch (a) {
     case 112:
@@ -887,9 +887,9 @@ void f_075620(void *self)
     }
 }
 
-/* @implements 0x0764b8 us f_0764b8
+/* @implements 0x0764b8 us _ZN6Select10CStartMenu4CSub11AnswerQueryEi
    WHAT IT DOES: answers a query code: 4 returns the byte at parent+522, 5 returns and clears the flag at parent+453, 75 returns the word at parent+476, 100 returns WasStickInserted(), 111 sets parent+456 to 1; else 0. */
-int f_0764b8(void *self, int a)
+int _ZN6Select10CStartMenu4CSub11AnswerQueryEi(void *self, int a)
 {
     int r;
     switch (a) {
@@ -928,9 +928,9 @@ void _ZN6Select11CResultMenuD2Ev(MN *self) { self->~MN(); }
    WHAT IT DOES: destroys the composite menu object (twin of _ZN6Select11CResultMenuD2Ev). */
 void _ZN6Select11CResultMenuD1Ev(MN *self) { self->~MN(); }
 
-/* @implements 0x07363c us f_07363c
+/* @implements 0x07363c us _ZN6Select9CMainMenu14RemoveTexturesEPv
    WHAT IT DOES: reads a packed table header at p+4 and, for each entry, sets the slot at self+2396+index*4 to -1. */
-void f_07363c(void *self, char *p)
+void _ZN6Select9CMainMenu14RemoveTexturesEPv(void *self, char *p)
 {
     struct { B4 h, a, b; } t;
     t.h = *(B4 *)(p + 4);
@@ -954,22 +954,22 @@ void f_07363c(void *self, char *p)
    WHAT IT DOES: destroys the composite menu object and then frees its memory with operator delete. */
 void _ZN6Select11CResultMenuD0Ev(MN *self) { self->~MN(); _ZdlPv(self); }
 
-/* @implements 0x076904 us f_076904
-   WHAT IT DOES: if the flags at self+521 and 523 allow, initialises the f_0e7768 helper once
-   (argument 1), polls f_0e7858() and on the pending condition calls f_0e798c, sets self+20 to 1
+/* @implements 0x076904 us _ZN6Select10CStartMenu9RunRallyXEv
+   WHAT IT DOES: if the flags at self+521 and 523 allow, initialises the RallyXStart helper once
+   (argument 1), polls RallyXFrame() and on the pending condition calls RallyXStop, sets self+20 to 1
    and clears the flags at +520 and +521; returns 0 or 1 (1 when +523 is clear). */
-int f_076904(void *self)
+int _ZN6Select10CStartMenu9RunRallyXEv(void *self)
 {
     if (at<bool>(self, 521)) {
         if (!at<bool>(self, 523))
             return 1;
-        if (!D_241444) {
-            f_0e7768(1);
-            D_241444 = 1;
+        if (!g_rallyXStarted) {
+            RallyXStart(1);
+            g_rallyXStarted = 1;
         }
-        int a = f_0e7858();
+        int a = RallyXFrame();
         if (at<bool>(self, 520) && ((g_padPressed & 1) || a)) {
-            f_0e798c();
+            RallyXStop();
             at<int>(self, 20) = 1;
             at<bool>(self, 520) = 0;
             at<bool>(self, 521) = 0;
@@ -1058,9 +1058,9 @@ int f_075910(void *self, void *p)
 }
 
 
-/* @implements 0x07354c us f_07354c
+/* @implements 0x07354c us _ZN6Select9CMainMenu11AddTexturesEPv
    WHAT IT DOES: reads a packed table header at p+4 and, for each entry, stores the pointer p+offset into the slot at self+2396+index*4 and calls RelocateTextureFile on it. */
-void f_07354c(void *self, char *p)
+void _ZN6Select9CMainMenu11AddTexturesEPv(void *self, char *p)
 {
     struct { B4 h, a, b; } t;
     t.h = *(B4 *)(p + 4);
@@ -1187,8 +1187,8 @@ void f_08a998(void);
 void ReleaseTexture(int);
 void ReleaseTextureArea(int);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
-void f_097ba8(void *);
-void f_0974f8(void *);
+void _ZN8CMenuBgm4StopEv(void *);
+void _ZN8CMenuBgm6UnloadEv(void *);
 void f_0e5740(void *);
 extern char g_menuBgm[];
 /* @implements 0x073fd8 us f_073fd8
@@ -1210,8 +1210,8 @@ void f_073fd8(void *self)
     at<bool>(self, 520) = 0;
     ReleaseTextureArea(2);
     _ZN9CCarModel7ReleaseEv(at<int>(self, 512));
-    f_097ba8(g_menuBgm);
-    f_0974f8(g_menuBgm);
+    _ZN8CMenuBgm4StopEv(g_menuBgm);
+    _ZN8CMenuBgm6UnloadEv(g_menuBgm);
     void *o = at<void *>(self, 524);
     if (o) {
         f_0e5740(o);
@@ -2001,86 +2001,86 @@ int f_073c88(void *self)
 }
 
 
-/* f_0e7858 called with no argument (a0 left as it is): declared int, as a void prototype frees v0
+/* RallyXFrame called with no argument (a0 left as it is): declared int, as a void prototype frees v0
    at the call and changes f_073a44's register choice. */
-int f_0e7858_noarg(void) __asm__("f_0e7858");
-void f_0e798c(void);
-void f_04b4d8(void *, const char *, int);
-void f_04b5c8(void *, const char *, const char *, int);
-void f_04b664(void *, const char *, int);
+int RallyXFrameNoArg(void) __asm__("RallyXFrame");
+void RallyXStop(void);
+void SwgMovieSetVisible(void *, const char *, int);
+void SwgMovieGotoLabel(void *, const char *, const char *, int);
+void SwgMoviePlay(void *, const char *, int);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 extern char g_menuBgm[];
-extern char D_1a57fc[]; /* "rrm_307" */
-extern char D_1a5804[]; /* "r999_UNDERBAR" */
-extern char D_1a5814[]; /* "OPTION_ICON_GAME" */
-extern char D_1a5828[]; /* "OPTION_ICON_AV" */
-extern char D_1a5838[]; /* "Cours006" */
-extern char D_1a5844[]; /* "Cours005" */
-extern char D_1a5850[]; /* "Cours004" */
-extern char D_1a585c[]; /* "Cours003" */
-extern char D_1a5868[]; /* "Cours002" */
-extern char D_1a5874[]; /* "Cours001" */
-extern char D_1a5880[]; /* "MiniLogoPro" */
-extern char D_1a588c[]; /* "Navi1" */
-extern char D_1a5894[]; /* "Navi2" */
-extern char D_1a589c[]; /* "Navi3" */
-extern char D_1a58a4[]; /* "Navi4" */
-extern char D_1a58ac[]; /* "Navi5" */
-extern char D_1a58b4[]; /* "Navi6" */
-extern char D_1a58bc[]; /* "MINI_LOGO1" */
-extern char D_1a58c8[]; /* "Navi7" */
-extern char D_1a58d0[]; /* "Navi0" */
-extern char D_1a6058[]; /* "MiniGameEnd" */
+extern char kPartRrm307[]; /* "rrm_307" */
+extern char kPartR999Underbar[]; /* "r999_UNDERBAR" */
+extern char kPartOptionIconGame[]; /* "OPTION_ICON_GAME" */
+extern char kPartOptionIconAv[]; /* "OPTION_ICON_AV" */
+extern char kPartCours006[]; /* "Cours006" */
+extern char kPartCours005[]; /* "Cours005" */
+extern char kPartCours004[]; /* "Cours004" */
+extern char kPartCours003[]; /* "Cours003" */
+extern char kPartCours002[]; /* "Cours002" */
+extern char kPartCours001[]; /* "Cours001" */
+extern char kPartMiniLogoPro[]; /* "MiniLogoPro" */
+extern char kPartNavi1[]; /* "Navi1" */
+extern char kPartNavi2[]; /* "Navi2" */
+extern char kPartNavi3[]; /* "Navi3" */
+extern char kPartNavi4[]; /* "Navi4" */
+extern char kPartNavi5[]; /* "Navi5" */
+extern char kPartNavi6[]; /* "Navi6" */
+extern char kPartMiniLogo1[]; /* "MINI_LOGO1" */
+extern char kPartNavi7[]; /* "Navi7" */
+extern char kPartNavi0[]; /* "Navi0" */
+extern char kLabelMiniGameEnd[]; /* "MiniGameEnd" */
 /* @implements 0x073a44 us f_073a44
-   WHAT IT DOES: when the screen's load flag (+7524) is set and the pad word g_padPressed has bit 0 but not bit 3, clears the flag and registers twenty named movie parts (option icons, rrm_307, the course and navigation frames, the mini logo) on the sub-object at self+4 with f_04b4d8, then names the mini-game end clip and starts it, and refreshes the pad object g_menuBgm with the stored state (+7236, +7532). */
+   WHAT IT DOES: when the screen's load flag (+7524) is set and the pad word g_padPressed has bit 0 but not bit 3, clears the flag and registers twenty named movie parts (option icons, rrm_307, the course and navigation frames, the mini logo) on the sub-object at self+4 with SwgMovieSetVisible, then names the mini-game end clip and starts it, and refreshes the pad object g_menuBgm with the stored state (+7236, +7532). */
 void f_073a44(void *self)
 {
     char *s = (char *)self;
     if (at<unsigned char>(s, 7524) == 0)
         return;
-    f_0e7858_noarg();
+    RallyXFrameNoArg();
     unsigned int pad = g_padPressed;
     if ((pad & 1) == 0)
         return;
     if ((pad & 8) != 0)
         return;
-    f_0e798c();
+    RallyXStop();
     {
         void *s0 = s + 4;
         at<unsigned char>(s, 7524) = 0;
-        f_04b4d8(s0, D_1a5814, 1);
-        f_04b4d8(s0, D_1a5828, 1);
-        f_04b4d8(s0, D_1a57fc, 1);
-        f_04b4d8(s0, D_1a5804, 1);
-        f_04b4d8(s0, D_1a5838, 1);
-        f_04b4d8(s0, D_1a5844, 1);
-        f_04b4d8(s0, D_1a5850, 1);
-        f_04b4d8(s0, D_1a585c, 1);
-        f_04b4d8(s0, D_1a5868, 1);
-        f_04b4d8(s0, D_1a5874, 1);
-        f_04b4d8(s0, D_1a5880, 1);
-        f_04b4d8(s0, D_1a588c, 1);
-        f_04b4d8(s0, D_1a5894, 1);
-        f_04b4d8(s0, D_1a589c, 1);
-        f_04b4d8(s0, D_1a58a4, 1);
-        f_04b4d8(s0, D_1a58ac, 1);
-        f_04b4d8(s0, D_1a58b4, 1);
-        f_04b4d8(s0, D_1a58bc, 1);
-        f_04b4d8(s0, D_1a58c8, 1);
-        f_04b4d8(s0, D_1a58d0, 1);
-        f_04b5c8(s0, D_1a57fc, D_1a6058, 0);
-        f_04b664(s0, D_1a57fc, 0);
+        SwgMovieSetVisible(s0, kPartOptionIconGame, 1);
+        SwgMovieSetVisible(s0, kPartOptionIconAv, 1);
+        SwgMovieSetVisible(s0, kPartRrm307, 1);
+        SwgMovieSetVisible(s0, kPartR999Underbar, 1);
+        SwgMovieSetVisible(s0, kPartCours006, 1);
+        SwgMovieSetVisible(s0, kPartCours005, 1);
+        SwgMovieSetVisible(s0, kPartCours004, 1);
+        SwgMovieSetVisible(s0, kPartCours003, 1);
+        SwgMovieSetVisible(s0, kPartCours002, 1);
+        SwgMovieSetVisible(s0, kPartCours001, 1);
+        SwgMovieSetVisible(s0, kPartMiniLogoPro, 1);
+        SwgMovieSetVisible(s0, kPartNavi1, 1);
+        SwgMovieSetVisible(s0, kPartNavi2, 1);
+        SwgMovieSetVisible(s0, kPartNavi3, 1);
+        SwgMovieSetVisible(s0, kPartNavi4, 1);
+        SwgMovieSetVisible(s0, kPartNavi5, 1);
+        SwgMovieSetVisible(s0, kPartNavi6, 1);
+        SwgMovieSetVisible(s0, kPartMiniLogo1, 1);
+        SwgMovieSetVisible(s0, kPartNavi7, 1);
+        SwgMovieSetVisible(s0, kPartNavi0, 1);
+        SwgMovieGotoLabel(s0, kPartRrm307, kLabelMiniGameEnd, 0);
+        SwgMoviePlay(s0, kPartRrm307, 0);
         _Z14StartMenuMusicPvii(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
     }
 }
 
 
-extern int D_24139c;
-extern unsigned char D_2413a0;
-extern int D_2413a4;
+extern int g_menuRandomSeed;
+extern unsigned char g_menuRandomSeeded;
+extern int g_menuRandomSeedInit;
 int f_0722bc(char *, unsigned, int, int, int *, unsigned char *, int *, unsigned, unsigned, int *, int *);
 /* @implements 0x072080 us f_072080
-   WHAT IT DOES: asks f_0722bc to fill a 96,000-byte table, a 24-entry list and a count; on the first use it copies 24 bytes from the list's words, seeds the generator D_24139c from D_2413a4 once, then picks a row of the table by random number modulo the count, bumps each of its 24 bytes until one wraps to zero, collects those values into X, and writes them to out in a random (Fisher-Yates style) order; returns how many were collected. */
+   WHAT IT DOES: asks f_0722bc to fill a 96,000-byte table, a 24-entry list and a count; on the first use it copies 24 bytes from the list's words, seeds the generator g_menuRandomSeed from g_menuRandomSeedInit once, then picks a row of the table by random number modulo the count, bumps each of its 24 bytes until one wraps to zero, collects those values into X, and writes them to out in a random (Fisher-Yates style) order; returns how many were collected. */
 int f_072080(char *a0, unsigned a1, int a2, int *out)
 {
     unsigned char A[96000];
@@ -2097,12 +2097,12 @@ int f_072080(char *a0, unsigned a1, int a2, int *out)
             A[j] = (unsigned char)Y[j];
         flag = 1;
     }
-    if (D_2413a0 == 0) {
-        D_2413a0 = 1;
-        D_24139c = D_2413a4;
+    if (g_menuRandomSeeded == 0) {
+        g_menuRandomSeeded = 1;
+        g_menuRandomSeed = g_menuRandomSeedInit;
     }
-    D_24139c = D_24139c * 1664525 + 1013904223;
-    unsigned char *row = (unsigned char *)((unsigned)D_24139c % (unsigned)flag * 24 + (unsigned)A);
+    g_menuRandomSeed = g_menuRandomSeed * 1664525 + 1013904223;
+    unsigned char *row = (unsigned char *)((unsigned)g_menuRandomSeed % (unsigned)flag * 24 + (unsigned)A);
     for (j = 0; j < 24; j++) {
         int v = row[j] + 1;
         row[j] = v;
@@ -2112,8 +2112,8 @@ int f_072080(char *a0, unsigned a1, int a2, int *out)
         X[j] = c;
     }
     for (k = 0; k < j; k++) {
-        D_24139c = D_24139c * 1664525 + 1013904223;
-        unsigned r = (unsigned)D_24139c % (unsigned)(j - k);
+        g_menuRandomSeed = g_menuRandomSeed * 1664525 + 1013904223;
+        unsigned r = (unsigned)g_menuRandomSeed % (unsigned)(j - k);
         int t = X[r];
         X[r] = X[j - 1 - k];
         out[k] = t;
@@ -2425,18 +2425,18 @@ void PlayMenuMovieSound(const char *name)
     { void *r = _ZN10CMenuVoice3GetEv(); _ZN10CMenuVoice9PlayEventEi(r, 1); }
 }
 
-extern char D_1a5d88[]; /* "%d" */
-extern char D_1a5e08[]; /* "%03d" */
-extern char D_1a5e28[]; /* "%02d" */
-extern char D_1a61fc[]; /* "%02d:%02d.%03d" */
-extern char D_1a620c[]; /* "+%02d:%02d.%03d" */
-extern char D_1a621c[]; /* "+%02d.%03d" */
+extern char kFmtD[]; /* "%d" */
+extern char kFmt03d[]; /* "%03d" */
+extern char kFmt02d[]; /* "%02d" */
+extern char kFmtMinSecMs[]; /* "%02d:%02d.%03d" */
+extern char kFmtPlusMinSecMs[]; /* "+%02d:%02d.%03d" */
+extern char kFmtPlusSecMs[]; /* "+%02d.%03d" */
 extern float D_1a52a4;
 extern float D_1d3140;
 extern unsigned int g_padReader;
 int sprintf(char *, const char *, ...);
 void *SwgMovieGetTextDrawer(void *);
-void SwgSelectText(void *, int, int);
+void SwgSetTextRef(void *, int, int);
 void SwgSetText(void *, int, char *, int);
 int SwgMeasureText(void *, int, int);
 void *SwgDrawText(void *, int, int, float, float, float, float, int, int, void *);
@@ -2455,13 +2455,13 @@ void SelectFirstGlyphSet(void *, int);
 #define DZ77(id) SwgDrawText(o, (int)x, (int)y, D_1a52a4, 0.0f, 0.0f, D_1a52a4, (id), 480, at<char *>(self, 12) + 44)
 #define DZ46(id) SwgDrawTextCentred(o, (int)x, (int)y, D_1a52a4, 0.0f, 0.0f, D_1a52a4, (id), 480, at<char *>(self, 12) + 44)
 
-#define PT3(tv0) { int tv = (tv0); int s1 = tv / 1000; sprintf(buf, D_1a5e08, tv % 1000); SwgSetText(o, 2, buf, 0); \
-    sprintf(buf, D_1a5e28, s1 % 60); SwgSetText(o, 1, buf, 0); sprintf(buf, D_1a5e28, s1 / 60); SwgSetText(o, 0, buf, 0); }
+#define PT3(tv0) { int tv = (tv0); int s1 = tv / 1000; sprintf(buf, kFmt03d, tv % 1000); SwgSetText(o, 2, buf, 0); \
+    sprintf(buf, kFmt02d, s1 % 60); SwgSetText(o, 1, buf, 0); sprintf(buf, kFmt02d, s1 / 60); SwgSetText(o, 0, buf, 0); }
 
 /* @draft 0x074430 us f_074430
    WHAT IT DOES: menu movie text/sprite dispatcher: parses the number after the first four
    characters of the name and, depending on it, prints strings from the parent's
-   records (results, lap times as mm:ss.ms, ids), selects a glyph with SwgSelectText or draws a sprite
+   records (results, lap times as mm:ss.ms, ids), selects a glyph with SwgSetTextRef or draws a sprite
    with SwgDrawText / SwgDrawTextCentred / the text style DrawKanaProportionalNoAlign; numbers above 99999999 run the
    SwgDrawTextScrollingLine scroll path. Returns 1 when something was drawn, 0 otherwise.
    Remaining difference: 3372 vs 3572 bytes; callee-saved allocation differs (6 saved s registers against retail's 5: the multiply-by-reciprocal temporaries of the time splitting get their own registers) and the shared sprite-draw tails are not all merged. */
@@ -2498,23 +2498,23 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         int t = at<int>(at<char *>(self, 12), 900);
         if (t >= 25)
             t -= 24;
-        SwgSelectText(o, 0, t + 0xc66128);
+        SwgSetTextRef(o, 0, t + 0xc66128);
         return 0;
     }
     case 0x4c5ecc: {
         int t = at<int>(at<char *>(self, 12), 904);
         if (t == 255)
             return 1;
-        SwgSelectText(o, 0, f_06e888(t));
+        SwgSetTextRef(o, 0, f_06e888(t));
         return 0;
     }
     case 0x4c5ecd: {
         int t = at<int>(at<char *>(self, 12), 904);
         if (t != 255) {
-            SwgSelectText(o, 0, f_06e86c(t));
+            SwgSetTextRef(o, 0, f_06e86c(t));
             return 0;
         }
-        sprintf(buf, D_1a5d88, at<int>(at<char *>(self, 12), 1000));
+        sprintf(buf, kFmtD, at<int>(at<char *>(self, 12), 1000));
         SwgSetText(o, 0, buf, 0);
         D77(0xe4e5d1);
         return 1;
@@ -2524,14 +2524,14 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         int t = at<int>(p, 904);
         if (t == 255)
             return 1;
-        SwgSelectText(o, 0, at<unsigned char>(p, 1368 + t) + 0xd5af24);
+        SwgSetTextRef(o, 0, at<unsigned char>(p, 1368 + t) + 0xd5af24);
         return 0;
     }
     case 0x4c5ed5: {
         char *p = at<char *>(self, 12);
         unsigned int t;
         if (at<int>(p, 904) == 255) {
-            SwgSelectText(o, 0, at<int>(p, 900) + 0xc66510);
+            SwgSetTextRef(o, 0, at<int>(p, 900) + 0xc66510);
             p = at<char *>(self, 12);
             unsigned int a = at<unsigned int>(p, 908);
             if (a == 1)
@@ -2543,7 +2543,7 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
             if (at<unsigned int>(p, 1004) == a)
                 t = 0x89582e;
         } else {
-            SwgSelectText(o, 0, at<unsigned char>(p, 1416 + at<int>(p, 904) * 10 + at<int>(p, 908)) + 0xc66510);
+            SwgSetTextRef(o, 0, at<unsigned char>(p, 1416 + at<int>(p, 904) * 10 + at<int>(p, 908)) + 0xc66510);
             p = at<char *>(self, 12);
             unsigned int a = at<unsigned int>(p, 908);
             if (a == 1)
@@ -2563,7 +2563,7 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
             D77(0x89582e);
             return 1;
         }
-        sprintf(buf, D_1a5d88, a);
+        sprintf(buf, kFmtD, a);
         SwgSetText(o, 0, buf, 0);
         return 0;
     }
@@ -2576,13 +2576,13 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
                 D46(0x895830);
             return 1;
         }
-        SwgSelectText(o, 0, at<int>(p, 892) + n);
+        SwgSetTextRef(o, 0, at<int>(p, 892) + n);
         return 0;
     }
     case 0x89584f: {
         char *p = at<char *>(self, 12);
-        SwgSelectText(o, 0, at<unsigned char>(p, 3277 + at<int>(p, 896)) + 0xd5af24);
-        SwgSelectText(o, 1, at<int>(at<char *>(self, 12), 896) + 0xd5a750);
+        SwgSetTextRef(o, 0, at<unsigned char>(p, 3277 + at<int>(p, 896)) + 0xd5af24);
+        SwgSetTextRef(o, 1, at<int>(at<char *>(self, 12), 896) + 0xd5a750);
         return 0;
     }
     case 0x895850:
@@ -2655,9 +2655,9 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         {
             int v = ConvertSpeed(t);
             int s0 = v / 1000;
-            sprintf(buf, D_1a5e08, v - s0 * 1000);
+            sprintf(buf, kFmt03d, v - s0 * 1000);
             SwgSetText(o, 1, buf, 0);
-            sprintf(buf, D_1a5e08, s0);
+            sprintf(buf, kFmt03d, s0);
             SwgSetText(o, 0, buf, 0);
         }
         {
@@ -2681,7 +2681,7 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         char *rec = at<char *>(self, 12) + (n - 0x895c24) * 28;
         if (!at<char>(rec, 1064))
             return 1;
-        SwgSelectText(o, 0, at<int>(rec, 1048) + 0x895c13);
+        SwgSetTextRef(o, 0, at<int>(rec, 1048) + 0x895c13);
         return 0;
     }
     case 0x895c2c:
@@ -2717,7 +2717,7 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         else
             t = at<int>(rec, 1056);
         if (t == 0) {
-            SwgSelectText(o, 0, 0x895844);
+            SwgSetTextRef(o, 0, 0x895844);
             return 0;
         }
         {
@@ -2726,18 +2726,18 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
             int m = s / 60;
             int sec = s - m * 60;
             if (idx == 0)
-                sprintf(buf, D_1a61fc, m, sec, ms);
+                sprintf(buf, kFmtMinSecMs, m, sec, ms);
             else if (m > 0)
-                sprintf(buf, D_1a620c, m, sec, ms);
+                sprintf(buf, kFmtPlusMinSecMs, m, sec, ms);
             else
-                sprintf(buf, D_1a621c, sec, ms);
+                sprintf(buf, kFmtPlusSecMs, sec, ms);
         }
         DrawKanaProportionalNoAlign(ts, (int)x, (int)y, xa, xb, xc, xd, 0, buf);
         return 1;
     }
     case 0x895c42: {
         char *p = at<char *>(self, 12);
-        SwgSelectText(o, 0, at<int>(p, 4356) + 0xc66510);
+        SwgSetTextRef(o, 0, at<int>(p, 4356) + 0xc66510);
         if (at<unsigned char>(at<char *>(self, 12), 1020))
             DZ46(0x895c42);
         else
@@ -2770,7 +2770,7 @@ inline void *operator new(unsigned int, void *p) { return p; }
 
 extern "C" {
 int f_0740ec(void *);
-void f_097ba8(void *);
+void _ZN8CMenuBgm4StopEv(void *);
 extern char g_menuBgm[];
 extern unsigned int g_padReader;
 extern double D_1a6230;
@@ -3075,7 +3075,7 @@ int f_06cfec(void *self, unsigned int cmd)
             }
         }
         if (Q(int, 928) == 0)
-            f_097ba8(g_menuBgm);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
         { cmd = Q(int, 928); goto out; }
     }
     case 72:
@@ -3161,16 +3161,16 @@ void f_088b58(void *, void *);
 extern "C" int _Z11GetLanguagev(void *);
 void f_073840(void *, int, void *);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
-void f_0e7768(int);
-void f_04b4d8(void *, const char *, int);
+void RallyXStart(int);
+void SwgMovieSetVisible(void *, const char *, int);
 int f_077d38(void *, int);
 int MusicTrackNumber(void *, int);
 int f_072080(void *, int, int, void *);
 extern char D_1a57a8[];
 extern char D_1a57f8[];
-extern unsigned D_24139c;
-extern unsigned char D_2413a0;
-extern unsigned D_2413a4;
+extern unsigned g_menuRandomSeed;
+extern unsigned char g_menuRandomSeeded;
+extern unsigned g_menuRandomSeedInit;
 extern char g_sound[];
 extern int D_1d46f4;
 extern int D_242b78;
@@ -3178,10 +3178,10 @@ extern char g_sequence[];
 extern void *D_242b50;
 extern void *D_2413ac;
 extern int D_1d326c[];
-extern char D_1a57fc[], D_1a5804[], D_1a5814[], D_1a5828[], D_1a5838[], D_1a5844[];
-extern char D_1a5850[], D_1a585c[], D_1a5868[], D_1a5874[], D_1a5880[], D_1a588c[];
-extern char D_1a5894[], D_1a589c[], D_1a58a4[], D_1a58ac[], D_1a58b4[], D_1a58bc[];
-extern char D_1a58c8[], D_1a58d0[];
+extern char kPartRrm307[], kPartR999Underbar[], kPartOptionIconGame[], kPartOptionIconAv[], kPartCours006[], kPartCours005[];
+extern char kPartCours004[], kPartCours003[], kPartCours002[], kPartCours001[], kPartMiniLogoPro[], kPartNavi1[];
+extern char kPartNavi2[], kPartNavi3[], kPartNavi4[], kPartNavi5[], kPartNavi6[], kPartMiniLogo1[];
+extern char kPartNavi7[], kPartNavi0[];
 
 struct B324 { int w[81]; };
 
@@ -3197,12 +3197,12 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             void *p = PTR;
             at<int>(p, 3652) = 1;
             __builtin_memcpy(str, D_1a57a8, 80);
-            if (!D_2413a0) {
-                D_2413a0 = 1;
-                D_24139c = D_2413a4;
+            if (!g_menuRandomSeeded) {
+                g_menuRandomSeeded = 1;
+                g_menuRandomSeed = g_menuRandomSeedInit;
             }
-            D_24139c = D_24139c * 0x19660d + 0x3c6ef35f;
-            sprintf((char *)p + 1863, D_1a57f8, str + (D_24139c % 10) * 8);
+            g_menuRandomSeed = g_menuRandomSeed * 0x19660d + 0x3c6ef35f;
+            sprintf((char *)p + 1863, D_1a57f8, str + (g_menuRandomSeed % 10) * 8);
         } else {
             void *q = PTR;
             at<int>(q, 3648) = 2;
@@ -3252,7 +3252,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             D_242b78 = 0;
             at<int>(p, 7528) = v;
             RunSequenceUntilIdle((CSequence *)g_sequence);
-            f_097ba8(g_menuBgm);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z19FinishStreamChanneli(0);
             if ((unsigned)v < 9) {
                 switch (v) {
@@ -3407,29 +3407,29 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             at<int>(p, 3644) = 7;
             break;
         case 900:
-            f_0e7768(0);
+            RallyXStart(0);
             at<unsigned char>(PTR, 7524) = 1;
-            f_04b4d8((char *)PTR + 4, D_1a57fc, 1);
-            f_04b4d8((char *)PTR + 4, D_1a5804, 1);
-            f_04b4d8((char *)PTR + 4, D_1a5814, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5828, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5838, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5844, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5850, 0);
-            f_04b4d8((char *)PTR + 4, D_1a585c, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5868, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5874, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5880, 0);
-            f_04b4d8((char *)PTR + 4, D_1a588c, 0);
-            f_04b4d8((char *)PTR + 4, D_1a5894, 0);
-            f_04b4d8((char *)PTR + 4, D_1a589c, 0);
-            f_04b4d8((char *)PTR + 4, D_1a58a4, 0);
-            f_04b4d8((char *)PTR + 4, D_1a58ac, 0);
-            f_04b4d8((char *)PTR + 4, D_1a58b4, 0);
-            f_04b4d8((char *)PTR + 4, D_1a58bc, 0);
-            f_04b4d8((char *)PTR + 4, D_1a58c8, 0);
-            f_04b4d8((char *)PTR + 4, D_1a58d0, 0);
-            f_097ba8(g_menuBgm);
+            SwgMovieSetVisible((char *)PTR + 4, kPartRrm307, 1);
+            SwgMovieSetVisible((char *)PTR + 4, kPartR999Underbar, 1);
+            SwgMovieSetVisible((char *)PTR + 4, kPartOptionIconGame, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartOptionIconAv, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours006, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours005, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours004, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours003, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours002, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours001, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartMiniLogoPro, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi1, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi2, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi3, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi4, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi5, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi6, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartMiniLogo1, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi7, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi0, 0);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
             break;
         }
         break;
@@ -3498,7 +3498,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
     case 119:
         if (v) {
             at<int>(PTR, 3644) = 9;
-            f_097ba8(g_menuBgm);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
         }
         break;
     case 120:
@@ -3637,7 +3637,7 @@ extern S4 D_1a5e54;
 extern S6 D_1a5e5c;
 extern char D_1a5e90[]; /* "%02d/25]" */
 extern char D_1a5e9c[]; /* "[" */
-extern char D_1a5d88[]; /* "%d" */
+extern char kFmtD[]; /* "%d" */
 extern unsigned int g_padPressed;
 extern char g_menuBgm[];
 
@@ -3675,7 +3675,7 @@ void f_0e5a60(void *, float);
 float f_0e62d0(void *);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 void *SwgMovieGetTextDrawer(void *);
-void SwgSelectText(void *, int, int);
+void SwgSetTextRef(void *, int, int);
 void SwgSetText(void *, int, char *, int);
 void *SwgDrawText(void *, int, int, float, float, float, float, int, int, void *);
 void *SwgDrawTextFading(void *, int, int, float, float, float, float, int, int, void *, float, float);
@@ -3811,8 +3811,8 @@ void f_0702cc(void *self, int mode)
             }
             if (480.0f < at<float>(p, 528)) {
                 float k = (float)((double)(at<float>(p, 528) - 480.0f) * 0.1);
-                SwgSelectText(o, 0, at<unsigned char>(p + sel, 5661) + 0xd5af24);
-                SwgSelectText(o, 1, sel + 0xd5a750);
+                SwgSetTextRef(o, 0, at<unsigned char>(p + sel, 5661) + 0xd5af24);
+                SwgSetTextRef(o, 1, sel + 0xd5a750);
                 float one = 1.0f;
                 SwgDrawTextFading(o, 12, 226, one, one, one, one, 0x2dd27f, 480,
                          at<char *>(self, 12) + 44, k, 0.2f);
@@ -3820,7 +3820,7 @@ void f_0702cc(void *self, int mode)
             }
             if (630.0f < at<float>(p, 528)) {
                 float k = (float)((double)(at<float>(p, 528) - 630.0f) * 0.1);
-                SwgSelectText(o, 0, at<unsigned char>(p + sel, 5841) + 0xd5af21);
+                SwgSetTextRef(o, 0, at<unsigned char>(p + sel, 5841) + 0xd5af21);
                 float one = 1.0f;
                 SwgDrawTextFading(o, 12, 254, one, one, one, one, 0x2dd280, 480,
                          at<char *>(self, 12) + 44, k, 0.2f);
@@ -3829,7 +3829,7 @@ void f_0702cc(void *self, int mode)
             if (700.0f < at<float>(p, 528)) {
                 char buf[256];
                 float k = (float)((double)(at<float>(p, 528) - 700.0f) * 0.1);
-                sprintf(buf, D_1a5d88, ConvertSpeed(at<int>(p + sel * 4, 6144)));
+                sprintf(buf, kFmtD, ConvertSpeed(at<int>(p + sel * 4, 6144)));
                 SwgSetText(o, 0, buf, 0);
                 float one = 1.0f;
                 SwgDrawTextFading(o, 150, 254, one, one, one, one, 0x2dd281, 480,
@@ -4078,7 +4078,7 @@ void SetTextures(void *, void *);
 int SwgMovieGetTextDrawer(void *);
 int SwgMeasureText(int, int, int);
 int SwgDrawTextScrollingLine(int, int, int, float, float, float, float, int, int, int, int, void *, void *);
-void SwgSelectText(int, int, int);
+void SwgSetTextRef(int, int, int);
 void SwgSetText(int, int, const char *, int);
 void f_046910(int, int, const char *, int);
 void SwgDrawTextCentred(int, int, int, float, float, float, float, int, int, void *);
@@ -4095,18 +4095,18 @@ void DrawKanaProportionalNoAlign(void *, int, int, int, float, float, float, flo
 extern unsigned g_padReader[];
 extern char D_2400c5;
 extern float D_1d3140, D_1a51d8, D_1a51dc, D_1a51e0, D_1a51e4, D_1a51e8;
-extern char D_1a5d80[]; /* "%d.%03d" */
-extern char D_1a5d88[]; /* "%d" */
+extern char kFmtDDot03d[]; /* "%d.%03d" */
+extern char kFmtD[]; /* "%d" */
 extern char D_1a5d8c[]; /* "999+" */
 extern char D_1a5d9c[]; /* "9999K+/9999M" */
 extern char D_1a5dac[]; /* "9999K+/%04dM" */
 extern char D_1a5dbc[]; /* "WT%02d.CS%02d.CR/%d/%d/%d/%d/%d/%d.SP.%d.PC%c." */
 extern char D_1a5dec[]; /* "WF%s.D%s.C%c." */
 extern char D_1a5dfc[]; /* "%04dK/%04dM" */
-extern char D_1a5e08[]; /* "%03d" */
+extern char kFmt03d[]; /* "%03d" */
 extern char D_1a5e10[]; /* "%s   %d%%(%d)" */
 extern char D_1a5e20[]; /* "%d %s" */
-extern char D_1a5e28[]; /* "%02d" */
+extern char kFmt02d[]; /* "%02d" */
 struct SA { unsigned w; unsigned char b; char z[11]; };
 struct SB { unsigned w0, w1, w2; unsigned char b; char z[3]; };
 struct T8 { int v[8]; };
@@ -4115,8 +4115,8 @@ extern T8 D_1a52d4;
 /* @draft 0x06e8c8 us f_06e8c8
    WHAT IT DOES: menu movie item draw/update for one numbered widget. Parses the item id after the 4-char
    prefix of the name with atoi and dispatches over a large case list: ids of 100000000 and up pick a text id
-   (through SwgSelectText), run the common scroll update (SwgMeasureText / SwgDrawTextScrollingLine), or draw (SwgDrawText); smaller ids
-   either return early or build a text id / formatted number string (sprintf) and print it with SwgSelectText /
+   (through SwgSetTextRef), run the common scroll update (SwgMeasureText / SwgDrawTextScrollingLine), or draw (SwgDrawText); smaller ids
+   either return early or build a text id / formatted number string (sprintf) and print it with SwgSetTextRef /
    SwgSetText / f_046910, or draw a sprite with SwgDrawTextCentred / SwgDrawTextScaled; id 5001006 builds the win-record
    strings (WT.. / WF..) and draws them with DrawKanaProportionalNoAlign. Returns 1 when it drew a sprite or finished early,
    0 after printing text.
@@ -4193,7 +4193,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             goto draw;
         }
     setid:
-        SwgSelectText(h, 0, s2);
+        SwgSetTextRef(h, 0, s2);
         if (s2 != at<int>(self, 44)) {
             at<int>(self, 44) = s2;
             at<int>(at<void *>(self, 12), 444) = 0;
@@ -4299,7 +4299,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 float q = (float)at<unsigned>(d, s2 * 4 + 4620) / D_1a51d8;
                 int ip = (int)q;
                 int fr = (int)((q - (float)ip) * D_1a51dc);
-                sprintf(buf, D_1a5d80, ip, fr % 1000);
+                sprintf(buf, kFmtDDot03d, ip, fr % 1000);
                 SwgSetText(h, 0, buf, 0);
                 return 0;
             }
@@ -4313,7 +4313,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 float q = (float)at<unsigned>(d, s2 * 4 + 4620) / D_1a51d8;
                 int ip = (int)q;
                 int fr = (int)((q - (float)ip) * D_1a51dc);
-                sprintf(buf, D_1a5d80, ip, fr % 1000);
+                sprintf(buf, kFmtDDot03d, ip, fr % 1000);
                 SwgSetText(h, 0, buf, 0);
                 return 0;
             }
@@ -4326,17 +4326,17 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 return 1;
             }
             s2 = f_06e888(at<int>(d, v * 4 + 6384));
-            SwgSelectText(h, 0, s2);
+            SwgSetTextRef(h, 0, s2);
             void *dd = at<void *>(self, 12);
             s2 = f_06e86c(at<int>(dd, at<int>(dd, 1204) * 4 + 6384));
-            SwgSelectText(h, 1, s2);
+            SwgSetTextRef(h, 1, s2);
             return 0;
         }
         case 0x2dd27f:
             s2 = at<unsigned char>(d, at<int>(d, 7520) + 5661) + 0xd5af24;
-            SwgSelectText(h, 0, s2);
+            SwgSetTextRef(h, 0, s2);
             s2 = at<int>(at<void *>(self, 12), 7520) + 0xd5a750;
-            SwgSelectText(h, 1, s2);
+            SwgSetTextRef(h, 1, s2);
             return 0;
         case 0x2dd280:
             s2 = at<unsigned char>(d, at<int>(d, 7520) + 5841) + 0xd5af21;
@@ -4384,9 +4384,9 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             if (a0 == 0)
                 return 1;
             s2 = f_06e888(a0);
-            SwgSelectText(h, 0, s2);
+            SwgSetTextRef(h, 0, s2);
             s2 = f_06e86c(at<int>(at<void *>(self, 12), 868));
-            SwgSelectText(h, 1, s2);
+            SwgSetTextRef(h, 1, s2);
             return 0;
         }
         case 0x4c5314: {
@@ -4436,7 +4436,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 sg7 = '+';
             unsigned a2 = at<unsigned>(d, 2232);
             if (a2 < 1000)
-                sprintf((char *)&sa, D_1a5e08, a2);
+                sprintf((char *)&sa, kFmt03d, a2);
             float fv = at<float>(at<void *>(self, 12), 2228);
             if (fv < D_1a51e0) {
                 int a = (int)(fv * D_1a51e4);
@@ -4465,10 +4465,10 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 return 1;
             }
             s2 = at<unsigned char>(d, v + 5661) + n;
-            SwgSelectText(h, 0, s2);
+            SwgSetTextRef(h, 0, s2);
             void *dd = at<void *>(self, 12);
             s2 = at<unsigned char>(dd, at<int>(dd, 868) + 4280) + 0xd5a368;
-            SwgSelectText(h, 1, s2);
+            SwgSetTextRef(h, 1, s2);
             return 0;
         }
         case 0x4c5321:
@@ -4498,7 +4498,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 return 1;
             T8 tbl = D_1a52d4;
             s2 = at<int>(d, at<int>(d, 7252) * 4 + 7256) - 1;
-            SwgSelectText(h, 0, tbl.v[s2]);
+            SwgSetTextRef(h, 0, tbl.v[s2]);
             return 0;
         }
         case 0x4c5325: {
@@ -4532,13 +4532,13 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
                 s2 = 0x4c5316;
             else
                 s2 = 0x4c5317 + (k >= 40 ? 0x14 : 0);
-            SwgSelectText(h, 0, s2);
+            SwgSetTextRef(h, 0, s2);
             void *dd = at<void *>(self, 12);
             s2 = f_06e888(at<int>(dd, at<int>(dd, 900) * 4 + 904));
-            SwgSelectText(h, 1, s2);
+            SwgSetTextRef(h, 1, s2);
             dd = at<void *>(self, 12);
             s2 = f_06e86c(at<int>(dd, at<int>(dd, 900) * 4 + 904));
-            SwgSelectText(h, 2, s2);
+            SwgSetTextRef(h, 2, s2);
             return 0;
         }
         case 0x4c5327:
@@ -4616,12 +4616,12 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             int k = n - 0x5c1652;
             if (*(signed char *)((char *)d + k * 8 + 7308) == 0)
                 return 1;
-            sprintf(buf, D_1a5d88, at<int>(d, k * 4 + 7404));
+            sprintf(buf, kFmtD, at<int>(d, k * 4 + 7404));
             SwgSetText(h, 0, buf, 0);
             s2 = at<int>(at<void *>(self, 12), k * 4 + 7372);
             if (s2 >= 1000)
                 s2 = 999;
-            sprintf(buf, D_1a5e08, s2);
+            sprintf(buf, kFmt03d, s2);
             SwgSetText(h, 1, buf, 0);
             return 0;
         }
@@ -4629,15 +4629,15 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             void *v1 = at<void *>(d, 7484);
             if (v1 == 0)
                 return 1;
-            sprintf(buf, D_1a5d88, at<int>(v1, at<int>(d, 2376) * 4));
+            sprintf(buf, kFmtD, at<int>(v1, at<int>(d, 2376) * 4));
             SwgSetText(h, 0, buf, 0);
             void *dd = at<void *>(self, 12);
-            sprintf(buf, D_1a5d88, 8 - at<int>(at<void *>(dd, 7484), at<int>(dd, 2376) * 4));
+            sprintf(buf, kFmtD, 8 - at<int>(at<void *>(dd, 7484), at<int>(dd, 2376) * 4));
             SwgSetText(h, 1, buf, 0);
             return 0;
         }
         case 0x5c3197:
-            sprintf(buf, D_1a5e28, at<int>(d, 2376) + 1);
+            sprintf(buf, kFmt02d, at<int>(d, 2376) + 1);
             SwgSetText(h, 0, buf, 0);
             return 0;
         case 0x5c3199: {
@@ -4647,10 +4647,10 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             if (at<int>(d, 7496) == 0)
                 return 1;
             s2 = at<int>(a0, at<int>(d, 2376) * 4) + 0xd5af24;
-            SwgSelectText(h, 0, s2);
+            SwgSetTextRef(h, 0, s2);
             void *dd = at<void *>(self, 12);
             s2 = at<int>(at<void *>(dd, 7496), at<int>(dd, 2376) * 4) + 0x5c319d;
-            SwgSelectText(h, 1, s2);
+            SwgSetTextRef(h, 1, s2);
             return 0;
         }
         case 0x5c319c: {
@@ -4678,16 +4678,16 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             s2 = n + at<int>(d, 7244) * 6 - 4999;
             goto t0;
         case 0x1038587:
-            SwgSelectText(h, 0, 0x1037225);
+            SwgSetTextRef(h, 0, 0x1037225);
             return 0;
         default:
             return 0;
         }
     t0:
-        SwgSelectText(h, 0, s2);
+        SwgSetTextRef(h, 0, s2);
         return 0;
     pnum:
-        sprintf(buf, D_1a5d88, s2);
+        sprintf(buf, kFmtD, s2);
         SwgSetText(h, 0, buf, 0);
         return 0;
     }
@@ -4726,13 +4726,13 @@ extern "C" void _ZN6Select21CWirelessRaceListData4InitEv(void *);
 extern "C" void _ZN6Select26CWirelessRaceEntryListData4InitEv(void *);
 void f_076f98(void *);
 void f_077ecc(void *);
-void f_0974cc(void *);
+void _ZN8CMenuBgm4LoadEv(void *);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 
 /* @implements 0x0731a0 us f_0731a0
    The table's first entry is 8 or 16 bytes in: a select of two constants, which if-conversion
    turns into sltiu, sll and addiu with the flag in its own register.
-   WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (SwgMovieInit), links self+456 and self, sets the 300 slots at self+2396 to -1, loads the packed table at p into those slots (calling RelocateTextureFile on each), registers with SwgMovieCreate and SwgMovieSetCallback, runs the member initialisers (_ZN6Select13CMainMenuData4InitEv, _ZN6Select17CMainMenuSetData24InitEv, _ZN6Select15COptionMenuData4InitEv x2, _ZN6Select15CCarObjMenuData4InitEv, _Z16InitSaveMenuDataPv, _ZN6Select18CCarGetObjMenuData4InitEv, _ZN6Select21CWirelessRaceListData4InitEv, _ZN6Select26CWirelessRaceEntryListData4InitEv, f_076f98, f_077ecc), clears many fields and starts the g_menuBgm object (f_0974cc, _Z14StartMenuMusicPvii). */
+   WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (SwgMovieInit), links self+456 and self, sets the 300 slots at self+2396 to -1, loads the packed table at p into those slots (calling RelocateTextureFile on each), registers with SwgMovieCreate and SwgMovieSetCallback, runs the member initialisers (_ZN6Select13CMainMenuData4InitEv, _ZN6Select17CMainMenuSetData24InitEv, _ZN6Select15COptionMenuData4InitEv x2, _ZN6Select15CCarObjMenuData4InitEv, _Z16InitSaveMenuDataPv, _ZN6Select18CCarGetObjMenuData4InitEv, _ZN6Select21CWirelessRaceListData4InitEv, _ZN6Select26CWirelessRaceEntryListData4InitEv, f_076f98, f_077ecc), clears many fields and starts the g_menuBgm object (_ZN8CMenuBgm4LoadEv, _Z14StartMenuMusicPvii). */
 void f_0731a0(void *self, int a, char *p)
 {
     Sub *sub = (Sub *)((char *)self + 4);
@@ -4814,7 +4814,7 @@ void f_0731a0(void *self, int a, char *p)
     at<int>(self, 7520) = 0;
     f_076f98((char *)self + 3656);
     f_077ecc((char *)self + 6736);
-    f_0974cc(g_menuBgm);
+    _ZN8CMenuBgm4LoadEv(g_menuBgm);
     _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
 
@@ -5014,7 +5014,7 @@ void f_07183c(void *self) { new (self) YDer; }
 extern unsigned char *g_mainLoopJob;
 extern float D_1d3140;
 extern const float D_1a51d0;
-extern unsigned D_2413a4;
+extern unsigned g_menuRandomSeedInit;
 extern int D_2413b4;
 extern char g_resumedFromSleep;
 extern int D_2413bc;
@@ -5062,9 +5062,9 @@ check:
     _Z13BeginCallListv();
     GuDisable(1);
     f_1187d8(0, 0);
-    dp = (D_2413a4 & 1) ? D_1d3290 : D_1d32d0;
+    dp = (g_menuRandomSeedInit & 1) ? D_1d3290 : D_1d32d0;
     f_11610c(dp);
-    D_2413a4 = D_2413a4 + 1;
+    g_menuRandomSeedInit = g_menuRandomSeedInit + 1;
     f_04b2b4(sub);
     D_1d3140 = D_1a51d0;
     _Z11EndCallListv();
@@ -5112,9 +5112,9 @@ slow:
 }
 
 extern "C" int _ZNK6Select9CMenuData4TypeEv(void *);
-void f_04b5c8(void *, void *, void *, int);
-void f_04b664(void *, void *, int);
-void f_097ba8(void *);
+void SwgMovieGotoLabel(void *, void *, void *, int);
+void SwgMoviePlay(void *, void *, int);
+void _ZN8CMenuBgm4StopEv(void *);
 void SetSpeedUnitMph(int);
 void f_078f20(void *, void *);
 extern "C" void _ZN9CCarModel7ReleaseEv(void *);
@@ -5128,7 +5128,7 @@ int FindFileIndex(void *, void *);
 void f_113424(int, void *, int);
 float f_01c858(void *, int);
 int f_1135b8(int, float);
-extern char D_1a5eb8[]; /* "_root" */
+extern char kPartRoot[]; /* "_root" */
 extern char D_1a5ec0[]; /* "rrm_300" */
 extern char D_1a5ec8[]; /* "rrm_800" */
 extern char D_1a5ed0[]; /* "rrm_500" */
@@ -5155,39 +5155,39 @@ int f_07251c(char *self, char *p)
         switch (at<int>(p, 280)) {
         case 2:
             at<int>(self, 7232) = 2;
-            f_04b5c8(self + 4, D_1a5eb8, D_1a5ec0, 0);
-            f_04b664(self + 4, D_1a5eb8, 0);
-            f_097ba8(g_menuBgm);
+            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ec0, 0);
+            SwgMoviePlay(self + 4, kPartRoot, 0);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 2, -1);
             break;
         case 3:
-            f_04b5c8(self + 4, D_1a5eb8, D_1a5ec8, 0);
-            f_04b664(self + 4, D_1a5eb8, 0);
+            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ec8, 0);
+            SwgMoviePlay(self + 4, kPartRoot, 0);
             at<int>(self, 7232) = 5;
             at<int>(self, 1224) = 3;
-            f_097ba8(g_menuBgm);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 5, -1);
             break;
         case 4:
-            f_04b5c8(self + 4, D_1a5eb8, D_1a5ec8, 0);
-            f_04b664(self + 4, D_1a5eb8, 0);
+            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ec8, 0);
+            SwgMoviePlay(self + 4, kPartRoot, 0);
             at<int>(self, 7232) = 4;
             at<int>(self, 1224) = 2;
-            f_097ba8(g_menuBgm);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 4, -1);
             break;
         case 5:
-            f_04b5c8(self + 4, D_1a5eb8, D_1a5ed0, 0);
-            f_04b664(self + 4, D_1a5eb8, 0);
+            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ed0, 0);
+            SwgMoviePlay(self + 4, kPartRoot, 0);
             at<char>(self, 866) = 1;
             at<int>(self, 7232) = 3;
             at<int>(self, 1224) = 1;
-            f_097ba8(g_menuBgm);
+            _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 3, -1);
             break;
         case 6:
-            f_04b5c8(self + 4, D_1a5eb8, D_1a5ed8, 0);
-            f_04b664(self + 4, D_1a5eb8, 0);
+            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ed8, 0);
+            SwgMoviePlay(self + 4, kPartRoot, 0);
             at<int>(self, 7232) = 6;
             at<int>(self, 1224) = 4;
             _Z14StartMenuMusicPvii(g_menuBgm, 6, -1);
