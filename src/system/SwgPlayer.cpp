@@ -940,23 +940,17 @@ void f_04e638(void *self, void *a1) {
     }
 }
 
-/* @draft 0x04e65c us f_04e65c
-   WHAT IT DOES: walks a range of 56-byte records from the first argument to the second; each
-   record whose word at +12 does not equal the word at +16 advances that word by 36 until it
-   does.
-   Remaining difference: 12/17 words differ, first at +0x0; size 68 vs 56. */
+/* @implements 0x04e65c us f_04e65c
+   WHAT IT DOES: destroys a range [first,last) of 56-byte elements: for each, runs the (trivial)
+   element destructor loop over its inner vector of 36-byte records (words +12..+16).
+   HOW: nested loops; the inner one has an empty body but the compiler keeps it.
+   WAITS: no
+   entry: a0 = first, a1 = last; exit: none. */
 void f_04e65c(char *a0, char *a1) {
-    while (a0 != a1) {
-        int end = FLD(int, a0, 16);
-        int cur = FLD(int, a0, 12);
-        if (cur == end) {
-            a0 += 56;
-        } else {
-            cur += 36;
-            while (cur != end) {
-                cur += 36;
-            }
-            a0 += 56;
+    for (; a0 != a1; a0 += 56) {
+        char *e = FLD(char *, a0, 16);
+        char *p = FLD(char *, a0, 12);
+        for (; p != e; p += 36) {
         }
     }
 }
@@ -3416,66 +3410,69 @@ extern "C" void f_065634(void **self, void *a1, void *a2, void *a3) {
     *self = f_061620(a1, a2, a3, 0);
 }
 
-/* @draft 0x065a5c us f_065a5c
-   Remaining difference: retail tests the count before the loop and the loop is 68 bytes; this loop body is 64 bytes and the order of the reference-count update differs.
-   WHAT IT DOES: copies n two-word entries from src to dst, skipping the stores when the destination entry is null, and bumps the reference count word of each non-null second word. Returns the advanced destination. */
-extern "C" unsigned *f_065a5c(unsigned *dst, unsigned n, const unsigned *src) {
-    if (n == 0) {
-        return dst;
+/* A reference-counted handle: object pointer and a shared count; copying bumps the count.
+   Its placement new is declared throw(), so constructing in place tests the address for null. */
+struct CountedHandle {
+    void *obj;
+    int *count;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    CountedHandle(const CountedHandle &o) {
+        obj = o.obj;
+        count = o.count;
+        if (count) ++*count;
     }
-    do {
-        if (dst != 0) {
-            unsigned a = src[0];
-            unsigned b = src[1];
-            dst[0] = a;
-            dst[1] = b;
-            if (b != 0) {
-                (*(unsigned *)b)++;
-            }
-        }
-        n--;
-        dst += 2;
-    } while (n != 0);
-    return dst;
+};
+
+/* @implements 0x065a5c us f_065a5c
+   WHAT IT DOES: constructs n copies of a counted handle in place from the source handle,
+   skipping null slots, and returns the end of the filled range (std::uninitialized_fill_n).
+   HOW: the library loop under a try/catch(...) that only rethrows (its cleanup loop over the
+   trivial destructors folds to nothing).
+   WAITS: no
+   entry: a0 = first slot, a1 = n, a2 = source handle; exit: v0 = first + n. */
+extern "C" CountedHandle *f_065a5c(CountedHandle *first, unsigned n, const CountedHandle *x) {
+    CountedHandle *cur = first;
+    try {
+        for (; n > 0; --n, ++cur) new (cur) CountedHandle(*x);
+        return cur;
+    } catch (...) {
+        throw;
+    }
 }
 
-/* @draft 0x065aec us f_065aec
-   Remaining difference: same as f_065a5c: the retail loop is 68 bytes; this loop body is 64 bytes.
-   WHAT IT DOES: copies n two-word entries from src to dst, skipping the stores when the destination entry is null, and bumps the reference count word of each non-null second word. Returns the advanced destination. */
-extern "C" unsigned *f_065aec(unsigned *dst, unsigned n, const unsigned *src) {
-    if (n == 0) {
-        return dst;
+/* @implements 0x065aec us f_065aec
+   WHAT IT DOES: same as f_065a5c (identical bytes, a second instantiation): constructs n copies
+   of a counted handle in place and returns the end of the range.
+   HOW: as f_065a5c.
+   WAITS: no
+   entry: a0 = first slot, a1 = n, a2 = source handle; exit: v0 = first + n. */
+extern "C" CountedHandle *f_065aec(CountedHandle *first, unsigned n, const CountedHandle *x) {
+    CountedHandle *cur = first;
+    try {
+        for (; n > 0; --n, ++cur) new (cur) CountedHandle(*x);
+        return cur;
+    } catch (...) {
+        throw;
     }
-    do {
-        if (dst != 0) {
-            unsigned a = src[0];
-            unsigned b = src[1];
-            dst[0] = a;
-            dst[1] = b;
-            if (b != 0) {
-                (*(unsigned *)b)++;
-            }
-        }
-        n--;
-        dst += 2;
-    } while (n != 0);
-    return dst;
 }
 
-/* @draft 0x065008 us f_065008
-   Remaining difference: retail stores the source pair in the other order and reloads the second word; the body is 88 bytes against 92.
-   WHAT IT DOES: allocates a 16-byte node, copies the two-word pair from the source into the node at offset 8 and bumps the reference count when the second word is non-null. Returns the node. */
-extern "C" void *f_065008(void *unused, unsigned *src) {
-    unsigned *node = (unsigned *)f_04dfa0(16);
-    unsigned *p = node + 2;
-    if (p != 0) {
-        unsigned b = src[1];
-        p[1] = b;
-        node[2] = src[0];
-        if (b != 0) {
-            (*(unsigned *)b)++;
-        }
-    }
+/* A 16-byte list node holding a counted handle at +8. */
+struct HandleNode {
+    HandleNode *next;
+    HandleNode *prev;
+    CountedHandle value;
+};
+
+/* @implements 0x065008 us f_065008
+   WHAT IT DOES: allocates a 16-byte list node and copy-constructs the counted handle at its
+   +8 from the source handle (bumping its count when set); returns the node.
+   HOW: allocate, then placement-new the handle (null-checked address) from the source.
+   WAITS: no
+   entry: a1 = source handle; exit: v0 = node. */
+extern "C" HandleNode *f_065008(void *unused, const CountedHandle *src) {
+    (void)unused;
+    HandleNode *node = (HandleNode *)f_04dfa0(sizeof(HandleNode));
+    new (&node->value) CountedHandle(*src);
     return node;
 }
 
