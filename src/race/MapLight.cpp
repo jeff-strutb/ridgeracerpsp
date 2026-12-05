@@ -263,18 +263,16 @@ static inline Vec4 *White(Vec4 *c)
     return c;
 }
 
-/* @draft 0x02cf3c us f_02cf3c
-   Remaining difference: one word, the green blend product (mul.s $f4,$f3,$f4 in retail,
-   operands swapped here); no spelling of the three blends tried gives both. Cause (lreg dump,
-   2026-11-16): sched1 orders z's product, 1 - a, x's product, y's product, so a dies in y's
-   product; written a * out->y, local-alloc ties that product to a (dying op1, $f3) instead of
-   to out->y. Retail's mul.s $f4,$f3,$f4 needs a still live there (its last use after the three
-   products, e.g. the subtraction scheduled last), so the source order is not the lever.
+/* @implements 0x02cf3c us f_02cf3c
    WHAT IT DOES: Works out the light at a point on the course. Of the light polygons under the
    point it takes the lowest one that contains it (points just outside an edge count while
    nothing has been found yet), blends the polygon's corner colours at the point, and returns
    that colour brightened towards white by one minus its alpha. Without light polygons, when
-   none contains the point, or for a degenerate polygon (reported), the light is plain white. */
+   none contains the point, or for a degenerate polygon (reported), the light is plain white.
+   HOW: out->w = 1 is stored after the three blends: the constant 1.0 then outlives the 1 - a
+   subtraction, which sched1 therefore issues after the three products.
+   WAITS: no
+   entry: light, output colour, point, size of the polygon list; exit: out */
 extern "C" Vec4 *f_02cf3c(MapLight *l, Vec4 *out, Vec4 *pos, int max)
 {
     float b[3];
@@ -343,10 +341,10 @@ extern "C" Vec4 *f_02cf3c(MapLight *l, Vec4 *out, Vec4 *pos, int max)
         out->y = (b[0] * t->col[0][1] + b[1] * t->col[1][1] + b[2] * t->col[2][1]) * (1.0f / 255.0f);
         out->z = (b[0] * t->col[0][2] + b[1] * t->col[1][2] + b[2] * t->col[2][2]) * (1.0f / 255.0f);
         a = (b[0] * t->col[0][3] + b[1] * t->col[1][3] + b[2] * t->col[2][3]) * (1.0f / 255.0f);
-        out->w = 1.0f;
         out->x = (1.0f - a) + a * out->x;
-        out->y = (1.0f - a) + out->y * a;
+        out->y = (1.0f - a) + a * out->y;
         out->z = (1.0f - a) + a * out->z;
+        out->w = 1.0f;
     }
     return out;
 }

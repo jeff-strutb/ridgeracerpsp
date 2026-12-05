@@ -1113,38 +1113,44 @@ int CDjDetect::f_091634()
 /* @draft 0x09196c us f_09196c
    WHAT IT DOES: Watches the car ahead: once the player has stayed within 15 of it (20 on the
    final lap) for 180 frames, returns 1 (2 on the final lap); otherwise 0.
-   Remaining difference: retail reloads D_2407fc for the second lap test and keeps the result
-   in a0; here the pointer and the constant 1 stay in registers from the limit choice (an
-   if/else or ternary limit gives retail's reload but loads both limits in separate blocks).
-   RTL: the second load already goes in pass 09 (cse following the jumps through the skipped
-   lim block and the two early returns); retail shares only the HIGH (lui a1 in both arms),
-   so its cse path breaks before the lap test and gcse then keeps the load. */
+   Remaining difference (18 of 56 words, 216 against 224 bytes): the result is a variable set in
+   every arm (not early returns), which puts it in a0 as retail (the early-return form left it
+   in v0's copy path). Retail also reloads D_2407fc for the second lap test, keeping the HIGH
+   half of its address (lui a1) across the join, so its first pointer register is free for the
+   result; here the first load is reused (cse skips the one-set block of the limit choice) and
+   the result lands in a1. Why retail's store of m376 (or the join) kills the load for cse/gcse
+   is not found. */
 int CDjDetect::f_09196c()
 {
+    int r;
     if (!f_0903e4()) {
         m376 = 0;
-        return 0;
+        r = 0;
+    } else {
+        float d = f_0903e4()->m2144;
+        d = d - f_0903c4()->m2144;
+        if (d < 0)
+            d += f_090728();
+        float lim = 20.0f;
+        if (D_2407fc->m112 != 1)
+            lim = 15.0f;
+        if (lim < d) {
+            m376 = 0;
+            r = 0;
+        } else {
+            m376++;
+            if (m376 < 181) {
+                r = 0;
+            } else if (D_2407fc->m112 == 1) {
+                m376 = 0;
+                r = 2;
+            } else {
+                m376 = 0;
+                r = 1;
+            }
+        }
     }
-    float d = f_0903e4()->m2144;
-    d = d - f_0903c4()->m2144;
-    if (d < 0)
-        d += f_090728();
-    float lim = 20.0f;
-    if (D_2407fc->m112 != 1)
-        lim = 15.0f;
-    if (d > lim) {
-        m376 = 0;
-        return 0;
-    }
-    m376++;
-    if (m376 < 181)
-        return 0;
-    if (D_2407fc->m112 == 1) {
-        m376 = 0;
-        return 2;
-    }
-    m376 = 0;
-    return 1;
+    return r;
 }
 
 /* @draft 0x091714 us f_091714
