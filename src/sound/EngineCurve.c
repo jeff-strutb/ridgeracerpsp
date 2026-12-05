@@ -1,19 +1,19 @@
 /* An engine sound curve (retail 0x0ca0bc to 0x0ca584): ten control points (two rows of
-   ten values, D_24ec70) joined by a uniform cubic B-spline, each segment sampled at 8 steps
+   ten values, g_engineCurvePoints) joined by a uniform cubic B-spline, each segment sampled at 8 steps
    from a 32 entry basis table. The curve is evaluated at a step, and inverted: the step whose
    first value reaches an input is found by halving, and the second value interpolated
    there. */
 
-extern float D_24ec70[2][10];   /* the control points: first and second values */
+extern float g_engineCurvePoints[2][10];   /* the control points: first and second values */
 
-/* @draft 0x0ca0bc us f_0ca0bc
+/* @draft 0x0ca0bc us EvaluateEngineCurve
    DRAFT: only register numbering differs (the weight index j is in a1 and its counter in a0; retail has them the other way round).
    Cause (greg): allocno order puts n (pseudo 203) before j (199); n takes the first free reg a0,
    then j takes its preference a1 (hard-reg copy). Retail needs j=a0, n=a1.
    Tried: the counter as the parameter step itself (incoming a1 preference): 8 -> 20 words, reverted.
    WHAT IT DOES: Evaluates the curve at a step (8 per segment): sums the basis weights of
    the four control points around it (indices clamped to 0..9) into both outputs. */
-void f_0ca0bc(void *unused, int step, float *a, float *b)
+void EvaluateEngineCurve(void *unused, int step, float *a, float *b)
 {
     float w[32] = {
         0.000325521f, 0.002604167f, 0.008789063f, 0.020833332f, 0.040690105f, 0.0703125f, 0.11165365f, 0.16666667f,
@@ -37,8 +37,8 @@ void f_0ca0bc(void *unused, int step, float *a, float *b)
                 k = 0;
             else if (k >= 10)
                 k = 9;
-            *a += D_24ec70[0][k] * w[j];
-            *b += D_24ec70[1][k] * w[j];
+            *a += g_engineCurvePoints[0][k] * w[j];
+            *b += g_engineCurvePoints[1][k] * w[j];
             j = n;
         } while (n >= 0);
     }
@@ -51,7 +51,7 @@ void f_0ca0bc(void *unused, int step, float *a, float *b)
    between the two surrounding samples. Inputs at or below the first sample or at or above
    the last return the end values. One int serves as loop index, segment, probe and sample
    index (retail keeps all of them in a1). */
-#define PROBE(i) f_0ca0bc(ctx, (i), &r1[(i)], &r2[(i)])
+#define PROBE(i) EvaluateEngineCurve(ctx, (i), &r1[(i)], &r2[(i)])
 
 float InvertEngineCurve(void *ctx, int xi, short *a, short *b)
 {
@@ -61,13 +61,13 @@ float InvertEngineCurve(void *ctx, int xi, short *a, short *b)
     int i, base, n;
 
     for (i = 0; i < 10; i++) {
-        D_24ec70[0][i] = a[i];
-        D_24ec70[1][i] = b[i];
+        g_engineCurvePoints[0][i] = a[i];
+        g_engineCurvePoints[1][i] = b[i];
     }
-    f_0ca0bc(ctx, -8, &r1[0], &r2[0]);
+    EvaluateEngineCurve(ctx, -8, &r1[0], &r2[0]);
     if (x <= r1[0])
         return r2[0];
-    f_0ca0bc(ctx, 80, &r1[72], &r2[72]);
+    EvaluateEngineCurve(ctx, 80, &r1[72], &r2[72]);
     if (r1[72] <= x)
         return r2[72];
     PROBE(32);
@@ -97,29 +97,29 @@ float InvertEngineCurve(void *ctx, int xi, short *a, short *b)
     i--;
     base = i * 8;
     i = base + 4;
-    f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+    EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
     if (r1[i] < x) {
         i = base + 6;
-        f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+        EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
         if (r1[i] < x) {
             i = base + 7;
-            f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+            EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
             n = r1[i] < x ? 8 : 7;
         } else {
             i = base + 5;
-            f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+            EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
             n = r1[i] < x ? 6 : 5;
         }
     } else {
         i = base + 2;
-        f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+        EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
         if (r1[i] < x) {
             i = base + 3;
-            f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+            EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
             n = r1[i] < x ? 4 : 3;
         } else {
             i = base + 1;
-            f_0ca0bc(ctx, i, &r1[i], &r2[i]);
+            EvaluateEngineCurve(ctx, i, &r1[i], &r2[i]);
             n = r1[i] < x ? 2 : 1;
         }
     }

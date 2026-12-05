@@ -197,11 +197,10 @@ extern RaceInfo *g_raceInfo;
 
 /* A member of the network session (40 bytes). */
 struct NetMember {
-    char m0[9];
-    char m9;
-    signed char m10;  /* the member's race state (7 ready to start) */
+    char name[10];    /* the player's name (WirelessBattleModeJob's NetEntry) */
+    signed char state;  /* the member's race state (7 ready to start) */
     char m11[7];
-    signed char m18;  /* the member is in the session */
+    signed char present;  /* the member is in the session */
     char m19[9];
     int raceTime;    /* finishing time (-2 none yet, -1 retired) */
     int finishTime;
@@ -211,16 +210,16 @@ struct NetMember {
 /* The network session (src/system/NetSession.cpp). */
 struct NetState {
     char m0[9];
-    signed char m9;   /* the session's race state */
+    signed char sessionStatus;   /* the session's race state */
     char m10[8];
-    unsigned char m18; /* the session's race settings */
+    unsigned char raceSettings; /* the session's race settings */
     char m19[5];
-    int m24;          /* the start time on the race clock */
+    int startTime;          /* the start time on the race clock */
     char m28[56];
 };
 struct CNetSession {
     char m0[4];
-    int m4;
+    int mode;  /* 0 host, 1 client (CNetSession in NetSession.cpp) */
     char m8[76];
     NetState state;
     NetMember member[8];
@@ -550,7 +549,7 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
     ri->cars = s->m24->m12 + s->m24->m16;
     ri->timeTrial = 0;
     ri->qualifyPlace = 0;
-    ri->m72 = g_netSession.State()->m18 & 3;
+    ri->m72 = g_netSession.State()->raceSettings & 3;
     ri->m84 = 0;
     ri->m88 = 0;
     ri->m92 = 0;
@@ -615,12 +614,12 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
    every member is. Returns 1 for the end once its frame has come and the session is
    finished, 2 (3 when the connection is lost) when the session is down, and raises the two
    timed events at +40 and +48.
-   Cycle 2026-11-16: both member scans written 'if (!m[i].m18) continue;' followed by the
+   Cycle 2026-11-16: both member scans written 'if (!m[i].present) continue;' followed by the
    test (handbook: a block after 'if (cond) continue;' goes out of line), so the rest of the
    test sits out of line and the flag test falls through to the latch as in retail: 115 ->
    12 words, size now 952 as retail.
    Remaining difference: register choice only: retail loads endFrame into a2 (here a0) at the
-   three reloads after the clock, and the State()->m9 == 8 test uses v0/a0/v1 where here it
+   three reloads after the clock, and the State()->sessionStatus == 8 test uses v0/a0/v1 where here it
    is a1/v1/v0. Not yet diagnosed (next: the lreg/greg allocation of the endFrame pseudo).
    Second pass 2026-11-16 (no edit; .23.lreg/.24.greg): endFrame is global pseudo 414, conflicting
    with v0/v1 and with 292 (a3), 328/391 (a1), so greg gives it the first free reg, a0. The
@@ -667,11 +666,11 @@ int CInfoRaceNet::RaceNetStep()
         g_gamePacketProc.clock += n * 50;
     }
     D_27ece0 = t;
-    if (endFrame != -1 && g_netSession.State()->m9 != 8) {
+    if (endFrame != -1 && g_netSession.State()->sessionStatus != 8) {
         NetMember *m = g_netSession.Me();
         int ok = 1;
         for (int i = 0; i < 8; i++) {
-            if (!m[i].m18)
+            if (!m[i].present)
                 continue;
             if (m[i].raceTime == -2 && m[i].finishTime == -2) {
                 ok = 0;
@@ -679,26 +678,26 @@ int CInfoRaceNet::RaceNetStep()
             }
         }
         if (ok)
-            m->m10 = 8;
+            m->state = 8;
         g_netSession.AnnounceMemberEntry();
-        if (g_netSession.m4 == 0) {
+        if (g_netSession.mode == 0) {
             int all = 1;
             for (int i = 0; i < 8; i++) {
-                if (!m[i].m18)
+                if (!m[i].present)
                     continue;
-                if (m[i].m10 != 8) {
+                if (m[i].state != 8) {
                     all = 0;
                     break;
                 }
             }
             if (all) {
-                g_netSession.State()->m9 = 8;
+                g_netSession.State()->sessionStatus = 8;
                 g_netSession.AnnounceSessionRecord();
             }
         }
     }
     int f = frameCount;
-    if (f >= endFrame && g_netSession.State()->m9 == 8) {
+    if (f >= endFrame && g_netSession.State()->sessionStatus == 8) {
         for (int i = 0; i < 8; i++)
             ;
         r = 1;
@@ -717,7 +716,7 @@ int CInfoRaceNet::RaceNetStep()
    place, each lap's time from the player's sector times (sectors 2 or 3 a lap; -1 for a lap
    not timed), each lap's time converted for display and no sector times. Then ends the
    session's race: clears the player's member's flag, marks it ended (3), tells the session
-   and, when it is not hosting, marks its own state ended too and tells the members. */
+   and, when it is the host (mode 0), marks the session's state ended too and tells the members. */
 void CInfoRaceNet::RaceNetFinish()
 {
     if (replay == 0)
@@ -767,11 +766,11 @@ void CInfoRaceNet::RaceNetFinish()
     CNetSession *net = &g_netSession;
     NetMember *me = net->Me();
     NetState *st = net->State();
-    me->m10 = 3;
-    me->m9 = 0;
+    me->state = 3;
+    me->name[9] = 0;
     net->AnnounceMemberEntry();
-    if (net->m4 == 0) {
-        st->m9 = 3;
+    if (net->mode == 0) {
+        st->sessionStatus = 3;
         net->AnnounceSessionRecord();
     }
 }
@@ -805,16 +804,16 @@ int CInfoRaceNet::RaceNetCountdownState()
     CopyCarState(0);
     CNetSession *net = &g_netSession;
     NetState *st = net->State();
-    if (st->m9 == 7) {
+    if (st->sessionStatus == 7) {
         int clk = g_gamePacketProc.clock;
-        if (clk < st->m24) {
-            if (net->m4 == 0) {
+        if (clk < st->startTime) {
+            if (net->mode == 0) {
                 if ((++D_27ece8 & 7) == 0)
                     net->f_086b84();
             }
         } else {
             if (m164) {
-                g_raceInfoOwner->clock += clk - st->m24;
+                g_raceInfoOwner->clock += clk - st->startTime;
                 m164 = 0;
             }
             RaceInfo *ri = g_raceInfoOwner;
@@ -831,24 +830,24 @@ int CInfoRaceNet::RaceNetCountdownState()
         }
     } else {
         m164 = 1;
-        if (net->m4 == 0) {
+        if (net->mode == 0) {
             int ok = 1;
             for (int i = 1; i < 8; i++) {
-                if (net->member[i].m18 && net->member[i].m10 != 7) {
+                if (net->member[i].present && net->member[i].state != 7) {
                     ok = 0;
                     break;
                 }
             }
             if (ok) {
-                st->m24 = g_gamePacketProc.clock + 6000;
-                net->Me()->m10 = 7;
-                st->m9 = 7;
+                st->startTime = g_gamePacketProc.clock + 6000;
+                net->Me()->state = 7;
+                st->sessionStatus = 7;
                 net->AnnounceSessionRecord();
             }
-        } else if (net->Me()->m10 == 7) {
+        } else if (net->Me()->state == 7) {
             net->f_086b40();
         } else {
-            if ((D_27ece4 & 15) == 0 && st->m9 == 5)
+            if ((D_27ece4 & 15) == 0 && st->sessionStatus == 5)
                 D_241804.f_083edc(g_gamePacketProc.clock);
             D_27ece4++;
             float k = 0.5f;
@@ -862,7 +861,7 @@ int CInfoRaceNet::RaceNetCountdownState()
                 if (m144 >= 3) {
                     qsort(m148, 3, 4, CompareInts);
                     g_gamePacketProc.clock += m148[m144 / 2];
-                    net->Me()->m10 = 7;
+                    net->Me()->state = 7;
                     net->f_086b40();
                     break;
                 }

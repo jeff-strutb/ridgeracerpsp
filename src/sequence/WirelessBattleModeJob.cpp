@@ -61,7 +61,7 @@ int StepRaceRulesAndEffects(void);
 /* The main loop job, as far as this file reads it. */
 struct MainLoopJobView {
     char m0[11];
-    bool m11;
+    bool pauseMenuOpen;
     bool paused;
 };
 extern MainLoopJobView *g_mainLoopJob;
@@ -148,7 +148,7 @@ struct NetEntry {
 };
 struct NetSession {
     int state;
-    int m4;
+    int mode;
     char m8[76];
     NetInfo info;
     char m96[16];
@@ -165,48 +165,50 @@ extern "C" int NetSessionIsUp(NetSession *);
 extern "C" int NetSessionHasJoined(NetSession *);
 extern "C" int NetSessionGetStatus(NetSession *);
 extern "C" int NetSessionAllMembersReady(NetSession *);
-void f_086470(NetSession *);
-int f_086598(NetSession *, int, int);
-int f_0859b4(NetSession *);
-int f_0864c8(NetSession *);
-void f_0864ec(NetSession *);
-void f_086cb4(NetSession *);
-int f_08640c(NetSession *);
-void f_087318(NetSession *, int join, Racer *me, NetEntry *entry);
-Racer *f_085928(NetSession *, char *id);
-void f_085f90(NetSession *);
-void f_087ac4(NetSession *, int);
-void f_086afc(NetSession *);
-NetEntry *f_085a1c(NetSession *, int i);
-void f_086528(NetSession *, int);
-void f_086440(NetSession *);
+extern "C" void _ZN11CNetSession15StartRaceAsHostEv(NetSession *);
+extern "C" int _ZN11CNetSession20AllMembersHaveStatusEih(NetSession *, int, int);
+extern "C" int _ZN11CNetSession12CountMembersEv(NetSession *);
+extern "C" int _ZN11CNetSession14IsRaceStartingEv(NetSession *);
+extern "C" void _ZN11CNetSession20AcknowledgeRaceStartEv(NetSession *);
+extern "C" void _ZN11CNetSession21AnnounceSessionStatusEv(NetSession *);
+extern "C" int _ZN11CNetSession12IsOpenToJoinEv(NetSession *);
+extern "C" void _ZN11CNetSession5StartEiP3RecP5Entry(NetSession *, int join, Racer *me, NetEntry *entry);
+extern "C" Racer *_ZN11CNetSession17FindHostSeenByMacEPKc(NetSession *, char *id);
+extern "C" void _ZN11CNetSession11RequestJoinEP3Rec(NetSession *);
+extern "C" void _ZN11CNetSession17StopTakingMembersEb(NetSession *, int);
+extern "C" void _ZN11CNetSession19AnnounceMemberEntryEv(NetSession *);
+extern "C" NetEntry *_ZN11CNetSession18FindMemberByNumberEi(NetSession *, int i);
+extern "C" void _ZN11CNetSession8SetReadyEb(NetSession *, int);
+extern "C" void _ZN11CNetSession9OpenLobbyEv(NetSession *);
 
 /* The race settings shared with the race itself. */
 struct RaceSettings {
     int m0[6];
-    int m24[336];
-    int m1368[336];
+    int courseRecord[336];
+    int lapRecord[336];
     char p2712[14848 - 2712];
-    int m14848;
-    int m14852;
-    int m14856;
+    int selectedCar;
+    int team;
+    int carColor;
     char p14860[15468 - 14860];
-    int m15468;
+    int bgmMenuNo;
     char p15472[15684 - 15472];
     int gamesPlayed;
     char p15688[15700 - 15688];
     int gamesWon;
     char p15704[15716 - 15704];
-    char m15716[12];
+    char playerName[12];
     int useMiles;
 };
 extern RaceSettings g_gameSaveData;
 
 /* The memory stick state. */
 struct MemoryStick {
-    int m0;
-    char m4[3];
-    unsigned char m7;
+    int result;
+    bool noStick;
+    bool full;
+    bool missing;
+    bool broken;
 };
 extern MemoryStick g_memoryStick;
 
@@ -227,11 +229,11 @@ struct LobbyReply {
     ~LobbyReply() { _ZN6Select13CMainMenuDataD1Ev(this); }
     int m0[2];
     int m8;
-    int m12;
+    int car;
     int m16;
-    int m20;
+    int carColor;
     int m24[65];
-    int m284;
+    int bgmMenuNo;
     int m288[4];
 };
 
@@ -241,7 +243,7 @@ struct LobbyMsg {
     LobbyMsg() { _ZN6Select14CPauseMenuDataC1Ev(this); }
     ~LobbyMsg() { _ZN6Select14CPauseMenuDataD1Ev(this); }
     int m0[5];
-    int m20;
+    int role;
     int m24[2];
 };
 
@@ -551,7 +553,7 @@ Racer g_localRacer;
 NetEntry g_localEntry;
 int g_hosting;
 int D_1ee16c;
-int D_1ee170;
+int g_sessionEndReason;
 struct Tri {
     int v[3];
 };
@@ -594,16 +596,16 @@ extern "C" int BgmResumeMusic(char *);
    settings, then shows the race entry (event 12). */
 #define PICK_COURSE(team)                                                                \
     do {                                                                                 \
-        f_014fb0((team), m3164);                                                         \
+        f_014fb0((team), selectedCar);                                                         \
         Rec car_;                                                                        \
-        FIND_CAR(&car_, m3164);                                                           \
+        FIND_CAR(&car_, selectedCar);                                                           \
         char *f_ = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car_.rec, 0, 0);                        \
         memcpy(g_cellValue, f_, s_cellSize[1]);                                               \
         int cls_ = g_cellValue[0] - 1;                                                      \
         int idx_ = CourseIndex(ChosenCourse(D_1dd7c4));                                  \
         int n_ = cls_ * 24 + idx_;                                                       \
-        D_1ee1a8 = m1820[n_];                                                            \
-        D_1ee1a4 = m476[n_];                                                             \
+        D_1ee1a8 = lapRecord[n_];                                                            \
+        D_1ee1a4 = courseRecord[n_];                                                             \
         FinishMenu(&g_screenManager);                                                             \
         queue.Push(12);                                                                  \
     } while (0)
@@ -734,22 +736,22 @@ public:
     CStateQueue queue;
     State states[41];
     int m472;
-    int m476[336];
-    int m1820[336];
-    int m3164;
-    int m3168;
-    int m3172;
-    int m3176;
+    int courseRecord[336];
+    int lapRecord[336];
+    int selectedCar;
+    int team;
+    int carColor;
+    int bgmMenuNo;
     int gamesPlayed;
     int gamesWon;
     int useMiles;
     char *playerName;
-    int m3196;
-    int m3200;
+    int group;
+    int rank;
     unsigned int m3204;
     unsigned int m3208;
-    signed char m3212;
-    bool m3213;
+    signed char cancelHeldFrames;
+    bool clientLinkReported;
     int m3216;
 };
 }
@@ -819,15 +821,15 @@ void Sequence::CWirelessBattleModeJob::Begin()
 
     frames = 0;
     for (i = 0; i < 336; i++) {
-        m476[i] = g->m24[i];
-        m1820[i] = g->m1368[i];
+        courseRecord[i] = g->courseRecord[i];
+        lapRecord[i] = g->lapRecord[i];
     }
-    m3164 = g->m14848;
+    selectedCar = g->selectedCar;
     entered = 1;
-    playerName = g->m15716;
-    m3168 = g->m14852;
-    m3172 = g->m14856;
-    m3176 = g->m15468;
+    playerName = g->playerName;
+    team = g->team;
+    carColor = g->carColor;
+    bgmMenuNo = g->bgmMenuNo;
     gamesPlayed = g->gamesPlayed;
     gamesWon = g->gamesWon;
     useMiles = g->useMiles;
@@ -915,8 +917,8 @@ void Sequence::CWirelessBattleModeJob::TakeLobbySettings()
 {
     LobbyReply r;
     g_screenManager.screen->v3(&r, 0);
-    m3172 = r.m20;
-    m3176 = r.m284;
+    carColor = r.carColor;
+    bgmMenuNo = r.bgmMenuNo;
 }
 
 /* @implements 0x00e0f4 us WirelessState0Idle
@@ -951,7 +953,7 @@ void Sequence::CWirelessBattleModeJob::ClearSession()
     D_1ee11c = 0;
     D_1ee120 = 0;
     D_1ee16c = 0;
-    m3213 = 0;
+    clientLinkReported = 0;
 }
 
 /* @implements 0x00e21c us WirelessState3Reset
@@ -1022,11 +1024,11 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         LinkMsg msg;
         msg.ok = IsLinkUsable();
         g_screenManager.screen->v2(&msg, 0);
-    } else if (g_netSession.m4 == 1 && !m3213) {
+    } else if (g_netSession.mode == 1 && !clientLinkReported) {
         LinkMsg msg;
         msg.ok = IsLinkUsable();
         g_screenManager.screen->v2(&msg, 0);
-        m3213 = 1;
+        clientLinkReported = 1;
     }
     if (st == 11)
         g_screenManager.screen->v13();
@@ -1051,7 +1053,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         }
         list.count = n;
         if (n == 8)
-            f_087ac4(&g_netSession, 1);
+            _ZN11CNetSession17StopTakingMembersEb(&g_netSession, 1);
         for (; n < 8; n++)
             ;
         g_screenManager.screen->v2(&list, 0);
@@ -1178,7 +1180,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             m.m8 = 0;
             g_screenManager.screen->v2(&m, 0);
         }
-    } else if (!f_08640c(&g_netSession) && D_1ee110 == 3) {
+    } else if (!_ZN11CNetSession12IsOpenToJoinEv(&g_netSession) && D_1ee110 == 3) {
         D_1ee110 = 4;
         LostMsg m;
         m.m8 = 1;
@@ -1195,18 +1197,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         g_localEntry.record = (g_localEntry.record & 0xff000000) + (gamesPlayed & 0xffffff);
         HostReply h;
         g_screenManager.screen->v3(&h, 0);
-        m3196 = h.group;
-        m3168 = h.color;
-        m3200 = h.rank;
+        group = h.group;
+        team = h.color;
+        rank = h.rank;
         EndNetSession((void *)&g_netSession);
         g_localRacer.record = (g_localRacer.record & 0xffffff) + (pct << 24);
-        g_localRacer.color = m3168;
+        g_localRacer.color = team;
         g_localRacer.record = (g_localRacer.record & 0xff000000) + (gamesPlayed & 0xffffff);
-        g_localRacer.flags = (g_localRacer.flags & 0x1c) + (m3200 & 3);
+        g_localRacer.flags = (g_localRacer.flags & 0x1c) + (rank & 3);
         g_sessionStarted = 1;
-        g_localRacer.flags = (g_localRacer.flags & 3) + ((m3196 & 7) << 2);
+        g_localRacer.flags = (g_localRacer.flags & 3) + ((group & 7) << 2);
         g_hosting = 0;
-        f_087318(&g_netSession, 0, &g_localRacer, &g_localEntry);
+        _ZN11CNetSession5StartEiP3RecP5Entry(&g_netSession, 0, &g_localRacer, &g_localEntry);
         D_1ee10c = 0;
         D_1ee110 = 0;
         break;
@@ -1216,7 +1218,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         EndNetSession((void *)&g_netSession);
         g_sessionStarted = 1;
         g_hosting = 1;
-        f_087318(&g_netSession, 1, &g_localRacer, &g_localEntry);
+        _ZN11CNetSession5StartEiP3RecP5Entry(&g_netSession, 1, &g_localRacer, &g_localEntry);
         D_1ee10c = 0;
         D_1ee110 = 0;
         break;
@@ -1227,17 +1229,17 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         D_1ee16c = j.index;
         D_1ee110 = 2;
         if (st == 2) {
-            Racer *e = f_085928(&g_netSession, g_racers[j.index].id);
+            Racer *e = _ZN11CNetSession17FindHostSeenByMacEPKc(&g_netSession, g_racers[j.index].id);
             if (e) {
-                m3168 = e->color;
-                m3200 = e->flags & 3;
+                team = e->color;
+                rank = e->flags & 3;
                 int pct = 0;
                 if (gamesPlayed)
                     pct = gamesWon * 100 / gamesPlayed;
                 NetEntry *me = g_netSession.entries;
                 me->record = (me->record & 0xffffff) + (pct << 24);
                 me->record = (me->record & 0xff000000) + (gamesPlayed & 0xffffff);
-                f_085f90(&g_netSession);
+                _ZN11CNetSession11RequestJoinEP3Rec(&g_netSession);
             } else {
                 D_1ee110 = 3;
                 RefusedMsg m;
@@ -1248,7 +1250,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         break;
     }
     case 6:
-        f_087ac4(&g_netSession, 1);
+        _ZN11CNetSession17StopTakingMembersEb(&g_netSession, 1);
         break;
     case 7:
         EndSession();
@@ -1259,11 +1261,11 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         ConsoleList list;
         LobbyReply r;
         g_screenManager.screen->v3(&r, 0);
-        m3164 = r.m12;
+        selectedCar = r.car;
         NetEntry *me = &g_netSession.entries[0];
         EmblemReply q;
         g_screenManager.screen->v3(&q, 0);
-        int em = q.emblem[m3164];
+        int em = q.emblem[selectedCar];
         if (em) {
             me->emblem &= ~0x8000;
             unsigned int c = f_01fa10(em - 1);
@@ -1275,12 +1277,12 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         } else {
             me->emblem |= 0x8000;
         }
-        if (me->car != m3164)
-            me->car = m3164;
-        f_086afc(&g_netSession);
+        if (me->car != selectedCar)
+            me->car = selectedCar;
+        _ZN11CNetSession19AnnounceMemberEntryEv(&g_netSession);
         n = 0;
         for (int k = 0; k < 8; k++) {
-            NetEntry *e = f_085a1c(&g_netSession, k);
+            NetEntry *e = _ZN11CNetSession18FindMemberByNumberEi(&g_netSession, k);
             if (e) {
                 sprintf(list.name[n], "%s", e->name);
                 list.games[n] = e->record & 0xffffff;
@@ -1293,7 +1295,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         for (; n < 8; n++)
             list.name[n][0] = 0;
         g_screenManager.screen->v2(&list, 0);
-        f_086528(&g_netSession, 1);
+        _ZN11CNetSession8SetReadyEb(&g_netSession, 1);
         if (NetSessionAllMembersReady(&g_netSession))
             FinishMenu(&g_screenManager);
         break;
@@ -1361,26 +1363,26 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     {
         EmblemReply q;
         g_screenManager.screen->v3(&q, 0);
-        D_1d1638 = q.emblem[m3164] - 1;
+        D_1d1638 = q.emblem[selectedCar] - 1;
     }
     D_1ee1ec = useMiles;
-    D_1ee198 = m3176;
+    D_1ee198 = bgmMenuNo;
     D_1ee19c = g_gameModeJob.Rand();
     D_1ee1a0 = g_gameModeJob.Rand();
-    f_014fb0(m3168, m3164);
+    f_014fb0(team, selectedCar);
     Rec c;
-    FIND_CAR(&c, m3164);
+    FIND_CAR(&c, selectedCar);
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", c.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
     int idx = CourseIndex(crs);
     int k = cls * 24 + idx;
-    D_1ee1d4[0] = m3164;
+    D_1ee1d4[0] = selectedCar;
     D_1ee1e4[0] = 0;
-    D_1ee1dc[0] = m3172 - 1;
-    D_1ee1a8 = m1820[k];
-    D_1ee1a4 = m476[k];
+    D_1ee1dc[0] = carColor - 1;
+    D_1ee1a8 = lapRecord[k];
+    D_1ee1a4 = courseRecord[k];
     D_1ee1d0 = 1;
     queue.Push(4);
 }
@@ -1460,10 +1462,10 @@ update:
    if it is not running and sends event 2. */
 void Sequence::CWirelessBattleModeJob::WirelessState10OpenLobby()
 {
-    m3212 = 0;
+    cancelHeldFrames = 0;
     HandSetupToRules();
-    if (!g_netSession.m4)
-        f_086440(&g_netSession);
+    if (!g_netSession.mode)
+        _ZN11CNetSession9OpenLobbyEv(&g_netSession);
     queue.Push(2);
 }
 
@@ -1480,7 +1482,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
         BgmStopAndClear(g_bgm);
         if (r == 2 || r == 3) {
             EndSession();
-            D_1ee170 = r;
+            g_sessionEndReason = r;
             queue.Push(9);
         } else {
             queue.Push(5);
@@ -1490,18 +1492,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState11InLobby()
     if (TakeGhostPending() == 1)
         BgmStartGame(g_bgm, -1);
     if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
-        m3212 = 1;
-    } else if (m3212 > 0 && (g_pad[0].Held(2) || g_pad[0].Held(0x400000))) {
-        m3212++;
-        if (m3212 >= 6) {
-            m3212 = 0;
+        cancelHeldFrames = 1;
+    } else if (cancelHeldFrames > 0 && (g_pad[0].Held(2) || g_pad[0].Held(0x400000))) {
+        cancelHeldFrames++;
+        if (cancelHeldFrames >= 6) {
+            cancelHeldFrames = 0;
             if (GetGhostValue()) {
                 BgmPauseMusic(g_bgm);
                 queue.Push(8);
             }
         }
     } else {
-        m3212 = 0;
+        cancelHeldFrames = 0;
     }
 }
 
@@ -1512,7 +1514,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState12LobbyMessage()
 {
     LobbyMsg msg;
     int hosting = g_hosting != 0;
-    msg.m20 = hosting + 1;
+    msg.role = hosting + 1;
     GetSwgOverlay()->v2(&msg, 0);
 }
 
@@ -1525,9 +1527,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState13RaceEntry()
 {
     switch (StepRaceRulesAndEffects()) {
     case 2:
-        if (!g_netSession.m4 && NetSessionAllMembersReady(&g_netSession)) {
+        if (!g_netSession.mode && NetSessionAllMembersReady(&g_netSession)) {
             BgmStopAndClear(g_bgm);
-            f_086470(&g_netSession);
+            _ZN11CNetSession15StartRaceAsHostEv(&g_netSession);
         }
         break;
     case 4:
@@ -1565,7 +1567,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState15WaitScreen()
     if (GetRulesResult()) {
         EndRaceKeepResults();
         queue.Push(2);
-        g_mainLoopJob->m11 = 0;
+        g_mainLoopJob->pauseMenuOpen = 0;
     }
 }
 
@@ -1594,7 +1596,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
 {
     int me = g_raceResult.me;
     Rec car;
-    FIND_CAR(&car, m3164);
+    FIND_CAR(&car, selectedCar);
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
@@ -1614,12 +1616,12 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     ResultMsg m;
     m.Reset();
     m.time = g_raceResult.time[me] / 3;
-    m.car = m3164;
-    m.color = m3168;
+    m.car = selectedCar;
+    m.color = team;
     m.place = me + 1;
     m.m24 = 1;
     m.m20 = 1;
-    m.record = (unsigned int)m476[k] / 3;
+    m.record = (unsigned int)courseRecord[k] / 3;
     int i;
     for (i = 0; i < 6; i++)
         m.laps[i] = 0;
@@ -1712,32 +1714,32 @@ void Sequence::CWirelessBattleModeJob::WirelessState19Idle()
    s3); in the course pick retail's chosen course record sits at 16(sp) and its copy at 48(sp)
    (here 0 and 32), and retail stores the two course records through separate lui of
    D_1ee198+16 and +12 where this build forms one base register; 1612 bytes against 1592.
-   PICK_COURSE now stores D_1ee1a8 (m1820) before D_1ee1a4 (m476) as retail; the Find call
+   PICK_COURSE now stores D_1ee1a8 (lapRecord) before D_1ee1a4 (courseRecord) as retail; the Find call
    before it keeps a nop slot where retail has lw a3,8(a0). */
 void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
 {
-    if (g_netSession.m4 == 1) {
+    if (g_netSession.mode == 1) {
         g_screenManager.screen->SetTeam(g_netSession.info.team);
-        m3168 = g_screenManager.screen->Team();
-        if (f_0864c8(&g_netSession)) {
-            f_0864ec(&g_netSession);
-            PICK_COURSE(m3168);
+        team = g_screenManager.screen->Team();
+        if (_ZN11CNetSession14IsRaceStartingEv(&g_netSession)) {
+            _ZN11CNetSession20AcknowledgeRaceStartEv(&g_netSession);
+            PICK_COURSE(team);
             return;
         }
     } else {
         signed char team = g_screenManager.screen->Team();
         if (g_netSession.info.SetTeam(team)) {
-            f_086cb4(&g_netSession);
-            m3168 = team;
+            _ZN11CNetSession21AnnounceSessionStatusEv(&g_netSession);
+            team = team;
         }
         if (NetSessionGetStatus(&g_netSession) == 4) {
-            if (g_netSession.state != 8 || f_0859b4(&g_netSession) < 2) {
+            if (g_netSession.state != 8 || _ZN11CNetSession12CountMembersEv(&g_netSession) < 2) {
                 EndNetSession((void *)&g_netSession);
                 queue.Push(7);
                 return;
             }
         }
-        if (f_086598(&g_netSession, 4, 1)) {
+        if (_ZN11CNetSession20AllMembersHaveStatusEih(&g_netSession, 4, 1)) {
             if (g_netSession.state != 8) {
                 queue.Push(7);
                 return;
@@ -1752,8 +1754,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
     g_screenManager.screen->v3(&req, 0);
     switch (req.m12) {
     case 1:
-        if (!g_netSession.m4 && NetSessionGetStatus(&g_netSession) != 4)
-            f_086470(&g_netSession);
+        if (!g_netSession.mode && NetSessionGetStatus(&g_netSession) != 4)
+            _ZN11CNetSession15StartRaceAsHostEv(&g_netSession);
         break;
     case 3:
         EndSession();
@@ -1783,7 +1785,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState21Idle()
    for reason 3 and message 0 otherwise. */
 void Sequence::CWirelessBattleModeJob::WirelessState22Message()
 {
-    if (D_1ee170 == 3)
+    if (g_sessionEndReason == 3)
         OpenMessageDialog(g_msgDialog, 2);
     else
         OpenMessageDialog(g_msgDialog, 0);
@@ -1817,7 +1819,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState26StickCheckDone()
 {
     if (!StepVerify(&g_memoryStick))
         return;
-    if (!g_memoryStick.m7 && Succeeded(&g_memoryStick))
+    if (!g_memoryStick.broken && Succeeded(&g_memoryStick))
         queue.Push(13);
     else
         queue.Push(7);
@@ -1900,7 +1902,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState34Idle()
    WHAT IT DOES: State 35: opens the system message dialog for the memory stick's error. */
 void Sequence::CWirelessBattleModeJob::WirelessState35StickErrorMessage()
 {
-    OpenErrorDialog(g_msgDialog, g_memoryStick.m0);
+    OpenErrorDialog(g_msgDialog, g_memoryStick.result);
 }
 
 /* @implements 0x01157c us WirelessState36MessageClosed

@@ -27,12 +27,13 @@ public:
     char *Lookup(const char *key, int add, int *names, unsigned int n);
     int m4[9];
     /* The pace tables read from the package. */
-    float m40, m44, m48, m52, m56, m60, m64, m68;
-    float m72[13];
-    float m124[13];
-    float m176[13];
-    float m228, m232, m236;
-    int m240[3];
+    float behindRate, behindDistMin, behindDistMax, behindSlope;
+    float forwardRate, forwardDistMin, forwardDistMax, forwardSlope;
+    float dashTime[13];
+    float dashRate[13];
+    float normalRate[13];
+    float easyPaceBase, easyPaceRatio, easyPaceOffset;
+    int bestCars[3];
 };
 }
 
@@ -64,7 +65,7 @@ inline bool IsSequence(const Rec &r, int n)
 }
 
 
-extern "C" void f_041030(DB::CDataBase *db, void *data, int flag);
+extern "C" void ReadComcarPaceTables(DB::CDataBase *db, void *data, int flag);
 
 /* The sequence manager (its own object file). */
 struct CSequence {
@@ -124,8 +125,8 @@ struct RaceCars {
     void f_03fe80(const int &mode, const Rec &seq, int c1, int c2);
     void f_0408b8(NetName n);
 };
-extern RaceCars D_240900;
-extern DB::CDataBase D_240af4;
+extern RaceCars g_rivalCars;
+extern DB::CDataBase g_comcarPace;
 
 /* A random source: a seed stepped by the usual linear congruence. */
 struct RandOwner {
@@ -133,8 +134,8 @@ struct RandOwner {
     unsigned int seed;
 };
 extern CTable g_carDataBase;
-void f_040dfc(int arg);
-int f_040e44(RandOwner *o, int *vals, int *pn);
+void LoadComcarPace(int arg);
+int PickRandomLowest(RandOwner *o, int *vals, int *pn);
 int f_01fa10(int i);
 int f_01fad0(int i);
 
@@ -212,7 +213,7 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
     count = ByteCell(&g_raceDataBase, "CCar_Num", seq.rec, bs);
     m332 = 13;
     if (IsSeq(seq, 1, bs) || IsSeq(seq, 4, bs) || IsSeq(seq, 5, bs))
-        f_040dfc(ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec));
+        LoadComcarPace(ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec));
     n = 0;
     c356 = 0;
     c360 = 0;
@@ -234,7 +235,7 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
             }
         }
         for (k = 0; k < count; k++) {
-            s = f_040e44((RandOwner *)this, vals, &n);
+            s = PickRandomLowest((RandOwner *)this, vals, &n);
             cars[k] = pairs[s];
             if (IsSeqF(this->seq, 5))
                 m228[k] = (k + 11) % 12;
@@ -303,7 +304,7 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
             m124[k] = -1;
             m176[k] = -1;
         } else {
-            s = f_040e44((RandOwner *)this, counts, &n2);
+            s = PickRandomLowest((RandOwner *)this, counts, &n2);
             m124[k] = f_01fa10(s);
             m176[k] = f_01fad0(s);
             counts[s]++;
@@ -398,17 +399,17 @@ void LoadPacePackage()
     }
 }
 
-/* @implements 0x040dfc us f_040dfc
+/* @implements 0x040dfc us LoadComcarPace
    WHAT IT DOES: loads the computer car pace database from the "ComCarPace" package entry. */
-void f_040dfc(int arg)
+void LoadComcarPace(int arg)
 {
-    f_041030(&D_240af4, g_sequence.FindNamedData("ComCarPace"), arg);
+    ReadComcarPaceTables(&g_comcarPace, g_sequence.FindNamedData("ComCarPace"), arg);
 }
 
-/* @implements 0x040e44 us f_040e44
+/* @implements 0x040e44 us PickRandomLowest
    WHAT IT DOES: picks at random one of the indices whose value is the smallest of the n given
    values (below 99999), stepping the owner's random seed. */
-int f_040e44(RandOwner *o, int *vals, int *pn)
+int PickRandomLowest(RandOwner *o, int *vals, int *pn)
 {
     int list[256];
     int best = 99999;
@@ -432,50 +433,50 @@ int f_040e44(RandOwner *o, int *vals, int *pn)
     return list[(int)((float)(int)(o->seed >> 8) * 5.9604645e-08f * (float)cnt)];
 }
 
-/* @draft 0x040f54 us f_040f54
+/* @draft 0x040f54 us MakeOrTakeDownPace
    WHAT IT DOES: for every car (0xffff): mode 1 makes the per car record and the pace
    database, mode 0 takes the database down.
    Remaining difference: retail tests the make flag again after the record's call (it stays in
    s0); here the two tests are merged, the second body following the first. RTL: pass 03
    (jump) threads only the false edge; cse (pass 09) follows the fall-through through the call
    and folds the second make == 0 test from the first jump's recorded condition. */
-void f_040f54(int mode, int car)
+void MakeOrTakeDownPace(int mode, int car)
 {
     int all = car == 0xffff;
     int make = all && mode == 1;
     if (make) {
-        D_240900.seed = 0;
-        D_240900.f_03fe1c();
+        g_rivalCars.seed = 0;
+        g_rivalCars.f_03fe1c();
     }
     if (make)
-        new (&D_240af4) DB::CDataBase;
+        new (&g_comcarPace) DB::CDataBase;
     if (all && mode == 0)
-        D_240af4.DB::CDataBase::~CDataBase();
+        g_comcarPace.DB::CDataBase::~CDataBase();
 }
 
-/* @implements 0x040ff0 us f_040ff0
+/* @implements 0x040ff0 us MakePaceForAllCars
    WHAT IT DOES: makes the record and the database for every car. */
-void f_040ff0()
+void MakePaceForAllCars()
 {
-    f_040f54(1, 0xffff);
+    MakeOrTakeDownPace(1, 0xffff);
 }
 
-/* @implements 0x041010 us f_041010
+/* @implements 0x041010 us TakeDownPaceForAllCars
    WHAT IT DOES: takes the database down for every car. */
-void f_041010()
+void TakeDownPaceForAllCars()
 {
-    f_040f54(0, 0xffff);
+    MakeOrTakeDownPace(0, 0xffff);
 }
 
-/* @implements 0x041030 us f_041030
+/* @implements 0x041030 us ReadComcarPaceTables
    WHAT IT DOES: reads the computer car pace tables from the loaded package into the database
    object: the rate and the minimum and maximum distances of the behind and the forward pace
    (with the slope between them), the dash time and rates and the normal rates of the 13 cars,
    and the easy pace base, ratio and offset; then picks the three cars with the best normal rate
    (among the first three when the flag is set), skipping a car already picked.
-   DRAFT: first transcription. */
+   */
 #define S16 (*(short *)g_cellValue)
-extern "C" void f_041030(DB::CDataBase *db, void *data, int flag)
+extern "C" void ReadComcarPaceTables(DB::CDataBase *db, void *data, int flag)
 {
     int c, i, j;
     int a, b;
@@ -485,52 +486,52 @@ extern "C" void f_041030(DB::CDataBase *db, void *data, int flag)
     db->DB::CDataBase::Set(data);
     f = ((DB::CDataBase *)(CTable *)db)->Get("BHD_RATE", 0, 0, 0);
     memcpy(g_cellValue, f, a = s_cellSize[2]);
-    db->m40 = (float)S16 * 0.001f;
+    db->behindRate = (float)S16 * 0.001f;
     f = ((DB::CDataBase *)(CTable *)db)->Get("BHD_DIST_MIN", 0, 0, 0);
     memcpy(g_cellValue, f, a);
-    db->m44 = (float)S16;
+    db->behindDistMin = (float)S16;
     f = ((DB::CDataBase *)(CTable *)db)->Get("BHD_DIST_MAX", 0, 0, 0);
     memcpy(g_cellValue, f, a);
-    db->m48 = (float)S16;
-    db->m52 = (1.0f - db->m40) / (db->m48 - db->m44);
+    db->behindDistMax = (float)S16;
+    db->behindSlope = (1.0f - db->behindRate) / (db->behindDistMax - db->behindDistMin);
     f = ((DB::CDataBase *)(CTable *)db)->Get("FWD_RATE", 0, 0, 0);
     memcpy(g_cellValue, f, a);
-    db->m56 = (float)S16 * 0.001f;
+    db->forwardRate = (float)S16 * 0.001f;
     f = ((DB::CDataBase *)(CTable *)db)->Get("FWD_DIST_MIN", 0, 0, 0);
     memcpy(g_cellValue, f, a);
-    db->m60 = (float)S16;
+    db->forwardDistMin = (float)S16;
     f = ((DB::CDataBase *)(CTable *)db)->Get("FWD_DIST_MAX", 0, 0, 0);
     memcpy(g_cellValue, f, a);
-    db->m64 = (float)S16;
-    db->m68 = (db->m56 - 1.0f) / (db->m64 - db->m60);
+    db->forwardDistMax = (float)S16;
+    db->forwardSlope = (db->forwardRate - 1.0f) / (db->forwardDistMax - db->forwardDistMin);
     for (c = 0; c < 13; c++) {
         f = ((DB::CDataBase *)(CTable *)db)->Get("DSH_TIME_00", 0, c, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
-        db->m72[c] = (float)g_cellValue[0];
+        db->dashTime[c] = (float)g_cellValue[0];
         f = ((DB::CDataBase *)(CTable *)db)->Get("DSH_RATE_00", 0, c, 0);
         memcpy(g_cellValue, f, b = s_cellSize[2]);
-        db->m124[c] = (float)S16 * 0.001f;
+        db->dashRate[c] = (float)S16 * 0.001f;
         f = ((DB::CDataBase *)(CTable *)db)->Get("NRM_RATE_00", 0, c, 0);
         memcpy(g_cellValue, f, b);
-        db->m176[c] = (float)S16 * 0.001f;
+        db->normalRate[c] = (float)S16 * 0.001f;
     }
     f = ((DB::CDataBase *)(CTable *)db)->Get("EASY_PACE_BASE", 0, 0, 0);
     memcpy(g_cellValue, f, b);
-    db->m228 = (float)S16 * 0.001f;
+    db->easyPaceBase = (float)S16 * 0.001f;
     f = ((DB::CDataBase *)(CTable *)db)->Get("EASY_PACE_RATIO", 0, 0, 0);
     memcpy(g_cellValue, f, b);
-    db->m232 = (float)S16 * 0.001f;
+    db->easyPaceRatio = (float)S16 * 0.001f;
     f = ((DB::CDataBase *)(CTable *)db)->Get("EASY_PACE_OFFSET", 0, 0, 0);
     memcpy(g_cellValue, f, b);
-    db->m236 = (float)S16 * 0.001f;
-    db->m240[2] = db->m240[1] = db->m240[0] = -1;
+    db->easyPaceOffset = (float)S16 * 0.001f;
+    db->bestCars[2] = db->bestCars[1] = db->bestCars[0] = -1;
     for (j = 0; j < 3; j++) {
         best = 0.0f;
         for (i = 0; flag ? i < 3 : i < 13; i++)
-            if (best < db->m176[i])
-                if (i != db->m240[0] && i != db->m240[1]) {
-                    db->m240[j] = i;
-                    best = db->m176[i];
+            if (best < db->normalRate[i])
+                if (i != db->bestCars[0] && i != db->bestCars[1]) {
+                    db->bestCars[j] = i;
+                    best = db->normalRate[i];
                 }
     }
 }

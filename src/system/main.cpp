@@ -8,7 +8,7 @@
 extern "C" {
 extern "C" void _Z14SelectLanguagei(int language);
 void StopMovie(void);
-void f_0881ec(void *);
+void _ZN11CNetSession14EndWithFailureEv(void *);
 void MarkResumedFromSleep(void);
 }
 
@@ -18,10 +18,10 @@ public:
     virtual void Begin() = 0;
     virtual int Step() = 0;
     virtual void End() = 0;
-    int m4;
+    int frame;
     int m8;
     int m12;
-    void *m16;
+    void *job;
     int m20[4];
 };
 }
@@ -29,8 +29,8 @@ public:
 namespace System {
 class CMainLoopJob : public Ng::CJob {
 public:
-    CMainLoopJob() { m16 = 0; }
-    void f_000810();
+    CMainLoopJob() { job = 0; }
+    void InitSystem();
     virtual void Begin();
     virtual int Step();
     virtual void End();
@@ -61,7 +61,7 @@ int PowerCallback(int unknown, int powerInfo, void *common)
 {
     if (powerInfo & 0x10000) {
         StopMovie();
-        f_0881ec(g_netSession);
+        _ZN11CNetSession14EndWithFailureEv(g_netSession);
         MarkResumedFromSleep();
     }
     return 0;
@@ -152,12 +152,12 @@ int main(void)
     sceKernelChangeCurrentThreadAttr(0, 0x4000);
     sceKernelChangeThreadPriority(0, 111);
     g_mainLoopJob = new System::CMainLoopJob;
-    g_mainLoopJob->f_000810();
+    g_mainLoopJob->InitSystem();
     sceIoAssign("disc0:", "umd0:", "isofs0:", 1, 0, 0);
     LoadSystemModules();
     sceCtrlSetSamplingMode(1);
     sceCtrlSetSamplingCycle(0);
-    g_mainLoopJob->m16 = g_gameModeJob;
+    g_mainLoopJob->job = g_gameModeJob;
     g_mainLoopJob->Begin();
     while (!g_mainLoopJob->Step())
         ;

@@ -10,3 +10,7 @@ addr,name,evidence
 0x088bd4,_ZN8CEndRoll4StepEv,"src/sequence/EndRoll.cpp: empty per frame hook; src/sequence/ScreenManager.cpp StepMenu calls it every frame before CEndRoll::DrawFrame"
 0x08a71c,StartMovie,"src/system/MoviePlayer.cpp doc: starts movie number n unless a player exists; src/sequence/ScreenManager.cpp SetupOpenMenu starts movie 12 (Movie/ending.pmf) with it"
 0x002734,_ZN8CPackage4LoadEh,"src/system/LoadJob.cpp doc: queues the read of a package unless all its files are placed and, unless nowait, waits for the load; LoadMessagePackage calls it with 0 after Allocate"
+0x240af4,g_comcarPace,"src/sequence/RacePace.cpp: the database object ReadComcarPaceTables (0x041030) fills with the ComCarPace tables (BHD_RATE, FWD_RATE, DSH_TIME_00, NRM_RATE_00, EASY_PACE_BASE ...); MakeOrTakeDownPace constructs and destroys it"
+0x240900,g_rivalCars,"src/sequence/RacePace.cpp: the race's per car record (the computer cars picked from the car table, their colours and names) that RaceSetup fills and MakeOrTakeDownPace clears"
+0x24ec70,g_engineCurvePoints,"src/sound/EngineCurve.c: the ten control points of both rows of the engine sound curve that InvertEngineCurve loads from its two short arrays and EvaluateEngineCurve sums with the basis weights"
+0x1ee170,g_sessionEndReason,"src/sequence/WirelessBattleModeJob.cpp: WirelessState11InLobby stores the lobby result (2 or 3) there when it ends the session and WirelessState22Message picks the message dialog from it (3 gives message 2)"
