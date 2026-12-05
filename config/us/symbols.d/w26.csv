@@ -1,7 +1,0 @@
-addr,name,evidence
-0x1d7e10,__malloc_av_,"the bin array of newlib mallocr: malloc_extend_top 0x125e60 reads the top chunk at +8 (lw s3,8(s7)) and _malloc_r 0x126090 indexes bins at +8*i and the bin bit map at +4"
-0x1d821c,__malloc_sbrk_base,"malloc_extend_top 0x125e60 compares it with -1 (first call) and stores the first sbrk result into it"
-0x28cb44,__malloc_top_pad,"malloc_extend_top 0x125e60 adds it to the request: sbrk_size = nb + top_pad + MINSIZE"
-0x28cb48,__malloc_max_sbrked_mem,"malloc_extend_top 0x125e60 raises it to sbrked_mem at its end"
-0x28cb4c,__malloc_max_total_mem,"malloc_extend_top 0x125e60 raises it to mmapped_mem + sbrked_mem at its end"
-0x28cb50,__malloc_sbrked_mem,"malloc_extend_top 0x125e60 adds each sbrk size to it"
