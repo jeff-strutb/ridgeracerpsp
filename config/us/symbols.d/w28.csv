@@ -27,3 +27,4 @@ addr,name,evidence
 0x14dab0,_ZNSsC1ERKSsjj,called by substr 0x1501c8 with (this, str, pos, n): basic_string(const basic_string&, size_type, size_type)
 0x1321d0,_ZNSt8ios_baseC2Ev,called first by basic_ios-derived constructors (istream/ostream C1 0x132598, 0x149a24) with the virtual base to construct ios_base
 0x132288,_ZNSt8ios_baseD2Ev,called by the istream/ostream complete and deleting destructors (0x13263c, 0x13269c) and by the constructors' unwind pads for the virtual base
+0x136f2c,_ZNSt6localeaSERKS_,called by basic_streambuf<char>::pubimbue 0x14c808 to store the new locale into _M_buf_locale (locale::operator=)
