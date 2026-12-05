@@ -13,7 +13,7 @@ struct Cxform {
     float m[8];
 };
 struct Matrix {
-    float m[16];
+    float a, b, m2, depth, c, d, m6, m7, m8, m9, m10, m11, tx, ty, m14, m15;
 };
 
 /* The 2D transform of a display object: matrix, colour transform, rotation angle (degrees)
@@ -28,15 +28,15 @@ struct Transform {
 
     void Translate(float x, float y)
     {
-        matrix.m[12] += x;
-        matrix.m[13] += y;
+        matrix.tx += x;
+        matrix.ty += y;
     }
     void SetScale(float x, float y)
     {
-        matrix.m[0] = x;
-        matrix.m[5] = y;
+        matrix.a = x;
+        matrix.d = y;
     }
-    void Scale(float x, float y) { SetScale(matrix.m[0] * x, matrix.m[5] * y); }
+    void Scale(float x, float y) { SetScale(matrix.a * x, matrix.d * y); }
     void SetCxform(const Cxform &c) { cxform = c; }
     void Rotate(float degrees)
     {
@@ -44,10 +44,10 @@ struct Transform {
         float r = degrees * 3.14159274f / 180.0f;
         float c = cosf(r);
         float s = sinf(r);
-        matrix.m[0] = c;
-        matrix.m[5] = c;
-        matrix.m[4] = -s;
-        matrix.m[1] = s;
+        matrix.a = c;
+        matrix.c = -s;
+        matrix.b = s;
+        matrix.d = c;
     }
 };
 
@@ -1036,9 +1036,7 @@ void MovieController::Translate(const float &dx, const float &dy)
     xf.Translate(dx, dy);
 }
 
-/* @draft 0x15d410 us _ZN3swg15MovieController6RotateERKf
-   (Draft: 4 words differ: retail issues the stores of m5 and m0 in the other order; both stores are
-   source-ordered here and the scheduler places the second after the epilogue loads. Cause not found.)
+/* @implements 0x15d410 us _ZN3swg15MovieController6RotateERKf
    WHAT IT DOES: Sets the rotation angle (degrees, kept at +160) and the matrix rotation terms from its cosine and sine.
    HOW: direct field accesses.
    WAITS: no
