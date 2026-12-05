@@ -216,17 +216,17 @@ public:
     int m15484[48];
     int m15676;
     unsigned int distanceDriven;
-    int m15684;
+    int gamesPlayed;
     int soundVolumeCh1; /* the three sound volumes in percent: ApplySettings sets the sound object's channels 1, 0 and 2 */
     int soundVolumeCh0;
     int soundVolumeCh2;
-    int m15700;
+    int gamesWon;
     int autoSave;
     int m15708;
     int m15712;
     unsigned char name[8];
     int padLayout;
-    int m15728;
+    int useMiles;
     int m15732;
     int m15736;
     int m15740;
@@ -570,20 +570,20 @@ void Sequence::CGameSaveData::InitNewGame()
         m15484[i] = 0;
     m15676 = 0;
     distanceDriven = 0;
-    m15684 = 0;
+    gamesPlayed = 0;
     soundVolumeCh1 = 100;
     soundVolumeCh0 = 100;
     soundVolumeCh2 = 100;
-    m15700 = 0;
+    gamesWon = 0;
     autoSave = 0;
     m15708 = 1;
     m15712 = 1;
     int idx = g_gameModeJob.Rand() % 10;
     SetName(g_defaultPlayerNames[idx]);
     if (GetLanguage() == 6)
-        m15728 = 1;
+        useMiles = 1;
     else
-        m15728 = 0;
+        useMiles = 0;
     padLayout = 1;
     m15732 = 0;
     m15736 = 1;
@@ -670,17 +670,17 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
         s->Put8(m15484[i]);
     s->Put8(m15676);
     s->Put32(distanceDriven);
-    s->Put32(m15684);
+    s->Put32(gamesPlayed);
     s->Put8(soundVolumeCh1);
     s->Put8(soundVolumeCh0);
     s->Put8(soundVolumeCh2);
-    s->Put32(m15700);
+    s->Put32(gamesWon);
     s->Put8(autoSave);
     s->Put8(m15708);
     s->Put8(m15712);
     for (int i = 0; i < 8; i++)
         *s->cur++ = name[i];
-    s->Put8(m15728);
+    s->Put8(useMiles);
     s->Put8(padLayout);
     s->Put8(m15732);
     s->Put8(m15736);
@@ -753,17 +753,17 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
         m15484[i] = *s->cur++;
     m15676 = *s->cur++;
     s->Get32((int &)distanceDriven);
-    s->Get32(m15684);
+    s->Get32(gamesPlayed);
     soundVolumeCh1 = *s->cur++;
     soundVolumeCh0 = *s->cur++;
     soundVolumeCh2 = *s->cur++;
-    s->Get32(m15700);
+    s->Get32(gamesWon);
     autoSave = *s->cur++;
     m15708 = *s->cur++;
     m15712 = *s->cur++;
     for (int i = 0; i < 8; i++)
         name[i] = *s->cur++;
-    m15728 = *s->cur++;
+    useMiles = *s->cur++;
     padLayout = *s->cur++;
     m15732 = *s->cur++;
     m15736 = *s->cur++;
@@ -774,9 +774,9 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     s->cur = start + 0x3f00;
     m14868 = 0;
     if (GetLanguage() == 6)
-        m15728 = 1;
+        useMiles = 1;
     else
-        m15728 = 0;
+        useMiles = 0;
     return 0;
 }
 

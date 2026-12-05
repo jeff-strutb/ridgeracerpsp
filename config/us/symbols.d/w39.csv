@@ -204,3 +204,28 @@ addr,name,evidence
 0x1edf84,g_ghostSaveText,src/sequence/SingleRaceModeJob.cpp: the buffer the ghost save text is formatted into and handed to the memory stick
 0x1ee084,g_ghostBuffer,src/sequence/SingleRaceModeJob.cpp: the half megabyte buffer a ghost is read into (freed after LoadReplayIntoSecondPlayer)
 0x1edf6c,g_screenRequest,src/sequence/SingleRaceModeJob.cpp: a ScreenReq this file defines and keeps for the whole game (its static initialisation builds it)
+0x085ed0,NetSessionLock,src/system/NetSession.cpp: takes the session semaphore (0.1 s timeout)
+0x085f58,NetSessionUnlock,src/system/NetSession.cpp: releases the session semaphore
+0x088338,AdhocGetState,src/system/AdhocControl.cpp: returns the state
+0x086324,NetSessionIsUp,src/system/NetSession.cpp: tells whether the session is up (state 6 or 8)
+0x08651c,NetSessionHasJoined,src/system/NetSession.cpp: tells whether this console has joined a host
+0x08550c,NetSessionGetStatus,src/system/NetSession.cpp: returns the session status
+0x0865e8,NetSessionAllMembersReady,src/system/NetSession.cpp: tells whether all the other members are ready
+0x017970,GetSwgOverlay,src/sequence/SwgOverlay.cpp: returns the overlay object
+0x1d1310,g_wirelessScriptTable,src/sequence/WirelessBattleModeJob.cpp: the mode job constructor stores it as the script table
+0x1d1368,g_wirelessScriptCode,src/sequence/WirelessBattleModeJob.cpp: the mode job constructor stores it as the script code
+0x1ee088,g_sessionStarted,"src/sequence/WirelessBattleModeJob.cpp: set once a session was started, cleared by EndSession and the reset; IsLinkUsable returns early when clear"
+0x1ee08c,g_racers,src/sequence/WirelessBattleModeJob.cpp: copy of the two session racers taken by the lobby step
+0x1ee0c4,g_racerNames,src/sequence/WirelessBattleModeJob.cpp: the names of the two racers shown by the lobby (rl.names points at g_racerNamePtrs)
+0x1ee0d4,g_racerNamePtrs,src/sequence/WirelessBattleModeJob.cpp: pointers to the two racer name buffers handed to the lobby screen
+0x1ee0dc,g_racerGroups,src/sequence/WirelessBattleModeJob.cpp: per racer group (flags bits 2 to 4)
+0x1ee0e4,g_racerColours,src/sequence/WirelessBattleModeJob.cpp: per racer colour (handed to the screen as rl.color)
+0x1ee0ec,g_racerCars,src/sequence/WirelessBattleModeJob.cpp: per racer car (rl.car)
+0x1ee0f4,g_racerPercent,src/sequence/WirelessBattleModeJob.cpp: per racer record high byte (rl.pct)
+0x1ee0fc,g_racerGames,src/sequence/WirelessBattleModeJob.cpp: per racer record low 24 bits (rl.games)
+0x1ee104,g_racerRanks,src/sequence/WirelessBattleModeJob.cpp: per racer flags & 3 (rl.rank)
+0x1ee124,g_localRacer,"src/sequence/WirelessBattleModeJob.cpp: this console racer record, its name copied from the settings"
+0x1ee140,g_localEntry,"src/sequence/WirelessBattleModeJob.cpp: this console net entry, its name and emblem set up by ResetSessionAndRaceData"
+0x241e98,g_adhocControl,src/sequence/WirelessBattleModeJob.cpp: the object AdhocGetState reads the link state of
+0x1ee168,g_hosting,src/sequence/WirelessBattleModeJob.cpp: 1 when this console hosts the session (the lobby sets 0 or 1)
+0x1ee174,g_wirelessScreenRequest,src/sequence/WirelessBattleModeJob.cpp: a ScreenReq this file keeps (built and destroyed by its static initialisation)
