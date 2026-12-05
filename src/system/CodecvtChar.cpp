@@ -16,7 +16,7 @@ public:
     public:
         virtual ~facet();
     protected:
-        explicit facet(size_t refs = 0) : references(refs ? 1 : 0) {}
+        explicit facet(size_t refs = 0);
     private:
         int references;
     };
@@ -25,7 +25,7 @@ public:
 template<typename I, typename E, typename S>
 class __codecvt_abstract_base : public locale::facet {
 protected:
-    explicit __codecvt_abstract_base(size_t refs = 0);
+    explicit __codecvt_abstract_base(size_t refs = 0) : locale::facet(refs) {}
     virtual ~__codecvt_abstract_base();
 };
 
@@ -42,7 +42,7 @@ public:
 /* @implements 0x154598 us _ZNSt7codecvtIcc9mbstate_tEC2Ej
    WHAT IT DOES: constructs the facet: the abstract base takes the reference count request
    (stored as 0 or 1) and the object gets the facet's vtable.
-   HOW: calls the base constructor with the request, then stores the vtable pointer.
+   HOW: calls the facet constructor with the request, then stores the vtable pointer.
    WAITS: no
    entry: this, refs; exit: nothing */
 /* @implements 0x1545c8 us _ZNSt7codecvtIcc9mbstate_tEC1Ej

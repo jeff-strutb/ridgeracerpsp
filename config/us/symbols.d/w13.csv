@@ -3,7 +3,7 @@ addr,name,evidence
 0x15adc0,_ZN3swg9MovieData9FindFrameEi,called with this+32 by MovieController::FindFrame 0x15e0d8 (RTTI class swg::MovieController)
 0x154448,__dynamic_cast,the cast the swg controller code calls with the source and target typeinfo pair (Controller 0x1a48c8 and MovieController 0x1b7d28) in MovieController::CmdSetSlot 0x15ec9c
 0x15e2e0,_ZN3swg15MovieController6UpdateEPKNS_6MatrixE,called with the controller's world matrix by MovieController::UpdateChild 0x15ea7c
-0x1376c8,_ZNSt23__codecvt_abstract_baseIcc9mbstate_tEC2Ej,sets the abstract codecvt vtable (0x1b6068) and the facet's reference flag (refs != 0) at +4; called first by the codecvt<char,char,mbstate_t> constructor 0x154598
+0x1376c8,_ZNSt6locale5facetC2Ej,sets the std::locale::facet vtable (0x1b6068) and the reference flag (refs != 0) at +4; called first by the codecvt<char,char,mbstate_t> constructor 0x154598
 0x290bd0,_ZSt13__new_handler,the new handler operator new 0x1534a4 reads and calls when malloc fails (libstdc++ new_handler.cc std::__new_handler)
 0x1b70f8,_ZTVSt9bad_alloc,vtable of std::bad_alloc: its typeinfo 0x1b7110 at +4, then its destructors and what(); operator new 0x1534a4 stores its address +8 in the exception it throws
 0x1691f8,__fpcmp_parts_d,libgcc fp-bit.c: called by the six double comparisons __eqdf2 .. __ledf2 (0x164a28..) with the two unpacked numbers after the NaN test and its result returned unchanged
