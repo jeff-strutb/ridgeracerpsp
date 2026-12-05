@@ -437,3 +437,64 @@ addr,name,evidence
 0x28cb4c,__malloc_max_total_mem,"malloc_extend_top 0x125e60 raises it to mmapped_mem + sbrked_mem at its end"
 0x28cb50,__malloc_sbrked_mem,"malloc_extend_top 0x125e60 adds each sbrk size to it"
 0x1377f8,_ZNSt6locale2idC1Ev,"empty constructor called on the codecvt<char,char,mbstate_t>::id static (0x290bd4) by the static initialiser 0x1546f0 (w27)"
+0x1b70f8,_ZTVSt9bad_alloc,vtable behind functexcept 0x13104c: the +8 vtable address is stored in the exception object, rtti.csv has _ZTISt9bad_alloc at 0x1b7110
+0x153630,_ZNSt8bad_castD1Ev,passed to __cxa_throw as the destructor by 0x131080
+0x1536b8,_ZNSt10bad_typeidD1Ev,passed to __cxa_throw as the destructor by 0x1310b4
+0x131a48,_ZNSt8ios_base7failureC1ERKSs,called by 0x1316ac to build the exception
+0x131ac8,_ZNSt8ios_base7failureD1Ev,passed to __cxa_throw as the destructor by 0x1316ac
+0x131750,_ZNSt12domain_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x131750 (alias); passed to __cxa_throw by the __throw_ helper
+0x131778,_ZNSt16invalid_argumentD1Ev,complete destructor is the same code as the D2 tagged at 0x131778 (alias); passed to __cxa_throw by the __throw_ helper
+0x1317a0,_ZNSt12length_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x1317a0 (alias); passed to __cxa_throw by the __throw_ helper
+0x1317c8,_ZNSt12out_of_rangeD1Ev,complete destructor is the same code as the D2 tagged at 0x1317c8 (alias); passed to __cxa_throw by the __throw_ helper
+0x1317f0,_ZNSt11range_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x1317f0 (alias); passed to __cxa_throw by the __throw_ helper
+0x131818,_ZNSt14overflow_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x131818 (alias); passed to __cxa_throw by the __throw_ helper
+0x131840,_ZNSt15underflow_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x131840 (alias); passed to __cxa_throw by the __throw_ helper
+0x15261c,__cxa_get_globals,called by __cxa_begin_catch/__cxa_throw/__cxa_rethrow/uncaught_exception (0x152344, 0x153318): returns the per-thread __cxa_eh_globals {caughtExceptions, uncaughtExceptions}
+0x1525fc,__cxa_get_globals_fast,called by __cxa_end_catch 0x1523e8: same globals pointer
+0x1670f4,_Unwind_DeleteException,called by __cxa_end_catch with the exception's unwind header (+48): runs exception_cleanup
+0x166934,_Unwind_RaiseException,called by __cxa_throw with the unwind header (+48 of the exception header) before the begin_catch/terminate fallthrough
+0x166f7c,_Unwind_Resume_or_Rethrow,called by __cxa_rethrow with the unwind header
+0x1d8298,_ZN10__cxxabiv119__terminate_handlerE,read by std::terminate 0x15325c and passed to __terminate; set_terminate 0x1532a4 swaps it
+0x1d829c,_ZN10__cxxabiv120__unexpected_handlerE,read by std::unexpected 0x15328c; set_unexpected 0x1532b4 swaps it
+0x1b6018,_ZNSt10money_base18_S_default_patternE,rodata bytes 02 03 00 04 (symbol sign none value) copied by _S_construct_pattern 0x151520 and the moneypunct initialisers
+0x16ae70,strcoll,called by collate<char>::_M_compare 0x1514a4 with the two strings (result folded to -1/0/1)
+0x16af1c,strftime,called by __timepunct<char>::_M_put 0x151844 with (buf, maxlen, format, tm)
+0x1377f8,_ZNSt6locale2idC1Ev,called by ctype<char>'s static initialisation 0x154d8c with the address of ctype<char>::id (0x290bd8)
+0x290bd8,_ZNSt5ctypeIcE2idE,locale::id of ctype<char>: its index is read by use_facet<ctype<char>> 0x154ab8 and constructed by 0x154d8c
+0x14e240,_ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_S1_S1_,erase(iterator,iterator) 0x14f0e4 calls replace(first,last,_M_data(),_M_data()); the compiler resolves that to the iterator overload, whose body is the same 120 bytes as the const char* overload at this address
+0x14dab0,_ZNSsC1ERKSsjj,called by substr 0x1501c8 with (this, str, pos, n): basic_string(const basic_string&, size_type, size_type)
+0x1321d0,_ZNSt8ios_baseC2Ev,called first by basic_ios-derived constructors (istream/ostream C1 0x132598, 0x149a24) with the virtual base to construct ios_base
+0x132288,_ZNSt8ios_baseD2Ev,called by the istream/ostream complete and deleting destructors (0x13263c, 0x13269c) and by the constructors' unwind pads for the virtual base
+0x136f2c,_ZNSt6localeaSERKS_,called by basic_streambuf<char>::pubimbue 0x14c808 to store the new locale into _M_buf_locale (locale::operator=)
+0x1323d8,_ZNSt8ios_base17_M_call_callbacksENS_5eventE,called by basic_ios::copyfmt 0x159060 with the event (copyfmt_event) before and after copying the format state
+0x132468,_ZNSt8ios_base20_M_dispose_callbacksEv,called by basic_ios::copyfmt 0x159060 to drop the old callback list
+0x132168,_ZNSt8ios_base5imbueERKSt6locale,called by basic_ios::imbue 0x1592ac with the new locale
+0x132114,_ZNSt8ios_base7_M_initEv,called by basic_ios::init 0x1594dc on the ios_base sub-object (this+4)
+0x1b5df4,_ZNSt8ios_base7goodbitE,loaded by basic_ios::init 0x1594dc into _M_exception and the stream state when a streambuf is given
+0x1b5de8,_ZNSt8ios_base6badbitE,loaded by basic_ios::init 0x1594dc into the stream state when the streambuf is null
+0x155d08,_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv,called by basic_filebuf::open (0x155bcc+0x108) and the stream close() members with the filebuf
+0x15a4a0,_ZNSt13basic_filebufIcSt11char_traitsIcEE19_M_underflow_commonEb,called by basic_filebuf::uflow 0x15605c with true (underflow() 0x156040 calls it with false)
+0x1563d4,_ZNSt13basic_filebufIcSt11char_traitsIcEE18_M_really_overflowEi,called by basic_filebuf::sync 0x156c0c with eof to flush the put area
+0x14c5d8,_ZNSt15basic_streambufIcSt11char_traitsIcEE16_M_pback_destroyEv,called by basic_filebuf::xsgetn 0x156cb8 and xsputn 0x156d8c before using the buffer
+0x14cf60,_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsgetnEPci,tail-called by basic_filebuf::xsgetn 0x156cb8 for the base class path
+0x14d060,_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsputnEPKci,tail-called by basic_filebuf::xsputn 0x156d8c for the base class path
+0x155854,_ZNSt13basic_filebufIcSt11char_traitsIcEEC1Ev,called by the fstream classes' constructors to build their member filebuf
+0x155a18,_ZNSt13basic_filebufIcSt11char_traitsIcEED1Ev,called by the fstream classes' destructors to destroy their member filebuf
+0x16aaa0,setvbuf,called by __basic_file<char>::sys_open(fd) 0x15a1ac with (file, 0, _IONBF=2, 0) when fd is 0
+0x291c08,_ZNSt24__default_alloc_templateILb1ELi0EE12_S_free_listE,array of 16 free-list heads indexed by the rounded size; read by allocate 0x1599cc, deallocate 0x159b70, _S_refill 0x159d28 and _S_chunk_alloc 0x159dbc
+0x14dcd4,_ZNSsC1EPKcjRKSaIcE,called by money_put::do_put(long double) 0x13a32c to build the string from (const char*, length): basic_string(const char*, size_type, const allocator&)
+0x14de5c,_ZNSsC1EjcRKSaIcE,called by money_put::do_put(string) 0x13a53c to build a padding string: basic_string(size_type n, char c, const allocator&)
+0x1d8278,_ZNSt10__num_base12_S_atoms_outE,read by __locale_cache<numpunct<char>> constructor 0x13bc04 next to _S_atoms_in 0x1d8274: the output character table pointer
+0x1d823c,_ZNSt11__timepunctIcE12_S_timezonesE,array of the 14 timezone name pointers read by time_get::_M_extract_via_format 0x143fdc
+0x291bb8,_ZGVNSt10moneypunctIcLb0EE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bb0,_ZGVNSt10moneypunctIcLb1EE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b88,_ZGVNSt11__timepunctIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b90,_ZGVNSt7collateIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b78,_ZGVNSt7num_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bc0,_ZGVNSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b60,_ZGVNSt8messagesIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bd8,_ZGVNSt8numpunctIcE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291bf0,_ZGVNSt8time_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291ba8,_ZGVNSt8time_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291ba0,_ZGVNSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
+0x291b68,_ZGVNSt9money_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,64-bit guard of this facet's static locale::id: __static_initialization_and_destruction_0 0x137964 loads, increments and stores the pair around each id construction
