@@ -208,48 +208,40 @@ extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
    WHAT IT DOES: copies a 16 byte vector, builds a rotation matrix from its three components
    (negated, each through WrapAngleSplitTurn), applies it to two fixed vectors and writes both results
    to the two output vectors.
-   Remaining difference: not yet compared; the transformed results are written from the
-   listing and have not been scored. */
+   Remaining difference (50 of 94 words, size 372 vs 376, frame 160 as retail): written with typed locals (vector, matrix, two constant vectors, result, three angles in declaration order = retail's stack layout). Retail copies the input vector 12, 4, 8, 0 (here 12, 0, 4, 8), sets the argument registers after the angle load (a2, a1, a3 before a0), loads the two constants with the zero between them (f2, f1, f0) and stores the constant vectors 84, 88, 92, 64 ... 80; here the constants take f0, f1, f2 in order of use. Cause not named (sched1 ordering of the unaliased stack stores). */
+struct F4 {
+    float x, y, z, w;
+} __attribute__((aligned(16)));
+
 extern "C" void f_0bf23c(void *o1, void *o2, const void *in)
 {
-    char sp[160];
-    char *m = sp + 16;
-    char *s3 = sp + 96;
-    WR(sp, 12) = WR(in, 12);
-    WR(sp, 4) = WR(in, 4);
-    WR(sp, 8) = WR(in, 8);
-    WR(sp, 0) = WR(in, 0);
+    F4 v;
+    char m[48];
+    F4 c1, c2, r;
+    float a0, a1, a2;
+    v = *(const F4 *)in;
     f_09ff44(m);
-    float t = -FR(sp, 8);
-    FR(sp, 112) = t;
-    WrapAngleSplitTurn(sp + 112);
-    f_0a082c(m, WR(sp, 112), 0, 1);
-    t = -FR(sp, 0);
-    FR(sp, 116) = t;
-    WrapAngleSplitTurn(sp + 116);
-    f_0a082c(m, WR(sp, 116), 1, 2);
-    t = -FR(sp, 4);
-    FR(sp, 120) = t;
-    WrapAngleSplitTurn(sp + 120);
-    f_0a082c(m, WR(sp, 120), 2, 0);
+    a0 = -v.z;
+    WrapAngleSplitTurn(&a0);
+    f_0a082c(m, fbits(a0), 0, 1);
+    a1 = -v.x;
+    WrapAngleSplitTurn(&a1);
+    f_0a082c(m, fbits(a1), 1, 2);
+    a2 = -v.y;
+    WrapAngleSplitTurn(&a2);
+    f_0a082c(m, fbits(a2), 2, 0);
     float f2 = D_1acc94;
     float f0 = D_1acc98;
-    FR(sp, 64) = 0.0f;
-    FR(sp, 68) = 0.0f;
-    FR(sp, 72) = f2;
-    FR(sp, 76) = f2;
-    FR(sp, 80) = 0.0f;
-    FR(sp, 84) = f0;
-    FR(sp, 88) = 0.0f;
-    FR(sp, 92) = f2;
-    f_09fe84(s3, m, sp + 64);
-    WR(o1, 0) = WR(s3, 0);
-    WR(o1, 12) = WR(s3, 12);
-    WR(o1, 4) = WR(s3, 4);
-    WR(o1, 8) = WR(s3, 8);
-    f_09fe84(s3, m, sp + 80);
-    WR(o2, 0) = WR(s3, 0);
-    WR(o2, 12) = WR(s3, 12);
-    WR(o2, 4) = WR(s3, 4);
-    WR(o2, 8) = WR(s3, 8);
+    c1.x = 0.0f;
+    c1.y = 0.0f;
+    c1.z = f2;
+    c1.w = f2;
+    c2.x = 0.0f;
+    c2.y = f0;
+    c2.z = 0.0f;
+    c2.w = f2;
+    f_09fe84(&r, m, &c1);
+    *(F4 *)o1 = r;
+    f_09fe84(&r, m, &c2);
+    *(F4 *)o2 = r;
 }
