@@ -10346,25 +10346,24 @@ struct KV28;
 It4 *f_05f238(It4 *, char *, It4 *, unsigned *);
 struct KV28;
 It4 *f_05f238(It4 *, char *, It4 *, unsigned *);
-struct Pair4 { It4 a, b; };
-/* @draft 0x05e2c4 us f_05e2c4
-   WHAT IT DOES: erases every entry of the tree that matches a key: finds the equal range of the key (f_05dff0 / f_064e98), counts the entries in it by stepping an iterator (f_05cbd4) until it reaches the end of the range, then erases the range (f_064f10) and returns the count.
-   Remaining difference: not compared. */
-int f_05e2c4(char *self, void *key) {
-    It4 a, b;
-    f_05dff0(&a, self, key);
-    f_064e98(&b, self, key);
-    Pair4 pr;
-    pr.a = a;
-    pr.b = b;
-    b = pr.a;
-    a = pr.b;
-    It4 cur = a, last = b;
+struct Pair4 { It4 first, second; Pair4(const It4 &a, const It4 &b) : first(a), second(b) {} };
+It4 f_05dff0r(void *, void *) __asm__("f_05dff0");
+It4 f_064e98r(void *, void *) __asm__("f_064e98");
+void f_064f10r(void *, It4, It4) __asm__("f_064f10");
+inline int swgDistance4b(It4 first, It4 last) {
     int n = 0;
-    while (cur.p != last.p) { f_05cbd4(&cur); n++; }
-    last = pr.a;
-    cur = pr.b;
-    f_064f10(self, &last, &cur);
+    while (first.p != last.p) { f_05cbd4(&first); ++n; }
+    return n;
+}
+inline int swgDistance4(It4 first, It4 last) { return swgDistance4b(first, last); }
+/* @draft 0x05e2c4 us f_05e2c4
+   WHAT IT DOES: map::erase(key): takes the equal range of the key (lower and upper bound, f_05dff0 / f_064e98), counts the entries in it by stepping an iterator (f_05cbd4) until it reaches the end of the range, then erases the range (f_064f10) and returns the count.
+   HOW: the SGI map::erase(key): equal_range builds the pair from the two bound results (temporaries at sp+16/+32), distance() is two nested inline by-value wrappers (copies at sp+16/+32 then sp+48/+64, so the iterators are address-taken stack slots) returning the count, and the erase arguments are fresh by-value temporaries; this gives retail's 112-byte frame, slots and register assignment.
+   Remaining difference: block layout only (25/52 words): retail lays the stepping loop out of line after the epilogue (entry `bne` into it, `j` back at its exit); ours keeps it inline behind a `beq` (the predictor gives the loop entry 65%; whatever makes retail's entry unlikely is not found). */
+int f_05e2c4(char *self, void *key) {
+    Pair4 p(f_05dff0r(self, key), f_064e98r(self, key));
+    int n = swgDistance4(p.first, p.second);
+    f_064f10r(self, p.first, p.second);
     return n;
 }
 
