@@ -64,8 +64,8 @@ extern int D_245ecc;
 struct CourseAreas {
     char p0[8];
     int m8;                /* sections */
-    float CourseAreas8f_0e2260(int i);
-    float CourseAreas8f_0e26dc(float d);
+    float CourseAreas8f_0e2260(int i) __asm__("CourseAreas8f_0e2260");
+    float CourseAreas8f_0e26dc(float d) __asm__("CourseAreas8f_0e26dc");
     void f_0e2d10(float x, float d, float *px, float *py, float *pz);
     int Count() { return m8; }
 };
