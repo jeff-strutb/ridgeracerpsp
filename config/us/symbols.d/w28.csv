@@ -1,0 +1,20 @@
+addr,name,evidence
+0x1b70f8,_ZTVSt9bad_alloc,vtable behind functexcept 0x13104c: the +8 vtable address is stored in the exception object, rtti.csv has _ZTISt9bad_alloc at 0x1b7110
+0x153630,_ZNSt8bad_castD1Ev,passed to __cxa_throw as the destructor by 0x131080
+0x1536b8,_ZNSt10bad_typeidD1Ev,passed to __cxa_throw as the destructor by 0x1310b4
+0x131a48,_ZNSt8ios_base7failureC1ERKSs,called by 0x1316ac to build the exception
+0x131ac8,_ZNSt8ios_base7failureD1Ev,passed to __cxa_throw as the destructor by 0x1316ac
+0x131750,_ZNSt12domain_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x131750 (alias); passed to __cxa_throw by the __throw_ helper
+0x131778,_ZNSt16invalid_argumentD1Ev,complete destructor is the same code as the D2 tagged at 0x131778 (alias); passed to __cxa_throw by the __throw_ helper
+0x1317a0,_ZNSt12length_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x1317a0 (alias); passed to __cxa_throw by the __throw_ helper
+0x1317c8,_ZNSt12out_of_rangeD1Ev,complete destructor is the same code as the D2 tagged at 0x1317c8 (alias); passed to __cxa_throw by the __throw_ helper
+0x1317f0,_ZNSt11range_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x1317f0 (alias); passed to __cxa_throw by the __throw_ helper
+0x131818,_ZNSt14overflow_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x131818 (alias); passed to __cxa_throw by the __throw_ helper
+0x131840,_ZNSt15underflow_errorD1Ev,complete destructor is the same code as the D2 tagged at 0x131840 (alias); passed to __cxa_throw by the __throw_ helper
+0x15261c,__cxa_get_globals,called by __cxa_begin_catch/__cxa_throw/__cxa_rethrow/uncaught_exception (0x152344, 0x153318): returns the per-thread __cxa_eh_globals {caughtExceptions, uncaughtExceptions}
+0x1525fc,__cxa_get_globals_fast,called by __cxa_end_catch 0x1523e8: same globals pointer
+0x1670f4,_Unwind_DeleteException,called by __cxa_end_catch with the exception's unwind header (+48): runs exception_cleanup
+0x166934,_Unwind_RaiseException,called by __cxa_throw with the unwind header (+48 of the exception header) before the begin_catch/terminate fallthrough
+0x166f7c,_Unwind_Resume_or_Rethrow,called by __cxa_rethrow with the unwind header
+0x1d8298,_ZN10__cxxabiv117__terminate_handlerE,read by std::terminate 0x15325c and passed to __terminate; set_terminate 0x1532a4 swaps it
+0x1d829c,_ZN10__cxxabiv118__unexpected_handlerE,read by std::unexpected 0x15328c; set_unexpected 0x1532b4 swaps it
