@@ -1,0 +1,24 @@
+addr,name,evidence
+0x1166d4,GuEnable,sceGuEnable: src/lib/Gu.c f_116a74 calls it when its flag is set and 0x116898 when clear; the menu text draws (MenuMovie.cpp 0x06cb40 ...) enable state 9 (texture mapping) before drawing and disable it after
+0x116898,GuDisable,"sceGuDisable: the counterpart of 0x1166d4 (src/lib/Gu.c f_116a74 picks it when the flag is clear); GraphicsDraw.cpp DrawRect2D disables states 5, 7, 9 and 10 with it before a flat fill"
+0x04a5f4,SwgMovieConstruct,constructor of the movie holder at +4 of every Select menu (0x06c540 CBaseMenu constructor calls it on this+4): sets it up with 0x04a620
+0x04a618,SwgMovieDestruct,destructor of the movie holder at +4 of every Select menu (0x06c590 CBaseMenu destructor calls it on this+4); empty
+0x04a620,SwgMovieInit,"clears the movie holder (movie, flags, texture list) and sets its byte flag at +24; the menu setup routines (0x0731a0, 0x076328 ...) call it on this+4 first, 0x04a5f4 wraps it"
+0x04a648,SwgMovieCreate,"SwgPlayer.cpp doc: builds a player movie instance in the holder from the movie file; every menu Setup (0x0731a0, 0x076328, 0x0759f0, 0x0760fc, 0x076778) calls it with the swg file and its texture list"
+0x04b8a0,SwgMovieSetCallback,stores the two arguments into the movie's callback record at +228 (function and argument); the menus register 0x06b7b4 (the menu sound callback) with it right after SwgMovieCreate
+0x04b724,SwgMovieRelease,"SwgPlayer.cpp doc: tears down the movie's objects and frees it; the menu Close methods (0x07649c, 0x0769e0, 0x076290, 0x075bd0, 0x073fd8) call it on this+4"
+0x04b280,SwgMovieGetTextDrawer,"returns the object that draws the movie's text (word +24 of the record at +224 of the movie); every menu text routine (0x06ca64, 0x06caa8, 0x06cb40 ...) passes it to the SwgSetText and SwgDrawText family"
+0x0468e8,SwgSetText,"sets the string of one text slot of the movie: MenuMovie.cpp formats numbers and times with sprintf and passes (drawer, slot 0..2, string, 0); 0x06caa8 (CMenuLayer::SetText) forwards to it"
+0x046894,SwgSelectText,"selects the text entry (message text id) shown in a text slot (drawer, slot, id): MenuMovie.cpp passes it the message ids of results, car names and course names"
+0x046c8c,SwgMeasureText,"SwgPlayer.cpp doc: returns the sum of the entries' spans of a text; 0x075c74 compares its result with 480, the screen width, to decide if the text must scroll"
+0x0477b0,SwgDrawText,SwgPlayer.cpp doc: walks a text entry's groups and draws each entry with its colour; x beyond 480 draws nothing; 0x06cb40 (CMenuLayer::DrawText) calls it
+0x046de0,SwgDrawTextCentred,SwgPlayer.cpp doc: as SwgDrawText but starts each group at x minus half its width; 0x06cc1c calls it
+0x047248,SwgDrawTextScaled,SwgPlayer.cpp doc: draws a text entry with horizontal and vertical scale factors before the colour; 0x06ccf8 (CMenuLayer::DrawTextScaled) calls it
+0x048410,SwgDrawTextFading,SwgPlayer.cpp doc: as SwgDrawText but fades the alpha entry by entry from a limit and a step; 0x06cdf4 calls it
+0x048d1c,SwgDrawTextScrolling,"SwgPlayer.cpp doc: scrolling clipped text; the scroll position is kept in a float the caller passes, wrapped at the text width; 0x06cef0 calls it"
+0x049188,SwgDrawTextScrollingLine,SwgPlayer.cpp doc: scrolling clipped text taking its vertical origin from the first entry; MenuMovie.cpp 0x075c74 and 0x076778 draw long texts with it after SwgMeasureText
+0x0230e0,RelocateTextureFile,src/rrbios/TextureManager.cpp doc: relocates every texture header of a texture file; the menus call it on each texture file of their package list
+0x0231c8,ReleaseTextureFile,src/rrbios/TextureManager.cpp doc: drops every texture of a texture file; the menu Close methods release each of their texture files with it
+0x023250,ReleaseTexture,src/rrbios/TextureManager.cpp doc: drops the texture with the given id
+0x02326c,ReleaseTextureArea,"src/rrbios/TextureManager.cpp doc: empties a texture area, dropping every texture recorded in it; the main menu Close and 0x073fa8 empty area 2 with it"
+0x2413b8,g_resumedFromSleep,"set by 0x06c530, which PowerCallback (src/system/main.cpp) calls when the console has finished resuming from sleep; ScreenMgr::StepMenu treats it like a button press to end the wireless result list"
