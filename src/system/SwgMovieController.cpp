@@ -20,6 +20,35 @@ namespace swg {
 
 struct Matrix {
     float f[16];
+    void Mul(const Matrix *a, const Matrix *b)
+    {
+        memset(this, 0, sizeof(*this));
+        f[0] = a->f[0] * b->f[0] + a->f[4] * b->f[1];
+        f[1] = a->f[1] * b->f[0] + a->f[5] * b->f[1];
+        f[4] = a->f[0] * b->f[4] + a->f[4] * b->f[5];
+        f[5] = a->f[1] * b->f[4] + a->f[5] * b->f[5];
+        f[10] = 1.0f;
+        f[12] = a->f[0] * b->f[12] + a->f[4] * b->f[13] + a->f[12];
+        f[13] = a->f[1] * b->f[12] + a->f[5] * b->f[13] + a->f[13];
+        f[15] = 1.0f;
+    }
+    void Invert(const Matrix *a)
+    {
+        float det = a->f[0] * a->f[5] - a->f[4] * a->f[1];
+        if (det == 0.0f) {
+            *this = *a;
+        } else {
+            memset(this, 0, sizeof(*this));
+            f[0] = a->f[5] / det;
+            f[1] = -a->f[1] / det;
+            f[4] = -a->f[4] / det;
+            f[5] = a->f[0] / det;
+            f[10] = 1.0f;
+            f[12] = (a->f[4] * a->f[13] - a->f[12] * a->f[5]) / det;
+            f[13] = (a->f[12] * a->f[1] - a->f[0] * a->f[13]) / det;
+            f[15] = 1.0f;
+        }
+    }
     Matrix Inverse() const
     {
         float det = f[0] * f[5] - f[4] * f[1];
@@ -291,6 +320,7 @@ public:
     void SetPosition(const float *x, const float *y);
     void ToWorld(float *x, float *y) const;
     void ToLocal(float *x, float *y) const;
+    void ToPlaced(float *x, float *y, const Matrix *shape, const Record *a, const Record *b);
     MovieController *Leaf()
     {
         MovieController *c = this;
@@ -799,6 +829,28 @@ void MovieController::ToWorld(float *x, float *y) const
 void MovieController::ToLocal(float *x, float *y) const
 {
     Matrix inv = world.Inverse();
+    inv.Apply(x, y);
+}
+
+/* @draft 0x15f3bc us _ZN3swg15MovieController8ToPlacedEPfS1_PKNS_6MatrixEPKNS_6RecordES7_
+   WHAT IT DOES: converts a screen point into the space of a shape placed in this clip.
+   HOW: the clip's world matrix is multiplied by the matrix the placing record stands for (the
+   cursor record when there is one, else the command) and by the shape's own matrix; the inverse
+   of the product (the product itself when its determinant is 0) is applied to the point.
+   WAITS: no
+   entry: this, the point (x, y) read and replaced, the shape's matrix, the command, the cursor
+   record; exit: *x and *y */
+void MovieController::ToPlaced(float *x, float *y, const Matrix *shape, const Record *a, const Record *b)
+{
+    if (!b)
+        b = a;
+    Matrix t;
+    if (b)
+        t.Mul(&world, GetMatrix(b));
+    Matrix s;
+    s.Mul(&t, shape);
+    Matrix inv;
+    inv.Invert(&s);
     inv.Apply(x, y);
 }
 
