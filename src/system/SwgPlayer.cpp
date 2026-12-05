@@ -7180,7 +7180,7 @@ Ref f_06ac38(char *o) {
     double d = vc(o);
     double fl = f_11be14(d);
     int i = f_164e34(fl);
-    if (d - fl >= D_1a4d68) return Ref(new NumI(i + 1));
+    if (!(d - fl < D_1a4d68)) return Ref(new NumI(i + 1));
     return Ref(new NumI(i));
 }
 
@@ -7295,7 +7295,7 @@ Ref f_069f28(char *o) {
     void *a = **(void ***)(o + 52);
     if (((int (*)(void *))((void **)*(void **)a)[6])(a) == 6) {
         double d = vc(o);
-        if (d >= 0.0) return Ref(new NumD(d));
+        if (!(d < 0.0)) return Ref(new NumD(d));
         return Ref(new NumD(-d));
     }
     return Ref(new NumI(iabs(vc2323(o))));

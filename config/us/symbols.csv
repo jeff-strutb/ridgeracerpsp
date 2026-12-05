@@ -14,7 +14,7 @@ addr,name,evidence
 0x06c590,_ZN6Select9CBaseMenuD2Ev,base destructor called on the cleanup path of the static init at 0x018cac (byte exact)
 0x04a560,_ZN2An7CSwgSubC2Ev,constructor of the An::CSwgSub member called by the same two constructors after the base
 0x04a580,_ZN2An7CSwgSubD2Ev,its destructor on the same cleanup path
-0x164bc0,__ltdf2,libgcc double compare (byte identical to __ledf2, so named by call site): in f_01e648 the compiler's call for a double `<` comes where retail calls 0x164bc0, followed by __truncdfsf2 where retail calls 0x164f7c
+0x164bc0,__gedf2,"libgcc fp-bit _ge_df: returns -1 when an argument is NaN (0x164c0c li v1,-1), as fp-bit's _ge_df; libgcc member order eq ne gt ge lt le (w13); _dtoa_r and _vfprintf_r call it for every double >= (w33)"
 0x164f7c,__truncdfsf2,libgcc double to float, called right after 0x164bc0 in f_01e648 as the compiler's conversion is; follows __make_dp (0x164f48) in libgcc's link order
 0x078098,_ZN6Select9CMenuDataD2Ev,stores the Select::CMenuData vptr (_ZTVN6Select9CMenuDataE+8) and returns; called by the destructors of every menu settings object after their own vptr store (0x07ab80 byte exact)
 0x038bd0,_ZN7RacePSP13CSequenceBaseC2Ev,base constructor called first by the RacePSP::CSequenceAVPlayer and CSequenceRaceNet constructors (byte exact in src/sequence/SequenceAVPlayer.cpp) before they store their own vptrs; it stores _ZTVN7RacePSP13CSequenceBaseE+8
@@ -42,7 +42,7 @@ addr,name,evidence
 0x08cd74,_ZN11CAudioQueueD1Ev,destructor called before operator delete of D_242b88 in the movie player destructor at 0x08b32c; byte exact in src/sound/AudioQueue.cpp
 0x08d0f4,_ZN11CMpegFeederC1EPv,constructor called by new in the movie player constructor at 0x08a9cc (16 byte object stored to D_242b8c); byte exact in src/system/MpegFeeder.cpp
 0x08d160,_ZN11CMpegFeederD1Ev,destructor called before operator delete of D_242b8c in the movie player destructor at 0x08b32c; byte exact in src/system/MpegFeeder.cpp
-0x164c48,__gedf2,libgcc double compare: in f_091e9c the compiler's call for a double `>=` (distance against 15.0) comes where retail calls 0x164c48 and its result is tested with bgez
+0x164c48,__ltdf2,"libgcc fp-bit _lt_df: returns 1 when an argument is NaN, as fp-bit's _lt_df (w13); _dtoa_r and _vfprintf_r call it for every double < (w33)"
 0x07ac08,_ZN6Select14CStartMenuData4InitEv,the start menu settings reset its constructors at 0x07aad8 and 0x07ab2c call directly (vtable slot at 0x1a6a28); byte exact in src/sequence/StartMenuData.cpp
 0x09450c,_ZN6Stream11CStreamBaseC2Ev,base constructor called first by the Stream::CBgm constructors (0x0961e0 and 0x096234) before they store their own vptr; byte exact in src/sound/StreamBase.cpp
 0x094574,_ZN6Stream11CStreamBaseD2Ev,base destructor called by the Stream::CBgm destructors (0x096288, 0x0962bc, 0x0962f0) and on the constructors' cleanup paths; byte exact in src/sound/StreamBase.cpp

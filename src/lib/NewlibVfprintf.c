@@ -453,7 +453,7 @@ int _vfprintf_r(struct _reent *data, struct __sFILE *fp, const char *fmt0, va_li
                 _double = va_arg(ap, double);
             }
             if (isinf(_double)) {
-                if (__gedf2(_double, 0.0) < 0)
+                if (_double < 0)
                     sign = '-';
                 cp = "Inf";
                 size = 3;

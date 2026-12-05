@@ -123,7 +123,7 @@ union double_union {
 #define pword0(x) ((__ULong *)&x)[1]
 #define Bcopy(x, y) memcpy((char *)&x->_sign, (char *)&y->_sign, y->_wds * sizeof(__Long) + 2 * sizeof(int))
 
-/* @draft 0x12bdc8 us _dtoa_r
+/* @implements 0x12bdc8 us _dtoa_r
    NOTE: every word matches retail; only 7 call relocations differ: the double `<` calls resolve through symbols.csv to
    0x164bc0 (__ltdf2) but retail calls 0x164c48, and the `>=` (0x6b0) the other way: symbols.csv has __ltdf2/__gedf2
    swapped (libgcc order eq ne gt ge lt le makes 0x164bc0 __gedf2 and 0x164c48 __ltdf2). Becomes EXACT when renamed.

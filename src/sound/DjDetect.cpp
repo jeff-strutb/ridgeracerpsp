@@ -1363,9 +1363,9 @@ int CDjDetect::f_091e9c()
                 double dist = p->m2144 - c->m2144;
                 f_00d354(D_245178, 0x800000, "BufferNum = %d  Distance = %f\n", i, dist);
                 double a = dist;
-                if (a < 0)
+                if (!(a >= 0))
                     a = -a;
-                if (!(a >= 15.0))
+                if (a < 15.0)
                     return 2;
             } else {
                 m40[i] = c->m1792;
