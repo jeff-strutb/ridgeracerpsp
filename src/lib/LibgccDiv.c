@@ -79,20 +79,11 @@ typedef union {
     } while (0)
 #define udiv_qrnnd __udiv_qrnnd_c
 
-/* @draft 0x163544 us __udivdi3
-   WHAT IT DOES: 64 bit unsigned division n / d.
-   HOW: libgcc2.c __udivmoddi4 with no remainder wanted (normalised long division by the
-   generic udiv_qrnnd).
-   WAITS: no
-   entry: a0:a1 = n, a2:a3 = d; exit: v0:v1 = quotient
-   Not exact (compiled 1328 bytes, retail 1360): the structure, the clz test sequence and the divu
-   steps agree, but retail saves s0 and s1 (more live registers in the udiv_qrnnd copies) where
-   ours needs no saved register at all; cause not found (libgcc2.c may have kept the inline copies
-   in separate steps, or defined udiv_qrnnd differently for this target). */
-UDWtype __udivdi3(UDWtype n, UDWtype d)
+static inline __attribute__((always_inline)) UDWtype __udivmoddi4(UDWtype n, UDWtype d, UDWtype *rp)
 {
     DWunion ww;
     DWunion nn, dd;
+    DWunion rr;
     UWtype d0, d1, n0, n1, n2;
     UWtype q0, q1;
     UWtype b, bm;
@@ -139,10 +130,21 @@ UDWtype __udivdi3(UDWtype n, UDWtype d)
 
             udiv_qrnnd(q0, n0, n1, n0, d0);
         }
+
+        if (rp != 0) {
+            rr.s.low = n0 >> bm;
+            rr.s.high = 0;
+            *rp = rr.ll;
+        }
     } else {
         if (d1 > n1) {
             q0 = 0;
             q1 = 0;
+            if (rp != 0) {
+                rr.s.low = n0;
+                rr.s.high = n1;
+                *rp = rr.ll;
+            }
         } else {
             count_leading_zeros(bm, d1);
             if (bm == 0) {
@@ -153,6 +155,12 @@ UDWtype __udivdi3(UDWtype n, UDWtype d)
                     q0 = 0;
 
                 q1 = 0;
+
+                if (rp != 0) {
+                    rr.s.low = n0;
+                    rr.s.high = n1;
+                    *rp = rr.ll;
+                }
             } else {
                 UWtype m1, m0;
 
@@ -173,6 +181,13 @@ UDWtype __udivdi3(UDWtype n, UDWtype d)
                 }
 
                 q1 = 0;
+
+                if (rp != 0) {
+                    sub_ddmmss(n1, n0, n1, n0, m1, m0);
+                    rr.s.low = (n1 << b) | (n0 >> bm);
+                    rr.s.high = n1 >> bm;
+                    *rp = rr.ll;
+                }
             }
         }
     }
@@ -180,4 +195,30 @@ UDWtype __udivdi3(UDWtype n, UDWtype d)
     ww.s.low = q0;
     ww.s.high = q1;
     return ww.ll;
+}
+
+/* @draft 0x163544 us __udivdi3
+   WHAT IT DOES: 64 bit unsigned division n / d.
+   HOW: libgcc2.c __udivmoddi4 with no remainder wanted (normalised long division by the
+   generic udiv_qrnnd), inlined.
+   WAITS: no
+   entry: a0:a1 = n, a2:a3 = d; exit: v0:v1 = quotient */
+/* Remaining difference: retail is 1360 bytes, compiled 1328. In retail the bm != 0 path's first udiv_qrnnd copies its divisor halves out of the registers the shared second udiv_qrnnd uses (move t3,t0; move s1,s0) and the function saves s0/s1; ours keeps one pseudo for both and needs no saved register. Cause (what makes gcse keep two copies) not named. */
+UDWtype __udivdi3(UDWtype n, UDWtype d)
+{
+    return __udivmoddi4(n, d, (UDWtype *)0);
+}
+
+/* @draft 0x163a94 us __umoddi3
+   WHAT IT DOES: 64 bit unsigned remainder u % v.
+   HOW: libgcc2.c __udivmoddi4 with the remainder wanted, inlined.
+   WAITS: no
+   entry: a0:a1 = u, a2:a3 = v; exit: v0:v1 = remainder */
+UDWtype __umoddi3(UDWtype u, UDWtype v)
+{
+    UDWtype w;
+
+    (void)__udivmoddi4(u, v, &w);
+
+    return w;
 }

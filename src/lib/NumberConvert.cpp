@@ -158,22 +158,22 @@ static inline float FloatMax(void)
    WAITS: no
    DRAFT: 4 words differ. After strtod, retail moves the result to the arguments of the narrowing
    call first (a0,a1 = v0,v1) and the copies to the kept pair (s0,s1) after; ours copies the kept
-   pair first. The source shape that changes that order of the post reload moves is not found.
+   pair first. The absolute value (`d >= 0 ? d : -d`, __gedf2 and an out of line __negdf2
+   that overwrites d) is retail's; the source shape that changes the order of the two post
+   call register copies is not found.
    entry: text, where to store the value, error state word; exit: *value or *err written */
 extern "C" void ConvertFloat(const char *s, float *value, int *err)
 {
     char *end;
-    double d;
-    float f;
 
     if (*err & ERR_FAILBIT)
         return;
     char *saved = strdup(setlocale(0, 0));
     setlocale(0, "C");
     *__errno() = 0;
-    f = d = strtod(s, &end);
-    if (d < 0)
-        d = -d;
+    double d = strtod(s, &end);
+    float f = d;
+    d = d >= 0 ? d : -d;
     if (d > FloatMax())
         *__errno() = ERR_RANGE;
     if (end == s || *end != 0)
