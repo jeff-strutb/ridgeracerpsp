@@ -248,3 +248,13 @@ From swg::MovieController's drawing code (w37; each rule made the named function
 70. **global-alloc ranks pseudos by floor_log2(refs) × weighted refs ÷ live length, ties to the
     lower pseudo number**, so the order of two final stores can decide which saved register each
     value gets (`s->last = n; s->subLast = m;` gives retail's s3/s4 in StartSlot 0x005320, w38).
+71. **Reading sched1's ready list**: the printed list is sorted ascending and its last entry is
+    issued. A register's REG_DEAD falls on its source-last user, so the source-last store or load
+    through a shared base is issued first: `m332 = 0; child = 0; dying = 0;` gives stores 340,
+    332, 336 (MovieController constructors 0x15d9d4/0x15db40); `int n = e->b; int a = e->a;
+    cursor = base + a;` puts the e->a load first (Draw 0x160a88, w44).
+72. **Keep functions in address order in the source**: a callee defined later is not taken as
+    pure, as in retail, and .rodata (strings, jump tables) follows source order; forward callees
+    get a plain prototype (0x0b9d28's jump table, w44).
+73. **A 12-byte copy through a three-float struct is a block move** (`*(V3f *)(p + 128) = o;`):
+    loads come 8, 4, 0 and float negations stay behind their stores (0x0b9b8c, w44).
