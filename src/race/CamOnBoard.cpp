@@ -5,8 +5,13 @@
 
 namespace CamCtrl {
 
+struct OView;
+struct OCar;
 struct CamParam {
-    int v[6];
+    OView *view;
+    OView *prev;
+    OCar *car;
+    int v3, v4, v5;
 };
 
 class CCamProto {
@@ -48,7 +53,7 @@ struct M34 {
 /* A car as the camera reads it. */
 struct OCar {
     char p0[144];
-    Vec4 pos;
+    float posv[4];    /* 144, the position */
     Vec4 m160;        /* the velocity */
     char p176[32];
     float q[4];       /* 208, the orientation */
@@ -170,8 +175,8 @@ public:
     virtual void f_07f5e8();
     virtual void f_07f5f8();
 
-    OView *View() { return (OView *)param.v[0]; }
-    OCar *Car() { return (OCar *)param.v[2]; }
+    OView *View() { return param.view; }
+    OCar *Car() { return param.car; }
 
     int m28;
     Vec4 m32;   /* the car's position when the camera started */
@@ -195,14 +200,13 @@ void CCamOnBoard::Reset()
     CCamProto::Reset();
 }
 
-/* @draft 0x0f4330 us _ZN7CamCtrl11CCamOnBoard8f_07f5e0EPi
+/* @implements 0x0f4330 us _ZN7CamCtrl11CCamOnBoard8f_07f5e0EPi
    WHAT IT DOES: Starts the camera at mount point *arg: resets the sway, puts the point's lens
    on the view (lens setting 3), notes the car's position, sets the point's lens angle (and
    its scale) and a far distance of 300, numbers the view's setting after the point, clears
    the zoom and marks the previous camera's view.
-   Remaining difference: retail loads the far distance constant before the previous view
-   pointer; here the pointer load comes first (two words). Reading the pointer after the
-   m660 store instead keeps it below that store (it may alias) and costs 14 words. */
+   The camera parameter block holds typed pointers (view, previous view, car): the load of the
+   previous view then does not alias the int store at +660, so it is not ordered after it. */
 void CCamOnBoard::f_07f5e0(int *arg)
 {
     cur = &D_27ecfc[*arg];
@@ -211,7 +215,7 @@ void CCamOnBoard::f_07f5e0(int *arg)
     v->m672 = 1;
     v->m668 = cur->lens;
     f_0823f0(3, v);
-    Vec4 *pp = &((OCar *)param.v[2])->pos;
+    Vec4 *pp = (Vec4 *)param.car->posv;
     OPoint *e = cur;
     OView *w = View();
     m32 = *pp;
@@ -220,7 +224,7 @@ void CCamOnBoard::f_07f5e0(int *arg)
     OView *t = View();
     t->m664 = 1;
     t->m488 = 300.0f;
-    OView *o = (OView *)param.v[1];
+    OView *o = param.prev;
     t->m660 = ((*arg + 1) << 16) | 3;
     m260 = 0;
     if (o)
@@ -234,16 +238,11 @@ void CCamOnBoard::f_07f5e0(int *arg)
    two tuning speeds, never easing off once reached) and then by the car's orientation. It
    notes the eye, sets the lens setting, the look angles, the car's setting, the eye (and its
    kept copy), the car's distance and twice the lens angle.
-   Remaining difference: frame, calls and the matrix copy match. Retail loads the mount
-   point's x, y, z in order (here z first), adds the car's position to the eye one component
-   at a time through the stack (here the three car loads are hoisted), and schedules the
-   view stores at the end differently.
-   2026-11-16 (sched1 alias): the car loads hoist because eye.x and c->pos.y are both Vec4
-   COMPONENT_REFs with different fields, so nonoverlapping_component_refs_p frees them.
-   Tried reading the car position through 'const float *cp = &c->pos.x' (no component
-   MEM_EXPR): the add order and the mount point's x, y, z load order then match retail, but cp
-   costs an extra addiu v1,a1,144 (52 -> 189 words, +4 bytes); reverted. Retail's unblocked
-   side is therefore more likely the eye (stack, offsets fold) than the car pointer. */
+   Remaining difference (35 of 222 words): the car position is a float array (posv): with named Vec4
+   fields the car loads hoist (nonoverlapping_component_refs_p frees them) where retail adds the
+   position to the eye one component at a time through the stack; with the array that part and the
+   mount point's x, y, z load order match retail (52 -> 35 words). What is left: the three reloads of
+   cur use v0 here and v1 in retail, and the view stores at the end are scheduled differently. */
 void CCamOnBoard::f_07f5e8()
 {
     float b = 0.0f;
@@ -254,9 +253,9 @@ void CCamOnBoard::f_07f5e8()
     f_09c720(&t, Car()->q, &eye);
     eye = t;
     OCar *c = Car();
-    eye.x += c->pos.x;
-    eye.y += c->pos.y;
-    eye.z += c->pos.z;
+    eye.x += c->posv[0];
+    eye.y += c->posv[1];
+    eye.z += c->posv[2];
     if (cur->m30 != 0) {
         a = Vec3LengthInl(&c->m160) - D_27ecf8;
         if (a < 0.0f) {
