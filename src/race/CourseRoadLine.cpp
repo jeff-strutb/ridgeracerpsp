@@ -1254,24 +1254,21 @@ extern "C" void f_0fcc08(char *o)
     FLD(c, 136) = 0.0f;
 }
 
-/* @draft 0x0fcd88 us f_0fcd88
+/* @implements 0x0fcd88 us f_0fcd88
    WHAT IT DOES: Per-frame step of the car block: when the car block's counter at +128 is set,
    it folds the car's value at +136 against its bound at +140 into a triangle wave, stores the
    absolute value (clamped at 1.0) at the owner's +10092, and when the road sample at +428 and
    the car's +132 disagree in sign it advances the car's value at +124 and clears the counter.
-   Remaining difference: two words, the order of the two argument address setups for
-   0x0af380 (retail sets a0 = sp before a1 = sp + 4). Deciding pass: sched1. Expand emits
-   a0 = fa (insn 208) before a1 = pseudo (207: &fa[1], precomputed because it is a plus, not
-   a reg); both are ready at the same clock with equal priority and sched1 issues a1 first,
-   and sched2 keeps that order. No source shape that changes the tie found yet (one cycle,
-   no change made). */
+   HOW: the two floats handed to 0x0af380 are separate locals (fa0 at sp+0, fa1 at sp+4), not
+   array elements: &fa[1] is computed into a pseudo first (a two-insn chain, so sched1 issues it
+   before a0 = sp); the address of a scalar local is emitted straight into the argument register. */
 extern "C" void f_0fcd88(char *o)
 {
     char *p = o + 5792;
     char *c = o + 7092;
     int s1;
     float f2, f3, ab, v, r, n136;
-    float fa[2];
+    float fa0, fa1;
 
     int cnt;
 
@@ -1301,9 +1298,9 @@ extern "C" void f_0fcd88(char *o)
     FLD(c, 136) = n136;
     if (FLD(c, 140) <= n136)
         s1 = 1;
-    fa[1] = (float)INT(c, 132);
-    fa[0] = (float)INT(p, 428);
-    if ((int)AngleDiffWrap(fa, &fa[1]) >= 0)
+    fa1 = (float)INT(c, 132);
+    fa0 = (float)INT(p, 428);
+    if ((int)AngleDiffWrap(&fa0, &fa1) >= 0)
         s1 = 1;
     if (s1 == 0)
         return;
