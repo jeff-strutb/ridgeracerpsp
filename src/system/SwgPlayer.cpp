@@ -5942,12 +5942,15 @@ void f_0454d4(int *p) {
     f_1166d4(4);
 }
 
-/* @draft 0x04d224 us f_04d224
-   WHAT IT DOES: counts entries whose id at +128 equals the clip id for a1, stores the count through out if given, and returns the index of the first match or -1.
-   Remaining difference: retail initialises the index from the count's register (move v1,a2, with cnt = 0 scheduled before a1 = v0); ours sets both to $0 independently. cse folds a source copy (i = cnt) back to the constant, so the copy must come from a later pass; not found. The greg and postreload dumps still hold v1 = const 0 after a2 = const 0 (reload_cse does not swap a zero for a register), so the copy is not made after reload either. */
+/* @implements 0x04d224 us f_04d224
+   WHAT IT DOES: counts the entries whose id at +128 equals the clip id for a1 (44-word records of 172 bytes), stores the count through out if given, and returns the index of the first match or -1.
+   HOW: the index and the count are initialised by one chained assignment (i = cnt = 0), so the index starts as a copy of the count's register (retail's move v1,a2) rather than a second constant.
+   WAITS: no
+   entry: a0 = object, a1 = clip name, a2 = out count or 0; exit: v0 = first index or -1 */
 int f_04d224(char *s, int a1, int *out) {
-    int cnt = 0, found = -1, i;
+    int cnt, found = -1, i;
     void *o = *(void **)s;
+    i = cnt = 0;
     char *e = *(char **)(s + 36);
     int id = f_15c07c(o, 3, a1);
     int n = *(int *)(s + 32);
