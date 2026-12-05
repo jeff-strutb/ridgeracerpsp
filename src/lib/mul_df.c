@@ -68,32 +68,28 @@ static inline __attribute__((always_inline)) fp_number_type *_fpmul_parts(fp_num
 
     /* Calculate the mantissa by multiplying both 64bit numbers to get a 128 bit number */
     {
-        USItype nl, nh, ml, mh;
-        fractype pp_ll, pp_hl, pp_lh, pp_hh;
+        USItype nl = a->fraction.ll & (((fractype)1 << (FRAC_NBITS / 2)) - 1);
+        USItype nh = a->fraction.ll >> (FRAC_NBITS / 2);
+        USItype ml = b->fraction.ll & (((fractype)1 << (FRAC_NBITS / 2)) - 1);
+        USItype mh = b->fraction.ll >> (FRAC_NBITS / 2);
+        fractype pp_ll = (fractype)ml * nl;
+        fractype pp_hl = (fractype)mh * nl;
+        fractype pp_lh = (fractype)ml * nh;
+        fractype pp_hh = (fractype)mh * nh;
         fractype res2 = 0;
         fractype res0 = 0;
         fractype res1 = 0;
-
-        nl = a->fraction.ll & (((fractype)1 << (FRAC_NBITS / 2)) - 1);
-        nh = a->fraction.ll >> (FRAC_NBITS / 2);
-        ml = b->fraction.ll & (((fractype)1 << (FRAC_NBITS / 2)) - 1);
-        mh = b->fraction.ll >> (FRAC_NBITS / 2);
-
-        pp_ll = (fractype)ml * nl;
-        pp_hl = (fractype)mh * nl;
-        pp_lh = (fractype)ml * nh;
-        pp_hh = (fractype)mh * nh;
-
-        res0 = pp_ll;
-        res1 = pp_hl + pp_lh;
-        if (res1 < pp_hl)
+        fractype ps_hh__ = pp_hl + pp_lh;
+        if (ps_hh__ < pp_hl)
             res2 += (fractype)1 << (FRAC_NBITS / 2);
-        res0 += (res1 << (FRAC_NBITS / 2));
-        if (res0 < (res1 << (FRAC_NBITS / 2)))
+        pp_hl = (fractype)ps_hh__ << (FRAC_NBITS / 2);
+        pp_lh = (fractype)ps_hh__ >> (FRAC_NBITS / 2);
+        res0 = pp_ll + pp_hl;
+        if (res0 < pp_ll)
             res2++;
-        res2 += (res1 >> (FRAC_NBITS / 2)) + pp_hh;
-        low = res0;
+        res2 += (ps_hh__ >> (FRAC_NBITS / 2)) + pp_hh;
         high = res2;
+        low = res0;
     }
 
     tmp->normal_exp = a->normal_exp + b->normal_exp + FRAC_NBITS - (FRACBITS + NGARDS);
@@ -132,7 +128,7 @@ static inline __attribute__((always_inline)) fp_number_type *_fpmul_parts(fp_num
 /* @draft 0x16448c us __muldf3
    WHAT IT DOES: Multiplies two doubles.
    HOW: unpacks both, multiplies the 64 bit fractions through four 32x32 products, normalises and rounds to even, and packs the result.
-   NOTE: 872 bytes against 888, all differences are register choices in the 64 bit multiply: retail keeps res2 in s2:s3 and pp_hh in s4:s5 (it saves s4 and s5 too), here pp_hh gets s2:s3 and res2 gets t8:t9. _fpmul_parts must be inlined at retail but is too big for the default inline limit (-Winline: inlining failed; it takes -finline-limit between 1000 and 100000), so it is always_inline here; cause of the register choice not found.
+   NOTE: size is exact (888); 6 of 222 words differ, both register choices in the normalise step: the carry of the res0 = pp_ll + pp_hl add is formed in v1 here and a1 in retail (0x1645+0x18c, 0x194), and the hoisted FRACHIGH constant gets s2:s3 here and t8:t9 in retail (0x220, 0x224, 0x264, 0x268; in the global-alloc dump both pseudos' ranges do not overlap t8:t9, cause not found). The multiply is gcc 3.3.3 fp-bit.c's ps_hh__ form; _fpmul_parts must be inlined at retail but is too big for the default inline limit (-Winline: inlining failed), so it is always_inline here.
    WAITS: no
    entry: arg_a, arg_b; exit: the product */
 double __muldf3(double arg_a, double arg_b)

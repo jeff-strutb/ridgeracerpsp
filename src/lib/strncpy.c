@@ -1,10 +1,10 @@
 /* PSP libc libc/machine/mips strncpy: four characters per step, then a zero pad of the rest. */
 #include <string.h>
 
-/* @draft 0x128190 us strncpy
+/* @implements 0x128190 us strncpy
    WHAT IT DOES: Copies at most count characters of src to dst, padding the rest of count with NULs; returns dst.
    HOW: while 4 or more remain, loads and stores four characters per step and stops at the first NUL; the remaining 0-3 are copied bytewise; the pad is written bytes up to alignment, then 16, 8, 4, 2, 1 byte stores.
-   NOTE: 8/98 words differ, all in the 16 byte zero-store loop: retail adds 16 to the pointer before the four stores (sw -16..-4(v1), the last in the branch delay slot); here the add is the last insn and the stores use 0..12; the source form that puts the biv increment first was not found.
+   NOTE: the 16 byte zero-store loop bumps count and dst first and stores at dst[-4..-1], as retail does.
    WAITS: no
    entry: dst0, src0, count; exit: dst0 */
 char *strncpy(char *dst0, const char *src0, size_t count)
@@ -81,12 +81,12 @@ nul3:
             count--;
         }
         while (count >= 16) {
-            ((unsigned long *)dst)[0] = 0;
-            ((unsigned long *)dst)[1] = 0;
-            ((unsigned long *)dst)[2] = 0;
-            ((unsigned long *)dst)[3] = 0;
-            dst += 16;
             count -= 16;
+            dst += 16;
+            ((unsigned long *)dst)[-4] = 0;
+            ((unsigned long *)dst)[-3] = 0;
+            ((unsigned long *)dst)[-2] = 0;
+            ((unsigned long *)dst)[-1] = 0;
         }
         if (count >= 8) {
             ((unsigned long *)dst)[0] = 0;

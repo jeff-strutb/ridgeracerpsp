@@ -15,8 +15,8 @@ extern void *_realloc_r(struct _reent *, void *, size_t);
     } while (0)
 #define HASUB(fp) ((fp)->_ub._base != NULL)
 
-/* @draft 0x16c4f0 us __submore
-   NOTE: 3 words differ, the order of the three stores at the end (retail: _ub._size, _p, _ub._base; here _p, _ub._base, _ub._size); cause not found.
+/* @implements 0x16c4f0 us __submore
+   NOTE: the three closing stores are written _p, _ub._base, _ub._size: sched1 issues the source-last store first (it kills fp and its value), then the tie goes to the lower luid.
    WHAT IT DOES: Makes the push back buffer of a stream bigger.
    HOW: the first time the reserve buffer is replaced by a malloc'd BUFSIZ one holding the saved bytes at its end; later the buffer is doubled with _realloc_r and the old contents copied to its upper half.
    WAITS: no
@@ -46,9 +46,9 @@ int __submore(register FILE *fp)
         return EOF;
     /* no overlap (hence can use memcpy) because we doubled the buffer itself */
     (void)memcpy((void *)(p + i), (void *)p, (size_t)i);
-    fp->_ub._size = i << 1;
     fp->_p = p + i;
     fp->_ub._base = p;
+    fp->_ub._size = i << 1;
     return 0;
 }
 
