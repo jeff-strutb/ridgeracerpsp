@@ -1073,7 +1073,15 @@ extern "C" void f_0fc2e8(char *o)
    differ (zero is f2 and the rate f3 here; retail has zero f3, rate f2, and in state 0 the timer
    f4 and the length f3 where here they are f5 and f4). Written with literal 0.0f instead of
    `zero`, the stores of the zero are reloaded from the stored words (lwc1 from +12). Cause of
-   retail's global-alloc order not found. */
+   retail's global-alloc order not found.
+   The 8 bytes: retail's timer checks of both states (sweep not yet at its limit) branch to a
+   second `jr ra; nop` stub (+0xa4), the default and idle exits to the first (+0x20); here all
+   go to the one stub. thread_prologue_and_epilogue_insns (function.c) makes a stub only of the
+   empty block before the exit or of a block holding nothing but a simple jump to it, so in
+   retail a jump-only block on those exits was still there at flow2 (here the last cleanup has
+   forwarded every exit to the final label; postreload shows none). A block emptied after the
+   last cleanup, such as one whose only insn was a register copy that reload deleted once both
+   sides shared a hard register, would give it; the source behind it is not found. */
 #define SWEEP_TO_LIMIT(c, sweep, limit, k)                                                     \
     do {                                                                                       \
         if (0.0f < (k)) {                                                                      \

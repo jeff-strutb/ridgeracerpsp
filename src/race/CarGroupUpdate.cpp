@@ -375,7 +375,13 @@ void f_0c3e34(int n, CCar **cars)
    not flagged, over a group of n cars given as an array of pointers, one step after
    another.
    DRAFT: instruction for instruction the same as retail; only two registers are swapped (the
-   count of normal cars and the "any normal cars" flag). */
+   count of normal cars and the "any normal cars" flag).
+   Global-alloc priorities here (-da greg, tools/allocpri.py): na = pseudo 183, 12 refs, freq
+   1285, live 208, priority 185 -> s2; the flag (cse's shared `0 < na` of the eight entry
+   tests) = pseudo 288, 9 refs, freq 472, live 79, priority 179 -> s3. Retail has the flag
+   first. The ref counts are the same in retail's code (one set, the increment, the test,
+   eight copies; one set, eight branches), so retail differs in block frequency or live
+   length; the source form behind that is not found. */
 void f_0c40b4(int n, CCar **cars)
 {
     CCar *a[16];
