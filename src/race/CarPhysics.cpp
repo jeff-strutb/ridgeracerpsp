@@ -1353,7 +1353,12 @@ extern "C" float *f_0a8fa8(float *out, CarPhys *c, const float *d)
 
 /* @draft 0x0af140 us f_0af140
    WHAT IT DOES: Blends wheel i of the cars p and q toward each other: the weight comes from where p's wheel height lies between its two limits (a quarter of the distance to the nearer one, clamped to 0..1); the surface index is shared (a negative one taken from the other car), and the angle (shortest turn, wrapped), the height and the second height are blended and written to both cars; q's surface id is copied to p.
-   Remaining difference: 13/99 words differ, typed wheel fields now (was 24). Retail keeps i*4 in s0 from the prologue (p's element as i4+p) and q's as q+i4 in s1; here the sum operands are ordered the other way (global-alloc set_preference ties a sum's dest to its first operand). Needs q's element first taken as a pointer and p's first in an address context. */
+   Remaining difference: 13/99 words differ, typed wheel fields now (was 24). Retail keeps i*4 in s0 from the prologue (p's element as i4+p) and q's as q+i4 in s1; here the sum operands are ordered the other way (global-alloc set_preference ties a sum's dest to its first operand). Needs q's element first taken as a pointer and p's first in an address context.
+   2026-12-05: the course read now goes through CourseBlend (as in f_0aeacc/f_0aedb0), which
+   gives q's element as q+i4 like retail. The expand dump shows why: an element address inside a
+   MEM expands index first, (plus i4 base), while an address-of expands base first, (plus base
+   i4), and CSE does not match the two orders. Retail's p course element is i4+p, so p's
+   address must come from a MEM-context form that is not found yet; i4 then ties to it (s0). */
 extern "C" void f_0af140(CarPhys *p, CarPhys *q, int i)
 {
     float a = p->limLo[i];
@@ -1373,9 +1378,7 @@ extern "C" void f_0af140(CarPhys *p, CarPhys *q, int i)
         p->index[i] = q->index[i];
     else
         q->index[i] = p->index[i];
-    float qa = q->course[i];
-    float w = AngleDiffWrap(&qa, &p->course[i]) * t + p->course[i];
-    float r = AngleWrapTurn(&w);
+    float r = CourseBlend(&q->course[i], &p->course[i], t);
     float c = p->height[i];
     float d = p->heightB[i];
     float e = (q->height[i] - c) * t + c;
