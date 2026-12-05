@@ -58,13 +58,15 @@ struct EightBlock {
    is the char view the sweep reads and the float view the road point queries read. */
 struct CarBlock {
     int m0;
-    char p4[8];
+    char p4[4];
+    float m8;
     float m12;
     float m16;
-    union {
-        char m20[20];
-        float m20f;
-    };
+    float m20f;
+    float m24;
+    char p28[4];
+    float m32;
+    float m36;
     int m40;
     int m44;
     char m48[8];
@@ -90,6 +92,19 @@ struct CarBlock {
 
 /* The map manager object: the virtual table, the floats of the owner, the car block at +7092,
    the flag word at +7692 and the road record table at +10116. */
+/* The car's physics record (+5792 of the car, 1888 bytes); the road line block is part of it. */
+struct Phys {
+    char p0[428];
+    int m428;
+    char p432[12];
+    float m444;
+    char p448[648];
+    float speed;           /* 1096 */
+    char p1100[200];
+    CarBlock car;          /* 1300 (the car's +7092) */
+    char p1864[24];
+};
+
 struct MapOwner {
     void *vt;
     char m4[2124];
@@ -98,16 +113,16 @@ struct MapOwner {
     char p2136[4];
     float m2140;
     float m2144;
-    char p2148[4072];
-    int m6220;
-    char p6224[12];
-    float m6236;
-    char p6240[648];
-    float m6888;
-    char m6892[200];
-    CarBlock car;
-    char m7656[36];
-    int flags;
+    char p2148[3644];
+    Phys phys;
+    char p7680[12];
+    /* The flag word: two three-bit height bands (0x700: below the level, 0x3800: well above it).
+       As bitfields of this struct their stores carry its alias set, so float fields read
+       through sub-object pointers are reloaded after them (0x0fced0). */
+    unsigned int flagLow : 8;
+    unsigned int belowLevel : 3;
+    unsigned int aboveLevel : 3;
+    unsigned int flagHigh : 18;
     char m7696[300];
     EightBlock e;
     char m8008[1920];
@@ -179,27 +194,27 @@ extern "C" void f_0fa928(MapOwner *o)
     Vec4 pk, pj, d, q, t, tc;
     float h, dh, f20, f22;
 
-    if (o->car.m0 == 0) {
+    if (o->phys.car.m0 == 0) {
         float rk = *(float *)(o->recs + k * 8);
         float rj = *(float *)(o->recs + j * 8);
         f20 = (rk + (rj - rk) * frac) * 1.024f;
-        if (o->car.m12 < 0.0f) {
+        if (o->phys.car.m12 < 0.0f) {
             CourseAreas8f_0e3a74(areas, k, &s2, &s0);
             CourseAreas8f_0e3a74(areas, j, &s4, &s0);
             f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 1.0f + f20 - 2.0f;
             if (f22 < 0.0f)
                 f22 = 0.0f;
-            f22 = f22 * o->car.m12 + f20;
+            f22 = f22 * o->phys.car.m12 + f20;
         } else {
             CourseAreas8f_0e3a74(areas, k, &s0, &s2);
             CourseAreas8f_0e3a74(areas, j, &s0, &s4);
             f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 1.0f + f20 - 2.0f;
             if (f22 < 0.0f)
                 f22 = 0.0f;
-            f22 = f22 * o->car.m12 + f20;
+            f22 = f22 * o->phys.car.m12 + f20;
         }
     } else {
-        if (o->car.m20f < 0.0f) {
+        if (o->phys.car.m20f < 0.0f) {
             CourseAreas8f_0e3a74(areas, k, &s2, &s0);
             CourseAreas8f_0e3a74(areas, j, &s4, &s0);
         } else {
@@ -207,7 +222,7 @@ extern "C" void f_0fa928(MapOwner *o)
             CourseAreas8f_0e3a74(areas, j, &s0, &s4);
         }
         f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 2.0f;
-        f22 = f22 * o->car.m20f;
+        f22 = f22 * o->phys.car.m20f;
     }
 
     CourseAreas8f_0e1ff8(areas, (float)k, (float *)&pk, &pk.y, &pk.z);
@@ -395,8 +410,10 @@ extern "C" float LateralShareOfRoom(void *self, int i, float x)
 /* @implements 0x0fb240 us LateralFromLineShare
    WHAT IT DOES: Takes the road line's short value at the lower or upper side (chosen by the sign
    of x) for record k, scales it with the record's first float, clamps the sum at zero and
-   returns the record's scaled value plus that clamped value times x. */
-extern "C" float LateralFromLineShare(MapOwner *o, int k, float x)
+   returns the record's scaled value plus that clamped value times x. The share comes first:
+   EABI gives the same registers either way, and 0x0fb3f0's call through slot 27 issues the
+   float argument before the int (its tie in sched1 goes by argument order). */
+extern "C" float LateralFromLineShare(MapOwner *o, float x, int k)
 {
     short a, b;
     float d;
@@ -416,8 +433,9 @@ extern "C" float LateralFromLineShare(MapOwner *o, int k, float x)
 
 /* @implements 0x0fb364 us LateralFromRoomShare
    WHAT IT DOES: Looks up the same road line pair as LateralShareOfRoom and returns x times a scaled
-   value of it, or zero when that value is negative. */
-extern "C" float LateralFromRoomShare(void *self, int i, float x)
+   value of it, or zero when that value is negative. Takes (x, i), as 0x0fb3f0's call through
+   slot 29 shows (see LateralFromLineShare). */
+extern "C" float LateralFromRoomShare(void *self, float x, int i)
 {
     short a, b;
     char *base = g_mapManager;
@@ -437,38 +455,57 @@ extern "C" float LateralFromRoomShare(void *self, int i, float x)
     return r;
 }
 
-/* @draft 0x0fb3f0 us f_0fb3f0
-   WHAT IT DOES: The owner's per-mode state step: when the owner has its record table, it sets
-   the car's mode, calls the owner's virtual steps for the new mode, and fills the car block's
-   smoothed value and its scaled ratio. Not yet byte-exact (control flow is outlined only). */
+/* @implements 0x0fb3f0 us f_0fb3f0
+   WHAT IT DOES: Switches the car's road line block between its two modes (when the car has its
+   road record table). Mode 0, from mode 1: converts the block's value (+20) back through the
+   car's virtual steps 29 and 26 into +12, zeroes +8, sets the difference +36 to +8 - +12 and
+   both rates (+24, +32) to 1. Mode 1: on entry from another mode converts +12 through steps 27
+   and 28 into +20; then sets +36 to the difference +16 - +20, the rate +24 to 1 + |difference|
+   and +36 to the difference over the rate per 60th. Every handled call but the no-change mode 0
+   ends by setting the busy flag +40.
+   HOW: a switch, so the case tests come first and the case bodies after (GCC 3.3 emits the
+   dispatch after the bodies). Steps 27 and 29 take (float, int): their argument loads tie in
+   sched1 and retail issues the float first. `m32 = 1; m24 = 1;` puts the m24 store first (the
+   source-last user of the 1.0 register is issued first). +8 is reloaded after its zero store
+   because cse cannot use the float constant in sub.s.
+   WAITS: no
+   entry: o, the car; mode 0 or 1; exit: none */
 extern "C" void f_0fb3f0(MapOwner *o, int mode)
 {
-    CarBlock *c = &o->car;
-    float v;
+    Phys *ph = &o->phys;
+    CarBlock *c = &o->phys.car;
 
     if (!o->recs)
         return;
-    if (mode != 0) {
-        if (mode != 1) {
-            c->m40 = 1;
+    switch (mode) {
+    case 0:
+        if (c->m0 == 0)
             return;
+        c->m0 = 0;
+        {
+            float r = ((float (**)(void *, float, int))o->vt)[29](o, c->m20f, ph->m428);
+            c->m12 = ((float (**)(void *, int, float))o->vt)[26](o, ph->m428, r);
         }
-        if (c->m556 != mode) {
-            c->m556 = mode;
-            ((void (**)(void *, int))o->vt)[27](o, mode);
-            ((void (**)(void *, int))o->vt)[28](o, mode);
+        c->m8 = 0.0f;
+        c->m36 = c->m8 - c->m12;
+        c->m32 = 1.0f;
+        c->m24 = 1.0f;
+        break;
+    case 1: {
+        if (c->m0 != mode) {
+            c->m0 = mode;
+            float r = ((float (**)(void *, float, int))o->vt)[27](o, c->m12, ph->m428);
+            c->m20f = ((float (**)(void *, int, float))o->vt)[28](o, ph->m428, r);
         }
-        v = c->m16 - c->m20[0];
-    } else {
-        c->m556 = 0;
-        ((void (**)(void *, int))o->vt)[29](o, mode);
-        v = c->m20[0] - c->m16;
+        float d = c->m16 - c->m20f;
+        c->m36 = d;
+        float a = d < 0.0f ? -d : d;
+        c->m24 = a + 1.0f;
+        c->m36 = d / c->m24 * (1.0f / 60.0f);
+        break;
     }
-    c->m92 = v;
-    if (v < 0.0f)
-        c->m96 = -v / (v + 0.0f);
-    else
-        c->m96 = v / (v + 0.0f);
+    }
+    c->m40 = 1;
 }
 
 /* @draft 0x0fb534 us f_0fb534
@@ -768,7 +805,7 @@ extern "C" void f_0fbe28(MapOwner *o)
     char *base = g_mapManager;
     char *areas = base + 12240;
     char *s2 = (char *)o + 5792;
-    CarBlock *car = &o->car;
+    CarBlock *car = &o->phys.car;
     short m16s, m14s;
     char *p;
     int i;
@@ -786,7 +823,7 @@ extern "C" void f_0fbe28(MapOwner *o)
         t = ((float (**)(void *, void *, void *, int))o->vt)[24](o, s2, obj, 0);
         if ((float)*(int *)(p + 1172) * 0.01f < t) {
             a = *(float *)((char *)obj + 444);
-            dd = a - o->m6236;
+            dd = a - o->phys.m444;
             if (dd < 0.0f) {
                 float y = a + 3.0f;
                 if (car->m72 < y)
@@ -808,7 +845,7 @@ extern "C" void f_0fbe28(MapOwner *o)
         t = ((float (**)(void *, void *, void *, int))o->vt)[24](o, s2, obj, 1);
         if ((float)*(int *)(p + 1228) * -0.01f < t) {
             a = *(float *)((char *)obj + 444);
-            dd = a - o->m6236;
+            dd = a - o->phys.m444;
             if (dd < 0.0f) {
                 float y = a + 3.0f;
                 if (car->m72 < y)
@@ -831,7 +868,7 @@ extern "C" void f_0fbe28(MapOwner *o)
             flags = 1;
         else if (car->m76 < F)
             flags = 1;
-        G = o->m6236;
+        G = o->phys.m444;
         if (G < car->m72)
             flags |= 2;
         else if (car->m76 < G)
@@ -854,7 +891,7 @@ extern "C" void f_0fbe28(MapOwner *o)
    +6248 of the player's car (g_playerCar). */
 extern "C" void f_0fc138(MapOwner *o)
 {
-    CarBlock *c = &o->car;
+    CarBlock *c = &o->phys.car;
     float L;
 
     if (c->m40 || c->m44)
@@ -875,18 +912,18 @@ extern "C" void f_0fc138(MapOwner *o)
     ((void (**)(void *, int))o->vt)[30](o, 1);
 }
 
-/* @draft 0x0fc1fc us f_0fc1fc
+/* @implements 0x0fc1fc us f_0fc1fc
    WHAT IT DOES: When the car block is in state 1 and idle, sets its value to plus or minus 0.9
    from the sign of its two bounds' sum and a latch, then calls the owner's virtual step with 1.
-   Remaining difference (25 of 57 words): the latch is c->m560 itself, read back after the stores
-   (cse forwards the stored 1 and 0 into a2, so retail's second test of a2 survives; a separate
-   `latch` variable threaded it away). Retail's pool holds -0.9 (+844, used by the zero arm)
-   before 0.9 (+848) while the zero arm is the out-of-line one; here the then-arm's 0.9 is
-   created first, and `m560 == 0 ? -0.9f : 0.9f` gives the pool order but flips the layout.
-   Also retail loads the owner's vtable before the constant in each arm. */
+   HOW: the latch is c->m560 itself, read back after the stores (cse forwards the stored 1 or 0).
+   Each arm stores its constant and makes the call; cross-jumping after sched1 shares the tail
+   from the store on, so each arm keeps its own vtable load. The zero arm comes first in the
+   source (its -0.9 is first in the pool) and is predicted unlikely (`== 0`), so it is laid out of line.
+   WAITS: no
+   entry: o, the map owner; exit: none */
 extern "C" void f_0fc1fc(MapOwner *o)
 {
-    CarBlock *c = &o->car;
+    CarBlock *c = &o->phys.car;
     float s;
     int latch;
 
@@ -902,8 +939,13 @@ extern "C" void f_0fc1fc(MapOwner *o)
         if (c->m560 == 1 && 0.2f < s)
             c->m560 = 0;
     }
-    c->m16 = c->m560 ? 0.9f : -0.9f;
-    ((void (**)(void *, int))o->vt)[30](o, 1);
+    if (c->m560 == 0) {
+        c->m16 = -0.9f;
+        ((void (**)(void *, int))o->vt)[30](o, 1);
+    } else {
+        c->m16 = 0.9f;
+        ((void (**)(void *, int))o->vt)[30](o, 1);
+    }
 }
 
 /* @implements 0x0fc2e0 us f_0fc2e0
@@ -1288,34 +1330,43 @@ extern "C" void f_0fcec0(FlagHolder *p)
     p->flags |= 0x700;
 }
 
-/* @draft 0x0fced0 us f_0fced0
-   WHAT IT DOES: Updates the owner's flag word from the car's height against a scaled value of
-   the owner's float, sets or clears the 0x700 and 0x3800 bits, calls the owner's virtual step
-   62 when the car is low, and then clears the 0x700 bits again when the level is above the
-   constant. Not yet byte-exact. */
+/* @implements 0x0fced0 us f_0fced0
+   WHAT IT DOES: Sorts the car's height (+116 of its road line block) against a level, the
+   time scale times the value at +8 of the block at +7996: below the level it sets the below
+   band; otherwise it clears it, sets the above band at twice the level or more and calls the
+   car's virtual step 62 at the level or more. Then, while the physics speed is under 5.5 and
+   the below band is clear, it sets the below band and clears the above band.
+   HOW: the bands are bitfields of the car itself, so their stores take the car's alias set and
+   the floats read through the sub-object pointers e and c are reloaded after each store (the
+   time scale, read off the car pointer at a known offset, is not). c is declared before e
+   (lower pseudo, so it wins the global-alloc tie and gets v1) but set after it.
+   WAITS: no
+   entry: o, the car; exit: none */
 extern "C" void f_0fced0(MapOwner *o)
 {
-    unsigned int fl = (unsigned int)o->flags & 0xfffff8ffu & 0xffffc7ffu;
-    float ee = o->e.m8 * o->m9928;
-    float c116 = o->car.m116;
-    unsigned int nfl;
+    Phys *ph = &o->phys;
+    CarBlock *c;
+    EightBlock *e;
 
-    o->flags = (int)fl;
-    if (c116 < ee) {
-        o->flags = (int)(fl | 0x700u);
+    o->belowLevel = 0;
+    o->aboveLevel = 0;
+    e = &o->e;
+    c = &o->phys.car;
+    if (c->m116 < e->m8 * o->m9928) {
+        o->belowLevel = 7;
     } else {
-        o->flags = (int)fl;
-        if (ee + ee <= c116)
-            o->flags = (int)(fl | 0x3800u);
-        if (ee <= c116)
+        o->belowLevel = 0;
+        if (e->m8 * o->m9928 + e->m8 * o->m9928 <= c->m116)
+            o->aboveLevel = 7;
+        if (e->m8 * o->m9928 <= c->m116)
             ((void (**)(void *))o->vt)[62](o);
     }
-    if (!(o->m6888 < 5.5f))
+    if (!(ph->speed < 5.5f))
         return;
-    nfl = (unsigned int)o->flags;
-    if (nfl & 0x700u)
-        return;
-    o->flags = (int)((nfl | 0x700u) & 0xffffc7ffu);
+    if (o->belowLevel == 0) {
+        o->belowLevel = 7;
+        o->aboveLevel = 0;
+    }
 }
 
 /* @draft 0x0fcfd8 us f_0fcfd8
