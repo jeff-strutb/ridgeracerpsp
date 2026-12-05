@@ -64,7 +64,7 @@ struct CCarEffects {
     int sparkCount;
     int reserved4;
     int reserved8;
-    int sparks;
+    void *sparks;   /* the spark buffer (CarEffects.cpp CarFxMgr::sparks) */
     int fields16[3];
 };
 extern "C" {
@@ -75,12 +75,13 @@ unsigned int *CarEffectsDraw(CCarEffects *s, void *view, unsigned int *p);
 }
 
 /* The blown leaves (src/race/Leaves.cpp, 0x035ef0 on). */
+struct Leaf;
 struct CLeaves {
     CLeaves() : fields0(0), fields4(0), fields8(0), fields12(0) {}
     int fields0;
     int fields4;
     int fields8;
-    int fields12;
+    Leaf *fields12;   /* the leaf buffer (Leaves.cpp CLeaves::buf) */
     int fields16;
 };
 extern "C" {
@@ -104,11 +105,11 @@ struct CarTracks {
 /* The skid marks (src/race/SkidMarks.cpp, 0x0350cc on): the settings, the strip pool and the
    tracks of every car. */
 struct CSkidMarks {
-    CSkidMarks() : cars(0), buf(0) {}
+    CSkidMarks() { buf = 0; cars = 0; }
     int settings[6];
     char pool[20];
     CarTracks *cars;
-    int buf;
+    void *buf;   /* the skid pool buffer (SkidMarks.cpp SkidMarks::buf) */
 };
 extern "C" {
 int SkidTrackFeed(Track *f, void *pool, const void *pos, const void *ofs, float mark, float alpha);
@@ -265,5 +266,8 @@ CRaceEffects g_raceEffects;
    WHAT IT DOES: Constructs the global race effects object at startup. */
 /* @implements 0x031fec us _GLOBAL__I
    WHAT IT DOES: The startup entry for this file's static data. */
-/* @draft 0x03200c us _ZN12CRaceEffectsC1Ev
-   WHAT IT DOES: The race effects' constructor: every system starts empty, nothing allocated. */
+/* @implements 0x03200c us _ZN12CRaceEffectsC1Ev
+   WHAT IT DOES: The race effects' constructor: every system starts empty, nothing allocated.
+   HOW: the members' inline constructors zero their size, link and buffer fields; the field types
+   are the real ones (pointer fields in their own alias sets), which fixes sched2's store order.
+   WAITS: no. entry: this in a0; exit: nothing. */
