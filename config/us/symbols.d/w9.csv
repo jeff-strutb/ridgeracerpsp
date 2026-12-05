@@ -1,0 +1,21 @@
+addr,name,evidence
+0x00d354,Printf,debug log print compiled to nothing: stores a3..t3 to the stack and returns; every caller passes the log buffer 0x245178 first (tagged Printf in src/sequence/SingleRaceModeJob.cpp)
+0x245178,g_logBuffer,first argument of every call to Printf (0x00d354) in Sound.cpp, RaceSound.cpp and InfoBase.cpp: the buffer the debug log prints into
+0x2408f0,g_raceInfoOwner,pointer set by CInfoBase::CreateInfo (0x038780) from operator new(224); it is the one tested for "already create" / "no exist" and freed by DeleteInfo (0x038828)
+0x2407fc,g_raceInfo,second copy of the race information pointer: CreateInfo stores the same new(224) into it and DeleteInfo clears it; the readers (sound, 2D race parts) go through this one
+0x240800,g_raceResult,240 byte race result record defined in src/sequence/InfoBase.cpp: cleared by CInfoBase::ClearResult (0x0389c0) and filled by the race end (0x03ee54)
+0x27ecd8,g_lapOffset,cleared by CInfoBase::ClearLapOffset (0x038a6c); src/race/CheckRanking.cpp adds it to every car's lap count
+0x1a211c,s_cellSize,table DB::CDataBase::Cell (0x036ad0) indexes by column type for the row stride and the text offset copy size; defined in src/system/DataBase.cpp as {4,1,2,4,4,4,4}: bytes per cell of each column type
+0x24063c,g_cellValue,scratch word DB::CDataBase::Cell (0x036ad0) memcpys a text cell's offset into, and other callers (EngineSound, RaceSound) memcpy a cell's value into; defined in src/system/DataBase.cpp
+0x240640,g_fieldBuffer,256 byte buffer DB::CDataBase::Field (0x036b6c) strncpy's the selected comma separated field into and returns
+0x1e8ec4,g_gameModeJob,the System::CGameModeJob object built by the static init at 0x006a58 (constructor 0x0067fc) and stepped by the main loop; other files call RequestMode (0x0069ec) and Rand on it
+0x1e8ee0,g_titleModeJob,CTitleModeJob object: SelectJob (0x006978) returns it for mode 0
+0x1e8fd8,g_mainMenuModeJob,CMainMenuModeJob object: SelectJob (0x006978) returns it for mode 1
+0x1e90b0,g_singleRaceModeJob,CSingleRaceModeJob object: SelectJob (0x006978) returns it for modes 2 to 4 and any other number
+0x1ecf4c,g_wirelessBattleModeJob,CWirelessBattleModeJob object: SelectJob (0x006978) returns it for modes 5 and 6
+0x1edbe0,g_optionModeJob,COptionModeJob object: SelectJob (0x006978) returns it for mode 8
+0x1edde4,g_saveLoadModeJob,CSaveLoadModeJob object: SelectJob (0x006978) returns it for mode 7
+0x1d88a0,g_mainLoopJob,pointer to the main loop job: its +12 paused byte is read by GameModeJob Step (0x0068b0) to stop counting frames
+0x233f70,g_gameSaveData,the Sequence::CGameSaveData object (src/sequence/GameSaveData.cpp) the game mode job's Begin (0x006844) resets and applies
+0x0196cc,_ZN8Sequence13CGameSaveData14ResetToNewGameEv,CGameSaveData method called on g_gameSaveData by CGameModeJob::Begin (0x006844); it resets the saved game to defaults (src/sequence/GameSaveData.cpp f_0196cc)
+0x01959c,_ZN8Sequence13CGameSaveData13ApplySettingsEv,CGameSaveData method called on g_gameSaveData by CGameModeJob::Begin (0x006844) after the reset; it applies the loaded settings (button layout, volumes) (src/sequence/GameSaveData.cpp f_01959c)

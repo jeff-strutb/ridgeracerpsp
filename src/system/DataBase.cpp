@@ -7,12 +7,12 @@
 #include <string.h>
 
 /* The size of a cell of each column type; types 5 and 6 are text (an offset to the string). */
-extern const int D_1a211c[];
+extern const int s_cellSize[];
 
 /* The value of the last text cell read (copied, as cells are not aligned). */
-int D_24063c;
+int g_cellValue;
 /* One field of a comma separated text cell. */
-char D_240640[256];
+char g_fieldBuffer[256];
 
 namespace DB {
 
@@ -22,7 +22,7 @@ public:
     virtual int Set(void *data);
     virtual int f_0368d8();
     virtual int f_0368e0();
-    virtual char *Data() { return (char *)m36; }
+    virtual char *Data() { return (char *)table; }
     virtual void Clear();
 
     int Find(const char *name, int *names, unsigned int n);
@@ -42,7 +42,7 @@ public:
     int rowName;
     int m28;
     int m32;
-    int m36;             /* the loaded table */
+    int table;             /* the loaded table */
 };
 
 /* @implements 0x03680c us _ZN2DB9CDataBase3SetEPv
@@ -54,7 +54,7 @@ int CDataBase::Set(void *data)
     Clear();
     int *h = (int *)data;
     int ok = 0;
-    m36 = (int)h;
+    table = (int)h;
     if (h) {
         ok = 1;
         cols = h[0];
@@ -81,7 +81,7 @@ void CDataBase::Clear()
     rowName = 0;
     m28 = 0;
     m32 = 0;
-    m36 = 0;
+    table = 0;
 }
 
 /* @implements 0x0368d8 us _ZN2DB9CDataBase8f_0368d8Ev
@@ -100,7 +100,10 @@ int CDataBase::f_0368e0()
 
 /* @implements 0x0368e8 us _ZN2DB9CDataBase3GetEPKcS2_ii
    WHAT IT DOES: Finds a cell by column and row name, each moved on by a number of columns or
-   rows; returns 0 when either name is not in the table. */
+   rows; returns 0 when either name is not in the table.
+   HOW: looks both names up with Find, then Cell
+   WAITS: no
+   entry: this, column name, row name, columns and rows to add; exit: cell address or 0 */
 char *CDataBase::Get(const char *col, const char *row, int colAdd, int rowAdd)
 {
     int c = Find(col, (int *)colName, cols);
@@ -114,50 +117,62 @@ char *CDataBase::Get(const char *col, const char *row, int colAdd, int rowAdd)
 
 /* @implements 0x036984 us _ZN2DB9CDataBase6LookupEPKciPij
    WHAT IT DOES: Finds the entry named key in a name list (the first one when key is null or
-   not found, the one past the end) and returns the name add entries further on. */
+   not found, the one past the end) and returns the name add entries further on.
+   HOW: linear strcmp scan of the name list, offsets taken from the table base
+   WAITS: no
+   entry: this, key, add, name list, count; exit: name string address */
 char *CDataBase::Lookup(const char *key, int add, int *names, unsigned int n)
 {
     unsigned int i = 0;
     if (key) {
         for (; i < n; i++) {
-            if (strcmp((char *)(m36 + names[i]), key) == 0)
+            if (strcmp((char *)(table + names[i]), key) == 0)
                 break;
         }
     }
-    return (char *)(m36 + names[i + add]);
+    return (char *)(table + names[i + add]);
 }
 
 /* @implements 0x036a3c us _ZN2DB9CDataBase4FindEPKcPij
    WHAT IT DOES: Returns the index of a name in a name list, 0 for a null name, -1 when it is
-   not there. */
+   not there.
+   HOW: linear strcmp scan of the name list
+   WAITS: no
+   entry: this, name, name list, count; exit: index, 0 for null, -1 if absent */
 int CDataBase::Find(const char *name, int *names, unsigned int n)
 {
     unsigned int i = 0;
     if (!name)
         return 0;
     for (; i < n; i++) {
-        if (strcmp((char *)(m36 + names[i]), name) == 0)
+        if (strcmp((char *)(table + names[i]), name) == 0)
             return i;
     }
     return -1;
 }
 
 /* @implements 0x036ad0 us _ZN2DB9CDataBase4CellEii
-   WHAT IT DOES: Returns the address of a cell; for a text cell, the address of its string. */
+   WHAT IT DOES: Returns the address of a cell; for a text cell, the address of its string.
+   HOW: column type gives the stride and the base offset; a text cell's offset word is copied into g_cellValue and added to the table
+   WAITS: no
+   entry: this, column index, row index; reads s_cellSize; exit: cell or string address, g_cellValue written for text cells */
 char *CDataBase::Cell(int col, int row)
 {
     int t = ((int *)type)[col];
-    char *p = (char *)(((int *)offset)[col] + m36 + D_1a211c[t] * row);
+    char *p = (char *)(((int *)offset)[col] + table + s_cellSize[t] * row);
     if (t == 5 || t == 6) {
-        memcpy(&D_24063c, p, D_1a211c[0]);
-        return (char *)(m36 + D_24063c);
+        memcpy(&g_cellValue, p, s_cellSize[0]);
+        return (char *)(table + g_cellValue);
     }
     return p;
 }
 
 /* @implements 0x036b6c us _ZN2DB9CDataBase5FieldEPKcS2_i
    WHAT IT DOES: Returns field idx of a comma separated text cell, copied into a buffer; with a
-   negative idx, the whole cell. */
+   negative idx, the whole cell.
+   HOW: Get the cell, scan for commas up to field idx, strncpy that field
+   WAITS: no
+   entry: this, column name, row name, idx; exit: g_fieldBuffer (or the whole cell for idx<0), buffer written */
 char *CDataBase::Field(const char *col, const char *row, int idx)
 {
     char *s = Get(col, row, 0, 0);
@@ -174,12 +189,15 @@ char *CDataBase::Field(const char *col, const char *row, int idx)
             start = s;
         }
     }
-    strncpy(D_240640, start, s - start - 1);
-    return D_240640;
+    strncpy(g_fieldBuffer, start, s - start - 1);
+    return g_fieldBuffer;
 }
 
 /* @implements 0x036c10 us _ZN2DB9CDataBase6FieldsEPKcS2_
-   WHAT IT DOES: Returns the number of fields of a comma separated text cell. */
+   WHAT IT DOES: Returns the number of fields of a comma separated text cell.
+   HOW: Get the cell and count its commas
+   WAITS: no
+   entry: this, column name, row name; exit: field count */
 int CDataBase::Fields(const char *col, const char *row)
 {
     char *s = Get(col, row, 0, 0);
@@ -194,7 +212,7 @@ int CDataBase::Fields(const char *col, const char *row)
 
 }
 
-extern const int D_1a211c[] = { 4, 1, 2, 4, 4, 4, 4 };
+extern const int s_cellSize[] = { 4, 1, 2, 4, 4, 4, 4 };
 
 /* @implements 0x036c78 us _ZN2DB9CDataBaseD1Ev
    WHAT IT DOES: The destructor (nothing to free). */

@@ -5,9 +5,9 @@
    into the record. */
 
 extern "C" {
-void f_00d354(void *log, int level, const char *fmt, ...);
+void Printf(void *log, int level, const char *fmt, ...);
 }
-extern char D_245178[];
+extern char g_logBuffer[];
 
 /* Two words of which only the first is set when made (the other keeps whatever was there).
    The two record fields of this shape have distinct types: retail resets them through two
@@ -67,7 +67,7 @@ struct RaceInfo {
     InfoPair m0;
     InfoPair2 m8;
     float m16;
-    int m20;
+    int seed;
     int m24;
     int m28;
     int m32;
@@ -80,7 +80,7 @@ struct RaceInfo {
     int m60;
     int m64[8];
     InfoCarState m96;
-    int *m200;
+    int *lapBlock;
     int m204;
     int m208;
     int m212;
@@ -97,129 +97,149 @@ struct RaceResult : RaceResultInit {
     int m[60];
 };
 
-extern RaceInfo *D_2408f0;
-extern RaceInfo *D_2407fc;
-extern int D_27ecd8;
+extern RaceInfo *g_raceInfoOwner;
+extern RaceInfo *g_raceInfo;
+extern int g_lapOffset;
 
 namespace RacePSP {
 class CInfoBase {
 public:
     CInfoBase();
     virtual ~CInfoBase();
-    virtual int f_038a54();
-    virtual void f_038a5c();
-    virtual void f_038a64();
-    void f_038a6c();
-    virtual void f_038a78();
-    int f_038af4();
+    virtual int Step();
+    virtual void Update();
+    virtual void Finish();
+    void ClearLapOffset();
+    virtual void StepInputProxy();
+    int RandomTime();
+    static void CreateInfo();
+    static void DeleteInfo();
+    static void ClearInfo();
+    static void ClearLapBlock();
+    static void ClearResult();
+    static void CopyCarState();
+    static void ResetInfo();
 
     int m4[4];
-    unsigned int m20;
+    unsigned int seed;
 };
 }
 
-void f_0388b4();
-void f_0388d8();
-void f_038828();
+using namespace RacePSP;
 
-/* @implements 0x038780 us f_038780
+/* @implements 0x038780 us _ZN7RacePSP9CInfoBase10CreateInfoEv
    WHAT IT DOES: Creates the race information record and its work block, both cleared. If one
-   already exists it is taken down first and a warning is logged. */
-void f_038780()
+   already exists it is taken down first and a warning is logged.
+   HOW: allocates the 224 byte record and the 18044 byte lap block with operator new, stores the record in both pointers, clears both
+   WAITS: no
+   entry: none (reads the record pointer); exit: sets the record pointers and the lap block pointer */
+void RacePSP::CInfoBase::CreateInfo()
 {
-    if (D_2408f0 == 0) {
-        D_2407fc = D_2408f0 = (RaceInfo *)operator new(224);
+    if (g_raceInfoOwner == 0) {
+        g_raceInfo = g_raceInfoOwner = (RaceInfo *)operator new(224);
     } else {
-        f_038828();
-        D_2407fc = D_2408f0 = (RaceInfo *)operator new(224);
-        f_00d354(D_245178, 16, "Warning(%s): %s\n", "CInfoBase::CreateInfo", "already create,now re-create");
+        CInfoBase::DeleteInfo();
+        g_raceInfo = g_raceInfoOwner = (RaceInfo *)operator new(224);
+        Printf(g_logBuffer, 16, "Warning(%s): %s\n", "CInfoBase::CreateInfo", "already create,now re-create");
     }
-    f_0388b4();
-    D_2408f0->m200 = (int *)operator new(18044);
-    f_0388d8();
+    CInfoBase::ClearInfo();
+    g_raceInfoOwner->lapBlock = (int *)operator new(18044);
+    CInfoBase::ClearLapBlock();
 }
 
-/* @implements 0x038828 us f_038828
+/* @implements 0x038828 us _ZN7RacePSP9CInfoBase10DeleteInfoEv
    WHAT IT DOES: Takes down the race information record and its work block; logs a warning
-   when there is none. */
-void f_038828()
+   when there is none.
+   HOW: frees the lap block then the record and nulls both pointers
+   WAITS: no
+   entry: none; exit: record pointers cleared */
+void RacePSP::CInfoBase::DeleteInfo()
 {
-    if (D_2408f0 == 0) {
-        f_00d354(D_245178, 16, "Warning(%s): %s\n", "CInfoBase::DeleteInfo", "no exist");
+    if (g_raceInfoOwner == 0) {
+        Printf(g_logBuffer, 16, "Warning(%s): %s\n", "CInfoBase::DeleteInfo", "no exist");
         return;
     }
-    if (D_2408f0->m200)
-        operator delete(D_2408f0->m200);
-    operator delete(D_2408f0);
-    D_2408f0 = 0;
-    D_2407fc = 0;
+    if (g_raceInfoOwner->lapBlock)
+        operator delete(g_raceInfoOwner->lapBlock);
+    operator delete(g_raceInfoOwner);
+    g_raceInfoOwner = 0;
+    g_raceInfo = 0;
 }
 
-/* @implements 0x0388b4 us f_0388b4
-   WHAT IT DOES: Clears the whole race information record. */
-void f_0388b4()
+/* @implements 0x0388b4 us _ZN7RacePSP9CInfoBase9ClearInfoEv
+   WHAT IT DOES: Clears the whole race information record.
+   HOW: stores 56 zero words over the record
+   WAITS: no
+   entry: none; exit: record zeroed */
+void RacePSP::CInfoBase::ClearInfo()
 {
-    int *p = (int *)D_2408f0;
+    int *p = (int *)g_raceInfoOwner;
     int i;
 
     for (i = 0; i < 56; i++)
         *p++ = 0;
 }
 
-/* @implements 0x0388d8 us f_0388d8
-   WHAT IT DOES: Clears the record's work block. */
-void f_0388d8()
+/* @implements 0x0388d8 us _ZN7RacePSP9CInfoBase13ClearLapBlockEv
+   WHAT IT DOES: Clears the record's work block.
+   HOW: stores 4511 zero words over the lap block
+   WAITS: no
+   entry: none; exit: lap block zeroed */
+void RacePSP::CInfoBase::ClearLapBlock()
 {
-    int *p = D_2408f0->m200;
+    int *p = g_raceInfoOwner->lapBlock;
     int i;
 
     for (i = 0; i < 4511; i++)
         *p++ = 0;
 }
 
-/* @implements 0x038900 us f_038900
+/* @implements 0x038900 us _ZN7RacePSP9CInfoBase9ResetInfoEv
    WHAT IT DOES: Resets the race information record for a new race: the counters and flags,
    the player car's recorded state and the work block. */
-void f_038900()
+void RacePSP::CInfoBase::ResetInfo()
 {
     int i;
 
-    if (D_2408f0 == 0)
+    if (g_raceInfoOwner == 0)
         return;
-    D_2408f0->m0 = InfoPair();
-    D_2408f0->m8 = InfoPair2();
-    D_2408f0->m16 = 0.0f;
-    D_2408f0->m20 = 0;
-    D_2408f0->m24 = 0;
-    D_2408f0->m28 = 0;
-    D_2408f0->m32 = 0;
-    D_2408f0->m36 = 0;
-    D_2408f0->m44 = 0.0f;
-    D_2408f0->m48 = 0;
-    D_2408f0->m52 = 0;
-    D_2408f0->m56 = 0;
-    D_2408f0->m60 = 0;
+    g_raceInfoOwner->m0 = InfoPair();
+    g_raceInfoOwner->m8 = InfoPair2();
+    g_raceInfoOwner->m16 = 0.0f;
+    g_raceInfoOwner->seed = 0;
+    g_raceInfoOwner->m24 = 0;
+    g_raceInfoOwner->m28 = 0;
+    g_raceInfoOwner->m32 = 0;
+    g_raceInfoOwner->m36 = 0;
+    g_raceInfoOwner->m44 = 0.0f;
+    g_raceInfoOwner->m48 = 0;
+    g_raceInfoOwner->m52 = 0;
+    g_raceInfoOwner->m56 = 0;
+    g_raceInfoOwner->m60 = 0;
     {
-        int *q = (int *)&D_2408f0->m96;
+        int *q = (int *)&g_raceInfoOwner->m96;
         for (i = 0; i < 26; i++)
             *q++ = 0;
     }
-    if (D_2408f0->m200)
-        f_0388d8();
-    D_2408f0->m204 = 0;
-    D_2408f0->m208 = 0;
-    D_2408f0->m212 = 0;
-    D_2408f0->m216 = 0;
-    D_2408f0->m220 = 0;
+    if (g_raceInfoOwner->lapBlock)
+        CInfoBase::ClearLapBlock();
+    g_raceInfoOwner->m204 = 0;
+    g_raceInfoOwner->m208 = 0;
+    g_raceInfoOwner->m212 = 0;
+    g_raceInfoOwner->m216 = 0;
+    g_raceInfoOwner->m220 = 0;
 }
 
-RaceResult D_240800;
+RaceResult g_raceResult;
 
-/* @implements 0x0389c0 us f_0389c0
-   WHAT IT DOES: Clears the race result record. */
-void f_0389c0()
+/* @implements 0x0389c0 us _ZN7RacePSP9CInfoBase11ClearResultEv
+   WHAT IT DOES: Clears the race result record.
+   HOW: stores 60 zero words over the race result
+   WAITS: no
+   entry: none; exit: g_raceResult zeroed */
+void RacePSP::CInfoBase::ClearResult()
 {
-    int *p = D_240800.m;
+    int *p = g_raceResult.m;
     int i;
 
     for (i = 0; i < 60; i++)
@@ -230,7 +250,7 @@ void f_0389c0()
    WHAT IT DOES: Makes the information base: no random seed yet. */
 RacePSP::CInfoBase::CInfoBase()
 {
-    m20 = 0;
+    seed = 0;
 }
 
 /* @implements 0x0389f8 us _ZN7RacePSP9CInfoBaseC1Ev
@@ -248,43 +268,58 @@ RacePSP::CInfoBase::~CInfoBase()
 /* @implements 0x038a2c us _ZN7RacePSP9CInfoBaseD0Ev
    WHAT IT DOES: The same, then frees the object. */
 
-/* @implements 0x038a54 us f_038a54
-   WHAT IT DOES: Default answer of the information hook: yes. */
-int RacePSP::CInfoBase::f_038a54()
+/* @implements 0x038a54 us _ZN7RacePSP9CInfoBase4StepEv
+   WHAT IT DOES: Default answer of the information hook: yes.
+   HOW: returns 1
+   WAITS: no
+   entry: this; exit: 1 */
+int RacePSP::CInfoBase::Step()
 {
     return 1;
 }
 
-/* @implements 0x038a5c us f_038a5c
-   WHAT IT DOES: Default information hook: nothing. */
-void RacePSP::CInfoBase::f_038a5c()
+/* @implements 0x038a5c us _ZN7RacePSP9CInfoBase6UpdateEv
+   WHAT IT DOES: Default information hook: nothing.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
+void RacePSP::CInfoBase::Update()
 {
 }
 
-/* @implements 0x038a64 us f_038a64
-   WHAT IT DOES: Default information hook: nothing. */
-void RacePSP::CInfoBase::f_038a64()
+/* @implements 0x038a64 us _ZN7RacePSP9CInfoBase6FinishEv
+   WHAT IT DOES: Default information hook: nothing.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
+void RacePSP::CInfoBase::Finish()
 {
 }
 
-/* @implements 0x038a6c us f_038a6c
-   WHAT IT DOES: Clears a race flag. */
-void RacePSP::CInfoBase::f_038a6c()
+/* @implements 0x038a6c us _ZN7RacePSP9CInfoBase14ClearLapOffsetEv
+   WHAT IT DOES: Clears a race flag.
+   HOW: stores 0
+   WAITS: no
+   entry: none; exit: g_lapOffset = 0 */
+void RacePSP::CInfoBase::ClearLapOffset()
 {
-    D_27ecd8 = 0;
+    g_lapOffset = 0;
 }
 
-/* @implements 0x038a78 us f_038a78
-   WHAT IT DOES: Default information hook: nothing. */
-void RacePSP::CInfoBase::f_038a78()
+/* @implements 0x038a78 us _ZN7RacePSP9CInfoBase14StepInputProxyEv
+   WHAT IT DOES: Default information hook: nothing.
+   HOW: empty
+   WAITS: no
+   entry: this; exit: none */
+void RacePSP::CInfoBase::StepInputProxy()
 {
 }
 
-/* @implements 0x038a80 us f_038a80
+/* @implements 0x038a80 us _ZN7RacePSP9CInfoBase12CopyCarStateEv
    WHAT IT DOES: Copies the player car's position, speed and orientation into the record. */
-void f_038a80()
+void RacePSP::CInfoBase::CopyCarState()
 {
-    InfoCarState *s = &D_2408f0->m96;
+    InfoCarState *s = &g_raceInfoOwner->m96;
     InfoCar *c = s->car;
 
     s->m44 = c->m192;
@@ -301,13 +336,16 @@ void f_038a80()
     s->m92 = c->m1844;
 }
 
-/* @implements 0x038af4 us f_038af4
+/* @implements 0x038af4 us _ZN7RacePSP9CInfoBase10RandomTimeEv
    WHAT IT DOES: Steps the random seed and returns a random time from 9000 to 15000 in
-   steps of 300. */
-int RacePSP::CInfoBase::f_038af4()
+   steps of 300.
+   HOW: linear congruential step of the seed (x * 0x19660d + 0x3c6ef35f), then the high bits mod 21 times 300 plus 9000
+   WAITS: no
+   entry: this (seed); exit: random time 9000..15000 in steps of 300, seed updated */
+int RacePSP::CInfoBase::RandomTime()
 {
-    m20 = m20 * 0x19660d + 0x3c6ef35f;
-    return (m20 >> 4) % 21 * 300 + 9000;
+    seed = seed * 0x19660d + 0x3c6ef35f;
+    return (seed >> 4) % 21 * 300 + 9000;
 }
 
 /* @implements 0x038b64 us __static_initialization_and_destruction_0
@@ -316,6 +354,6 @@ int RacePSP::CInfoBase::f_038af4()
 /* @implements 0x038ba8 us _GLOBAL__I_
    WHAT IT DOES: The startup entry for this file's static data. */
 
-/* @implements 0x038bc8 us RaceResultC1Ev
+/* @implements 0x038bc8 us _ZN10RaceResultC1Ev
    (the compiler emits it outside .text, in a link once section)
    WHAT IT DOES: The race result record's constructor as the startup code calls it. */

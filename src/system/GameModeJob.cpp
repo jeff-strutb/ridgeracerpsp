@@ -10,9 +10,15 @@ extern "C" {
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
-void f_0196cc(void *);
-void f_01959c(void *);
-extern char D_233f70[];
+namespace Sequence {
+/* The saved game, as far as this file calls it. */
+class CGameSaveData {
+public:
+    void ResetToNewGame();
+    void ApplySettings();
+};
+}
+extern Sequence::CGameSaveData g_gameSaveData;
 
 namespace Ng {
 class CJob {
@@ -112,7 +118,7 @@ struct MainLoopJobView {
     char m0[12];
     unsigned char paused;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
 namespace System {
 class CGameModeJob : public Ng::CJob {
@@ -121,9 +127,9 @@ public:
     virtual void Begin();
     virtual int Step();
     virtual void End();
-    Sequence::CModeJob *f_006978(int mode);
-    void f_0069ec(int mode);
-    void f_0069f4();
+    Sequence::CModeJob *SelectJob(int mode);
+    void RequestMode(int mode);
+    void SwitchMode();
 
     int mode;
     int nextMode;
@@ -134,13 +140,13 @@ public:
 };
 }
 
-System::CGameModeJob D_1e8ec4;
-Sequence::CTitleModeJob D_1e8ee0;
-Sequence::CMainMenuModeJob D_1e8fd8;
-Sequence::CSingleRaceModeJob D_1e90b0;
-Sequence::CWirelessBattleModeJob D_1ecf4c;
-Sequence::COptionModeJob D_1edbe0;
-Sequence::CSaveLoadModeJob D_1edde4;
+System::CGameModeJob g_gameModeJob;
+Sequence::CTitleModeJob g_titleModeJob;
+Sequence::CMainMenuModeJob g_mainMenuModeJob;
+Sequence::CSingleRaceModeJob g_singleRaceModeJob;
+Sequence::CWirelessBattleModeJob g_wirelessBattleModeJob;
+Sequence::COptionModeJob g_optionModeJob;
+Sequence::CSaveLoadModeJob g_saveLoadModeJob;
 
 /* @implements 0x0067b4 us _ZN6System12CGameModeJobC2Ev
    WHAT IT DOES: Constructs the game mode job with no mode job running and seeds its random
@@ -160,33 +166,42 @@ System::CGameModeJob::CGameModeJob()
 
 /* @implements 0x006844 us _ZN6System12CGameModeJob5BeginEv
    WHAT IT DOES: Starts the game: clears the play time, resets two shared systems and starts
-   the title screen mode. */
+   the title screen mode.
+   HOW: clears the frame count, resets then applies the saved game, starts the title mode's job
+   WAITS: no
+   entry: this; exit: frames = 0, job = title mode job, begun */
 void System::CGameModeJob::Begin()
 {
     m24 = 0;
     frames = 0;
-    f_0196cc(D_233f70);
-    f_01959c(D_233f70);
-    job = f_006978(0);
+    g_gameSaveData.ResetToNewGame();
+    g_gameSaveData.ApplySettings();
+    job = SelectJob(0);
     job->Begin();
 }
 
 /* @implements 0x0068b0 us _ZN6System12CGameModeJob4StepEv
    WHAT IT DOES: Runs one frame of the current mode, counts the frame unless the game is
    paused, switches mode if one was requested and steps the random number generator. It never
-   reports itself finished. */
+   reports itself finished.
+   HOW: steps the job, bumps frames unless g_mainLoopJob->paused, runs SwitchMode, steps the seed (x * 0x19660d + 0x3c6ef35f)
+   WAITS: no
+   entry: this; exit: 0, seed advanced */
 int System::CGameModeJob::Step()
 {
     job->Step();
-    if (!D_1d88a0->paused)
+    if (!g_mainLoopJob->paused)
         frames++;
-    f_0069f4();
+    SwitchMode();
     seed = seed * 0x19660d + 0x3c6ef35f;
     return 0;
 }
 
 /* @implements 0x006934 us _ZN6System12CGameModeJob3EndEv
-   WHAT IT DOES: Stops the current mode, if one is running. */
+   WHAT IT DOES: Stops the current mode, if one is running.
+   HOW: calls the job's End and clears it
+   WAITS: no
+   entry: this; exit: job = 0 */
 void System::CGameModeJob::End()
 {
     if (job) {
@@ -195,48 +210,57 @@ void System::CGameModeJob::End()
     }
 }
 
-/* @implements 0x006978 us f_006978
+/* @implements 0x006978 us _ZN6System12CGameModeJob9SelectJobEi
    WHAT IT DOES: Makes the given mode the current and the requested one, and returns the job
    that runs it. Several mode numbers share a job (the single race job serves three of them,
-   and any unknown number). */
-Sequence::CModeJob *System::CGameModeJob::f_006978(int m)
+   and any unknown number).
+   HOW: switch on the mode number, returning the static job for it
+   WAITS: no
+   entry: this, mode; exit: the job to run, mode and nextMode set */
+Sequence::CModeJob *System::CGameModeJob::SelectJob(int m)
 {
     mode = nextMode = m;
     switch (m) {
     case 0:
-        return &D_1e8ee0;
+        return &g_titleModeJob;
     case 1:
-        return &D_1e8fd8;
+        return &g_mainMenuModeJob;
     case 2:
     case 3:
     case 4:
     default:
-        return &D_1e90b0;
+        return &g_singleRaceModeJob;
     case 5:
     case 6:
-        return &D_1ecf4c;
+        return &g_wirelessBattleModeJob;
     case 7:
-        return &D_1edde4;
+        return &g_saveLoadModeJob;
     case 8:
-        return &D_1edbe0;
+        return &g_optionModeJob;
     }
 }
 
-/* @implements 0x0069ec us f_0069ec
-   WHAT IT DOES: Requests a switch to another mode, done at the end of the current frame. */
-void System::CGameModeJob::f_0069ec(int m)
+/* @implements 0x0069ec us _ZN6System12CGameModeJob11RequestModeEi
+   WHAT IT DOES: Requests a switch to another mode, done at the end of the current frame.
+   HOW: stores the requested mode
+   WAITS: no
+   entry: this, mode; exit: nextMode set */
+void System::CGameModeJob::RequestMode(int m)
 {
     nextMode = m;
 }
 
-/* @implements 0x0069f4 us f_0069f4
+/* @implements 0x0069f4 us _ZN6System12CGameModeJob10SwitchModeEv
    WHAT IT DOES: When another mode has been requested, stops the current mode's job and starts
-   the new one. */
-void System::CGameModeJob::f_0069f4()
+   the new one.
+   HOW: if nextMode differs from mode, End the old job, SelectJob and Begin the new one
+   WAITS: no
+   entry: this; exit: job and mode changed */
+void System::CGameModeJob::SwitchMode()
 {
     if (mode != nextMode) {
         job->End();
-        job = f_006978(nextMode);
+        job = SelectJob(nextMode);
         job->Begin();
     }
 }
