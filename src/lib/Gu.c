@@ -839,3 +839,93 @@ void f_118bdc(int a, int b, int c)
     GuPutCommand(217, b & 0xffffff);
     GuPutCommand(218, c & 0xffffff);
 }
+
+extern int D_282840;
+extern int D_2828a0[4];
+int sceDisplaySetFrameBuf(int addr, int width, int format, int sync);
+void f_118a88(void);
+
+/* One 16 byte record of the table at D_1b3ca4; bytes 11 to 13 are used. */
+struct GuRec16 {
+    char pad[11];
+    unsigned char b11, b12, b13;
+    char pad2[2];
+};
+extern struct GuRec16 D_1b3ca4[];
+
+/* @draft 0x117e34 us f_117e34
+   NOTE: 100 against 104 bytes: retail passes the parameter itself as the address in the off case (a0 untouched), zeroes a1/a2 and sets a3 = 1
+   before the branch and sets a3 = 1 again inside the on arm; ours emits one li a3. Cause not named.
+   WHAT IT DOES: Switches the display on (non-zero) or off, through the frame buffer call; returns the previous setting.
+   HOW: on: the frame buffer at D_282840 plus the offset in D_2828a0[3], with the width, pixel format of the display block; off: all zero.
+   WAITS: no
+   entry: on; exit: previous value of D_282894 */
+int f_117e34(int on)
+{
+    int old;
+    int addr = on, width = 0, format = 0;
+    if (on) {
+        addr = D_282840 + D_2828a0[3];
+        width = D_2828a0[1];
+        format = D_2828a0[0];
+    }
+    sceDisplaySetFrameBuf(addr, width, format, 1);
+    old = D_282894;
+    D_282894 = on;
+    return old;
+}
+
+/* @implements 0x1186c8 us f_1186c8
+   WHAT IT DOES: Sets the clear-colour like pair: stores a in the current context at +88, sends command 194 with three packed bytes and command 195 with a, then refreshes.
+   HOW: b << 16 | c << 8 | d.
+   WAITS: no
+   entry: a, b, c, d; exit: none */
+void f_1186c8(int a, int b, int c, int d)
+{
+    D_282724[D_28288c].m88 = a;
+    GuPutCommand(194, (b << 16) | (c << 8) | d);
+    GuPutCommand(195, a);
+    f_118a88();
+}
+
+/* @implements 0x1184fc us f_1184fc
+   WHAT IT DOES: Sends three float arguments to the commands named by bytes 11, 12 and 13 of record i of a 16 byte table.
+   HOW: three GuPutFloatCommand calls.
+   WAITS: no
+   entry: i, x, y, z; exit: none */
+void f_1184fc(int i, float x, float y, float z)
+{
+    struct GuRec16 *r = &D_1b3ca4[i];
+    GuPutFloatCommand(r->b11, x);
+    GuPutFloatCommand(r->b12, y);
+    GuPutFloatCommand(r->b13, z);
+}
+
+/* @implements 0x11875c us f_11875c
+   WHAT IT DOES: Sets the low 16 bits of a context field from a and b (b in the upper byte), and sends command 201 with them merged into another field.
+   HOW: field +48 = b << 8 | a; command 201 argument = field +44 | field +48.
+   WAITS: no
+   entry: a, b; exit: none */
+void f_11875c(int a, int b)
+{
+    struct GuContext *x = &D_282724[D_28288c];
+    int v = (b << 8) | a;
+    int t = x->m0[11];
+    x->m0[12] = v;
+    GuPutCommand(201, t | v);
+}
+
+/* @implements 0x1187fc us f_1187fc
+   WHAT IT DOES: Sends command 200 with a (low bits) and a signed byte scaled from the float f (f * 16, limited to -128..127) in bits 16 to 23.
+   HOW: clamp then shift.
+   WAITS: no
+   entry: a, f; exit: none */
+void f_1187fc(int a, float f)
+{
+    int v = (int)(f * 16.0f);
+    if (v >= 128)
+        v = 127;
+    else if (v < -128)
+        v = -128;
+    GuPutCommand(200, (v << 16) | a);
+}
