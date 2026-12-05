@@ -213,6 +213,76 @@ int f_115a84(int a)
     return i;
 }
 
+/* One queued debug character: screen position, ABGR colour and the character minus 32 (16 bytes). */
+struct GuDbgChar {
+    int x, y;
+    unsigned int color;
+    signed char c;
+};
+extern int D_28a944[2];
+struct GuDbgQueue {
+    struct GuDbgChar chars[1024];
+};
+extern struct GuDbgQueue D_282944[2];
+extern unsigned int D_1b35d0[][2];
+
+/* @draft 0x115aac us f_115aac
+   NOTE: 4 bytes over (476 against 472), structure and branch layout equal; retail spills D_282840 to sp+0 and keeps x in s0, e in t9, y in t8, the format in t4 (caller-saved); ours keeps D_282840 in s8 and x in t9. Allocation priority not worked out.
+   WHAT IT DOES: Flushes the queued debug text of the current context: draws each character's 8x8 bitmap into the frame buffer, pixel by pixel, then empties the queue.
+   HOW: for each entry that lies fully on the screen, walks the glyph's 64 bits (two words, 32 pixels each, row by row), storing the colour (two halfwords for the 8888 format) where a bit is set.
+   WAITS: no
+   entry: reads D_282720 (context), the queue D_282944 and its count D_28a944, the frame buffer block D_2828a0 and offset D_282840; exit: queue count 0 */
+void f_115aac(void)
+{
+    int ctx = D_282720;
+    int n = D_28a944[ctx];
+    struct GuDbgChar *e = D_282944[ctx].chars;
+    int *blk = D_2828a0;
+    unsigned int bits = 0, m = 0;
+    if (n == 0)
+        return;
+    for (; n != 0; n--, e++) {
+        int x = e->x;
+        int y = e->y;
+        const unsigned int *g;
+        unsigned int color;
+        int row;
+        if ((unsigned int)(y + 7) < blk[7] && (unsigned int)(x + 7) < blk[6] && y >= 0 && x >= 0) {
+        g = D_1b35d0[e->c];
+        color = e->color;
+        for (row = 0; row < 8; row++) {
+            int col;
+            int idx;
+            char *p16, *p32;
+            if (row == 0) {
+                bits = g[0];
+                m = 1;
+            } else if (row == 4) {
+                bits = g[1];
+                m = 1;
+            }
+            idx = x + (y + row) * blk[1];
+            p16 = (char *)(D_282840 + idx * 2 + blk[2]);
+            p32 = (char *)(D_282840 + idx * 4 + blk[2]);
+            for (col = 7; col >= 0; col--) {
+                if (blk[0] == 3) {
+                    if (bits & m) {
+                        *(unsigned short *)(p32 + 0x40000000 + 2) = color >> 16;
+                        *(unsigned short *)(p32 + 0x40000000) = color;
+                    }
+                } else if (bits & m) {
+                    *(unsigned short *)(p16 + 0x40000000) = color;
+                }
+                m <<= 1;
+                p16 += 2;
+                p32 += 4;
+            }
+        }
+        }
+    }
+    D_28a944[D_282720] = 0;
+}
+
 /* @draft 0x115c84 us f_115c84
    NOTE: 4 words: the stores of D_282720 and D_282940 are in the other order (and their %hi registers swapped); written in either source order one of the two pairs differs. sched1 tie not worked out.
    WHAT IT DOES: Resets the GU state: loads the default display block (480 x 272), clears the state flags and call stack counters and sets the three contexts to their defaults.
@@ -1909,6 +1979,53 @@ void f_118ea8(int i, float *m)
 void f_118f70(int n, float arg)
 {
     GuPutFloatCommand(n + 44, arg);
+}
+
+/* @draft 0x118f8c us f_118f8c
+   NOTE: 4 bytes short (328 against 332), 46 of 83 words differ: retail packs the 4 fmt 2 components with sra/sll pairs ((g>>4)<<4) where ours folds to andi 0xf0; the order of the component extraction and the copy of x (retail: move t6,a0 early, move t0,t6 after the b mask) are not reproduced.
+   WHAT IT DOES: Queues the characters of a string for the debug text printer (flushed by f_115aac): each becomes an entry of 16 bytes with its screen position, colour (converted to the frame buffer's pixel format) and character minus 32. A newline returns x to its starting value and moves y down 8; each other character moves x right 8. Nothing is queued once the context's 1024 entries are full.
+   HOW: the ABGR colour is packed to 565, 5551 or 4444 by the format at D_2828a0[0], or kept for 8888.
+   WAITS: no
+   entry: x, y, color (ABGR), s; exit: none */
+void f_118f8c(int x, int y, unsigned int color, const char *s)
+{
+    int n = D_28a944[D_282720];
+    struct GuDbgChar *e = D_282944[D_282720].chars;
+    int cx;
+    e += n;
+    if (n < 1024) {
+        int fmt = D_2828a0[0];
+        int g = (color >> 8) & 0xff;
+        int b = (color >> 16) & 0xff;
+        int r, a;
+        int c;
+        cx = x;
+        r = color & 0xff;
+        a = (color >> 24) & 0xff;
+        if (fmt == 0) {
+            color = ((b >> 3) << 11) | ((g >> 2) << 5) | (r >> 3);
+        } else if (fmt == 1) {
+            color = ((a >> 7) << 15) | ((b >> 3) << 10) | ((g >> 3) << 5) | (r >> 3);
+        } else if (fmt == 2) {
+            color = ((a >> 4) << 12) | ((b >> 4) << 8) | ((g >> 4) << 4) | (r >> 4);
+        }
+        while ((c = *s) != 0) {
+            if (c == 10) {
+                cx = x;
+                y += 8;
+            } else {
+                e->x = cx;
+                n++;
+                e->c = c - 32;
+                cx += 8;
+                e->y = y;
+                e->color = color;
+                e++;
+            }
+            s++;
+        }
+        D_28a944[D_282720] = n;
+    }
 }
 
 /* @implements 0x1190d8 us f_1190d8
