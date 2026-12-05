@@ -215,7 +215,12 @@ float CourseAreas::GetPointHeading(int i)
 
 /* @draft 0x0e229c us _ZN11CourseAreas12GetRoadSlopeEf
    WHAT IT DOES: Returns the road's slope angle at a distance (over one distance unit).
-   DIFFERS: 2/38 words differ, first at +0x68 (not yet worked). */
+   Remaining difference (2 of 38 words): retail loads y0 (lwc1 $f0,4(sp)) before dx*dx's
+   mul.s; this build issues the mul first. Worked from the sched2 -fsched-verbose dump: both
+   are ready at the same cycle, and the mul has priority 44 (it heads the sqrt chain to the
+   atan2f call) against the y0 load's 13 (load, y1 - y0, call), so sched2 must take the mul.
+   Retail's order needs the y0 load ranked above the mul, which this dependence graph cannot
+   give: retail's graph differs here, cause not found. */
 float CourseAreas::GetRoadSlope(float d)
 {
     float x0, y0, z0, x1, y1, z1;

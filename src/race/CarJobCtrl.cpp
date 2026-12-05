@@ -90,7 +90,7 @@ struct CCar {
     char m84[16];
     int linkId;
     char m104[6];
-    char m110[14];
+    char name[14];         /* the player's name (net races) */
     int m124;
     char m128[2016];
     float progress;
@@ -179,7 +179,7 @@ struct CarList {
     CarEntry my[2];
     int m16;
     int m20;
-    int m24;
+    int myLinkId;          /* the player's net member number */
     int m28;
     int m32;
     int m36;
@@ -187,14 +187,14 @@ struct CarList {
     int m44;
     CarEntry other[13];
     int m152[13];
-    int m204[13];
+    int linkId[13];        /* each other car's net member number */
     int m256;
     int m260;
     int m264;
     int m268;
     int m272[13];
     int m324[13];
-    char m376[13][20];
+    char name[13][20];     /* the net members' names */
 };
 
 extern "C" {
@@ -1056,6 +1056,115 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
         f_0b9d28(&myCars[1], myCars[1].m124, 0);
         myCars[1].v1();
         myCars[1].active = 0x8001;
+    }
+    f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
+}
+
+
+/* The net session (src/system/NetSession.cpp): its table of members after 168 bytes. */
+struct NetMember {
+    char m0[12];
+    char mac[6];
+    char m18[22];
+};
+struct CNetSession {
+    char m0[168];
+    NetMember ent[8];
+    NetMember *FindMemberByNumber(int n);
+};
+extern CNetSession g_netSession;
+extern char D_241808[];        /* the six bytes used when a member is not found */
+extern "C" void _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(CCar *car, const char *c);
+
+/* @draft 0x03c8c8 us _ZN14CCarJobCtrlPSP16BuildNetRaceCarsEP7CarList
+   WHAT IT DOES: Builds the cars of a net race (sequence 3): the player's car and one net car
+   per other member. Each car is placed on its start grid slot as in a circuit race, the
+   player's car as type 0x1001, each other as type 0x2002 on the side its lateral offset
+   gives; every car gets its two list values, its member number, the six bytes of its member's
+   entry (the MAC address; a fixed default when the member is gone) as its colour bytes and
+   its member's name. Then the models are built and the cars set up from their specs and the
+   course's point lists, the net cars given the course's computer car line. The tables go to
+   f_0c42ac.
+   HOW: as BuildCircuitCars, without the pace table.
+   Remaining difference (1736 vs 1740 bytes, 332 of 435 words, nearly all register names):
+   global-alloc ranks the first loop's three pointers differently. Here (greg dump) the
+   list-entry pointer l + 8i has priority 555 and takes s3, the list `l` 422 takes s4 and the
+   car offset i * 10144 410 takes s5; retail has the offset in s3, l + 8i in s4 and l in s5, so
+   its offset ranks above both. Also in the member's colour bytes call retail loads otherCars
+   before the member test and adds the offset after the join (as if the argument's sum were
+   left unforced until the registers are loaded); this build adds it before the test, and
+   with the pointer in a local first both come after. Not yet worked further.
+   WAITS: no
+   entry: the list of cars; exit: the car arrays and tables built, g_playerCar set */
+void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
+{
+    float rz, rx;
+
+    BuildCars(l, 1);
+    {
+        Row r = CourseRow(raceMode);
+        void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->m16 * 2, 0);
+        memcpy(g_cellValue, rec, s_cellSize[4]);
+        rz = *(float *)g_cellValue;
+    }
+    {
+        Row r = CourseRow(raceMode);
+        void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->m16 * 2, 0);
+        memcpy(g_cellValue, rec, s_cellSize[4]);
+        rx = *(float *)g_cellValue;
+    }
+    RidgeCarSetupRace(myCars, 0x1001, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    myCars->SetListValues(l->m256, l->m264);
+    myCars->linkId = l->myLinkId;
+    _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(myCars, g_netSession.ent[0].mac);
+    strcpy(myCars->name, l->name[0]);
+    for (int i = 0; i < otherCarCount; i++) {
+        {
+            Row r = CourseRow(raceMode);
+            void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->m152[i] * 2, 0);
+            memcpy(g_cellValue, rec, s_cellSize[4]);
+            rz = *(float *)g_cellValue;
+        }
+        {
+            Row r = CourseRow(raceMode);
+            void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->m152[i] * 2, 0);
+            memcpy(g_cellValue, rec, s_cellSize[4]);
+            rx = *(float *)g_cellValue;
+        }
+        RidgeCarSetupRace(&otherCars[i], 0x2002, 0, l->other[i], (Rand(startSeed) + Rand(startSeed)) >> 1,
+                          rz < 0.0f ? -1 : 0, rz, rx);
+        otherCars[i].SetListValues(l->m272[i], l->m324[i]);
+        otherCars[i].linkId = l->linkId[i];
+        g_playerCar = myCars;
+        NetMember *m = g_netSession.FindMemberByNumber(l->linkId[i]);
+        _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], m ? m->mac : D_241808);
+        strcpy(otherCars[i].name, l->name[i]);
+    }
+    BuildCarModels();
+    RidgeMycarLoadSpec(myCars, myCars->m3028);
+    f_0ba4a4(myCars);
+    myCars->m7820 = l->m32;
+    myCars->m10088 = l->m40;
+    {
+        Row r = CourseRow(raceMode);
+        RidgeCarLoadPointLists(myCars, r.rec);
+    }
+    f_0b9e04(myCars, 0);
+    f_0b9d28(myCars, myCars->m124, 0);
+    g_bodyRecord = D_2456e0;
+    myCars->v1();
+    Pad *line = (Pad *)GetComCarLine();
+    for (int i = 0; i < otherCarCount; i++) {
+        f_0c0b3c(&otherCars[i], otherCars[i].m3028);
+        f_0ba4a4(&otherCars[i]);
+        otherCars[i].m10116 = line;
+        {
+            Row r = CourseRow(raceMode);
+            RidgeCarLoadPointLists(&otherCars[i], r.rec);
+        }
+        f_0b9e04(&otherCars[i], 0);
+        f_0b9d28(&otherCars[i], otherCars[i].m124, 0);
+        otherCars[i].v1();
     }
     f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }
