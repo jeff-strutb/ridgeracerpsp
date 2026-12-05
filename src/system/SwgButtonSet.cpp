@@ -26,16 +26,16 @@ struct Span {
         last = p + cnt;
         n = cnt;
         if (last < first)
-            for (Pair8 *q = last; q != first; ++q) {
+            for (Pair8 *q = last; q != p; ++q) {
             }
     }
 };
 
 namespace swg {
 struct ButtonController {
-    void *vt;
+    int vt;
     int m4, m8;
-    SwgTable *src;
+    int src;
     Span span;
     int m28;
     int m32;
@@ -47,19 +47,27 @@ struct ButtonController {
    WHAT IT DOES: Base-object constructor of a button controller: sets its vtable, clears two
    words, stores the source table and the table's item range (first, end = first + count, count),
    then sets a flag word to 1 and clears the last.
-   HOW: the range constructor ends in a loop over [end, first) that does nothing (it only runs
-   when the count is negative); the loop shape matches (guard end < first, then pointer != first)
-   but retail keeps `this` in a0 and the loop counter in v1 where this source copies this and
-   uses v0, and retail's loop branch is a branch-likely where ours is plain.
+   HOW: the flag stores m28 and m32 come before the range constructor: retail has them in
+   the first block, above the loop, so they cannot follow it in the source. The loop bounds
+   against the parameter `p` (a user variable), not the member `first`: reading the member in
+   the loop makes cse_around_loop copy it into a new register before the loop (one extra
+   move, size 108); against `p` the size is 104 and the loop is retail's branch-likely.
+   Fields are typed int: with pointer or long fields the stores no longer chain to the count
+   load and sched1 orders differently from retail.
+   Remaining (16 of 26 words): sched1 order of the first insns. Retail issues `this+16`, the
+   n store, the vtable lui/addiu and then the count load; here the vtable lui (priority 12,
+   the vtable store chains to the count load) comes first and the registers shift. The cause
+   in the store priorities (retail's vtable store has a lower priority than the count load) is
+   not pinned down; the stub class has no real vptr, which may be the difference.
    WAITS: no
    entry: a0 this, a1 table (+4 count, items from +20, 8 bytes each); exit: none */
 swg::ButtonController::ButtonController(SwgTable *t)
 {
-    vt = D_1a4868;
+    vt = (int)D_1a4868;
     m4 = 0;
     m8 = 0;
-    src = t;
-    span.Init(t->items, t->count);
+    src = (int)t;
     m28 = 1;
     m32 = 0;
+    span.Init(t->items, t->count);
 }

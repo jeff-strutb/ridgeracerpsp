@@ -1037,12 +1037,15 @@ struct M34 {
 extern "C" void f_0a28c4(void *m, float s);
 extern "C" void f_09fd1c(void *m, const void *q);
 
-/* A point moved by the car's body offset at +9728, w set to 1.0. */
+/* A point moved by the car's body offset at +9728, w set to 1.0. The offset is read as the
+   fields of a V4f: fields of one struct type with different names never conflict with the
+   stores to the result's other fields, so these loads have fewer dependants than p's and
+   sched2 orders them after the point's loads, as retail does (0x0b9644, 12 words -> 6). */
 static inline void BodyOffset(V4f &r, char *c, const V4f &p)
 {
-    r.x = p.x + FLT(c, 9728);
-    r.y = p.y + FLT(c, 9732);
-    r.z = p.z + FLT(c, 9736);
+    r.x = p.x + ((V4f *)(c + 9728))->x;
+    r.y = p.y + ((V4f *)(c + 9728))->y;
+    r.z = p.z + ((V4f *)(c + 9728))->z;
     r.w = 1.0f;
 }
 
@@ -1083,9 +1086,12 @@ extern "C" void f_0b94b0(void *cp)
    Builds the body matrix from the orientation quaternion (+208) and the offset position,
    keeps it at +1152 (4x3) and +576 (4x4), then moves each wheel to its offset position (less
    the ride height) transformed by the body matrix, keeping the previous positions at +2000.
-   Remaining difference: sched2 order only (12 of 225 words, same size and registers): the
-   body offset add loads p.y/p.x before +9728/+9732 in retail (here after), and in the loop
-   the +256 load and the x/z stores of the offset vector are one slot apart. */
+   Remaining difference (6 of 225 words, same size and registers): in the wheel loop retail loads
+   p.x before the p.y add and issues the add of x before the w store. Cause (sched1 dump): the
+   y chain is one insn longer (the reload of wp[i].y after the copy), so the c.y load has
+   priority 16 against 13 for the others and is issued first; its add is then ready at t=20,
+   before the p.x load, and sched2 keeps that luid order. Retail's p.x load comes first, so
+   c.y was issued one slot later there. Not found what shortens the y chain. */
 extern "C" void f_0b9644(void *cp)
 {
     char *c = (char *)cp;
