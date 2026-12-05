@@ -7,7 +7,7 @@ extern "C" {
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 namespace Radio {
 
@@ -132,7 +132,7 @@ void CInterface::f_093fe0(void *stream, void *drive)
     m4 = 0;
     m5 = 0;
     f_0f6bc0(sceKernelGetSystemTimeLow());
-    f_093f90("Radio CInterface: Random Seed:%d\n", sceKernelGetSystemTimeLow());
+    SoundDebugPrint("Radio CInterface: Random Seed:%d\n", sceKernelGetSystemTimeLow());
 }
 
 /* @implements 0x0940e8 us f_0940e8
@@ -197,7 +197,7 @@ void CInterface::f_094290()
    WHAT IT DOES: Stops the player before the race starts and remembers that. */
 void CInterface::f_0942b4()
 {
-    f_093f90("Radio CInterface: StopBeforeStart\n");
+    SoundDebugPrint("Radio CInterface: StopBeforeStart\n");
     m5 = 1;
     f_094290();
 }
@@ -274,7 +274,7 @@ int CInterface::f_0943d0(short cond)
     }
     if (c == 0) {
         if (m5) {
-            f_093f90("Radio CInterface: SetCondition: Condition[%d] is Canceled\n", 0);
+            SoundDebugPrint("Radio CInterface: SetCondition: Condition[%d] is Canceled\n", 0);
             return -1;
         }
         set = m0->m8;

@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int f_01c260(void);   /* the language */
@@ -197,7 +197,7 @@ int CTable::RequestBankScene(int bank)
     char lang[3];
     int l = f_01c260();
     if (bank < 0 || bank >= 20) {
-        f_093f90("Radio CBank: LoadRequest Failed:%d\n", bank);
+        SoundDebugPrint("Radio CBank: LoadRequest Failed:%d\n", bank);
         return -1;
     }
     switch (l) {
@@ -219,7 +219,7 @@ int CTable::RequestBankScene(int bank)
     }
     sprintf(name, "%s_%s_Free", D_1d5db8[bank], lang);
     g_sequence.RequestScene(name);
-    f_093f90("Radio CBank: LoadRequest[%s]\n", name);
+    SoundDebugPrint("Radio CBank: LoadRequest[%s]\n", name);
     return 0;
 }
 
@@ -254,13 +254,13 @@ int CTable::f_0f9c68(int bank)
         }
         sprintf(name, "%s_%s_Free", D_1d5db8[bank], lang);
         int size = g_sequence.FindScenePlayer(name)->FindFile("Bd");
-        f_093f90("Radio CBank: Transfer[%s]\n", name);
+        SoundDebugPrint("Radio CBank: Transfer[%s]\n", name);
         g_sound.f_01c458(h, size, 0, &id);
         int r = id;
         m0++;
         return r;
     }
-    f_093f90("Radio CBank: Transfer Failed:%d\n", bank);
+    SoundDebugPrint("Radio CBank: Transfer Failed:%d\n", bank);
     return -1;
 }
 
@@ -280,7 +280,7 @@ int CTable::f_0f9e04()
     if (!IsSeq(5))
         return 0;
     if (D_240910 <= 0) {
-        f_093f90("Radio CBank: ReadData Failed! Invalid ComCar Num:%d\n", D_240910);
+        SoundDebugPrint("Radio CBank: ReadData Failed! Invalid ComCar Num:%d\n", D_240910);
         return -1;
     }
     Pair c = Car(0);
@@ -325,7 +325,7 @@ int CTable::f_0f9f88()
         }
     }
     if (course < 0) {
-        f_093f90("Radio CBank: ReadData Failed! NotFound Course DataBlock:%s\n", name);
+        SoundDebugPrint("Radio CBank: ReadData Failed! NotFound Course DataBlock:%s\n", name);
         return -1;
     }
     const char *col = "SequenceNumber";
@@ -366,7 +366,7 @@ single:
                 else
                     res = 5;
             } else {
-                f_093f90("Radio CBank: ReadData Failed! Invalid Mode:%s\n", (char *)c.a);
+                SoundDebugPrint("Radio CBank: ReadData Failed! Invalid Mode:%s\n", (char *)c.a);
                 res = -1;
             }
         }

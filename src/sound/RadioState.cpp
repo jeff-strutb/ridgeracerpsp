@@ -6,7 +6,7 @@
    between scripts. When the next script is on the other channel the two players are swapped
    so the next file can be prepared while the current one plays. */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int f_10ab7c(signed char speaker);
@@ -190,14 +190,14 @@ int CState::f_0f8808(int ch, int ch2)
 {
     f_0f9560();
     if (ch < 0 || ch >= 1) {
-        f_093f90("RadioState: StateManager Initialize Failed! Invalid Ch[%d]\n", ch);
+        SoundDebugPrint("RadioState: StateManager Initialize Failed! Invalid Ch[%d]\n", ch);
         return -1;
     }
     f_0f997c(m20[0], ch, 0);
     m8 = -1;
     m0 = ch;
     if (ch2 >= 1) {
-        f_093f90("RadioState: StateManager Initialize Failed! Invalid Another Ch[%d]\n", ch2);
+        SoundDebugPrint("RadioState: StateManager Initialize Failed! Invalid Another Ch[%d]\n", ch2);
         return -1;
     }
     if (ch2 >= 0)
@@ -371,7 +371,7 @@ int CState::f_0f8b90()
         return -1;
     m44 = m40;
     m40 = 12;
-    f_093f90("RadioState: PauseOn Stream Ch[%d]\n", m8);
+    SoundDebugPrint("RadioState: PauseOn Stream Ch[%d]\n", m8);
     return 0;
 }
 
@@ -383,7 +383,7 @@ int CState::f_0f8c0c()
         if (f_0f9960(m12) < 0)
             return -1;
         m40 = m44;
-        f_093f90("RadioState: PauseOff Stream Ch[%d]\n", m8);
+        SoundDebugPrint("RadioState: PauseOff Stream Ch[%d]\n", m8);
         return 0;
     }
     return -1;
@@ -479,11 +479,11 @@ void CState::f_0f8df4()
     int spk = m64.e[m52].ent->m17;
     int ch = f_10ab7c(spk);
     if (ch < 0) {
-        f_093f90("RadioState: Invalid StreamCh:%d. Speaker:%d\n", ch, spk);
+        SoundDebugPrint("RadioState: Invalid StreamCh:%d. Speaker:%d\n", ch, spk);
         m40 = 13;
     }
     if (f_0f9984(m12, ch) < 0) {
-        f_093f90("RadioState: CheckCh Failed! SetStreamCh Failed\n");
+        SoundDebugPrint("RadioState: CheckCh Failed! SetStreamCh Failed\n");
         m40 = 13;
     }
     m8 = ch;
@@ -498,12 +498,12 @@ void CState::f_0f8eac()
     int spk = m64.e[m52].ent->m17;
     int ch = f_10ab7c(spk);
     if (ch < 0) {
-        f_093f90("RadioState: Invalid StreamCh:%d. Speaker:%d\n", ch, spk);
+        SoundDebugPrint("RadioState: Invalid StreamCh:%d. Speaker:%d\n", ch, spk);
         m40 = 13;
     }
     if (m16 == 0) {
         if (f_0f9984(m12, ch) < 0) {
-            f_093f90("RadioState: CheckCh2 Failed! SetStreamCh Failed\n");
+            SoundDebugPrint("RadioState: CheckCh2 Failed! SetStreamCh Failed\n");
             m40 = 13;
         }
     }
@@ -536,23 +536,23 @@ void CState::f_0f8f6c()
                 goto done;
             }
             if (++m224 >= 6) {
-                f_093f90("RadioState: StreamReady Failed! RetryCnt %d\n", m224);
+                SoundDebugPrint("RadioState: StreamReady Failed! RetryCnt %d\n", m224);
                 m40 = 10;
                 m60 = 0;
             }
         } else {
-            f_093f90("RadioState: GetPlayFile Failed!\n");
+            SoundDebugPrint("RadioState: GetPlayFile Failed!\n");
             m40 = 10;
         }
     } else if (num == 0) {
         if (m60 > 0) {
             m40 = 9;
-            f_093f90("RadioState: LinkIndex[%d/%d] BlankCnt[%d]\n", m52, m56, m60);
+            SoundDebugPrint("RadioState: LinkIndex[%d/%d] BlankCnt[%d]\n", m52, m56, m60);
         } else {
             m40 = 10;
         }
     } else {
-        f_093f90("RadioState: Invalid FileNum:%d\n", num);
+        SoundDebugPrint("RadioState: Invalid FileNum:%d\n", num);
         m40 = 13;
     }
 done:
@@ -589,18 +589,18 @@ void CState::f_0f910c()
         if (tbl >= 0 && scr >= 0) {
             m40 = 5;
         } else {
-            f_093f90("RadioState: GetPlayFile Failed!\n");
+            SoundDebugPrint("RadioState: GetPlayFile Failed!\n");
             m40 = 10;
         }
     } else if (num == 0) {
         if (m60 > 0) {
             m40 = 9;
-            f_093f90("RadioState: LinkIndex[%d/%d] BlankCnt[%d]\n", m52, m56, m60);
+            SoundDebugPrint("RadioState: LinkIndex[%d/%d] BlankCnt[%d]\n", m52, m56, m60);
         } else {
             m40 = 10;
         }
     } else {
-        f_093f90("RadioState: Invalid FileNum:%d\n", num);
+        SoundDebugPrint("RadioState: Invalid FileNum:%d\n", num);
         m40 = 13;
     }
     D_27f0a0 = 0;
@@ -618,7 +618,7 @@ void CState::f_0f9210()
     }
     m232 += 16;
     if (m232 >= 10000) {
-        f_093f90("RadioState: IsReady Time Up! %d\n", m232);
+        SoundDebugPrint("RadioState: IsReady Time Up! %d\n", m232);
         m40 = 13;
     }
 }
@@ -652,7 +652,7 @@ void CState::f_0f92b8()
             m40 = 8;
             m224 = 0;
         } else if (++m224 >= 6) {
-            f_093f90("RadioState: StreamReady Failed! RetryCnt %d\n", m224);
+            SoundDebugPrint("RadioState: StreamReady Failed! RetryCnt %d\n", m224);
             m40 = 10;
             m60 = 0;
         }
@@ -671,7 +671,7 @@ void CState::f_0f93b8()
     }
     m236 += 16;
     if (m236 >= 20000) {
-        f_093f90("RadioState: IsEnd Time Up! %d\n", m236);
+        SoundDebugPrint("RadioState: IsEnd Time Up! %d\n", m236);
         m40 = 13;
     }
 }
@@ -706,7 +706,7 @@ void CState::f_0f9444()
     } else {
         if (m228) {
             f_0f9560();
-            f_093f90("RadioState: Reserve Stop\n\n");
+            SoundDebugPrint("RadioState: Reserve Stop\n\n");
             return;
         }
         if (m60 > 0) {
@@ -716,7 +716,7 @@ void CState::f_0f9444()
         j++;
         if (j >= m56) {
             f_0f9560();
-            f_093f90("RadioState: End\n\n");
+            SoundDebugPrint("RadioState: End\n\n");
             return;
         }
         m40 = 11;
@@ -746,7 +746,7 @@ void CState::f_0f9530()
 void CState::f_0f9538()
 {
     f_0f9560();
-    f_093f90("RadioState: Error: Radio State\n");
+    SoundDebugPrint("RadioState: Error: Radio State\n");
 }
 
 /* @implements 0x0f9560 us f_0f9560

@@ -7,7 +7,7 @@
 
 #include <string.h>
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 int f_0f6b90(void);     /* the random number */
 
 extern "C" {
@@ -165,7 +165,7 @@ void CBgm::f_096368(Pair course)
         memcpy(g_cellValue, f, s_cellSize[1]);
         int bgm = g_cellValue[0];
         m300 = bgm;
-        f_093f90("Stream CBgm: Setup: Course BGM:%d\n", bgm);
+        SoundDebugPrint("Stream CBgm: Setup: Course BGM:%d\n", bgm);
     }
     m304 = 0;
     m313 = 0;
@@ -192,7 +192,7 @@ int CBgm::f_096434(int menu)
         m308 = 0;
         return -1;
     }
-    f_093f90("Stream CBgm: StartGame: BGM:%d MenuNo:%d\n", m296, m292);
+    SoundDebugPrint("Stream CBgm: StartGame: BGM:%d MenuNo:%d\n", m296, m292);
     m304 = 0;
     m312 = 0;
     return f_094768(m296);
@@ -208,7 +208,7 @@ int CBgm::f_0964c4(int menu)
         return -1;
     if (disc == 1)
         return -1;
-    f_093f90("Stream CBgm: StartAvPlayer: BGM:%d MenuNo:%d\n", m296, m292);
+    SoundDebugPrint("Stream CBgm: StartAvPlayer: BGM:%d MenuNo:%d\n", m296, m292);
     m304 = 0;
     m312 = 0;
     return f_094768(m296);
@@ -223,7 +223,7 @@ int CBgm::f_09654c()
         m308 = 0;
         return -1;
     }
-    f_093f90("Stream CBgm: StartReplay: BGM:%d MenuNo:%d\n", m296, m292);
+    SoundDebugPrint("Stream CBgm: StartReplay: BGM:%d MenuNo:%d\n", m296, m292);
     m304 = 0;
     m312 = 0;
     return f_094768(m296);
@@ -233,7 +233,7 @@ int CBgm::f_09654c()
    WHAT IT DOES: Fades the race's music out over 1500. */
 int CBgm::f_0965b4()
 {
-    f_093f90("Stream CBgm: FadeOutGame\n");
+    SoundDebugPrint("Stream CBgm: FadeOutGame\n");
     return f_094d6c(1500);
 }
 
@@ -241,7 +241,7 @@ int CBgm::f_0965b4()
    WHAT IT DOES: Clears the track and fades the replay's music out over 1500. */
 int CBgm::f_0965ec()
 {
-    f_093f90("Stream CBgm: FadeOutReplay\n");
+    SoundDebugPrint("Stream CBgm: FadeOutReplay\n");
     f_096d38();
     return f_094d6c(1500);
 }
@@ -341,7 +341,7 @@ int CBgm::f_0967c4()
         if (D_240910 > 0) {
             r = IsPackman(GetS(0));
         } else {
-            f_093f90("CBgm: IsPackman Failed! Invalid ComCar Num:%d\n", D_240910);
+            SoundDebugPrint("CBgm: IsPackman Failed! Invalid ComCar Num:%d\n", D_240910);
             r = false;
         }
     } else {
@@ -378,7 +378,7 @@ int CBgm::f_09694c()
         return 0;
     if (f_094ed8(m308) < 0)
         return -1;
-    f_093f90("Stream CBgm: RetryPauseOff Success\n");
+    SoundDebugPrint("Stream CBgm: RetryPauseOff Success\n");
     m304 = 0;
     return 0;
 }
@@ -394,7 +394,7 @@ int CBgm::f_0969ac()
             m312 = disc;
             if (!m313)
                 f_096a6c();
-            f_093f90("StreamInterface: No Disc!\n");
+            SoundDebugPrint("StreamInterface: No Disc!\n");
         }
     } else if (disc == 0) {
         m312 = 0;
@@ -404,7 +404,7 @@ int CBgm::f_0969ac()
             else
                 f_096ab4();
         }
-        f_093f90("StreamInterface: Disc Ok\n");
+        SoundDebugPrint("StreamInterface: Disc Ok\n");
     }
     return 0;
 }
@@ -447,7 +447,7 @@ int CBgm::f_096b04(int menu)
     int r;
     switch (m292) {
     case 0:
-        f_093f90("Stream CBgm: StartGame: BGM OFF\n");
+        SoundDebugPrint("Stream CBgm: StartGame: BGM OFF\n");
         m296 = -1;
         break;
     case 31:
@@ -482,7 +482,7 @@ int CBgm::f_096b04(int menu)
         m296--;
     if (m296 < 0)
         return -1;
-    f_093f90("Stream CBgm: SelectNo: BGM:%d MenuNo:%d\n", m296, m292);
+    SoundDebugPrint("Stream CBgm: SelectNo: BGM:%d MenuNo:%d\n", m296, m292);
     return 0;
 }
 

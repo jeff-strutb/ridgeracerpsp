@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int f_110f58(int stream, const char *name, int id);
@@ -159,7 +159,7 @@ CStreamBase::~CStreamBase()
 int CStreamBase::f_094604(int ch, int pack)
 {
     if (f_0946b4(ch) < 0) {
-        f_093f90("StreamBase: Init Failed\n");
+        SoundDebugPrint("StreamBase: Init Failed\n");
         return -1;
     }
     if (D_242ca0 && D_242ca0->f_095a94(pack) == 1) {
@@ -178,7 +178,7 @@ int CStreamBase::f_0946b4(int ch)
 {
     int r;
     if (ch < 0 || ch >= 1) {
-        f_093f90("StreamBase: Set Ch Failed! Invalid Ch[%d]\n", ch);
+        SoundDebugPrint("StreamBase: Set Ch Failed! Invalid Ch[%d]\n", ch);
         r = -1;
     } else {
         m8 = ch;
@@ -195,7 +195,7 @@ int CStreamBase::f_0946b4(int ch)
 int CStreamBase::f_094704(int pack)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamBase: SetPackFile Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamBase: SetPackFile Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     if (m280 != pack) {
@@ -213,12 +213,12 @@ int CStreamBase::f_094768(int a)
     if (D_242ca4->m0 != 1)
         return -1;
     if (f_095538(a) < 0) {
-        f_093f90("StreamBase: Start Failed!\n");
+        SoundDebugPrint("StreamBase: Start Failed!\n");
         return -1;
     }
     int r = f_110f58(m8, m16, m12);
     if (r < 0) {
-        f_093f90("StreamBase: Start Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: Start Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
         return -1;
     }
     f_0956dc(m8);
@@ -232,12 +232,12 @@ int CStreamBase::f_094804(int a)
     if (D_242ca4->m0 != 1)
         return -1;
     if (f_095538(a) < 0) {
-        f_093f90("StreamBase: Ready Failed!\n");
+        SoundDebugPrint("StreamBase: Ready Failed!\n");
         return -1;
     }
     int r = f_111160(m8, m16, m12);
     if (r < 0) {
-        f_093f90("StreamBase: Ready Failed! nuSoundStreamReady ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: Ready Failed! nuSoundStreamReady ERROR CODE:0x%x\n", r);
         return -1;
     }
     f_0956dc(m8);
@@ -251,12 +251,12 @@ int CStreamBase::f_0948a0(int a, int fade)
     if (D_242ca4->m0 != 1)
         return -1;
     if (f_095538(a) < 0) {
-        f_093f90("StreamBase: FadeStart Failed!\n");
+        SoundDebugPrint("StreamBase: FadeStart Failed!\n");
         return -1;
     }
     int r = f_1117d0(m8, m16, m12, fade);
     if (r < 0) {
-        f_093f90("StreamBase: Ready Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: Ready Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
         return -1;
     }
     f_0956dc(m8);
@@ -279,25 +279,25 @@ int CStreamBase::f_094948(int a, int buf)
     if (D_242ca4->m0 != 1)
         return -1;
     if (f_095538(a) < 0) {
-        f_093f90("StreamBase: StartPreLoad Failed!\n");
+        SoundDebugPrint("StreamBase: StartPreLoad Failed!\n");
         return -1;
     }
     if (buf == 0) {
-        f_093f90("StreamBase: Warning: StartPreLoad Failed! Not Alloc Buff\n");
+        SoundDebugPrint("StreamBase: Warning: StartPreLoad Failed! Not Alloc Buff\n");
     } else if (m272 > 0) {
         r = f_111acc(m8, m16, m12, buf, m272);
         if (r < 0) {
-            f_093f90("StreamBase: StartPreLoad Failed! nuSoundStreamStartPreLoad ERROR CODE:0x%x\n", r);
+            SoundDebugPrint("StreamBase: StartPreLoad Failed! nuSoundStreamStartPreLoad ERROR CODE:0x%x\n", r);
             return -1;
         }
         f_0956dc(m8);
         return 0;
     } else {
-        f_093f90("StreamBase: Warning: StartPreLoad Failed! Invalid BuffSize[%d]\n");
+        SoundDebugPrint("StreamBase: Warning: StartPreLoad Failed! Invalid BuffSize[%d]\n");
     }
     r = f_110f58(m8, m16, m12);
     if (r < 0) {
-        f_093f90("StreamBase: StartPreLoad Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: StartPreLoad Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
         return -1;
     }
     f_0956dc(m8);
@@ -315,25 +315,25 @@ int CStreamBase::f_094a34(int a, int fade, int buf)
     if (D_242ca4->m0 != 1)
         return -1;
     if (f_095538(a) < 0) {
-        f_093f90("StreamBase: FadeStartPreLoad Failed!\n");
+        SoundDebugPrint("StreamBase: FadeStartPreLoad Failed!\n");
         return -1;
     }
     if (buf == 0) {
-        f_093f90("StreamBase: Warning: FadeStartPreLoad Failed! Not Alloc Buff\n");
+        SoundDebugPrint("StreamBase: Warning: FadeStartPreLoad Failed! Not Alloc Buff\n");
     } else if (m272 > 0) {
         r = f_111ae8(m8, m16, m12, fade, buf, m272);
         if (r < 0) {
-            f_093f90("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStartPreLoad ERROR CODE:0x%x\n", r);
+            SoundDebugPrint("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStartPreLoad ERROR CODE:0x%x\n", r);
             return -1;
         }
         f_0956dc(m8);
         return 0;
     } else {
-        f_093f90("StreamBase: Warning: FadeStartPreLoad Failed! Invalid BuffSize[%d]\n");
+        SoundDebugPrint("StreamBase: Warning: FadeStartPreLoad Failed! Invalid BuffSize[%d]\n");
     }
     r = f_1117d0(m8, m16, m12, fade);
     if (r < 0) {
-        f_093f90("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
         return -1;
     }
     f_0956dc(m8);
@@ -348,7 +348,7 @@ int CStreamBase::f_094b34(int a, int cursor)
         return -1;
     int r = f_1115ac(m8, cursor);
     if (r < 0) {
-        f_093f90("StreamBase: StartSetCursor Failed! nuSoundStreamSetPlayCursor ERROR CODE:0x%x \n", r);
+        SoundDebugPrint("StreamBase: StartSetCursor Failed! nuSoundStreamSetPlayCursor ERROR CODE:0x%x \n", r);
         return -1;
     }
     return 0;
@@ -362,7 +362,7 @@ int CStreamBase::f_094ba0(int a, int cursor)
         return -1;
     int r = f_1115ac(m8, cursor);
     if (r < 0) {
-        f_093f90("StreamBase: ReadySetCursor Failed! nuSoundStreamSetPlayCursor ERROR CODE:0x%x \n", r);
+        SoundDebugPrint("StreamBase: ReadySetCursor Failed! nuSoundStreamSetPlayCursor ERROR CODE:0x%x \n", r);
         return -1;
     }
     return 0;
@@ -376,7 +376,7 @@ int CStreamBase::f_094c0c(int a, int cursor, int fade)
         return -1;
     int r = f_1115ac(m8, cursor);
     if (r < 0) {
-        f_093f90("StreamBase: FadeStartSetCursor Failed! nuSoundStreamSetPlayCursor ERROR CODE:0x%x \n", r);
+        SoundDebugPrint("StreamBase: FadeStartSetCursor Failed! nuSoundStreamSetPlayCursor ERROR CODE:0x%x \n", r);
         return -1;
     }
     return 0;
@@ -387,12 +387,12 @@ int CStreamBase::f_094c0c(int a, int cursor, int fade)
 int CStreamBase::f_094c7c()
 {
     if (!f_094f84()) {
-        f_093f90("StreamBase: Go Failed! Status is Not Ready \n");
+        SoundDebugPrint("StreamBase: Go Failed! Status is Not Ready \n");
         return -1;
     }
     int r = f_111228(m8);
     if (r < 0) {
-        f_093f90("StreamBase: Go Failed! nuSoundStreamGo ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: Go Failed! nuSoundStreamGo ERROR CODE:0x%x\n", r);
         return -1;
     }
     return 0;
@@ -403,12 +403,12 @@ int CStreamBase::f_094c7c()
 int CStreamBase::f_094cec(int fade)
 {
     if (!f_094f84()) {
-        f_093f90("StreamBase: FadeGo Failed! Status is Not Ready \n");
+        SoundDebugPrint("StreamBase: FadeGo Failed! Status is Not Ready \n");
         return -1;
     }
     int r = f_111868(m8, fade);
     if (r < 0) {
-        f_093f90("StreamBase: FadeGo Failed! nuSoundStreamFadeGo ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: FadeGo Failed! nuSoundStreamFadeGo ERROR CODE:0x%x\n", r);
         return -1;
     }
     return 0;
@@ -420,7 +420,7 @@ int CStreamBase::f_094d6c(int fade)
 {
     int r = f_1112b0(m8, fade);
     if (r < 0) {
-        f_093f90("StreamBase: FadeOut Failed! nuSoundStreamFadeOut ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: FadeOut Failed! nuSoundStreamFadeOut ERROR CODE:0x%x\n", r);
         return -1;
     }
     return 0;
@@ -432,7 +432,7 @@ int CStreamBase::f_094db0()
 {
     int r = f_111030(m8);
     if (r < 0) {
-        f_093f90("StreamBase: Stop Failed! nuSoundStreamStop ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: Stop Failed! nuSoundStreamStop ERROR CODE:0x%x\n", r);
         return -1;
     }
     return 0;
@@ -444,10 +444,10 @@ int CStreamBase::f_094df4()
 {
     int r = f_1110c8(m8, 1);
     if (r < 0) {
-        f_093f90("StreamBase: PausOn Failed! nuSoundStreamSetPause ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: PausOn Failed! nuSoundStreamSetPause ERROR CODE:0x%x\n", r);
         return -1;
     }
-    f_093f90("StreamBase: PauseOn\n");
+    SoundDebugPrint("StreamBase: PauseOn\n");
     return 0;
 }
 
@@ -457,10 +457,10 @@ int CStreamBase::f_094e44()
 {
     int r = f_1110c8(m8, 0);
     if (r < 0) {
-        f_093f90("StreamBase: PausOff Failed! nuSoundStreamSetPause ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: PausOff Failed! nuSoundStreamSetPause ERROR CODE:0x%x\n", r);
         return -1;
     }
-    f_093f90("StreamBase: PauseOff\n");
+    SoundDebugPrint("StreamBase: PauseOff\n");
     return 0;
 }
 
@@ -470,7 +470,7 @@ int CStreamBase::f_094e94(int volume)
 {
     int r = f_111774(m8, volume);
     if (r < 0) {
-        f_093f90("StreamBase: ChangeVolume Failed! nuSoundStreamChangeVolume ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: ChangeVolume Failed! nuSoundStreamChangeVolume ERROR CODE:0x%x\n", r);
         return -1;
     }
     return 0;
@@ -483,12 +483,12 @@ int CStreamBase::f_094ed8(int cursor)
     if (D_242ca4->m0 != 1)
         return -1;
     if (cursor < 0) {
-        f_093f90("StreamBase: StartContinue Failed! Invalid Cursor[%d]\n", cursor);
+        SoundDebugPrint("StreamBase: StartContinue Failed! Invalid Cursor[%d]\n", cursor);
         return -1;
     }
     int r = f_110f58(m8, m16, m12);
     if (r < 0) {
-        f_093f90("StreamBase: StartContinue Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: StartContinue Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
         return -1;
     }
     f_1115ac(m8, f_095624(cursor, 0));
@@ -529,10 +529,10 @@ int CStreamBase::f_095004(int ch)
 {
     int r;
     if (ch < 0 || ch >= 1) {
-        f_093f90("StreamBase: SetCrossFadeCh Failed! Invalid Ch[%d]\n", ch);
+        SoundDebugPrint("StreamBase: SetCrossFadeCh Failed! Invalid Ch[%d]\n", ch);
         r = -1;
     } else if (m4 == ch) {
-        f_093f90("StreamBase: SetCrossFadeCh Failed! Ch[%d] equal Default\n", ch);
+        SoundDebugPrint("StreamBase: SetCrossFadeCh Failed! Ch[%d] equal Default\n", ch);
         r = -1;
     } else {
         m284 = 1;
@@ -556,11 +556,11 @@ void CStreamBase::f_09505c()
 int CStreamBase::f_095090(int ch)
 {
     if (!m284) {
-        f_093f90("StreamBase: Set AnotherCh Failed! Not CrossFade Mode\n");
+        SoundDebugPrint("StreamBase: Set AnotherCh Failed! Not CrossFade Mode\n");
         return -1;
     }
     if (ch < 0 || ch >= 1) {
-        f_093f90("StreamBase: Set AnotherCh Failed! Invalid Ch[%d]\n", ch);
+        SoundDebugPrint("StreamBase: Set AnotherCh Failed! Invalid Ch[%d]\n", ch);
         return -1;
     }
     m288 = ch;
@@ -594,7 +594,7 @@ int CStreamBase::f_09510c(int a, int cursor, int fade)
                 return -1;
         }
     } else {
-        f_093f90("StreamBase: Cannot CrossFade! Not CrossFade Mode\n");
+        SoundDebugPrint("StreamBase: Cannot CrossFade! Not CrossFade Mode\n");
         if (cursor) {
             if (f_094b34(a, cursor) < 0)
                 return -1;
@@ -634,7 +634,7 @@ int CStreamBase::f_09527c(int a, int cursor, int fade)
         f_0946b4(m288);
         m288 = old;
     } else {
-        f_093f90("StreamBase: Cannot CrossFade! Not CrossFade Mode\n");
+        SoundDebugPrint("StreamBase: Cannot CrossFade! Not CrossFade Mode\n");
     }
     if (cursor) {
         if (f_094b34(a, cursor) < 0)
@@ -653,11 +653,11 @@ int CStreamBase::f_095330()
 {
     int other = m288;
     if (f_095090(m8) < 0) {
-        f_093f90("StreamBase: ExchangeCh Failed! SetAnotherCh Error\n");
+        SoundDebugPrint("StreamBase: ExchangeCh Failed! SetAnotherCh Error\n");
         return -1;
     }
     if (f_0946b4(other) < 0) {
-        f_093f90("StreamBase: ExchangeCh Failed! SetStreamCh Error\n");
+        SoundDebugPrint("StreamBase: ExchangeCh Failed! SetStreamCh Error\n");
         return -1;
     }
     return 0;
@@ -703,11 +703,11 @@ int CStreamBase::f_095448()
     StreamInfo info;
     int r = f_1113e4(m8, &info);
     if (r < 0) {
-        f_093f90("StreamBase: GetPlayCursor Failed! nuSoundGetParam ERROR CODE:0x%x\n", r);
+        SoundDebugPrint("StreamBase: GetPlayCursor Failed! nuSoundGetParam ERROR CODE:0x%x\n", r);
         return -1;
     }
     if (info.m16 == 0) {
-        f_093f90("StreamBase: GetPlayCursor Failed! Not Play\n");
+        SoundDebugPrint("StreamBase: GetPlayCursor Failed! Not Play\n");
         return -1;
     }
     return info.m32;
@@ -754,11 +754,11 @@ int CStreamBase::f_095598(int size)
 {
     int rem = size % 2048;
     if (size <= 0) {
-        f_093f90("StreamBase: SetPreLoadBuffSize Failed! Invalid Size:%d\n", size);
+        SoundDebugPrint("StreamBase: SetPreLoadBuffSize Failed! Invalid Size:%d\n", size);
         return -1;
     }
     if (rem > 0)
-        f_093f90("StreamBase: Warning: SetPreLoadBuffSize Size:%d Remainder:%d\n", size, rem);
+        SoundDebugPrint("StreamBase: Warning: SetPreLoadBuffSize Size:%d Remainder:%d\n", size, rem);
     m272 = size - rem;
     return 0;
 }

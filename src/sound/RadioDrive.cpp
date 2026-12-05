@@ -52,7 +52,7 @@ struct RadioCorner {
     int m12;
 };
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 class RadioDrive {
 public:
@@ -123,7 +123,7 @@ int RadioDrive::f_09384c(void *data)
     int r = -1;
     if (data) {
         m0 = (RadioBin *)data;
-        f_093f90("RadioDrive: Init:0x%x \n", data);
+        SoundDebugPrint("RadioDrive: Init:0x%x \n", data);
         r = 0;
     }
     m4 = -1;
@@ -146,7 +146,7 @@ int RadioDrive::f_0938ac(const char *course)
     int i, j;
     if (!course) {
         m4 = -1;
-        f_093f90("RadioDrive: Setup Failed! szCourse is NULL \n");
+        SoundDebugPrint("RadioDrive: Setup Failed! szCourse is NULL \n");
         return -1;
     }
     for (i = 0; i < 24; i++) {
@@ -158,7 +158,7 @@ int RadioDrive::f_0938ac(const char *course)
             else
                 r.rec = 0;
             m8 = (int)r.rec;
-            f_093f90("RadioDrive: Setup Course[%s] index[%i]\n", r.rec, m4);
+            SoundDebugPrint("RadioDrive: Setup Course[%s] index[%i]\n", r.rec, m4);
             char *f = g_courseDataBase.Get("LastCornerRzp", r.rec, 0, 0);
             int size = s_cellSize[4];
             memcpy(g_cellValue, f, size);
@@ -184,7 +184,7 @@ int RadioDrive::f_0938ac(const char *course)
             return 0;
         }
     }
-    f_093f90("RadioDrive: Setup Failed! szCourse[%s] is not Found \n", course);
+    SoundDebugPrint("RadioDrive: Setup Failed! szCourse[%s] is not Found \n", course);
     return -1;
 }
 
@@ -192,7 +192,7 @@ int RadioDrive::f_0938ac(const char *course)
    WHAT IT DOES: Clears the course selection. */
 void RadioDrive::f_093b74()
 {
-    f_093f90("RadioDrive: Reset \n");
+    SoundDebugPrint("RadioDrive: Reset \n");
     m4 = -1;
     m8 = 0;
 }
@@ -284,11 +284,11 @@ RadioSub *RadioDrive::f_093cc8(int course)
         if (m0) {
             s = &m0->sub[course];
         } else {
-            f_093f90("RadioDrive: GetSubHeader Failed! BinData is NULL \n");
+            SoundDebugPrint("RadioDrive: GetSubHeader Failed! BinData is NULL \n");
             s = 0;
         }
     } else {
-        f_093f90("RadioDrive: GetSubHeader Failed! Invalid CourseIndex:%d \n", course);
+        SoundDebugPrint("RadioDrive: GetSubHeader Failed! Invalid CourseIndex:%d \n", course);
         s = 0;
     }
     return s;
@@ -324,7 +324,7 @@ RadioCorner *RadioDrive::f_093d88(int course, int point, int cls)
     if (!s)
         return 0;
     if (point < 0 || point >= s->points) {
-        f_093f90("RadioDrive: GetCornerAddr Failed! Invalid Point[%d]\n", point);
+        SoundDebugPrint("RadioDrive: GetCornerAddr Failed! Invalid Point[%d]\n", point);
         return 0;
     }
     int c = f_093f14(cls);
@@ -390,7 +390,7 @@ int RadioDrive::f_093f14(int cls)
 {
     if (cls >= 1 && cls <= 7)
         return cls - 1;
-    f_093f90("RadioDrive: ConvertCarClass Failed! Invalid CarClass:%d \n", cls);
+    SoundDebugPrint("RadioDrive: ConvertCarClass Failed! Invalid CarClass:%d \n", cls);
     return -1;
 }
 
@@ -411,8 +411,8 @@ void RadioDrive::f_093f4c()
     }
 }
 
-/* @implements 0x093f90 us f_093f90
+/* @implements 0x093f90 us _Z15SoundDebugPrintPKcz
    WHAT IT DOES: The debug print; empty in the retail build. */
-void f_093f90(const char *fmt, ...)
+void SoundDebugPrint(const char *fmt, ...)
 {
 }

@@ -7,7 +7,7 @@
 int f_10ab7c(int);
 int f_10abd0();
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 /* The speech queue (its own object file). */
@@ -316,7 +316,7 @@ int CPlayer::f_0f703c()
         int ch = f_10ab7c(spk);
         unsigned char *flags = n->m12;
         if (ch < 0) {
-            f_093f90("RadioManager: Invalid Stream Ch:%d Speaker:%d\n", ch, spk);
+            SoundDebugPrint("RadioManager: Invalid Stream Ch:%d Speaker:%d\n", ch, spk);
             f_0f7f00(m4);
         } else {
             int sel = FindFreeSelect(ch);
@@ -396,7 +396,7 @@ int CPlayer::QueueConditions(unsigned short voice, const short *conds, unsigned 
     e = ents[0];
     void *t = f_10af20(m12, voice, e->m6);
     if (!t) {
-        f_093f90("RadioManager: SetScriptArray Failed! GetTabelCondition Failed \n");
+        SoundDebugPrint("RadioManager: SetScriptArray Failed! GetTabelCondition Failed \n");
         return -1;
     }
     return f_0f7da8(m4, ents, recs, n, t, -1) < 0 ? -1 : 0;
@@ -432,7 +432,7 @@ int CPlayer::f_0f74c0(Ent *p)
             void *a = f_0f7cc4(m4, i, j);
             if (a) {
                 if (f_10b6f0(m12, p, a) == 1) {
-                    f_093f90("RadioManager: Addr IN QUE no: %d\n", p->m2);
+                    SoundDebugPrint("RadioManager: Addr IN QUE no: %d\n", p->m2);
                     return 1;
                 }
             }
@@ -637,10 +637,10 @@ int CPlayer::f_0f7860(unsigned short voice, short cond, Opt *opt, int b)
             if (f_0f7da8(m4, ents, recs, n, t, b) >= 0)
                 return 0;
         } else {
-            f_093f90("RadioManager: Add Que Failed! GetTabelCondition Failed \n");
+            SoundDebugPrint("RadioManager: Add Que Failed! GetTabelCondition Failed \n");
         }
     } else {
-        f_093f90("RadioManager: AddQue Failed! Now Cannot AddQue\n");
+        SoundDebugPrint("RadioManager: AddQue Failed! Now Cannot AddQue\n");
     }
     return -1;
 }

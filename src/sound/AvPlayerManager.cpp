@@ -6,10 +6,11 @@
    voices. A state machine steps the DJ line, the track's fade in and out and the music
    playback of the music player at D_242cb0. */
 
+void SoundDebugPrint(const char *fmt, ...);
+
 int GetLanguage();
 
 extern "C" {
-void f_093f90(const char *fmt, ...);
 void f_0fa28c(void *voice);
 int f_0f6b90(void);
 int f_077b0c(void *info, int disc, int track);
@@ -126,10 +127,10 @@ CAvPlayerManager::CAvPlayerManager()
 int CAvPlayerManager::f_0981fc(int disc)
 {
     if (f_0990c8(disc) < 0) {
-        f_093f90("CAvPlayerManager: Init Failed! Invalid Disc[%d]\n", disc);
+        SoundDebugPrint("CAvPlayerManager: Init Failed! Invalid Disc[%d]\n", disc);
         return -1;
     }
-    f_093f90("CAvPlayerManager: Init Disc[%d]\n", disc);
+    SoundDebugPrint("CAvPlayerManager: Init Disc[%d]\n", disc);
     f_0990d8();
     m4 = disc;
     if (disc == 6) {
@@ -527,11 +528,11 @@ int CAvPlayerManager::f_098cbc()
     case 3: tone = 3; break;
     }
     if (bank < 0) {
-        f_093f90("CAvPlayerManager: KeyOnStartDj Failed! Invalid BankId[%d]\n", bank);
+        SoundDebugPrint("CAvPlayerManager: KeyOnStartDj Failed! Invalid BankId[%d]\n", bank);
         return -1;
     }
     if (tone < 0) {
-        f_093f90("CAvPlayerManager: KeyOnStartDj Failed! Invalid ToneNo[%d]\n", tone);
+        SoundDebugPrint("CAvPlayerManager: KeyOnStartDj Failed! Invalid ToneNo[%d]\n", tone);
         return -1;
     }
     m220.f_0fa2e8(bank, tone);
@@ -553,11 +554,11 @@ int CAvPlayerManager::f_098db0()
     case 3: tone = 7; break;
     }
     if (bank < 0) {
-        f_093f90("CAvPlayerManager: KeyOnNextDj Failed! Invalid BankId[%d]\n", bank);
+        SoundDebugPrint("CAvPlayerManager: KeyOnNextDj Failed! Invalid BankId[%d]\n", bank);
         return -1;
     }
     if (tone < 0) {
-        f_093f90("CAvPlayerManager: KeyOnNextDj Failed! Invalid ToneNo[%d]\n", tone);
+        SoundDebugPrint("CAvPlayerManager: KeyOnNextDj Failed! Invalid ToneNo[%d]\n", tone);
         return -1;
     }
     m220.f_0fa2e8(bank, tone);

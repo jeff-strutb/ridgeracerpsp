@@ -3,7 +3,7 @@
    the manager that creates and deletes the state and the stream data (one global object).
    The manager also prints the background music's disc and track for debugging. */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 void f_095660(int ch);
 void f_0956a8();
 

@@ -3,7 +3,7 @@
    id or handle, volume, pan, pitch, fades, finished test) and reports their error codes;
    the voice manager's calls pause, resume and key off every voice. */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 /* The sound library (nuSound). */
@@ -67,7 +67,7 @@ int CVoice::f_0fa294(unsigned int key)
 {
     int r = f_10c004(key >> 16, key, this);
     if (r < 0) {
-        f_093f90("CVoice: KeyOn Failed! nuSoundKeyOnID Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: KeyOn Failed! nuSoundKeyOnID Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -79,7 +79,7 @@ int CVoice::f_0fa2e8(unsigned short bank, unsigned short tone)
 {
     int r = f_10c004(bank, tone, this);
     if (r < 0) {
-        f_093f90("CVoice: KeyOnID Failed! nuSoundKeyOnID ErrorCode[0x%x] BankId[%d] ToneNo[%d]\n", r,
+        SoundDebugPrint("CVoice: KeyOnID Failed! nuSoundKeyOnID ErrorCode[0x%x] BankId[%d] ToneNo[%d]\n", r,
                  bank, tone);
         return -1;
     }
@@ -92,7 +92,7 @@ int CVoice::f_0fa354(unsigned short bank, unsigned short tone)
 {
     int r = f_10c158(bank, tone, this);
     if (r < 0) {
-        f_093f90("CVoice: KeyOnHandle Failed! nuSoundKeyOnHandle ErrorCode[0x%x] BankHandle[%d] "
+        SoundDebugPrint("CVoice: KeyOnHandle Failed! nuSoundKeyOnHandle ErrorCode[0x%x] BankHandle[%d] "
                  "ToneNo[%d]\n",
                  r, bank, tone);
         return -1;
@@ -106,7 +106,7 @@ int CVoice::f_0fa3c0(unsigned short bank, unsigned short tone, float vol)
 {
     int r = f_10c09c(bank, tone, 0, 0, this, vol);
     if (r < 0) {
-        f_093f90("CVoice: KeyOnID Failed! nuSoundKeySetOnID ErrorCode[0x%x] BankId[%d] ToneNo[%d] "
+        SoundDebugPrint("CVoice: KeyOnID Failed! nuSoundKeySetOnID ErrorCode[0x%x] BankId[%d] ToneNo[%d] "
                  "Vol[%f]\n",
                  r, bank, tone, vol);
         return -1;
@@ -127,7 +127,7 @@ int CVoice::f_0fa47c(int vol)
 {
     int r = f_10c764(this, vol);
     if (r < 0) {
-        f_093f90("CVoice: SetVol Failed! nuSoundSetVol Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: SetVol Failed! nuSoundSetVol Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -139,7 +139,7 @@ int CVoice::f_0fa4c0(short pan)
 {
     int r = f_10c7b4(pan, this);
     if (r < 0) {
-        f_093f90("CVoice: SetPan Failed! nuSoundSetPan Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: SetPan Failed! nuSoundSetPan Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -151,7 +151,7 @@ int CVoice::f_0fa510(short pitch)
 {
     int r = f_10c810(pitch, this);
     if (r < 0) {
-        f_093f90("CVoice: SetPitch Failed! nuSoundSetPitch Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: SetPitch Failed! nuSoundSetPitch Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -163,7 +163,7 @@ int CVoice::f_0fa560(short a, short b)
 {
     int r = f_10c6fc(this, a, b);
     if (r < 0) {
-        f_093f90("CVoice: SetVolPanPitch Failed! nuSoundSetVolPanPitch Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: SetVolPanPitch Failed! nuSoundSetVolPanPitch Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -175,7 +175,7 @@ int CVoice::f_0fa5a8(int time)
 {
     int r = f_10ed74(time, this);
     if (r < 0) {
-        f_093f90("CVoice: Fade Failed! nuSoundFade Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: Fade Failed! nuSoundFade Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -187,7 +187,7 @@ int CVoice::f_0fa5f4(int time)
 {
     int r = f_10ee20(time, this);
     if (r < 0) {
-        f_093f90("CVoice: FadeKeyOff Failed! nuSoundFadeKeyOff Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: FadeKeyOff Failed! nuSoundFadeKeyOff Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -200,7 +200,7 @@ int CVoice::f_0fa640(unsigned short bank, unsigned short tone, int time, float v
 {
     int r = f_10ed90(bank, tone, time, this, vol);
     if (r < 0) {
-        f_093f90("CVoice: FadeKeyOnID Failed! nuSoundFadeKeyOnID Error Code: 0x%x BankId[%d] "
+        SoundDebugPrint("CVoice: FadeKeyOnID Failed! nuSoundFadeKeyOnID Error Code: 0x%x BankId[%d] "
                  "ToneNo[%d] Vol[%f]\n",
                  r, bank, tone, vol);
         return -1;
@@ -219,7 +219,7 @@ int CVoice::f_0fa6d4()
     case 1:
         return 1;
     default:
-        f_093f90("CVoice: IsFinished Failed! nuSoundVoiceIsFinished Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoice: IsFinished Failed! nuSoundVoiceIsFinished Error Code: 0x%x \n", r);
         return 1;
     }
 }
@@ -230,7 +230,7 @@ int CVoiceMgr::f_0fa724()
 {
     int r = f_10bf04(1);
     if (r < 0) {
-        f_093f90("CVoiceMgr: SetPauseOn Failed! nuSoundSetPauseMode Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoiceMgr: SetPauseOn Failed! nuSoundSetPauseMode Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -242,7 +242,7 @@ int CVoiceMgr::f_0fa768()
 {
     int r = f_10bf04(0);
     if (r < 0) {
-        f_093f90("CVoiceMgr: SetPauseOff Failed! nuSoundSetPauseMode Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoiceMgr: SetPauseOff Failed! nuSoundSetPauseMode Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;
@@ -254,7 +254,7 @@ int CVoiceMgr::f_0fa7ac()
 {
     int r = f_10c65c();
     if (r < 0) {
-        f_093f90("CVoiceMgr: KeyOffAll Failed! nuSoundKeyAllOff Error Code: 0x%x \n", r);
+        SoundDebugPrint("CVoiceMgr: KeyOffAll Failed! nuSoundKeyAllOff Error Code: 0x%x \n", r);
         return -1;
     }
     return 0;

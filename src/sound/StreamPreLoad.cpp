@@ -3,7 +3,7 @@
    unit size, the number of streams, the pack size and where each stream sits in the
    buffer. */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int f_114ac0(void *header);
@@ -56,15 +56,15 @@ CStreamPreLoad::~CStreamPreLoad()
 int CStreamPreLoad::SetBuff(int pack, void *buf)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: SetBuff Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: SetBuff Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     if (!buf) {
-        f_093f90("StreamPreLoad: SetBuff Failed! Buffer is NULL\n");
+        SoundDebugPrint("StreamPreLoad: SetBuff Failed! Buffer is NULL\n");
         return -1;
     }
     buffer = (char *)buf;
-    f_093f90("StreamPreLoad: PackID[%d] SetBuff[0x%x]\n", pack, buf);
+    SoundDebugPrint("StreamPreLoad: PackID[%d] SetBuff[0x%x]\n", pack, buf);
     return 0;
 }
 
@@ -73,11 +73,11 @@ int CStreamPreLoad::SetBuff(int pack, void *buf)
 int CStreamPreLoad::ResetBuff(int pack)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: ResetBuff Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: ResetBuff Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     buffer = 0;
-    f_093f90("StreamPreLoad: PackID[%d] ResetBuff\n", pack);
+    SoundDebugPrint("StreamPreLoad: PackID[%d] ResetBuff\n", pack);
     return 0;
 }
 
@@ -86,10 +86,10 @@ int CStreamPreLoad::ResetBuff(int pack)
 int CStreamPreLoad::SetHeader(int pack, void *header)
 {
     if (pack >= 0 && pack < 1) {
-        f_093f90("StreamPreLoad: SetHeader PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: SetHeader PackID[%d]\n", pack);
         packHeader = header;
     } else {
-        f_093f90("StreamPreLoad: SetHeader Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: SetHeader Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     return 0;
@@ -100,7 +100,7 @@ int CStreamPreLoad::SetHeader(int pack, void *header)
 int CStreamPreLoad::IsHeaderRegistered(int pack)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: IsHeaderRegistered Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: IsHeaderRegistered Failed! Invalid PackID[%d]\n", pack);
         return 0;
     }
     return packHeader != 0;
@@ -111,11 +111,11 @@ int CStreamPreLoad::IsHeaderRegistered(int pack)
 int CStreamPreLoad::GetUnitSize(int pack)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: GetUnitSize Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: GetUnitSize Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     if (!packHeader) {
-        f_093f90("StreamPreLoad: GetUnitSize Failed! Pack[%d] has not been Registered yet.\n", pack);
+        SoundDebugPrint("StreamPreLoad: GetUnitSize Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
     return f_114ac0(packHeader);
@@ -126,11 +126,11 @@ int CStreamPreLoad::GetUnitSize(int pack)
 int CStreamPreLoad::GetStreamNum(int pack)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: GetStreamNum Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: GetStreamNum Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     if (!packHeader) {
-        f_093f90("StreamPreLoad: GetStreamNum Failed! Pack[%d] has not been Registered yet.\n", pack);
+        SoundDebugPrint("StreamPreLoad: GetStreamNum Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
     return f_114ae4(packHeader);
@@ -141,11 +141,11 @@ int CStreamPreLoad::GetStreamNum(int pack)
 int CStreamPreLoad::GetPackSize(int pack)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: GetPackSize Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: GetPackSize Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
     if (!packHeader) {
-        f_093f90("StreamPreLoad: GetPackSize Failed! Pack[%d] has not been Registered yet.\n", pack);
+        SoundDebugPrint("StreamPreLoad: GetPackSize Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
     return f_114b08(packHeader);
@@ -160,11 +160,11 @@ int CStreamPreLoad::GetPackSize(int pack)
 char *CStreamPreLoad::SearchBuffAddr(int pack, int stream)
 {
     if (pack < 0 || pack >= 1) {
-        f_093f90("StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n", pack);
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n", pack);
     } else if (!packHeader) {
-        f_093f90("StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n", pack);
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n", pack);
     } else if (!buffer) {
-        f_093f90("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
     } else {
         int off = f_114b2c(packHeader, stream);
         if (off < 0)

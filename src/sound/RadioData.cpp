@@ -7,7 +7,7 @@
    scripts by their probability byte. A one byte condition helper (its own object file) maps
    file numbers of 30000 and above and tests the per-speaker options. */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int f_0f6b90(void);
@@ -169,7 +169,7 @@ int CData::f_10ad64(void *data)
     f_10b5c4();
     f_10bbdc();
     m412 = 100;
-    f_093f90("RadioData: Set Data: TableNum:%d ScriptNum:%d\n", h->num, n);
+    SoundDebugPrint("RadioData: Set Data: TableNum:%d ScriptNum:%d\n", h->num, n);
     return 0;
 }
 
@@ -198,11 +198,11 @@ Ent *CData::f_10ae6c(unsigned short table, short sub)
 {
     Sub *s = f_10b8f4(table);
     if (!s) {
-        f_093f90("RadioData: Error: GetTableAttr Failed! Invaild TableNo[%d]\n", table);
+        SoundDebugPrint("RadioData: Error: GetTableAttr Failed! Invaild TableNo[%d]\n", table);
         return 0;
     }
     if (sub >= s->count || sub < 0) {
-        f_093f90("RadioData: Error: Get TableAttr Failed! Invalid SubIndex[%d] ScriptNum[%d]\n", sub, s->count);
+        SoundDebugPrint("RadioData: Error: Get TableAttr Failed! Invalid SubIndex[%d] ScriptNum[%d]\n", sub, s->count);
         return 0;
     }
     return (Ent *)((char *)m424 + s->off) + sub;
@@ -217,14 +217,14 @@ short *CData::f_10af20(unsigned short table, short cond)
 {
     short idx = f_10b96c(table);
     if (idx < 0) {
-        f_093f90("RadioData: GetTableCondition Failed! Invaild TableNo[%d]\n", table);
+        SoundDebugPrint("RadioData: GetTableCondition Failed! Invaild TableNo[%d]\n", table);
         return 0;
     }
     int n = f_10b58c();
     if (n < 0)
         return 0;
     if ((cond < 0) & (cond >= n)) {
-        f_093f90("RadioData: GetTableCondition Failed! Invaild Condition[%d]\n", cond);
+        SoundDebugPrint("RadioData: GetTableCondition Failed! Invaild Condition[%d]\n", cond);
         return 0;
     }
     short k = cond + idx * n;
@@ -240,7 +240,7 @@ short CData::f_10aff0(unsigned short table, short key)
     Ent *e, *q;
     short lo, hi, mid;
     if (!t) {
-        f_093f90("RadioData: Error: GetSubIndex Failed! Invaild TableNo[%d]\n", table);
+        SoundDebugPrint("RadioData: Error: GetSubIndex Failed! Invaild TableNo[%d]\n", table);
         return -1;
     }
     e = (Ent *)((char *)m424 + t->off);
@@ -261,7 +261,7 @@ short CData::f_10aff0(unsigned short table, short key)
         if (q->key == key)
             return lo;
     }
-    f_093f90("RadioData: Error: GetSubIndex Failed! Not Found TableNo[%d] ScriptNo[%d]\n", table, key);
+    SoundDebugPrint("RadioData: Error: GetSubIndex Failed! Not Found TableNo[%d] ScriptNo[%d]\n", table, key);
     return -1;
 }
 
@@ -304,7 +304,7 @@ int CData::f_10b0f8(unsigned short table, short cond, Opt *opt)
         *lp++ = i;
         prob[num++] = e->prob;
         if (num >= 256) {
-            f_093f90("RadioData: SelectList Over! Num[%d]\n", num);
+            SoundDebugPrint("RadioData: SelectList Over! Num[%d]\n", num);
             break;
         }
     }
@@ -325,7 +325,7 @@ int CData::f_10b0f8(unsigned short table, short cond, Opt *opt)
             }
         }
     } else if (total == 0) {
-        f_093f90("RadioData: Probability Total is Zero.\n");
+        SoundDebugPrint("RadioData: Probability Total is Zero.\n");
     } else {
         sel = f_0f6b90() % num;
     }
@@ -358,7 +358,7 @@ int CData::f_10b428()
 {
     if (m424)
         return m424->num;
-    f_093f90("RadioData: Error: Get TableNum Failed! Table Data has been Not Set yet\n");
+    SoundDebugPrint("RadioData: Error: Get TableNum Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
@@ -368,7 +368,7 @@ int CData::f_10b460()
 {
     if (m424)
         return m424->logMax;
-    f_093f90("RadioData: Error: Get LogMax Failed! Table Data has been Not Set yet\n");
+    SoundDebugPrint("RadioData: Error: Get LogMax Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
@@ -378,7 +378,7 @@ int CData::f_10b498()
 {
     if (m424)
         return m424->queMax;
-    f_093f90("RadioData: Error: Get QueMax Failed! Table Data has been Not Set yet\n");
+    SoundDebugPrint("RadioData: Error: Get QueMax Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
@@ -388,7 +388,7 @@ int CData::f_10b4d0()
 {
     if (m424)
         return m424->streams;
-    f_093f90("RadioData: Error: Get StreamNum Failed! Table Data has been Not Set yet\n");
+    SoundDebugPrint("RadioData: Error: Get StreamNum Failed! Table Data has been Not Set yet\n");
     return -1;
 }
 
@@ -399,7 +399,7 @@ int CData::f_10b508(unsigned short table)
     Sub *s = f_10b8f4(table);
     if (s)
         return s->count;
-    f_093f90("RadioData: Error: Get ScriptNum Failed! TableNo[%d]\n", table);
+    SoundDebugPrint("RadioData: Error: Get ScriptNum Failed! TableNo[%d]\n", table);
     return -1;
 }
 
@@ -409,7 +409,7 @@ int CData::f_10b554()
 {
     if (m424)
         return m424->total;
-    f_093f90("RadioData: Error: Get Table Script TotalNum! Table Data has been Not Set yet\n");
+    SoundDebugPrint("RadioData: Error: Get Table Script TotalNum! Table Data has been Not Set yet\n");
     return -1;
 }
 
@@ -419,7 +419,7 @@ int CData::f_10b58c()
 {
     if (m424)
         return m424->conds;
-    f_093f90("RadioData: GetConditionNum Failed ! Table Data has been Not Set yet\n");
+    SoundDebugPrint("RadioData: GetConditionNum Failed ! Table Data has been Not Set yet\n");
     return -1;
 }
 
@@ -455,11 +455,11 @@ void CData::f_10b63c(unsigned short id)
 int CData::f_10b65c(short v)
 {
     if ((unsigned short)v <= 100) {
-        f_093f90("RadioData: Set LogMax[%d]\n", v);
+        SoundDebugPrint("RadioData: Set LogMax[%d]\n", v);
         m412 = v;
         return 0;
     }
-    f_093f90("RadioData: Set LogMax Failed! Invalid LogMax[%d]\n", v);
+    SoundDebugPrint("RadioData: Set LogMax Failed! Invalid LogMax[%d]\n", v);
     return -1;
 }
 
@@ -484,7 +484,7 @@ int CData::f_10b6c4(Ent *e)
 int CData::f_10b6f0(Ent *a, Ent *b)
 {
     if (a == 0 || b == 0) {
-        f_093f90("RadioData: IsEqualledFileNo Failed! Invalid Addr 0x%x 0x%x\n", a, b);
+        SoundDebugPrint("RadioData: IsEqualledFileNo Failed! Invalid Addr 0x%x 0x%x\n", a, b);
         return 0;
     }
     if (a->id == b->id)
@@ -508,11 +508,11 @@ int CData::f_10b788(int i)
 {
     Header *h = m424;
     if (!h) {
-        f_093f90("RadioData: GetTableNo Failed! Table Data has been Not Set yet\n");
+        SoundDebugPrint("RadioData: GetTableNo Failed! Table Data has been Not Set yet\n");
         return -1;
     }
     if (i < 0 || i >= h->num) {
-        f_093f90("RadioData: GetTableNo Failed! Invalid Table Index:%d\n", i);
+        SoundDebugPrint("RadioData: GetTableNo Failed! Invalid Table Index:%d\n", i);
         return -1;
     }
     Sub *s = &h->sub[i];
@@ -539,7 +539,7 @@ void CData::f_10b7f0()
 int CData::f_10b874(void *data)
 {
     if (!data) {
-        f_093f90("RadioData: Error: Set Table Data Failed! Data Addr is NULL\n");
+        SoundDebugPrint("RadioData: Error: Set Table Data Failed! Data Addr is NULL\n");
         return -1;
     }
     m424 = (Header *)data;
@@ -554,7 +554,7 @@ int CData::f_10b8b0()
     if (m424)
         m424 = 0;
     else {
-        f_093f90("RadioData: Error: Reset Table Data Failed! Table Data has been Not Set yet\n");
+        SoundDebugPrint("RadioData: Error: Reset Table Data Failed! Table Data has been Not Set yet\n");
         r = -1;
     }
     return r;
@@ -573,7 +573,7 @@ Sub *CData::f_10b8f4(unsigned short table)
 {
     Header *h = m424;
     if (!h) {
-        f_093f90("RadioData: Error: Get Table SubHeader Failed! Table Data has been Not Set yet\n");
+        SoundDebugPrint("RadioData: Error: Get Table SubHeader Failed! Table Data has been Not Set yet\n");
         return 0;
     }
     Sub *s = h->sub;
@@ -583,7 +583,7 @@ Sub *CData::f_10b8f4(unsigned short table)
         if (r->id == table)
             return r;
     }
-    f_093f90("RadioData: GetTableSubHeader Failed! Not Found Table[%d]\n", table);
+    SoundDebugPrint("RadioData: GetTableSubHeader Failed! Not Found Table[%d]\n", table);
     return 0;
 }
 
@@ -593,7 +593,7 @@ int CData::f_10b96c(unsigned short table)
 {
     Header *h = m424;
     if (!h) {
-        f_093f90("RadioData: GetTableIndex Failed! Table Data has been Not Set yet\n");
+        SoundDebugPrint("RadioData: GetTableIndex Failed! Table Data has been Not Set yet\n");
         return -1;
     }
     int n = h->num;
@@ -601,7 +601,7 @@ int CData::f_10b96c(unsigned short table)
     for (int i = 0; i < n; i++, s++)
         if (s->id == table)
             return i;
-    f_093f90("RadioData: GetTableIndex Failed! Not Found Table[%d]\n", table);
+    SoundDebugPrint("RadioData: GetTableIndex Failed! Not Found Table[%d]\n", table);
     return -1;
 }
 
@@ -625,12 +625,12 @@ Ent *CData::f_10ba78(unsigned short i)
 {
     int n = f_10b554();
     if (i >= n) {
-        f_093f90("RadioData: GetTableAttr2 Failed! Invalid Index[%d] ScrTotal[%d]\n", i, n);
+        SoundDebugPrint("RadioData: GetTableAttr2 Failed! Invalid Index[%d] ScrTotal[%d]\n", i, n);
         return 0;
     }
     Header *h = m424;
     if (!h) {
-        f_093f90("RadioData: GetTableAttr2 Failed! Table Data has been Not Set yet\n");
+        SoundDebugPrint("RadioData: GetTableAttr2 Failed! Table Data has been Not Set yet\n");
         return 0;
     }
     return (Ent *)((char *)h + h->sub[0].off) + i;
@@ -651,7 +651,7 @@ int CData::f_10bb08(unsigned short id, unsigned short again)
         return 1;
     if (t < m428)
         return again * 100 < (m428 - t) * 16;
-    f_093f90("RadioData: IsAgainTimeOk Failed! Invalid AaginCnt[%d][%d] FrameCnt\n", id, t, m428);
+    SoundDebugPrint("RadioData: IsAgainTimeOk Failed! Invalid AaginCnt[%d][%d] FrameCnt\n", id, t, m428);
     return 0;
 }
 

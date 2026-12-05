@@ -6,8 +6,9 @@
 
 #include <stdio.h>
 
+void SoundDebugPrint(const char *fmt, ...);
+
 extern "C" {
-void f_093f90(const char *fmt, ...);
 int f_01c458(void *snd, void *header, void *body, int a, unsigned short *handle);
 void f_01c578(void *snd);
 }
@@ -119,7 +120,7 @@ int CEnvBank::f_097174()
     char *name = g_courseDataBase.Get("DjCourseName", row, 0, 0);
     sprintf(buf, "Env%s_Free", name);
     seq->RequestScene(buf);
-    f_093f90("Sound CEnvBank: LoadRequest[%s]\n", buf);
+    SoundDebugPrint("Sound CEnvBank: LoadRequest[%s]\n", buf);
     return 0;
 }
 
@@ -139,6 +140,6 @@ int CEnvBank::f_097208()
     sprintf(buf, "Env%s_Free", db->Get(col, p.a, 0, 0));
     f_01c458(g_sound, header, seq->FindScenePlayer(buf)->FindFile("Bd"), 0, &m4);
     m0++;
-    f_093f90("Sound CEnvBank: Transfer[%s] BankHandle[%d]\n", buf, m4);
+    SoundDebugPrint("Sound CEnvBank: Transfer[%s] BankHandle[%d]\n", buf, m4);
     return 0;
 }

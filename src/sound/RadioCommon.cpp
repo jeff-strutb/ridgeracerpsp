@@ -1,7 +1,7 @@
 /* The DJ radio's shared helpers (retail 0x10ab7c to 0x10ac24): the stream channel each of the
    four speakers plays on, and the check that no speaker holds a channel. */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 /* The speakers' stream channels. */
 static const int D_1b25b0[4] = {0, 0, 0, 0};
@@ -16,7 +16,7 @@ int f_10ab7c(int n)
 
     if ((unsigned char)speaker < 4)
         return D_1b25b0[speaker];
-    f_093f90("RadioCommon: GetPlayCh Failed! Invalid Speaker:%d\n", speaker);
+    SoundDebugPrint("RadioCommon: GetPlayCh Failed! Invalid Speaker:%d\n", speaker);
     return -1;
 }
 
@@ -28,7 +28,7 @@ int f_10abd0(void)
 
     for (i = 0; i < 4; i++) {
         if (D_1b25b0[i] != 0) {
-            f_093f90("RadioCommon: CheckPlayCh Failed! Invalid StreamCh:%d Speaker:%d\n", D_1b25b0[i], i);
+            SoundDebugPrint("RadioCommon: CheckPlayCh Failed! Invalid StreamCh:%d Speaker:%d\n", D_1b25b0[i], i);
             return -1;
         }
     }

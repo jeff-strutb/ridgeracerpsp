@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-extern "C" void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 /* One sound voice (36 bytes); its methods are in the voice object file at 0x0fa28c. The
    key-off call (0x0fa640) is declared with three arguments: retail's callers leave a3 as
@@ -115,18 +115,18 @@ void CMenuBgm::f_097524()
         return;
     if (MenuAllVoicesFinished() != 1)
         return;
-    f_093f90("CMenuBgm: ReservePlay Mode[%d] Part[%d]  ", m4, m12);
+    SoundDebugPrint("CMenuBgm: ReservePlay Mode[%d] Part[%d]  ", m4, m12);
     for (i = 0; i < 24; i++) {
         if (tone[m16][i]) {
             voice[i].f_0fa3c0(609, i, 0, vol[m16][i]);
             on[i] = 1;
-            f_093f90("Tone[%d] Vol[%f]  ", i, vol[m16][i]);
+            SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[m16][i]);
         } else {
             voice[i].f_0fa640(609, i, 0.0f);
             on[i] = 0;
         }
     }
-    f_093f90(" \n");
+    SoundDebugPrint(" \n");
     m20 = 1;
     m16 = -1;
 }
@@ -147,36 +147,36 @@ int CMenuBgm::f_097680(int mode, int part)
     if (p < 0)
         return -1;
     if (m20 == 1)
-        f_093f90("CMenuBgm: Start: Error! Multiple Start Function! Mode[%d] Part[%d]\n", m, p);
+        SoundDebugPrint("CMenuBgm: Start: Error! Multiple Start Function! Mode[%d] Part[%d]\n", m, p);
     m0 = -1;
     m4 = m;
     m8 = -1;
     m12 = p;
     m16 = -1;
     int idx = m * 3 + p;
-    f_093f90("CMenuBgm: Start: Mode[%d] Part[%d]  ", m, p);
+    SoundDebugPrint("CMenuBgm: Start: Mode[%d] Part[%d]  ", m, p);
     if (MenuRowHasNoTone(idx) == 1) {
         for (i = 0; i < 24; i++)
             on[i] = 0;
-        f_093f90("Not KeyOn\n");
+        SoundDebugPrint("Not KeyOn\n");
         return 0;
     }
     if (!MenuAllVoicesFinished()) {
         m16 = idx;
-        f_093f90("Tone has not Finished\n");
+        SoundDebugPrint("Tone has not Finished\n");
         return 0;
     }
     for (i = 0; i < 24; i++) {
         if (tone[idx][i]) {
             voice[i].f_0fa3c0(609, i, 0, vol[idx][i]);
             on[i] = 1;
-            f_093f90("Tone[%d] Vol[%f]  ", i, vol[idx][i]);
+            SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[idx][i]);
         } else {
             voice[i].f_0fa640(609, i, 0.0f);
             on[i] = 0;
         }
     }
-    f_093f90(" \n");
+    SoundDebugPrint(" \n");
     m20 = 1;
     return 0;
 }
@@ -202,32 +202,32 @@ int CMenuBgm::f_097878(int mode, int part)
     m8 = m12;
     m12 = p;
     int idx = m * 3 + p;
-    f_093f90("CMenuBgm: Change: Mode[%d -> %d] Part[%d -> %d] ", m0, m4, m8, m12);
+    SoundDebugPrint("CMenuBgm: Change: Mode[%d -> %d] Part[%d -> %d] ", m0, m4, m8, m12);
     if (m20 == 0) {
         if (MenuRowHasNoTone(idx) == 1) {
             for (i = 0; i < 24; i++)
                 on[i] = 0;
-            f_093f90("Not KeyOn\n");
+            SoundDebugPrint("Not KeyOn\n");
             return 0;
         }
         if (!MenuAllVoicesFinished()) {
             m16 = idx;
-            f_093f90("Tone has not Finished\n");
+            SoundDebugPrint("Tone has not Finished\n");
             return 0;
         }
         m20 = 1;
-        f_093f90(" Restart\n");
+        SoundDebugPrint(" Restart\n");
         for (i = 0; i < 24; i++) {
             if (tone[idx][i]) {
                 voice[i].f_0fa3c0(609, i, 0, vol[idx][i]);
                 on[i] = 1;
-                f_093f90("Tone[%d] Vol[%f]  ", i, vol[idx][i]);
+                SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[idx][i]);
             } else {
                 voice[i].f_0fa640(609, i, 0.0f);
                 on[i] = 0;
             }
         }
-        f_093f90("\n");
+        SoundDebugPrint("\n");
         return 0;
     }
     if (MenuRowHasNoTone(idx) == 1) {
@@ -235,10 +235,10 @@ int CMenuBgm::f_097878(int mode, int part)
             int t = fade[idx][i];
             voice[i].f_0fa5f4(t);
             on[i] = 0;
-            f_093f90("FadeKeyOff: Tone[%d] FadeTime[%d]  ", i, t);
+            SoundDebugPrint("FadeKeyOff: Tone[%d] FadeTime[%d]  ", i, t);
         }
         m20 = 0;
-        f_093f90("\n");
+        SoundDebugPrint("\n");
         return 0;
     }
     for (i = 0; i < 24; i++) {
@@ -247,18 +247,18 @@ int CMenuBgm::f_097878(int mode, int part)
                 int t = fade[idx][i];
                 voice[i].f_0fa5a8(t, vol[idx][i]);
                 on[i] = 1;
-                f_093f90("FadeIn: Tone[%d] FadeTime[%d] Vol[%f]  ", i, t, vol[idx][i]);
+                SoundDebugPrint("FadeIn: Tone[%d] FadeTime[%d] Vol[%f]  ", i, t, vol[idx][i]);
             }
         } else {
             if (on[i]) {
                 int t = fade[idx][i];
                 voice[i].f_0fa5a8(t, 0.0f);
                 on[i] = 0;
-                f_093f90("FadeOut: Tone[%d] FadeTime[%d]  ", i, t);
+                SoundDebugPrint("FadeOut: Tone[%d] FadeTime[%d]  ", i, t);
             }
         }
     }
-    f_093f90("\n");
+    SoundDebugPrint("\n");
     return 0;
 }
 
@@ -272,7 +272,7 @@ int CMenuBgm::f_097ba8()
         voice[i].f_0fa458();
         on[i] = 0;
     }
-    f_093f90("CMenuBgm: Stop \n ");
+    SoundDebugPrint("CMenuBgm: Stop \n ");
     return 0;
 }
 
@@ -285,7 +285,7 @@ int CMenuBgm::MenuModeToTableMode(int mode)
     switch (mode) {
     case 1: r = 0; break;
     default:
-        f_093f90("CMenuBgm: ConvertMode Failed! Invalid Mode[%d]\n", mode);
+        SoundDebugPrint("CMenuBgm: ConvertMode Failed! Invalid Mode[%d]\n", mode);
         r = -1;
         break;
     case 2: r = 1; break;
@@ -378,7 +378,7 @@ int CMenuBgm::MenuRowHasNoTone(unsigned int idx)
 {
     int i;
     if (idx >= 27) {
-        f_093f90("CMenuBgm: IsAllToneOffForDB Failed! Invalid Mode[%d] \n", idx);
+        SoundDebugPrint("CMenuBgm: IsAllToneOffForDB Failed! Invalid Mode[%d] \n", idx);
         return 0;
     }
     for (i = 0; i < 24; i++) {

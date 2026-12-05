@@ -4,8 +4,9 @@
    sound. The static data's startup and shutdown entries close the object file; the tone
    record's methods are their own object file (EnvBank.cpp). */
 
+void SoundDebugPrint(const char *fmt, ...);
+
 extern "C" {
-void f_093f90(const char *fmt, ...);
 void f_0fa28c(void *player);
 int f_0fa354(void *player, int handle, int tone);
 void f_10d408(int handle, int *id);
@@ -79,7 +80,7 @@ int CEnviron::f_096f70()
     int ret = f_0fa354(&m4, handle, 0);
     int id;
     f_10d408(handle, &id);
-    f_093f90("Sound: CEnviron: Start: handle:%d id:%d tone:%d ret:%d\n", handle, id, 0, ret);
+    SoundDebugPrint("Sound: CEnviron: Start: handle:%d id:%d tone:%d ret:%d\n", handle, id, 0, ret);
     return ret;
 }
 
@@ -87,7 +88,7 @@ int CEnviron::f_096f70()
    WHAT IT DOES: Logs and stops the environment sound. */
 void CEnviron::f_096fdc()
 {
-    f_093f90("Sound: CEnviron: Stop\n");
+    SoundDebugPrint("Sound: CEnviron: Stop\n");
     f_0fa7ac();
 }
 

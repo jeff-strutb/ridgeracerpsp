@@ -1,7 +1,7 @@
 /* The stream callback object file (retail 0x095660 to 0x095704): the sound library's stream
    loop callback and the per channel loop counters it keeps (one stream channel). */
 
-void f_093f90(const char *fmt, ...);
+void SoundDebugPrint(const char *fmt, ...);
 
 /* How many times each stream channel has looped. */
 int D_242c9c[1];
@@ -14,7 +14,7 @@ void f_095660(int ch)
 {
     if (ch == 0) {
         D_242c9c[ch]++;
-        f_093f90("StreamCallback: Stream[%d] LoopCnt:%d \n", ch, D_242c9c[ch]);
+        SoundDebugPrint("StreamCallback: Stream[%d] LoopCnt:%d \n", ch, D_242c9c[ch]);
     }
 }
 

@@ -5,7 +5,7 @@
    is full. Each update also counts down the nodes' wait times, drops nodes whose time ran out,
    re-sorts the list and selects the first node whose start delay has passed. */
 
-int f_093f90(const char *fmt, ...);
+int SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
 int f_0f6b90(void);
@@ -144,7 +144,7 @@ Ent *CQue::GetScript(int i)
     if (!p)
         return 0;
     if (i < 0 || i >= p->n) {
-        f_093f90("RadioQue: GetSelectTableAttr Failed! Invalid NodeNo:%d\n", i);
+        SoundDebugPrint("RadioQue: GetSelectTableAttr Failed! Invalid NodeNo:%d\n", i);
         return 0;
     }
     return p->e[i].ent;
@@ -176,7 +176,7 @@ Node *CQue::f_0f7c5c(int node)
     if (m4 > 0) {
         Node *p = m6084;
         if (node < 0 || node >= m0) {
-            f_093f90("RadioQue: GetPlayParam Failed! Invalid NodeNo:%d\n", node);
+            SoundDebugPrint("RadioQue: GetPlayParam Failed! Invalid NodeNo:%d\n", node);
             r = 0;
         } else {
             for (int i = 0; i < node; i++)
@@ -202,7 +202,7 @@ Ent *CQue::f_0f7cc4(int node, int i)
     if (m4 > 0) {
         Node *p = m6084;
         if (node < 0 || node >= m0) {
-            f_093f90("RadioQue: GetTableAttr Failed! Invalid NodeNo:%d\n", node);
+            SoundDebugPrint("RadioQue: GetTableAttr Failed! Invalid NodeNo:%d\n", node);
             r = 0;
         } else {
             for (int k = 0; k < node; k++)
@@ -228,7 +228,7 @@ int CQue::f_0f7d40(int node)
     if (m4 > 0) {
         Node *p = m6084;
         if (node < 0 || node >= m0) {
-            f_093f90("RadioQue: GetScriptNum Failed! Invalid NodeNo:%d\n", node);
+            SoundDebugPrint("RadioQue: GetScriptNum Failed! Invalid NodeNo:%d\n", node);
             r = -1;
         } else {
             for (int k = 0; k < node; k++)
@@ -255,7 +255,7 @@ int CQue::f_0f7d40(int node)
 int CQue::f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
 {
     if (n == 0) {
-        f_093f90("RadioQue: Set Que Failed! ScriptNum is Zero \n");
+        SoundDebugPrint("RadioQue: Set Que Failed! ScriptNum is Zero \n");
         return -1;
     }
     signed char pri = t->pri;
@@ -290,7 +290,7 @@ int CQue::RemoveSelected()
 {
     Node *p = m6088;
     if (!p) {
-        f_093f90("RadioQue: Error: Shift Que Failed! No Select Que\n");
+        SoundDebugPrint("RadioQue: Error: Shift Que Failed! No Select Que\n");
         return -1;
     }
     Unlink(p);
@@ -330,11 +330,11 @@ void CQue::Reset()
 int CQue::f_0f7f8c(short max)
 {
     if ((unsigned short)max <= 32) {
-        f_093f90("RadioQue: Set QueMax[%d]\n", max);
+        SoundDebugPrint("RadioQue: Set QueMax[%d]\n", max);
         m0 = max;
         return 0;
     }
-    f_093f90("RadioQue: Set QueMax Failed! Invalid QueMax[%d]\n");
+    SoundDebugPrint("RadioQue: Set QueMax Failed! Invalid QueMax[%d]\n");
     return -1;
 }
 
@@ -366,7 +366,7 @@ int CQue::CountDown()
         if (d > 0)
             p->delay = d - 16;
         if (w <= 0 && e->m24 != 0) {
-            f_093f90("RadioQue: Wait Time up! Table[%d] Scr[%d]\n", e->m0, e->m2);
+            SoundDebugPrint("RadioQue: Wait Time up! Table[%d] Scr[%d]\n", e->m0, e->m2);
             Unlink(p);
         }
         p = next;
@@ -466,11 +466,11 @@ int CQue::SelectReady()
 int CQue::Unlink(Node *p)
 {
     if (!p) {
-        f_093f90("RadioQue: Error: Delete Que Failed! QueNode Addr is NULL\n");
+        SoundDebugPrint("RadioQue: Error: Delete Que Failed! QueNode Addr is NULL\n");
         return -1;
     }
     if (!p->prev) {
-        f_093f90("RadioQue: Error: Delete Que Failed! The Que is not registered \n");
+        SoundDebugPrint("RadioQue: Error: Delete Que Failed! The Que is not registered \n");
         return -1;
     }
     m4--;
@@ -508,7 +508,7 @@ int CQue::AddStaged()
             }
         }
         if (best < 0) {
-            f_093f90("RadioQue: Add Que Failed! Que Max[%d %d]. Prior[%d]\n", m4, m0, pri);
+            SoundDebugPrint("RadioQue: Add Que Failed! Que Max[%d %d]. Prior[%d]\n", m4, m0, pri);
             return -1;
         }
     } else {
