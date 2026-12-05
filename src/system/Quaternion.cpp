@@ -13,19 +13,19 @@ struct Quat {
         v[2] = z;
         v[3] = w;
     }
-    Quat &f_09c43c();
-    Quat &f_09c4e8();
-    Quat f_09c54c() const;
-    float f_09c5b8() const;
-    Quat &f_09c618(const Quat &a, const Quat &b);
+    Quat &Normalize();
+    Quat &Invert();
+    Quat Inverse() const;
+    float Norm() const;
+    Quat &SetProduct(const Quat &a, const Quat &b);
 };
 
-/* @draft 0x09c43c us f_09c43c
+/* @draft 0x09c43c us _ZN4Quat9NormalizeEv
    WHAT IT DOES: Normalises the quaternion in place and returns it.
    Remaining difference: FP register choice only; retail loads x, y, z, w into f6, f5, f4, f3
    and scales w in place, this source gets f6, f3, f5, f4 (operator forms and local copies
    tried, all the same). */
-Quat &Quat::f_09c43c()
+Quat &Quat::Normalize()
 {
     float inv = 1.0f / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
     v[0] *= inv;
@@ -35,10 +35,10 @@ Quat &Quat::f_09c43c()
     return *this;
 }
 
-/* @implements 0x09c4e8 us f_09c4e8
+/* @implements 0x09c4e8 us _ZN4Quat6InvertEv
    WHAT IT DOES: Inverts the quaternion in place (the conjugate over the squared norm) and
    returns it. */
-Quat &Quat::f_09c4e8()
+Quat &Quat::Invert()
 {
     float inv = 1.0f / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
     v[0] *= -inv;
@@ -48,24 +48,24 @@ Quat &Quat::f_09c4e8()
     return *this;
 }
 
-/* @implements 0x09c54c us f_09c54c
+/* @implements 0x09c54c us _ZNK4Quat7InverseEv
    WHAT IT DOES: Returns the inverse quaternion (the conjugate over the squared norm). */
-Quat Quat::f_09c54c() const
+Quat Quat::Inverse() const
 {
     float inv = 1.0f / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
     return Quat(-v[0] * inv, -v[1] * inv, -v[2] * inv, v[3] * inv);
 }
 
-/* @implements 0x09c5b8 us f_09c5b8
+/* @implements 0x09c5b8 us _ZNK4Quat4NormEv
    WHAT IT DOES: Returns the quaternion's norm. */
-float Quat::f_09c5b8() const
+float Quat::Norm() const
 {
     return sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
 }
 
-/* @implements 0x09c618 us f_09c618
+/* @implements 0x09c618 us _ZN4Quat10SetProductERKS_S1_
    WHAT IT DOES: Sets the quaternion to the Hamilton product a * b and returns it. */
-Quat &Quat::f_09c618(const Quat &a, const Quat &b)
+Quat &Quat::SetProduct(const Quat &a, const Quat &b)
 {
     v[0] = a.v[3] * b.v[0] + b.v[3] * a.v[0] + a.v[1] * b.v[2] - a.v[2] * b.v[1];
     v[1] = a.v[3] * b.v[1] + b.v[3] * a.v[1] + a.v[2] * b.v[0] - a.v[0] * b.v[2];

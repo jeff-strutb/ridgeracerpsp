@@ -22,20 +22,20 @@ struct Mat44 {
     float m[4][4];
     Mat44(const Mat33 &s);
     Mat44(const Mat34 &s);
-    Vec3 &f_0a3748(int i);
-    Vec3 &f_0a3754();
-    Vec3 &f_0a375c();
-    Vec3 &f_0a3764();
-    const Vec3 &f_0a376c(int i) const;
-    const Vec3 &f_0a3778() const;
-    const Vec3 &f_0a3780() const;
-    const Vec3 &f_0a3788() const;
+    Vec3 &Row(int i);
+    Vec3 &XAxis();
+    Vec3 &YAxis();
+    Vec3 &ZAxis();
+    const Vec3 &Row(int i) const;
+    const Vec3 &XAxis() const;
+    const Vec3 &YAxis() const;
+    const Vec3 &ZAxis() const;
     Mat44(float s);
     Mat44(const float (*src)[4]);
-    Mat44 &f_09b8b8();
-    Mat44 &f_09b908();
-    float f_09b9f4() const;
-    Mat44 &f_09bb28(const Mat44 &a, const Mat44 &b);
+    Mat44 &SetIdentity();
+    Mat44 &Invert();
+    float Determinant() const;
+    Mat44 &SetProduct(const Mat44 &a, const Mat44 &b);
 };
 
 /* @implements 0x09b7a0 us _ZN5Mat44C2Ef
@@ -70,9 +70,9 @@ Mat44::Mat44(const float (*src)[4])
             m[j][i] = src[i][j];
 }
 
-/* @implements 0x09b8b8 us f_09b8b8
+/* @implements 0x09b8b8 us _ZN5Mat4411SetIdentityEv
    WHAT IT DOES: Sets the matrix to the identity and returns it. */
-Mat44 &Mat44::f_09b8b8()
+Mat44 &Mat44::SetIdentity()
 {
     m[0][1] = 0;
     m[0][2] = 0;
@@ -90,14 +90,14 @@ Mat44 &Mat44::f_09b8b8()
     return *this;
 }
 
-/* @draft 0x09b908 us f_09b908
+/* @draft 0x09b908 us _ZN5Mat446InvertEv
    WHAT IT DOES: Inverts the matrix in place by Gauss-Jordan elimination on the diagonal
    (no pivot search) and returns it.
    The pivot index is r + k from two counters (k, and r = 4k stepped by 4): a sum of two bivs is
    no giv, so it is recomputed each use as retail does (same size now).
    Remaining difference: 19 words: retail also addresses column k through r (addu t4,a0; move
    t5,t4) where this source computes k << 2 separately. */
-Mat44 &Mat44::f_09b908()
+Mat44 &Mat44::Invert()
 {
     float *f = &m[0][0];
     int k, r;
@@ -121,10 +121,10 @@ Mat44 &Mat44::f_09b908()
     return *this;
 }
 
-/* @draft 0x09b9f4 us f_09b9f4
+/* @draft 0x09b9f4 us _ZNK5Mat4411DeterminantEv
    WHAT IT DOES: Returns the determinant: eliminates a copy of the matrix the same way as the
    inverse and multiplies the pivots. Same two-counter pivot index and same remaining difference as the inverse. */
-float Mat44::f_09b9f4() const
+float Mat44::Determinant() const
 {
     Mat44 t = *this;
     float d = 1.0f;
@@ -150,7 +150,7 @@ float Mat44::f_09b9f4() const
     return d;
 }
 
-/* @draft 0x09bb28 us f_09bb28
+/* @draft 0x09bb28 us _ZN5Mat4410SetProductERKS_S1_
    WHAT IT DOES: Sets the matrix to the product b * a (row-major, column vectors) and returns
    it, one column per pass.
    Remaining difference: retail keeps a's row addresses as separate counters 16, 32, 48 (+4
@@ -159,7 +159,7 @@ float Mat44::f_09b9f4() const
    minus the add cost 4), so nothing is strength-reduced; retail's givs must carry more benefit
    (an index computed in more insns). a.m[0][i + 4], a float* p[i + 4] and int j1 = i + 4
    locals all fold back to the same code. */
-Mat44 &Mat44::f_09bb28(const Mat44 &a, const Mat44 &b)
+Mat44 &Mat44::SetProduct(const Mat44 &a, const Mat44 &b)
 {
     for (int i = 0; i < 4; i++) {
         m[0][i] = a.m[0][i] * b.m[0][0] + a.m[1][i] * b.m[0][1] + a.m[2][i] * b.m[0][2] + a.m[3][i] * b.m[0][3];
@@ -170,58 +170,58 @@ Mat44 &Mat44::f_09bb28(const Mat44 &a, const Mat44 &b)
     return *this;
 }
 
-/* @implements 0x0a3748 us f_0a3748
+/* @implements 0x0a3748 us _ZN5Mat443RowEi
    WHAT IT DOES: Returns row i as a vector. */
-Vec3 &Mat44::f_0a3748(int i)
+Vec3 &Mat44::Row(int i)
 {
     return *(Vec3 *)m[i];
 }
 
-/* @implements 0x0a3754 us f_0a3754
+/* @implements 0x0a3754 us _ZN5Mat445XAxisEv
    WHAT IT DOES: Returns row 0 (the x axis) as a vector. */
-Vec3 &Mat44::f_0a3754()
+Vec3 &Mat44::XAxis()
 {
     return *(Vec3 *)m[0];
 }
 
-/* @implements 0x0a375c us f_0a375c
+/* @implements 0x0a375c us _ZN5Mat445YAxisEv
    WHAT IT DOES: Returns row 1 (the y axis) as a vector. */
-Vec3 &Mat44::f_0a375c()
+Vec3 &Mat44::YAxis()
 {
     return *(Vec3 *)m[1];
 }
 
-/* @implements 0x0a3764 us f_0a3764
+/* @implements 0x0a3764 us _ZN5Mat445ZAxisEv
    WHAT IT DOES: Returns row 2 (the z axis) as a vector. */
-Vec3 &Mat44::f_0a3764()
+Vec3 &Mat44::ZAxis()
 {
     return *(Vec3 *)m[2];
 }
 
-/* @implements 0x0a376c us f_0a376c
+/* @implements 0x0a376c us _ZNK5Mat443RowEi
    WHAT IT DOES: Returns row i as a vector (read only). */
-const Vec3 &Mat44::f_0a376c(int i) const
+const Vec3 &Mat44::Row(int i) const
 {
     return *(const Vec3 *)m[i];
 }
 
-/* @implements 0x0a3778 us f_0a3778
+/* @implements 0x0a3778 us _ZNK5Mat445XAxisEv
    WHAT IT DOES: Returns row 0 (the x axis) as a vector (read only). */
-const Vec3 &Mat44::f_0a3778() const
+const Vec3 &Mat44::XAxis() const
 {
     return *(const Vec3 *)m[0];
 }
 
-/* @implements 0x0a3780 us f_0a3780
+/* @implements 0x0a3780 us _ZNK5Mat445YAxisEv
    WHAT IT DOES: Returns row 1 (the y axis) as a vector (read only). */
-const Vec3 &Mat44::f_0a3780() const
+const Vec3 &Mat44::YAxis() const
 {
     return *(const Vec3 *)m[1];
 }
 
-/* @implements 0x0a3788 us f_0a3788
+/* @implements 0x0a3788 us _ZNK5Mat445ZAxisEv
    WHAT IT DOES: Returns row 2 (the z axis) as a vector (read only). */
-const Vec3 &Mat44::f_0a3788() const
+const Vec3 &Mat44::ZAxis() const
 {
     return *(const Vec3 *)m[2];
 }

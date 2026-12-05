@@ -30,10 +30,10 @@ struct Mat44 {
 
 struct Vec3 {
     float v[3];
-    Vec3 &f_09fe84(const Mat34 &m, const Vec3 &a);
-    Vec3 &f_09ff1c(const Mat34 &m, const Vec3 &a);
-    Vec3 &f_0a0994(const Mat34 &m, const Vec3 &a);
-    Vec3 &f_09b474(const Vec3 &a, const Vec3 &b);
+    Vec3 &SetTransposedProduct(const Mat34 &m, const Vec3 &a);
+    Vec3 &SetTransposedProductViaCall(const Mat34 &m, const Vec3 &a);
+    Vec3 &SetProduct(const Mat34 &m, const Vec3 &a);
+    Vec3 &SetCross(const Vec3 &a, const Vec3 &b);
 };
 
 /* A row of four floats. */
@@ -51,7 +51,7 @@ struct Vec4 {
 
 /* Row orders for the orthonormalisation: kept, made perpendicular, replaced by the cross
    product. */
-extern "C" const signed char D_1ac12c[6][3];
+extern "C" const signed char OrthonormalizeRowOrder[6][3];
 
 struct Mat34 {
     float m[3][4];
@@ -65,16 +65,16 @@ struct Mat34 {
     Mat34(const Mat33 &s);
     Mat34(const Mat43 &s);
     Mat34(const Mat44 &s);
-    Mat34 &f_09ff44();
-    Mat34 &f_09ff78(int order);
-    float f_0a0140() const __attribute__((weak));
-    Mat34 &f_0a01ac(const Mat34 &s);
-    Mat34 &f_0a039c();
-    Mat34 f_0a0944() const;
-    Mat34 &f_0a082c(Angle a, int i, int j);
-    Mat34 &f_0a08e4(Angle a);
-    Mat34 &f_0a0904(Angle a);
-    Mat34 &f_0a0924(Angle a);
+    Mat34 &SetIdentity();
+    Mat34 &Orthonormalize(int order);
+    float Determinant() const __attribute__((weak));
+    Mat34 &SetInverse(const Mat34 &s);
+    Mat34 &Transpose();
+    Mat34 Transposed() const;
+    Mat34 &RotatePlane(Angle a, int i, int j);
+    Mat34 &RotateX(Angle a);
+    Mat34 &RotateY(Angle a);
+    Mat34 &RotateZ(Angle a);
     float At(int i, int j) const { return m[i][j]; }
 };
 
@@ -158,9 +158,9 @@ Mat34::Mat34(const Mat34 &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x09fe84 us f_09fe84
+/* @implements 0x09fe84 us _ZN4Vec320SetTransposedProductERK5Mat34RKS_
    WHAT IT DOES: Sets the vector to the transposed matrix times a and returns it. */
-Vec3 &Vec3::f_09fe84(const Mat34 &m, const Vec3 &a)
+Vec3 &Vec3::SetTransposedProduct(const Mat34 &m, const Vec3 &a)
 {
     v[0] = m.m[0][0] * a.v[0] + m.m[1][0] * a.v[1] + m.m[2][0] * a.v[2];
     v[1] = m.m[0][1] * a.v[0] + m.m[1][1] * a.v[1] + m.m[2][1] * a.v[2];
@@ -168,17 +168,17 @@ Vec3 &Vec3::f_09fe84(const Mat34 &m, const Vec3 &a)
     return *this;
 }
 
-/* @implements 0x09ff1c us f_09ff1c
-   WHAT IT DOES: The same as f_09fe84, through a call. */
-Vec3 &Vec3::f_09ff1c(const Mat34 &m, const Vec3 &a)
+/* @implements 0x09ff1c us _ZN4Vec327SetTransposedProductViaCallERK5Mat34RKS_
+   WHAT IT DOES: The same as SetTransposedProduct, through a call. */
+Vec3 &Vec3::SetTransposedProductViaCall(const Mat34 &m, const Vec3 &a)
 {
-    f_09fe84(m, a);
+    SetTransposedProduct(m, a);
     return *this;
 }
 
-/* @implements 0x09ff44 us f_09ff44
+/* @implements 0x09ff44 us _ZN5Mat3411SetIdentityEv
    WHAT IT DOES: Sets the matrix to the identity and returns it. */
-Mat34 &Mat34::f_09ff44()
+Mat34 &Mat34::SetIdentity()
 {
     m[0][1] = 0;
     m[0][2] = 0;
@@ -199,7 +199,7 @@ static inline void Normalize(float *v)
     v[2] = v[2] * inv;
 }
 
-/* @draft 0x09ff78 us f_09ff78
+/* @draft 0x09ff78 us _ZN5Mat3414OrthonormalizeEi
    WHAT IT DOES: Re-orthonormalises the three rows in place (Gram-Schmidt) in the row order
    chosen by the code: the first row normalised, the second made perpendicular to it and
    normalised, the third replaced by their cross product (with 1 as its fourth word); returns
@@ -207,11 +207,11 @@ static inline void Normalize(float *v)
    Remaining difference: scheduling only. The row codes' second and third bytes load in the
    opposite order to retail, and the third row's address and the constant's lui are placed
    around the sqrt.s instead of after it (a tie in sched1/sched2, not yet pinned down). */
-Mat34 &Mat34::f_09ff78(int order)
+Mat34 &Mat34::Orthonormalize(int order)
 {
-    float *a = m[D_1ac12c[order][0]];
-    float *b = m[D_1ac12c[order][1]];
-    float *c = m[D_1ac12c[order][2]];
+    float *a = m[OrthonormalizeRowOrder[order][0]];
+    float *b = m[OrthonormalizeRowOrder[order][1]];
+    float *c = m[OrthonormalizeRowOrder[order][2]];
     Normalize(a);
     float d = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
     Vec4 p(d * a[0], d * a[1], d * a[2], 1.0f);
@@ -219,29 +219,29 @@ Mat34 &Mat34::f_09ff78(int order)
     b[1] = b[1] - p.v[1];
     b[2] = b[2] - p.v[2];
     Normalize(b);
-    ((Vec3 *)&p)->f_09b474(*(Vec3 *)a, *(Vec3 *)b);
+    ((Vec3 *)&p)->SetCross(*(Vec3 *)a, *(Vec3 *)b);
     *(Vec4 *)c = p;
     return *this;
 }
 
-/* @implements 0x0a0140 us f_0a0140
+/* @implements 0x0a0140 us _ZNK5Mat3411DeterminantEv
    WHAT IT DOES: Returns the determinant. */
-float Mat34::f_0a0140() const
+float Mat34::Determinant() const
 {
     return m[0][0] * m[1][1] * m[2][2] - m[0][0] * m[1][2] * m[2][1] + m[1][0] * m[2][1] * m[0][2]
            - m[1][0] * m[0][1] * m[2][2] + m[2][0] * m[1][2] * m[0][1] - m[2][0] * m[1][1] * m[0][2];
 }
 
-/* @implements 0x0a01ac us f_0a01ac
+/* @implements 0x0a01ac us _ZN5Mat3410SetInverseERKS_
    WHAT IT DOES: Sets the matrix to the inverse of s (the adjugate over the determinant) and
    returns it.
-   HOW: divides each cofactor by the determinant from f_0a0140 (called once).
+   HOW: divides each cofactor by the determinant from Determinant (called once).
    WAITS: no. entry: this, s; exit: returns this.
-   f_0a0140 is declared weak so GCC does not take it for a pure call: with a pure callee sched2
+   Determinant is declared weak so GCC does not take it for a pure call: with a pure callee sched2
    puts sw ra first, retail stores it after the argument moves. */
-Mat34 &Mat34::f_0a01ac(const Mat34 &s)
+Mat34 &Mat34::SetInverse(const Mat34 &s)
 {
-    float inv = 1.0f / s.f_0a0140();
+    float inv = 1.0f / s.Determinant();
     m[0][0] = (s.m[1][1] * s.m[2][2] - s.m[1][2] * s.m[2][1]) * inv;
     m[1][0] = (s.m[1][2] * s.m[2][0] - s.m[1][0] * s.m[2][2]) * inv;
     m[2][0] = (s.m[1][0] * s.m[2][1] - s.m[1][1] * s.m[2][0]) * inv;
@@ -254,9 +254,9 @@ Mat34 &Mat34::f_0a01ac(const Mat34 &s)
     return *this;
 }
 
-/* @implements 0x0a039c us f_0a039c
+/* @implements 0x0a039c us _ZN5Mat349TransposeEv
    WHAT IT DOES: Transposes the matrix in place and returns it. */
-Mat34 &Mat34::f_0a039c()
+Mat34 &Mat34::Transpose()
 {
     float t;
     t = m[1][0];
@@ -271,18 +271,18 @@ Mat34 &Mat34::f_0a039c()
     return *this;
 }
 
-/* @implements 0x0a0944 us f_0a0944
+/* @implements 0x0a0944 us _ZNK5Mat3410TransposedEv
    WHAT IT DOES: Returns the transposed matrix. The elements are read through the inline At(),
    whose inlined bodies evaluate the register arguments before the stack one. */
-Mat34 Mat34::f_0a0944() const
+Mat34 Mat34::Transposed() const
 {
     return Mat34(At(0, 0), At(0, 1), At(0, 2), At(1, 0), At(1, 1), At(1, 2), At(2, 0), At(2, 1),
                  At(2, 2));
 }
 
-/* @implements 0x0a0994 us f_0a0994
+/* @implements 0x0a0994 us _ZN4Vec310SetProductERK5Mat34RKS_
    WHAT IT DOES: Sets the vector to the matrix times a and returns it. */
-Vec3 &Vec3::f_0a0994(const Mat34 &m, const Vec3 &a)
+Vec3 &Vec3::SetProduct(const Mat34 &m, const Vec3 &a)
 {
     v[0] = m.m[0][0] * a.v[0] + m.m[0][1] * a.v[1] + m.m[0][2] * a.v[2];
     v[1] = m.m[1][0] * a.v[0] + m.m[1][1] * a.v[1] + m.m[1][2] * a.v[2];
@@ -323,10 +323,10 @@ Mat34::Mat34(const Mat44 &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x0a082c us f_0a082c
+/* @implements 0x0a082c us _ZN5Mat3411RotatePlaneE5Angleii
    WHAT IT DOES: Rotates every row's (i, j) pair of elements by the angle and returns the
    matrix. */
-Mat34 &Mat34::f_0a082c(Angle a, int i, int j)
+Mat34 &Mat34::RotatePlane(Angle a, int i, int j)
 {
     float c = SinPolyHalfTurn(a.Rad());
     float s = CosPolyHalfTurn(a.Rad());
@@ -338,23 +338,23 @@ Mat34 &Mat34::f_0a082c(Angle a, int i, int j)
     return *this;
 }
 
-/* @implements 0x0a08e4 us f_0a08e4
+/* @implements 0x0a08e4 us _ZN5Mat347RotateXE5Angle
    WHAT IT DOES: Rotates about the x axis (the (1, 2) pairs). */
-Mat34 &Mat34::f_0a08e4(Angle a)
+Mat34 &Mat34::RotateX(Angle a)
 {
-    return f_0a082c(a, 1, 2);
+    return RotatePlane(a, 1, 2);
 }
 
-/* @implements 0x0a0904 us f_0a0904
+/* @implements 0x0a0904 us _ZN5Mat347RotateYE5Angle
    WHAT IT DOES: Rotates about the y axis (the (2, 0) pairs). */
-Mat34 &Mat34::f_0a0904(Angle a)
+Mat34 &Mat34::RotateY(Angle a)
 {
-    return f_0a082c(a, 2, 0);
+    return RotatePlane(a, 2, 0);
 }
 
-/* @implements 0x0a0924 us f_0a0924
+/* @implements 0x0a0924 us _ZN5Mat347RotateZE5Angle
    WHAT IT DOES: Rotates about the z axis (the (0, 1) pairs). */
-Mat34 &Mat34::f_0a0924(Angle a)
+Mat34 &Mat34::RotateZ(Angle a)
 {
-    return f_0a082c(a, 0, 1);
+    return RotatePlane(a, 0, 1);
 }

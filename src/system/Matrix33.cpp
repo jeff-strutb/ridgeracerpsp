@@ -27,9 +27,9 @@ struct VMatrix {
 
 struct Vec3 {
     float v[3];
-    Vec3 &f_09d9c8(const Mat33 &m, const Vec3 &a);
-    Vec3 &f_09da60(const Mat33 &m, const Vec3 &a);
-    Vec3 &f_09e508(const Mat33 &m, const Vec3 &a);
+    Vec3 &SetTransposedProduct(const Mat33 &m, const Vec3 &a);
+    Vec3 &SetTransposedProductViaCall(const Mat33 &m, const Vec3 &a);
+    Vec3 &SetProduct(const Mat33 &m, const Vec3 &a);
 };
 
 struct Mat33 {
@@ -44,15 +44,15 @@ struct Mat33 {
     Mat33(const Mat44 &s);
     Mat33(const Mat33 &s);
     Mat33(const VMatrix &s);
-    Mat33 &f_09da88();
-    float f_09dc9c() const __attribute__((weak));
-    Mat33 &f_09dd08(const Mat33 &s);
-    Mat33 &f_09df00();
-    Mat33 f_09e4b8() const;
-    Mat33 &f_09e3a0(Angle a, int i, int j);
-    Mat33 &f_09e458(Angle a);
-    Mat33 &f_09e478(Angle a);
-    Mat33 &f_09e498(Angle a);
+    Mat33 &SetIdentity();
+    float Determinant() const __attribute__((weak));
+    Mat33 &SetInverse(const Mat33 &s);
+    Mat33 &Transpose();
+    Mat33 Transposed() const;
+    Mat33 &RotatePlane(Angle a, int i, int j);
+    Mat33 &RotateX(Angle a);
+    Mat33 &RotateY(Angle a);
+    Mat33 &RotateZ(Angle a);
     float At(int i, int j) const { return m[i][j]; }
 };
 
@@ -136,9 +136,9 @@ Mat33::Mat33(const Mat34 &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x09d9c8 us f_09d9c8
+/* @implements 0x09d9c8 us _ZN4Vec320SetTransposedProductERK5Mat33RKS_
    WHAT IT DOES: Sets the vector to the transposed matrix times a and returns it. */
-Vec3 &Vec3::f_09d9c8(const Mat33 &m, const Vec3 &a)
+Vec3 &Vec3::SetTransposedProduct(const Mat33 &m, const Vec3 &a)
 {
     v[0] = m.m[0][0] * a.v[0] + m.m[1][0] * a.v[1] + m.m[2][0] * a.v[2];
     v[1] = m.m[0][1] * a.v[0] + m.m[1][1] * a.v[1] + m.m[2][1] * a.v[2];
@@ -146,17 +146,17 @@ Vec3 &Vec3::f_09d9c8(const Mat33 &m, const Vec3 &a)
     return *this;
 }
 
-/* @implements 0x09da60 us f_09da60
-   WHAT IT DOES: The same as f_09d9c8, through a call. */
-Vec3 &Vec3::f_09da60(const Mat33 &m, const Vec3 &a)
+/* @implements 0x09da60 us _ZN4Vec327SetTransposedProductViaCallERK5Mat33RKS_
+   WHAT IT DOES: The same as SetTransposedProduct, through a call. */
+Vec3 &Vec3::SetTransposedProductViaCall(const Mat33 &m, const Vec3 &a)
 {
-    f_09d9c8(m, a);
+    SetTransposedProduct(m, a);
     return *this;
 }
 
-/* @implements 0x09da88 us f_09da88
+/* @implements 0x09da88 us _ZN5Mat3311SetIdentityEv
    WHAT IT DOES: Sets the matrix to the identity and returns it. */
-Mat33 &Mat33::f_09da88()
+Mat33 &Mat33::SetIdentity()
 {
     m[0][1] = 0;
     m[0][2] = 0;
@@ -168,24 +168,24 @@ Mat33 &Mat33::f_09da88()
     return *this;
 }
 
-/* @implements 0x09dc9c us f_09dc9c
+/* @implements 0x09dc9c us _ZNK5Mat3311DeterminantEv
    WHAT IT DOES: Returns the determinant. */
-float Mat33::f_09dc9c() const
+float Mat33::Determinant() const
 {
     return m[0][0] * m[1][1] * m[2][2] - m[0][0] * m[1][2] * m[2][1] + m[1][0] * m[2][1] * m[0][2]
            - m[1][0] * m[0][1] * m[2][2] + m[2][0] * m[1][2] * m[0][1] - m[2][0] * m[1][1] * m[0][2];
 }
 
-/* @implements 0x09dd08 us f_09dd08
+/* @implements 0x09dd08 us _ZN5Mat3310SetInverseERKS_
    WHAT IT DOES: Sets the matrix to the inverse of s (the adjugate over the determinant) and
    returns it.
-   HOW: divides each cofactor by the determinant from f_09dc9c (called once).
+   HOW: divides each cofactor by the determinant from Determinant (called once).
    WAITS: no. entry: this, s; exit: returns this.
-   f_09dc9c is declared weak so GCC does not take it for a pure call: with a pure callee sched2
+   Determinant is declared weak so GCC does not take it for a pure call: with a pure callee sched2
    puts sw ra first, retail stores it after the argument moves. */
-Mat33 &Mat33::f_09dd08(const Mat33 &s)
+Mat33 &Mat33::SetInverse(const Mat33 &s)
 {
-    float inv = 1.0f / s.f_09dc9c();
+    float inv = 1.0f / s.Determinant();
     m[0][0] = (s.m[1][1] * s.m[2][2] - s.m[1][2] * s.m[2][1]) * inv;
     m[1][0] = (s.m[1][2] * s.m[2][0] - s.m[1][0] * s.m[2][2]) * inv;
     m[2][0] = (s.m[1][0] * s.m[2][1] - s.m[1][1] * s.m[2][0]) * inv;
@@ -198,9 +198,9 @@ Mat33 &Mat33::f_09dd08(const Mat33 &s)
     return *this;
 }
 
-/* @implements 0x09df00 us f_09df00
+/* @implements 0x09df00 us _ZN5Mat339TransposeEv
    WHAT IT DOES: Transposes the matrix in place and returns it. */
-Mat33 &Mat33::f_09df00()
+Mat33 &Mat33::Transpose()
 {
     float t;
     t = m[1][0];
@@ -215,18 +215,18 @@ Mat33 &Mat33::f_09df00()
     return *this;
 }
 
-/* @implements 0x09e4b8 us f_09e4b8
+/* @implements 0x09e4b8 us _ZNK5Mat3310TransposedEv
    WHAT IT DOES: Returns the transposed matrix. The elements are read through the inline At(),
    whose inlined bodies evaluate the register arguments before the stack one. */
-Mat33 Mat33::f_09e4b8() const
+Mat33 Mat33::Transposed() const
 {
     return Mat33(At(0, 0), At(0, 1), At(0, 2), At(1, 0), At(1, 1), At(1, 2), At(2, 0), At(2, 1),
                  At(2, 2));
 }
 
-/* @implements 0x09e508 us f_09e508
+/* @implements 0x09e508 us _ZN4Vec310SetProductERK5Mat33RKS_
    WHAT IT DOES: Sets the vector to the matrix times a and returns it. */
-Vec3 &Vec3::f_09e508(const Mat33 &m, const Vec3 &a)
+Vec3 &Vec3::SetProduct(const Mat33 &m, const Vec3 &a)
 {
     v[0] = m.m[0][0] * a.v[0] + m.m[0][1] * a.v[1] + m.m[0][2] * a.v[2];
     v[1] = m.m[1][0] * a.v[0] + m.m[1][1] * a.v[1] + m.m[1][2] * a.v[2];
@@ -268,10 +268,10 @@ Mat33::Mat33(const VMatrix &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x09e3a0 us f_09e3a0
+/* @implements 0x09e3a0 us _ZN5Mat3311RotatePlaneE5Angleii
    WHAT IT DOES: Rotates every row's (i, j) pair of elements by the angle and returns the
    matrix. */
-Mat33 &Mat33::f_09e3a0(Angle a, int i, int j)
+Mat33 &Mat33::RotatePlane(Angle a, int i, int j)
 {
     float c = SinPolyHalfTurn(a.Rad());
     float s = CosPolyHalfTurn(a.Rad());
@@ -283,23 +283,23 @@ Mat33 &Mat33::f_09e3a0(Angle a, int i, int j)
     return *this;
 }
 
-/* @implements 0x09e458 us f_09e458
+/* @implements 0x09e458 us _ZN5Mat337RotateXE5Angle
    WHAT IT DOES: Rotates about the x axis (the (1, 2) pairs). */
-Mat33 &Mat33::f_09e458(Angle a)
+Mat33 &Mat33::RotateX(Angle a)
 {
-    return f_09e3a0(a, 1, 2);
+    return RotatePlane(a, 1, 2);
 }
 
-/* @implements 0x09e478 us f_09e478
+/* @implements 0x09e478 us _ZN5Mat337RotateYE5Angle
    WHAT IT DOES: Rotates about the y axis (the (2, 0) pairs). */
-Mat33 &Mat33::f_09e478(Angle a)
+Mat33 &Mat33::RotateY(Angle a)
 {
-    return f_09e3a0(a, 2, 0);
+    return RotatePlane(a, 2, 0);
 }
 
-/* @implements 0x09e498 us f_09e498
+/* @implements 0x09e498 us _ZN5Mat337RotateZE5Angle
    WHAT IT DOES: Rotates about the z axis (the (0, 1) pairs). */
-Mat33 &Mat33::f_09e498(Angle a)
+Mat33 &Mat33::RotateZ(Angle a)
 {
-    return f_09e3a0(a, 0, 1);
+    return RotatePlane(a, 0, 1);
 }

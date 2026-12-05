@@ -16,8 +16,8 @@ struct Mat43p;
 
 struct Vec3 {
     float v[3];
-    Vec3 &f_0a2cd8(const Mat43p &m, const Vec3 &a);
-    Vec3 &f_0a2d88(const Mat43p &m, const Vec3 &a);
+    Vec3 &SetTransformedPoint(const Mat43p &m, const Vec3 &a);
+    Vec3 &SetTransformedPointViaCall(const Mat43p &m, const Vec3 &a);
 };
 
 /* Euler angles with their axis order. */
@@ -47,15 +47,15 @@ struct Mat43 {
 /* The padded-row 3x3 matrix's constructors from Euler angles, a rotation vector and a quaternion
    (complete object forms), called on an uninitialised matrix. */
 extern "C" {
-void f_09f92c(Mat34 *m, const Euler &e);
-void f_09fbc4(Mat34 *m, const Vec3 &r);
-void f_09fd1c(Mat34 *m, const Quat &q);
+void Mat34FromEuler(Mat34 *m, const Euler &e) __asm__("_ZN5Mat34C1ERK5Euler");
+void RotationVectorToMat34Dup(Mat34 *m, const Vec3 &r);
+void QuatToMat34(Mat34 *m, const Quat &q);
 }
 
 struct Mat44 {
     float m[4][4];
     Mat44(const Mat43p &s);
-    float f_09b9f4() const;
+    float Determinant() const;
 };
 
 struct Mat43p {
@@ -72,18 +72,18 @@ struct Mat43p {
     Mat43p(const Mat33 &r, const Vec3 &t);
     Mat43p(const Mat34 &r, const Vec3 &t);
     Mat43p(const Mat43 &s);
-    Vec3 &f_0a2980();
-    Mat34 &f_0a2988();
-    const Mat34 &f_0a2cb0() const;
-    const Vec3 &f_0a2cb8() const;
-    Vec3 &f_0a2cc0(int i);
-    const Vec3 &f_0a2ccc(int i) const;
-    Mat43p &f_0a2db0();
-    Mat43p &f_0a304c(Angle a, int i, int j);
-    Mat43p &f_0a3104(Angle a);
-    Mat43p &f_0a3124(Angle a);
-    Mat43p &f_0a3144(Angle a);
-    float f_0a3164() const;
+    Vec3 &Translation();
+    Mat34 &Rotation();
+    const Mat34 &Rotation() const;
+    const Vec3 &Translation() const;
+    Vec3 &Row(int i);
+    const Vec3 &Row(int i) const;
+    Mat43p &SetIdentity();
+    Mat43p &RotatePlane(Angle a, int i, int j);
+    Mat43p &RotateX(Angle a);
+    Mat43p &RotateY(Angle a);
+    Mat43p &RotateZ(Angle a);
+    float Determinant() const;
 };
 
 /* @implements 0x0a2890 us _ZN6Mat43pC2Ef
@@ -126,16 +126,16 @@ Mat43p::Mat43p(float m00, float m10, float m20, float m30, float m01, float m11,
     m[3][2] = m32;
 }
 
-/* @implements 0x0a2980 us f_0a2980
+/* @implements 0x0a2980 us _ZN6Mat43p11TranslationEv
    WHAT IT DOES: Returns the translation row. */
-Vec3 &Mat43p::f_0a2980()
+Vec3 &Mat43p::Translation()
 {
     return *(Vec3 *)m[3];
 }
 
-/* @implements 0x0a2988 us f_0a2988
+/* @implements 0x0a2988 us _ZN6Mat43p8RotationEv
    WHAT IT DOES: Returns the rotation part. */
-Mat34 &Mat43p::f_0a2988()
+Mat34 &Mat43p::Rotation()
 {
     return *(Mat34 *)m;
 }
@@ -147,7 +147,7 @@ Mat34 &Mat43p::f_0a2988()
 Mat43p::Mat43p(const Euler &e)
 {
     Mat34 t;
-    f_09f92c(&t, e);
+    Mat34FromEuler(&t, e);
     Vec3 *v = (Vec3 *)m[3];
     *(Mat34 *)m = t;
     v->v[0] = v->v[1] = v->v[2] = 0;
@@ -160,7 +160,7 @@ Mat43p::Mat43p(const Euler &e)
 Mat43p::Mat43p(const Vec3 &r)
 {
     Mat34 t;
-    f_09fbc4(&t, r);
+    RotationVectorToMat34Dup(&t, r);
     Vec3 *v = (Vec3 *)m[3];
     *(Mat34 *)m = t;
     v->v[0] = v->v[1] = v->v[2] = 0;
@@ -173,7 +173,7 @@ Mat43p::Mat43p(const Vec3 &r)
 Mat43p::Mat43p(const Quat &q)
 {
     Mat34 t;
-    f_09fd1c(&t, q);
+    QuatToMat34(&t, q);
     Vec3 *v = (Vec3 *)m[3];
     *(Mat34 *)m = t;
     v->v[0] = v->v[1] = v->v[2] = 0;
@@ -190,38 +190,38 @@ Mat43p::Mat43p(const Mat44 &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x0a2cb0 us f_0a2cb0
+/* @implements 0x0a2cb0 us _ZNK6Mat43p8RotationEv
    WHAT IT DOES: Returns the rotation part (read only). */
-const Mat34 &Mat43p::f_0a2cb0() const
+const Mat34 &Mat43p::Rotation() const
 {
     return *(const Mat34 *)m;
 }
 
-/* @implements 0x0a2cb8 us f_0a2cb8
+/* @implements 0x0a2cb8 us _ZNK6Mat43p11TranslationEv
    WHAT IT DOES: Returns the translation row (read only). */
-const Vec3 &Mat43p::f_0a2cb8() const
+const Vec3 &Mat43p::Translation() const
 {
     return *(const Vec3 *)m[3];
 }
 
-/* @implements 0x0a2cc0 us f_0a2cc0
+/* @implements 0x0a2cc0 us _ZN6Mat43p3RowEi
    WHAT IT DOES: Returns row i. */
-Vec3 &Mat43p::f_0a2cc0(int i)
+Vec3 &Mat43p::Row(int i)
 {
     return *(Vec3 *)m[i];
 }
 
-/* @implements 0x0a2ccc us f_0a2ccc
+/* @implements 0x0a2ccc us _ZNK6Mat43p3RowEi
    WHAT IT DOES: Returns row i (read only). */
-const Vec3 &Mat43p::f_0a2ccc(int i) const
+const Vec3 &Mat43p::Row(int i) const
 {
     return *(const Vec3 *)m[i];
 }
 
-/* @implements 0x0a2cd8 us f_0a2cd8
+/* @implements 0x0a2cd8 us _ZN4Vec319SetTransformedPointERK6Mat43pRKS_
    WHAT IT DOES: Sets the vector to a transformed by the matrix (rotation applied as a row
    vector, then the translation added) and returns it. */
-Vec3 &Vec3::f_0a2cd8(const Mat43p &m, const Vec3 &a)
+Vec3 &Vec3::SetTransformedPoint(const Mat43p &m, const Vec3 &a)
 {
     v[0] = m.m[0][0] * a.v[0] + m.m[1][0] * a.v[1] + m.m[2][0] * a.v[2] + m.m[3][0];
     v[1] = m.m[0][1] * a.v[0] + m.m[1][1] * a.v[1] + m.m[2][1] * a.v[2] + m.m[3][1];
@@ -229,17 +229,17 @@ Vec3 &Vec3::f_0a2cd8(const Mat43p &m, const Vec3 &a)
     return *this;
 }
 
-/* @implements 0x0a2d88 us f_0a2d88
-   WHAT IT DOES: The same as f_0a2cd8, through a call. */
-Vec3 &Vec3::f_0a2d88(const Mat43p &m, const Vec3 &a)
+/* @implements 0x0a2d88 us _ZN4Vec326SetTransformedPointViaCallERK6Mat43pRKS_
+   WHAT IT DOES: The same as SetTransformedPoint, through a call. */
+Vec3 &Vec3::SetTransformedPointViaCall(const Mat43p &m, const Vec3 &a)
 {
-    f_0a2cd8(m, a);
+    SetTransformedPoint(m, a);
     return *this;
 }
 
-/* @implements 0x0a2db0 us f_0a2db0
+/* @implements 0x0a2db0 us _ZN6Mat43p11SetIdentityEv
    WHAT IT DOES: Sets the matrix to the identity and returns it. */
-Mat43p &Mat43p::f_0a2db0()
+Mat43p &Mat43p::SetIdentity()
 {
     m[0][1] = 0;
     m[0][2] = 0;
@@ -270,10 +270,10 @@ Mat44::Mat44(const Mat43p &s)
     m[3][3] = 1.0f;
 }
 
-/* @implements 0x0a304c us f_0a304c
+/* @implements 0x0a304c us _ZN6Mat43p11RotatePlaneE5Angleii
    WHAT IT DOES: Rotates every row's (i, j) pair of elements (translation included) by the
    angle and returns the matrix. */
-Mat43p &Mat43p::f_0a304c(Angle a, int i, int j)
+Mat43p &Mat43p::RotatePlane(Angle a, int i, int j)
 {
     float c = SinPolyHalfTurn(a.Rad());
     float s = CosPolyHalfTurn(a.Rad());
@@ -285,33 +285,33 @@ Mat43p &Mat43p::f_0a304c(Angle a, int i, int j)
     return *this;
 }
 
-/* @implements 0x0a3104 us f_0a3104
+/* @implements 0x0a3104 us _ZN6Mat43p7RotateXE5Angle
    WHAT IT DOES: Rotates about the x axis (the (1, 2) pairs). */
-Mat43p &Mat43p::f_0a3104(Angle a)
+Mat43p &Mat43p::RotateX(Angle a)
 {
-    return f_0a304c(a, 1, 2);
+    return RotatePlane(a, 1, 2);
 }
 
-/* @implements 0x0a3124 us f_0a3124
+/* @implements 0x0a3124 us _ZN6Mat43p7RotateYE5Angle
    WHAT IT DOES: Rotates about the y axis (the (2, 0) pairs). */
-Mat43p &Mat43p::f_0a3124(Angle a)
+Mat43p &Mat43p::RotateY(Angle a)
 {
-    return f_0a304c(a, 2, 0);
+    return RotatePlane(a, 2, 0);
 }
 
-/* @implements 0x0a3144 us f_0a3144
+/* @implements 0x0a3144 us _ZN6Mat43p7RotateZE5Angle
    WHAT IT DOES: Rotates about the z axis (the (0, 1) pairs). */
-Mat43p &Mat43p::f_0a3144(Angle a)
+Mat43p &Mat43p::RotateZ(Angle a)
 {
-    return f_0a304c(a, 0, 1);
+    return RotatePlane(a, 0, 1);
 }
 
-/* @implements 0x0a3164 us f_0a3164
+/* @implements 0x0a3164 us _ZNK6Mat43p11DeterminantEv
    WHAT IT DOES: Returns the determinant of the matrix extended to 4x4. */
-float Mat43p::f_0a3164() const
+float Mat43p::Determinant() const
 {
     Mat44 t(*this);
-    return t.f_09b9f4();
+    return t.Determinant();
 }
 
 /* @implements 0x0a3264 us _ZN6Mat43pC2ERK5Mat33

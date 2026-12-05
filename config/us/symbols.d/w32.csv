@@ -1,0 +1,44 @@
+addr,name,evidence
+0x1abf6c,EulerAxisOrderTable,"24 axis orders of three signed bytes, indexed by the order code (src/system/RotationMath.cpp EulerToQuat, EulerToMat33, Mat33ToEuler read t = table + order*3)"
+0x1ac12c,OrthonormalizeRowOrder,"six row orders (kept, made perpendicular, replaced by the cross product) indexed by the order argument (src/system/Matrix34.cpp Mat34::Orthonormalize)"
+0x1abfa4,kEulerToQuatHalf,"0.5: half-angle factor of EulerToQuat (src/system/RotationMath.cpp, multiplies the angle before sin/cos)"
+0x1abfa8,kEulerToQuatDupHalf,0.5: half-angle factor of EulerToQuatDup (src/system/RotationMath.cpp)
+0x1abfac,kRotationVectorToQuatEpsilon,1.19e-07: length below which RotationVectorToQuat returns the identity quaternion (src/system/RotationMath.cpp compares s < it)
+0x1abfb0,kRotationVectorToQuatIdentityW,1.0: w of the identity quaternion RotationVectorToQuat returns for a tiny vector (src/system/RotationMath.cpp stores it to d[3])
+0x1abfb4,kRotationVectorToQuatDupEpsilon,1.19e-07: the same length limit in RotationVectorToQuatDup (src/system/RotationMath.cpp)
+0x1abfb8,kRotationVectorToQuatDupIdentityW,1.0: w of the identity quaternion in RotationVectorToQuatDup (src/system/RotationMath.cpp)
+0x1abfc8,kQuatRotateVectorW,1.0: w given to the vector quaternion and to the result of QuatRotateVector (src/system/RotationMath.cpp)
+0x1abfcc,kQuatLerpOne,1.0: the (1 - t) weight base of QuatLerp (src/system/RotationMath.cpp u = it - t)
+0x1abfd0,kQuatLerpLongArcOne,1.0: the (1 - t) weight base of QuatLerpLongArc (src/system/RotationMath.cpp u = it - t)
+0x1ac0a0,kMat33ToRotationVectorAxisEpsilon,1.19e-07: the antisymmetric part must exceed it for the axis-angle branch (src/system/RotationMath.cpp Mat33ToRotationVector)
+0x1ac0a4,kMat33ToRotationVectorTraceMin,-1.0: lower clamp of the trace before acos (src/system/RotationMath.cpp Mat33ToRotationVector)
+0x1ac0a8,kMat33ToRotationVectorTraceMax,3.0: upper clamp of the trace before acos (src/system/RotationMath.cpp Mat33ToRotationVector)
+0x1ac0ac,kMat33ToRotationVectorOne,1.0: subtracted from the clamped trace (src/system/RotationMath.cpp Mat33ToRotationVector)
+0x1ac0b0,kMat33ToRotationVectorHalf,0.5: halves (trace - 1) for the cosine of the angle (src/system/RotationMath.cpp Mat33ToRotationVector)
+0x1ac0b4,kMat33ToRotationVectorGimbalEpsilon,1.9e-06: below it the middle Euler angle is at gimbal lock (src/system/RotationMath.cpp Mat33ToRotationVector)
+0x1ac0b8,kMat33ToRotationVectorDupAxisEpsilon,1.19e-07: the antisymmetric part must exceed it for the axis-angle branch (src/system/RotationMath.cpp Mat33ToRotationVectorDup)
+0x1ac0bc,kMat33ToRotationVectorDupTraceMin,-1.0: lower clamp of the trace before acos (src/system/RotationMath.cpp Mat33ToRotationVectorDup)
+0x1ac0c0,kMat33ToRotationVectorDupTraceMax,3.0: upper clamp of the trace before acos (src/system/RotationMath.cpp Mat33ToRotationVectorDup)
+0x1ac0c4,kMat33ToRotationVectorDupOne,1.0: subtracted from the clamped trace (src/system/RotationMath.cpp Mat33ToRotationVectorDup)
+0x1ac0c8,kMat33ToRotationVectorDupHalf,0.5: halves (trace - 1) for the cosine of the angle (src/system/RotationMath.cpp Mat33ToRotationVectorDup)
+0x1ac0cc,kMat33ToRotationVectorDupGimbalEpsilon,1.9e-06: below it the middle Euler angle is at gimbal lock (src/system/RotationMath.cpp Mat33ToRotationVectorDup)
+0x1ac0d0,kMat34ToRotationVectorAxisEpsilon,1.19e-07: the antisymmetric part must exceed it for the axis-angle branch (src/system/RotationMath.cpp Mat34ToRotationVector)
+0x1ac0d4,kMat34ToRotationVectorTraceMin,-1.0: lower clamp of the trace before acos (src/system/RotationMath.cpp Mat34ToRotationVector)
+0x1ac0d8,kMat34ToRotationVectorTraceMax,3.0: upper clamp of the trace before acos (src/system/RotationMath.cpp Mat34ToRotationVector)
+0x1ac0dc,kMat34ToRotationVectorOne,1.0: subtracted from the clamped trace (src/system/RotationMath.cpp Mat34ToRotationVector)
+0x1ac0e0,kMat34ToRotationVectorHalf,0.5: halves (trace - 1) for the cosine of the angle (src/system/RotationMath.cpp Mat34ToRotationVector)
+0x1ac0e4,kMat34ToRotationVectorGimbalEpsilon,1.9e-06: below it the middle Euler angle is at gimbal lock (src/system/RotationMath.cpp Mat34ToRotationVector)
+0x1ac0e8,kMat34ToRotationVectorDupAxisEpsilon,1.19e-07: the antisymmetric part must exceed it for the axis-angle branch (src/system/RotationMath.cpp Mat34ToRotationVectorDup)
+0x1ac0ec,kMat34ToRotationVectorDupTraceMin,-1.0: lower clamp of the trace before acos (src/system/RotationMath.cpp Mat34ToRotationVectorDup)
+0x1ac0f0,kMat34ToRotationVectorDupTraceMax,3.0: upper clamp of the trace before acos (src/system/RotationMath.cpp Mat34ToRotationVectorDup)
+0x1ac0f4,kMat34ToRotationVectorDupOne,1.0: subtracted from the clamped trace (src/system/RotationMath.cpp Mat34ToRotationVectorDup)
+0x1ac0f8,kMat34ToRotationVectorDupHalf,0.5: halves (trace - 1) for the cosine of the angle (src/system/RotationMath.cpp Mat34ToRotationVectorDup)
+0x1ac0fc,kMat34ToRotationVectorDupGimbalEpsilon,1.9e-06: below it the middle Euler angle is at gimbal lock (src/system/RotationMath.cpp Mat34ToRotationVectorDup)
+0x1ac090,kMat33ToEulerGimbalEpsilon,1.9e-06: limit under which the middle Euler angle is treated as gimbal lock (src/system/RotationMath.cpp Mat33ToEuler)
+0x1ac094,kMat33ToEulerDupGimbalEpsilon,1.9e-06: limit under which the middle Euler angle is treated as gimbal lock (src/system/RotationMath.cpp Mat33ToEulerDup)
+0x1ac098,kMat34ToEulerGimbalEpsilon,1.9e-06: limit under which the middle Euler angle is treated as gimbal lock (src/system/RotationMath.cpp Mat34ToEuler)
+0x1ac09c,kMat34ToEulerDupGimbalEpsilon,1.9e-06: limit under which the middle Euler angle is treated as gimbal lock (src/system/RotationMath.cpp Mat34ToEulerDup)
+0x09e770,Mat33ToQuat,converts a 3x3 matrix to a quaternion: the first step of Mat33SlerpToQuat (src/system/RotationMath.cpp) before interpolating toward q
+0x0a0bfc,Mat34ToQuat,converts a 3x4 matrix to a quaternion: the first step of Mat34SlerpToQuat (src/system/RotationMath.cpp) before interpolating toward q
+0x09a86c,Atan2PolyUnchecked,"two argument arctangent of y over x by the polynomial, without the near-zero test of Atan2Poly (src/system/FastMath.c doc); RotationMath.cpp uses it for the Euler angles"
+0x09f92c,_ZN5Mat34C1ERK5Euler,"Mat34 constructor from Euler angles (complete object form), called on uninitialised storage by Mat43p::Mat43p(Euler) (src/system/Matrix43p.cpp)"

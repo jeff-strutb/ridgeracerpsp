@@ -20,16 +20,16 @@ struct Mat44 {
     float m[4][4];
 };
 
-Mat33 &f_09ece8(Mat33 &d, const Mat33 &a, const Mat33 &b);
-Mat34 &f_09ee68(Mat34 &d, const Mat33 &a, const Mat34 &b);
-Mat34 &f_09efd8(Mat34 &d, const Mat33 &a, const Mat34 &b);
-Mat43 &f_09f25c(Mat43 &d, const Mat33 &a, const Mat43 &b);
-Mat44 &f_09f354(Mat44 &d, const Mat33 &a, const Mat44 &b);
-Mat44 &f_09f43c(Mat44 &d, const Mat33 &a, const Mat44 &b);
+Mat33 &MulMat33Mat33Mat33RowRow(Mat33 &d, const Mat33 &a, const Mat33 &b);
+Mat34 &MulMat34Mat33Mat34ColRow(Mat34 &d, const Mat33 &a, const Mat34 &b);
+Mat34 &MulMat34Mat33Mat34RowRow(Mat34 &d, const Mat33 &a, const Mat34 &b);
+Mat43 &MulMat43Mat33Mat43RowRow(Mat43 &d, const Mat33 &a, const Mat43 &b);
+Mat44 &MulMat44Mat33Mat44ColRow(Mat44 &d, const Mat33 &a, const Mat44 &b);
+Mat44 &MulMat44Mat33Mat44RowRow(Mat44 &d, const Mat33 &a, const Mat44 &b);
 
-/* @implements 0x09ece8 us f_09ece8
+/* @implements 0x09ece8 us _Z24MulMat33Mat33Mat33RowRowR5Mat33RKS_S2_
    WHAT IT DOES: Sets d[k][i] to the dot product of a's row i with b's row k. */
-Mat33 &f_09ece8(Mat33 &d, const Mat33 &a, const Mat33 &b)
+Mat33 &MulMat33Mat33Mat33RowRow(Mat33 &d, const Mat33 &a, const Mat33 &b)
 {
     const float *p = (const float *)&a + 2;
     float *q = (float *)&d;
@@ -43,9 +43,9 @@ Mat33 &f_09ece8(Mat33 &d, const Mat33 &a, const Mat33 &b)
     return d;
 }
 
-/* @implements 0x09ee68 us f_09ee68
+/* @implements 0x09ee68 us _Z24MulMat34Mat33Mat34ColRowR5Mat34RK5Mat33RKS_
    WHAT IT DOES: Sets d[k][i] to the dot product of a's column i with b's row k. */
-Mat34 &f_09ee68(Mat34 &d, const Mat33 &a, const Mat34 &b)
+Mat34 &MulMat34Mat33Mat34ColRow(Mat34 &d, const Mat33 &a, const Mat34 &b)
 {
     const float *p = (const float *)&a + 6;
     float *q = (float *)&d;
@@ -59,9 +59,9 @@ Mat34 &f_09ee68(Mat34 &d, const Mat33 &a, const Mat34 &b)
     return d;
 }
 
-/* @implements 0x09efd8 us f_09efd8
+/* @implements 0x09efd8 us _Z24MulMat34Mat33Mat34RowRowR5Mat34RK5Mat33RKS_
    WHAT IT DOES: Sets d[k][i] to the dot product of a's row i with b's row k. */
-Mat34 &f_09efd8(Mat34 &d, const Mat33 &a, const Mat34 &b)
+Mat34 &MulMat34Mat33Mat34RowRow(Mat34 &d, const Mat33 &a, const Mat34 &b)
 {
     const float *p = (const float *)&a + 2;
     float *q = (float *)&d;
@@ -75,10 +75,10 @@ Mat34 &f_09efd8(Mat34 &d, const Mat33 &a, const Mat34 &b)
     return d;
 }
 
-/* @implements 0x09f25c us f_09f25c
+/* @implements 0x09f25c us _Z24MulMat43Mat33Mat43RowRowR5Mat43RK5Mat33RKS_
    WHAT IT DOES: Sets d[k][i] to the dot product of a's row i with b's row k, for b's four
    rows. */
-Mat43 &f_09f25c(Mat43 &d, const Mat33 &a, const Mat43 &b)
+Mat43 &MulMat43Mat33Mat43RowRow(Mat43 &d, const Mat33 &a, const Mat43 &b)
 {
     const float *p = (const float *)&a + 2;
     float *q = (float *)&d;
@@ -93,10 +93,10 @@ Mat43 &f_09f25c(Mat43 &d, const Mat33 &a, const Mat43 &b)
     return d;
 }
 
-/* @implements 0x09f354 us f_09f354
+/* @implements 0x09f354 us _Z24MulMat44Mat33Mat44ColRowR5Mat44RK5Mat33RKS_
    WHAT IT DOES: Sets d[k][i] to the dot product of a's column i with b's row k, for b's four
    rows (the first three columns). */
-Mat44 &f_09f354(Mat44 &d, const Mat33 &a, const Mat44 &b)
+Mat44 &MulMat44Mat33Mat44ColRow(Mat44 &d, const Mat33 &a, const Mat44 &b)
 {
     const float *p = (const float *)&a + 6;
     float *q = (float *)&d;
@@ -111,10 +111,10 @@ Mat44 &f_09f354(Mat44 &d, const Mat33 &a, const Mat44 &b)
     return d;
 }
 
-/* @implements 0x09f43c us f_09f43c
+/* @implements 0x09f43c us _Z24MulMat44Mat33Mat44RowRowR5Mat44RK5Mat33RKS_
    WHAT IT DOES: Sets d[k][i] to the dot product of a's row i with b's row k, for b's four
    rows (the first three columns). */
-Mat44 &f_09f43c(Mat44 &d, const Mat33 &a, const Mat44 &b)
+Mat44 &MulMat44Mat33Mat44RowRow(Mat44 &d, const Mat33 &a, const Mat44 &b)
 {
     const float *p = (const float *)&a + 2;
     float *q = (float *)&d;

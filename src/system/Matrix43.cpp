@@ -16,8 +16,8 @@ struct Mat43;
 
 struct Vec3 {
     float v[3];
-    Vec3 &f_0a1e10(const Mat43 &m, const Vec3 &a);
-    Vec3 &f_0a1ec0(const Mat43 &m, const Vec3 &a);
+    Vec3 &SetTransformedPoint(const Mat43 &m, const Vec3 &a);
+    Vec3 &SetTransformedPointViaCall(const Mat43 &m, const Vec3 &a);
 };
 
 /* Euler angles with their axis order. */
@@ -47,22 +47,22 @@ struct Mat43p {
 /* The 3x3 matrix's constructors from Euler angles, a rotation vector and a quaternion (complete
    object forms), called on an uninitialised matrix. */
 extern "C" {
-void f_09d450(Mat33 *m, const Euler &e);
-void f_09d6f4(Mat33 *m, const Vec3 &r);
-void f_09d858(Mat33 *m, const Quat &q);
+void EulerToMat33Dup(Mat33 *m, const Euler &e);
+void RotationVectorToMat33(Mat33 *m, const Vec3 &r);
+void QuatToMat33(Mat33 *m, const Quat &q);
 }
 
 struct Mat44 {
     float m[4][4];
     Mat44(const Mat43 &s);
-    Mat44 &f_09b908();
-    float f_09b9f4() const;
+    Mat44 &Invert();
+    float Determinant() const;
 };
 
 /* The inverse of a 4x4 matrix, inverted in a copy. */
 inline Mat44 Inverse(Mat44 m)
 {
-    return m.f_09b908();
+    return m.Invert();
 }
 
 struct Mat43 {
@@ -79,20 +79,20 @@ struct Mat43 {
     Mat43(const Mat33 &r, const Vec3 &t);
     Mat43(const Mat34 &r, const Vec3 &t);
     Mat43(const Mat43p &s);
-    Vec3 &f_0a1a70();
-    Mat33 &f_0a1a78();
-    const Mat33 &f_0a1dd8() const;
-    const Vec3 &f_0a1de0() const;
-    Vec3 &f_0a1de8(int i);
-    const Vec3 &f_0a1dfc(int i) const;
-    Mat43 &f_0a1ee8();
-    Mat43 &f_0a218c(Angle a, int i, int j);
-    Mat43 &f_0a2244(Angle a);
-    Mat43 &f_0a2264(Angle a);
-    Mat43 &f_0a2284(Angle a);
-    float f_0a22a4() const;
-    Mat43 f_0a1fd8() const;
-    Mat43 &f_0a2090();
+    Vec3 &Translation();
+    Mat33 &Rotation();
+    const Mat33 &Rotation() const;
+    const Vec3 &Translation() const;
+    Vec3 &Row(int i);
+    const Vec3 &Row(int i) const;
+    Mat43 &SetIdentity();
+    Mat43 &RotatePlane(Angle a, int i, int j);
+    Mat43 &RotateX(Angle a);
+    Mat43 &RotateY(Angle a);
+    Mat43 &RotateZ(Angle a);
+    float Determinant() const;
+    Mat43 Inverted() const;
+    Mat43 &Invert();
 };
 
 /* @implements 0x0a1980 us _ZN5Mat43C2Ef
@@ -135,16 +135,16 @@ Mat43::Mat43(float m00, float m10, float m20, float m30, float m01, float m11, f
     m[3][2] = m32;
 }
 
-/* @implements 0x0a1a70 us f_0a1a70
+/* @implements 0x0a1a70 us _ZN5Mat4311TranslationEv
    WHAT IT DOES: Returns the translation row. */
-Vec3 &Mat43::f_0a1a70()
+Vec3 &Mat43::Translation()
 {
     return *(Vec3 *)m[3];
 }
 
-/* @implements 0x0a1a78 us f_0a1a78
+/* @implements 0x0a1a78 us _ZN5Mat438RotationEv
    WHAT IT DOES: Returns the rotation part. */
-Mat33 &Mat43::f_0a1a78()
+Mat33 &Mat43::Rotation()
 {
     return *(Mat33 *)m;
 }
@@ -156,7 +156,7 @@ Mat33 &Mat43::f_0a1a78()
 Mat43::Mat43(const Euler &e)
 {
     Mat33 t;
-    f_09d450(&t, e);
+    EulerToMat33Dup(&t, e);
     Vec3 *v = (Vec3 *)m[3];
     *(Mat33 *)m = t;
     v->v[0] = v->v[1] = v->v[2] = 0;
@@ -169,7 +169,7 @@ Mat43::Mat43(const Euler &e)
 Mat43::Mat43(const Vec3 &r)
 {
     Mat33 t;
-    f_09d6f4(&t, r);
+    RotationVectorToMat33(&t, r);
     Vec3 *v = (Vec3 *)m[3];
     *(Mat33 *)m = t;
     v->v[0] = v->v[1] = v->v[2] = 0;
@@ -182,7 +182,7 @@ Mat43::Mat43(const Vec3 &r)
 Mat43::Mat43(const Quat &q)
 {
     Mat33 t;
-    f_09d858(&t, q);
+    QuatToMat33(&t, q);
     Vec3 *v = (Vec3 *)m[3];
     *(Mat33 *)m = t;
     v->v[0] = v->v[1] = v->v[2] = 0;
@@ -199,38 +199,38 @@ Mat43::Mat43(const Mat44 &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x0a1dd8 us f_0a1dd8
+/* @implements 0x0a1dd8 us _ZNK5Mat438RotationEv
    WHAT IT DOES: Returns the rotation part (read only). */
-const Mat33 &Mat43::f_0a1dd8() const
+const Mat33 &Mat43::Rotation() const
 {
     return *(const Mat33 *)m;
 }
 
-/* @implements 0x0a1de0 us f_0a1de0
+/* @implements 0x0a1de0 us _ZNK5Mat4311TranslationEv
    WHAT IT DOES: Returns the translation row (read only). */
-const Vec3 &Mat43::f_0a1de0() const
+const Vec3 &Mat43::Translation() const
 {
     return *(const Vec3 *)m[3];
 }
 
-/* @implements 0x0a1de8 us f_0a1de8
+/* @implements 0x0a1de8 us _ZN5Mat433RowEi
    WHAT IT DOES: Returns row i. */
-Vec3 &Mat43::f_0a1de8(int i)
+Vec3 &Mat43::Row(int i)
 {
     return *(Vec3 *)m[i];
 }
 
-/* @implements 0x0a1dfc us f_0a1dfc
+/* @implements 0x0a1dfc us _ZNK5Mat433RowEi
    WHAT IT DOES: Returns row i (read only). */
-const Vec3 &Mat43::f_0a1dfc(int i) const
+const Vec3 &Mat43::Row(int i) const
 {
     return *(const Vec3 *)m[i];
 }
 
-/* @implements 0x0a1e10 us f_0a1e10
+/* @implements 0x0a1e10 us _ZN4Vec319SetTransformedPointERK5Mat43RKS_
    WHAT IT DOES: Sets the vector to a transformed by the matrix (rotation applied as a row
    vector, then the translation added) and returns it. */
-Vec3 &Vec3::f_0a1e10(const Mat43 &m, const Vec3 &a)
+Vec3 &Vec3::SetTransformedPoint(const Mat43 &m, const Vec3 &a)
 {
     v[0] = m.m[0][0] * a.v[0] + m.m[1][0] * a.v[1] + m.m[2][0] * a.v[2] + m.m[3][0];
     v[1] = m.m[0][1] * a.v[0] + m.m[1][1] * a.v[1] + m.m[2][1] * a.v[2] + m.m[3][1];
@@ -238,17 +238,17 @@ Vec3 &Vec3::f_0a1e10(const Mat43 &m, const Vec3 &a)
     return *this;
 }
 
-/* @implements 0x0a1ec0 us f_0a1ec0
-   WHAT IT DOES: The same as f_0a1e10, through a call. */
-Vec3 &Vec3::f_0a1ec0(const Mat43 &m, const Vec3 &a)
+/* @implements 0x0a1ec0 us _ZN4Vec326SetTransformedPointViaCallERK5Mat43RKS_
+   WHAT IT DOES: The same as SetTransformedPoint, through a call. */
+Vec3 &Vec3::SetTransformedPointViaCall(const Mat43 &m, const Vec3 &a)
 {
-    f_0a1e10(m, a);
+    SetTransformedPoint(m, a);
     return *this;
 }
 
-/* @implements 0x0a1ee8 us f_0a1ee8
+/* @implements 0x0a1ee8 us _ZN5Mat4311SetIdentityEv
    WHAT IT DOES: Sets the matrix to the identity and returns it. */
-Mat43 &Mat43::f_0a1ee8()
+Mat43 &Mat43::SetIdentity()
 {
     m[0][1] = 0;
     m[0][2] = 0;
@@ -279,10 +279,10 @@ Mat44::Mat44(const Mat43 &s)
     m[3][3] = 1.0f;
 }
 
-/* @implements 0x0a218c us f_0a218c
+/* @implements 0x0a218c us _ZN5Mat4311RotatePlaneE5Angleii
    WHAT IT DOES: Rotates every row's (i, j) pair of elements (translation included) by the
    angle and returns the matrix. */
-Mat43 &Mat43::f_0a218c(Angle a, int i, int j)
+Mat43 &Mat43::RotatePlane(Angle a, int i, int j)
 {
     float c = SinPolyHalfTurn(a.Rad());
     float s = CosPolyHalfTurn(a.Rad());
@@ -294,33 +294,33 @@ Mat43 &Mat43::f_0a218c(Angle a, int i, int j)
     return *this;
 }
 
-/* @implements 0x0a2244 us f_0a2244
+/* @implements 0x0a2244 us _ZN5Mat437RotateXE5Angle
    WHAT IT DOES: Rotates about the x axis (the (1, 2) pairs). */
-Mat43 &Mat43::f_0a2244(Angle a)
+Mat43 &Mat43::RotateX(Angle a)
 {
-    return f_0a218c(a, 1, 2);
+    return RotatePlane(a, 1, 2);
 }
 
-/* @implements 0x0a2264 us f_0a2264
+/* @implements 0x0a2264 us _ZN5Mat437RotateYE5Angle
    WHAT IT DOES: Rotates about the y axis (the (2, 0) pairs). */
-Mat43 &Mat43::f_0a2264(Angle a)
+Mat43 &Mat43::RotateY(Angle a)
 {
-    return f_0a218c(a, 2, 0);
+    return RotatePlane(a, 2, 0);
 }
 
-/* @implements 0x0a2284 us f_0a2284
+/* @implements 0x0a2284 us _ZN5Mat437RotateZE5Angle
    WHAT IT DOES: Rotates about the z axis (the (0, 1) pairs). */
-Mat43 &Mat43::f_0a2284(Angle a)
+Mat43 &Mat43::RotateZ(Angle a)
 {
-    return f_0a218c(a, 0, 1);
+    return RotatePlane(a, 0, 1);
 }
 
-/* @implements 0x0a22a4 us f_0a22a4
+/* @implements 0x0a22a4 us _ZNK5Mat4311DeterminantEv
    WHAT IT DOES: Returns the determinant of the matrix extended to 4x4. */
-float Mat43::f_0a22a4() const
+float Mat43::Determinant() const
 {
     Mat44 t(*this);
-    return t.f_09b9f4();
+    return t.Determinant();
 }
 
 /* @implements 0x0a23ac us _ZN5Mat43C2ERK5Mat33
@@ -390,18 +390,18 @@ Mat43::Mat43(const Mat43p &s)
             m[i][j] = s.m[i][j];
 }
 
-/* @implements 0x0a1fd8 us f_0a1fd8
+/* @implements 0x0a1fd8 us _ZNK5Mat438InvertedEv
    WHAT IT DOES: Returns the inverse, through the 4x4 matrix. */
-Mat43 Mat43::f_0a1fd8() const
+Mat43 Mat43::Inverted() const
 {
     Mat44 t(*this);
     return Mat43(Inverse(t));
 }
 
-/* @implements 0x0a2090 us f_0a2090
+/* @implements 0x0a2090 us _ZN5Mat436InvertEv
    WHAT IT DOES: Inverts the matrix in place and returns it. */
-Mat43 &Mat43::f_0a2090()
+Mat43 &Mat43::Invert()
 {
-    *this = f_0a1fd8();
+    *this = Inverted();
     return *this;
 }
