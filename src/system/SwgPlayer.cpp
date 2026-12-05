@@ -13100,15 +13100,17 @@ void f_050cc4(char *self) {
 void f_04ee68(void *, void *); void f_04e8d8(void *);
 extern char D_1a3698[]; extern char D_1a35d0[];
 struct Node1 { Node1 *l; Node1 *p; Node1 *r; Node1 *q; };
-struct Lst1 { int pad; Node1 *head; int size;
+struct EmL1 { ~EmL1() {} };
+static inline void FreeL1(void *p) { SwgHeapFree(p); }
+struct Lst1 : EmL1 { int pad; Node1 *head; int size;
   void clear() { if (size) { f_04ee68(this, head->p); size = 0; head->r = head; head->p = 0; head->q = head; } }
-  ~Lst1() { Node1 *h = head; SwgHeapFree(h); } };
+  ~Lst1() { Node1 *h = head; FreeL1(h); } };
 struct BaseT { void *vt; int w[5]; ~BaseT() { f_04e8d8(this); } };
 struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = D_1a3698; m.clear(); } };
 struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { SwgHeapFree((char *)p - 4); } ~Tr3() { vt = D_1a35d0; if (buf) SwgHeapFree(buf - 4); } };
 /* @draft 0x04ef20 us f_04ef20
    WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor).
-   Remaining difference: landing-pad registers and the trailing cleanup chain (25 of 84 words; 304 vs 336 bytes). */
+   Remaining difference (4 of 86 words, 344 vs 336 bytes): the header owner Lst1 now has an empty-destructor base and frees its header through an inline function (the pattern of f_04e6d0: it gives retail's s2/s0-based header-free pads), and everything but the pad stubs matches; ours has one plain stub (`j L; move s0,a0`) more than retail's three, i.e. one region too many around the header free or the base-destructor call. */
 struct Tmp16 { int w[4]; ~Tmp16() {} };
 void f_04ef20(Tr3 *o) { Tmp16 g; o->~Tr3(); }
 /* @draft 0x052dfc us f_052dfc
