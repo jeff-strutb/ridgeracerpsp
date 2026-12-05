@@ -89,8 +89,7 @@ template void std::__destroy_aux<S *>(S *, S *, __false_type);
 /* @implements 0x15067c us _ZNSs4_RepixEj */
 /* @implements 0x150688 us _ZNSs4_Rep9_S_createEjRKSaIcE */
 /* @implements 0x15075c us _ZNSs4_Rep10_M_destroyERKSaIcE */
-/* @draft 0x15083c us _ZStplIcSt11char_traitsIcESaIcEESbIT_T0_T1_EPKS3_RKS6_
-   Bytes match; the one relocation (its replace call) names the const char* overload of replace, which the compiler places at 0x14e240 (tagged so in StdString.cpp) but retail calls 0x14f630. Retail 0x14e240 is the iterator overload (erase calls it). StdString.cpp's tag naming 0x14e240 as the const char* overload needs swapping with 0x14f630 (unknown, untagged), by the callers' evidence. */
+/* @implements 0x15083c us _ZStplIcSt11char_traitsIcESaIcEESbIT_T0_T1_EPKS3_RKS6_ */
 /* @implements 0x150900 us _ZStplIcSt11char_traitsIcESaIcEESbIT_T0_T1_ES3_RKS6_ */
 /* @implements 0x150984 us _ZStplIcSt11char_traitsIcESaIcEESbIT_T0_T1_ERKS6_S8_ */
 /* @implements 0x151460 us _ZSt13__destroy_auxIPSsEvT_S1_12__false_type */
