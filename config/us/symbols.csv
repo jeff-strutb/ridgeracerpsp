@@ -52,3 +52,177 @@ addr,name,evidence
 0x1d88a0,g_mainLoopJob,main(): new System::CMainLoopJob stored here; End/Step/Begin virtual calls and delete go through it
 0x1d889c,g_powerCallbackId,main(): sceKernelCreateCallback("PowerCallback") result stored here then passed to scePowerRegisterCallback
 0x1b8ae0,g_dataDir,SetDataDir: sprintf(g_dataDir "disc0:%s") and LoadModule builds path from it with sprintf "%s%s"
+0x00d354,Printf,debug log print compiled to nothing: stores a3..t3 to the stack and returns; every caller passes the log buffer 0x245178 first (tagged Printf in src/sequence/SingleRaceModeJob.cpp)
+0x245178,g_logBuffer,first argument of every call to Printf (0x00d354) in Sound.cpp, RaceSound.cpp and InfoBase.cpp: the buffer the debug log prints into
+0x2408f0,g_raceInfoOwner,pointer set by CInfoBase::CreateInfo (0x038780) from operator new(224); it is the one tested for "already create" / "no exist" and freed by DeleteInfo (0x038828)
+0x2407fc,g_raceInfo,second copy of the race information pointer: CreateInfo stores the same new(224) into it and DeleteInfo clears it; the readers (sound, 2D race parts) go through this one
+0x240800,g_raceResult,240 byte race result record defined in src/sequence/InfoBase.cpp: cleared by CInfoBase::ClearResult (0x0389c0) and filled by the race end (0x03ee54)
+0x27ecd8,g_lapOffset,cleared by CInfoBase::ClearLapOffset (0x038a6c); src/race/CheckRanking.cpp adds it to every car's lap count
+0x1a211c,s_cellSize,table DB::CDataBase::Cell (0x036ad0) indexes by column type for the row stride and the text offset copy size; defined in src/system/DataBase.cpp as {4,1,2,4,4,4,4}: bytes per cell of each column type
+0x24063c,g_cellValue,scratch word DB::CDataBase::Cell (0x036ad0) memcpys a text cell's offset into, and other callers (EngineSound, RaceSound) memcpy a cell's value into; defined in src/system/DataBase.cpp
+0x240640,g_fieldBuffer,256 byte buffer DB::CDataBase::Field (0x036b6c) strncpy's the selected comma separated field into and returns
+0x1e8ec4,g_gameModeJob,the System::CGameModeJob object built by the static init at 0x006a58 (constructor 0x0067fc) and stepped by the main loop; other files call RequestMode (0x0069ec) and Rand on it
+0x1e8ee0,g_titleModeJob,CTitleModeJob object: SelectJob (0x006978) returns it for mode 0
+0x1e8fd8,g_mainMenuModeJob,CMainMenuModeJob object: SelectJob (0x006978) returns it for mode 1
+0x1e90b0,g_singleRaceModeJob,CSingleRaceModeJob object: SelectJob (0x006978) returns it for modes 2 to 4 and any other number
+0x1ecf4c,g_wirelessBattleModeJob,CWirelessBattleModeJob object: SelectJob (0x006978) returns it for modes 5 and 6
+0x1edbe0,g_optionModeJob,COptionModeJob object: SelectJob (0x006978) returns it for mode 8
+0x1edde4,g_saveLoadModeJob,CSaveLoadModeJob object: SelectJob (0x006978) returns it for mode 7
+0x1d88a0,g_mainLoopJob,pointer to the main loop job: its +12 paused byte is read by GameModeJob Step (0x0068b0) to stop counting frames
+0x233f70,g_gameSaveData,the Sequence::CGameSaveData object (src/sequence/GameSaveData.cpp) the game mode job's Begin (0x006844) resets and applies
+0x0196cc,_ZN8Sequence13CGameSaveData14ResetToNewGameEv,CGameSaveData method called on g_gameSaveData by CGameModeJob::Begin (0x006844); it resets the saved game to defaults (src/sequence/GameSaveData.cpp f_0196cc)
+0x01959c,_ZN8Sequence13CGameSaveData13ApplySettingsEv,CGameSaveData method called on g_gameSaveData by CGameModeJob::Begin (0x006844) after the reset; it applies the loaded settings (button layout, volumes) (src/sequence/GameSaveData.cpp f_01959c)
+0x0031c0,_ZN9CSequence9GetCourseEv,returns the settings pair m12 (src/system/Lz.cpp Settings::f_0031c0); RaceSetup stores the chosen course there with f_0030d0 and CourseData reads the course name from its first word for sprintf "Course%s"
+0x005a38,_ZN9CSequence15FindScenePlayerEPKc,finds the scene player showing the named scene among the manager's players (src/sequence/SequenceManager.cpp); CourseData looks the course scene up with it by "Course<name>"
+0x005d4c,_ZN9CSequence12RequestSceneEPKc,requests the named scene (src/sequence/SequenceManager.cpp, calls 0x0023d4); CourseData requests "Course<name>" and "Course<name>_Free"
+0x002acc,_ZN8CPackage8FindFileEPKc,returns where a file of a loaded package lies by name, 0 if absent (src/system/LoadJob.cpp); CourseData fetches "RoadArea", "Model", "WallHit" and the other course data with it
+0x00222c,FindFileIndex,finds a file by its name and its package's name, returning its index in the file table 0x1c0614 (src/system/LoadJob.cpp); CourseData uses it for "RoadArea"/"RunOffArea"
+0x0e1eec,_ZN11CourseAreas5SetupEPviS0_S0_iS0_S0_,CourseAreas method (src/race/CourseAreas.cpp) taking the road, cross section, run-off and polygon data of the course; called once by CourseData's course load
+0x028f80,_ZN6MapMgr12AllocateFreeEPvi,Map manager method named AllocateFree in src/race/MapManager.cpp: loads the textures of a pack into a texture area; CourseData passes the free scene's "TexVram" file and area 1
+0x029040,_ZN6MapMgr8AllocateEPvS0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_S0_i,Map manager method named Allocate in src/race/MapManager.cpp: loads a course from its model, texture, clip, event, environment, motion, light and shade data; CourseData passes all of them
+0x0c5938,_ZN7WallHit4LoadEPv,Map::WallHit::CManagerBase virtual (src/race/WallHit.cpp) that loads the course's wall polygons; CourseData passes the scene's "WallHit" file
+0x1dd6b0,g_sequence,the sequence manager object: its methods find and request scenes (SequenceManager.cpp) and also hold the course pair (Lz.cpp Settings); other files call 0x0031c0, 0x005a38, 0x005d4c on it
+0x1c0614,g_fileTable,table of file entries indexed by the result of 0x00222c and searched by name in LoadJob.cpp (D_1c0614[i].name); CourseData reads entry i's field at +12
+0x23c820,g_mapManager,the map manager object (MapManager.cpp): AllocateFree and Allocate are called on it and its collision areas lie at +12240
+0x246700,g_wallHit,the one global Map::WallHit::CManager (src/race/WallHit.cpp header: One global instance (D_246700))
+0x2407a8,g_courseDataBase,DB::CDataBase object built by the static init at 0x037a00 (empty) and queried by LoadCourse with "IsReverse"
+0x041d34,_ZN10Controller11CController4OpenEihh,Controller::CController virtual (src/system/Controller.cpp): opens the controller on a port with an auto-repeat delay and rate; CCustomController::Open calls it first
+0x041e48,_ZN10Controller11CController6UpdateEv,Controller::CController virtual (src/system/Controller.cpp): the per frame update that reads the pad
+0x240bf8,g_portTable,signed char per port: CController::Open (0x041d34) stores the port into its own slot and every read tests it against -1 (src/system/Controller.cpp, CustomController.cpp ActiveMode)
+0x1d5d70,g_layoutTable,table of per mode button layouts (one pointer per mode to seven Action records: assignment count and assignment array); read by every CCustomController accessor 0x042888..0x043c34
+0x1d1ca4,g_buttonMask,table of 24 words mapping a button number (0..23) to its input mask; read by CCustomController::ActionHeld (0x04361c) through Mask() for assignment kinds above 1
+0x018b48,_Z13UpdateScreensP9ScreenMgr,steps the screen manager once a frame (src/sequence/ScreenManager.cpp f_018b48): request, open, run and close the menus
+0x017bfc,_Z17ShowLoadingScreenP9ScreenMgr,shows the loading screen (src/sequence/ScreenManager.cpp f_017bfc)
+0x017c88,_Z20RestartLoadingScreenP9ScreenMgr,asks for the loading screen to be shown again from the start (src/sequence/ScreenManager.cpp f_017c88)
+0x018af8,_Z10FinishMenuP9ScreenMgr,asks the open menu to finish (src/sequence/ScreenManager.cpp f_018af8)
+0x018b04,_Z9SetReopenP9ScreenMgr,marks the next menu as a reopening of the current one (src/sequence/ScreenManager.cpp f_018b04)
+0x2301b0,g_screenManager,the screen manager object: its first word is the current menu screen layer; UpdateScreens (0x018b48), ShowLoadingScreen, FinishMenu take it
+0x099948,_ZN8Sequence8CModeJob12DeliverEventEii,CModeJob method that delivers one event to the script of the given state (src/sequence/ModeJobScript.cpp)
+0x005554,_Z13StartSequenceP9CSequencei,starts the sequence the manager was asked for (src/sequence/SequenceManager.cpp f_005554)
+0x0056d0,_Z14IsSequenceBusyP9CSequence,whether the sequence is still busy loading or entering (src/sequence/SequenceManager.cpp f_0056d0)
+0x005720,_Z20RunSequenceUntilIdleP9CSequence,runs the sequence until idle keeping the frame going (src/sequence/SequenceManager.cpp f_005720)
+0x0057d0,_Z13ResetSequenceP9CSequence,resets the sequence manager (src/sequence/SequenceManager.cpp f_0057d0)
+0x01a900,_Z9SucceededP11MemoryStick,MemoryStick method: whether the last request succeeded (src/sequence/GameSaveData.cpp f_01a900)
+0x01a91c,_Z9StartSaveP11MemorySticki,MemoryStick method: starts saving the game, automatic or with a confirm dialog by its argument (src/sequence/GameSaveData.cpp f_01a91c)
+0x01abf4,_Z8StepSaveP11MemoryStick,MemoryStick method: runs the save dialog for a frame, returns whether it has closed (src/sequence/GameSaveData.cpp f_01abf4)
+0x01b284,_Z15StartReplayLoadP11MemoryStick,MemoryStick method: starts loading a replay into the given buffer (src/sequence/GameSaveData.cpp f_01b284)
+0x01b3b8,_Z14StepReplayLoadP11MemoryStick,MemoryStick method: runs the replay load dialog for a frame, returns whether it has closed (src/sequence/GameSaveData.cpp f_01b3b8)
+0x01bb3c,_Z11StartVerifyP11MemoryStick,MemoryStick method: starts reading the saved game back to compare it (src/sequence/GameSaveData.cpp f_01bb3c)
+0x01bc5c,_Z10StepVerifyP11MemoryStick,MemoryStick method: runs that read for a frame, returns whether it has finished (src/sequence/GameSaveData.cpp f_01bc5c)
+0x23ba90,g_memoryStick,the MemoryStick object of src/sequence/GameSaveData.cpp (result, noStick, full, missing, broken, stream, game, replay buffer)
+0x099718,_Z15OpenErrorDialogPvi,opens the system message dialog for a system error code (src/system/MsgDialog.cpp f_099718)
+0x0997ac,_Z17OpenMessageDialogPvi,opens the message dialog with one of the game's messages (src/system/MsgDialog.cpp f_0997ac)
+0x0998d0,_Z10StepDialogPv,steps the open dialog, returns 1 once closed (src/system/MsgDialog.cpp f_0998d0)
+0x2451f4,g_msgDialog,the message dialog object passed first to 0x099718, 0x0997ac and 0x0998d0
+0x1ee194,g_replayBuffer,512 KB buffer new'd by the options job's replay read state and passed to the memory stick load (0x01b284) then freed
+0x1d8910,g_pad,array of one Controller::CCustomController, the game's pad (0x1d8910 element 0 is read by PlayerInputProxy and the mode jobs)
+0x1d1a94,g_raceSettingWords,two words CGameSaveData::ApplySettings (0x01959c) sets from the save's m12[0] and m12[1] ("the two race settings words")
+0x1d1528,g_optionScriptRanges,short table the option mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes (the script interpreter 0x099948 reads table[state].start/end)
+0x1d1574,g_optionScriptCode,byte table the option mode job constructor stores in CModeJob's script code pointer (+56): the script commands the interpreter 0x099948 reads
+0x01ad04,_Z9StartLoadP11MemorySticki,MemoryStick method: starts loading the game, opens the load dialog automatic or with confirm (src/sequence/GameSaveData.cpp f_01ad04)
+0x01ae50,_Z8StepLoadP11MemoryStick,MemoryStick method: runs the load dialog for a frame, returns whether it has closed (src/sequence/GameSaveData.cpp f_01ae50)
+0x078794,_Z16InitSaveMenuDataPv,Select::CSaveMenuData::Init (src/sequence/MenuData.cpp): sets the menu id 11 and clears both flags; called on the notice object by the save and load mode job's states
+0x1d146c,g_saveLoadScriptRanges,short table the save and load mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes
+0x1d1498,g_saveLoadScriptCode,byte table the save and load mode job constructor stores in CModeJob's script code pointer (+56)
+0x006018,WasStickInserted,returns whether a memory stick has been inserted since the flag was last cleared (src/system/MemoryStickEvent.c f_006018); the save mode jobs treat true as a stick needing attention
+0x237cc8,g_autoSave,address of m15704 of the saved game (0x233f70 + 15704): the options screen's boolean (Options +28) that the options and save and load mode jobs copy to and from the screen, clear after a message dialog and test before auto saving (GameSaveData f_0194c4 only compares the save when it is set)
+0x237cfc,g_gameSaved,address of m15756 of the saved game (0x233f70 + 15756): set to 1 by the memory stick save step (0x01abf4) when a save succeeded; the mode jobs test it before asking for a delete confirmation
+0x0160bc,HandSetupToRules,copies the chosen option into the race setup and hands the setup to the rules object (src/sequence/RaceSetup.cpp f_0160bc)
+0x0160fc,GetRulesResult,asks the rules object for its result, 0 when it has none (src/sequence/RaceSetup.cpp f_0160fc)
+0x016138,AbandonRace,tells the rules object the race has been abandoned (src/sequence/RaceSetup.cpp f_016138)
+0x0161b8,EndRaceKeepResults,ends the race in the rules object and keeps its results in the setup (src/sequence/RaceSetup.cpp f_0161b8)
+0x016220,EndRace,ends the race: stops the effects, deletes the rules object and frees the race resources (src/sequence/RaceSetup.cpp f_016220)
+0x0981fc,_Z11StartAvDiscPvi,AV player manager: starts the player on a disc 1 to 6 (src/sound/AvPlayerManager.cpp f_0981fc)
+0x0982c4,_Z12StepAvPlayerPv,AV player manager frame step: handles the pad then runs the current state (src/sound/AvPlayerManager.cpp f_0982c4)
+0x098290,_Z12StopAvPlayerPv,AV player manager: stops the music and both voices and initialises the player (src/sound/AvPlayerManager.cpp f_098290)
+0x0983bc,_Z14RequestAvStartPv,AV player manager: requests the start and looks up the current track (src/sound/AvPlayerManager.cpp f_0983bc)
+0x245074,g_avPlayer,the AV player manager object passed first to 0x0981fc, 0x0982c4, 0x098290 and 0x0983bc
+0x0022e4,_Z11GetFileSizei,returns the size of a file by its index (src/system/LoadJob.cpp f_0022e4)
+0x016b28,LoadSetup,loads what the setup save wrote: unpacks the setup record and ghost records, returns 0 or a negative code (src/sequence/RaceSetup.cpp f_016b28); the options job feeds it a replay buffer and a demo's data
+0x017788,SetRivalRecord,sets the rival record of the race setup from the table of records for the given course, 1 based (src/sequence/RaceSetup.cpp f_017788)
+0x097680,_Z14StartMenuMusicPvii,starts the music of a menu mode and part, -1 for invalid (src/sound/MenuBgm.cpp f_097680)
+0x242e14,g_menuBgm,the static CMenuBgm object of src/sound/MenuBgm.cpp (D_242e14), passed first to 0x097680
+0x041b5c,_ZN7CReplay10StartMovieEv,CSequenceAVPlayer method that starts the movie: fade counter, play state, stops the music and fades the sound (src/sequence/SequenceAVPlayer.cpp f_041b5c); called by the options job on the object it just created
+0x1ee18c,g_movieSequence,pointer to the CSequenceAVPlayer the option mode job creates (constructor 0x041aa4), starts with StartMovie and deletes when the movie ends
+0x1ee190,g_movieSkipped,byte the option mode job sets when the player presses circle or cross during the movie; while clear it steps the AV player each frame
+0x00222c,_Z13FindFileIndexPKcS0_,finds a file by name and package name (src/system/LoadJob.cpp f_00222c); same address as the plain FindFileIndex row used by CourseData
+0x005c34,_Z14SendNamedEventP9CSequencePKc,sends a named event to the scene player or sub-player that knows it and returns its answer (src/sequence/SequenceManager.cpp f_005c34); the options job asks for the "Data" file
+0x015ed8,StartRaceRules,starts the rules of the race about to be run: looks up the course, starts effects and music, makes the rules object (src/sequence/RaceSetup.cpp f_015ed8)
+0x0170a8,BuildWirelessSequenceView,builds the sequence manager's view of a wireless race from the setup (src/sequence/RaceSetup.cpp f_0170a8)
+0x016fd4,PrepareReplay,prepares a replay of the race just run: hands the race sequence back to the manager, marks the setup as a replay, resets the manager (src/sequence/RaceSetup.cpp f_016fd4)
+0x1d10cc,g_mainMenuScriptRanges,short table the main menu mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes
+0x1d10e0,g_mainMenuScriptCode,byte table the main menu mode job constructor stores in CModeJob's script code pointer (+56)
+0x1d1110,g_menuChoice,item the player chose on the main menu screen (screen answer 6): stored by the menu state 3 and switched on by the leave state (0x0086c0) to pick the game mode to request
+0x1d110c,g_selectedMode,race mode taken from the settings the main menu screen returns (Settings +8) and given back to it by FillScreenSettings (0x007d80); SingleRaceModeJob switches on it
+0x1d1108,g_selectedCourse,the course taken from the settings the main menu screen returns (Settings +280); FillScreenSettings sets it to -1 to forget it
+0x1ad730,g_acosTable,rows of four floats the arc cosine routine AcosTable (0x0cce9c) indexes for |x| below 0.75 (src/system/MathFunc.cpp)
+0x1ad8b0,g_asinTable,rows of four floats AsinTable (0x0ccfe0) indexes for |x| below 0.75 and AcosTable reuses for the upper range (src/system/MathFunc.cpp)
+0x1ada30,g_atanTable,rows of six floats (quintic pieces) AtanKernel (0x0cd1b0) indexes for t in [0, 1] (src/system/MathFunc.cpp)
+0x245ed0,g_random1Seed,the seed RestartRandom1 (0x0c2a4c) copies into the first generator's state (src/race/RaceRandom.c)
+0x245ed4,g_random1State,state of the first linear congruential generator (x * 0x41c64e6d + 12345): stepped by Random1 (0x0c2a60), restarted from g_random1Seed
+0x245ed8,g_random2State,state of the second generator: seeded by SeedRandom2 (0x0c2a40) and stepped by Random2 (0x0c2a88)
+0x2456b0,g_fullTurn,float full turn (2 pi): the scale of a lap in the rubber banding progress (lap * g_fullTurn + position, src/race/RaceRandom.c); a lap is one turn
+0x099b98,WrapAngleSplitTurn,wraps an angle into (-pi, pi] by whole turns, the turn split in two parts for precision (src/system/FastMath.c f_099b98); CarMatrix calls it on the scaled angle before building a rotation
+0x01c260,_Z11GetLanguagev,returns the game's current text language (src/system/Language.cpp f_01c260)
+0x0213a0,_Z12InitGraphicsi,brings up the graphics engine with two display list buffers (src/system/Graphics.cpp f_0213a0)
+0x021720,_Z13BeginCallListv,starts recording a call list into the open chunk of this frame's buffer (src/system/Graphics.cpp f_021720)
+0x021750,_Z11EndCallListv,finishes the call list being recorded and chains it into this frame (src/system/Graphics.cpp f_021750)
+0x021bbc,_Z9FlipFramev,the frame flip: waits for the previous frame's drawing and the vertical blank, swaps the screen buffers (src/system/Graphics.cpp f_021bbc)
+0x021ff8,_Z13SetClearColori,sets the colour the screen is cleared to (src/system/GraphicsDraw.cpp f_021ff8)
+0x0221e8,_Z11ClearScreeni,clears the screen, the buffers chosen by the flags, through a small call list (src/system/GraphicsDraw.cpp f_0221e8)
+0x022c30,_Z17InitTextureMemoryi,sets up texture memory for n textures (src/rrbios/TextureManager.cpp f_022c30)
+0x028bac,_Z16InitMatrixStacksPviiii,sets up the four matrix stacks in one buffer (src/system/MatrixStack.cpp f_028bac)
+0x0992ac,_ZN12CMemoryStats13InitHeapStatsEv,MemoryStats method: reads the heap statistics then estimates the heap's start (src/system/MemoryStats.cpp f_0992ac)
+0x09923c,_ZN12CMemoryStats15UpdateHeapStatsEv,MemoryStats method: reads the heap statistics (mallinfo) into the monitor (src/system/MemoryStats.cpp f_09923c)
+0x0993fc,_ZN4CPad7ReadPadEv,Pad method: reads the pad and the stick and runs the key repeat (src/system/Pad.cpp f_0993fc)
+0x09936c,_ZN4CPad7InitPadEii,Pad method: clears the pad state and sets the key repeat's first delay and rate (src/system/Pad.cpp f_09936c)
+0x02db94,_Z16CountDitherFramev,counts one frame, the counter's low bit picks the dither matrix (src/system/Dither.c f_02db94)
+0x08a864,_Z9StepMoviev,steps the running movie once per game frame and draws its subtitles (src/system/MoviePlayer.cpp f_08a864)
+0x005910,_Z12StepSequencePv,one step of the sequence: runs the pending handler when the loaders are idle (src/sequence/SequenceManager.cpp f_005910)
+0x01c648,_Z11UpdateSoundPv,called every frame: steps the sound library's update and checks the banks being transferred (src/sound/Sound.cpp f_01c648)
+0x021b9c,_Z12WaitGraphicsv,waits until the graphics engine has finished drawing (src/system/Graphics.cpp f_021b9c)
+0x027830,_Z17RemoveDiscMappingv,removes the disc device mapping when the game shuts down (src/system/FileIo.cpp f_027830)
+0x088138,_Z13EndNetSessionPv,ends the session: closes the socket, stops and deletes the matching context, ends the library (src/system/NetSession.cpp f_088138)
+0x0059f4,_Z12ShutSequencePv,shuts the loader and the scene tables down (src/sequence/SequenceManager.cpp f_0059f4)
+0x09411c,_Z20DeleteRadioInterfacePv,deletes the drive data reader, stream player and condition table and clears the interface (src/sound/RadioInterface.cpp f_09411c)
+0x0960cc,_Z19DeleteStreamManagerPv,deletes the stream data and the stream state and clears the manager (src/sound/StreamManager.cpp f_0960cc)
+0x113488,_Z19FinishStreamChanneli,marks channel ch as done (src/sound/StreamChannelThreads.c f_113488)
+0x01c5dc,_Z11PopAllBanksPv,pops every sound bank (src/sound/Sound.cpp f_01c5dc)
+0x10be40,_Z13UpdateNuSoundv,the per frame sound update (src/sound/NuSound.c f_10be40)
+0x021cb8,_Z12ShutGraphicsv,shuts the graphics engine down (src/system/Graphics.cpp f_021cb8)
+0x1d88e4,g_memoryStats,the CMemoryStats object defined in src/system/MainLoopJob.cpp: InitHeapStats (0x0992ac) at start up and UpdateHeapStats (0x09923c) every frame
+0x241810,g_netSession,object ended by EndNetSession (0x088138) when the startup stage is above 0 (src/system/MainLoopJob.cpp End)
+0x242c90,g_radioInterface,object created by the radio interface set up (0x093fe0) in the main loop job's Begin and deleted by DeleteRadioInterface (0x09411c) in End
+0x242ca8,g_streamManager,stream manager created by the stream manager set up (0x095f9c) in the main loop job's Begin and deleted by DeleteStreamManager (0x0960cc) in End
+0x23bb4c,g_sound,sound library object started in the main loop job's Begin (0x01c2cc), updated every frame by UpdateSound (0x01c648) and emptied by PopAllBanks (0x01c5dc)
+0x1d88a4,g_displayTiming,the CDisplayTiming block defined in src/system/MainLoopJob.cpp (reset, then 0x099354 set in Begin)
+0x24518c,g_padReader,the pad state object: InitPad (0x09936c) in Begin and ReadPad (0x0993fc) every frame (src/system/Pad.cpp)
+0x1d9c24,g_frameStartHcount,written by StartFrameTiming (0x000f08): accumulated hcount minus the current hcount at the frame start; IsBehind and FramesElapsed subtract it
+0x1d9c28,g_frameStartTime,written by StartFrameTiming (0x000f08): the system time (microseconds) at which the frame's first line began; FramePercent subtracts it
+0x1b8bfc,g_catchUpFrame,number of display frames already run in the current Step (0x0010b8): set to 1 after the normal frame and incremented per catch up frame
+0x1d9c20,g_startupStage,start up progress (1 to 4) written by Begin and tested by End (0x00127c) to undo exactly the stages reached
+0x1b8be0,g_loadingText,table of the NOW LOADING message per language: InitSystem (0x000810) indexes it with GetLanguage and centres the text
+0x1d9020,g_matrixStackBuffer,buffer InitSystem (0x000810) passes to InitMatrixStacks (0x028bac) with depths 8, 8, 32, 0
+0x1d8988,g_soundCommonPackage,CPackage Begin (0x0009b8) loads "SoundCommonHD_<language>" into and queries for SndCnfg, System, RallyX and M_PLAYER
+0x1d9c5c,g_startupFlags,object whose byte at +2056 Begin clears at the start and sets once all startup data is loaded
+0x2456b4,g_halfTurn,float half turn (pi): AngleDiffWrap (0x0af380) wraps *a - *b until it lies within plus or minus this
+0x2456b8,g_intPeriod,integer period: IntAngleDiffWrap (0x0af4e0) and IntWrapPeriod (0x0af550) wrap by it
+0x2456bc,g_intHalfPeriod,half of g_intPeriod: IntAngleDiffWrap (0x0af4e0) brings its difference within plus or minus this
+0x2456c0,g_intPeriod2,a second integer period: IntWrapPeriod2 (0x0af59c) wraps into [0, this)
+0x240050,g_ditherFrame,frame counter CountDitherFrame (0x02db94) increments; its low bit picks the dither matrix
+0x240054,g_ditherSecondPair,flag SetDitherSecondPair (0x02db7c) sets: selects the second pair of frame alternating dither matrices
+0x240058,g_ditherFixed,flag SetDitherFixed (0x02db88) sets: forces the fixed dither matrix
+0x1aba70,g_fastAcosTable,rows of four floats FastAcosTable (0x09ab88) indexes for |x| below 0.75 (src/system/FastArcTrig.cpp)
+0x1abbf0,g_fastAsinTable,rows of four floats FastAsinTable (0x09ad0c) indexes for |x| below 0.75 and FastAcosTable reuses for the upper range
+0x02842c,SetIdentityTransform,sets the current transform to the identity (src/system/Transform.cpp f_02842c); InitMatrixStacks calls it last
+0x23c7e0,g_vfpuSaveArea,save area GetVfpuSaveArea (0x028b30) returns for the VFPU matrices (src/system/MatrixStack.cpp)
+0x23c7c0,g_stack1Top,top pointer of the first matrix stack: InitMatrixStacks (0x028bac) sets it to the buffer start; PushStack1 (0x028d14) and PopStack1 move it by one 64 byte matrix
+0x23c7c4,g_stack2Top,top pointer of the second matrix stack (starts n0 matrices into the buffer); PushStack2 (0x028cd4) and PopStack2 move it
+0x23c7c8,g_transformStackTop,top pointer of the stack that saves and restores M700 itself (starts n0 + n1 into the buffer; the main loop job gives it depth 32): PushTransform (0x028c70) stores M700 there, PopTransform (0x028ca8) loads it back
+0x23c7cc,g_stack4Top,top pointer of the fourth matrix stack (starts n0 + n1 + n2 into the buffer); PushStack4 (0x028d54) and PopStack4 move it
+0x23c7d0,g_matrixBuffer,start of the buffer InitMatrixStacks (0x028bac) is given and cuts into the four stacks
+0x116b04,SetGeMatrix,graphics engine call SetViewMatrix forwards its type (projection 0, view 1) and matrix to (src/system/ViewFrustum.cpp 0x0ce068, a one call wrapper)
+0x117f20,SetGeViewport,graphics engine call SetViewport forwards its rectangle to (src/system/ViewFrustum.cpp 0x0ce084, a one call wrapper)
+0x126f1c,ErrorPrint,36 byte wrapper: moves its format argument to a1 and calls 0x126e9c with the word loaded from 0x1d7e08 in a0 (the library print used with the current output); called with an "ERROR : ..." text by every file I/O failure path (not the printf at 0x126e54)
+0x23c7b0,g_readCallback,callback id CreateReadCallback (0x027c24) stores from sceKernelCreateCallback and ReadDataFileAsync (0x027b30) attaches to the file
+0x23c7b4,g_readCallbackArg,argument CreateReadCallback (0x027c24) stores with the callback and ReadDataFileAsync passes to sceIoSetAsyncCallback
