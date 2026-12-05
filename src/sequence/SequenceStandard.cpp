@@ -6,20 +6,19 @@
 
 extern "C" {
 void ResetRaceCounterDup(void);
-void f_07ea64(void *);
-int f_07e73c(void *);
-void f_0ea8b4(int a, void *v0, void *v1, int n);
-void f_094290(void *);
-void f_0940e8(void *);
-void f_0942b4(void *);
-void f_096048(void *);
-void f_08d484(void *);
-void f_08d644(void *);
-void f_03a70c(void *);
+void StepReplay(void *);
+int StepOpening(void *);
+void StepViews(int a, void *v0, void *v1, int n);
+void StopRadioSpeech(void *) __asm__("_ZN5Radio10CInterface10StopSpeechEv");
+void UpdateRadio(void *) __asm__("_ZN5Radio10CInterface6UpdateEv");
+void StopRadioBeforeStart(void *) __asm__("_ZN5Radio10CInterface15StopBeforeStartEv");
+void UpdateStreamManager(void *);
+void StepDjEventTimed(void *);
+void StepDjEvent(void *);
+void StepCars(void *);
 int f_03b518(void *ctrl, int i);
 void f_0eba3c(int a, void *v0, void *v1, void *ctrl, int car);
 void f_0ec1cc(void);
-void f_089500(void *snd, int ms);
 }
 extern char g_radioInterface[];
 extern char g_streamManager[];
@@ -27,53 +26,56 @@ extern char g_streamManager[];
 /* The main loop's pause flags. */
 struct MainLoopJobView {
     char m0[11];
-    bool m11;
-    bool m12;
+    bool pauseMenuOpen;
+    bool paused;
     unsigned char m13;
     bool m14;
-    bool Paused() { return m11 || m12; }
+    bool Paused() { return pauseMenuOpen || paused; }
 };
 extern MainLoopJobView *g_mainLoopJob;
 
 /* The race sound. */
 struct CRaceSound {
     char m0[548];
-    float m548;
-    void f_01d4b8(int n);
+    float fade;     /* the race volume, faded out once the race has ended */
+    void Update(int n);
 };
-extern CRaceSound D_23be80;
+extern CRaceSound g_raceSound;
 
-/* The sound system. */
-class CSound {
+namespace Fj {
+/* The race 2D overlay in use (src/race/Race2DBase.cpp). */
+class CRace2DBase {
 public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2(int a, int b);
-    virtual void v3(int a);
-    virtual void v4();
-    virtual void v5();
+    virtual ~CRace2DBase();
+    virtual int Begin(int a, int b);
+    virtual int End(int a);
+    virtual int Step();
+    virtual void Draw();
+    void StartFadeIn(int frames);
+    void StartFadeOut(int frames);
 };
-extern CSound *g_currentOverlay;
+}
+extern Fj::CRace2DBase *g_currentOverlay;
 
 /* The race information. */
 class CInfo {
 public:
     virtual ~CInfo();
-    virtual int f_038a54();
-    virtual void f_038a5c();
-    virtual void f_038a64();
-    virtual void f_038a78();
+    virtual int Step();
+    virtual void Update();
+    virtual void Finish();
+    virtual void StepInputProxy();
     char m4[44];
-    int m48;
+    int fadeOut;
     char m52[20];
-    int m72;
-    int m76;
+    int resultPulse;
+    int started;
 };
 
 /* One view of the race. */
 struct View {
     char m0[664];
-    int m664;
+    int cameraCut;     /* set when the camera jumps: the race sound then gives the listener no speed */
     char m668[84];
 };
 
@@ -81,25 +83,25 @@ namespace RacePSP {
 class CSequenceBase {
 public:
     virtual ~CSequenceBase();
-    void f_0395b4();
-    void f_039608();
-    char *m4;
+    void SendFirstRaceMessage();
+    void SendSecondRaceMessage();
+    char *course;
     int m8;
-    int m12;
-    int m16;
-    int m20;
+    int sequenceNumber;
+    int seed;
+    int mode;
     int m24;
-    int m28;
-    void *m32;
-    View *m36;
-    CInfo *m40;
+    int sent;
+    void *carCtrl;
+    View *views;
+    CInfo *info;
     int m44;
-    void *m48;
-    void *m52;
+    void *djEvent;
+    void *cameraControl;
     int state;
     int m60;
     int m64;
-    int m68;
+    int result;
     int m72;
     int m76;
 };
@@ -107,13 +109,13 @@ public:
 class CSequenceStandard : public CSequenceBase {
 public:
     virtual ~CSequenceStandard() {}
-    int f_039de0();
-    int f_03a06c();
-    int f_03a19c();
+    int RaceState();
+    int CountdownState();
+    int ReplayState();
     void Cameras()
     {
         if (!g_mainLoopJob->m14 && state) {
-            f_0eba3c(0, m36, &m36[1], m32, f_03b518(m32, 0));
+            f_0eba3c(0, views, &views[1], carCtrl, f_03b518(carCtrl, 0));
             f_0ec1cc();
         }
     }
@@ -122,109 +124,109 @@ public:
 
 using namespace RacePSP;
 
-/* @implements 0x039de0 us f_039de0
+/* @implements 0x039de0 us _ZN7RacePSP17CSequenceStandard9RaceStateEv
    WHAT IT DOES: The race state: sends the second race message (outside replays), updates the
    race information, the cars and the cameras unless paused, takes the race information's
    result, fades the sound once at the race's end, updates the music, the race sound and the
    cars, and goes idle with the result when there is one; then updates the race cameras. */
-int CSequenceStandard::f_039de0()
+int CSequenceStandard::RaceState()
 {
     int r = 0;
 
-    if (m20 != 2)
-        f_039608();
-    m40->m76 = 0;
-    m36[0].m664 = 0;
-    m36[1].m664 = 0;
-    if (!g_mainLoopJob->Paused() && m40->m72 == 0)
-        m40->f_038a78();
-    if (!g_mainLoopJob->Paused() && m40->m72 == 0)
-        f_03a70c(m32);
+    if (mode != 2)
+        SendSecondRaceMessage();
+    info->started = 0;
+    views[0].cameraCut = 0;
+    views[1].cameraCut = 0;
+    if (!g_mainLoopJob->Paused() && info->resultPulse == 0)
+        info->StepInputProxy();
+    if (!g_mainLoopJob->Paused() && info->resultPulse == 0)
+        StepCars(carCtrl);
     if (!g_mainLoopJob->Paused())
-        r = m40->f_038a54();
+        r = info->Step();
     ResetRaceCounterDup();
-    if (m40->m72 < 2)
-        f_07ea64(m52);
+    if (info->resultPulse < 2)
+        StepReplay(cameraControl);
     if (!g_mainLoopJob->Paused())
-        f_0ea8b4(0, m36, &m36[1], m40->m72);
+        StepViews(0, views, &views[1], info->resultPulse);
     {
-        int end = m40->m48;
-        m40->m48 = 0;
+        int end = info->fadeOut;
+        info->fadeOut = 0;
         if (end) {
-            f_089500(g_currentOverlay, 3000);
-            D_23be80.m548 = 0.99f;
+            g_currentOverlay->StartFadeOut(3000);
+            g_raceSound.fade = 0.99f;
         }
     }
     if (g_mainLoopJob->Paused())
-        f_094290(g_radioInterface);
+        StopRadioSpeech(g_radioInterface);
     else
-        f_0940e8(g_radioInterface);
-    f_096048(g_streamManager);
-    D_23be80.f_01d4b8(m40->m72);
+        UpdateRadio(g_radioInterface);
+    UpdateStreamManager(g_streamManager);
+    g_raceSound.Update(info->resultPulse);
     if (!g_mainLoopJob->Paused())
-        m40->f_038a5c();
-    f_08d484(m48);
+        info->Update();
+    StepDjEventTimed(djEvent);
     if (r) {
-        m68 = r;
+        result = r;
         state = 0;
     }
     Cameras();
     return 0;
 }
 
-/* @implements 0x03a06c us f_03a06c
+/* @implements 0x03a06c us _ZN7RacePSP17CSequenceStandard14CountdownStateEv
    WHAT IT DOES: The countdown state: sends the first race message, updates the cars and the
    countdown, the views' cameras, the music and the start lights, and steps to the next state
    when the countdown says so (starting the race music when it is over); then updates the race
    cameras. */
-int CSequenceStandard::f_03a06c()
+int CSequenceStandard::CountdownState()
 {
-    f_0395b4();
-    m36[0].m664 = 0;
-    m36[1].m664 = 0;
+    SendFirstRaceMessage();
+    views[0].cameraCut = 0;
+    views[1].cameraCut = 0;
     ResetRaceCounterDup();
-    int step = f_07e73c(m52);
-    f_0ea8b4(0, m36, &m36[1], 0);
+    int step = StepOpening(cameraControl);
+    StepViews(0, views, &views[1], 0);
     if (g_mainLoopJob->Paused())
-        f_094290(g_radioInterface);
+        StopRadioSpeech(g_radioInterface);
     else
-        f_0940e8(g_radioInterface);
-    f_096048(g_streamManager);
-    f_08d644(m48);
+        UpdateRadio(g_radioInterface);
+    UpdateStreamManager(g_streamManager);
+    StepDjEvent(djEvent);
     if (step) {
         state++;
         if (step == 2)
-            f_0942b4(g_radioInterface);
+            StopRadioBeforeStart(g_radioInterface);
     }
     Cameras();
     return 0;
 }
 
-/* @implements 0x03a19c us f_03a19c
+/* @implements 0x03a19c us _ZN7RacePSP17CSequenceStandard11ReplayStateEv
    WHAT IT DOES: The replay state: updates the race information (whose answer ends the replay),
    the cars, the replay, the cameras, the music and the race sound, and the information's view
    unless paused; at the end goes idle, otherwise clears the result and steps on; then updates
    the race cameras. */
-int CSequenceStandard::f_03a19c()
+int CSequenceStandard::ReplayState()
 {
-    m36[0].m664 = 0;
-    m36[1].m664 = 0;
-    int done = m40->f_038a54();
+    views[0].cameraCut = 0;
+    views[1].cameraCut = 0;
+    int done = info->Step();
     ResetRaceCounterDup();
-    f_07ea64(m52);
-    f_0ea8b4(0, m36, &m36[1], 0);
+    StepReplay(cameraControl);
+    StepViews(0, views, &views[1], 0);
     if (g_mainLoopJob->Paused())
-        f_094290(g_radioInterface);
+        StopRadioSpeech(g_radioInterface);
     else
-        f_0940e8(g_radioInterface);
-    f_096048(g_streamManager);
-    D_23be80.f_01d4b8(0);
+        UpdateRadio(g_radioInterface);
+    UpdateStreamManager(g_streamManager);
+    g_raceSound.Update(0);
     if (!g_mainLoopJob->Paused())
-        m40->f_038a5c();
+        info->Update();
     if (done)
         state = 0;
     else {
-        m68 = 0;
+        result = 0;
         state++;
     }
     Cameras();
