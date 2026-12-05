@@ -170,59 +170,59 @@ public:
     Param f_0031dc(int i);
     void f_003150(int i, Param p);
 
-    void f_00391c();
-    void f_0039c4();
-    void f_0039fc();
-    void f_003af4();
-    void f_003b70();
-    void f_003c10();
-    void f_003c58();
-    void f_003d30();
-    void f_003db4();
-    void f_003dfc();
-    void f_003eb0();
-    void f_003f80();
-    void f_003fd0();
-    void f_004010();
-    void f_0040b8();
-    void f_0040f0();
-    void f_004160();
+    void EnterMenuSequence();
+    void LeaveMenuSequence();
+    void EnterStartMenu();
+    void EnterStartToMainMenu();
+    void SwitchToMainMenuScene();
+    void LeaveMainMenu();
+    void EnterMainMenu();
+    void RestartMenuPlayers();
+    void LeaveRunningMenu();
+    void EnterTestSequence();
+    void StartTestModeScene();
+    void StopTestMode();
+    void LeaveTestSequence();
+    void EnterAltMenuSequence();
+    void LeaveAltMenuSequence();
+    void EnterSequence3();
+    void LeaveSequence3();
     void f_004198();
-    void f_0043c8();
-    void f_004410();
-    void f_004484();
-    void f_004630();
-    void f_004678();
-    void f_0046ec();
-    void f_004770();
-    void f_0047a8();
-    void f_00482c();
-    void f_004864();
-    void f_00493c();
-    void f_004958();
-    void f_0049e0();
-    void f_004a28();
-    void f_004ab0();
-    void f_004af8();
-    void f_004b80();
-    void f_004bc8();
-    void f_004cf0();
-    void f_004d88();
-    void f_004df8();
-    void f_004ea0();
-    void f_004efc();
-    void f_005000();
-    void f_005044();
-    void f_0050ec();
-    void f_005170();
-    void f_0051a8();
-    void f_00522c();
-    void f_005264();
-    void f_0052e8();
+    void RememberSingleRaceParams();
+    void LeaveSingleRace();
+    void EnterTimeAttack();
+    void RememberTimeAttackParams();
+    void LeaveTimeAttack();
+    void EnterSequence6();
+    void LeaveSequence6();
+    void EnterSequence7();
+    void LeaveSequence7();
+    void MeasureRaceOpening();
+    void StopMainTimer();
+    void StartOpeningStage1();
+    void StopOpeningStage1();
+    void StartOpeningStage2();
+    void StopOpeningStage2();
+    void StartOpeningStage3();
+    void StopOpeningStage3();
+    void StartOpeningStages4To6();
+    void StopOpeningStages4To6();
+    void EnterRace();
+    void AdvanceRaceOpening();
+    void FinishRaceOpening();
+    void RunRaceFinalStages();
+    void StartRaceLastEffect();
+    void LeaveRace();
+    void EnterTitle();
+    void LeaveTitle();
+    void EnterDemo();
+    void LeaveDemo();
+    void EnterSequence2();
+    void LeaveSequence2();
     void f_005320(Slot *s);
-    void f_005470(Slot *s);
+    void StopSlot(Slot *s);
     void f_005554(unsigned char wait);
-    void f_0056c4();
+    void SetCurrentSequence();
     int f_0056d0();
     void f_005720();
     void f_00578c();
@@ -281,11 +281,11 @@ int D_1e38f0;
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
-/* @implements 0x00322c us f_00322c
+/* @implements 0x00322c us ShowSequenceMenuScene
    WHAT IT DOES: Shows the menu scene that belongs to the current sequence number (loading,
    start, main, result and pause menus, their wireless variants and the test menus), in the
    console's language. */
-void f_00322c()
+void ShowSequenceMenuScene()
 {
     switch (D_1dd6b0.f_0031b8()) {
     case 17:
@@ -321,18 +321,18 @@ void f_00322c()
     }
 }
 
-/* @implements 0x003308 us f_003308
+/* @implements 0x003308 us ShowTestCommonScene
    WHAT IT DOES: In the test sequences (20 to 24), shows the scene shared by all test modes. */
-void f_003308()
+void ShowTestCommonScene()
 {
     if ((unsigned)(D_1dd6b0.f_0031b8() - 20) < 5)
         D_1dd6b0.f_005d4c("TestCommon");
 }
 
-/* @implements 0x00335c us f_00335c
+/* @implements 0x00335c us ShowTestModeScene
    WHAT IT DOES: In the test sequences, shows the scene of the chosen test mode: title, main
    menu, ridge, single race or time attack. */
-void f_00335c()
+void ShowTestModeScene()
 {
     switch (D_1dd6b0.f_0031b8()) {
     case 20:
@@ -412,25 +412,25 @@ void f_0035a4()
 {
 }
 
-/* @implements 0x0035ac us f_0035ac
+/* @implements 0x0035ac us StartRaceObjects
    WHAT IT DOES: Starts the race: the race world, the race controller and the race object. */
-void f_0035ac()
+void StartRaceObjects()
 {
     f_01cd54(D_23be80);
     f_094344(D_242c90);
     f_0970e4(D_242dec);
 }
 
-/* @implements 0x0035e4 us f_0035e4
+/* @implements 0x0035e4 us RequestNextRaceStage
    WHAT IT DOES: Tells the race world to prepare its next stage. */
-void f_0035e4()
+void RequestNextRaceStage()
 {
     f_01cdf4(D_23be80);
 }
 
-/* @implements 0x003604 us f_003604
+/* @implements 0x003604 us FreeCommonEffects
    WHAT IT DOES: Frees the common effects and shows the scene that releases them. */
-void f_003604()
+void FreeCommonEffects()
 {
     f_037448();
     D_1dd6b0.f_005d4c("EffectCommon_Free");
@@ -496,16 +496,16 @@ void f_0036a0()
     seq->f_005d4c(f_01c26c(name));
 }
 
-/* @implements 0x003744 us f_003744
+/* @implements 0x003744 us StartTitleScene
    WHAT IT DOES: Starts the title screen's scene. */
-void f_003744()
+void StartTitleScene()
 {
     f_040c90();
 }
 
-/* @implements 0x003760 us f_003760
+/* @implements 0x003760 us ShowDemoScene
    WHAT IT DOES: Shows the scene of the demo whose number the manager holds ("Demo<n>"). */
-void f_003760()
+void ShowDemoScene()
 {
     sprintf(D_1e38bc, "Demo%d", D_1dd6b0.m284);
     D_1dd6b0.f_005d4c(D_1e38bc);
@@ -517,9 +517,9 @@ void f_0037b4()
 {
 }
 
-/* @implements 0x0037bc us f_0037bc
+/* @implements 0x0037bc us GetRequestedSceneLength
    WHAT IT DOES: Returns the length in frames of the scenes just requested. */
-int f_0037bc()
+int GetRequestedSceneLength()
 {
     f_002410();
     int r = f_002574();
@@ -527,16 +527,16 @@ int f_0037bc()
     return r;
 }
 
-/* @implements 0x0037f0 us f_0037f0
+/* @implements 0x0037f0 us GetSingleRaceIntroLength
    WHAT IT DOES: Returns a fixed length for the single race intro timer. */
-int f_0037f0()
+int GetSingleRaceIntroLength()
 {
     return 0x220000;
 }
 
-/* @implements 0x0037f8 us f_0037f8
+/* @implements 0x0037f8 us GetTimeAttackIntroLength
    WHAT IT DOES: Returns a fixed length for the time attack intro timer. */
-int f_0037f8()
+int GetTimeAttackIntroLength()
 {
     return 0x80000;
 }
@@ -547,29 +547,29 @@ int f_003800()
 {
     int len = 0;
     f_00356c();
-    int r = f_0037bc();
+    int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
 }
 
-/* @implements 0x003830 us f_003830
+/* @implements 0x003830 us StartRaceGetLength
    WHAT IT DOES: Starts the race and returns the length of its scenes (never negative). */
-int f_003830()
+int StartRaceGetLength()
 {
     int len = 0;
-    f_0035ac();
-    int r = f_0037bc();
+    StartRaceObjects();
+    int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
 }
 
-/* @implements 0x003860 us f_003860
+/* @implements 0x003860 us PrepareNextRaceStageAndLength
    WHAT IT DOES: Prepares the next race stage and returns the length of its scenes. */
-int f_003860()
+int PrepareNextRaceStageAndLength()
 {
     int len = 0;
-    f_0035e4();
-    int r = f_0037bc();
+    RequestNextRaceStage();
+    int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
 }
@@ -580,9 +580,9 @@ int f_003860()
 int f_003890()
 {
     int len = 0;
-    f_003604();
+    FreeCommonEffects();
     f_003550();
-    int r = f_0037bc();
+    int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
 }
@@ -593,60 +593,60 @@ int f_0038c8()
 {
     int len = 0;
     f_003634();
-    int r = f_0037bc();
+    int r = GetRequestedSceneLength();
     len = MAX(r, len);
     return len;
 }
 
-/* @implements 0x0038f8 us f_0038f8
+/* @implements 0x0038f8 us ShowPauseMenuGetLength
    WHAT IT DOES: Shows the pause menu for the current sequence and returns its length. */
-int f_0038f8()
+int ShowPauseMenuGetLength()
 {
     f_0036a0();
-    return f_0037bc();
+    return GetRequestedSceneLength();
 }
 
-/* @implements 0x00391c us f_00391c
+/* @implements 0x00391c us EnterMenuSequence
    WHAT IT DOES: Enters a menu sequence: resets everything, starts the menu scene of the
-   sequence number on the main timer and runs its players, then waits in f_0039c4 to leave. */
-void CSequence::f_00391c()
+   sequence number on the main timer and runs its players, then waits in LeaveMenuSequence to leave. */
+void CSequence::EnterMenuSequence()
 {
     f_0057d0();
-    f_00322c();
-    m24188[0].f_0995e0(f_0037bc() + m332, 0);
+    ShowSequenceMenuScene();
+    m24188[0].f_0995e0(GetRequestedSceneLength() + m332, 0);
     m24572[1].timer = 0;
     m24572[1].b = 0;
     m24572[1].first = 0;
     m24572[1].subFirst = 0;
-    f_00322c();
+    ShowSequenceMenuScene();
     f_005320(&m24572[1]);
     m336 = m24188[0].f_099684(m332, 0);
     m25020 = 0;
-    m25028 = &CSequence::f_0039c4;
+    m25028 = &CSequence::LeaveMenuSequence;
 }
 
-/* @implements 0x0039c4 us f_0039c4
+/* @implements 0x0039c4 us LeaveMenuSequence
    WHAT IT DOES: Leaves a menu sequence: stops its players and the main timer. */
-void CSequence::f_0039c4()
+void CSequence::LeaveMenuSequence()
 {
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x0039fc us f_0039fc
+/* @implements 0x0039fc us EnterStartMenu
    WHAT IT DOES: Enters the start menu: shows the main menu and then the start menu scenes,
    times them, and runs the start menu's players. */
-void CSequence::f_0039fc()
+void CSequence::EnterStartMenu()
 {
     f_0057d0();
     f_092398(D_242c4c);
-    int a = f_0037bc();
+    int a = GetRequestedSceneLength();
     D_1dd6b0.f_005d4c(f_01c26c("MainMenu"));
-    int b = f_0037bc();
+    int b = GetRequestedSceneLength();
     m24188[0].f_0995e0(MAX(a, b), 0);
     D_1dd6b0.f_005d4c(f_01c26c("StartMenu"));
-    m24188[1].f_0995e0(f_0037bc(), 0);
+    m24188[1].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[0].timer = 1;
     m24572[0].b = 0;
     m24572[0].first = 0;
@@ -656,11 +656,11 @@ void CSequence::f_0039fc()
     m25020 = 0;
 }
 
-/* @implements 0x003af4 us f_003af4
+/* @implements 0x003af4 us EnterStartToMainMenu
    WHAT IT DOES: Enters sequence 11 (from the start menu into the main menu): unless already
    there, opens the menu controller, runs the players on the first timer and waits in
-   f_003b70. */
-void CSequence::f_003af4()
+   SwitchToMainMenuScene. */
+void CSequence::EnterStartToMainMenu()
 {
     if (m144 == 11) {
         m25020 = 0;
@@ -672,16 +672,16 @@ void CSequence::f_003af4()
     m24572[1].subFirst = 0;
     f_092398(D_242c4c);
     f_005320(&m24572[1]);
-    m25020 = &CSequence::f_003b70;
+    m25020 = &CSequence::SwitchToMainMenuScene;
 }
 
-/* @implements 0x003b70 us f_003b70
+/* @implements 0x003b70 us SwitchToMainMenuScene
    WHAT IT DOES: Switches the running menu to the main menu scene and its players, and waits
-   in f_003c10 to leave. */
-void CSequence::f_003b70()
+   in LeaveMainMenu to leave. */
+void CSequence::SwitchToMainMenuScene()
 {
     f_092488(D_242c4c);
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24572[1].first = 1;
     m24572[1].timer = 0;
     m24572[1].b = 0;
@@ -689,37 +689,37 @@ void CSequence::f_003b70()
     D_1dd6b0.f_005d4c(f_01c26c("MainMenu"));
     f_005320(&m24572[1]);
     m25020 = 0;
-    m25028 = &CSequence::f_003c10;
+    m25028 = &CSequence::LeaveMainMenu;
 }
 
-/* @implements 0x003c10 us f_003c10
+/* @implements 0x003c10 us LeaveMainMenu
    WHAT IT DOES: Leaves the main menu: closes the menu controller, stops the players and the
    main timer. */
-void CSequence::f_003c10()
+void CSequence::LeaveMainMenu()
 {
     f_0924a4(D_242c4c);
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x003c58 us f_003c58
+/* @implements 0x003c58 us EnterMainMenu
    WHAT IT DOES: Enters the main menu (sequence 12). Coming from sequence 11 it only stops the
    start menu's players and timer. Otherwise it resets, opens the menu controller, times the
-   menu scenes and runs the players, then continues in f_003d30. */
-void CSequence::f_003c58()
+   menu scenes and runs the players, then continues in RestartMenuPlayers. */
+void CSequence::EnterMainMenu()
 {
     if (m144 == 11) {
-        f_005470(&m24572[0]);
+        StopSlot(&m24572[0]);
         m24188[1].f_099640();
         m25020 = 0;
         return;
     }
     f_0057d0();
     f_092398(D_242c4c);
-    int a = f_0037bc();
-    f_00322c();
-    int b = f_0037bc();
+    int a = GetRequestedSceneLength();
+    ShowSequenceMenuScene();
+    int b = GetRequestedSceneLength();
     m24188[0].f_0995e0(MAX(a, b), 0);
     m24572[1].timer = 0;
     m24572[1].b = 0;
@@ -727,46 +727,46 @@ void CSequence::f_003c58()
     m24572[1].subFirst = 0;
     f_092398(D_242c4c);
     f_005320(&m24572[1]);
-    m25020 = &CSequence::f_003d30;
+    m25020 = &CSequence::RestartMenuPlayers;
 }
 
-/* @implements 0x003d30 us f_003d30
-   WHAT IT DOES: Restarts the menu's players once and waits in f_003db4 to leave. */
-void CSequence::f_003d30()
+/* @implements 0x003d30 us RestartMenuPlayers
+   WHAT IT DOES: Restarts the menu's players once and waits in LeaveRunningMenu to leave. */
+void CSequence::RestartMenuPlayers()
 {
     f_092488(D_242c4c);
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24572[1].timer = 0;
     m24572[1].b = 0;
     m24572[1].first = 0;
     m24572[1].subFirst = 0;
-    f_00322c();
+    ShowSequenceMenuScene();
     f_005320(&m24572[1]);
     m25020 = 0;
-    m25028 = &CSequence::f_003db4;
+    m25028 = &CSequence::LeaveRunningMenu;
 }
 
-/* @implements 0x003db4 us f_003db4
+/* @implements 0x003db4 us LeaveRunningMenu
    WHAT IT DOES: Leaves the menu: closes the menu controller, stops the players and the main
    timer. */
-void CSequence::f_003db4()
+void CSequence::LeaveRunningMenu()
 {
     f_0924a4(D_242c4c);
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x003dfc us f_003dfc
+/* @implements 0x003dfc us EnterTestSequence
    WHAT IT DOES: Enters a test sequence (20 to 24). Moving between test sequences only swaps
    the test mode's scene. Otherwise it resets, shows the common test scene on a long timer and
-   then switches to the test mode's scene in f_003eb0. */
-void CSequence::f_003dfc()
+   then switches to the test mode's scene in StartTestModeScene. */
+void CSequence::EnterTestSequence()
 {
     Elem24 *t = &m24188[0];
     if ((unsigned)(m144 - 20) < 5) {
-        f_003f80();
-        f_003eb0();
+        StopTestMode();
+        StartTestModeScene();
         return;
     }
     f_0057d0();
@@ -775,99 +775,99 @@ void CSequence::f_003dfc()
     m24572[1].b = 0;
     m24572[1].first = 0;
     m24572[1].subFirst = 0;
-    f_003308();
+    ShowTestCommonScene();
     f_005320(&m24572[1]);
     m336 = t->f_099684(m332, 0);
-    m25020 = &CSequence::f_003eb0;
+    m25020 = &CSequence::StartTestModeScene;
 }
 
-/* @implements 0x003eb0 us f_003eb0
+/* @implements 0x003eb0 us StartTestModeScene
    WHAT IT DOES: Shows the scene of the chosen test mode on the second timer, synchronised to
-   the main timer, runs its players and waits in f_003fd0 to leave. */
-void CSequence::f_003eb0()
+   the main timer, runs its players and waits in LeaveTestSequence to leave. */
+void CSequence::StartTestModeScene()
 {
     m24572[2].timer = 1;
     m24572[2].b = 0;
     Elem24 *t = &m24188[0];
     m24572[2].saved = t->f_0996b0(0);
-    f_00335c();
-    int len = f_0037bc();
+    ShowTestModeScene();
+    int len = GetRequestedSceneLength();
     m24188[1].f_0995e0(len, t->f_099684(len, 0));
-    f_00335c();
+    ShowTestModeScene();
     m24572[2].first = 8;
     m24572[2].subFirst = 4;
     f_005320(&m24572[2]);
     m25020 = 0;
-    m25028 = &CSequence::f_003fd0;
+    m25028 = &CSequence::LeaveTestSequence;
 }
 
-/* @implements 0x003f80 us f_003f80
+/* @implements 0x003f80 us StopTestMode
    WHAT IT DOES: Stops the test mode's players and timer and restores the main timer. */
-void CSequence::f_003f80()
+void CSequence::StopTestMode()
 {
-    f_005470(&m24572[2]);
+    StopSlot(&m24572[2]);
     m24188[1].f_099640();
     m24188[0].f_0996dc(m24572[2].saved);
 }
 
-/* @implements 0x003fd0 us f_003fd0
+/* @implements 0x003fd0 us LeaveTestSequence
    WHAT IT DOES: Leaves a test sequence: stops the test mode and the common test scene. */
-void CSequence::f_003fd0()
+void CSequence::LeaveTestSequence()
 {
-    f_003f80();
-    f_005470(&m24572[1]);
+    StopTestMode();
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x004010 us f_004010
-   WHAT IT DOES: Enters a menu sequence like f_00391c, leaving through f_0040b8. */
-void CSequence::f_004010()
+/* @implements 0x004010 us EnterAltMenuSequence
+   WHAT IT DOES: Enters a menu sequence like EnterMenuSequence, leaving through LeaveAltMenuSequence. */
+void CSequence::EnterAltMenuSequence()
 {
     f_0057d0();
-    f_00322c();
-    m24188[0].f_0995e0(f_0037bc() + m332, 0);
+    ShowSequenceMenuScene();
+    m24188[0].f_0995e0(GetRequestedSceneLength() + m332, 0);
     m24572[1].timer = 0;
     m24572[1].b = 0;
     m24572[1].first = 0;
     m24572[1].subFirst = 0;
-    f_00322c();
+    ShowSequenceMenuScene();
     f_005320(&m24572[1]);
     m336 = m24188[0].f_099684(m332, 0);
     m25020 = 0;
-    m25028 = &CSequence::f_0040b8;
+    m25028 = &CSequence::LeaveAltMenuSequence;
 }
 
-/* @implements 0x0040b8 us f_0040b8
+/* @implements 0x0040b8 us LeaveAltMenuSequence
    WHAT IT DOES: Leaves a menu sequence: stops its players and the main timer. */
-void CSequence::f_0040b8()
+void CSequence::LeaveAltMenuSequence()
 {
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x0040f0 us f_0040f0
+/* @implements 0x0040f0 us EnterSequence3
    WHAT IT DOES: Enters sequence 3: shows the menu scene of the sequence on the second timer
    and runs its players. */
-void CSequence::f_0040f0()
+void CSequence::EnterSequence3()
 {
-    f_00322c();
-    m24188[1].f_0995e0(f_0037bc(), 0);
+    ShowSequenceMenuScene();
+    m24188[1].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[3].timer = 1;
     m24572[3].first = 8;
     m24572[3].subFirst = 4;
     m24572[3].b = 0;
-    f_00322c();
+    ShowSequenceMenuScene();
     f_005320(&m24572[3]);
     m25020 = 0;
 }
 
-/* @implements 0x004160 us f_004160
+/* @implements 0x004160 us LeaveSequence3
    WHAT IT DOES: Leaves sequence 3: stops its players and the second timer. */
-void CSequence::f_004160()
+void CSequence::LeaveSequence3()
 {
-    f_005470(&m24572[3]);
+    StopSlot(&m24572[3]);
     m24188[1].f_099640();
     m25028 = 0;
 }
@@ -877,7 +877,7 @@ void CSequence::f_004160()
    clears them; coming from the race setup it stops the old car scenes, from sequence 4 it
    resets. It starts the intro timer and, when a car is chosen, shows the result effects and
    the car's course and sound scenes with that car's parameter in force, then restores the
-   parameters and continues in f_0043c8.
+   parameters and continues in RememberSingleRaceParams.
    Remaining difference: retail reloads saved[0].a for the second test and does not thread
    the two tests together; this build threads them and shares the constants 2 and 24 in
    s1/s4. With -fno-thread-jumps only the reload remains. Retail's reload means saved[0] is
@@ -894,13 +894,13 @@ void CSequence::f_004198()
     }
     if (m144 == 5) {
         if (m156[0].a) {
-            f_005470(&m24572[4]);
-            f_005470(&m24572[5]);
+            StopSlot(&m24572[4]);
+            StopSlot(&m24572[5]);
         }
     } else {
         if (m144 == 4)
             f_0057d0();
-        m24188[2].f_0995e0(f_0037f0(), 0);
+        m24188[2].f_0995e0(GetSingleRaceIntroLength(), 0);
     }
     if (saved[0].a) {
         Slot *s = &m24572[5];
@@ -926,39 +926,39 @@ void CSequence::f_004198()
     }
     for (i = 0; i < 14; i++)
         f_003150(i, saved[i]);
-    m25020 = &CSequence::f_0043c8;
+    m25020 = &CSequence::RememberSingleRaceParams;
 }
 
-/* @implements 0x0043c8 us f_0043c8
-   WHAT IT DOES: Remembers the parameters the race was entered with and waits in f_004410 to
+/* @implements 0x0043c8 us RememberSingleRaceParams
+   WHAT IT DOES: Remembers the parameters the race was entered with and waits in LeaveSingleRace to
    leave. */
-void CSequence::f_0043c8()
+void CSequence::RememberSingleRaceParams()
 {
     for (int i = 0; i < 14; i++)
         m156[i] = m24[i];
     m25020 = 0;
-    m25028 = &CSequence::f_004410;
+    m25028 = &CSequence::LeaveSingleRace;
 }
 
-/* @implements 0x004410 us f_004410
+/* @implements 0x004410 us LeaveSingleRace
    WHAT IT DOES: Leaves the single race: stops the car scenes and the intro timer, forgets the
-   remembered parameters and leaves through f_003db4. */
-void CSequence::f_004410()
+   remembered parameters and leaves through LeaveRunningMenu. */
+void CSequence::LeaveSingleRace()
 {
-    f_005470(&m24572[4]);
-    f_005470(&m24572[5]);
+    StopSlot(&m24572[4]);
+    StopSlot(&m24572[5]);
     m24188[2].f_099640();
     for (int i = 0; i < 14; i++)
         m156[i] = Param(0);
-    m25028 = &CSequence::f_003db4;
+    m25028 = &CSequence::LeaveRunningMenu;
 }
 
-/* @implements 0x004484 us f_004484
+/* @implements 0x004484 us EnterTimeAttack
    WHAT IT DOES: Enters the time attack (sequence 4), like f_004198 but with only the result
-   effects scenes, and continues in f_004630. The m156[0] word is tested through a pointer
+   effects scenes, and continues in RememberTimeAttackParams. The m156[0] word is tested through a pointer
    local: the pointer heuristic outweighs the call heuristic, so dbr fills the beqz slot from
    the fall-through as retail does. */
-void CSequence::f_004484()
+void CSequence::EnterTimeAttack()
 {
     Param saved[14];
     int i;
@@ -970,11 +970,11 @@ void CSequence::f_004484()
     if (m144 == 4) {
         void *q = (void *)m156[0].a;
         if (q)
-            f_005470(&m24572[5]);
+            StopSlot(&m24572[5]);
     } else {
         if (m144 == 5)
             f_0057d0();
-        m24188[2].f_0995e0(f_0037f8(), 0);
+        m24188[2].f_0995e0(GetTimeAttackIntroLength(), 0);
     }
     if (saved[0].a) {
         Slot *s = &m24572[5];
@@ -989,41 +989,41 @@ void CSequence::f_004484()
     }
     for (i = 0; i < 14; i++)
         f_003150(i, saved[i]);
-    m25020 = &CSequence::f_004630;
+    m25020 = &CSequence::RememberTimeAttackParams;
 }
 
-/* @implements 0x004630 us f_004630
+/* @implements 0x004630 us RememberTimeAttackParams
    WHAT IT DOES: Remembers the parameters the time attack was entered with and waits in
-   f_004678 to leave. */
-void CSequence::f_004630()
+   LeaveTimeAttack to leave. */
+void CSequence::RememberTimeAttackParams()
 {
     for (int i = 0; i < 14; i++)
         m156[i] = m24[i];
     m25020 = 0;
-    m25028 = &CSequence::f_004678;
+    m25028 = &CSequence::LeaveTimeAttack;
 }
 
-/* @implements 0x004678 us f_004678
+/* @implements 0x004678 us LeaveTimeAttack
    WHAT IT DOES: Leaves the time attack: stops the scenes and the intro timer, forgets the
-   remembered parameters and leaves through f_003db4. */
-void CSequence::f_004678()
+   remembered parameters and leaves through LeaveRunningMenu. */
+void CSequence::LeaveTimeAttack()
 {
     Elem24 *t = &m24188[2];
-    f_005470(&m24572[5]);
+    StopSlot(&m24572[5]);
     t->f_099640();
     for (int i = 0; i < 14; i++)
         m156[i] = Param(0);
-    m25028 = &CSequence::f_003db4;
+    m25028 = &CSequence::LeaveRunningMenu;
 }
 
-/* @implements 0x0046ec us f_0046ec
+/* @implements 0x0046ec us EnterSequence6
    WHAT IT DOES: Enters sequence 6: resets, starts an effect set timed on the main timer and
-   runs its players, then waits in f_004770 to leave. */
-void CSequence::f_0046ec()
+   runs its players, then waits in LeaveSequence6 to leave. */
+void CSequence::EnterSequence6()
 {
     f_0057d0();
     f_003550();
-    m24188[0].f_0995e0(f_0037bc(), 0);
+    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[10].timer = 0;
     m24572[10].b = 0;
     m24572[10].first = 0;
@@ -1031,26 +1031,26 @@ void CSequence::f_0046ec()
     f_003550();
     f_005320(&m24572[10]);
     m25020 = 0;
-    m25028 = &CSequence::f_004770;
+    m25028 = &CSequence::LeaveSequence6;
 }
 
-/* @implements 0x004770 us f_004770
+/* @implements 0x004770 us LeaveSequence6
    WHAT IT DOES: Leaves sequence 6: stops its players and the main timer. */
-void CSequence::f_004770()
+void CSequence::LeaveSequence6()
 {
-    f_005470(&m24572[10]);
+    StopSlot(&m24572[10]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x0047a8 us f_0047a8
-   WHAT IT DOES: Enters sequence 7, like f_0046ec with another effect set, then waits in
-   f_00482c to leave. */
-void CSequence::f_0047a8()
+/* @implements 0x0047a8 us EnterSequence7
+   WHAT IT DOES: Enters sequence 7, like EnterSequence6 with another effect set, then waits in
+   LeaveSequence7 to leave. */
+void CSequence::EnterSequence7()
 {
     f_0057d0();
     f_00356c();
-    m24188[0].f_0995e0(f_0037bc(), 0);
+    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[10].timer = 0;
     m24572[10].b = 0;
     m24572[10].first = 0;
@@ -1058,48 +1058,48 @@ void CSequence::f_0047a8()
     f_00356c();
     f_005320(&m24572[10]);
     m25020 = 0;
-    m25028 = &CSequence::f_00482c;
+    m25028 = &CSequence::LeaveSequence7;
 }
 
-/* @implements 0x00482c us f_00482c
+/* @implements 0x00482c us LeaveSequence7
    WHAT IT DOES: Leaves sequence 7: stops its players and the main timer. */
-void CSequence::f_00482c()
+void CSequence::LeaveSequence7()
 {
-    f_005470(&m24572[10]);
+    StopSlot(&m24572[10]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x004864 us f_004864
+/* @implements 0x004864 us MeasureRaceOpening
    WHAT IT DOES: Measures the race's opening: lets the race world prepare, then times each
    stage of the opening (effects, next stage, race start, two more effect sets and the pause
    menu) and starts the main timer on the longest path through them. */
-void CSequence::f_004864()
+void CSequence::MeasureRaceOpening()
 {
     f_01ca80(D_23be80);
     D_1e38dc = f_003890();
-    D_1e38e0 = f_003860();
-    D_1e38e4 = f_003830();
+    D_1e38e0 = PrepareNextRaceStageAndLength();
+    D_1e38e4 = StartRaceGetLength();
     D_1e38e8 = f_0038c8();
     D_1e38ec = f_003800();
-    D_1e38f0 = f_0038f8();
+    D_1e38f0 = ShowPauseMenuGetLength();
     int len = D_1e38dc;
     len = MAX(D_1e38e0 + D_1e38e4, len);
     len = MAX(D_1e38e0 + D_1e38e8 + D_1e38ec + D_1e38f0, len);
     m24188[0].f_0995e0(len, 0);
 }
 
-/* @implements 0x00493c us f_00493c
+/* @implements 0x00493c us StopMainTimer
    WHAT IT DOES: Stops the main timer. */
-void CSequence::f_00493c()
+void CSequence::StopMainTimer()
 {
     m24188[0].f_099640();
 }
 
-/* @implements 0x004958 us f_004958
+/* @implements 0x004958 us StartOpeningStage1
    WHAT IT DOES: Starts the first stage of the race opening on the second timer,
    synchronised to the main timer, saving the main timer's state. */
-void CSequence::f_004958()
+void CSequence::StartOpeningStage1()
 {
     m24572[6].timer = 1;
     m24572[6].b = 0;
@@ -1109,17 +1109,17 @@ void CSequence::f_004958()
     m24188[1].f_0995e0(len, t->f_099684(len, 0));
 }
 
-/* @implements 0x0049e0 us f_0049e0
+/* @implements 0x0049e0 us StopOpeningStage1
    WHAT IT DOES: Stops the first opening stage and restores the main timer. */
-void CSequence::f_0049e0()
+void CSequence::StopOpeningStage1()
 {
     m24188[1].f_099640();
     m24188[0].f_0996dc(m24572[6].saved);
 }
 
-/* @implements 0x004a28 us f_004a28
+/* @implements 0x004a28 us StartOpeningStage2
    WHAT IT DOES: Starts the second stage of the race opening on the second timer. */
-void CSequence::f_004a28()
+void CSequence::StartOpeningStage2()
 {
     m24572[7].timer = 1;
     m24572[7].b = 0;
@@ -1129,17 +1129,17 @@ void CSequence::f_004a28()
     m24188[1].f_0995e0(len, t->f_099684(len, 0));
 }
 
-/* @implements 0x004ab0 us f_004ab0
+/* @implements 0x004ab0 us StopOpeningStage2
    WHAT IT DOES: Stops the second opening stage and restores the main timer. */
-void CSequence::f_004ab0()
+void CSequence::StopOpeningStage2()
 {
     m24188[1].f_099640();
     m24188[0].f_0996dc(m24572[7].saved);
 }
 
-/* @implements 0x004af8 us f_004af8
+/* @implements 0x004af8 us StartOpeningStage3
    WHAT IT DOES: Starts the third stage of the race opening on the third timer. */
-void CSequence::f_004af8()
+void CSequence::StartOpeningStage3()
 {
     m24572[8].timer = 2;
     m24572[8].b = 0;
@@ -1149,18 +1149,18 @@ void CSequence::f_004af8()
     m24188[2].f_0995e0(len, t->f_099684(len, 0));
 }
 
-/* @implements 0x004b80 us f_004b80
+/* @implements 0x004b80 us StopOpeningStage3
    WHAT IT DOES: Stops the third opening stage and restores the main timer. */
-void CSequence::f_004b80()
+void CSequence::StopOpeningStage3()
 {
     m24188[2].f_099640();
     m24188[0].f_0996dc(m24572[8].saved);
 }
 
-/* @implements 0x004bc8 us f_004bc8
+/* @implements 0x004bc8 us StartOpeningStages4To6
    WHAT IT DOES: Starts the last three stages of the race opening on the third, fourth and
    fifth timers. */
-void CSequence::f_004bc8()
+void CSequence::StartOpeningStages4To6()
 {
     Elem24 *t = &m24188[0];
     m24572[9].timer = 2;
@@ -1180,9 +1180,9 @@ void CSequence::f_004bc8()
     m24188[4].f_0995e0(len, t->f_099684(len, 0));
 }
 
-/* @implements 0x004cf0 us f_004cf0
+/* @implements 0x004cf0 us StopOpeningStages4To6
    WHAT IT DOES: Stops the last three opening stages, restoring the main timer each time. */
-void CSequence::f_004cf0()
+void CSequence::StopOpeningStages4To6()
 {
     m24188[4].f_099640();
     m24188[0].f_0996dc(m24572[12].saved);
@@ -1192,65 +1192,65 @@ void CSequence::f_004cf0()
     m24188[0].f_0996dc(m24572[9].saved);
 }
 
-/* @implements 0x004d88 us f_004d88
+/* @implements 0x004d88 us EnterRace
    WHAT IT DOES: Enters the race (sequence 8): resets, measures the opening, starts its first
-   stage with the common effects and runs its players, then continues in f_004df8. */
-void CSequence::f_004d88()
+   stage with the common effects and runs its players, then continues in AdvanceRaceOpening. */
+void CSequence::EnterRace()
 {
     f_0057d0();
-    f_004864();
-    f_004958();
-    f_003604();
+    MeasureRaceOpening();
+    StartOpeningStage1();
+    FreeCommonEffects();
     f_003550();
     m24572[6].first = 0;
     m24572[6].subFirst = 0;
     f_005320(&m24572[6]);
-    m25020 = &CSequence::f_004df8;
+    m25020 = &CSequence::AdvanceRaceOpening;
 }
 
-/* @implements 0x004df8 us f_004df8
+/* @implements 0x004df8 us AdvanceRaceOpening
    WHAT IT DOES: Moves the race opening on: ends the first stage, runs the second (the next
-   race stage) and the third (the race start), then waits for the race in f_004ea0. */
-void CSequence::f_004df8()
+   race stage) and the third (the race start), then waits for the race in FinishRaceOpening. */
+void CSequence::AdvanceRaceOpening()
 {
     f_003650();
     f_003588();
-    f_005470(&m24572[6]);
-    f_0049e0();
-    f_004a28();
-    f_0035e4();
+    StopSlot(&m24572[6]);
+    StopOpeningStage1();
+    StartOpeningStage2();
+    RequestNextRaceStage();
     m24572[7].first = 0;
     m24572[7].subFirst = 0;
     f_005320(&m24572[7]);
-    f_004af8();
-    f_0035ac();
+    StartOpeningStage3();
+    StartRaceObjects();
     m24572[8].first = 16;
     m24572[8].subFirst = 8;
     f_005320(&m24572[8]);
-    m25020 = &CSequence::f_004ea0;
+    m25020 = &CSequence::FinishRaceOpening;
 }
 
-/* @implements 0x004ea0 us f_004ea0
+/* @implements 0x004ea0 us FinishRaceOpening
    WHAT IT DOES: Tells the race world, controller and race object that the opening is done,
-   then waits in f_004efc for all three to be ready. */
-void CSequence::f_004ea0()
+   then waits in RunRaceFinalStages for all three to be ready. */
+void CSequence::FinishRaceOpening()
 {
     f_01cec4(D_23be80);
     f_09437c(D_242c90);
     f_097100(D_242dec);
-    m25020 = &CSequence::f_004efc;
+    m25020 = &CSequence::RunRaceFinalStages;
 }
 
-/* @implements 0x004efc us f_004efc
+/* @implements 0x004efc us RunRaceFinalStages
    WHAT IT DOES: Once the race world, controller and race object are all ready, ends the
    third opening stage and runs the last three (two effect sets and the pause menu), then
-   continues in f_005000. */
-void CSequence::f_004efc()
+   continues in StartRaceLastEffect. */
+void CSequence::RunRaceFinalStages()
 {
     if (f_01d174(D_23be80) == 1 && f_094398(D_242c90) && f_09711c(D_242dec)) {
-        f_005470(&m24572[8]);
-        f_004b80();
-        f_004bc8();
+        StopSlot(&m24572[8]);
+        StopOpeningStage3();
+        StartOpeningStages4To6();
         f_003634();
         m24572[9].first = 16;
         m24572[9].subFirst = 8;
@@ -1263,101 +1263,101 @@ void CSequence::f_004efc()
         m24572[12].first = 76;
         m24572[12].subFirst = 38;
         f_005320(&m24572[12]);
-        m25020 = &CSequence::f_005000;
+        m25020 = &CSequence::StartRaceLastEffect;
     }
 }
 
-/* @implements 0x005000 us f_005000
-   WHAT IT DOES: Starts the race's last effect set and waits in f_005044 to leave. */
-void CSequence::f_005000()
+/* @implements 0x005000 us StartRaceLastEffect
+   WHAT IT DOES: Starts the race's last effect set and waits in LeaveRace to leave. */
+void CSequence::StartRaceLastEffect()
 {
     f_003674();
     m25020 = 0;
-    m25028 = &CSequence::f_005044;
+    m25028 = &CSequence::LeaveRace;
 }
 
-/* @implements 0x005044 us f_005044
+/* @implements 0x005044 us LeaveRace
    WHAT IT DOES: Leaves the race: ends the race object, controller and world, stops every
    opening stage's players and timers and the main timer. */
-void CSequence::f_005044()
+void CSequence::LeaveRace()
 {
     f_097124(D_242dec);
     f_094360(D_242c90);
     f_01d994(D_23be80);
     f_003690();
     f_0035a4();
-    f_005470(&m24572[12]);
-    f_005470(&m24572[10]);
-    f_005470(&m24572[9]);
-    f_005470(&m24572[7]);
-    f_004cf0();
-    f_004ab0();
-    f_00493c();
+    StopSlot(&m24572[12]);
+    StopSlot(&m24572[10]);
+    StopSlot(&m24572[9]);
+    StopSlot(&m24572[7]);
+    StopOpeningStages4To6();
+    StopOpeningStage2();
+    StopMainTimer();
     m25028 = 0;
 }
 
-/* @implements 0x0050ec us f_0050ec
+/* @implements 0x0050ec us EnterTitle
    WHAT IT DOES: Enters the title (sequence 0): resets, shows the title scene on the main
-   timer, runs its players and waits in f_005170 to leave. */
-void CSequence::f_0050ec()
+   timer, runs its players and waits in LeaveTitle to leave. */
+void CSequence::EnterTitle()
 {
     f_0057d0();
-    f_003744();
-    m24188[0].f_0995e0(f_0037bc(), 0);
+    StartTitleScene();
+    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[1].timer = 0;
     m24572[1].b = 0;
     m24572[1].first = 0;
     m24572[1].subFirst = 0;
-    f_003744();
+    StartTitleScene();
     f_005320(&m24572[1]);
     m25020 = 0;
-    m25028 = &CSequence::f_005170;
+    m25028 = &CSequence::LeaveTitle;
 }
 
-/* @implements 0x005170 us f_005170
+/* @implements 0x005170 us LeaveTitle
    WHAT IT DOES: Leaves the title: stops its players and the main timer. */
-void CSequence::f_005170()
+void CSequence::LeaveTitle()
 {
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x0051a8 us f_0051a8
+/* @implements 0x0051a8 us EnterDemo
    WHAT IT DOES: Enters the demo (sequence 1): resets, shows the demo's scene on the main
-   timer, runs its players and waits in f_00522c to leave. */
-void CSequence::f_0051a8()
+   timer, runs its players and waits in LeaveDemo to leave. */
+void CSequence::EnterDemo()
 {
     f_0057d0();
-    f_003760();
-    m24188[0].f_0995e0(f_0037bc(), 0);
+    ShowDemoScene();
+    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[1].timer = 0;
     m24572[1].b = 0;
     m24572[1].first = 0;
     m24572[1].subFirst = 0;
-    f_003760();
+    ShowDemoScene();
     f_005320(&m24572[1]);
     m25020 = 0;
-    m25028 = &CSequence::f_00522c;
+    m25028 = &CSequence::LeaveDemo;
 }
 
-/* @implements 0x00522c us f_00522c
+/* @implements 0x00522c us LeaveDemo
    WHAT IT DOES: Leaves the demo: stops its players and the main timer. */
-void CSequence::f_00522c()
+void CSequence::LeaveDemo()
 {
-    f_005470(&m24572[1]);
+    StopSlot(&m24572[1]);
     m24188[0].f_099640();
     m25028 = 0;
 }
 
-/* @implements 0x005264 us f_005264
+/* @implements 0x005264 us EnterSequence2
    WHAT IT DOES: Enters sequence 2: resets, starts its (empty) scene on the main timer, runs
-   its players and waits in f_0052e8 to leave. */
-void CSequence::f_005264()
+   its players and waits in LeaveSequence2 to leave. */
+void CSequence::EnterSequence2()
 {
     f_0057d0();
     f_0037b4();
-    m24188[0].f_0995e0(f_0037bc(), 0);
+    m24188[0].f_0995e0(GetRequestedSceneLength(), 0);
     m24572[13].timer = 0;
     m24572[13].b = 0;
     m24572[13].first = 0;
@@ -1365,14 +1365,14 @@ void CSequence::f_005264()
     f_0037b4();
     f_005320(&m24572[13]);
     m25020 = 0;
-    m25028 = &CSequence::f_0052e8;
+    m25028 = &CSequence::LeaveSequence2;
 }
 
-/* @implements 0x0052e8 us f_0052e8
+/* @implements 0x0052e8 us LeaveSequence2
    WHAT IT DOES: Leaves sequence 2: stops its players and the main timer. */
-void CSequence::f_0052e8()
+void CSequence::LeaveSequence2()
 {
-    f_005470(&m24572[13]);
+    StopSlot(&m24572[13]);
     m24188[0].f_099640();
     m25028 = 0;
 }
@@ -1412,10 +1412,10 @@ void CSequence::f_005320(Slot *s)
     f_002304();
 }
 
-/* @implements 0x005470 us f_005470
+/* @implements 0x005470 us StopSlot
    WHAT IT DOES: Stops a slot: releases its scene players and sub-players, last first, and
    empties its ranges. */
-void CSequence::f_005470(Slot *s)
+void CSequence::StopSlot(Slot *s)
 {
     int first = s->first;
     int subFirst = s->subFirst;
@@ -1442,50 +1442,50 @@ void CSequence::f_005554(unsigned char nowait)
     m0 = nowait;
     switch (m8) {
     case 9:
-        m25020 = &CSequence::f_00391c;
+        m25020 = &CSequence::EnterMenuSequence;
         break;
     case 20:
     case 21:
     case 22:
     case 23:
     case 24:
-        m25020 = &CSequence::f_003dfc;
+        m25020 = &CSequence::EnterTestSequence;
         break;
     case 10:
-        m25020 = &CSequence::f_0039fc;
+        m25020 = &CSequence::EnterStartMenu;
         break;
     case 11:
-        m25020 = &CSequence::f_003af4;
+        m25020 = &CSequence::EnterStartToMainMenu;
         break;
     case 12:
-        m25020 = &CSequence::f_003c58;
+        m25020 = &CSequence::EnterMainMenu;
         break;
     case 3:
-        m25020 = &CSequence::f_0040f0;
+        m25020 = &CSequence::EnterSequence3;
         break;
     case 5:
         m25020 = &CSequence::f_004198;
         break;
     case 4:
-        m25020 = &CSequence::f_004484;
+        m25020 = &CSequence::EnterTimeAttack;
         break;
     case 6:
-        m25020 = &CSequence::f_0046ec;
+        m25020 = &CSequence::EnterSequence6;
         break;
     case 7:
-        m25020 = &CSequence::f_0047a8;
+        m25020 = &CSequence::EnterSequence7;
         break;
     case 8:
-        m25020 = &CSequence::f_004d88;
+        m25020 = &CSequence::EnterRace;
         break;
     case 0:
-        m25020 = &CSequence::f_0050ec;
+        m25020 = &CSequence::EnterTitle;
         break;
     case 1:
-        m25020 = &CSequence::f_0051a8;
+        m25020 = &CSequence::EnterDemo;
         break;
     case 2:
-        m25020 = &CSequence::f_005264;
+        m25020 = &CSequence::EnterSequence2;
         break;
     case 13:
     case 14:
@@ -1494,7 +1494,7 @@ void CSequence::f_005554(unsigned char nowait)
     case 17:
     case 18:
     case 19:
-        m25020 = &CSequence::f_00391c;
+        m25020 = &CSequence::EnterMenuSequence;
         break;
     }
     if (m0 == 0) {
@@ -1503,9 +1503,9 @@ void CSequence::f_005554(unsigned char nowait)
     }
 }
 
-/* @implements 0x0056c4 us f_0056c4
+/* @implements 0x0056c4 us SetCurrentSequence
    WHAT IT DOES: Records the requested sequence as the current one. */
-void CSequence::f_0056c4()
+void CSequence::SetCurrentSequence()
 {
     m144 = m8;
 }
@@ -1590,7 +1590,7 @@ void CSequence::f_005910()
     if (!D_1da468.m12348 && D_1da468.queue.Empty() && D_1d9c5c.Empty() && m25020) {
         (this->*m25020)();
         if (!m25020) {
-            f_0056c4();
+            SetCurrentSequence();
             if (m340) {
                 m340 = 0;
                 f_0057d0();
