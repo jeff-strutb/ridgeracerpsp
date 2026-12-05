@@ -8,3 +8,7 @@ addr,name,evidence
 0x12fdb8,_vfiprintf_r,called by vfiprintf 0x12fd40 with (_impure_ptr, fp, fmt, ap); 4008 bytes (libc.a vfiprintf.o _vfiprintf_r 3988)
 0x1b56b7,_ctype_,the character class table: indexed (c + 1) with bits 1 upper, 2 lower, 4 digit, 8 space in 0x1293e0 (newlib strtol); base used as _ctype_+1 = 0x1b56b8
 0x128318,_strtod_r,called by strtod 0x12937c and strtof 0x1293a8 with (_impure_ptr, s, ptr); 4196 bytes = libc.a strtod.o _strtod_r size
+0x169940,_sbrk,called by _sbrk_r 0x127a0c (newlib sbrkr.o shape) with the increment; result -1 on failure with errno set
+0x291b54,errno,cleared before the 0x169940 call and read after it by _sbrk_r 0x127a0c (newlib errno-copy shape: if result == -1 and errno != 0 then r->_errno = errno)
+0x125e60,malloc_extend_top,the only function calling _sbrk_r 0x127a0c apart from the allocator; 560 bytes (libc.a mallocr.o malloc_extend_top 564)
+0x127a0c,_sbrk_r,errno cleared, 0x169940 called with the increment, errno copied into r->_errno when the result is -1; called twice by malloc_extend_top 0x125e60
