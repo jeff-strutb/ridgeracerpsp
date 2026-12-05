@@ -700,23 +700,24 @@ void Movie::f_15c200()
         return;
     }
     Item252 *n = renderer->v8(range256);
-    n->m40 = m276;
     n->m36 = range272;
+    n->m40 = m276;
     if (n != item252) {
         item252 = n;
         f_15fe18(n);
     }
 }
 
-/* @draft 0x15c278 us _ZN3swg5Movie7TestBitEa
-   (Draft: retail keeps li 1 / sllv / and / sltu; combine here turns the mask test into srlv / andi 1.)
+/* @implements 0x15c278 us _ZN3swg5Movie7TestBitEa
    WHAT IT DOES: Tests bit i (a signed byte) of the 32-bit word array at +296.
    HOW: word i >> 5, mask 1 << (i & 31).
    WAITS: no
    entry: a0 this, a1 bit index; exit: v0 0 or 1 */
 bool Movie::TestBit(signed char i)
 {
-    return (bits[i >> 5] & (1 << (i & 31))) != 0;
+    unsigned w = bits[i >> 5];
+    unsigned m = 1 << (i & 31);
+    return (w & m) != 0;
 }
 
 /* @implements 0x15c35c us _ZN3swg5Movie8f_15c35cEiiii
