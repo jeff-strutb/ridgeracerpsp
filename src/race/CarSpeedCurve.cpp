@@ -114,9 +114,11 @@ extern "C" void f_0bc138(Obj *o, float x) {
 /* @draft 0x0bc240 us f_0bc240
    WHAT IT DOES: updates the two-value smoothing state of the object from the curve lookup at
    its span, with a clamp on the stored value and a second smoothed pair held in words 36 and 37.
-   Remaining difference: 75/104 words differ, first at +0x8; size 404 vs 416; bad refs: +0x18c: refers to 0xbc298, retail 0xbc304 (first transcription, not yet iterated). */
+   Remaining difference (45 of 104 words, size 416 as retail): register numbers only. Retail has o in s0 and the masked count in s1; here global-alloc ranks the count (pseudo 183, 5 refs over 25 insns, 0.40) ahead of o (15 refs over 93, 0.48 unweighted), so the count takes s0; the FPRs follow. The count is `a1; if (w2) s1 = 0` (that form gives retail's sltu/negu/and mask; `c ? a1 : 0` and `a1 & -(c)` give a branch); the 0.3/0.7/0.49 blend is written per arm (retail's per-arm constant loads with the shared mul/add tail). */
 extern "C" void f_0bc240(Obj *o, int a1) {
-    int s1 = (o->w[2].i == 0) ? a1 : 0;
+    int s1 = a1;
+    if (o->w[2].i != 0)
+        s1 = 0;
     if (s1 <= 0) {
         o->w[39].f = 0.0f;
     } else {
@@ -129,23 +131,20 @@ extern "C" void f_0bc240(Obj *o, int a1) {
     float d = r - q;
     float e;
     if (0.0f < d) {
-        e = d / o->w[38].f;
-        float g = e;
-        if (1.0f < e) g = 1.0f;
+        float g = d / o->w[38].f;
+        if (1.0f < g) g = 1.0f;
         float b = 1.0f - g;
         e = 1.0f - b * b;
     } else {
         e = d * 0.6000000238418579f / o->w[38].f;
     }
-    float k = 0.49000000953674316f;
     float f0 = o->w[39].f / 7.0f - 0.5f;
     float f3 = f0 + f0;
-    if (!(0.0f < f3)) {
-        k = 0.49000000953674316f;
-    } else {
-        k = 0.699999988079071f;
-    }
-    float f2 = e * 0.30000001192092896f + f3 * k;
+    float f2;
+    if (0.0f < f3)
+        f2 = e * 0.30000001192092896f + f3 * 0.699999988079071f;
+    else
+        f2 = e * 0.30000001192092896f + f3 * 0.49000000953674316f;
     float f4 = o->w[36].f;
     if (0.0f < f2) f2 = f2 * o->w[40].f;
     f2 = f2 - f4;
