@@ -3779,8 +3779,9 @@ struct SwgFC069ce0 {
     SwgFC069ce0(unsigned *obj) {
     unsigned *n = (unsigned *)f_05db08(12);
     unsigned char *src = (unsigned char *)obj[14];
+    unsigned tag = (unsigned)(int)(signed char)src[328];
     n[0] = (unsigned)&D_1a4320;
-    n[2] = (unsigned)(int)(signed char)src[328];
+    n[2] = tag;
     n[1] = 0;
     f_05daa4(this, n);
     
@@ -3810,11 +3811,8 @@ struct SwgFC06a534 {
     SwgFM m;
     SwgFC06a534() {
         unsigned *n = (unsigned *)f_05db08(16);
-        unsigned y = D_1a4d3c;
-        unsigned x = D_1a4d38;
         n[0] = (unsigned)&D_1a4270;
-        n[2] = x;
-        n[3] = y;
+        *(double *)(n + 2) = 2.718281828459045;
         n[1] = 0;
         f_05daa4(this, n);
     }
