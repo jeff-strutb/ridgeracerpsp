@@ -34,6 +34,8 @@ namespace std {
   template class codecvt_byname<char, char, mbstate_t>;
   template class collate<char>;
   template class collate_byname<char>;
+  template class __codecvt_abstract_base<char, char, mbstate_t>;
+  template class __ctype_abstract_base<char>;
   template const codecvt<char,char,mbstate_t>& use_facet<codecvt<char,char,mbstate_t> >(const locale&);
   template const collate<char>& use_facet<collate<char> >(const locale&);
   template const numpunct<char>& use_facet<numpunct<char> >(const locale&);
@@ -1158,6 +1160,22 @@ namespace std {
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
+/* @implements 0x147908 us _ZNSt23__codecvt_abstract_baseIcc9mbstate_tED1Ev
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__codecvt_abstract_base<char,char,mbstate_t>::~__codecvt_abstract_base() (destructor): resets the vtable pointer and runs the facet destructor.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no */
+/* @implements 0x147930 us _ZNSt23__codecvt_abstract_baseIcc9mbstate_tED0Ev
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__codecvt_abstract_base<char,char,mbstate_t>::~__codecvt_abstract_base() (deleting destructor): resets the vtable pointer and runs the facet destructor.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no */
+/* @implements 0x147968 us _ZNSt21__ctype_abstract_baseIcED1Ev
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__ctype_abstract_base<char>::~__ctype_abstract_base() (destructor): resets the vtable pointer and runs the facet destructor.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no */
+/* @implements 0x147990 us _ZNSt21__ctype_abstract_baseIcED0Ev
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__ctype_abstract_base<char>::~__ctype_abstract_base() (deleting destructor): resets the vtable pointer and runs the facet destructor.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no */
 /* @implements 0x147848 us _ZNSt19__locale_cache_baseD1Ev
    WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__locale_cache_base::~__locale_cache_base().
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
