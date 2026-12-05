@@ -14,6 +14,7 @@ int f_15c07c(void *, int, int);
 int f_15c098(void *, int, int);
 void f_15bbac(void *, const void *);
 void f_16091c(void *, unsigned int);
+void f_15bd20(void *, float);
 }
 
 namespace swg {
@@ -78,6 +79,17 @@ static inline void Invert(Matrix &dst, const Matrix &p)
 }
 struct Cxform {
     float rm, gm, bm, am, ra, ga, ba, aa;
+    void Compose(const Cxform *c, Cxform *out) const
+    {
+        out->rm = rm * c->rm;
+        out->gm = gm * c->gm;
+        out->bm = bm * c->bm;
+        out->am = am * c->am;
+        out->ra = ra * c->rm + c->ra;
+        out->ga = ga * c->gm + c->ga;
+        out->ba = ba * c->bm + c->ba;
+        out->aa = aa * c->am + c->aa;
+    }
 };
 
 /* One entry of the movie data's command table: the command's kind and where its data is. */
@@ -362,6 +374,9 @@ typedef const Cxform *(MovieController::*CxformHandler)(const Record *);
 extern MatrixHandler D_1d8398[];
 extern CxformHandler D_1d83e8[];
 
+typedef void (MovieController::*OpHandler)();
+extern OpHandler D_1d8318[];
+
 typedef void (MovieController::*KindHandler)(const CommandEntry *, const Record *, int *);
 extern KindHandler D_1d8368[];
 
@@ -525,6 +540,100 @@ void MovieController::OnEvent(const int *event)
     } else if (event[0] == 6) {
         RunSlot(4);
     }
+}
+
+/* @draft 0x15e2e0 us _ZN3swg15MovieController6UpdateEPKNS_6MatrixE
+   WHAT IT DOES: advances the clip by one tick against its parent's world transform: steps the
+   frame, composes the world matrix and colour transform from the parent's and the placing
+   record's, rebuilds the child and button lists by running the current frame's cursor commands
+   (repeating while a command jumped to another frame), hands the host the pending script events,
+   then applies the clip's own transform, updates the children and the sub-movie and runs the
+   frame script slot.
+   HOW: the frame's command stream is walked through the cursor opcode table (D_1d8318); the
+   previous frame's children are released after the new ones are placed.
+   WAITS: no
+   entry: this, the parent's matrix, colour transform and flag word (read through one pointer);
+   exit: nothing */
+void MovieController::Update(const Matrix *parent)
+{
+    const Transform *par = (const Transform *)parent;
+    if (IsPlaying() && !jumped)
+        frame++;
+    const Record *r = (const Record *)placedAt;
+    if (!r)
+        r = placedBy;
+    if (r) {
+        const Matrix *m = GetMatrix(r);
+        current = (Matrix *)m;
+        Mul(world, par->matrix, *m);
+        par->cxform.Compose(GetCxform(r), &worldCx);
+    } else {
+        current = &D_1d82b8;
+        world = par->matrix;
+        worldCx = par->cxform;
+    }
+    do {
+        if (frame < 0 || frame >= data.frames.end - data.frames.begin)
+            frame = 0;
+        oldChildren = children;
+        children = 0;
+        childTail = 0;
+        buttonTail = 0;
+        buttons = 0;
+        host->h8();
+        host->h52();
+        if (m168)
+            m176 = frame;
+        else
+            m176 = 0;
+        const Slot8 *e = data.frames.begin + m176;
+        cursor = (int *)(data.file->base + e->a);
+        int n = e->b;
+        for (int i = 0; i < n; i++)
+            (this->*D_1d8318[*cursor])();
+        MovieController *c = oldChildren;
+        if (c) {
+            do {
+                MovieController *nx = c->next;
+                host->Release(c);
+                c = nx;
+            } while (c);
+        }
+        if (!m168) {
+            RunSlot(0);
+            m168 = 1;
+        }
+        int cnt = host->PendingCount();
+        if (cnt > 0) {
+            if (m180 != m176 || jumped) {
+                for (int i = 0; i < cnt; i++)
+                    f_161e48(host->GetScript(), host->Pending(i), this);
+                m180 = m176;
+            }
+            host->h52();
+        } else {
+            m180 = -1;
+        }
+    } while (m176 != frame);
+    Matrix t;
+    Mul(t, world, xf.matrix);
+    world = t;
+    Cxform tmp;
+    worldCx.Compose(&xf.cxform, &tmp);
+    worldCx = tmp;
+    for (MovieController *c = children; c; c = c->next)
+        c->Update(&world);
+    if (m332)
+        m332->l8();
+    if (child) {
+        MovieController *c = child->controller;
+        c->xf.matrix = world;
+        c->xf.cxform = worldCx;
+        f_15bd20(child, 1.0f);
+    }
+    RunSlot(2);
+    if (m176 == frame)
+        jumped = 0;
 }
 
 /* @implements 0x15ea7c us _ZN3swg15MovieController11UpdateChildEPS0_
