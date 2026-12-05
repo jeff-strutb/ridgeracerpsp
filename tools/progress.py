@@ -68,6 +68,12 @@ def main():
     sym = symbolic(files)
     p = grade.retail()['p']
     cls = {int(r['addr'], 16): r['class'] for r in csv.DictReader(open(os.path.join(ROOT, 'config/us/fence.csv')))}
+    # reclassifications with evidence (config/us/classified.csv) override the fence for unknown code
+    for r in csv.DictReader(open(os.path.join(ROOT, 'config/us/classified.csv'))):
+        lo, hi = int(r['start'], 16), int(r['end'], 16)
+        for a in cls:
+            if lo <= a < hi and cls[a] == 'unknown':
+                cls[a] = r['class']
     tus = list(csv.DictReader(open(os.path.join(ROOT, 'config/us/tus.csv'))))
     starts = [int(t['start'], 16) for t in tus]
     rows = []

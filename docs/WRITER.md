@@ -35,7 +35,9 @@ A function still being worked is tagged `@draft` instead of `@implements`.
 ## Naming
 
 Name as you go. An address name (`f_06dcb0`, `D_1a5e08`) or an offset field
-(`m16`) is a placeholder and does not count for M2. The RTTI and vtable tables
+(`m16`) is a placeholder and does not count for M2. So is any name that only
+restates an offset, a slot or an index (`SetM232`, `RendererV7`, `Field24`,
+`State12`): keep the address placeholder until the evidence says what it is. The RTTI and vtable tables
 (`config/us/rtti.csv`) give most class and method names.
 
 How a name reaches the grader:

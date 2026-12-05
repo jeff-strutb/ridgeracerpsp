@@ -1,0 +1,4 @@
+start,end,class,evidence
+0x1499d8,0x14bbb0,library,"libstdc++ basic_ostream (w11): callees resolve to _ZNSo3putEc, _ZNSo5flushEv, _ZNSolsEm, basic_ios::clear and widen; 0x149af8/0x149b64 are the virtual-base thunks of ~basic_ostream; 0x14b5a8/0x14b644 basic_ostream::sentry::sentry; 0x149c10/0x149cb8 sentry::~sentry (uncaught_exception, rdbuf()->sync(), badbit); 0x14bb3c basic_ios::fill"
+0x1526ec,0x153234,library,"DWARF2 exception table reader (w11): starts with the LEB128 readers 0x152794 and 0x152c28"
+0x158bf8,0x15988c,library,"libstdc++ basic_ios<char> (w11): 0x158c74/0x158c94 are the ios_base::Init ctor/dtor entries called through .ctors/.dtors with 1/0 and 0xffff; 0x158eec/0x159474 the basic_ios constructor and destructor halves (vtable 0x1b78d0)"

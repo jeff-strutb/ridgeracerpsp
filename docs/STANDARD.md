@@ -49,7 +49,8 @@ The only mechanical checks before a push are the two in
    official count until it is identified. Whoever finds evidence of what an
    unknown function is (game: RTTI, a vtable reference, its object; library: a
    fingerprint) writes it in their handover file with that evidence; the owner
-   reclassifies it, and game code then joins the official count.
+   reclassifies it in `config/us/classified.csv` (span, class, evidence), and game code then
+   joins the official count.
 7. **Functions are named by retail address and filed by object file.** The tag
    is `@implements 0xADDR us Name`; the file is the translation unit the
    function was linked from (`config/us/tus.csv`), never an address range.
