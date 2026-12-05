@@ -22,3 +22,24 @@ addr,name,evidence
 0x04d224,SpriteGroupAlloc,src/race/Decoration2D.cpp AllocSprites passes it (group, sprite count, &n) and numbers the piece's sprites from its result
 0x242be0,g_djEvent,CDjEvent object defined in src/sound/DjEvent.cpp (D_242be0); CSequenceBase::AttachDjEvent (0x03924c) stores its address in the sequence's djEvent field
 0x029688,RequestShadeRefresh,src/race/MapManager.cpp doc: requests a shading refresh and resets the frame counter; CSequenceBase::Initialize (0x03913c) calls it on g_mapManager as its last step
+0x1d5da4,g_degToRad,0.017453292 (pi/180): CamTV.cpp static init multiplies it into the ramp tuning values ("degrees to radians")
+0x1d5d94,g_speedUnitFactor,4.6296296: CamTV.cpp static init: g_tvSpeedUnit = it * 150; the speed unit conversion the camera divides 80 by
+0x1d5d98,g_camTimeScale,1.0: the time scale CamTV UpdateShake and UpdateSway multiply the step by before stepping the sway arms
+0x1d5d90,g_pi,3.1415927: CamTV StepTurn wraps the turn angles into plus or minus this; UpdateShake and UpdateSway scale 16 sway units by it
+0x1d3a68,g_swayUnitToRadian,3.0517578e-5 (1/32768): CamTV UpdateSway/UpdateShake turn 16 sway units times pi times it into the angle step
+0x1d5da0,g_shotFrameStep,5.0: the frames the shot timings (move, glide, turn) count per step; CamTV divides the ease frames by it
+0x1d5d9c,g_aimChangeScale,1.0: scale CamTV AimChange applies to the distance between the aim directions
+0x1d3a64,g_cameraHeight,350.0: the camera height CamTV Aim and Step raise the followed object by ("the camera height")
+0x24144c,g_tvSpeedUnit,float built by CamTV static init as g_speedUnitFactor * 150; LookAheadOffset divides 80 by it
+0x241458,g_tvRampFar,ramp (4 floats) built by CamTV static init (1.65 and 6 degrees steps); StepTiming reads it when the distance is over 40000
+0x241468,g_tvRampNear,ramp built by CamTV static init; StepTiming reads it when the distance is 40000 or less
+0x1d3a6c,g_tvLookRamp,Ramp read by CamTV StepTiming and Step at the ramp value (the look ahead distance ramp)
+0x1d3a7c,g_lensSteps,6 LensStep (field of view key, distance scale) pairs; CamTV ApplyToView interpolates the view distance scale from them
+0x1d3aac,g_tvFixedShots,two TVShot records: SearchTVCameraData returns the first for fixed mode 1 and the second for fixed mode 2; PlaceFixedShot fills them
+0x1a73c0,g_tvStartShot,TVShot SearchTVCameraData returns before the first lap
+0x241454,g_tvLap,current lap of the TV camera: SearchTVCameraData picks the shot list of this lap (0 before the first, past 6 stops the game); ApplyToView scales the view in a lap
+0x241450,g_tvClock,race time in the units of the shots start times: SearchTVCameraData and the shot timings compare the shot start against it
+0x23ff60,g_courseViewDistance,course value CamTV Start multiplies by 1000 for the view near distance when a lap is running
+0x082588,_Z8ReadRampP4Rampf,src/race/CamTable.cpp doc: reads a ramp at x; CamTV reads its shot and distance ramps with it
+0x0a8fa8,GetCarCourseDirection,src/race/CarPhysics.cpp doc: writes the course direction at the car course position into out; CamTV LookAheadOffset calls it
+0x0823f0,SetLensSetting,src/race/CamTable.cpp doc: puts lens setting n on a camera view; CamTV Start calls it with 4
