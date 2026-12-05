@@ -2284,47 +2284,57 @@ void f_0606a0(char *first, char *last)
     }
 }
 
-/* @draft 0x05f1f4 us f_05f1f4
-   WHAT IT DOES: Looks up the first tree node whose unsigned key at +16 is not less than the
-   given key (a lower bound on the map's tree from its header). Writes the node to the result
-   slot and returns the slot.    Remaining difference: retail keeps a move v0,a0 in the delay slot of the empty-tree branch and an andi on the comparison result; the body is 64 bytes against retail's 68. */
-int **f_05f1f4(int **out, int **map, unsigned *key)
-{
-    int *y = (int *)map[1];
-    int *x = (int *)y[1];
-    unsigned k = *key;
-    while (x) {
-        unsigned char lt = (unsigned)x[4] < k;
-        if (lt) {
-            x = (int *)x[3];
-        } else {
+struct LbNode { int color; LbNode *parent; LbNode *left; LbNode *right; unsigned key; };
+struct LbMap { int pad; LbNode *header; };
+struct LbIter { LbNode *p; LbIter(LbNode *n) : p(n) {} LbIter(const LbIter &o) : p(o.p) {} };
+struct LbLess { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
+
+/* @implements 0x05f1f4 us f_05f1f4
+   WHAT IT DOES: map lower_bound: finds the first tree node whose unsigned key at +16 is not
+   less than the given key, starting from the root under the header (header = word +4 of the
+   map, root = header's +4); stores the node (the header when none) into the result iterator
+   and returns it.
+   HOW: the library loop; the comparison is a bool-returning functor kept in a local, then
+   tested negated, which gives retail's arm layout (the "not less" arm falls through).
+   WAITS: no
+   entry: a0 = result iterator, a1 = map, a2 = key pointer; exit: v0 = a0. */
+LbIter f_05f1f4(LbMap *map, const unsigned *key) {
+    LbNode *y = map->header;
+    LbNode *x = y->parent;
+    while (x != 0) {
+        bool lt = LbLess()(x->key, *key);
+        if (!lt) {
             y = x;
-            x = (int *)x[2];
+            x = x->left;
+        } else {
+            x = x->right;
         }
     }
-    *out = (int *)y;
-    return out;
+    return LbIter(y);
 }
 
-/* @draft 0x05f954 us f_05f954
-   WHAT IT DOES: Same lower-bound tree lookup as f_05f1f4, with the key read from the
-   pointer argument.    Remaining difference: same tree lookup as f_05f1f4: the same 4-byte shortfall and the branch layout differ. */
-int **f_05f954(int **out, int **map, unsigned *key)
-{
-    int *y = (int *)map[1];
-    int *x = (int *)y[1];
-    unsigned k = *key;
-    while (x) {
-        unsigned char lt = (unsigned)x[4] < k;
-        if (lt) {
-            x = (int *)x[3];
-        } else {
+/* @implements 0x05f954 us f_05f954
+   WHAT IT DOES: map lower_bound: finds the first tree node whose unsigned key at +16 is not
+   less than the given key, starting from the root under the header (header = word +4 of the
+   map, root = header's +4); stores the node (the header when none) into the result iterator
+   and returns it. Identical bytes to f_05f1f4 (a second instantiation).
+   HOW: the library loop; the comparison is a bool-returning functor kept in a local, then
+   tested negated, which gives retail's arm layout (the "not less" arm falls through).
+   WAITS: no
+   entry: a0 = result iterator, a1 = map, a2 = key pointer; exit: v0 = a0. */
+LbIter f_05f954(LbMap *map, const unsigned *key) {
+    LbNode *y = map->header;
+    LbNode *x = y->parent;
+    while (x != 0) {
+        bool lt = LbLess()(x->key, *key);
+        if (!lt) {
             y = x;
-            x = (int *)x[2];
+            x = x->left;
+        } else {
+            x = x->right;
         }
     }
-    *out = (int *)y;
-    return out;
+    return LbIter(y);
 }
 
 /* @implements 0x05caac us f_05caac
@@ -4561,55 +4571,70 @@ char *f_05e394(char *self, void *a1, char **pp, void *a3) {
     return self;
 }
 
-/* @draft 0x05f56c us f_05f56c
-   WHAT IT DOES: lower-bound search in the tree whose header is the second argument: walks from
-   the root (the header's +4 word) comparing node keys at +16 with the key pointed to by the
-   third argument; stores the best node, or the header when there is none, into the first
-   argument and returns it.
-   Remaining difference: draft from the listing, not yet compared. */
-char *f_05f56c(char *res, char *hdr, unsigned *key) {
-    char *head = *(char **)(hdr + 4);
-    char *node = *(char **)(head + 4);
-    char *best = head;
-    while (node) {
-        if (*(unsigned *)(node + 16) < *key) {
-            node = *(char **)(node + 12);
+struct FindNode { int color; FindNode *parent; FindNode *left; FindNode *right; unsigned key; };
+struct FindMap { int pad; FindNode *header; };
+struct FindIter {
+    FindNode *p;
+    FindIter(FindNode *n) : p(n) {}
+    FindIter(const FindIter &o) : p(o.p) {}
+    bool operator==(const FindIter &o) const { return p == o.p; }
+};
+struct FindLess { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
+
+/* @implements 0x05f56c us f_05f56c
+   WHAT IT DOES: map find-position: lower-bound search on the tree under the header (word +4 of
+   the map) for the key at a2; stores the found node into the result iterator, or the header
+   (end) when the key is absent or less than the node's key, and returns the iterator.
+   HOW: library loop (bool functor in a local, tested negated), then the iterator temporaries
+   j and end (address-taken, so both live in the stack frame) and the j == end || key < key(j)
+   test.
+   WAITS: no
+   entry: a0 = result iterator, a1 = map, a2 = key pointer; exit: v0 = a0. */
+FindIter f_05f56c(FindMap *map, const unsigned *key) {
+    FindNode *y = map->header;
+    FindNode *x = y->parent;
+    while (x != 0) {
+        bool lt = FindLess()(x->key, *key);
+        if (!lt) {
+            y = x;
+            x = x->left;
         } else {
-            best = node;
-            node = *(char **)(node + 8);
+            x = x->right;
         }
     }
-    if (best != head && !(*key < *(unsigned *)(best + 16))) {
-        *(char **)res = best;
-    } else {
-        *(char **)res = head;
-    }
-    return res;
+    FindIter j(y);
+    FindIter e(map->header);
+    if (j == e || FindLess()(*key, j.p->key)) return e;
+    return j;
 }
 
-/* @draft 0x05f5dc us f_05f5dc
-   WHAT IT DOES: lower-bound search in the same tree form as f_05f56c (a second copy of the
-   same walk): stores the best node, or the header, into the first argument and returns it.
-   Remaining difference: draft from the listing, not yet compared. */
-char *f_05f5dc(char *res, char *hdr, unsigned *key) {
-    char *head = *(char **)(hdr + 4);
-    char *node = *(char **)(head + 4);
-    char *best = head;
-    while (node) {
-        if (*(unsigned *)(node + 16) < *key) {
-            node = *(char **)(node + 12);
+/* @implements 0x05f5dc us f_05f5dc
+   WHAT IT DOES: map find-position: lower-bound search on the tree under the header (word +4 of
+   the map) for the key at a2; stores the found node into the result iterator, or the header
+   (end) when the key is absent or less than the node's key, and returns the iterator. Identical bytes to f_05f56c (a second instantiation).
+   HOW: library loop (bool functor in a local, tested negated), then the iterator temporaries
+   j and end (address-taken, so both live in the stack frame) and the j == end || key < key(j)
+   test.
+   WAITS: no
+   entry: a0 = result iterator, a1 = map, a2 = key pointer; exit: v0 = a0. */
+FindIter f_05f5dc(FindMap *map, const unsigned *key) {
+    FindNode *y = map->header;
+    FindNode *x = y->parent;
+    while (x != 0) {
+        bool lt = FindLess()(x->key, *key);
+        if (!lt) {
+            y = x;
+            x = x->left;
         } else {
-            best = node;
-            node = *(char **)(node + 8);
+            x = x->right;
         }
     }
-    if (best != head && !(*key < *(unsigned *)(best + 16))) {
-        *(char **)res = best;
-    } else {
-        *(char **)res = head;
-    }
-    return res;
+    FindIter j(y);
+    FindIter e(map->header);
+    if (j == e || FindLess()(*key, j.p->key)) return e;
+    return j;
 }
+
 
 /* @implements 0x0613e8 us f_0613e8
    WHAT IT DOES: same node insertion as f_05e394, allocating through f_0655a4 instead of
