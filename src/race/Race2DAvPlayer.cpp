@@ -2,22 +2,24 @@
    is the race 2D overlay used while a movie plays: it creates the movie and its subtitle
    player, steps and draws them with the fade mask, and frees them. */
 
-void f_0451b4(int size);
-void f_04b914(void *movie);
-void f_04b978(void *movie);
-void f_04b994(void *movie);
-void f_04d350(void *movie);
-void f_04d3b4(void *movie);
-void f_04d648(void *movie);
+extern "C" {
+void SwgHeapInit(int size);
+void MovieConstruct(void *movie);
+void MovieDestruct(void *movie);
+void MovieInit(void *movie);
+void MovieDrawBegin(void *movie);
+void MovieDrawState(void *movie);
+void MovieFreeBlock(void *movie);
+}
 
 namespace Fj {
 
 class COwner;
 
-/* The movie (its own object file): constructed by f_04b914, which may throw. */
+/* The movie (its own object file): constructed by MovieConstruct, which may throw. */
 struct CMovie {
-    CMovie() { f_04b914(this); }
-    ~CMovie() { f_04b978(this); }
+    CMovie() { MovieConstruct(this); }
+    ~CMovie() { MovieDestruct(this); }
     char m0[56];
 };
 
@@ -63,10 +65,10 @@ public:
     int courseIndex;
     int courseMirrored;
     int recordsShown;
-    int m44[128];
-    int m556[128];
-    int m1068[128];
-    int m1580;
+    int panelPart[128];
+    int partIds[128];
+    int textureIds[128];
+    int panelFile;
     CMovie *movie;
     CFadeMask *fade;
     C2DList *sub;
@@ -92,11 +94,11 @@ using namespace Fj;
 int CRace2DAvPlayer::Begin(int a, int b)
 {
     CRace2DBase::Begin(a, b);
-    f_0451b4(0x200000);
+    SwgHeapInit(0x200000);
     for (int i = 0; i < 128; i++) {
-        m44[i] = 0;
-        m556[i] = 0;
-        m1068[i] = 0;
+        panelPart[i] = 0;
+        partIds[i] = 0;
+        textureIds[i] = 0;
     }
     qualifyPosition = 4;
     courseMirrored = a;
@@ -105,11 +107,11 @@ int CRace2DAvPlayer::Begin(int a, int b)
     courseIndex = 0;
     tourNum = 0;
     tourSubNum = 0;
-    m1580 = 0;
+    panelFile = 0;
     movie = new CMovie;
     if (!movie)
         return -1;
-    f_04b994(movie);
+    MovieInit(movie);
     sub = new C2DList;
     if (sub) {
         if (mode == 2)
@@ -131,11 +133,11 @@ int CRace2DAvPlayer::End()
         sub = 0;
     }
     if (movie) {
-        f_04d648(movie);
+        MovieFreeBlock(movie);
         delete movie;
         movie = 0;
     }
-    m1580 = 0;
+    panelFile = 0;
     return 1;
 }
 
@@ -153,10 +155,10 @@ int CRace2DAvPlayer::Step()
    WHAT IT DOES: Draws the movie, the subtitles and the fade mask. */
 void CRace2DAvPlayer::Draw()
 {
-    f_04d350(movie);
+    MovieDrawBegin(movie);
     if (sub)
         sub->DrawPieces();
-    f_04d3b4(movie);
+    MovieDrawState(movie);
     fade->Draw();
 }
 
