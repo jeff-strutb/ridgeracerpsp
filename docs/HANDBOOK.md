@@ -230,7 +230,10 @@ From swg::MovieController's drawing code (w37; each rule made the named function
 66. **Alias sets decide what sched1 hoists above a store**: pointer-typed fields don't conflict with
     int stores, distinct fields of one struct never conflict, array elements do; a `bool` flag
     doesn't act as alias set 0 the way a `char` does (CCamOnBoard 0x0f4330, Movie 0x15ba88). Two
-    products passed as setter arguments load both operands first (Scale 0x15d494, w34).
+    products passed as setter arguments load both operands first (Scale 0x15d494, w34). When
+    retail loads both values before either store, it is an inline setter whose arguments are
+    evaluated before its body (`car->SetListValues(a, b)`; BuildCircuitCars 0x03bc38 45 -> 33
+    words, w80).
     Check a field's real type before reordering source: CCamTV::Set 0x07f600 hoists the car+84
     int load above the store to `shotData` only once that field is typed `TVCameraData *` (6 -> 0
     words, w83).
@@ -293,6 +296,22 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     whose tag says `Ev` but whose callers pass arguments (CSeBank StopChannel, SetChannelVolume,
     IsChannelFree), callers use an asm-labelled declaration that follows the tag (RallyX.cpp, w83).
 
+80. **The operand order of an element address shows how it was written**: `p[i].f` used in place
+    as a memory operand is expanded with EXPAND_SUM, the multiply sorts first, and retail gets
+    `addu off,base`; an element pointer used as a value (a local `T *it = p + i;`, a call argument
+    `&p[i]`, an inline setter's `this`) goes through expand_binop and gets `addu base,off`.
+    `&it->arr[k]` (offset_address) gives `(it + k*size) + fieldoff`. Read retail's addu operand
+    order and pick the form. Evidence: SetHotItem 0x15feb4 45 of 56 words -> EXACT (the expand
+    RTL had (plus off base) where retail has base first); all item adds in 0x160000; one word of
+    BuildCircuitCars 0x03bc38 +0x55c through an inline setter (w80).
+81. **Fetch into a local before copying**: `memcpy(dst, db.Get(...), size)` makes expand_call
+    precompute dst and size into pseudos live across the inner call. Retail fetches the record
+    into a local first, then copies (BuildCircuitCars 0x03bc38 420 -> 143 words, w80).
+82. **Each loop gets its own counter**: declare `int i` per loop, not one shared counter; retail
+    gives each loop its own register (BuildCircuitCars 87 -> 45 words, w80).
+83. **A store in both arms gives two stores**: `if (x == i) { m = j + 1; break; } else m = 0;`
+    gives retail's two stores; a store placed before the test gives one (w80).
+
 ## Shared facts
 
 Layouts, globals and callees that several files use. Name them the same way everywhere.
@@ -310,6 +329,15 @@ Layouts, globals and callees that several files use. Name them the same way ever
 - **DjIsSoundPlaying** 0x08f54c returns `SoundHasEnded() != 0`, the reverse of its name (w83).
 - **Sound3DKeyOn / Sound3DMove / Sound3DKeyOff**: 0x1137cc, 0x113ff8, 0x1140f4 (w83).
 
+- **g_netSession** (CNetSession, w80): member table ent[8] at +168, 40 bytes each: number +11,
+  mac[6] +12, present +18. FindMemberByNumber(int) 0x085a1c returns the entry or 0. Net races give
+  a car its colour bytes (CCarBufferPSP::SetColourBytes) from the member's mac; with no member, the
+  6 bytes at 0x241808.
+- **CarList** (w80): +24 the player's member number, +204 int[13] the other cars' member numbers,
+  +376 char[13][20] names (index 0 serves the player and other car 0).
+- **CCar** (w80): +100 member number (linkId), +110 char[14] name, +10116 input record (computer
+  car line).
+
 ## Not yet explained
 
 Narrowed causes. A writer who hits the same symptom adds to the entry instead of starting over.
@@ -320,4 +348,16 @@ Narrowed causes. A writer who hits the same symptom adds to the entry instead of
   move is legal (sched-rgn.c compute_trg_info); not the region caps (MAX_RGN_BLOCKS 10,
   MAX_RGN_INSNS 100); not is_cfg_nonregular (no handlers, jump tables or forced labels). Retail does
   speculate other instructions of PlaceFixedShot into its entry block, so it has multi-block
-  regions there. What keeps the address chain out in retail is unknown.
+  regions there. What keeps the address chain out in retail is unknown. Same family (w80):
+  EmitSmoke 0x0321ec, 9 of 40 words: sched1 moves constant sets (li 1, li -1 for byte fields) from
+  a store block into the first block of a 7-block region; they then cross blocks, get no register,
+  and reload rebuilds each at its use. Retail keeps the 0xff local to the store block.
+- **sched2 issues a load before a higher-priority chain** (GetRoadSlope 0x0e229c, 2 words; w80):
+  both are ready at the same cycle, the mul heading the sqrt chain priority 44, the y0 load 13.
+  Retail issues the load first, which this dependence graph cannot produce, so retail's graph
+  differs.
+- **A ternary in a call argument** (`f(&arr[i], m ? m->mac : dflt)`; BuildNetRaceCars 0x03c8c8,
+  w80): retail loads `arr` before the test and adds the offset after the join; ours adds before
+  the test. Putting the ternary in a local first moves both after the test.
+- **A product whose two inputs both cross calls issues last** (ProjectOnRoad 0x0e2f9c, 9 words;
+  w80): it gets no sched_before_next_call anti-dependence, so it has one fewer dependant.
