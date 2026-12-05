@@ -5,13 +5,17 @@
 
 #include <math.h>
 
+struct Vec4 {
+    float x, y, z, w;
+};
+
 /* The physics state of one car. Offsets are the retail byte offsets. */
 struct CarPhys {
-    float m0;
-    float m4;
-    float m8;
-    float m12;
-    float m16;
+    float posX;
+    float posZ;
+    float heading;
+    float posY;
+    float courseT;
     float m20;
     float m24;
     float m28;
@@ -55,14 +59,19 @@ struct CarPhys {
     short m164;
     char p166[2];
     float m168;
-    int m172;
-    int m176;
+    float m172;
+    float m176;
     int m180;
     short m184;
     char p186[2];
     int m188;
-    int m192;
-    char p196[396];
+    float px[4];
+    float pz[4];
+    float ox[4];
+    float oz[4];
+    char p256[256];
+    Vec4 wq[4];
+    char p576[16];
     float m592;
     float m596;
     float m600;
@@ -78,7 +87,6 @@ struct CarPhys {
 #define PI(q, o) ((int *)((char *)(q) + (o)))
 #define PH(q, o) ((short *)((char *)(q) + (o)))
 extern "C" {
-void f_0a7118(void *a, void *b, int c, int d, int e, float f, float g, float h);
 void f_0a7118_2(void *a, void *b, int c, int d, int e, float f, float g) __asm__("f_0a7118");
 void f_0a6fb4(CarPhys *p);
 void f_0a9158(CarPhys *p);
@@ -152,11 +160,11 @@ struct Rot {
 extern "C" void f_0a6fb4(CarPhys *p)
 {
     int i;
-    p->m0 = 0.0f;
-    p->m4 = 0.0f;
-    p->m8 = 0.0f;
-    p->m12 = 0.0f;
-    p->m16 = 0.0f;
+    p->posX = 0.0f;
+    p->posZ = 0.0f;
+    p->heading = 0.0f;
+    p->posY = 0.0f;
+    p->courseT = 0.0f;
     p->m20 = 0.0f;
     p->m24 = 0.0f;
     p->m28 = 0.0f;
@@ -287,7 +295,7 @@ extern "C" void f_0a7b18(CarPhys *p)
         f_0ad82c(p);
     else
         f_0addbc(p);
-    p->m120 = p->m16;
+    p->m120 = p->courseT;
 }
 
 /* @implements 0x0a7e70 us f_0a7e70
@@ -336,7 +344,7 @@ extern "C" void f_0a8758(CarPhys *p)
         f_0addbc(p);
     } else {
         f_0ad82c(p);
-        p->m120 = p->m16;
+        p->m120 = p->courseT;
     }
 }
 
@@ -344,8 +352,8 @@ extern "C" void f_0a8758(CarPhys *p)
    WHAT IT DOES: Copies the car's two height values to their stored copies. */
 extern "C" void f_0ae9f8(CarPhys *p)
 {
-    p->m128 = p->m16;
-    p->m132 = p->m12;
+    p->m128 = p->courseT;
+    p->m132 = p->posY;
 }
 
 /* @implements 0x0a9134 us f_0a9134
@@ -362,10 +370,10 @@ extern "C" void f_0a79bc(CarPhys *p)
     float d = p->m40 + -4.0f;
     if (d <= p->m20 && p->m20 <= p->m36 + 4.0f) {
         p->m108 = 0;
-        p->m592 = p->m0;
-        p->m596 = p->m4;
-        p->m600 = p->m12;
-        p->m608 = p->m8;
+        p->m592 = p->posX;
+        p->m596 = p->posZ;
+        p->m600 = p->posY;
+        p->m608 = p->heading;
         p->m604 = p->m132;
         p->m612 = p->m128;
         p->m616 = p->m116;
@@ -379,9 +387,9 @@ extern "C" void f_0a79bc(CarPhys *p)
 extern "C" void f_0a853c(CarPhys *p)
 {
     float v[4];
-    v[0] = p->m0;
-    v[1] = p->m12;
-    v[2] = p->m4;
+    v[0] = p->posX;
+    v[1] = p->posY;
+    v[2] = p->posZ;
     v[3] = 1.0f;
     char *b = (char *)&D_23c820;
     char *s = b + 12256;
@@ -394,9 +402,9 @@ extern "C" void f_0a853c(CarPhys *p)
 extern "C" void f_0a85b4(CarPhys *p)
 {
     float v[4];
-    v[0] = p->m0;
-    v[1] = p->m12;
-    v[2] = p->m4;
+    v[0] = p->posX;
+    v[1] = p->posY;
+    v[2] = p->posZ;
     v[3] = 1.0f;
     char *b = (char *)&D_23c820;
     char *s = b + 12256;
@@ -409,7 +417,7 @@ extern "C" void f_0a85b4(CarPhys *p)
    f_099b98 returns its argument; with that prototype v0 stays live across the call as in retail. */
 extern "C" void f_0a862c(CarPhys *p)
 {
-    p->m24 = p->m16;
+    p->m24 = p->courseT;
     p->m28 = p->m20;
     int m = p->m108;
     f_0ae9f8(p);
@@ -441,7 +449,7 @@ extern "C" void f_0a87a0(CarPhys *p)
    WHAT IT DOES: Counts the car's offset from its last reading up or down while it moves past +-500, and clears the direction flag otherwise. */
 extern "C" void f_0aea0c(CarPhys *p)
 {
-    float d = p->m16 - p->m128;
+    float d = p->courseT - p->m128;
     if (500.0f < d) {
         int c = p->m84;
         int n = c - 1;
@@ -463,7 +471,7 @@ extern "C" void f_0aea0c(CarPhys *p)
    WHAT IT DOES: Updates the car's difference value from its height and its last value, through the angle wrap routine. */
 extern "C" void f_0aea84(CarPhys *p)
 {
-    float t = p->m16;
+    float t = p->courseT;
     p->m28 = p->m20 - p->m28;
     p->m24 = f_0af380(&t, &p->m24);
 }
@@ -574,15 +582,15 @@ extern "C" void f_0a737c(CarPhys *p, float x, float y, float z, float w)
 {
     f_0a6fb4(p);
     p->m84 = -1;
-    p->m0 = x;
-    p->m12 = y;
-    p->m4 = z;
-    p->m64 = p->m8 = 0.0f;
+    p->posX = x;
+    p->posY = y;
+    p->posZ = z;
+    p->m64 = p->heading = 0.0f;
     p->m116 = 1;
     p->m68 = p->m76 = 1.0f;
     p->m72 = 0.0f;
     p->m117 = 0;
-    p->m120 = p->m128 = p->m16 = w;
+    p->m120 = p->m128 = p->courseT = w;
     p->m28 = p->m20 = p->m24 = 0.0f;
 }
 
@@ -590,14 +598,14 @@ extern "C" void f_0a737c(CarPhys *p, float x, float y, float z, float w)
    WHAT IT DOES: Copies the height and the second height into their stored copies, runs the height copy, then looks up the car's track position with the lookup chosen by the car's flag, and stores the short result and the table entry for the car's key. */
 extern "C" void f_0a78f0(CarPhys *p)
 {
-    p->m24 = p->m16;
+    p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
     f_099b98((char *)p + 8);
     float v[4];
-    v[0] = p->m0;
-    v[1] = p->m12;
-    v[2] = p->m4;
+    v[0] = p->posX;
+    v[1] = p->posY;
+    v[2] = p->posZ;
     v[3] = 1.0f;
     char *b = (char *)&D_23c820;
     char *s = b + 12256;
@@ -612,13 +620,13 @@ extern "C" void f_0a78f0(CarPhys *p)
    WHAT IT DOES: Copies the height and the first height into their stored copies, resets the car's mode and index fields and the four per-wheel arrays, then runs the two steps f_0aea0c and f_0aea84. */
 extern "C" void f_0a881c(CarPhys *p)
 {
-    p->m24 = p->m16;
+    p->m24 = p->courseT;
     p->m28 = p->m20;
     f_099b98((char *)p + 8);
     p->m108 = 0;
-    p->m120 = p->m16;
+    p->m120 = p->courseT;
     p->m100 = -1;
-    float h = p->m12;
+    float h = p->posY;
     for (int i = 0; i < 4; i++) {
         ((int *)((char *)p + 400))[i] = 0;
         ((short *)((char *)p + 392))[i] = -1;
@@ -635,10 +643,10 @@ extern "C" int f_0a8f0c(CarPhys *p, float x)
 {
     float a;
     float b;
-    if (p->m16 < x)
-        a = (p->m16 + D_2456b0) - x;
+    if (p->courseT < x)
+        a = (p->courseT + D_2456b0) - x;
     else
-        a = p->m16 - x;
+        a = p->courseT - x;
     if (p->m128 < x)
         b = (p->m128 + D_2456b0) - x;
     else
@@ -664,13 +672,13 @@ void f_0ab370(CarPhys *p);
    The polygon set pointer is one variable, reassigned to the areas' set (+112) for the retry, so it keeps s2 and 0xffff takes s3. */
 extern "C" void f_0a88ac(CarPhys *p)
 {
-    float saved12 = p->m12;
+    float saved12 = p->posY;
     int savedIdx = p->m104;
-    p->m24 = p->m16;
+    p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
-    p->m148 = p->m0;
-    p->m152 = p->m4;
+    p->m148 = p->posX;
+    p->m152 = p->posZ;
     if ((short)p->m100 < 0)
         p->m164 = -1;
     else
@@ -678,30 +686,30 @@ extern "C" void f_0a88ac(CarPhys *p)
     f_0aa748(p);
     p->m20 = p->m140;
     p->m100 = p->m164;
-    p->m16 = p->m136;
+    p->courseT = p->m136;
     char *d = (char *)&D_23c820;
     p->m112 = f_0d5f78(d + 12144, (int)p->m136);
     char *s5 = d + 12240;
     char *set = d + 12256;
     float v[4];
-    v[0] = p->m0;
-    v[1] = p->m12;
-    v[2] = p->m4;
+    v[0] = p->posX;
+    v[1] = p->posY;
+    v[2] = p->posZ;
     v[3] = 1.0f;
     if (p->m116)
-        p->m92 = f_0b0234(set, v, &p->m12);
+        p->m92 = f_0b0234(set, v, &p->posY);
     else
-        p->m92 = f_0af9c4(set, v, &p->m12);
+        p->m92 = f_0af9c4(set, v, &p->posY);
     p->m104 = f_0af5e8(set, &p->m92);
     if ((unsigned short)p->m92 == 0xffff) {
         f_0ab370(p);
-        p->m12 = p->m144;
+        p->posY = p->m144;
         p->m92 = p->m184;
         set = s5 + 112;
         p->m104 = f_0af5e8(set, &p->m92);
     }
     if ((unsigned short)p->m92 == 0xffff) {
-        p->m12 = saved12;
+        p->posY = saved12;
         p->m104 = savedIdx;
     }
     f_0aea0c(p);
@@ -758,7 +766,7 @@ extern "C" void f_0ab2a4(CarPhys *p)
     GroundPt v;
     const GroundRec *r;
     v.x = p->m148;
-    v.y = p->m12;
+    v.y = p->posY;
     v.z = p->m152;
     v.w = 1.0f;
     if (p->m116)
@@ -767,7 +775,7 @@ extern "C" void f_0ab2a4(CarPhys *p)
         p->m184 = f_0afc38(s, &v, &p->m144, &r);
     if ((unsigned short)p->m184 == 0xffff) {
         p->m188 = 0;
-        p->m144 = p->m12;
+        p->m144 = p->posY;
     }
     p->m188 = r - s->recs;
 }
@@ -780,7 +788,7 @@ extern "C" void f_0ab370(CarPhys *p)
     GroundPt v;
     const GroundRec *r;
     v.x = p->m148;
-    v.y = p->m12;
+    v.y = p->posY;
     v.z = p->m152;
     v.w = 1.0f;
     if (p->m116)
@@ -789,7 +797,7 @@ extern "C" void f_0ab370(CarPhys *p)
         p->m184 = f_0afc38(s, &v, &p->m144, &r);
     if ((unsigned short)p->m184 == 0xffff) {
         p->m188 = 0;
-        p->m144 = p->m12;
+        p->m144 = p->posY;
     }
     p->m188 = r - s->recs;
 }
@@ -799,14 +807,77 @@ union Angle {
     float a;
 };
 
-struct Vec4 {
-    float x, y, z, w;
-};
-
 extern "C" {
 void f_09b394(Angle a, float *x, float *y);
 void f_0a98d8(CarPhys *p);
 void f_0a9330(CarPhys *p);
+}
+
+/* A course point as the placement reads it: position, then three halfword fields. */
+struct PlaceNode {
+    float x, y, z;
+    short m12, m14, m16, m18;
+    int m20;
+};
+extern PlaceNode *D_23f7f0_pl __asm__("D_23f7f0");
+extern "C" int f_0af550(const int *a);
+
+/* @draft 0x0a7118 us f_0a7118
+   WHAT IT DOES: Sets the car physics state from a position, the four wheel offsets (two arrays of four) and a course position: clears the state, stores the position, the identity rotations and, for each wheel, its offset and its world position; then derives the two side values from the offsets, the course position and its two neighbouring course points (the next one wrapped) interpolated into the two course fields, and flags the state as placed. 
+   Remaining difference (105 of 153 words, size 604 vs 612): the frame, the by-value copy of v, the call, and the loop body's wheel stores match retail's shape. Retail reads the quaternion z (p+72, an int 0 store) once before the loop into $f4 and stores it as the wheel quaternion's x and z; here the load stays inside the loop (the wheel stores may alias p+72 for this compiler's alias analysis, even with real struct members), and sched1 orders the position stores and the by-value copy loads (retail 0,4,12,8; here 0,12,4,8) differently. The source that makes retail's z load a hoisted invariant is not known. */
+extern "C" void f_0a7118(CarPhys *p, Vec4 v, const float *xs, const float *zs, int idx, float y, float c)
+{
+    f_0a6fb4(p);
+    p->posX = v.x;
+    p->posZ = v.z;
+    p->posY = v.y;
+    p->heading = y;
+    p->m64 = 0;
+    p->m68 = 1.0f;
+    p->m72 = 0;
+    p->m76 = 1.0f;
+    for (int i = 0; i < 4; i++) {
+        p->ox[i] = xs[i];
+        p->oz[i] = zs[i];
+        p->px[i] = v.x + xs[i];
+        p->pz[i] = v.z + zs[i];
+        PF(p, 336)[i] = v.y;
+        p->wq[i].x = p->m72;
+        p->wq[i].y = 1.0f;
+        p->wq[i].z = p->m72;
+        p->wq[i].w = 1.0f;
+        PF(p, 288)[i] = c;
+    }
+    float a = (zs[0] + zs[1]) * 0.5f;
+    float b = (zs[2] + zs[3]) * 0.5f;
+    if (a < 0.0f)
+        a = -a;
+    p->m172 = a;
+    if (b < 0.0f)
+        b = -b;
+    p->m176 = b;
+    int n = (int)c;
+    p->m24 = 0.0f;
+    float fr = c - n;
+    p->m128 = c;
+    p->m120 = c;
+    p->courseT = c;
+    p->m20 = 0.0f;
+    p->m28 = 0.0f;
+    int m = n + 1;
+    PlaceNode *list = D_23f7f0_pl;
+    int k = f_0af550(&m);
+    PlaceNode *e = &list[n];
+    PlaceNode *f = &list[k];
+    float a0 = e->m14;
+    float a1 = f->m14;
+    float b0 = e->m16;
+    float b1 = f->m16;
+    p->m116 = 1;
+    p->m36 = ((a1 - a0) * fr + a0) * 0.0009765625f;
+    p->m84 = idx;
+    p->m117 = 0;
+    p->m40 = ((b1 - b0) * fr + b0) * 0.0009765625f;
 }
 
 /* @draft 0x0a9158 us f_0a9158
@@ -823,11 +894,11 @@ extern "C" void f_0a9158(CarPhys *p)
         v.y = 0.0f;
         v.z = ((float *)((char *)p + 240))[i];
         v.w = 1.0f;
-        a.a = p->m8;
+        a.a = p->heading;
         f_099b98(pa);
         f_09b394(a, &v.z, &v.x);
-        float x = p->m0 + v.x;
-        float z = p->m4 + v.z;
+        float x = p->posX + v.x;
+        float z = p->posZ + v.z;
         ((float *)((char *)p + 192))[i] = x;
         ((float *)((char *)p + 208))[i] = z;
         p->m148 = x;
@@ -854,11 +925,11 @@ extern "C" void f_0a9248(CarPhys *p)
         v.y = 0.0f;
         v.z = ((float *)((char *)p + 240))[i];
         v.w = 1.0f;
-        a.a = p->m8;
+        a.a = p->heading;
         f_099b98(pa);
         f_09b394(a, &v.z, &v.x);
-        float x = p->m0 + v.x;
-        float z = p->m4 + v.z;
+        float x = p->posX + v.x;
+        float z = p->posZ + v.z;
         ((float *)((char *)p + 192))[i] = x;
         ((float *)((char *)p + 208))[i] = z;
         p->m148 = x;
@@ -927,7 +998,7 @@ extern "C" void f_0aa748(CarPhys *p);
    Remaining difference: retail schedules the v.z load after the first sum (both reloads of v in $f0), as in f_0a9158. */
 extern "C" void f_0aa608(CarPhys *p)
 {
-    p->m180 = (int)p->m16;
+    p->m180 = (int)p->courseT;
     Vec4 v;
     Angle a;
     Angle *pa = &a;
@@ -938,11 +1009,11 @@ extern "C" void f_0aa608(CarPhys *p)
         v.y = 0.0f;
         v.z = ((float *)((char *)p + 240))[i];
         v.w = 1.0f;
-        a.a = p->m8;
+        a.a = p->heading;
         f_099b98(pa);
         f_09b394(a, pz, &v.x);
-        float x = p->m0 + v.x;
-        float z = p->m4 + v.z;
+        float x = p->posX + v.x;
+        float z = p->posZ + v.z;
         ((float *)((char *)p + 192))[i] = x;
         ((float *)((char *)p + 208))[i] = z;
         p->m148 = x;
@@ -971,18 +1042,18 @@ extern "C" void f_0aaf68(CarPhys *p, int i)
 {
     Vec4 v;
     Angle a;
-    a.a = p->m8;
+    a.a = p->heading;
     v.z = ((float *)((char *)p + 240))[i];
     v.y = 0.0f;
     v.x = ((float *)((char *)p + 224))[i];
     v.w = 1.0f;
-    p->m180 = (int)p->m16;
+    p->m180 = (int)p->courseT;
     f_099b98(&a);
     f_09b394(a, &v.z, &v.x);
     float vx = v.x;
     float vz = v.z;
-    float x = p->m0 + vx;
-    float z = p->m4 + vz;
+    float x = p->posX + vx;
+    float z = p->posZ + vz;
     ((float *)((char *)p + 192))[i] = x;
     ((float *)((char *)p + 208))[i] = z;
     p->m148 = x;
@@ -1012,7 +1083,7 @@ extern "C" int f_0a8bf4(CarPhys *p, const float *b)
     float d0 = f_0af380(&t0, b);
     if (Abs(d0) > 6.0f)
         return -1;
-    float t1 = p->m16;
+    float t1 = p->courseT;
     float *pt = &t1;
     float d1 = f_0af380(pt, b);
     if (Abs(d1) > 6.0f)
@@ -1039,7 +1110,7 @@ extern "C" int f_0a8d5c(CarPhys *p, const float *b, int c, int n, int e)
     float d0 = f_0af380(&t0, b);
     if (Abs(d0) > 7.0f)
         return -n;
-    float t1 = p->m16;
+    float t1 = p->courseT;
     float *pt = &t1;
     float d1 = f_0af380(pt, b);
     if (Abs(d1) > 7.0f)
@@ -1094,7 +1165,7 @@ static inline CoursePos CourseAt(CoursePt *list, float s)
 extern "C" float *f_0a8fa8(float *out, CarPhys *c, const float *d)
 {
     CoursePt *list = D_23f7f0_pts;
-    float s = c->m16;
+    float s = c->courseT;
     CoursePos v = CourseAt(list, s);
     float s2 = s + *d;
     float u = f_0af478(&s2);
@@ -1458,7 +1529,7 @@ extern "C" void f_0a8a60(CarPhys *p)
     Angle e;
     float *h = &p->m32;
     CourseNode *b = D_23f7f0_nodes;
-    float s = p->m16;
+    float s = p->courseT;
     int n = (int)s;
     CourseNode *a = &b[n];
     if (n + 1 < D_2456b8)
@@ -1479,10 +1550,10 @@ extern "C" void f_0a8a60(CarPhys *p)
     f_09b394(e, &off[0], &off[1]);
     pos[0] += off[0];
     pos[1] += off[1];
-    p->m4 = pos[0];
-    p->m0 = pos[1];
-    p->m12 = a->z;
-    p->m12 += (b->z - p->m12) * s;
+    p->posZ = pos[0];
+    p->posX = pos[1];
+    p->posY = a->z;
+    p->posY += (b->z - p->posY) * s;
 }
 
 extern "C" {
@@ -1734,7 +1805,7 @@ CarPhysWork D_245430;
    Remaining difference: loop.c hoists the -1 of the wheel loop's else arm into a sixth saved register (retail loads it in the branch slot), and retail holds the probe point's address in s2 from the prologue; the rest follows from those. */
 extern "C" void f_0a74cc(CarPhys *p)
 {
-    p->m24 = p->m16;
+    p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
     f_099b98((char *)p + 8);
@@ -1743,9 +1814,9 @@ extern "C" void f_0a74cc(CarPhys *p)
     char *s = b + 12256;
     char *ar = b + 12240;
     GroundPt pt;
-    pt.x = p->m0;
-    pt.y = p->m12;
-    pt.z = p->m4;
+    pt.x = p->posX;
+    pt.y = p->posY;
+    pt.z = p->posZ;
     pt.w = 1.0f;
     if (p->m116)
         p->m92 = f_0aff7c(s, &pt.x);
@@ -1756,11 +1827,11 @@ extern "C" void f_0a74cc(CarPhys *p)
     float d = p->m40 + -4.0f;
     if (d <= p->m20 && p->m20 <= p->m36 + 4.0f) {
         p->m108 = 0;
-        w.m0 = p->m0;
-        w.m4 = p->m4;
-        w.m8 = p->m8;
-        w.m12 = p->m132;
-        w.m16 = p->m128;
+        w.posX = p->posX;
+        w.posZ = p->posZ;
+        w.heading = p->heading;
+        w.posY = p->m132;
+        w.courseT = p->m128;
         w.m116 = p->m116;
         f_0ae9f8(&w);
         f_0a9158(p);
@@ -1774,7 +1845,7 @@ extern "C" void f_0a74cc(CarPhys *p)
         f_0acd80(p);
         f_0addbc(p);
     }
-    p->m120 = p->m16;
+    p->m120 = p->courseT;
     if (p->m108 == 0) {
         if (p->m20 < p->m40 + -0.0f || p->m36 + 0.0f < p->m20) {
             p->m108 = 1;
@@ -1852,7 +1923,7 @@ extern "C" void f_0a74cc(CarPhys *p)
 extern "C" void f_0a7eac(CarPhys *p)
 {
     int mode = p->m108;
-    p->m24 = p->m16;
+    p->m24 = p->courseT;
     p->m28 = p->m20;
     f_0ae9f8(p);
     f_099b98((char *)p + 8);
@@ -1860,9 +1931,9 @@ extern "C" void f_0a7eac(CarPhys *p)
     char *b = (char *)&D_23c820;
     char *s = b + 12256;
     GroundPt pt;
-    pt.x = p->m0;
-    pt.y = p->m12;
-    pt.z = p->m4;
+    pt.x = p->posX;
+    pt.y = p->posY;
+    pt.z = p->posZ;
     pt.w = 1.0f;
     if (p->m116)
         p->m92 = f_0aff7c(s, &pt.x);
@@ -1877,11 +1948,11 @@ extern "C" void f_0a7eac(CarPhys *p)
         f_0addbc(p);
     } else {
         p->m108 = 0;
-        w.m0 = p->m0;
-        w.m4 = p->m4;
-        w.m8 = p->m8;
-        w.m12 = p->m132;
-        w.m16 = p->m128;
+        w.posX = p->posX;
+        w.posZ = p->posZ;
+        w.heading = p->heading;
+        w.posY = p->m132;
+        w.courseT = p->m128;
         w.m116 = p->m116;
         f_0ae9f8(&w);
         if (mode < 2)
@@ -1892,7 +1963,7 @@ extern "C" void f_0a7eac(CarPhys *p)
         f_0ab074(p);
         f_0ac630(p);
         f_0ad82c(p);
-        p->m120 = p->m16;
+        p->m120 = p->courseT;
     }
     if (p->m108 == 0) {
         float lo = -3.0f;
@@ -1967,11 +2038,11 @@ extern "C" void f_0a7b60(CarPhys *p)
     if (p->m108 != 0)
         return;
     CarPhysWork w;
-    w.m0 = p->m592;
-    w.m4 = p->m596;
-    w.m12 = p->m600;
-    w.m8 = p->m608;
-    w.m16 = p->m612;
+    w.posX = p->m592;
+    w.posZ = p->m596;
+    w.posY = p->m600;
+    w.heading = p->m608;
+    w.courseT = p->m612;
     w.m116 = p->m616;
     f_0ae9f8(&w);
     if (p->m20 < p->m40 + -0.0f || p->m36 + 0.0f < p->m20) {
