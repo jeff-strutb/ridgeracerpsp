@@ -13,7 +13,7 @@ extern "C" {
 struct Pos16 {
     unsigned short x, y, z;
 };
-void f_02231c(const Pos16 *v, unsigned int color);
+extern "C" void _Z10DrawRect2DPK5Pos16j(const Pos16 *v, unsigned int color);
 void f_0f6314(void *p, int a, unsigned char b);
 
 namespace Fj {
@@ -109,10 +109,10 @@ CRace2DNormal D_2424f4;
 CFadeMask D_242b30;
 extern CRace2DBase *g_currentOverlay;
 
-/* @implements 0x089438 us f_089438
+/* @implements 0x089438 us _Z13SelectOverlayi
    WHAT IT DOES: Picks the overlay in use (the movie player one when mode is set, else the
    normal one) and gives it the mode. */
-void f_089438(int mode)
+extern "C" void _Z13SelectOverlayi(int mode)
 {
     if (!mode)
         g_currentOverlay = &D_2424f4;
@@ -216,7 +216,7 @@ void CFadeMask::f_0895cc()
         r[1].x = 480;
         r[1].y = 272;
         r[1].z = 0xffff;
-        f_02231c(r, color + alpha);
+        _Z10DrawRect2DPK5Pos16j(r, color + alpha);
         EndCallList();
     }
 }

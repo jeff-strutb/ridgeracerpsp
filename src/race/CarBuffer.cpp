@@ -125,11 +125,11 @@ struct Mat43p {
     Vec4 &T() { return *(Vec4 *)m[3]; }
 };
 extern "C" {
-void f_0a2a00(Mat43p *m, const Euler *e);
-void f_0a2bc0(Mat43p *m, const Quat *q);
+extern "C" void _ZN6Mat43pC1ERK5Euler(Mat43p *m, const Euler *e);
+extern "C" void _ZN6Mat43pC1ERK4Quat(Mat43p *m, const Quat *q);
 }
-inline Mat43p::Mat43p(const Euler &e) { f_0a2a00(this, &e); }
-inline Mat43p::Mat43p(const Quat &q) { f_0a2bc0(this, &q); }
+inline Mat43p::Mat43p(const Euler &e) { _ZN6Mat43pC1ERK5Euler(this, &e); }
+inline Mat43p::Mat43p(const Quat &q) { _ZN6Mat43pC1ERK4Quat(this, &q); }
 
 /* The 4x4 matrix. */
 struct Mat44 {

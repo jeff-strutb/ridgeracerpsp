@@ -19,7 +19,7 @@ public:
     void RequestScene(const char *name);
 };
 
-void f_0030c8(void *loader, int n);
+extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *loader, int n);
 const char *AddLanguageSuffix(const char *name);
 void f_08a71c(int, int);
 void f_08a998(void);
@@ -33,28 +33,28 @@ void f_075e70(void *);
 void f_075f34(void *);
 void f_075304(void *);
 void f_0754a0(void *);
-void f_07ab2c(void *);
-void f_07aba8(void *);
-void f_07a314(void *);
-void f_07a390(void *);
-void f_078bf8(void *);
-void f_078c74(void *);
-void f_079478(void *);
-void f_0794f4(void *);
-void f_07a558(void *);
-void f_07a5d4(void *);
-void f_07a744(void *);
-void f_07a7c0(void *);
-void f_0786b8(void *);
-void f_078734(void *);
-void f_07a88c(void *);
-void f_07a908(void *);
-void f_07a9d8(void *);
-void f_07aa54(void *);
-void f_0792a0(void *);
-void f_07931c(void *);
-void f_07a08c(void *);
-void f_07a108(void *);
+extern "C" void _ZN6Select14CStartMenuDataC1Ev(void *);
+extern "C" void _ZN6Select14CStartMenuDataD1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataC1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataD1Ev(void *);
+extern "C" void _ZN6Select16CMainMenuSetDataC1Ev(void *);
+extern "C" void _ZN6Select16CMainMenuSetDataD1Ev(void *);
+extern "C" void _ZN6Select22CWirelessLanSwitchDataC1Ev(void *);
+extern "C" void _ZN6Select22CWirelessLanSwitchDataD1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataD1Ev(void *);
+extern "C" void _ZN6Select16CMusicPlayerDataC1Ev(void *);
+extern "C" void _ZN6Select16CMusicPlayerDataD1Ev(void *);
+extern "C" void _ZN6Select13CSaveMenuDataC1Ev(void *);
+extern "C" void _ZN6Select13CSaveMenuDataD1Ev(void *);
+extern "C" void _ZN6Select14CPauseMenuDataC1Ev(void *);
+extern "C" void _ZN6Select14CPauseMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select15CRaceResultDataD1Ev(void *);
+extern "C" void _ZN6Select23CWirelessRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select23CWirelessRaceResultDataD1Ev(void *);
 
 /* A data package: one archive file from the disc, whose entries are looked up by name. */
 class CPackage {
@@ -162,8 +162,8 @@ struct MenuData {
     int m4;
 };
 struct StartMenuData : MenuData {
-    StartMenuData() { f_07ab2c(this); }
-    ~StartMenuData() { f_07aba8(this); }
+    StartMenuData() { _ZN6Select14CStartMenuDataC1Ev(this); }
+    ~StartMenuData() { _ZN6Select14CStartMenuDataD1Ev(this); }
     int m8;
     bool m12;
 };
@@ -176,8 +176,8 @@ struct ResultMenuHead : MenuData {
     int m28;
 };
 struct ResultMenuData : ResultMenuHead {
-    ResultMenuData() { f_07a314(this); }
-    ~ResultMenuData() { f_07a390(this); }
+    ResultMenuData() { _ZN6Select13CMainMenuDataC1Ev(this); }
+    ~ResultMenuData() { _ZN6Select13CMainMenuDataD1Ev(this); }
     int m32[24];
     int m128;
     int m132;
@@ -199,21 +199,21 @@ struct ResultMenuData : ResultMenuHead {
     bool m291;
 };
 struct Data233c20 : MenuData {
-    Data233c20() { f_078bf8(this); }
-    ~Data233c20() { f_078c74(this); }
+    Data233c20() { _ZN6Select16CMainMenuSetDataC1Ev(this); }
+    ~Data233c20() { _ZN6Select16CMainMenuSetDataD1Ev(this); }
     int m8[12];
     bool m56;
     float m60;
     int m64;
 };
 struct Data233c64 : MenuData {
-    Data233c64() { f_079478(this); }
-    ~Data233c64() { f_0794f4(this); }
+    Data233c64() { _ZN6Select22CWirelessLanSwitchDataC1Ev(this); }
+    ~Data233c64() { _ZN6Select22CWirelessLanSwitchDataD1Ev(this); }
     bool m8;
 };
 struct Options : MenuData {
-    Options() { f_07a558(this); }
-    ~Options() { f_07a5d4(this); }
+    Options() { _ZN6Select15COptionMenuDataC1Ev(this); }
+    ~Options() { _ZN6Select15COptionMenuDataD1Ev(this); }
     int m8;
     int m12;
     int m16;
@@ -231,28 +231,28 @@ struct Options : MenuData {
     int m84[60];
 };
 struct Data233db4 : MenuData {
-    Data233db4() { f_07a744(this); }
-    ~Data233db4() { f_07a7c0(this); }
+    Data233db4() { _ZN6Select16CMusicPlayerDataC1Ev(this); }
+    ~Data233db4() { _ZN6Select16CMusicPlayerDataD1Ev(this); }
     int m8;
     int m12;
 };
 struct ScreenMsg : MenuData {
-    ScreenMsg() { f_0786b8(this); }
-    ~ScreenMsg() { f_078734(this); }
+    ScreenMsg() { _ZN6Select13CSaveMenuDataC1Ev(this); }
+    ~ScreenMsg() { _ZN6Select13CSaveMenuDataD1Ev(this); }
     bool m8;
     bool m9;
 };
 struct Data233dd0 : MenuData {
-    Data233dd0() { f_07a88c(this); }
-    ~Data233dd0() { f_07a908(this); }
+    Data233dd0() { _ZN6Select14CPauseMenuDataC1Ev(this); }
+    ~Data233dd0() { _ZN6Select14CPauseMenuDataD1Ev(this); }
     int m8;
     int m12;
     bool m16;
     int m20;
 };
 struct Data233de8 : MenuData {
-    Data233de8() { f_07a9d8(this); }
-    ~Data233de8() { f_07aa54(this); }
+    Data233de8() { _ZN6Select15CResultMenuDataC1Ev(this); }
+    ~Data233de8() { _ZN6Select15CResultMenuDataD1Ev(this); }
     bool m8;
     int m12;
     unsigned char m16;
@@ -274,8 +274,8 @@ struct Data233e00Head : MenuData {
     int m48;
 };
 struct Data233e00 : Data233e00Head {
-    Data233e00() { f_0792a0(this); }
-    ~Data233e00() { f_07931c(this); }
+    Data233e00() { _ZN6Select15CRaceResultDataC1Ev(this); }
+    ~Data233e00() { _ZN6Select15CRaceResultDataD1Ev(this); }
     int m52;
     int m56;
     int m60;
@@ -294,8 +294,8 @@ struct Data233e00 : Data233e00Head {
     int m124;
 };
 struct Data233e80 : MenuData {
-    Data233e80() { f_07a08c(this); }
-    ~Data233e80() { f_07a108(this); }
+    Data233e80() { _ZN6Select23CWirelessRaceResultDataC1Ev(this); }
+    ~Data233e80() { _ZN6Select23CWirelessRaceResultDataD1Ev(this); }
     int m8;
     int m12[56];
 };
@@ -604,24 +604,24 @@ void ScreenMgr::f_01869c()
 {
     switch (kind) {
     case 9:
-        f_0030c8(g_sequence, 10);
+        _ZN9CSequence17SetSequenceNumberEi(g_sequence, 10);
         layer = &D_2302ec;
         break;
     case 10:
-        f_0030c8(g_sequence, 12);
+        _ZN9CSequence17SetSequenceNumberEi(g_sequence, 12);
         layer = (Select::CBaseMenu *)&D_2304f8;
         break;
     case 11:
-        f_0030c8(g_sequence, 14);
+        _ZN9CSequence17SetSequenceNumberEi(g_sequence, 14);
         layer = (Select::CBaseMenu *)&D_2322cc;
         break;
     case 12:
     case 14:
-        f_0030c8(g_sequence, 13);
+        _ZN9CSequence17SetSequenceNumberEi(g_sequence, 13);
         layer = (Select::CBaseMenu *)&D_2326bc;
         break;
     case 13:
-        f_0030c8(g_sequence, 15);
+        _ZN9CSequence17SetSequenceNumberEi(g_sequence, 15);
         layer = (Select::CBaseMenu *)&D_2326bc;
         break;
     }

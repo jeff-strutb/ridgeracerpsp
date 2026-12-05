@@ -18,17 +18,17 @@ void f_094214(void *);
 void f_01d934(void *);
 void f_08d7f0(void *);
 void f_07e6d0(void *);
-void f_03b400(void *);
+extern "C" void _ZN14CCarJobCtrlPSP8ShutdownEv(void *);
 void f_08d764(void *);
 void f_031b98(void *, int);
 void f_0eaca0(void *, int, void *);
-void f_089438(int);
-void f_0894b0(void *snd, int ms);
+extern "C" void _Z13SelectOverlayi(int);
+extern "C" void _ZN2Fj11CRace2DBase11StartFadeInEi(void *snd, int ms);
 void f_0941c8(void *, char *);
 int f_07df70(void *);
 void f_07dff0(void *rp, void *v0, void *v1, void *car, int a, int b, int net, int c, int d, int e, int f);
 void f_01d17c(void *snd, char *course, int b, int c, void *views, int d);
-int f_03b518(void *ctrl, int i);
+extern "C" int _ZN14CCarJobCtrlPSP8GetMyCarEi(void *ctrl, int i);
 }
 extern char D_2402e0[];
 extern char g_radioInterface[];
@@ -45,7 +45,7 @@ extern Rec D_27ecd0;
 
 /* A table of the game database: records found by index or by name. */
 struct CTable;
-extern "C" char *f_036984(CTable *t, char *name, int i, int *index, int count);
+extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, int *index, int count);
 struct CTable {
     int m0;
     int m4;
@@ -63,7 +63,7 @@ static inline Rec Find(CTable *t, char *name)
 {
     Rec r;
     if (name)
-        r.rec = f_036984(t, name, 0, t->index, t->count);
+        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(t, name, 0, t->index, t->count);
     else
         r.rec = 0;
     return r;
@@ -160,7 +160,7 @@ public:
     char m4[164];
 };
 extern "C" void f_0f0a54(f_0f08f0_t *info, InfoParams *p);
-extern "C" void f_03a51c(CarCtrl *ctrl, char **setup, int seed, char *list);
+extern "C" void _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(CarCtrl *ctrl, char **setup, int seed, char *list);
 
 namespace RacePSP {
 class CSequenceBase;
@@ -267,7 +267,7 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
         Rec r = Find(&g_courseDataBase, n);
         D_27ecd0 = r;
         m16 = m16 * 0x19660d + 0x3c6ef35f;
-        f_03a51c(m32, &m4, m16, a->m32);
+        _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(m32, &m4, m16, a->m32);
     }
     f_0f08f0_t *info = new f_0f08f0_t;
     {
@@ -275,7 +275,7 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
         Rec c;
         char *name = m4;
         if (name)
-            c.rec = f_036984(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
+            c.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
         else
             c.rec = 0;
         m16 = m16 * 0x19660d + 0x3c6ef35f;
@@ -304,7 +304,7 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
     m40 = info;
     m36[0].Set(1, 0);
     m36[1].Set(0, 3);
-    f_07dff0(m52, m36, &m36[1], (void *)f_03b518(m32, 0), (int)m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
+    f_07dff0(m52, m36, &m36[1], (void *)_ZN14CCarJobCtrlPSP8GetMyCarEi(m32, 0), (int)m32->m32, m32->m12 + m32->m16, m20 != 0, 0, 0, 0, 0);
     f_01d17c(D_23be80, m4, m32->m12 + m32->m16, (int)m32->m32, m36, 0);
     {
         char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", m4, 0, 0);
@@ -320,9 +320,9 @@ void CSequenceRaceNet::f_038fd4(SeqArgs *a)
         k = 2;
     else
         k = m20 == 1;
-    f_089438(k);
+    _Z13SelectOverlayi(k);
     g_currentOverlay->v2(a->m636, 0);
-    f_0894b0(g_currentOverlay, 3000);
+    _ZN2Fj11CRace2DBase11StartFadeInEi(g_currentOverlay, 3000);
 }
 
 /* @implements 0x041954 us CSequenceRaceNet8f_038fdc
@@ -348,6 +348,6 @@ void CSequenceRaceNet::f_038fe4()
     g_currentOverlay->v3(0);
     ((CObj *)m40)->v4();
     f_07e6d0((void *)m52);
-    f_03b400(m32);
+    _ZN14CCarJobCtrlPSP8ShutdownEv(m32);
     CSequenceBase::f_038fe4();
 }

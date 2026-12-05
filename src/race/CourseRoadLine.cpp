@@ -137,9 +137,9 @@ void f_0fe1b8(void *o, void *flags);
 void f_0fe2a8(void *o, void *flags);
 /* Callees of the body record code, as their other files declare them. */
 float Atan2Poly(float x, float z);
-void f_09ff44(void *m);
+extern "C" void _ZN5Mat3411SetIdentityEv(void *m);
 void WrapAngleSplitTurn(void *a);
-void f_0a082c(void *self, union Angle a, int i, int j);
+extern "C" void _ZN5Mat3411RotatePlaneE5Angleii(void *self, union Angle a, int i, int j);
 void Vec3TransformBankE100(void *out, void *m, void *v);
 float f_099efc(float x);
 float f_09a07c(float x);
@@ -307,10 +307,10 @@ cont:
     f1 = FLD(o, 9724);
     f0 = f0 * f1;
     FLD(s3, 72) = f0;
-    f_09ff44(s1);
+    _ZN5Mat3411SetIdentityEv(s1);
     a.a = FLD(b, 1136);
     WrapAngleSplitTurn(&a);
-    f_0a082c(s1, a, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(s1, a, 2, 0);
     Vec3TransformBankE100(&t, s1, (struct V4 *)s0);
     *(struct V4 *)(b + 1120) = t;
     Vec3TransformBankE100(&t, b + 672, (struct V4 *)(b + 1120));

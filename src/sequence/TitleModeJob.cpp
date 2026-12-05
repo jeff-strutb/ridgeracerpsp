@@ -122,21 +122,21 @@ extern char D_1d8aa0[];
 extern char g_sequence[];
 
 void f_002734(void *loader, unsigned char nowait);
-void f_0030c8(void *, int);
+extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *, int);
 extern "C" void ClearStickInserted(void);
 int f_006094(void);
 void f_017e1c(Screen *, void *msg);
 void f_018abc(Screen *, int);
 void f_0182e4(Screen *, void *msg);
-void f_07ab2c(void *);
-void f_07aba8(void *);
-void f_0786b8(void *);
-void f_078734(void *);
+extern "C" void _ZN6Select14CStartMenuDataC1Ev(void *);
+extern "C" void _ZN6Select14CStartMenuDataD1Ev(void *);
+extern "C" void _ZN6Select13CSaveMenuDataC1Ev(void *);
+extern "C" void _ZN6Select13CSaveMenuDataD1Ev(void *);
 
 /* A request sent to the screen layer (built and destroyed by the screen code). */
 struct LayerMsg {
-    LayerMsg() { f_07ab2c(this); }
-    ~LayerMsg() { f_07aba8(this); }
+    LayerMsg() { _ZN6Select14CStartMenuDataC1Ev(this); }
+    ~LayerMsg() { _ZN6Select14CStartMenuDataD1Ev(this); }
     void *vt;
     int m4;
     int m8;
@@ -145,8 +145,8 @@ struct LayerMsg {
 
 /* A notice sent to the screen object. */
 struct ScreenMsg {
-    ScreenMsg() { f_0786b8(this); }
-    ~ScreenMsg() { f_078734(this); }
+    ScreenMsg() { _ZN6Select13CSaveMenuDataC1Ev(this); }
+    ~ScreenMsg() { _ZN6Select13CSaveMenuDataD1Ev(this); }
     void *vt;
     int m4;
     unsigned char m8;
@@ -341,7 +341,7 @@ void Sequence::CTitleModeJob::TitleState1StartTitle()
         f_002734(D_1d8cd0, 1);
         f_002734(D_1d8aa0, 1);
         f_002734(g_menuPackage, 1);
-        f_0030c8(g_sequence, 11);
+        _ZN9CSequence17SetSequenceNumberEi(g_sequence, 11);
         StartSequence((CSequence *)g_sequence, 1);
         queue.Push(2);
     }

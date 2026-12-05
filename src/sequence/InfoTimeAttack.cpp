@@ -7,8 +7,8 @@
    owns a ranking checker (src/race/CheckRanking.cpp). */
 
 extern "C" {
-void f_0ede54(void *);
-void f_0edec0(void *);
+extern "C" void _ZN9Component13CCheckRankingC1Ev(void *);
+extern "C" void _ZN9Component13CCheckRankingD1Ev(void *);
 void f_0ee584(void *);
 void f_0ee624(void *);
 void f_0ee788(void *);
@@ -18,7 +18,7 @@ int f_0ee66c(void *);
 void f_0ee704(void *, int, int);
 int f_0a8d5c(void *pos, float *at, int a, int b, int c);
 void f_037d50(void *);
-void f_037f48(void *);
+extern "C" void _ZN17CPlayerInputProxy2DoEv(void *);
 int f_094254(void *);
 float f_0eede0(int count, int n, float x);
 }
@@ -251,8 +251,8 @@ struct InfoView {
    information. */
 extern "C" void InitCheckRanking(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
 struct CDirector {
-    CDirector() { f_0ede54(this); }
-    ~CDirector() { f_0edec0(this); }
+    CDirector() { _ZN9Component13CCheckRankingC1Ev(this); }
+    ~CDirector() { _ZN9Component13CCheckRankingD1Ev(this); }
     void f_0ee584() { ::f_0ee584(this); }
     void f_0ee624() { ::f_0ee624(this); }
     void f_0ee788() { ::f_0ee788(this); }
@@ -649,9 +649,9 @@ void CInfoTimeAttack::f_038a78()
     if (!m24 && m32 >= 0 && !m152)
         view->m76 = 0;
     if (m148)
-        f_037f48(m80);
+        _ZN17CPlayerInputProxy2DoEv(m80);
     if (m152)
-        f_037f48(m84);
+        _ZN17CPlayerInputProxy2DoEv(m84);
 }
 
 /* @implements 0x0efcc8 us f_0efcc8

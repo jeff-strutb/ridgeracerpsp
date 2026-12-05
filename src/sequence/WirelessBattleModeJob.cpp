@@ -216,15 +216,15 @@ extern char g_msgDialog[];
 /* The sound and music player. */
 extern char g_sequence[];
 
-void f_07a314(void *);
-void f_07a390(void *);
-void f_07a88c(void *);
-void f_07a908(void *);
+extern "C" void _ZN6Select13CMainMenuDataC1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataD1Ev(void *);
+extern "C" void _ZN6Select14CPauseMenuDataC1Ev(void *);
+extern "C" void _ZN6Select14CPauseMenuDataD1Ev(void *);
 
 /* The reply the lobby screen fills in about the race settings chosen. */
 struct LobbyReply {
-    LobbyReply() { f_07a314(this); }
-    ~LobbyReply() { f_07a390(this); }
+    LobbyReply() { _ZN6Select13CMainMenuDataC1Ev(this); }
+    ~LobbyReply() { _ZN6Select13CMainMenuDataD1Ev(this); }
     int m0[2];
     int m8;
     int m12;
@@ -238,45 +238,45 @@ struct LobbyReply {
 
 /* A request to the lobby's message screen. */
 struct LobbyMsg {
-    LobbyMsg() { f_07a88c(this); }
-    ~LobbyMsg() { f_07a908(this); }
+    LobbyMsg() { _ZN6Select14CPauseMenuDataC1Ev(this); }
+    ~LobbyMsg() { _ZN6Select14CPauseMenuDataD1Ev(this); }
     int m0[5];
     int m20;
     int m24[2];
 };
 
-void f_079478(void *);
-void f_0794f4(void *);
-void f_079854(void *);
-void f_0798d0(void *);
-void f_079a20(void *);
-void f_079a9c(void *);
-void f_079b78(void *);
-void f_079bf4(void *);
-void f_079cb8(void *);
-void f_079d34(void *);
-void f_0795bc(void *);
-void f_079638(void *);
-void f_079df8(void *);
-void f_079e74(void *);
-void f_07a558(void *);
-void f_07a5d4(void *);
-void f_07827c(void *);
-void f_0782f8(void *);
-void f_078358(void *);
+extern "C" void _ZN6Select22CWirelessLanSwitchDataC1Ev(void *);
+extern "C" void _ZN6Select22CWirelessLanSwitchDataD1Ev(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryListDataC1Ev(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryListDataD1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRaceListDataC1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRaceListDataD1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRacePermDataC1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRacePermDataD1Ev(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryInfoDataC1Ev(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryInfoDataD1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRaceOpenDataC1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRaceOpenDataD1Ev(void *);
+extern "C" void _ZN6Select22CWirelessRaceEntryDataC1Ev(void *);
+extern "C" void _ZN6Select22CWirelessRaceEntryDataD1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuData4InitEv(void *);
 
 /* Tells the lobby screen whether the link is usable. */
 struct LinkMsg {
-    LinkMsg() { f_079478(this); }
-    ~LinkMsg() { f_0794f4(this); }
+    LinkMsg() { _ZN6Select22CWirelessLanSwitchDataC1Ev(this); }
+    ~LinkMsg() { _ZN6Select22CWirelessLanSwitchDataD1Ev(this); }
     int m0[2];
     bool ok;
 };
 
 /* The list of consoles found: names, games played, win percentages and cars. */
 struct ConsoleList {
-    ConsoleList() { f_079854(this); }
-    ~ConsoleList() { f_0798d0(this); }
+    ConsoleList() { _ZN6Select26CWirelessRaceEntryListDataC1Ev(this); }
+    ~ConsoleList() { _ZN6Select26CWirelessRaceEntryListDataD1Ev(this); }
     int m0[2];
     int count;
     char name[8][8];
@@ -287,8 +287,8 @@ struct ConsoleList {
 
 /* The two racers of the agreed race, as tables the screen reads. */
 struct RacerList {
-    RacerList() { f_079a20(this); }
-    ~RacerList() { f_079a9c(this); }
+    RacerList() { _ZN6Select21CWirelessRaceListDataC1Ev(this); }
+    ~RacerList() { _ZN6Select21CWirelessRaceListDataD1Ev(this); }
     int m0[2];
     int count;
     char **names;
@@ -302,24 +302,24 @@ struct RacerList {
 
 /* Tells the lobby screen the other console refused or dropped the race. */
 struct RefusedMsg {
-    RefusedMsg() { f_079b78(this); }
-    ~RefusedMsg() { f_079bf4(this); }
+    RefusedMsg() { _ZN6Select21CWirelessRacePermDataC1Ev(this); }
+    ~RefusedMsg() { _ZN6Select21CWirelessRacePermDataD1Ev(this); }
     int m0[2];
     bool m8;
 };
 
 /* Tells the lobby screen the connection was lost. */
 struct LostMsg {
-    LostMsg() { f_079cb8(this); }
-    ~LostMsg() { f_079d34(this); }
+    LostMsg() { _ZN6Select26CWirelessRaceEntryInfoDataC1Ev(this); }
+    ~LostMsg() { _ZN6Select26CWirelessRaceEntryInfoDataD1Ev(this); }
     int m0[2];
     bool m8;
 };
 
 /* The settings the player chose to host with. */
 struct HostReply {
-    HostReply() { f_0795bc(this); }
-    ~HostReply() { f_079638(this); }
+    HostReply() { _ZN6Select21CWirelessRaceOpenDataC1Ev(this); }
+    ~HostReply() { _ZN6Select21CWirelessRaceOpenDataD1Ev(this); }
     int m0[2];
     int rank;
     int group;
@@ -328,25 +328,25 @@ struct HostReply {
 
 /* The session the player chose to join. */
 struct JoinReply {
-    JoinReply() { f_079df8(this); }
-    ~JoinReply() { f_079e74(this); }
+    JoinReply() { _ZN6Select22CWirelessRaceEntryDataC1Ev(this); }
+    ~JoinReply() { _ZN6Select22CWirelessRaceEntryDataD1Ev(this); }
     int m0[2];
     int index;
 };
 
 /* The emblem chosen for each car. */
 struct EmblemReply {
-    EmblemReply() { f_07a558(this); }
-    ~EmblemReply() { f_07a5d4(this); }
+    EmblemReply() { _ZN6Select15COptionMenuDataC1Ev(this); }
+    ~EmblemReply() { _ZN6Select15COptionMenuDataD1Ev(this); }
     int m0[21];
     int emblem[63];
 };
 
 /* The car model to preview: its model, texture, palette and reflection data. */
 struct ModelMsg {
-    ModelMsg() { f_07827c(this); }
-    ~ModelMsg() { f_0782f8(this); }
-    void Reset() { f_078358(this); }
+    ModelMsg() { _ZN6Select15CCarObjMenuDataC1Ev(this); }
+    ~ModelMsg() { _ZN6Select15CCarObjMenuDataD1Ev(this); }
+    void Reset() { _ZN6Select15CCarObjMenuData4InitEv(this); }
     int m0[2];
     int mdl;
     int clut;
@@ -362,10 +362,10 @@ extern char g_adhocControl[];
 extern "C" {
 unsigned int f_01fa10(int);
 unsigned int f_01fad0(int);
-void f_003150(char *seq, int i, struct Rec *r);
-void f_0030c8(char *seq, int n);
+extern "C" void _ZN9CSequence8SetRivalEi4Pair(char *seq, int i, struct Rec *r);
+extern "C" void _ZN9CSequence17SetSequenceNumberEi(char *seq, int n);
 void f_0030f4(char *seq);
-void f_00578c(char *seq);
+extern "C" void _ZN9CSequence12RequestResetEv(char *seq);
 int sprintf(char *, const char *, ...);
 int WasStickInserted(void);
 int HandSetupToRules(void);
@@ -395,7 +395,7 @@ extern CTable g_courseDataBase;
 extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-char *f_036984(CTable *t, char *key, int i, int *index, int count);
+extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *key, int i, int *index, int count);
 
 /* A record found in a database table. */
 struct Rec {
@@ -405,20 +405,20 @@ struct Rec {
 extern Rec D_1dd7c4;
 extern int g_selectedMode;
 
-void f_07a9d8(void *);
-void f_07aa54(void *);
-void f_07aab4(void *);
-void f_0792a0(void *);
-void f_07931c(void *);
-void f_07937c(void *);
-void f_07a08c(void *);
-void f_07a108(void *);
+extern "C" void _ZN6Select15CResultMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuData4InitEv(void *);
+extern "C" void _ZN6Select15CRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select15CRaceResultDataD1Ev(void *);
+extern "C" void _ZN6Select15CRaceResultData4InitEv(void *);
+extern "C" void _ZN6Select23CWirelessRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select23CWirelessRaceResultDataD1Ev(void *);
 
 /* A request to the screen manager to open a screen. */
 struct ScreenReq {
-    ScreenReq() { f_07a9d8(this); }
-    ~ScreenReq() { f_07aa54(this); }
-    void Reset() { f_07aab4(this); }
+    ScreenReq() { _ZN6Select15CResultMenuDataC1Ev(this); }
+    ~ScreenReq() { _ZN6Select15CResultMenuDataD1Ev(this); }
+    void Reset() { _ZN6Select15CResultMenuData4InitEv(this); }
     int m0[2];
     unsigned char m8;
     unsigned int m12;
@@ -441,9 +441,9 @@ extern RaceResult g_raceResult;
 
 /* The result screen's message: the player's place, car and times. */
 struct ResultMsg {
-    ResultMsg() { f_0792a0(this); }
-    ~ResultMsg() { f_07931c(this); }
-    void Reset() { f_07937c(this); }
+    ResultMsg() { _ZN6Select15CRaceResultDataC1Ev(this); }
+    ~ResultMsg() { _ZN6Select15CRaceResultDataD1Ev(this); }
+    void Reset() { _ZN6Select15CRaceResultData4InitEv(this); }
     void *vt;
     int m4;
     int place;
@@ -475,8 +475,8 @@ struct RankLine {
     char name[12];
 };
 struct RankMsg {
-    RankMsg() { f_07a08c(this); }
-    ~RankMsg() { f_07a108(this); }
+    RankMsg() { _ZN6Select23CWirelessRaceResultDataC1Ev(this); }
+    ~RankMsg() { _ZN6Select23CWirelessRaceResultDataD1Ev(this); }
     void *vt;
     int m4;
     int count;
@@ -499,9 +499,9 @@ extern int g_selectedCourse;
             if (key_ == g_cellValue[0])                                                     \
                 break;                                                                   \
         }                                                                                \
-        char *p_ = f_036984(&g_carDataBase, 0, i_, g_carDataBase.index, g_carDataBase.count);           \
+        char *p_ = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, 0, i_, g_carDataBase.index, g_carDataBase.count);           \
         if (p_)                                                                          \
-            o_->rec = f_036984(&g_carDataBase, p_, 0, g_carDataBase.index, g_carDataBase.count);        \
+            o_->rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, p_, 0, g_carDataBase.index, g_carDataBase.count);        \
         else                                                                             \
             o_->rec = 0;                                                                 \
     } while (0)
@@ -518,7 +518,7 @@ inline Rec ChosenCourse(Rec sel)
     Rec r;
     char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", sel.rec, 0, 0);
     if (n)
-        r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;
@@ -1310,7 +1310,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             D_1ee120 = 0;
             D_1ee118 = 0;
             D_1ee114 = 0;
-            f_00578c(g_sequence);
+            _ZN9CSequence12RequestResetEv(g_sequence);
         }
     }
     if (car == 0 && !D_1ee114)
@@ -1320,8 +1320,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         if (!D_1ee114 && !IsSequenceBusy((CSequence *)g_sequence)) {
             Rec c;
             FIND_CAR(&c, car);
-            f_003150(g_sequence, 0, &c);
-            f_0030c8(g_sequence, 4);
+            _ZN9CSequence8SetRivalEi4Pair(g_sequence, 0, &c);
+            _ZN9CSequence17SetSequenceNumberEi(g_sequence, 4);
             StartSequence((CSequence *)g_sequence, 1);
             D_1ee11c = car;
             D_1ee120 = 1;

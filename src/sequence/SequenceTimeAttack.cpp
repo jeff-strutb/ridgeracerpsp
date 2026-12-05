@@ -4,7 +4,7 @@
    its state table each frame and takes it down at the end. */
 
 extern "C" {
-void f_0eee74(void *);
+extern "C" void _ZN7RacePSP15CInfoTimeAttackC1Ev(void *);
 void f_0eefd8(void *, void *);
 int f_07df70(void *);
 void f_07dff0(void *cam, void *view0, void *view1, void *car, void *table, int count, int replay, int a7,
@@ -15,8 +15,8 @@ void SetupCourse(void *, struct Name);
 void f_08d764(char *);
 void f_031b98(void *, int);
 void f_0eaca0(void *, int, void *);
-void f_089438(int);
-void f_0894b0(void *, int);
+extern "C" void _Z13SelectOverlayi(int);
+extern "C" void _ZN2Fj11CRace2DBase11StartFadeInEi(void *, int);
 void f_0eae7c(void *);
 void f_031d4c(void *);
 void f_094214(void *);
@@ -192,7 +192,7 @@ public:
 
 /* The race job's block as it is built. */
 struct RaceJobBlock {
-    RaceJobBlock() { f_0eee74(this); }
+    RaceJobBlock() { _ZN7RacePSP15CInfoTimeAttackC1Ev(this); }
     char m[164];
 };
 
@@ -341,9 +341,9 @@ void CSequenceTimeAttack::f_038fd4(SeqArgs *a)
     int k = m20 == 1;
     if (m20 == 2)
         k = 2;
-    f_089438(k);
+    _Z13SelectOverlayi(k);
     g_currentOverlay->v2(a->m636, 0);
-    f_0894b0(g_currentOverlay, 3000);
+    _ZN2Fj11CRace2DBase11StartFadeInEi(g_currentOverlay, 3000);
 }
 
 /* @implements 0x03e224 us CSequenceTimeAttack8f_038fdc

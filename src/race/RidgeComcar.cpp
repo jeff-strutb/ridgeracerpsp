@@ -15,7 +15,7 @@ struct Vec4 {
 };
 
 extern "C" {
-void f_0b6754(void *car);
+extern "C" void _ZN3Car9CRidgeCarC2Ev(void *car);
 void f_0b6904(void *car);
 void Vec3ScaleSelf(Vec4 *v, float len);
 void WrapAngleSplitTurn(Angle *a);
@@ -78,7 +78,7 @@ extern MapMgr g_mapManager;
 
 /* The race car base (another object file). */
 struct CRidgeCar {
-    CRidgeCar() { f_0b6754(this); }
+    CRidgeCar() { _ZN3Car9CRidgeCarC2Ev(this); }
     ~CRidgeCar() { f_0b6904(this); }
 };
 

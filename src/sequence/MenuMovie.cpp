@@ -55,9 +55,9 @@ void f_04b5c8(void *, const char *, const char *, int);
 void f_04b664(void *, const char *, int);
 void f_04b290(void *);
 void f_02326c(int);
-void f_01dee4(int);
-void f_079930(void *);
-void f_079afc(void *);
+extern "C" void _ZN9CCarModel7ReleaseEv(int);
+extern "C" void _ZN6Select26CWirelessRaceEntryListData4InitEv(void *);
+extern "C" void _ZN6Select21CWirelessRaceListData4InitEv(void *);
 
 /* @implements 0x06e864 us f_06e864
    WHAT IT DOES: Empty function: returns at once. */
@@ -131,10 +131,10 @@ int f_06e8a8(int a)
     return r + 0x6dace78;
 }
 
-/* @implements 0x06c540 us f_06c540
+/* @implements 0x06c540 us _ZN6Select9CBaseMenuC2Ev
    WHAT IT DOES: Base object constructor: sets the vtable at 0x1a6568 and constructs the
    sub-object at offset 4 with the routine at 0x04a5f4. */
-void f_06c540(void *self)
+extern "C" void _ZN6Select9CBaseMenuC2Ev(void *self)
 {
     *(void **)self = (void *)D_1a6568;
     f_04a5f4((char *)self + 4);
@@ -148,10 +148,10 @@ void f_06c568(void *self)
     f_04a5f4((char *)self + 4);
 }
 
-/* @implements 0x06c590 us f_06c590
+/* @implements 0x06c590 us _ZN6Select9CBaseMenuD2Ev
    WHAT IT DOES: Base object destructor: restores the vtable and destroys the sub-object at
    offset 4 with the routine at 0x04a618. */
-void f_06c590(void *self)
+extern "C" void _ZN6Select9CBaseMenuD2Ev(void *self)
 {
     *(void **)self = (void *)D_1a6568;
     f_04a618((char *)self + 4);
@@ -181,7 +181,7 @@ void f_06c5e0(void *self)
 void f_073fa8(void *self)
 {
     f_02326c(2);
-    f_01dee4(at<int>(self, 512));
+    _ZN9CCarModel7ReleaseEv(at<int>(self, 512));
 }
 
 /* @implements 0x06ca64 us f_06ca64
@@ -271,8 +271,8 @@ int f_075b74(void *self, int kind)
 int f_0740ec(void *self)
 {
     at<int>(self, 2392) = 0;
-    f_079930((char *)self + 7296);
-    f_079afc((char *)self + 7468);
+    _ZN6Select26CWirelessRaceEntryListData4InitEv((char *)self + 7296);
+    _ZN6Select21CWirelessRaceListData4InitEv((char *)self + 7468);
     int one = 1;
     at<int>(self, 2364) = one;
     at<int>(self, 2368) = one;
@@ -305,10 +305,10 @@ extern "C" {
 void f_0231c8(void *p);
 void f_04b724(void *p);
 void f_0452cc(void *p);
-void f_06c540(void *p);
-void f_06c590(void *p);
-void f_04a560(void *p);
-void f_04a580(void *p);
+extern "C" void _ZN6Select9CBaseMenuC2Ev(void *p);
+extern "C" void _ZN6Select9CBaseMenuD2Ev(void *p);
+extern "C" void _ZN2An7CSwgSubC2Ev(void *p);
+extern "C" void _ZN2An7CSwgSubD2Ev(void *p);
 void _ZdlPv(void *p);
 extern int D_24139c;
 extern char D_1a6530[];
@@ -508,7 +508,7 @@ void f_0769fc(int a, int b)
 void f_076acc(char *self)
 {
     *(void **)self = D_1a6530;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
 }
 
 /* @implements 0x076af4 us f_076af4
@@ -516,7 +516,7 @@ void f_076acc(char *self)
 void f_076af4(char *self)
 {
     *(void **)self = D_1a6530;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
     _ZdlPv(self);
 }
 
@@ -525,7 +525,7 @@ void f_076af4(char *self)
 void f_076b3c(char *self)
 {
     *(void **)self = D_1a6490;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
 }
 
 /* @implements 0x076b64 us f_076b64
@@ -533,7 +533,7 @@ void f_076b3c(char *self)
 void f_076b64(char *self)
 {
     *(void **)self = D_1a6490;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
     _ZdlPv(self);
 }
 
@@ -542,7 +542,7 @@ void f_076b64(char *self)
 void f_076bac(char *self)
 {
     *(void **)self = D_1a63f0;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
 }
 
 /* @implements 0x076bd4 us f_076bd4
@@ -550,7 +550,7 @@ void f_076bac(char *self)
 void f_076bd4(char *self)
 {
     *(void **)self = D_1a63f0;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
     _ZdlPv(self);
 }
 
@@ -559,7 +559,7 @@ void f_076bd4(char *self)
 void f_076ce4(char *self)
 {
     *(void **)self = D_1a6350;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
 }
 
 /* @implements 0x076d0c us f_076d0c
@@ -567,7 +567,7 @@ void f_076ce4(char *self)
 void f_076d0c(char *self)
 {
     *(void **)self = D_1a6350;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
     _ZdlPv(self);
 }
 
@@ -576,7 +576,7 @@ void f_076d0c(char *self)
 void f_076e30(char *self)
 {
     *(void **)self = D_1a62b0;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
 }
 
 /* @implements 0x076e58 us f_076e58
@@ -584,7 +584,7 @@ void f_076e30(char *self)
 void f_076e58(char *self)
 {
     *(void **)self = D_1a62b0;
-    f_04a580(self);
+    _ZN2An7CSwgSubD2Ev(self);
     _ZdlPv(self);
 }
 
@@ -603,20 +603,20 @@ inline T &at(void *p, unsigned int off)
 
 extern "C" {
 extern unsigned int D_245194;
-void f_06c540(void *);
-void f_06c590(void *);
-void f_04a560(void *);
-void f_04a580(void *);
+extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
+extern "C" void _ZN6Select9CBaseMenuD2Ev(void *);
+extern "C" void _ZN2An7CSwgSubC2Ev(void *);
+extern "C" void _ZN2An7CSwgSubD2Ev(void *);
 extern char D_1a6388[];
 extern char D_1a63f0[];
 extern char D_1a6490[];
 extern char D_1a6428[];
-void f_07931c(void *);
-void f_0792a0(void *);
-void f_07a9d8(void *);
-void f_07a08c(void *);
-void f_07aa54(void *);
-void f_07a108(void *);
+extern "C" void _ZN6Select15CRaceResultDataD1Ev(void *);
+extern "C" void _ZN6Select15CRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataC1Ev(void *);
+extern "C" void _ZN6Select23CWirelessRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataD1Ev(void *);
+extern "C" void _ZN6Select23CWirelessRaceResultDataD1Ev(void *);
 extern char D_1a62e8[];
 extern char D_1a6350[];
 extern char D_1a6248[];
@@ -626,24 +626,24 @@ void _ZdlPv(void *);
 
 struct MBase {
     char b[456];
-    MBase() { f_06c540(this); }
-    ~MBase() { f_06c590(this); }
+    MBase() { _ZN6Select9CBaseMenuC2Ev(this); }
+    ~MBase() { _ZN6Select9CBaseMenuD2Ev(this); }
 };
 struct MSub {
     char b[8];
-    MSub() { f_04a560(this); *(void **)this = D_1a63f0; }
-    ~MSub() { *(void **)this = D_1a63f0; f_04a580(this); }
+    MSub() { _ZN2An7CSwgSubC2Ev(this); *(void **)this = D_1a63f0; }
+    ~MSub() { *(void **)this = D_1a63f0; _ZN2An7CSwgSubD2Ev(this); }
 };
 struct MDer : MBase {
     MDer() {
         *(void **)this = D_1a6388;
-        f_04a560((char *)this + 456);
+        _ZN2An7CSwgSubC2Ev((char *)this + 456);
         *(void **)((char *)this + 456) = D_1a63f0;
     }
     ~MDer() {
         *(void **)this = D_1a6388;
         *(void **)((char *)this + 456) = D_1a63f0;
-        f_04a580((char *)this + 456);
+        _ZN2An7CSwgSubD2Ev((char *)this + 456);
     }
 };
 #define MENU_CLASS(N, VT1, VT2, OFF) \
@@ -651,7 +651,7 @@ struct MDer : MBase {
         ~N() { \
             *(void **)this = VT1; \
             *(void **)((char *)this + OFF) = VT2; \
-            f_04a580((char *)this + OFF); \
+            _ZN2An7CSwgSubD2Ev((char *)this + OFF); \
         } \
     };
 MENU_CLASS(MD1, D_1a6388, D_1a63f0, 456)
@@ -662,28 +662,28 @@ struct MB2 : MBase {
     MB2() {
         *(void **)this = D_1a6428;
         char *sub = (char *)this + 456;
-        f_04a560(sub);
+        _ZN2An7CSwgSubC2Ev(sub);
         *(void **)((char *)this + 456) = D_1a6490;
         sub[16] = 0;
     }
     ~MB2() {
         *(void **)((char *)this + 456) = D_1a6490;
-        f_04a580((char *)this + 456);
+        _ZN2An7CSwgSubD2Ev((char *)this + 456);
     }
 };
 struct NBase {
     char b[456];
-    NBase() { f_06c540(this); *(void **)this = D_1a6428; }
-    ~NBase() { f_06c590(this); }
+    NBase() { _ZN6Select9CBaseMenuC2Ev(this); *(void **)this = D_1a6428; }
+    ~NBase() { _ZN6Select9CBaseMenuD2Ev(this); }
 };
 struct NSub {
     char b[428];
-    NSub() { f_04a560(this); *(void **)this = D_1a6490; b[16] = 0; }
-    ~NSub() { *(void **)this = D_1a6490; f_04a580(this); }
+    NSub() { _ZN2An7CSwgSubC2Ev(this); *(void **)this = D_1a6490; b[16] = 0; }
+    ~NSub() { *(void **)this = D_1a6490; _ZN2An7CSwgSubD2Ev(this); }
 };
-struct MM3 { char c[128]; MM3() { f_0792a0(this); } ~MM3() { f_07931c(this); } };
-struct MM2 { char c[24]; MM2() { f_07a9d8(this); } ~MM2() { f_07aa54(this); } };
-struct MM1 { char c[8]; MM1() { f_07a08c(this); } ~MM1() { f_07a108(this); } };
+struct MM3 { char c[128]; MM3() { _ZN6Select15CRaceResultDataC1Ev(this); } ~MM3() { _ZN6Select15CRaceResultDataD1Ev(this); } };
+struct MM2 { char c[24]; MM2() { _ZN6Select15CResultMenuDataC1Ev(this); } ~MM2() { _ZN6Select15CResultMenuDataD1Ev(this); } };
+struct MM1 { char c[8]; MM1() { _ZN6Select23CWirelessRaceResultDataC1Ev(this); } ~MM1() { _ZN6Select23CWirelessRaceResultDataD1Ev(this); } };
 struct MN : MB2 {
     MM3 m3;
     MM2 m2;
@@ -702,7 +702,7 @@ inline void *operator new(unsigned int, void *p) { return p; }
 extern "C" {
 void *f_092970(void);
 void f_0929b4(void *, int);
-int f_0780e0(void *);
+extern "C" int _ZNK6Select9CMenuData4TypeEv(void *);
 void f_0231c8(int);
 void f_04b724(void *);
 int f_0230e0(void *);
@@ -719,7 +719,7 @@ void f_0e7768(int);
 void f_0e798c(void);
 extern bool D_241444;
 void f_0452cc(void);
-int f_04311c(void *);
+extern "C" int _ZN10Controller17CCustomController17PressedHorizontalEv(void *);
 int WasStickInserted(void);
 extern char g_pad[];
 
@@ -759,11 +759,11 @@ void f_076004(void *self)
 }
 
 /* @implements 0x07604c us f_07604c
-   WHAT IT DOES: if f_0780e0(p) returns 1, copies the word at p+12 into self+956 and returns 1, else returns 0. */
+   WHAT IT DOES: if _ZNK6Select9CMenuData4TypeEv(p) returns 1, copies the word at p+12 into self+956 and returns 1, else returns 0. */
 int f_07604c(void *self, void *p)
 {
     int r = 0;
-    if (f_0780e0(p) == 1) {
+    if (_ZNK6Select9CMenuData4TypeEv(p) == 1) {
         at<int>(self, 956) = at<int>(p, 12);
         r = 1;
     }
@@ -771,7 +771,7 @@ int f_07604c(void *self, void *p)
 }
 
 /* @implements 0x075e10 us f_075e10
-   WHAT IT DOES: constructs the menu object in place (base constructor f_06c540, then vtables and the sub-object at +456). */
+   WHAT IT DOES: constructs the menu object in place (base constructor _ZN6Select9CBaseMenuC2Ev, then vtables and the sub-object at +456). */
 void f_075e10(void *self) { new (self) MDer; }
 
 /* @implements 0x075e70 us f_075e70
@@ -779,7 +779,7 @@ void f_075e10(void *self) { new (self) MDer; }
 void f_075e70(void *self) { new (self) MDer; }
 
 /* @implements 0x075ed0 us f_075ed0
-   WHAT IT DOES: destroys the menu object: resets the vtables, destroys the sub-object at +456 (f_04a580), then the base (f_06c590). */
+   WHAT IT DOES: destroys the menu object: resets the vtables, destroys the sub-object at +456 (_ZN2An7CSwgSubD2Ev), then the base (_ZN6Select9CBaseMenuD2Ev). */
 void f_075ed0(MDer *self) { self->~MDer(); }
 
 /* @implements 0x075f34 us f_075f34
@@ -807,11 +807,11 @@ void f_076c78(MD2 *self) { self->~MD2(); _ZdlPv(self); }
 void f_076dc4(MD3 *self) { self->~MD3(); _ZdlPv(self); }
 
 /* @implements 0x0760a0 us f_0760a0
-   WHAT IT DOES: if f_0780e0(p) returns 1, stores self+956 into p+12 and self+952 into p+8 and returns 1, else returns 0. */
+   WHAT IT DOES: if _ZNK6Select9CMenuData4TypeEv(p) returns 1, stores self+956 into p+12 and self+952 into p+8 and returns 1, else returns 0. */
 int f_0760a0(void *self, void *p)
 {
     int r = 0;
-    if (f_0780e0(p) == 1) {
+    if (_ZNK6Select9CMenuData4TypeEv(p) == 1) {
         at<int>(p, 12) = at<int>(self, 956);
         at<int>(p, 8) = at<int>(self, 952);
         r = 1;
@@ -868,11 +868,11 @@ void f_074398(void *self, int a, int b)
 }
 
 /* @implements 0x075620 us f_075620
-   WHAT IT DOES: when self+880 is 4 and the flag at self+1020 is set, steps the selection at self+4356 by the sign of f_04311c(g_pad), wrapping it to the range 1..24. */
+   WHAT IT DOES: when self+880 is 4 and the flag at self+1020 is set, steps the selection at self+4356 by the sign of _ZN10Controller17CCustomController17PressedHorizontalEv(g_pad), wrapping it to the range 1..24. */
 void f_075620(void *self)
 {
     if (at<int>(self, 880) == 4 && at<bool>(self, 1020)) {
-        int r = f_04311c(g_pad);
+        int r = _ZN10Controller17CCustomController17PressedHorizontalEv(g_pad);
         if (r < 0)
             at<int>(self, 4356) = at<int>(self, 4356) - 1;
         else if (r > 0)
@@ -1045,11 +1045,11 @@ void f_075304(void *self) { new (self) MN2; }
 
 
 /* @implements 0x075910 us f_075910
-   WHAT IT DOES: if f_0780e0(p) returns 3, copies 24 bytes from self+1012 to p, stores self+4356 at self+1032 and returns 1, else returns 0. */
+   WHAT IT DOES: if _ZNK6Select9CMenuData4TypeEv(p) returns 3, copies 24 bytes from self+1012 to p, stores self+4356 at self+1032 and returns 1, else returns 0. */
 int f_075910(void *self, void *p)
 {
     int r = 0;
-    if (f_0780e0(p) == 3) {
+    if (_ZNK6Select9CMenuData4TypeEv(p) == 3) {
         __builtin_memcpy(p, (char *)self + 1012, 24);
         at<int>(self, 1032) = at<int>(self, 4356);
         r = 1;
@@ -1186,7 +1186,7 @@ void f_092d40(void *, int);
 void f_08a998(void);
 void f_023250(int);
 void f_02326c(int);
-void f_01dee4(int);
+extern "C" void _ZN9CCarModel7ReleaseEv(int);
 void f_097ba8(void *);
 void f_0974f8(void *);
 void f_0e5740(void *);
@@ -1209,7 +1209,7 @@ void f_073fd8(void *self)
         f_023250(1911);
     at<bool>(self, 520) = 0;
     f_02326c(2);
-    f_01dee4(at<int>(self, 512));
+    _ZN9CCarModel7ReleaseEv(at<int>(self, 512));
     f_097ba8(g_menuBgm);
     f_0974f8(g_menuBgm);
     void *o = at<void *>(self, 524);
@@ -1448,28 +1448,28 @@ int f_075c74(void *self, char *s, float x0, float x1, float x2, float x3, float 
 extern char D_1a64c8[];
 extern char D_1a6530[];
 void f_02326c(int);
-void f_01dee4(int);
+extern "C" void _ZN9CCarModel7ReleaseEv(int);
 void f_0ca98c(int);
-void f_079a9c(void *);
-void f_0798d0(void *);
-void f_07a7c0(void *);
-void f_078dec(void *);
-void f_078734(void *);
-void f_07a5d4(void *);
-void f_07a390(void *);
-void f_0782f8(void *);
-void f_078448(void *);
-struct PS { char b[80]; ~PS() { *(void **)this = D_1a6530; f_04a580(this); } };
-struct PA { char b[1172 - 536]; ~PA() { f_078448(this); } };
-struct PB { char b[1216 - 1172]; ~PB() { f_0782f8(this); } };
-struct PC { char b[1508 - 1216]; ~PC() { f_07a390(this); } };
-struct PD { char b[1832 - 1508]; ~PD() { f_07a5d4(this); } };
-struct PE { char b[2156 - 1832]; ~PE() { f_07a5d4(this); } };
-struct PF { char b[2168 - 2156]; ~PF() { f_078734(this); } };
-struct PG { char b[2340 - 2168]; ~PG() { f_078dec(this); } };
-struct PH { char b[7296 - 2340]; ~PH() { f_07a7c0(this); } };
-struct PI { char b[7468 - 7296]; ~PI() { f_0798d0(this); } };
-struct PJ { char b[8]; ~PJ() { f_079a9c(this); } };
+extern "C" void _ZN6Select21CWirelessRaceListDataD1Ev(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryListDataD1Ev(void *);
+extern "C" void _ZN6Select16CMusicPlayerDataD1Ev(void *);
+extern "C" void _ZN6Select17CMainMenuSetData2D1Ev(void *);
+extern "C" void _ZN6Select13CSaveMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataD1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuDataD1Ev(void *);
+extern "C" void _ZN6Select18CCarGetObjMenuDataD1Ev(void *);
+struct PS { char b[80]; ~PS() { *(void **)this = D_1a6530; _ZN2An7CSwgSubD2Ev(this); } };
+struct PA { char b[1172 - 536]; ~PA() { _ZN6Select18CCarGetObjMenuDataD1Ev(this); } };
+struct PB { char b[1216 - 1172]; ~PB() { _ZN6Select15CCarObjMenuDataD1Ev(this); } };
+struct PC { char b[1508 - 1216]; ~PC() { _ZN6Select13CMainMenuDataD1Ev(this); } };
+struct PD { char b[1832 - 1508]; ~PD() { _ZN6Select15COptionMenuDataD1Ev(this); } };
+struct PE { char b[2156 - 1832]; ~PE() { _ZN6Select15COptionMenuDataD1Ev(this); } };
+struct PF { char b[2168 - 2156]; ~PF() { _ZN6Select13CSaveMenuDataD1Ev(this); } };
+struct PG { char b[2340 - 2168]; ~PG() { _ZN6Select17CMainMenuSetData2D1Ev(this); } };
+struct PH { char b[7296 - 2340]; ~PH() { _ZN6Select16CMusicPlayerDataD1Ev(this); } };
+struct PI { char b[7468 - 7296]; ~PI() { _ZN6Select26CWirelessRaceEntryListDataD1Ev(this); } };
+struct PJ { char b[8]; ~PJ() { _ZN6Select21CWirelessRaceListDataD1Ev(this); } };
 struct PBase : MBase {
     PS s;
     PA a;
@@ -1485,7 +1485,7 @@ struct PBase : MBase {
     __attribute__((always_inline)) ~PBase() {
         *(void **)this = D_1a64c8;
         f_02326c(2);
-        f_01dee4(at<int>(this, 512));
+        _ZN9CCarModel7ReleaseEv(at<int>(this, 512));
         f_0ca98c(at<int>(this, 508));
         _ZdlPv(at<void *>(this, 516));
         void *n1 = at<void *>(this, 512);
@@ -1553,7 +1553,7 @@ void f_088bd4(void);
 void f_088bdc(void *);
 void f_088bc8(void);
 void f_08a998(void);
-void f_097680(void *, int, int);
+extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 
 /* @draft 0x0736f0 us f_0736f0
    WHAT IT DOES: per-frame check of the menu movie player: when the pending state is 8 it pokes the global helper object, then decides from the input flags and the poll result whether playback ended; if so it logs, tears down the helper object and resets the flag. */
@@ -1575,7 +1575,7 @@ void f_0736f0(char *self)
         if (!D_2413b8)
             return;
     }
-    f_097680(g_menuBgm, at<int>(self, 7236), at<unsigned char>(self, 7532));
+    _Z14StartMenuMusicPvii(g_menuBgm, at<int>(self, 7236), at<unsigned char>(self, 7532));
     at<char>(self, 36) = 0;
     if (D_2413ac) {
         f_088bc8();
@@ -1784,13 +1784,13 @@ int f_06dac0(void *self, int a, int b)
 
 
 /* @implements 0x072e1c us f_072e1c
-   WHAT IT DOES: fills the buffer out according to the kind f_0780e0(out) reports: kind 5 copies the 292 bytes at self+1216, kind 10 the 324 bytes at self+1508, kind 18 two words (+7244, +2352), kind 21 three words (+2360..+2368), kind 24 one word (+2376), kind 27 the count at +928 followed by that many words from +932; returns 1 when handled, else 0.
+   WHAT IT DOES: fills the buffer out according to the kind _ZNK6Select9CMenuData4TypeEv(out) reports: kind 5 copies the 292 bytes at self+1216, kind 10 the 324 bytes at self+1508, kind 18 two words (+7244, +2352), kind 21 three words (+2360..+2368), kind 24 one word (+2376), kind 27 the count at +928 followed by that many words from +932; returns 1 when handled, else 0.
    v is one variable shared by the kind-18 and kind-21 arms: spanning two blocks, it is left to
    global allocation and takes v1 in both, after local allocation has given the other words v0. */
 int f_072e1c(void *self, void *out)
 {
     int v;
-    switch (f_0780e0(out)) {
+    switch (_ZNK6Select9CMenuData4TypeEv(out)) {
     case 5:
         __builtin_memcpy((char *)out, (char *)self + 1216, 292);
         break;
@@ -1832,14 +1832,14 @@ int f_072e1c(void *self, void *out)
 
 void *memset(void *, int, unsigned int);
 int sceUtilityOskInitStart(void *);
-int f_01c260(void);
+extern "C" int _Z11GetLanguagev(void);
 extern unsigned short D_1d3320[];
 extern int D_1d3310[];
 extern int D_241434[];
 extern int D_2413c0[];
 extern int D_241400[];
 /* @draft 0x073840 us f_073840
-   WHAT IT DOES: opens the on-screen keyboard: clears and fills the 64-character title buffer D_1d3320 from the zero-terminated string in, clears the result block D_241434 and the 7-character initial text D_1d3310 and fills the latter from the signed bytes of init, then builds the OSK parameter block D_2413c0 (size 64, language from f_01c260 mapped to 0/2/3/4/1, one data block D_241400 pointing at the buffers) and calls sceUtilityOskInitStart; returns 0.
+   WHAT IT DOES: opens the on-screen keyboard: clears and fills the 64-character title buffer D_1d3320 from the zero-terminated string in, clears the result block D_241434 and the 7-character initial text D_1d3310 and fills the latter from the signed bytes of init, then builds the OSK parameter block D_2413c0 (size 64, language from _Z11GetLanguagev mapped to 0/2/3/4/1, one data block D_241400 pointing at the buffers) and calls sceUtilityOskInitStart; returns 0.
    Remaining difference: data-address high parts are held in different callee-saved registers (retail s5/s3/s4) and the language-selection tail is 20 bytes shorter. */
 int f_073840(void *unused, const unsigned short *in, const signed char *init)
 {
@@ -1860,13 +1860,13 @@ int f_073840(void *unused, const unsigned short *in, const signed char *init)
         ((short *)D_1d3310)[i] = init[i];
     memset(D_2413c0, 0, 64);
     D_2413c0[0] = 64;
-    if (f_01c260() == 0)
+    if (_Z11GetLanguagev() == 0)
         x = 0;
-    else if ((x = f_01c260()) == 2)
+    else if ((x = _Z11GetLanguagev()) == 2)
         ;
-    else if ((x = f_01c260()) == 3)
+    else if ((x = _Z11GetLanguagev()) == 3)
         ;
-    else if ((x = f_01c260()) == 4)
+    else if ((x = _Z11GetLanguagev()) == 4)
         ;
     else
         x = 1;
@@ -1902,7 +1902,7 @@ int sceUtilityOskGetStatus(void);
 int sceUtilityOskUpdate(int);
 int sceUtilityOskShutdownStart(void);
 int sceCtrlSetSamplingMode(int);
-void f_021b9c(void);
+extern "C" void _Z12WaitGraphicsv(void);
 int f_097524(void *);
 void f_097878(void *, int, int);
 extern int D_24142c;
@@ -1918,7 +1918,7 @@ int f_073c88(void *self)
     if (at<unsigned char>(s, 7512)) {
         switch (sceUtilityOskGetStatus()) {
         case 2:
-            f_021b9c();
+            _Z12WaitGraphicsv();
             sceUtilityOskUpdate(1);
             return 1;
         case 0:
@@ -2008,7 +2008,7 @@ void f_0e798c(void);
 void f_04b4d8(void *, const char *, int);
 void f_04b5c8(void *, const char *, const char *, int);
 void f_04b664(void *, const char *, int);
-void f_097680(void *, int, int);
+extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 extern char g_menuBgm[];
 extern char D_1a57fc[]; /* "rrm_307" */
 extern char D_1a5804[]; /* "r999_UNDERBAR" */
@@ -2070,7 +2070,7 @@ void f_073a44(void *self)
         f_04b4d8(s0, D_1a58d0, 1);
         f_04b5c8(s0, D_1a57fc, D_1a6058, 0);
         f_04b664(s0, D_1a57fc, 0);
-        f_097680(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
+        _Z14StartMenuMusicPvii(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
     }
 }
 
@@ -2124,12 +2124,12 @@ int f_072080(char *a0, unsigned a1, int a2, int *out)
 void f_06b6fc(int);
 void f_07a19c(void *);
 /* @draft 0x0756b4 us f_0756b4
-   WHAT IT DOES: loads saved state from the buffer p according to the kind f_0780e0(p) reports: kind 3 copies 24 bytes to self+1012, mirrors the word at +1024 into +880 (calling f_0929b4 with 10 when it is 3 and the byte at +1030 is set) and calls f_06b6fc with the byte at +1028; kind 8 copies 128 bytes to self+884 and the word at +900 into +4356; kind 15 copies 236 bytes to self+1036 and calls f_07a19c on it; returns 1 when handled, else 0.
+   WHAT IT DOES: loads saved state from the buffer p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports: kind 3 copies 24 bytes to self+1012, mirrors the word at +1024 into +880 (calling f_0929b4 with 10 when it is 3 and the byte at +1030 is set) and calls f_06b6fc with the byte at +1028; kind 8 copies 128 bytes to self+884 and the word at +900 into +4356; kind 15 copies 236 bytes to self+1036 and calls f_07a19c on it; returns 1 when handled, else 0.
    Remaining difference: the result is carried in v1 and moved to v0 at the shared return, 8 bytes longer than retail. */
 int f_0756b4(void *self, void *p)
 {
     char *s = (char *)self;
-    switch ((unsigned)f_0780e0(p)) {
+    switch ((unsigned)_ZNK6Select9CMenuData4TypeEv(p)) {
     case 3: {
         __builtin_memcpy(s + 1012, p, 24);
         int v = at<int>(s, 1024);
@@ -3152,15 +3152,15 @@ out:
 }
 
 extern int sprintf(char *, const char *, ...);
-void f_078e4c(void *);
+extern "C" void _ZN6Select17CMainMenuSetData24InitEv(void *);
 void SetVolumePercent(void *, int);
-void f_113488(int);
+extern "C" void _Z19FinishStreamChanneli(int);
 void f_08a71c(int, int);
 void *_Znwj(unsigned);
 void f_088b58(void *, void *);
-int f_01c260(void *);
+extern "C" int _Z11GetLanguagev(void *);
 void f_073840(void *, int, void *);
-void f_01dee4(int);
+extern "C" void _ZN9CCarModel7ReleaseEv(int);
 void f_0e7768(int);
 void f_04b4d8(void *, const char *, int);
 int f_077d38(void *, int);
@@ -3216,7 +3216,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         if (v != 0) {
             void *p = PTR;
             if (at<int>(p, 3652)) {
-                f_078e4c((char *)p + 2168);
+                _ZN6Select17CMainMenuSetData24InitEv((char *)p + 2168);
                 *(B324 *)((char *)PTR + 1508) = *(B324 *)((char *)PTR + 1832);
                 void *q = PTR;
                 at<int>(q, 3644) = 1;
@@ -3253,7 +3253,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             at<int>(p, 7528) = v;
             RunSequenceUntilIdle((CSequence *)g_sequence);
             f_097ba8(g_menuBgm);
-            f_113488(0);
+            _Z19FinishStreamChanneli(0);
             if ((unsigned)v < 9) {
                 switch (v) {
                 case 1:
@@ -3314,7 +3314,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         at<int>(p, 1208) = at<int>(p, 1204);
         at<int>(p, 1212) = v;
         if (v == 0)
-            f_01dee4(at<int>(p, 512));
+            _ZN9CCarModel7ReleaseEv(at<int>(p, 512));
         at<unsigned char>(PTR, 7513) = 0;
         break;
     }
@@ -3327,7 +3327,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             break;
         case 204: {
             at<unsigned char>(p, 7512) = 1;
-            int r = f_01c260(p);
+            int r = _Z11GetLanguagev(p);
             f_073840(PTR, D_1d326c[r], (char *)PTR + 1863);
             break;
         }
@@ -3357,7 +3357,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             break;
         case 310: {
             at<unsigned char>(p, 7512) = 1;
-            int r = f_01c260(p);
+            int r = _Z11GetLanguagev(p);
             f_073840(PTR, D_1d326c[r], (char *)PTR + 1539);
             break;
         }
@@ -3641,14 +3641,14 @@ extern char D_1a5d88[]; /* "%d" */
 extern unsigned int D_245194;
 extern char g_menuBgm[];
 
-void f_021720(void);
-void f_021750(void);
-int f_0216d8(void);
-void f_0216e8(int);
+extern "C" void _Z13BeginCallListv(void);
+extern "C" void _Z11EndCallListv(void);
+extern "C" int _Z17NextCallListStartv(void);
+extern "C" void _Z13CloseCallListPj(int);
 void f_01f234(void *, int);
 void f_01e5d0(void *, void *);
-void f_0cc170(float, float, float);
-void f_0cc3e4(void *);
+extern "C" void _ZN5CView8SetEuler(float, float, float);
+extern "C" void _ZN5CView5Apply(void *);
 float TanRational(float);
 void f_118380(float);
 void f_11817c(int);
@@ -3668,21 +3668,21 @@ void f_07ac1c(void *);
 void f_07ac38(void *, void *);
 void f_07ac40(void *, int);
 void f_07cb24(void *, int, int, float, float, float, float, int, char *);
-void f_113488(int);
+extern "C" void _Z19FinishStreamChanneli(int);
 void f_0e5740(void *);
 void f_0e5a1c(void *);
 void f_0e5a60(void *, float);
 float f_0e62d0(void *);
-void f_097680(void *, int, int);
+extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 void *f_04b280(void *);
 void f_046894(void *, int, int);
 void f_0468e8(void *, int, char *, int);
 void *f_0477b0(void *, int, int, float, float, float, float, int, int, void *);
 void *f_048410(void *, int, int, float, float, float, float, int, int, void *, float, float);
-int f_01c260(void);
+extern "C" int _Z11GetLanguagev(void);
 void f_023198(void *, int);
-void f_022400(void *, void *, int);
-void f_02231c(void *, int);
+extern "C" void _Z18DrawTexturedRect2DPK5Pos16PK4UV16j(void *, void *, int);
+extern "C" void _Z10DrawRect2DPK5Pos16j(void *, int);
 int f_06b714(int);
 }
 
@@ -3742,7 +3742,7 @@ void f_0702cc(void *self, int mode)
                 return;
             at<int>(p, 532) = cur + 1;
             at<unsigned char>(p, 865) = 1;
-            f_113488(0);
+            _Z19FinishStreamChanneli(0);
             p = at<char *>(self, 12);
             if (at<int>(p, 532) != at<int>(p, 928))
                 return;
@@ -3754,14 +3754,14 @@ void f_0702cc(void *self, int mode)
             at<int>(p, 932) = -1;
             at<unsigned char>(p, 864) = 1;
             at<int>(p, 524) = 0;
-            f_097680(g_menuBgm, at<int>(p, 7236), at<unsigned char>(p, 7532));
+            _Z14StartMenuMusicPvii(g_menuBgm, at<int>(p, 7236), at<unsigned char>(p, 7532));
             return;
         }
         float z = 0.0f;
         if (z <= t) {
-            f_021750();
+            _Z11EndCallListv();
             f_0e5a60(obj, at<float>(at<char *>(self, 12), 528));
-            f_021720();
+            _Z13BeginCallListv();
             geSetup(z);
             p = at<char *>(self, 12);
             int sel = at<int>(p, 932 + at<int>(p, 532) * 4);
@@ -3778,7 +3778,7 @@ void f_0702cc(void *self, int mode)
                 S6 r;
                 r.v[0] = 0; r.v[1] = 0; r.v[2] = 0; r.v[3] = 96; r.v[4] = 128; r.v[5] = 0;
                 f_023198(tex, 0);
-                f_022400(&r, &q, (a << 24) + 0xffffff);
+                _Z18DrawTexturedRect2DPK5Pos16PK4UV16j(&r, &q, (a << 24) + 0xffffff);
                 p = at<char *>(self, 12);
             }
             if (360.0f < at<float>(p, 528)) {
@@ -3788,11 +3788,11 @@ void f_0702cc(void *self, int mode)
                 w += 10;
                 S6 r;
                 r.v[0] = 10; r.v[1] = 250; r.v[2] = 0; r.v[3] = w; r.v[4] = 251; r.v[5] = 0;
-                f_02231c(&r, -1);
+                _Z10DrawRect2DPK5Pos16j(&r, -1);
             }
             f_1166d4(9);
             int y = 420;
-            if (f_01c260() == 2 || f_01c260() == 4)
+            if (_Z11GetLanguagev() == 2 || _Z11GetLanguagev() == 4)
                 y = 390;
             f_0477b0(o, y, 254, 1.0f, 1.0f, 1.0f, 1.0f, 0x4c6a82, 480,
                      at<char *>(self, 12) + 44);
@@ -3841,7 +3841,7 @@ void f_0702cc(void *self, int mode)
                 if (a > 255)
                     a = 255;
                 S6 r = D_1a5e5c;
-                f_02231c(&r, a << 24);
+                _Z10DrawRect2DPK5Pos16j(&r, a << 24);
             }
             float lim = f_0e62d0(obj) - 100.0f;
             p = at<char *>(self, 12);
@@ -3851,13 +3851,13 @@ void f_0702cc(void *self, int mode)
                 if (a > 255)
                     a = 255;
                 S6 r = D_1a5e5c;
-                f_02231c(&r, a << 24);
+                _Z10DrawRect2DPK5Pos16j(&r, a << 24);
                 p = at<char *>(self, 12);
             }
         } else {
             geSetup(z);
             S6 r = D_1a5e5c;
-            f_02231c(&r, 0xff000000);
+            _Z10DrawRect2DPK5Pos16j(&r, 0xff000000);
             f_1166d4(9);
             p = at<char *>(self, 12);
         }
@@ -3907,8 +3907,8 @@ void f_0702cc(void *self, int mode)
     char *c288 = c288;
     char *pl = at<char *>(p, 1192);
     int q508 = at<int>(p, 508);
-    f_021750();
-    f_021720();
+    _Z11EndCallListv();
+    _Z13BeginCallListv();
     f_118380(50.0f);
     float lv[3];
     lv[0] = 0.24789f; lv[1] = 0.8369f; lv[2] = -0.488006f;
@@ -3942,9 +3942,9 @@ void f_0702cc(void *self, int mode)
     at<float>(ps, 520) = (float)W * 0.5f;
     at<float>(ps, 524) = (float)H * 0.5f;
     *(V4 *)ps = cam;
-    f_0cc170(-rot.v[0], -rot.v[1], -rot.v[2]);
-    f_0cc3e4(ps);
-    f_021750();
+    _ZN5CView8SetEuler(-rot.v[0], -rot.v[1], -rot.v[2]);
+    _ZN5CView5Apply(ps);
+    _Z11EndCallListv();
     f_01f234(cs, 1911);
     int i;
     switch (mode) {
@@ -3978,11 +3978,11 @@ void f_0702cc(void *self, int mode)
             break;
         }
     reset:
-        f_021720();
+        _Z13BeginCallListv();
         lt[2] = 0;
         at<int>(cs, 1968) = 0;
         at<int>(cs, 1984) = 0;
-        f_021750();
+        _Z11EndCallListv();
         live = 0;
         at<int>(c288, 12) = 0;
         p = at<char *>(self, 12);
@@ -4027,10 +4027,10 @@ void f_0702cc(void *self, int mode)
         }
     }
     {
-        int v = f_0216d8();
-        f_0216e8(f_0cac88(q508, 2, ps, v));
+        int v = _Z17NextCallListStartv();
+        _Z13CloseCallListPj(f_0cac88(q508, 2, ps, v));
     }
-    f_021720();
+    _Z13BeginCallListv();
     if (mode == 1 || mode == 5) {
         if (cur && live) {
             geSetup(0.0f);
@@ -4716,23 +4716,23 @@ void f_04a648(void *, int, void *, int, int, int, int);
 void f_04b8a0(void *, void *, int);
 void f_06b7b4(void);
 int f_0230e0(void *);
-void f_07a3f0(void *);
-void f_078e4c(void *);
-void f_07a634(void *);
-void f_078358(void *);
-void f_078794(void *);
-void f_0784a8(void *);
-void f_079afc(void *);
-void f_079930(void *);
+extern "C" void _ZN6Select13CMainMenuData4InitEv(void *);
+extern "C" void _ZN6Select17CMainMenuSetData24InitEv(void *);
+extern "C" void _ZN6Select15COptionMenuData4InitEv(void *);
+extern "C" void _ZN6Select15CCarObjMenuData4InitEv(void *);
+extern "C" void _Z16InitSaveMenuDataPv(void *);
+extern "C" void _ZN6Select18CCarGetObjMenuData4InitEv(void *);
+extern "C" void _ZN6Select21CWirelessRaceListData4InitEv(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryListData4InitEv(void *);
 void f_076f98(void *);
 void f_077ecc(void *);
 void f_0974cc(void *);
-void f_097680(void *, int, int);
+extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 
 /* @implements 0x0731a0 us f_0731a0
    The table's first entry is 8 or 16 bytes in: a select of two constants, which if-conversion
    turns into sltiu, sll and addiu with the flag in its own register.
-   WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the 300 slots at self+2396 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, runs the member initialisers (f_07a3f0, f_078e4c, f_07a634 x2, f_078358, f_078794, f_0784a8, f_079afc, f_079930, f_076f98, f_077ecc), clears many fields and starts the g_menuBgm object (f_0974cc, f_097680). */
+   WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the 300 slots at self+2396 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, runs the member initialisers (_ZN6Select13CMainMenuData4InitEv, _ZN6Select17CMainMenuSetData24InitEv, _ZN6Select15COptionMenuData4InitEv x2, _ZN6Select15CCarObjMenuData4InitEv, _Z16InitSaveMenuDataPv, _ZN6Select18CCarGetObjMenuData4InitEv, _ZN6Select21CWirelessRaceListData4InitEv, _ZN6Select26CWirelessRaceEntryListData4InitEv, f_076f98, f_077ecc), clears many fields and starts the g_menuBgm object (f_0974cc, _Z14StartMenuMusicPvii). */
 void f_0731a0(void *self, int a, char *p)
 {
     Sub *sub = (Sub *)((char *)self + 4);
@@ -4763,13 +4763,13 @@ void f_0731a0(void *self, int a, char *p)
     at<int>(self, 7516) = 0;
     at<char>(self, 504) = 0;
     at<char>(self, 2389) = 0;
-    f_07a3f0((char *)self + 1216);
-    f_078e4c((char *)self + 2168);
-    f_07a634((char *)self + 1508);
-    f_07a634((char *)self + 1832);
-    f_078358((char *)self + 1172);
-    f_078794((char *)self + 2156);
-    f_0784a8((char *)self + 536);
+    _ZN6Select13CMainMenuData4InitEv((char *)self + 1216);
+    _ZN6Select17CMainMenuSetData24InitEv((char *)self + 2168);
+    _ZN6Select15COptionMenuData4InitEv((char *)self + 1508);
+    _ZN6Select15COptionMenuData4InitEv((char *)self + 1832);
+    _ZN6Select15CCarObjMenuData4InitEv((char *)self + 1172);
+    _Z16InitSaveMenuDataPv((char *)self + 2156);
+    _ZN6Select18CCarGetObjMenuData4InitEv((char *)self + 536);
     at<int>(self, 2364) = 1;
     at<int>(self, 2368) = 1;
     at<char>(self, 866) = 0;
@@ -4797,8 +4797,8 @@ void f_0731a0(void *self, int a, char *p)
     at<char>(self, 2388) = 0;
     at<char>(self, 520) = 0;
     at<int>(self, 2392) = 0;
-    f_079afc((char *)self + 7468);
-    f_079930((char *)self + 7296);
+    _ZN6Select21CWirelessRaceListData4InitEv((char *)self + 7468);
+    _ZN6Select26CWirelessRaceEntryListData4InitEv((char *)self + 7296);
     at<int>(self, 7236) = -1;
     at<int>(self, 7232) = 1;
     at<char>(self, 7532) = 1;
@@ -4815,23 +4815,23 @@ void f_0731a0(void *self, int a, char *p)
     f_076f98((char *)self + 3656);
     f_077ecc((char *)self + 6736);
     f_0974cc(g_menuBgm);
-    f_097680(g_menuBgm, 1, -1);
+    _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
 
-void f_06c540(void *);
-void f_06c590(void *);
-void f_04a560(void *);
-void f_04a580(void *);
+extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
+extern "C" void _ZN6Select9CBaseMenuD2Ev(void *);
+extern "C" void _ZN2An7CSwgSubC2Ev(void *);
+extern "C" void _ZN2An7CSwgSubD2Ev(void *);
 void _ZdlPv(void *);
-void f_0783cc(void *);  void f_078448(void *);
-void f_07827c(void *);  void f_0782f8(void *);
-void f_07a314(void *);  void f_07a390(void *);
-void f_07a558(void *);  void f_07a5d4(void *);
-void f_0786b8(void *);  void f_078734(void *);
-void f_078d70(void *);  void f_078dec(void *);
-void f_07a744(void *);  void f_07a7c0(void *);
-void f_079854(void *);  void f_0798d0(void *);
-void f_079a20(void *);  void f_079a9c(void *);
+extern "C" void _ZN6Select18CCarGetObjMenuDataC1Ev(void *);  void _ZN6Select18CCarGetObjMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuDataC1Ev(void *);  void _ZN6Select15CCarObjMenuDataD1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataC1Ev(void *);  void _ZN6Select13CMainMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataC1Ev(void *);  void _ZN6Select15COptionMenuDataD1Ev(void *);
+extern "C" void _ZN6Select13CSaveMenuDataC1Ev(void *);  void _ZN6Select13CSaveMenuDataD1Ev(void *);
+extern "C" void _ZN6Select17CMainMenuSetData2C1Ev(void *);  void _ZN6Select17CMainMenuSetData2D1Ev(void *);
+extern "C" void _ZN6Select16CMusicPlayerDataC1Ev(void *);  void _ZN6Select16CMusicPlayerDataD1Ev(void *);
+extern "C" void _ZN6Select26CWirelessRaceEntryListDataC1Ev(void *);  void _ZN6Select26CWirelessRaceEntryListDataD1Ev(void *);
+extern "C" void _ZN6Select21CWirelessRaceListDataC1Ev(void *);  void _ZN6Select21CWirelessRaceListDataD1Ev(void *);
 void CCarModelC1Ev(void *) throw();
 float TanRational(float);
 void f_0ca814(void *);
@@ -4842,8 +4842,8 @@ extern const float D_1a5268, D_1a526c, D_1a5270, D_1a5274, D_1a5278, D_1a527c, D
 
 struct XBase {
     char b[456];
-    XBase() { f_06c540(this); *(void **)this = D_1a64c8; }
-    ~XBase() { f_06c590(this); }
+    XBase() { _ZN6Select9CBaseMenuC2Ev(this); *(void **)this = D_1a64c8; }
+    ~XBase() { _ZN6Select9CBaseMenuD2Ev(this); }
 };
 struct XSub {
     void *vt;
@@ -4851,25 +4851,25 @@ struct XSub {
     int f24, f28, f32;
     char b2[44];
     XSub() {
-        f_04a560(this);
+        _ZN2An7CSwgSubC2Ev(this);
         *(void **)this = D_1a6530;
         f32 = 0;
         f28 = 0;
         f24 = 0;
     }
-    ~XSub() { *(void **)this = D_1a6530; f_04a580(this); }
+    ~XSub() { *(void **)this = D_1a6530; _ZN2An7CSwgSubD2Ev(this); }
 };
 #define XMEM(N, SZ, C, D) struct N { char b[SZ]; N() { C(this); } ~N() { D(this); } };
-XMEM(XM1, 636, f_0783cc, f_078448)
-XMEM(XM2, 44, f_07827c, f_0782f8)
-XMEM(XM3, 292, f_07a314, f_07a390)
-XMEM(XM4, 324, f_07a558, f_07a5d4)
-XMEM(XM5, 324, f_07a558, f_07a5d4)
-XMEM(XM6, 12, f_0786b8, f_078734)
-XMEM(XM7, 172, f_078d70, f_078dec)
-XMEM(XM8, 4956, f_07a744, f_07a7c0)
-XMEM(XM9, 172, f_079854, f_0798d0)
-XMEM(XM10, 8, f_079a20, f_079a9c)
+XMEM(XM1, 636, _ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select18CCarGetObjMenuDataD1Ev)
+XMEM(XM2, 44, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataD1Ev)
+XMEM(XM3, 292, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select13CMainMenuDataD1Ev)
+XMEM(XM4, 324, _ZN6Select15COptionMenuDataC1Ev, _ZN6Select15COptionMenuDataD1Ev)
+XMEM(XM5, 324, _ZN6Select15COptionMenuDataC1Ev, _ZN6Select15COptionMenuDataD1Ev)
+XMEM(XM6, 12, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select13CSaveMenuDataD1Ev)
+XMEM(XM7, 172, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select17CMainMenuSetData2D1Ev)
+XMEM(XM8, 4956, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select16CMusicPlayerDataD1Ev)
+XMEM(XM9, 172, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataD1Ev)
+XMEM(XM10, 8, _ZN6Select21CWirelessRaceListDataC1Ev, _ZN6Select21CWirelessRaceListDataD1Ev)
 struct X12 { int a, b, c; X12() { a = 0; b = 0; c = 0; } };
 struct X2736 { char b[2736]; X2736() { CCarModelC1Ev(this); } };
 struct X576 {
@@ -5003,7 +5003,7 @@ inline YDer::YDer() {
 
 /* @draft 0x071510 us f_071510
    Remaining difference: retail keeps a dead 'li a1,1' live across the screen-record init (register numbering of a0/a2/a3 shifts by one after it) and alternates spill temps differently (mine v0/v1).
-   WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (f_0783cc, f_07827c, f_07a314, f_07a558 x2, f_0786b8, f_078d70, f_07a744, f_079854, f_079a20), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with f_0ca814 and f_0caa5c. */
+   WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with f_0ca814 and f_0caa5c. */
 void f_071510(void *self) { new (self) XDer; }
 
 /* @draft 0x07183c us f_07183c
@@ -5024,8 +5024,8 @@ extern char D_1d32d0[];
 void f_04b290(void *);
 void f_04ad54(void *);
 void f_04b2b4(void *);
-void f_021720(void);
-void f_021750(void);
+extern "C" void _Z13BeginCallListv(void);
+extern "C" void _Z11EndCallListv(void);
 void f_116898(int);
 void f_1166d4(int);
 void f_1187d8(int, int);
@@ -5036,7 +5036,7 @@ void f_0933f8(int, int);
 
 /* @draft 0x06c61c us f_06c61c
    Remaining difference: retail reloads the lock byte (+36) into a1 before the D_2413bc store on the join paths (4 bytes larger, delay slots differ); the D_1d3290/D_1d32d0 address hi part is formed in a0 in retail (v1/v0 here).
-   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float D_1d3140 or calls virtual slot 14 and, if that returns 0, redraws (f_021720, f_116898, f_1187d8, f_11610c, f_04b2b4, f_021750, f_1166d4), calls slot 15 and returns the sub-object word at +16. */
+   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float D_1d3140 or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, f_116898, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, f_1166d4), calls slot 15 and returns the sub-object word at +16. */
 int f_06c61c(void *self)
 {
     char *sub = (char *)self + 4;
@@ -5059,7 +5059,7 @@ check:
     }
     if (VT(self, 14)(self) != 0)
         return 0;
-    f_021720();
+    _Z13BeginCallListv();
     f_116898(1);
     f_1187d8(0, 0);
     dp = (D_2413a4 & 1) ? D_1d3290 : D_1d32d0;
@@ -5067,7 +5067,7 @@ check:
     D_2413a4 = D_2413a4 + 1;
     f_04b2b4(sub);
     D_1d3140 = D_1a51d0;
-    f_021750();
+    _Z11EndCallListv();
     f_1166d4(1);
     f_1187d8(1, 1);
     VT(self, 15)(self);
@@ -5111,17 +5111,17 @@ slow:
     goto check;
 }
 
-int f_0780e0(void *);
+extern "C" int _ZNK6Select9CMenuData4TypeEv(void *);
 void f_04b5c8(void *, void *, void *, int);
 void f_04b664(void *, void *, int);
 void f_097ba8(void *);
 void f_06b6fc(int);
 void f_078f20(void *, void *);
-void f_01dee4(void *);
+extern "C" void _ZN9CCarModel7ReleaseEv(void *);
 void f_02326c(int);
 void f_022de4(int, int, int);
 void *f_022d00(int, int);
-void f_01dbc4(void *, int, int, int, int);
+extern "C" void _ZN9CCarModel10SetupModelEPviS0_i(void *, int, int, int, int);
 void f_0e55c0(void *);
 void f_0e5760(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 int FindFileIndex(void *, void *);
@@ -5145,11 +5145,11 @@ extern const float D_1a52a0;
 struct X1136 { char b[1136]; X1136() { f_0e55c0(this); } };
 
 /* @draft 0x07251c us f_07251c
-   Remaining difference (7 of 576 words): in case 6 retail sets up f_097680's a0/a1 before the two stores (lui a0 first, the stores last) and fills the jump's delay slot with the 7232 store. Here flow2 cross-jumps the call into the shared tail before sched2, which ranks li v0/v1 (4, through the stores' cost 3) above lui a0 (2). Keeping the call in the block does not explain retail: built with -fno-crossjumping the stores rank 5 (cost 3 plus the call's 2), li v0 6 and lui 4, and the order is still li, li, sw, lui. Retail's order needs lui ranked above both li and the stores ranked last.
-   WHAT IT DOES: loads saved menu state from the record p according to the kind f_0780e0(p) reports (4..28): kind 5 copies 292 bytes to self+1216 and, by the mode word at p+280, loads one of the rrm_300/800/500/600 sub-menus and starts the sound state (f_097680); kinds 4/11 copy 12 bytes to +2156, 10 copies 324 bytes to +1508 and calls f_06b6fc, 13 copies 40 bytes to +7468, 16/23/28 copy a byte flag, 19 copies 48 bytes and a float, 20 copies 28 bytes and restarts the menu sound, 25 copies 172 bytes to +7296, 26 copies 328 bytes to +536, creates the 1136-byte sound object if needed, starts it and plays the ATRAC SoundCarGet(Truck/Plane) sound; returns 1 when handled, else 0. */
+   Remaining difference (7 of 576 words): in case 6 retail sets up _Z14StartMenuMusicPvii's a0/a1 before the two stores (lui a0 first, the stores last) and fills the jump's delay slot with the 7232 store. Here flow2 cross-jumps the call into the shared tail before sched2, which ranks li v0/v1 (4, through the stores' cost 3) above lui a0 (2). Keeping the call in the block does not explain retail: built with -fno-crossjumping the stores rank 5 (cost 3 plus the call's 2), li v0 6 and lui 4, and the order is still li, li, sw, lui. Retail's order needs lui ranked above both li and the stores ranked last.
+   WHAT IT DOES: loads saved menu state from the record p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports (4..28): kind 5 copies 292 bytes to self+1216 and, by the mode word at p+280, loads one of the rrm_300/800/500/600 sub-menus and starts the sound state (_Z14StartMenuMusicPvii); kinds 4/11 copy 12 bytes to +2156, 10 copies 324 bytes to +1508 and calls f_06b6fc, 13 copies 40 bytes to +7468, 16/23/28 copy a byte flag, 19 copies 48 bytes and a float, 20 copies 28 bytes and restarts the menu sound, 25 copies 172 bytes to +7296, 26 copies 328 bytes to +536, creates the 1136-byte sound object if needed, starts it and plays the ATRAC SoundCarGet(Truck/Plane) sound; returns 1 when handled, else 0. */
 int f_07251c(char *self, char *p)
 {
-    switch (f_0780e0(p)) {
+    switch (_ZNK6Select9CMenuData4TypeEv(p)) {
     case 5:
         __builtin_memcpy(self + 1216, p, 292);
         switch (at<int>(p, 280)) {
@@ -5158,7 +5158,7 @@ int f_07251c(char *self, char *p)
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ec0, 0);
             f_04b664(self + 4, D_1a5eb8, 0);
             f_097ba8(g_menuBgm);
-            f_097680(g_menuBgm, 2, -1);
+            _Z14StartMenuMusicPvii(g_menuBgm, 2, -1);
             break;
         case 3:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ec8, 0);
@@ -5166,7 +5166,7 @@ int f_07251c(char *self, char *p)
             at<int>(self, 7232) = 5;
             at<int>(self, 1224) = 3;
             f_097ba8(g_menuBgm);
-            f_097680(g_menuBgm, 5, -1);
+            _Z14StartMenuMusicPvii(g_menuBgm, 5, -1);
             break;
         case 4:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ec8, 0);
@@ -5174,7 +5174,7 @@ int f_07251c(char *self, char *p)
             at<int>(self, 7232) = 4;
             at<int>(self, 1224) = 2;
             f_097ba8(g_menuBgm);
-            f_097680(g_menuBgm, 4, -1);
+            _Z14StartMenuMusicPvii(g_menuBgm, 4, -1);
             break;
         case 5:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ed0, 0);
@@ -5183,14 +5183,14 @@ int f_07251c(char *self, char *p)
             at<int>(self, 7232) = 3;
             at<int>(self, 1224) = 1;
             f_097ba8(g_menuBgm);
-            f_097680(g_menuBgm, 3, -1);
+            _Z14StartMenuMusicPvii(g_menuBgm, 3, -1);
             break;
         case 6:
             f_04b5c8(self + 4, D_1a5eb8, D_1a5ed8, 0);
             f_04b664(self + 4, D_1a5eb8, 0);
             at<int>(self, 7232) = 6;
             at<int>(self, 1224) = 4;
-            f_097680(g_menuBgm, 6, -1);
+            _Z14StartMenuMusicPvii(g_menuBgm, 6, -1);
             break;
         case 0:
         case 1:
@@ -5238,7 +5238,7 @@ int f_07251c(char *self, char *p)
         at<char>(self, 7513) = 1;
         void *h = at<void *>(self, 512);
         __builtin_memcpy(self + 1172, p, 28);
-        f_01dee4(h);
+        _ZN9CCarModel7ReleaseEv(h);
         f_02326c(2);
         f_022de4(2, at<int>(self, 1188), 0);
         int a = at<int>(self, 1196);
@@ -5246,7 +5246,7 @@ int f_07251c(char *self, char *p)
             f_022d00(a, 1911);
             at<char>(self, 520) = 1;
         }
-        f_01dbc4(h, at<int>(self, 1180), 2, at<int>(self, 1184), 0);
+        _ZN9CCarModel10SetupModelEPviS0_i(h, at<int>(self, 1180), 2, at<int>(self, 1184), 0);
         goto one;
     }
     case 23:

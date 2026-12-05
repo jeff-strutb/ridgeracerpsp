@@ -237,7 +237,7 @@ extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
-char *f_036984(CTable *t, char *name, int i, int *index, int count);
+extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, int *index, int count);
 void MemoryStickStartGhostLoad(MemoryStick *, int);
 }
 
@@ -260,9 +260,9 @@ struct Row {
             if (key_ == g_cellValue[0])                                                   \
                 break;                                                                 \
         }                                                                              \
-        char *r_ = f_036984(&(table), 0, i_, (table).index, (table).count);            \
+        char *r_ = _ZN2DB9CDataBase6LookupEPKciPij(&(table), 0, i_, (table).index, (table).count);            \
         if (r_)                                                                        \
-            o_->rec = f_036984(&(table), r_, 0, (table).index, (table).count);         \
+            o_->rec = _ZN2DB9CDataBase6LookupEPKciPij(&(table), r_, 0, (table).index, (table).count);         \
         else                                                                           \
             o_->rec = 0;                                                               \
     } while (0)
@@ -270,29 +270,29 @@ extern int g_autoSave;
 extern unsigned char g_gameSaved;
 
 extern "C" {
-void f_07a558(void *);
-void f_07a5d4(void *);
-void f_07827c(void *);
-void f_078358(void *);
-void f_0782f8(void *);
-void f_0783cc(void *);
-void f_0784a8(void *);
-void f_078448(void *);
-void f_07a314(void *);
-void f_07a390(void *);
-void f_07a9d8(void *);
-void f_07aa54(void *);
-void f_07aab4(void *);
-void f_0792a0(void *);
-void f_07937c(void *);
-void f_07931c(void *);
+extern "C" void _ZN6Select15COptionMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15COptionMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15CCarObjMenuData4InitEv(void *);
+extern "C" void _ZN6Select15CCarObjMenuDataD1Ev(void *);
+extern "C" void _ZN6Select18CCarGetObjMenuDataC1Ev(void *);
+extern "C" void _ZN6Select18CCarGetObjMenuData4InitEv(void *);
+extern "C" void _ZN6Select18CCarGetObjMenuDataD1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataC1Ev(void *);
+extern "C" void _ZN6Select13CMainMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataC1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuDataD1Ev(void *);
+extern "C" void _ZN6Select15CResultMenuData4InitEv(void *);
+extern "C" void _ZN6Select15CRaceResultDataC1Ev(void *);
+extern "C" void _ZN6Select15CRaceResultData4InitEv(void *);
+extern "C" void _ZN6Select15CRaceResultDataD1Ev(void *);
 }
 
 /* The race setup the front end edits (built and destroyed by the front end code). Its course
    flag table is read 28 bytes long although the next table starts two bytes earlier. */
 struct Settings {
-    Settings() { f_07a314(this); }
-    ~Settings() { f_07a390(this); }
+    Settings() { _ZN6Select13CMainMenuDataC1Ev(this); }
+    ~Settings() { _ZN6Select13CMainMenuDataD1Ev(this); }
     void *vt;
     int m4;
     int m8;
@@ -363,17 +363,17 @@ extern RaceSettings g_gameSaveData;
 /* The machine and display settings exchanged with the front end; it holds one value per
    car from +84. */
 struct Options {
-    Options() { f_07a558(this); }
-    ~Options() { f_07a5d4(this); }
+    Options() { _ZN6Select15COptionMenuDataC1Ev(this); }
+    ~Options() { _ZN6Select15COptionMenuDataD1Ev(this); }
     char p0[84];
     int m84[63];
 };
 
 /* The models of the car the player has picked, shown on the car select screen. */
 struct CarModels {
-    CarModels() { f_07827c(this); }
-    ~CarModels() { f_0782f8(this); }
-    void Reset() { f_078358(this); }
+    CarModels() { _ZN6Select15CCarObjMenuDataC1Ev(this); }
+    ~CarModels() { _ZN6Select15CCarObjMenuDataD1Ev(this); }
+    void Reset() { _ZN6Select15CCarObjMenuData4InitEv(this); }
     void *vt;
     int m4;
     int mdl;
@@ -387,9 +387,9 @@ struct CarModels {
 /* The models and data of the course the player has picked, shown on the course select
    screen. */
 struct CourseModels {
-    CourseModels() { f_0783cc(this); }
-    ~CourseModels() { f_078448(this); }
-    void Reset() { f_0784a8(this); }
+    CourseModels() { _ZN6Select18CCarGetObjMenuDataC1Ev(this); }
+    ~CourseModels() { _ZN6Select18CCarGetObjMenuDataD1Ev(this); }
+    void Reset() { _ZN6Select18CCarGetObjMenuData4InitEv(this); }
     void *vt;
     int m4;
     int mdl;
@@ -427,9 +427,9 @@ struct CourseModels {
 /* A request to the screen manager to open a screen (built and destroyed by the screen
    code). */
 struct ScreenReq {
-    ScreenReq() { f_07a9d8(this); }
-    ~ScreenReq() { f_07aa54(this); }
-    void Reset() { f_07aab4(this); }
+    ScreenReq() { _ZN6Select15CResultMenuDataC1Ev(this); }
+    ~ScreenReq() { _ZN6Select15CResultMenuDataD1Ev(this); }
+    void Reset() { _ZN6Select15CResultMenuData4InitEv(this); }
     int m0[2];
     unsigned char m8;
     unsigned int m12;
@@ -457,9 +457,9 @@ extern const char *g_ghostSaveClassFormat[];
 /* The result screen's message: the player's place, car and times, the course records and
    whether a record was set. */
 struct ResultMsg {
-    ResultMsg() { f_0792a0(this); }
-    ~ResultMsg() { f_07931c(this); }
-    void Reset() { f_07937c(this); }
+    ResultMsg() { _ZN6Select15CRaceResultDataC1Ev(this); }
+    ~ResultMsg() { _ZN6Select15CRaceResultDataD1Ev(this); }
+    void Reset() { _ZN6Select15CRaceResultData4InitEv(this); }
     void *vt;
     int m4;
     int place;
@@ -519,19 +519,19 @@ inline Rec ChosenCourse(Param sel)
     Rec r;
     char *n = g_raceDataBase.Field("CourseNumber", (char *)sel.a);
     if (n)
-        r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;
 }
 
 extern "C" {
-void f_003150(char *seq, int i, Row *p);
-void f_0030c8(char *seq, int n);
+extern "C" void _ZN9CSequence8SetRivalEi4Pair(char *seq, int i, Row *p);
+extern "C" void _ZN9CSequence17SetSequenceNumberEi(char *seq, int n);
 void f_0030f4(char *seq);
-void f_00578c(char *seq);
+extern "C" void _ZN9CSequence12RequestResetEv(char *seq);
 struct Elem280;
-Elem280 *f_005a38(char *seq, const char *name);
+extern "C" Elem280 *_ZN9CSequence15FindScenePlayerEPKc(char *seq, const char *name);
 void f_014cf8(int a, int b);
 void f_014dd0(int a, int b);
 void f_014ec8(int a);
@@ -1033,7 +1033,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             g_carPreviewActive = 0;
             g_carPreviewRequest = 0;
             g_carPreviewLoading = 0;
-            f_00578c(g_sequence);
+            _ZN9CSequence12RequestResetEv(g_sequence);
         }
     }
     if (car == 0 && !g_carPreviewLoading && g_carPreviewRequest)
@@ -1051,8 +1051,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             } else {
                 Row row;
                 FIND_SELECT(&row, g_carDataBase, car);
-                f_003150(g_sequence, 0, &row);
-                f_0030c8(g_sequence, 4);
+                _ZN9CSequence8SetRivalEi4Pair(g_sequence, 0, &row);
+                _ZN9CSequence17SetSequenceNumberEi(g_sequence, 4);
                 StartSequence((CSequence *)g_sequence, 1);
                 g_carPreviewLoadingCar = car;
                 g_carPreviewActive = 1;
@@ -1087,8 +1087,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             } else {
                 Row row;
                 FIND_SELECT(&row, g_carDataBase, course);
-                f_003150(g_sequence, 0, &row);
-                f_0030c8(g_sequence, 5);
+                _ZN9CSequence8SetRivalEi4Pair(g_sequence, 0, &row);
+                _ZN9CSequence17SetSequenceNumberEi(g_sequence, 5);
                 StartSequence((CSequence *)g_sequence, 1);
                 g_coursePreviewLoadingCourse = course;
                 g_coursePreviewActive = 1;
@@ -1104,7 +1104,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             m.mdl = FindNamedData((CSequence *)g_sequence, "Mdl");
             m.tex = FindNamedData((CSequence *)g_sequence, "Tex");
             m.clut = FindNamedData((CSequence *)g_sequence, "Clut");
-            Elem280 *e = f_005a38(g_sequence, "Course");
+            Elem280 *e = _ZN9CSequence15FindScenePlayerEPKc(g_sequence, "Course");
             m.model = ((CPackage *)e)->FindFile("Model");
             m.texVram = ((CPackage *)e)->FindFile("TexVram");
             m.texMem = ((CPackage *)e)->FindFile("TexMem");
@@ -1448,7 +1448,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     char *r = g_raceDataBase.Field("CourseNumber", (char *)seq.a);
     Row crs;
     if (r)
-        crs.rec = f_036984(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
+        crs.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         crs.rec = 0;
     Row c = crs;
@@ -1563,7 +1563,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
             char *r2 = g_raceDataBase.Field("CourseNumber", (char *)seq.a);
             Row c2;
             if (r2)
-                c2.rec = f_036984(&g_courseDataBase, r2, 0, g_courseDataBase.index, g_courseDataBase.count);
+                c2.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, r2, 0, g_courseDataBase.index, g_courseDataBase.count);
             else
                 c2.rec = 0;
             Row c3 = c2;
@@ -1669,7 +1669,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         char *r = g_raceDataBase.Field("CourseNumber", (char *)seq.a);
         Row crs;
         if (r)
-            crs.rec = f_036984(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
+            crs.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
         else
             crs.rec = 0;
         Row c = crs;

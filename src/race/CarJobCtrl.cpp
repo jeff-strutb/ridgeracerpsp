@@ -28,7 +28,7 @@ extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-extern "C" char *f_036984(CTable *t, char *name, int i, int *index, int count);
+extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, int *index, int count);
 
 /* A row of a table as the lookups pass it on. */
 struct Row {
@@ -134,27 +134,27 @@ struct CCarOther : CCar {
 
 extern "C" {
 void CarBufferReleaseModel(CCar *);
-void f_0ed58c(CCar *);
-void f_0ed938(CCar *);
-void f_0bfb30(void *);
-void f_0c1a14(void *);
-void f_0c07e0(void *);
+extern "C" void _ZN3Car13CCarBufferPSP13LoadResourcesEv(CCar *);
+extern "C" void _ZN3Car13CCarBufferPSP10BuildModelEv(CCar *);
+extern "C" void _ZN3RRP11CRidgeMycarC1Ev(void *);
+extern "C" void _ZN3RRP12CRidgeNetcarC1Ev(void *);
+extern "C" void _ZN3RRP12CRidgeComcarC1Ev(void *);
 }
 
 /* The array elements as they are built: each runs the car kind's own constructor. */
 struct CMyCar {
     char m[10144];
-    CMyCar() { f_0bfb30(this); }
+    CMyCar() { _ZN3RRP11CRidgeMycarC1Ev(this); }
     ~CMyCar() { ((CCar *)this)->~CCar(); }
 } __attribute__((aligned(16)));
 struct CRivalCar {
     char m[10144];
-    CRivalCar() { f_0c1a14(this); }
+    CRivalCar() { _ZN3RRP12CRidgeNetcarC1Ev(this); }
     ~CRivalCar() { ((CCar *)this)->~CCar(); }
 } __attribute__((aligned(16)));
 struct CGhostCar {
     char m[10144];
-    CGhostCar() { f_0c07e0(this); }
+    CGhostCar() { _ZN3RRP12CRidgeComcarC1Ev(this); }
     ~CGhostCar() { ((CCar *)this)->~CCar(); }
 } __attribute__((aligned(16)));
 
@@ -337,7 +337,7 @@ void CRidgeCarC2ERKS0_(void *dst, void *src);
 int f_0bfcd4(void *);
 void f_0b9c78(void *);
 void f_0b6dd4(void *);
-void f_0bfba4(void *);
+extern "C" void _ZN3RRP11CRidgeMycarD1Ev(void *);
 }
 extern char D_1acd08[];
 
@@ -355,7 +355,7 @@ struct CCarCopy {
         m10116 = c->m10116;
         m10128 = c->m10128;
     }
-    ~CCarCopy() { f_0bfba4(this); }
+    ~CCarCopy() { _ZN3RRP11CRidgeMycarD1Ev(this); }
 } __attribute__((aligned(16)));
 
 struct CCarJobCtrlPSP {
@@ -834,8 +834,8 @@ void CCarJobCtrlPSP::f_03bbb4()
 {
     int i;
     for (i = 0; i < myCarCount + otherCarCount; i++) {
-        f_0ed58c(sortedCars[i]);
-        f_0ed938(sortedCars[i]);
+        _ZN3Car13CCarBufferPSP13LoadResourcesEv(sortedCars[i]);
+        _ZN3Car13CCarBufferPSP10BuildModelEv(sortedCars[i]);
     }
 }
 
@@ -856,7 +856,7 @@ static inline Row CourseRow(int course)
     Row r;
     char *rec = (char *)g_raceDataBase.Get("CourseNumber", (char *)course, 0, 0);
     if (rec)
-        r.rec = f_036984(&g_courseDataBase, rec, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, rec, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;

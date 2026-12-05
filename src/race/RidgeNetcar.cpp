@@ -41,8 +41,8 @@ struct Vec4 {
 };
 
 extern "C" {
-void f_0c078c(void *car);
-void f_0c0834(void *car);
+extern "C" void _ZN3RRP12CRidgeComcarC2Ev(void *car);
+extern "C" void _ZN3RRP12CRidgeComcarD2Ev(void *car);
 void f_0b89e8(void *car);
 void f_09b070(struct AVec *out, void *m, int axis);
 void Vec3ScaleSelf(struct Vec4 *v, float len);
@@ -57,7 +57,7 @@ void f_0bc954(void *o, float a, float b, float c, float d, float e, float g, flo
 void f_0c2908(void *car, void *bits);
 void f_0a6d4c(struct Vec4 *out, struct Mat43p *m, struct Vec4 *v);
 void f_09fd1c(struct Mat34 *m, const struct Quat *q);
-void f_0a28c4(void *m, float s);
+extern "C" void _ZN6Mat43pC1Ef(void *m, float s);
 float sqrtf(float);
 }
 
@@ -74,7 +74,7 @@ struct Mat34 {
 struct Mat43p {
     float m[4][4];
     Mat43p() {}
-    Mat43p(float s) { f_0a28c4(this, s); }
+    Mat43p(float s) { _ZN6Mat43pC1Ef(this, s); }
 };
 
 struct Mat44 {
@@ -83,8 +83,8 @@ struct Mat44 {
 
 /* The computer car base (src/race/RidgeComcar.cpp). */
 struct CRidgeComcarBase {
-    CRidgeComcarBase() { f_0c078c(this); }
-    ~CRidgeComcarBase() { f_0c0834(this); }
+    CRidgeComcarBase() { _ZN3RRP12CRidgeComcarC2Ev(this); }
+    ~CRidgeComcarBase() { _ZN3RRP12CRidgeComcarD2Ev(this); }
 };
 
 /* The car's physics record (+5792, 1888 bytes). */

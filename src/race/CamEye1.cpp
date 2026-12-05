@@ -59,8 +59,8 @@ extern "C" {
 void WrapAngleSplitTurn(CamCtrl::Angle *);
 float TanRational(float a);
 void f_09c720(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
-void f_09ff44(CamCtrl::M34 *m);
-void f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
+extern "C" void _ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
+extern "C" void _ZN5Mat3411RotatePlaneE5Angleii(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void f_09fd1c(CamCtrl::M34 *m, void *q);
 void f_0a12ac(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
 void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
@@ -285,11 +285,11 @@ void CCamEye1::f_07f5e8()
     v2.y += Car()->pos.y;
     v2.z += Car()->pos.z;
     M34 m;
-    f_09ff44(&m);
+    _ZN5Mat3411SetIdentityEv(&m);
     Angle ang;
     ang.f = 0.017444444f;
     WrapAngleSplitTurn(&ang);
-    f_0a082c(&m, ang, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, ang, 1, 2);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
     f_0a4160(&out, &m, 4);

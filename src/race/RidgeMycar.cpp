@@ -19,7 +19,7 @@ struct Vec3 {
 };
 
 extern "C" {
-void f_0b6754(void *car);
+extern "C" void _ZN3Car9CRidgeCarC2Ev(void *car);
 void f_0b6904(void *car);
 void Vec3ScaleSelf(Vec4 *v, float len);
 void WrapAngleSplitTurn(float *a);
@@ -34,8 +34,8 @@ void f_0b7ff4(void *car);
 void f_0bb220(void *car, void *spec);
 void Vec3TransformM100(Vec4 *out, void *m, Vec4 *v);
 float Atan2Poly(float x, float z);
-void f_09ff44(void *m);
-void f_0a082c(void *m, Angle a, int axis, int b);
+extern "C" void _ZN5Mat3411SetIdentityEv(void *m);
+extern "C" void _ZN5Mat3411RotatePlaneE5Angleii(void *m, Angle a, int axis, int b);
 void Vec3TransformBankE100(Vec4 *out, void *m, Vec4 *v);
 float CosPolyHalfTurn(float a);
 }
@@ -44,7 +44,7 @@ extern char D_245ec0[];
 
 /* The race car base (another object file). */
 struct CRidgeCar {
-    CRidgeCar() { f_0b6754(this); }
+    CRidgeCar() { _ZN3Car9CRidgeCarC2Ev(this); }
     ~CRidgeCar() { f_0b6904(this); }
 };
 
@@ -529,11 +529,11 @@ void CRidgeMycar::UpdateBodyRecord()
     up->z = 0.0f;
     up->w = 0.0f;
     b->m64.x = b->m508;
-    f_09ff44(b->m304);
+    _ZN5Mat3411SetIdentityEv(b->m304);
     Angle a;
     a.a = p->m1136;
     WrapAngleSplitTurn(&a.a);
-    f_0a082c(b->m304, a, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a, 2, 0);
     Vec3TransformBankE100(&t, b->m304, up);
     p->m1120 = t;
     float half = 0.5f;
@@ -553,11 +553,11 @@ void CRidgeMycar::UpdateBodyRecord()
         else
             p->m1120.z = -b->m512 * half;
     }
-    f_09ff44(b->m304);
+    _ZN5Mat3411SetIdentityEv(b->m304);
     Angle a2;
     a2.a = -p->m1136;
     WrapAngleSplitTurn(&a2.a);
-    f_0a082c(b->m304, a2, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a2, 2, 0);
     Vec3TransformBankE100(&t, b->m304, &p->m1120);
     p->m1120 = t;
     Vec3TransformM100(&t, p->m624, &p->m1120);

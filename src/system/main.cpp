@@ -6,7 +6,7 @@
 #include "psp/kernel.h"
 
 extern "C" {
-void f_01c1e4(int language);
+extern "C" void _Z14SelectLanguagei(int language);
 void f_08a998(void);
 void f_0881ec(void *);
 void f_06c530(void);
@@ -145,7 +145,7 @@ int main(void)
     int language = 0;
 
     sceUtilityGetSystemParamInt(8, &language);
-    f_01c1e4(language);
+    _Z14SelectLanguagei(language);
     sceKernelRegisterExitCallback(sceKernelCreateCallback("exit", ExitCallback, 0));
     g_powerCallbackId = sceKernelCreateCallback("PowerCallback", PowerCallback, 0);
     scePowerRegisterCallback(0, g_powerCallbackId);

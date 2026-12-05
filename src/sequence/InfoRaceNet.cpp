@@ -10,15 +10,15 @@ extern "C" {
 void f_0ee584(void *);
 void f_0ee624(void *);
 void f_037d50(void *);
-void f_082f38(void *);
+extern "C" void _ZN14GamePacketProc5ClearEv(void *);
 void f_126f40(void *base, int n, int size, int (*cmp)(const void *, const void *));
 int f_0f088c(const void *a, const void *b);
 float f_0eede0(int count, int n, float x);
-void f_0ede54(void *);
-void f_0edec0(void *);
+extern "C" void _ZN9Component13CCheckRankingC1Ev(void *);
+extern "C" void _ZN9Component13CCheckRankingD1Ev(void *);
 int f_0ee6b8(void *);
 void f_0ee788(void *);
-void f_037f48(void *);
+extern "C" void _ZN17CPlayerInputProxy2DoEv(void *);
 int f_094254(void *);
 void f_0ee76c(void *);
 void f_0ee1d8(void *, int);
@@ -318,8 +318,8 @@ struct InfoSetup {
    information. */
 extern "C" void InitCheckRanking(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
 struct CDirector {
-    CDirector() { f_0ede54(this); }
-    ~CDirector() { f_0edec0(this); }
+    CDirector() { _ZN9Component13CCheckRankingC1Ev(this); }
+    ~CDirector() { _ZN9Component13CCheckRankingD1Ev(this); }
     int f_0ee6b8() { return ::f_0ee6b8(this); }
     void f_0ee788() { ::f_0ee788(this); }
     void f_0ee584() { ::f_0ee584(this); }
@@ -485,7 +485,7 @@ static inline Name CourseOf(const char *seq)
 void CInfoRaceNet::f_0f0aa8(InfoSetup *s)
 {
     f_038a6c();
-    f_082f38(&D_241760);
+    _ZN14GamePacketProc5ClearEv(&D_241760);
     NetMember *m = g_netSession.Me();
     for (int i = 0; i < 8; i++) {
         m[i].m28 = -2;
@@ -759,7 +759,7 @@ void CInfoRaceNet::f_0f1474()
             for (int j = 0; j < 3; j++)
                 g_raceResult.rec[i].v[j] = -1;
     }
-    f_082f38(&D_241760);
+    _ZN14GamePacketProc5ClearEv(&D_241760);
     CNetSession *net = &g_netSession;
     NetMember *me = net->Me();
     NetState *st = net->State();
@@ -776,7 +776,7 @@ void CInfoRaceNet::f_0f1474()
    WHAT IT DOES: passes the object at +80 on to its handler. */
 void CInfoRaceNet::f_038a78()
 {
-    f_037f48(m80);
+    _ZN17CPlayerInputProxy2DoEv(m80);
 }
 
 /* @draft 0x0f178c us _ZN7RacePSP12CInfoRaceNet8f_0f178cEv

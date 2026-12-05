@@ -22,14 +22,14 @@ void CCarJobCtrlPSPC1E(void *);
 void CCarJobCtrlPSPD1E(void *);
 void f_0a6fac(void *);
 
-void f_0397e4(void *);
-void f_03dda0(void *);
-void f_0414e4(void *);
+extern "C" void _ZN7RacePSP26CSequenceRaceNormalCircuitC1Ev(void *);
+extern "C" void _ZN7RacePSP19CSequenceTimeAttackC1Ev(void *);
+extern "C" void _ZN7RacePSP16CSequenceRaceNetC1Ev(void *);
 }
 
 /* A table of the game database: records found by index or by name. */
 struct CTable;
-extern "C" char *f_036984(CTable *t, char *name, int i, int *index, int count);
+extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, int *index, int count);
 struct CTable {
     int m0;
     int m4;
@@ -46,8 +46,8 @@ extern char D_242be0[];
 extern char D_242dec[];
 extern char g_mapManager[];
 
-void f_038900();
-void f_0389c0();
+extern "C" void _ZN7RacePSP9CInfoBase9ResetInfoEv();
+extern "C" void _ZN7RacePSP9CInfoBase11ClearResultEv();
 
 /* The race information record as the sequences read it. */
 struct SeqInfo {
@@ -357,7 +357,7 @@ void CSequenceBase::f_03913c(SeqArgs *a)
 {
     char *name = a->course;
     if (name)
-        m4 = f_036984(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
+        m4 = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
     else
         m4 = 0;
     char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", m4, 0, 0);
@@ -365,9 +365,9 @@ void CSequenceBase::f_03913c(SeqArgs *a)
     m12 = g_cellValue[0];
     m16 = a->seed;
     m20 = a->mode;
-    f_038900();
+    _ZN7RacePSP9CInfoBase9ResetInfoEv();
     if (m20 == 0)
-        f_0389c0();
+        _ZN7RacePSP9CInfoBase11ClearResultEv();
     f_03925c();
     f_0392b0();
     f_039480();
@@ -468,15 +468,15 @@ void CSequenceBase::f_03965c()
 
 /* Sequences made elsewhere: plain blocks whose constructors call theirs. */
 struct SeqCircuit {
-    SeqCircuit() { f_0397e4(this); }
+    SeqCircuit() { _ZN7RacePSP26CSequenceRaceNormalCircuitC1Ev(this); }
     char m[80];
 };
 struct SeqKind2 {
-    SeqKind2() { f_03dda0(this); }
+    SeqKind2() { _ZN7RacePSP19CSequenceTimeAttackC1Ev(this); }
     char m[80];
 };
 struct SeqKind3 {
-    SeqKind3() { f_0414e4(this); }
+    SeqKind3() { _ZN7RacePSP16CSequenceRaceNetC1Ev(this); }
     char m[80];
 };
 
