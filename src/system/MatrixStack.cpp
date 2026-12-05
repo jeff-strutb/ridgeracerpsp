@@ -7,31 +7,37 @@
    uses them. */
 
 extern "C" {
-void f_02842c(void);
+void SetIdentityTransform(void);
 }
 
 struct Matrix {
     int m[16];
 };
 
-extern char D_23c7e0[];
-extern Matrix *D_23c7c0;
-extern Matrix *D_23c7c4;
-extern Matrix *D_23c7c8;
-extern Matrix *D_23c7cc;
-extern Matrix *D_23c7d0;
+extern char g_vfpuSaveArea[];
+extern Matrix *g_stack1Top;
+extern Matrix *g_stack2Top;
+extern Matrix *g_transformStackTop;
+extern Matrix *g_stack4Top;
+extern Matrix *g_matrixBuffer;
 
-/* @implements 0x028b30 us f_028b30
-   WHAT IT DOES: Returns the save area used for the VFPU matrices. */
-void *f_028b30(void)
+/* @implements 0x028b30 us _Z15GetVfpuSaveAreav
+   WHAT IT DOES: Returns the save area used for the VFPU matrices.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void *GetVfpuSaveArea(void)
 {
-    return D_23c7e0;
+    return g_vfpuSaveArea;
 }
 
-/* @implements 0x028b3c us f_028b3c
+/* @implements 0x028b3c us _Z16SaveVfpuMatricesPv
    WHAT IT DOES: Saves the twelve VFPU columns of M500, M600 and M700 to the given 192 byte area.
-   VFPU code, written as inline assembly. */
-void f_028b3c(void *save)
+   VFPU code, written as inline assembly.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void *save; exit: none */
+void SaveVfpuMatrices(void *save)
 {
     __asm__ volatile(
         ".set push\n\t.set noreorder\n\t"
@@ -42,10 +48,13 @@ void f_028b3c(void *save)
         : : "r"(save) : "memory");
 }
 
-/* @implements 0x028b74 us f_028b74
-   WHAT IT DOES: Restores M500, M600 and M700 from an area written by f_028b3c.
-   VFPU code, written as inline assembly. */
-void f_028b74(const void *save)
+/* @implements 0x028b74 us _Z19RestoreVfpuMatricesPKv
+   WHAT IT DOES: Restores M500, M600 and M700 from an area written by SaveVfpuMatrices.
+   VFPU code, written as inline assembly.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: const void *save; exit: none */
+void RestoreVfpuMatrices(const void *save)
 {
     __asm__ volatile(
         "lv.q C500, 0($4)\n\tlv.q C510, 16($4)\n\tlv.q C520, 32($4)\n\tlv.q C530, 48($4)\n\t"
@@ -54,15 +63,18 @@ void f_028b74(const void *save)
         : : "r"(save) : "memory");
 }
 
-/* @implements 0x028bac us f_028bac
+/* @implements 0x028bac us _Z16InitMatrixStacksP6Matrixiiii
    WHAT IT DOES: Sets up the four matrix stacks in one buffer: clears every matrix, places the
-   stacks one after another with the given depths, and loads the identity into M700. */
-void f_028bac(Matrix *buf, int n0, int n1, int n2, int n3)
+   stacks one after another with the given depths, and loads the identity into M700.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: Matrix *buf, int n0, int n1, int n2, int n3; exit: none */
+void InitMatrixStacks(Matrix *buf, int n0, int n1, int n2, int n3)
 {
     int i;
     Matrix *base;
 
-    D_23c7d0 = buf;
+    g_matrixBuffer = buf;
     for (i = 0; i < n0 + n1 + n2 + n3; i++) {
         buf->m[0] = 0; buf->m[1] = 0; buf->m[2] = 0; buf->m[3] = 0;
         buf->m[4] = 0; buf->m[5] = 0; buf->m[6] = 0; buf->m[7] = 0;
@@ -70,80 +82,107 @@ void f_028bac(Matrix *buf, int n0, int n1, int n2, int n3)
         buf->m[12] = 0; buf->m[13] = 0; buf->m[14] = 0; buf->m[15] = 0;
         buf++;
     }
-    base = D_23c7d0;
-    D_23c7c4 = &base[n0];
-    D_23c7c8 = &base[n0 + n1];
-    D_23c7cc = &base[n0 + n1 + n2];
-    D_23c7c0 = base;
-    f_02842c();
+    base = g_matrixBuffer;
+    g_stack2Top = &base[n0];
+    g_transformStackTop = &base[n0 + n1];
+    g_stack4Top = &base[n0 + n1 + n2];
+    g_stack1Top = base;
+    SetIdentityTransform();
 }
 
-void f_028d94(Matrix *m);
-void f_028e9c(const Matrix *m);
-void f_028eb4(const Matrix *m);
-void f_028ef8(const Matrix *m);
-void f_028f3c(const Matrix *m);
+void StoreTransform(Matrix *m);
+void LoadTransform(const Matrix *m);
+void SetStack2Top(const Matrix *m);
+void SetStack1Top(const Matrix *m);
+void SetStack4Top(const Matrix *m);
 
-/* @implements 0x028c70 us f_028c70
-   WHAT IT DOES: Pushes the current transform: saves M700 on its stack. */
-void f_028c70(void)
+/* @implements 0x028c70 us _Z13PushTransformv
+   WHAT IT DOES: Pushes the current transform: saves M700 on its stack.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PushTransform(void)
 {
-    f_028d94(D_23c7c8);
-    D_23c7c8++;
+    StoreTransform(g_transformStackTop);
+    g_transformStackTop++;
 }
 
-/* @implements 0x028ca8 us f_028ca8
-   WHAT IT DOES: Pops the current transform back into M700. */
-void f_028ca8(void)
+/* @implements 0x028ca8 us _Z12PopTransformv
+   WHAT IT DOES: Pops the current transform back into M700.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PopTransform(void)
 {
-    f_028e9c(--D_23c7c8);
+    LoadTransform(--g_transformStackTop);
 }
 
-/* @implements 0x028cd4 us f_028cd4
-   WHAT IT DOES: Pushes the second stack (its new top starts as garbage until written). */
-void f_028cd4(void)
+/* @implements 0x028cd4 us _Z10PushStack2v
+   WHAT IT DOES: Pushes the second stack (its new top starts as garbage until written).
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PushStack2(void)
 {
-    D_23c7c4++;
+    g_stack2Top++;
 }
 
-/* @implements 0x028ce8 us f_028ce8
-   WHAT IT DOES: Pops the second stack; the new top is written back onto itself. */
-void f_028ce8(void)
+/* @implements 0x028ce8 us _Z9PopStack2v
+   WHAT IT DOES: Pops the second stack; the new top is written back onto itself.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PopStack2(void)
 {
-    f_028eb4(--D_23c7c4);
+    SetStack2Top(--g_stack2Top);
 }
 
-/* @implements 0x028d14 us f_028d14
-   WHAT IT DOES: Pushes the first stack. */
-void f_028d14(void)
+/* @implements 0x028d14 us _Z10PushStack1v
+   WHAT IT DOES: Pushes the first stack.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PushStack1(void)
 {
-    D_23c7c0++;
+    g_stack1Top++;
 }
 
-/* @implements 0x028d28 us f_028d28
-   WHAT IT DOES: Pops the first stack; the new top is written back onto itself. */
-void f_028d28(void)
+/* @implements 0x028d28 us _Z9PopStack1v
+   WHAT IT DOES: Pops the first stack; the new top is written back onto itself.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PopStack1(void)
 {
-    f_028ef8(--D_23c7c0);
+    SetStack1Top(--g_stack1Top);
 }
 
-/* @implements 0x028d54 us f_028d54
-   WHAT IT DOES: Pushes the fourth stack. */
-void f_028d54(void)
+/* @implements 0x028d54 us _Z10PushStack4v
+   WHAT IT DOES: Pushes the fourth stack.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PushStack4(void)
 {
-    D_23c7cc++;
+    g_stack4Top++;
 }
 
-/* @implements 0x028d68 us f_028d68
-   WHAT IT DOES: Pops the fourth stack; the new top is written back onto itself. */
-void f_028d68(void)
+/* @implements 0x028d68 us _Z9PopStack4v
+   WHAT IT DOES: Pops the fourth stack; the new top is written back onto itself.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: none */
+void PopStack4(void)
 {
-    f_028f3c(--D_23c7cc);
+    SetStack4Top(--g_stack4Top);
 }
 
-/* @implements 0x028d94 us f_028d94
-   WHAT IT DOES: Stores M700 to memory. VFPU code, written as inline assembly. */
-void f_028d94(Matrix *m)
+/* @implements 0x028d94 us _Z14StoreTransformP6Matrix
+   WHAT IT DOES: Stores M700 to memory. VFPU code, written as inline assembly.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: Matrix *m; exit: none */
+void StoreTransform(Matrix *m)
 {
     __asm__ volatile(".set push\n\t.set noreorder\n\t"
                      "sv.q C700, 0($4)\n\tsv.q C710, 16($4)\n\tsv.q C720, 32($4)\n\tsv.q C730, 48($4)\n\t"
@@ -151,73 +190,103 @@ void f_028d94(Matrix *m)
                      : : "r"(m) : "memory");
 }
 
-/* @implements 0x028dac us f_028dac
-   WHAT IT DOES: Copies the top of the second stack out. */
-void f_028dac(Matrix *out)
+/* @implements 0x028dac us _Z13CopyStack2TopP6Matrix
+   WHAT IT DOES: Copies the top of the second stack out.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: Matrix *out; exit: none */
+void CopyStack2Top(Matrix *out)
 {
-    *out = *D_23c7c4;
+    *out = *g_stack2Top;
 }
 
-/* @implements 0x028df0 us f_028df0
-   WHAT IT DOES: Copies the top of the first stack out. */
-void f_028df0(Matrix *out)
+/* @implements 0x028df0 us _Z13CopyStack1TopP6Matrix
+   WHAT IT DOES: Copies the top of the first stack out.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: Matrix *out; exit: none */
+void CopyStack1Top(Matrix *out)
 {
-    *out = *D_23c7c0;
+    *out = *g_stack1Top;
 }
 
-/* @implements 0x028e34 us f_028e34
-   WHAT IT DOES: Copies the top of the fourth stack out. */
-void f_028e34(Matrix *out)
+/* @implements 0x028e34 us _Z13CopyStack4TopP6Matrix
+   WHAT IT DOES: Copies the top of the fourth stack out.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: Matrix *out; exit: none */
+void CopyStack4Top(Matrix *out)
 {
-    *out = *D_23c7cc;
+    *out = *g_stack4Top;
 }
 
-/* @implements 0x028e78 us f_028e78
-   WHAT IT DOES: Returns the top of the second stack. */
-Matrix *f_028e78(void)
+/* @implements 0x028e78 us _Z9Stack2Topv
+   WHAT IT DOES: Returns the top of the second stack.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: returns Matrix */
+Matrix *Stack2Top(void)
 {
-    return D_23c7c4;
+    return g_stack2Top;
 }
 
-/* @implements 0x028e84 us f_028e84
-   WHAT IT DOES: Returns the top of the first stack. */
-Matrix *f_028e84(void)
+/* @implements 0x028e84 us _Z9Stack1Topv
+   WHAT IT DOES: Returns the top of the first stack.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: returns Matrix */
+Matrix *Stack1Top(void)
 {
-    return D_23c7c0;
+    return g_stack1Top;
 }
 
-/* @implements 0x028e90 us f_028e90
-   WHAT IT DOES: Returns the top of the fourth stack. */
-Matrix *f_028e90(void)
+/* @implements 0x028e90 us _Z9Stack4Topv
+   WHAT IT DOES: Returns the top of the fourth stack.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: void; exit: returns Matrix */
+Matrix *Stack4Top(void)
 {
-    return D_23c7cc;
+    return g_stack4Top;
 }
 
-/* @implements 0x028e9c us f_028e9c
-   WHAT IT DOES: Loads M700 from memory. VFPU code, written as inline assembly. */
-void f_028e9c(const Matrix *m)
+/* @implements 0x028e9c us _Z13LoadTransformPK6Matrix
+   WHAT IT DOES: Loads M700 from memory. VFPU code, written as inline assembly.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: const Matrix *m; exit: none */
+void LoadTransform(const Matrix *m)
 {
     __asm__ volatile("lv.q C700, 0($4)\n\tlv.q C710, 16($4)\n\tlv.q C720, 32($4)\n\tlv.q C730, 48($4)"
                      : : "r"(m) : "memory");
 }
 
-/* @implements 0x028eb4 us f_028eb4
-   WHAT IT DOES: Sets the top of the second stack to the given matrix. */
-void f_028eb4(const Matrix *m)
+/* @implements 0x028eb4 us _Z12SetStack2TopPK6Matrix
+   WHAT IT DOES: Sets the top of the second stack to the given matrix.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: const Matrix *m; exit: none */
+void SetStack2Top(const Matrix *m)
 {
-    *D_23c7c4 = *m;
+    *g_stack2Top = *m;
 }
 
-/* @implements 0x028ef8 us f_028ef8
-   WHAT IT DOES: Sets the top of the first stack to the given matrix. */
-void f_028ef8(const Matrix *m)
+/* @implements 0x028ef8 us _Z12SetStack1TopPK6Matrix
+   WHAT IT DOES: Sets the top of the first stack to the given matrix.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: const Matrix *m; exit: none */
+void SetStack1Top(const Matrix *m)
 {
-    *D_23c7c0 = *m;
+    *g_stack1Top = *m;
 }
 
-/* @implements 0x028f3c us f_028f3c
-   WHAT IT DOES: Sets the top of the fourth stack to the given matrix. */
-void f_028f3c(const Matrix *m)
+/* @implements 0x028f3c us _Z12SetStack4TopPK6Matrix
+   WHAT IT DOES: Sets the top of the fourth stack to the given matrix.
+   HOW: pointer arithmetic on the stack's top pointer by one 64 byte matrix; vector unit loads and stores for M700 and the VFPU save
+   WAITS: no
+   entry: const Matrix *m; exit: none */
+void SetStack4Top(const Matrix *m)
 {
-    *D_23c7cc = *m;
+    *g_stack4Top = *m;
 }
