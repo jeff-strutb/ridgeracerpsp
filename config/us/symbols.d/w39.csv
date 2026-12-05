@@ -28,3 +28,25 @@ addr,name,evidence
 0x1d16a8,g_replaySavedataTitleText,src/sequence/GameSaveData.cpp: per language savedata title passed to SetTexts by the replay and ghost saves
 0x1d16c4,g_saveDetailText,"src/sequence/GameSaveData.cpp: per language detail format: CGameSaveData::Text2/CReplaySaveData::Text2, and the sprintf format of the save details with name and distance"
 0x1d16e0,g_defaultPlayerNames,src/sequence/GameSaveData.cpp: ten seven character default names; InitNewGame picks one with the game mode job random number
+0x110f58,nuSoundStreamStart,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamStart ERROR CODE (Start)
+0x111160,nuSoundStreamReady,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamReady ERROR CODE (Ready)
+0x1117d0,nuSoundStreamFadeStart,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeStart ERROR CODE
+0x111acc,nuSoundStreamStartPreLoad,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamStartPreLoad ERROR CODE
+0x111ae8,nuSoundStreamFadeStartPreLoad,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeStartPreLoad ERROR CODE
+0x1115ac,nuSoundStreamSetPlayCursor,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamSetPlayCursor ERROR CODE
+0x111228,nuSoundStreamGo,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamGo ERROR CODE
+0x111868,nuSoundStreamFadeGo,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeGo ERROR CODE
+0x1112b0,nuSoundStreamFadeOut,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeOut ERROR CODE
+0x111030,nuSoundStreamStop,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamStop ERROR CODE
+0x1110c8,nuSoundStreamSetPause,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamSetPause ERROR CODE (PausOn/PausOff)
+0x111774,nuSoundStreamChangeVolume,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamChangeVolume ERROR CODE
+0x1113e4,nuSoundGetParam,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundGetParam ERROR CODE (GetPlayCursor)
+0x242ca0,g_streamData,src/sound/StreamManager.cpp: set by CStreamManager to a new CStreamData (the stream data packs)
+0x242ca4,g_streamState,src/sound/StreamManager.cpp: set to a new CStreamState whose ready flag every Stream start checks
+0x1a936c,g_packHeaderFlags,src/sound/StreamBase.cpp: per pack nonzero when the pack has its own header data (SetupEntryHeader tests it)
+0x1a93a4,g_packFileNames,src/sound/StreamBase.cpp: the pack file names SelectPack copies by pack number
+0x111900,StreamCursorToTime,src/sound/StreamChannels.c: converts a play cursor (16 sample blocks of 28 bytes) into a time from the stream rate; GetRemaining subtracts it from the length
+0x111b0c,IsDiscOut,"src/sound/Bgm.cpp: CBgm compares the result with 1 and logs ""StreamInterface: No Disc!""; src/sound/StreamChannelThreads.c returns the UMD check value"
+0x240740,g_carDataBase,"src/sound/Bgm.cpp: the database read for the columns ""BgmPackman"", ""Grade"", ""EffectType"", ""PanelType"" of a car record (src/race/CarBuffer.cpp)"
+0x2407d0,g_raceDataBase,"src/sound/Bgm.cpp: the database read for the ""SequenceNumber"" column of the current race record"
+0x240910,g_comCarCount,"src/sound/Bgm.cpp: logged as ""Invalid ComCar Num"" when not above 0 before the first computer car is read"
