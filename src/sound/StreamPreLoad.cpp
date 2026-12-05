@@ -25,7 +25,7 @@ public:
     int GetUnitSize(int pack);
     int GetStreamNum(int pack);
     int GetPackSize(int pack);
-    char *SearchBuffAddr(int pack, int stream);
+    int SearchBuffAddr(int pack, int stream);
 
     void *packHeader;   /* the pre-load header */
     char *buffer;   /* the pre-load buffer */
@@ -153,11 +153,13 @@ int CStreamPreLoad::GetPackSize(int pack)
 
 /* @draft 0x095f08 us _ZN6Stream14CStreamPreLoad14SearchBuffAddrEii
    WHAT IT DOES: Returns where a stream sits in the pack's pre-load buffer, or 0.
+   Returns int (the caller in StreamData.cpp takes it as int); as a pointer the null-return
+   heuristic changes the branch predictions, though not the 15 differing words.
    Remaining difference: the `!buffer` arm written first gives retail's layout (success out of
    line after the shared log call); left: retail sets a0 to the Buff message before the
    `bnez v0` (lui before, addiu in the slot, as for the other two messages), here the slot
    takes the success path's `move a0,v1` and the message follows the branch. */
-char *CStreamPreLoad::SearchBuffAddr(int pack, int stream)
+int CStreamPreLoad::SearchBuffAddr(int pack, int stream)
 {
     if (pack < 0 || pack >= 1) {
         SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n", pack);
@@ -169,7 +171,7 @@ char *CStreamPreLoad::SearchBuffAddr(int pack, int stream)
         int off = f_114b2c(packHeader, stream);
         if (off < 0)
             return 0;
-        return buffer + off;
+        return (int)(buffer + off);
     }
     return 0;
 }
