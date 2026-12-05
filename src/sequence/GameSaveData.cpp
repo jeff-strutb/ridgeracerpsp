@@ -17,20 +17,23 @@ extern "C" {
 int sceRtcGetCurrentTick(unsigned long long *tick);
 }
 
-const char *f_01c26c(const char *name);
+const char *AddLanguageSuffix(const char *name);
 extern "C" void Printf(void *log, int level, const char *fmt, ...);
-extern "C" void f_00600c(void);
-void f_01c7a4(void *sound, int channel, int volume);
+extern "C" void ClearStickInserted(void);
 
 extern char g_logBuffer[];
 extern char g_sequence[];
-extern char g_sound[];
-extern const char *D_1d1654[];
-extern const char *D_1d1670[];
-extern const char *D_1d168c[];
-extern const char *D_1d16a8[];
-extern const char *D_1d16c4[];
-extern char D_1d16e0[][8];
+class CSound {
+public:
+    void SetVolumePercent(int which, int percent);
+};
+extern CSound g_sound;
+extern const char *g_gameTitleText[];
+extern const char *g_saveTitleText[];
+extern const char *g_replayTitleText[];
+extern const char *g_replaySavedataTitleText[];
+extern const char *g_saveDetailText[];
+extern char g_defaultPlayerNames[][8];
 
 /* A file of the data packages: its size is the word at +12. */
 struct FileEntry {
@@ -45,39 +48,41 @@ class CPackage {
 public:
     void *FindFile(const char *name);
 };
-extern CPackage D_2301d4;
+extern CPackage g_menuPackage;
 
 /* The system save data dialog. */
 class CSaveData {
 public:
-    void f_00612c();
-    void f_0061a0(void *buf, int bufSize, int size);
-    void f_0061b0(const char *title, const char *savedataTitle, const char *detail);
-    void f_006260(void *buf, int size);
-    void f_006274(void *buf, int size);
-    void f_006288(void *buf, int size);
-    void f_00629c();
-    void f_006394(int n);
-    void f_0063b4(int n);
-    void f_0063d8(int n);
-    void f_0063fc(int n);
-    void f_006420(int first, int count);
-    void f_0064dc(int first, int count);
-    void f_006658();
-    int f_006664();
-    int f_006680();
-    void f_006728();
+    void InitRequest();
+    void SetBuffer(void *buf, int bufSize, int size);
+    void SetTexts(const char *title, const char *savedataTitle, const char *detail);
+    void SetIcon(void *buf, int size);
+    void SetAnimatedIcon(void *buf, int size);
+    void SetBackground(void *buf, int size);
+    void ClearBackgroundSound();
+    void PrepareAutoLoad(int n);
+    void PrepareAutoSave(int n);
+    void PrepareLoad(int n);
+    void PrepareSave(int n);
+    void PrepareLoadList(int first, int count);
+    void PrepareSaveList(int first, int count);
+    void PrepareSizeQuery();
+    int OpenDialog();
+    int StepDialog();
+    void OnDialogClosed();
     char m0[1480];
     int result;
 };
-extern CSaveData D_1e38f4;
+extern CSaveData g_saveDataDialog;
 
 /* The pad controller, for its button layout. */
-class CController {
+namespace Controller {
+class CCustomController {
 public:
-    void f_042e1c(int layout);
+    void SetAllAssignments(int layout);
 };
-extern CController g_pad[];
+}
+extern Controller::CCustomController g_pad[];
 
 /* The game mode job, for its random number generator. */
 struct GameModeJobView {
@@ -98,62 +103,6 @@ struct SavedPair {
 };
 extern SavedPair g_raceSettingWords;
 
-/* @implements 0x01908c us f_01908c
-   WHAT IT DOES: Returns the CRC-32 of a block of bytes, building the lookup table on the
-   stack first. */
-unsigned int f_01908c(const unsigned char *p, int n)
-{
-    unsigned int table[256];
-    unsigned int i, j, c, crc;
-
-    for (i = 0; i < 256; i++) {
-        c = i;
-        for (j = 0; j < 8; j++) {
-            if (c & 1)
-                c = (c >> 1) ^ 0xedb88320;
-            else
-                c >>= 1;
-        }
-        table[i] = c;
-    }
-    crc = 0xffffffff;
-    while (--n >= 0)
-        crc = (crc >> 8) ^ table[(crc & 0xff) ^ *p++];
-    return ~crc;
-}
-
-/* @implements 0x019128 us f_019128
-   WHAT IT DOES: Copies four bytes. */
-void f_019128(unsigned char *d, const unsigned char *s)
-{
-    unsigned int i;
-
-    for (i = 0; i < 4; i++)
-        *d++ = *s++;
-}
-
-/* @implements 0x019150 us f_019150
-   WHAT IT DOES: Puts a four byte value into the stream's byte order; on this machine it is
-   already in it, so it does nothing. */
-void f_019150(void *p)
-{
-}
-
-/* @implements 0x019158 us f_019158
-   WHAT IT DOES: Returns whether two four byte values are equal. */
-int f_019158(unsigned char *a, unsigned char *b)
-{
-    unsigned int i;
-
-    f_019150(a);
-    f_019150(b);
-    for (i = 0; i < 4; i++) {
-        if (*a++ != *b++)
-            return 0;
-    }
-    return 1;
-}
-
 class CSaveStream;
 
 namespace System {
@@ -164,7 +113,7 @@ public:
     virtual int Size() = 0;
     virtual int Save(CSaveStream *s) = 0;
     virtual int Load(CSaveStream *s) = 0;
-    virtual const char *f_019494();
+    virtual const char *GameTitle();
     virtual const char *Text1() = 0;
     virtual const char *Text2() = 0;
     int version;
@@ -177,13 +126,13 @@ public:
 class CSaveStream {
 public:
     CSaveStream() { count = 0; }
-    ~CSaveStream() { f_019228(); }
-    void f_0191c4(int n);
-    void f_019228();
-    void f_019264(System::CSaveDataBase *item);
-    int f_019280();
-    void f_0192f8();
-    int f_0193a8();
+    ~CSaveStream() { Free(); }
+    void Allocate(int n);
+    void Free();
+    void AddItem(System::CSaveDataBase *item);
+    int TotalSize();
+    void WriteAll();
+    int ReadAll();
     void Put8(int v)
     {
         *cur++ = v;
@@ -227,12 +176,12 @@ public:
     virtual int Load(CSaveStream *s);
     virtual const char *Text1();
     virtual const char *Text2();
-    void f_01959c();
-    void f_019628();
-    void f_0196cc();
-    void f_019994(const char *name);
+    void ApplySettings();
+    void UnlockAll();
+    void InitNewGame();
+    void SetName(const char *name);
 
-    int m12[2]; /* +12, +16: one member (see 0x01be44) */
+    int raceSettingWords[2]; /* +12, +16: one member (see 0x01be44) */
     int m20;
     int m24[336];
     int m1368[336];
@@ -266,25 +215,25 @@ public:
     int m15480;
     int m15484[48];
     int m15676;
-    unsigned int m15680;
+    unsigned int distanceDriven;
     int m15684;
-    int m15688;
-    int m15692;
-    int m15696;
+    int soundVolumeCh1; /* the three sound volumes in percent: ApplySettings sets the sound object's channels 1, 0 and 2 */
+    int soundVolumeCh0;
+    int soundVolumeCh2;
     int m15700;
-    int m15704;
+    int autoSave;
     int m15708;
     int m15712;
     unsigned char name[8];
-    int m15724;
+    int padLayout;
     int m15728;
     int m15732;
     int m15736;
     int m15740;
-    int m15744;
-    int m15748;
-    int m15752;
-    bool m15756;
+    int createdTickHigh;
+    int createdTickLow;
+    int createdId;
+    bool gameSaved;
 };
 
 /* A replay or ghost: a block of bytes with its size. */
@@ -317,35 +266,92 @@ struct MemoryStick {
     const char *replayText;
     int loadedSize;
 
-    int f_01a900();
-    int f_01a90c();
-    void f_01a91c(bool automatic);
-    int f_01abf4();
-    void f_01ad04(bool automatic);
-    int f_01ae50();
-    void f_01afa8();
-    int f_01b1ac();
-    void f_01b284();
-    int f_01b3b8();
-    void f_01b4e8(int slot);
-    int f_01b6fc();
-    void f_01b7d4(int slot);
-    int f_01b91c();
-    void f_01ba4c();
-    int f_01ba88();
-    void f_01bb3c();
-    int f_01bc5c();
+    int Succeeded();
+    int WasCancelled();
+    void StartSave(bool automatic);
+    int StepSave();
+    void StartLoad(bool automatic);
+    int StepLoad();
+    void StartReplaySave();
+    int StepReplaySave();
+    void StartReplayLoad();
+    int StepReplayLoad();
+    void StartGhostSave(int slot);
+    int StepGhostSave();
+    void StartGhostLoad(int slot);
+    int StepGhostLoad();
+    void StartFreeSpaceQuery();
+    int StepFreeSpaceQuery();
+    void StartVerify();
+    int StepVerify();
 };
 
 Sequence::CGameSaveData g_gameSaveData;
-Sequence::CGameSaveData D_237d00;
+Sequence::CGameSaveData g_savedGameCopy;
 MemoryStick g_memoryStick;
-Sequence::CReplaySaveData D_23bab4;
+Sequence::CReplaySaveData g_replaySaveData;
 
-/* @implements 0x0191c4 us f_0191c4
+
+/* @implements 0x01908c us Crc32
+   WHAT IT DOES: Returns the CRC-32 of a block of bytes, building the lookup table on the
+   stack first. */
+unsigned int Crc32(const unsigned char *p, int n)
+{
+    unsigned int table[256];
+    unsigned int i, j, c, crc;
+
+    for (i = 0; i < 256; i++) {
+        c = i;
+        for (j = 0; j < 8; j++) {
+            if (c & 1)
+                c = (c >> 1) ^ 0xedb88320;
+            else
+                c >>= 1;
+        }
+        table[i] = c;
+    }
+    crc = 0xffffffff;
+    while (--n >= 0)
+        crc = (crc >> 8) ^ table[(crc & 0xff) ^ *p++];
+    return ~crc;
+}
+
+/* @implements 0x019128 us CopyFourBytes
+   WHAT IT DOES: Copies four bytes. */
+void CopyFourBytes(unsigned char *d, const unsigned char *s)
+{
+    unsigned int i;
+
+    for (i = 0; i < 4; i++)
+        *d++ = *s++;
+}
+
+/* @implements 0x019150 us ToStreamByteOrder
+   WHAT IT DOES: Puts a four byte value into the stream's byte order; on this machine it is
+   already in it, so it does nothing. */
+void ToStreamByteOrder(void *p)
+{
+}
+
+/* @implements 0x019158 us FourBytesEqual
+   WHAT IT DOES: Returns whether two four byte values are equal. */
+int FourBytesEqual(unsigned char *a, unsigned char *b)
+{
+    unsigned int i;
+
+    ToStreamByteOrder(a);
+    ToStreamByteOrder(b);
+    for (i = 0; i < 4; i++) {
+        if (*a++ != *b++)
+            return 0;
+    }
+    return 1;
+}
+
+/* @implements 0x0191c4 us _ZN11CSaveStream8AllocateEi
    WHAT IT DOES: Gives the stream a cleared buffer of the given size and starts at its
    beginning. */
-void CSaveStream::f_0191c4(int n)
+void CSaveStream::Allocate(int n)
 {
     size = n;
     buf = new unsigned char[n];
@@ -354,9 +360,9 @@ void CSaveStream::f_0191c4(int n)
     cur = buf;
 }
 
-/* @implements 0x019228 us f_019228
+/* @implements 0x019228 us _ZN11CSaveStream4FreeEv
    WHAT IT DOES: Frees the stream's buffer. */
-void CSaveStream::f_019228()
+void CSaveStream::Free()
 {
     if (buf) {
         delete[] buf;
@@ -364,16 +370,16 @@ void CSaveStream::f_019228()
     }
 }
 
-/* @implements 0x019264 us f_019264
+/* @implements 0x019264 us _ZN11CSaveStream7AddItemEPN6System13CSaveDataBaseE
    WHAT IT DOES: Adds an object to the stream. */
-void CSaveStream::f_019264(System::CSaveDataBase *item)
+void CSaveStream::AddItem(System::CSaveDataBase *item)
 {
     items[count++] = item;
 }
 
-/* @implements 0x019280 us f_019280
+/* @implements 0x019280 us _ZN11CSaveStream9TotalSizeEv
    WHAT IT DOES: Returns the number of bytes the stream's objects need, with the signature. */
-int CSaveStream::f_019280()
+int CSaveStream::TotalSize()
 {
     int n = 4;
 
@@ -382,10 +388,10 @@ int CSaveStream::f_019280()
     return n;
 }
 
-/* @implements 0x0192f8 us f_0192f8
+/* @implements 0x0192f8 us _ZN11CSaveStream8WriteAllEv
    WHAT IT DOES: Writes every object into the stream after room for the signature, then signs
    what they wrote with its CRC-32. */
-void CSaveStream::f_0192f8()
+void CSaveStream::WriteAll()
 {
     unsigned char *sig = cur;
     unsigned char *body = sig + 4;
@@ -394,15 +400,15 @@ void CSaveStream::f_0192f8()
     cur = body;
     for (int i = 0; i < count; i++)
         items[i]->Save(this);
-    crc = f_01908c(body, cur - body);
-    f_019150(&crc);
-    f_019128(sig, (unsigned char *)&crc);
+    crc = Crc32(body, cur - body);
+    ToStreamByteOrder(&crc);
+    CopyFourBytes(sig, (unsigned char *)&crc);
 }
 
-/* @implements 0x0193a8 us f_0193a8
+/* @implements 0x0193a8 us _ZN11CSaveStream7ReadAllEv
    WHAT IT DOES: Reads every object back from the stream and checks the signature. Returns 0,
    or -1 (with a message in the log) when an object's version or the signature is wrong. */
-int CSaveStream::f_0193a8()
+int CSaveStream::ReadAll()
 {
     unsigned char *sig = cur;
     unsigned char *body = sig + 4;
@@ -415,32 +421,32 @@ int CSaveStream::f_0193a8()
             return -1;
         }
     }
-    crc = f_01908c(body, cur - body);
-    if (f_019158((unsigned char *)&crc, sig))
+    crc = Crc32(body, cur - body);
+    if (FourBytesEqual((unsigned char *)&crc, sig))
         return 0;
     Printf(g_logBuffer, 4, "WholeSignature Error!\n");
     return -1;
 }
 
-/* @implements 0x019494 us f_019494
+/* @implements 0x019494 us _ZN6System13CSaveDataBase9GameTitleEv
    WHAT IT DOES: Returns the game's title in the console's language, as the save dialog shows
    it. */
-const char *System::CSaveDataBase::f_019494()
+const char *System::CSaveDataBase::GameTitle()
 {
-    return D_1d1654[GetLanguage()];
+    return g_gameTitleText[GetLanguage()];
 }
 
-/* @implements 0x0194c4 us f_0194c4
+/* @implements 0x0194c4 us HasUnsavedChanges
    WHAT IT DOES: When the game has a saved game, returns whether its state differs from the
    copy taken at the last save or load, byte by byte (that is, whether there is anything new
    to save). */
-int f_0194c4(void)
+int HasUnsavedChanges(void)
 {
     int changed = 0;
 
-    if (g_gameSaveData.m15704) {
+    if (g_gameSaveData.autoSave) {
         const char *a = (const char *)&g_gameSaveData;
-        const char *b = (const char *)&D_237d00;
+        const char *b = (const char *)&g_savedGameCopy;
         for (unsigned int i = 0; i < sizeof(Sequence::CGameSaveData); i++) {
             if (*a++ != *b++)
                 return 1;
@@ -455,7 +461,7 @@ int f_0194c4(void)
    language. */
 const char *Sequence::CGameSaveData::Text1()
 {
-    return D_1d1670[GetLanguage()];
+    return g_saveTitleText[GetLanguage()];
 }
 
 /* @implements 0x01954c us _ZN8Sequence13CGameSaveData5Text2
@@ -463,7 +469,7 @@ const char *Sequence::CGameSaveData::Text1()
    language. */
 const char *Sequence::CGameSaveData::Text2()
 {
-    return D_1d16c4[GetLanguage()];
+    return g_saveDetailText[GetLanguage()];
 }
 
 /* @implements 0x01957c us _ZN8Sequence13CGameSaveDataC2Ev
@@ -474,23 +480,23 @@ Sequence::CGameSaveData::CGameSaveData()
 {
 }
 
-/* @implements 0x01959c us f_01959c
+/* @implements 0x01959c us _ZN8Sequence13CGameSaveData13ApplySettingsEv
    WHAT IT DOES: Applies the loaded settings: the button layout, the three sound volumes and
    the two race settings words. */
-void Sequence::CGameSaveData::f_01959c()
+void Sequence::CGameSaveData::ApplySettings()
 {
-    g_pad[0].f_042e1c(m15724 - 1);
-    f_01c7a4(g_sound, 1, m15688);
-    f_01c7a4(g_sound, 0, m15692);
-    f_01c7a4(g_sound, 2, m15696);
-    g_raceSettingWords.a = m12[0];
-    g_raceSettingWords.b = m12[1];
+    g_pad[0].SetAllAssignments(padLayout - 1);
+    g_sound.SetVolumePercent(1, soundVolumeCh1);
+    g_sound.SetVolumePercent(0, soundVolumeCh0);
+    g_sound.SetVolumePercent(2, soundVolumeCh2);
+    g_raceSettingWords.a = raceSettingWords[0];
+    g_raceSettingWords.b = raceSettingWords[1];
 }
 
-/* @implements 0x019628 us f_019628
+/* @implements 0x019628 us _ZN8Sequence13CGameSaveData9UnlockAllEv
    WHAT IT DOES: Unlocks everything: every car, course, colour and item, and sets every
    course's rank to the highest. */
-void Sequence::CGameSaveData::f_019628()
+void Sequence::CGameSaveData::UnlockAll()
 {
     m15676 = 1;
     m15476 = 1;
@@ -507,17 +513,17 @@ void Sequence::CGameSaveData::f_019628()
         m15484[i] = 10;
 }
 
-/* @implements 0x0196cc us f_0196cc
+/* @implements 0x0196cc us _ZN8Sequence13CGameSaveData11InitNewGameEv
    WHAT IT DOES: Resets the saved game to a new game: default settings and records, nothing
    unlocked but the starting items, a random player name, miles for an English console, and
    the current time and a random number as the save's identity. */
-void Sequence::CGameSaveData::f_0196cc()
+void Sequence::CGameSaveData::InitNewGame()
 {
     unsigned long long tick;
 
     m20 = 0;
-    m12[0] = 20000;
-    m12[1] = 2000;
+    raceSettingWords[0] = 20000;
+    raceSettingWords[1] = 2000;
     for (int i = 0; i < 336; i++) {
         m24[i] = 0x525d7d;
         m1368[i] = 0x1b747f;
@@ -563,22 +569,22 @@ void Sequence::CGameSaveData::f_0196cc()
     for (int i = 0; i < 48; i++)
         m15484[i] = 0;
     m15676 = 0;
-    m15680 = 0;
+    distanceDriven = 0;
     m15684 = 0;
-    m15688 = 100;
-    m15692 = 100;
-    m15696 = 100;
+    soundVolumeCh1 = 100;
+    soundVolumeCh0 = 100;
+    soundVolumeCh2 = 100;
     m15700 = 0;
-    m15704 = 0;
+    autoSave = 0;
     m15708 = 1;
     m15712 = 1;
     int idx = g_gameModeJob.Rand() % 10;
-    f_019994(D_1d16e0[idx]);
+    SetName(g_defaultPlayerNames[idx]);
     if (GetLanguage() == 6)
         m15728 = 1;
     else
         m15728 = 0;
-    m15724 = 1;
+    padLayout = 1;
     m15732 = 0;
     m15736 = 1;
     m15740 = 1;
@@ -592,15 +598,15 @@ void Sequence::CGameSaveData::f_0196cc()
     m15064[2] = 1;
     m15064[3] = 1;
     sceRtcGetCurrentTick(&tick);
-    m15744 = tick >> 32;
-    m15748 = tick;
-    m15756 = 0;
-    m15752 = g_gameModeJob.Rand();
+    createdTickHigh = tick >> 32;
+    createdTickLow = tick;
+    gameSaved = 0;
+    createdId = g_gameModeJob.Rand();
 }
 
-/* @implements 0x019994 us f_019994
+/* @implements 0x019994 us _ZN8Sequence13CGameSaveData7SetNameEPKc
    WHAT IT DOES: Sets the player's name (seven characters). */
-void Sequence::CGameSaveData::f_019994(const char *s)
+void Sequence::CGameSaveData::SetName(const char *s)
 {
     for (int i = 0; i < 7; i++)
         name[i] = s[i];
@@ -615,8 +621,8 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     start = s->cur;
     version = 105;
     s->Put8(105);
-    s->Put32(m12[0]);
-    s->Put32(m12[1]);
+    s->Put32(raceSettingWords[0]);
+    s->Put32(raceSettingWords[1]);
     s->Put8(m20);
     for (int i = 0; i < 336; i++) {
         s->Put32(m24[i]);
@@ -663,25 +669,25 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     for (int i = 0; i < 48; i++)
         s->Put8(m15484[i]);
     s->Put8(m15676);
-    s->Put32(m15680);
+    s->Put32(distanceDriven);
     s->Put32(m15684);
-    s->Put8(m15688);
-    s->Put8(m15692);
-    s->Put8(m15696);
+    s->Put8(soundVolumeCh1);
+    s->Put8(soundVolumeCh0);
+    s->Put8(soundVolumeCh2);
     s->Put32(m15700);
-    s->Put8(m15704);
+    s->Put8(autoSave);
     s->Put8(m15708);
     s->Put8(m15712);
     for (int i = 0; i < 8; i++)
         *s->cur++ = name[i];
     s->Put8(m15728);
-    s->Put8(m15724);
+    s->Put8(padLayout);
     s->Put8(m15732);
     s->Put8(m15736);
     s->Put8(m15740);
-    s->Put32(m15744);
-    s->Put32(m15748);
-    s->Put32(m15752);
+    s->Put32(createdTickHigh);
+    s->Put32(createdTickLow);
+    s->Put32(createdId);
     int pad = start - s->cur + 0x3f00;
     for (int i = 0; i < pad; i++)
         s->Put8(0);
@@ -698,8 +704,8 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     version = *s->cur++;
     if (version != 105)
         return -1;
-    s->Get32(m12[0]);
-    s->Get32(m12[1]);
+    s->Get32(raceSettingWords[0]);
+    s->Get32(raceSettingWords[1]);
     m20 = *s->cur++;
     for (int i = 0; i < 336; i++) {
         s->Get32(m24[i]);
@@ -746,25 +752,25 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     for (int i = 0; i < 48; i++)
         m15484[i] = *s->cur++;
     m15676 = *s->cur++;
-    s->Get32((int &)m15680);
+    s->Get32((int &)distanceDriven);
     s->Get32(m15684);
-    m15688 = *s->cur++;
-    m15692 = *s->cur++;
-    m15696 = *s->cur++;
+    soundVolumeCh1 = *s->cur++;
+    soundVolumeCh0 = *s->cur++;
+    soundVolumeCh2 = *s->cur++;
     s->Get32(m15700);
-    m15704 = *s->cur++;
+    autoSave = *s->cur++;
     m15708 = *s->cur++;
     m15712 = *s->cur++;
     for (int i = 0; i < 8; i++)
         name[i] = *s->cur++;
     m15728 = *s->cur++;
-    m15724 = *s->cur++;
+    padLayout = *s->cur++;
     m15732 = *s->cur++;
     m15736 = *s->cur++;
     m15740 = *s->cur++;
-    s->Get32(m15744);
-    s->Get32(m15748);
-    s->Get32(m15752);
+    s->Get32(createdTickHigh);
+    s->Get32(createdTickLow);
+    s->Get32(createdId);
     s->cur = start + 0x3f00;
     m14868 = 0;
     if (GetLanguage() == 6)
@@ -778,7 +784,7 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
    WHAT IT DOES: Returns the replay's title for the save dialog, in the console's language. */
 const char *Sequence::CReplaySaveData::Text1()
 {
-    return D_1d168c[GetLanguage()];
+    return g_replayTitleText[GetLanguage()];
 }
 
 /* @implements 0x01a788 us _ZN8Sequence15CReplaySaveData5Text2
@@ -786,7 +792,7 @@ const char *Sequence::CReplaySaveData::Text1()
    language. */
 const char *Sequence::CReplaySaveData::Text2()
 {
-    return D_1d16c4[GetLanguage()];
+    return g_saveDetailText[GetLanguage()];
 }
 
 /* @implements 0x01a7b8 us _ZN8Sequence15CReplaySaveData4Size
@@ -832,77 +838,77 @@ int Sequence::CReplaySaveData::Load(CSaveStream *s)
     return 0;
 }
 
-/* @implements 0x01a900 us f_01a900
+/* @implements 0x01a900 us _ZN11MemoryStick9SucceededEv
    WHAT IT DOES: Returns whether the last request succeeded. */
-int MemoryStick::f_01a900()
+int MemoryStick::Succeeded()
 {
     return result == 0;
 }
 
-/* @implements 0x01a90c us f_01a90c
+/* @implements 0x01a90c us _ZN11MemoryStick12WasCancelledEv
    WHAT IT DOES: Returns whether the last request was cancelled by the player. */
-int MemoryStick::f_01a90c()
+int MemoryStick::WasCancelled()
 {
     return result == 1;
 }
 
-/* @implements 0x01a91c us f_01a91c
+/* @implements 0x01a91c us _ZN11MemoryStick9StartSaveEb
    WHAT IT DOES: Starts saving the game: writes the saved game into a new stream and opens the
    save dialog (automatic, or letting the player confirm) with the game's texts, the player's
    name and distance driven (in miles on an English console) and the menu package's icons and
    picture.
-   Each file index is its own variable, as in f_01afa8: the table address is first loaded
+   Each file index is its own variable, as in StartReplaySave: the table address is first loaded
    after the first index call, which gives retail's s1 for the table and s2 for
    "MainMenuSwg", and retail's string order in .rodata. */
-void MemoryStick::f_01a91c(bool automatic)
+void MemoryStick::StartSave(bool automatic)
 {
     char detail[1024];
 
     if (GetLanguage() == 6)
-        sprintf(detail, D_1d16c4[GetLanguage()], g_gameSaveData.name, (int)(g_gameSaveData.m15680 / 1609.34f));
+        sprintf(detail, g_saveDetailText[GetLanguage()], g_gameSaveData.name, (int)(g_gameSaveData.distanceDriven / 1609.34f));
     else
-        sprintf(detail, D_1d16c4[GetLanguage()], g_gameSaveData.name, g_gameSaveData.m15680 / 1000);
+        sprintf(detail, g_saveDetailText[GetLanguage()], g_gameSaveData.name, g_gameSaveData.distanceDriven / 1000);
     stream = new CSaveStream;
-    stream->f_0191c4(0x4000);
-    stream->f_019264(&g_gameSaveData);
-    stream->f_0192f8();
-    D_1e38f4.f_00612c();
+    stream->Allocate(0x4000);
+    stream->AddItem(&g_gameSaveData);
+    stream->WriteAll();
+    g_saveDataDialog.InitRequest();
     unsigned char *buf = stream->buf;
-    D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
-    D_1e38f4.f_0061b0(g_gameSaveData.f_019494(), g_gameSaveData.Text1(), detail);
+    g_saveDataDialog.SetBuffer(buf, 0x4000, stream->TotalSize());
+    g_saveDataDialog.SetTexts(g_gameSaveData.GameTitle(), g_gameSaveData.Text1(), detail);
     void *p, *q;
-    p = D_2301d4.FindFile("Icon0");
-    int icon0 = FindFileIndex("Icon0", f_01c26c("MainMenuSwg"));
-    D_1e38f4.f_006260(p, g_fileTable[icon0].size);
-    p = D_2301d4.FindFile("Icon1");
-    int icon1 = FindFileIndex("Icon1", f_01c26c("MainMenuSwg"));
-    D_1e38f4.f_006274(p, g_fileTable[icon1].size);
-    q = D_2301d4.FindFile("Pic");
-    int pic = FindFileIndex("Pic", f_01c26c("MainMenuSwg"));
-    D_1e38f4.f_006288(q, g_fileTable[pic].size);
-    D_1e38f4.f_00629c();
+    p = g_menuPackage.FindFile("Icon0");
+    int icon0 = FindFileIndex("Icon0", AddLanguageSuffix("MainMenuSwg"));
+    g_saveDataDialog.SetIcon(p, g_fileTable[icon0].size);
+    p = g_menuPackage.FindFile("Icon1");
+    int icon1 = FindFileIndex("Icon1", AddLanguageSuffix("MainMenuSwg"));
+    g_saveDataDialog.SetAnimatedIcon(p, g_fileTable[icon1].size);
+    q = g_menuPackage.FindFile("Pic");
+    int pic = FindFileIndex("Pic", AddLanguageSuffix("MainMenuSwg"));
+    g_saveDataDialog.SetBackground(q, g_fileTable[pic].size);
+    g_saveDataDialog.ClearBackgroundSound();
     if (automatic)
-        D_1e38f4.f_0063b4(0);
+        g_saveDataDialog.PrepareAutoSave(0);
     else
-        D_1e38f4.f_0063fc(0);
-    D_1e38f4.f_006664();
+        g_saveDataDialog.PrepareSave(0);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01abf4 us f_01abf4
+/* @implements 0x01abf4 us _ZN11MemoryStick8StepSaveEv
    WHAT IT DOES: Runs the save dialog for a frame. When it has closed, records its result
    (no memory stick, or not enough space) and, after a successful save, marks the game saved
    and keeps a copy of what was saved. Returns whether the dialog has closed. */
-int MemoryStick::f_01abf4()
+int MemoryStick::StepSave()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110381:
         case (int)0x80110382:
@@ -912,54 +918,54 @@ int MemoryStick::f_01abf4()
             full = 1;
             break;
         }
-        if (f_01a900()) {
-            g_gameSaveData.m15756 = 1;
-            D_237d00 = g_gameSaveData;
-            f_00600c();
+        if (Succeeded()) {
+            g_gameSaveData.gameSaved = 1;
+            g_savedGameCopy = g_gameSaveData;
+            ClearStickInserted();
         }
         delete stream;
     }
     return r;
 }
 
-/* @implements 0x01ad04 us f_01ad04
+/* @implements 0x01ad04 us _ZN11MemoryStick9StartLoadEb
    WHAT IT DOES: Starts loading the game: prepares a new saved game object and stream and
    opens the load dialog (automatic, or letting the player confirm). */
-void MemoryStick::f_01ad04(bool automatic)
+void MemoryStick::StartLoad(bool automatic)
 {
     game = new Sequence::CGameSaveData;
     stream = new CSaveStream;
-    stream->f_0191c4(0x4000);
-    stream->f_019264(game);
-    D_1e38f4.f_00612c();
-    D_1e38f4.f_0061a0(stream->buf, 0x4000, 0x4000);
-    D_1e38f4.f_0061b0(g_gameSaveData.f_019494(), g_gameSaveData.Text1(), g_gameSaveData.Text2());
-    D_1e38f4.f_006260(0, 0);
-    D_1e38f4.f_006274(0, 0);
-    D_1e38f4.f_006288(0, 0);
+    stream->Allocate(0x4000);
+    stream->AddItem(game);
+    g_saveDataDialog.InitRequest();
+    g_saveDataDialog.SetBuffer(stream->buf, 0x4000, 0x4000);
+    g_saveDataDialog.SetTexts(g_gameSaveData.GameTitle(), g_gameSaveData.Text1(), g_gameSaveData.Text2());
+    g_saveDataDialog.SetIcon(0, 0);
+    g_saveDataDialog.SetAnimatedIcon(0, 0);
+    g_saveDataDialog.SetBackground(0, 0);
     if (automatic)
-        D_1e38f4.f_006394(0);
+        g_saveDataDialog.PrepareAutoLoad(0);
     else
-        D_1e38f4.f_0063d8(0);
-    D_1e38f4.f_006664();
+        g_saveDataDialog.PrepareLoad(0);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01ae50 us f_01ae50
+/* @implements 0x01ae50 us _ZN11MemoryStick8StepLoadEv
    WHAT IT DOES: Runs the load dialog for a frame. When it has closed, records its result (no
    memory stick, or no saved game) and, if the load succeeded and the data is intact, makes it
    the game's state, keeps a copy and applies its settings; damaged data is reported as
    broken. Returns whether the dialog has closed. */
-int MemoryStick::f_01ae50()
+int MemoryStick::StepLoad()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110301:
         case (int)0x80110302:
@@ -971,13 +977,13 @@ int MemoryStick::f_01ae50()
             missing = 1;
             break;
         }
-        if (f_01a900()) {
-            if (!stream->f_0193a8()) {
+        if (Succeeded()) {
+            if (!stream->ReadAll()) {
                 g_gameSaveData = *game;
-                g_gameSaveData.m15756 = 1;
-                D_237d00 = g_gameSaveData;
-                g_gameSaveData.f_01959c();
-                f_00600c();
+                g_gameSaveData.gameSaved = 1;
+                g_savedGameCopy = g_gameSaveData;
+                g_gameSaveData.ApplySettings();
+                ClearStickInserted();
             } else {
                 broken = 1;
                 result = 0x80110306;
@@ -989,54 +995,54 @@ int MemoryStick::f_01ae50()
     return r;
 }
 
-/* @implements 0x01afa8 us f_01afa8
+/* @implements 0x01afa8 us _ZN11MemoryStick15StartReplaySaveEv
    WHAT IT DOES: Starts saving a replay: writes it into a new stream and opens the save dialog
    on a list of 99 slots, with the replay's texts and the result menu's icons and picture.
    Each file index is its own variable: the table address is then first loaded after the
    first index call, so its live range is shorter than "ResultMenu"'s and local-alloc gives
    it s1 first (retail: table in s1, "ResultMenu" in s2). */
-void MemoryStick::f_01afa8()
+void MemoryStick::StartReplaySave()
 {
     char *ld = g_sequence;
     void *p, *q;
-    D_23bab4.data = replayData;
-    D_23bab4.size = replaySize;
+    g_replaySaveData.data = replayData;
+    g_replaySaveData.size = replaySize;
     stream = new CSaveStream;
-    stream->f_0191c4(0x80000);
-    stream->f_019264(&D_23bab4);
-    stream->f_0192f8();
-    D_1e38f4.f_00612c();
+    stream->Allocate(0x80000);
+    stream->AddItem(&g_replaySaveData);
+    stream->WriteAll();
+    g_saveDataDialog.InitRequest();
     unsigned char *buf = stream->buf;
-    D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
-    D_1e38f4.f_0061b0(D_23bab4.f_019494(), D_23bab4.Text1(), replayText);
+    g_saveDataDialog.SetBuffer(buf, 0x4000, stream->TotalSize());
+    g_saveDataDialog.SetTexts(g_replaySaveData.GameTitle(), g_replaySaveData.Text1(), replayText);
     p = FindNamedData((CSequence *)ld, "RIcon0");
-    int icon0 = FindFileIndex("RIcon0", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006260(p, g_fileTable[icon0].size);
+    int icon0 = FindFileIndex("RIcon0", AddLanguageSuffix("ResultMenu"));
+    g_saveDataDialog.SetIcon(p, g_fileTable[icon0].size);
     p = FindNamedData((CSequence *)ld, "RIcon1");
-    int icon1 = FindFileIndex("RIcon1", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006274(p, g_fileTable[icon1].size);
+    int icon1 = FindFileIndex("RIcon1", AddLanguageSuffix("ResultMenu"));
+    g_saveDataDialog.SetAnimatedIcon(p, g_fileTable[icon1].size);
     q = FindNamedData((CSequence *)ld, "Pic");
-    int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006288(q, g_fileTable[pic].size);
-    D_1e38f4.f_00629c();
-    D_1e38f4.f_0064dc(100, 99);
-    D_1e38f4.f_006664();
+    int pic = FindFileIndex("Pic", AddLanguageSuffix("ResultMenu"));
+    g_saveDataDialog.SetBackground(q, g_fileTable[pic].size);
+    g_saveDataDialog.ClearBackgroundSound();
+    g_saveDataDialog.PrepareSaveList(100, 99);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01b1ac us f_01b1ac
+/* @implements 0x01b1ac us _ZN11MemoryStick14StepReplaySaveEv
    WHAT IT DOES: Runs the replay save dialog for a frame and, when it has closed, records its
    result. Returns whether the dialog has closed. */
-int MemoryStick::f_01b1ac()
+int MemoryStick::StepReplaySave()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110381:
         case (int)0x80110382:
@@ -1051,42 +1057,42 @@ int MemoryStick::f_01b1ac()
     return r;
 }
 
-/* @implements 0x01b284 us f_01b284
+/* @implements 0x01b284 us _ZN11MemoryStick15StartReplayLoadEv
    WHAT IT DOES: Starts loading a replay into the given buffer: opens the load dialog on a list
    of 99 slots. */
-void MemoryStick::f_01b284()
+void MemoryStick::StartReplayLoad()
 {
     replay = new Sequence::CReplaySaveData;
     replay->data = replayData;
     replay->size = replaySize;
     stream = new CSaveStream;
-    stream->f_0191c4(0x80000);
-    stream->f_019264(replay);
-    D_1e38f4.f_00612c();
-    D_1e38f4.f_0061a0(stream->buf, 0x80000, 0x80000);
-    D_1e38f4.f_0061b0(D_23bab4.f_019494(), D_23bab4.Text1(), D_23bab4.Text2());
-    D_1e38f4.f_006260(0, 0);
-    D_1e38f4.f_006274(0, 0);
-    D_1e38f4.f_006288(0, 0);
-    D_1e38f4.f_006420(100, 99);
-    D_1e38f4.f_006664();
+    stream->Allocate(0x80000);
+    stream->AddItem(replay);
+    g_saveDataDialog.InitRequest();
+    g_saveDataDialog.SetBuffer(stream->buf, 0x80000, 0x80000);
+    g_saveDataDialog.SetTexts(g_replaySaveData.GameTitle(), g_replaySaveData.Text1(), g_replaySaveData.Text2());
+    g_saveDataDialog.SetIcon(0, 0);
+    g_saveDataDialog.SetAnimatedIcon(0, 0);
+    g_saveDataDialog.SetBackground(0, 0);
+    g_saveDataDialog.PrepareLoadList(100, 99);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01b3b8 us f_01b3b8
+/* @implements 0x01b3b8 us _ZN11MemoryStick14StepReplayLoadEv
    WHAT IT DOES: Runs the replay load dialog for a frame. When it has closed, records its
    result and, if the replay is intact, its size; damaged data is reported as broken. Returns
    whether the dialog has closed. */
-int MemoryStick::f_01b3b8()
+int MemoryStick::StepReplayLoad()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110301:
         case (int)0x80110302:
@@ -1099,8 +1105,8 @@ int MemoryStick::f_01b3b8()
             missing = 1;
             break;
         }
-        if (f_01a900()) {
-            if (!stream->f_0193a8()) {
+        if (Succeeded()) {
+            if (!stream->ReadAll()) {
                 loadedSize = replay->size;
             } else {
                 broken = 1;
@@ -1113,7 +1119,7 @@ int MemoryStick::f_01b3b8()
     return r;
 }
 
-/* @draft 0x01b4e8 us f_01b4e8
+/* @draft 0x01b4e8 us _ZN11MemoryStick14StartGhostSaveEi
    WHAT IT DOES: Starts saving a ghost to the given course's slot: writes it into a new stream
    and opens the save dialog with the ghost's texts and the result menu's icons and
    picture.
@@ -1124,48 +1130,48 @@ int MemoryStick::f_01b3b8()
    fixes the slot (s6) but then p takes s4 ahead of ld; retail's mix (ld s4, p s5, slot s6)
    needs the slot to be a global-alloc pseudo, and what makes it one is not found ('slot += 200;'
    at the top compiles identically: the add is folded into one set). */
-void MemoryStick::f_01b4e8(int slot)
+void MemoryStick::StartGhostSave(int slot)
 {
     char *ld = g_sequence;
-    D_23bab4.data = replayData;
-    D_23bab4.size = replaySize;
+    g_replaySaveData.data = replayData;
+    g_replaySaveData.size = replaySize;
     stream = new CSaveStream;
-    stream->f_0191c4(0x80000);
-    stream->f_019264(&D_23bab4);
-    stream->f_0192f8();
-    D_1e38f4.f_00612c();
+    stream->Allocate(0x80000);
+    stream->AddItem(&g_replaySaveData);
+    stream->WriteAll();
+    g_saveDataDialog.InitRequest();
     unsigned char *buf = stream->buf;
-    D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
-    const char *title = D_23bab4.f_019494();
-    D_1e38f4.f_0061b0(title, D_1d16a8[GetLanguage()], replayText);
+    g_saveDataDialog.SetBuffer(buf, 0x4000, stream->TotalSize());
+    const char *title = g_replaySaveData.GameTitle();
+    g_saveDataDialog.SetTexts(title, g_replaySavedataTitleText[GetLanguage()], replayText);
     void *p, *q;
     p = FindNamedData((CSequence *)ld, "GIcon0");
-    int icon0 = FindFileIndex("GIcon0", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006260(p, g_fileTable[icon0].size);
+    int icon0 = FindFileIndex("GIcon0", AddLanguageSuffix("ResultMenu"));
+    g_saveDataDialog.SetIcon(p, g_fileTable[icon0].size);
     p = FindNamedData((CSequence *)ld, "GIcon1");
-    int icon1 = FindFileIndex("GIcon1", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006274(p, g_fileTable[icon1].size);
+    int icon1 = FindFileIndex("GIcon1", AddLanguageSuffix("ResultMenu"));
+    g_saveDataDialog.SetAnimatedIcon(p, g_fileTable[icon1].size);
     q = FindNamedData((CSequence *)ld, "Pic");
-    int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
-    D_1e38f4.f_006288(q, g_fileTable[pic].size);
-    D_1e38f4.f_0063fc(slot + 200);
-    D_1e38f4.f_006664();
+    int pic = FindFileIndex("Pic", AddLanguageSuffix("ResultMenu"));
+    g_saveDataDialog.SetBackground(q, g_fileTable[pic].size);
+    g_saveDataDialog.PrepareSave(slot + 200);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01b6fc us f_01b6fc
+/* @implements 0x01b6fc us _ZN11MemoryStick13StepGhostSaveEv
    WHAT IT DOES: Runs the ghost save dialog for a frame and, when it has closed, records its
    result. Returns whether the dialog has closed. */
-int MemoryStick::f_01b6fc()
+int MemoryStick::StepGhostSave()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110381:
         case (int)0x80110382:
@@ -1180,42 +1186,42 @@ int MemoryStick::f_01b6fc()
     return r;
 }
 
-/* @implements 0x01b7d4 us f_01b7d4
+/* @implements 0x01b7d4 us _ZN11MemoryStick14StartGhostLoadEi
    WHAT IT DOES: Starts loading the ghost of the given course into the given buffer, without a
    dialog. */
-void MemoryStick::f_01b7d4(int slot)
+void MemoryStick::StartGhostLoad(int slot)
 {
     replay = new Sequence::CReplaySaveData;
     replay->data = replayData;
     replay->size = replaySize;
     stream = new CSaveStream;
-    stream->f_0191c4(0x80000);
-    stream->f_019264(replay);
-    D_1e38f4.f_00612c();
-    D_1e38f4.f_0061a0(stream->buf, 0x80000, 0x80000);
-    const char *title = D_23bab4.f_019494();
-    D_1e38f4.f_0061b0(title, D_1d16a8[GetLanguage()], D_23bab4.Text2());
-    D_1e38f4.f_006260(0, 0);
-    D_1e38f4.f_006274(0, 0);
-    D_1e38f4.f_006288(0, 0);
-    D_1e38f4.f_006394(slot + 200);
-    D_1e38f4.f_006664();
+    stream->Allocate(0x80000);
+    stream->AddItem(replay);
+    g_saveDataDialog.InitRequest();
+    g_saveDataDialog.SetBuffer(stream->buf, 0x80000, 0x80000);
+    const char *title = g_replaySaveData.GameTitle();
+    g_saveDataDialog.SetTexts(title, g_replaySavedataTitleText[GetLanguage()], g_replaySaveData.Text2());
+    g_saveDataDialog.SetIcon(0, 0);
+    g_saveDataDialog.SetAnimatedIcon(0, 0);
+    g_saveDataDialog.SetBackground(0, 0);
+    g_saveDataDialog.PrepareAutoLoad(slot + 200);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01b91c us f_01b91c
+/* @implements 0x01b91c us _ZN11MemoryStick13StepGhostLoadEv
    WHAT IT DOES: Runs the ghost load for a frame, like the replay load. Returns whether it has
    finished. */
-int MemoryStick::f_01b91c()
+int MemoryStick::StepGhostLoad()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110301:
         case (int)0x80110302:
@@ -1228,8 +1234,8 @@ int MemoryStick::f_01b91c()
             missing = 1;
             break;
         }
-        if (f_01a900()) {
-            if (!stream->f_0193a8()) {
+        if (Succeeded()) {
+            if (!stream->ReadAll()) {
                 loadedSize = replay->size;
             } else {
                 broken = 1;
@@ -1242,29 +1248,29 @@ int MemoryStick::f_01b91c()
     return r;
 }
 
-/* @implements 0x01ba4c us f_01ba4c
+/* @implements 0x01ba4c us _ZN11MemoryStick19StartFreeSpaceQueryEv
    WHAT IT DOES: Starts asking the system how much space the memory stick has. */
-void MemoryStick::f_01ba4c()
+void MemoryStick::StartFreeSpaceQuery()
 {
-    D_1e38f4.f_00612c();
-    D_1e38f4.f_006658();
-    D_1e38f4.f_006664();
+    g_saveDataDialog.InitRequest();
+    g_saveDataDialog.PrepareSizeQuery();
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01ba88 us f_01ba88
+/* @implements 0x01ba88 us _ZN11MemoryStick18StepFreeSpaceQueryEv
    WHAT IT DOES: Runs the space query for a frame and, when it has finished, records whether
    the memory stick is missing or unusable. Returns whether it has finished. */
-int MemoryStick::f_01ba88()
+int MemoryStick::StepFreeSpaceQuery()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110341:
         case (int)0x80110342:
@@ -1286,40 +1292,40 @@ int MemoryStick::f_01ba88()
     return r;
 }
 
-/* @implements 0x01bb3c us f_01bb3c
+/* @implements 0x01bb3c us _ZN11MemoryStick11StartVerifyEv
    WHAT IT DOES: Starts reading the saved game back without a dialog, to compare it with the
    game's state. */
-void MemoryStick::f_01bb3c()
+void MemoryStick::StartVerify()
 {
     game = new Sequence::CGameSaveData;
     stream = new CSaveStream;
-    stream->f_0191c4(0x4000);
-    stream->f_019264(game);
-    D_1e38f4.f_00612c();
-    D_1e38f4.f_0061a0(stream->buf, 0x4000, 0x4000);
-    D_1e38f4.f_0061b0(g_gameSaveData.f_019494(), g_gameSaveData.Text1(), g_gameSaveData.Text2());
-    D_1e38f4.f_006260(0, 0);
-    D_1e38f4.f_006274(0, 0);
-    D_1e38f4.f_006288(0, 0);
-    D_1e38f4.f_006394(0);
-    D_1e38f4.f_006664();
+    stream->Allocate(0x4000);
+    stream->AddItem(game);
+    g_saveDataDialog.InitRequest();
+    g_saveDataDialog.SetBuffer(stream->buf, 0x4000, 0x4000);
+    g_saveDataDialog.SetTexts(g_gameSaveData.GameTitle(), g_gameSaveData.Text1(), g_gameSaveData.Text2());
+    g_saveDataDialog.SetIcon(0, 0);
+    g_saveDataDialog.SetAnimatedIcon(0, 0);
+    g_saveDataDialog.SetBackground(0, 0);
+    g_saveDataDialog.PrepareAutoLoad(0);
+    g_saveDataDialog.OpenDialog();
 }
 
-/* @implements 0x01bc5c us f_01bc5c
+/* @implements 0x01bc5c us _ZN11MemoryStick10StepVerifyEv
    WHAT IT DOES: Runs that read for a frame. When it has finished, records its result and
    reports the saved game as broken if it is damaged or is not the game's own save (its time
    and random identity differ). Returns whether it has finished. */
-int MemoryStick::f_01bc5c()
+int MemoryStick::StepVerify()
 {
-    int r = D_1e38f4.f_006680();
+    int r = g_saveDataDialog.StepDialog();
 
     if (r) {
-        D_1e38f4.f_006728();
+        g_saveDataDialog.OnDialogClosed();
         noStick = 0;
         full = 0;
         missing = 0;
         broken = 0;
-        result = D_1e38f4.result;
+        result = g_saveDataDialog.result;
         switch (result) {
         case (int)0x80110301:
         case (int)0x80110302:
@@ -1331,13 +1337,13 @@ int MemoryStick::f_01bc5c()
             missing = 1;
             break;
         }
-        if (f_01a900()) {
-            if (!stream->f_0193a8()) {
-                if (g_gameSaveData.m15744 != game->m15744 || g_gameSaveData.m15748 != game->m15748
-                    || g_gameSaveData.m15752 != game->m15752)
+        if (Succeeded()) {
+            if (!stream->ReadAll()) {
+                if (g_gameSaveData.createdTickHigh != game->createdTickHigh || g_gameSaveData.createdTickLow != game->createdTickLow
+                    || g_gameSaveData.createdId != game->createdId)
                     broken = 1;
                 else
-                    f_00600c();
+                    ClearStickInserted();
             } else {
                 broken = 1;
                 result = 0x80110306;

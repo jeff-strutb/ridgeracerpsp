@@ -1,0 +1,30 @@
+addr,name,evidence
+0x00612c,_ZN9CSaveData11InitRequestEv,src/system/SaveData.cpp: clears the save data request and fills the dialog common settings
+0x0061a0,_ZN9CSaveData9SetBufferEPvii,src/system/SaveData.cpp: sets the buffer the saved game is written from or read into
+0x0061b0,_ZN9CSaveData8SetTextsEPKcS1_S1_,"src/system/SaveData.cpp: sets the game title, the save title and the details the system shows"
+0x006260,_ZN9CSaveData7SetIconEPvi,src/system/SaveData.cpp: sets the icon image shown for the save
+0x006274,_ZN9CSaveData15SetAnimatedIconEPvi,src/system/SaveData.cpp: sets the animated icon shown for the save
+0x006288,_ZN9CSaveData13SetBackgroundEPvi,src/system/SaveData.cpp: sets the background picture shown behind the save
+0x00629c,_ZN9CSaveData20ClearBackgroundSoundEv,src/system/SaveData.cpp: gives the save no background sound
+0x006394,_ZN9CSaveData15PrepareAutoLoadEi,src/system/SaveData.cpp: prepares an automatic load of one slot
+0x0063b4,_ZN9CSaveData15PrepareAutoSaveEi,src/system/SaveData.cpp: prepares an automatic save to one slot
+0x0063d8,_ZN9CSaveData11PrepareLoadEi,src/system/SaveData.cpp: prepares a load of one slot through the dialog
+0x0063fc,_ZN9CSaveData11PrepareSaveEi,src/system/SaveData.cpp: prepares a save to one slot through the dialog
+0x006420,_ZN9CSaveData15PrepareLoadListEii,src/system/SaveData.cpp: prepares a load dialog listing count slots from first
+0x0064dc,_ZN9CSaveData15PrepareSaveListEii,src/system/SaveData.cpp: prepares a save dialog listing count slots from first
+0x006658,_ZN9CSaveData16PrepareSizeQueryEv,src/system/SaveData.cpp: switches the request to the size query mode
+0x006664,_ZN9CSaveData10OpenDialogEv,src/system/SaveData.cpp: opens the system save data dialog with the prepared request
+0x006680,_ZN9CSaveData10StepDialogEv,"src/system/SaveData.cpp: advances the save data dialog one frame, returns 1 once closed"
+0x006728,_ZN9CSaveData14OnDialogClosedEv,src/system/SaveData.cpp: empty; called by every Step* of the memory stick when the dialog has closed
+0x01c7a4,_ZN6CSound16SetVolumePercentEii,src/sound/Sound.cpp: sets one of the eight volumes to a percentage of its default
+0x00600c,ClearStickInserted,src/system/MemoryStickEvent.c: forgets that a memory stick was inserted
+0x237d00,g_savedGameCopy,src/sequence/GameSaveData.cpp: copy of g_gameSaveData taken at the last save or load; HasUnsavedChanges compares them byte by byte
+0x23bab4,g_replaySaveData,src/sequence/GameSaveData.cpp: the replay or ghost object a memory stick request streams (CReplaySaveData constructed by this file static init)
+0x1e38f4,g_saveDataDialog,src/sequence/GameSaveData.cpp: the CSaveData request object every memory stick Start*/Step* drives
+0x2301d4,g_menuPackage,"src/sequence/GameSaveData.cpp: package searched for Icon0, Icon1 and Pic for the save dialog (StartSave uses the MainMenuSwg entries)"
+0x1d1654,g_gameTitleText,src/sequence/GameSaveData.cpp: per language game title text: GameTitle returns it indexed by GetLanguage()
+0x1d1670,g_saveTitleText,src/sequence/GameSaveData.cpp: per language title of the saved game: CGameSaveData::Text1 returns it indexed by GetLanguage()
+0x1d168c,g_replayTitleText,src/sequence/GameSaveData.cpp: per language title of a replay: CReplaySaveData::Text1
+0x1d16a8,g_replaySavedataTitleText,src/sequence/GameSaveData.cpp: per language savedata title passed to SetTexts by the replay and ghost saves
+0x1d16c4,g_saveDetailText,"src/sequence/GameSaveData.cpp: per language detail format: CGameSaveData::Text2/CReplaySaveData::Text2, and the sprintf format of the save details with name and distance"
+0x1d16e0,g_defaultPlayerNames,src/sequence/GameSaveData.cpp: ten seven character default names; InitNewGame picks one with the game mode job random number
