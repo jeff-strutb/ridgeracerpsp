@@ -8,6 +8,7 @@
 struct GuList {
     unsigned int *start;
     unsigned int *current;
+    int prev;
 };
 
 /* The callbacks and the signal log kept by the GE callbacks. */
@@ -277,6 +278,62 @@ void GuTerm(void)
 {
     sceKernelDeleteEventFlag(D_282870);
     sceGeUnsetCallback(D_282874);
+}
+
+/* @implements 0x116258 us f_116258
+   WHAT IT DOES: (sceGuFinish) Closes the display list being built: ends it with the finish (command 15) or call-return commands, lets the GE run, goes back to the enclosing list and returns the size of the closed one in bytes.
+   HOW: list types 0 and 2 end with command 15 and a stall on 12; call mode 1 with commands 14 and 12; otherwise command 11 alone.
+   WAITS: no
+   entry: id; exit: bytes written to the closed list */
+int f_116258(void)
+{
+    struct GuList *l;
+    int idx, cur, st;
+    if (D_28288c == 0 || D_28288c == 2) {
+        GuPutCommand(15, 0);
+        GuPutAndStall(12, 0);
+    } else if (D_282898 == 1) {
+        GuPutCommand(14, 0x120000);
+        GuPutCommand(12, 0);
+        GuPutAndStall(0, 0);
+    } else {
+        GuPutCommand(11, 0);
+    }
+    l = D_282888;
+    idx = l->prev;
+    st = (int)l->start;
+    cur = (int)l->current;
+    D_28288c = idx;
+    D_282888 = (struct GuList *)&D_282724[idx];
+    return cur - st;
+}
+
+/* @implements 0x11632c us f_11632c
+   WHAT IT DOES: (sceGuFinishId) Closes the display list being built: ends it with the finish (command 15) or call-return commands, lets the GE run, goes back to the enclosing list and returns the size of the closed one in bytes.
+   HOW: list types 0 and 2 end with command 15 and a stall on 12; call mode 1 with commands 14 and 12; otherwise command 11 alone.
+   WAITS: no
+   entry: id; exit: bytes written to the closed list */
+int f_11632c(unsigned short id)
+{
+    struct GuList *l;
+    int idx, cur, st;
+    if (D_28288c == 0 || D_28288c == 2) {
+        GuPutCommand(15, id);
+        GuPutAndStall(12, 0);
+    } else if (D_282898 == 1) {
+        GuPutCommand(14, 0x120000);
+        GuPutCommand(12, 0);
+        GuPutAndStall(0, 0);
+    } else {
+        GuPutCommand(11, 0);
+    }
+    l = D_282888;
+    idx = l->prev;
+    st = (int)l->start;
+    cur = (int)l->current;
+    D_28288c = idx;
+    D_282888 = (struct GuList *)&D_282724[idx];
+    return cur - st;
 }
 
 /* @implements 0x116404 us GuCallMode
@@ -672,7 +729,7 @@ void f_117f20(int a, int b, int c, int d)
    HOW: middle = (a + b) / 2 as a float.
    WAITS: no
    entry: a, b; exit: none */
-void f_117fb4(int a, int b)
+void f_117fb4(int a, int b, int c)
 {
     struct GuContext *x = &D_282724[D_28288c];
     float mid, d, e;
