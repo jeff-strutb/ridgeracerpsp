@@ -3,28 +3,28 @@
    lookup kept beside them. */
 
 /* Nonzero when speeds are shown in miles per hour. */
-extern signed char D_2413b0;
+extern signed char g_speedUnitMph;
 
-/* @implements 0x06b6fc us f_06b6fc
+/* @implements 0x06b6fc us SetSpeedUnitMph
    WHAT IT DOES: Sets the speed unit flag (nonzero for miles per hour). */
-void f_06b6fc(int mph)
+void SetSpeedUnitMph(int mph)
 {
-    D_2413b0 = mph;
+    g_speedUnitMph = mph;
 }
 
-/* @implements 0x06b708 us f_06b708
+/* @implements 0x06b708 us GetSpeedUnitMph
    WHAT IT DOES: Returns the speed unit flag. */
-int f_06b708(void)
+int GetSpeedUnitMph(void)
 {
-    return D_2413b0;
+    return g_speedUnitMph;
 }
 
-/* @implements 0x06b714 us f_06b714
+/* @implements 0x06b714 us ConvertSpeed
    WHAT IT DOES: Converts a speed in kilometres per hour into the chosen unit: divided by
    1.609344 (and truncated) when miles per hour are selected, unchanged otherwise. */
-int f_06b714(int kmh)
+int ConvertSpeed(int kmh)
 {
-    if (D_2413b0)
+    if (g_speedUnitMph)
         return (int)((float)kmh / 1.609344f);
     return kmh;
 }

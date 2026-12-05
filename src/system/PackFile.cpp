@@ -23,18 +23,18 @@ class PackFile {
 public:
     PackFile();
     PackFile(void *data);
-    void f_0299f8(void *data);
-    void f_029a18();
-    int f_029a44();
-    int f_029a4c(int i);
-    void *f_029a60(int i);
-    void *f_029a7c(const char *name);
-    const char *f_029b20(int i);
+    void Attach(void *data);
+    void ReadHeader();
+    int GetEntryCount();
+    int GetEntrySize(int i);
+    void *GetEntryData(int i);
+    void *FindEntryByName(const char *name);
+    const char *GetEntryName(int i);
 
-    char *m0;
-    const char *m4;
-    PackEntry *m8;
-    int m12;
+    char *base;
+    const char *names;
+    PackEntry *entries;
+    int count;
     int m16;
 };
 
@@ -44,7 +44,7 @@ public:
    WHAT IT DOES: Makes an empty reader with no pack attached (complete object constructor). */
 PackFile::PackFile()
 {
-    m0 = 0;
+    base = 0;
 }
 
 /* @implements 0x0299c0 us _ZN8PackFileC2EPv
@@ -53,61 +53,61 @@ PackFile::PackFile()
    WHAT IT DOES: Makes a reader over the given pack (complete object constructor). */
 PackFile::PackFile(void *data)
 {
-    f_0299f8(data);
+    Attach(data);
 }
 
-/* @implements 0x0299f8 us f_0299f8
+/* @implements 0x0299f8 us _ZN8PackFile6AttachEPv
    WHAT IT DOES: Attaches the reader to a pack in memory and reads its header. */
-void PackFile::f_0299f8(void *data)
+void PackFile::Attach(void *data)
 {
-    m0 = (char *)data;
-    f_029a18();
+    base = (char *)data;
+    ReadHeader();
 }
 
-/* @implements 0x029a18 us f_029a18
+/* @implements 0x029a18 us _ZN8PackFile10ReadHeaderEv
    WHAT IT DOES: Reads the pack header: where the entry records and the name table are, and
    how many entries there are. */
-void PackFile::f_029a18()
+void PackFile::ReadHeader()
 {
-    PackHeader *h = (PackHeader *)m0;
-    m8 = h->entries;
-    m12 = h->count;
+    PackHeader *h = (PackHeader *)base;
+    entries = h->entries;
+    count = h->count;
     m16 = h->m4;
-    m4 = m0 + h->names;
+    names = base + h->names;
 }
 
-/* @implements 0x029a44 us f_029a44
+/* @implements 0x029a44 us _ZN8PackFile13GetEntryCountEv
    WHAT IT DOES: Returns the number of entries. */
-int PackFile::f_029a44()
+int PackFile::GetEntryCount()
 {
-    return m12;
+    return count;
 }
 
-/* @implements 0x029a4c us f_029a4c
+/* @implements 0x029a4c us _ZN8PackFile12GetEntrySizeEi
    WHAT IT DOES: Returns the size of entry i. */
-int PackFile::f_029a4c(int i)
+int PackFile::GetEntrySize(int i)
 {
-    return m8[i].size;
+    return entries[i].size;
 }
 
-/* @implements 0x029a60 us f_029a60
+/* @implements 0x029a60 us _ZN8PackFile12GetEntryDataEi
    WHAT IT DOES: Returns the address of entry i's data. */
-void *PackFile::f_029a60(int i)
+void *PackFile::GetEntryData(int i)
 {
-    return m0 + m8[i].offset;
+    return base + entries[i].offset;
 }
 
-/* @implements 0x029a7c us f_029a7c
+/* @implements 0x029a7c us _ZN8PackFile15FindEntryByNameEPKc
    WHAT IT DOES: Looks an entry up by name and returns its data, or 0 if no entry has that
    name. */
-void *PackFile::f_029a7c(const char *name)
+void *PackFile::FindEntryByName(const char *name)
 {
-    const char *s = m4;
+    const char *s = names;
     int i;
 
-    for (i = 0; i < m12; i++) {
+    for (i = 0; i < count; i++) {
         if (strcmp(s, name) == 0)
-            return f_029a60(i);
+            return GetEntryData(i);
         while (*s)
             s++;
         s++;
@@ -115,11 +115,11 @@ void *PackFile::f_029a7c(const char *name)
     return 0;
 }
 
-/* @implements 0x029b20 us f_029b20
+/* @implements 0x029b20 us _ZN8PackFile12GetEntryNameEi
    WHAT IT DOES: Returns the name of entry i. */
-const char *PackFile::f_029b20(int i)
+const char *PackFile::GetEntryName(int i)
 {
-    const char *s = m4;
+    const char *s = names;
     int j;
 
     for (j = 0; j < i; j++) {

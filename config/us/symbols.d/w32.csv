@@ -42,28 +42,28 @@ addr,name,evidence
 0x0a0bfc,Mat34ToQuat,converts a 3x4 matrix to a quaternion: the first step of Mat34SlerpToQuat (src/system/RotationMath.cpp) before interpolating toward q
 0x09a86c,Atan2PolyUnchecked,"two argument arctangent of y over x by the polynomial, without the near-zero test of Atan2Poly (src/system/FastMath.c doc); RotationMath.cpp uses it for the Euler angles"
 0x09f92c,_ZN5Mat34C1ERK5Euler,"Mat34 constructor from Euler angles (complete object form), called on uninitialised storage by Mat43p::Mat43p(Euler) (src/system/Matrix43p.cpp)"
-0x088338,_ZN13CAdhocControl8GetStateEv,"CAdhocControl::f_088338 returns the state (src/system/AdhocControl.cpp doc: Returns the state); CNetSession compares it with 5 (connected) before every socket call"
-0x088340,_ZN13CAdhocControl12GetScanCountEv,"CAdhocControl::f_088340 returns the number of consoles the last scan found on the channel (src/system/AdhocControl.cpp doc); CNetSession::WaitForAdhoc tests it > 0"
+0x088338,_ZN13CAdhocControl8GetStateEv,CAdhocControl::f_088338 returns the state (src/system/AdhocControl.cpp doc: Returns the state); CNetSession compares it with 5 (connected) before every socket call
+0x088340,_ZN13CAdhocControl12GetScanCountEv,CAdhocControl::f_088340 returns the number of consoles the last scan found on the channel (src/system/AdhocControl.cpp doc); CNetSession::WaitForAdhoc tests it > 0
 0x0884f0,_ZN13CAdhocControl7BringUpEv,"CAdhocControl::f_0884f0 brings ad hoc networking up: net, adhoc and adhocctl libraries, handler, channel (src/system/AdhocControl.cpp doc); CNetSession::Start calls it when networking is down"
 0x0886c0,_ZN13CAdhocControl9JoinGroupEv,"CAdhocControl::f_0886c0 joins the game's ad hoc group, bringing networking up first when it is down (src/system/AdhocControl.cpp doc)"
-0x0889d0,_ZN13CAdhocControl6UpdateEv,"CAdhocControl::f_0889d0 per frame: while scanning checks for the scan result (src/system/AdhocControl.cpp doc); CNetSession::NetSessionFrame calls it first each frame"
+0x0889d0,_ZN13CAdhocControl6UpdateEv,CAdhocControl::f_0889d0 per frame: while scanning checks for the scan result (src/system/AdhocControl.cpp doc); CNetSession::NetSessionFrame calls it first each frame
 0x088a10,_ZN13CAdhocControl8ShutDownEv,"CAdhocControl::f_088a10 takes ad hoc networking down: leaves the group, removes the handler, shuts the libraries (src/system/AdhocControl.cpp doc); CNetSession::End calls it last"
-0x241e98,g_adhocControl,"the single CAdhocControl object (src/system/AdhocControl.cpp: The single instance is D_241e98)"
-0x241760,g_gamePacketProc,"the GamePacketProc object whose Receive (0x083328) CNetSession::ReceiveAndDispatch calls for type 5 packets (src/system/GamePacketProc.cpp: GamePacketProc D_241760)"
+0x241e98,g_adhocControl,the single CAdhocControl object (src/system/AdhocControl.cpp: The single instance is D_241e98)
+0x241760,g_gamePacketProc,the GamePacketProc object whose Receive (0x083328) CNetSession::ReceiveAndDispatch calls for type 5 packets (src/system/GamePacketProc.cpp: GamePacketProc D_241760)
 0x1d3d1c,g_broadcastMac,"ff ff ff ff ff ff: the ad hoc broadcast MAC address CNetSession sends its table, entry, state and record packets to (read from the binary)"
 0x082fec,DecodePacketHeader,"decodes a packet header: data type from bits 8 to 15 selects the queue and size from the table, the low byte is the channel (src/system/GamePacketProc.cpp doc); declared extern C by src/race/NetRacePacket.cpp"
-0x10bdac,GetProductCode,"returns the product code string D_1d77a8 (src/sound/NuSound.c doc); CSaveData::SetGameName copies it into the save request as the game name (src/system/SaveData.cpp)"
-0x1e8ec0,g_stickInserted,"byte set to 1 by the memory stick driver callback on an insertion event and cleared by 0x00600c; WasStickInserted returns it (src/system/MemoryStickEvent.c)"
+0x10bdac,GetProductCode,returns the product code string D_1d77a8 (src/sound/NuSound.c doc); CSaveData::SetGameName copies it into the save request as the game name (src/system/SaveData.cpp)
+0x1e8ec0,g_stickInserted,byte set to 1 by the memory stick driver callback on an insertion event and cleared by 0x00600c; WasStickInserted returns it (src/system/MemoryStickEvent.c)
 0x1e38f4,g_saveData,"the single CSaveData object (src/system/SaveData.cpp: CSaveData D_1e38f4, constructed at startup by the file's static initializer)"
 0x0af678,PolySetLoad,"loads a polygon set from its data block: the count, the cell list and the triangle table (src/race/PolySetQuery.cpp doc); CourseAreas::Setup calls it once for the road set and once for the run-off set"
-0x0af9c4,PolySetFindTriangleWithHeight,"the triangle query of 0x0af788 that also returns the height of the triangle under the point through h (src/race/PolySetQuery.cpp doc); CourseAreas::GetGroundHeight reads the road set with it"
+0x0af9c4,PolySetFindTriangleWithHeight,the triangle query of 0x0af788 that also returns the height of the triangle under the point through h (src/race/PolySetQuery.cpp doc); CourseAreas::GetGroundHeight reads the road set with it
 0x0b0234,PolySetFindHeight,"the height query: id of the triangle under a point and its height through h, 0xffff for none (src/race/PolySetQuery.cpp doc); CourseAreas falls back to the run-off set with it"
-0x0b0d98,PolySetGetNormal,"returns the unit normal of the cell with the given id of the set (src/race/PolySetQuery.cpp doc); CourseAreas::GetGroundHeightAndNormal returns it as the ground normal"
-0x099efc,SinPolyReduced,"sine by a degree 11 polynomial after reducing the angle by the nearest multiple of pi (src/system/FastMath.c doc)"
-0x09a07c,CosPolyReduced,"cosine by a degree 10 polynomial after reducing the angle by the nearest multiple of pi (src/system/FastMath.c doc)"
-0x09a218,TanPoly,"tangent: reduces the angle by the nearest multiple of a quarter turn and takes a rational approximation (src/system/FastMath.c doc)"
-0x0d5f78,_ZN12CourseEvents11FindSectionEi,"CourseEvents::FindSection(int dist): the full mangled name of the method src/race/CourseEvents.cpp tags as _ZN12CourseEvents11FindSection; CourseAreas::PlaceAlongWalls calls it for the sector of a road point"
-0x2456c4,g_intHalfPeriod2,"half of g_intPeriod2: CourseAreas::Setup stores the run-off count (m) shifted right by one (src/race/CourseAreas.cpp)"
+0x0b0d98,PolySetGetNormal,returns the unit normal of the cell with the given id of the set (src/race/PolySetQuery.cpp doc); CourseAreas::GetGroundHeightAndNormal returns it as the ground normal
+0x099efc,SinPolyReduced,sine by a degree 11 polynomial after reducing the angle by the nearest multiple of pi (src/system/FastMath.c doc)
+0x09a07c,CosPolyReduced,cosine by a degree 10 polynomial after reducing the angle by the nearest multiple of pi (src/system/FastMath.c doc)
+0x09a218,TanPoly,tangent: reduces the angle by the nearest multiple of a quarter turn and takes a rational approximation (src/system/FastMath.c doc)
+0x0d5f78,_ZN12CourseEvents11FindSectionEi,CourseEvents::FindSection(int dist): the full mangled name of the method src/race/CourseEvents.cpp tags as _ZN12CourseEvents11FindSection; CourseAreas::PlaceAlongWalls calls it for the sector of a road point
+0x2456c4,g_intHalfPeriod2,half of g_intPeriod2: CourseAreas::Setup stores the run-off count (m) shifted right by one (src/race/CourseAreas.cpp)
 0x0e1fc8,CourseAreas8f_0e1fc8,"former tag name of _ZN11CourseAreas9SetupRoadEP9RoadPointjP6Danmen, still used by src/race/RcoViewer.cpp"
 0x0e1ff8,CourseAreas8f_0e1ff8,"former tag name of _ZN11CourseAreas14GetCenterPointEfPfS0_S0_, still used by src/race/CourseRoadLine.cpp"
 0x0e2260,CourseAreas8f_0e2260,"former tag name of _ZN11CourseAreas15GetPointHeadingEi, still used by src/race/CourseRoadLine.cpp, src/race/RidgeComcar.cpp"
@@ -76,13 +76,14 @@ addr,name,evidence
 0x0e2f9c,CourseAreas8f_0e2f9c,"former tag name of _ZN11CourseAreas13ProjectOnRoadEiPfS0_ff, still used by src/race/CamScenery.cpp"
 0x0e3b3c,CourseAreas8f_0e3b3c,"former tag name of _ZN11CourseAreas15GetRingDistanceEff, still used by src/race/SkidMarks.cpp"
 0x02347c,FindTextureInfo,"finds the record of the texture with the given id, or 0 (src/rrbios/TextureInfo.cpp doc); src/system/Model.cpp looks up each primitive's textures with it"
-0x024a28,ForgetLastTexture,"forgets the last palette and texture selected (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it before writing model render state"
+0x024a28,ForgetLastTexture,forgets the last palette and texture selected (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it before writing model render state
 0x024a3c,WriteTextureSelectCached,"writes the palette load and texture select GE calls of a texture, skipping the one selected last (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it per primitive texture"
-0x10c1f8,nuSoundKeySetOnHandle,"starts a tone of a bank given by its handle with start settings and a volume (src/sound/NuSound.c doc); the sibling of nuSoundKeyOnHandle (0x10c158) as nuSoundKeySetOnID (0x10c09c) is of nuSoundKeyOnID (0x10c004); CSePlayer::PlayByHandle calls it"
+0x10c1f8,nuSoundKeySetOnHandle,starts a tone of a bank given by its handle with start settings and a volume (src/sound/NuSound.c doc); the sibling of nuSoundKeyOnHandle (0x10c158) as nuSoundKeySetOnID (0x10c09c) is of nuSoundKeyOnID (0x10c004); CSePlayer::PlayByHandle calls it
 0x27ee3c,g_sePlayer,"the single CSePlayer object (src/sound/SePlayer.cpp: Its one instance, D_27ee3c)"
 0x27f174,g_buses,"the 32 live mixer buses of 32 bytes (src/sound/SoundBus.cpp: BuildBuses fills them from g_busDefs, every accessor indexes it by bus number)"
 0x27f574,g_fxSlots,"the 32 FX slots in use, each the pointer to its FxDef and a dirty flag (src/sound/SoundBus.cpp BuildBuses, GetFxDef, TakeFxDirty)"
-0x27f674,g_busDefs,"the 32 bus definitions of 16 bytes the mixer configuration loads (src/sound/SoundBus.cpp: A bus definition as the configuration loads it)"
-0x27f874,g_fxDefs,"the 32 FX definitions of 136 bytes the mixer configuration loads (src/sound/SoundBus.cpp: An FX definition)"
+0x27f674,g_busDefs,the 32 bus definitions of 16 bytes the mixer configuration loads (src/sound/SoundBus.cpp: A bus definition as the configuration loads it)
+0x27f874,g_fxDefs,the 32 FX definitions of 136 bytes the mixer configuration loads (src/sound/SoundBus.cpp: An FX definition)
 0x280974,g_busGroups,"the group table of 64 words the mixer configuration loads, returned by GetBusGroups (src/sound/SoundBus.cpp)"
 0x280a74,g_sound3DParams,"the six 3D sound parameters the mixer configuration loads, returned by GetSound3DParams (src/sound/SoundBus.cpp)"
+0x2413b0,g_speedUnitMph,"signed byte, nonzero when speeds are shown in miles per hour; ConvertSpeed divides the km/h value by 1.609344 when it is set (src/race/SpeedUnit.c)"
