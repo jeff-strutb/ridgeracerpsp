@@ -864,12 +864,12 @@ extern "C" void f_0a7118(CarPhys *p, Vec4 v, const float *xs, const float *zs, i
         p->oz[i] = zs[i];
         p->px[i] = v.x + xs[i];
         p->pz[i] = v.z + zs[i];
-        PF(p, 336)[i] = v.y;
+        p->heightB[i] = v.y;
         p->wq[i].x = p->m72;
         p->wq[i].y = 1.0f;
         p->wq[i].z = p->m72;
         p->wq[i].w = 1.0f;
-        PF(p, 288)[i] = c;
+        p->course[i] = c;
     }
     float a = (zs[0] + zs[1]) * 0.5f;
     float b = (zs[2] + zs[3]) * 0.5f;
