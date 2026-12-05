@@ -20,7 +20,7 @@ public:
     virtual void f_07f5e0(int *arg) {}
     virtual void f_07f5e8() {}
     virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -136,7 +136,7 @@ public:
     virtual void Reset();
     virtual void f_07f5e0(int *arg);
     virtual void f_07f5e8();
-    virtual void f_07f5f8();
+    virtual void Stop();
 
     CView *View() { return (CView *)param.v[0]; }
     CCar *Car() { return (CCar *)param.v[2]; }
@@ -281,9 +281,9 @@ void CCamCarCheck::f_07f5e8()
     x->m744 = c->m2144;
 }
 
-/* @implements 0x0f3580 us _ZN7CamCtrl12CCamCarCheck8f_07f5f8Ev
+/* @implements 0x0f3580 us _ZN7CamCtrl12CCamCarCheck4StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
-void CCamCarCheck::f_07f5f8()
+void CCamCarCheck::Stop()
 {
 }
 
