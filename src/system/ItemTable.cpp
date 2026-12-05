@@ -15,11 +15,26 @@ struct IdMatch {
     bool operator()(const Item36 &item) const { return item.id == id; }
 };
 
-/* The selector's item array: first, one past the last, end of storage. */
+/* The selector's item array: first, one past the last, and the count. */
 struct ItemVec {
     Item36 *first;
     Item36 *last;
-    Item36 *cap;
+    int n;
+    ItemVec() : n(0) {}
+    ~ItemVec()
+    {
+        for (Item36 *q = first; q != last; ++q) {
+        }
+    }
+    void Init(Item36 *p, int cnt)
+    {
+        first = p;
+        last = p + cnt;
+        n = cnt;
+        if (last < first)
+            for (Item36 *q = last; q != first; ++q) {
+            }
+    }
     Item36 *begin() { return first; }
     Item36 *end() { return last; }
 };
@@ -102,14 +117,26 @@ struct HitQuery {
     bool taken;
 };
 
+struct SwgFile {
+    char *base;
+};
+
+/* Where one selector's items sit in the movie file: byte offset, count, and a start index. */
+struct ItemRecord {
+    int offset;
+    int count;
+    int start;
+};
+extern "C" int f_15ab74(SwgFile *file, int kind, const char *name);
+
 struct ItemSelector;
 typedef void (ItemSelector::*CommandHandler)(const Command *);
 extern CommandHandler D_1d8438[];
 
 struct ItemSelector {
     ItemOwner *owner;
-    int p4;
-    int p8;
+    void *p4;
+    ItemRecord *p8;
     ItemVec items;
     int p24;
     int current;
@@ -121,6 +148,7 @@ struct ItemSelector {
     void f_1603a0();
     void f_160250(HitQuery *q);
     void f_1601c4(const Command *c);
+    ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemRecord *rec);
 };
 
 extern "C" EventTable *f_15c014(ItemOwner *o, int id);
@@ -297,3 +325,26 @@ void ItemSelector::f_1601c4(const Command *c)
    WAITS: no
    entry: a0 = first, a1 = last, a2 = predicate by reference; exit: v0 = match or last */
 template Item36 *std::find_if<Item36 *, HitTest>(Item36 *, Item36 *, HitTest, std::random_access_iterator_tag);
+
+/* @draft 0x15fc18 us _ZN12ItemSelectorC2EP9ItemOwnerPvP7SwgFileiP10ItemRecord
+   WHAT IT DOES: builds a selector over the items of one record of the movie file and looks up its
+   three sounds by name ("_CANTPRESSBUTTON", "_CANTTHROUGHBUTTON", "_NOFOCUSRULE").
+   WAITS: no
+   NOTE: DRAFT, size and cleanup pad match, 18 of 64 words differ in order only: retail issues the
+   record's offset load (insn 57) before its count load (59) and the owner and current stores before
+   the file's base load; sched1 here ranks the count load first (priority 9 against 7, through the
+   x36 chain). The field types are settled: p4 and p8 are pointers (int fields would pin the record
+   loads behind the stores), p24 and current are int.
+   entry: this, owner, p4, file, p24, record; exit: this filled in */
+ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemRecord *rec)
+{
+    p24 = b;
+    current = rec->start;
+    owner = o;
+    p4 = a;
+    p8 = rec;
+    items.Init((Item36 *)(file->base + rec->offset), rec->count);
+    p44 = f_15ab74(file, 5, "_CANTPRESSBUTTON");
+    p48 = f_15ab74(file, 5, "_CANTTHROUGHBUTTON");
+    p52 = f_15ab74(file, 5, "_NOFOCUSRULE");
+}
