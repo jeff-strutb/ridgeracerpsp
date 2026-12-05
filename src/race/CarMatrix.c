@@ -32,19 +32,19 @@ typedef struct Vec4 {
 } __attribute__((aligned(16))) Vec4;
 
 void WrapAngleSplitTurn(float *t, unsigned int ab);
-void f_0a365c();
-void f_0a2cd8();
-void f_0a2fb8(void);
-void f_0a318c();
-void f_09b8b8(void);
-void f_09bb28();
-void f_09bc7c();
-void f_09c43c(void);
-void f_09c4e8(void);
-void f_09c618();
-void f_09c54c();
-void f_09c5b8(void);
-void f_09c720();
+void MulMat44Mat44Mat44ColRowAffine();
+void Vec3SetTransformedPointMat43p() __asm__("_ZN4Vec319SetTransformedPointERK6Mat43pRKS_");
+void Mat43pInvertRigid(void);
+void Mat43pInverseRigid();
+void Mat44SetIdentity(void) __asm__("_ZN5Mat4411SetIdentityEv");
+void Mat44SetProduct() __asm__("_ZN5Mat4410SetProductERKS_S1_");
+void Vec4SetTransposedProduct() __asm__("_ZN4Vec420SetTransposedProductERK5Mat44RKS_");
+void QuatNormalize(void) __asm__("_ZN4Quat9NormalizeEv");
+void QuatInvert(void) __asm__("_ZN4Quat6InvertEv");
+void QuatSetProduct() __asm__("_ZN4Quat10SetProductERKS_S1_");
+void QuatInverse() __asm__("_ZNK4Quat7InverseEv");
+void QuatNorm(void) __asm__("_ZNK4Quat4NormEv");
+void QuatRotateVector();
 
 /* @implements 0x0a6990 us Mat3RotateX
    WHAT IT DOES: Turns a 3x3 orientation about its x axis by the angle (float bits in the second
@@ -257,188 +257,188 @@ Mat4 *Mat4Identity(Mat4 *m)
     return m;
 }
 
-/* @implements 0x0a6c74 us f_0a6c74
+/* @implements 0x0a6c74 us Mat43pInvertRigidWrap
    WHAT IT DOES: Calls the routine at 0x0a2fb8 with no arguments.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void; exit: none */
-void f_0a6c74(void)
+void Mat43pInvertRigidWrap(void)
 {
-    f_0a2fb8();
+    Mat43pInvertRigid();
 }
 
-/* @implements 0x0a6c90 us f_0a6c90
+/* @implements 0x0a6c90 us Mat44MulAffineInPlaceWrap
    WHAT IT DOES: Computes a 64-byte matrix product through a temporary with the routine at
    0x0a365c (given the second argument and the third one), then copies the result into the
    first argument, and returns it.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: Mat4 *d, const Mat4 *src; exit: returns Mat4 */
-Mat4 *f_0a6c90(Mat4 *d, const Mat4 *src)
+Mat4 *Mat44MulAffineInPlaceWrap(Mat4 *d, const Mat4 *src)
 {
     Mat4 t;
 
-    f_0a365c(&t, d, src);
+    MulMat44Mat44Mat44ColRowAffine(&t, d, src);
     *d = t;
     return d;
 }
 
-/* @implements 0x0a6cfc us f_0a6cfc
+/* @implements 0x0a6cfc us Mat43pInverseRigidWrap
    WHAT IT DOES: Calls the routine at 0x0a318c on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6cfc(void *d)
+void *Mat43pInverseRigidWrap(void *d)
 {
-    f_0a318c(d);
+    Mat43pInverseRigid(d);
     return d;
 }
 
-/* @implements 0x0a6d24 us f_0a6d24
+/* @implements 0x0a6d24 us Mat44MulAffineWrap
    WHAT IT DOES: Calls the routine at 0x0a365c on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6d24(void *d)
+void *Mat44MulAffineWrap(void *d)
 {
-    f_0a365c(d);
+    MulMat44Mat44Mat44ColRowAffine(d);
     return d;
 }
 
-/* @implements 0x0a6d4c us f_0a6d4c
+/* @implements 0x0a6d4c us Vec3SetTransformedPointMat43pWrap
    WHAT IT DOES: Calls the routine at 0x0a2cd8 on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6d4c(void *d)
+void *Vec3SetTransformedPointMat43pWrap(void *d)
 {
-    f_0a2cd8(d);
+    Vec3SetTransformedPointMat43p(d);
     return d;
 }
 
-/* @implements 0x0a6d74 us f_0a6d74
+/* @implements 0x0a6d74 us Mat44SetIdentityWrap
    WHAT IT DOES: Calls the routine at 0x09b8b8 with no arguments.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void; exit: none */
-void f_0a6d74(void)
+void Mat44SetIdentityWrap(void)
 {
-    f_09b8b8();
+    Mat44SetIdentity();
 }
 
-/* @implements 0x0a6d90 us f_0a6d90
+/* @implements 0x0a6d90 us Mat44SetProductInPlaceWrap
    WHAT IT DOES: Computes a 64-byte matrix product through a temporary with the routine at
    0x09bb28 (given the second argument and the third one), then copies the result into the
    first argument, and returns it.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: Mat4 *d, const Mat4 *src; exit: returns Mat4 */
-Mat4 *f_0a6d90(Mat4 *d, const Mat4 *src)
+Mat4 *Mat44SetProductInPlaceWrap(Mat4 *d, const Mat4 *src)
 {
     Mat4 t;
 
-    f_09bb28(&t, d, src);
+    Mat44SetProduct(&t, d, src);
     *d = t;
     return d;
 }
 
-/* @implements 0x0a6dfc us f_0a6dfc
+/* @implements 0x0a6dfc us Mat44SetProductWrap
    WHAT IT DOES: Calls the routine at 0x09bb28 on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6dfc(void *d)
+void *Mat44SetProductWrap(void *d)
 {
-    f_09bb28(d);
+    Mat44SetProduct(d);
     return d;
 }
 
-/* @implements 0x0a6e24 us f_0a6e24
+/* @implements 0x0a6e24 us Vec4SetTransposedProductWrap
    WHAT IT DOES: Calls the routine at 0x09bc7c on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6e24(void *d)
+void *Vec4SetTransposedProductWrap(void *d)
 {
-    f_09bc7c(d);
+    Vec4SetTransposedProduct(d);
     return d;
 }
 
-/* @implements 0x0a6e4c us f_0a6e4c
+/* @implements 0x0a6e4c us QuatNormalizeWrap
    WHAT IT DOES: Calls the routine at 0x09c43c with no arguments.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void; exit: none */
-void f_0a6e4c(void)
+void QuatNormalizeWrap(void)
 {
-    f_09c43c();
+    QuatNormalize();
 }
 
-/* @implements 0x0a6e68 us f_0a6e68
+/* @implements 0x0a6e68 us QuatInvertWrap
    WHAT IT DOES: Calls the routine at 0x09c4e8 with no arguments.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void; exit: none */
-void f_0a6e68(void)
+void QuatInvertWrap(void)
 {
-    f_09c4e8();
+    QuatInvert();
 }
 
-/* @implements 0x0a6e84 us f_0a6e84
+/* @implements 0x0a6e84 us QuatSetProductInPlaceWrap
    WHAT IT DOES: Computes a 16-byte vector through a temporary with the routine at 0x09c618
    (given the second argument and the third one), then copies it into the first argument, and
    returns it.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: Vec4 *d, const Vec4 *src; exit: returns Vec4 */
-Vec4 *f_0a6e84(Vec4 *d, const Vec4 *src)
+Vec4 *QuatSetProductInPlaceWrap(Vec4 *d, const Vec4 *src)
 {
     Vec4 t;
 
-    f_09c618(&t, d, src);
+    QuatSetProduct(&t, d, src);
     *d = t;
     return d;
 }
 
-/* @implements 0x0a6ed8 us f_0a6ed8
+/* @implements 0x0a6ed8 us QuatInverseWrap
    WHAT IT DOES: Calls the routine at 0x09c54c on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6ed8(void *d)
+void *QuatInverseWrap(void *d)
 {
-    f_09c54c(d);
+    QuatInverse(d);
     return d;
 }
 
-/* @implements 0x0a6f00 us f_0a6f00
+/* @implements 0x0a6f00 us QuatNormWrap
    WHAT IT DOES: Calls the routine at 0x09c5b8 with no arguments.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void; exit: none */
-void f_0a6f00(void)
+void QuatNormWrap(void)
 {
-    f_09c5b8();
+    QuatNorm();
 }
 
-/* @implements 0x0a6f1c us f_0a6f1c
+/* @implements 0x0a6f1c us QuatSetProductWrap
    WHAT IT DOES: Calls the routine at 0x09c618 on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6f1c(void *d)
+void *QuatSetProductWrap(void *d)
 {
-    f_09c618(d);
+    QuatSetProduct(d);
     return d;
 }
 
-/* @implements 0x0a6f44 us f_0a6f44
+/* @implements 0x0a6f44 us QuatRotateVectorWrap
    WHAT IT DOES: Calls the routine at 0x09c720 on the argument and returns the argument.
    HOW: vector unit sequence on the matrix or vector registers named in the function, result through the first argument
    WAITS: no
    entry: void *d; exit: none */
-void *f_0a6f44(void *d)
+void *QuatRotateVectorWrap(void *d)
 {
-    f_09c720(d);
+    QuatRotateVector(d);
     return d;
 }

@@ -18,8 +18,8 @@ int sceUtilitySavedataUpdate(int unknown);
 int sceUtilitySavedataShutdownStart(void);
 }
 
-int f_006024(int arg1, int arg2, void *common);
-const char *f_10bdac(void);
+extern "C" int MemoryStickCallback(int arg1, int arg2, void *common);
+extern "C" const char *GetProductCode(void);
 
 /* The part of the main loop job this object file reads: a flag byte set while the game is
    held (the system menu or a suspend) and the utility dialog must not be advanced. */
@@ -82,48 +82,48 @@ struct SavedataParam {
 
 class CSaveData {
 public:
-    CSaveData() { f_00612c(); }
+    CSaveData() { InitRequest(); }
     ~CSaveData() {}
-    void f_00612c();
-    void f_0061a0(void *buf, int bufSize, int size);
-    void f_0061b0(const char *title, const char *savedataTitle, const char *detail);
-    void f_006260(void *buf, int size);
-    void f_006274(void *buf, int size);
-    void f_006288(void *buf, int size);
-    void f_00629c();
-    void f_0062ac();
-    void f_006300(int n);
-    void f_006328();
-    void f_00634c(int n);
-    void f_006394(int n);
-    void f_0063b4(int n);
-    void f_0063d8(int n);
-    void f_0063fc(int n);
-    void f_006420(int first, int count);
-    void f_0064dc(int first, int count);
-    void f_00659c(int first, int count);
-    void f_006658();
-    int f_006664();
-    int f_006680();
+    void InitRequest();
+    void SetDataBuffer(void *buf, int bufSize, int size);
+    void SetTitles(const char *title, const char *savedataTitle, const char *detail);
+    void SetIcon0(void *buf, int size);
+    void SetIcon1(void *buf, int size);
+    void SetPic1(void *buf, int size);
+    void ClearSnd0();
+    void SetGameName();
+    void SetSaveName(int n);
+    void SetFileName();
+    void SetSlot(int n);
+    void PrepareAutoLoad(int n);
+    void PrepareAutoSave(int n);
+    void PrepareLoad(int n);
+    void PrepareSave(int n);
+    void PrepareLoadList(int first, int count);
+    void PrepareSaveList(int first, int count);
+    void PrepareDeleteList(int first, int count);
+    void PrepareSizeQuery();
+    int StartDialog();
+    int UpdateDialog();
 
     SavedataParam param;
     int result;
     char names[1024][20];
 };
 
-/* @implements 0x006040 us f_006040
+/* @implements 0x006040 us _Z27RegisterMemoryStickCallbackv
    WHAT IT DOES: Registers a callback with the memory stick driver so the game hears when a
    stick is inserted or removed. */
-void f_006040(void)
+void RegisterMemoryStickCallback(void)
 {
-    SceUID cb = sceKernelCreateCallback("MS", f_006024, 0);
+    SceUID cb = sceKernelCreateCallback("MS", MemoryStickCallback, 0);
     sceIoDevctl("mscmhc0:", 0x02015804, &cb, 4, 0, 0);
 }
 
-/* @implements 0x006094 us f_006094
+/* @implements 0x006094 us _Z20GetMemoryStickFreeKBv
    WHAT IT DOES: Returns the free space on the memory stick in kilobytes, or -1 when the stick
    cannot be asked. */
-int f_006094(void)
+int GetMemoryStickFreeKB(void)
 {
     MsSize info;
     MsSize *p = &info;
@@ -143,11 +143,11 @@ int f_006094(void)
     return ret;
 }
 
-/* @implements 0x00612c us f_00612c
+/* @implements 0x00612c us _ZN9CSaveData11InitRequestEv
    WHAT IT DOES: Clears the save data request and fills in the dialog's common settings: the
    console's language (one language the dialog lacks falls back to English), the confirm
    button and the four utility thread priorities. */
-void CSaveData::f_00612c()
+void CSaveData::InitRequest()
 {
     int language;
 
@@ -164,19 +164,19 @@ void CSaveData::f_00612c()
     param.soundThread = 16;
 }
 
-/* @implements 0x0061a0 us f_0061a0
+/* @implements 0x0061a0 us _ZN9CSaveData13SetDataBufferEPvii
    WHAT IT DOES: Sets the buffer the saved game is written from or read into. */
-void CSaveData::f_0061a0(void *buf, int bufSize, int size)
+void CSaveData::SetDataBuffer(void *buf, int bufSize, int size)
 {
     param.dataBuf = buf;
     param.dataBufSize = bufSize;
     param.dataSize = size;
 }
 
-/* @implements 0x0061b0 us f_0061b0
+/* @implements 0x0061b0 us _ZN9CSaveData9SetTitlesEPKcS1_S1_
    WHAT IT DOES: Sets the three texts the system shows for the save (the game title, the save's
    title and its details) and marks it suitable for all ages. */
-void CSaveData::f_0061b0(const char *title, const char *savedataTitle, const char *detail)
+void CSaveData::SetTitles(const char *title, const char *savedataTitle, const char *detail)
 {
     SavedataSFOParam *sfo = &param.sfoParam;
 
@@ -186,9 +186,9 @@ void CSaveData::f_0061b0(const char *title, const char *savedataTitle, const cha
     sfo->parentalLevel = 1;
 }
 
-/* @implements 0x006260 us f_006260
+/* @implements 0x006260 us _ZN9CSaveData8SetIcon0EPvi
    WHAT IT DOES: Sets the icon image shown for the save. */
-void CSaveData::f_006260(void *buf, int size)
+void CSaveData::SetIcon0(void *buf, int size)
 {
     param.icon0FileData.buf = buf;
     param.icon0FileData.bufSize = size;
@@ -196,9 +196,9 @@ void CSaveData::f_006260(void *buf, int size)
     param.icon0FileData.unknown = 0;
 }
 
-/* @implements 0x006274 us f_006274
+/* @implements 0x006274 us _ZN9CSaveData8SetIcon1EPvi
    WHAT IT DOES: Sets the animated icon shown for the save. */
-void CSaveData::f_006274(void *buf, int size)
+void CSaveData::SetIcon1(void *buf, int size)
 {
     param.icon1FileData.buf = buf;
     param.icon1FileData.bufSize = size;
@@ -206,9 +206,9 @@ void CSaveData::f_006274(void *buf, int size)
     param.icon1FileData.unknown = 0;
 }
 
-/* @implements 0x006288 us f_006288
+/* @implements 0x006288 us _ZN9CSaveData7SetPic1EPvi
    WHAT IT DOES: Sets the background picture shown behind the save. */
-void CSaveData::f_006288(void *buf, int size)
+void CSaveData::SetPic1(void *buf, int size)
 {
     param.pic1FileData.buf = buf;
     param.pic1FileData.bufSize = size;
@@ -216,151 +216,151 @@ void CSaveData::f_006288(void *buf, int size)
     param.pic1FileData.unknown = 0;
 }
 
-/* @implements 0x00629c us f_00629c
+/* @implements 0x00629c us _ZN9CSaveData9ClearSnd0Ev
    WHAT IT DOES: Gives the save no background sound. */
-void CSaveData::f_00629c()
+void CSaveData::ClearSnd0()
 {
     param.snd0FileData.buf = 0;
     param.snd0FileData.bufSize = 0;
     param.snd0FileData.size = 0;
 }
 
-/* @implements 0x0062ac us f_0062ac
+/* @implements 0x0062ac us _ZN9CSaveData11SetGameNameEv
    WHAT IT DOES: Copies the game's product code into the request as the save's game name. */
-void CSaveData::f_0062ac()
+void CSaveData::SetGameName()
 {
-    int n = strlen(f_10bdac());
-    memcpy(param.gameName, f_10bdac(), n);
+    int n = strlen(GetProductCode());
+    memcpy(param.gameName, GetProductCode(), n);
     param.gameName[n] = 0;
 }
 
-/* @implements 0x006300 us f_006300
+/* @implements 0x006300 us _ZN9CSaveData11SetSaveNameEi
    WHAT IT DOES: Names the save slot by its number, as three digits. */
-void CSaveData::f_006300(int n)
+void CSaveData::SetSaveName(int n)
 {
     sprintf(param.saveName, "%03d", n);
 }
 
-/* @implements 0x006328 us f_006328
+/* @implements 0x006328 us _ZN9CSaveData11SetFileNameEv
    WHAT IT DOES: Names the file inside the save folder. */
-void CSaveData::f_006328()
+void CSaveData::SetFileName()
 {
     sprintf(param.fileName, "DATA.BIN");
 }
 
-/* @implements 0x00634c us f_00634c
+/* @implements 0x00634c us _ZN9CSaveData7SetSlotEi
    WHAT IT DOES: Fills in the game name, the slot and the file name for one slot, and puts the
    dialog's cursor on its default entry. */
-void CSaveData::f_00634c(int n)
+void CSaveData::SetSlot(int n)
 {
-    f_0062ac();
-    f_006300(n);
-    f_006328();
+    SetGameName();
+    SetSaveName(n);
+    SetFileName();
     param.focus = 0;
 }
 
-/* @implements 0x006394 us f_006394
+/* @implements 0x006394 us _ZN9CSaveData15PrepareAutoLoadEi
    WHAT IT DOES: Prepares an automatic load of one slot. */
-void CSaveData::f_006394(int n)
+void CSaveData::PrepareAutoLoad(int n)
 {
     param.mode = 0;
-    f_00634c(n);
+    SetSlot(n);
 }
 
-/* @implements 0x0063b4 us f_0063b4
+/* @implements 0x0063b4 us _ZN9CSaveData15PrepareAutoSaveEi
    WHAT IT DOES: Prepares an automatic save to one slot. */
-void CSaveData::f_0063b4(int n)
+void CSaveData::PrepareAutoSave(int n)
 {
     param.mode = 1;
-    f_00634c(n);
+    SetSlot(n);
 }
 
-/* @implements 0x0063d8 us f_0063d8
+/* @implements 0x0063d8 us _ZN9CSaveData11PrepareLoadEi
    WHAT IT DOES: Prepares a load of one slot through the dialog. */
-void CSaveData::f_0063d8(int n)
+void CSaveData::PrepareLoad(int n)
 {
     param.mode = 2;
-    f_00634c(n);
+    SetSlot(n);
 }
 
-/* @implements 0x0063fc us f_0063fc
+/* @implements 0x0063fc us _ZN9CSaveData11PrepareSaveEi
    WHAT IT DOES: Prepares a save to one slot through the dialog. */
-void CSaveData::f_0063fc(int n)
+void CSaveData::PrepareSave(int n)
 {
     param.mode = 3;
-    f_00634c(n);
+    SetSlot(n);
 }
 
-/* @implements 0x006420 us f_006420
+/* @implements 0x006420 us _ZN9CSaveData15PrepareLoadListEii
    WHAT IT DOES: Prepares a load dialog that lists count slots numbered from first, so the
    player picks which save to load. */
-void CSaveData::f_006420(int first, int count)
+void CSaveData::PrepareLoadList(int first, int count)
 {
     int i;
 
     param.mode = 4;
-    f_0062ac();
+    SetGameName();
     for (i = 0; i < count; i++)
         sprintf(names[i], "%03d", first + i);
     if (i < 1024)
         names[i][0] = 0;
     param.saveNameList = names[0];
-    f_006328();
+    SetFileName();
 }
 
-/* @implements 0x0064dc us f_0064dc
+/* @implements 0x0064dc us _ZN9CSaveData15PrepareSaveListEii
    WHAT IT DOES: Prepares a save dialog that lists count slots numbered from first, so the
    player picks where to save, with the cursor on the first entry. */
-void CSaveData::f_0064dc(int first, int count)
+void CSaveData::PrepareSaveList(int first, int count)
 {
     int i;
 
     param.mode = 5;
-    f_0062ac();
+    SetGameName();
     for (i = 0; i < count; i++)
         sprintf(names[i], "%03d", first + i);
     if (i < 1024)
         names[i][0] = 0;
     param.saveNameList = names[0];
-    f_006328();
+    SetFileName();
     param.focus = 0;
 }
 
-/* @implements 0x00659c us f_00659c
+/* @implements 0x00659c us _ZN9CSaveData17PrepareDeleteListEii
    WHAT IT DOES: Prepares a delete dialog that lists count slots numbered from first. */
-void CSaveData::f_00659c(int first, int count)
+void CSaveData::PrepareDeleteList(int first, int count)
 {
     int i;
 
     param.mode = 6;
-    f_0062ac();
+    SetGameName();
     for (i = 0; i < count; i++)
         sprintf(names[i], "%03d", first + i);
     if (i < 1024)
         names[i][0] = 0;
     param.saveNameList = names[0];
-    f_006328();
+    SetFileName();
 }
 
-/* @implements 0x006658 us f_006658
+/* @implements 0x006658 us _ZN9CSaveData16PrepareSizeQueryEv
    WHAT IT DOES: Switches the request to the size query mode. */
-void CSaveData::f_006658()
+void CSaveData::PrepareSizeQuery()
 {
     param.mode = 7;
 }
 
-/* @implements 0x006664 us f_006664
+/* @implements 0x006664 us _ZN9CSaveData11StartDialogEv
    WHAT IT DOES: Opens the system save data dialog with the prepared request. */
-int CSaveData::f_006664()
+int CSaveData::StartDialog()
 {
     return sceUtilitySavedataInitStart(&param);
 }
 
-/* @implements 0x006680 us f_006680
+/* @implements 0x006680 us _ZN9CSaveData12UpdateDialogEv
    WHAT IT DOES: Advances the save data dialog by one frame (not while the game is held). When
    the dialog has closed it keeps the outcome and returns 1; while it is on screen it draws it;
    when the player has finished it starts closing it. */
-int CSaveData::f_006680()
+int CSaveData::UpdateDialog()
 {
     int r;
 
@@ -393,13 +393,13 @@ void f_006728(void)
 {
 }
 
-CSaveData D_1e38f4;
+CSaveData g_saveData;
 
 /* @implements 0x006730 us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, prepares the save data request's common settings. */
 
-/* @implements 0x006774 us _GLOBAL__I_
+/* @implements 0x006774 us _GLOBAL__I__Z27RegisterMemoryStickCallbackv
    WHAT IT DOES: The startup entry for this file's static data. */
 
-/* @implements 0x006794 us _GLOBAL__D_
+/* @implements 0x006794 us _GLOBAL__D__Z27RegisterMemoryStickCallbackv
    WHAT IT DOES: The shutdown entry for this file's static data. */

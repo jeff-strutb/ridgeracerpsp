@@ -2,13 +2,13 @@
    driver calls on insert or eject, and the two accessors the save code uses to see whether a
    card was inserted since it last looked. */
 
-extern unsigned char D_1e8ec0;
+extern unsigned char g_stickInserted;
 
-/* @implements 0x00600c us f_00600c
+/* @implements 0x00600c us ClearStickInserted
    WHAT IT DOES: Forgets that a memory stick was inserted. */
-void f_00600c(void)
+void ClearStickInserted(void)
 {
-    D_1e8ec0 = 0;
+    g_stickInserted = 0;
 }
 
 /* @implements 0x006018 us WasStickInserted
@@ -16,15 +16,15 @@ void f_00600c(void)
    cleared. */
 unsigned char WasStickInserted(void)
 {
-    return D_1e8ec0;
+    return g_stickInserted;
 }
 
-/* @implements 0x006024 us f_006024
+/* @implements 0x006024 us MemoryStickCallback
    WHAT IT DOES: The memory stick driver's callback: on an insertion event (1) it records that
    a card was inserted. It always reports success. */
-int f_006024(int count, int event, void *common)
+int MemoryStickCallback(int count, int event, void *common)
 {
     if (event == 1)
-        D_1e8ec0 = event;
+        g_stickInserted = event;
     return 0;
 }

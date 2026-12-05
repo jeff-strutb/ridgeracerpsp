@@ -52,3 +52,6 @@ addr,name,evidence
 0x241760,g_gamePacketProc,"the GamePacketProc object whose Receive (0x083328) CNetSession::ReceiveAndDispatch calls for type 5 packets (src/system/GamePacketProc.cpp: GamePacketProc D_241760)"
 0x1d3d1c,g_broadcastMac,"ff ff ff ff ff ff: the ad hoc broadcast MAC address CNetSession sends its table, entry, state and record packets to (read from the binary)"
 0x082fec,DecodePacketHeader,"decodes a packet header: data type from bits 8 to 15 selects the queue and size from the table, the low byte is the channel (src/system/GamePacketProc.cpp doc); declared extern C by src/race/NetRacePacket.cpp"
+0x10bdac,GetProductCode,"returns the product code string D_1d77a8 (src/sound/NuSound.c doc); CSaveData::SetGameName copies it into the save request as the game name (src/system/SaveData.cpp)"
+0x1e8ec0,g_stickInserted,"byte set to 1 by the memory stick driver callback on an insertion event and cleared by 0x00600c; WasStickInserted returns it (src/system/MemoryStickEvent.c)"
+0x1e38f4,g_saveData,"the single CSaveData object (src/system/SaveData.cpp: CSaveData D_1e38f4, constructed at startup by the file's static initializer)"
