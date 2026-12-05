@@ -29,3 +29,6 @@ addr,name,evidence
 0x1ad584,kEngineCurveLoOffset,"0.001: CEmitter::BuildCurves adds it to the inverted curve of each sound's a/b control points to fill the low table"
 0x1d1a94,g_rallyXHighScores,"same address as g_raceSettingWords: RallyX.cpp keeps the Rally-X high score of each of its two modes here (starts at 20000 and 2000, raised when a game's score beats it, indexed by the mode D_2400c1); the save's first two words are loaded into and kept from it (CGameSaveData::ApplySettings, TitleModeJob End)"
 0x240100,g_rallyXBonusEarned,"set by RallyX.cpp when a game's score exceeds 49999 (and cleared when it starts); TitleModeJob End and the options menu turn it into the saved bonus flag"
+0x089464,_ZN2Fj11CRace2DBase5BeginEii,"the base of the first slot of the race 2D overlays' vtable (src/race/Race2DBase.cpp): the common start that attaches the fade mask; CRace2DAvPlayer::Begin calls it first (overlay names Begin/End/Step/Draw as w25's handover)"
+0x089548,_ZN2Fj9CFadeMask4StepEv,"src/race/Race2DBase.cpp doc: steps a running fade by one frame; CRace2DAvPlayer::Step calls it after stepping the subtitles"
+0x0895cc,_ZN2Fj9CFadeMask4DrawEv,"src/race/Race2DBase.cpp doc: draws the mask over the whole screen while shown; the overlay's Draw calls it last"

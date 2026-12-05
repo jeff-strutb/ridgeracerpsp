@@ -4,15 +4,15 @@
    float read at +204. The car's physics record is at +5792 and the player's car is read
    through the global pointer on every call. */
 
-/* The physics record. Only the fields the pace step reads are named (the distance along the
-   course at +444 and +472, and the flag word at +1020). */
+/* The physics record. Only the fields the pace step reads are named (the offset across the road at +444,
+   the distance along the course at +472 and the count of wheels at their limit at +1020). */
 typedef struct Phys {
     char p0[444];
-    float m444;
+    float lateral;          /* the offset across the road (the course position's second value) */
     char p448[24];
-    int m472;
+    int courseDistance;     /* the distance along the course in 1/100 */
     char p476[544];
-    int m1020;
+    int wheelsAtLimit;      /* the wheels whose tyre force reached its limit this frame */
 } Phys;
 
 extern int g_comcarCatchUp;
@@ -64,8 +64,8 @@ void StepComcarPace(char *car)
     f3 = x * 0.995f;
     FIELD(float, car, 10124) = f3;
     mp = (Phys *)(g_playerCar + 5792);
-    dI = (float)(p->m472 - mp->m472);
-    dF = p->m444 - mp->m444;
+    dI = (float)(p->courseDistance - mp->courseDistance);
+    dF = p->lateral - mp->lateral;
     mode = FIELD(int, car, 9708);
 
     if (mode == 1) {
@@ -109,7 +109,7 @@ void StepComcarPace(char *car)
         return;
     if (*(int *)(drv + 128) != 0)
         return;
-    if (p->m1020 != 4)
+    if (p->wheelsAtLimit != 4)
         return;
     if (dI < 0.0f && dF < 2.0f && -2.0f < dF)
         return;
