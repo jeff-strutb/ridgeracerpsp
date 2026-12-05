@@ -1,6 +1,9 @@
+/* @cflags: -fno-builtin */
 /* The newlib vfprintf front end (retail 0x1295c4 to 0x1296b8): the helpers that write the
    gathered output and print to an unbuffered stream through a temporary buffered one, and the
    vfprintf entry that starts the C library up on first use. */
+
+#include <stdarg.h>
 
 struct __sbuf {
     unsigned char *_base;
@@ -49,7 +52,7 @@ union double_union {
     unsigned long i[2];
 };
 
-int _vfprintf_r(struct _reent *r, struct __sFILE *fp, const char *fmt, void *ap);
+int _vfprintf_r(struct _reent *r, struct __sFILE *fp, const char *fmt, va_list ap);
 
 /* @implements 0x1295c4 us __sprint
    WHAT IT DOES: Writes the gathered output list of printf to the stream, then empties the list.
@@ -77,7 +80,7 @@ int __sprint(struct __sFILE *fp, struct __suio *uio)
    buffer at the stack, vfprintf's into it and fflush es; the error flag is copied back.
    WAITS: no
    entry: fp = stream, fmt, ap; exit: characters written or -1 */
-int __sbprintf(struct __sFILE *fp, const char *fmt, void *ap)
+int __sbprintf(struct __sFILE *fp, const char *fmt, va_list ap)
 {
     int ret;
     struct __sFILE fake;
@@ -106,7 +109,7 @@ int __sbprintf(struct __sFILE *fp, const char *fmt, void *ap)
    global reent.
    WAITS: no
    entry: fp, fmt, ap; exit: characters written or -1 */
-int vfprintf(struct __sFILE *fp, const char *fmt, void *ap)
+int vfprintf(struct __sFILE *fp, const char *fmt, va_list ap)
 {
     if (!_impure_ptr->__sdidinit)
         __sinit(_impure_ptr);
@@ -190,4 +193,529 @@ static int exponent(char *p0, int exp, int fmtch)
         *p++ = exp + '0';
     }
     return p - p0;
+}
+
+typedef struct {
+    int __count;
+    int __value;
+} mbstate_t;
+
+extern int __swsetup(struct __sFILE *fp);
+extern void *_malloc_r(struct _reent *r, unsigned int n);
+extern void free(void *p);
+extern int _wcrtomb_r(struct _reent *r, char *s, int wc, mbstate_t *ps);
+extern int _wcsrtombs_r(struct _reent *r, char *dst, const int **src, unsigned int len, mbstate_t *ps);
+extern void *memset(void *s, int c, unsigned int n);
+extern void *memchr(const void *s, int c, unsigned int n);
+extern unsigned int strlen(const char *s);
+
+typedef unsigned long long u_quad_t;
+typedef long long quad_t;
+
+#define ALT 0x001
+#define HEXPREFIX 0x002
+#define LADJUST 0x004
+#define LONGDBL 0x008
+#define LONGINT 0x010
+#define QUADINT 0x020
+#define SHORTINT 0x040
+#define ZEROPAD 0x080
+
+#define BUF 348
+#define FPT 0x100
+#define DEFPREC 6
+extern struct lconv_ { char *decimal_point; } *localeconv(void);
+extern int isinf(double);
+extern int isnan(double);
+/* `_double < 0`: the call retail makes is 0x164c48, which symbols.csv names __gedf2 (by a call site elsewhere);
+   libgcc's own order (eq ne gt ge lt le) makes 0x164c48 the real __ltdf2. */
+extern int __gedf2(double a, double b);
+#define PADSIZE 16
+#define NIOV 8
+
+#define to_digit(c) ((c) - '0')
+#define is_digit(c) ((unsigned)to_digit(c) <= 9)
+#define to_char(n) ((n) + '0')
+
+#define PRINT(ptr, len) { \
+    iovp->iov_base = ptr; \
+    iovp->iov_len = len; \
+    uio.uio_resid += len; \
+    iovp++; \
+    if (++uio.uio_iovcnt >= NIOV) { \
+        if (__sprint(fp, &uio)) \
+            goto error; \
+        iovp = iov; \
+    } \
+}
+#define PAD(howmany, with) { \
+    if ((n = (howmany)) > 0) { \
+        while (n > PADSIZE) { \
+            PRINT(with, PADSIZE); \
+            n -= PADSIZE; \
+        } \
+        PRINT(with, n); \
+    } \
+}
+#define FLUSH() { \
+    if (uio.uio_resid && __sprint(fp, &uio)) \
+        goto error; \
+    uio.uio_iovcnt = 0; \
+    iovp = iov; \
+}
+
+#define SARG() \
+    (flags & QUADINT ? va_arg(ap, quad_t) : \
+     flags & LONGINT ? va_arg(ap, long) : \
+     flags & SHORTINT ? (long)(short)va_arg(ap, int) : \
+     (long)va_arg(ap, int))
+#define UARG() \
+    (flags & QUADINT ? va_arg(ap, u_quad_t) : \
+     flags & LONGINT ? va_arg(ap, unsigned long) : \
+     flags & SHORTINT ? (unsigned long)(unsigned short)va_arg(ap, int) : \
+     (unsigned long)va_arg(ap, unsigned int))
+
+/* @implements 0x129730 us _vfprintf_r
+   WHAT IT DOES: The printf engine: formats fmt0 with the arguments of ap into the stream fp.
+   HOW: newlib vfprintf.c (the BSD 4.4 derived one): scans the format for conversions, collects the
+   pieces (literal runs, padding, sign, the digits built backwards in buf) in an 8 entry iovec list and
+   hands it to __sprint; %c and %s have the wide character forms (%C %S %lc %ls) through
+   _wcrtomb_r / _wcsrtombs_r.
+   WAITS: no
+   entry: data = reent, fp = stream, fmt0, ap; exit: characters written, or -1 on a stream error */
+int _vfprintf_r(struct _reent *data, struct __sFILE *fp, const char *fmt0, va_list ap)
+{
+    register char *fmt;
+    register int ch;
+    register int n, m;
+    register char *cp;
+    register struct __siov *iovp;
+    register int flags;
+    int ret;
+    int width;
+    int prec;
+    char sign;
+    char *decimal_point = localeconv()->decimal_point;
+    char softsign;
+    double _double = 0;
+    int expt;
+    int expsize = 0;
+    int ndig;
+    char expstr[7];
+    u_quad_t _uquad;
+    int base;
+#define OCT 0
+#define DEC 1
+#define HEX 2
+    int dprec;
+    int realsz;
+    int size;
+    char *xdigs = 0;
+    struct __suio uio;
+    struct __siov iov[NIOV];
+    char buf[BUF];
+    char ox[2];
+    char *malloc_buf = 0;
+    static const char blanks[PADSIZE] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
+                                         ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
+    static const char zeroes[PADSIZE] = {'0', '0', '0', '0', '0', '0', '0', '0',
+                                         '0', '0', '0', '0', '0', '0', '0', '0'};
+
+    if ((((fp)->_flags & 8) == 0 || (fp)->_bf._base == 0) && __swsetup(fp))
+        return -1;
+
+    if ((fp->_flags & (2 | 8 | 0x10)) == (2 | 8) && fp->_file >= 0)
+        return __sbprintf(fp, fmt0, ap);
+
+    fmt = (char *)fmt0;
+    uio.uio_iov = iovp = iov;
+    uio.uio_resid = 0;
+    uio.uio_iovcnt = 0;
+    ret = 0;
+
+    for (;;) {
+        for (cp = fmt; *fmt != '\0' && *fmt != '%'; fmt++)
+            ;
+        if ((m = fmt - cp) != 0) {
+            PRINT(cp, m);
+            ret += m;
+        }
+        if (*fmt == '\0')
+            goto done;
+        fmt++;
+
+        flags = 0;
+        dprec = 0;
+        width = 0;
+        prec = -1;
+        sign = '\0';
+
+    rflag:
+        ch = *fmt++;
+    reswitch:
+        switch (ch) {
+        case ' ':
+            if (!sign)
+                sign = ' ';
+            goto rflag;
+        case '#':
+            flags |= ALT;
+            goto rflag;
+        case '*':
+            if ((width = va_arg(ap, int)) >= 0)
+                goto rflag;
+            width = -width;
+        case '-':
+            flags |= LADJUST;
+            goto rflag;
+        case '+':
+            sign = '+';
+            goto rflag;
+        case '.':
+            if ((ch = *fmt++) == '*') {
+                if ((prec = va_arg(ap, int)) < 0)
+                    prec = -1;
+                goto rflag;
+            }
+            n = 0;
+            while (is_digit(ch)) {
+                n = 10 * n + to_digit(ch);
+                ch = *fmt++;
+            }
+            prec = n < 0 ? -1 : n;
+            goto reswitch;
+        case '0':
+            flags |= ZEROPAD;
+            goto rflag;
+        case '1': case '2': case '3': case '4':
+        case '5': case '6': case '7': case '8': case '9':
+            n = 0;
+            do {
+                n = 10 * n + to_digit(ch);
+                ch = *fmt++;
+            } while (is_digit(ch));
+            width = n;
+            goto reswitch;
+        case 'L':
+            flags |= LONGDBL;
+            goto rflag;
+        case 'h':
+            flags |= SHORTINT;
+            goto rflag;
+        case 'l':
+            if (*fmt == 'l') {
+                fmt++;
+                flags |= QUADINT;
+            } else
+                flags |= LONGINT;
+            goto rflag;
+        case 'q':
+            flags |= QUADINT;
+            goto rflag;
+        case 'C':
+        case 'c':
+            cp = buf;
+            if (ch == 'C' || (flags & LONGINT)) {
+                mbstate_t ps;
+
+                memset((void *)&ps, '\0', sizeof(mbstate_t));
+                if ((size = (int)_wcrtomb_r(data, cp, (int)va_arg(ap, int), &ps)) == -1)
+                    goto error;
+            } else {
+                *cp = va_arg(ap, int);
+                size = 1;
+            }
+            sign = '\0';
+            break;
+        case 'D':
+            flags |= LONGINT;
+        case 'd':
+        case 'i':
+            _uquad = SARG();
+            if ((quad_t)_uquad < 0) {
+                _uquad = -_uquad;
+                sign = '-';
+            }
+            base = DEC;
+            goto number;
+        case 'e':
+        case 'E':
+        case 'f':
+        case 'g':
+        case 'G':
+            if (prec == -1) {
+                prec = 6;
+            } else if ((ch == 'g' || ch == 'G') && prec == 0)
+                prec = 1;
+            if (flags & LONGDBL) {
+                _double = (double)va_arg(ap, double);
+            } else {
+                _double = va_arg(ap, double);
+            }
+            if (isinf(_double)) {
+                if (__gedf2(_double, 0.0) < 0)
+                    sign = '-';
+                cp = "Inf";
+                size = 3;
+                break;
+            }
+            if (isnan(_double)) {
+                cp = "NaN";
+                size = 3;
+                break;
+            }
+            flags |= FPT;
+            cp = cvt(data, _double, prec, flags, &softsign, &expt, ch, &ndig);
+            if (ch == 'g' || ch == 'G') {
+                if (expt <= -4 || expt > prec)
+                    ch = (ch == 'g') ? 'e' : 'E';
+                else
+                    ch = 'g';
+            }
+            if (ch <= 'e') {
+                --expt;
+                expsize = exponent(expstr, expt, ch);
+                size = expsize + ndig;
+                if (ndig > 1 || flags & ALT)
+                    ++size;
+            } else if (ch == 'f') {
+                if (expt > 0) {
+                    size = expt;
+                    if (prec || flags & ALT)
+                        size += prec + 1;
+                } else if (prec || flags & ALT)
+                    size = prec + 2;
+                else
+                    size = 1;
+            } else if (expt >= ndig) {
+                size = expt;
+                if (flags & ALT)
+                    ++size;
+            } else
+                size = ndig + (expt > 0 ? 1 : 2 - expt);
+            if (softsign)
+                sign = '-';
+            break;
+        case 'n':
+            if (flags & QUADINT)
+                *va_arg(ap, quad_t *) = ret;
+            else if (flags & LONGINT)
+                *va_arg(ap, long *) = ret;
+            else if (flags & SHORTINT)
+                *va_arg(ap, short *) = ret;
+            else
+                *va_arg(ap, int *) = ret;
+            continue;
+        case 'O':
+            flags |= LONGINT;
+        case 'o':
+            _uquad = UARG();
+            base = OCT;
+            goto nosign;
+        case 'p':
+            _uquad = (unsigned long)va_arg(ap, void *);
+            base = HEX;
+            xdigs = "0123456789abcdef";
+            flags |= HEXPREFIX;
+            ch = 'x';
+            goto nosign;
+        case 'S':
+        case 's':
+            sign = '\0';
+            if ((cp = va_arg(ap, char *)) == 0) {
+                cp = "(null)";
+                size = 6;
+            } else if (ch == 'S' || (flags & LONGINT)) {
+                mbstate_t ps;
+                const int *wcp;
+
+                wcp = (const int *)cp;
+                size = m = 0;
+                memset((void *)&ps, '\0', sizeof(mbstate_t));
+                if (prec >= 0) {
+                    while (1) {
+                        if (wcp[m] == 0)
+                            break;
+                        if ((n = (int)_wcrtomb_r(data, buf, wcp[m], &ps)) == -1)
+                            goto error;
+                        if (n + size > prec)
+                            break;
+                        m += 1;
+                        size += n;
+                        if (size == prec)
+                            break;
+                    }
+                } else {
+                    if ((size = (int)_wcsrtombs_r(data, 0, &wcp, 0, &ps)) == -1)
+                        goto error;
+                    wcp = (const int *)cp;
+                }
+                if (size == 0)
+                    break;
+                if ((malloc_buf = (char *)_malloc_r(data, size + 1)) == 0)
+                    goto error;
+                memset((void *)&ps, '\0', sizeof(mbstate_t));
+                if (_wcsrtombs_r(data, malloc_buf, &wcp, size, &ps) != size)
+                    goto error;
+                cp = malloc_buf;
+                cp[size] = '\0';
+            } else if (prec >= 0) {
+                char *p = memchr(cp, 0, prec);
+
+                if (p != 0) {
+                    size = p - cp;
+                    if (size > prec)
+                        size = prec;
+                } else
+                    size = prec;
+            } else
+                size = strlen(cp);
+            break;
+        case 'U':
+            flags |= LONGINT;
+        case 'u':
+            _uquad = UARG();
+            base = DEC;
+            goto nosign;
+        case 'X':
+            xdigs = "0123456789ABCDEF";
+            goto hex;
+        case 'x':
+            xdigs = "0123456789abcdef";
+        hex:
+            _uquad = UARG();
+            base = HEX;
+            if (flags & ALT && _uquad != 0)
+                flags |= HEXPREFIX;
+        nosign:
+            sign = '\0';
+        number:
+            if ((dprec = prec) >= 0)
+                flags &= ~ZEROPAD;
+            cp = buf + BUF;
+            if (_uquad != 0 || prec != 0) {
+                switch (base) {
+                case OCT:
+                    do {
+                        *--cp = to_char(_uquad & 7);
+                        _uquad >>= 3;
+                    } while (_uquad);
+                    if (flags & ALT && *cp != '0')
+                        *--cp = '0';
+                    break;
+                case DEC:
+                    while (_uquad >= 10) {
+                        *--cp = to_char(_uquad % 10);
+                        _uquad /= 10;
+                    }
+                    *--cp = to_char(_uquad);
+                    break;
+                case HEX:
+                    do {
+                        *--cp = xdigs[_uquad & 15];
+                        _uquad >>= 4;
+                    } while (_uquad);
+                    break;
+                default:
+                    cp = "bug in vfprintf: bad base";
+                    size = strlen(cp);
+                    goto skipsize;
+                }
+            } else if (base == OCT && (flags & ALT))
+                *--cp = '0';
+            size = buf + BUF - cp;
+        skipsize:
+            break;
+        default:
+            if (ch == '\0')
+                goto done;
+            cp = buf;
+            *cp = ch;
+            size = 1;
+            sign = '\0';
+            break;
+        }
+
+        realsz = dprec > size ? dprec : size;
+        if (sign)
+            realsz++;
+        else if (flags & HEXPREFIX)
+            realsz += 2;
+
+        if ((flags & (LADJUST | ZEROPAD)) == 0)
+            PAD(width - realsz, blanks);
+
+        if (sign) {
+            PRINT(&sign, 1);
+        } else if (flags & HEXPREFIX) {
+            ox[0] = '0';
+            ox[1] = ch;
+            PRINT(ox, 2);
+        }
+
+        if ((flags & (LADJUST | ZEROPAD)) == ZEROPAD)
+            PAD(width - realsz, zeroes);
+
+        PAD(dprec - size, zeroes);
+
+        if ((flags & FPT) == 0) {
+            PRINT(cp, size);
+        } else {
+            if (ch >= 'f') {
+                if (_double == 0) {
+                    PRINT("0", 1);
+                    if (expt < ndig || (flags & ALT) != 0) {
+                        PRINT(decimal_point, 1);
+                        PAD(ndig - 1, zeroes);
+                    }
+                } else if (expt <= 0) {
+                    PRINT("0", 1);
+                    if (expt || ndig) {
+                        PRINT(decimal_point, 1);
+                        PAD(-expt, zeroes);
+                        PRINT(cp, ndig);
+                    }
+                } else if (expt >= ndig) {
+                    PRINT(cp, ndig);
+                    PAD(expt - ndig, zeroes);
+                    if (flags & ALT)
+                        PRINT(".", 1);
+                } else {
+                    PRINT(cp, expt);
+                    cp += expt;
+                    PRINT(".", 1);
+                    PRINT(cp, ndig - expt);
+                }
+            } else {
+                if (ndig > 1 || flags & ALT) {
+                    ox[0] = *cp++;
+                    ox[1] = '.';
+                    PRINT(ox, 2);
+                    if (_double) {
+                        PRINT(cp, ndig - 1);
+                    } else
+                        PAD(ndig - 1, zeroes);
+                } else
+                    PRINT(cp, 1);
+                PRINT(expstr, expsize);
+            }
+        }
+
+        if (flags & LADJUST)
+            PAD(width - realsz, blanks);
+
+        ret += width > realsz ? width : realsz;
+
+        FLUSH();
+        if (malloc_buf != 0) {
+            free(malloc_buf);
+            malloc_buf = 0;
+        }
+    }
+done:
+    FLUSH();
+error:
+    if (malloc_buf != 0)
+        free(malloc_buf);
+    return ((fp->_flags & 0x40) != 0 ? -1 : ret);
 }
