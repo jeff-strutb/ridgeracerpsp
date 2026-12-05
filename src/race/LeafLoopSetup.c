@@ -5,16 +5,16 @@
    shared object (EventJob.cpp, CEvent33). */
 
 struct LeafLoop {
-    int m0;
-    unsigned char m4;
+    int frame;              /* frames since the last burst */
+    unsigned char count;    /* the leaf count of the event */
     char m5[3];
-    char m8[12];
-    char m20[12];
-    unsigned char m32;
-    unsigned char m33;
-    unsigned char m34;
-    unsigned char m35;
-    unsigned char m36;
+    char position[12];      /* where the leaves blow */
+    char rotation[12];
+    unsigned char colourR;
+    unsigned char colourG;
+    unsigned char colourB;
+    unsigned char used;     /* bursts blown, below the limit */
+    unsigned char limit;    /* copied from the count when the loop starts */
 };
 
 /* Three words in .bss at 0x27eca4. */
@@ -45,25 +45,25 @@ void f_0ec288(void)
     f_0ec254(1, 0xffff);
 }
 
-/* @implements 0x0ec2a8 us f_0ec2a8
+/* @implements 0x0ec2a8 us StartLeaves
    WHAT IT DOES: Nothing (the leaves' start hook). */
-void f_0ec2a8(struct LeafLoop *s)
+void StartLeaves(struct LeafLoop *s)
 {
 }
 
-/* @implements 0x0ec2b0 us f_0ec2b0
+/* @implements 0x0ec2b0 us StopLeaves
    WHAT IT DOES: Nothing (the leaves' stop hook). */
-void f_0ec2b0(struct LeafLoop *s)
+void StopLeaves(struct LeafLoop *s)
 {
 }
 
-/* @implements 0x0ec2b8 us f_0ec2b8
+/* @implements 0x0ec2b8 us StartLeafLoop
    WHAT IT DOES: Starts the loop: clears its frame counter (+0), copies the byte at +4 into
    the threshold byte (+36) and clears the byte at +35. */
-void f_0ec2b8(struct LeafLoop *s)
+void StartLeafLoop(struct LeafLoop *s)
 {
-    unsigned char r = s->m4;
-    s->m35 = 0;
-    s->m36 = r;
-    s->m0 = 0;
+    unsigned char r = s->count;
+    s->used = 0;
+    s->limit = r;
+    s->frame = 0;
 }

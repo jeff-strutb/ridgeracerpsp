@@ -1,10 +1,10 @@
 /* The course sound emitters (retail 0x0ca584 to 0x0ca814, the object file after the engine
    sound curve): each emitter builds two 128-entry tables per sound of its database record from
-   the engine curve (0x0ca1a8), and frees them again. */
+   the engine curve (InvertEngineCurve), and frees them again. */
 
 /* A sound of an emitter's database record (96 bytes, after a 16-byte header). */
 struct EmitterRec {
-    short m0;
+    short soundName;   /* the sound name the engine sound code plays (562) */
     char m2[6];
     short a[10];
     short b[10];
@@ -30,9 +30,9 @@ struct EmitterCurve {
 };
 
 extern "C" {
-float f_0ca1a8(void *ctx, int xi, short *a, short *b);
-extern const float D_1ad580;    /* 127.0 */
-extern const float D_1ad584;    /* 0.001 */
+float InvertEngineCurve(void *ctx, int xi, short *a, short *b);
+extern const float kEngineCurveHiDivisor;    /* 127.0 */
+extern const float kEngineCurveLoOffset;    /* 0.001 */
 }
 
 /* A sound emitter placed on the course (836 bytes). */
@@ -42,16 +42,16 @@ struct CEmitter {
     EmitterCurve curve[15];
     char m828[8];
 
-    void f_0ca584(int kind, void *rec);
-    void f_0ca77c();
+    void BuildCurves(int kind, void *rec);
+    void FreeCurves();
 };
 
-/* @implements 0x0ca584 us _ZN8CEmitter8f_0ca584EiPv
+/* @implements 0x0ca584 us _ZN8CEmitter11BuildCurvesEiPv
    WHAT IT DOES: Takes database record rec: for each of its sounds allocates the two 128-entry
    tables and fills them from the engine curve every 10 units (the first scaled from 0..127,
    the second offset by 0.001), and clears the sound's flag byte. For kind nonzero (the map's
    own emitter) it sets the ten sounds' fixed ids and their 562 setting. */
-void CEmitter::f_0ca584(int kind, void *rec)
+void CEmitter::BuildCurves(int kind, void *rec)
 {
     int e;
     int j;
@@ -61,38 +61,38 @@ void CEmitter::f_0ca584(int kind, void *rec)
         curve[e].hi = new float[128];
         curve[e].lo = new float[128];
         for (j = 0; j < 128; j++) {
-            curve[e].hi[j] = f_0ca1a8(this, j * 10, data->rec[e].c, data->rec[e].d) / D_1ad580;
-            curve[e].lo[j] = f_0ca1a8(this, j * 10, data->rec[e].a, data->rec[e].b) + D_1ad584;
+            curve[e].hi[j] = InvertEngineCurve(this, j * 10, data->rec[e].c, data->rec[e].d) / kEngineCurveHiDivisor;
+            curve[e].lo[j] = InvertEngineCurve(this, j * 10, data->rec[e].a, data->rec[e].b) + kEngineCurveLoOffset;
         }
         data->rec[e].flag = 0;
     }
     if (kind) {
-        data->rec[0].m0 = 562;
+        data->rec[0].soundName = 562;
         data->rec[0].flag = 17;
-        data->rec[1].m0 = 562;
+        data->rec[1].soundName = 562;
         data->rec[1].flag = 18;
-        data->rec[2].m0 = 562;
+        data->rec[2].soundName = 562;
         data->rec[2].flag = 32;
-        data->rec[3].m0 = 562;
+        data->rec[3].soundName = 562;
         data->rec[3].flag = 6;
-        data->rec[4].m0 = 562;
+        data->rec[4].soundName = 562;
         data->rec[4].flag = 6;
-        data->rec[5].m0 = 562;
+        data->rec[5].soundName = 562;
         data->rec[5].flag = 1;
-        data->rec[6].m0 = 562;
+        data->rec[6].soundName = 562;
         data->rec[6].flag = 1;
-        data->rec[7].m0 = 562;
+        data->rec[7].soundName = 562;
         data->rec[7].flag = 11;
-        data->rec[8].m0 = 562;
+        data->rec[8].soundName = 562;
         data->rec[8].flag = 29;
-        data->rec[9].m0 = 562;
+        data->rec[9].soundName = 562;
         data->rec[9].flag = 30;
     }
 }
 
-/* @implements 0x0ca77c us _ZN8CEmitter8f_0ca77cEv
+/* @implements 0x0ca77c us _ZN8CEmitter10FreeCurvesEv
    WHAT IT DOES: Frees the two tables of each of the record's sounds. */
-void CEmitter::f_0ca77c()
+void CEmitter::FreeCurves()
 {
     int i;
 

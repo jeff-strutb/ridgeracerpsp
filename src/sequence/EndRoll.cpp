@@ -21,10 +21,10 @@ extern CSequence g_sequence;
 
 /* The menu layer the roll draws into (its own object file). */
 struct CMenuLayer {
-    void f_06caa8(int a, int font, int c);
-    int f_06cb40(int x, int y, int text, int pri, float r, float g, float b, float a);
-    int f_06ccf8(int x, int y, int text, int pri, float sx, float sy, float r, float g, float b,
-                  float a);
+    void SetText(int slot, int font, int c);
+    int DrawText(int x, int y, int text, int pri, float r, float g, float b, float a);
+    int DrawTextScaled(int x, int y, int text, int pri, float sx, float sy, float r, float g, float b,
+                       float a);
 };
 
 class CEndRoll {
@@ -101,9 +101,9 @@ void CEndRoll::DrawFrame()
 void CEndRoll::DrawFontLineShadowed(int font, int x, int y)
 {
     CMenuLayer *m = menu;
-    m->f_06caa8(0, font, 0);
-    m->f_06cb40(x + 1, y + 1, 0x2dcab0, count + 480, 0.1f, 0.1f, 0.1f, 1.0f);
-    m->f_06cb40(x, y, 0x2dcab0, count + 480, 1.0f, 1.0f, 1.0f, 1.0f);
+    m->SetText(0, font, 0);
+    m->DrawText(x + 1, y + 1, 0x2dcab0, count + 480, 0.1f, 0.1f, 0.1f, 1.0f);
+    m->DrawText(x, y, 0x2dcab0, count + 480, 1.0f, 1.0f, 1.0f, 1.0f);
     count++;
 }
 
@@ -112,8 +112,8 @@ void CEndRoll::DrawFontLineShadowed(int font, int x, int y)
 void CEndRoll::DrawTextEntryShadowed(int text, int x, int y, int size)
 {
     CMenuLayer *m = menu;
-    m->f_06cb40(x + 1, y + 1, text, count + 480, 0.1f, 0.1f, 0.1f, 1.0f);
-    m->f_06cb40(x, y, text, count + 480, 1.0f, 1.0f, 1.0f, 1.0f);
+    m->DrawText(x + 1, y + 1, text, count + 480, 0.1f, 0.1f, 0.1f, 1.0f);
+    m->DrawText(x, y, text, count + 480, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 /* @implements 0x088db0 us _ZN8CEndRoll18DrawFontLineScaledEiiii
@@ -123,9 +123,9 @@ void CEndRoll::DrawFontLineScaled(int font, int x, int y, int size)
 {
     float s = (float)size * 0.014f;
     CMenuLayer *m = menu;
-    m->f_06caa8(0, font, 0);
-    m->f_06ccf8(x + 1, y + 1, 0x2dcab0, count + 480, s, s, 0.1f, 0.1f, 0.1f, 1.0f);
-    m->f_06ccf8(x, y, 0x2dcab0, count + 480, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
+    m->SetText(0, font, 0);
+    m->DrawTextScaled(x + 1, y + 1, 0x2dcab0, count + 480, s, s, 0.1f, 0.1f, 0.1f, 1.0f);
+    m->DrawTextScaled(x, y, 0x2dcab0, count + 480, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
     count++;
 }
 
@@ -136,8 +136,8 @@ void CEndRoll::DrawTextEntryScaled(int text, int x, int y, int size)
 {
     float s = (float)size * 0.014f;
     CMenuLayer *m = menu;
-    m->f_06ccf8(x + 1, y + 1, text, count + 480, s, s, 0.1f, 0.1f, 0.1f, 1.0f);
-    m->f_06ccf8(x, y, text, count + 480, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
+    m->DrawTextScaled(x + 1, y + 1, text, count + 480, s, s, 0.1f, 0.1f, 0.1f, 1.0f);
+    m->DrawTextScaled(x, y, text, count + 480, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 /* @implements 0x088f9c us _ZN8CEndRoll13ScrollAndDrawEv

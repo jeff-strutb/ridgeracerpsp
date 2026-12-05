@@ -10,9 +10,9 @@ struct Emitter {
     int m48[4];
 };
 
-/* @implements 0x0e764c us f_0e764c
+/* @implements 0x0e764c us ResetCourseEmitters
    WHAT IT DOES: Marks all four emitters of the list as unused by setting each id to -9999. */
-void f_0e764c(void *p)
+void ResetCourseEmitters(void *p)
 {
     struct Emitter *e = (struct Emitter *)p;
     int id = -9999;
@@ -24,16 +24,16 @@ void f_0e764c(void *p)
     } while (--n >= 0);
 }
 
-/* @implements 0x0e766c us f_0e766c
+/* @implements 0x0e766c us ReleaseCourseEmitters
    WHAT IT DOES: The course's stop hook for the emitter list: nothing to release. */
-void f_0e766c(void *p)
+void ReleaseCourseEmitters(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x0e7674 us f_0e7674
+/* @implements 0x0e7674 us StepCourseEmitters
    WHAT IT DOES: The course's per-frame hook for the emitter list: nothing to do. */
-void f_0e7674(void *p)
+void StepCourseEmitters(void *p)
 {
     (void)p;
 }

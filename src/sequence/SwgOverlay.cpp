@@ -49,7 +49,7 @@ public:
 /* The part of the sequence manager used here: it finds a scene by name. */
 class CSequence {
 public:
-    int f_005c34(const char *name);
+    int FindNamedData(const char *name);
 };
 
 /* The part of the screen object used here. */
@@ -61,10 +61,10 @@ struct Screen {
 
 extern CSequence g_sequence;
 extern Screen g_screenManager;
-extern bool D_2301ac;
-extern unsigned char D_1d1650;
+extern bool g_swgOverlayRunning;
+extern unsigned char g_swgMessageTaken;
 
-CSwg D_22fdbc;
+CSwg g_swgOverlay;
 
 /* @implements 0x017968 us f_017968
    WHAT IT DOES: Sets up the race setup's car slots: nothing to do. */
@@ -72,58 +72,58 @@ void Cars::f_017968()
 {
 }
 
-/* @implements 0x017970 us f_017970
+/* @implements 0x017970 us _Z13GetSwgOverlayv
    WHAT IT DOES: Returns the overlay object. */
-CSwg *f_017970()
+CSwg *GetSwgOverlay()
 {
-    return &D_22fdbc;
+    return &g_swgOverlay;
 }
 
-/* @implements 0x01797c us f_01797c
+/* @implements 0x01797c us _Z15StartSwgOverlayv
    WHAT IT DOES: Starts the overlay once: finds the "Swg" scene and its "SwgTex" textures in
    the sequence manager, loads them into the overlay and places it on the screen. */
-void f_01797c()
+void StartSwgOverlay()
 {
-    if (D_2301ac)
+    if (g_swgOverlayRunning)
         return;
-    D_2301ac = 1;
-    D_1d1650 = 0;
-    int scene = g_sequence.f_005c34("Swg");
-    int tex = g_sequence.f_005c34("SwgTex");
-    D_22fdbc.f_0760fc(scene, tex);
-    D_22fdbc.f_06c954(g_screenManager.m8, g_screenManager.m12);
+    g_swgOverlayRunning = 1;
+    g_swgMessageTaken = 0;
+    int scene = g_sequence.FindNamedData("Swg");
+    int tex = g_sequence.FindNamedData("SwgTex");
+    g_swgOverlay.f_0760fc(scene, tex);
+    g_swgOverlay.f_06c954(g_screenManager.m8, g_screenManager.m12);
 }
 
-/* @implements 0x017a20 us f_017a20
+/* @implements 0x017a20 us _Z14StepSwgOverlayv
    WHAT IT DOES: One frame of the overlay: after a message was taken last frame it lets the
    overlay go on; then, when the overlay has a message ready, reads it and returns its value
    (0 when there is none). */
-int f_017a20()
+int StepSwgOverlay()
 {
     int r;
 
-    if (D_1d1650) {
-        D_1d1650 = 0;
-        D_22fdbc.f_06c91c();
+    if (g_swgMessageTaken) {
+        g_swgMessageTaken = 0;
+        g_swgOverlay.f_06c91c();
     }
-    if (!D_22fdbc.f_06c61c())
+    if (!g_swgOverlay.f_06c61c())
         return 0;
     SwgMessage m;
     m.f_07a968();
-    D_22fdbc.f_0760a0(&m, 0);
+    g_swgOverlay.f_0760a0(&m, 0);
     r = m.value;
-    D_1d1650 = 1;
+    g_swgMessageTaken = 1;
     return r;
 }
 
-/* @implements 0x017ad8 us f_017ad8
+/* @implements 0x017ad8 us _Z14StopSwgOverlayv
    WHAT IT DOES: Stops the overlay when it is running and frees its scene. */
-void f_017ad8()
+void StopSwgOverlay()
 {
-    if (!D_2301ac)
+    if (!g_swgOverlayRunning)
         return;
-    D_2301ac = 0;
-    D_22fdbc.f_076290();
+    g_swgOverlayRunning = 0;
+    g_swgOverlay.f_076290();
     f_09299c();
 }
 
