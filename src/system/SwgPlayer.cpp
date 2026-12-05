@@ -3961,24 +3961,16 @@ extern "C" void *f_066e94(void *unused, void *a1) {
 }
 
 /* @draft 0x066e1c us f_066e1c
-   Remaining difference: retail copies the six source words in its own register order; this body is 124 bytes against 120.
-   WHAT IT DOES: allocates a 40-byte node and, when its sub-object at offset 16 is non-null, copies the source's first five words and a sixth pointer into it, bumping that pointer's reference count when non-null. Returns the node. */
-extern "C" void *f_066e1c(void *unused, unsigned *src) {
-    unsigned *n = (unsigned *)SwgHeapAlloc(40);
-    unsigned *p = n + 4;
-    if (p != 0) {
-        unsigned w5 = src[5];
-        p[1] = src[1];
-        n[4] = src[0];
-        n[6] = src[2];
-        n[7] = src[3];
-        n[8] = src[4];
-        n[9] = w5;
-        if (w5 != 0) {
-            (*(unsigned *)w5)++;
-        }
-    }
-    return n;
+   WHAT IT DOES: allocates a 40-byte node and, when the address of its sub-object at offset 16 is non-null, copy-constructs the source's five words and the counted pointer there (bumping the count when the pointer is non-null). Returns the node. */
+struct Six066e1c {
+    int w0, w1, w2, w3, w4; int *cnt;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    Six066e1c(const Six066e1c &o) : w0(o.w0), w1(o.w1), w2(o.w2), w3(o.w3), w4(o.w4), cnt(o.cnt) { if (cnt) ++*cnt; }
+};
+extern "C" void *f_066e1c(void *unused, Six066e1c *src) {
+    char *node = (char *)SwgHeapAlloc(40);
+    new (node + 16) Six066e1c(*src);
+    return node;
 }
 
 /* @implements 0x0672b0 us f_0672b0
@@ -4045,18 +4037,16 @@ extern "C" void f_0655dc(void *self, unsigned *node) {
 }
 
 /* @draft 0x066f04 us f_066f04
-   Remaining difference: not yet compared word by word.
-   WHAT IT DOES: allocates a 36-byte record and, when the record's inner pointer is not null, copies five words from the source record into its words 4 through 8. */
-extern "C" void f_066f04(void *unused, unsigned *src) {
-    (void)unused;
-    unsigned *q = (unsigned *)((char *)SwgHeapAlloc(36) + 16);
-    if (q != 0) {
-        q[4] = src[4];
-        q[3] = src[3];
-        q[0] = src[0];
-        q[1] = src[1];
-        q[2] = src[2];
-    }
+   WHAT IT DOES: allocates a 36-byte record and, when the address of its inner five-word group at offset 16 is not null, copy-constructs the five words from the source there. */
+struct Five066f04 {
+    int w0, w1, w2, w3; void *w4;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    Five066f04(const Five066f04 &o) : w0(o.w0), w1(o.w1), w2(o.w2), w3(o.w3), w4(o.w4) {}
+};
+extern "C" void *f_066f04(void *unused, Five066f04 *src) {
+    char *node = (char *)SwgHeapAlloc(36);
+    new (node + 16) Five066f04(*src);
+    return node;
 }
 /* @draft 0x0659fc us f_0659fc
    Remaining difference: the retail loop keeps the cursor in v0 across iterations and only spills it around the call; this volatile cursor reloads it at the loop head and the prologue order differs. Retail's sw a0,0(sp) in the prologue's slot looks like an address-taken `first` (frame 32: 0..15 locals); a one-word struct cursor with an inline inc() is put back in a register by addressof (88 vs 96, all in s-regs), so the address must escape some way addressof cannot undo.
