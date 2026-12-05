@@ -4208,7 +4208,7 @@ struct Pr {
         b = o.b;
         if (b) ++*(int *)b;
     }
-    ~Pr();
+    ~Pr() { SwgHandleReset(this); }
 };
 
 extern "C" {
@@ -4351,48 +4351,56 @@ void RbTreeIteratorIncrement(char **it) {
     }
 }
 
-/* @draft 0x05de94 us f_05de94
+/* @implements 0x05de94 us f_05de94
    WHAT IT DOES: when the object at +4 of a0 is non-null, copies the pair at a2 into a local
    (taking a reference), calls its virtual slot 45 with a0 as this, and releases the local.
-   Remaining difference: not yet compared. */
+   HOW: the local's scope ends before the result is tested, so the raw result lives across its
+   destructor (s0) and 1 / 0 come from branches; the false return is one block shared with the
+   null-object exit (its two predecessors keep if-conversion from making an sltu).
+   WAITS: no
+   entry: a0 = object, a1 = key, a2 = counted pair; exit: v0 = 1 if the call returned nonzero */
 int f_05de94(char *a0, void *a1, Pr *a2) {
     char *obj = *(char **)(a0 + 4);
-    if (!obj) return 0;
-    Pr tmp(*a2);
-    typedef int (*vf)(void *, void *, void *, void *);
-    int s0 = ((vf)(*(void ***)obj)[45])(obj, a0, a1, &tmp);
-    return s0 != 0;
+    if (obj) {
+        typedef int (*vf)(void *, void *, void *, void *);
+        int r;
+        {
+            Pr tmp(*a2);
+            r = ((vf)(*(void ***)obj)[45])(obj, a0, a1, &tmp);
+        }
+        if (r) return 1;
+    }
+    return 0;
 }
 
-/* @draft 0x05dbf4 us f_05dbf4
+/* @implements 0x05dbf4 us f_05dbf4
    WHAT IT DOES: when the object at +4 of a1 is non-null, asks its virtual slot 44 for a pair,
    stores that pair in the object at a0 (with a reference) or clears a0 through SwgHandleInit.
-   Remaining difference: not yet compared. */
+   HOW: the pair local has no destructor (retail has no landing pad); it is reset explicitly on
+   both paths, and the null-object exit shares the SwgHandleInit tail with the null-pair path.
+   WAITS: no
+   entry: a0 = result handle, a1 = object, a2 = key; exit: v0 = a0 */
+struct Pair05dbf4 { void *object; int *count; };
 void *f_05dbf4(char *s0, char *a1, void *a2) {
     char *obj = *(char **)(a1 + 4);
-    if (!obj) {
-        SwgHandleInit(s0, 0);
-        return s0;
-    }
-    Pr tmp;
-    typedef void (*vf)(void *, void *, void *, void *);
-    ((vf)(*(void ***)obj)[44])(&tmp, obj, a1, a2);
-    if (!tmp.a) {
+    if (obj) {
+        Pair05dbf4 tmp;
+        typedef void (*vf)(void *, void *, void *, void *);
+        ((vf)(*(void ***)obj)[44])(&tmp, obj, a1, a2);
+        if (tmp.object) {
+            Pair05dbf4 *dst = (Pair05dbf4 *)s0;
+            dst->object = tmp.object;
+            dst->count = tmp.count;
+            if (dst->count) ++*dst->count;
+            SwgHandleReset(&tmp);
+            return s0;
+        }
         SwgHandleReset(&tmp);
-        SwgHandleInit(s0, 0);
-        return s0;
     }
-    *(void **)s0 = tmp.a;
-    *(void **)(s0 + 4) = tmp.b;
-    if (tmp.b) ++*(int *)tmp.b;
-    SwgHandleReset(&tmp);
+    SwgHandleInit(s0, 0);
     return s0;
 }
 
-}
-
-Pr::~Pr() {
-    SwgHandleReset(this);
 }
 
 }
@@ -10581,7 +10589,13 @@ struct Rs { int a; char b; Rs() {} Rs(const Rs &o) { a = o.a; b = o.b; } };
 struct E8 { int a, b; E8() {} E8(const E8 &o) { a = o.a; b = o.b; } };
 /* @draft 0x05e6cc us f_05e6cc
    WHAT IT DOES: initialises a tree-map iterator/handle: stores the owning object, looks the name up with f_15c07c (id 7) and stores the id; when the id is -1 it builds a temporary string from the name (f_05a3e8), inserts it into the owner's tree at +8 (f_05e540) and stores the tree and the new entry address (+16) in the handle. The temporary string is destroyed with SwgStringRelease.
-   Remaining difference: not compared. */
+   Remaining difference (58/60 words, 224 vs 240 bytes; compared 2026-12-05): retail's frame is 128
+   bytes with the entry pair e built on the stack at 0 (stored, reloaded, copied to self+8), the
+   string at 16, the allocator temporary at 32, the insert result (iterator, bool byte) at 64 and
+   two copies of it at 48 and 80; the slot at +8 of self is zeroed through a pointer to it (s1,
+   sw zero,4(s1)). Ours (112 bytes) puts the allocator at 0, the string at 16, the result at 32
+   and writes e straight into self. The slot order is the temporaries' allocation order, not
+   reproduced yet. */
 void f_05e6cc(int *self, char *owner, void *name) {
     self[0] = (int)owner;
     self[2] = 0;
