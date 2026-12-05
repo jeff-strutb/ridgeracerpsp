@@ -27,37 +27,37 @@ class CStreamPreLoad {
 public:
     CStreamPreLoad();
     ~CStreamPreLoad();
-    int f_095ce0(int pack, void *buf);
-    int f_095d44(int pack);
-    int f_095d8c(int pack, void *header);
-    int f_095de8(int pack);
-    int f_095e24(int pack);
-    int f_095e70(int pack);
-    int f_095ebc(int pack);
-    int f_095f08(int pack, int a);
-    void *m0;
-    void *m4;
+    int SetBuff(int pack, void *buf);
+    int ResetBuff(int pack);
+    int SetHeader(int pack, void *header);
+    int IsHeaderRegistered(int pack);
+    int GetUnitSize(int pack);
+    int GetStreamNum(int pack);
+    int GetPackSize(int pack);
+    int SearchBuffAddr(int pack, int a);
+    void *packHeader;
+    void *buffer;
 };
 
 class CStreamData {
 public:
     CStreamData();
     ~CStreamData();
-    int f_095854(int pack, void *header);
-    int f_095890(int pack);
-    int f_09590c(int pack, int file);
-    int f_095974(int pack, int file, char *out);
-    int f_095a1c(int pack, void *buf);
-    int f_095a58(int pack);
-    int f_095a94(int pack);
-    int f_095ad4(int pack, void *header);
-    int f_095b10(int pack);
-    int f_095b4c(int pack);
-    int f_095b88(int pack);
-    int f_095bc4(int pack, int a);
+    int SetPackHeader(int pack, void *header);
+    int GetFileNum(int pack);
+    int GetOffset(int pack, int file);
+    int GetFileName(int pack, int file, char *out);
+    int PreLoadSetBuff(int pack, void *buf);
+    int PreLoadResetBuff(int pack);
+    int PreLoadIsHeaderRegistered(int pack);
+    int PreLoadSetHeader(int pack, void *header);
+    int PreLoadGetUnitSize(int pack);
+    int PreLoadGetStreamNum(int pack);
+    int PreLoadGetPackSize(int pack);
+    int PreLoadSearchBuff(int pack, int a);
 
-    void *m0;               /* the pack header */
-    CStreamPreLoad *m4;
+    void *packHeader;       /* the pack header */
+    CStreamPreLoad *preLoad;
 };
 
 /* @implements 0x095704 us _ZN6Stream11CStreamDataC2Ev
@@ -67,8 +67,8 @@ public:
    WHAT IT DOES: The same (complete object constructor). */
 CStreamData::CStreamData()
 {
-    m0 = 0;
-    m4 = new CStreamPreLoad;
+    packHeader = 0;
+    preLoad = new CStreamPreLoad;
 }
 
 /* @implements 0x0957b4 us _ZN6Stream11CStreamDataD2Ev
@@ -77,27 +77,27 @@ CStreamData::CStreamData()
    WHAT IT DOES: The same (complete object destructor). */
 CStreamData::~CStreamData()
 {
-    delete m4;
-    m4 = 0;
+    delete preLoad;
+    preLoad = 0;
 }
 
-/* @implements 0x095854 us f_095854
+/* @implements 0x095854 us _ZN6Stream11CStreamData13SetPackHeaderEiPv
    WHAT IT DOES: Registers a pack's header. Returns 0, or -1 for a bad pack. */
-int CStreamData::f_095854(int pack, void *header)
+int CStreamData::SetPackHeader(int pack, void *header)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamData: SetPackHeader Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
-    m0 = header;
+    packHeader = header;
     return 0;
 }
 
-/* @implements 0x095890 us f_095890
+/* @implements 0x095890 us _ZN6Stream11CStreamData10GetFileNumEi
    WHAT IT DOES: Returns the number of files in a pack, or -1. The count is returned through
    its own variable (n = -1 on failure): a separate `return n` arm is hoisted above the test by
    ce2, which puts the result in v1. */
-int CStreamData::f_095890(int pack)
+int CStreamData::GetFileNum(int pack)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamData: GetFileNum Failed! Invalid PackID[%d]\n", pack);
@@ -111,19 +111,19 @@ int CStreamData::f_095890(int pack)
         }
         return n;
     }
-    if (!m0) {
+    if (!packHeader) {
         f_093f90("StreamData: GetFileNum Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114a4c(m0);
+    return f_114a4c(packHeader);
 }
 
-/* @draft 0x09590c us f_09590c
+/* @draft 0x09590c us _ZN6Stream11CStreamData9GetOffsetEii
    WHAT IT DOES: Returns where a file of a pack starts, or -1.
    Remaining difference: retail loads the unregistered pack message's address before the
    header test (lui/addiu, beqz into the shared log call); here the call path comes first and
    the address is loaded in the log block. */
-int CStreamData::f_09590c(int pack, int file)
+int CStreamData::GetOffset(int pack, int file)
 {
     int r;
     if (pack < 0 || pack >= 1) {
@@ -131,8 +131,8 @@ int CStreamData::f_09590c(int pack, int file)
         r = -1;
     } else if (D_1a9778[pack]) {
         r = 0;
-    } else if (m0) {
-        r = f_114a70(m0, file);
+    } else if (packHeader) {
+        r = f_114a70(packHeader, file);
     } else {
         f_093f90("StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n", pack);
         r = -1;
@@ -140,10 +140,10 @@ int CStreamData::f_09590c(int pack, int file)
     return r;
 }
 
-/* @implements 0x095974 us f_095974
+/* @implements 0x095974 us _ZN6Stream11CStreamData11GetFileNameEiiPc
    WHAT IT DOES: Builds a file's name (the pack's prefix, the file's name and ".nps"). Returns
    0, or -1 for a bad file. */
-int CStreamData::f_095974(int pack, int file, char *out)
+int CStreamData::GetFileName(int pack, int file, char *out)
 {
     char *name = f_095c14(pack, file);
     if (!name) {
@@ -156,92 +156,92 @@ int CStreamData::f_095974(int pack, int file, char *out)
     return 0;
 }
 
-/* @implements 0x095a1c us f_095a1c
+/* @implements 0x095a1c us _ZN6Stream11CStreamData14PreLoadSetBuffEiPv
    WHAT IT DOES: Gives a pack its pre-load buffer. Returns the result, or -1. */
-int CStreamData::f_095a1c(int pack, void *buf)
+int CStreamData::PreLoadSetBuff(int pack, void *buf)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadSethBuff Failed! CStreamPreLoad is NULL \n");
         return -1;
     }
-    return m4->f_095ce0(pack, buf);
+    return preLoad->SetBuff(pack, buf);
 }
 
-/* @implements 0x095a58 us f_095a58
+/* @implements 0x095a58 us _ZN6Stream11CStreamData16PreLoadResetBuffEi
    WHAT IT DOES: Takes a pack's pre-load buffer away. Returns the result, or -1. */
-int CStreamData::f_095a58(int pack)
+int CStreamData::PreLoadResetBuff(int pack)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadResethBuff Failed! CStreamPreLoad is NULL \n");
         return -1;
     }
-    return m4->f_095d44(pack);
+    return preLoad->ResetBuff(pack);
 }
 
-/* @implements 0x095a94 us f_095a94
+/* @implements 0x095a94 us _ZN6Stream11CStreamData25PreLoadIsHeaderRegisteredEi
    WHAT IT DOES: Whether a pack's pre-load header is registered. */
-int CStreamData::f_095a94(int pack)
+int CStreamData::PreLoadIsHeaderRegistered(int pack)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadIsHeaderRegistered Failed! CStreamPreLoad is NULL \n");
         return 0;
     }
-    return m4->f_095de8(pack);
+    return preLoad->IsHeaderRegistered(pack);
 }
 
-/* @implements 0x095ad4 us f_095ad4
+/* @implements 0x095ad4 us _ZN6Stream11CStreamData16PreLoadSetHeaderEiPv
    WHAT IT DOES: Registers a pack's pre-load header. Returns the result, or -1. */
-int CStreamData::f_095ad4(int pack, void *header)
+int CStreamData::PreLoadSetHeader(int pack, void *header)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadSetHeader Failed! CStreamPreLoad is NULL \n");
         return -1;
     }
-    return m4->f_095d8c(pack, header);
+    return preLoad->SetHeader(pack, header);
 }
 
-/* @implements 0x095b10 us f_095b10
+/* @implements 0x095b10 us _ZN6Stream11CStreamData18PreLoadGetUnitSizeEi
    WHAT IT DOES: Returns a pack's pre-load unit size, or -1. */
-int CStreamData::f_095b10(int pack)
+int CStreamData::PreLoadGetUnitSize(int pack)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadGetUnitSize Failed! CStreamPreLoad is NULL \n");
         return -1;
     }
-    return m4->f_095e24(pack);
+    return preLoad->GetUnitSize(pack);
 }
 
-/* @implements 0x095b4c us f_095b4c
+/* @implements 0x095b4c us _ZN6Stream11CStreamData19PreLoadGetStreamNumEi
    WHAT IT DOES: Returns a pack's number of pre-loaded streams, or -1. */
-int CStreamData::f_095b4c(int pack)
+int CStreamData::PreLoadGetStreamNum(int pack)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadGetStreamNum Failed! CStreamPreLoad is NULL \n");
         return -1;
     }
-    return m4->f_095e70(pack);
+    return preLoad->GetStreamNum(pack);
 }
 
-/* @implements 0x095b88 us f_095b88
+/* @implements 0x095b88 us _ZN6Stream11CStreamData18PreLoadGetPackSizeEi
    WHAT IT DOES: Returns a pack's pre-load size, or -1. */
-int CStreamData::f_095b88(int pack)
+int CStreamData::PreLoadGetPackSize(int pack)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadGetPackSize Failed! CStreamPreLoad is NULL \n");
         return -1;
     }
-    return m4->f_095ebc(pack);
+    return preLoad->GetPackSize(pack);
 }
 
-/* @implements 0x095bc4 us f_095bc4
+/* @implements 0x095bc4 us _ZN6Stream11CStreamData17PreLoadSearchBuffEii
    WHAT IT DOES: Returns the address of a stream in a pack's pre-load buffer, or 0. */
-int CStreamData::f_095bc4(int pack, int a)
+int CStreamData::PreLoadSearchBuff(int pack, int a)
 {
-    if (!m4) {
+    if (!preLoad) {
         f_093f90("StreamData: PreLoadSearchBuff Failed! CStreamPreLoad is NULL \n");
         return 0;
     }
-    return m4->f_095f08(pack, a);
+    return preLoad->SearchBuffAddr(pack, a);
 }
 
 }

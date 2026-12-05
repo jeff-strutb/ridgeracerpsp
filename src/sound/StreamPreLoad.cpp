@@ -18,17 +18,17 @@ class CStreamPreLoad {
 public:
     CStreamPreLoad();
     ~CStreamPreLoad();
-    int f_095ce0(int pack, void *buf);
-    int f_095d44(int pack);
-    int f_095d8c(int pack, void *header);
-    int f_095de8(int pack);
-    int f_095e24(int pack);
-    int f_095e70(int pack);
-    int f_095ebc(int pack);
-    char *f_095f08(int pack, int stream);
+    int SetBuff(int pack, void *buf);
+    int ResetBuff(int pack);
+    int SetHeader(int pack, void *header);
+    int IsHeaderRegistered(int pack);
+    int GetUnitSize(int pack);
+    int GetStreamNum(int pack);
+    int GetPackSize(int pack);
+    char *SearchBuffAddr(int pack, int stream);
 
-    void *m0;   /* the pre-load header */
-    char *m4;   /* the pre-load buffer */
+    void *packHeader;   /* the pre-load header */
+    char *buffer;   /* the pre-load buffer */
 };
 
 /* @implements 0x095cb8 us _ZN6Stream14CStreamPreLoadC2Ev
@@ -38,8 +38,8 @@ public:
    WHAT IT DOES: The same (complete object constructor). */
 CStreamPreLoad::CStreamPreLoad()
 {
-    m0 = 0;
-    m4 = 0;
+    packHeader = 0;
+    buffer = 0;
 }
 
 /* @implements 0x095cd0 us _ZN6Stream14CStreamPreLoadD2Ev
@@ -50,10 +50,10 @@ CStreamPreLoad::~CStreamPreLoad()
 {
 }
 
-/* @implements 0x095ce0 us f_095ce0
+/* @implements 0x095ce0 us _ZN6Stream14CStreamPreLoad7SetBuffEiPv
    WHAT IT DOES: Takes the pack's pre-load buffer. Returns 0, or -1 for a bad pack or no
    buffer. */
-int CStreamPreLoad::f_095ce0(int pack, void *buf)
+int CStreamPreLoad::SetBuff(int pack, void *buf)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: SetBuff Failed! Invalid PackID[%d]\n", pack);
@@ -63,31 +63,31 @@ int CStreamPreLoad::f_095ce0(int pack, void *buf)
         f_093f90("StreamPreLoad: SetBuff Failed! Buffer is NULL\n");
         return -1;
     }
-    m4 = (char *)buf;
+    buffer = (char *)buf;
     f_093f90("StreamPreLoad: PackID[%d] SetBuff[0x%x]\n", pack, buf);
     return 0;
 }
 
-/* @implements 0x095d44 us f_095d44
+/* @implements 0x095d44 us _ZN6Stream14CStreamPreLoad9ResetBuffEi
    WHAT IT DOES: Forgets the pack's pre-load buffer. Returns 0, or -1 for a bad pack. */
-int CStreamPreLoad::f_095d44(int pack)
+int CStreamPreLoad::ResetBuff(int pack)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: ResetBuff Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
-    m4 = 0;
+    buffer = 0;
     f_093f90("StreamPreLoad: PackID[%d] ResetBuff\n", pack);
     return 0;
 }
 
-/* @implements 0x095d8c us f_095d8c
+/* @implements 0x095d8c us _ZN6Stream14CStreamPreLoad9SetHeaderEiPv
    WHAT IT DOES: Registers the pack's pre-load header. Returns 0, or -1 for a bad pack. */
-int CStreamPreLoad::f_095d8c(int pack, void *header)
+int CStreamPreLoad::SetHeader(int pack, void *header)
 {
     if (pack >= 0 && pack < 1) {
         f_093f90("StreamPreLoad: SetHeader PackID[%d]\n", pack);
-        m0 = header;
+        packHeader = header;
     } else {
         f_093f90("StreamPreLoad: SetHeader Failed! Invalid PackID[%d]\n", pack);
         return -1;
@@ -95,81 +95,81 @@ int CStreamPreLoad::f_095d8c(int pack, void *header)
     return 0;
 }
 
-/* @implements 0x095de8 us f_095de8
+/* @implements 0x095de8 us _ZN6Stream14CStreamPreLoad18IsHeaderRegisteredEi
    WHAT IT DOES: Whether the pack's pre-load header is registered. */
-int CStreamPreLoad::f_095de8(int pack)
+int CStreamPreLoad::IsHeaderRegistered(int pack)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: IsHeaderRegistered Failed! Invalid PackID[%d]\n", pack);
         return 0;
     }
-    return m0 != 0;
+    return packHeader != 0;
 }
 
-/* @implements 0x095e24 us f_095e24
+/* @implements 0x095e24 us _ZN6Stream14CStreamPreLoad11GetUnitSizeEi
    WHAT IT DOES: Returns the pack's pre-load unit size, or -1. */
-int CStreamPreLoad::f_095e24(int pack)
+int CStreamPreLoad::GetUnitSize(int pack)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: GetUnitSize Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
-    if (!m0) {
+    if (!packHeader) {
         f_093f90("StreamPreLoad: GetUnitSize Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114ac0(m0);
+    return f_114ac0(packHeader);
 }
 
-/* @implements 0x095e70 us f_095e70
+/* @implements 0x095e70 us _ZN6Stream14CStreamPreLoad12GetStreamNumEi
    WHAT IT DOES: Returns the pack's number of pre-loaded streams, or -1. */
-int CStreamPreLoad::f_095e70(int pack)
+int CStreamPreLoad::GetStreamNum(int pack)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: GetStreamNum Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
-    if (!m0) {
+    if (!packHeader) {
         f_093f90("StreamPreLoad: GetStreamNum Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114ae4(m0);
+    return f_114ae4(packHeader);
 }
 
-/* @implements 0x095ebc us f_095ebc
+/* @implements 0x095ebc us _ZN6Stream14CStreamPreLoad11GetPackSizeEi
    WHAT IT DOES: Returns the pack's pre-load size, or -1. */
-int CStreamPreLoad::f_095ebc(int pack)
+int CStreamPreLoad::GetPackSize(int pack)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: GetPackSize Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
-    if (!m0) {
+    if (!packHeader) {
         f_093f90("StreamPreLoad: GetPackSize Failed! Pack[%d] has not been Registered yet.\n", pack);
         return -1;
     }
-    return f_114b08(m0);
+    return f_114b08(packHeader);
 }
 
-/* @draft 0x095f08 us f_095f08
+/* @draft 0x095f08 us _ZN6Stream14CStreamPreLoad14SearchBuffAddrEii
    WHAT IT DOES: Returns where a stream sits in the pack's pre-load buffer, or 0.
-   Remaining difference: the `!m4` arm written first gives retail's layout (success out of
+   Remaining difference: the `!buffer` arm written first gives retail's layout (success out of
    line after the shared log call); left: retail sets a0 to the Buff message before the
    `bnez v0` (lui before, addiu in the slot, as for the other two messages), here the slot
    takes the success path's `move a0,v1` and the message follows the branch. */
-char *CStreamPreLoad::f_095f08(int pack, int stream)
+char *CStreamPreLoad::SearchBuffAddr(int pack, int stream)
 {
     if (pack < 0 || pack >= 1) {
         f_093f90("StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n", pack);
-    } else if (!m0) {
+    } else if (!packHeader) {
         f_093f90("StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n", pack);
-    } else if (!m4) {
+    } else if (!buffer) {
         f_093f90("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
     } else {
-        int off = f_114b2c(m0, stream);
+        int off = f_114b2c(packHeader, stream);
         if (off < 0)
             return 0;
-        return m4 + off;
+        return buffer + off;
     }
     return 0;
 }
