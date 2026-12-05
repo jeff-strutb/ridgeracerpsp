@@ -72,3 +72,6 @@ addr,name,evidence
 0x1d74e0,g_barCellsDark,Bar strips of the digital meter's unlit cells indexed through g_barStripOfType by the meter type (FillBar with on = 0)
 0x1d7600,g_barCellsLit,Bar strips of the digital meter's lit cells indexed through g_barStripOfType by the meter type (FillBar with on set)
 0x1d7720,g_barStripOfType,table of the strip index of each digital meter type, used by FillBar into the lit and dark Bar tables
+0x27ecfc,g_onBoardMounts,10 OPoint records of the on board camera indexed by the start argument (src/race/CamOnBoard.cpp Start picks cur = &g_onBoardMounts[*arg]); built by its static init
+0x27ecf4,g_onBoardMaxSwaySpeed,speed unit factor * 350: the speed at which the swaying mounts reach full sway (CamOnBoard Step normalises the car speed between this and g_onBoardMinSwaySpeed)
+0x27ecf8,g_onBoardMinSwaySpeed,speed unit factor * 150: the speed below which the swaying mounts do not sway (CamOnBoard Step)

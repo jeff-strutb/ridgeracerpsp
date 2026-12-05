@@ -1,7 +1,16 @@
 /* The on board replay camera, CamCtrl::CCamOnBoard (retail 0x0f42f8 to 0x0f4a68): a camera
    fixed to the followed car at one of ten mount points (a start up table of 32-byte points
-   at D_27ecfc), swaying with the camera sway. Its out of line virtual methods and the
+   at g_onBoardMounts), swaying with the camera sway. Its out of line virtual methods and the
    inline destructors emitted with its vtable. */
+
+/* The camera sway (src/race/CamSway.cpp). */
+struct CamSway {
+    void SetDefault();
+    void Step(float t);
+    char m0[196];
+    float m196;   /* the sway */
+    float m200;
+};
 
 namespace CamCtrl {
 
@@ -98,20 +107,13 @@ struct OView {
     float m744;
 };
 
-/* The camera sway (src/race/CamSway.cpp). */
-struct CamSway {
-    void f_0f3f30();
-    void f_0f411c(float t);
-    char m0[196];
-    float m196;   /* the sway */
-    float m200;
-};
+typedef ::CamSway CamSway;
 
 }
 
-extern CamCtrl::OPoint D_27ecfc[10];
-extern float D_27ecf4;
-extern float D_27ecf8;
+extern CamCtrl::OPoint g_onBoardMounts[10];
+extern float g_onBoardMaxSwaySpeed;
+extern float g_onBoardMinSwaySpeed;
 
 extern "C" {
 void SetLensSetting(int n, CamCtrl::OView *v);
@@ -179,7 +181,7 @@ public:
     OCar *Car() { return param.car; }
 
     int m28;
-    Vec4 m32;   /* the car's position when the camera started */
+    Vec4 startPos;   /* the car's position when the camera started */
     int m48;
     OPoint *cur;
     CamSway sway;
@@ -209,8 +211,8 @@ void CCamOnBoard::Reset()
    previous view then does not alias the int store at +660, so it is not ordered after it. */
 void CCamOnBoard::Start(int *arg)
 {
-    cur = &D_27ecfc[*arg];
-    sway.f_0f3f30();
+    cur = &g_onBoardMounts[*arg];
+    sway.SetDefault();
     OView *v = View();
     v->m672 = 1;
     v->m668 = cur->lens;
@@ -218,7 +220,7 @@ void CCamOnBoard::Start(int *arg)
     Vec4 *pp = (Vec4 *)param.car->posv;
     OPoint *e = cur;
     OView *w = View();
-    m32 = *pp;
+    startPos = *pp;
     w->m480 = e->fov * 0.5f;
     w->m496 = 1.0f / TanRational(w->m480);
     OView *t = View();
@@ -257,17 +259,17 @@ void CCamOnBoard::ApplyToView()
     eye.y += c->posv[1];
     eye.z += c->posv[2];
     if (cur->m30 != 0) {
-        a = Vec3LengthInl(&c->m160) - D_27ecf8;
+        a = Vec3LengthInl(&c->m160) - g_onBoardMinSwaySpeed;
         if (a < 0.0f) {
             a = 0.0f;
         } else {
-            a = a / (D_27ecf4 - D_27ecf8);
+            a = a / (g_onBoardMaxSwaySpeed - g_onBoardMinSwaySpeed);
             if (1.0f < a)
                 a = 1.0f;
             if (m260 < a)
                 m260 = a;
         }
-        sway.f_0f411c(a * D_1d5da8 * g_camTimeScale * 60.0f);
+        sway.Step(a * D_1d5da8 * g_camTimeScale * 60.0f);
         float k = (a + 0.01f) * 3.14159274f * D_1d5db0;
         a = k * 1.2f * sway.m196;
         b = k * 0.6f * sway.m200;
@@ -281,7 +283,7 @@ void CCamOnBoard::ApplyToView()
     OView *v = View();
     v->m672 = 1;
     v->m668 = cur->lens;
-    m32 = eye;
+    startPos = eye;
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
     v->m608 = out.x;
@@ -308,12 +310,12 @@ void CCamOnBoard::Stop()
 }
 
 /* The speeds over which the swaying mounts reach full sway, in run time units. */
-float D_27ecf4 = g_speedUnitFactor * 350.0f;
-float D_27ecf8 = g_speedUnitFactor * 150.0f;
+float g_onBoardMaxSwaySpeed = g_speedUnitFactor * 350.0f;
+float g_onBoardMinSwaySpeed = g_speedUnitFactor * 150.0f;
 
 /* The ten mount points: in front, behind, the four sides at three heights and two far
    above, all with a 38 degree lens. */
-CamCtrl::OPoint D_27ecfc[10] = {
+CamCtrl::OPoint g_onBoardMounts[10] = {
     {{0.0f, 600.0f, -500.0f}, {g_degToRad * 0.0f, g_degToRad * 0.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
     {{0.0f, 600.0f, 500.0f}, {g_degToRad * 0.0f, g_degToRad * 180.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
     {{800.0f, 300.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * -90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
