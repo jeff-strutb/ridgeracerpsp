@@ -602,62 +602,62 @@ public:
     virtual void f_3(int i) { (this->*states[i])(); }
     virtual void f_4() { queue.push(3); }
 
-    void f_009884();
-    void f_009a44();
-    void f_009bbc();
-    void f_009bc4();
-    void f_009bf4();
-    void f_009c30();
-    void f_00a8f4();
-    void f_00a8fc();
-    void f_00a940();
-    void f_00a964();
-    void f_00aa10();
-    void f_00aac8();
-    void f_00ab18();
-    void f_00ac54();
-    void f_00ac5c();
-    void f_00ad84();
-    void f_00ad8c();
-    void f_00ae1c();
-    void f_00ae78();
-    void f_00aee8();
-    void f_00af44();
-    void f_00af98();
-    void f_00b04c();
-    void f_00b09c();
-    void f_00b100();
-    void f_00bb14();
-    void f_00bbb8();
-    void f_00bbc0();
-    void f_00c0bc();
-    void f_00c0c4();
-    void f_00c4b4();
-    void f_00c538();
-    void f_00c540();
-    void f_00c9c8();
-    void f_00ca4c();
-    void f_00ca54();
-    void f_00ccd4();
-    void f_00cdb0();
-    void f_00cdd0();
-    void f_00ce54();
-    void f_00ce5c();
-    void f_00ce7c();
-    void f_00cf30();
-    void f_00cf38();
-    void f_00cf5c();
-    void f_00cff4();
-    void f_00cffc();
-    void f_00d0b8();
-    void f_00d0dc();
-    void f_00d174();
-    void f_00d17c();
-    void f_00d1a4();
-    void f_00d200();
-    void f_00d208();
-    void f_00d234();
-    void f_00d290();
+    void StoreRaceSetup();
+    void TakeFrontEndSetup();
+    void SingleRaceState0Idle();
+    void SingleRaceState1Advance();
+    void SingleRaceState3ClearSaveStatus();
+    void SingleRaceState4SetupScreens();
+    void SingleRaceState5Idle();
+    void SingleRaceState6WaitFrontEnd();
+    void SingleRaceState2ReturnToMainMenu();
+    void SingleRaceState9MenuScreen();
+    void SingleRaceState10ScreenAndMusic();
+    void SingleRaceState11StartRaceScene();
+    void SingleRaceState12RaceRunning();
+    void SingleRaceState13Idle();
+    void SingleRaceState14PauseMenu();
+    void SingleRaceState15Idle();
+    void SingleRaceState16Replay();
+    void SingleRaceState17LeaveRaceScene();
+    void SingleRaceState18BranchFinished();
+    void SingleRaceState19StartResultScreen();
+    void SingleRaceState20StartReplayScene();
+    void SingleRaceState21ReplayRunning();
+    void SingleRaceState22CloseRaceScene();
+    void SingleRaceState23LeaveRaceSceneStopMusic();
+    void SingleRaceState24Result();
+    void SingleRaceState25BuildRaceData();
+    void SingleRaceState26Idle();
+    void SingleRaceState27ResultMenu();
+    void SingleRaceState28Idle();
+    void SingleRaceState29SaveGhostStart();
+    void SingleRaceState30SaveGhostDone();
+    void SingleRaceState31Idle();
+    void SingleRaceState32SaveGhostSlotStart();
+    void SingleRaceState33SaveGhostSlotDone();
+    void SingleRaceState34Idle();
+    void SingleRaceState7ReadGhostStart();
+    void SingleRaceState8ReadGhostDone();
+    void SingleRaceState35StickOpStart();
+    void SingleRaceState36StickOpDone();
+    void SingleRaceState37Idle();
+    void SingleRaceState38StickOpBegin();
+    void SingleRaceState39StickOpResult();
+    void SingleRaceState40Idle();
+    void SingleRaceState41SaveStart();
+    void SingleRaceState42SaveDone();
+    void SingleRaceState43Idle();
+    void SingleRaceState44AutosaveDecision();
+    void SingleRaceState45SecondSaveStart();
+    void SingleRaceState46SecondSaveDone();
+    void SingleRaceState47Idle();
+    void SingleRaceState48LinkStart();
+    void SingleRaceState49LinkDone();
+    void SingleRaceState50Idle();
+    void SingleRaceState51SecondLinkStart();
+    void SingleRaceState52SecondLinkDone();
+    void SingleRaceState53Idle();
 
     State states[54];
     unsigned char m576;
@@ -704,60 +704,60 @@ public:
    WHAT IT DOES: The same constructor, for a complete object. */
 Sequence::CSingleRaceModeJob::CSingleRaceModeJob()
 {
-    states[0] = &CSingleRaceModeJob::f_009bbc;
-    states[1] = &CSingleRaceModeJob::f_009bc4;
-    states[2] = &CSingleRaceModeJob::f_00a940;
-    states[3] = &CSingleRaceModeJob::f_009bf4;
-    states[4] = &CSingleRaceModeJob::f_009c30;
-    states[5] = &CSingleRaceModeJob::f_00a8f4;
-    states[6] = &CSingleRaceModeJob::f_00a8fc;
-    states[7] = &CSingleRaceModeJob::f_00ca54;
-    states[8] = &CSingleRaceModeJob::f_00ccd4;
-    states[9] = &CSingleRaceModeJob::f_00a964;
-    states[10] = &CSingleRaceModeJob::f_00aa10;
-    states[11] = &CSingleRaceModeJob::f_00aac8;
-    states[12] = &CSingleRaceModeJob::f_00ab18;
-    states[13] = &CSingleRaceModeJob::f_00ac54;
-    states[14] = &CSingleRaceModeJob::f_00ac5c;
-    states[15] = &CSingleRaceModeJob::f_00ad84;
-    states[16] = &CSingleRaceModeJob::f_00ad8c;
-    states[17] = &CSingleRaceModeJob::f_00ae1c;
-    states[18] = &CSingleRaceModeJob::f_00ae78;
-    states[19] = &CSingleRaceModeJob::f_00aee8;
-    states[20] = &CSingleRaceModeJob::f_00af44;
-    states[21] = &CSingleRaceModeJob::f_00af98;
-    states[22] = &CSingleRaceModeJob::f_00b04c;
-    states[23] = &CSingleRaceModeJob::f_00b09c;
-    states[24] = &CSingleRaceModeJob::f_00b100;
-    states[25] = &CSingleRaceModeJob::f_00bb14;
-    states[26] = &CSingleRaceModeJob::f_00bbb8;
-    states[27] = &CSingleRaceModeJob::f_00bbc0;
-    states[28] = &CSingleRaceModeJob::f_00c0bc;
-    states[29] = &CSingleRaceModeJob::f_00c0c4;
-    states[30] = &CSingleRaceModeJob::f_00c4b4;
-    states[31] = &CSingleRaceModeJob::f_00c538;
-    states[32] = &CSingleRaceModeJob::f_00c540;
-    states[33] = &CSingleRaceModeJob::f_00c9c8;
-    states[34] = &CSingleRaceModeJob::f_00ca4c;
-    states[35] = &CSingleRaceModeJob::f_00cdb0;
-    states[36] = &CSingleRaceModeJob::f_00cdd0;
-    states[37] = &CSingleRaceModeJob::f_00ce54;
-    states[38] = &CSingleRaceModeJob::f_00ce5c;
-    states[39] = &CSingleRaceModeJob::f_00ce7c;
-    states[40] = &CSingleRaceModeJob::f_00cf30;
-    states[41] = &CSingleRaceModeJob::f_00cf38;
-    states[42] = &CSingleRaceModeJob::f_00cf5c;
-    states[43] = &CSingleRaceModeJob::f_00cff4;
-    states[44] = &CSingleRaceModeJob::f_00cffc;
-    states[45] = &CSingleRaceModeJob::f_00d0b8;
-    states[46] = &CSingleRaceModeJob::f_00d0dc;
-    states[47] = &CSingleRaceModeJob::f_00d174;
-    states[48] = &CSingleRaceModeJob::f_00d17c;
-    states[49] = &CSingleRaceModeJob::f_00d1a4;
-    states[50] = &CSingleRaceModeJob::f_00d200;
-    states[51] = &CSingleRaceModeJob::f_00d208;
-    states[52] = &CSingleRaceModeJob::f_00d234;
-    states[53] = &CSingleRaceModeJob::f_00d290;
+    states[0] = &CSingleRaceModeJob::SingleRaceState0Idle;
+    states[1] = &CSingleRaceModeJob::SingleRaceState1Advance;
+    states[2] = &CSingleRaceModeJob::SingleRaceState2ReturnToMainMenu;
+    states[3] = &CSingleRaceModeJob::SingleRaceState3ClearSaveStatus;
+    states[4] = &CSingleRaceModeJob::SingleRaceState4SetupScreens;
+    states[5] = &CSingleRaceModeJob::SingleRaceState5Idle;
+    states[6] = &CSingleRaceModeJob::SingleRaceState6WaitFrontEnd;
+    states[7] = &CSingleRaceModeJob::SingleRaceState7ReadGhostStart;
+    states[8] = &CSingleRaceModeJob::SingleRaceState8ReadGhostDone;
+    states[9] = &CSingleRaceModeJob::SingleRaceState9MenuScreen;
+    states[10] = &CSingleRaceModeJob::SingleRaceState10ScreenAndMusic;
+    states[11] = &CSingleRaceModeJob::SingleRaceState11StartRaceScene;
+    states[12] = &CSingleRaceModeJob::SingleRaceState12RaceRunning;
+    states[13] = &CSingleRaceModeJob::SingleRaceState13Idle;
+    states[14] = &CSingleRaceModeJob::SingleRaceState14PauseMenu;
+    states[15] = &CSingleRaceModeJob::SingleRaceState15Idle;
+    states[16] = &CSingleRaceModeJob::SingleRaceState16Replay;
+    states[17] = &CSingleRaceModeJob::SingleRaceState17LeaveRaceScene;
+    states[18] = &CSingleRaceModeJob::SingleRaceState18BranchFinished;
+    states[19] = &CSingleRaceModeJob::SingleRaceState19StartResultScreen;
+    states[20] = &CSingleRaceModeJob::SingleRaceState20StartReplayScene;
+    states[21] = &CSingleRaceModeJob::SingleRaceState21ReplayRunning;
+    states[22] = &CSingleRaceModeJob::SingleRaceState22CloseRaceScene;
+    states[23] = &CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic;
+    states[24] = &CSingleRaceModeJob::SingleRaceState24Result;
+    states[25] = &CSingleRaceModeJob::SingleRaceState25BuildRaceData;
+    states[26] = &CSingleRaceModeJob::SingleRaceState26Idle;
+    states[27] = &CSingleRaceModeJob::SingleRaceState27ResultMenu;
+    states[28] = &CSingleRaceModeJob::SingleRaceState28Idle;
+    states[29] = &CSingleRaceModeJob::SingleRaceState29SaveGhostStart;
+    states[30] = &CSingleRaceModeJob::SingleRaceState30SaveGhostDone;
+    states[31] = &CSingleRaceModeJob::SingleRaceState31Idle;
+    states[32] = &CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart;
+    states[33] = &CSingleRaceModeJob::SingleRaceState33SaveGhostSlotDone;
+    states[34] = &CSingleRaceModeJob::SingleRaceState34Idle;
+    states[35] = &CSingleRaceModeJob::SingleRaceState35StickOpStart;
+    states[36] = &CSingleRaceModeJob::SingleRaceState36StickOpDone;
+    states[37] = &CSingleRaceModeJob::SingleRaceState37Idle;
+    states[38] = &CSingleRaceModeJob::SingleRaceState38StickOpBegin;
+    states[39] = &CSingleRaceModeJob::SingleRaceState39StickOpResult;
+    states[40] = &CSingleRaceModeJob::SingleRaceState40Idle;
+    states[41] = &CSingleRaceModeJob::SingleRaceState41SaveStart;
+    states[42] = &CSingleRaceModeJob::SingleRaceState42SaveDone;
+    states[43] = &CSingleRaceModeJob::SingleRaceState43Idle;
+    states[44] = &CSingleRaceModeJob::SingleRaceState44AutosaveDecision;
+    states[45] = &CSingleRaceModeJob::SingleRaceState45SecondSaveStart;
+    states[46] = &CSingleRaceModeJob::SingleRaceState46SecondSaveDone;
+    states[47] = &CSingleRaceModeJob::SingleRaceState47Idle;
+    states[48] = &CSingleRaceModeJob::SingleRaceState48LinkStart;
+    states[49] = &CSingleRaceModeJob::SingleRaceState49LinkDone;
+    states[50] = &CSingleRaceModeJob::SingleRaceState50Idle;
+    states[51] = &CSingleRaceModeJob::SingleRaceState51SecondLinkStart;
+    states[52] = &CSingleRaceModeJob::SingleRaceState52SecondLinkDone;
+    states[53] = &CSingleRaceModeJob::SingleRaceState53Idle;
     table = D_1d1114;
     code = D_1d118c;
 }
@@ -884,14 +884,14 @@ int Sequence::CSingleRaceModeJob::Step()
    settings. */
 void Sequence::CSingleRaceModeJob::End()
 {
-    f_009884();
+    StoreRaceSetup();
 }
 
-/* @implements 0x009884 us f_009884
+/* @implements 0x009884 us StoreRaceSetup
    WHAT IT DOES: Copies the mode's race setup (the per car and per course tables, the chosen
    course, car and options, the unlocked items and the special flags) into the shared race
    settings, and marks the special event as done when it was won. */
-void Sequence::CSingleRaceModeJob::f_009884()
+void Sequence::CSingleRaceModeJob::StoreRaceSetup()
 {
     for (int i = 0; i < 336; i++) {
         D_233f70.m24[i] = m580[i];
@@ -924,10 +924,10 @@ void Sequence::CSingleRaceModeJob::f_009884()
     D_233f70.m15680 = m15988;
 }
 
-/* @implements 0x009a44 us f_009a44
+/* @implements 0x009a44 us TakeFrontEndSetup
    WHAT IT DOES: Takes the race setup the player chose on the front end (course, car, options
    and the unlocked items) into the mode. */
-void Sequence::CSingleRaceModeJob::f_009a44()
+void Sequence::CSingleRaceModeJob::TakeFrontEndSetup()
 {
     Settings o;
 
@@ -955,22 +955,22 @@ void Sequence::CSingleRaceModeJob::f_009a44()
     m15784 = o.m288;
 }
 
-/* @implements 0x009bbc us f_009bbc
+/* @implements 0x009bbc us SingleRaceState0Idle
    WHAT IT DOES: State 0: does nothing (the script drives it). */
-void Sequence::CSingleRaceModeJob::f_009bbc()
+void Sequence::CSingleRaceModeJob::SingleRaceState0Idle()
 {
 }
 
-/* @implements 0x009bc4 us f_009bc4
+/* @implements 0x009bc4 us SingleRaceState1Advance
    WHAT IT DOES: State 1: moves straight on to the next step of the script. */
-void Sequence::CSingleRaceModeJob::f_009bc4()
+void Sequence::CSingleRaceModeJob::SingleRaceState1Advance()
 {
     queue.push(2);
 }
 
-/* @implements 0x009bf4 us f_009bf4
+/* @implements 0x009bf4 us SingleRaceState3ClearSaveStatus
    WHAT IT DOES: State 3: clears the status of the background save and load requests. */
-void Sequence::CSingleRaceModeJob::f_009bf4()
+void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
 {
     D_1edf50 = 0;
     D_1edf54 = 0;
@@ -981,7 +981,7 @@ void Sequence::CSingleRaceModeJob::f_009bf4()
     D_1edf64 = 0;
 }
 
-/* @draft 0x009c30 us f_009c30
+/* @draft 0x009c30 us SingleRaceState4SetupScreens
    WHAT IT DOES: State 4: runs the race setup screens. It draws two random seeds; when the
    player moves to another car or course, it plays that car's or course's sound once the
    previous one has finished and then hands the screen the models to show; it restarts the
@@ -995,7 +995,7 @@ void Sequence::CSingleRaceModeJob::f_009bf4()
    race start stores load m15992 and m15780 into a2/a3 the other way round; retail loads
    D_1d110c before the second seed's store; and the course and race start block of
    D_1ee1d4/dc/e4 and D_1d1638[1] is scheduled differently. */
-void Sequence::CSingleRaceModeJob::f_009c30()
+void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
     m16008 = D_1e8ec4.Rand();
     m16012 = D_1e8ec4.Rand();
@@ -1099,10 +1099,10 @@ void Sequence::CSingleRaceModeJob::f_009c30()
     if (D_2301b0.layer->v10(3) == 7)
         D_2301b0.layer->Restart();
     if (D_2301b0.layer->v10(6) == 2) {
-        f_009a44();
+        TakeFrontEndSetup();
         if ((unsigned int)(m15376 - 1) >= 47)
             m15376 = 1;
-        f_009884();
+        StoreRaceSetup();
         queue.push(6);
         return;
     }
@@ -1113,7 +1113,7 @@ void Sequence::CSingleRaceModeJob::f_009c30()
     D_2301b0.layer->v3(&o, 0);
     D_1d1108 = 2;
     D_1d110c = o.m8;
-    f_009a44();
+    TakeFrontEndSetup();
     f_0030f4(D_1dd6b0);
     {
         Options op;
@@ -1182,31 +1182,31 @@ void Sequence::CSingleRaceModeJob::f_009c30()
         queue.push(5);
 }
 
-/* @implements 0x00a8f4 us f_00a8f4
+/* @implements 0x00a8f4 us SingleRaceState5Idle
    WHAT IT DOES: State 5: does nothing. */
-void Sequence::CSingleRaceModeJob::f_00a8f4()
+void Sequence::CSingleRaceModeJob::SingleRaceState5Idle()
 {
 }
 
-/* @implements 0x00a8fc us f_00a8fc
+/* @implements 0x00a8fc us SingleRaceState6WaitFrontEnd
    WHAT IT DOES: State 6: waits until the front end is idle, then moves on. */
-void Sequence::CSingleRaceModeJob::f_00a8fc()
+void Sequence::CSingleRaceModeJob::SingleRaceState6WaitFrontEnd()
 {
     if (!D_2301b0.phase)
         queue.push(2);
 }
 
-/* @implements 0x00a940 us f_00a940
+/* @implements 0x00a940 us SingleRaceState2ReturnToMainMenu
    WHAT IT DOES: State 2: returns to the main menu mode. */
-void Sequence::CSingleRaceModeJob::f_00a940()
+void Sequence::CSingleRaceModeJob::SingleRaceState2ReturnToMainMenu()
 {
     D_1e8ec4.f_0069ec(1);
 }
 
-/* @implements 0x00a964 us f_00a964
+/* @implements 0x00a964 us SingleRaceState9MenuScreen
    WHAT IT DOES: On its first frame, starts the menu screen and its music; afterwards moves on
    once the music system is ready. Updates the front end every frame. */
-void Sequence::CSingleRaceModeJob::f_00a964()
+void Sequence::CSingleRaceModeJob::SingleRaceState9MenuScreen()
 {
     if (frames == 1) {
         f_005720(D_1dd6b0);
@@ -1218,10 +1218,10 @@ void Sequence::CSingleRaceModeJob::f_00a964()
     f_017bfc(&D_2301b0);
 }
 
-/* @implements 0x00aa10 us f_00aa10
+/* @implements 0x00aa10 us SingleRaceState10ScreenAndMusic
    WHAT IT DOES: On its first frame, starts a screen and its music; once the music system is
    ready, closes the front end screen and moves on. Otherwise updates the front end. */
-void Sequence::CSingleRaceModeJob::f_00aa10()
+void Sequence::CSingleRaceModeJob::SingleRaceState10ScreenAndMusic()
 {
     if (frames == 1) {
         f_0156d4();
@@ -1236,19 +1236,19 @@ void Sequence::CSingleRaceModeJob::f_00aa10()
     }
 }
 
-/* @implements 0x00aac8 us f_00aac8
+/* @implements 0x00aac8 us SingleRaceState11StartRaceScene
    WHAT IT DOES: Starts the race scene and moves on. */
-void Sequence::CSingleRaceModeJob::f_00aac8()
+void Sequence::CSingleRaceModeJob::SingleRaceState11StartRaceScene()
 {
     f_0160bc();
     queue.push(2);
 }
 
-/* @implements 0x00ab18 us f_00ab18
+/* @implements 0x00ab18 us SingleRaceState12RaceRunning
    WHAT IT DOES: While the race runs, handles the pause request and the end of the race: when
    the race is over, it closes the race and goes on to the result (or to the retry branch), and
    when the player pauses, it opens the pause menu. */
-void Sequence::CSingleRaceModeJob::f_00ab18()
+void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
 {
     if (f_0160fc()) {
         f_0161b8();
@@ -1274,16 +1274,16 @@ void Sequence::CSingleRaceModeJob::f_00ab18()
     }
 }
 
-/* @implements 0x00ac54 us f_00ac54
+/* @implements 0x00ac54 us SingleRaceState13Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00ac54()
+void Sequence::CSingleRaceModeJob::SingleRaceState13Idle()
 {
 }
 
-/* @implements 0x00ac5c us f_00ac5c
+/* @implements 0x00ac5c us SingleRaceState14PauseMenu
    WHAT IT DOES: Runs the pause menu and acts on the choice: continue the race, retire, restart
    or quit to the menus. */
-void Sequence::CSingleRaceModeJob::f_00ac5c()
+void Sequence::CSingleRaceModeJob::SingleRaceState14PauseMenu()
 {
     switch (f_016168()) {
     case 1:
@@ -1309,16 +1309,16 @@ void Sequence::CSingleRaceModeJob::f_00ac5c()
     }
 }
 
-/* @implements 0x00ad84 us f_00ad84
+/* @implements 0x00ad84 us SingleRaceState15Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00ad84()
+void Sequence::CSingleRaceModeJob::SingleRaceState15Idle()
 {
 }
 
-/* @implements 0x00ad8c us f_00ad8c
+/* @implements 0x00ad8c us SingleRaceState16Replay
    WHAT IT DOES: Starts the replay on its first frame and, when it ends, closes it and moves
    on. */
-void Sequence::CSingleRaceModeJob::f_00ad8c()
+void Sequence::CSingleRaceModeJob::SingleRaceState16Replay()
 {
     if (frames == 1)
         f_016138();
@@ -1329,18 +1329,18 @@ void Sequence::CSingleRaceModeJob::f_00ad8c()
     }
 }
 
-/* @implements 0x00ae1c us f_00ae1c
+/* @implements 0x00ae1c us SingleRaceState17LeaveRaceScene
    WHAT IT DOES: Leaves the race scene, stops the music and moves on. */
-void Sequence::CSingleRaceModeJob::f_00ae1c()
+void Sequence::CSingleRaceModeJob::SingleRaceState17LeaveRaceScene()
 {
     f_016220();
     f_0057d0(D_1dd6b0);
     queue.push(2);
 }
 
-/* @implements 0x00ae78 us f_00ae78
+/* @implements 0x00ae78 us SingleRaceState18BranchFinished
    WHAT IT DOES: Branches on whether the race was finished. */
-void Sequence::CSingleRaceModeJob::f_00ae78()
+void Sequence::CSingleRaceModeJob::SingleRaceState18BranchFinished()
 {
     if (f_0149e8())
         queue.push(2);
@@ -1348,28 +1348,28 @@ void Sequence::CSingleRaceModeJob::f_00ae78()
         queue.push(8);
 }
 
-/* @implements 0x00aee8 us f_00aee8
+/* @implements 0x00aee8 us SingleRaceState19StartResultScreen
    WHAT IT DOES: Starts the result screen and moves on. */
-void Sequence::CSingleRaceModeJob::f_00aee8()
+void Sequence::CSingleRaceModeJob::SingleRaceState19StartResultScreen()
 {
     f_015ec0();
     f_09654c(D_242cb0);
     queue.push(2);
 }
 
-/* @implements 0x00af44 us f_00af44
+/* @implements 0x00af44 us SingleRaceState20StartReplayScene
    WHAT IT DOES: Starts the replay scene with no replay request pending and moves on. */
-void Sequence::CSingleRaceModeJob::f_00af44()
+void Sequence::CSingleRaceModeJob::SingleRaceState20StartReplayScene()
 {
     f_0160bc();
     m576 = 0;
     queue.push(2);
 }
 
-/* @implements 0x00af98 us f_00af98
+/* @implements 0x00af98 us SingleRaceState21ReplayRunning
    WHAT IT DOES: While the replay runs, starts the replay menu when the player presses the
    button, and when the replay ends moves on (to the menu branch if it was requested). */
-void Sequence::CSingleRaceModeJob::f_00af98()
+void Sequence::CSingleRaceModeJob::SingleRaceState21ReplayRunning()
 {
     if (D_1d8910[0].f_043030()) {
         m576 = 1;
@@ -1384,17 +1384,17 @@ void Sequence::CSingleRaceModeJob::f_00af98()
     }
 }
 
-/* @implements 0x00b04c us f_00b04c
+/* @implements 0x00b04c us SingleRaceState22CloseRaceScene
    WHAT IT DOES: Closes the race scene and moves on. */
-void Sequence::CSingleRaceModeJob::f_00b04c()
+void Sequence::CSingleRaceModeJob::SingleRaceState22CloseRaceScene()
 {
     f_0161b8();
     queue.push(2);
 }
 
-/* @implements 0x00b09c us f_00b09c
+/* @implements 0x00b09c us SingleRaceState23LeaveRaceSceneStopMusic
    WHAT IT DOES: Closes and leaves the race scene, stops the music and moves on. */
-void Sequence::CSingleRaceModeJob::f_00b09c()
+void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
 {
     f_0161b8();
     f_016220();
@@ -1402,7 +1402,7 @@ void Sequence::CSingleRaceModeJob::f_00b09c()
     queue.push(2);
 }
 
-/* @draft 0x00b100 us f_00b100
+/* @draft 0x00b100 us SingleRaceState24Result
    WHAT IT DOES: State 24: shows the race result. It finds the record slot of the chosen
    course and car class, opens the result screen (marking a first win of a special event),
    fills the result message with the player's place, finishing time, lap times and average,
@@ -1411,7 +1411,7 @@ void Sequence::CSingleRaceModeJob::f_00b09c()
    tour (and the tour's extra reward), or the series progress. It adds the course length to
    the total distance driven when the race counts, hands the records to the race settings
    and moves the screen on (to the special page when a tour was completed). */
-void Sequence::CSingleRaceModeJob::f_00b100()
+void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = D_240800.me;
     Row carRow;
@@ -1560,10 +1560,10 @@ void Sequence::CSingleRaceModeJob::f_00b100()
     }
 }
 
-/* @implements 0x00bb14 us f_00bb14
+/* @implements 0x00bb14 us SingleRaceState25BuildRaceData
    WHAT IT DOES: Waits for the front end to finish its screen, then closes it, allocates a half
    megabyte buffer and builds the race data in it, and moves on. */
-void Sequence::CSingleRaceModeJob::f_00bb14()
+void Sequence::CSingleRaceModeJob::SingleRaceState25BuildRaceData()
 {
     f_017bfc(&D_2301b0);
     if (D_2301b0.Ready()) {
@@ -1575,13 +1575,13 @@ void Sequence::CSingleRaceModeJob::f_00bb14()
     }
 }
 
-/* @implements 0x00bbb8 us f_00bbb8
+/* @implements 0x00bbb8 us SingleRaceState26Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00bbb8()
+void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
 {
 }
 
-/* @draft 0x00bbc0 us f_00bbc0
+/* @draft 0x00bbc0 us SingleRaceState27ResultMenu
    WHAT IT DOES: State 27: runs the menu after the race result. Its first four choices go to
    the replay, the result branch or the save branch. When the player confirms a choice, it
    frees the race data buffer and acts on it: back to the menus (the race kind's mode), to the
@@ -1593,7 +1593,7 @@ void Sequence::CSingleRaceModeJob::f_00bbb8()
    separate (retail tests them one by one). Cause: in case 2 cse replaces the inner switch's
    constant 2 with the choice register (known equal on that edge), so the choice lives across
    f_1521c8 in s0; retail uses its constant-2 register there (and for D_1d1108 = 2). */
-void Sequence::CSingleRaceModeJob::f_00bbc0()
+void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
     switch (D_2301b0.layer->v10(3)) {
     case 1:
@@ -1690,20 +1690,20 @@ void Sequence::CSingleRaceModeJob::f_00bbc0()
     }
 }
 
-/* @implements 0x00c0bc us f_00c0bc
+/* @implements 0x00c0bc us SingleRaceState28Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00c0bc()
+void Sequence::CSingleRaceModeJob::SingleRaceState28Idle()
 {
 }
 
-/* @draft 0x00c0c4 us f_00c0c4
+/* @draft 0x00c0c4 us SingleRaceState29SaveGhostStart
    WHAT IT DOES: State 29: starts saving the race's ghost to the memory stick, with a title
    naming the course, the car (and its class, unless it is a special car) and the finishing
    time in minutes, seconds and milliseconds, in the console's language.
    Remaining difference (5 words at +0x98): retail loads the car table's count (lw v0,8(a0))
    before the course copy's first store (sw v1,0(sp)); here sched2 issues the store first
    (it has the higher priority through the copy's second word and the m15364 load). */
-void Sequence::CSingleRaceModeJob::f_00c0c4()
+void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
 {
     Rec course = ChosenCourse(D_1dd7c4);
     Row carRow;
@@ -1735,10 +1735,10 @@ void Sequence::CSingleRaceModeJob::f_00c0c4()
     f_01afa8(&D_23ba90);
 }
 
-/* @implements 0x00c4b4 us f_00c4b4
+/* @implements 0x00c4b4 us SingleRaceState30SaveGhostDone
    WHAT IT DOES: When the memory stick operation is done, restarts the front end screen and
    moves on. */
-void Sequence::CSingleRaceModeJob::f_00c4b4()
+void Sequence::CSingleRaceModeJob::SingleRaceState30SaveGhostDone()
 {
     if (!f_01b1ac(&D_23ba90))
         return;
@@ -1746,18 +1746,18 @@ void Sequence::CSingleRaceModeJob::f_00c4b4()
     queue.push(2);
 }
 
-/* @implements 0x00c538 us f_00c538
+/* @implements 0x00c538 us SingleRaceState31Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00c538()
+void Sequence::CSingleRaceModeJob::SingleRaceState31Idle()
 {
 }
 
-/* @implements 0x00c540 us f_00c540
+/* @implements 0x00c540 us SingleRaceState32SaveGhostSlotStart
    WHAT IT DOES: State 32: starts saving the race's ghost into the memory stick slot of the
    course and car class, with a title naming the course, the car (and its class, unless it is
    a special car) and the winning time in minutes, seconds and milliseconds, in the console's
    language. */
-void Sequence::CSingleRaceModeJob::f_00c540()
+void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
 {
     Row course, car;
 
@@ -1795,10 +1795,10 @@ void Sequence::CSingleRaceModeJob::f_00c540()
     f_01b4e8(&D_23ba90, slot);
 }
 
-/* @implements 0x00c9c8 us f_00c9c8
+/* @implements 0x00c9c8 us SingleRaceState33SaveGhostSlotDone
    WHAT IT DOES: When the memory stick operation is done, restarts the front end screen and
    moves on. */
-void Sequence::CSingleRaceModeJob::f_00c9c8()
+void Sequence::CSingleRaceModeJob::SingleRaceState33SaveGhostSlotDone()
 {
     if (f_01b6fc(&D_23ba90)) {
         D_2301b0.layer->Restart();
@@ -1806,16 +1806,16 @@ void Sequence::CSingleRaceModeJob::f_00c9c8()
     }
 }
 
-/* @implements 0x00ca4c us f_00ca4c
+/* @implements 0x00ca4c us SingleRaceState34Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00ca4c()
+void Sequence::CSingleRaceModeJob::SingleRaceState34Idle()
 {
 }
 
-/* @implements 0x00ca54 us f_00ca54
+/* @implements 0x00ca54 us SingleRaceState7ReadGhostStart
    WHAT IT DOES: Starts reading the ghost of the chosen course and car class from the memory
    stick into a new half megabyte buffer. */
-void Sequence::CSingleRaceModeJob::f_00ca54()
+void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
 {
     Row course, car;
 
@@ -1834,10 +1834,10 @@ void Sequence::CSingleRaceModeJob::f_00ca54()
     f_01b7d4(&D_23ba90, n);
 }
 
-/* @implements 0x00ccd4 us f_00ccd4
+/* @implements 0x00ccd4 us SingleRaceState8ReadGhostDone
    WHAT IT DOES: When the ghost data has been read from the memory stick, unpacks it (or, when
    the read failed, falls back to no ghost), frees the read buffer and moves on. */
-void Sequence::CSingleRaceModeJob::f_00ccd4()
+void Sequence::CSingleRaceModeJob::SingleRaceState8ReadGhostDone()
 {
     if (f_01b91c(&D_23ba90)) {
         if (f_01a900(&D_23ba90))
@@ -1850,17 +1850,17 @@ void Sequence::CSingleRaceModeJob::f_00ccd4()
     }
 }
 
-/* @implements 0x00cdb0 us f_00cdb0
+/* @implements 0x00cdb0 us SingleRaceState35StickOpStart
    WHAT IT DOES: Starts a memory stick operation. */
-void Sequence::CSingleRaceModeJob::f_00cdb0()
+void Sequence::CSingleRaceModeJob::SingleRaceState35StickOpStart()
 {
     f_01ba4c(&D_23ba90);
 }
 
-/* @implements 0x00cdd0 us f_00cdd0
+/* @implements 0x00cdd0 us SingleRaceState36StickOpDone
    WHAT IT DOES: When the memory stick operation is done, restarts the front end screen and
    moves on. */
-void Sequence::CSingleRaceModeJob::f_00cdd0()
+void Sequence::CSingleRaceModeJob::SingleRaceState36StickOpDone()
 {
     if (f_01ba88(&D_23ba90)) {
         D_2301b0.layer->Restart();
@@ -1868,23 +1868,23 @@ void Sequence::CSingleRaceModeJob::f_00cdd0()
     }
 }
 
-/* @implements 0x00ce54 us f_00ce54
+/* @implements 0x00ce54 us SingleRaceState37Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00ce54()
+void Sequence::CSingleRaceModeJob::SingleRaceState37Idle()
 {
 }
 
-/* @implements 0x00ce5c us f_00ce5c
+/* @implements 0x00ce5c us SingleRaceState38StickOpBegin
    WHAT IT DOES: Starts a memory stick operation. */
-void Sequence::CSingleRaceModeJob::f_00ce5c()
+void Sequence::CSingleRaceModeJob::SingleRaceState38StickOpBegin()
 {
     f_01bb3c(&D_23ba90);
 }
 
-/* @implements 0x00ce7c us f_00ce7c
+/* @implements 0x00ce7c us SingleRaceState39StickOpResult
    WHAT IT DOES: When the memory stick operation is done, goes on to the error branch if it was
    cancelled or failed, and otherwise to the success branch. */
-void Sequence::CSingleRaceModeJob::f_00ce7c()
+void Sequence::CSingleRaceModeJob::SingleRaceState39StickOpResult()
 {
     if (f_01bc5c(&D_23ba90)) {
         if (D_23ba90.m7 || !f_01a900(&D_23ba90))
@@ -1894,22 +1894,22 @@ void Sequence::CSingleRaceModeJob::f_00ce7c()
     }
 }
 
-/* @implements 0x00cf30 us f_00cf30
+/* @implements 0x00cf30 us SingleRaceState40Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00cf30()
+void Sequence::CSingleRaceModeJob::SingleRaceState40Idle()
 {
 }
 
-/* @implements 0x00cf38 us f_00cf38
+/* @implements 0x00cf38 us SingleRaceState41SaveStart
    WHAT IT DOES: Starts saving to the memory stick (first kind of save). */
-void Sequence::CSingleRaceModeJob::f_00cf38()
+void Sequence::CSingleRaceModeJob::SingleRaceState41SaveStart()
 {
     f_01a91c(&D_23ba90, 0);
 }
 
-/* @implements 0x00cf5c us f_00cf5c
+/* @implements 0x00cf5c us SingleRaceState42SaveDone
    WHAT IT DOES: When the save is done, goes on to the success or the error branch. */
-void Sequence::CSingleRaceModeJob::f_00cf5c()
+void Sequence::CSingleRaceModeJob::SingleRaceState42SaveDone()
 {
     if (f_01abf4(&D_23ba90)) {
         if (f_01a900(&D_23ba90))
@@ -1919,18 +1919,18 @@ void Sequence::CSingleRaceModeJob::f_00cf5c()
     }
 }
 
-/* @implements 0x00cff4 us f_00cff4
+/* @implements 0x00cff4 us SingleRaceState43Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00cff4()
+void Sequence::CSingleRaceModeJob::SingleRaceState43Idle()
 {
 }
 
-/* @implements 0x00cffc us f_00cffc
+/* @implements 0x00cffc us SingleRaceState44AutosaveDecision
    WHAT IT DOES: Hands the race setup back to the shared settings and decides whether to offer
    an autosave: not when saving is off, otherwise only when there is something new to save. */
-void Sequence::CSingleRaceModeJob::f_00cffc()
+void Sequence::CSingleRaceModeJob::SingleRaceState44AutosaveDecision()
 {
-    f_009884();
+    StoreRaceSetup();
     if (!f_0194c4())
         queue.push(20);
     else if (f_006018() || !D_237cfc)
@@ -1939,16 +1939,16 @@ void Sequence::CSingleRaceModeJob::f_00cffc()
         queue.push(19);
 }
 
-/* @implements 0x00d0b8 us f_00d0b8
+/* @implements 0x00d0b8 us SingleRaceState45SecondSaveStart
    WHAT IT DOES: Starts saving to the memory stick (second kind of save). */
-void Sequence::CSingleRaceModeJob::f_00d0b8()
+void Sequence::CSingleRaceModeJob::SingleRaceState45SecondSaveStart()
 {
     f_01a91c(&D_23ba90, 1);
 }
 
-/* @implements 0x00d0dc us f_00d0dc
+/* @implements 0x00d0dc us SingleRaceState46SecondSaveDone
    WHAT IT DOES: When the save is done, goes on to the success or the error branch. */
-void Sequence::CSingleRaceModeJob::f_00d0dc()
+void Sequence::CSingleRaceModeJob::SingleRaceState46SecondSaveDone()
 {
     if (f_01abf4(&D_23ba90)) {
         if (f_01a900(&D_23ba90))
@@ -1958,52 +1958,52 @@ void Sequence::CSingleRaceModeJob::f_00d0dc()
     }
 }
 
-/* @implements 0x00d174 us f_00d174
+/* @implements 0x00d174 us SingleRaceState47Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00d174()
+void Sequence::CSingleRaceModeJob::SingleRaceState47Idle()
 {
 }
 
-/* @implements 0x00d17c us f_00d17c
+/* @implements 0x00d17c us SingleRaceState48LinkStart
    WHAT IT DOES: Starts the wireless link exchange. */
-void Sequence::CSingleRaceModeJob::f_00d17c()
+void Sequence::CSingleRaceModeJob::SingleRaceState48LinkStart()
 {
     f_099718(&D_2451f4, D_23ba90.m0);
 }
 
-/* @implements 0x00d1a4 us f_00d1a4
+/* @implements 0x00d1a4 us SingleRaceState49LinkDone
    WHAT IT DOES: Moves on when the wireless link exchange is done. */
-void Sequence::CSingleRaceModeJob::f_00d1a4()
+void Sequence::CSingleRaceModeJob::SingleRaceState49LinkDone()
 {
     if (f_0998d0(&D_2451f4))
         queue.push(2);
 }
 
-/* @implements 0x00d200 us f_00d200
+/* @implements 0x00d200 us SingleRaceState50Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00d200()
+void Sequence::CSingleRaceModeJob::SingleRaceState50Idle()
 {
 }
 
-/* @implements 0x00d208 us f_00d208
+/* @implements 0x00d208 us SingleRaceState51SecondLinkStart
    WHAT IT DOES: Clears the pending link request and starts the second wireless exchange. */
-void Sequence::CSingleRaceModeJob::f_00d208()
+void Sequence::CSingleRaceModeJob::SingleRaceState51SecondLinkStart()
 {
     D_237cc8 = 0;
     f_0997ac(&D_2451f4, 1);
 }
 
-/* @implements 0x00d234 us f_00d234
+/* @implements 0x00d234 us SingleRaceState52SecondLinkDone
    WHAT IT DOES: Moves on when the wireless link exchange is done. */
-void Sequence::CSingleRaceModeJob::f_00d234()
+void Sequence::CSingleRaceModeJob::SingleRaceState52SecondLinkDone()
 {
     if (f_0998d0(&D_2451f4))
         queue.push(2);
 }
 
-/* @implements 0x00d290 us f_00d290
+/* @implements 0x00d290 us SingleRaceState53Idle
    WHAT IT DOES: An idle state. */
-void Sequence::CSingleRaceModeJob::f_00d290()
+void Sequence::CSingleRaceModeJob::SingleRaceState53Idle()
 {
 }
 
