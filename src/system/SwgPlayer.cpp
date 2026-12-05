@@ -3560,15 +3560,14 @@ extern "C" HandleNode *f_065008(void *unused, const CountedHandle *src) {
 }
 
 /* @draft 0x066fe0 us f_066fe0
-   Remaining difference: retail keeps the sub-object pointer in a register and stores the pair through it; the store offsets are the same but the schedule is 68 bytes against 64.
-   WHAT IT DOES: allocates a 24-byte node and, when the node's sub-pair slot is non-null, copies the two-word source pair into it at offset 16. Returns the node. */
-extern "C" void *f_066fe0(void *unused, unsigned *src) {
-    unsigned *node = (unsigned *)SwgHeapAlloc(24);
-    unsigned *p = node + 4;
-    if (p != 0) {
-        node[4] = src[0];
-        p[1] = src[1];
-    }
+   WHAT IT DOES: allocates a 24-byte node and, when the address of its pair slot at offset 16 is non-null, copy-constructs the two-word source pair there. Returns the node. */
+struct Pair066fe0 {
+    unsigned a, b;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+};
+extern "C" void *f_066fe0(void *unused, Pair066fe0 *src) {
+    char *node = (char *)SwgHeapAlloc(24);
+    new (node + 16) Pair066fe0(*src);
     return node;
 }
 
