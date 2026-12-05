@@ -1449,21 +1449,30 @@ void *f_04f1e0(void) {
    WHAT IT DOES: loads a reference-counted pair through f_05e1b4 into a local, stores the pair in the
    object (incrementing the count of the second when present), releases the local with SwgHandleReset and
    returns the object; a null first word clears both fields.
-   Remaining difference: 20/27 words differ, first at +0x0; size 100 vs 108. */
+   HOW: the pair local has a destructor (SwgHandleReset) and an empty-destructor guard is declared after
+   it: the guard's slot gives retail's 48-byte frame with the pair at sp+0. Both callees cannot throw
+   (retail has no landing pad). Reading t.b before the test lets dbr fill the branch slot as retail does.
+   Remaining difference: retail's dtor call is reached by the else arm after its own `move a0,sp` (only the jal is
+   shared, 108 vs 100 bytes); ours merges move+jal and fills the slot with the move. Cause not found. */
+extern "C" void f_05e1b4_nt(void *) throw() __asm__("f_05e1b4");
+extern "C" void SwgHandleReset_nt(char *) throw() __asm__("SwgHandleReset");
+struct SwgPair04f7ec { void *a; char *b; ~SwgPair04f7ec() { SwgHandleReset_nt((char *)this); } };
 char *f_04f7ec(char *self) {
-    void *t[2];
-    f_05e1b4(t);
-    if (t[0]) {
-        FLD(void *, self, 0) = t[0];
-        FLD(void *, self, 4) = t[1];
-        if (t[1]) {
-            FLD(int, t[1], 0) += 1;
+    SwgPair04f7ec t;
+    GuardE g;
+    f_05e1b4_nt(&t);
+    void *a = t.a;
+    char *b = t.b;
+    if (a) {
+        FLD(void *, self, 0) = a;
+        FLD(void *, self, 4) = b;
+        if (b) {
+            FLD(int, b, 0) += 1;
         }
     } else {
         FLD(void *, self, 0) = 0;
         FLD(void *, self, 4) = 0;
     }
-    SwgHandleReset((char *)t);
     return self;
 }
 
@@ -6708,17 +6717,23 @@ void *f_060c80(int **it, int **end, void *dst)
     return dst;
 }
 
-void f_065634(void *o, void *a, void *b, void *c);
 int f_05c950(void *a, void *b, void *c, int d, int e);
 struct L062108 { int w[4]; ~L062108() { f_05db84(this); } };
+struct Tmp16;
+void f_065634(void *o, void *a, void *b, void *c);
+struct Tmp16b : Tmp16 { Tmp16b() {} };
+L062108 f_065634r(void *a, void *b, const Tmp16 &c) __asm__("f_065634");
+struct L062108b : L062108 {
+    L062108b(void *a, void *b, const Tmp16 &c) { f_065634(this, a, b, (void *)&c); }
+};
 
 /* @draft 0x062108 us f_062108
-   WHAT IT DOES: builds a temporary via f_065634, then calls f_05c950(a, b, c, t, t + t[-12]) with its first word and returns the result, destroying the temporary (f_05db84). */
+   WHAT IT DOES: builds a temporary via f_065634, then calls f_05c950(a, b, c, t, t + t[-12]) with its first word and returns the result, destroying the temporary (f_05db84).
+   HOW: the object is constructed by a ctor that takes a 16-byte empty-destructor temporary (so the object's dtor is registered only after f_065634 returns, the object sits at sp+0 and the temporary at sp+16, as retail).
+   Remaining difference: retail has a second landing pad (a bare _Unwind_Resume stub for the f_065634 call, 8 bytes, which the other pad jumps to); the temporary's empty cleanup leaves no pad here, while a named empty-dtor local declared after the object gives the pad but puts the slots the wrong way round. */
 int f_062108(void *a, void *b, void *c, void *d, void *e)
 {
-    L062108 l;
-    Tmp16 w2;
-    f_065634(&l, d, e, &w2);
+    L062108 l = f_065634r(d, e, Tmp16b());
     int t = l.w[0];
     return f_05c950(a, b, c, t, t + W(t, -12));
 }
