@@ -1,0 +1,305 @@
+/* Standard I/O of the PSP C library (newlib): fclose (retail 0x169a84), written for the library's
+   FILE record as that newlib release laid it out (flags at +12, buffer at +16, cookie at +28,
+   close hook at +44, the unget buffer at +48 with its inline spare at +64, the line buffer at
+   +68). The current reent is _impure_ptr; its init flag is at +56. */
+
+typedef struct FILE_ {
+    unsigned char *p;
+    int r;
+    int w;
+    short flags;
+    short file;
+    unsigned char *buf_base;
+    int buf_size;
+    int lbfsize;
+    void *cookie;
+    int (*read)(void *, char *, int);
+    int (*write)(void *, const char *, int);
+    int (*seek)(void *, int, int);
+    int (*close)(void *);
+    unsigned char *ub_base;
+    int ub_size;
+    unsigned char *up;
+    int ur;
+    unsigned char ubuf[3];
+    unsigned char nbuf[1];
+    unsigned char *lb_base;
+    int lb_size;
+} FILE_;
+
+struct Reent_ {
+    int err;
+    int pad[13];
+    int sdidinit;
+};
+
+extern struct Reent_ *_impure_ptr;
+extern void __sinit(struct Reent_ *);
+extern int fflush(FILE_ *);
+extern void _free_r(struct Reent_ *, void *);
+
+extern const char _ctype_[];
+#define isspace(c) ((_ctype_ + 1)[(c)] & 8)
+#define isdigit(c) ((_ctype_ + 1)[(c)] & 4)
+#define isalpha(c) ((_ctype_ + 1)[(c)] & 3)
+#define isupper(c) ((_ctype_ + 1)[(c)] & 1)
+
+extern int errno;
+extern int _open(const char *, int, int);
+typedef unsigned char u_char;
+
+
+/* @implements 0x169a84 us fclose
+   WHAT IT DOES: closes a stdio stream
+   HOW: flushes it when it was written, runs its close hook, frees its buffer, unget buffer and line buffer, and marks the record free; returns 0 or -1 (EOF) when the close hook failed
+   WAITS: no
+   entry/exit: see the C signature. */
+int fclose(FILE_ *fp) {
+    int r;
+    if (fp == 0) return 0;
+    if (!_impure_ptr->sdidinit) __sinit(_impure_ptr);
+    if (fp->flags == 0) return 0;
+    r = fp->flags & 0x8 ? fflush(fp) : 0;
+    if (fp->close != 0 && fp->close(fp->cookie) < 0) r = -1;
+    if (fp->flags & 0x80) _free_r(_impure_ptr, fp->buf_base);
+    if (fp->ub_base != 0) {
+        if (fp->ub_base != fp->ubuf) _free_r(_impure_ptr, fp->ub_base);
+        fp->ub_base = 0;
+    }
+    if (fp->lb_base != 0) {
+        _free_r(_impure_ptr, fp->lb_base);
+        fp->lb_base = 0;
+    }
+    fp->flags = 0;
+    return r;
+}
+
+/* @implements 0x16a7f8 us _open_r
+   WHAT IT DOES: reentrant open: the C library's _open with the error number copied into the reent
+   HOW: clears errno, calls _open, and on a -1 result with errno set stores it into rptr->err
+   WAITS: no
+   entry/exit: see the C signature. */
+int _open_r(struct Reent_ *rptr, const char *file, int flags, int mode) {
+    int ret;
+    errno = 0;
+    if ((ret = _open(file, flags, mode)) == -1 && errno != 0) rptr->err = errno;
+    return ret;
+}
+
+/* @implements 0x16b7e8 us _strtoll_r
+   WHAT IT DOES: converts a string to a signed long long in a base (0 picks 8, 10 or 16 from the prefix)
+   HOW: like _strtoull_r, with the overflow cutoff taken from the sign: LLONG_MAX, or the magnitude of LLONG_MIN for a negative number
+   WAITS: no
+   entry/exit: see the C signature. */
+long long _strtoll_r(struct Reent_ *rptr, const char *nptr, char **endptr, int base) {
+    register const char *s = nptr;
+    register unsigned long long acc;
+    register int c;
+    register unsigned long long cutoff;
+    register int neg = 0, any, cutlim;
+
+    do {
+        c = *s++;
+    } while (isspace(c));
+    if (c == '-') {
+        neg = 1;
+        c = *s++;
+    } else if (c == '+')
+        c = *s++;
+    if ((base == 0 || base == 16) && c == '0' && (*s == 'x' || *s == 'X')) {
+        c = s[1];
+        s += 2;
+        base = 16;
+    }
+    if (base == 0) base = c == '0' ? 8 : 10;
+    cutoff = neg ? -(unsigned long long)(-0x7fffffffffffffffLL - 1) : 0x7fffffffffffffffLL;
+    cutlim = cutoff % (unsigned long long)base;
+    cutoff /= (unsigned long long)base;
+    for (acc = 0, any = 0;; c = *s++) {
+        if (isdigit(c))
+            c -= '0';
+        else if (isalpha(c))
+            c -= isupper(c) ? 'A' - 10 : 'a' - 10;
+        else
+            break;
+        if (c >= base) break;
+        if (any < 0 || acc > cutoff || (acc == cutoff && c > cutlim))
+            any = -1;
+        else {
+            any = 1;
+            acc *= base;
+            acc += c;
+        }
+    }
+    if (any < 0) {
+        acc = neg ? -0x7fffffffffffffffLL - 1 : 0x7fffffffffffffffLL;
+        rptr->err = 34;
+    } else if (neg)
+        acc = -acc;
+    if (endptr != 0) *endptr = (char *)(any ? s - 1 : nptr);
+    return acc;
+}
+
+/* @implements 0x16babc us _strtoul_r
+   WHAT IT DOES: converts a string to an unsigned long in a base (0 picks 8, 10 or 16 from the prefix)
+   HOW: skips white space and a sign, reads digits and letters while they fit under the base with an overflow cutoff; stores the end pointer; ERANGE and ULONG_MAX on overflow
+   WAITS: no
+   entry/exit: see the C signature. */
+unsigned long _strtoul_r(struct Reent_ *rptr, const char *nptr, char **endptr, int base) {
+    register const char *s = nptr;
+    register unsigned long acc;
+    register int c;
+    register unsigned long cutoff;
+    register int neg = 0, any, cutlim;
+
+    do {
+        c = *s++;
+    } while (isspace(c));
+    if (c == '-') {
+        neg = 1;
+        c = *s++;
+    } else if (c == '+')
+        c = *s++;
+    if ((base == 0 || base == 16) && c == '0' && (*s == 'x' || *s == 'X')) {
+        c = s[1];
+        s += 2;
+        base = 16;
+    }
+    if (base == 0) base = c == '0' ? 8 : 10;
+    cutoff = (unsigned long)0xffffffff / (unsigned long)base;
+    cutlim = (unsigned long)0xffffffff % (unsigned long)base;
+    for (acc = 0, any = 0;; c = *s++) {
+        if (isdigit(c))
+            c -= '0';
+        else if (isalpha(c))
+            c -= isupper(c) ? 'A' - 10 : 'a' - 10;
+        else
+            break;
+        if (c >= base) break;
+        if (any < 0 || acc > cutoff || (acc == cutoff && c > cutlim))
+            any = -1;
+        else {
+            any = 1;
+            acc *= base;
+            acc += c;
+        }
+    }
+    if (any < 0) {
+        acc = 0xffffffff;
+        rptr->err = 34;
+    } else if (neg)
+        acc = -acc;
+    if (endptr != 0) *endptr = (char *)(any ? s - 1 : nptr);
+    return acc;
+}
+
+/* @implements 0x16bcc4 us _strtoull_r
+   WHAT IT DOES: converts a string to an unsigned long long in a base (0 picks 8, 10 or 16 from the prefix)
+   HOW: the 64 bit form of _strtoul_r: the cutoff and limit come from libgcc's 64 bit divide and remainder
+   WAITS: no
+   entry/exit: see the C signature. */
+unsigned long long _strtoull_r(struct Reent_ *rptr, const char *nptr, char **endptr, int base) {
+    register const char *s = nptr;
+    register unsigned long long acc;
+    register int c;
+    register unsigned long long cutoff;
+    register int neg = 0, any, cutlim;
+
+    do {
+        c = *s++;
+    } while (isspace(c));
+    if (c == '-') {
+        neg = 1;
+        c = *s++;
+    } else if (c == '+')
+        c = *s++;
+    if ((base == 0 || base == 16) && c == '0' && (*s == 'x' || *s == 'X')) {
+        c = s[1];
+        s += 2;
+        base = 16;
+    }
+    if (base == 0) base = c == '0' ? 8 : 10;
+    cutoff = (unsigned long long)0xffffffffffffffffULL / (unsigned long long)base;
+    cutlim = (unsigned long long)0xffffffffffffffffULL % (unsigned long long)base;
+    for (acc = 0, any = 0;; c = *s++) {
+        if (isdigit(c))
+            c -= '0';
+        else if (isalpha(c))
+            c -= isupper(c) ? 'A' - 10 : 'a' - 10;
+        else
+            break;
+        if (c >= base) break;
+        if (any < 0 || acc > cutoff || (acc == cutoff && c > cutlim))
+            any = -1;
+        else {
+            any = 1;
+            acc *= base;
+            acc += c;
+        }
+    }
+    if (any < 0) {
+        acc = 0xffffffffffffffffULL;
+        rptr->err = 34;
+    } else if (neg)
+        acc = -acc;
+    if (endptr != 0) *endptr = (char *)(any ? s - 1 : nptr);
+    return acc;
+}
+
+/* @implements 0x16d840 us __sccl
+   WHAT IT DOES: builds the 256 entry accept table for a scanf %[...] set
+   HOW: clears the table to the default (accept for a ^ set), then marks the listed characters and ranges with the opposite; returns the pointer just past the closing ]
+   WAITS: no
+   entry/exit: see the C signature. */
+char *__sccl(char *tab, char *fmt) {
+    register int c, n, v;
+
+    c = *fmt++;
+    if (c == '^') {
+        v = 1;
+        c = *fmt++;
+    } else
+        v = 0;
+    for (n = 0; n < 256; n++) tab[n] = v;
+    if (c == 0) return fmt - 1;
+    v = 1 - v;
+    for (;;) {
+        tab[c] = v;
+    doswitch:
+        n = *fmt++;
+        switch (n) {
+        case 0:
+            return fmt - 1;
+        case '-':
+            n = *fmt;
+            if (n == ']' || n < c) {
+                c = '-';
+                break;
+            }
+            fmt++;
+            do {
+                tab[++c] = v;
+            } while (c < n);
+            goto doswitch;
+        case ']':
+            return fmt;
+        default:
+            c = n;
+            break;
+        }
+    }
+}
+
+/* @implements 0x16da00 us _mbrtowc_r
+   WHAT IT DOES: mbrtowc for the single byte C locale: the byte becomes the wide char
+   HOW: returns -2 for an empty non-NULL string, 0 for NULL, else stores the byte (when a destination is given) and returns whether it was non-zero
+   WAITS: no
+   entry/exit: see the C signature. */
+unsigned _mbrtowc_r(struct Reent_ *ptr, int *pwc, const u_char *s, unsigned n, void *ps) {
+    int dummy;
+    if (pwc == 0) pwc = &dummy;
+    if (s != 0 && n == 0) return -2;
+    if (s == 0) return 0;
+    *pwc = *s;
+    return *s != 0;
+}

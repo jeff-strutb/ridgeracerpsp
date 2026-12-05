@@ -15,3 +15,7 @@ addr,name,evidence
 0x150ba4,_ZNSsC1IN9__gnu_cxx17__normal_iteratorIPKcSsEEEET_S5_RKSaIcE,"same bytes as 0x150b50 (const iterator range); called by _M_replace<const_iterator> 0x150ca4"
 0x1509ec,_ZN9__gnu_cxxeqIPcSsEEbRKNS_17__normal_iteratorIT_T0_EES7_,"same bytes as 0x1509d8 (xor of the two pointers, sltiu 1): the same-type iterator equality"
 0x1d7e08,_impure_ptr,"read by fdopen 0x169c54 (lw a0,-3272(v1)) and passed as the reent first argument of _fdopen_r 0x169b98; strdup 0x16ae8c passes it to _strdup_r"
+0x1b56b7,_ctype_,"strtoul 0x16babc indexes (_ctype_+1)[c] (lui/addiu 0x1b56b8) and tests bit 8 for space, 4 for digit, 3 for letter, 1 for upper: the classic newlib character class table"
+0x163544,__udivdi3,"called by _strtoull_r 0x16bcc4 as cutoff = ULLONG_MAX / base (a0:a1 = -1, a2:a3 = base)"
+0x163a94,__umoddi3,"called by _strtoull_r 0x16bcc4 as cutlim = ULLONG_MAX % base (a0:a1 = -1, a2:a3 = base)"
+0x291b54,errno,"_open_r 0x16a7f8 stores 0 into it before calling _open and, when _open returns -1 with it set, copies it into the reent's errno (sw v0,0(s1))"
