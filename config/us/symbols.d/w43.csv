@@ -39,3 +39,6 @@ addr,name,evidence
 0x0cdbc4,WriteRotationTranspose,"src/system/ViewProjection.cpp doc: writes the transpose of a matrix's rotation part as a full matrix with no translation"
 0x242c74,g_raceVoiceSePlayer,"RaceVoice::Get (0x092ce4) stores GetSePlayer (0x0f65a4) in it; the race voice player passes it as the sound effect player to PlayByName, StopChannel, StopAll and IsChannelFree"
 0x242c60,g_raceVoice,"the CRaceVoice object: the constructor (0x092c74) and destructor (0x092cac) run on it from the static init (0x093204) and RaceVoice::Get (0x092ce4) returns it"
+0x1d54bc,g_burstCurves,"array of four Bezier curves (32 bytes each): src/race/Fireworks.cpp indexes it by curve number (ResponseCurveAddress 0x0e4c74) and its four tables are built from the wrappers 0x0e420c, 0x0e422c, 0x0e424c, 0x0e426c"
+0x242c5c,g_menuVoiceSePlayer,"MenuVoice::Get (0x092970) stores GetSePlayer (0x0f65a4) in it; the menu voice player passes it as the sound effect player to PlayByName and StopChannel"
+0x242c54,g_menuVoice,"the CMenuVoice object: its constructor (0x092900) and destructor (0x092938) run on it from the static init (0x092bb8) and MenuVoice::Get (0x092970) returns it"

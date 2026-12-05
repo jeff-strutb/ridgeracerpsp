@@ -1,26 +1,28 @@
-/* The menu voice object file (retail 0x092900 to 0x092c74). The menu voice player (D_242c54)
+/* The menu voice object file (retail 0x092900 to 0x092c74). The menu voice player (g_menuVoice)
    maps a menu event to a voice in the menu voice bank and plays it; the language
    announcement takes its bank by the console language. */
 
 int GetLanguage();
 
-int f_0f65a4(void);
-int f_0f67c0(int bank, int set, int voice, float vol);
-int f_0f6864(int bank);
+/* The sound effect player (src/sound/SePlayer.cpp), called as plain functions with the player
+   in the first argument. */
+int GetSePlayer(void) __asm__("GetSePlayer");
+int SePlayerPlayByName(int player, int bank, int sound, float vol) __asm__("_ZN9CSePlayer10PlayByNameEiif");
+int SePlayerStopChannel(int player) __asm__("_ZN9CSePlayer11StopChannelEi");
 
-extern int D_242c5c;
+extern int g_menuVoiceSePlayer;
 
 class CMenuVoice {
 public:
     CMenuVoice();
     ~CMenuVoice();
-    static CMenuVoice *f_092970();
+    static CMenuVoice *Get();
     void f_09299c();
-    void f_0929a4();
-    void f_0929ac();
-    int f_0929b4(int ev);
-    void f_092a38();
-    int f_092a58(int ev);
+    void Init();
+    void Shutdown();
+    int PlayEvent(int ev);
+    void StopVoices();
+    int PickSound(int ev);
 
     int m0;
     int set;
@@ -30,7 +32,7 @@ public:
    WHAT IT DOES: Builds the voice player. */
 CMenuVoice::CMenuVoice()
 {
-    f_0929a4();
+    Init();
 }
 
 /* @implements 0x09291c us _ZN10CMenuVoiceC1Ev
@@ -40,20 +42,20 @@ CMenuVoice::CMenuVoice()
    WHAT IT DOES: Takes the voice player down. */
 CMenuVoice::~CMenuVoice()
 {
-    f_0929ac();
+    Shutdown();
 }
 
 /* @implements 0x092954 us _ZN10CMenuVoiceD1Ev
    WHAT IT DOES: The same, as the complete object. */
 
-extern CMenuVoice D_242c54;
+extern CMenuVoice g_menuVoice;
 
-/* @implements 0x092970 us f_092970
+/* @implements 0x092970 us _ZN10CMenuVoice3GetEv
    WHAT IT DOES: Opens the menu voice bank and returns the voice player. */
-CMenuVoice *CMenuVoice::f_092970()
+CMenuVoice *CMenuVoice::Get()
 {
-    D_242c5c = f_0f65a4();
-    return &D_242c54;
+    g_menuVoiceSePlayer = GetSePlayer();
+    return &g_menuVoice;
 }
 
 /* @implements 0x09299c us f_09299c
@@ -62,47 +64,47 @@ void CMenuVoice::f_09299c()
 {
 }
 
-/* @implements 0x0929a4 us f_0929a4
+/* @implements 0x0929a4 us _ZN10CMenuVoice4InitEv
    WHAT IT DOES: Nothing (compiled out). */
-void CMenuVoice::f_0929a4()
+void CMenuVoice::Init()
 {
 }
 
-/* @implements 0x0929ac us f_0929ac
+/* @implements 0x0929ac us _ZN10CMenuVoice8ShutdownEv
    WHAT IT DOES: Nothing (compiled out). */
-void CMenuVoice::f_0929ac()
+void CMenuVoice::Shutdown()
 {
 }
 
-/* @draft 0x0929b4 us f_0929b4
+/* @draft 0x0929b4 us _ZN10CMenuVoice9PlayEventEi
    WHAT IT DOES: Plays the voice for a menu event at full volume from voice set 632 (the
    language announcement picks its own set); returns the voice handle, or -1 when the event
    has no voice (18).
    Draft: retail loads the bank handle before the voice set for the play call (a load order
-   tie). 2026-11-16: retail's f_0f67c0 is CSePlayer::f_0f67c0(set, snd, vol) and D_242c5c a
+   tie). 2026-11-16: retail's SePlayerPlayByName is CSePlayer::SePlayerPlayByName(set, snd, vol) and g_menuVoiceSePlayer a
    CSePlayer *; calling it as a method on that pointer compiles identically (no change). */
-int CMenuVoice::f_0929b4(int ev)
+int CMenuVoice::PlayEvent(int ev)
 {
     set = 632;
     m0 = 0;
     int r = -1;
-    if (f_092a58(ev) != 18)
-        r = f_0f67c0(D_242c5c, set, f_092a58(ev), 1.0f);
+    if (PickSound(ev) != 18)
+        r = SePlayerPlayByName(g_menuVoiceSePlayer, set, PickSound(ev), 1.0f);
     return r;
 }
 
-/* @implements 0x092a38 us f_092a38
-   WHAT IT DOES: Stops the menu voices. f_0f6864 returns int (retail's li v0,1), which keeps
+/* @implements 0x092a38 us _ZN10CMenuVoice10StopVoicesEv
+   WHAT IT DOES: Stops the menu voices. SePlayerStopChannel returns int (retail's li v0,1), which keeps
    the bank handle load in the call's delay slot. */
-void CMenuVoice::f_092a38()
+void CMenuVoice::StopVoices()
 {
-    f_0f6864(D_242c5c);
+    SePlayerStopChannel(g_menuVoiceSePlayer);
 }
 
-/* @implements 0x092a58 us f_092a58
+/* @implements 0x092a58 us _ZN10CMenuVoice9PickSoundEi
    WHAT IT DOES: Maps a menu event (0 to 34) to its voice; 8 by default. Event 34, the
    language announcement, also selects the voice set of the console language. */
-int CMenuVoice::f_092a58(int ev)
+int CMenuVoice::PickSound(int ev)
 {
     int v = 8;
     switch (ev) {
@@ -162,7 +164,7 @@ int CMenuVoice::f_092a58(int ev)
     return v;
 }
 
-CMenuVoice D_242c54;
+CMenuVoice g_menuVoice;
 
 /* @implements 0x092bb8 us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, constructs the voice player; at exit, destroys it. */

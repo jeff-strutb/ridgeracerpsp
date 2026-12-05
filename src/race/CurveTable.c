@@ -9,10 +9,10 @@ struct Curve {
     float y[4];
 };
 
-extern struct Curve D_1d54bc;
-extern struct Curve D_1d54dc;
-extern struct Curve D_1d54fc;
-extern struct Curve D_1d551c;
+/* The four response curves of a firework burst (src/race/Fireworks.cpp), indexed by the
+   burst's age from 0 to 1: the spark size, a second one whose value is not used, the colour
+   mix and the dimming. */
+extern struct Curve g_burstCurves[4];
 
 /* @implements 0x0e40b8 us BezierCoordinate
    WHAT IT DOES: One coordinate of a cubic Bezier curve at parameter t. */
@@ -28,14 +28,14 @@ float BezierCoordinate(float t, const float *p)
     return p[0] * w[0] + p[1] * w[1] + p[2] * w[2] + p[3] * w[3];
 }
 
-/* @implements 0x0e4128 us f_0e4128
+/* @implements 0x0e4128 us LookupCurve
    Compiler choice (handbook rule 1): BezierCoordinate takes (t, p), so the call emits the $f12 move
    before the $a0 move. In the loop call sched1 puts $f12 first anyway (that move has the extra
    dependent, the later t update, and so more depend_count); in the found call the two moves tie
    and keep emission order, which gives retail's $f12 move in the bc1t delay slot.
    WHAT IT DOES: The curve's y where its x first reaches the input (its last y if never),
    kept to its end values when it leaves 0..1. */
-float f_0e4128(struct Curve *c, float x)
+float LookupCurve(struct Curve *c, float x)
 {
     float t;
 
@@ -53,30 +53,30 @@ float f_0e4128(struct Curve *c, float x)
     return c->y[3];
 }
 
-/* @implements 0x0e420c us f_0e420c
-   WHAT IT DOES: Looks up the first fixed curve. */
-float f_0e420c(float x)
+/* @implements 0x0e420c us LookupSizeCurve
+   WHAT IT DOES: Looks up the spark size curve. */
+float LookupSizeCurve(float x)
 {
-    return f_0e4128(&D_1d54bc, x);
+    return LookupCurve(&g_burstCurves[0], x);
 }
 
 /* @implements 0x0e422c us f_0e422c
    WHAT IT DOES: Looks up the second fixed curve. */
 float f_0e422c(float x)
 {
-    return f_0e4128(&D_1d54dc, x);
+    return LookupCurve(&g_burstCurves[1], x);
 }
 
-/* @implements 0x0e424c us f_0e424c
-   WHAT IT DOES: Looks up the third fixed curve. */
-float f_0e424c(float x)
+/* @implements 0x0e424c us LookupColorMixCurve
+   WHAT IT DOES: Looks up the colour mix curve. */
+float LookupColorMixCurve(float x)
 {
-    return f_0e4128(&D_1d54fc, x);
+    return LookupCurve(&g_burstCurves[2], x);
 }
 
-/* @implements 0x0e426c us f_0e426c
-   WHAT IT DOES: Looks up the fourth fixed curve. */
-float f_0e426c(float x)
+/* @implements 0x0e426c us LookupDimCurve
+   WHAT IT DOES: Looks up the dimming curve. */
+float LookupDimCurve(float x)
 {
-    return f_0e4128(&D_1d551c, x);
+    return LookupCurve(&g_burstCurves[3], x);
 }
