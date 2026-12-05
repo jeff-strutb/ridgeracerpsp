@@ -127,20 +127,14 @@ CDjEvent::~CDjEvent()
     f_08d7f0();
 }
 
-/* @draft 0x08d484 us f_08d484
+/* @implements 0x08d484 us f_08d484
    WHAT IT DOES: One frame of the monitor (the timed variant). Lets the detector run for the
    race mode (0 and 1 have their own steps), copies its 82 event flags into the log, queues
    every raised event, and hands the oldest queued event to the DJ drive. Then runs the race
    checks, shows the time taken as a percentage of the frame ("IW_CPU"), and updates the log.
    Returns 0.
-   Draft: three words differ; retail sets up the print call's colour and format registers
-   before the buffer address (an argument order tie). The three lui (t0 colour, t1 format, a0
-   buffer) tie in sched2 and go by luid; update_equiv_regs puts each single-use HIGH just before
-   its argument register set, which expand emits a0 first, so retail's sched2 input had the
-   t0/t1 HIGHs ahead of a0's. The same reversed-argument order shows in RaceEffects f_031c40;
-   both calls take a call result (here the varargs double from f_16401c). Not the call's shape:
-   DjCheck f_08e160 (exact) makes the same f_02db68 call with a varargs __extendsfdf2 double and
-   retail there has a0's HIGH first, so the cause lies in how this cpu value is formed. */
+   WAITS: no
+   entry: this; exit: 0 (the cpu share is computed inside the call's argument list) */
 int CDjEvent::f_08d484()
 {
     unsigned int t0 = sceKernelGetSystemTimeLow();
@@ -160,8 +154,8 @@ int CDjEvent::f_08d484()
     if (e >= 0)
         f_0943d0(D_242c90, f_08d890(e));
     f_08e0c8(check);
-    float cpu = (float)(int)(sceKernelGetSystemTimeLow() - t0) / 290.0f / 50.0f * 100.0f;
-    f_02db68(D_24517c, 0x800000, 1, 3, 0xffffff, "IW_CPU:%4.1f ", cpu);
+    f_02db68(D_24517c, 0x800000, 1, 3, 0xffffff, "IW_CPU:%4.1f ",
+             (float)(int)(sceKernelGetSystemTimeLow() - t0) / 290.0f / 50.0f * 100.0f);
     f_090368(detect);
     log->f_08dd1c();
     return 0;
