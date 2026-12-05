@@ -2,3 +2,42 @@ addr,name,evidence
 0x1b6ed4,_ZNSs4_Rep11_S_terminalE,"std::string::_Rep::_S_terminal: the byte c_str() stores after the text (lbu then sb at data+length in 0x1319f0)"
 0x135a94,_ZNSt6localeC1ERKS_,"locale copy constructor: 0x13551c copies the stream's locale (jal at 0x13558c) before use_facet<ctype>"
 0x136c94,_ZNSt6localeD1Ev,"locale destructor: 0x13551c destroys that temporary locale (jal at 0x1355a0 and on the unwind path 0x135704)"
+0x14d704,_ZNSs12_M_leak_hardEv,libstdc++ std::string member called by the locale facet code; the name is what the callee does in the same call sequence
+0x291bf8,_ZNSs20_S_empty_rep_storageE,libstdc++ std::string member called by the locale facet code; the name is what the callee does in the same call sequence
+0x14e454,_ZNSs7reserveEj,libstdc++ std::string member called by the locale facet code; the name is what the callee does in the same call sequence
+0x14dd98,_ZNSsC1EPKcRKSaIcE,libstdc++ std::string member called by the locale facet code; the name is what the callee does in the same call sequence
+0x1d8274,_ZNSt10__num_base11_S_atoms_inE,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x291b70,_ZNSt10moneypunctIcLb0EE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291bc8,_ZNSt10moneypunctIcLb1EE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291bcc,_ZNSt11__timepunctIcE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x290bd8,_ZNSt5ctypeIcE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x28cba0,_ZNSt6locale2id12_S_highwaterE,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x28cba4,_ZNSt6locale5facet11_S_c_localeE,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x1521a0,_ZNSt6locale5facet17_S_clone_c_localeERPi,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x152190,_ZNSt6locale5facet18_S_create_c_localeERPiPKcS1_,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x152198,_ZNSt6locale5facet19_S_destroy_c_localeERPi,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x28cba8,_ZNSt6locale5facet9_S_c_nameE,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x1376c8,_ZNSt6locale5facetC2Ej,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x137680,_ZNSt6locale5facetD2Ev,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x290bd4,_ZNSt7codecvtIcc9mbstate_tE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x154598,_ZNSt7codecvtIcc9mbstate_tEC2Ej,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x1545f8,_ZNSt7codecvtIcc9mbstate_tED2Ev,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x291be4,_ZNSt7collateIcE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291be8,_ZNSt7num_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291b80,_ZNSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291b58,_ZNSt8messagesIcE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291b98,_ZNSt8numpunctIcE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291be0,_ZNSt8time_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291bd0,_ZNSt8time_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291b74,_ZNSt9money_getIcSt19istreambuf_iteratorIcSt11char_traitsIcEEE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x291bd4,_ZNSt9money_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE2idE,"the facet's static locale::id, read by use_facet/has_facet of that facet (matched by instantiation order and callers)"
+0x163544,__udivdi3,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x163a94,__umoddi3,library routine called from the locale facet instantiations; same call position as the libstdc++ 3.3.3 source
+0x151af0,_ZSt14__convert_to_vIlEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(long&) at 0x13e2c8+0xf8 and time_get::do_get_year (0x143694+0x29c)"
+0x151ba8,_ZSt14__convert_to_vImEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(unsigned long&) at 0x13e908+0xf8"
+0x151c60,_ZSt14__convert_to_vIxEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(long long&) at 0x13eafc+0xf8"
+0x151d30,_ZSt14__convert_to_vIyEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(unsigned long long&) at 0x13ecf0+0xf8"
+0x151e00,_ZSt14__convert_to_vIfEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(float&) at 0x13eee4+0x108"
+0x151f84,_ZSt14__convert_to_vIdEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(double&) at 0x13f0ec+0x108"
+0x152090,_ZSt14__convert_to_vIeEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(long double&) at 0x13f2f4+0x108"
+0x14f22c,_ZNSs7replaceEjjPKcj,"called at 0x1392b8+0x8e8 in money_get::do_get(string): std::string::replace(pos, n1, const char*, n2)"
