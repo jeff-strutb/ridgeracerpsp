@@ -330,6 +330,62 @@ Mat33 *Mat33LookDirWithUp(Mat33 *out, Vec4 f, Vec4 up)
     return out;
 }
 
+/* @implements 0x0a5440 us _Z15Mat33LookTowardPK4Vec3S1_P5Mat33
+   WHAT IT DOES: Builds the rotation matrix that looks from eye toward target with the world up
+   (0, 1, 0): the third row is the unit vector from target to eye, the second row is up made
+   perpendicular to it and normalised, the first row is their cross product; the matrix is
+   written through the destination. */
+void Mat33LookToward(const Vec3 *eye, const Vec3 *target, Mat33 *out)
+{
+    Vec4 t;
+    Vec4 up(0.0f, 1.0f, 0.0f, 1.0f);
+    Vec4 f;
+    Vec4 p(eye->v[0] - target->v[0], eye->v[1] - target->v[1], eye->v[2] - target->v[2], 1.0f);
+    f = p;
+    float one = 1.0f;
+    Normalize(f.v, one);
+    float d = f.v[1];
+    p.v[3] = one;
+    p.v[0] = d * f.v[0];
+    p.v[1] = d * f.v[1];
+    p.v[2] = d * f.v[2];
+    up.v[0] = up.v[0] - p.v[0];
+    up.v[1] = up.v[1] - p.v[1];
+    up.v[2] = up.v[2] - p.v[2];
+    Normalize(up.v, one);
+    ((Vec3 *)&p)->SetCross(*(Vec3 *)&up, *(Vec3 *)&f);
+    t = p;
+    Mat33 m(*(Vec3 *)&t, *(Vec3 *)&up, *(Vec3 *)&f);
+    *out = m;
+}
+
+/* @implements 0x0a58a8 us _Z17Mat33LookTowardUpPK4Vec3S1_4Vec4P5Mat33
+   WHAT IT DOES: The same as Mat33LookToward with the up vector given: the third row is the unit
+   vector from target to eye, the second row is up made perpendicular to it and normalised, the
+   first row is their cross product; written through the destination. */
+void Mat33LookTowardUp(const Vec3 *eye, const Vec3 *target, Vec4 up, Mat33 *out)
+{
+    Vec4 t;
+    Vec4 f;
+    Vec4 p(eye->v[0] - target->v[0], eye->v[1] - target->v[1], eye->v[2] - target->v[2], 1.0f);
+    f = p;
+    float one = 1.0f;
+    Normalize(f.v, one);
+    float d = up.v[0] * f.v[0] + up.v[1] * f.v[1] + up.v[2] * f.v[2];
+    p.v[3] = one;
+    p.v[0] = d * f.v[0];
+    p.v[1] = d * f.v[1];
+    p.v[2] = d * f.v[2];
+    up.v[0] = up.v[0] - p.v[0];
+    up.v[1] = up.v[1] - p.v[1];
+    up.v[2] = up.v[2] - p.v[2];
+    Normalize(up.v, one);
+    ((Vec3 *)&p)->SetCross(*(Vec3 *)&up, *(Vec3 *)&f);
+    t = p;
+    Mat33 m(*(Vec3 *)&t, *(Vec3 *)&up, *(Vec3 *)&f);
+    *out = m;
+}
+
 /* @implements 0x09e4b8 us _ZNK5Mat3310TransposedEv
    WHAT IT DOES: Returns the transposed matrix. The elements are read through the inline At(),
    whose inlined bodies evaluate the register arguments before the stack one. */
