@@ -123,3 +123,6 @@ Library code (w15, w16; each rule made the named functions EXACT):
     w12).
 35. **An `extern "C"` callee not declared `throw()` adds an unwind landing pad** (0x1319f0 with
     strncpy, w12).
+36. **Floats passed to a call by address are separate scalar locals**, `float a, b; f(&a, &b);`,
+    not `float fa[2]; f(fa, &fa[1]);`: `&fa[1]` is a two-instruction chain that sched1 ranks
+    higher, so a1 is set before a0 (0x0fcd88, w23).
