@@ -21,7 +21,7 @@ void *f_002acc(void *pkg, const char *name);
 void *f_005c34(void *loader, const char *name);
 void *f_022d00(void *file, int id);
 void *f_022de4(int area, void *file, int id);
-extern char D_1dd6b0[];
+extern char g_sequence[];
 extern char D_240768[];
 
 void f_0451b4(int size);
@@ -126,7 +126,7 @@ extern PanelPart D_1d43ec[36];
 struct CTable;
 extern CTable D_240740;
 extern CTable D_2407d0;
-extern unsigned char D_24063c[];
+extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 
 /* The race being set up (its own object file). */
@@ -141,7 +141,7 @@ struct RaceInfo {
     char m72[24];
     char *car;
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 
 /* @draft 0x0897ec us CRace2DNormal8f_089464
    WHAT IT DOES: Starts the overlay: clears the tables, reads the race's kind, panel type,
@@ -171,30 +171,30 @@ int CRace2DNormal::f_089464(int a, int b)
     m32 = 0;
     m16 = 0;
     m20 = 0;
-    if (D_2407fc) {
-        m8 = D_2407fc->kind;
-        char *f = ((DB::CDataBase *)&D_240740)->Get("PanelType", D_2407fc->car, 0, 0);
-        memcpy(D_24063c, f, D_1a2120);
-        type = D_24063c[0];
-        char *c = D_2407fc->course;
+    if (g_raceInfo) {
+        m8 = g_raceInfo->kind;
+        char *f = ((DB::CDataBase *)&D_240740)->Get("PanelType", g_raceInfo->car, 0, 0);
+        memcpy(g_cellValue, f, D_1a2120);
+        type = g_cellValue[0];
+        char *c = g_raceInfo->course;
         if (c)
             m32 = f_08a060(c);
         if (m8 == 4 || m8 == 5) {
-            f = ((DB::CDataBase *)&D_2407d0)->Get("TourNum", D_2407fc->m0, 0, 0);
-            memcpy(D_24063c, f, D_1a2120);
-            int n = D_24063c[0];
+            f = ((DB::CDataBase *)&D_2407d0)->Get("TourNum", g_raceInfo->m0, 0, 0);
+            memcpy(g_cellValue, f, D_1a2120);
+            int n = g_cellValue[0];
             m16 = n;
-            f = ((DB::CDataBase *)&D_2407d0)->Get("TourExtra", D_2407fc->m0, 0, 0);
-            memcpy(D_24063c, f, D_1a2120);
-            n = D_24063c[0];
+            f = ((DB::CDataBase *)&D_2407d0)->Get("TourExtra", g_raceInfo->m0, 0, 0);
+            memcpy(g_cellValue, f, D_1a2120);
+            n = g_cellValue[0];
             if (n < 2) {
-                f = ((DB::CDataBase *)&D_2407d0)->Get("TourSubNum", D_2407fc->m0, 0, 0);
-                memcpy(D_24063c, f, D_1a2120);
-                n = D_24063c[0];
+                f = ((DB::CDataBase *)&D_2407d0)->Get("TourSubNum", g_raceInfo->m0, 0, 0);
+                memcpy(g_cellValue, f, D_1a2120);
+                n = g_cellValue[0];
             } else
                 n = 0;
             m20 = n;
-            m12 = D_2407fc->m68;
+            m12 = g_raceInfo->m68;
         }
     }
     if (f_089cd4(b))
@@ -305,11 +305,11 @@ int CRace2DNormal::f_089cd4(int arg)
     int i;
 
     if (type == 20)
-        m1580 = f_002acc(f_005a38(D_1dd6b0, f_093680()), "soukou_pm_swg");
+        m1580 = f_002acc(f_005a38(g_sequence, f_093680()), "soukou_pm_swg");
     else if (type == 21)
-        m1580 = f_002acc(f_005a38(D_1dd6b0, f_093680()), "soukou_rx_swg");
+        m1580 = f_002acc(f_005a38(g_sequence, f_093680()), "soukou_rx_swg");
     else
-        m1580 = f_002acc(f_005a38(D_1dd6b0, f_093680()), "soukou_nm_swg");
+        m1580 = f_002acc(f_005a38(g_sequence, f_093680()), "soukou_nm_swg");
     buf = D_240768;
     for (i = 0; i < 36; i++) {
         int kind;
@@ -333,19 +333,19 @@ int CRace2DNormal::f_089cd4(int arg)
         if (kind == -1)
             return 0;
         if (i == 27)
-            obj = f_005c34(D_1dd6b0, name);
+            obj = f_005c34(g_sequence, name);
         else if (i < 28)
-            obj = f_002acc(f_005a38(D_1dd6b0, f_093680()), name);
+            obj = f_002acc(f_005a38(g_sequence, f_093680()), name);
         else if ((type == 20 && (id == 0x400001f && f_0937f0()))
                  || (type == 21 && (id == 0x400001e && f_0937f0()))
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
                                                     && f_0937f0())))) {
             sprintf(mph, "%s%s", name, "_MPH");
-            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", D_2407fc->car, 0, 0));
-            obj = f_002acc(f_005a38(D_1dd6b0, buf), mph);
+            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", g_raceInfo->car, 0, 0));
+            obj = f_002acc(f_005a38(g_sequence, buf), mph);
         } else {
-            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", D_2407fc->car, 0, 0));
-            obj = f_002acc(f_005a38(D_1dd6b0, buf), name);
+            sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", g_raceInfo->car, 0, 0));
+            obj = f_002acc(f_005a38(g_sequence, buf), name);
         }
         if (kind == 0)
             f_022d00(obj, id);

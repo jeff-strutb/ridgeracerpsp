@@ -64,7 +64,7 @@ struct Player {
     char m2116[5704];
     int dark;
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 
 /* The race the piece belongs to: its clock in frames at +136. */
 struct Race {
@@ -366,8 +366,8 @@ int C2DAnalogMeter::f_101b1c(Group *g, Race *r)
 
     C2DDecorationBase::f_101b1c(g, r);
     type = f_0f63c0(race);
-    if (D_2407fc)
-        lit = D_2407fc->player->dark == 0;
+    if (g_raceInfo)
+        lit = g_raceInfo->player->dark == 0;
     f_101da4(c, &D_1d5fe8[type].r[0]);
     {
         Group *gr = group;
@@ -421,12 +421,12 @@ int C2DAnalogMeter::f_101b54()
         float hi = D_1d5fe8[type].r[12].h;
 
         if (D_1d5fe8[type].flag >= 0) {
-            float v = D_2407fc->rpm - 1000.0f;
+            float v = g_raceInfo->rpm - 1000.0f;
             float a;
 
             if (D_1d5fe8[type].flag == 2 && v < 0)
                 v *= 0.5f;
-            a = 1.0f / (D_2407fc->maxRpm - 1000.0f) * (hi - lo);
+            a = 1.0f / (g_raceInfo->maxRpm - 1000.0f) * (hi - lo);
             a = lo + a * v;
             if (a < 0)
                 a += 360.0f;
@@ -440,7 +440,7 @@ int C2DAnalogMeter::f_101b54()
             if (D_1d5fe8[type].flag == 1) {
                 float m, t;
 
-                v = (D_2407fc->boost + 1.0f) * 0.33333334f;
+                v = (g_raceInfo->boost + 1.0f) * 0.33333334f;
                 lo = D_1d5fe8[type].r[14].w;
                 hi = D_1d5fe8[type].r[14].h;
                 m = MAX(v, 0.0f);
@@ -458,7 +458,7 @@ int C2DAnalogMeter::f_101b54()
             }
         }
     }
-    if (D_2407fc->player->lamp)
+    if (g_raceInfo->player->lamp)
         Cell(0, 34);
     else
         Cell(0, 35);
@@ -467,10 +467,10 @@ int C2DAnalogMeter::f_101b54()
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(7, (int)(D_2407fc->speed * k), 10.0f);
+        f_1080d8(7, (int)(g_raceInfo->speed * k), 10.0f);
     }
-    f_107fb0(4, D_2407fc->gear);
-    if (D_2407fc->rpm >= D_2407fc->redline) {
+    f_107fb0(4, g_raceInfo->gear);
+    if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
         float b = lit ? 1.0f : 0.1f;
         float v = b;
@@ -540,8 +540,8 @@ int C2DDigitalMeter::f_101b1c(Group *g, Race *r)
 
     C2DDecorationBase::f_101b1c(g, r);
     type = f_0f63c0(race);
-    if (D_2407fc)
-        lit = D_2407fc->player->dark == 0;
+    if (g_raceInfo)
+        lit = g_raceInfo->player->dark == 0;
     f_101da4(c, &D_1d5fe8[type].r[0]);
     {
         Group *gr = group;
@@ -592,12 +592,12 @@ int C2DDigitalMeter::f_101b54()
     if (!C2DDecorationBase::f_101b54())
         return 0;
     {
-        float v = D_2407fc->rpm * (1.0f / D_2407fc->maxRpm);
+        float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
         float m = MAX(v, 0.0f);
 
         t = MIN(m, 1.0f);
     }
-    if (D_2407fc->player->lamp) {
+    if (g_raceInfo->player->lamp) {
         Cell(0, 34);
         f_108f64(1, t);
     } else {
@@ -609,10 +609,10 @@ int C2DDigitalMeter::f_101b54()
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(7, (int)(D_2407fc->speed * k), 10.0f);
+        f_1080d8(7, (int)(g_raceInfo->speed * k), 10.0f);
     }
-    f_107fb0(4, D_2407fc->gear);
-    if (D_2407fc->rpm >= D_2407fc->redline) {
+    f_107fb0(4, g_raceInfo->gear);
+    if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
         float b = lit ? 1.0f : 0.1f;
         float v = b;
@@ -670,8 +670,8 @@ int C2DPacmanMeter::f_101b1c(Group *g, Race *r)
     C2DDecorationBase::f_101b1c(g, r);
     C2DDecorationBase::f_101b1c(g, r);
     type = f_0f63c0(race);
-    if (D_2407fc)
-        lit = D_2407fc->player->dark == 0;
+    if (g_raceInfo)
+        lit = g_raceInfo->player->dark == 0;
     f_101da4(c, &D_1d5fe8[type].r[0]);
     {
         Group *gr = group;
@@ -709,7 +709,7 @@ int C2DPacmanMeter::f_101b54()
     if (!C2DDecorationBase::f_101b54())
         return 0;
     {
-        float v = D_2407fc->rpm * (1.0f / D_2407fc->maxRpm);
+        float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
 
         v = MAX(v, 0.0f);
         t = MIN(v, 1.0f);
@@ -730,10 +730,10 @@ int C2DPacmanMeter::f_101b54()
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(6, (int)(D_2407fc->speed * k), 10.0f);
+        f_1080d8(6, (int)(g_raceInfo->speed * k), 10.0f);
     }
-    f_107fb0(5, D_2407fc->gear);
-    if (D_2407fc->rpm >= D_2407fc->redline) {
+    f_107fb0(5, g_raceInfo->gear);
+    if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
         float b = lit ? 1.0f : 0.1f;
         float v = b;
@@ -794,7 +794,7 @@ int C2DRallyXMeter::f_101b54()
     if (!C2DDecorationBase::f_101b54())
         return 0;
     {
-        float v = D_2407fc->rpm * (1.0f / D_2407fc->maxRpm);
+        float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
         float m = MAX(v, 0.0f);
         float t = MIN(m, 1.0f);
 
@@ -805,7 +805,7 @@ int C2DRallyXMeter::f_101b54()
 
         if (f_0937f0())
             k *= 0.6213712f;
-        f_1080d8(2, (int)(D_2407fc->speed * k), 16.0f);
+        f_1080d8(2, (int)(g_raceInfo->speed * k), 16.0f);
     }
     return 0;
 }

@@ -13,7 +13,7 @@ extern CPackage D_1d8bb8;
 extern "C" {
 void f_02e264(void *arg);
 void *f_022d00(void *file, int id);
-int f_001088(int id);
+int FrameMicroseconds(int id);
 int f_02ea2c(int bits);
 void f_021720(void);
 void f_023158(int id);
@@ -30,7 +30,7 @@ void f_0e79b0(int p);
 }
 
 extern int g_mainLoopJob;        /* the game's texture-set id */
-extern int D_27ebd4;        /* the result of f_001088 */
+extern int D_27ebd4;        /* the result of FrameMicroseconds */
 extern void *D_27ebd8[6];   /* the six maps */
 extern int g_padReader;       /* the screen flag word */
 extern signed char D_2400c3;
@@ -52,7 +52,7 @@ void f_0e7768(void *arg)
     D_27ebd8[4] = D_1d8bb8.f_002acc("Map5");
     D_27ebd8[5] = D_1d8bb8.f_002acc("Map6");
     f_02e264(arg);
-    D_27ebd4 = f_001088(g_mainLoopJob);
+    D_27ebd4 = FrameMicroseconds(g_mainLoopJob);
 }
 
 /* @draft 0x0e7858 us f_0e7858

@@ -34,7 +34,7 @@ struct RaceInfo {
     int m88;
     int m92;
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 
 /* The race music player (D_242cb0). */
 class CBgm {
@@ -53,7 +53,7 @@ public:
 };
 }
 extern unsigned int D_245198;
-extern Controller::CCustomController D_1d8910[1];
+extern Controller::CCustomController g_pad[1];
 
 struct Group;
 
@@ -143,7 +143,7 @@ struct AvState {
     int m8;
     int m12;
 };
-extern AvState D_245074;
+extern AvState g_avPlayer;
 
 namespace Fj {
 
@@ -232,7 +232,7 @@ int C2DBeforeRace::f_101b1c(Group *g, Race *r)
         setting = 0;
     mode = 0;
     if (List()->f_0f6438() == 1) {
-        if (D_2407fc && D_2407fc->m92 >= 0)
+        if (g_raceInfo && g_raceInfo->m92 >= 0)
             mode = 2;
     } else if (List()->f_0f6438() == 4 || List()->f_0f6438() == 5)
         mode = 1;
@@ -326,8 +326,8 @@ int C2DBeforeRace::f_101b54()
         step = 6;
     if (step < 6) {
         unsigned int b = D_245198;
-        int ud = D_1d8910[0].f_04325c();
-        int lr = D_1d8910[0].f_04320c();
+        int ud = g_pad[0].f_04325c();
+        int lr = g_pad[0].f_04320c();
 
         if (((b >> 7) & 1) | (lr < 0)) {
             if (--track <= 0)
@@ -368,7 +368,7 @@ void C2DBeforeRace::f_101f5c()
 {
     char buf[3][8];
 
-    if (!D_2407fc)
+    if (!g_raceInfo)
         return;
     CScreen *s = f_017970();
     if (step >= 6)
@@ -416,8 +416,8 @@ void C2DBeforeRace::f_101f5c()
             break;
         case 6:
             if (mode == 2) {
-                text = D_2407fc->m88 + 0xb722ec;
-                id = D_1b1aa0[D_2407fc->m92];
+                text = g_raceInfo->m88 + 0xb722ec;
+                id = D_1b1aa0[g_raceInfo->m92];
                 f_06ca64(s, 0, id);
             } else {
                 id = it->base + List()->f_0f63f0() - 1;
@@ -439,7 +439,7 @@ void C2DBeforeRace::f_101f5c()
             break;
         case 10: {
             int mn, sc, ms;
-            f_101cf4(D_2407fc->m24, &mn, &sc, &ms);
+            f_101cf4(g_raceInfo->m24, &mn, &sc, &ms);
             sprintf(buf[0], "%d", mn);
             sprintf(buf[1], "%02d", sc);
             sprintf(buf[2], "%03d", ms);
@@ -450,7 +450,7 @@ void C2DBeforeRace::f_101f5c()
         }
         case 12: {
             int mn, sc, ms;
-            f_101cf4(D_2407fc->m28, &mn, &sc, &ms);
+            f_101cf4(g_raceInfo->m28, &mn, &sc, &ms);
             sprintf(buf[0], "%d", mn);
             sprintf(buf[1], "%02d", sc);
             sprintf(buf[2], "%03d", ms);
@@ -575,9 +575,9 @@ void Fj::C2DAvPlayer::f_101f5c()
                  r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
                  r->x + r->w, r->y + r->h, c[3][0], c[3][1], c[3][2], c[3][3]);
     }
-    int disc = D_245074.m4;
-    int track = D_245074.m8;
-    int title = D_245074.m12;
+    int disc = g_avPlayer.m4;
+    int track = g_avPlayer.m8;
+    int title = g_avPlayer.m12;
     for (int i = 0; i < 16; i++, it++) {
         int x = it->x;
         int y = it->y;
@@ -602,10 +602,10 @@ void Fj::C2DAvPlayer::f_101f5c()
             f_06ca64(s, 1, id);
             break;
         case 14:
-            text -= D_245074.m0 != 0;
+            text -= g_avPlayer.m0 != 0;
             break;
         case 15:
-            text -= D_245074.m1 != 0;
+            text -= g_avPlayer.m1 != 0;
             break;
         }
         f_06cb40(s, x, y, text, 1.0f, 1.0f, 1.0f, 1.0f, 480);

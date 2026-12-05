@@ -198,7 +198,7 @@ public:
     int f_087e08();
     int f_087e44();
     int f_087ee8();
-    int f_087f34();
+    int NetSessionFrame();
     void f_088138();
     void f_0881ec();
 
@@ -1610,7 +1610,7 @@ int CNetSession::f_087cb4()
 }
 
 /* @draft 0x087d0c us f_087d0c
-   REMAINING DIFFERENCE: the bytes match; its jump table entries point into f_087f34, which is still a draft.
+   REMAINING DIFFERENCE: the bytes match; its jump table entries point into NetSessionFrame, which is still a draft.
    WHAT IT DOES: Waits for ad hoc networking to come up: starts matching once connected, and
    fails on the states that cannot lead there. */
 int CNetSession::f_087d0c()
@@ -1691,14 +1691,14 @@ int CNetSession::f_087ee8()
     return 1;
 }
 
-/* @draft 0x087f34 us f_087f34
+/* @draft 0x087f34 us NetSessionFrame
    REMAINING DIFFERENCE: the state tests and the ad hoc state checks are laid out differently.
    Retail returns through a0 (move a0,v0 after each call, move v0,a0 at the exit) and keeps
    &D_241e98 in s2 for the first look; one result variable assigned on every path (r = 1 /
    r = f()) compiles byte-identically to the returns, so that is not the cause.
    WHAT IT DOES: The session's frame: follows ad hoc networking (ending the session on a
    failure), takes every packet received, then runs the state's step. */
-int CNetSession::f_087f34()
+int CNetSession::NetSessionFrame()
 {
     D_241e98.f_0889d0();
     switch (state) {

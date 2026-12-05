@@ -170,16 +170,16 @@ struct CamSway {
     void f_0f411c(float t);
 };
 
-extern CamCtrl::MapMgr D_23c820;
+extern CamCtrl::MapMgr g_mapManager;
 
 extern "C" {
 void f_0823f0(int n, CamCtrl::BView *v);
-CamCtrl::Angle *f_099b98(CamCtrl::Angle *);
+CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
 CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
-float f_0cd3cc(float a);
-float f_0a65c4(CamCtrl::Vec4 *v);
+float TanRational(float a);
+float Vec3LengthInl(CamCtrl::Vec4 *v);
 }
 
 namespace CamCtrl {
@@ -190,7 +190,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -255,8 +255,8 @@ void CCamBurial::f_07f5e0(int *arg)
     w->pos.y = e->pos.y;
     w->pos.z = e->pos.z;
     w->m480 = e->fov * 0.5f * 0.5f;
-    w->m496 = 1.0f / f_0cd3cc(w->m480);
-    CourseAreas *areas = D_23c820.Areas();
+    w->m496 = 1.0f / TanRational(w->m480);
+    CourseAreas *areas = g_mapManager.Areas();
     BPoint *f = cur;
     BView *u = View();
     u->m608.x = f->at.x;
@@ -300,7 +300,7 @@ void CCamBurial::f_07f5e8()
     for (int i = 0; i < param.v[4]; i++) {
         p = Cars()[i]->Pos();
         d = p - at;
-        float l = f_0a65c4(&d);
+        float l = Vec3LengthInl(&d);
         if (l < best) {
             best = l;
             near = Cars()[i];
@@ -315,7 +315,7 @@ void CCamBurial::f_07f5e8()
             best = 1.0f - best;
             best *= D_1d5d7c * best;
         }
-        float r = f_0a65c4(&near->m160) - D_27ecf0;
+        float r = Vec3LengthInl(&near->m160) - D_27ecf0;
         if (!(r < 0.0f)) {
             r /= D_27ecec - D_27ecf0;
             if (r > 1.0f)
@@ -349,7 +349,7 @@ void CCamBurial::f_07f5e8()
     u->pos.y = eye.y;
     u->pos.z = eye.z;
     u->m480 = g->fov * 0.5f * 0.5f;
-    u->m496 = 1.0f / f_0cd3cc(u->m480);
+    u->m496 = 1.0f / TanRational(u->m480);
     BView *w = View();
     BCar *c = Car();
     w->m572 = c->m2212;
@@ -373,7 +373,7 @@ int CCamBurial::f_0f2de8()
         Vec4 p = ((BCar *)param.v[2])->Pos();
         Vec4 q(e->pos.x, e->pos.y, e->pos.z);
         p -= q;
-        if (f_0a65c4(&p) < D_1d5d8c)
+        if (Vec3LengthInl(&p) < D_1d5d8c)
             return 1;
     }
     return 0;

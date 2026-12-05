@@ -46,10 +46,10 @@ void f_099640(StackHeap *h)
     }
 }
 
-/* @implements 0x099684 us f_099684
+/* @implements 0x099684 us StackHeapAlloc
    WHAT IT DOES: Takes a size from the bottom end (returning its start) or from the top end
    (returning the new top). */
-char *f_099684(StackHeap *h, int size, int fromTop)
+char *StackHeapAlloc(StackHeap *h, int size, int fromTop)
 {
     char *p;
     if (fromTop) {
@@ -62,9 +62,9 @@ char *f_099684(StackHeap *h, int size, int fromTop)
     return p;
 }
 
-/* @implements 0x0996b0 us f_0996b0
+/* @implements 0x0996b0 us StackHeapMark
    WHAT IT DOES: Returns a mark of one end's current position. */
-Mark f_0996b0(StackHeap *h, int side)
+Mark StackHeapMark(StackHeap *h, int side)
 {
     Mark m;
     Mark r;
@@ -81,9 +81,9 @@ int f_0996cc(StackHeap *h)
     return h->end[1] - h->end[0];
 }
 
-/* @implements 0x0996dc us f_0996dc
+/* @implements 0x0996dc us StackHeapRelease
    WHAT IT DOES: Releases an end back to a mark. */
-void f_0996dc(StackHeap *h, Mark m)
+void StackHeapRelease(StackHeap *h, Mark m)
 {
     h->end[m.side] = m.pos;
 }

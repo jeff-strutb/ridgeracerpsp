@@ -9,7 +9,7 @@ extern float D_1d5d94;
 namespace CamCtrl {
 union Angle;
 }
-extern "C" CamCtrl::Angle *f_099b98(CamCtrl::Angle *);
+extern "C" CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 /* The eased ramp of x over [0, 1]. */
 extern "C" float f_0f4290(float x);
 
@@ -237,7 +237,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 
@@ -377,7 +377,7 @@ public:
 
 }
 
-extern CamCtrl::MapMgr D_23c820;
+extern CamCtrl::MapMgr g_mapManager;
 
 /* The three fixed shots: the two selectable ones and the one before the start. */
 extern CamCtrl::TVShot D_1d3aac[2];
@@ -399,7 +399,7 @@ namespace CamCtrl {
 void CCamTV::Set(const CamParam *cp)
 {
     const TVParam *p = (const TVParam *)cp;
-    CourseAreas *areas = D_23c820.Areas();
+    CourseAreas *areas = g_mapManager.Areas();
     TVShot *s;
     int pos, a, b;
     CCamProto::Set(cp);
@@ -424,7 +424,7 @@ void CCamTV::Set(const CamParam *cp)
     TVGlide *g = &shot->glide;
     if (g->retarget != 0) {
         float tmp;
-        D_23c820.Areas()->f_0e2d10(&g->tgt.x, &tmp, &g->tgt.z, g->tgt.x, g->tgt.z);
+        g_mapManager.Areas()->f_0e2d10(&g->tgt.x, &tmp, &g->tgt.z, g->tgt.x, g->tgt.z);
         g->retarget = 0;
     }
     f_080b48();
@@ -545,11 +545,11 @@ extern float D_1d5da0;
 
 namespace CamCtrl {
 
-/* An angle kept in range by f_099b98; zero by default. */
+/* An angle kept in range by WrapAngleSplitTurn; zero by default. */
 union EAngle {
     float a;
     EAngle() : a(0) {}
-    EAngle(float r) : a(r) { f_099b98((Angle *)this); }
+    EAngle(float r) : a(r) { WrapAngleSplitTurn((Angle *)this); }
 };
 
 /* Euler angles with their axis order. */
@@ -665,8 +665,8 @@ void CCamTV::f_081938()
 }
 
 extern "C" {
-void f_0a65e4(CamCtrl::Vec4 *out, void *in);
-float f_0a65c4(CamCtrl::Vec4 *v);
+void Vec3NormalizeInl(CamCtrl::Vec4 *out, void *in);
+float Vec3LengthInl(CamCtrl::Vec4 *v);
 }
 extern float D_1d5d9c;
 extern float D_24144c;
@@ -692,12 +692,12 @@ namespace CamCtrl {
 void CCamTV::f_08138c()
 {
     Vec4 a, b;
-    f_0a65e4(&a, &m624);
-    f_0a65e4(&b, &m640);
+    Vec3NormalizeInl(&a, &m624);
+    Vec3NormalizeInl(&b, &m640);
     a.x = a.x - b.x;
     a.y = a.y - b.y;
     a.z = a.z - b.z;
-    m720 = f_0a65c4(&a) * D_1d5d9c;
+    m720 = Vec3LengthInl(&a) * D_1d5d9c;
 }
 
 /* @implements 0x0803dc us _ZN7CamCtrl6CCamTV12DebugDisplayEv
@@ -744,7 +744,7 @@ void CCamTV::f_0804bc()
     Vec4 *d = &m624;
     d->y = d->y - shotPos.y;
     d->z = d->z - shotPos.z;
-    m656 = f_0a65c4(d);
+    m656 = Vec3LengthInl(d);
     TVLook *lk = &shot->look;
     m612 = lk->on;
     if (m612 != 0) {
@@ -835,7 +835,7 @@ void CCamTV::f_080660()
         }
         m592 = f_0f4290((float)m612 / (float)lk->on);
         Vec4 dir = m624;
-        float len = f_0a65c4(&dir);
+        float len = Vec3LengthInl(&dir);
         if (len <= 0.0f) {
             dir.x = 0.0f;
             dir.y = 0.0f;
@@ -1052,20 +1052,20 @@ void CCamTV::f_080f90()
     if (m700 < t->accel) {
         float f = (float)m700 / (float)t->accel;
         m692.f += sa * f;
-        f_099b98(&m692);
+        WrapAngleSplitTurn(&m692);
         m696.f += sb * f;
-        f_099b98(&m696);
+        WrapAngleSplitTurn(&m696);
     } else if (m700 <= t->accel + t->cruise) {
         m692.f += sa;
-        f_099b98(&m692);
+        WrapAngleSplitTurn(&m692);
         m696.f += sb;
-        f_099b98(&m696);
+        WrapAngleSplitTurn(&m696);
     } else if (m700 < total) {
         float f = 1.0f - (float)(m700 - t->accel - t->cruise) / (float)t->decel;
         m692.f += sa * f;
-        f_099b98(&m692);
+        WrapAngleSplitTurn(&m692);
         m696.f += sb * f;
-        f_099b98(&m696);
+        WrapAngleSplitTurn(&m696);
     }
     Vec4 dir;
     dir.z = -t->dist;
@@ -1116,7 +1116,7 @@ struct TVRace {
     char p24[20];
     float m44;
 };
-extern TVRace *D_2407fc;
+extern TVRace *g_raceInfo;
 void f_0823f0(int n, CamCtrl::TVView *v);
 
 namespace CamCtrl {
@@ -1129,7 +1129,7 @@ struct LensStep {
 
 }
 
-extern "C" float f_0cd3cc(float);
+extern "C" float TanRational(float);
 extern CamCtrl::LensStep D_1d3a7c[6];
 
 namespace CamCtrl {
@@ -1144,7 +1144,7 @@ void CCamTV::f_07f8cc()
 {
     TVView *v = (TVView *)param.v[0];
     v->fov = m512 * 0.5f;
-    v->zoom = 1.0f / f_0cd3cc(v->fov);
+    v->zoom = 1.0f / TanRational(v->fov);
     TVView *w = (TVView *)param.v[0];
     w->px = shotPos.x;
     w->py = shotPos.y;
@@ -1152,7 +1152,7 @@ void CCamTV::f_07f8cc()
     w->m608 = aim.x;
     w->m612 = aim.y;
     w->m616 = aim.z;
-    m516 = D_23c820.Areas()->f_0e26dc(m516);
+    m516 = g_mapManager.Areas()->f_0e26dc(m516);
     TVView *u = (TVView *)param.v[0];
     u->m704 = m516;
     u->m688 = look.x;
@@ -1188,11 +1188,11 @@ void CCamTV::f_07f8cc()
 }
 
 /* The half turn (pi). */
-extern float D_2456b4;
+extern float g_halfTurn;
 extern "C" {
-void f_0a6bf4(CamCtrl::Vec4 *out, CamCtrl::Mat34 *m, CamCtrl::Vec4 *v);
+void Vec3TransformBankE100(CamCtrl::Vec4 *out, CamCtrl::Mat34 *m, CamCtrl::Vec4 *v);
 CamCtrl::Euler f_0825dc(CamCtrl::Vec4 v);
-CamCtrl::Mat34 *f_0a6aec(CamCtrl::Mat34 *d, const CamCtrl::Mat34 *a, const CamCtrl::Mat34 *b);
+CamCtrl::Mat34 *Mat3Mul(CamCtrl::Mat34 *d, const CamCtrl::Mat34 *a, const CamCtrl::Mat34 *b);
 void f_0a4160(CamCtrl::Vec4 *o, const CamCtrl::Mat34 *m, int order);
 }
 
@@ -1230,7 +1230,7 @@ void CCamTV::f_07fa84()
         shot = s;
         if (s->fixed == 1) {
             float tmp;
-            D_23c820.Areas()->f_0e2d10(&s->pos.x, &tmp, &s->pos.z, s->pos.x, s->pos.z);
+            g_mapManager.Areas()->f_0e2d10(&s->pos.x, &tmp, &s->pos.z, s->pos.x, s->pos.z);
             shot->fixed = 0;
         } else if (s->fixed == 2) {
             Vec4 p;
@@ -1246,7 +1246,7 @@ void CCamTV::f_07fa84()
         TVGlide *g = &shot->glide;
         if (g->retarget != 0) {
             float tmp;
-            D_23c820.Areas()->f_0e2d10(&g->tgt.x, &tmp, &g->tgt.z, g->tgt.x, g->tgt.z);
+            g_mapManager.Areas()->f_0e2d10(&g->tgt.x, &tmp, &g->tgt.z, g->tgt.x, g->tgt.z);
             g->retarget = 0;
         }
         m524 = 0;
@@ -1284,15 +1284,15 @@ void CCamTV::f_07fa84()
         m516 = shot->m244;
     float d = m516 - prev;
     int n;
-    if (d < -D_2456b4)
+    if (d < -g_halfTurn)
         n = 1;
-    else if (D_2456b4 < d)
+    else if (g_halfTurn < d)
         n = -1;
     else
         n = 0;
     m544 += n;
-    if (D_2407fc->m20 != 0) {
-        CourseAreas *areas = D_23c820.Areas();
+    if (g_raceInfo->m20 != 0) {
+        CourseAreas *areas = g_mapManager.Areas();
         if (m548 == 1) {
             int pos = (int)car->pos;
             int a = pos - 1000;
@@ -1317,7 +1317,7 @@ void CCamTV::f_07fa84()
     m624.x = m624.x + v.x;
     dir->y = dir->y + v.y;
     dir->z = dir->z + v.z;
-    m656 = f_0a65c4(dir);
+    m656 = Vec3LengthInl(dir);
     m512 = f_082588((Ramp *)((char *)shot + 24), m656) * 0.5f;
     f_0808d0();
     f_08138c();
@@ -1337,12 +1337,12 @@ void CCamTV::f_07fa84()
     UpdateSway(&sw, shot->sway[0] * a + c * 2.6f, shot->sway[1] * a + z * 0.8f,
              shot->sway[2] * a + z * 0.5f);
     Vec4 r;
-    f_0a6bf4(&r, &sw, &v);
+    Vec3TransformBankE100(&r, &sw, &v);
     v = r;
     Mat34 sh;
     UpdateShake(&sh, shot->shake[0] * a + c * 3.0f, shot->shake[1] * a + z * 2.4f,
              shot->shake[2] * a + z * 1.4f, shot->shake[3] * a + z * 3.0f);
-    f_0a6bf4(&r, &sh, &v);
+    Vec3TransformBankE100(&r, &sh, &v);
     v = r;
     Euler e = f_0825dc(v);
     Mat34 m;
@@ -1350,7 +1350,7 @@ void CCamTV::f_07fa84()
     Mat34 t;
     f_09f92c(&t, Euler(EAngle(shot->ang[0]), EAngle(shot->ang[1]), EAngle(shot->ang[2] + m728), 4));
     Mat34 mt;
-    f_0a6aec(&mt, &m, &t);
+    Mat3Mul(&mt, &m, &t);
     m = mt;
     Vec4 out;
     f_0a4160(&out, &m, 4);
@@ -1424,18 +1424,18 @@ void CCamTV::f_081b10()
         float side = *(float *)o->car.p20 - 0.8f;
         if (pos < 0.0f)
             pos = 0.0f;
-        D_23c820.Areas()->f_0e2d10(&D_1d3aac[0].pos.x, &D_1d3aac[0].pos.y, &D_1d3aac[0].pos.z,
+        g_mapManager.Areas()->f_0e2d10(&D_1d3aac[0].pos.x, &D_1d3aac[0].pos.y, &D_1d3aac[0].pos.z,
                                    side, pos);
         D_1d3aac[0].pos.y = ((TVOwner *)param.v[2])->m144.y;
         D_1d3aac[0].fixed = 3;
     } else if (m752 == 2) {
-        CourseAreas *areas = D_23c820.Areas();
-        float pos = D_2407fc->m44;
+        CourseAreas *areas = g_mapManager.Areas();
+        float pos = g_raceInfo->m44;
         if (pos < 0.0f)
             pos = 0.0f;
         areas->f_0e2d10(&D_1d3aac[1].pos.x, &D_1d3aac[1].pos.y, &D_1d3aac[1].pos.z, 5.0f, pos);
         D_1d3aac[1].pos.y = D_1d3aac[1].pos.y + 4000.0f;
-        D_1d3aac[1].glide.start = D_2407fc->m44 - 10.0f;
+        D_1d3aac[1].glide.start = g_raceInfo->m44 - 10.0f;
         D_1d3aac[1].glide.accel = D_1d3aac[1].glide.decel = 450;
         D_1d3aac[1].glide.tgt = D_1d3aac[1].pos;
         D_1d3aac[1].glide.cruise = 0;

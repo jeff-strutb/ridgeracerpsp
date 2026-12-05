@@ -23,9 +23,9 @@ void f_028e9c(const Matrix *m);
 void f_028d94(Matrix *m);
 void f_028dac(Matrix *out);
 void f_028df0(Matrix *out);
-void f_0287a0(void);
+void TransposeRotation(void);
 void SetIdentityTransform(void);
-void f_028748(const Matrix *m);
+void MultiplyTransform(const Matrix *m);
 Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
 void f_0cd4d0(const Matrix *m);
 void f_0cd688(const Vec4 *eye, const Vec4 *dir, const Vec4 *up);
@@ -195,7 +195,7 @@ void CView::Update()
     f_0ce0b0(&clipA, &clipB, scale, aspect, halfH, m528, m532);
     f_028d94(&save);
     f_028e9c(&view);
-    f_0287a0();
+    TransposeRotation();
     for (i = 0; i < 4; i++) {
         Vec3TransformDirection(&planeA[i], (Vec4 *)&clipA.m[i * 4]);
         planeA[i].w = -Vec3Dot(&planeA[i], &pos);
@@ -223,8 +223,8 @@ void CView::Combine(Matrix *out)
 
     f_028d94(&save);
     SetIdentityTransform();
-    f_028748(&proj);
-    f_028748(&view);
+    MultiplyTransform(&proj);
+    MultiplyTransform(&view);
     f_028d94(out);
     f_028e9c(&save);
 }

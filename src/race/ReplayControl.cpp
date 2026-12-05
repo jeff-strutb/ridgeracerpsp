@@ -4,7 +4,7 @@
    replay's mode handlers, which the race sequence calls through a table of member pointers. */
 
 void *f_005c34(char *seq, const char *name);
-extern char D_1dd6b0[];
+extern char g_sequence[];
 
 namespace Controller {
 struct CCustomController {
@@ -12,7 +12,7 @@ struct CCustomController {
     int f_0437cc(int i);
 };
 }
-extern Controller::CCustomController D_1d8910[1];
+extern Controller::CCustomController g_pad[1];
 
 /* A camera event: from its time on, the replay uses this view and camera parameter; a
    negative time ends the list. */
@@ -51,7 +51,7 @@ struct MapMgr {
     char m0[12240];
     CourseAreas m12240;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* An object driven through its vtable (the replay camera and the replay overlays). */
 struct ReplayPart {
@@ -132,16 +132,18 @@ struct ReplayCarView {
 };
 
 struct Matrix;
-void f_028c70(void);
-void f_02842c(void);
-void f_0284bc(float a);
-void f_0284fc(float a);
-void f_02853c(float a);
-void f_02880c(float x, float y, float z);
-void f_0287b0(void);
-void f_028d94(Matrix *m);
-void f_028ca8(void);
-void f_0ccaec(float *a);
+void PushTransform(void);
+void PopTransform(void);
+void StoreTransform(Matrix *m);
+extern "C" {
+void SetIdentityTransform(void);
+void RotateX(float a);
+void RotateY(float a);
+void RotateZ(float a);
+void SetTranslation(float x, float y, float z);
+void InvertTransform(void);
+void WrapAngle(float *a);
+}
 void f_0cc1f4(ReplayView *v, Matrix *m);
 void f_082e00(void *p);
 
@@ -150,10 +152,10 @@ struct MainLoopJobView {
     unsigned char m11;
     unsigned char m12;
 };
-extern MainLoopJobView *D_1d88a0;
+extern MainLoopJobView *g_mainLoopJob;
 
-extern "C" void f_00d354(void *log, int level, const char *fmt, ...);
-extern char D_245178[];
+extern "C" void Printf(void *log, int level, const char *fmt, ...);
+extern char g_logBuffer[];
 
 /* Sets up the camera transform from a view's rotation (each angle normalised first) and
    position and hands the resulting matrix to the view. */
@@ -162,21 +164,21 @@ static inline void SetCamera(ReplayView *v)
     char m[64];
     float a, b, c;
 
-    f_028c70();
-    f_02842c();
+    PushTransform();
+    SetIdentityTransform();
     a = v->ry;
-    f_0ccaec(&a);
-    f_0284fc(a);
+    WrapAngle(&a);
+    RotateY(a);
     b = v->rx;
-    f_0ccaec(&b);
-    f_0284bc(b);
+    WrapAngle(&b);
+    RotateX(b);
     c = v->rz;
-    f_0ccaec(&c);
-    f_02853c(c);
-    f_02880c(v->x, v->y, v->z);
-    f_0287b0();
-    f_028d94((Matrix *)m);
-    f_028ca8();
+    WrapAngle(&c);
+    RotateZ(c);
+    SetTranslation(v->x, v->y, v->z);
+    InvertTransform();
+    StoreTransform((Matrix *)m);
+    PopTransform();
     f_0cc1f4(v, (Matrix *)m);
 }
 
@@ -308,7 +310,7 @@ extern "C" void f_07edd4(Replay *r);
    and returns its length in units of five frames. */
 extern "C" int f_07df70(Replay *r)
 {
-    ReplayInfo *info = (ReplayInfo *)f_005c34(D_1dd6b0, "Replay");
+    ReplayInfo *info = (ReplayInfo *)f_005c34(g_sequence, "Replay");
     r->info = info;
     return info->length / 5;
 }
@@ -337,7 +339,7 @@ extern "C" void f_07dff0(Replay *r, ReplayView *view, void *p2, ReplayCar *car, 
     float z[4];
     int i;
 
-    f_00d354(D_245178, 0x40000, "Initalize CCamCtrl %x\n", r);
+    Printf(g_logBuffer, 0x40000, "Initalize CCamCtrl %x\n", r);
     f_082dc0(r->m3304, car);
     r->modes.handler[0][0] = &Replay::f_07ee80;
     r->modes.handler[0][1] = &Replay::f_07eec8;
@@ -379,7 +381,7 @@ extern "C" void f_07dff0(Replay *r, ReplayView *view, void *p2, ReplayCar *car, 
     r->m3352 = view;
     r->m3360 = 0;
     if (info == 0)
-        r->info = (ReplayInfo *)f_005c34(D_1dd6b0, "Replay");
+        r->info = (ReplayInfo *)f_005c34(g_sequence, "Replay");
     else
         r->info = info;
     view->m572 = 0;
@@ -462,9 +464,9 @@ extern "C" int f_07e73c(Replay *r)
     int i;
     int arg;
 
-    if (D_1d88a0->m11)
+    if (g_mainLoopJob->m11)
         return ret;
-    if (D_1d88a0->m12)
+    if (g_mainLoopJob->m12)
         return ret;
     if (r->m3196 == 0)
         r->modes.overlay->m740 = 1;
@@ -501,16 +503,16 @@ extern "C" int f_07e73c(Replay *r)
         r->m3352->m664 = 1;
     if (r->m3196 < 3)
         return ret;
-    if (r->m3200 >= r->m3196 && !D_1d8910[0].f_043030())
+    if (r->m3200 >= r->m3196 && !g_pad[0].f_043030())
         return ret;
-    f_00d354(D_245178, 8, "end opening secenery %d/%d\n", r->m3196, r->m3200);
+    Printf(g_logBuffer, 8, "end opening secenery %d/%d\n", r->m3196, r->m3200);
     r->curMode = 6;
     if (r->m3148)
         r->mode = 4;
     else
         r->mode = 0;
     ret = 1;
-    if (r->m3200 >= r->m3196 && D_1d8910[0].f_043030())
+    if (r->m3200 >= r->m3196 && g_pad[0].f_043030())
         ret = 2;
     return ret;
 }
@@ -539,7 +541,7 @@ extern "C" void f_07ebd4(Replay *r)
    from view 1 it asks for view 0 and sets it again. */
 extern "C" void f_07ebdc(Replay *r)
 {
-    if (!D_1d8910[0].f_0437cc(5))
+    if (!g_pad[0].f_0437cc(5))
         return;
     if (r->curMode == 0) {
         r->mode = 1;
@@ -679,7 +681,7 @@ extern "C" void f_07ef10(Replay *r)
         r->bestTime = t;
     }
     if (r->m3228 == 0) {
-        if (D_23c820.Areas()->f_0e3b3c(t, r->bestTime) < -40.0f)
+        if (g_mapManager.Areas()->f_0e3b3c(t, r->bestTime) < -40.0f)
             r->m3228 = 1;
     }
     if (r->m3228) {
@@ -855,7 +857,7 @@ extern "C" void f_07eca8(Replay *r)
    normalised to the lap afterwards. */
 extern "C" void f_07e3a8(Replay *r, ReplayEvent *ev, ReplaySpot *spot, ReplayZone *zone)
 {
-    CourseAreas *ar = D_23c820.Areas();
+    CourseAreas *ar = g_mapManager.Areas();
     int i;
 
     for (i = 0; ev[i].time >= 0.0f; i++) {
@@ -890,7 +892,7 @@ extern "C" void f_07e3a8(Replay *r, ReplayEvent *ev, ReplaySpot *spot, ReplayZon
    start (no end) or comes from the end position (kind 0) or its z (kind 1). */
 extern "C" void f_07e568(Replay *r, ReplayTrackRef *list)
 {
-    CourseAreas *ar = D_23c820.Areas();
+    CourseAreas *ar = g_mapManager.Areas();
     int i;
 
     for (i = 0; list[i].time >= 0.0f; i++) {
@@ -934,7 +936,7 @@ extern "C" void f_07e568(Replay *r, ReplayTrackRef *list)
    the 3248 away, an inline method on the sub-object differs more. */
 extern "C" void f_07ea64(Replay *r)
 {
-    if (!D_1d88a0->m11 && !D_1d88a0->m12) {
+    if (!g_mainLoopJob->m11 && !g_mainLoopJob->m12) {
         f_082e00(r->m3304);
         ReplayModes *md = &r->modes;
         (r->*md->handler[r->m3148][r->m3188])();

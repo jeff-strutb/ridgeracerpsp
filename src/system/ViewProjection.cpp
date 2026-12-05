@@ -43,9 +43,9 @@ Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
 Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
-Matrix *f_02832c(Matrix *m, const Vec4 *axis, float angle);
-Matrix *f_0285fc(Matrix *m, float x, float y, float z);
-Matrix *f_02867c(Matrix *m, float x, float y, float z);
+Matrix *RotationMatrixAxisInverse(Matrix *m, const Vec4 *axis, float angle);
+Matrix *EulerMatrixXYZ(Matrix *m, float x, float y, float z);
+Matrix *EulerMatrixYXZ(Matrix *m, float x, float y, float z);
 float TanRational(float a);
 void f_0ce068(int type, const Matrix *m);
 void f_0ce0a8(Matrix *m);
@@ -195,7 +195,7 @@ void f_0cd90c(const Vec4 *eye, float x, float y, float z)
     Vec4 t;
     Matrix *m = f_028e78();
 
-    f_0285fc(m, x, y, z);
+    EulerMatrixXYZ(m, x, y, z);
     f_028d94(&save);
     f_028e9c(m);
     Vec3TransformDirection(&t, eye);
@@ -212,7 +212,7 @@ void f_0cd9c0(const Vec4 *eye, float x, float y, float z)
     Vec4 t;
     Matrix *m = f_028e78();
 
-    f_02867c(m, x, y, z);
+    EulerMatrixYXZ(m, x, y, z);
     f_028d94(&save);
     f_028e9c(m);
     Vec3TransformDirection(&t, eye);
@@ -234,7 +234,7 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
     Vec3Sub(&axis, a, b);
     Vec3Normalize(&axis, &axis);
     m = f_028e78();
-    f_02832c(m, &axis, angle);
+    RotationMatrixAxisInverse(m, &axis, angle);
     Vec4 up = D_1adaf0;
     f_028d94(&save);
     f_028e9c(m);

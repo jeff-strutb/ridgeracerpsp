@@ -44,7 +44,7 @@ struct CamView {
     float m736;
 };
 
-extern "C" float f_0cd3cc(float);
+extern "C" float TanRational(float);
 
 extern CamLens D_241580[9];
 
@@ -56,7 +56,7 @@ void f_0823f0(int n, CamView *__restrict v)
     CamLens *l = &D_241580[n];
     v->m676 = 0;
     v->fov = l->fov * 0.5f;
-    float zoom = 1.0f / f_0cd3cc(v->fov);
+    float zoom = 1.0f / TanRational(v->fov);
     float a4 = l->m4;
     int a12 = l->m12;
     int a48 = l->m48;
@@ -85,7 +85,7 @@ struct MapMgr {
     char m0[12240];
     CourseAreas m12240;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* The wall hit tester. */
 extern char D_241478[];
@@ -111,7 +111,7 @@ int f_08249c(float *pos, int a, int area, float *out)
     float g;
     f_0b1bc0(D_241478, area, pos[0], pos[2]);
     hit = f_0b20d8(D_241478, pos, a, out, 100.0f);
-    g = D_23c820.Areas()->f_0e27f8(pos[0], pos[2]);
+    g = g_mapManager.Areas()->f_0e27f8(pos[0], pos[2]);
     if (pos[1] + 100.0f < g)
         out[1] = g + 100.0f;
     else
@@ -147,7 +147,7 @@ union Angle {
 };
 
 extern "C" {
-void f_099b98(Angle *);
+void WrapAngleSplitTurn(Angle *);
 float f_09a9dc(float, float);
 void f_09b394(Angle, float *, float *);
 }
@@ -159,7 +159,7 @@ struct Rad {
     Rad(float f)
     {
         a.f = f;
-        f_099b98(&a);
+        WrapAngleSplitTurn(&a);
     }
 };
 

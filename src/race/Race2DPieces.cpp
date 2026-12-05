@@ -66,7 +66,7 @@ struct RaceInfo {
     int nlist;
     struct CarObj *car;
 };
-extern RaceInfo *D_2407fc;
+extern RaceInfo *g_raceInfo;
 
 /* The race's other record tables: the sub table the info window checks, and the table of
    records (three columns per row) that the info window lists. */
@@ -625,9 +625,9 @@ int C2DCourseMap::FindCourse()
     int i;
 
     course = 0;
-    if (!D_2407fc)
+    if (!g_raceInfo)
         return 0;
-    name = D_2407fc->course;
+    name = g_raceInfo->course;
     for (i = 0; i < 25; i++) {
         if (!strcmp(name, names[i])) {
             course = i;
@@ -691,7 +691,7 @@ int C2DCourseMapNormal::Draw()
    clock, in other races rectangle 2, shown. Returns 0.
    Remaining difference: not compared in detail; the transcription is complete.
    2026-11-16 diagnosis (no edit): the code and the block layout agree; the 109 words are a
-   register shift: retail keeps %hi(D_2407fc) in s2 for the whole function (saving s0, s1, s2;
+   register shift: retail keeps %hi(g_raceInfo) in s2 for the whole function (saving s0, s1, s2;
    ra at 28) and s in s1, so the kind-2 branch reads lw 32044(s2). Ours holds the %hi in s1
    only up to the second f_101f7c and re-forms it with lui in the kind-2 branch, saving one
    register fewer. Which pass ends the %hi pseudo's life early (CSE path following past the
@@ -703,19 +703,19 @@ int C2DCourseMapNormal::f_101b54()
 
     if (!C2DDecorationBase::f_101b54())
         return 0;
-    f_101f7c(D_2407fc->sub->x, D_2407fc->sub->z, &mx, &my);
+    f_101f7c(g_raceInfo->sub->x, g_raceInfo->sub->z, &mx, &my);
     f_102190(f_101f54(1), 0, 1, mx, my);
-    if (!blink && D_2407fc->sub->m2212 >= 0)
+    if (!blink && g_raceInfo->sub->m2212 >= 0)
         blink = 1;
     if (!blink)
         return 0;
-    if (D_2407fc->cars < 2)
+    if (g_raceInfo->cars < 2)
         return 0;
-    f_101f7c(D_2407fc->car->x, D_2407fc->car->z, &mx, &my);
+    f_101f7c(g_raceInfo->car->x, g_raceInfo->car->z, &mx, &my);
     s = f_101f54(8);
     if (f_0f6438(race) != 2)
         f_102190(s, 2, 1, mx, my);
-    else if (D_2407fc->car->m76 == 0 || D_2407fc->m84 == 0)
+    else if (g_raceInfo->car->m76 == 0 || g_raceInfo->m84 == 0)
         f_102190(s, 1, 0, mx, my);
     else
         f_102190(s, 1, ((unsigned)(race->clk.t / 50) >> 3 ^ 1) & 1, mx, my);
@@ -760,7 +760,7 @@ int C2DCourseMapWbattle::Draw()
    change made): the inlined Show's `g` (pseudo 193) lives only in the loop body's block, so
    local-alloc gives it s0 before global-alloc sees the counter i (183), which then takes s1;
    retail has the counter in s0 and g in s1, so in retail g is not block-local (or the counter
-   is allocated first). In the marker calls the D_2407fc pseudo gets a0 here, v0 in retail,
+   is allocated first). In the marker calls the g_raceInfo pseudo gets a0 here, v0 in retail,
    and the m100 load goes straight to a2 (retail loads it to v1/v0, then addiu a2). */
 int C2DCourseMapWbattle::f_101b54()
 {
@@ -774,20 +774,20 @@ int C2DCourseMapWbattle::f_101b54()
         i++;
         Show(i, 0);
     }
-    n = D_2407fc->nlist;
+    n = g_raceInfo->nlist;
     for (j = 0; j < n; j++) {
-        CarObj *c = D_2407fc->list[j];
+        CarObj *c = g_raceInfo->list[j];
 
         if (!c)
             continue;
         if (c->m80 & 1) {
             f_101f7c(c->x, c->z, &m[0], &m[1]);
             int s = f_101f54(9);
-            f_102190(s, D_2407fc->list[j]->m100 + 3, 1, m[0], m[1]);
+            f_102190(s, g_raceInfo->list[j]->m100 + 3, 1, m[0], m[1]);
         } else if (c->m76) {
             f_101f7c(c->x, c->z, &m[0], &m[1]);
             int s = f_101f54(8 - k++);
-            f_102190(s, D_2407fc->list[j]->m100 + 11, 1, m[0], m[1]);
+            f_102190(s, g_raceInfo->list[j]->m100 + 11, 1, m[0], m[1]);
         }
     }
     return 0;
@@ -824,7 +824,7 @@ int C2DTimeLimit::f_101b54()
 
     if (!C2DDecorationBase::f_101b54())
         return 0;
-    f_101cf4(D_2407fc->timeLeft, &min, &sec, &ms);
+    f_101cf4(g_raceInfo->timeLeft, &min, &sec, &ms);
     if (min < 6 && !shown) {
         Show(0, 1);
         shown = 1;
@@ -918,7 +918,7 @@ int C2DNitro::f_101b54()
         return 0;
     if (Starting()) {
         for (i = 0; i < 3; i++)
-            f_103138(i, D_2407fc->nitro[i] * 0.01f, 0.0f, 0.0f);
+            f_103138(i, g_raceInfo->nitro[i] * 0.01f, 0.0f, 0.0f);
         race->clk.m4 = 0;
         return 0;
     }
@@ -931,10 +931,10 @@ int C2DNitro::f_101b54()
 
     for (i = 0; i < 3; i++) {
         if (m60[i] == 0) {
-            if (D_2407fc->nitro[i] >= 100.0f)
+            if (g_raceInfo->nitro[i] >= 100.0f)
                 m60[i] = 1;
-        } else if ((D_2407fc->sub->m2108 == 1 || D_2407fc->sub->m2108 == 2) &&
-                   i == D_2407fc->sub->m10052) {
+        } else if ((g_raceInfo->sub->m2108 == 1 || g_raceInfo->sub->m2108 == 2) &&
+                   i == g_raceInfo->sub->m10052) {
             m60[i] = 2;
             boost = 1;
             a[i] = rand() % 6 + -2.0f;
@@ -945,7 +945,7 @@ int C2DNitro::f_101b54()
     for (i = 0; i < 3; i++) {
         if (m60[i])
             b[i] = boost ? hi : lo;
-        f_103138(i, D_2407fc->nitro[i] * 0.01f, b[i], a[i]);
+        f_103138(i, g_raceInfo->nitro[i] * 0.01f, b[i], a[i]);
     }
     return 0;
 }
@@ -1104,7 +1104,7 @@ int C2DPosition::Draw()
 int C2DPosition::f_101b54()
 {
     if (C2DDecorationBase::f_101b54() && !Starting())
-        ShowPosition(D_2407fc->position + 1, D_2407fc->cars, 0);
+        ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     return 0;
 }
 
@@ -1174,7 +1174,7 @@ int C2DPositionTour::f_101b54()
     if (Starting())
         return 0;
     int blink = 0;
-    RaceInfo *ri = D_2407fc;
+    RaceInfo *ri = g_raceInfo;
     float b = 0.5f;
 
     if (ri->position < f_0f6420(race)) {
@@ -1204,7 +1204,7 @@ int C2DPositionTour::f_101b54()
             f_04c668(g, f_101f54(5), 1.0f, 1.0f, 1.0f, 1.0f);
         }
     }
-    ShowPosition(D_2407fc->position + 1, D_2407fc->cars, blink);
+    ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, blink);
     return 0;
 }
 
@@ -1221,11 +1221,11 @@ int C2DLap::Draw()
 int C2DLap::f_101b54()
 {
     if (C2DDecorationBase::f_101b54() && !Starting()) {
-        int lap = D_2407fc->lap + 1;
+        int lap = g_raceInfo->lap + 1;
 
-        if (lap > D_2407fc->laps)
-            lap = D_2407fc->laps;
-        f_104184(lap, D_2407fc->laps, -20.0f);
+        if (lap > g_raceInfo->laps)
+            lap = g_raceInfo->laps;
+        f_104184(lap, g_raceInfo->laps, -20.0f);
     }
     return 0;
 }
@@ -1319,7 +1319,7 @@ int C2DRaceInfo::f_101b54()
 {
     if (!C2DDecorationBase::f_101b54())
         return 0;
-    RaceInfo *ri = D_2407fc;
+    RaceInfo *ri = g_raceInfo;
     if (ri->mode == 2) {
         if (ri->m64 == 0) {
             f_104620(0);
@@ -1417,54 +1417,54 @@ int C2DRaceInfoStart::f_101b54()
 
     if (!C2DDecorationBase::f_101b54())
         return 0;
-    if (D_2407fc->m48 > 0) {
-        if ((float)D_2407fc->m48 < 3000.0f) {
+    if (g_raceInfo->m48 > 0) {
+        if ((float)g_raceInfo->m48 < 3000.0f) {
             Show(1, 0);
-            float f = (float)(D_2407fc->m48 - D_2407fc->m48 / 3000 * 3000);
+            float f = (float)(g_raceInfo->m48 - g_raceInfo->m48 / 3000 * 3000);
             f /= 1500.0f;
             if (f >= 1.0f)
                 f = 1.0f;
             Show(0, 1);
             FADE(0, f);
-        } else if ((float)D_2407fc->m48 < 4500.0f) {
-            float f = (float)(D_2407fc->m48 - D_2407fc->m48 / 3000 * 3000);
+        } else if ((float)g_raceInfo->m48 < 4500.0f) {
+            float f = (float)(g_raceInfo->m48 - g_raceInfo->m48 / 3000 * 3000);
             f /= 1500.0f;
             if (f >= 1.0f)
                 f = 1.0f;
             FADE(0, 1.0f - f);
             MOVE(0, 0.0f, -(f * 16.0f));
-        } else if ((float)D_2407fc->m48 >= 4500.0f) {
+        } else if ((float)g_raceInfo->m48 >= 4500.0f) {
             Show(0, 0);
         }
-    } else if ((float)D_2407fc->m48 > -1500.0f) {
-        float f = (float)(D_2407fc->m48 / 3000 * 3000 - D_2407fc->m48);
+    } else if ((float)g_raceInfo->m48 > -1500.0f) {
+        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
             f /= 1500.0f;
         FADE(1, f);
         MOVE(1, 0.0f, -(1.0f - f) * 16.0f);
-    } else if (D_2407fc->m48 >= -2999) {
+    } else if (g_raceInfo->m48 >= -2999) {
         Show(2, 0);
-    } else if ((float)D_2407fc->m48 > -4500.0f) {
+    } else if ((float)g_raceInfo->m48 > -4500.0f) {
         Show(1, 1);
-        float f = (float)(D_2407fc->m48 / 3000 * 3000 - D_2407fc->m48);
+        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
             f /= 1500.0f;
         FADE(1, 1.0f - f);
         MOVE(1, 0.0f, f * 16.0f);
         FADE(2, f);
         MOVE(2, 0.0f, -(1.0f - f) * 16.0f);
-    } else if (D_2407fc->m48 >= -5999) {
+    } else if (g_raceInfo->m48 >= -5999) {
         Show(3, 0);
-    } else if ((float)D_2407fc->m48 > -7500.0f) {
+    } else if ((float)g_raceInfo->m48 > -7500.0f) {
         Show(2, 1);
-        float f = (float)(D_2407fc->m48 / 3000 * 3000 - D_2407fc->m48);
+        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
             f /= 1500.0f;
         FADE(2, 1.0f - f);
         MOVE(2, 0.0f, f * 16.0f);
         FADE(3, f);
         MOVE(3, 0.0f, -(1.0f - f) * 16.0f);
-    } else if (D_2407fc->m48 >= -8999) {
-    } else if ((float)D_2407fc->m48 > -10500.0f) {
+    } else if (g_raceInfo->m48 >= -8999) {
+    } else if ((float)g_raceInfo->m48 > -10500.0f) {
         Show(3, 1);
-        float f = (float)(D_2407fc->m48 / 3000 * 3000 - D_2407fc->m48);
+        float f = (float)(g_raceInfo->m48 / 3000 * 3000 - g_raceInfo->m48);
             f /= 1500.0f;
         FADE(3, 1.0f - f);
         MOVE(3, 0.0f, f * 16.0f);
@@ -1580,61 +1580,61 @@ int C2DInfoWin::f_101b54()
 
     if (!C2DDecorationBase::f_101b54())
         return 0;
-    if (m160 != D_2407fc->rec->m2384 || m164 != D_2407fc->rec->m2376) {
+    if (m160 != g_raceInfo->rec->m2384 || m164 != g_raceInfo->rec->m2376) {
         m176 |= 1;
         if (!m192[3])
             m192[3] = 1;
     }
-    if (m160 != D_2407fc->rec->m2388 || m164 != D_2407fc->rec->m2380) {
+    if (m160 != g_raceInfo->rec->m2388 || m164 != g_raceInfo->rec->m2380) {
         m176 |= 2;
         if (!m192[3])
             m192[3] = 2;
     }
     switch (m148) {
     case 0:
-        if (f_0f6438(race) == 2 && (m176 & 1) && D_2407fc->mode != 2) {
+        if (f_0f6438(race) == 2 && (m176 & 1) && g_raceInfo->mode != 2) {
             if (m160 == 0 && m164 == 0)
-                m192[0] = D_2407fc->rec->c[0];
-            m168 = D_2407fc->rec->a[m160 * 3 + m164];
+                m192[0] = g_raceInfo->rec->c[0];
+            m168 = g_raceInfo->rec->a[m160 * 3 + m164];
             m208 = 49.0f;
             m212 = 287.0f;
             m216 = 120.0f;
             m220 = 272.0f;
             f_106090(m208, m212, f_101f54(2), 5);
             f_106090(m216, m220, f_101f54(3), 4);
-            m164 = D_2407fc->rec->m2376;
+            m164 = g_raceInfo->rec->m2376;
             m180 = 1;
             if (m164 == 0)
                 m160++;
-            m192[m164] = D_2407fc->rec->c[m160 * 3 + m164];
+            m192[m164] = g_raceInfo->rec->c[m160 * 3 + m164];
             m148 = 1;
             m176 = 0;
             break;
         }
-        if ((m176 & 3) == 3 && D_2407fc->mode != 2 &&
+        if ((m176 & 3) == 3 && g_raceInfo->mode != 2 &&
             (f_0f6438(race) == 1 || f_0f6438(race) == 3 || f_0f6438(race) == 4 ||
              f_0f6438(race) == 5)) {
             if (m192[3] != 1) {
-                m168 = D_2407fc->rec->a[m160 * 3 + m164];
-                m172 = D_2407fc->rec->b[m160 * 3 + m164];
+                m168 = g_raceInfo->rec->a[m160 * 3 + m164];
+                m172 = g_raceInfo->rec->b[m160 * 3 + m164];
                 m208 = 40.0f;
                 m212 = 302.0f;
                 m216 = 58.0f;
                 m220 = 272.0f;
                 f_106090(m208, m212, f_101f54(2), 5);
                 f_106090(m216, m220, f_101f54(3), 4);
-                m164 = D_2407fc->rec->m2376;
+                m164 = g_raceInfo->rec->m2376;
                 m180 = 1;
             } else {
-                m168 = D_2407fc->rec->a[m160 * 3 + m164];
-                m172 = D_2407fc->rec->b[m160 * 3 + m164];
+                m168 = g_raceInfo->rec->a[m160 * 3 + m164];
+                m172 = g_raceInfo->rec->b[m160 * 3 + m164];
                 m208 = 58.0f;
                 m212 = 272.0f;
                 m216 = 40.0f;
                 m220 = 302.0f;
                 f_106090(m208, m212, f_101f54(2), 5);
                 f_106090(m216, m220, f_101f54(3), 4);
-                m164 = D_2407fc->rec->m2380;
+                m164 = g_raceInfo->rec->m2380;
                 m180 = 0;
             }
             if (m164 == 0)
@@ -1645,7 +1645,7 @@ int C2DInfoWin::f_101b54()
             break;
         }
         if (!m184 && (f_0f6438(race) == 4 || f_0f6438(race) == 5) &&
-            !D_2407fc->sub->m2212) {
+            !g_raceInfo->sub->m2212) {
             m180 = 2;
             m208 = 49.0f;
             m212 = 287.0f;
@@ -1658,7 +1658,7 @@ int C2DInfoWin::f_101b54()
         }
         break;
     case 1:
-        m152 = D_2407fc->m48 / 50;
+        m152 = g_raceInfo->m48 / 50;
         Show(2, 1);
         Show(3, 1);
         m156 = 0;
@@ -1679,7 +1679,7 @@ int C2DInfoWin::f_101b54()
         /* fall through */
     case 2:
         {
-            int now = D_2407fc->m48 / 50;
+            int now = g_raceInfo->m48 / 50;
 
             m156 += now - m152;
             m152 = now;
@@ -1706,7 +1706,7 @@ int C2DInfoWin::f_101b54()
         break;
     case 3:
         {
-            int now = D_2407fc->m48 / 50;
+            int now = g_raceInfo->m48 / 50;
             float d = (float)(now - m152) * 2;
 
             m152 = now;
@@ -1729,7 +1729,7 @@ int C2DInfoWin::f_101b54()
         break;
     case 4:
         {
-            int now = D_2407fc->m48 / 50;
+            int now = g_raceInfo->m48 / 50;
 
             m156 += now - m152;
             m152 = now;
@@ -1759,7 +1759,7 @@ int C2DInfoWin::f_101b54()
                 p[1] = m220;
                 f_106120(p[0], p[1], 0, 0);
             } else if (f_0f6438(race) == 2) {
-                int n = D_2407fc->rec->m2404;
+                int n = g_raceInfo->rec->m2404;
                 int d;
 
                 p[0] = m208 + 20.0f;
@@ -1780,7 +1780,7 @@ int C2DInfoWin::f_101b54()
         break;
     case 5:
         {
-            int now = D_2407fc->m48 / 50;
+            int now = g_raceInfo->m48 / 50;
             float d = (float)(now - m152) * 2;
 
             m152 = now;
@@ -1805,7 +1805,7 @@ int C2DInfoWin::f_101b54()
         break;
     case 6:
         {
-            int now = D_2407fc->m48 / 50;
+            int now = g_raceInfo->m48 / 50;
 
             m156 += now - m152;
             m152 = now;
@@ -2116,7 +2116,7 @@ int C2DAllTime::Draw()
    time in row 0 and the time left in row 2 (zero when out of time, hidden past six
    minutes); notes the best lap times by lap and which is the current best; and shows the
    three best times in rows 3 to 5, the best one in the highlight colour. Returns 0.
-   2026-11-16 cycle: retail loads D_2407fc (a1) and race (a0) once ahead of the m252 test and
+   2026-11-16 cycle: retail loads g_raceInfo (a1) and race (a0) once ahead of the m252 test and
    reuses both through the blink test (no reload after the m248/m240 stores): held in locals
    ri and r, 138 -> 4 words.
    Remaining difference (4 words): (1) the first f_106e8c call sets a1 before a0 (this); the
@@ -2137,10 +2137,10 @@ int C2DAllTime::f_101b54()
         return 0;
     if (Starting())
         return 0;
-    f_101cf4(D_2407fc->m132, &min, &sec, &ms);
+    f_101cf4(g_raceInfo->m132, &min, &sec, &ms);
     f_106e8c(1, min, sec, ms, 0, 1);
     {
-        RaceInfo *ri = D_2407fc;
+        RaceInfo *ri = g_raceInfo;
         Race *r = race;
 
         if (m252 != ri->m124) {
@@ -2157,21 +2157,21 @@ int C2DAllTime::f_101b54()
     }
     f_101cf4(m252, &min, &sec, &ms);
     f_106e8c(0, min, sec, ms, 0, m248);
-    f_101cf4(D_2407fc->timeLeft, &min, &sec, &ms);
+    f_101cf4(g_raceInfo->timeLeft, &min, &sec, &ms);
     if (min < 6) {
-        if (D_2407fc->timeLeft < 0)
+        if (g_raceInfo->timeLeft < 0)
             min = sec = ms = 0;
         f_106e8c(2, min, sec, ms, 0, 1);
     } else {
         f_106e8c(2, min, sec, ms, 0, 0);
     }
-    if (m244 != D_2407fc->lap) {
-        m260[m244] = D_2407fc->m120;
-        if (D_2407fc->m124 == D_2407fc->m120)
+    if (m244 != g_raceInfo->lap) {
+        m260[m244] = g_raceInfo->m120;
+        if (g_raceInfo->m124 == g_raceInfo->m120)
             m256 = m244;
-        m244 = D_2407fc->lap;
+        m244 = g_raceInfo->lap;
     }
-    m260[D_2407fc->lap] = D_2407fc->m116;
+    m260[g_raceInfo->lap] = g_raceInfo->m116;
     for (i = 0; i < 3; i++) {
         f_101cf4(m260[i], &min, &sec, &ms);
         if (m256 == i)
@@ -2588,13 +2588,13 @@ void C2DAllTime::f_101f74(float t)
 int C2DPosition::f_101b1c(Group *g, Race *r)
 {
     C2DDecorationBase::f_101b1c(g, r);
-    if (D_2407fc) {
+    if (g_raceInfo) {
         {
             Group *gr = group;
 
             f_04c1c8(gr, f_101f54(0), (Rgba){ 0, 0, 128, 20 });
         }
-        ShowPosition(D_2407fc->position + 1, D_2407fc->cars, 0);
+        ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     }
     return 1;
 }
@@ -2617,13 +2617,13 @@ void C2DPosition::f_101f74(float t)
 int C2DPositionTour::f_101b1c(Group *g, Race *r)
 {
     C2DDecorationBase::f_101b1c(g, r);
-    if (D_2407fc) {
+    if (g_raceInfo) {
         {
             Group *gr = group;
 
             f_04c1c8(gr, f_101f54(0), (Rgba){ 0, 0, 128, 20 });
         }
-        ShowPosition(D_2407fc->position + 1, D_2407fc->cars, 0);
+        ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     }
     return 1;
 }
@@ -2634,13 +2634,13 @@ int C2DPositionTour::f_101b1c(Group *g, Race *r)
 int C2DLap::f_101b1c(Group *g, Race *r)
 {
     C2DDecorationBase::f_101b1c(g, r);
-    if (D_2407fc) {
+    if (g_raceInfo) {
         {
             Group *gr = group;
 
             f_04c1c8(gr, f_101f54(0), (Rgba){ 130, 0, 240, 20 });
         }
-        f_104184(D_2407fc->lap + 1, D_2407fc->laps, -20.0f);
+        f_104184(g_raceInfo->lap + 1, g_raceInfo->laps, -20.0f);
     }
     return 1;
 }
