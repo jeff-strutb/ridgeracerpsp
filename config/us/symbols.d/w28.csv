@@ -34,3 +34,11 @@ addr,name,evidence
 0x132114,_ZNSt8ios_base7_M_initEv,called by basic_ios::init 0x1594dc on the ios_base sub-object (this+4)
 0x1b5df4,_ZNSt8ios_base7goodbitE,loaded by basic_ios::init 0x1594dc into _M_exception and the stream state when a streambuf is given
 0x1b5de8,_ZNSt8ios_base6badbitE,loaded by basic_ios::init 0x1594dc into the stream state when the streambuf is null
+0x155d08,_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv,called by basic_filebuf::open (0x155bcc+0x108) and the stream close() members with the filebuf
+0x15a4a0,_ZNSt13basic_filebufIcSt11char_traitsIcEE19_M_underflow_commonEb,called by basic_filebuf::uflow 0x15605c with true (underflow() 0x156040 calls it with false)
+0x1563d4,_ZNSt13basic_filebufIcSt11char_traitsIcEE18_M_really_overflowEi,called by basic_filebuf::sync 0x156c0c with eof to flush the put area
+0x14c5d8,_ZNSt15basic_streambufIcSt11char_traitsIcEE16_M_pback_destroyEv,called by basic_filebuf::xsgetn 0x156cb8 and xsputn 0x156d8c before using the buffer
+0x14cf60,_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsgetnEPci,tail-called by basic_filebuf::xsgetn 0x156cb8 for the base class path
+0x14d060,_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsputnEPKci,tail-called by basic_filebuf::xsputn 0x156d8c for the base class path
+0x155854,_ZNSt13basic_filebufIcSt11char_traitsIcEEC1Ev,called by the fstream classes' constructors to build their member filebuf
+0x155a18,_ZNSt13basic_filebufIcSt11char_traitsIcEED1Ev,called by the fstream classes' destructors to destroy their member filebuf
