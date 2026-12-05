@@ -221,8 +221,8 @@ struct ScreenMsg {
     ~ScreenMsg() { f_078734(this); }
     void *vt;
     int m4;
-    bool m8;
-    bool m9;
+    bool dataPresent;
+    bool stickInserted;
 };
 
 extern "C" {
@@ -434,8 +434,8 @@ void Sequence::CSaveLoadModeJob::StateSaveDone()
         return;
     ScreenMsg n;
     InitSaveMenuData(&n);
-    n.m9 = !g_memoryStick.noStick;
-    n.m8 = 1;
+    n.stickInserted = !g_memoryStick.noStick;
+    n.dataPresent = 1;
     g_screenManager.layer->v2(&n, 0);
     g_screenManager.layer->Restart();
     queue.Push(2);
@@ -471,8 +471,8 @@ void Sequence::CSaveLoadModeJob::StateLoadDone()
         return;
     ScreenMsg n;
     InitSaveMenuData(&n);
-    n.m8 = !g_memoryStick.missing;
-    n.m9 = !g_memoryStick.noStick;
+    n.dataPresent = !g_memoryStick.missing;
+    n.stickInserted = !g_memoryStick.noStick;
     g_screenManager.layer->v2(&n, 0);
     g_screenManager.layer->Restart();
     if (Succeeded(&g_memoryStick)) {
@@ -529,8 +529,8 @@ void Sequence::CSaveLoadModeJob::StateStickCheckDone()
         return;
     }
     ScreenMsg n;
-    n.m9 = !g_memoryStick.noStick;
-    n.m8 = 1;
+    n.stickInserted = !g_memoryStick.noStick;
+    n.dataPresent = 1;
     g_screenManager.layer->v2(&n, 0);
     g_screenManager.layer->Restart();
     queue.Push(8);
@@ -601,8 +601,8 @@ void Sequence::CSaveLoadModeJob::StateAutoSaveDone()
         return;
     ScreenMsg n;
     InitSaveMenuData(&n);
-    n.m8 = !g_memoryStick.missing;
-    n.m9 = !g_memoryStick.noStick;
+    n.dataPresent = !g_memoryStick.missing;
+    n.stickInserted = !g_memoryStick.noStick;
     g_screenManager.layer->v2(&n, 0);
     g_screenManager.layer->Restart();
     if (Succeeded(&g_memoryStick))

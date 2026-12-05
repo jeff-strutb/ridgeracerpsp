@@ -292,8 +292,8 @@ struct ScreenMsg {
     ~ScreenMsg() { f_078734(this); }
     void *vt;
     int m4;
-    bool m8;
-    bool m9;
+    bool dataPresent;
+    bool stickInserted;
 };
 
 namespace System {
@@ -563,8 +563,8 @@ void Sequence::CMainMenuModeJob::StateMenu()
         f_019628(&g_gameSaveData);
         {
             ScreenMsg n;
-            n.m8 = 1;
-            n.m9 = 1;
+            n.dataPresent = 1;
+            n.stickInserted = 1;
             f_0182e4(&g_screenManager, &n);
         }
         FillScreenSettings();
@@ -579,8 +579,8 @@ void Sequence::CMainMenuModeJob::StateMenu()
     g_selectedCourse = s.m280;
     {
         ScreenMsg n;
-        n.m8 = 1;
-        n.m9 = 1;
+        n.dataPresent = 1;
+        n.stickInserted = 1;
         f_0182e4(&g_screenManager, &n);
     }
     {
@@ -617,8 +617,8 @@ void Sequence::CMainMenuModeJob::StateSaveDone()
 {
     if (StepSave(&g_memoryStick)) {
         ScreenMsg n;
-        n.m9 = !g_memoryStick.noStick;
-        n.m8 = 1;
+        n.stickInserted = !g_memoryStick.noStick;
+        n.dataPresent = 1;
         g_screenManager.layer->v2(&n, 0);
         g_screenManager.layer->Restart();
         queue.Push(2);

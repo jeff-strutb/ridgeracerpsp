@@ -146,7 +146,7 @@ struct MainLoopJobView {
     char m0[12];
     unsigned char paused;
     char p13[32 - 13];
-    bool m32;
+    bool powerTickDefault;
 };
 extern MainLoopJobView *g_mainLoopJob;
 
@@ -263,10 +263,10 @@ int StepDialog(void *dialog);
 /* The sequence player that runs the demo replays. */
 struct CSequence {
     char p0[284];
-    int m284;
+    int demoNumber;
+    void SetSequenceNumber(int n);
 };
 extern CSequence g_sequence;
-void f_0030c8(CSequence *, int);
 void f_0030f4(CSequence *);
 void StartSequence(CSequence *, int);
 int IsSequenceBusy(CSequence *);
@@ -289,7 +289,7 @@ public:
     virtual void v4();
     void StartMovie();
     char p4[24 - 4];
-    int m24;
+    int endRequested;
     char p28[84 - 28];
 };
 extern CReplay *g_movieSequence;
@@ -383,8 +383,8 @@ struct ScreenMsg {
     ~ScreenMsg() { f_078734(this); }
     void *vt;
     int m4;
-    bool m8;
-    bool m9;
+    bool dataPresent;
+    bool stickInserted;
 };
 
 namespace System {
@@ -601,7 +601,7 @@ void Sequence::COptionModeJob::StateMenu()
         demo = p.m12;
         f_0030f4(&g_sequence);
         if (demo >= 1 && demo <= 6) {
-            g_sequence.m284 = demo;
+            g_sequence.demoNumber = demo;
             SetReopen(&g_screenManager);
             FinishMenu(&g_screenManager);
             queue.Push(7);
@@ -690,9 +690,9 @@ void Sequence::COptionModeJob::StateReplayStart()
    then the camera keeps playing. Sends event 2 when the replay has finished. */
 void Sequence::COptionModeJob::StateReplayRun()
 {
-    g_mainLoopJob->m32 = 0;
+    g_mainLoopJob->powerTickDefault = 0;
     if (g_pad[0].PressedCircleOrCross()) {
-        g_movieSequence->m24 = 1;
+        g_movieSequence->endRequested = 1;
         g_movieSkipped = 1;
     }
     if (!g_movieSkipped)
@@ -770,8 +770,8 @@ void Sequence::COptionModeJob::StateIdle14()
    entry: this, demo; exit: sequence started */
 void Sequence::COptionModeJob::StateDemoStart()
 {
-    g_sequence.m284 = demo;
-    f_0030c8(&g_sequence, 1);
+    g_sequence.demoNumber = demo;
+    g_sequence.SetSequenceNumber(1);
     StartSequence(&g_sequence, 1);
 }
 
@@ -930,8 +930,8 @@ void Sequence::COptionModeJob::StateStickCheckDone()
         return;
     }
     ScreenMsg n;
-    n.m9 = !g_memoryStick.noStick;
-    n.m8 = 1;
+    n.stickInserted = !g_memoryStick.noStick;
+    n.dataPresent = 1;
     g_screenManager.layer->v2(&n, 0);
     g_screenManager.layer->Restart();
     queue.Push(10);
@@ -999,8 +999,8 @@ void Sequence::COptionModeJob::StateAutoSaveDone()
     if (!StepSave(&g_memoryStick))
         return;
     ScreenMsg n;
-    n.m8 = !g_memoryStick.missing;
-    n.m9 = !g_memoryStick.noStick;
+    n.dataPresent = !g_memoryStick.missing;
+    n.stickInserted = !g_memoryStick.noStick;
     g_screenManager.layer->v2(&n, 0);
     g_screenManager.layer->Restart();
     if (Succeeded(&g_memoryStick))
