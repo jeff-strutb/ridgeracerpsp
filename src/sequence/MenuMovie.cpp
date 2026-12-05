@@ -235,30 +235,27 @@ void _ZN6Select9CMainMenu18ShowWirelessCErrorEv(void *self)
     SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
 }
 
-/* @draft 0x075b74 us f_075b74
+/* @implements 0x075b74 us f_075b74
    WHAT IT DOES: For kind 3 only: reads the word at offset 4352, and if it is nonzero clears it
-   and, when the word at offset 4 is set, calls 0x04b290 on the sub-object at offset 4. Returns
+   and, when the pointer at offset 4 is set, calls 0x04b290 on the sub-object at offset 4. Returns
    the word read, or 0.
-   Remaining difference: retail keeps r (a2) apart from the loaded word (s0); here cse merges
-   them into one pseudo. Writing `r = s0;` once after the inner if splits them (r in a0) but
-   puts the call out of line (bnez v0 to it) and grows to 96 B, so it was not kept. */
+   HOW: three `return` statements (0, s0 after the early exit, s0 at the end) give the result its
+   own pseudo (a2) apart from the loaded word (s0); the pointer-typed test keeps the call in line. */
 int f_075b74(void *self, int kind)
 {
-    int r = 0;
     if (kind == 3) {
         int s0 = at<int>(self, 4352);
         char *sub = (char *)self + 4;
-        r = s0;
         if (s0) {
-            int v2 = at<int>(self, 4);
+            void *v2 = at<void *>(self, 4);
             at<int>(self, 4352) = 0;
-            if (v2) {
-                f_04b290(sub);
-                r = s0;
-            }
+            if (!v2)
+                return s0;
+            f_04b290(sub);
         }
+        return s0;
     }
-    return r;
+    return 0;
 }
 
 /* @implements 0x0740ec us f_0740ec
@@ -1549,19 +1546,22 @@ extern int D_242b78;
 extern int D_242b50;
 extern char g_menuBgm[];
 int f_08a9c0(void);
-void f_088bd4(void);
+void f_088bd4(void *);
 void f_088bdc(void *);
-void f_088bc8(void);
+void f_088bc8(void *);
 void StopMovie(void);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 
-/* @draft 0x0736f0 us f_0736f0
-   WHAT IT DOES: per-frame check of the menu movie player: when the pending state is 8 it pokes the global helper object, then decides from the input flags and the poll result whether playback ended; if so it logs, tears down the helper object and resets the flag. */
+/* @implements 0x0736f0 us f_0736f0
+   WHAT IT DOES: per-frame check of the menu movie player: when the pending state is 8 it pokes the global helper object, then decides from the input flags and the poll result whether playback ended; if so it logs, tears down the helper object and resets the flag.
+   HOW: the helper methods (0x088bd4, 0x088bdc, 0x088bc8) are called with the object as this, so the loaded
+   pointer is passed in a0 and sits in a0; the byte at +36 is a bool, which does not act as alias set 0, so the
+   global's load is scheduled above the store and self stays live in s0 while the global's address takes s1. */
 void f_0736f0(char *self)
 {
     if (at<int>(self, 7528) == 8) {
         if (D_2413ac) {
-            f_088bd4();
+            f_088bd4(D_2413ac);
             f_088bdc(D_2413ac);
         }
     }
@@ -1576,9 +1576,9 @@ void f_0736f0(char *self)
             return;
     }
     _Z14StartMenuMusicPvii(g_menuBgm, at<int>(self, 7236), at<unsigned char>(self, 7532));
-    at<char>(self, 36) = 0;
+    at<bool>(self, 36) = 0;
     if (D_2413ac) {
-        f_088bc8();
+        f_088bc8(D_2413ac);
         _ZdlPv(D_2413ac);
         D_2413ac = 0;
     }
@@ -1830,7 +1830,7 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
 }
 /* @draft 0x073840 us f_073840
    WHAT IT DOES: opens the on-screen keyboard: clears and fills the 64-character title buffer D_1d3320 from the zero-terminated string in, clears the result block D_241434 and the 7-character initial text D_1d3310 and fills the latter from the signed bytes of init, then builds the OSK parameter block D_2413c0 (size 64, language from _Z11GetLanguagev mapped to 0/2/3/4/1, one data block D_241400 pointing at the buffers) and calls sceUtilityOskInitStart; returns 0.
-   Remaining difference: data-address high parts are held in different callee-saved registers (retail s5/s3/s4) and the language-selection tail is 20 bytes shorter. */
+   Remaining difference (59 of 129 words, same size): the language chain now stores D_2413c0[1] in each arm, as retail. Left: global-alloc ranks the parameter `in` (183) before the copy pointer `d` (185) (equal costs 11096, the lower pseudo wins), so ours has in=s0, d=s1 where retail has d=s0, in=s1; a local copy `c = in` is propagated and changes nothing. The rest (the D_241434 zero stores and the D_2413c0/D_241400 store order) follows the register numbers. */
 
 
 void *memset(void *, int, unsigned int);
@@ -1861,16 +1861,15 @@ int f_073840(void *unused, const unsigned short *in, const signed char *init)
     memset(D_2413c0, 0, 64);
     D_2413c0[0] = 64;
     if (_Z11GetLanguagev() == 0)
-        x = 0;
+        D_2413c0[1] = 0;
     else if ((x = _Z11GetLanguagev()) == 2)
-        ;
+        D_2413c0[1] = x;
     else if ((x = _Z11GetLanguagev()) == 3)
-        ;
+        D_2413c0[1] = x;
     else if ((x = _Z11GetLanguagev()) == 4)
-        ;
+        D_2413c0[1] = x;
     else
-        x = 1;
-    D_2413c0[1] = x;
+        D_2413c0[1] = 1;
     D_241400[12] = 7;
     D_2413c0[4] = 19;
     D_2413c0[6] = 16;
@@ -1910,7 +1909,7 @@ extern char g_menuBgm[];
 extern int D_2413a8;
 /* @draft 0x073c88 us f_073c88
    WHAT IT DOES: per-frame update of the on-screen keyboard screen: while the keyboard is open (flag at +7512) it follows sceUtilityOskGetStatus (running: update; finished: close it, pick the result mode from D_24142c and copy up to seven result characters into the name field at +1539, or +1863 when +3652 is 1, padding with zero up to eight; shutting down: start the shutdown); otherwise it polls the pad type, tracks the button state at +7236 and +7532/+7533 and tells the pad object when it changes. Returns 1 while the keyboard is up, 0 otherwise.
-   Remaining difference: 3 words longer (prologue and case-exit layout). */
+   Remaining difference (544 bytes against 536, 108 of 136 words): the D_24142c switch is now the three-case tree of retail (==1, <2, ==2; cases 0 and 1 written apart so the tree is not merged). Left: retail ends every path with its own `li v0,1` (in branch delay slots) and the result is v0; here cse treats the later `return 1` sets as redundant, the result pseudo (181 in the greg dump, set 11 times) stays live across the loops and takes a0 (`move v0,a0` in the epilogue, `lw ra` in the delay slots). Not found what makes retail's constant reload. */
 int f_073c88(void *self)
 {
     char *s = (char *)self;
@@ -1924,47 +1923,45 @@ int f_073c88(void *self)
         case 0:
             at<unsigned char>(s, 7512) = 0;
             sceCtrlSetSamplingMode(1);
-            v = D_24142c;
-            if (v == 1)
-                goto mode2;
-            if (v < 2) {
-                if (v != 0)
-                    return 1;
-            mode2:
+            switch (D_24142c) {
+            case 0:
                 at<int>(s, 7508) = 2;
-                return 1;
-            }
-            if (v != 2)
-                return 1;
-            at<int>(s, 7508) = 1;
-            n = 0;
-            {
-                unsigned short *src = (unsigned short *)D_241434;
-                char *d = s + 1539;
-                do {
-                    if (*src == 0)
-                        break;
-                    if (at<int>(s, 3652) == 1)
-                        at<char>(d, 324) = *(unsigned char *)src;
-                    else
-                        *d = *(unsigned char *)src;
-                    n++;
-                    src++;
-                    d++;
-                } while (n < 7);
-            }
-            if (n == 0)
-                return 1;
-            if (n < 8) {
-                char *d = s + n + 1539;
-                do {
-                    if (at<int>(s, 3652) == 1)
-                        at<char>(d, 324) = 0;
-                    else
-                        *d = 0;
-                    n++;
-                    d++;
-                } while (n < 8);
+                break;
+            case 1:
+                at<int>(s, 7508) = 2;
+                break;
+            case 2:
+                at<int>(s, 7508) = 1;
+                n = 0;
+                {
+                    unsigned short *src = (unsigned short *)D_241434;
+                    char *d = s + 1539;
+                    do {
+                        if (*src == 0)
+                            break;
+                        if (at<int>(s, 3652) == 1)
+                            at<char>(d, 324) = *(unsigned char *)src;
+                        else
+                            *d = *(unsigned char *)src;
+                        n++;
+                        src++;
+                        d++;
+                    } while (n < 7);
+                }
+                if (n == 0)
+                    break;
+                if (n < 8) {
+                    char *d = s + n + 1539;
+                    do {
+                        if (at<int>(s, 3652) == 1)
+                            at<char>(d, 324) = 0;
+                        else
+                            *d = 0;
+                        n++;
+                        d++;
+                    } while (n < 8);
+                }
+                break;
             }
             return 1;
         case 3:
