@@ -1224,14 +1224,23 @@ void f_04a620(void *);
 void f_04a648(void *, int, void *, int, int, int, int);
 void f_04b8a0(void *, void *, int);
 void f_06b7b4(void);
-/* @draft 0x076328 us f_076328
+/* The menu object and its sub-object at +4, typed as retail's source had them: the object pointer
+   stored at +468/+472 and the link stored in the sub-object are pointers of different types, so
+   the two stores do not alias and sched1 keeps retail's order (void * for both made the link
+   store wait two cycles behind the first). */
+struct Sub { char b[28]; void *link; };
+struct MenuSelf;
+/* @implements 0x076328 us f_076328
+   Written as f_0731a0: one shared counter, a guarded do-while, the sub-object typed so the link
+   store stays off the sub register (MenuSelf and Sub pointer types do not alias); the tail stores
+   are written with the last user of each register last (sched1 hoists it).
    WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the ten slots at self+476 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), then registers with f_04a648 and f_04b8a0 and clears the bytes at +36 and +472. */
 void f_076328(void *self, int a, char *p)
 {
-    char *sub = (char *)self + 4;
+    Sub *sub = (Sub *)((char *)self + 4);
     f_04a620(sub);
-    at<void *>(self, 468) = self;
-    at<void *>(sub, 28) = (char *)self + 456;
+    at<MenuSelf *>(self, 468) = (MenuSelf *)self;
+    sub->link = (char *)self + 456;
     int i;
     for (i = 0; i < 10; i++)
         at<int>(self, 476 + i * 4) = -1;
@@ -1259,21 +1268,17 @@ void f_076328(void *self, int a, char *p)
 }
 
 void f_076f98(void *);
-/* @draft 0x0759f0 us f_0759f0
-   Remaining difference (1 word): retail stores the link at sub+28 from the sub register (s4), not
-   folded into self+32. The +453/+36 byte stores are right with 36 written first: sched1
-   hoists a store that is the last use of a register (REG_DEAD), here self. A typed Sub * (f_0731a0's
-   form) gives sw 28(s4) but sched1 then puts the self+476 loop-pointer addiu above the link
-   store (retail: 468 store, li -1, link store, addiu 476), so v0 is not reused: 3 -> 7 words.
-   One shared `int i` for both loops was needed (the counter crosses calls, so sched1 hoists
-   its li above f_04a620).
+/* @implements 0x0759f0 us f_0759f0
+   Written as f_0731a0: one shared counter, a guarded do-while, the sub-object typed so the link
+   store stays off the sub register (MenuSelf and Sub pointer types do not alias); the tail stores
+   are written with the last user of each register last (sched1 hoists it).
    WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the 101 slots at self+476 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, runs f_076f98 on self+1272 and clears the bytes at +453 and +36. */
 void f_0759f0(void *self, int a, char *p)
 {
-    char *sub = (char *)self + 4;
+    Sub *sub = (Sub *)((char *)self + 4);
     f_04a620(sub);
-    at<void *>(self, 468) = self;
-    at<void *>(sub, 28) = (char *)self + 456;
+    at<MenuSelf *>(self, 468) = (MenuSelf *)self;
+    sub->link = (char *)self + 456;
     int i;
     for (i = 0; i < 101; i++)
         at<int>(self, 476 + i * 4) = -1;
@@ -1302,17 +1307,17 @@ void f_0759f0(void *self, int a, char *p)
 }
 
 void f_077ecc(void *);
-/* @draft 0x0760fc us f_0760fc
-   Remaining difference: retail stores self+456 at sub+28 from the sub register (s4), not
-   folded into self+32 (typed Sub * fixes it but adds 4 words, see f_0759f0); (1 word). The 956..36 stores are written before the f_077ecc call (dbr puts the +36
-   store in its slot). One shared `int i` for both loops was needed (counter in s1).
+/* @implements 0x0760fc us f_0760fc
+   Written as f_0731a0: one shared counter, a guarded do-while, the sub-object typed so the link
+   store stays off the sub register (MenuSelf and Sub pointer types do not alias); the tail stores
+   are written with the last user of each register last (sched1 hoists it).
    WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+456 and self, sets the ten slots at self+968 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, clears the words at +956 and +960 and the bytes at +964 and +36, and runs f_077ecc on self+472. */
 void f_0760fc(void *self, int a, char *p)
 {
-    char *sub = (char *)self + 4;
+    Sub *sub = (Sub *)((char *)self + 4);
     f_04a620(sub);
-    at<void *>(self, 468) = self;
-    at<void *>(sub, 28) = (char *)self + 456;
+    at<MenuSelf *>(self, 468) = (MenuSelf *)self;
+    sub->link = (char *)self + 456;
     int i;
     for (i = 0; i < 10; i++)
         at<int>(self, 968 + i * 4) = -1;
@@ -1366,18 +1371,17 @@ signed char f_073010(void *self, int c)
     return t2[c - 110];
 }
 
-/* @draft 0x076778 us f_076778
-   Remaining difference: retail stores the link at sub+28 from the sub register (s4), not
-   folded into self+32 (typed Sub * fixes it but adds 4 words, see f_0759f0); (1 word). The tail stores match with the +522 store written last: it is then the last use of self and of the constant 1, and sched1 hoists it first.
-   One shared `int i` for both loops was needed (the counter crosses calls, so sched1 hoists
-   its li above f_04a620).
+/* @implements 0x076778 us f_076778
+   Written as f_0731a0: one shared counter, a guarded do-while, the sub-object typed so the link
+   store stays off the sub register (MenuSelf and Sub pointer types do not alias); the tail stores
+   are written with the last user of each register last (sched1 hoists it).
    WHAT IT DOES: initialises the menu object: sets up the sub-object at self+4 (f_04a620), links self+460 and self (at +472), sets the ten slots at self+480 to -1, loads the packed table at p into those slots (calling f_0230e0 on each), registers with f_04a648 and f_04b8a0, sets the byte at +522 to 1 and clears the flags at +523, +521, +520, +36, +453 and the word at +476. */
 void f_076778(void *self, int a, char *p)
 {
-    char *sub = (char *)self + 4;
+    Sub *sub = (Sub *)((char *)self + 4);
     f_04a620(sub);
-    at<void *>(self, 472) = self;
-    at<void *>(sub, 28) = (char *)self + 460;
+    at<MenuSelf *>(self, 472) = (MenuSelf *)self;
+    sub->link = (char *)self + 460;
     int i;
     for (i = 0; i < 10; i++)
         at<int>(self, 480 + i * 4) = -1;
