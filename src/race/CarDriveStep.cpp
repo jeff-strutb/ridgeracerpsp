@@ -354,7 +354,11 @@ extern "C" void f_0fdee0(void *car, void *bits)
    at +468 is set), offset by the float at +2144, passed through the helper CourseAreas8f_0e26dc into the
    global block at g_mapManager; the three outputs of CourseAreas8f_0e2d10 (y and z negated) form a vector
    that is normalised by Vec3ScaleSelf, transformed by Vec3SubInl and Vec3TransformM100 against the matrix at
-   +576, and its x and z components are passed to Atan2Poly. */
+   +576, and its x and z components are passed to Atan2Poly.
+   Remaining difference (336 of 340 bytes): the stack frame, slots and the copies now match
+   (v at 0, w at 16, tmp at 32 reused for the final copy, o at 48 held in s0); retail's
+   first sum is built in f0 and copied to f12 in the call's delay slot where here combine
+   merges the add into f12 (one word less), and every word after that is shifted. */
 struct Vec4Out {
     float x, y, z, w;
 };
@@ -365,20 +369,21 @@ extern "C" float f_0fe064(void *car, int k)
     char *base = (char *)&g_mapManager;
     char *g = base + 12240;
     short h = HR(ph, 468);
-    float t = FR(car, 2144) + (float)(h != 0 ? -k : k);
+    float t = (float)(h != 0 ? -k : k) + FR(car, 2144);
     float r = CourseAreas8f_0e26dc(g, t);
-    Vec4Out v;
+    Vec4Out v, w, tmp, o;
+    Vec4Out *po = &o;
     CourseAreas8f_0e2d10(g, &v.x, &v.y, &v.z, FR(car, 2148), r);
     v.z = -v.z;
     v.y = -v.y;
     v.w = 1.0f;
     Vec3ScaleSelf(&v, 0.001f);
-    Vec4Out w = v;
-    Vec4Out o;
-    Vec3SubInl(&o, &w, ph);
-    Vec4Out tmp = o;
-    Vec3TransformM100(&o, ph + 576, &tmp);
-    return Atan2Poly(o.z, o.x);
+    w = v;
+    Vec3SubInl(po, &w, ph);
+    tmp = *po;
+    Vec3TransformM100(po, ph + 576, &tmp);
+    tmp = *po;
+    return Atan2Poly(tmp.z, tmp.x);
 }
 
 /* @draft 0x0fe674 us f_0fe674
