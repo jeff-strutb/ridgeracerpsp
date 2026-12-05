@@ -68,3 +68,22 @@ From the swg movie objects (w11; each rule made the named functions EXACT):
     accesses off the new pointer (0x15d3e8, 0x15d4bc, 0x15d51c).
 19. **libstdc++ names without the SDK headers**: a minimal local std::basic_ostream in namespace
     std mangles identically, and callees resolve by name (0x14a490, 0x14b728, 0x14b744).
+
+From the stream replayer and libstdc++ fstream code (w14; each rule made the named functions EXACT):
+
+20. **Call through a vtable as a real virtual call**, not a cast of the vtable slot: declare the
+    target class with enough virtual methods and write `if (self->target)
+    self->target->s77(self);` (0x161fbc, 0x161ff8). Re-reading the field keeps retail's
+    out-of-line call block; a local copy keeps it inline.
+21. **A table of pointer-to-member functions** run as `while (self->cursor && *self->cursor) { Op
+    f = tbl[*self->cursor++]; (self->*f)(); }` is EXACT for 0x162034 (see rule 14 for the pair).
+22. **An argument that needs a library conversion goes into a local first** (`double d = u.f;
+    t->s20(d);`); written inline, the target is loaded first and held in an extra saved register
+    (0x1628e0). Doubles are soft float: returned in v0:v1, passed as a2:a3 pairs.
+23. **`switch` starting `case 0: break;`** gives retail's compare chain ==1, <2, ==2, ==3
+    (0x162b20).
+24. **`priority == 0xffff && initialize_p == 1`, priority first**, gives retail's `and` operand
+    order in `__static_initialization_and_destruction_0` (0x154df0).
+25. **Thunks and names C++ can't spell**: an `extern "C"` function with an `__asm__("_ZThn8_...")`
+    or `__asm__("_ZTv0_n12_...")` label; a virtual thunk's body is `f(self + (*(int
+    **)self)[-3])` (0x1574e0-0x158bdc, and fstream open/close 0x158190, 0x158a0c).
