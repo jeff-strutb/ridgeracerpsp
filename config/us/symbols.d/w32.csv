@@ -78,3 +78,5 @@ addr,name,evidence
 0x02347c,FindTextureInfo,"finds the record of the texture with the given id, or 0 (src/rrbios/TextureInfo.cpp doc); src/system/Model.cpp looks up each primitive's textures with it"
 0x024a28,ForgetLastTexture,"forgets the last palette and texture selected (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it before writing model render state"
 0x024a3c,WriteTextureSelectCached,"writes the palette load and texture select GE calls of a texture, skipping the one selected last (src/rrbios/TextureLists.c doc); src/system/Model.cpp calls it per primitive texture"
+0x10c1f8,nuSoundKeySetOnHandle,"starts a tone of a bank given by its handle with start settings and a volume (src/sound/NuSound.c doc); the sibling of nuSoundKeyOnHandle (0x10c158) as nuSoundKeySetOnID (0x10c09c) is of nuSoundKeyOnID (0x10c004); CSePlayer::PlayByHandle calls it"
+0x27ee3c,g_sePlayer,"the single CSePlayer object (src/sound/SePlayer.cpp: Its one instance, D_27ee3c)"

@@ -53,16 +53,16 @@ struct CBankInfo {
 class CSound {
 public:
     ~CSound() {}
-    void f_01c2cc(void *config);
-    int f_01c458(void *hd, void *bd, int is3d, unsigned short *out);
-    void f_01c578();
-    void f_01c5dc();
-    void f_01c618(CBankInfo *info);
-    void f_01c648();
-    void f_01c7a4(int which, int percent);
-    float f_01c858(int which);
-    void *f_01c8b0(const char *name);
-    int f_01c96c(const char *name, int is3d, unsigned short *out);
+    void Start(void *config);
+    int PushBank(void *hd, void *bd, int is3d, unsigned short *out);
+    void PopBank();
+    void PopAllBanks();
+    void ClearBankInfo(CBankInfo *info);
+    void Update();
+    void SetVolumePercent(int which, int percent);
+    float GetVolume(int which);
+    void *ReadFile(const char *name);
+    int LoadBank(const char *name, int is3d, unsigned short *out);
 
     int count;
     int top;
@@ -76,12 +76,12 @@ CSound g_sound;
 int D_23be74;
 int D_23be78;
 
-/* @implements 0x01c2cc us f_01c2cc
+/* @implements 0x01c2cc us _ZN6CSound5StartEPv
    WHAT IT DOES: Starts the sound library with the given configuration, or with the one in
    Sound/nus_config_ps2.txt when none is given (stopping with an error report if it fails),
    sets up the output, empties the bank stack and records the library's eight default
    volumes. */
-void CSound::f_01c2cc(void *config)
+void CSound::Start(void *config)
 {
     int r;
 
@@ -93,7 +93,7 @@ void CSound::f_01c2cc(void *config)
                 ;
         }
     } else {
-        config = f_01c8b0("Sound/nus_config_ps2.txt");
+        config = ReadFile("Sound/nus_config_ps2.txt");
         r = f_10bdb8(0x4b0000, config);
         if (r) {
             Printf(g_logBuffer, 128, "NU Sound Init Error : %x \n", r);
@@ -123,11 +123,11 @@ void CSound::f_01c2cc(void *config)
     f_10ddac(1, 64, 0.8f);
 }
 
-/* @implements 0x01c458 us f_01c458
+/* @implements 0x01c458 us _ZN6CSound8PushBankEPvS0_iPt
    WHAT IT DOES: Pushes a sound bank (header and sample data already in memory) to the sound
    processor, as a 3D bank when asked. On success it records the bank on the stack under the
    id the library gave it and hands the id back; otherwise it reports and returns the error. */
-int CSound::f_01c458(void *h, void *b, int is3d, unsigned short *out)
+int CSound::PushBank(void *h, void *b, int is3d, unsigned short *out)
 {
     unsigned short id;
     int r;
@@ -156,9 +156,9 @@ int CSound::f_01c458(void *h, void *b, int is3d, unsigned short *out)
     return 0;
 }
 
-/* @implements 0x01c578 us f_01c578
+/* @implements 0x01c578 us _ZN6CSound7PopBankEv
    WHAT IT DOES: Pops the most recently pushed sound bank, if any, and marks its slot free. */
-void CSound::f_01c578()
+void CSound::PopBank()
 {
     if (top >= 0) {
         NuSoundReleaseLastBank();
@@ -167,17 +167,17 @@ void CSound::f_01c578()
     }
 }
 
-/* @implements 0x01c5dc us f_01c5dc
+/* @implements 0x01c5dc us _ZN6CSound11PopAllBanksEv
    WHAT IT DOES: Pops every sound bank. */
-void CSound::f_01c5dc()
+void CSound::PopAllBanks()
 {
     while (top >= 0)
-        f_01c578();
+        PopBank();
 }
 
-/* @implements 0x01c618 us f_01c618
+/* @implements 0x01c618 us _ZN6CSound13ClearBankInfoEP9CBankInfo
    WHAT IT DOES: Clears a bank description. */
-void CSound::f_01c618(CBankInfo *info)
+void CSound::ClearBankInfo(CBankInfo *info)
 {
     info->m0 = 0;
     info->m4 = 0;
@@ -192,11 +192,11 @@ void CSound::f_01c618(CBankInfo *info)
     info->m32 = 0;
 }
 
-/* @implements 0x01c648 us f_01c648
+/* @implements 0x01c648 us _ZN6CSound6UpdateEv
    WHAT IT DOES: Called every frame: steps the library's update (on alternating channels), then
    checks every bank still being transferred to the sound processor. When all banks are in
    place it reports the transfer finished and stops checking. */
-void CSound::f_01c648()
+void CSound::Update()
 {
     int i, done;
     unsigned short status;
@@ -226,9 +226,9 @@ void CSound::f_01c648()
     }
 }
 
-/* @implements 0x01c7a4 us f_01c7a4
+/* @implements 0x01c7a4 us _ZN6CSound16SetVolumePercentEii
    WHAT IT DOES: Sets one of the eight volumes to the given percentage of its default. */
-void CSound::f_01c7a4(int which, int percent)
+void CSound::SetVolumePercent(int which, int percent)
 {
     float f = (float)percent / 100.0f;
 
@@ -260,9 +260,9 @@ void CSound::f_01c7a4(int which, int percent)
     }
 }
 
-/* @implements 0x01c858 us f_01c858
+/* @implements 0x01c858 us _ZN6CSound9GetVolumeEi
    WHAT IT DOES: Returns the current level of one of the first three volumes. */
-float CSound::f_01c858(int which)
+float CSound::GetVolume(int which)
 {
     switch (which) {
     case 0:
@@ -274,10 +274,10 @@ float CSound::f_01c858(int which)
     }
 }
 
-/* @implements 0x01c8b0 us f_01c8b0
+/* @implements 0x01c8b0 us _ZN6CSound8ReadFileEPKc
    WHAT IT DOES: Reads a whole file from the data folder into newly allocated memory and returns
    it; it stops with an error report if the file cannot be opened. */
-void *CSound::f_01c8b0(const char *name)
+void *CSound::ReadFile(const char *name)
 {
     int fd = OpenDataFile(name, 0, 2);
     if (fd >= 0) {
@@ -293,10 +293,10 @@ void *CSound::f_01c8b0(const char *name)
         ;
 }
 
-/* @implements 0x01c96c us f_01c96c
+/* @implements 0x01c96c us _ZN6CSound8LoadBankEPKciPt
    WHAT IT DOES: Loads a sound bank by name (the header from name.phd, or name.p3d for a 3D
    bank, and the samples from name.pbd) and pushes it to the sound processor. */
-int CSound::f_01c96c(const char *name, int is3d, unsigned short *out)
+int CSound::LoadBank(const char *name, int is3d, unsigned short *out)
 {
     char h[80];
     char b[80];
@@ -306,8 +306,8 @@ int CSound::f_01c96c(const char *name, int is3d, unsigned short *out)
         sprintf(h, "%s.p3d", name);
     else
         sprintf(h, "%s.phd", name);
-    void *hdata = f_01c8b0(h);
-    return f_01c458(hdata, f_01c8b0(b), is3d, out);
+    void *hdata = ReadFile(h);
+    return PushBank(hdata, ReadFile(b), is3d, out);
 }
 
 /* @implements 0x01ca30 us __static_initialization_and_destruction_0
