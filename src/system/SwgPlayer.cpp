@@ -4,6 +4,11 @@
    and std::vector instantiations it uses. Each part below was written separately in its own
    namespace; the functions keep C linkage under their retail addresses. */
 
+/* A colour channel 0..1 to its byte value: 255.0f is a literal (each function's pool holds 255.0f
+   followed by the 2^31 of the unsigned conversion, 0x1a2af8/0x1a2afc for 0x0459d0), so its load
+   is hoisted out of the loops below. */
+static inline unsigned ChannelToByte(float f) { return (unsigned)(f * 255.0f); }
+
 /* ---- swgA ---- */
 /* TU 117 fragment by worker swgA: retail 0x0451b4..0x04d19c (the Flash/ActionScript
    player range, C++ with exceptions). This fragment transcribes the functions up to
@@ -5734,10 +5739,10 @@ extern void *D_241000;
 extern void *D_241004;
 void _ZdaPv(void *);
 void f_07d754(void *);
-void f_0459d0(void *, void *, void *, void *, void *, void *, void *, void *, int);
+void DrawColorStrip(void *, void *, void *, void *, void *, void *, void *, void *, int);
 void *memset(void *, int, unsigned);
 extern int D_291424, D_291680, D_291690, D_291420, D_291668, D_29166c, D_291748, D_29174c, D_291410;
-void f_045c14(void *, void *, void *, void *, void *, void *, void *, void *, int);
+void DrawColorLines(void *, void *, void *, void *, void *, void *, void *, void *, int);
 }
 void operator delete[](void *) throw();
 extern "C" {
@@ -5888,12 +5893,16 @@ void f_04bef8(char *s) {
     f_04b2b4(s);
 }
 
-/* @draft 0x04c0a8 us f_04c0a8
+/* @implements 0x04c0a8 us f_04c0a8
    WHAT IT DOES: if index a1 is valid, either clears the entry's flag byte (a4 or a5 not positive) or stores a2..a5 into the entry and sets the flag byte.
-   Remaining difference: store order fixed (field order 137..152, sched2 takes the last first); left: the or'd flag in a0 and e in v1 where retail has flag v1, e a0 (allocation). */
+   HOW: the entry pointer is read from the array at +36 and then advanced by a1 * 172 in its own
+   statement (so retail's lw a0,36(t2) loads straight into the entry's register).
+   WAITS: no.
+   entry: s (count at +32, 172-byte entries at +36), a1 index, a2..a5 four ints; exit: entry +137 flag, +140..+152. */
 void f_04c0a8(char *s, int a1, int a2, int a3, int a4, int a5) {
     if (*(int *)(s + 32) >= a1) {
-        char *e = *(char **)(s + 36) + a1 * 172;
+        char *e = *(char **)(s + 36);
+        e += a1 * 172;
         if (a4 <= 0 || a5 <= 0) {
             *(char *)(e + 137) = 0;
         } else {
@@ -6043,7 +6052,7 @@ int f_04d224(char *s, int a1, int *out) {
 }
 
 /* @implements 0x04d4c4 us f_04d4c4
-   WHAT IT DOES: packs twelve float arguments into seven 16-byte vectors on the stack (one of them zero) and calls f_045c14 with an output buffer and them. */
+   WHAT IT DOES: packs twelve float arguments into seven 16-byte vectors on the stack (one of them zero) and calls DrawColorLines with an output buffer and them. */
 void f_04d4c4(float x1, float x2, float x4, float x5, float x6, float x7,
               float y1, float y2, float y4, float y5, float y6, float y7) {
     float o[4], v1[4], v2[4], v3[4], v4[4], v5[4], v6[4], v7[4];
@@ -6054,7 +6063,7 @@ void f_04d4c4(float x1, float x2, float x4, float x5, float x6, float x7,
     v5[0] = x5; v5[1] = y5;
     v6[0] = x6; v6[1] = y6;
     v7[0] = x7; v7[1] = y7;
-    f_045c14(o, v1, v2, v3, v4, v5, v6, v7, 0);
+    DrawColorLines(o, v1, v2, v3, v4, v5, v6, v7, 0);
 }
 
 /* @implements 0x0452cc us f_0452cc
@@ -6138,7 +6147,7 @@ void f_04670c(int *s) {
 }
 
 /* @implements 0x04d3d8 us f_04d3d8
-   WHAT IT DOES: packs twenty-eight float arguments into seven 4-float vectors on the stack (the third all zero) and calls f_0459d0 with an output buffer and them. */
+   WHAT IT DOES: packs twenty-eight float arguments into seven 4-float vectors on the stack (the third all zero) and calls DrawColorStrip with an output buffer and them. */
 void f_04d3d8(float x1, float x2, float x4, float x5, float x6, float x7,
               float y1, float y2, float y4, float y5, float y6, float y7,
               float z1, float z2, float z4, float z5, float z6, float z7,
@@ -6151,7 +6160,7 @@ void f_04d3d8(float x1, float x2, float x4, float x5, float x6, float x7,
     v5[0] = x5; v5[1] = y5; v5[2] = z5; v5[3] = w5;
     v6[0] = x6; v6[1] = y6; v6[2] = z6; v6[3] = w6;
     v7[0] = x7; v7[1] = y7; v7[2] = z7; v7[3] = w7;
-    f_0459d0(o, v1, v2, v3, v4, v5, v6, v7, 0);
+    DrawColorStrip(o, v1, v2, v3, v4, v5, v6, v7, 0);
 }
 
 /* @draft 0x04c910 us f_04c910
@@ -6174,11 +6183,11 @@ void f_04c910(char *s, int a1, float fx, float fy) {
         float hi = *(float *)(e + 48);
         if (hi < m) m = hi;
         if (x < m) m = x;
-        *(int *)(e + 80) = (int)(m * 0.015625f);
+        *(int *)(e + 80) = (int)(m / 64.0f);
         if (c < x) c = x;
         if (c < hi) c = hi;
         if (c < x) c = x;
-        *(int *)(e + 84) = (int)((c + 63.0f) * 0.015625f);
+        *(int *)(e + 84) = (int)((c + 63.0f) / 64.0f);
     }
 }
 
@@ -7414,9 +7423,9 @@ void SwgHeapFree(void *);
 void f_15b670(void *);
 #define VC(o, k) ((*(void (***)(void *))(o))[k](o))
 void f_024aec(int);
-void *f_021b38(int);
+void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
 void f_118d04(int, int, int, int);
-void f_116dfc(int, int, int, int, void *);
+void GuDrawArray(int, int, int, int, void *);
 void *memcpy(void *, const void *, unsigned);
 void f_021720(void) throw();
 void f_021750(void) throw();
@@ -7430,25 +7439,27 @@ int f_045f8c(void *, void *, int, int) throw();
 
 
 /* @draft 0x04c3c8 us f_04c3c8
-   WHAT IT DOES: offsets the four corner points of entry a1 by (x,y) and stores the scaled min x and max x. */
+   WHAT IT DOES: offsets the four corner points of entry a1 by (x,y) and stores the scaled min x and max x. 
+   Remaining difference (38 -> 22 words, w78, from reading the entry pointer then advancing it): the min/max tail shared with 0x04c278, 0x04c3c8, 0x04ca04, 0x04c910: (1) combine applies the distributive law to (hi + 1.0f) * (1/64) because it sees the 1.0 operand as a constant, giving hi*c + c; retail keeps the add with 1.0 loaded from its pool, so in retail combine did not see a constant there (cause not found; `/ 64.0f` gives the same bytes); (2) retail keeps the loaded f[2] as lo (f2) and a copy for hi (f0); ours copies for lo. Starting hi as a copy of lo (`hi = lo`) matches the first part but gives lo f0 / hi f2 (22 -> 29), reverted. */
 void f_04c3c8(char *s, int a1, float x, float y) {
     if (*(int *)(s + 32) < a1) return;
-    float *f = (float *)(*(char **)(s + 36) + a1 * 172);
+    char *e = *(char **)(s + 36);
+    e += a1 * 172;
+    float *f = (float *)e;
     for (int i = 0; i < 4; i++) {
         f[2 + 5 * i] = f[23 + i] + x;
         f[3 + 5 * i] = f[27 + i] + y;
     }
-    char *e = (char *)f;
     float lo = f[2];
     if (f[7] < lo) lo = f[7];
     if (f[12] < lo) lo = f[12];
     if (f[17] < lo) lo = f[17];
-    *(int *)(e + 80) = (int)(lo * 0.015625f);
+    *(int *)(e + 80) = (int)(lo / 64.0f);
     float hi = f[2];
     if (hi < f[7]) hi = f[7];
     if (hi < f[12]) hi = f[12];
     if (hi < f[17]) hi = f[17];
-    *(int *)(e + 84) = (int)((hi + 1.0f) * 0.015625f);
+    *(int *)(e + 84) = (int)((hi + 1.0f) / 64.0f);
 }
 
 /* @implements 0x04d548 us f_04d548
@@ -7478,10 +7489,12 @@ void f_04d548(char *s) {
 }
 
 /* @draft 0x04c278 us f_04c278
-   WHAT IT DOES: shifts the four corner points of entry a1 so the first lands at (x,y), then stores the scaled min x at +80 and the scaled max x plus one at +84. */
+   WHAT IT DOES: shifts the four corner points of entry a1 so the first lands at (x,y), then stores the scaled min x at +80 and the scaled max x plus one at +84. 
+   Remaining difference (40 -> 22 words, w78, from reading the entry pointer then advancing it): the min/max tail shared with 0x04c278, 0x04c3c8, 0x04ca04, 0x04c910: (1) combine applies the distributive law to (hi + 1.0f) * (1/64) because it sees the 1.0 operand as a constant, giving hi*c + c; retail keeps the add with 1.0 loaded from its pool, so in retail combine did not see a constant there (cause not found; `/ 64.0f` gives the same bytes); (2) retail keeps the loaded f[2] as lo (f2) and a copy for hi (f0); ours copies for lo. Starting hi as a copy of lo (`hi = lo`) matches the first part but gives lo f0 / hi f2 (22 -> 29), reverted. */
 void f_04c278(char *s, int a1, float x, float y) {
     if (*(int *)(s + 32) >= a1) {
-    char *e = *(char **)(s + 36) + a1 * 172;
+    char *e = *(char **)(s + 36);
+    e += a1 * 172;
     float *f = (float *)e;
     x -= f[23]; y -= f[27];
     for (int i = 0; i < 4; i++) {
@@ -7492,19 +7505,21 @@ void f_04c278(char *s, int a1, float x, float y) {
     if (f[7] < lo) lo = f[7];
     if (f[12] < lo) lo = f[12];
     if (f[17] < lo) lo = f[17];
-    *(int *)(e + 80) = (int)(lo * 0.015625f);
+    *(int *)(e + 80) = (int)(lo / 64.0f);
     float hi = f[2];
     if (hi < f[7]) hi = f[7];
     if (hi < f[12]) hi = f[12];
     if (hi < f[17]) hi = f[17];
-    *(int *)(e + 84) = (int)((hi + 1.0f) * 0.015625f);
+    *(int *)(e + 84) = (int)((hi + 1.0f) / 64.0f);
     }
 }
 /* @draft 0x04bf6c us f_04bf6c
-   WHAT IT DOES: loads the four corner points of entry a1 from the 16-byte records at a2 (floats plus truncated shorts), then stores the scaled min x at +80 and max x plus one at +84. */
+   WHAT IT DOES: loads the four corner points of entry a1 from the 16-byte records at a2 (floats plus truncated shorts), then stores the scaled min x at +80 and max x plus one at +84. 
+   Remaining difference (56 -> 50 words, w78, from reading the entry pointer then advancing it): the min/max tail shared with 0x04c278, 0x04c3c8, 0x04ca04, 0x04c910: (1) combine applies the distributive law to (hi + 1.0f) * (1/64) because it sees the 1.0 operand as a constant, giving hi*c + c; retail keeps the add with 1.0 loaded from its pool, so in retail combine did not see a constant there (cause not found; `/ 64.0f` gives the same bytes); (2) retail keeps the loaded f[2] as lo (f2) and a copy for hi (f0); ours copies for lo. Starting hi as a copy of lo (`hi = lo`) matches the first part but gives lo f0 / hi f2 (22 -> 29), reverted. */
 void f_04bf6c(char *s, int a1, float *p) {
     if (*(int *)(s + 32) >= a1) {
-    char *e = *(char **)(s + 36) + a1 * 172;
+    char *e = *(char **)(s + 36);
+    e += a1 * 172;
     float *f = (float *)e;
     for (int i = 0; i < 4; i++) {
         ((short *)f)[10 * i] = (int)p[2];
@@ -7527,19 +7542,19 @@ void f_04bf6c(char *s, int a1, float *p) {
 }
 
 /* @implements 0x045e58 us f_045e58
-   WHAT IT DOES: when the cached value at offset 0 differs from the one at 124 of the descriptor a1, calls f_024aec and updates it; copies the 80-byte descriptor into a block from f_021b38 and, for each index from a1[80] up to a1[84], calls f_118d04 and f_116dfc; returns 0. */
+   WHAT IT DOES: when the cached value at offset 0 differs from the one at 124 of the descriptor a1, calls f_024aec and updates it; copies the 80-byte descriptor into a block from f_021b38 and, for each index from a1[80] up to a1[84], calls f_118d04 and GuDrawArray; returns 0. */
 int f_045e58(int *s, char *a1) {
     if (*s != *(int *)(a1 + 124)) {
         f_024aec(*(int *)(a1 + 124));
         *s = *(int *)(a1 + 124);
     }
-    void *t = f_021b38(80);
+    void *t = AllocFrameData(80);
     __builtin_memcpy(t, a1, 80);
     int i = *(int *)(a1 + 80);
     if (i < *(int *)(a1 + 84)) {
         do {
             f_118d04(i << 6, 0, 64, 272);
-            f_116dfc(4, 0x80019e, 4, 0, t);
+            GuDrawArray(4, 0x80019e, 4, 0, t);
             i++;
         } while (i < *(int *)(a1 + 84));
     }
@@ -7547,16 +7562,14 @@ int f_045e58(int *s, char *a1) {
 }
 
 /* @draft 0x04c7b8 us f_04c7b8
-   WHAT IT DOES: for the 172-byte entry a1, packs four float channels (scaled by 255 and converted to unsigned bytes) from the four arrays a2,a3,t0,t1 into one word per corner at offset 4 + 20*i. */
+   WHAT IT DOES: for the 172-byte entry a1, packs four float channels (scaled by 255 and converted to unsigned bytes) from the four arrays a2,a3,t0,t1 into one word per corner at offset 4 + 20*i.
+   Remaining difference (11/86, w78): the colour as one expression gives retail's or chain (t2, t2, v1, v0); left is a rotation of three registers: retail i in t3, i*4 in a1, colour in t2; ours i in a1, i*4 in t2, colour in t3. global-alloc takes i*4 (pseudo 198, priority 2631) before i (194, 674) and gives it t2 although a1 is free in the loop; why a1 is passed over is not found. */
 void f_04c7b8(char *s, int a1, float *r, float *g, float *b, float *a) {
     if (*(int *)(s + 32) >= a1) {
         unsigned *w = (unsigned *)(*(char **)(s + 36) + a1 * 172 + 4);
         for (int i = 0; i < 4; i++) {
-            unsigned x = (unsigned char)(unsigned)(r[i] * 255.0f);
-            x |= (unsigned)(unsigned char)(unsigned)(g[i] * 255.0f) << 8;
-            x |= (unsigned)(unsigned char)(unsigned)(b[i] * 255.0f) << 16;
-            x |= (unsigned)(a[i] * 255.0f) << 24;
-            *w = x;
+            *w = (ChannelToByte(r[i]) & 0xff) | (ChannelToByte(g[i]) & 0xff) << 8 |
+                 (ChannelToByte(b[i]) & 0xff) << 16 | ChannelToByte(a[i]) << 24;
             w += 5;
         }
     }
@@ -8292,9 +8305,8 @@ int f_04311c(void *);
 void f_04afc8(int *);
 int f_04320c(void *);
 void f_15bbac(void *, void *);
-void *f_021b38(int);
-void f_116dfc(int, int, int, int, void *);
-extern float D_1a2b08;
+void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
+void GuDrawArray(int, int, int, int, void *);
 void f_046620(void *, int);
 void f_0455e8(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, float, float, float, float);
 void f_0455cc(void *);
@@ -8302,12 +8314,10 @@ void f_1166d4(int);
 void f_11839c(int);
 void f_116898(int);
 void f_0454d4(void *);
-static inline unsigned cv4(float f) { return (unsigned)(f * D_1a2b08); }
 void f_1181c0(unsigned);
-extern float D_1a2b5c, D_1a2af8, D_1a2b00;
-static inline unsigned cv3(float f) { return (unsigned)(f * D_1a2b00); }
-static inline unsigned cv2(float f) { return (unsigned)(f * D_1a2af8); }
-static inline unsigned cv(float f) { return (unsigned)(f * D_1a2b5c); }
+/* A PSP GU vertex of type 0x80019c (GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D). The
+   frame-data block is byte aligned, so every word goes out as four byte stores. */
+struct ColorVertex { unsigned color; unsigned x, y, z; } __attribute__((packed));
 
 /* @draft 0x04ca04 us f_04ca04
    WHAT IT DOES: builds the four corner points of entry a1 from its source rectangle interpolated by (sx,sy), offsets them by (dx,dy), and stores the scaled min x at +80 and max x plus one at +84. */
@@ -8336,99 +8346,76 @@ void f_04ca04(char *s, int a1, float sx, float sy, float dx, float dy) {
     if (f[7] < lo) lo = f[7];
     if (f[12] < lo) lo = f[12];
     if (f[17] < lo) lo = f[17];
-    *(int *)(e + 80) = (int)(lo * 0.015625f);
+    *(int *)(e + 80) = (int)(lo / 64.0f);
     float hi = f[2];
     if (hi < f[7]) hi = f[7];
     if (hi < f[12]) hi = f[12];
     if (hi < f[17]) hi = f[17];
-    *(int *)(e + 84) = (int)((hi + 1.0f) * 0.015625f);
+    *(int *)(e + 84) = (int)((hi + 1.0f) / 64.0f);
     }
 }
 
-/* @draft 0x04c668 us f_04c668
-   WHAT IT DOES: converts the four floats (r,g,b,a) times a constant to unsigned bytes, packs them into one 32-bit color and stores it into the five vertex color slots of entry a1.
-   Remaining difference (26/84): the last OR into its own variable v (36 -> 26) gives retail's v0 for the five stores, but the store to +24 is scheduled first; c and the cv() results swap registers (retail c in a1, cv() in v1) and the base load goes to v1 instead of a0 (retail lw a0,36(a0)). */
+/* @implements 0x04c668 us f_04c668
+   WHAT IT DOES: converts the four floats (r,g,b,a) times 255 to unsigned bytes, packs them into one 32-bit color and stores it into the five vertex color slots of entry a1.
+   HOW: the entry pointer is read then advanced in two statements (retail's lw a0,36(a0)); the five
+   stores are written 88, 64, 44, 24, 4: sched1 issues the source-last store (the one that kills
+   the value) first, giving retail's 4, 88, 64, 44, 24 (handbook rule 48).
+   WAITS: no.
+   entry: s (count at +32, entries at +36), a1 index, r, g, b, a; exit: entry +4, +24, +44, +64, +88. */
 void f_04c668(char *s, int a1, float r, float g, float b, float a) {
     if (*(int *)(s + 32) >= a1) {
-    s = *(char **)(s + 36) + a1 * 172;
-    unsigned c = cv(r) & 0xff;
-    c |= (cv(g) & 0xff) << 8;
-    c |= (cv(b) & 0xff) << 16;
-    unsigned v = c | cv(a) << 24;
-    *(unsigned *)(s + 4) = v;
-    *(unsigned *)(s + 88) = v;
-    *(unsigned *)(s + 64) = v;
-    *(unsigned *)(s + 44) = v;
-    *(unsigned *)(s + 24) = v;
+    char *e = *(char **)(s + 36);
+    e += a1 * 172;
+    unsigned c = ChannelToByte(r) & 0xff;
+    c |= (ChannelToByte(g) & 0xff) << 8;
+    c |= (ChannelToByte(b) & 0xff) << 16;
+    unsigned v = c | ChannelToByte(a) << 24;
+    *(unsigned *)(e + 88) = v;
+    *(unsigned *)(e + 64) = v;
+    *(unsigned *)(e + 44) = v;
+    *(unsigned *)(e + 24) = v;
+    *(unsigned *)(e + 4) = v;
     }
 }
 
-/* @draft 0x0459d0 us f_0459d0
-   WHAT IT DOES: allocates a 64-byte block, fills four 16-byte vertex records from three arrays of packed words (bytes copied to +4, +8, +12) and a color packed from four float arrays scaled by a constant (bytes at +0), submits it with f_116dfc and returns its ninth argument. */
-int f_0459d0(int a0, unsigned *p0, unsigned *p1, unsigned *p2, float *q0, float *q1, float *q2, float *q3, int r) {
-    unsigned char *t = (unsigned char *)f_021b38(64);
-    unsigned char *d = t;
-    for (int i = 0; i < 4; i++, d += 16) {
-        unsigned v = p0[i];
-        d[6] = v >> 16;
-        d[7] = v >> 24;
-        d[4] = v;
-        d[5] = v >> 8;
-        v = p1[i];
-        d[10] = v >> 16;
-        d[11] = v >> 24;
-        d[8] = v;
-        d[9] = v >> 8;
-        v = p2[i];
-        d[13] = v >> 8;
-        d[14] = v >> 16;
-        d[15] = v >> 24;
-        d[12] = v;
-        unsigned c = cv2(q0[i]) & 0xff;
-        c |= (cv2(q1[i]) & 0xff) << 8;
-        c |= (cv2(q2[i]) & 0xff) << 16;
-        c |= cv2(q3[i]) << 24;
-        d[1] = c >> 8;
-        d[2] = c >> 16;
-        d[3] = c >> 24;
-        d[0] = c;
+/* @implements 0x0459d0 us DrawColorStrip
+   WHAT IT DOES: draws a 2D quad as a four-vertex triangle strip with a colour per vertex.
+   HOW: takes a four-vertex block from the frame data, copies each vertex's x, y, z words and packs
+   its colour from four 0..1 float channels (r, g, b, a times 255, one byte each), then submits it
+   with GuDrawArray (triangle strip, colour 8888, float positions, 2D).
+   WAITS: no.
+   entry: a0 unused; x, y, z: four position words each; r, g, b, a: four channel floats each; ret.
+   exit: returns ret. Called by 0x04d3d8, which packs its float arguments into the arrays. */
+int DrawColorStrip(int a0, unsigned *x, unsigned *y, unsigned *z, float *r, float *g, float *b, float *a, int ret) {
+    ColorVertex *verts = (ColorVertex *)AllocFrameData(4 * sizeof(ColorVertex));
+    for (int i = 0; i < 4; i++) {
+        verts[i].x = x[i];
+        verts[i].y = y[i];
+        verts[i].z = z[i];
+        verts[i].color = (ChannelToByte(r[i]) & 0xff) | (ChannelToByte(g[i]) & 0xff) << 8 |
+                         (ChannelToByte(b[i]) & 0xff) << 16 | ChannelToByte(a[i]) << 24;
     }
-    f_116dfc(4, 0x80019c, 4, 0, t);
-    return r;
+    GuDrawArray(4, 0x80019c, 4, 0, verts);
+    return ret;
 }
 
-/* @draft 0x045c14 us f_045c14
-   WHAT IT DOES: allocates a 32-byte block, fills two 16-byte vertex records from three arrays of packed words (bytes copied to +4, +8, +12) and a color packed from four float arrays scaled by a constant (bytes at +0), submits it with f_116dfc and returns its ninth argument. */
-int f_045c14(int a0, unsigned *p0, unsigned *p1, unsigned *p2, float *q0, float *q1, float *q2, float *q3, int r) {
-    unsigned char *t = (unsigned char *)f_021b38(32);
-    unsigned char *d = t;
-    for (int i = 0; i < 2; i++, d += 16) {
-        unsigned v = p0[i];
-        d[6] = v >> 16;
-        d[7] = v >> 24;
-        d[4] = v;
-        d[5] = v >> 8;
-        v = p1[i];
-        d[10] = v >> 16;
-        d[11] = v >> 24;
-        d[8] = v;
-        d[9] = v >> 8;
-        v = p2[i];
-        d[13] = v >> 8;
-        d[14] = v >> 16;
-        d[15] = v >> 24;
-        d[12] = v;
-        unsigned c = cv3(q0[i]) & 0xff;
-        c |= (cv3(q1[i]) & 0xff) << 8;
-        c |= (cv3(q2[i]) & 0xff) << 16;
-        c |= cv3(q3[i]) << 24;
-        d[1] = c >> 8;
-        d[2] = c >> 16;
-        d[3] = c >> 24;
-        d[0] = c;
+/* @implements 0x045c14 us DrawColorLines
+   WHAT IT DOES: draws a 2D line between two vertices with a colour per vertex.
+   HOW: as DrawColorStrip with two vertices, submitted as GU lines (primitive 1).
+   WAITS: no.
+   entry: a0 unused; x, y, z: two position words each; r, g, b, a: two channel floats each; ret.
+   exit: returns ret. Called by 0x04d4c4. */
+int DrawColorLines(int a0, unsigned *x, unsigned *y, unsigned *z, float *r, float *g, float *b, float *a, int ret) {
+    ColorVertex *verts = (ColorVertex *)AllocFrameData(2 * sizeof(ColorVertex));
+    for (int i = 0; i < 2; i++) {
+        verts[i].x = x[i];
+        verts[i].y = y[i];
+        verts[i].z = z[i];
+        verts[i].color = (ChannelToByte(r[i]) & 0xff) | (ChannelToByte(g[i]) & 0xff) << 8 |
+                         (ChannelToByte(b[i]) & 0xff) << 16 | ChannelToByte(a[i]) << 24;
     }
-    f_116dfc(1, 0x80019c, 2, 0, t);
-    return r;
+    GuDrawArray(1, 0x80019c, 2, 0, verts);
+    return ret;
 }
 
 /* @draft 0x04afc8 us f_04afc8
@@ -8502,20 +8489,20 @@ T:
 }
 
 /* @draft 0x0463a4 us f_0463a4
-   WHAT IT DOES: unless the second argument exceeds 480 or the seventh is negative, packs four float components into one 32-bit color, builds a 20-byte record of ten 16-bit values from the integer arguments, passes the color to f_1181c0, submits the record with f_116dfc and returns 0. */
+   WHAT IT DOES: unless the second argument exceeds 480 or the seventh is negative, packs four float components into one 32-bit color, builds a 20-byte record of ten 16-bit values from the integer arguments, passes the color to f_1181c0, submits the record with GuDrawArray and returns 0. */
 int f_0463a4(float r, float g, float b, float a, int a0, int x, int p2, int p3, int p4, int p5, int p6, int p7, unsigned s0, unsigned s1, unsigned s2) {
     if ((x > 480) | (p6 < 0)) return 0;
-    unsigned c = cv4(r) & 0xff;
-    c |= (cv4(g) & 0xff) << 8;
-    c |= (cv4(b) & 0xff) << 16;
-    c |= cv4(a) << 24;
-    unsigned char *t = (unsigned char *)f_021b38(20);
+    unsigned c = ChannelToByte(r) & 0xff;
+    c |= (ChannelToByte(g) & 0xff) << 8;
+    c |= (ChannelToByte(b) & 0xff) << 16;
+    c |= ChannelToByte(a) << 24;
+    unsigned char *t = (unsigned char *)AllocFrameData(20);
     unsigned short v0 = p4, v1 = p5, v2 = x, v3 = p2, v4 = p3, v5 = s1, v6 = s2, v7 = p6, v8 = p7, v9 = s0;
     t[7] = v3 >> 8; t[17] = v8 >> 8; t[9] = v4 >> 8; t[19] = v9 >> 8; t[5] = v2 >> 8;
     t[15] = v7 >> 8; t[1] = v0 >> 8; t[11] = v5 >> 8; t[3] = v1 >> 8; t[13] = v6 >> 8;
     t[4] = v2; t[14] = v7; t[6] = v3; t[16] = v8; t[8] = v4; t[18] = v9; t[0] = v0; t[10] = v5; t[2] = v1; t[12] = v6;
     f_1181c0(c);
-    f_116dfc(6, 0x800102, 2, 0, t);
+    GuDrawArray(6, 0x800102, 2, 0, t);
     return 0;
 }
 
@@ -13256,9 +13243,9 @@ namespace swg9a {
 template <class T> static inline T &Y(void *p, int o) { return *(T *)((char *)p + o); }
 extern "C" {
 void f_023198(int, int);
-void *f_021b38(int);
+void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
 void f_1181c0(unsigned);
-void f_116dfc(int, int, int, int, void *);
+void GuDrawArray(int, int, int, int, void *);
 extern float D_1a2af0;
 static inline unsigned cvp(float f) { return (unsigned)(f * D_1a2af0); }
 void f_046620(void *, int);
@@ -13294,7 +13281,7 @@ void f_04ea4c(void *, void *, void *);
 void f_04e74c(void *, int);
 
 /* @draft 0x0455e8 us f_0455e8
-   WHAT IT DOES: unless the index argument (the last integer, after the twenty 16-bit values) is -1, packs the four trailing float components into one 32-bit color, calls f_023198 with the index, builds a 40-byte record of twenty 16-bit values stored as low/high byte pairs, passes the color to f_1181c0, submits the record with f_116dfc and returns 0. */
+   WHAT IT DOES: unless the index argument (the last integer, after the twenty 16-bit values) is -1, packs the four trailing float components into one 32-bit color, calls f_023198 with the index, builds a 40-byte record of twenty 16-bit values stored as low/high byte pairs, passes the color to f_1181c0, submits the record with GuDrawArray and returns 0. */
 int f_0455e8(int x0, unsigned short p1, unsigned short p2, unsigned short p3, unsigned short p4, unsigned short p5, unsigned short p6, unsigned short p7, unsigned short p8, unsigned short p9, unsigned short p10, unsigned short p11, unsigned short p12, unsigned short p13, unsigned short p14, unsigned short p15, unsigned short p16, unsigned short p17, unsigned short p18, unsigned short p19, unsigned short p20, int idx, float r, float g, float b, float a) {
     if (idx != -1) {
         unsigned c = cvp(r) & 0xff;
@@ -13302,14 +13289,14 @@ int f_0455e8(int x0, unsigned short p1, unsigned short p2, unsigned short p3, un
         c |= (cvp(b) & 0xff) << 16;
         c |= cvp(a) << 24;
         f_023198(idx, 0);
-        char *o = (char *)f_021b38(40);
+        char *o = (char *)AllocFrameData(40);
 #define PR(p, lo, hi) Y<unsigned char>(o, lo) = (p); Y<unsigned char>(o, hi) = (p) >> 8;
         PR(p1, 4, 5) PR(p2, 6, 7) PR(p3, 8, 9) PR(p4, 0, 1) PR(p5, 2, 3) PR(p6, 14, 15) PR(p7, 16, 17)
         PR(p8, 18, 19) PR(p9, 10, 11) PR(p10, 12, 13) PR(p11, 34, 35) PR(p12, 36, 37) PR(p13, 38, 39)
         PR(p14, 30, 31) PR(p15, 32, 33) PR(p16, 24, 25) PR(p17, 26, 27) PR(p18, 28, 29) PR(p19, 20, 21) PR(p20, 22, 23)
 #undef PR
         f_1181c0(c);
-        f_116dfc(4, 0x800102, 4, 0, o);
+        GuDrawArray(4, 0x800102, 4, 0, o);
     }
     return 0;
 }
@@ -13346,7 +13333,7 @@ int f_045f8c(int *st, char *e, int *tbl, int dl) {
         if (w) { *p++ = ((w >> 24) & 0xf) << 16 | 0x10000000; *p++ = (w & 0xffffff) | 0x0a000000; }
         st[0] = *(int *)(e + 124);
     }
-    char *t = (char *)f_021b38(80);
+    char *t = (char *)AllocFrameData(80);
     memcpy(t, e, 80);
     *p++ = D_1d2d78;
     *p++ = (((unsigned)t >> 24) & 0xf) << 16 | 0x10000000;

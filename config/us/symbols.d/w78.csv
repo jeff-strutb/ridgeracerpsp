@@ -1,0 +1,2 @@
+addr,name,evidence
+0x116dfc,GuDrawArray,"sceGuDrawArray(prim, vtype, count, indices, vertices): src/system/SwgPlayer.cpp DrawColorStrip (0x0459d0) passes 4 (triangle strip), 0x80019c (GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_2D), 4 vertices, no indices and the 64-byte vertex block from AllocFrameData; DrawColorLines (0x045c14) passes 1 (lines) and 2 vertices; GraphicsDraw.cpp 0x800100 / 0x800102 calls likewise"
