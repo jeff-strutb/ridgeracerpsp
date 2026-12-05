@@ -1088,7 +1088,12 @@ void CEngineSound::f_0c9bd8()
    Cycle 2026-11-16: ours ties pp to the car's pseudo (a1, car dies at pp); retail keeps car live
    past pp (h loaded after it). Tried reading h after the struct copy: car and pp split but car
    lands in a1, the h/cam loads sink below the copy, 16 words; reverted. Untried: keep h first but
-   use car again after the copy (e.g. read m2160 via a second car use). */
+   use car again after the copy (e.g. read m2160 via a second car use).
+   w81 (22.sched, -fsched-verbose=7): at t=4 the ready list is 12 (pp = car+1764, prio 35),
+   20 (h load, prio 37) and 28 (copy word 0 via car+1764, prio 40). h's 37 comes from its
+   anti-dependence on the copy's first store (29, prio 37): a float load may alias the Pos3
+   stores. So 28, 20, 12 issue in that order, car dies at 12 and pp takes its register. Retail
+   needs 12 before 20, i.e. h's chain below 35 or pp's above 37. */
 void CEngineSound::f_0c9d2c()
 {
     Pos3 *pp = &car->pos;

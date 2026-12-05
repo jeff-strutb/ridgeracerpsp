@@ -198,6 +198,12 @@ static inline void SetV(Vtx *q, int u, int v, int x, int y, int z)
 /* @draft 0x0e5394 us SetSparkQuadCorners
    DRAFT: same instructions and size; the register numbers of the byte constants and the order
    of the last corner's last two stores differ (18 words).
+   w81 (-da dump): local-alloc gives the shared 127 (pseudo 211, first set after the vertex
+   array offset 0x2a420 in v1 has died) v1, and -63/a/63/b then take a2/a3/t0/t1. Retail never
+   reuses v1 after the offset and puts 127 in a2, -63 a3, a t0, 63 t1, b t2: in retail 127's
+   life overlaps the offset's, so it is born earlier than ours. The last corner's z/u store
+   order (which one fills the call's delay slot) follows from the same register change in
+   sched2. The source form that makes 127 live that early is not found yet.
    WHAT IT DOES: Sets the corners of the spark quad: a square 126 wide, its height spanning
    one unit about the given offset. */
 void SetSparkQuadCorners(Fireworks *m, float v)

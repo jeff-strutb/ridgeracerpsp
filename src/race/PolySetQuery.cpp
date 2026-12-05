@@ -479,10 +479,15 @@ unsigned short f_0afc38(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
     return 0xffff;
 }
 
-/* @draft 0x0afebc us f_0afebc
+/* @implements 0x0afebc us f_0afebc
    WHAT IT DOES: Walks the triangles of one cell record and returns the first id whose triangle
    holds the point, or 0xffff for none.
-   Remaining difference: 15/48 words differ (was 21): `int i = 0` before the n1 test puts retail's `move s1,zero` in the prologue (prologue now word for word). Left: retail loads rec->base first in the loop body (before the argument moves; the copy of it sits in the bnezl slot at the loop end) and rec lives in a2, here the base load comes after the moves and rec is in a3 (a2 is taken by the argument move before rec dies). Retail's copy into the id is `move v0,v1`; every spelling tried gives `andi v0,v1,0xffff` (an unsigned short or int variable assigned from the HImode temp of rec->base: -fforce-mem makes the load a HImode pseudo and the zero_extend an andi) or another layout (sid assigned in if/else: 196 bytes). */
+   How it was matched (w81): the id is set in an if/else, so cse keeps rec->base and the id in
+   separate registers (with `x = base` first, x outlives base and cse makes it the canonical
+   register, losing retail's `move v0,v1`); there is no early return before the loop, so the
+   loop-entry test exits to the one `return 0xffff` and the blez slot takes the block address;
+   the id is an int masked with 0xffff, since an unsigned short assigned from a sum is narrowed
+   to a HImode add whose subreg operand goes second (retail adds the element first). */
 unsigned short f_0afebc(PolySet *p, const Vec4 *v, const Rec **recp)
 {
     const Rec *rec = *recp;
@@ -490,13 +495,13 @@ unsigned short f_0afebc(PolySet *p, const Vec4 *v, const Rec **recp)
     int i = 0;
     unsigned short sid;
 
-    if (rec->n1 <= 0)
-        return 0xffff;
     for (; i < rec->n1; i++) {
         unsigned short base = rec->base;
-        unsigned short x = base;
+        int x;
         if (i != 0)
-            x = (unsigned short)(((unsigned short *)blk)[i - 1] + base);
+            x = (((unsigned short *)blk)[i - 1] + base) & 0xffff;
+        else
+            x = base;
         sid = x;
         if (f_0b0910(p, v, &sid))
             return sid;
@@ -610,12 +615,13 @@ unsigned short f_0b0500(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
     return best;
 }
 
-/* @draft 0x0b07d4 us f_0b07d4
+/* @implements 0x0b07d4 us f_0b07d4
    WHAT IT DOES: Walks the triangles of one cell record (the ids are the record's base plus
    running deltas from the cell's table); each triangle that holds the point is tested by
    the height of its plane, and the one nearest the point's y (within 2000 units) is returned,
    or 0xffff for none.
-   Remaining difference: 17/79 words differ (was 25): `int i = 0` at the top, as f_0afebc. Left: the same base load / rec register / copy form as f_0afebc (retail: lhu v1,4(a2) first in the body, rec in a2, `move v0,v1` in the beqz slot). */
+   Matched (w81) by the same three points as f_0afebc: the id set in an if/else, an int id
+   masked with 0xffff, and no early return before the loop. */
 unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
 {
     const Rec *rec = *recp;
@@ -624,14 +630,14 @@ unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
     float bestd = 2000.0f;
     int i = 0;
 
-    if (rec->n1 <= 0)
-        return 0xffff;
     for (; i < rec->n1; i++) {
         unsigned short base = rec->base;
-        unsigned short x = base;
+        int x;
         unsigned short sid;
         if (i != 0)
-            x = (unsigned short)(((unsigned short *)blk)[i - 1] + base);
+            x = (((unsigned short *)blk)[i - 1] + base) & 0xffff;
+        else
+            x = base;
         sid = x;
         if (f_0b0910(p, v, &sid)) {
             float d = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid)) - v->y;

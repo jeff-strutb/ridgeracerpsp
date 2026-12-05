@@ -1013,7 +1013,17 @@ void EndSession(void)
    Remaining difference: control flow and every call match in order; the callee-saved
    registers are numbered one off from retail (this in s5, retail s4), the racer copy loops
    and the console list constructor are scheduled differently (both car lookups' null
-   branches now match retail). 6412 bytes against 6452. */
+   branches now match retail). 6412 bytes against 6452.
+   The register shift comes from the racer copy loops (w81): retail computes
+   &g_netSession.racers (lui/addiu .bss+0x69000) and the "%s" format address afresh in every
+   iteration, while ours has loop.c hoist them out of the loop. Hoisted, they hold a saved
+   register each (ours: %hi($LC41) in s7), and in the first st==12 loop %hi(g_netSession+112)
+   lands in t6 and is caller-saved around sprintf at 1072(sp). That save slot is our extra 16
+   frame bytes (1136 against 1120; the locals at 0..1060 sit at retail's offsets), and the
+   extra live pseudo moves every saved-register role up by one. What makes retail's loops
+   keep those addresses inside is not settled: the copy loop's shape (struct copy then the
+   present test) matches, so the next look is loop.c's movable decision for these sets
+   (-dL dump) against retail's insn count per loop. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();
