@@ -25,10 +25,11 @@ struct LeafReset {
 };
 extern struct LeafReset D_27eca4;
 
-/* @implements 0x0ec254 us f_0ec254
-   WHAT IT DOES: When a is 1 and b is 0xffff, clears the three words of the block at 0x27eca4
+/* @implements 0x0ec254 us __static_initialization_and_destruction_0
+   WHAT IT DOES: The static initialiser of this object file (the compiler's test: initialise when a is 1
+   and the priority b is 0xffff): constructs the three word block at 0x27eca4 by clearing it
    (retail stores the third before the second). */
-void f_0ec254(int a, int b)
+void __static_initialization_and_destruction_0(int a, int b)
 {
     int ok = (b == 0xffff) & (a == 1);
     if (ok) {
@@ -38,11 +39,11 @@ void f_0ec254(int a, int b)
     }
 }
 
-/* @implements 0x0ec288 us f_0ec288
-   WHAT IT DOES: Calls f_0ec254 with a = 1 and b = 0xffff. */
-void f_0ec288(void)
+/* @implements 0x0ec288 us _GLOBAL__I_
+   WHAT IT DOES: The startup entry of this object file: runs the static initialiser (1, 0xffff). */
+void _GLOBAL__I_(void)
 {
-    f_0ec254(1, 0xffff);
+    __static_initialization_and_destruction_0(1, 0xffff);
 }
 
 /* @implements 0x0ec2a8 us StartLeaves

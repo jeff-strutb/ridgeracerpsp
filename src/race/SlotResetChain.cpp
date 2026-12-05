@@ -8,14 +8,15 @@ void f_0bd39c(void *p);
 void f_0bd3d8(void *p);
 void f_0bd36c(void *p);
 void f_0bd3a4(void *p);
-void f_0bd328(int a, int b);
+void __static_initialization_and_destruction_0(int a, int b);
 }
 
 extern char D_2456e0[];
 
-/* @implements 0x0bd328 us f_0bd328
-   WHAT IT DOES: when a is 1 and b is 0xffff, resets the block at D_2456e0 through f_0bd36c. */
-extern "C" void f_0bd328(int a, int b)
+/* @implements 0x0bd328 us __static_initialization_and_destruction_0
+   WHAT IT DOES: The static initialiser of this object file (the compiler's test: initialise when a is 1
+   and the priority b is 0xffff): constructs the block at D_2456e0 through f_0bd36c. */
+extern "C" void __static_initialization_and_destruction_0(int a, int b)
 {
     if (b == 0xffff && a == 1) {
         f_0bd36c(D_2456e0);
@@ -50,9 +51,9 @@ extern "C" void f_0bd3d8(void *p)
 {
 }
 
-/* @implements 0x0bd3e0 us f_0bd3e0
-   WHAT IT DOES: calls f_0bd328 with a = 1 and b = 0xffff. */
-extern "C" void f_0bd3e0(void)
+/* @implements 0x0bd3e0 us _GLOBAL__I_
+   WHAT IT DOES: The startup entry of this object file: runs the static initialiser (1, 0xffff). */
+extern "C" void _GLOBAL__I_(void)
 {
-    f_0bd328(1, 0xffff);
+    __static_initialization_and_destruction_0(1, 0xffff);
 }
