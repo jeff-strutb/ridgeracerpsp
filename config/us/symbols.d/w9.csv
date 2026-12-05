@@ -66,3 +66,11 @@ addr,name,evidence
 0x1d1a94,g_raceSettingWords,two words CGameSaveData::ApplySettings (0x01959c) sets from the save's m12[0] and m12[1] ("the two race settings words")
 0x1d1528,g_optionScriptRanges,short table the option mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes (the script interpreter 0x099948 reads table[state].start/end)
 0x1d1574,g_optionScriptCode,byte table the option mode job constructor stores in CModeJob's script code pointer (+56): the script commands the interpreter 0x099948 reads
+0x01ad04,_Z9StartLoadP11MemorySticki,MemoryStick method: starts loading the game, opens the load dialog automatic or with confirm (src/sequence/GameSaveData.cpp f_01ad04)
+0x01ae50,_Z8StepLoadP11MemoryStick,MemoryStick method: runs the load dialog for a frame, returns whether it has closed (src/sequence/GameSaveData.cpp f_01ae50)
+0x078794,_Z16InitSaveMenuDataPv,Select::CSaveMenuData::Init (src/sequence/MenuData.cpp): sets the menu id 11 and clears both flags; called on the notice object by the save and load mode job's states
+0x1d146c,g_saveLoadScriptRanges,short table the save and load mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes
+0x1d1498,g_saveLoadScriptCode,byte table the save and load mode job constructor stores in CModeJob's script code pointer (+56)
+0x006018,WasStickInserted,returns whether a memory stick has been inserted since the flag was last cleared (src/system/MemoryStickEvent.c f_006018); the save mode jobs treat true as a stick needing attention
+0x237cc8,g_autoSave,address of m15704 of the saved game (0x233f70 + 15704): the options screen's boolean (Options +28) that the options and save and load mode jobs copy to and from the screen, clear after a message dialog and test before auto saving (GameSaveData f_0194c4 only compares the save when it is set)
+0x237cfc,g_gameSaved,address of m15756 of the saved game (0x233f70 + 15756): set to 1 by the memory stick save step (0x01abf4) when a save succeeded; the mode jobs test it before asking for a delete confirmation
