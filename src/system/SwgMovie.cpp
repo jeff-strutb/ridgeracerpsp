@@ -248,13 +248,13 @@ struct MovieController {
     void SetCxform(const Cxform &c);
     void Update(const Matrix *parent);
     /* members defined in the next object file (the commands queued below point at them) */
-    void f_15f1bc(const float &, const float &);
-    void f_15f6dc();
-    void f_15f6f8();
-    void f_15f714(const int &);
-    void f_15f754();
-    void f_15f798();
-    void f_15f7dc(const int &);
+    void SetPosition(const float &, const float &);
+    void Stop();
+    void Play();
+    void GotoFrame(const int &);
+    void NextFrame();
+    void PrevFrame();
+    void GotoLabel(const int &);
 };
 
 struct Movie {
@@ -324,19 +324,19 @@ struct Movie {
     bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v);
 
     bool QueueTranslate(int id, float x, float y, bool imm);
-    bool f_15c870(int id, float x, float y, bool imm);
+    bool QueueSetPosition(int id, float x, float y, bool imm);
     bool QueueRotate(int id, float degrees, bool imm);
     bool QueueScale(int id, float x, float y, bool imm);
     bool QueueSetScale(int id, float x, float y, bool imm);
     bool QueueSetMatrix(int id, const Matrix &m, bool imm);
     bool QueueSetAlpha(int id, float a, bool imm);
     bool QueueSetCxform(int id, const Cxform &c, bool imm);
-    bool f_15ced4(int id, bool imm);
-    bool f_15cef8(int id, bool imm);
-    bool f_15d0ac(int id, int v, bool imm);
-    bool f_15d0dc(int id, bool imm);
-    bool f_15d100(int id, bool imm);
-    bool f_15d124(int id, int v, bool imm);
+    bool QueueStop(int id, bool imm);
+    bool QueuePlay(int id, bool imm);
+    bool QueueGotoFrame(int id, int v, bool imm);
+    bool QueueNextFrame(int id, bool imm);
+    bool QueuePrevFrame(int id, bool imm);
+    bool QueueGotoLabel(int id, int v, bool imm);
     bool QueueSetVisible(int id, bool v, bool imm);
     void f_15c200();
     void *f_15c35c(int a, int b, int c, int d);
@@ -985,15 +985,15 @@ bool Movie::QueueTranslate(int id, float x, float y, bool imm)
     return ApplyAndQueue(id, imm, &MovieController::Translate, x, y);
 }
 
-/* @implements 0x15c870 us _ZN3swg5Movie8f_15c870Eiffb
-   WHAT IT DOES: Queues a two-float call of the movie object (a member defined in the next object file).
+/* @implements 0x15c870 us _ZN3swg5Movie16QueueSetPositionEiffb
+   WHAT IT DOES: Queues MovieController::SetPosition (move the clip to x, y) for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15c870(int id, float x, float y, bool imm)
+bool Movie::QueueSetPosition(int id, float x, float y, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f1bc, x, y);
+    return ApplyAndQueue(id, imm, &MovieController::SetPosition, x, y);
 }
 
 /* @implements 0x15ca34 us _ZN3swg5Movie11QueueRotateEifb
@@ -1062,70 +1062,70 @@ bool Movie::QueueSetCxform(int id, const Cxform &c, bool imm)
     return ApplyAndQueue(id, imm, &MovieController::SetCxform, c);
 }
 
-/* @implements 0x15ced4 us _ZN3swg5Movie8f_15ced4Eib
-   WHAT IT DOES: Queues a no-argument call of the movie object (next object file).
+/* @implements 0x15ced4 us _ZN3swg5Movie9QueueStopEib
+   WHAT IT DOES: Queues MovieController::Stop for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15ced4(int id, bool imm)
+bool Movie::QueueStop(int id, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f6dc);
+    return ApplyAndQueue(id, imm, &MovieController::Stop);
 }
 
-/* @implements 0x15cef8 us _ZN3swg5Movie8f_15cef8Eib
-   WHAT IT DOES: Queues a no-argument call of the movie object (next object file).
+/* @implements 0x15cef8 us _ZN3swg5Movie9QueuePlayEib
+   WHAT IT DOES: Queues MovieController::Play for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15cef8(int id, bool imm)
+bool Movie::QueuePlay(int id, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f6f8);
+    return ApplyAndQueue(id, imm, &MovieController::Play);
 }
 
-/* @implements 0x15d0ac us _ZN3swg5Movie8f_15d0acEiib
-   WHAT IT DOES: Queues a one-int call of the movie object (next object file).
+/* @implements 0x15d0ac us _ZN3swg5Movie14QueueGotoFrameEiib
+   WHAT IT DOES: Queues MovieController::GotoFrame for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15d0ac(int id, int v, bool imm)
+bool Movie::QueueGotoFrame(int id, int v, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f714, v);
+    return ApplyAndQueue(id, imm, &MovieController::GotoFrame, v);
 }
 
-/* @implements 0x15d0dc us _ZN3swg5Movie8f_15d0dcEib
-   WHAT IT DOES: Queues a no-argument call of the movie object (next object file).
+/* @implements 0x15d0dc us _ZN3swg5Movie14QueueNextFrameEib
+   WHAT IT DOES: Queues MovieController::NextFrame for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15d0dc(int id, bool imm)
+bool Movie::QueueNextFrame(int id, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f754);
+    return ApplyAndQueue(id, imm, &MovieController::NextFrame);
 }
 
-/* @implements 0x15d100 us _ZN3swg5Movie8f_15d100Eib
-   WHAT IT DOES: Queues a no-argument call of the movie object (next object file).
+/* @implements 0x15d100 us _ZN3swg5Movie14QueuePrevFrameEib
+   WHAT IT DOES: Queues MovieController::PrevFrame for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15d100(int id, bool imm)
+bool Movie::QueuePrevFrame(int id, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f798);
+    return ApplyAndQueue(id, imm, &MovieController::PrevFrame);
 }
 
-/* @implements 0x15d124 us _ZN3swg5Movie8f_15d124Eiib
-   WHAT IT DOES: Queues a one-int call of the movie object (next object file).
+/* @implements 0x15d124 us _ZN3swg5Movie14QueueGotoLabelEiib
+   WHAT IT DOES: Queues MovieController::GotoLabel for the clip with the id.
    HOW: forwards to the queue function with the pointer-to-member constant for the call and the
    arguments passed by reference.
    WAITS: no
    entry: a0 this, a1 command id, then the call's arguments and the immediate flag; exit: v0 queued/ok */
-bool Movie::f_15d124(int id, int v, bool imm)
+bool Movie::QueueGotoLabel(int id, int v, bool imm)
 {
-    return ApplyAndQueue(id, imm, &MovieController::f_15f7dc, v);
+    return ApplyAndQueue(id, imm, &MovieController::GotoLabel, v);
 }
 
 /* @implements 0x15d2e4 us _ZN3swg5Movie15QueueSetVisibleEibb

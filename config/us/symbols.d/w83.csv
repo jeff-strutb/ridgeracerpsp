@@ -69,3 +69,6 @@ addr,name,evidence
 0x1137cc,Sound3DKeyOn,"src/sound/Sound3DPlay.cpp doc: starts a sound of a named bank at a position with start settings and a volume; DjCheck's KeyOn3D debug line prints its result"
 0x113ff8,Sound3DMove,"src/sound/Sound3DPlay.cpp doc: moves a playing sound to a new position"
 0x1140f4,Sound3DKeyOff,"src/sound/Sound3DPlay.cpp doc: stops a sound (nuSoundKeyOff)"
+0x15f1bc,_ZN3swg15MovieController11SetPositionERKfS2_,"SwgMovieController.cpp tags 0x15f1bc SetPosition; Movie::QueueSetPosition (SwgMovie.cpp) queues it through ApplyAndQueue, whose pointer-to-member type takes const float references"
+0x15f714,_ZN3swg15MovieController9GotoFrameERKi,"SwgMovieController.cpp tags 0x15f714 GotoFrame; Movie::QueueGotoFrame queues it through ApplyAndQueue's const int reference pointer-to-member"
+0x15f7dc,_ZN3swg15MovieController9GotoLabelERKi,"SwgMovieController.cpp tags 0x15f7dc GotoLabel; Movie::QueueGotoLabel queues it through ApplyAndQueue's const int reference pointer-to-member"
