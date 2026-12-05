@@ -391,7 +391,15 @@ extern "C" float f_0fe064(void *car, int k)
    and 1.0 by the speed at +108.
    The clamp of the ratio to 1.0 is an if over a 1.0 default (from an earlier helper's draft):
    the conditional expression costs 4 bytes (564 vs 560). That draft also swapped the +1804
-   state's 1 and 2, which retail does not (it stores 2 when 1.0 <= ratio). */
+   state's 1 and 2, which retail does not (it stores 2 when 1.0 <= ratio).
+   Remaining difference (28 of 140 words, was 61): from the second table lookup on, the 2000.0
+   constant is f1 here and the difference is f2; retail has them the other way, and the later FP
+   registers follow. The constant is a block-local pseudo (local-alloc, takes f1 first); the
+   difference is global. Why retail's constant is not allocated before it is not found.
+   Found: the ratio's min with 1.0 is `if (f20 < f2)` on the variable (no separate constant
+   pseudo, so nothing is held in a call-saved FPR over the call); the first difference and the
+   product are separate variables (a variable set twice is not tied to its source load, the
+   subtraction then leaves its destination out of place). */
 extern "C" void f_0fe674(void *car)
 {
     char *ph = (char *)car + 5792;
@@ -399,25 +407,26 @@ extern "C" void f_0fe674(void *car)
     if (WR(car, 9916) == 2 && WR(car, 9912) == 0) {
         char *p = *(char **)s;
         float f3 = FR(s, 40);
-        float f0 = FR(p, 144) - 1000.0f;
-        if (f0 < f3) {
-            float f1 = f3 - f0;
+        float d1 = FR(p, 144) - 1000.0f;
+        if (d1 < f3) {
+            float f1 = f3 - d1;
             if (!(f1 < 1000.0f))
                 f1 = 1000.0f;
-            f0 = f1 * 0.0010000000475f;
+            float f0 = f1 * 0.0010000000475f;
             f0 = f0 * 3.0f;
-            FR(s, 104) = f0;
             FR(s, 100) = f0;
+            FR(s, 104) = f0;
         }
         char *q = *(char **)s;
-        f0 = FR(q, 144) - 2000.0f;
+        float f1;
+        float f0 = FR(q, 144) - 2000.0f;
         float f20 = 0.0f;
         if (WR(s, 16) == 0) {
-            float f1 = f3 - f0;
+            f1 = f3 - f0;
             if (0.0f <= f1 && f1 <= 2000.0f) {
                 f20 = f1 / 1000.0f;
                 float f2 = 1.0f;
-                if (f20 < 1.0f)
+                if (f20 < f2)
                     f2 = f20;
                 f2 = f2 * 0.5f;
                 f20 = f2 + 0.5f;
@@ -451,8 +460,8 @@ extern "C" void f_0fe674(void *car)
             FR(s, 24) = 1.0f;
         }
         if (0.0f < FR(s, 108)) {
-            FR(s, 24) = 1.0f;
             FR(s, 104) = 0.0f;
+            FR(s, 24) = 1.0f;
         }
     }
 }
