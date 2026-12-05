@@ -13,3 +13,4 @@ addr,name,evidence
 0x1d827c,_ZNSt6locale13_S_categoriesE,array of the 6 LC_* names walked by locale::locale(const char*) 0x135b1c: each is the getenv argument (strings "LC_CTYPE", ...)
 0x28cb98,_ZNSt6locale10_S_classicE,the classic locale's _Impl pointer: locale::classic() 0x1373e0 tests it and stores the new _Impl there
 0x28cb9c,_ZNSt6locale9_S_globalE,the global locale's _Impl pointer: locale::classic() stores it right after _S_classic; locale::global() 0x137010 swaps it
+0x1d8278,_ZNSt10__num_base12_S_atoms_outE,pointer to the output digit table ("-+xX0123456789abcdef0123456789ABCDEF") read by the __locale_cache<numpunct<char> > constructors (0x13bfc4 widens it through ctype) 

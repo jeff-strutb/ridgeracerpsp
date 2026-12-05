@@ -14,10 +14,15 @@ namespace std {
   template class moneypunct_byname<char, true>;
   template class money_get<char, istreambuf_iterator<char> >;
   template class money_put<char, ostreambuf_iterator<char> >;
+  template class __locale_cache<numpunct<char> >;
   template class numpunct<char>;
   template class numpunct_byname<char>;
   template class num_get<char, istreambuf_iterator<char> >;
   template class num_put<char, ostreambuf_iterator<char> >;
+  template ostreambuf_iterator<char> num_put<char, ostreambuf_iterator<char> >::_M_convert_int<long>(ostreambuf_iterator<char>, ios_base&, char, char, char, long) const;
+  template ostreambuf_iterator<char> num_put<char, ostreambuf_iterator<char> >::_M_convert_int<unsigned long>(ostreambuf_iterator<char>, ios_base&, char, char, char, unsigned long) const;
+  template ostreambuf_iterator<char> num_put<char, ostreambuf_iterator<char> >::_M_convert_int<long long>(ostreambuf_iterator<char>, ios_base&, char, char, char, long long) const;
+  template ostreambuf_iterator<char> num_put<char, ostreambuf_iterator<char> >::_M_convert_int<unsigned long long>(ostreambuf_iterator<char>, ios_base&, char, char, char, unsigned long long) const;
   template class __timepunct<char>;
   template class time_put<char, ostreambuf_iterator<char> >;
   template class time_put_byname<char, ostreambuf_iterator<char> >;
@@ -1103,6 +1108,46 @@ namespace std {
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
+/* @implements 0x141cb0 us _ZNKSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE14_M_convert_intIlEES3_S3_RSt8ios_basecccT_
+   WHAT IT DOES: libstdc++ 3.3.3 compatibility member num_put<char>::_M_convert_int<long>(iter, io, fill, mod, modl, value): formats the integer through printf and writes it out.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x141d78 us _ZNKSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE14_M_convert_intImEES3_S3_RSt8ios_basecccT_
+   WHAT IT DOES: libstdc++ 3.3.3 compatibility member num_put<char>::_M_convert_int<unsigned long>(iter, io, fill, mod, modl, value): formats the integer through printf and writes it out.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x141e40 us _ZNKSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE14_M_convert_intIxEES3_S3_RSt8ios_basecccT_
+   WHAT IT DOES: libstdc++ 3.3.3 compatibility member num_put<char>::_M_convert_int<long long>(iter, io, fill, mod, modl, value): formats the integer through printf and writes it out.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x141f18 us _ZNKSt7num_putIcSt19ostreambuf_iteratorIcSt11char_traitsIcEEE14_M_convert_intIyEES3_S3_RSt8ios_basecccT_
+   WHAT IT DOES: libstdc++ 3.3.3 compatibility member num_put<char>::_M_convert_int<unsigned long long>(iter, io, fill, mod, modl, value): formats the integer through printf and writes it out.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x147168 us _ZSt16__convert_from_vIlEiPciPKcT_RKPii
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<long>(char*, int, char const*, long, int* const&, int): formats the value with sprintf under the C locale.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x147258 us _ZSt16__convert_from_vImEiPciPKcT_RKPii
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<unsigned long>(char*, int, char const*, unsigned long, int* const&, int): formats the value with sprintf under the C locale.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x147348 us _ZSt16__convert_from_vIxEiPciPKcT_RKPii
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<long long>(char*, int, char const*, long long, int* const&, int): formats the value with sprintf under the C locale.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
+/* @implements 0x14744c us _ZSt16__convert_from_vIyEiPciPKcT_RKPii
+   WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__convert_from_v<unsigned long long>(char*, int, char const*, unsigned long long, int* const&, int): formats the value with sprintf under the C locale.
+   HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
+   WAITS: no
+   entry: see the template; exit: see the template */
 /* @implements 0x147550 us _ZSt13__int_to_charIcmEiPT_iT0_PKS0_St13_Ios_Fmtflagsb
    WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: int std::__int_to_char<char, unsigned long>(char*, int, unsigned long, char const*, std::_Ios_Fmtflags, bool).
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
@@ -1143,6 +1188,30 @@ namespace std {
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.
    WAITS: no
    entry: see the template; exit: see the template */
+/* @implements 0x13b82c us _ZNSt14__locale_cacheISt8numpunctIcEEC2ERKSt6locale
+   WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > constructor (base object): copies the decimal point, thousands separator, grouping and the true/false names of the locale's numpunct into the cache.
+   HOW: the library template body from the compiler's own <locale> headers.
+   WAITS: no */
+/* @implements 0x13bc04 us _ZNSt14__locale_cacheISt8numpunctIcEEC1ERKSt6locale
+   WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > the same constructor (complete object version).
+   HOW: the library template body from the compiler's own <locale> headers.
+   WAITS: no */
+/* @implements 0x13bfc4 us _ZNSt14__locale_cacheISt8numpunctIcEEC2ERKSt6localeb
+   WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > constructor (base object): takes the numpunct facet's fields and the widened digits from the locale's ctype (cache variant with the flag).
+   HOW: the library template body from the compiler's own <locale> headers.
+   WAITS: no */
+/* @implements 0x13c068 us _ZNSt14__locale_cacheISt8numpunctIcEEC1ERKSt6localeb
+   WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > the same constructor (complete object version).
+   HOW: the library template body from the compiler's own <locale> headers.
+   WAITS: no */
+/* @implements 0x13c10c us _ZNSt14__locale_cacheISt8numpunctIcEED2Ev
+   WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > destructor (base object).
+   HOW: the library template body from the compiler's own <locale> headers.
+   WAITS: no */
+/* @implements 0x13c224 us _ZNSt14__locale_cacheISt8numpunctIcEED0Ev
+   WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > deleting destructor.
+   HOW: the library template body from the compiler's own <locale> headers.
+   WAITS: no */
 /* @implements 0x13c198 us _ZNSt14__locale_cacheISt8numpunctIcEED1Ev
    WHAT IT DOES: libstdc++ 3.3.3 locale-inst instantiation: std::__locale_cache<std::numpunct<char> >::~__locale_cache().
    HOW: the library template body from the compiler's own <locale> headers, instantiated for char.

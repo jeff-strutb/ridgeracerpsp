@@ -11,10 +11,30 @@ public:
     unsigned flags;
 };
 
+class locale {
+public:
+    class id {
+    public:
+        id();
+    private:
+        unsigned _M_index;
+    };
+};
+
 struct __num_base {
     static void _S_format_float(const ios_base &io, char *fptr, char mod);
     static void _S_format_int(const ios_base &io, char *fptr, char mod, char modl);
 };
+
+/* @implements 0x1377f0 us _ZNSt6locale2idC2Ev
+   WHAT IT DOES: the constructor of a facet's id object: does nothing (the index is filled in on first use).
+   WAITS: no
+   entry: this; exit: nothing */
+/* @implements 0x1377f8 us _ZNSt6locale2idC1Ev
+   WHAT IT DOES: the same constructor (complete object version). */
+locale::id::id()
+{
+}
 
 /* @implements 0x137800 us _ZNSt10__num_base15_S_format_floatERKSt8ios_basePcc
    WHAT IT DOES: writes the printf format for a floating point value, e.g. "%+#.*Lf".
@@ -45,7 +65,7 @@ void __num_base::_S_format_float(const ios_base &io, char *fptr, char mod)
     *fptr = '\0';
 }
 
-/* @implements 0x1378b8 us _ZNSt10__num_base13_S_format_intERKSt8ios_basePcc
+/* @implements 0x1378b8 us _ZNSt10__num_base13_S_format_intERKSt8ios_basePccc
    WHAT IT DOES: writes the printf format for an integer, e.g. "%+#lx".
    HOW: '%', '+' for showpos, '#' for showbase, 'l', the optional modifier modl, then
    the conversion: o for octal, x or X for hex (X when uppercase), else mod.
