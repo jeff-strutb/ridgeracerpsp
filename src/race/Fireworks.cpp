@@ -24,7 +24,7 @@ float f_0e420c(float x);
 float f_0e422c(float x);
 float f_0e424c(float x);
 float f_0e426c(float x);
-unsigned int *f_0249a0(CInfo *info, unsigned int *p);
+unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
 unsigned int *f_0cc584(void *view, unsigned int *p);
 Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
 void SetIdentityTransform(void);
@@ -435,7 +435,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
     *p++ = 0xdf0000aa;
     *p++ = 0xdbff0306;
     *p++ = 0x22000000;
-    p = f_0249a0(((CInfo **)m)[c->infoIndex], p);
+    p = WriteTextureSelect(((CInfo **)m)[c->infoIndex], p);
     *p++ = 0x1e000001;
     *p++ = 0x55ffffff;
     *p++ = 0x580000ff;

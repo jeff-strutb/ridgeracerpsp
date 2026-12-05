@@ -18,8 +18,8 @@ void *memalign(unsigned int align, unsigned int size);
 int puts(const char *fmt, ...);
 void f_115e98(void);
 void GuTerm(void);
-void f_115f8c(int cid, void *list, int size);
-void f_116258(void);
+void GuStart(int cid, void *list, int size);
+void GuFinish(void);
 int f_1165c4(void);
 void f_1165dc(int mode, int what);
 void f_1164c8(void *list);
@@ -109,7 +109,7 @@ void InitGraphics(unsigned int size)
         abort();
     }
     f_115e98();
-    f_115f8c(0, g_displayLists[0], g_displayListSize);
+    GuStart(0, g_displayLists[0], g_displayListSize);
     g_displayBufferIndex = 0;
     f_117b98(1, 0, 512);
     g_pixelFormat = 1;
@@ -164,7 +164,7 @@ void InitGraphics(unsigned int size)
     SetGeMatrix(2, g_identityMatrix);
     SetGeMatrix(3, g_identityMatrix);
     f_117e34(1);
-    f_116258();
+    GuFinish();
     f_1165dc(0, 0);
     sceDisplayWaitVblankStart();
     g_displayListIndex = 0;
@@ -205,7 +205,7 @@ void CloseCallList(unsigned int *p)
    WHAT IT DOES: starts recording a call list into the open chunk of this frame's buffer. */
 void BeginCallList(void)
 {
-    f_115f8c(1, g_openChunk + 1, g_displayListSize);
+    GuStart(1, g_openChunk + 1, g_displayListSize);
 }
 
 /* The end of a recorded call list: link the open chunk to a new chunk after the list, then
@@ -213,7 +213,7 @@ void BeginCallList(void)
 static inline void EndList(void)
 {
     Link((char *)g_openChunk + f_1165c4() + 64);
-    f_116258();
+    GuFinish();
 }
 
 /* @implements 0x021750 us _Z11EndCallListv
@@ -295,7 +295,7 @@ void BeginTargetCallList(int psm, unsigned int width, int height, unsigned int f
 {
     unsigned int bw;
 
-    f_115f8c(1, g_openChunk + 1, g_displayListSize);
+    GuStart(1, g_openChunk + 1, g_displayListSize);
     bw = (width + 63) >> 6 << 6;
     f_117c90(psm, fbp, bw);
     if (zbp) {
@@ -373,12 +373,12 @@ void FlipFrame(void)
     *g_openChunk = 0;
     p = (unsigned int *)g_displayLists[g_displayListIndex];
     p = ChunkLinkAddress(p);
-    f_115f8c(0, g_openChunk + 1, g_displayListSize);
+    GuStart(0, g_openChunk + 1, g_displayListSize);
     while (*p) {
         f_1164c8(p + 1);
         p = (unsigned int *)*p;
     }
-    f_116258();
+    GuFinish();
     SwapDisplayList();
 }
 
@@ -487,7 +487,7 @@ void SwitchPixelFormat(int psm, unsigned int fill)
     for (i = 0; i < 0x44000; i++)
         *v++ = fill;
     list = memalign(64, 1024);
-    f_115f8c(0, list, 1024);
+    GuStart(0, list, 1024);
     if (psm == 3) {
         f_117b98(3, 0, 512);
         g_bufferOffsets[0] = 0;
@@ -510,7 +510,7 @@ void SwitchPixelFormat(int psm, unsigned int fill)
         g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x88000;
     }
     g_pixelFormat = psm;
-    f_116258();
+    GuFinish();
     f_1165dc(0, 0);
     FlipFrame();
     free(list);

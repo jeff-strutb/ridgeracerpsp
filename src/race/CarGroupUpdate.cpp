@@ -161,12 +161,12 @@ struct CarState {
     void f_084ffc(CarState *s);
 };
 
-/* The race packet object (D_241804) and the game packet processor (D_241760). */
+/* The race packet object (D_241804) and the game packet processor (g_gamePacketProc). */
 struct CNetRacePacket {
     int f_084048(unsigned int ch, CarState *car, char *b);
 };
 extern CNetRacePacket D_241804;
-extern int D_241760;
+extern int g_gamePacketProc;
 extern int D_2466fc;
 extern int D_2466e0[8];
 
@@ -448,7 +448,7 @@ struct BufState : CarState {
    from the smoothed state. With flag set it takes each car's state for sending, and counts
    down a 60 frame timer (D_2466e0) restarted whenever the car's position changed.
    DRAFT: the control flow matches (1292 of 1340 bytes); retail hoists the high halves of
-   D_2466fc and D_241760 out of the car loop but not that of D_241804, recomputes the three
+   D_2466fc and g_gamePacketProc out of the car loop but not that of D_241804, recomputes the three
    buffer addresses after the guards instead of sharing them, and orders the stores of the
    state reset differently, which changes most registers. */
 void f_0c38f8(int n, CCar *cars, int flag)
@@ -488,11 +488,11 @@ void f_0c38f8(int n, CCar *cars, int flag)
                         current[i].m20 = 0;
                         car->m10140 = 0;
                     }
-                    newest[i].f_084bd8(D_241760 - l.t);
+                    newest[i].f_084bd8(g_gamePacketProc - l.t);
                     current[i].f_084ffc(&newest[i]);
                 } else if (!car->m10140) {
                     newest[i] = previous[i];
-                    newest[i].f_084bd8(D_241760 - car->m10136);
+                    newest[i].f_084bd8(g_gamePacketProc - car->m10136);
                 }
                 if (!car->m10140) {
                     current[i].f_084cf4(&newest[i]);

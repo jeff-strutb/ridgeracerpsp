@@ -70,7 +70,7 @@ struct SoundConfig {
     float attenuationRange;
 };
 
-extern "C" SoundConfig D_27f674;
+extern "C" SoundConfig g_busDefs;
 
 /* A value is a float when it has a '.' or an 'f' in it. */
 static inline int IsFloat(const char *s)
@@ -112,7 +112,7 @@ int f_10e198(const char *text)
 {
     char name[16];
     CReader r(text, "//end of");
-    SoundConfig *c = &D_27f674;
+    SoundConfig *c = &g_busDefs;
     const char *s;
     int i;
 

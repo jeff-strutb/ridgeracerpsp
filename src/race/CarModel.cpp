@@ -15,10 +15,10 @@ void f_026e5c(void *res);
 void f_026ed8(void *res);
 void f_026efc(void *g);
 void f_026f70(void *res);
-int f_024fb4(void *model);
-void f_025118(void *model, int anim);
-void f_025154(void *model, int anim, int arg);
-int f_02347c(int);
+int SetupModel(void *model);
+void DrawPart(void *model, int anim);
+void DrawPartFaded(void *model, int anim, int arg);
+int FindTextureInfo(int);
 void f_028d94(void *m);
 void f_028e9c(void *m);
 void PlaneFromPointNormal(void *out, void *pos, void *vel);
@@ -382,7 +382,7 @@ int CCarModel::f_01dbc4(CModelHeader *data, int a, int b, int colour)
         return 0;
     model.data = data;
     CModel *m = &model;
-    if (!f_024fb4(m))
+    if (!SetupModel(m))
         return 0;
     table.on = model.data->m40;
     f_026efc(&table);
@@ -1083,21 +1083,21 @@ void CCarModel::ComputeShadowVectors()
    WHAT IT DOES: Starts the model's current animation. */
 void CCarModel::f_01ee78()
 {
-    f_025118(&model, anim);
+    DrawPart(&model, anim);
 }
 
 /* @implements 0x01ee98 us f_01ee98
    WHAT IT DOES: Starts the second variant of the model's current animation. */
 void CCarModel::f_01ee98()
 {
-    f_025118(&model, anim + 4);
+    DrawPart(&model, anim + 4);
 }
 
 /* @implements 0x01eebc us f_01eebc
    WHAT IT DOES: Passes a value to the model's current animation. */
 void CCarModel::f_01eebc(int arg)
 {
-    f_025154(&model, anim, arg);
+    DrawPartFaded(&model, anim, arg);
 }
 
 /* @draft 0x01eee4 us f_01eee4
@@ -1186,7 +1186,7 @@ levels:
 void CCarModel::f_01f234(int a)
 {
     CModel *m = &model;
-    m->m12 = f_02347c(a);
+    m->m12 = FindTextureInfo(a);
 }
 
 /* @draft 0x01f264 us f_01f264

@@ -85,7 +85,7 @@ extern "C" char g_mapManager[];
 extern "C" unsigned int D_27f0b0;
 extern "C" unsigned int *D_27f0b4_ptr;
 extern "C" unsigned int D_1b0550[];
-extern "C" unsigned int *f_0249a0(void *info, unsigned int *p);
+extern "C" unsigned int *WriteTextureSelect(void *info, unsigned int *p);
 extern "C" unsigned int *f_0fea50(const Mat43 *m, unsigned int *p, unsigned int flags);
 extern "C" unsigned int *f_0fed1c(unsigned int *p);
 extern "C" float floorf(float x);
@@ -161,7 +161,7 @@ extern "C" unsigned int *f_0fed54(int idx, const Mat43 *mat, unsigned int *p, un
         for (unsigned int j = 0; j < pt->count; j++) {
             SubRec *sr = pt->sub[j];
             if (sr->key != D_27f0b0) {
-                p = f_0249a0(sr, p);
+                p = WriteTextureSelect(sr, p);
                 D_27f0b0 = sr->key;
             }
             *p++ = 0x1e000000;
@@ -197,7 +197,7 @@ extern "C" unsigned int *f_0ff0ec(int idx, const Mat43 *mat, unsigned int *p, un
         for (unsigned int j = 0; j < pt->count; j++) {
             SubRec *sr = pt->sub[j];
             if (sr->key != D_27f0b0) {
-                p = f_0249a0(sr, p);
+                p = WriteTextureSelect(sr, p);
                 D_27f0b0 = sr->key;
             }
             *p++ = 0x1e000001;
@@ -232,7 +232,7 @@ extern "C" unsigned int *f_0ff388(int idx, const Mat43 *mat, unsigned int *p, un
         for (unsigned int j = 0; j < pt->count; j++) {
             SubRec *sr = pt->sub[j];
             if (sr->key != D_27f0b0) {
-                p = f_0249a0(sr, p);
+                p = WriteTextureSelect(sr, p);
                 D_27f0b0 = sr->key;
             }
             *p++ = 0x1e000000;

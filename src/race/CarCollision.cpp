@@ -9,7 +9,7 @@ extern "C" {
 void WrapAngleSplitTurn(void *a);
 void f_09b394(int angle, float *x, float *y);
 float Atan2Poly(float z, float x);
-float f_09a218(float a);
+float TanPoly(float a);
 float Vec3LengthInl(const void *v);
 void *Vec3AddInl(void *d, const void *a, const void *b);
 void *Vec3SubInl(void *d, const void *a, const void *b);
@@ -310,7 +310,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
                 depth = (bz[j] < bz[jm] ? bz[j] : bz[jm]) - az[i];
             } else {
                 float ang = Atan2Poly(bz[jm] - bz[j], bx[jm] - bx[j]);
-                depth = bz[j] + (ax[i] - bx[j]) * f_09a218(ang) - az[i];
+                depth = bz[j] + (ax[i] - bx[j]) * TanPoly(ang) - az[i];
             }
             if (depth < 0.0f)
                 continue;
@@ -363,7 +363,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
                 depth = (az[j] < az[jm] ? az[j] : az[jm]) - bz[i];
             } else {
                 float ang = Atan2Poly(az[jm] - az[j], ax[jm] - ax[j]);
-                depth = az[j] + (bx[i] - ax[j]) * f_09a218(ang) - bz[i];
+                depth = az[j] + (bx[i] - ax[j]) * TanPoly(ang) - bz[i];
             }
             if (0.0f < depth)
                 continue;

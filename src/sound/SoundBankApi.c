@@ -58,11 +58,11 @@ int NuSoundFreeBanks(void)
     return 0;
 }
 
-/* @implements 0x10d408 us f_10d408
+/* @implements 0x10d408 us GetBankIdByHandle
    WHAT IT DOES: Looks up bank h (a handle below 64) and passes it with the id pointer to the
    routine at 0x10d9dc, then returns 0. Returns 0x8000001f for a handle past 63, or
    0x80000023 when no id pointer was given. */
-int f_10d408(unsigned short h, int *id)
+int GetBankIdByHandle(unsigned short h, int *id)
 {
     if (h >= 64)
         return 0x8000001f;

@@ -558,7 +558,7 @@ static inline int MapLen(char *m)
 }
 
 extern "C" {
-u32 *f_0249a0(void *info, u32 *p);
+u32 *WriteTextureSelect(void *info, u32 *p);
 void f_02c93c(float angle);
 float floorf(float x);
 void f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, char **cyl, char **scis);
@@ -631,7 +631,7 @@ extern "C" void f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, char **pcyl, ch
                     started = 1;
                 }
                 if (bk->key) {
-                    dl = f_0249a0(bk->key, dl);
+                    dl = WriteTextureSelect(bk->key, dl);
                     *dl++ = 0x1e000001;
                 } else {
                     *dl++ = 0x1e000000;

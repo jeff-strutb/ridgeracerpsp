@@ -82,7 +82,7 @@ struct Rec {
     short a, b, c;
     char p30[2];
 };
-extern "C" Rec f_0e0778(Sprite *s, int a, int b);
+extern "C" Rec BuildKeyAtTime(Sprite *s, int a, int b);
 
 /* The scene's lens settings, as far as the viewer reads them. */
 struct Lens {
@@ -513,8 +513,8 @@ unsigned int *MapManager4Draw(MapMgr *mm, int a, RcoViewer *v, unsigned int *p);
 void f_11817c(unsigned int c);
 unsigned int *f_0216d8(void);
 void f_0216e8(unsigned int *p);
-unsigned int *f_025068(unsigned int *p);
-unsigned int *f_025190(unsigned int *p);
+unsigned int *WriteRenderState(unsigned int *p);
+unsigned int *WriteStencilEnd(unsigned int *p);
 void f_01ee78(Scene *s);
 }
 
@@ -646,10 +646,10 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     f_1166d4(13);
     f_1166d4(14);
     EndCallList();
-    unsigned int *r = f_025068(f_0216d8());
+    unsigned int *r = WriteRenderState(f_0216d8());
     v->scene->m292 = (int)r;
     f_01ee78(v->scene);
-    unsigned int *p = f_025190((unsigned int *)v->scene->m292);
+    unsigned int *p = WriteStencilEnd((unsigned int *)v->scene->m292);
     p[0] = 0xe2001d0c;
     p[1] = 0xe300f3e2;
     p[2] = 0xe4000c1d;
@@ -778,8 +778,8 @@ extern "C" void f_0e6378(Sprite *s)
     s->m28 = t;
     if (w <= t)
         s->m28 = w;
-    Rec r0 = f_0e0778(s, 0, 0);
-    Rec r1 = f_0e0778(s, 0, 1);
+    Rec r0 = BuildKeyAtTime(s, 0, 0);
+    Rec r1 = BuildKeyAtTime(s, 0, 1);
     s->pos.x = r0.x;
     s->pos.y = r0.y;
     s->pos.z = r0.z;

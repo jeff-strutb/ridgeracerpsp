@@ -27,8 +27,8 @@ struct CInfo;
 
 extern "C" {
 void *memalign(unsigned int align, unsigned int size);
-CInfo *f_02347c(unsigned int id);
-unsigned int *f_0249a0(CInfo *info, unsigned int *p);
+CInfo *FindTextureInfo(unsigned int id);
+unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
 void SetIdentityTransform(void);
 void RotateX(float a);
 void RotateZ(float a);
@@ -147,7 +147,7 @@ int CLeaves::f_035ef0(int n)
     D_240628[2].v = 128;
     D_240628[3].u = 128;
     D_240628[3].v = 128;
-    D_240620 = f_02347c(0xa000003);
+    D_240620 = FindTextureInfo(0xa000003);
     return 0;
 }
 
@@ -231,7 +231,7 @@ void CLeaves::f_035ff8()
    create 532's pseudo first) wrecks the function (size 848); not the source. */
 unsigned int *CLeaves::f_0362a8(unsigned int *p)
 {
-    p = f_0249a0(D_240620, p);
+    p = WriteTextureSelect(D_240620, p);
     PushTransform();
     *p++ = 0x1d000000;
     *p++ = 0x21000001;

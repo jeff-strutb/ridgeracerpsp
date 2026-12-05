@@ -661,8 +661,8 @@ extern "C" int f_0a8f0c(CarPhys *p, float x)
 
 extern "C" {
 int f_0d5f78(void *d, int v);
-unsigned short f_0af9c4(void *p, const float *v, const float *h);
-unsigned short f_0b0234(void *p, const float *v, const float *h);
+unsigned short PolySetFindTriangleWithHeight(void *p, const float *v, const float *h);
+unsigned short PolySetFindHeight(void *p, const float *v, const float *h);
 void f_0aa748(CarPhys *p);
 void f_0ab370(CarPhys *p);
 }
@@ -697,9 +697,9 @@ extern "C" void f_0a88ac(CarPhys *p)
     v[2] = p->posZ;
     v[3] = 1.0f;
     if (p->m116)
-        p->m92 = f_0b0234(set, v, &p->posY);
+        p->m92 = PolySetFindHeight(set, v, &p->posY);
     else
-        p->m92 = f_0af9c4(set, v, &p->posY);
+        p->m92 = PolySetFindTriangleWithHeight(set, v, &p->posY);
     p->m104 = LookupStepTable(set, &p->m92);
     if ((unsigned short)p->m92 == 0xffff) {
         f_0ab370(p);
@@ -1513,8 +1513,8 @@ extern CourseNode *D_23f7f0_nodes __asm__("D_23f7f0");
 
 extern "C" {
 Angle *f_099b98_a(Angle *a) __asm__("WrapAngleSplitTurn");
-float f_099efc(float x);
-float f_09a07c(float x);
+float SinPolyReduced(float x);
+float CosPolyReduced(float x);
 int IntWrapPeriod(const int *a);
 }
 
@@ -1557,10 +1557,10 @@ extern "C" void f_0a8a60(CarPhys *p)
 }
 
 extern "C" {
-float f_09a86c(float x, float z);
+float Atan2PolyUnchecked(float x, float z);
 float SinPolyHalfTurn(float a);
 float CosPolyHalfTurn(float a);
-float f_09a218(float a);
+float TanPoly(float a);
 }
 
 /* @draft 0x0aa3f8 us f_0aa3f8
@@ -1581,7 +1581,7 @@ extern "C" void f_0aa3f8(CarPhys *p)
     float ex = e->x;
     float dy = ey - f->y;
     float dx = ex - f->x;
-    a.a = f_09a86c(dx, dy);
+    a.a = Atan2PolyUnchecked(dx, dy);
     WrapAngleSplitTurn(&a);
     float c = SinPolyHalfTurn(a.a);
     float sn = CosPolyHalfTurn(a.a);
@@ -1596,12 +1596,12 @@ extern "C" void f_0aa3f8(CarPhys *p)
     WrapAngleSplitTurn(&rb);
     da.a = a.a - ra.a;
     WrapAngleSplitTurn(&da);
-    float t = u * f_09a218(da.a);
+    float t = u * TanPoly(da.a);
     num += t;
     den += t;
     db.a = a.a - rb.a;
     WrapAngleSplitTurn(&db);
-    den -= u * f_09a218(db.a);
+    den -= u * TanPoly(db.a);
     num /= den;
     if (num > 1.0f)
         num = 1.0f;
@@ -1672,7 +1672,7 @@ static inline float CourseSide(const float *v, CourseNode *list, int k)
     Angle a;
     a.a = e->ang * 9.5873802e-05f;
     float t = f_099b98_a(&a)->a;
-    return (v[1] - e->y) * f_09a07c(t) + (v[0] - e->x) * f_099efc(t);
+    return (v[1] - e->y) * CosPolyReduced(t) + (v[0] - e->x) * SinPolyReduced(t);
 }
 
 /* @draft 0x0a98d8 us f_0a98d8

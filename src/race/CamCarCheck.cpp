@@ -110,11 +110,11 @@ void f_0823f0(int n, CamCtrl::CView *v);
 float TanRational(float a);
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 void f_09b394(CamCtrl::Angle a, float *x, float *y);
-CamCtrl::Vec4 f_09c720(void *m, CamCtrl::Vec4 *v);
+CamCtrl::Vec4 QuatRotateVector(void *m, CamCtrl::Vec4 *v);
 CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
 float Atan2Poly(float y, float x);
 CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
-void f_0a4160(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 }
 
 namespace CamCtrl {
@@ -249,7 +249,7 @@ void CCamCarCheck::f_07f5e8()
     Vec4 v(0.0f, 0.0f, -dist, 1.0f);
     f_09b394(Rad(pitch).a, &v.y, &v.z);
     f_09b394(Rad(yaw).a, &v.z, &v.x);
-    Vec4 t = f_09c720(&Car()->q, &v);
+    Vec4 t = QuatRotateVector(&Car()->q, &v);
     v = t;
     v.x += Car()->pos.x;
     v.y += Car()->pos.y;
@@ -262,7 +262,7 @@ void CCamCarCheck::f_07f5e8()
     f_0a082c(&m, Rad(h).a, 2, 0);
     Vec4 out;
     CView *w = View();
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     w->m608 = out.x;
     w->m612 = out.y;
     w->m616 = out.z;

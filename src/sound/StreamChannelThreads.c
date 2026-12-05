@@ -137,7 +137,7 @@ struct SasSlot *f_10d160(int a, int ch);
 void f_10d228(int ch);
 int f_110dbc(int prio, int *slot, int grp);
 void f_110df0(int prio, int slot, int grp, int ch);
-int f_10dfcc(short id, float *mix);
+int MixBusChain(short id, float *mix);
 void f_110664(int pan, int *l, int *r);
 void f_10d274(int ch);
 int f_11b1a8(int ch, int a, int b);
@@ -283,7 +283,7 @@ int f_111b18(int unused, const char *name, int a2, int a3)
    +64 from the stream's pan) from the disc stream's header: rate, format bytes, volume and
    pan, then starts them on their SAS voices with full pitch.
    DRAFT: 16 words differ in two places. (1) Register choice: retail holds the D_291980.m64
-   byte (lreg pseudo 206, insn 63, copied to a0 for f_10dfcc) in v1 and base + pan (pseudo
+   byte (lreg pseudo 206, insn 63, copied to a0 for MixBusChain) in v1 and base + pan (pseudo
    220, insn 91, stored to m70) in a2; here they are v0 and v1, and sched2 then orders the
    m11/m12/m13/m15/m10 byte stores and the 1.0f load differently. Named cause (cycle
    2026-11-16, lreg dump): local-alloc gives 206 the first free register, v0, because base
@@ -327,7 +327,7 @@ void f_111be0(int ch)
         v->m28 = 4096;
         v->m9 = 0;
         v->m72 = 4096;
-        f_10dfcc(v->m11, mix);
+        MixBusChain(v->m11, mix);
         v->m68 = f_110630(v->m10, (int)(mix[0] * v->m36 * 255.0f)) << 4;
         f_110664(v->m70, &l, &r);
         v->m64 = 0;

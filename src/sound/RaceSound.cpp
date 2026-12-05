@@ -13,7 +13,7 @@ void f_10fcbc(void);
 void nuSoundKeyAllOff(void);
 int f_10c910(signed char);
 int f_10c8f4(signed char);
-void f_10ddac(int, float, int);
+void SetBusPanVolume(int, float, int);
 }
 
 /* A pair of values the settings hand back by value. */
@@ -428,7 +428,7 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
         g_sound.f_01c7a4(6, 100);
         g_sound.f_01c7a4(7, 100);
     }
-    f_10ddac(1, 0.0f, 64);
+    SetBusPanVolume(1, 0.0f, 64);
 }
 
 /* @draft 0x01d4b8 us f_01d4b8
@@ -474,7 +474,7 @@ void CRaceSound::f_01d4b8(int flags)
     if (g_raceInfo->mode == 3) {
         if (fade < 1.0f && 0.0f <= fade) {
             g_sound.f_01c7a4(3, (int)(fade * 100.0f));
-            f_10ddac(1, fade, 64);
+            SetBusPanVolume(1, fade, 64);
             fade = fade - 0.01f;
         } else if (fade <= 0.0f) {
             f_01dac0(1);
@@ -559,7 +559,7 @@ void CRaceSound::f_01d994()
     g_sound.f_01c7a4(6, 0);
     g_sound.f_01c7a4(7, 0);
     g_sound.f_01c7a4(3, 100);
-    f_10ddac(1, 0.8f, 64);
+    SetBusPanVolume(1, 0.8f, 64);
     nuSoundKeyAllOff();
 }
 

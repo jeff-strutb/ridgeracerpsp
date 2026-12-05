@@ -28,18 +28,18 @@ int f_0e7c38(void);
 void f_0e84b0(void);
 void f_0e84fc(void *map);
 void f_0e7c20(void);
-void f_0e9820(Car *car, Car *enemies);
-void f_0e8db0(Car *car);
-void f_0e8840(Car *car);
-void f_0e89f4(Car *car, int *fuel);
-void f_0e930c(Car *car);
-void f_0e9564(Car *car, Car *player);
-int f_0e8d78(Car *car, int x, int y);
+void AutopilotDrive(Car *car, Car *enemies);
+void MoveCar(Car *car);
+void TakeTurn(Car *car);
+void BuySmoke(Car *car, int *fuel);
+void LaySmoke(Car *car);
+void RunEnemyDriver(Car *car, Car *player);
+int IsWithinCatchRange(Car *car, int x, int y);
 void f_0e79c8(unsigned int color);
 void f_0e7a10(int on);
 void f_0e7a40(int w, int h);
 void f_0e7a54(int x, int y, int u, int v);
-unsigned char f_0e842c(int x, int y);
+unsigned char GetMazeCellKind(int x, int y);
 void f_0e821c(int n, int *px, int *py);
 void f_0e82c4(int n, int *px, int *py);
 void f_0e8344(int n, int *px, int *py, int flag);
@@ -147,7 +147,7 @@ extern Stage D_1d5910[];
 extern Stage D_1d55ac[];
 extern unsigned char D_1d55a8[];
 extern Map *D_27ebd8[];
-extern Map *D_27ebf0;
+extern Map *g_rallyMap;
 
 signed char D_1d1a90 = 1;
 unsigned int g_raceSettingWords[2] = { 20000, 2000 };
@@ -317,9 +317,9 @@ static inline void Place(Car *c, short cx, short cy)
 void f_02e400(void)
 {
     Stage *st = &D_1d5a7c[D_27ec74];
-    D_27ebf0 = D_27ebd8[st->map];
-    f_0e84fc(D_27ebf0);
-    Map *m = D_27ebf0;
+    g_rallyMap = D_27ebd8[st->map];
+    f_0e84fc(g_rallyMap);
+    Map *m = g_rallyMap;
     st = &D_1d5a7c[D_27ec74];
     Car *p = &D_24028c;
     short sx = m->startX;
@@ -426,7 +426,7 @@ void f_02e6ac(void)
    display reset. */
 void f_02e704(void)
 {
-    Map *m = D_27ebf0;
+    Map *m = g_rallyMap;
     Stage *st = &D_1d5a7c[D_27ec74];
     Car *p = &D_24028c;
     short sx = m->startX;
@@ -810,10 +810,10 @@ void f_02ef14(int pad)
         p->m34 = p->m32 = 1;
     }
     if ((pad & 0x10) && !(D_2402c8 & 0x10) && D_1d5a7c[D_27ec74].m4 != 1)
-        f_0e89f4(p, &D_2400f4);
-    f_0e8840(p);
-    f_0e8db0(p);
-    f_0e930c(p);
+        BuySmoke(p, &D_2400f4);
+    TakeTurn(p);
+    MoveCar(p);
+    LaySmoke(p);
     Board *b = &D_240064;
     if (b->a[1] == -1)
         Sfx(1);
@@ -834,7 +834,7 @@ void f_02ef14(int pad)
     Flag *f = D_27ebf4;
     for (int i = 0; i < D_1d5584; i++, f++) {
         if (f->state != 0 && f->state < 4 && f->cx == p->cx && f->cy == p->cy) {
-            D_27ebf0->cell[(short)p->m8] &= 0x80;
+            g_rallyMap->cell[(short)p->m8] &= 0x80;
             if (f->state == 3 && D_2400f4 > 0) {
                 D_2400d8 |= 0x100;
                 Sfx(3);
@@ -863,7 +863,7 @@ void f_02ef14(int pad)
             break;
         }
     }
-    if ((D_27ebf0->cell[(short)p->m8] & 0x7f) == 17)
+    if ((g_rallyMap->cell[(short)p->m8] & 0x7f) == 17)
         D_2400e8 = 1;
     if (D_2400f4 > 0) {
         D_2400f4 -= 7;
@@ -886,10 +886,10 @@ void f_02ef14(int pad)
         for (int i = 0; i < D_1d5a7c[D_27ec74].enemies; i++) {
             Car *c = &D_240104[i];
             if (D_1d5a7c[D_27ec74].m4 != 1 || D_2400f4 <= 0) {
-                f_0e9564(c, p);
-                f_0e8db0(c);
+                RunEnemyDriver(c, p);
+                MoveCar(c);
             }
-            if (f_0e8d78(c, (unsigned short)p->x >> 4, (unsigned short)p->y >> 4))
+            if (IsWithinCatchRange(c, (unsigned short)p->x >> 4, (unsigned short)p->y >> 4))
                 D_2400e8 = 1;
         }
     }
@@ -927,27 +927,27 @@ void f_02ef14(int pad)
    line block is a layout the nesting alone does not give. */
 void f_02fc50(int pad)
 {
-    f_0e9820(&D_24028c, D_240104);
-    f_0e8db0(&D_24028c);
-    f_0e930c(&D_24028c);
+    AutopilotDrive(&D_24028c, D_240104);
+    MoveCar(&D_24028c);
+    LaySmoke(&D_24028c);
     Flag *f = D_27ebf4;
     for (int i = 0; i < D_1d5584; i++, f++) {
         if (f->state != 0 && f->state < 4 && f->cx == D_24028c.cx && f->cy == D_24028c.cy) {
-            D_27ebf0->cell[(short)D_24028c.m8] &= 0x80;
+            g_rallyMap->cell[(short)D_24028c.m8] &= 0x80;
             f->state = D_2400f0 + 4;
             D_2400f0++;
             break;
         }
     }
     Car *p = &D_24028c;
-    if ((D_27ebf0->cell[(short)p->m8] & 0x7f) == 17)
+    if ((g_rallyMap->cell[(short)p->m8] & 0x7f) == 17)
         D_2400e8 = 1;
     if (D_2400d4 >= 120) {
         for (int i = 0; i < D_1d5a7c[D_27ec74].enemies; i++) {
             Car *c = &D_240104[i];
-            f_0e9564(c, p);
-            f_0e8db0(c);
-            if (f_0e8d78(c, (unsigned short)D_24028c.x >> 4, (unsigned short)p->y >> 4))
+            RunEnemyDriver(c, p);
+            MoveCar(c);
+            if (IsWithinCatchRange(c, (unsigned short)D_24028c.x >> 4, (unsigned short)p->y >> 4))
                 D_2400e8 = 1;
         }
     }
@@ -1218,15 +1218,15 @@ void f_031094(void)
     for (int r = row - 6; r < row + 6; r++) {
         short x = x0;
         for (int c = col - 6; c < col + 6; c++) {
-            int t = f_0e842c(c, r);
+            int t = GetMazeCellKind(c, r);
             if ((unsigned)(t - 1) < 19) {
                 unsigned int color = 0xffffffffu;
                 if ((unsigned)(t - 1) < 16) {
                     color = 0xff808080u;
                     if (!D_2400c1) {
                         unsigned int w = 0;
-                        if (D_27ebf0)
-                            w = D_27ebf0->wallColor;
+                        if (g_rallyMap)
+                            w = g_rallyMap->wallColor;
                         color = w;
                     }
                 }

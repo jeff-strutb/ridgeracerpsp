@@ -5,7 +5,7 @@
    information says so. */
 
 extern "C" {
-void f_03e354(void);
+void ResetRaceCounterDup(void);
 void f_07ea64(void *);
 int f_07e73c(void *);
 void f_0ea8b4(int a, void *v0, void *v1, int n);
@@ -142,7 +142,7 @@ int CSequenceStandard::f_039de0()
         f_03a70c(m32);
     if (!g_mainLoopJob->Paused())
         r = m40->f_038a54();
-    f_03e354();
+    ResetRaceCounterDup();
     if (m40->m72 < 2)
         f_07ea64(m52);
     if (!g_mainLoopJob->Paused())
@@ -182,7 +182,7 @@ int CSequenceStandard::f_03a06c()
     f_0395b4();
     m36[0].m664 = 0;
     m36[1].m664 = 0;
-    f_03e354();
+    ResetRaceCounterDup();
     int step = f_07e73c(m52);
     f_0ea8b4(0, m36, &m36[1], 0);
     if (g_mainLoopJob->Paused())
@@ -210,7 +210,7 @@ int CSequenceStandard::f_03a19c()
     m36[0].m664 = 0;
     m36[1].m664 = 0;
     int done = m40->f_038a54();
-    f_03e354();
+    ResetRaceCounterDup();
     f_07ea64(m52);
     f_0ea8b4(0, m36, &m36[1], 0);
     if (g_mainLoopJob->Paused())
