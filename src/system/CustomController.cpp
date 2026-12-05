@@ -1,10 +1,16 @@
 /* The custom pad controller (retail 0x0425b0 to 0x043f7c): the pad with a configurable button
-   layout. The base CController (0x041d34 to 0x0425b0) keeps the buttons held, newly pressed
+   layout. The base CController (0x041d34 to 0x0425b0) keeps the buttons hold, newly pressed
    and repeating as masks, plus an analog level per button. The layout is a table per mode
-   (D_1d5d70) of seven actions; each action offers a few assignments, each naming its kind and
-   up to three button numbers (the button number to mask table is D_1d1ca4). The controller
+   (g_layoutTable) of seven actions; each action offers a few assignments, each naming its kind and
+   up to three button numbers (the button number to mask table is g_buttonMask). The controller
    keeps the chosen assignment of every action (row 0 of sel) and a pending choice being edited
-   (row 1), and reads every action through its chosen assignment. */
+   (row 1), and reads every action through its chosen assignment. The seven actions are, by
+   the way the player input recorder (src/race/PlayerInputProxy.cpp) reads them: 0 handle,
+   2 gas, 3 brake, 4 shift, 6 side brake (strings "DeviceHandle", "DeviceShift",
+   "DeviceSideBrake"); the replay reads 5 as its view button. Held, pressed and repeat masks
+   are the base class's: 4 up, 0x10 down, 0x20 left, 8 right, 0x800 circle, 0x1000 cross,
+   0x2000 square, 0x400 triangle, and the stick's four directions 0x4000, 0x8000, 0x10000,
+   0x20000 (the pad read in src/system/Controller.cpp). */
 
 /* One assignment of an action: its kind (low four bits; under 2 a plain button mask follows,
    otherwise button numbers) and the buttons. */
@@ -21,88 +27,88 @@ struct Action {
     Assign *assign;
 };
 
-extern signed char D_240bf8[];
-extern Action *D_1d5d70[];
-extern int D_1d1ca4[];
+extern signed char g_portTable[];
+extern Action *g_layoutTable[];
+extern int g_buttonMask[];
 
 namespace Controller {
 class CController {
 public:
-    virtual void f_041d34(int port, unsigned char a, unsigned char b);
+    virtual void Open(int port, unsigned char a, unsigned char b);
     virtual ~CController() {}
-    virtual void f_041e48();
+    virtual void Update();
 
-    int Mode() { return D_240bf8[m4] != -1 ? m5 : 3; }
+    int ActiveMode() { return g_portTable[port] != -1 ? mode : 3; }
 
-    signed char m4;
-    signed char m5;
-    int held;
-    int m12;
+    signed char port;
+    signed char mode;
+    int hold;
+    int last;
     int trig;
     int repeat;
     unsigned short level[24];
-    unsigned char m72[24];
-    unsigned char m96;
-    unsigned char m97;
+    unsigned char timer[24];
+    unsigned char delay;
+    unsigned char rate;
     int m100;
 };
 
 class CCustomController : public CController {
 public:
-    virtual void f_041d34(int port, unsigned char a, unsigned char b);
-    int f_042640(int i);
-    int f_042698(int i);
-    void f_0426c0();
-    void f_042730();
-    void f_0427a0();
-    int f_042888(int i);
-    void f_0428c0(int mode, int i, int v);
-    int f_042924(int i, int v);
-    int f_0429c4(unsigned char *out);
-    void f_042e1c(int v);
-    int f_042ed4();
-    int f_042ef0();
-    int f_042f18();
-    int f_042f40();
-    int f_042f90();
-    int f_042fe0();
-    int f_043030();
-    int f_043058();
-    int f_043080();
-    int f_0430a8();
-    int f_0430d0();
-    int f_04311c();
-    int f_04316c();
-    int f_0431bc();
-    int f_0431e4();
-    int f_04320c();
-    int f_04325c();
-    int f_0432ac();
-    int f_0432f8();
-    void f_0433ec(int *x, int *y);
-    int f_043498();
-    int f_0434f0();
-    int f_043548(int neg, int pos);
-    int f_04356c(int i);
-    int f_04361c(int i);
-    int f_0436ac(int neg, int pos);
-    int f_0436d0(int i);
-    int f_0437cc(int i);
-    int f_04385c(int neg, int pos);
-    int f_043880(int i);
-    int f_04397c(int i);
-    int f_043a0c(int i);
-    unsigned int f_043aa0(int i);
-    int f_043b2c(int i);
-    int f_043b6c(int i);
-    int f_043bd0(int i);
-    int f_043c34(int i);
-    void f_043c98(unsigned char (*buf)[7]);
-    void f_043ce0(unsigned char (*buf)[7]);
-    void f_043d2c();
-    void f_043dd8();
-    int f_043e84();
-    int f_043eb8();
+    virtual void Open(int port, unsigned char a, unsigned char b);
+    int NextAssignment(int i);
+    int PrevAssignment(int i);
+    void LoadPending();
+    void CommitPending();
+    void ResetPending();
+    int ChosenAssignment(int i);
+    void ChooseAssignment(int mode, int i, int v);
+    int SetPending(int i, int v);
+    int CountClashes(unsigned char *out);
+    void SetAllAssignments(int v);
+    int HandleAssignment();
+    int HeldCircleOrCross();
+    int HeldSquareOrTriangle();
+    int HeldHandle();
+    int HeldHorizontal();
+    int HeldVertical();
+    int PressedCircleOrCross();
+    int PressedSquareOrTriangle();
+    int PressedCircleOrCross2();
+    int PressedSquareOrTriangle2();
+    int PressedHandle();
+    int PressedHorizontal();
+    int PressedVertical();
+    int RepeatCircleOrCross();
+    int RepeatSquareOrTriangle();
+    int RepeatHorizontal();
+    int RepeatVertical();
+    int RepeatHandle();
+    int HandleAnalog();
+    void HandleAxes(int *x, int *y);
+    int GasLevel();
+    int BrakeLevel();
+    int DirectionHeld(int neg, int pos);
+    int ActionDirectionHeld(int i);
+    int ActionHeld(int i);
+    int DirectionPressed(int neg, int pos);
+    int ActionDirectionPressed(int i);
+    int ActionPressed(int i);
+    int DirectionRepeat(int neg, int pos);
+    int ActionDirectionRepeat(int i);
+    int ActionRepeat(int i);
+    int AssignmentKind(int i);
+    unsigned int AssignmentKindWord(int i);
+    int AssignmentCount(int i);
+    int AssignedButton0(int i);
+    int AssignedButton1(int i);
+    int AssignedButton2(int i);
+    void RestoreChosen(unsigned char (*buf)[7]);
+    void SaveChosen(unsigned char (*buf)[7]);
+    void ResetLayout();
+    void ResetLayout2();
+    int ComboDownTriangleCircle();
+    int ComboUpTriangleCircle();
     void f_043eec();
     int f_043ef4();
     int f_043efc();
@@ -115,7 +121,7 @@ public:
     int f_043f34();
     int f_043f3c();
 
-    int Held(int mask) { return held & mask; }
+    int Held(int mask) { return hold & mask; }
     int Trig(int mask) { return trig & mask; }
     int Repeat(int mask) { return repeat & mask; }
 
@@ -129,16 +135,19 @@ using namespace Controller;
 static inline int Mask(int b)
 {
     if ((unsigned int)b < 24)
-        return D_1d1ca4[b];
+        return g_buttonMask[b];
     return -1;
 }
 
-/* @implements 0x0425b0 us CCustomController8f_041d34
+/* @implements 0x0425b0 us _ZN10Controller17CCustomController4OpenEihh
    WHAT IT DOES: Sets the pad up through the base class, then clears the chosen and the pending
-   assignment of every action. */
-void CCustomController::f_041d34(int port, unsigned char a, unsigned char b)
+   assignment of every action.
+   HOW: calls the base Open, then stores zero over sel and tmp
+   WAITS: no
+   entry: this, port, repeat delay, repeat rate; exit: sel and tmp cleared */
+void CCustomController::Open(int port, unsigned char a, unsigned char b)
 {
-    CController::f_041d34(port, a, b);
+    CController::Open(port, a, b);
     for (int i = 0; i < 1; i++)
         for (int j = 0; j < 7; j++)
             sel[i][j] = 0;
@@ -153,22 +162,28 @@ void CCustomController::f_041d34(int port, unsigned char a, unsigned char b)
     sel[0][6] = 0;
 }
 
-/* @implements 0x042640 us f_042640
+/* @implements 0x042640 us _ZN10Controller17CCustomController14NextAssignmentEi
    WHAT IT DOES: Steps action i's pending assignment to the next one. Returns 1 when it is
-   already the last. */
-int CCustomController::f_042640(int i)
+   already the last.
+   HOW: bumps tmp[i] unless it is already AssignmentCount(i)-1
+   WAITS: no
+   entry: this, action i; exit: 0 stepped, 1 at the end; tmp[i] written */
+int CCustomController::NextAssignment(int i)
 {
-    if (tmp[i] < f_043b2c(i) - 1) {
+    if (tmp[i] < AssignmentCount(i) - 1) {
         tmp[i]++;
         return 0;
     }
     return 1;
 }
 
-/* @implements 0x042698 us f_042698
+/* @implements 0x042698 us _ZN10Controller17CCustomController14PrevAssignmentEi
    WHAT IT DOES: Steps action i's pending assignment to the previous one. Returns 1 when it is
-   already the first. */
-int CCustomController::f_042698(int i)
+   already the first.
+   HOW: drops tmp[i] unless it is 0
+   WAITS: no
+   entry: this, action i; exit: 0 stepped, 1 at the first; tmp[i] written */
+int CCustomController::PrevAssignment(int i)
 {
     if (tmp[i] == 0)
         return 1;
@@ -176,80 +191,98 @@ int CCustomController::f_042698(int i)
     return 0;
 }
 
-/* @implements 0x0426c0 us f_0426c0
+/* @implements 0x0426c0 us _ZN10Controller17CCustomController11LoadPendingEv
    WHAT IT DOES: Copies the chosen assignments into the pending ones (when the pad has a
-   layout). */
-void CCustomController::f_0426c0()
+   layout).
+   HOW: copies sel[mode] to tmp
+   WAITS: no
+   entry: this (mode, sel); exit: tmp written */
+void CCustomController::LoadPending()
 {
-    if (Mode() > 0)
+    if (ActiveMode() > 0)
         return;
     for (int j = 0; j < 7; j++)
-        tmp[j] = sel[m5][j];
+        tmp[j] = sel[mode][j];
 }
 
-/* @implements 0x042730 us f_042730
-   WHAT IT DOES: Makes the pending assignments the chosen ones. */
-void CCustomController::f_042730()
+/* @implements 0x042730 us _ZN10Controller17CCustomController13CommitPendingEv
+   WHAT IT DOES: Makes the pending assignments the chosen ones.
+   HOW: copies tmp to sel[mode]
+   WAITS: no
+   entry: this (mode, tmp); exit: sel written */
+void CCustomController::CommitPending()
 {
-    if (Mode() > 0)
+    if (ActiveMode() > 0)
         return;
     for (int j = 0; j < 7; j++)
-        sel[m5][j] = tmp[j];
+        sel[mode][j] = tmp[j];
 }
 
-/* @implements 0x0427a0 us f_0427a0
+/* @implements 0x0427a0 us _ZN10Controller17CCustomController12ResetPendingEv
    WHAT IT DOES: Clears the pending assignments, then (in mode 0) sets each action's pending
-   assignment to the first. */
-void CCustomController::f_0427a0()
+   assignment to the first.
+   HOW: zeroes tmp, then SetPending(i, 0) for every action
+   WAITS: no
+   entry: this; exit: tmp written */
+void CCustomController::ResetPending()
 {
     for (int j = 0; j < 7; j++)
         tmp[j] = 0;
-    if (Mode() != 0)
+    if (ActiveMode() != 0)
         return;
-    f_042924(0, 0);
-    f_042924(1, 0);
-    f_042924(2, 0);
-    f_042924(3, 0);
-    f_042924(4, 0);
-    f_042924(5, 0);
-    f_042924(6, 0);
-    f_042924(6, 0);
+    SetPending(0, 0);
+    SetPending(1, 0);
+    SetPending(2, 0);
+    SetPending(3, 0);
+    SetPending(4, 0);
+    SetPending(5, 0);
+    SetPending(6, 0);
+    SetPending(6, 0);
 }
 
-/* @implements 0x042888 us f_042888
-   WHAT IT DOES: Returns the chosen assignment of action i (-1 for no such action). */
-int CCustomController::f_042888(int i)
+/* @implements 0x042888 us _ZN10Controller17CCustomController16ChosenAssignmentEi
+   WHAT IT DOES: Returns the chosen assignment of action i (-1 for no such action).
+   HOW: reads sel[mode][i] for i < 7
+   WAITS: no
+   entry: this, action i; exit: assignment index, -1 for no such action */
+int CCustomController::ChosenAssignment(int i)
 {
-    if (m5 > 0)
+    if (mode > 0)
         return 0;
     if ((unsigned int)i < 7)
-        return sel[m5][i];
+        return sel[mode][i];
     return -1;
 }
 
-/* @implements 0x0428c0 us f_0428c0
+/* @implements 0x0428c0 us _ZN10Controller17CCustomController16ChooseAssignmentEiii
    WHAT IT DOES: Chooses assignment v for action i of the given mode's layout, if the action
-   offers it. */
-void CCustomController::f_0428c0(int mode, int i, int v)
+   offers it.
+   HOW: range checks v against the layout's assignment count
+   WAITS: no
+   entry: this, mode, action i, assignment v, g_layoutTable; exit: sel[mode][i] written */
+void CCustomController::ChooseAssignment(int mode, int i, int v)
 {
     if (mode > 0)
         return;
     if ((unsigned int)i < 8) {
-        if (v < D_1d5d70[mode][i].count && v >= 0)
+        if (v < g_layoutTable[mode][i].count && v >= 0)
             sel[mode][i] = v;
     }
 }
 
-/* @implements 0x042924 us f_042924
+/* @implements 0x042924 us _ZN10Controller17CCustomController10SetPendingEii
    WHAT IT DOES: Sets action i's pending assignment to v if the action offers it. Returns 0 when
-   set, 1 otherwise. */
-int CCustomController::f_042924(int i, int v)
+   set, 1 otherwise.
+   HOW: range checks v against AssignmentCount
+   WAITS: no
+   entry: this, action i, assignment v; exit: 0 if tmp[i] set, else 1 */
+int CCustomController::SetPending(int i, int v)
 {
-    if (Mode() > 0)
+    if (ActiveMode() > 0)
         return 1;
     if ((unsigned int)i >= 8)
         return 1;
-    if (v >= f_043b2c(i))
+    if (v >= AssignmentCount(i))
         return 1;
     if (v < 0)
         return 1;
@@ -257,38 +290,41 @@ int CCustomController::f_042924(int i, int v)
     return 0;
 }
 
-/* @implements 0x0429c4 us f_0429c4
+/* @implements 0x0429c4 us _ZN10Controller17CCustomController12CountClashesEPh
    WHAT IT DOES: Counts the button clashes of the pending layout: for every pair of actions it
    compares their buttons (as masks for the kinds that use button numbers), counts each clash
    for both actions in out[] and returns the total. The chosen layout is left as it was, with
-   the pending one applied. */
-int CCustomController::f_0429c4(unsigned char *out)
+   the pending one applied.
+   HOW: saves sel, commits the pending layout, compares every pair of actions' three buttons (as masks for kinds 2 and up), restores sel
+   WAITS: no
+   entry: this, out[7]; reads g_buttonMask; exit: total clashes, out[] counts per action */
+int CCustomController::CountClashes(unsigned char *out)
 {
     unsigned char save[1][7];
     int n;
     int i;
 
-    if (Mode() > 0)
+    if (ActiveMode() > 0)
         return 0;
-    f_043ce0(save);
-    f_042730();
+    SaveChosen(save);
+    CommitPending();
     n = 0;
     for (int j = 0; j < 7; j++)
         out[j] = 0;
     for (i = 0; i < 7; i++) {
-        int a = f_043b6c(i);
-        int b = f_043bd0(i);
-        int c = f_043c34(i);
-        if (f_043a0c(i) >= 2) {
+        int a = AssignedButton0(i);
+        int b = AssignedButton1(i);
+        int c = AssignedButton2(i);
+        if (AssignmentKind(i) >= 2) {
             a = Mask(a);
             b = Mask(b);
             c = Mask(c);
         }
         for (int k = 6; k > i; k--) {
-            int a2 = f_043b6c(k);
-            int b2 = f_043bd0(k);
-            int c2 = f_043c34(k);
-            if (f_043a0c(k) >= 2) {
+            int a2 = AssignedButton0(k);
+            int b2 = AssignedButton1(k);
+            int c2 = AssignedButton2(k);
+            if (AssignmentKind(k) >= 2) {
                 a2 = Mask(a2);
                 b2 = Mask(b2);
                 c2 = Mask(c2);
@@ -310,206 +346,269 @@ int CCustomController::f_0429c4(unsigned char *out)
             }
         }
     }
-    f_043c98(save);
-    f_042730();
+    RestoreChosen(save);
+    CommitPending();
     return n;
 }
 
-/* @implements 0x042e1c us f_042e1c
+/* @implements 0x042e1c us _ZN10Controller17CCustomController17SetAllAssignmentsEi
    WHAT IT DOES: Resets the pending layout, sets every action's pending assignment to v and
-   applies it. */
-void CCustomController::f_042e1c(int v)
+   applies it.
+   HOW: ResetPending, SetPending every action to v, CommitPending
+   WAITS: no
+   entry: this, assignment v; exit: tmp and sel written */
+void CCustomController::SetAllAssignments(int v)
 {
-    f_0427a0();
-    f_042924(0, v);
-    f_042924(1, v);
-    f_042924(2, v);
-    f_042924(3, v);
-    f_042924(4, v);
-    f_042924(5, v);
-    f_042924(6, v);
-    f_042924(6, v);
-    f_042730();
+    ResetPending();
+    SetPending(0, v);
+    SetPending(1, v);
+    SetPending(2, v);
+    SetPending(3, v);
+    SetPending(4, v);
+    SetPending(5, v);
+    SetPending(6, v);
+    SetPending(6, v);
+    CommitPending();
 }
 
-/* @implements 0x042ed4 us f_042ed4
-   WHAT IT DOES: Returns the chosen assignment of the first action. */
-int CCustomController::f_042ed4()
+/* @implements 0x042ed4 us _ZN10Controller17CCustomController16HandleAssignmentEv
+   WHAT IT DOES: Returns the chosen assignment of the first action.
+   HOW: ChosenAssignment(0)
+   WAITS: no
+   entry: this; exit: assignment index */
+int CCustomController::HandleAssignment()
 {
-    return f_042888(0);
+    return ChosenAssignment(0);
 }
 
-/* @implements 0x042ef0 us f_042ef0
-   WHAT IT DOES: Whether button 0x800 or 0x1000 is held. */
-int CCustomController::f_042ef0()
+/* @implements 0x042ef0 us _ZN10Controller17CCustomController17HeldCircleOrCrossEv
+   WHAT IT DOES: Whether button 0x800 or 0x1000 is hold.
+   HOW: Held mask test on bits 0x800 and 0x1000
+   WAITS: no
+   entry: this (hold); exit: nonzero if held */
+int CCustomController::HeldCircleOrCross()
 {
     return Held(0x800) || Held(0x1000);
 }
 
-/* @implements 0x042f18 us f_042f18
-   WHAT IT DOES: Whether button 0x2000 or 0x400 is held. */
-int CCustomController::f_042f18()
+/* @implements 0x042f18 us _ZN10Controller17CCustomController20HeldSquareOrTriangleEv
+   WHAT IT DOES: Whether button 0x2000 or 0x400 is hold.
+   HOW: Held mask test on bits 0x2000 and 0x400
+   WAITS: no
+   entry: this (hold); exit: nonzero if held */
+int CCustomController::HeldSquareOrTriangle()
 {
     return Held(0x2000) || Held(0x400);
 }
 
-/* @implements 0x042f40 us f_042f40
+/* @implements 0x042f40 us _ZN10Controller17CCustomController10HeldHandleEv
    WHAT IT DOES: The steering of action 0, scaled by 255 when given by buttons; otherwise that
-   of action 1. */
-int CCustomController::f_042f40()
+   of action 1.
+   HOW: ActionDirectionHeld(0) times 255 when nonzero, else ActionDirectionHeld(1)
+   WAITS: no
+   entry: this; exit: handle value */
+int CCustomController::HeldHandle()
 {
-    int v = f_04356c(0);
+    int v = ActionDirectionHeld(0);
     if (v)
         return v * 255;
-    return f_04356c(1);
+    return ActionDirectionHeld(1);
 }
 
-/* @implements 0x042f90 us f_042f90
-   WHAT IT DOES: The left/right direction held on the pad (directional buttons or 0x4000/0x8000
-   buttons). */
-int CCustomController::f_042f90()
+/* @implements 0x042f90 us _ZN10Controller17CCustomController14HeldHorizontalEv
+   WHAT IT DOES: The left/right direction hold on the pad (directional buttons or 0x4000/0x8000
+   buttons).
+   HOW: DirectionHeld on the d-pad pair plus the stick pair
+   WAITS: no
+   entry: this (hold); exit: -1, 0 or 1 (sum of both) */
+int CCustomController::HeldHorizontal()
 {
-    int v = f_043548(32, 8);
-    v += f_043548(0x4000, 0x8000);
+    int v = DirectionHeld(32, 8);
+    v += DirectionHeld(0x4000, 0x8000);
     return v;
 }
 
-/* @implements 0x042fe0 us f_042fe0
-   WHAT IT DOES: The up/down direction held on the pad. */
-int CCustomController::f_042fe0()
+/* @implements 0x042fe0 us _ZN10Controller17CCustomController12HeldVerticalEv
+   WHAT IT DOES: The up/down direction hold on the pad.
+   HOW: DirectionHeld on the d-pad pair plus the stick pair
+   WAITS: no
+   entry: this (hold); exit: sum of the up/down directions */
+int CCustomController::HeldVertical()
 {
-    int v = f_043548(16, 4);
-    v += f_043548(0x20000, 0x10000);
+    int v = DirectionHeld(16, 4);
+    v += DirectionHeld(0x20000, 0x10000);
     return v;
 }
 
-/* @implements 0x043030 us f_043030
-   WHAT IT DOES: Whether button 0x800 or 0x1000 was just pressed. */
-int CCustomController::f_043030()
+/* @implements 0x043030 us _ZN10Controller17CCustomController20PressedCircleOrCrossEv
+   WHAT IT DOES: Whether button 0x800 or 0x1000 was just pressed.
+   HOW: Trig mask test on bits 0x800 and 0x1000
+   WAITS: no
+   entry: this (trig); exit: nonzero if pressed */
+int CCustomController::PressedCircleOrCross()
 {
     return Trig(0x800) || Trig(0x1000);
 }
 
-/* @implements 0x043058 us f_043058
-   WHAT IT DOES: Whether button 0x2000 or 0x400 was just pressed. */
-int CCustomController::f_043058()
+/* @implements 0x043058 us _ZN10Controller17CCustomController23PressedSquareOrTriangleEv
+   WHAT IT DOES: Whether button 0x2000 or 0x400 was just pressed.
+   HOW: Trig mask test on bits 0x2000 and 0x400
+   WAITS: no
+   entry: this (trig); exit: nonzero if pressed */
+int CCustomController::PressedSquareOrTriangle()
 {
     return Trig(0x2000) || Trig(0x400);
 }
 
-/* @implements 0x043080 us f_043080
-   WHAT IT DOES: Whether button 0x800 or 0x1000 was just pressed. */
-int CCustomController::f_043080()
+/* @implements 0x043080 us _ZN10Controller17CCustomController21PressedCircleOrCross2Ev
+   WHAT IT DOES: Whether button 0x800 or 0x1000 was just pressed.
+   HOW: same code as 0x043030
+   WAITS: no
+   entry: this (trig); exit: nonzero if pressed */
+int CCustomController::PressedCircleOrCross2()
 {
     return Trig(0x800) || Trig(0x1000);
 }
 
-/* @implements 0x0430a8 us f_0430a8
-   WHAT IT DOES: Whether button 0x2000 or 0x400 was just pressed. */
-int CCustomController::f_0430a8()
+/* @implements 0x0430a8 us _ZN10Controller17CCustomController24PressedSquareOrTriangle2Ev
+   WHAT IT DOES: Whether button 0x2000 or 0x400 was just pressed.
+   HOW: same code as 0x043058
+   WAITS: no
+   entry: this (trig); exit: nonzero if pressed */
+int CCustomController::PressedSquareOrTriangle2()
 {
     return Trig(0x2000) || Trig(0x400);
 }
 
-/* @implements 0x0430d0 us f_0430d0
-   WHAT IT DOES: The direction just pressed on action 0, or else on action 1. */
-int CCustomController::f_0430d0()
+/* @implements 0x0430d0 us _ZN10Controller17CCustomController13PressedHandleEv
+   WHAT IT DOES: The direction just pressed on action 0, or else on action 1.
+   HOW: ActionDirectionPressed(0), else (1)
+   WAITS: no
+   entry: this; exit: -1, 0 or 1 */
+int CCustomController::PressedHandle()
 {
-    int v = f_0436d0(0);
+    int v = ActionDirectionPressed(0);
     if (v)
         return v;
-    return f_0436d0(1);
+    return ActionDirectionPressed(1);
 }
 
-/* @implements 0x04311c us f_04311c
-   WHAT IT DOES: The left/right direction just pressed. */
-int CCustomController::f_04311c()
+/* @implements 0x04311c us _ZN10Controller17CCustomController17PressedHorizontalEv
+   WHAT IT DOES: The left/right direction just pressed.
+   HOW: DirectionPressed on the d-pad pair plus the stick pair
+   WAITS: no
+   entry: this (trig); exit: sum of the left/right directions */
+int CCustomController::PressedHorizontal()
 {
-    int v = f_0436ac(32, 8);
-    v += f_0436ac(0x4000, 0x8000);
+    int v = DirectionPressed(32, 8);
+    v += DirectionPressed(0x4000, 0x8000);
     return v;
 }
 
-/* @implements 0x04316c us f_04316c
-   WHAT IT DOES: The up/down direction just pressed. */
-int CCustomController::f_04316c()
+/* @implements 0x04316c us _ZN10Controller17CCustomController15PressedVerticalEv
+   WHAT IT DOES: The up/down direction just pressed.
+   HOW: DirectionPressed on the d-pad pair plus the stick pair
+   WAITS: no
+   entry: this (trig); exit: sum of the up/down directions */
+int CCustomController::PressedVertical()
 {
-    int v = f_0436ac(16, 4);
-    v += f_0436ac(0x20000, 0x10000);
+    int v = DirectionPressed(16, 4);
+    v += DirectionPressed(0x20000, 0x10000);
     return v;
 }
 
-/* @implements 0x0431bc us f_0431bc
-   WHAT IT DOES: Whether button 0x800 or 0x1000 repeats. */
-int CCustomController::f_0431bc()
+/* @implements 0x0431bc us _ZN10Controller17CCustomController19RepeatCircleOrCrossEv
+   WHAT IT DOES: Whether button 0x800 or 0x1000 repeats.
+   HOW: Repeat mask test on bits 0x800 and 0x1000
+   WAITS: no
+   entry: this (repeat); exit: nonzero if repeating */
+int CCustomController::RepeatCircleOrCross()
 {
     return Repeat(0x800) || Repeat(0x1000);
 }
 
-/* @implements 0x0431e4 us f_0431e4
-   WHAT IT DOES: Whether button 0x2000 or 0x400 repeats. */
-int CCustomController::f_0431e4()
+/* @implements 0x0431e4 us _ZN10Controller17CCustomController22RepeatSquareOrTriangleEv
+   WHAT IT DOES: Whether button 0x2000 or 0x400 repeats.
+   HOW: Repeat mask test on bits 0x2000 and 0x400
+   WAITS: no
+   entry: this (repeat); exit: nonzero if repeating */
+int CCustomController::RepeatSquareOrTriangle()
 {
     return Repeat(0x2000) || Repeat(0x400);
 }
 
-/* @implements 0x04320c us f_04320c
-   WHAT IT DOES: The left/right direction repeating. */
-int CCustomController::f_04320c()
+/* @implements 0x04320c us _ZN10Controller17CCustomController16RepeatHorizontalEv
+   WHAT IT DOES: The left/right direction repeating.
+   HOW: DirectionRepeat on the d-pad pair plus the stick pair
+   WAITS: no
+   entry: this (repeat); exit: sum of the left/right directions */
+int CCustomController::RepeatHorizontal()
 {
-    int v = f_04385c(32, 8);
-    v += f_04385c(0x4000, 0x8000);
+    int v = DirectionRepeat(32, 8);
+    v += DirectionRepeat(0x4000, 0x8000);
     return v;
 }
 
-/* @implements 0x04325c us f_04325c
-   WHAT IT DOES: The up/down direction repeating. */
-int CCustomController::f_04325c()
+/* @implements 0x04325c us _ZN10Controller17CCustomController14RepeatVerticalEv
+   WHAT IT DOES: The up/down direction repeating.
+   HOW: DirectionRepeat on the d-pad pair plus the stick pair
+   WAITS: no
+   entry: this (repeat); exit: sum of the up/down directions */
+int CCustomController::RepeatVertical()
 {
-    int v = f_04385c(16, 4);
-    v += f_04385c(0x20000, 0x10000);
+    int v = DirectionRepeat(16, 4);
+    v += DirectionRepeat(0x20000, 0x10000);
     return v;
 }
 
-/* @implements 0x0432ac us f_0432ac
-   WHAT IT DOES: The direction repeating on action 0, or else on action 1. */
-int CCustomController::f_0432ac()
+/* @implements 0x0432ac us _ZN10Controller17CCustomController12RepeatHandleEv
+   WHAT IT DOES: The direction repeating on action 0, or else on action 1.
+   HOW: ActionDirectionRepeat(0), else (1)
+   WAITS: no
+   entry: this; exit: -1, 0 or 1 */
+int CCustomController::RepeatHandle()
 {
-    int v = f_043880(0);
+    int v = ActionDirectionRepeat(0);
     if (v)
         return v;
-    return f_043880(1);
+    return ActionDirectionRepeat(1);
 }
 
-/* @implements 0x0432f8 us f_0432f8
+/* @implements 0x0432f8 us _ZN10Controller17CCustomController12HandleAnalogEv
    WHAT IT DOES: The analog steering of action 0: for an axis kind (3, 4) the difference of its
-   two buttons' levels; for kind 5 also the third level in the high half. */
-int CCustomController::f_0432f8()
+   two buttons' levels; for kind 5 also the third level in the high half.
+   HOW: reads the levels of the handle assignment's buttons by kind
+   WAITS: no
+   entry: this (level); exit: level difference, kind 5 with the third level in the high half, 0 for other kinds */
+int CCustomController::HandleAnalog()
 {
-    int t = f_043a0c(0);
+    int t = AssignmentKind(0);
     if (t == 3 || t == 4) {
-        int r = level[f_043bd0(0)];
-        r -= level[f_043b6c(0)];
+        int r = level[AssignedButton1(0)];
+        r -= level[AssignedButton0(0)];
         return r;
     }
     if (t == 5) {
-        int hi = level[f_043c34(0)];
-        int r = level[f_043bd0(0)];
-        r -= level[f_043b6c(0)];
+        int hi = level[AssignedButton2(0)];
+        int r = level[AssignedButton1(0)];
+        r -= level[AssignedButton0(0)];
         return (hi << 16) | (r & 0xffff);
     }
     return 0;
 }
 
-/* @implements 0x0433ec us f_0433ec
+/* @implements 0x0433ec us _ZN10Controller17CCustomController10HandleAxesEPiS1_
    WHAT IT DOES: For an action 0 of kind 5, its steering (difference of two levels) and its third
-   level; zero for both otherwise. */
-void CCustomController::f_0433ec(int *x, int *y)
+   level; zero for both otherwise.
+   HOW: for kind 5 reads the two levels, else zero
+   WAITS: no
+   entry: this, x, y out; exit: *x, *y written */
+void CCustomController::HandleAxes(int *x, int *y)
 {
-    if (f_043a0c(0) == 5) {
-        *y = level[f_043c34(0)];
-        int v = level[f_043bd0(0)];
-        v -= level[f_043b6c(0)];
+    if (AssignmentKind(0) == 5) {
+        *y = level[AssignedButton2(0)];
+        int v = level[AssignedButton1(0)];
+        v -= level[AssignedButton0(0)];
         *x = v;
         return;
     }
@@ -517,66 +616,84 @@ void CCustomController::f_0433ec(int *x, int *y)
     *y = 0;
 }
 
-/* @implements 0x043498 us f_043498
-   WHAT IT DOES: The analog level of action 2 when it is of kind 2, else 0. */
-int CCustomController::f_043498()
+/* @implements 0x043498 us _ZN10Controller17CCustomController8GasLevelEv
+   WHAT IT DOES: The analog level of action 2 when it is of kind 2, else 0.
+   HOW: AssignmentKind(2) is 2: level of its first button
+   WAITS: no
+   entry: this (level); exit: level or 0 */
+int CCustomController::GasLevel()
 {
     int r = 0;
-    if (f_043a0c(2) == 2)
-        r = level[f_043b6c(2)];
+    if (AssignmentKind(2) == 2)
+        r = level[AssignedButton0(2)];
     return r;
 }
 
-/* @implements 0x0434f0 us f_0434f0
-   WHAT IT DOES: The analog level of action 3 when it is of kind 2, else 0. */
-int CCustomController::f_0434f0()
+/* @implements 0x0434f0 us _ZN10Controller17CCustomController10BrakeLevelEv
+   WHAT IT DOES: The analog level of action 3 when it is of kind 2, else 0.
+   HOW: AssignmentKind(3) is 2: level of its first button
+   WAITS: no
+   entry: this (level); exit: level or 0 */
+int CCustomController::BrakeLevel()
 {
     int r = 0;
-    if (f_043a0c(3) == 2)
-        r = level[f_043b6c(3)];
+    if (AssignmentKind(3) == 2)
+        r = level[AssignedButton0(3)];
     return r;
 }
 
-/* @implements 0x043548 us f_043548
-   WHAT IT DOES: 1 while a pos button is held, else -1 while a neg button is held, else 0. */
-int CCustomController::f_043548(int neg, int pos)
+/* @implements 0x043548 us _ZN10Controller17CCustomController13DirectionHeldEii
+   WHAT IT DOES: 1 while a pos button is hold, else -1 while a neg button is hold, else 0.
+   HOW: tests hold against pos then neg
+   WAITS: no
+   entry: this (hold), neg mask, pos mask; exit: 1, -1 or 0 */
+int CCustomController::DirectionHeld(int neg, int pos)
 {
-    if (held & pos)
+    if (hold & pos)
         return 1;
-    if (held & neg)
+    if (hold & neg)
         return -1;
     return 0;
 }
 
-/* @implements 0x04356c us f_04356c
-   WHAT IT DOES: The direction held on action i: for button kinds 1, -1 or 0 from its two
-   buttons; otherwise the difference of the two analog levels. */
-int CCustomController::f_04356c(int i)
+/* @implements 0x04356c us _ZN10Controller17CCustomController19ActionDirectionHeldEi
+   WHAT IT DOES: The direction hold on action i: for button kinds 1, -1 or 0 from its two
+   buttons; otherwise the difference of the two analog levels.
+   HOW: kinds 0 and 1: hold against the second then the first button; otherwise analog level difference
+   WAITS: no
+   entry: this, action i; exit: -1, 0, 1 or the level difference */
+int CCustomController::ActionDirectionHeld(int i)
 {
-    if (f_043a0c(i) < 2) {
-        if (held & f_043bd0(i))
+    if (AssignmentKind(i) < 2) {
+        if (hold & AssignedButton1(i))
             return 1;
-        if (held & f_043b6c(i))
+        if (hold & AssignedButton0(i))
             return -1;
         return 0;
     }
-    int v = level[f_043bd0(i)];
-    v -= level[f_043b6c(i)];
+    int v = level[AssignedButton1(i)];
+    v -= level[AssignedButton0(i)];
     return v;
 }
 
-/* @implements 0x04361c us f_04361c
-   WHAT IT DOES: Whether action i's button is held. */
-int CCustomController::f_04361c(int i)
+/* @implements 0x04361c us _ZN10Controller17CCustomController10ActionHeldEi
+   WHAT IT DOES: Whether action i's button is hold.
+   HOW: kind 0 and 1 test hold against the button, otherwise against its mask
+   WAITS: no
+   entry: this, action i; reads g_buttonMask; exit: 0 or 1 */
+int CCustomController::ActionHeld(int i)
 {
-    if (f_043a0c(i) < 2)
-        return (held & f_043b6c(i)) != 0;
-    return (held & Mask(f_043b6c(i))) != 0;
+    if (AssignmentKind(i) < 2)
+        return (hold & AssignedButton0(i)) != 0;
+    return (hold & Mask(AssignedButton0(i))) != 0;
 }
 
-/* @implements 0x0436ac us f_0436ac
-   WHAT IT DOES: 1 when a pos button was just pressed, else -1 for a neg button, else 0. */
-int CCustomController::f_0436ac(int neg, int pos)
+/* @implements 0x0436ac us _ZN10Controller17CCustomController16DirectionPressedEii
+   WHAT IT DOES: 1 when a pos button was just pressed, else -1 for a neg button, else 0.
+   HOW: tests trig against pos then neg
+   WAITS: no
+   entry: this (trig), neg, pos; exit: 1, -1 or 0 */
+int CCustomController::DirectionPressed(int neg, int pos)
 {
     if (trig & pos)
         return 1;
@@ -585,36 +702,45 @@ int CCustomController::f_0436ac(int neg, int pos)
     return 0;
 }
 
-/* @implements 0x0436d0 us f_0436d0
-   WHAT IT DOES: The direction just pressed on action i. */
-int CCustomController::f_0436d0(int i)
+/* @implements 0x0436d0 us _ZN10Controller17CCustomController22ActionDirectionPressedEi
+   WHAT IT DOES: The direction just pressed on action i.
+   HOW: as ActionDirectionHeld but on trig and masks
+   WAITS: no
+   entry: this, action i; exit: 1, -1 or 0 */
+int CCustomController::ActionDirectionPressed(int i)
 {
-    if (f_043a0c(i) < 2) {
-        if (trig & f_043bd0(i))
+    if (AssignmentKind(i) < 2) {
+        if (trig & AssignedButton1(i))
             return 1;
-        if (trig & f_043b6c(i))
+        if (trig & AssignedButton0(i))
             return -1;
         return 0;
     }
-    if (trig & Mask(f_043bd0(i)))
+    if (trig & Mask(AssignedButton1(i)))
         return 1;
-    if (trig & Mask(f_043b6c(i)))
+    if (trig & Mask(AssignedButton0(i)))
         return -1;
     return 0;
 }
 
-/* @implements 0x0437cc us f_0437cc
-   WHAT IT DOES: Whether action i's button was just pressed. */
-int CCustomController::f_0437cc(int i)
+/* @implements 0x0437cc us _ZN10Controller17CCustomController13ActionPressedEi
+   WHAT IT DOES: Whether action i's button was just pressed.
+   HOW: kinds 0 and 1 test trig against the button, otherwise its mask
+   WAITS: no
+   entry: this, action i; exit: 0 or 1 */
+int CCustomController::ActionPressed(int i)
 {
-    if (f_043a0c(i) < 2)
-        return (trig & f_043b6c(i)) != 0;
-    return (trig & Mask(f_043b6c(i))) != 0;
+    if (AssignmentKind(i) < 2)
+        return (trig & AssignedButton0(i)) != 0;
+    return (trig & Mask(AssignedButton0(i))) != 0;
 }
 
-/* @implements 0x04385c us f_04385c
-   WHAT IT DOES: 1 when a pos button repeats, else -1 for a neg button, else 0. */
-int CCustomController::f_04385c(int neg, int pos)
+/* @implements 0x04385c us _ZN10Controller17CCustomController15DirectionRepeatEii
+   WHAT IT DOES: 1 when a pos button repeats, else -1 for a neg button, else 0.
+   HOW: tests repeat against pos then neg
+   WAITS: no
+   entry: this (repeat), neg, pos; exit: 1, -1 or 0 */
+int CCustomController::DirectionRepeat(int neg, int pos)
 {
     if (repeat & pos)
         return 1;
@@ -623,45 +749,54 @@ int CCustomController::f_04385c(int neg, int pos)
     return 0;
 }
 
-/* @implements 0x043880 us f_043880
-   WHAT IT DOES: The direction repeating on action i. */
-int CCustomController::f_043880(int i)
+/* @implements 0x043880 us _ZN10Controller17CCustomController21ActionDirectionRepeatEi
+   WHAT IT DOES: The direction repeating on action i.
+   HOW: as ActionDirectionHeld but on repeat and masks
+   WAITS: no
+   entry: this, action i; exit: 1, -1 or 0 */
+int CCustomController::ActionDirectionRepeat(int i)
 {
-    if (f_043a0c(i) < 2) {
-        if (repeat & f_043bd0(i))
+    if (AssignmentKind(i) < 2) {
+        if (repeat & AssignedButton1(i))
             return 1;
-        if (repeat & f_043b6c(i))
+        if (repeat & AssignedButton0(i))
             return -1;
         return 0;
     }
-    if (repeat & Mask(f_043bd0(i)))
+    if (repeat & Mask(AssignedButton1(i)))
         return 1;
-    if (repeat & Mask(f_043b6c(i)))
+    if (repeat & Mask(AssignedButton0(i)))
         return -1;
     return 0;
 }
 
-/* @implements 0x04397c us f_04397c
-   WHAT IT DOES: Whether action i's button repeats. */
-int CCustomController::f_04397c(int i)
+/* @implements 0x04397c us _ZN10Controller17CCustomController12ActionRepeatEi
+   WHAT IT DOES: Whether action i's button repeats.
+   HOW: kinds 0 and 1 test repeat against the button, otherwise its mask
+   WAITS: no
+   entry: this, action i; exit: 0 or 1 */
+int CCustomController::ActionRepeat(int i)
 {
-    if (f_043a0c(i) < 2)
-        return (repeat & f_043b6c(i)) != 0;
-    return (repeat & Mask(f_043b6c(i))) != 0;
+    if (AssignmentKind(i) < 2)
+        return (repeat & AssignedButton0(i)) != 0;
+    return (repeat & Mask(AssignedButton0(i))) != 0;
 }
 
-/* @implements 0x043a0c us f_043a0c
+/* @implements 0x043a0c us _ZN10Controller17CCustomController14AssignmentKindEi
    WHAT IT DOES: The kind of action i's chosen assignment: actions 7 to 9 are plain buttons (1),
-   10 to 17 kind 0; 255 for none. The kind defaults to 0 after the m5 test (retail's
-   `move v0,zero` in the i < 7 branch slot, reused by the 10..17 path). */
-int CCustomController::f_043a0c(int i)
+   10 to 17 kind 0; 255 for none. The kind defaults to 0 after the mode test (retail's
+   `move v0,zero` in the i < 7 branch slot, reused by the 10..17 path).
+   HOW: reads the kind word of the chosen assignment from g_layoutTable and masks the low four bits
+   WAITS: no
+   entry: this, action i; exit: kind, 255 for none */
+int CCustomController::AssignmentKind(int i)
 {
     unsigned int k;
-    if (m5 > 0)
+    if (mode > 0)
         return 255;
     k = 0;
     if (i < 7)
-        k = D_1d5d70[m5][i].assign[f_042888(i)].kind;
+        k = g_layoutTable[mode][i].assign[ChosenAssignment(i)].kind;
     else if (i < 10)
         k = 1;
     else if (i >= 18)
@@ -669,15 +804,18 @@ int CCustomController::f_043a0c(int i)
     return k & 0xf;
 }
 
-/* @implements 0x043aa0 us f_043aa0
-   WHAT IT DOES: The kind word of action i's chosen assignment, with its flags. */
-unsigned int CCustomController::f_043aa0(int i)
+/* @implements 0x043aa0 us _ZN10Controller17CCustomController18AssignmentKindWordEi
+   WHAT IT DOES: The kind word of action i's chosen assignment, with its flags.
+   HOW: as AssignmentKind without the mask
+   WAITS: no
+   entry: this, action i; exit: kind word, 255 for none */
+unsigned int CCustomController::AssignmentKindWord(int i)
 {
     unsigned int k;
-    if (m5 > 0)
+    if (mode > 0)
         return 255;
     if (i < 7)
-        k = D_1d5d70[m5][i].assign[f_042888(i)].kind;
+        k = g_layoutTable[mode][i].assign[ChosenAssignment(i)].kind;
     else if (i < 10)
         k = 1;
     else if (i < 18)
@@ -687,155 +825,185 @@ unsigned int CCustomController::f_043aa0(int i)
     return k;
 }
 
-/* @implements 0x043b2c us f_043b2c
-   WHAT IT DOES: How many assignments action i offers. */
-int CCustomController::f_043b2c(int i)
+/* @implements 0x043b2c us _ZN10Controller17CCustomController15AssignmentCountEi
+   WHAT IT DOES: How many assignments action i offers.
+   HOW: reads the count from g_layoutTable
+   WAITS: no
+   entry: this, action i; exit: count, -1 outside mode 0, 1 for i >= 7 */
+int CCustomController::AssignmentCount(int i)
 {
-    if (m5 > 0)
+    if (mode > 0)
         return -1;
     if ((unsigned int)i < 7)
-        return D_1d5d70[m5][i].count;
+        return g_layoutTable[mode][i].count;
     return 1;
 }
 
-/* @implements 0x043b6c us f_043b6c
-   WHAT IT DOES: The first button of action i's chosen assignment. */
-int CCustomController::f_043b6c(int i)
+/* @implements 0x043b6c us _ZN10Controller17CCustomController15AssignedButton0Ei
+   WHAT IT DOES: The first button of action i's chosen assignment.
+   HOW: reads b0 of the chosen assignment
+   WAITS: no
+   entry: this, action i; exit: button, -1 if none */
+int CCustomController::AssignedButton0(int i)
 {
-    if (m5 > 0)
+    if (mode > 0)
         return -1;
     if (i < 7)
-        return D_1d5d70[m5][i].assign[f_042888(i)].b0;
+        return g_layoutTable[mode][i].assign[ChosenAssignment(i)].b0;
     return -1;
 }
 
-/* @implements 0x043bd0 us f_043bd0
-   WHAT IT DOES: The second button of action i's chosen assignment. */
-int CCustomController::f_043bd0(int i)
+/* @implements 0x043bd0 us _ZN10Controller17CCustomController15AssignedButton1Ei
+   WHAT IT DOES: The second button of action i's chosen assignment.
+   HOW: reads b1 of the chosen assignment
+   WAITS: no
+   entry: this, action i; exit: button, -1 if none */
+int CCustomController::AssignedButton1(int i)
 {
-    if (m5 > 0)
+    if (mode > 0)
         return -1;
     if (i < 7)
-        return D_1d5d70[m5][i].assign[f_042888(i)].b1;
+        return g_layoutTable[mode][i].assign[ChosenAssignment(i)].b1;
     return -1;
 }
 
-/* @implements 0x043c34 us f_043c34
-   WHAT IT DOES: The third button of action i's chosen assignment. */
-int CCustomController::f_043c34(int i)
+/* @implements 0x043c34 us _ZN10Controller17CCustomController15AssignedButton2Ei
+   WHAT IT DOES: The third button of action i's chosen assignment.
+   HOW: reads b2 of the chosen assignment
+   WAITS: no
+   entry: this, action i; exit: button, -1 if none */
+int CCustomController::AssignedButton2(int i)
 {
-    if (m5 > 0)
+    if (mode > 0)
         return -1;
     if (i < 7)
-        return D_1d5d70[m5][i].assign[f_042888(i)].b2;
+        return g_layoutTable[mode][i].assign[ChosenAssignment(i)].b2;
     return -1;
 }
 
-/* @implements 0x043c98 us f_043c98
-   WHAT IT DOES: Restores the chosen assignments from buf. */
-void CCustomController::f_043c98(unsigned char (*buf)[7])
+/* @implements 0x043c98 us _ZN10Controller17CCustomController13RestoreChosenEPA7_h
+   WHAT IT DOES: Restores the chosen assignments from buf.
+   HOW: copies buf into sel
+   WAITS: no
+   entry: this, buf; exit: sel written */
+void CCustomController::RestoreChosen(unsigned char (*buf)[7])
 {
     for (int i = 0; i < 1; i++)
         for (int j = 0; j < 7; j++)
             sel[i][j] = buf[i][j];
 }
 
-/* @implements 0x043ce0 us f_043ce0
-   WHAT IT DOES: Saves the chosen assignments into buf. */
-void CCustomController::f_043ce0(unsigned char (*buf)[7])
+/* @implements 0x043ce0 us _ZN10Controller17CCustomController10SaveChosenEPA7_h
+   WHAT IT DOES: Saves the chosen assignments into buf.
+   HOW: copies sel into buf
+   WAITS: no
+   entry: this, buf; exit: buf written */
+void CCustomController::SaveChosen(unsigned char (*buf)[7])
 {
     for (int i = 0; i < 1; i++)
         for (int j = 0; j < 7; j++)
             buf[i][j] = sel[i][j];
 }
 
-/* @implements 0x043d2c us f_043d2c
-   WHAT IT DOES: Resets the layout to every action's first assignment. */
-void CCustomController::f_043d2c()
+/* @implements 0x043d2c us _ZN10Controller17CCustomController11ResetLayoutEv
+   WHAT IT DOES: Resets the layout to every action's first assignment.
+   HOW: ResetPending, SetPending every action to 0, CommitPending
+   WAITS: no
+   entry: this; exit: tmp and sel written */
+void CCustomController::ResetLayout()
 {
-    f_0427a0();
-    f_042924(0, 0);
-    f_042924(1, 0);
-    f_042924(2, 0);
-    f_042924(3, 0);
-    f_042924(4, 0);
-    f_042924(5, 0);
-    f_042924(6, 0);
-    f_042924(6, 0);
-    f_042730();
+    ResetPending();
+    SetPending(0, 0);
+    SetPending(1, 0);
+    SetPending(2, 0);
+    SetPending(3, 0);
+    SetPending(4, 0);
+    SetPending(5, 0);
+    SetPending(6, 0);
+    SetPending(6, 0);
+    CommitPending();
 }
 
-/* @implements 0x043dd8 us f_043dd8
-   WHAT IT DOES: The same reset as f_043d2c. */
-void CCustomController::f_043dd8()
+/* @implements 0x043dd8 us _ZN10Controller17CCustomController12ResetLayout2Ev
+   WHAT IT DOES: The same reset as ResetLayout.
+   HOW: same code as ResetLayout
+   WAITS: no
+   entry: this; exit: tmp and sel written */
+void CCustomController::ResetLayout2()
 {
-    f_0427a0();
-    f_042924(0, 0);
-    f_042924(1, 0);
-    f_042924(2, 0);
-    f_042924(3, 0);
-    f_042924(4, 0);
-    f_042924(5, 0);
-    f_042924(6, 0);
-    f_042924(6, 0);
-    f_042730();
+    ResetPending();
+    SetPending(0, 0);
+    SetPending(1, 0);
+    SetPending(2, 0);
+    SetPending(3, 0);
+    SetPending(4, 0);
+    SetPending(5, 0);
+    SetPending(6, 0);
+    SetPending(6, 0);
+    CommitPending();
 }
 
-/* @implements 0x043e84 us f_043e84
-   WHAT IT DOES: Whether button 0x10 was just pressed while 0x400 and 0x800 are held. */
-int CCustomController::f_043e84()
+/* @implements 0x043e84 us _ZN10Controller17CCustomController23ComboDownTriangleCircleEv
+   WHAT IT DOES: Whether button 0x10 was just pressed while 0x400 and 0x800 are hold.
+   HOW: Trig on down and Held on triangle and circle
+   WAITS: no
+   entry: this; exit: nonzero if the combination was just made */
+int CCustomController::ComboDownTriangleCircle()
 {
     return Trig(0x10) && Held(0x400) && Held(0x800);
 }
 
-/* @implements 0x043eb8 us f_043eb8
-   WHAT IT DOES: Whether button 4 was just pressed while 0x400 and 0x800 are held. */
-int CCustomController::f_043eb8()
+/* @implements 0x043eb8 us _ZN10Controller17CCustomController21ComboUpTriangleCircleEv
+   WHAT IT DOES: Whether button 4 was just pressed while 0x400 and 0x800 are hold.
+   HOW: Trig on up and Held on triangle and circle
+   WAITS: no
+   entry: this; exit: nonzero if the combination was just made */
+int CCustomController::ComboUpTriangleCircle()
 {
     return Trig(4) && Held(0x400) && Held(0x800);
 }
 
-/* @implements 0x043eec us f_043eec
+/* @implements 0x043eec us _ZN10Controller17CCustomController8f_043eecEv
    WHAT IT DOES: Nothing. */
 void CCustomController::f_043eec() {}
 
-/* @implements 0x043ef4 us f_043ef4
+/* @implements 0x043ef4 us _ZN10Controller17CCustomController8f_043ef4Ev
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043ef4() { return 0; }
 
-/* @implements 0x043efc us f_043efc
+/* @implements 0x043efc us _ZN10Controller17CCustomController8f_043efcEv
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043efc() { return 0; }
 
-/* @implements 0x043f04 us f_043f04
+/* @implements 0x043f04 us _ZN10Controller17CCustomController8f_043f04Ev
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f04() { return 0; }
 
-/* @implements 0x043f0c us f_043f0c
+/* @implements 0x043f0c us _ZN10Controller17CCustomController8f_043f0cEv
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f0c() { return 0; }
 
-/* @implements 0x043f14 us f_043f14
+/* @implements 0x043f14 us _ZN10Controller17CCustomController8f_043f14Ev
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f14() { return 0; }
 
-/* @implements 0x043f1c us f_043f1c
+/* @implements 0x043f1c us _ZN10Controller17CCustomController8f_043f1cEv
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f1c() { return 0; }
 
-/* @implements 0x043f24 us f_043f24
+/* @implements 0x043f24 us _ZN10Controller17CCustomController8f_043f24Ev
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f24() { return 0; }
 
-/* @implements 0x043f2c us f_043f2c
+/* @implements 0x043f2c us _ZN10Controller17CCustomController8f_043f2cEv
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f2c() { return 0; }
 
-/* @implements 0x043f34 us f_043f34
+/* @implements 0x043f34 us _ZN10Controller17CCustomController8f_043f34Ev
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f34() { return 0; }
 
-/* @implements 0x043f3c us f_043f3c
+/* @implements 0x043f3c us _ZN10Controller17CCustomController8f_043f3cEv
    WHAT IT DOES: Returns 0. */
 int CCustomController::f_043f3c() { return 0; }
 

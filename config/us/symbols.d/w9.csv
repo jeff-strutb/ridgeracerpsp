@@ -33,3 +33,8 @@ addr,name,evidence
 0x23c820,g_mapManager,the map manager object (MapManager.cpp): AllocateFree and Allocate are called on it and its collision areas lie at +12240
 0x246700,g_wallHit,the one global Map::WallHit::CManager (src/race/WallHit.cpp header: One global instance (D_246700))
 0x2407a8,g_courseDataBase,DB::CDataBase object built by the static init at 0x037a00 (empty) and queried by LoadCourse with "IsReverse"
+0x041d34,_ZN10Controller11CController4OpenEihh,Controller::CController virtual (src/system/Controller.cpp): opens the controller on a port with an auto-repeat delay and rate; CCustomController::Open calls it first
+0x041e48,_ZN10Controller11CController6UpdateEv,Controller::CController virtual (src/system/Controller.cpp): the per frame update that reads the pad
+0x240bf8,g_portTable,signed char per port: CController::Open (0x041d34) stores the port into its own slot and every read tests it against -1 (src/system/Controller.cpp, CustomController.cpp ActiveMode)
+0x1d5d70,g_layoutTable,table of per mode button layouts (one pointer per mode to seven Action records: assignment count and assignment array); read by every CCustomController accessor 0x042888..0x043c34
+0x1d1ca4,g_buttonMask,table of 24 words mapping a button number (0..23) to its input mask; read by CCustomController::ActionHeld (0x04361c) through Mask() for assignment kinds above 1
