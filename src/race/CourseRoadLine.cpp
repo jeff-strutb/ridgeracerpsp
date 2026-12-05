@@ -964,130 +964,97 @@ extern "C" void f_0fc2e8(char *o)
 }
 
 /* @draft 0x0fc4a8 us f_0fc4a8
-   WHAT IT DOES: Updates the car block's two sweep floats (+8..+28) from its state word (+0):
-   state 1 advances the sweep against its limit and state 0 advances the other pair, each with
-   the 1/60 step, clamping the bound values at zero. Not yet byte-exact. */
+   WHAT IT DOES: Updates the car block's two sweep floats from its state word (+0): state 1
+   zeroes +8 and +12 and, while the timer at +24 runs, moves the sweep at +20 by the rate at +36
+   towards its limit at +16; state 0 moves the sweep at +12 towards the limit at +8 by a rate
+   shaped as a triangle over the length at +32 (peak 2 * rate at the half way point). Each
+   steps the timer down by 1/60 when the stage word at +1020 of the block before is 4, stops
+   at the limit and zeroes the timer when it is reached. With no timer left the idle timer at
+   +28 runs down and clamps at zero.
+   Remaining difference (112 of 144 words, 568 against 576 bytes): the layout, the order of the
+   arms (case 1 first, as retail's chain tests 0 then 1) and the clamp match; the float registers
+   differ (zero is f2 and the rate f3 here; retail has zero f3, rate f2, and in state 0 the timer
+   f4 and the length f3 where here they are f5 and f4). Written with literal 0.0f instead of
+   `zero`, the stores of the zero are reloaded from the stored words (lwc1 from +12). Cause of
+   retail's global-alloc order not found. */
+#define SWEEP_TO_LIMIT(c, sweep, limit, k)                                                     \
+    do {                                                                                       \
+        if (0.0f < (k)) {                                                                      \
+            float lim = FLD(c, limit);                                                         \
+            float cur = FLD(c, sweep);                                                         \
+            if (lim <= cur) {                                                                  \
+                FLD(c, sweep) = lim;                                                           \
+                FLD(c, 24) = 0.0f;                                                             \
+            }                                                                                  \
+        } else if ((k) < 0.0f) {                                                               \
+            float lim = FLD(c, limit);                                                         \
+            float cur = FLD(c, sweep);                                                         \
+            if (cur <= lim) {                                                                  \
+                FLD(c, sweep) = lim;                                                           \
+                FLD(c, 24) = 0.0f;                                                             \
+            }                                                                                  \
+        }                                                                                      \
+        if (FLD(c, 24) <= 0.0f) {                                                              \
+            FLD(c, 24) = 0.0f;                                                                 \
+            FLD(c, sweep) = FLD(c, limit);                                                     \
+        }                                                                                      \
+    } while (0)
+
 extern "C" void f_0fc4a8(char *o)
 {
     char *b = o + 5792;
     char *c = o + 7092;
-    float f0, f1, f2, f3, f4;
     int st = INT(o, 7092);
+    float zero = 0.0f;
 
-    if (st == 0)
-        goto st0;
-    if (st != 1)
-        return;
-    FLD(c, 12) = 0.0f;
-    f4 = FLD(c, 24);
-    FLD(c, 8) = 0.0f;
-    if (!(0.0f < f4))
-        goto l598;
-    f2 = FLD(c, 36);
-    if (INT(b, 1020) == 4) {
-        f1 = FLD(c, 20) + f2;
-        f0 = f4 - 0.01666666753590107f;
-        FLD(c, 20) = f1;
-        FLD(c, 24) = f0;
+    switch (st) {
+    case 1: {
+        FLD(c, 12) = zero;
+        float t = FLD(c, 24);
+        FLD(c, 8) = zero;
+        if (zero < t) {
+            float k = FLD(c, 36);
+            if (INT(b, 1020) == 4) {
+                FLD(c, 20) = FLD(c, 20) + k;
+                FLD(c, 24) = t - 0.01666666753590107f;
+            }
+            SWEEP_TO_LIMIT(c, 20, 16, k);
+        } else {
+            float v = FLD(c, 28) - 0.01666666753590107f;
+            FLD(c, 28) = v;
+            if (v < zero)
+                FLD(c, 24) = zero;
+        }
+        break;
     }
-l4f4:
-    if (!(0.0f < f2))
-        goto l554;
-    f1 = FLD(c, 16);
-    f0 = FLD(c, 20);
-    if (f1 <= f0) {
-        FLD(c, 20) = f1;
-        FLD(c, 24) = 0.0f;
+    case 0: {
+        float t = FLD(c, 24);
+        if (zero < t) {
+            float len = FLD(c, 32);
+            float rate = FLD(c, 36) / len;
+            float half = len * 0.5f;
+            rate = rate * 0.01666666753590107f;
+            float k = rate + rate;
+            float w;
+            if (half < t)
+                w = (len - t) / half;
+            else
+                w = t / half;
+            k = k * w;
+            if (INT(b, 1020) == 4) {
+                FLD(c, 12) = FLD(c, 12) + k;
+                FLD(c, 24) = t - 0.01666666753590107f;
+            }
+            SWEEP_TO_LIMIT(c, 12, 8, k);
+        } else {
+            float v = FLD(c, 28) - 0.01666666753590107f;
+            FLD(c, 28) = v;
+            if (v < zero)
+                FLD(c, 28) = zero;
+        }
+        break;
     }
-    f0 = FLD(c, 24);
-l528:
-    if (!(f0 <= 0.0f))
-        return;
-    FLD(c, 24) = 0.0f;
-    FLD(c, 20) = FLD(c, 16);
-    return;
-l554:
-    if (!(f2 < 0.0f)) {
-        f0 = FLD(c, 24);
-        goto l528;
     }
-    f1 = FLD(c, 16);
-    f0 = FLD(c, 20);
-    if (f0 <= f1) {
-        FLD(c, 20) = f1;
-        FLD(c, 24) = 0.0f;
-    }
-    f0 = FLD(c, 24);
-    goto l528;
-l598:
-    f0 = FLD(c, 28) - 0.01666666753590107f;
-    FLD(c, 28) = f0;
-    if (f0 < 0.0f)
-        FLD(c, 24) = 0.0f;
-    return;
-st0:
-    f4 = FLD(c, 24);
-    if (!(0.0f < f4))
-        goto l6c4;
-    f3 = FLD(c, 32);
-    f1 = FLD(c, 36);
-    f0 = 0.5f;
-    f1 = f1 / f3;
-    f2 = 0.01666666753590107f;
-    f0 = f3 * f0;
-    f1 = f1 * f2;
-    if (!(f0 < f4)) {
-        f2 = f1 + f1;
-        f0 = f4 / f0;
-    } else {
-        f3 = f3 - f4;
-        f0 = f3 / f0;
-    }
-    f2 = f2 * f0;
-    if (INT(b, 1020) == 4) {
-        f1 = FLD(c, 12) + f2;
-        f0 = f4 - 0.01666666753590107f;
-        FLD(c, 12) = f1;
-        FLD(c, 24) = f0;
-    }
-l620:
-    f3 = 0.0f;
-    if (!(0.0f < f2))
-        goto l67c;
-    f1 = FLD(c, 8);
-    f0 = FLD(c, 12);
-    if (f1 <= f0) {
-        FLD(c, 12) = f1;
-        FLD(c, 24) = 0.0f;
-    }
-    f0 = FLD(c, 24);
-l658:
-    f1 = 0.0f;
-    if (!(f0 <= f1))
-        return;
-    f0 = FLD(c, 8);
-    FLD(c, 24) = 0.0f;
-    FLD(c, 12) = f0;
-    return;
-l67c:
-    if (!(f2 < 0.0f)) {
-        f0 = FLD(c, 24);
-        goto l658;
-    }
-    f1 = FLD(c, 8);
-    f0 = FLD(c, 12);
-    if (f0 <= f1) {
-        FLD(c, 12) = f1;
-        FLD(c, 24) = 0.0f;
-    }
-    f0 = FLD(c, 24);
-    goto l658;
-l6c4:
-    f0 = FLD(c, 28) - 0.01666666753590107f;
-    FLD(c, 28) = f0;
-    if (f0 < 0.0f)
-        FLD(c, 24) = 0.0f;
-    return;
 }
 
 /* @draft 0x0fc6e8 us f_0fc6e8
