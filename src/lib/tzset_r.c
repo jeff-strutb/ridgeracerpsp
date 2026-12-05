@@ -1,4 +1,4 @@
-/* newlib libc/time/tzset_r.c (1.12): _tzset_r, with the empty tz lock functions of tzlock.c. */
+/* newlib libc/time/tzset_r.c (1.12): _tzset_r, calling the empty tz lock functions of tzlock.c (defined in LibcFileGlue.c). */
 #include <reent.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,30 +25,14 @@ extern long _timezone;
 extern int __tzyear;
 
 extern void __tzcalc_limits(int);
+extern void __tz_lock(void);
+extern void __tz_unlock(void);
 extern void *_malloc_r(struct _reent *, size_t);
 extern void free(void *);
 
 static char *prev_tzenv;
 static char __tzname_std[11];
 static char __tzname_dst[11];
-
-/* @implements 0x16bfc8 us __tzlock
-   WHAT IT DOES: Takes the time zone lock; nothing to do in this build.
-   HOW: empty.
-   WAITS: no
-   entry: none; exit: none */
-void __tzlock(void)
-{
-}
-
-/* @implements 0x16bfd0 us __tzunlock
-   WHAT IT DOES: Drops the time zone lock; nothing to do in this build.
-   HOW: empty.
-   WAITS: no
-   entry: none; exit: none */
-void __tzunlock(void)
-{
-}
 
 /* @draft 0x16bfd8 us _tzset_r
    NOTE: 8 of 326 words differ, two scheduler ties: after the std offset is stored retail loads n (lw v1,12(sp)) before the lui for __tzname_dst, and at the end it loads rule[0].offset before rule[1].offset; cause not found. The comma before the first rule is skipped once, before the loop (the second rule then takes the default US dates), as retail's loop shows.
@@ -64,19 +48,19 @@ void _tzset_r(struct _reent *reent_ptr)
     unsigned short hh, mm, ss, m, w, d;
 
     if ((tzenv = _getenv_r(reent_ptr, "TZ")) == NULL) {
-        __tzlock();
+        __tz_lock();
         _timezone = 0;
         _daylight = 0;
         _tzname[0] = "GMT";
         _tzname[1] = "GMT";
-        __tzunlock();
+        __tz_unlock();
         return;
     }
 
-    __tzlock();
+    __tz_lock();
 
     if (prev_tzenv != NULL && strcmp(tzenv, prev_tzenv) == 0) {
-        __tzunlock();
+        __tz_unlock();
         return;
     }
 
@@ -89,7 +73,7 @@ void _tzset_r(struct _reent *reent_ptr)
         ++tzenv;
 
     if (sscanf(tzenv, "%10[^0-9,+-]%n", __tzname_std, &n) <= 0) {
-        __tzunlock();
+        __tz_unlock();
         return;
     }
 
@@ -105,7 +89,7 @@ void _tzset_r(struct _reent *reent_ptr)
     mm = 0;
     ss = 0;
     if (sscanf(tzenv, "%hu%n:%hu%n:%hu%n", &hh, &n, &mm, &n, &ss, &n) < 1) {
-        __tzunlock();
+        __tz_unlock();
         return;
     }
 
@@ -115,7 +99,7 @@ void _tzset_r(struct _reent *reent_ptr)
 
     if (sscanf(tzenv, "%10[^0-9,+-]%n", __tzname_dst, &n) <= 0) {
         _tzname[1] = _tzname[0];
-        __tzunlock();
+        __tz_unlock();
         return;
     } else
         _tzname[1] = __tzname_dst;
@@ -146,7 +130,7 @@ void _tzset_r(struct _reent *reent_ptr)
         if (*tzenv == 'M') {
             if (sscanf(tzenv, "M%hu%n.%hu%n.%hu%n", &m, &n, &w, &n, &d, &n) != 3 || m < 1 || m > 12 ||
                 w < 1 || w > 5 || d > 6) {
-                __tzunlock();
+                __tz_unlock();
                 return;
             }
 
@@ -200,5 +184,5 @@ void _tzset_r(struct _reent *reent_ptr)
     _daylight = __tzrule[0].offset != __tzrule[1].offset;
     _timezone = __tzrule[0].offset;
 
-    __tzunlock();
+    __tz_unlock();
 }
