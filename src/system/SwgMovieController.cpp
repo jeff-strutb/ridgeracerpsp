@@ -238,6 +238,11 @@ struct Transform {
         cxform = D_1d82f8;
     }
     void Clear() { m96 = 0; }
+    void Set(const Matrix &m, const Cxform &c)
+    {
+        matrix = m;
+        cxform = c;
+    }
     void GetOffset(const Matrix *cur, float *x, float *y) const
     {
         float ax = matrix.tx;
@@ -591,16 +596,12 @@ void MovieController::Update(const Matrix *parent)
         const Slot8 *e = data.frames.begin + m176;
         cursor = (int *)(data.file->base + e->a);
         int n = e->b;
-        for (int i = 0; i < n; i++)
-            (this->*D_1d8318[*cursor])();
-        MovieController *c = oldChildren;
-        if (c) {
-            do {
-                MovieController *nx = c->next;
-                host->Release(c);
-                c = nx;
-            } while (c);
+        for (int i = 0; i < n; i++) {
+            int op = *cursor;
+            (this->*D_1d8318[op])();
         }
+        for (MovieController *c = oldChildren; c; c = c->next)
+            host->Release(c);
         if (!m168) {
             RunSlot(0);
             m168 = 1;
@@ -628,9 +629,7 @@ void MovieController::Update(const Matrix *parent)
     if (m332)
         m332->l8();
     if (child) {
-        MovieController *c = child->controller;
-        c->xf.matrix = world;
-        c->xf.cxform = worldCx;
+        child->controller->xf.Set(world, worldCx);
         f_15bd20(child, 1.0f);
     }
     RunSlot(2);
