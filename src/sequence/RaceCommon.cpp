@@ -321,7 +321,7 @@ void f_1184d8(int a);
 void f_1185dc(int light, int what, int color);
 void f_118428(int light, int what, int n, const float *v);
 void f_116898(int a);
-void GuFog(int a, float b, float c);
+extern "C" void GuFog(int a, float b, float c);
 
 /* The camera and matrix helpers (Transform.cpp and others). */
 struct Matrix {
@@ -409,7 +409,7 @@ struct MapScissor {
     unsigned int m24;
 };
 unsigned int *f_0cc584(View *view, unsigned int *p);
-unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
+extern "C" unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
 extern "C" int f_0ea8a8(void);
 void f_0eb440(View *v2, View *v, int a);
 void f_0eb6b8(View *v, RaceCar *car);
@@ -805,7 +805,7 @@ void f_0eb440(View *v2, View *v, int unused)
     f_0216e8(p);
 }
 
-/* @draft 0x0eba3c us f_0eba3c
+/* @implements 0x0eba3c us f_0eba3c
    WHAT IT DOES: Draws the race view of one player for a frame (the car is looked up from the
    car controller when none is given): steps the view with the car, then twice (the map's
    pass 0, then after the view's own draw its pass 4) sets the graphics engine's three lights
@@ -816,12 +816,10 @@ void f_0eb440(View *v2, View *v, int unused)
    with the full screen copy when the race is the second one. Clears the first blink flag.
    Each pass's display list pointer is its own variable (one shared variable is allocated to
    a2, the fade pass's register, instead of a1).
-   Remaining difference: 2 words, the second pass's GuFog float arguments are loaded 240
-   then 236 (retail 236 then 240). Named cause (sched1, -da): in the second pass ls dies at
-   the m240 load (its last use), so that insn's register weight is 0 and rank_for_schedule
-   issues it first; in the first pass ls stays live and the loads keep retail's order. Retail
-   needs ls not to die at the m240 load in the second pass; the source shape for that is not
-   yet known. */
+   The second pass reads the two fog floats into locals before the call: ls is dead after that
+   call, and with the three loads written as call arguments the m240 load (the last use of ls)
+   was issued first by sched1's register weight; reading m236 and m240 first leaves the integer
+   m232 load as the last use, as in retail (-da 22.sched). */
 void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
 {
     if (!car)
@@ -882,7 +880,9 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_116898(12);
     f_116898(13);
     f_116898(14);
-    GuFog(ls->m232, ls->m236, ls->m240);
+    float fogNear = ls->m236;
+    float fogFar = ls->m240;
+    GuFog(ls->m232, fogNear, fogFar);
     EndCallList();
     unsigned int *q = f_0216d8();
     q = f_0cc584(v, q);
