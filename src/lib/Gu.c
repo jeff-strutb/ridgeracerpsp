@@ -729,6 +729,31 @@ void f_116dfc(int a, int b, int c, void *d, void *e)
     GuPutAndStall(4, (a << 16) | c);
 }
 
+/* @draft 0x116ec4 us f_116ec4
+   NOTE: 8 words, saved register assignment only (retail: e s0, a s1, f s2, d s3, c s4; ours permutes s1 to s3); the loop is for (n = 0; n < d - 1; n++).
+   WHAT IT DOES: Draws d copies of one primitive: command 18 when b is set, two address pairs for e and f, command 4 with a << 16 | c repeated d - 1 times and the last one with a stall.
+   HOW: loop of GuPutCommand then GuPutAndStall.
+   WAITS: no
+   entry: a, b, c, d, e, f; exit: none */
+void f_116ec4(int a, int b, int c, int d, void *e, void *f)
+{
+    int v, n;
+    if (b)
+        GuPutCommand(18, b);
+    if (e) {
+        GuPutCommand(16, ((unsigned int)e >> 8) & 0xf0000);
+        GuPutCommand(2, (unsigned int)e & 0xffffff);
+    }
+    if (f) {
+        GuPutCommand(16, ((unsigned int)f >> 8) & 0xf0000);
+        GuPutCommand(1, (unsigned int)f & 0xffffff);
+    }
+    v = (a << 16) | c;
+    for (n = 0; n < d - 1; n++)
+        GuPutCommand(4, v);
+    GuPutAndStall(4, v);
+}
+
 /* @implements 0x116fb8 us f_116fb8
    WHAT IT DOES: As f_116dfc, with the draw command 5 and c << 8 | b, command 18 taken from a.
    HOW: each address is split: bits 24 to 27 into command 16, the low 24 bits into the command itself.
@@ -747,6 +772,26 @@ void f_116fb8(int a, int b, int c, void *d, void *e)
         GuPutCommand(1, (unsigned int)e & 0xffffff);
     }
     GuPutAndStall(5, (c << 8) | b);
+}
+
+/* @implements 0x117088 us f_117088
+   WHAT IT DOES: As f_116dfc with draw command 6 and the argument e << 18 | d << 16 | c << 8 | b, command 18 taken from a.
+   HOW: address pairs for the last two pointers.
+   WAITS: no
+   entry: a, b, c, d, e, f, g; exit: none */
+void f_117088(int a, int b, int c, int d, int e, void *f, void *g)
+{
+    if (a)
+        GuPutCommand(18, a);
+    if (f) {
+        GuPutCommand(16, ((unsigned int)f >> 8) & 0xf0000);
+        GuPutCommand(2, (unsigned int)f & 0xffffff);
+    }
+    if (g) {
+        GuPutCommand(16, ((unsigned int)g >> 8) & 0xf0000);
+        GuPutCommand(1, (unsigned int)g & 0xffffff);
+    }
+    GuPutAndStall(6, (e << 18) | (d << 16) | (c << 8) | b);
 }
 
 /* @implements 0x117738 us f_117738
