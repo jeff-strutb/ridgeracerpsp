@@ -38,3 +38,31 @@ addr,name,evidence
 0x240bf8,g_portTable,signed char per port: CController::Open (0x041d34) stores the port into its own slot and every read tests it against -1 (src/system/Controller.cpp, CustomController.cpp ActiveMode)
 0x1d5d70,g_layoutTable,table of per mode button layouts (one pointer per mode to seven Action records: assignment count and assignment array); read by every CCustomController accessor 0x042888..0x043c34
 0x1d1ca4,g_buttonMask,table of 24 words mapping a button number (0..23) to its input mask; read by CCustomController::ActionHeld (0x04361c) through Mask() for assignment kinds above 1
+0x018b48,_Z13UpdateScreensP9ScreenMgr,steps the screen manager once a frame (src/sequence/ScreenManager.cpp f_018b48): request, open, run and close the menus
+0x017bfc,_Z17ShowLoadingScreenP9ScreenMgr,shows the loading screen (src/sequence/ScreenManager.cpp f_017bfc)
+0x017c88,_Z20RestartLoadingScreenP9ScreenMgr,asks for the loading screen to be shown again from the start (src/sequence/ScreenManager.cpp f_017c88)
+0x018af8,_Z10FinishMenuP9ScreenMgr,asks the open menu to finish (src/sequence/ScreenManager.cpp f_018af8)
+0x018b04,_Z9SetReopenP9ScreenMgr,marks the next menu as a reopening of the current one (src/sequence/ScreenManager.cpp f_018b04)
+0x2301b0,g_screenManager,the screen manager object: its first word is the current menu screen layer; UpdateScreens (0x018b48), ShowLoadingScreen, FinishMenu take it
+0x099948,_ZN8Sequence8CModeJob12DeliverEventEii,CModeJob method that delivers one event to the script of the given state (src/sequence/ModeJobScript.cpp)
+0x005554,_Z13StartSequenceP9CSequencei,starts the sequence the manager was asked for (src/sequence/SequenceManager.cpp f_005554)
+0x0056d0,_Z14IsSequenceBusyP9CSequence,whether the sequence is still busy loading or entering (src/sequence/SequenceManager.cpp f_0056d0)
+0x005720,_Z20RunSequenceUntilIdleP9CSequence,runs the sequence until idle keeping the frame going (src/sequence/SequenceManager.cpp f_005720)
+0x0057d0,_Z13ResetSequenceP9CSequence,resets the sequence manager (src/sequence/SequenceManager.cpp f_0057d0)
+0x01a900,_Z9SucceededP11MemoryStick,MemoryStick method: whether the last request succeeded (src/sequence/GameSaveData.cpp f_01a900)
+0x01a91c,_Z9StartSaveP11MemorySticki,MemoryStick method: starts saving the game, automatic or with a confirm dialog by its argument (src/sequence/GameSaveData.cpp f_01a91c)
+0x01abf4,_Z8StepSaveP11MemoryStick,MemoryStick method: runs the save dialog for a frame, returns whether it has closed (src/sequence/GameSaveData.cpp f_01abf4)
+0x01b284,_Z15StartReplayLoadP11MemoryStick,MemoryStick method: starts loading a replay into the given buffer (src/sequence/GameSaveData.cpp f_01b284)
+0x01b3b8,_Z14StepReplayLoadP11MemoryStick,MemoryStick method: runs the replay load dialog for a frame, returns whether it has closed (src/sequence/GameSaveData.cpp f_01b3b8)
+0x01bb3c,_Z11StartVerifyP11MemoryStick,MemoryStick method: starts reading the saved game back to compare it (src/sequence/GameSaveData.cpp f_01bb3c)
+0x01bc5c,_Z10StepVerifyP11MemoryStick,MemoryStick method: runs that read for a frame, returns whether it has finished (src/sequence/GameSaveData.cpp f_01bc5c)
+0x23ba90,g_memoryStick,the MemoryStick object of src/sequence/GameSaveData.cpp (result, noStick, full, missing, broken, stream, game, replay buffer)
+0x099718,_Z15OpenErrorDialogPvi,opens the system message dialog for a system error code (src/system/MsgDialog.cpp f_099718)
+0x0997ac,_Z17OpenMessageDialogPvi,opens the message dialog with one of the game's messages (src/system/MsgDialog.cpp f_0997ac)
+0x0998d0,_Z10StepDialogPv,steps the open dialog, returns 1 once closed (src/system/MsgDialog.cpp f_0998d0)
+0x2451f4,g_msgDialog,the message dialog object passed first to 0x099718, 0x0997ac and 0x0998d0
+0x1ee194,g_replayBuffer,512 KB buffer new'd by the options job's replay read state and passed to the memory stick load (0x01b284) then freed
+0x1d8910,g_pad,array of one Controller::CCustomController, the game's pad (0x1d8910 element 0 is read by PlayerInputProxy and the mode jobs)
+0x1d1a94,g_raceSettingWords,two words CGameSaveData::ApplySettings (0x01959c) sets from the save's m12[0] and m12[1] ("the two race settings words")
+0x1d1528,g_optionScriptRanges,short table the option mode job constructor stores in CModeJob's script table pointer (+52): per state start and end of its script bytes (the script interpreter 0x099948 reads table[state].start/end)
+0x1d1574,g_optionScriptCode,byte table the option mode job constructor stores in CModeJob's script code pointer (+56): the script commands the interpreter 0x099948 reads
