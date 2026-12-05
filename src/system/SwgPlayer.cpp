@@ -7605,7 +7605,7 @@ extern char D_1a43d0[];
 extern char D_1a3698[];
 extern char D_1a41c0[];
 }
-struct Base0 { void *vt; int z; unsigned char b; int w[4]; ~Base0() { f_04e8c0(this); } };
+struct Base0 { void *vt; int z; unsigned char b; int w0, w1, w2, w3; ~Base0() { f_04e8c0(this); } };
 struct Obj0 : Base0 {
     int s;
     static void *operator new(unsigned n) { return f_05db08(n); }
@@ -7613,13 +7613,16 @@ struct Obj0 : Base0 {
     Obj0(Obj0 *o) {
         z = 0;
         vt = D_1a43d0;
-        b = ((Base0*)o)->b; w[0]=o->w[0]; w[1]=o->w[1]; w[2]=o->w[2]; w[3]=o->w[3];
+        b = ((Base0*)o)->b; w0 = o->w0; w1 = o->w1; w2 = o->w2; w3 = o->w3;
         f_05e4a8(&s, &o->s);
     }
 };
 extern "C" {
-/* @draft 0x0642c0 us f_0642c0
-   WHAT IT DOES: clones an object: allocates 32 bytes, copies the byte and four words and the string member. */
+/* @implements 0x0642c0 us f_0642c0
+   WHAT IT DOES: clones an object: allocates 32 bytes, copies the byte and four words and the string member.
+   HOW: the four words are named fields (not an array), so the loads from the source are not ordered behind the stores into the clone and all five load first, as retail does.
+   WAITS: no
+   entry: a0 = source; exit: v0 = the clone */
 void *f_0642c0(Obj0 *o) { return new Obj0(o); }
 }
 
