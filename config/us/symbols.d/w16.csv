@@ -14,3 +14,4 @@ addr,name,evidence
 0x150afc,_ZNSsC1IPKcEET_S2_RKSaIcE,"same bytes as 0x150aa8 (const char* range); called by _M_replace<const char*> 0x150dfc"
 0x150ba4,_ZNSsC1IN9__gnu_cxx17__normal_iteratorIPKcSsEEEET_S5_RKSaIcE,"same bytes as 0x150b50 (const iterator range); called by _M_replace<const_iterator> 0x150ca4"
 0x1509ec,_ZN9__gnu_cxxeqIPcSsEEbRKNS_17__normal_iteratorIT_T0_EES7_,"same bytes as 0x1509d8 (xor of the two pointers, sltiu 1): the same-type iterator equality"
+0x1d7e08,_impure_ptr,"read by fdopen 0x169c54 (lw a0,-3272(v1)) and passed as the reent first argument of _fdopen_r 0x169b98; strdup 0x16ae8c passes it to _strdup_r"
