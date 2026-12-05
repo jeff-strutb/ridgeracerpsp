@@ -1507,6 +1507,13 @@ void _ZN6Select9CMainMenuD1Ev(PBase *self) { self->~PBase(); }
 void _ZN6Select9CMainMenuD0Ev(PBase *self) { self->~PBase(); _ZdlPv(self); }
 
 /* @draft 0x07659c us f_07659c
+   Remaining difference (87 of 113 words, 440 bytes against 452), from the listing and a -da run: (1) the select
+   `flag520 ? 0x6332882 : 0x6332883` is if-converted here (constants one apart: `sltiu` + add; the if/else spelling too);
+   retail keeps two branches with a lui/ori pair in each arm. (2) Retail's second flag test is a reload (`lbu v0,520`) into
+   the register the first test used, so the merge block tests v0 again on both edges and is not threaded. Written with one
+   `bool f` set twice (f = p[520]; if (!f) { if (!p[521]) return 1; f = p[520]; }) the branches appear (440 bytes, 80
+   words) but the first test is threaded into the arm. What keeps retail's merge test unthreaded and the select
+   unconverted is not found.
    WHAT IT DOES: like _ZN6Select10CPauseMenu4CSub8DrawItemEPcffffff but only runs when the parent's flag at +520 or +521 is set: parses the number after the first four characters of the string and, if it is above 99999999, measures it with SwgMeasureText (code 0x6332882 or 0x6332883 by the +520 flag); on a short result draws with SwgDrawText, else steps the value at parent+444 down by g_menuScrollStep (or the counter at +448) and draws with SwgDrawTextScrollingLine; returns 1 (0 for a small number). */
 int f_07659c(void *self, char *s, float x0, float x1, float x2, float x3, float x4, float x5)
 {
@@ -4815,7 +4822,7 @@ void _ZN6Select9CMainMenu5SetupEPvS1_(void *self, int a, char *p)
     _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
 /* @draft 0x071510 us f_071510
-   Remaining difference: retail keeps a dead 'li a1,1' live across the screen-record init (register numbering of a0/a2/a3 shifts by one after it) and alternates spill temps differently (mine v0/v1).
+   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
    WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with CarListAllocate and CarListSet. */
 
 extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
@@ -4834,7 +4841,7 @@ extern "C" void _ZN6Select26CWirelessRaceEntryListDataC1Ev(void *);  void _ZN6Se
 extern "C" void _ZN6Select21CWirelessRaceListDataC1Ev(void *);  void _ZN6Select21CWirelessRaceListDataD1Ev(void *);
 void CCarModelC1Ev(void *) throw();
 float TanRational(float);
-void CarListAllocate(void *);
+void CarListAllocate(void *, int);
 void CarListSet(void *, int, int, int, int);
 extern char _ZTVN6Select9CMainMenuE[];
 extern char _ZTVN6Select9CMainMenu4CSubE[];
@@ -4931,7 +4938,7 @@ inline XDer::XDer() {
         X576 *o57 = new X576;
         at<void *>(this, 516) = o57;
         at<char>(this, 520) = 0;
-        CarListAllocate(at<void *>(this, 508));
+        CarListAllocate(at<void *>(this, 508), 1);
         CarListSet(at<void *>(this, 508), 0, at<int>(this, 512), 0, 0);
     }
 
@@ -4996,7 +5003,7 @@ inline YDer::YDer() {
         Y576 *o57 = new Y576;
         at<void *>(this, 516) = o57;
         at<char>(this, 520) = 0;
-        CarListAllocate(at<void *>(this, 508));
+        CarListAllocate(at<void *>(this, 508), 1);
         CarListSet(at<void *>(this, 508), 0, at<int>(this, 512), 0, 0);
     }
 
@@ -5004,7 +5011,7 @@ inline YDer::YDer() {
 void f_071510(void *self) { new (self) XDer; }
 
 /* @draft 0x07183c us f_07183c
-   Remaining difference: retail keeps a dead 'li a1,1' live across the screen-record init (register numbering of a0/a2/a3 shifts by one after it) and alternates spill temps differently (mine v0/v1).
+   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
    WHAT IT DOES: twin of f_071510 using the float constants at D_1a5284..D_1a529c: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with CarListAllocate and CarListSet. */
 void f_07183c(void *self) { new (self) YDer; }
 
