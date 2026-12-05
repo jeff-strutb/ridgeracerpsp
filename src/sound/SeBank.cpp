@@ -1,46 +1,46 @@
 /* The sound effect bank object file (retail 0x0932c0 to 0x093680): one global object that
-   plays the game's eleven fixed sound effects through the sound player at D_27ee3c. Each
+   plays the game's eleven fixed sound effects through the sound player g_sePlayer. Each
    effect has an enable flag; a request plays the effect's voice at the object's volume.
    The static data's startup and shutdown entries close the object file. */
 
 extern "C" {
-void *f_0f65a4(void);
-int f_0f671c(void *player, int state, int voice, float volume);
-int f_0f6864(void *player);
-int f_0f6894(void *player);
-int f_0f68d8(void *player);
-int f_0f6954(void *player);
-void f_0f6904(void *player, float volume);
+void *GetSePlayer(void);
+int SePlayerPlay(void *player, int state, int voice, float volume) __asm__("_ZN9CSePlayer12PlayByHandleEiif");
+int SePlayerStopChannel(void *player) __asm__("_ZN9CSePlayer11StopChannelEi");
+int SePlayerStopAll(void *player) __asm__("_ZN9CSePlayer7StopAllEv");
+int SePlayerSetChannelVolume(void *player) __asm__("_ZN9CSePlayer16SetChannelVolumeEif");
+int SePlayerIsChannelFree(void *player) __asm__("_ZN9CSePlayer13IsChannelFreeEi");
+void SePlayerSetAllVolume(void *player, float volume) __asm__("_ZN9CSePlayer12SetAllVolumeEf");
 }
 
 class CSeBank {
 public:
     CSeBank();
     ~CSeBank();
-    static CSeBank *f_093330();
-    static void f_09333c();
-    void f_093360();
-    void f_0933b8();
-    int f_0933f8(int se);
-    int f_093448();
-    int f_093464();
-    int f_093480();
-    int f_09349c();
-    void f_0934b8(int se);
-    void f_0934c8(int se);
-    void f_0934d4();
-    void f_0934f8();
-    void f_093518(float volume);
-    float f_093538();
-    int f_093540(int se);
+    static CSeBank *GetInstance();
+    static void Shutdown();
+    void Init();
+    void Reset();
+    int Play(int se);
+    int StopChannel();
+    int StopAll();
+    int SetChannelVolume();
+    int IsChannelFree();
+    void EnableEffect(int se);
+    void DisableEffect(int se);
+    void EnableAll();
+    void DisableAll();
+    void SetVolume(float volume);
+    float GetVolume();
+    int GetVoiceForEffect(int se);
 
-    int m0;
-    void *m4;
-    unsigned char m8[11];
-    float m20;
+    int bank;
+    void *player;
+    unsigned char enabled[11];
+    float masterVolume;
 };
 
-static CSeBank D_242c78;
+static CSeBank g_seBank;
 
 /* @implements 0x0932c0 us _ZN7CSeBankC2Ev
    WHAT IT DOES: Constructs the bank by initialising it (base object constructor). */
@@ -48,7 +48,7 @@ static CSeBank D_242c78;
    WHAT IT DOES: Constructs the bank by initialising it (complete object constructor). */
 CSeBank::CSeBank()
 {
-    f_093360();
+    Init();
 }
 
 /* @implements 0x0932f8 us _ZN7CSeBankD2Ev
@@ -57,137 +57,137 @@ CSeBank::CSeBank()
    WHAT IT DOES: Destroys the bank by shutting it down (complete object destructor). */
 CSeBank::~CSeBank()
 {
-    f_0933b8();
+    Reset();
 }
 
-/* @implements 0x093330 us f_093330
+/* @implements 0x093330 us _ZN7CSeBank11GetInstanceEv
    WHAT IT DOES: Returns the one global bank. */
-CSeBank *CSeBank::f_093330()
+CSeBank *CSeBank::GetInstance()
 {
-    return &D_242c78;
+    return &g_seBank;
 }
 
-/* @implements 0x09333c us f_09333c
+/* @implements 0x09333c us _ZN7CSeBank8ShutdownEv
    WHAT IT DOES: Shuts the global bank down: stops its player and enables every effect. */
-void CSeBank::f_09333c()
+void CSeBank::Shutdown()
 {
-    f_093330()->f_0933b8();
+    GetInstance()->Reset();
 }
 
-/* @implements 0x093360 us f_093360
+/* @implements 0x093360 us _ZN7CSeBank4InitEv
    WHAT IT DOES: Attaches the sound player, marks the bank ready, enables all eleven effects
    and sets the volume to full. */
-void CSeBank::f_093360()
+void CSeBank::Init()
 {
     int i;
-    m4 = f_0f65a4();
-    m0 = 1;
+    player = GetSePlayer();
+    bank = 1;
     for (i = 0; i < 11; i++)
-        m8[i] = 1;
-    m20 = 1.0f;
+        enabled[i] = 1;
+    masterVolume = 1.0f;
 }
 
-/* @implements 0x0933b8 us f_0933b8
+/* @implements 0x0933b8 us _ZN7CSeBank5ResetEv
    WHAT IT DOES: Stops the player and enables every effect again. */
-void CSeBank::f_0933b8()
+void CSeBank::Reset()
 {
     int i;
-    f_093464();
+    StopAll();
     for (i = 0; i < 11; i++)
-        m8[i] = 1;
+        enabled[i] = 1;
 }
 
-/* @implements 0x0933f8 us f_0933f8
+/* @implements 0x0933f8 us _ZN7CSeBank4PlayEi
    WHAT IT DOES: Plays an effect if it is enabled, on its voice at the bank's volume; returns
    the player's result, or -1 for a disabled effect. */
-int CSeBank::f_0933f8(int se)
+int CSeBank::Play(int se)
 {
-    if (m8[se]) {
-        m0 = 1;
-        return f_0f671c(m4, m0, f_093540(se), m20);
+    if (enabled[se]) {
+        bank = 1;
+        return SePlayerPlay(player, bank, GetVoiceForEffect(se), masterVolume);
     }
     return -1;
 }
 
-/* @implements 0x093448 us f_093448
+/* @implements 0x093448 us _ZN7CSeBank11StopChannelEv
    WHAT IT DOES: Forwards to the player (0x0f6864). */
-int CSeBank::f_093448()
+int CSeBank::StopChannel()
 {
-    return f_0f6864(m4);
+    return SePlayerStopChannel(player);
 }
 
-/* @implements 0x093464 us f_093464
+/* @implements 0x093464 us _ZN7CSeBank7StopAllEv
    WHAT IT DOES: Stops the player (0x0f6894). */
-int CSeBank::f_093464()
+int CSeBank::StopAll()
 {
-    return f_0f6894(m4);
+    return SePlayerStopAll(player);
 }
 
-/* @implements 0x093480 us f_093480
+/* @implements 0x093480 us _ZN7CSeBank16SetChannelVolumeEv
    WHAT IT DOES: Forwards to the player (0x0f68d8). */
-int CSeBank::f_093480()
+int CSeBank::SetChannelVolume()
 {
-    return f_0f68d8(m4);
+    return SePlayerSetChannelVolume(player);
 }
 
-/* @implements 0x09349c us f_09349c
+/* @implements 0x09349c us _ZN7CSeBank13IsChannelFreeEv
    WHAT IT DOES: Forwards to the player (0x0f6954). */
-int CSeBank::f_09349c()
+int CSeBank::IsChannelFree()
 {
-    return f_0f6954(m4);
+    return SePlayerIsChannelFree(player);
 }
 
-/* @implements 0x0934b8 us f_0934b8
+/* @implements 0x0934b8 us _ZN7CSeBank12EnableEffectEi
    WHAT IT DOES: Enables one effect. */
-void CSeBank::f_0934b8(int se)
+void CSeBank::EnableEffect(int se)
 {
-    m8[se] = 1;
+    enabled[se] = 1;
 }
 
-/* @implements 0x0934c8 us f_0934c8
+/* @implements 0x0934c8 us _ZN7CSeBank13DisableEffectEi
    WHAT IT DOES: Disables one effect. */
-void CSeBank::f_0934c8(int se)
+void CSeBank::DisableEffect(int se)
 {
-    m8[se] = 0;
+    enabled[se] = 0;
 }
 
-/* @implements 0x0934d4 us f_0934d4
+/* @implements 0x0934d4 us _ZN7CSeBank9EnableAllEv
    WHAT IT DOES: Enables every effect. */
-void CSeBank::f_0934d4()
+void CSeBank::EnableAll()
 {
     int i;
     for (i = 0; i < 11; i++)
-        m8[i] = 1;
+        enabled[i] = 1;
 }
 
-/* @implements 0x0934f8 us f_0934f8
+/* @implements 0x0934f8 us _ZN7CSeBank10DisableAllEv
    WHAT IT DOES: Disables every effect. */
-void CSeBank::f_0934f8()
+void CSeBank::DisableAll()
 {
     int i;
     for (i = 0; i < 11; i++)
-        m8[i] = 0;
+        enabled[i] = 0;
 }
 
-/* @implements 0x093518 us f_093518
+/* @implements 0x093518 us _ZN7CSeBank9SetVolumeEf
    WHAT IT DOES: Sets the bank's volume and passes it to the player. */
-void CSeBank::f_093518(float volume)
+void CSeBank::SetVolume(float volume)
 {
-    m20 = volume;
-    f_0f6904(m4, volume);
+    masterVolume = volume;
+    SePlayerSetAllVolume(player, volume);
 }
 
-/* @implements 0x093538 us f_093538
+/* @implements 0x093538 us _ZN7CSeBank9GetVolumeEv
    WHAT IT DOES: Returns the bank's volume. */
-float CSeBank::f_093538()
+float CSeBank::GetVolume()
 {
-    return m20;
+    return masterVolume;
 }
 
-/* @implements 0x093540 us f_093540
+/* @implements 0x093540 us _ZN7CSeBank17GetVoiceForEffectEi
    WHAT IT DOES: Maps an effect number to the voice that plays it; unknown effects use
    voice 8. */
-int CSeBank::f_093540(int se)
+int CSeBank::GetVoiceForEffect(int se)
 {
     int v;
     switch (se) {
