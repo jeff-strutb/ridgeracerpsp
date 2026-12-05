@@ -67,45 +67,45 @@ void f_0e821c(int n, int *px, int *py)
     *py = 24 * q + 72;
 }
 
-/* @draft 0x0e82c4 us f_0e82c4
+/* @implements 0x0e82c4 us f_0e82c4
    WHAT IT DOES: Lays out a count n in a 12-slot ring: the remainder after dividing by 3
    twelve at a time, then the tens of that remainder, each as a 24-unit step, the first for x
    and the second for y.
-   'n %= 12' in place keeps n in a0 as retail does: 18 -> 13 words.
-   Remaining difference: retail moves the tens (a3) to t0 and writes n % 10 into a3
-   ('move t0,a3; subu a3,a0,v0'), and its sign word goes to v0 not v1; here n % 10 goes back
-   into a0. Untried lever (found on f_0e821c, same 'move; subu' pattern): write the remainder
-   before the quotient. */
+   HOW: 'n %= 12' in place keeps n in a0; the remainder of 10 is written before the quotient,
+   so the % expansion's quotient pseudo is copied for q and its register reused for r.
+   WAITS: no
+   entry: a0 n, a1 px, a2 py; exit: *px, *py written */
 void f_0e82c4(int n, int *px, int *py)
 {
     n %= 12;
-    *px = 24 * (n % 10);
-    *py = 24 * (n / 10);
+    int r = n % 10;
+    int q = n / 10;
+    *px = 24 * r;
+    *py = 24 * q;
 }
 
-/* @draft 0x0e8344 us f_0e8344
+/* @implements 0x0e8344 us f_0e8344
    WHAT IT DOES: The same slot layout as f_0e82c4 with two variants: when flag is set, x is the
    remainder of the tens and y is the tens plus 168; when clear, x is the remainder of the
    tens of n + 2 and y is the eighths plus 24.
-   Remaining difference: retail copies n to t0 and computes n % 12 in place there (a0 then
-   takes the sign word), keeping px in a1; here px is moved to t5. Tried the in-place form that
-   helped f_0e82c4 ('n %= 12' with 'n % 10', 'n / 10', '(n + 2) % 10', 'n / 8'): 41 -> 42 words
-   and one word longer; restored. Untried lever (found on f_0e821c; retail's flag branch has
-   the same 'move a0,a3; subu a3,t0,v0'): write each remainder before its quotient. */
+   HOW: n %= 12 in place; each remainder is written before its quotient (the % expansion's
+   quotient pseudo is copied for q, its register reused for r).
+   WAITS: no
+   entry: a0 n, a1 px, a2 py, a3 flag; exit: *px, *py written */
 void f_0e8344(int n, int *px, int *py, int flag)
 {
-    int t = n % 12;
+    n %= 12;
     if (flag) {
-        int q = t / 10;
-        int r = t - q * 10;
+        int r = n % 10;
+        int q = n / 10;
         *px = 24 * r;
         *py = 24 * q + 168;
     } else {
-        int u = t + 2;
+        int u = n + 2;
+        int r = u % 10;
         int q = u / 10;
-        int r = u - q * 10;
         *px = 24 * r;
-        *py = 24 * (t / 8) + 24;
+        *py = 24 * (n / 8) + 24;
     }
 }
 
