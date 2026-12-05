@@ -45,7 +45,7 @@ struct Mat33 {
     Mat33(const Mat33 &s);
     Mat33(const VMatrix &s);
     Mat33 &f_09da88();
-    float f_09dc9c() const;
+    float f_09dc9c() const __attribute__((weak));
     Mat33 &f_09dd08(const Mat33 &s);
     Mat33 &f_09df00();
     Mat33 f_09e4b8() const;
@@ -176,16 +176,13 @@ float Mat33::f_09dc9c() const
            - m[1][0] * m[0][1] * m[2][2] + m[2][0] * m[1][2] * m[0][1] - m[2][0] * m[1][1] * m[0][2];
 }
 
-/* @draft 0x09dd08 us f_09dd08
+/* @implements 0x09dd08 us f_09dd08
    WHAT IT DOES: Sets the matrix to the inverse of s (the adjugate over the determinant) and
    returns it.
-   Remaining difference: sched2 puts sw ra first; retail stores it after the argument moves.
-   Cause (RTL dumps): f_09dc9c is defined above in this file, so GCC marks it pure and the call
-   carries memory dependences on the saves; a callee not detected as pure gives retail's order.
-   (2026-11-16: consistent with sched-deps: a pure call's (use (mem:BLK scratch)) is a true read
-   of the prologue stores, a plain call only anti-depends on them. f_09dc9c's exact body has no
-   store, loop or volatile read, so only a non-local binding (one-only/weak) or a call through
-   another decl would keep it impure; an in-class inline would be inlined. Unresolved.) */
+   HOW: divides each cofactor by the determinant from f_09dc9c (called once).
+   WAITS: no. entry: this, s; exit: returns this.
+   f_09dc9c is declared weak so GCC does not take it for a pure call: with a pure callee sched2
+   puts sw ra first, retail stores it after the argument moves. */
 Mat33 &Mat33::f_09dd08(const Mat33 &s)
 {
     float inv = 1.0f / s.f_09dc9c();
