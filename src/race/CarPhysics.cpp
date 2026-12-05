@@ -74,9 +74,15 @@ struct CarPhys {
     float course[4];
     float lat[4];
     float frac[4];
-    char p336[56];
+    float heightB[4];
+    float height[4];
+    unsigned short surf[4];
+    char p376[16];
     unsigned short seg[4];
-    char p400[96];
+    char p400[16];
+    float limLo[4];
+    float limHi[4];
+    char p448[48];
     int index[4];
     Vec4 wq[4];
     char p576[16];
@@ -1153,40 +1159,38 @@ extern "C" void f_0aa608(CarPhys *p)
 
 /* @draft 0x0aaf68 us f_0aaf68
    WHAT IT DOES: The one-wheel form of f_0aa608 for wheel i: stores the truncated height, places the wheel and its probe point, takes its surface id (or -1), runs f_0aa748 and keeps the results for that wheel.
-   Remaining difference: scheduling only: retail loads the height and heading first and stores the heading to the stack after the vector; the four result loads come out in another order. 720 setup orders and 72 result orders tried (the best is kept). Retail reads m16 through a0 and m8 through s1 (the saved copy), and stores v.y last (jal delay slot); the order permutations did not reach that, so the cause is not statement order. */
+   Remaining difference: 17/67 words differ, typed wheel fields now (was 18). Post-call tail: local-alloc gives the FP temps f2/f0/f1 for the heights e, f, g where retail has f1/f2/f0 (retail priority order g, e, f; here f, g, e): local-alloc priority is refs/(death-birth) over the sched1 order, and sched1 here issues the stores seg, course, frac, lat (the store whose load issued first goes first); retail's sched1 order must be frac, seg, lat, course. The setup block also differs (retail loads courseT first, heading through s1, stores the angle late). */
 extern "C" void f_0aaf68(CarPhys *p, int i)
 {
     Vec4 v;
     Angle a;
     a.a = p->heading;
-    v.z = ((float *)((char *)p + 240))[i];
+    v.z = p->oz[i];
     v.y = 0.0f;
-    v.x = ((float *)((char *)p + 224))[i];
+    v.x = p->ox[i];
     v.w = 1.0f;
     p->m180 = (int)p->courseT;
     WrapAngleSplitTurn(&a);
     f_09b394(a, &v.z, &v.x);
-    float vx = v.x;
-    float vz = v.z;
-    float x = p->posX + vx;
-    float z = p->posZ + vz;
-    ((float *)((char *)p + 192))[i] = x;
-    ((float *)((char *)p + 208))[i] = z;
+    float x = p->posX + v.x;
+    float z = p->posZ + v.z;
     p->m148 = x;
     p->m152 = z;
+    p->px[i] = x;
+    p->pz[i] = z;
     if (p->m100 < 0)
         p->m164 = -1;
     else
-        p->m164 = ((short *)((char *)p + 392))[i];
+        p->m164 = p->seg[i];
     f_0aa748(p);
-    float g = p->m168;
-    float f = p->m136;
-    float e = p->m140;
     unsigned short h = p->m164;
-    ((float *)((char *)p + 320))[i] = g;
-    ((unsigned short *)((char *)p + 392))[i] = h;
-    ((float *)((char *)p + 304))[i] = e;
-    ((float *)((char *)p + 288))[i] = f;
+    float e = p->m140;
+    float f = p->m136;
+    float g = p->m168;
+    p->frac[i] = g;
+    p->seg[i] = h;
+    p->lat[i] = e;
+    p->course[i] = f;
 }
 
 static inline float Abs(float x) { return x < 0.0f ? -x : x; }
@@ -1295,12 +1299,12 @@ extern "C" float *f_0a8fa8(float *out, CarPhys *c, const float *d)
 
 /* @draft 0x0af140 us f_0af140
    WHAT IT DOES: Blends wheel i of the cars p and q toward each other: the weight comes from where p's wheel height lies between its two limits (a quarter of the distance to the nearer one, clamped to 0..1); the surface index is shared (a negative one taken from the other car), and the angle (shortest turn, wrapped), the height and the second height are blended and written to both cars; q's surface id is copied to p.
-   Remaining difference: retail keeps i*4 in s0 from the prologue and stores q's blended heights in the other order. The -0.0 additions are retail's literals. Cause of the s0 choice (RTL): global-alloc's set_preference ties a sum's dest to its FIRST operand; retail forms p's element as i4+p (s0) and q's as q+i4 (s1), here the call argument &PF(p,288)[i] expands as p+i4 (non-address context) and the qa load as i4+q (address context), the first use in the block fixing each pseudo's form. Needs q's element first taken as a pointer and p's first in an address context. */
+   Remaining difference: 13/99 words differ, typed wheel fields now (was 24). Retail keeps i*4 in s0 from the prologue (p's element as i4+p) and q's as q+i4 in s1; here the sum operands are ordered the other way (global-alloc set_preference ties a sum's dest to its first operand). Needs q's element first taken as a pointer and p's first in an address context. */
 extern "C" void f_0af140(CarPhys *p, CarPhys *q, int i)
 {
-    float a = ((float *)((char *)p + 416))[i];
-    float b = ((float *)((char *)p + 432))[i];
-    float h = ((float *)((char *)p + 304))[i];
+    float a = p->limLo[i];
+    float b = p->limHi[i];
+    float h = p->lat[i];
     float t;
     if (h < (a + b) * 0.5f)
         t = a + -0.0f - h;
@@ -1311,24 +1315,24 @@ extern "C" void f_0af140(CarPhys *p, CarPhys *q, int i)
         t = 0.0f;
     else if (1.0f < t)
         t = 1.0f;
-    if (((int *)((char *)p + 496))[i] < 0)
-        ((int *)((char *)p + 496))[i] = ((int *)((char *)q + 496))[i];
+    if (p->index[i] < 0)
+        p->index[i] = q->index[i];
     else
-        ((int *)((char *)q + 496))[i] = ((int *)((char *)p + 496))[i];
-    float qa = ((float *)((char *)q + 288))[i];
-    float w = AngleDiffWrap(&qa, &((float *)((char *)p + 288))[i]) * t + ((float *)((char *)p + 288))[i];
+        q->index[i] = p->index[i];
+    float qa = q->course[i];
+    float w = AngleDiffWrap(&qa, &p->course[i]) * t + p->course[i];
     float r = AngleWrapTurn(&w);
-    float c = ((float *)((char *)p + 352))[i];
-    float d = ((float *)((char *)p + 336))[i];
-    float e = (((float *)((char *)q + 352))[i] - c) * t + c;
-    float g = (((float *)((char *)q + 336))[i] - d) * t + d;
-    ((float *)((char *)p + 288))[i] = r;
-    ((float *)((char *)q + 288))[i] = r;
-    ((float *)((char *)p + 352))[i] = e;
-    ((float *)((char *)p + 336))[i] = g;
-    ((float *)((char *)q + 352))[i] = e;
-    ((float *)((char *)q + 336))[i] = g;
-    ((unsigned short *)((char *)p + 368))[i] = ((unsigned short *)((char *)q + 368))[i];
+    float c = p->height[i];
+    float d = p->heightB[i];
+    float e = (q->height[i] - c) * t + c;
+    float g = (q->heightB[i] - d) * t + d;
+    p->course[i] = r;
+    q->course[i] = r;
+    p->height[i] = e;
+    p->heightB[i] = g;
+    q->height[i] = e;
+    q->heightB[i] = g;
+    p->surf[i] = q->surf[i];
 }
 
 extern "C" float f_0ac400(CarPhys *p, const float *y, int *s);
