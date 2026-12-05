@@ -4,6 +4,9 @@
    in them. Each part below was written separately in its own namespace; the functions keep C
    linkage under their retail addresses. */
 
+struct CSequence;
+void RunSequenceUntilIdle(CSequence *);
+
 class CPackage;
 class CSequence {
 public:
@@ -3142,7 +3145,6 @@ out:
 extern int sprintf(char *, const char *, ...);
 void f_078e4c(void *);
 void f_01c7a4(void *, int);
-void f_005720(void *);
 void f_113488(int);
 void f_08a71c(int, int);
 void *_Znwj(unsigned);
@@ -3240,7 +3242,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             D_1d46f4 = 0;
             D_242b78 = 0;
             at<int>(p, 7528) = v;
-            f_005720(g_sequence);
+            RunSequenceUntilIdle((CSequence *)g_sequence);
             f_097ba8(g_menuBgm);
             f_113488(0);
             if ((unsigned)v < 9) {

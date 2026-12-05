@@ -11,6 +11,15 @@
 #include <string.h>
 
 struct CSequence;
+struct CSequence;
+struct CSequence;
+struct CSequence;
+void RunSequenceUntilIdle(CSequence *);
+int IsSequenceBusy(CSequence *);
+void StartSequence(CSequence *, int);
+void ResetSequence(CSequence *);
+
+struct CSequence;
 struct MemoryStick;
 struct MemoryStick;
 struct MemoryStick;
@@ -206,10 +215,6 @@ extern char g_msgDialog[];
 
 /* The sound and music player. */
 extern char g_sequence[];
-void f_005554(void *, int);
-int f_0056d0(void *);
-void f_005720(void *);
-void f_0057d0(void *);
 
 void f_07a314(void *);
 void f_07a390(void *);
@@ -1161,7 +1166,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         m.m8 = 1;
         g_screenManager.screen->v2(&m, 0);
         if (!f_08651c(&g_netSession)) {
-            f_0057d0(g_sequence);
+            ResetSequence((CSequence *)g_sequence);
             queue.Push(7);
         }
     } else if (st == 4) {
@@ -1312,18 +1317,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         car = D_1ee118;
     if (car != 0) {
         D_1ee118 = car;
-        if (!D_1ee114 && !f_0056d0(g_sequence)) {
+        if (!D_1ee114 && !IsSequenceBusy((CSequence *)g_sequence)) {
             Rec c;
             FIND_CAR(&c, car);
             f_003150(g_sequence, 0, &c);
             f_0030c8(g_sequence, 4);
-            f_005554(g_sequence, 1);
+            StartSequence((CSequence *)g_sequence, 1);
             D_1ee11c = car;
             D_1ee120 = 1;
             D_1ee114 = 1;
         }
     }
-    if (D_1ee114 && !f_0056d0(g_sequence)) {
+    if (D_1ee114 && !IsSequenceBusy((CSequence *)g_sequence)) {
         D_1ee114 = 0;
         if (D_1ee11c == D_1ee118) {
             D_1ee118 = 0;
@@ -1409,7 +1414,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState7LobbyStep()
     if (f_015ce4())
         queue.Push(2);
     if (!f_086324(&g_netSession) || !f_08651c(&g_netSession)) {
-        f_0057d0(g_sequence);
+        ResetSequence((CSequence *)g_sequence);
         queue.Push(7);
     }
 }
@@ -1420,10 +1425,10 @@ void Sequence::CWirelessBattleModeJob::WirelessState7LobbyStep()
 void Sequence::CWirelessBattleModeJob::WirelessState8LobbyScreen()
 {
     if (m68 == 1) {
-        f_005720(g_sequence);
+        RunSequenceUntilIdle((CSequence *)g_sequence);
         f_015204();
-        f_005554(g_sequence, 1);
-    } else if (!f_0056d0(g_sequence)) {
+        StartSequence((CSequence *)g_sequence, 1);
+    } else if (!IsSequenceBusy((CSequence *)g_sequence)) {
         queue.Push(2);
     }
     ShowLoadingScreen(&g_screenManager);
@@ -1437,9 +1442,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState9NextScreen()
 {
     if (m68 == 1) {
         f_0156d4();
-        f_005554(g_sequence, 1);
+        StartSequence((CSequence *)g_sequence, 1);
     } else {
-        if (f_0056d0(g_sequence))
+        if (IsSequenceBusy((CSequence *)g_sequence))
             goto update;
         RestartLoadingScreen(&g_screenManager);
         StartRaceRules();
@@ -1569,7 +1574,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState15WaitScreen()
 void Sequence::CWirelessBattleModeJob::WirelessState16CloseLobby()
 {
     EndRace();
-    f_0057d0(g_sequence);
+    ResetSequence((CSequence *)g_sequence);
     queue.Push(2);
 }
 

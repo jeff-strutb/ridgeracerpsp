@@ -9,6 +9,15 @@
 #include <string.h>
 
 struct CSequence;
+struct CSequence;
+struct CSequence;
+struct CSequence;
+void RunSequenceUntilIdle(CSequence *);
+int IsSequenceBusy(CSequence *);
+void StartSequence(CSequence *, int);
+void ResetSequence(CSequence *);
+
+struct CSequence;
 struct MemoryStick;
 struct MemoryStick;
 struct MemoryStick;
@@ -60,10 +69,6 @@ int f_0149e8(void);
 int f_014a08(void);
 int f_014a28(void);
 
-int f_0056d0(char *);
-void f_005554(char *, int);
-void f_005720(char *);
-void f_0057d0(char *);
 
 void f_096408(char *);
 void f_096434(char *, int);
@@ -1034,27 +1039,27 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
         car = D_1edf54;
     if (car != 0) {
         D_1edf54 = car;
-        if (!D_1edf50 && !f_0056d0(g_sequence)) {
+        if (!D_1edf50 && !IsSequenceBusy((CSequence *)g_sequence)) {
             if (car == -1) {
                 D_1edf54 = 0;
                 D_1edf50 = 0;
                 if (D_1edf5c) {
                     D_1edf5c = 0;
-                    f_0057d0(g_sequence);
+                    ResetSequence((CSequence *)g_sequence);
                 }
             } else {
                 Row row;
                 FIND_SELECT(&row, D_240740, car);
                 f_003150(g_sequence, 0, &row);
                 f_0030c8(g_sequence, 4);
-                f_005554(g_sequence, 1);
+                StartSequence((CSequence *)g_sequence, 1);
                 D_1edf58 = car;
                 D_1edf5c = 1;
                 D_1edf50 = 1;
             }
         }
     }
-    if (D_1edf50 && !f_0056d0(g_sequence)) {
+    if (D_1edf50 && !IsSequenceBusy((CSequence *)g_sequence)) {
         D_1edf50 = 0;
         if (D_1edf58 == D_1edf54) {
             D_1edf54 = 0;
@@ -1077,19 +1082,19 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             if (course == -1) {
                 D_1edf60 = 0;
                 D_1edf5d = 0;
-                f_0057d0(g_sequence);
+                ResetSequence((CSequence *)g_sequence);
             } else {
                 Row row;
                 FIND_SELECT(&row, D_240740, course);
                 f_003150(g_sequence, 0, &row);
                 f_0030c8(g_sequence, 5);
-                f_005554(g_sequence, 1);
+                StartSequence((CSequence *)g_sequence, 1);
                 D_1edf64 = course;
                 D_1edf5d = 1;
             }
         }
     }
-    if (D_1edf5d && !f_0056d0(g_sequence)) {
+    if (D_1edf5d && !IsSequenceBusy((CSequence *)g_sequence)) {
         D_1edf5d = 0;
         if (D_1edf64 == D_1edf60) {
             D_1edf60 = 0;
@@ -1229,10 +1234,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState2ReturnToMainMenu()
 void Sequence::CSingleRaceModeJob::SingleRaceState9MenuScreen()
 {
     if (frames == 1) {
-        f_005720(g_sequence);
+        RunSequenceUntilIdle((CSequence *)g_sequence);
         f_015204();
-        f_005554(g_sequence, 1);
-    } else if (!f_0056d0(g_sequence)) {
+        StartSequence((CSequence *)g_sequence, 1);
+    } else if (!IsSequenceBusy((CSequence *)g_sequence)) {
         queue.push(2);
     }
     ShowLoadingScreen(&g_screenManager);
@@ -1245,9 +1250,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState10ScreenAndMusic()
 {
     if (frames == 1) {
         f_0156d4();
-        f_005554(g_sequence, 1);
+        StartSequence((CSequence *)g_sequence, 1);
         ShowLoadingScreen(&g_screenManager);
-    } else if (!f_0056d0(g_sequence)) {
+    } else if (!IsSequenceBusy((CSequence *)g_sequence)) {
         RestartLoadingScreen(&g_screenManager);
         StartRaceRules();
         queue.push(2);
@@ -1354,7 +1359,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState16Replay()
 void Sequence::CSingleRaceModeJob::SingleRaceState17LeaveRaceScene()
 {
     EndRace();
-    f_0057d0(g_sequence);
+    ResetSequence((CSequence *)g_sequence);
     queue.push(2);
 }
 
@@ -1418,7 +1423,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
 {
     EndRaceKeepResults();
     EndRace();
-    f_0057d0(g_sequence);
+    ResetSequence((CSequence *)g_sequence);
     queue.push(2);
 }
 

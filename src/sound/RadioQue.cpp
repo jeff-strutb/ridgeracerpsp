@@ -15,11 +15,11 @@ namespace Radio {
 
 /* A script entry of the DJ's script tables. */
 struct Ent {
-    unsigned short m0;   /* table */
-    short m2;            /* script */
+    unsigned short table;
+    short script;
     int m4[5];
-    int m24;             /* wait time */
-    int m28;             /* start delay */
+    int waitTime;
+    int startDelay;
 };
 
 /* A script table's attributes. */
@@ -56,33 +56,33 @@ class CQue {
 public:
     CQue();
     ~CQue();
-    void f_0f7b6c(int stop);
+    void Update(int stop);
     Node *GetSelected();
     Ent *GetScript(int i);
     int GetScriptCount();
-    Node *f_0f7c5c(int node);
-    Ent *f_0f7cc4(int node, int i);
-    int f_0f7d40(int node);
-    int f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b);
+    Node *GetNode(int node);
+    Ent *GetNodeScript(int node, int i);
+    int GetNodeScriptCount(int node);
+    int StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b);
     int RemoveSelected();
     void Reset();
-    int f_0f7f8c(short max);
+    int SetMaxNodes(short max);
     int HasStaged();
     int CountDown();
-    int f_0f80c8();
+    int SortNodes();
     int SelectReady();
     int Unlink(Node *p);
     int AddStaged();
     void ClearStaged();
     int DropBelow(signed char pri);
 
-    short m0;          /* queue length limit */
-    int m4;            /* nodes queued */
-    unsigned int m8;   /* serial counter */
-    Node m12[32];
-    Node m5900;        /* the staged run */
-    Node *m6084;       /* the list's head */
-    Node *m6088;       /* the selected node */
+    short maxNodes;          /* queue length limit */
+    int queued;            /* nodes queued */
+    unsigned int serial;   /* serial counter */
+    Node nodes[32];
+    Node staged;        /* the staged run */
+    Node *listHead;       /* the list's head */
+    Node *selected;       /* the selected node */
 };
 
 /* @implements 0x0f7acc us _ZN5Radio4CQueC2Ev
@@ -91,17 +91,17 @@ public:
    WHAT IT DOES: The same, complete object constructor. */
 CQue::CQue()
 {
-    m0 = 32;
-    m4 = 0;
-    m8 = 0;
+    maxNodes = 32;
+    queued = 0;
+    serial = 0;
     for (int i = 0; i < 32; i++) {
-        m12[i].prev = 0;
-        m12[i].next = 0;
-        m12[i].serial = 0;
+        nodes[i].prev = 0;
+        nodes[i].next = 0;
+        nodes[i].serial = 0;
     }
-    m6084 = &m12[0];
-    m6088 = 0;
-    m5900.n = 0;
+    listHead = &nodes[0];
+    selected = 0;
+    staged.n = 0;
 }
 
 /* @implements 0x0f7b5c us _ZN5Radio4CQueD2Ev
@@ -112,17 +112,17 @@ CQue::~CQue()
 {
 }
 
-/* @implements 0x0f7b6c us f_0f7b6c
+/* @implements 0x0f7b6c us _ZN5Radio4CQue6UpdateEi
    WHAT IT DOES: The per frame update: drops the selection, adds the staged run, counts the
    wait times down unless stopped, re-sorts the list and selects the next node to play. */
-void CQue::f_0f7b6c(int stop)
+void CQue::Update(int stop)
 {
-    m6088 = 0;
+    selected = 0;
     AddStaged();
     ClearStaged();
     if (!stop)
         CountDown();
-    f_0f80c8();
+    SortNodes();
     SelectReady();
 }
 
@@ -130,7 +130,7 @@ void CQue::f_0f7b6c(int stop)
    WHAT IT DOES: The selected node, or 0. */
 Node *CQue::GetSelected()
 {
-    Node *p = m6088;
+    Node *p = selected;
     if (!p)
         return 0;
     return p;
@@ -140,7 +140,7 @@ Node *CQue::GetSelected()
    WHAT IT DOES: Script i's entry of the selected node; 0 with a message if i is out of range. */
 Ent *CQue::GetScript(int i)
 {
-    Node *p = m6088;
+    Node *p = selected;
     if (!p)
         return 0;
     if (i < 0 || i >= p->n) {
@@ -154,13 +154,13 @@ Ent *CQue::GetScript(int i)
    WHAT IT DOES: The number of scripts of the selected node, or -1. */
 int CQue::GetScriptCount()
 {
-    Node *p = m6088;
+    Node *p = selected;
     if (!p)
         return -1;
     return p->n;
 }
 
-/* @draft 0x0f7c5c us f_0f7c5c
+/* @draft 0x0f7c5c us _ZN5Radio4CQue7GetNodeEi
    REMAINING DIFFERENCE: retail keeps the result in a3 apart from the walked pointer (v1),
    restoring the zero after the print call; here the two share one register. The result
    variable's lifetime across the print call is not yet matched.
@@ -170,12 +170,12 @@ int CQue::GetScriptCount()
    stops the redundancy removal is the open question. Restored.
    WHAT IT DOES: The node at a position of the list; 0 when the queue is empty or the position
    is out of range. */
-Node *CQue::f_0f7c5c(int node)
+Node *CQue::GetNode(int node)
 {
     Node *r;
-    if (m4 > 0) {
-        Node *p = m6084;
-        if (node < 0 || node >= m0) {
+    if (queued > 0) {
+        Node *p = listHead;
+        if (node < 0 || node >= maxNodes) {
             SoundDebugPrint("RadioQue: GetPlayParam Failed! Invalid NodeNo:%d\n", node);
             r = 0;
         } else {
@@ -189,19 +189,19 @@ Node *CQue::f_0f7c5c(int node)
     return r;
 }
 
-/* @draft 0x0f7cc4 us f_0f7cc4
-   REMAINING DIFFERENCE: the same result register difference as f_0f7c5c.
-   Diagnosis (2026-11-16): retail's 'move a3,zero' comes before the m4 load in block 0, so r
+/* @draft 0x0f7cc4 us _ZN5Radio4CQue13GetNodeScriptEii
+   REMAINING DIFFERENCE: the same result register difference as GetNode.
+   Diagnosis (2026-11-16): retail's 'move a3,zero' comes before the queued load in block 0, so r
    is born at entry and conflicts with the incoming i (a2): r takes a3 and i is copied to t0.
-   Here r is born after the tests and shares a2 with p. Same open question as f_0f7c5c (an
+   Here r is born after the tests and shares a2 with p. Same open question as GetNode (an
    up-front 'r = 0' loses the after-print re-set); not retried here.
    WHAT IT DOES: Script i's entry of the node at a position of the list, or 0. */
-Ent *CQue::f_0f7cc4(int node, int i)
+Ent *CQue::GetNodeScript(int node, int i)
 {
     Ent *r;
-    if (m4 > 0) {
-        Node *p = m6084;
-        if (node < 0 || node >= m0) {
+    if (queued > 0) {
+        Node *p = listHead;
+        if (node < 0 || node >= maxNodes) {
             SoundDebugPrint("RadioQue: GetTableAttr Failed! Invalid NodeNo:%d\n", node);
             r = 0;
         } else {
@@ -215,19 +215,19 @@ Ent *CQue::f_0f7cc4(int node, int i)
     return r;
 }
 
-/* @draft 0x0f7d40 us f_0f7d40
-   REMAINING DIFFERENCE: the same result register difference as f_0f7c5c.
-   Retail sets the -1 into a3 first thing (before the m4 load), so r is initialised up front
+/* @draft 0x0f7d40 us _ZN5Radio4CQue18GetNodeScriptCountEi
+   REMAINING DIFFERENCE: the same result register difference as GetNode.
+   Retail sets the -1 into a3 first thing (before the queued load), so r is initialised up front
    and lives in a3 (not v1, which holds the walked pointer). Tried 'int r = -1;' at the top
    with 'return -1;' after the print: 13 -> 19 words (the failure path gets its own epilogue
    and r still shares v1); restored.
    WHAT IT DOES: The number of scripts of the node at a position of the list, or -1. */
-int CQue::f_0f7d40(int node)
+int CQue::GetNodeScriptCount(int node)
 {
     int r;
-    if (m4 > 0) {
-        Node *p = m6084;
-        if (node < 0 || node >= m0) {
+    if (queued > 0) {
+        Node *p = listHead;
+        if (node < 0 || node >= maxNodes) {
             SoundDebugPrint("RadioQue: GetScriptNum Failed! Invalid NodeNo:%d\n", node);
             r = -1;
         } else {
@@ -241,7 +241,7 @@ int CQue::f_0f7d40(int node)
     return r;
 }
 
-/* @draft 0x0f7da8 us f_0f7da8
+/* @draft 0x0f7da8 us _ZN5Radio4CQue8StageRunEPPNS_3EntEPNS_3RecEtPNS_3TabEi
    REMAINING DIFFERENCE: retail indexes ents[i] and recs[i] afresh in each pass (offset register
    first) and assigns the saved registers in another order; here the entry pointer is strength
    reduced.
@@ -252,15 +252,15 @@ int CQue::f_0f7d40(int node)
    WHAT IT DOES: Stages a run of n scripts. A run already staged this frame is kept if it is
    more important, or on a coin toss if it is equally important. A run whose table says so
    first drops the queued runs of lower priority. Returns -1 if the run was not staged. */
-int CQue::f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
+int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
 {
     if (n == 0) {
         SoundDebugPrint("RadioQue: Set Que Failed! ScriptNum is Zero \n");
         return -1;
     }
     signed char pri = t->pri;
-    if (m5900.n != 0) {
-        signed char cur = m5900.e[0].tab->pri;
+    if (staged.n != 0) {
+        signed char cur = staged.e[0].tab->pri;
         if (cur < pri)
             return -1;
         if (pri == cur && (f_0f6b90() & 1))
@@ -268,11 +268,11 @@ int CQue::f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
     }
     if (t->flags & 2)
         DropBelow(t->pri);
-    m5900.n = n;
-    m5900.wait = ents[0]->m24;
-    m5900.delay = ents[0]->m28;
+    staged.n = n;
+    staged.wait = ents[0]->waitTime;
+    staged.delay = ents[0]->startDelay;
     for (int i = 0; i < n; i++) {
-        Item *d = &m5900.e[i];
+        Item *d = &staged.e[i];
         d->ent = ents[i];
         unsigned short *dp = d->rec.v;
         const unsigned short *sp = recs[i].v;
@@ -288,13 +288,13 @@ int CQue::f_0f7da8(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
    WHAT IT DOES: Removes the selected node from the queue (it has been handed to the player). */
 int CQue::RemoveSelected()
 {
-    Node *p = m6088;
+    Node *p = selected;
     if (!p) {
         SoundDebugPrint("RadioQue: Error: Shift Que Failed! No Select Que\n");
         return -1;
     }
     Unlink(p);
-    m6088 = 0;
+    selected = 0;
     return 0;
 }
 
@@ -302,19 +302,19 @@ int CQue::RemoveSelected()
    WHAT IT DOES: Empties the queue and the staged run. */
 void CQue::Reset()
 {
-    m4 = 0;
-    m8 = 0;
+    queued = 0;
+    serial = 0;
     for (int i = 0; i < 32; i++) {
-        m12[i].prev = 0;
-        m12[i].next = 0;
-        m12[i].serial = 0;
+        nodes[i].prev = 0;
+        nodes[i].next = 0;
+        nodes[i].serial = 0;
     }
-    m6084 = 0;
-    m6088 = 0;
-    m5900.n = 0;
+    listHead = 0;
+    selected = 0;
+    staged.n = 0;
 }
 
-/* @draft 0x0f7f8c us f_0f7f8c
+/* @draft 0x0f7f8c us _ZN5Radio4CQue11SetMaxNodesEs
    REMAINING DIFFERENCE: retail keeps the limit store before the zero result after the first
    print (its call slot stays a nop); here sched2 puts the result first and it lands in the call
    slot.
@@ -322,16 +322,16 @@ void CQue::Reset()
    a1 left from the test): 7 -> 2 words. The remaining 2 are the order above (sched1 already
    has the zero result ahead of the store in .24.greg).
    Second pass 2026-11-16 (no edit): in .22.sched block 1 the zero set (insn 34, anti dep only
-   on the call) is ready at clock 1 while the m0 store (insn 30) is not ready until clock 10
+   on the call) is ready at clock 1 while the maxNodes store (insn 30) is not ready until clock 10
    (it waits on the call 26), so it is not a luid tie: sched1 hoists the zero. Both orders keep
    the jal slot a nop. Matching needs the zero set not ready before the store (e.g. depending
    on the call or the store); no source shape for that identified.
    WHAT IT DOES: Sets the queue length limit (at most 32). */
-int CQue::f_0f7f8c(short max)
+int CQue::SetMaxNodes(short max)
 {
     if ((unsigned short)max <= 32) {
         SoundDebugPrint("RadioQue: Set QueMax[%d]\n", max);
-        m0 = max;
+        maxNodes = max;
         return 0;
     }
     SoundDebugPrint("RadioQue: Set QueMax Failed! Invalid QueMax[%d]\n");
@@ -342,7 +342,7 @@ int CQue::f_0f7f8c(short max)
    WHAT IT DOES: Tells whether a run is staged. */
 int CQue::HasStaged()
 {
-    return m5900.n != 0;
+    return staged.n != 0;
 }
 
 /* @implements 0x0f8000 us _ZN5Radio4CQue9CountDownEv
@@ -350,10 +350,10 @@ int CQue::HasStaged()
    node whose wait time has run out if its first script has one. */
 int CQue::CountDown()
 {
-    if (m4 <= 0)
+    if (queued <= 0)
         return -1;
-    Node *p = m6084;
-    int n = m4;
+    Node *p = listHead;
+    int n = queued;
     for (int i = 1; i <= n; i++) {
         int w = p->wait;
         Ent *e = p->e[0].ent;
@@ -365,8 +365,8 @@ int CQue::CountDown()
         int d = p->delay;
         if (d > 0)
             p->delay = d - 16;
-        if (w <= 0 && e->m24 != 0) {
-            SoundDebugPrint("RadioQue: Wait Time up! Table[%d] Scr[%d]\n", e->m0, e->m2);
+        if (w <= 0 && e->waitTime != 0) {
+            SoundDebugPrint("RadioQue: Wait Time up! Table[%d] Scr[%d]\n", e->table, e->script);
             Unlink(p);
         }
         p = next;
@@ -374,7 +374,7 @@ int CQue::CountDown()
     return 0;
 }
 
-/* @draft 0x0f80c8 us f_0f80c8
+/* @draft 0x0f80c8 us _ZN5Radio4CQue9SortNodesEv
    REMAINING DIFFERENCE: in the slot scan retail stores the priority before loading the serial
    (they may alias there) and keeps the array base in a3; here the serial load is hoisted above
    the store.
@@ -385,18 +385,18 @@ int CQue::CountDown()
    WHAT IT DOES: Re-sorts the queue: orders the node slots by priority, then by age (free slots
    last), and relinks the used ones into the circular list in that order, the most important
    first. */
-int CQue::f_0f80c8()
+int CQue::SortNodes()
 {
     int idx[32];
     int pri[32];
     unsigned int ser[32];
-    int n = m4;
+    int n = queued;
     int i, j;
 
     if (n <= 0)
         return -1;
-    for (i = 0; i < m0; i++) {
-        Node *p = &m12[i];
+    for (i = 0; i < maxNodes; i++) {
+        Node *p = &nodes[i];
         if (p->prev) {
             pri[i] = p->e[0].tab->pri;
             ser[i] = p->serial;
@@ -406,8 +406,8 @@ int CQue::f_0f80c8()
         }
         idx[i] = i;
     }
-    for (i = 0; i < m0 - 1; i++) {
-        for (j = m0 - 1; j > i; j--) {
+    for (i = 0; i < maxNodes - 1; i++) {
+        for (j = maxNodes - 1; j > i; j--) {
             if (pri[j - 1] > pri[j] || (pri[j - 1] == pri[j] && ser[j - 1] > ser[j])) {
                 int t = pri[j];
                 pri[j] = pri[j - 1];
@@ -421,22 +421,22 @@ int CQue::f_0f80c8()
             }
         }
     }
-    int first = m0 - n;
-    m6084 = &m12[idx[first]];
-    for (i = first; i < m0; i++) {
+    int first = maxNodes - n;
+    listHead = &nodes[idx[first]];
+    for (i = first; i < maxNodes; i++) {
         int cur = idx[i];
         int nx, pv;
-        if (i + 1 < m0)
+        if (i + 1 < maxNodes)
             nx = idx[i + 1];
         else
             nx = idx[first];
         if (i == first)
-            pv = idx[m0 - 1];
+            pv = idx[maxNodes - 1];
         else
             pv = idx[i - 1];
-        Node *q = &m12[cur];
-        q->next = &m12[nx];
-        q->prev = &m12[pv];
+        Node *q = &nodes[cur];
+        q->next = &nodes[nx];
+        q->prev = &nodes[pv];
     }
     return 0;
 }
@@ -445,13 +445,13 @@ int CQue::f_0f80c8()
    WHAT IT DOES: Selects the first node of the list whose start delay has passed; -1 if none. */
 int CQue::SelectReady()
 {
-    if (m4 <= 0)
+    if (queued <= 0)
         return -1;
-    Node *head = m6084;
+    Node *head = listHead;
     Node *p = head;
-    for (int i = 1; i <= m4; i++) {
+    for (int i = 1; i <= queued; i++) {
         if (p->delay <= 0) {
-            m6088 = p;
+            selected = p;
             return 0;
         }
         if (p->next == head)
@@ -473,12 +473,12 @@ int CQue::Unlink(Node *p)
         SoundDebugPrint("RadioQue: Error: Delete Que Failed! The Que is not registered \n");
         return -1;
     }
-    m4--;
-    if (p == m6084) {
-        if (m4 == 0)
-            m6084 = 0;
+    queued--;
+    if (p == listHead) {
+        if (queued == 0)
+            listHead = 0;
         else
-            m6084 = p->next;
+            listHead = p->next;
     }
     Node *prev = p->prev;
     Node *next = p->next;
@@ -496,49 +496,49 @@ int CQue::Unlink(Node *p)
 int CQue::AddStaged()
 {
     int best = -1;
-    if (m5900.n == 0)
+    if (staged.n == 0)
         return -1;
-    int n = m4;
-    signed char pri = m5900.e[0].tab->pri;
-    if (n >= m0) {
-        for (int i = 0; i < m0; i++) {
-            if (pri < m12[i].e[0].tab->pri) {
-                pri = m12[i].e[0].tab->pri;
+    int n = queued;
+    signed char pri = staged.e[0].tab->pri;
+    if (n >= maxNodes) {
+        for (int i = 0; i < maxNodes; i++) {
+            if (pri < nodes[i].e[0].tab->pri) {
+                pri = nodes[i].e[0].tab->pri;
                 best = i;
             }
         }
         if (best < 0) {
-            SoundDebugPrint("RadioQue: Add Que Failed! Que Max[%d %d]. Prior[%d]\n", m4, m0, pri);
+            SoundDebugPrint("RadioQue: Add Que Failed! Que Max[%d %d]. Prior[%d]\n", queued, maxNodes, pri);
             return -1;
         }
     } else {
         if (n == 0) {
-            m6084 = &m12[0];
+            listHead = &nodes[0];
             best = 0;
-            m6084->prev = m6084;
-            m6084->next = m6084;
+            listHead->prev = listHead;
+            listHead->next = listHead;
         } else {
-            Node *tail = m6084->prev;
+            Node *tail = listHead->prev;
             int i;
-            for (i = 0; i < m0; i++) {
-                if (m12[i].prev == 0) {
+            for (i = 0; i < maxNodes; i++) {
+                if (nodes[i].prev == 0) {
                     best = i;
                     break;
                 }
             }
             if (best < 0)
                 return -1;
-            tail->next = &m12[best];
-            m6084->prev = &m12[best];
-            m12[best].prev = tail;
-            m12[best].next = m6084;
+            tail->next = &nodes[best];
+            listHead->prev = &nodes[best];
+            nodes[best].prev = tail;
+            nodes[best].next = listHead;
         }
-        m4 = n + 1;
+        queued = n + 1;
     }
-    m5900.serial = ++m8;
-    m5900.prev = m12[best].prev;
-    m5900.next = m12[best].next;
-    m12[best] = m5900;
+    staged.serial = ++serial;
+    staged.prev = nodes[best].prev;
+    staged.next = nodes[best].next;
+    nodes[best] = staged;
     return 0;
 }
 
@@ -546,17 +546,17 @@ int CQue::AddStaged()
    WHAT IT DOES: Clears the staged run. */
 void CQue::ClearStaged()
 {
-    m5900.n = 0;
+    staged.n = 0;
 }
 
 /* @implements 0x0f8568 us _ZN5Radio4CQue9DropBelowEa
    WHAT IT DOES: Drops every queued node whose run is not more important than pri. */
 int CQue::DropBelow(signed char pri)
 {
-    if (m4 <= 0)
+    if (queued <= 0)
         return -1;
-    for (int i = 0; i < m0; i++) {
-        Node *p = &m12[i];
+    for (int i = 0; i < maxNodes; i++) {
+        Node *p = &nodes[i];
         if (p->prev && !(p->e[0].tab->pri < pri))
             Unlink(p);
     }

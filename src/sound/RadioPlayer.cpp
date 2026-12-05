@@ -4,6 +4,8 @@
    scripts that fit a spoken condition, queues them, and each frame hands the queue's head to
    the stream channel when the channel is free. */
 
+namespace Radio { struct Ent; struct Rec; struct Tab; }
+
 int f_10ab7c(int);
 int f_10abd0();
 
@@ -13,17 +15,7 @@ extern "C" {
 /* The speech queue (its own object file). */
 void f_0f7b14(void *q);
 void f_0f7b64(void *q);
-void f_0f7b6c(void *q, int stop);
-void *f_0f7bd0(void *q);
-void *f_0f7be8(void *q, int i);
-int f_0f7c44(void *q);
-void *f_0f7cc4(void *q, int node, int i);
-int f_0f7d40(void *q, int node);
-int f_0f7da8(void *q, void *ents, void *recs, int n, void *t, int b);
-int f_0f7f00(void *q);
-void f_0f7f50(void *q);
 int f_0f7f8c(void *q, int max);
-int f_0f7ff4(void *q);
 
 /* The stream select channel (its own object file). */
 void f_0f8694(void *s);
@@ -74,6 +66,16 @@ namespace Radio {
 
 /* The speech queue: its node count at +4. */
 struct CQue {
+    void Update(int);
+    void * GetSelected();
+    void * GetScript(int);
+    int GetScriptCount();
+    void * GetNodeScript(int, int);
+    int GetNodeScriptCount(int);
+    int StageRun(Radio::Ent * *, Radio::Rec *, unsigned short, Radio::Tab *, int);
+    int RemoveSelected();
+    void Reset();
+    int HasStaged();
     CQue() { f_0f7b14(this); }
     ~CQue() { f_0f7b64(this); }
     short m0;
@@ -263,7 +265,7 @@ void CPlayer::f_0f6f7c()
 {
     m0 = 0;
     f_10b5c4(m12);
-    f_0f7f50(m4);
+    ((Radio::CQue *)m4)->Reset();
     f_0f8b48(m8[0]);
 }
 
@@ -271,7 +273,7 @@ void CPlayer::f_0f6f7c()
    WHAT IT DOES: Clears the speech queue. */
 void CPlayer::ClearQueue()
 {
-    f_0f7f50(m4);
+    ((Radio::CQue *)m4)->Reset();
 }
 
 /* @implements 0x0f6fd4 us f_0f6fd4
@@ -307,17 +309,17 @@ int CPlayer::f_0f7018()
    tables. Returns -1 while stopped, else 0. */
 int CPlayer::f_0f703c()
 {
-    f_0f7b6c(m4, m0);
+    ((Radio::CQue *)m4)->Update(m0);
     if (m0 != 0)
         return -1;
-    Node *n = (Node *)f_0f7bd0(m4);
+    Node *n = (Node *)((Radio::CQue *)m4)->GetSelected();
     if (n) {
         int spk = n->m8[17];
         int ch = f_10ab7c(spk);
         unsigned char *flags = n->m12;
         if (ch < 0) {
             SoundDebugPrint("RadioManager: Invalid Stream Ch:%d Speaker:%d\n", ch, spk);
-            f_0f7f00(m4);
+            ((Radio::CQue *)m4)->RemoveSelected();
         } else {
             int sel = FindFreeSelect(ch);
             if (flags[1] & 1) {
@@ -333,16 +335,16 @@ int CPlayer::f_0f703c()
                     f_0f8b78(m8[k]);
             }
             if (sel >= 0) {
-                int num = f_0f7c44(m4);
+                int num = ((Radio::CQue *)m4)->GetScriptCount();
                 f_0f8aec(m8[sel], n, num, ch);
                 for (int i = 0; i < num; i++) {
-                    Attr *a = (Attr *)f_0f7be8(m4, i);
+                    Attr *a = (Attr *)((Radio::CQue *)m4)->GetScript(i);
                     if (a) {
                         f_10b63c(m12, a->m4);
                         f_10b6c4(m12, a);
                     }
                 }
-                f_0f7f00(m4);
+                ((Radio::CQue *)m4)->RemoveSelected();
             }
         }
     }
@@ -399,7 +401,7 @@ int CPlayer::QueueConditions(unsigned short voice, const short *conds, unsigned 
         SoundDebugPrint("RadioManager: SetScriptArray Failed! GetTabelCondition Failed \n");
         return -1;
     }
-    return f_0f7da8(m4, ents, recs, n, t, -1) < 0 ? -1 : 0;
+    return ((Radio::CQue *)m4)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, -1) < 0 ? -1 : 0;
 }
 
 /* @implements 0x0f7404 us f_0f7404
@@ -408,9 +410,9 @@ int CPlayer::f_0f7404(unsigned short id)
 {
     int nodes = m4->m4;
     for (int i = 0; i < nodes; i++) {
-        int k = f_0f7d40(m4, i);
+        int k = ((Radio::CQue *)m4)->GetNodeScriptCount(i);
         for (int j = 0; j < k; j++) {
-            Attr *a = (Attr *)f_0f7cc4(m4, i, j);
+            Attr *a = (Attr *)((Radio::CQue *)m4)->GetNodeScript(i, j);
             if (a && a->m4 == id)
                 return 1;
         }
@@ -427,9 +429,9 @@ int CPlayer::f_0f74c0(Ent *p)
     if (p == 0)
         return 0;
     for (int i = 0; i < nodes; i++) {
-        int k = f_0f7d40(m4, i);
+        int k = ((Radio::CQue *)m4)->GetNodeScriptCount(i);
         for (int j = 0; j < k; j++) {
-            void *a = f_0f7cc4(m4, i, j);
+            void *a = ((Radio::CQue *)m4)->GetNodeScript(i, j);
             if (a) {
                 if (f_10b6f0(m12, p, a) == 1) {
                     SoundDebugPrint("RadioManager: Addr IN QUE no: %d\n", p->m2);
@@ -471,7 +473,7 @@ int CPlayer::f_0f7620()
         if (!f_0f8ac8(m8[i]))
             return 0;
     }
-    if (m4->m4 > 0 || f_0f7ff4(m4) == 1)
+    if (m4->m4 > 0 || ((Radio::CQue *)m4)->HasStaged() == 1)
         return 0;
     return 1;
 }
@@ -634,7 +636,7 @@ int CPlayer::f_0f7860(unsigned short voice, short cond, Opt *opt, int b)
                 e = (Ent *)f_10ae6c(m12, voice, cond);
                 conds[n] = cond;
             }
-            if (f_0f7da8(m4, ents, recs, n, t, b) >= 0)
+            if (((Radio::CQue *)m4)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, b) >= 0)
                 return 0;
         } else {
             SoundDebugPrint("RadioManager: Add Que Failed! GetTabelCondition Failed \n");

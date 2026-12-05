@@ -5,6 +5,11 @@
    copied into them, the message text package and the loading screen; its static constructor
    and destructor build and tear them all down. */
 
+struct CSequence;
+struct CSequence;
+int IsSequenceBusy(CSequence *);
+void StartSequence(CSequence *, int);
+
 void StartMenuMusic(void *, int, int);
 
 class CPackage;
@@ -15,8 +20,6 @@ public:
 };
 
 void f_0030c8(void *loader, int n);
-void f_005554(void *loader, int n);
-int f_0056d0(void *loader);
 const char *f_01c26c(const char *name);
 void f_08a71c(int, int);
 void f_08a998(void);
@@ -622,7 +625,7 @@ void ScreenMgr::f_01869c()
         layer = (Select::CBaseMenu *)&D_2326bc;
         break;
     }
-    f_005554(g_sequence, 1);
+    StartSequence((CSequence *)g_sequence, 1);
 }
 
 /* @implements 0x018784 us f_018784
@@ -777,7 +780,7 @@ void ScreenMgr::f_018b48()
             phase = 2;
             break;
         case 2:
-            if (f_0056d0(g_sequence))
+            if (IsSequenceBusy((CSequence *)g_sequence))
                 return;
             phase = 3;
             break;
@@ -799,7 +802,7 @@ void ScreenMgr::f_018b48()
             return;
         case 5:
             D_233f6c++;
-            if (f_0056d0(g_sequence) && kind != 9)
+            if (IsSequenceBusy((CSequence *)g_sequence) && kind != 9)
                 return;
             if (D_233f6c < 3)
                 return;

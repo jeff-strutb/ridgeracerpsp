@@ -89,18 +89,18 @@ public:
     int MidX();
     int MidZ();
 
-    EventHeader *m0;
-    EventObject *m4;
-    EventEntry *m8;
+    EventHeader *header;
+    EventObject *objects;
+    EventEntry *entries;
     char *m12;
     char *m16;
     char *m20;
     char *m24;
-    EventSection *m28;
-    char *m32;
-    EventGroup *m36;
+    EventSection *sections;
+    char *names;
+    EventGroup *groups;
     int m40;
-    int m44;
+    int reverseLength;
 };
 
 /* @draft 0x0d5d80 us _ZN12CourseEvents5Setup
@@ -119,37 +119,37 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
     int i;
     char *s;
 
-    m0 = h;
-    m4 = (EventObject *)((char *)h + h->objects);
-    m8 = (EventEntry *)((char *)h + h->entries);
+    header = h;
+    objects = (EventObject *)((char *)h + h->objects);
+    entries = (EventEntry *)((char *)h + h->entries);
     m12 = (char *)h + h->m24;
-    m28 = (EventSection *)((char *)h + h->sections);
+    sections = (EventSection *)((char *)h + h->sections);
     m16 = (char *)h + h->m64;
     m20 = (char *)h + h->m32;
     m24 = (char *)h + h->m40;
     s = (char *)h + h->names;
-    m32 = s;
-    m36 = (EventGroup *)((char *)h + h->groups);
-    for (i = 0; i < m0->nObjects; i++) {
-        m4[i].name = s;
+    names = s;
+    groups = (EventGroup *)((char *)h + h->groups);
+    for (i = 0; i < header->nObjects; i++) {
+        objects[i].name = s;
         while (*s)
             s++;
         s++;
         if (pack)
-            m4[i].data = f_029a60(pack, i);
+            objects[i].data = f_029a60(pack, i);
         else
-            m4[i].data = 0;
-        m4[i].loaded = 1;
-        m4[i].m24 = (int)((char *)h + m4[i].m24);
+            objects[i].data = 0;
+        objects[i].loaded = 1;
+        objects[i].m24 = (int)((char *)h + objects[i].m24);
     }
-    for (i = 0; i < m0->nGroups; i++) {
-        EventGroup *g = &m36[i];
+    for (i = 0; i < header->nGroups; i++) {
+        EventGroup *g = &groups[i];
         int j;
         g->p0 = (int)((char *)h + g->m0);
         g->p4 = (int)((char *)h + g->m4);
         g->p8 = (int)((char *)h + g->m8);
         g->list = (int *)((char *)h + g->m12);
-        for (j = 0; j < m0->nEntries; j++)
+        for (j = 0; j < header->nEntries; j++)
             g->list[j] = (int)((char *)h + g->list[j]);
     }
 }
@@ -167,10 +167,10 @@ int CourseEvents::FindSection(int dist)
 {
     int i;
 
-    if (m44 != -1)
-        dist = m44 - dist - 1;
-    for (i = m0->nSections - 1; i >= 0; i--) {
-        if (dist >= m28[i].start)
+    if (reverseLength != -1)
+        dist = reverseLength - dist - 1;
+    for (i = header->nSections - 1; i >= 0; i--) {
+        if (dist >= sections[i].start)
             return i;
     }
     return -1;
@@ -184,7 +184,7 @@ int CourseEvents::Locate(int dist, int *out, int start, float x, float z, int de
 {
     int cx = CellX(x);
     int cz = CellZ(z);
-    int n = m0->nSections;
+    int n = header->nSections;
     int s = FindSection(dist);
     int i;
 
@@ -209,10 +209,10 @@ int CourseEvents::Locate(int dist, int *out, int start, float x, float z, int de
    WHAT IT DOES: Returns the index of the section's cell entry covering (x, z), or -1. */
 int CourseEvents::FindCell(int section, int x, int z)
 {
-    EventSection *sec = &m28[section];
+    EventSection *sec = &sections[section];
     int first = sec->first;
     int count = sec->count;
-    EventEntry *e = &m8[first];
+    EventEntry *e = &entries[first];
     int i;
 
     for (i = 0; i < count; i++, e++) {
@@ -226,43 +226,43 @@ int CourseEvents::FindCell(int section, int x, int z)
    WHAT IT DOES: The grid column of an x coordinate. */
 int CourseEvents::CellX(float x)
 {
-    return (int)((x - m0->cellW * m0->originX) / m0->cellW);
+    return (int)((x - header->cellW * header->originX) / header->cellW);
 }
 
 /* @implements 0x0d6164 us _ZN12CourseEvents5CellZ
    WHAT IT DOES: The grid row of a z coordinate. */
 int CourseEvents::CellZ(float z)
 {
-    return (int)((z - m0->cellD * m0->originZ) / m0->cellD);
+    return (int)((z - header->cellD * header->originZ) / header->cellD);
 }
 
 /* @implements 0x0d6190 us _ZN12CourseEvents7CellToX
    WHAT IT DOES: The x coordinate of a grid column's edge. */
 float CourseEvents::CellToX(int i)
 {
-    return ((float)i + (float)m0->originX) * m0->cellW;
+    return ((float)i + (float)header->originX) * header->cellW;
 }
 
 /* @implements 0x0d61b4 us _ZN12CourseEvents7CellToZ
    WHAT IT DOES: The z coordinate of a grid row's edge. */
 float CourseEvents::CellToZ(int i)
 {
-    return ((float)i + (float)m0->originZ) * m0->cellD;
+    return ((float)i + (float)header->originZ) * header->cellD;
 }
 
 /* @implements 0x0d61d8 us _ZN12CourseEvents4MidX
    WHAT IT DOES: The middle of the columns the cell entries cover. */
 int CourseEvents::MidX()
 {
-    int hi = m8[0].x;
-    int lo = m8[0].x;
+    int hi = entries[0].x;
+    int lo = entries[0].x;
     int i;
 
-    for (i = 1; i < m0->nEntries; i++) {
-        if (lo > m8[i].x)
-            lo = m8[i].x;
-        if (hi < m8[i].x)
-            hi = m8[i].x;
+    for (i = 1; i < header->nEntries; i++) {
+        if (lo > entries[i].x)
+            lo = entries[i].x;
+        if (hi < entries[i].x)
+            hi = entries[i].x;
     }
     return (lo + hi) / 2;
 }
@@ -271,15 +271,15 @@ int CourseEvents::MidX()
    WHAT IT DOES: The middle of the rows the cell entries cover. */
 int CourseEvents::MidZ()
 {
-    int hi = m8[0].z;
-    int lo = m8[0].z;
+    int hi = entries[0].z;
+    int lo = entries[0].z;
     int i;
 
-    for (i = 1; i < m0->nEntries; i++) {
-        if (lo > m8[i].z)
-            lo = m8[i].z;
-        if (hi < m8[i].z)
-            hi = m8[i].z;
+    for (i = 1; i < header->nEntries; i++) {
+        if (lo > entries[i].z)
+            lo = entries[i].z;
+        if (hi < entries[i].z)
+            hi = entries[i].z;
     }
     return (lo + hi) / 2;
 }

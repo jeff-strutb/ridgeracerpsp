@@ -4,6 +4,11 @@
    (0 when a state is entered, 1 once per frame) and the script answers them by running one of
    the job's state handlers, a table of member functions, or by switching state. */
 
+struct CSequence;
+struct CSequence;
+int IsSequenceBusy(CSequence *);
+void StartSequence(CSequence *, int);
+
 struct MemoryStick;
 struct MemoryStick;
 struct MemoryStick;
@@ -118,8 +123,6 @@ extern char g_sequence[];
 
 void f_002734(void *loader, unsigned char nowait);
 void f_0030c8(void *, int);
-void f_005554(void *, int);
-int f_0056d0(void *);
 extern "C" void f_00600c(void);
 int f_006094(void);
 void f_017e1c(Screen *, void *msg);
@@ -339,7 +342,7 @@ void Sequence::CTitleModeJob::TitleState1StartTitle()
         f_002734(D_1d8aa0, 1);
         f_002734(D_2301d4, 1);
         f_0030c8(g_sequence, 11);
-        f_005554(g_sequence, 1);
+        StartSequence((CSequence *)g_sequence, 1);
         queue.Push(2);
     }
 }
@@ -459,7 +462,7 @@ void Sequence::CTitleModeJob::TitleState8WaitForPlayer()
     }
     if (((CPackage *)D_1d8cd0)->FindFile("HIGH"))
         g_screenManager.layer->v18();
-    if (!f_0056d0(g_sequence))
+    if (!IsSequenceBusy((CSequence *)g_sequence))
         g_screenManager.layer->v17();
     if (g_screenManager.m24)
         queue.Push(2);
