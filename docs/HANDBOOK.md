@@ -258,3 +258,21 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     get a plain prototype (0x0b9d28's jump table, w44).
 73. **A 12-byte copy through a three-float struct is a block move** (`*(V3f *)(p + 128) = o;`):
     loads come 8, 4, 0 and float negations stay behind their stores (0x0b9b8c, w44).
+74. **Register allocation is predictable from the dumps** (w75, from GCC 3.3.3's global.c,
+    local-alloc.c and flow.c; full text in docs/handover/w75.md). local-alloc first takes block-local
+    pseudos by `floor_log2(refs) * freq * size / span * 10` (ties: earlier born), each the lowest free
+    register; global-alloc then ranks the rest by `(int)(floor_log2(refs) * freq / live_length * 10 *
+    size)` (ties: lower pseudo number). `freq` sums each reference's block frequency (from the
+    branch probabilities); `floor_log2(refs)` steps at 4 and 8 references; a pseudo whose first set
+    is an invariant (constant, pool load, frame+const) has its live length doubled. Run
+    `tools/allocdump.sh ABS_SRC OUTDIR` and `python3 tools/allocpri.py OUTDIR FUNC` to get the figures
+    and predicted order, then state in numbers which term must move before changing source.
+75. **A while loop written as a guarded do-while lowers its body's weight**: the `while (c)` entry
+    test is predicted 64 percent into the loop, an explicit `if (c) do .. while (c)` guard 50/50, so
+    every pseudo used in the body ranks lower (0x0e3b3c GetRingDistance: half 2644 -> 2333 below -half's
+    2400, retail's registers, w75). A block holding a call is predicted 30 percent; a float compare 50/50.
+76. **An invariant-first initialisation halves a pseudo's priority** (`x = 0` before a loop doubles
+    its live length): a counter then ranks below a pointer made from another pseudo (0x098ff0, w75).
+77. **A weak reference the linker resolved to 0** is `lui/addiu` of 0 with no relocation in retail:
+    declare it `void hook(void) __asm__("(0)") __attribute__((weak));` and test `if (&hook)`
+    (0x1698a4 `_exit`, w65).
