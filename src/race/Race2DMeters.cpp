@@ -83,14 +83,20 @@ struct Rgba {
 };
 
 /* A sprite corner: its position and texture coordinates. */
+namespace Fj {
 struct Corner {
     float x, y, u, v;
 };
+}
+using Fj::Corner;
 
 /* A rectangle given by its corner and size. */
+namespace Fj {
 struct Rect {
     float x, y, w, h;
 };
+}
+using Fj::Rect;
 
 void f_04bf6c(Group *g, int sprite, Corner *c);
 void f_04c104(Group *g, int sprite, int cell);
@@ -121,48 +127,48 @@ namespace Fj {
 class C2DDecorationBase {
 public:
     virtual ~C2DDecorationBase() {}
-    virtual int f_101f44() { return 0; }
-    virtual int f_101f4c() { return 0; }
-    virtual int f_101f54(int i) { return 0; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 0; }
+    virtual int SpriteCount() { return 0; }
+    virtual int SpriteHandle(int i) { return 0; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw() = 0;
-    virtual int f_101b54();
-    virtual void f_101f5c() {}
-    virtual int *f_101f64(int i) { return 0; }
-    virtual const char *f_101f6c() { return 0; }
-    virtual void f_101f74(float t) {}
-    void f_101c70(unsigned char on);
-    void f_101cf4(int t, int *min, int *sec, int *ms);
-    void f_101da4(Corner *c, const Rect *r);
-    int f_101e38();
+    virtual int StepPiece();
+    virtual void DrawOverlay() {}
+    virtual int *SpriteSlot(int i) { return 0; }
+    virtual const char *SpriteSetName() { return 0; }
+    virtual void SlideIn(float t) {}
+    void ShowAllSprites(unsigned char on);
+    void SplitTime(int t, int *min, int *sec, int *ms);
+    void MakeCorners(Corner *c, const Rect *r);
+    int AllocSprites();
 
     /* Shows or hides one sprite. */
     void Show(int i, unsigned char on)
     {
         Group *g = group;
 
-        f_04c248(g, f_101f54(i), on);
+        f_04c248(g, SpriteHandle(i), on);
     }
     /* Sets one sprite's alpha, at full brightness. */
     void Fade(int i, float t)
     {
         Group *g = group;
 
-        f_04c668(g, f_101f54(i), 1.0f, 1.0f, 1.0f, t);
+        f_04c668(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
     }
     /* Sets one sprite's brightness, fully opaque. */
     void Tint(int i, float v)
     {
         Group *g = group;
 
-        f_04c668(g, f_101f54(i), v, v, v, 1.0f);
+        f_04c668(g, SpriteHandle(i), v, v, v, 1.0f);
     }
     /* Picks one sprite's cell. */
     void Cell(int i, int cell)
     {
         Group *g = group;
 
-        f_04c104(g, f_101f54(i), cell);
+        f_04c104(g, SpriteHandle(i), cell);
     }
     /* The start animation has not finished. */
     bool Starting() { return state < 3; }
@@ -177,11 +183,11 @@ public:
 /* The parts every meter adds: its type number, how many sprites it shows, where it keeps
    their handles and the name of its sprite set. */
 #define METER(TYPE, COUNT, NAME)                                      \
-    virtual int f_101f44() { return TYPE; }                           \
-    virtual int f_101f4c() { return COUNT; }                          \
-    virtual int f_101f54(int i) { return *f_101f64(i); }              \
-    virtual int *f_101f64(int i) { return &sprite[i]; }               \
-    virtual const char *f_101f6c() { return NAME; }
+    virtual int PieceKind() { return TYPE; }                           \
+    virtual int SpriteCount() { return COUNT; }                          \
+    virtual int SpriteHandle(int i) { return *SpriteSlot(i); }              \
+    virtual int *SpriteSlot(int i) { return &sprite[i]; }               \
+    virtual const char *SpriteSetName() { return NAME; }
 
 /* A meter type's layout: a flag (the analog meter's second needle, or -1 when the digital
    meter has no shift lamp) and its sprite rectangles. */
@@ -210,10 +216,10 @@ public:
 class C2DAnalogMeter : public C2DMeterBase {
 public:
     METER(16, 10, D_1d7778)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
     void f_1088ec(Corner *c, const Rect *r, float a);
 
     int sprite[10];
@@ -222,10 +228,10 @@ public:
 class C2DDigitalMeter : public C2DMeterBase {
 public:
     METER(17, 10, D_1d777c)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
     void f_108f64(int on, float t);
 
     int sprite[10];
@@ -234,10 +240,10 @@ public:
 class C2DPacmanMeter : public C2DMeterBase {
 public:
     METER(16, 10, D_1d7780)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
 
     int sprite[10];
 };
@@ -245,10 +251,10 @@ public:
 class C2DRallyXMeter : public C2DMeterBase {
 public:
     METER(16, 5, D_1d7784)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
     void f_1095fc(float x, float y, float t);
 
     int sprite[5];
@@ -291,7 +297,7 @@ void C2DMeterBase::f_107edc(int s, int on)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(s), c);
+        f_04bf6c(g, SpriteHandle(s), c);
     }
 }
 
@@ -304,7 +310,7 @@ void C2DMeterBase::f_107fb0(int s, int n)
     float u0, v0;
 
     n %= 10;
-    f_101da4(c, &D_1d5fe8[type].r[3 + n]);
+    MakeCorners(c, &D_1d5fe8[type].r[3 + n]);
     u0 = 0;
     v0 = D_1d5fe8[type].r[3 + n].h * n;
     c[0].u = c[2].u = u0;
@@ -314,7 +320,7 @@ void C2DMeterBase::f_107fb0(int s, int n)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(s), c);
+        f_04bf6c(g, SpriteHandle(s), c);
     }
 }
 
@@ -349,45 +355,45 @@ void C2DMeterBase::f_1080d8(int s, int n, float step)
         {
             Group *g = group;
 
-            f_04bf6c(g, f_101f54(s + i), c);
+            f_04bf6c(g, SpriteHandle(s + i), c);
         }
     }
 }
 
-/* @implements 0x1082c4 us C2DAnalogMeter8f_101b1c
+/* @implements 0x1082c4 us C2DAnalogMeter9BindPiece
    WHAT IT DOES: Sets the analog meter up for the car's meter type: places the dial and the
    needle hub, places the second needle (or hides it when the type has none), sets the lamps
    (lit unless the player turned them off), the needle and the digits, and hides the
    shift lamp. */
-int C2DAnalogMeter::f_101b1c(Group *g, Race *r)
+int C2DAnalogMeter::BindPiece(Group *g, Race *r)
 {
     Corner c[4];
     int lit = 0;
 
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     type = f_0f63c0(race);
     if (g_raceInfo)
         lit = g_raceInfo->player->dark == 0;
-    f_101da4(c, &D_1d5fe8[type].r[0]);
+    MakeCorners(c, &D_1d5fe8[type].r[0]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, f_101f54(3), c);
+        f_04bf6c(gr, SpriteHandle(3), c);
     }
-    f_101da4(c, &D_1d5fe8[type].r[11]);
+    MakeCorners(c, &D_1d5fe8[type].r[11]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, f_101f54(6), c);
+        f_04bf6c(gr, SpriteHandle(6), c);
     }
     if (!D_1d5fe8[type].flag) {
         Show(2, 0);
     } else {
-        f_101da4(c, &D_1d5fe8[type].r[13]);
+        MakeCorners(c, &D_1d5fe8[type].r[13]);
         {
             Group *gr = group;
 
-            f_04bf6c(gr, f_101f54(2), c);
+            f_04bf6c(gr, SpriteHandle(2), c);
         }
     }
     f_107edc(5, lit);
@@ -404,17 +410,17 @@ int C2DAnalogMeter::Draw()
     return 1;
 }
 
-/* @implements 0x1084b8 us C2DAnalogMeter8f_101b54
+/* @implements 0x1084b8 us C2DAnalogMeter9StepPiece
    WHAT IT DOES: Updates the analog meter each frame once the start animation runs: turns the
    rev needle over its dial range by the engine speed above 1000 rpm (half speed below 1000
    on type 2 dials), turns the boost needle on dials that have one, picks the lamp cell, shows
    the road speed (km/h, or mph when the game says so) and the gear, and blinks the shift lamp
    at the redline (dim below it). */
-int C2DAnalogMeter::f_101b54()
+int C2DAnalogMeter::StepPiece()
 {
     Corner c[4];
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     {
         float lo = D_1d5fe8[type].r[12].w;
@@ -435,7 +441,7 @@ int C2DAnalogMeter::f_101b54()
             {
                 Group *g = group;
 
-                f_04bf6c(g, f_101f54(6), c);
+                f_04bf6c(g, SpriteHandle(6), c);
             }
             if (D_1d5fe8[type].flag == 1) {
                 float m, t;
@@ -453,7 +459,7 @@ int C2DAnalogMeter::f_101b54()
                 {
                     Group *g = group;
 
-                    f_04bf6c(g, f_101f54(2), c);
+                    f_04bf6c(g, SpriteHandle(2), c);
                 }
             }
         }
@@ -519,9 +525,9 @@ void C2DAnalogMeter::f_1088ec(Corner *c, const Rect *r, float a)
     }
 }
 
-/* @implements 0x1089ec us C2DAnalogMeter8f_101f74
+/* @implements 0x1089ec us C2DAnalogMeter7SlideIn
    WHAT IT DOES: Fades the meter's ten sprites in with the start animation. */
-void C2DAnalogMeter::f_101f74(float t)
+void C2DAnalogMeter::SlideIn(float t)
 {
     int i;
 
@@ -529,34 +535,34 @@ void C2DAnalogMeter::f_101f74(float t)
         Fade(i, t);
 }
 
-/* @implements 0x108a80 us C2DDigitalMeter8f_101b1c
+/* @implements 0x108a80 us C2DDigitalMeter9BindPiece
    WHAT IT DOES: Sets the digital meter up for the car's meter type: places the readout,
    sets the lamps (lit unless the player turned them off), the bar and the digits, places
    the shift lamp (or hides it when the type has none) and hides the other indicators. */
-int C2DDigitalMeter::f_101b1c(Group *g, Race *r)
+int C2DDigitalMeter::BindPiece(Group *g, Race *r)
 {
     Corner c[4];
     int lit = 0;
 
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     type = f_0f63c0(race);
     if (g_raceInfo)
         lit = g_raceInfo->player->dark == 0;
-    f_101da4(c, &D_1d5fe8[type].r[0]);
+    MakeCorners(c, &D_1d5fe8[type].r[0]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, f_101f54(3), c);
+        f_04bf6c(gr, SpriteHandle(3), c);
     }
     f_107edc(5, lit);
     f_107fb0(4, 1);
     f_1080d8(7, 0, 10.0f);
     if (D_1d5fe8[type].flag == -1) {
-        f_101da4(c, &D_1d5fe8[type].r[11]);
+        MakeCorners(c, &D_1d5fe8[type].r[11]);
         {
             Group *gr = group;
 
-            f_04bf6c(gr, f_101f54(6), c);
+            f_04bf6c(gr, SpriteHandle(6), c);
         }
     } else {
         Show(6, 0);
@@ -573,7 +579,7 @@ int C2DDigitalMeter::Draw()
     return 1;
 }
 
-/* @draft 0x108c54 us C2DDigitalMeter8f_101b54
+/* @draft 0x108c54 us C2DDigitalMeter9StepPiece
    WHAT IT DOES: Updates the digital meter each frame once the start animation runs: fills
    the rev bar by the engine speed over its top speed (clamped to 0..1), picks the lamp cell
    and the bar's strip with it, shows the road speed (km/h, or mph when the game says so) and
@@ -585,11 +591,11 @@ int C2DDigitalMeter::Draw()
    first and gives it $f12, then v (186, preference $f2) gets $f2. Retail's assignment is the
    mirror image, so retail's v carries the $f12 preference instead (source shape not yet
    identified; Pac-Man's `v = MAX(v, 0)` form gives a bc1fl, not retail's two moves). */
-int C2DDigitalMeter::f_101b54()
+int C2DDigitalMeter::StepPiece()
 {
     float t;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     {
         float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
@@ -631,9 +637,9 @@ int C2DDigitalMeter::f_101b54()
     return 0;
 }
 
-/* @implements 0x108ed0 us C2DDigitalMeter8f_101f74
+/* @implements 0x108ed0 us C2DDigitalMeter7SlideIn
    WHAT IT DOES: Fades the meter's ten sprites in with the start animation. */
-void C2DDigitalMeter::f_101f74(float t)
+void C2DDigitalMeter::SlideIn(float t)
 {
     int i;
 
@@ -655,28 +661,28 @@ void C2DDigitalMeter::f_108f64(int on, float t)
     {
         Group *g = group;
 
-        f_04c130(g, f_101f54(0), b, (int)(t * b->count));
+        f_04c130(g, SpriteHandle(0), b, (int)(t * b->count));
     }
 }
 
-/* @implements 0x10902c us C2DPacmanMeter8f_101b1c
+/* @implements 0x10902c us C2DPacmanMeter9BindPiece
    WHAT IT DOES: Sets the Pac-Man meter up for the car's meter type: places its frame, sets
    the lamps (lit unless the player turned them off), the bar and the digits. */
-int C2DPacmanMeter::f_101b1c(Group *g, Race *r)
+int C2DPacmanMeter::BindPiece(Group *g, Race *r)
 {
     Corner c[4];
     int lit = 0;
 
-    C2DDecorationBase::f_101b1c(g, r);
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     type = f_0f63c0(race);
     if (g_raceInfo)
         lit = g_raceInfo->player->dark == 0;
-    f_101da4(c, &D_1d5fe8[type].r[0]);
+    MakeCorners(c, &D_1d5fe8[type].r[0]);
     {
         Group *gr = group;
 
-        f_04bf6c(gr, f_101f54(4), c);
+        f_04bf6c(gr, SpriteHandle(4), c);
     }
     f_107edc(9, lit);
     f_107fb0(5, 1);
@@ -691,7 +697,7 @@ int C2DPacmanMeter::Draw()
     return 1;
 }
 
-/* @draft 0x109134 us C2DPacmanMeter8f_101b54
+/* @draft 0x109134 us C2DPacmanMeter9StepPiece
    WHAT IT DOES: Updates the Pac-Man meter each frame once the start animation runs: raises
    its two rev markers by the engine speed over its top speed (clamped to 0..1, up to 75
    pixels), shows the road speed (km/h, or mph when the game says so) and the gear, and
@@ -699,14 +705,14 @@ int C2DPacmanMeter::Draw()
    Remaining difference (6 words, register choice): the first marker call's table row
    (type * 244 + D_1d5fe8: pseudos 212, 213, 215) is in a2 in retail, a1 here. Diagnosed
    2026-11-16 (sched1/greg dumps, no source change made): sched1 issues the x load into $f12
-   (insn 118, the row's last use) ahead of `a1 = f_101f54 result` (insn 117), so the row no
+   (insn 118, the row's last use) ahead of `a1 = SpriteHandle result` (insn 117), so the row no
    longer overlaps a1 and local-alloc gives it a1. In retail a1 was still live over the row
    at allocation. The second call (x + 82, no direct $f12 load) matches with the row in v1. */
-int C2DPacmanMeter::f_101b54()
+int C2DPacmanMeter::StepPiece()
 {
     float t;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     {
         float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
@@ -717,12 +723,12 @@ int C2DPacmanMeter::f_101b54()
     {
         Group *g = group;
 
-        f_04c278(g, f_101f54(1), D_1d5fe8[type].r[11].x, D_1d5fe8[type].r[11].y - t * 75.0f);
+        f_04c278(g, SpriteHandle(1), D_1d5fe8[type].r[11].x, D_1d5fe8[type].r[11].y - t * 75.0f);
     }
     {
         Group *g = group;
 
-        f_04c278(g, f_101f54(2), D_1d5fe8[type].r[11].x + 82.0f,
+        f_04c278(g, SpriteHandle(2), D_1d5fe8[type].r[11].x + 82.0f,
                  D_1d5fe8[type].r[11].y - t * 75.0f);
     }
     {
@@ -752,9 +758,9 @@ int C2DPacmanMeter::f_101b54()
     return 0;
 }
 
-/* @implements 0x1093e8 us C2DPacmanMeter8f_101f74
+/* @implements 0x1093e8 us C2DPacmanMeter7SlideIn
    WHAT IT DOES: Fades the meter's ten sprites in with the start animation. */
-void C2DPacmanMeter::f_101f74(float t)
+void C2DPacmanMeter::SlideIn(float t)
 {
     int i;
 
@@ -762,12 +768,12 @@ void C2DPacmanMeter::f_101f74(float t)
         Fade(i, t);
 }
 
-/* @implements 0x10947c us C2DRallyXMeter8f_101b1c
+/* @implements 0x10947c us C2DRallyXMeter9BindPiece
    WHAT IT DOES: Sets the Rally-X meter up: the car's meter type, then its gauge empty at 16. */
-int C2DRallyXMeter::f_101b1c(Group *g, Race *r)
+int C2DRallyXMeter::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     type = f_0f63c0(race);
     f_1080d8(2, 0, 16.0f);
     return 1;
@@ -780,7 +786,7 @@ int C2DRallyXMeter::Draw()
     return 1;
 }
 
-/* @draft 0x1094f8 us C2DRallyXMeter8f_101b54
+/* @draft 0x1094f8 us C2DRallyXMeter9StepPiece
    WHAT IT DOES: Updates the Rally-X meter each frame once the start animation runs: fills
    its gauge by the engine speed over its top speed (clamped to 0..1) and shows the road
    speed (km/h, or mph when the game says so).
@@ -789,9 +795,9 @@ int C2DRallyXMeter::Draw()
    slot, one word longer. Here m and t share $f14 (v in $f2) and MIN becomes a bc1fl with
    t = 1.0 in the likely slot. The copy t = m is coalesced here and not in retail; the source
    shape that blocks that tie is not identified yet; no change made. */
-int C2DRallyXMeter::f_101b54()
+int C2DRallyXMeter::StepPiece()
 {
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     {
         float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
@@ -831,13 +837,13 @@ void C2DRallyXMeter::f_1095fc(float x, float y, float t)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(1), c);
+        f_04bf6c(g, SpriteHandle(1), c);
     }
 }
 
-/* @implements 0x1096a8 us C2DRallyXMeter8f_101f74
+/* @implements 0x1096a8 us C2DRallyXMeter7SlideIn
    WHAT IT DOES: Fades the meter's five sprites in with the start animation. */
-void C2DRallyXMeter::f_101f74(float t)
+void C2DRallyXMeter::SlideIn(float t)
 {
     int i;
 
@@ -853,19 +859,19 @@ void C2DRallyXMeter::f_101f74(float t)
 /* @implements 0x10974c us _ZN2Fj14C2DAnalogMeterD0Ev
    WHAT IT DOES: The analog meter deleting destructor. */
 
-/* @implements 0x109774 us C2DAnalogMeter8f_101f44
+/* @implements 0x109774 us C2DAnalogMeter9PieceKind
    WHAT IT DOES: The analog meter's piece type number. */
 
-/* @implements 0x10977c us C2DAnalogMeter8f_101f4c
+/* @implements 0x10977c us C2DAnalogMeter11SpriteCount
    WHAT IT DOES: How many sprites the analog meter shows. */
 
-/* @implements 0x109784 us C2DAnalogMeter8f_101f64
+/* @implements 0x109784 us C2DAnalogMeter10SpriteSlot
    WHAT IT DOES: Where the analog meter keeps a sprite's handle. */
 
-/* @implements 0x109794 us C2DAnalogMeter8f_101f6c
+/* @implements 0x109794 us C2DAnalogMeter13SpriteSetName
    WHAT IT DOES: The name of the analog meter's sprite set. */
 
-/* @implements 0x1097a0 us C2DAnalogMeter8f_101f54
+/* @implements 0x1097a0 us C2DAnalogMeter12SpriteHandle
    WHAT IT DOES: The handle of one of the analog meter's sprites. */
 
 /* @implements 0x1097c8 us _ZN2Fj15C2DDigitalMeterD1Ev
@@ -874,19 +880,19 @@ void C2DRallyXMeter::f_101f74(float t)
 /* @implements 0x1097d8 us _ZN2Fj15C2DDigitalMeterD0Ev
    WHAT IT DOES: The digital meter deleting destructor. */
 
-/* @implements 0x109800 us C2DDigitalMeter8f_101f44
+/* @implements 0x109800 us C2DDigitalMeter9PieceKind
    WHAT IT DOES: The digital meter's piece type number. */
 
-/* @implements 0x109808 us C2DDigitalMeter8f_101f4c
+/* @implements 0x109808 us C2DDigitalMeter11SpriteCount
    WHAT IT DOES: How many sprites the digital meter shows. */
 
-/* @implements 0x109810 us C2DDigitalMeter8f_101f64
+/* @implements 0x109810 us C2DDigitalMeter10SpriteSlot
    WHAT IT DOES: Where the digital meter keeps a sprite's handle. */
 
-/* @implements 0x109820 us C2DDigitalMeter8f_101f6c
+/* @implements 0x109820 us C2DDigitalMeter13SpriteSetName
    WHAT IT DOES: The name of the digital meter's sprite set. */
 
-/* @implements 0x10982c us C2DDigitalMeter8f_101f54
+/* @implements 0x10982c us C2DDigitalMeter12SpriteHandle
    WHAT IT DOES: The handle of one of the digital meter's sprites. */
 
 /* @implements 0x109854 us _ZN2Fj14C2DPacmanMeterD1Ev
@@ -895,19 +901,19 @@ void C2DRallyXMeter::f_101f74(float t)
 /* @implements 0x109864 us _ZN2Fj14C2DPacmanMeterD0Ev
    WHAT IT DOES: The Pac-Man meter deleting destructor. */
 
-/* @implements 0x10988c us C2DPacmanMeter8f_101f44
+/* @implements 0x10988c us C2DPacmanMeter9PieceKind
    WHAT IT DOES: The Pac-Man meter's piece type number. */
 
-/* @implements 0x109894 us C2DPacmanMeter8f_101f4c
+/* @implements 0x109894 us C2DPacmanMeter11SpriteCount
    WHAT IT DOES: How many sprites the Pac-Man meter shows. */
 
-/* @implements 0x10989c us C2DPacmanMeter8f_101f64
+/* @implements 0x10989c us C2DPacmanMeter10SpriteSlot
    WHAT IT DOES: Where the Pac-Man meter keeps a sprite's handle. */
 
-/* @implements 0x1098ac us C2DPacmanMeter8f_101f6c
+/* @implements 0x1098ac us C2DPacmanMeter13SpriteSetName
    WHAT IT DOES: The name of the Pac-Man meter's sprite set. */
 
-/* @implements 0x1098b8 us C2DPacmanMeter8f_101f54
+/* @implements 0x1098b8 us C2DPacmanMeter12SpriteHandle
    WHAT IT DOES: The handle of one of the Pac-Man meter's sprites. */
 
 /* @implements 0x1098e0 us _ZN2Fj14C2DRallyXMeterD1Ev
@@ -916,17 +922,17 @@ void C2DRallyXMeter::f_101f74(float t)
 /* @implements 0x1098f0 us _ZN2Fj14C2DRallyXMeterD0Ev
    WHAT IT DOES: The Rally-X meter deleting destructor. */
 
-/* @implements 0x109918 us C2DRallyXMeter8f_101f44
+/* @implements 0x109918 us C2DRallyXMeter9PieceKind
    WHAT IT DOES: The Rally-X meter's piece type number. */
 
-/* @implements 0x109920 us C2DRallyXMeter8f_101f4c
+/* @implements 0x109920 us C2DRallyXMeter11SpriteCount
    WHAT IT DOES: How many sprites the Rally-X meter shows. */
 
-/* @implements 0x109928 us C2DRallyXMeter8f_101f64
+/* @implements 0x109928 us C2DRallyXMeter10SpriteSlot
    WHAT IT DOES: Where the Rally-X meter keeps a sprite's handle. */
 
-/* @implements 0x109938 us C2DRallyXMeter8f_101f6c
+/* @implements 0x109938 us C2DRallyXMeter13SpriteSetName
    WHAT IT DOES: The name of the Rally-X meter's sprite set. */
 
-/* @implements 0x109944 us C2DRallyXMeter8f_101f54
+/* @implements 0x109944 us C2DRallyXMeter12SpriteHandle
    WHAT IT DOES: The handle of one of the Rally-X meter's sprites. */

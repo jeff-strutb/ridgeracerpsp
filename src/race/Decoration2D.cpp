@@ -95,20 +95,20 @@ struct Corner {
 class C2DDecorationBase {
 public:
     virtual ~C2DDecorationBase() {}
-    virtual int f_101f44() { return 0; }
-    virtual int f_101f4c() { return 0; }
-    virtual int f_101f54(int i) { return 0; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 0; }
+    virtual int SpriteCount() { return 0; }
+    virtual int SpriteHandle(int i) { return 0; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual void Draw() = 0;
-    virtual int f_101b54();
-    virtual void f_101f5c() {}
-    virtual int *f_101f64(int i) { return 0; }
-    virtual int f_101f6c() { return 0; }
-    virtual void f_101f74(float t) {}
-    void f_101c70(unsigned char on);
-    void f_101cf4(int t, int *min, int *sec, int *ms);
-    void f_101da4(Corner *c, const Rect *r);
-    int f_101e38();
+    virtual int StepPiece();
+    virtual void DrawOverlay() {}
+    virtual int *SpriteSlot(int i) { return 0; }
+    virtual int SpriteSetName() { return 0; }
+    virtual void SlideIn(float t) {}
+    void ShowAllSprites(unsigned char on);
+    void SplitTime(int t, int *min, int *sec, int *ms);
+    void MakeCorners(Corner *c, const Rect *r);
+    int AllocSprites();
 
     Race *race;
     Group *group;
@@ -121,25 +121,25 @@ public:
 
 using namespace Fj;
 
-/* @implements 0x101b1c us C2DDecorationBase8f_101b1c
+/* @implements 0x101b1c us _ZN2Fj17C2DDecorationBase9BindPieceEP5GroupP4Race
    WHAT IT DOES: Binds the piece to its sprite group and race, sets its sprites up and resets
    its start animation. */
-int C2DDecorationBase::f_101b1c(Group *g, Race *r)
+int C2DDecorationBase::BindPiece(Group *g, Race *r)
 {
     group = g;
     race = r;
-    f_101e38();
+    AllocSprites();
     start = 0;
     state = 0;
     return 1;
 }
 
-/* @implements 0x101b54 us C2DDecorationBase8f_101b54
+/* @implements 0x101b54 us _ZN2Fj17C2DDecorationBase9StepPieceEv
    WHAT IT DOES: Steps the start animation. Nothing happens without a race or while the race
    says so. The piece waits (state 0) until the race's countdown reaches 16, then (state 1)
    notes the race clock and (state 2) slides in over 120 clock steps of 50, then stays in
    (state 3). Returns 1 while the animation has run, 0 while waiting. */
-int C2DDecorationBase::f_101b54()
+int C2DDecorationBase::StepPiece()
 {
     int t;
     float f;
@@ -163,31 +163,31 @@ int C2DDecorationBase::f_101b54()
             state = 3;
             f = 1.0f;
         }
-        f_101f74(f);
+        SlideIn(f);
         return 1;
     default:
         return 1;
     }
 }
 
-/* @implements 0x101c70 us C2DDecorationBase8f_101c70
+/* @implements 0x101c70 us _ZN2Fj17C2DDecorationBase14ShowAllSpritesEh
    WHAT IT DOES: Shows or hides every sprite of the piece. */
-void C2DDecorationBase::f_101c70(unsigned char show)
+void C2DDecorationBase::ShowAllSprites(unsigned char show)
 {
     int i;
 
     on = show;
-    for (i = 0; i < f_101f4c(); i++) {
+    for (i = 0; i < SpriteCount(); i++) {
         Group *g = group;
 
-        f_04c248(g, f_101f54(i), on);
+        f_04c248(g, SpriteHandle(i), on);
     }
 }
 
-/* @implements 0x101cf4 us C2DDecorationBase8f_101cf4
+/* @implements 0x101cf4 us _ZN2Fj17C2DDecorationBase9SplitTimeEiPiS1_S1_
    WHAT IT DOES: Splits a time in thirds of a millisecond into minutes (below 100), seconds
    and milliseconds. */
-void C2DDecorationBase::f_101cf4(int t, int *min, int *sec, int *ms)
+void C2DDecorationBase::SplitTime(int t, int *min, int *sec, int *ms)
 {
     int total = t / 3;
     int s = total / 1000;
@@ -198,10 +198,10 @@ void C2DDecorationBase::f_101cf4(int t, int *min, int *sec, int *ms)
     *min = m - m / 100 * 100;
 }
 
-/* @implements 0x101da4 us C2DDecorationBase8f_101da4
+/* @implements 0x101da4 us _ZN2Fj17C2DDecorationBase11MakeCornersEPNS_6CornerEPKNS_4RectE
    WHAT IT DOES: Turns a rectangle into the four corners of a sprite strip, texture
    coordinates running over the rectangle's size. */
-void C2DDecorationBase::f_101da4(Corner *c, const Rect *r)
+void C2DDecorationBase::MakeCorners(Corner *c, const Rect *r)
 {
     c[0].x = r->x;
     c[0].y = r->y;
@@ -221,10 +221,10 @@ void C2DDecorationBase::f_101da4(Corner *c, const Rect *r)
     c[3].v = r->h;
 }
 
-/* @implements 0x101e38 us C2DDecorationBase8f_101e38
+/* @implements 0x101e38 us _ZN2Fj17C2DDecorationBase12AllocSpritesEv
    WHAT IT DOES: Sets the piece's sprites up: allocates as many sprites in its group as the
    piece has and stores each one's handle in the piece. Returns 0 when the piece has none. */
-int C2DDecorationBase::f_101e38()
+int C2DDecorationBase::AllocSprites()
 {
     int n;
     int first;
@@ -232,13 +232,13 @@ int C2DDecorationBase::f_101e38()
 
     Group *g;
 
-    if (!f_101f6c() || !f_101f64(0))
+    if (!SpriteSetName() || !SpriteSlot(0))
         return 0;
     n = 0;
     g = group;
-    first = f_04d224(g, f_101f6c(), &n);
+    first = f_04d224(g, SpriteSetName(), &n);
     for (i = 0; i < n; i++)
-        *f_101f64(i) = first + i;
+        *SpriteSlot(i) = first + i;
     return 1;
 }
 
@@ -248,23 +248,23 @@ int C2DDecorationBase::f_101e38()
 /* @implements 0x101f1c us _ZN2Fj17C2DDecorationBaseD0Ev
    WHAT IT DOES: The decoration base deleting destructor. */
 
-/* @implements 0x101f44 us C2DDecorationBase8f_101f44
+/* @implements 0x101f44 us _ZN2Fj17C2DDecorationBase9PieceKindEv
    WHAT IT DOES: The base piece's answer to a query: none (0). */
 
-/* @implements 0x101f4c us C2DDecorationBase8f_101f4c
+/* @implements 0x101f4c us _ZN2Fj17C2DDecorationBase11SpriteCountEv
    WHAT IT DOES: The number of sprites a base piece shows: none. */
 
-/* @implements 0x101f54 us C2DDecorationBase8f_101f54
+/* @implements 0x101f54 us _ZN2Fj17C2DDecorationBase12SpriteHandleEi
    WHAT IT DOES: The handle of a base piece's sprite: none. */
 
-/* @implements 0x101f5c us C2DDecorationBase8f_101f5c
+/* @implements 0x101f5c us _ZN2Fj17C2DDecorationBase11DrawOverlayEv
    WHAT IT DOES: Nothing (a step the pieces may add). */
 
-/* @implements 0x101f64 us C2DDecorationBase8f_101f64
+/* @implements 0x101f64 us _ZN2Fj17C2DDecorationBase10SpriteSlotEi
    WHAT IT DOES: Where a base piece keeps a sprite handle: nowhere (0). */
 
-/* @implements 0x101f6c us C2DDecorationBase8f_101f6c
+/* @implements 0x101f6c us _ZN2Fj17C2DDecorationBase13SpriteSetNameEv
    WHAT IT DOES: The number of sprites a base piece allocates: none. */
 
-/* @implements 0x101f74 us C2DDecorationBase8f_101f74
+/* @implements 0x101f74 us _ZN2Fj17C2DDecorationBase7SlideInEf
    WHAT IT DOES: Nothing (the base piece does not animate in). */

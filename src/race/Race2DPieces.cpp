@@ -130,9 +130,12 @@ struct Rgba {
 };
 
 /* A sprite corner: its position and texture coordinates. */
+namespace Fj {
 struct Corner {
     float x, y, u, v;
 };
+}
+using Fj::Corner;
 
 void f_04bf6c(Group *g, int sprite, Corner *c);
 void f_04c1c8(Group *g, int sprite, Rgba c);
@@ -177,41 +180,41 @@ namespace Fj {
 class C2DDecorationBase {
 public:
     virtual ~C2DDecorationBase() {}
-    virtual int f_101f44() { return 0; }
-    virtual int f_101f4c() { return 0; }
-    virtual int f_101f54(int i) { return 0; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 0; }
+    virtual int SpriteCount() { return 0; }
+    virtual int SpriteHandle(int i) { return 0; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw() = 0;
-    virtual int f_101b54();
-    virtual void f_101f5c() {}
-    virtual int *f_101f64(int i) { return 0; }
-    virtual const char *f_101f6c() { return 0; }
-    virtual void f_101f74(float t) {}
-    void f_101c70(unsigned char on);
-    void f_101cf4(int t, int *min, int *sec, int *ms);
-    void f_101da4(Corner *c, const Corner *r);
-    int f_101e38();
+    virtual int StepPiece();
+    virtual void DrawOverlay() {}
+    virtual int *SpriteSlot(int i) { return 0; }
+    virtual const char *SpriteSetName() { return 0; }
+    virtual void SlideIn(float t) {}
+    void ShowAllSprites(unsigned char on);
+    void SplitTime(int t, int *min, int *sec, int *ms);
+    void MakeCorners(Corner *c, const Corner *r);
+    int AllocSprites();
 
     /* Shows or hides one sprite. */
     void Show(int i, unsigned char on)
     {
         Group *g = group;
 
-        f_04c248(g, f_101f54(i), on);
+        f_04c248(g, SpriteHandle(i), on);
     }
     /* Sets one sprite's alpha, at full brightness. */
     void Fade(int i, float t)
     {
         Group *g = group;
 
-        f_04c668(g, f_101f54(i), 1.0f, 1.0f, 1.0f, t);
+        f_04c668(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
     }
     /* Moves one sprite. */
     void Move(int i, float x, float y)
     {
         Group *g = group;
 
-        f_04c3c8(g, f_101f54(i), x, y);
+        f_04c3c8(g, SpriteHandle(i), x, y);
     }
     /* The start animation has not finished. */
     bool Starting() { return state < 3; }
@@ -235,23 +238,23 @@ struct MapInfo {
 /* The parts every piece adds: its type number, how many sprites it shows, where it keeps
    their handles and the name of its sprite set. */
 #define PIECE(TYPE, COUNT, NAME)                                      \
-    virtual int f_101f44() { return TYPE; }                           \
-    virtual int f_101f4c() { return COUNT; }                          \
-    virtual int f_101f54(int i) { return *f_101f64(i); }              \
-    virtual int *f_101f64(int i) { return &sprite[i]; }               \
-    virtual const char *f_101f6c() { return NAME; }
+    virtual int PieceKind() { return TYPE; }                           \
+    virtual int SpriteCount() { return COUNT; }                          \
+    virtual int SpriteHandle(int i) { return *SpriteSlot(i); }              \
+    virtual int *SpriteSlot(int i) { return &sprite[i]; }               \
+    virtual const char *SpriteSetName() { return NAME; }
 
 class C2DCourseMap : public C2DDecorationBase {
 public:
-    virtual int f_101f44() = 0;
-    virtual int f_101f4c() { return 10; }
-    virtual int f_101f54(int i) { return *f_101f64(i); }
-    virtual int f_101b1c(Group *group, Race *race) = 0;
+    virtual int PieceKind() = 0;
+    virtual int SpriteCount() { return 10; }
+    virtual int SpriteHandle(int i) { return *SpriteSlot(i); }
+    virtual int BindPiece(Group *group, Race *race) = 0;
     virtual int Draw() = 0;
-    virtual int f_101b54() = 0;
-    virtual int *f_101f64(int i) { return &sprite[i]; }
-    virtual const char *f_101f6c() { return D_1d5fb4; }
-    virtual void f_101f74(float t);
+    virtual int StepPiece() = 0;
+    virtual int *SpriteSlot(int i) { return &sprite[i]; }
+    virtual const char *SpriteSetName() { return D_1d5fb4; }
+    virtual void SlideIn(float t);
     void f_101f7c(float x, float z, float *mx, float *my);
     void f_10207c();
     void f_102190(int s, int rect, unsigned char on, float x, float y);
@@ -264,28 +267,28 @@ public:
 
 class C2DCourseMapNormal : public C2DCourseMap {
 public:
-    virtual int f_101f44() { return 1; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 1; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 
     unsigned char blink;
 };
 
 class C2DCourseMapWbattle : public C2DCourseMap {
 public:
-    virtual int f_101f44() { return 2; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 2; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 };
 
 class C2DTimeLimit : public C2DDecorationBase {
 public:
     PIECE(3, 1, D_1d5fb8)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 
     int sprite[1];
     unsigned char shown;
@@ -294,10 +297,10 @@ public:
 class C2DLapTime : public C2DDecorationBase {
 public:
     PIECE(4, 1, D_1d5fbc)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
 
     int sprite[1];
 };
@@ -305,10 +308,10 @@ public:
 class C2DNitro : public C2DDecorationBase {
 public:
     PIECE(5, 9, D_1d5fc0)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
     void f_103138(int i, float x, float y, float z);
 
     int sprite[9];
@@ -318,10 +321,10 @@ public:
 class C2DTotalTime : public C2DDecorationBase {
 public:
     PIECE(6, 1, D_1d5fc4)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
 
     int sprite[1];
 };
@@ -329,10 +332,10 @@ public:
 class C2DRecordTime : public C2DDecorationBase {
 public:
     PIECE(7, 1, D_1d5fc8)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
 
     int sprite[1];
 };
@@ -340,10 +343,10 @@ public:
 class C2DPosition : public C2DDecorationBase {
 public:
     PIECE(8, 6, D_1d5fcc)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
     void ShowPosition(int n, int of, int m);
 
     int sprite[6];
@@ -351,27 +354,27 @@ public:
 
 class C2DPositionTour : public C2DPosition {
 public:
-    virtual int f_101f44() { return 9; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 9; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 };
 
 class C2DLap : public C2DPosition {
 public:
-    virtual int f_101f44() { return 10; }
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int PieceKind() { return 10; }
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
     void f_104184(int n, int of, float x);
 };
 
 class C2DFlag : public C2DDecorationBase {
 public:
     PIECE(11, 1, D_1d5fd0)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 
     int sprite[1];
     int m28;
@@ -380,9 +383,9 @@ public:
 class C2DRaceInfo : public C2DDecorationBase {
 public:
     PIECE(12, 1, D_1d5fd4)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
     void f_104620(int kind);
 
     int sprite[1];
@@ -392,9 +395,9 @@ public:
 class C2DRaceInfoStart : public C2DDecorationBase {
 public:
     PIECE(13, 4, D_1d5fd8)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 
     int sprite[4];
 };
@@ -402,9 +405,9 @@ public:
 class C2DRaceInfoFinish : public C2DDecorationBase {
 public:
     PIECE(14, 1, D_1d5fdc)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 
     int sprite[1];
 };
@@ -412,9 +415,9 @@ public:
 class C2DInfoWin : public C2DDecorationBase {
 public:
     PIECE(15, 30, D_1d5fe0)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
+    virtual int StepPiece();
 
     void f_105fa8(float x, float y);
     void f_106090(float x, float y, int sprite, int n);
@@ -441,10 +444,10 @@ public:
 class C2DAllTime : public C2DDecorationBase {
 public:
     PIECE(23, 54, D_1d5fe4)
-    virtual int f_101b1c(Group *group, Race *race);
+    virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
-    virtual int f_101b54();
-    virtual void f_101f74(float t);
+    virtual int StepPiece();
+    virtual void SlideIn(float t);
     void f_106e8c(int row, int mn, int sc, int ms, int color, unsigned char show);
 
     int sprite[54];
@@ -464,19 +467,19 @@ using namespace Fj;
 #define FADE(i, a)                                           \
     {                                                        \
         Group *g_ = group;                                   \
-        f_04c668(g_, f_101f54(i), 1.0f, 1.0f, 1.0f, a);      \
+        f_04c668(g_, SpriteHandle(i), 1.0f, 1.0f, 1.0f, a);      \
     }
 #define MOVE(i, x, y)                                        \
     {                                                        \
         Group *g_ = group;                                   \
-        f_04c3c8(g_, f_101f54(i), x, y);                     \
+        f_04c3c8(g_, SpriteHandle(i), x, y);                     \
     }
 
 /* Colours a sprite of a time row by the row of the colour table. */
 #define TCOLOR(i, c)                                                       \
     {                                                                      \
         Group *g_ = group;                                                 \
-        f_04c668(g_, f_101f54(i), D_1b063c[c][0], D_1b063c[c][1],          \
+        f_04c668(g_, SpriteHandle(i), D_1b063c[c][0], D_1b063c[c][1],          \
                  D_1b063c[c][2], D_1b063c[c][3]);                          \
     }
 
@@ -484,7 +487,7 @@ using namespace Fj;
 #define RECT(i, r)                                           \
     {                                                        \
         Group *g_ = group;                                   \
-        f_04c1c8(g_, f_101f54(i), r);                        \
+        f_04c1c8(g_, SpriteHandle(i), r);                        \
     }
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -572,7 +575,7 @@ void C2DCourseMap::f_10207c()
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(0), c);
+        f_04bf6c(g, SpriteHandle(0), c);
     }
 }
 
@@ -638,9 +641,9 @@ int C2DCourseMap::FindCourse()
     return 0;
 }
 
-/* @implements 0x102334 us C2DCourseMap8f_101f74
+/* @implements 0x102334 us C2DCourseMap7SlideIn
    WHAT IT DOES: Fades all ten map sprites by the start animation. */
-void C2DCourseMap::f_101f74(float t)
+void C2DCourseMap::SlideIn(float t)
 {
     Fade(0, t);
     Fade(1, t);
@@ -654,12 +657,12 @@ void C2DCourseMap::f_101f74(float t)
     Fade(9, t);
 }
 
-/* @implements 0x10257c us C2DCourseMapNormal8f_101b1c
+/* @implements 0x10257c us C2DCourseMapNormal9BindPiece
    WHAT IT DOES: Sets the normal course map up: hides the nine car markers, finds the course
    and places the map. */
-int C2DCourseMapNormal::f_101b1c(Group *g, Race *r)
+int C2DCourseMapNormal::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(1, 0);
     Show(2, 0);
     Show(3, 0);
@@ -682,7 +685,7 @@ int C2DCourseMapNormal::Draw()
     return 1;
 }
 
-/* @draft 0x102730 us C2DCourseMapNormal8f_101b54
+/* @draft 0x102730 us C2DCourseMapNormal9StepPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Updates the normal course map: places the first car's marker (sprite 1, texture
    rectangle 0) at the car's map position; once the race has started (blink) and with two
@@ -696,15 +699,15 @@ int C2DCourseMapNormal::Draw()
    only up to the second f_101f7c and re-forms it with lui in the kind-2 branch, saving one
    register fewer. Which pass ends the %hi pseudo's life early (CSE path following past the
    f_0f6438 test vs gcse) is not yet determined. */
-int C2DCourseMapNormal::f_101b54()
+int C2DCourseMapNormal::StepPiece()
 {
     float mx, my;
     int s;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     f_101f7c(g_raceInfo->sub->x, g_raceInfo->sub->z, &mx, &my);
-    f_102190(f_101f54(1), 0, 1, mx, my);
+    f_102190(SpriteHandle(1), 0, 1, mx, my);
     if (!blink && g_raceInfo->sub->m2212 >= 0)
         blink = 1;
     if (!blink)
@@ -712,7 +715,7 @@ int C2DCourseMapNormal::f_101b54()
     if (g_raceInfo->cars < 2)
         return 0;
     f_101f7c(g_raceInfo->car->x, g_raceInfo->car->z, &mx, &my);
-    s = f_101f54(8);
+    s = SpriteHandle(8);
     if (f_0f6438(race) != 2)
         f_102190(s, 2, 1, mx, my);
     else if (g_raceInfo->car->m76 == 0 || g_raceInfo->m84 == 0)
@@ -722,12 +725,12 @@ int C2DCourseMapNormal::f_101b54()
     return 0;
 }
 
-/* @implements 0x1028f0 us C2DCourseMapWbattle8f_101b1c
+/* @implements 0x1028f0 us C2DCourseMapWbattle9BindPiece
    WHAT IT DOES: Sets the wireless battle course map up: hides the nine car markers, finds the
    course and places the map. */
-int C2DCourseMapWbattle::f_101b1c(Group *g, Race *r)
+int C2DCourseMapWbattle::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(1, 0);
     Show(2, 0);
     Show(3, 0);
@@ -749,7 +752,7 @@ int C2DCourseMapWbattle::Draw()
     return 1;
 }
 
-/* @draft 0x102aa0 us C2DCourseMapWbattle8f_101b54
+/* @draft 0x102aa0 us C2DCourseMapWbattle9StepPiece
    WHAT IT DOES: The wireless battle map's step: hides the nine car markers, then places a
    marker for every car of the race's list: the player's (flag bit 0) with marker 9, the other
    cars that are running with markers 8 downwards, each in its colour rectangle (its index plus 3
@@ -762,12 +765,12 @@ int C2DCourseMapWbattle::Draw()
    retail has the counter in s0 and g in s1, so in retail g is not block-local (or the counter
    is allocated first). In the marker calls the g_raceInfo pseudo gets a0 here, v0 in retail,
    and the m100 load goes straight to a2 (retail loads it to v1/v0, then addiu a2). */
-int C2DCourseMapWbattle::f_101b54()
+int C2DCourseMapWbattle::StepPiece()
 {
     float m[2];
     int i, j, k, n;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     k = 0;
     for (i = 0; i < 9;) {
@@ -782,27 +785,27 @@ int C2DCourseMapWbattle::f_101b54()
             continue;
         if (c->m80 & 1) {
             f_101f7c(c->x, c->z, &m[0], &m[1]);
-            int s = f_101f54(9);
+            int s = SpriteHandle(9);
             f_102190(s, g_raceInfo->list[j]->m100 + 3, 1, m[0], m[1]);
         } else if (c->m76) {
             f_101f7c(c->x, c->z, &m[0], &m[1]);
-            int s = f_101f54(8 - k++);
+            int s = SpriteHandle(8 - k++);
             f_102190(s, g_raceInfo->list[j]->m100 + 11, 1, m[0], m[1]);
         }
     }
     return 0;
 }
 
-/* @implements 0x102c5c us C2DTimeLimit8f_101b1c
+/* @implements 0x102c5c us C2DTimeLimit9BindPiece
    WHAT IT DOES: Sets the time limit label up: hidden, at (0, 16). */
-int C2DTimeLimit::f_101b1c(Group *g, Race *r)
+int C2DTimeLimit::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(0, 0);
     {
         Group *gr = group;
 
-        f_04c3c8(gr, f_101f54(0), 0.0f, 16.0f);
+        f_04c3c8(gr, SpriteHandle(0), 0.0f, 16.0f);
     }
     shown = 0;
     return 1;
@@ -815,16 +818,16 @@ int C2DTimeLimit::Draw()
     return 1;
 }
 
-/* @implements 0x102cf0 us C2DTimeLimit8f_101b54
+/* @implements 0x102cf0 us C2DTimeLimit9StepPiece
    WHAT IT DOES: Runs the start animation, then shows the time limit label once the race's
    time left is under six minutes. Returns 0. */
-int C2DTimeLimit::f_101b54()
+int C2DTimeLimit::StepPiece()
 {
     int min, sec, ms;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
-    f_101cf4(g_raceInfo->timeLeft, &min, &sec, &ms);
+    SplitTime(g_raceInfo->timeLeft, &min, &sec, &ms);
     if (min < 6 && !shown) {
         Show(0, 1);
         shown = 1;
@@ -832,11 +835,11 @@ int C2DTimeLimit::f_101b54()
     return 0;
 }
 
-/* @implements 0x102d90 us C2DLapTime8f_101b1c
+/* @implements 0x102d90 us C2DLapTime9BindPiece
    WHAT IT DOES: Sets the lap time label up. */
-int C2DLapTime::f_101b1c(Group *g, Race *r)
+int C2DLapTime::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     return 1;
 }
 
@@ -847,22 +850,22 @@ int C2DLapTime::Draw()
     return 1;
 }
 
-/* @implements 0x102db8 us C2DLapTime8f_101b54
+/* @implements 0x102db8 us C2DLapTime9StepPiece
    WHAT IT DOES: Runs the start animation. Returns 0. */
-int C2DLapTime::f_101b54()
+int C2DLapTime::StepPiece()
 {
-    C2DDecorationBase::f_101b54();
+    C2DDecorationBase::StepPiece();
     return 0;
 }
 
-/* @implements 0x102dd8 us C2DLapTime8f_101f74
+/* @implements 0x102dd8 us C2DLapTime7SlideIn
    WHAT IT DOES: Fades the label in with the start animation. */
-void C2DLapTime::f_101f74(float t)
+void C2DLapTime::SlideIn(float t)
 {
     Fade(0, t);
 }
 
-/* @draft 0x102e34 us C2DNitro8f_101b1c
+/* @draft 0x102e34 us C2DNitro9BindPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Sets the nitro gauge up: its three bars empty, nothing counted.
    Remaining difference (4 words): for the first bar retail sets the three float arguments
@@ -872,11 +875,11 @@ void C2DLapTime::f_101f74(float t)
    so the arg moves keep emission order (this, a1, floats). Retail emitted the floats before
    this for the first call only; the 2nd/3rd calls match, so the first call's source form
    differs (not found; z declared before the base call as here). */
-int C2DNitro::f_101b1c(Group *g, Race *r)
+int C2DNitro::BindPiece(Group *g, Race *r)
 {
     float z = 0;
 
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     f_103138(0, z, z, z);
     f_103138(1, z, z, z);
     f_103138(2, z, z, z);
@@ -893,7 +896,7 @@ int C2DNitro::Draw()
     return 1;
 }
 
-/* @draft 0x102ec4 us C2DNitro8f_101b54
+/* @draft 0x102ec4 us C2DNitro9StepPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Steps the nitro gauge. During the start animation it places the three bars
    (f_103138) from the race's nitro levels (scaled by one hundredth) and clears the race's
@@ -910,11 +913,11 @@ int C2DNitro::Draw()
    same range by the case-node merge, so the source must test the kinds in separate
    conditions (not one || expression; handbook: 0x008244); the exact shape is not derived yet. The s4/s5/s6/s7
    renumbering follows from the extra constant 2 register (s3) retail keeps. */
-int C2DNitro::f_101b54()
+int C2DNitro::StepPiece()
 {
     int i;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     if (Starting()) {
         for (i = 0; i < 3; i++)
@@ -992,7 +995,7 @@ void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(idx[i]), c[0]);
+        f_04bf6c(g, SpriteHandle(idx[i]), c[0]);
     }
     for (k = 1; k < 3; k++) {
         x0 = x + tbl[k][0] * 0.7f;
@@ -1008,19 +1011,19 @@ void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
         {
             Group *g = group;
 
-            f_04bf6c(g, f_101f54(idx[i + 3 * k]), c[k]);
+            f_04bf6c(g, SpriteHandle(idx[i + 3 * k]), c[k]);
         }
     }
     {
         Group *g = group;
 
-        f_04c668(g, f_101f54(idx[i + 6]), 1.0f, 1.0f, 1.0f, alpha);
+        f_04c668(g, SpriteHandle(idx[i + 6]), 1.0f, 1.0f, 1.0f, alpha);
     }
 }
 
-/* @implements 0x103438 us C2DNitro8f_101f74
+/* @implements 0x103438 us C2DNitro7SlideIn
    WHAT IT DOES: Fades the nitro gauge's frame and bar sprites (3 to 8) to alpha t. */
-void C2DNitro::f_101f74(float t)
+void C2DNitro::SlideIn(float t)
 {
     Fade(3, t);
     Fade(4, t);
@@ -1030,11 +1033,11 @@ void C2DNitro::f_101f74(float t)
     Fade(6, t);
 }
 
-/* @implements 0x1035b0 us C2DTotalTime8f_101b1c
+/* @implements 0x1035b0 us C2DTotalTime9BindPiece
    WHAT IT DOES: Sets the total time label up. */
-int C2DTotalTime::f_101b1c(Group *g, Race *r)
+int C2DTotalTime::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     return 1;
 }
 
@@ -1045,26 +1048,26 @@ int C2DTotalTime::Draw()
     return 1;
 }
 
-/* @implements 0x1035d8 us C2DTotalTime8f_101b54
+/* @implements 0x1035d8 us C2DTotalTime9StepPiece
    WHAT IT DOES: Runs the start animation. Returns 0. */
-int C2DTotalTime::f_101b54()
+int C2DTotalTime::StepPiece()
 {
-    C2DDecorationBase::f_101b54();
+    C2DDecorationBase::StepPiece();
     return 0;
 }
 
-/* @implements 0x1035f8 us C2DTotalTime8f_101f74
+/* @implements 0x1035f8 us C2DTotalTime7SlideIn
    WHAT IT DOES: Fades the label in with the start animation. */
-void C2DTotalTime::f_101f74(float t)
+void C2DTotalTime::SlideIn(float t)
 {
     Fade(0, t);
 }
 
-/* @implements 0x103654 us C2DRecordTime8f_101b1c
+/* @implements 0x103654 us C2DRecordTime9BindPiece
    WHAT IT DOES: Sets the lap record label up. */
-int C2DRecordTime::f_101b1c(Group *g, Race *r)
+int C2DRecordTime::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     return 1;
 }
 
@@ -1075,17 +1078,17 @@ int C2DRecordTime::Draw()
     return 1;
 }
 
-/* @implements 0x10367c us C2DRecordTime8f_101b54
+/* @implements 0x10367c us C2DRecordTime9StepPiece
    WHAT IT DOES: Runs the start animation. Returns 0. */
-int C2DRecordTime::f_101b54()
+int C2DRecordTime::StepPiece()
 {
-    C2DDecorationBase::f_101b54();
+    C2DDecorationBase::StepPiece();
     return 0;
 }
 
-/* @implements 0x10369c us C2DRecordTime8f_101f74
+/* @implements 0x10369c us C2DRecordTime7SlideIn
    WHAT IT DOES: Fades the label in with the start animation. */
-void C2DRecordTime::f_101f74(float t)
+void C2DRecordTime::SlideIn(float t)
 {
     Fade(0, t);
 }
@@ -1098,12 +1101,12 @@ int C2DPosition::Draw()
     return 1;
 }
 
-/* @implements 0x1037b8 us C2DPosition8f_101b54
+/* @implements 0x1037b8 us C2DPosition9StepPiece
    WHAT IT DOES: Runs the start animation, and once it is done shows the player's position
    out of the number of cars. Returns 0. */
-int C2DPosition::f_101b54()
+int C2DPosition::StepPiece()
 {
-    if (C2DDecorationBase::f_101b54() && !Starting())
+    if (C2DDecorationBase::StepPiece() && !Starting())
         ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     return 0;
 }
@@ -1156,7 +1159,7 @@ int C2DPositionTour::Draw()
     return 1;
 }
 
-/* @draft 0x103ea4 us C2DPositionTour8f_101b54
+/* @draft 0x103ea4 us C2DPositionTour9StepPiece
    WHAT IT DOES: Once the start animation is over, shows the tour position: while the player
    is behind the lap count of the leader (0x0f6420) the two ring sprites pulse with the clock's
    low phase and the position blinks; otherwise they are plain white. Returns 0.
@@ -1167,9 +1170,9 @@ int C2DPositionTour::Draw()
    copy in f22, so b is overwritten before the 0.5 is re-read: the copy is live because b dies at
    the mul. Tried `float half = b;` hoisted before the if: identical output (CSE still folds the
    copy into b). Untried: writing the update as two statements (b *= clk.lo; b += half;). */
-int C2DPositionTour::f_101b54()
+int C2DPositionTour::StepPiece()
 {
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     if (Starting())
         return 0;
@@ -1185,23 +1188,23 @@ int C2DPositionTour::f_101b54()
         {
             Group *g = group;
 
-            f_04c668(g, f_101f54(4), b, b, b, 1.0f);
+            f_04c668(g, SpriteHandle(4), b, b, b, 1.0f);
         }
         {
             Group *g = group;
 
-            f_04c668(g, f_101f54(5), b, b, b, 1.0f);
+            f_04c668(g, SpriteHandle(5), b, b, b, 1.0f);
         }
     } else {
         {
             Group *g = group;
 
-            f_04c668(g, f_101f54(4), 1.0f, 1.0f, 1.0f, 1.0f);
+            f_04c668(g, SpriteHandle(4), 1.0f, 1.0f, 1.0f, 1.0f);
         }
         {
             Group *g = group;
 
-            f_04c668(g, f_101f54(5), 1.0f, 1.0f, 1.0f, 1.0f);
+            f_04c668(g, SpriteHandle(5), 1.0f, 1.0f, 1.0f, 1.0f);
         }
     }
     ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, blink);
@@ -1215,12 +1218,12 @@ int C2DLap::Draw()
     return 1;
 }
 
-/* @implements 0x10411c us C2DLap8f_101b54
+/* @implements 0x10411c us C2DLap9StepPiece
    WHAT IT DOES: Runs the start animation, and once it is done shows the lap (at most the
    last) out of the race's laps. Returns 0. */
-int C2DLap::f_101b54()
+int C2DLap::StepPiece()
 {
-    if (C2DDecorationBase::f_101b54() && !Starting()) {
+    if (C2DDecorationBase::StepPiece() && !Starting()) {
         int lap = g_raceInfo->lap + 1;
 
         if (lap > g_raceInfo->laps)
@@ -1237,10 +1240,10 @@ int C2DLap::f_101b54()
    hidden, the lap digit (sprite 5, 10 pixels left) with its texture rectangle and the number
    of laps digit (sprite 3, 6 further left) with its rectangle, the second tens sprite (2)
    hidden.
-   2026-11-16 cycle: retail calls f_101f54(5) and f_101f54(3) once each (v0 kept in s1 for both
+   2026-11-16 cycle: retail calls SpriteHandle(5) and SpriteHandle(3) once each (v0 kept in s1 for both
    the rectangle and the move, group re-read after the call): written so, 704 -> 656 bytes
    (retail 668), 171 -> 161 words.
-   Remaining difference: retail computes x + 40 before the first f_101f54(0) call and holds it
+   Remaining difference: retail computes x + 40 before the first SpriteHandle(0) call and holds it
    in a third saved FPR (f20; x in f21, y in f22, frame saves f20-f22); here x + 40 is formed
    after the call, so only two FPRs are saved (12 bytes short). Untried: a local
    `float x40 = x + 40.0f;` ahead of the first MOVE. */
@@ -1254,14 +1257,14 @@ void C2DLap::f_104184(int n, int of, float x)
     MOVE(1, x, y);
     Show(4, 0);
     {
-        int s = f_101f54(5);
+        int s = SpriteHandle(5);
 
         f_04c1c8(group, s, D_1b07bc[n % 10]);
         f_04c3c8(group, s, x + -10.0f, y);
     }
     Show(2, 0);
     {
-        int s = f_101f54(3);
+        int s = SpriteHandle(3);
 
         f_04c1c8(group, s, D_1b071c[of % 10]);
         x += -6.0f;
@@ -1269,11 +1272,11 @@ void C2DLap::f_104184(int n, int of, float x)
     }
 }
 
-/* @implements 0x104420 us C2DFlag8f_101b1c
+/* @implements 0x104420 us C2DFlag9BindPiece
    WHAT IT DOES: Sets the flag up hidden. */
-int C2DFlag::f_101b1c(Group *g, Race *r)
+int C2DFlag::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(0, 0);
     m28 = 0;
     return 1;
@@ -1286,18 +1289,18 @@ int C2DFlag::Draw()
     return 1;
 }
 
-/* @implements 0x104484 us C2DFlag8f_101b54
+/* @implements 0x104484 us C2DFlag9StepPiece
    WHAT IT DOES: Nothing (the flag has no start animation); returns 0. */
-int C2DFlag::f_101b54()
+int C2DFlag::StepPiece()
 {
     return 0;
 }
 
-/* @implements 0x10448c us C2DRaceInfo8f_101b1c
+/* @implements 0x10448c us C2DRaceInfo9BindPiece
    WHAT IT DOES: Sets the race info comment up hidden, on the first comment. */
-int C2DRaceInfo::f_101b1c(Group *g, Race *r)
+int C2DRaceInfo::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     f_104620(1);
     Show(0, 0);
     shown = 0;
@@ -1311,13 +1314,13 @@ int C2DRaceInfo::Draw()
     return 1;
 }
 
-/* @implements 0x1044fc us C2DRaceInfo8f_101b54
+/* @implements 0x1044fc us C2DRaceInfo9StepPiece
    WHAT IT DOES: The race info comment's step: picks the comment for the race state (the goal
    comments by result in mode 2, the mode 4 comment, or comment 1 while the +192 flag is set,
    blinking every 8 fiftieths of the clock) and shows or hides its sprite. Returns 0. */
-int C2DRaceInfo::f_101b54()
+int C2DRaceInfo::StepPiece()
 {
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     RaceInfo *ri = g_raceInfo;
     if (ri->mode == 2) {
@@ -1342,7 +1345,7 @@ int C2DRaceInfo::f_101b54()
     {
         Group *g = group;
 
-        f_04c248(g, f_101f54(0), shown);
+        f_04c248(g, SpriteHandle(0), shown);
     }
     return 0;
 }
@@ -1383,15 +1386,15 @@ void C2DRaceInfo::f_104620(int kind)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(0), c);
+        f_04bf6c(g, SpriteHandle(0), c);
     }
 }
 
-/* @implements 0x104714 us C2DRaceInfoStart8f_101b1c
+/* @implements 0x104714 us C2DRaceInfoStart9BindPiece
    WHAT IT DOES: Sets the start banner up with its four sprites hidden. */
-int C2DRaceInfoStart::f_101b1c(Group *g, Race *r)
+int C2DRaceInfoStart::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(0, 0);
     Show(1, 0);
     Show(2, 0);
@@ -1406,16 +1409,16 @@ int C2DRaceInfoStart::Draw()
     return 1;
 }
 
-/* @implements 0x1047ec us C2DRaceInfoStart8f_101b54
+/* @implements 0x1047ec us C2DRaceInfoStart9StepPiece
    WHAT IT DOES: Runs the start banner from the race clock (the milliseconds since the start,
    negative before it): in each 3000 millisecond step one sprite fades in while the one
    before it fades out and slides, so the count down numbers (sprites 3, 2, 1) follow each
    other from -10500 and the start sign (sprite 0) fades in from the start, then out and away
    by 4500, when it is hidden. Returns 0. */
-int C2DRaceInfoStart::f_101b54()
+int C2DRaceInfoStart::StepPiece()
 {
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     if (g_raceInfo->m48 > 0) {
         if ((float)g_raceInfo->m48 < 3000.0f) {
@@ -1472,11 +1475,11 @@ int C2DRaceInfoStart::f_101b54()
     return 0;
 }
 
-/* @implements 0x104f3c us C2DRaceInfoFinish8f_101b1c
+/* @implements 0x104f3c us C2DRaceInfoFinish9BindPiece
    WHAT IT DOES: Sets the finish banner up hidden. */
-int C2DRaceInfoFinish::f_101b1c(Group *g, Race *r)
+int C2DRaceInfoFinish::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(0, 0);
     return 1;
 }
@@ -1488,22 +1491,22 @@ int C2DRaceInfoFinish::Draw()
     return 1;
 }
 
-/* @implements 0x104f9c us C2DRaceInfoFinish8f_101b54
+/* @implements 0x104f9c us C2DRaceInfoFinish9StepPiece
    WHAT IT DOES: Nothing (the banner has no start animation); returns 0. */
-int C2DRaceInfoFinish::f_101b54()
+int C2DRaceInfoFinish::StepPiece()
 {
     return 0;
 }
 
-/* @implements 0x104fa4 us C2DInfoWin8f_101b1c
+/* @implements 0x104fa4 us C2DInfoWin9BindPiece
    WHAT IT DOES: Sets the info window up: every sprite hidden (the frame, the title, the
    twenty line sprites and the rest), its state cleared, and two of its sprites given their
    special drawing. */
-int C2DInfoWin::f_101b1c(Group *g, Race *r)
+int C2DInfoWin::BindPiece(Group *g, Race *r)
 {
     int i;
 
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     Show(0, 0);
     Show(2, 0);
     Show(29, 0);
@@ -1532,12 +1535,12 @@ int C2DInfoWin::f_101b1c(Group *g, Race *r)
     {
         Group *gr = group;
 
-        f_04d16c(gr, f_101f54(0));
+        f_04d16c(gr, SpriteHandle(0));
     }
     {
         Group *gr = group;
 
-        f_04d19c(gr, f_101f54(8));
+        f_04d19c(gr, SpriteHandle(8));
     }
     m148 = 0;
     return 1;
@@ -1550,7 +1553,7 @@ int C2DInfoWin::Draw()
     return 1;
 }
 
-/* @draft 0x10522c us C2DInfoWin8f_101b54
+/* @draft 0x10522c us C2DInfoWin9StepPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Steps the info window (the lap record list, two panels that slide in over the
    race) after the start animation. It flags the record selection that changed in m176 (bit 0
@@ -1571,14 +1574,14 @@ int C2DInfoWin::Draw()
    register choices (the copy of h in state 6 is t0 here, v0 in retail; the second record
    line's y in f1/f0). (3) The jump table must be followed in .rodata by the piece names
    ("course", "label_timelimit", ...), which this file does not define yet. */
-int C2DInfoWin::f_101b54()
+int C2DInfoWin::StepPiece()
 {
     float p[2];
     int t;
     int w;
     int h;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     if (m160 != g_raceInfo->rec->m2384 || m164 != g_raceInfo->rec->m2376) {
         m176 |= 1;
@@ -1600,8 +1603,8 @@ int C2DInfoWin::f_101b54()
             m212 = 287.0f;
             m216 = 120.0f;
             m220 = 272.0f;
-            f_106090(m208, m212, f_101f54(2), 5);
-            f_106090(m216, m220, f_101f54(3), 4);
+            f_106090(m208, m212, SpriteHandle(2), 5);
+            f_106090(m216, m220, SpriteHandle(3), 4);
             m164 = g_raceInfo->rec->m2376;
             m180 = 1;
             if (m164 == 0)
@@ -1621,8 +1624,8 @@ int C2DInfoWin::f_101b54()
                 m212 = 302.0f;
                 m216 = 58.0f;
                 m220 = 272.0f;
-                f_106090(m208, m212, f_101f54(2), 5);
-                f_106090(m216, m220, f_101f54(3), 4);
+                f_106090(m208, m212, SpriteHandle(2), 5);
+                f_106090(m216, m220, SpriteHandle(3), 4);
                 m164 = g_raceInfo->rec->m2376;
                 m180 = 1;
             } else {
@@ -1632,8 +1635,8 @@ int C2DInfoWin::f_101b54()
                 m212 = 272.0f;
                 m216 = 40.0f;
                 m220 = 302.0f;
-                f_106090(m208, m212, f_101f54(2), 5);
-                f_106090(m216, m220, f_101f54(3), 4);
+                f_106090(m208, m212, SpriteHandle(2), 5);
+                f_106090(m216, m220, SpriteHandle(3), 4);
                 m164 = g_raceInfo->rec->m2380;
                 m180 = 0;
             }
@@ -1651,8 +1654,8 @@ int C2DInfoWin::f_101b54()
             m212 = 287.0f;
             m216 = 120.0f;
             m220 = 272.0f;
-            f_106090(m208, m212, f_101f54(2), 5);
-            f_106090(m216, m220, f_101f54(3), 4);
+            f_106090(m208, m212, SpriteHandle(2), 5);
+            f_106090(m216, m220, SpriteHandle(3), 4);
             m184 = 1;
             m148 = 1;
         }
@@ -1665,12 +1668,12 @@ int C2DInfoWin::f_101b54()
         {
             Group *gr = group;
 
-            f_04c0a8(gr, f_101f54(2), 10, 162, 110, 262);
+            f_04c0a8(gr, SpriteHandle(2), 10, 162, 110, 262);
         }
         {
             Group *gr = group;
 
-            f_04c0a8(gr, f_101f54(3), 10, 162, 110, 262);
+            f_04c0a8(gr, SpriteHandle(3), 10, 162, 110, 262);
         }
         Fade(0, 0.5f);
         f_0e71e4(0.0f);
@@ -1699,7 +1702,7 @@ int C2DInfoWin::f_101b54()
         {
             Group *gr = group;
 
-            f_04c0a8(gr, f_101f54(0), 60 - w, 212 - w, h + 60, h + 212);
+            f_04c0a8(gr, SpriteHandle(0), 60 - w, 212 - w, h + 60, h + 212);
         }
         Show(0, 1);
         f_0e71e4((float)h / 60.0f);
@@ -1724,8 +1727,8 @@ int C2DInfoWin::f_101b54()
                 break;
             }
         }
-        f_106090(m208, m212, f_101f54(2), 5);
-        f_106090(m216, m220, f_101f54(3), 4);
+        f_106090(m208, m212, SpriteHandle(2), 5);
+        f_106090(m216, m220, SpriteHandle(3), 4);
         break;
     case 4:
         {
@@ -1800,8 +1803,8 @@ int C2DInfoWin::f_101b54()
                 break;
             }
         }
-        f_106090(m208, m212, f_101f54(2), 5);
-        f_106090(m216, m220, f_101f54(3), 4);
+        f_106090(m208, m212, SpriteHandle(2), 5);
+        f_106090(m216, m220, SpriteHandle(3), 4);
         break;
     case 6:
         {
@@ -1827,7 +1830,7 @@ int C2DInfoWin::f_101b54()
         {
             Group *gr = group;
 
-            f_04c0a8(gr, f_101f54(0), w, w + 152, 120 - h, 272 - h);
+            f_04c0a8(gr, SpriteHandle(0), w, w + 152, 120 - h, 272 - h);
         }
         break;
     }
@@ -1867,7 +1870,7 @@ void C2DInfoWin::f_105fa8(float x, float y)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(0), c);
+        f_04bf6c(g, SpriteHandle(0), c);
     }
 }
 
@@ -1943,7 +1946,7 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
     {
         Group *g = group;
 
-        f_04bf6c(g, f_101f54(29), c);
+        f_04bf6c(g, SpriteHandle(29), c);
     }
     if (a == 1) {
         Show(11, 1);
@@ -1951,12 +1954,12 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
         {
             Group *g = group;
 
-            f_04c278(g, f_101f54(11), x0 + 2.0f, y0 + 16.0f);
+            f_04c278(g, SpriteHandle(11), x0 + 2.0f, y0 + 16.0f);
         }
         {
             Group *g = group;
 
-            f_04c668(g, f_101f54(11), 1.0f, 0.1f, 0.1f, 1.0f);
+            f_04c668(g, SpriteHandle(11), 1.0f, 0.1f, 0.1f, 1.0f);
         }
     }
 }
@@ -1984,7 +1987,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     int base = slot * 10;
 
     if (slot == 0) {
-        s = f_101f54(base + 11);
+        s = SpriteHandle(base + 11);
         if (value < 0) {
             f_04c1c8(group, s, D_1b065c[11]);
             value = -value;
@@ -1998,13 +2001,13 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
         s++;
     }
     x = 11.0f;
-    f_101cf4(value, &mn, &sc, &ms);
+    SplitTime(value, &mn, &sc, &ms);
     mn %= 100;
     sc %= 100;
     ms %= 1000;
     d[0] = mn / 10;
     d[1] = mn % 10;
-    s = f_101f54(base + 12);
+    s = SpriteHandle(base + 12);
     if (d[0]) {
         f_04c248(group, s, 1);
         f_04c1c8(group, s, D_1b065c[d[0]]);
@@ -2016,14 +2019,14 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     } else {
         f_04c248(group, s, 0);
     }
-    s = f_101f54(base + 13);
+    s = SpriteHandle(base + 13);
     f_04c248(group, s, 1);
     f_04c1c8(group, s, D_1b065c[d[1]]);
     f_04c278(group, s, p[0] + x, p[1]);
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
     x += 11.0f;
-    s = f_101f54(base + 9);
+    s = SpriteHandle(base + 9);
     f_04c248(group, s, 1);
     f_04c278(group, s, p[0] + x, p[1]);
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
@@ -2031,7 +2034,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     d[0] = sc / 10;
     d[1] = sc % 10;
     x += 7.0f;
-    s = f_101f54(base + 14);
+    s = SpriteHandle(base + 14);
     for (i = 0; i < 2; i++) {
         f_04c248(group, s, 1);
         f_04c1c8(group, s, D_1b065c[d[i]]);
@@ -2041,7 +2044,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
                  D_1b063c[flag][3]);
         s++;
     }
-    s = f_101f54(base + 10);
+    s = SpriteHandle(base + 10);
     f_04c248(group, s, 1);
     f_04c278(group, s, p[0] + x, p[1]);
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
@@ -2050,7 +2053,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
     x += 7.0f;
-    s = f_101f54(base + 16);
+    s = SpriteHandle(base + 16);
     for (i = 0; i < 3; i++) {
         f_04c248(group, s, 1);
         f_04c1c8(group, s, D_1b065c[d[i]]);
@@ -2062,7 +2065,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     }
 }
 
-/* @draft 0x106a5c us C2DAllTime8f_101b1c
+/* @draft 0x106a5c us C2DAllTime9BindPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Sets the all-time records table up: its six rows cleared (all but the third
    shown), its nine number sprites placed, and its state reset.
@@ -2073,19 +2076,19 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
    of the -1 pseudo) and insn 178 (m260[1], last use of `this`) go first, the rest follow in
    source order; sched2 keeps it. Retail is plain source order, so in retail neither store
    ends a register's life ahead of the others (source shape not yet identified). */
-int C2DAllTime::f_101b1c(Group *g, Race *r)
+int C2DAllTime::BindPiece(Group *g, Race *r)
 {
     int base;
     int i;
 
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     f_106e8c(0, 0, 0, 0, 0, 1);
     f_106e8c(1, 0, 0, 0, 0, 1);
     f_106e8c(3, 0, 0, 0, 0, 1);
     f_106e8c(4, 0, 0, 0, 0, 1);
     f_106e8c(5, 0, 0, 0, 0, 1);
     f_106e8c(2, 0, 0, 0, 0, 0);
-    base = f_101f54(18);
+    base = SpriteHandle(18);
     for (i = 0; i < 9; i++)
         f_04c3c8(group, base + i, -5.0f, 16.0f);
     m248 = 1;
@@ -2108,7 +2111,7 @@ int C2DAllTime::Draw()
 
 /* The pieces' inline methods, emitted with their vtables. */
 
-/* @draft 0x106bdc us C2DAllTime8f_101b54
+/* @draft 0x106bdc us C2DAllTime9StepPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Updates the all-time records table once the start animation is over: shows the
    record time of the race clock in row 1; tracks when the lap count changes (blinking row 0,
@@ -2128,16 +2131,16 @@ int C2DAllTime::Draw()
    with 0), so mostly_true_jump returns 1 and the target thread is filled with annulling.
    Retail must have had that jump at < 50% (or no note); no source shape giving that found.
    (1): sched2 ties a0<-s0 and a1<-1 (same priority, no deps) and takes a0 by luid. */
-int C2DAllTime::f_101b54()
+int C2DAllTime::StepPiece()
 {
     int min, sec, ms;
     int i;
 
-    if (!C2DDecorationBase::f_101b54())
+    if (!C2DDecorationBase::StepPiece())
         return 0;
     if (Starting())
         return 0;
-    f_101cf4(g_raceInfo->m132, &min, &sec, &ms);
+    SplitTime(g_raceInfo->m132, &min, &sec, &ms);
     f_106e8c(1, min, sec, ms, 0, 1);
     {
         RaceInfo *ri = g_raceInfo;
@@ -2155,9 +2158,9 @@ int C2DAllTime::f_101b54()
         else
             m248 = 1;
     }
-    f_101cf4(m252, &min, &sec, &ms);
+    SplitTime(m252, &min, &sec, &ms);
     f_106e8c(0, min, sec, ms, 0, m248);
-    f_101cf4(g_raceInfo->timeLeft, &min, &sec, &ms);
+    SplitTime(g_raceInfo->timeLeft, &min, &sec, &ms);
     if (min < 6) {
         if (g_raceInfo->timeLeft < 0)
             min = sec = ms = 0;
@@ -2173,7 +2176,7 @@ int C2DAllTime::f_101b54()
     }
     m260[g_raceInfo->lap] = g_raceInfo->m116;
     for (i = 0; i < 3; i++) {
-        f_101cf4(m260[i], &min, &sec, &ms);
+        SplitTime(m260[i], &min, &sec, &ms);
         if (m256 == i)
             f_106e8c(i + 3, min, sec, ms, 1, 1);
         else
@@ -2190,7 +2193,7 @@ int C2DAllTime::f_101b54()
    with its texture rectangle and the colour of the given row of the colour table. Rows other
    than the third show blank glyphs (11) in place of the digits of a time that is all zero.
    Remaining difference: most words; the register assignment and the order of the scheduling around the sprite lookups differ.
-   2026-11-16 cycle: retail has 17 f_101f54 calls to our 16: the tens-of-minutes Show is two
+   2026-11-16 cycle: retail has 17 SpriteHandle calls to our 16: the tens-of-minutes Show is two
    calls (the zero arm inline with a2 = 0, the shown arm out of line at +0x6b4 jumping back to
    the shared f_04c248 call), so the source is an if/else of two Shows, not a ternary argument:
    written so, 1692 -> 1720 bytes (retail 1752), 409 -> 413 words (shifted, not worse in
@@ -2218,13 +2221,13 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         if ((sc | ms) == 0)
             d[1] = 11;
     }
-    f_04c1c8(group, f_101f54(s), D_1b065c[d[0]]);
+    f_04c1c8(group, SpriteHandle(s), D_1b065c[d[0]]);
     if (d[0] == 0)
         Show(s, 0);
     else
         Show(s, show);
     TCOLOR(s++, color);
-    f_04c1c8(group, f_101f54(s), D_1b065c[d[1]]);
+    f_04c1c8(group, SpriteHandle(s), D_1b065c[d[1]]);
     Show(s, show);
     TCOLOR(s, color);
     s = base + 4;
@@ -2237,7 +2240,7 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         }
     }
     for (i = 0; i < 2; i++) {
-        f_04c1c8(group, f_101f54(s + i), D_1b065c[d[i]]);
+        f_04c1c8(group, SpriteHandle(s + i), D_1b065c[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
@@ -2253,16 +2256,16 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         }
     }
     for (i = 0; i < 3; i++) {
-        f_04c1c8(group, f_101f54(s + i), D_1b065c[d[i]]);
+        f_04c1c8(group, SpriteHandle(s + i), D_1b065c[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
 }
 
-/* @implements 0x107564 us C2DAllTime8f_101f74
+/* @implements 0x107564 us C2DAllTime7SlideIn
    WHAT IT DOES: Fades the time table's digit sprites to alpha t: for each of the nine
    columns, the rows at 0, 9, 27, 36 and 45 (row 18 is left alone). */
-void C2DAllTime::f_101f74(float t)
+void C2DAllTime::SlideIn(float t)
 {
     for (int i = 0; i < 9; i++) {
         Fade(i, t);
@@ -2279,16 +2282,16 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x1076d8 us _ZN2Fj12C2DCourseMapD0Ev
    WHAT IT DOES: The course map deleting destructor. */
 
-/* @implements 0x107700 us C2DCourseMap8f_101f4c
+/* @implements 0x107700 us C2DCourseMap11SpriteCount
    WHAT IT DOES: How many sprites the course map shows. */
 
-/* @implements 0x107708 us C2DCourseMap8f_101f64
+/* @implements 0x107708 us C2DCourseMap10SpriteSlot
    WHAT IT DOES: Where the course map keeps a sprite's handle. */
 
-/* @implements 0x107718 us C2DCourseMap8f_101f6c
+/* @implements 0x107718 us C2DCourseMap13SpriteSetName
    WHAT IT DOES: The name of the course map's sprite set. */
 
-/* @implements 0x107724 us C2DCourseMap8f_101f54
+/* @implements 0x107724 us C2DCourseMap12SpriteHandle
    WHAT IT DOES: The handle of one of the course map's sprites. */
 
 /* @implements 0x10774c us _ZN2Fj18C2DCourseMapNormalD1Ev
@@ -2297,7 +2300,7 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x10775c us _ZN2Fj18C2DCourseMapNormalD0Ev
    WHAT IT DOES: The normal course map deleting destructor. */
 
-/* @implements 0x107784 us C2DCourseMapNormal8f_101f44
+/* @implements 0x107784 us C2DCourseMapNormal9PieceKind
    WHAT IT DOES: The normal course map's piece type number. */
 
 /* @implements 0x10778c us _ZN2Fj19C2DCourseMapWbattleD1Ev
@@ -2306,7 +2309,7 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x10779c us _ZN2Fj19C2DCourseMapWbattleD0Ev
    WHAT IT DOES: The wireless battle course map deleting destructor. */
 
-/* @implements 0x1077c4 us C2DCourseMapWbattle8f_101f44
+/* @implements 0x1077c4 us C2DCourseMapWbattle9PieceKind
    WHAT IT DOES: The wireless battle course map's piece type number. */
 
 /* @implements 0x1077cc us _ZN2Fj12C2DTimeLimitD1Ev
@@ -2315,19 +2318,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x1077dc us _ZN2Fj12C2DTimeLimitD0Ev
    WHAT IT DOES: The time limit label deleting destructor. */
 
-/* @implements 0x107804 us C2DTimeLimit8f_101f44
+/* @implements 0x107804 us C2DTimeLimit9PieceKind
    WHAT IT DOES: The time limit label's piece type number. */
 
-/* @implements 0x10780c us C2DTimeLimit8f_101f4c
+/* @implements 0x10780c us C2DTimeLimit11SpriteCount
    WHAT IT DOES: How many sprites the time limit label shows. */
 
-/* @implements 0x107814 us C2DTimeLimit8f_101f64
+/* @implements 0x107814 us C2DTimeLimit10SpriteSlot
    WHAT IT DOES: Where the time limit label keeps a sprite's handle. */
 
-/* @implements 0x107824 us C2DTimeLimit8f_101f6c
+/* @implements 0x107824 us C2DTimeLimit13SpriteSetName
    WHAT IT DOES: The name of the time limit label's sprite set. */
 
-/* @implements 0x107830 us C2DTimeLimit8f_101f54
+/* @implements 0x107830 us C2DTimeLimit12SpriteHandle
    WHAT IT DOES: The handle of one of the time limit label's sprites. */
 
 /* @implements 0x107858 us _ZN2Fj10C2DLapTimeD1Ev
@@ -2336,19 +2339,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107868 us _ZN2Fj10C2DLapTimeD0Ev
    WHAT IT DOES: The lap time label deleting destructor. */
 
-/* @implements 0x107890 us C2DLapTime8f_101f44
+/* @implements 0x107890 us C2DLapTime9PieceKind
    WHAT IT DOES: The lap time label's piece type number. */
 
-/* @implements 0x107898 us C2DLapTime8f_101f4c
+/* @implements 0x107898 us C2DLapTime11SpriteCount
    WHAT IT DOES: How many sprites the lap time label shows. */
 
-/* @implements 0x1078a0 us C2DLapTime8f_101f64
+/* @implements 0x1078a0 us C2DLapTime10SpriteSlot
    WHAT IT DOES: Where the lap time label keeps a sprite's handle. */
 
-/* @implements 0x1078b0 us C2DLapTime8f_101f6c
+/* @implements 0x1078b0 us C2DLapTime13SpriteSetName
    WHAT IT DOES: The name of the lap time label's sprite set. */
 
-/* @implements 0x1078bc us C2DLapTime8f_101f54
+/* @implements 0x1078bc us C2DLapTime12SpriteHandle
    WHAT IT DOES: The handle of one of the lap time label's sprites. */
 
 /* @implements 0x1078e4 us _ZN2Fj8C2DNitroD1Ev
@@ -2357,19 +2360,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x1078f4 us _ZN2Fj8C2DNitroD0Ev
    WHAT IT DOES: The nitro gauge deleting destructor. */
 
-/* @implements 0x10791c us C2DNitro8f_101f44
+/* @implements 0x10791c us C2DNitro9PieceKind
    WHAT IT DOES: The nitro gauge's piece type number. */
 
-/* @implements 0x107924 us C2DNitro8f_101f4c
+/* @implements 0x107924 us C2DNitro11SpriteCount
    WHAT IT DOES: How many sprites the nitro gauge shows. */
 
-/* @implements 0x10792c us C2DNitro8f_101f64
+/* @implements 0x10792c us C2DNitro10SpriteSlot
    WHAT IT DOES: Where the nitro gauge keeps a sprite's handle. */
 
-/* @implements 0x10793c us C2DNitro8f_101f6c
+/* @implements 0x10793c us C2DNitro13SpriteSetName
    WHAT IT DOES: The name of the nitro gauge's sprite set. */
 
-/* @implements 0x107948 us C2DNitro8f_101f54
+/* @implements 0x107948 us C2DNitro12SpriteHandle
    WHAT IT DOES: The handle of one of the nitro gauge's sprites. */
 
 /* @implements 0x107970 us _ZN2Fj12C2DTotalTimeD1Ev
@@ -2378,19 +2381,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107980 us _ZN2Fj12C2DTotalTimeD0Ev
    WHAT IT DOES: The total time label deleting destructor. */
 
-/* @implements 0x1079a8 us C2DTotalTime8f_101f44
+/* @implements 0x1079a8 us C2DTotalTime9PieceKind
    WHAT IT DOES: The total time label's piece type number. */
 
-/* @implements 0x1079b0 us C2DTotalTime8f_101f4c
+/* @implements 0x1079b0 us C2DTotalTime11SpriteCount
    WHAT IT DOES: How many sprites the total time label shows. */
 
-/* @implements 0x1079b8 us C2DTotalTime8f_101f64
+/* @implements 0x1079b8 us C2DTotalTime10SpriteSlot
    WHAT IT DOES: Where the total time label keeps a sprite's handle. */
 
-/* @implements 0x1079c8 us C2DTotalTime8f_101f6c
+/* @implements 0x1079c8 us C2DTotalTime13SpriteSetName
    WHAT IT DOES: The name of the total time label's sprite set. */
 
-/* @implements 0x1079d4 us C2DTotalTime8f_101f54
+/* @implements 0x1079d4 us C2DTotalTime12SpriteHandle
    WHAT IT DOES: The handle of one of the total time label's sprites. */
 
 /* @implements 0x1079fc us _ZN2Fj13C2DRecordTimeD1Ev
@@ -2399,19 +2402,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107a0c us _ZN2Fj13C2DRecordTimeD0Ev
    WHAT IT DOES: The lap record label deleting destructor. */
 
-/* @implements 0x107a34 us C2DRecordTime8f_101f44
+/* @implements 0x107a34 us C2DRecordTime9PieceKind
    WHAT IT DOES: The lap record label's piece type number. */
 
-/* @implements 0x107a3c us C2DRecordTime8f_101f4c
+/* @implements 0x107a3c us C2DRecordTime11SpriteCount
    WHAT IT DOES: How many sprites the lap record label shows. */
 
-/* @implements 0x107a44 us C2DRecordTime8f_101f64
+/* @implements 0x107a44 us C2DRecordTime10SpriteSlot
    WHAT IT DOES: Where the lap record label keeps a sprite's handle. */
 
-/* @implements 0x107a54 us C2DRecordTime8f_101f6c
+/* @implements 0x107a54 us C2DRecordTime13SpriteSetName
    WHAT IT DOES: The name of the lap record label's sprite set. */
 
-/* @implements 0x107a60 us C2DRecordTime8f_101f54
+/* @implements 0x107a60 us C2DRecordTime12SpriteHandle
    WHAT IT DOES: The handle of one of the lap record label's sprites. */
 
 /* @implements 0x107a88 us _ZN2Fj11C2DPositionD1Ev
@@ -2420,19 +2423,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107a98 us _ZN2Fj11C2DPositionD0Ev
    WHAT IT DOES: The position display deleting destructor. */
 
-/* @implements 0x107ac0 us C2DPosition8f_101f44
+/* @implements 0x107ac0 us C2DPosition9PieceKind
    WHAT IT DOES: The position display's piece type number. */
 
-/* @implements 0x107ac8 us C2DPosition8f_101f4c
+/* @implements 0x107ac8 us C2DPosition11SpriteCount
    WHAT IT DOES: How many sprites the position display shows. */
 
-/* @implements 0x107ad0 us C2DPosition8f_101f64
+/* @implements 0x107ad0 us C2DPosition10SpriteSlot
    WHAT IT DOES: Where the position display keeps a sprite's handle. */
 
-/* @implements 0x107ae0 us C2DPosition8f_101f6c
+/* @implements 0x107ae0 us C2DPosition13SpriteSetName
    WHAT IT DOES: The name of the position display's sprite set. */
 
-/* @implements 0x107aec us C2DPosition8f_101f54
+/* @implements 0x107aec us C2DPosition12SpriteHandle
    WHAT IT DOES: The handle of one of the position display's sprites. */
 
 /* @implements 0x107b14 us _ZN2Fj15C2DPositionTourD1Ev
@@ -2441,7 +2444,7 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107b24 us _ZN2Fj15C2DPositionTourD0Ev
    WHAT IT DOES: The tour position display deleting destructor. */
 
-/* @implements 0x107b4c us C2DPositionTour8f_101f44
+/* @implements 0x107b4c us C2DPositionTour9PieceKind
    WHAT IT DOES: The tour position display's piece type number. */
 
 /* @implements 0x107b54 us _ZN2Fj6C2DLapD1Ev
@@ -2450,7 +2453,7 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107b64 us _ZN2Fj6C2DLapD0Ev
    WHAT IT DOES: The lap counter deleting destructor. */
 
-/* @implements 0x107b8c us C2DLap8f_101f44
+/* @implements 0x107b8c us C2DLap9PieceKind
    WHAT IT DOES: The lap counter's piece type number. */
 
 /* @implements 0x107b94 us _ZN2Fj7C2DFlagD1Ev
@@ -2459,19 +2462,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107ba4 us _ZN2Fj7C2DFlagD0Ev
    WHAT IT DOES: The flag deleting destructor. */
 
-/* @implements 0x107bcc us C2DFlag8f_101f44
+/* @implements 0x107bcc us C2DFlag9PieceKind
    WHAT IT DOES: The flag's piece type number. */
 
-/* @implements 0x107bd4 us C2DFlag8f_101f4c
+/* @implements 0x107bd4 us C2DFlag11SpriteCount
    WHAT IT DOES: How many sprites the flag shows. */
 
-/* @implements 0x107bdc us C2DFlag8f_101f64
+/* @implements 0x107bdc us C2DFlag10SpriteSlot
    WHAT IT DOES: Where the flag keeps a sprite's handle. */
 
-/* @implements 0x107bec us C2DFlag8f_101f6c
+/* @implements 0x107bec us C2DFlag13SpriteSetName
    WHAT IT DOES: The name of the flag's sprite set. */
 
-/* @implements 0x107bf8 us C2DFlag8f_101f54
+/* @implements 0x107bf8 us C2DFlag12SpriteHandle
    WHAT IT DOES: The handle of one of the flag's sprites. */
 
 /* @implements 0x107c20 us _ZN2Fj11C2DRaceInfoD1Ev
@@ -2480,19 +2483,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107c30 us _ZN2Fj11C2DRaceInfoD0Ev
    WHAT IT DOES: The race info comment deleting destructor. */
 
-/* @implements 0x107c58 us C2DRaceInfo8f_101f44
+/* @implements 0x107c58 us C2DRaceInfo9PieceKind
    WHAT IT DOES: The race info comment's piece type number. */
 
-/* @implements 0x107c60 us C2DRaceInfo8f_101f4c
+/* @implements 0x107c60 us C2DRaceInfo11SpriteCount
    WHAT IT DOES: How many sprites the race info comment shows. */
 
-/* @implements 0x107c68 us C2DRaceInfo8f_101f64
+/* @implements 0x107c68 us C2DRaceInfo10SpriteSlot
    WHAT IT DOES: Where the race info comment keeps a sprite's handle. */
 
-/* @implements 0x107c78 us C2DRaceInfo8f_101f6c
+/* @implements 0x107c78 us C2DRaceInfo13SpriteSetName
    WHAT IT DOES: The name of the race info comment's sprite set. */
 
-/* @implements 0x107c84 us C2DRaceInfo8f_101f54
+/* @implements 0x107c84 us C2DRaceInfo12SpriteHandle
    WHAT IT DOES: The handle of one of the race info comment's sprites. */
 
 /* @implements 0x107cac us _ZN2Fj16C2DRaceInfoStartD1Ev
@@ -2501,19 +2504,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107cbc us _ZN2Fj16C2DRaceInfoStartD0Ev
    WHAT IT DOES: The start banner deleting destructor. */
 
-/* @implements 0x107ce4 us C2DRaceInfoStart8f_101f44
+/* @implements 0x107ce4 us C2DRaceInfoStart9PieceKind
    WHAT IT DOES: The start banner's piece type number. */
 
-/* @implements 0x107cec us C2DRaceInfoStart8f_101f4c
+/* @implements 0x107cec us C2DRaceInfoStart11SpriteCount
    WHAT IT DOES: How many sprites the start banner shows. */
 
-/* @implements 0x107cf4 us C2DRaceInfoStart8f_101f64
+/* @implements 0x107cf4 us C2DRaceInfoStart10SpriteSlot
    WHAT IT DOES: Where the start banner keeps a sprite's handle. */
 
-/* @implements 0x107d04 us C2DRaceInfoStart8f_101f6c
+/* @implements 0x107d04 us C2DRaceInfoStart13SpriteSetName
    WHAT IT DOES: The name of the start banner's sprite set. */
 
-/* @implements 0x107d10 us C2DRaceInfoStart8f_101f54
+/* @implements 0x107d10 us C2DRaceInfoStart12SpriteHandle
    WHAT IT DOES: The handle of one of the start banner's sprites. */
 
 /* @implements 0x107d38 us _ZN2Fj17C2DRaceInfoFinishD1Ev
@@ -2522,19 +2525,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107d48 us _ZN2Fj17C2DRaceInfoFinishD0Ev
    WHAT IT DOES: The finish banner deleting destructor. */
 
-/* @implements 0x107d70 us C2DRaceInfoFinish8f_101f44
+/* @implements 0x107d70 us C2DRaceInfoFinish9PieceKind
    WHAT IT DOES: The finish banner's piece type number. */
 
-/* @implements 0x107d78 us C2DRaceInfoFinish8f_101f4c
+/* @implements 0x107d78 us C2DRaceInfoFinish11SpriteCount
    WHAT IT DOES: How many sprites the finish banner shows. */
 
-/* @implements 0x107d80 us C2DRaceInfoFinish8f_101f64
+/* @implements 0x107d80 us C2DRaceInfoFinish10SpriteSlot
    WHAT IT DOES: Where the finish banner keeps a sprite's handle. */
 
-/* @implements 0x107d90 us C2DRaceInfoFinish8f_101f6c
+/* @implements 0x107d90 us C2DRaceInfoFinish13SpriteSetName
    WHAT IT DOES: The name of the finish banner's sprite set. */
 
-/* @implements 0x107d9c us C2DRaceInfoFinish8f_101f54
+/* @implements 0x107d9c us C2DRaceInfoFinish12SpriteHandle
    WHAT IT DOES: The handle of one of the finish banner's sprites. */
 
 /* @implements 0x107dc4 us _ZN2Fj10C2DInfoWinD1Ev
@@ -2543,19 +2546,19 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107dd4 us _ZN2Fj10C2DInfoWinD0Ev
    WHAT IT DOES: The info window deleting destructor. */
 
-/* @implements 0x107dfc us C2DInfoWin8f_101f44
+/* @implements 0x107dfc us C2DInfoWin9PieceKind
    WHAT IT DOES: The info window's piece type number. */
 
-/* @implements 0x107e04 us C2DInfoWin8f_101f4c
+/* @implements 0x107e04 us C2DInfoWin11SpriteCount
    WHAT IT DOES: How many sprites the info window shows. */
 
-/* @implements 0x107e0c us C2DInfoWin8f_101f64
+/* @implements 0x107e0c us C2DInfoWin10SpriteSlot
    WHAT IT DOES: Where the info window keeps a sprite's handle. */
 
-/* @implements 0x107e1c us C2DInfoWin8f_101f6c
+/* @implements 0x107e1c us C2DInfoWin13SpriteSetName
    WHAT IT DOES: The name of the info window's sprite set. */
 
-/* @implements 0x107e28 us C2DInfoWin8f_101f54
+/* @implements 0x107e28 us C2DInfoWin12SpriteHandle
    WHAT IT DOES: The handle of one of the info window's sprites. */
 
 /* @implements 0x107e50 us _ZN2Fj10C2DAllTimeD1Ev
@@ -2564,44 +2567,44 @@ void C2DAllTime::f_101f74(float t)
 /* @implements 0x107e60 us _ZN2Fj10C2DAllTimeD0Ev
    WHAT IT DOES: The all-time records table deleting destructor. */
 
-/* @implements 0x107e88 us C2DAllTime8f_101f44
+/* @implements 0x107e88 us C2DAllTime9PieceKind
    WHAT IT DOES: The all-time records table's piece type number. */
 
-/* @implements 0x107e90 us C2DAllTime8f_101f4c
+/* @implements 0x107e90 us C2DAllTime11SpriteCount
    WHAT IT DOES: How many sprites the all-time records table shows. */
 
-/* @implements 0x107e98 us C2DAllTime8f_101f64
+/* @implements 0x107e98 us C2DAllTime10SpriteSlot
    WHAT IT DOES: Where the all-time records table keeps a sprite's handle. */
 
-/* @implements 0x107ea8 us C2DAllTime8f_101f6c
+/* @implements 0x107ea8 us C2DAllTime13SpriteSetName
    WHAT IT DOES: The name of the all-time records table's sprite set. */
 
-/* @implements 0x107eb4 us C2DAllTime8f_101f54
+/* @implements 0x107eb4 us C2DAllTime12SpriteHandle
    WHAT IT DOES: The handle of one of the all-time records table's sprites. */
 
 /* The three labels below keep a rectangle literal each; the object file ends its read only
    data with those literals, after the jump table, so they are placed last here. */
 
-/* @implements 0x1036f8 us C2DPosition8f_101b1c
+/* @implements 0x1036f8 us C2DPosition9BindPiece
    WHAT IT DOES: Sets the position display up in a race: the label's colour, then the
    player's position out of the number of cars. */
-int C2DPosition::f_101b1c(Group *g, Race *r)
+int C2DPosition::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     if (g_raceInfo) {
         {
             Group *gr = group;
 
-            f_04c1c8(gr, f_101f54(0), (Rgba){ 0, 0, 128, 20 });
+            f_04c1c8(gr, SpriteHandle(0), (Rgba){ 0, 0, 128, 20 });
         }
         ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     }
     return 1;
 }
 
-/* @implements 0x103c6c us C2DPosition8f_101f74
+/* @implements 0x103c6c us C2DPosition7SlideIn
    WHAT IT DOES: Fades the position display's six sprites to alpha t. */
-void C2DPosition::f_101f74(float t)
+void C2DPosition::SlideIn(float t)
 {
     Fade(0, t);
     Fade(1, t);
@@ -2611,34 +2614,34 @@ void C2DPosition::f_101f74(float t)
     Fade(5, t);
 }
 
-/* @implements 0x103de4 us C2DPositionTour8f_101b1c
+/* @implements 0x103de4 us C2DPositionTour9BindPiece
    WHAT IT DOES: Sets the tour position display up in a race: the label's colour, then the
    player's position out of the number of cars. */
-int C2DPositionTour::f_101b1c(Group *g, Race *r)
+int C2DPositionTour::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     if (g_raceInfo) {
         {
             Group *gr = group;
 
-            f_04c1c8(gr, f_101f54(0), (Rgba){ 0, 0, 128, 20 });
+            f_04c1c8(gr, SpriteHandle(0), (Rgba){ 0, 0, 128, 20 });
         }
         ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, 0);
     }
     return 1;
 }
 
-/* @implements 0x104058 us C2DLap8f_101b1c
+/* @implements 0x104058 us C2DLap9BindPiece
    WHAT IT DOES: Sets the lap counter up in a race: the label's colour, then the lap out of
    the race's laps. */
-int C2DLap::f_101b1c(Group *g, Race *r)
+int C2DLap::BindPiece(Group *g, Race *r)
 {
-    C2DDecorationBase::f_101b1c(g, r);
+    C2DDecorationBase::BindPiece(g, r);
     if (g_raceInfo) {
         {
             Group *gr = group;
 
-            f_04c1c8(gr, f_101f54(0), (Rgba){ 130, 0, 240, 20 });
+            f_04c1c8(gr, SpriteHandle(0), (Rgba){ 130, 0, 240, 20 });
         }
         f_104184(g_raceInfo->lap + 1, g_raceInfo->laps, -20.0f);
     }

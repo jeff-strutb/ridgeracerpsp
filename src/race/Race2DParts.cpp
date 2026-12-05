@@ -8,7 +8,6 @@
 extern "C" {
 void f_101998(void *b);
 void f_1019cc(void *b);
-void C2DDecorationBase8f_101c70(void *piece, unsigned char on);
 }
 
 /* The game's settings that pause the race. */
@@ -41,16 +40,17 @@ public:
         on = 1;
     }
     virtual ~C2DDecorationBase();
-    virtual int C2DDecorationBase8f_101f44();
-    virtual void C2DDecorationBase8f_101f4c();
-    virtual void C2DDecorationBase8f_101f54();
-    virtual int C2DDecorationBase8f_101b1c(void *group, C2DList *list);
+    virtual int C2DDecorationBase9PieceKind();
+    virtual void C2DDecorationBase11SpriteCount();
+    virtual void C2DDecorationBase12SpriteHandle();
+    virtual int C2DDecorationBase9BindPiece(void *group, C2DList *list);
     virtual int Free() = 0;
-    virtual int C2DDecorationBase8f_101b54();
-    virtual void C2DDecorationBase8f_101f5c();
+    virtual int C2DDecorationBase9StepPiece();
+    virtual void C2DDecorationBase11DrawOverlay();
     virtual void v9();
     virtual void v10();
     virtual void v11(float t);
+    void ShowAllSprites(unsigned char on);
 
     C2DList *race;
     void *group;
@@ -443,7 +443,7 @@ int C2DList::f_0f5a34()
 /* @implements 0x0f5ac8 us _ZN2Fj7C2DList8f_0f5ac8Ev
    WHAT IT DOES: Steps the list once a frame unless the game is paused: advances the blink
    and steps every piece. Returns 0.
-   Matched by C2DDecorationBase8f_101b54 returning int (as in Race2DPieces.cpp): the call's v0 result moves
+   Matched by C2DDecorationBase9StepPiece returning int (as in Race2DPieces.cpp): the call's v0 result moves
    the count to a1 and each piece to v1. */
 int C2DList::f_0f5ac8()
 {
@@ -453,7 +453,7 @@ int C2DList::f_0f5ac8()
     f_1019cc(blink);
     for (int i = 0; i < count; i++)
         if (piece[i])
-            piece[i]->C2DDecorationBase8f_101b54();
+            piece[i]->C2DDecorationBase9StepPiece();
     return 0;
 }
 
@@ -463,7 +463,7 @@ void C2DList::f_0f5b70()
 {
     for (int i = 0; i < count; i++)
         if (piece[i])
-            piece[i]->C2DDecorationBase8f_101f5c();
+            piece[i]->C2DDecorationBase11DrawOverlay();
 }
 
 /* @implements 0x0f5be8 us _ZN2Fj7C2DList8f_0f5be8Ev
@@ -478,7 +478,7 @@ void C2DList::f_0f5be8()
 /* @implements 0x0f5c08 us _ZN2Fj7C2DList8f_0f5c08Ev
    WHAT IT DOES: Binds every piece to the overlay's sprite group and the list and, during a
    race, starts every piece's animation at time zero.
-   C2DDecorationBase8f_101b1c returning int (as in Race2DPieces.cpp) put the piece in v1: 12 -> 8 words.
+   C2DDecorationBase9BindPiece returning int (as in Race2DPieces.cpp) put the piece in v1: 12 -> 8 words.
    Remaining difference: the first loop's call block. Retail loads owner, the vtable, then
    owner->m1584 into a1 and the method into v0 (jalr v0, nop slot); here the vtable first,
    the method into a3 and m1584 in the jalr slot, one word longer. Fixed 2026-11-16: m1584
@@ -490,7 +490,7 @@ void C2DList::f_0f5c08()
         if (piece[i]) {
             void *g = owner->m1584;
 
-            piece[i]->C2DDecorationBase8f_101b1c(g, this);
+            piece[i]->C2DDecorationBase9BindPiece(g, this);
         }
     if (g_raceInfo) {
         for (int i = 0; i < count; i++)
@@ -609,8 +609,8 @@ int C2DList::f_0f62e4(C2DDecorationBase *p)
 void C2DList::f_0f6314(int id, unsigned char on)
 {
     for (int i = 0; i < count; i++)
-        if (piece[i]->C2DDecorationBase8f_101f44() == id)
-            C2DDecorationBase8f_101c70(piece[i], on);
+        if (piece[i]->C2DDecorationBase9PieceKind() == id)
+            piece[i]->ShowAllSprites(on);
 }
 
 /* @implements 0x0f63a8 us _ZN2Fj7C2DList8f_0f63a8Ev
