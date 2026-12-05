@@ -26,27 +26,68 @@ struct Vec4 {
 extern "C" Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 
 /* The camera position (x, y, z) and, in w, the reflection's horizontal turn. */
-extern Vec4 D_23ffb0;
-extern float D_23ffbc;
+extern Vec4 g_reflectEye;
+extern float g_reflectTurn;
 
 /* Constants for the reflection: 0, 0.5, 1 and 2. */
 extern Vec4 D_1d1a80;
 
-/* @implements 0x02c93c us f_02c93c
-   WHAT IT DOES: Sets the reflection's horizontal turn from an angle in radians (as a fraction
-   of a full turn, which moves the reflection texture sideways). */
-extern "C" void f_02c93c(float angle)
+/* The map manager's lighting setup (src/race/MapManager.cpp: the motion system at +12512). */
+struct LightSetup {
+    char p0[32];
+    Vec4 diffuse;
+    Vec4 m48;
+    Vec4 m64;
+    Vec4 m80;
+    Vec4 ambient;
+    Vec4 m112;
+    Vec4 specular;
+    char p144[144];
+    Vec4 shadow;
+    float floor;
+    char p308[28];
+    Vec4 dir;
+    char p352[8];
+    float shadowLo, shadowHi;
+    float specLo, specHi;
+};
+struct MapMgr {
+    char p0[12248];
+    int m12248;
+    char p12252[260];
+    LightSetup light;
+};
+extern MapMgr g_mapManager;
+extern char D_24517c[];
+extern "C" float f_0da324(LightSetup *l, float dir, float n);
+
+/* A smooth step from 0 at lo to 1 at hi. */
+static inline float Smooth(float x, float lo, float hi)
 {
-    D_23ffbc = angle / 3.14159f * 0.5f;
+    float t;
+    if (x <= lo)
+        return 0;
+    if (hi <= x)
+        return 1.0f;
+    t = (x - lo) / (hi - lo);
+    return t * -2.0f * t * t + t * 3.0f * t;
 }
 
-/* @implements 0x02c960 us f_02c960
-   WHAT IT DOES: Records the camera position the reflections are computed from. */
-extern "C" void f_02c960(float *pos)
+/* @implements 0x02c93c us SetReflectionTurn
+   WHAT IT DOES: Sets the reflection's horizontal turn from an angle in radians (as a fraction
+   of a full turn, which moves the reflection texture sideways). */
+extern "C" void SetReflectionTurn(float angle)
 {
-    D_23ffb0.x = pos[0];
-    D_23ffb0.y = pos[1];
-    D_23ffb0.z = pos[2];
+    g_reflectTurn = angle / 3.14159f * 0.5f;
+}
+
+/* @implements 0x02c960 us SetReflectionEye
+   WHAT IT DOES: Records the camera position the reflections are computed from. */
+extern "C" void SetReflectionEye(float *pos)
+{
+    g_reflectEye.x = pos[0];
+    g_reflectEye.y = pos[1];
+    g_reflectEye.z = pos[2];
 }
 
 /* A source vertex (colour, normal, position) and the vertex written for the GE (sphere map
@@ -124,7 +165,7 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
 
     SaveVfpuMatrices(save);
     __asm__ volatile(VFPU_BEGIN "lv.q C730, 0(%0)\n\tlv.q C720, 0(%1)" VFPU_END
-                     : : "r"(&D_23ffb0), "r"(&D_1d1a80) : "memory");
+                     : : "r"(&g_reflectEye), "r"(&D_1d1a80) : "memory");
     *dl++ = *src++;
     *dl++ = *src++;
     *dl++ = *src;
@@ -181,9 +222,9 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
 /* A set of shadow polygons (another object file's class): loaded from course data, freed, and
    searched for the polygons under a point. */
 extern "C" {
-void f_0c6078(void *set, void *data);
-void f_0c61b4(void *set);
-int f_0c6580(void *set, void **found, int max, float x, float z);
+void PolyTreeLoad(void *set, void *data);
+void PolyTreeFree(void *set);
+int PolyTreeGather(void *set, void **found, int max, float x, float z);
 }
 struct PolySet {
     PolySet()
@@ -195,11 +236,11 @@ struct PolySet {
         m16 = 0;
         m20 = 0;
     }
-    ~PolySet() { f_0c61b4(this); }
+    ~PolySet() { PolyTreeFree(this); }
     int m0, m4, m8, m12, m16, m20;
 };
 struct ShadowSet : PolySet {
-    ~ShadowSet() { f_0c61b4(this); }
+    ~ShadowSet() { PolyTreeFree(this); }
 };
 
 /* The light on the car: the two shadow polygon sets (the second holds the light intensity),
@@ -207,10 +248,10 @@ struct ShadowSet : PolySet {
 class MapLight {
 public:
     MapLight() {}
-    ShadowSet m0;
-    ShadowSet m24;
-    char m48;
-    char m49;
+    ShadowSet shadowSet;  /* the shadow polygons */
+    ShadowSet lightSet;   /* the light polygons (their corner colours give the light) */
+    char hasShadow;
+    char hasLight;
     unsigned int m52[6];
     unsigned int m76;
     Vec4 m80;
@@ -222,22 +263,22 @@ public:
     int m128;
 };
 
-/* @implements 0x02cec4 us f_02cec4
+/* @implements 0x02cec4 us LoadLightPolygons
    WHAT IT DOES: Loads the course's two shadow polygon sets, when the course has them, and
    records which are present. */
-extern "C" void f_02cec4(MapLight *l, void *light, void *shadow)
+extern "C" void LoadLightPolygons(MapLight *l, void *light, void *shadow)
 {
     if (*(int *)light) {
-        f_0c6078(&l->m24, light);
-        l->m49 = 1;
+        PolyTreeLoad(&l->lightSet, light);
+        l->hasLight = 1;
     } else {
-        l->m49 = 0;
+        l->hasLight = 0;
     }
     if (*(int *)shadow) {
-        f_0c6078(&l->m0, shadow);
-        l->m48 = 1;
+        PolyTreeLoad(&l->shadowSet, shadow);
+        l->hasShadow = 1;
     } else {
-        l->m48 = 0;
+        l->hasShadow = 0;
     }
 }
 
@@ -263,7 +304,7 @@ static inline Vec4 *White(Vec4 *c)
     return c;
 }
 
-/* @implements 0x02cf3c us f_02cf3c
+/* @implements 0x02cf3c us LightAtPoint
    WHAT IT DOES: Works out the light at a point on the course. Of the light polygons under the
    point it takes the lowest one that contains it (points just outside an edge count while
    nothing has been found yet), blends the polygon's corner colours at the point, and returns
@@ -273,17 +314,17 @@ static inline Vec4 *White(Vec4 *c)
    subtraction, which sched1 therefore issues after the three products.
    WAITS: no
    entry: light, output colour, point, size of the polygon list; exit: out */
-extern "C" Vec4 *f_02cf3c(MapLight *l, Vec4 *out, Vec4 *pos, int max)
+extern "C" Vec4 *LightAtPoint(MapLight *l, Vec4 *out, Vec4 *pos, int max)
 {
     float b[3];
     ShadowPoly *found[32];
     float best;
     int hit, n, i;
 
-    if (!l->m49)
+    if (!l->hasLight)
         return White(out);
     best = 10000000.0f;
-    n = f_0c6580(&l->m24, (void **)found, max, pos->x, pos->z);
+    n = PolyTreeGather(&l->lightSet, (void **)found, max, pos->x, pos->z);
     hit = -1;
     for (i = 0; i < n; i++) {
         ShadowPoly *t = found[i];
@@ -349,60 +390,19 @@ extern "C" Vec4 *f_02cf3c(MapLight *l, Vec4 *out, Vec4 *pos, int max)
     return out;
 }
 
-/* @implements 0x02d370 us f_02d370
+/* @implements 0x02d370 us PackColour3
    WHAT IT DOES: Packs a colour of three components (0 to 1) into GE colour bytes. */
-extern "C" unsigned int f_02d370(Vec4 *c)
+extern "C" unsigned int PackColour3(Vec4 *c)
 {
     return (int)(c->x * 255.0f) | (int)(c->y * 255.0f) << 8 | (int)(c->z * 255.0f) << 16;
 }
 
-/* @implements 0x02d3bc us f_02d3bc
+/* @implements 0x02d3bc us PackColour4
    WHAT IT DOES: Packs a colour of four components (0 to 1) into GE colour bytes. */
-extern "C" unsigned int f_02d3bc(Vec4 *c)
+extern "C" unsigned int PackColour4(Vec4 *c)
 {
     return (int)(c->x * 255.0f) | (int)(c->y * 255.0f) << 8 | (int)(c->z * 255.0f) << 16 |
            (int)(c->w * 255.0f) << 24;
-}
-
-/* The map manager's lighting setup (src/race/MapManager.cpp: the motion system at +12512). */
-struct LightSetup {
-    char p0[32];
-    Vec4 diffuse;
-    Vec4 m48;
-    Vec4 m64;
-    Vec4 m80;
-    Vec4 ambient;
-    Vec4 m112;
-    Vec4 specular;
-    char p144[144];
-    Vec4 shadow;
-    float floor;
-    char p308[28];
-    Vec4 dir;
-    char p352[8];
-    float shadowLo, shadowHi;
-    float specLo, specHi;
-};
-struct MapMgr {
-    char p0[12248];
-    int m12248;
-    char p12252[260];
-    LightSetup light;
-};
-extern MapMgr g_mapManager;
-extern char D_24517c[];
-extern "C" float f_0da324(LightSetup *l, float dir, float n);
-
-/* A smooth step from 0 at lo to 1 at hi. */
-static inline float Smooth(float x, float lo, float hi)
-{
-    float t;
-    if (x <= lo)
-        return 0;
-    if (hi <= x)
-        return 1.0f;
-    t = (x - lo) / (hi - lo);
-    return t * -2.0f * t * t + t * 3.0f * t;
 }
 
 /* @draft 0x02d420 us f_02d420
@@ -432,7 +432,7 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
     q.x = p.x;
     q.y = p.y - 3000.0f;
     q.z = p.z;
-    f_02cf3c(l, &r, &q, max);
+    LightAtPoint(l, &r, &q, max);
     d = mm->light.dir;
     k = ls->floor;
     lit = r.x * d.x + r.y * d.y + r.z * d.z;
@@ -453,7 +453,7 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
     l->m96 = 0;
     l->m104 = 0;
     l->m112 = ls->m64;
-    l->m76 = f_02d3bc(&shd);
+    l->m76 = PackColour4(&shd);
     rate = f_0da324(ls, dir, (float)mm->m12248);
     rest = 1.0f - rate;
     Vec3Scale(&t0, &amb, rest);
@@ -462,12 +462,12 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
     Vec3Scale(&t3, &dif, rate);
     Vec3Scale(&t4, &spc, rest);
     Vec3Scale(&t5, &spc, rate);
-    l->m52[0] = f_02d370(&t0) & 0xffffff;
-    l->m52[2] = f_02d370(&t2) & 0xffffff;
-    l->m52[4] = f_02d370(&t4) & 0xffffff;
-    l->m52[1] = f_02d370(&t1) & 0xffffff;
-    l->m52[3] = f_02d370(&t3) & 0xffffff;
-    l->m52[5] = f_02d370(&t5) & 0xffffff;
+    l->m52[0] = PackColour3(&t0) & 0xffffff;
+    l->m52[2] = PackColour3(&t2) & 0xffffff;
+    l->m52[4] = PackColour3(&t4) & 0xffffff;
+    l->m52[1] = PackColour3(&t1) & 0xffffff;
+    l->m52[3] = PackColour3(&t3) & 0xffffff;
+    l->m52[5] = PackColour3(&t5) & 0xffffff;
     if (rate < 0.01f)
         l->m128 = 1;
     else if (0.99f < rate)

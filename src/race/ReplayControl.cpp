@@ -935,7 +935,12 @@ extern "C" void f_07e568(Replay *r, ReplayTrackRef *list)
    REMAINING DIFFERENCE: 4 words in the handler call. Retail forms the entry address as
    (index * 8 + this) + 3248 at the call and reloads the delta this-relative; this build
    keeps this + 3248 in a3 from before the index arithmetic. A direct member access folds
-   the 3248 away, an inline method on the sub-object differs more. */
+   the 3248 away, an inline method on the sub-object differs more.
+   w81: retail's shape is get_inner_reference's split, (this + idx*8) + 3248 with the small
+   remainder in the load (Learned 1 of the w81 handover), un-folded in the vbit/pfn block where
+   three loads share it and folded (3260) in the single-use delta load before the call. The
+   direct form (checked again) folds all three, so something keeps combine off the first
+   block's address in retail; not identified. */
 extern "C" void f_07ea64(Replay *r)
 {
     if (!g_mainLoopJob->m11 && !g_mainLoopJob->m12) {

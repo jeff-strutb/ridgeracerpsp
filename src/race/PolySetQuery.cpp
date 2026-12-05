@@ -56,8 +56,8 @@ Vec4 *Vec3CrossInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
 float Vec3DotInl(const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3NormalizeInl(Vec4 *d, const Vec4 *a);
 float Vec3LengthInl(const Vec4 *a);
-int f_0b0910(PolySet *p, const Vec4 *v, const unsigned short *id);
-float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c);
+int TriangleHoldsPoint(PolySet *p, const Vec4 *v, const unsigned short *id);
+float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c);
 void f_0b1084(const void *a0, const Vec4 *a1, const Vec4 *a2, Vec4 *a3);
 }
 
@@ -165,14 +165,14 @@ Vec4 f_0b0d98(PolySet *p, const Vec4 *v, unsigned short *id)
     }
 }
 
-/* @draft 0x0b0ae0 us f_0b0ae0
+/* @draft 0x0b0ae0 us TriangleHeightAt
    WHAT IT DOES: Returns the height of a cell's triangle at the point's x and z. A quad cell
    (next index not 0xffff) splits at the crossings found by f_0b1084 and interpolates along
    the crossing segment (by x or by z, whichever is the longer span); a triangle gives the
    point's y less the normal's dot product with the offset from the first vertex, over the
    normal's y.
    Remaining difference: size 680 vs 696; 172/174 words differ from +0x0; a call to Vec3SubInl sits where retail calls Vec3NormalizeInl (+0x280) because the normalise and the subtraction are scheduled differently. */
-float f_0b0ae0(PolySet *p, const Vec4 *v, const Cell *c)
+float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
 {
     const float *vt = PF(const float *, p, 72);
     Vec4 q[4];
@@ -416,7 +416,7 @@ unsigned short f_0af788(PolySet *p, const Vec4 *v)
             sid = r->base;
         else
             sid = (unsigned short)(((unsigned short *)blk)[i - 1] + r->base);
-        if (f_0b0910(p, v, &sid))
+        if (TriangleHoldsPoint(p, v, &sid))
             goto done;
     }
     none:
@@ -441,8 +441,8 @@ unsigned short f_0af9c4(PolySet *p, const Vec4 *v, float *h)
         return 0xffff;
     for (i = 0; i < r->n1; i++) {
         unsigned short sid = tri_id(blk, r, i);
-        if (f_0b0910(p, v, &sid)) {
-            *h = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
+        if (TriangleHoldsPoint(p, v, &sid)) {
+            *h = TriangleHeightAt(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
             return sid;
         }
     }
@@ -471,15 +471,15 @@ unsigned short f_0afc38(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
         return 0xffff;
     for (i = 0; i < r->n1; i++) {
         unsigned short sid = tri_id(blk, r, i);
-        if (f_0b0910(p, v, &sid)) {
-            *h = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
+        if (TriangleHoldsPoint(p, v, &sid)) {
+            *h = TriangleHeightAt(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
             return sid;
         }
     }
     return 0xffff;
 }
 
-/* @implements 0x0afebc us f_0afebc
+/* @implements 0x0afebc us _Z20FindTriangleInRecordP7PolySetPK4Vec4PPK3Rec
    WHAT IT DOES: Walks the triangles of one cell record and returns the first id whose triangle
    holds the point, or 0xffff for none.
    How it was matched (w81): the id is set in an if/else, so cse keeps rec->base and the id in
@@ -488,7 +488,7 @@ unsigned short f_0afc38(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
    loop-entry test exits to the one `return 0xffff` and the blez slot takes the block address;
    the id is an int masked with 0xffff, since an unsigned short assigned from a sum is narrowed
    to a HImode add whose subreg operand goes second (retail adds the element first). */
-unsigned short f_0afebc(PolySet *p, const Vec4 *v, const Rec **recp)
+unsigned short FindTriangleInRecord(PolySet *p, const Vec4 *v, const Rec **recp)
 {
     const Rec *rec = *recp;
     char *blk = PF(char *, p, 88) + 32 * rec->idx;
@@ -503,7 +503,7 @@ unsigned short f_0afebc(PolySet *p, const Vec4 *v, const Rec **recp)
         else
             x = base;
         sid = x;
-        if (f_0b0910(p, v, &sid))
+        if (TriangleHoldsPoint(p, v, &sid))
             return sid;
         rec = *recp;
     }
@@ -529,8 +529,8 @@ unsigned short f_0aff7c(PolySet *p, const Vec4 *v)
         return 0xffff;
     for (i = 0; i < r->n1; i++) {
         unsigned short sid = tri_id(blk, r, i);
-        if (f_0b0910(p, v, &sid)) {
-            float d = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid)) - v->y;
+        if (TriangleHoldsPoint(p, v, &sid)) {
+            float d = TriangleHeightAt(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid)) - v->y;
             if (d < 0.0f)
                 d = -d;
             if (d < bestd) {
@@ -561,8 +561,8 @@ unsigned short f_0b0234(PolySet *p, const Vec4 *v, float *h)
         return 0xffff;
     for (i = 0; i < r->n1; i++) {
         unsigned short sid = tri_id(blk, r, i);
-        if (f_0b0910(p, v, &sid)) {
-            float hh = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
+        if (TriangleHoldsPoint(p, v, &sid)) {
+            float hh = TriangleHeightAt(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
             float d = hh - v->y;
             if (d < 0.0f)
                 d = -d;
@@ -600,8 +600,8 @@ unsigned short f_0b0500(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
         return 0xffff;
     for (i = 0; i < r->n1; i++) {
         unsigned short sid = tri_id(blk, r, i);
-        if (f_0b0910(p, v, &sid)) {
-            float hh = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
+        if (TriangleHoldsPoint(p, v, &sid)) {
+            float hh = TriangleHeightAt(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid));
             float d = hh - v->y;
             if (d < 0.0f)
                 d = -d;
@@ -615,14 +615,14 @@ unsigned short f_0b0500(PolySet *p, const Vec4 *v, float *h, const Rec **rec)
     return best;
 }
 
-/* @implements 0x0b07d4 us f_0b07d4
+/* @implements 0x0b07d4 us _Z27FindNearestTriangleInRecordP7PolySetPK4Vec4PPK3Rec
    WHAT IT DOES: Walks the triangles of one cell record (the ids are the record's base plus
    running deltas from the cell's table); each triangle that holds the point is tested by
    the height of its plane, and the one nearest the point's y (within 2000 units) is returned,
    or 0xffff for none.
-   Matched (w81) by the same three points as f_0afebc: the id set in an if/else, an int id
+   Matched (w81) by the same three points as FindTriangleInRecord: the id set in an if/else, an int id
    masked with 0xffff, and no early return before the loop. */
-unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
+unsigned short FindNearestTriangleInRecord(PolySet *p, const Vec4 *v, const Rec **recp)
 {
     const Rec *rec = *recp;
     char *blk = PF(char *, p, 88) + 32 * rec->idx;
@@ -639,8 +639,8 @@ unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
         else
             x = base;
         sid = x;
-        if (f_0b0910(p, v, &sid)) {
-            float d = f_0b0ae0(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid)) - v->y;
+        if (TriangleHoldsPoint(p, v, &sid)) {
+            float d = TriangleHeightAt(p, v, (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)sid)) - v->y;
             if (d < 0.0f)
                 d = -d;
             if (d < bestd) {
@@ -653,7 +653,7 @@ unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
     return best;
 }
 
-/* @draft 0x0b0910 us f_0b0910
+/* @draft 0x0b0910 us TriangleHoldsPoint
    WHAT IT DOES: Tests whether a point lies inside one triangle (or quad) of the set and returns
    1 when it does: the point must be inside the cell's box and on the inner side of every edge
    within one unit of the edge's length.
@@ -663,7 +663,7 @@ unsigned short f_0b07d4(PolySet *p, const Vec4 *v, const Rec **recp)
    Remaining difference: 13 words in the edge loop: retail loads vert[i].z after the store of
    w.x (and v->z before it); here sched1 hoists vert[i].z above the store. Reaching vert[i]
    through const Vec4 *a = &vert[i] changes nothing. */
-int f_0b0910(PolySet *p, const Vec4 *v, const unsigned short *id)
+int TriangleHoldsPoint(PolySet *p, const Vec4 *v, const unsigned short *id)
 {
     const Cell *c = (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)*id);
     Vec4 vert[4];

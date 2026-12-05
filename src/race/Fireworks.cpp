@@ -64,7 +64,7 @@ struct Body {
     char p28[4];
     int palette;        /* +32: which colour pair it fades through */
     float size;         /* +36 */
-    float m40;
+    float duration;     /* +40: the burst's length, in curve table entries */
     float col[3];       /* +44: the colour worked out for it this frame */
     char p56[8];
     Spark spark[4][28];
@@ -97,17 +97,19 @@ struct Data {
 /* The settings of the manager. */
 struct Setup {
     float tableLen;     /* +0: how many entries a curve table has */
-    float m4;
+    float speed;        /* +4: the sparks' speed (and the shell's size) before the 1000 scale */
     float m8;
-    int m12;
+    int maxDelay;       /* +12: frames before a shell bursts, at most */
     int cols;           /* +16: sparks per ring */
     int rings;          /* +20 */
-    float m24, m28, m32;
+    float m24;
+    float rangeY;       /* +28: bursts within this height about the middle */
+    float rangeXZ;      /* +32: and within this distance across */
     int frozen;         /* +36: nonzero while a replay is held */
     int visible;        /* +40 */
     float m44, m48;
     float lowest;       /* +52 */
-    float m56;
+    float bigChance;    /* +56: the chance a shell is 1.3 times the size */
     float fadeRate;     /* +60 */
     int useTable;       /* +64: look the curves up in the tables */
     char p68[12];
@@ -157,13 +159,13 @@ struct View {
 
 extern "C" {
 void f_0e428c(Fireworks *m, Data *data);
-void f_0e43ec(Fireworks *m, void *owner);
+void FreeCurveTables(Fireworks *m, void *owner);
 void ReadyShell(Fireworks *m, Body *b);
 unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p);
 float CurveValueAt(Fireworks *m, int i, float x);
 void f_0e4a9c(Fireworks *m);
 Curve *ResponseCurveAddress(Fireworks *m, int i);
-unsigned int *f_0e4c88(Fireworks *m, unsigned int *p);
+unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p);
 unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float y, float z);
 void SetSparkQuadCorners(Fireworks *m, float v);
 }
@@ -175,9 +177,9 @@ Curve *ResponseCurveAddress(Fireworks *m, int i)
     return &D_1d54bc[i];
 }
 
-/* @implements 0x0e43ec us f_0e43ec
+/* @implements 0x0e43ec us FreeCurveTables
    WHAT IT DOES: Frees the four curve tables. */
-void f_0e43ec(Fireworks *m, void *owner)
+void FreeCurveTables(Fireworks *m, void *owner)
 {
     for (int i = 0; i < 4; i++) {
         if (m->cfg.table[i])
@@ -222,10 +224,10 @@ void SetSparkQuadCorners(Fireworks *m, float v)
     sceKernelDcacheWritebackRange(m->vtx, 20);
 }
 
-/* @implements 0x0e4c88 us f_0e4c88
+/* @implements 0x0e4c88 us WriteSparkRenderState
    WHAT IT DOES: Writes the render state of the sparks into the display list: blending on
    with the manager's colour, the texture function and the colour table. */
-unsigned int *f_0e4c88(Fireworks *m, unsigned int *p)
+unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p)
 {
     *p++ = 0x56ffffff;
     *p++ = 0x8f000000;
@@ -286,10 +288,10 @@ void f_0e4a9c(Fireworks *m)
    constant 1 in $a3 at the top as retail does.
    Cycle 2026-11-16: the 740 store came before the 130.0 store because sched1 emitted li 740
    (and li 4) ahead of the 270.0 constant's lui/lwc1, so after reload v0 reuse fixed that
-   order in sched2. Writing m4 = 270.0f before m12 = 740 puts the 270.0 load first: 16 -> 7
-   words. Remaining difference: retail stores m84, visible, frozen, lowest, m56, useTable,
+   order in sched2. Writing speed = 270.0f before maxDelay = 740 puts the 270.0 load first: 16 -> 7
+   words. Remaining difference: retail stores m84, visible, frozen, lowest, bigChance, useTable,
    fadeRate, then infoIndex in the call's delay slot; here useTable goes first (leftmost of the
-   chained assignment) and m56 lands in the delay slot. Untried lever: the chain written as
+   chained assignment) and bigChance lands in the delay slot. Untried lever: the chain written as
    visible = useTable = 1 (handbook: leftmost element first, the rest right to left).
    Tried (2026-11-16): visible = useTable = 1 stores visible then useTable back to back (still
    7 words); separate statements in retail's store order lose the shared 1 that retail loads
@@ -303,20 +305,20 @@ void f_0e428c(Fireworks *m, Data *data)
     m->shell[0].info = data->m8->m4->m16->info;
     m->cfg.m8 = 1200.0f;
     m->cfg.tableLen = 130.0f;
-    m->cfg.m4 = 270.0f;
-    m->cfg.m12 = 740;
+    m->cfg.speed = 270.0f;
+    m->cfg.maxDelay = 740;
     m->cfg.cols = 28;
     m->cfg.rings = 4;
     m->cfg.m24 = 400.0f;
-    m->cfg.m28 = 25.0f;
-    m->cfg.m32 = 170.0f;
+    m->cfg.rangeY = 25.0f;
+    m->cfg.rangeXZ = 170.0f;
     m->cfg.m48 = 0.9f;
     m->cfg.m44 = 4.0f;
     m->cfg.m84 = 0;
     m->cfg.useTable = m->cfg.visible = 1;
     m->cfg.frozen = 0;
     m->cfg.lowest = -0.2f;
-    m->cfg.m56 = 0;
+    m->cfg.bigChance = 0;
     m->cfg.fadeRate = 0.2f;
     m->cfg.infoIndex = 0;
     SetSparkQuadCorners(m, m->cfg.lowest);
@@ -334,20 +336,20 @@ void f_0e428c(Fireworks *m, Data *data)
    ring) at the shell's speed. */
 void ReadyShell(Fireworks *m, Body *b)
 {
-    b->life = g_mapManager.Rand() % m->cfg.m12;
+    b->life = g_mapManager.Rand() % m->cfg.maxDelay;
     b->age = 0;
-    b->pos[0] = g_mapManager.Range(-m->cfg.m32, m->cfg.m32);
-    b->pos[1] = g_mapManager.Range(-m->cfg.m28, m->cfg.m28);
-    b->pos[2] = g_mapManager.Range(-m->cfg.m32, m->cfg.m32);
+    b->pos[0] = g_mapManager.Range(-m->cfg.rangeXZ, m->cfg.rangeXZ);
+    b->pos[1] = g_mapManager.Range(-m->cfg.rangeY, m->cfg.rangeY);
+    b->pos[2] = g_mapManager.Range(-m->cfg.rangeXZ, m->cfg.rangeXZ);
     b->palette = g_mapManager.Rand() % 4;
     b->pos[0] *= 1000.0f;
     b->pos[1] *= 1000.0f;
     b->pos[2] *= 1000.0f;
     g_mapManager.Rand();
-    b->size = m->cfg.m4 * 1000.0f * g_mapManager.Range(0.7f, 1.0f);
-    b->m40 = m->cfg.tableLen * g_mapManager.Range(0.7f, 1.0f);
-    if (g_mapManager.Rand01() + b->age < m->cfg.m56)
-        b->size = m->cfg.m4 * 1000.0f * 1.3f;
+    b->size = m->cfg.speed * 1000.0f * g_mapManager.Range(0.7f, 1.0f);
+    b->duration = m->cfg.tableLen * g_mapManager.Range(0.7f, 1.0f);
+    if (g_mapManager.Rand01() + b->age < m->cfg.bigChance)
+        b->size = m->cfg.speed * 1000.0f * 1.3f;
     for (int ring = 0; ring < m->cfg.rings; ring++) {
         for (int col = 0; col < m->cfg.cols; col++) {
             Spark *sp = &b->spark[ring][col];
@@ -355,9 +357,9 @@ void ReadyShell(Fireworks *m, Body *b)
             float c = (float)col / m->cfg.cols * 3.14159f * 2;
             float a = (float)ring / m->cfg.rings * 3.14159f;
 
-            sp->vel[0] = sinf(a) * cosf(c) * m->cfg.m4 * 1000.0f;
-            sp->vel[2] = cosf(a) * m->cfg.m4 * 1000.0f;
-            sp->vel[1] = sinf(a) * sinf(c) * m->cfg.m4 * 1000.0f;
+            sp->vel[0] = sinf(a) * cosf(c) * m->cfg.speed * 1000.0f;
+            sp->vel[2] = cosf(a) * m->cfg.speed * 1000.0f;
+            sp->vel[1] = sinf(a) * sinf(c) * m->cfg.speed * 1000.0f;
         }
     }
     if (m->cfg.useTable)

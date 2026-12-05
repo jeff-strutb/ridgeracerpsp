@@ -45,15 +45,15 @@ struct PolyTree {
 };
 
 extern "C" {
-int f_0c61fc(PolyTree *t, int *out, int max, Rect *r, float x, float z, Node *n, int depth);
-int f_0c644c(PolyTree *t, Rect *r, Node *n, int depth, float x, float z);
+int PolyTreeGatherNode(PolyTree *t, int *out, int max, Rect *r, float x, float z, Node *n, int depth);
+int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z);
 }
 
-/* @implements 0x0c6078 us f_0c6078
+/* @implements 0x0c6078 us PolyTreeLoad
    WHAT IT DOES: Loads a tree from course data (or empties it for none): data marked 512 is
    used in place; otherwise its node records are unpacked into a new array. Then finds the
    blocks after the nodes and the ids after the blocks. */
-extern "C" void f_0c6078(PolyTree *t, int *data)
+extern "C" void PolyTreeLoad(PolyTree *t, int *data)
 {
     if (!data) {
         t->type = 0;
@@ -87,9 +87,9 @@ extern "C" void f_0c6078(PolyTree *t, int *data)
     t->ids = (int)(t->block + h->blocks * 16);
 }
 
-/* @implements 0x0c61b4 us f_0c61b4
+/* @implements 0x0c61b4 us PolyTreeFree
    WHAT IT DOES: Frees the unpacked node array of a loaded tree. */
-extern "C" void f_0c61b4(PolyTree *t)
+extern "C" void PolyTreeFree(PolyTree *t)
 {
     if (t->type == 1 && t->node) {
         delete[] t->node;
@@ -97,7 +97,7 @@ extern "C" void f_0c61b4(PolyTree *t)
     }
 }
 
-/* @draft 0x0c61fc us f_0c61fc
+/* @draft 0x0c61fc us PolyTreeGatherNode
    DRAFT: full logic, size 592 matches; 87/148 words differ, all from register allocation:
    retail keeps the output pointer in t3 and the block-code value in t2, here they are
    swapped, which shifts the loop and call registers. Declaring `ret` before the 0xf400
@@ -110,7 +110,7 @@ extern "C" void f_0c61b4(PolyTree *t)
    bits stand for a branch of 4x4 cells to descend by the point, a single slot picked by the
    root, and all sixteen cells followed by the next node. An id is written as the base of the
    ids plus the cell value and the node's child offset, times the header's scale. */
-extern "C" int f_0c61fc(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
+extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
     short *cell = t->block + (h & 0x3ff) * 16;
@@ -123,13 +123,13 @@ extern "C" int f_0c61fc(PolyTree *t, int *out, int root, Rect *r, float x, float
                 *out++ = t->ids + (cell[i] + n->child) * t->hdr->scale;
             depth++;
             n++;
-            return f_0c61fc(t, out, root, r, x, z, n, depth) + 16;
+            return PolyTreeGatherNode(t, out, root, r, x, z, n, depth) + 16;
         }
         if (code == 0xf800) {
             int k = cell[root];
             if (k < 0)
                 return 0;
-            return f_0c61fc(t, out, root, r, x, z, &t->node[k + n->child], depth);
+            return PolyTreeGatherNode(t, out, root, r, x, z, &t->node[k + n->child], depth);
         }
         int lv = (short)h >> 10;
         if (lv > 0) {
@@ -161,21 +161,21 @@ extern "C" int f_0c61fc(PolyTree *t, int *out, int root, Rect *r, float x, float
     c.x = r->x + i * c.w;
     c.z = r->z + j * c.h;
     depth++;
-    return f_0c61fc(t, out, root, &c, x, z, &t->node[k + n->child], depth);
+    return PolyTreeGatherNode(t, out, root, &c, x, z, &t->node[k + n->child], depth);
 }
 
-/* @draft 0x0c644c us f_0c644c
+/* @draft 0x0c644c us PolyTreeLeafDepthNode
    DRAFT: full logic; 72/77 words differ, size 300 vs 308. Retail clamps the two cell
    indices with `max` against one fresh zero register set before the level test (move t5,
    zero, hoisted above the branch); here cse2 reuses the level register (known 0 on that
    path) as the zero, so that word is missing and the registers shift. With the compiler
    flag -fno-rerun-cse-after-loop the zero is a fresh register (size 308, 54/77 differ) but
-   then it is loaded twice and 6 f_0c61fc words get worse, so the flag is not used. Tried:
+   then it is loaded twice and 6 PolyTreeGatherNode words get worse, so the flag is not used. Tried:
    early return, level in a variable, MAX macro, zero variable, bitfield accesses.
    WHAT IT DOES: Finds the leaf under a point: at a branch, picks the cell of its 4x4 grid
    holding the point and descends into its child (0 when the cell has none); at a leaf,
    returns the depth reached. */
-extern "C" int f_0c644c(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
+extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
 {
     short h = *(short *)n;
     short *cell = t->block + (h & 0x3ff) * 16;
@@ -200,16 +200,16 @@ extern "C" int f_0c644c(PolyTree *t, Rect *r, Node *n, int depth, float x, float
         if (k >= 0) {
             c.x = r->x + i * c.w;
             c.z = r->z + j * c.h;
-            ret = f_0c644c(t, &c, &t->node[k + n->child], depth + 1, x, z);
+            ret = PolyTreeLeafDepthNode(t, &c, &t->node[k + n->child], depth + 1, x, z);
         }
     }
     return ret;
 }
 
-/* @implements 0x0c6580 us f_0c6580
+/* @implements 0x0c6580 us PolyTreeGather
    WHAT IT DOES: Gathers the polygon ids under a point from one root (0 when the point is
    outside the tree or the root does not exist); returns how many were written. */
-extern "C" int f_0c6580(PolyTree *t, int *out, int root, float x, float z)
+extern "C" int PolyTreeGather(PolyTree *t, int *out, int root, float x, float z)
 {
     TreeHdr *h = t->hdr;
     int n = 0;
@@ -222,16 +222,16 @@ extern "C" int f_0c6580(PolyTree *t, int *out, int root, float x, float z)
         if (r.z + r.h <= z) return n;
         if (h->roots != 0 && root >= h->roots)
             return n;
-        n = f_0c61fc(t, out, root, &r, x, z, t->node, 0);
+        n = PolyTreeGatherNode(t, out, root, &r, x, z, t->node, 0);
         return n;
     }
     return n;
 }
 
-/* @implements 0x0c6630 us f_0c6630
+/* @implements 0x0c6630 us PolyTreeLeafDepth
    WHAT IT DOES: Finds the depth of the leaf under a point from one root (-1 when the point
    is outside the tree or the root does not exist). */
-extern "C" int f_0c6630(PolyTree *t, int root, float x, float z)
+extern "C" int PolyTreeLeafDepth(PolyTree *t, int root, float x, float z)
 {
     TreeHdr *h = t->hdr;
     int n = -1;
@@ -254,7 +254,7 @@ extern "C" int f_0c6630(PolyTree *t, int root, float x, float z)
         Node *p = t->node;
         if (t->hdr->roots)
             p += root;
-        n = f_0c644c(t, &r, p, 0, x, z);
+        n = PolyTreeLeafDepthNode(t, &r, p, 0, x, z);
         return n;
     }
     return n;
