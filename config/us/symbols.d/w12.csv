@@ -1,2 +1,4 @@
 addr,name,evidence
 0x1b6ed4,_ZNSs4_Rep11_S_terminalE,"std::string::_Rep::_S_terminal: the byte c_str() stores after the text (lbu then sb at data+length in 0x1319f0)"
+0x135a94,_ZNSt6localeC1ERKS_,"locale copy constructor: 0x13551c copies the stream's locale (jal at 0x13558c) before use_facet<ctype>"
+0x136c94,_ZNSt6localeD1Ev,"locale destructor: 0x13551c destroys that temporary locale (jal at 0x1355a0 and on the unwind path 0x135704)"
