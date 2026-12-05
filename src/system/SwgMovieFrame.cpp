@@ -55,11 +55,11 @@ static inline void Mul(Matrix &dst, const Matrix &p, const Matrix &q)
     dst.a = p.a * q.a + p.c * q.b;
     dst.c = p.a * q.c + p.c * q.d;
     dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
+    dst.m15 = 1.0f;
+    dst.m10 = 1.0f;
     dst.b = p.b * q.a + p.d * q.b;
     dst.d = p.b * q.c + p.d * q.d;
     dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
-    dst.m15 = 1.0f;
-    dst.m10 = 1.0f;
 }
 static inline void Invert(Matrix &dst, const Matrix &p)
 {
@@ -548,7 +548,7 @@ void MovieController::Draw()
         f_15bee8(child, m308);
 }
 
-/* @draft 0x160dec us _ZN3swg15MovieController8f_160decEPKNS_6RecordEPi
+/* @implements 0x160dec us _ZN3swg15MovieController8f_160decEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: draws a placed list of shapes under the clip's world matrix and
    colour transform composed with the ones the placing record names.
    HOW: the command's list is a count followed by records linked by offsets; each is drawn through
@@ -567,8 +567,7 @@ void MovieController::f_160dec(const Record *cmd, int *cur)
     if (!cur)
         cur = (int *)cmd;
     Mul(t, world, *GetMatrix((const Record *)cur));
-    const Cxform *c = GetCxform((const Record *)cur);
-    worldCx.Compose(c, &pp->cxform);
+    worldCx.Compose(GetCxform((const Record *)cur), &pp->cxform);
     if (owner->m280)
         f_15c2a4(owner, pp, &world, cmd->w[4]);
     for (int i = 0; i < list[0]; i++) {
@@ -577,7 +576,7 @@ void MovieController::f_160dec(const Record *cmd, int *cur)
     }
 }
 
-/* @draft 0x16137c us _ZN3swg15MovieController8f_16137cEPKNS_6RecordEPi
+/* @implements 0x16137c us _ZN3swg15MovieController8f_16137cEPKNS_6RecordEPi
    WHAT IT DOES: draw kind: draws a placed list of shapes through the renderer's list call, under
    the clip's world matrix composed with the placing record's and with the matrix the command's
    list names.
@@ -598,8 +597,7 @@ void MovieController::f_16137c(const Record *cmd, int *cur)
     if (!cur)
         cur = (int *)cmd;
     Mul(t, world, *GetMatrix((const Record *)cur));
-    const Cxform *c = GetCxform((const Record *)cur);
-    worldCx.Compose(c, &pp->cxform);
+    worldCx.Compose(GetCxform((const Record *)cur), &pp->cxform);
     const Matrix *m = data.file->matrices + list[1];
     Mul(pp->matrix, t, *m);
     if (owner->m280)
@@ -627,8 +625,7 @@ void MovieController::f_1616d8(const Record *cmd, int *cur)
     if (!cur)
         cur = (int *)cmd;
     Mul(p.matrix, world, *GetMatrix((const Record *)cur));
-    const Cxform *c = GetCxform((const Record *)cur);
-    worldCx.Compose(c, &p.cxform);
+    worldCx.Compose(GetCxform((const Record *)cur), &p.cxform);
     if (owner->m280)
         f_15c2a4(owner, &p, &world, cmd->w[4]);
     float saved = p.matrix.depth;
@@ -662,8 +659,7 @@ void MovieController::f_161950(const Record *cmd, int *cur)
         cur = (int *)cmd;
     Mul(t, world, *GetMatrix((const Record *)cur));
     Mul(p.matrix, t, *(data.file->matrices + r->w[4]));
-    const Cxform *cx = GetCxform((const Record *)cur);
-    worldCx.Compose(cx, &p.cxform);
+    worldCx.Compose(GetCxform((const Record *)cur), &p.cxform);
     if (owner->m280)
         f_15c2a4(owner, &p, &world, cmd->w[4]);
     owner->loader->l36(owner->renderer, b, &p.matrix);

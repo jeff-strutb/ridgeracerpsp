@@ -53,11 +53,11 @@ static inline void Mul(Matrix &dst, const Matrix &p, const Matrix &q)
     dst.a = p.a * q.a + p.c * q.b;
     dst.c = p.a * q.c + p.c * q.d;
     dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
+    dst.m15 = 1.0f;
+    dst.m10 = 1.0f;
     dst.b = p.b * q.a + p.d * q.b;
     dst.d = p.b * q.c + p.d * q.d;
     dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
-    dst.m15 = 1.0f;
-    dst.m10 = 1.0f;
 }
 static inline void Invert(Matrix &dst, const Matrix &p)
 {
