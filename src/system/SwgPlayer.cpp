@@ -3129,9 +3129,9 @@ void f_0632d8(void *o, void *a)
 void *f_06396c(void *o)
 {
     void *p = f_05db08(16);
-    *(void **)p = D_1a4270;
-    int a = W(o, 8);
     int b = W(o, 12);
+    int a = W(o, 8);
+    *(void **)p = D_1a4270;
     W(p, 8) = a;
     W(p, 12) = b;
     W(p, 4) = 0;
