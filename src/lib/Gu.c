@@ -76,7 +76,7 @@ void f_118a88(void);
 struct GuRec16 {
     char pad0;
     unsigned char b1, b2, b3, b4, b5, b6, b7;
-    char pad1[3];
+    unsigned char b8, b9, b10;
     unsigned char b11, b12, b13, b14, b15;
 };
 extern struct GuRec16 D_1b3ca4[];
@@ -96,6 +96,9 @@ int sceKernelCreateEventFlag(const char *name, int attr, unsigned int bits, void
 extern char D_1b38d0[];
 void f_115c84(void);
 
+extern int D_1b3c44[8];
+extern int D_1b3c64[8];
+extern int D_1b3c84[8];
 
 /* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
@@ -979,6 +982,35 @@ void f_118560(int i, float *p, float x, float y)
     GuPutFloatCommand(r->b7, p[2]);
 }
 
+/* @implements 0x1185dc us f_1185dc
+   WHAT IT DOES: Sends a 24 bit value v to the commands of record i of the 16 byte table that the bits of mode select (1: byte 8, 2: byte 9, 3: both, 4: byte 10, 6: bytes 9 and 10).
+   HOW: switch over the mode.
+   WAITS: no
+   entry: i, mode, v; exit: none */
+void f_1185dc(int i, int mode, int v)
+{
+    int w = v & 0xffffff;
+    switch (mode) {
+    case 1:
+        GuPutCommand(D_1b3ca4[i].b8, w);
+        break;
+    case 2:
+        GuPutCommand(D_1b3ca4[i].b9, w);
+        break;
+    case 3:
+        GuPutCommand(D_1b3ca4[i].b8, w);
+        GuPutCommand(D_1b3ca4[i].b9, w);
+        break;
+    case 4:
+        GuPutCommand(D_1b3ca4[i].b10, w);
+        break;
+    case 6:
+        GuPutCommand(D_1b3ca4[i].b9, w);
+        GuPutCommand(D_1b3ca4[i].b10, w);
+        break;
+    }
+}
+
 /* @implements 0x1186c8 us f_1186c8
    WHAT IT DOES: Sets the clear-colour like pair: stores a in the current context at +88, sends command 194 with three packed bytes and command 195 with a, then refreshes.
    HOW: b << 16 | c << 8 | d.
@@ -1086,6 +1118,23 @@ void f_1188d8(int a)
 void f_118928(void)
 {
     GuPutCommand(204, 0);
+}
+
+/* @draft 0x118948 us f_118948
+   NOTE: 1 word: retail issues `lui v0,0xf` before `srl s0,s0,8` for the upper-part computation, ours the reverse (sched1 tie, not worked out).
+   WHAT IT DOES: Sends three commands whose numbers come from three eight entry tables indexed by i: a 24 bit value, an upper part merged with c, and the two highest-bit numbers of a and b packed; then refreshes.
+   HOW: f_115a84 gives the highest set bit of a value.
+   WAITS: no
+   entry: i, a, b, c, d; exit: none */
+void f_118948(int i, int a, int b, int c, int d)
+{
+    int p = f_115a84(a);
+    int q = f_115a84(b);
+    int hi = (d >> 8) & 0xf0000;
+    GuPutCommand(D_1b3c44[i], d & 0xffffff);
+    GuPutCommand(D_1b3c64[i], hi | c);
+    GuPutCommand(D_1b3c84[i], (q << 8) | p);
+    f_118a88();
 }
 
 /* @implements 0x118a20 us f_118a20
