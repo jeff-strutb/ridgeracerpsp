@@ -100,6 +100,7 @@ extern int D_1b3c44[8];
 extern int D_1b3c64[8];
 extern int D_1b3c84[8];
 
+
 /* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
    HOW: stores the 16 bit id in the 16 entry history ring (signed modulo, as written), calls the
@@ -477,6 +478,183 @@ void f_116648(int id)
         sceKernelWaitEventFlag(s->kernelEventFlag, 1, 0, 0, 0);
         sceKernelClearEventFlag(s->kernelEventFlag, ~1);
     }
+}
+
+/* @implements 0x1166d4 us f_1166d4
+   WHAT IT DOES: Enables one of the 22 GU states (sceGuEnable): sends the state's command with 1 (the scissor test and the clip plane have code of their own) and sets the state's bit in D_28289c.
+   HOW: switch over the state number.
+   WAITS: no
+   entry: state; exit: none */
+void f_1166d4(int state)
+{
+    switch (state) {
+    case 0:
+        GuPutCommand(34, 1);
+        break;
+    case 1:
+        GuPutCommand(35, 1);
+        break;
+    case 2:
+        D_282724[D_28288c].m0[3] = 1;
+        GuPutCommand(212, (D_282724[D_28288c].m0[5] << 10) | D_282724[D_28288c].m0[4]);
+        GuPutCommand(213, (D_282724[D_28288c].m0[7] << 10) | D_282724[D_28288c].m0[6]);
+        break;
+    case 3:
+        GuPutCommand(36, 1);
+        break;
+    case 4:
+        GuPutCommand(33, 1);
+        break;
+    case 5:
+        GuPutCommand(29, 1);
+        break;
+    case 6:
+        GuPutCommand(32, 1);
+        break;
+    case 7:
+        GuPutCommand(31, 1);
+        break;
+    case 8:
+        GuPutCommand(28, 1);
+        break;
+    case 9:
+        GuPutCommand(30, 1);
+        break;
+    case 10:
+        GuPutCommand(23, 1);
+        break;
+    case 11:
+        GuPutCommand(24, 1);
+        break;
+    case 12:
+        GuPutCommand(25, 1);
+        break;
+    case 13:
+        GuPutCommand(26, 1);
+        break;
+    case 14:
+        GuPutCommand(27, 1);
+        break;
+    case 15:
+        GuPutCommand(37, 1);
+        break;
+    case 16:
+        GuPutCommand(38, 1);
+        break;
+    case 17:
+        GuPutCommand(39, 1);
+        break;
+    case 18:
+        GuPutCommand(40, 1);
+        break;
+    case 19:
+        GuPutCommand(81, 1);
+        break;
+    case 20:
+        GuPutCommand(56, 1);
+        break;
+    case 21:
+        {
+            struct GuContext *c = &D_282724[D_28288c];
+            int t = c->m0[12];
+            c->m0[11] = 0x10000;
+            GuPutCommand(201, t | 0x10000);
+        }
+        break;
+    }
+    if (state < 22)
+        D_28289c |= 1 << state;
+}
+
+/* @implements 0x116898 us f_116898
+   WHAT IT DOES: Disables one of the 22 GU states (sceGuDisable): as f_1166d4 with 0, clearing the bit.
+   HOW: switch over the state number.
+   WAITS: no
+   entry: state; exit: none */
+void f_116898(int state)
+{
+    int *blk = D_2828a0;
+    switch (state) {
+    case 0:
+        GuPutCommand(34, 0);
+        break;
+    case 1:
+        GuPutCommand(35, 0);
+        break;
+    case 2:
+        {
+            int h = blk[7] - 1;
+            int w = blk[6] - 1;
+            D_282724[D_28288c].m0[3] = 0;
+            GuPutCommand(212, 0);
+            GuPutCommand(213, (h << 10) | w);
+        }
+        break;
+    case 3:
+        GuPutCommand(36, 0);
+        break;
+    case 4:
+        GuPutCommand(33, 0);
+        break;
+    case 5:
+        GuPutCommand(29, 0);
+        break;
+    case 6:
+        GuPutCommand(32, 0);
+        break;
+    case 7:
+        GuPutCommand(31, 0);
+        break;
+    case 8:
+        GuPutCommand(28, 0);
+        break;
+    case 9:
+        GuPutCommand(30, 0);
+        break;
+    case 10:
+        GuPutCommand(23, 0);
+        break;
+    case 11:
+        GuPutCommand(24, 0);
+        break;
+    case 12:
+        GuPutCommand(25, 0);
+        break;
+    case 13:
+        GuPutCommand(26, 0);
+        break;
+    case 14:
+        GuPutCommand(27, 0);
+        break;
+    case 15:
+        GuPutCommand(37, 0);
+        break;
+    case 16:
+        GuPutCommand(38, 0);
+        break;
+    case 17:
+        GuPutCommand(39, 0);
+        break;
+    case 18:
+        GuPutCommand(40, 0);
+        break;
+    case 19:
+        GuPutCommand(81, 0);
+        break;
+    case 20:
+        GuPutCommand(56, 0);
+        break;
+    case 21:
+        {
+            struct GuContext *c = &D_282724[D_28288c];
+            int t = c->m0[12];
+            c->m0[11] = 0;
+            GuPutCommand(201, t);
+        }
+        break;
+    }
+    if (state < 22)
+        D_28289c &= ~(1 << state);
 }
 
 /* @implements 0x116a44 us GuGetStatus
