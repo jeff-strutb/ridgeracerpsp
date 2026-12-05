@@ -4006,7 +4006,12 @@ extern "C" void *f_066e94(void *unused, void *a1) {
 }
 
 /* @draft 0x066e1c us f_066e1c
-   WHAT IT DOES: allocates a 40-byte node and, when the address of its sub-object at offset 16 is non-null, copy-constructs the source's five words and the counted pointer there (bumping the count when the pointer is non-null). Returns the node. */
+   WHAT IT DOES: allocates a 40-byte node and, when the address of its sub-object at offset 16 is non-null, copy-constructs the source's five words and the counted pointer there (bumping the count when the pointer is non-null). Returns the node.
+   Remaining difference (15/30 words): which base each store uses. Retail writes w1 through the
+   tested node+16 register (t1) and every other word through the node (a3: 16, 24 .. 36);
+   ours writes w0 through the node and the rest through node+16 (the constructor's this), with
+   the two registers swapped (node+16 a3, node t1). The same base choice as f_066f5c; the pair
+   case f_066fe0 (w0 via the node, w1 via this) matches retail. */
 struct Six066e1c {
     int w0, w1, w2, w3, w4; int *cnt;
     static void *operator new(unsigned, void *q) throw() { return q; }
@@ -4298,24 +4303,30 @@ void f_05c8d0(char **a0, char **a1) {
     f_05c950(a0, endA, endA, B, endB);
 }
 
-/* @draft 0x052788 us f_052788
-   WHAT IT DOES: releases the reference slot at this + index*8 + 296 and reloads it from the
-   node held at +332 of the object, bumping the refcount of the new block.
-   Remaining difference: not yet compared. */
-void f_052788(char *a0, unsigned a1) {
-    char *s3 = a0 + (a1 << 3);
-    char *s1 = s3 + 296;
-    char *v0 = *(char **)(a0 + 332);
-    char *s0 = *(char **)(v0 + 4);
-    char *s2 = s0 + 8;
-    if (s1 == s2) return;
-    SwgHandleReset(s1);
-    *(char **)s1 = *(char **)(s0 + 8);
-    char *v1 = *(char **)(s2 + 4);
-    if (v1) {
-        *(char **)(s1 + 4) = v1;
-        ++*(int *)v1;
-    }
+/* @implements 0x052788 us SwgLoadTopHandle
+   WHAT IT DOES: copies the counted handle held by the top node of the tree at +328 (header at
+   +332, top node = header->parent) into the handle slot this + index*8 + 296: resets the slot,
+   copies the object and count pointers and bumps the count when set; nothing when the slot is
+   the node's own handle.
+   HOW: the top-node iterator is a 16-byte local whose node word is written twice (header, then
+   top node) and never read, as in 0x0552c4 and 0x052720; it and the node link are int, so the
+   load of the link may read the first store and flow keeps both. The count pointer is stored
+   before its test (handle copy).
+   WAITS: no
+   entry: a0 = object, a1 = slot index */
+struct Handle052788 { char *object; int *count; };
+void SwgLoadTopHandle(char *a0, unsigned index) {
+    Handle052788 *slot = (Handle052788 *)(a0 + (index << 3) + 296);
+    int it[4];
+    it[0] = *(int *)(a0 + 332);
+    int top = *(int *)(it[0] + 4);
+    it[0] = top;
+    Handle052788 *src = (Handle052788 *)(top + 8);
+    if (slot == src) return;
+    SwgHandleReset(slot);
+    slot->object = src->object;
+    slot->count = src->count;
+    if (slot->count) ++*slot->count;
 }
 
 /* @implements 0x05cbd4 us RbTreeIteratorIncrement
@@ -4417,27 +4428,37 @@ unsigned char TaggedIteratorLess(char *, void *);
 void SwgObjectDelete(void *);
 
 /* @draft 0x061c7c us f_061c7c
-   WHAT IT DOES: copies the 8-byte entries from the first argument up to the second into the
-   destination array, bumping the reference count of each copied second word. */
-void *f_061c7c(char *first, char *last, char *d) {
-    if (first == last) return d;
-    char *p = first;
-    do {
-        if (d) {
-            char *s = *(char **)(p + 4);
-            *(char **)(d + 4) = s;
-            *(char **)d = *(char **)p;
-            if (s) (*(int *)s)++;
-        }
-        p += 8;
-        d += 8;
-    } while (p != last);
+   WHAT IT DOES: copies the counted handles in [first, last) into the uninitialized array d,
+   bumping each copied count, and returns the end of the copies (uninitialized_copy).
+   HOW: the library loop `for (; first != last; ++first, ++d) construct(d, *first)` with a
+   placement operator new declared throw(), whose null check is retail's test of d; the inline
+   construct's reference to *first is retail's second pointer (v1).
+   Remaining difference (16/19 words, 68 vs 76 bytes): retail keeps three registers, first (a0),
+   a copy of it used for the loads (v1, set from first at entry and from first+8 in the bne delay
+   slot) and first+8 (v0); ours does the loads from a0 and dbr makes the d test a beqzl. Same
+   bytes as the earlier explicit loop; where retail's extra copy comes from is not found. */
+struct Handle061c7c {
+    char *object;
+    int *count;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    Handle061c7c(const Handle061c7c &o) : object(o.object), count(o.count) { if (count) ++*count; }
+};
+static inline void Construct061c7c(Handle061c7c *p, const Handle061c7c &v) { new (p) Handle061c7c(v); }
+Handle061c7c *f_061c7c(Handle061c7c *first, Handle061c7c *last, Handle061c7c *d) {
+    for (; first != last; ++first, ++d) Construct061c7c(d, *first);
     return d;
 }
 
 /* @draft 0x060ac4 us f_060ac4
    WHAT IT DOES: if the count stored at -4 of the buffer is positive, calls f_060920 on the
-   object with zero arguments; then stores -1 at -4 of the buffer. */
+   object with zero arguments; then stores -1 at -4 of the buffer (string _M_leak_hard: mutate
+   when shared, then mark leaked).
+   Remaining difference (11/20 words): block order only. Retail places the call arm after the
+   epilogue (bgtz to it, j back), so bb-reorder saw the call arm below 50%; ours keeps it inline
+   because the branch estimate (bp dump) is 61.7% for the call arm, the Dempster-Shafer
+   combination of the opcode "values are positive" heuristic (21% for the <= 0 jump) and the call
+   heuristic (70%). Retail's test must have escaped the opcode heuristic (which fires on a signed
+   compare with 0, 1 or -1); spelling not found. */
 void f_060ac4(char **s) {
     char *v = *s;
     if (*(int *)(v - 4) > 0) {
@@ -4502,7 +4523,11 @@ void ASString_dtor(char *s) {
 
 /* @draft 0x061be0 us f_061be0
    WHAT IT DOES: allocates n four-byte elements and copies the bytes from the first pointer up to
-   the second into them with memmove; returns the new block. */
+   the second into them with memmove; returns the new block.
+   Remaining difference (21/22 words, 84 vs 88 bytes): retail copies `last` into s0 and subtracts
+   in place (move s0,a3; subu s0,s0,s1) with first in s1 and the block in s2; ours combines the
+   argument copy into the subtract (subu s0,a3,a2 in the call's delay slot), first in s2, block
+   in s1. Not analysed further. */
 void *f_061be0(void *self, unsigned n, char *first, char *last) {
     (void)self;
     unsigned count = (unsigned)(last - first);
@@ -4827,10 +4852,10 @@ inline void *vc9(char *obj) {
 }
 
 struct NumB {
-    void *vt; int z; char b;
+    void *vt; int z; unsigned char b;
     static void *operator new(unsigned n) { return SwgObjectNew(n); }
     static void operator delete(void *p) { SwgObjectDelete(p); }
-    NumB(char x) { vt = (void *)ASBooleanVtable; b = x; z = 0; }
+    NumB(unsigned char x) { vt = (void *)ASBooleanVtable; b = x; z = 0; }
 };
 struct Ref0 { int a, b; ~Ref0() {} };
 struct H { int a; int *rc; H(const H &o) { a = o.a; rc = o.rc; if (rc) ++*rc; } };
@@ -4955,7 +4980,12 @@ Ref f_06aba4(void) {
 }
 
 /* @draft 0x066f5c us f_066f5c
-   WHAT IT DOES: allocates a 44-byte tree node and copy-constructs the 28-byte value (six words plus a refcounted pointer) at node+16 from the source, incrementing the refcount. */
+   WHAT IT DOES: allocates a 44-byte tree node and copy-constructs the 28-byte value (six words plus a refcounted pointer) at node+16 from the source, incrementing the refcount.
+   Remaining difference (21/33 words, 128 vs 132 bytes): retail tests node+16 in a register that
+   dies at the test (v0) and writes every word off the node pointer (16(t0) .. 40(t0)); ours
+   writes through the constructor's this, the register of the tested value (cse's canonical
+   register of the node+16 equivalence: 00.rtl this = reg 190 <- 185 <- 188), so the stores are
+   4(t0) .. 24(t0) off node+16. Retail's this was not that register; spelling not found. */
 N *f_066f5c(int unused, V *src) {
     N *n = (N *)SwgHeapAlloc(44);
     new (&n->v) V(*src);
@@ -5111,12 +5141,19 @@ Ref f_06aab8(char *obj) {
 }
 
 /* @draft 0x0692fc us f_0692fc
-   WHAT IT DOES: byte property accessor: when the flag is clear returns the byte at +171 of the object at +44 wrapped in a new value object, otherwise sets that byte from a virtual call and clears the reference. */
+   WHAT IT DOES: byte property accessor: when the flag is clear returns the byte at +171 of the object at +44 wrapped in a new value object, otherwise sets that byte from a virtual call and clears the reference.
+   The byte is unsigned char (retail lbu) and NumB takes unsigned char: with a char parameter
+   the promoted argument is sign-extended and combine makes the load lb (f_069d48 is EXACT with
+   either).
+   Remaining difference (32/49 words, 192 vs 196 bytes): the hidden return pointer is s3 and the
+   object s2 (retail s2 and s3), and retail fills the first SwgHandleInit call's delay slot with
+   the constructor's `sw zero,4(v0)` where ours leaves a nop; the same unfilled-slot case as
+   f_0693c0 (two calls with different EH regions). */
 Ref0 f_0692fc(char *obj, int a2) {
-    char *x = (char *)vc9(obj);
+    unsigned char *x = (unsigned char *)vc9(obj);
     Ref0 r;
     if (!a2) {
-        NumB *n = new NumB((unsigned char)x[171]);
+        NumB *n = new NumB(x[171]);
         SwgHandleInit(&r, n);
         return r;
     }
