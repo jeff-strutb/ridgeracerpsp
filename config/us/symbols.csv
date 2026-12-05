@@ -762,3 +762,260 @@ addr,name,evidence
 0x002c50,_ZN6Elem284LoadEh,"FileLoaderLoad as a member of the sub player in src/sequence/SequenceManager.cpp"
 0x002be8,_ZN6Elem287ReleaseEv,"FileLoaderRelease as a member of the sub player in src/sequence/SequenceManager.cpp"
 0x002e5c,_ZN6Elem284DataEv,"FileLoaderData as a member of the sub player in src/sequence/SequenceManager.cpp"
+0x00612c,_ZN9CSaveData11InitRequestEv,src/system/SaveData.cpp: clears the save data request and fills the dialog common settings
+0x0061a0,_ZN9CSaveData9SetBufferEPvii,src/system/SaveData.cpp: sets the buffer the saved game is written from or read into
+0x0061b0,_ZN9CSaveData8SetTextsEPKcS1_S1_,"src/system/SaveData.cpp: sets the game title, the save title and the details the system shows"
+0x006260,_ZN9CSaveData7SetIconEPvi,src/system/SaveData.cpp: sets the icon image shown for the save
+0x006274,_ZN9CSaveData15SetAnimatedIconEPvi,src/system/SaveData.cpp: sets the animated icon shown for the save
+0x006288,_ZN9CSaveData13SetBackgroundEPvi,src/system/SaveData.cpp: sets the background picture shown behind the save
+0x00629c,_ZN9CSaveData20ClearBackgroundSoundEv,src/system/SaveData.cpp: gives the save no background sound
+0x006394,_ZN9CSaveData15PrepareAutoLoadEi,src/system/SaveData.cpp: prepares an automatic load of one slot
+0x0063b4,_ZN9CSaveData15PrepareAutoSaveEi,src/system/SaveData.cpp: prepares an automatic save to one slot
+0x0063d8,_ZN9CSaveData11PrepareLoadEi,src/system/SaveData.cpp: prepares a load of one slot through the dialog
+0x0063fc,_ZN9CSaveData11PrepareSaveEi,src/system/SaveData.cpp: prepares a save to one slot through the dialog
+0x006420,_ZN9CSaveData15PrepareLoadListEii,src/system/SaveData.cpp: prepares a load dialog listing count slots from first
+0x0064dc,_ZN9CSaveData15PrepareSaveListEii,src/system/SaveData.cpp: prepares a save dialog listing count slots from first
+0x006658,_ZN9CSaveData16PrepareSizeQueryEv,src/system/SaveData.cpp: switches the request to the size query mode
+0x006664,_ZN9CSaveData10OpenDialogEv,src/system/SaveData.cpp: opens the system save data dialog with the prepared request
+0x006680,_ZN9CSaveData10StepDialogEv,"src/system/SaveData.cpp: advances the save data dialog one frame, returns 1 once closed"
+0x006728,_ZN9CSaveData14OnDialogClosedEv,src/system/SaveData.cpp: empty; called by every Step* of the memory stick when the dialog has closed
+0x01c7a4,_ZN6CSound16SetVolumePercentEii,src/sound/Sound.cpp: sets one of the eight volumes to a percentage of its default
+0x00600c,ClearStickInserted,src/system/MemoryStickEvent.c: forgets that a memory stick was inserted
+0x237d00,g_savedGameCopy,src/sequence/GameSaveData.cpp: copy of g_gameSaveData taken at the last save or load; HasUnsavedChanges compares them byte by byte
+0x23bab4,g_replaySaveData,src/sequence/GameSaveData.cpp: the replay or ghost object a memory stick request streams (CReplaySaveData constructed by this file static init)
+0x1e38f4,g_saveDataDialog,src/sequence/GameSaveData.cpp: the CSaveData request object every memory stick Start*/Step* drives
+0x2301d4,g_menuPackage,"src/sequence/GameSaveData.cpp: package searched for Icon0, Icon1 and Pic for the save dialog (StartSave uses the MainMenuSwg entries)"
+0x1d1654,g_gameTitleText,src/sequence/GameSaveData.cpp: per language game title text: GameTitle returns it indexed by GetLanguage()
+0x1d1670,g_saveTitleText,src/sequence/GameSaveData.cpp: per language title of the saved game: CGameSaveData::Text1 returns it indexed by GetLanguage()
+0x1d168c,g_replayTitleText,src/sequence/GameSaveData.cpp: per language title of a replay: CReplaySaveData::Text1
+0x1d16a8,g_replaySavedataTitleText,src/sequence/GameSaveData.cpp: per language savedata title passed to SetTexts by the replay and ghost saves
+0x1d16c4,g_saveDetailText,"src/sequence/GameSaveData.cpp: per language detail format: CGameSaveData::Text2/CReplaySaveData::Text2, and the sprintf format of the save details with name and distance"
+0x1d16e0,g_defaultPlayerNames,src/sequence/GameSaveData.cpp: ten seven character default names; InitNewGame picks one with the game mode job random number
+0x110f58,nuSoundStreamStart,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamStart ERROR CODE (Start)
+0x111160,nuSoundStreamReady,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamReady ERROR CODE (Ready)
+0x1117d0,nuSoundStreamFadeStart,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeStart ERROR CODE
+0x111acc,nuSoundStreamStartPreLoad,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamStartPreLoad ERROR CODE
+0x111ae8,nuSoundStreamFadeStartPreLoad,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeStartPreLoad ERROR CODE
+0x1115ac,nuSoundStreamSetPlayCursor,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamSetPlayCursor ERROR CODE
+0x111228,nuSoundStreamGo,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamGo ERROR CODE
+0x111868,nuSoundStreamFadeGo,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeGo ERROR CODE
+0x1112b0,nuSoundStreamFadeOut,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamFadeOut ERROR CODE
+0x111030,nuSoundStreamStop,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamStop ERROR CODE
+0x1110c8,nuSoundStreamSetPause,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamSetPause ERROR CODE (PausOn/PausOff)
+0x111774,nuSoundStreamChangeVolume,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundStreamChangeVolume ERROR CODE
+0x1113e4,nuSoundGetParam,src/sound/StreamBase.cpp: the error string logged when this call fails: nuSoundGetParam ERROR CODE (GetPlayCursor)
+0x242ca0,g_streamData,src/sound/StreamManager.cpp: set by CStreamManager to a new CStreamData (the stream data packs)
+0x242ca4,g_streamState,src/sound/StreamManager.cpp: set to a new CStreamState whose ready flag every Stream start checks
+0x1a936c,g_packHeaderFlags,src/sound/StreamBase.cpp: per pack nonzero when the pack has its own header data (SetupEntryHeader tests it)
+0x1a93a4,g_packFileNames,src/sound/StreamBase.cpp: the pack file names SelectPack copies by pack number
+0x111900,StreamCursorToTime,src/sound/StreamChannels.c: converts a play cursor (16 sample blocks of 28 bytes) into a time from the stream rate; GetRemaining subtracts it from the length
+0x111b0c,IsDiscOut,"src/sound/Bgm.cpp: CBgm compares the result with 1 and logs ""StreamInterface: No Disc!""; src/sound/StreamChannelThreads.c returns the UMD check value"
+0x240740,g_carDataBase,"src/sound/Bgm.cpp: the database read for the columns ""BgmPackman"", ""Grade"", ""EffectType"", ""PanelType"" of a car record (src/race/CarBuffer.cpp)"
+0x2407d0,g_raceDataBase,"src/sound/Bgm.cpp: the database read for the ""SequenceNumber"" column of the current race record"
+0x240910,g_comCarCount,"src/sound/Bgm.cpp: logged as ""Invalid ComCar Num"" when not above 0 before the first computer car is read"
+0x0dad68,GetEventParam,"src/race/EventData.cpp: the i-th value of the event's parameter of the given key, or 0 when it has fewer"
+0x0dae44,EventIsActiveOnLap,"src/race/EventData.cpp: whether the event is active on a lap, by its lap parameter"
+0x0da41c,LoadEventBlock,src/race/EventData.cpp: takes an event file: turns its event offsets into pointers and allocates a work word per event
+0x0da4c0,FreeEventBlock,src/race/EventData.cpp: frees the work words and empties the list
+0x0d2ef0,CreateEventWorks,src/race/EventJob.cpp: builds the work objects of every kind from a set of event data
+0x0d37bc,StopEventWorks,src/race/EventJob.cpp: stops every work object of every kind and frees the arrays
+0x0d3b2c,UpdateEventWorks,src/race/EventJob.cpp: updates every work object of every kind for a frame
+0x0d3d94,ResetEventWorkCameraCuts,src/race/EventJob.cpp: resets the work objects of the kinds that keep a camera cut counter
+0x0e764c,ResetCourseEmitters,src/race/CourseEmitterReset.c: marks all four emitters of the list as unused
+0x0e766c,CourseEmittersStop,"src/race/CourseEmitterReset.c: the course stop hook for the emitter list, nothing to release"
+0x0e7674,CourseEmittersStep,"src/race/CourseEmitterReset.c: the course per frame hook for the emitter list, nothing to do"
+0x23f7f8,g_courseLength,"src/race/EventBuffer.cpp: every event position is wrapped into it (EventListEventEnd), it is the loop length of the course"
+0x27eac0,g_courseEmitters,"src/race/EventBuffer.cpp: the emitter list the course start, stop and step hooks take"
+0x1d4a5c,g_eventEvalHandlers,"src/race/EventBuffer.cpp: per event type function called with the buffer each frame, returns its score"
+0x1d4b7c,g_eventReleaseHandlers,src/race/EventBuffer.cpp: per event type function called with the buffer when it is released
+0x25417c,g_eventDataMgr,src/race/EventBuffer.cpp: the global Map::CEventDataMgr (course event data)
+0x0cc8c8,CViewInSphere,"src/system/CameraView.cpp: CView::InSphere, tagged _ZN5CView8InSphere without its signature; plain alias for callers that pass the view as a pointer"
+0x0d8114,CExcelDataAt,"src/race/MapEnv.cpp: Map::CExcelData::At, tagged without its signature; plain alias for callers that pass the object as a pointer"
+0x0cdbc4,TransposeMatrixRotation,src/system/ViewProjection.cpp: writes the transpose of a matrix rotation part as a full matrix with no translation
+0x0dacd4,GetEventRotation,src/race/EventData.cpp: the event rotation (zero without flag 1)
+0x0dad14,GetEventScale,src/race/EventData.cpp: the event scale (one without flag 2)
+0x0daf30,SetupParamBlock,src/race/EventData.cpp: sets a parameter block up from its data
+0x0e767c,StartCourseEmitter,"src/race/CourseEmitterStart.cpp: starts the emitter of the given kind at (x, y, z)"
+0x0ec2a8,LeafLoopStart,"src/race/LeafLoopSetup.c: nothing, the start hook of the leaf loop"
+0x0ec2b8,LeafLoopSetup,src/race/LeafLoopSetup.c: starts the loop: clears its frame counter and copies its threshold byte
+0x0ec2cc,LeafLoopTick,src/race/LeafLoopTick.cpp: advances the loop frame counter and blows a leaf burst at 61
+0x0ec35c,LeafLoopStop,"src/race/LeafLoopStop.c: nothing, the stop hook of the leaf loop"
+0x0fed54,WriteModelDisplayList,src/race/GeModelDisplayList.cpp: writes one model display list at a place given by a matrix and a clip word
+0x0ff388,WriteModelDisplayListFromMatrix,src/race/GeModelDisplayList.cpp: like WriteModelDisplayList but the position comes from the matrix floats
+0x0ff0ec,WriteModelDisplayListAtScreenPoint,"src/race/GeModelDisplayList.cpp: writes a model display list placed at a screen point (x, y)"
+0x1d4aec,g_eventRunHandlers,"src/race/EventJob.cpp: the per type Run handler table, the second of the four 36 entry tables (Eval, Run, Release, Flag)"
+0x1d4c0c,g_eventFlagHandlers,"src/race/EventJob.cpp: the per type Flag handler table, the fourth of the four 36 entry tables"
+0x23faec,g_frameCounter,"src/race/EventJob.cpp: commented as the frame counter, read by event types 20 and 24"
+0x2542a0,g_eventView,src/race/EventJob.cpp BeginEventFrame stores its view argument; CViewInSphere and the distance at +704 read it
+0x2542a4,g_eventShade,src/race/EventJob.cpp BeginEventFrame stores its shade argument
+0x2542a8,g_eventMode,src/race/EventJob.cpp BeginEventFrame stores its mode argument
+0x2542b0,g_eventViewTranspose,src/race/EventJob.cpp BeginEventFrame: TransposeMatrixRotation of the view matrix at +288 written here
+0x2542f0,g_eventBillboardMatrix,src/race/EventJob.cpp BeginEventFrame: the matrix facing the camera about the vertical axis only
+0x254330,_ZN3Map5Event10g_motWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CMotWork> built for event kind 6
+0x254338,_ZN3Map5Event11g_heliWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CHeliWork> built for event kind 21
+0x254340,_ZN3Map5Event12g_cycleWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CCycleWork> built for event kind 16
+0x254348,_ZN3Map5Event12g_flashWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CFlashWork> built for event kind 18
+0x254350,_ZN3Map5Event13g_hanabiWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CHanabiWork> built for event kind 32
+0x254358,_ZN3Map5Event11g_leafWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CLeafWork> built for event kind 33
+0x254360,_ZN3Map5Event11g_hatoWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CHatoWork> built for event kind 17
+0x254368,_ZN3Map5Event11g_ushiWorksE,src/race/EventJob.cpp CreateEventWorks: CWorkList<CUshiWork> built for event kind 34
+0x2543a0,g_effectMgr,src/race/EventJob.cpp: the course effect manager (EffectMgr with the replay flag at +173156)
+0x0e0778,BuildPoseKey,"src/race/RecordTable.cpp: builds one record pose key at the animation current time, blending the two frames around it"
+0x0e428c,FireworksSetup,"src/race/Fireworks.cpp: sets the fireworks up: spark texture, settings, quad, sixteen shells, curve tables"
+0x0e4d28,FireworksDraw,"src/race/Fireworks.cpp: draws the fireworks into the display list, returns the end of the list"
+0x0e43ec,FireworksFree,src/race/Fireworks.cpp: frees the four curve tables
+0x096334,BgmInit,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x096368,BgmSetupCourse,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x096408,BgmStopAndClear,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x096434,BgmStartGame,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0964c4,BgmStartAvPlayer,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09654c,BgmStartReplay,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0965b4,BgmFadeOutGame,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0965ec,BgmFadeOutReplay,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0968e0,BgmPauseMusic,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x096918,BgmResumeMusic,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09694c,BgmRetryPauseOff,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0969ac,BgmCheckDisc,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09662c,BgmGetTrackGroup,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09664c,BgmGetTrackPlaceInGroup,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094604,StreamBaseSetup,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0946b4,StreamBaseSelectChannel,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094704,StreamBaseSelectPack,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094768,StreamBaseStart,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094804,StreamBaseReady,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0948a0,StreamBaseStartFadeIn,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094948,StreamBaseStartPreloaded,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094a34,StreamBaseStartFadeInPreloaded,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094b34,StreamBaseStartAt,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094ba0,StreamBaseReadyAt,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094c0c,StreamBaseStartFadeInAt,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094c7c,StreamBasePlay,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094cec,StreamBasePlayFadeIn,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094d6c,StreamBaseFadeOut,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094db0,StreamBaseStop,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094df4,StreamBasePause,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094e44,StreamBaseResume,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094e94,StreamBaseSetVolume,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094ed8,StreamBaseRestartAt,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094f84,StreamBaseIsReady,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094fb0,StreamBaseIsStopped,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x094fd8,StreamBaseIsPlaying,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095004,StreamBaseBeginCrossFade,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09505c,StreamBaseEndCrossFade,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095090,StreamBaseSetCrossFadeChannel,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0950ec,StreamBaseCrossFadeStart,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09510c,StreamBaseCrossFadeAt,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0951f4,StreamBaseCrossFadeFromPosition,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09525c,StreamBaseSwapChannelsStart,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09527c,StreamBaseSwapChannelsAt,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095330,StreamBaseSwapChannels,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0953a8,StreamBaseHasPreloadSize,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0953b4,StreamBaseQueryEntry,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0953e0,StreamBaseGetLength,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095404,StreamBaseGetRemaining,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095448,StreamBaseGetCursor,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0954ac,StreamBaseSetupEntryHeader,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x09550c,StreamBaseGetEntryId,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095538,StreamBaseSelectEntry,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095598,StreamBaseSetPreloadSize,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x095624,StreamBaseCursorToDataPosition,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01a90c,MemoryStickWasCancelled,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01afa8,MemoryStickStartReplaySave,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01b1ac,MemoryStickStepReplaySave,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01b4e8,MemoryStickStartGhostSave,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01b6fc,MemoryStickStepGhostSave,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01b7d4,MemoryStickStartGhostLoad,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01b91c,MemoryStickStepGhostLoad,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01ba4c,MemoryStickStartFreeSpaceQuery,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01ba88,MemoryStickStepFreeSpaceQuery,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01959c,GameSaveDataApplySettings,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x019628,GameSaveDataUnlockAll,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0196cc,GameSaveDataInitNewGame,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x019994,GameSaveDataSetName,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0191c4,SaveStreamAllocate,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x019228,SaveStreamFree,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x019264,SaveStreamAddItem,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x019280,SaveStreamTotalSize,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0192f8,SaveStreamWriteAll,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x0193a8,SaveStreamReadAll,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x01c7a4,SoundSetVolumePercent,"plain C alias of the C++ method named at its definition (src/sound/Bgm.cpp, StreamBase.cpp or GameSaveData.cpp), for callers that pass the object as the first argument"
+0x014950,ClearSecondCarAndGhosts,src/sequence/RaceSetup.cpp: clears the parts of the setup that describe the second car and the ghosts
+0x0149e8,IsGhostMode,src/sequence/RaceSetup.cpp: tells whether the current race mode is one of the two ghost modes (2 or 6)
+0x014a08,GetGhostValue,"src/sequence/RaceSetup.cpp: returns a value of the current ghost, 0 when there is none"
+0x014a28,TakeGhostPending,"src/sequence/RaceSetup.cpp: takes the pending value of the current ghost, clearing it"
+0x015204,BuildRaceSetup,src/sequence/RaceSetup.cpp: builds the setup for a race from the player choices
+0x0156d4,BuildWirelessRaceSetup,src/sequence/RaceSetup.cpp: builds the setup of a wireless race
+0x015ec0,MarkSetupFromReplay,src/sequence/RaceSetup.cpp: marks the setup as coming from a replay
+0x016168,StepRaceRulesAndEffects,"src/sequence/RaceSetup.cpp: lets the rules object finish its result, then steps the race effects"
+0x016348,SaveRaceSetupAndGhosts,src/sequence/RaceSetup.cpp: saves the race setup and the two ghost records into the given buffer
+0x01730c,LoadReplayIntoSecondPlayer,src/sequence/RaceSetup.cpp: loads a saved replay into the second player slot
+0x099948,ModeJobDeliverEvent,plain alias of _ZN8Sequence8CModeJob12DeliverEventEii (src/sequence/ModeJobScript.cpp)
+0x0069ec,GameModeJobRequestMode,plain alias of _ZN6System12CGameModeJob11RequestModeEi (src/system/GameModeJob.cpp)
+0x043030,CustomControllerPressedCircleOrCross,plain alias of _ZN10Controller17CCustomController20PressedCircleOrCrossEv (src/system/CustomController.cpp)
+0x1d1114,g_singleRaceScriptTable,src/sequence/SingleRaceModeJob.cpp Begin stores it as the script table of the mode job
+0x1d118c,g_singleRaceScriptCode,src/sequence/SingleRaceModeJob.cpp Begin stores it as the script code of the mode job
+0x1edf50,g_carPreviewLoading,"src/sequence/SingleRaceModeJob.cpp state 4: set while the scene of the car being previewed loads, until it is no longer busy"
+0x1edf54,g_carPreviewRequest,src/sequence/SingleRaceModeJob.cpp state 4: the car the setup screen asked to show (v10(7))
+0x1edf58,g_carPreviewLoadingCar,src/sequence/SingleRaceModeJob.cpp state 4: the car whose scene was started; models are handed to the screen when it equals the request
+0x1edf5c,g_carPreviewActive,src/sequence/SingleRaceModeJob.cpp state 4: a car scene is up and must be reset when the player backs out
+0x1edf5d,g_coursePreviewActive,src/sequence/SingleRaceModeJob.cpp state 4: a course scene is up
+0x1edf60,g_coursePreviewRequest,src/sequence/SingleRaceModeJob.cpp state 4: the course the setup screen asked to show (v10(8))
+0x1edf64,g_coursePreviewLoadingCourse,src/sequence/SingleRaceModeJob.cpp state 4: the course whose scene was started
+0x1d3d3c,g_bgmMenuNo,src/sequence/SingleRaceModeJob.cpp state 12: the menu number passed to the music StartGame
+0x1d12d8,g_ghostSaveTitleFormat,"src/sequence/SingleRaceModeJob.cpp: per language sprintf format of the ghost save text (name, car full name)"
+0x1d12f4,g_ghostSaveClassFormat,"src/sequence/SingleRaceModeJob.cpp: per language sprintf format of the ghost save text (name, class)"
+0x1edf84,g_ghostSaveText,src/sequence/SingleRaceModeJob.cpp: the buffer the ghost save text is formatted into and handed to the memory stick
+0x1ee084,g_ghostBuffer,src/sequence/SingleRaceModeJob.cpp: the half megabyte buffer a ghost is read into (freed after LoadReplayIntoSecondPlayer)
+0x1edf6c,g_screenRequest,src/sequence/SingleRaceModeJob.cpp: a ScreenReq this file defines and keeps for the whole game (its static initialisation builds it)
+0x085ed0,NetSessionLock,src/system/NetSession.cpp: takes the session semaphore (0.1 s timeout)
+0x085f58,NetSessionUnlock,src/system/NetSession.cpp: releases the session semaphore
+0x088338,AdhocGetState,src/system/AdhocControl.cpp: returns the state
+0x086324,NetSessionIsUp,src/system/NetSession.cpp: tells whether the session is up (state 6 or 8)
+0x08651c,NetSessionHasJoined,src/system/NetSession.cpp: tells whether this console has joined a host
+0x08550c,NetSessionGetStatus,src/system/NetSession.cpp: returns the session status
+0x0865e8,NetSessionAllMembersReady,src/system/NetSession.cpp: tells whether all the other members are ready
+0x017970,GetSwgOverlay,src/sequence/SwgOverlay.cpp: returns the overlay object
+0x1d1310,g_wirelessScriptTable,src/sequence/WirelessBattleModeJob.cpp: the mode job constructor stores it as the script table
+0x1d1368,g_wirelessScriptCode,src/sequence/WirelessBattleModeJob.cpp: the mode job constructor stores it as the script code
+0x1ee088,g_sessionStarted,"src/sequence/WirelessBattleModeJob.cpp: set once a session was started, cleared by EndSession and the reset; IsLinkUsable returns early when clear"
+0x1ee08c,g_racers,src/sequence/WirelessBattleModeJob.cpp: copy of the two session racers taken by the lobby step
+0x1ee0c4,g_racerNames,src/sequence/WirelessBattleModeJob.cpp: the names of the two racers shown by the lobby (rl.names points at g_racerNamePtrs)
+0x1ee0d4,g_racerNamePtrs,src/sequence/WirelessBattleModeJob.cpp: pointers to the two racer name buffers handed to the lobby screen
+0x1ee0dc,g_racerGroups,src/sequence/WirelessBattleModeJob.cpp: per racer group (flags bits 2 to 4)
+0x1ee0e4,g_racerColours,src/sequence/WirelessBattleModeJob.cpp: per racer colour (handed to the screen as rl.color)
+0x1ee0ec,g_racerCars,src/sequence/WirelessBattleModeJob.cpp: per racer car (rl.car)
+0x1ee0f4,g_racerPercent,src/sequence/WirelessBattleModeJob.cpp: per racer record high byte (rl.pct)
+0x1ee0fc,g_racerGames,src/sequence/WirelessBattleModeJob.cpp: per racer record low 24 bits (rl.games)
+0x1ee104,g_racerRanks,src/sequence/WirelessBattleModeJob.cpp: per racer flags & 3 (rl.rank)
+0x1ee124,g_localRacer,"src/sequence/WirelessBattleModeJob.cpp: this console racer record, its name copied from the settings"
+0x1ee140,g_localEntry,"src/sequence/WirelessBattleModeJob.cpp: this console net entry, its name and emblem set up by ResetSessionAndRaceData"
+0x241e98,g_adhocControl,src/sequence/WirelessBattleModeJob.cpp: the object AdhocGetState reads the link state of
+0x1ee168,g_hosting,src/sequence/WirelessBattleModeJob.cpp: 1 when this console hosts the session (the lobby sets 0 or 1)
+0x1ee174,g_wirelessScreenRequest,src/sequence/WirelessBattleModeJob.cpp: a ScreenReq this file keeps (built and destroyed by its static initialisation)
+0x01dbc4,_ZN9CCarModel10SetupModelEPviS0_i,"src/race/CarModel.cpp: sets the model up from its model data: resource, wheel/light/axle positions, colour set"
+0x01dee4,_ZN9CCarModel7ReleaseEv,src/race/CarModel.cpp: releases the model resource and switches its animation table off
+0x026bc8,PaintCarPalette,src/race/CarPalette.cpp: paints the car: every palette colour from the base colour plus the mask colour scaled by the body colour
+0x0eda14,CarBufferReleaseModel,plain alias of the Car::CCarBufferPSP method named in src/race/CarBuffer.cpp
+0x1d1074,g_titleScriptTable,src/sequence/TitleModeJob.cpp: the CTitleModeJob constructor stores it as the script table
+0x1d1090,g_titleScriptCode,src/sequence/TitleModeJob.cpp: the CTitleModeJob constructor stores it as the script code
+0x006094,GetMemoryStickFreeKB,"src/system/SaveData.cpp: returns the free space on the memory stick in kilobytes, or -1"
+0x2302ec,g_startMenu,src/sequence/ScreenManager.cpp: the Select::CStartMenu object (vtable _ZTVN6Select10CStartMenuE)
+0x2304f8,g_mainMenu,src/sequence/ScreenManager.cpp: the main menu object returned by GetMainMenu
+0x2322cc,g_pauseMenu,src/sequence/ScreenManager.cpp: the pause menu object
+0x2326bc,g_resultMenu,src/sequence/ScreenManager.cpp: the result menu object
+0x2337c4,g_wirelessResultList,"src/sequence/ScreenManager.cpp: the list of players made for the wireless result menu, freed when done"
+0x2337c8,g_loadingScreen,src/sequence/ScreenManager.cpp: the Select::CLoading screen shown by ShowLoadingScreen
+0x2339cc,g_messagePackage,src/sequence/ScreenManager.cpp: the message list package LoadMessagePackage loads
+0x233ae4,g_messageText,src/sequence/ScreenManager.cpp: the message text looked up in the message package
+0x233ae8,g_messageTexture,src/sequence/ScreenManager.cpp: the message texture looked up in the message package
+0x233aec,g_startMenuSettings,src/sequence/ScreenManager.cpp: the settings SetStartMenuSettings stores
+0x233afc,g_resultMenuSettings,src/sequence/ScreenManager.cpp: the settings SetResultMenuSettings stores
+0x233c20,g_mainMenuRecords,src/sequence/ScreenManager.cpp: the block f_018004 stores: the records message of the main menu (MainMenuModeJob.cpp)
+0x233c64,g_mainMenuFlags,src/sequence/ScreenManager.cpp: the block f_018070 stores: the flag message of the main menu (MainMenuModeJob.cpp)
+0x233c70,g_mainMenuOptions,src/sequence/ScreenManager.cpp: the settings SetMainMenuOptions stores
+0x233dc4,g_mainMenuNotice,src/sequence/ScreenManager.cpp: the notice SetMainMenuNotice stores
+0x233dd0,g_pauseMenuSettings,src/sequence/ScreenManager.cpp: the settings SetPauseMenuSettings stores
+0x233de8,g_resultMenuBlock1,src/sequence/ScreenManager.cpp: the first block of the result menus settings
+0x233e00,g_resultMenuBlock2,src/sequence/ScreenManager.cpp: the second block of the result menus settings
+0x233e80,g_resultMenuBlock3,src/sequence/ScreenManager.cpp: the third block of the result menus settings
+0x233f6c,g_closeWaitFrames,src/sequence/ScreenManager.cpp: counts the frames since the package loader went idle; the menu closes at three
