@@ -24,10 +24,10 @@ void f_0934f8(void *snd);
 void f_093518(void *snd, float volume);
 float f_093538(void *snd);
 int sceDisplayWaitVblankStart(void);
-int f_0e7c38(void);
+int SpriteCounterHigh(void);
 void f_0e84b0(void);
 void f_0e84fc(void *map);
-void f_0e7c20(void);
+void StepSpriteCounter(void);
 void AutopilotDrive(Car *car, Car *enemies);
 void MoveCar(Car *car);
 void TakeTurn(Car *car);
@@ -35,16 +35,16 @@ void BuySmoke(Car *car, int *fuel);
 void LaySmoke(Car *car);
 void RunEnemyDriver(Car *car, Car *player);
 int IsWithinCatchRange(Car *car, int x, int y);
-void f_0e79c8(unsigned int color);
-void f_0e7a10(int on);
-void f_0e7a40(int w, int h);
+void AppendSpriteColour(unsigned int color);
+void AppendTextureEnable(int on);
+void SetSpriteSize(int w, int h);
 void f_0e7a54(int x, int y, int u, int v);
 unsigned char GetMazeCellKind(int x, int y);
 void f_0e821c(int n, int *px, int *py);
 void f_0e82c4(int n, int *px, int *py);
 void f_0e8344(int n, int *px, int *py, int flag);
 void f_0e814c(int x, int y, int n, int flag);
-void f_0e7bc8(int x, int y, int w, int h);
+void AppendRect(int x, int y, int w, int h);
 int f_0e7db0(const char *text, int frame, int hidden);
 void f_0e7c4c(int x, int y, const char *text, int n, unsigned int color);
 void f_0e7cf4(int x, int y, int value, unsigned int color);
@@ -534,7 +534,7 @@ void f_031a94(Board *b);
 void f_02ea2c(int pad)
 {
     f_031a94(&D_240064);
-    f_0e7c20();
+    StepSpriteCounter();
     if (!(D_2400d8 & 0x400)) {
         if (D_2400d0 > 0) {
             if (--D_2400d0 == 0)
@@ -1001,10 +1001,10 @@ static inline int Digit(int n)
    select, starts a new game (state 4, the demo). */
 void f_02ff40(void)
 {
-    f_0e7bc8(0, 0, 224, 224);
-    f_0e7a10(0);
-    f_0e79c8(D_2400c1 ? 0xffa0a0a0u : 0xff4797ffu);
-    f_0e7a40(288, 224);
+    AppendRect(0, 0, 224, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(D_2400c1 ? 0xffa0a0a0u : 0xff4797ffu);
+    SetSpriteSize(288, 224);
     f_0e7a54(0, 0, 0, 0);
     if (D_2400c1) {
         char t[212] = {
@@ -1054,10 +1054,10 @@ void f_030148(void)
     char copyright[27] = { 59, 15, 17, 25, 24, 16, 15, 17, 25, 24, 17, 15, 18, 16, 16, 20, 15, 45,
                            32, 44, 34, 46, 15, 43, 51, 35, 14 };
     char rights[20] = { 32, 43, 43, 15, 49, 40, 38, 39, 51, 50, 15, 49, 36, 50, 36, 49, 53, 36, 35, 14 };
-    f_0e7bc8(0, 0, 224, 224);
-    f_0e7a10(0);
-    f_0e79c8(0xff000000u);
-    f_0e7a40(288, 224);
+    AppendRect(0, 0, 224, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(0xff000000u);
+    SetSpriteSize(288, 224);
     f_0e7a54(0, 0, 0, 0);
     static const int bonusPoints[2] = { 20000, 80000 };
     f_0e7c4c(23, 98, "\021" "23", 3, 0xffffffffu);
@@ -1079,10 +1079,10 @@ void f_030148(void)
    glyph; below it "GO FOR THE WORLD RECORD NOW !!" in yellow. */
 void f_0304a0(void)
 {
-    f_0e7bc8(0, 0, 224, 224);
-    f_0e7a10(0);
-    f_0e79c8(0xff940000u);
-    f_0e7a40(288, 224);
+    AppendRect(0, 0, 224, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(0xff940000u);
+    SetSpriteSize(288, 224);
     f_0e7a54(0, 0, 0, 0);
     char didIt[13] = { 56, 46, 52, 15, 35, 40, 35, 15, 40, 51, 15, 1, 1 };
     f_0e7c4c(64, 48, didIt, 13, 0xff0000ffu);
@@ -1121,10 +1121,10 @@ void f_0304a0(void)
    fuel runs out. When the writer has finished the text, play starts (state 1). */
 void f_0308cc(void)
 {
-    f_0e7bc8(0, 0, 224, 224);
-    f_0e7a10(0);
-    f_0e79c8(D_2400c1 ? 0xffa0a0a0u : 0xff4797ffu);
-    f_0e7a40(288, 224);
+    AppendRect(0, 0, 224, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(D_2400c1 ? 0xffa0a0a0u : 0xff4797ffu);
+    SetSpriteSize(288, 224);
     f_0e7a54(0, 0, 0, 0);
     int round;
     if (D_2400c1) {
@@ -1198,10 +1198,10 @@ static const char D_round[5] = { 49, 46, 52, 45, 35 };
    DRAFT: size 1184 vs 1196. The maze loops match in structure; retail loads the car's m12 first and the flag test as a plain lb with an out of line block (the window test written as one chain with the state reloaded), keeps the inner loop's guard in a stack slot, and builds the player's crash picture arguments in registers; here they go through the stack. */
 void f_031094(void)
 {
-    f_0e7bc8(0, 0, 224, 224);
-    f_0e7a10(0);
-    f_0e79c8(D_2400c1 ? 0xffa0a0a0u : 0xff4797ffu);
-    f_0e7a40(224, 224);
+    AppendRect(0, 0, 224, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(D_2400c1 ? 0xffa0a0a0u : 0xff4797ffu);
+    SetSpriteSize(224, 224);
     f_0e7a54(0, 0, 0, 0);
     Car *p = &D_24028c;
     unsigned short sx = ((unsigned short)p->x + p->m10) >> 4;
@@ -1212,8 +1212,8 @@ void f_031094(void)
     int oy = sy - 100;
     short x0 = -32 - (sx - col * 24);
     short y0 = -32 - (sy - row * 24);
-    f_0e7a10(1);
-    f_0e7a40(24, 24);
+    AppendTextureEnable(1);
+    SetSpriteSize(24, 24);
     short y = y0;
     for (int r = row - 6; r < row + 6; r++) {
         short x = x0;
@@ -1230,7 +1230,7 @@ void f_031094(void)
                         color = w;
                     }
                 }
-                f_0e79c8(color);
+                AppendSpriteColour(color);
                 int u, v;
                 f_0e821c(t, &u, &v);
                 f_0e7a54(x, y, u, v);
@@ -1239,7 +1239,7 @@ void f_031094(void)
         }
         y += 24;
     }
-    f_0e79c8(0xffffffffu);
+    AppendSpriteColour(0xffffffffu);
     Flag *f = D_27ebf4;
     for (int i = 0; i < D_1d5584; i++, f++) {
         if (f->state == 0)
@@ -1269,7 +1269,7 @@ void f_031094(void)
         f_0e7c4c(96, 104, D_game, 4, 0xffffffffu);
         f_0e7c4c(96, 112, D_over, 4, 0xffffffffu);
     } else if (D_2400d8 & 0x400) {
-        if (f_0e7c38()) {
+        if (SpriteCounterHigh()) {
             f_0e7c4c(92, 108, D_pause, 5, 0xffffffffu);
         }
     }
@@ -1281,10 +1281,10 @@ void f_031094(void)
    and, when a stage was chosen in stage select, "ROUND" with the stage's number. */
 void f_031540(void)
 {
-    f_0e7bc8(224, 0, 64, 224);
-    f_0e7a10(0);
-    f_0e79c8(0xff000000u);
-    f_0e7a40(64, 224);
+    AppendRect(224, 0, 64, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(0xff000000u);
+    SetSpriteSize(64, 224);
     f_0e7a54(224, 0, 0, 0);
     f_0e7c4c(224, 0, D_hiScoreA, 8, 0xffffffffu);
     f_0e7cf4(288, 8, g_raceSettingWords[D_2400c1], 0xff0000ffu);
@@ -1307,21 +1307,21 @@ static const char D_score[5] = { 50, 34, 46, 49, 36 };
    DRAFT: size 1112 vs 1120. Retail picks the fuel bar colour with a branch (lui/ori in the slot) and the special flag's blink colour as (cond & k) - k with the opposite sense, saves five registers (s0 to s4) where this form uses s5 too, and steps the flag loop's index after reloading the flag count. */
 void f_031634(void)
 {
-    f_0e7bc8(224, 0, 64, 224);
-    f_0e7a10(0);
-    f_0e79c8(0xff000000u);
-    f_0e7a40(64, 224);
+    AppendRect(224, 0, 64, 224);
+    AppendTextureEnable(0);
+    AppendSpriteColour(0xff000000u);
+    SetSpriteSize(64, 224);
     f_0e7a54(224, 0, 0, 0);
-    f_0e79c8(0xff944a25u);
-    f_0e7a40(64, 112);
+    AppendSpriteColour(0xff944a25u);
+    SetSpriteSize(64, 112);
     f_0e7a54(224, 80, 0, 0);
-    f_0e7a40(2, 2);
-    f_0e79c8(0xff0000ffu);
+    SetSpriteSize(2, 2);
+    AppendSpriteColour(0xff0000ffu);
     for (int i = 0; i < D_1d5a7c[D_27ec74].enemies; i++) {
         Car *c = &D_240104[i];
         f_0e7a54(c->cx * 2 + 224, c->cy * 2 + 80, 0, 0);
     }
-    f_0e79c8(f_0e7c38() ? 0xff000000u : 0xff00ffffu);
+    AppendSpriteColour(SpriteCounterHigh() ? 0xff000000u : 0xff00ffffu);
     f_0e7a54(D_24028c.cx * 2 + 224, D_24028c.cy * 2 + 80, 0, 0);
     Flag *f = D_27ebf4;
     for (int i = 0; i < D_1d5584; i++, f++) {
@@ -1331,18 +1331,18 @@ void f_031634(void)
             continue;
         unsigned int color = 0xff00ffffu;
         if (f->state == 2)
-            color = f_0e7c38() ? 0u : 0xff00ffffu;
-        f_0e79c8(color);
+            color = SpriteCounterHigh() ? 0u : 0xff00ffffu;
+        AppendSpriteColour(color);
         f_0e7a54(f->cx * 2 + 224, f->cy * 2 + 80, 0, 0);
     }
-    f_0e7a10(1);
-    f_0e79c8(0xffffffffu);
-    f_0e7a40(64, 8);
+    AppendTextureEnable(1);
+    AppendSpriteColour(0xffffffffu);
+    SetSpriteSize(64, 8);
     f_0e7a54(224, 57, 129, 248);
     int level = D_2400f4 / 40 >> 4;
-    f_0e7a10(0);
-    f_0e79c8(level < 11 ? 0xff0000ffu : 0xff00ffffu);
-    f_0e7a40(level, 6);
+    AppendTextureEnable(0);
+    AppendSpriteColour(level < 11 ? 0xff0000ffu : 0xff00ffffu);
+    SetSpriteSize(level, 6);
     f_0e7a54(286 - level, 66, 0, 0);
     f_0e7c4c(224, 0, D_hiScoreB, 8, 0xffffffffu);
     f_0e7cf4(288, 8, g_raceSettingWords[D_2400c1], 0xff0000ffu);
@@ -1350,8 +1350,8 @@ void f_031634(void)
     f_0e7cf4(288, 24, D_2400e0 / 10 * 10, 0xffde9400u);
     f_0e7c4c(224, 207, D_round, 5, 0xffffffffu);
     f_0e7cf4(288, 207, D_27ec74 + 1, 0xffffffffu);
-    f_0e79c8(0xffffffffu);
-    f_0e7a40(18, 11);
+    AppendSpriteColour(0xffffffffu);
+    SetSpriteSize(18, 11);
     int x = 224;
     for (int i = 0; i < D_1d1a9c - 1; i++) {
         f_0e7a54(x, 192, 237, 0);

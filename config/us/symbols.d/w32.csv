@@ -114,3 +114,8 @@ addr,name,evidence
 0x10d408,GetBankIdByHandle,"looks up bank handle h (below 64) and writes its id through the pointer, 0x8000001f for a handle past 63 (src/sound/SoundBankApi.c doc); CEnviron::Start logs the id of its bank handle with it"
 0x242c4c,g_menuDj,"the menu DJ object holding the title, voice and music sound bank slots (src/sound/DjSound.cpp: The menu DJ (D_242c4c))"
 0x1d17b0,g_bodyColours,"table of the car body colours, three bytes red, green, blue per entry: GetBodyColourRed/Green/Blue read entry i (src/race/CarModel.cpp)"
+0x27ebcc,g_spriteListCursor,"pointer to the next free display list word of the 2D sprite writers (src/sequence/SpriteDisplayList.c: The list cursor is the global D_27ebcc)"
+0x27ebc8,g_spriteColour,"the last colour written by AppendSpriteColour (src/sequence/SpriteDisplayList.c)"
+0x27ebc0,g_spriteWidth,"sprite width stored by SetSpriteSize for the sprite emitters (src/sequence/SpriteDisplayList.c)"
+0x27ebc4,g_spriteHeight,"sprite height stored by SetSpriteSize for the sprite emitters (src/sequence/SpriteDisplayList.c)"
+0x27ebd0,g_spriteCounter,"the sprite counter: StepSpriteCounter adds one modulo 32, SpriteCounterHigh tells whether it is 16 or more (src/sequence/SpriteRect.c)"
