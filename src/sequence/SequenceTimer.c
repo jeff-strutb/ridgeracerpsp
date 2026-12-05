@@ -2,18 +2,18 @@
    routines that reset the same race counter to 1000. The sequence base calls the first when a
    sequence starts, the sequences call the second. */
 
-extern int D_2408f8;
+extern int g_raceCounter;
 
-/* @implements 0x03e344 us f_03e344
+/* @implements 0x03e344 us ResetRaceCounter
    WHAT IT DOES: Sets the race counter to 1000. */
-void f_03e344(void)
+void ResetRaceCounter(void)
 {
-    D_2408f8 = 1000;
+    g_raceCounter = 1000;
 }
 
-/* @implements 0x03e354 us f_03e354
+/* @implements 0x03e354 us ResetRaceCounterDup
    WHAT IT DOES: Sets the race counter to 1000 (a second copy of the routine above). */
-void f_03e354(void)
+void ResetRaceCounterDup(void)
 {
-    D_2408f8 = 1000;
+    g_raceCounter = 1000;
 }

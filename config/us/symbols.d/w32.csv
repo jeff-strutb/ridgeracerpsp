@@ -87,3 +87,6 @@ addr,name,evidence
 0x280974,g_busGroups,"the group table of 64 words the mixer configuration loads, returned by GetBusGroups (src/sound/SoundBus.cpp)"
 0x280a74,g_sound3DParams,"the six 3D sound parameters the mixer configuration loads, returned by GetSound3DParams (src/sound/SoundBus.cpp)"
 0x2413b0,g_speedUnitMph,"signed byte, nonzero when speeds are shown in miles per hour; ConvertSpeed divides the km/h value by 1.609344 when it is set (src/race/SpeedUnit.c)"
+0x115f8c,GuStart,"opens a direct display list (context 0, list memory, size): src/system/DirectList.cpp BeginDirectList passes it the display list buffers; sceGuStart of the PSP graphics library"
+0x116258,GuFinish,"finishes the display list being built: src/system/DirectList.cpp EndDirectList calls it with no arguments; sceGuFinish of the PSP graphics library"
+0x2408f8,g_raceCounter,"the race counter word that 0x03e344 and 0x03e354 set to 1000 (src/sequence/SequenceTimer.c)"

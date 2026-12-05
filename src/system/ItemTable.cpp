@@ -53,7 +53,7 @@ void ItemTable::SelectById(int id)
 template Item36 *std::find_if<Item36 *, IdMatch>(Item36 *, Item36 *, IdMatch, std::random_access_iterator_tag);
 
 struct EventTable;
-extern "C" void f_16091c(EventTable *t, unsigned mask);
+extern "C" void FireEventTable(EventTable *t, unsigned mask) __asm__("_Z14FireEventTableP10EventTablej");
 
 struct TableLookup {
     virtual void v0();
@@ -85,40 +85,40 @@ struct ItemSelector {
     int hot;
 };
 
-extern "C" void f_15feb4(ItemSelector *s, int index);
+extern "C" void SetHotItem(ItemSelector *s, int index);
 
-/* @implements 0x15fe18 us f_15fe18
+/* @implements 0x15fe18 us _Z14RefreshHotItemP12ItemSelector
    WHAT IT DOES: clears the hot item and re-selects the current one.
-   HOW: sets the hot index to -1, then calls f_15feb4 with the current index.
+   HOW: sets the hot index to -1, then calls SetHotItem with the current index.
    WAITS: no
    entry: a0 = selector; exit: nothing */
-void f_15fe18(ItemSelector *s)
+void RefreshHotItem(ItemSelector *s)
 {
     s->hot = -1;
-    f_15feb4(s, s->current);
+    SetHotItem(s, s->current);
 }
 
-/* @draft 0x15feb4 us f_15feb4
+/* @draft 0x15feb4 us SetHotItem
    WHAT IT DOES: moves the hot item to another index: the old item's event table gets mask 0x800
    (leave) and the new one's gets mask 0x400 (enter).
-   HOW: looks each item's id up through the owner's lookup and runs f_16091c on the table found;
+   HOW: looks each item's id up through the owner's lookup and runs FireEventTable on the table found;
    follows the hot index with the current one when the owner asks for it.
    WAITS: no
    NOTE: DRAFT, 224 bytes against retail's 220: ours reloads the owner after the hot-index store
    (retail loads it once before the store); the source shape that gives one load is not found.
    entry: a0 = selector, a1 = new index (-1 for none); exit: nothing */
-void f_15feb4(ItemSelector *s, int index)
+void SetHotItem(ItemSelector *s, int index)
 {
     if (s->hot != index) {
         if (s->hot != -1) {
             EventTable *t = s->owner->lookup->Find(s->items[s->hot].id);
             if (t)
-                f_16091c(t, 0x800);
+                FireEventTable(t, 0x800);
         }
         if (index != -1) {
             EventTable *t = s->owner->lookup->Find(s->items[index].id);
             if (t)
-                f_16091c(t, 0x400);
+                FireEventTable(t, 0x400);
         }
         s->hot = index;
         if (s->owner->follow)

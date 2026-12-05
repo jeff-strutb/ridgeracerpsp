@@ -68,14 +68,14 @@ struct EventTable {
 
 extern "C" void f_161e6c(void *a, int b, EventTable *c);
 
-/* @implements 0x16089c us f_16089c
+/* @implements 0x16089c us _Z14FireEventEntryP10EventTableP10EventEntryj
    WHAT IT DOES: fires one event table entry when the mask selects it.
    HOW: the entry fires when its flags share a bit with the mask and, if the mask has bit 0x1000,
    when its low byte also equals the mask's low byte; it then asks the target's source for its
    current object and passes it, the entry's value and the table to f_161e6c.
    WAITS: no
    entry: a0 = table, a1 = entry, a2 = mask; exit: nothing */
-void f_16089c(EventTable *t, EventEntry *e, unsigned mask)
+void FireEventEntry(EventTable *t, EventEntry *e, unsigned mask)
 {
     if (e->flags & mask) {
         if (!(mask & 0x1000) || (e->flags & 0xff) == (mask & 0xff))
@@ -83,17 +83,17 @@ void f_16089c(EventTable *t, EventEntry *e, unsigned mask)
     }
 }
 
-/* @implements 0x16091c us f_16091c
+/* @implements 0x16091c us _Z14FireEventTableP10EventTablej
    WHAT IT DOES: fires every entry of the event table the mask selects.
-   HOW: walks the entries from begin to the end read once on entry and calls f_16089c on each.
+   HOW: walks the entries from begin to the end read once on entry and calls FireEventEntry on each.
    WAITS: no
    entry: a0 = table, a1 = mask; exit: nothing */
-void f_16091c(EventTable *t, unsigned mask)
+void FireEventTable(EventTable *t, unsigned mask)
 {
     EventEntry *e = t->begin;
     EventEntry *end = t->end;
     for (; e != end; e++)
-        f_16089c(t, e, mask);
+        FireEventEntry(t, e, mask);
 }
 
 /* @implements 0x160980 us f_160980

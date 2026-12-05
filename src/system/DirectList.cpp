@@ -2,25 +2,25 @@
    list outside the frame's own list buffers. */
 
 extern "C" {
-void f_115f8c(int cid, void *list, int size);
-void f_116258(void);
+void GuStart(int cid, void *list, int size);
+void GuFinish(void);
 }
 
 /* The two display list buffers and the size of each (owned by the graphics system). */
 extern void *g_displayLists[2];
 extern unsigned int g_displayListSize;
 
-/* @implements 0x022b78 us f_022b78
+/* @implements 0x022b78 us _Z15BeginDirectListv
    WHAT IT DOES: opens a direct display list. It passes the address of the table of the two
    list buffers, not a buffer itself, as the list memory. */
-void f_022b78(void)
+void BeginDirectList(void)
 {
-    f_115f8c(0, g_displayLists, g_displayListSize);
+    GuStart(0, g_displayLists, g_displayListSize);
 }
 
-/* @implements 0x022ba4 us f_022ba4
+/* @implements 0x022ba4 us _Z13EndDirectListv
    WHAT IT DOES: finishes the display list being built. */
-void f_022ba4(void)
+void EndDirectList(void)
 {
-    f_116258();
+    GuFinish();
 }
