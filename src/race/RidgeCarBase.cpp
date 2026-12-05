@@ -52,6 +52,7 @@ struct CTable {
     int *index;
 };
 extern CTable D_240740;
+extern CTable D_2407a8;
 extern unsigned char D_24063c[];
 extern const int D_1a211c[];
 extern "C" {
@@ -61,6 +62,12 @@ void *memcpy(void *d, const void *s, unsigned int n) throw();
 }
 extern char D_1acab8[];
 extern char D_245ec0[];
+
+/* A database record handle: kept in memory because it has two words. */
+struct DbRec {
+    char *p;
+    int q;
+};
 
 /* A field of the car at a byte offset. */
 #define FLT(p, o) (*(float *)((char *)(p) + (o)))
@@ -1290,6 +1297,70 @@ extern "C" void f_0b94b0(void *cp)
     INT(c, 9708) = D_24063c[0];
     memcpy(D_24063c, f_0368e8(&D_240740, "CorneringLossRatio", rec, 0, 0), D_1a211c[4]);
     FLT(c, 9724) = *(float *)D_24063c;
+}
+
+/* @draft 0x0b90ec us f_0b90ec
+   WHAT IT DOES: Reads the car's three point lists from the game database: when the car has a
+   record key it finds that record, then reads the jump points ("JumpPointNum" and per point
+   the start and end angles and the ratio), the steer points ("SteerPointNum", same fields) and
+   the headlight points ("HeadLightPointNum", start and end angles). The jump list is at
+   +9584, the steer list at +9640 and the headlight list at +9672. A headlight count of 255
+   sets the flag at +2112 instead.
+   HOW: f_0368e8 finds each cell, memcpy copies its value through D_24063c
+   Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0 before lw a2;
+   here sched2 issues the lw first (the lui's v0 gives it one dependent fewer than the lw, a tie then
+   broken by order). Cause of the different register not found. */
+extern "C" void f_0b90ec(void *cp, char *key)
+{
+    char *c = (char *)cp;
+    DbRec r;
+    if (key != 0)
+        r.p = f_036984(&D_2407a8, key, 0, D_2407a8.index, D_2407a8.count);
+    else
+        r.p = 0;
+    memcpy(D_24063c, f_0368e8(&D_2407a8, "JumpPointNum", r.p, 0, 0), D_1a211c[1]);
+    INT(c, 9584) = D_24063c[0];
+    for (int i = 0; i < INT(c, 9584); i++) {
+        char *e = c + 4 * i;
+        char *p = f_0368e8(&D_2407a8, "JumpStartRzp0", r.p, i * 3, 0);
+        int n = D_1a211c[2];
+        memcpy(D_24063c, p, n);
+        INT(e, 9592) = *(short *)D_24063c;
+        memcpy(D_24063c, f_0368e8(&D_2407a8, "JumpEndRzp0", r.p, i * 3, 0), n);
+        INT(e, 9608) = *(short *)D_24063c;
+        memcpy(D_24063c, f_0368e8(&D_2407a8, "JumpRatio0", r.p, i * 3, 0), D_1a211c[4]);
+        FLT(e, 9624) = *(float *)D_24063c;
+    }
+    memcpy(D_24063c, f_0368e8(&D_2407a8, "SteerPointNum", r.p, 0, 0), D_1a211c[1]);
+    INT(c, 9640) = D_24063c[0];
+    for (int i = 0; i < INT(c, 9640); i++) {
+        char *e = c + 4 * i;
+        char *p = f_0368e8(&D_2407a8, "SteerStartRzp0", r.p, i * 3, 0);
+        int n = D_1a211c[2];
+        memcpy(D_24063c, p, n);
+        INT(e, 9644) = *(short *)D_24063c;
+        memcpy(D_24063c, f_0368e8(&D_2407a8, "SteerEndRzp0", r.p, i * 3, 0), n);
+        INT(e, 9652) = *(short *)D_24063c;
+        memcpy(D_24063c, f_0368e8(&D_2407a8, "SteerRatio0", r.p, i * 3, 0), D_1a211c[4]);
+        FLT(e, 9660) = *(float *)D_24063c;
+    }
+    INT(c, 9692) = 0;
+    memcpy(D_24063c, f_0368e8(&D_2407a8, "HeadLightPointNum", r.p, 0, 0), D_1a211c[1]);
+    int heads = D_24063c[0];
+    INT(c, 9672) = heads;
+    if (heads == 255) {
+        INT(c, 2112) = 1;
+    } else {
+        for (int i = 0; i < INT(c, 9672); i++) {
+            char *e = c + 4 * i;
+        char *p = f_0368e8(&D_2407a8, "HeadLightStartRzp0", r.p, i * 2, 0);
+            int n = D_1a211c[2];
+            memcpy(D_24063c, p, n);
+            INT(e, 9676) = *(short *)D_24063c;
+            memcpy(D_24063c, f_0368e8(&D_2407a8, "HeadLightEndRzp0", r.p, i * 2, 0), n);
+            *(long *)(e + 9684) = *(short *)D_24063c;
+        }
+    }
 }
 
 /* Three angles and an order word (a wheel's Euler angles). */

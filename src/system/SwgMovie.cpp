@@ -182,7 +182,11 @@ struct MovieData {
     Vec<int> w80, w92, w104;
     Vec<int> lists[8];
     MovieData();
-    int Word92(int i) { return w92.b[i]; }
+    int Word92(int i)
+    {
+        int *p = w92.b + i;
+        return *p;
+    }
     const char *StringOf(int k, int i)
     {
         const char *s = "";
@@ -448,7 +452,7 @@ void Movie::f_15bee8(Mode v)
     }
 }
 
-/* @draft 0x15c0f0 us _ZN3swg5Movie8f_15c0f0Ei
+/* @implements 0x15c0f0 us _ZN3swg5Movie8f_15c0f0Ei
    WHAT IT DOES: Returns word i of the file data's word list at +92 (data +100).
    HOW: one indexed load.
    WAITS: no

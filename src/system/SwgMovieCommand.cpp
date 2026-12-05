@@ -4,6 +4,9 @@
    two. Executing a command calls the stored pointer-to-member on the target object, passing the
    stored arguments by reference. The dtors only set the base vtable; the deleting dtors then free. */
 
+inline void *operator new(unsigned, void *p) throw() { return p; }
+inline void operator delete(void *, void *) throw() {}
+
 namespace swg {
 
 struct Cxform {
@@ -19,13 +22,19 @@ struct MovieController {
 
 struct MovieCommandBase {
     int m4;
-    char m8;
+    bool m8;
+    MovieCommandBase(int id, bool imm)
+    {
+        m4 = id;
+        m8 = imm;
+    }
     virtual ~MovieCommandBase() {}
     virtual void Execute(MovieController *target) = 0;
 };
 
 struct MovieCommand0 : MovieCommandBase {
     void (MovieController::*fn)();
+    MovieCommand0(int id, bool imm, void (MovieController::*f)()) : MovieCommandBase(id, imm) { fn = f; }
     void Execute(MovieController *target);
 };
 
@@ -33,6 +42,10 @@ template <class T>
 struct MovieCommand1 : MovieCommandBase {
     T arg;
     void (MovieController::*fn)(const T &);
+    MovieCommand1(int id, bool imm, void (MovieController::*f)(const T &), const T &a)
+        : MovieCommandBase(id, imm), arg(a), fn(f)
+    {
+    }
     void Execute(MovieController *target);
 };
 
@@ -41,6 +54,13 @@ struct MovieCommand2 : MovieCommandBase {
     A a;
     B b;
     void (MovieController::*fn)(const A &, const B &);
+    MovieCommand2(int id, bool imm, void (MovieController::*f)(const A &, const B &), const A &x, const B &y)
+        : MovieCommandBase(id, imm)
+    {
+        a = x;
+        b = y;
+        fn = f;
+    }
     void Execute(MovieController *target);
 };
 
@@ -61,12 +81,6 @@ void MovieCommand2<A, B>::Execute(MovieController *target)
     (target->*fn)(a, b);
 }
 
-template struct MovieCommand1<bool>;
-template struct MovieCommand1<int>;
-template struct MovieCommand1<Cxform>;
-template struct MovieCommand1<Matrix>;
-template struct MovieCommand1<float>;
-template struct MovieCommand2<float, float>;
 
 /* The compiler generates the destructors and Execute of each instance; their retail copies
    are described here, in address order. */
@@ -224,5 +238,89 @@ template struct MovieCommand2<float, float>;
    up in the target's vtable at the stored offset), adds the adjustment (>> 1) to the target, calls.
    WAITS: no
    entry: a0 this, a1 target controller; exit: none */
+
+
+/* The renderer the movie queues its commands on: slot 2 hands out memory for a command, slot 9
+   takes the finished command. */
+struct Renderer {
+    virtual void s0();
+    virtual void s1();
+    virtual void *Alloc(int n);
+    virtual void s3();
+    virtual void s4();
+    virtual void s5();
+    virtual void s6();
+    virtual void s7();
+    virtual void s8();
+    virtual void Submit(MovieCommandBase *c);
+};
+
+/* The movie, as far as the command queue sees it (the full class is in SwgMovie.cpp). */
+struct Movie {
+    char pad[220];
+    Renderer *renderer;
+    MovieController *f_15bfe4(int id);
+    bool f_15c520(int id, bool imm, void (MovieController::*fn)());
+    template <class A>
+    bool f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
+};
+
+/* @implements 0x15c520 us _ZN3swg5Movie8f_15c520EibMNS_15MovieControllerEFvvE
+   WHAT IT DOES: Calls a no-argument controller function now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand0 (always when there is no object, otherwise only
+   when imm is set); returns whether the call ran now.
+   HOW: the new expression is one statement with the Submit call, so its unwind region covers both.
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer; exit: v0 ran now */
+bool Movie::f_15c520(int id, bool imm, void (MovieController::*fn)())
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)();
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(20)) MovieCommand0(id, imm, fn));
+    }
+    return done;
+}
+
+
+/* @draft 0x15c8a4 us _ZN3swg5Movie8f_15c8a4IfEEbibMNS_15MovieControllerEFvRKT_ES5_
+   WHAT IT DOES: Calls a one-argument controller function now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand1 holding the argument by value (always when
+   there is no object, otherwise only when imm is set); returns whether the call ran now.
+   HOW: as f_15c520; the command is 24 bytes.
+   Remaining difference (11 of 100 words): the argument store (swc1 12(a0)) is issued after the vtable
+   store here; retail issues it right after the second word of the pointer-to-member temp is loaded, before
+   the temp's second store. Here the temp stores carry alias set 0 and order every object store after them.
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer, t0 argument; exit: v0 ran now */
+template <class A>
+bool Movie::f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), const A &a)
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)(a);
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(24)) MovieCommand1<A>(id, imm, fn, a));
+    }
+    return done;
+}
+
+template bool Movie::f_15c8a4<float>(int, bool, void (MovieController::*)(const float &), const float &);
+
+template struct MovieCommand1<bool>;
+template struct MovieCommand1<int>;
+template struct MovieCommand1<Cxform>;
+template struct MovieCommand1<Matrix>;
+template struct MovieCommand1<float>;
+template struct MovieCommand2<float, float>;
 
 }
