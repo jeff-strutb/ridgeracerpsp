@@ -7,22 +7,22 @@
 void SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
-void f_0fa28c(void *player);
-int f_0fa354(void *player, int handle, int tone);
-void f_10d408(int handle, int *id);
-void f_0fa7ac(void);
+void CVoiceCtor(void *player) __asm__("_ZN6CVoiceC1Ev");
+int VoiceKeyOnHandle(void *player, int handle, int tone) __asm__("_ZN6CVoice11KeyOnHandleEtt");
+void GetBankIdByHandle(int handle, int *id);
+void VoiceMgrKeyOffAll(void) __asm__("_ZN9CVoiceMgr9KeyOffAllEv");
 }
 
 struct CEnvBank {
     CEnvBank();
-    void f_0970d8();
+    void Clear();
 
-    int m0;
-    unsigned short m4;
+    int loadCount;
+    unsigned short bankHandle;
 };
 
 struct CEnvPlayer {
-    CEnvPlayer() { f_0fa28c(this); }
+    CEnvPlayer() { CVoiceCtor(this); }
     ~CEnvPlayer() {}
     int m0;
 };
@@ -32,14 +32,14 @@ public:
     CEnviron();
     ~CEnviron();
     void f_096f68();
-    int f_096f70();
-    void f_096fdc();
+    int Start();
+    void Stop();
 
-    CEnvBank *m0;
-    CEnvPlayer m4;
+    CEnvBank *bank;
+    CEnvPlayer player;
 };
 
-static CEnviron D_242dec;
+static CEnviron g_environ;
 
 /* @implements 0x096e18 us _ZN8CEnvironC2Ev
    WHAT IT DOES: Constructs the player sub-object, allocates the tone record and clears it
@@ -48,8 +48,8 @@ static CEnviron D_242dec;
    WHAT IT DOES: Same as the base object constructor (complete object constructor). */
 CEnviron::CEnviron()
 {
-    m0 = new CEnvBank;
-    m0->f_0970d8();
+    bank = new CEnvBank;
+    bank->Clear();
 }
 
 /* @implements 0x096ef0 us _ZN8CEnvironD2Ev
@@ -58,9 +58,9 @@ CEnviron::CEnviron()
    WHAT IT DOES: Same as the base object destructor (complete object destructor). */
 CEnviron::~CEnviron()
 {
-    if (m0) {
-        delete m0;
-        m0 = 0;
+    if (bank) {
+        delete bank;
+        bank = 0;
     }
 }
 
@@ -70,26 +70,26 @@ void CEnviron::f_096f68()
 {
 }
 
-/* @implements 0x096f70 us f_096f70
+/* @implements 0x096f70 us _ZN8CEnviron5StartEv
    WHAT IT DOES: Starts the environment sound: plays the record's handle on the player with
    tone 0, looks up the handle's id, logs handle, id, tone and the player's result, and
    returns that result. */
-int CEnviron::f_096f70()
+int CEnviron::Start()
 {
-    int handle = m0->m4;
-    int ret = f_0fa354(&m4, handle, 0);
+    int handle = bank->bankHandle;
+    int ret = VoiceKeyOnHandle(&player, handle, 0);
     int id;
-    f_10d408(handle, &id);
+    GetBankIdByHandle(handle, &id);
     SoundDebugPrint("Sound: CEnviron: Start: handle:%d id:%d tone:%d ret:%d\n", handle, id, 0, ret);
     return ret;
 }
 
-/* @implements 0x096fdc us f_096fdc
+/* @implements 0x096fdc us _ZN8CEnviron4StopEv
    WHAT IT DOES: Logs and stops the environment sound. */
-void CEnviron::f_096fdc()
+void CEnviron::Stop()
 {
     SoundDebugPrint("Sound: CEnviron: Stop\n");
-    f_0fa7ac();
+    VoiceMgrKeyOffAll();
 }
 
 /* @implements 0x097004 us __static_initialization_and_destruction_0

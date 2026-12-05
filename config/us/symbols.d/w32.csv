@@ -111,3 +111,5 @@ addr,name,evidence
 0x1d1b4c,g_particleFarDepth,"float -200000: the view depth where the depth buckets end; MoveParticle drops particles beyond it (src/race/ExhaustParticles.cpp)"
 0x1d1b50,g_particleCellTables,"the two pointers to g_exhaustCells and g_smokeCells, indexed by a particle's type (src/race/ExhaustParticles.cpp)"
 0x1d1b5c,g_particleCurves,"the three particle look curves (opacity and size control values), read by EvalLookCurve (src/race/ExhaustParticles.cpp)"
+0x10d408,GetBankIdByHandle,"looks up bank handle h (below 64) and writes its id through the pointer, 0x8000001f for a handle past 63 (src/sound/SoundBankApi.c doc); CEnviron::Start logs the id of its bank handle with it"
+0x242c4c,g_menuDj,"the menu DJ object holding the title, voice and music sound bank slots (src/sound/DjSound.cpp: The menu DJ (D_242c4c))"
