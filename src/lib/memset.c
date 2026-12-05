@@ -1,62 +1,54 @@
-/* newlib 1.12 libc/string/memset.c: memset. */
+/* PSP libc memset: aligns with bytes, then eight bytes per step. */
 #include <string.h>
 
-#define LBLOCKSIZE (sizeof(long))
-#define UNALIGNED(X) ((long)X & (LBLOCKSIZE - 1))
-#define TOO_SMALL(LEN) ((LEN) < LBLOCKSIZE)
-
-/* @draft 0x126c00 us memset
-   NOTE: not newlib's generic memset. The PSP libc member (debug info: variables s i buffer aligned_addr short_addr iter unaligned) also has a halfword path. 184 bytes retail; this source is 204. Needs a rewrite from the retail listing.
+/* @implements 0x126c00 us memset
    WHAT IT DOES: Fills n bytes at m with the byte c; returns m.
-   HOW: newlib memset: bytes up to a long boundary, then four longs per step of the byte replicated into a word, then single longs, then the tail bytewise.
+   HOW: for 16 or more bytes: bytes up to a word boundary, then the byte replicated into a word is stored two words per step, then one word if 4 or more remain; the remaining bytes (and any short fill) are stored bytewise.
    WAITS: no
    entry: m, c, n; exit: m */
 void *memset(void *m, int c, size_t n)
 {
     char *s = (char *)m;
-    int i;
     unsigned long buffer;
     unsigned long *aligned_addr;
-    unsigned int d = c & 0xff; /* To avoid sign extension, copy C to an
-                                  unsigned variable.  */
+    unsigned int iter;
+    unsigned int unaligned;
 
-    while (UNALIGNED(s)) {
-        if (n--)
-            *s++ = (char)c;
-        else
-            return m;
-    }
+    if (n >= 16) {
+        unaligned = (unsigned long)s & 3;
+        if (unaligned) {
+            while (unaligned++ < 4) {
+                *s++ = (char)c;
+                n--;
+            }
+        }
 
-    if (!TOO_SMALL(n)) {
-        /* If we get this far, we know that n is large and s is word-aligned. */
+        c &= 0xff;
         aligned_addr = (unsigned long *)s;
-
-        /* Store D into each char sized location in BUFFER so that
-           we can set large blocks quickly.  */
-        buffer = (d << 8) | d;
-        buffer |= (buffer << 16);
-        for (i = 32; i < LBLOCKSIZE * 8; i <<= 1)
-            buffer = (buffer << i) | buffer;
-
-        /* Unroll the loop.  */
-        while (n >= LBLOCKSIZE * 4) {
-            *aligned_addr++ = buffer;
-            *aligned_addr++ = buffer;
-            *aligned_addr++ = buffer;
-            *aligned_addr++ = buffer;
-            n -= 4 * LBLOCKSIZE;
+        buffer = c;
+        if (buffer) {
+            buffer = (buffer << 8) | buffer;
+            buffer = (buffer << 16) | buffer;
         }
 
-        while (n >= LBLOCKSIZE) {
-            *aligned_addr++ = buffer;
-            n -= LBLOCKSIZE;
+        iter = n >> 3;
+        n &= 7;
+        while (iter) {
+            aligned_addr[0] = buffer;
+            aligned_addr[1] = buffer;
+            aligned_addr += 2;
+            iter--;
         }
-        /* Pick up the remainder with a bytewise loop.  */
+        if (n >= 4) {
+            *aligned_addr++ = buffer;
+            n -= 4;
+        }
         s = (char *)aligned_addr;
     }
 
-    while (n--) {
+    while (n) {
         *s++ = (char)c;
+        n--;
     }
 
     return m;
