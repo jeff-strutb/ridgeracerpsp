@@ -1,20 +1,21 @@
 /* The race effects object file (retail 0x031b98 to 0x032070). One global object gathers the
-   race's visual effect systems: the exhaust and spark particles (0x032070 on), the skid marks
-   (+44), the leaves and smoke blown about the course (+72) and the sunshine flares (+92). This
+   race's visual effect systems: the exhaust and spark particles (0x032070 on), the car effects
+   (sparks, backfire flashes and nitro flames, +44), the blown leaves (+72) and the skid marks
+   (+92). This
    file starts, resets, steps, draws and stops them together, loads their textures from the
    race pack, and holds the global object with its startup entry and inline constructor. */
 
 struct CSequence;
-void * SendNamedEvent(CSequence *, const char *);
+void *FindNamedData(CSequence *, const char *);
 
+unsigned int *NextCallListStart();
+void CloseCallList(unsigned int *p);
 extern "C" {
-unsigned int *f_0216d8(void);
-void f_0216e8(unsigned int *p);
 unsigned int *WriteDitherAlternating(unsigned int *p);
 unsigned int *WriteDither(unsigned int *p);
-void *f_022de4(int area, void *file, int id);
-void f_0cdbc4(void *m, void *out);
-unsigned int *f_0cc584(void *view, unsigned int *p);
+void *LoadTexturesIntoArea(int area, void *file, int id);
+void TransposeRotation(void *m, void *out);
+unsigned int *PutView(void *view, unsigned int *p) __asm__("_ZN5CView3Put");
 }
 
 extern char g_sequence[];
@@ -49,183 +50,185 @@ public:
 };
 
 extern "C" {
-int f_032070(CParticles *p, int n);
-void *f_032138(CParticles *p, int type, const Vec4 *pos, const Vec4 *vel);
-void f_03228c(CParticles *p);
-unsigned int *f_032298(CParticles *p, void *view, unsigned int *list);
-void f_0328b0(CParticles *p);
+int ParticlesStart(CParticles *p, int n) __asm__("_ZN10CParticles5StartEi");
+void *ParticlesEmitExhaust(CParticles *p, int type, const Vec4 *pos, const Vec4 *vel) __asm__("_ZN10CParticles11EmitExhaustEiPK4Vec4S2_");
+void ParticlesEnableStep(CParticles *p) __asm__("_ZN10CParticles10EnableStepEv");
+unsigned int *ParticlesDrawView(CParticles *p, void *view, unsigned int *list) __asm__("_ZN10CParticles8DrawViewEP4ViewPj");
+void ParticlesStop(CParticles *p) __asm__("_ZN10CParticles4StopEv");
 }
 
-/* The skid marks (0x032e14 on). */
-struct CSkid {
-    CSkid() : m0(0), m4(0), m8(0), m12(0) {}
-    int m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16[3];
+/* The car effects: sparks, backfire flashes and nitro flames (src/race/CarEffects.cpp, 0x032e14
+   on). */
+struct CCarEffects {
+    CCarEffects() : sparkCount(0), reserved4(0), reserved8(0), sparks(0) {}
+    int sparkCount;
+    int reserved4;
+    int reserved8;
+    int sparks;
+    int fields16[3];
 };
 extern "C" {
-void f_032e14(CSkid *s, void *view, int alpha);
-void f_032f9c(CSkid *s);
-void f_033028(CSkid *s);
-unsigned int *f_033034(CSkid *s, void *view, unsigned int *p);
+void CarEffectsStart(CCarEffects *s, int cars, int sparkCount);
+void CarEffectsStop(CCarEffects *s);
+void CarEffectsEnableStep(CCarEffects *s);
+unsigned int *CarEffectsDraw(CCarEffects *s, void *view, unsigned int *p);
 }
 
-/* The blown leaves and smoke (0x035ef0 on). */
+/* The blown leaves (src/race/Leaves.cpp, 0x035ef0 on). */
 struct CLeaves {
-    CLeaves() : m0(0), m4(0), m8(0), m12(0) {}
-    int m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16;
+    CLeaves() : fields0(0), fields4(0), fields8(0), fields12(0) {}
+    int fields0;
+    int fields4;
+    int fields8;
+    int fields12;
+    int fields16;
 };
 extern "C" {
-void f_035ef0(CLeaves *l, int n);
-void f_035fcc(CLeaves *l);
-void f_035ff8(CLeaves *l);
-unsigned int *f_0362a8(CLeaves *l, unsigned int *p);
-void f_036600(CLeaves *l, const Vec4 *pos, int a, int b, float y);
+void LeavesStart(CLeaves *l, int n);
+void LeavesFree(CLeaves *l);
+void LeavesStep(CLeaves *l);
+unsigned int *LeavesDraw(CLeaves *l, unsigned int *p);
+void LeavesThrow(CLeaves *l, const Vec4 *pos, int a, int b, float y);
 }
 
-/* One sunshine flare slot. */
-struct Flare {
-    char m[144];
+/* One tyre track of the skid marks. */
+struct Track {
+    char data[144];
 };
 
-/* A group of four flare slots. */
-struct Group {
-    Flare f[4];
+/* The four tyre tracks of a car. */
+struct CarTracks {
+    Track t[4];
 };
 
-/* The sunshine flares (0x0350cc on). */
-struct CSun {
-    CSun() : m44(0), m48(0) {}
-    int m0[6];
-    char m24[20];
-    Group *m44;
-    int m48;
+/* The skid marks (src/race/SkidMarks.cpp, 0x0350cc on): the settings, the strip pool and the
+   tracks of every car. */
+struct CSkidMarks {
+    CSkidMarks() : cars(0), buf(0) {}
+    int settings[6];
+    char pool[20];
+    CarTracks *cars;
+    int buf;
 };
 extern "C" {
-int f_0350cc(Flare *f, void *sub, const void *pos, const void *ofs, float mark, float alpha);
-void f_035660(Flare *f, void *sub);
-void f_0356b0(CSun *s, void *view, int w, int h, int n);
-void f_0357cc(CSun *s);
-unsigned int *f_035818(float lo, float hi, float y, CSun *s, void *view, unsigned int *p);
+int SkidTrackFeed(Track *f, void *pool, const void *pos, const void *ofs, float mark, float alpha);
+void SkidTrackEnd(Track *f, void *pool);
+void SkidMarksInit(CSkidMarks *s, int cars, int strips, int vertices, int keep);
+void SkidMarksFree(CSkidMarks *s);
+unsigned int *SkidMarksDraw(float lo, float hi, float y, CSkidMarks *s, void *view, unsigned int *p);
 }
 
 struct View {
-    char m0[288];
-    float m288[16];
-    char m352[352];
-    float m704;
+    char pad0[288];
+    float viewMatrix[16];
+    char pad352[352];
+    float cameraHeight;
 };
 
 class CRaceEffects {
 public:
-    void f_031b98(View *view);
-    void f_031c04();
-    void f_031c40(View *view);
-    void f_031cbc(View *view);
-    void f_031d4c();
-    void f_031d90(int type, const Vec4 *pos, const Vec4 *vel);
-    int f_031dac(int i, int j, const void *pos, const void *ofs, float mark, float alpha);
-    void f_031dfc(int i, int j);
+    void Start(int cars);
+    void StepFrame();
+    void DrawSkidMarks(View *view);
+    void DrawView(View *view);
+    void Stop();
+    void EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel);
+    int FeedSkidTrack(int i, int j, const void *pos, const void *ofs, float mark, float alpha);
+    void EndSkidTrack(int i, int j);
     void f_031e44();
-    void f_031e4c(int a, const Vec4 *pos, int b);
-    void f_031e8c();
+    void BlowLeaves(int a, const Vec4 *pos, int b);
+    void LoadTextures();
 
     CParticles particles;
-    CSkid skid;
+    CCarEffects carEffects;
     CLeaves leaves;
-    CSun sun;
-    char m144[64];
+    CSkidMarks skidMarks;
+    char viewOverlay[64];
 };
 
-/* @implements 0x031b98 us f_031b98
-   WHAT IT DOES: Starts the race effects: 50 particles, the skid marks at full opacity, 30 leaves
-   and the sunshine flares (64 x 64, 40 of them). */
-void CRaceEffects::f_031b98(View *view)
+/* @implements 0x031b98 us _ZN12CRaceEffects5StartEi
+   WHAT IT DOES: Starts the race effects for a number of cars: 50 particles, the car effects
+   with 255 sparks, 30 leaves and the skid marks (64 strips of 64 vertices, 40 kept). */
+void CRaceEffects::Start(int cars)
 {
-    f_032070(&particles, 50);
-    f_032e14(&skid, view, 255);
-    f_035ef0(&leaves, 30);
-    f_0356b0(&sun, view, 64, 64, 40);
+    ParticlesStart(&particles, 50);
+    CarEffectsStart(&carEffects, cars, 255);
+    LeavesStart(&leaves, 30);
+    SkidMarksInit(&skidMarks, cars, 64, 64, 40);
 }
 
-/* @implements 0x031c04 us f_031c04
-   WHAT IT DOES: Marks one frame of effect animation: skid marks, particles and leaves advance
-   on their next update. */
-void CRaceEffects::f_031c04()
+/* @implements 0x031c04 us _ZN12CRaceEffects9StepFrameEv
+   WHAT IT DOES: Marks one frame of effect animation: car effects and particles advance on their
+   next update, and the leaves move. */
+void CRaceEffects::StepFrame()
 {
-    f_033028(&skid);
-    f_03228c(&particles);
-    f_035ff8(&leaves);
+    CarEffectsEnableStep(&carEffects);
+    ParticlesEnableStep(&particles);
+    LeavesStep(&leaves);
 }
 
-/* @implements 0x031c40 us f_031c40
-   WHAT IT DOES: Draws the sunshine flares within 200 units above or below the camera height.
-   Compiler choice (handbook rule 1): f_035818 is declared with its three floats first, so the
+/* @implements 0x031c40 us _ZN12CRaceEffects13DrawSkidMarksEP4View
+   WHAT IT DOES: Draws the skid marks within 200 units above or below the camera height.
+   Compiler choice (handbook rule 1): SkidMarksDraw is declared with its three floats first, so the
    call's argument moves are emitted f12, f13, f14, a0, a1, a2 and sched2 issues them
    f14, f13, f12, a1, a0 (a2 in the delay slot), retail's order. The registers are the same
    whichever order the declaration gives. */
-void CRaceEffects::f_031c40(View *view)
+void CRaceEffects::DrawSkidMarks(View *view)
 {
-    float lo = view->m704 - 200.0f;
-    float hi = view->m704 + 200.0f;
-    f_0216e8(f_035818(lo, hi, view->m704, &sun, view, f_0216d8()));
+    float lo = view->cameraHeight - 200.0f;
+    float hi = view->cameraHeight + 200.0f;
+    CloseCallList(SkidMarksDraw(lo, hi, view->cameraHeight, &skidMarks, view, NextCallListStart()));
 }
 
-/* @implements 0x031cbc us f_031cbc
-   WHAT IT DOES: Draws the effects of one view: leaves, skid marks and particles, then the view's
+/* @implements 0x031cbc us _ZN12CRaceEffects8DrawViewEP4View
+   WHAT IT DOES: Draws the effects of one view: leaves, car effects and particles, then the view's
    own overlay and the dither matrix. */
-void CRaceEffects::f_031cbc(View *view)
+void CRaceEffects::DrawView(View *view)
 {
-    char *out = m144;
-    f_0cdbc4(view->m288, out);
-    unsigned int *p = f_0216d8();
+    char *out = viewOverlay;
+    TransposeRotation(view->viewMatrix, out);
+    unsigned int *p = NextCallListStart();
     p = WriteDitherAlternating(p);
-    p = f_0362a8(&leaves, p);
-    p = f_033034(&skid, view, p);
-    p = f_032298(&particles, view, p);
-    p = f_0cc584(view, p);
+    p = LeavesDraw(&leaves, p);
+    p = CarEffectsDraw(&carEffects, view, p);
+    p = ParticlesDrawView(&particles, view, p);
+    p = PutView(view, p);
     p = WriteDither(p);
-    f_0216e8(p);
+    CloseCallList(p);
 }
 
-/* @implements 0x031d4c us f_031d4c
+/* @implements 0x031d4c us _ZN12CRaceEffects4StopEv
    WHAT IT DOES: Stops the race effects and frees their buffers. */
-void CRaceEffects::f_031d4c()
+void CRaceEffects::Stop()
 {
-    f_035fcc(&leaves);
-    f_0328b0(&particles);
-    f_032f9c(&skid);
-    f_0357cc(&sun);
+    LeavesFree(&leaves);
+    ParticlesStop(&particles);
+    CarEffectsStop(&carEffects);
+    SkidMarksFree(&skidMarks);
 }
 
-/* @implements 0x031d90 us f_031d90
+/* @implements 0x031d90 us _ZN12CRaceEffects11EmitExhaustEiPK4Vec4S2_
    WHAT IT DOES: Emits one exhaust or spark particle at a position with a velocity. */
-void CRaceEffects::f_031d90(int type, const Vec4 *pos, const Vec4 *vel)
+void CRaceEffects::EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel)
 {
-    f_032138(&particles, type, pos, vel);
+    ParticlesEmitExhaust(&particles, type, pos, vel);
 }
 
-/* @implements 0x031dac us f_031dac
+/* @implements 0x031dac us _ZN12CRaceEffects13FeedSkidTrackEiiPKvS1_ff
    WHAT IT DOES: Lays a skid mark segment on track j of car i's group: passes the position,
-   direction and the two floats through to f_0350cc and returns its result. */
-int CRaceEffects::f_031dac(int i, int j, const void *pos, const void *ofs, float mark, float alpha)
+   direction and the two floats through to SkidTrackFeed and returns its result. */
+int CRaceEffects::FeedSkidTrack(int i, int j, const void *pos, const void *ofs, float mark, float alpha)
 {
-    Group *g = sun.m44 + i;
-    return f_0350cc(&g->f[j], sun.m24, pos, ofs, mark, alpha);
+    CarTracks *g = skidMarks.cars + i;
+    return SkidTrackFeed(&g->t[j], skidMarks.pool, pos, ofs, mark, alpha);
 }
 
-/* @implements 0x031dfc us f_031dfc
-   WHAT IT DOES: Clears sunshine flare j of group i. */
-void CRaceEffects::f_031dfc(int i, int j)
+/* @implements 0x031dfc us _ZN12CRaceEffects12EndSkidTrackEii
+   WHAT IT DOES: Ends skid track j of car i. */
+void CRaceEffects::EndSkidTrack(int i, int j)
 {
-    Group *g = sun.m44 + i;
-    f_035660(&g->f[j], sun.m24);
+    CarTracks *g = skidMarks.cars + i;
+    SkidTrackEnd(&g->t[j], skidMarks.pool);
 }
 
 /* @implements 0x031e44 us f_031e44
@@ -234,29 +237,29 @@ void CRaceEffects::f_031e44()
 {
 }
 
-/* @implements 0x031e4c us f_031e4c
+/* @implements 0x031e4c us _ZN12CRaceEffects10BlowLeavesEiPK4Vec4i
    WHAT IT DOES: Blows leaves up at a position, starting 50000 units below it. */
-void CRaceEffects::f_031e4c(int a, const Vec4 *pos, int b)
+void CRaceEffects::BlowLeaves(int a, const Vec4 *pos, int b)
 {
-    f_036600(&leaves, pos, b, a, pos->y - 50000.0f);
+    LeavesThrow(&leaves, pos, b, a, pos->y - 50000.0f);
 }
 
-/* @implements 0x031e8c us f_031e8c
+/* @implements 0x031e8c us _ZN12CRaceEffects12LoadTexturesEv
    WHAT IT DOES: Loads the effect textures from the race pack into texture area 1: spark, back
    fire, nitro, black (skid) mark, smoke, leaf and sunshine. */
-void CRaceEffects::f_031e8c()
+void CRaceEffects::LoadTextures()
 {
     char *seq = g_sequence;
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "Spark"), 0xa000001);
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "BackFireTex"), 0xa000002);
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "NitroTex"), 0xa000007);
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "Blackmark"), 0xa000004);
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "Smoke"), 0xa000000);
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "Leaf"), 0xa000003);
-    f_022de4(1, SendNamedEvent((CSequence *)seq, "Sunshine"), 0xa000005);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "Spark"), 0xa000001);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "BackFireTex"), 0xa000002);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "NitroTex"), 0xa000007);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "Blackmark"), 0xa000004);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "Smoke"), 0xa000000);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "Leaf"), 0xa000003);
+    LoadTexturesIntoArea(1, FindNamedData((CSequence *)seq, "Sunshine"), 0xa000005);
 }
 
-CRaceEffects D_2402e0;
+CRaceEffects g_raceEffects;
 
 /* @implements 0x031fa8 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global race effects object at startup. */
