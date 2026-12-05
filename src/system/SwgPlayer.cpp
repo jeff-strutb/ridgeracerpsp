@@ -1128,21 +1128,25 @@ void f_04ffbc(void *self) {
     (void)self;
 }
 
-/* @draft 0x04d1cc us f_04d1cc
-   WHAT IT DOES: returns early when the index a1 exceeds the count at +32; otherwise takes the entry a1
-   (172 bytes each, array at +36) and writes the difference of two float pairs into a2 and a3 when
-   those pointers are non-null.
-   Remaining difference: 20/22 words differ, first at +0x8; size 84 vs 88. */
-void f_04d1cc(char *self, int a1, float *a2, float *a3) {
-    if (FLD(int, self, 32) < a1) {
-        return;
-    }
-    char *p = FLD(char *, self, 36) + a1 * 172;
-    if (a2) {
-        *a2 = FLD(float, p, 96) - FLD(float, p, 92);
-    }
-    if (a3) {
-        *a3 = FLD(float, p, 116) - FLD(float, p, 108);
+/* @implements 0x04d1cc us f_04d1cc
+   WHAT IT DOES: for entry a1 of the 172-byte entry array at +36 (when a1 does not exceed the count
+   at +32), writes the difference of two float pairs into a2 and a3 when those pointers are
+   non-null.
+   HOW: the object pointer is reused as the entry pointer. The function is declared to return
+   an int it never sets (it falls off the end), so the compiler keeps v0 live and leaves the
+   branch delay slots unfilled, as retail does.
+   WAITS: no
+   entry: a0 = object, a1 = entry index, a2/a3 = optional float outputs; exit: v0 undefined. */
+int f_04d1cc(char *p, int a1, float *a2, float *a3) {
+    if (FLD(int, p, 32) >= a1) {
+        p = FLD(char *, p, 36);
+        p += a1 * 172;
+        if (a2) {
+            *a2 = FLD(float, p, 96) - FLD(float, p, 92);
+        }
+        if (a3) {
+            *a3 = FLD(float, p, 116) - FLD(float, p, 108);
+        }
     }
 }
 
@@ -1160,17 +1164,20 @@ void f_04d350(void) {
     f_1166d4(4);
 }
 
-/* @draft 0x04d648 us f_04d648
-   WHAT IT DOES: clears the word at +48; if the pointer at +36 is non-null, passes it to f_04e4b4;
-   then clears the pointer at +36.
-   Remaining difference: 10/17 words differ, first at +0x18; size 60 vs 68. */
+/* @implements 0x04d648 us f_04d648
+   WHAT IT DOES: clears the word at +48; if the block handle at +36 is non-zero, frees it
+   (f_04e4b4); then clears the handle.
+   HOW: the handle is tested as an int, so the compiler predicts the test false and puts the call
+   out of line (a pointer test would predict it true and keep the call inline).
+   WAITS: no
+   entry: a0 = object; exit: none. */
 void f_04d648(char *self) {
-    void *v = FLD(void *, self, 36);
+    int v = FLD(int, self, 36);
     FLD(int, self, 48) = 0;
     if (v) {
-        f_04e4b4(v);
+        f_04e4b4((void *)v);
     }
-    FLD(void *, self, 36) = 0;
+    FLD(int, self, 36) = 0;
 }
 
 /* @implements 0x04d68c us f_04d68c
@@ -1210,22 +1217,32 @@ int f_04d82c(int a0) {
 }
 
 /* @draft 0x04e6d0 us f_04e6d0
-   WHAT IT DOES: if the word at +8 is non-zero, runs f_04e930 on the node at +4 and relinks the
-   node at +4 to itself (clears its +4 and +8 links, sets its +12 to itself); then passes the node
-   at +4 to f_04e4b4.
-   Remaining difference: 26/31 words differ, first at +0x10; size 88 vs 124. */
-void f_04e6d0(char *s) {
-    if (FLD(int, s, 8) != 0) {
-        f_04e930(s, FLD(char *, FLD(char *, s, 4), 4));
-        void *v = FLD(void *, s, 4);
-        FLD(int, s, 8) = 0;
-        *(void **)((char *)v + 8) = v;
-        FLD(int, FLD(void *, s, 4), 4) = 0;
-        v = FLD(void *, s, 4);
-        *(void **)((char *)v + 12) = v;
+   WHAT IT DOES: destroys a red-black tree: when the count at +8 is non-zero, erases the nodes
+   below the header (f_04e930) and resets the header to the empty state; then frees the header
+   node (f_04e4b4). */
+struct TreeNode04e6d0 { int color; TreeNode04e6d0 *parent; TreeNode04e6d0 *left; TreeNode04e6d0 *right; };
+struct TreeBase04e6d0 {
+    int pad;
+    TreeNode04e6d0 *header;
+    ~TreeBase04e6d0() { f_04e4b4(header); }
+};
+struct Tree04e6d0 : TreeBase04e6d0 {
+    int count;
+    ~Tree04e6d0() {
+        if (count != 0) {
+            f_04e930(this, (char *)header->parent);
+            header->left = header;
+            header->parent = 0;
+            header->right = header;
+            count = 0;
+        }
     }
-    f_04e4b4(FLD(void *, s, 4));
+};
+void f_04e6d0(char *s) {
+    ((Tree04e6d0 *)s)->~Tree04e6d0();
 }
+/* Remaining difference (29/31 words): same body, but the landing pad keeps the exception pointer in
+   s1 beside the object in s0, where retail reads the header first and reuses s0 (124 vs 116 bytes). */
 
 /* @implements 0x04e8d8 us f_04e8d8
    WHAT IT DOES: sets the vtable address D_1a3760 into the object, runs f_04e6d0 on the sub-object at
@@ -1281,21 +1298,33 @@ void f_04e9e8(char *a0) {
     { GuardE g; f_04e4b4(a0 - 4); }
 }
 
-/* @draft 0x04ea4c us f_04ea4c
-   WHAT IT DOES: clears the word at +4, allocates a 36-byte node, links the object's +4 and +8 to it
-   and makes the node self-linked (+4 and +12 point at itself).
-   Remaining difference: 13/21 words differ, first at +0x20; size 72 vs 84. */
+/* @implements 0x04ea4c us f_04ea4c
+   WHAT IT DOES: constructs an empty red-black tree header in place: allocates the 36-byte header
+   node (stored at +4), sets the node count at +8 to 0 and makes the node empty (color 0, no
+   parent, left and right pointing at itself).
+   HOW: base class (empty-destructor guard base, allocates the node) plus derived constructor
+   body; the guard base gives retail's _Unwind_Resume landing pad around the allocation.
+   WAITS: no
+   entry: a0 = storage for the tree; exit: none. */
+struct TreeNode04ea4c { int color; TreeNode04ea4c *parent; TreeNode04ea4c *left; TreeNode04ea4c *right; };
+struct TreeBase04ea4c : GuardE {
+    int pad;
+    TreeNode04ea4c *header;
+    TreeBase04ea4c() : header(0) {
+        header = (TreeNode04ea4c *)f_04dfa0((void *)36);
+    }
+};
+struct TreeHdr04ea4c : TreeBase04ea4c {
+    int count;
+    TreeHdr04ea4c() : count(0) {
+        header->color = 0;
+        header->parent = 0;
+        header->left = header;
+        header->right = header;
+    }
+};
 void f_04ea4c(char *a0) {
-    FLD(int, a0, 4) = 0;
-    char *v0 = (char *)f_04dfa0((void *)36);
-    FLD(void *, a0, 4) = v0;
-    FLD(int, v0, 4) = 0;
-    void *v3 = FLD(void *, a0, 4);
-    FLD(int, a0, 8) = 0;
-    FLD(void *, v3, 8) = v3;
-    char *a = FLD(char *, a0, 4);
-    *(int *)v0 = 0;
-    FLD(void *, a, 12) = a;
+    new (a0) TreeHdr04ea4c;
 }
 
 /* @implements 0x04ec30 us f_04ec30
@@ -3345,18 +3374,23 @@ extern "C" unsigned *f_06547c(unsigned *dst, unsigned n, const unsigned *src) {
     return dst;
 }
 
-/* @draft 0x06544c us f_06544c
-   Remaining difference: the retail copy keeps the running destination in a stack slot (stored at entry and exit) and the loop has a 48-byte shape; this body is 36 bytes.
-   WHAT IT DOES: copies the words from src into the range [first, last) with a running pointer kept in a stack slot. */
-extern "C" void f_06544c(unsigned *first, unsigned *last, const unsigned *src) {
-    unsigned *cur = first;
-    if (first == last) {
-        return;
-    }
-    do {
-        *cur = *src;
-        cur++;
-    } while (cur != last);
+/* A vector iterator that is a class: passed by value and advanced through its member
+   operators, so the inlined operators take its address and the cursor lives in a stack slot. */
+struct WordIter {
+    unsigned *p;
+    unsigned &operator*() const { return *p; }
+    WordIter &operator++() { ++p; return *this; }
+    bool operator!=(const WordIter &o) const { return p != o.p; }
+};
+
+/* @implements 0x06544c us f_06544c
+   WHAT IT DOES: std::fill over [first, last) of words with the value at a2.
+   HOW: the library loop on a class iterator; the cursor is kept in a stack slot (stored
+   at entry and after the loop).
+   WAITS: no
+   entry: a0 = first, a1 = last, a2 = pointer to the value; exit: none. */
+extern "C" void f_06544c(WordIter first, WordIter last, const unsigned *x) {
+    for (; first != last; ++first) *first = *x;
 }
 
 /* @implements 0x0698b8 us f_0698b8
@@ -3857,15 +3891,22 @@ extern "C" void *f_06af34(void *self) {
     return self;
 }
 
-/* @draft 0x066e94 us f_066e94
-   Remaining difference: retail wraps the sub-object call in a try block with a catch that calls f_04e4b4 and rethrows; this body has no EH region (80 bytes against 112).
-   Remaining difference: the retail landing pad (catch, call f_04e4b4, rethrow) is not emitted; the body is the same.
-   WHAT IT DOES: allocates a 20-byte node, and when its sub-object at offset 16 is non-null, calls f_05e4a8 on that sub-object with the source argument. Returns the node. */
+/* @implements 0x066e94 us f_066e94
+   WHAT IT DOES: allocates a 20-byte list node and constructs its element (at +16) from the
+   source with f_05e4a8; if the construction throws, the node is freed (f_04e4b4) and the
+   exception rethrown. Returns the node.
+   HOW: allocate; try { null-checked construct } catch (...) { free node; throw; }.
+   WAITS: no
+   entry: a1 = source element; exit: v0 = node. */
 extern "C" void *f_066e94(void *unused, void *a1) {
-    unsigned *n = (unsigned *)f_04dfa0(20);
-    unsigned *p = n + 4;
-    if (p != 0) {
-        f_05e4a8(p, a1);
+    (void)unused;
+    char *n = (char *)f_04dfa0(20);
+    try {
+        char *p = n + 16;
+        if (p) f_05e4a8(p, a1);
+    } catch (...) {
+        f_04e4b4(n);
+        throw;
     }
     return n;
 }
