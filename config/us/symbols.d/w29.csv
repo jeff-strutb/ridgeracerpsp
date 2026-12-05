@@ -5,3 +5,5 @@ addr,name,evidence
 0x125028,matherr,"called by the sqrt wrapper 0x11d280 with the address of the filled struct exception (type 1 DOMAIN, name sqrt); a zero return makes the wrapper set errno = EDOM"
 0x1b51e8,__infinity,"newlib's HUGE_VAL (__infinity[0].d, 8 bytes 0x7ff0000000000000): the exp wrapper 0x11c848 loads it as the overflow result when _LIB_VERSION is not SVID"
 0x11ed4c,__ieee754_atan2,"called first by the atan2 wrapper 0x11c6d8 with (y, x)"
+0x120150,__ieee754_pow,"called first by the pow wrapper 0x11cd44 with (x, y); its result is returned unless an error case follows"
+0x12200c,__ieee754_powf,"called first by the powf wrapper 0x11d51c with (x, y); its result is returned unless an error case follows"
