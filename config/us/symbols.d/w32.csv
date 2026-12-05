@@ -42,3 +42,12 @@ addr,name,evidence
 0x0a0bfc,Mat34ToQuat,converts a 3x4 matrix to a quaternion: the first step of Mat34SlerpToQuat (src/system/RotationMath.cpp) before interpolating toward q
 0x09a86c,Atan2PolyUnchecked,"two argument arctangent of y over x by the polynomial, without the near-zero test of Atan2Poly (src/system/FastMath.c doc); RotationMath.cpp uses it for the Euler angles"
 0x09f92c,_ZN5Mat34C1ERK5Euler,"Mat34 constructor from Euler angles (complete object form), called on uninitialised storage by Mat43p::Mat43p(Euler) (src/system/Matrix43p.cpp)"
+0x088338,_ZN13CAdhocControl8GetStateEv,"CAdhocControl::f_088338 returns the state (src/system/AdhocControl.cpp doc: Returns the state); CNetSession compares it with 5 (connected) before every socket call"
+0x088340,_ZN13CAdhocControl12GetScanCountEv,"CAdhocControl::f_088340 returns the number of consoles the last scan found on the channel (src/system/AdhocControl.cpp doc); CNetSession::WaitForAdhoc tests it > 0"
+0x0884f0,_ZN13CAdhocControl7BringUpEv,"CAdhocControl::f_0884f0 brings ad hoc networking up: net, adhoc and adhocctl libraries, handler, channel (src/system/AdhocControl.cpp doc); CNetSession::Start calls it when networking is down"
+0x0886c0,_ZN13CAdhocControl9JoinGroupEv,"CAdhocControl::f_0886c0 joins the game's ad hoc group, bringing networking up first when it is down (src/system/AdhocControl.cpp doc)"
+0x0889d0,_ZN13CAdhocControl6UpdateEv,"CAdhocControl::f_0889d0 per frame: while scanning checks for the scan result (src/system/AdhocControl.cpp doc); CNetSession::NetSessionFrame calls it first each frame"
+0x088a10,_ZN13CAdhocControl8ShutDownEv,"CAdhocControl::f_088a10 takes ad hoc networking down: leaves the group, removes the handler, shuts the libraries (src/system/AdhocControl.cpp doc); CNetSession::End calls it last"
+0x241e98,g_adhocControl,"the single CAdhocControl object (src/system/AdhocControl.cpp: The single instance is D_241e98)"
+0x241760,g_gamePacketProc,"the GamePacketProc object whose Receive (0x083328) CNetSession::ReceiveAndDispatch calls for type 5 packets (src/system/GamePacketProc.cpp: GamePacketProc D_241760)"
+0x1d3d1c,g_broadcastMac,"ff ff ff ff ff ff: the ad hoc broadcast MAC address CNetSession sends its table, entry, state and record packets to (read from the binary)"

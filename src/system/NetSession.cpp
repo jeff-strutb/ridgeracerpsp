@@ -39,25 +39,25 @@ int sceNetAdhocMatchingGetPoolMaxAlloc(void);
 int iprintf(const char *fmt, ...);
 }
 
-/* The ad hoc connection object (D_241e98, AdhocControl.cpp). */
+/* The ad hoc connection object (g_adhocControl, AdhocControl.cpp). */
 class CAdhocControl {
 public:
-    int f_088338();
-    int f_088340();
-    int f_0884f0();
-    int f_0886c0();
-    void f_0889d0();
-    void f_088a10();
+    int GetState();
+    int GetScanCount();
+    int BringUp();
+    int JoinGroup();
+    void Update();
+    void ShutDown();
 };
-extern CAdhocControl D_241e98;
+extern CAdhocControl g_adhocControl;
 
-/* The game packet processor (D_241760, GamePacketProc.cpp): takes a game packet. */
+/* The game packet processor (g_gamePacketProc, GamePacketProc.cpp): takes a game packet. */
 struct GamePacketProc;
-extern GamePacketProc D_241760;
-extern "C" void f_083328(GamePacketProc *p, char *from, int type, void *data, int size);
+extern GamePacketProc g_gamePacketProc;
+extern "C" void ReceiveGamePacket(GamePacketProc *p, char *from, int type, void *data, int size) __asm__("_ZN14GamePacketProc7ReceiveEiiPci");
 
 /* The broadcast address. */
-extern char D_1d3d1c[];
+extern char g_broadcastMac[];
 
 /* One member of the matching library's member list. */
 struct Member {
@@ -66,45 +66,46 @@ struct Member {
     char pad[2];
 };
 
-/* The session record a console announces (28 bytes): its flags, its MAC address and its
-   member number. */
+/* The session record a console announces (28 bytes): the session status, the host flag, the
+   team, the host's MAC address, the race settings, the member count and the start time. */
 struct Rec {
     int m0;
     int m4;
     char m8;
-    char m9;
-    char m10;
-    char m11;
+    char sessionStatus;
+    char hostFlag;
+    char team;
     char mac[6];
-    char m18;
-    unsigned char m19;
+    char raceSettings;
+    unsigned char memberCount;
     int m20;
-    int m24;
+    int startTime;
 };
 
-/* A member table entry (40 bytes): the member's record and its timers. */
+/* A member table entry (40 bytes): the member's status, number, MAC address, car, emblem,
+   record, finishing time, gap and distance (the layout of NetEntry in WirelessBattleModeJob). */
 struct Entry {
     int m0;
     int m4;
     char m8;
     char m9;
-    char m10;
-    char m11;
+    char status;
+    char number;
     char mac[6];
-    char m18;
-    unsigned char m19;
-    int m20;
-    int m24;
-    int m28;
-    int m32;
-    int m36;
+    char present;
+    unsigned char car;
+    int emblem;
+    int record;
+    int time;
+    int gap;
+    int distance;
 };
 
 /* The 8-byte member state packet. */
 struct StatePacket {
-    int m20;
-    char m10;
-    char m19;
+    int emblem;
+    char status;
+    char car;
 };
 
 class CNetSession {
@@ -112,114 +113,114 @@ public:
     CNetSession();
     ~CNetSession();
 
-    void f_0853e8();
+    void Clear();
     void ResetTimers() { for (int i = 0; i < 8; i++) timer[i] = 30000000; }
-    void f_0854ec(int s);
-    void f_0854f4(char v);
-    void f_0854fc(char v);
-    char f_085504();
-    char f_08550c();
-    void f_085514();
-    void f_085530(int error);
-    void f_085590(int id, int event, unsigned char *mac, int optlen, void *opt);
-    void f_085638(int id, int event, unsigned char *mac, int optlen, void *opt);
-    void f_08570c(int id, int event, unsigned char *mac, int optlen, void *opt);
-    void f_0858a8();
-    Entry *f_0858f4();
-    Rec *f_085928(const char *mac);
-    int f_0859b4();
-    void f_0859e0();
-    Entry *f_085a1c(int n);
-    int f_085a58(int n);
-    Entry *f_085a9c(const char *mac, unsigned char self);
-    void f_085b28();
-    Rec *f_085b64(Rec *r);
-    int f_085c30(Rec *r);
-    int f_085cc0(const char *mac);
-    void f_085d50();
-    Entry *f_085d74(Entry *r);
-    int f_085e30(Entry *r);
-    int f_085ed0(char tag);
-    int f_085f58(char tag);
-    int f_085f90(Rec *r);
-    int f_0860ac(Rec *r);
-    int f_086170(Entry *r);
-    int f_086274(Entry *r);
-    int f_086324();
-    int f_086350(Member *buf);
-    bool f_08640c();
-    void f_086440();
-    void f_086470();
-    bool f_0864c8();
-    void f_0864ec();
-    bool f_08651c();
-    int f_086528(bool b);
-    int f_086598(int v, unsigned char self);
-    int f_0865e8();
-    int f_086608();
-    int f_0866a4(const char *to, void *data, int len);
-    int f_086744(const char *to, int type, void *data, int len);
-    int f_0867b8(const char *to, int type, unsigned int header, void *data, int len);
-    int f_086830(char *from, unsigned short *port, void *buf, int *len);
-    int f_086908();
-    int f_086968();
-    int f_086a60(const char *to, int header, void *data, int len);
-    int f_086a8c();
-    int f_086ab8();
-    int f_086afc();
-    int f_086b40();
-    int f_086b84();
-    int f_086bb0();
-    int f_086bec();
-    int f_086c50();
-    int f_086cb4();
-    void f_086d0c(char *from, char *data, unsigned int len);
-    void f_086e8c(char *from, char *data, int len);
-    void f_086fa8(char *from, char *data, int len);
-    void f_08704c(char *from, char *data, int len);
-    void f_0870e8(char *from, char *data, int len);
-    int f_087130();
-    int f_0872fc();
-    int f_087318(int mode, Rec *r, Entry *e);
-    int f_08748c();
-    int f_087648();
-    void f_087688();
-    void f_0876c4();
-    void f_087718();
-    int f_087760();
-    int f_0877a8(bool quick);
-    int f_0878b4();
-    int f_0879d8();
-    int f_087ac4(bool v);
-    int f_087b68();
-    int f_087bf4();
-    int f_087cb4();
-    int f_087d0c();
-    int f_087e08();
-    int f_087e44();
-    int f_087ee8();
+    void SetState(int s);
+    void SetMemberStatus(char v);
+    void SetSessionStatus(char v);
+    char GetMemberStatus();
+    char GetSessionStatus();
+    void Fail();
+    void FailOnError(int error);
+    void HandleMatchingEvent(int id, int event, unsigned char *mac, int optlen, void *opt);
+    void HostHandleMatchingEvent(int id, int event, unsigned char *mac, int optlen, void *opt);
+    void ClientHandleMatchingEvent(int id, int event, unsigned char *mac, int optlen, void *opt);
+    void ClearOtherMembers();
+    Entry *FindFreeMember();
+    Rec *FindHostSeenByMac(const char *mac);
+    int CountMembers();
+    void NumberMembers();
+    Entry *FindMemberByNumber(int n);
+    int FindOtherMemberIndex(int n);
+    Entry *FindMemberByMac(const char *mac, unsigned char self);
+    void ForgetHostsSeen();
+    Rec *FindHostSeenSlot(Rec *r);
+    int ForgetHostSeen(Rec *r);
+    int ForgetHostSeenByMac(const char *mac);
+    void ClearJoinRequests();
+    Entry *FindJoinRequestSlot(Entry *r);
+    int RemoveJoinRequest(Entry *r);
+    int TakeSemaphore(char tag);
+    int ReleaseSemaphore(char tag);
+    int RequestJoin(Rec *r);
+    int WithdrawJoinRequest(Rec *r);
+    int AcceptJoinRequest(Entry *r);
+    int RefuseJoinRequest(Entry *r);
+    int IsUp();
+    int GetMatchingMembers(Member *buf);
+    bool IsOpenToJoin();
+    void OpenLobby();
+    void StartRaceAsHost();
+    bool IsRaceStarting();
+    void AcknowledgeRaceStart();
+    bool HasJoinedHost();
+    int SetReady(bool b);
+    int AllMembersHaveStatus(int v, unsigned char self);
+    int AreOthersReady();
+    int OpenSocket();
+    int SendRaw(const char *to, void *data, int len);
+    int SendPacket(const char *to, int type, void *data, int len);
+    int SendPacketWithHeader(const char *to, int type, unsigned int header, void *data, int len);
+    int ReceiveRaw(char *from, unsigned short *port, void *buf, int *len);
+    int CloseSocket();
+    int BroadcastMemberTable();
+    int SendGamePacket(const char *to, int header, void *data, int len);
+    int BroadcastMemberEntry();
+    int BroadcastMemberState();
+    int AnnounceMemberEntry();
+    int AnnounceMemberState();
+    int BroadcastSessionRecord();
+    int BroadcastSessionStatus();
+    int UpdateHelloData();
+    int AnnounceSessionRecord();
+    int AnnounceSessionStatus();
+    void ReceiveMemberTable(char *from, char *data, unsigned int len);
+    void ReceiveMemberEntry(char *from, char *data, int len);
+    void ReceiveMemberState(char *from, char *data, int len);
+    void ReceiveSessionRecord(char *from, char *data, int len);
+    void ReceiveSessionStatus(char *from, char *data, int len);
+    int ReceiveAndDispatch();
+    int GetPoolMaxAlloc();
+    int Start(int mode, Rec *r, Entry *e);
+    int StartMatching();
+    int StopMatching();
+    void MeasureFrameTime();
+    void StepRecordThrottle();
+    void StepMemberThrottle();
+    int EndIfClosed();
+    int WatchHost(bool quick);
+    int HandleJoinRequests();
+    int WatchMembers();
+    int StopTakingMembers(bool v);
+    int ResumeTakingMembers();
+    int JoinedClientFrame();
+    int Leave();
+    int WaitForAdhoc();
+    int ClientFrame();
+    int HostFrame();
+    int WaitForJoinAnswer();
     int NetSessionFrame();
-    void f_088138();
-    void f_0881ec();
+    void End();
+    void EndWithFailure();
 
     int state;              /* 0 */
     int mode;               /* 4: 0 host, 1 client */
-    bool m8;
+    bool matchingInited;
     bool running;           /* 9 */
-    bool m10;
-    bool m11;
+    bool accepting;
+    bool closedByHost;
     int sema;               /* 12 */
     int matching;           /* 16 */
     int pdp;                /* 20 */
     int last;               /* 24 */
     int dt;                 /* 28 */
-    int m32;
-    int m36;
-    int m40;
-    int m44;
+    int hostTimer;
+    int broadcastTimer;
+    int recordThrottle;
+    int memberThrottle;
     int timer[8];           /* 48 */
-    bool m80;
-    bool m81;
+    bool recordPending;
+    bool memberPending;
     Rec self;               /* 84 */
     Rec pend[2];            /* 112 */
     Entry ent[8];           /* 168 */
@@ -228,9 +229,9 @@ public:
     char sbuf[512];         /* 1160 */
 };
 
-/* @implements 0x085344 us f_085344
+/* @implements 0x085344 us _Z16MemberListHasMacP6MemberPKc
    WHAT IT DOES: Tells whether a MAC address is in a member list. */
-int f_085344(Member *m, const char *mac)
+int MemberListHasMac(Member *m, const char *mac)
 {
     while (m) {
         if (memcmp(m->mac, mac, 6) == 0)
@@ -252,136 +253,136 @@ CNetSession g_netSession;
    WHAT IT DOES: The complete-object copy of the destructor above. */
 CNetSession::CNetSession()
 {
-    f_0853e8();
+    Clear();
 }
 
 CNetSession::~CNetSession()
 {
 }
 
-/* @implements 0x0853e8 us f_0853e8
+/* @implements 0x0853e8 us _ZN11CNetSession5ClearEv
    WHAT IT DOES: Clears the session: state 0, host mode, no semaphore or socket, every timer
    at 30 s, an empty member table and empty packet buffers. */
-void CNetSession::f_0853e8()
+void CNetSession::Clear()
 {
     int i;
     state = 0;
     mode = 0;
-    m8 = 1;
+    matchingInited = 1;
     running = 0;
-    m11 = 0;
+    closedByHost = 0;
     sema = -1;
     matching = 0;
     last = 0;
     dt = 0;
-    m32 = 0;
-    m36 = 0;
-    m44 = 0;
-    m40 = 0;
-    m10 = 1;
+    hostTimer = 0;
+    broadcastTimer = 0;
+    memberThrottle = 0;
+    recordThrottle = 0;
+    accepting = 1;
     pdp = -1;
     ResetTimers();
-    m81 = 0;
-    m80 = 0;
+    memberPending = 0;
+    recordPending = 0;
     memset(&self, 0, sizeof self);
-    f_085b28();
+    ForgetHostsSeen();
     memset(ent, 0, sizeof ent);
     for (i = 0; i < 8; i++)
-        ent[i].m11 = -1;
-    f_085d50();
+        ent[i].number = -1;
+    ClearJoinRequests();
     memset(sbuf, 0, sizeof sbuf);
     memset(rbuf, 0, sizeof rbuf);
 }
 
-/* @implements 0x0854ec us f_0854ec
+/* @implements 0x0854ec us _ZN11CNetSession8SetStateEi
    WHAT IT DOES: Sets the state. */
-void CNetSession::f_0854ec(int s)
+void CNetSession::SetState(int s)
 {
     state = s;
 }
 
-/* @implements 0x0854f4 us f_0854f4
+/* @implements 0x0854f4 us _ZN11CNetSession15SetMemberStatusEc
    WHAT IT DOES: Sets this console's member status. */
-void CNetSession::f_0854f4(char v)
+void CNetSession::SetMemberStatus(char v)
 {
-    ent[0].m10 = v;
+    ent[0].status = v;
 }
 
-/* @implements 0x0854fc us f_0854fc
+/* @implements 0x0854fc us _ZN11CNetSession16SetSessionStatusEc
    WHAT IT DOES: Sets the session status announced. */
-void CNetSession::f_0854fc(char v)
+void CNetSession::SetSessionStatus(char v)
 {
-    self.m9 = v;
+    self.sessionStatus = v;
 }
 
-/* @implements 0x085504 us f_085504
+/* @implements 0x085504 us _ZN11CNetSession15GetMemberStatusEv
    WHAT IT DOES: Returns this console's member status. */
-char CNetSession::f_085504()
+char CNetSession::GetMemberStatus()
 {
-    return ent[0].m10;
+    return ent[0].status;
 }
 
-/* @implements 0x08550c us f_08550c
+/* @implements 0x08550c us _ZN11CNetSession16GetSessionStatusEv
    WHAT IT DOES: Returns the session status. */
-char CNetSession::f_08550c()
+char CNetSession::GetSessionStatus()
 {
-    return self.m9;
+    return self.sessionStatus;
 }
 
-/* @implements 0x085514 us f_085514
+/* @implements 0x085514 us _ZN11CNetSession4FailEv
    WHAT IT DOES: Moves to the failure state 10. */
-void CNetSession::f_085514()
+void CNetSession::Fail()
 {
-    f_0854ec(10);
+    SetState(10);
 }
 
-/* @implements 0x085530 us f_085530
+/* @implements 0x085530 us _ZN11CNetSession11FailOnErrorEi
    WHAT IT DOES: Moves to the failure state 10 on a connection error. */
-void CNetSession::f_085530(int error)
+void CNetSession::FailOnError(int error)
 {
-    f_0854ec(10);
+    SetState(10);
 }
 
-/* @implements 0x08554c us f_08554c
+/* @implements 0x08554c us _Z20MatchingEventHandleriiPhiPv
    WHAT IT DOES: The matching library's event handler: passes the event to the session. */
-void f_08554c(int id, int event, unsigned char *mac, int optlen, void *opt)
+void MatchingEventHandler(int id, int event, unsigned char *mac, int optlen, void *opt)
 {
-    g_netSession.f_085590(id, event, mac, optlen, opt);
+    g_netSession.HandleMatchingEvent(id, event, mac, optlen, opt);
 }
 
-/* @implements 0x085590 us f_085590
+/* @implements 0x085590 us _ZN11CNetSession19HandleMatchingEventEiiPhiPv
    WHAT IT DOES: Handles a matching event under the session's semaphore, as the host or as a
    client. */
-void CNetSession::f_085590(int id, int event, unsigned char *mac, int optlen, void *opt)
+void CNetSession::HandleMatchingEvent(int id, int event, unsigned char *mac, int optlen, void *opt)
 {
-    f_085ed0('E');
+    TakeSemaphore('E');
     if (mode == 0)
-        f_085638(id, event, mac, optlen, opt);
+        HostHandleMatchingEvent(id, event, mac, optlen, opt);
     else
-        f_08570c(id, event, mac, optlen, opt);
-    f_085f58('E');
+        ClientHandleMatchingEvent(id, event, mac, optlen, opt);
+    ReleaseSemaphore('E');
 }
 
-/* @implements 0x085638 us f_085638
+/* @implements 0x085638 us _ZN11CNetSession23HostHandleMatchingEventEiiPhiPv
    WHAT IT DOES: The host's matching events: a join request is queued; a member that leaves,
    times out or says goodbye is dropped from the table and the members renumbered. */
-void CNetSession::f_085638(int id, int event, unsigned char *mac, int optlen, void *opt)
+void CNetSession::HostHandleMatchingEvent(int id, int event, unsigned char *mac, int optlen, void *opt)
 {
     Entry *e;
     switch (event) {
     case 2:
-        e = f_085d74((Entry *)opt);
+        e = FindJoinRequestSlot((Entry *)opt);
         if (e)
             *e = *(Entry *)opt;
         break;
     case 3:
     case 8:
     case 10:
-        e = f_085a9c((char *)mac, 0);
+        e = FindMemberByMac((char *)mac, 0);
         if (e) {
-            e->m18 = 0;
-            f_0859e0();
-            m36 = 0;
+            e->present = 0;
+            NumberMembers();
+            broadcastTimer = 0;
         }
         break;
     case 0:
@@ -395,144 +396,144 @@ void CNetSession::f_085638(int id, int event, unsigned char *mac, int optlen, vo
     }
 }
 
-/* @implements 0x08570c us f_08570c
+/* @implements 0x08570c us _ZN11CNetSession25ClientHandleMatchingEventEiiPhiPv
    WHAT IT DOES: A client's matching events: hellos list or forget the hosts seen, the host
    leaving ends the session, a refusal or an acceptance answers the join, and a host lost
    clears the joined flag. */
-void CNetSession::f_08570c(int id, int event, unsigned char *mac, int optlen, void *opt)
+void CNetSession::ClientHandleMatchingEvent(int id, int event, unsigned char *mac, int optlen, void *opt)
 {
     Rec *r;
     switch (event) {
     case 1:
         if (optlen == 0) {
-            f_085cc0((char *)mac);
+            ForgetHostSeenByMac((char *)mac);
         } else if (optlen == 28) {
-            r = f_085b64((Rec *)opt);
+            r = FindHostSeenSlot((Rec *)opt);
             if (r)
                 *r = *(Rec *)opt;
         }
         break;
     case 3:
         if (memcmp(self.mac, mac, 6) == 0)
-            f_0854ec(9);
+            SetState(9);
         break;
     case 4:
-        self.m10 = 0;
-        f_0854ec(4);
+        self.hostFlag = 0;
+        SetState(4);
         break;
     case 6:
-        m32 = 30000000;
+        hostTimer = 30000000;
         self = *(Rec *)opt;
-        self.m10 = 1;
-        f_0854ec(5);
+        self.hostFlag = 1;
+        SetState(5);
         break;
     case 8:
     case 10:
         if (memcmp(self.mac, mac, 6) == 0) {
             Entry *e;
-            self.m10 = 0;
-            e = f_085a9c((char *)mac, 0);
+            self.hostFlag = 0;
+            e = FindMemberByMac((char *)mac, 0);
             if (e)
-                e->m18 = 0;
+                e->present = 0;
         }
         break;
     }
 }
 
-/* @implements 0x0858a8 us f_0858a8
+/* @implements 0x0858a8 us _ZN11CNetSession17ClearOtherMembersEv
    WHAT IT DOES: Empties the member table except entry 0. */
-void CNetSession::f_0858a8()
+void CNetSession::ClearOtherMembers()
 {
     int i;
     for (i = 1; i < 8; i++) {
         memset(&ent[i], 0, sizeof ent[i]);
-        ent[i].m11 = -1;
+        ent[i].number = -1;
     }
 }
 
-/* @implements 0x0858f4 us f_0858f4
+/* @implements 0x0858f4 us _ZN11CNetSession14FindFreeMemberEv
    WHAT IT DOES: Returns a free member table entry (not entry 0), or 0. */
-Entry *CNetSession::f_0858f4()
+Entry *CNetSession::FindFreeMember()
 {
     int i;
     for (i = 1; i < 8; i++)
-        if (!ent[i].m18)
+        if (!ent[i].present)
             return &ent[i];
     return 0;
 }
 
-/* @implements 0x085928 us f_085928
+/* @implements 0x085928 us _ZN11CNetSession17FindHostSeenByMacEPKc
    WHAT IT DOES: Finds a host seen with the given MAC address. */
-Rec *CNetSession::f_085928(const char *mac)
+Rec *CNetSession::FindHostSeenByMac(const char *mac)
 {
     int i;
     for (i = 0; i < 2; i++)
-        if (pend[i].m10 && memcmp(pend[i].mac, mac, 6) == 0)
+        if (pend[i].hostFlag && memcmp(pend[i].mac, mac, 6) == 0)
             return &pend[i];
     return 0;
 }
 
-/* @implements 0x0859b4 us f_0859b4
+/* @implements 0x0859b4 us _ZN11CNetSession12CountMembersEv
    WHAT IT DOES: Counts the members in the table. */
-int CNetSession::f_0859b4()
+int CNetSession::CountMembers()
 {
     int i, n = 0;
     for (i = 0; i < 8; i++)
-        n += ent[i].m18 != 0;
+        n += ent[i].present != 0;
     return n;
 }
 
-/* @implements 0x0859e0 us f_0859e0
+/* @implements 0x0859e0 us _ZN11CNetSession13NumberMembersEv
    WHAT IT DOES: Numbers the members: this console 0, the others from 1 in table order; keeps
    the member count in the session record. */
-void CNetSession::f_0859e0()
+void CNetSession::NumberMembers()
 {
     int i, n = 1;
-    ent[0].m11 = 0;
+    ent[0].number = 0;
     for (i = 1; i < 8; i++) {
-        if (ent[i].m18)
-            ent[i].m11 = n++;
+        if (ent[i].present)
+            ent[i].number = n++;
         else
-            ent[i].m11 = -1;
+            ent[i].number = -1;
     }
-    self.m19 = n;
+    self.memberCount = n;
 }
 
-/* @implements 0x085a1c us f_085a1c
+/* @implements 0x085a1c us _ZN11CNetSession18FindMemberByNumberEi
    WHAT IT DOES: Returns the member with the given number, or 0. */
-Entry *CNetSession::f_085a1c(int n)
+Entry *CNetSession::FindMemberByNumber(int n)
 {
     int i;
     for (i = 0; i < 8; i++) {
-        if (!ent[i].m18)
+        if (!ent[i].present)
             continue;
-        if (n == ent[i].m11)
+        if (n == ent[i].number)
             return &ent[i];
     }
     return 0;
 }
 
-/* @implements 0x085a58 us f_085a58
+/* @implements 0x085a58 us _ZN11CNetSession20FindOtherMemberIndexEi
    WHAT IT DOES: Returns the table index of the other member with the given number, or -1. */
-int CNetSession::f_085a58(int n)
+int CNetSession::FindOtherMemberIndex(int n)
 {
     int i;
     for (i = 1; i < 8; i++) {
-        if (!ent[i].m18)
+        if (!ent[i].present)
             continue;
-        if (n == ent[i].m11)
+        if (n == ent[i].number)
             return i;
     }
     return -1;
 }
 
-/* @implements 0x085a9c us f_085a9c
+/* @implements 0x085a9c us _ZN11CNetSession15FindMemberByMacEPKch
    WHAT IT DOES: Finds a member by MAC address, entry 0 included only when asked. */
-Entry *CNetSession::f_085a9c(const char *mac, unsigned char self)
+Entry *CNetSession::FindMemberByMac(const char *mac, unsigned char self)
 {
     int i;
     for (i = !self; i < 8; i++) {
-        if (!ent[i].m18)
+        if (!ent[i].present)
             continue;
         if (memcmp(mac, ent[i].mac, 6) == 0)
             return &ent[i];
@@ -540,98 +541,98 @@ Entry *CNetSession::f_085a9c(const char *mac, unsigned char self)
     return 0;
 }
 
-/* @implements 0x085b28 us f_085b28
+/* @implements 0x085b28 us _ZN11CNetSession15ForgetHostsSeenEv
    WHAT IT DOES: Forgets the hosts seen. */
-void CNetSession::f_085b28()
+void CNetSession::ForgetHostsSeen()
 {
     memset(pend, 0, sizeof pend);
 }
 
-/* @implements 0x085b64 us f_085b64
+/* @implements 0x085b64 us _ZN11CNetSession16FindHostSeenSlotEP3Rec
    WHAT IT DOES: Returns the slot of a host seen with the record's address, else a free slot,
    else 0. */
-Rec *CNetSession::f_085b64(Rec *r)
+Rec *CNetSession::FindHostSeenSlot(Rec *r)
 {
     int i;
     for (i = 0; i < 2; i++)
-        if (pend[i].m10 == 1 && memcmp(pend[i].mac, r->mac, 6) == 0)
+        if (pend[i].hostFlag == 1 && memcmp(pend[i].mac, r->mac, 6) == 0)
             return &pend[i];
     for (int j = 0; j < 2; j++)
-        if (!pend[j].m10)
+        if (!pend[j].hostFlag)
             return &pend[j];
     return 0;
 }
 
-/* @implements 0x085c30 us f_085c30
+/* @implements 0x085c30 us _ZN11CNetSession14ForgetHostSeenEP3Rec
    WHAT IT DOES: Forgets the host seen with the record's address; tells whether there was one. */
-int CNetSession::f_085c30(Rec *r)
+int CNetSession::ForgetHostSeen(Rec *r)
 {
     int i, found = 0;
     for (i = 0; i < 2; i++) {
-        if (pend[i].m10 == 1 && memcmp(pend[i].mac, r->mac, 6) == 0) {
-            pend[i].m10 = 0;
+        if (pend[i].hostFlag == 1 && memcmp(pend[i].mac, r->mac, 6) == 0) {
+            pend[i].hostFlag = 0;
             found = 1;
         }
     }
     return found;
 }
 
-/* @implements 0x085cc0 us f_085cc0
+/* @implements 0x085cc0 us _ZN11CNetSession19ForgetHostSeenByMacEPKc
    WHAT IT DOES: Forgets the host seen with the given address; tells whether there was one. */
-int CNetSession::f_085cc0(const char *mac)
+int CNetSession::ForgetHostSeenByMac(const char *mac)
 {
     int i, found = 0;
     for (i = 0; i < 2; i++) {
-        if (pend[i].m10 == 1 && memcmp(pend[i].mac, mac, 6) == 0) {
-            pend[i].m10 = 0;
+        if (pend[i].hostFlag == 1 && memcmp(pend[i].mac, mac, 6) == 0) {
+            pend[i].hostFlag = 0;
             found = 1;
         }
     }
     return found;
 }
 
-/* @implements 0x085d50 us f_085d50
+/* @implements 0x085d50 us _ZN11CNetSession17ClearJoinRequestsEv
    WHAT IT DOES: Empties the join request queue. */
-void CNetSession::f_085d50()
+void CNetSession::ClearJoinRequests()
 {
     memset(req, 0, sizeof req);
 }
 
-/* @implements 0x085d74 us f_085d74
+/* @implements 0x085d74 us _ZN11CNetSession19FindJoinRequestSlotEP5Entry
    WHAT IT DOES: Returns the queued request from the entry's address, else a free slot, else 0. */
-Entry *CNetSession::f_085d74(Entry *r)
+Entry *CNetSession::FindJoinRequestSlot(Entry *r)
 {
     int i;
     for (i = 0; i < 4; i++)
-        if (req[i].m18 == 1 && memcmp(req[i].mac, r->mac, 6) == 0)
+        if (req[i].present == 1 && memcmp(req[i].mac, r->mac, 6) == 0)
             return &req[i];
     for (int j = 0; j < 4; j++)
-        if (!req[j].m18)
+        if (!req[j].present)
             return &req[j];
     return 0;
 }
 
-/* @implements 0x085e30 us f_085e30
+/* @implements 0x085e30 us _ZN11CNetSession17RemoveJoinRequestEP5Entry
    WHAT IT DOES: Removes the queued request from the entry's address; tells whether there was
    one. */
-int CNetSession::f_085e30(Entry *r)
+int CNetSession::RemoveJoinRequest(Entry *r)
 {
     int i;
     if (!r)
         return 0;
     for (i = 0; i < 4; i++) {
-        if (req[i].m18 == 1 && memcmp(req[i].mac, r->mac, 6) == 0) {
-            req[i].m18 = 0;
+        if (req[i].present == 1 && memcmp(req[i].mac, r->mac, 6) == 0) {
+            req[i].present = 0;
             return 1;
         }
     }
     return 0;
 }
 
-/* @implements 0x085ed0 us f_085ed0
+/* @implements 0x085ed0 us _ZN11CNetSession13TakeSemaphoreEc
    WHAT IT DOES: Takes the session semaphore (0.1 s timeout); reports a timeout with the
    caller's tag. */
-int CNetSession::f_085ed0(char tag)
+int CNetSession::TakeSemaphore(char tag)
 {
     unsigned int timeout;
     int r;
@@ -644,119 +645,119 @@ int CNetSession::f_085ed0(char tag)
     return r;
 }
 
-/* @implements 0x085f58 us f_085f58
+/* @implements 0x085f58 us _ZN11CNetSession16ReleaseSemaphoreEc
    WHAT IT DOES: Releases the session semaphore. */
-int CNetSession::f_085f58(char tag)
+int CNetSession::ReleaseSemaphore(char tag)
 {
     if (sema < 0)
         return 0;
     return sceKernelSignalSema(sema, 1);
 }
 
-/* @draft 0x085f90 us f_085f90
+/* @draft 0x085f90 us _ZN11CNetSession11RequestJoinEP3Rec
    REMAINING DIFFERENCE: register choice: retail keeps this in s1 and the record in s0 (swapped here).
-   The +4 B (nmQ): sched1's interblock pass speculates D_241e98's lui/addiu above `bnez v1`
+   The +4 B (nmQ): sched1's interblock pass speculates g_adhocControl's lui/addiu above `bnez v1`
    (the state >= 7 test); retail leaves them in the call block (lui in the bnez slot, addiu in
-   the jal slot). Same speculation as TextureLists f_024a3c. Unverified lead: a whole-function
+   the jal slot). Same speculation as TextureLists 0x024a3c. Unverified lead: a whole-function
    sched region exists only under max-sched-region-blocks/insns (10/100).
    WHAT IT DOES: Asks a host seen to let this console join (a record without the host flag
    means go back to the host list). */
-int CNetSession::f_085f90(Rec *r)
+int CNetSession::RequestJoin(Rec *r)
 {
     int ret;
-    if (!r->m10) {
-        f_0854ec(4);
+    if (!r->hostFlag) {
+        SetState(4);
         return 1;
     }
     if (state < 2)
         return 0;
     if (state >= 7)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
-    f_0854ec(3);
-    m32 = 30000000;
+    SetState(3);
+    hostTimer = 30000000;
     ret = sceNetAdhocMatchingSelectTarget(matching, r->mac, 40, &ent[0]);
     if (ret < 0) {
-        f_085c30(r);
+        ForgetHostSeen(r);
         return ret;
     }
-    f_085c30(r);
+    ForgetHostSeen(r);
     self = *r;
     return 1;
 }
 
-/* @implements 0x0860ac us f_0860ac
+/* @implements 0x0860ac us _ZN11CNetSession19WithdrawJoinRequestEP3Rec
    WHAT IT DOES: Withdraws a join request to a host. */
-int CNetSession::f_0860ac(Rec *r)
+int CNetSession::WithdrawJoinRequest(Rec *r)
 {
     int ret;
-    if (!r->m10)
+    if (!r->hostFlag)
         return 1;
     if (state < 2)
         return 0;
     if (state >= 7)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
     ret = sceNetAdhocMatchingCancelTarget(matching, r->mac);
     if (ret < 0) {
-        f_085c30(r);
+        ForgetHostSeen(r);
         return ret;
     }
-    f_085c30(r);
-    self.m10 = 0;
-    f_0854ec(2);
+    ForgetHostSeen(r);
+    self.hostFlag = 0;
+    SetState(2);
     return 1;
 }
 
-/* @implements 0x086170 us f_086170
+/* @implements 0x086170 us _ZN11CNetSession17AcceptJoinRequestEP5Entry
    WHAT IT DOES: The host accepts a queued join request: the member goes into the table. */
-int CNetSession::f_086170(Entry *r)
+int CNetSession::AcceptJoinRequest(Entry *r)
 {
     int ret;
     Entry *e;
-    if (!r->m18)
+    if (!r->present)
         return 1;
     if (state != 8)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
     ret = sceNetAdhocMatchingSelectTarget(matching, r->mac, 28, &self);
     if (ret < 0) {
-        f_085e30(r);
+        RemoveJoinRequest(r);
         return ret;
     }
-    e = f_0858f4();
+    e = FindFreeMember();
     if (e)
         *e = *r;
-    f_085e30(r);
+    RemoveJoinRequest(r);
     return 1;
 }
 
-/* @implements 0x086274 us f_086274
+/* @implements 0x086274 us _ZN11CNetSession17RefuseJoinRequestEP5Entry
    WHAT IT DOES: The host refuses a queued join request. */
-int CNetSession::f_086274(Entry *r)
+int CNetSession::RefuseJoinRequest(Entry *r)
 {
     int ret;
-    if (!r->m18)
+    if (!r->present)
         return 1;
     if (state != 8)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
     ret = sceNetAdhocMatchingCancelTarget(matching, r->mac);
     if (ret < 0) {
-        f_085e30(r);
+        RemoveJoinRequest(r);
         return ret;
     }
-    f_085e30(r);
+    RemoveJoinRequest(r);
     return 1;
 }
 
-/* @implements 0x086324 us f_086324
+/* @implements 0x086324 us _ZN11CNetSession4IsUpEv
    WHAT IT DOES: Tells whether the session is up (state 6 or 8). */
-int CNetSession::f_086324()
+int CNetSession::IsUp()
 {
     int r = 0;
     if (state == 6)
@@ -766,10 +767,10 @@ int CNetSession::f_086324()
     return r;
 }
 
-/* @implements 0x086350 us f_086350
+/* @implements 0x086350 us _ZN11CNetSession18GetMatchingMembersEP6Member
    WHAT IT DOES: Reads the matching library's member list (at most 16 members) into a buffer;
    an empty list when the session is not up. */
-int CNetSession::f_086350(Member *buf)
+int CNetSession::GetMatchingMembers(Member *buf)
 {
     if (state == 5)
         goto get;
@@ -780,7 +781,7 @@ int CNetSession::f_086350(Member *buf)
     buf->next = 0;
     return 0;
 get:
-    if (D_241e98.f_088338() != 5) {
+    if (g_adhocControl.GetState() != 5) {
         buf->next = 0;
         return 0;
     }
@@ -798,109 +799,109 @@ get:
     }
 }
 
-/* @implements 0x08640c us f_08640c
+/* @implements 0x08640c us _ZN11CNetSession12IsOpenToJoinEv
    WHAT IT DOES: The host's flag 10 as host, else whether the session status is 0. */
-bool CNetSession::f_08640c()
+bool CNetSession::IsOpenToJoin()
 {
     if (mode == 0)
-        return m10;
-    return f_08550c() == 0;
+        return accepting;
+    return GetSessionStatus() == 0;
 }
 
-/* @implements 0x086440 us f_086440
+/* @implements 0x086440 us _ZN11CNetSession9OpenLobbyEv
    WHAT IT DOES: Sets the session status 5 and announces it. */
-void CNetSession::f_086440()
+void CNetSession::OpenLobby()
 {
-    f_0854fc(5);
-    f_086cb4();
+    SetSessionStatus(5);
+    AnnounceSessionStatus();
 }
 
-/* @implements 0x086470 us f_086470
+/* @implements 0x086470 us _ZN11CNetSession15StartRaceAsHostEv
    WHAT IT DOES: As host, sets the session status and this console's member status to 4 and
    announces both. */
-void CNetSession::f_086470()
+void CNetSession::StartRaceAsHost()
 {
     if (mode != 0)
         return;
-    f_0854fc(4);
-    f_086cb4();
-    f_0854f4(4);
-    f_086b40();
+    SetSessionStatus(4);
+    AnnounceSessionStatus();
+    SetMemberStatus(4);
+    AnnounceMemberState();
 }
 
-/* @implements 0x0864c8 us f_0864c8
+/* @implements 0x0864c8 us _ZN11CNetSession14IsRaceStartingEv
    WHAT IT DOES: Tells whether the session status is 4. */
-bool CNetSession::f_0864c8()
+bool CNetSession::IsRaceStarting()
 {
-    return f_08550c() == 4;
+    return GetSessionStatus() == 4;
 }
 
-/* @implements 0x0864ec us f_0864ec
+/* @implements 0x0864ec us _ZN11CNetSession20AcknowledgeRaceStartEv
    WHAT IT DOES: Sets this console's member status to 4 and announces it. */
-void CNetSession::f_0864ec()
+void CNetSession::AcknowledgeRaceStart()
 {
-    f_0854f4(4);
-    f_086b40();
+    SetMemberStatus(4);
+    AnnounceMemberState();
 }
 
-/* @implements 0x08651c us f_08651c
+/* @implements 0x08651c us _ZN11CNetSession13HasJoinedHostEv
    WHAT IT DOES: Tells whether this console has joined a host. */
-bool CNetSession::f_08651c()
+bool CNetSession::HasJoinedHost()
 {
-    return self.m10 != 0;
+    return self.hostFlag != 0;
 }
 
-/* @implements 0x086528 us f_086528
+/* @implements 0x086528 us _ZN11CNetSession8SetReadyEb
    WHAT IT DOES: Sets this console's member status to 3 (ready) or 0 and announces the table;
    nothing to do when it is already so. */
-int CNetSession::f_086528(bool b)
+int CNetSession::SetReady(bool b)
 {
     if (b) {
-        if (f_085504() != 3) {
-            f_0854f4(3);
-            return f_086afc();
+        if (GetMemberStatus() != 3) {
+            SetMemberStatus(3);
+            return AnnounceMemberEntry();
         }
     } else {
-        if (f_085504()) {
-            f_0854f4(0);
-            return f_086afc();
+        if (GetMemberStatus()) {
+            SetMemberStatus(0);
+            return AnnounceMemberEntry();
         }
     }
     return 1;
 }
 
-/* @implements 0x086598 us f_086598
+/* @implements 0x086598 us _ZN11CNetSession20AllMembersHaveStatusEih
    WHAT IT DOES: Tells whether every member (this console included only when asked) has the
    given member status. */
-int CNetSession::f_086598(int v, unsigned char self)
+int CNetSession::AllMembersHaveStatus(int v, unsigned char self)
 {
     int i;
     for (i = !self; i < 8; i++) {
-        if (!ent[i].m18)
+        if (!ent[i].present)
             continue;
-        if (ent[i].m10 != v)
+        if (ent[i].status != v)
             return 0;
     }
     return 1;
 }
 
-/* @implements 0x0865e8 us f_0865e8
+/* @implements 0x0865e8 us _ZN11CNetSession14AreOthersReadyEv
    WHAT IT DOES: Tells whether all the other members are ready. */
-int CNetSession::f_0865e8()
+int CNetSession::AreOthersReady()
 {
-    return f_086598(3, 0);
+    return AllMembersHaveStatus(3, 0);
 }
 
-/* @implements 0x086608 us f_086608
+/* @implements 0x086608 us _ZN11CNetSession10OpenSocketEv
    WHAT IT DOES: Opens the PDP socket on port 12345 (closing an open one first). */
-int CNetSession::f_086608()
+int CNetSession::OpenSocket()
 {
     char mac[8];
     int r;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return -1;
     if (pdp >= 0) {
-        r = f_086908();
+        r = CloseSocket();
         if (r < 0)
             return r;
     }
@@ -913,14 +914,14 @@ int CNetSession::f_086608()
     return 1;
 }
 
-/* @implements 0x0866a4 us f_0866a4
+/* @implements 0x0866a4 us _ZN11CNetSession7SendRawEPKcPvi
    WHAT IT DOES: Sends data to an address on port 12345. */
-int CNetSession::f_0866a4(const char *to, void *data, int len)
+int CNetSession::SendRaw(const char *to, void *data, int len)
 {
     int r;
     if (pdp < 0)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
     r = sceNetAdhocPdpSend(pdp, to, 12345, data, len, 0, 0);
     if (r < 0)
@@ -928,40 +929,40 @@ int CNetSession::f_0866a4(const char *to, void *data, int len)
     return 1;
 }
 
-/* @implements 0x086744 us f_086744
+/* @implements 0x086744 us _ZN11CNetSession10SendPacketEPKciPvi
    WHAT IT DOES: Sends a packet: the type byte, three 1 bytes, then the data. */
-int CNetSession::f_086744(const char *to, int type, void *data, int len)
+int CNetSession::SendPacket(const char *to, int type, void *data, int len)
 {
     sbuf[0] = type;
     sbuf[1] = 1;
     sbuf[2] = 1;
     sbuf[3] = 1;
     memcpy(sbuf + 4, data, len);
-    return f_0866a4(to, sbuf, len + 4);
+    return SendRaw(to, sbuf, len + 4);
 }
 
-/* @implements 0x0867b8 us f_0867b8
+/* @implements 0x0867b8 us _ZN11CNetSession20SendPacketWithHeaderEPKcijPvi
    WHAT IT DOES: Sends a packet: the type byte, the header's low three bytes high first, then
    the data. */
-int CNetSession::f_0867b8(const char *to, int type, unsigned int header, void *data, int len)
+int CNetSession::SendPacketWithHeader(const char *to, int type, unsigned int header, void *data, int len)
 {
     sbuf[0] = type;
     sbuf[1] = header >> 16;
     sbuf[2] = header >> 8;
     sbuf[3] = header;
     memcpy(sbuf + 4, data, len);
-    return f_0866a4(to, sbuf, len + 4);
+    return SendRaw(to, sbuf, len + 4);
 }
 
-/* @implements 0x086830 us f_086830
+/* @implements 0x086830 us _ZN11CNetSession10ReceiveRawEPcPtPvPi
    WHAT IT DOES: Receives a packet without waiting: its length, 0 when there is none, or the
    error. */
-int CNetSession::f_086830(char *from, unsigned short *port, void *buf, int *len)
+int CNetSession::ReceiveRaw(char *from, unsigned short *port, void *buf, int *len)
 {
     int r;
     if (pdp < 0)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
     r = sceNetAdhocPdpRecv(pdp, from, port, buf, len, 0, 1);
     if (r == (int)0x80410715) {
@@ -977,9 +978,9 @@ int CNetSession::f_086830(char *from, unsigned short *port, void *buf, int *len)
     return *len;
 }
 
-/* @implements 0x086908 us f_086908
+/* @implements 0x086908 us _ZN11CNetSession11CloseSocketEv
    WHAT IT DOES: Closes the PDP socket. */
-int CNetSession::f_086908()
+int CNetSession::CloseSocket()
 {
     int r = 0;
     if (pdp >= 0) {
@@ -994,10 +995,10 @@ int CNetSession::f_086908()
     return r;
 }
 
-/* @draft 0x086968 us f_086968
+/* @draft 0x086968 us _ZN11CNetSession20BroadcastMemberTableEv
    REMAINING DIFFERENCE: the copy loop branch shape differs (retail jumps out of line to the copy when the member is active).
    WHAT IT DOES: Broadcasts the member table (type 0): every member's entry. */
-int CNetSession::f_086968()
+int CNetSession::BroadcastMemberTable()
 {
     int i, len = 4;
     char *d = sbuf + 4;
@@ -1006,94 +1007,94 @@ int CNetSession::f_086968()
     sbuf[2] = 0;
     sbuf[3] = 0;
     for (i = 0; i < 8; i++) {
-        if (!ent[i].m18)
+        if (!ent[i].present)
             continue;
         memcpy(d, &ent[i], sizeof(Entry));
         len += sizeof(Entry);
         d += sizeof(Entry);
     }
-    return f_0866a4(D_1d3d1c, sbuf, len);
+    return SendRaw(g_broadcastMac, sbuf, len);
 }
 
-/* @implements 0x086a60 us f_086a60
+/* @implements 0x086a60 us _ZN11CNetSession14SendGamePacketEPKciPvi
    WHAT IT DOES: Sends a game packet (type 5) with its header. */
-int CNetSession::f_086a60(const char *to, int header, void *data, int len)
+int CNetSession::SendGamePacket(const char *to, int header, void *data, int len)
 {
-    return f_0867b8(to, 5, header, data, len);
+    return SendPacketWithHeader(to, 5, header, data, len);
 }
 
-/* @implements 0x086a8c us f_086a8c
+/* @implements 0x086a8c us _ZN11CNetSession20BroadcastMemberEntryEv
    WHAT IT DOES: Broadcasts this console's member entry (type 2). */
-int CNetSession::f_086a8c()
+int CNetSession::BroadcastMemberEntry()
 {
-    return f_086744(D_1d3d1c, 2, &ent[0], sizeof(Entry));
+    return SendPacket(g_broadcastMac, 2, &ent[0], sizeof(Entry));
 }
 
-/* @implements 0x086ab8 us f_086ab8
+/* @implements 0x086ab8 us _ZN11CNetSession20BroadcastMemberStateEv
    WHAT IT DOES: Broadcasts this console's member state (type 4). */
-int CNetSession::f_086ab8()
+int CNetSession::BroadcastMemberState()
 {
     StatePacket p;
-    p.m20 = ent[0].m20;
-    p.m10 = ent[0].m10;
-    p.m19 = ent[0].m19;
-    return f_086744(D_1d3d1c, 4, &p, sizeof p);
+    p.emblem = ent[0].emblem;
+    p.status = ent[0].status;
+    p.car = ent[0].car;
+    return SendPacket(g_broadcastMac, 4, &p, sizeof p);
 }
 
-/* @implements 0x086afc us f_086afc
+/* @implements 0x086afc us _ZN11CNetSession19AnnounceMemberEntryEv
    WHAT IT DOES: Broadcasts this console's member entry, at most once every 180 frames (a
-   later request is flagged for f_087718). */
-int CNetSession::f_086afc()
+   later request is flagged for StepMemberThrottle). */
+int CNetSession::AnnounceMemberEntry()
 {
-    if (m44) {
-        m81 = 1;
+    if (memberThrottle) {
+        memberPending = 1;
         return 1;
     }
-    m44 = 180;
-    m81 = 0;
-    return f_086a8c();
+    memberThrottle = 180;
+    memberPending = 0;
+    return BroadcastMemberEntry();
 }
 
-/* @implements 0x086b40 us f_086b40
+/* @implements 0x086b40 us _ZN11CNetSession19AnnounceMemberStateEv
    WHAT IT DOES: Broadcasts this console's member state, at most once every 180 frames. */
-int CNetSession::f_086b40()
+int CNetSession::AnnounceMemberState()
 {
-    if (m44) {
-        m81 = 1;
+    if (memberThrottle) {
+        memberPending = 1;
         return 1;
     }
-    m44 = 180;
-    m81 = 0;
-    return f_086ab8();
+    memberThrottle = 180;
+    memberPending = 0;
+    return BroadcastMemberState();
 }
 
-/* @implements 0x086b84 us f_086b84
+/* @implements 0x086b84 us _ZN11CNetSession22BroadcastSessionRecordEv
    WHAT IT DOES: Broadcasts the session record (type 1). */
-int CNetSession::f_086b84()
+int CNetSession::BroadcastSessionRecord()
 {
-    return f_086744(D_1d3d1c, 1, &self, sizeof self);
+    return SendPacket(g_broadcastMac, 1, &self, sizeof self);
 }
 
-/* @implements 0x086bb0 us f_086bb0
+/* @implements 0x086bb0 us _ZN11CNetSession22BroadcastSessionStatusEv
    WHAT IT DOES: Broadcasts the session status (type 3). */
-int CNetSession::f_086bb0()
+int CNetSession::BroadcastSessionStatus()
 {
     char p[2];
-    p[0] = self.m9;
-    p[1] = self.m11;
-    return f_086744(D_1d3d1c, 3, p, 2);
+    p[0] = self.sessionStatus;
+    p[1] = self.team;
+    return SendPacket(g_broadcastMac, 3, p, 2);
 }
 
-/* @draft 0x086bec us f_086bec
+/* @draft 0x086bec us _ZN11CNetSession15UpdateHelloDataEv
    REMAINING DIFFERENCE: the two hello calls share registers differently (retail sets up the 28-byte call in the branch slot).
    WHAT IT DOES: As a listening host, sets the matching hello data to the session record (or
    none). */
-int CNetSession::f_086bec()
+int CNetSession::UpdateHelloData()
 {
     int r;
     if (state != 8)
         return 0;
-    if (!m10)
+    if (!accepting)
         r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
     else
         r = sceNetAdhocMatchingSetHelloOpt(matching, 28, &self);
@@ -1102,56 +1103,56 @@ int CNetSession::f_086bec()
     return 1;
 }
 
-/* @draft 0x086c50 us f_086c50
-   REMAINING DIFFERENCE: register choice only: retail puts the 5000000 constant in v1 and the m40 load in v0.
+/* @draft 0x086c50 us _ZN11CNetSession21AnnounceSessionRecordEv
+   REMAINING DIFFERENCE: register choice only: retail puts the 5000000 constant in v1 and the recordThrottle load in v0.
    Cause (sched1 + lreg dumps, 2026-11-16): sched1 puts the speculative `li 180` (insn 40, from the
-   else block) between the call and the m40 load; update_equiv_regs then moves it back to its use,
+   else block) between the call and the recordThrottle load; update_equiv_regs then moves it back to its use,
    so the load sits right after the call_value. local-alloc's INSN_SCHEDULING fake lifetime
    (birth-2) then overlaps the call's v0 set, so the load gets v1. Retail must keep a
    non-movable insn there (e.g. the 5000000 lui, insn 69); same mechanism as CarInitBlock
-   f_0bc714 and CamTV f_0803e4 (pseudo born right after a call avoids v0).
+   0x0bc714 and CamTV 0x0803e4 (pseudo born right after a call avoids v0).
    WHAT IT DOES: Updates the hello data and broadcasts the session record, at most once every
    180 frames. */
-int CNetSession::f_086c50()
+int CNetSession::AnnounceSessionRecord()
 {
-    f_086bec();
-    if (m40) {
-        m80 = 1;
-        m36 = 5000000;
+    UpdateHelloData();
+    if (recordThrottle) {
+        recordPending = 1;
+        broadcastTimer = 5000000;
         return 1;
     }
-    m40 = 180;
-    m80 = 0;
-    return f_086b84();
+    recordThrottle = 180;
+    recordPending = 0;
+    return BroadcastSessionRecord();
 }
 
-/* @implements 0x086cb4 us f_086cb4
+/* @implements 0x086cb4 us _ZN11CNetSession21AnnounceSessionStatusEv
    WHAT IT DOES: Updates the hello data and broadcasts the session status, at most once every
    180 frames. */
-int CNetSession::f_086cb4()
+int CNetSession::AnnounceSessionStatus()
 {
-    f_086bec();
-    if (m40) {
-        m80 = 1;
+    UpdateHelloData();
+    if (recordThrottle) {
+        recordPending = 1;
         return 1;
     }
-    m40 = 180;
-    m80 = 0;
-    return f_086bb0();
+    recordThrottle = 180;
+    recordPending = 0;
+    return BroadcastSessionStatus();
 }
 
-/* @draft 0x086d0c us f_086d0c
+/* @draft 0x086d0c us _ZN11CNetSession18ReceiveMemberTableEPcS0_j
    REMAINING DIFFERENCE: register and scheduling differences around the length division and the table loop.
    WHAT IT DOES: A client takes the member table from its host: rebuilds its table from the
    entries, takes its own number, and announces itself again if its entry differs. */
-void CNetSession::f_086d0c(char *from, char *data, unsigned int len)
+void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
 {
     unsigned int n;
     int i;
     Entry *e;
     if (mode == 0)
         return;
-    if (!self.m10)
+    if (!self.hostFlag)
         return;
     if (memcmp(from, self.mac, 6) != 0)
         return;
@@ -1159,88 +1160,88 @@ void CNetSession::f_086d0c(char *from, char *data, unsigned int len)
     if ((len % 40 != 0) | (n > 8))
         return;
     for (i = 1; i < 8; i++)
-        ent[i].m18 = 0;
+        ent[i].present = 0;
     if (n == 0)
         return;
     for (e = (Entry *)data; n; n--, e++) {
         if (memcmp(ent[0].mac, e->mac, 6) == 0) {
-            ent[0].m11 = e->m11;
+            ent[0].number = e->number;
             if (memcmp(&ent[0], e, 40) != 0)
-                f_086a8c();
+                BroadcastMemberEntry();
         } else {
-            Entry *f = f_0858f4();
+            Entry *f = FindFreeMember();
             if (f)
                 *f = *e;
         }
     }
 }
 
-/* @implements 0x086e8c us f_086e8c
+/* @implements 0x086e8c us _ZN11CNetSession18ReceiveMemberEntryEPcS0_i
    WHAT IT DOES: Takes a member's entry (type 2) into the table. */
-void CNetSession::f_086e8c(char *from, char *data, int len)
+void CNetSession::ReceiveMemberEntry(char *from, char *data, int len)
 {
     int i;
     if (len != 40)
         return;
     for (i = 1; i < 8; i++) {
-        if (ent[i].m18 && memcmp(ent[i].mac, from, 6) == 0) {
+        if (ent[i].present && memcmp(ent[i].mac, from, 6) == 0) {
             memcpy(&ent[i], data, 40);
             return;
         }
     }
 }
 
-/* @implements 0x086fa8 us f_086fa8
+/* @implements 0x086fa8 us _ZN11CNetSession18ReceiveMemberStateEPcS0_i
    WHAT IT DOES: Takes a member's state (type 4) into the table. */
-void CNetSession::f_086fa8(char *from, char *data, int len)
+void CNetSession::ReceiveMemberState(char *from, char *data, int len)
 {
     int i;
     if (len != 8)
         return;
     for (i = 1; i < 8; i++) {
-        if (ent[i].m18 && memcmp(ent[i].mac, from, 6) == 0) {
-            ent[i].m10 = data[4];
-            ent[i].m19 = data[5];
-            ent[i].m20 = *(int *)data;
+        if (ent[i].present && memcmp(ent[i].mac, from, 6) == 0) {
+            ent[i].status = data[4];
+            ent[i].car = data[5];
+            ent[i].emblem = *(int *)data;
             return;
         }
     }
 }
 
-/* @implements 0x08704c us f_08704c
+/* @implements 0x08704c us _ZN11CNetSession20ReceiveSessionRecordEPcS0_i
    WHAT IT DOES: Takes the host's session record (type 1). */
-void CNetSession::f_08704c(char *from, char *data, int len)
+void CNetSession::ReceiveSessionRecord(char *from, char *data, int len)
 {
     if (len == 28)
         memcpy(&self, data, 28);
 }
 
-/* @implements 0x0870e8 us f_0870e8
+/* @implements 0x0870e8 us _ZN11CNetSession20ReceiveSessionStatusEPcS0_i
    WHAT IT DOES: Takes the host's session status (type 3). */
-void CNetSession::f_0870e8(char *from, char *data, int len)
+void CNetSession::ReceiveSessionStatus(char *from, char *data, int len)
 {
     if (len == 2) {
-        f_0854fc(data[0]);
-        self.m11 = data[1];
+        SetSessionStatus(data[0]);
+        self.team = data[1];
     }
 }
 
-/* @implements 0x087130 us f_087130
+/* @implements 0x087130 us _ZN11CNetSession18ReceiveAndDispatchEv
    WHAT IT DOES: Receives one packet and hands it on by its type (0 member table, 1 session
    record, 2 member entry, 3 session status, 4 member state, 5 game packet), ignoring
    consoles that are neither members nor the host; returns 0 when there was none. */
-int CNetSession::f_087130()
+int CNetSession::ReceiveAndDispatch()
 {
     char from[8];
     unsigned short port = 0;
     int len = 512;
     int r, i, known;
-    r = f_086830(from, &port, rbuf, &len);
+    r = ReceiveRaw(from, &port, rbuf, &len);
     if (r <= 0)
         return r;
     known = 0;
     for (i = 0; i < 8; i++) {
-        if (ent[i].m18 && memcmp(ent[i].mac, from, 6) == 0) {
+        if (ent[i].present && memcmp(ent[i].mac, from, 6) == 0) {
             known = 1;
             break;
         }
@@ -1253,22 +1254,22 @@ int CNetSession::f_087130()
     int header = (((rbuf[1] << 8) + rbuf[2]) << 8) + rbuf[3];
     switch (type) {
     case 0:
-        f_086d0c(from, rbuf + 4, len - 4);
+        ReceiveMemberTable(from, rbuf + 4, len - 4);
         break;
     case 1:
-        f_08704c(from, rbuf + 4, len - 4);
+        ReceiveSessionRecord(from, rbuf + 4, len - 4);
         break;
     case 2:
-        f_086e8c(from, rbuf + 4, len - 4);
+        ReceiveMemberEntry(from, rbuf + 4, len - 4);
         break;
     case 3:
-        f_0870e8(from, rbuf + 4, len - 4);
+        ReceiveSessionStatus(from, rbuf + 4, len - 4);
         break;
     case 4:
-        f_086fa8(from, rbuf + 4, len - 4);
+        ReceiveMemberState(from, rbuf + 4, len - 4);
         break;
     case 5:
-        f_083328(&D_241760, from, header, rbuf + 4, len - 4);
+        ReceiveGamePacket(&g_gamePacketProc, from, header, rbuf + 4, len - 4);
         break;
     case 6:
         break;
@@ -1276,42 +1277,42 @@ int CNetSession::f_087130()
     return 1;
 }
 
-/* @implements 0x0872fc us f_0872fc
+/* @implements 0x0872fc us _ZN11CNetSession15GetPoolMaxAllocEv
    WHAT IT DOES: Returns the matching library's largest pool allocation. */
-int CNetSession::f_0872fc()
+int CNetSession::GetPoolMaxAlloc()
 {
     return sceNetAdhocMatchingGetPoolMaxAlloc();
 }
 
-/* @implements 0x087318 us f_087318
+/* @implements 0x087318 us _ZN11CNetSession5StartEiP3RecP5Entry
    WHAT IT DOES: Starts a session as host (mode 0) or client with the given session record
    and member entry: clears everything, makes the entry member 0, and brings ad hoc
    networking up (or starts matching at once when it is already up). */
-int CNetSession::f_087318(int m, Rec *r, Entry *e)
+int CNetSession::Start(int m, Rec *r, Entry *e)
 {
     int i;
-    f_0853e8();
+    Clear();
     mode = m;
     self = *r;
-    self.m19 = 1;
+    self.memberCount = 1;
     for (i = 0; i < 8; i++) {
-        ent[i].m18 = 0;
-        ent[i].m11 = -1;
+        ent[i].present = 0;
+        ent[i].number = -1;
     }
     ent[0] = *e;
-    ent[0].m18 = 1;
-    ent[0].m32 = ent[0].m28 = -1;
-    ent[0].m36 = 0;
-    m32 = 0;
+    ent[0].present = 1;
+    ent[0].gap = ent[0].time = -1;
+    ent[0].distance = 0;
+    hostTimer = 0;
     ResetTimers();
-    if (D_241e98.f_088338() == 5)
-        return f_08748c();
-    f_0854ec(1);
-    D_241e98.f_0884f0();
+    if (g_adhocControl.GetState() == 5)
+        return StartMatching();
+    SetState(1);
+    g_adhocControl.BringUp();
     return 1;
 }
 
-/* @draft 0x08748c us f_08748c
+/* @draft 0x08748c us _ZN11CNetSession13StartMatchingEv
    REMAINING DIFFERENCE: block layout of the failure paths and the host or client branch differ.
    The mode == 0 arm (it calls sceNetGetLocalEtherAddr) is moved out of line here, as the
    call heuristic predicts a guarded call unlikely; retail keeps it in line and moves the
@@ -1319,18 +1320,18 @@ int CNetSession::f_087318(int m, Rec *r, Entry *e)
    WHAT IT DOES: Starts matching: opens the socket, creates the semaphore, initialises the
    matching library and creates and starts the context (host or client); the host then
    listens (state 8), a client looks for hosts (state 2). A failure ends the session. */
-int CNetSession::f_08748c()
+int CNetSession::StartMatching()
 {
     int r;
-    m10 = 1;
+    accepting = 1;
     if (running)
         return 0;
-    f_085b28();
-    f_085d50();
-    f_0858a8();
-    m36 = 0;
+    ForgetHostsSeen();
+    ClearJoinRequests();
+    ClearOtherMembers();
+    broadcastTimer = 0;
     sceNetGetLocalEtherAddr(ent[0].mac);
-    r = f_086608();
+    r = OpenSocket();
     if (r < 0)
         goto fail;
     if (sema < 0) {
@@ -1342,18 +1343,18 @@ int CNetSession::f_08748c()
     r = sceNetAdhocMatchingInit(0x8000);
     if (r < 0)
         goto fail;
-    m8 = 1;
+    matchingInited = 1;
     int mm;
     if (mode == 0) {
-        self.m10 = 1;
-        ent[0].m11 = 0;
+        self.hostFlag = 1;
+        ent[0].number = 0;
         sceNetGetLocalEtherAddr(self.mac);
         mm = 1;
     } else {
-        self.m10 = 0;
+        self.hostFlag = 0;
         mm = 2;
     }
-    r = sceNetAdhocMatchingCreate(mm, 8, 1, 16384, 1000000, 5000000, 6, 500000, f_08554c);
+    r = sceNetAdhocMatchingCreate(mm, 8, 1, 16384, 1000000, 5000000, 6, 500000, MatchingEventHandler);
     if (r < 0)
         goto fail;
     matching = r;
@@ -1362,21 +1363,21 @@ int CNetSession::f_08748c()
         goto fail;
     running = 1;
     if (mode == 0) {
-        f_0854f4(1);
-        f_0854ec(8);
+        SetMemberStatus(1);
+        SetState(8);
     } else {
-        f_0854ec(2);
+        SetState(2);
     }
     return 1;
 fail:
-    f_088138();
-    f_0854ec(10);
+    End();
+    SetState(10);
     return r;
 }
 
-/* @implements 0x087648 us f_087648
+/* @implements 0x087648 us _ZN11CNetSession12StopMatchingEv
    WHAT IT DOES: Stops the matching context. */
-int CNetSession::f_087648()
+int CNetSession::StopMatching()
 {
     int r;
     if (!running)
@@ -1388,9 +1389,9 @@ int CNetSession::f_087648()
     return 1;
 }
 
-/* @implements 0x087688 us f_087688
+/* @implements 0x087688 us _ZN11CNetSession16MeasureFrameTimeEv
    WHAT IT DOES: Measures the time since the last call. */
-void CNetSession::f_087688()
+void CNetSession::MeasureFrameTime()
 {
     int t = sceKernelGetSystemTimeLow();
     if (last)
@@ -1398,191 +1399,191 @@ void CNetSession::f_087688()
     last = t;
 }
 
-/* @implements 0x0876c4 us f_0876c4
+/* @implements 0x0876c4 us _ZN11CNetSession18StepRecordThrottleEv
    WHAT IT DOES: A client's announce throttle: sends a held back session record when the wait
    runs out. */
-void CNetSession::f_0876c4()
+void CNetSession::StepRecordThrottle()
 {
     if (mode)
         return;
-    if (m40 > 0 && --m40 == 0 && m80) {
-        m40 = 180;
-        m80 = 0;
-        f_086b84();
+    if (recordThrottle > 0 && --recordThrottle == 0 && recordPending) {
+        recordThrottle = 180;
+        recordPending = 0;
+        BroadcastSessionRecord();
     }
 }
 
-/* @implements 0x087718 us f_087718
+/* @implements 0x087718 us _ZN11CNetSession18StepMemberThrottleEv
    WHAT IT DOES: Sends a held back member entry when the wait runs out. */
-void CNetSession::f_087718()
+void CNetSession::StepMemberThrottle()
 {
-    if (m44 > 0 && --m44 == 0 && m81) {
-        m44 = 180;
-        m81 = 0;
-        f_086a8c();
+    if (memberThrottle > 0 && --memberThrottle == 0 && memberPending) {
+        memberThrottle = 180;
+        memberPending = 0;
+        BroadcastMemberEntry();
     }
 }
 
-/* @implements 0x087760 us f_087760
+/* @implements 0x087760 us _ZN11CNetSession11EndIfClosedEv
    WHAT IT DOES: Ends the session when its status is 9 (closed). */
-int CNetSession::f_087760()
+int CNetSession::EndIfClosed()
 {
-    if (f_08550c() == 9) {
-        f_088138();
+    if (GetSessionStatus() == 9) {
+        End();
         return 1;
     }
     return 0;
 }
 
-/* @implements 0x0877a8 us f_0877a8
+/* @implements 0x0877a8 us _ZN11CNetSession9WatchHostEb
    WHAT IT DOES: A client's watch on the host: while the matching library lists the host and
    this console, the timers are reset; when either is missing for 30 s (or 1 s for the host
    when asked) the session ends (state 9). */
-int CNetSession::f_0877a8(bool quick)
+int CNetSession::WatchHost(bool quick)
 {
     Member buf[16];
     int k = quick ? 1000000 : 30000000;
     int r;
     if (!running)
         return 0;
-    r = f_086350(buf);
+    r = GetMatchingMembers(buf);
     if (r < 0)
         return r;
-    if (f_085344(buf, self.mac))
-        m32 = 1000000;
-    else if ((m32 -= dt) < 0) {
-        f_088138();
-        m32 = 30000000;
-        f_0854ec(9);
+    if (MemberListHasMac(buf, self.mac))
+        hostTimer = 1000000;
+    else if ((hostTimer -= dt) < 0) {
+        End();
+        hostTimer = 30000000;
+        SetState(9);
         return 1;
     }
-    if (f_085344(buf, ent[0].mac))
+    if (MemberListHasMac(buf, ent[0].mac))
         timer[0] = k;
     else if ((timer[0] -= dt) < 0) {
-        f_088138();
+        End();
         timer[0] = 30000000;
-        f_0854ec(9);
+        SetState(9);
         return 1;
     }
     return 1;
 }
 
-/* @draft 0x0878b4 us f_0878b4
+/* @draft 0x0878b4 us _ZN11CNetSession18HandleJoinRequestsEv
    REMAINING DIFFERENCE: block order of the accept and refuse paths differs. Retail's loop
    giv is `this` itself (lb 506(s1), &req[i] = s0+488 / s1+488); here it is this+488. Indexing
    req[i] directly (no q) was tried (nmQ): three givs, 71 words differ, reverted.
    WHAT IT DOES: The host's join requests: accepts the first one queued while listening with
    room, else refuses it; closes the session when the table is full and reopens it when
    there is room again. */
-int CNetSession::f_0878b4()
+int CNetSession::HandleJoinRequests()
 {
     int i;
     for (i = 0; i < 4; i++) {
         Entry *q = &req[i];
-        if (q->m18) {
-            if (running && m10 && f_0858f4()) {
-                f_086170(&req[i]);
-                f_0859e0();
-                f_086bec();
-                m36 = 0;
+        if (q->present) {
+            if (running && accepting && FindFreeMember()) {
+                AcceptJoinRequest(&req[i]);
+                NumberMembers();
+                UpdateHelloData();
+                broadcastTimer = 0;
                 return 1;
             }
-            f_086274(q);
+            RefuseJoinRequest(q);
             return 1;
         }
     }
-    if (m10 && f_0859b4() >= 8)
-        f_087ac4(0);
-    if (!m10 && !m11 && f_0859b4() < 8)
-        f_087b68();
+    if (accepting && CountMembers() >= 8)
+        StopTakingMembers(0);
+    if (!accepting && !closedByHost && CountMembers() < 8)
+        ResumeTakingMembers();
     return 1;
 }
 
-/* @implements 0x0879d8 us f_0879d8
+/* @implements 0x0879d8 us _ZN11CNetSession12WatchMembersEv
    WHAT IT DOES: The host's watch on its members: one the matching library no longer lists
    for 30 s is dropped and the members renumbered. */
-int CNetSession::f_0879d8()
+int CNetSession::WatchMembers()
 {
     Member buf[16];
     int i, r;
     if (!running)
         return 0;
-    r = f_086350(buf);
+    r = GetMatchingMembers(buf);
     if (r < 0)
         return r;
     for (i = 1; i < 8; i++) {
-        if (ent[i].m18) {
-            if (f_085344(buf, ent[i].mac))
+        if (ent[i].present) {
+            if (MemberListHasMac(buf, ent[i].mac))
                 timer[i] = 1000000;
             else if ((timer[i] -= dt) < 0) {
                 timer[i] = 30000000;
-                ent[i].m18 = 0;
-                f_0859e0();
-                m36 = 0;
+                ent[i].present = 0;
+                NumberMembers();
+                broadcastTimer = 0;
             }
         }
     }
     return 1;
 }
 
-/* @implements 0x087ac4 us f_087ac4
+/* @implements 0x087ac4 us _ZN11CNetSession17StopTakingMembersEb
    WHAT IT DOES: The host stops taking members (status 2): no hello data. */
-int CNetSession::f_087ac4(bool v)
+int CNetSession::StopTakingMembers(bool v)
 {
     int r;
     if (mode != 0)
         return 0;
-    m11 = v;
-    m10 = 0;
+    closedByHost = v;
+    accepting = 0;
     if (state < 2)
         return 0;
     if (state >= 9)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
     r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
     if (r < 0)
         return r;
-    f_0854fc(2);
-    return f_086b84();
+    SetSessionStatus(2);
+    return BroadcastSessionRecord();
 }
 
-/* @draft 0x087b68 us f_087b68
+/* @draft 0x087b68 us _ZN11CNetSession19ResumeTakingMembersEv
    REMAINING DIFFERENCE: register choice only: retail returns through a2 and tests the state with a1 and v1.
    WHAT IT DOES: The host takes members again (status 0): the session record as hello data. */
-int CNetSession::f_087b68()
+int CNetSession::ResumeTakingMembers()
 {
-    m10 = 1;
-    m11 = 0;
+    accepting = 1;
+    closedByHost = 0;
     if (state < 2)
         return 0;
     if (state >= 9)
         return 0;
-    if (D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 5)
         return 0;
-    f_086bec();
-    f_0854fc(0);
-    return f_086b84();
+    UpdateHelloData();
+    SetSessionStatus(0);
+    return BroadcastSessionRecord();
 }
 
-/* @implements 0x087bf4 us f_087bf4
+/* @implements 0x087bf4 us _ZN11CNetSession17JoinedClientFrameEv
    WHAT IT DOES: A joined client's frame: watches the host, and once the table it holds has
    as many members as the session record and the matching library lists them all, marks
    itself ready (status 1) and goes on to state 6. */
-int CNetSession::f_087bf4()
+int CNetSession::JoinedClientFrame()
 {
     Member buf[16];
     Member *p;
     int n;
-    f_087718();
-    f_0877a8(0);
-    if (f_087760())
+    StepMemberThrottle();
+    WatchHost(0);
+    if (EndIfClosed())
         return 1;
-    if (!self.m10)
+    if (!self.hostFlag)
         return 0;
-    if (f_0859b4() != self.m19)
+    if (CountMembers() != self.memberCount)
         return 0;
-    if (f_086350(buf) < 0)
+    if (GetMatchingMembers(buf) < 0)
         return 0;
     n = 0;
     p = buf;
@@ -1590,43 +1591,43 @@ int CNetSession::f_087bf4()
         p = p->next;
         n++;
     } while (p);
-    if (self.m19 != n)
+    if (self.memberCount != n)
         return 0;
-    f_0854f4(1);
-    f_086b40();
-    f_0854ec(6);
+    SetMemberStatus(1);
+    AnnounceMemberState();
+    SetState(6);
     return 0;
 }
 
-/* @implements 0x087cb4 us f_087cb4
+/* @implements 0x087cb4 us _ZN11CNetSession5LeaveEv
    WHAT IT DOES: Leaves the session (state 9) while connected. */
-int CNetSession::f_087cb4()
+int CNetSession::Leave()
 {
-    if (D_241e98.f_088338() == 5) {
-        f_088138();
-        f_0854ec(9);
+    if (g_adhocControl.GetState() == 5) {
+        End();
+        SetState(9);
     }
     return 1;
 }
 
-/* @draft 0x087d0c us f_087d0c
+/* @draft 0x087d0c us _ZN11CNetSession12WaitForAdhocEv
    REMAINING DIFFERENCE: the bytes match; its jump table entries point into NetSessionFrame, which is still a draft.
    WHAT IT DOES: Waits for ad hoc networking to come up: starts matching once connected, and
    fails on the states that cannot lead there. */
-int CNetSession::f_087d0c()
+int CNetSession::WaitForAdhoc()
 {
-    switch (D_241e98.f_088338()) {
+    switch (g_adhocControl.GetState()) {
     case 3:
         if (mode == 0) {
-            if (D_241e98.f_088340() > 0)
-                f_0854ec(11);
+            if (g_adhocControl.GetScanCount() > 0)
+                SetState(11);
             else
-                D_241e98.f_0886c0();
+                g_adhocControl.JoinGroup();
         } else if (mode == 1) {
-            if (D_241e98.f_088340() > 0)
-                D_241e98.f_0886c0();
+            if (g_adhocControl.GetScanCount() > 0)
+                g_adhocControl.JoinGroup();
             else
-                f_0854ec(12);
+                SetState(12);
         }
     case 2:
     case 4:
@@ -1635,58 +1636,58 @@ int CNetSession::f_087d0c()
     case 1:
         break;
     case 5:
-        return f_08748c();
+        return StartMatching();
     case 6:
     case 7:
     case 8:
     case 9:
     case 10:
     case 11:
-        f_088138();
+        End();
         break;
     }
-    f_0854ec(10);
+    SetState(10);
     return 1;
 }
 
-/* @implements 0x087e08 us f_087e08
+/* @implements 0x087e08 us _ZN11CNetSession11ClientFrameEv
    WHAT IT DOES: A client's frame in the session. */
-int CNetSession::f_087e08()
+int CNetSession::ClientFrame()
 {
-    f_087718();
-    f_0877a8(1);
-    f_087760();
+    StepMemberThrottle();
+    WatchHost(1);
+    EndIfClosed();
     return 1;
 }
 
-/* @implements 0x087e44 us f_087e44
+/* @implements 0x087e44 us _ZN11CNetSession9HostFrameEv
    WHAT IT DOES: The host's frame in the session: throttled announcements, join requests, the
    member watch, and every 5 s the session record and table for everyone. */
-int CNetSession::f_087e44()
+int CNetSession::HostFrame()
 {
-    f_0876c4();
-    f_087718();
-    f_0878b4();
-    f_0879d8();
-    if ((m36 -= dt) < 0) {
-        if (f_0859b4() >= 2) {
-            f_086b84();
-            f_086968();
+    StepRecordThrottle();
+    StepMemberThrottle();
+    HandleJoinRequests();
+    WatchMembers();
+    if ((broadcastTimer -= dt) < 0) {
+        if (CountMembers() >= 2) {
+            BroadcastSessionRecord();
+            BroadcastMemberTable();
         }
-        f_086bec();
-        m36 = 5000000;
+        UpdateHelloData();
+        broadcastTimer = 5000000;
     }
-    f_087760();
+    EndIfClosed();
     return 1;
 }
 
-/* @implements 0x087ee8 us f_087ee8
+/* @implements 0x087ee8 us _ZN11CNetSession17WaitForJoinAnswerEv
    WHAT IT DOES: Waits for the join answer; gives up (state 4) when the wait runs out. */
-int CNetSession::f_087ee8()
+int CNetSession::WaitForJoinAnswer()
 {
-    if ((m32 -= dt) < 0) {
-        f_0854ec(4);
-        m32 = 0;
+    if ((hostTimer -= dt) < 0) {
+        SetState(4);
+        hostTimer = 0;
     }
     return 1;
 }
@@ -1694,98 +1695,98 @@ int CNetSession::f_087ee8()
 /* @draft 0x087f34 us NetSessionFrame
    REMAINING DIFFERENCE: the state tests and the ad hoc state checks are laid out differently.
    Retail returns through a0 (move a0,v0 after each call, move v0,a0 at the exit) and keeps
-   &D_241e98 in s2 for the first look; one result variable assigned on every path (r = 1 /
+   &g_adhocControl in s2 for the first look; one result variable assigned on every path (r = 1 /
    r = f()) compiles byte-identically to the returns, so that is not the cause.
    WHAT IT DOES: The session's frame: follows ad hoc networking (ending the session on a
    failure), takes every packet received, then runs the state's step. */
 int CNetSession::NetSessionFrame()
 {
-    D_241e98.f_0889d0();
+    g_adhocControl.Update();
     switch (state) {
     case 0:
         return 1;
     case 9:
-        return f_087cb4();
+        return Leave();
     case 10:
-        if (D_241e98.f_088338() == 8 || D_241e98.f_088338() == 11)
-            f_088138();
+        if (g_adhocControl.GetState() == 8 || g_adhocControl.GetState() == 11)
+            End();
         return 1;
     case 11:
     case 12:
         return 1;
     }
-    f_087688();
-    if (D_241e98.f_088338() == 8) {
-        f_088138();
+    MeasureFrameTime();
+    if (g_adhocControl.GetState() == 8) {
+        End();
         return 1;
     }
-    if (D_241e98.f_088338() == 11 && g_netSession.state != 10)
+    if (g_adhocControl.GetState() == 11 && g_netSession.state != 10)
         goto fail;
-    if (D_241e98.f_088338() != 2 && D_241e98.f_088338() != 3 && D_241e98.f_088338() != 4
-        && D_241e98.f_088338() != 5)
+    if (g_adhocControl.GetState() != 2 && g_adhocControl.GetState() != 3 && g_adhocControl.GetState() != 4
+        && g_adhocControl.GetState() != 5)
         goto fail;
-    while (f_087130() > 0)
+    while (ReceiveAndDispatch() > 0)
         ;
     switch (state) {
     case 1:
-        return f_087d0c();
+        return WaitForAdhoc();
     case 3:
-        return f_087ee8();
+        return WaitForJoinAnswer();
     case 5:
-        return f_087bf4();
+        return JoinedClientFrame();
     case 6:
-        return f_087e08();
+        return ClientFrame();
     case 8:
-        return f_087e44();
+        return HostFrame();
     }
     return 1;
 fail:
-    f_088138();
-    f_0854ec(10);
+    End();
+    SetState(10);
     return 1;
 }
 
-/* @implements 0x088138 us f_088138
+/* @implements 0x088138 us _ZN11CNetSession3EndEv
    WHAT IT DOES: Ends the session: closes the socket, stops and deletes the matching context,
    ends the matching library, deletes the semaphore, empties the table and takes ad hoc
    networking down. */
-void CNetSession::f_088138()
+void CNetSession::End()
 {
-    f_086908();
-    f_087648();
+    CloseSocket();
+    StopMatching();
     if (matching > 0) {
         sceNetAdhocMatchingDelete(matching);
         matching = 0;
     }
-    if (m8) {
+    if (matchingInited) {
         sceNetAdhocMatchingTerm();
-        m8 = 0;
+        matchingInited = 0;
     }
     if (sema >= 0) {
-        f_085f58('9');
+        ReleaseSemaphore('9');
         sceKernelDeleteSema(sema);
         sema = -1;
     }
-    f_0854ec(0);
-    self.m19 = 1;
+    SetState(0);
+    self.memberCount = 1;
     mode = 0;
-    f_0858a8();
-    D_241e98.f_088a10();
+    ClearOtherMembers();
+    g_adhocControl.ShutDown();
 }
 
-/* @implements 0x0881ec us f_0881ec
+/* @implements 0x0881ec us _ZN11CNetSession14EndWithFailureEv
    WHAT IT DOES: Ends the session in the failure state 10. */
-void CNetSession::f_0881ec()
+void CNetSession::EndWithFailure()
 {
-    f_088138();
-    f_0854ec(10);
+    End();
+    SetState(10);
 }
 
 /* @implements 0x08821c us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, constructs the session object; at exit, destroys it. */
 
-/* @implements 0x088290 us _GLOBAL__I_
+/* @implements 0x088290 us _GLOBAL__I__Z16MemberListHasMacP6MemberPKc
    WHAT IT DOES: The startup entry for this file's static data. */
 
-/* @implements 0x0882b0 us _GLOBAL__D_
+/* @implements 0x0882b0 us _GLOBAL__D__Z16MemberListHasMacP6MemberPKc
    WHAT IT DOES: The exit entry for this file's static data. */
