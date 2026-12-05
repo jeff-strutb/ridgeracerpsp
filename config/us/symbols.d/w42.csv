@@ -1,0 +1,2 @@
+addr,name,evidence
+0x1b8ad8,sce_newlib_heap_kb_size,"0x169940 tests its address against 0 and passes the word shifted left 10 as the size of sceKernelAllocPartitionMemory"

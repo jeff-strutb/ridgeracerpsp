@@ -25,7 +25,17 @@ extern int f_16b7e8(void *, void *, void *, void *);
 extern int f_16babc(void *, void *, void *, void *);
 extern int f_16bcc4(void *, void *, void *, void *);
 extern int f_16c830(void *, void *, void *, void *);
-extern int D_2913d0;
+extern int sceKernelAllocPartitionMemory(int, const char *, int, unsigned, void *);
+extern char *sceKernelGetBlockHeadAddr(int);
+extern void sceKernelExitThread(int);
+extern int sceKernelSelfStopUnloadModule(int, unsigned, void *);
+extern void f_169920(void);
+extern unsigned sce_newlib_heap_kb_size __attribute__((weak));
+extern void _exit_weak_hook(void) __attribute__((weak));
+static char *heap_cur;
+static char *heap_bottom;
+static char *heap_top;
+static int heap_id;
 
 /* @implements 0x1694ac us _read
    WHAT IT DOES: read(fd, buf, n)
@@ -165,11 +175,135 @@ int _fstat(int fd, int *st) {
 
 /* @implements 0x169920 us f_169920
    WHAT IT DOES: frees the memory block whose id is kept in the global D_2913d0
-   HOW: sceKernelFreePartitionMemory(D_2913d0)
+   HOW: sceKernelFreePartitionMemory(heap_id)
    WAITS: no
    entry/exit: see the C signature. */
 void f_169920(void) {
-    sceKernelFreePartitionMemory(D_2913d0);
+    sceKernelFreePartitionMemory(heap_id);
+}
+
+/* @implements 0x16989c us _isatty
+   WHAT IT DOES: isatty(fd): every descriptor is a terminal
+   HOW: returns 1
+   WAITS: no
+   entry/exit: see the C signature. */
+int _isatty(int fd) {
+    return 1;
+}
+
+/* @draft 0x1698a4 us _exit
+   WHAT IT DOES: ends the program with a status
+   HOW: with the weak start-up hook present, frees the heap block on status 0 and exits the thread; without it frees the heap block and stops and unloads the module
+   WAITS: no
+   entry/exit: a0 = status; does not return. */
+/* Remaining difference: retail's address of the unresolved weak hook is the constant 0 (lui/addiu with no relocation, resolved at link time); the compiled one carries HI16/LO16 relocations. Every other word agrees. */
+void _exit(int status) {
+    if (&_exit_weak_hook) {
+        if (status == 0) f_169920();
+        sceKernelExitThread(status);
+    } else {
+        f_169920();
+        sceKernelSelfStopUnloadModule(1, 0, 0);
+    }
+}
+
+/* @implements 0x169910 us f_169910
+   WHAT IT DOES: a system call the PSP port does not support
+   HOW: returns -1
+   WAITS: no
+   entry/exit: see the C signature. */
+int f_169910(void) {
+    return -1;
+}
+
+/* @implements 0x169918 us f_169918
+   WHAT IT DOES: a system call the PSP port does not support
+   HOW: returns -1
+   WAITS: no
+   entry/exit: see the C signature. */
+int f_169918(void) {
+    return -1;
+}
+
+/* @implements 0x169940 us _sbrk
+   WHAT IT DOES: sbrk(incr): grows the program break inside one heap block
+   HOW: the first call allocates the block from the user partition (sce_newlib_heap_kb_size KB, or 64 KB when the game does not define it); a request that leaves the block gives -1
+   WAITS: no
+   entry/exit: a0 = increment; v0 = the old break or -1. */
+void *_sbrk(unsigned incr) {
+    char *old, *top;
+    if (!heap_bottom) {
+        unsigned size = 0x10000;
+        int id;
+        if (&sce_newlib_heap_kb_size) size = sce_newlib_heap_kb_size << 10;
+        id = sceKernelAllocPartitionMemory(2, "block", 0, size, 0);
+        heap_id = id;
+        if (id > 0) {
+            char *h = sceKernelGetBlockHeadAddr(id);
+            heap_top = h + size;
+            heap_cur = h;
+            heap_bottom = h;
+        }
+    }
+    if (heap_bottom) {
+        old = heap_cur;
+        top = old + incr;
+        if (top >= heap_bottom && top <= heap_top) {
+            heap_cur = top;
+            return old;
+        }
+    }
+    return (void *)-1;
+}
+
+/* @implements 0x169a20 us f_169a20
+   WHAT IT DOES: a system call the PSP port does not support
+   HOW: returns -1
+   WAITS: no
+   entry/exit: see the C signature. */
+int f_169a20(void) {
+    return -1;
+}
+
+/* @implements 0x169a28 us f_169a28
+   WHAT IT DOES: a system call the PSP port does not support
+   HOW: returns -1
+   WAITS: no
+   entry/exit: see the C signature. */
+int f_169a28(void) {
+    return -1;
+}
+
+/* @implements 0x16bfc8 us f_16bfc8
+   WHAT IT DOES: nothing (an empty hook)
+   HOW: returns
+   WAITS: no
+   entry/exit: see the C signature. */
+void f_16bfc8(void) {
+}
+
+/* @implements 0x16bfd0 us f_16bfd0
+   WHAT IT DOES: nothing (an empty hook)
+   HOW: returns
+   WAITS: no
+   entry/exit: see the C signature. */
+void f_16bfd0(void) {
+}
+
+/* @implements 0x16d918 us f_16d918
+   WHAT IT DOES: nothing (an empty hook)
+   HOW: returns
+   WAITS: no
+   entry/exit: see the C signature. */
+void f_16d918(void) {
+}
+
+/* @implements 0x16d920 us f_16d920
+   WHAT IT DOES: nothing (an empty hook)
+   HOW: returns
+   WAITS: no
+   entry/exit: see the C signature. */
+void f_16d920(void) {
 }
 
 /* @implements 0x169a30 us clock
