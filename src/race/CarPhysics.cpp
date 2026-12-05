@@ -1027,22 +1027,39 @@ extern "C" void f_0aedb0(CarPhys *p, CarPhys *q)
         p->m100 = q->m100;
 }
 
-/* @draft 0x0af064 us f_0af064
+/* The four wheel records of a car, as f_0af064 reads them: wheel angle (+288), height (+352), surface id
+   (+368) and surface index (+496). Named fields of one struct type, so a store to one field
+   does not order a load of another. */
+struct WheelRows {
+    char pad0[288];
+    float turn[4];
+    char pad1[48];
+    float height[4];
+    unsigned short surf[4];
+    char pad2[120];
+    int index[4];
+};
+
+/* @implements 0x0af064 us f_0af064
    WHAT IT DOES: Blends the four wheel records of the car p toward those of q by the factor t: a negative surface index is taken from q, the wheel angle moves along the shortest turn (AngleDiffWrap) and is wrapped (AngleWrapTurn), the surface id is copied and the wheel height is interpolated linearly.
-   Remaining difference: retail loads p's height before q's for the final blend; here q's comes first. Verbose sched1: both loads tie on priority (16) and dependents (4); q's wins on INSN_REG_WEIGHT because it is the last use of q+4i (REG_DEAD), while p+4i lives on for the stores. Retail's order needs p's load to kill its base, or q+4i to live past it. */
-extern "C" void f_0af064(CarPhys *p, CarPhys *q, float t)
+   HOW: a loop over the four wheels; the records are named fields of one struct so that sched2 sees no dependence of q's height load on the store to p's angle and issues p's height load first (more dependants), as retail.
+   WAITS: no
+   entry: p, q (cars), t (blend factor); exit: none, p's wheel records changed */
+extern "C" void f_0af064(CarPhys *pp, CarPhys *qq, float t)
 {
+    WheelRows *p = (WheelRows *)pp;
+    WheelRows *q = (WheelRows *)qq;
     for (int i = 0; i < 4; i++) {
-        if (((int *)((char *)p + 496))[i] < 0)
-            ((int *)((char *)p + 496))[i] = ((int *)((char *)q + 496))[i];
-        float a = ((float *)((char *)q + 288))[i];
-        float b = AngleDiffWrap(&a, &((float *)((char *)p + 288))[i]) * t + ((float *)((char *)p + 288))[i];
+        if (p->index[i] < 0)
+            p->index[i] = q->index[i];
+        float a = q->turn[i];
+        float b = AngleDiffWrap(&a, &p->turn[i]) * t + p->turn[i];
         float r = AngleWrapTurn(&b);
-        float c = ((float *)((char *)p + 352))[i];
-        float e = (((float *)((char *)q + 352))[i] - c) * t + c;
-        ((unsigned short *)((char *)p + 368))[i] = ((unsigned short *)((char *)q + 368))[i];
-        ((float *)((char *)p + 288))[i] = r;
-        ((float *)((char *)p + 352))[i] = e;
+        float c = p->height[i];
+        float e = (q->height[i] - c) * t + c;
+        p->surf[i] = q->surf[i];
+        p->turn[i] = r;
+        p->height[i] = e;
     }
 }
 
