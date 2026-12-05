@@ -58,7 +58,10 @@ void f_116898(int a, int b);
 
 /* One GU context: 92 bytes, three of them at D_282724. */
 struct GuContext {
-    int m0[19];
+    int m0[13];
+    int m52;
+    int m56;
+    int m60[4];
     int m76;
     int m80;
     int m84;
@@ -326,6 +329,38 @@ void f_118104(int a, int b)
     f_115984(54, (b << 8) | a);
 }
 
+/* @draft 0x118128 us f_118128
+   NOTE: retail is a three way test chain (4, 2, 0) with li a0,55 repeated in the delay slots (84 bytes); the
+   if chain is 72 bytes (if-converted), a switch 96. Source shape not found.
+   WHAT IT DOES: Sends GE command 55 with a code for a mode value (4 -> 0, 2 -> 1, 0 -> 2); other values send nothing.
+   HOW: compare chain.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118128(int a)
+{
+    int v;
+    if (a == 4)
+        v = 0;
+    else if (a == 2)
+        v = 1;
+    else if (a == 0)
+        v = 2;
+    else
+        return;
+    f_115984(55, v);
+}
+
+/* @implements 0x11817c us f_11817c
+   WHAT IT DOES: Sends a 32 bit colour as two GE commands (92: RGB, 93: alpha).
+   HOW: GE commands 92 and 93 take the colour's low 24 bits and its top byte.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_11817c(unsigned int c)
+{
+    f_115984(92, c & 0xffffff);
+    f_115984(93, c >> 24);
+}
+
 /* @implements 0x1181c0 us f_1181c0
    WHAT IT DOES: Calls f_118200 with the first argument 7.
    HOW: one call.
@@ -344,6 +379,17 @@ void f_1181c0(int a)
 void f_1181e0(int a)
 {
     f_115984(83, a);
+}
+
+/* @implements 0x1182b4 us f_1182b4
+   WHAT IT DOES: Sends a 32 bit colour as two GE commands (85: RGB, 88: alpha).
+   HOW: GE commands 85 and 88 take the colour's low 24 bits and its top byte.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_1182b4(unsigned int c)
+{
+    f_115984(85, c & 0xffffff);
+    f_115984(88, c >> 24);
 }
 
 /* @implements 0x118380 us f_118380
@@ -429,6 +475,33 @@ void f_1187ac(int a)
 void f_1187d8(int a, int b)
 {
     f_115984(199, (b << 8) | a);
+}
+
+/* @implements 0x118858 us f_118858
+   WHAT IT DOES: Sets the low field of GE command 192 (kept in the current context at +56), sends it with the high field (+52), and sends command 193 with two more 2 bit fields.
+   HOW: fields masked to 2 bits.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118858(int a, int b, int c)
+{
+    struct GuContext *x = &D_282724[D_28288c];
+    int lo = a & 3;
+    x->m56 = lo;
+    f_115984(192, x->m52 | lo);
+    f_115984(193, ((c & 3) << 8) | (b & 3));
+}
+
+/* @implements 0x1188d8 us f_1188d8
+   WHAT IT DOES: Sets the high field of GE command 192 (kept in the current context at +52) and sends it with the low field (+56).
+   HOW: a masked to 2 bits, shifted left by 8.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_1188d8(int a)
+{
+    struct GuContext *c = &D_282724[D_28288c];
+    int v = (a & 3) << 8;
+    c->m52 = v;
+    f_115984(192, v | c->m56);
 }
 
 /* @implements 0x118928 us f_118928
@@ -521,6 +594,17 @@ void f_118c80(int a)
 void f_118ca0(int a)
 {
     f_115984(231, a);
+}
+
+/* @implements 0x118cc0 us f_118cc0
+   WHAT IT DOES: Sends a 32 bit colour as two GE commands (232: RGB, 233: alpha).
+   HOW: GE commands 232 and 233 take the colour's low 24 bits and its top byte.
+   WAITS: no
+   entry: see the signature; exit: see the signature */
+void f_118cc0(unsigned int c)
+{
+    f_115984(232, c & 0xffffff);
+    f_115984(233, c >> 24);
 }
 
 /* @implements 0x118da4 us f_118da4
