@@ -15,45 +15,60 @@ typedef struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec4;
 
-/* The row orders for f_0a67fc: which row is kept, which is made perpendicular to it, and which
+/* The row orders for OrthonormalizeRows: which row is kept, which is made perpendicular to it, and which
    becomes their cross product. */
-static const signed char D_1ac12c[6][3] = {
+static const signed char s_rowOrders[6][3] = {
     { 0, 1, 2 }, { 0, 2, 1 }, { 1, 2, 0 }, { 1, 0, 2 }, { 2, 0, 1 }, { 2, 1, 0 },
 };
 
-/* @implements 0x0a5d48 us f_0a5d48
-   WHAT IT DOES: Returns the address of element (column i, row j) of a 4x4 matrix. */
-float *f_0a5d48(float m[4][4], int i, int j)
+/* @implements 0x0a5d48 us MatElementPtr
+   WHAT IT DOES: Returns the address of element (column i, row j) of a 4x4 matrix.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: float m[4][4], int i, int j; exit: returns float */
+float *MatElementPtr(float m[4][4], int i, int j)
 {
     return &m[j][i];
 }
 
-/* @implements 0x0a5d5c us f_0a5d5c
+/* @implements 0x0a5d5c us MatElementPtr2
    WHAT IT DOES: Returns the address of element (column i, row j) of a 4x4 matrix (a second
-   copy). */
-float *f_0a5d5c(float m[4][4], int i, int j)
+   copy).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: float m[4][4], int i, int j; exit: returns float */
+float *MatElementPtr2(float m[4][4], int i, int j)
 {
     return &m[j][i];
 }
 
-/* @implements 0x0a5d70 us f_0a5d70
-   WHAT IT DOES: Returns element (column i, row j) of a 4x4 matrix. */
-float f_0a5d70(const float m[4][4], int i, int j)
+/* @implements 0x0a5d70 us MatElement
+   WHAT IT DOES: Returns element (column i, row j) of a 4x4 matrix.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const float m[4][4], int i, int j; exit: returns float */
+float MatElement(const float m[4][4], int i, int j)
 {
     return m[j][i];
 }
 
-/* @implements 0x0a5d88 us f_0a5d88
+/* @implements 0x0a5d88 us MatElementPtr3
    WHAT IT DOES: Returns the address of element (column i, row j) of a 4x4 matrix (a third
-   copy). */
-float *f_0a5d88(float m[4][4], int i, int j)
+   copy).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: float m[4][4], int i, int j; exit: returns float */
+float *MatElementPtr3(float m[4][4], int i, int j)
 {
     return &m[j][i];
 }
 
-/* @implements 0x0a5d9c us f_0a5d9c
-   WHAT IT DOES: Negates a 3D vector in place. */
-Vec4 *f_0a5d9c(Vec4 *d)
+/* @implements 0x0a5d9c us Vec3NegateSelf
+   WHAT IT DOES: Negates a 3D vector in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: returns the result vector */
+Vec4 *Vec3NegateSelf(Vec4 *d)
 {
     d->x = -d->x;
     d->y = -d->y;
@@ -61,45 +76,60 @@ Vec4 *f_0a5d9c(Vec4 *d)
     return d;
 }
 
-/* @implements 0x0a5dc8 us f_0a5dc8
-   WHAT IT DOES: Adds a 3D vector to another in place. */
-Vec4 *f_0a5dc8(Vec4 *d, const Vec4 *b)
+/* @implements 0x0a5dc8 us Vec3AddSelf
+   WHAT IT DOES: Adds a 3D vector to another in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3AddSelf(Vec4 *d, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 0(%1)\n\tvadd.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5de4 us f_0a5de4
-   WHAT IT DOES: Subtracts a 3D vector from another in place. */
-Vec4 *f_0a5de4(Vec4 *d, const Vec4 *b)
+/* @implements 0x0a5de4 us Vec3SubSelf
+   WHAT IT DOES: Subtracts a 3D vector from another in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3SubSelf(Vec4 *d, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 0(%1)\n\tvsub.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5e00 us f_0a5e00
-   WHAT IT DOES: Multiplies a 3D vector by another component by component, in place. */
-Vec4 *f_0a5e00(Vec4 *d, const Vec4 *b)
+/* @implements 0x0a5e00 us Vec3MulSelf
+   WHAT IT DOES: Multiplies a 3D vector by another component by component, in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3MulSelf(Vec4 *d, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 0(%1)\n\tvmul.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5e1c us f_0a5e1c
-   WHAT IT DOES: Scales a 3D vector by a number in place. */
-Vec4 *f_0a5e1c(Vec4 *d, float s)
+/* @implements 0x0a5e1c us Vec3ScaleSelf
+   WHAT IT DOES: Scales a 3D vector by a number in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec3ScaleSelf(Vec4 *d, float s)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.s S010, %1\n\tvscl.t C020, C000, S010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "m"(s) : "memory");
     return d;
 }
 
-/* @implements 0x0a5e40 us f_0a5e40
-   WHAT IT DOES: Divides a 3D vector by a number in place (scales it by the reciprocal). */
-Vec4 *f_0a5e40(Vec4 *d, float s)
+/* @implements 0x0a5e40 us Vec3DivSelf
+   WHAT IT DOES: Divides a 3D vector by a number in place (scales it by the reciprocal).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec3DivSelf(Vec4 *d, float s)
 {
     __asm__ volatile(VFPU_BEGIN "vone.s S011\n\tlv.q C000, 0(%0)\n\tlv.s S010, %1\n\tvdiv.s S012, S011, S010\n\t"
                      "vscl.t C020, C000, S012\n\tsv.q C020, 0(%0)" VFPU_END
@@ -107,36 +137,48 @@ Vec4 *f_0a5e40(Vec4 *d, float s)
     return d;
 }
 
-/* @implements 0x0a5e6c us f_0a5e6c
-   WHAT IT DOES: Adds two 3D vectors. */
-Vec4 *f_0a5e6c(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a5e6c us Vec3AddInl
+   WHAT IT DOES: Adds two 3D vectors.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3AddInl(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvadd.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(a), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5e88 us f_0a5e88
-   WHAT IT DOES: Subtracts one 3D vector from another. */
-Vec4 *f_0a5e88(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a5e88 us Vec3SubInl
+   WHAT IT DOES: Subtracts one 3D vector from another.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3SubInl(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvsub.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(a), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5ea4 us f_0a5ea4
-   WHAT IT DOES: Scales a 3D vector by a number. */
-Vec4 *f_0a5ea4(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a5ea4 us Vec3ScaleInl
+   WHAT IT DOES: Scales a 3D vector by a number.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *Vec3ScaleInl(Vec4 *d, const Vec4 *a, float s)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.s S010, %2\n\tvscl.t C020, C000, S010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(a), "m"(s) : "memory");
     return d;
 }
 
-/* @implements 0x0a5ec8 us f_0a5ec8
-   WHAT IT DOES: Divides a 3D vector by a number (scales it by the reciprocal). */
-Vec4 *f_0a5ec8(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a5ec8 us Vec3DivInl
+   WHAT IT DOES: Divides a 3D vector by a number (scales it by the reciprocal).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *Vec3DivInl(Vec4 *d, const Vec4 *a, float s)
 {
     __asm__ volatile(VFPU_BEGIN "vone.s S011\n\tlv.q C000, 0(%1)\n\tlv.s S010, %2\n\tvdiv.s S012, S011, S010\n\t"
                      "vscl.t C020, C000, S012\n\tsv.q C020, 0(%0)" VFPU_END
@@ -144,27 +186,36 @@ Vec4 *f_0a5ec8(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a5ef4 us f_0a5ef4
-   WHAT IT DOES: Scales a 3D vector by a number (the number-first form of f_0a5ea4). */
-Vec4 *f_0a5ef4(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a5ef4 us Vec3ScaleInlRev
+   WHAT IT DOES: Scales a 3D vector by a number (the number-first form of Vec3ScaleInl).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *Vec3ScaleInlRev(Vec4 *d, const Vec4 *a, float s)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.s S010, %2\n\tvscl.t C020, C000, S010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(a), "m"(s) : "memory");
     return d;
 }
 
-/* @implements 0x0a5f18 us f_0a5f18
-   WHAT IT DOES: Multiplies two 3D vectors component by component. */
-Vec4 *f_0a5f18(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a5f18 us Vec3MulInl
+   WHAT IT DOES: Multiplies two 3D vectors component by component.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3MulInl(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvmul.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(a), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5f34 us f_0a5f34
-   WHAT IT DOES: Returns the squared length of a 3D vector (its dot product with itself). */
-float f_0a5f34(const Vec4 *a)
+/* @implements 0x0a5f34 us Vec3LengthSq
+   WHAT IT DOES: Returns the squared length of a 3D vector (its dot product with itself).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *a; exit: returns float */
+float Vec3LengthSq(const Vec4 *a)
 {
     float r;
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvdot.t S020, C000, C010\n\tsv.s S020, %0" VFPU_END
@@ -172,9 +223,12 @@ float f_0a5f34(const Vec4 *a)
     return r;
 }
 
-/* @implements 0x0a5f54 us f_0a5f54
-   WHAT IT DOES: Returns the dot product of two 3D vectors. */
-float f_0a5f54(const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a5f54 us Vec3DotInl
+   WHAT IT DOES: Returns the dot product of two 3D vectors.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *a, const Vec4 *b; exit: returns float */
+float Vec3DotInl(const Vec4 *a, const Vec4 *b)
 {
     float r;
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvdot.t S020, C000, C010\n\tsv.s S020, %0" VFPU_END
@@ -182,18 +236,24 @@ float f_0a5f54(const Vec4 *a, const Vec4 *b)
     return r;
 }
 
-/* @implements 0x0a5f74 us f_0a5f74
-   WHAT IT DOES: Returns the cross product of two 3D vectors. */
-Vec4 *f_0a5f74(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a5f74 us Vec3CrossInl
+   WHAT IT DOES: Returns the cross product of two 3D vectors.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec3CrossInl(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvcrsp.t C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(a), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5f90 us f_0a5f90
-   WHAT IT DOES: Negates a 4D vector in place. */
-Vec4 *f_0a5f90(Vec4 *d)
+/* @implements 0x0a5f90 us Vec4NegateSelf
+   WHAT IT DOES: Negates a 4D vector in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: returns the result vector */
+Vec4 *Vec4NegateSelf(Vec4 *d)
 {
     d->x = -d->x;
     d->y = -d->y;
@@ -202,36 +262,48 @@ Vec4 *f_0a5f90(Vec4 *d)
     return d;
 }
 
-/* @implements 0x0a5fc8 us f_0a5fc8
-   WHAT IT DOES: Adds a 4D vector to another in place. */
-Vec4 *f_0a5fc8(Vec4 *d, const Vec4 *b)
+/* @implements 0x0a5fc8 us Vec4AddSelf
+   WHAT IT DOES: Adds a 4D vector to another in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec4AddSelf(Vec4 *d, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 0(%1)\n\tvadd.q C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a5fe4 us f_0a5fe4
-   WHAT IT DOES: Subtracts a 4D vector from another in place. */
-Vec4 *f_0a5fe4(Vec4 *d, const Vec4 *b)
+/* @implements 0x0a5fe4 us Vec4SubSelf
+   WHAT IT DOES: Subtracts a 4D vector from another in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec4SubSelf(Vec4 *d, const Vec4 *b)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 0(%1)\n\tvsub.q C020, C000, C010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "r"(b) : "memory");
     return d;
 }
 
-/* @implements 0x0a6000 us f_0a6000
-   WHAT IT DOES: Scales a 4D vector by a number in place. */
-Vec4 *f_0a6000(Vec4 *d, float s)
+/* @implements 0x0a6000 us Vec4ScaleSelf
+   WHAT IT DOES: Scales a 4D vector by a number in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec4ScaleSelf(Vec4 *d, float s)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.s S010, %1\n\tvscl.q C020, C000, S010\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d), "m"(s) : "memory");
     return d;
 }
 
-/* @implements 0x0a6024 us f_0a6024
-   WHAT IT DOES: Divides a 4D vector by a number in place (scales it by the reciprocal). */
-Vec4 *f_0a6024(Vec4 *d, float s)
+/* @implements 0x0a6024 us Vec4DivSelf
+   WHAT IT DOES: Divides a 4D vector by a number in place (scales it by the reciprocal).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec4DivSelf(Vec4 *d, float s)
 {
     __asm__ volatile(VFPU_BEGIN "vone.s S011\n\tlv.q C000, 0(%0)\n\tlv.s S010, %1\n\tvdiv.s S012, S011, S010\n\t"
                      "vscl.q C020, C000, S012\n\tsv.q C020, 0(%0)" VFPU_END
@@ -239,9 +311,12 @@ Vec4 *f_0a6024(Vec4 *d, float s)
     return d;
 }
 
-/* @implements 0x0a6050 us f_0a6050
-   WHAT IT DOES: Stores the negation of a 4D vector. */
-Vec4 *f_0a6050(Vec4 *d, const Vec4 *a)
+/* @implements 0x0a6050 us Vec4Negate
+   WHAT IT DOES: Stores the negation of a 4D vector.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a; exit: returns the result vector */
+Vec4 *Vec4Negate(Vec4 *d, const Vec4 *a)
 {
     d->x = -a->x;
     d->y = -a->y;
@@ -250,9 +325,12 @@ Vec4 *f_0a6050(Vec4 *d, const Vec4 *a)
     return d;
 }
 
-/* @implements 0x0a6088 us f_0a6088
-   WHAT IT DOES: Adds two points: the sum's x, y, z, with the fourth component set to 1. */
-Vec4 *f_0a6088(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a6088 us PointAdd
+   WHAT IT DOES: Adds two points: the sum's x, y, z, with the fourth component set to 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *PointAdd(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     float t[4] __attribute__((aligned(16)));
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvadd.q C020, C000, C010\n\tsv.q C020, %0" VFPU_END
@@ -264,10 +342,13 @@ Vec4 *f_0a6088(Vec4 *d, const Vec4 *a, const Vec4 *b)
     return d;
 }
 
-/* @implements 0x0a60cc us f_0a60cc
+/* @implements 0x0a60cc us PointSub
    WHAT IT DOES: Subtracts two points: the difference's x, y, z, with the fourth component set
-   to 1. */
-Vec4 *f_0a60cc(Vec4 *d, const Vec4 *a, const Vec4 *b)
+   to 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *PointSub(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     float t[4] __attribute__((aligned(16)));
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvsub.q C020, C000, C010\n\tsv.q C020, %0" VFPU_END
@@ -279,9 +360,12 @@ Vec4 *f_0a60cc(Vec4 *d, const Vec4 *a, const Vec4 *b)
     return d;
 }
 
-/* @implements 0x0a6110 us f_0a6110
-   WHAT IT DOES: Scales a point by a number, with the fourth component set to 1. */
-Vec4 *f_0a6110(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a6110 us PointScale
+   WHAT IT DOES: Scales a point by a number, with the fourth component set to 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *PointScale(Vec4 *d, const Vec4 *a, float s)
 {
     float t[4] __attribute__((aligned(16)));
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.s S010, %2\n\tvscl.q C020, C000, S010\n\tsv.q C020, %0" VFPU_END
@@ -293,9 +377,12 @@ Vec4 *f_0a6110(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a6158 us f_0a6158
-   WHAT IT DOES: Divides a point by a number, with the fourth component set to 1. */
-Vec4 *f_0a6158(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a6158 us PointDiv
+   WHAT IT DOES: Divides a point by a number, with the fourth component set to 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *PointDiv(Vec4 *d, const Vec4 *a, float s)
 {
     float t[4] __attribute__((aligned(16)));
     __asm__ volatile(VFPU_BEGIN "vone.s S011\n\tlv.q C000, 0(%1)\n\tlv.s S010, %2\n\tvdiv.s S012, S011, S010\n\t"
@@ -308,10 +395,13 @@ Vec4 *f_0a6158(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a61a8 us f_0a61a8
+/* @implements 0x0a61a8 us PointScaleRev
    WHAT IT DOES: Scales a point by a number, with the fourth component set to 1 (the
-   number-first form of f_0a6110). */
-Vec4 *f_0a61a8(Vec4 *d, const Vec4 *a, float s)
+   number-first form of PointScale).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *PointScaleRev(Vec4 *d, const Vec4 *a, float s)
 {
     float t[4] __attribute__((aligned(16)));
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.s S010, %2\n\tvscl.q C020, C000, S010\n\tsv.q C020, %0" VFPU_END
@@ -323,9 +413,12 @@ Vec4 *f_0a61a8(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a61f0 us f_0a61f0
-   WHAT IT DOES: Sets a point to the origin (0, 0, 0, 1). */
-Vec4 *f_0a61f0(Vec4 *d)
+/* @implements 0x0a61f0 us PointSetOrigin
+   WHAT IT DOES: Sets a point to the origin (0, 0, 0, 1).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: returns the result vector */
+Vec4 *PointSetOrigin(Vec4 *d)
 {
     d->x = 0.0f;
     d->y = 0.0f;
@@ -334,9 +427,12 @@ Vec4 *f_0a61f0(Vec4 *d)
     return d;
 }
 
-/* @implements 0x0a6210 us f_0a6210
-   WHAT IT DOES: Negates a 4D vector in place (a second copy). */
-Vec4 *f_0a6210(Vec4 *d)
+/* @implements 0x0a6210 us Vec4NegateSelf2
+   WHAT IT DOES: Negates a 4D vector in place (a second copy).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: returns the result vector */
+Vec4 *Vec4NegateSelf2(Vec4 *d)
 {
     d->x = -d->x;
     d->y = -d->y;
@@ -345,9 +441,12 @@ Vec4 *f_0a6210(Vec4 *d)
     return d;
 }
 
-/* @implements 0x0a6248 us f_0a6248
-   WHAT IT DOES: Negates a 3D vector in place (a second copy). */
-Vec4 *f_0a6248(Vec4 *d)
+/* @implements 0x0a6248 us Vec3NegateSelf2
+   WHAT IT DOES: Negates a 3D vector in place (a second copy).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: returns the result vector */
+Vec4 *Vec3NegateSelf2(Vec4 *d)
 {
     d->x = -d->x;
     d->y = -d->y;
@@ -355,9 +454,12 @@ Vec4 *f_0a6248(Vec4 *d)
     return d;
 }
 
-/* @implements 0x0a6274 us f_0a6274
-   WHAT IT DOES: Adds a 4D vector to another in place, in plain floating point. */
-Vec4 *f_0a6274(Vec4 *d, const float *a)
+/* @implements 0x0a6274 us Vec4AddSelfFp
+   WHAT IT DOES: Adds a 4D vector to another in place, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const float *a; exit: returns the result vector */
+Vec4 *Vec4AddSelfFp(Vec4 *d, const float *a)
 {
     d->x += a[0];
     d->y += a[1];
@@ -366,9 +468,12 @@ Vec4 *f_0a6274(Vec4 *d, const float *a)
     return d;
 }
 
-/* @implements 0x0a62bc us f_0a62bc
-   WHAT IT DOES: Subtracts a 4D vector from another in place, in plain floating point. */
-Vec4 *f_0a62bc(Vec4 *d, const float *a)
+/* @implements 0x0a62bc us Vec4SubSelfFp
+   WHAT IT DOES: Subtracts a 4D vector from another in place, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const float *a; exit: returns the result vector */
+Vec4 *Vec4SubSelfFp(Vec4 *d, const float *a)
 {
     d->x -= a[0];
     d->y -= a[1];
@@ -377,9 +482,12 @@ Vec4 *f_0a62bc(Vec4 *d, const float *a)
     return d;
 }
 
-/* @implements 0x0a6304 us f_0a6304
-   WHAT IT DOES: Scales a 4D vector by a number in place, in plain floating point. */
-Vec4 *f_0a6304(Vec4 *d, float s)
+/* @implements 0x0a6304 us Vec4ScaleSelfFp
+   WHAT IT DOES: Scales a 4D vector by a number in place, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec4ScaleSelfFp(Vec4 *d, float s)
 {
     d->x *= s;
     d->y *= s;
@@ -388,9 +496,12 @@ Vec4 *f_0a6304(Vec4 *d, float s)
     return d;
 }
 
-/* @implements 0x0a633c us f_0a633c
-   WHAT IT DOES: Divides a 4D vector by a number in place, in plain floating point. */
-Vec4 *f_0a633c(Vec4 *d, float s)
+/* @implements 0x0a633c us Vec4DivSelfFp
+   WHAT IT DOES: Divides a 4D vector by a number in place, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec4DivSelfFp(Vec4 *d, float s)
 {
     d->x /= s;
     d->y /= s;
@@ -399,16 +510,22 @@ Vec4 *f_0a633c(Vec4 *d, float s)
     return d;
 }
 
-/* @implements 0x0a6374 us f_0a6374
-   WHAT IT DOES: Returns the squared length of a 4D vector, in plain floating point. */
-float f_0a6374(const Vec4 *a)
+/* @implements 0x0a6374 us Vec4LengthSqFp
+   WHAT IT DOES: Returns the squared length of a 4D vector, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *a; exit: returns float */
+float Vec4LengthSqFp(const Vec4 *a)
 {
     return a->x * a->x + a->y * a->y + a->z * a->z + a->w * a->w;
 }
 
-/* @implements 0x0a63a4 us f_0a63a4
-   WHAT IT DOES: Stores a point with x, y, z negated and the fourth component kept. */
-Vec4 *f_0a63a4(Vec4 *d, const Vec4 *a)
+/* @implements 0x0a63a4 us PointNegateXyz
+   WHAT IT DOES: Stores a point with x, y, z negated and the fourth component kept.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a; exit: returns the result vector */
+Vec4 *PointNegateXyz(Vec4 *d, const Vec4 *a)
 {
     d->x = -a->x;
     d->y = -a->y;
@@ -417,9 +534,12 @@ Vec4 *f_0a63a4(Vec4 *d, const Vec4 *a)
     return d;
 }
 
-/* @implements 0x0a63d8 us f_0a63d8
-   WHAT IT DOES: Stores the negation of a 4D vector (a second copy). */
-Vec4 *f_0a63d8(Vec4 *d, const Vec4 *a)
+/* @implements 0x0a63d8 us Vec4Negate2
+   WHAT IT DOES: Stores the negation of a 4D vector (a second copy).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a; exit: returns the result vector */
+Vec4 *Vec4Negate2(Vec4 *d, const Vec4 *a)
 {
     d->x = -a->x;
     d->y = -a->y;
@@ -428,9 +548,12 @@ Vec4 *f_0a63d8(Vec4 *d, const Vec4 *a)
     return d;
 }
 
-/* @implements 0x0a6410 us f_0a6410
-   WHAT IT DOES: Adds two 4D vectors, in plain floating point. */
-Vec4 *f_0a6410(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a6410 us Vec4AddFp
+   WHAT IT DOES: Adds two 4D vectors, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec4AddFp(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     d->x = a->x + b->x;
     d->y = a->y + b->y;
@@ -439,9 +562,12 @@ Vec4 *f_0a6410(Vec4 *d, const Vec4 *a, const Vec4 *b)
     return d;
 }
 
-/* @implements 0x0a6458 us f_0a6458
-   WHAT IT DOES: Subtracts one 4D vector from another, in plain floating point. */
-Vec4 *f_0a6458(Vec4 *d, const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a6458 us Vec4SubFp
+   WHAT IT DOES: Subtracts one 4D vector from another, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b; exit: returns the result vector */
+Vec4 *Vec4SubFp(Vec4 *d, const Vec4 *a, const Vec4 *b)
 {
     d->x = a->x - b->x;
     d->y = a->y - b->y;
@@ -450,9 +576,12 @@ Vec4 *f_0a6458(Vec4 *d, const Vec4 *a, const Vec4 *b)
     return d;
 }
 
-/* @implements 0x0a64a0 us f_0a64a0
-   WHAT IT DOES: Scales a 4D vector by a number, in plain floating point. */
-Vec4 *f_0a64a0(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a64a0 us Vec4ScaleFp
+   WHAT IT DOES: Scales a 4D vector by a number, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *Vec4ScaleFp(Vec4 *d, const Vec4 *a, float s)
 {
     d->x = s * a->x;
     d->y = s * a->y;
@@ -461,9 +590,12 @@ Vec4 *f_0a64a0(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a64d8 us f_0a64d8
-   WHAT IT DOES: Divides a 4D vector by a number, in plain floating point. */
-Vec4 *f_0a64d8(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a64d8 us Vec4DivFp
+   WHAT IT DOES: Divides a 4D vector by a number, in plain floating point.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *Vec4DivFp(Vec4 *d, const Vec4 *a, float s)
 {
     d->x = a->x / s;
     d->y = a->y / s;
@@ -472,9 +604,12 @@ Vec4 *f_0a64d8(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a6510 us f_0a6510
-   WHAT IT DOES: Scales a 4D vector by a number, in plain floating point (a second copy). */
-Vec4 *f_0a6510(Vec4 *d, const Vec4 *a, float s)
+/* @implements 0x0a6510 us Vec4ScaleFp2
+   WHAT IT DOES: Scales a 4D vector by a number, in plain floating point (a second copy).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, float s; exit: returns the result vector */
+Vec4 *Vec4ScaleFp2(Vec4 *d, const Vec4 *a, float s)
 {
     d->x = s * a->x;
     d->y = s * a->y;
@@ -483,17 +618,23 @@ Vec4 *f_0a6510(Vec4 *d, const Vec4 *a, float s)
     return d;
 }
 
-/* @implements 0x0a6548 us f_0a6548
-   WHAT IT DOES: Never returns: loops on itself (a stop for an unreachable case). */
-void f_0a6548(void)
+/* @implements 0x0a6548 us TrapUnreachable
+   WHAT IT DOES: Never returns: loops on itself (a stop for an unreachable case).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: void; exit: none */
+void TrapUnreachable(void)
 {
     for (;;)
         ;
 }
 
-/* @implements 0x0a6550 us f_0a6550
-   WHAT IT DOES: Sets a 3D vector's length to a number in place (normalises it, then scales). */
-Vec4 *f_0a6550(Vec4 *d, float s)
+/* @implements 0x0a6550 us Vec3SetLength
+   WHAT IT DOES: Sets a 3D vector's length to a number in place (normalises it, then scales).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, float s; exit: returns the result vector */
+Vec4 *Vec3SetLength(Vec4 *d, float s)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.s S010, %1\n\tvdot.t S020, C000, C000\n\tvrsq.s S021, S020\n\t"
                      "vscl.t C020, C000, S021\n\tvscl.t C020, C020, S010\n\tsv.q C020, 0(%0)" VFPU_END
@@ -501,9 +642,12 @@ Vec4 *f_0a6550(Vec4 *d, float s)
     return d;
 }
 
-/* @implements 0x0a6580 us f_0a6580
-   WHAT IT DOES: Scales a 3D vector to length 1 in place. */
-Vec4 *f_0a6580(Vec4 *d)
+/* @implements 0x0a6580 us Vec3NormalizeSelf
+   WHAT IT DOES: Scales a 3D vector to length 1 in place.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: returns the result vector */
+Vec4 *Vec3NormalizeSelf(Vec4 *d)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tvdot.t S010, C000, C000\n\tvrsq.s S011, S010\n\t"
                      "vscl.t C020, C000, S011\n\tsv.q C020, 0(%0)" VFPU_END
@@ -511,9 +655,12 @@ Vec4 *f_0a6580(Vec4 *d)
     return d;
 }
 
-/* @implements 0x0a65a0 us f_0a65a0
-   WHAT IT DOES: Transforms a 3D vector in place by the 3x3 part of a matrix (rows of four). */
-Vec4 *f_0a65a0(Vec4 *d, const Vec4 *m)
+/* @implements 0x0a65a0 us Vec3RotateSelf
+   WHAT IT DOES: Transforms a 3D vector in place by the 3x3 part of a matrix (rows of four).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *m; exit: returns the result vector */
+Vec4 *Vec3RotateSelf(Vec4 *d, const Vec4 *m)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C100, 0(%1)\n\tlv.q C110, 16(%1)\n\tlv.q C120, 32(%1)\n\t"
                      "vtfm3.t C010, M100, C000\n\tsv.q C010, 0(%0)" VFPU_END
@@ -521,9 +668,12 @@ Vec4 *f_0a65a0(Vec4 *d, const Vec4 *m)
     return d;
 }
 
-/* @implements 0x0a65c4 us f_0a65c4
-   WHAT IT DOES: Returns the length of a 3D vector. */
-float f_0a65c4(const Vec4 *a)
+/* @implements 0x0a65c4 us Vec3LengthInl
+   WHAT IT DOES: Returns the length of a 3D vector.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *a; exit: returns float */
+float Vec3LengthInl(const Vec4 *a)
 {
     float r;
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tvdot.t S020, C000, C000\n\tvsqrt.s S000, S020\n\tsv.s S000, %0" VFPU_END
@@ -531,9 +681,12 @@ float f_0a65c4(const Vec4 *a)
     return r;
 }
 
-/* @implements 0x0a65e4 us f_0a65e4
-   WHAT IT DOES: Stores a 3D vector scaled to length 1. */
-Vec4 *f_0a65e4(Vec4 *d, const Vec4 *a)
+/* @implements 0x0a65e4 us Vec3NormalizeInl
+   WHAT IT DOES: Stores a 3D vector scaled to length 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a; exit: returns the result vector */
+Vec4 *Vec3NormalizeInl(Vec4 *d, const Vec4 *a)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tvdot.t S010, C000, C000\n\tvrsq.s S011, S010\n\t"
                      "vscl.t C000, C000, S011\n\tsv.q C000, 0(%0)" VFPU_END
@@ -541,9 +694,12 @@ Vec4 *f_0a65e4(Vec4 *d, const Vec4 *a)
     return d;
 }
 
-/* @implements 0x0a6604 us f_0a6604
-   WHAT IT DOES: Transforms a 3D vector by the 3x3 part of a matrix (rows of four). */
-Vec4 *f_0a6604(Vec4 *d, const Vec4 *a, const Vec4 *m)
+/* @implements 0x0a6604 us Vec3Rotate
+   WHAT IT DOES: Transforms a 3D vector by the 3x3 part of a matrix (rows of four).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *m; exit: returns the result vector */
+Vec4 *Vec3Rotate(Vec4 *d, const Vec4 *a, const Vec4 *m)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C100, 0(%2)\n\tlv.q C110, 16(%2)\n\tlv.q C120, 32(%2)\n\t"
                      "vtfm3.t C010, M100, C000\n\tsv.q C010, 0(%0)" VFPU_END
@@ -551,10 +707,13 @@ Vec4 *f_0a6604(Vec4 *d, const Vec4 *a, const Vec4 *m)
     return d;
 }
 
-/* @implements 0x0a6628 us f_0a6628
+/* @implements 0x0a6628 us Vec3RotateTranspose
    WHAT IT DOES: Transforms a 3D vector by the transpose of a 4x4 matrix's 3x3 part (the
-   inverse rotation, for an orthonormal matrix). */
-Vec4 *f_0a6628(Vec4 *d, const Vec4 *a, const Vec4 *m)
+   inverse rotation, for an orthonormal matrix).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *m; exit: returns the result vector */
+Vec4 *Vec3RotateTranspose(Vec4 *d, const Vec4 *a, const Vec4 *m)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C100, 0(%2)\n\tlv.q C110, 16(%2)\n\tlv.q C120, 32(%2)\n\t"
                      "lv.q C130, 48(%2)\n\tvtfm3.t C010, E100, C000\n\tsv.q C010, 0(%0)" VFPU_END
@@ -562,9 +721,12 @@ Vec4 *f_0a6628(Vec4 *d, const Vec4 *a, const Vec4 *m)
     return d;
 }
 
-/* @implements 0x0a6650 us f_0a6650
-   WHAT IT DOES: Returns the distance between two 3D points. */
-float f_0a6650(const Vec4 *a, const Vec4 *b)
+/* @implements 0x0a6650 us Vec3Distance
+   WHAT IT DOES: Returns the distance between two 3D points.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *a, const Vec4 *b; exit: returns float */
+float Vec3Distance(const Vec4 *a, const Vec4 *b)
 {
     float r;
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tvsub.t C020, C000, C010\n\tvmul.t C010, C020, C020\n\t"
@@ -573,11 +735,14 @@ float f_0a6650(const Vec4 *a, const Vec4 *b)
     return r;
 }
 
-/* @implements 0x0a6680 us f_0a6680
+/* @implements 0x0a6680 us LookAtRows
    WHAT IT DOES: Builds a look-at rotation (three rows) from an eye point to a target, with the
    world y axis as up: the third row is the unit direction from the target to the eye, the
-   second is up made perpendicular to it, the first their cross product. */
-void f_0a6680(const Vec4 *eye, const Vec4 *at, Vec4 *m)
+   second is up made perpendicular to it, the first their cross product.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *eye, const Vec4 *at, Vec4 *m; exit: none */
+void LookAtRows(const Vec4 *eye, const Vec4 *at, Vec4 *m)
 {
     Vec4 up;
 
@@ -590,11 +755,14 @@ void f_0a6680(const Vec4 *eye, const Vec4 *at, Vec4 *m)
                      : : "r"(eye), "r"(at), "r"(m), "m"(up) : "memory");
 }
 
-/* @implements 0x0a66e8 us f_0a66e8
+/* @implements 0x0a66e8 us LookAtRowsUp
    WHAT IT DOES: Builds a look-at rotation (three rows) from an eye point to a target with a
-   given up vector: as f_0a6680, but up is the third argument (its y projection is taken along
-   the direction's y, so it assumes up is the y axis). */
-void f_0a66e8(const Vec4 *eye, const Vec4 *at, const Vec4 *up, Vec4 *m)
+   given up vector: as LookAtRows, but up is the third argument (its y projection is taken along
+   the direction's y, so it assumes up is the y axis).
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: const Vec4 *eye, const Vec4 *at, const Vec4 *up, Vec4 *m; exit: none */
+void LookAtRowsUp(const Vec4 *eye, const Vec4 *at, const Vec4 *up, Vec4 *m)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 0(%1)\n\tvsub.t C000, C000, C010\n\tvdot.t S010, C000, C000\n\t"
                      "vrsq.s S011, S010\n\tvscl.t C120, C000, S011\n\tlv.q C110, 0(%2)\n\tvscl.t C020, C120, S121\n\t"
@@ -603,12 +771,15 @@ void f_0a66e8(const Vec4 *eye, const Vec4 *at, const Vec4 *up, Vec4 *m)
                      : : "r"(eye), "r"(at), "r"(up), "r"(m) : "memory");
 }
 
-/* @implements 0x0a6730 us f_0a6730
+/* @implements 0x0a6730 us Vec3Lerp
    WHAT IT DOES: Meant to interpolate between two 3D points by t, but the result is stored to a
    local and never reaches the destination, which is returned unchanged. The return copy
    (move v0,a0) follows the assembly in retail, which it does only when the assembly clobbers
-   v0. */
-Vec4 *f_0a6730(Vec4 *d, const Vec4 *a, const Vec4 *b, float t)
+   v0.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *b, float t; exit: returns the result vector */
+Vec4 *Vec3Lerp(Vec4 *d, const Vec4 *a, const Vec4 *b, float t)
 {
     Vec4 r;
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C010, 0(%2)\n\tlv.q C020, %3\n\tvsub.t C030, C010, C000\n\t"
@@ -617,18 +788,24 @@ Vec4 *f_0a6730(Vec4 *d, const Vec4 *a, const Vec4 *b, float t)
     return d;
 }
 
-/* @implements 0x0a6760 us f_0a6760
-   WHAT IT DOES: Divides a point in place by its fourth component, which becomes 1. */
-void f_0a6760(Vec4 *d)
+/* @implements 0x0a6760 us PointDivideByW
+   WHAT IT DOES: Divides a point in place by its fourth component, which becomes 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d; exit: none */
+void PointDivideByW(Vec4 *d)
 {
     __asm__ volatile(VFPU_BEGIN "vone.s S011\n\tlv.q C000, 0(%0)\n\tvmov.s S010, S003\n\tvdiv.s S012, S011, S010\n\t"
                      "vscl.t C020, C000, S012\n\tvone.s S023\n\tsv.q C020, 0(%0)" VFPU_END
                      : : "r"(d) : "memory");
 }
 
-/* @implements 0x0a6784 us f_0a6784
-   WHAT IT DOES: Transforms a 4D vector in place by a 4x4 matrix. */
-Vec4 *f_0a6784(Vec4 *d, const Vec4 *m)
+/* @implements 0x0a6784 us Vec4TransformSelf
+   WHAT IT DOES: Transforms a 4D vector in place by a 4x4 matrix.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *m; exit: returns the result vector */
+Vec4 *Vec4TransformSelf(Vec4 *d, const Vec4 *m)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C100, 0(%1)\n\tlv.q C110, 16(%1)\n\tlv.q C120, 32(%1)\n\t"
                      "lv.q C130, 48(%1)\n\tvtfm4.q C010, M100, C000\n\tsv.q C010, 0(%0)" VFPU_END
@@ -636,10 +813,13 @@ Vec4 *f_0a6784(Vec4 *d, const Vec4 *m)
     return d;
 }
 
-/* @implements 0x0a67ac us f_0a67ac
+/* @implements 0x0a67ac us PointTransform
    WHAT IT DOES: Transforms a point by a 4x4 matrix, keeping x, y, z and setting the fourth
-   component to 1. */
-Vec4 *f_0a67ac(Vec4 *d, const Vec4 *a, const Vec4 *m)
+   component to 1.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *a, const Vec4 *m; exit: returns the result vector */
+Vec4 *PointTransform(Vec4 *d, const Vec4 *a, const Vec4 *m)
 {
     float t[4] __attribute__((aligned(16)));
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%1)\n\tlv.q C100, 0(%2)\n\tlv.q C110, 16(%2)\n\tlv.q C120, 32(%2)\n\t"
@@ -652,15 +832,18 @@ Vec4 *f_0a67ac(Vec4 *d, const Vec4 *a, const Vec4 *m)
     return d;
 }
 
-/* @implements 0x0a67fc us f_0a67fc
+/* @implements 0x0a67fc us OrthonormalizeRows
    WHAT IT DOES: Re-orthonormalises the three rows of a rotation in place (Gram-Schmidt) in
    the row order chosen by k: the first row is normalised, the second made perpendicular to it
-   and normalised, the third replaced by their cross product. */
-Vec4 *f_0a67fc(Vec4 *m, int k)
+   and normalised, the third replaced by their cross product.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *m, int k; exit: returns the result vector */
+Vec4 *OrthonormalizeRows(Vec4 *m, int k)
 {
-    Vec4 *a = &m[D_1ac12c[k][0]];
-    Vec4 *b = &m[D_1ac12c[k][1]];
-    Vec4 *c = &m[D_1ac12c[k][2]];
+    Vec4 *a = &m[s_rowOrders[k][0]];
+    Vec4 *b = &m[s_rowOrders[k][1]];
+    Vec4 *c = &m[s_rowOrders[k][2]];
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tvdot.t S010, C000, C000\n\tvrsq.s S011, S010\n\tvscl.t C100, C000, S011\n\t"
                      "lv.q C000, 0(%1)\n\tvdot.t S020, C100, C000\n\tvscl.t C010, C100, S020\n\tvsub.t C000, C000, C010\n\t"
                      "vdot.t S010, C000, C000\n\tvrsq.s S011, S010\n\tvscl.t C110, C000, S011\n\tvcrsp.t C120, C100, C110\n\t"
@@ -669,9 +852,12 @@ Vec4 *f_0a67fc(Vec4 *m, int k)
     return m;
 }
 
-/* @implements 0x0a687c us f_0a687c
-   WHAT IT DOES: Multiplies a 3x3 rotation (rows of four) in place by another. */
-Vec4 *f_0a687c(Vec4 *d, const Vec4 *m)
+/* @implements 0x0a687c us RotationMulSelf
+   WHAT IT DOES: Multiplies a 3x3 rotation (rows of four) in place by another.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *d, const Vec4 *m; exit: returns the result vector */
+Vec4 *RotationMulSelf(Vec4 *d, const Vec4 *m)
 {
     __asm__ volatile(VFPU_BEGIN "lv.q C000, 0(%0)\n\tlv.q C010, 16(%0)\n\tlv.q C020, 32(%0)\n\tlv.q C100, 0(%1)\n\t"
                      "lv.q C110, 16(%1)\n\tlv.q C120, 32(%1)\n\tvmmul.t M200, M000, M100\n\tsv.q C200, 0(%0)\n\t"
@@ -680,11 +866,14 @@ Vec4 *f_0a687c(Vec4 *d, const Vec4 *m)
     return d;
 }
 
-/* @implements 0x0a68b0 us f_0a68b0
+/* @implements 0x0a68b0 us LookAlongRows
    WHAT IT DOES: Builds a rotation (three rows) looking along a direction, with the world y
    axis as up: the third row is the unit negated direction, the second up made perpendicular to
-   it, the first their cross product. */
-Vec4 *f_0a68b0(Vec4 *m, const Vec4 *dir)
+   it, the first their cross product.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *m, const Vec4 *dir; exit: returns the result vector */
+Vec4 *LookAlongRows(Vec4 *m, const Vec4 *dir)
 {
     Vec4 up;
 
@@ -699,10 +888,13 @@ Vec4 *f_0a68b0(Vec4 *m, const Vec4 *dir)
     return m;
 }
 
-/* @implements 0x0a6920 us f_0a6920
+/* @implements 0x0a6920 us LookAlongRowsUp
    WHAT IT DOES: Builds a rotation (three rows) looking along a direction with a given up
-   vector, as f_0a68b0. The default up vector is still built on the stack but not used. */
-Vec4 *f_0a6920(Vec4 *m, const Vec4 *dir, const Vec4 *u)
+   vector, as LookAlongRows. The default up vector is still built on the stack but not used.
+   HOW: straight line arithmetic on the components, as vector unit code or plain floating point as the name says; results go through the first argument
+   WAITS: no
+   entry: Vec4 *m, const Vec4 *dir, const Vec4 *u; exit: returns the result vector */
+Vec4 *LookAlongRowsUp(Vec4 *m, const Vec4 *dir, const Vec4 *u)
 {
     Vec4 up;
 
