@@ -8814,22 +8814,28 @@ char *f_05cc58(void *, void *, void *, void *);
 struct It4 { int *p; int pad[3]; It4() {} It4(const It4 &o) { p = o.p; } It4 operator++(int) { It4 t(*this); f_05cbd4(this); return t; } };
 /* @draft 0x064f10 us f_064f10
    WHAT IT DOES: tree range erase: when the range is the whole tree it empties it (f_04e930 and the header reset); otherwise it unlinks each node in [first,last) with f_05cc58, destroys its value (SwgHandleReset), frees it (SwgHeapFree) and decrements the count.
-   Remaining difference: block layout of the clear branch versus the loop (57/62 words) */
-void f_064f10(char *t, char **first, char **last) {
+   Remaining difference (30 of 64 words, 256 vs 248 bytes): the structure is retail's (begin and end iterator objects on the stack, clear out of line, the loop test duplicated at its bottom), but ours loads *last once before the two entry branches and fills the delay slot of the first compare's target with it (a `j L; lw` trampoline), where retail reloads *last at the loop label with a direct branch. Written as a guarded do-while it is 264 bytes. */
+static inline bool SwgIterEq(const It4 &a, const It4 &b) { return a.p == b.p; }
+static inline void SwgIterNext(It4 &a) { f_05cbd4(&a); }
+static inline void SwgTreeClear064f10(char *t) {
+    if (*(int *)(t + 8) != 0) {
+        f_04e930(t, *(char **)(*(char **)(t + 4) + 4));
+        *(int *)(t + 8) = 0;
+        *(char **)(*(char **)(t + 4) + 8) = *(char **)(t + 4);
+        *(char **)(*(char **)(t + 4) + 4) = 0;
+        *(char **)(*(char **)(t + 4) + 12) = *(char **)(t + 4);
+    }
+}
+void f_064f10(char *t, It4 *first, It4 *last) {
     char *hdr = *(char **)(t + 4);
     It4 b; b.p = *(int **)(hdr + 8);
     It4 e; e.p = (int *)hdr;
-    if (*first == (char *)b.p && *last == hdr) {
-        if (*(int *)(t + 8)) {
-            f_04e930(t, *(char **)(hdr + 4));
-            *(int *)(t + 8) = 0;
-            *(char **)(*(char **)(t + 4) + 8) = *(char **)(t + 4);
-            *(char **)(*(char **)(t + 4) + 4) = 0;
-            *(char **)(*(char **)(t + 4) + 12) = *(char **)(t + 4);
-        }
+    if (SwgIterEq(*first, b) && SwgIterEq(*last, e)) {
+        SwgTreeClear064f10(t);
     } else {
-        while (*first != *last) {
-            It4 c = (*(It4 *)first)++;
+        while (!SwgIterEq(*first, *last)) {
+            It4 c = *first;
+            SwgIterNext(*first);
             char *hh = *(char **)(t + 4);
             char *n = f_05cc58(c.p, hh + 4, hh + 8, hh + 12);
             SwgHandleReset(n + 32);
