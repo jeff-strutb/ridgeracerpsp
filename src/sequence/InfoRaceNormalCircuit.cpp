@@ -986,7 +986,7 @@ struct CarPair2 {
 /* The race's per car record (at D_240900). */
 struct RaceCars {
     CarPair m0;
-    int m8;
+    long m8;
     int m12;
     int m16;
     CarPair2 m20[13];
@@ -998,11 +998,15 @@ struct RaceCars {
     void f_03fe1c();
 };
 
-/* @draft 0x03fe1c us f_03fe1c
+/* @implements 0x03fe1c us f_03fe1c
    WHAT IT DOES: clears the per car record: the counters, every car's pair and the three
    per car slots (to -1).
-   Remaining difference: retail stores +4 (the temporary's second word) before the zero at +8;
-   here +8 comes first. No order of these statements (single or chained) gives retail's. */
+   Compiler choice (handbook rule 54): m8 is a `long`. The zero stores m12, m16, m332 and m8
+   are int stores that sched2 cannot prove disjoint from the stack store of the temporary and the
+   later load, so each gets a dependence edge and priority 6 and they all go before the copy of
+   the temporary's second word (priority 3). Typing m8 differently removes its edges, so it
+   drops to the lowest priority and lands after that copy and the loop pointer move, retail's
+   order. Types inferred from the schedule. */
 void RaceCars::f_03fe1c()
 {
     m12 = 0;
