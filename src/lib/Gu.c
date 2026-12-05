@@ -847,9 +847,10 @@ void f_118a88(void);
 
 /* One 16 byte record of the table at D_1b3ca4; bytes 11 to 13 are used. */
 struct GuRec16 {
-    char pad[11];
-    unsigned char b11, b12, b13;
-    char pad2[2];
+    char pad[5];
+    unsigned char b5, b6, b7;
+    char pad1[3];
+    unsigned char b11, b12, b13, b14, b15;
 };
 extern struct GuRec16 D_1b3ca4[];
 
@@ -928,4 +929,75 @@ void f_1187fc(int a, float f)
     else if (v < -128)
         v = -128;
     GuPutCommand(200, (v << 16) | a);
+}
+
+extern int D_282720;
+void GuPutAndStall(int cmd, int arg);
+
+/* @implements 0x116410 us f_116410
+   WHAT IT DOES: Sends command 14 with a byte and a 16 bit value, then command 12, and for a == 3 also 15 and 12 again; finishes with GuPutAndStall.
+   HOW: straight calls.
+   WAITS: no
+   entry: a, b; exit: none */
+void f_116410(int a, int b)
+{
+    GuPutCommand(14, (b & 0xffff) | ((a & 0xff) << 16));
+    GuPutCommand(12, 0);
+    if (a == 3) {
+        GuPutCommand(15, 0);
+        GuPutCommand(12, 0);
+    }
+    GuPutAndStall(0, 0);
+}
+
+/* @implements 0x117cf8 us f_117cf8
+   WHAT IT DOES: Sets the two address words of the display block (D_2828a0 +16 and +20) and sends commands 158 and 159: the low 24 bits, then the top byte moved down 8 merged with the second word.
+   HOW: the second word is only changed when it is zero or differs from b.
+   WAITS: no
+   entry: a, b; exit: none */
+void f_117cf8(int a, int b)
+{
+    int t = D_2828a0[5];
+    D_2828a0[4] = a;
+    if (!t) {
+        D_2828a0[5] = b;
+        t = b;
+    }
+    if (t != b)
+        D_2828a0[5] = b;
+    GuPutCommand(158, D_2828a0[4] & 0xffffff);
+    GuPutCommand(159, ((D_2828a0[4] & 0xff000000) >> 8) | D_2828a0[5]);
+}
+
+/* @implements 0x118560 us f_118560
+   WHAT IT DOES: Sends five float arguments to the commands named by bytes 14, 15, 5, 6 and 7 of record i of the 16 byte table.
+   HOW: five GuPutFloatCommand calls; the last three read p[0..2].
+   WAITS: no
+   entry: i, p, x, y; exit: none */
+void f_118560(int i, float *p, float x, float y)
+{
+    struct GuRec16 *r = &D_1b3ca4[i];
+    GuPutFloatCommand(r->b14, x);
+    GuPutFloatCommand(r->b15, y);
+    GuPutFloatCommand(r->b5, p[0]);
+    GuPutFloatCommand(r->b6, p[1]);
+    GuPutFloatCommand(r->b7, p[2]);
+}
+
+/* @implements 0x117e9c us f_117e9c
+   WHAT IT DOES: Swaps the two display buffers (D_2828a0 +8 and +12), shows the new one when the display is on, flips D_282720 and returns the new +8.
+   HOW: f_115aac first.
+   WAITS: no
+   entry: none; exit: D_2828a0[2] */
+int f_117e9c(void)
+{
+    int t;
+    f_115aac();
+    t = D_2828a0[2];
+    D_2828a0[2] = D_2828a0[3];
+    D_2828a0[3] = t;
+    if (D_282894 == 1)
+        sceDisplaySetFrameBuf(D_282840 + t, D_2828a0[1], D_2828a0[0], 0);
+    D_282720 = D_282720 == 0;
+    return D_2828a0[2];
 }
