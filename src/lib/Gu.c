@@ -95,6 +95,7 @@ int sceKernelCreateEventFlag(const char *name, int attr, unsigned int bits, void
 extern char D_1b38d0[];
 void f_115c84(void);
 
+
 /* @implements 0x1158d8 us GuSignalCallback
    WHAT IT DOES: GE signal callback: logs the signal id and tells the waiting thread.
    HOW: stores the 16 bit id in the 16 entry history ring (signed modulo, as written), calls the
@@ -490,6 +491,26 @@ void f_116dfc(int a, int b, int c, void *d, void *e)
     GuPutAndStall(4, (a << 16) | c);
 }
 
+/* @implements 0x116fb8 us f_116fb8
+   WHAT IT DOES: As f_116dfc, with the draw command 5 and c << 8 | b, command 18 taken from a.
+   HOW: each address is split: bits 24 to 27 into command 16, the low 24 bits into the command itself.
+   WAITS: no
+   entry: a, b, c, d, e; exit: none */
+void f_116fb8(int a, int b, int c, void *d, void *e)
+{
+    if (a)
+        GuPutCommand(18, a);
+    if (d) {
+        GuPutCommand(16, ((unsigned int)d >> 8) & 0xf0000);
+        GuPutCommand(2, (unsigned int)d & 0xffffff);
+    }
+    if (e) {
+        GuPutCommand(16, ((unsigned int)e >> 8) & 0xf0000);
+        GuPutCommand(1, (unsigned int)e & 0xffffff);
+    }
+    GuPutAndStall(5, (c << 8) | b);
+}
+
 /* @implements 0x117738 us f_117738
    WHAT IT DOES: Stores four values into the current GU context's array at +60.
    HOW: D_282724[D_28288c].m60[0..3] = a, b, c, d.
@@ -643,6 +664,32 @@ void f_117f20(int a, int b, int c, int d)
     GuPutFloatCommand(67, y);
     GuPutFloatCommand(69, z);
     GuPutFloatCommand(70, w);
+}
+
+/* @draft 0x117fb4 us f_117fb4
+   NOTE: same size; the order of the float set-up and the two context stores differs (retail interleaves the stores with the float chain). Cause not named.
+   WHAT IT DOES: Sets a range (lo, hi) of the current context: stores the ends at +32 and +36, sends command 68 with the middle minus a, command 71 with the middle plus a context float, then 214 and 215 with the sorted ends.
+   HOW: middle = (a + b) / 2 as a float.
+   WAITS: no
+   entry: a, b; exit: none */
+void f_117fb4(int a, int b)
+{
+    struct GuContext *x = &D_282724[D_28288c];
+    float mid, d, e;
+    int lo = a, hi = b;
+    x->m0[8] = a;
+    x->m0[9] = b;
+    mid = (float)((a + b) / 2);
+    d = mid - (float)a;
+    if (a >= b) {
+        lo = b;
+        hi = a;
+    }
+    e = mid + (float)x->m0[10];
+    GuPutFloatCommand(68, d);
+    GuPutFloatCommand(71, e);
+    GuPutCommand(214, lo);
+    GuPutCommand(215, hi);
 }
 
 /* @draft 0x118080 us f_118080
