@@ -5205,32 +5205,51 @@ void SwgHandleReset(void *);
 extern char D_1a4480[];
 struct Holder { int a, b; ~Holder() { SwgHandleReset(this); } };
 
-/* @draft 0x05fbdc us f_05fbdc
+/* @implements 0x05fbdc us f_05fbdc
    WHAT IT DOES: allocates an 8-byte object via f_05db08 holding the D_1a4480 vtable and a zero, wraps it in a Holder via f_05daa4, and inserts the keyed entry into the tree with f_05e394.
-   Remaining difference: missing: second empty landing pad, 8 bytes */
-void f_05fbdc(void *unused, char *s) {
+   HOW: a constructor of a class with an empty-destructor member (its cleanup region is the second, empty landing pad); the allocation is made by the caller, before the region, so the first call stays in the prologue's block; the Holder local gives the destructor pad.
+   WAITS: no
+   entry: a0 = this (unused), a1 = the tree owner; exit: none */
+struct Guard05fbdc { ~Guard05fbdc() {} };
+struct Ctor05fbdc {
+    Guard05fbdc g;
+    Ctor05fbdc(char *s, int *p) {
+        p[0] = (int)D_1a4480;
+        p[1] = 0;
+        Holder h;
+        f_05daa4(&h, p);
+        int out[4];
+        int v = *(int *)(s + 4);
+        f_05e394(out, s, &v, &h);
+    }
+};
+inline void *operator new(unsigned, void *p) { return p; }
+void f_05fbdc(void *self, char *s) {
     int *p = (int *)f_05db08(8);
-    p[0] = (int)D_1a4480;
-    p[1] = 0;
-    Holder h;
-    f_05daa4(&h, p);
-    int out[4];
-    int v = *(int *)(s + 4);
-    f_05e394(out, s, &v, &h);
+    new (self) Ctor05fbdc(s, p);
 }
 
-/* @draft 0x05fc60 us f_05fc60
+/* @implements 0x05fc60 us f_05fc60
    WHAT IT DOES: allocates an 8-byte object via f_05db08 holding the D_1a4480 vtable and a zero, wraps it in a Holder via f_05daa4, and inserts the keyed entry into the tree with f_05e394.
-   Remaining difference: retail has a second landing pad (move s0,a0; j to the _Unwind_Resume) for an empty cleanup region over the calls made before h is live (f_05db08/f_05daa4). An empty-destructor member in Holder adds a region around the inlined ~Holder body too (extra pad), and a guard local in an inline Holder ctor costs a 16-byte stack slot; the right construct is not yet known. f_05fbdc has the same difference. */
-void f_05fc60(void *unused, char *s) {
+   HOW: a constructor of a class with an empty-destructor member (its cleanup region is the second, empty landing pad); the allocation is made by the caller, before the region, so the first call stays in the prologue's block; the Holder local gives the destructor pad.
+   WAITS: no
+   entry: a0 = this (unused), a1 = the tree owner; exit: none */
+struct Guard05fc60 { ~Guard05fc60() {} };
+struct Ctor05fc60 {
+    Guard05fc60 g;
+    Ctor05fc60(char *s, int *p) {
+        p[0] = (int)D_1a4480;
+        p[1] = 0;
+        Holder h;
+        f_05daa4(&h, p);
+        int out[4];
+        int v = *(int *)(s + 4);
+        f_05e394(out, s, &v, &h);
+    }
+};
+void f_05fc60(void *self, char *s) {
     int *p = (int *)f_05db08(8);
-    p[0] = (int)D_1a4480;
-    p[1] = 0;
-    Holder h;
-    f_05daa4(&h, p);
-    int out[4];
-    int v = *(int *)(s + 4);
-    f_05e394(out, s, &v, &h);
+    new (self) Ctor05fc60(s, p);
 }
 
 void *memcpy(void *, const void *, unsigned);
