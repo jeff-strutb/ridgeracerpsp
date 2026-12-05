@@ -1217,15 +1217,18 @@ int SwgHeapSizeClass(unsigned x) {
     return r;
 }
 
-/* @draft 0x04e6d0 us f_04e6d0
-   WHAT IT DOES: destroys a red-black tree: when the count at +8 is non-zero, erases the nodes
-   below the header (f_04e930) and resets the header to the empty state; then frees the header
-   node (SwgHeapFree). */
+/* @implements 0x04e6d0 us f_04e6d0
+   WHAT IT DOES: destroys a red-black tree: when the count at +8 is non-zero, erases the nodes below the header (f_04e930) and resets the header to the empty state; then frees the header node (SwgHeapFree).
+   HOW: the base class (the header owner) has an empty-destructor base, which gives retail's second landing pad (a bare jump to the resume call); the header is freed through an inline function so the argument is a pseudo and sched1 hoists its load above the exception-pointer copy in the pad.
+   WAITS: no
+   entry: a0 = tree; exit: none */
+struct Em04e6d0 { ~Em04e6d0() {} };
+static inline void Free04e6d0(void *p) { SwgHeapFree(p); }
 struct TreeNode04e6d0 { int color; TreeNode04e6d0 *parent; TreeNode04e6d0 *left; TreeNode04e6d0 *right; };
-struct TreeBase04e6d0 {
+struct TreeBase04e6d0 : Em04e6d0 {
     int pad;
     TreeNode04e6d0 *header;
-    ~TreeBase04e6d0() { SwgHeapFree(header); }
+    ~TreeBase04e6d0() { Free04e6d0(header); }
 };
 struct Tree04e6d0 : TreeBase04e6d0 {
     int count;
@@ -1242,8 +1245,6 @@ struct Tree04e6d0 : TreeBase04e6d0 {
 void f_04e6d0(char *s) {
     ((Tree04e6d0 *)s)->~Tree04e6d0();
 }
-/* Remaining difference (29/31 words): same body, but the landing pad keeps the exception pointer in
-   s1 beside the object in s0, where retail reads the header first and reuses s0 (124 vs 116 bytes). */
 
 /* @implements 0x04e8d8 us f_04e8d8
    WHAT IT DOES: sets the vtable address D_1a3760 into the object, runs f_04e6d0 on the sub-object at
@@ -3782,7 +3783,7 @@ extern "C" void *f_069c88(void *self) {
     return self;
 }
 
-/* @draft 0x069ce0 us f_069ce0
+/* @implements 0x069ce0 us f_069ce0
    WHAT IT DOES: allocates a 12-byte object with the rodata vtable at D_1a4320, takes the byte at offset 328 of the object held at +56 of the source as its tag word, hands it to f_05daa4 together with this, and returns this. */
 struct SwgFC069ce0 {
     SwgFM m;
@@ -6765,7 +6766,9 @@ int f_062108(void *a, void *b, void *c, void *d, void *e)
 extern char D_1a41c0[];
 void f_0655dc(void *t, int n);
 void f_05f4a0(void *p);
-struct HdrA { int a; int hdr; ~HdrA() { SwgHeapFree((void *)hdr); } };
+struct EmA063 { ~EmA063() {} };
+static inline void FreeA063(void *p) { SwgHeapFree(p); }
+struct HdrA : EmA063 { int a; int hdr; ~HdrA() { FreeA063((void *)hdr); } };
 struct Tree063 : HdrA {
     int cnt;
     ~Tree063() {
@@ -6786,8 +6789,11 @@ struct D06357c : B04e8d8 {
     ~D06357c() { *(void **)this = D_1a41c0; }
 };
 
-/* @draft 0x06357c us f_06357c
-   WHAT IT DOES: destructor: stores vtable D_1a41c0, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8). */
+/* @implements 0x06357c us f_06357c
+   WHAT IT DOES: destructor: stores vtable D_1a41c0, empties the tree member at +48 (f_0655dc, reset header), frees its header (SwgHeapFree), destroys the member at +32 (f_05f4a0) and the base (f_04e8d8).
+   HOW: the tree header owner has an empty-destructor base (retail's bare second landing pad) and frees through an inline function (the argument stays a pseudo, so sched1 hoists its load above the exception-pointer copy), as f_04e6d0.
+   WAITS: no
+   entry: a0 = object; exit: none */
 void f_06357c(void *o)
 {
     ((D06357c *)o)->~D06357c();
