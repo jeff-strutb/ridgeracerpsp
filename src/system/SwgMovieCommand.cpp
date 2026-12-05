@@ -263,6 +263,12 @@ struct Movie {
     bool f_15c520(int id, bool imm, void (MovieController::*fn)());
     template <class A>
     bool f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), const A &a);
+    template <class A, class B>
+    bool f_15c698(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
+    bool f_15cac8(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m);
+    bool f_15cce0(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c);
+    bool f_15cf1c(int id, bool imm, void (MovieController::*fn)(const int &), const int &v);
+    bool f_15d154(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v);
 };
 
 /* @implements 0x15c520 us _ZN3swg5Movie8f_15c520EibMNS_15MovieControllerEFvvE
@@ -315,6 +321,121 @@ bool Movie::f_15c8a4(int id, bool imm, void (MovieController::*fn)(const A &), c
 }
 
 template bool Movie::f_15c8a4<float>(int, bool, void (MovieController::*)(const float &), const float &);
+
+/* @draft 0x15c698 us _ZN3swg5Movie8f_15c698IffEEbibMNS_15MovieControllerEFvRKT_RKT0_ES5_S8_
+   WHAT IT DOES: Calls a controller function taking two floats now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand holding the argument by value (always when
+   there is no object, otherwise only when imm is set); returns whether the call ran now.
+   HOW: as f_15c520 (two floats (28 byte command)).
+   Remaining difference (14 of 105 words): as f_15c8a4, the two float stores come after the pointer-to-member temp
+   stores here and retail issues them between the temp's two words.
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
+template <class A, class B>
+bool Movie::f_15c698(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b)
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)(a, b);
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(28)) MovieCommand2<A, B>(id, imm, fn, a, b));
+    }
+    return done;
+}
+
+/* @implements 0x15cac8 us _ZN3swg5Movie8f_15cac8EibMNS_15MovieControllerEFvRKNS_6MatrixEES4_
+   WHAT IT DOES: Calls a controller function taking a matrix now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand holding the argument by value (always when
+   there is no object, otherwise only when imm is set); returns whether the call ran now.
+   HOW: as f_15c520 (a 64 byte matrix (84 byte command)).
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
+bool Movie::f_15cac8(int id, bool imm, void (MovieController::*fn)(const Matrix &), const Matrix &m)
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)(m);
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(84)) MovieCommand1<Matrix>(id, imm, fn, m));
+    }
+    return done;
+}
+
+/* @implements 0x15cce0 us _ZN3swg5Movie8f_15cce0EibMNS_15MovieControllerEFvRKNS_6CxformEES4_
+   WHAT IT DOES: Calls a controller function taking a colour transform now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand holding the argument by value (always when
+   there is no object, otherwise only when imm is set); returns whether the call ran now.
+   HOW: as f_15c520 (a 32 byte colour transform (52 byte command)).
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
+bool Movie::f_15cce0(int id, bool imm, void (MovieController::*fn)(const Cxform &), const Cxform &c2)
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)(c2);
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(52)) MovieCommand1<Cxform>(id, imm, fn, c2));
+    }
+    return done;
+}
+
+/* @implements 0x15cf1c us _ZN3swg5Movie8f_15cf1cEibMNS_15MovieControllerEFvRKiES3_
+   WHAT IT DOES: Calls a controller function taking an int now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand holding the argument by value (always when
+   there is no object, otherwise only when imm is set); returns whether the call ran now.
+   HOW: as f_15c520 (an int (24 byte command)).
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
+bool Movie::f_15cf1c(int id, bool imm, void (MovieController::*fn)(const int &), const int &v)
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)(v);
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(24)) MovieCommand1<int>(id, imm, fn, v));
+    }
+    return done;
+}
+
+/* @implements 0x15d154 us _ZN3swg5Movie8f_15d154EibMNS_15MovieControllerEFvRKbES3_
+   WHAT IT DOES: Calls a controller function taking a bool now on the display object of id (when it
+   exists) and queues the same call as a MovieCommand holding the argument by value (always when
+   there is no object, otherwise only when imm is set); returns whether the call ran now.
+   HOW: as f_15c520 (a bool (20 byte command)).
+   WAITS: no
+   entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
+bool Movie::f_15d154(int id, bool imm, void (MovieController::*fn)(const bool &), const bool &v)
+{
+    bool done = false;
+    MovieController *c = f_15bfe4(id);
+    if (c) {
+        (c->*fn)(v);
+        done = true;
+    }
+    if (!c || imm) {
+        Renderer *r = renderer;
+        r->Submit(new (r->Alloc(20)) MovieCommand1<bool>(id, imm, fn, v));
+    }
+    return done;
+}
+
+template bool Movie::f_15c698<float, float>(int, bool, void (MovieController::*)(const float &, const float &), const float &, const float &);
 
 template struct MovieCommand1<bool>;
 template struct MovieCommand1<int>;
