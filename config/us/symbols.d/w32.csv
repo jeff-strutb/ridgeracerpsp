@@ -90,3 +90,8 @@ addr,name,evidence
 0x115f8c,GuStart,"opens a direct display list (context 0, list memory, size): src/system/DirectList.cpp BeginDirectList passes it the display list buffers; sceGuStart of the PSP graphics library"
 0x116258,GuFinish,"finishes the display list being built: src/system/DirectList.cpp EndDirectList calls it with no arguments; sceGuFinish of the PSP graphics library"
 0x2408f8,g_raceCounter,"the race counter word that 0x03e344 and 0x03e354 set to 1000 (src/sequence/SequenceTimer.c)"
+0x0e842c,GetMazeCellKind,"the Rally-X maze cell kind at (x, y) with bit 7 masked off; a point off the 32 x 56 grid is kind 19, the maze edge (src/sequence/RallyXMaze.cpp doc); src/sequence/RallyXCar.cpp reads cells with it"
+0x0e8470,GetMazeCellRaw,"the Rally-X maze cell byte at (x, y) as stored, with its car-occupied bit; off the grid kind 19 (src/sequence/RallyXMaze.cpp doc)"
+0x27ebf0,g_rallyMap,"pointer to the Rally-X maze in play: its cell kinds sit after an 88 byte header, 32 cells per row (src/sequence/RallyXMaze.cpp Map, src/sequence/RallyXCar.cpp)"
+0x1d5588,g_rallyStepX,"four words, the cell step in x of each direction 0 up, 1 right, 2 down, 3 left (src/sequence/RallyXCar.cpp: each direction's cell step in x)"
+0x1d5598,g_rallyStepY,"four words, the cell step in y of each direction 0 up, 1 right, 2 down, 3 left (src/sequence/RallyXCar.cpp)"
