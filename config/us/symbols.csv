@@ -226,3 +226,4 @@ addr,name,evidence
 0x126f1c,ErrorPrint,36 byte wrapper: moves its format argument to a1 and calls 0x126e9c with the word loaded from 0x1d7e08 in a0 (the library print used with the current output); called with an "ERROR : ..." text by every file I/O failure path (not the printf at 0x126e54)
 0x23c7b0,g_readCallback,callback id CreateReadCallback (0x027c24) stores from sceKernelCreateCallback and ReadDataFileAsync (0x027b30) attaches to the file
 0x23c7b4,g_readCallbackArg,argument CreateReadCallback (0x027c24) stores with the callback and ReadDataFileAsync passes to sceIoSetAsyncCallback
+0x04dfa0,SwgHeapAlloc,"size-class pool allocator: class index from the byte count via 0x04d82c (SwgHeapSizeClass), per-class list head loaded from table 0x291690 (04dfdc lw a0 / 04dfe8 lw a1 0(a2)); every node factory here calls it with the byte count (li a0 12/16/36)"

@@ -1,2 +1,0 @@
-addr,name,evidence
-0x04dfa0,SwgHeapAlloc,"size-class pool allocator: class index from the byte count via 0x04d82c (SwgHeapSizeClass), per-class list head loaded from table 0x291690 (04dfdc lw a0 / 04dfe8 lw a1 0(a2)); every node factory here calls it with the byte count (li a0 12/16/36)"
