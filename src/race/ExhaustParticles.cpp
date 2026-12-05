@@ -18,23 +18,23 @@ struct Vec4 {
 
 struct View {
     char m0[288];
-    float m288[16];
+    float viewMatrix[16];
     char m352[136];
-    float m488;
+    float nearPlane;
 };
 
 struct CInfo;
 
 extern "C" {
 void *memalign(unsigned int align, unsigned int size);
-CInfo *f_02347c(unsigned int id);
-unsigned int *f_0249a0(CInfo *info, unsigned int *p);
-unsigned int *f_0cd528(unsigned int *p);
-int f_0cc8c8(View *view, Vec4 *pos, float range);
+CInfo *FindTextureInfo(unsigned int id);
+unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
+unsigned int *WriteViewMatrix(unsigned int *p);
+int ViewInSphere(View *view, Vec4 *pos, float range) __asm__("_ZN5CView8InSphereEPK4Vec4f");
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
-char *f_021b38(unsigned int size);
+char *AllocFrameDataCall(unsigned int size) __asm__("_Z14AllocFrameDataj");
 }
 
 /* One particle. */
@@ -161,14 +161,14 @@ struct Curve {
 
 class CParticles {
 public:
-    int f_032070(int n);
-    Particle *f_032138(int type, const Vec4 *pos, const Vec4 *vel);
-    void f_0321ec(const Vec4 *pos, int color);
-    void f_03228c();
-    unsigned int *f_032298(View *view, unsigned int *p);
-    void f_032780(View *view, Particle *e);
-    void f_0328b0();
-    unsigned int *f_032c20(Particle *e, unsigned int *p);
+    int Start(int n);
+    Particle *EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel);
+    void EmitSmoke(const Vec4 *pos, int color);
+    void EnableStep();
+    unsigned int *DrawView(View *view, unsigned int *p);
+    void MoveParticle(View *view, Particle *e);
+    void Stop();
+    unsigned int *DrawParticle(Particle *e, unsigned int *p);
 
     int step;
     Ring<Particle> fire;
@@ -176,41 +176,41 @@ public:
     Buckets depth;
 };
 
-extern "C" void f_032918(void);
-extern "C" void f_032ad0(int curve, int *alpha, int *size, float t);
+extern "C" void BuildLooks(void);
+extern "C" void EvalLookCurve(int curve, int *alpha, int *size, float t);
 
-CInfo *D_2403b0;
-CInfo *D_2403b4;
-Cell D_2403b8[40];
-Cell D_2404a8[60];
-float D_1d1b48 = 0.898f;
-float D_1d1b4c = -200000.0f;
-Cell *D_1d1b50[2] = { D_2403b8, D_2404a8 };
-Curve D_1d1b5c[3] = {
+CInfo *g_exhaustTexture;
+CInfo *g_smokeTexture;
+Cell g_exhaustCells[40];
+Cell g_smokeCells[60];
+float g_particleDecay = 0.898f;
+float g_particleFarDepth = -200000.0f;
+Cell *g_particleCellTables[2] = { g_exhaustCells, g_smokeCells };
+Curve g_particleCurves[3] = {
     { { 95, 231, 201, 0 }, { 20, 60, 80, 128 }, -1 },
     { { 255, 215, 117, 0 }, { 40, 70, 105, 127 }, -1 },
     { { 255, 255, 255, 0 }, { 50, 255, 255, 255 }, -1 },
 };
 
-/* @implements 0x032070 us f_032070
+/* @implements 0x032070 us _ZN10CParticles5StartEi
    WHAT IT DOES: Starts the particles: n exhaust particles, 64 smoke puffs, 256 depth buckets,
    the two particle textures and the age tables. Returns the size of the smoke buffer. */
-int CParticles::f_032070(int n)
+int CParticles::Start(int n)
 {
     fire.Init(n);
     depth.Init(256);
     smoke.Init(64);
     step = 0;
-    D_2403b0 = f_02347c(0xa000000);
-    D_2403b4 = f_02347c(0xa000006);
-    f_032918();
+    g_exhaustTexture = FindTextureInfo(0xa000000);
+    g_smokeTexture = FindTextureInfo(0xa000006);
+    BuildLooks();
     return 4096;
 }
 
-/* @implements 0x032138 us f_032138
+/* @implements 0x032138 us _ZN10CParticles11EmitExhaustEiPK4Vec4S2_
    WHAT IT DOES: Emits an exhaust or spark particle of the given type at a position with a
    velocity (the oldest one is dropped when all are in use). */
-Particle *CParticles::f_032138(int type, const Vec4 *pos, const Vec4 *vel)
+Particle *CParticles::EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel)
 {
     Particle *e = fire.Push();
     e->type = type;
@@ -221,9 +221,9 @@ Particle *CParticles::f_032138(int type, const Vec4 *pos, const Vec4 *vel)
     return e;
 }
 
-/* @draft 0x0321ec us f_0321ec
+/* @draft 0x0321ec us _ZN10CParticles9EmitSmokeEPK4Vec4i
    WHAT IT DOES: Emits a still smoke puff of the given colour at a position. */
-void CParticles::f_0321ec(const Vec4 *pos, int color)
+void CParticles::EmitSmoke(const Vec4 *pos, int color)
 {
     Particle *e = smoke.Push();
     e->type = 1;
@@ -236,14 +236,14 @@ void CParticles::f_0321ec(const Vec4 *pos, int color)
     e->scale = 0xff;
 }
 
-/* @implements 0x03228c us f_03228c
+/* @implements 0x03228c us _ZN10CParticles10EnableStepEv
    WHAT IT DOES: Lets the particles move and age on the next draw. */
-void CParticles::f_03228c()
+void CParticles::EnableStep()
 {
     step = 1;
 }
 
-/* @draft 0x032298 us f_032298
+/* @draft 0x032298 us _ZN10CParticles8DrawViewEP4ViewPj
    WHAT IT DOES: Draws the particles of one view: sets up the sprite render state, moves and
    ages every live particle (retiring the expired ones), sorts them by depth and draws them
    back to front.
@@ -251,7 +251,7 @@ void CParticles::f_03228c()
    other way. lreg: Next's i (head+1) lives into the `return i` arm, so global-alloc takes it
    after local-alloc has given the block-local slt result v0. Retail's i must be block-local
    (born first) or the slt global; the Next/Pop spelling that does this is not yet found. */
-unsigned int *CParticles::f_032298(View *view, unsigned int *p)
+unsigned int *CParticles::DrawView(View *view, unsigned int *p)
 {
     if (smoke.Count() == 0 && fire.Count() == 0)
         return p;
@@ -293,15 +293,15 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
     *p++ = 0x3d000000;
     *p++ = 0x3d000000;
     *p++ = 0x3d000000;
-    p = f_0249a0(D_2403b0, p);
+    p = WriteTextureSelect(g_exhaustTexture, p);
     PushTransform();
-    LoadTransform((const Matrix *)view->m288);
+    LoadTransform((const Matrix *)view->viewMatrix);
     depth.Clear();
     if (smoke.Count() > 0) {
         for (int i = smoke.head; i != smoke.tail; i = smoke.Next(i)) {
             Particle *e = smoke.At(i);
             if (e->age < 59) {
-                f_032780(view, e);
+                MoveParticle(view, e);
                 if (step)
                     e->age++;
             } else if (i == smoke.head) {
@@ -314,7 +314,7 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
         for (int i = fire.head; i != fire.tail; i = fire.Next(i)) {
             Particle *e = fire.At(i);
             if (e->age < 39) {
-                f_032780(view, e);
+                MoveParticle(view, e);
                 if (step)
                     e->age++;
             } else if (i == fire.head) {
@@ -325,13 +325,13 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
     for (int i = depth.count - 1; i > 0; i--) {
         Particle *e = depth.Get(i);
         while (e) {
-            p = f_032c20(e, p);
+            p = DrawParticle(e, p);
             if (!e->next)
                 break;
             e = e->next;
         }
     }
-    p = f_0cd528(p);
+    p = WriteViewMatrix(p);
     PopTransform();
     *p++ = 0xdbff0006;
     *p++ = 0xe7000000;
@@ -340,27 +340,27 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
     return p;
 }
 
-/* @implements 0x032780 us f_032780
+/* @implements 0x032780 us _ZN10CParticles12MoveParticleEP4ViewP8Particle
    WHAT IT DOES: Moves one particle (its velocity decays by 0.898 a frame) when stepping, then,
    if it is within 1000 units of the view, puts it in the depth bucket for its view depth
    (between the near plane and 200000 units). */
-void CParticles::f_032780(View *view, Particle *e)
+void CParticles::MoveParticle(View *view, Particle *e)
 {
     if (step) {
-        Vec3Scale(&e->vel, &e->vel, D_1d1b48);
+        Vec3Scale(&e->vel, &e->vel, g_particleDecay);
         Vec3Add(&e->pos, &e->pos, &e->vel);
     }
-    if (!f_0cc8c8(view, &e->pos, 1000.0f))
+    if (!ViewInSphere(view, &e->pos, 1000.0f))
         return;
     Vec3TransformPoint(&e->screen, &e->pos);
     float z = e->screen.z;
-    if (z < D_1d1b4c)
+    if (z < g_particleFarDepth)
         return;
-    float near = view->m488;
+    float near = view->nearPlane;
     if (near <= z)
         return;
     Buckets *d = &depth;
-    int k = (int)((z - near) / (D_1d1b4c - near) * 500.0f);
+    int k = (int)((z - near) / (g_particleFarDepth - near) * 500.0f);
     int n = d->count;
     if (k >= n)
         k = n - 1;
@@ -369,30 +369,30 @@ void CParticles::f_032780(View *view, Particle *e)
     d->Add(k, e);
 }
 
-/* @implements 0x0328b0 us f_0328b0
+/* @implements 0x0328b0 us _ZN10CParticles4StopEv
    WHAT IT DOES: Stops the particles and frees their buffers. */
-void CParticles::f_0328b0()
+void CParticles::Stop()
 {
     fire.Free();
     depth.Free();
     smoke.Free();
-    D_2403b0 = 0;
+    g_exhaustTexture = 0;
 }
 
-/* @draft 0x032918 us f_032918
+/* @draft 0x032918 us BuildLooks
    WHAT IT DOES: Tabulates the particles' looks over their lives: for the 40 frames of an exhaust
    particle, opacity and size from curve 0 and one of 20 cells of a 4 x 5 grid of 32 x 16
    texels; for the 60 frames of a smoke puff, curve 1 and one fixed cell.
    Remaining difference: alpha read into an unsigned char local before the clamp (retail's lbu)
    gives retail's store order; left: the lbu of alpha comes after the loop's slti instead of
    before it (2 words), and loop 2 sets 32 before 127 (s5/s6 swapped). */
-void f_032918(void)
+void BuildLooks(void)
 {
     int alpha, size;
-    Cell *c = D_2403b8;
+    Cell *c = g_exhaustCells;
     for (int i = 0; i < 40; i++, c++) {
         float t = (float)i / 39.0f;
-        f_032ad0(0, &alpha, &size, t * 255.0f);
+        EvalLookCurve(0, &alpha, &size, t * 255.0f);
         int k = (int)(t * 19.0f);
         int u = (k % 4) * 32;
         int v = (k / 4) * 16;
@@ -406,9 +406,9 @@ void f_032918(void)
         c->alpha = al;
         c->size = size;
     }
-    c = D_2404a8;
+    c = g_smokeCells;
     for (int i = 0; i < 60; i++, c++) {
-        f_032ad0(1, &alpha, &size, (float)i / 59.0f * 255.0f);
+        EvalLookCurve(1, &alpha, &size, (float)i / 59.0f * 255.0f);
         if (size > 128)
             size = 127;
         c->alpha = alpha;
@@ -420,14 +420,14 @@ void f_032918(void)
     }
 }
 
-/* @implements 0x032ad0 us f_032ad0
+/* @implements 0x032ad0 us EvalLookCurve
    WHAT IT DOES: Evaluates a particle curve at t (0 to 255) as a cubic Bezier in fixed point:
    the opacity (at most 255) and the half size (at most 127). */
-void f_032ad0(int curve, int *alpha, int *size, float t)
+void EvalLookCurve(int curve, int *alpha, int *size, float t)
 {
     if (t > 255.0f)
         t = 255.0f;
-    Curve *c = &D_1d1b5c[curve];
+    Curve *c = &g_particleCurves[curve];
     int i = (int)t;
     int u = 255 - i;
     int uu = (u * u) >> 8;
@@ -454,7 +454,7 @@ static inline unsigned int Bits(float f)
     return x.u;
 }
 
-/* @draft 0x032c20 us f_032c20
+/* @draft 0x032c20 us _ZN10CParticles12DrawParticleEP8ParticlePj
    WHAT IT DOES: Draws one particle as a sprite: places it at its view position, takes its look
    for its age, and writes a four vertex strip with its colour and opacity.
    Remaining difference (95 words, semantics checked equal to retail): retail's first store
@@ -462,14 +462,14 @@ static inline unsigned int Bits(float f)
    where ours hoists it into a2 at the top (pushing age*6 to a3); callee-saved order differs
    (retail e s5, u0 s8, v0 s6, u1 s4; ours e s4, u0 s6, v0 s5, u1 s8). Declaring mask after
    the Cell reads made it worse (109). */
-unsigned int *CParticles::f_032c20(Particle *e, unsigned int *p)
+unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
 {
     *p++ = 0x3a000009;
     const Vec4 *w = &e->screen;
     *p++ = (*(unsigned int *)&w->x >> 8) | 0x3b000000;
     *p++ = (*(unsigned int *)&w->y >> 8) | 0x3b000000;
     *p++ = (*(unsigned int *)&w->z >> 8) | 0x3b000000;
-    Cell *c = &D_1d1b50[e->type][e->age];
+    Cell *c = &g_particleCellTables[e->type][e->age];
     volatile unsigned int mask = 0xffffff;
     int alpha = c->alpha * e->scale;
     signed char s = c->size;
@@ -478,7 +478,7 @@ unsigned int *CParticles::f_032c20(Particle *e, unsigned int *p)
     unsigned char v0 = c->v0;
     unsigned char u1 = c->u1;
     unsigned char v1 = c->v1;
-    Vtx *q = (Vtx *)f_021b38(20);
+    Vtx *q = (Vtx *)AllocFrameDataCall(20);
     Vtx *v = q;
     q->u = u0;
     q->v = v0;
