@@ -92,6 +92,7 @@ public:
     float f_0e2a54(Vec4 *n, float x, float y, float z);
     float f_0e2b2c();
     float f_0e2b38(Vec4 *n, float x, float z, float a, float d);
+    void f_0e2d10(float *outX, float *outY, float *outZ, float side, float d);
     void f_0e2f9c(int n, float *side, float *pos, float x, float z);
     void f_0e3a74(int i, unsigned short *a, unsigned short *b);
     void f_0e3a9c(float x, float y, float z);
@@ -565,6 +566,73 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
     float slope = (s14 * k0 - k0 * s16) * 0.5f;
     flag = a < slope ? p0->m23 : p0->m22;
     return h + f_0e2b2c_3(this, &u, &t, &flag);
+}
+
+extern "C" {
+float f_0af478(float *d);
+void f_09b394(Angle a, float *z, float *x);
+}
+
+struct ZX {
+    float z, x;
+};
+
+/* @draft 0x0e2d10 us CourseAreas8f_0e2d10
+   WHAT IT DOES: Returns the position on the road at a distance d and a sideways offset (in
+   cross section steps): the point between the two road points around d, moved sideways along the
+   interpolated heading, and its height from the cross section heights at the offset.
+   HOW: the distance is wrapped (f_0af478) and split into an index and a fraction; the next point
+   wraps to the first when it is past the ring; heading and position are interpolated (the
+   heading difference wrapped first); the offset is turned by the heading (f_09b394); the cross
+   section index is the offset + 32 clamped to 1..62; the heights of both points are read at that
+   index, interpolated between neighbours and then along the road.
+   WAITS: no
+   entry: a1/a2/a3 = x, y, z out; f12 = sideways offset, f13 = distance; exit: results through
+   the pointers */
+void CourseAreas::f_0e2d10(float *outX, float *outY, float *outZ, float side, float d)
+{
+    ZX pos, off;
+    Angle ang, dang, ang2;
+
+    float t = f_0af478(&d);
+    int i = (int)t;
+    RoadPoint *p0 = &road[i];
+    RoadPoint *p1 = road;
+    if (i + 1 < D_2456b8)
+        p1 = p0 + 1;
+    t -= (float)i;
+
+    pos.x = p0->x;
+    ang.a = (float)p0->angle * 3.14159274f * 3.05175781e-05f;
+    dang.a = (float)p1->angle * 3.14159274f * 3.05175781e-05f - ang.a;
+    pos.x += (p1->x - pos.x) * t;
+    pos.z = p0->z;
+    f_099b98(&dang);
+    pos.z += (p1->z - pos.z) * t;
+    ang.a += f_099b98(&dang)->a * t;
+    f_099b98(&ang);
+    ang2.a = ang.a;
+    off.x = side * 1024.0f;
+    off.z = 0.0f;
+    f_099b98(&ang2);
+    f_09b394(ang2, &off.z, &off.x);
+
+    float v = side + 32.0f;
+    pos.z += off.z;
+    pos.x += off.x;
+    *outX = pos.x;
+    *outZ = pos.z;
+    if (v < 1.0f)
+        v = 1.0f;
+    else if (62.0f < v)
+        v = 62.0f;
+    int k = (int)v;
+    short *h0 = danmen[p0->section].h;
+    short *h1 = danmen[p1->section].h;
+    float u = v - (float)k;
+    float y0 = p0->y + ((float)h0[k] + ((float)h0[k + 1] - (float)h0[k]) * u);
+    float y1 = p1->y + ((float)h1[k] + ((float)h1[k + 1] - (float)h1[k]) * u);
+    *outY = y0 + (y1 - y0) * t;
 }
 
 /* The point index i wrapped into the ring. */
