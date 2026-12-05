@@ -26,9 +26,9 @@ extern char D_1a3998[];
 
 void f_04d8a4(void);
 void f_118738(int, int);
-void f_1166d4(int);
-void f_0221e8(int);
-void f_023198(void *, int);
+void GuEnable(int);
+void ClearScreen(int);
+void SendTextureToGe(void *, int);
 void f_04670c(void *);
 void f_0467ec(void *);
 void f_07d76c(void *);
@@ -52,7 +52,7 @@ void f_15ced4(void *, int, int);
 void f_046878(char *);
 void f_046c78(char *);
 void f_04a610(void *);
-void f_04a620(void *);
+void SwgMovieInit(void *);
 void _ZdlPv(void *);
 
 /* @implements 0x0453d0 us f_0453d0
@@ -62,24 +62,24 @@ void f_0453d0(void) {
 }
 
 /* @implements 0x04559c us f_04559c
-   WHAT IT DOES: calls f_118738(7, 1), then f_1166d4(1) and f_1166d4(6). */
+   WHAT IT DOES: calls f_118738(7, 1), then GuEnable(1) and GuEnable(6). */
 void f_04559c(void) {
     f_118738(7, 1);
-    f_1166d4(1);
-    f_1166d4(6);
+    GuEnable(1);
+    GuEnable(6);
 }
 
 /* @implements 0x0455cc us f_0455cc
-   WHAT IT DOES: calls f_0221e8(4). */
+   WHAT IT DOES: calls ClearScreen(4). */
 void f_0455cc(void) {
-    f_0221e8(4);
+    ClearScreen(4);
 }
 
 /* @implements 0x04637c us f_04637c
-   WHAT IT DOES: passes its second argument to f_023198 with a zero second argument. */
+   WHAT IT DOES: passes its second argument to SendTextureToGe with a zero second argument. */
 void f_04637c(void *self, void *x) {
     (void)self;
-    f_023198(x, 0);
+    SendTextureToGe(x, 0);
 }
 
 /* @implements 0x04639c us f_04639c
@@ -130,9 +130,9 @@ void f_046878(char *s) {
     f_07d76c(*(void **)s);
 }
 
-/* @implements 0x0468e8 us f_0468e8
+/* @implements 0x0468e8 us SwgSetText
    WHAT IT DOES: sets the byte flag at offset 908 and calls f_07d89c on the object held in the first word. */
-void f_0468e8(char *s) {
+void SwgSetText(char *s) {
     void *o = *(void **)s;
     s[908] = 1;
     f_07d89c(o);
@@ -182,9 +182,9 @@ void f_049b38(char *s) {
 }
 
 /* @implements 0x049b74 us f_049b74
-   WHAT IT DOES: calls f_1166d4(1). */
+   WHAT IT DOES: calls GuEnable(1). */
 void f_049b74(void) {
-    f_1166d4(1);
+    GuEnable(1);
 }
 
 /* @implements 0x04a500 us f_04a500
@@ -249,15 +249,15 @@ void f_04a5d0(void *self) {
 }
 
 /* @implements 0x04a5d8 us f_04a5d8
-   WHAT IT DOES: calls f_04a620 on the object. */
+   WHAT IT DOES: calls SwgMovieInit on the object. */
 void f_04a5d8(void *s) {
-    f_04a620(s);
+    SwgMovieInit(s);
 }
 
-/* @implements 0x04a5f4 us f_04a5f4
-   WHAT IT DOES: calls f_04a620 on the object. */
-void f_04a5f4(void *s) {
-    f_04a620(s);
+/* @implements 0x04a5f4 us SwgMovieConstruct
+   WHAT IT DOES: calls SwgMovieInit on the object. */
+void SwgMovieConstruct(void *s) {
+    SwgMovieInit(s);
 }
 
 /* @implements 0x04a610 us f_04a610
@@ -266,15 +266,15 @@ void f_04a610(void *self) {
     (void)self;
 }
 
-/* @implements 0x04a618 us f_04a618
+/* @implements 0x04a618 us SwgMovieDestruct
    WHAT IT DOES: returns immediately. */
-void f_04a618(void *self) {
+void SwgMovieDestruct(void *self) {
     (void)self;
 }
 
-/* @implements 0x04a620 us f_04a620
+/* @implements 0x04a620 us SwgMovieInit
    WHAT IT DOES: sets the byte flag at offset 24 and clears the words at offsets 0 to 20 and 28 of the object. */
-void f_04a620(void *obj) {
+void SwgMovieInit(void *obj) {
     char *s = (char *)obj;
     int *p = (int *)obj;
     p[0] = 0;
@@ -287,9 +287,9 @@ void f_04a620(void *obj) {
     s[24] = 1;
 }
 
-/* @implements 0x04ad30 us f_04ad30
+/* @implements 0x04ad30 us SwgMovieRestart
    WHAT IT DOES: clears the word at offset 16 and calls f_15ba88 on the object held in the first word. */
-void f_04ad30(char *s) {
+void SwgMovieRestart(char *s) {
     void *o = *(void **)s;
     *(int *)(s + 16) = 0;
     f_15ba88(o);
@@ -301,9 +301,9 @@ void f_04b234(void *self) {
     (void)self;
 }
 
-/* @implements 0x04b23c us f_04b23c
+/* @implements 0x04b23c us SwgMovieSetTextureTable
    WHAT IT DOES: stores the argument into the word at offset 20 of the record at offset 224 of the object the first word points to. */
-void f_04b23c(char *s, int a1) {
+void SwgMovieSetTextureTable(char *s, int a1) {
     char *p = *(char **)s;
     char *q = *(char **)(p + 224);
     *(int *)(q + 20) = a1;
@@ -317,17 +317,17 @@ int f_04b24c(char *s) {
     return *(int *)(q + 20);
 }
 
-/* @implements 0x04b25c us f_04b25c
+/* @implements 0x04b25c us SwgMovieAttachMessageText
    WHAT IT DOES: calls f_046878 on the object pointer at offset 24 of the record at offset 224 of the object the first word points to. */
-void f_04b25c(char *s) {
+void SwgMovieAttachMessageText(char *s) {
     char *p = *(char **)s;
     char *q = *(char **)(p + 224);
     f_046878(*(char **)(q + 24));
 }
 
-/* @implements 0x04b280 us f_04b280
+/* @implements 0x04b280 us SwgMovieGetTextDrawer
    WHAT IT DOES: returns the word at offset 24 of the record at offset 224 of the object the first word points to. */
-int f_04b280(char *s) {
+int SwgMovieGetTextDrawer(char *s) {
     char *p = *(char **)s;
     char *q = *(char **)(p + 224);
     return *(int *)(q + 24);
@@ -423,9 +423,9 @@ void f_04b6b4(char *s, int a1, int a2) {
     f_15ced4(*(void **)s, a1, a2 != 0);
 }
 
-/* @implements 0x04b8a0 us f_04b8a0
+/* @implements 0x04b8a0 us SwgMovieSetCallback
    WHAT IT DOES: when the record at offset 228 of the object the first word points to is present and the word at offset 8 of the object is set, stores the two arguments into that record at offsets 12 and 8. */
-void f_04b8a0(char *s, int a1, int a2) {
+void SwgMovieSetCallback(char *s, int a1, int a2) {
     char *p = *(char **)s;
     char *q = *(char **)(p + 228);
     if (!q) return;
@@ -440,16 +440,16 @@ void f_04b95c(void *s) {
     f_04a610(s);
 }
 
-/* @implements 0x04b978 us f_04b978
+/* @implements 0x04b978 us MovieDestruct
    WHAT IT DOES: calls f_04a610 on the object. */
-void f_04b978(void *s) {
+void MovieDestruct(void *s) {
     f_04a610(s);
 }
 
-/* @implements 0x04b994 us f_04b994
-   WHAT IT DOES: calls f_04a620 on the object, then clears the words at offsets 48, 36 and 40. */
-void f_04b994(char *s) {
-    f_04a620(s);
+/* @implements 0x04b994 us MovieInit
+   WHAT IT DOES: calls SwgMovieInit on the object, then clears the words at offsets 48, 36 and 40. */
+void MovieInit(char *s) {
+    SwgMovieInit(s);
     *(int *)(s + 36) = 0;
     *(int *)(s + 40) = 0;
     *(int *)(s + 48) = 0;
@@ -473,9 +473,9 @@ void f_04c104(char *s, int a1, int a2) {
     }
 }
 
-/* @implements 0x04c130 us f_04c130
+/* @implements 0x04c130 us SpriteGroupSetBarCells
    WHAT IT DOES: when the count at offset 32 is at least the index, stores the third and second arguments at offsets 160 and 156 of the element of the 172-byte array at offset 36. */
-void f_04c130(char *s, int a1, int a2, int a3) {
+void SpriteGroupSetBarCells(char *s, int a1, int a2, int a3) {
     if (*(int *)(s + 32) >= a1) {
         char *e = *(char **)(s + 36) + a1 * 172;
         *(int *)(e + 156) = a2;
@@ -483,9 +483,9 @@ void f_04c130(char *s, int a1, int a2, int a3) {
     }
 }
 
-/* @implements 0x04c248 us f_04c248
+/* @implements 0x04c248 us SpriteGroupShow
    WHAT IT DOES: when the count at offset 32 is at least the index, stores the second argument as a byte at offset 136 of the element of the 172-byte array at offset 36. */
-void f_04c248(char *s, int a1, int a2) {
+void SpriteGroupShow(char *s, int a1, int a2) {
     unsigned char b = (unsigned char)a2;
     if (*(int *)(s + 32) >= a1) {
         char *e = *(char **)(s + 36) + a1 * 172;
@@ -558,17 +558,17 @@ extern char D_1a47c0[];
 extern char D_1a4828[];
 extern char D_1a3810[];
 
-void f_1166d4(int);
-void f_021750(void);
+void GuEnable(int);
+void EndCallList(void);
 void f_04d68c(int, int);
 void *SwgHeapAlloc(void *);
 void SwgHeapFree(void *);
 void f_05d6dc(void *);
 void f_05e2c4(void *);
 void _ZdlPv(void *);
-void f_021720(void);
-void f_116898(int);
-void f_118e30(int, int, int, int, int);
+void BeginCallList(void);
+void GuDisable(int);
+void GuBlendFunc(int, int, int, int, int);
 void f_0466ac(void *);
 void f_0466f0(void *);
 void f_05e1b4(void *);
@@ -595,11 +595,11 @@ void f_04d19c(void *self, int a1) {
     }
 }
 
-/* @implements 0x04d3b4 us f_04d3b4
-   WHAT IT DOES: calls f_1166d4(1) and then f_021750(). */
-void f_04d3b4(void) {
-    f_1166d4(1);
-    f_021750();
+/* @implements 0x04d3b4 us MovieDrawState
+   WHAT IT DOES: calls GuEnable(1) and then EndCallList(). */
+void MovieDrawState(void) {
+    GuEnable(1);
+    EndCallList();
 }
 
 /* @implements 0x04d708 us f_04d708
@@ -1155,28 +1155,28 @@ int f_04d1cc(char *p, int a1, float *a2, float *a3) {
     }
 }
 
-/* @implements 0x04d350 us f_04d350
-   WHAT IT DOES: calls f_021720, then f_116898 with the values 5, 7, 9, 10 and 1, then f_118e30
-   with (0, 2, 3, 0, 0), and finally f_1166d4(4). */
-void f_04d350(void) {
-    f_021720();
-    f_116898(5);
-    f_116898(7);
-    f_116898(9);
-    f_116898(10);
-    f_116898(1);
-    f_118e30(0, 2, 3, 0, 0);
-    f_1166d4(4);
+/* @implements 0x04d350 us MovieDrawBegin
+   WHAT IT DOES: calls BeginCallList, then GuDisable with the values 5, 7, 9, 10 and 1, then GuBlendFunc
+   with (0, 2, 3, 0, 0), and finally GuEnable(4). */
+void MovieDrawBegin(void) {
+    BeginCallList();
+    GuDisable(5);
+    GuDisable(7);
+    GuDisable(9);
+    GuDisable(10);
+    GuDisable(1);
+    GuBlendFunc(0, 2, 3, 0, 0);
+    GuEnable(4);
 }
 
-/* @implements 0x04d648 us f_04d648
+/* @implements 0x04d648 us MovieFreeBlock
    WHAT IT DOES: clears the word at +48; if the block handle at +36 is non-zero, frees it
    (SwgHeapFree); then clears the handle.
    HOW: the handle is tested as an int, so the compiler predicts the test false and puts the call
    out of line (a pointer test would predict it true and keep the call inline).
    WAITS: no
    entry: a0 = object; exit: none. */
-void f_04d648(char *self) {
+void MovieFreeBlock(char *self) {
     int v = FLD(int, self, 36);
     FLD(int, self, 48) = 0;
     if (v) {
@@ -2537,8 +2537,8 @@ extern char D_1a4480[];
 void f_04e8c0(void *self);
 void f_05db44(void *self);
 void *f_05db08(unsigned int size);
-void f_164e34(long long v);
-int f_164ab0(long long a, long long b);
+void __fixdfsi(long long v);
+int __nedf2(long long a, long long b);
 
 /* @implements 0x062504 us f_062504
    WHAT IT DOES: Returns the word at +32 of the object (the element count of its array). */
@@ -2780,10 +2780,10 @@ void f_0624e4(void *o, void *v)
 }
 
 /* @implements 0x063a48 us f_063a48
-   WHAT IT DOES: Passes the 64-bit value at +8 to f_164e34. */
+   WHAT IT DOES: Passes the 64-bit value at +8 to __fixdfsi. */
 void f_063a48(void *o)
 {
-    f_164e34(*(long long *)((char *)o + 8));
+    __fixdfsi(*(long long *)((char *)o + 8));
 }
 
 /* @implements 0x062f70 us f_062f70
@@ -2950,11 +2950,11 @@ int f_063360(void *o, void *a)
 }
 
 /* @implements 0x063a08 us f_063a08
-   WHAT IT DOES: Passes the 64-bit value at +8 and zero to f_164ab0 and returns whether it is nonzero. */
+   WHAT IT DOES: Passes the 64-bit value at +8 and zero to __nedf2 and returns whether it is nonzero. */
 int f_063a08(void *o)
 {
     int res = 0;
-    if (f_164ab0(*(long long *)((char *)o + 8), 0))
+    if (__nedf2(*(long long *)((char *)o + 8), 0))
         res = 1;
     return res;
 }
@@ -3077,8 +3077,8 @@ extern char D_1a3f00[];
 void f_05a3e8(void *self, const char *s, void *tmp);
 int f_15e1f0(void *a, void *b);
 int f_161d88(void *a, void *b);
-int f_164a28(double a, double b);
-int f_164b38(double a, double b);
+int __eqdf2(double a, double b);
+int __gtdf2(double a, double b);
 int f_164c48(double a, double b);
 int f_15fb50(void *a, int b);
 int sprintf(char *buf, const char *fmt, ...);
@@ -3254,7 +3254,7 @@ int f_063ca0(void *o, void *a)
 {
     int res = 0;
     double r = ((dfn_t *)*(void **)a)[24](a);
-    if (f_164a28(DBL(o, 8), r) == 0)
+    if (__eqdf2(DBL(o, 8), r) == 0)
         res = 1;
     return res;
 }
@@ -3276,7 +3276,7 @@ int f_063d58(void *o, void *a)
 {
     int res = 0;
     double r = ((dfn_t *)*(void **)a)[24](a);
-    if (f_164b38(DBL(o, 8), r) > 0)
+    if (__gtdf2(DBL(o, 8), r) > 0)
         res = 1;
     return res;
 }
@@ -4023,7 +4023,8 @@ extern "C" void f_0655dc(void *self, unsigned *node) {
 }
 
 /* @draft 0x066f04 us f_066f04
-   WHAT IT DOES: allocates a 36-byte record and, when the address of its inner five-word group at offset 16 is not null, copy-constructs the five words from the source there. */
+   WHAT IT DOES: allocates a 36-byte record and, when the address of its inner five-word group at offset 16 is not null, copy-constructs the five words from the source there.
+   Remaining difference (12/22, w78): retail loads all five words (16, 0, 4, 8, 12) then stores them through two bases (16(t1), 28(v0), 16(v0), 4(t1), 24(v0)); the implicit copy constructor gives load/store pairs (12/22 too), so it is not a plain trivial copy. */
 struct Five066f04 {
     int w0, w1, w2, w3; void *w4;
     static void *operator new(unsigned, void *q) throw() { return q; }
@@ -4713,7 +4714,7 @@ void *SwgHeapAlloc(unsigned n);
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_05db44(void *);
-double f_1259cc(void);
+double drand48(void);
 int f_06b624(void *, void *, void *);
 void f_15f714(void *, void *);
 void f_15f6f8(void *);
@@ -4792,7 +4793,7 @@ struct Num {
     void *vt; int z; double d;
     static void *operator new(unsigned n) { return f_05db08(n); }
     static void operator delete(void *p) { f_05db44(p); }
-    Num() { double t = f_1259cc(); vt = (void *)D_1a4270; d = t; z = 0; }
+    Num() { double t = drand48(); vt = (void *)D_1a4270; d = t; z = 0; }
 };
 
 extern "C" {
@@ -4899,7 +4900,7 @@ H f_06a9d4(char *obj) {
 }
 
 /* @implements 0x06aba4 us f_06aba4
-   WHAT IT DOES: allocates a 16-byte double value object whose value comes from f_1259cc and stores it into the returned reference, with a delete cleanup if the constructor throws. */
+   WHAT IT DOES: allocates a 16-byte double value object whose value comes from drand48 and stores it into the returned reference, with a delete cleanup if the constructor throws. */
 Ref f_06aba4(void) {
     Ref r(new Num);
     return r;
@@ -5705,7 +5706,7 @@ inline void *operator new(unsigned, void *p) { return p; }
 extern "C" {
 void f_04a5d8(void *);
 void f_04a610(void *);
-void f_04b994(void *);
+void MovieInit(void *);
 int f_15c07c(void *, int, int);
 void f_15d2e4(void *, int, int, int);
 void f_15cef8(void *, int, int);
@@ -5715,9 +5716,9 @@ void f_15c870d(void *, int, int, float, float) asm("f_15c870");
 void f_15ca34f(void *, int, float, int) asm("f_15ca34");
 void f_15d0ac(void *, int, int, int);
 void f_15d124(void *, int, int, int);
-void f_118e30(int, int, int, int, int);
-void f_1166d4(int);
-void f_04d648(void *);
+void GuBlendFunc(int, int, int, int, int);
+void GuEnable(int);
+void MovieFreeBlock(void *);
 void f_04b290(void *);
 void f_04b2b4(void *);
 void *SwgHeapAlloc(int);
@@ -5725,13 +5726,13 @@ void *f_15bfe4(void *, int);
 void f_15f190(void *, float *, float *);
 void f_07d764(void *);
 void _ZdlPv(void *);
-void f_021720(void);
-void f_021750(void);
+void BeginCallList(void);
+void EndCallList(void);
 void f_045400a(void *) asm("f_045400");
 void f_04559ca(void *) asm("f_04559c");
 void f_045e58(void *, void *);
 int f_07dacc(void *, int, int, int);
-void f_116898(int);
+void GuDisable(int);
 void f_118738(int, int);
 void f_1187d8(int, int);
 void f_1187fc(int, float);
@@ -5749,32 +5750,32 @@ extern "C" {
 }
 
 struct B { B() { f_04a5d8(this); } ~B() { f_04a610(this); } };
-struct D : B { D() { f_04b994(this); } };
+struct D : B { D() { MovieInit(this); } };
 
 extern "C" {
 
 /* @implements 0x04b8cc us f_04b8cc
-   WHAT IT DOES: placement-constructs a derived player object in the storage passed in (base ctor helper f_04a5d8, then f_04b994). */
+   WHAT IT DOES: placement-constructs a derived player object in the storage passed in (base ctor helper f_04a5d8, then MovieInit). */
 void f_04b8cc(void *s) {
     new (s) D;
 }
 
-/* @implements 0x04b914 us f_04b914
+/* @implements 0x04b914 us MovieConstruct
    WHAT IT DOES: twin of f_04b8cc: placement-constructs the derived object in the passed storage. */
-void f_04b914(void *s) {
+void MovieConstruct(void *s) {
     new (s) D;
 }
 
-/* @implements 0x04b4d8 us f_04b4d8
+/* @implements 0x04b4d8 us SwgMovieSetVisible
    WHAT IT DOES: resolves the movie-clip id for a1 via f_15c07c and passes it with the byte a2 to f_15d2e4 on the player's object. */
-void f_04b4d8(char *s, int a1, unsigned char a2) {
+void SwgMovieSetVisible(char *s, int a1, unsigned char a2) {
     void *o = *(void **)s;
     f_15d2e4(o, f_15c07c(o, 3, a1), a2, 0);
 }
 
-/* @implements 0x04b664 us f_04b664
+/* @implements 0x04b664 us SwgMoviePlay
    WHAT IT DOES: resolves the clip id for a1 and calls f_15cef8 with the boolean a2 != 0. */
-void f_04b664(char *s, int a1, int a2) {
+void SwgMoviePlay(char *s, int a1, int a2) {
     void *o = *(void **)s;
     f_15cef8(o, f_15c07c(o, 3, a1), a2 != 0);
 }
@@ -5787,9 +5788,9 @@ void f_04b6d4(char *s, int a1, int a2) {
 }
 
 
-/* @draft 0x046894 us f_046894
+/* @draft 0x046894 us SwgSetTextRef
    WHAT IT DOES: stores a2 into the 20-int-wide table at s+108 indexed by a1 and the row at s+20, sets the dirty byte at s+908 if it changed, then calls f_07d880 on the player's object. */
-void f_046894(char *s, int a1, int a2) {
+void SwgSetTextRef(char *s, int a1, int a2) {
     int *p = (int *)(s + 108) + (a1 * 20 + *(int *)(s + 20));
     if (*p != a2) {
         *p = a2;
@@ -5832,9 +5833,9 @@ void f_04b548(char *s, int a1, int a2, int a3) {
     f_15d0ac(o, f_15c07c(o, 3, a1), a2, a3 != 0);
 }
 
-/* @implements 0x04b5c8 us f_04b5c8
+/* @implements 0x04b5c8 us SwgMovieGotoLabel
    WHAT IT DOES: resolves clip ids for a1 and a2 and calls f_15d124 with both and the boolean a3 != 0. */
-void f_04b5c8(char *s, int a1, int a2, int a3) {
+void SwgMovieGotoLabel(char *s, int a1, int a2, int a3) {
     void *o = *(void **)s;
     int x = f_15c07c(o, 3, a1);
     int y = f_15c07c(o, 0, a2);
@@ -5855,14 +5856,14 @@ void f_04b3c8(char *s, int a1, float *a2, float *a3) {
 }
 
 /* @implements 0x046620 us f_046620
-   WHAT IT DOES: selects a blend mode by m (1, 2 or default), sets it with f_118e30, then calls f_1166d4(4). */
+   WHAT IT DOES: selects a blend mode by m (1, 2 or default), sets it with GuBlendFunc, then calls GuEnable(4). */
 void f_046620(void *s, int m) {
     switch (m) {
-    case 1: f_118e30(0, 2, 10, 0, 255); break;
-    case 2: f_118e30(2, 2, 10, 0, 255); break;
-    default: f_118e30(0, 2, 3, 0, 0); break;
+    case 1: GuBlendFunc(0, 2, 10, 0, 255); break;
+    case 2: GuBlendFunc(2, 2, 10, 0, 255); break;
+    default: GuBlendFunc(0, 2, 3, 0, 0); break;
     }
-    f_1166d4(4);
+    GuEnable(4);
 }
 
 /* @implements 0x04c160 us f_04c160
@@ -5879,7 +5880,7 @@ void f_04c160(char *s, int a1, int a2) {
 /* @implements 0x04bef8 us f_04bef8
    WHAT IT DOES: initialises the player's entry table: runs setup helpers, counts entries, allocates count*172 bytes, stores the block in the player and its owner, and recounts. */
 void f_04bef8(char *s) {
-    f_04d648(s);
+    MovieFreeBlock(s);
     char *q = *(char **)(*(char **)s + 224);
     f_04b290(s);
     *(int *)(q + 32) = 0;
@@ -5938,9 +5939,9 @@ void f_0467ec(char *s) {
 }
 
 
-/* @implements 0x04c1c8 us f_04c1c8
+/* @implements 0x04c1c8 us SpriteGroupSetRect
    WHAT IT DOES: same as f_04c160 but takes the 16-byte record by value. */
-void f_04c1c8(char *s, int a1, Rec16 r) {
+void SpriteGroupSetRect(char *s, int a1, Rec16 r) {
     if (*(int *)(s + 32) >= a1) {
         unsigned short *e = (unsigned short *)(*(char **)(s + 36) + a1 * 172);
         e[0] = r.a; e[10] = r.c; e[1] = r.b; e[20] = r.a; e[30] = r.c; e[11] = r.b; e[21] = r.d;
@@ -5964,7 +5965,7 @@ int f_046d50(char *s, int a1, int a2) {
 }
 
 /* @implements 0x04d2c0 us f_04d2c0
-   WHAT IT DOES: draws all entries: starts a batch (f_021720), initialises a context, calls f_045e58 for every entry whose flag byte at +136 is set, closes the context and ends the batch (f_021750).
+   WHAT IT DOES: draws all entries: starts a batch (BeginCallList), initialises a context, calls f_045e58 for every entry whose flag byte at +136 is set, closes the context and ends the batch (EndCallList).
    HOW: the entry pointer is read once before the loop and advanced by 172; the count at +32 is
    re-read after every call.
    WAITS: no
@@ -5972,69 +5973,69 @@ int f_046d50(char *s, int a1, int a2) {
 void f_04d2c0(char *s) {
     int i = 0;
     int o[4];
-    f_021720();
+    BeginCallList();
     f_045400a(o);
     char *e = *(char **)(s + 36);
     for (; i < *(int *)(s + 32); i++, e += 172) {
         if (*(unsigned char *)(e + 136)) f_045e58(o, e);
     }
     f_04559ca(o);
-    f_021750();
+    EndCallList();
 }
 
 
 /* @implements 0x045400 us f_045400
-   WHAT IT DOES: initialises a draw-state struct: sets its first two words to -1, sets the blend mode via f_118e30 and calls f_1166d4(4). */
+   WHAT IT DOES: initialises a draw-state struct: sets its first two words to -1, sets the blend mode via GuBlendFunc and calls GuEnable(4). */
 void f_045400(int *p) {
     p[0] = -1;
     p[1] = -1;
-    f_118e30(0, 2, 3, 0, 0);
-    f_1166d4(4);
-    f_1166d4(5);
-    f_116898(7);
-    f_116898(9);
+    GuBlendFunc(0, 2, 3, 0, 0);
+    GuEnable(4);
+    GuEnable(5);
+    GuDisable(7);
+    GuDisable(9);
     f_118738(7, 1);
     f_1187d8(1, 1);
     f_1187fc(0, 0.0f);
-    f_116898(10);
-    f_116898(5);
-    f_116898(7);
-    f_1166d4(9);
-    f_116898(10);
-    f_116898(1);
-    f_118e30(0, 2, 3, 0, 0);
-    f_1166d4(4);
-    f_116898(6);
+    GuDisable(10);
+    GuDisable(5);
+    GuDisable(7);
+    GuEnable(9);
+    GuDisable(10);
+    GuDisable(1);
+    GuBlendFunc(0, 2, 3, 0, 0);
+    GuEnable(4);
+    GuDisable(6);
 }
 
 /* @implements 0x0454d4 us f_0454d4
-   WHAT IT DOES: sets p[0] to -1 and issues a fixed sequence of GPU state calls (f_118e30, f_1166d4, f_116898, f_118738, f_1187d8, f_1187fc) ending in the default blend mode. */
+   WHAT IT DOES: sets p[0] to -1 and issues a fixed sequence of GPU state calls (GuBlendFunc, GuEnable, GuDisable, f_118738, f_1187d8, f_1187fc) ending in the default blend mode. */
 void f_0454d4(int *p) {
     p[0] = -1;
-    f_118e30(0, 2, 3, 0, 0);
-    f_1166d4(4);
-    f_1166d4(5);
-    f_116898(7);
-    f_116898(9);
+    GuBlendFunc(0, 2, 3, 0, 0);
+    GuEnable(4);
+    GuEnable(5);
+    GuDisable(7);
+    GuDisable(9);
     f_118738(7, 1);
     f_1187d8(1, 1);
     f_1187fc(0, 0.0f);
-    f_116898(10);
-    f_116898(5);
-    f_116898(7);
-    f_1166d4(9);
-    f_116898(10);
-    f_116898(1);
-    f_118e30(0, 2, 3, 0, 0);
-    f_1166d4(4);
+    GuDisable(10);
+    GuDisable(5);
+    GuDisable(7);
+    GuEnable(9);
+    GuDisable(10);
+    GuDisable(1);
+    GuBlendFunc(0, 2, 3, 0, 0);
+    GuEnable(4);
 }
 
-/* @implements 0x04d224 us f_04d224
+/* @implements 0x04d224 us SpriteGroupAlloc
    WHAT IT DOES: counts the entries whose id at +128 equals the clip id for a1 (44-word records of 172 bytes), stores the count through out if given, and returns the index of the first match or -1.
    HOW: the index and the count are initialised by one chained assignment (i = cnt = 0), so the index starts as a copy of the count's register (retail's move v1,a2) rather than a second constant.
    WAITS: no
    entry: a0 = object, a1 = clip name, a2 = out count or 0; exit: v0 = first index or -1 */
-int f_04d224(char *s, int a1, int *out) {
+int SpriteGroupAlloc(char *s, int a1, int *out) {
     int cnt, found = -1, i;
     void *o = *(void **)s;
     i = cnt = 0;
@@ -6066,9 +6067,9 @@ void f_04d4c4(float x1, float x2, float x4, float x5, float x6, float x7,
     DrawColorLines(o, v1, v2, v3, v4, v5, v6, v7, 0);
 }
 
-/* @implements 0x0452cc us f_0452cc
+/* @implements 0x0452cc us SwgHeapReset
    WHAT IT DOES: if D_241000 is set, clears the D_291680 buffer, derives the 16-byte-aligned end, and resets the allocation pointers and counters. */
-void f_0452cc(void) {
+void SwgHeapReset(void) {
     if (D_241000) {
         int n = D_291424 << 2;
         D_291690 = D_291680;
@@ -6084,9 +6085,9 @@ void f_0452cc(void) {
     }
 }
 
-/* @draft 0x046c8c us f_046c8c
+/* @draft 0x046c8c us SwgMeasureText
    WHAT IT DOES: looks up the clip data with f_07dacc, caches the key (a1, a2); if the result is a type-1 list, returns the sum of (end - start) halfword spans over its 16-byte records, else 0. */
-int f_046c8c(char *s, int a1, int a2) {
+int SwgMeasureText(char *s, int a1, int a2) {
     int *p = *(int **)(s + 4);
     int r = f_07dacc(*(void **)s, a1, (int)p, a2);
     *(int *)(s + 8) = r;
@@ -6253,10 +6254,10 @@ void f_064d8c(void *out, void *t, void *x, void *y, void *key);
 void f_060920(void *s, int pos, int n1, int n2);
 void *memcpy(void *d, const void *s, unsigned n);
 int f_15ea7c(void *a, void *b);
-int f_164a28(double a, double b);
+int __eqdf2(double a, double b);
 int iprintf(const char *fmt, ...);
-int f_12937c(void *a, int b);
-int f_129590(void *a, int b, int c);
+int strtod(void *a, int b);
+int strtol(void *a, int b, int c);
 void f_04ee68(void *a, int b);
 void SwgHeapFree(void *p);
 void f_064c6c(char **it);
@@ -6392,13 +6393,13 @@ void f_0621a0(void *o)
 }
 
 /* @implements 0x064548 us f_064548
-   WHAT IT DOES: returns f_12937c(stream, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via f_15c098 or the cached one and returns f_12937c on it. */
+   WHAT IT DOES: returns strtod(stream, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via f_15c098 or the cached one and returns strtod on it. */
 int f_064548(void *o)
 {
     if (B(o, 8)) {
         char *q = (char *)W(o, 28);
         *(q + W(q, -12)) = D_1a4d14[0];
-        return f_12937c((void *)W(o, 28), 0);
+        return strtod((void *)W(o, 28), 0);
     }
     void *r;
     int c = W(o, 16);
@@ -6409,17 +6410,17 @@ int f_064548(void *o)
     } else {
         r = f_15c098((void *)W(W(o, 12), 4), 7, c);
     }
-    return f_12937c(r, 0);
+    return strtod(r, 0);
 }
 
 /* @implements 0x06264c us f_06264c
-   WHAT IT DOES: returns f_129590(stream, 0, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via f_15c098 or the cached one and returns f_129590 on it. */
+   WHAT IT DOES: returns strtol(stream, 0, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via f_15c098 or the cached one and returns strtol on it. */
 int f_06264c(void *o)
 {
     if (B(o, 8)) {
         char *q = (char *)W(o, 28);
         *(q + W(q, -12)) = D_1a4d14[0];
-        return f_129590((void *)W(o, 28), 0, 0);
+        return strtol((void *)W(o, 28), 0, 0);
     }
     void *r;
     int c = W(o, 16);
@@ -6430,7 +6431,7 @@ int f_06264c(void *o)
     } else {
         r = f_15c098((void *)W(W(o, 12), 4), 7, c);
     }
-    return f_129590(r, 0, 0);
+    return strtol(r, 0, 0);
 }
 
 /* @implements 0x065060 us f_065060
@@ -6550,11 +6551,11 @@ void f_0636fc(void *o)
 }
 
 /* @implements 0x063bec us f_063bec
-   WHAT IT DOES: asks the argument (virtual slot 24) for a double r; if f_164a28(r, 0.0) is non-zero divides the double at +8 by r, else prints it with iprintf and sets it to D_1a4d28. */
+   WHAT IT DOES: asks the argument (virtual slot 24) for a double r; if __eqdf2(r, 0.0) is non-zero divides the double at +8 by r, else prints it with iprintf and sets it to D_1a4d28. */
 void f_063bec(void *o, void *a)
 {
     double r = ((dfn_t *)*(void **)a)[24](a);
-    if (f_164a28(r, 0.0) != 0) {
+    if (__eqdf2(r, 0.0) != 0) {
         DBL(o, 8) = DBL(o, 8) / r;
     } else {
         iprintf(D_1a32dc, DBL(o, 8));
@@ -6963,7 +6964,7 @@ void *SwgHeapAlloc(unsigned n);
 void *f_05db08(unsigned n);
 void f_05daa4(void *self, void *a1);
 void f_05db44(void *);
-double f_1259cc(void);
+double drand48(void);
 int f_06b624(void *, void *, void *);
 void f_15f714(void *, void *);
 void f_15f6f8(void *);
@@ -7042,7 +7043,7 @@ struct Num {
     void *vt; int z; double d;
     static void *operator new(unsigned n) { return f_05db08(n); }
     static void operator delete(void *p) { f_05db44(p); }
-    Num() { double t = f_1259cc(); vt = (void *)D_1a4270; d = t; z = 0; }
+    Num() { double t = drand48(); vt = (void *)D_1a4270; d = t; z = 0; }
 };
 
 extern "C" {
@@ -7271,13 +7272,13 @@ Ref f_067788(char *o) {
 }
 
 extern double D_1a4d68;
-int f_164e34(double);
+int __fixdfsi(double);
 /* @implements 0x06ac38 us f_06ac38
    WHAT IT DOES: takes the slot-24 value of the +52 object, rounds it to an integer (floor, plus one when the fractional part is at least D_1a4d68) and returns a reference to a new integer object holding it. */
 Ref f_06ac38(char *o) {
     double d = vc(o);
     double fl = f_11be14(d);
-    int i = f_164e34(fl);
+    int i = __fixdfsi(fl);
     if (!(d - fl < D_1a4d68)) return Ref(new NumI(i + 1));
     return Ref(new NumI(i));
 }
@@ -7416,9 +7417,9 @@ extern unsigned *D_291690;
 void *f_153558(unsigned) __asm__("_Znaj");
 int SwgHeapSizeClass(int);
 void *memset(void *, int, unsigned);
-int f_046c8c(void *, int);
-void f_046de0a(void *, int, int, int, int, int, float, float, float, float) __asm__("f_046de0");
-void f_0477b0a(void *, int, int, int, int, int, float, float, float, float) __asm__("f_0477b0");
+int SwgMeasureText(void *, int);
+void f_046de0a(void *, int, int, int, int, int, float, float, float, float) __asm__("SwgDrawTextCentred");
+void f_0477b0a(void *, int, int, int, int, int, float, float, float, float) __asm__("SwgDrawText");
 void SwgHeapFree(void *);
 void f_15b670(void *);
 #define VC(o, k) ((*(void (***)(void *))(o))[k](o))
@@ -7427,8 +7428,8 @@ void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
 void f_118d04(int, int, int, int);
 void GuDrawArray(int, int, int, int, void *);
 void *memcpy(void *, const void *, unsigned);
-void f_021720(void) throw();
-void f_021750(void) throw();
+void BeginCallList(void) throw();
+void EndCallList(void) throw();
 void f_045400(void *) throw();
 void f_04559c(void *) throw();
 int f_0216d8(void) throw();
@@ -7438,10 +7439,10 @@ int f_0e7114(int, void *) throw();
 int f_045f8c(void *, void *, int, int) throw();
 
 
-/* @draft 0x04c3c8 us f_04c3c8
+/* @draft 0x04c3c8 us SpriteGroupMove
    WHAT IT DOES: offsets the four corner points of entry a1 by (x,y) and stores the scaled min x and max x. 
    Remaining difference (38 -> 22 words, w78, from reading the entry pointer then advancing it): the min/max tail shared with 0x04c278, 0x04c3c8, 0x04ca04, 0x04c910: (1) combine applies the distributive law to (hi + 1.0f) * (1/64) because it sees the 1.0 operand as a constant, giving hi*c + c; retail keeps the add with 1.0 loaded from its pool, so in retail combine did not see a constant there (cause not found; `/ 64.0f` gives the same bytes); (2) retail keeps the loaded f[2] as lo (f2) and a copy for hi (f0); ours copies for lo. Starting hi as a copy of lo (`hi = lo`) matches the first part but gives lo f0 / hi f2 (22 -> 29), reverted. */
-void f_04c3c8(char *s, int a1, float x, float y) {
+void SpriteGroupMove(char *s, int a1, float x, float y) {
     if (*(int *)(s + 32) < a1) return;
     char *e = *(char **)(s + 36);
     e += a1 * 172;
@@ -7462,15 +7463,15 @@ void f_04c3c8(char *s, int a1, float x, float y) {
     *(int *)(e + 84) = (int)((hi + 1.0f) / 64.0f);
 }
 
-/* @implements 0x04d548 us f_04d548
+/* @implements 0x04d548 us MovieDrawEntries
    WHAT IT DOES: runs the f_0216d8 bracketed pass over the entries of the 172-byte array, dispatching each by its flags to f_045f8c, f_0e7114 or f_0e71d4, then closes with f_0216e8. */
-void f_04d548(char *s) {
+void MovieDrawEntries(char *s) {
     int loc[4];
     int v, i;
     unsigned char *e;
-    f_021720();
+    BeginCallList();
     f_045400(loc);
-    f_021750();
+    EndCallList();
     e = *(unsigned char **)(s + 36);
     v = f_0216d8();
     for (i = 0; i < *(int *)(s + 32); i++, e += 172) {
@@ -7483,9 +7484,9 @@ void f_04d548(char *s) {
         }
     }
     f_0216e8(v);
-    f_021720();
+    BeginCallList();
     f_04559c(loc);
-    f_021750();
+    EndCallList();
 }
 
 /* @draft 0x04c278 us f_04c278
@@ -7513,10 +7514,10 @@ void f_04c278(char *s, int a1, float x, float y) {
     *(int *)(e + 84) = (int)((hi + 1.0f) / 64.0f);
     }
 }
-/* @draft 0x04bf6c us f_04bf6c
+/* @draft 0x04bf6c us SpriteGroupSetCorners
    WHAT IT DOES: loads the four corner points of entry a1 from the 16-byte records at a2 (floats plus truncated shorts), then stores the scaled min x at +80 and max x plus one at +84. 
    Remaining difference (56 -> 50 words, w78, from reading the entry pointer then advancing it): the min/max tail shared with 0x04c278, 0x04c3c8, 0x04ca04, 0x04c910: (1) combine applies the distributive law to (hi + 1.0f) * (1/64) because it sees the 1.0 operand as a constant, giving hi*c + c; retail keeps the add with 1.0 loaded from its pool, so in retail combine did not see a constant there (cause not found; `/ 64.0f` gives the same bytes); (2) retail keeps the loaded f[2] as lo (f2) and a copy for hi (f0); ours copies for lo. Starting hi as a copy of lo (`hi = lo`) matches the first part but gives lo f0 / hi f2 (22 -> 29), reverted. */
-void f_04bf6c(char *s, int a1, float *p) {
+void SpriteGroupSetCorners(char *s, int a1, float *p) {
     if (*(int *)(s + 32) >= a1) {
     char *e = *(char **)(s + 36);
     e += a1 * 172;
@@ -7612,7 +7613,8 @@ void f_04b724(char *s) {
 }
 
 /* @draft 0x049e0c us f_049e0c
-   WHAT IT DOES: positions and draws a text/glyph record: truncates the object's x and y at +48/+52, shifts x by the record's width (full for type 20, half for type 40) via f_046c8c, then draws through f_0477b0 (types 0/20/40) or f_046de0 with the object's four colour floats at +64..+76 scaled by the record's four bytes over 255. */
+   WHAT IT DOES: positions and draws a text/glyph record: truncates the object's x and y at +48/+52, shifts x by the record's width (full for type 20, half for type 40) via SwgMeasureText, then draws through SwgDrawText (types 0/20/40) or SwgDrawTextCentred with the object's four colour floats at +64..+76 scaled by the record's four bytes over 255.
+   Remaining difference (83/112, w78): retail keeps the truncated y in callee-saved $f20 across the SwgMeasureText call (mfc1 a2,$f20 at each draw call; frame 48), ours copies it to a GPR at once. regclass: y (pseudo 187) costs GR 4000, FP 4464 here, set by the frequencies of its two call-site uses. Written as a switch, y goes to $f20 and the frame is 48 as in retail, but the switch is lowered to a slti tree, while retail tests ==0, ==20, ==40 in a line (an if-chain); so the if-chain's branch probabilities differ from retail's by something not yet found. */
 void f_049e0c(char *s, unsigned char *r, int a2, char *o) {
     int x = (int)*(float *)(o + 48);
     int y = (int)*(float *)(o + 52);
@@ -7620,10 +7622,10 @@ void f_049e0c(char *s, unsigned char *r, int a2, char *o) {
     if (t == 0) {
         goto A;
     } else if (t == 20) {
-        x -= f_046c8c(*(void **)(s + 24), *(int *)r);
+        x -= SwgMeasureText(*(void **)(s + 24), *(int *)r);
         goto A;
     } else if (t == 40) {
-        x -= f_046c8c(*(void **)(s + 24), *(int *)r) / 2;
+        x -= SwgMeasureText(*(void **)(s + 24), *(int *)r) / 2;
         goto A;
     }
     f_046de0a(*(void **)(s + 24), x, y, *(int *)r, 480, *(int *)(s + 20),
@@ -7636,9 +7638,9 @@ A:
               *(float *)(o + 72) * ((float)r[22] / 255.0f), *(float *)(o + 76) * ((float)r[23] / 255.0f));
 }
 
-/* @draft 0x0451b4 us f_0451b4
+/* @draft 0x0451b4 us SwgHeapInit
    WHAT IT DOES: one-time init of the SWG player's heap: returns 1 when D_241000 is already set; otherwise allocates the a0-byte arena (f_153558), sets up the 10-bucket free-list table (memset), computes the aligned remaining size and publishes the arena globals, sets D_241000 and returns 0. */
-int f_0451b4(unsigned a0) {
+int SwgHeapInit(unsigned a0) {
     if (D_241000) return 1;
     void *p = f_153558(a0);
     D_241004 = p;
@@ -8297,8 +8299,8 @@ struct Cn { int a, b; float x, y; int c; };
 struct Gp { unsigned a, b, c, d; };
 struct Msg { int t; char c; };
 extern "C" {
-extern Gp D_24518c;
-extern char D_1d8910;
+extern Gp g_padReader;
+extern char g_pad;
 void f_04325c(void *);
 void f_04316c(void *);
 int f_04311c(void *);
@@ -8310,9 +8312,9 @@ void GuDrawArray(int, int, int, int, void *);
 void f_046620(void *, int);
 void f_0455e8(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, float, float, float, float);
 void f_0455cc(void *);
-void f_1166d4(int);
+void GuEnable(int);
 void f_11839c(int);
-void f_116898(int);
+void GuDisable(int);
 void f_0454d4(void *);
 void f_1181c0(unsigned);
 /* A PSP GU vertex of type 0x80019c (GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D). The
@@ -8422,12 +8424,12 @@ int DrawColorLines(int a0, unsigned *x, unsigned *y, unsigned *z, float *r, floa
    WHAT IT DOES: reads the pad state words and the stick axis, then sends one direction/command key code (w, x, a, d, e, c, s, f) through f_15bbac to the target held in a0 according to the held direction bits, followed by q, z, r and v for the button bits 0x1, 0x8, 0x100 and 0x200. */
 void f_04afc8(int *p) {
     Msg m;
-    unsigned s1 = D_24518c.d;
-    unsigned s5 = D_24518c.a;
-    unsigned s3 = D_24518c.c;
+    unsigned s1 = g_padReader.d;
+    unsigned s5 = g_padReader.a;
+    unsigned s3 = g_padReader.c;
     void *s4 = (void *)*p;
-    f_04325c(&D_1d8910);
-    int s2 = f_04320c(&D_1d8910);
+    f_04325c(&g_pad);
+    int s2 = f_04320c(&g_pad);
     int v1 = s2;
 #define SEND(ch) { m.t = 5; m.c = (ch); f_15bbac(s4, &m); }
     if (s1 & 0x10) goto W;
@@ -8458,11 +8460,11 @@ T:
 void f_04ad54(char *p) {
     if (p[24]) { f_04afc8((int *)p); return; }
     Msg m;
-        unsigned s5 = D_24518c.a;
-    unsigned s3 = D_24518c.c;
+        unsigned s5 = g_padReader.a;
+    unsigned s3 = g_padReader.c;
     void *s4 = (void *)*(int *)p;
-    f_04316c(&D_1d8910);
-    int s2 = f_04311c(&D_1d8910);
+    f_04316c(&g_pad);
+    int s2 = f_04311c(&g_pad);
     int v1 = s2;
 #define SEND(ch) { m.t = 5; m.c = (ch); f_15bbac(s4, &m); }
     if (s3 & 0x10) goto W;
@@ -8538,13 +8540,13 @@ void f_049b90(char *s2, char *s3, char *s1) {
         if (*(int *)(s2 + 28)) {
             void *o = s2 + 12;
             f_0455cc(o);
-            f_1166d4(10);
-            f_1166d4(1);
+            GuEnable(10);
+            GuEnable(1);
             f_11839c(0);
             void **obj = *(void ***)(s2 + 28);
             ((void (*)(void *, int))((void **)*obj)[7])(obj, (int)*(float *)(s1 + 84));
-            f_116898(10);
-            f_116898(1);
+            GuDisable(10);
+            GuDisable(1);
             f_0454d4(o);
         }
         return;
@@ -12160,7 +12162,7 @@ static inline float VSin(float a) {
 extern "C" {
 void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
-int f_15a754(void *);
+int SwgDataIsValid(void *);
 void f_04e694(void *, void *);
 void f_15b170(void *, void *, void *, void *, void *, void *, void *, int, int);
 void f_15ba88(void *);
@@ -12181,12 +12183,12 @@ int f_07dacc(int, int, void *, int);
 void f_0463a4(void *, int, int, int, int, int, int, int, int, int, int, float, float, float, float);
 extern float D_1a2b10, D_1a2b50, D_1a2b54, D_1a2b58, D_1a2b7c, D_1a2b80, D_1a2b84, D_1a2b88, D_1a2b8c, D_1a2b90;
 
-/* @draft 0x04a648 us f_04a648
+/* @draft 0x04a648 us SwgMovieCreate
    WHAT IT DOES: builds a player movie instance: allocates its three holder objects (when not supplied), creates the 332-byte movie object, optionally builds a 68-byte text-style record with five 16-byte entries from two constant tables, and copies the two index arrays of the source data into the holder.
    Remaining difference: transcribed with plain pointer arithmetic; exception landing pads and exact register allocation not reproduced. */
-int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char *t2) {
+int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1, char *t2) {
     f_04b724(out);
-    if (!data || !f_15a754(data)) return 0;
+    if (!data || !SwgDataIsValid(data)) return 0;
     int *s6 = (int *)SwgHeapAlloc(80);
     s6[0] = (int)&D_1a3958;
     Y<int>(s6, 16) = 0; Y<int>(s6, 20) = 0; Y<int>(s6, 24) = 0;
@@ -12328,10 +12330,10 @@ int f_04a648(char *out, char *data, int x, int unused, char *t0, char *t1, char 
     return 1;
 }
 
-/* @draft 0x047248 us f_047248
+/* @draft 0x047248 us SwgDrawTextScaled
    WHAT IT DOES: lays out and emits one line of text glyph quads: looks up (or loads, via f_07dacc) the font page for key a3/a4 in a 20-entry cache of the context, then walks the font's groups and their 16-byte glyph entries, scaling widths by sx, accumulating a justified x position and a running maximum y, and calls f_0463a4 for each glyph; returns 1, or 0 if w>=481 or the load fails.
    Remaining difference: not yet scored against retail register allocation. */
-int f_047248(char *ctx, int w, int ox, int key, int key2, int *tab, float sx, float sy, float c1, float c2, float c3, float c4) {
+int SwgDrawTextScaled(char *ctx, int w, int ox, int key, int key2, int *tab, float sx, float sy, float c1, float c2, float c3, float c4) {
     if (!(w < 481)) return 0;
     int a7 = Y<int>(ctx, 0);
     int idx = Y<int>(ctx, 20);
@@ -13242,7 +13244,7 @@ int f_055a98(char *self, void *arg) {
 namespace swg9a {
 template <class T> static inline T &Y(void *p, int o) { return *(T *)((char *)p + o); }
 extern "C" {
-void f_023198(int, int);
+void SendTextureToGe(int, int);
 void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
 void f_1181c0(unsigned);
 void GuDrawArray(int, int, int, int, void *);
@@ -13255,7 +13257,7 @@ int f_07dacc(void *, int, int, int);
 void f_0463a4(float, float, float, float, void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 void *memcpy(void *, const void *, unsigned);
-void *f_02347c(int);
+void *FindTextureInfo(int);
 int f_0e7114(int, void *);
 int f_0e71d4(int, void *);
 int f_0cb3f4(int, int, void *, int);
@@ -13270,7 +13272,7 @@ extern int D_1a3958, D_1a3a40, D_1a3a10, D_1a39d0, D_1a3810, D_1a3760, D_1a3698,
 void f_126f1c(char *);
 void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
-int f_15a754(void *);
+int SwgDataIsValid(void *);
 void f_04e694(void *, void *);
 void f_15b170(void *, void *, void *, void *, void *, void *, void *, int, int);
 void f_15ba88(void *);
@@ -13281,14 +13283,14 @@ void f_04ea4c(void *, void *, void *);
 void f_04e74c(void *, int);
 
 /* @draft 0x0455e8 us f_0455e8
-   WHAT IT DOES: unless the index argument (the last integer, after the twenty 16-bit values) is -1, packs the four trailing float components into one 32-bit color, calls f_023198 with the index, builds a 40-byte record of twenty 16-bit values stored as low/high byte pairs, passes the color to f_1181c0, submits the record with GuDrawArray and returns 0. */
+   WHAT IT DOES: unless the index argument (the last integer, after the twenty 16-bit values) is -1, packs the four trailing float components into one 32-bit color, calls SendTextureToGe with the index, builds a 40-byte record of twenty 16-bit values stored as low/high byte pairs, passes the color to f_1181c0, submits the record with GuDrawArray and returns 0. */
 int f_0455e8(int x0, unsigned short p1, unsigned short p2, unsigned short p3, unsigned short p4, unsigned short p5, unsigned short p6, unsigned short p7, unsigned short p8, unsigned short p9, unsigned short p10, unsigned short p11, unsigned short p12, unsigned short p13, unsigned short p14, unsigned short p15, unsigned short p16, unsigned short p17, unsigned short p18, unsigned short p19, unsigned short p20, int idx, float r, float g, float b, float a) {
     if (idx != -1) {
         unsigned c = cvp(r) & 0xff;
         c |= (cvp(g) & 0xff) << 8;
         c |= (cvp(b) & 0xff) << 16;
         c |= cvp(a) << 24;
-        f_023198(idx, 0);
+        SendTextureToGe(idx, 0);
         char *o = (char *)AllocFrameData(40);
 #define PR(p, lo, hi) Y<unsigned char>(o, lo) = (p); Y<unsigned char>(o, hi) = (p) >> 8;
         PR(p1, 4, 5) PR(p2, 6, 7) PR(p3, 8, 9) PR(p4, 0, 1) PR(p5, 2, 3) PR(p6, 14, 15) PR(p7, 16, 17)
@@ -13304,7 +13306,7 @@ int f_0455e8(int x0, unsigned short p1, unsigned short p2, unsigned short p3, un
 
 /* @draft 0x045f8c us f_045f8c
    Remaining difference: retail advances the list pointer after every word; the draft lets the compiler merge the increments.
-   WHAT IT DOES: writes GE display-list words for one drawable entry: lets f_0e7114 or f_0e71d4 emit its own commands for entry types 1 and 2, emits the blend-state words when the cached mode changes, selects texture/palette words through f_02347c and f_0cb3f4 when the cached texture differs, then copies the 80-byte vertex block to a new buffer and emits its vertex-address words and either a per-index or a ranged draw command list; returns the advanced list pointer. */
+   WHAT IT DOES: writes GE display-list words for one drawable entry: lets f_0e7114 or f_0e71d4 emit its own commands for entry types 1 and 2, emits the blend-state words when the cached mode changes, selects texture/palette words through FindTextureInfo and f_0cb3f4 when the cached texture differs, then copies the 80-byte vertex block to a new buffer and emits its vertex-address words and either a per-index or a ranged draw command list; returns the advanced list pointer. */
 int f_045f8c(int *st, char *e, int *tbl, int dl) {
     int *p;
     if (e[164] == 1) dl = f_0e7114(dl, e);
@@ -13324,7 +13326,7 @@ int f_045f8c(int *st, char *e, int *tbl, int dl) {
     if (st[0] != *(int *)(e + 124)) {
         int *c = *(int **)(e + 124);
         int *d = c;
-        if (*(int *)(e + 132)) d = (int *)f_02347c(tbl[*(int *)(e + 132)]);
+        if (*(int *)(e + 132)) d = (int *)FindTextureInfo(tbl[*(int *)(e + 132)]);
         if (*(int *)(e + 156)) p = (int *)f_0cb3f4(*(int *)(e + 156), *(int *)(e + 160), d, (int)p);
         unsigned w = d[55];
         if (w) { *p++ = ((w >> 24) & 0xf) << 16 | 0x10000000; *p++ = (w & 0xffffff) | 0x0a000000; }
@@ -13357,10 +13359,10 @@ int f_045f8c(int *st, char *e, int *tbl, int dl) {
 }
 
 
-/* @draft 0x046de0 us f_046de0
-   WHAT IT DOES: like f_0477b0 but centres each group: for every group of 16-byte entries it sums the halfword spans (end - start), starts x at x minus half that width, and draws the entries with f_0463a4; keeps the running maximum row bottom (falling back to the previous group's when zero) and starts the next group one row below it; returns 1 on success, 0 otherwise.
+/* @draft 0x046de0 us SwgDrawTextCentred
+   WHAT IT DOES: like SwgDrawText but centres each group: for every group of 16-byte entries it sums the halfword spans (end - start), starts x at x minus half that width, and draws the entries with f_0463a4; keeps the running maximum row bottom (falling back to the previous group's when zero) and starts the next group one row below it; returns 1 on success, 0 otherwise.
    Remaining difference: volatile locals only approximate the retail stack-resident variables; the argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int f_046de0(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a) {
+int SwgDrawTextCentred(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a) {
     char *volatile s = s0; int *volatile tbl = tbl0;
     void *o = *(void **)s;
     int it[4];
@@ -13427,10 +13429,10 @@ int f_046de0(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float 
 }
 
 
-/* @draft 0x0477b0 us f_0477b0
+/* @draft 0x0477b0 us SwgDrawText
    WHAT IT DOES: unless x exceeds 480, loads (or reuses the cached) clip record for the key pair through f_07dacc, advances the ring index (20 slots), then walks the record's groups of 16-byte entries, switching the lookup via f_04637c whenever the thousands digit of a halfword changes, and draws each entry with f_0463a4 using the given colour; returns 1 on success, 0 otherwise.
    Remaining difference: volatile locals only approximate the retail stack-resident variables; the three argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int f_0477b0(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a) {
+int SwgDrawText(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a) {
     char *volatile s = s0; int *volatile tbl = tbl0;
     void *o = *(void **)s;
     int it[4];
@@ -13490,7 +13492,7 @@ int f_0477b0(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float 
 
 
 /* @draft 0x047b84 us f_047b84
-   WHAT IT DOES: like f_0477b0 with an extra per-group x offset array: unless x exceeds 480, loads (or reuses the cached) clip record for the key pair through f_07dacc, advances the ring index, then draws each group's 16-byte entries with f_0463a4 shifted by x plus the group's offset, starting each next group one row below the running maximum bottom; returns 1 on success, 0 otherwise.
+   WHAT IT DOES: like SwgDrawText with an extra per-group x offset array: unless x exceeds 480, loads (or reuses the cached) clip record for the key pair through f_07dacc, advances the ring index, then draws each group's 16-byte entries with f_0463a4 shifted by x plus the group's offset, starting each next group one row below the running maximum bottom; returns 1 on success, 0 otherwise.
    Remaining difference: volatile locals only approximate the retail stack-resident variables; the argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
 int f_047b84(char *s0, int x, int y, int key, int *xs, int k2, int *tbl0, float r, float g, float b, float a) {
     char *volatile s = s0; int *volatile tbl = tbl0;
@@ -13622,10 +13624,10 @@ int f_047f7c(char *s0, int x, int y, int key, int k2, int *tbl0, float sx, float
     return 1;
 }
 
-/* @draft 0x048410 us f_048410
-   WHAT IT DOES: like f_0477b0 but fades the alpha: each entry multiplies the running alpha by (lim - t) clamped to 0..D_1a2b14, where t grows by step per entry, before drawing it with f_0463a4; returns 1 on success, 0 otherwise.
+/* @draft 0x048410 us SwgDrawTextFading
+   WHAT IT DOES: like SwgDrawText but fades the alpha: each entry multiplies the running alpha by (lim - t) clamped to 0..D_1a2b14, where t grows by step per entry, before drawing it with f_0463a4; returns 1 on success, 0 otherwise.
    Remaining difference: volatile locals only approximate the retail stack-resident variables; the argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int f_048410(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a, float lim, float step) {
+int SwgDrawTextFading(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a, float lim, float step) {
     float t = 0;
     char *volatile s = s0; int *volatile tbl = tbl0;
     void *o = *(void **)s;
@@ -13766,10 +13768,10 @@ int f_048838(char *s0, int x, int y, int key, int k2, int *tbl0, float sx, float
     return 1;
 }
 
-/* @draft 0x048d1c us f_048d1c
+/* @draft 0x048d1c us SwgDrawTextScrolling
    WHAT IT DOES: scrolling clipped text: unless x exceeds 480, loads (or reuses the cached) clip record, measures the total width of its entries plus pad, wraps the scroll float at *scroll into (-width, 0], and draws each 16-byte entry with f_0463a4 shifted by x plus the scroll, wrapping it around the width and clipping it against the window [x, x + k2) (entries wholly outside are skipped); returns 1 on success, 0 otherwise.
    Remaining difference: unwritten stack slots of the f_0463a4 call passed as zero; the retail keeps the four rectangle values in stack slots. */
-int f_048d1c(char *s, int x, int y, int key, int k2, int pad, int *tbl, float *scroll, float r, float g, float b, float a) {
+int SwgDrawTextScrolling(char *s, int x, int y, int key, int k2, int pad, int *tbl, float *scroll, float r, float g, float b, float a) {
     void *o = *(void **)s;
     int it[4];
     if (x > 480) return 0;
@@ -13826,10 +13828,10 @@ int f_048d1c(char *s, int x, int y, int key, int k2, int pad, int *tbl, float *s
     return 1;
 }
 
-/* @draft 0x049188 us f_049188
+/* @draft 0x049188 us SwgDrawTextScrollingLine
    WHAT IT DOES: scrolling clipped text: unless x exceeds 480, loads (or reuses the cached) clip record, measures the total width of its entries (the vertical origin comes from the first entry) plus pad, wraps the scroll float at *scroll into (-width, 0], and draws each 16-byte entry with f_0463a4 shifted by x plus the scroll , wrapping it around the width and clipping it against the window [L, L + k2) (entries wholly outside are skipped); returns 1 on success, 0 otherwise.
    Remaining difference: unwritten stack slots of the f_0463a4 call passed as zero; the retail keeps the four rectangle values in stack slots. */
-int f_049188(char *s, int x, int y, int key, int L, int k2, int pad, int *tbl, float *scroll, float r, float g, float b, float a) {
+int SwgDrawTextScrollingLine(char *s, int x, int y, int key, int L, int k2, int pad, int *tbl, float *scroll, float r, float g, float b, float a) {
     void *o = *(void **)s;
     int it[4];
     if (x > 480) return 0;
@@ -13887,7 +13889,7 @@ int f_049188(char *s, int x, int y, int key, int L, int k2, int pad, int *tbl, f
 }
 
 /* @draft 0x049600 us f_049600
-   WHAT IT DOES: scaled scrolling clipped text: like f_048d1c but the entry widths are scaled by sx and heights by sy (the total width, positions and clip adjustments all use the scaled values; the vertical origin comes from the first entry), wrapping the scroll float at *scroll and clipping each entry against [x, x + k2) before drawing it with f_0463a4; returns 1 on success, 0 otherwise.
+   WHAT IT DOES: scaled scrolling clipped text: like SwgDrawTextScrolling but the entry widths are scaled by sx and heights by sy (the total width, positions and clip adjustments all use the scaled values; the vertical origin comes from the first entry), wrapping the scroll float at *scroll and clipping each entry against [x, x + k2) before drawing it with f_0463a4; returns 1 on success, 0 otherwise.
    Remaining difference: unwritten stack slots of the f_0463a4 call passed as zero. */
 int f_049600(char *s, int x, int y, int key, int k2, int pad, int *tbl, float *scroll, float sx, float sy, float r, float g, float b, float a) {
     void *o = *(void **)s;
@@ -14012,12 +14014,12 @@ void f_049fcc(char *s, char *src, float *m) {
 #undef EN
 
 /* @draft 0x04b9c4 us f_04b9c4
-   WHAT IT DOES: builds a player movie instance from an SWG file image: rejects a missing or invalid file (printing the NotSWGFILE message), allocates the parser state and the three always-new holder objects, creates the 332-byte movie object with f_15b170, builds a 400-byte extension record when the movie flags say so, attaches a 68-byte text-style record when the named clip is found, resolves the array of texture handles through f_02347c and stores the movie, the handle array and the extra argument into the owner; returns 1.
+   WHAT IT DOES: builds a player movie instance from an SWG file image: rejects a missing or invalid file (printing the NotSWGFILE message), allocates the parser state and the three always-new holder objects, creates the 332-byte movie object with f_15b170, builds a 400-byte extension record when the movie flags say so, attaches a 68-byte text-style record when the named clip is found, resolves the array of texture handles through FindTextureInfo and stores the movie, the handle array and the extra argument into the owner; returns 1.
    Remaining difference: transcribed with plain pointer arithmetic; exception landing pads and exact register allocation not reproduced. */
 int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
     f_04b724(out);
     if (!data) return 0;
-    if (!f_15a754(data)) {
+    if (!SwgDataIsValid(data)) {
         f_126f1c(D_1a2c1c);
         return 0;
     }
@@ -14099,7 +14101,7 @@ int f_04b9c4(char *out, char *data, int *tex, int a3, int a4) {
         if (((Y<int>(mm, 4) - Y<int>(m, 40)) >> 2) * (int)0xaaaaaaab > 0) {
             int *q = tex;
             do {
-                *q = (int)f_02347c(*q);
+                *q = (int)FindTextureInfo(*q);
                 i++;
                 q++;
             } while (i < ((Y<int>(mm, 4) - Y<int>(m, 40)) >> 2) * (int)0xaaaaaaab);
@@ -14619,10 +14621,10 @@ int f_06297c(char *self, Ar9 *a, Hd9 *val) {
   return 1;
 }
 
-int f_129590(void *, int, int);
+int strtol(void *, int, int);
 void f_05dbf4(void *, void *, void *);
 /* @draft 0x0626ec us f_0626ec
-   WHAT IT DOES: looks the key argument up with f_05dbf4 and returns a copy of the found counted handle; when nothing is found it parses the key's name (the string of a temporary name object, terminated in place, converted with f_129590 base 0) into a slot index and returns a copy of the handle at that index in the slot vector at +24, or, when the index is past the end, a fresh handle around a new 8-byte default object (vtable D_1a4110).
+   WHAT IT DOES: looks the key argument up with f_05dbf4 and returns a copy of the found counted handle; when nothing is found it parses the key's name (the string of a temporary name object, terminated in place, converted with strtol base 0) into a slot index and returns a copy of the handle at that index in the slot vector at +24, or, when the index is past the end, a fresh handle around a new 8-byte default object (vtable D_1a4110).
    Remaining difference: not scored beyond the draft; landing pads and register allocation unchecked. */
 Hd9 f_0626ec(char *self, Ar9 *a) {
   Hh9 t;
@@ -14639,7 +14641,7 @@ Hd9 f_0626ec(char *self, Ar9 *a) {
     Ob9 o(&tmp);
     char *str = o.s.p;
     *(str + ((int *)str)[-3]) = D_1a4d14;
-    idx = f_129590(str, 0, 0);
+    idx = strtol(str, 0, 0);
   }
   Hv9 *v = (Hv9 *)(self + 24);
   if (idx < (unsigned)(v->e - v->b)) return v->b[idx];
