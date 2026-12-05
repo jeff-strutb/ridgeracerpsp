@@ -7,15 +7,15 @@
 
 /* The speed unit conversion and the camera tuning set elsewhere. */
 extern float g_speedUnitFactor;
-extern float D_1d5d74; /* how near a car must be to the point to zoom */
-extern float D_1d5d78; /* the distance of full zoom */
-extern float D_1d5d7c; /* the zoom curve */
-extern float D_1d5d80; /* the sway's time step */
-extern float D_1d5d84; /* the zoom's decay */
-extern float D_1d5d88; /* the sway's angle scale */
+extern float g_burialZoomRange; /* how near a car must be to the point to zoom */
+extern float g_burialFullZoomRange; /* the distance of full zoom */
+extern float g_burialZoomCurve; /* the zoom curve */
+extern float g_burialSwayStep; /* the sway's time step */
+extern float g_burialZoomDecay; /* the zoom's decay */
+extern float g_burialSwayAmplitude; /* the sway's angle scale */
 extern float g_camTimeScale;
-extern float D_27ecec, D_27ecf0;
-extern float D_1d5d8c; /* how close a car must come to a point's camera to be in view */
+extern float g_burialFastSpeed, g_burialSlowSpeed;
+extern float g_burialInViewRange; /* how close a car must come to a point's camera to be in view */
 
 namespace CamCtrl {
 
@@ -53,12 +53,12 @@ struct Vec4 {
 struct BCar {
     char p0[144];
     Vec4 pos;
-    Vec4 m160;    /* the velocity */
+    Vec4 velocity;    /* the velocity */
     char p176[1968];
     const Vec4 &Pos() const { return pos; }
-    float m2144;  /* distance along the course */
+    float courseDistance;  /* distance along the course */
     char p2148[64];
-    int m2212;    /* the car's setting */
+    int lapsDone;    /* the car's setting */
 };
 
 struct V3 {
@@ -87,7 +87,7 @@ struct BPoint {
     V3 at;
     float fov;
     char p28[24];
-    int m52;      /* the point is in use */
+    int inUse;      /* the point is in use */
     char p56[4];
 };
 
@@ -114,32 +114,28 @@ struct BView {
         Quad eye;
     };
     char p16[464];
-    float m480;   /* lens angle */
+    float halfFov;   /* lens angle */
     char p484[4];
-    float m488;   /* far distance */
+    float nearDistance;   /* the near clip distance (Start sets it to 300) */
     char p492[4];
-    float m496;   /* lens scale */
+    float lensScale;   /* lens scale */
     char p500[72];
-    int m572;
+    int lapsDone;
     char p576[32];
-    V3 m608;       /* the look angles */
+    V3 lookAngles;       /* the look angles */
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    Quad m688;     /* the eye, kept */
-    float m704;
-    float m708;
+    Quad eyeKept;     /* the eye, kept */
+    float coursePos;
+    float fov;
 };
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
-    int f_0e23d0(float x, float z);
-    int f_0e2690(int pos);
-    int f_0e2448(int a, int b, float x, float z);
-    void f_0e2f9c(int area, int *out, float *at, float x, float z);
     int m0;
 };
 struct MapMgr {
@@ -163,20 +159,24 @@ struct Arm {
 struct CamSway {
     int n;
     Arm arm[16];
-    float m196;
-    float m200;
+    float swayX;
+    float swayY;
 
-    void f_0f3f30();
-    void f_0f411c(float t);
+    void SetDefault();
+    void Step(float t);
 };
 
 extern CamCtrl::MapMgr g_mapManager;
 
 extern "C" {
+int _ZN11CourseAreas16FindNearestPointEff(CamCtrl::CourseAreas *areas, float x, float z);
+int _ZN11CourseAreas9WrapIndexEi(CamCtrl::CourseAreas *areas, int pos);
+int _ZN11CourseAreas23FindNearestPointBetweenEiiff(CamCtrl::CourseAreas *areas, int a, int b, float x, float z);
+void _ZN11CourseAreas13ProjectOnRoadEiPfS0_ff(CamCtrl::CourseAreas *areas, int area, int *out, float *at, float x, float z);
+CamCtrl::M34 *_ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
+CamCtrl::M34 *_ZN5Mat3411RotatePlaneE5Angleii(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void SetLensSetting(int n, CamCtrl::BView *v);
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
-CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
-CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 float TanRational(float a);
 float Vec3LengthInl(CamCtrl::Vec4 *v);
@@ -203,7 +203,7 @@ public:
     virtual void ApplyToView();
     virtual void Step() {}
     virtual void Stop();
-    int f_0f2de8();
+    int IsFollowedCarInView();
 
     BView *View() { return (BView *)param.v[0]; }
     BCar *Car() { return (BCar *)param.v[2]; }
@@ -212,9 +212,9 @@ public:
     BPoint *table;
     BPoint *cur;
     CamSway sway;   /* 36 */
-    float m240;     /* the zoom */
+    float zoom;     /* the zoom */
     char p244[4];
-    float m248;
+    float pointCourseDistance;
 };
 
 /* @implements 0x0f27b4 us _ZN7CamCtrl10CCamBurial3SetEPKNS_8CamParamE
@@ -238,15 +238,15 @@ void CCamBurial::Reset()
 /* @implements 0x0f2814 us _ZN7CamCtrl10CCamBurial5StartEPi
    WHAT IT DOES: Starts the camera at point *arg: marks the view, resets the sway, puts lens
    setting 2 on the view, places it at the point with the point's lens angle (and its scale),
-   gives it the point's look angles with a far distance of 300 and the area under the point,
+   gives it the point's look angles with a near distance of 300 and the area under the point,
    marks the previous camera's view, clears the zoom, and finds the course area around the
    followed car (1000 either side of it) that the point looks onto. */
 void CCamBurial::Start(int *arg)
 {
     BView *v = View();
-    v->m668 = 1;
-    v->m672 = 0;
-    sway.f_0f3f30();
+    v->lens = 1;
+    v->firstPerson = 0;
+    sway.SetDefault();
     cur = &table[*arg];
     SetLensSetting(2, View());
     BPoint *e = cur;
@@ -254,32 +254,32 @@ void CCamBurial::Start(int *arg)
     w->pos.x = e->pos.x;
     w->pos.y = e->pos.y;
     w->pos.z = e->pos.z;
-    w->m480 = e->fov * 0.5f * 0.5f;
-    w->m496 = 1.0f / TanRational(w->m480);
+    w->halfFov = e->fov * 0.5f * 0.5f;
+    w->lensScale = 1.0f / TanRational(w->halfFov);
     CourseAreas *areas = g_mapManager.Areas();
     BPoint *f = cur;
     BView *u = View();
-    u->m608.x = f->at.x;
-    u->m608.y = f->at.y;
-    u->m608.z = f->at.z;
-    u->m488 = 300.0f;
-    int ar = areas->f_0e23d0(f->pos.x, f->pos.z);
+    u->lookAngles.x = f->at.x;
+    u->lookAngles.y = f->at.y;
+    u->lookAngles.z = f->at.z;
+    u->nearDistance = 300.0f;
+    int ar = _ZN11CourseAreas16FindNearestPointEff(areas, f->pos.x, f->pos.z);
     BView *t = View();
     BView *o = (BView *)param.v[1];
-    u->m704 = ar;
-    t->m664 = 1;
-    t->m660 = 2;
-    m240 = 0;
+    u->coursePos = ar;
+    t->cameraCut = 1;
+    t->cameraMode = 2;
+    zoom = 0;
     if (o)
-        o->m660 = -1;
-    int d = (int)((BCar *)param.v[2])->m2144;
+        o->cameraMode = -1;
+    int d = (int)((BCar *)param.v[2])->courseDistance;
     int lo = d - 1000;
     int hi = d + 1000;
-    lo = areas->f_0e2690(lo);
-    hi = areas->f_0e2690(hi);
+    lo = _ZN11CourseAreas9WrapIndexEi(areas, lo);
+    hi = _ZN11CourseAreas9WrapIndexEi(areas, hi);
     int out[4];
-    m248 = areas->f_0e2448(lo, hi, cur->pos.x, cur->pos.z);
-    areas->f_0e2f9c((int)m248, out, &m248, cur->pos.x, cur->pos.z);
+    pointCourseDistance = _ZN11CourseAreas23FindNearestPointBetweenEiiff(areas, lo, hi, cur->pos.x, cur->pos.z);
+    _ZN11CourseAreas13ProjectOnRoadEiPfS0_ff(areas, (int)pointCourseDistance, out, &pointCourseDistance, cur->pos.x, cur->pos.z);
 }
 
 /* @implements 0x0f29e0 us _ZN7CamCtrl10CCamBurial11ApplyToViewEv
@@ -295,7 +295,7 @@ void CCamBurial::ApplyToView()
     Vec4 p, d;
     BPoint *e = cur;
     Vec4 at(e->pos.x, e->pos.y, e->pos.z);
-    float best = D_1d5d74;
+    float best = g_burialZoomRange;
     BCar *near = Car();
     for (int i = 0; i < param.v[4]; i++) {
         p = Cars()[i]->Pos();
@@ -306,55 +306,55 @@ void CCamBurial::ApplyToView()
             near = Cars()[i];
         }
     }
-    if (best < D_1d5d74) {
-        best -= D_1d5d78;
+    if (best < g_burialZoomRange) {
+        best -= g_burialFullZoomRange;
         if (best < 0.0f) {
             best = 1.0f;
         } else {
-            best /= D_1d5d74 - D_1d5d78;
+            best /= g_burialZoomRange - g_burialFullZoomRange;
             best = 1.0f - best;
-            best *= D_1d5d7c * best;
+            best *= g_burialZoomCurve * best;
         }
-        float r = Vec3LengthInl(&near->m160) - D_27ecf0;
+        float r = Vec3LengthInl(&near->velocity) - g_burialSlowSpeed;
         if (!(r < 0.0f)) {
-            r /= D_27ecec - D_27ecf0;
+            r /= g_burialFastSpeed - g_burialSlowSpeed;
             if (r > 1.0f)
                 r = 1.0f;
             best *= r;
             if (best > 1.0f)
                 best = 1.0f;
-            if (m240 < best)
-                m240 = best;
+            if (zoom < best)
+                zoom = best;
         }
     }
     Vec4 eye(cur->pos.x, cur->pos.y, cur->pos.z);
-    float *sw = &sway.m196;
-    sway.f_0f411c(D_1d5d80 * g_camTimeScale);
-    float amp = (m240 + 0.01f) * 3.1415927f * D_1d5d88;
+    float *sw = &sway.swayX;
+    sway.Step(g_burialSwayStep * g_camTimeScale);
+    float amp = (zoom + 0.01f) * 3.1415927f * g_burialSwayAmplitude;
     M34 m;
-    f_09ff44(&m);
-    f_0a082c(&m, Rad(cur->at.z).a, 0, 1);
-    f_0a082c(&m, Rad(amp * sway.m196 + cur->at.x).a, 1, 2);
-    f_0a082c(&m, Rad(amp * sw[1] + cur->at.y).a, 2, 0);
+    _ZN5Mat3411SetIdentityEv(&m);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(cur->at.z).a, 0, 1);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(amp * sway.swayX + cur->at.x).a, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(amp * sw[1] + cur->at.y).a, 2, 0);
     Vec4 out;
     BView *v = View();
     Mat34ToEulerDup(&out, &m, 4);
     BPoint *g = cur;
-    v->m608.x = out.x;
-    v->m608.y = out.y;
-    v->m608.z = out.z;
-    m240 *= D_1d5d84;
+    v->lookAngles.x = out.x;
+    v->lookAngles.y = out.y;
+    v->lookAngles.z = out.z;
+    zoom *= g_burialZoomDecay;
     BView *u = View();
     u->pos.x = eye.x;
     u->pos.y = eye.y;
     u->pos.z = eye.z;
-    u->m480 = g->fov * 0.5f * 0.5f;
-    u->m496 = 1.0f / TanRational(u->m480);
+    u->halfFov = g->fov * 0.5f * 0.5f;
+    u->lensScale = 1.0f / TanRational(u->halfFov);
     BView *w = View();
     BCar *c = Car();
-    w->m572 = c->m2212;
-    w->m688 = w->eye;
-    w->m708 = w->m480 + w->m480;
+    w->lapsDone = c->lapsDone;
+    w->eyeKept = w->eye;
+    w->fov = w->halfFov + w->halfFov;
 }
 
 /* @implements 0x0f2de0 us _ZN7CamCtrl10CCamBurial4StopEv
@@ -363,17 +363,17 @@ void CCamBurial::Stop()
 {
 }
 
-/* @implements 0x0f2de8 us _ZN7CamCtrl10CCamBurial8f_0f2de8Ev
+/* @implements 0x0f2de8 us _ZN7CamCtrl10CCamBurial19IsFollowedCarInViewEv
    WHAT IT DOES: Returns 1 when a point is chosen, in use, and the followed car is closer to
    its camera than the in-view distance. */
-int CCamBurial::f_0f2de8()
+int CCamBurial::IsFollowedCarInView()
 {
     BPoint *e = cur;
-    if (e && e->m52) {
+    if (e && e->inUse) {
         Vec4 p = ((BCar *)param.v[2])->Pos();
         Vec4 q(e->pos.x, e->pos.y, e->pos.z);
         p -= q;
-        if (Vec3LengthInl(&p) < D_1d5d8c)
+        if (Vec3LengthInl(&p) < g_burialInViewRange)
             return 1;
     }
     return 0;
@@ -382,8 +382,8 @@ int CCamBurial::f_0f2de8()
 }
 
 /* The camera's speed tuning, in run time units. */
-float D_27ecec = g_speedUnitFactor * 105.0f;
-float D_27ecf0 = g_speedUnitFactor * 75.0f;
+float g_burialFastSpeed = g_speedUnitFactor * 105.0f;
+float g_burialSlowSpeed = g_speedUnitFactor * 75.0f;
 
 /* @implements 0x0f2eac us __static_initialization_and_destruction_0
    WHAT IT DOES: Converts the camera's tuning values at start up. */

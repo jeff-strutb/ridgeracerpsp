@@ -60,9 +60,9 @@ float LookupSizeCurve(float x)
     return LookupCurve(&g_burstCurves[0], x);
 }
 
-/* @implements 0x0e422c us f_0e422c
+/* @implements 0x0e422c us LookupUnusedBurstCurve
    WHAT IT DOES: Looks up the second fixed curve. */
-float f_0e422c(float x)
+float LookupUnusedBurstCurve(float x)
 {
     return LookupCurve(&g_burstCurves[1], x);
 }

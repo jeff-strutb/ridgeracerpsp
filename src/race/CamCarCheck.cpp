@@ -60,45 +60,40 @@ struct CCar {
     char p160[48];
     float q[4];       /* 208, the orientation */
     char p224[1920];
-    float m2144;
+    float courseDistance;
     char p2148[64];
-    int m2212;
+    int lapsDone;
 };
 
 /* The view the camera drives. */
 struct CView {
     CPos eye;
     char p16[464];
-    float m480;   /* lens angle */
+    float halfFov;   /* lens angle */
     char p484[12];
-    float m496;   /* lens scale */
+    float lensScale;   /* lens scale */
     char p500[72];
-    int m572;
+    int lapsDone;
     char p576[32];
-    float m608, m612, m616;
+    float angleX, angleY, angleZ;
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    CPos m688;
-    float m704;
-    float m708;
+    CPos eyeKept;
+    float coursePos;
+    float fov;
     char p712[32];
-    float m744;
+    float followDistance;
 };
 
 /* The pad: held buttons and the pressure of the analog keys. */
 struct CPad {
     char p0[16];
-    int m16;          /* held buttons */
-    char p20[8];
-    unsigned short m28;
-    char p30[2];
-    unsigned short m32;
-    char p34[18];
-    unsigned short m52, m54, m56, m58, m60, m62, m64, m66;
+    int repeat;       /* the inputs newly pressed or repeating (cross 0x1000) */
+    unsigned short level[24];   /* the pressure of each input; 16 and 17 are the stick's up and down */
 };
 
 }
@@ -109,11 +104,11 @@ extern "C" {
 void SetLensSetting(int n, CamCtrl::CView *v);
 float TanRational(float a);
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
-void f_09b394(CamCtrl::Angle a, float *x, float *y);
+void Rotate2D(CamCtrl::Angle a, float *x, float *y);
 CamCtrl::Vec4 QuatRotateVector(void *m, CamCtrl::Vec4 *v);
-CamCtrl::M34 *f_09ff44(CamCtrl::M34 *m);
+CamCtrl::M34 *_ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
 float Atan2Poly(float y, float x);
-CamCtrl::M34 *f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
+CamCtrl::M34 *_ZN5Mat3411RotatePlaneE5Angleii(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
 }
 
@@ -169,17 +164,17 @@ void CCamCarCheck::Reset()
 void CCamCarCheck::Start(int *arg)
 {
     CView *v = View();
-    v->m668 = 1;
+    v->lens = 1;
     SetLensSetting(7, v);
     CView *w = View();
-    w->m480 = g_degToRad * 48.0f * 0.5f;
-    w->m496 = 1.0f / TanRational(w->m480);
+    w->halfFov = g_degToRad * 48.0f * 0.5f;
+    w->lensScale = 1.0f / TanRational(w->halfFov);
     CView *o = (CView *)param.v[1];
     CView *t = View();
-    t->m664 = 1;
-    t->m660 = 7;
+    t->cameraCut = 1;
+    t->cameraMode = 7;
     if (o)
-        o->m660 = -1;
+        o->cameraMode = -1;
 }
 
 /* @implements 0x0f3034 us _ZN7CamCtrl12CCamCarCheck11ApplyToViewEv
@@ -193,18 +188,18 @@ void CCamCarCheck::Start(int *arg)
 void CCamCarCheck::ApplyToView()
 {
     CPad *held = &g_pad;
-    if (held->m16 & 0x1000) {
+    if (held->repeat & 0x1000) {
         if (spin)
             spin = 0;
         else
             spin = 1;
     }
     CPad *pad = &g_pad;
-    int dy = pad->m54 - pad->m52;
-    int dp = pad->m56 - pad->m58;
-    int dr = pad->m28 - pad->m32;
-    int dd = pad->m64 - pad->m66;
-    int dl = pad->m62 - pad->m60;
+    int dy = pad->level[17] - pad->level[16];
+    int dp = pad->level[18] - pad->level[19];
+    int dr = pad->level[4] - pad->level[6];
+    int dd = pad->level[22] - pad->level[23];
+    int dl = pad->level[21] - pad->level[20];
     if (dl > 80)
         lens += (float)(dl - 80) * 1e-5f;
     else if (dl < -80)
@@ -247,38 +242,38 @@ void CCamCarCheck::ApplyToView()
     if (lens > g_degToRad * 75.0f)
         lens = g_degToRad * 75.0f;
     Vec4 v(0.0f, 0.0f, -dist, 1.0f);
-    f_09b394(Rad(pitch).a, &v.y, &v.z);
-    f_09b394(Rad(yaw).a, &v.z, &v.x);
+    Rotate2D(Rad(pitch).a, &v.y, &v.z);
+    Rotate2D(Rad(yaw).a, &v.z, &v.x);
     Vec4 t = QuatRotateVector(&Car()->q, &v);
     v = t;
     v.x += Car()->pos.x;
     v.y += Car()->pos.y;
     v.z += Car()->pos.z;
     M34 m;
-    f_09ff44(&m);
+    _ZN5Mat3411SetIdentityEv(&m);
     float h = Atan2Poly(v.x - Car()->pos.x, v.z - Car()->pos.z);
-    f_0a082c(&m, Rad(0.0f).a, 0, 1);
-    f_0a082c(&m, Rad(-pitch).a, 1, 2);
-    f_0a082c(&m, Rad(h).a, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.0f).a, 0, 1);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(-pitch).a, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(h).a, 2, 0);
     Vec4 out;
     CView *w = View();
     Mat34ToEulerDup(&out, &m, 4);
-    w->m608 = out.x;
-    w->m612 = out.y;
-    w->m616 = out.z;
+    w->angleX = out.x;
+    w->angleY = out.y;
+    w->angleZ = out.z;
     CView *u = View();
     u->eye.x = v.x;
     u->eye.y = v.y;
     u->eye.z = v.z;
-    u->m480 = lens * 0.5f;
-    u->m496 = 1.0f / TanRational(u->m480);
+    u->halfFov = lens * 0.5f;
+    u->lensScale = 1.0f / TanRational(u->halfFov);
     CCar *c = Car();
     CView *x = View();
-    x->m572 = c->m2212;
-    x->m704 = c->m2144;
-    x->m688 = x->eye;
-    x->m708 = x->m480 + x->m480;
-    x->m744 = c->m2144;
+    x->lapsDone = c->lapsDone;
+    x->coursePos = c->courseDistance;
+    x->eyeKept = x->eye;
+    x->fov = x->halfFov + x->halfFov;
+    x->followDistance = c->courseDistance;
 }
 
 /* @implements 0x0f3580 us _ZN7CamCtrl12CCamCarCheck4StopEv

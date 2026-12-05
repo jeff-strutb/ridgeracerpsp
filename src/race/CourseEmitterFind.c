@@ -13,12 +13,12 @@ struct Emitter {
 
 extern int g_frameCounter;       /* the current count */
 
-/* @implements 0x0e7718 us f_0e7718
+/* @implements 0x0e7718 us FindLiveEmitter
    WHAT IT DOES: Returns the emitter of the given kind if its stamp equals the count (for
    kind 2, if its stamp plus one does), or NULL otherwise.
    WAITS: no
    entry: emitters, kind; exit: the emitter or 0 */
-struct Emitter *f_0e7718(void *emitters, int kind)
+struct Emitter *FindLiveEmitter(void *emitters, int kind)
 {
     struct Emitter *e = (struct Emitter *)emitters + kind;
 
