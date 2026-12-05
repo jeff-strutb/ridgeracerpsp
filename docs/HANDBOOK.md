@@ -231,3 +231,13 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     int stores, distinct fields of one struct never conflict, array elements do; a `bool` flag
     doesn't act as alias set 0 the way a `char` does (CCamOnBoard 0x0f4330, Movie 0x15ba88). Two
     products passed as setter arguments load both operands first (Scale 0x15d494, w34).
+67. **Double comparisons are soft-float libcalls and take their natural spelling**: `x < c` calls
+    `__ltdf2` (0x164c48) and `x >= c` calls `__gedf2` (0x164bc0). Those two addresses had their
+    names swapped until 2026-12-04 (fixed from their NaN results, w13/w33), and earlier sources
+    written with negated tests to fit the wrong names were corrected then. Float comparisons are
+    inline (`c.lt.s`). (libm e_exp, w_pow, k_rem_pio2 ..., w29)
+68. **newlib 1.12 / fdlibm details**: the toolchain's libc.a and libm.a carry `-g` debug info
+    from newlib-1.12.0, so `psp-readelf --debug-dump=info` on a member gives its source file,
+    variable names and lines, and shows which members are PSP-specific (memcpy, memset, memmove,
+    memchr). `_LIB_VERSION` is a const `__fdlib_version`; `HUGE_VAL` is `__infinity[0].d`; libm
+    files that call `fabs` need `-fno-builtin` (w29).
