@@ -14,55 +14,55 @@ struct Pair {
 
 /* A data package or scene player: its entries are found by name. */
 struct CPackage {
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
     int m0[70];
 };
 
 /* The sequence manager, as far as its settings and scene players are concerned. */
 struct CSequence {
-    Pair f_0031c0();
-    CPackage *f_005a38(const char *name);
-    void f_005d4c(const char *name);
+    Pair GetCourse();
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 /* A stream's settings, found by name. */
-struct BgmEntry {
+struct FileEntry {
     const char *name;
     int m4[2];
     int arg;
     int m16[2];
 };
-extern BgmEntry D_1c0614[];
-extern "C" int f_00222c(const char *name, const char *package);
+extern FileEntry g_fileTable[];
+extern "C" int FindFileIndex(const char *name, const char *package);
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
-    void f_0e1eec(void *road, int roadArg, void *danmen, void *runOff, int runOffArg,
+    void Setup(void *road, int roadArg, void *danmen, void *runOff, int runOffArg,
                   void *roadPoly, void *runOffPoly);
 };
 
 /* The map manager. */
 struct MapMgr {
-    void f_028f80(void *pack, int area);
-    void f_029040(void *model, void *texMem, void *mapClip, void *event, void *envC,
+    void AllocateFree(void *pack, int area);
+    void Allocate(void *model, void *texMem, void *mapClip, void *event, void *envC,
                   void *envD, void *motion, void *roadArea, void *danmen, void *runOffArea,
                   void *runOffPoly, void *roadPoly, void *wallHit, void *lightPoint,
                   void *shadePoly, int reverse);
-    CourseAreas *Areas() { return &m12240; }
+    CourseAreas *Areas() { return &areas; }
     char m0[12240];
-    CourseAreas m12240;
+    CourseAreas areas;
 };
-extern MapMgr D_23c820;
+extern MapMgr g_mapManager;
 
 /* The wall hit data. */
 struct WallHit {
-    void f_0c5938(void *data);
+    void Load(void *data);
     int m0[8];
-    int m32;
-    int m36[128];
+    int count;
+    int slot[128];
 };
-extern WallHit D_246700;
+extern WallHit g_wallHit;
 
 namespace DB {
 class CDataBase {
@@ -72,9 +72,9 @@ public:
     virtual int Set(void *data);
     virtual int f_0368d8();
     virtual int f_0368e0();
-    virtual char *Data() { return (char *)m36; }
+    virtual char *Data() { return (char *)table; }
     virtual void Clear();
-    char *f_0368e8(const char *col, const char *row, int colAdd, int rowAdd);
+    char *Get(const char *col, const char *row, int colAdd, int rowAdd);
 
     unsigned int cols;
     unsigned int rows;
@@ -84,112 +84,130 @@ public:
     int rowName;
     int m28;
     int m32;
-    int m36;
+    int table;
 };
 }
 
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 
 /* The course database. */
-DB::CDataBase D_2407a8;
+DB::CDataBase g_courseDataBase;
 
-/* @implements 0x037448 us f_037448
-   WHAT IT DOES: Shows the course's free scene. */
-void f_037448(void)
+/* @implements 0x037448 us ShowFreeScene
+   WHAT IT DOES: Shows the course's free scene.
+   HOW: formats "Course<name>_Free" from the current course and requests that scene
+   WAITS: no
+   entry: none (reads the course pair); exit: none */
+void ShowFreeScene(void)
 {
     char name[256];
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.GetCourse();
     sprintf(name, "Course%s_Free", (char *)p.a);
-    D_1dd6b0.f_005d4c(name);
+    g_sequence.RequestScene(name);
 }
 
-/* @implements 0x03749c us f_03749c
-   WHAT IT DOES: Shows the course's scene. */
-void f_03749c(void)
+/* @implements 0x03749c us ShowScene
+   WHAT IT DOES: Shows the course's scene.
+   HOW: formats "Course<name>" from the current course and requests that scene
+   WAITS: no
+   entry: none; exit: none */
+void ShowScene(void)
 {
     char name[256];
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.GetCourse();
     sprintf(name, "Course%s", (char *)p.a);
-    D_1dd6b0.f_005d4c(name);
+    g_sequence.RequestScene(name);
 }
 
-/* @implements 0x0374f0 us f_0374f0
-   WHAT IT DOES: Loads the free scene's textures into the map manager's free texture area. */
-void f_0374f0(void)
+/* @implements 0x0374f0 us LoadFreeTextures
+   WHAT IT DOES: Loads the free scene's textures into the map manager's free texture area.
+   HOW: finds the _Free scene player, takes its "TexVram" file and loads it into texture area 1
+   WAITS: no
+   entry: none; exit: none */
+void LoadFreeTextures(void)
 {
     char name[256];
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.GetCourse();
     sprintf(name, "Course%s_Free", (char *)p.a);
-    D_23c820.f_028f80(D_1dd6b0.f_005a38(name)->f_002acc("TexVram"), 1);
+    g_mapManager.AllocateFree(g_sequence.FindScenePlayer(name)->FindFile("TexVram"), 1);
 }
 
-/* @implements 0x037568 us f_037568
+/* @implements 0x037568 us LoadCourse
    WHAT IT DOES: Loads the course: sets up the collision areas from the scene's road, run off
    and cross section data, the wall hits (with no wall touched yet), and hands the model,
    textures, clip, event, environment, motion, light and shade data to the map manager with
-   the course's reverse flag from the course database. */
-void f_037568(void)
+   the course's reverse flag from the course database.
+   HOW: looks up every named file of the course scene, passes them to the course areas, the wall hits and the map manager, with the IsReverse cell of the course database
+   WAITS: no
+   entry: none; exit: g_wallHit cleared, g_cellValue written */
+void LoadCourse(void)
 {
     char name[256];
     {
-        Pair p = D_1dd6b0.f_0031c0();
+        Pair p = g_sequence.GetCourse();
         sprintf(name, "Course%s", (char *)p.a);
     }
-    int i = f_00222c("RoadArea", name);
-    int roadArg = D_1c0614[i].arg;
-    i = f_00222c("RunOffArea", name);
-    int runOffArg = D_1c0614[i].arg;
-    void *roadArea = D_1dd6b0.f_005a38(name)->f_002acc("RoadArea");
-    void *danmen = D_1dd6b0.f_005a38(name)->f_002acc("Danmen");
-    void *runOffArea = D_1dd6b0.f_005a38(name)->f_002acc("RunOffArea");
-    void *roadPoly = D_1dd6b0.f_005a38(name)->f_002acc("RoadPoly");
-    void *runOffPoly = D_1dd6b0.f_005a38(name)->f_002acc("RunOffPoly");
-    void *wallHit = D_1dd6b0.f_005a38(name)->f_002acc("WallHit");
-    D_23c820.Areas()->f_0e1eec(roadArea, roadArg, danmen, runOffArea, runOffArg, roadPoly,
+    int i = FindFileIndex("RoadArea", name);
+    int roadArg = g_fileTable[i].arg;
+    i = FindFileIndex("RunOffArea", name);
+    int runOffArg = g_fileTable[i].arg;
+    void *roadArea = g_sequence.FindScenePlayer(name)->FindFile("RoadArea");
+    void *danmen = g_sequence.FindScenePlayer(name)->FindFile("Danmen");
+    void *runOffArea = g_sequence.FindScenePlayer(name)->FindFile("RunOffArea");
+    void *roadPoly = g_sequence.FindScenePlayer(name)->FindFile("RoadPoly");
+    void *runOffPoly = g_sequence.FindScenePlayer(name)->FindFile("RunOffPoly");
+    void *wallHit = g_sequence.FindScenePlayer(name)->FindFile("WallHit");
+    g_mapManager.Areas()->Setup(roadArea, roadArg, danmen, runOffArea, runOffArg, roadPoly,
                              runOffPoly);
-    D_246700.f_0c5938(wallHit);
-    D_246700.m32 = 0;
+    g_wallHit.Load(wallHit);
+    g_wallHit.count = 0;
     for (int i = 0; i < 128; i++)
-        D_246700.m36[i] = -1;
-    void *model = D_1dd6b0.f_005a38(name)->f_002acc("Model");
-    void *texMem = D_1dd6b0.f_005a38(name)->f_002acc("TexMem");
-    void *mapClip = D_1dd6b0.f_005a38(name)->f_002acc("MapClip");
-    void *event = D_1dd6b0.f_005a38(name)->f_002acc("Event");
-    void *envC = D_1dd6b0.f_005a38(name)->f_002acc("MapEnvC");
-    void *envD = D_1dd6b0.f_005a38(name)->f_002acc("MapEnvD");
-    void *motion = D_1dd6b0.f_005a38(name)->f_002acc("Motion");
-    void *lightPoint = D_1dd6b0.f_005a38(name)->f_002acc("LightPoint");
-    void *shadePoly = D_1dd6b0.f_005a38(name)->f_002acc("ShadePoly");
+        g_wallHit.slot[i] = -1;
+    void *model = g_sequence.FindScenePlayer(name)->FindFile("Model");
+    void *texMem = g_sequence.FindScenePlayer(name)->FindFile("TexMem");
+    void *mapClip = g_sequence.FindScenePlayer(name)->FindFile("MapClip");
+    void *event = g_sequence.FindScenePlayer(name)->FindFile("Event");
+    void *envC = g_sequence.FindScenePlayer(name)->FindFile("MapEnvC");
+    void *envD = g_sequence.FindScenePlayer(name)->FindFile("MapEnvD");
+    void *motion = g_sequence.FindScenePlayer(name)->FindFile("Motion");
+    void *lightPoint = g_sequence.FindScenePlayer(name)->FindFile("LightPoint");
+    void *shadePoly = g_sequence.FindScenePlayer(name)->FindFile("ShadePoly");
     {
-        Pair p = D_1dd6b0.f_0031c0();
+        Pair p = g_sequence.GetCourse();
         char *c = (char *)p.a;
-        char *f = D_2407a8.f_0368e8("IsReverse", c, 0, 0);
-        memcpy(D_24063c, f, D_1a211c[1]);
+        char *f = g_courseDataBase.Get("IsReverse", c, 0, 0);
+        memcpy(g_cellValue, f, s_cellSize[1]);
     }
-    D_23c820.f_029040(model, texMem, mapClip, event, envC, envD, motion, roadArea, danmen,
+    g_mapManager.Allocate(model, texMem, mapClip, event, envC, envD, motion, roadArea, danmen,
                       runOffArea, runOffPoly, roadPoly, wallHit, lightPoint, shadePoly,
-                      D_24063c[0]);
+                      g_cellValue[0]);
 }
 
-/* @implements 0x037938 us f_037938
-   WHAT IT DOES: Returns the course scene's replay data. */
-void *f_037938(void)
+/* @implements 0x037938 us GetReplayData
+   WHAT IT DOES: Returns the course scene's replay data.
+   HOW: looks up the "Replay" file of the course scene
+   WAITS: no
+   entry: none; exit: its address */
+void *GetReplayData(void)
 {
     char name[256];
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.GetCourse();
     sprintf(name, "Course%s", (char *)p.a);
-    return D_1dd6b0.f_005a38(name)->f_002acc("Replay");
+    return g_sequence.FindScenePlayer(name)->FindFile("Replay");
 }
 
-/* @implements 0x03799c us f_03799c
-   WHAT IT DOES: Returns the course scene's computer car line data. */
-void *f_03799c(void)
+/* @implements 0x03799c us GetComCarLine
+   WHAT IT DOES: Returns the course scene's computer car line data.
+   HOW: looks up the "ComCarLine" file of the course scene
+   WAITS: no
+   entry: none; exit: its address */
+void *GetComCarLine(void)
 {
     char name[256];
-    Pair p = D_1dd6b0.f_0031c0();
+    Pair p = g_sequence.GetCourse();
     sprintf(name, "Course%s", (char *)p.a);
-    return D_1dd6b0.f_005a38(name)->f_002acc("ComCarLine");
+    return g_sequence.FindScenePlayer(name)->FindFile("ComCarLine");
 }
 
 /* @implements 0x037a00 us __static_initialization_and_destruction_0
