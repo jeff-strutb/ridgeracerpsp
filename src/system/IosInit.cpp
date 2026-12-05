@@ -32,6 +32,16 @@ namespace std {
 
 void __throw_ios_failure(const char *);
 
+class locale {
+public:
+    locale() throw();
+    locale(const locale &other) throw();
+    ~locale() throw();
+    const locale &operator=(const locale &other) throw();
+private:
+    void *_M_impl;
+};
+
 class ios_base {
 public:
     struct _Words {
@@ -39,31 +49,58 @@ public:
         long _M_iword;
         _Words() : _M_pword(0), _M_iword(0) {}
     };
+    enum event {
+        erase_event,
+        imbue_event,
+        copyfmt_event
+    };
+    typedef void (*event_callback)(event, ios_base &, int);
+    enum {
+        skipws = 1 << 12,
+        dec = 1 << 1
+    };
+    ios_base() throw();
+    void _M_init();
+    locale imbue(const locale &loc);
+    void _M_call_callbacks(event ev) throw();
+    void register_callback(event_callback fn, int index);
+    static bool sync_with_stdio(bool sync);
     _Words &_M_grow_words(int ix);
     static int xalloc() throw();
+    struct _Callback_list {
+        _Callback_list *_M_next;
+        event_callback _M_fn;
+        int _M_index;
+        int _M_refcount;
+        _Callback_list(event_callback fn, int index, _Callback_list *cb)
+            : _M_next(cb), _M_fn(fn), _M_index(index), _M_refcount(0)
+        {
+        }
+    };
     class Init {
     public:
         Init();
         ~Init();
         static void _S_ios_create(bool sync);
         static void _S_ios_destroy();
-    private:
+    public:
         static int _S_refcount;
         static bool _S_synced_with_stdio;
     };
 
 private:
     enum { _S_local_word_size = 8 };
-    void *m_vptr;
-    int m_precision;
-    int m_width;
+    int _M_precision;
+    int _M_width;
+    int _M_flags;
     int _M_exception;
     int _M_streambuf_state;
-    void *_M_callbacks;
+    _Callback_list *_M_callbacks;
     _Words _M_word_zero;
     _Words _M_local_word[_S_local_word_size];
     int _M_word_size;
     _Words *_M_word;
+    locale _M_ios_locale;
 };
 
 static char buf_cout[168] __attribute__((aligned(8)));
@@ -169,6 +206,69 @@ ios_base::_Words &ios_base::_M_grow_words(int ix)
     _M_word = words;
     _M_word_size = newsize;
     return _M_word[ix];
+}
+
+/* @implements 0x132114 us _ZNSt8ios_base7_M_initEv
+   WHAT IT DOES: puts the stream's formatting state at its defaults: precision 6, width 0, flags
+   skip-white-space and decimal, and the default locale.
+   WAITS: no
+   entry: this; exit: nothing */
+void ios_base::_M_init()
+{
+    _M_precision = 6;
+    _M_width = 0;
+    _M_flags = skipws | dec;
+    _M_ios_locale = locale();
+}
+
+/* @implements 0x132168 us _ZNSt8ios_base5imbueERKSt6locale
+   WHAT IT DOES: gives the stream a new locale, tells the registered callbacks, and returns the
+   old locale.
+   WAITS: no
+   entry: this, the new locale; exit: the old locale (returned through the hidden result) */
+locale ios_base::imbue(const locale &loc)
+{
+    locale old = _M_ios_locale;
+    _M_ios_locale = loc;
+    _M_call_callbacks(imbue_event);
+    return old;
+}
+
+/* @implements 0x1321d0 us _ZNSt8ios_baseC1Ev
+   WHAT IT DOES: the stream base constructor: no callbacks, the dummy word cleared, the 8 local
+   words cleared and in use, and the stream's locale set to the default locale.
+   WAITS: no
+   entry: this; exit: nothing */
+ios_base::ios_base() throw()
+    : _M_callbacks(0), _M_word_size(_S_local_word_size), _M_word(_M_local_word)
+{
+}
+
+/* @implements 0x132380 us _ZNSt8ios_base17register_callbackEPFvNS_5eventERS_iEi
+   WHAT IT DOES: adds an event callback (with its index) at the head of the stream's callback
+   list.
+   WAITS: no
+   entry: this, the callback, the index; exit: nothing */
+void ios_base::register_callback(event_callback fn, int index)
+{
+    _M_callbacks = new _Callback_list(fn, index, _M_callbacks);
+}
+
+/* @implements 0x1324e4 us _ZNSt8ios_base15sync_with_stdioEb
+   WHAT IT DOES: tells whether the standard streams are synchronised with stdio and, when asked
+   to stop (sync false) while they are, takes them down and builds them again unsynchronised.
+   HOW: uses the start-up object's functions and flag.
+   WAITS: no
+   entry: sync; exit: the previous state */
+bool ios_base::sync_with_stdio(bool sync)
+{
+    bool ret = Init::_S_synced_with_stdio;
+    if (!sync && ret) {
+        Init::_S_synced_with_stdio = false;
+        Init::_S_ios_destroy();
+        Init::_S_ios_create(Init::_S_synced_with_stdio);
+    }
+    return ret;
 }
 
 }

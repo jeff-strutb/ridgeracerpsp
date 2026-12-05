@@ -9,3 +9,9 @@ addr,name,evidence
 0x1691f8,__fpcmp_parts_d,libgcc fp-bit.c: called by the six double comparisons __eqdf2 .. __ledf2 (0x164a28..) with the two unpacked numbers after the NaN test and its result returned unchanged
 0x1555d0,_ZN9__gnu_cxx13stdio_filebufD1Ev,first virtual slot of the stdio_filebuf vtable 0x1b73d0 (holds 0x1555d0 at +8); std::ios_base::Init::_S_ios_destroy 0x131ddc calls it on the three 168-byte standard stream buffers
 0x131b30,_ZNSt8ios_base4Init13_S_ios_createEb,called with true by the std::ios_base::Init constructor 0x131e14 after it marks the streams synchronised with stdio when its use count is 0
+0x1373e0,_ZNSt6locale13_S_initializeEv,called by the default locale constructor 0x1358e4 when the classic locale pointer (.bss 0x28cb98) is still null
+0x135980,_ZNSt6localeC1Ev,the default locale constructor (copy of 0x1358e4 with the same bytes); std::ios_base's constructor 0x1321d0 calls it on its locale member at +104
+0x135a94,_ZNSt6localeC1ERKS_,locale copy constructor (shares the implementation and adds a reference); std::ios_base::imbue 0x132168 calls it to keep the old locale
+0x136f2c,_ZNSt6localeaSERKS_,locale assignment: called by ios_base::_M_init 0x132114 and imbue 0x132168 on the stream's locale at +104 with the new locale
+0x136c94,_ZNSt6localeD1Ev,locale destructor (drops the implementation's reference): called by ios_base::_M_init 0x132114 on its temporary locale
+0x1323d8,_ZNSt8ios_base17_M_call_callbacksENS_5eventE,called by ios_base::imbue 0x132168 with imbue_event (1) after the locale is replaced

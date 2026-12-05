@@ -28,6 +28,14 @@ namespace std {
 
 class locale {
 public:
+    class _Impl {
+    public:
+        mutable int _M_references;
+        void _M_add_reference() const throw() { __atomic_add(&_M_references, 1); }
+    };
+    locale() throw();
+    locale(const locale &other) throw();
+    static void _S_initialize();
     class facet {
     public:
         explicit facet(size_t refs = 0);
@@ -36,7 +44,15 @@ public:
     private:
         mutable int references;
     };
+
+private:
+    _Impl *_M_impl;
+    static _Impl *_S_classic;
+    static _Impl *_S_global;
 };
+
+locale::_Impl *locale::_S_classic;
+locale::_Impl *locale::_S_global;
 
 /* @implements 0x137680 us _ZNSt6locale5facetD2Ev
    WHAT IT DOES: the facet destructor (base object version): only resets the vtable pointer. */
@@ -68,6 +84,31 @@ locale::facet::facet(size_t refs) : references(refs ? 1 : 0)
 void locale::facet::_M_add_reference() const throw()
 {
     __atomic_add(&references, 1);
+}
+
+/* @implements 0x1358e4 us _ZNSt6localeC2Ev
+   WHAT IT DOES: the default locale: shares the current global locale's implementation and adds a
+   reference to it (building the classic locale first when nothing exists yet).
+   HOW: the reference count update is the PSP's interrupt-safe add.
+   WAITS: no
+   entry: this; exit: nothing */
+/* @implements 0x135980 us _ZNSt6localeC1Ev
+   WHAT IT DOES: the same constructor (complete object version). */
+locale::locale() throw()
+{
+    if (!_S_classic)
+        _S_initialize();
+    (_M_impl = _S_global)->_M_add_reference();
+}
+
+/* @implements 0x135a1c us _ZNSt6localeC2ERKS_
+   WHAT IT DOES: the copy constructor: shares the other locale's implementation and adds a
+   reference to it. */
+/* @implements 0x135a94 us _ZNSt6localeC1ERKS_
+   WHAT IT DOES: the same constructor (complete object version). */
+locale::locale(const locale &other) throw() : _M_impl(other._M_impl)
+{
+    _M_impl->_M_add_reference();
 }
 
 }
