@@ -176,11 +176,15 @@ int *f_0da50c(EventList *l, EventFile *f, int group)
     return buf;
 }
 
-/* @draft 0x0da780 us f_0da780
+/* @implements 0x0da780 us f_0da780
    WHAT IT DOES: Unpacks an event: copies its first 244 bytes, then puts the last of each
    parameter kind at that kind's fixed place.
-   DIFFERS: the function map runs this and the packer at 0x0da8a0 together as one function
-   (0x0da780, 612 bytes); this one is 288. */
+   HOW: one case per parameter kind (2, 3 and 4 spelled separately) keeps the jump table; a
+   vector is copied as three float stores through float pointers, which stops the stores moving
+   (as in the packer f_0da8a0).
+   WAITS: no
+   entry: out (the unpacked event), e (the packed one); globals: the parameter table D_1d4cfc up
+   to D_254390; exit: nothing. */
 void f_0da780(EventFull *out, Event *e)
 {
     *out = *(EventFull *)e;
@@ -189,13 +193,19 @@ void f_0da780(EventFull *out, Event *e)
         for (int k = ((e->flags & t->mask) >> t->shift) - 1; k >= 0; k--) {
             switch (t->type) {
             case 0:
-                *(Vec3 *)((char *)out + t->offset) = *(Vec3 *)p;
+                ((float *)((char *)out + t->offset))[0] = ((float *)p)[0];
+                ((float *)((char *)out + t->offset))[1] = ((float *)p)[1];
+                ((float *)((char *)out + t->offset))[2] = ((float *)p)[2];
                 break;
             case 1:
                 *(float *)((char *)out + t->offset) = *(float *)p;
                 break;
             case 2:
+                *(int *)((char *)out + t->offset) = *p;
+                break;
             case 3:
+                *(int *)((char *)out + t->offset) = *p;
+                break;
             case 4:
                 *(int *)((char *)out + t->offset) = *p;
                 break;
