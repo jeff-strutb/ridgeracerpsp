@@ -4032,16 +4032,19 @@ extern "C" void *f_066f04(void *unused, Five066f04 *src) {
     new (node + 16) Five066f04(*src);
     return node;
 }
+struct HandleElem8 { int a, b; };
+struct HandleIter8 {
+    HandleElem8 *p;
+    HandleElem8 &operator*() const { return *p; }
+    HandleIter8 &operator++() { ++p; return *this; }
+    bool operator!=(const HandleIter8 &o) const { return p != o.p; }
+};
 /* @draft 0x0659fc us f_0659fc
-   Remaining difference: the retail loop keeps the cursor in v0 across iterations and only spills it around the call; this volatile cursor reloads it at the loop head and the prologue order differs. Retail's sw a0,0(sp) in the prologue's slot looks like an address-taken `first` (frame 32: 0..15 locals); a one-word struct cursor with an inline inc() is put back in a register by addressof (88 vs 96, all in s-regs), so the address must escape some way addressof cannot undo.
-   WHAT IT DOES: calls SwgHandleAssign on every 8-byte element from first up to last, passing the arg each time, and returns last. */
-extern "C" void *f_0659fc(void *first, void *last, void *arg) {
-    void *volatile cur = first;
-    while (cur != last) {
-        SwgHandleAssign(cur, arg);
-        cur = (void *)((char *)cur + 8);
-    }
-    return cur;
+   Remaining difference (18 of 25 words, 100 vs 96 bytes): the address-taken class iterator is as retail's (slot sp+0, store at entry, increment through memory after the call), but ours returns the cursor by loading the slot at the join of the two exits, where retail has the return value in v0 on both paths (v0 = a0 at entry, v0 = v1 in the back-branch's delay slot) and loops on a register copy; a do-while with the entry test written out changes the frame (23 of 24 words).
+   WHAT IT DOES: calls SwgHandleAssign on every 8-byte element from first up to last, passing the arg each time, and returns the final cursor (last). */
+extern "C" HandleIter8 f_0659fc(HandleIter8 first, HandleIter8 last, void *arg) {
+    for (; first != last; ++first) SwgHandleAssign(&*first, arg);
+    return first;
 }
 
 /* @implements 0x06a820 us f_06a820
@@ -4504,16 +4507,16 @@ void f_05e264(char *self, int a1) {
    WHAT IT DOES: inserts the value (third argument) at index i of the vector held at the object:
    with i below the element count it calls f_05f708 at the element pointer, otherwise f_05f774
    with the end pointer and the excess count.
-   Remaining difference: draft from the listing, not yet compared. */
+   Remaining difference (24 of 24 words, size 104 vs 96): loads and sra now as retail (end read first, element count an int); ours passes x to the two calls through two copies (a3 and a second register) where retail has one `move a3,a2` before the branch shared by both calls; cause of the second copy not found. */
 void f_05f6a8(char *self, unsigned i, int x) {
-    char *begin = *(char **)(self + 4);
-    char *end = *(char **)(self + 8);
-    unsigned count = (unsigned)(end - begin) >> 2;
-    char *pos = begin + (i << 2);
+    int *end = *(int **)(self + 8);
+    int *begin = *(int **)(self + 4);
+    int count = end - begin;
+    int *pos = begin + i;
     if (i < count) {
-        f_05f708(self, pos, end, x);
+        f_05f708(self, (char *)pos, (char *)end, x);
     } else {
-        f_05f774(self, end, (int)(i - count), x);
+        f_05f774(self, (char *)end, (int)(i - count), x);
     }
 }
 
@@ -5073,6 +5076,7 @@ Ref0 f_0692fc(char *obj, int a2) {
     return r;
 }
 /* @draft 0x0693c0 us f_0693c0
+   Remaining difference (31 of 63 words, size 248 vs 252): ours cross-jumps the two arms' `jal f_05daa4; move v0,s3` into one call; retail keeps two calls (the first with `sw zero,4(s0)` in its delay slot), so the two calls carry different EH regions or different preceding insns in retail. Separate returns of per-arm Ref0 objects (copies) and `return Ref(n)` / `Ref(0)` constructions were tried against the dump and do not give it (268 and 244 bytes).
    WHAT IT DOES: float property accessor: fetches two floats via f_15f190 and returns one as a double value object when the flag is clear, otherwise sets it from a virtual double result via f_15f1bc. */
 Ref0 f_0693c0(char *obj, int a2) {
     float a, b, c;
@@ -5094,6 +5098,7 @@ Ref0 f_0693c0(char *obj, int a2) {
     return r;
 }
 /* @draft 0x06963c us f_06963c
+   Remaining difference (31 of 63 words, size 248 vs 252): ours cross-jumps the two arms' `jal f_05daa4; move v0,s3` into one call; retail keeps two calls (the first with `sw zero,4(s0)` in its delay slot), so the two calls carry different EH regions or different preceding insns in retail. Separate returns of per-arm Ref0 objects (copies) and `return Ref(n)` / `Ref(0)` constructions were tried against the dump and do not give it (268 and 244 bytes).
    WHAT IT DOES: float property accessor: fetches two floats via f_15f190 and returns one as a double value object when the flag is clear, otherwise sets it from a virtual double result via f_15f1bc. */
 Ref0 f_06963c(char *obj, int a2) {
     float a, b, c;
