@@ -306,7 +306,12 @@ extern "C" void f_0fe8a4(void *car)
    at +1108 (x0.2 when the byte is zero, else adds or clamps the level at +32/+36 against the
    level at +16/+20), clamps the ratio at +44 to 1.0, and finally runs the drive step f_0fd6f8
    or f_0fd80c according to the drive state at +4 and raises the output at +10048 when the
-   flag at +10088 is set. */
+   flag at +10088 is set.
+   Remaining difference (392 of 388 bytes): the layout now matches retail (written `!= 0` with the
+   level update first, the 0.2 arm falls out of line; the 16 level is computed before the 20
+   one). Left: retail reads the byte again (lb) above the two float stores and fills the first
+   branch's slot with the second store (one word less), and keeps the byte-converted gain in f2
+   with the 8/12 loads in f1/f0 (here f1 and f2/f0). */
 extern "C" void f_0fdee0(void *car, void *bits)
 {
     char *ph = (char *)car + 5792;
@@ -315,11 +320,9 @@ extern "C" void f_0fdee0(void *car, void *bits)
     float a = (float)*(signed char *)bits;
     if (a < 0.0f)
         a = -a;
-    FR(s2, 20) = FR(s2, 12) * a / 127.0f;
     FR(s2, 16) = FR(s2, 8) * a / 127.0f;
-    if (*(signed char *)bits == 0) {
-        FR(ph, 1108) = FR(ph, 1108) * 0.2f;
-    } else {
+    FR(s2, 20) = FR(s2, 12) * a / 127.0f;
+    if (*(signed char *)bits != 0) {
         float v;
         if (*(signed char *)bits < 0) {
             v = FR(ph, 1108) + FR(s2, 32);
@@ -333,6 +336,8 @@ extern "C" void f_0fdee0(void *car, void *bits)
                 v = FR(s2, 20);
         }
         FR(ph, 1108) = v;
+    } else {
+        FR(ph, 1108) = FR(ph, 1108) * 0.2f;
     }
     if (FR(s2, 16) == 0.0f) {
         FR(s2, 44) = 0.0f;
