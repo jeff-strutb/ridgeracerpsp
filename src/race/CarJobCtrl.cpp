@@ -191,6 +191,17 @@ struct CarList {
     char m376[13][20];
 };
 
+extern "C" {
+void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
+void RidgeMycarLoadSpec(void *car, int v);
+void f_0ba4a4(void *car);
+void RidgeCarLoadPointLists(void *car, char *rec);
+void f_0b9e04(void *car, int v);
+void f_0c42ac(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
+}
+extern void *g_bodyRecord;
+extern char D_2456e0[];
+
 /* The rubber banding table of the game (made elsewhere): three rows of curve points, one per
    kind of other car (the first row also keeps the slopes), and more floats and ints as seen
    by the other functions. */
@@ -386,10 +397,10 @@ struct CCarJobCtrlPSP {
     void BuildCars(CarList *l, int ghost);
     void FreeCars();
     void SortCars();
-    void f_03bbb4();
-    void f_03bc38(CarList *l);
-    void f_03c340(CarList *l);
-    void f_03c8c8(CarList *l);
+    void BuildCarModels();
+    void BuildCircuitCars(CarList *l);
+    void BuildTimeAttackCars(CarList *l);
+    void BuildNetRaceCars(CarList *l);
 };
 
 /* @implements 0x03a2fc us CCarJobCtrlPSPC2E
@@ -452,15 +463,15 @@ void CCarJobCtrlPSP::Init(CarSetup *s, int seed, CarList *l)
     case 4:
     case 5:
         stepFlags = 3;
-        f_03bc38(l);
+        BuildCircuitCars(l);
         break;
     case 2:
         stepFlags = 1;
-        f_03c340(l);
+        BuildTimeAttackCars(l);
         break;
     case 3:
         stepFlags = 3;
-        f_03c8c8(l);
+        BuildNetRaceCars(l);
         break;
     default: {
         int mode = s->mode;
@@ -828,9 +839,9 @@ void CCarJobCtrlPSP::SortCars()
     }
 }
 
-/* @implements 0x03bbb4 us f_03bbb4
+/* @implements 0x03bbb4 us _ZN14CCarJobCtrlPSP14BuildCarModelsEv
    WHAT IT DOES: Runs two per-car routines on every car of the second table. */
-void CCarJobCtrlPSP::f_03bbb4()
+void CCarJobCtrlPSP::BuildCarModels()
 {
     int i;
     for (i = 0; i < myCarCount + otherCarCount; i++) {
@@ -839,16 +850,6 @@ void CCarJobCtrlPSP::f_03bbb4()
     }
 }
 
-extern "C" {
-void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
-void RidgeMycarLoadSpec(void *car, int v);
-void f_0ba4a4(void *car);
-void RidgeCarLoadPointLists(void *car, char *rec);
-void f_0b9e04(void *car, int v);
-void f_0c42ac(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
-}
-extern void *g_bodyRecord;
-extern char D_2456e0[];
 
 /* The course's row of the course table (rec 0 when the course is not in the database). */
 static inline Row CourseRow(int course)
@@ -869,7 +870,7 @@ static inline unsigned Rand(int &seed)
     return seed;
 }
 
-/* @draft 0x03c340 us f_03c340
+/* @draft 0x03c340 us _ZN14CCarJobCtrlPSP19BuildTimeAttackCarsEP7CarList
    WHAT IT DOES: Builds the cars of a race with no other cars (sequence 2): makes two player's
    cars and uses one or two of them (two when the list has a second), fills the car tables,
    reads the start grid offsets of the player's grid slot from the course table, sets each car
@@ -880,7 +881,7 @@ static inline unsigned Rand(int &seed)
    s7, s5, s3 (this build holds full addresses), sets myCarCount with a branch (this build if-converts
    the ternary to 2 - (x == 0)) and keeps the second car's block in line (here it is moved out
    of line); 1428 vs 1416 bytes. */
-void CCarJobCtrlPSP::f_03c340(CarList *l)
+void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
 {
     int i;
     float rz, rx;
@@ -913,7 +914,7 @@ void CCarJobCtrlPSP::f_03c340(CarList *l)
         myCars[1].m5776 = l->m260;
         myCars[1].m5780 = l->m268;
     }
-    f_03bbb4();
+    BuildCarModels();
     RidgeMycarLoadSpec(myCars, myCars->m3028);
     f_0ba4a4(myCars);
     myCars->m7820 = l->m32;

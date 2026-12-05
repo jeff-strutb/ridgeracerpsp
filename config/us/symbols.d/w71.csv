@@ -19,3 +19,5 @@ addr,name,evidence
 0x1d8cd0,g_rallyXBgmPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"RallyX_BGM\" (RallyX.cpp plays its entries by name, TitleModeJob looks up HIGH)"
 0x1d8de8,g_dataBasePackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"DB\" (the Course, Car, Race and MenuBgm tables are read from it)"
 0x1d8f00,g_streamCommonPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"StreamCommon\" (BgmHeader, DjTbl, DjDrive)"
+0x03bc38,_ZN14CCarJobCtrlPSP16BuildCircuitCarsEP7CarList,"src/race/CarJobCtrl.cpp: Init calls it for sequence numbers 1, 4 and 5, which CSequenceBase::CreateSequence (src/sequence/SequenceBase.cpp) makes CSequenceRaceNormalCircuit objects"
+0x03c8c8,_ZN14CCarJobCtrlPSP16BuildNetRaceCarsEP7CarList,"src/race/CarJobCtrl.cpp: Init calls it for sequence number 3, which CSequenceBase::CreateSequence makes a CSequenceRaceNet"
