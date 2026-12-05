@@ -1208,6 +1208,60 @@ void f_1178f8(int v)
     D_282724[D_28288c].m84 = v;
 }
 
+/* One vertex of the clear rectangles (12 bytes): colour, then 16 bit screen x, y and depth. */
+struct GuClearVert {
+    unsigned int color;
+    unsigned short x, y, z, pad;
+};
+
+/* @draft 0x117920 us GuClear
+   NOTE: 30 words, all the one swap of saved registers: retail keeps the colour in s0 and the vertex pointer in s1, ours the reverse (global-alloc priority: v ranks above color in ours; declaration order does not change it).
+   WHAT IT DOES: sceGuClear: clears the buffers named in the flags (bit 8 colour, 9 stencil, 10 depth) by drawing sprites in clear mode. The colour is the context's clear colour with its clear stencil value packed into the format's alpha bits; the depth is its clear depth.
+   HOW: bit 4 (fast clear) draws sixteen vertices as 64 pixel wide strips, otherwise two vertices span the draw buffer (D_2828a0[6] by [7]). Clear mode is switched on with command 211 and off again afterwards.
+   WAITS: no
+   entry: flags; exit: none */
+void GuClear(unsigned int flags)
+{
+    struct GuClearVert *v;
+    unsigned int color = 0;
+    int count;
+    int *blk = D_2828a0;
+    int fmt = blk[0];
+    if (fmt == 3)
+        color = (D_282724[D_28288c].m80 << 24) | (D_282724[D_28288c].m76 & 0xffffff);
+    else if (fmt == 1)
+        color = (D_282724[D_28288c].m80 << 31) | (D_282724[D_28288c].m76 & 0xffffff);
+    else if (fmt == 2)
+        color = (D_282724[D_28288c].m80 << 28) | (D_282724[D_28288c].m76 & 0xffffff);
+    else if (fmt == 0)
+        color = D_282724[D_28288c].m76 & 0xffffff;
+    if (flags & 0x10) {
+        int i;
+        v = (struct GuClearVert *)f_115dec(192);
+        count = 16;
+        for (i = 0; i < 16; i++) {
+            v[i].color = color;
+            v[i].x = ((i / 2) + (i % 2)) << 6;
+            v[i].y = (i % 2) * blk[7];
+            v[i].z = D_282724[D_28288c].m84;
+        }
+    } else {
+        v = (struct GuClearVert *)f_115dec(24);
+        count = 2;
+        v[0].color = color;
+        v[0].x = 0;
+        v[0].y = 0;
+        v[0].z = D_282724[D_28288c].m84;
+        v[1].color = color;
+        v[1].x = blk[6];
+        v[1].y = blk[7];
+        v[1].z = D_282724[D_28288c].m84;
+    }
+    GuPutCommand(211, ((flags & 7) << 8) | 1);
+    f_116dfc(6, 0x80011c, count, 0, v);
+    GuPutCommand(211, 0);
+}
+
 /* @implements 0x117b98 us f_117b98
    WHAT IT DOES: Sets the draw buffer (sceGuDrawBuffer): format, address and width into the display block, a default depth buffer address and width when none was set, and sends commands 210, 156, 157, 158 and 159.
    HOW: the depth address defaults to the draw address plus height * width * 4.
