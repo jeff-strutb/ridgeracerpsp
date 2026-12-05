@@ -4463,14 +4463,25 @@ void f_05f4d0(char *self) {
     new (self) TreeHdr05f4d0;
 }
 
-/* @draft 0x061b28 us f_061b28
-   WHAT IT DOES: stores the vtable address D_1a43d0 into the object, constructs the sub-object at
-   +28 with f_05db84, then runs the base destructor f_04e8c0 on the object.
-   Remaining difference: landing pad not yet reproduced. */
+/* @implements 0x061b28 us f_061b28
+   WHAT IT DOES: stores the vtable address D_1a43d0 into the object, destroys the sub-object at +28 with f_05db84, then runs the base destructor f_04e8c0 on the object.
+   HOW: derived destructor that sets the vtable, a member whose destructor calls f_05db84, and a base whose destructor calls f_04e8c0 (the base destruction gives the landing pad around the member destructor); same pattern as f_04e8d8.
+   WAITS: no
+   entry: a0 = object; exit: none */
+struct Base061b28 {
+    void *vt; int pad[6];
+    ~Base061b28() { f_04e8c0(this); }
+};
+struct Mem061b28 {
+    int p;
+    ~Mem061b28() { f_05db84(this); }
+};
+struct Der061b28 : Base061b28 {
+    Mem061b28 m;
+    ~Der061b28() { vt = D_1a43d0; }
+};
 void f_061b28(char *s) {
-    *(void **)s = D_1a43d0;
-    f_05db84(s + 28);
-    f_04e8c0(s);
+    ((Der061b28 *)s)->~Der061b28();
 }
 
 /* @draft 0x061be0 us f_061be0
@@ -4558,14 +4569,13 @@ void *SwgHandleAssign(char *self, char *o) {
     return self;
 }
 
-/* @draft 0x061b80 us f_061b80
-   WHAT IT DOES: stores the vtable address D_1a43d0 into the object, constructs the sub-object at
-   +28 with f_05db84 and runs the base destructor f_04e8c0, then calls f_05db44 on the object.
-   Remaining difference: landing pad not yet reproduced. */
+/* @implements 0x061b80 us f_061b80
+   WHAT IT DOES: stores the vtable address D_1a43d0 into the object, destroys the sub-object at +28 with f_05db84 and runs the base destructor f_04e8c0, then calls f_05db44 on the object (the deleting destructor).
+   HOW: the destructor of f_061b28 followed by the free call.
+   WAITS: no
+   entry: a0 = object; exit: none */
 void f_061b80(char *s) {
-    *(void **)s = D_1a43d0;
-    f_05db84(s + 28);
-    f_04e8c0(s);
+    ((Der061b28 *)s)->~Der061b28();
     f_05db44(s);
 }
 
@@ -8126,7 +8136,11 @@ InsRes *f_061528(InsRes *, char *, void *);
 
 /* @draft 0x05e068 us f_05e068
    WHAT IT DOES: ordered-tree unique insert with a position hint: when the hint is the leftmost node or the end, or the key falls between the hint's predecessor and the hint, inserts there with f_064d8c; otherwise falls back to the plain unique insert f_061528 and stores its iterator in *out. */
+struct Slot16c05e068 { char *p; int pad[3]; };
+struct Res16c05e068 : InsRes { int pad[2]; };
 int *f_05e068(int *out, char *t, char **pos, void *key) {
+    Res16c05e068 r;
+    Slot16c05e068 before;
     char *hd = *(char **)(t + 4);
     if (*pos == *(char **)(hd + 8)) {
         if (*(int *)(t + 8) != 0 && f_05dcb8(key, *pos + 16) & 0xff) {
@@ -8139,15 +8153,14 @@ int *f_05e068(int *out, char *t, char **pos, void *key) {
             return out;
         }
     } else {
-        char *before = *pos;
-        f_064c6c(&before);
-        if ((f_05dcb8(before + 16, key) & 0xff) && (f_05dcb8(key, *pos + 16) & 0xff)) {
-            if (*(int *)(before + 12) == 0) f_064d8c(out, t, 0, before, key);
+        before.p = *pos;
+        f_064c6c(&before.p);
+        if ((f_05dcb8(before.p + 16, key) & 0xff) && (f_05dcb8(key, *pos + 16) & 0xff)) {
+            if (*(int *)(before.p + 12) == 0) f_064d8c(out, t, 0, before.p, key);
             else f_064d8c(out, t, *pos, *pos, key);
             return out;
         }
     }
-    InsRes r;
     f_061528(&r, t, key);
     *out = r.a;
     return out;
