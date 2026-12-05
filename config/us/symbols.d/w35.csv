@@ -10,3 +10,6 @@ addr,name,evidence
 0x1555d0,_ZN9__gnu_cxx13stdio_filebufIcSt11char_traitsIcEED1Ev,called three times by _S_ios_destroy 0x131ddc with the three buffers (156 bytes)
 0x155534,_ZN9__gnu_cxx13stdio_filebufIcSt11char_traitsIcEED2Ev,base-object twin of the destructor at 0x1555d0 (same size 156)
 0x15566c,_ZN9__gnu_cxx13stdio_filebufIcSt11char_traitsIcEED0Ev,deleting destructor of stdio_filebuf<char> (164 bytes, after D2 and D1)
+0x1d827c,_ZNSt6locale13_S_categoriesE,array of the 6 LC_* names walked by locale::locale(const char*) 0x135b1c: each is the getenv argument (strings "LC_CTYPE", ...)
+0x28cb98,_ZNSt6locale10_S_classicE,the classic locale's _Impl pointer: locale::classic() 0x1373e0 tests it and stores the new _Impl there
+0x28cb9c,_ZNSt6locale9_S_globalE,the global locale's _Impl pointer: locale::classic() stores it right after _S_classic; locale::global() 0x137010 swaps it

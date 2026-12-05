@@ -41,6 +41,7 @@ public:
         explicit facet(size_t refs = 0);
         virtual ~facet();
         void _M_add_reference() const throw();
+        void _M_remove_reference() const throw();
     private:
         mutable int references;
     };
@@ -84,6 +85,22 @@ locale::facet::facet(size_t refs) : references(refs ? 1 : 0)
 void locale::facet::_M_add_reference() const throw()
 {
     __atomic_add(&references, 1);
+}
+
+/* @implements 0x137750 us _ZNKSt6locale5facet19_M_remove_referenceEv
+   WHAT IT DOES: drops one reference from the facet's count with interrupts off; when the last one
+   goes, deletes the facet through its virtual deleting destructor, swallowing any exception.
+   HOW: the PSP's interrupt-safe add of -1; the old count 1 means this was the last reference.
+   WAITS: no
+   entry: this; exit: nothing */
+void locale::facet::_M_remove_reference() const throw()
+{
+    if (__exchange_and_add(&references, -1) == 1) {
+        try {
+            delete this;
+        } catch (...) {
+        }
+    }
 }
 
 /* @implements 0x1358e4 us _ZNSt6localeC2Ev
