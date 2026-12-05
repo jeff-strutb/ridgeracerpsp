@@ -25,10 +25,10 @@ void RotateY(float a);
 void RotateZ(float a);
 void Translate(float x, float y, float z);
 void Scale(float x, float y, float z);
-void f_028c70(void);
-void f_028ca8(void);
-void f_028d94(Matrix *m);
-void f_028e9c(const Matrix *m);
+void PushTransformCall(void) __asm__("_Z13PushTransformv");
+void PopTransformCall(void) __asm__("_Z12PopTransformv");
+void StoreTransformCall(Matrix *m) __asm__("_Z14StoreTransformP6Matrix");
+void LoadTransformCall(const Matrix *m) __asm__("_Z13LoadTransformPK6Matrix");
 }
 
 /* Animation data (src/race/EventData.cpp): the header, the record list and the node stream,
@@ -64,10 +64,10 @@ struct AnimData {
     float time;             /* +28 */
 };
 
-extern "C" unsigned char *f_0db0d0(AnimData *pb, int frame, int idx);
-extern "C" unsigned char *f_0daf64(AnimData *pb, unsigned int frame, int idx);
+extern "C" unsigned char *GetRecordDataDivided(AnimData *pb, int frame, int idx);
+extern "C" unsigned char *GetRecordData(AnimData *pb, unsigned int frame, int idx);
 extern "C" void f_0de508(void *a, AnimData *pb);
-extern "C" void f_0e1e34(AnimData *pb, const unsigned char *p, unsigned short *x, unsigned short *y,
+extern "C" void UnpackAngles(AnimData *pb, const unsigned char *p, unsigned short *x, unsigned short *y,
                          unsigned short *z);
 
 /* A pose key (src/system/KeyBlend.c): translation, scale and three 16-bit angles. */
@@ -100,11 +100,11 @@ static inline short Read16(const unsigned char *p)
     return (short)(p[0] | (p[1] << 8));
 }
 
-/* @implements 0x0db2c4 us f_0db2c4
+/* @implements 0x0db2c4 us BuildNodeMatrices
    WHAT IT DOES: Walks the node stream of an animation at its current frame and stores each node's
    transform into the matrix array: -1 restarts from the identity (or the given base matrix), -2 ends;
    each node's record kind says whether its data is a scale, a rotation or a translation. */
-extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
+extern "C" void BuildNodeMatrices(AnimData *pb, Matrix *out, int useBase, Matrix *base)
 {
     Bytes2 ax, ay, az;
     unsigned short rx, ry, rz;
@@ -114,16 +114,16 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
     ax.v = 0;
     ay.v = 0;
     az.v = 0;
-    f_028c70();
+    PushTransformCall();
     if (!useBase)
         SetIdentityTransform();
     else
-        f_028e9c(base);
+        LoadTransformCall(base);
     p = pb->nodes;
     while ((id = Read16(p)) != -2) {
         p += 2;
         if (id != -1) {
-            unsigned char *d = f_0db0d0(pb, pb->frame, id);
+            unsigned char *d = GetRecordDataDivided(pb, pb->frame, id);
             if (d) {
                 AnimRec *rec = &pb->recs[id];
                 switch (rec->kind) {
@@ -177,7 +177,7 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                     break;
                 }
                 case 7: {
-                    f_0e1e34(pb, d, &rx, &ry, &rz);
+                    UnpackAngles(pb, d, &rx, &ry, &rz);
                     RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
                     RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
                     RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
@@ -203,44 +203,44 @@ extern "C" void f_0db2c4(AnimData *pb, Matrix *out, int useBase, Matrix *base)
                     break;
                 }
                 }
-                f_028d94(&out[id]);
+                StoreTransformCall(&out[id]);
             }
         } else {
             if (!useBase)
                 SetIdentityTransform();
             else
-                f_028e9c(base);
+                LoadTransformCall(base);
         }
     }
-    f_028ca8();
+    PopTransformCall();
 }
 
-/* @implements 0x0db824 us f_0db824
+/* @implements 0x0db824 us BuildNodeMatricesPlain
    WHAT IT DOES: Calls the 0x0db2c4 routine with the third and fourth arguments zero. */
-extern "C" void f_0db824(AnimData *a, Matrix *b)
+extern "C" void BuildNodeMatricesPlain(AnimData *a, Matrix *b)
 {
-    f_0db2c4(a, b, 0, 0);
+    BuildNodeMatrices(a, b, 0, 0);
 }
 
-/* @implements 0x0db844 us f_0db844
+/* @implements 0x0db844 us BuildNodeMatricesOnBase
    WHAT IT DOES: Calls the 0x0db2c4 routine with the third argument zero and the fourth passed on. */
-extern "C" void f_0db844(AnimData *a, Matrix *b, Matrix *d)
+extern "C" void BuildNodeMatricesOnBase(AnimData *a, Matrix *b, Matrix *d)
 {
-    f_0db2c4(a, b, 0, d);
+    BuildNodeMatrices(a, b, 0, d);
 }
 
-/* @implements 0x0db864 us f_0db864
+/* @implements 0x0db864 us BuildNodeMatricesWithTranslationAnim
    WHAT IT DOES: The same node walk as 0x0db2c4, starting from the identity, with a second animation
    supplying the translation for nodes of kind 7 (followed by that node's packed rotation); kinds 12
    to 15 store the transform unchanged. */
-extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
+extern "C" void BuildNodeMatricesWithTranslationAnim(AnimData *pb, AnimData *pos, Matrix *out)
 {
     Bytes2 ax, ay, az;
     unsigned short rx, ry, rz;
     const unsigned char *p;
     short id;
 
-    f_028c70();
+    PushTransformCall();
     SetIdentityTransform();
     ax.v = 0;
     ay.v = 0;
@@ -249,9 +249,9 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
     while ((id = Read16(p)) != -2) {
         p += 2;
         if (id != -1) {
-            unsigned char *d = f_0db0d0(pb, pb->frame, id);
+            unsigned char *d = GetRecordDataDivided(pb, pb->frame, id);
             if (d) {
-                unsigned char *t = f_0daf64(pos, pos->frame, id);
+                unsigned char *t = GetRecordData(pos, pos->frame, id);
                 AnimRec *rec = &pb->recs[id];
                 switch (rec->kind) {
                 case 0:
@@ -308,7 +308,7 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                     t += 4;
                     z.b.b0 = t[0]; z.b.b1 = t[1]; z.b.b2 = t[2]; z.b.b3 = t[3];
                     Translate(x.f, y.f, z.f);
-                    f_0e1e34(pb, d, &rx, &ry, &rz);
+                    UnpackAngles(pb, d, &rx, &ry, &rz);
                     RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
                     RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
                     RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
@@ -339,13 +339,13 @@ extern "C" void f_0db864(AnimData *pb, AnimData *pos, Matrix *out)
                 case 15:
                     break;
                 }
-                f_028d94(&out[id]);
+                StoreTransformCall(&out[id]);
             }
         } else {
             SetIdentityTransform();
         }
     }
-    f_028ca8();
+    PopTransformCall();
 }
 
 /* Angle interpolation work block (src/system/KeyBlend.c): two angle triples in, the signed
@@ -372,7 +372,7 @@ static inline void Diff(AngLerp *l)
     l->dist = x * x + y * y + z * z;
 }
 
-/* @draft 0x0dbf04 us f_0dbf04
+/* @draft 0x0dbf04 us ChooseShorterAngleTriple
    WHAT IT DOES: Finds the shorter way from one angle triple to another: the target triple and its
    equivalent (x + half a turn, half a turn - y, z + half a turn) are both measured, and the block
    keeps the one with the smaller squared difference.
@@ -383,7 +383,7 @@ static inline void Diff(AngLerp *l)
    the second triple's loads (12/16/24), retail's place, so sched1 is what lifts it to the top here;
    retail's li lands in a0 just after a0's last use, so its sched1 left it there. No source lever
    found for that sched1 choice; no change made. */
-extern "C" void f_0dbf04(AngLerp *a)
+extern "C" void ChooseShorterAngleTriple(AngLerp *a)
 {
     AngLerp l0 = *a;
     AngLerp l1 = *a;
@@ -399,7 +399,7 @@ extern "C" void f_0dbf04(AngLerp *a)
         *a = l1;
 }
 
-/* @draft 0x0df538 us f_0df538
+/* @draft 0x0df538 us WriteKeyFromRecord
    WHAT IT DOES: Writes one record's frame data into its pose key: the record kind says which part
    of the key the data holds (a scale, an angle, the packed angles or a translation); with no data
    the key is reset to no translation, unit scale and zero angles.
@@ -410,10 +410,10 @@ extern "C" void f_0dbf04(AngLerp *a)
    2026-11-16 cycle: the four FPR stores are exactly s[2] and t[2] (offsets 20 and 8), in cases 2 and
    10 too, where retail uses union x in s3 like cases 0/1 (which use sw). So the cause is the third
    member's store, not which union holds the bytes; no source shape for it found, no change made. */
-extern "C" void f_0df538(Key *k, AnimData *pb, int i, int key)
+extern "C" void WriteKeyFromRecord(Key *k, AnimData *pb, int i, int key)
 {
     Bytes4 x, y, z;
-    unsigned char *d = f_0daf64(pb, pb->frame, i);
+    unsigned char *d = GetRecordData(pb, pb->frame, i);
     AnimRec *rec = &pb->recs[i];
 
     if (!d) {
@@ -455,7 +455,7 @@ extern "C" void f_0df538(Key *k, AnimData *pb, int i, int key)
         k->r[2] = d[0] | (d[1] << 8);
         break;
     case 7:
-        f_0e1e34(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
+        UnpackAngles(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
         break;
     case 8:
         x.b.b0 = d[0]; x.b.b1 = d[1]; x.b.b2 = d[2]; x.b.b3 = d[3];
@@ -482,7 +482,7 @@ extern "C" void f_0df538(Key *k, AnimData *pb, int i, int key)
     }
 }
 
-/* @draft 0x0dfa88 us f_0dfa88
+/* @draft 0x0dfa88 us WriteKeysForKeyIndex
    WHAT IT DOES: Calls the routine at 0x0df538 for each record of the animation whose key byte equals the
    given key.
    Remaining difference: global-alloc gives the loaded key byte t0 and copies it to a3 for the call;
@@ -492,12 +492,12 @@ extern "C" void f_0df538(Key *k, AnimData *pb, int i, int key)
    key byte (pseudo 193, local-alloc t0) is still live in the beq after the a3 copy and cannot be tied
    to a3. Retail's beq reads a3, so its compare operand was already the a3 copy (193 dead at the copy).
    No source spelling that makes the test read the copy is known; no change made. */
-extern "C" void f_0dfa88(Key *self, AnimData *pb, int key)
+extern "C" void WriteKeysForKeyIndex(Key *self, AnimData *pb, int key)
 {
     for (int i = 0; i < pb->hdr->count; i++) {
         AnimRec *rec = &pb->recs[i];
         if (rec->key == key)
-            f_0df538(self, pb, i, rec->key);
+            WriteKeyFromRecord(self, pb, i, rec->key);
     }
 }
 
@@ -525,7 +525,7 @@ struct HKey {
     short pad;
 };
 
-/* @draft 0x0dfba8 us f_0dfba8
+/* @draft 0x0dfba8 us EvalHermite
    WHAT IT DOES: Evaluates a Hermite spline through n keys at frame t: finds the span whose end key
    is at or after t and blends its two values and tangents with the cubic Hermite weights.
    Remaining difference: the span search loop (8 bytes short, every later word shifted). Retail
@@ -537,7 +537,7 @@ struct HKey {
    is only made after the exit. Retail keeps j in its own register made every pass (addiu a3,a2,-1
    before the step) and remade on the normal exit: loop.c's shape for a second induction variable
    reduced to a giv of i. Lead (tested on 0x0dfca4, see there): j stepped with i. */
-extern "C" float f_0dfba8(HKey *e, int n, float t)
+extern "C" float EvalHermite(HKey *e, int n, float t)
 {
     int i, j;
 
@@ -557,7 +557,7 @@ extern "C" float f_0dfba8(HKey *e, int n, float t)
     }
 }
 
-/* @draft 0x0dfca4 us f_0dfca4
+/* @draft 0x0dfca4 us EvalHermiteAngle
    WHAT IT DOES: The same spline evaluation for an angle key track, returning the result converted from
    radians to a 16-bit angle.
    Remaining difference: the span search loop, as in 0x0dfba8.
@@ -567,7 +567,7 @@ extern "C" float f_0dfba8(HKey *e, int n, float t)
    the break, after the loop for the normal exit) from the final i, and the j == -1 test survives, so j
    is assigned in two blocks (one assignment after the loop lets combine fold j == -1 into i == 0, as
    0x0dfba8's cycle showed). The source shape that sets it on both exits is not found yet. */
-extern "C" short f_0dfca4(HKey *e, int n, float t)
+extern "C" short EvalHermiteAngle(HKey *e, int n, float t)
 {
     int i, j;
     short r = 0;
@@ -587,11 +587,11 @@ extern "C" short f_0dfca4(HKey *e, int n, float t)
     return r;
 }
 
-/* @implements 0x0dfdc8 us f_0dfdc8
+/* @implements 0x0dfdc8 us BuildKeyFromSplines
    WHAT IT DOES: Builds a record's pose key from its spline tracks at the animation's current time:
    the key is reset to no translation, unit scale and zero angles, then the record kind says which
    angles (kinds 4 to 7) or the translation (kind 11) come from the tracks. */
-extern "C" void f_0dfdc8(AnimData *pb, Key *k, int idx)
+extern "C" void BuildKeyFromSplines(AnimData *pb, Key *k, int idx)
 {
     int j = idx * 3;
 
@@ -606,35 +606,35 @@ extern "C" void f_0dfdc8(AnimData *pb, Key *k, int idx)
     float t = pb->time;
     switch (rec->kind) {
     case 7:
-        k->r[0] = f_0dfca4(e, cnt[j], t);
+        k->r[0] = EvalHermiteAngle(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->r[1] = f_0dfca4(e, cnt[j], t);
+        k->r[1] = EvalHermiteAngle(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->r[2] = f_0dfca4(e, cnt[j], t);
+        k->r[2] = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 8:
     case 9:
     case 10:
         break;
     case 4:
-        k->r[0] = f_0dfca4(e, cnt[j], t);
+        k->r[0] = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 5:
-        k->r[1] = f_0dfca4(e, cnt[j], t);
+        k->r[1] = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 6:
-        k->r[2] = f_0dfca4(e, cnt[j], t);
+        k->r[2] = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 11:
-        k->t[0] = f_0dfba8(e, cnt[j], t);
+        k->t[0] = EvalHermite(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->t[1] = f_0dfba8(e, cnt[j], t);
+        k->t[1] = EvalHermite(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->t[2] = f_0dfba8(e, cnt[j], t);
+        k->t[2] = EvalHermite(e, cnt[j], t);
         break;
     }
 }
@@ -651,7 +651,7 @@ static inline float GetF(const unsigned char *p)
     return u.f;
 }
 
-/* @draft 0x0dffd8 us f_0dffd8
+/* @draft 0x0dffd8 us BuildKeysFromSplines
    WHAT IT DOES: Builds the pose keys of every record from the spline tracks; for records of kind 7
    the translation comes instead from the second animation's frame data (three unaligned floats),
    unless that animation's header has flag 0x100 set, in which case nothing is built.
@@ -660,17 +660,17 @@ static inline float GetF(const unsigned char *p)
    the same register as the second (a2), after the second store, which suggests the pointer is
    stepped between the reads rather than offset. Tried (2026-11-16): `d += 4` between the reads
    gives the same code (CSE folds both steps back to v0+4 and v0+8 as separate pseudos; 23 words). */
-extern "C" void f_0dffd8(Key *keys, AnimData *pb, AnimData *pos)
+extern "C" void BuildKeysFromSplines(Key *keys, AnimData *pb, AnimData *pos)
 {
     int i;
 
     if (pos->hdr->flags & 0x100)
         return;
     for (i = 0; i < pb->hdr->count; i++, keys++) {
-        f_0dfdc8(pb, keys, i);
+        BuildKeyFromSplines(pb, keys, i);
         AnimRec *rec = &pb->recs[i];
         if (rec->kind == 7) {
-            unsigned char *d = f_0daf64(pos, pos->frame, i);
+            unsigned char *d = GetRecordData(pos, pos->frame, i);
             keys->t[0] = GetF(d);
             keys->t[1] = GetF(d + 4);
             keys->t[2] = GetF(d + 8);
@@ -685,7 +685,7 @@ struct SegTab {
     unsigned short n;           /* +128 */
 };
 
-/* @draft 0x0e01a8 us f_0e01a8
+/* @draft 0x0e01a8 us SplitTime
    WHAT IT DOES: Splits the animation's current time into the two frames to blend and the fraction
    between them, through the segment table (each passed segment adds its length to the frame base;
    the last frame of a segment does not blend forward) and the header's frame divider. Returns 0 when
@@ -696,7 +696,7 @@ struct SegTab {
    for it; here it gets a0. Tried (2026-11-16): `int ti = (int)time;` before the loop puts the
    conversion before the guard, but CSE then reuses ti for the later (int)time in the k < 2 arm,
    which retail converts again (300 B vs 308, 61 words). */
-extern "C" int f_0e01a8(AnimData *pb, int *f0, int *f1, float *frac)
+extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
 {
     int wrap = 0;
     int off = pb->head[6];
@@ -746,7 +746,7 @@ extern "C" int f_0e01a8(AnimData *pb, int *f0, int *f1, float *frac)
     return 1;
 }
 
-/* @draft 0x0e02dc us f_0e02dc
+/* @draft 0x0e02dc us BuildKeysAtTime
    WHAT IT DOES: Builds the pose keys of every record at the animation's current time: with header
    flag 0x100 they come from the spline tracks (0x0dffd8); otherwise the two frames around the time
    are found (segment table, or the frame divider), all keys are built at one frame when the
@@ -759,7 +759,7 @@ extern "C" int f_0e01a8(AnimData *pb, int *f0, int *f1, float *frac)
    branches back into the blend with bc1fl (retail) where this build ends in a j. Learned
    (2026-11-16): the next-frame-past-the-end test is `if (f1 < frames) {...} else {0x0de508}`
    (retail places the 0x0de508 call out of line); the other order cost 29 words. */
-extern "C" void f_0e02dc(Key *keys, AnimData *pb, int arg)
+extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
 {
     Key tmp[500];
     AngLerp l;
@@ -768,10 +768,10 @@ extern "C" void f_0e02dc(Key *keys, AnimData *pb, int arg)
     int i;
 
     if (pb->hdr->flags & 0x100) {
-        f_0dffd8(keys, pb, (AnimData *)arg);
+        BuildKeysFromSplines(keys, pb, (AnimData *)arg);
         return;
     }
-    if (!f_0e01a8(pb, &f0, &f1, &frac)) {
+    if (!SplitTime(pb, &f0, &f1, &frac)) {
         unsigned int k = pb->hdr->mode >> 28;
         float time = pb->time;
         if (k < 2) {
@@ -846,7 +846,7 @@ extern "C" void f_0e02dc(Key *keys, AnimData *pb, int arg)
         a->s[0] = x3 + d3;
         a->s[1] = x4 + d4;
         a->s[2] = x5 + d5;
-        f_0dbf04(&l);
+        ChooseShorterAngleTriple(&l);
         a->r[0] = (int)((float)l.from[0] + frac * (float)l.delta[0]);
         a->r[1] = (int)((float)l.from[1] + frac * (float)l.delta[1]);
         a->r[2] = (int)((float)l.from[2] + frac * (float)l.delta[2]);
@@ -862,7 +862,7 @@ extern "C" void f_0e0724(void *a, AnimData *pb)
     f_0de508(a, pb);
 }
 
-/* @draft 0x0e0778 us f_0e0778
+/* @draft 0x0e0778 us BuildKeyAtTime
    WHAT IT DOES: Builds one record's pose key at the animation's current time: finds the two frames
    around the time (through the segment table, or the frame divider), builds the key at the first
    frame alone when the fraction is 0 (or at the second when it is 1), otherwise builds both and
@@ -875,7 +875,7 @@ extern "C" void f_0e0724(void *a, AnimData *pb)
    2026-11-16 cycle on (2): out's six floats read into locals before the blend (in out, then tmp
    order): no change at all (88 words, same load order), so the order is sched1's choice, not
    expansion order; reverted. Next look belongs in the sched1 dump (priorities of the two load sets). */
-extern "C" void f_0e0778(Key *out, AnimData *pb, int arg, int idx)
+extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
 {
     int f0, f1;
     float frac;
@@ -883,7 +883,7 @@ extern "C" void f_0e0778(Key *out, AnimData *pb, int arg, int idx)
     AngLerp l;
     unsigned int k = pb->hdr->mode >> 28;
 
-    if (!f_0e01a8(pb, &f0, &f1, &frac)) {
+    if (!SplitTime(pb, &f0, &f1, &frac)) {
         float time = pb->time;
         if (k < 2) {
             f0 = (int)time;
@@ -935,13 +935,13 @@ extern "C" void f_0e0778(Key *out, AnimData *pb, int arg, int idx)
     l.to[0] = tmp.r[0];
     l.to[1] = tmp.r[1];
     l.to[2] = tmp.r[2];
-    f_0dbf04(&l);
+    ChooseShorterAngleTriple(&l);
     out->r[0] = (int)((float)l.from[0] + frac * (float)l.delta[0]);
     out->r[1] = (int)((float)l.from[1] + frac * (float)l.delta[1]);
     out->r[2] = (int)((float)l.from[2] + frac * (float)l.delta[2]);
 }
 
-/* @draft 0x0e0b08 us f_0e0b08
+/* @draft 0x0e0b08 us BuildKeysAtTimeForKey
    WHAT IT DOES: The 0x0e0778 blend for every record whose key byte equals the given key (through
    0x0dfa88): the key is reset to no translation, unit scale and zero angles, the two frames around
    the current time are found, the key is built at one frame when the fraction is 0 or 1, otherwise
@@ -952,7 +952,7 @@ extern "C" void f_0e0778(Key *out, AnimData *pb, int arg, int idx)
    second key's six floats before out's, the same as 0x0e0778's note (2). Learned (2026-11-16): the
    frac == 1 test is written in each arm, not once after both; with one shared test the 1.0 of the
    reset was not CSE'd into f21 (the join has two predecessors) and the function was 992 bytes. */
-extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
+extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
 {
     int f0, f1;
     float frac;
@@ -963,7 +963,7 @@ extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
     out->t[0] = out->t[1] = out->t[2] = 0.0f;
     out->s[0] = out->s[1] = out->s[2] = 1.0f;
     out->r[0] = out->r[1] = out->r[2] = 0;
-    if (!f_0e01a8(pb, &f0, &f1, &frac)) {
+    if (!SplitTime(pb, &f0, &f1, &frac)) {
         if (k < 2) {
             float time = pb->time;
             f0 = (int)time;
@@ -971,12 +971,12 @@ extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
             frac = time - (float)f0;
             if (frac == 0.0f) {
                 pb->frame = (unsigned int)time;
-                f_0dfa88(out, pb, key);
+                WriteKeysForKeyIndex(out, pb, key);
                 return;
             }
             if (frac == 1.0f) {
                 pb->frame = f1;
-                f_0dfa88(out, pb, key);
+                WriteKeysForKeyIndex(out, pb, key);
                 return;
             }
         } else {
@@ -986,7 +986,7 @@ extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
             f1 = f0 + 1;
             if (time == (float)last && last % (int)k != 0) {
                 pb->frame = f1;
-                f_0dfa88(out, pb, key);
+                WriteKeysForKeyIndex(out, pb, key);
                 return;
             }
             if (pb->hdr->frames / (int)k < f1)
@@ -995,23 +995,23 @@ extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
                 frac = time / (float)(int)k - (float)f0;
             if (frac == 0.0f) {
                 pb->frame = f0;
-                f_0dfa88(out, pb, key);
+                WriteKeysForKeyIndex(out, pb, key);
                 return;
             }
             if (frac == 1.0f) {
                 pb->frame = f1;
-                f_0dfa88(out, pb, key);
+                WriteKeysForKeyIndex(out, pb, key);
                 return;
             }
         }
     }
     pb->frame = f0;
-    f_0dfa88(out, pb, key);
+    WriteKeysForKeyIndex(out, pb, key);
     pb->frame = f1;
     tmp.t[0] = tmp.t[1] = tmp.t[2] = 0.0f;
     tmp.s[0] = tmp.s[1] = tmp.s[2] = 1.0f;
     tmp.r[0] = tmp.r[1] = tmp.r[2] = 0;
-    f_0dfa88(&tmp, pb, key);
+    WriteKeysForKeyIndex(&tmp, pb, key);
     out->t[0] = out->t[0] + (tmp.t[0] - out->t[0]) * frac;
     out->t[1] = out->t[1] + (tmp.t[1] - out->t[1]) * frac;
     out->t[2] = out->t[2] + (tmp.t[2] - out->t[2]) * frac;
@@ -1024,13 +1024,13 @@ extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
     l.to[0] = tmp.r[0];
     l.to[1] = tmp.r[1];
     l.to[2] = tmp.r[2];
-    f_0dbf04(&l);
+    ChooseShorterAngleTriple(&l);
     out->r[0] = (int)((float)l.from[0] + frac * (float)l.delta[0]);
     out->r[1] = (int)((float)l.from[1] + frac * (float)l.delta[1]);
     out->r[2] = (int)((float)l.from[2] + frac * (float)l.delta[2]);
 }
 
-/* @draft 0x0e0efc us f_0e0efc
+/* @draft 0x0e0efc us BuildMatricesFromKeys
    WHAT IT DOES: Walks the node stream of an animation and stores each node's transform, built from
    the pose key of the same index (the record kind says which parts of the key apply), into the matrix
    array; -1 restarts from the identity, or the given base matrix when the mode is 1, mirrored in x
@@ -1039,14 +1039,14 @@ extern "C" void f_0e0b08(Key *out, AnimData *pb, int key)
    gives out s5 and keys s4, mode s7 and mirror s6; here they are swapped. Each pair has equal use
    counts and live lengths one insn apart (from the order of the parameter copies), so the priority
    tie goes the other way; the source shape that changes it is not found. */
-extern "C" void f_0e0efc(Matrix *out, Key *keys, AnimData *pb, int mirror, int mode, Matrix *base)
+extern "C" void BuildMatricesFromKeys(Matrix *out, Key *keys, AnimData *pb, int mirror, int mode, Matrix *base)
 {
     const unsigned char *p;
     short id;
 
-    f_028c70();
+    PushTransformCall();
     if (mode == 1)
-        f_028e9c(base);
+        LoadTransformCall(base);
     else
         SetIdentityTransform();
     if (mirror == 1)
@@ -1103,41 +1103,41 @@ extern "C" void f_0e0efc(Matrix *out, Key *keys, AnimData *pb, int mirror, int m
             case 15:
                 break;
             }
-            f_028d94(&out[id]);
+            StoreTransformCall(&out[id]);
         } else {
             if (mode == 1)
-                f_028e9c(base);
+                LoadTransformCall(base);
             else
                 SetIdentityTransform();
             if (mirror == 1)
                 Scale(-1.0f, 1.0f, 1.0f);
         }
     }
-    f_028ca8();
+    PopTransformCall();
 }
 
-/* @implements 0x0e1254 us f_0e1254
+/* @implements 0x0e1254 us BuildMatricesFromKeysMirrored
    WHAT IT DOES: Calls the routine at 0x0e0efc with flag 1 and zeros for the last two. */
-extern "C" void f_0e1254(Matrix *a, Key *b, AnimData *c)
+extern "C" void BuildMatricesFromKeysMirrored(Matrix *a, Key *b, AnimData *c)
 {
-    f_0e0efc(a, b, c, 1, 0, 0);
+    BuildMatricesFromKeys(a, b, c, 1, 0, 0);
 }
 
-/* @implements 0x0e1278 us f_0e1278
+/* @implements 0x0e1278 us BuildMatricesFromKeysPlain
    WHAT IT DOES: Calls the routine at 0x0e0efc with zeros for the last three. */
-extern "C" void f_0e1278(Matrix *a, Key *b, AnimData *c)
+extern "C" void BuildMatricesFromKeysPlain(Matrix *a, Key *b, AnimData *c)
 {
-    f_0e0efc(a, b, c, 0, 0, 0);
+    BuildMatricesFromKeys(a, b, c, 0, 0, 0);
 }
 
-/* @implements 0x0e129c us f_0e129c
+/* @implements 0x0e129c us BuildMatricesFromKeysOnBase
    WHAT IT DOES: Calls the routine at 0x0e0efc with the fourth argument zero, flag 1 and the fifth passed on. */
-extern "C" void f_0e129c(Matrix *a, Key *b, AnimData *c, Matrix *d)
+extern "C" void BuildMatricesFromKeysOnBase(Matrix *a, Key *b, AnimData *c, Matrix *d)
 {
-    f_0e0efc(a, b, c, 0, 1, d);
+    BuildMatricesFromKeys(a, b, c, 0, 1, d);
 }
 
-/* @draft 0x0e12c0 us f_0e12c0
+/* @draft 0x0e12c0 us BuildKeyMatrices
    WHAT IT DOES: Walks the node stream of an animation and stores, for every node with its own pose
    key, the transform built from that key (translation, rotations about z, y and x, then scale) into
    the matrix slot of the key; -1 restarts from the identity, or from the given base matrix when the
@@ -1151,14 +1151,14 @@ extern "C" void f_0e129c(Matrix *a, Key *b, AnimData *c, Matrix *d)
    the threshold is 62..66 and retail's loop must count at least 63..67 real insns after pass 1 (one to
    five more than here, before combine). Read16 is shared with exact functions and was left alone;
    no change made. */
-extern "C" void f_0e12c0(Matrix *out, Key *keys, AnimData *pb, int mode, Matrix *base)
+extern "C" void BuildKeyMatrices(Matrix *out, Key *keys, AnimData *pb, int mode, Matrix *base)
 {
     const unsigned char *p;
     short id;
 
-    f_028c70();
+    PushTransformCall();
     if (mode == 1)
-        f_028e9c(base);
+        LoadTransformCall(base);
     else
         SetIdentityTransform();
     p = pb->nodes;
@@ -1174,28 +1174,28 @@ extern "C" void f_0e12c0(Matrix *out, Key *keys, AnimData *pb, int mode, Matrix 
                 RotateY(kk->r[1] * 6.28318548f * (1.0f / 65536.0f));
                 RotateX(kk->r[0] * 6.28318548f * (1.0f / 65536.0f));
                 Scale(kk->s[0], kk->s[1], kk->s[2]);
-                f_028d94(&out[k]);
+                StoreTransformCall(&out[k]);
             }
         } else {
             if (mode == 1)
-                f_028e9c(base);
+                LoadTransformCall(base);
             else
                 SetIdentityTransform();
         }
     }
-    f_028ca8();
+    PopTransformCall();
 }
 
-/* @implements 0x0e1498 us f_0e1498
+/* @implements 0x0e1498 us BuildKeyMatricesPlain
    WHAT IT DOES: Calls the routine at 0x0e12c0 with zeros for the last two arguments. */
-extern "C" void f_0e1498(Matrix *a, Key *b, AnimData *c)
+extern "C" void BuildKeyMatricesPlain(Matrix *a, Key *b, AnimData *c)
 {
-    f_0e12c0(a, b, c, 0, 0);
+    BuildKeyMatrices(a, b, c, 0, 0);
 }
 
-/* @implements 0x0e14b8 us f_0e14b8
+/* @implements 0x0e14b8 us BuildKeyMatricesOnBase
    WHAT IT DOES: Calls the routine at 0x0e12c0 with flag 1 and the fifth argument passed on. */
-extern "C" void f_0e14b8(Matrix *a, Key *b, AnimData *c, Matrix *d)
+extern "C" void BuildKeyMatricesOnBase(Matrix *a, Key *b, AnimData *c, Matrix *d)
 {
-    f_0e12c0(a, b, c, 1, d);
+    BuildKeyMatrices(a, b, c, 1, d);
 }

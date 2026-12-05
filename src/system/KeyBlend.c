@@ -27,7 +27,7 @@ struct AngLerp {
     short delta[3];
 };
 
-extern void f_0dbf04(struct AngLerp *a);
+extern void ChooseShorterAngleTriple(struct AngLerp *a);
 
 /* Sequence of key indices (-1 = none) for the swap pass. */
 struct SwapList {
@@ -43,7 +43,7 @@ struct Cursor {
     float pos;                  /* +28 */
 };
 
-/* @draft 0x0e14d8 us f_0e14d8
+/* @draft 0x0e14d8 us BlendAllKeys
    WHAT IT DOES: Blends every key of a multi-set pose into the output: for each key it derives a cumulative weight for each set after the first, and lerps the running result toward that set's key by it.
    DRAFT: 17 words differ, all in the lerp block's instruction schedule: retail stores the third source angle and sets up the call argument before the six second-key float loads, and loads the second key's first angle ahead of the six subtracts.
    Cycle 2026-11-16 (sched2 -fsched-verbose=4): the whole difference is one pick at t=15 of the
@@ -53,7 +53,7 @@ struct Cursor {
    addiu a0 (insn 287, ready since the last a-> load) then fills the store's busy memory slot.
    Retail therefore has the angle-copy chain at least as long as the float chain, or a shorter
    float chain; no source shape found that changes either priority, so no change made. */
-void f_0e14d8(struct Blend *b, struct Key *out)
+void BlendAllKeys(struct Blend *b, struct Key *out)
 {
     int i, j;
     float t[16];
@@ -103,7 +103,7 @@ void f_0e14d8(struct Blend *b, struct Key *out)
                 o->f[3] = x3 + d3;
                 o->f[4] = x4 + d4;
                 o->f[5] = x5 + d5;
-                f_0dbf04(&l);
+                ChooseShorterAngleTriple(&l);
                 o->r[0] = (int)((float)l.from[0] + t[j] * (float)l.delta[0]);
                 o->r[1] = (int)((float)l.from[1] + t[j] * (float)l.delta[1]);
                 o->r[2] = (int)((float)l.from[2] + t[j] * (float)l.delta[2]);
@@ -112,10 +112,10 @@ void f_0e14d8(struct Blend *b, struct Key *out)
     }
 }
 
-/* @draft 0x0e17d8 us f_0e17d8
+/* @draft 0x0e17d8 us BlendKey
    WHAT IT DOES: Blends one key of a multi-set pose into the output: derives a cumulative weight for each set after the first, and lerps the running result toward that set's key by it, as the all-keys routine does for each key.
-   DRAFT: same 17-word schedule difference as f_0e14d8 in the lerp block (third source angle store and call argument set up come before the second key's float loads in retail). Same cause as recorded there (sched2 priority of the c->f[0] load over the from[2] store at one pick, cycle 2026-11-16); no change made. */
-void f_0e17d8(struct Blend *b, struct Key *out, int i)
+   DRAFT: same 17-word schedule difference as BlendAllKeys in the lerp block (third source angle store and call argument set up come before the second key's float loads in retail). Same cause as recorded there (sched2 priority of the c->f[0] load over the from[2] store at one pick, cycle 2026-11-16); no change made. */
+void BlendKey(struct Blend *b, struct Key *out, int i)
 {
     int j;
     float t[16];
@@ -164,7 +164,7 @@ void f_0e17d8(struct Blend *b, struct Key *out, int i)
             o->f[3] = x3 + d3;
             o->f[4] = x4 + d4;
             o->f[5] = x5 + d5;
-            f_0dbf04(&l);
+            ChooseShorterAngleTriple(&l);
             o->r[0] = (int)((float)l.from[0] + t[j] * (float)l.delta[0]);
             o->r[1] = (int)((float)l.from[1] + t[j] * (float)l.delta[1]);
             o->r[2] = (int)((float)l.from[2] + t[j] * (float)l.delta[2]);
@@ -172,10 +172,10 @@ void f_0e17d8(struct Blend *b, struct Key *out, int i)
     }
 }
 
-/* @draft 0x0e1aa8 us f_0e1aa8
+/* @draft 0x0e1aa8 us BlendTwoSets
    WHAT IT DOES: Blends the first two sets of a pose into the output: every key is the first set's key moved toward the second set's key by the first set's weight for that key, the angles by the shortest way round.
    DRAFT: 51 words differ, all instruction scheduling inside the loop body (retail delays the angle loads and stores between the float stores; every statement order tried schedules the same); registers, loop and frame match. */
-void f_0e1aa8(struct Blend *b, struct Key *out)
+void BlendTwoSets(struct Blend *b, struct Key *out)
 {
     int i;
     struct AngLerp l;
@@ -198,7 +198,7 @@ void f_0e1aa8(struct Blend *b, struct Key *out)
         l.to[0] = c->r[0];
         l.to[1] = c->r[1];
         l.to[2] = c->r[2];
-        f_0dbf04(&l);
+        ChooseShorterAngleTriple(&l);
         o->r[0] = (int)((float)l.from[0] + ks->w[i] * (float)l.delta[0]);
         o->r[1] = (int)((float)l.from[1] + ks->w[i] * (float)l.delta[1]);
         o->r[2] = (int)((float)l.from[2] + ks->w[i] * (float)l.delta[2]);
@@ -254,10 +254,10 @@ struct AngObj {
     struct AngSrc *src;
 };
 
-/* @draft 0x0e1e34 us f_0e1e34
+/* @draft 0x0e1e34 us UnpackAngles
    WHAT IT DOES: Unpacks three 16-bit angles from a byte stream: formats below 6 hold three plain little-endian halfwords; the others pack them in four bytes of 14, 5 and 5 bit fields.
    DRAFT: size 180 vs 184 and 43 words differ; retail keeps the source pointer and the three output pointers in copies (move t1..t3) and reads the packed bytes in the order 1, 2, 0, 3 with the three stores last, which this form does not reproduce. */
-void f_0e1e34(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
+void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
 {
     if ((o->src->fmt >> 28) < 6) {
         *x = p[0] | (p[1] << 8);
