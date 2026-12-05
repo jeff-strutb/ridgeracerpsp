@@ -815,30 +815,29 @@ void CourseAreas::f_0e3a74(int i, unsigned short *a, unsigned short *b)
 
 /* @draft 0x0e3a9c us _ZN11CourseAreas17FindGroundPolygonEfff
    WHAT IT DOES: Passes the ground polygon below a point in space on to its polygon set.
-   Remaining difference: 15/37 words. Retail builds &roadPoly (s0), &v (s1) and &runOffPoly
-   (s2) in the prologue and cross-jumps the run-off arm into the shared LookupStepTable call (j with
-   move a0,s2 in the slot). Two pointer locals with a call in each arm (tried once) get the
-   prologue pointers but neither the cross-jump nor that register order (36 words).
-   Tried (2026-11-16): a second pointer local q = &runOffPoly at the top, p = q in the if: this+112
-   goes to s2 in the prologue and the cross-jump appears, but via a 'move v0,a0' copy and with
-   &v in s0 / &roadPoly in s1 (retail s1 / s0): 31 words, reverted. */
+   Remaining difference: 2/37 words (was 15). One LookupStepTable call per arm, road arm first
+   (see 0x0e286c): registers, cross-jump and size now match. In sched1's interblock hoist
+   (22.sched) the hoisted `move a1,s1` (run-off arm, insn 77) is issued before `move a0,s0` (road
+   arm, insn 63); retail has a0 first. Both are ready with equal priority; the later-luid insn
+   goes first here and swapping the arms loses the cross-jump (160 bytes). Cause of retail's order not found. */
+
 void CourseAreas::FindGroundPolygon(float x, float y, float z)
 {
     unsigned short id;
     Vec4 v;
     float h;
-    PolySet *p = &roadPoly;
 
     v.x = x;
     v.y = y;
     v.z = z;
     v.w = 1.0f;
-    id = PolySetFindHeight(p, &v, &h);
-    if (id == 0xffff) {
-        p = &runOffPoly;
-        id = PolySetFindHeight(p, &v, &h);
+    id = PolySetFindHeight(&roadPoly, &v, &h);
+    if (id != 0xffff) {
+        LookupStepTable(&roadPoly, &id);
+    } else {
+        id = PolySetFindHeight(&runOffPoly, &v, &h);
+        LookupStepTable(&runOffPoly, &id);
     }
-    LookupStepTable(p, &id);
 }
 
 /* @implements 0x0e3b30 us CourseAreas8f_0e3b30
