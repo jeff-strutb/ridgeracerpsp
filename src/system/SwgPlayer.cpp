@@ -4417,19 +4417,35 @@ void f_060ac4(char **s) {
     *(int *)(v - 4) = -1;
 }
 
-/* @draft 0x05f4d0 us f_05f4d0
-   WHAT IT DOES: clears the word at +4 of the object, allocates a 24-byte self-linked list head
-   and stores it at +4, then clears the word at +8 and links the head to itself.
-   Remaining difference: landing pad not yet reproduced. */
+/* @implements 0x05f4d0 us f_05f4d0
+   WHAT IT DOES: constructs an empty red-black tree header (the map's) in place: allocates the
+   24-byte header node (stored at +4), sets the node count at +8 to 0 and makes the node empty
+   (color 0, no parent, left and right pointing at itself). Same as f_04ea4c with a bigger node.
+   HOW: base class (empty-destructor guard base, allocates the node) plus derived constructor
+   body; the guard base gives the _Unwind_Resume landing pad around the allocation.
+   WAITS: no
+   entry: a0 = storage for the tree; exit: none. */
+struct TreeGuard05f4d0 { ~TreeGuard05f4d0() {} };
+struct TreeNode05f4d0 { int color; TreeNode05f4d0 *parent; TreeNode05f4d0 *left; TreeNode05f4d0 *right; };
+struct TreeBase05f4d0 : TreeGuard05f4d0 {
+    int pad;
+    TreeNode05f4d0 *header;
+    TreeBase05f4d0() : header(0) {
+        header = (TreeNode05f4d0 *)SwgHeapAlloc((void *)24);
+    }
+};
+struct TreeHdr05f4d0 : TreeBase05f4d0 {
+    int count;
+    TreeHdr05f4d0() : count(0) {
+        header->color = 0;
+        header->parent = 0;
+        header->left = header;
+        header->right = header;
+    }
+};
+inline void *operator new(unsigned, void *p) { return p; }
 void f_05f4d0(char *self) {
-    *(void **)(self + 4) = 0;
-    void *n = SwgHeapAlloc((void *)24);
-    *(void **)(self + 4) = n;
-    *(void **)((char *)n + 4) = 0;
-    *(void **)(self + 8) = 0;
-    *(void **)((char *)n + 8) = n;
-    *(void **)n = 0;
-    *(void **)((char *)n + 12) = n;
+    new (self) TreeHdr05f4d0;
 }
 
 /* @draft 0x061b28 us f_061b28
@@ -4453,20 +4469,30 @@ void *f_061be0(void *self, unsigned n, char *first, char *last) {
     return d;
 }
 
-/* @draft 0x05f64c us f_05f64c
-   WHAT IT DOES: moves the node at the pointer held in the third argument into the object
-   given first: takes the node's next link, relinks the neighbour, runs SwgHandleReset on the node's
-   sub-object, frees the node with SwgHeapFree, and stores the link into the first argument. */
-void *f_05f64c(char *self, int unused, char **pp) {
-    (void)unused;
-    char *s0 = *pp;
-    char *s1 = *(char **)s0;
-    *(char **)(s1 + 4) = *(char **)(s0 + 4);
-    SwgHandleReset(s0 + 8);
-    *(char **)(*(char **)(s0 + 4)) = s1;
-    SwgHeapFree(s0);
-    *(char **)self = s1;
-    return self;
+/* @implements 0x05f64c us f_05f64c
+   WHAT IT DOES: list erase(iterator): unlinks the node the iterator points at (its previous and
+   next neighbours are joined), resets the node's element (a counted handle at +8, via
+   SwgHandleReset), frees the node (SwgHeapFree) and returns an iterator to the next node.
+   HOW: the iterator class has a copy constructor, so it is passed by reference (a2) and the
+   result goes through a hidden pointer (a0); the node pointer is copied out of it first.
+   WAITS: no
+   entry: a0 = result iterator, a2 = pointer to the iterator to erase; exit: v0 = a0. */
+struct EraseLinks { EraseLinks *next; EraseLinks *prev; };
+struct EraseNode : EraseLinks { char data[1]; };
+struct EraseIter {
+    EraseNode *p;
+    EraseIter(EraseNode *n) : p(n) {}
+    EraseIter(const EraseIter &o) : p(o.p) {}
+};
+EraseIter f_05f64c(void *self, EraseIter pos) {
+    EraseNode *n = pos.p;
+    EraseLinks *next = n->next;
+    EraseLinks *prev = n->prev;
+    prev->next = next;
+    next->prev = prev;
+    SwgHandleReset((char *)n + 8);
+    SwgHeapFree(n);
+    return EraseIter((EraseNode *)next);
 }
 
 /* @implements 0x05e264 us f_05e264
