@@ -82,6 +82,14 @@ struct ItemOwner {
 
 struct Command {
     int op;
+    int id;
+};
+
+/* A pointer query: where it points (x, y) and whether an item has taken it. */
+struct HitQuery {
+    int p0;
+    float x, y;
+    bool taken;
 };
 
 struct ItemSelector;
@@ -92,9 +100,7 @@ struct ItemSelector {
     ItemOwner *owner;
     int p4;
     int p8;
-    Item36 *items;
-    int p16;
-    int p20;
+    std::vector<Item36> items;
     int p24;
     int current;
     int hot;
@@ -103,8 +109,12 @@ struct ItemSelector {
     void f_15ff90(const Command *c);
     void f_1602ec();
     void f_1603a0();
+    void f_160250(HitQuery *q);
+    void f_1601c4(const Command *c);
 };
 
+extern "C" EventTable *f_15c014(ItemOwner *o, int id);
+extern "C" int f_160980(EventTable *t, float x, float y);
 extern "C" void f_15c104(ItemOwner *o, int sound, int a, int b);
 extern "C" void SetHotItem(ItemSelector *s, int index);
 
@@ -173,7 +183,7 @@ void ItemSelector::f_1602ec()
     if (hot == -1)
         id = -1;
     else {
-        Item36 *p = items + hot;
+        Item36 *p = items.begin().base() + hot;
         id = p->id;
     }
     if (id == -1)
@@ -200,7 +210,7 @@ void ItemSelector::f_1603a0()
     if (hot == -1)
         id = -1;
     else {
-        Item36 *p = items + hot;
+        Item36 *p = items.begin().base() + hot;
         id = p->id;
     }
     if (id == -1)
@@ -216,3 +226,59 @@ void ItemSelector::f_1603a0()
         f_15c104(o, p44, h, 0);
     }
 }
+
+/* The predicate of the pointer search: an item matches when its event table holds the query's
+   point and the query has not been taken yet; a match marks the query taken. */
+struct HitTest {
+    ItemOwner *owner;
+    HitQuery *q;
+    float x, y;
+    HitTest(ItemOwner *o, HitQuery *query) : owner(o), q(query), x(query->x), y(query->y) {}
+    bool operator()(const Item36 &item)
+    {
+        if (q->taken)
+            return false;
+        EventTable *t = f_15c014(owner, item.id);
+        if (!f_160980(t, x, y))
+            return false;
+        q->taken = true;
+        return true;
+    }
+};
+
+/* @draft 0x160250 us _ZN12ItemSelector8f_160250EP8HitQuery
+   WHAT IT DOES: makes the item under a pointer the hot one.
+   HOW: find_if over the items with a HitTest on the query's point, then SetHotItem with the
+   index found, or -1.
+   WAITS: no
+   entry: this, the query; exit: nothing */
+void ItemSelector::f_160250(HitQuery *q)
+{
+    Item36 *found = std::find_if(items.begin().base(), items.end().base(), HitTest(owner, q));
+    SetHotItem(this, found == items.end().base() ? -1 : found - items.begin().base());
+}
+
+/* @draft 0x1601c4 us _ZN12ItemSelector8f_1601c4EPK7Command
+   WHAT IT DOES: makes the item whose id the command names the hot one.
+   WAITS: no
+   entry: this, the command; exit: nothing */
+void ItemSelector::f_1601c4(const Command *c)
+{
+    int id = c->id;
+    int index = -1;
+    if (id != -1) {
+        IdMatch match;
+        match.id = id;
+        Item36 *found = std::find_if(items.begin().base(), items.end().base(), match);
+        if (found != items.end().base())
+            index = found - items.begin().base();
+    }
+    SetHotItem(this, index);
+}
+
+/* @implements 0x160544 us _ZSt7find_ifIP6Item367HitTestET_S3_S3_T0_St26random_access_iterator_tag
+   WHAT IT DOES: the 4-way unrolled find_if over 36-byte items with the pointer predicate.
+   HOW: libstdc++'s random-access __find_if.
+   WAITS: no
+   entry: a0 = first, a1 = last, a2 = predicate by reference; exit: v0 = match or last */
+template Item36 *std::find_if<Item36 *, HitTest>(Item36 *, Item36 *, HitTest, std::random_access_iterator_tag);
