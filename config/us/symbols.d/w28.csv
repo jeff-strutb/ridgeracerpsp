@@ -23,3 +23,5 @@ addr,name,evidence
 0x16af1c,strftime,called by __timepunct<char>::_M_put 0x151844 with (buf, maxlen, format, tm)
 0x1377f8,_ZNSt6locale2idC1Ev,called by ctype<char>'s static initialisation 0x154d8c with the address of ctype<char>::id (0x290bd8)
 0x290bd8,_ZNSt5ctypeIcE2idE,locale::id of ctype<char>: its index is read by use_facet<ctype<char>> 0x154ab8 and constructed by 0x154d8c
+0x14e240,_ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_S1_S1_,erase(iterator,iterator) 0x14f0e4 calls replace(first,last,_M_data(),_M_data()); the compiler resolves that to the iterator overload, whose body is the same 120 bytes as the const char* overload at this address
+0x14dab0,_ZNSsC1ERKSsjj,called by substr 0x1501c8 with (this, str, pos, n): basic_string(const basic_string&, size_type, size_type)
