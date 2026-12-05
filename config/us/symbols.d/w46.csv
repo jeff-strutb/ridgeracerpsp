@@ -1,2 +1,3 @@
 addr,name,evidence
 0x1d8218,__malloc_trim_threshold,"_free_r 0x12d500 compares the merged top size with it (sltu) before calling _malloc_trim_r; mallocr trim_threshold, a .data word"
+0x1d822c,__lc_ctype,"_wctomb_r 0x12b610 passes it to strlen and to strcmp against C-UTF-8 / C-SJIS / C-EUCJP / C-JIS; the 12 byte LC_CTYPE name, initially C (src/lib/locale.c)"
