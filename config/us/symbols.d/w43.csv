@@ -1,0 +1,8 @@
+addr,name,evidence
+0x077b0c,MusicTrackNumber,"src/sequence/MenuData.cpp doc: maps a disc and a track on it to a track number (the AV player manager and the music text lists index by it)"
+0x245194,g_padPressed,"g_padReader (0x24518c) + 8 is CPad::pressed (src/system/Pad.cpp: pressed = buttons & ~prev); the menus and the AV player test button bits in it"
+0x094d6c,_ZN6Stream11CStreamBase7FadeOutEi,"src/sound/StreamBase.cpp doc: fades the stream out; its error string is 'StreamBase: FadeOut Failed! nuSoundStreamFadeOut'"
+0x094db0,_ZN6Stream11CStreamBase4StopEv,"src/sound/StreamBase.cpp doc: stops the stream; its error string is 'StreamBase: Stop Failed! nuSoundStreamStop'"
+0x094fb0,_ZN6Stream11CStreamBase9IsStoppedEv,"src/sound/StreamBase.cpp doc: whether the stream is stopped (info.m16 == 0); the AV player waits on it for the music to stop"
+0x095404,_ZN6Stream11CStreamBase12GetRemainingEv,"src/sound/StreamBase.cpp doc: what is left to play (length less the converted play cursor); the AV player fades out when it is at most 4000"
+0x0964c4,_ZN6Stream4CBgm13StartAvPlayerEi,"its own debug string 'Stream CBgm: StartAvPlayer: BGM:%d MenuNo:%d' (src/sound/Bgm.cpp)"
