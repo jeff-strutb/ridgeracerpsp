@@ -79,7 +79,7 @@ struct SpecRef {
 struct Phys {
     float x, y, z;         /* 0 */
     char p12[8];
-    float m20;             /* 20 */
+    float heading;         /* 20: the car's heading (CRidgeComcar's phys.cur.heading) */
     char p24[40];
     Vec4 m64[4];           /* 64 */
     Vec4 m128[4];          /* 128 */
@@ -267,12 +267,16 @@ void CRidgeMycar::f_0bfc40()
 {
 }
 
-/* @draft 0x0bfc48 us BuildDirectionVector
+/* @implements 0x0bfc48 us BuildDirectionVector
    WHAT IT DOES: Builds the car's direction vector from its position (y relative to the
-   ground height), scales it to length 1000, normalizes its angle and stores both.
-   DIFFERS: the three reloads before the final stores: retail loads z, the angle, then x;
-   this build loads z, x, then the angle. Every store order was tried (handbook row 159's
-   "retail's first store last" order, x, z, a, gives loads x, z, a with the x store first). */
+   ground height), scales it to length 1000, wraps the heading into range and stores the
+   direction's x and z and the heading.
+   HOW: the wrapped heading is an Angle (a union, as in UpdateBodyRecord): its stack slot is
+   then an in-struct reference that the stores through this block, so update_equiv_regs does
+   not move its load down to its store; with a plain float it does, and the heading takes $f0
+   and its load lands after the x store (sched2 cannot lift it back above a store).
+   WAITS: no
+   entry: this; exit: directionX, directionZ, heading */
 void CRidgeMycar::BuildDirectionVector()
 {
     Vec4 v;
@@ -281,11 +285,12 @@ void CRidgeMycar::BuildDirectionVector()
     v.z = -phys.z;
     v.w = 1.0f;
     Vec3ScaleSelf(&v, 1000.0f);
-    float a = phys.m20;
-    WrapAngleSplitTurn(&a);
-    heading = a;
-    directionZ = v.z;
+    Angle a;
+    a.a = phys.heading;
+    WrapAngleSplitTurn(&a.a);
     directionX = v.x;
+    directionZ = v.z;
+    heading = a.a;
 }
 
 /* @implements 0x0bfcd4 us RidgeMycarBuildDirections
@@ -345,7 +350,16 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
    direction flags and (except in mode 2) the vibration bit.
    DIFFERS: retail keeps the first level unshifted in s2 across the third call (move in the
    call slot, sra after it, +1 instruction) and computes d == -1 before d == 1; this build
-   shifts in the call slot. */
+   shifts in the call slot.
+   2026-12-05 (w79), from the sched1 dump: `l1 >>= 4` sets l1, which is live across the third
+   call, and sched1 lets a set of a pseudo that already crosses a call move across it (the
+   anti dependence on last_function_call is only added for pseudos that cross none), so the
+   shift is lifted into the call's delay slot. Shifting into a fresh variable (`int h1 = l1 >>
+   4;`) keeps retail's `move s2,v0` before the call and `sra s2,s2,4` after it, but then the
+   same spelling for l2 lets combine merge l2's copy from v0 into the shift (retail keeps
+   `move a0,v0`; the in-place `l2 >>= 4` keeps it). Both levels through one inline helper
+   (`FeedbackLevel(int v)`) loses l2's move as well and changes the s4/s5 assignment. So
+   retail's source treats the two levels differently, or differs elsewhere; not found. */
 void CRidgeMycar::f_0bfe38()
 {
     Pad *pad = input;
@@ -593,7 +607,14 @@ void CRidgeMycar::PlayerFrameStep()
 /* @draft 0x0c071c us RidgeMycarLoadSpec
    WHAT IT DOES: Clears the physics record, loads the spec, and keeps the spec pointer.
    DIFFERS: retail keeps this in s1 and the spec in s0 (swapped here), and stores the spec
-   pointer through this+7092 with offset 48 instead of folding it to 7140. */
+   pointer through this+7092 with offset 48 instead of folding it to 7140.
+   2026-12-05 (w79): one block, so local-alloc decides: this (pseudo 181) 6 refs over 28
+   insns, priority 4285, takes s0; the spec (182) 4 refs over 24, 3333, s1; phys 1250, s2.
+   For retail's order the spec must outrank this: with these ref counts its life must end
+   before about insn 18 (or this must count under 4 refs). An explicit
+   `(SpecRef *)((char *)this + 7092)` pointer still folds to 7140 (combine merges the
+   single-use add), so in retail that sum had a second user or came from code combine
+   cannot see through; not yet found. */
 void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;

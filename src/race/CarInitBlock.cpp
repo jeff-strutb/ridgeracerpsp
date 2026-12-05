@@ -39,8 +39,7 @@ static inline void zero3(W *p) {
 
 extern "C" {
 void *memset(void *d, int c, unsigned int n);
-float *WrapAngleSplitTurn(float *p);
-void f_0bd06c(Unit *u);
+void WrapAngleSplitTurn(float *p);
 float f_0bd210(float x, Unit *u);
 float AngleDifference(float a, float b);
 float f_09a9dc(float a, float b);
@@ -58,64 +57,83 @@ struct Work {
 };
 extern Work *D_2456d0;
 
-/* @draft 0x0bc714 us f_0bc714
-   WHAT IT DOES: sets up the car block: runs the unit set-up on each of the four units, then
-   zeroes three tail words and fills them with three normalised angles.
-   Remaining difference: word 4 of 46 differs at +0x90: the last load uses v1 where retail uses v0
-   (then sched2 lifts lw ra above the two stores). The lreg dump shows why: the first two loads
-   are REG_EQUIV copies that update_equiv_regs moved next to their stores (new pseudos, v0);
-   the last load (r2) instead carries a REG_EQUIV to its store destination t[2], is not moved,
-   and local-alloc gives it v1. Not yet tried: a source shape that makes r2 like r0/r1. */
-extern "C" void f_0bc714(CarBlock *b) {
-    Unit *s = b->u;
-    for (int n = 3; n != -1; n--) {
-        f_0bd06c(s);
-        s++;
+/* An angle, zero by default, wrapped by WrapAngleSplitTurn when made from a value (the same
+   class as RidgeCarBase's). */
+union FloatBits {
+    float f;
+    int i;
+};
+struct Angle {
+    FloatBits v;
+    Angle() { v.f = 0.0f; }
+    Angle(float x)
+    {
+        v.f = x;
+        WrapAngleSplitTurn(&v.f);
     }
-    W *t = &b->tail[3];
-    zero3(t);
-    W q[3];
-    q[0].i = 0;
-    WrapAngleSplitTurn(&q[0].f);
-    int r0 = q[0].i;
-    q[1].i = 0;
-    t[0].i = r0;
-    WrapAngleSplitTurn(&q[1].f);
-    int r1 = q[1].i;
-    q[2].i = 0;
-    t[1].i = r1;
-    WrapAngleSplitTurn(&q[2].f);
-    int r2 = q[2].i;
-    t[3].i = 0;
-    t[2].i = r2;
-}
+};
 
-/* @draft 0x0bc7cc us f_0bc7cc
-   WHAT IT DOES: the same block set-up as f_0bc714, kept as a separate copy in retail.
-   Remaining difference: same source as f_0bc714, same single register difference (see its
-   note: the last load's REG_EQUIV is to the store destination, so local-alloc picks v1). */
-extern "C" void f_0bc7cc(CarBlock *b) {
-    Unit *s = b->u;
-    for (int n = 3; n != -1; n--) {
-        f_0bd06c(s);
-        s++;
+/* Three angles and a pad word, built from three values (RidgeCarBase's Rot3). The pad word
+   is not an int: its zero store must not share an alias set with the angles' union, or
+   sched2 keeps it behind the last angle's load and issues lw ra first (retail stores it
+   first). Nothing reads it, so its real type is not known; long is one that fits. */
+struct Rot3 {
+    Angle a[3];
+    long w;
+    Rot3(float x, float y, float z)
+    {
+        a[0] = Angle(x);
+        a[1] = Angle(y);
+        a[2] = Angle(z);
+        w = 0;
     }
-    W *t = &b->tail[3];
-    zero3(t);
-    W q[3];
-    q[0].i = 0;
-    WrapAngleSplitTurn(&q[0].f);
-    int r0 = q[0].i;
-    q[1].i = 0;
-    t[0].i = r0;
-    WrapAngleSplitTurn(&q[1].f);
-    int r1 = q[1].i;
-    q[2].i = 0;
-    t[1].i = r1;
-    WrapAngleSplitTurn(&q[2].f);
-    int r2 = q[2].i;
-    t[3].i = 0;
-    t[2].i = r2;
+    void Set(Angle x, Angle y, Angle z)
+    {
+        a[0] = x;
+        a[1] = y;
+        a[2] = z;
+        w = 0;
+    }
+};
+
+/* One wheel's 368-byte record as its constructor sees it: three angle triples among words
+   whose use is not yet known. rot's first angle is the wheel's spin (the steering step adds
+   the frame's increment to it) and its second the steering angle. */
+struct Wheel {
+    W w0[12];
+    Rot3 rot;              /* 48 */
+    Rot3 rotB;             /* 64 */
+    W w20[20];
+    Rot3 rotC;             /* 160 */
+    W w44[48];
+    Wheel();
+};
+
+/* The car's wheel block (+8064 in the race car): four wheels, the steering mode, a word, the
+   steering angle (RidgeNetcar copies it, as +9544 of the car, to +9768, which RidgeCarBase
+   uses for the wheels' yaw), and the body angle triple. */
+struct CarWheels {
+    Wheel wheel[4];
+    int mode;              /* 1472 */
+    W m1476;
+    W steer;               /* 1480 */
+    Rot3 rot;              /* 1484 */
+    CarWheels();
+    void Reset();
+};
+
+/* @implements 0x0bc714 us _ZN9CarWheelsC2Ev
+   WHAT IT DOES: constructs the car's wheel block (base-object constructor): each of the four
+   wheels, then the body angle triple as three wrapped zero angles and a zero pad word.
+   HOW: the wheels are an array member (GCC's counted construction loop); Rot3's angles are
+   default-constructed to zero, then each is assigned a wrapped temporary (copied through an
+   integer register).
+   WAITS: no
+   entry: this; exit: the wheels and rot set up */
+/* @implements 0x0bc7cc us _ZN9CarWheelsC1Ev
+   WHAT IT DOES: the complete-object constructor, the same code as the base-object one. */
+CarWheels::CarWheels() : rot(0.0f, 0.0f, 0.0f)
+{
 }
 
 /* @implements 0x0bc884 us f_0bc884
@@ -126,91 +144,39 @@ extern "C" void f_0bc884(void) {}
    WHAT IT DOES: an empty routine (returns at once). */
 extern "C" void f_0bc88c(void) {}
 
-/* @draft 0x0bc894 us f_0bc894
-   WHAT IT DOES: clears the four units and the first two tail words, then normalises three
-   zero angles and stores them into the block's tail, with a zero word at the end.
-   Remaining difference (11/48, same size): the tail pointer t (s1) is formed before the
-   memsets as retail does; only the order of the three word copies at the end differs (retail
-   loads q[1], q[2], q[0] and stores q[0], q[1], q[2]). */
-extern "C" void f_0bc894(CarBlock *b) {
-    W *t = &b->tail[3];
-    memset(&b->u[0], 0, 368);
-    memset(&b->u[1], 0, 368);
-    memset(&b->u[2], 0, 368);
-    memset(&b->u[3], 0, 368);
-    b->tail[2].i = 0;
-    float z = b->tail[2].f;
-    b->tail[0].i = 0;
-    b->tail[1].i = 0;
-    W q[3];
-    q[0].f = z;
-    WrapAngleSplitTurn(&q[0].f);
-    q[1].f = z;
-    WrapAngleSplitTurn(&q[1].f);
-    q[2].f = z;
-    WrapAngleSplitTurn(&q[2].f);
-    t[3].i = 0;
-    t[0].i = q[0].i;
-    t[1].i = q[1].i;
-    t[2].i = q[2].i;
+/* @implements 0x0bc894 us _ZN9CarWheels5ResetEv
+   WHAT IT DOES: resets the wheel block: clears each wheel record, zeroes the steering angle,
+   the mode and the next word, and sets the body angle triple to the wrapped steering angle
+   (zero) three times.
+   HOW: the steering word is zeroed as an int and read back as a float (no forwarding across
+   the mode change, so it is reloaded); the triple is set through Rot3::Set with three Angle
+   temporaries (RidgeCarBase's Euler::Set).
+   WAITS: no
+   entry: this; exit: wheels cleared, mode, m1476, steer zero, rot reset */
+void CarWheels::Reset()
+{
+    memset(&wheel[0], 0, sizeof(Wheel));
+    memset(&wheel[1], 0, sizeof(Wheel));
+    memset(&wheel[2], 0, sizeof(Wheel));
+    memset(&wheel[3], 0, sizeof(Wheel));
+    steer.i = 0;
+    float z = steer.f;
+    mode = 0;
+    m1476.i = 0;
+    rot.Set(Angle(z), Angle(z), Angle(z));
 }
 
 /* @implements 0x0bd064 us f_0bd064
    WHAT IT DOES: an empty routine (returns at once). */
 extern "C" void f_0bd064(void) {}
 
-/* @draft 0x0bd06c us f_0bd06c
-   WHAT IT DOES: sets up one unit: clears its three-word groups and fills them with
-   normalised angles from the unit's set-up values.
-   Remaining difference: 4 of 84 words differ, first at +0x12c (the last tail store block):
-   the same v1-for-v0 last load as f_0bc714 (REG_EQUIV to the destination n[2]; see there). */
-extern "C" void f_0bd06c(Unit *u) {
-    W t[9];
-    W *s = &u->w[12];
-    zero3(s);
-    t[0].i = 0;
-    WrapAngleSplitTurn(&t[0].f);
-    int r0 = t[0].i;
-    t[1].i = 0;
-    s[0].i = r0;
-    WrapAngleSplitTurn(&t[1].f);
-    int r1 = t[1].i;
-    t[2].i = 0;
-    s[1].i = r1;
-    WrapAngleSplitTurn(&t[2].f);
-    int r2 = t[2].i;
-    s[3].i = 0;
-    s[2].i = r2;
-    W *m = &u->w[16];
-    zero3(m);
-    t[3].i = 0;
-    WrapAngleSplitTurn(&t[3].f);
-    int r3 = t[3].i;
-    t[4].i = 0;
-    m[0].i = r3;
-    WrapAngleSplitTurn(&t[4].f);
-    int r4 = t[4].i;
-    m[1].i = r4;
-    t[5].i = 0;
-    WrapAngleSplitTurn(&t[5].f);
-    int r5 = t[5].i;
-    m[3].i = 0;
-    m[2].i = r5;
-    W *n = &u->w[40];
-    zero3(n);
-    t[6].i = 0;
-    WrapAngleSplitTurn(&t[6].f);
-    int r6 = t[6].i;
-    t[7].i = 0;
-    n[0].i = r6;
-    WrapAngleSplitTurn(&t[7].f);
-    int r7 = t[7].i;
-    n[1].i = r7;
-    t[8].i = 0;
-    WrapAngleSplitTurn(&t[8].f);
-    int r8 = t[8].i;
-    n[3].i = 0;
-    n[2].i = r8;
+/* @implements 0x0bd06c us _ZN5WheelC1Ev
+   WHAT IT DOES: constructs one wheel record: its three angle triples, each three wrapped zero
+   angles and a zero pad word.
+   WAITS: no
+   entry: this; exit: rot, rotB, rotC set up */
+Wheel::Wheel() : rot(0.0f, 0.0f, 0.0f), rotB(0.0f, 0.0f, 0.0f), rotC(0.0f, 0.0f, 0.0f)
+{
 }
 
 /* @implements 0x0bd1bc us f_0bd1bc
