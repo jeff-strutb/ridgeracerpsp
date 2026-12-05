@@ -1197,23 +1197,28 @@ void f_04d68c(int a0, int a1) {
    WHAT IT DOES: returns the bit index of the most significant set bit of a0 (a normalising shift
    search), compared against a limit at D_291424; returns 0 for a0 == 0 and -1 when the result
    reaches the limit.
-   Remaining difference: 31/31 words differ, first at +0x0; size 124 vs 120. */
-int f_04d82c(int a0) {
-    unsigned a2 = ((unsigned)(a0 - 256) >> 16) & 8;
+   Remaining difference: 16/30 words; the argument is modified in place (matches), but retail keeps
+   the clamped result in a1 and copies it to v0 (move v0,a1) and uses v0 for the (a0-16384)>>16
+   temporary; this body returns in v0 directly (116 vs 120 bytes). */
+int f_04d82c(unsigned a0) {
+    unsigned a2 = ((a0 - 256) >> 16) & 8;
     if (a0 == 0) {
         return 0;
     }
-    unsigned x = (unsigned)a0 << a2;
-    unsigned a1 = ((x - 4096u) >> 16) & 4;
-    x <<= a1;
-    unsigned v = (x - 16384u) >> 16;
+    a0 <<= a2;
+    unsigned a1 = ((a0 - 4096) >> 16) & 4;
+    a0 <<= a1;
+    unsigned v = (a0 - 16384) >> 16;
     a2 += a1;
     a1 = v & 2;
-    unsigned y = x << a1;
+    unsigned y = a0 << a1;
     unsigned w = (y >> 14) & ~(y >> 15);
     a2 += a1;
     int r = (int)(w - a2) + 13;
-    return (r < D_291424) ? r : -1;
+    if (r >= D_291424) {
+        r = -1;
+    }
+    return r;
 }
 
 /* @draft 0x04e6d0 us f_04e6d0
@@ -1362,24 +1367,27 @@ void f_04ed28(char *s) {
     }
 }
 
-/* @draft 0x04eda0 us f_04eda0
-   WHAT IT DOES: walks the circular list headed at the word at +4 of the argument; for each node runs
-   f_04ed28 on its +8 sub-object and frees the node with f_04e4b4; then makes the head self-linked.
-   Remaining difference: 25/27 words differ, first at +0x0; size 108 vs 104. */
-void f_04eda0(char *a0) {
-    char *v0 = FLD(char *, a0, 4);
-    char *s1 = FLD(char *, v0, 0);
-    if (s1 != v0) {
-        do {
-            char *s0 = s1;
-            char *next = FLD(char *, s1, 0);
-            f_04ed28(s1 + 8);
-            f_04e4b4(s0);
-            s1 = next;
-        } while (s1 != FLD(char *, a0, 4));
+/* @implements 0x04eda0 us f_04eda0
+   WHAT IT DOES: clears a circular list whose header node is at +4 of the argument: for each node
+   runs f_04ed28 on its +8 sub-object and frees the node with f_04e4b4; then makes the header
+   self-linked.
+   HOW: list clear(); the link type (base of the node) differs from the header field's type, so
+   the stores into the header do not force a reload of the header pointer.
+   WAITS: no
+   entry: a0 = list; exit: none. */
+struct ListLinks04eda0 { ListLinks04eda0 *next; ListLinks04eda0 *prev; };
+struct ListNode04eda0 : ListLinks04eda0 { char data[1]; };
+struct List04eda0 { int pad; ListNode04eda0 *node; };
+void f_04eda0(List04eda0 *l) {
+    ListLinks04eda0 *cur = l->node->next;
+    while (cur != l->node) {
+        ListLinks04eda0 *tmp = cur;
+        cur = cur->next;
+        f_04ed28((char *)tmp + 8);
+        f_04e4b4(tmp);
     }
-    FLD(void *, v0, 4) = v0;
-    *(void **)v0 = v0;
+    l->node->next = l->node;
+    l->node->prev = l->node;
 }
 
 /* @implements 0x04ee08 us f_04ee08
@@ -1411,17 +1419,26 @@ void f_04ee68(char *s2, char *s1) {
     }
 }
 
-/* @draft 0x04f1e0 us f_04f1e0
-   WHAT IT DOES: allocates a 12-byte block, stores the vtable address D_1a4480 at its +4, the size 12 at its
-   +0 and clears the word at +8; returns the address of its +4 sub-object.
-   Remaining difference: 12/18 words differ, first at +0x0; size 64 vs 72. */
+/* @implements 0x04f1e0 us f_04f1e0
+   WHAT IT DOES: allocates a 12-byte block whose first word is its size (12), builds an object in
+   the rest (vtable address D_1a4480, then a zero word) and returns the object.
+   HOW: `new` of a class whose operator new keeps the size header; the empty-destructor local
+   gives the _Unwind_Resume landing pad.
+   WAITS: no
+   entry: none; exit: v0 = the new object (block + 4). */
+struct Obj04f1e0 {
+    void *vt;
+    int x;
+    Obj04f1e0() { vt = D_1a4480; x = 0; }
+    static void *operator new(unsigned n) {
+        unsigned *p = (unsigned *)f_04dfa0((void *)(n + 4));
+        *p = n + 4;
+        return p + 1;
+    }
+};
 void *f_04f1e0(void) {
-    char *p = (char *)f_04dfa0((void *)12);
-    char *a1 = p + 4;
-    FLD(void *, p, 4) = D_1a4480;
-    FLD(int, p, 0) = 12;
-    FLD(int, a1, 4) = 0;
-    return a1;
+    GuardE g;
+    return new Obj04f1e0;
 }
 
 /* @draft 0x04f7ec us f_04f7ec
@@ -5763,16 +5780,19 @@ int f_046d50(char *s, int a1, int a2) {
     return *p;
 }
 
-/* @draft 0x04d2c0 us f_04d2c0
-   WHAT IT DOES: draws all entries: starts a batch (f_021720), initialises a context, calls f_045e58 for every entry whose flag byte at +136 is set, closes the context and ends the batch (f_021750). */
+/* @implements 0x04d2c0 us f_04d2c0
+   WHAT IT DOES: draws all entries: starts a batch (f_021720), initialises a context, calls f_045e58 for every entry whose flag byte at +136 is set, closes the context and ends the batch (f_021750).
+   HOW: the entry pointer is read once before the loop and advanced by 172; the count at +32 is
+   re-read after every call.
+   WAITS: no
+   entry: a0 = object (count at +32, 172-byte entries at +36); exit: none. */
 void f_04d2c0(char *s) {
     int i = 0;
     int o[4];
     f_021720();
     f_045400a(o);
-    for (i = 0; i < *(int *)(s + 32); ) {
-        char *e = *(char **)(s + 36) + i * 172;
-        i++;
+    char *e = *(char **)(s + 36);
+    for (; i < *(int *)(s + 32); i++, e += 172) {
         if (*(unsigned char *)(e + 136)) f_045e58(o, e);
     }
     f_04559ca(o);
