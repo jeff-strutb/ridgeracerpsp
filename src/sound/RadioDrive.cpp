@@ -46,9 +46,9 @@ struct RadioBin {
 
 /* One corner table entry (a point for one car class). */
 struct RadioCorner {
-    int m0;
-    int m4;
-    int m8;
+    int startPos;   /* where the corner section starts (Rzp, position along the course) */
+    int endPos;     /* where it ends */
+    int limitTime;  /* its time limit (the cornering judge shows it as "Limit time") */
     int m12;
 };
 
@@ -59,13 +59,13 @@ public:
     RadioDrive();
     ~RadioDrive();
     int Attach(void *data);
-    void f_0938a4();
+    void Update();
     int SelectCourse(const char *course);
     void ClearSelection();
     int GetPointCount();
-    int f_093bc8(int point, int cls);
-    int f_093bf0(int point, int cls);
-    int f_093c18(int point, int cls);
+    int GetCornerStart(int point, int cls);
+    int GetCornerEnd(int point, int cls);
+    int GetCornerLimitTime(int point, int cls);
     int f_093c40(int point, int cls);
     float GetLastCornerPos();
     float GetLastStraightPos();
@@ -78,9 +78,9 @@ public:
     char *GetCourseName(int course);
     RadioCorner *GetCornerEntry(int course, int point, int cls);
     int GetCoursePointCount(int course);
-    int f_093e64(int course, int point, int cls);
-    int f_093e90(int course, int point, int cls);
-    int f_093ebc(int course, int point, int cls);
+    int GetCourseCornerStart(int course, int point, int cls);
+    int GetCourseCornerEnd(int course, int point, int cls);
+    int GetCourseCornerLimitTime(int course, int point, int cls);
     int f_093ee8(int course, int point, int cls);
     int ClassToColumn(int cls);
     void ClearCourseValues();
@@ -131,9 +131,9 @@ int RadioDrive::Attach(void *data)
     return r;
 }
 
-/* @implements 0x0938a4 us f_0938a4
+/* @implements 0x0938a4 us _ZN10RadioDrive6UpdateEv
    WHAT IT DOES: Nothing. */
-void RadioDrive::f_0938a4()
+void RadioDrive::Update()
 {
 }
 
@@ -204,26 +204,26 @@ int RadioDrive::GetPointCount()
     return GetCoursePointCount(courseIndex);
 }
 
-/* @implements 0x093bc8 us f_093bc8
-   WHAT IT DOES: Returns the first value of the current course's corner entry for a point and
-   car class. */
-int RadioDrive::f_093bc8(int point, int cls)
+/* @implements 0x093bc8 us _ZN10RadioDrive14GetCornerStartEii
+   WHAT IT DOES: Returns where the corner section of a point starts for a car class (the current
+   course's corner entry). */
+int RadioDrive::GetCornerStart(int point, int cls)
 {
-    return f_093e64(courseIndex, point, cls);
+    return GetCourseCornerStart(courseIndex, point, cls);
 }
 
-/* @implements 0x093bf0 us f_093bf0
-   WHAT IT DOES: Returns the second value of the current course's corner entry. */
-int RadioDrive::f_093bf0(int point, int cls)
+/* @implements 0x093bf0 us _ZN10RadioDrive12GetCornerEndEii
+   WHAT IT DOES: Returns where the corner section of a point ends. */
+int RadioDrive::GetCornerEnd(int point, int cls)
 {
-    return f_093e90(courseIndex, point, cls);
+    return GetCourseCornerEnd(courseIndex, point, cls);
 }
 
-/* @implements 0x093c18 us f_093c18
-   WHAT IT DOES: Returns the third value of the current course's corner entry. */
-int RadioDrive::f_093c18(int point, int cls)
+/* @implements 0x093c18 us _ZN10RadioDrive18GetCornerLimitTimeEii
+   WHAT IT DOES: Returns the time limit of the corner section of a point. */
+int RadioDrive::GetCornerLimitTime(int point, int cls)
 {
-    return f_093ebc(courseIndex, point, cls);
+    return GetCourseCornerLimitTime(courseIndex, point, cls);
 }
 
 /* @implements 0x093c40 us f_093c40
@@ -344,33 +344,33 @@ int RadioDrive::GetCoursePointCount(int course)
     return 0;
 }
 
-/* @implements 0x093e64 us f_093e64
-   WHAT IT DOES: Returns the first value of a corner entry, or -1. */
-int RadioDrive::f_093e64(int course, int point, int cls)
+/* @implements 0x093e64 us _ZN10RadioDrive20GetCourseCornerStartEiii
+   WHAT IT DOES: Returns where a corner section starts, or -1. */
+int RadioDrive::GetCourseCornerStart(int course, int point, int cls)
 {
     RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
-        return c->m0;
+        return c->startPos;
     return -1;
 }
 
-/* @implements 0x093e90 us f_093e90
-   WHAT IT DOES: Returns the second value of a corner entry, or -1. */
-int RadioDrive::f_093e90(int course, int point, int cls)
+/* @implements 0x093e90 us _ZN10RadioDrive18GetCourseCornerEndEiii
+   WHAT IT DOES: Returns where a corner section ends, or -1. */
+int RadioDrive::GetCourseCornerEnd(int course, int point, int cls)
 {
     RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
-        return c->m4;
+        return c->endPos;
     return -1;
 }
 
-/* @implements 0x093ebc us f_093ebc
-   WHAT IT DOES: Returns the third value of a corner entry, or -1. */
-int RadioDrive::f_093ebc(int course, int point, int cls)
+/* @implements 0x093ebc us _ZN10RadioDrive24GetCourseCornerLimitTimeEiii
+   WHAT IT DOES: Returns the time limit of a corner section, or -1. */
+int RadioDrive::GetCourseCornerLimitTime(int course, int point, int cls)
 {
     RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
-        return c->m8;
+        return c->limitTime;
     return -1;
 }
 
