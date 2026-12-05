@@ -1194,29 +1194,25 @@ void f_04d68c(int a0, int a1) {
 }
 
 /* @draft 0x04d82c us SwgHeapSizeClass
-   WHAT IT DOES: returns the bit index of the most significant set bit of a0 (a normalising shift
-   search), compared against a limit at D_291424; returns 0 for a0 == 0 and -1 when the result
-   reaches the limit.
-   Remaining difference: 16/30 words; the argument is modified in place (matches), but retail keeps
-   the clamped result in a1 and copies it to v0 (move v0,a1) and uses v0 for the (a0-16384)>>16
-   temporary; this body returns in v0 directly (116 vs 120 bytes). */
-int SwgHeapSizeClass(unsigned a0) {
-    unsigned a2 = ((a0 - 256) >> 16) & 8;
-    if (a0 == 0) {
-        return 0;
-    }
-    a0 <<= a2;
-    unsigned a1 = ((a0 - 4096) >> 16) & 4;
-    a0 <<= a1;
-    unsigned v = (a0 - 16384) >> 16;
-    a2 += a1;
-    a1 = v & 2;
-    unsigned y = a0 << a1;
-    unsigned w = (y >> 14) & ~(y >> 15);
-    a2 += a1;
-    int r = (int)(w - a2) + 13;
-    if (r >= D_291424) {
-        r = -1;
+   WHAT IT DOES: returns the bit index of the most significant set bit of the argument minus the bins' base (dlmalloc 2.7's bin index: n and m are the shift counts, x & ~(x >> 1) picks the last two bits), compared against the limit at D_291424; returns 0 for 0 and -1 at or above the limit.
+   Remaining difference (7 of 30 words, 116 vs 120 bytes): written in the library's n/m/x form the allocation matches up to the tail; retail keeps the clamped index in a1 and copies it to v0 (`move v0,a1` after a branch-likely `li a1,-1`), here the index is computed straight into v0 (a separate result variable is merged by copy propagation). */
+int SwgHeapSizeClass(unsigned x) {
+    unsigned n, m;
+    int r = 0;
+    n = ((x - 0x100) >> 16) & 8;
+    if (x != 0) {
+        x <<= n;
+        m = ((x - 0x1000) >> 16) & 4;
+        n += m;
+        x <<= m;
+        m = ((x - 0x4000) >> 16) & 2;
+        n += m;
+        x = (x << m) >> 14;
+        int k = 13 - n + (x & ~(x >> 1));
+        if (k >= D_291424) {
+            k = -1;
+        }
+        r = k;
     }
     return r;
 }
@@ -4266,30 +4262,26 @@ void f_052788(char *a0, unsigned a1) {
     }
 }
 
-/* @draft 0x05cbd4 us f_05cbd4
-   WHAT IT DOES: advances a tree iterator (node word at *a0, parent at +4, left at +8, right at
-   +12) to its in-order successor, as _Rb_tree_increment does.
-   Remaining difference: not yet compared. */
-void f_05cbd4(char **a0) {
-    char *x = *a0;
-    if (*(char **)(x + 12)) {
-        *a0 = *(char **)(x + 12);
-        while (*(char **)(*a0 + 8)) *a0 = *(char **)(*a0 + 8);
-        return;
-    }
-    char *y = *(char **)(x + 4);
-    if (x == *(char **)(y + 12)) {
-        *a0 = y;
-        for (;;) {
-            y = *(char **)(y + 4);
-            char *xx = *a0;
-            if (xx != *(char **)(y + 12)) break;
-            *a0 = y;
+/* @implements 0x05cbd4 us f_05cbd4
+   WHAT IT DOES: red-black tree iterator increment: moves the node pointer in *it to its in-order successor (leftmost node of the right subtree, else the first ancestor of which the node is in the left subtree).
+   HOW: the library _Rb_tree_increment written directly in the function with the node field read and written through memory (the iterator is the argument), as the decrement f_064c6c.
+   WAITS: no
+   entry: a0 = iterator (node pointer); exit: *a0 updated */
+struct RbBase05cbd4 { int color; RbBase05cbd4 *parent; RbBase05cbd4 *left; RbBase05cbd4 *right; };
+struct RbIter05cbd4 { RbBase05cbd4 *node; };
+void f_05cbd4(char **it) {
+    RbIter05cbd4 *self = (RbIter05cbd4 *)it;
+    if (self->node->right != 0) {
+        self->node = self->node->right;
+        while (self->node->left != 0) self->node = self->node->left;
+    } else {
+        RbBase05cbd4 *y = self->node->parent;
+        while (self->node == y->right) {
+            self->node = y;
+            y = y->parent;
         }
-        if (*(char **)(*a0 + 12) != y) *a0 = y;
-        return;
+        if (self->node->right != y) self->node = y;
     }
-    if (*(char **)(x + 12) != y) *a0 = y;
 }
 
 /* @draft 0x05de94 us f_05de94
