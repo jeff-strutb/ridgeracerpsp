@@ -571,3 +571,106 @@ int f_119130(void)
     D_28a94c = 1;
     return 0;
 }
+
+/* @draft 0x119298 us f_119298
+   NOTE: 368 bytes against 344. Retail lays the non-streaming arm out in line and shares one epilogue with the
+   error exits; ours lays the streaming arm in line and copies the epilogue (bbro). Source order of the arms does not
+   change ours. Retail also keeps the error code in v1 and the index test in t0, ours the reverse (global
+   allocation ranks the two pseudos the other way round; same in f_119130). Cause not named.
+   WHAT IT DOES: Sets up record i (0 to 7) to play a buffer: start, length, mode flags; clears its counters.
+   HOW: error codes 0x80440005 bad index, 0x80440007 length over 0x180000 (or not positive), 0x80440009 record in use,
+   0x80440006 null buffer; with flag 0x400 (streaming) buffer and length must be 0 and are not stored.
+   WAITS: no
+   entry: see the signature; exit: 0 or the error code */
+int f_119298(unsigned int i, int buf, int len, int flags)
+{
+    if (i >= 8)
+        return 0x80440005;
+    if ((unsigned int)len > 0x180000)
+        return 0x80440007;
+    if (f_11954c(i))
+        return 0x80440009;
+    if (!(flags & 0x400)) {
+        if (!buf)
+            return 0x80440006;
+        if (len <= 0)
+            return 0x80440007;
+        D_28b7d4[i].m0 = buf;
+        D_28b7d4[i].m4 = len;
+        D_28b7d4[i].m24 = flags;
+        D_28b7d4[i].m12 = 4096;
+        D_28b7d4[i].m60 = 112;
+        D_28b7d4[i].m64 = 0;
+    } else {
+        if (buf)
+            return 0x80440006;
+        if (len)
+            return 0x80440007;
+        D_28b7d4[i].m24 = flags;
+        D_28b7d4[i].m12 = 4096;
+        D_28b7d4[i].m60 = 112;
+        D_28b7d4[i].m64 = 0;
+        D_28b7d4[i].m0 = 0;
+        D_28b7d4[i].m4 = 0;
+    }
+    D_28b7d4[i].m32 = 0;
+    D_28b7d4[i].m28 = 0;
+    D_28b7d4[i].m8 = 4096;
+    D_28b7d4[i].m48 = 0;
+    D_28b7d4[i].m52 = 0;
+    D_28b7d4[i].m40 = 0;
+    D_28b7d4[i].m44 = 0;
+    D_28b7d4[i].m36 = 0;
+    D_28b7d4[i].m16 = 0;
+    D_28b7d4[i].m20 = 0;
+    return 0;
+}
+
+/* @implements 0x1193f0 us f_1193f0
+   WHAT IT DOES: Reads the two values at +8 and +12 of record i (0 to 7), scaled down by 32, through the pointers a and b.
+   HOW: v <= 0 gives 0, v < 128 gives v / 32, else (v - 1) / 32; error codes 0x80440005 bad index, 0x8044000a null pointer.
+   WAITS: no
+   entry: see the signature; exit: 0 or the error code */
+int f_1193f0(unsigned int i, int *a, int *b)
+{
+    int v;
+    if (i >= 8)
+        return 0x80440005;
+    if (!a)
+        return 0x8044000a;
+    if (!b)
+        return 0x8044000a;
+    v = D_28b7d4[i].m8;
+    if (v <= 0)
+        *a = 0;
+    else if (v >= 128)
+        *a = (v - 1) / 32;
+    else
+        *a = v / 32;
+    v = D_28b7d4[i].m12;
+    if (v <= 0)
+        *b = 0;
+    else if (v >= 128)
+        *b = (v - 1) / 32;
+    else
+        *b = v / 32;
+    return 0;
+}
+
+/* @implements 0x1194e0 us f_1194e0
+   WHAT IT DOES: Returns through out how much of record i (0 to 7) is still to be played.
+   HOW: 0 if the record is not in use or streams (flag 0x400), else m4 - m32; error codes 0x80440005 bad index, 0x8044000c null pointer.
+   WAITS: no
+   entry: see the signature; exit: 0 or the error code */
+int f_1194e0(unsigned int i, int *out)
+{
+    if (i >= 8)
+        return 0x80440005;
+    if (!out)
+        return 0x8044000c;
+    if (D_28b7d4[i].m28 && !(D_28b7d4[i].m24 & 0x400))
+        *out = D_28b7d4[i].m4 - D_28b7d4[i].m32;
+    else
+        *out = 0;
+    return 0;
+}
