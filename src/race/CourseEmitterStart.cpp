@@ -19,17 +19,16 @@ extern "C" Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 
 extern int D_23faec;        /* the count stamped into an emitter */
 
-/* @draft 0x0e767c us f_0e767c
-   DRAFT: 9 words differ, all in the final copy `prev = cur`: retail loads x, y, z, w into v0, v1,
-   a0, a1 and stores them in order; here the loads land in v1, a0, a1, v0 and the stores go w,
-   x, y, z. The else path calls Vec3Sub (0x027e0c) with (velocity, cur, prev), as the three
-   address moves in retail show; the draft used to call it with no arguments (156 against 144
-   bytes). Cause not named: sched2's memory-unit blockage orders the stores after the copy loads
-   and the x load sits in the join's two predecessors.
+/* @implements 0x0e767c us f_0e767c
    WHAT IT DOES: Starts the emitter of the given kind at (x, y, z). Its previous position
    becomes the old current one, and the new position is stored with its w word; the
    stamp is the count. Unless the stamp is below the count less one, the three words after
-   the position are cleared first (otherwise Vec3Sub runs). */
+   the position are cleared first (otherwise Vec3Sub runs).
+   HOW: the copy of the position comes before the stamp store in the source: the base register
+   then dies at the stamp store, not at the last word of the copy, so sched1 does not issue the w
+   store first (REG_DEAD rule) and the four copy registers are taken in x, y, z, w order.
+   WAITS: no
+   entry: a0 emitters, a1 kind, f12-f14 position; exit: none */
 extern "C" void f_0e767c(void *emitters, int kind, float x, float y, float z)
 {
     Emitter *e = (Emitter *)emitters + kind;
@@ -45,6 +44,6 @@ extern "C" void f_0e767c(void *emitters, int kind, float x, float y, float z)
     } else {
         Vec3Sub((Vec4 *)e->m48, &e->cur, &e->prev);
     }
-    e->id = n;
     e->prev = e->cur;
+    e->id = n;
 }
