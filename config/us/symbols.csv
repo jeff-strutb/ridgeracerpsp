@@ -146,7 +146,8 @@ addr,name,evidence
 0x1ee18c,g_movieSequence,pointer to the CSequenceAVPlayer the option mode job creates (constructor 0x041aa4), starts with StartMovie and deletes when the movie ends
 0x1ee190,g_movieSkipped,byte the option mode job sets when the player presses circle or cross during the movie; while clear it steps the AV player each frame
 0x00222c,_Z13FindFileIndexPKcS0_,finds a file by name and package name (src/system/LoadJob.cpp f_00222c); same address as the plain FindFileIndex row used by CourseData
-0x005c34,_Z14SendNamedEventP9CSequencePKc,sends a named event to the scene player or sub-player that knows it and returns its answer (src/sequence/SequenceManager.cpp f_005c34); the options job asks for the "Data" file
+0x005c34,_Z14SendNamedEventP9CSequencePKc,"WRONG NAME, kept only until its callers are renamed: the body finds named file data (callees FindFileInPackage 0x002184, CPackage::FindFile 0x002acc, FileLoaderData 0x002e5c); see the FindNamedData row"
+0x005c34,_Z13FindNamedDataP9CSequencePKc,"finds a file's data by name: over 80 package slots (stride 280, id at +668) it asks FindFileInPackage 0x002184 and returns CPackage::FindFile 0x002acc; then over 40 single files (stride 28) it strcmps the name and returns FileLoaderData 0x002e5c; else 0"
 0x015ed8,StartRaceRules,starts the rules of the race about to be run: looks up the course, starts effects and music, makes the rules object (src/sequence/RaceSetup.cpp f_015ed8)
 0x0170a8,BuildWirelessSequenceView,builds the sequence manager's view of a wireless race from the setup (src/sequence/RaceSetup.cpp f_0170a8)
 0x016fd4,PrepareReplay,prepares a replay of the race just run: hands the race sequence back to the manager, marks the setup as a replay, resets the manager (src/sequence/RaceSetup.cpp f_016fd4)
