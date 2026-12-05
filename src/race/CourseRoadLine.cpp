@@ -143,7 +143,9 @@ struct Phys {
     int m428;
     char p432[12];
     float m444;
-    char p448[408];
+    char p448[224];
+    char m672[48];         /* a 3x4 matrix */
+    char p720[136];
     float m856;            /* the car's +6648 */
     char p860[52];
     float m912;
@@ -154,15 +156,26 @@ struct Phys {
     int m972;
     char p976[44];
     int m1020;
-    char p1024[64];
+    char p1024[36];
+    float m1060;
+    char p1064[24];
     float m1088;
     char p1092[4];
     float speed;           /* 1096 */
     char p1100[8];
     float m1108;
-    char p1112[24];
+    char p1112[8];
+    V4 m1120;
     float m1136;
-    char p1140[132];
+    int m1140;
+    Phys *m1144[2];        /* two cars of the first list */
+    char p1152[20];
+    int m1172[2];          /* their band widths (hundredths) */
+    char p1180[20];
+    Phys *m1200[2];        /* two cars of the second list */
+    char p1208[20];
+    int m1228[2];
+    char p1236[36];
     char random[28];       /* 1272: a random number source */
     CarBlock car;          /* 1300 (the car's +7092) */
     char p1864[24];
@@ -190,7 +203,9 @@ struct MapOwner {
     EightBlock e;          /* 7996 */
     char p8012[1656];
     float m9668;
-    char p9672[240];
+    char p9672[52];
+    float m9724;
+    char p9728[184];
     int replayState;       /* 9912: 2 while replayed */
     char p9916[12];
     float timeScale;       /* 9928 */
@@ -201,7 +216,16 @@ struct MapOwner {
 /* The map manager object (g_mapManager); the course areas sit at +12240. */
 extern char g_mapManager[];
 extern char *g_playerCar; /* the player's car */
-extern char *g_bodyRecord; /* the global body record */
+/* The global body record (g_bodyRecord), as in RidgeMycar.cpp. */
+struct Body {
+    char p0[64];
+    V4 m64;
+    char p80[224];
+    char m304[200];        /* a 3x4 matrix */
+    float m504;
+    float m508;
+};
+extern Body *g_bodyRecord;
 
 extern "C" {
 /* CourseAreas members (src/race/CourseAreas.cpp) reached through the areas pointer. */
@@ -328,75 +352,66 @@ extern "C" void f_0fa928(MapOwner *o)
     Atan2Poly(tc.z, tc.x);
 }
 
-/* @draft 0x0fadd4 us f_0fadd4
-   WHAT IT DOES: Per-frame update of the global body record (g_bodyRecord) from the player's car
-   and the owner's float state: it derives the record's angle floats, runs the two matrix helpers
-   on the vector at +64, and copies the resulting vector into the owner's block at +1120.
-   Not yet byte-exact. */
-extern "C" void f_0fadd4(char *o)
+/* @implements 0x0fadd4 us f_0fadd4
+   WHAT IT DOES: Per-frame update of the global body record from the car. The record's +504 is
+   the size of the road line block's heading step folded into 0..pi/2; under one degree it is
+   rescaled to degrees, the physics flag +1140 is cleared and +508 is set to physics +1060
+   times 9.8 times that times 0.2; otherwise the flag is set and +508 is +1060 times 9.8 times
+   0.2. Under 10 speed, +508 is scaled by a tenth of the speed. The record's vector (+64) is
+   zeroed with its z set to -(+508) times the car's +9724, physics +1136 is set to the
+   negated Atan2 of physics +224/+232, the record's matrix (+304) is set to a turn by that angle,
+   and physics +1120 becomes the vector transformed by the record's matrix and then by the
+   physics matrix at +672.
+   HOW: the record's +504 is re-read for every test and use. After the pi/2 fold's join the
+   read is partially redundant (loaded on one path, stored on the other): GCSE's PRE inserts a
+   load after the store and cse2 turns it into the copy `mov.s f2,f0`. The vector and matrix
+   pointers are set where they are first used.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void f_0fadd4(MapOwner *o)
 {
-    char *b = o + 5792;
-    char *s3 = g_bodyRecord;
-    char *s1 = s3 + 304;
-    char *s0 = s3 + 64;
-    float z = 0.0f;
-    float v, f0, f1, f2;
-    struct V4 t;
-    union Angle a;
+    Phys *ph = &o->phys;
+    Body *g = g_bodyRecord;
+    V4 *v;
+    void *m;
+    float a;
+    V4 t;
+    union Angle turn;
 
-    v = FLD(o, 7212);
-    if (v < z)
-        v = -v;
-    FLD(s3, 504) = v;
-    if (v < z) {
-        v = -v;
-        FLD(s3, 504) = v;
+    a = o->phys.car.m120;
+    if (a < 0.0f)
+        a = -a;
+    g->m504 = a;
+    if (g->m504 < 0.0f)
+        g->m504 = -g->m504;
+    if (1.5707964f <= g->m504)
+        g->m504 = 3.1415927f - g->m504;
+    if (g->m504 < 0.017453292f) {
+        g->m504 = g->m504 / 0.017453292f;
+        ph->m1140 = 0;
+        g->m508 = ph->m1060 * 9.8f * g->m504 * 0.2f;
+    } else {
+        ph->m1140 = 1;
+        g->m508 = ph->m1060 * 9.8f * 0.2f;
     }
-    if (1.5707963705062866f <= v) {
-        v = 3.1415927410125732f - v;
-        FLD(s3, 504) = v;
-    }
-    if (!(v < 0.01745329238474369f))
-        goto big;
-    v = v / 0.01745329238474369f;
-    FLD(s3, 504) = v;
-    INT(b, 1140) = 0;
-    f0 = FLD(b, 1060) * 9.800000190734863f;
-    f0 = f0 * v;
-    f0 = f0 * 0.20000000298023224f;
-    FLD(s3, 508) = f0;
-    goto cont;
-big:
-    f1 = FLD(b, 1060) * 9.800000190734863f;
-    INT(b, 1140) = 1;
-    f1 = f1 * 0.20000000298023224f;
-    FLD(s3, 508) = f1;
-cont:
-    f2 = FLD(b, 1096);
-    if (f2 < 10.0f) {
-        f0 = f2 * 0.10000000149011612f;
-        f1 = FLD(s3, 508) * f0;
-        FLD(s3, 508) = f1;
-    }
-    INT(s3, 64) = 0;
-    INT(s0, 4) = 0;
-    INT(s0, 8) = 0;
-    INT(s0, 12) = 0;
-    f0 = Atan2Poly(FLD(b, 224), FLD(b, 232));
-    f0 = -f0;
-    FLD(b, 1136) = f0;
-    f0 = -FLD(s3, 508);
-    f1 = FLD(o, 9724);
-    f0 = f0 * f1;
-    FLD(s3, 72) = f0;
-    _ZN5Mat3411SetIdentityEv(s1);
-    a.a = FLD(b, 1136);
-    WrapAngleSplitTurn(&a);
-    _ZN5Mat3411RotatePlaneE5Angleii(s1, a, 2, 0);
-    Vec3TransformBankE100(&t, s1, (struct V4 *)s0);
-    *(struct V4 *)(b + 1120) = t;
-    Vec3TransformBankE100(&t, b + 672, (struct V4 *)(b + 1120));
-    *(struct V4 *)(b + 1120) = t;
+    if (ph->speed < 10.0f)
+        g->m508 = g->m508 * (ph->speed * 0.1f);
+    v = &g->m64;
+    g->m64.x = 0.0f;
+    m = g->m304;
+    v->y = 0.0f;
+    v->z = 0.0f;
+    v->w = 0.0f;
+    ph->m1136 = -Atan2Poly(ph->m224, ph->m232);
+    g->m64.z = -g->m508 * o->m9724;
+    _ZN5Mat3411SetIdentityEv(m);
+    turn.a = ph->m1136;
+    WrapAngleSplitTurn(&turn);
+    _ZN5Mat3411RotatePlaneE5Angleii(m, turn, 2, 0);
+    Vec3TransformBankE100(&t, m, v);
+    ph->m1120 = t;
+    Vec3TransformBankE100(&t, ph->m672, &ph->m1120);
+    ph->m1120 = t;
 }
 
 /* @implements 0x0fafe8 us BoxGap
@@ -721,42 +736,50 @@ extern "C" int f_0fb680(void *o)
 }
 
 /* @draft 0x0fba10 us f_0fba10
-   WHAT IT DOES: Virtual-step query on the owner's car block. The mode word (+68) picks the
-   sample count; the car's floats are sampled into a small array, the largest step is found, and
-   when the sample lies outside the band (-2, 2) the owner's virtual step 28 is called, its float
-   result and a flag are stored to the output. Not yet byte-exact. */
-extern "C" int f_0fba10(char *o, struct Out *out)
+   WHAT IT DOES: Virtual-step query on the car's road line block. The sample count (+68) is 0:
+   none; 1: the first sample (+60) must lie within 2.5 of the road record's first float times
+   1.024. The samples are copied between +72 and +76 into a small array, the largest gap
+   between neighbours is found, and when half that gap plus the sample before it, less the
+   record's float times 1.024, lies outside (-2, 2) the car's virtual step 28 is called with
+   physics +428 and its float result and a flag of 1 are stored to the output.
+   Remaining difference (468 against 472 bytes, otherwise one word of shift): retail computes
+   the scan loop's bound `mode + 1` in mode's register for the rotated entry test and copies it
+   (`move a3,a2`) in the preheader. Here GCSE's PRE finds the bottom test's `mode + 1`
+   redundant with the entry test's (reaching reg) and CPROP pass 2 propagates the copy away;
+   retail's copy is what loop invariant motion and cse2 leave when PRE does not remove it.
+   The source form that keeps PRE from firing is not found. Settled from the bytes: the call
+   re-reads physics +428 (b stays live in t1); tmp[i + 1] takes +76 with the fill loop's
+   counter; the record address is formed in place (shift first); the mode 1 absolute value is
+   a second variable (bc1f with mov.s in the slot). */
+extern "C" int f_0fba10(MapOwner *o, struct Out *out)
 {
-    char *c = o + 7092;
-    char *b = o + 5792;
+    CarBlock *c = &o->phys.car;
+    Phys *ph = &o->phys;
     float tmp[4];
-    float best, x, d, f1, f2, f3;
-    int mode, i, k, bi, m;
-    struct Record8 *rec;
+    float best, x, d;
+    int mode, i, bi, k;
     char *recs;
 
-    mode = INT(c, 68);
+    mode = c->m68;
     if (mode == 0)
         return 0;
     if (mode == 1) {
-        k = INT(b, 428);
-        recs = *(char **)(o + 10116);
-        rec = (struct Record8 *)(recs + k * 8);
-        f2 = FLD(c, 60) - rec->f0 * 1.024f;
-        d = f2 < 0.0f ? -f2 : f2;
+        k = ph->m428;
+        recs = o->recs;
+        x = c->m60 - ((Record8 *)recs)[k].f0 * 1.024f;
+        d = x < 0.0f ? -x : x;
         if (2.5f < d)
             return 0;
     }
-    k = INT(b, 428);
-    recs = *(char **)(o + 10116);
-    tmp[0] = FLD(c, 72);
+    k = ph->m428;
+    recs = o->recs;
+    tmp[0] = c->m72;
     for (i = 0; i < mode; i++)
-        tmp[i + 1] = FLD(c, 60 + i * 4);
-    m = mode + 1;
-    tmp[m] = FLD(c, 76);
+        tmp[i + 1] = (&c->m60)[i];
+    tmp[i + 1] = c->m76;
     best = 0.0f;
     bi = 0;
-    for (i = 0; i < m; i++) {
+    for (i = 0; i < mode + 1; i++) {
         d = tmp[i] - tmp[i + 1];
         if (d < 0.0f)
             d = -d;
@@ -765,100 +788,70 @@ extern "C" int f_0fba10(char *o, struct Out *out)
             bi = i;
         }
     }
-    rec = (struct Record8 *)(recs + k * 8);
-    f1 = best * 0.5f;
-    f3 = tmp[bi];
-    f2 = rec->f0 * 1.024f;
-    x = f1 + f3 - f2;
-    if (!(x < 2.0f))
-        goto call;
-    if (!(-2.0f < x))
-        goto call;
-    return 0;
-call:
-    {
-        void **vt = *(void ***)o;
-        float r = ((float (*)(void *, int))vt[28])(o, k);
-        out->f = r;
-        out->flag = 1;
-    }
+    x = best * 0.5f + tmp[bi] - ((Record8 *)recs)[k].f0 * 1.024f;
+    if (x < 2.0f && -2.0f < x)
+        return 0;
+    out->f = ((float (**)(void *, int))o->vt)[28](o, ph->m428);
+    out->flag = 1;
     return 1;
 }
 
-/* @draft 0x0fbbe8 us f_0fbbe8
-   WHAT IT DOES: Searches the owner's two child lists (+1144 and +1200, two entries each) for a
-   child whose float at +444 lies in the band set by the record's span: for each child it calls the
-   owner's virtual step 24 and tests the child's scaled mode value against the result, then returns
-   the first child that passes the band test, or null. Not yet byte-exact. */
-extern "C" char *f_0fbbe8(char *o)
+/* @implements 0x0fbbe8 us f_0fbbe8
+   WHAT IT DOES: Picks a car to react to. The target is the road record (from the car's virtual
+   step 54 with physics +428 and 10) first float times 1.024; the gap is the target less the
+   car's +444. Each of the two cars of the first list (+1144, stopping at a null entry) is
+   passed to virtual step 24 (mode 0); when the result exceeds its band (+1172, hundredths)
+   and that car's +444 lies on the gap's side of this car and within 1.5 of the target, that
+   car is returned. Then the same for the second list (+1200, band +1228 negated, mode 1).
+   Returns null when none qualifies.
+   HOW: the vtable, the car's +444 and the list entry are re-read after each call (the calls
+   may change them), and the band literals are reloaded for each loop. The second list's null
+   entry breaks to the final return: a `return 0` there of its own lets sched1 move the result's
+   zero set into the loop body (speculative interblock motion), which keeps the result live
+   across the loop in v1.
+   WAITS: no
+   entry: o, the car; exit: v0, the car to react to or null */
+extern "C" Phys *f_0fbbe8(MapOwner *o)
 {
-    char *b = o + 5792;
-    void **vt = *(void ***)o;
-    char *recs, *p, *child;
-    float rec0, bf, f20, f21, f22, f23, f24, ret, v, f0, f1, c444, k;
-    int cnt, idx;
+    Phys *ph = &o->phys;
+    float target, gap, ret, d, e;
+    int n;
 
-    idx = ((int (*)(void *, int))vt[54])(o, INT(b, 428));
-    recs = *(char **)(o + 10116);
-    rec0 = FLD(recs + idx * 8, 0);
-    bf = FLD(b, 444);
-    k = 1.024f;
-    f21 = 0.009999999776482582f;
-    f20 = rec0 * k;
-    f22 = f20 - bf;
-    f24 = -1.5f;
-    f23 = 1.5f;
-    cnt = 0;
-    p = b;
-    for (;;) {
-        child = *(char **)(p + 1144);
-        cnt++;
-        if (!child)
+    target = ((Record8 *)o->recs)[((int (**)(void *, int, int))o->vt)[54](o, ph->m428, 10)].f0 * 1.024f;
+    gap = target - ph->m444;
+    for (n = 0; n < 2; n++) {
+        if (ph->m1144[n] == 0)
             break;
-        ret = ((float (*)(void *, void *, void *, int))vt[24])(o, b, child, 0);
-        v = (float)INT(p, 1172) * f21;
-        if (v < ret) {
-            c444 = FLD(child, 444);
-            f1 = c444 - bf;
-            f0 = c444 - f20;
-            if (f22 < 0.0f) {
-                if (f1 < 0.0f && f24 < f0)
-                    return child;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1144[n], 0);
+        if ((float)ph->m1172[n] * 0.01f < ret) {
+            d = ph->m1144[n]->m444 - ph->m444;
+            e = ph->m1144[n]->m444 - target;
+            if (gap < 0.0f) {
+                if (d < 0.0f && -1.5f < e)
+                    return ph->m1144[n];
             } else {
-                if (0.0f < f1 && f0 < f23)
-                    return child;
+                if (0.0f < d && e < 1.5f)
+                    return ph->m1144[n];
             }
         }
-        p += 4;
-        if (!(cnt < 2))
-            break;
     }
-    f21 = -0.009999999776482582f;
-    cnt = 0;
-    p = b;
-    for (;;) {
-        child = *(char **)(p + 1200);
-        cnt++;
-        if (!child)
-            return 0;
-        ret = ((float (*)(void *, void *, void *, int))vt[24])(o, b, child, 1);
-        v = (float)INT(p, 1228) * f21;
-        if (v < ret) {
-            c444 = FLD(child, 444);
-            f1 = c444 - bf;
-            f0 = c444 - f20;
-            if (f22 < 0.0f) {
-                if (f1 < 0.0f && f24 < f0)
-                    return child;
+    for (n = 0; n < 2; n++) {
+        if (ph->m1200[n] == 0)
+            break;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1200[n], 1);
+        if ((float)ph->m1228[n] * -0.01f < ret) {
+            d = ph->m1200[n]->m444 - ph->m444;
+            e = ph->m1200[n]->m444 - target;
+            if (gap < 0.0f) {
+                if (d < 0.0f && -1.5f < e)
+                    return ph->m1200[n];
             } else {
-                if (0.0f < f1 && f0 < f23)
-                    return child;
+                if (0.0f < d && e < 1.5f)
+                    return ph->m1200[n];
             }
         }
-        p += 4;
-        if (!(cnt < 2))
-            return 0;
     }
+    return 0;
 }
 
 /* @draft 0x0fbe28 us f_0fbe28
