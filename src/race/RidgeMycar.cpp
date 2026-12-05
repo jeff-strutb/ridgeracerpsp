@@ -156,15 +156,15 @@ public:
     virtual void v20();
     virtual void v21();
 
-    void f_0bfc48();
-    int f_0bfdd0(int v, int lo, int hi);
+    void BuildDirectionVector();
+    int MapInputTo127(int v, int lo, int hi);
     void f_0bfe38();
     void f_0bff90();
-    void f_0bff98();
-    void f_0c01e8();
-    void f_0c0270();
-    void f_0c063c();
-    void f_0c06d4();
+    void BoostGaugeStep();
+    void StepBoostAndTimeScale();
+    void UpdateBodyRecord();
+    void ClearBodyAndStepSubsystems();
+    void PlayerFrameStep();
     void f_0c071c(Spec *s);
 
     char p4[140];
@@ -257,7 +257,7 @@ void CRidgeMycar::f_0bfc04()
    slot 20. */
 void CRidgeMycar::f_0bfc0c()
 {
-    f_0c06d4();
+    PlayerFrameStep();
     v20();
 }
 
@@ -267,13 +267,13 @@ void CRidgeMycar::f_0bfc40()
 {
 }
 
-/* @draft 0x0bfc48 us f_0bfc48
+/* @draft 0x0bfc48 us BuildDirectionVector
    WHAT IT DOES: Builds the car's direction vector from its position (y relative to the
    ground height), scales it to length 1000, normalizes its angle and stores both.
    DIFFERS: the three reloads before the final stores: retail loads z, the angle, then x;
    this build loads z, x, then the angle. Every store order was tried (handbook row 159's
    "retail's first store last" order, x, z, a, gives loads x, z, a with the x store first). */
-void CRidgeMycar::f_0bfc48()
+void CRidgeMycar::BuildDirectionVector()
 {
     Vec4 v;
     v.x = phys.x;
@@ -313,10 +313,10 @@ int CRidgeMycar::f_0bfcd4()
     return m1888;
 }
 
-/* @implements 0x0bfdd0 us f_0bfdd0
+/* @implements 0x0bfdd0 us MapInputTo127
    WHAT IT DOES: Maps a signed input between lo and hi (mirrored for negative input) onto
    0..127. */
-int CRidgeMycar::f_0bfdd0(int v, int lo, int hi)
+int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
 {
     if (v >= 0) {
         if (v < lo)
@@ -353,9 +353,9 @@ void CRidgeMycar::f_0bfe38()
     int b = pad->m3112;
     int d = pad->m3120;
     int e = pad->m3124;
-    int s = f_0bfdd0(pad->m3116, 64, 200);
-    int l1 = f_0bfdd0(a, 0, 100);
-    int l2 = f_0bfdd0(b, 0, 100);
+    int s = MapInputTo127(pad->m3116, 64, 200);
+    int l1 = MapInputTo127(a, 0, 100);
+    int l2 = MapInputTo127(b, 0, 100);
     l1 >>= 4;
     if (l1)
         l1 = 7;
@@ -379,7 +379,7 @@ void CRidgeMycar::f_0bff90()
 {
 }
 
-/* @draft 0x0bff98 us f_0bff98
+/* @draft 0x0bff98 us BoostGaugeStep
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling) and
    the resulting speed factor, capped at 2.
    DIFFERS: one word: retail stores the hold time's zero floor from f4 (add's register); this
@@ -402,7 +402,7 @@ void CRidgeMycar::f_0bff90()
    -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
    (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
    out for these files. */
-void CRidgeMycar::f_0bff98()
+void CRidgeMycar::BoostGaugeStep()
 {
     Phys *p = &phys;
     float add = 0.0f;
@@ -465,12 +465,12 @@ void CRidgeMycar::f_0bff98()
     m10040 = m10040 < 2.0f ? m10040 : 2.0f;
 }
 
-/* @implements 0x0c01e8 us f_0c01e8
+/* @implements 0x0c01e8 us StepBoostAndTimeScale
    WHAT IT DOES: Runs the boost step, then sets the frame time scale (the boost factor times
    the base scale, capped at 3) and its reciprocal and per-second forms. */
-void CRidgeMycar::f_0c01e8()
+void CRidgeMycar::StepBoostAndTimeScale()
 {
-    f_0bff98();
+    BoostGaugeStep();
     m9928 = m9920 * m10040;
     float s = m9928 < 3.0f ? m9928 : 3.0f;
     m7956 = s;
@@ -481,7 +481,7 @@ void CRidgeMycar::f_0c01e8()
     m9944 = m9932 * 0.016666668f;
 }
 
-/* @draft 0x0c0270 us f_0c0270
+/* @draft 0x0c0270 us UpdateBodyRecord
    WHAT IT DOES: Updates the global body record from the car: the heading of the velocity
    seen in the body frame gives the side slip angle (folded into 0..pi/2); below the spec's
    slip limit the lateral force grows with it, above it is the full grip; the force is scaled
@@ -491,7 +491,7 @@ void CRidgeMycar::f_0c01e8()
    DIFFERS: only the opening stores: retail stores the zero x of the up vector first and loads
    the spec pointer before the stores; this build stores x after y, z and w and loads the spec
    pointer later. Store chains, separate stores and declaration orders do not change it. */
-void CRidgeMycar::f_0c0270()
+void CRidgeMycar::UpdateBodyRecord()
 {
     Phys *p = &phys;
     Body *b = D_2456d0;
@@ -564,30 +564,30 @@ void CRidgeMycar::f_0c0270()
     p->m1120 = t;
 }
 
-/* @implements 0x0c063c us f_0c063c
+/* @implements 0x0c063c us ClearBodyAndStepSubsystems
    WHAT IT DOES: Clears the global body record, then runs the sound, camera, body, effect
    and light steps. */
-void CRidgeMycar::f_0c063c()
+void CRidgeMycar::ClearBodyAndStepSubsystems()
 {
     Phys *p = &phys;
     memset(D_2456d0, 0, 1632);
     f_0bcc4c(m8064, p->m384, p->m1060);
     f_0bdbdc(this);
-    f_0c0270();
+    UpdateBodyRecord();
     f_0b73b4(this, 0);
     f_0b7ff4(this);
 }
 
-/* @implements 0x0c06d4 us f_0c06d4
+/* @implements 0x0c06d4 us PlayerFrameStep
    WHAT IT DOES: The player's frame: time scale, the race step when racing, the body update
    and the direction vector. */
-void CRidgeMycar::f_0c06d4()
+void CRidgeMycar::PlayerFrameStep()
 {
-    f_0c01e8();
+    StepBoostAndTimeScale();
     if (m9912 >= 0)
         f_0fe8a4(this);
-    f_0c063c();
-    f_0bfc48();
+    ClearBodyAndStepSubsystems();
+    BuildDirectionVector();
 }
 
 /* @draft 0x0c071c us f_0c071c

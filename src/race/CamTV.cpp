@@ -274,18 +274,18 @@ struct TVView {
 
 class CCamTV : public CCamProto {
 public:
-    TVShot *f_0802fc();
+    TVShot *SearchTVCameraData();
     void f_080b48();
     void f_080b50();
     void f_080f90();
     void f_0817e0();
     void f_080660();
     void f_0808d0();
-    void f_08140c(struct Mat34 *out, float t, float ry, float rx, float lim);
+    void UpdateShake(struct Mat34 *out, float t, float ry, float rx, float lim);
     void f_081944();
     float f_081610();
     void f_081b10();
-    void f_0817fc(struct Mat34 *out, float t, float ry, float rx);
+    void UpdateSway(struct Mat34 *out, float t, float ry, float rx);
     void f_081604();
     void f_0804bc();
 
@@ -300,7 +300,7 @@ public:
     void f_081360();
     void f_08138c();
     void f_081938();
-    void f_0803dc();
+    void DebugDisplay();
     void f_0817d0();
     void f_0817d8();
     void f_080f04();
@@ -409,7 +409,7 @@ void CCamTV::Set(const CamParam *cp)
     m532 = car->pos;
     m544 = car->m84;
     m448 = 0;
-    s = f_0802fc();
+    s = SearchTVCameraData();
     shot = s;
     m736 = (float)areas->length * 0.5f;
     if (s->fixed == 1) {
@@ -468,12 +468,12 @@ void CCamTV::f_0802f0()
     ((int *)param.v[0])[185] = 0;
 }
 
-/* @implements 0x0802fc us _ZN7CamCtrl6CCamTV8f_0802fcEv
+/* @implements 0x0802fc us _ZN7CamCtrl6CCamTV18SearchTVCameraDataEv
    WHAT IT DOES: Finds the shot to show (CCamTV::SearchTVCameraData): one of the two fixed
    shots when the camera is in a fixed mode, the start shot before the first lap, else the
    first entry of the lap's shot list whose time is not yet reached (or is negative). Notes
    whether the shot changed since the last search. Stops the game on a lap past 6. */
-TVShot *CCamTV::f_0802fc()
+TVShot *CCamTV::SearchTVCameraData()
 {
     if (m752 == 1)
         return &D_1d3aac[0];
@@ -576,13 +576,13 @@ extern "C" void f_09f92c(CamCtrl::Mat34 *m, const CamCtrl::Euler &e);
 
 namespace CamCtrl {
 
-/* @implements 0x08140c us _ZN7CamCtrl6CCamTV8f_08140cEPNS_5Mat34Effff
+/* @implements 0x08140c us _ZN7CamCtrl6CCamTV11UpdateShakeEPNS_5Mat34Effff
    WHAT IT DOES: Advances the camera shake by t and builds the shake rotation: the shake
    strength (blended from the values at 720 and 708 by 704, over lim times 0.03 and at
    most 1) eased and scaled by the shake's fade-in at 716, turns the shake's two components
    by rx and ry into angles (order 4) in out; then fades the shake in a step (0.2 of the
    time scale) up to 1. */
-void CCamTV::f_08140c(Mat34 *out, float t, float ry, float rx, float lim)
+void CCamTV::UpdateShake(Mat34 *out, float t, float ry, float rx, float lim)
 {
     float x = m720 * (1.0f - m704);
     x = x + m708 * m704;
@@ -602,11 +602,11 @@ void CCamTV::f_08140c(Mat34 *out, float t, float ry, float rx, float lim)
         m716 = 1.0f;
 }
 
-/* @implements 0x0817fc us _ZN7CamCtrl6CCamTV8f_0817fcEPNS_5Mat34Efff
+/* @implements 0x0817fc us _ZN7CamCtrl6CCamTV10UpdateSwayEPNS_5Mat34Efff
    WHAT IT DOES: Advances the camera sway by t and builds the sway rotation: the sway's two
    components scaled by rx and ry into angles (16 sway units to the radian step), turned
    about the first two axes (order 4) into out. */
-void CCamTV::f_0817fc(Mat34 *out, float t, float ry, float rx)
+void CCamTV::UpdateSway(Mat34 *out, float t, float ry, float rx)
 {
     t244.f_0f411c(t * D_1d5d98);
     float ax = rx * swayX * 16.0f * D_1d5d90 * D_1d3a68;
@@ -700,9 +700,9 @@ void CCamTV::f_08138c()
     m720 = f_0a65c4(&a) * D_1d5d9c;
 }
 
-/* @implements 0x0803dc us _ZN7CamCtrl6CCamTV8f_0803dcEv
+/* @implements 0x0803dc us _ZN7CamCtrl6CCamTV12DebugDisplayEv
    WHAT IT DOES: Debug display of the camera state (compiled out). */
-void CCamTV::f_0803dc()
+void CCamTV::DebugDisplay()
 {
 }
 
@@ -1221,7 +1221,7 @@ namespace CamCtrl {
    angles, and sets the lens, the look point and the remaining shot values. */
 void CCamTV::f_07fa84()
 {
-    TVShot *s = f_0802fc();
+    TVShot *s = SearchTVCameraData();
     m548 = 0;
     if (s != shot) {
         m548 = 1;
@@ -1260,7 +1260,7 @@ void CCamTV::f_07fa84()
         f_080b48();
         f_081938();
         m716 = 0;
-        f_0803dc();
+        DebugDisplay();
     }
     if (shot->fixed == 2) {
         Vec4 p;
@@ -1334,13 +1334,13 @@ void CCamTV::f_07fa84()
     }
     v = m624;
     Mat34 sw;
-    f_0817fc(&sw, shot->sway[0] * a + c * 2.6f, shot->sway[1] * a + z * 0.8f,
+    UpdateSway(&sw, shot->sway[0] * a + c * 2.6f, shot->sway[1] * a + z * 0.8f,
              shot->sway[2] * a + z * 0.5f);
     Vec4 r;
     f_0a6bf4(&r, &sw, &v);
     v = r;
     Mat34 sh;
-    f_08140c(&sh, shot->shake[0] * a + c * 3.0f, shot->shake[1] * a + z * 2.4f,
+    UpdateShake(&sh, shot->shake[0] * a + c * 3.0f, shot->shake[1] * a + z * 2.4f,
              shot->shake[2] * a + z * 1.4f, shot->shake[3] * a + z * 3.0f);
     f_0a6bf4(&r, &sh, &v);
     v = r;
