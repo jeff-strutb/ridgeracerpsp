@@ -10,7 +10,7 @@ union Angle {
 
 extern "C" {
 Angle *WrapAngleSplitTurn(Angle *a);
-float f_099fc4(float a);
+float SinPolyHalfTurn(float a);
 }
 
 /* An angle wrapped into range. */
@@ -30,8 +30,8 @@ struct Vec4 {
 /* The 3x4 matrix of the camera math library (src/system/Matrix34.cpp). */
 struct Mat34 {
     float m[3][4];
-    Mat34 &f_09ff44();
-    Mat34 &f_0a082c(Angle a, int i, int j);
+    Mat34 &SetIdentity();
+    Mat34 &RotatePlane(Angle a, int i, int j);
 };
 
 extern "C" void Vec3TransformBankE100(Vec4 *out, Mat34 *m, Vec4 *v);
@@ -46,18 +46,18 @@ struct Arm {
 struct CamSway {
     int n;
     Arm arm[16];
-    float m196;
-    float m200;
+    float swayX;
+    float swayY;
 
-    void f_0f3f30();
-    void f_0f40bc(int count, const Arm *src);
-    void f_0f411c(float t);
+    void SetDefault();
+    void SetArms(int count, const Arm *src);
+    void Step(float t);
 };
 
-/* @implements 0x0f3f30 us _ZN7CamSway8f_0f3f30Ev
+/* @implements 0x0f3f30 us _ZN7CamSway10SetDefaultEv
    WHAT IT DOES: Sets up the default sway: eight arms, all at angle zero, with fixed speeds
    and lengths. */
-void CamSway::f_0f3f30()
+void CamSway::SetDefault()
 {
     n = 8;
     arm[0].a = Rad(0.0f).a;
@@ -86,19 +86,19 @@ void CamSway::f_0f3f30()
     arm[7].len = 10.0f;
 }
 
-/* @implements 0x0f40bc us _ZN7CamSway8f_0f40bcEiPK3Arm
+/* @implements 0x0f40bc us _ZN7CamSway7SetArmsEiPK3Arm
    WHAT IT DOES: Takes count arms from src (at most sixteen are copied). */
-void CamSway::f_0f40bc(int count, const Arm *src)
+void CamSway::SetArms(int count, const Arm *src)
 {
     n = count;
     for (int i = 0; i < count && i < 16; i++)
         arm[i] = src[i];
 }
 
-/* @implements 0x0f411c us _ZN7CamSway8f_0f411cEf
+/* @implements 0x0f411c us _ZN7CamSway4StepEf
    WHAT IT DOES: Turns every arm by its speed times t and adds up the arms' ends (each arm's
    length rotated by its angle); keeps the sum's first two components as the sway. */
-void CamSway::f_0f411c(float t)
+void CamSway::Step(float t)
 {
     Vec4 v;
     Vec4 sum = {0, 0, 0, 1.0f};
@@ -108,8 +108,8 @@ void CamSway::f_0f411c(float t)
         Arm *e = &arm[i];
         e->a.f = e->a.f + t * e->speed;
         WrapAngleSplitTurn(&e->a);
-        m.f_09ff44();
-        m.f_0a082c(Rad(e->a.f).a, 0, 1);
+        m.SetIdentity();
+        m.RotatePlane(Rad(e->a.f).a, 0, 1);
         v.x = e->len;
         v.y = 0;
         v.z = 0;
@@ -120,15 +120,15 @@ void CamSway::f_0f411c(float t)
         sum.y += v.y;
         sum.z += v.z;
     }
-    m196 = sum.x;
-    m200 = sum.y;
+    swayX = sum.x;
+    swayY = sum.y;
 }
 
-/* @implements 0x0f4290 us f_0f4290
+/* @implements 0x0f4290 us HalfSineRamp
    WHAT IT DOES: The eased ramp of x over [0, 1]: half a sine wave from 0 to 1, x clamped to
    the ramp. The scaling by pi is made in place on the clamped value, which keeps it in the
    argument register (f12). */
-extern "C" float f_0f4290(float x)
+extern "C" float HalfSineRamp(float x)
 {
     float d = x - 0.5f;
     if (0.5f < d)
@@ -136,5 +136,5 @@ extern "C" float f_0f4290(float x)
     if (d < -0.5f)
         d = -0.5f;
     d *= 3.1415927f;
-    return f_099fc4(d) * 0.5f + 0.5f;
+    return SinPolyHalfTurn(d) * 0.5f + 0.5f;
 }

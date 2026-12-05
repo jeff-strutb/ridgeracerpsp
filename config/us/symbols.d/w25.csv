@@ -1,0 +1,8 @@
+addr,name,evidence
+0x245ec8,g_comcarCatchUp,"flag set to 1 when a computer car starts a catch-up (f_0fd3fc: the 'sw $v,D_245ec8' after the +10128 timer is set to 15) and cleared when it ends; a second car may not start one while it is set; cleared at race start by the CRidgeComcar constructor"
+0x245ecc,g_playerCar,"the player's car: f_0fd3fc reads its physics record (+5792) and boost state (+10044) as the car to hold the pace against; src/race/CourseRoadLine.cpp comments it as the player's car"
+0x099fc4,SinPolyHalfTurn,"f_099fc4 is the degree 11 polynomial sine for an angle within a half turn (src/system/FastMath.c doc); CamSway.cpp's ramp feeds it an angle in [-pi/2,pi/2] and maps the result 0..1 as 0.5*sin+0.5"
+0x09a154,CosPolyHalfTurn,"f_09a154 is the degree 10 polynomial cosine (src/system/FastMath.c doc); src/system/Vector3.cpp rotates a pair as x*cos-y*sin with it"
+0x09a9dc,Atan2Poly,"f_09a9dc is the polynomial two argument arctangent returning 0 when both arguments are near zero (src/system/FastMath.c doc); CCamCarCheck steps use it for the heading of the eye from the car"
+0x09ff44,_ZN5Mat3411SetIdentityEv,"sets the 3x4 matrix to the identity and returns it (src/system/Matrix34.cpp doc; its words store 0 and 1 over the diagonal)"
+0x0a082c,_ZN5Mat3411RotatePlaneE5Angleii,"rotates every row's (i,j) element pair by the angle (src/system/Matrix34.cpp doc: x*sin-y*cos / x*cos+y*sin on m[r][i], m[r][j])"
