@@ -126,3 +126,9 @@ Library code (w15, w16; each rule made the named functions EXACT):
 36. **Floats passed to a call by address are separate scalar locals**, `float a, b; f(&a, &b);`,
     not `float fa[2]; f(fa, &fa[1]);`: `&fa[1]` is a two-instruction chain that sched1 ranks
     higher, so a1 is set before a0 (0x0fcd88, w23).
+37. **Raw static storage for an object built by placement new**: `template<class T> struct Raw {
+    union { char b[sizeof(T)]; double d; }; };` plus a `throw()` placement new keeps retail's
+    null test (locale::_Impl classic constructor 0x148a80, w24).
+38. **`extern template class X<...>;` stops a template member being emitted into the object**,
+    so the call resolves to its retail address instead of a local copy (0x13c068 from 0x148a80,
+    w24).

@@ -342,3 +342,9 @@ addr,name,evidence
 0x164a28,__eqdf2,gcc soft-float compare called for value == 0 in vfprintf cvt 0x12b138; result zero when equal
 0x164ab0,__nedf2,gcc soft-float compare called for value != 0 in vfprintf cvt 0x12b138; result non-zero when different
 0x1b51f0,_LIB_VERSION,compared with -1 (_IEEE_) and 2 (_POSIX_) by the libm wrappers acos 0x11c448 / asin 0x11c590 (newlib fdlibm_version)
+0x1376f8,_ZNSt6locale5facet16_M_add_referenceEv,called on the new facet by _Impl::_M_install_facet and the copy constructor before storing it; 88 bytes: the __atomic_add on facet::_M_references (CpuSuspendIntr/ResumeIntr) as in libstdc++ 3.3.3 locale.cc
+0x137750,_ZNSt6locale5facet19_M_remove_referenceEv,called on each facet by _Impl::~_Impl and when a facet slot is replaced; 160 bytes: exchange_and_add -1 then delete this through the vtable on 1
+0x1b5f4c,_ZNSt6locale5_Impl19_S_facet_categoriesE,six pointers to the _S_id_* null-terminated id lists (ctype, numeric, collate, time, monetary, messages) indexed by category bit in _M_replace_categories
+0x1545c8,_ZNSt7codecvtIcc9mbstate_tEC1Ej,codecvt<char,char,mbstate_t>(size_t refs): called as (new 8-byte object, 0) and (static object, 1) by the _Impl constructors that build the codecvt facet; same call position as libstdc++ 3.3.3 locale.cc
+0x135b14,_ZNSt6localeC1EPNS_5_ImplE,locale(_Impl*): called with (stack locale, this) by the classic _Impl constructor before it adds a reference and installs the numpunct cache
+0x13c068,_ZNSt14__locale_cacheISt8numpunctIcEEC1ERKSt6localeb,called as (static cache object, stack locale, 1) by the classic _Impl constructor; 3.3.3 __locale_cache<numpunct<char> >(const locale&, bool)
