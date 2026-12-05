@@ -5,6 +5,18 @@
 
 #include <string.h>
 
+class CPackage;
+class CSequence {
+public:
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
+};
+
+class CPackage {
+public:
+    void *FindFile(const char *name);
+};
+
 namespace DB {
 class CDataBase {
 public:
@@ -16,8 +28,6 @@ public:
 extern "C" int sprintf(char *buf, const char *fmt, ...);
 const char *f_093680(void);
 int f_0937f0(void);
-void *f_005a38(void *loader, const char *name);
-void *f_002acc(void *pkg, const char *name);
 void *f_005c34(void *loader, const char *name);
 void *f_022d00(void *file, int id);
 void *f_022de4(int area, void *file, int id);
@@ -305,11 +315,11 @@ int CRace2DNormal::f_089cd4(int arg)
     int i;
 
     if (type == 20)
-        m1580 = f_002acc(f_005a38(g_sequence, f_093680()), "soukou_pm_swg");
+        m1580 = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_pm_swg");
     else if (type == 21)
-        m1580 = f_002acc(f_005a38(g_sequence, f_093680()), "soukou_rx_swg");
+        m1580 = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_rx_swg");
     else
-        m1580 = f_002acc(f_005a38(g_sequence, f_093680()), "soukou_nm_swg");
+        m1580 = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_nm_swg");
     buf = D_240768;
     for (i = 0; i < 36; i++) {
         int kind;
@@ -335,17 +345,17 @@ int CRace2DNormal::f_089cd4(int arg)
         if (i == 27)
             obj = f_005c34(g_sequence, name);
         else if (i < 28)
-            obj = f_002acc(f_005a38(g_sequence, f_093680()), name);
+            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile(name);
         else if ((type == 20 && (id == 0x400001f && f_0937f0()))
                  || (type == 21 && (id == 0x400001e && f_0937f0()))
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
                                                     && f_0937f0())))) {
             sprintf(mph, "%s%s", name, "_MPH");
             sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", g_raceInfo->car, 0, 0));
-            obj = f_002acc(f_005a38(g_sequence, buf), mph);
+            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(mph);
         } else {
             sprintf(buf, "%s_M", ((DB::CDataBase *)&D_240740)->Get("CarName", g_raceInfo->car, 0, 0));
-            obj = f_002acc(f_005a38(g_sequence, buf), name);
+            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(name);
         }
         if (kind == 0)
             f_022d00(obj, id);

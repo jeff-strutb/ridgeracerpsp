@@ -3,16 +3,21 @@
    sound header and DJ data from the archive manager and opens one bank per slot, freeing
    closes them again. The first function is the tail of the event detector's file. */
 
+class CPackage;
+class CSequence {
+public:
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
+};
+
 void f_00d354(void *log, int level, const char *fmt, ...);
 int f_01c260(void);
 void f_01c458(void *p, void *a, void *b, int c, short *slot);
 void f_01c578(void *p);
 
 struct CPackage {
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
 };
-CPackage *f_005a38(void *mgr, const char *name);
-void f_005d4c(void *mgr, const char *name);
 
 extern char D_1dd6b0[];
 extern char D_23bb4c[];
@@ -70,19 +75,19 @@ CDjSound::~CDjSound()
 void CDjSound::f_092398()
 {
     if (f_01c260() == 1)
-        f_005d4c(D_1dd6b0, "MenuDj_En_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_En_Free");
     else if (f_01c260() == 2)
-        f_005d4c(D_1dd6b0, "MenuDj_Fr_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_Fr_Free");
     else if (f_01c260() == 3)
-        f_005d4c(D_1dd6b0, "MenuDj_Sp_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_Sp_Free");
     else if (f_01c260() == 4)
-        f_005d4c(D_1dd6b0, "MenuDj_Ge_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_Ge_Free");
     else if (f_01c260() == 5)
-        f_005d4c(D_1dd6b0, "MenuDj_It_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_It_Free");
     else if (f_01c260() == 6)
-        f_005d4c(D_1dd6b0, "MenuDj_En_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_En_Free");
     else
-        f_005d4c(D_1dd6b0, "MenuDj_En_Free");
+        ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_En_Free");
     f_00d354(D_245178, 0x800000, "MenuDj_Free Data Loaded!!\n");
 }
 
@@ -103,12 +108,12 @@ void CDjSound::f_0924a4()
 /* Opens the three banks from a sound header and a DJ data archive. */
 #define OPEN_BANKS(hd, dj)                                                                    \
     do {                                                                                      \
-        void *a = f_005a38(D_1dd6b0, hd)->f_002acc("TITLE");                                  \
-        f_01c458(D_23bb4c, a, f_005a38(D_1dd6b0, dj)->f_002acc("TITLE"), 0, &slot[0]);        \
-        a = f_005a38(D_1dd6b0, hd)->f_002acc("S_VOICE");                                      \
-        f_01c458(D_23bb4c, a, f_005a38(D_1dd6b0, dj)->f_002acc("S_VOICE"), 0, &slot[1]);      \
-        a = f_005a38(D_1dd6b0, hd)->f_002acc("S_BGM");                                        \
-        f_01c458(D_23bb4c, a, f_005a38(D_1dd6b0, dj)->f_002acc("S_BGM"), 0, &slot[2]);        \
+        void *a = ((CSequence *)D_1dd6b0)->FindScenePlayer(hd)->FindFile("TITLE");                                  \
+        f_01c458(D_23bb4c, a, ((CSequence *)D_1dd6b0)->FindScenePlayer(dj)->FindFile("TITLE"), 0, &slot[0]);        \
+        a = ((CSequence *)D_1dd6b0)->FindScenePlayer(hd)->FindFile("S_VOICE");                                      \
+        f_01c458(D_23bb4c, a, ((CSequence *)D_1dd6b0)->FindScenePlayer(dj)->FindFile("S_VOICE"), 0, &slot[1]);      \
+        a = ((CSequence *)D_1dd6b0)->FindScenePlayer(hd)->FindFile("S_BGM");                                        \
+        f_01c458(D_23bb4c, a, ((CSequence *)D_1dd6b0)->FindScenePlayer(dj)->FindFile("S_BGM"), 0, &slot[2]);        \
     } while (0)
 
 /* @implements 0x0924c0 us f_0924c0

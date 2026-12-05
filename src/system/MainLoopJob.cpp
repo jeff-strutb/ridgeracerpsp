@@ -107,11 +107,11 @@ public:
 class CPackage {
 public:
     CPackage() { m0 = -1; }
-    ~CPackage() { f_0026cc(); }
-    void f_00260c(const char *name, int a, int b);
-    void f_0026cc();
+    ~CPackage() { Release(); }
+    void Allocate(const char *name, void *heap, int fromTop);
+    void Release();
     void f_002734(int a);
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
     int m0;
     int m4[69];
 };
@@ -258,52 +258,52 @@ void System::CMainLoopJob::Begin()
 
     int lang = GetLanguage();
     switch (lang) {
-    case 2: g_soundCommonPackage.f_00260c("SoundCommonHD_Fr", 0, 0); break;
-    case 3: g_soundCommonPackage.f_00260c("SoundCommonHD_Sp", 0, 0); break;
-    case 4: g_soundCommonPackage.f_00260c("SoundCommonHD_Ge", 0, 0); break;
-    case 5: g_soundCommonPackage.f_00260c("SoundCommonHD_It", 0, 0); break;
-    default: g_soundCommonPackage.f_00260c("SoundCommonHD_En", 0, 0); break;
+    case 2: g_soundCommonPackage.Allocate("SoundCommonHD_Fr", 0, 0); break;
+    case 3: g_soundCommonPackage.Allocate("SoundCommonHD_Sp", 0, 0); break;
+    case 4: g_soundCommonPackage.Allocate("SoundCommonHD_Ge", 0, 0); break;
+    case 5: g_soundCommonPackage.Allocate("SoundCommonHD_It", 0, 0); break;
+    default: g_soundCommonPackage.Allocate("SoundCommonHD_En", 0, 0); break;
     }
     g_soundCommonPackage.f_002734(0);
-    f_01c2cc(g_sound, g_soundCommonPackage.f_002acc("SndCnfg"));
+    f_01c2cc(g_sound, g_soundCommonPackage.FindFile("SndCnfg"));
     {
         CPackage bd;
         switch (lang) {
-        case 2: bd.f_00260c("SoundCommonBD_Fr", 0, 0); break;
-        case 3: bd.f_00260c("SoundCommonBD_Sp", 0, 0); break;
-        case 4: bd.f_00260c("SoundCommonBD_Ge", 0, 0); break;
-        case 5: bd.f_00260c("SoundCommonBD_It", 0, 0); break;
-        default: bd.f_00260c("SoundCommonBD_En", 0, 0); break;
+        case 2: bd.Allocate("SoundCommonBD_Fr", 0, 0); break;
+        case 3: bd.Allocate("SoundCommonBD_Sp", 0, 0); break;
+        case 4: bd.Allocate("SoundCommonBD_Ge", 0, 0); break;
+        case 5: bd.Allocate("SoundCommonBD_It", 0, 0); break;
+        default: bd.Allocate("SoundCommonBD_En", 0, 0); break;
         }
         bd.f_002734(0);
-        f_01c458(g_sound, g_soundCommonPackage.f_002acc("System"), bd.f_002acc("System"), 0, 0);
-        f_01c458(g_sound, g_soundCommonPackage.f_002acc("RallyX"), bd.f_002acc("RallyX"), 0, 0);
-        f_01c458(g_sound, g_soundCommonPackage.f_002acc("M_PLAYER"), bd.f_002acc("M_PLAYER"), 0, 0);
-        bd.f_0026cc();
+        f_01c458(g_sound, g_soundCommonPackage.FindFile("System"), bd.FindFile("System"), 0, 0);
+        f_01c458(g_sound, g_soundCommonPackage.FindFile("RallyX"), bd.FindFile("RallyX"), 0, 0);
+        f_01c458(g_sound, g_soundCommonPackage.FindFile("M_PLAYER"), bd.FindFile("M_PLAYER"), 0, 0);
+        bd.Release();
     }
     g_startupStage = 3;
     f_005a1c(g_sequence, &g_soundCommonPackage);
-    D_1d8aa0.f_00260c("EngineSoundData", 0, 0);
+    D_1d8aa0.Allocate("EngineSoundData", 0, 0);
     f_095f9c(&g_streamManager);
-    D_1d8f00.f_00260c("StreamCommon", 0, 0);
+    D_1d8f00.Allocate("StreamCommon", 0, 0);
     D_1d8f00.f_002734(0);
-    f_095854(g_streamManager.m4, 0, D_1d8f00.f_002acc("BgmHeader"));
+    f_095854(g_streamManager.m4, 0, D_1d8f00.FindFile("BgmHeader"));
     f_096334(D_242cb0);
-    void *tbl = D_1d8f00.f_002acc("DjTbl");
-    f_093fe0(g_radioInterface, tbl, D_1d8f00.f_002acc("DjDrive"));
+    void *tbl = D_1d8f00.FindFile("DjTbl");
+    f_093fe0(g_radioInterface, tbl, D_1d8f00.FindFile("DjDrive"));
     g_startupStage = 4;
-    D_1d8de8.f_00260c("DB", 0, 0);
+    D_1d8de8.Allocate("DB", 0, 0);
     D_1d8de8.f_002734(0);
-    g_courseDataBase.f_03680c(D_1d8de8.f_002acc("Course"));
-    D_240740.f_03680c(D_1d8de8.f_002acc("Car"));
-    D_2407d0.f_03680c(D_1d8de8.f_002acc("Race"));
-    D_24504c.f_03680c(D_1d8de8.f_002acc("MenuBgm"));
+    g_courseDataBase.f_03680c(D_1d8de8.FindFile("Course"));
+    D_240740.f_03680c(D_1d8de8.FindFile("Car"));
+    D_2407d0.f_03680c(D_1d8de8.FindFile("Race"));
+    D_24504c.f_03680c(D_1d8de8.FindFile("MenuBgm"));
     f_02c870();
     f_0451b4(0x100000);
     f_017d94(g_screenManager);
-    D_1d8bb8.f_00260c("RallyXCommon", 0, 0);
-    D_1d8cd0.f_00260c("RallyX_BGM", 0, 0);
-    D_2301d4.f_00260c(f_01c26c("MainMenuSwg"), 0, 0);
+    D_1d8bb8.Allocate("RallyXCommon", 0, 0);
+    D_1d8cd0.Allocate("RallyX_BGM", 0, 0);
+    D_2301d4.Allocate(f_01c26c("MainMenuSwg"), 0, 0);
     g_startupFlags.loaded = true;
     job->Begin();
 }

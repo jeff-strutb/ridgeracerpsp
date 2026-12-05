@@ -4,6 +4,11 @@
    (0 when a state is entered, 1 once per frame) and the script answers them by running one of
    the job's state handlers, a table of member functions, or by switching state. */
 
+class CPackage {
+public:
+    int FindFile(const char *name);
+};
+
 extern short D_1d1074[];
 extern unsigned char D_1d1090[];
 
@@ -104,7 +109,6 @@ void f_002734(void *loader, unsigned char nowait);
 void f_0030c8(void *, int);
 void f_005554(void *, int);
 int f_0056d0(void *);
-int f_002acc(void *, const char *name);
 extern "C" void f_00600c(void);
 int f_006094(void);
 void f_017e1c(Screen *, void *msg);
@@ -448,7 +452,7 @@ void Sequence::CTitleModeJob::TitleState8WaitForPlayer()
         queue.Push(6);
         return;
     }
-    if (f_002acc(D_1d8cd0, "HIGH"))
+    if (((CPackage *)D_1d8cd0)->FindFile("HIGH"))
         g_screenManager.layer->v18();
     if (!f_0056d0(g_sequence))
         g_screenManager.layer->v17();

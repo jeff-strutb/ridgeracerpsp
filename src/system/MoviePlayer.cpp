@@ -83,11 +83,11 @@ extern int D_242b7c;   /* the movie number */
 class CPackage {
 public:
     CPackage() { m0 = -1; }
-    ~CPackage() { f_0026cc(); }
-    void f_00260c(const char *name, int a, int b);
-    void f_0026cc();
+    ~CPackage() { Release(); }
+    void Allocate(const char *name, void *heap, int fromTop);
+    void Release();
     void f_002734(int a);
-    char *f_002acc(const char *name);
+    char *FindFile(const char *name);
     int m0;
     int m4[69];
 };
@@ -315,9 +315,9 @@ int CMovieHardSub::Load()
     char word[64];
     int n = 0;
 
-    pkg.f_00260c("MovieHardSub", 0, 0);
+    pkg.Allocate("MovieHardSub", 0, 0);
     pkg.f_002734(0);
-    char *p = pkg.f_002acc("Hardsub");
+    char *p = pkg.FindFile("Hardsub");
     if (*p) {
         do {
             int i;
@@ -334,7 +334,7 @@ int CMovieHardSub::Load()
             }
             if (strcmp("STR", word) != 0) {
                 iprintf("ERROR : (work)%s\n", word);
-                pkg.f_0026cc();
+                pkg.Release();
                 return 1;
             }
             a = 0;
@@ -363,7 +363,7 @@ int CMovieHardSub::Load()
             n++;
         } while (*p);
     }
-    pkg.f_0026cc();
+    pkg.Release();
     return 0;
 }
 

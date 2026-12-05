@@ -41,7 +41,7 @@ extern FileEntry D_1c0614[];
 /* A data package: one archive file from the disc, whose entries are looked up by name. */
 class CPackage {
 public:
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
 };
 extern CPackage D_2301d4;
 
@@ -869,13 +869,13 @@ void MemoryStick::f_01a91c(bool automatic)
     D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
     D_1e38f4.f_0061b0(D_233f70.f_019494(), D_233f70.Text1(), detail);
     void *p, *q;
-    p = D_2301d4.f_002acc("Icon0");
+    p = D_2301d4.FindFile("Icon0");
     int icon0 = f_00222c("Icon0", f_01c26c("MainMenuSwg"));
     D_1e38f4.f_006260(p, D_1c0614[icon0].size);
-    p = D_2301d4.f_002acc("Icon1");
+    p = D_2301d4.FindFile("Icon1");
     int icon1 = f_00222c("Icon1", f_01c26c("MainMenuSwg"));
     D_1e38f4.f_006274(p, D_1c0614[icon1].size);
-    q = D_2301d4.f_002acc("Pic");
+    q = D_2301d4.FindFile("Pic");
     int pic = f_00222c("Pic", f_01c26c("MainMenuSwg"));
     D_1e38f4.f_006288(q, D_1c0614[pic].size);
     D_1e38f4.f_00629c();

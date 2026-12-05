@@ -69,7 +69,7 @@ extern "C" void f_041030(DB::CDataBase *db, void *data, int flag);
 /* The sequence manager (its own object file). */
 struct CSequence {
     void *f_005c34(const char *name);
-    void f_005d4c(const char *name);
+    void RequestScene(const char *name);
     char m0[276];
     Rec m276;
 };
@@ -393,7 +393,7 @@ void f_040c90()
         if (IsSequence(r, 1) || IsSequence(r, 4) || IsSequence(r, 5)) {
             Rec c = g_sequence.m276;
             sprintf(name, "Pace_%s", c.rec);
-            g_sequence.f_005d4c(name);
+            g_sequence.RequestScene(name);
         }
     }
 }

@@ -5,6 +5,18 @@
    resets the state, sets a car up from its database record and loads its model, colour table,
    hit model and dynamics data by the record's type. */
 
+class CPackage;
+class CSequence {
+public:
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
+};
+
+class CPackage {
+public:
+    void *FindFile(const char *name);
+};
+
 namespace DB {
 class CDataBase {
 public:
@@ -24,8 +36,6 @@ void CCarModelC1Ev(void *m);
 void SetIdentityTransform(void);
 void f_028d94(void *m);
 void *f_005c34(void *loader, const char *name);
-void *f_005a38(void *loader, const char *name);
-void *f_002acc(void *pkg, const char *name);
 void f_026bc8(void *res, int r, int g, int b);
 void f_100ef8(void *car);
 }
@@ -690,13 +700,13 @@ void CCarBufferPSP::f_0ed58c()
     case 0x8001: {
         const char *col = "CarName";
         sprintf(D_240768, "%s_M", ((DB::CDataBase *)&D_240740)->Get(col, rec, 0, 0));
-        mdl = f_002acc(f_005a38(g_sequence, D_240768), "Mdl");
+        mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Mdl");
         sprintf(D_240768, "%s_M", name.rec);
-        clut = f_002acc(f_005a38(g_sequence, D_240768), "Clut");
+        clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Clut");
         sprintf(D_240768, "%s_M", ((DB::CDataBase *)&D_240740)->Get(col, name.rec, 0, 0));
-        hit = f_002acc(f_005a38(g_sequence, D_240768), "Hit");
+        hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Hit");
         sprintf(D_240768, "%s_M", name.rec);
-        dyn = f_002acc(f_005a38(g_sequence, D_240768), "Dyn");
+        dyn = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Dyn");
         break;
     }
     case 2:
@@ -714,11 +724,11 @@ void CCarBufferPSP::f_0ed58c()
         break;
     case 0x4001:
         sprintf(D_240768, "%s_S", rec);
-        mdl = f_002acc(f_005a38(g_sequence, D_240768), "Mdl");
+        mdl = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Mdl");
         sprintf(D_240768, "%s_S", name.rec);
-        clut = f_002acc(f_005a38(g_sequence, D_240768), "Clut");
+        clut = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Clut");
         sprintf(D_240768, "%s_S", name.rec);
-        hit = f_002acc(f_005a38(g_sequence, D_240768), "Hit");
+        hit = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_240768))->FindFile("Hit");
         dyn = 0;
         break;
     }

@@ -18,7 +18,7 @@ struct Pair {
 
 /* A data package or scene player: its entries are found by name. */
 struct CPackage {
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
     int m0[70];
 };
 
@@ -26,9 +26,9 @@ struct CPackage {
 struct CSequence {
     Pair f_0031dc(int i);
     Pair f_003200(int i);
-    CPackage *f_005a38(const char *name);
+    CPackage *FindScenePlayer(const char *name);
     void *f_005c34(const char *name);
-    void f_005d4c(const char *name);
+    void RequestScene(const char *name);
 };
 extern CSequence g_sequence;
 
@@ -88,7 +88,7 @@ void f_036cb8(void)
         char *n = p.a;
         if (n) {
             sprintf(D_240768, "%s_M_Free", g_sequence.f_003200(i).a);
-            g_sequence.f_005d4c(D_240768);
+            g_sequence.RequestScene(D_240768);
         }
     }
     Pair p = g_sequence.f_0031dc(0);
@@ -98,7 +98,7 @@ void f_036cb8(void)
         char *f = D_240740.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         sprintf(D_240768, "C%d_Free", g_cellValue[0]);
-        g_sequence.f_005d4c(D_240768);
+        g_sequence.RequestScene(D_240768);
     }
 }
 
@@ -113,9 +113,9 @@ void f_036dec(void)
         if (n) {
             const char *col = "CarName";
             sprintf(D_240768, "%s_M", D_240740.Get(col, g_sequence.f_003200(i).a, 0, 0));
-            g_sequence.f_005d4c(D_240768);
+            g_sequence.RequestScene(D_240768);
             sprintf(D_240768, "%s_M", g_sequence.f_003200(i).a);
-            g_sequence.f_005d4c(D_240768);
+            g_sequence.RequestScene(D_240768);
         }
     }
     Pair p = g_sequence.f_0031dc(0);
@@ -125,7 +125,7 @@ void f_036dec(void)
         char *f = D_240740.Get("Class", c, 0, 0);
         memcpy(g_cellValue, f, s_cellSize[1]);
         sprintf(D_240768, "C%d", g_cellValue[0]);
-        g_sequence.f_005d4c(D_240768);
+        g_sequence.RequestScene(D_240768);
     }
 }
 
@@ -138,7 +138,7 @@ void f_036f84(void)
         char *n = p.a;
         if (n) {
             sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
-            g_sequence.f_005d4c(D_240768);
+            g_sequence.RequestScene(D_240768);
         }
     }
 }
@@ -152,9 +152,9 @@ void f_03702c(void)
         char *n = p.a;
         if (n) {
             sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
-            g_sequence.f_005d4c(D_240768);
+            g_sequence.RequestScene(D_240768);
             sprintf(D_240768, "%s_S", g_sequence.f_0031dc(i).a);
-            g_sequence.f_005d4c(D_240768);
+            g_sequence.RequestScene(D_240768);
         }
     }
 }
@@ -178,7 +178,7 @@ void f_037108(void)
         Pair p = GetM(i);
         if (p.a) {
             sprintf(D_240768, "%s_M_Free", p.a);
-            if (!f_022de4(1, g_sequence.f_005a38(D_240768)->f_002acc("Tex"), 0)) {
+            if (!f_022de4(1, g_sequence.FindScenePlayer(D_240768)->FindFile("Tex"), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }
@@ -207,7 +207,7 @@ void f_037294(void)
         char *n = g_sequence.f_0031dc(i).a;
         if (n) {
             sprintf(D_240768, "%s_S", p.a);
-            if (!f_022de4(1, g_sequence.f_005a38(D_240768)->f_002acc("Tex"), 0)) {
+            if (!f_022de4(1, g_sequence.FindScenePlayer(D_240768)->FindFile("Tex"), 0)) {
                 Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
                 abort();
             }

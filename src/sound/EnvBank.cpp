@@ -20,14 +20,14 @@ struct Pair {
 
 /* A data package: its entries are found by name. */
 struct CPackage {
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
 };
 
 /* The sequence manager, as far as the course setting and the scene players are concerned. */
 struct CSequence {
     Pair f_0031c0();
-    CPackage *f_005a38(const char *name);
-    void f_005d4c(const char *name);
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
 };
 
 namespace DB {
@@ -118,7 +118,7 @@ int CEnvBank::f_097174()
     char *row = p.a;
     char *name = g_courseDataBase.Get("DjCourseName", row, 0, 0);
     sprintf(buf, "Env%s_Free", name);
-    seq->f_005d4c(buf);
+    seq->RequestScene(buf);
     f_093f90("Sound CEnvBank: LoadRequest[%s]\n", buf);
     return 0;
 }
@@ -135,9 +135,9 @@ int CEnvBank::f_097208()
     Pair p = seq->f_0031c0();
     char buf[32];
     sprintf(buf, "Env%s", db->Get(col, p.a, 0, 0));
-    void *header = g_soundCommonPackage.f_002acc(buf);
+    void *header = g_soundCommonPackage.FindFile(buf);
     sprintf(buf, "Env%s_Free", db->Get(col, p.a, 0, 0));
-    f_01c458(g_sound, header, seq->f_005a38(buf)->f_002acc("Bd"), 0, &m4);
+    f_01c458(g_sound, header, seq->FindScenePlayer(buf)->FindFile("Bd"), 0, &m4);
     m0++;
     f_093f90("Sound CEnvBank: Transfer[%s] BankHandle[%d]\n", buf, m4);
     return 0;

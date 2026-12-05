@@ -24,7 +24,7 @@ struct Pair {
 
 /* A data package or scene player: its entries are found by name. */
 struct CPackage {
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
     int m0[70];
 };
 
@@ -33,8 +33,8 @@ struct CSequence {
     Pair f_0031c0();
     Pair f_0031dc(int i);
     Pair f_003200(int i);
-    CPackage *f_005a38(const char *name);
-    void f_005d4c(const char *name);
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
 };
 
 /* A table of the game database. */
@@ -262,7 +262,7 @@ void CRaceSound::f_01ca80()
         }
         memcpy(g_cellValue, D_240740.Get("MaxRev", (char *)p.a, 0, 0), s_cellSize[2]);
         Printf(g_logBuffer, 128, "%s %.1f\n", name, (float)*(short *)g_cellValue);
-        CSampleList *list = (CSampleList *)D_1d8aa0.f_002acc(name);
+        CSampleList *list = (CSampleList *)D_1d8aa0.FindFile(name);
         for (j = 0; j < list->count; j++) {
             for (k = 0; k < nSample; k++)
                 if (sample[k] == list->e[j].id)
@@ -294,10 +294,10 @@ void CRaceSound::f_01cd54()
     char name[48];
     int i;
 
-    g_sequence.f_005d4c("Sound_Race_Free");
+    g_sequence.RequestScene("Sound_Race_Free");
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d_Free", sample[i] + 1);
-        g_sequence.f_005d4c(name);
+        g_sequence.RequestScene(name);
     }
 }
 
@@ -311,11 +311,11 @@ void CRaceSound::f_01cdf4()
 
     Pair p = g_sequence.f_0031c0();
     sprintf(name, "WallSound_%s", (char *)p.a);
-    g_sequence.f_005d4c(name);
-    g_sequence.f_005d4c("Idling");
+    g_sequence.RequestScene(name);
+    g_sequence.RequestScene("Idling");
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d", sample[i] + 1);
-        g_sequence.f_005d4c(name);
+        g_sequence.RequestScene(name);
     }
 }
 
@@ -333,25 +333,25 @@ void CRaceSound::f_01cec4()
     char name[48];
     int i;
 
-    void *hd = g_soundCommonPackage.f_002acc("Race");
-    g_sound.f_01c458(hd, g_sequence.f_005a38("Sound_Race_Free")->f_002acc("RaceBd"), 1, 0);
+    void *hd = g_soundCommonPackage.FindFile("Race");
+    g_sound.f_01c458(hd, g_sequence.FindScenePlayer("Sound_Race_Free")->FindFile("RaceBd"), 1, 0);
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d", sample[i] + 1);
-        hd = g_sequence.f_005a38(name)->f_002acc("Hd");
+        hd = g_sequence.FindScenePlayer(name)->FindFile("Hd");
         sprintf(name, "EngineSampleE%03d_Free", sample[i] + 1);
-        g_sound.f_01c458(hd, g_sequence.f_005a38(name)->f_002acc("Bd"), 1, 0);
+        g_sound.f_01c458(hd, g_sequence.FindScenePlayer(name)->FindFile("Bd"), 1, 0);
     }
     Pair p;
     p = g_sequence.f_003200(0);
-    D_24ecc0[0].f_0ca584(0, D_1d8aa0.f_002acc(D_240740.Get("CarName", (char *)p.a, 0, 0)));
+    D_24ecc0[0].f_0ca584(0, D_1d8aa0.FindFile(D_240740.Get("CarName", (char *)p.a, 0, 0)));
     nEmitter++;
     for (i = 1; i < count; i++) {
         p = g_sequence.f_0031dc(i - 1);
         sprintf(name, "com_%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
-        D_24ecc0[i].f_0ca584(0, D_1d8aa0.f_002acc(name));
+        D_24ecc0[i].f_0ca584(0, D_1d8aa0.FindFile(name));
         nEmitter++;
     }
-    D_251a78.f_0ca584(1, g_soundCommonPackage.f_002acc("MapDat"));
+    D_251a78.f_0ca584(1, g_soundCommonPackage.FindFile("MapDat"));
     f_10fcbc();
 }
 
@@ -396,7 +396,7 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
     CIdling **ip = idling;
     int off = 0;
     for (int k = 0; k < 6; k++) {
-        *ip++ = (CIdling *)((char *)g_sequence.f_005a38("Idling")->f_002acc("Data") + off);
+        *ip++ = (CIdling *)((char *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + off);
         off += sizeof(CIdling);
     }
     for (int n = 0; n < 4; n++)
@@ -404,7 +404,7 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
     m536 = m520[0] + m520[1] + m520[2] + m520[3];
     Pair p = g_sequence.f_0031c0();
     m20 = (D_23f7f8 / 2 + 15) / 16 * 16;
-    char *w = (char *)g_sequence.f_005a38("WallSound_")->f_002acc("Dat");
+    char *w = (char *)g_sequence.FindScenePlayer("WallSound_")->FindFile("Dat");
     wall[0] = w;
     wall[1] = wall[0] + m20;
     wall[2] = wall[1] + m20;

@@ -8,6 +8,11 @@
 
 #include <string.h>
 
+class CPackage {
+public:
+    int FindFile(const char *name);
+};
+
 namespace DB {
 class CDataBase {
 public:
@@ -510,7 +515,6 @@ void f_00578c(char *seq);
 int f_005c34(char *seq, const char *name);
 struct Elem280;
 Elem280 *f_005a38(char *seq, const char *name);
-int f_002acc(Elem280 *e, const char *name);
 void f_014cf8(int a, int b);
 void f_014dd0(int a, int b);
 void f_014ec8(int a);
@@ -1085,19 +1089,19 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             m.tex = f_005c34(g_sequence, "Tex");
             m.clut = f_005c34(g_sequence, "Clut");
             Elem280 *e = f_005a38(g_sequence, "Course");
-            m.model = f_002acc(e, "Model");
-            m.texVram = f_002acc(e, "TexVram");
-            m.texMem = f_002acc(e, "TexMem");
-            m.mapClip = f_002acc(e, "MapClip");
-            m.event = f_002acc(e, "Event");
-            m.mapEnvC = f_002acc(e, "MapEnvC");
-            m.mapEnvD = f_002acc(e, "MapEnvD");
-            m.motion = f_002acc(e, "Motion");
-            m.roadArea = f_002acc(e, "RoadArea");
-            m.danmen = f_002acc(e, "Danmen");
-            m.carMotion = f_002acc(e, "CarMotion");
-            m.cameraMotion = f_002acc(e, "CameraMotion");
-            m.roadArea = f_002acc(e, "RoadArea");
+            m.model = ((CPackage *)e)->FindFile("Model");
+            m.texVram = ((CPackage *)e)->FindFile("TexVram");
+            m.texMem = ((CPackage *)e)->FindFile("TexMem");
+            m.mapClip = ((CPackage *)e)->FindFile("MapClip");
+            m.event = ((CPackage *)e)->FindFile("Event");
+            m.mapEnvC = ((CPackage *)e)->FindFile("MapEnvC");
+            m.mapEnvD = ((CPackage *)e)->FindFile("MapEnvD");
+            m.motion = ((CPackage *)e)->FindFile("Motion");
+            m.roadArea = ((CPackage *)e)->FindFile("RoadArea");
+            m.danmen = ((CPackage *)e)->FindFile("Danmen");
+            m.carMotion = ((CPackage *)e)->FindFile("CarMotion");
+            m.cameraMotion = ((CPackage *)e)->FindFile("CameraMotion");
+            m.roadArea = ((CPackage *)e)->FindFile("RoadArea");
             g_screenManager.layer->v2(&m, 0);
         }
     }

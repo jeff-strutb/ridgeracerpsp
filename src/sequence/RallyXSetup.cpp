@@ -6,7 +6,7 @@
 
 class CPackage {
 public:
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
 };
 extern CPackage D_1d8bb8;
 
@@ -42,15 +42,15 @@ extern signed char D_2400c4;
    and stores the texture-set result in D_27ebd4. */
 void f_0e7768(void *arg)
 {
-    void *tex = D_1d8bb8.f_002acc("RallyXTex");
+    void *tex = D_1d8bb8.FindFile("RallyXTex");
 
     f_022d00(tex, 0x5000000);
-    D_27ebd8[0] = D_1d8bb8.f_002acc("Map1");
-    D_27ebd8[1] = D_1d8bb8.f_002acc("Map2");
-    D_27ebd8[2] = D_1d8bb8.f_002acc("Map3");
-    D_27ebd8[3] = D_1d8bb8.f_002acc("Map4");
-    D_27ebd8[4] = D_1d8bb8.f_002acc("Map5");
-    D_27ebd8[5] = D_1d8bb8.f_002acc("Map6");
+    D_27ebd8[0] = D_1d8bb8.FindFile("Map1");
+    D_27ebd8[1] = D_1d8bb8.FindFile("Map2");
+    D_27ebd8[2] = D_1d8bb8.FindFile("Map3");
+    D_27ebd8[3] = D_1d8bb8.FindFile("Map4");
+    D_27ebd8[4] = D_1d8bb8.FindFile("Map5");
+    D_27ebd8[5] = D_1d8bb8.FindFile("Map6");
     f_02e264(arg);
     D_27ebd4 = FrameMicroseconds(g_mainLoopJob);
 }

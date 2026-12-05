@@ -4,6 +4,18 @@
    in them. Each part below was written separately in its own namespace; the functions keep C
    linkage under their retail addresses. */
 
+class CPackage;
+class CSequence {
+public:
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
+};
+
+class CPackage {
+public:
+    void *FindFile(const char *name);
+};
+
 /* ---- menuA ---- */
 /* TU 119 fragment A (menuA): retail 0x06b7b4 to 0x075bd0, the functions of at most 256 bytes.
    The menu and sequence UI objects: vtable-setting constructors and destructors that call a base
@@ -5102,8 +5114,6 @@ void f_01dbc4(void *, int, int, int, int);
 void f_0e55c0(void *);
 void f_0e5760(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 int FindFileIndex(void *, void *);
-void *f_005a38(void *, void *);
-void *f_002acc(void *, void *);
 void f_113424(int, void *, int);
 float f_01c858(void *, int);
 int f_1135b8(int, float);
@@ -5262,7 +5272,7 @@ int f_07251c(char *self, char *p)
         else
             r = FindFileIndex(D_1a5ee0, D_1a5f08);
         int x = at<int>(g_fileTable + r * 24, 12);
-        f_113424(0, f_002acc(f_005a38(g_sequence, D_1a5efc), D_1a5ee0), x);
+        f_113424(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_1a5efc))->FindFile(D_1a5ee0), x);
         f_1135b8(0, f_01c858(g_sound, 1));
         at<char>(self, 3636) = 1;
         f_04b290(self + 4);

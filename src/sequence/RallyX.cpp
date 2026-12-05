@@ -52,7 +52,7 @@ void f_0e7cf4(int x, int y, int value, unsigned int color);
 /* A package of named resources. */
 class CPackage {
 public:
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
     int m0;
     int m4[69];
 };
@@ -196,7 +196,7 @@ static inline bool IsPlayState(int s)
 static inline void PlayBgm(const char *name)
 {
     int arg = g_fileTable[FindFileIndex(name, "RallyX_BGM")].arg;
-    f_113424(0, D_1d8cd0.f_002acc(name), arg);
+    f_113424(0, D_1d8cd0.FindFile(name), arg);
     f_1135b8(0, D_1d1aa4);
 }
 
@@ -653,7 +653,7 @@ static inline void StopVoices(int id)
 static inline void PlayBgmWait(const char *name)
 {
     int arg = g_fileTable[FindFileIndex(name, "RallyX_BGM")].arg;
-    while (f_113424(0, D_1d8cd0.f_002acc(name), arg))
+    while (f_113424(0, D_1d8cd0.FindFile(name), arg))
         sceDisplayWaitVblankStart();
 }
 
@@ -697,7 +697,7 @@ void f_02ef14(int pad)
                 if (st->m4 == 1) {
                     const char *name = "BGM2";
                     int arg = g_fileTable[FindFileIndex(name, "RallyX_BGM")].arg;
-                    f_113424(0, D_1d8cd0.f_002acc(name), arg);
+                    f_113424(0, D_1d8cd0.FindFile(name), arg);
                 } else {
                     PlayBgmWait("BGM1");
                 }

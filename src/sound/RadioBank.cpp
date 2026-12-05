@@ -22,7 +22,7 @@ struct Pair {
 
 /* A data package: its entries are found by name. */
 struct CPackage {
-    int f_002acc(const char *name);
+    int FindFile(const char *name);
 };
 extern CPackage g_soundCommonPackage;
 
@@ -30,8 +30,8 @@ extern CPackage g_soundCommonPackage;
 struct CSequence {
     Pair f_0031c0();
     Pair f_0031dc(int i);
-    CPackage *f_005a38(const char *name);
-    void f_005d4c(const char *name);
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
     char m0[276];
     Pair m276;
 };
@@ -218,7 +218,7 @@ int CTable::RequestBankScene(int bank)
         break;
     }
     sprintf(name, "%s_%s_Free", D_1d5db8[bank], lang);
-    g_sequence.f_005d4c(name);
+    g_sequence.RequestScene(name);
     f_093f90("Radio CBank: LoadRequest[%s]\n", name);
     return 0;
 }
@@ -234,7 +234,7 @@ int CTable::f_0f9c68(int bank)
     char lang[3];
     if (bank >= 0 && bank < 20) {
         strcpy(name, D_1d5db8[bank]);
-        int h = g_soundCommonPackage.f_002acc(name);
+        int h = g_soundCommonPackage.FindFile(name);
         switch (f_01c260()) {
         case 2:
             strcpy(lang, "Fr");
@@ -253,7 +253,7 @@ int CTable::f_0f9c68(int bank)
             break;
         }
         sprintf(name, "%s_%s_Free", D_1d5db8[bank], lang);
-        int size = g_sequence.f_005a38(name)->f_002acc("Bd");
+        int size = g_sequence.FindScenePlayer(name)->FindFile("Bd");
         f_093f90("Radio CBank: Transfer[%s]\n", name);
         g_sound.f_01c458(h, size, 0, &id);
         int r = id;

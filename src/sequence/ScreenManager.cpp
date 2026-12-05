@@ -5,6 +5,13 @@
    copied into them, the message text package and the loading screen; its static constructor
    and destructor build and tear them all down. */
 
+class CPackage;
+class CSequence {
+public:
+    CPackage *FindScenePlayer(const char *name);
+    void RequestScene(const char *name);
+};
+
 void f_0030c8(void *loader, int n);
 void f_005554(void *loader, int n);
 int f_0056d0(void *loader);
@@ -49,17 +56,16 @@ void f_07a108(void *);
 class CPackage {
 public:
     CPackage() { m0 = -1; }
-    ~CPackage() { f_0026cc(); }
-    void f_00260c(const char *name, int a, int b);
-    void f_0026cc();
+    ~CPackage() { Release(); }
+    void Allocate(const char *name, void *heap, int fromTop);
+    void Release();
     void f_002734(int a);
-    void *f_002acc(const char *name);
+    void *FindFile(const char *name);
     int m0;
     int m4[69];
 };
 
 /* The loader that owns the menu packages. */
-CPackage *f_005a38(void *loader, const char *name);
 extern char g_sequence[];
 
 namespace An {
@@ -403,8 +409,8 @@ void ScreenMgr::f_017bfc()
 {
     if (m5) {
         m5 = 0;
-        void *swg = D_2301d4.f_002acc("Swg");
-        D_2337c8.f_076328(swg, D_2301d4.f_002acc("SwgTex"));
+        void *swg = D_2301d4.FindFile("Swg");
+        D_2337c8.f_076328(swg, D_2301d4.FindFile("SwgTex"));
     }
     D_2337c8.f_06c61c();
 }
@@ -431,10 +437,10 @@ void ScreenMgr::f_017cb8()
    message text and its texture, which every menu draws its words from. */
 void ScreenMgr::f_017ccc()
 {
-    D_2339cc.f_00260c(f_01c26c("MsgList"), 0, 0);
+    D_2339cc.Allocate(f_01c26c("MsgList"), 0, 0);
     D_2339cc.f_002734(0);
-    D_233ae4 = D_2339cc.f_002acc("Text");
-    D_233ae8 = D_2339cc.f_002acc("TextTex");
+    D_233ae4 = D_2339cc.FindFile("Text");
+    D_233ae8 = D_2339cc.FindFile("TextTex");
     text = D_233ae4;
     textTex = D_233ae8;
 }
@@ -443,7 +449,7 @@ void ScreenMgr::f_017ccc()
    WHAT IT DOES: Releases the message list package. */
 void ScreenMgr::f_017d64()
 {
-    D_2339cc.f_0026cc();
+    D_2339cc.Release();
     D_233ae4 = 0;
     D_233ae8 = 0;
 }
@@ -629,34 +635,34 @@ void ScreenMgr::f_018784()
 
     switch (kind) {
     case 9:
-        pkg = f_005a38(g_sequence, f_01c26c("StartMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("StartMenu"));
         break;
     case 10:
-        pkg = f_005a38(g_sequence, f_01c26c("MainMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("MainMenu"));
         break;
     case 11:
-        pkg = f_005a38(g_sequence, f_01c26c("PauseMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("PauseMenu"));
         break;
     case 12:
-        pkg = f_005a38(g_sequence, f_01c26c("ResultMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("ResultMenu"));
         break;
     case 13:
-        pkg = f_005a38(g_sequence, f_01c26c("WirelessResultMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("WirelessResultMenu"));
         break;
     case 14:
-        pkg = f_005a38(g_sequence, f_01c26c("ResultMenu"));
+        pkg = ((CSequence *)g_sequence)->FindScenePlayer(f_01c26c("ResultMenu"));
         break;
     }
     if (!reopen) {
         void *swg;
         if (kind == 10)
-            swg = D_2301d4.f_002acc("MainSwg");
+            swg = D_2301d4.FindFile("MainSwg");
         else
-            swg = pkg->f_002acc("Swg");
-        layer->v5(swg, pkg->f_002acc("SwgTex"));
+            swg = pkg->FindFile("Swg");
+        layer->v5(swg, pkg->FindFile("SwgTex"));
         layer->f_06c954(D_233ae4, D_233ae8);
     } else {
-        layer->v4(pkg->f_002acc("SwgTex"));
+        layer->v4(pkg->FindFile("SwgTex"));
         f_097680(g_menuBgm, 8, -1);
     }
     switch (kind) {
