@@ -6,6 +6,16 @@
 #include "gthr-psp151.h"
 #include <memory>
 
+/* @implements 0x1598e4 us _ZNSaIcEC2Ev */
+/* @implements 0x1598ec us _ZNSaIcEC1Ev */
+/* @implements 0x1598f4 us _ZNSaIcEC2ERKS_ */
+/* @implements 0x1598fc us _ZNSaIcEC1ERKS_ */
+/* @implements 0x159904 us _ZNSaIcED2Ev */
+/* @implements 0x15990c us _ZNSaIcED1Ev */
+/* @implements 0x159914 us _ZNKSaIcE7addressERc */
+/* @implements 0x15991c us _ZNKSaIcE7addressERKc
+   The first six are the empty constructors, copy constructors and destructors of
+   allocator<char> (jr ra; nop), the last two return their argument's address. */
 /* @implements 0x159924 us _ZNSt24__default_alloc_templateILb1ELi0EE17_S_freelist_indexEj */
 /* @implements 0x1599bc us _ZNSt24__default_alloc_templateILb1ELi0EE11_S_round_upEj */
 /* @implements 0x1599cc us _ZNSt24__default_alloc_templateILb1ELi0EE8allocateEj */
