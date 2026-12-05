@@ -847,18 +847,19 @@ float CourseAreas::f_0e3b30()
     return 0.0f;
 }
 
-/* @draft 0x0e3b3c us _ZN11CourseAreas15GetRingDistanceEff
+/* @implements 0x0e3b3c us _ZN11CourseAreas15GetRingDistanceEff
    WHAT IT DOES: Returns the distance from b to a along the ring, wrapped to within half a
    lap.
-   DIFFERS: 6/29 words: retail puts half in $f2 and -half in $f0; here half takes $f0. Both are
-   allocated by global-alloc, which takes half first on priority (4 refs over 9 insns against
-   -half's 3 over 6, refs weighted by block frequency). A separate -half variable declared first
-   changes nothing. Open: what in retail gives -half the higher priority.
-   Diagnosis (2026-11-16): global.c's priority is floor_log2(refs) * freq / live length, so
-   half's 4 refs weigh 2 against -half's 3 refs weighing 1; -half would need a fourth ref (or
-   half one fewer) to be allocated first. Both arms already have one test outside and one inside
-   their loop; no source shape found that changes the counts without changing the code. No
-   change made. */
+   HOW: a = a - b; if a < -half add the lap length until it is not; otherwise, when a > half,
+   subtract it until it is not. The second arm is a guarded do-while.
+   WAITS: no
+   entry: a, b (floats), the lap count at +8; exit: the wrapped distance in $f0
+   Allocation (docs/handover/w75.md): global-alloc ranks half and -half by floor_log2(refs) *
+   freq / length; half has 4 refs (weight 2), -half 3 (weight 1) and the two are 2644 and 2400
+   with a plain `while (half < a)`, so half takes $f0. The guarded `if (half < a) do ... while`
+   makes the entry test a plain float compare (50 percent, the while's loop entry gets 64), so the
+   loop block weighs 5000 not 6400 and half's frequency falls from 1190 to 1050 (2333),
+   -half ranks first and takes $f0, half $f2, as retail. */
 float CourseAreas::GetRingDistance(float a, float b)
 {
     float len = (float)n;
@@ -870,8 +871,10 @@ float CourseAreas::GetRingDistance(float a, float b)
             a += len;
         while (a < -half);
     } else {
-        while (half < a)
-            a -= len;
+        if (half < a)
+            do
+                a -= len;
+            while (half < a);
     }
     return a;
 }
