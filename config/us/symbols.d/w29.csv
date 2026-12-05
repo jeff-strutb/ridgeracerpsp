@@ -1,2 +1,7 @@
 addr,name,evidence
 0x164e34,__fixdfsi,"libgcc fp-bit double to int (calls __unpack_d 0x1690dc, shifts the fraction by the exponent): the compiler's call for (int)x in k_sin 0x123c60 and k_cos 0x122c18 comes where retail calls 0x164e34"
+0x1b51f0,__fdlib_version,"newlib's _LIB_VERSION (const enum __fdlibm_version in .rodata): the sqrt wrapper 0x11d280 loads it, compares with -1 (IEEE), 0 (SVID) and 2 (POSIX)"
+0x121a94,__ieee754_sqrt,"the sqrt wrapper 0x11d280 calls it first with the argument and returns its result unless _LIB_VERSION is IEEE or x is NaN"
+0x125028,matherr,"called by the sqrt wrapper 0x11d280 with the address of the filled struct exception (type 1 DOMAIN, name sqrt); a zero return makes the wrapper set errno = EDOM"
+0x1b51e8,__infinity,"newlib's HUGE_VAL (__infinity[0].d, 8 bytes 0x7ff0000000000000): the exp wrapper 0x11c848 loads it as the overflow result when _LIB_VERSION is not SVID"
+0x11ed4c,__ieee754_atan2,"called first by the atan2 wrapper 0x11c6d8 with (y, x)"
