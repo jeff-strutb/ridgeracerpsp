@@ -231,7 +231,7 @@ extern Cxform D_1d82f8;
 struct Transform {
     Matrix matrix;
     Cxform cxform;
-    int m96;
+    float m96;
     Transform()
     {
         matrix = D_1d82b8;
@@ -382,8 +382,10 @@ extern KindHandler D_1d8368[];
 
 /* @draft 0x15d9d4 us _ZN3swg15MovieControllerC2EPNS_5OwnerEPNS_4HostEiPNS_9MovieFileEPNS_6HeaderEi
    WHAT IT DOES: builds a movie controller (base object version).
-   Not exact: the zero store to xf.m96 is scheduled earlier than retail's (after the m170 store,
-   with the cxform's last word), and retail ends with the m340, m332, m336 stores in that order. */
+   Not exact (3 of 91 words): the tail stores come out m336, m340, m332 where retail has m340, m332,
+   m336 (sched1 ranks the three independent zero stores differently; a char dying and the types of
+   m332 and child were tried without effect). Typing xf.m96 as float, like the colour transform it
+   follows, put its store where retail has it. */
 /* @draft 0x15db40 us _ZN3swg15MovieControllerC1EPNS_5OwnerEPNS_4HostEiPNS_9MovieFileEPNS_6HeaderEi
    WHAT IT DOES: the same constructor (complete object version). */
 MovieController::MovieController(Owner *o, Host *h, int a, MovieFile *f, Header *hd, int i)
