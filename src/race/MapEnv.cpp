@@ -158,13 +158,12 @@ int CExcelData::Type(const char *name)
     return -1;
 }
 
-/* @draft 0x0d8020 us _ZN3Map10CExcelData4Find
-   WHAT IT DOES: The index of the column with the given name (after its type letter), or
-   -1.
-   DIFFERS: one word: the skip loop's first load is addressed as 1(s1) (the entry plus one)
-   where retail uses 0(s0). The skip loop is a goto loop: retail's is not rotated.
-   Tried (2026-11-16): moving the first load after the label (c = *q; q++; if (c) goto next)
-   lets loop.c rotate the loop (22 words); the load must stay before the label. */
+/* @implements 0x0d8020 us _ZN3Map10CExcelData4Find
+   WHAT IT DOES: The index of the column with the given name (after its type letter), or -1.
+   HOW: walks the packed name list: a type letter then the name; skips a name with an unrotated
+   top-tested loop (`for (;;) { if (!*q) break; q++; }`, handbook rule 44), then one more byte.
+   WAITS: no
+   entry: a0 this, a1 name; exit: v0 the column index or -1 */
 int CExcelData::Find(const char *name)
 {
     char *p = names;
@@ -173,13 +172,12 @@ int CExcelData::Find(const char *name)
         if (strcmp(name, q) == 0)
             return i;
         if (*p) {
-            char c = *q;
-        next:
-            q++;
-            if (c) {
-                c = *q;
-                goto next;
+            for (;;) {
+                if (!*q)
+                    break;
+                q++;
             }
+            q++;
         }
         p = q;
     }
