@@ -48,6 +48,7 @@ extern int errno;
 extern int _open(const char *, int, int);
 typedef unsigned char u_char;
 
+extern int f_16c830(struct Reent_ *, void *, void *, void *);
 
 /* @implements 0x169a84 us fclose
    WHAT IT DOES: closes a stdio stream
@@ -84,6 +85,32 @@ int _open_r(struct Reent_ *rptr, const char *file, int flags, int mode) {
     errno = 0;
     if ((ret = _open(file, flags, mode)) == -1 && errno != 0) rptr->err = errno;
     return ret;
+}
+
+/* @implements 0x16ad70 us strchr
+   WHAT IT DOES: finds the first occurrence of a char in a string
+   HOW: scans a word at a time while the string is word aligned and no word holds a NUL or the char, then byte by byte; NULL when the char is not found
+   WAITS: no
+   entry/exit: see the C signature. */
+#define UNALIGNED(X) ((long)(X) & 3)
+#define DETECTNULL(X) (((X) - 0x01010101) & ~(X) & 0x80808080)
+#define DETECTCHAR(X, MASK) (DETECTNULL((X) ^ (MASK)))
+char *strchr(const char *s1, int i) {
+    const unsigned char *s = (const unsigned char *)s1;
+    unsigned char c = i;
+    unsigned long mask, j;
+    unsigned long *aligned_addr;
+
+    if (!UNALIGNED(s)) {
+        mask = 0;
+        for (j = 0; j < 4; j++) mask = (mask << 8) | c;
+        aligned_addr = (unsigned long *)s;
+        while (!DETECTNULL(*aligned_addr) && !DETECTCHAR(*aligned_addr, mask)) aligned_addr++;
+        s = (unsigned char *)aligned_addr;
+    }
+    while (*s && *s != c) s++;
+    if (*s == c) return (char *)s;
+    return 0;
 }
 
 /* @implements 0x16b7e8 us _strtoll_r
@@ -244,6 +271,16 @@ unsigned long long _strtoull_r(struct Reent_ *rptr, const char *nptr, char **end
         acc = -acc;
     if (endptr != 0) *endptr = (char *)(any ? s - 1 : nptr);
     return acc;
+}
+
+/* @implements 0x16c768 us vfscanf
+   WHAT IT DOES: vfscanf(fp, fmt, ap): the scan with the current reent
+   HOW: initialises the C library's stdio when it has not been (__sinit), then runs the scan routine f_16c830 with _impure_ptr
+   WAITS: no
+   entry/exit: see the C signature. */
+int vfscanf(void *fp, void *fmt, void *ap) {
+    if (!_impure_ptr->sdidinit) __sinit(_impure_ptr);
+    return f_16c830(_impure_ptr, fp, fmt, ap);
 }
 
 /* @implements 0x16d840 us __sccl
