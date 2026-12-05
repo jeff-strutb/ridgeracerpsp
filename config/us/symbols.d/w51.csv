@@ -27,3 +27,5 @@ addr,name,evidence
 0x0ca1a8,InvertEngineCurve,"src/sound/EngineCurve.c doc: inverts the engine sound curve (finds the step whose first value reaches x, interpolates the second); CEmitter::BuildCurves calls it for every 10th of 128 entries"
 0x1ad580,kEngineCurveHiDivisor,"127.0: CEmitter::BuildCurves divides the inverted curve of each sound's c/d control points by it to fill the high table (0..127 scaled to 0..1)"
 0x1ad584,kEngineCurveLoOffset,"0.001: CEmitter::BuildCurves adds it to the inverted curve of each sound's a/b control points to fill the low table"
+0x1d1a94,g_rallyXHighScores,"same address as g_raceSettingWords: RallyX.cpp keeps the Rally-X high score of each of its two modes here (starts at 20000 and 2000, raised when a game's score beats it, indexed by the mode D_2400c1); the save's first two words are loaded into and kept from it (CGameSaveData::ApplySettings, TitleModeJob End)"
+0x240100,g_rallyXBonusEarned,"set by RallyX.cpp when a game's score exceeds 49999 (and cleared when it starts); TitleModeJob End and the options menu turn it into the saved bonus flag"

@@ -66,7 +66,7 @@ public:
 
     void StoreSettings();
 
-    void StateReturnTitleValues();
+    void StateReturnRallyXScores();
     void StateAdvance1();
     void StateIdle2();
     void StateMenu();
@@ -128,10 +128,10 @@ public:
     int m488;
     int disc;
     int demo;
-    bool m500;
-    int m504;
-    int m508;
-    bool m512;
+    bool bonusUnlocked;
+    int rallyXScore0;
+    int rallyXScore1;
+    bool rallyXBonus;
     bool skipped;
 };
 }
@@ -196,13 +196,13 @@ void UpdateScreens(ScreenMgr *);
 /* The game's settings, as far as this object file reads and writes them. */
 struct GameState {
     int m0[3];
-    int m12;
-    int m16;
-    int m20;
+    int rallyXScore0;
+    int rallyXScore1;
+    int rallyXBonus;
     char p24[15476 - 24];
     int m15476;
     char p15480[15676 - 15480];
-    int m15676;
+    int bonusUnlocked;
     char p15680[15688 - 15680];
     int m15688;
     int m15692;
@@ -224,12 +224,12 @@ extern GameState g_gameSaveData;
 void f_01959c(GameState *);
 
 /* The two values the title keeps between modes. */
-struct SavedPair {
-    int a;
-    int b;
+struct RallyXScores {
+    int mode0;
+    int mode1;
 };
-extern SavedPair g_raceSettingWords;
-extern int D_240100;
+extern RallyXScores g_rallyXHighScores;
+extern int g_rallyXBonusEarned;
 
 /* The memory stick state: the last error code, the result flags of the last access and the
    buffer a replay is read into. */
@@ -408,7 +408,7 @@ extern System::CGameModeJob g_gameModeJob;
    entry: this; exit: states[], table, code set */
 Sequence::COptionModeJob::COptionModeJob()
 {
-    states[0] = &COptionModeJob::StateReturnTitleValues;
+    states[0] = &COptionModeJob::StateReturnRallyXScores;
     states[1] = &COptionModeJob::StateAdvance1;
     states[2] = &COptionModeJob::StateIdle2;
     states[3] = &COptionModeJob::StateMenu;
@@ -470,10 +470,10 @@ void Sequence::COptionModeJob::Begin()
     m488 = g_gameSaveData.m15732;
     disc = g_gameSaveData.m15736;
     demo = g_gameSaveData.m15740;
-    m504 = g_gameSaveData.m12;
-    m508 = g_gameSaveData.m16;
-    m512 = g_gameSaveData.m20 != 0;
-    m500 = g_gameSaveData.m15676 != 0;
+    rallyXScore0 = g_gameSaveData.rallyXScore0;
+    rallyXScore1 = g_gameSaveData.rallyXScore1;
+    rallyXBonus = g_gameSaveData.rallyXBonus != 0;
+    bonusUnlocked = g_gameSaveData.bonusUnlocked != 0;
     state = 0;
     frames = 0;
     sp = 0;
@@ -547,18 +547,18 @@ void Sequence::COptionModeJob::StoreSettings()
     g_gameSaveData.m15732 = m488;
     g_gameSaveData.m15736 = disc;
     g_gameSaveData.m15740 = demo;
-    g_gameSaveData.m12 = m504;
-    g_gameSaveData.m16 = m508;
-    g_gameSaveData.m20 = m512;
-    g_gameSaveData.m15676 = m500;
+    g_gameSaveData.rallyXScore0 = rallyXScore0;
+    g_gameSaveData.rallyXScore1 = rallyXScore1;
+    g_gameSaveData.rallyXBonus = rallyXBonus;
+    g_gameSaveData.bonusUnlocked = bonusUnlocked;
 }
 
-/* @implements 0x013794 us _ZN8Sequence14COptionModeJob22StateReturnTitleValuesEv
-   WHAT IT DOES: State 0: hands the two values the title keeps back to it. */
-void Sequence::COptionModeJob::StateReturnTitleValues()
+/* @implements 0x013794 us _ZN8Sequence14COptionModeJob23StateReturnRallyXScoresEv
+   WHAT IT DOES: State 0: hands the two Rally-X high scores back to the title mini game. */
+void Sequence::COptionModeJob::StateReturnRallyXScores()
 {
-    g_raceSettingWords.a = m504;
-    g_raceSettingWords.b = m508;
+    g_rallyXHighScores.mode0 = rallyXScore0;
+    g_rallyXHighScores.mode1 = rallyXScore1;
 }
 
 /* @implements 0x0137b0 us _ZN8Sequence14COptionModeJob13StateAdvance1Ev
@@ -633,13 +633,13 @@ void Sequence::COptionModeJob::StateMenu()
     g_screenManager.layer->v3(&p, 0);
     disc = p.m8;
     demo = p.m12;
-    m504 = g_raceSettingWords.a;
-    m508 = g_raceSettingWords.b;
+    rallyXScore0 = g_rallyXHighScores.mode0;
+    rallyXScore1 = g_rallyXHighScores.mode1;
     bool one = 1;
-    if (D_240100)
-        m512 = one;
-    if (m512 && g_gameSaveData.m15476)
-        m500 = one;
+    if (g_rallyXBonusEarned)
+        rallyXBonus = one;
+    if (rallyXBonus && g_gameSaveData.m15476)
+        bonusUnlocked = one;
     StoreSettings();
     f_01959c(&g_gameSaveData);
     if (!save)
