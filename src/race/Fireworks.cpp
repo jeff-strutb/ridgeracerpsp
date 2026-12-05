@@ -156,19 +156,19 @@ struct View {
 extern "C" {
 void f_0e428c(Fireworks *m, Data *data);
 void f_0e43ec(Fireworks *m, void *owner);
-void f_0e444c(Fireworks *m, Body *b);
+void ReadyShell(Fireworks *m, Body *b);
 unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p);
-float f_0e49dc(Fireworks *m, int i, float x);
+float CurveValueAt(Fireworks *m, int i, float x);
 void f_0e4a9c(Fireworks *m);
-Curve *f_0e4c74(Fireworks *m, int i);
+Curve *ResponseCurveAddress(Fireworks *m, int i);
 unsigned int *f_0e4c88(Fireworks *m, unsigned int *p);
 unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float y, float z);
-void f_0e5394(Fireworks *m, float v);
+void SetSparkQuadCorners(Fireworks *m, float v);
 }
 
-/* @implements 0x0e4c74 us f_0e4c74
+/* @implements 0x0e4c74 us ResponseCurveAddress
    WHAT IT DOES: The address of the given response curve of the neighbouring object file. */
-Curve *f_0e4c74(Fireworks *m, int i)
+Curve *ResponseCurveAddress(Fireworks *m, int i)
 {
     return &D_1d54bc[i];
 }
@@ -193,12 +193,12 @@ static inline void SetV(Vtx *q, int u, int v, int x, int y, int z)
     q->v = v;
 }
 
-/* @draft 0x0e5394 us f_0e5394
+/* @draft 0x0e5394 us SetSparkQuadCorners
    DRAFT: same instructions and size; the register numbers of the byte constants and the order
    of the last corner's last two stores differ (18 words).
    WHAT IT DOES: Sets the corners of the spark quad: a square 126 wide, its height spanning
    one unit about the given offset. */
-void f_0e5394(Fireworks *m, float v)
+void SetSparkQuadCorners(Fireworks *m, float v)
 {
     int a = (int)((v + -0.5f) * 127.0f);
     int b = (int)((v + 0.5f) * 127.0f);
@@ -231,13 +231,13 @@ unsigned int *f_0e4c88(Fireworks *m, unsigned int *p)
     return p;
 }
 
-/* @draft 0x0e49dc us f_0e49dc
+/* @draft 0x0e49dc us CurveValueAt
    DRAFT: same instructions; the registers of the settings base and the table flag differ
    (a3/a2 for t0/a3, 15 words).
    WHAT IT DOES: A curve value at the given position along its length, from the table when
    tables are in use (the entry at the position, a byte scaled to 0..1) and otherwise from
    the curve itself. */
-float f_0e49dc(Fireworks *m, int i, float x)
+float CurveValueAt(Fireworks *m, int i, float x)
 {
     unsigned char **t = &m->cfg.table[i];
     float (**f)(float) = (float (**)(float))&m->cfg.color + i;
@@ -274,7 +274,7 @@ void f_0e4a9c(Fireworks *m)
 
 /* @draft 0x0e428c us f_0e428c
    DRAFT: same size; 7 words differ, all in the flag/zero stores before the first
-   f_0e5394 call. The two flags are set by one chained assignment, which is what puts the
+   SetSparkQuadCorners call. The two flags are set by one chained assignment, which is what puts the
    constant 1 in $a3 at the top as retail does.
    Cycle 2026-11-16: the 740 store came before the 130.0 store because sched1 emitted li 740
    (and li 4) ahead of the 270.0 constant's lui/lwc1, so after reload v0 reuse fixed that
@@ -311,20 +311,20 @@ void f_0e428c(Fireworks *m, Data *data)
     m->cfg.m56 = 0;
     m->cfg.fadeRate = 0.2f;
     m->cfg.infoIndex = 0;
-    f_0e5394(m, m->cfg.lowest);
+    SetSparkQuadCorners(m, m->cfg.lowest);
     for (int i = 0; i < 16; i++)
-        f_0e444c(m, &m->shell[i].body);
+        ReadyShell(m, &m->shell[i].body);
     f_0e4a9c(m);
-    f_0e5394(m, m->cfg.lowest);
+    SetSparkQuadCorners(m, m->cfg.lowest);
     m->cfg.color = 0;
 }
 
-/* @implements 0x0e444c us f_0e444c
+/* @implements 0x0e444c us ReadyShell
    WHAT IT DOES: Readies one shell at random: a time to burst, a place about the middle of the
    sky, a palette, a size and a duration, and the velocities of its 28 by 4 sparks, spread
    over a sphere (the angle about the up axis from the column, the angle from it from the
    ring) at the shell's speed. */
-void f_0e444c(Fireworks *m, Body *b)
+void ReadyShell(Fireworks *m, Body *b)
 {
     b->life = D_23c820.Rand() % m->cfg.m12;
     b->age = 0;
@@ -353,7 +353,7 @@ void f_0e444c(Fireworks *m, Body *b)
         }
     }
     if (m->cfg.useTable)
-        f_0e5394(m, m->cfg.lowest);
+        SetSparkQuadCorners(m, m->cfg.lowest);
 }
 
 /* @draft 0x0e486c us f_0e486c
@@ -365,9 +365,9 @@ void f_0e444c(Fireworks *m, Body *b)
    and the colour command for the display list. Returns the end of the list. */
 unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p)
 {
-    f_0e49dc(m, 1, b->age);
-    float g = f_0e49dc(m, 2, b->age);
-    float h = f_0e49dc(m, 3, b->age);
+    CurveValueAt(m, 1, b->age);
+    float g = CurveValueAt(m, 2, b->age);
+    float h = CurveValueAt(m, 3, b->age);
     float pal[4][2][4] = {
         {{1.0f, 0.4f, 0.4f, 0}, {0.4f, 0.4f, 1.0f, 0}},
         {{0.4f, 1.0f, 0.4f, 0}, {1.0f, 0.4f, 0.4f, 0}},
@@ -471,7 +471,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
             *p++ = (out.m[12] >> 8) | 0x3d000000;
             *p++ = (out.m[13] >> 8) | 0x3d000000;
             *p++ = (out.m[14] >> 8) | 0x3d000000;
-            size = f_0e49dc(m, 0, sh->age) * sh->size;
+            size = CurveValueAt(m, 0, sh->age) * sh->size;
             p = f_0e486c(m, sh, p);
             r += sh->col[0];
             g += sh->col[1];
@@ -479,7 +479,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
             if (!c->frozen)
                 sh->age += 1.0f;
             if (c->tableLen <= sh->age)
-                f_0e444c(m, sh);
+                ReadyShell(m, sh);
             sceKernelDcacheWritebackRange(&size, 4);
             *p++ = 0x3a000000;
             *p++ = ((*(unsigned int *)&size >> 8) & 0xffffff) | 0x3b000000;

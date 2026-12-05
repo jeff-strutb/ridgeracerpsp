@@ -14,9 +14,9 @@ extern struct Curve D_1d54dc;
 extern struct Curve D_1d54fc;
 extern struct Curve D_1d551c;
 
-/* @implements 0x0e40b8 us f_0e40b8
+/* @implements 0x0e40b8 us BezierCoordinate
    WHAT IT DOES: One coordinate of a cubic Bezier curve at parameter t. */
-float f_0e40b8(const float *p, float t)
+float BezierCoordinate(const float *p, float t)
 {
     float u = 1.0f - t;
     float w[4];
@@ -33,7 +33,7 @@ float f_0e40b8(const float *p, float t)
    $f12 in its delay slot, done on both paths); here the found path is predicted taken and
    gets a bc1tl with the pointer move. goto, break, continue, inverted tests, a do loop and
    __builtin_expect were tried.
-   -da (2026-11-16): f_0e40b8 is detected pure (defined earlier in the TU), so each call is a
+   -da (2026-11-16): BezierCoordinate is detected pure (defined earlier in the TU), so each call is a
    libcall block (call_insn/u) whose arg moves are emitted a0 first. In the loop block (c and t
    both live after) sched1 issues the $f12 move first (retail's order, both calls); in the found
    block the moves kill their sources (c->y's hoisted pseudo and t) and sched1 keeps a0 first,
@@ -46,8 +46,8 @@ float f_0e4128(struct Curve *c, float x)
     float t;
 
     for (t = 0; t < 1.0f; t += 0.00390625f) {
-        if (x <= f_0e40b8(c->x, t)) {
-            float y = f_0e40b8(c->y, t);
+        if (x <= BezierCoordinate(c->x, t)) {
+            float y = BezierCoordinate(c->y, t);
 
             if (y < 0)
                 y = c->y[0];

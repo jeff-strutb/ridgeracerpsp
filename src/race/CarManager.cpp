@@ -112,7 +112,7 @@ public:
     void f_0ca98c();
     void f_0caa5c(int i, CarModel *car, int kind, const char *name);
     void f_0caab4(CarSwitch *sw);
-    void f_0cab50(int lo, int hi);
+    void SortEntriesByDepth(int lo, int hi);
     void f_0cac40();
     unsigned int *f_0cac88(int flags, View *view, unsigned int *dl);
     unsigned int *f_0cb114(View *view, unsigned int *dl);
@@ -189,9 +189,9 @@ void CCarManager::f_0caab4(CarSwitch *sw)
     }
 }
 
-/* @implements 0x0cab50 us f_0cab50
+/* @implements 0x0cab50 us SortEntriesByDepth
    WHAT IT DOES: Quicksort of the entry pointers [lo, hi] by their depth key, ascending. */
-void CCarManager::f_0cab50(int lo, int hi)
+void CCarManager::SortEntriesByDepth(int lo, int hi)
 {
     if (lo >= hi)
         return;
@@ -210,8 +210,8 @@ void CCarManager::f_0cab50(int lo, int hi)
     }
     a[lo] = a[last];
     a[last] = pivot;
-    f_0cab50(lo, last - 1);
-    f_0cab50(last + 1, hi);
+    SortEntriesByDepth(lo, last - 1);
+    SortEntriesByDepth(last + 1, hi);
 }
 
 /* @implements 0x0cac40 us f_0cac40
@@ -220,7 +220,7 @@ void CCarManager::f_0cac40()
 {
     for (int i = 0; i < n; i++)
         entries[i].key = entries[i].car->model.world.m[14];
-    f_0cab50(0, n - 1);
+    SortEntriesByDepth(0, n - 1);
 }
 
 /* @draft 0x0cac88 us f_0cac88

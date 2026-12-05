@@ -95,7 +95,7 @@ public:
     int f_0f9acc();
     void f_0f9ad4();
     int f_0f9b30(int id);
-    int f_0f9b50(int bank);
+    int RequestBankScene(int bank);
     int f_0f9c68(int bank);
     static int f_0f9e04();
     int f_0f9f88();
@@ -143,8 +143,8 @@ int CTable::f_0f9a28()
         m8 = f_0f9f88();
         m12 = 1;
     }
-    f_0f9b50(m4);
-    return f_0f9b50(m8);
+    RequestBankScene(m4);
+    return RequestBankScene(m8);
 }
 
 /* @implements 0x0f9a8c us f_0f9a8c
@@ -186,9 +186,9 @@ int CTable::f_0f9b30(int id)
     return m20;
 }
 
-/* @implements 0x0f9b50 us f_0f9b50
+/* @implements 0x0f9b50 us RequestBankScene
    WHAT IT DOES: Asks for a bank's free scene to be loaded for the language. */
-int CTable::f_0f9b50(int bank)
+int CTable::RequestBankScene(int bank)
 {
     char name[32];
     char lang[3];

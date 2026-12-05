@@ -55,13 +55,13 @@ public:
     int f_097680(int mode, int part);
     int f_097878(int mode, int part);
     int f_097ba8();
-    int f_097c14(int mode);
-    int f_097ca4(int part);
-    void f_097cbc();
-    void f_097e9c();
-    void f_097eec();
-    int f_097f28(unsigned int idx);
-    int f_097f98();
+    int MenuModeToTableMode(int mode);
+    int MenuPartToTablePart(int part);
+    void LoadMenuToneTable();
+    void ClearMenuToneTable();
+    void ResetMenuPlayState();
+    int MenuRowHasNoTone(unsigned int idx);
+    int MenuAllVoicesFinished();
 
     int m0;
     int m4;
@@ -85,24 +85,24 @@ static CMenuBgm D_242e14;
    WHAT IT DOES: Same as the base object constructor (complete object constructor). */
 CMenuBgm::CMenuBgm()
 {
-    f_097eec();
-    f_097e9c();
+    ResetMenuPlayState();
+    ClearMenuToneTable();
 }
 
 /* @implements 0x0974cc us f_0974cc
    WHAT IT DOES: Resets the play state and loads the tone table from the database. */
 void CMenuBgm::f_0974cc()
 {
-    f_097eec();
-    f_097cbc();
+    ResetMenuPlayState();
+    LoadMenuToneTable();
 }
 
 /* @implements 0x0974f8 us f_0974f8
    WHAT IT DOES: Resets the play state and clears the tone table. */
 void CMenuBgm::f_0974f8()
 {
-    f_097eec();
-    f_097e9c();
+    ResetMenuPlayState();
+    ClearMenuToneTable();
 }
 
 /* @implements 0x097524 us f_097524
@@ -113,7 +113,7 @@ void CMenuBgm::f_097524()
     int i;
     if (m16 < 0)
         return;
-    if (f_097f98() != 1)
+    if (MenuAllVoicesFinished() != 1)
         return;
     f_093f90("CMenuBgm: ReservePlay Mode[%d] Part[%d]  ", m4, m12);
     for (i = 0; i < 24; i++) {
@@ -138,10 +138,10 @@ void CMenuBgm::f_097524()
 int CMenuBgm::f_097680(int mode, int part)
 {
     int i;
-    int m = f_097c14(mode);
+    int m = MenuModeToTableMode(mode);
     int p = 0;
     if (part >= 0)
-        p = f_097ca4(part);
+        p = MenuPartToTablePart(part);
     if (m < 0)
         return -1;
     if (p < 0)
@@ -155,13 +155,13 @@ int CMenuBgm::f_097680(int mode, int part)
     m16 = -1;
     int idx = m * 3 + p;
     f_093f90("CMenuBgm: Start: Mode[%d] Part[%d]  ", m, p);
-    if (f_097f28(idx) == 1) {
+    if (MenuRowHasNoTone(idx) == 1) {
         for (i = 0; i < 24; i++)
             on[i] = 0;
         f_093f90("Not KeyOn\n");
         return 0;
     }
-    if (!f_097f98()) {
+    if (!MenuAllVoicesFinished()) {
         m16 = idx;
         f_093f90("Tone has not Finished\n");
         return 0;
@@ -188,10 +188,10 @@ int CMenuBgm::f_097680(int mode, int part)
 int CMenuBgm::f_097878(int mode, int part)
 {
     int i;
-    int m = f_097c14(mode);
+    int m = MenuModeToTableMode(mode);
     int p = 0;
     if (part >= 0)
-        p = f_097ca4(part);
+        p = MenuPartToTablePart(part);
     if (m < 0)
         return -1;
     if (p < 0)
@@ -204,13 +204,13 @@ int CMenuBgm::f_097878(int mode, int part)
     int idx = m * 3 + p;
     f_093f90("CMenuBgm: Change: Mode[%d -> %d] Part[%d -> %d] ", m0, m4, m8, m12);
     if (m20 == 0) {
-        if (f_097f28(idx) == 1) {
+        if (MenuRowHasNoTone(idx) == 1) {
             for (i = 0; i < 24; i++)
                 on[i] = 0;
             f_093f90("Not KeyOn\n");
             return 0;
         }
-        if (!f_097f98()) {
+        if (!MenuAllVoicesFinished()) {
             m16 = idx;
             f_093f90("Tone has not Finished\n");
             return 0;
@@ -230,7 +230,7 @@ int CMenuBgm::f_097878(int mode, int part)
         f_093f90("\n");
         return 0;
     }
-    if (f_097f28(idx) == 1) {
+    if (MenuRowHasNoTone(idx) == 1) {
         for (i = 0; i < 24; i++) {
             int t = fade[idx][i];
             voice[i].f_0fa5f4(t);
@@ -267,7 +267,7 @@ int CMenuBgm::f_097878(int mode, int part)
 int CMenuBgm::f_097ba8()
 {
     int i;
-    f_097eec();
+    ResetMenuPlayState();
     for (i = 0; i < 24; i++) {
         voice[i].f_0fa458();
         on[i] = 0;
@@ -276,10 +276,10 @@ int CMenuBgm::f_097ba8()
     return 0;
 }
 
-/* @implements 0x097c14 us f_097c14
+/* @implements 0x097c14 us MenuModeToTableMode
    WHAT IT DOES: Converts a menu mode number (1 to 9) to a table mode (0 to 8); logs and
    returns -1 for any other number. */
-int CMenuBgm::f_097c14(int mode)
+int CMenuBgm::MenuModeToTableMode(int mode)
 {
     int r;
     switch (mode) {
@@ -300,9 +300,9 @@ int CMenuBgm::f_097c14(int mode)
     return r;
 }
 
-/* @implements 0x097ca4 us f_097ca4
+/* @implements 0x097ca4 us MenuPartToTablePart
    WHAT IT DOES: Converts a part number (1 to 3) to a table part (0 to 2), else -1. */
-int CMenuBgm::f_097ca4(int part)
+int CMenuBgm::MenuPartToTablePart(int part)
 {
     part--;
     if (part >= 3)
@@ -310,7 +310,7 @@ int CMenuBgm::f_097ca4(int part)
     return part;
 }
 
-/* @draft 0x097cbc us f_097cbc
+/* @draft 0x097cbc us LoadMenuToneTable
    WHAT IT DOES: Loads the tone table from the menu music database: for each mode and part
    row, each tone's on flag, fade time and volume (three columns per tone).
    Remaining difference: retail rebuilds the addresses of D_24063c and D_1a211c before each
@@ -319,7 +319,7 @@ int CMenuBgm::f_097ca4(int part)
    reverses the counter and spills the mode and part instead. Five loop spellings (column
    as i * 3, a separate column counter, row local, database pointer inside the loop) give
    the same code. */
-void CMenuBgm::f_097cbc()
+void CMenuBgm::LoadMenuToneTable()
 {
     int m, p, i;
     DB::CDataBase *db = &D_24504c;
@@ -341,9 +341,9 @@ void CMenuBgm::f_097cbc()
     }
 }
 
-/* @implements 0x097e9c us f_097e9c
+/* @implements 0x097e9c us ClearMenuToneTable
    WHAT IT DOES: Clears the tone table: no tone on, no fade time, full volume. */
-void CMenuBgm::f_097e9c()
+void CMenuBgm::ClearMenuToneTable()
 {
     int m, i;
     for (m = 0; m < 27; m++) {
@@ -355,10 +355,10 @@ void CMenuBgm::f_097e9c()
     }
 }
 
-/* @implements 0x097eec us f_097eec
+/* @implements 0x097eec us ResetMenuPlayState
    WHAT IT DOES: Resets the play state: no reserved start, no mode or part, not playing, all
    tones off. */
-void CMenuBgm::f_097eec()
+void CMenuBgm::ResetMenuPlayState()
 {
     int i;
     m0 = -1;
@@ -371,10 +371,10 @@ void CMenuBgm::f_097eec()
         on[i] = 0;
 }
 
-/* @implements 0x097f28 us f_097f28
+/* @implements 0x097f28 us MenuRowHasNoTone
    WHAT IT DOES: Returns 1 if a mode and part row has no tone on, else 0; logs and returns 0
    for an invalid row. */
-int CMenuBgm::f_097f28(unsigned int idx)
+int CMenuBgm::MenuRowHasNoTone(unsigned int idx)
 {
     int i;
     if (idx >= 27) {
@@ -388,9 +388,9 @@ int CMenuBgm::f_097f28(unsigned int idx)
     return 1;
 }
 
-/* @implements 0x097f98 us f_097f98
+/* @implements 0x097f98 us MenuAllVoicesFinished
    WHAT IT DOES: Returns 1 if every voice has finished sounding, else 0. */
-int CMenuBgm::f_097f98()
+int CMenuBgm::MenuAllVoicesFinished()
 {
     int i;
     for (i = 0; i < 24; i++) {

@@ -255,7 +255,7 @@ public:
     void f_101f7c(float x, float z, float *mx, float *my);
     void f_10207c();
     void f_102190(int s, int rect, unsigned char on, float x, float y);
-    int f_102254();
+    int FindCourse();
 
     int flip;
     int course;
@@ -344,7 +344,7 @@ public:
     virtual int Draw();
     virtual int f_101b54();
     virtual void f_101f74(float t);
-    void f_103820(int n, int of, int m);
+    void ShowPosition(int n, int of, int m);
 
     int sprite[6];
 };
@@ -609,10 +609,10 @@ void C2DCourseMap::f_102190(int s, int rect, unsigned char show, float x, float 
     f_04c248(group, s, show);
 }
 
-/* @implements 0x102254 us C2DCourseMap8f_102254
+/* @implements 0x102254 us C2DCourseMap10FindCourse
    WHAT IT DOES: Finds the race's course among the 25 course names and keeps its number for
    the map; returns 1 when found, 0 (printing a debug message) when not or outside a race. */
-int C2DCourseMap::f_102254()
+int C2DCourseMap::FindCourse()
 {
     const char *names[25] = {
         "Mountain_N",    "Mountain_R",    "Advanced_N",     "Advanced_R",     "OverPassCity_N",
@@ -669,7 +669,7 @@ int C2DCourseMapNormal::f_101b1c(Group *g, Race *r)
     Show(7, 0);
     Show(8, 0);
     Show(9, 0);
-    f_102254();
+    FindCourse();
     f_10207c();
     blink = 0;
     return 1;
@@ -737,7 +737,7 @@ int C2DCourseMapWbattle::f_101b1c(Group *g, Race *r)
     Show(7, 0);
     Show(8, 0);
     Show(9, 0);
-    f_102254();
+    FindCourse();
     f_10207c();
     return 1;
 }
@@ -1104,16 +1104,16 @@ int C2DPosition::Draw()
 int C2DPosition::f_101b54()
 {
     if (C2DDecorationBase::f_101b54() && !Starting())
-        f_103820(D_2407fc->position + 1, D_2407fc->cars, 0);
+        ShowPosition(D_2407fc->position + 1, D_2407fc->cars, 0);
     return 0;
 }
 
-/* @implements 0x103820 us C2DPosition8f_103820
+/* @implements 0x103820 us C2DPosition12ShowPosition
    WHAT IT DOES: Shows the position as sprites: the player's place n (two digits, the tens sprite
    hidden when zero, the units one pulled left by 10) and the number of cars of (two digits,
    the tens sprite hidden when zero, the units one pulled left by 6), each digit with its
    texture rectangle (the place from a second table when m is set). */
-void C2DPosition::f_103820(int n, int of, int m)
+void C2DPosition::ShowPosition(int n, int of, int m)
 {
     int tens;
     int units;
@@ -1204,7 +1204,7 @@ int C2DPositionTour::f_101b54()
             f_04c668(g, f_101f54(5), 1.0f, 1.0f, 1.0f, 1.0f);
         }
     }
-    f_103820(D_2407fc->position + 1, D_2407fc->cars, blink);
+    ShowPosition(D_2407fc->position + 1, D_2407fc->cars, blink);
     return 0;
 }
 
@@ -2594,7 +2594,7 @@ int C2DPosition::f_101b1c(Group *g, Race *r)
 
             f_04c1c8(gr, f_101f54(0), (Rgba){ 0, 0, 128, 20 });
         }
-        f_103820(D_2407fc->position + 1, D_2407fc->cars, 0);
+        ShowPosition(D_2407fc->position + 1, D_2407fc->cars, 0);
     }
     return 1;
 }
@@ -2623,7 +2623,7 @@ int C2DPositionTour::f_101b1c(Group *g, Race *r)
 
             f_04c1c8(gr, f_101f54(0), (Rgba){ 0, 0, 128, 20 });
         }
-        f_103820(D_2407fc->position + 1, D_2407fc->cars, 0);
+        ShowPosition(D_2407fc->position + 1, D_2407fc->cars, 0);
     }
     return 1;
 }
