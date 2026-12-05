@@ -6513,8 +6513,11 @@ void *f_062050(char **self, char *i1, char *i2, char *k1, char *k2)
     return self;
 }
 
-/* @draft 0x0616fc us f_0616fc
-   WHAT IT DOES: ordered-tree unique insert: looks up key and, if absent, inserts a new node via f_06523c/f_064d8c; writes the iterator and a was-inserted flag to out. */
+/* @implements 0x0616fc us f_0616fc
+   WHAT IT DOES: ordered-tree unique insert: walks down comparing the key through f_05dcb8, checks the predecessor for an equal key and either inserts a new node through f_06523c (writing the node and 1) or writes the existing node and 0 to the result pair.
+   HOW: the libstdc++ insert_unique shape with the node insert written at both of its call sites (cross-jumping merges them after allocation), the compare through the out-of-line f_05dcb8 masked to a byte (as f_0617f4).
+   WAITS: no
+   entry: a0 = result pair, a1 = tree, a2 = key; exit: v0 = a0 */
 InsRes *f_0616fc(InsRes *out, char *t, void *key)
 {
     char *x;
@@ -6527,32 +6530,35 @@ InsRes *f_0616fc(InsRes *out, char *t, void *key)
         x = (char *)(comp ? W(x, 8) : W(x, 12));
     }
     NodeIt j;
+    NodeIt lm;
+    NodeIt r;
     j.n = y;
     if (comp) {
-        NodeIt lm;
         lm.n = (void *)W(W(t, 4), 8);
-        if (j.n != lm.n)
-            f_064c6c((char **)&j);
-        else
-            goto ins;
+        if (j.n == lm.n) {
+            f_06523c(&r, t, x, y, key);
+            out->ok = 1;
+            out->it = r.n;
+            return out;
+        }
+        f_064c6c((char **)&j);
     }
-    if (!(f_05dcb8((char *)j.n + 16, key) & 0xff)) {
-        out->ok = 0;
-        out->it = j.n;
-        return out;
-    }
-ins:
-    {
-        NodeIt r;
+    if (f_05dcb8((char *)j.n + 16, key) & 0xff) {
         f_06523c(&r, t, x, y, key);
         out->ok = 1;
         out->it = r.n;
+        return out;
     }
+    out->ok = 0;
+    out->it = j.n;
     return out;
 }
 
-/* @draft 0x061528 us f_061528
-   WHAT IT DOES: ordered-tree unique insert (twin of f_0616fc): looks up key and, if absent, inserts a new node; writes the iterator and a was-inserted flag to out. */
+/* @implements 0x061528 us f_061528
+   WHAT IT DOES: ordered-tree unique insert: walks down comparing the key through f_05dcb8, checks the predecessor for an equal key and either inserts a new node through f_064d8c (writing the node and 1) or writes the existing node and 0 to the result pair.
+   HOW: the libstdc++ insert_unique shape with the node insert written at both of its call sites (cross-jumping merges them after allocation), the compare through the out-of-line f_05dcb8 masked to a byte (as f_0617f4).
+   WAITS: no
+   entry: a0 = result pair, a1 = tree, a2 = key; exit: v0 = a0 */
 InsRes *f_061528(InsRes *out, char *t, void *key)
 {
     char *x;
@@ -6565,27 +6571,27 @@ InsRes *f_061528(InsRes *out, char *t, void *key)
         x = (char *)(comp ? W(x, 8) : W(x, 12));
     }
     NodeIt j;
+    NodeIt lm;
+    NodeIt r;
     j.n = y;
     if (comp) {
-        NodeIt lm;
         lm.n = (void *)W(W(t, 4), 8);
-        if (j.n != lm.n)
-            f_064c6c((char **)&j);
-        else
-            goto ins;
+        if (j.n == lm.n) {
+            f_064d8c(&r, t, x, y, key);
+            out->ok = 1;
+            out->it = r.n;
+            return out;
+        }
+        f_064c6c((char **)&j);
     }
-    if (!(f_05dcb8((char *)j.n + 16, key) & 0xff)) {
-        out->ok = 0;
-        out->it = j.n;
-        return out;
-    }
-ins:
-    {
-        NodeIt r;
+    if (f_05dcb8((char *)j.n + 16, key) & 0xff) {
         f_064d8c(&r, t, x, y, key);
         out->ok = 1;
         out->it = r.n;
+        return out;
     }
+    out->ok = 0;
+    out->it = j.n;
     return out;
 }
 
@@ -6648,24 +6654,26 @@ void f_062220(void *o)
 
 struct Sub44 { int a, b, c; };
 struct E44 {
-    void *vt; int w1, w2, w3, w4; int b, c; int d1, d2, d3, d4;
+    int vt; int w1, w2, w3, w4; int b, c; int d1, d2, d3, d4;
 };
 /* @draft 0x061da4 us f_061da4
    WHAT IT DOES: uninitialized copy: copy-constructs 44-byte records (vtable D_1a4868 plus fields) from [first, last) into dest and returns the end of dest.
-   Remaining difference (30/35): retail loads every field before any store (now reproduced by reading into locals first); still differs in store order (retail: c, w1..w4, b, d1..d4, vt last), the dest+16 base computed after the loads, and register numbering. */
+   Remaining difference (30/35 words, but every load and store is now in retail's order: c, b, w1..w4, d1..d4 loaded; c, w1..w4, b, d1..d4, vt stored; the vt field is an int so its store stays behind the loads): the cursor and temporary registers are numbered differently (retail first = t6, dest = t5, last = t7, vtable = t8; here first = t5, dest = t4) because retail's two sub-object pointers share v0 while ours leaves v0 as a load temporary. */
 void *f_061da4(char *first, char *last, char *dest)
 {
     for (; first != last; first += 44, dest += 44) {
         if (dest) {
             E44 *s = (E44 *)first, *d = (E44 *)dest;
-            Sub44 *ss = (Sub44 *)&s->w4, *ds = (Sub44 *)&d->w4;
+            Sub44 *ss = (Sub44 *)&s->w4;
             int c = ss->c, b = ss->b;
             int w1 = s->w1, w2 = s->w2, w3 = s->w3, w4 = s->w4;
             int d1 = s->d1, d2 = s->d2, d3 = s->d3, d4 = s->d4;
-            d->vt = D_1a4868;
-            ds->c = c; ds->b = b;
+            Sub44 *ds = (Sub44 *)&d->w4;
+            ds->c = c;
             d->w1 = w1; d->w2 = w2; d->w3 = w3; d->w4 = w4;
+            ds->b = b;
             d->d1 = d1; d->d2 = d2; d->d3 = d3; d->d4 = d4;
+            d->vt = (int)D_1a4868;
         }
     }
     return dest;
@@ -7976,19 +7984,22 @@ void f_1312d4(const char *);
 extern char D_1a3074[];
 
 /* @draft 0x05b780 us f_05b780
-   WHAT IT DOES: vector reserve: throws when n exceeds the maximum size; when the capacity is below n allocates a new block, memmoves the old elements, frees the old block and sets begin, end and capacity. */
+   WHAT IT DOES: vector reserve: throws when n exceeds the maximum size; when the capacity is below n allocates a new block, memmoves the old elements, frees the old block and sets begin, end and capacity. 
+   Remaining difference (55 of 56 words, 224 vs 216 bytes): typed as int* with the old block read into a local (inline free call, arithmetic shift) it is two words from retail's size; ours hoists the throw call's argument (lui/addiu of D_1a3074) and the n*4 shift into the entry block (interblock motion out of the unlikely arm) and loads the begin pointer before the capacity, where retail keeps both out of the entry block and loads the capacity first. Not found why retail's arm is not speculated. */
 void f_05b780(char *v, unsigned n) {
     if (n > 0x3fffffff) f_1312d4(D_1a3074);
-    char *b = *(char **)(v + 4);
-    if ((unsigned)((*(char **)(v + 12) - b) >> 2) < n) {
-        char *e = *(char **)(v + 8);
-        char *nb = (char *)SwgHeapAlloc(n * 4);
-        unsigned cnt = e - b;
+    int *b = *(int **)(v + 4);
+    int *cap = *(int **)(v + 12);
+    if ((unsigned)(cap - b) < n) {
+        int *e = *(int **)(v + 8);
+        int *nb = (int *)SwgHeapAlloc(n * 4);
+        int cnt = (char *)e - (char *)b;
         memmove(nb, b, cnt);
-        if (*(char **)(v + 4)) SwgHeapFree(*(char **)(v + 4));
-        *(char **)(v + 12) = nb + n * 4;
-        *(char **)(v + 8) = nb + (cnt >> 2) * 4;
-        *(char **)(v + 4) = nb;
+        int *old = *(int **)(v + 4);
+        if (old) SwgHeapFree(old);
+        *(int **)(v + 12) = nb + n;
+        *(int **)(v + 8) = nb + (cnt >> 2);
+        *(int **)(v + 4) = nb;
     }
 }
 
