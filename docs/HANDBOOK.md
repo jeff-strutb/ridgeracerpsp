@@ -187,3 +187,8 @@ From swg::MovieController and libstdc++/libgcc (w13; each rule made the named fu
     Typing one field differently (`void *m4` in the base, `long count` in the derived class)
     removes the chain (WallHit static init 0x0c5dc4, w31). To see the priorities, compile with
     `-da -fsched-verbose=7`: the dump lists every insn's dependants, priority and ready list.
+55. **`int n = e->b; for (int i = 0; i < n; i++)` becomes a down-counter** (`bnez` on the
+    decremented count); `for (n = e->b; n > 0; n--)` keeps `bgtz` (0x160a88, w30).
+56. **A pointer-to-member call with a null test indexes the table twice**: `if (T[op])
+    (this->*T[op])();`; a local copy of the pointer-to-member spills it and gives a 32-byte frame
+    (0x160a88; in 0x160d64 the stack copy is retail's, w30).
