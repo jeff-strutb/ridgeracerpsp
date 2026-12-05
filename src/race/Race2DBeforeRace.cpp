@@ -256,8 +256,10 @@ int C2DBeforeRace::Draw()
    DRAFT: same size; the race pointer now lives in a1 as in retail (the calls go through the
    inline List() getter, so each call argument is a pseudo that GCSE merges). Left: the
    right-press test, where retail computes the button bit first (srl/andi, bit in v1) and
-   or-s the comparison in v0 first; here sched1 puts the slt between srl and andi (lr dies
-   at the slt, so the luid tie-break picks it) and local-alloc swaps v0/v1. */
+   or-s the comparison in v0 first; here local-alloc swaps v0/v1 (the srl result in v0, the
+   slt in v1). The slt used to come between srl and andi (lr dies at the slt; sched1 hoists the
+   last use of a register); writing the bit test first, ((b >> 5) & 1) | (lr > 0), puts andi
+   before it. 8 -> 6 words; the jump-table words differ with the rest of the object. */
 int C2DBeforeRace::f_101b54()
 {
     switch (step) {
@@ -333,7 +335,7 @@ int C2DBeforeRace::f_101b54()
             if (--track <= 0)
                 track = 7;
             setting = 0;
-        } else if ((lr > 0) | ((b >> 5) & 1)) {
+        } else if (((b >> 5) & 1) | (lr > 0)) {
             if (++track >= 8)
                 track = 1;
             setting = 0;
