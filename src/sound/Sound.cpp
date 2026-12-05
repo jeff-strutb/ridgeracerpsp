@@ -21,9 +21,9 @@ void f_1131dc(int, int);
 int f_113644(void);
 void f_114154(float);
 int f_10bf1c(int);
-float f_10e104(int channel);
-void f_10ddac(int, int, float);
-void f_10de18(int channel, float volume);
+float GetBusVolume(int channel);
+void SetBusPanVolume(int, int, float);
+void SetBusVolume(int channel, float volume);
 int NuSoundLoadBank(void *hd, void *bd, unsigned short *id);
 int f_114184(void *hd, void *bd, unsigned short *id);
 void NuSoundReleaseLastBank(void);
@@ -112,15 +112,15 @@ void CSound::Start(void *config)
     f_10bf1c(1);
     count = -10;
     top = -1;
-    volume[0] = f_10e104(28);
-    volume[1] = f_10e104(29);
-    volume[2] = f_10e104(30);
-    volume[3] = f_10e104(0);
-    volume[4] = f_10e104(10);
-    volume[5] = f_10e104(11);
-    volume[6] = f_10e104(14);
-    volume[7] = f_10e104(15);
-    f_10ddac(1, 64, 0.8f);
+    volume[0] = GetBusVolume(28);
+    volume[1] = GetBusVolume(29);
+    volume[2] = GetBusVolume(30);
+    volume[3] = GetBusVolume(0);
+    volume[4] = GetBusVolume(10);
+    volume[5] = GetBusVolume(11);
+    volume[6] = GetBusVolume(14);
+    volume[7] = GetBusVolume(15);
+    SetBusPanVolume(1, 64, 0.8f);
 }
 
 /* @implements 0x01c458 us _ZN6CSound8PushBankEPvS0_iPt
@@ -234,28 +234,28 @@ void CSound::SetVolumePercent(int which, int percent)
 
     switch (which) {
     case 1:
-        f_10de18(28, volume[0] * f);
+        SetBusVolume(28, volume[0] * f);
         break;
     case 0:
-        f_10de18(30, volume[2] * f);
+        SetBusVolume(30, volume[2] * f);
         break;
     case 2:
-        f_10de18(29, volume[1] * f);
+        SetBusVolume(29, volume[1] * f);
         break;
     case 3:
-        f_10de18(0, volume[3] * f);
+        SetBusVolume(0, volume[3] * f);
         break;
     case 4:
-        f_10de18(10, volume[4] * f);
+        SetBusVolume(10, volume[4] * f);
         break;
     case 5:
-        f_10de18(11, volume[5] * f);
+        SetBusVolume(11, volume[5] * f);
         break;
     case 6:
-        f_10de18(14, volume[6] * f);
+        SetBusVolume(14, volume[6] * f);
         break;
     case 7:
-        f_10de18(15, volume[7] * f);
+        SetBusVolume(15, volume[7] * f);
         break;
     }
 }
@@ -266,11 +266,11 @@ float CSound::GetVolume(int which)
 {
     switch (which) {
     case 0:
-        return f_10e104(30);
+        return GetBusVolume(30);
     case 1:
-        return f_10e104(28);
+        return GetBusVolume(28);
     case 2:
-        return f_10e104(29);
+        return GetBusVolume(29);
     }
 }
 

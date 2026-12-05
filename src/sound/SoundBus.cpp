@@ -5,7 +5,7 @@
    and pan come from walking its bus chain up to the root. Error 0x80000007 means an invalid
    or unused bus. */
 
-/* A bus definition as the configuration loads it (16 bytes, 32 of them at D_27f674). */
+/* A bus definition as the configuration loads it (16 bytes, 32 of them at g_busDefs). */
 struct BusDef {
     int used;
     short parent;   /* -1 at the root */
@@ -15,7 +15,7 @@ struct BusDef {
     short fx;       /* FX send, -1 for none */
 };
 
-/* An FX definition (136 bytes, 32 of them at D_27f874). */
+/* An FX definition (136 bytes, 32 of them at g_fxDefs). */
 struct FxDef {
     int used;
     int m4[33];
@@ -58,42 +58,42 @@ struct BusMix {
 };
 
 extern "C" {
-extern Bus D_27f174[32];
-extern FxSlot D_27f574[32];
-extern BusDef D_27f674[32];
-extern FxDef D_27f874[32];
-extern int D_280974[64];
-extern float D_280a74[6];
+extern Bus g_buses[32];
+extern FxSlot g_fxSlots[32];
+extern BusDef g_busDefs[32];
+extern FxDef g_fxDefs[32];
+extern int g_busGroups[64];
+extern float g_sound3DParams[6];
 
-int f_10db58(void);
-int f_10dc50(unsigned char i);
-int f_10e120(int i);
-BusDef *f_10e168(void);
-FxDef *f_10e174(void);
+int BuildBuses(void);
+int ResetBus(unsigned char i);
+int IsBusInUse(int i);
+BusDef *GetBusDefs(void);
+FxDef *GetFxDefs(void);
 
-/* @implements 0x10db3c us f_10db3c
+/* @implements 0x10db3c us InitBuses
    WHAT IT DOES: Sets up the buses (0x10db58). */
-int f_10db3c(void)
+int InitBuses(void)
 {
-    return f_10db58();
+    return BuildBuses();
 }
 
-/* @implements 0x10db58 us f_10db58
+/* @implements 0x10db58 us BuildBuses
    WHAT IT DOES: Builds the 32 live buses from the loaded definitions: a used definition
    makes an active bus that copies its settings (0x10dc50), an unused one leaves the bus
    free; every bus is marked dirty. Then records which of the 32 FX definitions are in use. */
-int f_10db58(void)
+int BuildBuses(void)
 {
-    BusDef *def = f_10e168();
-    FxDef *fx = f_10e174();
+    BusDef *def = GetBusDefs();
+    FxDef *fx = GetFxDefs();
     int i;
 
     for (i = 0; i < 32; i++) {
-        Bus *b = &D_27f174[i];
+        Bus *b = &g_buses[i];
         if (def[i].used) {
             b->state = 1;
             b->def = &def[i];
-            f_10dc50(i);
+            ResetBus(i);
         } else {
             b->state = 0;
             b->def = 0;
@@ -101,7 +101,7 @@ int f_10db58(void)
         b->dirty = 1;
     }
     for (i = 0; i < 32; i++) {
-        FxSlot *s = &D_27f574[i];
+        FxSlot *s = &g_fxSlots[i];
         if (fx[i].used) {
             s->def = &fx[i];
             s->dirty = 1;
@@ -120,22 +120,22 @@ int f_10dc48(void)
     return 0;
 }
 
-/* @implements 0x10dc50 us f_10dc50
+/* @implements 0x10dc50 us ResetBus
    WHAT IT DOES: Resets bus i to its definition: active, the definition's pan and volume, and
    its FX send, marking the bus dirty when the send changes. Bus 255 resets every bus that is
    in use. Returns 0x80000007 for an invalid bus. */
-int f_10dc50(unsigned char i)
+int ResetBus(unsigned char i)
 {
     if (i == 255) {
         int j;
         for (j = 0; j < 32; j++)
-            if (D_27f174[j].state)
-                f_10dc50(j);
+            if (g_buses[j].state)
+                ResetBus(j);
         return 0;
     }
-    if (!f_10e120(i))
+    if (!IsBusInUse(i))
         return 0x80000007;
-    Bus *b = &D_27f174[i];
+    Bus *b = &g_buses[i];
     BusDef *d = b->def;
     b->pan = d->pan;
     b->vol = d->vol;
@@ -147,68 +147,68 @@ int f_10dc50(unsigned char i)
     return 0;
 }
 
-/* @implements 0x10dd2c us f_10dd2c
+/* @implements 0x10dd2c us SetBusFxSend
    WHAT IT DOES: Sets bus i's FX send and marks the bus dirty; 0x80000007 for an invalid bus. */
-int f_10dd2c(unsigned char i, short fx)
+int SetBusFxSend(unsigned char i, short fx)
 {
-    Bus *b = &D_27f174[i];
-    if (!f_10e120(i))
+    Bus *b = &g_buses[i];
+    if (!IsBusInUse(i))
         return 0x80000007;
     b->fx = fx;
     b->dirty = 1;
     return 0;
 }
 
-/* @implements 0x10dd90 us f_10dd90
+/* @implements 0x10dd90 us TakeBusDirty
    WHAT IT DOES: Returns and clears bus i's dirty flag. */
-int f_10dd90(int i)
+int TakeBusDirty(int i)
 {
-    int d = D_27f174[i].dirty;
-    D_27f174[i].dirty = 0;
+    int d = g_buses[i].dirty;
+    g_buses[i].dirty = 0;
     return d;
 }
 
-/* @implements 0x10ddac us f_10ddac
+/* @implements 0x10ddac us SetBusPanVolume
    WHAT IT DOES: Sets bus i's pan and volume; 0x80000007 for an invalid bus. */
-int f_10ddac(unsigned char i, short pan, float vol)
+int SetBusPanVolume(unsigned char i, short pan, float vol)
 {
-    Bus *b = &D_27f174[i];
-    if (!f_10e120(i))
+    Bus *b = &g_buses[i];
+    if (!IsBusInUse(i))
         return 0x80000007;
     b->vol = vol;
     b->pan = pan;
     return 0;
 }
 
-/* @implements 0x10de18 us f_10de18
+/* @implements 0x10de18 us SetBusVolume
    WHAT IT DOES: Sets bus i's volume; 0x80000007 for an invalid bus. */
-int f_10de18(unsigned char i, float vol)
+int SetBusVolume(unsigned char i, float vol)
 {
-    Bus *b = &D_27f174[i];
-    if (!f_10e120(i))
+    Bus *b = &g_buses[i];
+    if (!IsBusInUse(i))
         return 0x80000007;
     b->vol = vol;
     return 0;
 }
 
-/* @implements 0x10de74 us f_10de74
+/* @implements 0x10de74 us SetBusPan
    WHAT IT DOES: Sets bus i's pan; 0x80000007 for an invalid bus. */
-int f_10de74(unsigned char i, short pan)
+int SetBusPan(unsigned char i, short pan)
 {
-    Bus *b = &D_27f174[i];
-    if (!f_10e120(i))
+    Bus *b = &g_buses[i];
+    if (!IsBusInUse(i))
         return 0x80000007;
     b->pan = pan;
     return 0;
 }
 
-/* @implements 0x10ded0 us f_10ded0
+/* @implements 0x10ded0 us FadeBusVolume
    WHAT IT DOES: Starts a fade of bus i's volume to a target over n ticks; 0x80000007 for an
    invalid bus. */
-int f_10ded0(unsigned char i, int n, float target)
+int FadeBusVolume(unsigned char i, int n, float target)
 {
-    Bus *b = &D_27f174[i];
-    if (!f_10e120(i))
+    Bus *b = &g_buses[i];
+    if (!IsBusInUse(i))
         return 0x80000007;
     b->state = 2;
     b->count = n;
@@ -217,15 +217,15 @@ int f_10ded0(unsigned char i, int n, float target)
     return 0;
 }
 
-/* @implements 0x10df5c us f_10df5c
+/* @implements 0x10df5c us StepBusFades
    WHAT IT DOES: Advances every fading bus by dt ticks, landing on the target and going back
    to active when the fade runs out. */
-int f_10df5c(int dt)
+int StepBusFades(int dt)
 {
     int i;
 
     for (i = 0; i < 32; i++) {
-        Bus *b = &D_27f174[i];
+        Bus *b = &g_buses[i];
         if (b->state == 2) {
             b->count -= dt;
             if (b->count > 0) {
@@ -239,11 +239,11 @@ int f_10df5c(int dt)
     return 0;
 }
 
-/* @implements 0x10dfcc us f_10dfcc
+/* @implements 0x10dfcc us MixBusChain
    WHAT IT DOES: Mixes bus id up its chain to the root: the volumes multiply, the pans add
    about the centre 64, and every bus with an FX send adds that send and the bus to the
    result's lists. Returns 0x80000007 if a bus on the way is invalid. */
-int f_10dfcc(short id, BusMix *m)
+int MixBusChain(short id, BusMix *m)
 {
     float vol;
     int pan = 0;
@@ -251,8 +251,8 @@ int f_10dfcc(short id, BusMix *m)
     m->n = 0;
     vol = 1.0f;
     do {
-        Bus *b = &D_27f174[id];
-        if (!f_10e120(id))
+        Bus *b = &g_buses[id];
+        if (!IsBusInUse(id))
             return 0x80000007;
         if (b->fx != -1)
             m->Add(id, b->fx);
@@ -265,70 +265,70 @@ int f_10dfcc(short id, BusMix *m)
     return 0;
 }
 
-/* @implements 0x10e0b4 us f_10e0b4
+/* @implements 0x10e0b4 us GetFxDef
    WHAT IT DOES: Returns FX slot i's definition (0 when unused). */
-FxDef *f_10e0b4(int i)
+FxDef *GetFxDef(int i)
 {
-    return D_27f574[i].def;
+    return g_fxSlots[i].def;
 }
 
-/* @implements 0x10e0cc us f_10e0cc
+/* @implements 0x10e0cc us TakeFxDirty
    WHAT IT DOES: Returns and clears FX slot i's flag. */
-int f_10e0cc(int i)
+int TakeFxDirty(int i)
 {
-    int d = D_27f574[i].dirty;
-    D_27f574[i].dirty = 0;
+    int d = g_fxSlots[i].dirty;
+    g_fxSlots[i].dirty = 0;
     return d;
 }
 
-/* @implements 0x10e0e8 us f_10e0e8
+/* @implements 0x10e0e8 us GetBusPan
    WHAT IT DOES: Returns bus i's pan. */
-short f_10e0e8(unsigned char i)
+short GetBusPan(unsigned char i)
 {
-    return D_27f174[i].pan;
+    return g_buses[i].pan;
 }
 
-/* @implements 0x10e104 us f_10e104
+/* @implements 0x10e104 us GetBusVolume
    WHAT IT DOES: Returns bus i's volume. */
-float f_10e104(unsigned char i)
+float GetBusVolume(unsigned char i)
 {
-    return D_27f174[i].vol;
+    return g_buses[i].vol;
 }
 
-/* @implements 0x10e120 us f_10e120
+/* @implements 0x10e120 us IsBusInUse
    WHAT IT DOES: Returns 1 if i names a bus in use (0 to 31, not free), else 0. */
-int f_10e120(int i)
+int IsBusInUse(int i)
 {
-    if (D_27f174[i].state == 0 || i >= 32 || i < 0)
+    if (g_buses[i].state == 0 || i >= 32 || i < 0)
         return 0;
     return 1;
 }
 
-/* @implements 0x10e168 us f_10e168
+/* @implements 0x10e168 us GetBusDefs
    WHAT IT DOES: Returns the bus definition table. */
-BusDef *f_10e168(void)
+BusDef *GetBusDefs(void)
 {
-    return D_27f674;
+    return g_busDefs;
 }
 
-/* @implements 0x10e174 us f_10e174
+/* @implements 0x10e174 us GetFxDefs
    WHAT IT DOES: Returns the FX definition table. */
-FxDef *f_10e174(void)
+FxDef *GetFxDefs(void)
 {
-    return D_27f874;
+    return g_fxDefs;
 }
 
-/* @implements 0x10e180 us f_10e180
+/* @implements 0x10e180 us GetBusGroups
    WHAT IT DOES: Returns the group table the configuration loads. */
-int *f_10e180(void)
+int *GetBusGroups(void)
 {
-    return D_280974;
+    return g_busGroups;
 }
 
-/* @implements 0x10e18c us f_10e18c
+/* @implements 0x10e18c us GetSound3DParams
    WHAT IT DOES: Returns the 3D sound parameters the configuration loads. */
-float *f_10e18c(void)
+float *GetSound3DParams(void)
 {
-    return D_280a74;
+    return g_sound3DParams;
 }
 }
