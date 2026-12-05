@@ -89,6 +89,11 @@ def load(p=None):
             return
         if name in seen and seen[name][0] != addr:
             local = lambda w: w.startswith('src/') or w == 'libfuncs.csv'  # noqa: E731 (per-object names)
+            if where.startswith('src/') and not local(seen[name][1]) and seen[name][0] is not None:
+                # a static function with one copy per object (size_of_encoded_value from
+                # unwind-pe.h): the config row is the global name; the tag stays local to its own
+                # file, which the grader resolves first
+                return
             if not (local(where) and local(seen[name][1])):
                 old = 'cleared' if seen[name][0] is None else f'0x{seen[name][0]:06x}'
                 problems.append(f'{name}: {old} ({seen[name][1]}) and 0x{addr:06x} ({where})')
