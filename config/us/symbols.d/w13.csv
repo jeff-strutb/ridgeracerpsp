@@ -1,0 +1,5 @@
+addr,name,evidence
+0x15acf8,_ZN3swg9MovieDataC1EPNS_9MovieFileEPNS_6HeaderE,constructor of the movie controller's frame and label table: called with this+32 from the controller constructor 0x15d9d4 (RTTI class swg::MovieController)
+0x15adc0,_ZN3swg9MovieData9FindFrameEi,called with this+32 by MovieController::FindFrame 0x15e0d8 (RTTI class swg::MovieController)
+0x154448,__dynamic_cast,the cast the swg controller code calls with the source and target typeinfo pair (Controller 0x1a48c8 and MovieController 0x1b7d28) in MovieController::CmdSetSlot 0x15ec9c
+0x15e2e0,_ZN3swg15MovieController6UpdateEPKNS_6MatrixE,called with the controller's world matrix by MovieController::UpdateChild 0x15ea7c
