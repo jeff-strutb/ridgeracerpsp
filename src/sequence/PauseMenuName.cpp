@@ -2,7 +2,8 @@
    resource name for the current language, using the wireless battle variant when the game
    runs in wireless mode (mode 3). */
 
-extern "C" int f_01c260(void);
+int GetLanguage();
+
 
 struct CGameMode {
     int m0;
@@ -21,17 +22,17 @@ extern CGameMode *g_raceInfo;
 const char *f_093680(void)
 {
     const char *name;
-    if (f_01c260() == 1)
+    if (GetLanguage() == 1)
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuEN" : "PauseMenuEN";
-    else if (f_01c260() == 2)
+    else if (GetLanguage() == 2)
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuFR" : "PauseMenuFR";
-    else if (f_01c260() == 3)
+    else if (GetLanguage() == 3)
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuSP" : "PauseMenuSP";
-    else if (f_01c260() == 4)
+    else if (GetLanguage() == 4)
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuGE" : "PauseMenuGE";
-    else if (f_01c260() == 5)
+    else if (GetLanguage() == 5)
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuIT" : "PauseMenuIT";
-    else if (f_01c260() == 6)
+    else if (GetLanguage() == 6)
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuAM" : "PauseMenuAM";
     else
         name = g_raceInfo->m16 == 3 ? "WirelessPauseMenuEN" : "PauseMenuEN";
@@ -42,5 +43,5 @@ const char *f_093680(void)
    WHAT IT DOES: Tells whether the language is American English (6). */
 int f_0937f0(void)
 {
-    return f_01c260() == 6;
+    return GetLanguage() == 6;
 }

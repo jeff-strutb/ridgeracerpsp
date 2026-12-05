@@ -4,6 +4,17 @@
    (0 when a state is entered, 1 once per frame) and the script answers them by running one of
    the job's state handlers, a table of member functions, or by switching state. */
 
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct ScreenMgr;
+int Succeeded(MemoryStick *);
+void StartLoad(MemoryStick *, int);
+int StepLoad(MemoryStick *);
+void UpdateScreens(ScreenMgr *);
+void OpenErrorDialog(void *, int);
+int StepDialog(void *);
+
 class CPackage {
 public:
     int FindFile(const char *name);
@@ -113,13 +124,7 @@ extern "C" void f_00600c(void);
 int f_006094(void);
 void f_017e1c(Screen *, void *msg);
 void f_018abc(Screen *, int);
-void f_018b48(Screen *);
 void f_0182e4(Screen *, void *msg);
-int f_01a900(MemoryStick *);
-int f_01ae50(MemoryStick *);
-void f_01ad04(MemoryStick *, int);
-void f_099718(void *dialog, int);
-int f_0998d0(void *dialog);
 void f_07ab2c(void *);
 void f_07aba8(void *);
 void f_0786b8(void *);
@@ -287,7 +292,7 @@ int Sequence::CTitleModeJob::Step()
             f_099948(s, e);
         m68++;
     }
-    f_018b48(&g_screenManager);
+    UpdateScreens((ScreenMgr *)&g_screenManager);
     return 0;
 }
 
@@ -350,7 +355,7 @@ void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
         m244 = 1;
         m240 = 0;
     }
-    f_01ad04(&g_memoryStick, 1);
+    StartLoad(&g_memoryStick, 1);
 }
 
 /* @implements 0x0072b0 us TitleState3StickResult
@@ -365,10 +370,10 @@ void Sequence::CTitleModeJob::TitleState2CheckStickSpace()
    the notice's address in global allocation (s1 versus s3), as in retail. */
 void Sequence::CTitleModeJob::TitleState3StickResult()
 {
-    if (!f_01ae50(&g_memoryStick))
+    if (!StepLoad(&g_memoryStick))
         return;
     LayerMsg msg;
-    if (f_01a900(&g_memoryStick)) {
+    if (Succeeded(&g_memoryStick)) {
         queue.Push(3);
         msg.m8 = 0;
     } else if (m244) {
@@ -395,7 +400,7 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
         sub->f_04b290();
     g_gameSaveData.m14808 = 1;
     ScreenMsg n;
-    n.m8 = f_01a900(&g_memoryStick);
+    n.m8 = Succeeded(&g_memoryStick);
     n.m9 = 1;
     f_0182e4(&g_screenManager, &n);
 }
@@ -404,7 +409,7 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
    WHAT IT DOES: State 4: opens the system message dialog about the memory stick. */
 void Sequence::CTitleModeJob::TitleState4StickMessage()
 {
-    f_099718(g_msgDialog, g_memoryStick.m0);
+    OpenErrorDialog(g_msgDialog, g_memoryStick.m0);
 }
 
 /* @implements 0x0074f8 us TitleState5MessageClosed
@@ -412,7 +417,7 @@ void Sequence::CTitleModeJob::TitleState4StickMessage()
    notifies the screen and queues event 2. */
 void Sequence::CTitleModeJob::TitleState5MessageClosed()
 {
-    if (!f_0998d0(g_msgDialog))
+    if (!StepDialog(g_msgDialog))
         return;
     LayerMsg msg;
     msg.m8 = 0;
@@ -424,7 +429,7 @@ void Sequence::CTitleModeJob::TitleState5MessageClosed()
     if (sub->p)
         sub->f_04b290();
     ScreenMsg n;
-    n.m8 = f_01a900(&g_memoryStick);
+    n.m8 = Succeeded(&g_memoryStick);
     n.m9 = 1;
     f_0182e4(&g_screenManager, &n);
     queue.Push(2);

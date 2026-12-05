@@ -3,7 +3,8 @@
    a repeat of the same event in the same frame; the voice set follows the console
    language. */
 
-int f_01c260(void);
+int GetLanguage();
+
 int f_0f65a4(void);
 int f_0f67c0(int bank, int set, int voice, float vol);
 void f_0f6864(int bank, int h);
@@ -146,17 +147,17 @@ int CRaceVoice::f_092ec0(int ev)
     set = 633;
     if (rnd < 0)
         rnd = -rnd;
-    if (f_01c260() == 1)
+    if (GetLanguage() == 1)
         set = 633;
-    else if (f_01c260() == 2)
+    else if (GetLanguage() == 2)
         set = 557;
-    else if (f_01c260() == 3)
+    else if (GetLanguage() == 3)
         set = 630;
-    else if (f_01c260() == 4)
+    else if (GetLanguage() == 4)
         set = 583;
-    else if (f_01c260() == 5)
+    else if (GetLanguage() == 5)
         set = 605;
-    else if (f_01c260() == 6)
+    else if (GetLanguage() == 6)
         set = 633;
     else
         set = 633;
@@ -173,17 +174,17 @@ int CRaceVoice::f_092ec0(int ev)
             r = 3;
         break;
     case 1:
-        if (f_01c260() == 1)
+        if (GetLanguage() == 1)
             set = 634;
-        else if (f_01c260() == 2)
+        else if (GetLanguage() == 2)
             set = 558;
-        else if (f_01c260() == 3)
+        else if (GetLanguage() == 3)
             set = 631;
-        else if (f_01c260() == 4)
+        else if (GetLanguage() == 4)
             set = 584;
-        else if (f_01c260() == 5)
+        else if (GetLanguage() == 5)
             set = 606;
-        else if (f_01c260() == 6)
+        else if (GetLanguage() == 6)
             set = 634;
         else
             set = 634;

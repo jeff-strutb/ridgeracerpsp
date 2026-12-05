@@ -5,6 +5,9 @@
    two scratch buffers it needs (the cylinder map display lists and the scissor vertices) in
    the clipper. The model and texture initialisers and the thin wrappers sit between. */
 
+void PushTransform();
+void PopTransform();
+
 typedef unsigned int u32;
 
 /* A float's bits, for the graphics engine's float command arguments. */
@@ -134,8 +137,6 @@ void f_0cc8a0(void *view);
 int f_0cc8c8(void *view, void *c, float r);
 int f_0cc9b8(void *view, void *c, float r);
 void *f_021b38(unsigned int size);
-void f_028c70(void);
-void f_028ca8(void);
 u32 *WriteDither(u32 *p);
 u32 *WriteDither2(u32 *p);
 void f_02b67c(void *planes);
@@ -242,7 +243,7 @@ extern "C" u32 *f_0d6280(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int
     D_1d4c9c.f[9] = p.x;
     p = v->pos;
     D_1d4c9c.f[11] = p.z;
-    f_028c70();
+    PushTransform();
 
     if (*cmd == 0x8007)
         goto done;
@@ -432,7 +433,7 @@ done:
     *dl++ = 0x24000000;
     *dl++ = 0x22000001;
     *dl++ = 0xdbff0107;
-    f_028ca8();
+    PopTransform();
     self->cyl = cyl;
     self->scis = scis;
     if (scis - scis0 > 0x34fff) {

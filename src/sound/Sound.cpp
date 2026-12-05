@@ -6,6 +6,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+int OpenDataFile(const char *, int, int);
+int GetDataFileSize(int);
+void ReadDataFile(int, void *, int);
+void CloseDataFile(int);
+
 extern "C" {
 int f_10bdb8(int size, void *config);
 void f_110e54(int);
@@ -26,10 +31,6 @@ int f_10d37c(unsigned short id, unsigned short *status);
 void f_114210(int);
 void f_10be80(int);
 void Printf(char *buf, int size, const char *fmt, ...);
-int f_027850(const char *name, int, int);
-int f_02799c(int fd);
-void f_027958(int fd, void *buf, int size);
-void f_02793c(int fd);
 }
 
 extern char g_logBuffer[];
@@ -278,13 +279,13 @@ float CSound::f_01c858(int which)
    it; it stops with an error report if the file cannot be opened. */
 void *CSound::f_01c8b0(const char *name)
 {
-    int fd = f_027850(name, 0, 2);
+    int fd = OpenDataFile(name, 0, 2);
     if (fd >= 0) {
         Printf(g_logBuffer, 128, "FileOpen:%s\n", name);
-        int size = f_02799c(fd);
+        int size = GetDataFileSize(fd);
         void *buf = malloc(size);
-        f_027958(fd, buf, size);
-        f_02793c(fd);
+        ReadDataFile(fd, buf, size);
+        CloseDataFile(fd);
         return buf;
     }
     Printf(g_logBuffer, 128, "FileCan'tOpen:%s\n", name);

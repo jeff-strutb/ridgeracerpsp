@@ -10,6 +10,31 @@
 
 #include <string.h>
 
+struct CSequence;
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct ScreenMgr;
+struct ScreenMgr;
+struct ScreenMgr;
+struct ScreenMgr;
+int SendNamedEvent(CSequence *, const char *);
+int Succeeded(MemoryStick *);
+void StartSave(MemoryStick *, int);
+int StepSave(MemoryStick *);
+void StartVerify(MemoryStick *);
+int StepVerify(MemoryStick *);
+void UpdateScreens(ScreenMgr *);
+void ShowLoadingScreen(ScreenMgr *);
+void RestartLoadingScreen(ScreenMgr *);
+void OpenErrorDialog(void *, int);
+void OpenMessageDialog(void *, int);
+int StepDialog(void *);
+void FinishMenu(ScreenMgr *);
+void EndNetSession(void *);
+
 namespace DB {
 class CDataBase {
 public:
@@ -69,11 +94,7 @@ struct ScreenMgr {
     bool Ready() { return phase == 4; }
 };
 extern ScreenMgr g_screenManager;
-void f_017bfc(ScreenMgr *);
-void f_017c88(ScreenMgr *);
-void f_018b48(ScreenMgr *);
 CScreen *f_017970(void);
-void f_018af8(ScreenMgr *);
 
 /* The ad hoc network session. */
 struct NetInfo {
@@ -130,7 +151,6 @@ extern char D_241e98[];
 void f_085ed0(NetSession *, int);
 void f_087f34(NetSession *);
 void f_085f58(NetSession *, int);
-void f_088138(NetSession *);
 int f_088338(void *);
 int f_086324(NetSession *);
 int f_08651c(NetSession *);
@@ -180,17 +200,9 @@ struct MemoryStick {
     unsigned char m7;
 };
 extern MemoryStick g_memoryStick;
-int f_01a900(MemoryStick *);
-void f_01a91c(MemoryStick *, int);
-int f_01abf4(MemoryStick *);
-void f_01bb3c(MemoryStick *);
-int f_01bc5c(MemoryStick *);
 
 /* The system message dialog. */
 extern char g_msgDialog[];
-void f_099718(void *dialog, int);
-void f_0997ac(void *dialog, int);
-int f_0998d0(void *dialog);
 
 /* The sound and music player. */
 extern char g_sequence[];
@@ -349,7 +361,6 @@ void f_003150(char *seq, int i, struct Rec *r);
 void f_0030c8(char *seq, int n);
 void f_0030f4(char *seq);
 void f_00578c(char *seq);
-int f_005c34(char *seq, const char *name);
 int sprintf(char *, const char *, ...);
 int WasStickInserted(void);
 int HandSetupToRules(void);
@@ -588,7 +599,7 @@ int f_096918(char *);
         int n_ = cls_ * 24 + idx_;                                                       \
         D_1ee1a8 = m1820[n_];                                                            \
         D_1ee1a4 = m476[n_];                                                             \
-        f_018af8(&g_screenManager);                                                             \
+        FinishMenu(&g_screenManager);                                                             \
         queue.Push(12);                                                                  \
     } while (0)
 
@@ -869,7 +880,7 @@ int Sequence::CWirelessBattleModeJob::f_00de58()
             f_016168();
         break;
     default:
-        f_018b48(&g_screenManager);
+        UpdateScreens(&g_screenManager);
         break;
     }
     return 0;
@@ -880,7 +891,7 @@ int Sequence::CWirelessBattleModeJob::f_00de58()
    settings the mode keeps. */
 void Sequence::CWirelessBattleModeJob::End()
 {
-    f_088138(&g_netSession);
+    EndNetSession((void *)&g_netSession);
     StoreKeptSettings();
 }
 
@@ -950,7 +961,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState3Reset()
    player's name into both name slots and sets the default emblem colours. */
 void Sequence::CWirelessBattleModeJob::ResetSessionAndRaceData()
 {
-    f_088138(&g_netSession);
+    EndNetSession((void *)&g_netSession);
     m3216 = 0;
     D_1ee088 = 0;
     ClearSession();
@@ -977,7 +988,7 @@ int IsLinkUsable(void)
 void EndSession(void)
 {
     D_1ee088 = 0;
-    f_088138(&g_netSession);
+    EndNetSession((void *)&g_netSession);
 }
 
 /* @draft 0x00e334 us WirelessState4Lobby
@@ -1124,7 +1135,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             for (; n < 2; n++)
                 D_1ee0c4[n][0] = 0;
             if (rl.count == 0 && f_088338(D_241e98) == 5)
-                f_088138(&g_netSession);
+                EndNetSession((void *)&g_netSession);
             g_screenManager.screen->v2(&rl, 0);
         } else if (D_1ee110 == 1) {
             n = 0;
@@ -1157,7 +1168,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         if (D_1ee110 == 2) {
             D_1ee110 = 3;
             if (f_088338(D_241e98) == 5)
-                f_088138(&g_netSession);
+                EndNetSession((void *)&g_netSession);
             RefusedMsg m;
             m.m8 = 0;
             g_screenManager.screen->v2(&m, 0);
@@ -1182,7 +1193,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         m3196 = h.group;
         m3168 = h.color;
         m3200 = h.rank;
-        f_088138(&g_netSession);
+        EndNetSession((void *)&g_netSession);
         D_1ee124.record = (D_1ee124.record & 0xffffff) + (pct << 24);
         D_1ee124.color = m3168;
         D_1ee124.record = (D_1ee124.record & 0xff000000) + (m3180 & 0xffffff);
@@ -1197,7 +1208,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     }
     case 2:
         ClearSession();
-        f_088138(&g_netSession);
+        EndNetSession((void *)&g_netSession);
         D_1ee088 = 1;
         D_1ee168 = 1;
         f_087318(&g_netSession, 1, &D_1ee124, &D_1ee140);
@@ -1279,11 +1290,11 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         g_screenManager.screen->v2(&list, 0);
         f_086528(&g_netSession, 1);
         if (f_0865e8(&g_netSession))
-            f_018af8(&g_screenManager);
+            FinishMenu(&g_screenManager);
         break;
     }
     case 9:
-        f_088138(&g_netSession);
+        EndNetSession((void *)&g_netSession);
         break;
     }
 
@@ -1318,10 +1329,10 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             D_1ee118 = 0;
             ModelMsg mm;
             mm.Reset();
-            mm.mdl = f_005c34(g_sequence, "Mdl");
-            mm.tex = f_005c34(g_sequence, "Tex");
-            mm.clut = f_005c34(g_sequence, "Clut");
-            mm.ref = f_005c34(g_sequence, "Ref");
+            mm.mdl = SendNamedEvent((CSequence *)g_sequence, "Mdl");
+            mm.tex = SendNamedEvent((CSequence *)g_sequence, "Tex");
+            mm.clut = SendNamedEvent((CSequence *)g_sequence, "Clut");
+            mm.ref = SendNamedEvent((CSequence *)g_sequence, "Ref");
             g_screenManager.screen->v2(&mm, 0);
         }
     }
@@ -1415,7 +1426,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState8LobbyScreen()
     } else if (!f_0056d0(g_sequence)) {
         queue.Push(2);
     }
-    f_017bfc(&g_screenManager);
+    ShowLoadingScreen(&g_screenManager);
 }
 
 /* @implements 0x00fe44 us WirelessState9NextScreen
@@ -1430,13 +1441,13 @@ void Sequence::CWirelessBattleModeJob::WirelessState9NextScreen()
     } else {
         if (f_0056d0(g_sequence))
             goto update;
-        f_017c88(&g_screenManager);
+        RestartLoadingScreen(&g_screenManager);
         StartRaceRules();
         queue.Push(2);
         return;
     }
 update:
-    f_017bfc(&g_screenManager);
+    ShowLoadingScreen(&g_screenManager);
 }
 
 /* @implements 0x00fefc us WirelessState10OpenLobby
@@ -1672,9 +1683,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
    sends event 2. */
 void Sequence::CWirelessBattleModeJob::WirelessState18UpdateScreens()
 {
-    f_017bfc(&g_screenManager);
+    ShowLoadingScreen(&g_screenManager);
     if (g_screenManager.Ready()) {
-        f_017c88(&g_screenManager);
+        RestartLoadingScreen(&g_screenManager);
         queue.Push(2);
     }
 }
@@ -1716,7 +1727,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
         }
         if (f_08550c(&g_netSession) == 4) {
             if (g_netSession.state != 8 || f_0859b4(&g_netSession) < 2) {
-                f_088138(&g_netSession);
+                EndNetSession((void *)&g_netSession);
                 queue.Push(7);
                 return;
             }
@@ -1768,16 +1779,16 @@ void Sequence::CWirelessBattleModeJob::WirelessState21Idle()
 void Sequence::CWirelessBattleModeJob::WirelessState22Message()
 {
     if (D_1ee170 == 3)
-        f_0997ac(g_msgDialog, 2);
+        OpenMessageDialog(g_msgDialog, 2);
     else
-        f_0997ac(g_msgDialog, 0);
+        OpenMessageDialog(g_msgDialog, 0);
 }
 
 /* @implements 0x0111d0 us WirelessState23MessageClosed
    WHAT IT DOES: State 23: sends event 2 when the message dialog closes. */
 void Sequence::CWirelessBattleModeJob::WirelessState23MessageClosed()
 {
-    if (f_0998d0(g_msgDialog))
+    if (StepDialog(g_msgDialog))
         queue.Push(2);
 }
 
@@ -1791,7 +1802,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState24Idle()
    WHAT IT DOES: State 25: starts checking the memory stick. */
 void Sequence::CWirelessBattleModeJob::WirelessState25StickCheckStart()
 {
-    f_01bb3c(&g_memoryStick);
+    StartVerify(&g_memoryStick);
 }
 
 /* @implements 0x011254 us WirelessState26StickCheckDone
@@ -1799,9 +1810,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState25StickCheckStart()
    be written, and event 7 otherwise. */
 void Sequence::CWirelessBattleModeJob::WirelessState26StickCheckDone()
 {
-    if (!f_01bc5c(&g_memoryStick))
+    if (!StepVerify(&g_memoryStick))
         return;
-    if (!g_memoryStick.m7 && f_01a900(&g_memoryStick))
+    if (!g_memoryStick.m7 && Succeeded(&g_memoryStick))
         queue.Push(13);
     else
         queue.Push(7);
@@ -1817,7 +1828,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState27Idle()
    WHAT IT DOES: State 28: starts loading the save data from the memory stick. */
 void Sequence::CWirelessBattleModeJob::WirelessState28LoadStart()
 {
-    f_01a91c(&g_memoryStick, 0);
+    StartSave(&g_memoryStick, 0);
 }
 
 /* @implements 0x011334 us WirelessState29LoadDone
@@ -1825,9 +1836,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState28LoadStart()
    event 7 on failure. */
 void Sequence::CWirelessBattleModeJob::WirelessState29LoadDone()
 {
-    if (!f_01abf4(&g_memoryStick))
+    if (!StepSave(&g_memoryStick))
         return;
-    if (f_01a900(&g_memoryStick))
+    if (Succeeded(&g_memoryStick))
         queue.Push(13);
     else
         queue.Push(7);
@@ -1858,7 +1869,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState31FlushSettings()
    WHAT IT DOES: State 32: starts writing the save data to the memory stick. */
 void Sequence::CWirelessBattleModeJob::WirelessState32SaveStart()
 {
-    f_01a91c(&g_memoryStick, 1);
+    StartSave(&g_memoryStick, 1);
 }
 
 /* @implements 0x0114b4 us WirelessState33SaveDone
@@ -1866,9 +1877,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState32SaveStart()
    event 7 on failure. */
 void Sequence::CWirelessBattleModeJob::WirelessState33SaveDone()
 {
-    if (!f_01abf4(&g_memoryStick))
+    if (!StepSave(&g_memoryStick))
         return;
-    if (f_01a900(&g_memoryStick))
+    if (Succeeded(&g_memoryStick))
         queue.Push(13);
     else
         queue.Push(7);
@@ -1884,14 +1895,14 @@ void Sequence::CWirelessBattleModeJob::WirelessState34Idle()
    WHAT IT DOES: State 35: opens the system message dialog for the memory stick's error. */
 void Sequence::CWirelessBattleModeJob::WirelessState35StickErrorMessage()
 {
-    f_099718(g_msgDialog, g_memoryStick.m0);
+    OpenErrorDialog(g_msgDialog, g_memoryStick.m0);
 }
 
 /* @implements 0x01157c us WirelessState36MessageClosed
    WHAT IT DOES: State 36: sends event 2 when the message dialog closes. */
 void Sequence::CWirelessBattleModeJob::WirelessState36MessageClosed()
 {
-    if (f_0998d0(g_msgDialog))
+    if (StepDialog(g_msgDialog))
         queue.Push(2);
 }
 
@@ -1907,14 +1918,14 @@ void Sequence::CWirelessBattleModeJob::WirelessState37Idle()
 void Sequence::CWirelessBattleModeJob::WirelessState38SaveMessage()
 {
     g_autoSave = 0;
-    f_0997ac(g_msgDialog, 1);
+    OpenMessageDialog(g_msgDialog, 1);
 }
 
 /* @implements 0x01160c us WirelessState39MessageClosed
    WHAT IT DOES: State 39: sends event 2 when the message dialog closes. */
 void Sequence::CWirelessBattleModeJob::WirelessState39MessageClosed()
 {
-    if (f_0998d0(g_msgDialog))
+    if (StepDialog(g_msgDialog))
         queue.Push(2);
 }
 

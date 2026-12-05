@@ -1,11 +1,12 @@
 /* The movie file reader object file (retail 0x08d2b8 to 0x08d394): the movie player's access to
    its stream file through the disc file routines (open, close, read, write and seek). */
 
-int f_027850(const char *name, int write, int mode);
-int f_02793c(int fd);
-int f_027958(int fd, void *buf, int size);
-int f_027c00(int fd, const void *buf, int size);
-int f_027974(int fd, int offset, int whence);
+int OpenDataFile(const char *, int, int);
+int ReadDataFile(int, void *, int);
+int CloseDataFile(int);
+int WriteDataFileUnsupported(int, const void *, int);
+int SeekDataFile(int, int, int);
+
 
 class CMovieFile {
 public:
@@ -23,7 +24,7 @@ public:
    WHAT IT DOES: Opens the named file for reading. Returns 1, or -1 when it cannot be opened. */
 int CMovieFile::f_08d2b8(const char *name)
 {
-    fd = f_027850(name, 0, 0);
+    fd = OpenDataFile(name, 0, 0);
     return fd < 0 ? -1 : 1;
 }
 
@@ -33,7 +34,7 @@ int CMovieFile::f_08d2f8()
 {
     int r = -1;
     if (fd >= 0)
-        r = f_02793c(fd);
+        r = CloseDataFile(fd);
     return r;
 }
 
@@ -48,19 +49,19 @@ int CMovieFile::f_08d32c()
    WHAT IT DOES: Reads size bytes from the file. */
 int CMovieFile::f_08d334(void *buf, int size)
 {
-    return f_027958(fd, buf, size);
+    return ReadDataFile(fd, buf, size);
 }
 
 /* @implements 0x08d350 us f_08d350
    WHAT IT DOES: Writes size bytes to the file. */
 int CMovieFile::f_08d350(const void *buf, int size)
 {
-    return f_027c00(fd, buf, size);
+    return WriteDataFileUnsupported(fd, buf, size);
 }
 
 /* @implements 0x08d36c us f_08d36c
    WHAT IT DOES: Moves the file position. Returns the new position. */
 long long CMovieFile::f_08d36c(long long offset, int whence)
 {
-    return f_027974(fd, offset, whence);
+    return SeekDataFile(fd, offset, whence);
 }

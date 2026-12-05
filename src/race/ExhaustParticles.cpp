@@ -7,6 +7,11 @@
 
 #include <stdlib.h>
 
+struct Matrix;
+void PushTransform();
+void PopTransform();
+void LoadTransform(const Matrix *);
+
 struct Vec4 {
     float x, y, z, w;
 };
@@ -24,9 +29,6 @@ extern "C" {
 void *f_125c4c(unsigned int align, unsigned int size);
 CInfo *f_02347c(unsigned int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
-void f_028c70(void);
-void f_028ca8(void);
-void f_028e9c(const float *m);
 unsigned int *f_0cd528(unsigned int *p);
 int f_0cc8c8(View *view, Vec4 *pos, float range);
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
@@ -292,8 +294,8 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
     *p++ = 0x3d000000;
     *p++ = 0x3d000000;
     p = f_0249a0(D_2403b0, p);
-    f_028c70();
-    f_028e9c(view->m288);
+    PushTransform();
+    LoadTransform((const Matrix *)view->m288);
     depth.Clear();
     if (smoke.Count() > 0) {
         for (int i = smoke.head; i != smoke.tail; i = smoke.Next(i)) {
@@ -330,7 +332,7 @@ unsigned int *CParticles::f_032298(View *view, unsigned int *p)
         }
     }
     p = f_0cd528(p);
-    f_028ca8();
+    PopTransform();
     *p++ = 0xdbff0006;
     *p++ = 0xe7000000;
     *p++ = 0xc6000101;

@@ -4,6 +4,9 @@
    scripts that fit a spoken condition, queues them, and each frame hands the queue's head to
    the stream channel when the channel is free. */
 
+int f_10ab7c(int);
+int f_10abd0();
+
 void f_093f90(const char *fmt, ...);
 
 extern "C" {
@@ -43,8 +46,6 @@ int f_0f8c0c(void *s);
 void f_0f8c6c(void *s);
 
 /* The script data tables (their own object file). */
-int f_10ab7c(int speaker);
-int f_10abd0(void);
 void f_10ac78(void *d);
 void f_10ad18(void *d);
 int f_10ad64(void *d, void *data);

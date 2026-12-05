@@ -3,6 +3,8 @@
    sound header and DJ data from the archive manager and opens one bank per slot, freeing
    closes them again. The first function is the tail of the event detector's file. */
 
+int GetLanguage();
+
 class CPackage;
 class CSequence {
 public:
@@ -11,7 +13,6 @@ public:
 };
 
 void f_00d354(void *log, int level, const char *fmt, ...);
-int f_01c260(void);
 void f_01c458(void *p, void *a, void *b, int c, short *slot);
 void f_01c578(void *p);
 
@@ -74,17 +75,17 @@ CDjSound::~CDjSound()
    WHAT IT DOES: Releases the language's DJ data from the archive manager. */
 void CDjSound::f_092398()
 {
-    if (f_01c260() == 1)
+    if (GetLanguage() == 1)
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_En_Free");
-    else if (f_01c260() == 2)
+    else if (GetLanguage() == 2)
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_Fr_Free");
-    else if (f_01c260() == 3)
+    else if (GetLanguage() == 3)
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_Sp_Free");
-    else if (f_01c260() == 4)
+    else if (GetLanguage() == 4)
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_Ge_Free");
-    else if (f_01c260() == 5)
+    else if (GetLanguage() == 5)
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_It_Free");
-    else if (f_01c260() == 6)
+    else if (GetLanguage() == 6)
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_En_Free");
     else
         ((CSequence *)D_1dd6b0)->RequestScene("MenuDj_En_Free");
@@ -121,17 +122,17 @@ void CDjSound::f_0924a4()
    default). */
 void CDjSound::f_0924c0()
 {
-    if (f_01c260() == 1)
+    if (GetLanguage() == 1)
         OPEN_BANKS("SoundCommonHD_En", "MenuDj_En_Free");
-    else if (f_01c260() == 2)
+    else if (GetLanguage() == 2)
         OPEN_BANKS("SoundCommonHD_Fr", "MenuDj_Fr_Free");
-    else if (f_01c260() == 3)
+    else if (GetLanguage() == 3)
         OPEN_BANKS("SoundCommonHD_Sp", "MenuDj_Sp_Free");
-    else if (f_01c260() == 4)
+    else if (GetLanguage() == 4)
         OPEN_BANKS("SoundCommonHD_Ge", "MenuDj_Ge_Free");
-    else if (f_01c260() == 5)
+    else if (GetLanguage() == 5)
         OPEN_BANKS("SoundCommonHD_It", "MenuDj_It_Free");
-    else if (f_01c260() == 6)
+    else if (GetLanguage() == 6)
         OPEN_BANKS("SoundCommonHD_En", "MenuDj_En_Free");
     else
         OPEN_BANKS("SoundCommonHD_En", "MenuDj_En_Free");

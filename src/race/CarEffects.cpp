@@ -5,6 +5,9 @@
    Spark, BackFireTex and NitroTex entries of the race texture pack; everything fades out
    with distance from the camera. A seeded random generator spreads the sparks and flames. */
 
+struct Matrix;
+void LoadTransform(const Matrix *);
+
 struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -21,7 +24,6 @@ void free(void *p);
 CInfo *f_02347c(unsigned int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 char *f_021b38(unsigned int size);
-void f_028e9c(const Matrix *m);
 void f_0cdb2c(Matrix *m);
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
@@ -251,7 +253,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
             e->fade = 1.0f - e->fade;
             e->alpha = (unsigned int)(e->fade * 115.0f);
             if (e->backfire < 10 || e->nitroOn) {
-                f_028e9c(&car->mtx);
+                LoadTransform(&car->mtx);
                 for (k = 0; k < e->car->info->npipes; k++) {
                     Vec3TransformPoint(&e->pipe[k], &e->car->info->pipe[k]);
                     if (e->car->flags & 4) {

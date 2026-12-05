@@ -7,6 +7,14 @@
 
 #include <string.h>
 
+struct Matrix;
+void BeginCallList();
+void EndCallList();
+void StoreTransform(Matrix *);
+void PushTransform();
+void PopTransform();
+unsigned int * PutViewport(int, int, int, int, unsigned int *);
+
 namespace DB {
 class CDataBase {
 public:
@@ -306,8 +314,6 @@ void f_100f78(RaceCar *c, int idx, unsigned int col, int all);
 
 
 
-void f_021720(void);
-void f_021750(void);
 unsigned int *f_0216d8(void);
 void f_0216e8(unsigned int *p);
 void f_118380(float a);
@@ -321,7 +327,6 @@ void f_118b64(int a, float b, float c);
 struct Matrix {
     float m[16];
 } __attribute__((aligned(16)));
-void f_028c70(void);
 void SetIdentityTransform(void);
 void *WrapAngle(float *p);
 void RotateY(float a);
@@ -329,8 +334,6 @@ void RotateX(float a);
 void RotateZ(float a);
 void SetTranslation(float x, float y, float z);
 void InvertTransform(void);
-void f_028d94(Matrix *m);
-void f_028ca8(void);
 void f_0cc1f4(View *v, Matrix *m);
 void MapManager6Update(MapMgr *mm, int a, View *v);
 void f_0da098(LightSetup *ls, float a, float b);
@@ -347,7 +350,7 @@ extern int D_23ff04;
 /* Sets the camera of a view on the graphics engine and works out its matrix. */
 static inline void Camera(View *v, Matrix *m)
 {
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
     float rz = v->m612;
     WrapAngle(&rz);
@@ -360,8 +363,8 @@ static inline void Camera(View *v, Matrix *m)
     RotateZ(rx);
     SetTranslation(v->m0, v->m4, v->m8);
     InvertTransform();
-    f_028d94(m);
-    f_028ca8();
+    StoreTransform(m);
+    PopTransform();
     f_0cc1f4(v, m);
 }
 
@@ -407,7 +410,6 @@ struct MapScissor {
 };
 unsigned int *f_0cc584(View *view, unsigned int *p);
 unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
-unsigned int *f_0cc4e4(int a, int b, int c, int d, unsigned int *p);
 extern "C" int f_0ea8a8(void);
 void f_0eb440(View *v2, View *v, int a);
 void f_0eb6b8(View *v, RaceCar *car);
@@ -760,7 +762,7 @@ void f_0eb440(View *v2, View *v, int unused)
     unsigned int cmd = 0x9b000000;
     MapMgr *mm = &g_mapManager;
     int cx = 240;
-    f_021720();
+    BeginCallList();
     int w = f->w;
     int y = f->y;
     int h = f->h;
@@ -779,7 +781,7 @@ void f_0eb440(View *v2, View *v, int unused)
     r[0].z = 0;
     r[1].z = 0;
     f_02231c(r, col);
-    f_021750();
+    EndCallList();
     unsigned int *p = f_0216d8();
     w = f->w;
     cx -= w / 2;
@@ -825,7 +827,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     if (!car)
         car = ctrl->f_03b518(a);
     f_0eb6b8(v, car);
-    f_021720();
+    BeginCallList();
     MapMgr *mm = &g_mapManager;
     LightSetup *ls = &mm->light;
     float *c4 = ls->c4;
@@ -851,7 +853,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_116898(13);
     f_116898(14);
     f_118b64(ls->m232, ls->m236, ls->m240);
-    f_021750();
+    EndCallList();
     unsigned int *p = f_0216d8();
     p = f_0cc584(v, p);
     p = MapManager4Draw(mm, 0, v, p);
@@ -861,7 +863,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
 
     f_0eaeb0(a, v, ctrl, car);
 
-    f_021720();
+    BeginCallList();
     f_118380(ls->m144);
     f_1184d8(1);
     f_1185dc(0, 1, 0);
@@ -881,7 +883,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     f_116898(13);
     f_116898(14);
     f_118b64(ls->m232, ls->m236, ls->m240);
-    f_021750();
+    EndCallList();
     unsigned int *q = f_0216d8();
     q = f_0cc584(v, q);
     q = MapManager4Draw(mm, 4, v, q);
@@ -903,7 +905,7 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     r = D_27f100.f_0ff81c(v, r);
     if (D_27ec88) {
         *r++ = 0x9b000001;
-        r = f_0cc4e4(2048, 2048, 480, 272, r);
+        r = PutViewport(2048, 2048, 480, 272, r);
     } else {
         *r++ = 0x9b000000;
     }

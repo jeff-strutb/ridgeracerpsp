@@ -5,6 +5,9 @@
 
 #include <string.h>
 
+struct CSequence;
+void * SendNamedEvent(CSequence *, const char *);
+
 class CPackage;
 class CSequence {
 public:
@@ -28,7 +31,6 @@ public:
 extern "C" int sprintf(char *buf, const char *fmt, ...);
 const char *f_093680(void);
 int f_0937f0(void);
-void *f_005c34(void *loader, const char *name);
 void *f_022d00(void *file, int id);
 void *f_022de4(int area, void *file, int id);
 extern char g_sequence[];
@@ -343,7 +345,7 @@ int CRace2DNormal::f_089cd4(int arg)
         if (kind == -1)
             return 0;
         if (i == 27)
-            obj = f_005c34(g_sequence, name);
+            obj = SendNamedEvent((CSequence *)g_sequence, name);
         else if (i < 28)
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile(name);
         else if ((type == 20 && (id == 0x400001f && f_0937f0()))

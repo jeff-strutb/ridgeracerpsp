@@ -5,12 +5,13 @@
    2D sprite helpers at 0x0e79c8 on. Each state has entry, update, exit and two draw handlers
    in a table; the music cues come from the RallyX_BGM package. */
 
+void FinishStreamChannel(int);
+
 struct Car;
 
 extern "C" {
 int FindFileIndex(const char *name, const char *package);
 int f_113424(int ch, void *data, int arg);
-void f_113488(int ch);
 void f_1135b8(int ch, float volume);
 void *f_093330(void);
 int f_0933f8(void *snd, int se);
@@ -210,7 +211,7 @@ void f_02dfb4(int state)
     if (tbl[D_2400c8].exit)
         tbl[D_2400c8].exit();
     if (D_2400c8 != 2)
-        f_113488(0);
+        FinishStreamChannel(0);
     if (D_2400c8 == 4)
         f_0934d4(f_093330());
     if (IsPlayState(D_2400c8))
@@ -518,7 +519,7 @@ int f_02e8e8(int start)
    WHAT IT DOES: Stops the mini game's sounds and restores the music volume. */
 void f_02e9e8(void)
 {
-    f_113488(0);
+    FinishStreamChannel(0);
     f_093464(f_093330());
     f_093518(f_093330(), D_1d1aa0);
 }
@@ -691,7 +692,7 @@ void f_02ef14(int pad)
         if (fl & 1) {
             if (D_2400d4 > 120) {
                 D_2400d8 = fl & ~1;
-                f_113488(0);
+                FinishStreamChannel(0);
                 D_2400d4 = 0;
                 Stage *st = &D_1d5a7c[D_27ec74];
                 if (st->m4 == 1) {
@@ -901,13 +902,13 @@ void f_02ef14(int pad)
             D_2400d4 = 0;
             D_2400d8 |= 8;
         }
-        f_113488(0);
+        FinishStreamChannel(0);
         StopVoices(6);
     }
     if (D_2400e4 >= 10) {
         D_2400d4 = 0;
         D_2400d8 |= 0x20;
-        f_113488(0);
+        FinishStreamChannel(0);
         StopVoices(7);
     }
 }

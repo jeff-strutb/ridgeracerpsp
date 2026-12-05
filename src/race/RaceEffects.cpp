@@ -4,12 +4,14 @@
    file starts, resets, steps, draws and stops them together, loads their textures from the
    race pack, and holds the global object with its startup entry and inline constructor. */
 
+struct CSequence;
+void * SendNamedEvent(CSequence *, const char *);
+
 extern "C" {
 unsigned int *f_0216d8(void);
 void f_0216e8(unsigned int *p);
 unsigned int *WriteDitherAlternating(unsigned int *p);
 unsigned int *WriteDither(unsigned int *p);
-void *f_005c34(char *seq, const char *name);
 void *f_022de4(int area, void *file, int id);
 void f_0cdbc4(void *m, void *out);
 unsigned int *f_0cc584(void *view, unsigned int *p);
@@ -245,13 +247,13 @@ void CRaceEffects::f_031e4c(int a, const Vec4 *pos, int b)
 void CRaceEffects::f_031e8c()
 {
     char *seq = g_sequence;
-    f_022de4(1, f_005c34(seq, "Spark"), 0xa000001);
-    f_022de4(1, f_005c34(seq, "BackFireTex"), 0xa000002);
-    f_022de4(1, f_005c34(seq, "NitroTex"), 0xa000007);
-    f_022de4(1, f_005c34(seq, "Blackmark"), 0xa000004);
-    f_022de4(1, f_005c34(seq, "Smoke"), 0xa000000);
-    f_022de4(1, f_005c34(seq, "Leaf"), 0xa000003);
-    f_022de4(1, f_005c34(seq, "Sunshine"), 0xa000005);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "Spark"), 0xa000001);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "BackFireTex"), 0xa000002);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "NitroTex"), 0xa000007);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "Blackmark"), 0xa000004);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "Smoke"), 0xa000000);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "Leaf"), 0xa000003);
+    f_022de4(1, SendNamedEvent((CSequence *)seq, "Sunshine"), 0xa000005);
 }
 
 CRaceEffects D_2402e0;

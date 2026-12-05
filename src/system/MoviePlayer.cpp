@@ -8,6 +8,10 @@
 
 #include "psp/kernel.h"
 
+int GetLanguage();
+void BeginCallList();
+void EndCallList();
+
 extern "C" {
 int strcmp(const char *, const char *);
 int iprintf(const char *, ...);
@@ -52,11 +56,8 @@ int sceMpegAtracDecode(void *mpeg, void *au, void *buf, int init);
 }
 
 void *f_125c4c(unsigned int align, unsigned int size);
-void f_021720(void);
-void f_021750(void);
 void f_021e20(int psm, unsigned int fill);
 void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
-int f_01c260(void);
 int f_06cafc(void *font, int id, int a);
 void f_06ccf8(void *font, int x, int y, int id, float sx, float sy, float r, float g, float b, float a, int w);
 int f_08c9d4(SceSize args, void *argp);
@@ -401,7 +402,7 @@ int f_08a71c(int movie, int sound)
     if (D_242b74 == -1 || D_242b74 == 0) {
         D_1d46ec = 1;
         if (movie == 1) {
-            switch (f_01c260()) {
+            switch (GetLanguage()) {
             case 2:
                 D_242b7c = 3;
                 break;
@@ -860,7 +861,7 @@ int CMovieHardSub::Draw()
             y = m192;
         else
             y = m188;
-        f_021720();
+        BeginCallList();
         if (m204 == 2 && D_1d46fc)
             f_06ccf8(D_242b50, m184 - m196, y - m196, id[i], m200, m200, 1.0f, 1.0f, 1.0f, m212, 0);
         if (m204 > 0 && D_1d46fc)
@@ -868,7 +869,7 @@ int CMovieHardSub::Draw()
         DebugPrint(D_24517c, 0x400000, 2, 10, 0, "m_nAlpha : %.2f", m212);
         if (D_1d46fc)
             f_06ccf8(D_242b50, m184, y, id[i], m200, m200, 0.0f, 0.0f, 0.0f, m212, 480);
-        f_021750();
+        EndCallList();
     }
     return 0;
 }

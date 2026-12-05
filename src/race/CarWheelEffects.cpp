@@ -5,6 +5,9 @@
    the nitro and backfire flames by the car's boost state. The first bytes of the race car
    hold this file's per car state. */
 
+struct Matrix;
+void LoadTransform(const Matrix *);
+
 struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -31,7 +34,6 @@ struct Dir {
 };
 
 extern "C" {
-void f_028e9c(const Matrix *m);
 Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
 }
@@ -242,7 +244,7 @@ static const Vec4 D_1b0580 = { 0.0f, -200.0f, 2500.0f, 0.0f };
         if (D_1d1b44 <= (c)->exhaustDist) {                                      \
             (c)->exhaustDist = 0;                                                \
             off = D_1b0580;                                                      \
-            f_028e9c(&(c)->mtx);                                                 \
+            LoadTransform(&(c)->mtx);                                                 \
             Vec3TransformPoint(&p, &off);                                                  \
             r = (unsigned int)(((unsigned char *)&col)[0] * 255) >> 8;           \
             g = (unsigned int)(((unsigned char *)&col)[1] * 255) >> 8;           \

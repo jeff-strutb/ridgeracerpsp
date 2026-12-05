@@ -6,11 +6,12 @@
    voices. A state machine steps the DJ line, the track's fade in and out and the music
    playback of the music player at D_242cb0. */
 
+int GetLanguage();
+
 extern "C" {
 void f_093f90(const char *fmt, ...);
 void f_0fa28c(void *voice);
 int f_0f6b90(void);
-int f_01c260(void);
 int f_077b0c(void *info, int disc, int track);
 }
 
@@ -669,7 +670,7 @@ void CAvPlayerManager::f_0990d8()
 int CAvPlayerManager::f_099148()
 {
     int bank;
-    switch (f_01c260()) {
+    switch (GetLanguage()) {
     case 0:
     case 1:
     case 6:

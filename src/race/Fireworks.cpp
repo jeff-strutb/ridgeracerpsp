@@ -4,6 +4,11 @@
    quad each; the fade of their brightness and size is looked up in four curve tables that are
    made at start up from the response curves of the neighbouring object file. */
 
+struct Matrix;
+void StoreTransform(Matrix *);
+void PushTransform();
+void PopTransform();
+
 struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -22,12 +27,9 @@ float f_0e426c(float x);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 unsigned int *f_0cc584(void *view, unsigned int *p);
 Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
-void f_028c70(void);
-void f_028ca8(void);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
 void Translate(float x, float y, float z);
-void f_028d94(Matrix *m);
 int sceKernelDcacheWritebackRange(void *p, unsigned int size);
 float sinf(float x);
 float cosf(float x);
@@ -451,13 +453,13 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
             float size;
 
             f_0cdbc4(vm, &inv);
-            f_028c70();
+            PushTransform();
             SetIdentityTransform();
             MultiplyTransform(vm);
             Translate(x + sh->pos[0], y + sh->pos[1], z + sh->pos[2]);
             MultiplyTransform(&inv);
-            f_028d94(&out);
-            f_028ca8();
+            StoreTransform(&out);
+            PopTransform();
             *p++ = 0x3c000000;
             *p++ = (out.m[0] >> 8) | 0x3d000000;
             *p++ = (out.m[1] >> 8) | 0x3d000000;

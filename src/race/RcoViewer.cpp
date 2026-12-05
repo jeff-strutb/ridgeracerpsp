@@ -7,6 +7,15 @@
 
 #include <stdlib.h>
 
+struct Matrix;
+struct Matrix;
+void BeginCallList();
+void EndCallList();
+void StoreTransform(Matrix *);
+void PushTransform();
+void PopTransform();
+void LoadTransform(const Matrix *);
+
 struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -20,16 +29,12 @@ void Printf(char *buf, int size, const char *fmt, ...);
 float TanRational(float x);
 void f_021e20(int psm, unsigned int fill);
 void *WrapAngle(float *p);
-void f_028c70(void);
-void f_028ca8(void);
 void SetIdentityTransform(void);
 void RotateX(float a);
 void RotateY(float a);
 void RotateZ(float a);
 void SetTranslation(float x, float y, float z);
 void InvertTransform(void);
-void f_028d94(Matrix *m);
-void f_028e9c(const Matrix *m);
 Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
 int Vec3Project(Vec4 *d, const Vec4 *a);
@@ -497,8 +502,6 @@ extern "C" {
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 float Vec3Length(const Vec4 *a);
 void f_01e5d0(Scene *s, void *world);
-void f_021720(void);
-void f_021750(void);
 void f_0cc3e4(RcoViewer *v);
 void f_118380(float a);
 void f_1184d8(int a);
@@ -600,7 +603,7 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     v->scene->m1994 = 1;
     if (v->m960)
         v->scene->m300 = v->m960;
-    f_021720();
+    BeginCallList();
     f_0cc3e4(v);
     f_118380(ls->m144);
     f_1184d8(1);
@@ -625,14 +628,14 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     f_116898(14);
     f_0e66cc(&v->l1, 3, 0);
     f_118b64(ls->m232, ls->m236, ls->m240);
-    f_021750();
+    EndCallList();
     mm->light.m492++;
     mm->light.m496 += 1.0f;
     MapManager6Update(mm, 0, v);
     unsigned int *dl = f_0216d8();
     dl = MapManager4Draw(mm, 0, v, dl);
     f_0216e8(dl);
-    f_021720();
+    BeginCallList();
     f_11817c(0xff000000);
     f_118380(ls->m148);
     f_0e66cc(&v->l1, 2, &v->scene->m368);
@@ -642,7 +645,7 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     f_116898(12);
     f_1166d4(13);
     f_1166d4(14);
-    f_021750();
+    EndCallList();
     unsigned int *r = f_025068(f_0216d8());
     v->scene->m292 = (int)r;
     f_01ee78(v->scene);
@@ -714,7 +717,7 @@ extern "C" void f_0e617c(RcoViewer *v, RcoViewer *c, float size)
         c->m692 = y;
         c->m696 = z;
     }
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
     a = c->rz;
     WrapAngle(&a);
@@ -727,8 +730,8 @@ extern "C" void f_0e617c(RcoViewer *v, RcoViewer *c, float size)
     RotateX(d);
     SetTranslation(c->pos.x, c->pos.y, c->pos.z);
     InvertTransform();
-    f_028d94(&m);
-    f_028ca8();
+    StoreTransform(&m);
+    PopTransform();
     f_0cc1f4(c, &m);
 }
 
@@ -921,11 +924,11 @@ extern "C" void f_0e66cc(Light *l, int idx, Matrix *m)
     e.w = 0;
     Vec3Normalize(&e, &e);
     if (m) {
-        f_028c70();
-        f_028e9c(m);
+        PushTransform();
+        LoadTransform(m);
         Vec3Project(&d, &d);
         Vec3TransformDirection(&e, &e);
-        f_028ca8();
+        PopTransform();
     }
     f_118428(idx, 2, 6, &d);
     f_118560(idx, l->m0, l->m4, &e);

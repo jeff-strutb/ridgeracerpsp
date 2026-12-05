@@ -3,12 +3,15 @@
    offsets into pointers, sets up each part and the package, and writes the data cache back
    so the graphics hardware sees the result. */
 
+struct TexModel;
+struct TexFile;
+void BuildTexGroups(TexModel *);
+void RelocTexFile(TexFile *);
+void TexSetup();
+
 extern "C" {
 void sceKernelDcacheWritebackAll(void);
-void f_0cbaa0(void *pack);
-void f_0cbdc8(void *part);
 void TexInit0(void *part);
-void f_0cbfc8(void);
 }
 
 /* A loaded package. */
@@ -26,9 +29,9 @@ Pack *f_0fe990(Pack *p)
 {
     for (int i = 0; i < p->n; i++) {
         p->part[i] += (int)p;
-        f_0cbdc8((void *)p->part[i]);
+        RelocTexFile((TexFile *)(void *)p->part[i]);
     }
-    f_0cbaa0(p);
+    BuildTexGroups((TexModel *)p);
     sceKernelDcacheWritebackAll();
     return p;
 }
@@ -39,5 +42,5 @@ Pack *f_0fe990(Pack *p)
 void f_0fea0c(Pack *p, int i)
 {
     TexInit0((void *)p->part[i]);
-    f_0cbfc8();
+    TexSetup();
 }

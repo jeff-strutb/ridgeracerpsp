@@ -4,9 +4,10 @@
    three static objects (the movie player overlay, the normal overlay and the fade mask) and
    the pointer to the overlay in use. */
 
+void BeginCallList();
+void EndCallList();
+
 extern "C" {
-void f_021720(void);
-void f_021750(void);
 }
 
 struct Pos16 {
@@ -208,7 +209,7 @@ void CFadeMask::f_0895cc()
 {
     if (on) {
         Pos16 r[2];
-        f_021720();
+        BeginCallList();
         r[0].x = 0;
         r[0].y = 0;
         r[0].z = 0xffff;
@@ -216,7 +217,7 @@ void CFadeMask::f_0895cc()
         r[1].y = 272;
         r[1].z = 0xffff;
         f_02231c(r, color + alpha);
-        f_021750();
+        EndCallList();
     }
 }
 

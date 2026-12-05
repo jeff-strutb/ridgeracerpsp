@@ -4,6 +4,9 @@
 
 #include <string.h>
 
+int GetLanguage();
+void WaitGraphics();
+
 extern "C" {
 typedef struct SceUtilityMsgDialogParams {
     unsigned int size;
@@ -25,8 +28,6 @@ int sceUtilityMsgDialogInitStart(SceUtilityMsgDialogParams *params);
 int sceUtilityMsgDialogGetStatus(void);
 int sceUtilityMsgDialogUpdate(int n);
 int sceUtilityMsgDialogShutdownStart(void);
-int f_01c260(void);
-void f_021b9c(void);
 }
 
 /* The game's dialog messages, seven languages per message. */
@@ -38,7 +39,7 @@ void f_099718(SceUtilityMsgDialogParams *p, int error)
 {
     memset(p, 0, sizeof *p);
     p->size = sizeof *p;
-    int lang = f_01c260();
+    int lang = GetLanguage();
     if (lang == 6)
         lang = 1;
     p->language = lang;
@@ -59,7 +60,7 @@ void f_0997ac(SceUtilityMsgDialogParams *p, int msg)
 {
     memset(p, 0, sizeof *p);
     p->size = sizeof *p;
-    int lang = f_01c260();
+    int lang = GetLanguage();
     if (lang == 6)
         lang = 1;
     p->language = lang;
@@ -69,7 +70,7 @@ void f_0997ac(SceUtilityMsgDialogParams *p, int msg)
     p->fontThread = 18;
     p->soundThread = 16;
     p->mode = 1;
-    memcpy(p->message, D_1d49f4[msg][f_01c260()], sizeof p->message);
+    memcpy(p->message, D_1d49f4[msg][GetLanguage()], sizeof p->message);
     sceUtilityMsgDialogInitStart(p);
 }
 
@@ -79,7 +80,7 @@ void f_0997ac(SceUtilityMsgDialogParams *p, int msg)
 int f_0998d0(SceUtilityMsgDialogParams *p)
 {
     int r = 0;
-    f_021b9c();
+    WaitGraphics();
     switch (sceUtilityMsgDialogGetStatus()) {
     case 2:
         r = sceUtilityMsgDialogUpdate(1);

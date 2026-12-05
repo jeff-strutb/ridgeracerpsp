@@ -7,10 +7,11 @@
 
 #include <math.h>
 
+void SaveVfpuMatrices(void *);
+void RestoreVfpuMatrices(const void *);
+
 extern "C" {
 int ErrorPrint(const char *fmt, ...);
-void f_028b3c(void *save);
-void f_028b74(void *save);
 void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 }
 
@@ -121,7 +122,7 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
     char save[192];
     unsigned int base;
 
-    f_028b3c(save);
+    SaveVfpuMatrices(save);
     __asm__ volatile(VFPU_BEGIN "lv.q C730, 0(%0)\n\tlv.q C720, 0(%1)" VFPU_END
                      : : "r"(&D_23ffb0), "r"(&D_1d1a80) : "memory");
     *dl++ = *src++;
@@ -174,7 +175,7 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
     *dl++ = 0x0b000000;
     *outEnd = out;
     *dlEnd = dl;
-    f_028b74(save);
+    RestoreVfpuMatrices((const void *)save);
 }
 
 /* A set of shadow polygons (another object file's class): loaded from course data, freed, and

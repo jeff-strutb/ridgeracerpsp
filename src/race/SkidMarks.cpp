@@ -5,6 +5,11 @@
    and the track starts a new one. Closed strips fade with distance from the camera and are
    recycled once the pool runs low. */
 
+struct Matrix;
+void PushTransform();
+void PopTransform();
+void LoadTransform(const Matrix *);
+
 /* A vector unit quadword: three coordinates and a fourth word kept zero. */
 struct Vec4 {
     float x, y, z;
@@ -20,9 +25,6 @@ void free(void *p);
 CInfo *f_02347c(unsigned int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 char *f_021b38(unsigned int size);
-void f_028c70(void);
-void f_028ca8(void);
-void f_028e9c(const Matrix *m);
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
@@ -391,8 +393,8 @@ extern "C" unsigned int *f_035818(SkidMarks *m, char *car, unsigned int *dl, flo
 {
     int i, j;
 
-    f_028c70();
-    f_028e9c((const Matrix *)(car + 288));
+    PushTransform();
+    LoadTransform((const Matrix *)(car + 288));
     dl = f_0249a0(m->tex, dl);
     *dl++ = 0xdf000032;
     *dl++ = 0x21000001;
@@ -427,7 +429,7 @@ extern "C" unsigned int *f_035818(SkidMarks *m, char *car, unsigned int *dl, flo
             if (c->t[j].Drawable())
                 dl = SkidTrackDraw(m, &c->t[j], dl);
         }
-    f_028ca8();
+    PopTransform();
     *dl++ = 0xdbff0006;
     *dl++ = 0xe7000000;
     *dl++ = 0x47470000;

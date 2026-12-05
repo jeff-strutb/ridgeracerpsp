@@ -6,6 +6,9 @@
    the display list commands that draw them. The font texture (0x0a000280) is shared by every
    instance: loaded by the setup function, released by the shutdown one. */
 
+void PushTransform();
+void PopTransform();
+
 struct Glyph;
 struct TextStyle;
 struct CInfo;
@@ -60,11 +63,9 @@ int f_023250(int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
 int Printf(char *buf, int size, const char *fmt, ...);
 Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
-void f_028c70(void);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
 Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
-void f_028ca8(void);
 Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 }
 
@@ -261,13 +262,13 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
     m.m[12] = pos->x;
     m.m[13] = pos->y;
     m.m[14] = pos->z;
-    f_028c70();
+    PushTransform();
     SetIdentityTransform();
     MultiplyTransform(&cam->proj);
     MultiplyTransform(&m);
     Vec3TransformPoint(&a, &c[0]);
     Vec3TransformPoint(&b, &c[1]);
-    f_028ca8();
+    PopTransform();
     if (a.w <= 0.0f)
         return dl;
     Vec3Scale(&a, &a, 1.0f / a.w);

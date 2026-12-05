@@ -3,6 +3,22 @@
    matrices 5 and 6. Setting the view by any of the view projection builders refreshes all
    of it; the box tests at the end test a bounding sphere against the planes in the VFPU. */
 
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Vec4;
+void StoreTransform(Matrix *);
+void PushTransform();
+void PopTransform();
+void LoadTransform(const Matrix *);
+void CopyStack2Top(Matrix *);
+void CopyStack1Top(Matrix *);
+void SetViewMatrix(int, const Matrix *);
+void SetViewport(int, int, int, int);
+void BuildFrustumPlanes(Vec4 *, Vec4 *, float, float, float, float, float);
+
 struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -16,13 +32,7 @@ struct Matrix {
 
 extern "C" {
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
-void f_028c70(void);
-void f_028ca8(void);
 int Vec3Project(Vec4 *out, const Vec4 *in);
-void f_028e9c(const Matrix *m);
-void f_028d94(Matrix *m);
-void f_028dac(Matrix *out);
-void f_028df0(Matrix *out);
 void TransposeRotation(void);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
@@ -34,9 +44,6 @@ void f_0cd90c(const Vec4 *eye, float x, float y, float z);
 void f_0cd9c0(const Vec4 *eye, float x, float y, float z);
 void f_0cda74(const Vec4 *a, const Vec4 *b, float angle);
 void f_0cde70(float s, float aspect, float n, float f);
-void f_0ce068(int type, const Matrix *m);
-void f_0ce084(int x, int y, int w, int h);
-void f_0ce0b0(Matrix *a, Matrix *b, float s, float aspect, float c, float d, float e);
 }
 
 /* A float's bits, for the graphics engine's 24-bit float command arguments. */
@@ -105,10 +112,10 @@ int CView::Project(short *sx, short *sy, float *sz, const Vec4 *p)
     Vec4 v;
     int r;
 
-    f_028c70();
-    f_028e9c(&viewProj);
+    PushTransform();
+    LoadTransform(&viewProj);
     r = Vec3Project(&v, p);
-    f_028ca8();
+    PopTransform();
     if (!r)
         return 0;
     if (1.0f <= v.z)
@@ -186,15 +193,15 @@ void CView::Update()
     Matrix save;
     int i;
 
-    f_028dac(&view);
+    CopyStack2Top(&view);
     fwd[0] = view.m[2];
     fwd[1] = view.m[6];
     fwd[2] = view.m[10];
     UpdateProj();
     Combine(&viewProj);
-    f_0ce0b0(&clipA, &clipB, scale, aspect, halfH, m528, m532);
-    f_028d94(&save);
-    f_028e9c(&view);
+    BuildFrustumPlanes((Vec4 *)&clipA, (Vec4 *)&clipB, scale, aspect, halfH, m528, m532);
+    StoreTransform(&save);
+    LoadTransform(&view);
     TransposeRotation();
     for (i = 0; i < 4; i++) {
         Vec3TransformDirection(&planeA[i], (Vec4 *)&clipA.m[i * 4]);
@@ -203,7 +210,7 @@ void CView::Update()
         planeB[i].w = -Vec3Dot(&planeB[i], &pos);
     }
     LoadClip();
-    f_028e9c(&save);
+    LoadTransform(&save);
 }
 
 /* @implements 0x0cc344 us _ZN5CView10UpdateProj
@@ -211,7 +218,7 @@ void CView::Update()
 void CView::UpdateProj()
 {
     f_0cde70(scale, aspect, zNear, zFar);
-    f_028df0(&proj);
+    CopyStack1Top(&proj);
 }
 
 /* @implements 0x0cc384 us _ZN5CView7Combine
@@ -221,12 +228,12 @@ void CView::Combine(Matrix *out)
 {
     Matrix save;
 
-    f_028d94(&save);
+    StoreTransform(&save);
     SetIdentityTransform();
     MultiplyTransform(&proj);
     MultiplyTransform(&view);
-    f_028d94(out);
-    f_028e9c(&save);
+    StoreTransform(out);
+    LoadTransform(&save);
 }
 
 /* @implements 0x0cc3e4 us _ZN5CView5Apply
@@ -235,9 +242,9 @@ void CView::Combine(Matrix *out)
 void CView::Apply()
 {
     int a = x, b = y, c = w, d = h;
-    f_0ce084(a, b, c, d);
-    f_0ce068(1, &view);
-    f_0ce068(0, &proj);
+    SetViewport(a, b, c, d);
+    SetViewMatrix(1, &view);
+    SetViewMatrix(0, &proj);
     LoadClip();
 }
 

@@ -6,6 +6,11 @@
    short GE command lists that set the render state for model drawing, and the call lists of
    a part's primitives. */
 
+struct Matrix;
+struct Matrix;
+void StoreTransform(Matrix *);
+void LoadTransform(const Matrix *);
+
 #define VFPU_BEGIN ".set push\n\t.set noreorder\n\t"
 #define VFPU_END "\n\t.set pop"
 
@@ -110,8 +115,6 @@ void f_025288(ModelPart *g);
 void f_0252f0(ModelMesh *m);
 void f_025364(ModelPrim *p);
 void f_025590(CModel *m, ModelPart *part);
-void f_028d94(Mat *m);
-void f_028e9c(const Mat *m);
 float *Vec3TransformDirection(float *d, const float *a);
 void f_02546c(CModel *m);
 unsigned int *f_026898(unsigned int *p, PrimList *l, int idx);
@@ -428,7 +431,7 @@ void f_025590(CModel *m, ModelPart *part)
     unsigned int k;
     int i;
 
-    f_028e9c(&m->lightSpace);
+    LoadTransform((const Matrix *)&m->lightSpace);
     lastBone = 0xffff;
     lastEnv = 0xffff;
     for (i = 0; i < 2; i++) {
@@ -452,11 +455,11 @@ void f_025590(CModel *m, ModelPart *part)
         }
         p++;
     }
-    f_028e9c(&m->view);
+    LoadTransform((const Matrix *)&m->view);
     __asm__ volatile(VFPU_BEGIN "lv.s S400, %0\n\tvscl.t C700, C700, S400\n\tvscl.t C710, C710, S400\n\t"
                      "vscl.t C720, C720, S400" VFPU_END
                      : : "m"(D_1a1918) : "memory");
-    f_028d94(&v);
+    StoreTransform((Matrix *)&v);
     *p = 0x3c000000;
     p++;
     *p = 0x3d000000 | F24(&v.m[0]);
@@ -627,7 +630,7 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
     unsigned int k;
     int i, pass, level;
 
-    f_028e9c(&m->lightSpace);
+    LoadTransform((const Matrix *)&m->lightSpace);
     lastBone = 0xffff;
     lastEnv = 0xffff;
     for (i = 0; i < 2; i++) {
@@ -651,11 +654,11 @@ void f_025eb8(CModel *m, ModelPart *part, int fade)
         }
         p++;
     }
-    f_028e9c(&m->view);
+    LoadTransform((const Matrix *)&m->view);
     __asm__ volatile(VFPU_BEGIN "lv.s S400, %0\n\tvscl.t C700, C700, S400\n\tvscl.t C710, C710, S400\n\t"
                      "vscl.t C720, C720, S400" VFPU_END
                      : : "m"(D_1a191c) : "memory");
-    f_028d94(&v);
+    StoreTransform((Matrix *)&v);
     *p = 0x3c000000;
     p++;
     *p = 0x3d000000 | F24(&v.m[0]);

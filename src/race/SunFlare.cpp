@@ -3,6 +3,9 @@
    Each frame it projects the sun onto the screen and, when it is on screen, draws the sun
    sprite and the commands that sample how much of it is hidden behind scenery. */
 
+void BeginCallList();
+void EndCallList();
+
 extern "C" {
 void *sceGeEdramGetAddr(void);
 }
@@ -21,8 +24,6 @@ struct CInfo {
 unsigned char *f_021b38(unsigned int size);
 void *f_021d5c(void);
 unsigned int f_021d38(void);
-void f_021720(void);
-void f_021750(void);
 CInfo *f_023158(int id);
 CInfo *f_02347c(unsigned int id);
 extern "C" unsigned int *f_0249a0(CInfo *info, unsigned int *p);
@@ -114,10 +115,10 @@ void f_0ffb1c(void)
     MapMgr *mm;
     LightSetup *l;
 
-    f_021720();
+    BeginCallList();
     D_27f120 = f_023158(0x0a000005)->vram;
     D_27f124 = D_27f120 - (int)sceGeEdramGetAddr();
-    f_021750();
+    EndCallList();
     mm = &g_mapManager;
     D_27f128 = f_02347c(0x0a000005);
     Copy(&D_27f130, &mm->light.sunDir);

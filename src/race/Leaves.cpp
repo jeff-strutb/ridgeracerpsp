@@ -5,6 +5,11 @@
 
 #include <stdlib.h>
 
+struct Matrix;
+void StoreTransform(Matrix *);
+void PushTransform();
+void PopTransform();
+
 /* The vector unit code is written in assembly with the assembler's reordering off, so it never
    moves an instruction into a following delay slot. */
 #define VFPU_BEGIN ".set push\n\t.set noreorder\n\t"
@@ -24,9 +29,6 @@ extern "C" {
 void *f_125c4c(unsigned int align, unsigned int size);
 CInfo *f_02347c(unsigned int id);
 unsigned int *f_0249a0(CInfo *info, unsigned int *p);
-void f_028c70(void);
-void f_028ca8(void);
-void f_028d94(Matrix *m);
 void SetIdentityTransform(void);
 void RotateX(float a);
 void RotateZ(float a);
@@ -230,7 +232,7 @@ void CLeaves::f_035ff8()
 unsigned int *CLeaves::f_0362a8(unsigned int *p)
 {
     p = f_0249a0(D_240620, p);
-    f_028c70();
+    PushTransform();
     *p++ = 0x1d000000;
     *p++ = 0x21000001;
     *p++ = 0xdf000032;
@@ -251,7 +253,7 @@ unsigned int *CLeaves::f_0362a8(unsigned int *p)
             RotateZ(e->rz.a);
             Scale(190.0f, 1.0f, 532.0f);
             SetTranslation(e->pos.x, e->pos.y, e->pos.z);
-            f_028d94(&m);
+            StoreTransform(&m);
             *p++ = 0x3a000000;
             *p++ = ((m.m[0] >> 8) & 0xffffff) | 0x3b000000;
             *p++ = ((m.m[1] >> 8) & 0xffffff) | 0x3b000000;
@@ -272,7 +274,7 @@ unsigned int *CLeaves::f_0362a8(unsigned int *p)
     }
     step = 0;
     *p++ = 0x1d000001;
-    f_028ca8();
+    PopTransform();
     return p;
 }
 

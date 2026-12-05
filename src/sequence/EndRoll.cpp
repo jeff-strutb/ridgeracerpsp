@@ -5,9 +5,10 @@
 
 #include <string.h>
 
+void BeginCallList();
+void EndCallList();
+
 extern "C" {
-void f_021720(void);
-void f_021750(void);
 void Printf(char *buf, int size, const char *fmt, ...);
 }
 extern char g_logBuffer[];
@@ -88,10 +89,10 @@ int CEndRoll::f_088bd4()
    WHAT IT DOES: Draws one frame of the roll, noting when the script has ended. */
 void CEndRoll::f_088bdc()
 {
-    f_021720();
+    BeginCallList();
     if (f_088f9c())
         done = 1;
-    f_021750();
+    EndCallList();
 }
 
 /* @implements 0x088c1c us f_088c1c

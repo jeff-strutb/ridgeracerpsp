@@ -4,6 +4,9 @@
    into the state bits passed to f_02ea2c, then writes the first display list commands for the
    sprites (through the list cursor of 0x0e79b0) and reports whether the two sound flags are set. */
 
+void BeginCallList();
+void EndCallList();
+
 class CPackage {
 public:
     void *FindFile(const char *name);
@@ -15,11 +18,9 @@ void f_02e264(void *arg);
 void *f_022d00(void *file, int id);
 int FrameMicroseconds(int id);
 int f_02ea2c(int bits);
-void f_021720(void);
 void f_023158(int id);
 void f_118738(int a, int b);
 void f_1166d4(int n);
-void f_021750(void);
 int f_0216d8(void);
 void f_0216e8(void *p);
 void f_02ebc8(void);
@@ -100,11 +101,11 @@ int f_0e7858(void)
     if (v & 0x1000)
         a |= 0x200;
     f_02ea2c(a);
-    f_021720();
+    BeginCallList();
     f_023158(0x5000000);
     f_118738(0, 0);
     f_1166d4(4);
-    f_021750();
+    EndCallList();
     f_0e79b0(f_0216d8());
     f_02ebc8();
     {

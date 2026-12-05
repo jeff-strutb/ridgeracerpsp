@@ -3,6 +3,29 @@
    reads and writes them, builds them (look-at, Euler angle and axis rotations, orthographic and
    perspective projections) and hands them to the graphics engine. */
 
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+struct Matrix;
+void StoreTransform(Matrix *);
+void LoadTransform(const Matrix *);
+void PushStack2();
+void PopStack2();
+void CopyStack2Top(Matrix *);
+void CopyStack1Top(Matrix *);
+Matrix * Stack2Top();
+Matrix * Stack1Top();
+void SetStack2Top(const Matrix *);
+void SetStack1Top(const Matrix *);
+void SetViewMatrix(int, const Matrix *);
+void ProjectionChangedHook(Matrix *);
+
 struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
@@ -28,16 +51,6 @@ static inline void SetNegF(Vec4 *d, const float *s)
 }
 
 extern "C" {
-void f_028cd4(void);
-void f_028ce8(void);
-void f_028d94(Matrix *m);
-void f_028dac(Matrix *out);
-void f_028df0(Matrix *out);
-Matrix *f_028e78(void);
-Matrix *f_028e84(void);
-void f_028e9c(const Matrix *m);
-void f_028eb4(const Matrix *m);
-void f_028ef8(const Matrix *m);
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Cross(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
@@ -47,30 +60,28 @@ Matrix *RotationMatrixAxisInverse(Matrix *m, const Vec4 *axis, float angle);
 Matrix *EulerMatrixXYZ(Matrix *m, float x, float y, float z);
 Matrix *EulerMatrixYXZ(Matrix *m, float x, float y, float z);
 float TanRational(float a);
-void f_0ce068(int type, const Matrix *m);
-void f_0ce0a8(Matrix *m);
 }
 
 /* @implements 0x0cd4b4 us f_0cd4b4
    WHAT IT DOES: Copies the view matrix out. */
 void f_0cd4b4(Matrix *out)
 {
-    f_028dac(out);
+    CopyStack2Top(out);
 }
 
 /* @implements 0x0cd4d0 us f_0cd4d0
    WHAT IT DOES: Sets the view matrix and hands it to the graphics engine. */
 void f_0cd4d0(const Matrix *m)
 {
-    f_028eb4(m);
-    f_0ce068(1, m);
+    SetStack2Top(m);
+    SetViewMatrix(1, m);
 }
 
 /* @implements 0x0cd500 us f_0cd500
    WHAT IT DOES: Hands the current view matrix to the graphics engine. */
 void f_0cd500(void)
 {
-    f_0ce068(1, f_028e78());
+    SetViewMatrix(1, Stack2Top());
 }
 
 #define VIEW_WORD(k) *p = (m[k] >> 8) | 0x3d000000; p++;
@@ -81,7 +92,7 @@ void f_0cd500(void)
    word. */
 unsigned int *f_0cd528(unsigned int *p)
 {
-    const unsigned int *m = (const unsigned int *)f_028e78();
+    const unsigned int *m = (const unsigned int *)Stack2Top();
     *p = 0x3c000000;
     p++;
     VIEW_WORD(0) VIEW_WORD(1) VIEW_WORD(2)
@@ -95,14 +106,14 @@ unsigned int *f_0cd528(unsigned int *p)
    WHAT IT DOES: Pushes the view matrix stack. */
 void f_0cd650(void)
 {
-    f_028cd4();
+    PushStack2();
 }
 
 /* @implements 0x0cd66c us f_0cd66c
    WHAT IT DOES: Pops the view matrix stack. */
 void f_0cd66c(void)
 {
-    f_028ce8();
+    PopStack2();
 }
 
 /* Sets all sixteen entries of a matrix. */
@@ -140,15 +151,15 @@ static inline __attribute__((always_inline)) void LookAt(const Vec4 *eye, Vec4 *
     Vec3Cross(&side, up, dir);
     Vec3Normalize(&side, &side);
     Vec3Cross(&top, dir, &side);
-    m = f_028e78();
+    m = Stack2Top();
     SetMatrix(m, side.x, top.x, dir->x, 0.0f,
               side.y, top.y, dir->y, 0.0f,
               side.z, top.z, dir->z, 0.0f,
               0.0f, 0.0f, 0.0f, 1.0f);
-    f_028d94(&save);
-    f_028e9c(m);
+    StoreTransform(&save);
+    LoadTransform(m);
     Vec3TransformPoint(&t, eye);
-    f_028e9c(&save);
+    LoadTransform(&save);
     SetNeg((Vec4 *)&m->m[12], &t);
 }
 
@@ -193,13 +204,13 @@ void f_0cd90c(const Vec4 *eye, float x, float y, float z)
 {
     Matrix save;
     Vec4 t;
-    Matrix *m = f_028e78();
+    Matrix *m = Stack2Top();
 
     EulerMatrixXYZ(m, x, y, z);
-    f_028d94(&save);
-    f_028e9c(m);
+    StoreTransform(&save);
+    LoadTransform(m);
     Vec3TransformDirection(&t, eye);
-    f_028e9c(&save);
+    LoadTransform(&save);
     SetNegF((Vec4 *)&m->m[12], &t.x);
 }
 
@@ -210,13 +221,13 @@ void f_0cd9c0(const Vec4 *eye, float x, float y, float z)
 {
     Matrix save;
     Vec4 t;
-    Matrix *m = f_028e78();
+    Matrix *m = Stack2Top();
 
     EulerMatrixYXZ(m, x, y, z);
-    f_028d94(&save);
-    f_028e9c(m);
+    StoreTransform(&save);
+    LoadTransform(m);
     Vec3TransformDirection(&t, eye);
-    f_028e9c(&save);
+    LoadTransform(&save);
     SetNegF((Vec4 *)&m->m[12], &t.x);
 }
 
@@ -233,13 +244,13 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
 
     Vec3Sub(&axis, a, b);
     Vec3Normalize(&axis, &axis);
-    m = f_028e78();
+    m = Stack2Top();
     RotationMatrixAxisInverse(m, &axis, angle);
     Vec4 up = D_1adaf0;
-    f_028d94(&save);
-    f_028e9c(m);
+    StoreTransform(&save);
+    LoadTransform(m);
     Vec3TransformDirection(&up, &up);
-    f_028e9c(&save);
+    LoadTransform(&save);
 }
 
 /* @draft 0x0cdb2c us f_0cdb2c
@@ -254,7 +265,7 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
    load is not identified; no change made. */
 Matrix *f_0cdb2c(Matrix *out)
 {
-    Matrix *m = f_028e78();
+    Matrix *m = Stack2Top();
     SetMatrix(out, m->m[0], m->m[4], m->m[8], 0.0f,
               m->m[1], m->m[5], m->m[9], 0.0f,
               m->m[2], m->m[6], m->m[10], 0.0f,
@@ -280,22 +291,22 @@ Matrix *f_0cdbc4(const Matrix *m, Matrix *out)
    WHAT IT DOES: Copies the projection matrix out. */
 void f_0cdc3c(Matrix *out)
 {
-    f_028df0(out);
+    CopyStack1Top(out);
 }
 
 /* @implements 0x0cdc58 us f_0cdc58
    WHAT IT DOES: Sets the projection matrix and hands it to the graphics engine. */
 void f_0cdc58(const Matrix *m)
 {
-    f_028ef8(m);
-    f_0ce068(0, m);
+    SetStack1Top(m);
+    SetViewMatrix(0, m);
 }
 
 /* @implements 0x0cdc88 us f_0cdc88
    WHAT IT DOES: Hands the current projection matrix to the graphics engine. */
 void f_0cdc88(void)
 {
-    f_0ce068(0, f_028e84());
+    SetViewMatrix(0, Stack1Top());
 }
 
 /* @implements 0x0cdcb0 us f_0cdcb0
@@ -310,7 +321,7 @@ void f_0cdcb0(float l, float r, float b, float t, float n, float f)
     float ty = -(t + b) / (t - b);
     float tz = -(f + n) / (f - n);
 
-    SetMatrix(f_028e84(), sx, 0.0f, 0.0f, 0.0f,
+    SetMatrix(Stack1Top(), sx, 0.0f, 0.0f, 0.0f,
               0.0f, sy, 0.0f, 0.0f,
               0.0f, 0.0f, sz, 0.0f,
               tx, ty, tz, 1.0f);
@@ -328,12 +339,12 @@ void f_0cdd90(float fov, float aspect, float n, float f)
     ta = t * aspect;
     A = -(f + n) / (f - n);
     B = f * -2.0f * n / (f - n);
-    m = f_028e84();
+    m = Stack1Top();
     SetMatrix(m, 1.0f / ta, 0.0f, 0.0f, 0.0f,
               0.0f, 1.0f / t, 0.0f, 0.0f,
               0.0f, 0.0f, A, -1.0f,
               0.0f, 0.0f, B, 0.0f);
-    f_0ce0a8(m);
+    ProjectionChangedHook(m);
 }
 
 /* @implements 0x0cde70 us f_0cde70
@@ -347,12 +358,12 @@ void f_0cde70(float s, float aspect, float n, float f)
     sx = 1.0f / (1.0f / s * aspect);
     A = -(f + n) / (f - n);
     B = f * -2.0f * n / (f - n);
-    m = f_028e84();
+    m = Stack1Top();
     SetMatrix(m, sx, 0.0f, 0.0f, 0.0f,
               0.0f, s, 0.0f, 0.0f,
               0.0f, 0.0f, A, -1.0f,
               0.0f, 0.0f, B, 0.0f);
-    f_0ce0a8(m);
+    ProjectionChangedHook(m);
 }
 
 /* @implements 0x0cdf38 us f_0cdf38
@@ -370,7 +381,7 @@ void f_0cdf38(float a, float b, float c, float d, float e, float g, float n, flo
     A = -(f + n) / (f - n);
     B = f * -2.0f * n / (f - n);
     d = d - c;
-    mm = f_028e84();
+    mm = Stack1Top();
     m = mm->m;
     m[10] = A;
     m[11] = -1.0f;
@@ -381,5 +392,5 @@ void f_0cdf38(float a, float b, float c, float d, float e, float g, float n, flo
     m[0] = 1.0f / tb * c;
     m[8] = d + 1.0f;
     m[9] = e - 1.0f;
-    f_0ce0a8(mm);
+    ProjectionChangedHook(mm);
 }

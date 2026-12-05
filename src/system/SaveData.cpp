@@ -7,6 +7,9 @@
 #include <string.h>
 #include "psp/kernel.h"
 
+int GetLanguage();
+void WaitGraphics();
+
 extern "C" {
 int sceIoDevctl(const char *dev, unsigned int cmd, void *indata, int inlen, void *outdata, int outlen);
 int sceUtilitySavedataInitStart(void *params);
@@ -16,9 +19,7 @@ int sceUtilitySavedataShutdownStart(void);
 }
 
 int f_006024(int arg1, int arg2, void *common);
-int f_01c260(void);
 const char *f_10bdac(void);
-void f_021b9c(void);
 
 /* The part of the main loop job this object file reads: a flag byte set while the game is
    held (the system menu or a suspend) and the utility dialog must not be advanced. */
@@ -152,7 +153,7 @@ void CSaveData::f_00612c()
 
     memset(&param, 0, sizeof(param));
     param.size = sizeof(param);
-    language = f_01c260();
+    language = GetLanguage();
     if (language == 6)
         language = 1;
     param.language = language;
@@ -365,7 +366,7 @@ int CSaveData::f_006680()
 
     if (g_mainLoopJob->held)
         return 0;
-    f_021b9c();
+    WaitGraphics();
     r = 0;
     switch (sceUtilitySavedataGetStatus()) {
     case 1:

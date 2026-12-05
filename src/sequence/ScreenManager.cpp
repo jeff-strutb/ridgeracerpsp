@@ -5,6 +5,8 @@
    copied into them, the message text package and the loading screen; its static constructor
    and destructor build and tear them all down. */
 
+void StartMenuMusic(void *, int, int);
+
 class CPackage;
 class CSequence {
 public:
@@ -21,7 +23,6 @@ void f_08a998(void);
 void f_092d10(void);
 void f_09299c(void);
 void f_096408(void *);
-void f_097680(void *, int, int);
 
 void f_07183c(void *);
 void f_071d18(void *);
@@ -663,7 +664,7 @@ void ScreenMgr::f_018784()
         layer->f_06c954(D_233ae4, D_233ae8);
     } else {
         layer->v4(pkg->FindFile("SwgTex"));
-        f_097680(g_menuBgm, 8, -1);
+        StartMenuMusic(g_menuBgm, 8, -1);
     }
     switch (kind) {
     case 10:

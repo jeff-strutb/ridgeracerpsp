@@ -3,7 +3,9 @@
    handles the pad (skip, camera change), switches between the replay cameras and drives the
    replay's mode handlers, which the race sequence calls through a table of member pointers. */
 
-void *f_005c34(char *seq, const char *name);
+struct CSequence;
+void * SendNamedEvent(CSequence *, const char *);
+
 extern char g_sequence[];
 
 namespace Controller {
@@ -310,7 +312,7 @@ extern "C" void f_07edd4(Replay *r);
    and returns its length in units of five frames. */
 extern "C" int f_07df70(Replay *r)
 {
-    ReplayInfo *info = (ReplayInfo *)f_005c34(g_sequence, "Replay");
+    ReplayInfo *info = (ReplayInfo *)SendNamedEvent((CSequence *)g_sequence, "Replay");
     r->info = info;
     return info->length / 5;
 }
@@ -381,7 +383,7 @@ extern "C" void f_07dff0(Replay *r, ReplayView *view, void *p2, ReplayCar *car, 
     r->m3352 = view;
     r->m3360 = 0;
     if (info == 0)
-        r->info = (ReplayInfo *)f_005c34(g_sequence, "Replay");
+        r->info = (ReplayInfo *)SendNamedEvent((CSequence *)g_sequence, "Replay");
     else
         r->info = info;
     view->m572 = 0;

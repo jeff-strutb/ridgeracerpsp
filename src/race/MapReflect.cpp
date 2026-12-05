@@ -5,10 +5,11 @@
 
 #include <math.h>
 
+void PushTransform();
+void PopTransform();
+
 extern "C" {
 void *f_021b38(unsigned int size);
-void f_028c70(void);
-void f_028ca8(void);
 unsigned int *f_0249a0(void *tex, unsigned int *p);
 unsigned int *WriteDitherCourse(unsigned int *p);
 void f_02b854(int reflect, void *buf, unsigned int *p, void *mesh, void **bufp, unsigned int **pp);
@@ -275,7 +276,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
     int lastTex, group, reflect, step;
     unsigned int code;
 
-    f_028c70();
+    PushTransform();
     pos = *view;
     tm = (float *)((int)D_1d1a1c | 0x40000000);
     tm[10] = 0;
@@ -368,7 +369,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
     p[3] = 0xe9000000;
     p[2] = 0x20000001;
     p += 4;
-    f_028ca8();
+    PopTransform();
     return p;
 }
 

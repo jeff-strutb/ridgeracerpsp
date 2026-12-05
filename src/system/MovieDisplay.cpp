@@ -5,6 +5,9 @@
 
 #include "psp/kernel.h"
 
+void BeginCallList();
+void EndCallList();
+
 extern "C" {
 SceUID sceKernelCreateSema(const char *name, unsigned int attr, int init, int max, void *opt);
 int sceKernelDeleteSema(SceUID sema);
@@ -18,8 +21,6 @@ void free(void *p);
 }
 
 void *f_125c4c(unsigned int align, unsigned int size);
-void f_021720(void);
-void f_021750(void);
 void f_021e20(int psm, unsigned int fill);
 void f_022ac8(int psm, int sx, int sy, int height, int width, int srcw, void *src, int dx, int dy);
 
@@ -151,9 +152,9 @@ int CMovieDisplay::Push()
 int CMovieDisplay::Show()
 {
     void *buf = bufs[(*write + 1) % *count];
-    f_021720();
+    BeginCallList();
     f_022ac8(3, 0, 0, 272, 480, 512, buf, 0, 0);
-    f_021750();
+    EndCallList();
     D_1d47a8 = !D_1d47a8;
     if (D_1d47a8) {
         sceKernelWaitSema(lock, 1, 0);

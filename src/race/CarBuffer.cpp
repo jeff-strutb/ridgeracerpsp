@@ -5,6 +5,11 @@
    resets the state, sets a car up from its database record and loads its model, colour table,
    hit model and dynamics data by the record's type. */
 
+struct CSequence;
+struct Matrix;
+void * SendNamedEvent(CSequence *, const char *);
+void StoreTransform(Matrix *);
+
 class CPackage;
 class CSequence {
 public:
@@ -34,8 +39,6 @@ void f_0a6f88(void *m);
 void f_0a6fac(void *m);
 void CCarModelC1Ev(void *m);
 void SetIdentityTransform(void);
-void f_028d94(void *m);
-void *f_005c34(void *loader, const char *name);
 void f_026bc8(void *res, int r, int g, int b);
 void f_100ef8(void *car);
 }
@@ -604,7 +607,7 @@ void CCarBufferPSP::f_0ecc4c()
     m1740 = 0;
     SetIdentityTransform();
     Mat view;
-    f_028d94(&view);
+    StoreTransform((Matrix *)&view);
     for (i = 0; i < 9; i++)
         m576[i] = view;
     Mat43p id;
@@ -713,14 +716,14 @@ void CCarBufferPSP::f_0ed58c()
     case 0x2002:
         memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Mdl%d", g_cellValue[0]);
-        mdl = f_005c34(g_sequence, D_240768);
+        mdl = SendNamedEvent((CSequence *)g_sequence, D_240768);
         sprintf(D_240768, "Clut%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
-        clut = f_005c34(g_sequence, D_240768);
+        clut = SendNamedEvent((CSequence *)g_sequence, D_240768);
         memcpy(g_cellValue, ((DB::CDataBase *)&D_240740)->Get("PanelType", name.rec, 0, 0), D_1a2120);
         sprintf(D_240768, "Hit%d", g_cellValue[0]);
-        hit = f_005c34(g_sequence, D_240768);
+        hit = SendNamedEvent((CSequence *)g_sequence, D_240768);
         sprintf(D_240768, "Dyn%d", ((DB::CDataBase *)&D_240740)->Find(name.rec, D_240740.index, D_240740.count));
-        dyn = f_005c34(g_sequence, D_240768);
+        dyn = SendNamedEvent((CSequence *)g_sequence, D_240768);
         break;
     case 0x4001:
         sprintf(D_240768, "%s_S", rec);

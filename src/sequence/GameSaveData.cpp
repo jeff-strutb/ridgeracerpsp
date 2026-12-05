@@ -8,16 +8,18 @@
 
 #include <stdio.h>
 
+struct CSequence;
+int GetLanguage();
+int FindFileIndex(const char *, const char *);
+void * SendNamedEvent(CSequence *, const char *);
+
 extern "C" {
 int sceRtcGetCurrentTick(unsigned long long *tick);
 }
 
-int f_01c260(void);
 const char *f_01c26c(const char *name);
 void f_00d354(void *log, int level, const char *fmt, ...);
 extern "C" void f_00600c(void);
-int f_00222c(const char *name, const char *package);
-void *f_005c34(void *loader, const char *name);
 void f_01c7a4(void *sound, int channel, int volume);
 
 extern char D_245178[];
@@ -425,7 +427,7 @@ int CSaveStream::f_0193a8()
    it. */
 const char *System::CSaveDataBase::f_019494()
 {
-    return D_1d1654[f_01c260()];
+    return D_1d1654[GetLanguage()];
 }
 
 /* @implements 0x0194c4 us f_0194c4
@@ -453,7 +455,7 @@ int f_0194c4(void)
    language. */
 const char *Sequence::CGameSaveData::Text1()
 {
-    return D_1d1670[f_01c260()];
+    return D_1d1670[GetLanguage()];
 }
 
 /* @implements 0x01954c us _ZN8Sequence13CGameSaveData5Text2
@@ -461,7 +463,7 @@ const char *Sequence::CGameSaveData::Text1()
    language. */
 const char *Sequence::CGameSaveData::Text2()
 {
-    return D_1d16c4[f_01c260()];
+    return D_1d16c4[GetLanguage()];
 }
 
 /* @implements 0x01957c us _ZN8Sequence13CGameSaveDataC2Ev
@@ -572,7 +574,7 @@ void Sequence::CGameSaveData::f_0196cc()
     m15712 = 1;
     int idx = D_1e8ec4.Rand() % 10;
     f_019994(D_1d16e0[idx]);
-    if (f_01c260() == 6)
+    if (GetLanguage() == 6)
         m15728 = 1;
     else
         m15728 = 0;
@@ -765,7 +767,7 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     s->Get32(m15752);
     s->cur = start + 0x3f00;
     m14868 = 0;
-    if (f_01c260() == 6)
+    if (GetLanguage() == 6)
         m15728 = 1;
     else
         m15728 = 0;
@@ -776,7 +778,7 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
    WHAT IT DOES: Returns the replay's title for the save dialog, in the console's language. */
 const char *Sequence::CReplaySaveData::Text1()
 {
-    return D_1d168c[f_01c260()];
+    return D_1d168c[GetLanguage()];
 }
 
 /* @implements 0x01a788 us _ZN8Sequence15CReplaySaveData5Text2
@@ -784,7 +786,7 @@ const char *Sequence::CReplaySaveData::Text1()
    language. */
 const char *Sequence::CReplaySaveData::Text2()
 {
-    return D_1d16c4[f_01c260()];
+    return D_1d16c4[GetLanguage()];
 }
 
 /* @implements 0x01a7b8 us _ZN8Sequence15CReplaySaveData4Size
@@ -856,10 +858,10 @@ void MemoryStick::f_01a91c(bool automatic)
 {
     char detail[1024];
 
-    if (f_01c260() == 6)
-        sprintf(detail, D_1d16c4[f_01c260()], D_233f70.name, (int)(D_233f70.m15680 / 1609.34f));
+    if (GetLanguage() == 6)
+        sprintf(detail, D_1d16c4[GetLanguage()], D_233f70.name, (int)(D_233f70.m15680 / 1609.34f));
     else
-        sprintf(detail, D_1d16c4[f_01c260()], D_233f70.name, D_233f70.m15680 / 1000);
+        sprintf(detail, D_1d16c4[GetLanguage()], D_233f70.name, D_233f70.m15680 / 1000);
     stream = new CSaveStream;
     stream->f_0191c4(0x4000);
     stream->f_019264(&D_233f70);
@@ -870,13 +872,13 @@ void MemoryStick::f_01a91c(bool automatic)
     D_1e38f4.f_0061b0(D_233f70.f_019494(), D_233f70.Text1(), detail);
     void *p, *q;
     p = D_2301d4.FindFile("Icon0");
-    int icon0 = f_00222c("Icon0", f_01c26c("MainMenuSwg"));
+    int icon0 = FindFileIndex("Icon0", f_01c26c("MainMenuSwg"));
     D_1e38f4.f_006260(p, D_1c0614[icon0].size);
     p = D_2301d4.FindFile("Icon1");
-    int icon1 = f_00222c("Icon1", f_01c26c("MainMenuSwg"));
+    int icon1 = FindFileIndex("Icon1", f_01c26c("MainMenuSwg"));
     D_1e38f4.f_006274(p, D_1c0614[icon1].size);
     q = D_2301d4.FindFile("Pic");
-    int pic = f_00222c("Pic", f_01c26c("MainMenuSwg"));
+    int pic = FindFileIndex("Pic", f_01c26c("MainMenuSwg"));
     D_1e38f4.f_006288(q, D_1c0614[pic].size);
     D_1e38f4.f_00629c();
     if (automatic)
@@ -1007,14 +1009,14 @@ void MemoryStick::f_01afa8()
     unsigned char *buf = stream->buf;
     D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
     D_1e38f4.f_0061b0(D_23bab4.f_019494(), D_23bab4.Text1(), replayText);
-    p = f_005c34(ld, "RIcon0");
-    int icon0 = f_00222c("RIcon0", f_01c26c("ResultMenu"));
+    p = SendNamedEvent((CSequence *)ld, "RIcon0");
+    int icon0 = FindFileIndex("RIcon0", f_01c26c("ResultMenu"));
     D_1e38f4.f_006260(p, D_1c0614[icon0].size);
-    p = f_005c34(ld, "RIcon1");
-    int icon1 = f_00222c("RIcon1", f_01c26c("ResultMenu"));
+    p = SendNamedEvent((CSequence *)ld, "RIcon1");
+    int icon1 = FindFileIndex("RIcon1", f_01c26c("ResultMenu"));
     D_1e38f4.f_006274(p, D_1c0614[icon1].size);
-    q = f_005c34(ld, "Pic");
-    int pic = f_00222c("Pic", f_01c26c("ResultMenu"));
+    q = SendNamedEvent((CSequence *)ld, "Pic");
+    int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
     D_1e38f4.f_006288(q, D_1c0614[pic].size);
     D_1e38f4.f_00629c();
     D_1e38f4.f_0064dc(100, 99);
@@ -1135,16 +1137,16 @@ void MemoryStick::f_01b4e8(int slot)
     unsigned char *buf = stream->buf;
     D_1e38f4.f_0061a0(buf, 0x4000, stream->f_019280());
     const char *title = D_23bab4.f_019494();
-    D_1e38f4.f_0061b0(title, D_1d16a8[f_01c260()], replayText);
+    D_1e38f4.f_0061b0(title, D_1d16a8[GetLanguage()], replayText);
     void *p, *q;
-    p = f_005c34(ld, "GIcon0");
-    int icon0 = f_00222c("GIcon0", f_01c26c("ResultMenu"));
+    p = SendNamedEvent((CSequence *)ld, "GIcon0");
+    int icon0 = FindFileIndex("GIcon0", f_01c26c("ResultMenu"));
     D_1e38f4.f_006260(p, D_1c0614[icon0].size);
-    p = f_005c34(ld, "GIcon1");
-    int icon1 = f_00222c("GIcon1", f_01c26c("ResultMenu"));
+    p = SendNamedEvent((CSequence *)ld, "GIcon1");
+    int icon1 = FindFileIndex("GIcon1", f_01c26c("ResultMenu"));
     D_1e38f4.f_006274(p, D_1c0614[icon1].size);
-    q = f_005c34(ld, "Pic");
-    int pic = f_00222c("Pic", f_01c26c("ResultMenu"));
+    q = SendNamedEvent((CSequence *)ld, "Pic");
+    int pic = FindFileIndex("Pic", f_01c26c("ResultMenu"));
     D_1e38f4.f_006288(q, D_1c0614[pic].size);
     D_1e38f4.f_0063fc(slot + 200);
     D_1e38f4.f_006664();
@@ -1192,7 +1194,7 @@ void MemoryStick::f_01b7d4(int slot)
     D_1e38f4.f_00612c();
     D_1e38f4.f_0061a0(stream->buf, 0x80000, 0x80000);
     const char *title = D_23bab4.f_019494();
-    D_1e38f4.f_0061b0(title, D_1d16a8[f_01c260()], D_23bab4.Text2());
+    D_1e38f4.f_0061b0(title, D_1d16a8[GetLanguage()], D_23bab4.Text2());
     D_1e38f4.f_006260(0, 0);
     D_1e38f4.f_006274(0, 0);
     D_1e38f4.f_006288(0, 0);

@@ -4,6 +4,9 @@
    and draws every car in that order: a stencil pass, the models with their colour fade by
    distance, the light trails and the lamp flares, and then the rivals' names. */
 
+struct Matrix;
+void LoadTransform(const Matrix *);
+
 #define VFPU_BEGIN ".set push\n\t.set noreorder\n\t"
 #define VFPU_END "\n\t.set pop"
 
@@ -56,7 +59,6 @@ struct CarModel {
 };
 
 extern "C" {
-void f_028e9c(const Mat *m);
 unsigned int *f_0251b4(unsigned int *p);
 unsigned int *f_025264(unsigned int *p);
 unsigned int *f_025068(unsigned int *p);
@@ -242,7 +244,7 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
     CarModel *car;
     CarEntry *e;
 
-    f_028e9c(&view->proj);
+    LoadTransform((const Matrix *)&view->proj);
     __asm__ volatile("lv.q C100.q, %0" : : "m"(k));
     for (i = 0; i < n; i++) {
         car = entries[i].car;

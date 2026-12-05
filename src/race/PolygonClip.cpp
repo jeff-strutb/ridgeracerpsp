@@ -5,6 +5,9 @@
    the parts inside. The object files also keep the camera position, a view direction and a
    scale used to push distant vertices along that direction. */
 
+void SaveVfpuMatrices(void *);
+void RestoreVfpuMatrices(const void *);
+
 /* A plane: normal and distance. */
 struct Plane {
     float x, y, z, w;
@@ -621,8 +624,6 @@ void f_02b848(float s)
 }
 
 extern "C" {
-void f_028b3c(void *save);
-void f_028b74(const void *save);
 }
 void Vec3Scale(Vector4 *out, const Vector4 *in, float t);
 
@@ -653,7 +654,7 @@ void f_02b854(int mode, StripVertex *out, unsigned int *dl, const unsigned int *
     Vector4 cam;
     unsigned int c;
 
-    f_028b3c(save);
+    SaveVfpuMatrices(save);
     *dl++ = *cmds++;
     *dl++ = *cmds++;
     *dl++ = *cmds++;
@@ -761,5 +762,5 @@ void f_02b854(int mode, StripVertex *out, unsigned int *dl, const unsigned int *
     } while ((*cmds >> 24) != 11);
     *outEnd = out;
     *dlEnd = dl;
-    f_028b74(save);
+    RestoreVfpuMatrices(save);
 }

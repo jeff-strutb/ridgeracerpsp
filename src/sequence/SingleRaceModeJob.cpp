@@ -8,6 +8,29 @@
 
 #include <string.h>
 
+struct CSequence;
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct MemoryStick;
+struct ScreenMgr;
+struct ScreenMgr;
+struct ScreenMgr;
+int GetLanguage();
+int SendNamedEvent(CSequence *, const char *);
+int Succeeded(MemoryStick *);
+void StartSave(MemoryStick *, int);
+int StepSave(MemoryStick *);
+void StartVerify(MemoryStick *);
+int StepVerify(MemoryStick *);
+void UpdateScreens(ScreenMgr *);
+void ShowLoadingScreen(ScreenMgr *);
+void RestartLoadingScreen(ScreenMgr *);
+void OpenErrorDialog(void *, int);
+void OpenMessageDialog(void *, int);
+int StepDialog(void *);
+
 class CPackage {
 public:
     int FindFile(const char *name);
@@ -143,9 +166,6 @@ struct ScreenMgr {
 };
 extern ScreenMgr g_screenManager;
 extern "C" {
-void f_018b48(ScreenMgr *);
-void f_017bfc(ScreenMgr *);
-void f_017c88(ScreenMgr *);
 }
 
 /* The memory stick state. */
@@ -161,16 +181,11 @@ struct MemoryStick {
 };
 extern MemoryStick g_memoryStick;
 extern "C" {
-int f_01a900(MemoryStick *);
-void f_01a91c(MemoryStick *, int);
-int f_01abf4(MemoryStick *);
 int f_01b1ac(MemoryStick *);
 int f_01b6fc(MemoryStick *);
 int f_01b91c(MemoryStick *);
 void f_01ba4c(MemoryStick *);
 int f_01ba88(MemoryStick *);
-void f_01bb3c(MemoryStick *);
-int f_01bc5c(MemoryStick *);
 }
 
 /* The wireless link. */
@@ -179,9 +194,6 @@ struct Link {
 };
 extern Link g_msgDialog;
 extern "C" {
-void f_099718(Link *, int);
-void f_0997ac(Link *, int);
-int f_0998d0(Link *);
 }
 
 /* The debug log; its print is compiled out. */
@@ -512,7 +524,6 @@ void f_003150(char *seq, int i, Row *p);
 void f_0030c8(char *seq, int n);
 void f_0030f4(char *seq);
 void f_00578c(char *seq);
-int f_005c34(char *seq, const char *name);
 struct Elem280;
 Elem280 *f_005a38(char *seq, const char *name);
 void f_014cf8(int a, int b);
@@ -520,7 +531,6 @@ void f_014dd0(int a, int b);
 void f_014ec8(int a);
 int f_0151f4(void);
 int f_0151e8(void);
-int f_01c260(void);
 void f_01afa8(MemoryStick *);
 void f_01b4e8(MemoryStick *, int slot);
 int sprintf(char *, const char *, ...);
@@ -883,7 +893,7 @@ int Sequence::CSingleRaceModeJob::Step()
             f_016168();
         break;
     default:
-        f_018b48(&g_screenManager);
+        UpdateScreens(&g_screenManager);
         break;
     }
     return 0;
@@ -1050,10 +1060,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             D_1edf54 = 0;
             CarModels m;
             m.Reset();
-            m.mdl = f_005c34(g_sequence, "Mdl");
-            m.tex = f_005c34(g_sequence, "Tex");
-            m.clut = f_005c34(g_sequence, "Clut");
-            m.ref = f_005c34(g_sequence, "Ref");
+            m.mdl = SendNamedEvent((CSequence *)g_sequence, "Mdl");
+            m.tex = SendNamedEvent((CSequence *)g_sequence, "Tex");
+            m.clut = SendNamedEvent((CSequence *)g_sequence, "Clut");
+            m.ref = SendNamedEvent((CSequence *)g_sequence, "Ref");
             g_screenManager.layer->v2(&m, 0);
         }
     }
@@ -1085,9 +1095,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
             D_1edf60 = 0;
             CourseModels m;
             m.Reset();
-            m.mdl = f_005c34(g_sequence, "Mdl");
-            m.tex = f_005c34(g_sequence, "Tex");
-            m.clut = f_005c34(g_sequence, "Clut");
+            m.mdl = SendNamedEvent((CSequence *)g_sequence, "Mdl");
+            m.tex = SendNamedEvent((CSequence *)g_sequence, "Tex");
+            m.clut = SendNamedEvent((CSequence *)g_sequence, "Clut");
             Elem280 *e = f_005a38(g_sequence, "Course");
             m.model = ((CPackage *)e)->FindFile("Model");
             m.texVram = ((CPackage *)e)->FindFile("TexVram");
@@ -1225,7 +1235,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState9MenuScreen()
     } else if (!f_0056d0(g_sequence)) {
         queue.push(2);
     }
-    f_017bfc(&g_screenManager);
+    ShowLoadingScreen(&g_screenManager);
 }
 
 /* @implements 0x00aa10 us SingleRaceState10ScreenAndMusic
@@ -1236,13 +1246,13 @@ void Sequence::CSingleRaceModeJob::SingleRaceState10ScreenAndMusic()
     if (frames == 1) {
         f_0156d4();
         f_005554(g_sequence, 1);
-        f_017bfc(&g_screenManager);
+        ShowLoadingScreen(&g_screenManager);
     } else if (!f_0056d0(g_sequence)) {
-        f_017c88(&g_screenManager);
+        RestartLoadingScreen(&g_screenManager);
         StartRaceRules();
         queue.push(2);
     } else {
-        f_017bfc(&g_screenManager);
+        ShowLoadingScreen(&g_screenManager);
     }
 }
 
@@ -1575,9 +1585,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
    megabyte buffer and builds the race data in it, and moves on. */
 void Sequence::CSingleRaceModeJob::SingleRaceState25BuildRaceData()
 {
-    f_017bfc(&g_screenManager);
+    ShowLoadingScreen(&g_screenManager);
     if (g_screenManager.Ready()) {
-        f_017c88(&g_screenManager);
+        RestartLoadingScreen(&g_screenManager);
         m16020 = 0x80000;
         m16016 = new char[0x80000];
         f_016348(m16016, &m16024, &m16020);
@@ -1727,12 +1737,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
     int size = s_cellSize[1];
     memcpy(g_cellValue, p, size);
     if (g_cellValue[0] == 7) {
-        const char **fmt = &D_1d12d8[f_01c260()];
+        const char **fmt = &D_1d12d8[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         sprintf(D_1edf84, *fmt, name, D_240740.Field("CarFullName", carRow.rec),
                 minutes, s, ms);
     } else {
-        const char **fmt = &D_1d12f4[f_01c260()];
+        const char **fmt = &D_1d12f4[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         memcpy(g_cellValue, D_240740.Field("Class", carRow.rec), size);
         int cls = g_cellValue[0];
@@ -1787,12 +1797,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
     int s = secs % 60;
     memcpy(g_cellValue, D_240740.Field("Class", car.rec), size);
     if (g_cellValue[0] == 7) {
-        const char **fmt = &D_1d12d8[f_01c260()];
+        const char **fmt = &D_1d12d8[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         sprintf(D_1edf84, *fmt, name, D_240740.Field("CarFullName", car.rec),
                 minutes, s, ms);
     } else {
-        const char **fmt = &D_1d12f4[f_01c260()];
+        const char **fmt = &D_1d12f4[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         memcpy(g_cellValue, D_240740.Field("Class", car.rec), size);
         int cls = g_cellValue[0];
@@ -1850,7 +1860,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
 void Sequence::CSingleRaceModeJob::SingleRaceState8ReadGhostDone()
 {
     if (f_01b91c(&g_memoryStick)) {
-        if (f_01a900(&g_memoryStick))
+        if (Succeeded(&g_memoryStick))
             g_logBuffer.Printf(4, "GhostLoad: %d\n", f_01730c(D_1ee084, g_memoryStick.m32));
         else
             f_014950();
@@ -1888,7 +1898,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState37Idle()
    WHAT IT DOES: Starts a memory stick operation. */
 void Sequence::CSingleRaceModeJob::SingleRaceState38StickOpBegin()
 {
-    f_01bb3c(&g_memoryStick);
+    StartVerify(&g_memoryStick);
 }
 
 /* @implements 0x00ce7c us SingleRaceState39StickOpResult
@@ -1896,8 +1906,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState38StickOpBegin()
    cancelled or failed, and otherwise to the success branch. */
 void Sequence::CSingleRaceModeJob::SingleRaceState39StickOpResult()
 {
-    if (f_01bc5c(&g_memoryStick)) {
-        if (g_memoryStick.m7 || !f_01a900(&g_memoryStick))
+    if (StepVerify(&g_memoryStick)) {
+        if (g_memoryStick.m7 || !Succeeded(&g_memoryStick))
             queue.push(18);
         else
             queue.push(12);
@@ -1914,15 +1924,15 @@ void Sequence::CSingleRaceModeJob::SingleRaceState40Idle()
    WHAT IT DOES: Starts saving to the memory stick (first kind of save). */
 void Sequence::CSingleRaceModeJob::SingleRaceState41SaveStart()
 {
-    f_01a91c(&g_memoryStick, 0);
+    StartSave(&g_memoryStick, 0);
 }
 
 /* @implements 0x00cf5c us SingleRaceState42SaveDone
    WHAT IT DOES: When the save is done, goes on to the success or the error branch. */
 void Sequence::CSingleRaceModeJob::SingleRaceState42SaveDone()
 {
-    if (f_01abf4(&g_memoryStick)) {
-        if (f_01a900(&g_memoryStick))
+    if (StepSave(&g_memoryStick)) {
+        if (Succeeded(&g_memoryStick))
             queue.push(12);
         else
             queue.push(18);
@@ -1953,15 +1963,15 @@ void Sequence::CSingleRaceModeJob::SingleRaceState44AutosaveDecision()
    WHAT IT DOES: Starts saving to the memory stick (second kind of save). */
 void Sequence::CSingleRaceModeJob::SingleRaceState45SecondSaveStart()
 {
-    f_01a91c(&g_memoryStick, 1);
+    StartSave(&g_memoryStick, 1);
 }
 
 /* @implements 0x00d0dc us SingleRaceState46SecondSaveDone
    WHAT IT DOES: When the save is done, goes on to the success or the error branch. */
 void Sequence::CSingleRaceModeJob::SingleRaceState46SecondSaveDone()
 {
-    if (f_01abf4(&g_memoryStick)) {
-        if (f_01a900(&g_memoryStick))
+    if (StepSave(&g_memoryStick)) {
+        if (Succeeded(&g_memoryStick))
             queue.push(12);
         else
             queue.push(18);
@@ -1978,14 +1988,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState47Idle()
    WHAT IT DOES: Starts the wireless link exchange. */
 void Sequence::CSingleRaceModeJob::SingleRaceState48LinkStart()
 {
-    f_099718(&g_msgDialog, g_memoryStick.m0);
+    OpenErrorDialog((void *)&g_msgDialog, g_memoryStick.m0);
 }
 
 /* @implements 0x00d1a4 us SingleRaceState49LinkDone
    WHAT IT DOES: Moves on when the wireless link exchange is done. */
 void Sequence::CSingleRaceModeJob::SingleRaceState49LinkDone()
 {
-    if (f_0998d0(&g_msgDialog))
+    if (StepDialog((void *)&g_msgDialog))
         queue.push(2);
 }
 
@@ -2000,14 +2010,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState50Idle()
 void Sequence::CSingleRaceModeJob::SingleRaceState51SecondLinkStart()
 {
     g_autoSave = 0;
-    f_0997ac(&g_msgDialog, 1);
+    OpenMessageDialog((void *)&g_msgDialog, 1);
 }
 
 /* @implements 0x00d234 us SingleRaceState52SecondLinkDone
    WHAT IT DOES: Moves on when the wireless link exchange is done. */
 void Sequence::CSingleRaceModeJob::SingleRaceState52SecondLinkDone()
 {
-    if (f_0998d0(&g_msgDialog))
+    if (StepDialog((void *)&g_msgDialog))
         queue.push(2);
 }
 

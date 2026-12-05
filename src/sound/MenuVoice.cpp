@@ -2,7 +2,8 @@
    maps a menu event to a voice in the menu voice bank and plays it; the language
    announcement takes its bank by the console language. */
 
-int f_01c260(void);
+int GetLanguage();
+
 int f_0f65a4(void);
 int f_0f67c0(int bank, int set, int voice, float vol);
 int f_0f6864(int bank);
@@ -141,17 +142,17 @@ int CMenuVoice::f_092a58(int ev)
     case 33: v = 14; break;
     case 34:
         set = 634;
-        if (f_01c260() == 1)
+        if (GetLanguage() == 1)
             set = 634;
-        else if (f_01c260() == 2)
+        else if (GetLanguage() == 2)
             set = 558;
-        else if (f_01c260() == 3)
+        else if (GetLanguage() == 3)
             set = 631;
-        else if (f_01c260() == 4)
+        else if (GetLanguage() == 4)
             set = 584;
-        else if (f_01c260() == 5)
+        else if (GetLanguage() == 5)
             set = 606;
-        else if (f_01c260() == 6)
+        else if (GetLanguage() == 6)
             set = 634;
         else
             set = 634;
