@@ -23,7 +23,7 @@ void BeginCallList(void);
 void SetClearColor(int color);
 void EndCallList(void);
 int GetLanguage(void);
-void f_118f8c(int x, int y, int color, const char *text);
+extern "C" void QueueDebugText(int x, int y, int color, const char *text);
 void FlipFrame(void);
 void WaitGraphics(void);
 void f_006040(void);
@@ -213,19 +213,19 @@ void System::CMainLoopJob::InitSystem()
     EndCallList();
     msg = g_loadingText[GetLanguage()];
     w = strlen(msg) * 4;
-    f_118f8c(240 - w, 131, -1, msg);
+    QueueDebugText(240 - w, 131, -1, msg);
     if (GetLanguage() == 4) {
-        f_118f8c(247 - w, 123, -1, ".");
-        f_118f8c(250 - w, 123, -1, ".");
+        QueueDebugText(247 - w, 123, -1, ".");
+        QueueDebugText(250 - w, 123, -1, ".");
     }
     FlipFrame();
     BeginCallList();
     SetClearColor(0);
     EndCallList();
-    f_118f8c(240 - w, 131, -1, msg);
+    QueueDebugText(240 - w, 131, -1, msg);
     if (GetLanguage() == 4) {
-        f_118f8c(247 - w, 123, -1, ".");
-        f_118f8c(250 - w, 123, -1, ".");
+        QueueDebugText(247 - w, 123, -1, ".");
+        QueueDebugText(250 - w, 123, -1, ".");
     }
 }
 

@@ -45,3 +45,4 @@ addr,name,evidence
 0x1d1a18,g_nextPaletteId,"CarPalette SetupPalettes (0x026ab0) reserves a palette under this id and counts it up per entry; ReleasePalettes (0x026ed8) resets it to 0x0a000100"
 0x022f54,ReservePalette,"src/rrbios/TextureManager.cpp doc: reserves room for a palette of n colours at the fill point of a texture area under a new id"
 0x02347c,FindTextureInfo,"src/rrbios/TextureInfo.cpp doc: finds the record of the texture with the given id, or 0"
+0x118f8c,QueueDebugText,"CMainLoopJob::InitSystem (0x000810) calls it with x, y, the colour -1 and the NOW LOADING text; its body appends one glyph record (x, y, colour packed to the display format, character) per character to a per-buffer queue, stepping x by 8 and a newline moving y by 8"
