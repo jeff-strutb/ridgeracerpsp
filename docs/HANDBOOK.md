@@ -87,3 +87,10 @@ From the stream replayer and libstdc++ fstream code (w14; each rule made the nam
 25. **Thunks and names C++ can't spell**: an `extern "C"` function with an `__asm__("_ZThn8_...")`
     or `__asm__("_ZTv0_n12_...")` label; a virtual thunk's body is `f(self + (*(int
     **)self)[-3])` (0x1574e0-0x158bdc, and fstream open/close 0x158190, 0x158a0c).
+
+26. **A returned-by-value object with a destructor**: `L l = f(d, e, Tmp16b());`, with the
+    destructor on L and a temporary type with an empty constructor (so it is not zeroed), puts l
+    at sp+0 through the hidden pointer in a0 and the temporary at sp+16, and registers the
+    destructor only after the call returns (0x062108, w17).
+27. **Stack slots are handed out in declaration order, lowest address first**: `Pr t; G g;` with
+    an empty-destructor G gives frame 48 with t at sp+0 (0x04f7ec, w17).
