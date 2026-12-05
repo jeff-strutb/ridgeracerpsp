@@ -187,15 +187,15 @@ void MapManager::AllocateFree(void *data, int area)
    event systems, loads the textures of the map class pack, creates the motions, then brings up
    the map class, the three course parts, the event and shading systems, optionally a further
    system, and marks the manager valid. Progress is logged to a text buffer.
-   Remaining difference (11 words): the two stack arguments tested before the optional system
-   are loaded into each other's registers, and the seven closing field stores come out in
-   another order (retail keeps source order exactly, as if every store depended on the one
-   before; making the int fields volatile reproduces it, which suggests a dependence this
-   source does not have). sched1 (nmG, -fsched-verbose) ranks the stores 13020, isValid
-   (REG_DEAD of the QImode 1, INSN_REG_WEIGHT), 13008, 13016, 12992, 12996, 13004 at equal
-   priority; all store deps go only to the call, so retail's source order needs no 1 pseudo dying there.
-   Tried 2026-11-16: 'm13016 = m_isValid = 1;' (so the 1 dies at m13016) gives 13016, isValid,
-   13020, 13008, 12992, 12996, slot 13004 (12 words): 13008 still jumps the zero stores. */
+   Remaining difference (8 words): the two stack arguments tested before the optional system
+   are loaded into each other's registers (retail: first value in v1, its sltu result in v0), and
+   the three first stores come out as 13016, isValid, 13020 where retail has 13020, 13016,
+   isValid. Cause found for the last part (sched2, -da): the QI stores and the `li 1` carry the
+   blockage insn as a direct dependant (5 dependants against 4 for the int store), so rank puts
+   them ahead of 13020; the closing zero stores are in retail's order because sched picks the
+   LAST of equal-rank stores first (mini test: the source order 12996, 13004, 13008, 12992 gives
+   12992 first), and isValid is stored before m13016 so that the `1` dies at the m13016 store
+   (killer first). Why retail's 13020 outranks the byte stores is not known. */
 void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int shadeArg,
                           int motionA, int motionB, int classArg, int a8, int a9, int a10,
                           int a11, int a12, int a13, int extra1, int extra0, int motionC)
@@ -239,12 +239,12 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     if (extra0 && extra1)
         f_02cec4(D_23ffc0, extra0, extra1);
     m13020 = 0x12dfc3e;
-    m13016 = 1;
     m_isValid = 1;
-    m12992 = 0;
+    m13016 = 1;
     m12996 = 0;
     m13004 = 0;
     m13008 = 0;
+    m12992 = 0;
     f_02bbc0();
     Printf(g_logBuffer, 1024, "MapManager Allocate done\n");
 }
