@@ -1056,3 +1056,66 @@ void f_1164c8(unsigned int a)
         GuPutAndStall(10, a & 0xffffff);
     }
 }
+
+int sceDisplaySetMode(int mode, int width, int height);
+void GuScissor(int x, int y, int w, int h);
+
+/* @implements 0x117d74 us f_117d74
+   WHAT IT DOES: Sets the display size: stores width and height and the buffer offset in the display block, sets the scissor and the display mode, and shows the frame buffer when the display is on.
+   HOW: the stride word (+4) is only changed when it is zero or differs from d.
+   WAITS: no
+   entry: w, h, c, d; exit: none */
+void f_117d74(int w, int h, int c, int d)
+{
+    int t = D_2828a0[1];
+    D_2828a0[6] = w;
+    D_2828a0[7] = h;
+    D_2828a0[3] = c;
+    if (!t) {
+        D_2828a0[1] = d;
+        t = d;
+    }
+    if (t != d)
+        D_2828a0[1] = d;
+    GuScissor(0, 0, D_2828a0[6], D_2828a0[7]);
+    sceDisplaySetMode(0, D_2828a0[6], D_2828a0[7]);
+    if (D_282894 == 1)
+        sceDisplaySetFrameBuf(D_282840 + D_2828a0[3], d, D_2828a0[0], 1);
+}
+
+/* @implements 0x117f20 us f_117f20
+   WHAT IT DOES: Sends commands 66, 67, 69 and 70 with floats made from four integers: c / 2, -d / 2, a and b.
+   HOW: four GuPutFloatCommand calls.
+   WAITS: no
+   entry: a, b, c, d; exit: none */
+void f_117f20(int a, int b, int c, int d)
+{
+    float x = (float)(c / 2);
+    float y = (float)(-d / 2);
+    float z = (float)a;
+    float w = (float)b;
+    GuPutFloatCommand(66, x);
+    GuPutFloatCommand(67, y);
+    GuPutFloatCommand(69, z);
+    GuPutFloatCommand(70, w);
+}
+
+/* @implements 0x118d04 us f_118d04
+   WHAT IT DOES: Sets the scissor like region of the current context (x, y, x + w - 1, y + h - 1) and, when the context's flag at +12 is set, sends commands 212 and 213 with the corners.
+   HOW: y << 10 | x.
+   WAITS: no
+   entry: x, y, w, h; exit: none */
+void f_118d04(int x, int y, int w, int h)
+{
+    struct GuContext *c = &D_282724[D_28288c];
+    int x2 = x + w - 1;
+    int y2 = y + h - 1;
+    c->m0[4] = x;
+    c->m0[5] = y;
+    c->m0[6] = x2;
+    c->m0[7] = y2;
+    if (c->m0[3]) {
+        GuPutCommand(212, (y << 10) | x);
+        GuPutCommand(213, (y2 << 10) | x2);
+    }
+}
