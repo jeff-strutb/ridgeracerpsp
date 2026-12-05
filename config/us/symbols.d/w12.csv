@@ -42,3 +42,5 @@ addr,name,evidence
 0x152090,_ZSt14__convert_to_vIeEvPKcRT_RSt12_Ios_IostateRKPii,"called from num_get<char>::do_get(long double&) at 0x13f2f4+0x108"
 0x14f22c,_ZNSs7replaceEjjPKcj,"called at 0x1392b8+0x8e8 in money_get::do_get(string): std::string::replace(pos, n1, const char*, n2)"
 0x137800,_ZNSt10__num_base15_S_format_floatERKSt8ios_basePcci,"called by num_put<char>::_M_convert_float<double> (0x1415a0+0xd8) to build the printf format string from the stream flags"
+0x16a860,realloc,"pool allocator reallocate (0x159f5c) calls it with (pointer, new size) when both sizes exceed 128, as libstdc++ stl_alloc.h __default_alloc_template::reallocate does"
+0x1d82b0,_ZNSt24__default_alloc_templateILb1ELi0EE22_S_node_allocator_lockE,"word written with the interrupt-suspend result at 0x159934 and passed to the resume call at 0x15997c: the pool allocator lock state"
