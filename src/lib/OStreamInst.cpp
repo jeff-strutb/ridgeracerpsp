@@ -9,48 +9,48 @@
 #include <ostream>
 #include <iomanip>
 
-/* @implements 0x149af8 us _ZTv0_n12_NSoD1Ev
+/* @draft 0x149af8 us _ZTv0_n12_NSoD1Ev (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: virtual thunk for the complete destructor of ostream.
    HOW: adds the virtual base offset (from the vtable at -12) to this and runs ~ostream (complete).
    WAITS: no
    entry: a0 = pointer to the basic_ios base */
-/* @implements 0x149b64 us _ZTv0_n12_NSoD0Ev
+/* @draft 0x149b64 us _ZTv0_n12_NSoD0Ev (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: virtual thunk for the deleting destructor of ostream.
    HOW: adds the virtual base offset to this and runs the deleting ~ostream.
    WAITS: no
    entry: a0 = pointer to the basic_ios base */
-/* @implements 0x149b88 us _ZNSolsEPFRSoS_E
+/* @draft 0x149b88 us _ZNSolsEPFRSoS_E (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: operator<<(ostream& (*)(ostream&)): the stream-manipulator inserter, `cout << endl`.
    HOW: calls the manipulator with *this and returns what it returns.
    WAITS: no
    entry: a0 = this, a1 = manipulator; exit: v0 = manipulator result */
-/* @implements 0x149ba4 us _ZNSolsEPFRSt9basic_iosIcSt11char_traitsIcEES3_E
+/* @draft 0x149ba4 us _ZNSolsEPFRSt9basic_iosIcSt11char_traitsIcEES3_E (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: operator<<(basic_ios& (*)(basic_ios&)): manipulator on the virtual basic_ios base.
    HOW: adjusts this by the virtual base offset, calls the manipulator, returns *this.
    WAITS: no
    entry: a0 = this, a1 = manipulator; exit: v0 = this */
-/* @implements 0x149bd8 us _ZNSolsEPFRSt8ios_baseS0_E
+/* @draft 0x149bd8 us _ZNSolsEPFRSt8ios_baseS0_E (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: operator<<(ios_base& (*)(ios_base&)): manipulator on the ios_base part (+4 inside the basic_ios base).
    HOW: adjusts this to its ios_base, calls the manipulator, returns *this.
    WAITS: no
    entry: a0 = this, a1 = manipulator; exit: v0 = this */
-/* @implements 0x149c10 us _ZNSo6sentryD2Ev
+/* @draft 0x149c10 us _ZNSo6sentryD2Ev (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: ostream::sentry destructor: when unit buffering is on and no exception is
    in flight, flushes the stream buffer; a failed flush sets badbit.
    WAITS: no
    entry: a0 = this */
-/* @implements 0x149cb8 us _ZNSo6sentryD1Ev
+/* @draft 0x149cb8 us _ZNSo6sentryD1Ev (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: the same destructor (complete object version). */
-/* @implements 0x149d60 us _ZNSo6sentrycvbEv
+/* @draft 0x149d60 us _ZNSo6sentrycvbEv (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: ostream::sentry::operator bool: tells whether the sentry may write.
    HOW: returns the _M_ok byte at +0.
    WAITS: no
    entry: a0 = this; exit: v0 = ok */
-/* @implements 0x14b5a8 us _ZNSo6sentryC2ERSo
+/* @draft 0x14b5a8 us _ZNSo6sentryC2ERSo (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: ostream::sentry constructor: ties and flushes the tied stream, checks the stream is good.
    WAITS: no
    entry: a0 = this, a1 = stream */
-/* @implements 0x14b644 us _ZNSo6sentryC1ERSo
+/* @draft 0x14b644 us _ZNSo6sentryC1ERSo (a copy: placed from src/lib/OstreamMembers.cpp)
    WHAT IT DOES: the same constructor (complete object version). */
 /* @implements 0x14b918 us _ZStlsISt11char_traitsIcEERSt13basic_ostreamIcT_ES5_a
    WHAT IT DOES: operator<<(ostream&, signed char): inserts the character.

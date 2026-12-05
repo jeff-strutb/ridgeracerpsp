@@ -1210,7 +1210,7 @@ namespace std {
    WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > constructor (base object): copies the decimal point, thousands separator, grouping and the true/false names of the locale's numpunct into the cache.
    HOW: the library template body from the compiler's own <locale> headers.
    WAITS: no */
-/* @implements 0x13bc04 us _ZNSt14__locale_cacheISt8numpunctIcEEC1ERKSt6locale
+/* @draft 0x13bc04 us _ZNSt14__locale_cacheISt8numpunctIcEEC1ERKSt6locale (a copy: placed from src/lib/LocaleInstMembers.cpp)
    WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > the same constructor (complete object version).
    HOW: the library template body from the compiler's own <locale> headers.
    WAITS: no */
@@ -1226,7 +1226,7 @@ namespace std {
    WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > destructor (base object).
    HOW: the library template body from the compiler's own <locale> headers.
    WAITS: no */
-/* @implements 0x13c224 us _ZNSt14__locale_cacheISt8numpunctIcEED0Ev
+/* @draft 0x13c224 us _ZNSt14__locale_cacheISt8numpunctIcEED0Ev (a copy: placed from src/lib/LocaleInstMembers.cpp)
    WHAT IT DOES: libstdc++ 3.3.3 __locale_cache<numpunct<char> > deleting destructor.
    HOW: the library template body from the compiler's own <locale> headers.
    WAITS: no */

@@ -10,25 +10,25 @@ namespace std {
 #include <bits/ctype_noninline.h>
 }
 
-/* @implements 0x154754 us _ZNSt5ctypeIcE13classic_tableEv
+/* @draft 0x154754 us _ZNSt5ctypeIcE13classic_tableEv (a copy: placed from src/lib/Ctype.cpp)
    WHAT IT DOES: the "C" locale's character class table: the C library's table, skipping its first entry.
    WAITS: no
    entry: nothing; exit: v0 = the table */
-/* @implements 0x154760 us _ZNSt5ctypeIcEC2EPiPKcbj
+/* @draft 0x154760 us _ZNSt5ctypeIcEC2EPiPKcbj (a copy: placed from src/lib/Ctype.cpp)
    WHAT IT DOES: ctype<char> constructor taking a C locale (unused here), a class table, a flag
    saying whether to delete the table, and the reference count (base object).
    WAITS: no
    entry: this, locale, table, del, refs */
-/* @implements 0x1547e4 us _ZNSt5ctypeIcEC1EPiPKcbj
+/* @draft 0x1547e4 us _ZNSt5ctypeIcEC1EPiPKcbj (a copy: placed from src/lib/Ctype.cpp)
    WHAT IT DOES: the same constructor (complete object version). */
-/* @implements 0x154868 us _ZNSt5ctypeIcEC2EPKcbj
+/* @draft 0x154868 us _ZNSt5ctypeIcEC2EPKcbj (a copy: placed from src/lib/Ctype.cpp)
    WHAT IT DOES: ctype<char> constructor taking a class table, the delete flag and the reference
    count (base object); a null table means the classic one.
    WAITS: no
    entry: this, table, del, refs */
-/* @implements 0x1548ec us _ZNSt5ctypeIcEC1EPKcbj
+/* @draft 0x1548ec us _ZNSt5ctypeIcEC1EPKcbj (a copy: placed from src/lib/Ctype.cpp)
    WHAT IT DOES: the same constructor (complete object version). */
-/* @implements 0x154970 us _ZNKSt5ctypeIcE10do_toupperEc
+/* @draft 0x154970 us _ZNKSt5ctypeIcE10do_toupperEc (a copy: placed from src/lib/Ctype.cpp)
    WHAT IT DOES: upper case of one character: letters a to z lose 32, others stay.
    HOW: tests the table's lower-case bit (mask 2) for the character.
    WAITS: no
