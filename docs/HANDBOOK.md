@@ -845,6 +845,35 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     sum and share tie into one register as retail (0x0bcc4c 37 of 263 words -> 7 of 262 from that
     alone: the f0/f1 swaps in both weight pairs, w79).
 
+148. **The struct layout decides how a field address is split**: a char array field at an offset
+    not a multiple of 16 expands as (base+i)+off16 then +rest (get_inner_reference); combine folds it
+    back unless a call sits between the address and its use, and in loops each field becomes its own
+    giv. Type the record with its real layout (0x078f20 EXACT; 0x076f98 `addiu v0,s0,2000; sb
+    v1,5(v0)`, w81).
+149. **A size loaded once across many calls was a variable**: cse does not reuse a const array
+    element across calls, so retail's single load over many memcpy calls means a local (0x076f98,
+    0x0b90ec, w81).
+150. **Separate stack slots for the locals of sibling loops mean function-scope declarations**:
+    block-scope locals in sibling loops share a slot (0x076f98, w81).
+151. **`int n = db.rows; s->count = 0;` puts the store in the bound test's blez delay slot**
+    (0x076f98, w81).
+152. **A separate `move` for an if/else result means both arms assign**: cse make_regs_eqv makes the
+    longer-lived of two equal registers canonical, so `x = base; if (c) x = f(base);` shares one
+    register; retail's separate `move v0,v1` is `if (c) x = f(base); else x = base;` (0x0afebc 15 of
+    48 -> 1 word, 0x0b07d4, w81).
+153. **`addu v0,elem,base` with the element first means the add was done in int**: an unsigned short
+    assigned from a sum is narrowed by convert_to_integer to a HImode add whose forced operand is a
+    SUBREG, which commutative_operand_precedence puts second. Write an int variable and `& 0xffff`
+    (0x0afebc's last word -> EXACT, w81).
+154. **No early `if (n <= 0) return K;` before a counted loop when retail branches to the loop's own
+    return block**: the early return sets K before the entry branch and dbr fills the delay slot
+    with it (0x0afebc 196 -> 192 B, 0x0b07d4 320 -> 316 B, w81).
+155. **An in-line zero arm shows an int result**: ce2 IF-CASE-1 hoists an if/else's fall-through arm
+    above the test, then bbro lays the arms out by the branch guess; a pointer compared with 0 is
+    guessed non-null at 81 percent, which moves the zero arm out of line, while an int compared with 0
+    gets no guess and stays in line (0x0160fc GetRulesResult 3 of 15 -> EXACT as int, which its
+    callers compare with 2 and 3, w81).
+
 ## Shared facts
 
 Layouts, globals and callees that several files use. Name them the same way everywhere.
@@ -904,6 +933,10 @@ Layouts, globals and callees that several files use. Name them the same way ever
 - **Wheel record** (368 bytes, the car's +8064 block, w79): +16 mount Vec4, +32 pos, +80/+96/+112
   load vectors, +128 int contact, +136 radius, +224 3x4 matrix.
 
+- **GetRulesResult** 0x0160fc returns int; the rules object's slot +12 returns int (w81).
+- **MapLight** (w81): +0 shadow set, +24 light set, +48 hasShadow, +49 hasLight.
+- **g_reflectEye** 0x23ffb0, **g_reflectTurn** 0x23ffbc (its w), **g_dispNameReady** 0x27e888 (w81).
+
 ## Contradictions to settle
 
 Handovers that disagree. Both sides are kept with their addresses until the owner decides.
@@ -960,6 +993,8 @@ Narrowed causes. A writer who hits the same symptom adds to the entry instead of
   EmitSmoke 0x0321ec, 9 of 40 words: sched1 moves constant sets (li 1, li -1 for byte fields) from
   a store block into the first block of a 7-block region; they then cross blocks, get no register,
   and reload rebuilds each at its use. Retail keeps the 0xff local to the store block.
+  Third case (w81): 0x0234a4, sched1 hoists a return-value set into the entry block where v0 is
+  still live from a call, so the result lands in a2 (.22.sched dump, insn 131).
 - **sched2 issues a load before a higher-priority chain** (GetRoadSlope 0x0e229c, 2 words; w80):
   both are ready at the same cycle, the mul heading the sqrt chain priority 44, the y0 load 13.
   Retail issues the load first, which this dependence graph cannot produce, so retail's graph
@@ -1241,3 +1276,6 @@ Narrowed causes. A writer who hits the same symptom adds to the entry instead of
 - **0x0af140: p's element must be i4+p (the MEM-context form)**; written as an address-of it comes
   out p+i4 (w79, see rule 80).
 - **0x0bc954 switch arm layout** (case 1/3 tails, bc1fl against bc1f) is open (w79).
+- **loop.c hoists addresses retail rematerialises** (WirelessState4Lobby 0x00e334, w81): ours hoists
+  `&g_netSession.racers` and the "%s" address out of the racer loops; retail rebuilds them, so ours
+  costs a caller-save slot (+16 frame) and shifts every saved register by one.
