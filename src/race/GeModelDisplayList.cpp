@@ -16,7 +16,7 @@ struct Vec4 {
 } __attribute__((aligned(16)));
 
 /* The matrix temporary that the scaled path writes its three transformed rows into. */
-extern "C" Mat43 D_27f0c0;
+extern "C" Mat43 g_scaledWorldMatrix;
 
 extern "C" Vec4 *Vec4Mul(Vec4 *d, const Vec4 *a, const Vec4 *b);
 
@@ -42,28 +42,28 @@ extern "C" unsigned int *WriteWorldMatrix(const Mat43 *m, unsigned int *p, unsig
     if (flags & 0x20) {
         Vec4 scale = {50000.0f, 50000.0f, 50000.0f, 1.0f};
 
-        Vec4Mul((Vec4 *)&D_27f0c0.w[0], (const Vec4 *)&m->w[0], &scale);
-        Vec4Mul((Vec4 *)&D_27f0c0.w[4], (const Vec4 *)&m->w[4], &scale);
-        Vec4Mul((Vec4 *)&D_27f0c0.w[8], (const Vec4 *)&m->w[8], &scale);
+        Vec4Mul((Vec4 *)&g_scaledWorldMatrix.w[0], (const Vec4 *)&m->w[0], &scale);
+        Vec4Mul((Vec4 *)&g_scaledWorldMatrix.w[4], (const Vec4 *)&m->w[4], &scale);
+        Vec4Mul((Vec4 *)&g_scaledWorldMatrix.w[8], (const Vec4 *)&m->w[8], &scale);
         *p = 0x3a000000;
         p++;
-        *p = PackWord(D_27f0c0.w[0]);
+        *p = PackWord(g_scaledWorldMatrix.w[0]);
         p++;
-        *p = PackWord(D_27f0c0.w[1]);
+        *p = PackWord(g_scaledWorldMatrix.w[1]);
         p++;
-        *p = PackWord(D_27f0c0.w[2]);
+        *p = PackWord(g_scaledWorldMatrix.w[2]);
         p++;
-        *p = PackWord(D_27f0c0.w[4]);
+        *p = PackWord(g_scaledWorldMatrix.w[4]);
         p++;
-        *p = PackWord(D_27f0c0.w[5]);
+        *p = PackWord(g_scaledWorldMatrix.w[5]);
         p++;
-        *p = PackWord(D_27f0c0.w[6]);
+        *p = PackWord(g_scaledWorldMatrix.w[6]);
         p++;
-        *p = PackWord(D_27f0c0.w[8]);
+        *p = PackWord(g_scaledWorldMatrix.w[8]);
         p++;
-        *p = PackWord(D_27f0c0.w[9]);
+        *p = PackWord(g_scaledWorldMatrix.w[9]);
         p++;
-        *p = PackWord(D_27f0c0.w[10]);
+        *p = PackWord(g_scaledWorldMatrix.w[10]);
         p++;
         *p = PackWord(m->w[12]);
         p++;
@@ -190,8 +190,8 @@ struct MapMgr {
 extern MapMgr g_mapManager;
 
 extern "C" {
-extern CInfo *D_27f0b0;             /* the texture selected last */
-extern MaterialGroup *D_27f0b4;     /* the material group written last */
+extern CInfo *g_lastMeshTexture;             /* the texture selected last */
+extern MaterialGroup *g_lastMaterialGroup;     /* the material group written last */
 unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
 float floorf(float x);
 }
@@ -228,7 +228,7 @@ extern "C" unsigned int *WriteModelListAtMatrix(int idx, const Mat43 *mat, unsig
     for (i = 0; i < groups->count; i++) {
         MaterialGroup *g = groups->group[i];
 
-        if (D_27f0b4 != g) {
+        if (g_lastMaterialGroup != g) {
             int list = g->list;
             GroupPlacement *pl = g->placement;
 
@@ -236,7 +236,7 @@ extern "C" unsigned int *WriteModelListAtMatrix(int idx, const Mat43 *mat, unsig
             p++;
             *p = (list & 0xffffff) | 0x0a000000;
             p++;
-            D_27f0b4 = g;
+            g_lastMaterialGroup = g;
             if (pl == 0) {
                 *p = 0x4a000000;
                 p++;
@@ -288,11 +288,11 @@ extern "C" unsigned int *WriteModelListAtMatrix(int idx, const Mat43 *mat, unsig
             int list;
 
             if (mesh->texture) {
-                if (mesh->texture != D_27f0b0) {
+                if (mesh->texture != g_lastMeshTexture) {
                     p = WriteTextureSelect(mesh->texture, p);
                     *p = 0x1e000001;
                     p++;
-                    D_27f0b0 = mesh->texture;
+                    g_lastMeshTexture = mesh->texture;
                 }
             } else {
                 *p = 0x1e000000;
@@ -327,14 +327,14 @@ extern "C" unsigned int *WriteModelListAtScreenPoint(int idx, const Mat43 *mat, 
     for (i = 0; i < groups->count; i++) {
         MaterialGroup *g = groups->group[i];
 
-        if (D_27f0b4 != g) {
+        if (g_lastMaterialGroup != g) {
             int list = g->list;
 
             *p = ((list >> 24) & 0xf) << 16 | 0x10000000;
             p++;
             *p = (list & 0xffffff) | 0x0a000000;
             p++;
-            D_27f0b4 = g;
+            g_lastMaterialGroup = g;
         }
         *p = (Bits(u) >> 8) | 0x4a000000;
         p++;
@@ -349,11 +349,11 @@ extern "C" unsigned int *WriteModelListAtScreenPoint(int idx, const Mat43 *mat, 
             int list;
 
             if (mesh->texture) {
-                if (mesh->texture != D_27f0b0) {
+                if (mesh->texture != g_lastMeshTexture) {
                     p = WriteTextureSelect(mesh->texture, p);
                     *p = 0x1e000001;
                     p++;
-                    D_27f0b0 = mesh->texture;
+                    g_lastMeshTexture = mesh->texture;
                 }
             } else {
                 *p = 0x1e000000;
@@ -387,7 +387,7 @@ extern "C" unsigned int *WriteModelListFromMatrixFloats(int idx, const Mat43 *ma
     for (i = 0; i < groups->count; i++) {
         MaterialGroup *g = groups->group[i];
 
-        if (D_27f0b4 != g) {
+        if (g_lastMaterialGroup != g) {
             int list = g->list;
             GroupPlacement *pl = g->placement;
 
@@ -397,7 +397,7 @@ extern "C" unsigned int *WriteModelListFromMatrixFloats(int idx, const Mat43 *ma
             p++;
             *p = (list & 0xffffff) | 0x0a000000;
             p++;
-            D_27f0b4 = g;
+            g_lastMaterialGroup = g;
             if (pl == 0) {
                 *p = 0x4a000000;
                 p++;
@@ -457,11 +457,11 @@ extern "C" unsigned int *WriteModelListFromMatrixFloats(int idx, const Mat43 *ma
             int list;
 
             if (mesh->texture) {
-                if (mesh->texture != D_27f0b0) {
+                if (mesh->texture != g_lastMeshTexture) {
                     p = WriteTextureSelect(mesh->texture, p);
                     *p = 0x1e000001;
                     p++;
-                    D_27f0b0 = mesh->texture;
+                    g_lastMeshTexture = mesh->texture;
                 }
             } else {
                 *p = 0x1e000000;

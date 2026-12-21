@@ -1,0 +1,65 @@
+addr,name,evidence
+0x029b58,_Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i,"clips a strip of 24 byte vertices (texture coordinates, colour, position) against the planes 0x02b7e4 returns"
+0x02a22c,_Z12ClipLitStripjP9LitVertexPKS_PjiPS0_PS3_,"the same clipper for colour, normal and position vertices"
+0x02a910,_Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_,"the same clipper for texture coordinates, colour, normal and position vertices"
+0x02b09c,_Z23ClipTexturedNormalStripjP13TexNormVertexPKS_PjiPS0_PS3_,"the same clipper for texture coordinates, normal and position vertices"
+0x02b67c,_Z13SetClipPlanesPK8PlaneSet,"copies four planes into 0x23fb00, the planes the strip clippers test against"
+0x02b714,_Z16OffsetClipPlanesPK8PlaneSetf,"SetClipPlanes, then each plane distance set to minus its y times the distance given"
+0x02b7e4,_Z13GetClipPlanesv,"returns 0x23fb00, the planes the strip clippers test against"
+0x02b7f0,_Z13SetPushOriginPK7Vector4,stores the position 0x02b854 measures vertex distances from
+0x02b81c,_Z16SetPushDirectionPK7Vector4,stores the direction 0x02b854 moves vertices along
+0x02b848,_Z12SetPushScalef,stores the factor 0x02b854 multiplies the distance by
+0x02b854,_Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_,"copies strips, moving each vertex along 0x23fb90 by its distance from the camera times 0x23fba0"
+0x0cb358,SetModelTint,stores the tint at +1632 and the model colour times the tint at +1616
+0x0cd4b4,_Z13GetViewMatrixP6Matrix,"copies the top of matrix stack 2, the view matrix, out"
+0x0cd4d0,_Z14SetViewAndSendPK6Matrix,sets the view matrix and passes it to SetViewMatrix as matrix 1
+0x0cd500,_Z14SendViewMatrixv,passes the current view matrix to SetViewMatrix as matrix 1
+0x0cd650,_Z14PushViewMatrixv,"pushes matrix stack 2, which holds the view matrix"
+0x0cd66c,_Z13PopViewMatrixv,"pops matrix stack 2, which holds the view matrix"
+0x0cd688,_Z13ViewLookAlongPK4Vec4S1_S1_,"builds the view matrix from an eye, a direction and an up vector"
+0x0cd7c0,_Z15ViewLookAtPointPK4Vec4S1_S1_,"builds the view matrix from an eye, a target point and an up vector"
+0x0cd90c,_Z16ViewFromEulerXYZPK4Vec4fff,builds the view matrix from an eye and angles through EulerMatrixXYZ
+0x0cd9c0,_Z16ViewFromEulerYXZPK4Vec4fff,builds the view matrix from an eye and angles through EulerMatrixYXZ
+0x0cda74,_Z17ViewFromAxisAnglePK4Vec4S1_f,builds the view matrix through RotationMatrixAxisInverse about the axis between two points
+0x0cdb2c,_Z24GetViewRotationTransposeP6Matrix,writes the transpose of the view matrix rotation part
+0x0cdc3c,_Z19GetProjectionMatrixP6Matrix,"copies the top of matrix stack 1, the projection matrix, out"
+0x0cdc58,_Z20SetProjectionAndSendPK6Matrix,sets the projection matrix and passes it to SetViewMatrix as matrix 0
+0x0cdc88,_Z20SendProjectionMatrixv,passes the current projection matrix to SetViewMatrix as matrix 0
+0x0cdcb0,_Z15SetOrthographicffffff,"builds an orthographic projection from left, right, bottom, top, near and far"
+0x0cdd90,_Z17SetPerspectiveFovffff,"builds a perspective projection from a field of view angle, aspect, near and far"
+0x0cde70,_Z19SetPerspectiveScaleffff,"builds a perspective projection from a vertical scale, aspect, near and far"
+0x0cdf38,_Z23SetPerspectiveOffCentreffffffff,builds a perspective projection with a window offset
+0x0dc0d0,BlendNodesAtFrame,blends the record keys of two animations at their current frames and writes a matrix for each node
+0x0dcc00,BlendNodesWithTranslationAnim,the same blend with the kind 7 translation read from a third animation
+0x0dd880,BlendNodesByNodeWeight,the same blend with a weight for every node
+0x0de508,BuildDividedFrameKeys,"builds the pose key of every record at the whole frame, the record data fetched through the divided frame reader 0x0db0d0"
+0x0dedd0,WriteKeyWithTranslationAnim,WriteKeyFromRecord 0x0df538 with a second animation whose kind 7 records supply the translation
+0x0dfb1c,BuildKeysWithTranslationAnim,calls WriteKeyWithTranslationAnim 0x0dedd0 for every record of the animation
+0x0dfb98,GetAnimFormat,"returns the top four bits of the animation header flags, the format code UnpackAngles 0x0e1e34 tests against 6"
+0x0e0724,BuildKeysAtWholeFrame,"sets the whole frame number from the current time, then calls 0x0de508"
+0x0e7114,WriteDiscMask,"writes the disc scale and a call of the disc list, which counts up the stencil"
+0x0e71d4,EndDiscMask,writes the command that turns the stencil test off
+0x0e71e4,SetDiscScale,stores the scale 0x0e7114 draws the disc with
+0x0e71f0,InitDisc,runs the constructor 0x0e7254 for the arguments 1 and 0xffff: the compiler generated static initialiser
+0x0e7234,RunDiscInit,calls 0x0e71f0 with 1 and 0xffff
+0x0e7254,BuildDisc,fills the disc vertices and its GE list and writes the list back to memory
+0x0e9ebc,WriteGlowAtLevel,"packs the glow level times a factor, then writes the glow list"
+0x0e9f0c,WriteGlowList,"writes the GE list that reduces the draw buffer to 60x34, spreads it by one pixel shifts and adds it over the screen"
+0x1adaf0,kUpAxis,"constant (0, 1, 0, 0) transformed by the view matrix in 0x0cda74"
+0x1d5a80,g_glowSteps,number of spreading steps the glow list writer 0x0e9f0c loops over; 0 writes nothing
+0x1d5a8c,g_glowPixelFormat,value of the GE pixel format commands 0xc3 and 0xd2 in the glow list
+0x23fb00,g_clipPlanes,four planes set by 0x02b67c and read by the strip clippers through 0x02b7e4
+0x23fb80,g_pushOrigin,position set by 0x02b7f0; vertex distances are measured from it in 0x02b854
+0x23fb90,g_pushDirection,direction set by 0x02b81c; vertices are moved along it in 0x02b854
+0x23fba0,g_pushScale,factor set by 0x02b848; multiplies the vertex distance in 0x02b854
+0x27e88c,g_discScale,radius scale set by 0x0e71e4; 0x0e7114 draws nothing at 0.01 or below
+0x27e890,g_discVertices,"81 vertices of three signed bytes: a centre and 80 points on a circle of radius 127, drawn as a fan"
+0x27e984,g_discQuad,"two corners (-127,-127) and (127,127) drawn as a sprite before the disc"
+0x27e990,g_discCommands,72 word GE list 0x0e7254 fills and 0x0e7114 calls
+0x27eab0,g_disc,"object passed to the disc constructor 0x0e7254, which reads nothing from it"
+0x27ec78,g_glowPackedLevel,"level packed into every channel, the blend factor of the glow list; 0 writes nothing"
+0x27ec7c,g_glowThreshold,grey of the flat sprite blended over the reduced picture in the glow list
+0x27ec80,g_glowLevel,level multiplied by the factor in 0x0e9ebc before it is packed
+0x27f0b0,g_lastMeshTexture,texture record passed to WriteTextureSelect last by the model list writers; a mesh with the same one writes no select
+0x27f0b4,g_lastMaterialGroup,material group whose list the model list writers called last; the same group is not called again
+0x27f0c0,g_scaledWorldMatrix,WriteWorldMatrix 0x0fea50 writes the three scaled rows here before packing them

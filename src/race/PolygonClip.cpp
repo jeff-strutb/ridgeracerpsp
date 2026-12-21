@@ -22,12 +22,12 @@ struct Vector4 {
     float x, y, z, w;
 };
 
-extern PlaneSet D_23fb00;
-extern Vector4 D_23fb80;
-extern Vector4 D_23fb90;
-extern float D_23fba0;
+extern PlaneSet g_clipPlanes;
+extern Vector4 g_pushOrigin;
+extern Vector4 g_pushDirection;
+extern float g_pushScale;
 
-PlaneSet *f_02b7e4(void);
+PlaneSet *GetClipPlanes(void);
 
 /* A textured, coloured strip vertex: texture coordinates, colour, position. */
 struct TexVertex {
@@ -36,7 +36,7 @@ struct TexVertex {
     float x, y, z;
 };
 
-/* @draft 0x029b58 us f_029b58
+/* @draft 0x029b58 us _Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i
    WHAT IT DOES: The vector unit version of the strip clipper, for textured, coloured
    vertices, working in two polygon buffers in the fast on-chip memory at 0x10000. Clips a
    triangle strip against the enabled clip planes (bits 0 to 3 of planes) and writes what is
@@ -50,7 +50,7 @@ struct TexVertex {
    Remaining difference: control flow and the vector code match; register allocation differs
    from the strip pointer's register (retail keeps the input in s1, set after the first test)
    and the distance loop's index givs onward. */
-void f_029b58(unsigned int planes, TexVertex *out, const TexVertex *in, unsigned int *dl, int n,
+void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in, unsigned int *dl, int n,
               TexVertex **outEnd, unsigned int **dlEnd, int strips)
 {
     TexVertex *buf[2];
@@ -71,28 +71,26 @@ void f_029b58(unsigned int planes, TexVertex *out, const TexVertex *in, unsigned
         if (n - k - 2 < 2 || !strips) {
             cnt[0] = 3;
             if (k & 1) {
-                buf[0][0] = in[2];
-                buf[0][1] = in[1];
-                buf[0][2] = in[0];
+                buf[0][0] = in[k + 2];
+                buf[0][1] = in[k + 1];
+                buf[0][2] = in[k];
             } else {
-                buf[0][0] = in[0];
-                buf[0][1] = in[1];
-                buf[0][2] = in[2];
+                buf[0][0] = in[k];
+                buf[0][1] = in[k + 1];
+                buf[0][2] = in[k + 2];
             }
             k++;
-            in++;
         } else {
             cnt[0] = 4;
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
             k += 2;
-            buf[0][0] = in[1];
-            buf[0][1] = in[3];
-            buf[0][2] = in[2];
-            buf[0][3] = in[0];
-            in += 2;
         }
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
-                Plane *pl = &f_02b7e4()->p[p];
+                Plane *pl = &GetClipPlanes()->p[p];
                 int i;
                 int m;
 
@@ -210,27 +208,27 @@ void f_029b58(unsigned int planes, TexVertex *out, const TexVertex *in, unsigned
 
 /* A coloured, lit strip vertex: colour, three normal shorts, position. */
 struct LitVertex {
-    unsigned char c[4];
-    unsigned short n[3];
+    unsigned char r, g, b, a;
+    unsigned short nx, ny, nz;
     float x, y, z;
 };
 
 /* A textured, coloured, lit strip vertex. */
 struct TexLitVertex {
     float u, v;
-    unsigned char c[4];
-    unsigned short n[3];
+    unsigned char r, g, b, a;
+    unsigned short nx, ny, nz;
     float x, y, z;
 };
 
 /* A textured, lit strip vertex. */
 struct TexNormVertex {
     float u, v;
-    unsigned short n[3];
+    unsigned short nx, ny, nz;
     float x, y, z;
 };
 
-/* @draft 0x02a22c us f_02a22c
+/* @draft 0x02a22c us _Z12ClipLitStripjP9LitVertexPKS_PjiPS0_PS3_
    WHAT IT DOES: Clips a triangle strip of coloured, lit vertices against the enabled clip planes (bits 0 to 3 of
    planes) and writes what is left as triangle fans. The strip is taken two triangles at a time
    as a quad (one triangle when only one is left). Each polygon is cut against each enabled
@@ -241,7 +239,7 @@ struct TexNormVertex {
    through outEnd and dlEnd.
    Remaining difference: retail spills planes and keeps the buffer index unscaled (s7), and
    computes the interpolated colour before the position and normal stores of the same block. */
-void f_02a22c(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned int *dl, int n,
+void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned int *dl, int n,
               LitVertex **outEnd, unsigned int **dlEnd)
 {
     LitVertex buf[2][10];
@@ -254,26 +252,24 @@ void f_02a22c(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned
         int p;
 
         cnt[1] = 0;
-        if (n - k - 2 < 2) {
-            buf[0][0] = in[0];
-            buf[0][1] = in[1];
-            buf[0][2] = in[2];
-            cnt[0] = 3;
-            k++;
-            in++;
-        } else {
-            buf[0][0] = in[1];
-            buf[0][1] = in[3];
-            buf[0][2] = in[2];
-            buf[0][3] = in[0];
+        cur = 0;
+        if (n - k - 2 >= 2) {
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
             cnt[0] = 4;
             k += 2;
-            in += 2;
+        } else {
+            buf[0][0] = in[k];
+            buf[0][1] = in[k + 1];
+            buf[0][2] = in[k + 2];
+            cnt[0] = 3;
+            k++;
         }
-        cur = 0;
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
-                Plane *pl = &f_02b7e4()->p[p];
+                Plane *pl = &GetClipPlanes()->p[p];
                 int i;
                 int m;
 
@@ -310,13 +306,13 @@ void f_02a22c(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned
                         v->x = a->x * (1.0f - t) + t * b->x;
                         v->y = a->y * (1.0f - t) + t * b->y;
                         v->z = a->z * (1.0f - t) + t * b->z;
-                        v->n[0] = a->n[0];
-                        v->n[1] = a->n[1];
-                        v->n[2] = a->n[2];
-                        v->c[0] = (unsigned char)(a->c[0] * (1.0f - t) + t * b->c[0]);
-                        v->c[1] = (unsigned char)(a->c[1] * (1.0f - t) + t * b->c[1]);
-                        v->c[2] = (unsigned char)(a->c[2] * (1.0f - t) + t * b->c[2]);
-                        v->c[3] = (unsigned char)(a->c[3] * (1.0f - t) + t * b->c[3]);
+                        v->nx = a->nx;
+                        v->ny = a->ny;
+                        v->nz = a->nz;
+                        v->r = (unsigned char)(a->r * (1.0f - t) + t * b->r);
+                        v->g = (unsigned char)(a->g * (1.0f - t) + t * b->g);
+                        v->b = (unsigned char)(a->b * (1.0f - t) + t * b->b);
+                        v->a = (unsigned char)(a->a * (1.0f - t) + t * b->a);
                         m++;
                     }
                 }
@@ -343,7 +339,7 @@ void f_02a22c(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned
     *dlEnd = dl;
 }
 
-/* @draft 0x02a910 us f_02a910
+/* @draft 0x02a910 us _Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_
    WHAT IT DOES: Clips a triangle strip of textured, coloured, lit vertices against the enabled clip planes (bits 0 to 3 of
    planes) and writes what is left as triangle fans. The strip is taken two triangles at a time
    as a quad (one triangle when only one is left). Each polygon is cut against each enabled
@@ -354,7 +350,7 @@ void f_02a22c(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned
    through outEnd and dlEnd.
    Remaining difference: retail spills planes and keeps the buffer index unscaled (s7), and
    computes the interpolated colour before the position and normal stores of the same block. */
-void f_02a910(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, unsigned int *dl,
+void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, unsigned int *dl,
               int n, TexLitVertex **outEnd, unsigned int **dlEnd)
 {
     TexLitVertex buf[2][10];
@@ -367,26 +363,24 @@ void f_02a910(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, un
         int p;
 
         cnt[1] = 0;
-        if (n - k - 2 < 2) {
-            buf[0][0] = in[0];
-            buf[0][1] = in[1];
-            buf[0][2] = in[2];
-            cnt[0] = 3;
-            k++;
-            in++;
-        } else {
-            buf[0][0] = in[1];
-            buf[0][1] = in[3];
-            buf[0][2] = in[2];
-            buf[0][3] = in[0];
+        cur = 0;
+        if (n - k - 2 >= 2) {
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
             cnt[0] = 4;
             k += 2;
-            in += 2;
+        } else {
+            buf[0][0] = in[k];
+            buf[0][1] = in[k + 1];
+            buf[0][2] = in[k + 2];
+            cnt[0] = 3;
+            k++;
         }
-        cur = 0;
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
-                Plane *pl = &f_02b7e4()->p[p];
+                Plane *pl = &GetClipPlanes()->p[p];
                 int i;
                 int m;
 
@@ -423,13 +417,13 @@ void f_02a910(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, un
                         v->x = a->x * (1.0f - t) + t * b->x;
                         v->y = a->y * (1.0f - t) + t * b->y;
                         v->z = a->z * (1.0f - t) + t * b->z;
-                        v->n[0] = a->n[0];
-                        v->n[1] = a->n[1];
-                        v->n[2] = a->n[2];
-                        v->c[0] = (unsigned char)(a->c[0] * (1.0f - t) + t * b->c[0]);
-                        v->c[1] = (unsigned char)(a->c[1] * (1.0f - t) + t * b->c[1]);
-                        v->c[2] = (unsigned char)(a->c[2] * (1.0f - t) + t * b->c[2]);
-                        v->c[3] = (unsigned char)(a->c[3] * (1.0f - t) + t * b->c[3]);
+                        v->nx = a->nx;
+                        v->ny = a->ny;
+                        v->nz = a->nz;
+                        v->r = (unsigned char)(a->r * (1.0f - t) + t * b->r);
+                        v->g = (unsigned char)(a->g * (1.0f - t) + t * b->g);
+                        v->b = (unsigned char)(a->b * (1.0f - t) + t * b->b);
+                        v->a = (unsigned char)(a->a * (1.0f - t) + t * b->a);
                         v->u = a->u * (1.0f - t) + t * b->u;
                         v->v = a->v * (1.0f - t) + t * b->v;
                         m++;
@@ -458,7 +452,7 @@ void f_02a910(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, un
     *dlEnd = dl;
 }
 
-/* @draft 0x02b09c us f_02b09c
+/* @draft 0x02b09c us _Z23ClipTexturedNormalStripjP13TexNormVertexPKS_PjiPS0_PS3_
    WHAT IT DOES: Clips a triangle strip of textured, lit vertices against the enabled clip planes (bits 0 to 3 of
    planes) and writes what is left as triangle fans. The strip is taken two triangles at a time
    as a quad (one triangle when only one is left). Each polygon is cut against each enabled
@@ -469,7 +463,7 @@ void f_02a910(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, un
    through outEnd and dlEnd.
    Remaining difference: retail spills planes and keeps the buffer index unscaled (s7); the
    rest is register allocation and scheduling that follows from it. */
-void f_02b09c(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
+void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
               unsigned int *dl, int n, TexNormVertex **outEnd, unsigned int **dlEnd)
 {
     TexNormVertex buf[2][10];
@@ -482,26 +476,24 @@ void f_02b09c(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
         int p;
 
         cnt[1] = 0;
-        if (n - k - 2 < 2) {
-            buf[0][0] = in[0];
-            buf[0][1] = in[1];
-            buf[0][2] = in[2];
-            cnt[0] = 3;
-            k++;
-            in++;
-        } else {
-            buf[0][0] = in[1];
-            buf[0][1] = in[3];
-            buf[0][2] = in[2];
-            buf[0][3] = in[0];
+        cur = 0;
+        if (n - k - 2 >= 2) {
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
             cnt[0] = 4;
             k += 2;
-            in += 2;
+        } else {
+            buf[0][0] = in[k];
+            buf[0][1] = in[k + 1];
+            buf[0][2] = in[k + 2];
+            cnt[0] = 3;
+            k++;
         }
-        cur = 0;
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
-                Plane *pl = &f_02b7e4()->p[p];
+                Plane *pl = &GetClipPlanes()->p[p];
                 int i;
                 int m;
 
@@ -538,9 +530,9 @@ void f_02b09c(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
                         v->x = a->x * (1.0f - t) + t * b->x;
                         v->y = a->y * (1.0f - t) + t * b->y;
                         v->z = a->z * (1.0f - t) + t * b->z;
-                        v->n[0] = a->n[0];
-                        v->n[1] = a->n[1];
-                        v->n[2] = a->n[2];
+                        v->nx = a->nx;
+                        v->ny = a->ny;
+                        v->nz = a->nz;
                         v->u = a->u * (1.0f - t) + t * b->u;
                         v->v = a->v * (1.0f - t) + t * b->v;
                         m++;
@@ -569,63 +561,61 @@ void f_02b09c(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
     *dlEnd = dl;
 }
 
-/* @implements 0x02b67c us f_02b67c
+/* @implements 0x02b67c us _Z13SetClipPlanesPK8PlaneSet
    WHAT IT DOES: Sets the four clip planes from the given plane matrix. */
-void f_02b67c(const PlaneSet *m)
+void SetClipPlanes(const PlaneSet *m)
 {
-    D_23fb00.p[0] = m->p[0];
-    D_23fb00.p[1] = m->p[1];
-    D_23fb00.p[2] = m->p[2];
-    D_23fb00.p[3] = m->p[3];
+    g_clipPlanes.p[0] = m->p[0];
+    g_clipPlanes.p[1] = m->p[1];
+    g_clipPlanes.p[2] = m->p[2];
+    g_clipPlanes.p[3] = m->p[3];
 }
 
-/* @implements 0x02b714 us f_02b714
+/* @implements 0x02b714 us _Z16OffsetClipPlanesPK8PlaneSetf
    WHAT IT DOES: Sets the four clip planes from the given plane matrix, then moves each plane
    by the given distance along its own second axis (the fourth component becomes minus the
    second times the distance). */
-void f_02b714(const PlaneSet *m, float d)
+void OffsetClipPlanes(const PlaneSet *m, float d)
 {
-    D_23fb00.p[0] = m->p[0];
-    D_23fb00.p[1] = m->p[1];
-    D_23fb00.p[2] = m->p[2];
-    D_23fb00.p[3] = m->p[3];
-    D_23fb00.p[0].w = -D_23fb00.p[0].y * d;
-    D_23fb00.p[1].w = -D_23fb00.p[1].y * d;
-    D_23fb00.p[2].w = -D_23fb00.p[2].y * d;
-    D_23fb00.p[3].w = -D_23fb00.p[3].y * d;
+    g_clipPlanes.p[0] = m->p[0];
+    g_clipPlanes.p[1] = m->p[1];
+    g_clipPlanes.p[2] = m->p[2];
+    g_clipPlanes.p[3] = m->p[3];
+    g_clipPlanes.p[0].w = -g_clipPlanes.p[0].y * d;
+    g_clipPlanes.p[1].w = -g_clipPlanes.p[1].y * d;
+    g_clipPlanes.p[2].w = -g_clipPlanes.p[2].y * d;
+    g_clipPlanes.p[3].w = -g_clipPlanes.p[3].y * d;
 }
 
-/* @implements 0x02b7e4 us f_02b7e4
+/* @implements 0x02b7e4 us _Z13GetClipPlanesv
    WHAT IT DOES: Returns the four clip planes. */
-PlaneSet *f_02b7e4(void)
+PlaneSet *GetClipPlanes(void)
 {
-    return &D_23fb00;
+    return &g_clipPlanes;
 }
 
-/* @implements 0x02b7f0 us f_02b7f0
+/* @implements 0x02b7f0 us _Z13SetPushOriginPK7Vector4
    WHAT IT DOES: Sets the camera position. */
-void f_02b7f0(const Vector4 *v)
+void SetPushOrigin(const Vector4 *v)
 {
-    D_23fb80 = *v;
+    g_pushOrigin = *v;
 }
 
-/* @implements 0x02b81c us f_02b81c
+/* @implements 0x02b81c us _Z16SetPushDirectionPK7Vector4
    WHAT IT DOES: Sets the direction distant vertices are pushed along. */
-void f_02b81c(const Vector4 *v)
+void SetPushDirection(const Vector4 *v)
 {
-    D_23fb90 = *v;
+    g_pushDirection = *v;
 }
 
-/* @implements 0x02b848 us f_02b848
+/* @implements 0x02b848 us _Z12SetPushScalef
    WHAT IT DOES: Sets how far distant vertices are pushed per unit of distance. */
-void f_02b848(float s)
+void SetPushScale(float s)
 {
-    D_23fba0 = s;
+    g_pushScale = s;
 }
 
-extern "C" {
-}
-void Vec3Scale(Vector4 *out, const Vector4 *in, float t);
+extern "C" Vector4 *Vec3Scale(Vector4 *out, const Vector4 *in, float t);
 
 /* A strip vertex: texture coordinates and colour, then the position. */
 struct StripVertex {
@@ -633,7 +623,7 @@ struct StripVertex {
     float pos[3];
 };
 
-/* @draft 0x02b854 us f_02b854
+/* @draft 0x02b854 us _Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_
    WHAT IT DOES: Copies a display list of triangle strips into a new list and a new vertex
    buffer, pushing every vertex away from the camera along the push direction by its distance
    from the camera times the push scale. The camera position used is first adjusted for the
@@ -647,7 +637,7 @@ struct StripVertex {
    t3 to t6 in another order, and the 0xff mask is scheduled after the base mask. Declaring
    n before lo (pseudo order) changes nothing. Hoisted constants: retail t3 0x04040000, t4 11,
    t5 0x10000000, t6 0x01000000; here t3 11, t4 0x01000000, t5 0x04040000, t6 0x10000000. */
-void f_02b854(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,
+void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,
               StripVertex **outEnd, unsigned int **dlEnd)
 {
     char save[192];
@@ -659,12 +649,12 @@ void f_02b854(int mode, StripVertex *out, unsigned int *dl, const unsigned int *
     *dl++ = *cmds++;
     *dl++ = *cmds++;
     *dl++ = *cmds++;
-    Vec3Scale(&cam, &D_23fb80, (float)(1 - mode));
+    Vec3Scale(&cam, &g_pushOrigin, (float)(1 - mode));
     __asm__ volatile(
         "lv.q C730.q, %0\n"
         "\tlv.s S720.s, %1\n"
         "\tlv.q C710.q, %2"
-        : : "m"(cam), "m"(D_23fba0), "m"(D_23fb90));
+        : : "m"(cam), "m"(g_pushScale), "m"(g_pushDirection));
     do {
         c = *cmds++;
         unsigned int lo = *cmds++;

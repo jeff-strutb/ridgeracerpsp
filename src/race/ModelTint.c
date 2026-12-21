@@ -3,7 +3,7 @@
 
 #define INT(p, off) (*(unsigned int *)((char *)(p) + (off)))
 
-/* @draft 0x0cb358 us f_0cb358
+/* @draft 0x0cb358 us SetModelTint
    WHAT IT DOES: Sets model m's tint (+1632) and its tinted colour (+1616): the model colour
    (+1612) itself for white (0xffffff), black for 0, else each of its three bytes scaled by the
    tint's low byte over 255.
@@ -13,7 +13,7 @@
    differs: c (pseudo 183) gets v0 here, retail v1, and the products then shift round. Also k's andi
    precedes the 0x80808081 ori in retail's pre-reorg order (ori fills the beqz slot), here the
    reverse. No source lever identified for either; no change made. */
-void f_0cb358(char *m, unsigned int tint)
+void SetModelTint(char *m, unsigned int tint)
 {
     unsigned int c, k, r;
 

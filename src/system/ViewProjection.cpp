@@ -62,24 +62,24 @@ Matrix *EulerMatrixYXZ(Matrix *m, float x, float y, float z);
 float TanRational(float a);
 }
 
-/* @implements 0x0cd4b4 us f_0cd4b4
+/* @implements 0x0cd4b4 us _Z13GetViewMatrixP6Matrix
    WHAT IT DOES: Copies the view matrix out. */
-void f_0cd4b4(Matrix *out)
+void GetViewMatrix(Matrix *out)
 {
     CopyStack2Top(out);
 }
 
-/* @implements 0x0cd4d0 us f_0cd4d0
+/* @implements 0x0cd4d0 us _Z14SetViewAndSendPK6Matrix
    WHAT IT DOES: Sets the view matrix and hands it to the graphics engine. */
-void f_0cd4d0(const Matrix *m)
+void SetViewAndSend(const Matrix *m)
 {
     SetStack2Top(m);
     SetViewMatrix(1, m);
 }
 
-/* @implements 0x0cd500 us f_0cd500
+/* @implements 0x0cd500 us _Z14SendViewMatrixv
    WHAT IT DOES: Hands the current view matrix to the graphics engine. */
-void f_0cd500(void)
+void SendViewMatrix(void)
 {
     SetViewMatrix(1, Stack2Top());
 }
@@ -102,16 +102,16 @@ unsigned int *WriteViewMatrix(unsigned int *p)
     return p;
 }
 
-/* @implements 0x0cd650 us f_0cd650
+/* @implements 0x0cd650 us _Z14PushViewMatrixv
    WHAT IT DOES: Pushes the view matrix stack. */
-void f_0cd650(void)
+void PushViewMatrix(void)
 {
     PushStack2();
 }
 
-/* @implements 0x0cd66c us f_0cd66c
+/* @implements 0x0cd66c us _Z13PopViewMatrixv
    WHAT IT DOES: Pops the view matrix stack. */
-void f_0cd66c(void)
+void PopViewMatrix(void)
 {
     PopStack2();
 }
@@ -163,12 +163,12 @@ static inline __attribute__((always_inline)) void LookAt(const Vec4 *eye, Vec4 *
     SetNeg((Vec4 *)&m->m[12], &t);
 }
 
-/* @draft 0x0cd688 us f_0cd688
+/* @draft 0x0cd688 us _Z13ViewLookAlongPK4Vec4S1_S1_
    WHAT IT DOES: Builds the view matrix for an eye position looking along a direction, with the
    given up vector.
-   DIFFERS: 4 words after the f_028e78 call: retail puts `move s0,v0` before the first matrix
+   DIFFERS: 4 words after the Stack2Top call: retail puts `move s0,v0` before the first matrix
    store and `addiu s1,sp,48; move a0,s1` before the second; ours one store later each. */
-void f_0cd688(const Vec4 *eye, const Vec4 *dir, const Vec4 *up)
+void ViewLookAlong(const Vec4 *eye, const Vec4 *dir, const Vec4 *up)
 {
     Vec4 d;
 
@@ -176,19 +176,19 @@ void f_0cd688(const Vec4 *eye, const Vec4 *dir, const Vec4 *up)
     LookAt(eye, &d, up);
 }
 
-/* @draft 0x0cd7c0 us f_0cd7c0
+/* @draft 0x0cd7c0 us _Z15ViewLookAtPointPK4Vec4S1_S1_
    WHAT IT DOES: Builds the view matrix for an eye position looking at a target point, with the
    given up vector.
-   DIFFERS: the same 4 scheduling words as f_0cd688.
+   DIFFERS: the same 4 scheduling words as ViewLookAlong.
    Diagnosis (sched2 -fsched-verbose=4 dump, 2026-11-16): sched1 already emits `move s0,v0`
-   (insn 79) right after the f_028e78 call and before the matrix stores, so the order is made
+   (insn 79) right after the Stack2Top call and before the matrix stores, so the order is made
    in sched2. At t=38 it leads the v0-based stores only because those are anti-dependent on the
    just-issued side.x load (last-insn class 2); after `mtc1 zero` (t=39) all are class 3 and
    sched2 ranks the stores (m[1], then m[2]) above it, and likewise above `move a0,s1`. Every v0
    reader shares the anti dependence on the reload-rematerialised `lui v0` of the 1.0f constant,
    so the priorities look equal and the deciding key past the class is not visible (this
    cc1plus prints no priority table). No source lever identified; no change made. */
-void f_0cd7c0(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
+void ViewLookAtPoint(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
 {
     Vec4 d;
 
@@ -197,10 +197,10 @@ void f_0cd7c0(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
     LookAt(eye, &d, up);
 }
 
-/* @implements 0x0cd90c us f_0cd90c
+/* @implements 0x0cd90c us _Z16ViewFromEulerXYZPK4Vec4fff
    WHAT IT DOES: Builds the view matrix from Euler angles (x, then y, then z) and an eye
    position. */
-void f_0cd90c(const Vec4 *eye, float x, float y, float z)
+void ViewFromEulerXYZ(const Vec4 *eye, float x, float y, float z)
 {
     Matrix save;
     Vec4 t;
@@ -214,10 +214,10 @@ void f_0cd90c(const Vec4 *eye, float x, float y, float z)
     SetNegF((Vec4 *)&m->m[12], &t.x);
 }
 
-/* @implements 0x0cd9c0 us f_0cd9c0
+/* @implements 0x0cd9c0 us _Z16ViewFromEulerYXZPK4Vec4fff
    WHAT IT DOES: Builds the view matrix from Euler angles (y, then x, then z) and an eye
    position. */
-void f_0cd9c0(const Vec4 *eye, float x, float y, float z)
+void ViewFromEulerYXZ(const Vec4 *eye, float x, float y, float z)
 {
     Matrix save;
     Vec4 t;
@@ -231,12 +231,12 @@ void f_0cd9c0(const Vec4 *eye, float x, float y, float z)
     SetNegF((Vec4 *)&m->m[12], &t.x);
 }
 
-static const Vec4 D_1adaf0 = {0.0f, 1.0f, 0.0f, 0.0f};
+static const Vec4 kUpAxis = {0.0f, 1.0f, 0.0f, 0.0f};
 
-/* @implements 0x0cda74 us f_0cda74
+/* @implements 0x0cda74 us _Z17ViewFromAxisAnglePK4Vec4S1_f
    WHAT IT DOES: Builds the view matrix as a rotation by an angle about the axis from one point
    to another, then transforms the up direction by it (the result is not kept). */
-void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
+void ViewFromAxisAngle(const Vec4 *a, const Vec4 *b, float angle)
 {
     Vec4 axis;
     Matrix save;
@@ -246,14 +246,14 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
     Vec3Normalize(&axis, &axis);
     m = Stack2Top();
     RotationMatrixAxisInverse(m, &axis, angle);
-    Vec4 up = D_1adaf0;
+    Vec4 up = kUpAxis;
     StoreTransform(&save);
     LoadTransform(m);
     Vec3TransformDirection(&up, &up);
     LoadTransform(&save);
 }
 
-/* @draft 0x0cdb2c us f_0cdb2c
+/* @draft 0x0cdb2c us _Z24GetViewRotationTransposeP6Matrix
    WHAT IT DOES: Writes the transpose of the view matrix's rotation part (its inverse rotation)
    as a full matrix with no translation. Returns the output.
    DIFFERS: the nine loads are scheduled in another order (retail loads entry 5 last and gives it
@@ -263,7 +263,7 @@ void f_0cda74(const Vec4 *a, const Vec4 *b, float angle)
    sched1 issues m[10]'s load (the last non-constant SetMatrix argument) first and the rest
    in argument order, and m[5] lands 5th ($f5). The source order that makes m[5] the late
    load is not identified; no change made. */
-Matrix *f_0cdb2c(Matrix *out)
+Matrix *GetViewRotationTranspose(Matrix *out)
 {
     Matrix *m = Stack2Top();
     SetMatrix(out, m->m[0], m->m[4], m->m[8], 0.0f,
@@ -276,7 +276,7 @@ Matrix *f_0cdb2c(Matrix *out)
 /* @draft 0x0cdbc4 us WriteRotationTranspose
    WHAT IT DOES: Writes the transpose of a matrix's rotation part as a full matrix with no
    translation. Returns the output.
-   DIFFERS: as f_0cdb2c, only the load order and FP registers (see the 2026-11-16 note
+   DIFFERS: as GetViewRotationTranspose, only the load order and FP registers (see the 2026-11-16 note
    there). */
 Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out)
 {
@@ -287,32 +287,32 @@ Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out)
     return out;
 }
 
-/* @implements 0x0cdc3c us f_0cdc3c
+/* @implements 0x0cdc3c us _Z19GetProjectionMatrixP6Matrix
    WHAT IT DOES: Copies the projection matrix out. */
-void f_0cdc3c(Matrix *out)
+void GetProjectionMatrix(Matrix *out)
 {
     CopyStack1Top(out);
 }
 
-/* @implements 0x0cdc58 us f_0cdc58
+/* @implements 0x0cdc58 us _Z20SetProjectionAndSendPK6Matrix
    WHAT IT DOES: Sets the projection matrix and hands it to the graphics engine. */
-void f_0cdc58(const Matrix *m)
+void SetProjectionAndSend(const Matrix *m)
 {
     SetStack1Top(m);
     SetViewMatrix(0, m);
 }
 
-/* @implements 0x0cdc88 us f_0cdc88
+/* @implements 0x0cdc88 us _Z20SendProjectionMatrixv
    WHAT IT DOES: Hands the current projection matrix to the graphics engine. */
-void f_0cdc88(void)
+void SendProjectionMatrix(void)
 {
     SetViewMatrix(0, Stack1Top());
 }
 
-/* @implements 0x0cdcb0 us f_0cdcb0
+/* @implements 0x0cdcb0 us _Z15SetOrthographicffffff
    WHAT IT DOES: Builds an orthographic projection matrix from the left, right, bottom, top,
    near and far planes. */
-void f_0cdcb0(float l, float r, float b, float t, float n, float f)
+void SetOrthographic(float l, float r, float b, float t, float n, float f)
 {
     float sx = 2.0f / (r - l);
     float sy = 2.0f / (t - b);
@@ -327,10 +327,10 @@ void f_0cdcb0(float l, float r, float b, float t, float n, float f)
               tx, ty, tz, 1.0f);
 }
 
-/* @implements 0x0cdd90 us f_0cdd90
+/* @implements 0x0cdd90 us _Z17SetPerspectiveFovffff
    WHAT IT DOES: Builds a perspective projection matrix from a field of view angle, an aspect
    ratio and the near and far planes, and passes it on. */
-void f_0cdd90(float fov, float aspect, float n, float f)
+void SetPerspectiveFov(float fov, float aspect, float n, float f)
 {
     float t, ta, A, B;
     Matrix *m;
@@ -347,10 +347,10 @@ void f_0cdd90(float fov, float aspect, float n, float f)
     ProjectionChangedHook(m);
 }
 
-/* @implements 0x0cde70 us f_0cde70
+/* @implements 0x0cde70 us _Z19SetPerspectiveScaleffff
    WHAT IT DOES: Builds a perspective projection matrix from a vertical scale, an aspect ratio
    and the near and far planes, and passes it on. */
-void f_0cde70(float s, float aspect, float n, float f)
+void SetPerspectiveScale(float s, float aspect, float n, float f)
 {
     float sx, A, B;
     Matrix *m;
@@ -366,10 +366,10 @@ void f_0cde70(float s, float aspect, float n, float f)
     ProjectionChangedHook(m);
 }
 
-/* @implements 0x0cdf38 us f_0cdf38
+/* @implements 0x0cdf38 us _Z23SetPerspectiveOffCentreffffffff
    WHAT IT DOES: Builds an off-centre perspective projection matrix (a field of view angle, an
    aspect ratio, a window offset and the near and far planes) and passes it on. */
-void f_0cdf38(float a, float b, float c, float d, float e, float g, float n, float f)
+void SetPerspectiveOffCentre(float a, float b, float c, float d, float e, float g, float n, float f)
 {
     float t, tb, A, B;
     Matrix *mm;

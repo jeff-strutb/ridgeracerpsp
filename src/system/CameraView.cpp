@@ -30,6 +30,14 @@ struct Matrix {
 #define VFPU_BEGIN ".set push\n\t.set noreorder\n\t"
 #define VFPU_END "\n\t.set pop"
 
+void SetViewAndSend(const Matrix *m);
+void ViewLookAlong(const Vec4 *eye, const Vec4 *dir, const Vec4 *up);
+void ViewLookAtPoint(const Vec4 *eye, const Vec4 *at, const Vec4 *up);
+void ViewFromEulerXYZ(const Vec4 *eye, float x, float y, float z);
+void ViewFromEulerYXZ(const Vec4 *eye, float x, float y, float z);
+void ViewFromAxisAngle(const Vec4 *a, const Vec4 *b, float angle);
+void SetPerspectiveScale(float s, float aspect, float n, float f);
+
 extern "C" {
 float Vec3Dot(const Vec4 *a, const Vec4 *b);
 int Vec3Project(Vec4 *out, const Vec4 *in);
@@ -37,13 +45,6 @@ void TransposeRotation(void);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
 Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
-void f_0cd4d0(const Matrix *m);
-void f_0cd688(const Vec4 *eye, const Vec4 *dir, const Vec4 *up);
-void f_0cd7c0(const Vec4 *eye, const Vec4 *at, const Vec4 *up);
-void f_0cd90c(const Vec4 *eye, float x, float y, float z);
-void f_0cd9c0(const Vec4 *eye, float x, float y, float z);
-void f_0cda74(const Vec4 *a, const Vec4 *b, float angle);
-void f_0cde70(float s, float aspect, float n, float f);
 }
 
 /* A float's bits, for the graphics engine's 24-bit float command arguments. */
@@ -138,7 +139,7 @@ int CView::Project(short *sx, short *sy, float *sz, const Vec4 *p)
    WHAT IT DOES: Looks from the eye at a point, then refreshes the view. */
 void CView::LookAt(const Vec4 *at, const Vec4 *up)
 {
-    f_0cd7c0(&pos, at, up);
+    ViewLookAtPoint(&pos, at, up);
     Update();
 }
 
@@ -146,7 +147,7 @@ void CView::LookAt(const Vec4 *at, const Vec4 *up)
    WHAT IT DOES: Rotates the view about the axis from the eye to a point, then refreshes. */
 void CView::Rotate(const Vec4 *b, float angle)
 {
-    f_0cda74(&pos, b, angle);
+    ViewFromAxisAngle(&pos, b, angle);
     Update();
 }
 
@@ -155,7 +156,7 @@ void CView::Rotate(const Vec4 *b, float angle)
    refreshes. */
 void CView::SetEuler(float ax, float ay, float az)
 {
-    f_0cd90c(&pos, ax, ay, az);
+    ViewFromEulerXYZ(&pos, ax, ay, az);
     Update();
 }
 
@@ -164,7 +165,7 @@ void CView::SetEuler(float ax, float ay, float az)
    refreshes. */
 void CView::SetEulerYXZ(float ax, float ay, float az)
 {
-    f_0cd9c0(&pos, ax, ay, az);
+    ViewFromEulerYXZ(&pos, ax, ay, az);
     Update();
 }
 
@@ -172,7 +173,7 @@ void CView::SetEulerYXZ(float ax, float ay, float az)
    WHAT IT DOES: Looks from the eye along a direction, then refreshes the view. */
 void CView::LookDir(const Vec4 *dir, const Vec4 *up)
 {
-    f_0cd688(&pos, dir, up);
+    ViewLookAlong(&pos, dir, up);
     Update();
 }
 
@@ -180,7 +181,7 @@ void CView::LookDir(const Vec4 *dir, const Vec4 *up)
    WHAT IT DOES: Takes a view matrix as it is, then refreshes the view. */
 void CView::SetView(const Matrix *m)
 {
-    f_0cd4d0(m);
+    SetViewAndSend(m);
     Update();
 }
 
@@ -217,7 +218,7 @@ void CView::Update()
    WHAT IT DOES: Builds the perspective projection and copies it in. */
 void CView::UpdateProj()
 {
-    f_0cde70(scale, aspect, zNear, zFar);
+    SetPerspectiveScale(scale, aspect, zNear, zFar);
     CopyStack1Top(&proj);
 }
 
@@ -257,7 +258,7 @@ void CView::Apply()
 unsigned int *CView::PutViewport(unsigned int *p)
 {
     float sw = (float)(w / 2);
-    float sh = (float)-(h / 2);
+    float sh = (float)(h / -2);
     float ox = (float)x;
     float oy = (float)y;
     *p = (Bits(sw) >> 8) | 0x42000000;
@@ -277,7 +278,7 @@ unsigned int *CView::PutViewport(unsigned int *p)
 unsigned int *PutViewport(int x, int y, int w, int h, unsigned int *p)
 {
     float sw = (float)(w / 2);
-    float sh = (float)-(h / 2);
+    float sh = (float)(h / -2);
     float ox = (float)x;
     float oy = (float)y;
     *p = (Bits(sw) >> 8) | 0x42000000;
@@ -307,7 +308,7 @@ unsigned int *PutViewport(int x, int y, int w, int h, unsigned int *p)
 unsigned int *CView::Put(unsigned int *p)
 {
     float sw = (float)(w / 2);
-    float sh = (float)-(h / 2);
+    float sh = (float)(h / -2);
     float ox = (float)x;
     float oy = (float)y;
     *p = (Bits(sw) >> 8) | 0x42000000;

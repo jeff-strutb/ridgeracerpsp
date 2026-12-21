@@ -443,12 +443,9 @@ void RenderPart(CModel *m, ModelPart *part)
             p++;
             *p = (0x65000000 + i * 0x03000000) | F24(&d[2]);
             p++;
-            *p = (0x8f000000 + i * 0x03000000) | m->lightAmbient[i];
-            p++;
-            *p = (0x90000000 + i * 0x03000000) | m->lightDiffuse[i];
-            p++;
-            *p = (0x91000000 + i * 0x03000000) | m->lightSpecular[i];
-            p++;
+            *p++ = (0x8f000000 + i * 0x03000000) | m->lightAmbient[i];
+            *p++ = (0x90000000 + i * 0x03000000) | m->lightDiffuse[i];
+            *p++ = (0x91000000 + i * 0x03000000) | m->lightSpecular[i];
             *p = (0x18000000 + i * 0x01000000) | 1;
         } else {
             *p = 0x18000000 + i * 0x01000000;
@@ -557,15 +554,12 @@ void RenderPart(CModel *m, ModelPart *part)
             *p = (m->alphaCmd & 0xffffff) | 0x55000000;
             p++;
         } else {
-            *p = m->alpha[kind & 0xff] | 0x58000000;
-            p++;
+            *p++ = m->alpha[kind & 0xff] | 0x58000000;
             if (e->flags & 1) {
                 *p = m->colour[0] | 0x55000000;
                 p++;
-                *p = m->colour[1] | 0x56000000;
-                p++;
-                *p = m->colour[3] | 0x57000000;
-                p++;
+                *p++ = m->colour[1] | 0x56000000;
+                *p++ = m->colour[3] | 0x57000000;
             }
         }
         if (kind == 512) {
@@ -580,8 +574,7 @@ void RenderPart(CModel *m, ModelPart *part)
             p++;
         }
         if (lastBone - 15 < 2) {
-            *p = m->boneCmd;
-            p++;
+            *p++ = m->boneCmd;
         }
         p = WritePrimListCalls(p, (PrimList *)e->mesh, m->texSet);
         if (e->kind != 256)
@@ -589,12 +582,12 @@ void RenderPart(CModel *m, ModelPart *part)
         if (m->envTex == 0 || m->envColour == 0)
             continue;
         if (e->flags & 1)
-            *p = m->envAlpha | 0x58000000;
-        else
+            *p++ = m->envAlpha | 0x58000000;
+        else {
             *p = e->alpha | 0x58000000;
-        p++;
-        *p = m->envColour | 0x55000000;
-        p++;
+            p++;
+        }
+        *p++ = m->envColour | 0x55000000;
         p = WriteTextureSelectCached(m->envTex, p);
         *p = 0x1e000001;
         p++;
@@ -642,12 +635,9 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
             p++;
             *p = (0x65000000 + i * 0x03000000) | F24(&d[2]);
             p++;
-            *p = (0x8f000000 + i * 0x03000000) | m->lightAmbient[i];
-            p++;
-            *p = (0x90000000 + i * 0x03000000) | m->lightDiffuse[i];
-            p++;
-            *p = (0x91000000 + i * 0x03000000) | m->lightSpecular[i];
-            p++;
+            *p++ = (0x8f000000 + i * 0x03000000) | m->lightAmbient[i];
+            *p++ = (0x90000000 + i * 0x03000000) | m->lightDiffuse[i];
+            *p++ = (0x91000000 + i * 0x03000000) | m->lightSpecular[i];
             *p = (0x18000000 + i * 0x01000000) | 1;
         } else {
             *p = 0x18000000 + i * 0x01000000;
@@ -775,10 +765,8 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
                 if (e->flags & 1) {
                     *p = m->colour[0] | 0x55000000;
                     p++;
-                    *p = m->colour[1] | 0x56000000;
-                    p++;
-                    *p = m->colour[3] | 0x57000000;
-                    p++;
+                    *p++ = m->colour[1] | 0x56000000;
+                    *p++ = m->colour[3] | 0x57000000;
                 }
             }
             if (kind == 512) {
@@ -793,8 +781,7 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
                 p++;
             }
             if (lastBone - 15 < 2) {
-                *p = m->boneCmd;
-                p++;
+                *p++ = m->boneCmd;
             }
             p = WritePrimListCalls(p, (PrimList *)e->mesh, m->texSet);
             if (pass == 0)
@@ -805,8 +792,7 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
                 continue;
             *p = (unsigned int)(level * ((e->flags & 1) ? m->envAlpha : e->alpha)) / 255 | 0x58000000;
             p++;
-            *p = m->envColour | 0x55000000;
-            p++;
+            *p++ = m->envColour | 0x55000000;
             p = WriteTextureSelectCached(m->envTex, p);
             *p = 0x1e000001;
             p++;

@@ -66,9 +66,9 @@ struct AnimData {
 
 extern "C" unsigned char *GetRecordDataDivided(AnimData *pb, int frame, int idx);
 extern "C" unsigned char *GetRecordData(AnimData *pb, unsigned int frame, int idx);
-extern "C" void f_0de508(void *a, AnimData *pb, int arg);
+extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, int arg);
 /* The same routine called with two arguments (the third register is left as the caller had it). */
-extern "C" void f_0de508_2(void *a, AnimData *pb) __asm__("f_0de508");
+extern "C" void BuildDividedFrameKeys_2(void *a, AnimData *pb) __asm__("BuildDividedFrameKeys");
 extern "C" void UnpackAngles(AnimData *pb, const unsigned char *p, unsigned short *x, unsigned short *y,
                          unsigned short *z);
 
@@ -80,7 +80,7 @@ struct Key {
     unsigned short pad;
 };
 
-extern "C" void f_0dedd0(Key *k, AnimData *pb, int arg, int i);
+extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, int arg, int i);
 
 /* A float read from four unaligned bytes. */
 /* A 16-bit angle (a full turn is 65536), read from two unaligned bytes. */
@@ -838,9 +838,9 @@ extern "C" unsigned char *ReadRecordDivided(AnimData *pb, int frame, int idx)
 extern "C" unsigned char *ReadRecord(AnimData *pb, unsigned int frame, int idx)
     __asm__("GetRecordData") __attribute__((pure));
 
-/* @draft 0x0de508 us f_0de508
+/* @draft 0x0de508 us BuildDividedFrameKeys
    WHAT IT DOES: Builds the pose key of every record of an animation at its current whole frame: the
-   same as f_0dedd0 for each record, with the record data fetched through the divided-frame reader
+   same as WriteKeyWithTranslationAnim for each record, with the record data fetched through the divided-frame reader
    (0x0db0d0) and the translation of a kind 7 record taken from the second animation (may be null).
    HOW: a loop over the records, with every case holding its own byte-assembled union (18 of them,
    which is why retail spills most of them to the stack and keeps six in temporaries saved around the
@@ -848,7 +848,7 @@ extern "C" unsigned char *ReadRecord(AnimData *pb, unsigned int frame, int idx)
    beside the key (retail's 16-byte aligned slots are the spilled halfword unions).
    WAITS: no
    entry: keys, pb, pos (second animation or null); exit: keys filled. */
-extern "C" void f_0de508(void *a, AnimData *pb, int arg)
+extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, int arg)
 {
     Key *keys = (Key *)a;
     AnimData *pos = (AnimData *)arg;
@@ -984,7 +984,7 @@ extern "C" void f_0de508(void *a, AnimData *pb, int arg)
     }
 }
 
-/* @draft 0x0dedd0 us f_0dedd0
+/* @draft 0x0dedd0 us WriteKeyWithTranslationAnim
    WHAT IT DOES: Like WriteKeyFromRecord (0x0df538), but also takes a second animation (the one
    that supplies translations): for a kind 7 record the translation is read from the second
    animation's frame data, whether or not the first has data for the record.
@@ -995,7 +995,7 @@ extern "C" void f_0de508(void *a, AnimData *pb, int arg)
    entry: k = output key, pb = animation, arg = the second animation (may be null), i = record.
    Remaining difference: not graded yet; see WriteKeyFromRecord for the FPR store of the third
    component. */
-extern "C" void f_0dedd0(Key *k, AnimData *pb, int arg, int i)
+extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, int arg, int i)
 {
     Bytes4 x, y, z;
     AnimData *pos = (AnimData *)arg;
@@ -1194,18 +1194,18 @@ extern "C" void WriteKeysForKeyIndex(Key *self, AnimData *pb, int key)
     }
 }
 
-/* @implements 0x0dfb1c us f_0dfb1c
+/* @implements 0x0dfb1c us BuildKeysWithTranslationAnim
    WHAT IT DOES: Calls the routine at 0x0dedd0 for each record of the animation with that record's pose
    key. */
-extern "C" void f_0dfb1c(Key *keys, AnimData *pb, int arg)
+extern "C" void BuildKeysWithTranslationAnim(Key *keys, AnimData *pb, int arg)
 {
     for (int i = 0; i < pb->hdr->count; i++)
-        f_0dedd0(&keys[i], pb, arg, i);
+        WriteKeyWithTranslationAnim(&keys[i], pb, arg, i);
 }
 
-/* @implements 0x0dfb98 us f_0dfb98
+/* @implements 0x0dfb98 us GetAnimFormat
    WHAT IT DOES: Reads the top four bits of the flags word at +12 of the holder's header. */
-extern "C" unsigned f_0dfb98(Holder *h)
+extern "C" unsigned GetAnimFormat(Holder *h)
 {
     return h->inner->flags >> 28;
 }
@@ -1476,17 +1476,17 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
                 frac = time - (float)f0;
                 if (frac == 0.0f) {
                     pb->frame = (unsigned int)time;
-                    f_0dfb1c(keys, pb, arg);
+                    BuildKeysWithTranslationAnim(keys, pb, arg);
                     return;
                 }
                 if (frac == 1.0f) {
                     pb->frame = f1;
-                    f_0dfb1c(keys, pb, arg);
+                    BuildKeysWithTranslationAnim(keys, pb, arg);
                     return;
                 }
             } else {
                 pb->frame = (unsigned int)time;
-                f_0de508(keys, pb, arg);
+                BuildDividedFrameKeys(keys, pb, arg);
                 return;
             }
         } else {
@@ -1495,7 +1495,7 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
             f1 = f0 + 1;
             if (time == (float)last && last % (int)k != 0) {
                 pb->frame = f1;
-                f_0dfb1c(keys, pb, arg);
+                BuildKeysWithTranslationAnim(keys, pb, arg);
                 return;
             }
             if (pb->hdr->frames / (int)k < f1)
@@ -1504,20 +1504,20 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
                 frac = time / (float)(int)k - (float)f0;
             if (frac == 0.0f) {
                 pb->frame = f0;
-                f_0dfb1c(keys, pb, arg);
+                BuildKeysWithTranslationAnim(keys, pb, arg);
                 return;
             }
             if (frac == 1.0f) {
                 pb->frame = f1;
-                f_0dfb1c(keys, pb, arg);
+                BuildKeysWithTranslationAnim(keys, pb, arg);
                 return;
             }
         }
     }
     pb->frame = f0;
-    f_0dfb1c(keys, pb, arg);
+    BuildKeysWithTranslationAnim(keys, pb, arg);
     pb->frame = f1;
-    f_0dfb1c(tmp, pb, arg);
+    BuildKeysWithTranslationAnim(tmp, pb, arg);
     for (i = 0; i < pb->hdr->count; i++) {
         Key *a = &keys[i];
         float x0, x1, x2, x3, x4, x5;
@@ -1547,13 +1547,13 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
     }
 }
 
-/* @implements 0x0e0724 us f_0e0724
+/* @implements 0x0e0724 us BuildKeysAtWholeFrame
    WHAT IT DOES: Sets the animation's whole frame number from its current time (an unsigned
    conversion), then calls the routine at 0x0de508. */
-extern "C" void f_0e0724(void *a, AnimData *pb)
+extern "C" void BuildKeysAtWholeFrame(void *a, AnimData *pb)
 {
     pb->frame = (unsigned int)pb->time;
-    f_0de508_2(a, pb);
+    BuildDividedFrameKeys_2(a, pb);
 }
 
 /* @draft 0x0e0778 us BuildKeyAtTime
@@ -1585,7 +1585,7 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
             frac = time - (float)f0;
             if (frac == 0.0f) {
                 pb->frame = (unsigned int)time;
-                f_0dedd0(out, pb, arg, idx);
+                WriteKeyWithTranslationAnim(out, pb, arg, idx);
                 return;
             }
         } else {
@@ -1594,7 +1594,7 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
             f1 = f0 + 1;
             if (time == (float)last && last % (int)k != 0) {
                 pb->frame = f1;
-                f_0dedd0(out, pb, arg, idx);
+                WriteKeyWithTranslationAnim(out, pb, arg, idx);
                 return;
             }
             if (pb->hdr->frames / (int)k < f1)
@@ -1603,20 +1603,20 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
                 frac = time / (float)(int)k - (float)f0;
             if (frac == 0.0f) {
                 pb->frame = f0;
-                f_0dedd0(out, pb, arg, idx);
+                WriteKeyWithTranslationAnim(out, pb, arg, idx);
                 return;
             }
         }
         if (frac == 1.0f) {
             pb->frame = f1;
-            f_0dedd0(out, pb, arg, idx);
+            WriteKeyWithTranslationAnim(out, pb, arg, idx);
             return;
         }
     }
     pb->frame = f0;
-    f_0dedd0(out, pb, arg, idx);
+    WriteKeyWithTranslationAnim(out, pb, arg, idx);
     pb->frame = f1;
-    f_0dedd0(&tmp, pb, arg, idx);
+    WriteKeyWithTranslationAnim(&tmp, pb, arg, idx);
     float x0 = out->t[0], x1 = out->t[1], x2 = out->t[2];
     float x3 = out->s[0], x4 = out->s[1], x5 = out->s[2];
     float d0 = tmp.t[0] - x0, d1 = tmp.t[1] - x1, d2 = tmp.t[2] - x2;
