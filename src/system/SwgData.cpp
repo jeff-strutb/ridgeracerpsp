@@ -112,10 +112,10 @@ struct PairSpan {
     void Init(Pair8 *p, int cnt)
     {
         first = p;
-        last = p + cnt;
+        last = first + cnt;
         n = cnt;
-        if (last < first)
-            for (Pair8 *q = last; q != first; ++q) {
+        if (last < p)
+            for (Pair8 *q = last; q != p; ++q) {
             }
     }
 };
@@ -133,10 +133,10 @@ struct KeySpan {
     void Init(KeyValue *p, int cnt)
     {
         first = p;
-        last = p + cnt;
+        last = first + cnt;
         n = cnt;
-        if (last < first)
-            for (KeyValue *q = last; q != first; ++q) {
+        if (last < p)
+            for (KeyValue *q = last; q != p; ++q) {
             }
     }
     void Set(KeyValue *p, int cnt)
@@ -157,6 +157,8 @@ struct SwgIndex {
     int Find(int key);
 };
 
+/* @draft 0x15acf8 us _ZN8SwgIndexC1EP8SwgOwnerP14SwgIndexHeader
+   WHAT IT DOES: The complete object copy of the constructor below (the same bytes). */
 /* @draft 0x15ac30 us _ZN8SwgIndexC2EP8SwgOwnerP14SwgIndexHeader
    WHAT IT DOES: Builds an index over a data block: a table of 8-byte pairs and a sorted table
    of key/value entries, both located by the header's offsets and counts.
@@ -203,10 +205,10 @@ int SwgIndex::Find(int key)
         void Init(Elem *p, int cnt)                           \
         {                                                     \
             first = p;                                        \
-            last = p + cnt;                                   \
+            last = first + cnt;                               \
             n = cnt;                                          \
-            if (last < first)                                 \
-                for (Elem *q = last; q != first; ++q) {       \
+            if (last < p)                                     \
+                for (Elem *q = last; q != p; ++q) {           \
                 }                                             \
         }                                                     \
         void Set(Elem *p, int cnt)                            \
