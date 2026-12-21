@@ -73,12 +73,7 @@ static inline void PutColour(unsigned char *d, unsigned int c)
    otherwise the lamps' levels are their brightness scaled by how far the car is in front of
    the viewer (full up to 10000 units, fading out from 10000 to 100000, off when behind or when
    the car is hidden) and by which way it faces (front lamps when facing the viewer, rear lamps
-   when facing away), and the matrix is kept. Returns the end of the GE list.
-   Draft: the control flow follows retail; this source needs one more saved register (s7)
-   for the lamp loop, which shifts the allocation throughout. done[] is signed char (retail
-   tests it with lb). Retail steps one pointer to the lamp (s0 = lamps+4, += 36); here loop.c
-   keeps an offset register as well (addu t0,s5). Holding t->lamps in a local makes it worse
-   (s8 used, lamps in a saved register). */
+   when facing away), and the matrix is kept. Returns the end of the GE list. */
 unsigned int *f_026ffc(LightTable *t, const Mat *m, signed char visible, unsigned int *p)
 {
     LightStep *s;
@@ -86,8 +81,8 @@ unsigned int *f_026ffc(LightTable *t, const Mat *m, signed char visible, unsigne
 
     if (t->lamps == 0)
         return p;
-    for (i = 0; i < t->lamps->count; i++) {
-        LampDesc *d = &t->lamps->lamp[i];
+    const LampDesc *d = t->lamps->lamp;
+    for (i = 0; i < t->lamps->count; i++, d++) {
         TrailVertex *v, *buf;
         unsigned int alpha;
         int n, j;
@@ -121,9 +116,9 @@ unsigned int *f_026ffc(LightTable *t, const Mat *m, signed char visible, unsigne
             PutColour(v[1].c, d->colourB | alpha << 24);
             n++;
             alpha += 128;
+            v += 2;
             if (s == &t->step[0])
                 s = &t->step[8];
-            v += 2;
             s--;
         }
         if (n < 2)

@@ -227,15 +227,23 @@ void f_0c2f24(int n, CCar *c)
     for (i = 0; i < nb; i++) b[i]->v80();
 }
 
+/* The larger of two values, and the size of one. */
+static inline float Max(float a, float b)
+{
+    return a < b ? b : a;
+}
+
+static inline float Abs(float v)
+{
+    return v < 0.0f ? -v : v;
+}
+
 /* @draft 0x0c32f0 us f_0c32f0
    WHAT IT DOES: Decides which of n cars are in the leveling state: the game database says
    whether the race mode levels cars ("CCar_Each", then "CCar_Level"). A car that is not in
    use is flagged, one that is not a normal car is cleared, and for the others the angle to
    the player car, in proportion to its speed (at least 42.667), is compared to a threshold
-   pair for each side to set or clear the flag at +128.
-   DRAFT: the control flow and instruction sequence agree; the registers differ (retail hoists
-   only the high half of the 42.667 constant out of the loop, this source also hoists the
-   first threshold pair, which moves every later register, and a float register differs). */
+   pair for each side to set or clear the flag at +128. */
 void f_0c32f0(int n, CCar *player, CCar *c)
 {
     char *rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", (char *)D_240900, 0, 0);
@@ -255,21 +263,18 @@ void f_0c32f0(int n, CCar *player, CCar *c)
         } else if (c[i].m80 == 2) {
             float ref = ps->m16;
             float d = AngleDiffWrap(&ref, &c[i].sub.m16);
-            float hi, lo, s;
+            float hi, lo, speed;
             if (d < 0.0f) {
-                s = c[i].sub.m24;
-                if (!(42.66670227f < s)) s = 42.66670227f;
+                speed = Max(42.66670227f, c[i].sub.m24);
                 hi = 5.0f;
                 lo = 4.5f;
             } else {
                 CarSub *w = &c[i].sub;
-                s = w->m24;
-                if (!(42.66670227f < s)) s = 42.66670227f;
+                speed = Max(42.66670227f, w->m24);
                 hi = 3.0f;
                 lo = 2.5f;
             }
-            float r = d / s;
-            if (r < 0.0f) r = -r;
+            float r = Abs(d / speed);
             if (c[i].m128 == 0) {
                 if (hi < r) c[i].m128 = 1;
             } else {
@@ -440,6 +445,12 @@ void f_0c42ac(int n1, CCar **list1, int n2, CCar *arr2, int n3, CCar *arr3)
     f_0c32f0(n3, arr2, arr3);
 }
 
+/* The length of a vector. */
+static inline float Length(const Vec4 &v)
+{
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
 /* A state that is initialised when constructed (the buffers below). */
 struct BufState : CarState {
     BufState() { Init(); }
@@ -452,38 +463,28 @@ struct BufState : CarState {
    (current). With flag clear it reads each remote car's (kind 0x2002) newest packet, keeps a
    newer one and brings the state forward by the time since it was sent, and drives the car
    from the smoothed state. With flag set it takes each car's state for sending, and counts
-   down a 60 frame timer (D_2466e0) restarted whenever the car's position changed.
-   DRAFT: the control flow matches (1292 of 1340 bytes); retail hoists the high halves of
-   D_2466fc and g_gamePacketProc out of the car loop but not that of D_241804, recomputes the three
-   buffer addresses after the guards instead of sharing them, and orders the stores of the
-   state reset differently, which changes most registers. */
+   down a 60 frame timer (D_2466e0) restarted whenever the car's position changed. */
 void f_0c38f8(int n, CCar *cars, int flag)
 {
     if (n >= 9) {
         puts("ERROR : iBufNum>MAX_NET_CAR_NUM");
         return;
     }
-    static BufState a_[7];
-    static BufState b_[7];
-    static BufState c_[7];
-    CarState *newest = a_;
-    CarState *previous = b_;
-    CarState *current = c_;
-    struct {
-        CarState tmp;
-        int t;
-    } l;
+    static BufState newest[7];
+    static BufState previous[7];
+    static BufState current[7];
     if (!flag) {
         for (int i = 0; i < n; i++) {
             CCar *car = &cars[i];
             if (car->m80 == 0x2002) {
-                l.tmp.Init();
-                int r = D_241804.f_084048(car->m100, &l.tmp, (char *)&l.t);
-                if (r != -1 && car->m10136 < l.t) {
+                BufState got;
+                int time;
+                int r = D_241804.f_084048(car->m100, &got, (char *)&time);
+                if (r != -1 && car->m10136 < time) {
                     D_2466fc++;
-                    newest[i] = l.tmp;
+                    newest[i] = got;
                     previous[i] = newest[i];
-                    car->m10136 = l.t;
+                    car->m10136 = time;
                     if (car->m10140) {
                         current[i] = newest[i];
                         current[i].m0 = 0;
@@ -494,7 +495,7 @@ void f_0c38f8(int n, CCar *cars, int flag)
                         current[i].m20 = 0;
                         car->m10140 = 0;
                     }
-                    newest[i].f_084bd8(g_gamePacketProc - l.t);
+                    newest[i].f_084bd8(g_gamePacketProc - time);
                     current[i].f_084ffc(&newest[i]);
                 } else if (!car->m10140) {
                     newest[i] = previous[i];
@@ -507,14 +508,12 @@ void f_0c38f8(int n, CCar *cars, int flag)
             }
         }
     } else {
-        CarState &tmp = l.tmp;
-        tmp.Init();
+        BufState now;
         for (int i = 0; i < n; i++) {
-            tmp.f_0849a4(&cars[i]);
-            if (tmp.pos.x != current[i].pos.x || tmp.pos.y != current[i].pos.y || tmp.pos.z != current[i].pos.z) {
-                sqrtf(current[i].vel.x * current[i].vel.x + current[i].vel.y * current[i].vel.y +
-                      current[i].vel.z * current[i].vel.z);
-                sqrtf(tmp.vel.x * tmp.vel.x + tmp.vel.y * tmp.vel.y + tmp.vel.z * tmp.vel.z);
+            now.f_0849a4(&cars[i]);
+            if (now.pos.x != current[i].pos.x || now.pos.y != current[i].pos.y || now.pos.z != current[i].pos.z) {
+                Length(current[i].vel);
+                Length(now.vel);
                 D_2466e0[i] = 60;
             }
             D_2466e0[i]--;

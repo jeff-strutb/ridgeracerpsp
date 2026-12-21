@@ -66,10 +66,7 @@ extern int g_nextPaletteId;
    WHAT IT DOES: Sets up a car's palettes from its palette file in the given texture area: on
    first use it turns the file's offsets into pointers, reserves a new palette id for each
    entry (counting up from a global id), and looks up each entry's body texture. Marks the
-   file as set up and returns 1.
-   Remaining difference: retail keeps the offset loop's index counting up (slt against the
-   count held in a2); this source compiles it to a down counter in s0, which shifts the
-   register use of the rest. */
+   file as set up and returns 1. */
 int SetupPalettes(CPalette *p, int area, PalFile *f)
 {
     int i;
@@ -78,8 +75,8 @@ int SetupPalettes(CPalette *p, int area, PalFile *f)
     if (f == 0)
         return 1;
     if (f->done >= 0) {
-        for (i = 0; i < f->count; i++)
-            f->entry[i] = (PalEntry *)((char *)f->entry[i] + (int)f);
+        for (i = 0; i < p->file->count; i++)
+            p->file->entry[i] = (PalEntry *)((char *)p->file->entry[i] + (int)p->file);
     }
     p->first = g_nextPaletteId;
     for (i = 0; i < p->file->count; i++) {
