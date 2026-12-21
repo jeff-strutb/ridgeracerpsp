@@ -20,13 +20,13 @@ struct Matrix {
 struct CInfo;
 
 extern "C" {
-float f_0e420c(float x);
-float f_0e422c(float x);
-float f_0e424c(float x);
-float f_0e426c(float x);
+float LookupSizeCurve(float x);
+float LookupUnusedBurstCurve(float x);
+float LookupColorMixCurve(float x);
+float LookupDimCurve(float x);
 unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
-unsigned int *f_0cc584(void *view, unsigned int *p);
-Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
+unsigned int *_ZN5CView3Put(void *view, unsigned int *p);
+Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
 void Translate(float x, float y, float z);
@@ -39,7 +39,7 @@ struct Curve {
     float x[4];
     float y[4];
 };
-extern Curve D_1d54bc[];
+extern "C" Curve g_burstCurves[];
 
 /* A vertex of the spark quad: texture coordinates and a position in signed bytes. */
 struct Vtx {
@@ -170,15 +170,15 @@ struct View {
 };
 
 extern "C" {
-void f_0e428c(Fireworks *m, Data *data);
+void FireworksSetup(Fireworks *m, Data *data);
 void FreeCurveTables(Fireworks *m, void *owner);
 void ReadyShell(Fireworks *m, Body *b);
-unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p);
+unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p);
 float CurveValueAt(Fireworks *m, int i, float x);
-void f_0e4a9c(Fireworks *m);
+void MakeCurveTables(Fireworks *m);
 Curve *ResponseCurveAddress(Fireworks *m, int i);
 unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p);
-unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float y, float z);
+unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, float y, float z);
 void SetSparkQuadCorners(Fireworks *m, float v);
 }
 
@@ -186,7 +186,7 @@ void SetSparkQuadCorners(Fireworks *m, float v);
    WHAT IT DOES: The address of the given response curve of the neighbouring object file. */
 Curve *ResponseCurveAddress(Fireworks *m, int i)
 {
-    return &D_1d54bc[i];
+    return &g_burstCurves[i];
 }
 
 /* @implements 0x0e43ec us FreeCurveTables
@@ -274,15 +274,15 @@ float CurveValueAt(Fireworks *m, int i, float x)
     return (*curve)(x / m->cfg.tableLen);
 }
 
-/* @draft 0x0e4a9c us f_0e4a9c
+/* @draft 0x0e4a9c us MakeCurveTables
    DRAFT: same size and structure; retail addresses the four curve pointers from the colour
    word (base +0x2a4c0, displacements 4..16, an `ori 0xa4c0` constant) where this builds
    +0x2a4c4 (108 words). Casting to the colour word, an array indexed from it, a struct at
    the colour and a union were all tried.
    WHAT IT DOES: Makes the four curve tables: a byte per entry of the response curve (0 to 255). */
-void f_0e4a9c(Fireworks *m)
+void MakeCurveTables(Fireworks *m)
 {
-    m->cfg.glow.SetCurves(f_0e420c, f_0e422c, f_0e424c, f_0e426c);
+    m->cfg.glow.SetCurves(LookupSizeCurve, LookupUnusedBurstCurve, LookupColorMixCurve, LookupDimCurve);
     for (int k = 0; k < 4; k++) {
         m->cfg.table[k] = new unsigned char[(int)m->cfg.tableLen + 1];
         for (int i = 0; i < (int)m->cfg.tableLen; i++)
@@ -291,7 +291,7 @@ void f_0e4a9c(Fireworks *m)
     }
 }
 
-/* @draft 0x0e428c us f_0e428c
+/* @draft 0x0e428c us FireworksSetup
    DRAFT: same size; 7 words differ, all in the flag/zero stores before the first
    SetSparkQuadCorners call. The two flags are set by one chained assignment, which is what puts the
    constant 1 in $a3 at the top as retail does.
@@ -307,7 +307,7 @@ void f_0e4a9c(Fireworks *m)
    at entry (li a3,1 first) and cost 39 words.
    WHAT IT DOES: Sets the fireworks up: the spark texture of the event's object, the settings,
    the quad, all sixteen shells ready to burst, the curve tables and the quad again. */
-void f_0e428c(Fireworks *m, Data *data)
+void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;
     m->cfg.m88 = 1250.0f;
@@ -333,7 +333,7 @@ void f_0e428c(Fireworks *m, Data *data)
     SetSparkQuadCorners(m, m->cfg.lowest);
     for (int i = 0; i < 16; i++)
         ReadyShell(m, &m->shell[i].body);
-    f_0e4a9c(m);
+    MakeCurveTables(m);
     SetSparkQuadCorners(m, m->cfg.lowest);
     m->cfg.glow.color = 0;
 }
@@ -375,14 +375,14 @@ void ReadyShell(Fireworks *m, Body *b)
         SetSparkQuadCorners(m, m->cfg.lowest);
 }
 
-/* @draft 0x0e486c us f_0e486c
+/* @draft 0x0e486c us WriteShellColour
    DRAFT: same size and instruction sequence up to the palette lookup; retail computes the palette
    row address as index+frame (this has frame+index), keeps the 1.0 in $f0 and shares one
    row base register for the second colour's first two components (46 words).
    WHAT IT DOES: Works out a shell's colour for this moment of its burst: its palette pair mixed
    by the second curve, dimmed by the third. Writes the colour (0 to 1 each) into the shell
    and the colour command for the display list. Returns the end of the list. */
-unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p)
+unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
 {
     CurveValueAt(m, 1, b->age);
     float g = CurveValueAt(m, 2, b->age);
@@ -404,7 +404,7 @@ unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p)
 /* A display list command that carries the top 24 bits of a float. */
 #define FLOAT_COMMAND(command, bits) ((((bits) >> 8) & 0xffffff) | (command))
 
-/* @draft 0x0e4d28 us f_0e4d28
+/* @draft 0x0e4d28 us FireworksDraw
    DRAFT: 3 words shorter than retail (1632 vs 1644 bytes) and 298 of 411 words differ, mostly
    register numbers and scheduling of the display-list stores. Retail keeps the vertex address
    and the quad base word in stack slots (136..144) and spills the view-matrix pointer after
@@ -417,7 +417,7 @@ unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p)
    draws the quad scaled to the shell's size in its colour, counting the shell on and
    starting it over when it is done. The sum of the shells' colours, scaled and kept to 1, is
    left as the manager's colour. Returns the end of the list. */
-unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float y, float z)
+unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, float y, float z)
 {
     Setup *c = &m->cfg;
     Matrix *vm;
@@ -469,7 +469,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
             Matrix inv, out;
             float size;
 
-            f_0cdbc4(vm, &inv);
+            WriteRotationTranspose(vm, &inv);
             PushTransform();
             SetIdentityTransform();
             MultiplyTransform(vm);
@@ -491,7 +491,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
             *p++ = FLOAT_COMMAND(0x3d000000, out.m[13]);
             *p++ = FLOAT_COMMAND(0x3d000000, out.m[14]);
             size = CurveValueAt(m, 0, sh->age) * sh->size;
-            p = f_0e486c(m, sh, p);
+            p = WriteShellColour(m, sh, p);
             r += sh->col[0];
             g += sh->col[1];
             b += sh->col[2];
@@ -530,7 +530,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
     if (1.0f < b)
         b = 1.0f;
     m->cfg.glow.color = (int)(r * 255.0f) | (int)(g * 255.0f) << 8 | (int)(b * 255.0f) << 16;
-    p = f_0cc584(view, p);
+    p = _ZN5CView3Put(view, p);
     *p++ = 0x22000001;
     return p;
 }

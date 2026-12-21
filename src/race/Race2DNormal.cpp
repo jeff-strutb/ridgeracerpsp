@@ -29,19 +29,19 @@ public:
 }
 
 extern "C" int sprintf(char *buf, const char *fmt, ...);
-const char *f_093680(void);
-int f_0937f0(void);
-void *f_022d00(void *file, int id);
-void *LoadTexturesIntoArea(int area, void *file, int id);
+const char *GetPauseMenuName(void);
+int IsAmericanEnglish(void);
+extern "C" void *EnterTextureFile(void *file, int id);
+extern "C" void *LoadTexturesIntoArea(int area, void *file, int id);
 extern char g_sequence[];
-extern char D_240768[];
+extern char g_sceneName[];
 
-void f_0451b4(int size);
+extern "C" void SwgHeapInit(int size);
 extern "C" void _ZN2Fj7C2DList5BuildEiPNS_6COwnerE(void *list, int kind, void *owner);
 extern "C" void MovieConstruct(void *movie);
-void f_04b994(void *movie);
-void f_04b9c4(void *movie, void *swg, int *a, int b, int *c);
-void f_04bef8(void *movie);
+extern "C" void MovieInit(void *movie);
+extern "C" void MovieLoad(void *movie, void *swg, int *a, int b, int *c);
+extern "C" void MovieMakeEntries(void *movie);
 extern "C" int DropTextureFile(void *file);
 extern "C" int _ZN2Fj7C2DList10FreePiecesEv(void *list);
 extern "C" void _ZN2Fj7C2DList10StepPiecesEv(void *list);
@@ -179,7 +179,7 @@ static inline int CellByte(CTable *table, const char *column, const char *row)
 int CRace2DNormal::Begin(int a, int b)
 {
     CRace2DBase::Begin(a, b);
-    f_0451b4(0x200000);
+    SwgHeapInit(0x200000);
     for (int i = 0; i < 128; i++) {
         panelPart[i] = 0;
         m556[i] = 0;
@@ -212,10 +212,10 @@ int CRace2DNormal::Begin(int a, int b)
     movie = new CMovie;
     if (!movie)
         return -1;
-    f_04b994(movie);
+    MovieInit(movie);
     if (panelFile) {
-        f_04b9c4(movie, panelFile, m1068, 0, m556);
-        f_04bef8(movie);
+        MovieLoad(movie, panelFile, m1068, 0, m556);
+        MovieMakeEntries(movie);
     }
     sub = new CSubtitle;
     if (sub) {
@@ -300,7 +300,7 @@ void CRace2DNormal::Draw()
    parts for American English. Each part is registered as a texture (kind 0) or in area 1
    by its id, and its object and id are kept in the overlay's tables. Returns 0.
    Remaining difference: global-alloc gives s8 to the hoisted constant 21 here, where retail
-   gives it to the D_240768 buffer address (21 rematerialised as li a1,21); the rest follows
+   gives it to the g_sceneName buffer address (21 rematerialised as li a1,21); the rest follows
    from that, plus the loop's closing store order (retail 556, 44, 1068). The type tests are
    right-nested so fold does not turn them into and-ed set-on-compare values; the 256-byte
    work array only reproduces retail's frame (the name buffer at sp+256). The lreg/greg dumps
@@ -315,12 +315,12 @@ int CRace2DNormal::LoadPanelParts(int arg)
     int i;
 
     if (type == 20)
-        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_pm_swg");
+        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile("soukou_pm_swg");
     else if (type == 21)
-        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_rx_swg");
+        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile("soukou_rx_swg");
     else
-        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile("soukou_nm_swg");
-    buf = D_240768;
+        panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile("soukou_nm_swg");
+    buf = g_sceneName;
     for (i = 0; i < 36; i++) {
         int kind;
         int id;
@@ -345,11 +345,11 @@ int CRace2DNormal::LoadPanelParts(int arg)
         if (i == 27)
             obj = FindNamedData((CSequence *)g_sequence, name);
         else if (i < 28)
-            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(f_093680()))->FindFile(name);
-        else if ((type == 20 && (id == 0x400001f && f_0937f0()))
-                 || (type == 21 && (id == 0x400001e && f_0937f0()))
+            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile(name);
+        else if ((type == 20 && (id == 0x400001f && IsAmericanEnglish()))
+                 || (type == 21 && (id == 0x400001e && IsAmericanEnglish()))
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
-                                                    && f_0937f0())))) {
+                                                    && IsAmericanEnglish())))) {
             sprintf(mph, "%s%s", name, "_MPH");
             sprintf(buf, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get("CarName", g_raceInfo->car, 0, 0));
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(mph);
@@ -358,7 +358,7 @@ int CRace2DNormal::LoadPanelParts(int arg)
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(name);
         }
         if (kind == 0)
-            f_022d00(obj, id);
+            EnterTextureFile(obj, id);
         else
             LoadTexturesIntoArea(1, obj, id);
         m556[i] = m1068[i] = id;

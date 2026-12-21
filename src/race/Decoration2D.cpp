@@ -29,8 +29,15 @@ struct Race {
     char m0[136];
     int clock;
 };
-int f_0f6468(Race *r);
-int f_0f63a8(Race *r);
+/* The race's overlay list (src/race/Race2DParts.cpp), which is the same object. */
+namespace Fj {
+class C2DList {
+public:
+    int IsReplay();
+    int GetStartLevel();
+};
+}
+#define OVERLAY(race) ((Fj::C2DList *)(race))
 
 /* The sprite group the piece draws with. */
 struct Group;
@@ -146,11 +153,11 @@ int C2DDecorationBase::StepPiece()
 
     if (!g_raceInfo)
         return 0;
-    if (f_0f6468(race))
+    if (OVERLAY(race)->IsReplay())
         return 0;
     switch (state) {
     case 0:
-        if (f_0f63a8(race) >= 16)
+        if (OVERLAY(race)->GetStartLevel() >= 16)
             state = 1;
         return 0;
     case 1:

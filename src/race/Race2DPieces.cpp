@@ -125,11 +125,18 @@ struct Race {
     char m0[136];
     RaceClock clk;
 };
-int f_0f6450(Race *r);
-int f_0f6420(Race *r);
-int f_0f6438(Race *r);
-void f_0f64f4(Race *r, int v);
-void f_0e71e4(float s);
+/* The race's overlay list (src/race/Race2DParts.cpp), which is the same object. */
+namespace Fj {
+class C2DList {
+public:
+    int IsCourseMirrored();
+    int GetQualifyPosition();
+    int GetRaceKind();
+    void SetRecordsShown(int v);
+};
+}
+#define OVERLAY(race) ((Fj::C2DList *)(race))
+extern "C" void SetDiscScale(float s);
 
 /* The sprite group the pieces draw with. */
 struct Group;
@@ -150,25 +157,25 @@ using Fj::Corner;
 extern "C" void SpriteGroupSetCorners(Group *g, int sprite, Corner *c);
 extern "C" void SpriteGroupSetRect(Group *g, int sprite, Rgba c);
 extern "C" void SpriteGroupShow(Group *g, int sprite, unsigned char on);
-extern "C" void f_04c0a8(Group *g, int sprite, int x0, int y0, int x1, int y1);
+extern "C" void SpriteGroupSetWindow(Group *g, int sprite, int x0, int y0, int x1, int y1);
 extern "C" void SpriteGroupMove(Group *g, int sprite, float x, float y);
-extern "C" void f_04c278(Group *g, int sprite, float x, float y);
-extern "C" void f_04c668(Group *g, int sprite, float r, float gr, float b, float a);
-extern "C" void f_04d16c(Group *g, int sprite);
-extern "C" void f_04d19c(Group *g, int sprite);
+extern "C" void SpriteGroupMoveTo(Group *g, int sprite, float x, float y);
+extern "C" void SpriteGroupSetColor(Group *g, int sprite, float r, float gr, float b, float a);
+extern "C" void SpriteGroupSetMode1(Group *g, int sprite);
+extern "C" void SpriteGroupSetMode2(Group *g, int sprite);
 
 /* The digit sprites' texture rectangles (the ten digits, then the plus and minus signs), and
    the two digit colours (white, red). */
-extern const Rgba D_1b065c[];
+extern const Rgba g_infoDigitRects[];
 extern const Rgba g_bigDigitRects[];
 extern const Rgba g_bigDigitRectsAlt[];
 extern const Rgba g_smallDigitRects[];
-extern const float D_1b063c[][4];
-extern const float D_1b0aa8[][4];   /* the race info comments' texture rectangles */
+extern const float g_digitTints[][4];
+extern const float g_commentRects[][4];   /* the race info comments' texture rectangles */
 
 /* The info window's panel textures: for each of four panel kinds the rectangle (u, v, width,
    height) on the texture. */
-extern float D_1d5f74[][4];
+extern float g_nameTagRects[][4];
 
 /* The sprite set names. */
 extern const char *g_spriteSetCourse;
@@ -217,14 +224,14 @@ public:
     {
         Group *g = group;
 
-        f_04c668(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
+        SpriteGroupSetColor(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
     }
     /* Sets one sprite's grey level and alpha. */
     void Tint(int i, float grey, float a)
     {
         Group *g = group;
 
-        f_04c668(g, SpriteHandle(i), grey, grey, grey, a);
+        SpriteGroupSetColor(g, SpriteHandle(i), grey, grey, grey, a);
     }
     /* Moves one sprite. */
     void Move(int i, float x, float y)
@@ -272,9 +279,9 @@ public:
     virtual int *SpriteSlot(int i) { return &sprite[i]; }
     virtual const char *SpriteSetName() { return g_spriteSetCourse; }
     virtual void SlideIn(float t);
-    void f_101f7c(float x, float z, float *outX, float *outY);
+    void WorldToMap(float x, float z, float *outX, float *outY);
     void PlaceMapSprite();
-    void f_102190(int s, int rect, unsigned char on, float x, float y);
+    void PlaceMarker(int s, int rect, unsigned char on, float x, float y);
     int FindCourse();
 
     int flip;
@@ -329,7 +336,7 @@ public:
     virtual int Draw();
     virtual int StepPiece();
     virtual void SlideIn(float t);
-    void f_103138(int i, float x, float y, float z);
+    void ShowStock(int i, float x, float y, float z);
 
     int sprite[9];
     int m60[3];
@@ -436,26 +443,27 @@ public:
     virtual int Draw();
     virtual int StepPiece();
 
-    void f_105fa8(float x, float y);
-    void f_106090(float x, float y, int sprite, int n);
-    void f_106120(float x, float y, int a, int b);
-    void f_10636c(int slot, int value, float *p, int flag);
+    void ScrollStrip(float x, float y);
+    void PlacePanel(float x, float y, int sprite, int n);
+    void ShowNameTag(float x, float y, int a, int b);
+    void ShowTime(int slot, int value, float *p, int flag);
 
     int sprite[30];
-    int m144;
-    int m148;
-    int m152;
-    int m156;
-    int m160;
-    int m164;
-    int m168;
-    int m172;
-    int m176;
-    int m180;
-    bool m184;
-    int m188;
-    int m192[4];
-    float m208, m212, m216, m220;
+    int scroll;
+    int step;
+    int lastTick;
+    int elapsed;
+    int lap;
+    int split;
+    int time;
+    int rivalTime;
+    int changed;
+    int layout;
+    bool placeShown;
+    int lastTime;
+    int bestSplit[3];
+    int firstChanged;
+    float panel0X, panel0Y, panel1X, panel1Y;
 };
 
 class C2DAllTime : public C2DDecorationBase {
@@ -465,7 +473,7 @@ public:
     virtual int Draw();
     virtual int StepPiece();
     virtual void SlideIn(float t);
-    void f_106e8c(int row, int mn, int sc, int ms, int color, unsigned char show);
+    void ShowRow(int row, int mn, int sc, int ms, int color, unsigned char show);
 
     int sprite[54];
     int m240;
@@ -484,7 +492,7 @@ using namespace Fj;
 #define FADE(i, a)                                           \
     {                                                        \
         Group *g_ = group;                                   \
-        f_04c668(g_, SpriteHandle(i), 1.0f, 1.0f, 1.0f, a);      \
+        SpriteGroupSetColor(g_, SpriteHandle(i), 1.0f, 1.0f, 1.0f, a);      \
     }
 #define MOVE(i, x, y)                                        \
     {                                                        \
@@ -496,8 +504,8 @@ using namespace Fj;
 #define TCOLOR(i, c)                                                       \
     {                                                                      \
         Group *g_ = group;                                                 \
-        f_04c668(g_, SpriteHandle(i), D_1b063c[c][0], D_1b063c[c][1],          \
-                 D_1b063c[c][2], D_1b063c[c][3]);                          \
+        SpriteGroupSetColor(g_, SpriteHandle(i), g_digitTints[c][0], g_digitTints[c][1],          \
+                 g_digitTints[c][2], g_digitTints[c][3]);                          \
     }
 
 /* Sets the texture rectangle of a sprite. */
@@ -510,9 +518,9 @@ using namespace Fj;
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
 /* The course maps, by course. */
-extern const MapInfo D_1b0be4[];
+extern const MapInfo g_courseMaps[];
 
-/* @draft 0x101f7c us C2DCourseMap8f_101f7c
+/* @draft 0x101f7c us C2DCourseMap10WorldToMap
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Turns a world position into a position on the course map: scales it to map
    pixels around the course's centre, turns it by the course's map rotation (mirrored when the
@@ -524,9 +532,9 @@ extern const MapInfo D_1b0be4[];
    cx - mx before the scale muls. Tried `float ox = m->mx + 375.0f, oy = m->my + 2.0f;` before
    the if: 65 words (mx/my reloaded, 268 bytes); restored. Next lead: the whole expression
    before the test, e.g. the flip as a conditional inside one expression. */
-void C2DCourseMap::f_101f7c(float x, float z, float *outX, float *outY)
+void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 {
-    const MapInfo *m = &D_1b0be4[course];
+    const MapInfo *m = &g_courseMaps[course];
     float ox = 375.0f, oy = 2.0f;
     float k = 1.0f / m->scale;
     float a = m->rot * 0.017453292f * 0.63661975f;
@@ -555,18 +563,18 @@ void C2DCourseMap::f_101f7c(float x, float z, float *outX, float *outY)
    texture mirrored when the course runs reversed.
    Remaining difference: the corner stores' order and registers.
    2026-11-16 (30 -> 28 words): mx read before my in source gives retail's my-then-mx loads
-   around the f_0f6450 call (the second load fills the delay slot). Still differing: retail
+   around the IsCourseMirrored call (the second load fills the delay slot). Still differing: retail
    keeps my live in f20 and computes -my into f1 (ours negates f20 in place), adds mx+375 and
    my+2 first, and stores 44 56 24 60 (104.0) / 0 4 16 36 / 32 20 48 52 / zeros 40 8 28 12. */
 void C2DCourseMap::PlaceMapSprite()
 {
-    const MapInfo *m = &D_1b0be4[course];
+    const MapInfo *m = &g_courseMaps[course];
     float mx = m->mx;
     float my = m->my;
     Corner c[4];
     float px, py, x0, x1, y0, y1;
 
-    flip = f_0f6450(race);
+    flip = OVERLAY(race)->IsCourseMirrored();
     px = mx + 375.0f;
     py = my + 2.0f;
     x1 = 104.0f - mx;
@@ -597,9 +605,9 @@ void C2DCourseMap::PlaceMapSprite()
 }
 
 /* The map markers' texture rectangles. */
-extern Corner D_1d5e44[];
+extern Corner g_markerRects[];
 
-/* @draft 0x102190 us C2DCourseMap8f_102190
+/* @draft 0x102190 us C2DCourseMap11PlaceMarker
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Places a car marker sprite at a map position with one of the marker texture
    rectangles, and shows or hides it.
@@ -612,9 +620,9 @@ extern Corner D_1d5e44[];
    and gets s1. s has only 2 refs because the first SpriteGroupSetCorners call reads the incoming a1
    directly. Retail needs s ahead of this: a 3rd ref of s or a shorter/longer life; no source
    shape for that found yet. */
-void C2DCourseMap::f_102190(int s, int rect, unsigned char show, float x, float y)
+void C2DCourseMap::PlaceMarker(int s, int rect, unsigned char show, float x, float y)
 {
-    const Corner *r = &D_1d5e44[rect];
+    const Corner *r = &g_markerRects[rect];
     Corner c[4];
 
     c[0].x = c[2].x = x;
@@ -713,9 +721,9 @@ int C2DCourseMapNormal::Draw()
    2026-11-16 diagnosis (no edit): the code and the block layout agree; the 109 words are a
    register shift: retail keeps %hi(g_raceInfo) in s2 for the whole function (saving s0, s1, s2;
    ra at 28) and s in s1, so the kind-2 branch reads lw 32044(s2). Ours holds the %hi in s1
-   only up to the second f_101f7c and re-forms it with lui in the kind-2 branch, saving one
+   only up to the second WorldToMap and re-forms it with lui in the kind-2 branch, saving one
    register fewer. Which pass ends the %hi pseudo's life early (CSE path following past the
-   f_0f6438 test vs gcse) is not yet determined.
+   GetRaceKind test vs gcse) is not yet determined.
    Determined (w82, -da 09.cse/11.gcse): cse1's path stops at the `blink` join (label with two
    uses), so the `cars < 2` block forms its own %hi (reg 216), which cse then carries into the
    kind-2 block. GCSE's PRE finds that %hi redundant (reaching reg 261, set from the entry
@@ -730,22 +738,22 @@ int C2DCourseMapNormal::StepPiece()
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
-    f_101f7c(g_raceInfo->sub->x, g_raceInfo->sub->z, &mx, &my);
-    f_102190(SpriteHandle(1), 0, 1, mx, my);
+    WorldToMap(g_raceInfo->sub->x, g_raceInfo->sub->z, &mx, &my);
+    PlaceMarker(SpriteHandle(1), 0, 1, mx, my);
     if (!blink && g_raceInfo->sub->m2212 >= 0)
         blink = 1;
     if (!blink)
         return 0;
     if (g_raceInfo->cars < 2)
         return 0;
-    f_101f7c(g_raceInfo->car->x, g_raceInfo->car->z, &mx, &my);
+    WorldToMap(g_raceInfo->car->x, g_raceInfo->car->z, &mx, &my);
     s = SpriteHandle(8);
-    if (f_0f6438(race) != 2)
-        f_102190(s, 2, 1, mx, my);
+    if (OVERLAY(race)->GetRaceKind() != 2)
+        PlaceMarker(s, 2, 1, mx, my);
     else if (g_raceInfo->car->m76 == 0 || g_raceInfo->m84 == 0)
-        f_102190(s, 1, 0, mx, my);
+        PlaceMarker(s, 1, 0, mx, my);
     else
-        f_102190(s, 1, ((unsigned)(race->clk.t / 50) >> 3 ^ 1) & 1, mx, my);
+        PlaceMarker(s, 1, ((unsigned)(race->clk.t / 50) >> 3 ^ 1) & 1, mx, my);
     return 0;
 }
 
@@ -806,11 +814,11 @@ int C2DCourseMapWbattle::StepPiece()
         if (!c)
             continue;
         if (c->m80 & 1) {
-            f_101f7c(c->x, c->z, &m[0], &m[1]);
-            f_102190(SpriteHandle(9), g_raceInfo->list[j]->m100 + 3, 1, m[0], m[1]);
+            WorldToMap(c->x, c->z, &m[0], &m[1]);
+            PlaceMarker(SpriteHandle(9), g_raceInfo->list[j]->m100 + 3, 1, m[0], m[1]);
         } else if (c->m76) {
-            f_101f7c(c->x, c->z, &m[0], &m[1]);
-            f_102190(SpriteHandle(8 - k++), g_raceInfo->list[j]->m100 + 11, 1, m[0], m[1]);
+            WorldToMap(c->x, c->z, &m[0], &m[1]);
+            PlaceMarker(SpriteHandle(8 - k++), g_raceInfo->list[j]->m100 + 11, 1, m[0], m[1]);
         }
     }
     return 0;
@@ -900,9 +908,9 @@ int C2DNitro::BindPiece(Group *g, Race *r)
     float z = 0;
 
     C2DDecorationBase::BindPiece(g, r);
-    f_103138(0, z, z, z);
-    f_103138(1, z, z, z);
-    f_103138(2, z, z, z);
+    ShowStock(0, z, z, z);
+    ShowStock(1, z, z, z);
+    ShowStock(2, z, z, z);
     m60[2] = 0;
     m60[1] = 0;
     m60[0] = 0;
@@ -919,7 +927,7 @@ int C2DNitro::Draw()
 /* @draft 0x102ec4 us C2DNitro9StepPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Steps the nitro gauge. During the start animation it places the three bars
-   (f_103138) from the race's nitro levels (scaled by one hundredth) and clears the race's
+   (ShowStock) from the race's nitro levels (scaled by one hundredth) and clears the race's
    word at +140. After it, each bar starts a refill state (m60[i] = 1) when its level reaches
    100; when the race flags a boost on bar i (kind 1 or 2 and i the selected bar) the bar is
    set to state 2 with a random shake offset (0 to 5, minus 2), and a state 2 bar otherwise
@@ -941,7 +949,7 @@ int C2DNitro::StepPiece()
         return 0;
     if (Starting()) {
         for (i = 0; i < 3; i++)
-            f_103138(i, g_raceInfo->nitro[i] * 0.01f, 0.0f, 0.0f);
+            ShowStock(i, g_raceInfo->nitro[i] * 0.01f, 0.0f, 0.0f);
         race->clk.m4 = 0;
         return 0;
     }
@@ -967,12 +975,12 @@ int C2DNitro::StepPiece()
     for (i = 0; i < 3; i++) {
         if (m60[i])
             b[i] = boost ? hi : lo;
-        f_103138(i, g_raceInfo->nitro[i] * 0.01f, b[i], a[i]);
+        ShowStock(i, g_raceInfo->nitro[i] * 0.01f, b[i], a[i]);
     }
     return 0;
 }
 
-/* @draft 0x103138 us C2DNitro8f_103138
+/* @draft 0x103138 us C2DNitro9ShowStock
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Places the three sprites of one nitro gauge bar (bar i, three bars across 35
    pixels apart from x 6, y at 139 plus an offset): the first sprite is drawn scaled by the
@@ -987,7 +995,7 @@ int C2DNitro::StepPiece()
    the x0 pair 128 96 and y0 pair 116 100, so the x0/y0 pair statements come after the u/v ones
    in the first quad; the zero order 124 104 136 108 is not yet explained. The loop quads
    (k = 1, 2) differ the same way and were not touched. */
-void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
+void C2DNitro::ShowStock(int i, float scale, float alpha, float dy)
 {
     int idx[9] = { 3, 4, 5, 7, 8, 6, 0, 1, 2 };
     float tbl[3][4] = {
@@ -1039,7 +1047,7 @@ void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
     {
         Group *g = group;
 
-        f_04c668(g, SpriteHandle(idx[i + 6]), 1.0f, 1.0f, 1.0f, alpha);
+        SpriteGroupSetColor(g, SpriteHandle(idx[i + 6]), 1.0f, 1.0f, 1.0f, alpha);
     }
 }
 
@@ -1201,7 +1209,7 @@ int C2DPositionTour::StepPiece()
     int blink = 0;
     float b = 0.5f;
 
-    if (g_raceInfo->position < f_0f6420(race)) {
+    if (g_raceInfo->position < OVERLAY(race)->GetQualifyPosition()) {
         float half = b;
 
         b = race->clk.lo * b;
@@ -1372,8 +1380,8 @@ void C2DRaceInfo::ShowComment(int kind)
 {
     Corner c[4];
     float half = 0.5f;
-    float h = D_1b0aa8[kind][3];
-    float w = D_1b0aa8[kind][2];
+    float h = g_commentRects[kind][3];
+    float w = g_commentRects[kind][2];
     float halfH = h * half;
     float halfW = w * half;
     float x = 240.0f - halfW;
@@ -1525,30 +1533,30 @@ int C2DInfoWin::BindPiece(Group *g, Race *r)
     Show(8, 0);
     for (i = 0; i < 20; i++)
         Show(9 + i, 0);
-    m176 = 0;
-    m164 = 0;
-    m160 = 0;
-    m172 = 0;
-    m168 = 0;
-    m192[3] = 0;
-    m180 = 0;
-    m184 = 0;
-    m144 = 0;
-    m188 = 0;
-    m192[2] = 0;
-    m192[1] = 0;
-    m192[0] = 0;
+    changed = 0;
+    split = 0;
+    lap = 0;
+    rivalTime = 0;
+    time = 0;
+    firstChanged = 0;
+    layout = 0;
+    placeShown = 0;
+    scroll = 0;
+    lastTime = 0;
+    bestSplit[2] = 0;
+    bestSplit[1] = 0;
+    bestSplit[0] = 0;
     {
         Group *gr = group;
 
-        f_04d16c(gr, SpriteHandle(0));
+        SpriteGroupSetMode1(gr, SpriteHandle(0));
     }
     {
         Group *gr = group;
 
-        f_04d19c(gr, SpriteHandle(8));
+        SpriteGroupSetMode2(gr, SpriteHandle(8));
     }
-    m148 = 0;
+    step = 0;
     return 1;
 }
 
@@ -1562,9 +1570,9 @@ int C2DInfoWin::Draw()
 /* @draft 0x10522c us C2DInfoWin9StepPiece
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Steps the info window (the lap record list, two panels that slide in over the
-   race) after the start animation. It flags the record selection that changed in m176 (bit 0
-   for the best, bit 1 for the second table) and remembers which in m192[3]; then, by state
-   m148: 0 waits for a flagged change (or the start of a race of kind 4 or 5), picks the next
+   race) after the start animation. It flags the record selection that changed in changed (bit 0
+   for the best, bit 1 for the second table) and remembers which in firstChanged; then, by state
+   step: 0 waits for a flagged change (or the start of a race of kind 4 or 5), picks the next
    record row and its two panels' places (49,287 and 120,272, or the reverse for the second
    table) and sets them; 1 shows the panels, sets the disc scale to 0 and grows the frame
    with the time that passed (state 2); 2 does the same until the frame is 60 wide (state 3);
@@ -1572,9 +1580,9 @@ int C2DInfoWin::Draw()
    units, hides the line sprites (state 5) or, while waiting, draws the lines of the
    records; 5 slides the panels back until one is above 128 (state 6); 6 shrinks the frame
    away and returns to state 0. Every call ends by scrolling the background strip
-   (f_105fa8). Returns 0.
+   (ScrollStrip). Returns 0.
    Remaining difference: 30 of 863 words, same size. (1) At the five sprite lookups that feed
-   f_106090 sched1 puts li a1,N before move a0,this; retail has the reverse. Both moves have
+   PlacePanel sched1 puts li a1,N before move a0,this; retail has the reverse. Both moves have
    equal priority, and the tie goes to the one with more dependants (a1, which the outer
    call's a1 copy output-depends on), so it is an RTL difference not yet found. (2) Small
    register choices (the copy of h in state 6 is t0 here, v0 in retail; the second record
@@ -1588,102 +1596,102 @@ int C2DInfoWin::StepPiece()
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
-    if (m160 != g_raceInfo->rec->m2384 || m164 != g_raceInfo->rec->m2376) {
-        m176 |= 1;
-        if (!m192[3])
-            m192[3] = 1;
+    if (lap != g_raceInfo->rec->m2384 || split != g_raceInfo->rec->m2376) {
+        changed |= 1;
+        if (!firstChanged)
+            firstChanged = 1;
     }
-    if (m160 != g_raceInfo->rec->m2388 || m164 != g_raceInfo->rec->m2380) {
-        m176 |= 2;
-        if (!m192[3])
-            m192[3] = 2;
+    if (lap != g_raceInfo->rec->m2388 || split != g_raceInfo->rec->m2380) {
+        changed |= 2;
+        if (!firstChanged)
+            firstChanged = 2;
     }
-    switch (m148) {
+    switch (step) {
     case 0:
-        if (f_0f6438(race) == 2 && (m176 & 1) && g_raceInfo->mode != 2) {
-            if (m160 == 0 && m164 == 0)
-                m192[0] = g_raceInfo->rec->c[0];
-            m168 = g_raceInfo->rec->a[m160 * 3 + m164];
-            m208 = 49.0f;
-            m212 = 287.0f;
-            m216 = 120.0f;
-            m220 = 272.0f;
-            f_106090(m208, m212, SpriteHandle(2), 5);
-            f_106090(m216, m220, SpriteHandle(3), 4);
-            m164 = g_raceInfo->rec->m2376;
-            m180 = 1;
-            if (m164 == 0)
-                m160++;
-            m192[m164] = g_raceInfo->rec->c[m160 * 3 + m164];
-            m148 = 1;
-            m176 = 0;
+        if (OVERLAY(race)->GetRaceKind() == 2 && (changed & 1) && g_raceInfo->mode != 2) {
+            if (lap == 0 && split == 0)
+                bestSplit[0] = g_raceInfo->rec->c[0];
+            time = g_raceInfo->rec->a[lap * 3 + split];
+            panel0X = 49.0f;
+            panel0Y = 287.0f;
+            panel1X = 120.0f;
+            panel1Y = 272.0f;
+            PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
+            PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+            split = g_raceInfo->rec->m2376;
+            layout = 1;
+            if (split == 0)
+                lap++;
+            bestSplit[split] = g_raceInfo->rec->c[lap * 3 + split];
+            step = 1;
+            changed = 0;
             break;
         }
-        if ((m176 & 3) == 3 && g_raceInfo->mode != 2 &&
-            (f_0f6438(race) == 1 || f_0f6438(race) == 3 || f_0f6438(race) == 4 ||
-             f_0f6438(race) == 5)) {
-            if (m192[3] != 1) {
-                m168 = g_raceInfo->rec->a[m160 * 3 + m164];
-                m172 = g_raceInfo->rec->b[m160 * 3 + m164];
-                m208 = 40.0f;
-                m212 = 302.0f;
-                m216 = 58.0f;
-                m220 = 272.0f;
-                f_106090(m208, m212, SpriteHandle(2), 5);
-                f_106090(m216, m220, SpriteHandle(3), 4);
-                m164 = g_raceInfo->rec->m2376;
-                m180 = 1;
+        if ((changed & 3) == 3 && g_raceInfo->mode != 2 &&
+            (OVERLAY(race)->GetRaceKind() == 1 || OVERLAY(race)->GetRaceKind() == 3 || OVERLAY(race)->GetRaceKind() == 4 ||
+             OVERLAY(race)->GetRaceKind() == 5)) {
+            if (firstChanged != 1) {
+                time = g_raceInfo->rec->a[lap * 3 + split];
+                rivalTime = g_raceInfo->rec->b[lap * 3 + split];
+                panel0X = 40.0f;
+                panel0Y = 302.0f;
+                panel1X = 58.0f;
+                panel1Y = 272.0f;
+                PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
+                PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+                split = g_raceInfo->rec->m2376;
+                layout = 1;
             } else {
-                m168 = g_raceInfo->rec->a[m160 * 3 + m164];
-                m172 = g_raceInfo->rec->b[m160 * 3 + m164];
-                m208 = 58.0f;
-                m212 = 272.0f;
-                m216 = 40.0f;
-                m220 = 302.0f;
-                f_106090(m208, m212, SpriteHandle(2), 5);
-                f_106090(m216, m220, SpriteHandle(3), 4);
-                m164 = g_raceInfo->rec->m2380;
-                m180 = 0;
+                time = g_raceInfo->rec->a[lap * 3 + split];
+                rivalTime = g_raceInfo->rec->b[lap * 3 + split];
+                panel0X = 58.0f;
+                panel0Y = 272.0f;
+                panel1X = 40.0f;
+                panel1Y = 302.0f;
+                PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
+                PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+                split = g_raceInfo->rec->m2380;
+                layout = 0;
             }
-            if (m164 == 0)
-                m160++;
-            m148 = 1;
-            m176 = 0;
-            m192[3] = 0;
+            if (split == 0)
+                lap++;
+            step = 1;
+            changed = 0;
+            firstChanged = 0;
             break;
         }
-        if (!m184 && (f_0f6438(race) == 4 || f_0f6438(race) == 5) &&
+        if (!placeShown && (OVERLAY(race)->GetRaceKind() == 4 || OVERLAY(race)->GetRaceKind() == 5) &&
             !g_raceInfo->sub->m2212) {
-            m180 = 2;
-            m208 = 49.0f;
-            m212 = 287.0f;
-            m216 = 120.0f;
-            m220 = 272.0f;
-            f_106090(m208, m212, SpriteHandle(2), 5);
-            f_106090(m216, m220, SpriteHandle(3), 4);
-            m184 = 1;
-            m148 = 1;
+            layout = 2;
+            panel0X = 49.0f;
+            panel0Y = 287.0f;
+            panel1X = 120.0f;
+            panel1Y = 272.0f;
+            PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
+            PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+            placeShown = 1;
+            step = 1;
         }
         break;
     case 1:
-        m152 = g_raceInfo->clock / 50;
+        lastTick = g_raceInfo->clock / 50;
         Show(2, 1);
         Show(3, 1);
-        m156 = 0;
+        elapsed = 0;
         {
             Group *gr = group;
 
-            f_04c0a8(gr, SpriteHandle(2), 10, 162, 110, 262);
+            SpriteGroupSetWindow(gr, SpriteHandle(2), 10, 162, 110, 262);
         }
         {
             Group *gr = group;
 
-            f_04c0a8(gr, SpriteHandle(3), 10, 162, 110, 262);
+            SpriteGroupSetWindow(gr, SpriteHandle(3), 10, 162, 110, 262);
         }
         Fade(0, 0.5f);
-        f_0e71e4(0.0f);
-        f_0f64f4(race, 1);
-        m148 = 2;
+        SetDiscScale(0.0f);
+        OVERLAY(race)->SetRecordsShown(1);
+        step = 2;
         /* fall through */
     case 2: {
         int t;
@@ -1691,128 +1699,128 @@ int C2DInfoWin::StepPiece()
         {
             int now = g_raceInfo->clock / 50;
 
-            m156 += now - m152;
-            m152 = now;
+            elapsed += now - lastTick;
+            lastTick = now;
         }
-        t = m156 * 2;
+        t = elapsed * 2;
         w = t;
         if (t > 60)
             w = 60;
         h = t;
         if (t > 60)
             h = 60;
-        if (m156 >= 31) {
-            m148 = 3;
+        if (elapsed >= 31) {
+            step = 3;
             w = 60;
             h = 60;
         }
         {
             Group *gr = group;
 
-            f_04c0a8(gr, SpriteHandle(0), 60 - w, 212 - w, h + 60, h + 212);
+            SpriteGroupSetWindow(gr, SpriteHandle(0), 60 - w, 212 - w, h + 60, h + 212);
         }
         Show(0, 1);
-        f_0e71e4((float)h / 60.0f);
+        SetDiscScale((float)h / 60.0f);
         break;
     }
     case 3:
         {
             int now = g_raceInfo->clock / 50;
-            float d = (float)(now - m152) * 2;
+            float d = (float)(now - lastTick) * 2;
 
-            m152 = now;
-            m212 -= d;
-            m220 -= d;
+            lastTick = now;
+            panel0Y -= d;
+            panel1Y -= d;
         }
         {
-            float v = m212;
+            float v = panel0Y;
 
-            if (m180)
-                v = m220;
+            if (layout)
+                v = panel1Y;
             if (v < 188.0f) {
-                m148 = 4;
-                m156 = 0;
+                step = 4;
+                elapsed = 0;
                 break;
             }
         }
-        f_106090(m208, m212, SpriteHandle(2), 5);
-        f_106090(m216, m220, SpriteHandle(3), 4);
+        PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
+        PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
         break;
     case 4:
         {
             int now = g_raceInfo->clock / 50;
 
-            m156 += now - m152;
-            m152 = now;
+            elapsed += now - lastTick;
+            lastTick = now;
         }
-        if (m156 > 180) {
-            if (m180 == 2) {
+        if (elapsed > 180) {
+            if (layout == 2) {
                 Show(29, 0);
                 Show(11, 0);
-            } else if (m180 == 3) {
+            } else if (layout == 3) {
                 Show(29, 0);
             } else {
                 int i;
 
-                if (f_0f6438(race) == 2)
-                    m188 = m168;
+                if (OVERLAY(race)->GetRaceKind() == 2)
+                    lastTime = time;
                 for (i = 0; i < 20; i++)
                     Show(9 + i, 0);
             }
-            m148 = 5;
+            step = 5;
         } else {
-            if (m180 == 2) {
-                p[0] = m208 + 20.0f;
-                p[1] = m212;
-                f_106120(p[0], p[1], 1, f_0f6420(race));
-            } else if (m180 == 3) {
-                p[0] = m216 + 25.0f;
-                p[1] = m220;
-                f_106120(p[0], p[1], 0, 0);
-            } else if (f_0f6438(race) == 2) {
+            if (layout == 2) {
+                p[0] = panel0X + 20.0f;
+                p[1] = panel0Y;
+                ShowNameTag(p[0], p[1], 1, OVERLAY(race)->GetQualifyPosition());
+            } else if (layout == 3) {
+                p[0] = panel1X + 25.0f;
+                p[1] = panel1Y;
+                ShowNameTag(p[0], p[1], 0, 0);
+            } else if (OVERLAY(race)->GetRaceKind() == 2) {
                 int n = g_raceInfo->rec->m2404;
                 int d;
 
-                p[0] = m208 + 20.0f;
-                p[1] = m212 - 8.0f;
-                d = m168 - m192[(m164 + n - 1) % n];
+                p[0] = panel0X + 20.0f;
+                p[1] = panel0Y - 8.0f;
+                d = time - bestSplit[(split + n - 1) % n];
                 if (d < 0)
-                    f_10636c(0, d, p, 1);
+                    ShowTime(0, d, p, 1);
                 else
-                    f_10636c(0, d, p, 0);
-                p[1] = m212 + 16.0f;
-                f_10636c(1, m168, p, 0);
+                    ShowTime(0, d, p, 0);
+                p[1] = panel0Y + 16.0f;
+                ShowTime(1, time, p, 0);
             } else {
-                p[0] = m208 + 20.0f;
-                p[1] = m212;
-                f_10636c(0, m168 - m172, p, 0);
+                p[0] = panel0X + 20.0f;
+                p[1] = panel0Y;
+                ShowTime(0, time - rivalTime, p, 0);
             }
         }
         break;
     case 5:
         {
             int now = g_raceInfo->clock / 50;
-            float d = (float)(now - m152) * 2;
+            float d = (float)(now - lastTick) * 2;
 
-            m152 = now;
-            m212 -= d;
-            m220 -= d;
+            lastTick = now;
+            panel0Y -= d;
+            panel1Y -= d;
         }
         {
-            float v = m220;
+            float v = panel1Y;
 
-            if (m180)
-                v = m212;
+            if (layout)
+                v = panel0Y;
             if (v < 128.0f) {
-                m148 = 6;
-                m156 = 0;
+                step = 6;
+                elapsed = 0;
                 Show(2, 0);
                 Show(3, 0);
                 break;
             }
         }
-        f_106090(m208, m212, SpriteHandle(2), 5);
-        f_106090(m216, m220, SpriteHandle(3), 4);
+        PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
+        PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
         break;
     case 6: {
         int t;
@@ -1820,32 +1828,32 @@ int C2DInfoWin::StepPiece()
         {
             int now = g_raceInfo->clock / 50;
 
-            m156 += now - m152;
-            m152 = now;
+            elapsed += now - lastTick;
+            lastTick = now;
         }
-        t = m156 * 2;
+        t = elapsed * 2;
         w = t;
         if (t > 60)
             w = 60;
         h = t;
         if (t > 60)
             h = 60;
-        if (m156 >= 31) {
-            m148 = 0;
+        if (elapsed >= 31) {
+            step = 0;
             Show(0, 0);
             h = 60;
             w = 60;
         }
-        f_0e71e4((float)(60 - h) / 60.0f);
+        SetDiscScale((float)(60 - h) / 60.0f);
         {
             Group *gr = group;
 
-            f_04c0a8(gr, SpriteHandle(0), w, w + 152, 120 - h, 272 - h);
+            SpriteGroupSetWindow(gr, SpriteHandle(0), w, w + 152, 120 - h, 272 - h);
         }
         break;
     }
     }
-    f_105fa8(10.0f, 162.0f);
+    ScrollStrip(10.0f, 162.0f);
     return 0;
 }
 
@@ -1865,25 +1873,25 @@ const char *g_spriteSetRaceFinish = "raceinfo_finish_ranking";
 const char *g_spriteSetInfoWindow = "infowindow";
 const char *g_spriteSetAllTime = "time";
 
-/* @draft 0x105fa8 us C2DInfoWin8f_105fa8
+/* @draft 0x105fa8 us C2DInfoWin11ScrollStrip
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Scrolls the info window's background strip: advances the scroll position by 2
    (wrapping at 120) and places the 100 pixel square sprite 0 at the position, its texture
    rectangle starting at 120 minus the scroll.
-   Remaining difference (23 words, 2026-11-16 diagnosis, no edit): (1) the % 120 keeps m144 + 2
-   in a2 in retail (ours a1, result moved to a2); (2) retail stores m144 in the middle of the
-   corner stores (after 16 36 8 44), ours first; store order retail 32 0 16 36 8 44 m144 20 4 48
+   Remaining difference (23 words, 2026-11-16 diagnosis, no edit): (1) the % 120 keeps scroll + 2
+   in a2 in retail (ours a1, result moved to a2); (2) retail stores scroll in the middle of the
+   corner stores (after 16 36 8 44), ours first; store order retail 32 0 16 36 8 44 scroll 20 4 48
    52 40 28 12 56 24 60, the x/y pairs going 32-before-0 and 20-before-4 as in 0x106090, where
    flipping those pairs alone made it worse (17 -> 19). Same sched1 store-rank problem as
    0x106090/0x106120. */
-void C2DInfoWin::f_105fa8(float x, float y)
+void C2DInfoWin::ScrollStrip(float x, float y)
 {
     Corner c[4];
     float s = 100.0f;
     float v;
 
-    m144 = (m144 + 2) % 120;
-    v = 120.0f - m144;
+    scroll = (scroll + 2) % 120;
+    v = 120.0f - scroll;
     c[0].x = c[2].x = x;
     c[0].y = c[1].y = y;
     c[1].x = c[3].x = x + s;
@@ -1899,7 +1907,7 @@ void C2DInfoWin::f_105fa8(float x, float y)
     }
 }
 
-/* @draft 0x106090 us C2DInfoWin8f_106090
+/* @draft 0x106090 us C2DInfoWin10PlacePanel
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Places a 24 pixel square sprite at a position with the texture row n of a strip
    of 24 pixel rows (the texture rectangle from row n to row n + 1).
@@ -1909,7 +1917,7 @@ void C2DInfoWin::f_105fa8(float x, float y)
    stores 32 before 0, 20 before 4) fixes those two pairs but moves the whole store sequence
    (19 words); flipping all eight pairs gave 20. Restored. The deciding input is the mul order
    (v1 before v0) in sched1, not the pair direction. */
-void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
+void C2DInfoWin::PlacePanel(float x, float y, int sprite, int n)
 {
     Corner c[4];
     float s = 24.0f;
@@ -1925,13 +1933,13 @@ void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
     SpriteGroupSetCorners(group, sprite, c);
 }
 
-/* @draft 0x106120 us C2DInfoWin8f_106120
+/* @draft 0x106120 us C2DInfoWin11ShowNameTag
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Draws a panel's name tag at a position (offset 52 left and 25 up): the tag sprite
    (29) gets its corners and texture rectangle from the table row of the panel kind b (b - 1
    clamped to 0 to 3). For kind a = 1 it also shows the number sprite (11) with the texture
    rectangle of the digit b, 2 right and 16 below the tag, in red.
-   2026-11-16 cycle (16 -> 12 words): the digit move is f_04c278 (retail's call), not MOVE's
+   2026-11-16 cycle (16 -> 12 words): the digit move is SpriteGroupMoveTo (retail's call), not MOVE's
    SpriteGroupMove; the corners are written as chained pairs (`c[0].x = c[2].x = x0`, as 0x104620),
    which gives retail's x0/y0 store pairs (32,0 and 20,4). Remaining difference: the order of
    the twelve corner stores after the add.s block (sched1 rank). Retail: 44 24 16 36 48 52 40 8
@@ -1939,7 +1947,7 @@ void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
    pair order inside x1/y1/u1/v1 not yet derived from the sched1 ranking. Lead (from 0x102190,
    solved the same day): sched1 issues the stores whose value dies (the `a` of `a = b = v`, when
    v is not used again) first, then the rest by luid; derive the statement order from that. */
-void C2DInfoWin::f_106120(float x, float y, int a, int b)
+void C2DInfoWin::ShowNameTag(float x, float y, int a, int b)
 {
     int k = b - 1;
     float x0, y0;
@@ -1953,7 +1961,7 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
     x0 = x - 52.0f;
     y0 = y - 25.0f;
     Show(29, 1);
-    r = D_1d5f74[k];
+    r = g_nameTagRects[k];
     c[1].x = c[3].x = x0 + r[2];
     c[2].y = c[3].y = y0 + r[3];
     c[0].u = c[2].u = r[0];
@@ -1969,21 +1977,21 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
     }
     if (a == 1) {
         Show(11, 1);
-        RECT(11, D_1b065c[b]);
+        RECT(11, g_infoDigitRects[b]);
         {
             Group *g = group;
 
-            f_04c278(g, SpriteHandle(11), x0 + 2.0f, y0 + 16.0f);
+            SpriteGroupMoveTo(g, SpriteHandle(11), x0 + 2.0f, y0 + 16.0f);
         }
         {
             Group *g = group;
 
-            f_04c668(g, SpriteHandle(11), 1.0f, 0.1f, 0.1f, 1.0f);
+            SpriteGroupSetColor(g, SpriteHandle(11), 1.0f, 0.1f, 0.1f, 1.0f);
         }
     }
 }
 
-/* @draft 0x10636c us C2DInfoWin8f_10636c
+/* @draft 0x10636c us C2DInfoWin8ShowTime
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Shows a time as sprites for one of the info window's lines (slot 0 to 3, ten
    sprites each from slot * 10): a sign for the first line (plus or minus, the value turned
@@ -1995,9 +2003,9 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
    (lui s3 at +0x70, lwc1 3936(s3) at +0x78 and again at +0x2ac for the colon's x += 11).
    Here CSE shares that high too (combine dump: pseudo 589, insns 171 and 449), but global
    alloc gives it no hard register, so reload re-forms the lui at the second use, and s3
-   goes to the D_1b063c row copy instead (retail moves s0 -> s3 at +0x2f0, here +0x2a8).
+   goes to the g_digitTints row copy instead (retail moves s0 -> s3 at +0x2f0, here +0x2a8).
    So the first divergence is the allocator's priority for 589 against that copy. */
-void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
+void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
 {
     float x = 0.0f;
     int d[3];
@@ -2009,15 +2017,15 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     if (slot == 0) {
         s = SpriteHandle(base + 11);
         if (value < 0) {
-            SpriteGroupSetRect(group, s, D_1b065c[11]);
+            SpriteGroupSetRect(group, s, g_infoDigitRects[11]);
             value = -value;
         } else {
-            SpriteGroupSetRect(group, s, D_1b065c[10]);
+            SpriteGroupSetRect(group, s, g_infoDigitRects[10]);
         }
         SpriteGroupShow(group, s, 1);
-        f_04c278(group, s, p[0] + x, p[1]);
-        f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+        SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
+        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
         s++;
     }
     x = 11.0f;
@@ -2030,43 +2038,43 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     s = SpriteHandle(base + 12);
     if (d[0]) {
         SpriteGroupShow(group, s, 1);
-        SpriteGroupSetRect(group, s, D_1b065c[d[0]]);
-        f_04c278(group, s, p[0] + x, p[1]);
+        SpriteGroupSetRect(group, s, g_infoDigitRects[d[0]]);
+        SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
         s++;
     } else {
         SpriteGroupShow(group, s, 0);
     }
     s = SpriteHandle(base + 13);
     SpriteGroupShow(group, s, 1);
-    SpriteGroupSetRect(group, s, D_1b065c[d[1]]);
-    f_04c278(group, s, p[0] + x, p[1]);
-    f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+    SpriteGroupSetRect(group, s, g_infoDigitRects[d[1]]);
+    SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
+    SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
     x += 11.0f;
-    row = D_1b063c[flag];
+    row = g_digitTints[flag];
     s = SpriteHandle(base + 9);
     SpriteGroupShow(group, s, 1);
-    f_04c278(group, s, p[0] + x, p[1]);
-    f_04c668(group, s, row[0], row[1], row[2], row[3]);
+    SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
+    SpriteGroupSetColor(group, s, row[0], row[1], row[2], row[3]);
     d[0] = sc / 10;
     d[1] = sc % 10;
     x += 7.0f;
     s = SpriteHandle(base + 14);
     for (i = 0; i < 2; i++) {
         SpriteGroupShow(group, s, 1);
-        SpriteGroupSetRect(group, s, D_1b065c[d[i]]);
-        f_04c278(group, s, p[0] + x, p[1]);
+        SpriteGroupSetRect(group, s, g_infoDigitRects[d[i]]);
+        SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        f_04c668(group, s, row[0], row[1], row[2], row[3]);
+        SpriteGroupSetColor(group, s, row[0], row[1], row[2], row[3]);
         s++;
     }
     s = SpriteHandle(base + 10);
     SpriteGroupShow(group, s, 1);
-    f_04c278(group, s, p[0] + x, p[1]);
-    f_04c668(group, s, row[0], row[1], row[2], row[3]);
+    SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
+    SpriteGroupSetColor(group, s, row[0], row[1], row[2], row[3]);
     d[0] = ms / 100;
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
@@ -2074,11 +2082,11 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     s = SpriteHandle(base + 16);
     for (i = 0; i < 3; i++) {
         SpriteGroupShow(group, s, 1);
-        SpriteGroupSetRect(group, s, D_1b065c[d[i]]);
-        f_04c278(group, s, p[0] + x, p[1]);
+        SpriteGroupSetRect(group, s, g_infoDigitRects[d[i]]);
+        SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
         s++;
     }
 }
@@ -2100,12 +2108,12 @@ int C2DAllTime::BindPiece(Group *g, Race *r)
     int i;
 
     C2DDecorationBase::BindPiece(g, r);
-    f_106e8c(0, 0, 0, 0, 0, 1);
-    f_106e8c(1, 0, 0, 0, 0, 1);
-    f_106e8c(3, 0, 0, 0, 0, 1);
-    f_106e8c(4, 0, 0, 0, 0, 1);
-    f_106e8c(5, 0, 0, 0, 0, 1);
-    f_106e8c(2, 0, 0, 0, 0, 0);
+    ShowRow(0, 0, 0, 0, 0, 1);
+    ShowRow(1, 0, 0, 0, 0, 1);
+    ShowRow(3, 0, 0, 0, 0, 1);
+    ShowRow(4, 0, 0, 0, 0, 1);
+    ShowRow(5, 0, 0, 0, 0, 1);
+    ShowRow(2, 0, 0, 0, 0, 0);
     base = SpriteHandle(18);
     for (i = 0; i < 9; i++)
         SpriteGroupMove(group, base + i, -5.0f, 16.0f);
@@ -2137,7 +2145,7 @@ int C2DAllTime::Draw()
    2026-11-16 cycle: retail loads g_raceInfo (a1) and race (a0) once ahead of the m252 test and
    reuses both through the blink test (no reload after the m248/m240 stores): held in locals
    ri and r, 138 -> 4 words.
-   Remaining difference (4 words): (1) the first f_106e8c call sets a1 before a0 (this); the
+   Remaining difference (4 words): (1) the first ShowRow call sets a1 before a0 (this); the
    later calls set this first, as here (same open question as C2DNitro 0x102e34). (2) reorg:
    retail's `beqz m252` to the shared `sw m124,252(s0)` keeps a nop slot; here it becomes beqzl
    with that store stolen from the target (branch-likely choice, cause not found).
@@ -2156,7 +2164,7 @@ int C2DAllTime::StepPiece()
     if (Starting())
         return 0;
     SplitTime(g_raceInfo->m132, &min, &sec, &ms);
-    f_106e8c(1, min, sec, ms, 0, 1);
+    ShowRow(1, min, sec, ms, 0, 1);
     {
         RaceInfo *ri = g_raceInfo;
         Race *r = race;
@@ -2174,14 +2182,14 @@ int C2DAllTime::StepPiece()
             m248 = 1;
     }
     SplitTime(m252, &min, &sec, &ms);
-    f_106e8c(0, min, sec, ms, 0, m248);
+    ShowRow(0, min, sec, ms, 0, m248);
     SplitTime(g_raceInfo->timeLeft, &min, &sec, &ms);
     if (min < 6) {
         if (g_raceInfo->timeLeft < 0)
             min = sec = ms = 0;
-        f_106e8c(2, min, sec, ms, 0, 1);
+        ShowRow(2, min, sec, ms, 0, 1);
     } else {
-        f_106e8c(2, min, sec, ms, 0, 0);
+        ShowRow(2, min, sec, ms, 0, 0);
     }
     if (m244 != g_raceInfo->lap) {
         m260[m244] = g_raceInfo->m120;
@@ -2193,14 +2201,14 @@ int C2DAllTime::StepPiece()
     for (i = 0; i < 3; i++) {
         SplitTime(m260[i], &min, &sec, &ms);
         if (m256 == i)
-            f_106e8c(i + 3, min, sec, ms, 1, 1);
+            ShowRow(i + 3, min, sec, ms, 1, 1);
         else
-            f_106e8c(i + 3, min, sec, ms, 0, 1);
+            ShowRow(i + 3, min, sec, ms, 0, 1);
     }
     return 0;
 }
 
-/* @draft 0x106e8c us C2DAllTime8f_106e8c
+/* @draft 0x106e8c us C2DAllTime7ShowRow
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Shows one row of the all-time records table (row 0 to 5, nine sprites each from
    row * 9): its two background sprites, then a time as sprites: the minutes in two digits
@@ -2214,7 +2222,7 @@ int C2DAllTime::StepPiece()
    written so, 1692 -> 1720 bytes (retail 1752), 409 -> 413 words (shifted, not worse in
    kind). Remaining: register assignment from the prologue on (retail forms row * 9 as
    (row << 3) + row in v0 at +0x64 and holds different values in s4/s6/s7). */
-void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned char show)
+void C2DAllTime::ShowRow(int row, int mn, int sc, int ms, int color, unsigned char show)
 {
     int d[3];
     int base = row * 9;
@@ -2237,13 +2245,13 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         if ((sc | ms) == 0)
             d[1] = 11;
     }
-    RECT(s, D_1b065c[d[0]]);
+    RECT(s, g_infoDigitRects[d[0]]);
     if (d[0] == 0)
         Show(s, 0);
     else
         Show(s, show);
     TCOLOR(s, color);
-    RECT(s + 1, D_1b065c[d[1]]);
+    RECT(s + 1, g_infoDigitRects[d[1]]);
     Show(s + 1, show);
     TCOLOR(s + 1, color);
     s = base + 4;
@@ -2254,7 +2262,7 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
             d[0] = d[1] = 11;
     }
     for (i = 0; i < 2; i++) {
-        RECT(s + i, D_1b065c[d[i]]);
+        RECT(s + i, g_infoDigitRects[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
@@ -2267,7 +2275,7 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
             d[0] = d[1] = d[2] = 11;
     }
     for (i = 0; i < 3; i++) {
-        RECT(s + i, D_1b065c[d[i]]);
+        RECT(s + i, g_infoDigitRects[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }

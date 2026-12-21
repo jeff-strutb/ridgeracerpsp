@@ -99,7 +99,7 @@ struct Rect {
 using Fj::Rect;
 
 extern "C" void SpriteGroupSetCorners(Group *g, int sprite, Corner *c);
-void f_04c104(Group *g, int sprite, int cell);
+extern "C" void SpriteGroupSetCell(Group *g, int sprite, int cell);
 
 /* A bar's cell strip: the number of cells at +12. */
 struct Bar {
@@ -108,19 +108,19 @@ struct Bar {
     int m16[5];
 };
 extern "C" void SpriteGroupSetBarCells(Group *g, int sprite, Bar *b, int cell);
-void f_04c1c8(Group *g, int sprite, Rgba c);
-void f_04c248(Group *g, int sprite, unsigned char on);
-void f_04c278(Group *g, int sprite, float x, float y);
-void f_04c3c8(Group *g, int sprite, float x, float y);
-void f_04c668(Group *g, int sprite, float r, float gr, float b, float a);
-void f_04d16c(Group *g, int sprite);
-void f_04d19c(Group *g, int sprite);
+extern "C" void SpriteGroupSetRect(Group *g, int sprite, Rgba c);
+extern "C" void SpriteGroupShow(Group *g, int sprite, unsigned char on);
+extern "C" void SpriteGroupMoveTo(Group *g, int sprite, float x, float y);
+extern "C" void SpriteGroupMove(Group *g, int sprite, float x, float y);
+extern "C" void SpriteGroupSetColor(Group *g, int sprite, float r, float gr, float b, float a);
+extern "C" void SpriteGroupSetMode1(Group *g, int sprite);
+extern "C" void SpriteGroupSetMode2(Group *g, int sprite);
 
 /* The sprite set names. */
-extern const char *D_1d7778;
-extern const char *D_1d777c;
-extern const char *D_1d7780;
-extern const char *D_1d7784;
+extern const char *g_spriteSetMeterAnalog;
+extern const char *g_spriteSetMeterDigital;
+extern const char *g_spriteSetMeterPacman;
+extern const char *g_spriteSetMeterRallyX;
 
 namespace Fj {
 
@@ -147,28 +147,28 @@ public:
     {
         Group *g = group;
 
-        f_04c248(g, SpriteHandle(i), on);
+        SpriteGroupShow(g, SpriteHandle(i), on);
     }
     /* Sets one sprite's alpha, at full brightness. */
     void Fade(int i, float t)
     {
         Group *g = group;
 
-        f_04c668(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
+        SpriteGroupSetColor(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
     }
     /* Sets one sprite's brightness, fully opaque. */
     void Tint(int i, float v)
     {
         Group *g = group;
 
-        f_04c668(g, SpriteHandle(i), v, v, v, 1.0f);
+        SpriteGroupSetColor(g, SpriteHandle(i), v, v, v, 1.0f);
     }
     /* Picks one sprite's cell. */
     void Cell(int i, int cell)
     {
         Group *g = group;
 
-        f_04c104(g, SpriteHandle(i), cell);
+        SpriteGroupSetCell(g, SpriteHandle(i), cell);
     }
     /* The start animation has not finished. */
     bool Starting() { return state < 3; }
@@ -215,7 +215,7 @@ public:
 
 class C2DAnalogMeter : public C2DMeterBase {
 public:
-    METER(16, 10, D_1d7778)
+    METER(16, 10, g_spriteSetMeterAnalog)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -227,7 +227,7 @@ public:
 
 class C2DDigitalMeter : public C2DMeterBase {
 public:
-    METER(17, 10, D_1d777c)
+    METER(17, 10, g_spriteSetMeterDigital)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -239,7 +239,7 @@ public:
 
 class C2DPacmanMeter : public C2DMeterBase {
 public:
-    METER(16, 10, D_1d7780)
+    METER(16, 10, g_spriteSetMeterPacman)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -250,7 +250,7 @@ public:
 
 class C2DRallyXMeter : public C2DMeterBase {
 public:
-    METER(16, 5, D_1d7784)
+    METER(16, 5, g_spriteSetMeterRallyX)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -724,12 +724,12 @@ int C2DPacmanMeter::StepPiece()
     {
         Group *g = group;
 
-        f_04c278(g, SpriteHandle(1), g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y - t * 75.0f);
+        SpriteGroupMoveTo(g, SpriteHandle(1), g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y - t * 75.0f);
     }
     {
         Group *g = group;
 
-        f_04c278(g, SpriteHandle(2), g_meterLayouts[type].r[11].x + 82.0f,
+        SpriteGroupMoveTo(g, SpriteHandle(2), g_meterLayouts[type].r[11].x + 82.0f,
                  g_meterLayouts[type].r[11].y - t * 75.0f);
     }
     {

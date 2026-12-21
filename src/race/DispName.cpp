@@ -54,15 +54,15 @@ struct ScreenInfo {
 };
 
 extern "C" {
-ScreenInfo *f_017970(void);
-void f_07ac1c(TextStyle *t);
-int f_07ac48(TextStyle *t, const char *s, GlyphRec *out);
-void *f_022d00(int file, int id);
-CInfo *f_02347c(int id);
-int f_023250(int id);
-unsigned int *f_0249a0(CInfo *info, unsigned int *p);
+ScreenInfo *GetSwgOverlay(void);
+void ResetStyle(TextStyle *t);
+int StringToGlyphs(TextStyle *t, const char *s, GlyphRec *out);
+void *EnterTextureFile(int file, int id);
+CInfo *FindTextureInfo(int id);
+int ReleaseTexture(int id);
+unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
 int Printf(char *buf, int size, const char *fmt, ...);
-Matrix *f_0cdbc4(const Matrix *m, Matrix *out);
+Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
 Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
@@ -79,20 +79,20 @@ static inline double Fabs(double x)
 
 extern char g_logBuffer[];         /* the debug message buffer */
 
-extern int D_27e880;            /* the font texture's id */
-extern CInfo *D_27e884;         /* its texture */
+extern int g_nameFontId;            /* the font texture's id */
+extern CInfo *g_nameFontTexture;         /* its texture */
 extern int g_dispNameReady;            /* set up */
 
-extern float D_1d553c;          /* the name's height above the point */
-extern float D_1d5540;          /* width and height scales */
-extern float D_1d5544;
-extern float D_1d5548;          /* the size clamp */
-extern float D_1d554c;
-extern float D_1d5550;          /* the drawn size range */
-extern float D_1d5554;
-extern int D_1d5558;            /* the colour */
-extern int D_1d555c;
-extern int D_1d5560;
+extern float g_nameHeight;          /* the name's height above the point */
+extern float g_nameWidthScale;          /* width and height scales */
+extern float g_nameHeightScale;
+extern float g_nameMinSize;          /* the size clamp */
+extern float g_nameMaxSize;
+extern float g_nameDrawMin;          /* the drawn size range */
+extern float g_nameDrawMax;
+extern int g_nameRed;            /* the colour */
+extern int g_nameGreen;
+extern int g_nameBlue;
 
 class CDispName {
 public:
@@ -104,58 +104,58 @@ public:
 
     CDispName();
     ~CDispName();
-    void f_0e69e4(const char *name);
+    void Regist(const char *name);
     void FreeSprites();
-    unsigned int *f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl);
+    unsigned int *Render(CameraView *cam, Vec4 *pos, unsigned int *dl);
 };
 
-/* @implements 0x0e6854 us f_0e6854
+/* @implements 0x0e6854 us LoadNameFont
    WHAT IT DOES: Loads the font texture of the current language (if the screen is enabled) and
    marks the name display set up. */
-extern "C" void f_0e6854(void)
+extern "C" void LoadNameFont(void)
 {
     char buf[16];
     GlyphRec g[16];
     int *tab;
 
-    if (f_017970()->on == 0)
+    if (GetSwgOverlay()->on == 0)
         return;
-    tab = f_017970()->font;
-    f_07ac1c((TextStyle *)buf);
-    f_07ac48((TextStyle *)buf, "a", g);
-    D_27e880 = 0x0a000280;
-    f_022d00(tab[*(unsigned char *)&g[0]], D_27e880);
-    D_27e884 = f_02347c(D_27e880);
+    tab = GetSwgOverlay()->font;
+    ResetStyle((TextStyle *)buf);
+    StringToGlyphs((TextStyle *)buf, "a", g);
+    g_nameFontId = 0x0a000280;
+    EnterTextureFile(tab[*(unsigned char *)&g[0]], g_nameFontId);
+    g_nameFontTexture = FindTextureInfo(g_nameFontId);
     g_dispNameReady = 1;
 }
 
-/* @implements 0x0e68f8 us f_0e68f8
+/* @implements 0x0e68f8 us ReleaseNameFont
    WHAT IT DOES: Releases the font texture and marks the name display shut down. Returns the
    release's result. */
-extern "C" int f_0e68f8(void)
+extern "C" int ReleaseNameFont(void)
 {
-    int r = f_023250(D_27e880);
+    int r = ReleaseTexture(g_nameFontId);
     g_dispNameReady = 0;
     return r;
 }
 
-/* @implements 0x0e6920 us f_0e6920
+/* @implements 0x0e6920 us WriteNameState
    WHAT IT DOES: Adds the display list commands that select the font texture and the sprite
    drawing state (when set up). Returns the next command slot. */
-extern "C" unsigned int *f_0e6920(unsigned int *p)
+extern "C" unsigned int *WriteNameState(unsigned int *p)
 {
     if (!g_dispNameReady)
         return p;
-    p = f_0249a0(D_27e884, p);
+    p = WriteTextureSelect(g_nameFontTexture, p);
     *p++ = 0x1e000001;
     *p++ = 0x21000001;
     *p++ = 0xdf000032;
     return p;
 }
 
-/* @implements 0x0e698c us f_0e698c
+/* @implements 0x0e698c us EndNames
    WHAT IT DOES: Returns its argument. */
-extern "C" void *f_0e698c(void *p)
+extern "C" void *EndNames(void *p)
 {
     return p;
 }
@@ -178,12 +178,12 @@ CDispName::~CDispName()
     FreeSprites();
 }
 
-/* @implements 0x0e69e4 us _ZN9CDispName8f_0e69e4EPKc
+/* @implements 0x0e69e4 us _ZN9CDispName6RegistEPKc
    WHAT IT DOES: Registers a name: converts it to glyph records (up to 16) and builds both
    sprite lists from them (two corners per glyph, holding its texture rectangle), summing the
    glyph widths into the row width. Nothing when the name is null or the display is not set
    up. */
-void CDispName::f_0e69e4(const char *name)
+void CDispName::Regist(const char *name)
 {
     char st[16];
     GlyphRec g[16];
@@ -192,9 +192,9 @@ void CDispName::f_0e69e4(const char *name)
 
     if (name == 0 || !g_dispNameReady)
         return;
-    f_07ac1c((TextStyle *)st);
+    ResetStyle((TextStyle *)st);
     Printf(g_logBuffer, 1024, "CDispName::Regist  Name:%s\n", name);
-    c = f_07ac48((TextStyle *)st, name, g);
+    c = StringToGlyphs((TextStyle *)st, name, g);
     nv = c * 2;
     n = c;
     buf[0] = new Vtx[nv];
@@ -227,8 +227,8 @@ void CDispName::FreeSprites()
     buf[1] = buf[0] = 0;
 }
 
-/* @draft 0x0e6b88 us _ZN9CDispName8f_0e6b88EP10CameraViewP4Vec4Pj
-   WHAT IT DOES: Draws the name standing above pos (raised by D_1d553c in place): projects its
+/* @draft 0x0e6b88 us _ZN9CDispName6RenderEP10CameraViewP4Vec4Pj
+   WHAT IT DOES: Draws the name standing above pos (raised by g_nameHeight in place): projects its
    two corners, takes the row's screen size from their distance, clamps it (not drawn below 0.1
    or above 4), lays this frame's sprite list out from the projected centre and adds the
    commands that draw it in the name colour. Returns the next command slot.
@@ -243,7 +243,7 @@ void CDispName::FreeSprites()
    Swap, by allocpri (block-local ranking, rule 74): the initialiser address (8 refs, freq 2000, span 32)
    ranks 3*2000/32*10 = 1875 and takes v0; the frame counter (5 refs, freq 1250, span 18) ranks 1388.
    Retail needs the counter first: its span would have to be 12 or less (or the address below 1388). */
-unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
+unsigned int *CDispName::Render(CameraView *cam, Vec4 *pos, unsigned int *dl)
 {
     if (!g_dispNameReady)
         return dl;
@@ -251,7 +251,7 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
         Printf(g_logBuffer, 1024, "CDispName::Render Error.  this instance is not initilized\n");
         return dl;
     }
-    pos->y = pos->y + D_1d553c;
+    pos->y = pos->y + g_nameHeight;
     Vec4 cur;
     Vec4 s;
     Matrix m;
@@ -260,7 +260,7 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
     Vec4 b;
     Vtx *v = buf[frame++ & 1];
 
-    f_0cdbc4(&cam->view, &m);
+    WriteRotationTranspose(&cam->view, &m);
     m.m[12] = pos->x;
     m.m[13] = pos->y;
     m.m[14] = pos->z;
@@ -278,17 +278,17 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
     s.x = (a.x + b.x) * 0.5f * 240.0f + 240.0f;
     s.y = (a.y + b.y) * 0.5f * -136.0f + 136.0f;
     s.z = (a.z + b.z) * 0.5f * -32768.0f + 32767.0f;
-    float w = Fabs(a.x - b.x) * 2710.027099609375 * D_1d5540;
-    float h = Fabs(a.y - b.y) * 272.0f * D_1d5544;
-    if (w < D_1d5550)
+    float w = Fabs(a.x - b.x) * 2710.027099609375 * g_nameWidthScale;
+    float h = Fabs(a.y - b.y) * 272.0f * g_nameHeightScale;
+    if (w < g_nameDrawMin)
         return dl;
-    if (D_1d5554 < w)
+    if (g_nameDrawMax < w)
         return dl;
     float k = w;
-    if (w < D_1d5548)
-        k = D_1d5548;
-    if (D_1d554c < w)
-        k = D_1d554c;
+    if (w < g_nameMinSize)
+        k = g_nameMinSize;
+    if (g_nameMaxSize < w)
+        k = g_nameMaxSize;
     k = k / w;
     w = w * k;
     h = h * k;
@@ -310,7 +310,7 @@ unsigned int *CDispName::f_0e6b88(CameraView *cam, Vec4 *pos, unsigned int *dl)
     *dl++ = 0x1d000000;
     *dl++ = 0x22000000;
     *dl++ = 0x17000000;
-    *dl++ = D_1d5558 | D_1d555c << 8 | D_1d5560 << 16 | 0x55000000;
+    *dl++ = g_nameRed | g_nameGreen << 8 | g_nameBlue << 16 | 0x55000000;
     *dl++ = 0x580000ff;
     *dl++ = 0x12800182;
     *dl++ = ((int)v >> 24 & 0xf) << 16 | 0x10000000;

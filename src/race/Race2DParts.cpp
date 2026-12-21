@@ -21,7 +21,7 @@ extern GameFlags *g_mainLoopJob;
 /* The race in progress (null outside a race). */
 struct RaceInfo {
     char m0[20];
-    int m20;   /* the race's kind */
+    int replay;   /* 1 in a replay, 2 in a movie replay */
 };
 extern RaceInfo *g_raceInfo;
 extern int g_raceMusicMenu;
@@ -239,8 +239,8 @@ public:
     int GetQualifyPosition();
     int GetRaceKind();
     int IsCourseMirrored();
-    int f_0f6468();
-    int f_0f6494();
+    int IsReplay();
+    int IsMovieReplay();
     void SetRaceMusicMenu(int v);
     int GetRaceMusicMenu();
     void SetRecordsShown(int v);
@@ -678,7 +678,7 @@ int C2DList::IsCourseMirrored()
     return 0;
 }
 
-/* @implements 0x0f6468 us _ZN2Fj7C2DList8f_0f6468Ev
+/* @implements 0x0f6468 us _ZN2Fj7C2DList8IsReplayEv
    WHAT IT DOES: Returns 1 when a race is running and it is of kind 1.
    HOW: written as `if (race && kind == 1) return 1; return 0;` (two returns): the kind 1 compare
    constant then stays a separate register from the result's 1. With the `int r = 1; ... r = 0`
@@ -686,19 +686,19 @@ int C2DList::IsCourseMirrored()
    is equal to r's 1; for kind 2 the constants differ so that spelling is exact there.
    WAITS: no
    entry: g_raceInfo; exit: 1 or 0 */
-int C2DList::f_0f6468()
+int C2DList::IsReplay()
 {
-    if (g_raceInfo && g_raceInfo->m20 == 1)
+    if (g_raceInfo && g_raceInfo->replay == 1)
         return 1;
     return 0;
 }
 
-/* @implements 0x0f6494 us _ZN2Fj7C2DList8f_0f6494Ev
+/* @implements 0x0f6494 us _ZN2Fj7C2DList13IsMovieReplayEv
    WHAT IT DOES: Returns 1 when a race is running and it is of kind 2. */
-int C2DList::f_0f6494()
+int C2DList::IsMovieReplay()
 {
     int r = 1;
-    if (!g_raceInfo || g_raceInfo->m20 != 2)
+    if (!g_raceInfo || g_raceInfo->replay != 2)
         r = 0;
     return r;
 }

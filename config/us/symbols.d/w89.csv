@@ -12,3 +12,90 @@ addr,name,evidence
 0x1d5fdc,g_spriteSetRaceFinish,"sprite set name ""raceinfo_finish_ranking"", returned by the piece's SpriteSetName (src/race/Race2DPieces.cpp)"
 0x1d5fe0,g_spriteSetInfoWindow,"sprite set name ""infowindow"", returned by the piece's SpriteSetName (src/race/Race2DPieces.cpp)"
 0x1d5fe4,g_spriteSetAllTime,"sprite set name ""time"", returned by the piece's SpriteSetName (src/race/Race2DPieces.cpp)"
+0x04c0a8,SpriteGroupSetWindow,SwgPlayer.cpp doc: stores four ints in a sprite entry and switches its flag; the info window passes the rectangle its frame has grown to
+0x04c104,SpriteGroupSetCell,SwgPlayer.cpp doc: stores a word in a sprite entry; Race2DMeters.cpp Cell passes the lamp cell
+0x04c278,SpriteGroupMoveTo,"SwgPlayer.cpp doc: shifts the four corners so the first lands at (x, y)"
+0x04c668,SpriteGroupSetColor,"SwgPlayer.cpp doc: packs four floats (r, g, b, a) into the colour of all the vertices of a sprite"
+0x04d16c,SpriteGroupSetMode1,SwgPlayer.cpp doc: sets the byte at +164 of a sprite entry to 1; pair of SpriteGroupSetMode2
+0x04d19c,SpriteGroupSetMode2,SwgPlayer.cpp doc: sets the byte at +164 of a sprite entry to 2
+0x0e71e4,SetDiscScale,DiscDisplayList.c doc: sets the disc scale
+0x1b063c,g_digitTints,"two colours of four floats (white, red) picked by the flag of the info window number (0x10636c)"
+0x1b065c,g_infoDigitRects,"sixteen byte texture rectangles indexed by digit in the info window (0x10636c), 10 and 11 the signs"
+0x1b0aa8,g_commentRects,"the race info comments' texture rectangles, indexed by comment (0x104420)"
+0x1b0be4,g_courseMaps,"the course map records (rotation, scale, world centre, map centre), indexed by course (0x101f7c)"
+0x1d5e44,g_markerRects,"the course map markers' texture rectangles, indexed by marker (0x102190)"
+0x1d5f74,g_nameTagRects,"four texture rectangles of the info window's name tag, indexed by place (0x106120)"
+0x04d3d8,SpriteGroupDrawBar,SwgPlayer.cpp doc: packs four corners and their colours and calls DrawColorStrip; the overlays draw their bars with it (Race2DBeforeRace.cpp)
+0x1b17f8,g_courseNameTexts,text ids by course index (0x109f04)
+0x1b185c,g_beforeRaceBars,the before-race overlay's bars (0x109f04)
+0x1b189c,g_beforeRaceTexts,the before-race overlay's 13 texts (0x109f04)
+0x1b19a0,g_beforeRaceBarColours,corner colours of the before-race bars (0x109f04)
+0x1b1aa0,g_raceNumberTexts,"text ids indexed by the race number in a tour (GetTourSubNum, 0x109f04)"
+0x1b1b3c,g_replayBars,the replay overlay's bars (0x10a504)
+0x1b1b6c,g_replayBarColours,corner colours of the replay bars (0x10a504)
+0x1b1c2c,g_replayTextIds,the replay overlay's four text ids (0x10a504)
+0x1b1c3c,g_avPlayerBarColours,corner colours of the movie overlay's bars (0x10a77c)
+0x1b1d7c,g_avPlayerBars,the movie overlay's five bars (0x10a77c)
+0x1b1dcc,g_avPlayerTextsEnglish,"the movie overlay's 16 texts, the default language (0x10a77c)"
+0x1b1f0c,g_avPlayerTextsLanguage2,the movie overlay's 16 texts when GetLanguage() is 2 (0x10a77c)
+0x1b204c,g_avPlayerTextsLanguage3,the movie overlay's 16 texts when GetLanguage() is 3 (0x10a77c)
+0x1b218c,g_avPlayerTextsLanguage4,the movie overlay's 16 texts when GetLanguage() is 4 (0x10a77c)
+0x1b22cc,g_avPlayerTextsLanguage5,the movie overlay's 16 texts when GetLanguage() is 5 (0x10a77c)
+0x1d7788,g_replayTextPlaces,"positions of the replay overlay's four texts, moved by language (0x10a504)"
+0x04b9c4,MovieLoad,SwgPlayer.cpp doc: builds a player movie from an SWG file image (NotSWGFILE message on a bad one)
+0x04bef8,MovieMakeEntries,SwgPlayer.cpp doc: counts the movie's sprite entries and allocates and fills their table; pair of MovieFreeBlock
+0x022d00,EnterTextureFile,TextureManager.cpp doc: enters every texture of a texture file without copying it to video memory
+0x27e880,g_nameFontId,the name font texture's id 0x0a000280 (0x0e6854)
+0x27e884,g_nameFontTexture,the name font's texture record (0x0e6854)
+0x1d553c,g_nameHeight,added to the name's y before it is projected (0x0e6b88)
+0x1d5540,g_nameWidthScale,scales the width of a name's letters (0x0e6b88)
+0x1d5544,g_nameHeightScale,scales the height of a name's letters (0x0e6b88)
+0x1d5548,g_nameMinSize,the smallest size a name is drawn at (0x0e6b88)
+0x1d554c,g_nameMaxSize,the largest size a name is drawn at (0x0e6b88)
+0x1d5550,g_nameDrawMin,a name whose size is below this is not drawn (0x0e6b88)
+0x1d5554,g_nameDrawMax,a name whose size is above this is not drawn (0x0e6b88)
+0x1d5558,g_nameRed,the low byte of the names' colour command (0x0e6b88)
+0x1d555c,g_nameGreen,the second byte of the names' colour command (0x0e6b88)
+0x1d5560,g_nameBlue,the third byte of the names' colour command (0x0e6b88)
+0x0e6854,LoadNameFont,loads the name font texture of the language and marks the name display ready
+0x0e68f8,ReleaseNameFont,releases the name font; pair of LoadNameFont
+0x0e6920,WriteNameState,writes the font select and drawing state ahead of the names (CarManager.cpp 0x0cb114)
+0x0e698c,EndNames,called with the list end once every name is drawn (CarManager.cpp); returns it
+0x0e486c,WriteShellColour,works out a firework shell's colour and writes the colour command
+0x0e4a9c,MakeCurveTables,fills the four curve tables of the fireworks from the burst curves
+0x0e9e58,PictureFadeStart,FadeColourState.c doc: copies the map light's fade bytes into the fade state
+0x0e9eb4,PictureFadeStop,empty; called by the fade sequence's stop between the other passes' stops
+0x0e9ebc,WritePictureFadeAt,"FadeDisplayList.cpp doc: scales the fade colour by a level, then runs the picture fade's list builder"
+0x0e9f0c,WritePictureFade,FadeDisplayList.cpp doc: the picture fade's display list builder
+0x0ea894,PictureFadeUpdate,empty; called by the fade sequence's update beside the other passes' updates
+0x100bbc,StopFade,"empty; called by the fade sequence's stop, beside ResetFade in its start"
+0x100ef0,UpdateFade,empty; the screen fade's call in the fade sequence's update
+0x1d5e08,g_sunFlareOn,nonzero makes the fade sequence draw the sun flare (0x0ff81c)
+0x1d5a88,g_pictureFadeOn,state 0 of the fade sequence draws the picture fade only while it is set (0x0ff81c); the RCO viewer sets it
+0x27f100,g_fadeSequence,the CFadeSequence object this file constructs at startup
+0x1d7778,g_spriteSetMeterAnalog,"sprite set name ""meter1"", returned by C2DAnalogMeter::SpriteSetName (src/race/Race2DMeters.cpp)"
+0x1d777c,g_spriteSetMeterDigital,"sprite set name ""meter1"", returned by C2DDigitalMeter::SpriteSetName (src/race/Race2DMeters.cpp)"
+0x1d7780,g_spriteSetMeterPacman,"sprite set name ""meter"", returned by C2DPacmanMeter::SpriteSetName (src/race/Race2DMeters.cpp)"
+0x1d7784,g_spriteSetMeterRallyX,"sprite set name ""meter"", returned by C2DRallyXMeter::SpriteSetName (src/race/Race2DMeters.cpp)"
+0x0e5760,RcoViewerInit,"""RCOViewerInit"" is its error message; called on a new viewer with the files of the car get scene (MenuMovie.cpp)"
+0x0e5a1c,RcoViewerFree,releases the course and the car model of the viewer; called when the scene has ended (MenuMovie.cpp)
+0x0e5a60,RcoViewerDraw,draws the viewer at a time of its motions; called each frame with the scene's time (MenuMovie.cpp)
+0x0e6124,RcoViewerResetCamera,puts the viewer's camera at the origin with no turn
+0x0e617c,RcoViewerPlaceCamera,places the viewer's camera from its camera motion at a time
+0x0e62d0,RcoViewerLength,the key count of the longer of the viewer's two motions; MenuMovie.cpp ends the scene at it
+0x0e6334,MotionClear,clears a motion record and runs SetupParamBlock on it
+0x0e6378,MotionSeek,"finds a motion's position and angles at a time, held to its last key (BuildKeyAtTime)"
+0x0e6460,MotionLength,"a motion's key count as a float, compared with times"
+0x0e6474,SetupSpotLight,"""CarGet Spot Light Class"" messages; fills a spot light record with a preset"
+0x0e66cc,SendSpotLight,"sends a spot light record: its place, cone, attenuation and colours"
+0x11817c,GuAmbient,"Gu.c doc: GE commands 92 and 93, the ambient light's colour and alpha"
+0x118380,GuSpecular,"Gu.c doc: GE command 91, the specular power"
+0x118428,GuLight,"Gu.c doc: a light's type, components and position; sceGuLight's arguments"
+0x1184d8,GuLightMode,"Gu.c doc: GE command 94, the light mode"
+0x1184fc,GuLightAtt,Gu.c doc: a light's three attenuation factors
+0x118560,GuLightSpot,"Gu.c doc: a light's spot direction, exponent and cutoff"
+0x1185dc,GuLightColor,"Gu.c doc: a light's colour by component bits (1 ambient, 2 diffuse, 4 specular)"
+0x01e5d0,CarModelPlace,CarModel.cpp doc: builds the model's matrix from its position and rotation and places it with the default lighting
+0x01ee78,CarModelStartAnimation,CarModel.cpp doc: starts the model's current animation
+0x23fa84,g_lensAngle,"the lens's angle in degrees: divided by 180, times pi and halved for the viewer's lens (0x0e617c)"
+0x245198,g_padRepeat,"g_padReader (0x24518c) + 12 is CPad::repeat (src/system/Pad.cpp)"
