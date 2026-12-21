@@ -400,13 +400,9 @@ static inline int SequenceNumberOf(int row, int size)
    (the setup's, or defaults by the number of sectors), the course sizes, and starts the
    ranking checker on the cars (the standing table and the director's shot); finally the
    ranking's car of each place.
-   Remaining difference: the control flow, calls and stores follow retail, but the frame is
-   96 bytes against 112. Retail gives each row temporary its own stack slot (the sequence row
-   at 0, the course row found at 32 and copied to 16, the car row copied to 48; the ranking's
-   laps reuse 32), here they all share 0 (the same open residue as the wireless 0x0f0aa8).
-   With fewer slots the registers differ: here g_raceInfoOwner's high part is held in fp and the
-   record pointer for the qualifying place is spilled, where retail rematerialises the lui at
-   every read and keeps the pointer in s7. */
+   Remaining difference (2052 of 2096 bytes): the row temporaries follow retail's slots now, but
+   11 instructions are missing: retail rebuilds the high part of g_raceInfoOwner at every read and
+   keeps the record pointer of the qualifying place in a saved register. */
 void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
 {
     ClearLapOffset();

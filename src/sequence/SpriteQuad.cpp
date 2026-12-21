@@ -17,7 +17,7 @@ static inline void Put16(unsigned char *p, unsigned short v)
     p[1] = (unsigned char)(v >> 8);
 }
 
-/* @draft 0x0e7a54 us DrawSpriteQuad
+/* @implements 0x0e7a54 us DrawSpriteQuad
    WHAT IT DOES: Emits a sprite at (x, y) with texture corner (u, v): the two vertex records
    are written to a new buffer, and the four display list words that draw them (the vertex
    type, the buffer address and the sprite primitive) are appended through the list cursor. */

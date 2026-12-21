@@ -37,3 +37,8 @@ addr,name,evidence
 0x27ecc0,g_raceTextureId,"texture id 0x0a000200 set by 0x0eb3a4 and returned by 0x0eac94"
 0x27ecc4,g_raceTextureOffset,"video memory offset 0x1fe000 of the race's 64x64 texture, set by 0x0eb3a4"
 0x27ecc8,g_raceTextureDepth,"depth buffer offset from GetDepthBufferOffset, used as the texture target's depth buffer (0x0eb6b8)"
+0x086324,_ZN11CNetSession14NetSessionIsUpEv,"the method spelling of NetSessionIsUp; CInfoRaceNet::RaceNetStep calls it at 0x0f11bc"
+0x08651c,_ZN11CNetSession19NetSessionHasJoinedEv,"the method spelling of NetSessionHasJoined; CInfoRaceNet::RaceNetStep calls it at 0x0f11cc"
+0x02842c,_Z20SetIdentityTransformv,"the C++ spelling of SetIdentityTransform; StepViews calls it at 0x0ea9c4"
+0x0ccaec,_Z9WrapAnglePf,"called on each camera angle before the rotations in StepViews (0x0ea9d4) and the rear view (0x0eb880)"
+0x0cd3cc,_Z11TanRationalf,"the C++ spelling of TanRational; the rear view calls it on its lens angle at 0x0eb770"

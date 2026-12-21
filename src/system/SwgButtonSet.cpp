@@ -2,6 +2,8 @@
    The only function here without source is the base-object constructor of
    swg::ButtonController (its vtable pointer is 0x1a4868 = _ZTVN3swg16ButtonControllerE + 8). */
 
+extern char D_1a4868[];
+
 struct Pair8 {
     int a, b;
 };
@@ -30,29 +32,14 @@ struct Span {
 };
 
 namespace swg {
-struct Record;
-class MovieController;
-
-class Controller {
-public:
-    virtual ~Controller() {}
-};
-
-enum ButtonState { ButtonStateNone, ButtonStateUp };
-
-/* A button of a clip. The clip's PlaceButton (src/system/SwgMovieController.cpp) sets the
-   command, the cursor and the parent. */
-class ButtonController : public Controller {
-public:
-    ButtonController(SwgTable *t);
-    virtual ~ButtonController();
-
-    const Record *command;
-    int *cursor;
-    SwgTable *shape;
+struct ButtonController {
+    int vt;
+    int m4, m8;
+    int src;
     Span span;
-    ButtonState state;
-    MovieController *parent;
+    int m28;
+    int m32;
+    ButtonController(SwgTable *t);
 };
 }
 
@@ -79,9 +66,15 @@ public:
    in the store priorities (retail's vtable store has a lower priority than the count load) is
    not pinned down; the stub class has no real vptr, which may be the difference.
    WAITS: no
-   entry: a0 this, a1 table (+4 count, items from +20, 8 bytes each); exit: none */
+   entry: a0 this, a1 table (+4 count, items from +20, 8 bytes each); exit: none
+   Also tried: a class with a real vtable, pointer fields and an enum flag: 22 words, not kept. */
 swg::ButtonController::ButtonController(SwgTable *t)
-    : command(0), cursor(0), shape(t), state(ButtonStateUp), parent(0)
 {
+    vt = (int)D_1a4868;
+    m4 = 0;
+    m8 = 0;
+    src = (int)t;
+    m28 = 1;
+    m32 = 0;
     span.Init(t->items, t->count);
 }

@@ -486,8 +486,9 @@ void CCheckRanking::UpdateTimeAttack()
    than the last it does the same for the line and moves to the next lap; on the last lap it
    gives every car on that lap reaching the line its finishing time, recording the first as
    the race's best and marking the ranking finished.
-   Remaining difference: the frame and allocation (the same remainder hoisting as 0x0eec50),
-   not yet compared block by block. */
+   Remaining difference (1204 of 1196 bytes, 83 of 301 words): the arms are in the order the
+   stack slots give and the remainder is a local of each loop, which hoists as in retail; two
+   instructions too many. */
 void CCheckRanking::UpdateRaceRanking()
 {
     Race *race = g_raceInfoOwner;
@@ -605,9 +606,8 @@ void CCheckRanking::UpdateRaceRanking()
    leading cars whose finish is already recorded, and gives every unfinished running car on
    the last lap its finishing time (the race clock plus the time the position tracker says it
    needs to reach the line), recording the finish on the car.
-   Remaining difference: retail hoists only the multiply and sign of clock / 3 out of the loop
-   and computes the remainder straight into the fifth argument register each pass (one more
-   saved register, a 64-byte frame); this build hoists the whole quotient. */
+   Remaining difference (11 of 100 words, first at +0x40, same size): the remainder of clock / 3
+   as a named local gives retail's hoisting; what is left is the register choice. */
 void CCheckRanking::UpdateTimeAttackRanking()
 {
     Race *race = g_raceInfoOwner;

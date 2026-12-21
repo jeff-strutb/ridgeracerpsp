@@ -120,15 +120,17 @@ DB::CDataBase g_comcarPace;
 
 /* @draft 0x040f54 us __static_initialization_and_destruction_0
    WHAT IT DOES: At start up, clears the rivals' record and makes the empty pace database; at
-   exit, takes the database down. */
-/* @draft 0x040ff0 us _GLOBAL__I_
+   exit, takes the database down.
+   Remaining difference (144 of 156 bytes): retail's start up half is three instructions longer;
+   the entries that call it (0x040ff0, 0x041010) match. */
+/* @implements 0x040ff0 us _GLOBAL__I_
    WHAT IT DOES: Runs the start up half of the above. */
-/* @draft 0x041010 us _GLOBAL__D_
+/* @implements 0x041010 us _GLOBAL__D_
    WHAT IT DOES: Runs the exit half of the above. */
 
 /* A random source: a seed stepped by the usual linear congruence. */
 struct RandOwner {
-    int m0[2];
+    int pad0[2];
     unsigned int seed;
 };
 extern CTable g_carDataBase;
@@ -185,7 +187,8 @@ inline char *RivalRec(const char *field, const Rec &r)
    from the car table, scoring a pick down against cars already chosen (the same car, the same
    make) and capping how many distinct picks and makes are allowed; unused slots are cleared,
    and the pace pairs (matching the two given selectors) are drawn by the same random pick.
-   DRAFT: first transcription. */
+   Remaining difference (2608 of 2616 bytes): two instructions short; the stack arrays are in
+   retail's order, the register allocation of the scoring loops is not compared block by block. */
 void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, int lightColour)
 {
     int vals[13];
@@ -328,18 +331,6 @@ inline int Colour555(unsigned int c)
     return ((c >> 10 & 31) * 255 / 31 << 16) + ((c >> 5 & 31) * 255 / 31 << 8) + (c & 31) * 255 / 31;
 }
 
-/* The row of the car table with the given select number (the row count when none has it). */
-inline int CarOfSelectNum(int sel)
-{
-    int row;
-    for (row = 0; row < g_carDataBase.count; row++) {
-        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, row), s_cellSize[1]);
-        if (sel == g_cellValue[0])
-            break;
-    }
-    return row;
-}
-
 /* @draft 0x0408b8 us _ZN8RaceCars12MakeFromLinkE7NetName
    WHAT IT DOES: makes the per car record from the wireless link: the player count (the link's
    count less one), the host's id and name, then for every player in use (entries 1 to 7) the
@@ -348,29 +339,40 @@ inline int CarOfSelectNum(int sel)
    DRAFT: first transcription. Retail places the used-entry body out of line (handbook row:
    `if (!e->used) continue;` then the block gives exactly retail's loop layout, but i is then
    spilled to sp+24 where retail keeps it in s8 and other temporaries shift: 241 words, 1000 B,
-   so not kept). */
+   so not kept).
+   Also tried: the car search as an inline function with `continue` in the loop: 1008 bytes
+   against 984 (this form is 996), not kept. */
 void RaceCars::MakeFromLink(NetName n)
 {
     Rec z;
-    int j, k;
+    int j;
+    int i, k, s;
+    LinkEntry *h;
+    LinkEntry *e;
 
     rivalCount = g_netSession.CountMembers() - 1;
-    LinkEntry *host = &g_netSession.entry[0];
-    hostLinkId = host->id;
-    hostNameIndex = n.m17[hostLinkId] + 13;
-    strcpy(names[0], host->m0);
+    h = &g_netSession.entry[0];
+    hostLinkId = h->id;
+    hostNameIndex = n.m17[h->id] + 13;
+    strcpy(names[0], h->m0);
     j = 0;
-    for (int i = 1; i < 8; i++) {
-        LinkEntry *e = &g_netSession.entry[i];
-        if (!e->used)
-            continue;
-        cars[j].rec = CarRow(CarOfSelectNum(e->selectNum));
-        colour565[j] = Colour565(e->colours);
-        colour555[j] = Colour555(e->colours);
-        linkId[j] = e->id;
-        nameIndex[j] = n.m17[linkId[j]] + 13;
-        strcpy(names[j], e->m0);
-        j++;
+    for (i = 1, e = &g_netSession.entry[1]; i < 8; i++, e++) {
+        if (e->used) {
+            Rec *c = &cars[j];
+            int sel = e->selectNum;
+            for (s = 0; s < g_carDataBase.count; s++) {
+                memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, s), s_cellSize[1]);
+                if (sel == g_cellValue[0])
+                    break;
+            }
+            c->rec = CarRow(s);
+            colour565[j] = Colour565(e->colours);
+            colour555[j] = Colour555(e->colours);
+            linkId[j] = e->id;
+            nameIndex[j] = n.m17[e->id] + 13;
+            strcpy(names[j], e->m0);
+            j++;
+        }
     }
     for (k = rivalCount; k < 13; k++) {
         z.rec = 0;
@@ -380,6 +382,14 @@ void RaceCars::MakeFromLink(NetName n)
         nameIndex[k] = -1;
         linkId[j] = -1;
     }
+}
+
+/* Whether a sequence record has the given sequence number. */
+inline bool IsSequence(const Rec &r, int n)
+{
+    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
+    memcpy(g_cellValue, f, s_cellSizeByte);
+    return g_cellValue[0] == n;
 }
 
 /* @draft 0x040c90 us LoadPacePackage
@@ -394,10 +404,7 @@ void LoadPacePackage()
     char name[64];
     Rec r = g_sequence.current;
     if (r.rec) {
-        char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
-        int size = s_cellSizeByte;
-        memcpy(g_cellValue, f, size);
-        if (g_cellValue[0] == 1 || IsSeq(r, 4, size) || IsSeq(r, 5, size)) {
+        if (IsSequence(r, 1) || IsSequence(r, 4) || IsSequence(r, 5)) {
             Rec c = g_sequence.current;
             sprintf(name, "Pace_%s", c.rec);
             g_sequence.RequestScene(name);

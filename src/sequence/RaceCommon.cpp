@@ -288,7 +288,7 @@ struct RaceCar {
     char m1800[2100 - 1800];
     float m2100;
     char m2104[4];
-    int fadeState;
+    int boostState;
     char m2112[16];
     Vec4 m2128;
     float m2144;
@@ -442,12 +442,9 @@ void DrawRaceTexture(View *v, RaceCar *car);
    view button the blink mode cycles (two modes in a race of the sequence, three when the
    main view is shown, else two), and while the button is held with the blink on the hold
    counter runs up to 21 frames before the second flag is set. Sets the first blink flag.
-   Remaining difference (972 of 976 bytes): the body follows retail statement for statement.
-   Retail tests the two pause flags with separate branches (the first one through an out of
-   line jump) and sets the map's high part (s2) in each branch slot; here the high part is
-   set in the prologue and the second test is a bnezl. A map pointer declared at the top
-   made the full address a saved register (worse). The tail differences follow from the
-   blink-mode branches' layout. */
+   Remaining difference (24 of 244 words, first at +0xd8, same size): the pause test now has
+   retail's branches; what is left is how the map manager's address is formed for the first map
+   update and the order around it. */
 void StepViews(int a, View *v, View *v2, int n)
 {
     if (!g_mainLoopJob->Paused()) {
@@ -543,23 +540,23 @@ void BeginRaceSequence(CarList *list, int number, void *seq)
     g_fadeSequence.Begin();
     SetUpRaceTexture();
     char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
-    int size = D_1a2120;
-    memcpy(g_cellValue, f, size);
+    memcpy(g_cellValue, f, D_1a2120);
     g_showRivalNames = g_cellValue[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         D_24031c->slot[j].car = list->cars[j];
     g_carManager.Allocate(list->nplayers + list->nrivals);
     for (int i = 0; i < list->nplayers + list->nrivals; i++) {
-        RaceCar *car = (RaceCar *)list->cars[i];
-        CCarModel *model = &car->model;
-        model->light.col = 0xff000000;
-        int t = car->m80;
-        int kind = 0;
-        if (t != 1) {
-            if (t != 0x1001)
-                kind = t == 0x8001 ? 2 : 1;
-        }
-        g_carManager.Set(i, model, kind, car->m110);
+        char *car = list->cars[i];
+        *(int *)(car + 4952) = 0xff000000;
+        int t = *(int *)(car + 80);
+        int kind;
+        if (t == 1)
+            kind = 0;
+        else if (t == 0x1001)
+            kind = 0;
+        else
+            kind = t == 0x8001 ? 2 : 1;
+        g_carManager.Set(i, car + 3040, kind, car + 110);
     }
     g_viewsStepped = 0;
     g_overlayHideMode = 0;
@@ -703,10 +700,8 @@ void ReleaseRaceTexture(void)
    (the view's own when it is the main view), the view's angles turned round and its
    position as the target; its camera is set and the map's pass 2 recorded into the small
    texture.
-   Remaining difference (896 of 900 bytes): calls, branch layout (the main view case out of
-   line) and the stack layout match. Retail keeps only the sub screen's high part in s2 and
-   rebuilds its address at each use (the source names D_23fefc directly; the pointer local
-   here takes a saved register and shifts s1/s2), and the screen setup's stores and the
+   Remaining difference (51 of 225 words, first at +0xb8, same size): the sub screen is named
+   directly, so its high part stays in a register as in retail; the screen setup's stores and the
    angle copies are scheduled in another order. */
 void DrawRaceTexture(View *v, RaceCar *car)
 {
@@ -793,20 +788,17 @@ void DrawSubScreen(View *v2, View *v, int unused)
     Pos16 r[2];
     r[0].x = x0 - b;
     r[0].y = y - b;
-    r[1].x = b + x1 + 1;
-    r[1].y = b + y1 + 1;
+    r[1].x = x1 + b + 1;
+    r[1].y = y1 + b + 1;
     r[0].z = 0;
     r[1].z = 0;
     DrawRect2D(r, col);
     EndCallList();
     unsigned int *p = NextCallListStart();
-    int width = f->w;
-    int top = f->y;
-    int height = f->h;
-    int left = cx - width / 2;
-    int bottom = top + height;
-    *p++ = left | top << 10 | 0xd4000000;
-    *p++ = (left + width) | bottom << 10 | 0xd5000000;
+    w = f->w;
+    cx -= w / 2;
+    *p++ = cx | f->y << 10 | 0xd4000000;
+    *p++ = (cx + w) | (f->y + f->h) << 10 | 0xd5000000;
     MapScissor *ms = (MapScissor *)&mm->light.p244[0];
     *p++ = ms->m24;
     *p++ = ms->m16;
@@ -920,7 +912,7 @@ void DrawRaceView(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     if (g_raceInfo->replay)
         g_fadeSequence.Set(0, 0.0f);
     else
-        g_fadeSequence.Set(car->fadeState, car->fadeLevel);
+        g_fadeSequence.Set(car->boostState, car->fadeLevel);
     unsigned int *r = NextCallListStart();
     r = g_fadeSequence.Draw(v, r);
     if (g_raceMirrored) {

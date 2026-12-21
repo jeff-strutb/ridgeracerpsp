@@ -279,7 +279,9 @@ CInfo *TextureInfoFind(unsigned int id)
    result; the result pseudo then conflicts with v0 and greg gives it a2. In retail the 0 block
    is also the target of the null-p test (`beqz s1` to `move v0,zero`), so it is shared and
    stays put. The source form that makes the null-p path reach the return-0 block (cse
-   substituting p == 0 there) is not found. */
+   substituting p == 0 there) is not found.
+   Also tried: Erase in the first arm, the clearing and `return p` in an `else if (p)`, one shared
+   `return 0` at the end: 39 words, not kept. */
 CInfo *TextureInfoAdd(unsigned int id)
 {
     CInfo tmp;
@@ -287,17 +289,20 @@ CInfo *TextureInfoAdd(unsigned int id)
     CLinkList<CInfo> *l = &g_textureInfoStore;
     InfoNode *n = l->Insert(l->m_used.next, tmp);
     CInfo *p = &n->data;
+    CInfo *r = 0;
     if (!g->m_table.Insert(id, p)) {
         l->Erase(n);
-    } else if (p) {
-        p->clutList = 0;
-        p->clutCall = 0;
-        p->texList = 0;
-        p->clutData = 0;
-        p->image = 0;
-        return p;
+    } else {
+        if (p) {
+            p->clutList = 0;
+            p->clutCall = 0;
+            p->texList = 0;
+            p->clutData = 0;
+            p->image = 0;
+        }
+        r = p;
     }
-    return 0;
+    return r;
 }
 
 /* @implements 0x023588 us _Z17TextureInfoRemovej

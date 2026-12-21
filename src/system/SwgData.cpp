@@ -112,10 +112,10 @@ struct PairSpan {
     void Init(Pair8 *p, int cnt)
     {
         first = p;
-        last = first + cnt;
+        last = p + cnt;
         n = cnt;
-        if (last < p)
-            for (Pair8 *q = last; q != p; ++q) {
+        if (last < first)
+            for (Pair8 *q = last; q != first; ++q) {
             }
     }
 };
@@ -133,10 +133,10 @@ struct KeySpan {
     void Init(KeyValue *p, int cnt)
     {
         first = p;
-        last = first + cnt;
+        last = p + cnt;
         n = cnt;
-        if (last < p)
-            for (KeyValue *q = last; q != p; ++q) {
+        if (last < first)
+            for (KeyValue *q = last; q != first; ++q) {
             }
     }
     void Set(KeyValue *p, int cnt)
@@ -274,9 +274,8 @@ struct SwgBlock {
    out points every table at its place in the block.
    HOW: each table's range is released and then set to data + header offset with the header
    count.
-   Not exact (996 against 964 bytes): retail computes each end from a re-read of first (a load
-   through this, not forwarded from the store through the member pointer) and compares it with
-   the base register; ours forwards the base. The first 16 words and the loop shapes match.
+   Not exact (956 against 964 bytes): the end is made from the stored start, which gives retail's
+   reload of first; two instructions are still missing.
    WAITS: no
    entry: a0 this, a1 block; exit: none */
 void SwgBlock::Open(char *block)

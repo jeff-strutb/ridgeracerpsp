@@ -387,27 +387,15 @@ CInfoTimeAttack::~CInfoTimeAttack()
    WHAT IT DOES: the deleting destructor. */
 
 /* @draft 0x0eefd8 us f_0eefd8
-   DRAFT: whole-function hand transcription after the wireless 0x0f0aa8 and the normal
-   circuit 0x03e51c; 1896 vs 1976 bytes. One cycle: the three rows held in function-scope
-   named locals (seq, course, row) give retail's 112-byte frame (was 80 with the rows as
-   temporaries, the residue still open on 0x0f0aa8/0x03e51c) -- kept, 475 -> 466 words.
-   Remaining difference: here the course row is constructed in place at 16 and the car row
-   sits at 32, laps at 48; retail returns the course table's Find into a temporary at 32 and
-   copies it to 16 (CourseOf's local is not the return slot), puts the car row at 48 and
-   reuses 32 for the ranking's laps. Not yet tried: CourseOf copying a separate Find result.
+   Remaining difference (1948 of 1976 bytes): the course row is found into a temporary and copied
+   as in retail; 7 instructions are still missing, in the rows' slots and the repeated reads of the
+   cell size table.
    WHAT IT DOES: sets the information up for the race from the sequence's race setup: looks
    up the race sequence and its number, clears the frame count, takes the replay flag and
-   frames (the end and its timed events; none outside the replay), the player's and the
-   ghost's inputs (recording, or playing back in the replay). Then fills the race information
-   record: the sequence and course rows, the number, the replay flag, the laps, the clock
-   (three hours to go, the countdown before zero), the number of cars, whether there is a
-   ghost (two player cars; the ghost car shares the inputs of the second object and its
-   display limit comes from them), the course record, the player's car (finish kind 2, its
-   row, its engine's red zone and top revs), the lap and sector counters, the course's
-   sectors and where each ends (no times yet), outside the replay each of the first three
-   laps' target sector times (the setup's, or defaults by the number of sectors), the time
-   limit from the car's fuel, and starts the ranking checker; finally the standing table and
-   the ghost car. */
+   frames, the player's and the ghost's inputs, then fills the race information record (rows,
+   laps, clock, cars, the ghost, the course record, the player's car, the lap and sector
+   counters, the sector ends and target times), and starts the ranking checker; finally the
+   standing table and the ghost car. */
 void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
 {
     ClearLapOffset();

@@ -388,17 +388,27 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
    addresses are pointer values (it = first + i), as in SetHotItem, which gives retail's
    base + offset adds and (it + 8k) + 4 for the link. The loop's re-entry block (it = first +
    l->next) is laid out before the sound calls here and after them in retail.
-   entry: this, the input; exit: nothing */
+   entry: this, the input; exit: nothing
+   Also tried: one joined condition for the three clearing exits with the calls after the loop:
+   464 bytes, not kept. */
 void ItemSelector::MoveHotItem(const NavInput *in)
 {
-    int id = hot;
-    if (id == -1) {
-        id = current;
-        hot = id;
+    int h = hot;
+    if (h == -1) {
+        h = current;
+        hot = h;
+        if (h == -1) {
+            hot = -1;
+            return;
+        }
     }
-    Item36 *it;
-    EventTable *t;
-    if (id == -1 || !(it = items.first + id, t = owner->lookup->Find(it->id)) || (t->flags & 0xc)) {
+    Item36 *it = items.first + h;
+    EventTable *t = owner->lookup->Find(it->id);
+    if (!t) {
+        hot = -1;
+        return;
+    }
+    if (t->flags & 0xc) {
         hot = -1;
         return;
     }
@@ -409,18 +419,25 @@ void ItemSelector::MoveHotItem(const NavInput *in)
     Link *l = &it->link[k];
     if (l->sound != -1)
         CallFunction(owner, l->sound, owner->rootClip, 0);
-    while (l->next != -1) {
-        it = items.first + l->next;
-        EventTable *u = owner->lookup->Find(it->id);
-        if (u && u->flags != 8) {
-            if (u->flags != 4)
-                SetHotItem(this, l->next);
-            else
-                CallFunction(owner, cantPassName, owner->rootClip, 0);
+    for (;;) {
+        int n = l->next;
+        if (n == -1) {
+            CallFunction(owner, noFocusName, owner->rootClip, 0);
             return;
+        }
+        it = items.first + n;
+        EventTable *u = owner->lookup->Find(it->id);
+        if (u) {
+            if (u->flags != 8) {
+                if (u->flags == 4) {
+                    CallFunction(owner, cantPassName, owner->rootClip, 0);
+                    return;
+                }
+                SetHotItem(this, l->next);
+                return;
+            }
         }
         it = items.first + l->next;
         l = &it->link[k];
     }
-    CallFunction(owner, noFocusName, owner->rootClip, 0);
 }

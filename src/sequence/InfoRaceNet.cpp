@@ -492,12 +492,9 @@ static inline Slot CourseOf(const char *seq)
    Cycle 2026-11-16: the sequence, course and car rows held in named locals (seq, course,
    row; the lever from CInfoTimeAttack::f_0eefd8) give retail's 112-byte frame (was 80) --
    kept, 323 -> 311 words, 1520 -> 1516 vs 1556 bytes.
-   Remaining difference: the control flow, the calls and the stores follow retail; the
-   stack slots of the rows may still differ as on 0x0eefd8 (retail: course found at 32 and
-   copied to 16, car row at 48, laps at 32). Retail also addresses the size
-   table s_cellSize from a base register at every read (lui/addiu then lw 4 or 8), as if the
-   size index were a variable propagated after expansion; here one address is CSE'd for the
-   whole function. Register allocation and store order follow from those. */
+   Remaining difference (1568 of 1556 bytes): the course row is now found into its own temporary
+   and copied, as in retail; the build is 3 instructions long instead of 11 short. The cell size
+   table's address and the row slots are still allocated differently. */
 void CInfoRaceNet::SetupRace(InfoSetup *s)
 {
     ClearLapOffset();
@@ -646,16 +643,10 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
    test (handbook: a block after 'if (cond) continue;' goes out of line), so the rest of the
    test sits out of line and the flag test falls through to the latch as in retail: 115 ->
    12 words, size now 952 as retail.
-   Remaining difference: register choice only: retail loads endFrame into a2 (here a0) at the
-   three reloads after the clock, and the State()->sessionStatus == 8 test uses v0/a0/v1 where here it
-   is a1/v1/v0. Not yet diagnosed (next: the lreg/greg allocation of the endFrame pseudo).
-   Second pass 2026-11-16 (no edit; .23.lreg/.24.greg): endFrame is global pseudo 414, conflicting
-   with v0/v1 and with 292 (a3), 328/391 (a1), so greg gives it the first free reg, a0. The
-   &g_netSession base 328 (lo_sum, insn 404) is global because CSE reuses it for Me() + 168
-   (insn 428, block 25); the local m9 byte 331 and constant 8 (332) take v1/v0 first, pushing
-   328 to a1. Retail's base v0 / byte a0 / 8 in v1 / endFrame a2 fits 328 being local to the test
-   block (v0 first) so a0 and a1 are taken where endFrame lives. No source shape that keeps the base
-   out of the Me() address identified; not tried. */
+   Graded: all 238 code words match. The two references left (CNetSession::NetSessionIsUp at +0x100
+   and NetSessionHasJoined at +0x110) had no address under the names used here; retail calls
+   0x086324 and 0x08651c, which are those two functions, and their rows are in symbols.d/w95.csv.
+   Not tagged as implemented until a grade run with the rows says EXACT. */
 int CInfoRaceNet::RaceNetStep()
 {
     if (resultPulse == 1)
@@ -823,13 +814,8 @@ void CInfoRaceNet::StepInputProxy()
    then the race clock is moved by the time past the start (once), advances, and when the
    countdown is over the race starts (state 1, race phase 5) as in the normal circuit
    information.
-   Remaining difference: the frame (retail 64 bytes, two fewer saved registers) and the
-   member scan's addressing (retail steps a member pointer from member 1 with member 0's
-   address precomputed); the clock sampling loop is close.
-   Cycle 2026-11-16: retail rebuilds &g_netSession (lui/addiu) where needed; here it stays in s2
-   and &member-scan bases in s6/s7. Tried dropping the 'net' local (g_netSession. directly): 123
-   -> 196 words, 800 bytes, still 80-byte frame with s0-s7 -- reverted; the extra saved
-   registers come from elsewhere (the member scan's precomputed bases, s7 = g_netSession+168). */
+   Remaining difference (74 of 197 words, first at +0x4c): registers in the member scan and
+   the block order after +0x230 (two branches land one instruction late). */
 int CInfoRaceNet::RaceNetCountdownState()
 {
     CopyCarState(0);

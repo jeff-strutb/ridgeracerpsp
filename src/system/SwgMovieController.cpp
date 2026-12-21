@@ -1165,7 +1165,8 @@ const Cxform *MovieController::CxformAtWord6(const Record *r)
    entry: this, the parent for the copy; exit: the new controller
    Not exact (9 of 36 words): register roles only. Retail keeps the counter in s1 (set before
    the host call) and reuses s0 for the slot pointer (addiu s0,s0,312 after the call); ours
-   computes this+312 before the call into s1 and reuses s0 for the counter. */
+   computes this+312 before the call into s1 and reuses s0 for the counter.
+   Indexing slots[i] in the loop instead of stepping a pointer gives the same 9 words. */
 MovieController *MovieController::Clone(MovieController *parent)
 {
     MovieController *c = host->CreateChild(parent, data.file, (char *)data.header, -1, 1);

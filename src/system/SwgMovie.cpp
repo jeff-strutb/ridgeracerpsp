@@ -142,7 +142,7 @@ struct Item244 {
     Mode mode;
 };
 
-/* A growable array as the movie file reader keeps them: begin, end, count. Its destructor only
+/* A growable array as the movie file reader keeps them: begin, end, capacity. Its destructor only
    walks the (trivially destroyed) elements. */
 template <class T>
 inline void destroy(T *first, T *last)
@@ -152,9 +152,8 @@ inline void destroy(T *first, T *last)
 }
 template <class T>
 struct Vec {
-    T *b, *e;
-    int n;
-    Vec() : b(0), e(0), n(0) {}
+    T *b, *e, *c;
+    Vec() : b(0), e(0), c(0) {}
     T *begin() { return b; }
     T *end() { return e; }
     ~Vec()
@@ -204,11 +203,8 @@ struct MovieData {
     const char *StringOf(int k, int i)
     {
         const char *s = "";
-        Vec<int> &l = lists[k];
-        if (i >= 0 && i < l.e - l.b) {
-            int off = l.b[i];
-            s = base + off;
-        }
+        if (i >= 0 && i < lists[k].e - lists[k].b)
+            s = base + lists[k].b[i];
         return s;
     }
 };
@@ -352,7 +348,7 @@ struct Movie {
 
 /* @draft 0x15d318 us _ZN3swg9MovieDataC1Ev
    WHAT IT DOES: Clears the movie file data: file base, header, ten empty tables and eight empty word lists.
-   HOW: each table is three zero words (begin, end, count); the eight lists are a counted loop.
+   HOW: each table is three zero pointers (begin, end, capacity); the eight lists are a counted loop.
    WAITS: no
    entry: a0 the data; exit: none */
 MovieData::MovieData() : base(0), header(0) {}
@@ -372,8 +368,8 @@ Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundCon
     flag1 = 0;
     renderer = 0;
     item244 = 0;
-    item252 = 0;
     SetRenderer(r);
+    item252 = 0;
     SetDrawHook(h224);
     SetSoundHook(h228);
     SetScriptContext(v232);
@@ -432,12 +428,9 @@ void Movie::LoadFile(void *file)
    HOW: renderer slots 6, 4 and 5, FindName for the root name.
    WAITS: no
    entry: a0 this; exit: none
-   Remaining difference (15 of 73 words): retail stores the result of FindName (+248) before loading the
-   arguments of the next renderer call (the file data pointers); here those loads are issued first. The
-   flag at +328 is a signed char now (OnEvent stores the raw bit index there and its reload of the event type
-   after that store needs a char store); as a bool the nine clearing stores came in retail's order (15 words),
-   as a char sched1 issues the byte store first (it has dependants in the later blocks: alias set 0
-   against the loads through the file data pointer), 24 words. */
+   Remaining difference (17 of 73 words): sched1 issues the byte store of lastKey before the
+   other clearing stores. The root name is an index (int), which puts its store back before the
+   loads of the next call's arguments as in retail. */
 void Movie::Restart()
 {
     int p = item244;
