@@ -43,11 +43,6 @@ static inline Vec2 operator*(float s, const Vec2 &v)
     return r;
 }
 
-static inline Vec2 operator/(const Vec2 &v, float s)
-{
-    return (1.0f / s) * v;
-}
-
 static inline void operator+=(Vec2 &a, const Vec2 &b)
 {
     a.x = a.x + b.x;
@@ -88,9 +83,16 @@ static inline Vec2 Negate(const Vec2 *v)
     return -*v;
 }
 
+/* A vector brought to a length. The length is an argument, so its constant is read before the root
+   is taken: in a loop it is then not moved out in front. */
+static inline Vec2 WithLength(const Vec2 &v, float length)
+{
+    return (length / Length(v)) * v;
+}
+
 static inline Vec2 Normalize(const Vec2 *v)
 {
-    return *v / Length(*v);
+    return WithLength(*v, 1.0f);
 }
 
 /* @implements 0x0b1270 us EdgeUnitNormal
@@ -188,30 +190,20 @@ Angle *WrapAngleSplitTurn(Angle *a);
 void Rotate2D(Angle a, float *x, float *y);
 }
 
-/* The difference of two points, both coordinates formed before either is stored. */
-static inline Vec2 trg01_Subtract(const Vec2 &a, const Vec2 &b)
-{
-    Vec2 r;
-    r.Set(a.x - b.x, a.y - b.y);
-    return r;
-}
-
-static inline Vec2 trg01_Diff(const Vec2 *a, const Vec2 *b)
-{
-    return trg01_Subtract(*a, *b);
-}
-
 /* @draft 0x0b1988 us IsOutsideEdgeSpan
    WHAT IT DOES: Forms the vectors from the first point to the second and to the third, turns
    both by the negated heading of the first (the second point's vector), and returns whether the
    third's x is negative or the second's x is less than the third's.
    HOW: as 0x0b1a78, on the two difference vectors.
+   Still 13 of 60 words, the first block only: retail loads the third point's x after the first
+   difference is stored, here it is loaded before, which moves the float registers up. Forming y first,
+   or both before the stores, does not help.
    WAITS: no
    entry: the three points; exit: 1 or 0 */
 int IsOutsideEdgeSpan(const Vec2 *a, const Vec2 *b, const Vec2 *c)
 {
-    Vec2 p = trg01_Diff(b, a);
-    Vec2 q = trg01_Diff(c, a);
+    Vec2 p = Diff(b, a);
+    Vec2 q = Diff(c, a);
     float ang = -Atan2Poly(p.y, p.x);
     Angle t1;
     t1.a = ang;
@@ -289,11 +281,36 @@ static inline void SetGround(Vec4 *p, float x, float z)
     p->w = 1.0f;
 }
 
+/* A point of the course's walls and the centre of an outline. It is not the Vec2 of the operators:
+   retail takes a load of either coordinate as touching what was stored to a Vec2 just before, and
+   the callers copy the ends of an edge to Vec2 locals. */
+struct GroundPoint {
+    float x, y;
+};
+
+static inline float Length(const GroundPoint &p)
+{
+    return __builtin_sqrtf(p.x * p.x + p.y * p.y);
+}
+
+static inline Vec2 operator+(const Vec2 &a, const GroundPoint &b)
+{
+    Vec2 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    return r;
+}
+
+static inline Vec2 Sum(const Vec2 *a, const GroundPoint *b)
+{
+    return *a + *b;
+}
+
 /* A car's outline seen from above: the vertex count, the centre of its bounding circle, the
    circle's radius and the vertices. */
 struct Outline {
     int n;
-    Vec2 c;
+    GroundPoint c;
     float r;
     Vec2 v[12];
 };
@@ -305,7 +322,7 @@ struct PlaneList {
     unsigned short count;
     unsigned short polyCount;
     Outline *outline;
-    Vec2 *edge[64];
+    GroundPoint *edge[64];
 };
 
 /* @implements 0x0b1ba8 us SelectOutline
@@ -320,7 +337,7 @@ void SelectOutline(PlaneList *o, Outline *model, int first)
 
 extern "C" {
 extern char g_wallHit;
-int FindPolygonsAndAddedWalls(void *wallHit, Vec2 **found, Vec4 *pos, int max, int *nPoly)
+int FindPolygonsAndAddedWalls(void *wallHit, GroundPoint **found, Vec4 *pos, int max, int *nPoly)
     __asm__("_ZN3Map7WallHit12CManagerBase25FindPolygonsAndAddedWallsEPPvP4Vec4iPi");
 }
 
@@ -342,7 +359,7 @@ int CollectPlanes(PlaneList *o, int max, float x, float z)
     o->count = FindPolygonsAndAddedWalls(&g_wallHit, o->edge, &pos, max, &nPoly);
     o->polyCount = nPoly;
     for (int i = 0; i < o->count; ) {
-        const Vec2 *e = o->edge[i];
+        const GroundPoint *e = o->edge[i];
         if (e[0].x == e[1].x && e[0].y == e[1].y) {
             for (int k = i; k < o->count - 1; k++)
                 o->edge[k] = o->edge[k + 1];
@@ -354,7 +371,7 @@ int CollectPlanes(PlaneList *o, int max, float x, float z)
     return o->count;
 }
 
-/* @draft 0x0b1ccc us NearestEdgeVector
+/* @implements 0x0b1ccc us NearestEdgeVector
    WHAT IT DOES: Finds the vector from a point to the nearest edge of the list, 50000 at most.
    entry: the list and the point; exit: the vector as (x, 0, z, 1), or (50000, 0, 50000, 1) when
    no edge is that near; returns 1 when one is
@@ -372,7 +389,7 @@ int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
     nearest.x = 50000.0f;
     nearest.y = 50000.0f;
     for (int i = 0; i < o->count; i++) {
-        const Vec2 *e = o->edge[i];
+        const GroundPoint *e = o->edge[i];
         a.Set(e[0].x, e[0].y);
         b.Set(e[1].x, e[1].y);
         d = VectorFromEdge(&a, &b, &p);
@@ -389,7 +406,7 @@ int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
     return found;
 }
 
-/* @draft 0x0b1e9c us FindNearestEdge
+/* @implements 0x0b1e9c us FindNearestEdge
    WHAT IT DOES: The search of 0x0b1ccc that also gives the nearest edge's two ends.
    entry: the list and the point; exit: the vector, and the two ends when an edge was found, all
    as (x, 0, z, 1); returns 1 when one was found
@@ -399,6 +416,7 @@ int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
 int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, Vec4 *end1)
 {
     Vec2 a, b, p, d, nearest;
+    const GroundPoint *e;
     int found = 0;
     int nearestEdge = 0;
     float best = 50000.0f;
@@ -408,7 +426,7 @@ int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, 
     nearest.x = 50000.0f;
     nearest.y = 50000.0f;
     for (int i = 0; i < o->count; i++) {
-        const Vec2 *e = o->edge[i];
+        e = o->edge[i];
         a.Set(e[0].x, e[0].y);
         b.Set(e[1].x, e[1].y);
         d = VectorFromEdge(&a, &b, &p);
@@ -421,8 +439,9 @@ int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, 
     }
     SetGround(out, nearest.x, nearest.y);
     if (found == 1) {
-        SetGround(end0, o->edge[nearestEdge][0].x, o->edge[nearestEdge][0].y);
-        SetGround(end1, o->edge[nearestEdge][1].x, o->edge[nearestEdge][1].y);
+        e = o->edge[nearestEdge];
+        SetGround(end0, e[0].x, e[0].y);
+        SetGround(end1, e[1].x, e[1].y);
     }
     return found;
 }
@@ -456,6 +475,14 @@ static inline float Abs(float x)
     return x < 0.0f ? -x : x;
 }
 
+/* Takes the sign off a value in place. The value is reached as a float, not through the angle, so a
+   later read of the angle is a read from memory. */
+static inline void MakePositive(float *x)
+{
+    if (*x < 0.0f)
+        *x = -*x;
+}
+
 /* Sets an angle and wraps it. The angle is reached through the pointer, so its address is a value
    of its own that a loop can keep in a register. */
 static inline void SetWrapped(Angle *a, float ang)
@@ -486,6 +513,8 @@ static inline void Turn(Vec2 *v, float ang)
    edge turns inwards and is crossed by the slide, which is then cut short at it.
    HOW: side[2], side[3] are the edge's two ends against the line of the move and side[0], side[1]
    the move's two ends against the edge; each pair on one side means no crossing.
+   Still 4 bytes too long: in the last arm of the zero depth case retail joins the two arms before it
+   stores d.x and d.y; here d.x is stored in each arm, ahead of the load of the edge's y.
    entry: the edges, the move's start and end, the margin
    exit: *out the correction; returns 1 when an edge was crossed
    WAITS: no */
@@ -494,6 +523,7 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
 {
     float side[4], depth[2], same[2];
     Vec2 dir, d, best, p1, p0;
+    const GroundPoint *e;
     int found = 0;
     int bestEdge = 0;
 
@@ -505,7 +535,7 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
     best.y = 0.0f;
     float bestLen = 0.0f;
     for (int i = 0; i < o->count; i++) {
-        const Vec2 *e = o->edge[i];
+        e = o->edge[i];
         side[2] = (p1.x - p0.x) * (e[0].y - p1.y) + (p1.y - p0.y) * (p1.x - e[0].x);
         side[3] = (p1.x - p0.x) * (e[1].y - p1.y) + (p1.y - p0.y) * (p1.x - e[1].x);
         same[0] = side[2] * side[3];
@@ -558,10 +588,9 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
     *out = best;
     if (found != 0) {
         Vec2 push;
-        const Vec2 *e = o->edge[bestEdge];
 
-        dir.x = e[1].x - e[0].x;
-        dir.y = e[1].y - e[0].y;
+        e = o->edge[bestEdge];
+        dir.Set(e[1].x - e[0].x, e[1].y - e[0].y);
         float edgeAng = Atan2Poly(dir.y, dir.x);
         float back = -edgeAng;
         d = Negate(out);
@@ -570,8 +599,7 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
         Angle turn;
         turn.a = ang - back;
         WrapAngleSplitTurn(&turn);
-        if (turn.a < 0.0f)
-            turn.a = -turn.a;
+        MakePositive(&turn.a);
 
         /* The slide along the edge, with the margin off it. */
         best.x = len * CosPolyReduced(turn.a);
@@ -586,13 +614,11 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
         float bend;
         if (turn.a < 1.5707963705062866f) {
             e++;
-            d.x = e[1].x - e[0].x;
-            d.y = e[1].y - e[0].y;
+            d.Set(e[1].x - e[0].x, e[1].y - e[0].y);
             bend = -Atan2Poly(d.y, d.x) - back;
         } else {
             e--;
-            d.x = e[1].x - e[0].x;
-            d.y = e[1].y - e[0].y;
+            d.Set(e[1].x - e[0].x, e[1].y - e[0].y);
             bend = back + Atan2Poly(d.y, d.x);
         }
         const float pi = 3.1415927410125732f;
@@ -634,6 +660,8 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
    WHAT IT DOES: Finds how far a move that runs through the walls has to be put back: the longest
    part of the move beyond an edge it crosses, pushed on by 5 units.
    HOW: the crossing test of 0x0b2120.
+   Still 4 bytes too long: in the last arm of the zero depth case retail joins the two arms before it
+   stores d.x and d.y; here d.x is stored in each arm, ahead of the load of the edge's y.
    entry: the edges, the move's start and end
    exit: out the correction as (x, 0, z), normal the crossed edge's normal as (x, 0, z, 1) when
    one was crossed; returns 1 then
@@ -643,6 +671,7 @@ extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, co
 {
     float side[4], depth[2], same[2];
     Vec2 dir, d, best, p1, p0;
+    const GroundPoint *e;
     int found = 0;
     int bestEdge = 0;
 
@@ -654,7 +683,7 @@ extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, co
     best.y = 0.0f;
     float bestLen = 0.0f;
     for (int i = 0; i < o->count; i++) {
-        const Vec2 *e = o->edge[i];
+        e = o->edge[i];
         side[2] = (p1.x - p0.x) * (e[0].y - p1.y) + (p1.y - p0.y) * (p1.x - e[0].x);
         side[3] = (p1.x - p0.x) * (e[1].y - p1.y) + (p1.y - p0.y) * (p1.x - e[1].x);
         same[0] = side[2] * side[3];
@@ -708,13 +737,12 @@ extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, co
     out->y = 0.0f;
     out->z = best.y;
     if (found == 1) {
-        const Vec2 *e = o->edge[bestEdge];
-        dir.x = e[1].x - e[0].x;
-        dir.y = e[1].y - e[0].y;
+        e = o->edge[bestEdge];
+        dir.Set(e[1].x - e[0].x, e[1].y - e[0].y);
         dir = Normalize(&dir);
-        float edgeAng = Atan2PolyUnchecked(dir.y, dir.x);
         d.x = 0.0f;
         d.y = 1.0f;
+        float edgeAng = Atan2PolyUnchecked(dir.y, dir.x);
         Turn(&d, edgeAng);
         SetGround(normal, d.x, d.y);
     }
@@ -827,7 +855,8 @@ static inline const Vec2 *SegmentEnd(const Segment *s, int i)
    vertex counter (s0), as does the flag loop inside stage 3. turn.a heads the chain that clears
    slip: retail reads it back for the four stores.
    Not known: retail leaves two angle slots unused (sp+2128, sp+2132) between the first outline
-   loop and the second flag loop, so the later angles lie 8 bytes lower here. */
+   loop and the second flag loop, so the later angles lie 8 bytes lower here. The pair (s8 in retail),
+   next (s2), xMax and yMax (f24, f20) are in other registers here. */
 extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push, Vec4 *slide,
                                     float *contactAngle, float *speed, Vec4 *edgeDir, float toAngle,
                                     float fromAngle, Vec4 *end0, Vec4 *end1)
@@ -842,7 +871,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
     int result, hitAny;
     float bestLen, ang, xMin, xMax, yMin, yMax, reach;
     float ex, ey, gap;
-    const Vec2 *wall;
+    const GroundPoint *wall;
     short i, k, next, pair;
 
     contact.x = 0.0f;
@@ -1106,7 +1135,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
             reach = cut;
             if (end != 0) {
                 for (int j = 0; j < o->count; j++) {
-                    const Vec2 *q = o->edge[j];
+                    const GroundPoint *q = o->edge[j];
                     if (wall->x == q->x && wall->y == q->y)
                         bestEdge = j;
                 }
@@ -1302,9 +1331,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
     Vec2 rest, along;
     Segment seg;
     Vec4 travel, slip;
-    Angle turn;
+    Angle turn = { 0.0f };
 
-    slip.w = slip.z = slip.y = slip.x = turn.a = 0.0f;
+    slip.w = slip.z = slip.y = slip.x = turn.a;
     if (bestEdge != 0xffff) {
         if (result & 1) {
             wall = o->edge[bestEdge];
@@ -1316,8 +1345,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
             float pushAng = -Atan2Poly(d.y, d.x);
             float len = Length(d);
             SetWrapped(&turn, pushAng - edgeBack);
-            if (turn.a < 0.0f)
-                turn.a = -turn.a;
+            MakePositive(&turn.a);
             best.x = len * CosPolyReduced(turn.a);
             best.y = 0.0f;
             Turn(&best, edgeAng);
@@ -1593,6 +1621,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         wall = o->edge[bestEdge];
         a.Set(wall[1].x - wall[0].x, wall[1].y - wall[0].y);
         float edgeAng = Atan2Poly(a.y, a.x);
+        float edgeBack = -edgeAng;
         rel = point - *to;
         TurnPair(&rel.z, &rel.x, edgeAng);
         if (rel.x * rel.x + rel.z * rel.z < 9.999999747378752e-05f) {
@@ -1608,9 +1637,12 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
             same[1] = Length(travel) / Length(rel);
             rel *= same[1];
         }
-        rel.y = rel.y < 163.3333740234375f ? rel.y : 163.3333740234375f;
+        float climb = rel.y;
+        if (!(climb < 163.3333740234375f))
+            climb = 163.3333740234375f;
+        rel.y = climb;
         rel.x = 0.0f;
-        TurnPair(&rel.z, &rel.x, -edgeAng);
+        TurnPair(&rel.z, &rel.x, edgeBack);
         *slide = rel;
         i = (bestVert + 1) % o->outline->n;
         a = Sum(&o->outline->v[bestVert], &o->outline->c);
@@ -1622,10 +1654,10 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         wall = o->edge[bestEdge];
         if (wall[1].x == wall[0].x && wall[1].y == wall[0].y)
             wall = o->edge[bestEdge + 1];
-        SetGround(edgeDir, wall[1].x - wall[0].x, wall[1].y - wall[0].y);
+        edgeDir->Set(wall[1].x - wall[0].x, 0.0f, wall[1].y - wall[0].y, 1.0f);
         *edgeDir *= 1.0f / Length(*edgeDir);
-        SetGround(end0, wall[0].x, wall[0].y);
-        SetGround(end1, wall[1].x, wall[1].y);
+        end0->Set(wall[0].x, 0.0f, wall[0].y, 1.0f);
+        end1->Set(wall[1].x, 0.0f, wall[1].y, 1.0f);
     }
     return result;
 }
