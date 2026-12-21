@@ -43,6 +43,7 @@ extern DB::CDataBase g_raceDataBase;  /* the races */
 
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[2];   /* the database field sizes */
+extern const int g_raceCellSize __asm__("D_1a2120");      /* the same, second entry */
 extern int g_comCarCount;            /* the number of computer cars */
 
 /* A computer car's settings. */
@@ -55,14 +56,14 @@ static inline Pair GetS(int i)
 /* Whether a race record has the given sequence number. */
 static inline bool IsSequence(const Pair &r, int n)
 {
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", r.a, 0, 0), s_cellSize[1]);
+    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", r.a, 0, 0), g_raceCellSize);
     return g_cellValue[0] == n;
 }
 
 /* Whether a car plays the Pac-Man music. */
 static inline bool PlaysPackman(Pair car)
 {
-    memcpy(g_cellValue, g_carDataBase.Get("BgmPackman", car.a, 0, 0), s_cellSize[1]);
+    memcpy(g_cellValue, g_carDataBase.Get("BgmPackman", car.a, 0, 0), g_raceCellSize);
     return g_cellValue[0] != 0;
 }
 
@@ -161,7 +162,7 @@ void CBgm::SetupCourse(Pair course)
 {
     if (course.a) {
         char *f = g_courseDataBase.Get("Bgm", course.a, 0, 0);
-        memcpy(g_cellValue, f, s_cellSize[1]);
+        memcpy(g_cellValue, f, g_raceCellSize);
         int bgm = g_cellValue[0];
         courseMenuNo = bgm;
         SoundDebugPrint("Stream CBgm: Setup: Course BGM:%d\n", bgm);
@@ -327,7 +328,9 @@ int CBgm::MenuNumberToPlaceInGroup(int n)
 
 /* @draft 0x0967c4 us _ZN6Stream4CBgm9IsPackmanEv
    WHAT IT DOES: Says whether the current race plays the Pac-Man music: race type 5 with the
-   first computer car's "BgmPackman" flag set. */
+   first computer car's "BgmPackman" flag set.
+   DRAFT: 10 words: retail keeps the field size in s1 and the race record's address in s2; here the
+   allocator swaps them (the address has 3 uses over 58 insns, the size 3 over 74). */
 int CBgm::IsPackman()
 {
     bool r;

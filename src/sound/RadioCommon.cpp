@@ -6,10 +6,8 @@ void SoundDebugPrint(const char *fmt, ...);
 /* The speakers' stream channels. */
 static const int s_speakerStreamCh[4] = {0, 0, 0, 0};
 
-/* @draft 0x10ab7c us _Z9GetPlayChi
-   WHAT IT DOES: Returns a speaker's stream channel, or -1 for an invalid speaker.
-   DRAFT: one word short: retail sign-extends into v1 and copies it to a1 for the print;
-   here the sign extension lands in a1 directly. */
+/* @implements 0x10ab7c us _Z9GetPlayChi
+   WHAT IT DOES: Returns a speaker's stream channel, or -1 for an invalid speaker. */
 int GetPlayCh(int n)
 {
     signed char speaker = n;

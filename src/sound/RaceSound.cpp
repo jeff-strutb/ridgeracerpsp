@@ -330,7 +330,7 @@ void CRaceSound::RequestScenes()
     }
 }
 
-/* @draft 0x01cec4 us _ZN10CRaceSound9LoadBanksEv
+/* @implements 0x01cec4 us _ZN10CRaceSound9LoadBanksEv
    WHAT IT DOES: Loads the race's sound banks (the common race bank and one bank per engine
    sample) into the sound processor, then starts an engine sound emitter for the player's car
    and each rival, using the car's engine data, and the course's map sound emitter. */
@@ -372,7 +372,9 @@ int CRaceSound::IsReady()
    WHAT IT DOES: Starts the race sound: records the camera to follow (reporting a fatal error
    if there is none), gives each car its engine sample, holds the sound while the game is
    held, finds the idling and wall sound data, measures the sound processor's free voices and
-   sets the four effect volumes (lower in one race mode). */
+   sets the four effect volumes (lower in one race mode).
+   DRAFT: 29 words: the idling and four voice loops swap their counter and pointer registers, and
+   the fade's 1.0 is loaded before the engine table's address. Plain indexed loops grade 167 words. */
 void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
 {
     int i;
@@ -388,16 +390,20 @@ void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
     CEngineSound *e = g_engineSounds;
     e->id = 0;
     e->Setup(samples[0]);
-    for (i = 1; i < count; i++) {
-        e = &g_engineSounds[i];
-        e->id = i;
-        e->Setup(samples[i]);
+    for (int j = 1; j < count; j++) {
+        e = &g_engineSounds[j];
+        e->id = j;
+        e->Setup(samples[j]);
     }
     hold = Busy();
-    for (i = 0; i < 6; i++)
-        idling[i] = (CIdling *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + i;
-    for (i = 0; i < 4; i++)
-        busRoom[i] = BusLevel2(i) - BusLevel1(i);
+    CIdling **ip = idling;
+    int off = 0;
+    for (int k = 0; k < 6; k++) {
+        *ip++ = (CIdling *)((char *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + off);
+        off += sizeof(CIdling);
+    }
+    for (int n = 0; n < 4; n++)
+        busRoom[n] = BusLevel2(n) - BusLevel1(n);
     busRoomTotal = busRoom[0] + busRoom[1] + busRoom[2] + busRoom[3];
     Pair p = g_sequence.GetCourse();
     wallSize = (g_courseLength / 2 + 15) / 16 * 16;

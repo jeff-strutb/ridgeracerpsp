@@ -254,7 +254,8 @@ void CCorneringJudge::Free()
    the player to enter the corner in turn (the debug screen shows the corner's start, its kind and
    the previous corner's limit and process times); state 1 shows the progress through the corner
    as dots, records the time of entry and, once past the corner's end, the time of exit, moving to
-   state 2; state 2 goes back to 0. An unknown state is logged and reset. Returns the state. */
+   state 2; state 2 goes back to 0. An unknown state is logged and reset. Returns the state.
+   DRAFT: 97 words, 1384 of 1388 bytes: one instruction short, cause not found. */
 int CCorneringJudge::Process()
 {
     CCar *p = g_raceInfo->player;
@@ -275,7 +276,9 @@ int CCorneringJudge::Process()
             DebugPrint(g_debugText, 0x800000, 30, 18, 0xffffff, "(not assigned)");
         DebugPrint(g_debugText, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", g_raceInfo->lapPosition);
         {
-            int prev = corner ? corner - 1 : cornerCount - 1;
+            int prev = corner - 1;
+            if (corner == 0)
+                prev = cornerCount - 1;
             DebugPrint(g_debugText, 0x800000, 1, 21, 0xffffff, "Limit time = %d",
                      record[p->lapsDone][prev].limitTime);
             DebugPrint(g_debugText, 0x800000, 1, 22, 0xffffff, "Process time = %d",
@@ -285,8 +288,8 @@ int CCorneringJudge::Process()
             && record[p->lapsDone][corner].enterTime == 0)
             nState = 1;
     } else if (nState == 1) {
-        float start = record[p->lapsDone][corner].start;
-        int n = (int)((g_raceInfo->lapPosition - start) / (record[p->lapsDone][corner].end - start) * 60.0f);
+        int n = (int)((g_raceInfo->lapPosition - record[p->lapsDone][corner].start)
+                      / (record[p->lapsDone][corner].end - record[p->lapsDone][corner].start) * 60.0f);
         DebugPrint(g_debugText, 0x800000, 1, 18, 0xffffff, "timing......");
         DebugPrint(g_debugText, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", g_raceInfo->lapPosition);
         for (int i = 0; i < n; i++)
@@ -1113,31 +1116,40 @@ int CDjDetect::WatchCarBehind()
 
 /* @draft 0x09196c us _ZN9CDjDetect13WatchCarAheadEv
    WHAT IT DOES: Watches the car ahead: once the player has stayed within 15 of it (20 in second
-   place) for 180 frames, returns 1 (2 in second place); otherwise 0. */
+   place) for 180 frames, returns 1 (2 in second place); otherwise 0.
+   DRAFT: 18 words, 216 of 224 bytes: retail reloads g_raceInfo for the second place test and has its
+   result in a0. A conditional expression for the limit and early returns grade 228 bytes, 26 words. */
 int CDjDetect::WatchCarAhead()
 {
+    int r;
     if (!CarAhead()) {
         aheadFrames = 0;
-        return 0;
+        r = 0;
+    } else {
+        float d = CarAhead()->courseDistance;
+        d = d - PlayerCar()->courseDistance;
+        if (d < 0)
+            d += CourseLength();
+        float lim = 20.0f;
+        if (g_raceInfo->position != 1)
+            lim = 15.0f;
+        if (lim < d) {
+            aheadFrames = 0;
+            r = 0;
+        } else {
+            aheadFrames++;
+            if (aheadFrames < 181) {
+                r = 0;
+            } else if (g_raceInfo->position == 1) {
+                aheadFrames = 0;
+                r = 2;
+            } else {
+                aheadFrames = 0;
+                r = 1;
+            }
+        }
     }
-    float d = CarAhead()->courseDistance;
-    d = d - PlayerCar()->courseDistance;
-    if (d < 0)
-        d += CourseLength();
-    float lim = g_raceInfo->position != 1 ? 15.0f : 20.0f;
-    if (lim < d) {
-        aheadFrames = 0;
-        return 0;
-    }
-    aheadFrames++;
-    if (aheadFrames < 181)
-        return 0;
-    if (g_raceInfo->position == 1) {
-        aheadFrames = 0;
-        return 2;
-    }
-    aheadFrames = 0;
-    return 1;
+    return r;
 }
 
 /* @draft 0x091714 us _ZN9CDjDetect13WatchOvertakeEv
@@ -1145,7 +1157,8 @@ int CDjDetect::WatchCarAhead()
    is none) and forgets a pending overtake once both are beyond 15. When the player's place
    changed, notes an overtake made (1) or suffered (-1), or cancels it if the place went back.
    Otherwise counts the frames of a pending overtake: after 48 it is dropped, and once the gap
-   (behind for a pass made, ahead for one suffered) exceeds 10 it returns 1 or -1; else 0. */
+   (behind for a pass made, ahead for one suffered) exceeds 10 it returns 1 or -1; else 0.
+   DRAFT: 48 words, 604 of 600 bytes; one instruction long, cause not found. */
 int CDjDetect::WatchOvertake()
 {
     float ahead = 500.0f;
@@ -1312,12 +1325,16 @@ int CDjDetect::CarHitLevel()
 /* @draft 0x091d9c us _ZN9CDjDetect12WallHitLevelEv
    WHAT IT DOES: A wall hit: when the player hit a wall with a damage of at least 1.5, returns 1
    on 20 of every 100 frames below 3, and 2 from 3 up; otherwise 0. The 100 held in a local is what
-   the remainder's multiplier uses. */
+   the remainder's multiplier uses.
+   DRAFT: 19 words, 220 of 216 bytes: the result lives in a1 instead of v0. One joined test of the hit
+   and the damage gives 216 bytes but 34 words. */
 int CDjDetect::WallHitLevel()
 {
     int n = 100;
-    float v;
-    if (!PlayerCar()->wallHit || (v = PlayerCar()->wallHitDamage) < 1.5f)
+    if (!PlayerCar()->wallHit)
+        return 0;
+    float v = PlayerCar()->wallHitDamage;
+    if (v < 1.5f)
         return 0;
     if (v < 3.0f)
         return frames % 100 < 20;
@@ -1401,7 +1418,8 @@ int CDjDetect::CountFullGauges()
 
 /* @draft 0x09211c us _ZN9CDjDetect9WatchSpinEv
    WHAT IT DOES: Spin check: adds up the player's heading change (wrapped into -pi to pi);
-   a change of direction or 199 frames restart it, and a full turn either way returns 1. */
+   a change of direction or 199 frames restart it, and a full turn either way returns 1.
+   DRAFT: 54 words, 396 of 388 bytes; two instructions long, cause not found. */
 int CDjDetect::WatchSpin()
 {
     float a[4];

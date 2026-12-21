@@ -49,12 +49,14 @@ public:
     char parts[404];
 };
 
+class CDjCheck;
+void DjCheckStep(CDjCheck *check) __asm__("DjCheckStep");
+
 /* The per-frame race checks (DjCheck.cpp). */
 class CDjCheck {
 public:
     CDjCheck();
     ~CDjCheck();
-    void DjCheckStep();
     char parts[160];
 };
 
@@ -157,7 +159,7 @@ int CDjEvent::Step()
     int e = queue.Pop();
     if (e >= 0)
         g_radioInterface.SetCondition(EventToVoice(e));
-    check->DjCheckStep();
+    DjCheckStep(check);
     DebugPrint(g_debugText, 0x800000, 1, 3, 0xffffff, "IW_CPU:%4.1f ",
              (float)(int)(sceKernelGetSystemTimeLow() - t0) / 290.0f / 50.0f * 100.0f);
     detect->EndStep();
@@ -408,7 +410,8 @@ void CDjLog::ShowMessage()
 }
 
 /* @draft 0x08de54 us _ZN6CDjLog10AddMessageEPKc
-   WHAT IT DOES: Puts a message into the first free line; warns when all are in use. */
+   WHAT IT DOES: Puts a message into the first free line; warns when all are in use.
+   DRAFT: 23 words, 180 of 184 bytes; one instruction short, cause not found. */
 void CDjLog::AddMessage(const char *s)
 {
     char *line = g_djMessages[0];

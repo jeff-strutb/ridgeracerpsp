@@ -18,6 +18,7 @@ int iprintf(const char *, ...);
 void *malloc(unsigned int size);
 void free(void *p);
 void *memalign(unsigned int align, unsigned int size);
+void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 int CountTextLines(void *layer, int id, int a);
 int MovieDisplayThread(SceSize args, void *argp);
 int MovieReadThread(SceSize args, void *argp);
@@ -61,7 +62,6 @@ int sceMpegAtracDecode(void *mpeg, void *au, void *buf, int init);
 }
 
 void SwitchPixelFormat(int psm, unsigned int fill);
-void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 void DrawTextScaled(void *layer, int x, int y, int id, float sx, float sy, float r, float g, float b, float a, int w)
     __asm__("_ZN10CMenuLayer14DrawTextScaledEiiiiffffff");
 
@@ -485,7 +485,8 @@ int GetMovieState(void)
    starts playing. A failure records 5 (decoder) or 1 (file) in g_movieError and marks the movie
    finished. */
 /* @draft 0x08ae24 us _ZN12CMoviePlayerC1EPKci
-   WHAT IT DOES: The same constructor (complete object version). */
+   WHAT IT DOES: The same constructor (complete object version).
+   DRAFT (both): 1108 of 1112 bytes, 124 words; the block order of the failure paths. */
 CMoviePlayer::CMoviePlayer(const char *name, int sound)
 {
     displayThread = 0;
@@ -698,12 +699,18 @@ int CMoviePlayer::Start(const char *name)
 
 /* @draft 0x08b910 us _ZN12CMoviePlayer5ReadyEv
    WHAT IT DOES: Once every display buffer is filled and the stream is either fully read or
-   the ring buffer full, signals the display thread to start and returns 0; else -1. */
+   the ring buffer full, signals the display thread to start and returns 0; else -1.
+   DRAFT: 6 words, 128 of 124 bytes: the result lives in a2 instead of v0. One joined test gives v0
+   and 124 bytes but places the return -1 in line (21 words). */
 int CMoviePlayer::Ready()
 {
-    if (*g_movieDisplay->count != *g_movieDisplay->filled
-        || (*g_mpegFeeder->state != 1 && sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) != 0))
+    if (*g_movieDisplay->count != *g_movieDisplay->filled)
         return -1;
+    if (*g_mpegFeeder->state == 1)
+        goto start;
+    if (sceMpegRingbufferAvailableSize(g_mpegFeeder->ring))
+        return -1;
+start:
     sceKernelSignalSema(g_movieDisplay->start, 1);
     return 0;
 }
@@ -760,7 +767,10 @@ int MovieDecodeThread(SceSize args, void *argp)
    buffers and video frames into free display buffers, waiting for the feeder when nothing
    could be decoded; stops when the stream has been read and the ring buffer drained. Then
    finishes the decoder into one last display buffer and sets the quit flags. Returns the
-   play status (0 at a normal end), or -1 on a decoder error. */
+   play status (0 at a normal end), or -1 on a decoder error.
+   DRAFT: 896 of 904 bytes: the inline wait keeps the feeder pointer in a saved register, which
+   spills first; retail reads g_mpegFeeder again after the ring buffer call, so the wait is written
+   on the global, not as a member. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;
@@ -859,7 +869,9 @@ int ReadMoviePackets(void *data, int packets, void *param)
 /* @draft 0x08bfa8 us _ZN13CMovieHardSub4DrawEv
    WHAT IT DOES: Draws the subtitles whose time span holds the player's frame count: the
    message (one line lower when it has a single line) with its shadow offsets for modes 1
-   and 2, after a debug print of the alpha. Returns 0. */
+   and 2, after a debug print of the alpha. Returns 0.
+   DRAFT: 6 words: at each of the three text calls retail loads the alpha before the text number, so
+   the number and width follow the colour in DrawTextScaled's parameters. */
 int CMovieHardSub::Draw()
 {
     int frame = g_moviePlayer->frames;

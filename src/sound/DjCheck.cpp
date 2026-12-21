@@ -37,7 +37,7 @@ struct CCar {
     char pad132[12];
     Vec4 pos;
     char pad160[1636];
-    int m1796;
+    int jumpState;
     char pad1800[36];
     float boostGauge[3];
     char pad1848[40];
@@ -290,19 +290,19 @@ void CDjCheck::DjCheckCarHit()
 }
 
 /* @implements 0x08e5d4 us DjCheckCarSound3
-   WHAT IT DOES: Check sound 3 (bank sound 16): plays it flat when the player's car's +1796
+   WHAT IT DOES: Check sound 3 (bank sound 16): plays it flat when the player's car's jumpState
    word is 3, then, unless the race is in mode 2, plays it at the position of every other shown
    car whose word is 3 (in mode 3 with five or more cars only half the time). */
 void CDjCheck::DjCheckCarSound3()
 {
-    if (DjGetPlayerCar()->m1796 == 3) {
+    if (DjGetPlayerCar()->jumpState == 3) {
         CSndHandle s;
         DjPlayFlatCheckSound(3, 1.5f, 0.0f, 0.0f, &s);
     }
     if (DjIsRaceMode2())
         return;
     for (int i = 0; i < DjCountRaceCars(); i++) {
-        if (DjGetNthRaceCar(i)->m1796 != 3)
+        if (DjGetNthRaceCar(i)->jumpState != 3)
             continue;
         if (DjGetNthRaceCar(i) == DjGetPlayerCar())
             continue;

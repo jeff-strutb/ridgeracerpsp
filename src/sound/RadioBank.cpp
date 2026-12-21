@@ -64,11 +64,9 @@ const char *g_voiceBankNames[20] = {
     "DjBsMidt", "DjBsRidg", "DjBsSeas", "DjBsSilv", "DjBsSuns", "DjBsUnio",
 };
 
-/* Reads a sequence's row and tells whether its mode is k. */
-static inline bool IsSequence(const char *row, int k)
+/* Tells whether the sequence row read last has the given mode. */
+static inline bool IsSeq(int k)
 {
-    char *f = g_raceDataBase.Get("SequenceNumber", row, 0, 0);
-    memcpy(g_cellValue, f, s_cellSize[1]);
     return g_cellValue[0] == k;
 }
 
@@ -215,7 +213,7 @@ int CTable::RequestBankScene(int bank)
     return 0;
 }
 
-/* @draft 0x0f9c68 us _ZN5Radio6CTable12TransferBankEi
+/* @implements 0x0f9c68 us _ZN5Radio6CTable12TransferBankEi
    WHAT IT DOES: Transfers a loaded bank's data to the sound memory and returns its id there. */
 int CTable::TransferBank(int bank)
 {
@@ -255,21 +253,28 @@ int CTable::TransferBank(int bank)
 
 /* @draft 0x0f9e04 us _ZN5Radio6CTable10PickDjBankEv
    WHAT IT DOES: Picks the DJ's bank: in a rival race the fake DJ for the computer car that has
-   one (in languages 0, 1 and 6), the female DJ for a car that has her, else the normal DJ. */
+   one (in languages 0, 1 and 6), the female DJ for a car that has her, else the normal DJ.
+   DRAFT: 15 words: retail schedules the result copy (move v0,v1) first in the epilogue, so its
+   returns jump past it; the size table's address and the female flag take other registers. */
 int CTable::PickDjBank()
 {
     Pair r = g_sequence.raceSequence;
     int language = GetLanguage();
-    if (!IsSequence((char *)r.a, 5))
+    char *f = g_raceDataBase.Get("SequenceNumber", (char *)r.a, 0, 0);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
+    if (!IsSeq(5))
         return 0;
     if (g_comCarCount <= 0) {
         SoundDebugPrint("Radio CBank: ReadData Failed! Invalid ComCar Num:%d\n", g_comCarCount);
         return -1;
     }
     Pair c = Car(0);
-    memcpy(g_cellValue, g_carDataBase.Get("DjFake", (char *)c.a, 0, 0), s_cellSize[1]);
+    f = g_carDataBase.Get("DjFake", (char *)c.a, 0, 0);
+    memcpy(g_cellValue, f, size);
     if (g_cellValue[0] == 0) {
-        memcpy(g_cellValue, g_carDataBase.Get("DjFemale", (char *)c.a, 0, 0), s_cellSize[1]);
+        f = g_carDataBase.Get("DjFemale", (char *)c.a, 0, 0);
+        memcpy(g_cellValue, f, size);
         return (g_cellValue[0] != 0) * 2;
     }
     switch (language) {
@@ -284,7 +289,9 @@ int CTable::PickDjBank()
 /* @draft 0x0f9f88 us _ZN5Radio6CTable12PickRaceBankEv
    WHAT IT DOES: Picks the race's bank by the race's sequence: one of the shared banks or the
    course's own, at random, with the time attack, net and single race banks for their modes;
-   -1 for an unknown mode or course. */
+   -1 for an unknown mode or course.
+   DRAFT: 7 words: in the coin toss retail keeps the remainder in a0 and builds the result in a2 in
+   place, and the first sequence lookup loads its two addresses in the other order. */
 int CTable::PickRaceBank()
 {
     Pair r = g_sequence.raceSequence;
@@ -303,34 +310,48 @@ int CTable::PickRaceBank()
         SoundDebugPrint("Radio CBank: ReadData Failed! NotFound Course DataBlock:%s\n", name);
         return -1;
     }
+    const char *col = "SequenceNumber";
+    char *f = g_raceDataBase.Get(col, (char *)r.a, 0, 0);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     int res;
-    if (IsSequence((char *)r.a, 1) || IsSequence((char *)r.a, 4)) {
-        int k = SoundRandom() % 3;
+    if (IsSeq(1))
+        goto single;
+    memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+    if (IsSeq(4)) {
+        int k;
+single:
+        k = SoundRandom() % 3;
         if (k == 0)
             res = 3;
         else if (k == 1)
             res = course;
         else
             res = 6;
-    } else if (IsSequence((char *)r.a, 2)) {
-        int k = SoundRandom() % 2;
-        if (k == 0)
-            res = 3;
-        else
-            res = 7;
-    } else if (IsSequence((char *)r.a, 5)) {
-        return -1;
-    } else if (IsSequence((char *)r.a, 3)) {
-        int k = SoundRandom() % 3;
-        if (k == 0)
-            res = 3;
-        else if (k == 1)
-            res = course;
-        else
-            res = 5;
     } else {
-        SoundDebugPrint("Radio CBank: ReadData Failed! Invalid Mode:%s\n", (char *)c.a);
-        res = -1;
+        memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+        if (IsSeq(2)) {
+            int k = SoundRandom() % 2;
+            res = (k != 0) * 4;
+            res += 3;
+        } else {
+            memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+            if (IsSeq(5))
+                return -1;
+            memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+            if (IsSeq(3)) {
+                int k = SoundRandom() % 3;
+                if (k == 0)
+                    res = 3;
+                else if (k == 1)
+                    res = course;
+                else
+                    res = 5;
+            } else {
+                SoundDebugPrint("Radio CBank: ReadData Failed! Invalid Mode:%s\n", (char *)c.a);
+                res = -1;
+            }
+        }
     }
     return res;
 }

@@ -631,9 +631,7 @@ int CPlayer::QueueChain(unsigned short voice, short cond, Opt *opt, int b)
                 short next = e->next;
                 ents[i] = e;
                 n++;
-                if (next >= 0) {
-                    cond = RadioDataGetSubIndex(data, e->table, next);
-                } else {
+                if (next < 0) {
                     short tab = e->tabCond;
                     if (tab < 0)
                         break;
@@ -641,6 +639,8 @@ int CPlayer::QueueChain(unsigned short voice, short cond, Opt *opt, int b)
                     if (r < 0)
                         break;
                     cond = r;
+                } else {
+                    cond = RadioDataGetSubIndex(data, e->table, next);
                 }
                 e = (Ent *)RadioDataGetScriptEntry(data, voice, cond);
                 conds[n] = cond;

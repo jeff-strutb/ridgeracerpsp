@@ -309,28 +309,28 @@ int CMenuBgm::MenuPartToTablePart(int part)
     return part;
 }
 
-/* Reads column col of the table's row number row into the cell value; type is the column's
-   type, which gives the cell's size. */
-static inline void ReadCell(DB::CDataBase *db, int row, int col, int type)
-{
-    memcpy(g_cellValue, db->Get(0, db->Lookup(0, row, (int *)db->rowName, db->rows), col, 0), s_cellSize[type]);
-}
-
 /* @draft 0x097cbc us LoadMenuToneTable
    WHAT IT DOES: Loads the tone table from the menu music database: for each mode and part
-   row, each tone's on flag, fade time and volume (three columns per tone). */
+   row, each tone's on flag, fade time and volume (three columns per tone).
+   DRAFT: retail rebuilds the addresses of g_cellValue and s_cellSize before each copy and keeps the
+   tone counter in a stack slot, counting up; here loop.c hoists both addresses, reverses the
+   counter and spills the mode and part. The copy in an inline helper grades 508 bytes for 480. */
 void CMenuBgm::LoadMenuToneTable()
 {
     int m, p, i;
-
+    DB::CDataBase *db = &g_menuBgmDataBase;
     for (m = 0; m < 9; m++) {
         for (p = 0; p < 3; p++) {
             for (i = 0; i < 24; i++) {
-                ReadCell(&g_menuBgmDataBase, m * 3 + p, i * 3, 1);
+                char *f;
+                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3, 0);
+                memcpy(g_cellValue, f, s_cellSize[1]);
                 tone[m * 3 + p][i] = g_cellValue[0];
-                ReadCell(&g_menuBgmDataBase, m * 3 + p, i * 3 + 1, 2);
+                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 1, 0);
+                memcpy(g_cellValue, f, s_cellSize[2]);
                 fade[m * 3 + p][i] = *(short *)g_cellValue;
-                ReadCell(&g_menuBgmDataBase, m * 3 + p, i * 3 + 2, 4);
+                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 2, 0);
+                memcpy(g_cellValue, f, s_cellSize[4]);
                 vol[m * 3 + p][i] = *(float *)g_cellValue;
             }
         }
