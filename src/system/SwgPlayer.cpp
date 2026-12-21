@@ -4106,12 +4106,15 @@ struct swg13Str {
     swg13Str(const char *s, const swg13CharAllocator &a = swg13CharAllocator()) { swg13StrFromChars(this, s, &a); }
     swg13Str(const swg13Str &o) { swg13StrCopy(this, &o); }
     ~swg13Str() { swg13StrRelease(this); }
-    swg13Str &operator=(const swg13Str &o) __asm__("f_05fadc");
+    swg13Str &assign(const swg13Str &o) __asm__("f_05fadc");
+    swg13Str &operator=(const swg13Str &o) { return assign(o); }
     int length() const { return *(int *)(text - 12); }
     const char *c_str() const { text[length()] = swg13Terminator[0]; return text; }
 };
 swg13Str operator+(const char *, const swg13Str &) __asm__("f_05a44c");
 swg13Str operator+(const swg13Str &, const swg13Str &) __asm__("f_05a578");
+/* the front part of a joined path, held by reference */
+static inline const swg13Str &swg13Front(const swg13Str &front) { return front; }
 
 /* ---- member names: the movie's id for one, or an entry of the machine's own set ---- */
 enum swg13Unset { swg13unset };
@@ -4143,6 +4146,7 @@ struct swg13Handle {
     swg13Handle(const swg13Handle &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
     ~swg13Handle() { swg13HandleReset(this); }
     swg13Handle &operator=(const swg13Handle &o) { swg13HandleAssign(this, &o); return *this; }
+    swg13Variable *get() const { return object; }
     bool operator==(const swg13Handle &o) const { return object == o.object; }
     swg13Variable *operator->() const { return object; }
 };
@@ -4154,7 +4158,8 @@ struct swg13Clip {
     char pad168[3];
     bool visible;               /* +171 */
     char pad172[160];
-    swg13Variable *object;      /* +332, its script object */
+    struct swg13ClipObject *object; /* +332, its script object */
+    swg13Clip *above() const { return parent; }
 };
 struct swg13Variable {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
@@ -4180,22 +4185,11 @@ template <class First, class Second> struct swg13Pair {
     Second second;
     swg13Pair(const First &f, const Second &s) : first(f), second(s) {}
 };
-struct swg13Links { int color; swg13Links *parent, *left, *right; };
+enum swg13Color { swg13Red, swg13Black };
+struct swg13Links { swg13Color color; swg13Links *parent, *left, *right; };
 template <class Value> struct swg13Node : swg13Links { Value value; };
 
 template <class T, class U> static inline void swg13Construct(T *p, const U &x) { new ((swg13Room *)p) T(x); }
-/* a tree node holding a copy of the value; the node goes back when the copy throws */
-template <class Value> static inline swg13Node<Value> *swg13CreateNode(const Value &x) {
-    swg13Node<Value> *node = (swg13Node<Value> *)swg13HeapAlloc(sizeof(swg13Node<Value>));
-    try {
-        swg13Construct(&node->value, x);
-    } catch (...) {
-        swg13HeapFree(node);
-        throw;
-    }
-    return node;
-}
-
 /* the list of handles */
 struct swg13ListLinks { swg13ListLinks *next, *prev; };
 struct swg13ListNode : swg13ListLinks { swg13Handle value; };
@@ -4203,7 +4197,6 @@ struct swg13ListIter {
     swg13ListLinks *node;
     swg13ListIter(swg13ListLinks *n) : node(n) {}
     swg13ListIter(const swg13ListIter &o) : node(o.node) {}
-    swg13ListIter &operator=(const swg13ListIter &o) { node = o.node; return *this; }
     swg13ListIter &operator++() { node = node->next; return *this; }
     swg13ListIter &operator--() { node = node->prev; return *this; }
     swg13Handle &operator*() const { return ((swg13ListNode *)node)->value; }
@@ -4216,16 +4209,6 @@ struct swg13HandleList {
     swg13ListIter end() { return swg13ListIter(head); }
     swg13ListIter erase(swg13ListIter pos) __asm__("HandleListErase");
     swg13Handle &back() { swg13ListIter tmp = end(); --tmp; return *tmp; }
-    void remove(const swg13Handle &value) {
-        swg13ListIter first = begin();
-        swg13ListIter last = end();
-        while (first != last) {
-            swg13ListIter next = first;
-            ++next;
-            if (*first == value) erase(first);
-            first = next;
-        }
-    }
 };
 
 /* the machine's map from a clip to its name and script object */
@@ -4263,11 +4246,10 @@ struct swg13LevelIter {
     swg13Links *node;
     swg13LevelIter(swg13Links *n) : node(n) {}
     swg13LevelIter(const swg13LevelIter &o) : node(o.node) {}
-    swg13LevelIter &operator=(const swg13LevelIter &o) { node = o.node; return *this; }
     swg13LevelPair *operator->() const { return &((swg13Node<swg13LevelPair> *)node)->value; }
     bool operator==(const swg13LevelIter &o) const { return node == o.node; }
-    bool operator!=(const swg13LevelIter &o) const { return node != o.node; }
 };
+static inline bool operator!=(const swg13LevelIter &a, const swg13LevelIter &b) { return a.node != b.node; }
 struct swg13LevelMap {
     int alloc;
     swg13Links *header;
@@ -4275,7 +4257,8 @@ struct swg13LevelMap {
     int compare;
     swg13LevelIter lowerBound(swg13Clip *const &k) __asm__("f_05f954");
     swg13LevelIter insertUnique(swg13LevelIter pos, const swg13LevelPair &v) __asm__("f_05f998");
-    swg13LevelIter find(swg13Clip *const &k) __asm__("f_05f5dc");
+    swg13LevelIter findNode(swg13Clip *const &k) __asm__("f_05f5dc");
+    swg13LevelIter find(swg13Clip *const &k) { return findNode(k); }
     swg13LevelIter end() { return swg13LevelIter(header); }
     swg13LevelIter insert(swg13LevelIter pos, const swg13LevelPair &v) { return insertUnique(pos, v); }
     int &operator[](swg13Clip *const &k) {
@@ -4284,10 +4267,13 @@ struct swg13LevelMap {
         return i->second;
     }
 };
+struct swg13ClipIter { swg13Clip **pos; explicit swg13ClipIter(swg13Clip **const &p) : pos(p) {} };
 struct swg13ClipVector {
     int alloc;
     swg13Clip **first, **last, **cap;
     unsigned size() const { return last - first; }
+    swg13ClipIter begin() { return swg13ClipIter(first); }
+    swg13Clip *&at(unsigned n) { return *(begin().pos + n); }
     void resize(unsigned n, swg13Clip *const &v = 0) __asm__("f_05f6a8");
 };
 struct swg13ClipObject : swg13Object {
@@ -4295,10 +4281,15 @@ struct swg13ClipObject : swg13Object {
     char flag;                  /* +28 */
     swg13ClipVector levels;     /* +32 */
     swg13LevelMap depths;       /* +48 */
-    swg13Clip *levelAt(unsigned n) const { return n < levels.size() ? levels.first[n] : 0; }
+    swg13Clip *levelAt(unsigned n) {
+        swg13Clip *there;
+        if (n < levels.size()) there = levels.at(n);
+        else there = 0;
+        return there;
+    }
     void setLevel(unsigned n, swg13Clip *c) {
         if (!(n < levels.size())) levels.resize(n + 1);
-        levels.first[n] = c;
+        levels.at(n) = c;
         depths[c] = n;
     }
     int levelOf(swg13Clip *c) {
@@ -4332,8 +4323,8 @@ struct swg13Vm {
 };
 inline const char *swg13Key::c_str() const { return id != -1 ? swg13GetString(owner->movie, 7, id) : name.key->c_str(); }
 inline swg13Str swg13Key::text() const {
-    if (id != -1) return swg13Str(swg13GetString(owner->movie, 7, id));
-    return *name.key;
+    if (id == -1) return *name.key;
+    return swg13Str(swg13GetString(owner->movie, 7, id));
 }
 
 /* an object with built-in methods; the caller, argument count and arguments are those of the running call */
@@ -4345,17 +4336,18 @@ struct swg13Hooked : swg13Object {
     int count;                  /* +48 */
     const swg13Handle *args;    /* +52 */
     swg13Movie *movie;          /* +56 */
+    int movieName(int name) const { return swg13NameToId(movie, name); }
 };
 typedef swg13Handle (swg13Hooked::*swg13Method)(int how);
-extern const swg13Method swg13MathMethods[] __asm__("D_1d3068");
+extern swg13Method swg13MathMethods[] __asm__("D_1d3068");
 
 /* ---- values built inline ---- */
 struct swg13Value {
     void *vtable;
-    int tag;
-    swg13Value(void *v) : vtable(v), tag(0) {}
+    int *link;                  /* +4, a pointer: clearing it leaves a key's id known */
+    swg13Value(void *v) : vtable(v), link(0) {}
     ~swg13Value() { swg13VariableDtor(this); }
-    swg13Value &operator=(const swg13Value &o) { tag = o.tag; return *this; }
+    swg13Value &operator=(const swg13Value &o) { link = o.link; return *this; }
     static void *operator new(unsigned n) { return swg13ObjectNew(n); }
     static void operator delete(void *p) { swg13ObjectDelete(p); }
 };
@@ -4367,7 +4359,10 @@ struct swg13String : swg13Value {
     swg13String(const swg13Key &k) : swg13Value(swg13StringVtable), hasText(false), key(k) {}
     ~swg13String() { vtable = swg13StringVtable; }
 };
-struct swg13SoundObject : swg13Object { swg13String name; };    /* name at +24 */
+struct swg13SoundObject : swg13Object {
+    swg13String name;           /* +24 */
+    void setName(const swg13String &s) { name = s; }
+};
 struct swg13Function : swg13Object { swg13Vm *owner; int entry; };
 
 /* the member map of a new object: a header node linked to itself */
@@ -4379,7 +4374,7 @@ struct swg13MemberMap {
     swg13MemberMap() : header(0) {
         { swg13NodeAllocator g; header = (swg13Links *)swg13HeapAlloc(40); }
         count = 0;
-        header->color = 0;
+        header->color = swg13Red;
         header->parent = 0;
         header->left = header;
         header->right = header;
@@ -4398,14 +4393,16 @@ struct swg13FunctionBase {
     swg13FunctionBase() { new ((swg13Built *)this) swg13ObjectInit; vtable = swg13FunctionVtable; }
     ~swg13FunctionBase() { swg13ObjectDtor(this); }
 };
+struct swg13IntIter { int *pos; explicit swg13IntIter(int *const &p) : pos(p) {} };
 struct swg13IntVector {
     int alloc;
     int *first, *last, *cap;
     swg13IntVector(const swg13VectorAllocator &a = swg13VectorAllocator()) : first(0), last(0), cap(0) {}
     ~swg13IntVector() { swg13IntVectorDtor(this); }
     void reserve(int n) __asm__("f_05b780");
-    void grow(int *pos, const int &v) __asm__("f_06053c");
-    void push_back(const int &v) { if (last != cap) { swg13Construct(last, v); ++last; } else grow(last, v); }
+    void grow(swg13IntIter pos, const int &v) __asm__("f_06053c");
+    swg13IntIter end() { return swg13IntIter(last); }
+    void push_back(const int &v) { if (last != cap) { swg13Construct(last, v); ++last; } else grow(end(), v); }
 };
 struct swg13FunctionCode : swg13FunctionBase {
     swg13Vm *owner;             /* +24 */
@@ -4425,17 +4422,24 @@ struct swg13FunctionCode : swg13FunctionBase {
 static inline swg13ClipObject *swg13AsClip(swg13Variable *v) {
     return v == 0 ? 0 : (swg13ClipObject *)swg13DynamicCast(v, swg13VariableType, swg13ClipType, 0);
 }
-/* the operand is a plain word where retail makes no guess about the null test */
-static inline swg13SoundObject *swg13AsSound(unsigned v) {
-    return v == 0 ? 0 : (swg13SoundObject *)swg13DynamicCast((swg13Variable *)v, swg13VariableType, swg13SoundType, 0);
-}
+static inline bool swg13NoLevel(int a, int b) { return (a | b) < 0; }
 
-/* @draft 0x066fe0 us f_066fe0
+/* @implements 0x066fe0 us f_066fe0
    WHAT IT DOES: makes a node of a clip object's level map (clip to level) holding a copy of the pair.
-   HOW: the library's _M_create_node.
+   HOW: the library's _M_create_node, which gives the node back when the copy throws.
    WAITS: no
    entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
-extern "C" void *f_066fe0(void *tree, const swg13LevelPair &x) { return swg13CreateNode(x); }
+extern "C" void *f_066fe0(void *tree, const swg13LevelPair &x) {
+    typedef swg13Node<swg13LevelPair > Node;
+    Node *node = (Node *)swg13HeapAlloc(sizeof(Node));
+    try {
+        swg13Construct(&node->value, x);
+    } catch (...) {
+        swg13HeapFree(node);
+        throw;
+    }
+    return node;
+}
 
 /* @implements 0x069e5c us f_069e5c
    WHAT IT DOES: calls f_069ea0 with the two sub-object fields of the source object (the field at +40 offset by 364, and the field at +52) and then clears the reference-count link of this object through SwgHandleInit. Returns this. */
@@ -4814,21 +4818,21 @@ extern "C" void *f_066e94(void *unused, void *a1) {
     return n;
 }
 
-/* @draft 0x066e1c us f_066e1c
-   WHAT IT DOES: allocates a 40-byte node and, when the address of its sub-object at offset 16 is non-null, copy-constructs the source's five words and the counted pointer there (bumping the count when the pointer is non-null). Returns the node.
-   Remaining difference (15/30 words): which base each store uses. Retail writes w1 through the
-   tested node+16 register (t1) and every other word through the node (a3: 16, 24 .. 36);
-   ours writes w0 through the node and the rest through node+16 (the constructor's this), with
-   the two registers swapped (node+16 a3, node t1). The same base choice as f_066f5c; the pair
-   case f_066fe0 (w0 via the node, w1 via this) matches retail. */
-struct Six066e1c {
-    int w0, w1, w2, w3, w4; int *cnt;
-    static void *operator new(unsigned, void *q) throw() { return q; }
-    Six066e1c(const Six066e1c &o) : w0(o.w0), w1(o.w1), w2(o.w2), w3(o.w3), w4(o.w4), cnt(o.cnt) { if (cnt) ++*cnt; }
-};
-extern "C" void *f_066e1c(void *unused, Six066e1c *src) {
-    char *node = (char *)SwgHeapAlloc(40);
-    new (node + 16) Six066e1c(*src);
+/* @implements 0x066e1c us f_066e1c
+   WHAT IT DOES: makes a node of an object's member map (name to value handle) holding a copy of the pair.
+   HOW: the library's _M_create_node; the copy of the handle counts one more user.
+   WAITS: no
+   entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
+typedef swg13Pair<const swg13Key, swg13Handle> swg13MemberPair;
+extern "C" void *f_066e1c(void *tree, const swg13MemberPair &x) {
+    typedef swg13Node<swg13MemberPair > Node;
+    Node *node = (Node *)swg13HeapAlloc(sizeof(Node));
+    try {
+        swg13Construct(&node->value, x);
+    } catch (...) {
+        swg13HeapFree(node);
+        throw;
+    }
     return node;
 }
 
@@ -4883,17 +4887,21 @@ extern "C" void f_0655dc(void *self, unsigned *node) {
     }
 }
 
-/* @draft 0x066f04 us f_066f04
-   WHAT IT DOES: allocates a 36-byte record and, when the address of its inner five-word group at offset 16 is not null, copy-constructs the five words from the source there.
-   Remaining difference (12/22, w78): retail loads all five words (16, 0, 4, 8, 12) then stores them through two bases (16(t1), 28(v0), 16(v0), 4(t1), 24(v0)); the implicit copy constructor gives load/store pairs (12/22 too), so it is not a plain trivial copy. */
-struct Five066f04 {
-    int w0, w1, w2, w3; void *w4;
-    static void *operator new(unsigned, void *q) throw() { return q; }
-    Five066f04(const Five066f04 &o) : w0(o.w0), w1(o.w1), w2(o.w2), w3(o.w3), w4(o.w4) {}
-};
-extern "C" void *f_066f04(void *unused, Five066f04 *src) {
-    char *node = (char *)SwgHeapAlloc(36);
-    new (node + 16) Five066f04(*src);
+/* @implements 0x066f04 us f_066f04
+   WHAT IT DOES: makes a node of the built-in method map (name to method table entry) holding a copy of the pair.
+   HOW: the library's _M_create_node.
+   WAITS: no
+   entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
+typedef swg13Pair<const swg13Key, const swg13HookName *> swg13HookPair;
+extern "C" void *f_066f04(void *tree, const swg13HookPair &x) {
+    typedef swg13Node<swg13HookPair > Node;
+    Node *node = (Node *)swg13HeapAlloc(sizeof(Node));
+    try {
+        swg13Construct(&node->value, x);
+    } catch (...) {
+        swg13HeapFree(node);
+        throw;
+    }
     return node;
 }
 struct HandleElem8 { int a, b; };
@@ -5793,17 +5801,22 @@ Ref f_06aba4(void) {
     return r;
 }
 
-/* @draft 0x066f5c us f_066f5c
-   WHAT IT DOES: allocates a 44-byte tree node and copy-constructs the 28-byte value (six words plus a refcounted pointer) at node+16 from the source, incrementing the refcount.
-   Remaining difference (21/33 words, 128 vs 132 bytes): retail tests node+16 in a register that
-   dies at the test (v0) and writes every word off the node pointer (16(t0) .. 40(t0)); ours
-   writes through the constructor's this, the register of the tested value (cse's canonical
-   register of the node+16 equivalence: 00.rtl this = reg 190 <- 185 <- 188), so the stores are
-   4(t0) .. 24(t0) off node+16. Retail's this was not that register; spelling not found. */
-N *f_066f5c(int unused, V *src) {
-    N *n = (N *)SwgHeapAlloc(44);
-    new (&n->v) V(*src);
-    return n;
+/* @implements 0x066f5c us f_066f5c
+   WHAT IT DOES: makes a node of the machine's clip map (clip to its name and script object) holding a copy of the pair.
+   HOW: the library's _M_create_node; the copy of the handle counts one more user.
+   WAITS: no
+   entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
+typedef swgF::swg13Pair<swgF::swg13Clip *const, swgF::swg13Entry> swg13ClipPair;
+void *f_066f5c(void *tree, const swg13ClipPair &x) {
+    typedef swgF::swg13Node<swg13ClipPair > Node;
+    Node *node = (Node *)swgF::swg13HeapAlloc(sizeof(Node));
+    try {
+        swgF::swg13Construct(&node->value, x);
+    } catch (...) {
+        swgF::swg13HeapFree(node);
+        throw;
+    }
+    return node;
 }
 
 /* @implements 0x068148 us f_068148
@@ -8418,25 +8431,31 @@ typedef Sx3 (Pa::*PMf)(void *);
 extern PMf D_1d3068[];
 struct Xi { int p[3]; int idx; };
 /* @draft 0x066c60 us f_066c60
-   WHAT IT DOES: looks up a pointer-to-member-function in the table D_1d3068 indexed by the field at +12 of the third argument and calls it on the second argument (adjusted by the stored delta, virtual dispatch when the delta's low bit is set) with the first argument passed through; returns the struct result. Remaining difference: callee pointer lives in v0 instead of v1 (7 of 31 words). */
-Sx3 f_066c60(Pa *a, void *u, Xi *x) {
-    PMf m = D_1d3068[x->idx];
-    return (a->*m)(u);
+   WHAT IT DOES: runs a built-in method of the Math object: the entry's number selects a member function of the table D_1d3068, which gets the way of the call (0 = read, else write or call) and returns a value handle.
+   HOW: a call through a pointer to member kept in a local; the handle is built in the caller's place.
+   WAITS: no
+   entry: a0 = result handle, a1 = object, a2 = how, a3 = entry; exit: v0 = a0
+   Remaining difference (7 of 31 words): the virtual bit is tested in v0 and the callee kept in v1; ours has the two swapped. */
+swgF::swg13Handle f_066c60(swgF::swg13Hooked *self, int how, const swgF::swg13HookName *hook) {
+    swgF::swg13Method method = swgF::swg13MathMethods[hook->method];
+    return (self->*method)(how);
 }
 
 struct It4 { int *p; It4() {} It4(const It4 &o) { p = o.p; } void inc() { p = (int *)*p; } It4 &operator=(const It4 &o) { p = o.p; return *this; } };
 void HandleListErase(void *, void *, void *);
-/* @draft 0x069ea0 us f_069ea0
-   WHAT IT DOES: walks the circular list headed at the sentinel in field +4 and erases (HandleListErase) every node whose value at +8 equals the key pointed to by the second argument. Remaining difference: iterator temporaries stack layout (22 of 34 words). */
-void f_069ea0(int *l, int **k) {
-    It4 first; It4 end; It4 tmp[4]; It4 arg;
-    end.p = (int *)l[1];
-    first.p = (int *)*end.p;
-    while (first.p != end.p) {
-        It4 nx(first);
-        nx.inc();
-        if (*k == (int *)first.p[2]) { arg = first; HandleListErase(tmp, l, &arg); }
-        first = nx;
+/* @implements 0x069ea0 us f_069ea0
+   WHAT IT DOES: removes every handle to the given object from a list of handles.
+   HOW: the library's list::remove: the next position is taken before the element is erased.
+   WAITS: no
+   entry: a0 = list, a1 = handle to compare with; exit: none */
+void f_069ea0(swgF::swg13HandleList *list, const swgF::swg13Handle &value) {
+    swgF::swg13ListIter first = list->begin();
+    swgF::swg13ListIter last = list->end();
+    while (first != last) {
+        swgF::swg13ListIter next = first;
+        ++next;
+        if (value == *first) list->erase(first);
+        first = next;
     }
 }
 
@@ -8647,7 +8666,7 @@ struct Ob48 {
     static void operator delete(void *p) { SwgObjectDelete(p); }
     Ob48(char *o, int c, int d, int e) { f_06b4a4(this, *(void **)(o + 40), c, d, e); }
 };
-/* @draft 0x0698e4 us f_0698e4
+/* @implements 0x0698e4 us f_0698e4
    WHAT IT DOES: a clip's event handler property (the slot tells which event): written, the clip's slot gets the code position of the script function in the first argument, or -1 when that is no function, and an empty handle is returned; read, a new function value for the slot's code position, without parameters.
    HOW: the cast is retail's dynamic_cast: a null test, then the run-time call, which only reads.
    WAITS: no
@@ -8656,11 +8675,11 @@ Ref f_0698e4(char *o, int how, void *slot) {
     void *clip = vc9(o);
     if (how) {
         swgF::swg13Variable *value = ((swgF::swg13Hooked *)o)->args[0].object;
-        swgF::swg13Function *function;
-        if (value && (function = (swgF::swg13Function *)swgF::swg13DynamicCast(value, swgF::swg13VariableType, swgF::swg13FunctionType, 0)))
-            f_15f10c(clip, slot, function->entry);
-        else
+        unsigned function;
+        if (value == 0 || (function = (unsigned)swgF::swg13DynamicCast(value, swgF::swg13VariableType, swgF::swg13FunctionType, 0)) == 0)
             f_15f10c(clip, slot, -1);
+        else
+            f_15f10c(clip, slot, ((swgF::swg13Function *)function)->entry);
         return Ref(0);
     }
     return Ref(new Ob48(o, f_15f11c(clip, slot), 0, 0));
@@ -10448,22 +10467,24 @@ extern "C" {
    WHAT IT DOES: attaches a symbol of the movie to a clip under a new name and level: a clip already at that level is released, the new one is created inside the target, gets its script object (prototype from the clip class, members from the init object when there is one), an entry in the machine's clip map, a member of the target's object and a place in the target's level tables. Levels from 16384 up count from there.
    HOW: does nothing when the movie does not know the symbol or the target is no clip.
    WAITS: no
-   entry: a0 = machine, a1 = target, a2 = symbol name, a3 = new name, t0 = level, t1 = init object; exit: none */
+   entry: a0 = machine, a1 = target, a2 = symbol name, a3 = new name, t0 = level, t1 = init object; exit: none
+   Remaining difference (16 of 259 words): registers. The machine is in s3 and the parent clip in s4, ours the other way round; the vtable of the first setMember call is in v1, ours v0. */
 void f_0678b0(swgF::swg13Vm *vm, swgF::swg13Variable *target, const swgF::swg13Key &symbol, const swgF::swg13Key &name, int level, const swgF::swg13Handle &init) {
     if (level >= 16384) level -= 16384;
     swgF::swg13Movie *movie = vm->movie;
     int id = swgF::swg13FindName(movie, 4, symbol.c_str());
     if (id == -1) return;
-    swgF::swg13ClipObject *into = swgF::swg13AsClip(target);
+    if (!target) return;
+    swgF::swg13ClipObject *into = (swgF::swg13ClipObject *)swgF::swg13DynamicCast(target, swgF::swg13VariableType, swgF::swg13ClipType, 0);
     if (!into) return;
     swgF::swg13Clip *parent = into->clip();
     swgF::swg13Clip *old = into->levelAt(level);
     if (old) swgF::swg13ReleaseClip(old, 0);
     swgF::swg13Clip *made = swgF::swg13CreateNested(parent, id);
     swgF::swg13Handle object(new swgF::swg13NewClipObject(made, 1));
-    made->object = object.object;
+    made->object = (swgF::swg13ClipObject *)object.get();
     object->setMember(vm->keyProto, vm->clipClass);
-    if (init.object) object->takeMembers(init.object);
+    if (init.get()) object->takeMembers(init.get());
     vm->clips[made] = swgF::swg13EntryTemp(name, object);
     into->setMember(name, object);
     into->setLevel(level, made);
@@ -10472,20 +10493,21 @@ void f_0678b0(swgF::swg13Vm *vm, swgF::swg13Variable *target, const swgF::swg13K
    WHAT IT DOES: duplicates a clip under a new name and level: the copy is made for the current scope's clip, a clip already at that level of the copy's parent is released, and the copy gets its script object (prototype from the clip class), an entry in the machine's clip map and, when it has a parent, a member of the parent's object and a place in the parent's level tables. Levels from 16384 up count from there.
    HOW: the method form of the "clone sprite" action f_0517f8.
    WAITS: no
-   entry: a0 = machine, a1 = clip to copy, a2 = new name, a3 = level; exit: none */
+   entry: a0 = machine, a1 = clip to copy, a2 = new name, a3 = level; exit: none
+   Remaining difference: registers (name s5 and into s4, ours swapped; v0 and v1 swapped in scopes.back() and the first setMember call). The new object and its handle are one expression: retail keeps a flag that frees the storage. */
 void f_06b0f0(swgF::swg13Vm *vm, swgF::swg13Clip *source, const swgF::swg13Key &name, int level) {
     if (level >= 16384) level -= 16384;
     swgF::swg13ClipObject *into = 0;
     if (source) {
         swgF::swg13Clip *made = swgF::swg13CloneClip(source, vm->scopes.back()->clip());
-        swgF::swg13Clip *parent = made->parent;
+        swgF::swg13Clip *parent = made->above();
         if (parent) {
             into = swgF::swg13AsClip(vm->clips[parent].object.object);
             swgF::swg13Clip *old = into->levelAt(level);
             if (old) swgF::swg13ReleaseClip(old, 0);
         }
         swgF::swg13Handle object(new swgF::swg13NewClipObject(made, 1));
-        made->object = object.object;
+        made->object = (swgF::swg13ClipObject *)object.get();
         object->setMember(vm->keyProto, vm->clipClass);
         vm->clips[made] = swgF::swg13EntryTemp(name, object);
         if (parent) {
@@ -10498,14 +10520,15 @@ void f_06b0f0(swgF::swg13Vm *vm, swgF::swg13Clip *source, const swgF::swg13Key &
    WHAT IT DOES: swaps the levels of two clips with the same parent.
    HOW: finds the parent's script object through the machine's clip map, looks both levels up, drops both clips from the level tables and enters each at the other's level.
    WAITS: no
-   entry: a0 = machine, a1, a2 = clips; exit: none */
+   entry: a0 = machine, a1, a2 = clips; exit: none
+   Remaining difference (26 of 171 words): the address of the second lookup's iterator (sp+16) is made after the first level is read, ours before it; that swaps s6 with s7 and s4 with s5. */
 void f_068bc0(swgF::swg13Vm *vm, swgF::swg13Clip *a, swgF::swg13Clip *b) {
     swgF::swg13Clip *parent = a->parent;
     if (parent && parent == b->parent) {
         swgF::swg13ClipObject *into = swgF::swg13AsClip(vm->clips[parent].object.object);
         int levelA = into->levelOf(a);
         int levelB = into->levelOf(b);
-        if ((levelB | levelA) >= 0) {
+        if (!swgF::swg13NoLevel(levelB, levelA)) {
             into->dropLevel(a);
             into->dropLevel(b);
             into->setLevel(levelB, a);
@@ -12473,7 +12496,8 @@ Rf f_067ebc(char *self)
    WHAT IT DOES: clip property "_target": the names of the clip and its parents joined with dots, outermost first, as a new string value.
    HOW: walks the parents and puts each name from the machine's clip map in front of the path; the outermost gets no dot.
    WAITS: no
-   entry: a0 = result handle, a1 = object; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object; exit: v0 = a0
+   Remaining difference (45 of 148 words, 588 against 592 bytes): retail makes the address of the name string (sp+64) in each arm of the key's text(), ours once before the test; the rest is shifted by that word. */
 swgF::swg13Handle f_068ff8(swgF::swg13Hooked *self) {
     using namespace swgF;
     swg13Str path;
@@ -12481,38 +12505,41 @@ swgF::swg13Handle f_068ff8(swgF::swg13Hooked *self) {
     while (clip) {
         swg13Clip *current = clip;
         clip = clip->parent;
-        path = (clip ? swg13Dot : swg13NoText) + self->owner->clips[current].key.text() + path;
+        path = swg13Front(((unsigned)clip == 0 ? swg13NoText : swg13Dot) + self->owner->clips[current].key.text()) + path;
     }
     return swg13Handle(new swg13String(path));
 }
-/* @draft 0x068588 us f_068588
+/* @implements 0x068588 us f_068588
    WHAT IT DOES: clip property "_name": a new string value given by the movie's id for the clip's name, or the empty name when the clip has none.
    HOW: the string value keeps the key and shares the empty text.
    WAITS: no
    entry: a0 = result handle, a1 = object; exit: v0 = a0 */
 swgF::swg13Handle f_068588(swgF::swg13Hooked *self) {
     swgF::swg13Clip *clip = self->caller->clip();
-    if (clip->name != -1)
-        return swgF::swg13Handle(new swgF::swg13String(swgF::swg13Key(self->owner, swgF::swg13NameToId(self->movie, clip->name))));
-    return swgF::swg13Handle(new swgF::swg13String(swgF::swg13Key(self->owner, swgF::swg13NoText)));
+    if (clip->name == -1)
+        return swgF::swg13Handle(new swgF::swg13String(swgF::swg13Key(self->owner, swgF::swg13NoText)));
+    return swgF::swg13Handle(new swgF::swg13String(swgF::swg13Key(self->owner, self->movieName(clip->name))));
 }
 /* @draft 0x067024 us f_067024
    WHAT IT DOES: Sound method: gives the calling sound object the name in the first argument; returns an empty handle.
    HOW: a string value made from the argument's text is assigned to the object's own, field by field.
    WAITS: no
-   entry: a0 = result handle, a1 = object; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object; exit: v0 = a0
+   Remaining difference (89 of 99 words, 388 against 396 bytes): block order only. Retail puts the empty return right behind the first null test and jumps back to it; ours puts it last. The rest agrees. */
 swgF::swg13Handle f_067024(swgF::swg13Hooked *self) {
-    swgF::swg13SoundObject *sound = swgF::swg13AsSound((unsigned)self->caller);
-    if (sound) sound->name = swgF::swg13String(self->args[0]->toString());
+    swgF::swg13SoundObject *sound;
+    if ((unsigned)self->caller != 0
+        && (sound = (swgF::swg13SoundObject *)swgF::swg13DynamicCast(self->caller, swgF::swg13VariableType, swgF::swg13SoundType, 0)) != 0)
+        sound->setName(swgF::swg13String(self->args[0]->toString()));
     return swgF::swg13Handle(0);
 }
-/* @draft 0x068e6c us f_068e6c
+/* @implements 0x068e6c us f_068e6c
    WHAT IT DOES: moves a clip to a level of its parent; a clip already at that level is released first.
    HOW: finds the parent's script object through the machine's clip map, drops the clip from the level tables and enters it at the new level.
    WAITS: no
    entry: a0 = machine, a1 = clip, a2 = level; exit: none */
 void f_068e6c(swgF::swg13Vm *vm, swgF::swg13Clip *clip, unsigned level) {
-    swgF::swg13Clip *parent = clip->parent;
+    swgF::swg13Clip *parent = clip->above();
     if (parent) {
         swgF::swg13ClipObject *into = swgF::swg13AsClip(vm->clips[parent].object.object);
         swgF::swg13Clip *old = into->levelAt(level);
@@ -12521,7 +12548,7 @@ void f_068e6c(swgF::swg13Vm *vm, swgF::swg13Clip *clip, unsigned level) {
         into->setLevel(level, clip);
     }
 }
-/* @draft 0x06b4a4 us f_06b4a4
+/* @implements 0x06b4a4 us f_06b4a4
    WHAT IT DOES: constructor of a script function value: an object with an empty member map, the machine, the position of the function's code and its parameter names, read as little-endian words from the action's data.
    HOW: the object part is built first (its own vtable, then the function's), then the parameter vector is reserved and filled.
    WAITS: no
