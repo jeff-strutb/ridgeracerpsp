@@ -28,11 +28,13 @@ void f_09299c(void);
 extern "C" void BgmStopAndClear(void *);
 
 void f_07183c(void *);
-void f_071d18(void *);
-void f_075e70(void *);
-void f_075f34(void *);
-void f_075304(void *);
-void f_0754a0(void *);
+extern "C" {
+void _ZN6Select9CMainMenuD1Ev(void *);
+void _ZN6Select10CPauseMenuC1Ev(void *);
+void _ZN6Select10CPauseMenuD1Ev(void *);
+void _ZN6Select11CResultMenuC1Ev(void *);
+void _ZN6Select11CResultMenuD1Ev(void *);
+}
 extern "C" void _ZN6Select14CStartMenuDataC1Ev(void *);
 extern "C" void _ZN6Select14CStartMenuDataD1Ev(void *);
 extern "C" void _ZN6Select13CMainMenuDataC1Ev(void *);
@@ -135,19 +137,19 @@ public:
 namespace Select {
 struct CMainMenu {
     CMainMenu() { f_07183c(this); }
-    ~CMainMenu() { f_071d18(this); }
+    ~CMainMenu() { _ZN6Select9CMainMenuD1Ev(this); }
     void ReleaseCarModel();
     char m[0x1dd4];
 };
 }
 struct PauseMenu {
-    PauseMenu() { f_075e70(this); }
-    ~PauseMenu() { f_075f34(this); }
+    PauseMenu() { _ZN6Select10CPauseMenuC1Ev(this); }
+    ~PauseMenu() { _ZN6Select10CPauseMenuD1Ev(this); }
     char m[0x3f0];
 };
 struct ResultMenu {
-    ResultMenu() { f_075304(this); }
-    ~ResultMenu() { f_0754a0(this); }
+    ResultMenu() { _ZN6Select11CResultMenuC1Ev(this); }
+    ~ResultMenu() { _ZN6Select11CResultMenuD1Ev(this); }
     char m[0x110c];
 };
 
@@ -183,9 +185,8 @@ struct MainMenuData : MenuData {
     int m132;
     int m136[12];
     int m184[15];
-    int m244[6];
-    unsigned short m268;
-    short m270[5];
+    bool m244[26];
+    bool m270[10];
     int m280;
     int m284;
     bool m288;
@@ -264,11 +265,9 @@ struct RaceResultData : MenuData {
     int m20;
     int m24;
     int m28;
-    int m32[5];
-    int m52;
-    int m56;
-    int m60[3];
-    int m72[3];
+    int laps[6];
+    int average;
+    int lapMs[6];
     int m84;
     int m88;
     bool m92;

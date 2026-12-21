@@ -103,17 +103,19 @@ SceUID LoadModule(const char *name, int partition)
         return 0;
     ret = sceKernelLoadModuleByID(fd, 0, &option);
     mod = ret;
-    if (ret >= 0) {
-        ret = sceKernelStartModule(mod, 0, 0, &status, 0);
-        if (ret >= 0) {
-            sceIoClose(fd);
-            return mod;
-        }
-        if (mod > 0) {
-            sceKernelStopModule(mod, 0, 0, &status, 0);
-            sceKernelUnloadModule(mod);
-        }
+    if (ret < 0)
+        goto closeFile;
+    ret = sceKernelStartModule(mod, 0, 0, &status, 0);
+    if (ret < 0)
+        goto unload;
+    sceIoClose(fd);
+    return mod;
+unload:
+    if (mod > 0) {
+        sceKernelStopModule(mod, 0, 0, &status, 0);
+        sceKernelUnloadModule(mod);
     }
+closeFile:
     if (fd > 0)
         sceIoClose(fd);
     return ret;

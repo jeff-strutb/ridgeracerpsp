@@ -254,6 +254,7 @@ public:
 
 using namespace RacePSP;
 
+typedef int (CSequenceBase::*Handler)();
 extern Handler g_raceNetStates[];
 
 /* @implements 0x0414b4 us _ZN7RacePSP16CSequenceRaceNetC2Ev

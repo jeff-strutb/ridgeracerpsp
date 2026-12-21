@@ -529,7 +529,7 @@ inline Rec ChosenCourse(Param sel)
 extern "C" {
 extern "C" void _ZN9CSequence8SetRivalEi4Pair(char *seq, int i, Row *p);
 extern "C" void _ZN9CSequence17SetSequenceNumberEi(char *seq, int n);
-void f_0030f4(char *seq);
+void _ZN9CSequence11ClearRivalsEv(char *seq);
 extern "C" void _ZN9CSequence12RequestResetEv(char *seq);
 struct Elem280;
 extern "C" Elem280 *_ZN9CSequence15FindScenePlayerEPKc(char *seq, const char *name);
@@ -541,9 +541,11 @@ int IsNewGhost(void);
 void MemoryStickStartReplaySave(MemoryStick *);
 void MemoryStickStartGhostSave(MemoryStick *, int slot);
 int sprintf(char *, const char *, ...);
-void f_01833c(ScreenMgr *, ScreenReq *);
-void f_018380(ScreenMgr *, ResultMsg *);
-void f_018abc(ScreenMgr *, int);
+extern "C" {
+void _ZN9ScreenMgr13SetResultMenuERK14ResultMenuData(ScreenMgr *, ScreenReq *);
+void _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(ScreenMgr *, ResultMsg *);
+void _ZN9ScreenMgr11RequestMenuEi(ScreenMgr *, int);
+}
 }
 
 /* The chosen sequence is of kind 2 (it waits for something to load before the race). */
@@ -1168,7 +1170,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     g_selectedCourse = 2;
     g_selectedMode = o.m8;
     TakeFrontEndSetup();
-    f_0030f4(g_sequence);
+    _ZN9CSequence11ClearRivalsEv(g_sequence);
     {
         Options op;
         g_screenManager.layer->v3(&op, 0);
@@ -1497,7 +1499,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         D_1edf68 = 1;
         req.m18 = 1;
     }
-    f_01833c(&g_screenManager, &req);
+    _ZN9ScreenMgr13SetResultMenuERK14ResultMenuData(&g_screenManager, &req);
 
     ResultMsg m;
     m.Reset();
@@ -1575,16 +1577,16 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     }
     m.m116 = m15484;
     m.m120 = tourRaces;
-    f_018380(&g_screenManager, &m);
+    _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(&g_screenManager, &m);
     for (int i = 0; i < 3; i++)
         g_chosenRecordSplits[i] = recordSplits[i][k];
     g_chosenRecordTime = recordTime[k];
     g_chosenRecordLapTime = recordLapTime[k];
     if (tourDone) {
         m15785 = 1;
-        f_018abc(&g_screenManager, 14);
+        _ZN9ScreenMgr11RequestMenuEi(&g_screenManager, 14);
     } else {
-        f_018abc(&g_screenManager, 12);
+        _ZN9ScreenMgr11RequestMenuEi(&g_screenManager, 12);
     }
 }
 

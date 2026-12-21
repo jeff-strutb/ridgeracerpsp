@@ -254,6 +254,7 @@ public:
 
 using namespace RacePSP;
 
+typedef int (CSequenceBase::*Handler)();
 extern Handler g_circuitStates[];
 
 /* @implements 0x0397b4 us _ZN7RacePSP26CSequenceRaceNormalCircuitC2Ev
