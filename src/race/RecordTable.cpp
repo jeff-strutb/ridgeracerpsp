@@ -404,11 +404,439 @@ extern "C" void ChooseShorterAngleTriple(AngLerp *a)
         *a = l1;
 }
 
-/* A 16-bit angle cell: only its first halfword is used. */
-union AngleCell {
-    unsigned short v;
-    char pad[16];
-};
+/* @draft 0x0dc0d0 us BlendNodesAtFrame
+   WHAT IT DOES: Walks the node stream of one animation and stores each node's transform blended
+   towards a second animation by t: scales (kind 3), packed rotations (kind 7, the shorter way
+   round) and translations (kind 11) are interpolated, the single-byte kinds are taken from the
+   first animation alone.
+   HOW: the same node walk as 0x0db864; the first animation's data comes through the divided-frame
+   reader, the second's straight from its current frame.
+   WAITS: no
+   entry: from, to = the animations, out = matrix array, t = blend (0 to 1); exit: out filled. */
+extern "C" void BlendNodesAtFrame(AnimData *from, AnimData *to, Matrix *out, float t)
+{
+    AngLerp l;
+    Bytes2 ax, ay, az;
+    const unsigned char *p;
+    short id;
+
+    PushTransformCall();
+    SetIdentityTransform();
+    ax.v = 0;
+    ay.v = 0;
+    az.v = 0;
+    p = from->nodes;
+    while ((id = Read16(p)) != -2) {
+        p += 2;
+        if (id != -1) {
+            unsigned char *d = GetRecordDataDivided(from, from->frame, id);
+            if (d) {
+                unsigned char *e = GetRecordData(to, to->frame, id);
+                AnimRec *rec = &from->recs[id];
+                switch (rec->kind) {
+                case 0:
+                    Scale((float)d[0], 1.0f, 1.0f);
+                    break;
+                case 1:
+                    Scale(1.0f, (float)d[0], 1.0f);
+                    break;
+                case 2:
+                    Scale(1.0f, 1.0f, (float)d[0]);
+                    break;
+                case 3: {
+                    Bytes4 x0;
+                    LOAD4(x0, d);
+                    d += 4;
+                    Bytes4 y0;
+                    LOAD4(y0, d);
+                    d += 4;
+                    Bytes4 z0;
+                    LOAD4(z0, d);
+                    Bytes4 x1;
+                    LOAD4(x1, e);
+                    e += 4;
+                    Bytes4 y1;
+                    LOAD4(y1, e);
+                    e += 4;
+                    Bytes4 z1;
+                    LOAD4(z1, e);
+                    Scale(x0.f + (x1.f - x0.f) * t, y0.f + (y1.f - x0.f) * t, z0.f + (z1.f - z0.f) * t);
+                    break;
+                }
+                case 4: {
+                    ax.b[0] = d[0];
+                    ax.b[1] = d[1];
+                    unsigned short a = ax.v;
+                    RotateX(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 5: {
+                    ay.b[0] = d[0];
+                    ay.b[1] = d[1];
+                    unsigned short a = ay.v;
+                    RotateY(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 6: {
+                    az.b[0] = d[0];
+                    az.b[1] = d[1];
+                    unsigned short a = az.v;
+                    RotateZ(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 7: {
+                    UnpackAngles(from, d, &l.from[0], &l.from[1], &l.from[2]);
+                    UnpackAngles(to, e, &l.to[0], &l.to[1], &l.to[2]);
+                    ChooseShorterAngleTriple(&l);
+                    unsigned short rx = (unsigned int)((float)l.from[0] + t * (float)l.delta[0]);
+                    unsigned short ry = (unsigned int)((float)l.from[1] + t * (float)l.delta[1]);
+                    unsigned short rz = (unsigned int)((float)l.from[2] + t * (float)l.delta[2]);
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 8:
+                    Translate((float)d[0], 0.0f, 0.0f);
+                    break;
+                case 9:
+                    Translate(0.0f, (float)d[0], 0.0f);
+                    break;
+                case 10:
+                    Translate(0.0f, 0.0f, (float)d[0]);
+                    break;
+                case 11: {
+                    Bytes4 x0;
+                    LOAD4(x0, d);
+                    d += 4;
+                    Bytes4 y0;
+                    LOAD4(y0, d);
+                    d += 4;
+                    Bytes4 z0;
+                    LOAD4(z0, d);
+                    Bytes4 x1;
+                    LOAD4(x1, e);
+                    e += 4;
+                    Bytes4 y1;
+                    LOAD4(y1, e);
+                    e += 4;
+                    Bytes4 z1;
+                    LOAD4(z1, e);
+                    Translate(x0.f + (x1.f - x0.f) * t, y0.f + (y1.f - x0.f) * t, z0.f + (z1.f - z0.f) * t);
+                    break;
+                }
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                }
+                StoreTransformCall(&out[id]);
+            }
+        } else {
+            SetIdentityTransform();
+        }
+    }
+    PopTransformCall();
+}
+
+/* @draft 0x0dcc00 us BlendNodesWithTranslationAnim
+   WHAT IT DOES: The 0x0dc0d0 blend with both animations read through the divided-frame reader
+   (a node missing from either is skipped), and a third animation supplying the translation of
+   kind 7 nodes.
+   HOW: as 0x0dc0d0; the third animation's data is read at its current frame and is not tested.
+   WAITS: no
+   entry: from, to, pos = the animations, out = matrix array, blend (0 to 1); exit: out filled. */
+extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
+                                              float blend)
+{
+    AngLerp l;
+    Bytes2 ax, ay, az;
+    const unsigned char *p;
+    short id;
+
+    PushTransformCall();
+    SetIdentityTransform();
+    ax.v = 0;
+    ay.v = 0;
+    az.v = 0;
+    p = from->nodes;
+    while ((id = Read16(p)) != -2) {
+        p += 2;
+        if (id != -1) {
+            unsigned char *d = GetRecordDataDivided(from, from->frame, id);
+            if (d) {
+                unsigned char *e = GetRecordDataDivided(to, to->frame, id);
+                if (!e)
+                    continue;
+                unsigned char *t = GetRecordData(pos, pos->frame, id);
+                AnimRec *rec = &from->recs[id];
+                switch (rec->kind) {
+                case 0:
+                    Scale((float)d[0], 1.0f, 1.0f);
+                    break;
+                case 1:
+                    Scale(1.0f, (float)d[0], 1.0f);
+                    break;
+                case 2:
+                    Scale(1.0f, 1.0f, (float)d[0]);
+                    break;
+                case 3: {
+                    Bytes4 x0;
+                    LOAD4(x0, d);
+                    d += 4;
+                    Bytes4 y0;
+                    LOAD4(y0, d);
+                    d += 4;
+                    Bytes4 z0;
+                    LOAD4(z0, d);
+                    Bytes4 x1;
+                    LOAD4(x1, e);
+                    e += 4;
+                    Bytes4 y1;
+                    LOAD4(y1, e);
+                    e += 4;
+                    Bytes4 z1;
+                    LOAD4(z1, e);
+                    Scale(x0.f + (x1.f - x0.f) * blend, y0.f + (y1.f - x0.f) * blend, z0.f + (z1.f - z0.f) * blend);
+                    break;
+                }
+                case 4: {
+                    ax.b[0] = d[0];
+                    ax.b[1] = d[1];
+                    unsigned short a = ax.v;
+                    RotateX(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 5: {
+                    ay.b[0] = d[0];
+                    ay.b[1] = d[1];
+                    unsigned short a = ay.v;
+                    RotateY(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 6: {
+                    az.b[0] = d[0];
+                    az.b[1] = d[1];
+                    unsigned short a = az.v;
+                    RotateZ(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 7: {
+                    Bytes4 tx, ty, tz;
+                    LOAD4(tx, t);
+                    t += 4;
+                    LOAD4(ty, t);
+                    t += 4;
+                    LOAD4(tz, t);
+                    Translate(tx.f, ty.f, tz.f);
+                    UnpackAngles(from, d, &l.from[0], &l.from[1], &l.from[2]);
+                    UnpackAngles(to, e, &l.to[0], &l.to[1], &l.to[2]);
+                    ChooseShorterAngleTriple(&l);
+                    unsigned short rx = (unsigned int)((float)l.from[0] + blend * (float)l.delta[0]);
+                    unsigned short ry = (unsigned int)((float)l.from[1] + blend * (float)l.delta[1]);
+                    unsigned short rz = (unsigned int)((float)l.from[2] + blend * (float)l.delta[2]);
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 8:
+                    Translate((float)d[0], 0.0f, 0.0f);
+                    break;
+                case 9:
+                    Translate(0.0f, (float)d[0], 0.0f);
+                    break;
+                case 10:
+                    Translate(0.0f, 0.0f, (float)d[0]);
+                    break;
+                case 11: {
+                    Bytes4 x0;
+                    LOAD4(x0, d);
+                    d += 4;
+                    Bytes4 y0;
+                    LOAD4(y0, d);
+                    d += 4;
+                    Bytes4 z0;
+                    LOAD4(z0, d);
+                    Bytes4 x1;
+                    LOAD4(x1, e);
+                    e += 4;
+                    Bytes4 y1;
+                    LOAD4(y1, e);
+                    e += 4;
+                    Bytes4 z1;
+                    LOAD4(z1, e);
+                    Translate(x0.f + (x1.f - x0.f) * blend, y0.f + (y1.f - x0.f) * blend, z0.f + (z1.f - z0.f) * blend);
+                    break;
+                }
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                }
+                StoreTransformCall(&out[id]);
+            }
+        } else {
+            SetIdentityTransform();
+        }
+    }
+    PopTransformCall();
+}
+
+/* @draft 0x0dd880 us BlendNodesByNodeWeight
+   WHAT IT DOES: The 0x0dcc00 blend with a blend weight of its own for every node, read from an
+   array indexed by the node number.
+   HOW: as 0x0dcc00.
+   WAITS: no
+   entry: from, to, pos = the animations, out = matrix array, weights = one per node; exit: out
+   filled. */
+extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
+                                       const float *weights)
+{
+    AngLerp l;
+    Bytes2 ax, ay, az;
+    const unsigned char *p;
+    short id;
+
+    PushTransformCall();
+    SetIdentityTransform();
+    ax.v = 0;
+    ay.v = 0;
+    az.v = 0;
+    p = from->nodes;
+    while ((id = Read16(p)) != -2) {
+        p += 2;
+        if (id != -1) {
+            unsigned char *d = GetRecordDataDivided(from, from->frame, id);
+            if (d) {
+                unsigned char *e = GetRecordDataDivided(to, to->frame, id);
+                if (!e)
+                    continue;
+                unsigned char *t = GetRecordData(pos, pos->frame, id);
+                AnimRec *rec = &from->recs[id];
+                float weight = weights[id];
+                switch (rec->kind) {
+                case 0:
+                    Scale((float)d[0], 1.0f, 1.0f);
+                    break;
+                case 1:
+                    Scale(1.0f, (float)d[0], 1.0f);
+                    break;
+                case 2:
+                    Scale(1.0f, 1.0f, (float)d[0]);
+                    break;
+                case 3: {
+                    Bytes4 x0;
+                    LOAD4(x0, d);
+                    d += 4;
+                    Bytes4 y0;
+                    LOAD4(y0, d);
+                    d += 4;
+                    Bytes4 z0;
+                    LOAD4(z0, d);
+                    Bytes4 x1;
+                    LOAD4(x1, e);
+                    e += 4;
+                    Bytes4 y1;
+                    LOAD4(y1, e);
+                    e += 4;
+                    Bytes4 z1;
+                    LOAD4(z1, e);
+                    Scale(x0.f + (x1.f - x0.f) * weight, y0.f + (y1.f - x0.f) * weight, z0.f + (z1.f - z0.f) * weight);
+                    break;
+                }
+                case 4: {
+                    ax.b[0] = d[0];
+                    ax.b[1] = d[1];
+                    unsigned short a = ax.v;
+                    RotateX(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 5: {
+                    ay.b[0] = d[0];
+                    ay.b[1] = d[1];
+                    unsigned short a = ay.v;
+                    RotateY(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 6: {
+                    az.b[0] = d[0];
+                    az.b[1] = d[1];
+                    unsigned short a = az.v;
+                    RotateZ(a * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 7: {
+                    Bytes4 tx, ty, tz;
+                    LOAD4(tx, t);
+                    t += 4;
+                    LOAD4(ty, t);
+                    t += 4;
+                    LOAD4(tz, t);
+                    Translate(tx.f, ty.f, tz.f);
+                    UnpackAngles(from, d, &l.from[0], &l.from[1], &l.from[2]);
+                    UnpackAngles(to, e, &l.to[0], &l.to[1], &l.to[2]);
+                    ChooseShorterAngleTriple(&l);
+                    unsigned short rx = (unsigned int)((float)l.from[0] + weight * (float)l.delta[0]);
+                    unsigned short ry = (unsigned int)((float)l.from[1] + weight * (float)l.delta[1]);
+                    unsigned short rz = (unsigned int)((float)l.from[2] + weight * (float)l.delta[2]);
+                    RotateX(rx * 6.28318548f * (1.0f / 65536.0f));
+                    RotateY(ry * 6.28318548f * (1.0f / 65536.0f));
+                    RotateZ(rz * 6.28318548f * (1.0f / 65536.0f));
+                    break;
+                }
+                case 8:
+                    Translate((float)d[0], 0.0f, 0.0f);
+                    break;
+                case 9:
+                    Translate(0.0f, (float)d[0], 0.0f);
+                    break;
+                case 10:
+                    Translate(0.0f, 0.0f, (float)d[0]);
+                    break;
+                case 11: {
+                    Bytes4 x0;
+                    LOAD4(x0, d);
+                    d += 4;
+                    Bytes4 y0;
+                    LOAD4(y0, d);
+                    d += 4;
+                    Bytes4 z0;
+                    LOAD4(z0, d);
+                    Bytes4 x1;
+                    LOAD4(x1, e);
+                    e += 4;
+                    Bytes4 y1;
+                    LOAD4(y1, e);
+                    e += 4;
+                    Bytes4 z1;
+                    LOAD4(z1, e);
+                    Translate(x0.f + (x1.f - x0.f) * weight, y0.f + (y1.f - x0.f) * weight, z0.f + (z1.f - z0.f) * weight);
+                    break;
+                }
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                }
+                StoreTransformCall(&out[id]);
+            }
+        } else {
+            SetIdentityTransform();
+        }
+    }
+    PopTransformCall();
+}
+
+/* The two record readers (EventData.cpp) only read, and the build loop below keeps the header
+   pointer across them: the same routines, declared free of side effects. */
+extern "C" unsigned char *ReadRecordDivided(AnimData *pb, int frame, int idx)
+    __asm__("GetRecordDataDivided") __attribute__((pure));
+extern "C" unsigned char *ReadRecord(AnimData *pb, unsigned int frame, int idx)
+    __asm__("GetRecordData") __attribute__((pure));
 
 /* @draft 0x0de508 us f_0de508
    WHAT IT DOES: Builds the pose key of every record of an animation at its current whole frame: the
@@ -416,116 +844,142 @@ union AngleCell {
    (0x0db0d0) and the translation of a kind 7 record taken from the second animation (may be null).
    HOW: a loop over the records, with every case holding its own byte-assembled union (18 of them,
    which is why retail spills most of them to the stack and keeps six in temporaries saved around the
-   calls); three zero-initialised 16-byte cells receive the angles of kinds 4-6 beside the key.
+   calls); three zero-initialised angle unions live across the loop receive the angles of kinds 4-6
+   beside the key (retail's 16-byte aligned slots are the spilled halfword unions).
    WAITS: no
-   entry: keys, pb, pos (second animation or null); exit: keys filled.
-   Remaining difference: see the grade; the third-component FPR store is the cause named for
-   WriteKeyFromRecord. */
+   entry: keys, pb, pos (second animation or null); exit: keys filled. */
 extern "C" void f_0de508(void *a, AnimData *pb, int arg)
 {
     Key *keys = (Key *)a;
     AnimData *pos = (AnimData *)arg;
-    AngleCell ax, ay, az;
-    Bytes4 c0, c1, c2, c3a, c3b, c3c, c7a, c7b, c7c, c8, c9, c10, c11a, c11b, c11c, n7a, n7b, n7c;
-    AnimHdr *h = pb->hdr;
+    Bytes2 ax, ay, az;
     int i;
 
     ax.v = 0;
     ay.v = 0;
     az.v = 0;
-    for (i = 0; i < h->count; i++) {
-        unsigned char *d = GetRecordDataDivided(pb, pb->frame, i);
+    for (i = 0; i < pb->hdr->count; i++) {
+        unsigned char *d = ReadRecordDivided(pb, pb->frame, i);
         unsigned char *d2 = 0;
-        Key *k = &keys[i];
-
         if (pos)
-            d2 = GetRecordData(pos, pos->frame, i);
+            d2 = ReadRecord(pos, pos->frame, i);
+        Key *k = &keys[i];
+        AnimRec *rec = &pb->recs[i];
+
         k->t[0] = k->t[1] = k->t[2] = 0.0f;
         k->s[0] = k->s[1] = k->s[2] = 1.0f;
         k->r[0] = k->r[1] = k->r[2] = 0;
-        if (!d) {
-            if (d2 && pb->recs[i].kind == 7) {
-                LOAD4(n7a, d2);
-                k->t[0] = n7a.f;
-                d2 += 4;
-                LOAD4(n7b, d2);
-                k->t[1] = n7b.f;
-                d2 += 4;
-                LOAD4(n7c, d2);
-                k->t[2] = n7c.f;
+        if (d) {
+            switch (rec->kind) {
+            case 0: {
+                Bytes4 u;
+                LOAD4(u, d);
+                k->s[0] = u.f;
+                break;
             }
-            continue;
-        }
-        switch (pb->recs[i].kind) {
-        case 0:
-            LOAD4(c0, d);
-            k->s[0] = c0.f;
-            break;
-        case 1:
-            LOAD4(c1, d);
-            k->s[1] = c1.f;
-            break;
-        case 2:
-            LOAD4(c2, d);
-            k->s[2] = c2.f;
-            break;
-        case 3:
-            LOAD4(c3a, d);
-            k->s[0] = c3a.f;
-            d += 4;
-            LOAD4(c3b, d);
-            k->s[1] = c3b.f;
-            d += 4;
-            LOAD4(c3c, d);
-            k->s[2] = c3c.f;
-            break;
-        case 4:
-            ax.v = d[0] | (d[1] << 8);
-            k->r[0] = ax.v;
-            break;
-        case 5:
-            ay.v = d[0] | (d[1] << 8);
-            k->r[1] = ay.v;
-            break;
-        case 6:
-            az.v = d[0] | (d[1] << 8);
-            k->r[2] = az.v;
-            break;
-        case 7:
-            if (d2) {
-                LOAD4(c7a, d2);
-                k->t[0] = c7a.f;
-                d2 += 4;
-                LOAD4(c7b, d2);
-                k->t[1] = c7b.f;
-                d2 += 4;
-                LOAD4(c7c, d2);
-                k->t[2] = c7c.f;
+            case 1: {
+                Bytes4 u;
+                LOAD4(u, d);
+                k->s[1] = u.f;
+                break;
             }
-            UnpackAngles(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
-            break;
-        case 8:
-            LOAD4(c8, d);
-            k->t[0] = c8.f;
-            break;
-        case 9:
-            LOAD4(c9, d);
-            k->t[1] = c9.f;
-            break;
-        case 10:
-            LOAD4(c10, d);
-            k->t[2] = c10.f;
-            break;
-        case 11:
-            LOAD4(c11a, d);
-            k->t[0] = c11a.f;
-            d += 4;
-            LOAD4(c11b, d);
-            k->t[1] = c11b.f;
-            d += 4;
-            LOAD4(c11c, d);
-            k->t[2] = c11c.f;
-            break;
+            case 2: {
+                Bytes4 u;
+                LOAD4(u, d);
+                k->s[2] = u.f;
+                break;
+            }
+            case 3: {
+                Bytes4 x;
+                LOAD4(x, d);
+                k->s[0] = x.f;
+                d += 4;
+                Bytes4 y;
+                LOAD4(y, d);
+                k->s[1] = y.f;
+                d += 4;
+                Bytes4 z;
+                LOAD4(z, d);
+                k->s[2] = z.f;
+                break;
+            }
+            case 4:
+                ax.b[0] = d[0];
+                ax.b[1] = d[1];
+                k->r[0] = ax.v;
+                break;
+            case 5:
+                ay.b[0] = d[0];
+                ay.b[1] = d[1];
+                k->r[1] = ay.v;
+                break;
+            case 6:
+                az.b[0] = d[0];
+                az.b[1] = d[1];
+                k->r[2] = az.v;
+                break;
+            case 7:
+                if (d2) {
+                    Bytes4 x;
+                    LOAD4(x, d2);
+                    k->t[0] = x.f;
+                    d2 += 4;
+                    Bytes4 y;
+                    LOAD4(y, d2);
+                    k->t[1] = y.f;
+                    d2 += 4;
+                    Bytes4 z;
+                    LOAD4(z, d2);
+                    k->t[2] = z.f;
+                }
+                UnpackAngles(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1],
+                             (unsigned short *)&k->r[2]);
+                break;
+            case 8: {
+                Bytes4 u;
+                LOAD4(u, d);
+                k->t[0] = u.f;
+                break;
+            }
+            case 9: {
+                Bytes4 u;
+                LOAD4(u, d);
+                k->t[1] = u.f;
+                break;
+            }
+            case 10: {
+                Bytes4 u;
+                LOAD4(u, d);
+                k->t[2] = u.f;
+                break;
+            }
+            case 11: {
+                Bytes4 x;
+                LOAD4(x, d);
+                k->t[0] = x.f;
+                d += 4;
+                Bytes4 y;
+                LOAD4(y, d);
+                k->t[1] = y.f;
+                d += 4;
+                Bytes4 z;
+                LOAD4(z, d);
+                k->t[2] = z.f;
+                break;
+            }
+            }
+        } else if (d2 && rec->kind == 7) {
+            Bytes4 x;
+            LOAD4(x, d2);
+            k->t[0] = x.f;
+            d2 += 4;
+            Bytes4 y;
+            LOAD4(y, d2);
+            k->t[1] = y.f;
+            d2 += 4;
+            Bytes4 z;
+            LOAD4(z, d2);
+            k->t[2] = z.f;
         }
     }
 }
@@ -764,6 +1218,19 @@ struct HKey {
     short pad;
 };
 
+/* The key span that holds frame t: the index of the first key whose successor is at or after t
+   (the last key when t is past the end, -1 when there are no keys). */
+static inline int FindKeySpan(const HKey *e, int n, float t)
+{
+    int i;
+
+    for (i = 1; i < n; i++) {
+        if (t <= (float)e[i].time)
+            return i - 1;
+    }
+    return i - 1;
+}
+
 /* @draft 0x0dfba8 us EvalHermite
    WHAT IT DOES: Evaluates a Hermite spline through n keys at frame t: finds the span whose end key
    is at or after t and blends its two values and tangents with the cubic Hermite weights.
@@ -778,13 +1245,8 @@ struct HKey {
    reduced to a giv of i. Lead (tested on 0x0dfca4, see there): j stepped with i. */
 extern "C" float EvalHermite(HKey *e, int n, float t)
 {
-    int i, j;
+    int j = FindKeySpan(e, n, t);
 
-    for (i = 1; i < n; i++) {
-        if (t <= (float)e[i].time)
-            break;
-    }
-    j = i - 1;
     if (j == -1)
         return 0.0f;
     {
@@ -808,13 +1270,9 @@ extern "C" float EvalHermite(HKey *e, int n, float t)
    0x0dfba8's cycle showed). The source shape that sets it on both exits is not found yet. */
 extern "C" short EvalHermiteAngle(HKey *e, int n, float t)
 {
-    int i, j;
+    int j = FindKeySpan(e, n, t);
     short r = 0;
 
-    for (i = 1, j = 0; i < n; i++, j++) {
-        if (t <= (float)e[i].time)
-            break;
-    }
     if (j != -1) {
         HKey *a = &e[j];
         HKey *b = a + 1;
@@ -937,6 +1395,7 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
     int off = pb->head[6];
     int i, base, a, b;
     unsigned int k;
+    int now;
     float time, fr;
     AnimHdr *h;
     SegTab *sg;
@@ -947,15 +1406,16 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
     sg = (SegTab *)((char *)h + off);
     if (sg->n < 2)
         return 0;
-    time = pb->time;
+    now = (int)pb->time;
     base = 0;
     for (i = 0; i < sg->n - 1; i++) {
-        if ((int)time == sg->end[i] - 1)
+        if (now == sg->end[i] - 1)
             wrap = 1;
-        if ((int)time < sg->end[i])
+        if (now < sg->end[i])
             break;
         base += sg->len[i];
     }
+    time = pb->time;
     k = h->mode >> 28;
     if (k < 2) {
         a = (int)time;
@@ -1060,7 +1520,6 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
     f_0dfb1c(tmp, pb, arg);
     for (i = 0; i < pb->hdr->count; i++) {
         Key *a = &keys[i];
-        Key *c = &tmp[i];
         float x0, x1, x2, x3, x4, x5;
         float d0, d1, d2, d3, d4, d5;
 
@@ -1069,11 +1528,11 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
         l.from[0] = a->r[0];
         l.from[1] = a->r[1];
         l.from[2] = a->r[2];
-        d0 = c->t[0] - x0; d1 = c->t[1] - x1; d2 = c->t[2] - x2;
-        d3 = c->s[0] - x3; d4 = c->s[1] - x4; d5 = c->s[2] - x5;
-        l.to[0] = c->r[0];
-        l.to[1] = c->r[1];
-        l.to[2] = c->r[2];
+        d0 = tmp[i].t[0] - x0; d1 = tmp[i].t[1] - x1; d2 = tmp[i].t[2] - x2;
+        d3 = tmp[i].s[0] - x3; d4 = tmp[i].s[1] - x4; d5 = tmp[i].s[2] - x5;
+        l.to[0] = tmp[i].r[0];
+        l.to[1] = tmp[i].r[1];
+        l.to[2] = tmp[i].r[2];
         d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
         a->t[0] = x0 + d0;
         a->t[1] = x1 + d1;
@@ -1139,7 +1598,7 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
                 return;
             }
             if (pb->hdr->frames / (int)k < f1)
-                frac = (float)((int)time % (int)k) / (float)(int)k;
+                frac = (float)((int)time % (int)k) / (float)(pb->hdr->frames % (int)k);
             else
                 frac = time / (float)(int)k - (float)f0;
             if (frac == 0.0f) {
@@ -1158,12 +1617,17 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
     f_0dedd0(out, pb, arg, idx);
     pb->frame = f1;
     f_0dedd0(&tmp, pb, arg, idx);
-    out->t[0] = out->t[0] + (tmp.t[0] - out->t[0]) * frac;
-    out->t[1] = out->t[1] + (tmp.t[1] - out->t[1]) * frac;
-    out->t[2] = out->t[2] + (tmp.t[2] - out->t[2]) * frac;
-    out->s[0] = out->s[0] + (tmp.s[0] - out->s[0]) * frac;
-    out->s[1] = out->s[1] + (tmp.s[1] - out->s[1]) * frac;
-    out->s[2] = out->s[2] + (tmp.s[2] - out->s[2]) * frac;
+    float x0 = out->t[0], x1 = out->t[1], x2 = out->t[2];
+    float x3 = out->s[0], x4 = out->s[1], x5 = out->s[2];
+    float d0 = tmp.t[0] - x0, d1 = tmp.t[1] - x1, d2 = tmp.t[2] - x2;
+    float d3 = tmp.s[0] - x3, d4 = tmp.s[1] - x4, d5 = tmp.s[2] - x5;
+    d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
+    out->t[0] = x0 + d0;
+    out->t[1] = x1 + d1;
+    out->t[2] = x2 + d2;
+    out->s[0] = x3 + d3;
+    out->s[1] = x4 + d4;
+    out->s[2] = x5 + d5;
     l.from[0] = out->r[0];
     l.from[1] = out->r[1];
     l.from[2] = out->r[2];
@@ -1247,12 +1711,17 @@ extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
     tmp.s[0] = tmp.s[1] = tmp.s[2] = 1.0f;
     tmp.r[0] = tmp.r[1] = tmp.r[2] = 0;
     WriteKeysForKeyIndex(&tmp, pb, key);
-    out->t[0] = out->t[0] + (tmp.t[0] - out->t[0]) * frac;
-    out->t[1] = out->t[1] + (tmp.t[1] - out->t[1]) * frac;
-    out->t[2] = out->t[2] + (tmp.t[2] - out->t[2]) * frac;
-    out->s[0] = out->s[0] + (tmp.s[0] - out->s[0]) * frac;
-    out->s[1] = out->s[1] + (tmp.s[1] - out->s[1]) * frac;
-    out->s[2] = out->s[2] + (tmp.s[2] - out->s[2]) * frac;
+    float x0 = out->t[0], x1 = out->t[1], x2 = out->t[2];
+    float x3 = out->s[0], x4 = out->s[1], x5 = out->s[2];
+    float d0 = tmp.t[0] - x0, d1 = tmp.t[1] - x1, d2 = tmp.t[2] - x2;
+    float d3 = tmp.s[0] - x3, d4 = tmp.s[1] - x4, d5 = tmp.s[2] - x5;
+    d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
+    out->t[0] = x0 + d0;
+    out->t[1] = x1 + d1;
+    out->t[2] = x2 + d2;
+    out->s[0] = x3 + d3;
+    out->s[1] = x4 + d4;
+    out->s[2] = x5 + d5;
     l.from[0] = out->r[0];
     l.from[1] = out->r[1];
     l.from[2] = out->r[2];
@@ -1402,14 +1871,15 @@ extern "C" void BuildKeyMatrices(Matrix *out, Key *keys, AnimData *pb, int mode,
         if (id != -1) {
             AnimRec *rec = &pb->recs[id];
             if (rec->parent == -1) {
-                int k = rec->key;
-                Key *kk = &keys[k];
-                Translate(kk->t[0], kk->t[1], kk->t[2]);
-                RotateZ(kk->r[2] * 6.28318548f * (1.0f / 65536.0f));
-                RotateY(kk->r[1] * 6.28318548f * (1.0f / 65536.0f));
-                RotateX(kk->r[0] * 6.28318548f * (1.0f / 65536.0f));
-                Scale(kk->s[0], kk->s[1], kk->s[2]);
-                StoreTransformCall(&out[k]);
+                unsigned char n = rec->key;
+                Key *k = &keys[n];
+                Matrix *m = &out[n];
+                Translate(k->t[0], k->t[1], k->t[2]);
+                RotateZ(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
+                Scale(k->s[0], k->s[1], k->s[2]);
+                StoreTransformCall(m);
             }
         } else {
             if (mode == 1)
