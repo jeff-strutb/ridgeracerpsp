@@ -66,8 +66,8 @@ void BuildWirelessRaceSetup(void);
 void MarkSetupFromReplay(void);
 void StartRaceRules(void);
 int IsGhostMode(void);
-int GetGhostValue(void);
-int TakeGhostPending(void);
+int IsRaceRunning(void);
+int TakeStartEvent(void);
 
 
 void BgmStopAndClear(char *);
@@ -235,6 +235,7 @@ extern CTable g_courseDataBase;
 extern CTable g_raceDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
+extern const int s_cellSizeByte; /* s_cellSize[1] */
 extern "C" {
 void *memcpy(void *, const void *, unsigned int);
 extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, int *index, int count);
@@ -554,26 +555,29 @@ inline int LoadingSequence(Param sel)
 }
 
 /* The chosen sequence is of the given kind. */
-inline int SequenceIs(Param sel, int kind)
+inline int SequenceIs(const Param &sel, int kind)
 {
     char *f = g_raceDataBase.Field("SequenceNumber", (char *)sel.a);
-    memcpy(g_cellValue, f, s_cellSize[1]);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     return g_cellValue[0] == kind;
 }
 
 /* The place is good enough to qualify in the chosen race. */
-inline int Qualifies(Param sel, const int &place)
+inline int Qualifies(const Param &sel, const int &place)
 {
     char *f = g_raceDataBase.Field("QualifyPos", (char *)sel.a);
-    memcpy(g_cellValue, f, s_cellSize[1]);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     return g_cellValue[0] >= place;
 }
 
 /* What qualifying in the chosen race of a tour opens. */
-inline int TourExtra(Param sel)
+inline int TourExtra(const Param &sel)
 {
     char *f = g_raceDataBase.Field("TourExtra", (char *)sel.a);
-    memcpy(g_cellValue, f, s_cellSize[1]);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     return g_cellValue[0];
 }
 
@@ -1310,12 +1314,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState12RaceRunning()
             queue.push(8);
         }
     } else {
-        if (TakeGhostPending() == 1) {
+        if (TakeStartEvent() == 1) {
             bgmMenuNo = g_bgmMenuNo;
             BgmStartGame(g_bgm, g_bgmMenuNo);
         }
         if (g_pad[0].Trig(2) || g_pad[0].Trig(0x400000)) {
-            if (GetGhostValue()) {
+            if (IsRaceRunning()) {
                 g_mainLoopJob->pauseMenuOpen = 1;
                 BgmPauseMusic(g_bgm);
                 queue.push(7);
@@ -1471,10 +1475,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     {
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
-        memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
+        char *f = g_carDataBase.Field("Class", carRow.rec);
+        memcpy(g_cellValue, f, s_cellSize[1]);
         int cls = g_cellValue[0] - 1;
         Rec crs = ChosenCourse(D_1dd7c4);
-        k = cls * 24 + CourseIndex(crs);
+        int index = CourseIndex(crs);
+        k = cls * 24 + index;
         if (m15788)
             k += 168;
     }
@@ -1495,11 +1501,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 
     ResultMsg m;
     m.Reset();
-    m.time = g_raceResult.time[me] / 3;
     m.car = selectedCar;
     m.color = selectedCourse;
     m.m20 = tour;
     m.m24 = tourRace;
+    m.time = g_raceResult.time[me] / 3;
     m.place = me + 1;
     for (int i = 0; i < 6; i++)
         m.laps[i] = 0;
@@ -1528,16 +1534,19 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     }
     m.record = (unsigned int)recordTime[k] / 3;
     if (m.newRecord)
-        for (int i = 0; i < 3; i++)
-            recordSplits[i][k] = g_raceResult.rec[i];
+        for (int i = 0; i < 3; i++) {
+            recordSplits[i][k].v[0] = g_raceResult.rec[i].v[0];
+            recordSplits[i][k].v[1] = g_raceResult.rec[i].v[1];
+            recordSplits[i][k].v[2] = g_raceResult.rec[i].v[2];
+        }
 
     customTourDone = 0;
     int tourDone = 0;
     m.m93 = 0;
-    if (SequenceIs(D_1dd7c4, 4) || SequenceIs(D_1dd7c4, 5)) {
+    if (SequenceIs(Param(D_1dd7c4), 4) || SequenceIs(Param(D_1dd7c4), 5)) {
         m.m112 = 0;
-        if (Qualifies(D_1dd7c4, m.place)) {
-            switch (TourExtra(D_1dd7c4)) {
+        if (Qualifies(Param(D_1dd7c4), m.place)) {
+            switch (TourExtra(Param(D_1dd7c4))) {
             case 1:
                 m.m112 = 2;
                 if (m15792[tour] < tourRace)
@@ -1554,13 +1563,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     } else if (tourRace < tourRaces) {
         m.m112 = 2;
     } else {
-        customTourDone = 1;
         m.m112 = 1;
+        customTourDone = 1;
     }
 
-    if (m.time && (SequenceIs(D_1dd7c4, 4) || SequenceIs(D_1dd7c4, 5) || customTour)) {
+    if (m.time && (SequenceIs(Param(D_1dd7c4), 4) || SequenceIs(Param(D_1dd7c4), 5) || customTour)) {
         Rec course = ChosenCourse(D_1dd7c4);
-        memcpy(g_cellValue, g_courseDataBase.Field("SelectLength", course.rec), s_cellSize[2]);
+        char *f = g_courseDataBase.Field("SelectLength", course.rec);
+        memcpy(g_cellValue, f, s_cellSize[2]);
         distanceDriven += *(short *)g_cellValue * 3;
     }
     m.m116 = m15484;
@@ -1655,10 +1665,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         g_chosenMusicMenu = -1;
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
-        memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
+        char *f = g_carDataBase.Field("Class", carRow.rec);
+        memcpy(g_cellValue, f, s_cellSizeByte);
         int cls = g_cellValue[0] - 1;
         Rec crs = ChosenCourse(D_1dd7c4);
-        int k = cls * 24 + CourseIndex(crs);
+        int index = CourseIndex(crs);
+        int k = cls * 24 + index;
         if (m15788)
             k += 168;
         g_chosenRecordLapTime = recordLapTime[k];
@@ -1677,8 +1689,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     case 2: {
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
-        int mode;
-        switch (g_selectedMode) {
+        int mode = g_selectedMode;
+        switch (mode) {
         case 2:
             mode = 4;
             break;
@@ -1686,7 +1698,6 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
             mode = 5;
             break;
         case 3:
-            mode = 3;
             break;
         default:
             mode = 4;
