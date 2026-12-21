@@ -1,5 +1,3 @@
-/* @cflags: -fno-math-errno */
-
 /* The course collision areas (retail 0x0e1eec to 0x0e40b8): the map manager's view of the
    course's road line and its ground. The road line is a ring of points one distance unit
    apart, each with a position, a heading and a cross section (a "danmen" profile of 64
@@ -155,15 +153,7 @@ void CourseAreas::f_0e1ff0()
 
 /* @draft 0x0e1ff8 us _ZN11CourseAreas14GetCenterPointEfPfS0_S0_
    WHAT IT DOES: Returns the point on the road centre line at a distance, interpolating
-   between the two road points around it (the height includes the cross section's centre).
-   Remaining difference: 65/84 words. The three results are now built in place and stored
-   together at the end, as retail does. Before the second wrap call retail copies i into t0
-   (move t0,v0; addiu t0,t0,1) and keeps d in $f21, y in $f20; here i + 1 is formed in v0 and
-   d takes $f20, which shifts every FPR after it. Not yet diagnosed in the dumps.
-   Cycle 2026-11-16: retail is 336 bytes (one more insn: move t0,v0, so i's pseudo is not tied
-   to v0; retail keeps v0 for the section halfword and p in v1 where this puts p in a2). FPR order
-   reads as global-alloc priority (y beat d for $f20 in retail). Tried a separate t = d - (float)i
-   for the fraction: identical output (the copy is coalesced), reverted. */
+   between the two road points around it (the height includes the cross section's centre). */
 void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
 {
     int i = WrapIndex((int)d);
@@ -174,7 +164,8 @@ void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
     y = p->y + (float)danmen[p->section].h[32];
     z = p->z;
     x = p->x;
-    p = &road[WrapIndex(i + 1)];
+    i++;
+    p = &road[WrapIndex(i)];
     x = x * (1.0f - d) + p->x * d;
     y = y * (1.0f - d) + (p->y + (float)danmen[p->section].h[32]) * d;
     z = z * (1.0f - d) + p->z * d;
@@ -184,20 +175,14 @@ void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
 }
 
 /* @draft 0x0e2148 us _ZN11CourseAreas14GetRoadHeadingEf
-   WHAT IT DOES: Returns the road heading at a distance, interpolated the short way round.
-   Remaining difference: 51/70 words; retail is one instruction longer: after the wrap call it
-   copies the result (move a1,v0) and builds the element address from the copy, and it loads
-   road at the very top. An inline heading helper taking (road, i) (tried once) is worse (63).
-   Cycle 2026-11-16 (greg): here the call-result pseudo is tied to v0 and j*3 goes sll v1,v0,1;
-   addu v1,v1,v0. Retail's shape (move a1,v0; sll v0,v0,1; addu v0,v0,a1) means two pseudos held j
-   (one shifted in v0, a copy in a1). Tried int j = WrapIndex(i + 1); as a named local: identical
-   output, reverted. Same move-copy appears in 0x0e1ff8 (move t0,v0). */
+   WHAT IT DOES: Returns the road heading at a distance, interpolated the short way round. */
 float CourseAreas::GetRoadHeading(float d)
 {
     int i = (int)d;
     float t = d - (float)i;
     float a = (float)road[i].angle * 3.05175781e-05f * 3.14159274f;
-    float b = (float)road[WrapIndex(i + 1)].angle * 3.05175781e-05f * 3.14159274f;
+    i = WrapIndex(i + 1);
+    float b = (float)road[i].angle * 3.05175781e-05f * 3.14159274f;
 
     if (a - b > 3.14159012f)
         b += 6.28318024f;
@@ -215,12 +200,8 @@ float CourseAreas::GetPointHeading(int i)
 
 /* @draft 0x0e229c us _ZN11CourseAreas12GetRoadSlopeEf
    WHAT IT DOES: Returns the road's slope angle at a distance (over one distance unit).
-   Remaining difference (2 of 38 words): retail loads y0 (lwc1 $f0,4(sp)) before dx*dx's
-   mul.s; this build issues the mul first. Worked from the sched2 -fsched-verbose dump: both
-   are ready at the same cycle, and the mul has priority 44 (it heads the sqrt chain to the
-   atan2f call) against the y0 load's 13 (load, y1 - y0, call), so sched2 must take the mul.
-   Retail's order needs the y0 load ranked above the mul, which this dependence graph cannot
-   give: retail's graph differs here, cause not found. */
+   The square root is the compiler's own sqrt.s builtin: it has no NaN test, while the sqrtf of
+   PlaceAlongWalls in this same file has one, so the file is not built with -fno-math-errno. */
 float CourseAreas::GetRoadSlope(float d)
 {
     float x0, y0, z0, x1, y1, z1;
@@ -228,7 +209,8 @@ float CourseAreas::GetRoadSlope(float d)
     GetCenterPoint(d, &x0, &y0, &z0);
     d += 1.0f;
     GetCenterPoint(d, &x1, &y1, &z1);
-    return atan2f(y1 - y0, sqrtf((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)));
+    float run = __builtin_allegrex_sqrt_s((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
+    return atan2f(y1 - y0, run);
 }
 
 /* @implements 0x0e2334 us _ZN11CourseAreas13GetRoadHeightEff
@@ -369,28 +351,19 @@ float CourseAreas::WrapDistance(float d)
 }
 
 /* @draft 0x0e274c us _ZN11CourseAreas9GetBoundsEPfS0_S0_S0_
-   WHAT IT DOES: Returns the bounding rectangle of the road line.
-   Remaining difference: 29/43 words. Retail puts the field in $f0 and the bound in $f1 for
-   every test and uses plain beqz (no beqzl) for the i == 0 shortcuts; here the field takes $f1.
-   Spelling the tests as `*minX > p->x` compiles identically (tried once).
-   Cycle 2026-11-16: ours loads p->x once before the i == 0 branch, so that pseudo spans blocks,
-   goes to greg and gets $f1 after the local bound; retail reloads in each block (local $f0). Tried
-   if (i == 0) store; else if (cmp) store; for all four: 47/49 words, 196 bytes (no cross-jump), reverted. */
+   WHAT IT DOES: Returns the bounding rectangle of the road line. The points are reached by index:
+   each block then forms its own address, which keeps the load of the field in every block. */
 void CourseAreas::GetBounds(float *minX, float *maxX, float *minZ, float *maxZ)
 {
-    int i;
-    RoadPoint *p = road;
-
-    for (i = 0; i < n; i++) {
-        if (i == 0 || p->x < *minX)
-            *minX = p->x;
-        if (i == 0 || *maxX < p->x)
-            *maxX = p->x;
-        if (i == 0 || p->z < *minZ)
-            *minZ = p->z;
-        if (i == 0 || *maxZ < p->z)
-            *maxZ = p->z;
-        p++;
+    for (int i = 0; i < n; i++) {
+        if (i == 0 || road[i].x < *minX)
+            *minX = road[i].x;
+        if (i == 0 || road[i].x > *maxX)
+            *maxX = road[i].x;
+        if (i == 0 || road[i].z < *minZ)
+            *minZ = road[i].z;
+        if (i == 0 || road[i].z > *maxZ)
+            *maxZ = road[i].z;
     }
 }
 
@@ -540,6 +513,7 @@ extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__
    entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction */
 float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
 {
+    const float unit = 0.0009765625f;
     unsigned short id;
     PolySet *p;
     Vec4 v;
@@ -564,12 +538,12 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
     RoadPoint *p0 = &road[i];
     k = i + 1;
     RoadPoint *p1 = &road[IntWrapPeriod(&k)];
-    float k0 = 0.0009765625f;
     float s14 = ((float)p1->m14 - (float)p0->m14) * t + (float)p0->m14;
     float s16 = ((float)p1->m16 - (float)p0->m16) * t + (float)p0->m16;
-    float slope = (s14 * k0 - k0 * s16) * 0.5f;
+    float slope = (s14 * unit - unit * s16) * 0.5f;
     flag = a < slope ? p0->m23 : p0->m22;
-    return h + f_0e2b2c_3(this, &u, &t, &flag);
+    float extra = f_0e2b2c_3(this, &u, &t, &flag);
+    return h + extra;
 }
 
 extern "C" {
@@ -596,7 +570,7 @@ struct ZX {
 void CourseAreas::GetRoadPosition(float *outX, float *outY, float *outZ, float side, float d)
 {
     ZX pos, off;
-    Angle ang, dang, ang2;
+    Angle ang, dang, turn;
 
     float t = AngleWrapTurn(&d);
     int i = (int)t;
@@ -611,32 +585,35 @@ void CourseAreas::GetRoadPosition(float *outX, float *outY, float *outZ, float s
     dang.a = (float)p1->angle * 3.14159274f * 3.05175781e-05f - ang.a;
     pos.x += (p1->x - pos.x) * t;
     pos.z = p0->z;
-    WrapAngleSplitTurn(&dang);
     pos.z += (p1->z - pos.z) * t;
     ang.a += WrapAngleSplitTurn(&dang)->a * t;
     WrapAngleSplitTurn(&ang);
-    ang2.a = ang.a;
-    off.x = side * 1024.0f;
-    off.z = 0.0f;
-    WrapAngleSplitTurn(&ang2);
-    RotatePairPtr(ang2, &off.z, &off.x);
 
-    float v = side + 32.0f;
+    off.z = 0.0f;
+    off.x = side * 1024.0f;
+    turn.a = ang.a;
+    WrapAngleSplitTurn(&turn);
+    RotatePairPtr(turn, &off.z, &off.x);
+
+    float across = side + 32.0f;
     pos.z += off.z;
     pos.x += off.x;
     *outX = pos.x;
     *outZ = pos.z;
-    if (v < 1.0f)
-        v = 1.0f;
-    else if (62.0f < v)
-        v = 62.0f;
-    int k = (int)v;
-    short *h0 = danmen[p0->section].h;
-    short *h1 = danmen[p1->section].h;
-    float u = v - (float)k;
-    float y0 = p0->y + ((float)h0[k] + ((float)h0[k + 1] - (float)h0[k]) * u);
-    float y1 = p1->y + ((float)h1[k] + ((float)h1[k + 1] - (float)h1[k]) * u);
-    *outY = y0 + (y1 - y0) * t;
+
+    float y0 = p0->y;
+    float y1 = p1->y;
+    if (across < 1.0f)
+        across = 1.0f;
+    else if (across > 62.0f)
+        across = 62.0f;
+    int k = (int)across;
+    const short *h0 = &danmen->h[p0->section * 64 + k];
+    const short *h1 = &danmen->h[p1->section * 64 + k];
+    float u = across - (float)k;
+    y0 += (float)h0[0] + ((float)h0[1] - (float)h0[0]) * u;
+    y1 += (float)h1[0] + ((float)h1[1] - (float)h1[0]) * u;
+    *outY = (y1 - y0) * t + y0;
 }
 
 /* The point index i wrapped into the ring. */
@@ -910,12 +887,7 @@ void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS
    stops at the first wall hit (pushed back by the wall's offset), then takes the ground height
    and normal there (*px, *py, *pz and *nx, *ny, *nz), turns an up vector by the wall and normal
    headings when a wall was hit (*ux, *uy, *uz), and stores the road heading interpolated at the
-   point's distance in *head.
-   Remaining difference: 304/322 words; first transcription, frame layout as retail. Retail checks
-   the sqrtf result for NaN and calls sqrtf (the -fmath-errno expansion), which this file's
-   -fno-math-errno cannot produce; that call is also why retail keeps the 0.0 (c.y) and 1.0 in
-   saved $f22/$f23. Scored without the flag this draft is 177/322 (size 1280 vs 1288), but
-   GetRoadSlope then gains the check (its argument is not provably non-negative as written). */
+   point's distance in *head. */
 void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx,
                            float *ny, float *nz, float *ux, float *uy, float *uz, float *head)
 {
@@ -941,12 +913,12 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
     GetCenterPoint((float)i, &c.x, &c.y, &c.z);
     c.y = 0.0f;
     p.x = x;
-    p.y = 0.0f;
+    p.y = c.y;
     p.z = z;
     p.w = 1.0f;
-    d.x = x - c.x;
-    d.y = 0.0f;
-    d.z = z - c.z;
+    d.x = p.x - c.x;
+    d.y = p.y - c.y;
+    d.z = p.z - c.z;
     d.w = 1.0f;
     float l2 = d.x * d.x + d.y * d.y + d.z * d.z;
     int n = (int)sqrtf(l2) / 1000 + 1;
