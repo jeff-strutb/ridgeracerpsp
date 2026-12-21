@@ -609,72 +609,57 @@ extern "C" void SetLateralMode(MapOwner *o, int mode)
     c->moving = 1;
 }
 
-/* @draft 0x0fb534 us f_0fb534
-   WHAT IT DOES: Looks up the road record of the segment's index and the owner's road line
-   values for it, and when the lateral value lies inside -2 to 2 it calls the owner's virtual
-   step 28 with the sum or difference of the two bounds and writes the result and a flag to the
-   out pair; otherwise it zeroes the out pair.
-   Remaining difference: register choice only; retail gives s to s1 and out to s0, here the
-   other way round (global allocation order of the two parameters).
-   Cycle 2026-11-16 (lreg stats): o = pseudo 181 (4 refs, 59 insns), s = 182 (5 refs, 59 insns),
-   out = 183 (5 refs, 55 insns). global.c takes them by floor_log2(refs) * REG_FREQ / live
-   length, so s, whose refs are in the entry and post-call blocks, outranks out, whose refs are
-   split between the zeroing and the result blocks; s gets s0, out s1, o s2. Retail needs
-   out's frequency-weighted priority above s's; with equal ref counts and out already the
-   shorter range, only block frequencies (branch prediction of the range test) can move it.
-   No source change made; next lever to analyse is the shape of the range test. */
-extern "C" void f_0fb534(char *o, char *s, char *out)
+/* @implements 0x0fb534 us f_0fb534
+   WHAT IT DOES: Finds the share of the room at which this car can pass another car. When the
+   road line at the other car's section runs more than 2 beside that car the line is clear and
+   the output is zeroed. Otherwise the target is the middle of the room between the car and the
+   road's far edge (less 2), on the right of a car left of the centre and the other way round;
+   virtual step 28 (LateralShareOfRoom) turns it into a share, stored with a flag of 1.
+   HOW: the map manager's address is formed first, as in the sibling queries, so its two
+   instructions count in the first block (the saved registers' order rests on those lengths);
+   the other car's lateral is read again after the call.
+   WAITS: no
+   entry: o, the car; s, the other car's physics record; out, the share and its flag; exit: none */
+extern "C" void f_0fb534(MapOwner *o, Phys *s, Out *out)
 {
-    char *recs = *(char **)(o + 10116);
-    float m = FLD(s, 444);
-    float t = FLD(recs + INT(s, 428) * 8, 0) * 1.024f - m;
-    short a, b;
-    float t2, res;
+    char *base = g_mapManager;
+    short left, right;
+    float lateral = s->lateral;
+    float gap = ((Record8 *)o->recs)[s->section].f0 * 1.024f - lateral;
+    float target;
 
-    if (2.0f < t || t < -2.0f) {
-        FLD(out, 0) = 0.0f;
-        INT(out, 4) = 0;
+    if (2.0f < gap || gap < -2.0f) {
+        out->f = 0.0f;
+        out->flag = 0;
         return;
     }
-    char *base = g_mapManager;
-
-    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, INT(s, 428), &a, &b);
-    m = FLD(s, 444);
-    if (m < 0.0f) {
-        t2 = (((float)b * 0.001f - m) - 2.0f) * 0.5f;
-        t2 += m;
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, s->section, &left, &right);
+    lateral = s->lateral;
+    if (lateral < 0.0f) {
+        target = (((float)right * 0.001f - lateral) - 2.0f) * 0.5f;
+        target += lateral;
     } else {
-        t2 = (((float)a * 0.001f + m) - 2.0f) * 0.5f;
-        t2 -= m;
+        target = (((float)left * 0.001f + lateral) - 2.0f) * 0.5f;
+        target -= lateral;
     }
-    res = ((float (*)(void *, int, float))((*(void ***)o)[28]))(o, INT(s, 428), t2);
-    FLD(out, 0) = res;
-    INT(out, 4) = 1;
+    out->f = ((float (**)(void *, int, float))o->vt)[28](o, s->section, target);
+    out->flag = 1;
 }
 
 /* @draft 0x0fb680 us f_0fb680
-   WHAT IT DOES: Returns 0 when the first car of the first list (physics +1144) is null, else 1.
-   For each car of that list: the band left over after virtual step 24 (gap), and the closing
-   rate (the change of the planar distance, at +32 against +0, per 1/60 s); while closing,
-   gap over the rate is the time to reach it. The block's +56 is that time for a car whose
-   +416 is clear (or the negated rate when there is no time and the gap is under 0.8 of the
-   speed). Then the two shortest times under 2 go in order to +56..+64 with the cars' +444
-   at +60/+64, counting at +68 (up to 2), and +56..+64 are sorted.
-   Remaining difference (26 of 228 words, same size):
-   (1) The best-time init: the loop's read of best[1] is partially redundant, so GCSE's PRE
-   copies each store's value into a reaching register; local copy-prop then rewrites the init
-   store to use the constant's own register, which so stays live past the copy and cannot
-   share the reaching register's FPR (retail: one f2 for the constant and best[1], stores in
-   the order +80, +84; here f0 and +84 first).
-   (2) The sort: cse1 already gives the inner loop's start `n - 1` the outer test's register,
-   so CPROP and PRE turn the inner entry test into a reaching register (`li 1` at entry, a
-   copy in the latch). Retail has a separate start register (set at entry and, in the latch,
-   from the hoisted bound) and computes the entry test with slt each time. `j > i` for
-   `i < j` compiles the same (one canonical compare). The source form is not found.
-   Settled from the bytes: loop 2 and the sort reuse i (the sort's later use keeps loop 2 from
-   being reversed, check_dbra_loop); the sort indexes off the block (c + 4j, displacement 56),
-   which ranks c above o in global allocation; `c->m68 = n + 1; n++;` gives the separate sum
-   that sched1 hoists above the `n < 2` test (`++n` adds into n). */
+   WHAT IT DOES: Looks at the cars of the first list (physics +1144) and notes the near ones.
+   Returns 0 when the list is empty, else 1. For each car: the room left after virtual step 24
+   (gap) and the closing rate (the change of the planar distance, at +32 against +0, per 1/60
+   s); while closing, gap over the rate is the time to reach it. The block's closing time is
+   that time for a car whose +416 is clear (or the negated rate when there is no time and the
+   gap is under 0.8 of the speed). The laterals of the two cars reached soonest, within 2
+   seconds, go to +60 and +64 and their count to +68 (up to 2), sorted from left to right.
+   HOW: the count is the block's own field all through: PRE loads it once before the loop and
+   turns the read after the store into a copy, and because the loaded value is set again in the
+   sort's loop, the inner loop's entry test is not taken for the outer one. The sort compares
+   lateral j with lateral j - 1 off the block pointer. The second loop and the sort share i.
+   WAITS: no
+   entry: o, the car; exit: v0, 1 when there is a car in the list */
 extern "C" int f_0fb680(MapOwner *o)
 {
     Phys *ph = &o->phys;
@@ -684,7 +669,7 @@ extern "C" int f_0fb680(MapOwner *o)
     Vec4 d;
     float best[3];
     float ret, near, far, rate, t;
-    int i, j, n;
+    int i, j;
 
     for (i = 0; i < 2; i++) {
         gap[i] = 0.0f;
@@ -716,16 +701,13 @@ extern "C" int f_0fb680(MapOwner *o)
 
     best[0] = 3.4028234663852886e+38f;
     best[1] = 3.4028234663852886e+38f;
-    n = c->m68;
     for (i = 0; i < 2; i++) {
         if (time[i] < 2.0f && 0.0f < time[i]) {
             if (time[i] < best[1]) {
                 best[1] = time[i];
                 c->m64 = ph->firstCars[i]->lateral;
-                if (n < 2) {
-                    c->m68 = n + 1;
-                    n++;
-                }
+                if (c->m68 < 2)
+                    c->m68++;
             }
             if (best[1] < best[0]) {
                 best[2] = best[1];
@@ -738,12 +720,12 @@ extern "C" int f_0fb680(MapOwner *o)
         }
     }
 
-    for (i = 0; i < n - 1; i++) {
-        for (j = n - 1; i < j; j--) {
-            if ((&c->closingTime)[j + 1] < (&c->closingTime)[j]) {
-                t = (&c->closingTime)[j + 1];
-                (&c->closingTime)[j + 1] = (&c->closingTime)[j];
-                (&c->closingTime)[j] = t;
+    for (i = 0; i < c->m68 - 1; i++) {
+        for (j = c->m68 - 1; j > i; j--) {
+            if ((&c->m60)[j] < (&c->m60)[j - 1]) {
+                t = (&c->m60)[j];
+                (&c->m60)[j] = (&c->m60)[j - 1];
+                (&c->m60)[j - 1] = t;
             }
         }
     }
@@ -751,51 +733,46 @@ extern "C" int f_0fb680(MapOwner *o)
 }
 
 /* @draft 0x0fba10 us f_0fba10
-   WHAT IT DOES: Virtual-step query on the car's road line block. The sample count (+68) is 0:
-   none; 1: the first sample (+60) must lie within 2.5 of the road record's first float times
-   1.024. The samples are copied between +72 and +76 into a small array, the largest gap
-   between neighbours is found, and when half that gap plus the sample before it, less the
-   record's float times 1.024, lies outside (-2, 2) the car's virtual step 28 is called with
-   physics +428 and its float result and a flag of 1 are stored to the output.
-   Remaining difference (468 against 472 bytes, otherwise one word of shift): retail computes
-   the scan loop's bound `mode + 1` in mode's register for the rotated entry test and copies it
-   (`move a3,a2`) in the preheader. Here GCSE's PRE finds the bottom test's `mode + 1`
-   redundant with the entry test's (reaching reg) and CPROP pass 2 propagates the copy away;
-   retail's copy is what loop invariant motion and cse2 leave when PRE does not remove it.
-   The source form that keeps PRE from firing is not found. Settled from the bytes: the call
-   re-reads physics +428 (b stays live in t1); tmp[i + 1] takes +76 with the fill loop's
-   counter; the record address is formed in place (shift first); the mode 1 absolute value is
-   a second variable (bc1f with mov.s in the slot); the middle of the widest gap (f12) is the
-   third argument of step 28. */
+   WHAT IT DOES: Finds the share of the room in the middle of the widest gap between the near
+   cars. With no near car (+68) there is nothing to do; a single one matters only when its
+   lateral (+60) is within 2.5 of the road line at this car's section. The near laterals are
+   put between the two bounds of the free room (+72, +76), the widest gap between neighbours is
+   found, and when its middle is 2 or more off the road line, virtual step 28
+   (LateralShareOfRoom) turns it into a share, stored with a flag of 1.
+   HOW: the count is read as the block's field in every test, not kept in a local: PRE then
+   shares the load, and the scan loop's bound (the count plus one) is left to loop invariant
+   motion, which gives retail's copy in front of the loop. The size of a single car's distance
+   is a second variable; the call reads the section again.
+   WAITS: no
+   entry: o, the car; out, the share and its flag; exit: v0, 1 when a share was found */
 extern "C" int f_0fba10(MapOwner *o, struct Out *out)
 {
     CarBlock *c = &o->phys.car;
     Phys *ph = &o->phys;
     float tmp[4];
     float best, x, d;
-    int mode, i, bi, k;
-    char *recs;
+    int i, bi, k;
+    Record8 *recs;
 
-    mode = c->m68;
-    if (mode == 0)
+    if (c->m68 == 0)
         return 0;
-    if (mode == 1) {
+    if (c->m68 == 1) {
         k = ph->section;
-        recs = o->recs;
-        x = c->m60 - ((Record8 *)recs)[k].f0 * 1.024f;
+        recs = (Record8 *)o->recs;
+        x = c->m60 - recs[k].f0 * 1.024f;
         d = x < 0.0f ? -x : x;
         if (2.5f < d)
             return 0;
     }
     k = ph->section;
-    recs = o->recs;
+    recs = (Record8 *)o->recs;
     tmp[0] = c->m72;
-    for (i = 0; i < mode; i++)
+    for (i = 0; i < c->m68; i++)
         tmp[i + 1] = (&c->m60)[i];
     tmp[i + 1] = c->m76;
     best = 0.0f;
     bi = 0;
-    for (i = 0; i < mode + 1; i++) {
+    for (i = 0; i < c->m68 + 1; i++) {
         d = tmp[i] - tmp[i + 1];
         if (d < 0.0f)
             d = -d;
@@ -805,7 +782,7 @@ extern "C" int f_0fba10(MapOwner *o, struct Out *out)
         }
     }
     x = best * 0.5f + tmp[bi];
-    d = x - ((Record8 *)recs)[k].f0 * 1.024f;
+    d = x - recs[k].f0 * 1.024f;
     if (d < 2.0f && -2.0f < d)
         return 0;
     out->f = ((float (**)(void *, int, float))o->vt)[28](o, ph->section, x);
@@ -871,21 +848,19 @@ extern "C" Phys *FindCarTowardsLine(MapOwner *o)
     return 0;
 }
 
-/* @draft 0x0fbe28 us f_0fbe28
-   WHAT IT DOES: Sets the car's height box (+72 lower, +76 upper, from the road point's two
-   shorts at physics +428), then narrows it by the cars of the two lists (+1144 and +1200, as
-   in 0x0fbbe8): a car passing virtual step 24 against its band raises the lower bound to its
-   +444 plus 3 when it is below this car, or lowers the upper bound to its +444 less 3 when
-   above. When the road record's height (first float times 1.024) or the car's +444 lies
-   outside the box: if the record does, the block's +16 is set from virtual step 28 and step 30
-   is called with 1; otherwise step 30 is called with 0.
-   HOW: step 28 (the lateral as a share of the room) takes the car's lateral as its third
-   argument, so the box tests keep it in f12; the clear-bit arm comes first in the source and
-   holds the `lw; jalr` tail the other arm jumps into. Remaining difference: 12/196
-   words: the bound in the two car loops is in f1 in retail and in f12 here, so it is a variable
-   of its own there and not the h of the box tests. Settled
-   from the bytes: the call result is taken before the band is computed; list entries and the
-   car's +444 are re-read after each call through the physics pointer; step 28 re-reads +428. */
+/* @implements 0x0fbe28 us f_0fbe28
+   WHAT IT DOES: Works out the free room across the road beside the cars of the two lists and
+   moves this car back into it. The room starts as the road's two edges less 2 (+72 left, +76
+   right); each car of the lists (+1144 and +1200) that virtual step 24 puts past its band
+   takes away the room from its lateral on, plus or minus 3, on its side of this car. When the
+   road line lies outside the room, the target share is the car's own lateral (virtual step 28)
+   and step 30 switches to room shares; when only the car does, step 30 goes to line shares.
+   HOW: the bound in the two car loops is a variable of its own (f1); the value of the two room
+   tests is one variable, in f12 because the car's lateral is step 28's third argument. The
+   clear-bit arm comes first and holds the call the other arm jumps into. List entries and the
+   car's lateral are read again after each call.
+   WAITS: no
+   entry: o, the car; exit: none */
 extern "C" void f_0fbe28(MapOwner *o)
 {
     char *base = g_mapManager;
@@ -904,14 +879,15 @@ extern "C" void f_0fbe28(MapOwner *o)
             break;
         ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->firstCars[n], 0);
         if ((float)ph->firstBands[n] * 0.01f < ret) {
+            float bound;
             if (ph->firstCars[n]->lateral - ph->lateral < 0.0f) {
-                h = ph->firstCars[n]->lateral + 3.0f;
-                if (c->m72 < h)
-                    c->m72 = h;
+                bound = ph->firstCars[n]->lateral + 3.0f;
+                if (c->m72 < bound)
+                    c->m72 = bound;
             } else {
-                h = ph->firstCars[n]->lateral - 3.0f;
-                if (h < c->m76)
-                    c->m76 = h;
+                bound = ph->firstCars[n]->lateral - 3.0f;
+                if (bound < c->m76)
+                    c->m76 = bound;
             }
         }
     }
@@ -920,14 +896,15 @@ extern "C" void f_0fbe28(MapOwner *o)
             break;
         ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->secondCars[n], 1);
         if ((float)ph->secondBands[n] * -0.01f < ret) {
+            float bound;
             if (ph->secondCars[n]->lateral - ph->lateral < 0.0f) {
-                h = ph->secondCars[n]->lateral + 3.0f;
-                if (c->m72 < h)
-                    c->m72 = h;
+                bound = ph->secondCars[n]->lateral + 3.0f;
+                if (c->m72 < bound)
+                    c->m72 = bound;
             } else {
-                h = ph->secondCars[n]->lateral - 3.0f;
-                if (h < c->m76)
-                    c->m76 = h;
+                bound = ph->secondCars[n]->lateral - 3.0f;
+                if (bound < c->m76)
+                    c->m76 = bound;
             }
         }
     }
@@ -1078,126 +1055,114 @@ extern "C" void UpdateLateralTarget(MapOwner *o)
 }
 
 /* @draft 0x0fc4a8 us f_0fc4a8
-   WHAT IT DOES: Updates the car block's two sweep floats from its state word (+0): state 1
-   zeroes +8 and +12 and, while the timer at +24 runs, moves the sweep at +20 by the rate at +36
-   towards its limit at +16; state 0 moves the sweep at +12 towards the limit at +8 by a rate
-   shaped as a triangle over the length at +32 (peak 2 * rate at the half way point). Each
-   steps the timer down by 1/60 when the stage word at +1020 of the block before is 4, stops
-   at the limit and zeroes the timer when it is reached. With no timer left the idle timer at
-   +28 runs down and clamps at zero.
-   Remaining difference (112 of 144 words, 568 against 576 bytes): the layout, the order of the
-   arms (case 1 first, as retail's chain tests 0 then 1) and the clamp match; the float registers
-   differ (zero is f2 and the rate f3 here; retail has zero f3, rate f2, and in state 0 the timer
-   f4 and the length f3 where here they are f5 and f4). Written with literal 0.0f instead of
-   `zero`, the stores of the zero are reloaded from the stored words (lwc1 from +12). Cause of
-   retail's global-alloc order not found.
-   The 8 bytes: retail's timer checks of both states (sweep not yet at its limit) branch to a
-   second `jr ra; nop` stub (+0xa4), the default and idle exits to the first (+0x20); here all
-   go to the one stub. thread_prologue_and_epilogue_insns (function.c) makes a stub only of the
-   empty block before the exit or of a block holding nothing but a simple jump to it, so in
-   retail a jump-only block on those exits was still there at flow2 (here the last cleanup has
-   forwarded every exit to the final label; postreload shows none). A block emptied after the
-   last cleanup, such as one whose only insn was a register copy that reload deleted once both
-   sides shared a hard register, would give it; the source behind it is not found. */
-#define SWEEP_TO_LIMIT(c, sweep, limit, k)                                                     \
-    do {                                                                                       \
-        if (0.0f < (k)) {                                                                      \
-            float lim = FLD(c, limit);                                                         \
-            float cur = FLD(c, sweep);                                                         \
-            if (lim <= cur) {                                                                  \
-                FLD(c, sweep) = lim;                                                           \
-                FLD(c, 24) = 0.0f;                                                             \
-            }                                                                                  \
-        } else if ((k) < 0.0f) {                                                               \
-            float lim = FLD(c, limit);                                                         \
-            float cur = FLD(c, sweep);                                                         \
-            if (cur <= lim) {                                                                  \
-                FLD(c, sweep) = lim;                                                           \
-                FLD(c, 24) = 0.0f;                                                             \
-            }                                                                                  \
-        }                                                                                      \
-        if (FLD(c, 24) <= 0.0f) {                                                              \
-            FLD(c, 24) = 0.0f;                                                                 \
-            FLD(c, sweep) = FLD(c, limit);                                                     \
-        }                                                                                      \
-    } while (0)
-
-extern "C" void f_0fc4a8(char *o)
+   WHAT IT DOES: Steps the car's sideways move. By room shares (mode 1) the line share is
+   cleared and, while the move's time runs, the room share goes by the rate towards its target.
+   By line shares (mode 0) the line share goes towards its target at a rate that rises to twice
+   the mean at half the move's length and falls again. The share and the time step only while
+   the drive state is 4; a share that reaches its target ends the move, and a move whose time is
+   up is put on the target. With no move running the idle time counts down.
+   HOW: length starts at 0 and is set again in mode 0, so cse uses its register for every 0.0
+   up to the first join of each case (retail's f3, set before the mode test, and the length's
+   register later); step is one variable for both modes (f2). The other zeros are literals. In
+   each direction test the target is read first.
+   Open: retail has a second empty return, taken by the two "time still left" exits.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void f_0fc4a8(MapOwner *o)
 {
-    char *b = o + 5792;
-    char *c = o + 7092;
-    int st = INT(o, 7092);
-    float zero = 0.0f;
+    Phys *ph = &o->phys;
+    CarBlock *c = &o->phys.car;
+    float length = 0.0f;
+    float step;
 
-    switch (st) {
-    case 1: {
-        FLD(c, 12) = zero;
-        float t = FLD(c, 24);
-        FLD(c, 8) = zero;
-        if (zero < t) {
-            float k = FLD(c, 36);
-            if (INT(b, 1020) == 4) {
-                FLD(c, 20) = FLD(c, 20) + k;
-                FLD(c, 24) = t - 0.01666666753590107f;
+    switch (c->mode) {
+    case 1:
+        c->lineShare = 0.0f;
+        c->lineShareTarget = 0.0f;
+        if (0.0f < c->moveTime) {
+            step = c->moveRate;
+            if (ph->driveState == 4) {
+                c->roomShare += step;
+                c->moveTime -= 1.0f / 60.0f;
             }
-            SWEEP_TO_LIMIT(c, 20, 16, k);
+            if (0.0f < step) {
+                if (c->roomShareTarget <= c->roomShare) {
+                    c->roomShare = c->roomShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            } else if (step < 0.0f) {
+                if (c->roomShareTarget >= c->roomShare) {
+                    c->roomShare = c->roomShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            }
+            if (c->moveTime <= 0.0f) {
+                c->moveTime = 0.0f;
+                c->roomShare = c->roomShareTarget;
+            }
         } else {
-            float v = FLD(c, 28) - 0.01666666753590107f;
-            FLD(c, 28) = v;
-            if (v < zero)
-                FLD(c, 24) = zero;
+            c->idleTime -= 1.0f / 60.0f;
+            if (c->idleTime < 0.0f)
+                c->moveTime = 0.0f;
         }
         break;
-    }
-    case 0: {
-        float t = FLD(c, 24);
-        if (zero < t) {
-            float len = FLD(c, 32);
-            float rate = FLD(c, 36) / len;
-            float half = len * 0.5f;
-            rate = rate * 0.01666666753590107f;
-            float k = rate + rate;
-            float w;
-            if (half < t)
-                w = (len - t) / half;
+    case 0:
+        if (0.0f < c->moveTime) {
+            float mean, half, part;
+
+            length = c->moveLength;
+            mean = c->moveRate / length * (1.0f / 60.0f);
+            half = length * 0.5f;
+            step = mean + mean;
+            if (half < c->moveTime)
+                part = (length - c->moveTime) / half;
             else
-                w = t / half;
-            k = k * w;
-            if (INT(b, 1020) == 4) {
-                FLD(c, 12) = FLD(c, 12) + k;
-                FLD(c, 24) = t - 0.01666666753590107f;
+                part = c->moveTime / half;
+            step *= part;
+            if (ph->driveState == 4) {
+                c->lineShare += step;
+                c->moveTime -= 1.0f / 60.0f;
             }
-            SWEEP_TO_LIMIT(c, 12, 8, k);
+            if (0.0f < step) {
+                if (c->lineShareTarget <= c->lineShare) {
+                    c->lineShare = c->lineShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            } else if (step < 0.0f) {
+                if (c->lineShareTarget >= c->lineShare) {
+                    c->lineShare = c->lineShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            }
+            if (c->moveTime <= 0.0f) {
+                c->moveTime = 0.0f;
+                c->lineShare = c->lineShareTarget;
+            }
         } else {
-            float v = FLD(c, 28) - 0.01666666753590107f;
-            FLD(c, 28) = v;
-            if (v < zero)
-                FLD(c, 28) = zero;
+            c->idleTime -= 1.0f / 60.0f;
+            if (c->idleTime < 0.0f)
+                c->idleTime = 0.0f;
         }
         break;
-    }
     }
 }
 
 /* @draft 0x0fc6e8 us f_0fc6e8
    WHAT IT DOES: Measures the road's bend ahead of the car. The look-ahead distance is the
-   speed clamped to 10..100 (stored at +88 of the road line block). Starting from the heading
-   difference between the steering target (+112) and physics +992, it walks the road from the
-   index a distance / 2.5 ahead, one record per 1.024: the heading of each road point (the
-   record's short +4 as a turn when the block's +0 is zero, else the course areas' heading
-   query) less the previous one, wrapped into -pi..pi, is summed into a negative or a positive
-   sum, its size into a total, and the change of largest size kept. Stores the change (+104),
-   the total (+100), the two sums (+92, +96) and the total over 60 (+116).
-   Remaining difference: 12/328 words, one cause: global-alloc takes `peak` before the two
-   loop-hoisted zeros, so it gets f27 and they f28; retail has them the other way round.
-   Settled from the listing: the heading is formed in its own register and the quarter turn
-   added to it in a second step (f13); the positive sum is read before the negative one, which
-   is stored last in the source and so first in the code (rule 59). Settled from the bytes: the
-   loops are `while (0.0f < rest)` over a copy of the distance (the rotated entry test is
-   predicted to enter, so reorg fills its slot from the fall-through, and CSE reads the
-   distance there); the heading is recomputed for t at the end of each iteration; the sums are
-   a two-float stack array; the loop's wrapped difference is the same variable as the first
-   difference (a saved FPR); t = w precedes the index call; i is loaded from +428 first. */
+   speed clamped to 10..100. Starting from the heading difference between the steering target
+   and physics +992, it walks the road from the point a distance / 2.5 ahead, one record per
+   1.024: the heading of each road point (the record's short +4 as a turn when the car drives by
+   line shares, else the course areas' heading) less the previous one, wrapped into -pi..pi, is
+   summed into a negative or a positive sum, its size into a total, and the change of largest
+   size is kept. Stores the change, the total, the two sums and the total over 60.
+   HOW: the look-ahead is the block's field throughout; the clamp's store makes PRE put a load
+   behind it, which becomes retail's copy into f22, the register the entry test reads. The walk
+   runs over a copy of it (`while (0.0f < rest)`). The heading is formed in its own register and
+   the quarter turn added in a second step (f13); it is formed again for the next step at the
+   end of each round. The sums are a two-float array; the positive one is stored first.
+   Open before this version: peak against the two loops' zeros in the register order.
+   WAITS: no
+   entry: o, the car; exit: none */
 extern "C" void f_0fc6e8(MapOwner *o)
 {
     Phys *ph = &o->phys;
@@ -1205,21 +1170,18 @@ extern "C" void f_0fc6e8(MapOwner *o)
     char *base = g_mapManager;
     char *areas = base + 12240;
     float acc[2];
-    float sum, peak, dist, rest, ang, t, w, d, ab;
+    float sum, peak, rest, ang, t, w, d, ab;
     int i;
 
     c->lookAhead = ph->speed;
     if (100.0f < c->lookAhead)
         c->lookAhead = 100.0f;
-    dist = c->lookAhead;
-    if (dist < 10.0f) {
+    if (c->lookAhead < 10.0f)
         c->lookAhead = 10.0f;
-        dist = 10.0f;
-    }
     sum = 0.0f;
     acc[1] = sum;
     peak = sum;
-    rest = dist;
+    rest = c->lookAhead;
     acc[0] = sum;
 
     ang = AngleDifference(c->steerTarget, ph->m992);
@@ -1325,7 +1287,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
    (steps of the speed), sums half the angle differences into +144, keeps the last index at
    +132, scales the sum by a random factor of 0.8 to 1.2, sets +140 to a random 2.5 to 3.5,
    sets the counter and clears +136.
-   Remaining difference (11 words, w82 2026-12-05): register choice only. Retail has the areas
+   Remaining difference (11 words): register choice only. Retail has the areas
    pointer in s3, the loop counter in s4 and the index in s2; global-alloc here ranks areas (4
    refs, freq 1520, 72 insns: 422) over the counter (337) over the index (3 refs, freq 520, 16
    insns: 325). Retail's order needs the index above areas, i.e. a live length under 12 insns;
@@ -1482,9 +1444,8 @@ extern "C" void UpdateBendLevel(MapOwner *o)
    HOW: the zero the timer is tested against and the squared ratio are one variable (f3 in
    retail): set twice, it is not a constant that local-alloc moves into the next block, so its
    first set stays in front of the +972 branch.
-   Remaining difference: 424 against 428 bytes: the last product of the else arm is cross-jumped
-   with the other arm's here (both end in the same registers), not in retail, where the grip
-   record's +392 is in f1 in the first arm and f0 in the second.
+   The ratio is squared in place, so the grip record's +392 takes f0 in that arm and
+   f1 in the other and the two products are not joined.
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void f_0fcfd8(MapOwner *o)
@@ -1510,7 +1471,8 @@ extern "C" void f_0fcfd8(MapOwner *o)
                 t = c->gripTime / g->m388 * g->m392;
             } else {
                 ratio = c->gripTime / g->m388;
-                t = ratio * ratio * g->m392;
+                ratio *= ratio;
+                t = ratio * g->m392;
             }
             o->phys.m856 = acc + t * 9.8f / 0.32f;
             float n = c->gripTime - 1.0f / 60.0f;

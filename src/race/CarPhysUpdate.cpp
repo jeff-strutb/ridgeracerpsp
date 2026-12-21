@@ -257,41 +257,48 @@ void CarLiftSunkWheels(Car *car);
 void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth);
 }
 
-/* @draft 0x0bd400 us CarWheelReadRoad
+/* The point moved by the matrix, its result by value. */
+Vec4 Cpu01TransformPoint(const Mat43p &m, const Vec4 &v) __asm__("Vec3SetTransformedPointMat43pWrap");
+
+/* Sets a direction: the fourth word is one. */
+static inline void Cpu01SetDirection(Vec4 &d, float x, float y, float z)
+{
+    d.x = x;
+    d.y = y;
+    d.z = z;
+    d.w = 1.0f;
+}
+
+/* @implements 0x0bd400 us CarWheelReadRoad
    WHAT IT DOES: reads the road under one wheel: the mount's height over it, the surface kind
    and the normal, then the wheel's pitch and roll against the road and the rotation by them.
    HOW: the road's height is in thousandths and counts down; its rows run right to left, so
    the height comes through the row table; the normal's y and z change sign.
    WAITS: no
-   entry: car, the wheel's index; exit: the wheel's contact, normal, tilt and frame set
-   Remaining difference: 135 of 172 words, size as retail: retail addresses the wheels from
-   their own base (car + 8064, then the index), here the index is added to the car and the
-   constant folded, which reorders the entry.
-   A form with the wheels' own base and the transform's result by value has retail's entry but is
-   4 bytes short; see docs/handover/w99.md. */
+   entry: car, the wheel's index; exit: the wheel's contact, normal, tilt and frame set */
 extern "C" void CarWheelReadRoad(Car *car, int i)
 {
-    Wheel *w = &car->wheels.wheel[i];
+    CarWheels *wheels = &car->wheels;
+    Wheel *w = &wheels->wheel[i];
     Suspension *s = &w->susp;
-    Contact *hit = &w->hit;
-    Vec4 v, r;
-
-    TransformPointTo(&v, &car->phys.world, &s->mount);
     Body *g = g_bodyRecord;
+    Vec4 v = Cpu01TransformPoint(car->phys.world, s->mount);
     WheelWork *k = &g->work;
+    Contact *hit = &w->hit;
     k->point = v;
-    k->point.y += hit->radius;
-    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - k->point.y;
+    g->work.point.y += hit->radius;
+    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - g->work.point.y;
     k->surface = car->roadSurface[i];
-    const Vec4 &n = car->roadNormal[i];
-    v.Set(n.x, -n.y, -n.z, 1.0f);
+    const float *across = &car->roadNormal[i].x;
+    Cpu01SetDirection(v, *across, -car->roadNormal[i].y, -car->roadNormal[i].z);
     k->normal = v;
     hit->surface = k->surface;
-    w->normal = k->normal;
-    TransformTo(&r, &car->phys.world.rot, &k->normal);
-    g->normal = r;
+    Vec4 &normal = w->normal;
+    normal = k->normal;
+    g->normal = Vec3TransformM100(car->phys.world.rot, k->normal);
     g->normalLength = sqrtf(g->normal.y * g->normal.y + g->normal.z * g->normal.z);
-    w->tilt.a[0] = Angle(-Atan2Poly(g->normal.z, -g->normal.y));
+    float nz = g->normal.z;
+    w->tilt.a[0] = Angle(-Atan2Poly(nz, -g->normal.y));
     w->tilt.a[2] = Angle(Atan2Poly(g->normal.x, g->normalLength));
     g->attitude.SetIdentity();
     g->attitude.RotatePlane(Angle(-w->tilt.a[0].v.f), 1, 2);
@@ -442,10 +449,7 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    and the straight down vector in the car's axes are rebuilt.
    HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
    WAITS: no
-   entry: car; exit: none
-   Remaining difference: 1980 bytes against 1984: retail copies the first limited depth to a
-   second register (f1 to f6), the instruction missing here; the index of the second wheel and
-   the pointers to the first wheel's mount are in other registers. */
+   entry: car; exit: none */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
     float share = 0.8f;
@@ -510,7 +514,8 @@ extern "C" void CarLiftSunkWheels(Car *car)
             axis = Vec3DivInl(axis, Vec3LengthInl(&axis));
             at.Add(Vec3ScaleInl(axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z));
             at.Flip();
-            float most = Max(depth[1], -wheelBase * 0.25f);
+            float most = depth[1];
+            most = Max(most, -wheelBase * 0.25f);
             lift.y += most * (1.0f - share);
             spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
             CarPushWheelOut(car, at, &turn, &spin, most * share);
@@ -566,56 +571,45 @@ extern "C" void CarLiftSunkWheels(Car *car)
    to the car's axes.
    HOW: the point is passed by value; m is the heading of the lever.
    WAITS: no
-   entry: car, the point, the turn so far and the turning speed (both replaced), the depth
-   Remaining difference: 992 bytes against 996: at the entry retail takes the address of the
-   stop vector into s7 and then the high part of the 1.0 constant into s6, here the high part
-   goes into s7 at once; the rest is not looked into. */
+   entry: car, the point, the turn so far and the turning speed (both replaced), the depth */
 extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth)
 {
     Phys *phys = &car->phys;
     Vec4 arm, lever, old, stop, push;
     Mat34 m;
-    Vec4 r, q;
+    const Vec4 &stopped = stop;
 
     m.SetIdentity();
     push.Set(0.0f, depth, 0.0f, 1.0f);
-    TransformBankTo(&r, &phys->upright, &at);
-    arm = r;
-    TransformTo(&r, &phys->body, spin);
+    arm = Vec3TransformBankE100(phys->upright, at);
+    old = Vec3TransformM100(phys->body, *spin);
     lever = arm;
     lever.Flip();
-    old = r;
     float heading = -Atan2Poly(lever.x, lever.z);
     RotatePair(Angle(heading), lever.z, lever.x);
     m.RotatePlane(Angle(heading), 2, 0);
     old.Flip();
-    TransformBankTo(&r, &m, &old);
-    stop = r;
+    stop = Vec3TransformBankE100(m, old);
     if (0.0f < stop.x) {
         stop.Set(0.0f, 0.0f, 0.0f, 0.0f);
     } else {
         stop.x = -stop.x;
         stop.y = 0.0f;
         stop.z = 0.0f;
-        TransformTo(&r, &m, &stop);
-        stop = r;
+        stop = Vec3TransformM100(m, stopped);
         stop.Flip();
-        TransformBankTo(&r, &phys->body, &stop);
-        stop = r;
+        stop = Vec3TransformBankE100(phys->body, stopped);
     }
     *spin = stop;
     float angle = Atan2Poly(depth, lever.z);
-    TransformTo(&q, &phys->body, turn);
-    r = q;
-    r.Flip();
-    TransformBankTo(&q, &m, &r);
-    r = q;
-    r.x -= angle;
-    TransformTo(&q, &m, &r);
-    r = q;
-    r.Flip();
-    TransformBankTo(&q, &phys->body, &r);
-    *turn = q;
+    Vec4 sum;
+    sum = Vec3TransformM100(phys->body, *turn);
+    sum.Flip();
+    sum = Vec3TransformBankE100(m, sum);
+    sum.x -= angle;
+    sum = Vec3TransformM100(m, sum);
+    sum.Flip();
+    *turn = Vec3TransformBankE100(phys->body, sum);
 }
 
 /* The record offsets the listings use. */
