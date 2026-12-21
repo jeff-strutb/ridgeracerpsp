@@ -85,6 +85,18 @@ struct SparkRing {
     int head;
     int tail;
     Spark *buf;
+
+    /* The slot after slot i, wrapping at the end of the ring. */
+    int Next(int i)
+    {
+        int n = i + 1;
+        if (n < cap)
+            return n;
+        return n - cap;
+    }
+    Spark *At(int i) { return &buf[i]; }
+    /* Drops the oldest burst. */
+    void DropHead() { head = Next(head); }
 };
 
 /* One car's effects. */
@@ -148,39 +160,41 @@ struct QuadVtx {
 /* @draft 0x032e14 us f_032e14
    WHAT IT DOES: Sets up the effects for the given number of cars with room for the given
    number of sparks: one 64 byte aligned spark buffer, the car records (each with a ring of ten
-   spark bursts, no backfire, no flames), and the three textures. Returns the bytes used. 
-   Remaining: retail keeps the per car stores in the order shown but computes the return value and ring pointer differently (420 vs 392 bytes); not yet compared in detail. */
+   spark bursts, no backfire, no flames), and the three textures. Returns the bytes used. */
 extern "C" int f_032e14(CarFxMgr *m, int ncars, int nsparks)
 {
     int i, j;
+    int sparkBytes = nsparks * 80;
+    int carBytes, bytes;
 
-    m->sparks = f_125c4c(64, nsparks * 80);
+    m->sparks = f_125c4c(64, sparkBytes);
     m->nsparks = nsparks;
     m->m4 = 0;
     m->m8 = 0;
-    m->cars = (CarFx *)f_125c4c(16, ncars * sizeof(CarFx));
+    carBytes = ncars * (int)sizeof(CarFx);
+    bytes = sparkBytes + carBytes;
+    m->cars = (CarFx *)f_125c4c(16, carBytes);
     for (i = 0; i < ncars; i++) {
-        CarFx *e = &m->cars[i];
         SparkRing *r;
-        e->nitroOn = 0;
-        e->backfire = 9;
+        m->cars[i].backfire = 9;
+        m->cars[i].car = 0;
+        m->cars[i].nitroOn = 0;
         m->cars[i].m1275 = 0;
-        e->car = 0;
         m->cars[i].flameIdx = 0;
         for (j = 0; j < 18; j++)
             m->cars[i].flame[j] = 0;
         r = &m->cars[i].ring;
         r->buf = (Spark *)f_125c4c(64, 10 * sizeof(Spark));
         r->cap = 10;
-        r->tail = 0;
         r->head = 0;
+        r->tail = 0;
     }
     m->ncars = ncars;
     m->step = 0;
     D_240614 = f_02347c(0xa000001);
     D_240618 = f_02347c(0xa000002);
     D_24061c = f_02347c(0xa000007);
-    return nsparks * 80 + ncars * sizeof(CarFx);
+    return bytes;
 }
 
 /* @implements 0x032f9c us f_032f9c
@@ -213,12 +227,11 @@ extern "C" unsigned int *f_033be0(CarFxMgr *m, CarFx *e, Spark *s, unsigned int 
 extern "C" unsigned int *f_033e40(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
 extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
 
-static inline int RingNext(SparkRing *r, int i)
+static inline void SetDirection(Vec4 *d, float x, float y, float z)
 {
-    int n = i + 1;
-    if (n < r->cap)
-        return n;
-    return n - r->cap;
+    d->x = x;
+    d->y = y;
+    d->z = z;
 }
 
 /* @draft 0x033034 us f_033034
@@ -227,50 +240,48 @@ static inline int RingNext(SparkRing *r, int i)
    exhaust pipes into world space with their directions (straight back, or splayed for cars
    with twin pipes). Then draws, with the camera's rotation as world matrix, every car's spark
    bursts (advancing and retiring them when the race has stepped), the backfire flashes and the
-   nitro flames, and finally restores the drawing state. 
-   Remaining: first pass at the transcription; control flow follows retail but registers, stack layout and the clamp sequence are not yet compared. */
+   nitro flames, and finally restores the drawing state. */
 extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
 {
     Matrix rot;
     Vec4 dir;
-    int i, k, first;
+    int first;
 
     f_0cdb2c(&rot);
-    for (i = 0; i < m->ncars; i++) {
+    for (int i = 0; i < m->ncars; i++) {
         CarFx *e = &m->cars[i];
         RaceCar *car = e->car;
-        if (car->hidden == 0) {
-            float f;
-            e->faded = 1;
-            f = (car->dist / view->m496 - -0.0f) / -80000.0f;
-            e->fade = f;
-            if (f < 0)
-                e->fade = 0;
-            else if (f > 1.0f)
-                e->fade = 1.0f;
-            else
-                e->faded = 0;
-            e->fade = 1.0f - e->fade;
-            e->alpha = (unsigned int)(e->fade * 115.0f);
-            if (e->backfire < 10 || e->nitroOn) {
-                LoadTransform(&car->mtx);
-                for (k = 0; k < e->car->info->npipes; k++) {
-                    Vec3TransformPoint(&e->pipe[k], &e->car->info->pipe[k]);
-                    if (e->car->flags & 4) {
-                        dir.x = k ? 0.5f : -0.5f;
-                        dir.y = 0;
-                        dir.z = 0.5f;
-                    } else if (e->car->flags & 8) {
-                        dir.x = k ? 0.2f : -0.2f;
-                        dir.y = 0;
-                        dir.z = 0.85f;
-                    } else {
-                        dir.x = 0;
-                        dir.y = 0;
-                        dir.z = 1.0f;
-                    }
-                    Vec3TransformDirection(&e->pipeDir[k], &dir);
+        if (car->hidden)
+            continue;
+        e->faded = 1;
+        float f = (car->dist / view->m496 - -0.0f) / -80000.0f;
+        e->fade = f;
+        if (f < 0)
+            e->fade = 0;
+        else if (f > 1.0f)
+            e->fade = 1.0f;
+        else
+            e->faded = 0;
+        e->fade = 1.0f - e->fade;
+        e->alpha = (unsigned int)(e->fade * 115.0f);
+        if (e->backfire < 10 || e->nitroOn) {
+            LoadTransform(&car->mtx);
+            for (int k = 0; k < e->car->info->npipes; k++) {
+                Vec3TransformPoint(&e->pipe[k], &e->car->info->pipe[k]);
+                if (e->car->flags & 4) {
+                    if (k == 0)
+                        SetDirection(&dir, -0.5f, 0, 0.5f);
+                    else
+                        SetDirection(&dir, 0.5f, 0, 0.5f);
+                } else if (e->car->flags & 8) {
+                    if (k == 0)
+                        SetDirection(&dir, -0.2f, 0, 0.85f);
+                    else
+                        SetDirection(&dir, 0.2f, 0, 0.85f);
+                } else {
+                    SetDirection(&dir, 0, 0, 1.0f);
                 }
+                Vec3TransformDirection(&e->pipeDir[k], &dir);
             }
         }
     }
@@ -295,37 +306,35 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
     *dl++ = 0x3b000000;
     *dl++ = 0x3b000000;
     *dl++ = 0x3b3f8000;
-    for (i = 0; i < m->ncars; i++) {
+    for (int i = 0; i < m->ncars; i++) {
         CarFx *e = &m->cars[i];
-        if (e->car->hidden == 0) {
-            int s = e->ring.head;
-            first = 1;
-            while (s != e->ring.tail) {
-                Spark *p = &e->ring.buf[s];
-                if (m->step) {
-                    if (p->age < 16) {
-                        f_033834(m, p);
-                        p->age++;
-                    } else {
-                        if (s == e->ring.head)
-                            e->ring.head = RingNext(&e->ring, e->ring.head);
-                        s = RingNext(&e->ring, s);
-                        continue;
-                    }
+        if (e->car->hidden)
+            continue;
+        first = 1;
+        for (int s = e->ring.head; s != e->ring.tail; s = e->ring.Next(s)) {
+            Spark *p = e->ring.At(s);
+            if (m->step) {
+                if (p->age < 16) {
+                    f_033834(m, p);
+                    p->age++;
+                } else {
+                    if (s == e->ring.head)
+                        e->ring.DropHead();
+                    continue;
                 }
-                if (!e->faded) {
-                    if (first) {
-                        unsigned int *t = (unsigned int *)&e->car->pos;
-                        *dl++ = 0x3a000009;
-                        *dl++ = ((t[0] >> 8) & 0xffffff) | 0x3b000000;
-                        *dl++ = ((t[1] >> 8) & 0xffffff) | 0x3b000000;
-                        *dl++ = ((t[2] >> 8) & 0xffffff) | 0x3b000000;
-                    }
-                    dl = f_033be0(m, e, p, dl);
-                    first = 0;
-                }
-                s = RingNext(&e->ring, s);
             }
+            if (e->faded)
+                continue;
+            if (first) {
+                unsigned int *t;
+                *dl++ = 0x3a000009;
+                t = (unsigned int *)&e->car->pos;
+                *dl++ = ((t[0] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((t[1] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((t[2] >> 8) & 0xffffff) | 0x3b000000;
+            }
+            dl = f_033be0(m, e, p, dl);
+            first = 0;
         }
     }
     {
@@ -349,7 +358,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
     *dl++ = 0x12000183;
     *dl++ = 0x55ffffff;
     first = 1;
-    for (i = 0; i < m->ncars; i++) {
+    for (int i = 0; i < m->ncars; i++) {
         CarFx *e = &m->cars[i];
         if (e->backfire < 10) {
             if (e->car->hidden == 0 && !e->faded) {
@@ -365,7 +374,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
         }
     }
     first = 1;
-    for (i = 0; i < m->ncars; i++) {
+    for (int i = 0; i < m->ncars; i++) {
         CarFx *e = &m->cars[i];
         if (e->nitroOn && e->car->hidden == 0 && !e->faded) {
             if (first)
@@ -404,78 +413,84 @@ extern "C" void f_033834(CarFxMgr *m, Spark *s)
    WHAT IT DOES: Throws a new burst of sparks from a car, at the given fraction of the way
    between its two rear contact points: four sparks fly along the car's heading, lifted, at
    random spreads, with the ground at the start height. The oldest burst is dropped when the
-   ring is full. 
-   Remaining: the ring push and random spread follow retail; scheduling and register use of the interpolation differ (700 vs 712 bytes). */
+   ring is full. */
 extern "C" void f_033918(CarFxMgr *m, int i, float t)
 {
     CarFx *e = &m->cars[i];
     SparkRing *r = &e->ring;
-    Spark *s = &r->buf[r->tail];
+    Spark *s = r->At(r->tail);
     RaceCar *car;
+    const Vec4 *right, *left;
+    const Matrix *mtx;
     float u, x, y, z;
     Vec4 v;
     int k;
 
-    r->tail = RingNext(r, r->tail);
+    r->tail = r->Next(r->tail);
     if (r->tail == r->head)
-        r->head = RingNext(r, r->head);
+        r->DropHead();
     s->age = 0;
     car = e->car;
+    right = &car->wheelR;
+    left = &car->wheelL;
     u = 1.0f - t;
-    y = (car->wheelR.y * t + car->wheelL.y * u) - car->pos.y;
+    y = (right->y * t + left->y * u) - car->pos.y;
     s->ground = y;
-    z = (car->wheelR.z * t + car->wheelL.z * u) - car->pos.z;
-    x = (car->wheelR.x * t + car->wheelL.x * u) - car->pos.x;
+    z = (right->z * t + left->z * u) - car->pos.z;
+    x = (right->x * t + left->x * u) - car->pos.x;
     v.x = 0;
     v.y = 0;
     v.z = 0;
     v.w = 0;
-    v.x = car->mtx.r[2].x + 0.0f;
-    v.y = car->mtx.r[2].y + 0.5f;
-    v.z = car->mtx.r[2].z + 0.0f;
+    mtx = &car->mtx;
+    v.x = mtx->r[2].x + 0.0f;
+    v.y = mtx->r[2].y + 0.5f;
+    v.z = mtx->r[2].z + 0.0f;
     for (k = 0; k < 4; k++) {
         float dx, dy, dz;
         s->pos[k].x = x;
         s->pos[k].y = y;
         s->pos[k].z = z;
-        dx = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0 * 750.0f;
-        dy = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0 * 750.0f;
-        dz = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0 * 750.0f;
+        dx = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0;
+        dy = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0;
+        dz = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0;
         Vec3Scale(&s->vel[k], &v, 600.0f);
-        s->vel[k].x += dx;
-        s->vel[k].y += dy;
-        s->vel[k].z += dz;
+        s->vel[k].x += dx * 750.0f;
+        s->vel[k].y += dy * 750.0f;
+        s->vel[k].z += dz * 750.0f;
     }
+}
+
+static inline void PutLineEnd(LineVtx *v, unsigned int color, const Vec4 *p)
+{
+    v->color = color;
+    v->x = p->x;
+    v->y = p->y;
+    v->z = p->z;
 }
 
 /* @draft 0x033be0 us f_033be0
    WHAT IT DOES: Draws a burst's four sparks as streaks from their old to their new position,
    bright orange fading to dark red, each drawn five times with small screen offsets to make it
-   thicker. 
-   Remaining: the packed vertex copies and the command loop are not yet compared word by word. */
+   thicker. */
 extern "C" unsigned int *f_033be0(CarFxMgr *m, CarFx *e, Spark *s, unsigned int *dl)
 {
     static const unsigned int ox[5] = { 0x70f0, 0x7100, 0x7110, 0x7100, 0x7100 };
     static const unsigned int oy[5] = { 0x7780, 0x7770, 0x7780, 0x7790, 0x7780 };
+    /* Not used: retail's frame keeps 32 bytes that nothing reads or writes. */
+    Vec4 from, to;
     int k, l;
 
     for (k = 0; k < 4; k++) {
-        LineVtx *v = (LineVtx *)f_021b38(32);
+        LineVtx *v = (LineVtx *)f_021b38(2 * sizeof(LineVtx));
         unsigned int base = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
-        unsigned int addr = ((unsigned int)v & 0xffffff) | 0x01000000;
-        v[0].color = (e->alpha << 24) | 0x236bff;
-        v[0].x = s->pos[k].x;
-        v[0].y = s->pos[k].y;
-        v[0].z = s->pos[k].z;
-        v[1].color = 0x002593ff;
-        v[1].x = s->prev[k].x;
-        v[1].y = s->prev[k].y;
-        v[1].z = s->prev[k].z;
+        PutLineEnd(&v[0], (e->alpha << 24) | 0x236bff, &s->pos[k]);
+        PutLineEnd(&v[1], 0x002593ff, &s->prev[k]);
         *dl++ = base;
         for (l = 0; l < 5; l++) {
             *dl++ = ox[l] | 0x4c000000;
             *dl++ = oy[l] | 0x4d000000;
-            *dl++ = addr;
+            *dl++ = ((unsigned int)v & 0xffffff) | 0x01000000;
             *dl++ = 0x04020002;
         }
     }
@@ -492,89 +507,90 @@ extern "C" void f_033e18(CarFxMgr *m, int i)
         e->backfire = 0;
 }
 
-static inline void PutQuad(QuadVtx *v, float u, float w, const Vec4 *c)
+/* A corner of a camera facing quad, on the plane through the pipe's end. */
+static inline void SetCorner(Vec4 *c, float x, float y)
 {
-    v[0].u = u;
-    v[0].v = w;
-    v[0].x = c[0].x;
-    v[0].y = c[0].y;
-    v[0].z = c[0].z;
+    c->z = 0;
+    c->w = 0;
+    c->x = x;
+    c->y = y;
+}
+
+/* The bits of a float, as a drawing command carries them. */
+static inline unsigned int FloatBits(float f)
+{
+    union {
+        float f;
+        unsigned int u;
+    } bits;
+    bits.f = f;
+    return bits.u;
 }
 
 /* @draft 0x033e40 us f_033e40
    WHAT IT DOES: Draws a car's backfire flash at each exhaust pipe: a camera facing quad
-   showing the animation frame (nine frames on a three by three sheet), faded with distance. 
-   Remaining difference (224/336, 1320 vs 1344 B): the distance words are now float/int
-   unions held in registers (mfc1, no 16-byte array on the stack), which fixed the 160-byte
-   frame; the packed vertices' byte stores are scheduled in another order and retail spills
-   more. Retail stores the zero z/w words of c[] before x/y. */
+   showing the animation frame (nine frames on a three by three sheet), faded with distance. */
 extern "C" unsigned int *f_033e40(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     CarModelInfo *info = e->car->info;
-    float w = info->pipe[0].w;
     float h = info->pipe[1].w;
+    float w = info->pipe[0].w;
     int k;
 
-    c[0].x = -w;
-    c[0].y = h;
-    c[0].z = 0;
-    c[0].w = 0;
-    c[1].x = w;
-    c[1].y = h;
-    c[1].z = 0;
-    c[1].w = 0;
-    c[2].x = -w;
-    c[2].y = -h;
-    c[2].z = 0;
-    c[2].w = 0;
-    c[3].x = w;
-    c[3].y = -h;
-    c[3].z = 0;
-    c[3].w = 0;
+    SetCorner(&c[0], -w, h);
+    SetCorner(&c[1], w, h);
+    SetCorner(&c[2], -w, -h);
+    SetCorner(&c[3], w, -h);
     *dl++ = ((unsigned int)(e->fade * 255.0f) & 0xff) | 0x58000000;
     for (k = 0; k < e->car->info->npipes; k++) {
         Vec4 *p = &e->pipe[k];
-        union { float f; unsigned int u; } dx, dy, dz;
+        unsigned int base, addr;
+        float dx, dy, dz;
         int f, q, r;
         float u, v0;
         QuadVtx *v;
 
-        dx.f = p->x - view->pos.x;
-        dy.f = p->y - view->pos.y;
-        dz.f = p->z - view->pos.z;
+        dx = p->x - view->pos.x;
+        dy = p->y - view->pos.y;
+        dz = p->z - view->pos.z;
         *dl++ = 0x3a000009;
-        *dl++ = ((dx.u >> 8) & 0xffffff) | 0x3b000000;
-        *dl++ = ((dy.u >> 8) & 0xffffff) | 0x3b000000;
-        *dl++ = ((dz.u >> 8) & 0xffffff) | 0x3b000000;
+        *dl++ = ((FloatBits(dx) >> 8) & 0xffffff) | 0x3b000000;
+        *dl++ = ((FloatBits(dy) >> 8) & 0xffffff) | 0x3b000000;
+        *dl++ = ((FloatBits(dz) >> 8) & 0xffffff) | 0x3b000000;
         f = e->backfire;
         q = f / 3;
         r = f - q * 3;
         u = (float)r * (1.0f / 3.0f);
         v0 = (float)q * (1.0f / 3.0f);
         v = (QuadVtx *)f_021b38(80);
-        v[0].u = u;
-        v[0].v = v0;
-        v[0].x = c[0].x;
-        v[0].y = c[0].y;
-        v[0].z = c[0].z;
-        v[1].u = u + (1.0f / 3.0f);
-        v[1].v = v0;
-        v[1].x = c[1].x;
-        v[1].y = c[1].y;
-        v[1].z = c[1].z;
-        v[2].u = u;
-        v[2].v = v0 + (1.0f / 3.0f);
-        v[2].x = c[2].x;
-        v[2].y = c[2].y;
-        v[2].z = c[2].z;
-        v[3].u = u + (1.0f / 3.0f);
-        v[3].v = v0 + (1.0f / 3.0f);
-        v[3].x = c[3].x;
-        v[3].y = c[3].y;
-        v[3].z = c[3].z;
-        *dl++ = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
-        *dl++ = ((unsigned int)v & 0xffffff) | 0x01000000;
+        base = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
+        addr = ((unsigned int)v & 0xffffff) | 0x01000000;
+        v->x = c[0].x;
+        v->y = c[0].y;
+        v->z = c[0].z;
+        v->u = u;
+        v->v = v0;
+        v++;
+        v->x = c[1].x;
+        v->y = c[1].y;
+        v->z = c[1].z;
+        v->u = u + (1.0f / 3.0f);
+        v->v = v0;
+        v++;
+        v->x = c[2].x;
+        v->y = c[2].y;
+        v->z = c[2].z;
+        v->u = u;
+        v->v = v0 + (1.0f / 3.0f);
+        v++;
+        v->x = c[3].x;
+        v->y = c[3].y;
+        v->z = c[3].z;
+        v->u = u + (1.0f / 3.0f);
+        v->v = v0 + (1.0f / 3.0f);
+        *dl++ = base;
+        *dl++ = addr;
         *dl++ = 0x04040004;
     }
     return dl;
@@ -620,36 +636,23 @@ extern "C" void f_03442c(CarFxMgr *m, int i)
    leaves each pipe along the pipe's direction at a random speed scaled by the nitro size, and
    every live particle slows and moves on and ages one frame (eighteen frames, two per picture
    of a three by three sheet). Each live particle is drawn as a camera facing quad at its pipe,
-   faded with distance and scaled by the nitro size. 
-   Remaining: first pass at the transcription; register and stack slot use differ throughout. */
+   faded with distance and scaled by the nitro size. */
 extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     Vec4 tmp;
     CarModelInfo *info;
-    int idx = (e->flameIdx + 1) % 18 & 0xff;
+    unsigned char idx = (e->flameIdx + 1) % 18;
     float w, h;
     int k, j;
 
     info = e->car->info;
-    w = info->pipe[0].w;
     h = info->pipe[1].w;
-    c[0].x = -w;
-    c[0].y = h;
-    c[0].z = 0;
-    c[0].w = 0;
-    c[1].x = w;
-    c[1].y = h;
-    c[1].z = 0;
-    c[1].w = 0;
-    c[2].x = -w;
-    c[2].y = -h;
-    c[2].z = 0;
-    c[2].w = 0;
-    c[3].x = w;
-    c[3].y = -h;
-    c[3].z = 0;
-    c[3].w = 0;
+    w = info->pipe[0].w;
+    SetCorner(&c[0], -w, h);
+    SetCorner(&c[1], w, h);
+    SetCorner(&c[2], -w, -h);
+    SetCorner(&c[3], w, -h);
     if (m->step) {
         e->flame[idx] = 0;
         e->flameIdx = idx;
@@ -666,7 +669,8 @@ extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned in
             int n = (j + idx) % 18;
             signed char *fr = &e->flame[n];
             Vec4 *pos, *vel;
-            unsigned int *t = (unsigned int *)&tmp;
+            unsigned int base, addr;
+            float dx, dy, dz;
             int f, q, r;
             float u, v0;
             QuadVtx *v;
@@ -677,10 +681,13 @@ extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned in
             vel = &e->flameVel[k][n];
             Vec3Add(&tmp, pos, &e->pipe[k]);
             Vec3Sub(&tmp, &tmp, &view->pos);
+            dx = tmp.x;
+            dy = tmp.y;
+            dz = tmp.z;
             *dl++ = 0x3a000009;
-            *dl++ = ((t[0] >> 8) & 0xffffff) | 0x3b000000;
-            *dl++ = ((t[1] >> 8) & 0xffffff) | 0x3b000000;
-            *dl++ = ((t[2] >> 8) & 0xffffff) | 0x3b000000;
+            *dl++ = ((FloatBits(dx) >> 8) & 0xffffff) | 0x3b000000;
+            *dl++ = ((FloatBits(dy) >> 8) & 0xffffff) | 0x3b000000;
+            *dl++ = ((FloatBits(dz) >> 8) & 0xffffff) | 0x3b000000;
             *dl++ = ((unsigned int)(e->nitro * 255.0f * e->fade) & 0xff) | 0x58000000;
             f = *fr / 2;
             q = f / 3;
@@ -688,28 +695,33 @@ extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned in
             u = (float)r * (1.0f / 3.0f);
             v0 = (float)q * (1.0f / 3.0f);
             v = (QuadVtx *)f_021b38(80);
-            v[0].u = u;
-            v[0].v = v0;
-            v[0].x = c[0].x;
-            v[0].y = c[0].y;
-            v[0].z = c[0].z;
-            v[1].u = u + (1.0f / 3.0f);
-            v[1].v = v0;
-            v[1].x = c[1].x;
-            v[1].y = c[1].y;
-            v[1].z = c[1].z;
-            v[2].u = u;
-            v[2].v = v0 + (1.0f / 3.0f);
-            v[2].x = c[2].x;
-            v[2].y = c[2].y;
-            v[2].z = c[2].z;
-            v[3].u = u + (1.0f / 3.0f);
-            v[3].v = v0 + (1.0f / 3.0f);
-            v[3].x = c[3].x;
-            v[3].y = c[3].y;
-            v[3].z = c[3].z;
-            *dl++ = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
-            *dl++ = ((unsigned int)v & 0xffffff) | 0x01000000;
+            base = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
+            addr = ((unsigned int)v & 0xffffff) | 0x01000000;
+            v->x = c[0].x;
+            v->y = c[0].y;
+            v->z = c[0].z;
+            v->u = u;
+            v->v = v0;
+            v++;
+            v->x = c[1].x;
+            v->y = c[1].y;
+            v->z = c[1].z;
+            v->u = u + (1.0f / 3.0f);
+            v->v = v0;
+            v++;
+            v->x = c[2].x;
+            v->y = c[2].y;
+            v->z = c[2].z;
+            v->u = u;
+            v->v = v0 + (1.0f / 3.0f);
+            v++;
+            v->x = c[3].x;
+            v->y = c[3].y;
+            v->z = c[3].z;
+            v->u = u + (1.0f / 3.0f);
+            v->v = v0 + (1.0f / 3.0f);
+            *dl++ = base;
+            *dl++ = addr;
             *dl++ = 0x04040004;
             if (m->step && k == 0)
                 (*fr)++;
