@@ -64,7 +64,7 @@ static inline void PutColour(unsigned char *d, unsigned int c)
     d[1] = c >> 8;
 }
 
-/* @draft 0x026ffc us f_026ffc
+/* @draft 0x026ffc us DrawLightTrails
    WHAT IT DOES: Draws and records the car's light trails. For every lamp that has not faded
    out it builds a triangle strip through the recorded steps, newest first, stopping at an
    empty step: both ends of the lamp are taken through each step's matrix, and the alpha ramps
@@ -74,7 +74,7 @@ static inline void PutColour(unsigned char *d, unsigned int c)
    the viewer (full up to 10000 units, fading out from 10000 to 100000, off when behind or when
    the car is hidden) and by which way it faces (front lamps when facing the viewer, rear lamps
    when facing away), and the matrix is kept. Returns the end of the GE list. */
-unsigned int *f_026ffc(LightTable *t, const Mat *m, signed char visible, unsigned int *p)
+unsigned int *DrawLightTrails(LightTable *t, const Mat *m, signed char visible, unsigned int *p)
 {
     LightStep *s;
     unsigned int i;
@@ -178,11 +178,11 @@ unsigned int *f_026ffc(LightTable *t, const Mat *m, signed char visible, unsigne
     return p;
 }
 
-/* @implements 0x027524 us f_027524
+/* @implements 0x027524 us BeginLightTrails
    WHAT IT DOES: Writes the GE state for drawing the light trails: identity view and world
    matrices, then depth, culling, texturing and lighting off, additive blending with alpha, and
    blending on, followed by the common trail state (WriteDitherAlternating). Returns the end of the list. */
-unsigned int *f_027524(unsigned int *p)
+unsigned int *BeginLightTrails(unsigned int *p)
 {
     *p = 0x3c000000;
     p++;
@@ -255,11 +255,11 @@ unsigned int *f_027524(unsigned int *p)
     return WriteDitherAlternating(p);
 }
 
-/* @implements 0x02769c us f_02769c
+/* @implements 0x02769c us EndLightTrails
    WHAT IT DOES: Ends the light trails' drawing: uploads the given view matrix again (if any),
    writes the depth mask command and the common closing state (WriteDither). Returns the end of
    the list. */
-unsigned int *f_02769c(unsigned int *p, const Mat *v)
+unsigned int *EndLightTrails(unsigned int *p, const Mat *v)
 {
     if (v) {
         *p = 0x3c000000;

@@ -40,7 +40,7 @@ void f_0a6fac(void *m);
 void CCarModelC1Ev(void *m);
 void SetIdentityTransform(void);
 void PaintCarPalette(void *res, int r, int g, int b);
-void f_100ef8(void *car);
+void ResetWheelEffects(void *car) __asm__("_Z17ResetWheelEffectsP7RaceCar");
 }
 
 /* A table of the game database (made elsewhere). */
@@ -180,7 +180,7 @@ struct CMotion {
 /* The car's hit state, set up from its hit model. */
 struct CHit {
     char m0[264];
-    void f_0b1ba8(void *hit, int type);
+    void SelectOutline(void *hit, int type) __asm__("SelectOutline");
 };
 
 /* The car model's renderer part, as far as this file reads it. */
@@ -660,14 +660,14 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("EffectType", name.rec, 0, 0), s_cellSizeByte);
     hit = 0;
     m2124 = g_cellValue[0];
-    f_100ef8(this);
+    ResetWheelEffects(this);
 }
 
 /* @implements 0x0ed568 us _ZN3Car13CCarBufferPSP13SetupHitStateEv
    WHAT IT DOES: Sets up the hit state from the hit model for the car's type. */
 void CCarBufferPSP::SetupHitState()
 {
-    hitState.f_0b1ba8(hit, carType);
+    hitState.SelectOutline(hit, carType);
 }
 
 /* @draft 0x0ed58c us _ZN3Car13CCarBufferPSP13LoadResourcesEv

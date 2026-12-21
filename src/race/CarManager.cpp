@@ -48,13 +48,13 @@ struct CarModel {
     char table[709];
     signed char m2725;
     signed char m2726;
-    signed char m2727;
+    signed char hiddenBits;
     signed char m2728;
-    void f_01ed64(Mat *world);
-    void f_01ee78();
-    void f_01ee98();
-    void f_01eebc(int arg);
-    void f_01eee4();
+    void UpdateWorldMatrix(Mat *world) __asm__("_ZN9CCarModel17UpdateWorldMatrixEP3Mat");
+    void Draw() __asm__("_ZN9CCarModel4DrawEv");
+    void DrawFirstPass() __asm__("_ZN9CCarModel13DrawFirstPassEv");
+    void DrawFaded(int arg) __asm__("_ZN9CCarModel9DrawFadedEi");
+    void StepLights() __asm__("_ZN9CCarModel10StepLightsEv");
     unsigned int *f_01f2f0(unsigned int *list);
 };
 
@@ -63,13 +63,13 @@ unsigned int *f_0251b4(unsigned int *p);
 unsigned int *f_025264(unsigned int *p);
 unsigned int *f_025068(unsigned int *p);
 unsigned int *f_025190(unsigned int *p);
-unsigned int *f_027524(unsigned int *p);
-unsigned int *f_02769c(unsigned int *p, const Mat *v);
+unsigned int *BeginLightTrails(unsigned int *p);
+unsigned int *EndLightTrails(unsigned int *p, const Mat *v);
 unsigned int *f_01f264(View *v, unsigned int *p);
 unsigned int *f_01f9a0(unsigned int *p);
-unsigned int *f_026ffc(void *t, const Mat *m, signed char visible, unsigned int *p);
-void f_026e5c(void *res);
-void f_026efc(void *table);
+unsigned int *DrawLightTrails(void *t, const Mat *m, signed char visible, unsigned int *p);
+void ApplyPalettes(void *res);
+void ResetLights(void *table);
 void f_0cb358(Model *m, unsigned int colour);
 int f_0cc8c8(View *view, Vec4 *pos, float r);
 void f_0e6854(void);
@@ -113,10 +113,10 @@ public:
     int f_0ca814(int count);
     void f_0ca98c();
     void f_0caa5c(int i, CarModel *car, int kind, const char *name);
-    void f_0caab4(CarSwitch *sw);
+    void StepCarLights(CarSwitch *sw);
     void SortEntriesByDepth(int lo, int hi);
-    void f_0cac40();
-    unsigned int *f_0cac88(int flags, View *view, unsigned int *dl);
+    void SortCars();
+    unsigned int *DrawCars(int flags, View *view, unsigned int *dl);
     unsigned int *f_0cb114(View *view, unsigned int *dl);
     unsigned int *f_0cb2ac(int flags, View *view, unsigned int *dl);
 
@@ -179,15 +179,15 @@ void CCarManager::f_0caa5c(int i, CarModel *car, int kind, const char *name)
     }
 }
 
-/* @implements 0x0caab4 us f_0caab4
+/* @implements 0x0caab4 us _ZN11CCarManager13StepCarLightsEP9CarSwitch
    WHAT IT DOES: Steps every car's lights for the frame and, when the given switch is on,
    updates its light trails. */
-void CCarManager::f_0caab4(CarSwitch *sw)
+void CCarManager::StepCarLights(CarSwitch *sw)
 {
     for (int i = 0; i < n; i++) {
-        entries[i].car->f_01eee4();
+        entries[i].car->StepLights();
         if (sw && sw->on)
-            f_026efc(entries[i].car->table);
+            ResetLights(entries[i].car->table);
     }
 }
 
@@ -216,23 +216,23 @@ void CCarManager::SortEntriesByDepth(int lo, int hi)
     SortEntriesByDepth(last + 1, hi);
 }
 
-/* @implements 0x0cac40 us f_0cac40
+/* @implements 0x0cac40 us _ZN11CCarManager8SortCarsEv
    WHAT IT DOES: Takes each car's distance as its key and sorts the entry pointers by it. */
-void CCarManager::f_0cac40()
+void CCarManager::SortCars()
 {
     for (int i = 0; i < n; i++)
         entries[i].key = entries[i].car->model.world.m[14];
     SortEntriesByDepth(0, n - 1);
 }
 
-/* @draft 0x0cac88 us f_0cac88
+/* @draft 0x0cac88 us _ZN11CCarManager8DrawCarsEiP4ViewPj
    WHAT IT DOES: Draws every car for the frame; the flag bits are 1: leave the player kind
    out, 2: leave the player kind's light trails out, 4: draw the third kind's second pass only
    when close. It loads the depth scale into the vector unit and gives each visible car the
    depth range command; then, with the stencil state, draws each car that is inside the view
    (hidden ones are marked) with a colour that fades with distance, then the light trails of the
    cars, then the lamp flares. Returns the end of the list. */
-unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
+unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
 {
     Vec4 k = { -32768.0f, 32767.0f, 500.0f, 0.0f };
     int i;
@@ -245,7 +245,7 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
         car = entries[i].car;
         Model *m = &car->model;
         const Mat *w = &m->world;
-        if (car->m2727)
+        if (car->hiddenBits)
             continue;
         unsigned int depth;
         __asm__ volatile(VFPU_BEGIN
@@ -270,11 +270,11 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
         int two = 2;
         e = order[i];
         car = e->car;
-        if (car->m2727)
+        if (car->hiddenBits)
             continue;
         if (!car->m2728) {
             if (!f_0cc8c8(view, &car->model.box, 2500.0f)) {
-                car->m2727 = two;
+                car->hiddenBits = two;
                 continue;
             }
         }
@@ -305,30 +305,30 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
         Model *m = &car->model;
         f_0cb358(m, col);
         m->dl = dl;
-        car->f_01ee98();
+        car->DrawFirstPass();
         dl = m->dl;
     }
     dl = f_025068(f_025264(dl));
     for (i = 0; i < n; i++) {
         e = order[i];
         car = e->car;
-        if (car->m2727)
+        if (car->hiddenBits)
             continue;
         if (e->kind == 0 && (flags & 1))
             continue;
         Model *m = &car->model;
         m->dl = dl;
-        f_026e5c(car->res);
+        ApplyPalettes(car->res);
         if (order[i]->kind != 2) {
-            car->f_01ee78();
+            car->Draw();
         } else {
             int fade = 128;
             if (!(flags & 4) || (int)(car->model.world.m[14] / view->scale) < -1899)
-                car->f_01eebc(fade);
+                car->DrawFaded(fade);
         }
         dl = m->dl;
     }
-    dl = f_027524(f_025190(dl));
+    dl = BeginLightTrails(f_025190(dl));
     for (i = 0; i < n; i++) {
         e = order[i];
         car = e->car;
@@ -337,16 +337,16 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
         if (e->kind == 2)
             continue;
         const Mat *w = &car->model.world;
-        if (car->m2727)
-            dl = f_026ffc(car->table, 0, 0, dl);
+        if (car->hiddenBits)
+            dl = DrawLightTrails(car->table, 0, 0, dl);
         else
-            dl = f_026ffc(car->table, w, car->m2725, dl);
+            dl = DrawLightTrails(car->table, w, car->m2725, dl);
     }
-    dl = f_01f264(view, f_02769c(dl, &view->view));
+    dl = f_01f264(view, EndLightTrails(dl, &view->view));
     for (i = 0; i < n; i++) {
         e = order[i];
         car = e->car;
-        if (car->m2727)
+        if (car->hiddenBits)
             continue;
         if (e->kind == 0 && (flags & 1))
             continue;
@@ -367,13 +367,13 @@ unsigned int *CCarManager::f_0cb114(View *view, unsigned int *dl)
     for (int i = n - 1; i >= 0; i--) {
         int rival = 2;
         CarModel *car = order[i]->car;
-        if ((unsigned char)car->m2727 & 1)
+        if ((unsigned char)car->hiddenBits & 1)
             continue;
         if (order[i]->kind == 0)
             continue;
-        car->f_01ed64(&view->view);
+        car->UpdateWorldMatrix(&view->view);
         if (!f_0cc8c8(view, &car->model.box, 2500.0f)) {
-            car->m2727 = rival;
+            car->hiddenBits = rival;
             continue;
         }
         int level = 0;
@@ -388,13 +388,13 @@ unsigned int *CCarManager::f_0cb114(View *view, unsigned int *dl)
         Model *m = &car->model;
         f_0cb358(m, 0);
         m->dl = dl;
-        f_026e5c(car->res);
+        ApplyPalettes(car->res);
         if (order[i]->kind != rival) {
-            car->f_01ee78();
+            car->Draw();
         } else {
             float sc = view->scale;
             if ((int)(car->model.world.m[14] / sc) < -1499)
-                car->f_01eebc(128);
+                car->DrawFaded(128);
         }
         dl = m->dl;
     }
@@ -411,7 +411,7 @@ unsigned int *CCarManager::f_0cb2ac(int flags, View *view, unsigned int *dl)
     for (int i = 0; i < n; i++) {
         if (order[i]->kind == 0)
             continue;
-        if (order[i]->car->m2727)
+        if (order[i]->car->hiddenBits)
             continue;
         dl = order[i]->name.f_0e6b88(view, &order[i]->car->model.box, dl);
     }

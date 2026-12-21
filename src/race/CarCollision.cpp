@@ -7,7 +7,7 @@
 
 extern "C" {
 void WrapAngleSplitTurn(void *a);
-void f_09b394(int angle, float *x, float *y);
+void RotatePair(int angle, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
 float Atan2Poly(float z, float x);
 float TanPoly(float a);
 float Vec3LengthInl(const void *v);
@@ -17,7 +17,7 @@ void *Vec3AddSelf(void *d, const void *b);
 void *Vec3SubSelf(void *d, const void *b);
 void *Vec3ScaleSelf(void *d, float s);
 float sqrtf(float);
-int f_0c67e8(struct Car *a, struct Car *b, int mode);
+int CollideCarPair(struct Car *a, struct Car *b, int mode);
 }
 
 static inline float FAbs(float x)
@@ -123,34 +123,34 @@ struct CarModel {
 
 struct Car {
     char pad0[76];
-    int m76;
+    int active;
     unsigned char m80 : 1;
     char pad81[47];
-    int m128;
+    int hidden;
     char pad132[12];
-    Vec4 m144;
-    Vec4 m160;
+    Vec4 pos;
+    Vec4 velocity;
     char pad176[1920 - 176];
-    Vec4 m1920;
-    Vec4 m1936;
-    int m1952;
+    Vec4 pushSum;
+    Vec4 push;
+    int carHit;
     int pad1956;
-    float m1960;
-    float m1964;
+    float carHitAngle;
+    float carHitDamage;
     char pad1968[2136 - 1968];
-    float m2136;
+    float heading;
     char pad2140[2752 - 2140];
-    CarModel *m2752;
+    CarModel *model;
 
     bool HitFull() const { return !m80; }
 };
 
-/* @implements 0x0c66f4 us f_0c66f4
+/* @implements 0x0c66f4 us BuildCarOutline
    WHAT IT DOES: Writes the outline points of a car's hit model (at +112 of the model record)
    into out as world vectors: each point (x, 0, z, 1) is turned about the vertical axis by
    the angle at *ang and then moved by the vector at pos. The position is added through float
    pointers, as retail does. */
-extern "C" void f_0c66f4(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
+extern "C" void BuildCarOutline(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
 {
     HitModel *h = &m->hit;
     int i;
@@ -162,7 +162,7 @@ extern "C" void f_0c66f4(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
         o->z = pz;
         o->w = 1.0f;
         Angle a(*ang);
-        f_09b394(*(int *)&a, &o->z, &o->x);
+        RotatePair(*(int *)&a, &o->z, &o->x);
         float *of = &o->x;
         float *pf = &pos->x;
         of[0] += pf[0];
@@ -171,7 +171,7 @@ extern "C" void f_0c66f4(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
     }
 }
 
-/* @draft 0x0c67e8 us f_0c67e8
+/* @draft 0x0c67e8 us CollideCarPair
    WHAT IT DOES: Tests the outlines of two cars against each other. The cars' positions (with
    their pending push at +1936) give the distance between them: beyond the sum of the two
    bounding radii there is no hit, and below 1 the cars are moved apart by 10 each so the
@@ -189,7 +189,7 @@ extern "C" void f_0c66f4(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
    from the other; each gets a turn angle (+1960) from its contact point and a strength
    (+1964) of its push times 0.01. Returns 1 on a hit (and sets the hit flag at +1952 of both
    when an edge crossed), 0 otherwise. */
-extern "C" int f_0c67e8(Car *a, Car *b, int mode)
+extern "C" int CollideCarPair(Car *a, Car *b, int mode)
 {
     Range boxA, boxB;
     V2 side, prod;
@@ -200,18 +200,18 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     short i, j;
 
     if (a->HitFull() && b->HitFull()) {
-        ha = &a->m2752->hit;
-        hb = &b->m2752->hit;
+        ha = &a->model->hit;
+        hb = &b->model->hit;
     } else {
-        ha = (HitModel *)a->m2752;
-        hb = (HitModel *)b->m2752;
+        ha = (HitModel *)a->model;
+        hb = (HitModel *)b->model;
     }
     short nA = ha->count;
     short nB = hb->count;
-    float yawA = a->m2136;
-    float yawB = b->m2136;
-    Vec3AddInl(&pa, &a->m144, &a->m1936);
-    Vec3AddInl(&pb, &b->m144, &b->m1936);
+    float yawA = a->heading;
+    float yawB = b->heading;
+    Vec3AddInl(&pa, &a->pos, &a->push);
+    Vec3AddInl(&pb, &b->pos, &b->push);
     Vec3SubInl(&d, &pb, &pa);
     if (ha->radius + hb->radius < Vec3LengthInl(&d))
         return 0;
@@ -226,14 +226,14 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     for (i = 0; i < nA; i++) {
         u = ha->pt[i];
         Angle ang(-yawA);
-        f_09b394(*(int *)&ang, &u.x, &u.z);
+        RotatePair(*(int *)&ang, &u.x, &u.z);
         ax[i] = u.x;
         az[i] = u.z;
     }
     for (j = 0; j < nB; j++) {
         u = hb->pt[j];
         Angle ang(-yawB);
-        f_09b394(*(int *)&ang, &u.x, &u.z);
+        RotatePair(*(int *)&ang, &u.x, &u.z);
         bx[j] = u.x + d.x;
         bz[j] = u.z + d.z;
     }
@@ -293,8 +293,8 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
                     continue;
             }
             hit = 1;
-            a->m1952 = hit;
-            b->m1952 = hit;
+            a->carHit = hit;
+            b->carHit = hit;
             i = nA;
             j = nB;
         }
@@ -317,7 +317,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         u.x = ax[i];
         u.z = az[i];
         Angle ang(theta);
-        f_09b394(*(int *)&ang, &u.x, &u.z);
+        RotatePair(*(int *)&ang, &u.x, &u.z);
         ax[i] = u.x;
         az[i] = u.z;
     }
@@ -325,7 +325,7 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         u.x = bx[i];
         u.z = bz[i];
         Angle ang(theta);
-        f_09b394(*(int *)&ang, &u.x, &u.z);
+        RotatePair(*(int *)&ang, &u.x, &u.z);
         bx[i] = u.x;
         bz[i] = u.z;
     }
@@ -369,18 +369,18 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
             u.x = ax[i];
             u.z = az[i];
             Angle backU(-theta);
-            f_09b394(*(int *)&backU, &u.x, &u.z);
+            RotatePair(*(int *)&backU, &u.x, &u.z);
             v.x = ax[i];
             v.z = az[i] - depth;
             Angle backV(-theta);
-            f_09b394(*(int *)&backV, &v.x, &v.z);
+            RotatePair(*(int *)&backV, &v.x, &v.z);
             e = u - v;
             u.x -= d.x;
             u.z -= d.z;
             Angle toB(yawB);
-            f_09b394(*(int *)&toB, &u.x, &u.z);
+            RotatePair(*(int *)&toB, &u.x, &u.z);
             Angle toA(yawA);
-            f_09b394(*(int *)&toA, &v.x, &v.z);
+            RotatePair(*(int *)&toA, &v.x, &v.z);
             float size = FAbs(depth);
             if (best < size) {
                 best = size;
@@ -425,18 +425,18 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
             u.x = bx[i];
             u.z = bz[i];
             Angle backU(-theta);
-            f_09b394(*(int *)&backU, &u.x, &u.z);
+            RotatePair(*(int *)&backU, &u.x, &u.z);
             v.x = bx[i];
             v.z = bz[i] - depth;
             Angle backV(-theta);
-            f_09b394(*(int *)&backV, &v.x, &v.z);
+            RotatePair(*(int *)&backV, &v.x, &v.z);
             e = v - u;
             v.x -= d.x;
             v.z -= d.z;
             Angle toA(yawA);
-            f_09b394(*(int *)&toA, &u.x, &u.z);
+            RotatePair(*(int *)&toA, &u.x, &u.z);
             Angle toB(yawB);
-            f_09b394(*(int *)&toB, &v.x, &v.z);
+            RotatePair(*(int *)&toB, &v.x, &v.z);
             float size = FAbs(depth);
             if (best < size) {
                 best = size;
@@ -463,8 +463,8 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         out *= ha->radius + hb->radius;
     }
     /* The faster car takes the larger share. */
-    Vec4 ca = a->m160;
-    Vec4 cb = b->m160;
+    Vec4 ca = a->velocity;
+    Vec4 cb = b->velocity;
     Vec4 dc;
     Vec3SubInl(&dc, &cb, &ca);
     float la = Vec3LengthInl(&ca);
@@ -485,10 +485,10 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     ratio = ratio < 1.0f ? ratio : 1.0f;
     ratio = -1.0f < ratio ? ratio : -1.0f;
     float share = ratio * 0.5 + 0.5;
-    a->m1936.SetFlat(out.x, out.z);
-    b->m1936.SetFlat(-out.x, -out.z);
-    Vec3ScaleSelf(&a->m1936, share);
-    Vec3ScaleSelf(&b->m1936, 1.0f - share);
+    a->push.SetFlat(out.x, out.z);
+    b->push.SetFlat(-out.x, -out.z);
+    Vec3ScaleSelf(&a->push, share);
+    Vec3ScaleSelf(&b->push, 1.0f - share);
     /* The part of the difference that runs across the hit edge. */
     if (edgeOfB) {
         i = (bestB + 1) % nB;
@@ -496,14 +496,14 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         v = hb->pt[i];
         e = v - u;
         Angle turn(-yawB);
-        f_09b394(*(int *)&turn, &e.x, &e.z);
+        RotatePair(*(int *)&turn, &e.x, &e.z);
     } else {
         i = (bestA + 1) % nA;
         u = ha->pt[bestA];
         v = ha->pt[i];
         e = u - v;
         Angle turn(-yawA);
-        f_09b394(*(int *)&turn, &e.x, &e.z);
+        RotatePair(*(int *)&turn, &e.x, &e.z);
     }
     float edge = Atan2Poly(e.z, e.x);
     Vec4 across;
@@ -512,25 +512,25 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     across.z = dc.z;
     across.w = 1.0f;
     Angle along(edge);
-    f_09b394(*(int *)&along, &across.z, &across.x);
+    RotatePair(*(int *)&along, &across.z, &across.x);
     across.x = 0.0f;
     Angle back(-edge);
-    f_09b394(*(int *)&back, &across.z, &across.x);
-    Vec3AddSelf(&a->m1920, &across);
-    Vec3SubSelf(&b->m1920, &across);
-    a->m1960 = -Atan2Poly(contactA.x, -contactA.z);
-    b->m1960 = -Atan2Poly(contactB.x, -contactB.z);
-    a->m1964 = Vec3LengthInl(&a->m1920) * 0.01f;
-    b->m1964 = Vec3LengthInl(&b->m1920) * 0.01f;
+    RotatePair(*(int *)&back, &across.z, &across.x);
+    Vec3AddSelf(&a->pushSum, &across);
+    Vec3SubSelf(&b->pushSum, &across);
+    a->carHitAngle = -Atan2Poly(contactA.x, -contactA.z);
+    b->carHitAngle = -Atan2Poly(contactB.x, -contactB.z);
+    a->carHitDamage = Vec3LengthInl(&a->pushSum) * 0.01f;
+    b->carHitDamage = Vec3LengthInl(&b->pushSum) * 0.01f;
     return 1;
 }
 
-/* @implements 0x0c7dc4 us f_0c7dc4
+/* @implements 0x0c7dc4 us CollideCars
    WHAT IT DOES: Tests every pair of the cars that are in play (the model pointer set and the
    state not 1). First it clears each car's push vectors and hit flag, remembering which cars
    had the flag. Then each pair is run through the outline test, and a hit stores its result
    in both cars. Last, cars that had the flag keep their accumulated push without its height. */
-extern "C" void f_0c7dc4(int n, Car **cars)
+extern "C" void CollideCars(int n, Car **cars)
 {
     int had[12];
     Vec4 v;
@@ -543,20 +543,20 @@ extern "C" void f_0c7dc4(int n, Car **cars)
         v.y = 0.0f;
         v.z = 0.0f;
         v.w = 0.0f;
-        c->m1936 = v;
-        had[i] = c->m1952;
-        c->m1952 = 0;
+        c->push = v;
+        had[i] = c->carHit;
+        c->carHit = 0;
         v.x = 0.0f;
         v.y = 0.0f;
         v.z = 0.0f;
         v.w = 0.0f;
-        c->m1920 = v;
+        c->pushSum = v;
     }
     m = 0;
     for (i = 0; i < n; i++) {
-        if (!cars[i]->m76)
+        if (!cars[i]->active)
             continue;
-        if (cars[i]->m128 == 1)
+        if (cars[i]->hidden == 1)
             continue;
         list[m++] = cars[i];
     }
@@ -564,10 +564,10 @@ extern "C" void f_0c7dc4(int n, Car **cars)
         for (j = m - 1; j > i; j--) {
             if (i == j)
                 continue;
-            int r = f_0c67e8(list[i], list[j], 0);
+            int r = CollideCarPair(list[i], list[j], 0);
             if (r) {
-                list[i]->m1952 = r;
-                list[j]->m1952 = r;
+                list[i]->carHit = r;
+                list[j]->carHit = r;
             }
         }
     }
@@ -578,10 +578,10 @@ extern "C" void f_0c7dc4(int n, Car **cars)
     for (i = 0; i < n; i++) {
         if (had[i]) {
             Car *c = cars[i];
-            Vec4 *p = &c->m1920;
+            Vec4 *p = &c->pushSum;
             v = *p;
             v.y = 0.0f;
-            c->m1920 = v;
+            c->pushSum = v;
         }
     }
 }

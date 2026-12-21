@@ -71,16 +71,17 @@ struct Particle {
 
 class CParticles {
 public:
-    void f_0321ec(const Vec4 *pos, unsigned int color);
+    void EmitSmoke(const Vec4 *pos, unsigned int color)
+        __asm__("_ZN10CParticles9EmitSmokeEPK4Vec4i");
 };
 
 struct CarFxMgr;
 extern "C" {
-void f_033918(CarFxMgr *m, int i, float t);
-void f_033e18(CarFxMgr *m, int i);
-void f_034380(CarFxMgr *m, int i);
-void f_034410(CarFxMgr *m, int i, float s);
-void f_03442c(CarFxMgr *m, int i);
+void CarEffectsThrowSparks(CarFxMgr *m, int i, float t);
+void CarEffectsBackfire(CarFxMgr *m, int i);
+void CarEffectsNitroOn(CarFxMgr *m, int i);
+void CarEffectsSetNitroSize(CarFxMgr *m, int i, float s);
+void CarEffectsNitroOff(CarFxMgr *m, int i);
 }
 
 /* The race effects: smoke particles first, the car flame effects at +44. */
@@ -95,24 +96,24 @@ public:
     char m0[44];
     char m44[1];
 };
-extern CRaceEffects D_2402e0;
+extern CRaceEffects g_raceEffects;
 
 /* What a surface throws up, one record per surface type: smoke, skid marks, nitro flames,
    dust. */
 struct Surface {
     unsigned char smoke, skid, flame, dust;
 };
-extern Surface D_1d5e28[];
+extern Surface g_surfaceEffects[];
 
 /* The tuning: the speed below which nothing is thrown, the slide above which the rear wheels
    smoke, the distance between smoke puffs and between dust puffs, the distance between
    exhaust puffs on the grid, and the slide above which a wheel leaves a skid mark. */
-extern float D_1d1b34;
-extern float D_1d1b38;
-extern float D_1d1b3c;
-extern float D_1d1b40;
-extern float D_1d1b44;
-extern float D_1d1bdc;
+extern float g_wheelEffectMinSpeed;
+extern float g_smokeMinSlide;
+extern float g_smokePuffDistance;
+extern float g_dustPuffDistance;
+extern float g_exhaustPuffDistance;
+extern float g_skidMinSlide;
 
 /* The course light colour that tints the smoke, and where the course keeps it. */
 struct Col3 {
@@ -123,7 +124,7 @@ struct MapMgr {
     Col3 smoke;
 };
 extern MapMgr g_mapManager;
-extern Col3 D_27f15c;
+extern Col3 g_smokeTint;
 
 /* The parts of a race car this file reads and keeps. */
 struct RaceCar {
@@ -177,37 +178,37 @@ static __inline__ void Copy(Col3 *d, const Col3 *s)
 #define FLAMES(c, idx)                                    \
     do {                                                  \
         if ((c)->boostState == 1)                         \
-            f_034380(D_2402e0.fx(), idx);                 \
+            CarEffectsNitroOn(g_raceEffects.fx(), idx);                 \
         else if ((c)->boostState == 2)                    \
-            f_034380(D_2402e0.fx(), idx);                 \
+            CarEffectsNitroOn(g_raceEffects.fx(), idx);                 \
         else if ((c)->boostState == 3)                    \
-            f_034410(D_2402e0.fx(), idx, (c)->boost);     \
+            CarEffectsSetNitroSize(g_raceEffects.fx(), idx, (c)->boost);     \
         else                                              \
-            f_03442c(D_2402e0.fx(), idx);                 \
+            CarEffectsNitroOff(g_raceEffects.fx(), idx);                 \
     } while (0)
 
-void f_1010ac(RaceCar *c);
+void ResetSmokeState(RaceCar *c);
 void PuffBoostExhaust(RaceCar *c, unsigned int col);
 void RearWheelSmoke(RaceCar *c, unsigned int col);
 void SkidMarks(RaceCar *c, int idx, int all);
 void Flames(RaceCar *c, int idx);
 
-/* @implements 0x100ef8 us f_100ef8
+/* @implements 0x100ef8 us _Z17ResetWheelEffectsP7RaceCar
    WHAT IT DOES: Resets a car's wheel effects for a race: the smoke state, no skid marks, the
    flames off, and takes the course's smoke colour. */
-void f_100ef8(RaceCar *c)
+void ResetWheelEffects(RaceCar *c)
 {
     MapMgr *mm;
     int i;
 
-    f_1010ac(c);
+    ResetSmokeState(c);
     for (i = 0; i < 4; i++) {
         c->skid[i] = 0;
         c->skidWait[i] = 0;
     }
     c->dustWheel = 0;
     mm = &g_mapManager;
-    Copy(&D_27f15c, &mm->smoke);
+    Copy(&g_smokeTint, &mm->smoke);
     c->flameWait = c->flameOn = 0;
 }
 
@@ -239,10 +240,10 @@ void StepWheelEffects(RaceCar *c, int idx, unsigned int col, int all)
     }
 }
 
-/* @implements 0x1010ac us f_1010ac
+/* @implements 0x1010ac us _Z15ResetSmokeStateP7RaceCar
    WHAT IT DOES: Resets the smoke state: no puff on either rear wheel, the distances since
    the last smoke, dust and exhaust puffs at zero. */
-void f_1010ac(RaceCar *c)
+void ResetSmokeState(RaceCar *c)
 {
     int i;
 
@@ -256,16 +257,16 @@ void f_1010ac(RaceCar *c)
 }
 
 /* The exhaust puff's offset from the car's centre. */
-static const Vec4 D_1b0580 = { 0.0f, -200.0f, 2500.0f, 0.0f };
+static const Vec4 kExhaustOffset = { 0.0f, -200.0f, 2500.0f, 0.0f };
 
 /* Every 4500 units driven, puffs exhaust smoke 2500 units ahead of and 200 below the car's
    centre, in the given colour slightly darkened. */
 #define EXHAUST(c, col)                                                          \
     do {                                                                         \
         (c)->exhaustDist += (c)->speed;                                          \
-        if (D_1d1b44 <= (c)->exhaustDist) {                                      \
+        if (g_exhaustPuffDistance <= (c)->exhaustDist) {                                      \
             (c)->exhaustDist = 0;                                                \
-            off = D_1b0580;                                                      \
+            off = kExhaustOffset;                                                      \
             LoadTransform(&(c)->mtx);                                                 \
             Vec3TransformPoint(&p, &off);                                                  \
             r = (unsigned int)(((unsigned char *)&col)[0] * 255) >> 8;           \
@@ -281,7 +282,7 @@ static const Vec4 D_1b0580 = { 0.0f, -200.0f, 2500.0f, 0.0f };
             q[0] = r;                                                            \
             q[1] = g;                                                            \
             q[2] = b;                                                            \
-            D_2402e0.Particles()->f_0321ec(&p, t);                               \
+            g_raceEffects.Particles()->EmitSmoke(&p, t);                               \
         }                                                                        \
     } while (0)
 
@@ -324,18 +325,18 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
     int a;
 
     for (i = 2; i < 4; i++) {
-        Surface *s = &D_1d5e28[c->tyres.surface[i]];
+        Surface *s = &g_surfaceEffects[c->tyres.surface[i]];
 
         if (s->smoke) {
-            if (c->speed < D_1d1b34 || c->slide[i] < D_1d1b38) {
+            if (c->speed < g_wheelEffectMinSpeed || c->slide[i] < g_smokeMinSlide) {
                 c->puff[i] = -1;
                 c->dist[i] = 0;
                 continue;
             }
-            if (D_1d1b3c <= c->dist[i]) {
+            if (g_smokePuffDistance <= c->dist[i]) {
                 c->puff[i] = 0;
-                p = D_2402e0.f_031d90(0, &c->wheel[i], &c->vel);
-                p->col.SetTinted(D_27f15c.r, D_27f15c.g, D_27f15c.b, rgb);
+                p = g_raceEffects.f_031d90(0, &c->wheel[i], &c->vel);
+                p->col.SetTinted(g_smokeTint.r, g_smokeTint.g, g_smokeTint.b, rgb);
                 a = 0xaf;
                 if (c->puff[i])
                     a = 0x8f;
@@ -348,9 +349,9 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
                 c->dist[i] = 0;
                 continue;
             }
-            if (D_1d1b40 <= c->dustDist) {
+            if (g_dustPuffDistance <= c->dustDist) {
                 c->puff[i] = 1;
-                p = D_2402e0.f_031d90(0, &c->wheel[2 + c->dustWheel], &c->vel);
+                p = g_raceEffects.f_031d90(0, &c->wheel[2 + c->dustWheel], &c->vel);
                 p->col.SetTinted(p->col.r, p->col.g, p->col.b, rgb);
                 f = (c->speed - 10.0f) / 200.0f;
                 if (f < 0.0f)
@@ -386,12 +387,12 @@ void SkidMarks(RaceCar *c, int idx, int all)
         if (--c->skidWait[i] < 0)
             c->skidWait[i] = 0;
         float s = c->slide[i];
-        if (D_1d1bdc < s && D_1d1b34 < c->speed && !c->onGrid && D_1d5e28[surface].skid &&
+        if (g_skidMinSlide < s && g_wheelEffectMinSpeed < c->speed && !c->onGrid && g_surfaceEffects[surface].skid &&
             (any | (i >= 2)) && c->skidWait[i] == 0) {
             Dir d = { t->dir[0], t->dir[1], t->dir[2], 0 };
 
-            s = (s - D_1d1bdc) / (1.0f - D_1d1bdc) * 0.7f;
-            if (D_2402e0.f_031dac(idx, i, &c->wheel[i], d, t->skidWidth[i], s)) {
+            s = (s - g_skidMinSlide) / (1.0f - g_skidMinSlide) * 0.7f;
+            if (g_raceEffects.f_031dac(idx, i, &c->wheel[i], d, t->skidWidth[i], s)) {
                 c->skid[i] = 1;
             } else {
                 c->skid[i] = 0;
@@ -400,7 +401,7 @@ void SkidMarks(RaceCar *c, int idx, int all)
             continue;
         }
         if (c->skid[i]) {
-            D_2402e0.f_031dfc(idx, i);
+            g_raceEffects.f_031dfc(idx, i);
             c->skidWait[i] = 255;
         }
         c->skid[i] = 0;
@@ -422,12 +423,12 @@ void Flames(RaceCar *c, int idx)
     Tyres *t;
 
     if (c->m2120 && !(c->flags & 2))
-        f_033e18(D_2402e0.fx(), idx);
+        CarEffectsBackfire(g_raceEffects.fx(), idx);
     FLAMES(c, idx);
     t = &c->tyres;
     float sum;
-    if (!D_1d5e28[t->surface[2]].flame || !D_1d5e28[t->surface[3]].flame ||
-        (c->load[3] < 0.8f && c->load[2] < 0.8f) || c->speed < D_1d1b34 ||
+    if (!g_surfaceEffects[t->surface[2]].flame || !g_surfaceEffects[t->surface[3]].flame ||
+        (c->load[3] < 0.8f && c->load[2] < 0.8f) || c->speed < g_wheelEffectMinSpeed ||
         Vec3Dot(&D_1b0590, &m->r[1]) < 0.998f || (sum = c->load[3] + c->load[2]) == 0.0f ||
         !(0.8f < sum * 0.5f) || c->flameOn >= 50 || c->flameWait < 60) {
         if (c->flameOn)
@@ -436,7 +437,7 @@ void Flames(RaceCar *c, int idx)
         if (c->flameWait < 60)
             c->flameWait++;
     } else {
-        f_033918(D_2402e0.fx(), idx, c->load[3] / sum);
+        CarEffectsThrowSparks(g_raceEffects.fx(), idx, c->load[3] / sum);
         c->flameOn++;
     }
 }

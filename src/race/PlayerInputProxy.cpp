@@ -120,14 +120,14 @@ public:
 
     CPlayerInputProxy();
     ~CPlayerInputProxy();
-    void f_037d28(CCustomController *p);
-    void f_037d30(int n, int a);
+    void SetController(CCustomController *p);
+    void SetControllerNumber(int n, int a);
     void f_037d50();
     void f_037d6c(int m, int mirrored);
     void Do();
     void f_038604();
     void f_0386a8();
-    void f_038734(const InputFrame &f);
+    void SetLastFrame(const InputFrame &f);
 };
 
 /* What a controller channel says of its device: 255 is no device, else the low four bits are
@@ -154,16 +154,16 @@ CPlayerInputProxy::~CPlayerInputProxy()
 /* @implements 0x037d0c us _ZN17CPlayerInputProxyD1Ev
    WHAT IT DOES: The same destructor, for a complete object. */
 
-/* @implements 0x037d28 us f_037d28
+/* @implements 0x037d28 us _ZN17CPlayerInputProxy13SetControllerEP17CCustomController
    WHAT IT DOES: Sets the controller the proxy reads. */
-void CPlayerInputProxy::f_037d28(CCustomController *p)
+void CPlayerInputProxy::SetController(CCustomController *p)
 {
     pad = p;
 }
 
-/* @implements 0x037d30 us f_037d30
+/* @implements 0x037d30 us _ZN17CPlayerInputProxy19SetControllerNumberEii
    WHAT IT DOES: Sets the controller the proxy reads to the numbered one. */
-void CPlayerInputProxy::f_037d30(int n, int a)
+void CPlayerInputProxy::SetControllerNumber(int n, int a)
 {
     pad = &g_pad[n];
 }
@@ -444,9 +444,9 @@ void CPlayerInputProxy::f_0386a8()
     codec.f_044c3c(8);
 }
 
-/* @implements 0x038734 us f_038734
+/* @implements 0x038734 us _ZN17CPlayerInputProxy12SetLastFrameERK10InputFrame
    WHAT IT DOES: Sets the inputs of the last frame (not called in this build). */
-void CPlayerInputProxy::f_038734(const InputFrame &f)
+void CPlayerInputProxy::SetLastFrame(const InputFrame &f)
 {
     last = f;
 }

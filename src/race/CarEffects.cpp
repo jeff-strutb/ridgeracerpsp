@@ -32,9 +32,9 @@ Vec4 *Vec3TransformPoint(Vec4 *d, const Vec4 *a);
 Vec4 *Vec3TransformDirection(Vec4 *d, const Vec4 *a);
 }
 
-extern float D_1d1bc8;
-extern float D_1d1bcc;
-extern float D_1d1bd0;
+extern float g_sparkDrag;
+extern float g_sparkGravity;
+extern float g_sparkSpread;
 
 /* The car model data: the exhaust pipes in model space (their fourth words hold the flame
    quad's half width and half height) and how many pipes the car has. */
@@ -157,11 +157,16 @@ struct QuadVtx {
     float x, y, z;
 } __attribute__((packed));
 
-/* @draft 0x032e14 us f_032e14
+extern "C" void MoveSparks(CarFxMgr *m, Spark *s);
+extern "C" unsigned int *DrawSparks(CarFxMgr *m, CarFx *e, Spark *s, unsigned int *dl);
+extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
+extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
+
+/* @draft 0x032e14 us CarEffectsStart
    WHAT IT DOES: Sets up the effects for the given number of cars with room for the given
    number of sparks: one 64 byte aligned spark buffer, the car records (each with a ring of ten
    spark bursts, no backfire, no flames), and the three textures. Returns the bytes used. */
-extern "C" int f_032e14(CarFxMgr *m, int ncars, int nsparks)
+extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
 {
     int i, j;
     int sparkBytes = nsparks * 80;
@@ -197,9 +202,9 @@ extern "C" int f_032e14(CarFxMgr *m, int ncars, int nsparks)
     return bytes;
 }
 
-/* @implements 0x032f9c us f_032f9c
+/* @implements 0x032f9c us CarEffectsStop
    WHAT IT DOES: Frees every car's spark ring, then the spark buffer and the car records. */
-extern "C" void f_032f9c(CarFxMgr *m)
+extern "C" void CarEffectsStop(CarFxMgr *m)
 {
     int i;
 
@@ -214,18 +219,13 @@ extern "C" void f_032f9c(CarFxMgr *m)
     m->cars = 0;
 }
 
-/* @implements 0x033028 us f_033028
+/* @implements 0x033028 us CarEffectsEnableStep
    WHAT IT DOES: Lets the effects animate on the next draw (they advance only on frames where
    the race has stepped). */
-extern "C" void f_033028(CarFxMgr *m)
+extern "C" void CarEffectsEnableStep(CarFxMgr *m)
 {
     m->step = 1;
 }
-
-extern "C" void f_033834(CarFxMgr *m, Spark *s);
-extern "C" unsigned int *f_033be0(CarFxMgr *m, CarFx *e, Spark *s, unsigned int *dl);
-extern "C" unsigned int *f_033e40(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
-extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
 
 static inline void SetDirection(Vec4 *d, float x, float y, float z)
 {
@@ -234,14 +234,14 @@ static inline void SetDirection(Vec4 *d, float x, float y, float z)
     d->z = z;
 }
 
-/* @draft 0x033034 us f_033034
+/* @draft 0x033034 us CarEffectsDraw
    WHAT IT DOES: Draws all car effects. First, for each shown car, works out how far it is
    faded with distance from the camera and, if it has a backfire or flame running, moves its
    exhaust pipes into world space with their directions (straight back, or splayed for cars
    with twin pipes). Then draws, with the camera's rotation as world matrix, every car's spark
    bursts (advancing and retiring them when the race has stepped), the backfire flashes and the
    nitro flames, and finally restores the drawing state. */
-extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
+extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *dl)
 {
     Matrix rot;
     Vec4 dir;
@@ -315,7 +315,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
             Spark *p = e->ring.At(s);
             if (m->step) {
                 if (p->age < 16) {
-                    f_033834(m, p);
+                    MoveSparks(m, p);
                     p->age++;
                 } else {
                     if (s == e->ring.head)
@@ -333,7 +333,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
                 *dl++ = ((t[1] >> 8) & 0xffffff) | 0x3b000000;
                 *dl++ = ((t[2] >> 8) & 0xffffff) | 0x3b000000;
             }
-            dl = f_033be0(m, e, p, dl);
+            dl = DrawSparks(m, e, p, dl);
             first = 0;
         }
     }
@@ -367,7 +367,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
                 first = 0;
                 if (e->backfire >= 9)
                     continue;
-                dl = f_033e40(m, e, view, dl);
+                dl = DrawBackfire(m, e, view, dl);
             }
             if (m->step)
                 e->backfire++;
@@ -380,7 +380,7 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
             if (first)
                 dl = f_0249a0(D_24061c, dl);
             first = 0;
-            dl = f_034448(m, e, view, dl);
+            dl = DrawNitroFlames(m, e, view, dl);
         }
     }
     *dl++ = 0xe7000000;
@@ -390,16 +390,16 @@ extern "C" unsigned int *f_033034(CarFxMgr *m, View *view, unsigned int *dl)
     return dl;
 }
 
-/* @implements 0x033834 us f_033834
+/* @implements 0x033834 us MoveSparks
    WHAT IT DOES: Moves a burst's four sparks one step: drag on the velocity, gravity, the old
    position kept for the streak, and a bounce (velocity reversed) off the ground height. */
-extern "C" void f_033834(CarFxMgr *m, Spark *s)
+extern "C" void MoveSparks(CarFxMgr *m, Spark *s)
 {
     int k;
 
     for (k = 0; k < 4; k++) {
-        Vec3Scale(&s->vel[k], &s->vel[k], D_1d1bc8);
-        s->vel[k].y -= D_1d1bcc;
+        Vec3Scale(&s->vel[k], &s->vel[k], g_sparkDrag);
+        s->vel[k].y -= g_sparkGravity;
         s->prev[k] = s->pos[k];
         Vec3Add(&s->pos[k], &s->pos[k], &s->vel[k]);
         if (s->ground > s->pos[k].y) {
@@ -409,12 +409,12 @@ extern "C" void f_033834(CarFxMgr *m, Spark *s)
     }
 }
 
-/* @draft 0x033918 us f_033918
+/* @draft 0x033918 us CarEffectsThrowSparks
    WHAT IT DOES: Throws a new burst of sparks from a car, at the given fraction of the way
    between its two rear contact points: four sparks fly along the car's heading, lifted, at
    random spreads, with the ground at the start height. The oldest burst is dropped when the
    ring is full. */
-extern "C" void f_033918(CarFxMgr *m, int i, float t)
+extern "C" void CarEffectsThrowSparks(CarFxMgr *m, int i, float t)
 {
     CarFx *e = &m->cars[i];
     SparkRing *r = &e->ring;
@@ -451,9 +451,9 @@ extern "C" void f_033918(CarFxMgr *m, int i, float t)
         s->pos[k].x = x;
         s->pos[k].y = y;
         s->pos[k].z = z;
-        dx = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0;
-        dy = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0;
-        dz = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * D_1d1bd0;
+        dx = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
+        dy = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
+        dz = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
         Vec3Scale(&s->vel[k], &v, 600.0f);
         s->vel[k].x += dx * 750.0f;
         s->vel[k].y += dy * 750.0f;
@@ -469,11 +469,11 @@ static inline void PutLineEnd(LineVtx *v, unsigned int color, const Vec4 *p)
     v->z = p->z;
 }
 
-/* @draft 0x033be0 us f_033be0
+/* @draft 0x033be0 us DrawSparks
    WHAT IT DOES: Draws a burst's four sparks as streaks from their old to their new position,
    bright orange fading to dark red, each drawn five times with small screen offsets to make it
    thicker. */
-extern "C" unsigned int *f_033be0(CarFxMgr *m, CarFx *e, Spark *s, unsigned int *dl)
+extern "C" unsigned int *DrawSparks(CarFxMgr *m, CarFx *e, Spark *s, unsigned int *dl)
 {
     static const unsigned int ox[5] = { 0x70f0, 0x7100, 0x7110, 0x7100, 0x7100 };
     static const unsigned int oy[5] = { 0x7780, 0x7770, 0x7780, 0x7790, 0x7780 };
@@ -497,10 +497,10 @@ extern "C" unsigned int *f_033be0(CarFxMgr *m, CarFx *e, Spark *s, unsigned int 
     return dl;
 }
 
-/* @implements 0x033e18 us f_033e18
+/* @implements 0x033e18 us CarEffectsBackfire
    WHAT IT DOES: Fires a backfire flash on a car (restarts its animation) unless its nitro is
    burning. */
-extern "C" void f_033e18(CarFxMgr *m, int i)
+extern "C" void CarEffectsBackfire(CarFxMgr *m, int i)
 {
     CarFx *e = (CarFx *)(i * (int)sizeof(CarFx) + (int)m->cars);
     if (!e->nitroOn)
@@ -527,10 +527,10 @@ static inline unsigned int FloatBits(float f)
     return bits.u;
 }
 
-/* @draft 0x033e40 us f_033e40
+/* @draft 0x033e40 us DrawBackfire
    WHAT IT DOES: Draws a car's backfire flash at each exhaust pipe: a camera facing quad
    showing the animation frame (nine frames on a three by three sheet), faded with distance. */
-extern "C" unsigned int *f_033e40(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
+extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     CarModelInfo *info = e->car->info;
@@ -596,10 +596,10 @@ extern "C" unsigned int *f_033e40(CarFxMgr *m, CarFx *e, View *view, unsigned in
     return dl;
 }
 
-/* @implements 0x034380 us f_034380
+/* @implements 0x034380 us CarEffectsNitroOn
    WHAT IT DOES: Turns a car's nitro flames on at full size; when they were off, clears its
    flame particles and stops any backfire. */
-extern "C" void f_034380(CarFxMgr *m, int i)
+extern "C" void CarEffectsNitroOn(CarFxMgr *m, int i)
 {
     CarFx *cars = m->cars;
     CarFx *e = (CarFx *)(i * (int)sizeof(CarFx) + (int)cars);
@@ -617,27 +617,27 @@ extern "C" void f_034380(CarFxMgr *m, int i)
     }
 }
 
-/* @implements 0x034410 us f_034410
+/* @implements 0x034410 us CarEffectsSetNitroSize
    WHAT IT DOES: Sets the size of a car's nitro flames. */
-extern "C" void f_034410(CarFxMgr *m, int i, float s)
+extern "C" void CarEffectsSetNitroSize(CarFxMgr *m, int i, float s)
 {
     m->cars[i].nitro = s;
 }
 
-/* @implements 0x03442c us f_03442c
+/* @implements 0x03442c us CarEffectsNitroOff
    WHAT IT DOES: Turns a car's nitro flames off. */
-extern "C" void f_03442c(CarFxMgr *m, int i)
+extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
 {
     m->cars[i].nitroOn = 0;
 }
 
-/* @draft 0x034448 us f_034448
+/* @draft 0x034448 us DrawNitroFlames
    WHAT IT DOES: Draws a car's nitro flames. When the race has stepped, a new flame particle
    leaves each pipe along the pipe's direction at a random speed scaled by the nitro size, and
    every live particle slows and moves on and ages one frame (eighteen frames, two per picture
    of a three by three sheet). Each live particle is drawn as a camera facing quad at its pipe,
    faded with distance and scaled by the nitro size. */
-extern "C" unsigned int *f_034448(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
+extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     Vec4 tmp;

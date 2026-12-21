@@ -9,18 +9,18 @@
 #include <math.h>
 
 extern "C" {
-int f_026ab0(void *res, int a, int b);
-void f_026bc8(void *res, int r, int g, int b);
-void f_026e5c(void *res);
-void f_026ed8(void *res);
-void f_026efc(void *g);
-void f_026f70(void *res);
+int SetupPalettes(void *res, int a, int b);
+void PaintBody(void *res, int r, int g, int b);
+void ApplyPalettes(void *res);
+void ReleasePalettes(void *res);
+void ResetLights(void *g);
+void FadeLights(void *res);
 int SetupModel(void *model);
 void DrawPart(void *model, int anim);
 void DrawPartFaded(void *model, int anim, int arg);
 int FindTextureInfo(int);
-void f_028d94(void *m);
-void f_028e9c(void *m);
+void StoreTransform(void *m) __asm__("_Z14StoreTransformP6Matrix");
+void LoadTransform(void *m) __asm__("_Z13LoadTransformPK6Matrix");
 void PlaneFromPointNormal(void *out, void *pos, void *vel);
 void ApplyShadowProjection(void *a, void *b);
 void MultiplyTransform(void *m);
@@ -30,7 +30,7 @@ void RotateEulerZYX(float x, float y, float z);
 void WriteDitherAlternating(int);
 void WriteDither(void);
 unsigned int *f_020cd4(short *pos, int a, unsigned int *list);
-void *f_021b38(int size);
+void *AllocFrameData(int size) __asm__("_Z14AllocFrameDataj");
 }
 
 /* A vector of four floats. */
@@ -265,23 +265,23 @@ public:
         m2704 = 0;
         m2712 = 0;
         anim = 0;
-        m2727 = 0;
+        hiddenBits = 0;
         m2728 = 0;
     }
     int f_01dbc4(CModelHeader *data, int a, int b, int colour);
-    void f_01dee4();
+    void Release();
     void PlaceModelWithLights(Mat *world, void *pos, void *vel, void *c);
     void PlaceModelDefaultLight(Mat *world);
     void PlaceModelFromBody(Mat *world, void *pos, void *vel, void *c);
-    void f_01e5d0(Mat *world);
+    void PlaceDefaultLight(Mat *world);
     void f_01e648(CCarState *s, Mat *world, Vec4 *pos, Vec4 *vel, void *c);
-    void f_01ed64(Mat *world);
+    void UpdateWorldMatrix(Mat *world);
     void ComputeShadowVectors();
-    void f_01ee78();
-    void f_01ee98();
-    void f_01eebc(int arg);
-    void f_01eee4();
-    void f_01f234(int a);
+    void Draw();
+    void DrawFirstPass();
+    void DrawFaded(int arg);
+    void StepLights();
+    void SetTexture(int a);
     void f_01f264(int a);
     unsigned int *f_01f2f0(unsigned int *list);
 
@@ -318,7 +318,7 @@ public:
     signed char mode;
     signed char m2725;
     signed char anim;
-    unsigned char m2727;
+    unsigned char hiddenBits;
     unsigned char m2728;
     char m2729[7];
 };
@@ -337,7 +337,7 @@ void TransformShadowVectors(float *out, Mat *m);
 
 extern Vec4 D_1d1750;
 extern Vec4 D_1d1760;
-extern float D_1d1770[];
+extern float g_defaultLight[];
 extern Vec4 D_1d1780;
 extern Vec4 D_1d1790;
 extern float D_1d17a0[];
@@ -350,7 +350,7 @@ struct CColour12 {
     unsigned char b;
     char m9[3];
 };
-extern CColour12 D_1d1800[];
+extern CColour12 g_lightColours[];
 unsigned char GetBodyColourRed(int i);
 unsigned char GetBodyColourGreen(int i);
 unsigned char GetBodyColourBlue(int i);
@@ -378,14 +378,14 @@ int CCarModel::f_01dbc4(CModelHeader *data, int a, int b, int colour)
 {
     CCarModel tmp;
 
-    if (!f_026ab0(&res, a, b))
+    if (!SetupPalettes(&res, a, b))
         return 0;
     model.data = data;
     CModel *m = &model;
     if (!SetupModel(m))
         return 0;
     table.on = model.data->m40;
-    f_026efc(&table);
+    ResetLights(&table);
     CModelHeader *h = model.data;
     float hw = h->halfWidth;
     float fx = h->frontX;
@@ -463,8 +463,8 @@ int CCarModel::f_01dbc4(CModelHeader *data, int a, int b, int colour)
     pivot[1].z = az * 0.00024414062f;
     m2723 = h->flags & 1;
     mode = (h->flags >> 1) & 3;
-    f_026bc8(&res, h->colour[colour][0], h->colour[colour][1], h->colour[colour][2]);
-    f_026e5c(&res);
+    PaintBody(&res, h->colour[colour][0], h->colour[colour][1], h->colour[colour][2]);
+    ApplyPalettes(&res);
     CModelHeader *d = model.data;
     m->m1604[3] = m->m1604[2] = d->colour2[colour] & 0xffffff;
     unsigned int v = d->colour[colour][3];
@@ -477,13 +477,13 @@ int CCarModel::f_01dbc4(CModelHeader *data, int a, int b, int colour)
     return 1;
 }
 
-/* @implements 0x01dee4 us f_01dee4
+/* @implements 0x01dee4 us _ZN9CCarModel7ReleaseEv
    WHAT IT DOES: Releases the model's resource and switches its animation table off. */
-void CCarModel::f_01dee4()
+void CCarModel::Release()
 {
-    f_026ed8(&res);
+    ReleasePalettes(&res);
     table.on = 0;
-    f_026efc(&table);
+    ResetLights(&table);
 }
 
 /* @implements 0x01df1c us LightRiseFifth
@@ -736,23 +736,23 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
     Vec4 wrot;
     float a;
 
-    m2727 = 0;
+    hiddenBits = 0;
     m2728 = 0;
-    f_028d94(&save);
+    StoreTransform(&save);
     VLoadM300(&model.part[0]);
     VMulStore(world, &model.world);
     VStoreInverse(&model.inverse);
     PlaneFromPointNormal(&tmp, p, v);
-    f_028e9c(&model.inverse);
+    LoadTransform(&model.inverse);
     ApplyShadowProjection(&tmp, c);
     MultiplyTransform(&model.part[0]);
     VScaleTranslation();
-    f_028d94(&model.part[16]);
-    f_028e9c(&model.inverse);
+    StoreTransform(&model.part[16]);
+    LoadTransform(&model.inverse);
     ApplyShadowProjection(&tmp, &D_1d1750);
     MultiplyTransform(&model.part[0]);
     VScaleTranslation();
-    f_028d94(&model.part[15]);
+    StoreTransform(&model.part[15]);
     VWheelScale(&D_1d1760);
 
     wpos.x = wheel[0].x;
@@ -825,14 +825,14 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
     }
     BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], a);
     ComputeShadowVectors();
-    f_028e9c(&save);
+    LoadTransform(&save);
 }
 
 /* @implements 0x01e500 us PlaceModelDefaultLight
    WHAT IT DOES: Places the model for drawing with the default lighting and no velocity. */
 void CCarModel::PlaceModelDefaultLight(Mat *world)
 {
-    PlaceModelWithLights(world, &model.part[0].m[12], &model.part[0].m[4], D_1d1770);
+    PlaceModelWithLights(world, &model.part[0].m[12], &model.part[0].m[4], g_defaultLight);
 }
 
 /* @implements 0x01e528 us PlaceModelFromBody
@@ -842,28 +842,28 @@ void CCarModel::PlaceModelFromBody(Mat *world, void *p, void *v, void *c)
 {
     Mat save;
 
-    f_028d94(&save);
+    StoreTransform(&save);
     SetIdentityTransform();
     Translate(pos.x, pos.y, pos.z);
     RotateEulerZYX(rot.x, rot.y, rot.z);
-    f_028d94(&model.part[0]);
-    f_028e9c(&save);
+    StoreTransform(&model.part[0]);
+    LoadTransform(&save);
     PlaceModelWithLights(world, p, v, c);
 }
 
-/* @implements 0x01e5d0 us f_01e5d0
+/* @implements 0x01e5d0 us _ZN9CCarModel17PlaceDefaultLightEP3Mat
    WHAT IT DOES: Builds the model's own matrix from its position and rotation, stores it as the
    body matrix, and places the model with the default lighting. */
-void CCarModel::f_01e5d0(Mat *world)
+void CCarModel::PlaceDefaultLight(Mat *world)
 {
     Mat save;
 
-    f_028d94(&save);
+    StoreTransform(&save);
     SetIdentityTransform();
     Translate(pos.x, pos.y, pos.z);
     RotateEulerZYX(rot.x, rot.y, rot.z);
-    f_028d94(&model.part[0]);
-    f_028e9c(&save);
+    StoreTransform(&model.part[0]);
+    LoadTransform(&save);
     PlaceModelDefaultLight(world);
 }
 
@@ -887,7 +887,7 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     float a, f, g;
 
     int hidden = s->m128;
-    m2727 = hidden;
+    hiddenBits = hidden;
     if ((signed char)hidden != 0)
         return;
     m2728 = s->m1796 != 0;
@@ -927,7 +927,7 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         model.SetLevel(7, (unsigned int)(f < g ? g : f));
         model.SetLevel(5, (unsigned int)(g));
     }
-    f_028d94(&save);
+    StoreTransform(&save);
     VCopyM300(&model.part[0], &s->world);
     VMulStore(world, &model.world);
     VStoreInverse(&model.inverse);
@@ -940,16 +940,16 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         "\tsv.q C200.q, 0(%1)"
         : : "r"(v), "r"(p), "m"(kLightLead) : "memory");
     PlaneFromPointNormal(&tmp, p, v);
-    f_028e9c(&model.inverse);
+    LoadTransform(&model.inverse);
     ApplyShadowProjection(&tmp, c);
     MultiplyTransform(&model.part[0]);
     VScaleTranslation();
-    f_028d94(&model.part[16]);
-    f_028e9c(&model.inverse);
+    StoreTransform(&model.part[16]);
+    LoadTransform(&model.inverse);
     ApplyShadowProjection(&tmp, &D_1d1780);
     MultiplyTransform(&model.part[0]);
     VScaleTranslation();
-    f_028d94(&model.part[15]);
+    StoreTransform(&model.part[15]);
     VWheelScale(&D_1d1790);
 
     if (mode == 1) {
@@ -1016,16 +1016,16 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     }
     BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], a);
     ComputeShadowVectors();
-    f_028e9c(&save);
+    LoadTransform(&save);
 }
 
-/* @implements 0x01ed64 us f_01ed64
+/* @implements 0x01ed64 us _ZN9CCarModel17UpdateWorldMatrixEP3Mat
    WHAT IT DOES: Unless the model is hidden, recomputes its world matrix from the given matrix
    and its body matrix. */
-void CCarModel::f_01ed64(Mat *world)
+void CCarModel::UpdateWorldMatrix(Mat *world)
 {
-    m2727 &= 1;
-    if (!m2727) {
+    hiddenBits &= 1;
+    if (!hiddenBits) {
         VLoadM300(&model.part[0]);
         VMulStore(world, &model.world);
     }
@@ -1083,34 +1083,34 @@ void CCarModel::ComputeShadowVectors()
     TransformShadowVectors(model.m1232[14], &model.part[14]);
 }
 
-/* @implements 0x01ee78 us f_01ee78
+/* @implements 0x01ee78 us _ZN9CCarModel4DrawEv
    WHAT IT DOES: Starts the model's current animation. */
-void CCarModel::f_01ee78()
+void CCarModel::Draw()
 {
     DrawPart(&model, anim);
 }
 
-/* @implements 0x01ee98 us f_01ee98
+/* @implements 0x01ee98 us _ZN9CCarModel13DrawFirstPassEv
    WHAT IT DOES: Starts the second variant of the model's current animation. */
-void CCarModel::f_01ee98()
+void CCarModel::DrawFirstPass()
 {
     DrawPart(&model, anim + 4);
 }
 
-/* @implements 0x01eebc us f_01eebc
+/* @implements 0x01eebc us _ZN9CCarModel9DrawFadedEi
    WHAT IT DOES: Passes a value to the model's current animation. */
-void CCarModel::f_01eebc(int arg)
+void CCarModel::DrawFaded(int arg)
 {
     DrawPartFaded(&model, anim, arg);
 }
 
-/* @draft 0x01eee4 us f_01eee4
+/* @draft 0x01eee4 us _ZN9CCarModel10StepLightsEv
    WHAT IT DOES: Steps the light levels each frame. While the lights are on, the head light
    brightens and the pop-up lights rise (the other two lights brighten once they are fully
    up); while off, everything dims and the pop-up lights fold away once dark. It then writes
    the levels to the model (and keeps the scaled values), sets the indicator lamp, steps the
    model's animation table and, for a rotating light, turns it towards its target speed. */
-void CCarModel::f_01eee4()
+void CCarModel::StepLights()
 {
     float f;
 
@@ -1153,7 +1153,7 @@ levels:
         model.SetLevel(6, 0);
         m2684 = 0;
     }
-    f_026f70(&table);
+    FadeLights(&table);
     if (mode == 2) {
         float target;
         if (m200 < 0.06981317f) {
@@ -1181,9 +1181,9 @@ levels:
     }
 }
 
-/* @implements 0x01f234 us f_01f234
+/* @implements 0x01f234 us _ZN9CCarModel10SetTextureEi
    WHAT IT DOES: Sets the model's animation set from the given animation data. */
-void CCarModel::f_01f234(int a)
+void CCarModel::SetTexture(int a)
 {
     CModel *m = &model;
     m->m12 = FindTextureInfo(a);
@@ -1202,7 +1202,7 @@ void CCarModel::f_01f234(int a)
    .bss symbols in retail's relocations, so not one struct). */
 void CCarModel::f_01f264(int a)
 {
-    f_028e9c((char *)&model + 64);
+    LoadTransform((char *)&model + 64);
     __asm__ volatile(
         "lv.s S400.s, %0\n"
         "\tlv.s S401.s, %1\n"
@@ -1246,7 +1246,7 @@ static inline unsigned int *PutFan(unsigned int *list, const FlareVertex *v)
 
 /* Builds one flare in v and draws it: the centre in full colour, the rim of thirteen outline
    points in transparent colour. */
-static inline unsigned int *DrawFlare(unsigned int *list, FlareVertex *v, unsigned int c,
+static inline __attribute__((always_inline)) unsigned int *DrawFlare(unsigned int *list, FlareVertex *v, unsigned int c,
                                       const short *pt, const FlarePoint *shape, float size)
 {
     v->x = pt[0];
@@ -1365,13 +1365,13 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
             *list++ = 0xe7000001;
             *list++ = 0xc6000000;
             *list++ = 0xc7000101;
-            list = DrawFlare(list, (FlareVertex *)f_021b38(14 * sizeof(FlareVertex)), c, pt,
+            list = DrawFlare(list, (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex)), c, pt,
                              D_23c0c8, size[k]);
         }
         s = level.large[k];
         if (s > 0) {
             unsigned int c = FlareColour(col, s);
-            list = DrawFlare(list, (FlareVertex *)f_021b38(14 * sizeof(FlareVertex)), c, pt,
+            list = DrawFlare(list, (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex)), c, pt,
                              D_23c130, size[k]);
         }
     }
@@ -1422,21 +1422,21 @@ unsigned int GetBodyColourPacked(int i)
    WHAT IT DOES: Returns the red part of one of the light colours. */
 unsigned char LightColourRed(int i)
 {
-    return D_1d1800[i].r;
+    return g_lightColours[i].r;
 }
 
 /* @implements 0x01fa90 us LightColourGreen
    WHAT IT DOES: Returns the green part of one of the light colours. */
 unsigned char LightColourGreen(int i)
 {
-    return D_1d1800[i].g;
+    return g_lightColours[i].g;
 }
 
 /* @implements 0x01fab0 us LightColourBlue
    WHAT IT DOES: Returns the blue part of one of the light colours. */
 unsigned char LightColourBlue(int i)
 {
-    return D_1d1800[i].b;
+    return g_lightColours[i].b;
 }
 
 /* @implements 0x01fad0 us _Z20GetLightColourPackedi

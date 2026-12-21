@@ -40,7 +40,7 @@ static inline void zero3(W *p) {
 extern "C" {
 void *memset(void *d, int c, unsigned int n);
 float *WrapAngleSplitTurn(float *p); /* returns p (src/system/FastMath.c) */
-float f_0bd210(float x, Unit *u);
+float BlendLimit(float x, Unit *u);
 float AngleDifference(float a, float b);
 float Atan2Poly(float y, float x);
 float sqrtf(float);
@@ -241,10 +241,10 @@ extern "C" void f_0bd1cc(void) {}
    WHAT IT DOES: an empty routine (returns at once). */
 extern "C" void f_0bd1d4(void) {}
 
-/* @implements 0x0bd1dc us f_0bd1dc
+/* @implements 0x0bd1dc us CarBlockClearUnit
    WHAT IT DOES: zeroes the unit's first word and copies that zero float into the other
    words of the unit that hold its output values. */
-extern "C" void f_0bd1dc(Unit *u) {
+extern "C" void CarBlockClearUnit(Unit *u) {
     u->w[0].i = 0;
     float z = u->w[0].f;
     u->w[12].f = z;
@@ -259,15 +259,15 @@ extern "C" void f_0bd1dc(Unit *u) {
     u->w[1].f = z;
 }
 
-/* @implements 0x0bd210 us f_0bd210
-   WHAT IT DOES: blends the argument toward the unit's second word: t = m4 * (1 - x) + x,
+/* @implements 0x0bd210 us BlendLimit
+   WHAT IT DOES: blends the argument toward the unit's second word: t = w[1] * (1 - x) + x,
    and returns t times the unit's first word. */
-extern "C" float f_0bd210(float x, Unit *u) {
+extern "C" float BlendLimit(float x, Unit *u) {
     float t = u->w[1].f * (1.0f - x) + x;
     return t * u->w[0].f;
 }
 
-/* @implements 0x0bd234 us f_0bd234
+/* @implements 0x0bd234 us CarLimitsUpdate
    WHAT IT DOES: clamps the input to the limit record's first value, sets the unit's first and
    second outputs from it, blends the unit's angle with the second argument, and derives the
    unit's remaining outputs from the limit record's third value.
@@ -277,7 +277,7 @@ extern "C" float f_0bd210(float x, Unit *u) {
    divisors, r/60 and -r (local-alloc's call-widened lives).
    WAITS: no
    entry: s, x, y; exit: none */
-extern "C" void f_0bd234(Unit *s, float x, float y) {
+extern "C" void CarLimitsUpdate(Unit *s, float x, float y) {
     Lim *l = (Lim *)s->w[13].p;
     float lim = l->w[1].f;
     float xc = x < lim ? x : lim;
@@ -295,7 +295,7 @@ extern "C" void f_0bd234(Unit *s, float x, float y) {
     } else {
         v = l->w[2].f;
     }
-    float r = f_0bd210(v, s);
+    float r = BlendLimit(v, s);
     s->w[2].f = r;
     float nr = -r;
     float a = r * 0.01666666753590107f;
