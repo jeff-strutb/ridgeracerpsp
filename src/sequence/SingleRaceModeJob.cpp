@@ -553,6 +553,30 @@ inline int LoadingSequence(Param sel)
     return g_cellValue[0] == 2;
 }
 
+/* The chosen sequence is of the given kind. */
+inline int SequenceIs(Param sel, int kind)
+{
+    char *f = g_raceDataBase.Field("SequenceNumber", (char *)sel.a);
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    return g_cellValue[0] == kind;
+}
+
+/* The place is good enough to qualify in the chosen race. */
+inline int Qualifies(Param sel, const int &place)
+{
+    char *f = g_raceDataBase.Field("QualifyPos", (char *)sel.a);
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    return g_cellValue[0] >= place;
+}
+
+/* What qualifying in the chosen race of a tour opens. */
+inline int TourExtra(Param sel)
+{
+    char *f = g_raceDataBase.Field("TourExtra", (char *)sel.a);
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    return g_cellValue[0];
+}
+
 /* The course's index in the course table. */
 inline int CourseIndex(Rec c)
 {
@@ -1440,21 +1464,17 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
 void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = g_raceResult.me;
-    Row carRow;
-    FIND_SELECT(&carRow, g_carDataBase, selectedCar);
-    memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
-    Param seq = D_1dd7c4;
-    int k = g_cellValue[0] - 1;
-    char *r = g_raceDataBase.Field("CourseNumber", (char *)seq.a);
-    Row crs;
-    if (r)
-        crs.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
-    else
-        crs.rec = 0;
-    Row c = crs;
-    k = k * 24 + ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
-    if (m15788)
-        k += 168;
+    int k;
+    {
+        Row carRow;
+        FIND_SELECT(&carRow, g_carDataBase, selectedCar);
+        memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
+        int cls = g_cellValue[0] - 1;
+        Rec crs = ChosenCourse(D_1dd7c4);
+        k = cls * 24 + CourseIndex(crs);
+        if (m15788)
+            k += 168;
+    }
 
     ScreenReq req;
     req.Reset();
@@ -1463,10 +1483,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     req.m17 = 1;
     if (g_raceResult.time[me] <= 0)
         req.m17 = 0;
-    seq = D_1dd7c4;
     req.m18 = 0;
-    memcpy(g_cellValue, g_raceDataBase.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
-    if (g_cellValue[0] == 2 && f_0151e8() && !f_0151f4() && !m15788) {
+    if (LoadingSequence(D_1dd7c4) && f_0151e8() && !f_0151f4() && !m15788) {
         D_1edf68 = 1;
         req.m18 = 1;
     }
@@ -1513,22 +1531,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     m16005 = 0;
     int tourDone = 0;
     m.m93 = 0;
-    seq = D_1dd7c4;
-    memcpy(g_cellValue, g_raceDataBase.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
-    bool tour = g_cellValue[0] == 4;
-    if (!tour) {
-        seq = D_1dd7c4;
-        memcpy(g_cellValue, g_raceDataBase.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
-        tour = g_cellValue[0] == 5;
-    }
-    if (tour) {
-        seq = D_1dd7c4;
+    if (SequenceIs(D_1dd7c4, 4) || SequenceIs(D_1dd7c4, 5)) {
         m.m112 = 0;
-        memcpy(g_cellValue, g_raceDataBase.Field("QualifyPos", (char *)seq.a), s_cellSize[1]);
-        if (g_cellValue[0] >= m.place) {
-            seq = D_1dd7c4;
-            memcpy(g_cellValue, g_raceDataBase.Field("TourExtra", (char *)seq.a), s_cellSize[1]);
-            switch (g_cellValue[0]) {
+        if (Qualifies(D_1dd7c4, m.place)) {
+            switch (TourExtra(D_1dd7c4)) {
             case 1:
                 m.m112 = 2;
                 if (m15792[m15376] < m15380)
@@ -1549,27 +1555,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         m.m112 = 1;
     }
 
-    if (m.time) {
-        seq = D_1dd7c4;
-        memcpy(g_cellValue, g_raceDataBase.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
-        bool counts = g_cellValue[0] == 4;
-        if (!counts) {
-            seq = D_1dd7c4;
-            memcpy(g_cellValue, g_raceDataBase.Field("SequenceNumber", (char *)seq.a), s_cellSize[1]);
-            counts = g_cellValue[0] == 5 || m16004;
-        }
-        if (counts) {
-            seq = D_1dd7c4;
-            char *r2 = g_raceDataBase.Field("CourseNumber", (char *)seq.a);
-            Row c2;
-            if (r2)
-                c2.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, r2, 0, g_courseDataBase.index, g_courseDataBase.count);
-            else
-                c2.rec = 0;
-            Row c3 = c2;
-            memcpy(g_cellValue, g_courseDataBase.Field("SelectLength", c3.rec), s_cellSize[2]);
-            m15988 += *(short *)g_cellValue * 3;
-        }
+    if (m.time && (SequenceIs(D_1dd7c4, 4) || SequenceIs(D_1dd7c4, 5) || m16004)) {
+        Rec course = ChosenCourse(D_1dd7c4);
+        memcpy(g_cellValue, g_courseDataBase.Field("SelectLength", course.rec), s_cellSize[2]);
+        m15988 += *(short *)g_cellValue * 3;
     }
     m.m116 = m15484;
     m.m120 = m15480;
@@ -1664,16 +1653,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
         memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
-        int k = g_cellValue[0] - 1;
-        Param seq = D_1dd7c4;
-        char *r = g_raceDataBase.Field("CourseNumber", (char *)seq.a);
-        Row crs;
-        if (r)
-            crs.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, r, 0, g_courseDataBase.index, g_courseDataBase.count);
-        else
-            crs.rec = 0;
-        Row c = crs;
-        k = k * 24 + ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
+        int cls = g_cellValue[0] - 1;
+        Rec crs = ChosenCourse(D_1dd7c4);
+        int k = cls * 24 + CourseIndex(crs);
         if (m15788)
             k += 168;
         D_1ee1a8 = m1924[k];

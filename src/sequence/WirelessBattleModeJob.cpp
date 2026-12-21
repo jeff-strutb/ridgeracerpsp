@@ -364,7 +364,7 @@ extern char g_adhocControl[];
 extern "C" {
 unsigned int f_01fa10(int);
 unsigned int f_01fad0(int);
-extern "C" void _ZN9CSequence8SetRivalEi4Pair(char *seq, int i, struct Rec *r);
+extern "C" void _ZN9CSequence8SetRivalEi4Pair(char *seq, int i, struct Row *r);
 extern "C" void _ZN9CSequence17SetSequenceNumberEi(char *seq, int n);
 void f_0030f4(char *seq);
 extern "C" void _ZN9CSequence12RequestResetEv(char *seq);
@@ -404,7 +404,19 @@ struct Rec {
     char *rec;
     int m4;
 };
-extern Rec D_1dd7c4;
+
+/* A car's record, as the car lookup leaves it. */
+struct Row {
+    char *rec;
+    int m4[3];
+};
+
+/* The race the player chose (its record in the race table). */
+struct Param {
+    char *rec;
+    int b;
+};
+extern Param D_1dd7c4;
 extern int g_selectedMode;
 
 extern "C" void _ZN6Select15CResultMenuDataC1Ev(void *);
@@ -493,7 +505,7 @@ extern int g_selectedCourse;
 /* Finds the car whose SelectNum is the given number. */
 #define FIND_CAR(out, num)                                                               \
     do {                                                                                 \
-        Rec *o_ = (out);                                                                 \
+        Row *o_ = (out);                                                                 \
         int key_ = (num);                                                                \
         int i_;                                                                          \
         for (i_ = 0; i_ < g_carDataBase.count; i_++) {                                        \
@@ -515,7 +527,7 @@ inline int CourseIndex(Rec c)
 }
 
 /* The record of the course the player chose. */
-inline Rec ChosenCourse(Rec sel)
+inline Rec ChosenCourse(Param sel)
 {
     Rec r;
     char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", sel.rec, 0, 0);
@@ -597,13 +609,13 @@ extern "C" int BgmResumeMusic(char *);
 #define PICK_COURSE(team)                                                                \
     do {                                                                                 \
         f_014fb0((team), selectedCar);                                                         \
-        Rec car_;                                                                        \
+        Row car_;                                                                        \
         FIND_CAR(&car_, selectedCar);                                                           \
         char *f_ = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car_.rec, 0, 0);                        \
         memcpy(g_cellValue, f_, s_cellSize[1]);                                               \
         int cls_ = g_cellValue[0] - 1;                                                      \
-        int idx_ = CourseIndex(ChosenCourse(D_1dd7c4));                                  \
-        int n_ = cls_ * 24 + idx_;                                                       \
+        Rec crs_ = ChosenCourse(D_1dd7c4);                                               \
+        int n_ = cls_ * 24 + CourseIndex(crs_);                                          \
         D_1ee1a8 = lapRecord[n_];                                                            \
         D_1ee1a4 = courseRecord[n_];                                                             \
         FinishMenu(&g_screenManager);                                                             \
@@ -1330,7 +1342,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     if (car != 0) {
         D_1ee118 = car;
         if (!D_1ee114 && !IsSequenceBusy((CSequence *)g_sequence)) {
-            Rec c;
+            Row c;
             FIND_CAR(&c, car);
             _ZN9CSequence8SetRivalEi4Pair(g_sequence, 0, &c);
             _ZN9CSequence17SetSequenceNumberEi(g_sequence, 4);
@@ -1380,14 +1392,13 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     D_1ee19c = g_gameModeJob.Rand();
     D_1ee1a0 = g_gameModeJob.Rand();
     f_014fb0(team, selectedCar);
-    Rec c;
+    Row c;
     FIND_CAR(&c, selectedCar);
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", c.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
-    int idx = CourseIndex(crs);
-    int k = cls * 24 + idx;
+    int k = cls * 24 + CourseIndex(crs);
     D_1ee1d4[0] = selectedCar;
     D_1ee1e4[0] = 0;
     D_1ee1dc[0] = carColor - 1;
@@ -1595,8 +1606,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState16CloseLobby()
    and car class, opens the result screen, fills the result message with the player's place,
    car, finishing time, best laps, lap times and the course record, then ranks the consoles
    that finished (by gap to the winner; those that did not finish after them, by distance run)
-   and shows the ranking with each player's car and gap. It counts a win when the player's
-   time is the winner's and a loss otherwise.
+   and shows the ranking with each player's car and gap. It counts the race, and a win when
+   the player's time is the winner's.
    Remaining difference: identical up to the course lookup (+0x160); from there retail keeps
    the class in s0 and the course table's high half in s1 (here swapped), copies the chosen
    course record with lw a1/lw v0 then both stores (here lw v0/lw v1, move a1), and the result
@@ -1605,14 +1616,13 @@ void Sequence::CWirelessBattleModeJob::WirelessState16CloseLobby()
 void Sequence::CWirelessBattleModeJob::WirelessState17Result()
 {
     int me = g_raceResult.me;
-    Rec car;
+    Row car;
     FIND_CAR(&car, selectedCar);
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
-    int idx = CourseIndex(crs);
-    int k = cls * 24 + idx;
+    int k = cls * 24 + CourseIndex(crs);
 
     ScreenReq req;
     req.Reset();
@@ -1659,10 +1669,14 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
         for (int j = i + 1; j < n; j++) {
             NetEntry *pj = &e[list[j]];
             NetEntry *pb = &e[list[b]];
-            if (pj->gap == -1) {
-                if (pb->gap == -1 && !(pj->dist < pb->dist))
+            if (pj->gap != -1) {
+                if (pb->gap != -1) {
+                    if (!(pb->gap < pj->gap))
+                        b = j;
+                } else {
                     b = j;
-            } else if (pb->gap == -1 || !(pb->gap < pj->gap)) {
+                }
+            } else if (pb->gap == -1 && !(pj->dist < pb->dist)) {
                 b = j;
             }
         }
@@ -1688,10 +1702,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
         r.line[i].name[0] = 0;
     r.count = n;
     f_0184e8(&g_screenManager, &r);
-    if (e[list[0]].time != g_raceResult.time[me])
-        gamesPlayed++;
-    else
+    if (e[list[0]].time == g_raceResult.time[me])
         gamesWon++;
+    gamesPlayed++;
     f_018abc(&g_screenManager, 13);
 }
 
@@ -1740,7 +1753,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
         signed char team = g_screenManager.screen->Team();
         if (g_netSession.info.SetTeam(team)) {
             _ZN11CNetSession21AnnounceSessionStatusEv(&g_netSession);
-            team = team;
+            this->team = team;
         }
         if (NetSessionGetStatus(&g_netSession) == 4) {
             if (g_netSession.state != 8 || _ZN11CNetSession12CountMembersEv(&g_netSession) < 2) {
