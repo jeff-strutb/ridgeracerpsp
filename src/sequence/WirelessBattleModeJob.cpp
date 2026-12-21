@@ -182,7 +182,7 @@ extern "C" void _ZN11CNetSession21AnnounceSessionStatusEv(NetSession *);
 extern "C" int _ZN11CNetSession12IsOpenToJoinEv(NetSession *);
 extern "C" void _ZN11CNetSession5StartEiP3RecP5Entry(NetSession *, int join, Racer *me, NetEntry *entry);
 extern "C" Racer *_ZN11CNetSession17FindHostSeenByMacEPKc(NetSession *, char *id);
-extern "C" void _ZN11CNetSession11RequestJoinEP3Rec(NetSession *);
+extern "C" void _ZN11CNetSession11RequestJoinEP3Rec(NetSession *, Racer *host);
 extern "C" void _ZN11CNetSession17StopTakingMembersEb(NetSession *, int);
 extern "C" void _ZN11CNetSession19AnnounceMemberEntryEv(NetSession *);
 extern "C" NetEntry *_ZN11CNetSession18FindMemberByNumberEi(NetSession *, int i);
@@ -280,7 +280,7 @@ struct LinkMsg {
     LinkMsg() { _ZN6Select22CWirelessLanSwitchDataC1Ev(this); }
     ~LinkMsg() { _ZN6Select22CWirelessLanSwitchDataD1Ev(this); }
     int m0[2];
-    char ok;
+    bool ok;
 };
 
 /* The list of consoles found: names, games played, win percentages and cars. */
@@ -398,7 +398,7 @@ struct CTable {
     int m4;
     int count;
     int m12[3];
-    int *index;
+    int index; /* the address of the row names' offsets, kept as a plain word */
 };
 extern CTable g_carDataBase;
 extern CTable g_courseDataBase;
@@ -523,17 +523,19 @@ extern int g_selectedCourse;
             if (key_ == g_cellValue[0])                                                     \
                 break;                                                                   \
         }                                                                                \
-        char *p_ = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, 0, i_, g_carDataBase.index, g_carDataBase.count);           \
+        char *p_ = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, 0, i_, (int *)g_carDataBase.index, g_carDataBase.count);           \
         if (p_)                                                                          \
-            o_->rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, p_, 0, g_carDataBase.index, g_carDataBase.count);        \
+            o_->rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, p_, 0, (int *)g_carDataBase.index, g_carDataBase.count);        \
         else                                                                             \
             o_->rec = 0;                                                                 \
     } while (0)
 
-/* The course's index in its table. */
+/* The course's index in its table. The table is reached through a pointer: its fields are then
+   read after the row's copy is stored, as retail does. */
 inline int CourseIndex(Rec c)
 {
-    return ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
+    CTable *t = &g_courseDataBase;
+    return ((DB::CDataBase *)t)->Find(c.rec, (int *)t->index, t->count);
 }
 
 /* The record of the course the player chose. */
@@ -542,7 +544,7 @@ inline Rec ChosenCourse(Param sel)
     Rec r;
     char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", sel.rec, 0, 0);
     if (n)
-        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, (int *)g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;
@@ -555,7 +557,7 @@ extern unsigned char g_gameSaved;
 
 /* This object file's own data: the two racers of a wireless battle (names, name pointers and
    per racer values) and the state of the session. */
-unsigned char g_sessionStarted;
+bool g_sessionStarted;
 Racer g_racers[2];
 char g_racerNames[2][8];
 char *g_racerNamePtrs[2];
@@ -624,8 +626,7 @@ extern "C" int BgmResumeMusic(char *);
         char *f_ = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car_.rec, 0, 0);                        \
         memcpy(g_cellValue, f_, s_cellSize[1]);                                               \
         int cls_ = g_cellValue[0] - 1;                                                      \
-        Rec crs_ = ChosenCourse(D_1dd7c4);                                               \
-        int index_ = CourseIndex(crs_);                                                  \
+        int index_ = CourseIndex(ChosenCourse(D_1dd7c4));                                \
         int n_ = cls_ * 24 + index_;                                                     \
         g_chosenRecordLapTime = lapRecord[n_];                                                            \
         g_chosenRecordTime = courseRecord[n_];                                                             \
@@ -779,7 +780,7 @@ public:
 };
 }
 
-int IsLinkUsable(void);
+bool IsLinkUsable(void);
 void EndSession(void);
 
 /* @implements 0x00d46c us _ZN8Sequence22CWirelessBattleModeJobC2Ev
@@ -1004,7 +1005,7 @@ void Sequence::CWirelessBattleModeJob::ResetSessionAndRaceData()
 /* @implements 0x00e2c8 us IsLinkUsable
    WHAT IT DOES: Tells whether the network link is usable: true when no session is active, or
    when the link is not in one of its three failure states. */
-int IsLinkUsable(void)
+bool IsLinkUsable(void)
 {
     if (!g_sessionStarted)
         return 1;
@@ -1033,13 +1034,11 @@ void EndSession(void)
    leaves the screen it ends the session (event 6); when the screen is done it takes the race
    settings, the random seeds, the course records and the player's car for the race and moves
    on (event 4).
-   Remaining difference: 1094 of 1613 words differ (6428 bytes against 6452). The register
-   roles now match retail's (this s4, session state s3, session address s6). The frame is
-   still 16 bytes larger (1136 against 1120). In case 1 the team is stored and the session
-   flags are set later than in retail, and the course row copied for CourseIndex: retail
-   loads its name straight into a1 and stores the copy before the table's fields are read,
-   this build loads it into v0 and moves it to a1 late, which moves the stores of the chosen
-   values after it. */
+   Remaining difference: 1101 of 1613 words differ (6428 bytes against 6452), most of them
+   moved by 8 bytes; the frame and the instructions of nearly every block agree. What is left
+   is register choice: in the car preview retail keeps the car row's address in s8 (here it
+   is made again from sp), and in the second racer loop of state 12 retail keeps the session's
+   racers in s8, where this build keeps the 0xffffff mask in s5. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();
@@ -1067,15 +1066,15 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         NetEntry *e = g_netSession.Entries();
         ConsoleList list;
         int n = 0;
-        for (int i = 0; i < 8; i++, e++) {
-            if (!e->active)
+        for (int i = 0; i < 8; i++) {
+            if (!e[i].active)
                 continue;
-            if (e->state != 1)
+            if (e[i].state != 1)
                 continue;
-            sprintf(list.name[n], "%s", e->name);
-            list.games[n] = e->record & 0xffffff;
-            list.pct[n] = (e->record & 0xff000000) >> 24;
-            list.car[n] = e->car;
+            sprintf(list.name[n], "%s", e[i].name);
+            list.games[n] = e[i].record & 0xffffff;
+            list.pct[n] = (e[i].record & 0xff000000) >> 24;
+            list.car[n] = e[i].car;
             n++;
         }
         list.count = n;
@@ -1099,18 +1098,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             rl.pct = g_racerPercent;
             rl.games = g_racerGames;
             rl.rank = g_racerRanks;
+            Racer *racers = g_netSession.Racers();
             int n = 0;
             for (int i = 0; i < 2; i++) {
-                Racer *r = &g_netSession.Racers()[i];
-                g_racers[i] = *r;
-                if (r->present) {
-                    sprintf(g_racerNames[n], "%s", r->name);
-                    g_racerGroups[n] = (r->flags & 0x1c) >> 2;
-                    g_racerColours[n] = r->color;
-                    g_racerCars[n] = r->car;
-                    g_racerPercent[n] = r->record >> 24;
-                    g_racerGames[n] = r->record & 0xffffff;
-                    g_racerRanks[n] = r->flags & 3;
+                g_racers[i] = racers[i];
+                if (racers[i].present) {
+                    sprintf(g_racerNames[n], "%s", racers[i].name);
+                    g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
+                    g_racerColours[n] = racers[i].color;
+                    g_racerCars[n] = racers[i].car;
+                    g_racerPercent[n] = racers[i].record >> 24;
+                    g_racerGames[n] = racers[i].record & 0xffffff;
+                    g_racerRanks[n] = racers[i].flags & 3;
                     n++;
                 }
             }
@@ -1119,18 +1118,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
                 g_racerNames[n][0] = 0;
             g_screenManager.screen->v2(&rl, 0);
         } else if (g_joinStep == 1) {
+            Racer *racers = g_netSession.Racers();
             int n = 0;
             for (int i = 0; i < 2; i++) {
-                Racer *r = &g_netSession.Racers()[i];
-                g_racers[i] = *r;
-                if (r->present) {
-                    sprintf(g_racerNames[n], "%s", r->name);
-                    g_racerGroups[n] = (r->flags & 0x1c) >> 2;
-                    g_racerColours[n] = r->color;
-                    g_racerCars[n] = r->car;
-                    g_racerPercent[n] = r->record >> 24;
-                    g_racerGames[n] = r->record & 0xffffff;
-                    g_racerRanks[n] = r->flags & 3;
+                g_racers[i] = racers[i];
+                if (racers[i].present) {
+                    sprintf(g_racerNames[n], "%s", racers[i].name);
+                    g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
+                    g_racerColours[n] = racers[i].color;
+                    g_racerCars[n] = racers[i].car;
+                    g_racerPercent[n] = racers[i].record >> 24;
+                    g_racerGames[n] = racers[i].record & 0xffffff;
+                    g_racerRanks[n] = racers[i].flags & 3;
                     n++;
                 }
             }
@@ -1150,18 +1149,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             rl.pct = g_racerPercent;
             rl.games = g_racerGames;
             rl.rank = g_racerRanks;
+            Racer *racers = g_netSession.Racers();
             int n = 0;
             for (int i = 0; i < 2; i++) {
-                Racer *r = &g_netSession.Racers()[i];
-                g_racers[i] = *r;
-                if (r->present) {
-                    sprintf(g_racerNames[n], "%s", r->name);
-                    g_racerGroups[n] = (r->flags & 0x1c) >> 2;
-                    g_racerColours[n] = r->color;
-                    g_racerCars[n] = r->car;
-                    g_racerPercent[n] = r->record >> 24;
-                    g_racerGames[n] = r->record & 0xffffff;
-                    g_racerRanks[n] = r->flags & 3;
+                g_racers[i] = racers[i];
+                if (racers[i].present) {
+                    sprintf(g_racerNames[n], "%s", racers[i].name);
+                    g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
+                    g_racerColours[n] = racers[i].color;
+                    g_racerCars[n] = racers[i].car;
+                    g_racerPercent[n] = racers[i].record >> 24;
+                    g_racerGames[n] = racers[i].record & 0xffffff;
+                    g_racerRanks[n] = racers[i].flags & 3;
                     n++;
                 }
             }
@@ -1172,18 +1171,18 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
                 EndNetSession((void *)&g_netSession);
             g_screenManager.screen->v2(&rl, 0);
         } else if (g_joinStep == 1) {
+            Racer *racers = g_netSession.Racers();
             int n = 0;
             for (int i = 0; i < 2; i++) {
-                Racer *r = &g_netSession.Racers()[i];
-                g_racers[i] = *r;
-                if (r->present) {
-                    sprintf(g_racerNames[n], "%s", r->name);
-                    g_racerGroups[n] = (r->flags & 0x1c) >> 2;
-                    g_racerColours[n] = r->color;
-                    g_racerCars[n] = r->car;
-                    g_racerPercent[n] = r->record >> 24;
-                    g_racerGames[n] = r->record & 0xffffff;
-                    g_racerRanks[n] = r->flags & 3;
+                g_racers[i] = racers[i];
+                if (racers[i].present) {
+                    sprintf(g_racerNames[n], "%s", racers[i].name);
+                    g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
+                    g_racerColours[n] = racers[i].color;
+                    g_racerCars[n] = racers[i].car;
+                    g_racerPercent[n] = racers[i].record >> 24;
+                    g_racerGames[n] = racers[i].record & 0xffffff;
+                    g_racerRanks[n] = racers[i].flags & 3;
                     n++;
                 }
             }
@@ -1228,8 +1227,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         team = h.color;
         rank = h.rank;
         EndNetSession((void *)&g_netSession);
-        g_localRacer.SetWinPercent(pct);
         g_localRacer.color = team;
+        g_localRacer.SetWinPercent(pct);
         g_localRacer.SetGames(gamesPlayed);
         g_localRacer.SetRank(rank);
         g_localRacer.SetGroup(group);
@@ -1266,7 +1265,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
                     pct = gamesWon * 100 / gamesPlayed;
                 me->SetWinPercent(pct);
                 me->SetGames(gamesPlayed);
-                _ZN11CNetSession11RequestJoinEP3Rec(&g_netSession);
+                _ZN11CNetSession11RequestJoinEP3Rec(&g_netSession, e);
             } else {
                 g_joinStep = 3;
                 RefusedMsg m;
@@ -1299,8 +1298,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             me->emblem = (me->emblem & 0xffff)
                 + (((c >> 19) << 27) + (((c >> 10) & 0x3f) << 21) + (((c & 0xff) >> 3) << 16));
             unsigned int d = _Z20GetLightColourPackedi(em - 1);
+            unsigned int green = ((d >> 11) & 0x1f) << 5;
             me->emblem = (me->emblem & 0xffff8000)
-                + ((((d >> 19) & 0x1f) << 10) + (((d >> 11) & 0x1f) << 5) + ((d & 0xff) >> 3));
+                + ((((d >> 19) & 0x1f) << 10) + green + ((d & 0xff) >> 3));
         } else {
             me->emblem |= 0x8000;
         }
@@ -1402,14 +1402,14 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", c.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
-    Rec crs = ChosenCourse(D_1dd7c4);
-    int index = CourseIndex(crs);
+    int index = CourseIndex(ChosenCourse(D_1dd7c4));
     int k = cls * 24 + index;
-    g_chosenCar[0] = selectedCar;
-    g_chosenCarOption[0] = 0;
-    g_chosenCarColour[0] = carColor - 1;
+    int recordTime = courseRecord[k];
     g_chosenRecordLapTime = lapRecord[k];
-    g_chosenRecordTime = courseRecord[k];
+    g_chosenRecordTime = recordTime;
+    g_chosenCar[0] = selectedCar;
+    g_chosenCarColour[0] = carColor - 1;
+    g_chosenCarOption[0] = 0;
     g_chosenPlayers = 1;
     queue.Push(4);
 }
@@ -1607,17 +1607,14 @@ void Sequence::CWirelessBattleModeJob::WirelessState16CloseLobby()
     queue.Push(2);
 }
 
-/* @draft 0x010378 us WirelessState17Result
+/* @implements 0x010378 us WirelessState17Result
    WHAT IT DOES: State 17: shows the race result. It finds the record slot of the chosen course
    and car class, opens the result screen, fills the result message with the player's place,
    car, finishing time, best laps, lap times and the course record, then ranks the consoles
    that finished (by gap to the winner; those that did not finish after them, by distance run)
    and shows the ranking with each player's car and gap. It counts the race, and a win when
    the player's time is the winner's.
-   Remaining difference: 366 of 467 words differ (1860 bytes against 1868). The instructions line up to the
-   course lookup; from there the course record's copy, the result message's store order and
-   the sort's inner compare differ. A tie for first place counts as a game won, and every game
-   counts as played. */
+   A tie for first place counts as a game won, and every game counts as played. */
 void Sequence::CWirelessBattleModeJob::WirelessState17Result()
 {
     int me = g_raceResult.me;
@@ -1626,8 +1623,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car.rec, 0, 0);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
-    Rec crs = ChosenCourse(D_1dd7c4);
-    int k = cls * 24 + CourseIndex(crs);
+    int index = CourseIndex(ChosenCourse(D_1dd7c4));
+    int k = cls * 24 + index;
 
     ScreenReq req;
     req.Reset();
@@ -1640,50 +1637,52 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
 
     ResultMsg m;
     m.Reset();
-    m.time = g_raceResult.time[me] / 3;
+    m.place = me + 1;
     m.car = selectedCar;
     m.color = team;
-    m.place = me + 1;
-    m.m24 = 1;
     m.m20 = 1;
+    m.m24 = 1;
+    m.time = g_raceResult.time[me] / 3;
     m.record = (unsigned int)courseRecord[k] / 3;
-    int i;
-    for (i = 0; i < 6; i++)
+    for (int i = 0; i < 6; i++)
         m.laps[i] = 0;
     m.avg = 0;
-    for (i = 0; i < 6; i++)
+    for (int i = 0; i < 6; i++)
         m.lapMs[i] = 0;
     m.bestLap = -1;
-    for (i = 0; i < 3; i++)
+    for (int i = 0; i < 3; i++)
         m.laps[i] = g_raceResult.best[i] / 3;
-    for (i = 0; i < 3; i++)
+    for (int i = 0; i < 3; i++)
         m.lapMs[i] = (unsigned int)(g_raceResult.lap[i] * 1000.0f);
     m.newRecord = 0;
     m.m93 = 0;
     m.m112 = 0;
     _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(&g_screenManager, &m);
 
-    NetEntry *e = g_netSession.entries;
+    NetEntry *e = g_netSession.Entries();
     int list[8];
     int n = 0;
-    for (i = 0; i < 8; i++)
-        if (e[i].active && e[i].time != -2)
-            list[n++] = i;
-    for (i = 0; i < n - 1; i++) {
+    for (int i = 0; i < 8; i++) {
+        if (!e[i].active)
+            continue;
+        if (e[i].time == -2)
+            continue;
+        list[n++] = i;
+    }
+    for (int i = 0; i < n - 1; i++) {
         int b = i;
         for (int j = i + 1; j < n; j++) {
             NetEntry *pj = &e[list[j]];
             NetEntry *pb = &e[list[b]];
-            if (pj->gap != -1) {
-                if (pb->gap != -1) {
-                    if (!(pb->gap < pj->gap))
-                        b = j;
-                } else {
-                    b = j;
-                }
-            } else if (pb->gap == -1 && !(pj->dist < pb->dist)) {
-                b = j;
+            if (pj->gap == -1) {
+                if (pb->gap != -1)
+                    continue;
+                if (pj->dist < pb->dist)
+                    continue;
+            } else if (pb->gap != -1 && pb->gap < pj->gap) {
+                continue;
             }
+            b = j;
         }
         int t = list[b];
         list[b] = list[i];
@@ -1691,6 +1690,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     }
 
     RankMsg r;
+    int i;
     for (i = 0; i < n; i++) {
         r.line[i].rank = i + 1;
         r.line[i].car = e[list[i]].car;
@@ -1738,10 +1738,10 @@ void Sequence::CWirelessBattleModeJob::WirelessState19Idle()
    Otherwise, once the screen has an answer: leaving with 3 or 0 and 2 ends the session and
    goes back to the menu (event 10), 4 enters the race (event 12) and 1 restarts the session as
    host when it is not running.
-   Remaining difference: 265 of 403 words differ (1612 bytes against 1592). The session's
-   address takes s4 and this s3 (retail s3 and s2). Both come from the course row copied for
-   CourseIndex: retail loads its name straight into a1 and stores the copy before the
-   table's fields are read, this build loads it into v0 and moves it to a1 late. */
+   Remaining difference: 38 of 398 words, the size agrees. Registers only: the searched car
+   number takes s2 here and this s3 (retail this s2, the car number s3, so the session's
+   address moves from s3 to s4); and the queue's tail is loaded one instruction early in
+   answer 3. */
 void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
 {
     if (g_netSession.mode == 1) {
