@@ -49,10 +49,8 @@ struct Vtx {
 
 /* One spark (32 bytes): where it is and which way it moves. */
 struct Spark {
-    float pos[3];
-    int p12;
-    float vel[3];
-    int p28;
+    Vec4 pos;
+    Vec4 vel;
 };
 
 /* The state of a shell. */
@@ -60,8 +58,7 @@ struct Body {
     int life;           /* +0: frames to the burst */
     float age;          /* +4: how far through the burst it is, 0 to 1 */
     char p8[8];
-    float pos[3];       /* +16: where it bursts */
-    char p28[4];
+    Vec4 pos;           /* +16: where it bursts */
     int palette;        /* +32: which colour pair it fades through */
     float size;         /* +36 */
     float duration;     /* +40: the burst's length, in curve table entries */
@@ -94,6 +91,22 @@ struct Data {
     Data8 *m8;
 };
 
+typedef float (*CurveFunc)(float);
+
+/* The colour the shells leave behind them and the four curves the shells follow. */
+struct Glow {
+    unsigned int color;        /* +0: the sum of the shells' colours this frame */
+    CurveFunc curve[4];        /* +4 */
+
+    void SetCurves(CurveFunc a, CurveFunc b, CurveFunc c, CurveFunc d)
+    {
+        curve[0] = a;
+        curve[1] = b;
+        curve[2] = c;
+        curve[3] = d;
+    }
+};
+
 /* The settings of the manager. */
 struct Setup {
     float tableLen;     /* +0: how many entries a curve table has */
@@ -120,8 +133,7 @@ struct Setup {
     int infoIndex;      /* +96 */
     char p100[12];
     unsigned char *table[4];   /* +112 */
-    unsigned int color;        /* +128 */
-    float (*curve[4])(float);  /* +132 */
+    Glow glow;                 /* +128 */
 };
 
 /* The map manager (src/race/MapManager.cpp): its random seed at +13020. */
@@ -231,7 +243,7 @@ unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p)
 {
     *p++ = 0x56ffffff;
     *p++ = 0x8f000000;
-    *p++ = m->cfg.color | 0x90000000;
+    *p++ = m->cfg.glow.color | 0x90000000;
     *p++ = 0x18000001;
     *p++ = 0x5f000100;
     *p++ = 0x63490ba6;
@@ -249,17 +261,17 @@ unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p)
    the curve itself. */
 float CurveValueAt(Fireworks *m, int i, float x)
 {
-    unsigned char **t = &m->cfg.table[i];
-    float (**f)(float) = (float (**)(float))&m->cfg.color + i;
+    unsigned char **table = &m->cfg.table[i];
+    CurveFunc *curve = &m->cfg.glow.curve[i];
 
     if (m->cfg.useTable) {
         if (x < 0)
             x = 0;
         if (m->cfg.tableLen - 1.0f < x)
             x = m->cfg.tableLen - 1.0f;
-        return (*t)[(int)x] / 255.0f;
+        return (*table)[(int)x] / 255.0f;
     }
-    return f[1](x / m->cfg.tableLen);
+    return (*curve)(x / m->cfg.tableLen);
 }
 
 /* @draft 0x0e4a9c us f_0e4a9c
@@ -270,14 +282,11 @@ float CurveValueAt(Fireworks *m, int i, float x)
    WHAT IT DOES: Makes the four curve tables: a byte per entry of the response curve (0 to 255). */
 void f_0e4a9c(Fireworks *m)
 {
-    m->cfg.curve[0] = f_0e420c;
-    m->cfg.curve[1] = f_0e422c;
-    m->cfg.curve[2] = f_0e424c;
-    m->cfg.curve[3] = f_0e426c;
+    m->cfg.glow.SetCurves(f_0e420c, f_0e422c, f_0e424c, f_0e426c);
     for (int k = 0; k < 4; k++) {
         m->cfg.table[k] = new unsigned char[(int)m->cfg.tableLen + 1];
         for (int i = 0; i < (int)m->cfg.tableLen; i++)
-            m->cfg.table[k][i] = (unsigned int)(m->cfg.curve[k](i / m->cfg.tableLen) * 255.0f);
+            m->cfg.table[k][i] = (unsigned int)(m->cfg.glow.curve[k](i / m->cfg.tableLen) * 255.0f);
         m->cfg.table[k][(int)m->cfg.tableLen] = 0;
     }
 }
@@ -326,7 +335,7 @@ void f_0e428c(Fireworks *m, Data *data)
         ReadyShell(m, &m->shell[i].body);
     f_0e4a9c(m);
     SetSparkQuadCorners(m, m->cfg.lowest);
-    m->cfg.color = 0;
+    m->cfg.glow.color = 0;
 }
 
 /* @implements 0x0e444c us ReadyShell
@@ -338,13 +347,13 @@ void ReadyShell(Fireworks *m, Body *b)
 {
     b->life = g_mapManager.Rand() % m->cfg.maxDelay;
     b->age = 0;
-    b->pos[0] = g_mapManager.Range(-m->cfg.rangeXZ, m->cfg.rangeXZ);
-    b->pos[1] = g_mapManager.Range(-m->cfg.rangeY, m->cfg.rangeY);
-    b->pos[2] = g_mapManager.Range(-m->cfg.rangeXZ, m->cfg.rangeXZ);
+    b->pos.x = g_mapManager.Range(-m->cfg.rangeXZ, m->cfg.rangeXZ);
+    b->pos.y = g_mapManager.Range(-m->cfg.rangeY, m->cfg.rangeY);
+    b->pos.z = g_mapManager.Range(-m->cfg.rangeXZ, m->cfg.rangeXZ);
     b->palette = g_mapManager.Rand() % 4;
-    b->pos[0] *= 1000.0f;
-    b->pos[1] *= 1000.0f;
-    b->pos[2] *= 1000.0f;
+    b->pos.x *= 1000.0f;
+    b->pos.y *= 1000.0f;
+    b->pos.z *= 1000.0f;
     g_mapManager.Rand();
     b->size = m->cfg.speed * 1000.0f * g_mapManager.Range(0.7f, 1.0f);
     b->duration = m->cfg.tableLen * g_mapManager.Range(0.7f, 1.0f);
@@ -353,13 +362,13 @@ void ReadyShell(Fireworks *m, Body *b)
     for (int ring = 0; ring < m->cfg.rings; ring++) {
         for (int col = 0; col < m->cfg.cols; col++) {
             Spark *sp = &b->spark[ring][col];
-            sp->pos[2] = sp->pos[1] = sp->pos[0] = 0;
+            sp->pos.z = sp->pos.y = sp->pos.x = 0;
             float c = (float)col / m->cfg.cols * 3.14159f * 2;
             float a = (float)ring / m->cfg.rings * 3.14159f;
 
-            sp->vel[0] = sinf(a) * cosf(c) * m->cfg.speed * 1000.0f;
-            sp->vel[2] = cosf(a) * m->cfg.speed * 1000.0f;
-            sp->vel[1] = sinf(a) * sinf(c) * m->cfg.speed * 1000.0f;
+            sp->vel.x = sinf(a) * cosf(c) * m->cfg.speed * 1000.0f;
+            sp->vel.z = cosf(a) * m->cfg.speed * 1000.0f;
+            sp->vel.y = sinf(a) * sinf(c) * m->cfg.speed * 1000.0f;
         }
     }
     if (m->cfg.useTable)
@@ -378,22 +387,22 @@ unsigned int *f_0e486c(Fireworks *m, Body *b, unsigned int *p)
     CurveValueAt(m, 1, b->age);
     float g = CurveValueAt(m, 2, b->age);
     float h = CurveValueAt(m, 3, b->age);
-    float pal[4][2][4] = {
+    Vec4 pal[4][2] = {
         {{1.0f, 0.4f, 0.4f, 0}, {0.4f, 0.4f, 1.0f, 0}},
         {{0.4f, 1.0f, 0.4f, 0}, {1.0f, 0.4f, 0.4f, 0}},
         {{1.0f, 1.0f, 0.4f, 0}, {0.4f, 1.0f, 1.0f, 0}},
         {{1.0f, 0.4f, 1.0f, 0}, {0.4f, 0.4f, 1.0f, 0}},
     };
-    float *c0 = pal[b->palette][0];
-    float *c1 = pal[b->palette][1];
-    float inv = 1.0f - g;
 
-    b->col[1] = (g * c1[1] + inv * c0[1]) * h;
-    b->col[2] = (g * c1[2] + inv * c0[2]) * h;
-    b->col[0] = (g * c1[0] + inv * c0[0]) * h;
+    b->col[1] = (g * pal[b->palette][1].y + (1.0f - g) * pal[b->palette][0].y) * h;
+    b->col[2] = (g * pal[b->palette][1].z + (1.0f - g) * pal[b->palette][0].z) * h;
+    b->col[0] = (g * pal[b->palette][1].x + (1.0f - g) * pal[b->palette][0].x) * h;
     *p++ = (int)(b->col[0] * 255.0f) | (int)(b->col[1] * 255.0f) << 8 | (int)(b->col[2] * 255.0f) << 16 | 0xe0000000;
     return p;
 }
+
+/* A display list command that carries the top 24 bits of a float. */
+#define FLOAT_COMMAND(command, bits) ((((bits) >> 8) & 0xffffff) | (command))
 
 /* @draft 0x0e4d28 us f_0e4d28
    DRAFT: 3 words shorter than retail (1632 vs 1644 bytes) and 298 of 411 words differ, mostly
@@ -417,15 +426,15 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
     if (!c->visible)
         return p;
     *p++ = 0x3a000000;
-    *p++ = (*(unsigned int *)&m->cfg.m8 >> 8) | 0x3b000000;
+    *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&m->cfg.m8);
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
-    *p++ = (*(unsigned int *)&m->cfg.m8 >> 8) | 0x3b000000;
+    *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&m->cfg.m8);
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
-    *p++ = (*(unsigned int *)&m->cfg.m8 >> 8) | 0x3b000000;
+    *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&m->cfg.m8);
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
@@ -447,7 +456,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
     *p++ = 0x1e000001;
     *p++ = 0x55ffffff;
     *p++ = 0x580000ff;
-    r = g = b = 0;
+    b = r = g = 0;
     vm = &view->mat;
     for (int i = 0; i < 16; i++) {
         Body *sh = &m->shell[i].body;
@@ -464,23 +473,23 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
             PushTransform();
             SetIdentityTransform();
             MultiplyTransform(vm);
-            Translate(x + sh->pos[0], y + sh->pos[1], z + sh->pos[2]);
+            Translate(x + sh->pos.x, y + sh->pos.y, z + sh->pos.z);
             MultiplyTransform(&inv);
             StoreTransform(&out);
             PopTransform();
             *p++ = 0x3c000000;
-            *p++ = (out.m[0] >> 8) | 0x3d000000;
-            *p++ = (out.m[1] >> 8) | 0x3d000000;
-            *p++ = (out.m[2] >> 8) | 0x3d000000;
-            *p++ = (out.m[4] >> 8) | 0x3d000000;
-            *p++ = (out.m[5] >> 8) | 0x3d000000;
-            *p++ = (out.m[6] >> 8) | 0x3d000000;
-            *p++ = (out.m[8] >> 8) | 0x3d000000;
-            *p++ = (out.m[9] >> 8) | 0x3d000000;
-            *p++ = (out.m[10] >> 8) | 0x3d000000;
-            *p++ = (out.m[12] >> 8) | 0x3d000000;
-            *p++ = (out.m[13] >> 8) | 0x3d000000;
-            *p++ = (out.m[14] >> 8) | 0x3d000000;
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[0]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[1]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[2]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[4]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[5]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[6]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[8]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[9]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[10]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[12]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[13]);
+            *p++ = FLOAT_COMMAND(0x3d000000, out.m[14]);
             size = CurveValueAt(m, 0, sh->age) * sh->size;
             p = f_0e486c(m, sh, p);
             r += sh->col[0];
@@ -492,15 +501,15 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
                 ReadyShell(m, sh);
             sceKernelDcacheWritebackRange(&size, 4);
             *p++ = 0x3a000000;
-            *p++ = ((*(unsigned int *)&size >> 8) & 0xffffff) | 0x3b000000;
+            *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&size);
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
-            *p++ = ((*(unsigned int *)&size >> 8) & 0xffffff) | 0x3b000000;
+            *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&size);
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
-            *p++ = ((*(unsigned int *)&size >> 8) & 0xffffff) | 0x3b000000;
+            *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&size);
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
@@ -520,7 +529,7 @@ unsigned int *f_0e4d28(Fireworks *m, unsigned int *p, View *view, float x, float
         g = 1.0f;
     if (1.0f < b)
         b = 1.0f;
-    m->cfg.color = (int)(r * 255.0f) | (int)(g * 255.0f) << 8 | (int)(b * 255.0f) << 16;
+    m->cfg.glow.color = (int)(r * 255.0f) | (int)(g * 255.0f) << 8 | (int)(b * 255.0f) << 16;
     p = f_0cc584(view, p);
     *p++ = 0x22000001;
     return p;
