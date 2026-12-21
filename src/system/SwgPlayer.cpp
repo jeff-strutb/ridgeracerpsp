@@ -1960,34 +1960,6 @@ void f_05a3e8(void *out, char *s, int len)
     *(void **)out = f_061620(s, end, len, 0);
 }
 
-/* @draft 0x052720 us f_052720
-   WHAT IT DOES: Passes the sub-object at +340 and the value chain at +340 -> +4 -> +4
-   to HandleListErase, then calls virtual slot 9 of the object reached through the +340 chain
-   (obj+4 -> +4 -> +8). The first chain value is stored to buf[0] before b so sched2 emits b's store first (handbook: last statement first).
-   Remaining difference: 2 words, vtable in v0 and function pointer in v1 (retail v1/v0). Expand order is vt, fn, a0 = obj, call; sched1 hoists a0 = obj (last use of obj) above the vt load, so vt and fn both live one insn and local-alloc's tie goes to the lower qty (vt) for v0. Retail needs vt born before the a0 move; spelling not found (same v0/v1 swap as f_0540a0).
-   */
-void f_052720(char *p)
-{
-    char *s0 = p + 340;
-    int buf[4];
-    int out[4];
-    int b;
-    int a = *(int *)(s0 + 4);
-    buf[0] = a;
-    int v = *(int *)(a + 4);
-    buf[0] = v;
-    b = v;
-    HandleListErase(out, s0, &b);
-    int c = *(int *)(s0 + 4);
-    b = c;
-    int d = *(int *)(c + 4);
-    void *obj = *(void **)(d + 8);
-    b = d;
-    void **vt = *(void ***)obj;
-    ((void (*)(void *))vt[9])(obj);
-}
-
-
 }
 }
 
@@ -5708,16 +5680,6 @@ struct Ob {
   Ob(){ Em e; vt = ASNullVtable; x = 0; }
 };
 struct Pair { Ob *p; int *cnt; Pair(Ob *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair(){ SwgHandleReset(this);} };
-/* @draft 0x0529a4 us f_0529a4
-   WHAT IT DOES: allocates a ref-counted object, then calls HandleListInsert with it and a field of the player, releasing the holder afterwards.
-   Remaining difference: register assignment (retail keeps the object pointer in s1 and the exception pointer in s0) and one missing landing pad (26 of 46 words differ). */
-void f_0529a4(char *s){
-  char *q = s+328;
-  Pair pr(new Ob);
-  int out[8]; int a;
-  a = *(int*)(q+4);
-  HandleListInsert(out+4, q, &a, &pr);
-}
 
 /* @draft 0x04ec74 us f_04ec74
    WHAT IT DOES: releases a tree of nodes: recurses on the child, decrements the refcount of each node's payload under interrupt suspend, and frees the node.
@@ -5749,16 +5711,6 @@ struct Ob2 {
   Ob2(){ Em e; vt = ASUndefinedVtable; x = 0; }
 };
 struct Pair2 { Ob2 *p; int *cnt; Pair2(Ob2 *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)SwgHeapAlloc(4); *cnt=1; } } ~Pair2(){ SwgHandleReset(this);} };
-/* @draft 0x052a5c us f_052a5c
-   WHAT IT DOES: like f_0529a4 with another object class: allocates a ref-counted object and calls HandleListInsert with it.
-   Same shape as f_0529a4 with another vtable; same remaining differences (scheduling and the first landing pad). */
-void f_052a5c(char *s){
-  char *q = s+328;
-  Pair2 pr(new Ob2);
-  int out[8]; int a;
-  a = *(int*)(q+4);
-  HandleListInsert(out+4, q, &a, &pr);
-}
 
 void f_05dd24(void*, void*, int); void f_05e264(void*, int);
 struct R5 { int a, b, c, d; };
@@ -8733,137 +8685,7 @@ int f_055220(char *p) {
   return ((int(*)(void*))vt[22])(h.o);
 }
 
-/* @draft 0x052b54 us f_052b54
-   WHAT IT DOES: allocates a ref-counted boolean object holding the flag argument, then calls HandleListInsert with it and the sub-object at +328, releasing the holder afterwards.
-   Remaining difference: one missing landing pad and vtable/size store order (27 of 50 words). */
-void f_052b54(char *s, int v){
-  char *q = s+328;
-  Pair pr(new ObB(v&0xff));
-  int out[8]; int a;
-  a = *(int*)(q+4);
-  HandleListInsert(out+4, q, &a, &pr);
-}
-
-/* @draft 0x052cf4 us f_052cf4
-   WHAT IT DOES: like f_052b54 with an integer-valued object: allocates a ref-counted object holding the argument and calls HandleListInsert with it.
-   Remaining difference: same as f_052b54. */
-void f_052cf4(char *s, int v){
-  char *q = s+328;
-  Pair pr(new ObI(v));
-  int out[8]; int a;
-  a = *(int*)(q+4);
-  HandleListInsert(out+4, q, &a, &pr);
-}
-
-/* @draft 0x04f35c us f_04f35c
-   WHAT IT DOES: looks up a key in the map: returns a copy (refcount bumped) of the found handle, or a null handle when absent.
-   Remaining difference: stack slot of the end iterator and prologue order (18 of 51 words). Retail has no landing pad; declaring f_05dbf4/f_05dddc throw() removes ours (and the sp+48 store) but then sched1 does interblock motion (sched-rgn treats only functions with EH handlers as non-regular) and hoists the f_05dddc arg setup and t+8 above the first branch: 40/51, 184 vs 204, reverted. Retail neither has a pad nor hoisted: the cause is elsewhere. */
-R *f_04f35c(R *out, char *t, void *k) {
-  R r;
-  f_05dbf4(&r, t, k);
-  if (r.a) { out->a = r.a; out->c = r.c; if (r.c) ++*r.c; return out; }
-  char *s = t + 8;
-  It b;
-  f_05dddc(&b, s, k);
-  It e0; e0.p = *(int**)(s+4); It e(e0);
-  if (b.p == e0.p) { out->a = 0; out->c = 0; return out; }
-  out->c = (int*)b.p[9]; out->a = (int*)b.p[8];
-  if (out->c) ++*out->c;
-  return out;
-}
-
-/* @draft 0x052c1c us f_052c1c
-   WHAT IT DOES: like f_052b54 with a double-valued object: allocates a ref-counted object holding the double argument and calls HandleListInsert with it.
-   Remaining difference: same as f_052b54. */
-void f_052c1c(char *s, int u, double v){
-  char *q = s+328;
-  Pair pr(new ObD(v));
-  int out[8]; int a;
-  a = *(int*)(q+4);
-  HandleListInsert(out+4, q, &a, &pr);
-}
-
 static inline bool is2(int x){ return x == 2; }
-/* @draft 0x04f718 us f_04f718
-   WHAT IT DOES: finds the entry for the key in the map at +24; if it exists and its object's kind field is 2, stores three arguments into the player (+44, +52, +48), calls f_05e264 on the object and then virtual slot 43 with kind 2; otherwise returns a null handle.
-   Remaining difference: callee-saved register choice for the two trailing arguments and an extra iterator stack store (38 of 55 words). */
-R *f_04f718(R *out, char *self, int v, void *key, int x, int y) {
-  It b; char *sm = self+24;
-  f_05dd24(&b, sm, key);
-  It e0; e0.p = *(int**)(sm+4); It e(e0);
-  if (b.p != e.p) {
-    int *o = (int*)b.p[8];
-    if (is2(o[1])) {
-      *(int*)(self+44) = v;
-      *(int*)(self+52) = y;
-      *(int*)(self+48) = x;
-      f_05e264(o, x);
-      void **vt = *(void***)self;
-      ((void(*)(R*,void*,int,void*))vt[43])(out, self, 2, (void*)((int*)b.p)[8]);
-      return out;
-    }
-  }
-  out->a = 0; out->c = 0;
-  return out;
-}
-
-/* @draft 0x04f874 us f_04f874
-   WHAT IT DOES: looks up the list for a class tag in the argument object through __dynamic_cast and calls virtual slot 14 of this object for each element, passing the element key and a copy (refcount bumped) of its handle, destroying the copy afterwards.
-   Remaining difference: retail rebuilds the iterator address each pass and has a trailing landing pad (47 of 53 words). */
-void f_04f874(char *self, void *obj) {
-  if (!obj) return;
-  char *r = (char*)__dynamic_cast(obj, ASVariableTypeInfo, ASSObjectTypeInfo, 0);
-  if (!r) return;
-  int *s0 = *(int**)(r+12);
-  It it; it.p = (int*)s0[2];
-  while (it.p != s0) {
-    int *n = it.p;
-    R h; h.a = (int*)n[8]; h.c = (int*)n[9]; if (h.c) ++*h.c;
-    void **vt = *(void***)self;
-    ((void(*)(void*,void*,R*))vt[14])(self, n+4, &h);
-    RbTreeIteratorIncrement(&it);
-  }
-}
-
-/* @draft 0x0540a0 us f_0540a0
-   WHAT IT DOES: calls virtual slot 25 of the object, then copies the counted handle two links down the chain at +328 (bumping its refcount), calls HandleListErase with that chain, and calls virtual slot 18 of the handle's object with the +328 sub-object.
-   Remaining difference: 2 words, the slot-25 function pointer is in v1 where retail has v0 (the stack-store note was stale). The lreg dump shows local-alloc giving v0 to the copy of p (pseudo 181, `Register 181 in 2`) and v1 to the pointer (184) although their lifetimes do not overlap; cause not found. */
-void f_0540a0(char *p) {
-  H h; volatile int t[4]; int out[4]; volatile int b;
-  char *q = p + 328;
-  void **pv = *(void***)p;
-  ((void(*)(void*))pv[25])(p);
-  int a = *(int*)(q+4);
-  t[0]=a; __asm__ volatile("":::"memory");
-  int *v = *(int**)(a+4);
-  int *c=(int*)v[3]; h.o=(int*)v[2]; h.cnt=c; t[0]=(int)v; if(c) ++*c;
-  t[0]=a;
-  int w=*(int*)(a+4);
-  b=w; t[0]=w;
-  HandleListErase(out,q,(int*)&b);
-  void **vt=*(void***)h.o;
-  ((void(*)(void*,void*))vt[18])(h.o, q);
-}
-
-/* @draft 0x05414c us f_05414c
-   WHAT IT DOES: same as f_0540a0 but calls virtual slot 19 of the handle's object.
-   Remaining difference: same as f_0540a0 (function pointer in v1, retail v0). */
-void f_05414c(char *p) {
-  H h; volatile int t[4]; int out[4]; volatile int b;
-  char *q = p + 328;
-  void **pv = *(void***)p;
-  ((void(*)(void*))pv[25])(p);
-  int a = *(int*)(q+4);
-  t[0]=a; __asm__ volatile("":::"memory");
-  int *v = *(int**)(a+4);
-  int *c=(int*)v[3]; h.o=(int*)v[2]; h.cnt=c; t[0]=(int)v; if(c) ++*c;
-  t[0]=a;
-  int w=*(int*)(a+4);
-  b=w; t[0]=w;
-  HandleListErase(out,q,(int*)&b);
-  void **vt=*(void***)h.o;
-  ((void(*)(void*,void*))vt[19])(h.o, q);
-}
 
 struct Em2 { ~Em2(){} };
 extern int D_1a2be8[5]; extern const char *D_1a2c08[5];
@@ -9535,221 +9357,6 @@ static inline void init_map(char *m) {
     n[3] = (int)n;
 }
 
-/* @draft 0x05aaf8 us f_05aaf8
-   WHAT IT DOES: ActionScript context native-call dispatcher. Asks the called object (virtual +80) for a tag, then compares it with the name entries at +168..+248 of the context. +168 and +216 run virtual hooks +264 and +268. +184, +200 and +232 pop the argument on top of the stack at +328, call a pointer-to-member getter on the next argument (char, 8-byte pair or string), pop that many further entries and push a new boxed value object (vtables ASBooleanVtable, ASFloatVtable, ASStringVtable). +248 pops its arguments and pushes a new 60-byte object configured via virtual +56 with the context's reference at +380. Otherwise it looks the tag up with f_05a61c and, if the result casts (__dynamic_cast) builds a 28-byte object and hands it to f_05b964; if not it prints the "ASContextImpl::NewInternal" diagnostic via iprintf and discards the arguments. Always finishes with virtual +68 on the context and returns the hidden result pointer.
-   Remaining difference: not compared; draft transcription of the whole body, register allocation and landing-pad layout will differ. */
-char *f_05aaf8(char *s0, char *s6, void **a2) {
-    Tag tag;
-    void *obj = *a2;
-    ((void (*)(Tag *, void *, void *))vf(obj, 20))(&tag, obj, s0);
-    char *t = s0 + 328;
-    if (f_05df80(&tag, s0 + 168)) {
-        ((void (*)(void *))vf(s0, 66))(s0);
-        ((void (*)(void *))vf(s0, 17))(s0);
-        return s6;
-    }
-    if (f_05df80(&tag, s0 + 184)) {
-        PmA pm = *(PmA *)D_1a3014;
-        Ref a;
-        ref_load(&a, t);
-        pop(t);
-        int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        int *o = (int *)SwgHeapAlloc(16);
-        o[0] = 16;
-        int *ob = o + 1;
-        char v = 0;
-        if (n > 0) {
-            Pa *tg = (Pa *)*(char **)(top(t) + 8);
-            v = (tg->*pm)();
-        }
-        ob[0] = (int)ASBooleanVtable;
-        *(char *)(ob + 2) = v;
-        ob[1] = 0;
-        for (int i = 0; i < n; i++) pop(t);
-        Ref h;
-        SwgHandleInit(&h, ob);
-        push(t, &h);
-        ((void (*)(void *))vf(s0, 17))(s0);
-        return s6;
-    }
-    if (f_05df80(&tag, s0 + 200)) {
-        PmB pm = *(PmB *)D_1a301c;
-        Ref a;
-        ref_load(&a, t);
-        pop(t);
-        int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        int *o = (int *)SwgHeapAlloc(20);
-        o[0] = 20;
-        int *ob = o + 1;
-        P8 v;
-        v.a = 0;
-        v.b = 0;
-        if (n > 0) {
-            Pb *tg = (Pb *)*(char **)(top(t) + 8);
-            v = (tg->*pm)();
-        }
-        ob[0] = (int)ASFloatVtable;
-        ob[2] = v.a;
-        ob[3] = v.b;
-        ob[1] = 0;
-        for (int i = 0; i < n; i++) pop(t);
-        Ref h;
-        SwgHandleInit(&h, ob);
-        push(t, &h);
-        ((void (*)(void *))vf(s0, 17))(s0);
-        return s6;
-    }
-    if (f_05df80(&tag, s0 + 216)) {
-        ((void (*)(void *))vf(s0, 67))(s0);
-        ((void (*)(void *))vf(s0, 17))(s0);
-        return s6;
-    }
-    if (f_05df80(&tag, s0 + 232)) {
-        PmC pm = *(PmC *)D_1a3024;
-        Ref a;
-        ref_load(&a, t);
-        pop(t);
-        int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        int *o = (int *)SwgHeapAlloc(36);
-        o[0] = 36;
-        int *ob = o + 1;
-        StrH str;
-        bool have = true;
-        if (n > 0) {
-            Pc *tg = (Pc *)*(char **)(top(t) + 8);
-            str = (tg->*pm)();
-        } else {
-            str.p = empty_str();
-        }
-        ob[0] = (int)ASStringVtable;
-        *(char *)(ob + 2) = 1;
-        ob[4] = -1;
-        ob[1] = 0;
-        ob[3] = 0;
-        ob[5] = 0;
-        ob[6] = 0;
-        f_05e4a8(ob + 7, &str);
-        have = false;
-        SwgStringRelease(&str);
-        for (int i = 0; i < n; i++) pop(t);
-        Ref h;
-        SwgHandleInit(&h, ob);
-        push(t, &h);
-        f_05daec(&h);
-        ((void (*)(void *))vf(s0, 17))(s0);
-        return s6;
-    }
-    if (f_05df80(&tag, s0 + 248)) {
-        char *a1 = *(char **)(top(t) + 8);
-        int n = ((int (*)(void *))vf(a1, 23))(a1);
-        pop(t);
-        while (n > 0) { n--; pop(t); }
-        int *o = (int *)SwgHeapAlloc(60);
-        o[0] = 60;
-        char *s1 = (char *)(o + 1);
-        char *s3 = (char *)(o + 3);
-        *(char **)s1 = ASSObjectVtable;
-        *(int *)(s1 + 4) = 0;
-        *(int *)(s3 + 4) = 0;
-        init_map(s3);
-        *(char **)s1 = ASSoundObjectVtable;
-        *(char **)(s1 + 24) = ASStringVtable;
-        *(char *)(s1 + 32) = 1;
-        *(int *)(s1 + 40) = -1;
-        *(int *)(s1 + 36) = 0;
-        *(int *)(s1 + 44) = 0;
-        *(int *)(s1 + 48) = 0;
-        *(int *)(s1 + 28) = 0;
-        *(char **)(s1 + 52) = empty_str();
-        {
-            Ref r;
-            r.p = *(char **)(s0 + 380);
-            r.rc = *(int **)(s0 + 384);
-            if (r.rc) *r.rc += 1;
-            ((void (*)(void *, void *, Ref *))vf(s1, 14))(s1, s0 + 152, &r);
-        }
-        Ref h;
-        h.p = s1;
-        h.rc = 0;
-        int *c = (int *)SwgHeapAlloc(4);
-        *c = 1;
-        h.rc = c;
-        push(t, &h);
-        return s6;
-    }
-    Ref r;
-    f_05a61c(&r, s0, &tag);
-    void *s3;
-    if (r.p && (s3 = __dynamic_cast(r.p, ASVariableTypeInfo, ASFunctionTypeInfo, 0)) != 0) {
-        char *o = (char *)SwgHeapAlloc(28);
-        *(int *)o = 28;
-        char *s2 = o + 4;
-        char *s1 = o + 12;
-        *(char **)s2 = ASSObjectVtable;
-        *(int *)(s2 + 4) = 0;
-        init_map(s1);
-        Ref r2;
-        r2.p = s2;
-        r2.rc = 0;
-        if (s2) {
-            int *c = (int *)SwgHeapAlloc(4);
-            *c = 1;
-            r2.rc = c;
-        }
-        {
-            Ref out;
-            ((void (*)(Ref *, void *, void *))vf(s3, 13))(&out, s3, s0 + 120);
-            ((void (*)(void *, void *, Ref *))vf(s2, 14))(s2, s0 + 152, &out);
-        }
-        Ref cp;
-        cp.p = r2.p;
-        cp.rc = r2.rc;
-        if (cp.rc) *cp.rc += 1;
-        s6 = (char *)f_05b964(s0, &cp, s3, s6, 1);
-        return s6;
-    }
-    long s1;
-    if (tag.b == -1) {
-        char *a1 = tag.p3;
-        char *vt = *(char **)a1;
-        *(char *)(vt + *(int *)(vt - 12)) = *D_1a4d14;
-        s1 = *(int *)a1;
-    } else {
-        s1 = f_15c098(*(char **)(tag.p0 + 4), 7);
-    }
-    iprintf(D_1a302c, s1, ((void *(*)(void *))vf(r.p, 7))(r.p));
-    {
-        Ref a;
-        ref_load(&a, t);
-        int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-        pop(t);
-        for (int i = 0; i < n; i++) pop(t);
-    }
-    ((void (*)(void *))vf(s0, 17))(s0);
-    ((void (*)(void *))vf(s0, 17))(s0);
-    return s6;
-}
-
-/* @draft 0x05687c us f_05687c
-   WHAT IT DOES: takes a reference to the top argument of the stack at +328 and pops it, asks it (virtual +80) for a tag, looks the tag up with f_05a61c and casts the result with __dynamic_cast, then calls f_05b964 with a copy of the reference pair at +288 and returns its result.
-   Remaining difference: the iterator temporaries (retail keeps a stack-slot iterator at sp+16 and a 144-byte frame; ours is 128), 88/93 words differ. */
-char *f_05687c(char *s0, char *s2) {
-    Ref a;
-    ref_load(&a, s0 + 328);
-    pop(s0 + 328);
-    Tag tag;
-    ((void (*)(Tag *, void *, void *))vf(a.p, 20))(&tag, a.p, s0);
-    Ref r;
-    f_05a61c(&r, s0, &tag);
-    void *c = 0;
-    if (r.p) c = __dynamic_cast(r.p, ASVariableTypeInfo, ASFunctionTypeInfo, 0);
-    struct Ref16 : Ref { int pad[2]; } cp;
-    cp.p = *(char **)(s0 + 288);
-    cp.rc = *(int **)(s0 + 292);
-    if (cp.rc) *cp.rc += 1;
-    return (char *)f_05b964(s0, &cp, c, s2, 0);
-}
-
 struct It { char *n; It() {} It(const It &o) { n = o.n; } };
 static inline It begin_it(char *t) { It r; r.n = *(char **)(t + 4); r.n = *(char **)(r.n + 4); return r; }
 static inline void load(Ref *a, const It &b) {
@@ -9760,31 +9367,6 @@ static inline void load(Ref *a, const It &b) {
 static inline It erase(char *t, It pos) { It r; HandleListErase(&r, t, &pos); return r; }
 static inline It end_it(char *t) { It r; r.n = *(char **)(t + 4); return r; }
 static inline It insert(char *t, It pos, Ref *h) { It r; HandleListInsert(&r, t, &pos, h); return r; }
-
-/* @draft 0x058c10 us f_058c10
-   WHAT IT DOES: pops the top argument off the stack at +328 and asks it for a count (virtual +92), then pushes a new 16-byte boxed object (vtable ASIntegerVtable) holding rand() modulo that count (zero when the count is zero).
-   Remaining difference: the stack-slot iterator temporaries (size 364 vs 388); the iterator class does not yet reproduce retail's 16/32/48 slot layout. */
-void f_058c10(char *s) {
-    char *t = s + 328;
-    Ref a;
-    load(&a, begin_it(t));
-    erase(t, begin_it(t));
-    int n = ((int (*)(void *))vf(a.p, 23))(a.p);
-    int *o = (int *)SwgHeapAlloc(16);
-    o[0] = 16;
-    int *ob = o + 1;
-    int r = rand();
-    int v = 0;
-    if (n) v = r % n;
-    ob[0] = (int)ASIntegerVtable;
-    ob[2] = v;
-    ob[1] = 0;
-    Ref h;
-    h.p = (char *)ob;
-    h.rc = 0;
-    if (ob) { int *c = (int *)SwgHeapAlloc(4); *c = 1; h.rc = c; }
-    insert(t, end_it(t), &h);
-}
 
 }  // extern "C"
 }  // namespace swg6c
@@ -9866,67 +9448,6 @@ static inline char *slot6(char *tree, int *kp) {
 
 extern char D_1a2e94[]; /* "_mc%p_" */
 
-/* @draft 0x050e04 us f_050e04
-   WHAT IT DOES: builds a new 68-byte child object keyed by the argument object and stores it at +332 of that object; hands the object a copy of the player's counted handle (+372/+376) through virtual slot 14; then registers a four-word record {player, id, tree, name} in the map at +348 under the argument object's key (the id comes from f_15c0f0 for the argument's slot at +164, or from a generated "_mc%p_" name looked up through f_15c07c and the string map at +8), and finally, when the argument has a parent at +20, looks that parent up (inserting a default if absent) and calls virtual slot 14 of the parent's registered handle with the record and the object holder; with no parent the holder is stored into the player at +280.
-   Remaining difference: not scored; raw transcription of the tree insert helpers with open-coded copies, landing pads and register allocation unmatched. */
-void f_050e04(char *self, char *P) {
-  Pr6 pr(new Obj6(P));
-  Q6(P, 332) = (int)pr.p;
-  Hd6 h; h.p = (int *)Q6(self, 372); h.c = (int *)Q6(self, 376);
-  if (h.c) ++*h.c;
-  ((void (*)(void *, void *, void *))(*(void ***)pr.p)[14])(pr.p, self + 152, &h);
-  int rec[4];
-  rec[0] = 0; rec[1] = -1; rec[2] = 0; rec[3] = 0;
-  int id = Q6(P, 164);
-  if (id == -1) {
-    char buf[64];
-    sprintf(buf, D_1a2e94, P);
-    int r = f_15c07c(Q6(self, 4), 7, buf);
-    if (r == -1) {
-      Str6 s; char tag[16];
-      f_05a3e8(&s, buf, tag);
-      char *res[2];
-      f_05e540(res, self + 8, &s);
-      rec[0] = (int)self; rec[1] = r; rec[2] = (int)(self + 8); rec[3] = (int)(res[0] + 16);
-    } else {
-      rec[0] = (int)self; rec[1] = r; rec[2] = 0; rec[3] = 0;
-    }
-  } else {
-    int r = f_15c0f0(Q6(self, 4), id);
-    rec[0] = (int)self; rec[1] = r; rec[2] = 0; rec[3] = 0;
-  }
-  char *tree = self + 348;
-  int key = (int)P;
-  char *node = slot6(tree, &key);
-  {
-    Hd6 t; t.p = pr.p ? (int *)pr.p : 0; t.c = pr.cnt;
-    if (t.c) ++*t.c;
-    Hd6 t2 = t; if (t2.c) ++*t2.c;
-    Q6(node, 20) = rec[0]; Q6(node, 24) = rec[1]; Q6(node, 28) = rec[2]; Q6(node, 32) = rec[3];
-    if (node + 36 != (char *)&t2) {
-      SwgHandleReset(node + 36);
-      Q6(node, 40) = (int)t2.c; Q6(node, 36) = (int)t2.p;
-      if (t2.c) ++*t2.c;
-    }
-  }
-  int par = Q6(P, 20);
-  if (par) {
-    int pk = par;
-    char *pn = slot6(tree, &pk);
-    Hd6 c; c.p = (int *)pr.p; c.c = pr.cnt; if (c.c) ++*c.c;
-    void *o = (void *)Q6(pn, 36);
-    ((void (*)(void *, void *, void *))(*(void ***)o)[14])(o, rec, &c);
-  } else {
-    char *m = self + 280;
-    if (m != (char *)&pr) {
-      SwgHandleReset(m);
-      Q6(m, 4) = (int)pr.cnt; Q6(self, 280) = (int)pr.p;
-      if (pr.cnt) ++*pr.cnt;
-    }
-  }
-}
-
-
 void HandleListErase(void *, void *, void *); void HandleListInsert(void *, void *, void *, void *);
 void f_05e4a8(void *, void *); int f_15c098(int, int);
 void f_05a44c(void *, const char *, void *); void f_05a578(void *, void *, void *); void f_05fadc(void *, void *);
@@ -9947,48 +9468,6 @@ struct Pr36 {
   Pr36(Ob36 *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
   ~Pr36() { SwgHandleReset(this); }
 };
-/* @draft 0x051ecc us f_051ecc
-   WHAT IT DOES: builds the dotted path name of a chain of parent objects: starting from a copy of the handle two links down the chain at +328, walks the owner chain (virtual slot 9 of the handle, then the parent link at +20 of each registered record found or defaulted in the map at +348), prepending each record's name (the stored string, or one built from the owner's id through f_15c098) and a separator chosen by whether more parents follow; then allocates a 36-byte named object holding the resulting string and hands it to HandleListInsert with the +328 sub-object.
-   Remaining difference: not scored beyond the draft; the empty-string setup is open-coded and the iterator copies, landing pads and register allocation are not matched. */
-void f_051ecc(char *self) {
-  char *q = self + 328;
-  Hd6 h; int out[4]; int b;
-  int a = Q6(q, 4);
-  int *v = *(int **)(a + 4);
-  h.p = (int *)v[2]; h.c = (int *)v[3]; if (h.c) ++*h.c;
-  b = *(int *)(a + 4);
-  HandleListErase(out, q, &b);
-  Str6 path;
-  unsigned intr = sceKernelCpuSuspendIntr();
-  int *g = (int *)D_291400;
-  int old = g[2]; g[2] = old + 1;
-  sceKernelCpuResumeIntr(intr);
-  path.p = D_291400 + 12;
-  int s0 = ((int (*)(void *))(*(void ***)h.p)[9])(h.p);
-  if (s0) {
-    char *tree = self + 348;
-    do {
-      int key = s0;
-      char *node = slot6(tree, &key);
-      s0 = Q6(s0, 20);
-      Str6 nm, t1, t2;
-      if (Q6(node, 24) == -1) {
-        f_05e4a8(&nm, (void *)Q6(node, 32));
-      } else {
-        int o = Q6(node, 20);
-        int r = f_15c098(Q6(o, 4), 7);
-        char tag[16];
-        f_05a3e8(&nm, (void *)r, tag);
-      }
-      f_05a44c(&t1, s0 ? D_1a2ea0 : D_1a2e9c, &nm);
-      f_05a578(&t2, &t1, &path);
-      f_05fadc(&path, &t2);
-    } while (s0);
-  }
-  Pr36 pr(new Ob36(&path));
-  int out2[4]; int a2 = Q6(q, 4);
-  HandleListInsert(out2, q, &a2, &pr);
-}
 
 
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast"); void *f_15fa60(int, void *); void f_15fb50(void *, int);
@@ -10005,76 +9484,6 @@ static inline void grab6(Hd6 &h, char *q, void *out) {
   if (h.c) ++*h.c;
   int b = *(int *)(a + 4);
   HandleListErase(out, q, &b);
-}
-/* @draft 0x0517f8 us f_0517f8
-   WHAT IT DOES: takes three copies of the counted handle two links down the chain at +328; finds the registered parent of the object chain (virtual slot 9, f_15fa60), builds a 64-byte child object (f_05f374) wrapped in a counted handle, stores it at +332 of the child's owner, hands it the player's handle (+372) through virtual slot 14 and records {record, handle} in the map at +348; when the owner has a parent, looks that parent up in the same map (defaulting it), casts its handle's object with __dynamic_cast, notifies it through virtual slot 14 with the record, grows its element vector (+32) to the slot index (virtual slot 23 of the first handle, minus 16384 when not below it), stores the owner there and records the index in its map at +48.
-   Remaining difference: not scored beyond the draft; temporaries are open-coded, landing pads and register allocation are not matched. */
-void f_0517f8(char *self) {
-  char *q = self + 328;
-  Hd6 h0, h1, h2; int o0[4];
-  grab6(h0, q, o0); grab6(h1, q, o0); grab6(h2, q, o0);
-  int s0 = ((int (*)(void *))(*(void ***)h2.p)[9])(h2.p);
-  Rc4 r96 = ((Rc4 (*)(void *, void *))(*(void ***)h1.p)[20])(h1.p, self);
-  int s3 = ((int (*)(void *))(*(void ***)h0.p)[23])(h0.p);
-  if (s3 >= 16384) s3 -= 16384;
-  if (s0) {
-    int *t = (int *)Q6(self, 344);
-    void *a1 = (void *)((int *)t[1])[2];
-    ((int (*)(void *))(*(void ***)a1)[9])(a1);
-    char *P = (char *)f_15fa60(s0, a1);
-    int parent = Q6(P, 20);
-    char *s5 = 0;
-    if (parent) {
-      char *tree = self + 348;
-      char *node = slot6(tree, &parent);
-      void *n = (void *)Q6(node, 36);
-      s5 = n ? (char *)__dynamic_cast(n, ASVariableTypeInfo, ASMovieClipTypeInfo, 0) : 0;
-      char *vec = s5 + 32;
-      unsigned sz = (unsigned)(Q6(vec, 8) - Q6(vec, 4)) >> 2;
-      void *e = 0;
-      if ((unsigned)s3 < sz) e = (void *)((int *)Q6(s5, 36))[s3];
-      if (e) f_15fb50(e, 0);
-    }
-    void *o = SwgObjectNew(64);
-    f_05f374(o, P, 1);
-    Hd6 r; SwgHandleInit(&r, o);
-    Q6(P, 332) = (int)r.p;
-    char t1[8];
-    f_05dc90(t1, self + 372);
-    ((void (*)(void *, void *, void *))(*(void ***)r.p)[14])(r.p, self + 152, t1);
-    f_05daec(t1);
-    int *val = (int *)f_05f0b8(self + 348, &P);
-    Rc4 rc = r96;
-    char t2[8]; f_05dc90(t2, &r);
-    int ent[8];
-    f_05f524(ent, &rc, t2);
-    val[0] = ent[0]; val[1] = ent[1]; val[2] = ent[2]; val[3] = ent[3];
-    SwgHandleAssign(val + 4, ent + 4);
-    f_05db68(ent);
-    f_05daec(t2);
-    if (parent) {
-      char t3[8];
-      f_05dc90(t3, &r);
-      ((void (*)(void *, void *, void *))(*(void ***)s5)[14])(s5, &r96, t3);
-      f_05daec(t3);
-      char *vec = s5 + 32;
-      unsigned sz = (unsigned)(Q6(vec, 8) - Q6(vec, 4)) >> 2;
-      int Pv = (int)P;
-      if (!((unsigned)s3 < sz)) { int zero = 0; f_05f6a8(vec, s3 + 1, &zero); }
-      ((int *)Q6(s5, 36))[s3] = Pv;
-      char *m = s5 + 48;
-      char *it; f_05f954(&it, m, &Pv);
-      char *end = *(char **)(m + 4);
-      if (it == end || (unsigned)Pv < (unsigned)Q6(it, 16)) {
-        int pr[2]; char *hint = it, *res;
-        pr[0] = Pv; pr[1] = 0;
-        f_05f998(&res, m, &hint, pr);
-        it = res;
-      }
-      Q6(it, 20) = s3;
-    }
-    f_05daec(&r);
-  }
 }
 
 
@@ -10130,46 +9539,6 @@ struct ObB6 {
     f_04ea4c((char *)this + 24, &junk, tag);
   }
 };
-/* @draft 0x056390 us f_056390
-   WHAT IT DOES: builds three small ref-counted tree objects: object A (52 bytes, owner and extra key, an n-entry vector of unaligned little-endian words read from the byte buffer), object B (60 bytes, an empty second tree) whose virtual slot 42 is called with the player, and object C (a copy of A); registers B at +136 through B's virtual slot 14 and B again at +120 through A's slot 14, then either (id == -1) hands A to HandleListInsert with the +328 sub-object, or sends the record {player, id} and A to virtual slot 14 of the object two links down the player's chain at +344.
-   Remaining difference: not scored beyond the draft; the vector push_back is open-coded and landing pads, temporaries and register allocation are not matched. */
-void f_056390(char *self, void *x, int id, int n, const unsigned char *bytes) {
-  ObA6 *A = new ObA6(self, x, n);
-  int *v = (int *)((char *)A + 32);
-  int val;
-  for (int i = 0; i < n; i++) {
-    val = bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24);
-    int *end = (int *)v[2];
-    if (end == (int *)v[3]) f_06053c(v, end, &val);
-    else { if (end) *end = val; v[2] = (int)(end + 1); }
-    bytes += 4;
-  }
-  ObB6 *B = new ObB6;
-  ((void (*)(void *, void *))(*(void ***)B)[42])(B, self);
-  ObA6 *C = new ObA6(A);
-  {
-    Pt6 pc(C);
-    ((void (*)(void *, void *, void *))(*(void ***)B)[14])(B, self + 136, &pc);
-  }
-  {
-    Pt6 pb(B);
-    ((void (*)(void *, void *, void *))(*(void ***)A)[14])(A, self + 120, &pb);
-  }
-  if (id == -1) {
-    char *q = self + 328;
-    Pt6 pa(A);
-    int out[8]; int a = Q6(q, 4);
-    HandleListInsert(out + 6, q, &a, &pa);
-  } else {
-    int *t = (int *)Q6(self, 344);
-    int *v1 = (int *)t[1];
-    int rec[4];
-    rec[0] = (int)self; rec[1] = id; rec[2] = 0; rec[3] = 0;
-    void *o = (void *)v1[2];
-    Pt6 pa(A);
-    ((void (*)(void *, void *, void *))(*(void ***)o)[14])(o, rec, &pa);
-  }
-}
 
 
 int f_05df80(void *, void *); extern const char *D_1d2d7c[20]; extern char ASUndefinedVtable[];
@@ -10180,54 +9549,6 @@ struct Ob12 {
   Ob12() { Em6 e; vt = ASUndefinedVtable; x = 0; }
 };
 static inline int vcall0(void *o, int slot) { return ((int (*)(void *))(*(void ***)o)[slot])(o); }
-/* @draft 0x053534 us f_053534
-   WHAT IT DOES: takes two copies of the counted handle two links down the chain at +328; when the second handle's object is of kind 7 and the record it returns (virtual slot 20) is accepted by f_05df80 against the player's key at +24, replaces the second handle with the one two links down the +344 chain; then asks the second object (virtual slot 13) for a handle from a record, which is either the first object's record (virtual slot 20) or, when the second is kind 10, the first is not kind 7 and its slot-23 index is below 20, a record built from the name D_1d2d7c[index] (looked up with f_15c07c, or inserted in the string map at +8); the resulting handle, or a new 12-byte object when it is null, is passed to HandleListInsert with the +328 sub-object.
-   Remaining difference: not scored beyond the draft; landing pads, temporaries and register allocation are not matched. */
-void f_053534(char *self) {
-  char *q = self + 328;
-  Hd6 h0, h1; int o0[4];
-  grab6(h0, q, o0); grab6(h1, q, o0);
-  if (vcall0(h1.p, 6) == 7) {
-    Rc4 r = ((Rc4 (*)(void *, void *))(*(void ***)h1.p)[20])(h1.p, self);
-    if (f_05df80(&r, self + 24)) {
-      int *t = (int *)Q6(self, 344);
-      int *s3 = (int *)t[1];
-      if ((char *)&h1 != (char *)(s3 + 2)) {
-        SwgHandleReset(&h1);
-        h1.p = (int *)s3[2]; h1.c = (int *)s3[3];
-        if (h1.c) ++*h1.c;
-      }
-    }
-  }
-  void *s3 = h1.p;
-  int rec[4];
-  int idx;
-  if (vcall0(s3, 6) == 10 && vcall0(h0.p, 6) != 7 && (unsigned)(idx = vcall0(h0.p, 23)) < 20) {
-    const char *name = D_1d2d7c[idx];
-    int r = f_15c07c(Q6(self, 4), 7, (void *)name);
-    rec[0] = (int)self; rec[1] = r; rec[2] = 0; rec[3] = 0;
-    if (r == -1) {
-      Str6 st; char tag[16]; char *res[2];
-      f_05a3e8(&st, (void *)name, tag);
-      f_05e540(res, self + 8, &st);
-      rec[2] = (int)(self + 8); rec[3] = (int)(res[0] + 16);
-    }
-  } else {
-    *(Rc4 *)rec = ((Rc4 (*)(void *, void *))(*(void ***)h0.p)[20])(h0.p, self);
-  }
-  Hd6 res = ((Hd6 (*)(void *, void *))(*(void ***)s3)[13])(s3, rec);
-  Hd6 pr;
-  if (res.p) {
-    pr.p = res.p; pr.c = res.c;
-    if (pr.c) ++*pr.c;
-  } else {
-    Ob12 *o = new Ob12;
-    pr.p = (int *)o; pr.c = 0;
-    if (o) { pr.c = (int *)SwgHeapAlloc(4); *pr.c = 1; }
-  }
-  int out[4]; int a = Q6(q, 4);
-  HandleListInsert(out, q, &a, &pr);
-}
 
 
 /* out = o->slot13(*r), with the self-assignment guard of the handle's operator= */
@@ -10238,41 +9559,6 @@ static inline void asg6(Hd6 &out, void *o, Rc4 *r) {
     out.p = t.p; out.c = t.c;
     if (out.c) ++*out.c;
   }
-}
-/* @draft 0x0530a8 us f_0530a8
-   WHAT IT DOES: takes two copies of the counted handle two links down the chain at +328 and asks the second one's object (virtual slot 20) for a record of the player; then offers the record to a series of candidate objects (the ones at +272, +288, each node of the list at +340, then +264) through virtual slot 13 until one returns a non-null handle, and gives that candidate (or, when none does, the object of the list's last node) a copy of the first handle together with the record through virtual slot 14.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation are not matched. */
-void f_0530a8(char *self) {
-  char *q = self + 328;
-  Hd6 h0, h1; int o0[4];
-  grab6(h0, q, o0); grab6(h1, q, o0);
-  Rc4 r80 = ((Rc4 (*)(void *, void *))(*(void ***)h1.p)[20])(h1.p, self);
-  Hd6 out; out.p = 0; out.c = 0;
-  void *tgt = (void *)Q6(self, 272);
-  asg6(out, tgt, &r80);
-  if (!out.p) {
-    tgt = (void *)Q6(self, 288);
-    asg6(out, tgt, &r80);
-    if (!out.p) {
-      int *lst = (int *)(self + 340);
-      int *head = (int *)lst[1];
-      int *n = (int *)head[0];
-      tgt = 0;
-      while (n != head) {
-        asg6(out, (void *)n[2], &r80);
-        if (out.p) { tgt = (void *)n[2]; break; }
-        n = (int *)n[0];
-      }
-      if (!tgt) {
-        tgt = (void *)Q6(self, 264);
-        asg6(out, tgt, &r80);
-        if (!out.p) tgt = (void *)((int *)((int *)lst[1])[1])[2];
-      }
-    }
-  }
-  Hd6 c; c.p = h0.p; c.c = h0.c;
-  if (c.c) ++*c.c;
-  ((void (*)(void *, void *, void *))(*(void ***)tgt)[14])(tgt, &r80, &c);
 }
 
 }
@@ -10587,36 +9873,6 @@ struct Tmp { char *p; ~Tmp() { SwgStringRelease(this); } };
 struct G2 { int w[4]; ~G2() {} };
 struct Rs { int a; char b; Rs() {} Rs(const Rs &o) { a = o.a; b = o.b; } };
 struct E8 { int a, b; E8() {} E8(const E8 &o) { a = o.a; b = o.b; } };
-/* @draft 0x05e6cc us f_05e6cc
-   WHAT IT DOES: initialises a tree-map iterator/handle: stores the owning object, looks the name up with f_15c07c (id 7) and stores the id; when the id is -1 it builds a temporary string from the name (f_05a3e8), inserts it into the owner's tree at +8 (f_05e540) and stores the tree and the new entry address (+16) in the handle. The temporary string is destroyed with SwgStringRelease.
-   Remaining difference (58/60 words, 224 vs 240 bytes; compared 2026-12-05): retail's frame is 128
-   bytes with the entry pair e built on the stack at 0 (stored, reloaded, copied to self+8), the
-   string at 16, the allocator temporary at 32, the insert result (iterator, bool byte) at 64 and
-   two copies of it at 48 and 80; the slot at +8 of self is zeroed through a pointer to it (s1,
-   sw zero,4(s1)). Ours (112 bytes) puts the allocator at 0, the string at 16, the result at 32
-   and writes e straight into self. The slot order is the temporaries' allocation order, not
-   reproduced yet. */
-void f_05e6cc(int *self, char *owner, void *name) {
-    self[0] = (int)owner;
-    self[2] = 0;
-    self[3] = 0;
-    int v = f_15c07c(*(void **)(owner + 4), 7);
-    self[1] = v;
-    if (v == -1) {
-        char *m = *(char **)self + 8;
-        G2 g;
-        Tmp t;
-        f_05a3e8(&t, name, &g);
-        Rs r;
-        f_05e540(&r, m, &t);
-        E8 e;
-        e.a = (int)m;
-        e.b = r.a + 16;
-        *(E8 *)(self + 2) = e;
-        Rs r2(r);
-        Rs r3(r);
-    }
-}
 
 extern char ASSObjectVtable[], ASMovieClipVtable[];
 /* @draft 0x05f374 us f_05f374
@@ -10651,36 +9907,6 @@ void f_05f374(char *s0, char *a1, int flag) {
     int *m2 = *(int **)(s0 + 52);
     m[0] = 0;
     m2[3] = (int)m2;
-}
-
-/* @draft 0x05c698 us f_05c698
-   WHAT IT DOES: walks the list at +4 of the object; for each node it tests the node's value against the first word of the range argument (f_160a30); on a match it calls the value's virtual +0 and then virtual +12 of the second word with the value, and erases that node (f_05c790). Steps to the next link saved before the erase.
-   Remaining difference: not compared. */
-void f_05c698(char *self, int *rng) {
-    int r[2];
-    r[1] = rng[1];
-    r[0] = rng[0];
-    int *hdr = *(int **)(self + 4);
-    It4 it, nx, end;
-    it.p = *hdr;
-    end.p = (int)hdr;
-    while (it.p != end.p) {
-        nx.p = it.p;
-        char *v = *(char **)(it.p + 8);
-        nx.p = *(int *)it.p;
-        bool hit = f_160a30(v, r[0]);
-        if (hit) {
-            (*(void (**)(void *))*(void **)v)(v);
-            void *o = (void *)r[1];
-            (*(void (**)(void *, void *))((char *)*(void **)o + 12))(o, v);
-        }
-        if (hit) {
-            It4 out, a;
-            a.p = it.p;
-            f_05c790(&out, self, &a);
-        }
-        it = nx;
-    }
 }
 
 /* @draft 0x05f0b8 us f_05f0b8
@@ -11062,48 +10288,6 @@ void ASContext_deleting_dtor(Ctx *self) {
     SwgHeapFree((char *)self - 4);
 }
 
-/* @draft 0x057c08 us f_057c08
-   WHAT IT DOES: builds a new 28-byte dictionary object (base vtable ASSObjectVtable plus an empty tree) from the argument stack at +328: pops the count argument and asks it for a number n (virtual +92); then n times pops a value and a key, asks the key for its name tag (virtual +20) and stores the value under it with the object's virtual +56; finally wraps the object in a new counted reference and pushes it on the stack.
-   Remaining difference: not compared; the stack-slot iterator temporaries of the pop/push helpers do not reproduce retail's 224-byte frame. */
-void f_057c08(char *s3) {
-    char *t = s3 + 328;
-    HRef a;
-    ref_load_(&a, t);
-    pop_(t);
-    int n = ((int (*)(void *))vfn(a.p, 23))(a.p);
-    int *o = (int *)SwgHeapAlloc(28);
-    o[0] = 28;
-    char *s4 = (char *)(o + 1);
-    char *s1 = (char *)(o + 3);
-    *(char **)s4 = ASSObjectVtable;
-    *(int *)(s4 + 4) = 0;
-    init_map_(s1);
-    for (int i = 0; i < n; i++) {
-        HRef b;
-        ref_load_(&b, t);
-        pop_(t);
-        HRef c;
-        ref_load_(&c, t);
-        pop_(t);
-        HTag tag;
-        ((void (*)(HTag *, void *, void *))vfn(c.p, 20))(&tag, c.p, s3);
-        HRef cp;
-        cp.p = b.p;
-        cp.rc = b.rc;
-        if (cp.rc) *cp.rc += 1;
-        ((void (*)(void *, void *, HRef *))vfn(s4, 14))(s4, &tag, &cp);
-    }
-    HRef h;
-    h.p = s4;
-    h.rc = 0;
-    if (s4) {
-        int *cnt = (int *)SwgHeapAlloc(4);
-        *cnt = 1;
-        h.rc = cnt;
-    }
-    push_(t, &h);
-}
-
 }  // extern "C"
 }  // namespace swg7c
 
@@ -11194,56 +10378,6 @@ static inline void grab7(Hd7 &h, char *q, void *out) {
   if (h.c) ++*h.c;
   int b = *(int *)(a + 4);
   HandleListErase(out, q, &b);
-}
-
-/* @draft 0x0539dc us f_0539dc
-   WHAT IT DOES: takes three copies of the counted handle two links down the chain at +328; while the second-chain object is a type-7 node it asks it (virtual slot 20) for the registration record and, when f_05df80 accepts the record against +24, replaces the handle with the next one in the list at +344; then builds a record {player, id, tree, name} (virtual slot 20 of the matching handle, or for a type-10 object whose partner is not type 7 and whose index is below 20 the id from f_15c07c on the name in the table at D_1d2d7c, falling back to a name-map lookup) and passes it, with a copy of the first handle, to virtual slot 14 of the current object.
-   Remaining difference: not scored; handle temporaries are open-coded copies, landing pads and register allocation unmatched. */
-void f_0539dc(char *self) {
-  char *q = self + 328;
-  Hd7 h0, h1, h2; int o[4];
-  grab7(h0, q, o); grab7(h1, q, o); grab7(h2, q, o);
-  Rc7 rec;
-  Vo *s0;
-  if (h2.p->s6() == 7) goto seven;
-again:
-  s0 = h2.p;
-  if (s0->s6() == 10) {
-    if (h1.p->s6() != 7) {
-      int x = h1.p->s23();
-      if ((unsigned)x < 20) {
-        int nm = D_1d2d7c[x];
-        rec.w[0] = (int)self; rec.w[2] = 0; rec.w[3] = 0;
-        rec.w[1] = f_15c07c(Q7(self, 4), 7, (void *)nm);
-        if (rec.w[1] == -1) {
-          Str7 s; char tag[16];
-          f_05a3e8(&s, (void *)nm, tag);
-          char *res[2];
-          f_05e540(res, self + 8, &s);
-          rec.w[2] = (int)(self + 8); rec.w[3] = (int)(res[0] + 16);
-        }
-        goto fin;
-      }
-    }
-  }
-  rec = h1.p->s20(self);
-fin:
-  {
-    Hd7 c; c.p = h0.p; c.c = h0.c; if (c.c) ++*c.c;
-    s0->s14(&rec, &c);
-  }
-  return;
-seven:
-  rec = h2.p->s20(self);
-  if (f_05df80(&rec, self + 24)) {
-    char *nd = *(char **)(Q7(self, 344) + 4);
-    if (&h2 != (Hd7 *)(nd + 8)) {
-      SwgHandleReset(&h2);
-      h2.p = *(Vo **)(nd + 8); h2.c = *(int **)(nd + 12);
-      if (h2.c) ++*h2.c;
-    }
-  }
-  goto again;
 }
 
 /* --- f_0502bc: native-call marshalling --- */
@@ -11381,30 +10515,6 @@ struct Ob37 {
   }
 };
 
-/* @draft 0x04f940 us f_04f940
-   WHAT IT DOES: first reports an empty 8-byte marker object to HandleListInsert for the target at the second argument; then walks the list of owner records hanging off +12 of the first argument, and for each builds a 36-byte named object from the record's name (the stored string at +28, or one built from the owner's id at +16 through f_15c098 when the index at +20 is not -1) and reports it to HandleListInsert the same way.
-   Remaining difference: not scored beyond the draft; landing pads, flag for the conditional delete and register allocation unmatched. */
-void f_04f940(char *self, char *tgt) {
-  {
-    Pr7 pr(new ObN);
-    int o[4]; int a = Q7(tgt, 4);
-    HandleListInsert(o, tgt, &a, &pr);
-  }
-  char *end = (char *)Q7(self, 12);
-  char *it = (char *)Q7(end, 8);
-  while (it != end) {
-    {
-      Str7 s; char tag[16];
-      if (Q7(it, 20) == -1) f_05e4a8(&s, (void *)Q7(it, 28));
-      else f_05a3e8(&s, (void *)f_15c098(Q7(Q7(it, 16), 4), 7), tag);
-      Pr7 pr(new Ob37(&s));
-      int o[4]; int a = Q7(tgt, 4);
-      HandleListInsert(o, tgt, &a, &pr);
-    }
-    RbTreeIteratorIncrement(&it);
-  }
-}
-
 /* --- f_04f428: register a record with its owner, falling back to the local map --- */
 void f_05dff0(void *, void *, void *); void f_05e068(void *, void *, void *, void *); int TaggedIteratorLess(void *, void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
@@ -11537,89 +10647,8 @@ static inline char *slot7(char *tree, int *kp) {
   return it;
 }
 
-/* @draft 0x05152c us f_05152c
-   WHAT IT DOES: removes an object from the player's registry: looks the object up in the map at +348 and, when present, finds its parent's entry (defaulting it), casts the parent's handle object with __dynamic_cast, clears the parent's child-vector slot that holds the object, erases the object from the parent's index map at +48, asks the parent for its registered handle (virtual slot 13) and, when that handle's object is the removed one, tells the parent to drop the record (virtual slot 16); finally erases the object's own entry from the map at +348, destroying its handle and node.
-   Remaining difference: not scored beyond the draft; handle temporaries and landing pads are open-coded, register allocation unmatched. */
-void f_05152c(char *self, char *P) {
-  char *tree = self + 348;
-  int key = (int)P;
-  char *it0;
-  f_05f56c(&it0, tree, &key);
-  char *end = *(char **)(tree + 4);
-  if (it0 != end) {
-    int par = Q7(P, 20);
-    if (par) {
-      char *pn = slot7(tree, &par);
-      char *o = (char *)Q7(pn, 36);
-      char *tgt = 0;
-      if (o) tgt = (char *)__dynamic_cast(o, ASVariableTypeInfo, ASMovieClipTypeInfo, 0);
-      char *m = tgt + 48;
-      int k2 = (int)P;
-      char *it3;
-      f_05f5dc(&it3, m, &k2);
-      char *e3 = *(char **)(m + 4);
-      if (it3 != e3) {
-        int idx = Q7(it3, 20);
-        int *slot = &((int *)Q7(tgt, 36))[idx];
-        if (*slot == k2) *slot = 0;
-        void *nd = f_05cc58(it3, e3 + 4, e3 + 8, e3 + 12);
-        SwgHeapFree(nd);
-        Q7(m, 8) = Q7(m, 8) - 1;
-      }
-      Hd7 t = ((Vo *)tgt)->s13(it0 + 20);
-      if (t.p->s9() == key) ((Vo *)tgt)->s16(it0 + 20);
-    }
-    char *e = *(char **)(tree + 4);
-    char *nd = (char *)f_05cc58(it0, e + 4, e + 8, e + 12);
-    SwgHandleReset(nd + 36);
-    SwgHeapFree(nd);
-    Q7(tree, 8) = Q7(tree, 8) - 1;
-  }
-}
-
 /* --- f_050018: rebuild the name-to-id map from the owner's name table --- */
 void f_05e7bc(void *, void *, void *); void f_05e834(void *, void *, void *, void *); void f_04ee68(void *, void *);
-
-/* @draft 0x050018 us f_050018
-   WHAT IT DOES: stores the argument at +40 and empties the name map at +24; then asks this object (virtual slot 41) for its table of 16-byte entries and, for every entry up to the first null name, builds a record {name, id, tree, key} (the id from f_15c07c on the name, or, when that is -1, a string-map key built through f_05a3e8/f_05e540 on the map at +8 of the name's owner) and inserts it into the map at +24 unless an equal key is already there.
-   Remaining difference: not scored beyond the draft; the tree-find/insert inlines, landing pads and registers are open-coded. */
-void f_050018(Vo *self, char *tbl) {
-  char *tree = (char *)self + 24;
-  Q7(self, 40) = (int)tbl;
-  if (Q7(tree, 8)) {
-    f_04ee68(tree, (void *)((int *)Q7(tree, 4))[1]);
-    Q7(tree, 8) = 0;
-    int *h = (int *)Q7(tree, 4);
-    h[2] = (int)h; h[1] = 0; h[3] = (int)h;
-  }
-  int *e = self->s41();
-  if (e) {
-    char *nm = (char *)*e;
-    while (nm) {
-      int rec[4];
-      rec[0] = (int)nm; rec[2] = 0; rec[3] = 0;
-      rec[1] = f_15c07c(Q7(tbl, 4), 7, nm);
-      if (rec[1] == -1) {
-        char *s3 = nm + 8;
-        Str7 s; char tag[16];
-        f_05a3e8(&s, nm, tag);
-        char *res[2];
-        f_05e540(res, s3, &s);
-        rec[2] = (int)s3; rec[3] = (int)(res[0] + 16);
-      }
-      char *it; f_05e7bc(&it, tree, rec);
-      char *end = *(char **)(tree + 4);
-      if (it == end || TaggedIteratorLess(rec, it + 16)) {
-        int pair[5]; char *hint = it, *res;
-        pair[0] = rec[0]; pair[1] = rec[1]; pair[2] = rec[2]; pair[3] = rec[3]; pair[4] = 0;
-        f_05e834(&res, tree, &hint, pair);
-        it = res;
-      }
-      e += 4;
-      nm = (char *)*e;
-    }
-  }
-}
 
 /* --- f_053e2c --- */
 extern char ASUndefinedVtable[];
@@ -11629,60 +10658,7 @@ struct ObM {
   ObM() { Q7(this, 0) = (int)ASUndefinedVtable; Q7(this, 4) = 0; }
 };
 
-/* @draft 0x053e2c us f_053e2c
-   WHAT IT DOES: picks a counted handle to pass along (when the flag is set, a copy of the handle two links down the chain at +328; otherwise a fresh empty 8-byte marker object), finds the chain's current object with HandleListErase, asks the second handle's object (virtual slot 20) for its registration record against this object, and hands the record plus a copy of the picked handle to virtual slot 14 of the found object.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_053e2c(char *self, unsigned flag) {
-  char *q = self + 328;
-  Hd7 hold; hold.p = 0; hold.c = 0;
-  int o[4];
-  if (flag & 0xff) {
-    int *a = *(int **)(q + 4);
-    int *v = (int *)a[1];
-    if ((char *)&hold != (char *)(v + 2)) {
-      SwgHandleReset(&hold);
-      hold.p = (Vo *)v[2]; hold.c = (int *)v[3];
-      if (hold.c) ++*hold.c;
-    }
-  } else {
-    Pr7 pr(new ObM);
-    if ((char *)&hold != (char *)&pr) {
-      SwgHandleReset(&hold);
-      hold.p = (Vo *)pr.p; hold.c = pr.cnt;
-      if (hold.c) ++*hold.c;
-    }
-  }
-  int b = *(int *)(Q7(q, 4) + 4);
-  HandleListErase(o, q, &b);
-  Hd7 h1;
-  {
-    int a = Q7(q, 4);
-    int *v = *(int **)(a + 4);
-    h1.p = (Vo *)v[2]; h1.c = (int *)v[3];
-    if (h1.c) ++*h1.c;
-    int b2 = *(int *)(a + 4);
-    HandleListErase(o, q, &b2);
-  }
-  Vo *s0 = (Vo *)o[0];
-  Rc7 rec = h1.p->s20(self);
-  Hd7 c; c.p = hold.p; c.c = hold.c; if (c.c) ++*c.c;
-  s0->s14(&rec, &c);
-}
-
 /* --- f_05582c --- */
-/* @draft 0x05582c us f_05582c
-   WHAT IT DOES: takes the counted handle two links down the chain at +328, asks its object for its name (virtual slot 7), builds a string from it, wraps the string in a 36-byte named object held by a counted handle, and reports it to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copy, landing pads and register allocation unmatched. */
-void f_05582c(char *self) {
-  char *q = self + 328;
-  Hd7 h; int o[4];
-  grab7(h, q, o);
-  Str7 s; char tag[16];
-  f_05a3e8(&s, h.p->s7(), tag);
-  Pr7 pr(new Ob37(&s));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
 
 /* --- f_054574 --- */
 extern char ASBooleanVtable[]; extern unsigned char D_1d2dc8[];
@@ -11692,36 +10668,7 @@ struct ObT {
   ObT(bool b) { Q7(this, 0) = (int)ASBooleanVtable; Q7(this, 4) = 0; *((char *)this + 8) = b; }
 };
 
-/* @draft 0x054574 us f_054574
-   WHAT IT DOES: takes two counted handles from the chain at +328, looks up the pair of their object types (virtual slot 6) in the 14-byte-per-row compatibility table at D_1d2dc8 and, when the table allows it, asks the second object whether it accepts the first (virtual slot 38); wraps the yes/no answer in a 12-byte flag object held by a counted handle and reports it to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_054574(char *self) {
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  int t0 = h0.p->s6();
-  int t1 = h1.p->s6();
-  bool ok = false;
-  if (D_1d2dc8[t1 * 14 + t0]) ok = h1.p->s38(h0.p) != 0;
-  Pr7 pr(new ObT(ok));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
-
 /* --- f_0555d4 --- */
-/* @draft 0x0555d4 us f_0555d4
-   WHAT IT DOES: takes the counted handle two links down the chain at +328, obtains its object's name string by value (virtual slot 21), wraps it in a 36-byte named object held by a counted handle and reports it to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copy, landing pads and register allocation unmatched. */
-void f_0555d4(char *self) {
-  char *q = self + 328;
-  Hd7 h; int o[4];
-  grab7(h, q, o);
-  Str7 s = h.p->s21();
-  Pr7 pr(new Ob37(&s));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
 
 /* --- f_050754: first-use setup of the root clip --- */
 void f_05e980(void); void f_05dc90(void *, void *); void f_05daec(void *); void f_05e6cc(void *, void *, void *);
@@ -11739,102 +10686,15 @@ struct ObR {
 };
 struct HdR { Vo *p; int *c; HdR(Vo *o) { p = o; c = 0; if (o) { c = (int *)SwgHeapAlloc(4); *c = 1; } } ~HdR() { SwgHandleReset(this); } };
 
-/* @draft 0x050754 us f_050754
-   WHAT IT DOES: once per player (when the root object at +388 exists and the done-flag at +392 is clear): runs f_05e980, tells the root object about this player (virtual slot 42), builds an empty 24-byte registry object held by a counted handle, hands it a copy of its own handle plus the player's key record at +152 through virtual slot 14, then creates the "SWG" record with f_05e6cc and registers that too, and finally sets the done-flag.
-   Remaining difference: not scored beyond the draft; handle copies are via f_05dc90/f_05daec, landing pads and register allocation unmatched. */
-void f_050754(char *self) {
-  if (Q7(self, 388) && !*(char *)(self + 392)) {
-    f_05e980();
-    ((Vo *)Q7(self, 388))->s42(self);
-    HdR root((Vo *)Q7(self, 388));
-    Pr7 pr(new ObR);
-    Vo *o = (Vo *)pr.p;
-    char t[8];
-    f_05dc90(t, &root);
-    o->s14(self + 152, t);
-    SwgHandleReset(t);
-    char rec[16];
-    f_05e6cc(rec, self, D_1a2e90);
-    f_05dc90(t, &pr);
-    o->s14(rec, t);
-    f_05daec(t);
-    *(char *)(self + 392) = 1;
-  }
-}
-
 /* --- f_056168 --- */
 static inline Hd7 two7(Vo *h, char *self) {
   Hd7 r1 = h->s13(self + 152);
   return r1.p->s13(self + 136);
 }
 
-/* @draft 0x056168 us f_056168
-   WHAT IT DOES: takes two counted handles from the chain at +328, resolves the second one's registered handle for the key at +152 and that one's for the key at +136 (virtual slot 13 each time), then wraps whether the result is the same object as the first handle in a 12-byte flag object held by a counted handle and reports it to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_056168(char *self) {
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  Hd7 r2 = two7(h1.p, self);
-  bool same = h0.p == r2.p;
-  Pr7 pr(new ObT(same));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
-
 /* --- f_055d80 --- */
-/* @draft 0x055d80 us f_055d80
-   WHAT IT DOES: takes two counted handles from the chain at +328, asks the first object (virtual slot 20) for the registration record of this player, has the second object resolve a handle for that record (virtual slot 13), notes whether that handle's object type (virtual slot 6) is other than 3, tells the second object to drop the record (virtual slot 16), and reports the flag as a 12-byte flag object held by a counted handle to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_055d80(char *self) {
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  Rc7 rec = h0.p->s20(self);
-  bool flag;
-  {
-    Hd7 r = h1.p->s13(&rec);
-    flag = r.p->s6() != 3;
-  }
-  h1.p->s16(&rec);
-  Pr7 pr(new ObT(flag));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
 
 /* --- f_054e28 / f_054c08 --- */
-/* @draft 0x054e28 us f_054e28
-   WHAT IT DOES: takes two counted handles from the chain at +328 and reports to HandleListInsert, as a 12-byte flag object held by a counted handle, whether either object answers true to virtual slot 22 (the second is asked first, the first only when the second says no).
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_054e28(char *self) {
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  bool flag = false;
-  if (h1.p->s22()) flag = true;
-  else if (h0.p->s22()) flag = true;
-  Pr7 pr(new ObT(flag));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
-
-/* @draft 0x054c08 us f_054c08
-   WHAT IT DOES: takes two counted handles from the chain at +328 and reports to HandleListInsert, as a 12-byte flag object held by a counted handle, whether both objects answer true to virtual slot 22 (the second is asked first, the first only when the second says yes).
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_054c08(char *self) {
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  bool flag = false;
-  if (h1.p->s22()) { if (h0.p->s22()) flag = true; }
-  Pr7 pr(new ObT(flag));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
 
 /* --- f_054358 / f_0547d0 / f_0549ec: member-pointer predicate wrappers --- */
 extern char D_1a2fc4[], D_1a2fcc[], D_1a2fd4[];
@@ -11846,82 +10706,10 @@ struct ObT2 {
   ObT2(char b) { Q7(this, 0) = (int)ASBooleanVtable; *((char *)this + 8) = b; Q7(this, 4) = 0; }
 };
 
-/* @draft 0x054358 us f_054358
-   WHAT IT DOES: takes two counted handles from the chain at +328, calls the member function whose pointer is stored at D_1a2fc4 on the second object with the first object as argument, stores the result in a 12-byte flag object held by a counted handle and reports it to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_054358(char *self) {
-  Pm7 pm = *(Pm7 *)D_1a2fc4;
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  Rf7 pr(new ObT2((h1.p->*pm)(h0.p)));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
-
-/* @draft 0x0547d0 us f_0547d0
-   WHAT IT DOES: same as f_054358 with the member function pointer at D_1a2fcc: calls it on the second object with the first as argument and reports the result as a flag object to HandleListInsert.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_0547d0(char *self) {
-  Pm7 pm = *(Pm7 *)D_1a2fcc;
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  Rf7 pr(new ObT2((h1.p->*pm)(h0.p)));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
-
-/* @draft 0x0549ec us f_0549ec
-   WHAT IT DOES: same as f_054358 with the member function pointer at D_1a2fd4: calls it on the second object with the first as argument and reports the result as a flag object to HandleListInsert.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_0549ec(char *self) {
-  Pm7 pm = *(Pm7 *)D_1a2fd4;
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  Rf7 pr(new ObT2((h1.p->*pm)(h0.p)));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
-
 /* --- f_055bc0 --- */
 int f_05aaf8(void *, void *, void *, void *);
-/* @draft 0x055bc0 us f_055bc0
-   WHAT IT DOES: takes two counted handles from the chain at +328, makes a copy of each, and returns f_05aaf8(this, arg, copy of the first, copy of the second).
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-int f_055bc0(char *self, void *arg) {
-  char *q = self + 328;
-  Hd7 h0, h1; int o[4];
-  grab7(h0, q, o);
-  grab7(h1, q, o);
-  Hd7 c0; c0.p = h0.p; c0.c = h0.c; if (c0.c) ++*c0.c;
-  Hd7 c1; c1.p = h1.p; c1.c = h1.c; if (c1.c) ++*c1.c;
-  return f_05aaf8(self, arg, &c0, &c1);
-}
 
 /* --- f_055fa4 --- */
-/* @draft 0x055fa4 us f_055fa4
-   WHAT IT DOES: takes a counted handle from the chain at +328, asks its object (virtual slot 20) for the registration record of this player, has the root object stored at +288 resolve a handle for that record (virtual slot 13), notes whether that handle's object type (virtual slot 6) is other than 3, tells the root object to drop the record (virtual slot 16), and reports the flag as a 12-byte flag object held by a counted handle to HandleListInsert with the chain sub-object.
-   Remaining difference: not scored beyond the draft; handle copies, landing pads and register allocation unmatched. */
-void f_055fa4(char *self) {
-  char *q = self + 328;
-  Hd7 h0; int o[4];
-  grab7(h0, q, o);
-  Rc7 rec = h0.p->s20(self);
-  bool flag;
-  {
-    Hd7 r = ((Vo *)Q7(self, 288))->s13(&rec);
-    flag = r.p->s6() != 3;
-  }
-  ((Vo *)Q7(self, 288))->s16(&rec);
-  Pr7 pr(new ObT(flag));
-  int o2[4]; int a2 = Q7(q, 4);
-  HandleListInsert(o2, q, &a2, &pr);
-}
 
 }
 }
@@ -12965,25 +11753,6 @@ void f_05f774(Vec8 *v, unsigned *pos, unsigned n, const unsigned *x) {
     }
 }
 
-/* @draft 0x057f2c us f_057f2c
-   Remaining difference: retail guards the allocated block with a conditional-free flag (s6) across the name call and keeps the string at sp+96 with its tag at sp+80; here the new-expression leaves no guard (512 vs 544 bytes).
-   WHAT IT DOES: pops the top argument as a handle, asks its object (virtual slot 21) for a name string, builds a 12-byte value object (vtable ASIntegerVtable, zero, the string's length) wrapped in a counted handle and pushes it on the argument stack; frees the string and the temporaries. */
-void f_057f2c(char *s) {
-    char *t = s + 328;
-    Ref a;
-    It it, r, arg;
-    it.n = *(char **)(t + 4);
-    char *nd = *(char **)(it.n + 4);
-    a.rc = *(int * volatile *)(nd + 12);
-    a.p = *(char * volatile *)(nd + 8);
-    it.n = nd;
-    if (a.rc) *a.rc += 1;
-    it.n = *(char **)(t + 4);
-    arg.n = (it.n = *(char **)(it.n + 4));
-    HandleListErase(&r, t, &arg);
-    ins8(&arg, t, &r, RefN((char *)new ObL((*(VFs *)(*(char **)a.p + 84))(a.p))));
-}
-
 /* @draft 0x059890 us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED1Ev
    Remaining difference: 452 vs 508 bytes; retail has a separate unwind stub per member-destructor call site (six small landing pads), here they merge; the vtable store is scheduled differently.
    WHAT IT DOES: destructor: sets the derived vtable SwgMemoryVtable, empties the list at +44 (f_060c80 over its range, then f_05da50 and freeing its head), destroys the byte-range vector at +28, runs the virtual destructor slot of every 44-byte element of the vector at +12 and frees it, then sets the base vtable SwgMemoryBaseVtable. */
@@ -13103,100 +11872,11 @@ static inline void grab7(Hd7 &h, char *q, void *out) {
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast"); void *f_15fb50(void *, int);
 extern char ASVariableTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE"); extern char ASMovieClipTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipE");
 
-/* @draft 0x051df8 us f_051df8
-   WHAT IT DOES: takes a counted handle two links down the chain at +328, casts its object with __dynamic_cast (tags ASVariableTypeInfo/ASMovieClipTypeInfo) and, if that succeeds, passes virtual slot 9 of the result to f_15fb50 with a flag of 1; then releases the handle.
-   Remaining difference: retail emits the cast-success call out of line (bnezl, jump back); ours inline, and the landing pad ends in _Unwind_Resume (27 of 53 words). */
-void f_051df8(char *self) {
-  Hd7 h; int buf[4]; int out[4]; int b;
-  char *q = self + 328;
-  int a = Q7(q, 4);
-  buf[0] = a;
-  int *v = *(int **)(a + 4);
-  h.p = (Vo *)v[2]; h.c = (int *)v[3];
-  buf[0] = (int)v;
-  if (h.c) ++*h.c;
-  buf[0] = a;
-  int t = Q7(a, 4);
-  buf[0] = t;
-  b = t;
-  HandleListErase(out, q, &b);
-  if (!h.p) return;
-  Vo *r = (Vo *)__dynamic_cast(h.p, ASVariableTypeInfo, ASMovieClipTypeInfo, 0);
-  if (!r) return;
-  int x = r->s9();
-  f_15fb50((void *)x, 1);
-}
 void f_05dd24(void *, void *, void *);
 struct Ia { char *n; int pad[3]; };
 struct Ib { char *n; int pad[7]; };
-/* @draft 0x04f248 us f_04f248
-   WHAT IT DOES: asks the object (virtual slot 13) for a counted handle for the key; if it is non-null returns a copy. Otherwise looks the key up in the map at +24; when the entry is missing or its payload state is 2 it returns an empty handle, else stores the third argument at +44, clears +48 and returns the result of virtual slot 43 with 0.
-   Retail has no unused second argument (val in a2, key in a3). Remaining difference: saved-register assignment (20 of 69 words): retail m=s0, key=s1, self=s3 (ours key=s0, self=s1, m=s3), and it.n/nd in a3 (ours v1). */
-Hr f_04f248(Vo *self, int val, void *key) {
-  Hr t = self->s13(key);
-  if (t.p) return Hr(t);
-  Ia it; Ib end;
-  char *m = (char *)self + 24;
-  f_05dd24(&it, m, key);
-  end.n = *(char **)(m + 4);
-  if (it.n != end.n) {
-    char *nd = *(char **)(it.n + 32);
-    if ((*(int *)(nd + 4) ^ 2) != 0) {
-      Q7(self, 44) = val; Q7(self, 48) = 0;
-      return self->s43(0);
-    }
-  }
-  return Hr(0, 0);
-}
 void f_05a61c(void *, void *, void *);
-/* @draft 0x0524dc us f_0524dc
-   WHAT IT DOES: takes the counted handle two links down the chain at +328, asks its object (virtual slot 20) for a record, looks the record up with f_05a61c, and if the found object (virtual slot 9) yields a non-null value passes it to virtual slot 10 of this object; returns that value.
-   Remaining difference: retail places the buffer b at sp+48 before the two temporaries, ours after (34 of 70 words). */
-int f_0524dc(Vo *self) {
-  Hd7 h; int buf[4]; int out[4]; int b[4];
-  char *q = (char *)self + 328;
-  int a = Q7(q, 4);
-  buf[0] = a;
-  int *v = *(int **)(a + 4);
-  h.p = (Vo *)v[2]; h.c = (int *)v[3];
-  buf[0] = (int)v;
-  if (h.c) ++*h.c;
-  buf[0] = a;
-  int t = Q7(a, 4);
-  buf[0] = t;
-  b[0] = t;
-  HandleListErase(out, q, b);
-  Hu r2;
-  Rc7 rec = h.p->s20(self);
-  f_05a61c(&r2, self, &rec);
-  int x = r2.p->s9();
-  if (x) ((Vo *)self)->s10();
-  return x;
-}
 void HandleListInsert(void *, void *, void *, void *);
-/* @draft 0x052f84 us f_052f84
-   WHAT IT DOES: takes the counted handle two links down the chain at +328, asks its object (virtual slot 20) for a record, looks the record up with f_05a61c, and passes the chain, the +328 output buffer and the found handle to HandleListInsert.
-   Remaining difference: stack slot order and saved-register allocation (52 of 73 words). */
-void f_052f84(Vo *self) {
-  Hd7 h; int buf[4]; int out[4]; int b;
-  char *q = (char *)self + 328;
-  int a = Q7(q, 4);
-  buf[0] = a;
-  int *v = *(int **)(a + 4);
-  h.p = (Vo *)v[2]; h.c = (int *)v[3];
-  buf[0] = (int)v;
-  if (h.c) ++*h.c;
-  buf[0] = a;
-  int t = Q7(a, 4);
-  buf[0] = t;
-  b = t;
-  HandleListErase(out, q, &b);
-  Hu r2;
-  Rc7 rec = h.p->s20(self);
-  f_05a61c(&r2, self, &rec);
-  out[0] = Q7(q, 4);
-  HandleListInsert(&b, q, out, &r2);
-}
 extern char ASNullVtable[];
 void RbTreeIteratorIncrement(void *);
 struct Ob12 {
@@ -13209,57 +11889,7 @@ struct Pq { void *p; int *cnt;
   Pq(void *o) { p = o; cnt = 0; if (o) { cnt = (int *)SwgHeapAlloc(4); *cnt = 1; } }
   ~Pq() { SwgHandleReset(this); } };
 struct Ik { int *n; Ik() {} Ik(const Ik &o) { n = o.n; } };
-/* @draft 0x04fc40 us f_04fc40
-   WHAT IT DOES: creates a new 8-byte object (vtable ASNullVtable) in a counted handle, calls HandleListInsert with it and the argument, then walks the circular list headed at the node in field +12 of this object and calls HandleListInsert again for the value of every node.
-   Remaining difference: retail frame is 144 bytes with the two word buffers at sp+48/64 (32 bytes of unexplained slots below), ours 128 (56 of 74 words). */
-void f_04fc40(char *self, char *arg) {
-  Pq pr(new Ob12);
-  int b[4]; int out[4];
-  out[0] = Q7(arg, 4);
-  HandleListInsert(b, arg, out, &pr);
-  Ik it, end;
-  int *head = *(int **)(self + 12);
-  it.n = (int *)head[2]; end.n = head;
-  while (it.n != end.n) {
-    b[0] = Q7(arg, 4);
-    HandleListInsert(out, arg, b, it.n + 8);
-    RbTreeIteratorIncrement(&it);
-  }
-}
 extern char ASSObjectTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectE");
-/* @draft 0x0525f4 us f_0525f4
-   WHAT IT DOES: takes the counted handle two links down the chain at +328, builds the +328 output buffer with HandleListErase, and casts the handle's object with __dynamic_cast (tags ASVariableTypeInfo/ASSObjectTypeInfo); passes the sub-object at +340 to HandleListInsert together with the handle when the cast works, or with the address of the node at +8 of the +340 chain otherwise; then returns the result of virtual slot 9 of the handle's object.
-   Remaining difference: block layout (retail puts the cast-succeeded call out of line) and saved-register assignment (71 of 75 words). */
-int f_0525f4(Vo *self) {
-  Hd7 h; int buf[4]; int out[4]; int b;
-  char *q = (char *)self + 328;
-  int a = Q7(q, 4);
-  buf[0] = a;
-  int *v = *(int **)(a + 4);
-  h.p = (Vo *)v[2]; h.c = (int *)v[3];
-  buf[0] = (int)v;
-  if (h.c) ++*h.c;
-  buf[0] = a;
-  int t = Q7(a, 4);
-  buf[0] = t;
-  b = t;
-  HandleListErase(out, q, &b);
-  void *c = 0;
-  if (h.p) c = __dynamic_cast(h.p, ASVariableTypeInfo, ASSObjectTypeInfo, 0);
-  char *q2 = (char *)self + 340;
-  if (!c) {
-    int w = Q7(q2, 4);
-    b = w;
-    int w1 = Q7(w, 4);
-    out[0] = w;
-    b = w1;
-    HandleListInsert(&b, q2, out, (char *)w1 + 8);
-  } else {
-    out[0] = Q7(q2, 4);
-    HandleListInsert(&b, q2, out, &h);
-  }
-  return h.p->s9();
-}
 void f_04eda0(void *);
 struct Rz {
   int *p; int *c; int pad[6];
@@ -13296,39 +11926,6 @@ struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) 
 struct Tmp16 { int w[4]; ~Tmp16() {} };
 void AnCASContextSWGHandler_dtor(Tr3 *o) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev");
 void AnCASContextSWGHandler_dtor(Tr3 *o) { Tmp16 g; o->~Tr3(); }
-/* @draft 0x052dfc us f_052dfc
-   WHAT IT DOES: takes the counted handle two links down the chain at +328 twice (the second time in a second counted slot), builds the output buffers with HandleListInsert/HandleListErase over the +328 sub-object, and calls HandleListInsert on it once with each handle.
-   Remaining difference: register allocation and the order of the stack stores (53 of 85 words). */
-void f_052dfc(char *self) {
-  Hd7 h; int x16[4]; int out[4]; int x48[4]; Hd7 h2;
-  char *q = self + 328;
-  int a = Q7(q, 4);
-  x16[0] = a;
-  int *v = *(int **)(a + 4);
-  h.p = (Vo *)v[2]; h.c = (int *)v[3];
-  x16[0] = (int)v;
-  if (h.c) ++*h.c;
-  x16[0] = a;
-  int t = Q7(a, 4);
-  x16[0] = t;
-  x48[0] = t;
-  HandleListErase(out, q, x48);
-  int a2 = Q7(q, 4);
-  x48[0] = a2;
-  int *v2 = *(int **)(a2 + 4);
-  x48[0] = (int)v2;
-  h2.p = (Vo *)v2[2]; h2.c = (int *)v2[3];
-  if (h2.c) ++*h2.c;
-  x48[0] = a2;
-  int t2 = Q7(a2, 4);
-  x16[0] = t2;
-  x48[0] = t2;
-  HandleListErase(out, q, x16);
-  out[0] = Q7(q, 4);
-  HandleListInsert(x48, q, out, &h);
-  out[0] = Q7(q, 4);
-  HandleListInsert(x48, q, out, &h2);
-}
 /* @draft 0x04f070 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD0Ev
    WHAT IT DOES: deleting destructor of the tree container with an owned buffer: runs the destructor of AnCASContextSWGHandler_dtor and then frees the object (pointer minus its 4-byte header).
    Remaining difference: same landing-pad chain as AnCASContextSWGHandler_dtor (32 of 87 words). */
@@ -14306,33 +12903,6 @@ struct Ob37 : ObjBase {
     }
 };
 
-/* @draft 0x0587d8 us f_0587d8
-   Remaining difference: retail builds the 32-byte object (new) before the string and keeps the pointer slots of the pop (arg, r) for the report call; register allocation and the landing pad flag differ (608 vs 620 bytes).
-   WHAT IT DOES: pops the argument stack at +328 as a reference-counted handle, asks its object for a character (virtual slot 23), makes a one-character string of it, wraps the string in a 36-byte named object held by a counted handle and reports it to HandleListInsert with the argument stack. */
-void f_0587d8(char *s) {
-    char *t = s + 328;
-    Ref a;
-    It it, r, arg;
-    it.n = *(char **)(t + 4);
-    char *nd = *(char **)(it.n + 4);
-    a.rc = *(int * volatile *)(nd + 12);
-    a.p = *(char * volatile *)(nd + 8);
-    it.n = nd;
-    if (a.rc) *a.rc += 1;
-    it.n = *(char **)(t + 4);
-    arg.n = (it.n = *(char **)(it.n + 4));
-    HandleListErase(&r, t, &arg);
-    char buf[2];
-    buf[0] = ((char (*)(void *))(*(void ***)a.p)[23])(a.p);
-    buf[1] = 0;
-    G2 g;
-    Str str;
-    f_05a3e8(&str, buf, &g);
-    Pr pr(new Ob37(&str));
-    r.n = *(char **)(t + 4);
-    f_05e394v(&arg, t, &r, &pr);
-}
-
 void f_060ac4(void *);
 extern char ASIntegerVtable[];
 struct Vo {
@@ -14352,26 +12922,6 @@ struct ObC {
         *((char *)this + 8) = a.p[0];
     }
 };
-
-/* @draft 0x05858c us f_05858c
-   Remaining difference: retail's frame is 16 bytes larger and the returned string sits at +96 with the destructor tag at +80; otherwise the same calls in the same order (560 vs 588 bytes).
-   WHAT IT DOES: pops the argument stack at +328 as a reference-counted handle, asks its object for a string (virtual slot 21), wraps the string's first character in a 12-byte object held by a counted handle and reports it to HandleListInsert with the argument stack. */
-void f_05858c(char *s) {
-    char *t = s + 328;
-    Ref a;
-    It it, r, arg;
-    it.n = *(char **)(t + 4);
-    char *nd = *(char **)(it.n + 4);
-    a.rc = *(int * volatile *)(nd + 12);
-    a.p = *(char * volatile *)(nd + 8);
-    it.n = nd;
-    if (a.rc) *a.rc += 1;
-    it.n = *(char **)(t + 4);
-    arg.n = (it.n = *(char **)(it.n + 4));
-    HandleListErase(&r, t, &arg);
-    r.n = *(char **)(t + 4);
-    HandleListInsert(&arg, t, &r, Pr(new ObC(((Vo *)a.p)->s21())));
-}
 
 struct K16 { int a, b, c, d; };
 void f_15fb94(void *, void *);
@@ -15066,64 +13616,6 @@ struct Vq { virtual void s0(); virtual void s1(); virtual void s2(); virtual voi
 struct E16x { int q; };
 struct E16 { char *n; int pad[3]; E16() {} E16(const E16 &o) { n = o.n; } };
 struct It2 { char *c; char *e; };
-/* @draft 0x0575c0 us f_0575c0
-   Remaining difference: result register (retail keeps the return value in a2 and merges the early -1 return), the address of the held handle lives in s5 from the start in retail (788 vs 796 bytes).
-   WHAT IT DOES: returns -1 when the current entry at +336 is the head of the list at +332; otherwise takes (when the flag is set) the handle of the next entry, or a fresh 8-byte object, as a counted handle, pops two entries, resolves the current entry by a dynamic cast and stores its link, calls virtual slot 23 on the next entry, copies the handles of the following two entries into the fields at +272 and +288, pops the rest of the range and reports the handle to HandleListInsert; returns the virtual call's result. */
-int f_0575c0(char *s, unsigned char flag) {
-    char *t = s + 328;
-    int res;
-    char *top = *(char **)(t + 4);
-    E16 e0;
-    e0.n = *(char **)top;
-    if (*(char **)(s + 336) == e0.n) return -1;
-    Rf a;
-    a.p = 0; a.rc = 0;
-    E16 u0;
-    E16 it, r, arg;
-    if (flag) {
-        it.n = top;
-        char *nd = *(char **)(top + 4);
-        a = *(Rf *)(nd + 8);
-        it.n = nd;
-    } else {
-        Pq tmp((char *)new Ob8);
-        a = tmp;
-    }
-    it.n = *(char **)(t + 4);
-    arg.n = (it.n = *(char **)(it.n + 4));
-    HandleListErase(&r, t, &arg);
-    char *cur = *(char **)(s + 336);
-    arg.n = (r.n = cur);
-    char *c = 0;
-    if (*(char **)(cur + 8)) c = (char *)__dynamic_cast(*(char **)(cur + 8), ASVariableTypeInfo, ASStackPosValueTypeInfo, 0);
-    it.n = *(char **)(c + 8);
-    *(char **)(s + 336) = it.n;
-    char *o = *(char **)(r.n);
-    r.n = o;
-    res = ((Vq *)*(char **)(o + 8))->s23();
-    {
-        char *n1 = *(char **)r.n;
-        r.n = n1;
-        *(Rf *)(s + 272) = *(Rf *)(n1 + 8);
-        char *n2 = *(char **)r.n;
-        r.n = n2;
-        *(Rf *)(s + 288) = *(Rf *)(n2 + 8);
-    }
-    It2 lp;
-    lp.c = arg.n; lp.e = *(char **)(t + 4);
-    It cc, ee, h, w;
-    cc.n = lp.c; ee.n = lp.e;
-    if (cc.n != ee.n) {
-        do {
-            w.n = cc.n;
-            cc.n = *(char **)cc.n;
-            HandleListErase(&h, t, &w);
-        } while (cc.n != ee.n);
-    }
-    h.n = *(char **)(t + 4);
-    HandleListInsert(&w, t, &h, &a);
-    return res;
-}
 }
 void *SwgHeapAlloc(unsigned);
 void SwgHeapFree(void *);
@@ -15170,51 +13662,6 @@ struct Ob44 : Bs {
         f_05be04(&m, n);
     }
 };
-/* @draft 0x0578dc us f_0578dc
-   Remaining difference: retail's frame is 48 bytes larger (three more 16-byte slots between the iterators and the loop handles) and the base-construction cleanup pad differs; same calls in the same order (748 vs 812 bytes).
-   WHAT IT DOES: pops an entry of the argument stack at +328 as a counted handle, asks its object for a count (virtual slot 23), builds a 40-byte object with a tree head node and a handle vector reserved to that count, then for each index pops another handle and appends it to the vector (f_0606e4 when full); finally wraps the object in a counted holder and reports it to HandleListInsert. */
-void f_0578dc(char *s) {
-    char *t = s + 328;
-    Rf2 a;
-    E16b it, r, arg;
-    it.n = *(char **)(t + 4);
-    char *nd = *(char **)(it.n + 4);
-    a.rc = *(int * volatile *)(nd + 12);
-    a.p = *(char * volatile *)(nd + 8);
-    it.n = nd;
-    if (a.rc) *a.rc += 1;
-    it.n = *(char **)(t + 4);
-    arg.n = (it.n = *(char **)(it.n + 4));
-    HandleListErase(&r, t, &arg);
-    int n = ((Vq2 *)a.p)->s23();
-    Ob44 *o = new Ob44(n);
-    for (int i = 0; i < n; i++) {
-        Rf2 b;
-        arg.n = *(char **)(t + 4);
-        nd = *(char **)(arg.n + 4);
-        b.rc = *(int * volatile *)(nd + 12);
-        b.p = *(char * volatile *)(nd + 8);
-        arg.n = nd;
-        if (b.rc) *b.rc += 1;
-        arg.n = *(char **)(t + 4);
-        it.n = (arg.n = *(char **)(arg.n + 4));
-        HandleListErase(&r, t, &it);
-        Rf2 tmp;
-        char *q = b.p; int *rc = b.rc;
-        tmp.p = q; tmp.rc = rc;
-        if (rc) *rc += 1;
-        Vc *v = (Vc *)&o->m;
-        if (v->e == v->c) f_0606e4(v, v->e, &tmp);
-        else {
-            Rf2 *e = v->e;
-            if (e) { e->p = tmp.p; e->rc = tmp.rc; if (tmp.rc) *tmp.rc += 1; }
-            v->e = e + 1;
-        }
-    }
-    Pq2 pr((char *)o);
-    r.n = *(char **)(t + 4);
-    HandleListInsert(&arg, t, &r, &pr);
-}
 }
 
 /* ---- swg10d ---- */
@@ -15319,114 +13766,6 @@ struct Vq {
     it.n = nd; \
     if (R.rc) *R.rc += 1; \
 } while (0)
-
-/* @draft 0x0569f0 us f_0569f0
-   Remaining difference: 2840 vs 3024 bytes; GCC lays the __dynamic_cast cast call and the early-return block out of line (retail keeps the cast inline, the early return's tail shared with the other exits), frame is 16 bytes smaller, landing pads differ; the vector push_back and the stream branch are transcribed but unmatched.
-   WHAT IT DOES: pops two handles from the argument stack at +328, asks the first object for a record (virtual slot 20) and the second to build a handle from it (slot 13); if that handle casts to the expected class (__dynamic_cast) calls f_05b964 with a copy of the second handle and returns its result. Otherwise pops a third handle, collects a counted number (slot 23) of further handles into a vector, and either (type 10 with a formatter object) formats the first object's name against the first vector entry into a 256-byte buffer with f_15c35c and reports a string object, or temporarily installs the second handle at +288, asks it for a handle (slot 15) and reports that (or an empty 8-byte object). Returns the second argument unchanged. */
-int f_0569f0(char *s, int arg0) {
-    char *t = s + 328;
-    Rf A;
-    It it, r, arg;
-    char *nd;
-    it.n = *(char **)(t + 4);
-    POP(A);
-    it.n = *(char **)(t + 4);
-    arg.n = (it.n = *(char **)(it.n + 4));
-    HandleListErase(&r, t, &arg);
-    Rf B;
-    arg.n = *(char **)(t + 4);
-    nd = *(char **)(arg.n + 4);
-    B.rc = *(int * volatile *)(nd + 12);
-    B.p = *(char * volatile *)(nd + 8);
-    arg.n = nd;
-    if (B.rc) *B.rc += 1;
-    arg.n = *(char **)(t + 4);
-    it.n = (arg.n = *(char **)(arg.n + 4));
-    HandleListErase(&r, t, &it);
-    K16 k = ((Vq *)A.p)->s20(s);
-    Rf c = ((Vq *)B.p)->s13(&k);
-    if (c.p) {
-        void *x = __dynamic_cast(c.p, ASVariableTypeInfo, ASFunctionTypeInfo, 0);
-        if (x) return f_05b964(s, Rf(B), x, arg0, 0);
-    }
-    Rf C;
-    arg.n = *(char **)(t + 4);
-    nd = *(char **)(arg.n + 4);
-    C.rc = *(int * volatile *)(nd + 12);
-    C.p = *(char * volatile *)(nd + 8);
-    arg.n = nd;
-    if (C.rc) *C.rc += 1;
-    arg.n = *(char **)(t + 4);
-    it.n = (arg.n = *(char **)(arg.n + 4));
-    HandleListErase(&r, t, &it);
-    int n = ((Vq *)C.p)->s23();
-    RfVec v;
-    v.b = 0; v.e = 0; v.c = 0;
-    f_05be04(&v, n);
-    int i;
-    for (i = 0; i < n; i++) {
-        arg.n = *(char **)(t + 4);
-        nd = *(char **)(arg.n + 4);
-        arg.n = nd;
-        if (v.e == v.c) {
-            f_0606e4(&v);
-        } else {
-            if (v.e) {
-                Rf *src = (Rf *)(nd + 8);
-                int *rc = src->rc;
-                v.e->p = src->p;
-                v.e->rc = rc;
-                if (rc) *rc += 1;
-            }
-            v.e++;
-        }
-        arg.n = *(char **)(t + 4);
-        it.n = (arg.n = *(char **)(arg.n + 4));
-        HandleListErase(&r, t, &it);
-    }
-    if (((Vq *)B.p)->s6() == 10) {
-        char *q = ((Vq *)B.p)->s9() + 336;
-        int qv = *(int *)q;
-        if (qv) {
-            Rf G;
-            G.p = 0; G.rc = 0;
-            if (v.b == v.e) G = Rf(new Ob37(Str(D_1a2e9c)));
-            else G = *v.b;
-            char buf[256];
-            int st;
-            {
-                Str s1 = ((Vq *)A.p)->s21();
-                s1.p[*(int *)(s1.p - 12)] = D_1a4d14[0];
-                Str s2 = ((Vq *)G.p)->s21();
-                s2.p[*(int *)(s2.p - 12)] = D_1a4d14[0];
-                st = f_15c35c(qv, s1.p, s2.p, buf, 256);
-            }
-            if (st >= 0) {
-                Rf H(new Ob37(Str(buf)));
-                r.n = *(char **)(t + 4);
-                HandleListInsert(&arg, t, &r, &H);
-                return arg0;
-            }
-        }
-    }
-    Rf *f288 = (Rf *)(s + 288);
-    Rf E(*f288);
-    *f288 = B;
-    {
-        K16 k2 = ((Vq *)A.p)->s20(s);
-        Rf F = ((Vq *)B.p)->s15(&k2, &v);
-        if (F.p) {
-            r.n = *(char **)(t + 4);
-            HandleListInsert(&arg, t, &r, &F);
-        } else {
-            Rf P(new Ob8);
-            r.n = *(char **)(t + 4);
-            HandleListInsert(&arg, t, &r, &P);
-        }
-        *f288 = E;
-    }
-    return arg0;
-}
 
 void SwgHandleInit(void *, void *);
 void f_05dc90(void *, const void *);
@@ -15688,58 +14027,6 @@ struct KV28 { int key; int a, b, c, d; RefH r; int pad; KV28() {} };
 static inline bool lt(unsigned a, unsigned b) { return a < b; }
 void f_05f238(void *, void *, void *, void *);
 struct H2 : It4 { H2(const It4 &o) { p = o.p; } ~H2() {} };
-/* @draft 0x05099c us f_05099c
-   WHAT IT DOES: finds the entry for the key in the map at +348 (f_05f1f4), inserting a default entry (zero fields, -1, an empty counted reference) at that position with f_05f238 when it is absent or its key is larger; then calls HandleListInsert on the tree at +340 with that tree's end position and the entry's value reference (+36).
-   Remaining difference: 11 of 87 words: argument setup order at the first call and the order of two scratch stores in the insert arm. */
-void f_05099c(char *self, unsigned key) {
-  char *m = self + 348;
-  char *t = self + 340;
-  It4 pos, end, res, h;
-  f_05f1f4(&pos, m, &key);
-  end.p = *(int *)(m + 4);
-  if (pos.p == end.p || lt(key, *(unsigned *)(pos.p + 16))) {
-    h.p = pos.p;
-    KV28 kv;
-    V32 v;
-    kv.key = key; kv.a = v.a; kv.b = v.b; kv.c = v.c; kv.d = v.d;
-    kv.r.p = v.r.p; kv.r.rc = v.r.rc;
-    if (kv.r.rc) ++*(int *)kv.r.rc;
-    H2 h2(h);
-    f_05f238(&res, m, &h2, &kv);
-    pos = res;
-  }
-  It4 out, e2;
-  e2.p = *(int *)(t + 4);
-  HandleListInsert(&out, t, &e2, (char *)pos.p + 36);
-}
-
-/* @draft 0x04fddc us f_04fddc
-   WHAT IT DOES: initialises a name handle: asks the object for its name string (virtual slot 21), terminates it, stores the owner and clears the cursor; looks the name up with f_15c07c (id 7) in the owner's backend and stores the id; when the id is -1 it inserts the name into the owner's name tree at +8 (f_05e540) and stores the tree and the new entry address (+16) in the handle. Returns the handle.
-   Remaining difference: 59 of 93 words: the early self+8 pointer and owner copy are scheduled differently and the temporaries sit in other stack slots. */
-struct Hd { int owner, id; E8 cur; };
-Hd *f_04fddc(Hd *self, char *obj, char *owner) {
-    E8 *c = &self->cur;
-    Str s = ((Vs *)obj)->s21();
-    s.p[*(int *)(s.p - 12)] = D_1a4d14[0];
-    self->owner = (int)owner;
-    self->cur.a = 0;
-    c->b = 0;
-    int v = f_15c07c(*(void **)(owner + 4), 7, s.p);
-    self->id = v;
-    if (v == -1) {
-        char *m = (char *)self->owner + 8;
-        E8 e;
-        Rs r2, r, r3;
-        f_05e540(&r, m, &s);
-        e.a = (int)m;
-        e.b = r.a + 16;
-        *c = e;
-        r2 = r;
-        e.a = 0;
-        r3 = r;
-    }
-    return self;
-}
 
 int f_126e54x(const char *, ...) __asm__("iprintf");
 extern char D_1a2fec[];
@@ -16166,5 +14453,1640 @@ int f_06b624(void *self, void *out, Val06b624 **pp) {
     return r;
 }
 
+}
+}
+
+/* ---- swgGlyph: the drawing of one picture item ---- */
+namespace swgGlyph {
+struct Colour { unsigned char r, g, b, a; };
+struct PictureItem { int index; int w4[4]; unsigned short blend; short h22; Colour colour; };   /* 28 bytes */
+struct PictureDraw { int id; short h4; unsigned short blend; int w8[3]; Colour colour; };     /* 24 bytes */
+struct DrawState { float m[12]; float x, y; float w56, w60; float tint[4]; };
+struct Picture { int w0; char name[1]; };
+struct PictureHook {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8();
+    virtual int draw(Picture *p, float x, float y, float r, float g, float b, float a);   /* 9 */
+    int blend;      /* +4 */
+    int depth;      /* +8 */
+};
+struct PictureTarget {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void draw(const PictureDraw *p, int arg, DrawState *state);                   /* 10 */
+};
+struct PictureTable { int w0, w4; Picture **items; int w12; PictureHook *hook; };
+int ParseInt(const char *) __asm__("atoi");
+extern "C" {
+/* @draft 0x04de10 us f_04de10
+   WHAT IT DOES: draws one picture item of a movie. When the table has a hook object it is told the item's blend and depth and offered the picture with its position and tinted colour (each byte over 255, times the state's tint); when there is none or it declines, a 24-byte draw record with the number the picture's name spells, its blend and colour goes to the target's slot 10.
+   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none */
+void f_04de10(PictureTable *self, PictureTarget *target, int unused, const PictureItem *item, int arg, DrawState *state) {
+    PictureHook *hook = self->hook;
+    int index = item->index;
+    if (hook) {
+        hook->blend = item->blend;
+        hook->depth = (int)state->m[3];
+        if (hook->draw(self->items[index], state->x, state->y,
+                       item->colour.r / 255.0f * state->tint[0], item->colour.g / 255.0f * state->tint[1],
+                       item->colour.b / 255.0f * state->tint[2], item->colour.a / 255.0f * state->tint[3])) return;
+    }
+    PictureDraw draw;
+    draw.id = ParseInt(self->items[index]->name);
+    draw.colour = item->colour;
+    draw.blend = item->blend;
+    target->draw(&draw, arg, state);
+}
+}
+}
+
+/* ---- swgVm: the script machine's own functions (the virtuals of swg::ASContext<>), written on one set of classes ----
+   The machine keeps a list of counted value handles as its operand stack (+328) and another as its scope chain (+340).
+   Popping is back() followed by pop_back(), pushing is push_back() of a temporary handle around a new value object.
+   Two different empty allocator objects are declared where retail declares them: a CharAllocator in the value objects'
+   operator new / operator delete and in the string class, a CountAllocator in the handle constructor. */
+#undef W
+#undef B
+#undef FLD
+#undef DBL
+inline void *operator new(unsigned, void *p) throw() { return p; }
+namespace swgVm {
+void *HeapAlloc(unsigned) __asm__("SwgHeapAlloc");
+void HeapFree(void *) __asm__("SwgHeapFree");
+void HeapFreeNt(void *, void *) __asm__("SwgHeapFreeNoThrow");
+void HandleReset(void *) __asm__("SwgHandleReset");
+void HandleInit(void *, void *) __asm__("SwgHandleInit");
+void HandleCopy(void *, const void *) throw() __asm__("f_05dc90");
+void HandleDestroy(void *) __asm__("f_05daec");
+unsigned CpuSuspendIntr() __asm__("sceKernelCpuSuspendIntr");
+void CpuResumeIntr(unsigned) __asm__("sceKernelCpuResumeIntr");
+void VariableBaseDtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
+void ThrowOutOfRange(const char *) __asm__("f_131378");
+void SObjectDtor(void *) throw() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
+void IntVectorDtor(void *) throw() __asm__("f_06050c");
+void IntVectorBaseDtor(void *) throw() __asm__("f_0604dc");
+void ElementVectorBaseDtor(void *) throw() __asm__("f_060670");
+void DestroyHandles(void *, void *, int) __asm__("f_0606a0");
+void HookMapCtor(void *, const void *, const void *) __asm__("f_04ea4c");
+void ClipVectorDtor(void *) throw() __asm__("f_05f4a0");
+void LevelMapCtor(void *, const void *, const void *) __asm__("f_05f4d0");
+void TreeNext(void *) throw() __asm__("RbTreeIteratorIncrement");
+struct TreeNode;
+TreeNode *RebalanceForErase(TreeNode *, TreeNode *&, TreeNode *&, TreeNode *&) __asm__("f_05cc58");
+void *DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
+extern "C" {
+extern char ASNullVtable[], ASUndefinedVtable[], ASBooleanVtable[], ASIntegerVtable[], ASFloatVtable[], ASStringVtable[];
+extern char ASSObjectVtable[], ASMovieClipVtable[], ASStackPosValueVtable[], ASFunctionVtable[], ASPropertyHandlerVtable[], ASSoundObjectVtable[], ASArrayVtable[];
+extern char D_1a4d14[], D_1a2ffc[], D_1a2e90[], D_1a2e94[], D_1a2e9c[], D_1a2ea0[], D_1a302c[], D_291400[];
+extern const char *D_1d2d7c[];
+extern unsigned char D_1d2dc8[14][14];
+extern char D_1a2fc4[], D_1a2fcc[], D_1a2fd4[];
+}
+extern char VariableTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE");
+extern char SObjectTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectE");
+extern char MovieClipTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipE");
+extern char StackPosTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE13StackPosValueE");
+extern char FunctionTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionE");
+
+struct CharAllocator { ~CharAllocator() {} };
+struct CountAllocator { ~CountAllocator() {} };
+struct NodeAllocator { ~NodeAllocator() {} };
+struct VectorAllocator { ~VectorAllocator() {} };
+struct MapAllocator { ~MapAllocator() {} };
+struct Variable;
+struct HandleVector;
+struct HookName;
+struct ASContext;
+struct Str;
+void StrFromChars(Str *, const char *, const CharAllocator *) __asm__("f_05a3e8");
+void StrCopy(Str *, const Str *) __asm__("f_05e4a8");
+void StrSubstring(Str *, const Str *, unsigned, unsigned) __asm__("f_05bf40");
+void StrRelease(void *) __asm__("SwgStringRelease");
+
+/* the counted string: a pointer to the characters, with length at -12 and count at -4 */
+struct Str {
+    char *p;
+    void unshare() __asm__("f_060ac4");
+    char &operator[](unsigned i) { if (((int *)p)[-1] >= 0) unshare(); return p[i]; }
+    Str() throw() {
+        char *rep = D_291400;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(rep + 8);
+        int o = *c; (void)o;
+        *c += 1;
+        CpuResumeIntr(intr);
+        p = rep + 12;
+    }
+    Str(const char *s, const CharAllocator &a = CharAllocator()) { StrFromChars(this, s, &a); }
+    Str(const Str &o) { StrCopy(this, &o); }
+    Str(const Str &o, unsigned pos, unsigned n) { StrSubstring(this, &o, pos, n); }
+    unsigned length() const { return *(unsigned *)(p - 12); }
+    const char *c_str() const { p[length()] = D_1a4d14[0]; return p; }
+    Str substr(unsigned pos, unsigned n) const {
+        if (pos > length()) ThrowOutOfRange(D_1a2ffc);
+        return Str(*this, pos, n);
+    }
+    Str &operator=(const Str &o) __asm__("f_05fadc");
+    ~Str() {
+        CharAllocator g;
+        char *s0 = p;
+        char *s2 = s0 - 12;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(s0 - 4);
+        int s1 = *c;
+        *c += -1;
+        CpuResumeIntr(intr);
+        if (s1 <= 0) HeapFreeNt(s2, &g);
+    }
+};
+/* the same string where retail calls the destructor out of line */
+struct StrOut {
+    char *p;
+    StrOut(const char *s, const CharAllocator &a = CharAllocator()) { StrFromChars((Str *)this, s, &a); }
+    ~StrOut() { StrRelease(this); }
+};
+
+/* the reference-counted holder of a value object */
+enum HandleOutOfLine { handleOutOfLine };
+struct VarHandle {
+    Variable *object;
+    int *refs;
+    VarHandle() { CountAllocator g; object = 0; refs = 0; }
+    VarHandle(void *p) {
+        CountAllocator g;
+        object = (Variable *)p;
+        refs = 0;
+        if (p) { int *n = (int *)HeapAlloc(4); *n = 1; refs = n; }
+    }
+    VarHandle(HandleOutOfLine, void *p) { HandleInit(this, p); }
+    VarHandle(const VarHandle &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
+    VarHandle &operator=(const VarHandle &o) {
+        if (this != &o) { HandleReset(this); object = o.object; refs = o.refs; if (refs) ++*refs; }
+        return *this;
+    }
+    ~VarHandle() { HandleReset(this); }
+    Variable *operator->() const { return object; }
+    bool isNull() const { return object == 0; }
+};
+struct VarHandleInit : VarHandle { VarHandleInit(void *p) : VarHandle(handleOutOfLine, p) {} };
+
+/* the operand stack and the scope chain: a circular doubly linked list of handles */
+struct ListNodeBase { ListNodeBase *next, *prev; };
+struct ListNode : ListNodeBase { VarHandle value; };
+struct ListIter {
+    ListNodeBase *node;
+    ListIter(ListNodeBase *n) : node(n) {}
+    ListIter(const ListIter &o) : node(o.node) {}
+    ListIter &operator=(const ListIter &o) { node = o.node; return *this; }
+    ListIter &operator++() { node = node->next; return *this; }
+    ListIter operator++(int) { ListIter tmp = *this; node = node->next; return tmp; }
+    ListIter &operator--() { node = node->prev; return *this; }
+    VarHandle &operator*() const { return ((ListNode *)node)->value; }
+    bool operator!=(const ListIter &o) const { return node != o.node; }
+};
+struct HandleList {
+    int alloc;
+    ListNodeBase *head;
+    ListIter erase(ListIter pos) __asm__("HandleListErase");
+    ListIter insert(ListIter pos, const VarHandle &x) __asm__("HandleListInsert");
+    ListIter eraseRange(ListIter first, ListIter last) { while (first != last) erase(first++); return last; }
+    ListIter begin() { return ListIter(head->next); }
+    ListIter end() { return ListIter(head); }
+    VarHandle &back() { ListIter tmp = end(); --tmp; return *tmp; }
+    void pop_back() { ListIter tmp = end(); erase(--tmp); }
+    void push_back(const VarHandle &x) { insert(end(), x); }
+};
+
+/* the machine's set of names that the movie does not know, and a reference to an entry of it */
+struct TreeNode { int color; TreeNode *parent, *left, *right; };
+struct NameNode : TreeNode { Str value; };
+struct NameIter {
+    TreeNode *node;
+    NameIter(const NameIter &o) : node(o.node) {}
+};
+struct NameInsert {
+    NameIter first;
+    bool second;
+    NameInsert(const NameIter &f, const bool &s) : first(f), second(s) {}
+    NameInsert(const NameInsert &o) : first(o.first), second(o.second) {}
+};
+struct NameSet {
+    int alloc;
+    TreeNode *header;
+    int count;
+    NameInsert insertUnique(const Str &s) __asm__("f_05e540");
+    NameInsert insert(const Str &s) {
+        NameInsert p = insertUnique(s);
+        const NameInsert &r = NameInsert(p.first, p.second);
+        return r;
+    }
+};
+struct NameRef {
+    NameSet *set;
+    const Str *key;
+    NameRef() : set(0), key(0) {}
+    NameRef(const NameRef &o) : set(o.set), key(o.key) {}
+    NameRef(NameSet *s, const Str &n) : set(s) {
+        NameInsert r = s->insert(n);
+        key = &((NameNode *)r.first.node)->value;
+    }
+    NameRef &operator=(const NameRef &o) { set = o.set; key = o.key; return *this; }
+};
+int FindName(void *movie, int kind, const char *name) __asm__("f_15c07c");
+int NameToId(void *movie, int name) __asm__("f_15c0f0");
+const char *MovieGetString(void *movie, int kind, int id) __asm__("_ZN3swg5Movie9GetStringEii");
+
+/* a member name: the movie's id for it, or a reference to an entry of the machine's own name set */
+struct PropertyKey {
+    ASContext *owner;
+    int id;
+    NameRef name;
+    PropertyKey() : owner(0), id(-1) {}
+    PropertyKey(ASContext *o, int i) : owner(o), id(i) {}
+    PropertyKey(ASContext *o, const char *s);
+    PropertyKey(ASContext *o, const Str &s);
+    bool known() const { return id != -1; }
+    bool operator==(const PropertyKey &o) const { return equal(o); }
+    bool equal(const PropertyKey &o) const __asm__("f_05df80");
+    const char *c_str() const;
+    Str text() const;
+};
+
+struct Clip { char pad0[20]; Clip *parent; char pad24[140]; int name; char pad168[164]; Variable *object; void *host; };
+
+/* the arguments of a call */
+struct HandleVectorBase {
+    int alloc;
+    VarHandle *first, *last, *cap;
+    HandleVectorBase() : first(0), last(0), cap(0) {}
+    ~HandleVectorBase() { if (first) HeapFree(first); }
+};
+struct HandleVector : HandleVectorBase {
+    HandleVector(int n) { reserve(n); }
+    ~HandleVector() { for (VarHandle *p = first, *e = last; p != e; ++p) HandleReset(p); }
+    void reserve(int n) __asm__("f_05be04");
+    void grow(VarHandle *pos, const VarHandle &x) __asm__("f_0606e4");
+    void push_back(const VarHandle &x) { if (last != cap) { new (last) VarHandle(x); ++last; } else grow(last, x); }
+    bool empty() const { return first == last; }
+};
+struct HookName { const char *name; int kind; int w8[2]; };
+
+/* the script values (slot numbers are retail's vtable slots) */
+struct Variable {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual int kind();                                             /* 6 */
+    virtual const char *kindName();                                 /* 7 */
+    virtual void v8();
+    virtual Clip *clip();                                           /* 9 */
+    virtual void v10(); virtual void v11(); virtual void v12();
+    virtual VarHandle getMember(const PropertyKey &key);            /* 13 */
+    virtual void setMember(const PropertyKey &key, VarHandle value);/* 14 */
+    virtual VarHandle call(const PropertyKey &key, const HandleVector &args); /* 15 */
+    virtual void deleteMember(const PropertyKey &key);              /* 16 */
+    virtual void v17();
+    virtual void enumerate(HandleList *out);                        /* 18 */
+    virtual void enumerateValues(HandleList *out);                  /* 19 */
+    virtual PropertyKey toKey(ASContext *vm);                       /* 20 */
+    virtual Str toString();                                         /* 21 */
+    virtual bool toBool();                                          /* 22 */
+    virtual int toInteger();                                        /* 23 */
+    virtual double toNumber();                                      /* 24 */
+    virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30();
+    virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34(); virtual void v35(); virtual void v36();
+    virtual bool compare37(Variable *o); virtual bool compare38(Variable *o);
+    virtual bool compare39(Variable *o); virtual bool compare40(Variable *o);
+    virtual const HookName *hooks();                                /* 41 */
+    virtual void attach(ASContext *vm);                             /* 42 */
+};
+static inline void *castClip(Variable *v) { return v ? DynamicCast(v, VariableTypeInfo, MovieClipTypeInfo, 0) : 0; }
+static inline void *castSObject(Variable *v) { return v ? DynamicCast(v, VariableTypeInfo, SObjectTypeInfo, 0) : 0; }
+static inline void *castStackPos(Variable *v) { return v ? DynamicCast(v, VariableTypeInfo, StackPosTypeInfo, 0) : 0; }
+static inline void *castFunction(Variable *v) { return v ? DynamicCast(v, VariableTypeInfo, FunctionTypeInfo, 0) : 0; }
+
+/* the objects retail builds inline */
+struct ValueBase {
+    void *vt;
+    int tag;
+    ValueBase(void *v) : vt(v), tag(0) {}
+    ~ValueBase() { VariableBaseDtor(this); }
+    static void *operator new(unsigned n) { CharAllocator g; unsigned *p = (unsigned *)HeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { CharAllocator g; HeapFree((char *)p - 4); }
+};
+struct ASNull : ValueBase { ASNull() : ValueBase(ASNullVtable) {} };
+struct ASUndefined : ValueBase { ASUndefined() : ValueBase(ASUndefinedVtable) {} };
+struct ASBoolean : ValueBase { bool value; ASBoolean(bool v) : ValueBase(ASBooleanVtable), value(v) {} };
+struct ASInteger : ValueBase { int value; ASInteger(int v) : ValueBase(ASIntegerVtable), value(v) {} };
+struct ASFloat : ValueBase { double value; ASFloat(double v) : ValueBase(ASFloatVtable), value(v) {} };
+struct ASStackPos : ValueBase { ListIter pos; ASStackPos(ListIter p) : ValueBase(ASStackPosValueVtable), pos(p) {} ListIter position() const { return pos; } };
+struct ASString : ValueBase {
+    bool hasText;
+    PropertyKey key;
+    Str text;
+    ASString() : ValueBase(ASStringVtable), hasText(true) {}
+    ASString(const Str &s) : ValueBase(ASStringVtable), hasText(true), text(s) {}
+    ASString(const PropertyKey &k) : ValueBase(ASStringVtable), hasText(false), key(k) {}
+};
+/* the member iterator: a node of a member map, value handle at +32 */
+struct MemberNode : TreeNode { PropertyKey key; VarHandle value; };
+struct MemberIter {
+    TreeNode *node;
+    MemberIter(TreeNode *n) : node(n) {}
+    MemberIter(const MemberIter &o) : node(o.node) {}
+    MemberNode *operator->() const { return (MemberNode *)node; }
+    bool operator!=(const MemberIter &o) const { return node != o.node; }
+    MemberIter &operator++() { TreeNext(this); return *this; }
+};
+struct MemberMap {
+    int alloc;
+    TreeNode *header;
+    int count;
+    int compare;
+    MemberIter find(const PropertyKey &k) __asm__("f_05dddc");
+    MemberMap() : header(0) {
+        { NodeAllocator g; header = (TreeNode *)HeapAlloc(40); }
+        count = 0;
+        header->color = 0;
+        header->parent = 0;
+        header->left = header;
+        header->right = header;
+    }
+};
+struct SObject : ValueBase {
+    MemberMap members;
+    SObject() : ValueBase(ASSObjectVtable) {}
+    SObject(void *derived) : ValueBase(ASSObjectVtable) { vt = derived; }
+    ~SObject() { SObjectDtor(this); }
+    MemberIter begin() { return MemberIter(members.header->left); }
+    MemberIter end() { return MemberIter(members.header); }
+};
+/* the parameter list of a script function */
+struct IntVector {
+    int alloc;
+    int *first, *last, *cap;
+    IntVector(const VectorAllocator &a = VectorAllocator()) : first(0), last(0), cap(0) {}
+    ~IntVector() { IntVectorDtor(this); }
+    void reserve(int n) __asm__("f_05b780");
+    void grow(int *pos, const int &v) __asm__("f_06053c");
+    void push_back(const int &v) { if (last != cap) { new (last) int(v); ++last; } else grow(last, v); }
+};
+struct ASFunction : SObject {
+    ASContext *owner;       /* +24 */
+    int entry;              /* +28 */
+    IntVector params;       /* +32 */
+    ASFunction(ASContext *vm, int at, int n) : SObject(ASFunctionVtable), owner(vm), entry(at) { params.reserve(n); }
+};
+/* the same object copied: a throwing copy of the parameters leaves only the vector's base to clean up */
+struct IntVectorBase {
+    int alloc;
+    int *first, *last, *cap;
+    IntVectorBase() : first(0), last(0), cap(0) {}
+    ~IntVectorBase() { IntVectorBaseDtor(this); }
+};
+struct IntVectorCopy : IntVectorBase {
+    IntVectorCopy(const IntVector &o) { if (o.first != o.last) assign(o); }
+    void assign(const IntVector &o) __asm__("f_05b858");
+};
+struct ASFunctionCopy : SObject {
+    ASContext *owner;
+    int entry;
+    IntVectorCopy params;
+    ASFunctionCopy(const ASFunction &o) : SObject(ASFunctionVtable), owner(o.owner), entry(o.entry), params(o.params) {}
+};
+/* the elements of a script array, where retail destroys the vector out of line */
+struct ElementVectorBase {
+    int alloc;
+    VarHandle *first, *last, *cap;
+    ElementVectorBase() : first(0), last(0), cap(0) {}
+    ~ElementVectorBase() { ElementVectorBaseDtor(this); }
+};
+struct ElementVector : ElementVectorBase {
+    ElementVector(const VectorAllocator &a = VectorAllocator()) {}
+    ~ElementVector() { DestroyHandles(first, last, 0); }
+    void reserve(int n) __asm__("f_05be04");
+    void grow(VarHandle *pos, const VarHandle &x) __asm__("f_0606e4");
+    void push_back(const VarHandle &x) { if (last != cap) { new (last) VarHandle(x); ++last; } else grow(last, x); }
+};
+struct ASArray : SObject {
+    ElementVector items;    /* +24 */
+    ASArray(int n) : SObject(ASArrayVtable) { items.reserve(n); }
+    void add(VarHandle v) { items.push_back(v); }
+};
+struct HookLess { char unused; };
+struct HookMap { int w[4]; HookMap(const HookLess &c = HookLess(), const MapAllocator &a = MapAllocator()) { HookMapCtor(this, &c, &a); } };
+struct PropertyObject : SObject { HookMap hooks; int w40[4]; PropertyObject() : SObject(ASPropertyHandlerVtable) {} };
+
+/* the machine's map from a clip of the movie to its script object */
+struct ClipEntry {
+    PropertyKey key;
+    VarHandle object;
+    ClipEntry() : object(handleOutOfLine, 0) {}
+    ClipEntry(PropertyKey k, VarHandle o) : key(k), object(o) {}
+    ClipEntry &operator=(const ClipEntry &o) { key = o.key; object = o.object; return *this; }
+};
+struct ClipPair {
+    Clip *first;
+    ClipEntry second;
+    ClipPair(Clip *const &f, const ClipEntry &s) : first(f), second(s) {}
+};
+struct ClipNode : TreeNode { ClipPair value; };
+struct ClipIter {
+    TreeNode *node;
+    ClipIter(TreeNode *n) : node(n) {}
+    ClipIter(const ClipIter &o) : node(o.node) {}
+    ClipIter &operator=(const ClipIter &o) { node = o.node; return *this; }
+    ClipPair *operator->() const { return &((ClipNode *)node)->value; }
+    bool operator==(const ClipIter &o) const { return node == o.node; }
+    bool operator!=(const ClipIter &o) const { return node != o.node; }
+};
+static inline bool clipLess(Clip *const &a, Clip *const &b) { return a < b; }
+struct ClipMap {
+    int alloc;
+    TreeNode *header;
+    int count;
+    ClipIter lowerBound(Clip *const &k) __asm__("f_05f1f4");
+    ClipIter insertUnique(ClipIter pos, const ClipPair &v) __asm__("f_05f238");
+    ClipIter find(Clip *const &k) __asm__("f_05f56c");
+    ClipIter end() { return ClipIter(header); }
+    ClipIter insert(ClipIter pos, const ClipPair &v) { return insertUnique(pos, v); }
+    void eraseNode(ClipIter pos) {
+        TreeNode *n = RebalanceForErase(pos.node, header->parent, header->left, header->right);
+        HandleReset(&((ClipNode *)n)->value.second.object);
+        HeapFree(n);
+        --count;
+    }
+    void erase(ClipIter pos) { eraseNode(pos); }
+    ClipEntry &operator[](Clip *const &k) {
+        ClipIter i = lowerBound(k);
+        if (i == end() || clipLess(k, i->first)) i = insert(i, ClipPair(k, ClipEntry()));
+        return i->second;
+    }
+};
+
+/* a clip object's children: a vector of clips by level and a map from clip to level */
+struct LevelNode : TreeNode { Clip *clip; int level; };
+struct LevelIter {
+    TreeNode *node;
+    LevelIter(TreeNode *n) : node(n) {}
+    LevelIter(const LevelIter &o) : node(o.node) {}
+    LevelIter &operator=(const LevelIter &o) { node = o.node; return *this; }
+    LevelNode *operator->() const { return (LevelNode *)node; }
+    bool operator==(const LevelIter &o) const { return node == o.node; }
+    bool operator!=(const LevelIter &o) const { return node != o.node; }
+};
+struct LevelPair { Clip *first; int second; LevelPair(Clip *const &f, const int &s) : first(f), second(s) {} };
+struct ClipLess { char unused; };
+struct LevelMap {
+    int alloc;
+    TreeNode *header;
+    int count;
+    int compare;
+    LevelMap(const ClipLess &c = ClipLess(), const MapAllocator &a = MapAllocator()) { LevelMapCtor(this, &c, &a); }
+    LevelIter lowerBound(Clip *const &k) __asm__("f_05f954");
+    LevelIter insertUnique(LevelIter pos, const LevelPair &v) __asm__("f_05f998");
+    LevelIter find(Clip *const &k) __asm__("f_05f5dc");
+    LevelIter end() { return LevelIter(header); }
+    LevelIter insert(LevelIter pos, const LevelPair &v) { return insertUnique(pos, v); }
+    int &operator[](Clip *const &k) {
+        LevelIter i = lowerBound(k);
+        if (i == end() || clipLess(k, i->clip)) i = insert(i, LevelPair(k, int()));
+        return i->level;
+    }
+    void eraseNode(LevelIter pos) {
+        TreeNode *n = RebalanceForErase(pos.node, header->parent, header->left, header->right);
+        HeapFree(n);
+        --count;
+    }
+    void erase(LevelIter pos) { eraseNode(pos); }
+};
+struct ClipVector {
+    int alloc;
+    Clip **first, **last, **cap;
+    ClipVector(const VectorAllocator &a = VectorAllocator()) : first(0), last(0), cap(0) {}
+    ~ClipVector() { ClipVectorDtor(this); }
+    unsigned size() const { return last - first; }
+    void resize(unsigned n, Clip *const &v = 0) __asm__("f_05f6a8");
+};
+struct SoundObject : SObject { ASString name; SoundObject() : SObject(ASSoundObjectVtable) {} };
+struct MovieClipObject : SObject {
+    Clip *instance;         /* +24 */
+    char flag;              /* +28 */
+    ClipVector levels;      /* +32 */
+    LevelMap depths;        /* +48 */
+    MovieClipObject(Clip *c, char f) : SObject(ASMovieClipVtable), instance(c), flag(f) {}
+    Clip *levelAt(unsigned n) const { return n < levels.size() ? levels.first[n] : 0; }
+    void setLevel(unsigned n, Clip *c) {
+        if (!(n < levels.size())) levels.resize(n + 1);
+        levels.first[n] = c;
+        depths[c] = n;
+    }
+    void dropLevel(Clip *c) {
+        LevelIter i = depths.find(c);
+        if (i != depths.end()) {
+            if (levels.first[i->level] == c) levels.first[i->level] = 0;
+            depths.erase(i);
+        }
+    }
+    Variable *asVariable() { return (Variable *)this; }
+};
+
+/* the machine */
+struct ASContext {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void enterClip(Clip *c);        /* 10 */
+    virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16();
+    virtual void pushUndefined();           /* 17 */
+    virtual void v18(); virtual void v19(); virtual void v20();
+    virtual void pushInteger(int v);        /* 21 */
+    virtual void v22(); virtual void v23(); virtual void v24();
+    virtual void getVariable();             /* 25 */
+    virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31();
+    virtual void v32(); virtual void v33(); virtual void v34(); virtual void v35(); virtual void v36(); virtual void v37();
+    virtual void v38(); virtual void v39(); virtual void v40(); virtual void v41(); virtual void v42(); virtual void v43();
+    virtual void v44(); virtual void v45(); virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
+    virtual void v50(); virtual void v51(); virtual void v52(); virtual void v53(); virtual void v54(); virtual void v55();
+    virtual void v56(); virtual void v57(); virtual void v58(); virtual void v59(); virtual void v60(); virtual void v61();
+    virtual void v62(); virtual void v63(); virtual void v64(); virtual void v65();
+    virtual void makeArray();               /* 66 */
+    virtual void makeObject();              /* 67 */
+    void *movie;                            /* +4 */
+    NameSet names;                          /* +8 */
+    int w20;
+    PropertyKey keyEmpty;                   /* +24, the current scope */
+    PropertyKey keyThis;                    /* +40 */
+    PropertyKey keyRoot;                    /* +56 */
+    PropertyKey keyLevel0;                  /* +72 */
+    PropertyKey keyParent;                  /* +88 */
+    PropertyKey keyGlobal;                  /* +104 */
+    PropertyKey keyPrototype;               /* +120 */
+    PropertyKey keyConstructor;             /* +136 */
+    PropertyKey keyProto;                   /* +152 */
+    PropertyKey keyArray;                   /* +168 */
+    PropertyKey keyBoolean;                 /* +184 */
+    PropertyKey keyNumber;                  /* +200 */
+    PropertyKey keyObject;                  /* +216 */
+    PropertyKey keyString;                  /* +232 */
+    PropertyKey keySound;                   /* +248 */
+    VarHandle global;                       /* +264 */
+    VarHandle locals;                       /* +272 */
+    VarHandle root;                         /* +280 */
+    VarHandle self;                         /* +288 */
+    VarHandle registers[4];                 /* +296 */
+    HandleList stack;                       /* +328 */
+    ListIter frame;                         /* +336 */
+    HandleList scopes;                      /* +340 */
+    ClipMap clips;                          /* +348 */
+    char pad360[12];
+    VarHandle clipClass;                    /* +372 */
+    VarHandle soundClass;                   /* +380 */
+    Variable *extension;                    /* +388 */
+    bool extensionReady;                    /* +392 */
+};
+inline PropertyKey::PropertyKey(ASContext *o, const char *s) : owner(o) {
+    id = FindName(o->movie, 7, s);
+    if (id == -1) name = NameRef(&owner->names, Str(s));
+}
+inline PropertyKey::PropertyKey(ASContext *o, const Str &s) : owner(o) {
+    id = FindName(o->movie, 7, s.c_str());
+    if (id == -1) name = NameRef(&owner->names, s);
+}
+inline const char *PropertyKey::c_str() const { return id == -1 ? name.key->c_str() : MovieGetString(owner->movie, 7, id); }
+inline Str PropertyKey::text() const {
+    if (id != -1) return Str(MovieGetString(owner->movie, 7, id));
+    return *name.key;
+}
+static inline Clip *toClip(Variable *v) { return ((Variable *)castClip(v))->clip(); }
+
+VarHandle LookupVariable(ASContext *vm, const PropertyKey &key) __asm__("f_05a61c");
+int CallFunction(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSelf) __asm__("f_05b964");
+int CallObject(ASContext *vm, int arg, VarHandle fn, VarHandle self) __asm__("f_05aaf8");
+void PlayClip(Clip *clip, int on) __asm__("f_15fb50");
+int PrintTrace(const char *, ...) __asm__("iprintf");
+typedef bool (Variable::*Compare)(Variable *);
+Str operator+(const char *a, const Str &b) __asm__("f_05a44c");
+Str operator+(const Str &a, const Str &b) __asm__("f_05a578");
+int FormatText(char *, const char *, ...) __asm__("sprintf");
+void MakePropertyKey(PropertyKey *key, ASContext *vm, const char *name) __asm__("f_05e6cc");
+void ContextStart(ASContext *vm) __asm__("f_05e980");
+/* the key a value names in an object: a clip's numbered properties are looked up by their built-in names */
+static inline PropertyKey memberKey(ASContext *vm, Variable *object, const VarHandle &name) {
+    if (object->kind() == 10 && name->kind() != 7) {
+        int i = name->toInteger();
+        if ((unsigned)i < 20) return PropertyKey(vm, D_1d2d7c[i]);
+    }
+    return name->toKey(vm);
+}
+extern "C" {
+
+/* @draft 0x0529a4 us f_0529a4
+   WHAT IT DOES: pushes a null value onto the machine's operand stack.
+   HOW: push_back of a temporary handle around a new ASNull; the handle, the object's operator new and the handle constructor each declare the allocator object retail declares.
+   entry: a0 = machine; exit: none */
+void f_0529a4(ASContext *vm) { vm->stack.push_back(VarHandle(new ASNull)); }
+
+/* @draft 0x052a5c us f_052a5c
+   WHAT IT DOES: pushes an undefined value onto the machine's operand stack.
+   HOW: as f_0529a4 with ASUndefined.
+   entry: a0 = machine; exit: none */
+void f_052a5c(ASContext *vm) { vm->stack.push_back(VarHandle(new ASUndefined)); }
+
+/* @draft 0x052b54 us f_052b54
+   WHAT IT DOES: pushes a boolean value onto the machine's operand stack.
+   HOW: as f_0529a4 with ASBoolean.
+   entry: a0 = machine, a1 = value; exit: none */
+void f_052b54(ASContext *vm, bool v) { vm->stack.push_back(VarHandle(new ASBoolean(v))); }
+
+/* @draft 0x052c1c us f_052c1c
+   WHAT IT DOES: pushes a number onto the machine's operand stack.
+   HOW: as f_0529a4 with ASFloat (a double).
+   entry: a0 = machine, a2/a3 = value; exit: none */
+void f_052c1c(ASContext *vm, double v) { vm->stack.push_back(VarHandle(new ASFloat(v))); }
+
+/* @draft 0x052cf4 us f_052cf4
+   WHAT IT DOES: pushes an integer onto the machine's operand stack.
+   HOW: as f_0529a4 with ASInteger.
+   entry: a0 = machine, a1 = value; exit: none */
+void f_052cf4(ASContext *vm, int v) { vm->stack.push_back(VarHandle(new ASInteger(v))); }
+
+/* @draft 0x05280c us f_05280c
+   WHAT IT DOES: pushes a string value that is given by the movie's id for it: the object keeps the key (machine, id) and an empty text.
+   HOW: the key is a temporary copied into the new ASString; the empty string shares the static empty rep, counted up with interrupts off inside a throw() constructor.
+   entry: a0 = machine, a1 = name id; exit: none */
+void f_05280c(ASContext *vm, int id) { vm->stack.push_back(VarHandle(new ASString(PropertyKey(vm, id)))); }
+
+/* @draft 0x052dfc us f_052dfc
+   WHAT IT DOES: swaps the two values on top of the operand stack.
+   HOW: pops both, pushes the first popped, then the second.
+   entry: a0 = machine; exit: none */
+void f_052dfc(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(a);
+    stack.push_back(b);
+}
+
+/* @draft 0x052f84 us f_052f84
+   WHAT IT DOES: replaces the name on top of the operand stack with the value of the variable it names.
+   HOW: pops the name, makes the member key from it (slot 20), looks it up with f_05a61c and pushes the handle that returns.
+   entry: a0 = machine; exit: none */
+void f_052f84(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    stack.push_back(LookupVariable(vm, name->toKey(vm)));
+}
+
+/* @draft 0x0540a0 us f_0540a0
+   WHAT IT DOES: replaces the name on top of the operand stack with the member names of the object it refers to: resolves the variable (slot 25), pops it and has it enumerate itself onto the stack (slot 18).
+   entry: a0 = machine; exit: none */
+void f_0540a0(ASContext *vm) {
+    vm->getVariable();
+    HandleList &stack = vm->stack;
+    VarHandle h = stack.back(); stack.pop_back();
+    h->enumerate(&stack);
+}
+
+/* @draft 0x05414c us f_05414c
+   WHAT IT DOES: like f_0540a0 with the object's slot 19.
+   entry: a0 = machine; exit: none */
+void f_05414c(ASContext *vm) {
+    vm->getVariable();
+    HandleList &stack = vm->stack;
+    VarHandle h = stack.back(); stack.pop_back();
+    h->enumerateValues(&stack);
+}
+
+/* @draft 0x052720 us f_052720
+   WHAT IT DOES: leaves the innermost scope and returns the clip of the scope that is current again (slot 9).
+   entry: a0 = machine; exit: v0 = clip */
+Clip *f_052720(ASContext *vm) {
+    HandleList &scopes = vm->scopes;
+    scopes.pop_back();
+    return scopes.back()->clip();
+}
+
+/* @draft 0x051df8 us f_051df8
+   WHAT IT DOES: pops a value and, when it is a movie clip, starts that clip playing (f_15fb50 with 1).
+   HOW: the cast result is kept as a plain word: retail lays the call out of line, which a pointer variable's non-null prediction would prevent.
+   entry: a0 = machine; exit: none */
+void f_051df8(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle h = stack.back(); stack.pop_back();
+    unsigned clip = (unsigned)castClip(h.object);
+    if (clip) PlayClip(((Variable *)clip)->clip(), 1);
+}
+
+/* @draft 0x0524dc us f_0524dc
+   WHAT IT DOES: pops a name, looks the variable up, and when it stands for a movie clip makes that clip the current scope (slot 10); returns the clip.
+   entry: a0 = machine; exit: v0 = clip or null */
+Clip *f_0524dc(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle v = LookupVariable(vm, name->toKey(vm));
+    Clip *c = v->clip();
+    if (c) vm->enterClip(c);
+    return c;
+}
+
+/* @draft 0x0525f4 us f_0525f4
+   WHAT IT DOES: opens a "with" scope: pops a value and pushes it on the scope chain when it is an object with members, else pushes the current scope again; returns the value's clip (slot 9).
+   entry: a0 = machine; exit: v0 = clip */
+Clip *f_0525f4(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle h = stack.back(); stack.pop_back();
+    if ((unsigned)castSObject(h.object)) vm->scopes.push_back(h);
+    else vm->scopes.push_back(vm->scopes.back());
+    return h->clip();
+}
+
+/* @draft 0x055bc0 us f_055bc0
+   WHAT IT DOES: pops a function value and an object and calls the one on the other through f_05aaf8, both handles passed by value; returns its result.
+   entry: a0 = machine, a1 = argument for f_05aaf8; exit: v0 = result */
+int f_055bc0(ASContext *vm, int arg) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    return CallObject(vm, arg, a, b);
+}
+
+/* @draft 0x05687c us f_05687c
+   WHAT IT DOES: pops a name, looks the variable up and calls it as a script function with the machine's current "this" (f_05b964); returns that function's result.
+   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at */
+int f_05687c(ASContext *vm, int ret) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle fn = LookupVariable(vm, name->toKey(vm));
+    return CallFunction(vm, vm->self, (ASFunction *)castFunction(fn.object), ret, false);
+}
+
+/* @draft 0x054358 us f_054358
+   WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with the member function at D_1a2fc4 (slot 38, equality).
+   HOW: the member pointer is copied out of the constant first; the pushed handle is built by the out-of-line SwgHandleInit.
+   entry: a0 = machine; exit: none */
+void f_054358(ASContext *vm) {
+    Compare op = *(const Compare *)D_1a2fc4;
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(VarHandleInit(new ASBoolean((b.object->*op)(a.object))));
+}
+
+/* @draft 0x0547d0 us f_0547d0
+   WHAT IT DOES: as f_054358 with the member function at D_1a2fcc (slot 39).
+   entry: a0 = machine; exit: none */
+void f_0547d0(ASContext *vm) {
+    Compare op = *(const Compare *)D_1a2fcc;
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(VarHandleInit(new ASBoolean((b.object->*op)(a.object))));
+}
+
+/* @draft 0x0549ec us f_0549ec
+   WHAT IT DOES: as f_054358 with the member function at D_1a2fd4 (slot 40).
+   entry: a0 = machine; exit: none */
+void f_0549ec(ASContext *vm) {
+    Compare op = *(const Compare *)D_1a2fd4;
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(VarHandleInit(new ASBoolean((b.object->*op)(a.object))));
+}
+
+/* @draft 0x054574 us f_054574
+   WHAT IT DOES: the untyped equality action: pops two values and pushes whether they are equal, where the 14 by 14 table at D_1d2dc8 says which pairs of kinds can be equal at all and slot 38 of the second popped decides the rest.
+   entry: a0 = machine; exit: none */
+void f_054574(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASBoolean(D_1d2dc8[b->kind()][a->kind()] && b->compare38(a.object))));
+}
+
+/* @draft 0x054c08 us f_054c08
+   WHAT IT DOES: the logical "and" action: pops two values and pushes whether both are true (slot 22), asking the second popped first.
+   entry: a0 = machine; exit: none */
+void f_054c08(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASBoolean(b->toBool() && a->toBool())));
+}
+
+/* @draft 0x054e28 us f_054e28
+   WHAT IT DOES: the logical "or" action: pops two values and pushes whether either is true (slot 22), asking the second popped first.
+   entry: a0 = machine; exit: none */
+void f_054e28(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    VarHandle b = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASBoolean(b->toBool() || a->toBool())));
+}
+
+/* @draft 0x05508c us f_05508c
+   WHAT IT DOES: the logical "not" action: pops a value and pushes whether it is false (slot 22).
+   entry: a0 = machine; exit: none */
+void f_05508c(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASBoolean(!a->toBool())));
+}
+
+/* @draft 0x055444 us f_055444
+   WHAT IT DOES: the "to integer" action: pops a value and pushes its integer value (slot 23).
+   entry: a0 = machine; exit: none */
+void f_055444(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASInteger(a->toInteger())));
+}
+
+/* @draft 0x0555d4 us f_0555d4
+   WHAT IT DOES: the "to string" action: pops a value and pushes its text (slot 21).
+   entry: a0 = machine; exit: none */
+void f_0555d4(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASString(a->toString())));
+}
+
+/* @draft 0x05582c us f_05582c
+   WHAT IT DOES: the "typeof" action: pops a value and pushes the name of its kind (slot 7) as a string.
+   entry: a0 = machine; exit: none */
+void f_05582c(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASString(Str(a->kindName()))));
+}
+
+/* @draft 0x05814c us f_05814c
+   WHAT IT DOES: the "string extract" action: pops a count, a 1-based position and a string and pushes the part of the string from there; a position of 0 counts as the start, one past the end raises the string library's range error.
+   entry: a0 = machine; exit: none */
+void f_05814c(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle count = stack.back(); stack.pop_back();
+    VarHandle start = stack.back(); stack.pop_back();
+    VarHandle text = stack.back(); stack.pop_back();
+    int v = start->toInteger();
+    int pos = v ? v - 1 : 0;
+    stack.push_back(VarHandle(new ASString(text->toString().substr(pos, count->toInteger()))));
+}
+
+/* @draft 0x055d80 us f_055d80
+   WHAT IT DOES: the "delete" action: pops a member name and an object, removes that member and pushes whether it had been defined (its kind was other than 3, undefined).
+   entry: a0 = machine; exit: none */
+void f_055d80(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle object = stack.back(); stack.pop_back();
+    PropertyKey key = name->toKey(vm);
+    bool defined = object->getMember(key)->kind() != 3;
+    object->deleteMember(key);
+    stack.push_back(VarHandle(new ASBoolean(defined)));
+}
+
+/* @draft 0x055fa4 us f_055fa4
+   WHAT IT DOES: as f_055d80 for a variable: pops a name, removes that member of the machine's current "this" object and pushes whether it had been defined.
+   entry: a0 = machine; exit: none */
+void f_055fa4(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    PropertyKey key = name->toKey(vm);
+    bool defined = vm->self->getMember(key)->kind() != 3;
+    vm->self->deleteMember(key);
+    stack.push_back(VarHandle(new ASBoolean(defined)));
+}
+
+/* @draft 0x056168 us f_056168
+   WHAT IT DOES: the "instance of" action: pops a constructor and an object and pushes whether the object's __proto__.constructor is that constructor.
+   entry: a0 = machine; exit: none */
+void f_056168(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle ctor = stack.back(); stack.pop_back();
+    VarHandle object = stack.back(); stack.pop_back();
+    VarHandle made = object->getMember(vm->keyProto)->getMember(vm->keyConstructor);
+    stack.push_back(VarHandle(new ASBoolean(ctor.object == made.object)));
+}
+
+/* @draft 0x053e2c us f_053e2c
+   WHAT IT DOES: defines a local variable: takes the value from the operand stack when the flag is set, else a new undefined value; pops the name and sets that member of the machine's locals object.
+   entry: a0 = machine, a1 = value is on the stack; exit: none */
+void f_053e2c(ASContext *vm, bool hasValue) {
+    VarHandle value;
+    if (hasValue) { value = vm->stack.back(); vm->stack.pop_back(); }
+    else value = VarHandle(new ASUndefined);
+    VarHandle name = vm->stack.back(); vm->stack.pop_back();
+    vm->locals->setMember(name->toKey(vm), value);
+}
+
+/* @draft 0x0539dc us f_0539dc
+   WHAT IT DOES: the "set member" action: pops a value, a member name and an object and sets the member. An object given as the empty string stands for the current scope; for a clip (kind 10) a number below 20 picks one of the built-in property names at D_1d2d7c.
+   entry: a0 = machine; exit: none */
+void f_0539dc(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle value = stack.back(); stack.pop_back();
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle object = stack.back(); stack.pop_back();
+    if (object->kind() == 7 && object->toKey(vm) == vm->keyEmpty) object = vm->scopes.back();
+    Variable *o = object.object;
+    o->setMember(memberKey(vm, o, name), value);
+}
+}
+/* the member key without the inlined string destructor (the out-of-line copy of the constructor) */
+struct NameRefOut {
+    NameSet *set;
+    const Str *key;
+    NameRefOut(NameSet *s, const StrOut &n) : set(s) {
+        NameInsert r = s->insert((const Str &)n);
+        key = &((NameNode *)r.first.node)->value;
+    }
+};
+/* handles passed by value with retail's out-of-line copy constructor; retail destroys the first inline, the second not */
+struct HandleArgA { Variable *object; int *refs; HandleArgA(const VarHandle &o) { HandleCopy(this, &o); } ~HandleArgA() { HandleReset(this); } };
+struct HandleArgB { Variable *object; int *refs; HandleArgB(const VarHandle &o) { HandleCopy(this, &o); } ~HandleArgB() { HandleDestroy(this); } };
+template <class Arg> struct SetMemberOf {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13();
+    virtual void setMember(const PropertyKey &key, Arg value);      /* 14 */
+};
+struct KeyOut { int w[4]; };
+struct MemberKeyOut : KeyOut { MemberKeyOut(ASContext *vm, const char *s) { MakePropertyKey((PropertyKey *)this, vm, s); } };
+extern "C" {
+
+/* @draft 0x05e6cc us f_05e6cc
+   WHAT IT DOES: builds a member key from a name: the movie's id for it, or, when the movie does not know it (-1), a reference to the entry of the machine's own name set, where it is added if missing.
+   HOW: the out-of-line copy of the PropertyKey constructor that f_0539dc and f_053534 inline; here retail calls the string destructor (SwgStringRelease).
+   entry: a0 = key to build, a1 = machine, a2 = name; exit: none */
+void f_05e6cc(PropertyKey *key, ASContext *vm, const char *s) {
+    NameRef *ref = &key->name;
+    key->owner = vm;
+    key->name.set = 0;
+    ref->key = 0;
+    key->id = FindName(vm->movie, 7, s);
+    if (key->id == -1) {
+        const NameRefOut &r = NameRefOut(&key->owner->names, StrOut(s));
+        ref->set = r.set;
+        ref->key = r.key;
+    }
+}
+
+/* @draft 0x04fddc us f_04fddc
+   WHAT IT DOES: the member key a value stands for: its text (slot 21) looked up as in f_05e6cc.
+   HOW: returns a PropertyKey by value built in place from the string temporary.
+   entry: a0 = result, a1 = value, a2 = machine; exit: v0 = result */
+PropertyKey f_04fddc(Variable *self, ASContext *vm) {
+    Str s = self->toString();
+    return PropertyKey(vm, s);
+}
+
+/* @draft 0x04fc40 us f_04fc40
+   WHAT IT DOES: enumerates an object's members onto the operand stack: pushes a null as end mark, then the handle at +32 of every node of the member map.
+   entry: a0 = object, a1 = operand stack; exit: none */
+void f_04fc40(SObject *self, HandleList *out) {
+    out->push_back(VarHandle(new ASNull));
+    for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(i->value);
+}
+
+/* @draft 0x05099c us f_05099c
+   WHAT IT DOES: makes a clip's object the current scope: looks it up in the clip map, adding an empty entry when the clip is unknown, and pushes it on the scope chain.
+   HOW: map operator[]: lower bound, then an insertion at that position of a pair around a default entry.
+   entry: a0 = machine, a1 = clip; exit: none */
+void f_05099c(ASContext *vm, Clip *clip) { vm->scopes.push_back(vm->clips[clip].object); }
+
+/* @draft 0x050754 us f_050754
+   WHAT IT DOES: makes the host's extension object available to scripts, once: starts the machine (f_05e980), attaches the object at +388, wraps it in a handle and installs it as the __proto__ of a new object that becomes the member "SWG" of the global object.
+   entry: a0 = machine; exit: none */
+void f_050754(ASContext *vm) {
+    if (vm->extension && !vm->extensionReady) {
+        ContextStart(vm);
+        vm->extension->attach(vm);
+        VarHandle proto(vm->extension);
+        VarHandle object(new SObject);
+        ((SetMemberOf<HandleArgA> *)object.object)->setMember(vm->keyProto, proto);
+        ((SetMemberOf<HandleArgB> *)vm->global.object)->setMember((const PropertyKey &)MemberKeyOut(vm, D_1a2e90), object);
+        vm->extensionReady = true;
+    }
+}
+
+/* @draft 0x050af8 us f_050af8
+   WHAT IT DOES: starts a run of actions for a clip: makes the clip the current scope (slot 10) and "this", pushes the return position -1 (slot 21), marks the bottom of the frame and gives the run a new empty locals object.
+   entry: a0 = machine, a1 = clip; exit: none */
+void f_050af8(ASContext *vm, Clip *clip) {
+    vm->enterClip(clip);
+    vm->self = vm->scopes.back();
+    vm->pushInteger(-1);
+    vm->frame = vm->stack.begin();
+    vm->locals = VarHandle(new SObject);
+}
+
+/* @draft 0x0530a8 us f_0530a8
+   WHAT IT DOES: the "set variable" action: pops a value and a name and stores the value where the name is already a member, trying the locals, "this", each scope of the chain and the global object in turn; a new name goes into the current scope.
+   entry: a0 = machine; exit: none */
+void f_0530a8(ASContext *vm) {
+    VarHandle value = vm->stack.back(); vm->stack.pop_back();
+    VarHandle name = vm->stack.back(); vm->stack.pop_back();
+    PropertyKey key = name->toKey(vm);
+    VarHandle old;
+    old = vm->locals->getMember(key);
+    if (!old.isNull()) { vm->locals->setMember(key, value); return; }
+    old = vm->self->getMember(key);
+    if (!old.isNull()) { vm->self->setMember(key, value); return; }
+    for (ListIter e = vm->scopes.end(), i = vm->scopes.begin(); i != e; ++i) {
+        old = (*i)->getMember(key);
+        if (!old.isNull()) { (*i)->setMember(key, value); return; }
+    }
+    old = vm->global->getMember(key);
+    if (!old.isNull()) { vm->global->setMember(key, value); return; }
+    vm->scopes.back()->setMember(key, value);
+}
+
+/* @draft 0x053534 us f_053534
+   WHAT IT DOES: the "get member" action: pops a member name and an object and pushes the member's value, or undefined when there is none; the object and key rules are those of f_0539dc.
+   entry: a0 = machine; exit: none */
+void f_053534(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle object = stack.back(); stack.pop_back();
+    if (object->kind() == 7 && object->toKey(vm) == vm->keyEmpty) object = vm->scopes.back();
+    Variable *o = object.object;
+    PropertyKey key = memberKey(vm, o, name);
+    VarHandle v = o->getMember(key);
+    stack.push_back(!v.isNull() ? v : VarHandle(new ASUndefined));
+}
+
+/* @draft 0x05a61c us f_05a61c
+   WHAT IT DOES: finds the value of a variable: the names the movie knows as "", this, _root, _level0, _parent and _global stand for the current scope, the "this" object, the root object, the parent clip's object (the root when there is none) and the global object; any other name is asked of the locals, "this", each scope of the chain and the global object in turn; an unknown name gives a new undefined value.
+   entry: a0 = result, a1 = machine, a2 = key; exit: v0 = result */
+VarHandle f_05a61c(ASContext *vm, const PropertyKey &key) {
+    if (key.known()) {
+        if (key == vm->keyEmpty) return vm->scopes.back();
+        if (key == vm->keyThis) return vm->self;
+        if (key == vm->keyRoot) return vm->root;
+        if (key == vm->keyLevel0) return vm->root;
+        if (key == vm->keyParent) {
+            Clip *parent = toClip(vm->self.object)->parent;
+            if (parent) return vm->clips[parent].object;
+            return vm->root;
+        }
+        if (key == vm->keyGlobal) return vm->global;
+    }
+    VarHandle v;
+    v = vm->locals->getMember(key);
+    if (!v.isNull()) return v;
+    v = vm->self->getMember(key);
+    if (!v.isNull()) return v;
+    for (ListIter i = vm->scopes.begin(), e = vm->scopes.end(); i != e; ++i) {
+        v = (*i)->getMember(key);
+        if (!v.isNull()) return v;
+    }
+    v = vm->global->getMember(key);
+    if (!v.isNull()) return v;
+    return VarHandle(new ASUndefined);
+}
+
+/* @draft 0x05b964 us f_05b964
+   WHAT IT DOES: enters a script function: makes its locals object, pops the argument count and that many arguments, binding each to its parameter's name; then saves the frame on the operand stack ("this" when asked for, the old frame position, the return position, the old locals and the old "this") and switches to the new ones. A null function only drops the arguments.
+   entry: a0 = machine, a1 = "this" handle (by value), a2 = function or null, a3 = return position, t0 = also push "this" for a constructor; exit: v0 = the function's first position, or a3 for a null function */
+int f_05b964(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSelf) {
+    VarHandle locals;
+    int start = ret;
+    if (fn) start = fn->entry;
+    if (fn) locals = VarHandle(new SObject);
+    VarHandle count = vm->stack.back(); vm->stack.pop_back();
+    int n = count->toInteger();
+    for (int i = 0; i < n; i++) {
+        if (fn) locals->setMember(PropertyKey(vm, fn->params.first[i]), vm->stack.back());
+        vm->stack.pop_back();
+    }
+    if (fn) {
+        if (pushSelf) vm->stack.push_back(self);
+        vm->stack.push_back(VarHandle(new ASStackPos(vm->frame)));
+        vm->frame = vm->stack.end();
+        --vm->frame;
+        vm->pushInteger(ret);
+        vm->stack.push_back(vm->locals);
+        vm->locals = locals;
+        vm->stack.push_back(vm->self);
+        vm->self = self;
+    }
+    return start;
+}
+
+/* @draft 0x0591c0 us f_0591c0
+   WHAT IT DOES: calls a script function of a clip by name with one string argument: finds the clip's object, reads the member, and when that is a function pushes the argument and the count 1 and enters it (f_05b964) with return position -1.
+   entry: a0 = machine, a1 = clip, a2 = function name, a3 = argument; exit: v0 = the function's first position, -1 when there is no such function */
+int f_0591c0(ASContext *vm, Clip *clip, const char *name, const char *arg) {
+    VarHandle object = vm->clips[clip].object;
+    VarHandle member = object->getMember(PropertyKey(vm, name));
+    ASFunction *fn = (ASFunction *)castFunction(member.object);
+    if (!fn) return -1;
+    vm->stack.push_back(VarHandle(new ASString(Str(arg))));
+    vm->stack.push_back(VarHandle(new ASInteger(1)));
+    return CallFunction(vm, object, fn, -1, false);
+}
+
+/* @draft 0x050e04 us f_050e04
+   WHAT IT DOES: gives a new clip its script object: a MovieClip object whose __proto__ is the clip class, linked from the clip (+332), entered in the clip map under its instance name (or "_mc<address>_" when it has none) and made a member of its parent's object under that name; a clip without parent becomes the root object.
+   entry: a0 = machine, a1 = clip; exit: none */
+void f_050e04(ASContext *vm, Clip *clip) {
+    VarHandle object(new MovieClipObject(clip, 0));
+    clip->object = object.object;
+    object->setMember(vm->keyProto, vm->clipClass);
+    PropertyKey key;
+    char text[32];
+    if (clip->name != -1) {
+        key = PropertyKey(vm, NameToId(vm->movie, clip->name));
+    } else {
+        FormatText(text, D_1a2e94, clip);
+        key = PropertyKey(vm, text);
+    }
+    vm->clips[clip] = ClipEntry(key, object);
+    Clip *parent = clip->parent;
+    if (parent) vm->clips[parent].object->setMember(key, object);
+    else vm->root = object;
+}
+
+/* @draft 0x05152c us f_05152c
+   WHAT IT DOES: forgets a clip that goes away: takes it out of its parent object's level tables, deletes the parent's member of its name when that still is this clip, and erases its entry from the clip map.
+   entry: a0 = machine, a1 = clip; exit: none */
+void f_05152c(ASContext *vm, Clip *clip) {
+    ClipIter i = vm->clips.find(clip);
+    if (i != vm->clips.end()) {
+        Clip *parent = clip->parent;
+        if (parent) {
+            MovieClipObject *p = (MovieClipObject *)castClip(vm->clips[parent].object.object);
+            p->dropLevel(clip);
+            VarHandle v = p->asVariable()->getMember(i->second.key);
+            if (v->clip() == clip) p->asVariable()->deleteMember(i->second.key);
+        }
+        vm->clips.erase(i);
+    }
+}
+
+/* @draft 0x051ecc us f_051ecc
+   WHAT IT DOES: the "target path" action: pops a value and pushes the dotted path of its clip, built from the clip's name outwards through its parents; empty for a value that is no clip.
+   entry: a0 = machine; exit: none */
+void f_051ecc(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle h = stack.back(); stack.pop_back();
+    Str path;
+    Clip *clip = h->clip();
+    while (clip) {
+        Clip *c = clip;
+        clip = clip->parent;
+        path = (clip ? D_1a2ea0 : D_1a2e9c) + vm->clips[c].key.text() + path;
+    }
+    stack.push_back(VarHandle(new ASString(path)));
+}
+}
+/* the handle and the clip entry where retail calls their members out of line */
+struct HandleOut { Variable *object; int *refs; HandleOut(void *p) { HandleInit(this, p); } ~HandleOut() { HandleDestroy(this); } };
+struct HandleArgC { Variable *object; int *refs; HandleArgC(const void *o) { HandleCopy(this, o); } ~HandleArgC() { HandleDestroy(this); } };
+void ClipEntryCtor(void *, const PropertyKey *, const void *) __asm__("f_05f524");
+void ClipEntryDtor(void *) __asm__("f_05db68");
+void HandleAssign(void *, const void *) __asm__("SwgHandleAssign");
+struct KeyWords { ASContext *owner; int id; NameSet *set; const Str *key; };
+struct ClipEntryOut {
+    KeyWords key;
+    int object[2];
+    ClipEntryOut(PropertyKey k, HandleArgC o) { ClipEntryCtor(this, &k, &o); }
+    ~ClipEntryOut() { ClipEntryDtor(this); }
+};
+struct ClipEntryRef {
+    KeyWords key;
+    int object[2];
+    void set(const ClipEntryOut &o) { key.owner = o.key.owner; key.id = o.key.id; key.set = o.key.set; key.key = o.key.key; HandleAssign(object, o.object); }
+};
+ClipEntryRef &ClipMapEntry(ClipMap *map, Clip *const &clip) __asm__("f_05f0b8");
+Clip *DuplicateClip(Clip *clip, Clip *into) __asm__("f_15fa60");
+void *ObjectNew(unsigned) __asm__("SwgObjectNew");
+void ObjectDelete(void *) __asm__("SwgObjectDelete");
+void MovieClipObjectCtor(void *, Clip *, int) __asm__("f_05f374");
+struct MovieClipObjectOut {
+    int w[16];
+    static void *operator new(unsigned n) { return ObjectNew(n); }
+    static void operator delete(void *p) { ObjectDelete(p); }
+    MovieClipObjectOut(Clip *c, int flag) { MovieClipObjectCtor(this, c, flag); }
+};
+
+/* "new Boolean(x)" and its like: replaces the constructor's arguments on the stack with one value object made from the first */
+template <class Value, class T> static inline void constructValue(HandleList &stack, T (Variable::*convert)()) {
+    VarHandle count = stack.back(); stack.pop_back();
+    int n = count->toInteger();
+    Value *v = new Value(n > 0 ? (stack.back().object->*convert)() : T());
+    for (int i = 0; i < n; i++) stack.pop_back();
+    stack.push_back(VarHandleInit(v));
+}
+typedef bool (Variable::*ToBool)();
+typedef double (Variable::*ToNumber)();
+struct StrTemp : Str { StrTemp() {} };
+typedef Str (Variable::*ToText)();
+extern "C" {
+extern char D_1a3014[], D_1a301c[], D_1a3024[];
+
+/* @draft 0x0517f8 us f_0517f8
+   WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
+   entry: a0 = machine; exit: none */
+void f_0517f8(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle depth = stack.back(); stack.pop_back();
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle source = stack.back(); stack.pop_back();
+    Clip *clip = source->clip();
+    PropertyKey key = name->toKey(vm);
+    int level = depth->toInteger();
+    if (level >= 16384) level -= 16384;
+    if (clip) {
+        Clip *made = DuplicateClip(clip, vm->scopes.back()->clip());
+        MovieClipObject *into = 0;
+        Clip *parent = made->parent;
+        if (parent) {
+            into = (MovieClipObject *)castClip(vm->clips[parent].object.object);
+            Clip *old = into->levelAt(level);
+            if (old) PlayClip(old, 0);
+        }
+        HandleOut object(new MovieClipObjectOut(made, 1));
+        made->object = object.object;
+        ((SetMemberOf<HandleArgC> *)object.object)->setMember(vm->keyProto, HandleArgC(&vm->clipClass));
+        ClipMapEntry(&vm->clips, made).set(ClipEntryOut(key, HandleArgC(&object)));
+        if (parent) {
+            ((SetMemberOf<HandleArgC> *)into)->setMember(key, HandleArgC(&object));
+            into->setLevel(level, made);
+        }
+    }
+}
+
+/* @draft 0x056390 us f_056390
+   WHAT IT DOES: the "define function" action: makes a function object for the code at the given position with its parameter names (little-endian words of the action's data), and a prototype object whose constructor member is a copy of the function; the function goes into the current scope under its name, or onto the operand stack when it has none (-1).
+   entry: a0 = machine, a1 = code position, a2 = name id or -1, a3 = parameter count, t0 = parameter name ids; exit: none */
+void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p) {
+    ASFunction *fn = new ASFunction(vm, entry, n);
+    for (int i = 0; i < n; i++) {
+        int id = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+        p += 4;
+        fn->params.push_back(id);
+    }
+    PropertyObject *proto = new PropertyObject;
+    ((Variable *)proto)->attach(vm);
+    ((Variable *)proto)->setMember(vm->keyConstructor, VarHandle(new ASFunctionCopy(*fn)));
+    ((Variable *)fn)->setMember(vm->keyPrototype, VarHandle(proto));
+    if (name != -1) vm->scopes.back()->setMember(PropertyKey(vm, name), VarHandle(fn));
+    else vm->stack.push_back(VarHandle(fn));
+}
+
+/* @draft 0x05aaf8 us f_05aaf8
+   WHAT IT DOES: the "new object" action: with the argument count and arguments on the operand stack, makes the object for a constructor given by name: the built-in Array, Boolean, Number, Object, String and Sound directly, any other name through its script function, which is entered with a new object whose __proto__ is the function's prototype; an unknown constructor is reported and drops its arguments.
+   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at */
+int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
+    PropertyKey key = ctor->toKey(vm);
+    if (key == vm->keyArray) {
+        vm->makeArray();
+    } else if (key == vm->keyBoolean) {
+        constructValue<ASBoolean, bool>(vm->stack, *(const ToBool *)D_1a3014);
+    } else if (key == vm->keyNumber) {
+        constructValue<ASFloat, double>(vm->stack, *(const ToNumber *)D_1a301c);
+    } else if (key == vm->keyObject) {
+        vm->makeObject();
+    } else if (key == vm->keyString) {
+        constructValue<ASString, Str>(vm->stack, *(const ToText *)D_1a3024);
+    } else if (key == vm->keySound) {
+        HandleList &stack = vm->stack;
+        int n = stack.back()->toInteger();
+        stack.pop_back();
+        for (; n > 0; n--) stack.pop_back();
+        SoundObject *sound = new SoundObject;
+        ((Variable *)sound)->setMember(vm->keyProto, vm->soundClass);
+        stack.push_back(VarHandle(sound));
+    } else {
+        VarHandle member = LookupVariable(vm, key);
+        ASFunction *fn = (ASFunction *)castFunction(member.object);
+        if (fn) {
+            VarHandle object(new SObject);
+            object->setMember(vm->keyProto, ((Variable *)fn)->getMember(vm->keyPrototype));
+            ret = CallFunction(vm, object, fn, ret, true);
+        } else {
+            PrintTrace(D_1a302c, key.c_str(), member->kindName());
+            VarHandle count = vm->stack.back(); vm->stack.pop_back();
+            int n = count->toInteger();
+            for (int i = 0; i < n; i++) vm->stack.pop_back();
+            vm->pushUndefined();
+            vm->pushUndefined();
+        }
+        return ret;
+    }
+    vm->pushUndefined();
+    return ret;
+}
+}
+int RandomNumber() throw() __asm__("rand");
+static inline int randomBelow(int n) { int r = RandomNumber(); return n ? r % n : 0; }
+int CallHost(void *host, const char *name, const char *arg, char *answer, int size) __asm__("f_15c35c");
+
+/* the map from a member key to the built-in method table's entry */
+struct HookNode : TreeNode { PropertyKey key; const HookName *hook; };
+struct HookIter {
+    TreeNode *node;
+    HookIter(TreeNode *n) : node(n) {}
+    HookIter(const HookIter &o) : node(o.node) {}
+    HookIter &operator=(const HookIter &o) { node = o.node; return *this; }
+    HookNode *operator->() const { return (HookNode *)node; }
+    bool operator==(const HookIter &o) const { return node == o.node; }
+};
+struct HookPair { PropertyKey key; const HookName *hook; HookPair(const PropertyKey &k, const HookName *const &h) : key(k), hook(h) {} };
+bool KeyLess(const PropertyKey &a, const PropertyKey &b) throw() __asm__("TaggedIteratorLess");
+struct HookTable {
+    int alloc;
+    TreeNode *header;
+    int count;
+    int compare;
+    void eraseSubtree(TreeNode *n) __asm__("f_04ee68");
+    HookIter find(const PropertyKey &k) __asm__("f_05dd24");
+    HookIter lowerBound(const PropertyKey &k) __asm__("f_05e7bc");
+    HookIter insertUnique(HookIter pos, const HookPair &v) __asm__("f_05e834");
+    HookIter insert(HookIter pos, const HookPair &v) { return insertUnique(pos, v); }
+    HookIter end() { return HookIter(header); }
+    void clear() {
+        if (count != 0) {
+            eraseSubtree(header->parent);
+            header->left = header;
+            header->parent = 0;
+            header->right = header;
+            count = 0;
+        }
+    }
+    const HookName *&operator[](const PropertyKey &k) {
+        HookIter i = lowerBound(k);
+        if (i == end() || KeyLess(k, i->key)) i = insert(i, HookPair(k, 0));
+        return i->hook;
+    }
+};
+struct HookedObject : SObject {
+    HookTable hooks;            /* +24 */
+    ASContext *owner;           /* +40 */
+    Variable *caller;           /* +44 */
+    const HandleVector *args;   /* +48 */
+    int argument;               /* +52 */
+};
+/* the same object seen through its vtable: slot 43 runs a built-in method (0 = read a property, 2 = call) */
+struct HookedVariable : Variable { virtual VarHandle invoke(int how, const HookName *hook); };
+static inline HookedVariable *hooked(HookedObject *o) { return (HookedVariable *)o; }
+void CheckHookArgs(const HookName *hook, const HandleVector &args) __asm__("f_05e264");
+VarHandle SObjectGetMember(SObject *self, const PropertyKey &key) __asm__("f_05dbf4");
+
+/* a list of polymorphic entries and the filter that removes from it */
+struct Entry { virtual void removed(); };
+struct EntryReceiver { virtual void v0(); virtual void v1(); virtual void v2(); virtual void take(Entry *e); };
+bool EntryMatches(Entry *e, void *what) __asm__("f_160a30");
+struct EntryFilter {
+    void *what;
+    EntryReceiver *receiver;
+    EntryFilter(const EntryFilter &o) : what(o.what), receiver(o.receiver) {}
+    bool operator()(Entry *e) const {
+        bool r = EntryMatches(e, what);
+        if (r) { e->removed(); receiver->take(e); }
+        return r;
+    }
+};
+struct EntryNode { EntryNode *next, *prev; Entry *value; };
+struct EntryIter {
+    EntryNode *node;
+    EntryIter(EntryNode *n) : node(n) {}
+    EntryIter(const EntryIter &o) : node(o.node) {}
+    EntryIter &operator=(const EntryIter &o) { node = o.node; return *this; }
+    EntryIter &operator++() { node = node->next; return *this; }
+    Entry *&operator*() const { return node->value; }
+    bool operator!=(const EntryIter &o) const { return node != o.node; }
+};
+struct EntryList {
+    int alloc;
+    EntryNode *head;
+    EntryIter erase(EntryIter pos) __asm__("f_05c790");
+    EntryIter begin() { return EntryIter(head->next); }
+    EntryIter end() { return EntryIter(head); }
+    void removeIf(EntryFilter accept) {
+        EntryIter first = begin();
+        EntryIter last = end();
+        while (first != last) {
+            EntryIter next = first;
+            ++next;
+            if (accept(*first)) erase(first);
+            first = next;
+        }
+    }
+};
+extern "C" {
+
+/* @draft 0x0575c0 us f_0575c0
+   WHAT IT DOES: leaves a script function: keeps the value on top of the operand stack (or a new undefined value), reads back what f_05b964 saved at the frame position (the old frame, the return position, the locals and the "this"), drops the function's part of the stack and pushes the value.
+   entry: a0 = machine, a1 = a value is on the stack; exit: v0 = return position, -1 when no function is running */
+int f_0575c0(ASContext *vm, bool hasValue) {
+    int ret = -1;
+    if (vm->frame != vm->stack.begin()) {
+        VarHandle value;
+        if (hasValue) { value = vm->stack.back(); vm->stack.pop_back(); }
+        else value = VarHandle(new ASUndefined);
+        ListIter mark = vm->frame;
+        ListIter i = vm->frame;
+        vm->frame = ((ASStackPos *)castStackPos((*i).object))->position();
+        ++i;
+        ret = (*i)->toInteger();
+        ++i;
+        vm->locals = *i;
+        ++i;
+        vm->self = *i;
+        vm->stack.eraseRange(mark, vm->stack.end());
+        vm->stack.push_back(value);
+    }
+    return ret;
+}
+
+/* @draft 0x0578dc us f_0578dc
+   WHAT IT DOES: the "init array" action: pops a count and that many values and pushes a new array of them, first popped first.
+   entry: a0 = machine; exit: none */
+void f_0578dc(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle count = stack.back(); stack.pop_back();
+    int n = count->toInteger();
+    ASArray *array = new ASArray(n);
+    for (int i = 0; i < n; i++) {
+        VarHandle v = stack.back(); stack.pop_back();
+        array->add(v);
+    }
+    stack.push_back(VarHandle(array));
+}
+
+/* @draft 0x057c08 us f_057c08
+   WHAT IT DOES: the "init object" action: pops a count and that many pairs of value and member name and pushes a new object with those members.
+   entry: a0 = machine; exit: none */
+void f_057c08(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle count = stack.back(); stack.pop_back();
+    int n = count->toInteger();
+    SObject *object = new SObject;
+    for (int i = 0; i < n; i++) {
+        VarHandle value = stack.back(); stack.pop_back();
+        VarHandle name = stack.back(); stack.pop_back();
+        ((Variable *)object)->setMember(name->toKey(vm), value);
+    }
+    stack.push_back(VarHandle(object));
+}
+
+/* @draft 0x057f2c us f_057f2c
+   WHAT IT DOES: the "string length" action: pops a value and pushes the length of its text.
+   entry: a0 = machine; exit: none */
+void f_057f2c(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASInteger(a->toString().length())));
+}
+
+/* @draft 0x05858c us f_05858c
+   WHAT IT DOES: the "character to code" action: pops a value and pushes the first character of its text as an integer.
+   HOW: the text's non-const operator[] first makes the characters its own (f_060ac4) when the count says they may be shared.
+   entry: a0 = machine; exit: none */
+void f_05858c(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new ASInteger(a->toString()[0])));
+}
+
+/* @draft 0x0587d8 us f_0587d8
+   WHAT IT DOES: the "code to character" action: pops an integer and pushes a string of that one character.
+   entry: a0 = machine; exit: none */
+void f_0587d8(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    char text[2];
+    text[0] = a->toInteger();
+    text[1] = 0;
+    stack.push_back(VarHandle(new ASString(Str(text))));
+}
+
+/* @draft 0x058c10 us f_058c10
+   WHAT IT DOES: the "random number" action: pops a limit and pushes a random integer below it, 0 for a limit of 0.
+   entry: a0 = machine; exit: none */
+void f_058c10(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    int limit = a->toInteger();
+    stack.push_back(VarHandle(new ASInteger(randomBelow(limit))));
+}
+
+/* @draft 0x0569f0 us f_0569f0
+   WHAT IT DOES: the "call method" action: pops a member name and an object. When the member is a script function it is entered with the object as "this". Otherwise the argument count and arguments are popped into a vector; a clip with a host interface (+336) is offered the call as two strings (name and first argument) and its answer pushed when it takes it; else the object's own built-in method (slot 15) is called, with the machine's "this" set to the object meanwhile, and its result, or undefined, is pushed.
+   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at */
+int f_0569f0(ASContext *vm, int ret) {
+    HandleList &stack = vm->stack;
+    VarHandle name = stack.back(); stack.pop_back();
+    VarHandle object = stack.back(); stack.pop_back();
+    VarHandle member = object->getMember(name->toKey(vm));
+    ASFunction *fn = (ASFunction *)castFunction(member.object);
+    if (fn) return CallFunction(vm, object, fn, ret, false);
+    VarHandle count = stack.back(); stack.pop_back();
+    int n = count->toInteger();
+    HandleVector args(n);
+    for (int i = 0; i < n; i++) {
+        args.push_back(stack.back());
+        stack.pop_back();
+    }
+    if (object->kind() == 10) {
+        void *host = object->clip()->host;
+        if (host) {
+            char answer[256];
+            VarHandle arg;
+            if (!args.empty()) arg = *args.first;
+            else arg = VarHandle(new ASString(Str(D_1a2e9c)));
+            int r = CallHost(host, name->toString().c_str(), arg->toString().c_str(), answer, 256);
+            if (r >= 0) {
+                stack.push_back(VarHandle(new ASString(Str(answer))));
+                return ret;
+            }
+        }
+    }
+    VarHandle saved = vm->self;
+    vm->self = object;
+    VarHandle result = object->call(name->toKey(vm), args);
+    if (!result.isNull()) stack.push_back(result);
+    else stack.push_back(VarHandle(new ASUndefined));
+    vm->self = saved;
+    return ret;
+}
+
+/* @draft 0x04f940 us f_04f940
+   WHAT IT DOES: enumerates an object's member names onto the operand stack: pushes a null as end mark, then each key's text as a string value.
+   entry: a0 = object, a1 = operand stack; exit: none */
+void f_04f940(SObject *self, HandleList *out) {
+    out->push_back(VarHandle(new ASNull));
+    for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(VarHandle(new ASString(i->key.text())));
+}
+
+/* @draft 0x050018 us f_050018
+   WHAT IT DOES: attaches an object with built-in methods to a machine: remembers the machine, empties the object's method map and enters each name of its table (slot 41, 16-byte entries ended by a null name) under the machine's key for it.
+   entry: a0 = object, a1 = machine; exit: none */
+void f_050018(HookedObject *self, ASContext *vm) {
+    self->owner = vm;
+    self->hooks.clear();
+    for (const HookName *h = ((Variable *)self)->hooks(); h && h->name; ++h) {
+        PropertyKey key(vm, h->name);
+        self->hooks[key] = h;
+    }
+}
+
+/* @draft 0x05c698 us f_05c698
+   WHAT IT DOES: takes every entry the predicate accepts out of a list: an entry whose f_160a30 with the predicate's first word is true is told so (its slot 0), handed to the predicate's receiver (slot 3) and erased.
+   HOW: list::remove_if with a function object of two words, copied by value.
+   entry: a0 = list, a1 = predicate; exit: none */
+void f_05c698(EntryList *list, const EntryFilter &filter) { list->removeIf(filter); }
+
+/* @draft 0x04f248 us f_04f248
+   WHAT IT DOES: reads a member of an object with built-in methods: the object's own member when it has one, else, when the method map holds the key and the entry is not a call (kind 2), the entry is run as a property read (slot 43, how = 0); null otherwise.
+   entry: a0 = result handle, a1 = object, a2 = the reading object, a3 = key; exit: v0 = a0 */
+VarHandle f_04f248(HookedObject *self, Variable *caller, const PropertyKey &key) {
+    VarHandle own = ((Variable *)self)->getMember(key);
+    if (!own.isNull()) return own;
+    HookIter i = self->hooks.find(key);
+    if (i == self->hooks.end() || i->hook->kind == 2) return VarHandle();
+    self->caller = caller;
+    self->args = 0;
+    return hooked(self)->invoke(0, i->hook);
+}
+
+/* @draft 0x04f35c us f_04f35c
+   WHAT IT DOES: reads a member of a plain object: what f_05dbf4 finds for the key, else the object's own member of that key, else null.
+   entry: a0 = result handle, a1 = object, a2 = key; exit: v0 = a0 */
+VarHandle f_04f35c(SObject *self, const PropertyKey &key) {
+    VarHandle found = SObjectGetMember(self, key);
+    if (!found.isNull()) return found;
+    MemberIter i = self->members.find(key);
+    if (i != self->end()) return i->value;
+    return VarHandle();
+}
+
+/* @draft 0x04f718 us f_04f718
+   WHAT IT DOES: calls a built-in method by key: when the method map holds the key and the entry is a call (kind 2), the caller and the arguments are remembered, the arguments checked (f_05e264) and the entry run (slot 43, how = 2); null otherwise.
+   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key, t0 = arguments, t1 = argument passed on; exit: v0 = a0 */
+VarHandle f_04f718(HookedObject *self, Variable *caller, const PropertyKey &key, const HandleVector &args, int argument) {
+    HookIter i = self->hooks.find(key);
+    if (i == self->hooks.end() || i->hook->kind != 2) return VarHandle();
+    self->caller = caller;
+    self->args = &args;
+    self->argument = argument;
+    CheckHookArgs(i->hook, args);
+    return hooked(self)->invoke(2, i->hook);
+}
+
+/* @draft 0x04f874 us f_04f874
+   WHAT IT DOES: copies every member of a script object into another through the target's setMember; nothing for a value that is not an object.
+   entry: a0 = target, a1 = source; exit: none */
+void f_04f874(Variable *self, Variable *source) {
+    if (source) {
+        SObject *o = (SObject *)DynamicCast(source, VariableTypeInfo, SObjectTypeInfo, 0);
+        if (o) {
+            TreeNode *end = o->members.header;
+            for (MemberIter i(end->left); i.node != end; ++i) self->setMember(i->key, i->value);
+        }
+    }
+}
 }
 }
