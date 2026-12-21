@@ -1511,7 +1511,10 @@ void _ZN6Select9CMainMenuD0Ev(PBase *self) { self->~PBase(); _ZdlPv(self); }
 /* @draft 0x07659c us f_07659c
    WHAT IT DOES: like _ZN6Select10CPauseMenu4CSub8DrawItemEPcffffff but only runs when the parent's flag at +520 or +521 is set: parses the number after the first four characters of the string and, if it is above 99999999, measures it with SwgMeasureText (code 0x6332882 or 0x6332883 by the +520 flag); on a short result draws with SwgDrawText, else steps the value at parent+444 down by g_menuScrollStep (or the counter at +448) and draws with SwgDrawTextScrollingLine; returns 1 (0 for a small number).
    HOW: the text code is set first and changed under a second read of the +520 flag; written as a select, the two
-   constants one apart become one add. */
+   constants one apart become one add.
+   Remaining difference: 444 of 452 bytes, 79 of 113 words. Retail tests the flag at +520 again to pick
+   between two whole constants (104016003 and 104016002, each built in its own arm); here the
+   choice is folded to a sum (constant plus the test). */
 int f_07659c(void *self, char *s, float x0, float x1, float x2, float x3, float x4, float x5)
 {
     void *o = SwgMovieGetTextDrawer((char *)at<void *>(self, 12) + 4);
@@ -1594,22 +1597,20 @@ void _ZN6Select9CMainMenu9StepMovieEv(char *self)
 
 
 /* @draft 0x074240 us f_074240
-   WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, the word +12 of a ranking row (codes 21..28) plus one, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
-   HOW: cases 12 and 21..28 are written out separately; their equal `+ 1` tails are merged by the compiler. */
-struct RankRow {
-    int id;
-    int m4;
-    int time; /* +8 */
-    int m12;
-    char name[12]; /* +16 */
-};
-struct QueryOwner {
-    char pad0[1048];
-    RankRow row[8]; /* +1048 */
-};
+   WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
+   Remaining difference (2026-11-16, diagnosis only, nothing changed): global-alloc gives t
+   (shared by cases 12 and 21-28 through add1) v1 where retail has a0: retail computes the
+   remainder in place in a0 (subu a0,a0,v0) and loads case 21's word into a0; the index
+   arithmetic of case 21 then swaps v0/v1. Folding v and k into t (`t = ...-1; t = t % 12;`,
+   `t = a - 21; off = t * 28;`) gives retail's in-place remainder but ties t to a's a1
+   (14 words): retail's k is not tied to a. Folding only v into t (k separate) gives the in-place
+   remainder but t lands in a1 and o in a0 (13 words): t still conflicts with a's register.
+   A rewrite with a row structure and the two sums written out per case graded 340 bytes, 44
+   words off, so this body was put back. */
 int f_074240(void *self, int a)
 {
-    int r;
+    int r, t, k, off;
+    char *o;
     switch (a) {
     case 10: {
         void *o = at<void *>(self, 12);
@@ -1629,12 +1630,20 @@ int f_074240(void *self, int a)
             r = at<unsigned char>(o, v + 1993);
         break;
     }
-    case 12:
-        r = (at<int>(at<void *>(self, 12), 900) - 1) % 12 + 1;
+    case 12: {
+        void *o = at<void *>(self, 12);
+        int v = at<int>(o, 900) - 1;
+        t = v % 12;
+        goto add1;
+    }
+    case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: {
+        k = a - 21;
+        off = k * 28;
+        t = at<int>(at<char *>(self, 12) + off, 1060);
+    add1:
+        r = t + 1;
         break;
-    case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28:
-        r = at<QueryOwner *>(self, 12)->row[a - 21].m12 + 1;
-        break;
+    }
     case 45:
         r = at<int>(at<void *>(self, 12), 1024);
         break;
@@ -1672,55 +1681,117 @@ int f_074240(void *self, int a)
 
 
 /* @draft 0x06dac0 us f_06dac0
-   WHAT IT DOES: answers a menu-slot query by code (34..83) with argument b from the parent object at self+12: scans the slot flags (+2236, +1400, +5661) for an open slot of class b, compares indexed byte tables (+3704/+2336, +3752/+5661), tests slot flag pairs (+2296/+1460, +2236/+1400), returns table bytes (+2176, +5721 plus 1, +3656, +2322, +2324, +1505 for b == 100); 0 for unknown codes.
-   HOW: each case returns by itself and reads the parent pointer again where it needs it. */
+   WHAT IT DOES: answers a menu-slot query by code (34..83) with argument b from the parent object at self+12: scans the slot flags (+2236, +1400, +5661) for a duplicate of b, compares indexed byte tables (+3704/+2336, +3752/+5662), tests slot flag pairs (+2296/+1460, +2236/+1400), returns table bytes (+2176, +5721 plus 1, +3656, +2322, +2324, +1505 for b == 100); 0 for unknown codes. 
+   Remaining difference (98 words; checked against the listing): case 36 compares unsigned
+   (retail sltu: c must be unsigned) and exits through the common a1 exit (found: a1 = 1; loop
+   end: j exit with a1 = 0 set after the loop), not `return 1`. Making c unsigned and the
+   return an `a = 1; break` gives sltu and retail's exit (move v0,a1) but 1 word short (114,
+   size 492): case 36's after-loop a = 0 is missing. Retail also computes a-34 in place in a1.
+   A rewrite in which every case returns by itself graded 8 bytes short, so this body was put back. */
 int f_06dac0(void *self, int a, int b)
 {
-    int i;
     switch (a) {
-    case 34:
-        if ((unsigned)(b - 1) >= 7)
-            return 0;
-        for (i = 1; i < at<unsigned char>(at<char *>(self, 12), 6624); i++)
-            if (at<unsigned char>(at<char *>(self, 12), i + 2236) && at<unsigned char>(at<char *>(self, 12), i + 1400) &&
-                at<unsigned char>(at<char *>(self, 12), i + 5661) == b)
-                return 0;
-        return 1;
-    case 35:
-        if (b < 0)
-            return 0;
-        if (at<int>(at<char *>(self, 12), 2336) < at<unsigned char>(at<char *>(self, 12), b + 3704))
-            return 11;
-        return at<unsigned char>(at<char *>(self, 12), b + 2176);
-    case 36:
-        for (i = 1; i < at<unsigned char>(at<char *>(self, 12), 6624); i++)
-            if (at<unsigned char>(at<char *>(self, 12), i + 5661) >= at<unsigned char>(at<char *>(self, 12), b + 3752))
-                return 1;
-        return 0;
-    case 40:
-        return b >= 0 && (!at<unsigned char>(at<char *>(self, 12), b + 2296) || !at<unsigned char>(at<char *>(self, 12), b + 1460));
-    case 44:
-        return b >= 0 && (!at<unsigned char>(at<char *>(self, 12), b + 2236) || !at<unsigned char>(at<char *>(self, 12), b + 1400));
+    case 34: {
+        a = 0;
+        if ((unsigned)(b - 1) < 7) {
+            char *o = at<char *>(self, 12);
+            int i = 1;
+            int n = at<unsigned char>(o, 6624);
+            if (i < n) {
+                char *p = o;
+                do {
+                    if (at<unsigned char>(p + i, 2236) != 0 && at<unsigned char>(p + i, 1400) != 0 && at<unsigned char>(p + i, 5661) == b)
+                        goto out34;
+                    i++;
+                } while (i < n);
+            }
+            a = 1;
+        }
+    out34:
+        break;
+    }
+    case 35: {
+        a = 0;
+        if (b >= 0) {
+            char *o = at<char *>(self, 12);
+            char *p = o + b;
+            if (at<int>(o, 2336) < at<unsigned char>(p, 3704))
+                a = 11;
+            else
+                a = at<unsigned char>(p, 2176);
+        }
+        break;
+    }
+    case 36: {
+        a = 0;
+        char *o = at<char *>(self, 12);
+        int n = at<unsigned char>(o, 6624);
+        int i = 1;
+        if (i < n) {
+            int c = at<unsigned char>(b + o, 3752);
+            char *p = o + 5662;
+            do {
+                if (!(*(unsigned char *)p < c))
+                    return 1;
+                i++;
+                p++;
+            } while (i < n);
+        }
+        break;
+    }
+    case 40: {
+        a = 0;
+        if (b >= 0) {
+            char *p = at<char *>(self, 12) + b;
+            if (at<unsigned char>(p, 2296) == 0)
+                a = 1;
+            else if (at<unsigned char>(p, 1460) != 0)
+                a = 0;
+            else
+                a = 1;
+        }
+        break;
+    }
+    case 44: {
+        a = 0;
+        if (b >= 0) {
+            char *p = at<char *>(self, 12) + b;
+            if (at<unsigned char>(p, 2236) == 0)
+                a = 1;
+            else if (at<unsigned char>(p, 1400) != 0)
+                a = 0;
+            else
+                a = 1;
+        }
+        break;
+    }
     case 64:
-        if (b < 0)
-            return 0;
-        return at<unsigned char>(at<char *>(self, 12), b + 5721) + 1;
+        a = 0;
+        if (b >= 0)
+            a = at<unsigned char>(at<char *>(self, 12) + b, 5721) + 1;
+        break;
     case 51:
     case 65:
-        if (b < 0)
-            return 0;
-        return at<unsigned char>(at<char *>(self, 12), b + 3656);
+        a = 0;
+        if (b >= 0)
+            a = at<unsigned char>(at<char *>(self, 12) + b, 3656);
+        break;
     case 38:
     case 83:
         if ((unsigned)b < 7)
-            return at<unsigned char>(at<char *>(self, 12), b + 2322);
-        if ((unsigned)(b - 7) < 3)
-            return at<unsigned char>(at<char *>(self, 12), b + 2324);
-        if (b == 100)
-            return at<unsigned char>(at<char *>(self, 12), 1505);
-        return 0;
+            a = at<unsigned char>(at<char *>(self, 12) + b, 2322);
+        else if ((unsigned)(b - 7) < 3)
+            a = at<unsigned char>(at<char *>(self, 12) + b, 2324);
+        else if (b == 100)
+            a = at<unsigned char>(at<char *>(self, 12), 1505);
+        else
+            a = 0;
+        break;
+    default:
+        a = 0;
+        break;
     }
-    return 0;
+    return a;
 }
 
 
@@ -1771,8 +1842,9 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
 }
 /* @draft 0x073840 us f_073840
    WHAT IT DOES: opens the on-screen keyboard: clears and fills the 64-character title buffer D_1d3320 from the zero-terminated string in, clears the result block D_241434 and the 7-character initial text D_1d3310 and fills the latter from the signed bytes of init, then builds the OSK parameter block D_2413c0 (size 64, language from _Z11GetLanguagev mapped to 0/2/3/4/1, one data block D_241400 pointing at the buffers) and calls sceUtilityOskInitStart; returns 0.
-   HOW: the title is copied by index (the loop's two pointers are made by the compiler) and the two 16-byte buffers
-   are cleared word by word in address order. */
+   Remaining difference (59 of 129 words, same size): the language chain now stores D_2413c0[1] in each arm, as retail. Left: global-alloc ranks the parameter `in` (183: 5 refs, freq 2774, live length 14, priority 3962) above the copy pointer `d` (185: 5 refs, same freq, length 30, priority 1849); retail needs d first, which takes a length of `in` above 30 (born at entry) or d's below 14, neither reachable from the source, so ours has in=s0, d=s1 where retail has d=s0, in=s1; a local copy `c = in` is propagated and changes nothing. The rest (the D_241434 zero stores and the D_2413c0/D_241400 store order) follows the register numbers.
+   A rewrite with an indexed title loop and word by word clears graded 24 bytes long, so this
+   body was put back. */
 
 
 void *memset(void *, int, unsigned int);
@@ -1785,19 +1857,20 @@ extern int D_2413c0[];
 extern int D_241400[];
 int f_073840(void *unused, const unsigned short *in, const signed char *init)
 {
-    int x;
+    unsigned short *d = D_1d3320;
+    int i, x;
     memset(D_1d3320, 0, 128);
-    for (int i = 0; in[i]; i++)
-        D_1d3320[i] = in[i];
+    while (*in)
+        *d++ = *in++;
+    D_241434[3] = 0;
     D_241434[0] = 0;
     D_241434[1] = 0;
     D_241434[2] = 0;
-    D_241434[3] = 0;
     D_1d3310[0] = 0;
     D_1d3310[1] = 0;
     D_1d3310[2] = 0;
     D_1d3310[3] = 0;
-    for (int i = 0; i < 7; i++)
+    for (i = 0; i < 7; i++)
         ((short *)D_1d3310)[i] = init[i];
     memset(D_2413c0, 0, 64);
     D_2413c0[0] = 64;
@@ -1850,7 +1923,9 @@ extern char g_menuBgm[];
 extern int D_2413a8;
 /* @draft 0x073c88 us f_073c88
    WHAT IT DOES: per-frame update of the on-screen keyboard screen: while the keyboard is open (flag at +7512) it follows sceUtilityOskGetStatus (running: update; finished: close it, pick the result mode from D_24142c and copy up to seven result characters into the first option record's name (+1539), or the second's (+1863) when +3652 is 1, padding with zero up to eight; shutting down: start the shutdown); otherwise it polls the pad type, tracks the button state at +7236 and +7532/+7533 and tells the pad object when it changes. Returns 1 while the keyboard is up, 0 otherwise.
-   HOW: every path of the open keyboard leaves the switch to one shared `return 1`. */
+   HOW: every path of the open keyboard leaves the switch to one shared `return 1`.
+   Remaining difference: 29 of 134 words, same size; the first is the reference to the status switch's
+   jump table. Up to it the code is the same; the rest was not analysed. */
 struct OptionRecord {
     char m0[31];
     char name[293]; /* +31, eight characters used */
@@ -2059,13 +2134,13 @@ int PickCustomTourCourses(char *a0, unsigned a1, int a2, int *out)
     }
     return j;
 }
-/* @draft 0x0756b4 us f_0756b4
-   WHAT IT DOES: loads saved state from the buffer p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports: kind 3 copies 24 bytes to self+1012, mirrors the word at +1024 into +880 (calling _ZN10CMenuVoice9PlayEventEi with 10 when it is 3 and the byte at +1030 is set) and calls SetSpeedUnitMph with the byte at +1028; kind 8 copies 128 bytes to self+884 and the word at +900 into +4356; kind 15 copies 236 bytes to self+1036 and calls f_07a19c on it; returns 1 when handled, else 0.
+/* @implements 0x0756b4 us _ZN6Select11CResultMenu11SetSettingsEPNS_9CMenuDataEi
+   WHAT IT DOES: loads saved state from the buffer p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports: kind 3 copies 24 bytes to self+1012, mirrors the word at +1024 into +880 (calling _ZN10CMenuVoice9PlayEventEi with 10 when it is 3 and the byte at +1030 is set) and calls SetSpeedUnitMph with the byte at +1028; kind 8 copies 128 bytes to self+884 and the word at +900 into +4356; kind 15 copies 236 bytes to self+1036 and calls _ZN6Select23CWirelessRaceResultData8SortRowsEv on it; returns 1 when handled, else 0.
    HOW: same shape as CMainMenu::GetSettings: the handled kinds break to one `return 1`. */
 
 void SetSpeedUnitMph(int);
-void f_07a19c(void *);
-int f_0756b4(void *self, void *p)
+extern "C" void _ZN6Select23CWirelessRaceResultData8SortRowsEv(void *);
+int _ZN6Select11CResultMenu11SetSettingsEPNS_9CMenuDataEi(void *self, void *p)
 {
     char *s = (char *)self;
     switch ((unsigned)_ZNK6Select9CMenuData4TypeEv(p)) {
@@ -2084,7 +2159,7 @@ int f_0756b4(void *self, void *p)
         break;
     case 15:
         __builtin_memcpy(s + 1036, p, 236);
-        f_07a19c(s + 1036);
+        _ZN6Select23CWirelessRaceResultData8SortRowsEv(s + 1036);
         break;
     default:
         return 0;
@@ -2093,7 +2168,10 @@ int f_0756b4(void *self, void *p)
 }
 
 /* @draft 0x0722bc us SearchCustomTourCourses
-   WHAT IT DOES: a recursive search for ordered picks of up to 24 entries: for each candidate depth it adds the entry at obj+(idx*26+depth)*4+4832 to a running total (base), skips totals above the limit, records the best total below it with its choice list in Y, and when the total is more than 60000 below the limit appends the choice list as a 24-byte row of table A (padded with 0xff, counter *cnt up to 3800); otherwise recurses one level deeper; returns 1 as soon as the row count is exhausted or a deeper call succeeds. */
+   WHAT IT DOES: a recursive search for ordered picks of up to 24 entries: for each candidate depth it adds the entry at obj+(idx*26+depth)*4+4832 to a running total (base), skips totals above the limit, records the best total below it with its choice list in Y, and when the total is more than 60000 below the limit appends the choice list as a 24-byte row of table A (padded with 0xff, counter *cnt up to 3800); otherwise recurses one level deeper; returns 1 as soon as the row count is exhausted or a deeper call succeeds.
+   Remaining difference: 604 of 608 bytes, 150 of 152 words. Retail clears the result register on entry
+   (move v1,zero before the depth tests), so one variable holds the result through both early
+   exits; here it is set later and every following word is one place early. */
 struct PickCosts {
     char pad0[4832];
     int cost[1]; /* +4832, 26 per index */
@@ -2365,7 +2443,10 @@ void PlayMenuMovieSound(const char *name)
    records (results, lap times as mm:ss.ms, ids), selects a glyph with SwgSetTextRef or draws a sprite
    with SwgDrawText / SwgDrawTextCentred / the text style DrawKanaProportionalNoAlign; numbers above 99999999 run the
    SwgDrawTextScrollingLine scroll path. Returns 1 when something was drawn, 0 otherwise.
-   HOW: one function-wide t holds the value each case works on; the parent pointer is read again at every use. */
+   HOW: one function-wide t holds the value each case works on; the parent pointer is read again at every use.
+   Remaining difference: 432 of 893 words, same size. Global allocation puts the text style's address and
+   the object in s2 and s4 where retail has s1 and s3, and saves one more register (s5); most of
+   the words are those names. */
 
 extern char kFmtD[]; /* "%d" */
 extern char kFmt03d[]; /* "%03d" */
@@ -2760,7 +2841,10 @@ struct MenuOwner {
 /* @draft 0x06cfec us f_06cfec
    WHAT IT DOES: answers a query code (0..250) about the owner object at self+12: a switch returning (and for many codes consuming or clearing) fields of it: flags, list counts and the stacked index lists at +872/+900/+928/+7252, bracket tests of the value at +2336 against three thresholds, and a float scaled to a threshold table; unknown codes return 0.
    HOW: every arm returns by itself; one counter i serves the list loops, and a list is emptied by clearing its
-   count and then its items. */
+   count and then its items.
+   Remaining difference: 2736 of 2772 bytes, 637 of 693 words. The first cases agree; in case 7 retail walks
+   the progress table with a pointer (loop strength reduction of owner + i + 2176) and this
+   indexes it each time, and the words after it are displaced. */
 int f_06cfec(void *self, unsigned int cmd)
 {
     int tmp[8];
@@ -3105,137 +3189,148 @@ extern char kPartCours004[], kPartCours003[], kPartCours002[], kPartCours001[], 
 extern char kPartNavi2[], kPartNavi3[], kPartNavi4[], kPartNavi5[], kPartNavi6[], kPartMiniLogo1[];
 extern char kPartNavi7[], kPartNavi0[];
 
-struct OptionBlock {
-    int m0;
-    char m4[320];
-};
+#undef PTR
+#define PTR ((void *)at<int>(self, 12))
+struct B324 { int w[81]; };
 
 /* @draft 0x06dcb0 us f_06dcb0
    WHAT IT DOES: applies a menu command (code 0..288, with a value) to the owner object at self+12: a switch that stores the value into fields of it (+1224, +1240, +1232, +2360..+2392, ...), picks a random banner string with a linear congruential generator and prints it with sprintf, starts the sub-menu action via f_08a71c for values 1..8 of command 81, loads the resource names for value 900 of command 99, and for command 99 maps a second switch on the value to state bytes and words (+7232, +7532, +3644, ...).
-   HOW: the owner pointer is read again at each use, and every arm that ends in the RaceMusicMenuForCourse lookup writes the
-   call out by itself; the equal tails are merged by the compiler. */
+   Remaining difference: instruction scheduling and register choice in the small arms; the RaceMusicMenuForCourse calls are not tail-merged as in retail (28 bytes shorter overall).
+   A rewrite that reads the owner again at each use graded 24 bytes short with nearly every word
+   moved, so this body was put back; it did show that arms 101, 102, 105, 125, 205 and 208 end
+   in the same RaceMusicMenuForCourse tail in retail. */
 void f_06dcb0(void *self, unsigned cmd, int v)
 {
     char str[80];
     switch (cmd) {
     case 1:
         if (v == 0) {
-            F(int, 3652) = 1;
+            void *p = PTR;
+            at<int>(p, 3652) = 1;
             __builtin_memcpy(str, D_1a57a8, 80);
             if (!g_menuRandomSeeded) {
                 g_menuRandomSeeded = 1;
                 g_menuRandomSeed = g_menuRandomSeedInit;
             }
-            g_menuRandomSeed = g_menuRandomSeed * 1664525 + 1013904223;
-            sprintf(&F(char, 1863), D_1a57f8, str + (g_menuRandomSeed % 10) * 8);
+            g_menuRandomSeed = g_menuRandomSeed * 0x19660d + 0x3c6ef35f;
+            sprintf((char *)p + 1863, D_1a57f8, str + (g_menuRandomSeed % 10) * 8);
         } else {
-            F(int, 3648) = 2;
-            F(int, 3652) = 0;
+            void *q = PTR;
+            at<int>(q, 3648) = 2;
+            at<int>(q, 3652) = 0;
         }
         break;
     case 3:
-        F(int, 1224) = v;
+        at<int>(PTR, 1224) = v;
         break;
     case 5:
         if (v != 0) {
-            if (F(int, 3652)) {
-                _ZN6Select17CMainMenuSetData24InitEv(&F(char, 2168));
-                F(OptionBlock, 1508) = F(OptionBlock, 1832);
-                F(int, 3652) = 0;
-                F(int, 3644) = 1;
-                F(int, 3648) = 1;
+            void *p = PTR;
+            if (at<int>(p, 3652)) {
+                _ZN6Select17CMainMenuSetData24InitEv((char *)p + 2168);
+                *(B324 *)((char *)PTR + 1508) = *(B324 *)((char *)PTR + 1832);
+                void *q = PTR;
+                at<int>(q, 3644) = 1;
+                at<int>(q, 3648) = 1;
+                at<int>(q, 3652) = 0;
             }
         }
         break;
     case 9:
-        F(unsigned char, 1536) = v != 0;
+        at<unsigned char>(PTR, 1536) = v != 0;
         break;
     case 15:
         if (v == 0)
             v = 1;
-        F(int, 7244) = v;
+        at<int>(PTR, 7244) = v;
         break;
     case 61:
-        F(int, 1516) = v;
+        at<int>(PTR, 1516) = v;
         SoundSetVolumePercent(g_sound, 1, v);
         break;
     case 62:
-        F(int, 1520) = v;
+        at<int>(PTR, 1520) = v;
         SoundSetVolumePercent(g_sound, 0, v);
         break;
     case 63:
-        F(int, 1524) = v;
+        at<int>(PTR, 1524) = v;
         SoundSetVolumePercent(g_sound, 2, v);
         break;
     case 81:
         if (D_1d46f4 == 1) {
+            void *p = PTR;
             D_1d46f4 = 0;
             g_movieFramesPlayed = 0;
-            F(int, 7528) = v;
+            at<int>(p, 7528) = v;
             RunSequenceUntilIdle((CSequence *)g_sequence);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z19FinishStreamChanneli(0);
-            switch (v) {
-            case 0:
-                break;
-            case 1:
-                F(bool, 36) = true;
-                f_08a71c(0, 1);
-                break;
-            case 2:
-                F(bool, 36) = true;
-                f_08a71c(1, 1);
-                g_movieSubtitleMenu = OWNER;
-                break;
-            case 3:
-                F(bool, 36) = true;
-                f_08a71c(13, 1);
-                break;
-            case 4:
-                F(bool, 36) = true;
-                f_08a71c(9, 1);
-                break;
-            case 5:
-                F(bool, 36) = true;
-                f_08a71c(8, 1);
-                break;
-            case 6:
-                F(bool, 36) = true;
-                f_08a71c(7, 1);
-                break;
-            case 7:
-                F(bool, 36) = true;
-                f_08a71c(10, 1);
-                break;
-            case 8:
-                F(bool, 36) = true;
-                if (!g_menuEndRoll) {
-                    void *player = _Znwj(32);
-                    g_menuEndRoll = player;
-                    f_088b58(player, OWNER);
+            if ((unsigned)v < 9) {
+                switch (v) {
+                case 1:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(0, 1);
+                    break;
+                case 2:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(1, 1);
+                    g_movieSubtitleMenu = PTR;
+                    break;
+                case 3:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(13, 1);
+                    break;
+                case 4:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(9, 1);
+                    break;
+                case 5:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(8, 1);
+                    break;
+                case 6:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(7, 1);
+                    break;
+                case 7:
+                    at<unsigned char>(PTR, 36) = 1;
+                    f_08a71c(10, 1);
+                    break;
+                case 8:
+                    at<unsigned char>(PTR, 36) = 1;
+                    if (!g_menuEndRoll) {
+                        void *o = _Znwj(32);
+                        g_menuEndRoll = o;
+                        f_088b58(o, PTR);
+                    }
+                    f_08a71c(12, 1);
+                    break;
                 }
-                f_08a71c(12, 1);
-                break;
             }
         }
         break;
     case 94:
-        F(int, 7520) = v;
+        at<int>(PTR, 7520) = v;
         break;
-    case 95:
+    case 95: {
+        void *p = PTR;
         at<float>(self, 36) = 1.5707964f;
-        F(bool, 505) = false;
-        F(int, 1204) = v;
-        if (F(int, 1212) == v && v != 0 && F(int, 1212) != 0 && F(bool, 7513))
-            break;
-        F(int, 1208) = F(int, 1204);
-        F(int, 1212) = v;
+        int old = at<int>(p, 1212);
+        at<unsigned char>(p, 505) = 0;
+        at<int>(p, 1204) = v;
+        if (old == v && v != 0) {
+            if (old != 0 && at<unsigned char>(p, 7513))
+                break;
+        }
+        at<int>(p, 1208) = at<int>(p, 1204);
+        at<int>(p, 1212) = v;
         if (v == 0)
-            _ZN9CCarModel7ReleaseEv(F(int, 512));
-        F(bool, 7513) = false;
+            _ZN9CCarModel7ReleaseEv(at<int>(p, 512));
+        at<unsigned char>(PTR, 7513) = 0;
         break;
+    }
     case 99: {
-        char *p = &F(char, 0);
+        void *p = PTR;
         at<int>(p, 7228) = v;
         switch (v) {
         case 200:
@@ -3244,7 +3339,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         case 204: {
             at<unsigned char>(p, 7512) = 1;
             int r = _Z11GetLanguagev(p);
-            f_073840(OWNER, D_1d326c[r], (char *)OWNER + 1863);
+            f_073840(PTR, D_1d326c[r], (char *)PTR + 1863);
             break;
         }
         case 300:
@@ -3274,7 +3369,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         case 310: {
             at<unsigned char>(p, 7512) = 1;
             int r = _Z11GetLanguagev(p);
-            f_073840(OWNER, D_1d326c[r], (char *)OWNER + 1539);
+            f_073840(PTR, D_1d326c[r], (char *)PTR + 1539);
             break;
         }
         case 319:
@@ -3317,170 +3412,200 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             at<unsigned char>(p, 7532) = 1;
             at<int>(p, 1208) = -1;
             at<int>(p, 1212) = 0;
+            at<unsigned char>(p, 504) = 0;
             break;
         case 803:
             at<int>(p, 3644) = 7;
             break;
         case 900:
             RallyXStart(0);
-            F(unsigned char, 7524) = 1;
-            SwgMovieSetVisible(&F(char, 4), kPartRrm307, 1);
-            SwgMovieSetVisible(&F(char, 4), kPartR999Underbar, 1);
-            SwgMovieSetVisible(&F(char, 4), kPartOptionIconGame, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartOptionIconAv, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartCours006, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartCours005, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartCours004, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartCours003, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartCours002, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartCours001, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartMiniLogoPro, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi1, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi2, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi3, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi4, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi5, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi6, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartMiniLogo1, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi7, 0);
-            SwgMovieSetVisible(&F(char, 4), kPartNavi0, 0);
+            at<unsigned char>(PTR, 7524) = 1;
+            SwgMovieSetVisible((char *)PTR + 4, kPartRrm307, 1);
+            SwgMovieSetVisible((char *)PTR + 4, kPartR999Underbar, 1);
+            SwgMovieSetVisible((char *)PTR + 4, kPartOptionIconGame, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartOptionIconAv, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours006, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours005, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours004, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours003, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours002, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartCours001, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartMiniLogoPro, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi1, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi2, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi3, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi4, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi5, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi6, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartMiniLogo1, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi7, 0);
+            SwgMovieSetVisible((char *)PTR + 4, kPartNavi0, 0);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             break;
         }
         break;
     }
     case 100:
-        F(int, 1240) = v;
+        at<int>(PTR, 1240) = v;
         break;
-    case 101:
-        F(int, 1244) = v;
-        F(int, 7516) = OWNER->m3752[F(int, 1240)];
-        if (F(int, 1240) == 21)
-            F(int, 1500) = 27;
+    case 101: {
+        void *p = PTR;
+        int sel = at<int>(p, 1240);
+        at<int>(p, 1244) = v;
+        at<int>(p, 7516) = at<unsigned char>(p, 3752 + sel);
+        if (sel == 21)
+            at<int>(p, 1500) = 27;
         else
-            F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), OWNER->m3800[F(int, 1240)].slot[v]);
+            at<int>(p, 1500) = RaceMusicMenuForCourse((char *)p + 6736, at<unsigned char>(p, 3800 + sel * 10 + v));
         break;
-    case 102:
+    }
+    case 102: {
         at<int>(self, 20) = v * 60000;
-        F(int, 1344) = PickCustomTourCourses(OWNER, at<int>(self, 20), at<int>(self, 16), &F(int, 1248));
-        F(int, 1348) = v;
-        F(int, 1240) = 255;
-        F(int, 7516) = at<int>(self, 16);
-        F(int, 1244) = 1;
-        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), F(int, 1248));
+        void *p = PTR;
+        at<int>(p, 1344) = PickCustomTourCourses(p, at<int>(self, 20), at<int>(self, 16), (char *)p + 1248);
+        void *q = PTR;
+        at<int>(q, 1348) = v;
+        int a1 = at<int>(q, 1248);
+        int w = at<int>(self, 16);
+        at<int>(q, 1240) = 255;
+        at<int>(q, 7516) = w;
+        at<int>(q, 1244) = 1;
+        at<int>(q, 1500) = RaceMusicMenuForCourse((char *)q + 6736, a1);
         break;
+    }
     case 103:
         at<int>(self, 16) = v;
         break;
-    case 104:
-        F(int, 1240) = 255;
-        F(int, 1244) = 1;
+    case 104: {
+        void *p = PTR;
+        at<int>(p, 1240) = 255;
+        at<int>(p, 1244) = 1;
         break;
-    case 105:
-        F(int, 1232) = v;
-        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), v);
+    }
+    case 105: {
+        void *p = PTR;
+        at<int>(p, 1232) = v;
+        at<int>(p, 1500) = RaceMusicMenuForCourse((char *)p + 6736, v);
         break;
+    }
     case 106:
-        F(int, 7516) = v;
+        at<int>(PTR, 7516) = v;
         break;
     case 107:
-        F(int, 1228) = v;
+        at<int>(PTR, 1228) = v;
         break;
     case 108:
-        F(int, 1236) = v;
+        at<int>(PTR, 1236) = v;
         break;
     case 109:
         if (v == 0)
-            F(unsigned char, 1506) = 1;
+            at<unsigned char>(PTR, 1506) = 1;
         else
-            F(unsigned char, 1506) = 0;
+            at<unsigned char>(PTR, 1506) = 0;
         break;
     case 117:
-        F(int, 1584) = v;
+        at<int>(PTR, 1584) = v;
         break;
     case 119:
         if (v) {
-            F(int, 3644) = 9;
+            at<int>(PTR, 3644) = 9;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
         }
         break;
     case 120:
-        F(unsigned char, 1537) = v != 0;
+        at<unsigned char>(PTR, 1537) = v != 0;
         break;
     case 121:
         if (v == 1)
-            F(int, 3644) = 5;
+            at<int>(PTR, 3644) = 5;
         else if (v == 2)
-            F(int, 3644) = 5;
+            at<int>(PTR, 3644) = 5;
         else if (v == 3)
-            F(int, 3644) = 6;
+            at<int>(PTR, 3644) = 6;
         else if (v == 4)
-            F(int, 3644) = 8;
+            at<int>(PTR, 3644) = 8;
         break;
     case 123: {
-        int a = F(int, 7236);
+        void *p = PTR;
+        int a = at<int>(p, 7236);
         if (a != 8 && a != 3)
-            F(unsigned char, 505) = 1;
+            at<unsigned char>(p, 505) = 1;
         break;
     }
     case 124:
-        F(int, 2352) = v;
+        at<int>(PTR, 2352) = v;
         break;
-    case 125:
-        F(int, 1500) = MusicTrackNumber(&F(char, 6736), F(int, 7244));
-        break;
-    case 126:
-        F(unsigned char, 1507) = v != 0;
-        break;
-    case 127:
-        F(int, 7248) = v;
-        break;
-    case 201:
-        F(int, 2364) = v;
-        F(int, 7516) = v;
-        break;
-    case 202:
-        F(int, 2360) = v;
-        F(int, 2392) = 1;
-        F(int, 2384) = 0;
-        break;
-    case 203:
-        F(int, 2384) = 1;
-        F(int, 2392) = 2;
-        break;
-    case 204:
-        F(int, 2376) = v;
-        break;
-    case 205:
-        F(int, 2392) = 5;
-        F(int, 2376) = v;
-        F(int, 7516) = F(int *, 7500)[v];
-        F(int, 1232) = F(int *, 7504)[v];
-        F(int, 2360) = F(int *, 7496)[v];
-        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), F(int, 1232));
-        break;
-    case 207: {
-        int k = 6;
-
-        F(bool, 2372) = false;
-        if (!v)
-            k = 7;
-        F(int, 2392) = k;
+    case 125: {
+        void *p = PTR;
+        at<int>(p, 1500) = MusicTrackNumber((char *)p + 6736, at<int>(p, 7244));
         break;
     }
-    case 208:
-        F(int, 2368) = v;
-        F(int, 1232) = v;
-        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), v);
+    case 126:
+        at<unsigned char>(PTR, 1507) = v != 0;
         break;
+    case 127:
+        at<int>(PTR, 7248) = v;
+        break;
+    case 201: {
+        void *p = PTR;
+        at<int>(p, 2364) = v;
+        at<int>(p, 7516) = v;
+        break;
+    }
+    case 202: {
+        void *p = PTR;
+        at<int>(p, 2360) = v;
+        at<int>(p, 2392) = 1;
+        at<int>(p, 2384) = 0;
+        break;
+    }
+    case 203: {
+        void *p = PTR;
+        at<int>(p, 2384) = 1;
+        at<int>(p, 2392) = 2;
+        break;
+    }
+    case 204:
+        at<int>(PTR, 2376) = v;
+        break;
+    case 205: {
+        void *p = PTR;
+        int k = v * 4;
+        at<int>(p, 2392) = 5;
+        at<int>(p, 2376) = v;
+        at<int>(p, 7516) = *(int *)(at<int>(p, 7500) + k);
+        int a1 = *(int *)(at<int>(p, 7504) + k);
+        at<int>(p, 1232) = a1;
+        at<int>(p, 2360) = *(int *)(at<int>(p, 7496) + k);
+        at<int>(p, 1500) = RaceMusicMenuForCourse((char *)p + 6736, a1);
+        break;
+    }
+    case 207: {
+        void *p = PTR;
+        int k = 6;
+
+        at<unsigned char>(p, 2372) = 0;
+        if (!v)
+            k = 7;
+        at<int>(p, 2392) = k;
+        break;
+    }
+    case 208: {
+        void *p = PTR;
+        at<int>(p, 2368) = v;
+        at<int>(p, 1232) = v;
+        at<int>(p, 1500) = RaceMusicMenuForCourse((char *)p + 6736, v);
+        break;
+    }
     case 209:
-        F(int, 2392) = 8;
+        at<int>(PTR, 2392) = 8;
         break;
     case 288:
-        F(int, 2392) = 9;
+        at<int>(PTR, 2392) = 9;
         break;
     }
 }
+#undef PTR
 }
 }
 
@@ -3608,7 +3733,9 @@ extern "C" {
    camera and light (fov 60, or 45 in mode 4), project the selected model with the colour pair
    chosen from the per-slot tables, and for modes 1 and 5 draw the "NN/25]" page counter.
    HOW: the owner pointer is read again at each use; a locked entry is blacked out by code written in both the
-   mode 1 and the mode 5 arm, and the model's colour block (+288) is a pointer local to each place that uses it. */
+   mode 1 and the mode 5 arm, and the model's colour block (+288) is a pointer local to each place that uses it.
+   Remaining difference: 4692 of 4676 bytes, 1050 of 1173 words. Retail holds the mode in s4 and the object
+   in s5, here s5 and s6: one more value ahead of them in global allocation. */
 struct Rgba {
     unsigned char r, g, b, a;
 };
@@ -3974,7 +4101,10 @@ extern T8 D_1a52d4;
    pointer is read again at every use, and each case writes its own SwgSetTextRef.
    The ids are decimal in groups of thousands. Labels whose arm only returns 0 leave no compare when they sit
    at a leaf of the compare tree; the balance of the tree still counts them, which gives how many there are and
-   between which ids. Those whose value is not fixed by that are marked "leaf label". */
+   between which ids. Those whose value is not fixed by that are marked "leaf label".
+   Remaining difference: 6620 of 6660 bytes, 1272 of 1665 words. Retail holds the text style's address in s5
+   and the constant 3 in s6, here s4 and s5; the other names follow. The case tree's hidden
+   labels are inferred from its balance, not seen. */
 struct ItemSlots {
     unsigned char slot[10];
 };

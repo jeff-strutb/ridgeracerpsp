@@ -390,7 +390,10 @@ struct CStartMenuData : CMenuData {
    if/else chain with the minimum read into an int first (lbu before the call, signed slt).
    The award code is unsigned (srl for the halving), the car bound is read once before the inner
    loop (which is counted down), and the cell size is read again, into the same variable, for
-   the course table lookup inside the race loop. */
+   the course table lookup inside the race loop.
+   Remaining difference: 2900 of 2932 bytes, 404 of 733 words. Retail rebuilds the addresses of
+   g_cellValue and the course and race tables at each use in the race loop and in the course
+   loop's lookups (values that got no register); here loop.c's hoisted addresses keep one. */
 extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
 {
     int i;
