@@ -153,7 +153,9 @@ void CourseAreas::f_0e1ff0()
 
 /* @draft 0x0e1ff8 us _ZN11CourseAreas14GetCenterPointEfPfS0_S0_
    WHAT IT DOES: Returns the point on the road centre line at a distance, interpolating
-   between the two road points around it (the height includes the cross section's centre). */
+   between the two road points around it (the height includes the cross section's centre).
+   Remaining difference: 332 against 336 bytes. Retail keeps the first index in t0 (move t0,v0 after
+   the call, then addiu t0,t0,1 and move a1,t0); this source does not give that copy. */
 void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
 {
     int i = WrapIndex((int)d);
@@ -174,8 +176,10 @@ void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
     *pz = z;
 }
 
-/* @draft 0x0e2148 us _ZN11CourseAreas14GetRoadHeadingEf
-   WHAT IT DOES: Returns the road heading at a distance, interpolated the short way round. */
+/* @implements 0x0e2148 us _ZN11CourseAreas14GetRoadHeadingEf
+   WHAT IT DOES: Returns the road heading at a distance, interpolated the short way round.
+   HOW: the next index is written back into i, which gives retail's copy of the call result
+   (move a1,v0). */
 float CourseAreas::GetRoadHeading(float d)
 {
     int i = (int)d;
@@ -351,19 +355,29 @@ float CourseAreas::WrapDistance(float d)
 }
 
 /* @draft 0x0e274c us _ZN11CourseAreas9GetBoundsEPfS0_S0_S0_
-   WHAT IT DOES: Returns the bounding rectangle of the road line. The points are reached by index:
-   each block then forms its own address, which keeps the load of the field in every block. */
+   WHAT IT DOES: Returns the bounding rectangle of the road line.
+   Remaining difference: 29/43 words. Retail puts the field in $f0 and the bound in $f1 for
+   every test and uses plain beqz (no beqzl) for the i == 0 shortcuts; here the field takes $f1.
+   Spelling the tests as `*minX > p->x` compiles identically (tried once).
+   Cycle 2026-11-16: ours loads p->x once before the i == 0 branch, so that pseudo spans blocks,
+   goes to greg and gets $f1 after the local bound; retail reloads in each block (local $f0). Tried
+   if (i == 0) store; else if (cmp) store; for all four: 47/49 words, 196 bytes (no cross-jump), reverted.
+   Indexing road[i] in every test is 200 bytes against 172, 45/50 words: not the shape either. */
 void CourseAreas::GetBounds(float *minX, float *maxX, float *minZ, float *maxZ)
 {
-    for (int i = 0; i < n; i++) {
-        if (i == 0 || road[i].x < *minX)
-            *minX = road[i].x;
-        if (i == 0 || road[i].x > *maxX)
-            *maxX = road[i].x;
-        if (i == 0 || road[i].z < *minZ)
-            *minZ = road[i].z;
-        if (i == 0 || road[i].z > *maxZ)
-            *maxZ = road[i].z;
+    int i;
+    RoadPoint *p = road;
+
+    for (i = 0; i < n; i++) {
+        if (i == 0 || p->x < *minX)
+            *minX = p->x;
+        if (i == 0 || *maxX < p->x)
+            *maxX = p->x;
+        if (i == 0 || p->z < *minZ)
+            *minZ = p->z;
+        if (i == 0 || *maxZ < p->z)
+            *maxZ = p->z;
+        p++;
     }
 }
 
@@ -510,7 +524,9 @@ extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__
    HOW: the ground query of GetGroundHeightAndNormal with the run-off set as fallback, then the distance is
    split into an index and a fraction, the next index wrapped by IntWrapPeriod.
    WAITS: no
-   entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction */
+   entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction
+   Remaining difference: 464 against 472 bytes. Retail loads 1/1024 before the first query and keeps
+   it in $f22 across the calls, and has the run-off query out of line; here neither happens. */
 float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
 {
     const float unit = 0.0009765625f;
@@ -566,7 +582,9 @@ struct ZX {
    index, interpolated between neighbours and then along the road.
    WAITS: no
    entry: a1/a2/a3 = x, y, z out; f12 = sideways offset, f13 = distance; exit: results through
-   the pointers */
+   the pointers
+   Remaining difference: 660 against 652 bytes: the two road points are in s0/s1 the other way
+   round, and the index conversion and the first position are formed in another order. */
 void CourseAreas::GetRoadPosition(float *outX, float *outY, float *outZ, float side, float d)
 {
     ZX pos, off;
@@ -884,11 +902,15 @@ void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS
 
 /* @draft 0x0e3bb0 us _ZN11CourseAreas15PlaceAlongWallsEiffPfS0_S0_S0_S0_S0_S0_S0_S0_S0_
    WHAT IT DOES: Places a point on the course from road point i towards (x, z): walks from the
-   road centre to the point in steps of at most 1000 units against the sector's wall list and
+   road centre to the point in steps of at most 2000 units against the sector's wall list and
    stops at the first wall hit (pushed back by the wall's offset), then takes the ground height
    and normal there (*px, *py, *pz and *nx, *ny, *nz), turns an up vector by the wall and normal
    headings when a wall was hit (*ux, *uy, *uz), and stores the road heading interpolated at the
-   point's distance in *head. */
+   point's distance in *head.
+   Graded at 1284 against 1288 bytes with the step length at 1000; retail divides by 2000 (the
+   0x10624dd3 product shifted by 7), corrected here after the grade and not graded since. Other
+   differences: retail keeps the centre's height (0.0) in one saved register, here it is copied
+   out of $f2, and the loop counter and count are in s0/s1 the other way round. */
 void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx,
                            float *ny, float *nz, float *ux, float *uy, float *uz, float *head)
 {
@@ -922,7 +944,7 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
     d.z = p.z - c.z;
     d.w = 1.0f;
     float l2 = d.x * d.x + d.y * d.y + d.z * d.z;
-    int n = (int)sqrtf(l2) / 1000 + 1;
+    int n = (int)sqrtf(l2) / 2000 + 1;
     q = c;
     r.w = 0.0f;
     r.x = 0.0f;

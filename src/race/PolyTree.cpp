@@ -105,7 +105,8 @@ extern "C" void PolyTreeFree(PolyTree *t)
    root, and all sixteen cells followed by the next node. An id is written as the base of the
    ids plus the cell value and the node's child offset, times the header's scale.
    One variable holds the block code, then each cell value and the child index (retail keeps
-   all of them in t2). */
+   all of them in t2).
+   Remaining difference: 64 of 148 words, same size, from +0x14 on; cause not worked out. */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;

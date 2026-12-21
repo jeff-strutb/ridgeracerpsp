@@ -67,6 +67,9 @@ extern "C" {
 Vec4 Vec3AddInl(const Vec4 &a, const Vec4 &b);
 Vec4 Vec3SubInl(const Vec4 &a, const Vec4 &b);
 Vec4 Vec3CrossInl(const Vec4 &a, const Vec4 &b);
+/* The same two as C declares them: the result goes through the first pointer. */
+Vec4 *Vec3AddTo(Vec4 *d, const Vec4 *a, const Vec4 *b) __asm__("Vec3AddInl");
+Vec4 *Vec3SubTo(Vec4 *d, const Vec4 *a, const Vec4 *b) __asm__("Vec3SubInl");
 float Vec3DotInl(const Vec4 &a, const Vec4 &b);
 Vec4 Vec3NormalizeInl(const Vec4 &a);
 float Vec3LengthInl(const Vec4 *a);
@@ -97,35 +100,46 @@ static inline Vec4 Diff(const Vec4 &a, const Vec4 &b)
 }
 
 /* @draft 0x0af678 us PolySetLoad
-   WHAT IT DOES: Sets a polygon set up from its data block: two int lists of one length, the
-   vertices, the triangles, the box's low corner and size, the id blocks and the grid records,
-   each list after its count. */
-void PolySetLoad(PolySet *p, const int *data)
+   WHAT IT DOES: Loads a polygon set from its data block: the count, the cell list and the
+   triangle table of the set, and the origin and cell size of its first record.
+   Remaining difference: 45/68 words differ (was 49) with PolySet now a typed struct (lo, hi, cell vectors and the list pointers) written through its fields. sched1 gives the n load (insn 12, priority 68) and data+4 (insn 4, priority 69) in retail's order here but the final listing has the pointer in a1 (data dies in the add) where retail adds first and keeps the pointer in a3 with `addiu a2,a0,32` second; moving the n read before the add in the source changes nothing. */
+void PolySetLoad(PolySet *p, void *data)
 {
-    p->nA = *data++;
-    p->pA = data;
-    data += p->nA;
-    p->pB = data;
-    data += p->nA;
-    p->vertCount = *data++;
-    p->verts = (Vec3 *)data;
-    data += p->vertCount * 3;
-    p->cellCount = *data++;
-    p->cells = (Cell *)data;
-    data += p->cellCount * 6;
-    p->lo.x = ((const Vec3 *)data)[0].x;
-    p->lo.y = ((const Vec3 *)data)[0].y;
-    p->lo.z = ((const Vec3 *)data)[0].z;
-    p->cell.x = ((const Vec3 *)data)[1].x;
-    p->cell.y = ((const Vec3 *)data)[1].y;
-    p->cell.z = ((const Vec3 *)data)[1].z;
-    p->hi = Vec3AddInl(p->lo, p->cell);
-    data += 6;
-    p->blockCount = *data++;
-    p->blocks = (Block *)data;
-    data += p->blockCount * 8;
-    p->recCount = *data++;
-    p->recs = (Rec *)data;
+    char *a3 = (char *)data + 4;
+    unsigned int n = *(unsigned int *)data;
+    unsigned int m, k, g;
+    char *v0;
+    char *s0;
+    Vec4 sum;
+
+    p->pA = (const int *)a3;
+    p->nA = n;
+    a3 += n * 4;
+    p->pB = (const int *)a3;
+    a3 += n * 4;
+    m = *(unsigned int *)a3;
+    a3 += 4;
+    p->verts = (Vec3 *)a3;
+    p->vertCount = m;
+    v0 = a3 + m * 12;
+    k = *(unsigned int *)v0;
+    a3 = v0 + 4;
+    p->cells = (Cell *)a3;
+    p->cellCount = k;
+    s0 = a3 + k * 24;
+    p->lo.x = *(float *)(s0 + 0);
+    p->lo.y = *(float *)(s0 + 4);
+    p->lo.z = *(float *)(s0 + 8);
+    p->cell.x = *(float *)(s0 + 12);
+    p->cell.y = *(float *)(s0 + 16);
+    p->cell.z = *(float *)(s0 + 20);
+    Vec3AddTo(&sum, &p->lo, &p->cell);
+    p->hi = sum;
+    g = *(unsigned int *)(s0 + 24);
+    p->blockCount = g;
+    p->blocks = (Block *)(s0 + 28);
+    p->recCount = *(unsigned int *)(s0 + 28 + 32 * g);
+    p->recs = (Rec *)(s0 + 28 + 32 * g + 4);
 }
 
 /* The point queries below all go down the grid in the same way: from the last record, each level
@@ -135,7 +149,11 @@ void PolySetLoad(PolySet *p, const int *data)
 
 /* @draft 0x0af788 us PolySetTriangleAt
    WHAT IT DOES: Returns the id of the first triangle of the set that holds a point's x and z, or
-   0xffff when none does. */
+   0xffff when none does.
+   Remaining difference: 568 against 572 bytes. Retail loads the 0xffff anew at each early
+   exit (branch slots) and has a second copy of the epilogue after the box tests; here one register
+   holds the constant from the entry on, every test branches to the one epilogue, and p, x and z
+   sit in other registers. */
 unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
@@ -200,7 +218,11 @@ unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
 }
 
 /* @draft 0x0af9c4 us PolySetFindTriangleWithHeight
-   WHAT IT DOES: PolySetTriangleAt that also gives the triangle's height at the point. */
+   WHAT IT DOES: PolySetTriangleAt that also gives the triangle's height at the point.
+   Remaining difference: 624 against 628 bytes. Retail loads the 0xffff anew at each early
+   exit (branch slots) and has a second copy of the epilogue after the box tests; here one register
+   holds the constant from the entry on, every test branches to the one epilogue, and p, x and z
+   sit in other registers. */
 unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
@@ -268,7 +290,11 @@ unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *h
 
 /* @draft 0x0afc38 us PolySetRecordAt
    WHAT IT DOES: PolySetFindTriangleWithHeight that also gives the grid record the triangle was found
-   in, 0 when the grid has none there; the next query can start from it (FindTriangleInRecord). */
+   in, 0 when the grid has none there; the next query can start from it (FindTriangleInRecord).
+   Remaining difference: 640 against 644 bytes. Retail loads the 0xffff anew at each early
+   exit (branch slots) and has a second copy of the epilogue after the box tests; here one register
+   holds the constant from the entry on, every test branches to the one epilogue, and p, x and z
+   sit in other registers. */
 unsigned short PolySetRecordAt(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
@@ -370,7 +396,11 @@ unsigned short FindTriangleInRecord(PolySet *p, const Vec4 *v, const Rec **recp)
 
 /* @draft 0x0aff7c us PolySetNearestAt
    WHAT IT DOES: Returns the id of the triangle that holds a point's x and z and is nearest to it in
-   height, within 2000, or 0xffff when none is. */
+   height, within 2000, or 0xffff when none is.
+   Remaining difference: 692 against 696 bytes. Retail loads the 0xffff anew at each early
+   exit (branch slots) and has a second copy of the epilogue after the box tests; here one register
+   holds the constant from the entry on, every test branches to the one epilogue, and p, x and z
+   sit in other registers. */
 unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
@@ -444,7 +474,11 @@ unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
 }
 
 /* @draft 0x0b0234 us PolySetFindHeight
-   WHAT IT DOES: PolySetNearestAt that also gives the triangle's height at the point. */
+   WHAT IT DOES: PolySetNearestAt that also gives the triangle's height at the point.
+   Remaining difference: 712 against 716 bytes. Retail loads the 0xffff anew at each early
+   exit (branch slots) and has a second copy of the epilogue after the box tests; here one register
+   holds the constant from the entry on, every test branches to the one epilogue, and p, x and z
+   sit in other registers. */
 unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
@@ -521,7 +555,11 @@ unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
 
 /* @draft 0x0b0500 us PolySetNearestRecord
    WHAT IT DOES: PolySetFindHeight that also gives the grid record the triangle was found in,
-   0 when the grid has none there; the next query can start from it (FindNearestTriangleInRecord). */
+   0 when the grid has none there; the next query can start from it (FindNearestTriangleInRecord).
+   Remaining difference: 720 against 724 bytes. Retail loads the 0xffff anew at each early
+   exit (branch slots) and has a second copy of the epilogue after the box tests; here one register
+   holds the constant from the entry on, every test branches to the one epilogue, and p, x and z
+   sit in other registers. */
 unsigned short PolySetNearestRecord(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
@@ -651,6 +689,7 @@ int TriangleHoldsPoint(PolySet *p, const Vec4 *v, const unsigned short *id)
 {
     const Cell *c = (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)*id);
     Vec4 vert[4];
+    Vec4 edge;
     Vec4 w;
     int n, i, k;
 
@@ -674,7 +713,7 @@ int TriangleHoldsPoint(PolySet *p, const Vec4 *v, const unsigned short *id)
     for (i = 0; i < n; i++) {
         int j = (i + 1) % n;
         float len, d;
-        Vec4 edge = Vec3SubInl(vert[j], vert[i]);
+        Vec3SubTo(&edge, &vert[j], &vert[i]);
         edge.y = 0.0f;
         len = Vec3LengthInl(&edge);
         w.x = v->x - vert[i].x;
@@ -686,7 +725,7 @@ int TriangleHoldsPoint(PolySet *p, const Vec4 *v, const unsigned short *id)
     return 1;
 }
 
-/* @draft 0x0b0ae0 us TriangleHeightAt
+/* @implements 0x0b0ae0 us TriangleHeightAt
    WHAT IT DOES: Returns the height of a triangle of the set at a point's x and z: on its plane, or
    for a quad between the two cuts of the line through the point across it (by x or by z, the one
    the cuts lie further apart in).
@@ -743,7 +782,8 @@ float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
 /* @draft 0x0b0d98 us PolySetGetNormal
    WHAT IT DOES: Returns the unit normal of a triangle of the set, or of a quad at a point: a quad
    need not be flat, so its normal is taken from the two lines through the point across it.
-   entry: the set, the point, the triangle's id; exit: the normal */
+   entry: the set, the point, the triangle's id; exit: the normal
+   Remaining difference: 2 of 187 words: the load and store of q[1].z use $f0 in retail, $f1 here. */
 Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
 {
     const Cell *c = &p->cells[*id];
@@ -786,7 +826,9 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
    HOW: the line goes through the point where the two sides, made longer, meet; when they are near
    parallel it goes through the point along the first side. x and z decide, y is interpolated.
    entry: the point and the quad's corners; exit: out[0] on q[2] q[1], out[1] on q[3] q[0]; a cut
-   that does not exist (parallel lines) is left as it was, and so are those after it */
+   that does not exist (parallel lines) is left as it was, and so are those after it
+   Remaining difference: 81 of 123 words, same size, from the first eight loads on: their order and
+   the float registers. */
 void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
 {
     const float &x2 = q[2].x, &y2 = q[2].y, &z2 = q[2].z;

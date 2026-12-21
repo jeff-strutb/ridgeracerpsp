@@ -280,12 +280,16 @@ extern "C" int WrapRoadIndexSum(int unused, int a, int b)
    (slot 54) and its successor give two road points and headings, interpolated by the
    fractional distance; a lateral offset from the car block picks the sideways value, and the
    point is moved by the lateral offset along the heading, then taken into the owner's frame
-   through the owner's matrix and passed to the angle helper. */
+   through the owner's matrix and passed to the angle helper.
+   Graded at 1192 against 1196 bytes. The cause read from that grade is written in here and not
+   graded since: the map manager's address is formed first and the areas' offset added to it
+   (base), and one variable holds the lateral through every step ($f22 in retail). */
 extern "C" void PlaceOnRoadLine(MapOwner *o)
 {
     Phys *phys = &o->phys;
     CarBlock *car = &o->phys.car;
-    char *areas = g_mapManager + 12240;
+    char *base = g_mapManager;
+    char *areas = base + 12240;
     float x = o->distance;
     float frac = x - (float)(int)x;
     int k = ((int (**)(void *, int, int))o->vt)[54](o, phys->section, 10);
@@ -293,7 +297,7 @@ extern "C" void PlaceOnRoadLine(MapOwner *o)
     short other, edge, nextEdge;
     Vec4 pk, pj, pos, rel, d, t;
     float dh, h;
-    float line, lateral, width;
+    float line, lateral;
 
     if (o->phys.car.mode == 0) {
         Record8 *recs = (Record8 *)o->recs;
@@ -303,18 +307,19 @@ extern "C" void PlaceOnRoadLine(MapOwner *o)
         if (car->lineShare < 0.0f) {
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &edge, &other);
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &nextEdge, &other);
-            width = (float)(nextEdge - edge) * frac + (float)edge;
-            lateral = width * 0.001f - 1.0f + line;
+            lateral = (float)(nextEdge - edge) * frac + (float)edge;
+            lateral = lateral * 0.001f - 1.0f + line;
         } else {
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &other, &edge);
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &other, &nextEdge);
-            width = (float)(nextEdge - edge) * frac + (float)edge;
-            lateral = width * 0.001f - 1.0f - line;
+            lateral = (float)(nextEdge - edge) * frac + (float)edge;
+            lateral = lateral * 0.001f - 1.0f - line;
         }
         lateral -= 2.0f;
         if (lateral < 0.0f)
             lateral = 0.0f;
-        lateral = lateral * car->lineShare + line;
+        lateral *= car->lineShare;
+        lateral += line;
     } else {
         if (car->roomShare < 0.0f) {
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &edge, &other);
@@ -323,8 +328,10 @@ extern "C" void PlaceOnRoadLine(MapOwner *o)
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &other, &edge);
             _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &other, &nextEdge);
         }
-        width = (float)(nextEdge - edge) * frac + (float)edge;
-        lateral = (width * 0.001f - 2.0f) * car->roomShare;
+        lateral = (float)(nextEdge - edge) * frac + (float)edge;
+        lateral *= 0.001f;
+        lateral -= 2.0f;
+        lateral *= car->roomShare;
     }
 
     _ZN11CourseAreas14GetCenterPointEfPfS0_S0_(areas, (float)k, &pk.x, &pk.y, &pk.z);

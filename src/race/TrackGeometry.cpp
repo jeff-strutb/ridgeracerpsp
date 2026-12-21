@@ -89,7 +89,7 @@ static inline Vec2 Normalize(const Vec2 *v)
     return *v / Length(*v);
 }
 
-/* @draft 0x0b1270 us EdgeUnitNormal
+/* @implements 0x0b1270 us EdgeUnitNormal
    WHAT IT DOES: Returns the unit normal of the edge from the first point to the second, on the
    side the third point lies: the edge turned a quarter and scaled by the cross product of the two
    edges from the first point, then normalised unless its length is zero.
@@ -108,7 +108,7 @@ Vec2 EdgeUnitNormal(const Vec2 *a, const Vec2 *b, const Vec2 *c)
     return n;
 }
 
-/* @draft 0x0b1400 us ProjectOnNormal
+/* @implements 0x0b1400 us ProjectOnNormal
    WHAT IT DOES: Projects the vector from the first point to the third onto a unit direction (the
    edge normal of 0x0b1270) and returns the projection as a vector.
    The other two difference vectors are formed as in 0x0b17ac and never used: their code is dead,
@@ -125,7 +125,7 @@ Vec2 ProjectOnNormal(const Vec2 *a, const Vec2 *b, const Vec2 *c, const Vec2 *di
     return proj;
 }
 
-/* @draft 0x0b1470 us VectorFromEdge
+/* @implements 0x0b1470 us VectorFromEdge
    WHAT IT DOES: Returns the shortest vector from an edge to a point: the projection of the point
    on the edge's normal when its foot lies on the edge, otherwise the vector from the end the foot
    lies beyond.
@@ -153,7 +153,7 @@ extern "C" Vec2 VectorFromEdge(const Vec2 *a, const Vec2 *b, const Vec2 *c)
     return r;
 }
 
-/* @draft 0x0b17ac us VectorFromLine
+/* @implements 0x0b17ac us VectorFromLine
    WHAT IT DOES: Returns the vector from the line through the first two points to the third,
    perpendicular to the line: the third point's offset projected on the edge's unit normal.
    entry: the line's two points and the point; exit: the vector */
@@ -188,7 +188,10 @@ void Rotate2D(Angle a, float *x, float *y);
    WHAT IT DOES: Forms the vectors from the first point to the second and to the third, turns
    both by the negated heading of the first (the second point's vector), and returns whether the
    third's x is negative or the second's x is less than the third's.
-   entry: the three points; exit: 1 or 0 */
+   entry: the three points; exit: 1 or 0
+   Remaining difference: 13 of 60 words, the first block only: retail loads the first point into
+   $f3/$f4 after the others and stores each vector as soon as it is formed; here the loads of the
+   first point take $f4/$f5 and the stores wait. Same size, frame and code after it. */
 int IsOutsideEdgeSpan(const Vec2 *a, const Vec2 *b, const Vec2 *c)
 {
     Vec2 p = Diff(b, a);
@@ -291,7 +294,9 @@ int FindPolygonsAndAddedWalls(void *wallHit, Vec2 **found, Vec4 *pos, int max, i
    manager, then every edge whose vertices satisfy x0 == x1 and z0 == z1 (no length) is taken out
    and the later ones moved down.
    entry: the list, the most edges to take, the point's x and z; exit: the number of edges
-   The count is read from the list each time, as in retail. */
+   The count is read from the list each time, as in retail.
+   Remaining difference: 29 of 67 words, one cause: reorg. Retail's test of the second coordinate
+   is a plain bc1f with the index step after the branch; here the step goes into its slot (bc1fl). */
 int CollectPlanes(PlaneList *o, int max, float x, float z)
 {
     Vec4 pos;
@@ -319,7 +324,9 @@ int CollectPlanes(PlaneList *o, int max, float x, float z)
 /* @draft 0x0b1ccc us NearestEdgeVector
    WHAT IT DOES: Finds the vector from a point to the nearest edge of the list, 50000 at most.
    entry: the list and the point; exit: the vector as (x, 0, z, 1), or (50000, 0, 50000, 1) when
-   no edge is that near; returns 1 when one is */
+   no edge is that near; returns 1 when one is
+   Remaining difference: 4 of 116 words: at the call in the loop retail stores the vector's z from
+   the delay slot, here the store goes before the call and the load of z one place earlier. */
 int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
 {
     Vec2 a, b, p, d, nearest;
@@ -353,7 +360,10 @@ int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
 /* @draft 0x0b1e9c us FindNearestEdge
    WHAT IT DOES: The search of 0x0b1ccc that also gives the nearest edge's two ends.
    entry: the list and the point; exit: the vector, and the two ends when an edge was found, all
-   as (x, 0, z, 1); returns 1 when one was found */
+   as (x, 0, z, 1); returns 1 when one was found
+   Remaining difference: 17 of 143 words: the same slot of the call as 0x0b1ccc, and in the copy of
+   the edge's ends retail loads both floats through the reloaded edge pointer in $v0 before it
+   stores, where here the pointer is in $v1 and the stores come between the loads. */
 int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, Vec4 *end1)
 {
     Vec2 a, b, p, d, nearest;
@@ -443,7 +453,8 @@ static inline void Turn(Vec2 *v, float ang)
    HOW: side[2], side[3] are the edge's two ends against the line of the move and side[0], side[1]
    the move's two ends against the edge; each pair on one side means no crossing.
    entry: the edges, the move's start and end, the margin
-   exit: *out the correction; returns 1 when an edge was crossed */
+   exit: *out the correction; returns 1 when an edge was crossed
+   Remaining difference: 2260 against 2272 bytes, 263 of 568 words; cause not worked out. */
 extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *to, Vec2 *out,
                              float margin)
 {
@@ -591,7 +602,8 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
    HOW: the crossing test of 0x0b2120.
    entry: the edges, the move's start and end
    exit: out the correction as (x, 0, z), normal the crossed edge's normal as (x, 0, z, 1) when
-   one was crossed; returns 1 then */
+   one was crossed; returns 1 then
+   Remaining difference: same size, 289 of 326 words; cause not worked out. */
 extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, const Vec4 *to, Vec4 *out,
                                         Vec4 *normal)
 {
