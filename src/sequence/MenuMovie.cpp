@@ -2712,9 +2712,9 @@ extern unsigned int g_padReader;
 extern double D_1a6230;
 extern int D_1a52d4[];
 
-#define PTR ((void *)at<int>(self, 12))
-#define Q(T, o) at<T>(PTR, o)
-
+struct SlotRow {
+    unsigned char slot[10];
+};
 /* the menu object that owns the sub-object, as far as the query and command switches use it */
 struct IndexStack {
     int count;
@@ -2740,7 +2740,7 @@ struct MenuOwner {
     unsigned char m3656[48];
     unsigned char m3704[48];
     unsigned char m3752[48];
-    char pad3800[4280 - 3800];
+    SlotRow m3800[48];
     unsigned char m4280[48];
     unsigned char m4328[48];
     unsigned char m4376;
@@ -3101,143 +3101,137 @@ extern char kPartCours004[], kPartCours003[], kPartCours002[], kPartCours001[], 
 extern char kPartNavi2[], kPartNavi3[], kPartNavi4[], kPartNavi5[], kPartNavi6[], kPartMiniLogo1[];
 extern char kPartNavi7[], kPartNavi0[];
 
-struct B324 { int w[81]; };
+struct OptionBlock {
+    int m0;
+    char m4[320];
+};
 
 /* @draft 0x06dcb0 us f_06dcb0
    WHAT IT DOES: applies a menu command (code 0..288, with a value) to the owner object at self+12: a switch that stores the value into fields of it (+1224, +1240, +1232, +2360..+2392, ...), picks a random banner string with a linear congruential generator and prints it with sprintf, starts the sub-menu action via f_08a71c for values 1..8 of command 81, loads the resource names for value 900 of command 99, and for command 99 maps a second switch on the value to state bytes and words (+7232, +7532, +3644, ...).
-   Remaining difference: instruction scheduling and register choice in the small arms; the f_077d38 calls are not tail-merged as in retail (28 bytes shorter overall). */
+   HOW: the owner pointer is read again at each use, and every arm that ends in the f_077d38 lookup writes the
+   call out by itself; the equal tails are merged by the compiler. */
 void f_06dcb0(void *self, unsigned cmd, int v)
 {
     char str[80];
     switch (cmd) {
     case 1:
         if (v == 0) {
-            void *p = PTR;
-            at<int>(p, 3652) = 1;
+            F(int, 3652) = 1;
             __builtin_memcpy(str, D_1a57a8, 80);
             if (!g_menuRandomSeeded) {
                 g_menuRandomSeeded = 1;
                 g_menuRandomSeed = g_menuRandomSeedInit;
             }
-            g_menuRandomSeed = g_menuRandomSeed * 0x19660d + 0x3c6ef35f;
-            sprintf((char *)p + 1863, D_1a57f8, str + (g_menuRandomSeed % 10) * 8);
+            g_menuRandomSeed = g_menuRandomSeed * 1664525 + 1013904223;
+            sprintf(&F(char, 1863), D_1a57f8, str + (g_menuRandomSeed % 10) * 8);
         } else {
-            void *q = PTR;
-            at<int>(q, 3648) = 2;
-            at<int>(q, 3652) = 0;
+            F(int, 3648) = 2;
+            F(int, 3652) = 0;
         }
         break;
     case 3:
-        at<int>(PTR, 1224) = v;
+        F(int, 1224) = v;
         break;
     case 5:
         if (v != 0) {
-            void *p = PTR;
-            if (at<int>(p, 3652)) {
-                _ZN6Select17CMainMenuSetData24InitEv((char *)p + 2168);
-                *(B324 *)((char *)PTR + 1508) = *(B324 *)((char *)PTR + 1832);
-                void *q = PTR;
-                at<int>(q, 3644) = 1;
-                at<int>(q, 3648) = 1;
-                at<int>(q, 3652) = 0;
+            if (F(int, 3652)) {
+                _ZN6Select17CMainMenuSetData24InitEv(&F(char, 2168));
+                F(OptionBlock, 1508) = F(OptionBlock, 1832);
+                F(int, 3652) = 0;
+                F(int, 3644) = 1;
+                F(int, 3648) = 1;
             }
         }
         break;
     case 9:
-        at<unsigned char>(PTR, 1536) = v != 0;
+        F(unsigned char, 1536) = v != 0;
         break;
     case 15:
         if (v == 0)
             v = 1;
-        at<int>(PTR, 7244) = v;
+        F(int, 7244) = v;
         break;
     case 61:
-        at<int>(PTR, 1516) = v;
+        F(int, 1516) = v;
         SetVolumePercent(g_sound, 1);
         break;
     case 62:
-        at<int>(PTR, 1520) = v;
+        F(int, 1520) = v;
         SetVolumePercent(g_sound, 0);
         break;
     case 63:
-        at<int>(PTR, 1524) = v;
+        F(int, 1524) = v;
         SetVolumePercent(g_sound, 2);
         break;
     case 81:
         if (D_1d46f4 == 1) {
-            void *p = PTR;
             D_1d46f4 = 0;
             D_242b78 = 0;
-            at<int>(p, 7528) = v;
+            F(int, 7528) = v;
             RunSequenceUntilIdle((CSequence *)g_sequence);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z19FinishStreamChanneli(0);
-            if ((unsigned)v < 9) {
-                switch (v) {
-                case 1:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(0, 1);
-                    break;
-                case 2:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(1, 1);
-                    D_242b50 = PTR;
-                    break;
-                case 3:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(13, 1);
-                    break;
-                case 4:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(9, 1);
-                    break;
-                case 5:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(8, 1);
-                    break;
-                case 6:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(7, 1);
-                    break;
-                case 7:
-                    at<unsigned char>(PTR, 36) = 1;
-                    f_08a71c(10, 1);
-                    break;
-                case 8:
-                    at<unsigned char>(PTR, 36) = 1;
-                    if (!D_2413ac) {
-                        void *o = _Znwj(32);
-                        D_2413ac = o;
-                        f_088b58(o, PTR);
-                    }
-                    f_08a71c(12, 1);
-                    break;
+            switch (v) {
+            case 0:
+                break;
+            case 1:
+                F(bool, 36) = true;
+                f_08a71c(0, 1);
+                break;
+            case 2:
+                F(bool, 36) = true;
+                f_08a71c(1, 1);
+                D_242b50 = OWNER;
+                break;
+            case 3:
+                F(bool, 36) = true;
+                f_08a71c(13, 1);
+                break;
+            case 4:
+                F(bool, 36) = true;
+                f_08a71c(9, 1);
+                break;
+            case 5:
+                F(bool, 36) = true;
+                f_08a71c(8, 1);
+                break;
+            case 6:
+                F(bool, 36) = true;
+                f_08a71c(7, 1);
+                break;
+            case 7:
+                F(bool, 36) = true;
+                f_08a71c(10, 1);
+                break;
+            case 8:
+                F(bool, 36) = true;
+                if (!D_2413ac) {
+                    void *player = _Znwj(32);
+                    D_2413ac = player;
+                    f_088b58(player, OWNER);
                 }
+                f_08a71c(12, 1);
+                break;
             }
         }
         break;
     case 94:
-        at<int>(PTR, 7520) = v;
+        F(int, 7520) = v;
         break;
-    case 95: {
-        void *p = PTR;
+    case 95:
         at<float>(self, 36) = 1.5707964f;
-        int old = at<int>(p, 1212);
-        at<unsigned char>(p, 505) = 0;
-        at<int>(p, 1204) = v;
-        if (old == v && v != 0) {
-            if (old != 0 && at<unsigned char>(p, 7513))
-                break;
-        }
-        at<int>(p, 1208) = at<int>(p, 1204);
-        at<int>(p, 1212) = v;
+        F(bool, 505) = false;
+        F(int, 1204) = v;
+        if (F(int, 1212) == v && v != 0 && F(int, 1212) != 0 && F(bool, 7513))
+            break;
+        F(int, 1208) = F(int, 1204);
+        F(int, 1212) = v;
         if (v == 0)
-            _ZN9CCarModel7ReleaseEv(at<int>(p, 512));
-        at<unsigned char>(PTR, 7513) = 0;
+            _ZN9CCarModel7ReleaseEv(F(int, 512));
+        F(bool, 7513) = false;
         break;
-    }
     case 99: {
-        void *p = PTR;
+        char *p = &F(char, 0);
         at<int>(p, 7228) = v;
         switch (v) {
         case 200:
@@ -3246,7 +3240,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         case 204: {
             at<unsigned char>(p, 7512) = 1;
             int r = _Z11GetLanguagev(p);
-            f_073840(PTR, D_1d326c[r], (char *)PTR + 1863);
+            f_073840(OWNER, D_1d326c[r], (char *)OWNER + 1863);
             break;
         }
         case 300:
@@ -3276,7 +3270,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         case 310: {
             at<unsigned char>(p, 7512) = 1;
             int r = _Z11GetLanguagev(p);
-            f_073840(PTR, D_1d326c[r], (char *)PTR + 1539);
+            f_073840(OWNER, D_1d326c[r], (char *)OWNER + 1539);
             break;
         }
         case 319:
@@ -3319,196 +3313,167 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             at<unsigned char>(p, 7532) = 1;
             at<int>(p, 1208) = -1;
             at<int>(p, 1212) = 0;
-            at<unsigned char>(p, 504) = 0;
             break;
         case 803:
             at<int>(p, 3644) = 7;
             break;
         case 900:
             RallyXStart(0);
-            at<unsigned char>(PTR, 7524) = 1;
-            SwgMovieSetVisible((char *)PTR + 4, kPartRrm307, 1);
-            SwgMovieSetVisible((char *)PTR + 4, kPartR999Underbar, 1);
-            SwgMovieSetVisible((char *)PTR + 4, kPartOptionIconGame, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartOptionIconAv, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartCours006, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartCours005, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartCours004, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartCours003, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartCours002, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartCours001, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartMiniLogoPro, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi1, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi2, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi3, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi4, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi5, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi6, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartMiniLogo1, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi7, 0);
-            SwgMovieSetVisible((char *)PTR + 4, kPartNavi0, 0);
+            F(unsigned char, 7524) = 1;
+            SwgMovieSetVisible(&F(char, 4), kPartRrm307, 1);
+            SwgMovieSetVisible(&F(char, 4), kPartR999Underbar, 1);
+            SwgMovieSetVisible(&F(char, 4), kPartOptionIconGame, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartOptionIconAv, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartCours006, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartCours005, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartCours004, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartCours003, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartCours002, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartCours001, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartMiniLogoPro, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi1, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi2, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi3, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi4, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi5, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi6, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartMiniLogo1, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi7, 0);
+            SwgMovieSetVisible(&F(char, 4), kPartNavi0, 0);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             break;
         }
         break;
     }
     case 100:
-        at<int>(PTR, 1240) = v;
+        F(int, 1240) = v;
         break;
-    case 101: {
-        void *p = PTR;
-        int sel = at<int>(p, 1240);
-        at<int>(p, 1244) = v;
-        at<int>(p, 7516) = at<unsigned char>(p, 3752 + sel);
-        if (sel == 21)
-            at<int>(p, 1500) = 27;
+    case 101:
+        F(int, 1244) = v;
+        F(int, 7516) = OWNER->m3752[F(int, 1240)];
+        if (F(int, 1240) == 21)
+            F(int, 1500) = 27;
         else
-            at<int>(p, 1500) = f_077d38((char *)p + 6736, at<unsigned char>(p, 3800 + sel * 10 + v));
+            F(int, 1500) = f_077d38(&F(char, 6736), OWNER->m3800[F(int, 1240)].slot[v]);
         break;
-    }
-    case 102: {
+    case 102:
         at<int>(self, 20) = v * 60000;
-        void *p = PTR;
-        at<int>(p, 1344) = f_072080(p, at<int>(self, 20), at<int>(self, 16), (char *)p + 1248);
-        void *q = PTR;
-        at<int>(q, 1348) = v;
-        int a1 = at<int>(q, 1248);
-        int w = at<int>(self, 16);
-        at<int>(q, 1240) = 255;
-        at<int>(q, 7516) = w;
-        at<int>(q, 1244) = 1;
-        at<int>(q, 1500) = f_077d38((char *)q + 6736, a1);
+        F(int, 1344) = f_072080(OWNER, at<int>(self, 20), at<int>(self, 16), &F(int, 1248));
+        F(int, 1348) = v;
+        F(int, 1240) = 255;
+        F(int, 7516) = at<int>(self, 16);
+        F(int, 1244) = 1;
+        F(int, 1500) = f_077d38(&F(char, 6736), F(int, 1248));
         break;
-    }
     case 103:
         at<int>(self, 16) = v;
         break;
-    case 104: {
-        void *p = PTR;
-        at<int>(p, 1240) = 255;
-        at<int>(p, 1244) = 1;
+    case 104:
+        F(int, 1240) = 255;
+        F(int, 1244) = 1;
         break;
-    }
-    case 105: {
-        void *p = PTR;
-        at<int>(p, 1232) = v;
-        at<int>(p, 1500) = f_077d38((char *)p + 6736, v);
+    case 105:
+        F(int, 1232) = v;
+        F(int, 1500) = f_077d38(&F(char, 6736), v);
         break;
-    }
     case 106:
-        at<int>(PTR, 7516) = v;
+        F(int, 7516) = v;
         break;
     case 107:
-        at<int>(PTR, 1228) = v;
+        F(int, 1228) = v;
         break;
     case 108:
-        at<int>(PTR, 1236) = v;
+        F(int, 1236) = v;
         break;
     case 109:
         if (v == 0)
-            at<unsigned char>(PTR, 1506) = 1;
+            F(unsigned char, 1506) = 1;
         else
-            at<unsigned char>(PTR, 1506) = 0;
+            F(unsigned char, 1506) = 0;
         break;
     case 117:
-        at<int>(PTR, 1584) = v;
+        F(int, 1584) = v;
         break;
     case 119:
         if (v) {
-            at<int>(PTR, 3644) = 9;
+            F(int, 3644) = 9;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
         }
         break;
     case 120:
-        at<unsigned char>(PTR, 1537) = v != 0;
+        F(unsigned char, 1537) = v != 0;
         break;
     case 121:
         if (v == 1)
-            at<int>(PTR, 3644) = 5;
+            F(int, 3644) = 5;
         else if (v == 2)
-            at<int>(PTR, 3644) = 5;
+            F(int, 3644) = 5;
         else if (v == 3)
-            at<int>(PTR, 3644) = 6;
+            F(int, 3644) = 6;
         else if (v == 4)
-            at<int>(PTR, 3644) = 8;
+            F(int, 3644) = 8;
         break;
     case 123: {
-        void *p = PTR;
-        int a = at<int>(p, 7236);
+        int a = F(int, 7236);
         if (a != 8 && a != 3)
-            at<unsigned char>(p, 505) = 1;
+            F(unsigned char, 505) = 1;
         break;
     }
     case 124:
-        at<int>(PTR, 2352) = v;
+        F(int, 2352) = v;
         break;
-    case 125: {
-        void *p = PTR;
-        at<int>(p, 1500) = MusicTrackNumber((char *)p + 6736, at<int>(p, 7244));
+    case 125:
+        F(int, 1500) = MusicTrackNumber(&F(char, 6736), F(int, 7244));
         break;
-    }
     case 126:
-        at<unsigned char>(PTR, 1507) = v != 0;
+        F(unsigned char, 1507) = v != 0;
         break;
     case 127:
-        at<int>(PTR, 7248) = v;
+        F(int, 7248) = v;
         break;
-    case 201: {
-        void *p = PTR;
-        at<int>(p, 2364) = v;
-        at<int>(p, 7516) = v;
+    case 201:
+        F(int, 2364) = v;
+        F(int, 7516) = v;
         break;
-    }
-    case 202: {
-        void *p = PTR;
-        at<int>(p, 2360) = v;
-        at<int>(p, 2392) = 1;
-        at<int>(p, 2384) = 0;
+    case 202:
+        F(int, 2360) = v;
+        F(int, 2392) = 1;
+        F(int, 2384) = 0;
         break;
-    }
-    case 203: {
-        void *p = PTR;
-        at<int>(p, 2384) = 1;
-        at<int>(p, 2392) = 2;
+    case 203:
+        F(int, 2384) = 1;
+        F(int, 2392) = 2;
         break;
-    }
     case 204:
-        at<int>(PTR, 2376) = v;
+        F(int, 2376) = v;
         break;
-    case 205: {
-        void *p = PTR;
-        int k = v * 4;
-        at<int>(p, 2392) = 5;
-        at<int>(p, 2376) = v;
-        at<int>(p, 7516) = *(int *)(at<int>(p, 7500) + k);
-        int a1 = *(int *)(at<int>(p, 7504) + k);
-        at<int>(p, 1232) = a1;
-        at<int>(p, 2360) = *(int *)(at<int>(p, 7496) + k);
-        at<int>(p, 1500) = f_077d38((char *)p + 6736, a1);
+    case 205:
+        F(int, 2392) = 5;
+        F(int, 2376) = v;
+        F(int, 7516) = F(int *, 7500)[v];
+        F(int, 1232) = F(int *, 7504)[v];
+        F(int, 2360) = F(int *, 7496)[v];
+        F(int, 1500) = f_077d38(&F(char, 6736), F(int, 1232));
         break;
-    }
     case 207: {
-        void *p = PTR;
         int k = 6;
 
-        at<unsigned char>(p, 2372) = 0;
+        F(bool, 2372) = false;
         if (!v)
             k = 7;
-        at<int>(p, 2392) = k;
+        F(int, 2392) = k;
         break;
     }
-    case 208: {
-        void *p = PTR;
-        at<int>(p, 2368) = v;
-        at<int>(p, 1232) = v;
-        at<int>(p, 1500) = f_077d38((char *)p + 6736, v);
+    case 208:
+        F(int, 2368) = v;
+        F(int, 1232) = v;
+        F(int, 1500) = f_077d38(&F(char, 6736), v);
         break;
-    }
     case 209:
-        at<int>(PTR, 2392) = 8;
+        F(int, 2392) = 8;
         break;
     case 288:
-        at<int>(PTR, 2392) = 9;
+        F(int, 2392) = 9;
         break;
     }
 }
