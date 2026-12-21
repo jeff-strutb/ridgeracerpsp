@@ -8555,24 +8555,6 @@ T:
 #undef SEND
 }
 
-/* @draft 0x0463a4 us f_0463a4
-   WHAT IT DOES: unless the second argument exceeds 480 or the seventh is negative, packs four float components into one 32-bit color, builds a 20-byte record of ten 16-bit values from the integer arguments, passes the color to f_1181c0, submits the record with GuDrawArray and returns 0. */
-int f_0463a4(float r, float g, float b, float a, int a0, int x, int p2, int p3, int p4, int p5, int p6, int p7, unsigned s0, unsigned s1, unsigned s2) {
-    if ((x > 480) | (p6 < 0)) return 0;
-    unsigned c = ChannelToByte(r) & 0xff;
-    c |= (ChannelToByte(g) & 0xff) << 8;
-    c |= (ChannelToByte(b) & 0xff) << 16;
-    c |= ChannelToByte(a) << 24;
-    unsigned char *t = (unsigned char *)AllocFrameData(20);
-    unsigned short v0 = p4, v1 = p5, v2 = x, v3 = p2, v4 = p3, v5 = s1, v6 = s2, v7 = p6, v8 = p7, v9 = s0;
-    t[7] = v3 >> 8; t[17] = v8 >> 8; t[9] = v4 >> 8; t[19] = v9 >> 8; t[5] = v2 >> 8;
-    t[15] = v7 >> 8; t[1] = v0 >> 8; t[11] = v5 >> 8; t[3] = v1 >> 8; t[13] = v6 >> 8;
-    t[4] = v2; t[14] = v7; t[6] = v3; t[16] = v8; t[8] = v4; t[18] = v9; t[0] = v0; t[10] = v5; t[2] = v1; t[12] = v6;
-    f_1181c0(c);
-    GuDrawArray(6, 0x800102, 2, 0, t);
-    return 0;
-}
-
 /* @implements 0x049b90 us f_049b90
    WHAT IT DOES: looks up the sprite record of the index at a1+12, scales its width and height by the 2x2 matrix and translation in a2 to get four corner points (with texture coordinates 0..w, 0..h), re-selects the record's palette byte when it changed, and submits the quad through f_0455e8 (its four color floats are its last parameters: they go to $f12..$f15 either way, but argument order sets the load order, and retail loads the integer arguments before $f12..$f14) unless mode (a2+96) is 2; in mode 1 with the +80 field equal to 1 it instead runs the f_0455cc bracket and the virtual call at slot 7 of the object at +28. */
 void f_049b90(char *s2, char *s3, char *s1) {
@@ -11239,84 +11221,6 @@ int SwgMovieCreate(char *out, char *data, int x, int unused, char *t0, char *t1,
     return 1;
 }
 
-/* @draft 0x047248 us SwgDrawTextScaled
-   WHAT IT DOES: lays out and emits one line of text glyph quads: looks up (or loads, via f_07dacc) the font page for key a3/a4 in a 20-entry cache of the context, then walks the font's groups and their 16-byte glyph entries, scaling widths by sx, accumulating a justified x position and a running maximum y, and calls f_0463a4 for each glyph; returns 1, or 0 if w>=481 or the load fails.
-   Remaining difference: not yet scored against retail register allocation. */
-int SwgDrawTextScaled(char *ctx, int w, int ox, int key, int key2, int *tab, float sx, float sy, float c1, float c2, float c3, float c4) {
-    if (!(w < 481)) return 0;
-    int a7 = Y<int>(ctx, 0);
-    int idx = Y<int>(ctx, 20);
-    char *P = Y<char *>(ctx, 24) + idx * 0xaf20;
-    Y<int>(ctx, 8) = Y<int>(ctx, idx * 4 + 828);
-    if (key != Y<int>(ctx, idx * 4 + 28) || Y<int>(ctx, idx * 4 + 748) != key2 || Y<unsigned char>(ctx, 908)) {
-        int r = f_07dacc(a7, key, P, key2);
-        Y<int>(ctx, 8) = r;
-        if (r == -1) return 0;
-        Y<int>(ctx, idx * 4 + 828) = r;
-        Y<int>(ctx, idx * 4 + 28) = key;
-        Y<int>(ctx, idx * 4 + 748) = key2;
-    }
-    int nx = idx + 1;
-    Y<unsigned char>(ctx, 908) = 0;
-    Y<int>(ctx, 20) = nx < 20 ? nx : 0;
-    char buf[32];
-    int s5 = Y<int>(ctx, 8);
-    f_046620(buf, -1);
-    f_04637c(buf, tab[Y<int>(ctx, 8)]);
-    int maxy = 0, prevmax = 0, j = 0;
-    if (Y<int>(P, 0) > 0) {
-        int s8 = Y<short>(P, 10);
-        float fw = (float)w;
-        char *g = P;
-        do {
-            int gx = Y<short>(g, 8);
-            float f20 = 0;
-            for (int i = 0; i < Y<int>(g, 4); i++) {
-                int x0 = Y<short>(g, 12 + i * 16), x1 = Y<short>(g, 16 + i * 16);
-                f20 += (float)(x1 - x0) * sx;
-            }
-            f20 = fw - f20 * D_1a2b10;
-            char *e = g;
-            for (int i = 0; i < Y<int>(g, 4); i++, e += 16) {
-                int x0 = Y<short>(e, 12), x1 = Y<short>(e, 16);
-                int v3 = Y<short>(e, 14), v2 = Y<short>(e, 18);
-                int rowA = v3 / 1000, rowB = v2 / 1000;
-                v3 -= rowA * 1000;
-                v2 -= rowB * 1000;
-                if (rowA != s5) {
-                    s5 = rowA;
-                    f_04639c(buf);
-                    f_04637c(buf, tab[Y<int>(ctx, 8) + rowA * 10]);
-                }
-                int dy = v2 - v3;
-                int dx = (int)((float)(x1 - x0) * sx);
-                int ypos = s8 + (int)((float)dy * sy) + ox;
-                int px0 = (int)((float)gx + f20);
-                int a2v = s8 + ox;
-                int px1;
-                if (i == Y<int>(g, 4) - 1) {
-                    gx += dx;
-                    px1 = (int)((float)gx + f20);
-                } else {
-                    int lh8 = Y<short>(e, 8), lh24 = Y<short>(e, 24);
-                    gx += dx;
-                    px1 = (int)((float)gx + f20);
-                    gx = gx + lh24 - (lh8 + (x1 - x0));
-                }
-                if (ypos > maxy) maxy = ypos;
-                f_0463a4(buf, px0, a2v, -1, x0, v3, px1, ypos, -1, x1, v2, c1, c2, c3, c4);
-            }
-            if (maxy == 0) maxy = prevmax;
-            j++;
-            ox = maxy + 1;
-            prevmax = maxy;
-            g += 6404;
-        } while (j < Y<int>(P, 0));
-    }
-    f_04639c(buf);
-    return 1;
-}
-
 /* @draft 0x04c4c8 us f_04c4c8
    WHAT IT DOES: rotates the four corner points of entry a1 about the point (cx,cy) offset by the entry's first corner, using the vector unit's sine and cosine of the angle, writes the rotated corners into the entry's vertex slots, and stores the scaled min x at +80 and max x plus one at +84.
    The entry pointer is computed in place in s (retail's addu a0,a0,v0): 41 -> 25 words. Remaining difference (25/104): sched1 issues the D_1a2b50 load and the ang multiply before the two corner loads and cx/cy adds (retail: after, so the 172 constant is in v0 not v1), and the min/max block's float registers. */
@@ -11424,47 +11328,6 @@ void f_04ce2c(char *s, int a1, float cx, float cy, float ang, float sx, float sy
     }
 }
 
-/* @draft 0x04699c us f_04699c
-   WHAT IT DOES: emits unscaled text glyph quads for a font page P: for each group (stride 6404) and each 16-byte glyph entry it splits the packed row numbers by 1000, switches the glyph style via f_04639c/f_04637c when the row changes, positions the glyph at (ox + entry offset, oy + entry offset) and calls f_0463a4; the next group starts one line below the maximum y reached; returns 1. */
-int f_04699c(int unused, int ox, int oy, char *P, int row0, int *tab, float c1, float c2, float c3, float c4) {
-    char buf[32];
-    int maxy = 0;
-    int s4 = row0;
-    f_046620(buf, -1);
-    f_04637c(buf, tab[row0]);
-    int j = 0;
-    if (Y<int>(P, 0) > 0) {
-        char *g = P;
-        do {
-            char *e = g;
-            for (int i = 0; i < Y<int>(g, 4); i++, e += 16) {
-                int x0 = Y<short>(e, 12), v3 = Y<short>(e, 14), x1 = Y<short>(e, 16), v2 = Y<short>(e, 18);
-                int rowA = v3 / 1000;
-                if (rowA != s4) {
-                    s4 = rowA;
-                    f_04639c(buf);
-                    f_04637c(buf, tab[row0 + rowA * 10]);
-                }
-                int rowB = v2 / 1000;
-                v3 -= rowA * 1000;
-                v2 -= rowB * 1000;
-                int lh8 = Y<short>(e, 8);
-                int px1 = lh8 + (x1 - x0) + ox;
-                int px0 = lh8 + ox;
-                int lh10 = Y<short>(e, 10);
-                int a2v = lh10 + oy;
-                int ypos = lh10 + (v2 - v3) + oy;
-                if (ypos > maxy) maxy = ypos;
-                f_0463a4(buf, px0, a2v, -1, x0, v3, px1, ypos, -1, x1, v2, c1, c2, c3, c4);
-            }
-            j++;
-            oy = maxy + 1;
-            g += 6404;
-        } while (j < Y<int>(P, 0));
-    }
-    f_04639c(buf);
-    return 1;
-}
 }
 }
 
@@ -12004,736 +11867,6 @@ void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
 void f_04ea4c(void *, void *, void *);
 void f_04e74c(void *, int);
 
-/* @draft 0x0455e8 us f_0455e8
-   WHAT IT DOES: unless the index argument (the last integer, after the twenty 16-bit values) is -1, packs the four trailing float components into one 32-bit color, calls SendTextureToGe with the index, builds a 40-byte record of twenty 16-bit values stored as low/high byte pairs, passes the color to f_1181c0, submits the record with GuDrawArray and returns 0. */
-int f_0455e8(int x0, unsigned short p1, unsigned short p2, unsigned short p3, unsigned short p4, unsigned short p5, unsigned short p6, unsigned short p7, unsigned short p8, unsigned short p9, unsigned short p10, unsigned short p11, unsigned short p12, unsigned short p13, unsigned short p14, unsigned short p15, unsigned short p16, unsigned short p17, unsigned short p18, unsigned short p19, unsigned short p20, int idx, float r, float g, float b, float a) {
-    if (idx != -1) {
-        unsigned c = cvp(r) & 0xff;
-        c |= (cvp(g) & 0xff) << 8;
-        c |= (cvp(b) & 0xff) << 16;
-        c |= cvp(a) << 24;
-        SendTextureToGe(idx, 0);
-        char *o = (char *)AllocFrameData(40);
-#define PR(p, lo, hi) Y<unsigned char>(o, lo) = (p); Y<unsigned char>(o, hi) = (p) >> 8;
-        PR(p1, 4, 5) PR(p2, 6, 7) PR(p3, 8, 9) PR(p4, 0, 1) PR(p5, 2, 3) PR(p6, 14, 15) PR(p7, 16, 17)
-        PR(p8, 18, 19) PR(p9, 10, 11) PR(p10, 12, 13) PR(p11, 34, 35) PR(p12, 36, 37) PR(p13, 38, 39)
-        PR(p14, 30, 31) PR(p15, 32, 33) PR(p16, 24, 25) PR(p17, 26, 27) PR(p18, 28, 29) PR(p19, 20, 21) PR(p20, 22, 23)
-#undef PR
-        f_1181c0(c);
-        GuDrawArray(4, 0x800102, 4, 0, o);
-    }
-    return 0;
-}
-
-
-/* @draft 0x045f8c us f_045f8c
-   Remaining difference: retail advances the list pointer after every word; the draft lets the compiler merge the increments.
-   WHAT IT DOES: writes GE display-list words for one drawable entry: lets f_0e7114 or f_0e71d4 emit its own commands for entry types 1 and 2, emits the blend-state words when the cached mode changes, selects texture/palette words through FindTextureInfo and f_0cb3f4 when the cached texture differs, then copies the 80-byte vertex block to a new buffer and emits its vertex-address words and either a per-index or a ranged draw command list; returns the advanced list pointer. */
-int f_045f8c(int *st, char *e, int *tbl, int dl) {
-    int *p;
-    if (e[164] == 1) dl = f_0e7114(dl, e);
-    else if (e[164] == 2) dl = f_0e71d4(dl, e);
-    p = (int *)dl;
-    if (st[1] != *(int *)(e + 168)) {
-        int m = *(int *)(e + 168);
-        if (m == 1) {
-            *p++ = 0xdf0000a2; *p++ = 0xe0000000; *p++ = 0xe10000ff;
-        } else if (m == 2) {
-            *p++ = 0xdf0002a2; *p++ = 0xe0000000; *p++ = 0xe10000ff;
-        } else {
-            *p++ = 0xdf000032; *p++ = 0xe0000000; *p++ = 0xe1000000;
-        }
-        st[1] = *(int *)(e + 168);
-    }
-    if (st[0] != *(int *)(e + 124)) {
-        int *c = *(int **)(e + 124);
-        int *d = c;
-        if (*(int *)(e + 132)) d = (int *)FindTextureInfo(tbl[*(int *)(e + 132)]);
-        if (*(int *)(e + 156)) p = (int *)f_0cb3f4(*(int *)(e + 156), *(int *)(e + 160), d, (int)p);
-        unsigned w = d[55];
-        if (w) { *p++ = ((w >> 24) & 0xf) << 16 | 0x10000000; *p++ = (w & 0xffffff) | 0x0a000000; }
-        c = *(int **)(e + 124);
-        w = c[56];
-        if (w) { *p++ = ((w >> 24) & 0xf) << 16 | 0x10000000; *p++ = (w & 0xffffff) | 0x0a000000; }
-        st[0] = *(int *)(e + 124);
-    }
-    char *t = (char *)AllocFrameData(80);
-    memcpy(t, e, 80);
-    *p++ = D_1d2d78;
-    *p++ = (((unsigned)t >> 24) & 0xf) << 16 | 0x10000000;
-    unsigned a3 = ((unsigned)t & 0xffffff) | 0x01000000;
-    if (*(unsigned char *)(e + 137)) {
-        *p++ = (*(int *)(e + 140) | *(int *)(e + 144) << 10) | 0xd4000000;
-        *p++ = (*(int *)(e + 148) | *(int *)(e + 152) << 10) | 0xd5000000;
-        *p++ = a3;
-        *p++ = D_1d2d74;
-    } else {
-        for (int i = *(int *)(e + 80); i < *(int *)(e + 84); i++) {
-            *p++ = (i << 6) | 0xd4000000;
-            *p++ = ((i << 6) + 63) | 0xd5043c00;
-            *p++ = a3;
-            *p++ = D_1d2d74;
-        }
-    }
-    *p++ = 0xd4000000;
-    *p++ = 0xd5043ddf;
-    return (int)p;
-}
-
-
-/* @draft 0x046de0 us SwgDrawTextCentred
-   WHAT IT DOES: like SwgDrawText but centres each group: for every group of 16-byte entries it sums the halfword spans (end - start), starts x at x minus half that width, and draws the entries with f_0463a4; keeps the running maximum row bottom (falling back to the previous group's when zero) and starts the next group one row below it; returns 1 on success, 0 otherwise.
-   Remaining difference: volatile locals only approximate the retail stack-resident variables; the argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int SwgDrawTextCentred(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a) {
-    char *volatile s = s0; int *volatile tbl = tbl0;
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *volatile p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    volatile int mx = 0; int pmx = 0;
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    volatile int i = 0;
-    if (*(int *)p > 0) {
-        int off = 0;
-        do {
-            int w = 0;
-            {
-                char *e = p + off;
-                for (int k = 0; k < *(int *)(p + off + 4); k++, e += 16) w += ((short *)e)[8] - ((short *)e)[6];
-            }
-            int x0 = x - w / 2;
-            if (*(int *)(p + off + 4) > 0) {
-                char *e = p + off;
-                int j = 0;
-                do {
-                    int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-                    int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-                    j++;
-                    int q = a1 / 1000;
-                    if (q != cur) {
-                        cur = q;
-                        f_04639c(it);
-                        f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-                    }
-                    int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-                    int yy = ((short *)e)[5], xx = ((short *)e)[4];
-                    int ex = xx + (v16 - v12) + x0;
-                    int ey = yy + (r2 - r1) + y;
-                    mx = MAX(mx, ey);
-                    f_0463a4(r, g, b, a, it, xx + x0, yy + y, -1, v12, r1, ex, ey, -1, v16, r2, 0, xx + x0, ex, 0, 0, yy + y, ey);
-                    e += 16;
-                } while (j < *(int *)(p + off + 4));
-            }
-            if (mx == 0) mx = pmx;
-            off += 6404;
-            i++;
-            pmx = mx;
-            y = mx + 1;
-        } while (i < *(int *)p);
-    }
-    f_04639c(it);
-    return 1;
-}
-
-
-/* @draft 0x0477b0 us SwgDrawText
-   WHAT IT DOES: unless x exceeds 480, loads (or reuses the cached) clip record for the key pair through f_07dacc, advances the ring index (20 slots), then walks the record's groups of 16-byte entries, switching the lookup via f_04637c whenever the thousands digit of a halfword changes, and draws each entry with f_0463a4 using the given colour; returns 1 on success, 0 otherwise.
-   Remaining difference: volatile locals only approximate the retail stack-resident variables; the three argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int SwgDrawText(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a) {
-    char *volatile s = s0; int *volatile tbl = tbl0;
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *volatile p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    volatile int mx = 0;
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    volatile int i = 0;
-    if (*(int *)p > 0) {
-        int off = 0;
-        do {
-            if (*(int *)(p + off + 4) > 0) {
-                char *e = p + off;
-                int j = 0;
-                do {
-                    int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-                    int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-                    j++;
-                    int q = a1 / 1000;
-                    if (q != cur) {
-                        cur = q;
-                        f_04639c(it);
-                        f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-                    }
-                    int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-                    int yy = ((short *)e)[5], xx = ((short *)e)[4];
-                    int ex = xx + (v16 - v12) + x;
-                    int ey = yy + (r2 - r1) + y;
-                    mx = MAX(mx, ey);
-                    f_0463a4(r, g, b, a, it, xx + x, yy + y, -1, v12, r1, ex, ey, -1, v16, r2, 0, xx + x, ex, 0, 0, yy + y, ey);
-                    e += 16;
-                } while (j < *(int *)(p + off + 4));
-            }
-            off += 6404;
-            i++;
-            y = mx + 1;
-        } while (i < *(int *)p);
-    }
-    f_04639c(it);
-    return 1;
-}
-
-
-/* @draft 0x047b84 us f_047b84
-   WHAT IT DOES: like SwgDrawText with an extra per-group x offset array: unless x exceeds 480, loads (or reuses the cached) clip record for the key pair through f_07dacc, advances the ring index, then draws each group's 16-byte entries with f_0463a4 shifted by x plus the group's offset, starting each next group one row below the running maximum bottom; returns 1 on success, 0 otherwise.
-   Remaining difference: volatile locals only approximate the retail stack-resident variables; the argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int f_047b84(char *s0, int x, int y, int key, int *xs, int k2, int *tbl0, float r, float g, float b, float a) {
-    char *volatile s = s0; int *volatile tbl = tbl0;
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *volatile p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    volatile int mx = 0;
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    volatile int i = 0;
-    if (*(int *)p > 0) {
-        int off = 0;
-        do {
-            if (*(int *)(p + off + 4) > 0) {
-                char *e = p + off;
-                int j = 0;
-                do {
-                    int x1 = x + xs[i];
-                    int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-                    int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-                    j++;
-                    int q = a1 / 1000;
-                    if (q != cur) {
-                        cur = q;
-                        f_04639c(it);
-                        f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-                    }
-                    int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-                    int yy = ((short *)e)[5], xx = ((short *)e)[4];
-                    int ex = xx + (v16 - v12) + x1;
-                    int ey = yy + (r2 - r1) + y;
-                    mx = MAX(mx, ey);
-                    f_0463a4(r, g, b, a, it, xx + x1, yy + y, -1, v12, r1, ex, ey, -1, v16, r2, 0, xx + x1, ex, 0, 0, yy + y, ey);
-                    e += 16;
-                } while (j < *(int *)(p + off + 4));
-            }
-            off += 6404;
-            i++;
-            y = mx + 1;
-        } while (i < *(int *)p);
-    }
-    f_04639c(it);
-    return 1;
-}
-
-
-/* @draft 0x047f7c us f_047f7c
-   WHAT IT DOES: scaled variant of the clip-record text drawer: unless x exceeds 480, loads (or reuses the cached) clip record, then for each group of 16-byte entries scales each entry's width by sx and height by sy, advances a running x by the scaled width plus the gap to the next entry, and draws it with f_0463a4; the next group starts one row below the running maximum bottom; returns 1 on success, 0 otherwise.
-   Remaining difference: volatile locals only approximate the retail stack-resident variables; unwritten stack slots of the f_0463a4 call passed as zero. */
-int f_047f7c(char *s0, int x, int y, int key, int k2, int *tbl0, float sx, float sy, float r, float g, float b, float a) {
-    char *volatile s = s0; int *volatile tbl = tbl0;
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *volatile p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    int mx = 0;
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    int i = 0;
-    if (*(int *)p > 0) {
-        int off = 0;
-        int vy = ((short *)p)[5];
-        do {
-            char *gb = p + off;
-            int n = *(int *)(gb + 4);
-            int curx = ((short *)gb)[4];
-            int Y1 = vy + y;
-            if (n > 0) {
-                char *e = gb;
-                int j = 0;
-                do {
-                    int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-                    int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-                    int q = a1 / 1000;
-                    if (q != cur) {
-                        cur = q;
-                        f_04639c(it);
-                        f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-                    }
-                    int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-                    int dh = r2 - r1, dw = v16 - v12;
-                    int X = curx + x;
-                    int sh = (int)((float)dh * sy), sw = (int)((float)dw * sx);
-                    int Y2 = vy + sh + y;
-                    curx += sw;
-                    int X2 = curx + x;
-                    if (j != n - 1) curx = curx + ((short *)e)[12] - (((short *)e)[4] + dw);
-                    mx = MAX(mx, Y2);
-                    f_0463a4(r, g, b, a, it, X, Y1, -1, v12, r1, X2, Y2, -1, v16, r2, 0, X, X2, 0, 0, Y1, Y2);
-                    j++;
-                    e += 16;
-                } while (j < *(int *)(gb + 4));
-            }
-            off += 6404;
-            i++;
-            y = mx + 1;
-        } while (i < *(int *)p);
-    }
-    f_04639c(it);
-    return 1;
-}
-
-/* @draft 0x048410 us SwgDrawTextFading
-   WHAT IT DOES: like SwgDrawText but fades the alpha: each entry multiplies the running alpha by (lim - t) clamped to 0..D_1a2b14, where t grows by step per entry, before drawing it with f_0463a4; returns 1 on success, 0 otherwise.
-   Remaining difference: volatile locals only approximate the retail stack-resident variables; the argument slots of f_0463a4 the retail leaves unwritten are passed as zero. */
-int SwgDrawTextFading(char *s0, int x, int y, int key, int k2, int *tbl0, float r, float g, float b, float a, float lim, float step) {
-    float t = 0;
-    char *volatile s = s0; int *volatile tbl = tbl0;
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *volatile p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    int mx = 0;
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    volatile int i = 0;
-    if (*(int *)p > 0) {
-        int off = 0;
-        do {
-            if (*(int *)(p + off + 4) > 0) {
-                char *e = p + off;
-                int j = 0;
-                do {
-                    int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-                    int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-                    j++;
-                    int q = a1 / 1000;
-                    if (q != cur) {
-                        cur = q;
-                        f_04639c(it);
-                        f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-                    }
-                    int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-                    int yy = ((short *)e)[5], xx = ((short *)e)[4];
-                    int ex = xx + (v16 - v12) + x;
-                    int ey = yy + (r2 - r1) + y;
-                    mx = MAX(mx, ey);
-                    float f = lim - t;
-                    t += step;
-                    if (f < 0) f = 0;
-                    if (f > D_1a2b14) f = D_1a2b14;
-                    a *= f;
-                    f_0463a4(r, g, b, a, it, xx + x, yy + y, -1, v12, r1, ex, ey, -1, v16, r2, 0, xx + x, ex, 0, 0, yy + y, ey);
-                    e += 16;
-                } while (j < *(int *)(p + off + 4));
-            }
-            off += 6404;
-            i++;
-            y = mx + 1;
-        } while (i < *(int *)p);
-    }
-    f_04639c(it);
-    return 1;
-}
-
-
-/* @draft 0x048838 us f_048838
-   WHAT IT DOES: scaled and fading variant of the clip-record text drawer: like f_047f7c, but before drawing each entry multiplies the running alpha by (lim - t) clamped to 0..D_1a2b18, with t growing by step per entry; returns 1 on success, 0 otherwise.
-   Remaining difference: volatile locals only approximate the retail stack-resident variables; unwritten stack slots of the f_0463a4 call passed as zero. */
-int f_048838(char *s0, int x, int y, int key, int k2, int *tbl0, float sx, float sy, float r, float g, float b, float a, float lim, float step) {
-    float t = 0;
-    char *volatile s = s0; int *volatile tbl = tbl0;
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *volatile p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    int mx = 0;
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    int i = 0;
-    if (*(int *)p > 0) {
-        int off = 0;
-        int vy = ((short *)p)[5];
-        do {
-            char *gb = p + off;
-            int n = *(int *)(gb + 4);
-            int curx = ((short *)gb)[4];
-            int Y1 = vy + y;
-            if (n > 0) {
-                char *e = gb;
-                int j = 0;
-                do {
-                    int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-                    int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-                    int q = a1 / 1000;
-                    if (q != cur) {
-                        cur = q;
-                        f_04639c(it);
-                        f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-                    }
-                    int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-                    int dh = r2 - r1, dw = v16 - v12;
-                    int X = curx + x;
-                    int sh = (int)((float)dh * sy), sw = (int)((float)dw * sx);
-                    int Y2 = vy + sh + y;
-                    curx += sw;
-                    int X2 = curx + x;
-                    if (j != n - 1) curx = curx + ((short *)e)[12] - (((short *)e)[4] + dw);
-                    mx = MAX(mx, Y2);
-                    float f = lim - t;
-                    if (f < 0) f = 0;
-                    if (f > D_1a2b18) f = D_1a2b18;
-                    a *= f;
-                    t += step;
-                    f_0463a4(r, g, b, a, it, X, Y1, -1, v12, r1, X2, Y2, -1, v16, r2, 0, X, X2, 0, 0, Y1, Y2);
-                    j++;
-                    e += 16;
-                } while (j < *(int *)(gb + 4));
-            }
-            off += 6404;
-            i++;
-            y = mx + 1;
-        } while (i < *(int *)p);
-    }
-    f_04639c(it);
-    return 1;
-}
-
-/* @draft 0x048d1c us SwgDrawTextScrolling
-   WHAT IT DOES: scrolling clipped text: unless x exceeds 480, loads (or reuses the cached) clip record, measures the total width of its entries plus pad, wraps the scroll float at *scroll into (-width, 0], and draws each 16-byte entry with f_0463a4 shifted by x plus the scroll, wrapping it around the width and clipping it against the window [x, x + k2) (entries wholly outside are skipped); returns 1 on success, 0 otherwise.
-   Remaining difference: unwritten stack slots of the f_0463a4 call passed as zero; the retail keeps the four rectangle values in stack slots. */
-int SwgDrawTextScrolling(char *s, int x, int y, int key, int k2, int pad, int *tbl, float *scroll, float r, float g, float b, float a) {
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    float sc = *scroll;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    int n = *(int *)(p + 4);
-    int fx0 = ((short *)p)[4];
-    short *last = (short *)(p + n * 16 - 16);
-    int vy = last[7];
-    int W = (last[4] - fx0) + (last[8] - last[6]) + pad;
-    if (sc > 0) { sc -= (float)W; *scroll = sc; }
-    if (sc < (float)-W) { sc += (float)W; *scroll = sc; }
-    if (n > 0) {
-        char *e = p;
-        for (int j = 0; j < *(int *)(p + 4); j++, e += 16) {
-            int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-            int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-            int q = a1 / 1000;
-            if (q != cur) {
-                cur = q;
-                f_04639c(it);
-                f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-            }
-            int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-            int X = (int)((float)(((short *)e)[4] + x) + sc);
-            if (X < x - (v16 - v12)) X = X + W;
-            else if (x + W < X) X = X - W;
-            int X2 = (v16 - v12) + X;
-            int Y1 = vy + y, Y2 = (r2 - r1) + vy + y;
-            if (X2 < x) continue;
-            if (x + k2 < X) continue;
-            if (X < x) { v12 = v12 + (x - X); X = x; }
-            if (x + k2 < X2) { v16 = v16 - (X2 - x - k2); X2 = x + k2; }
-            f_0463a4(r, g, b, a, it, X, Y1, -1, v12, r1, X2, Y2, -1, v16, r2, 0, X, X2, 0, 0, Y1, Y2);
-        }
-    }
-    f_04639c(it);
-    return 1;
-}
-
-/* @draft 0x049188 us SwgDrawTextScrollingLine
-   WHAT IT DOES: scrolling clipped text: unless x exceeds 480, loads (or reuses the cached) clip record, measures the total width of its entries (the vertical origin comes from the first entry) plus pad, wraps the scroll float at *scroll into (-width, 0], and draws each 16-byte entry with f_0463a4 shifted by x plus the scroll , wrapping it around the width and clipping it against the window [L, L + k2) (entries wholly outside are skipped); returns 1 on success, 0 otherwise.
-   Remaining difference: unwritten stack slots of the f_0463a4 call passed as zero; the retail keeps the four rectangle values in stack slots. */
-int SwgDrawTextScrollingLine(char *s, int x, int y, int key, int L, int k2, int pad, int *tbl, float *scroll, float r, float g, float b, float a) {
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    float sc = *scroll;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    int n = *(int *)(p + 4);
-    int fx0 = ((short *)p)[4];
-    short *last = (short *)(p + n * 16 - 16);
-    int vy = ((short *)p)[5];
-    int W = (last[4] - fx0) + (last[8] - last[6]) + pad;
-    if (sc > 0) { sc -= (float)W; *scroll = sc; }
-    if (sc < (float)-W) { sc += (float)W; *scroll = sc; }
-    if (n > 0) {
-        char *e = p;
-        for (int j = 0; j < *(int *)(p + 4); j++, e += 16) {
-            int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-            int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-            int q = a1 / 1000;
-            if (q != cur) {
-                cur = q;
-                f_04639c(it);
-                f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-            }
-            int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-            int X = (int)((float)(((short *)e)[4] + x) + sc);
-            if (X < x - (v16 - v12)) X = X + W;
-            else if (x + W < X) X = X - W;
-            int X2 = (v16 - v12) + X;
-            int Y1 = vy + y, Y2 = (r2 - r1) + vy + y;
-            if (X2 < L) continue;
-            if (L + k2 < X) continue;
-            if (X < L) { v12 = v12 + (L - X); X = L; }
-            if (L + k2 < X2) { v16 = v16 - (X2 - L - k2); X2 = L + k2; }
-            f_0463a4(r, g, b, a, it, X, Y1, -1, v12, r1, X2, Y2, -1, v16, r2, 0, X, X2, 0, 0, Y1, Y2);
-        }
-    }
-    f_04639c(it);
-    return 1;
-}
-
-/* @draft 0x049600 us f_049600
-   WHAT IT DOES: scaled scrolling clipped text: like SwgDrawTextScrolling but the entry widths are scaled by sx and heights by sy (the total width, positions and clip adjustments all use the scaled values; the vertical origin comes from the first entry), wrapping the scroll float at *scroll and clipping each entry against [x, x + k2) before drawing it with f_0463a4; returns 1 on success, 0 otherwise.
-   Remaining difference: unwritten stack slots of the f_0463a4 call passed as zero. */
-int f_049600(char *s, int x, int y, int key, int k2, int pad, int *tbl, float *scroll, float sx, float sy, float r, float g, float b, float a) {
-    void *o = *(void **)s;
-    int it[4];
-    if (x > 480) return 0;
-    int idx = *(int *)(s + 20);
-    char *p = *(char **)(s + 24) + idx * 0xaf20;
-    *(int *)(s + 8) = *(int *)(s + 828 + idx * 4);
-    if (key != *(int *)(s + 28 + idx * 4) || *(int *)(s + 748 + idx * 4) != k2 || *(unsigned char *)(s + 908)) {
-        int h = f_07dacc(o, key, (int)p, k2);
-        *(int *)(s + 8) = h;
-        if (h == -1) return 0;
-        idx = *(int *)(s + 20);
-        *(int *)(s + 828 + idx * 4) = h;
-        *(int *)(s + 28 + idx * 4) = key;
-        *(int *)(s + 748 + idx * 4) = k2;
-    }
-    *(unsigned char *)(s + 908) = 0;
-    *(int *)(s + 20) = (idx + 1 < 20) ? idx + 1 : 0;
-    float sc = *scroll;
-    f_046620(it, -1);
-    int cur = *(int *)(s + 8);
-    f_04637c(it, (void *)tbl[*(int *)(s + 8)]);
-    int n = *(int *)(p + 4);
-    int fx0 = ((short *)p)[4];
-    short *last = (short *)(p + n * 16 - 16);
-    int vy = ((short *)p)[5];
-    int W = (int)((float)((last[4] - fx0) + (last[8] - last[6])) * sx) + pad;
-    if (sc > 0) { sc -= (float)W; *scroll = sc; }
-    if (sc < (float)-W) { sc += (float)W; *scroll = sc; }
-    if (n > 0) {
-        char *e = p;
-        for (int j = 0; j < *(int *)(p + 4); j++, e += 16) {
-            int a1 = ((short *)e)[7], a2 = ((short *)e)[9];
-            int v12 = ((short *)e)[6], v16 = ((short *)e)[8];
-            int q = a1 / 1000;
-            if (q != cur) {
-                cur = q;
-                f_04639c(it);
-                f_04637c(it, (void *)tbl[*(int *)(s + 8) + q * 10]);
-            }
-            int r1 = a1 - a1 / 1000 * 1000, r2 = a2 - a2 / 1000 * 1000;
-            int X = (int)((float)(((short *)e)[4] - fx0) * sx + (float)fx0) + x;
-            X = (int)((float)X + sc);
-            if ((float)X < (float)x - (float)(v16 - v12) * sx) X = X + W;
-            else if (x + W < X) X = X - W;
-            int X2 = (int)((float)(v16 - v12) * sx) + X;
-            int Y1 = vy + y, Y2 = vy + (int)((float)(r2 - r1) * sy) + y;
-            if (X2 < x) continue;
-            if (x + k2 < X) continue;
-            if (X < x) { v12 = v12 + (int)((float)(x - X) / sx); X = x; }
-            if (x + k2 < X2) { v16 = v16 - (int)((float)(X2 - x - k2) / sx); X2 = x + k2; }
-            f_0463a4(r, g, b, a, it, X, Y1, -1, v12, r1, X2, Y2, -1, v16, r2, 0, X, X2, 0, 0, Y1, Y2);
-        }
-    }
-    f_04639c(it);
-    return 1;
-}
-
-/* @draft 0x049fcc us f_049fcc
-   WHAT IT DOES: appends a transformed textured quad to the 172-byte entry array at s+28 (count at s+32): if the array is missing it only bumps the count; otherwise it looks up the source's 12-byte rectangle record, transforms its four corners with the 2x3 matrix at m, fills the four 20-byte vertices (texture coordinates, packed colour from m[16..19], depth, positions), stores the scaled bounding-box columns, the texture handle, clears the state fields, sets the mode byte and bumps the count. */
-#define EN(T, o) Y<T>(Y<char *>(s, 28) + Y<int>(s, 32) * 172, o)
-void f_049fcc(char *s, char *src, float *m) {
-    if (!Y<int>(s, 28)) {
-        Y<int>(s, 32) += 1;
-        return;
-    }
-    char *own = Y<char *>(s, 4);
-    short *rec = (short *)(Y<char *>(own, 40) + Y<int>(src, 12) * 12);
-    int hh = rec[3], ww = rec[2];
-    float fa = (float)ww, fb = (float)hh;
-    float x0 = m[12], x1 = fa * m[0] + m[12], x2 = fa * m[0] + fb * m[4] + m[12], x3 = fb * m[4] + m[12];
-    float y0 = m[13], y1 = fa * m[1] + m[13], y2 = fa * m[1] + fb * m[5] + m[13], y3 = fb * m[5] + m[13];
-    int uv[8];
-    float col[4];
-    uv[1] = ww; uv[2] = ww; uv[0] = 0; uv[3] = 0; uv[4] = 0; uv[5] = 0;
-    uv[6] = hh; uv[7] = hh;
-    col[0] = m[16]; col[1] = m[17]; col[2] = m[18]; col[3] = m[19];
-    int *tex = Y<int *>(own, 240);
-    EN(char, 164) = 0;
-    EN(int, 156) = 0;
-    EN(int, 132) = 0;
-    EN(int, 124) = tex[Y<int>(src, 12)];
-    EN(float, 92) = x0; EN(float, 96) = x1; EN(float, 100) = x3; EN(float, 104) = x2;
-    EN(float, 8) = x0; EN(float, 28) = x1; EN(float, 48) = x3; EN(float, 68) = x2;
-    EN(float, 108) = y0; EN(float, 112) = y1; EN(float, 116) = y3; EN(float, 120) = y2;
-    EN(float, 12) = y0; EN(float, 32) = y1; EN(float, 52) = y3; EN(float, 72) = y2;
-    float lo = x0;
-    if (x1 < lo) lo = x1;
-    if (x2 < lo) lo = x2;
-    if (x3 < lo) lo = x3;
-    EN(int, 80) = (int)(lo * D_1a2b20);
-    float hi = x0;
-    if (hi < x1) hi = x1;
-    if (hi < x2) hi = x2;
-    if (hi < x3) hi = x3;
-    EN(int, 84) = (int)((hi + D_1a2b24) * D_1a2b20);
-    EN(float, 76) = D_1a2b28; EN(float, 16) = D_1a2b28; EN(float, 36) = D_1a2b28; EN(float, 56) = D_1a2b28;
-    EN(unsigned short, 0) = uv[0]; EN(unsigned short, 40) = uv[3]; EN(unsigned short, 20) = uv[1];
-    EN(unsigned short, 2) = uv[4]; EN(unsigned short, 60) = uv[2]; EN(unsigned short, 22) = uv[5];
-    EN(unsigned short, 42) = uv[7]; EN(unsigned short, 62) = uv[6];
-    unsigned c = cvq(col[0]) & 0xff;
-    c |= (cvq(col[1]) & 0xff) << 8;
-    c |= (cvq(col[2]) & 0xff) << 16;
-    c |= cvq(col[3]) << 24;
-    EN(unsigned, 88) = c;
-    int mi = (int)m[3];
-    EN(unsigned, 4) = EN(unsigned, 88);
-    EN(unsigned, 24) = EN(unsigned, 88);
-    EN(unsigned, 44) = EN(unsigned, 88);
-    EN(unsigned, 64) = EN(unsigned, 88);
-    EN(int, 128) = mi;
-    EN(char, 136) = 1;
-    EN(int, 140) = 0;
-    EN(char, 137) = 0;
-    EN(int, 148) = 0;
-    EN(int, 144) = 0;
-    EN(int, 152) = 0;
-    EN(int, 168) = 0;
-    Y<int>(s, 32) += 1;
-}
-#undef EN
 
 /* @draft 0x04b9c4 us f_04b9c4
    WHAT IT DOES: builds a player movie instance from an SWG file image: rejects a missing or invalid file (printing the NotSWGFILE message), allocates the parser state and the three always-new holder objects, creates the 332-byte movie object with f_15b170, builds a 400-byte extension record when the movie flags say so, attaches a 68-byte text-style record when the named clip is found, resolves the array of texture handles through FindTextureInfo and stores the movie, the handle array and the extra argument into the owner; returns 1.
@@ -16088,5 +15221,670 @@ void f_04f874(Variable *self, Variable *source) {
         }
     }
 }
+}
+}
+
+/* ---- swgText: the text drawers ----
+   A drawer keeps the last twenty laid-out texts. f_07dacc lays a text out into a TextRecord: groups (lines) of glyphs, each
+   with its place, its corner in the font texture and the texture's number in the thousands of the v coordinate. Every
+   drawer walks the glyphs and hands two opposite corners to f_0463a4. */
+#undef W
+#undef B
+#undef FLD
+#undef DBL
+namespace swgText {
+struct Glyph { short x, y, u0, v0, u1, v1; int w12; };                      /* 16 bytes */
+struct TextGroup { int count; Glyph glyph[400]; };                          /* 6404 bytes */
+struct TextRecord { int groups; TextGroup group[7]; };                      /* 0xaf20 bytes */
+struct TextDrawer {
+    void *source;
+    int w4;
+    int page;               /* +8, first texture of the text in hand */
+    int w12, w16;
+    int next;               /* +20, slot of the ring of kept texts */
+    TextRecord *records;    /* +24 */
+    int key[20];            /* +28 */
+    char pad108[640];
+    int width[20];          /* +748 */
+    int pages[20];          /* +828 */
+    unsigned char dirty;    /* +908 */
+};
+struct SpriteVertex { unsigned short u, v, x, y, z; } __attribute__((packed));
+void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
+extern "C" {
+void SendTextureToGe(int, int);
+void f_1181c0(unsigned);
+void GuDrawArray(int, int, int, int, void *);
+void f_046620(void *, int);
+void f_04637c(void *, int);
+void f_04639c(void *);
+int f_07dacc(void *source, int key, TextRecord *rec, int width);
+
+/* @draft 0x0455e8 us f_0455e8
+   WHAT IT DOES: draws a textured quad: unless the texture number is -1, sends the texture, fills four 10-byte vertices (texture coordinate and position as halfwords) in the frame buffer memory, sets the colour packed from four floats and draws them as a strip.
+   HOW: packed halfword vertices, so every store is two byte stores; the vertices come in as corners 0, 1, 3, 2.
+   entry: a1.. = x, y, z, u, v of each corner, then the texture number, $f12-$f15 = colour; exit: v0 = 0 */
+int f_0455e8(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1, int z1, int u1, int v1, int x3, int y3, int z3, int u3, int v3, int x2, int y2, int z2, int u2, int v2, int texture, float r, float g, float b, float a) {
+    if (texture != -1) {
+        unsigned colour = (ChannelToByte(r) & 0xff) | (ChannelToByte(g) & 0xff) << 8 | (ChannelToByte(b) & 0xff) << 16 | ChannelToByte(a) << 24;
+        SendTextureToGe(texture, 0);
+        SpriteVertex *vertex = (SpriteVertex *)AllocFrameData(4 * sizeof(SpriteVertex));
+        vertex[0].x = x0; vertex[1].x = x1; vertex[2].x = x2; vertex[3].x = x3;
+        vertex[0].y = y0; vertex[1].y = y1; vertex[2].y = y2; vertex[3].y = y3;
+        vertex[0].z = z0; vertex[1].z = z1; vertex[2].z = z2; vertex[3].z = z3;
+        vertex[0].u = u0; vertex[1].u = u1; vertex[2].u = u2; vertex[3].u = u3;
+        vertex[0].v = v0; vertex[1].v = v1; vertex[2].v = v2; vertex[3].v = v3;
+        f_1181c0(colour);
+        GuDrawArray(4, 0x800102, 4, 0, vertex);
+    }
+    return 0;
+}
+
+/* @draft 0x0463a4 us f_0463a4
+   WHAT IT DOES: draws a glyph as a sprite of two corners: nothing when it lies right of the screen or ends left of it; otherwise packs the colour from four floats, fills two 10-byte vertices in the frame buffer memory, sets the colour and draws them.
+   entry: a1.. = x, y, z, u, v of each corner, $f12-$f15 = colour; exit: v0 = 0 */
+int f_0463a4(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1, int z1, int u1, int v1, float r, float g, float b, float a) {
+    if ((x0 > 480) | (x1 < 0)) return 0;
+    unsigned colour = (ChannelToByte(r) & 0xff) | (ChannelToByte(g) & 0xff) << 8 | (ChannelToByte(b) & 0xff) << 16 | ChannelToByte(a) << 24;
+    SpriteVertex *vertex = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
+    vertex[0].x = x0; vertex[1].x = x1;
+    vertex[0].y = y0; vertex[1].y = y1;
+    vertex[0].z = z0; vertex[1].z = z1;
+    vertex[0].u = u0; vertex[1].u = u1;
+    vertex[0].v = v0; vertex[1].v = v1;
+    f_1181c0(colour);
+    GuDrawArray(6, 0x800102, 2, 0, vertex);
+    return 0;
+}
+
+/* the opening every drawer shares: find the text among the kept ones or lay it out, and move the ring on */
+#define TEXT_RECORD(rec, width_) \
+    void *source = self->source; \
+    if (x > 480) return 0; \
+    int slot = self->next; \
+    TextRecord *rec = self->records + slot; \
+    self->page = self->pages[slot]; \
+    if (key != self->key[slot] || self->width[slot] != width_ || self->dirty) { \
+        int page = f_07dacc(source, key, rec, width_); \
+        self->page = page; \
+        if (page == -1) return 0; \
+        slot = self->next; \
+        self->pages[slot] = page; \
+        self->key[slot] = key; \
+        self->width[slot] = width_; \
+    } \
+    self->dirty = 0; \
+    self->next = slot + 1; \
+    if (self->next >= 20) self->next = 0
+/* a glyph's texture corners; the thousands of v number the texture, which is sent when it changes */
+#define GLYPH_TEXTURE(g) \
+    u[0] = (g).u0; u[1] = (g).u1; \
+    v[0] = (g).v0; v[1] = (g).v1; \
+    int number = v[0] / 1000; \
+    if (number != current) { \
+        current = number; \
+        f_04639c(state); \
+        f_04637c(state, textures[self->page + number * 10]); \
+    } \
+    v[0] %= 1000; v[1] %= 1000
+#define DRAW_GLYPH(alpha) \
+    f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, alpha)
+#define LOWER(a, b) ((a) > (b) ? (a) : (b))
+
+/* @draft 0x046de0 us SwgDrawTextCentred
+   WHAT IT DOES: draws a text with each line centred on x: sums the line's glyph widths, starts half of that left of x and draws the glyphs; the next line starts one row below the lowest glyph so far (an empty line keeps the row before). Returns 1, or 0 when x is off the screen or the text cannot be laid out.
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0, previous = 0;
+    f_04637c(state, textures[self->page]);
+    for (i = 0; i < rec->groups; i++) {
+        int length = 0;
+        for (j = 0; j < rec->group[i].count; j++) {
+            u[0] = rec->group[i].glyph[j].u0;
+            u[1] = rec->group[i].glyph[j].u1;
+            length += u[1] - u[0];
+        }
+        int left = x - length / 2;
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            px[0] = rec->group[i].glyph[j].x + left;
+            py[0] = rec->group[i].glyph[j].y + y;
+            px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + left;
+            py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
+            bottom = LOWER(bottom, py[1]);
+            DRAW_GLYPH(a);
+        }
+        if (bottom == 0) bottom = previous;
+        y = bottom + 1;
+        previous = bottom;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x047248 us SwgDrawTextScaled
+   WHAT IT DOES: as SwgDrawTextCentred with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
+   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0, previous = 0;
+    f_04637c(state, textures[self->page]);
+    int top = rec->group[0].glyph[0].y;
+    for (i = 0; i < rec->groups; i++) {
+        float length = 0;
+        int at = rec->group[i].glyph[0].x;
+        for (j = 0; j < rec->group[i].count; j++) {
+            u[0] = rec->group[i].glyph[j].u0;
+            u[1] = rec->group[i].glyph[j].u1;
+            length += (u[1] - u[0]) * sx;
+        }
+        float left = x - length * 0.5f;
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            if (j == rec->group[i].count - 1) {
+                px[0] = (int)(at + left);
+                py[0] = top + y;
+                py[1] = top + (int)((v[1] - v[0]) * sy) + y;
+                at += (int)((u[1] - u[0]) * sx);
+                px[1] = (int)(at + left);
+            } else {
+                px[0] = (int)(at + left);
+                py[0] = top + y;
+                py[1] = top + (int)((v[1] - v[0]) * sy) + y;
+                at += (int)((u[1] - u[0]) * sx);
+                px[1] = (int)(at + left);
+                at = at + rec->group[i].glyph[j + 1].x - (rec->group[i].glyph[j].x + (u[1] - u[0]));
+            }
+            bottom = LOWER(bottom, py[1]);
+            DRAW_GLYPH(a);
+        }
+        if (bottom == 0) bottom = previous;
+        y = bottom + 1;
+        previous = bottom;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x0477b0 us SwgDrawText
+   WHAT IT DOES: draws a text at x, y: lays it out or takes it from the ring of kept ones, then draws each line's glyphs; the next line starts one row below the lowest glyph so far. Returns 1, or 0 when x is off the screen or the text cannot be laid out.
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0;
+    f_04637c(state, textures[self->page]);
+    for (i = 0; i < rec->groups; i++) {
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            px[0] = rec->group[i].glyph[j].x + x;
+            py[0] = rec->group[i].glyph[j].y + y;
+            px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
+            py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
+            bottom = LOWER(bottom, py[1]);
+            DRAW_GLYPH(a);
+        }
+        y = bottom + 1;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x047b84 us f_047b84
+   WHAT IT DOES: as SwgDrawText with an x offset for each line.
+   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn */
+int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, int *textures, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0;
+    f_04637c(state, textures[self->page]);
+    for (i = 0; i < rec->groups; i++) {
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            px[0] = rec->group[i].glyph[j].x + x + offsets[i];
+            py[0] = rec->group[i].glyph[j].y + y;
+            px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x + offsets[i];
+            py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
+            bottom = LOWER(bottom, py[1]);
+            DRAW_GLYPH(a);
+        }
+        y = bottom + 1;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* the scaled place of a glyph and the running x behind it; the last glyph of a line has no gap after it */
+#define SCALED_CORNERS() \
+    if (j == rec->group[i].count - 1) { \
+        px[0] = at + x; \
+        py[0] = top + y; \
+        py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
+        at += (int)((u[1] - u[0]) * sx); \
+        px[1] = at + x; \
+    } else { \
+        px[0] = at + x; \
+        py[0] = top + y; \
+        py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
+        at += (int)((u[1] - u[0]) * sx); \
+        px[1] = at + x; \
+        at = at + rec->group[i].glyph[j + 1].x - (rec->group[i].glyph[j].x + (u[1] - u[0])); \
+    }
+
+/* @draft 0x047f7c us f_047f7c
+   WHAT IT DOES: as SwgDrawText with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
+   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0;
+    f_04637c(state, textures[self->page]);
+    int top = rec->group[0].glyph[0].y;
+    for (i = 0; i < rec->groups; i++) {
+        int at = rec->group[i].glyph[0].x;
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            SCALED_CORNERS();
+            bottom = LOWER(bottom, py[1]);
+            DRAW_GLYPH(a);
+        }
+        y = bottom + 1;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x048410 us SwgDrawTextFading
+   WHAT IT DOES: as SwgDrawText with an alpha that fades along the text: each glyph multiplies it by (from - t), kept in 0..1, and t grows by step for every glyph.
+   entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn */
+int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a, float from, float step) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0;
+    float t = 0;
+    f_04637c(state, textures[self->page]);
+    for (i = 0; i < rec->groups; i++) {
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            px[0] = rec->group[i].glyph[j].x + x;
+            py[0] = rec->group[i].glyph[j].y + y;
+            px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
+            py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
+            bottom = LOWER(bottom, py[1]);
+            float fade = from - t;
+            if (fade < 0.0f) fade = 0.0f;
+            if (fade > 1.0f) fade = 1.0f;
+            a *= fade;
+            DRAW_GLYPH(a);
+            t += step;
+        }
+        y = bottom + 1;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x048838 us f_048838
+   WHAT IT DOES: as f_047f7c (scaled) with SwgDrawTextFading's fading alpha.
+   entry: as SwgDrawText with $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn */
+int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a, float from, float step) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int current = self->page;
+    f_046620(state, -1);
+    int bottom = 0;
+    float t = 0;
+    f_04637c(state, textures[self->page]);
+    int top = rec->group[0].glyph[0].y;
+    for (i = 0; i < rec->groups; i++) {
+        int at = rec->group[i].glyph[0].x;
+        for (j = 0; j < rec->group[i].count; j++) {
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            SCALED_CORNERS();
+            bottom = LOWER(bottom, py[1]);
+            float fade = from - t;
+            if (fade < 0.0f) fade = 0.0f;
+            if (fade > 1.0f) fade = 1.0f;
+            a *= fade;
+            DRAW_GLYPH(a);
+            t += step;
+        }
+        y = bottom + 1;
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x048d1c us SwgDrawTextScrolling
+   WHAT IT DOES: draws one line that scrolls round and round in a window: the scroll is kept between minus the line's length (with a gap) and 0, each glyph is wrapped by that length and cut at the window's edges, and glyphs outside are left out. Returns 1, or 0 when x is off the screen or the text cannot be laid out.
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn */
+int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    float shift = *scroll;
+    int current = self->page;
+    f_046620(state, -1);
+    f_04637c(state, textures[self->page]);
+    int count = rec->group->count;
+    int length = (rec->group->glyph[count - 1].x - rec->group->glyph[0].x) + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0) + gap;
+    int top = rec->group->glyph[0].y;
+    if (shift > 0) { shift -= length; *scroll = shift; }
+    if (shift < -length) { shift += length; *scroll = shift; }
+    for (int j = 0; j < rec->group->count; j++) {
+        GLYPH_TEXTURE(rec->group->glyph[j]);
+        px[0] = (int)(rec->group->glyph[j].x + x + shift);
+        if (px[0] < x - (u[1] - u[0])) px[0] += length;
+        else if (px[0] > x + length) px[0] -= length;
+        py[0] = top + y;
+        px[1] = u[1] - u[0] + px[0];
+        py[1] = top + (v[1] - v[0]) + y;
+        if (px[1] < x || px[0] > x + width) continue;
+        if (px[0] < x) { u[0] += x - px[0]; px[0] = x; }
+        if (px[1] > x + width) { u[1] -= px[1] - x - width; px[1] = x + width; }
+        DRAW_GLYPH(a);
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x049188 us SwgDrawTextScrollingLine
+   WHAT IT DOES: as SwgDrawTextScrolling with a window whose left edge is given apart from the text's x.
+   entry: as SwgDrawTextScrolling with t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll; exit: v0 = 1 when drawn */
+int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    float shift = *scroll;
+    int current = self->page;
+    f_046620(state, -1);
+    f_04637c(state, textures[self->page]);
+    int count = rec->group->count;
+    int length = (rec->group->glyph[count - 1].x - rec->group->glyph[0].x) + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0) + gap;
+    int top = rec->group->glyph[0].y;
+    if (shift > 0) { shift -= length; *scroll = shift; }
+    if (shift < -length) { shift += length; *scroll = shift; }
+    for (int j = 0; j < rec->group->count; j++) {
+        GLYPH_TEXTURE(rec->group->glyph[j]);
+        px[0] = (int)(rec->group->glyph[j].x + x + shift);
+        if (px[0] < x - (u[1] - u[0])) px[0] += length;
+        else if (px[0] > x + length) px[0] -= length;
+        py[0] = top + y;
+        px[1] = u[1] - u[0] + px[0];
+        py[1] = top + (v[1] - v[0]) + y;
+        if (px[1] < left || px[0] > left + width) continue;
+        if (px[0] < left) { u[0] += left - px[0]; px[0] = left; }
+        if (px[1] > left + width) { u[1] -= px[1] - left - width; px[1] = left + width; }
+        DRAW_GLYPH(a);
+    }
+    f_04639c(state);
+    return 1;
+}
+
+/* @draft 0x049600 us f_049600
+   WHAT IT DOES: as SwgDrawTextScrolling with the glyphs scaled by sx and sy; the parts cut off at the window's edges are scaled back into the texture.
+   entry: as SwgDrawTextScrolling with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float sx, float sy, float r, float g, float b, float a) {
+    TEXT_RECORD(rec, width);
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    float shift = *scroll;
+    int current = self->page;
+    f_046620(state, -1);
+    f_04637c(state, textures[self->page]);
+    int count = rec->group->count;
+    int length = (int)(((rec->group->glyph[count - 1].x - rec->group->glyph[0].x) + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0)) * sx) + gap;
+    int top = rec->group->glyph[0].y;
+    if (shift > 0) { shift -= length; *scroll = shift; }
+    if (shift < -length) { shift += length; *scroll = shift; }
+    for (int j = 0; j < rec->group->count; j++) {
+        GLYPH_TEXTURE(rec->group->glyph[j]);
+        px[0] = (int)((rec->group->glyph[j].x - rec->group->glyph[0].x) * sx + rec->group->glyph[0].x) + x;
+        px[0] = (int)(px[0] + shift);
+        if (px[0] < x - (u[1] - u[0]) * sx) px[0] += length;
+        else if (px[0] > x + length) px[0] -= length;
+        py[0] = top + y;
+        px[1] = (int)((u[1] - u[0]) * sx) + px[0];
+        py[1] = top + (int)((v[1] - v[0]) * sy) + y;
+        if (px[1] < x || px[0] > x + width) continue;
+        if (px[0] < x) { u[0] += (int)((x - px[0]) / sx); px[0] = x; }
+        if (px[1] > x + width) { u[1] -= (int)((px[1] - x - width) / sx); px[1] = x + width; }
+        DRAW_GLYPH(a);
+    }
+    f_04639c(state);
+    return 1;
+}
+#undef TEXT_RECORD
+#undef GLYPH_TEXTURE
+#undef DRAW_GLYPH
+#undef SCALED_CORNERS
+#undef LOWER
+#define LOWER(a, b) ((a) > (b) ? (a) : (b))
+
+/* @draft 0x04699c us f_04699c
+   WHAT IT DOES: draws a text that is already laid out, as SwgDrawText does once it has the record.
+   entry: a0 = unused, a1/a2 = x, y, a3 = record, t0 = first texture, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 */
+int f_04699c(void *unused, int x, int y, TextRecord *rec, int page, int *textures, float r, float g, float b, float a) {
+    int px[2], py[2], u[2], v[2];
+    int state[4];
+    int i, j;
+    int bottom = 0;
+    f_046620(state, -1);
+    f_04637c(state, textures[page]);
+    int current = page;
+    for (i = 0; i < rec->groups; i++) {
+        for (j = 0; j < rec->group[i].count; j++) {
+            u[0] = rec->group[i].glyph[j].u0;
+            u[1] = rec->group[i].glyph[j].u1;
+            v[0] = rec->group[i].glyph[j].v0;
+            v[1] = rec->group[i].glyph[j].v1;
+            int number = v[0] / 1000;
+            if (number != current) {
+                current = number;
+                f_04639c(state);
+                f_04637c(state, textures[page + number * 10]);
+            }
+            v[0] %= 1000;
+            v[1] %= 1000;
+            px[0] = rec->group[i].glyph[j].x + x;
+            py[0] = rec->group[i].glyph[j].y + y;
+            px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
+            py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
+            bottom = LOWER(bottom, py[1]);
+            f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
+        }
+        y = bottom + 1;
+    }
+    f_04639c(state);
+    return 1;
+}
+#undef LOWER
+
+/* the list of quads a movie draws in one pass: 172 bytes each, with the 64-pixel columns the quad covers */
+struct QuadVertex { unsigned short u, v; unsigned colour; float x, y, z; };
+struct Quad {
+    QuadVertex vertex[4];
+    int firstColumn, lastColumn;    /* +80 */
+    unsigned colour;                /* +88 */
+    float x[4], y[4];               /* +92, +108 */
+    int texture;                    /* +124 */
+    int depth;                      /* +128 */
+    int palette;                    /* +132 */
+    bool visible, clipped;          /* +136 */
+    int clip[4];                    /* +140 */
+    void *effect;                   /* +156 */
+    int effectArgument;             /* +160 */
+    unsigned char kind;             /* +164 */
+    int blend;                      /* +168 */
+};
+struct SpriteSize { int w0; short width, height; int w8; };
+struct SpriteMovie { char pad0[40]; SpriteSize *sprites; char pad44[196]; int *textures; };
+struct QuadList { int w0; SpriteMovie *movie; char pad8[20]; Quad *quads; int count; };
+struct SpriteItem { int w0, w4, w8; int index; };
+extern const float D_1a2b24;    /* 63.0f, read as a variable: retail keeps the sum apart from the scale by 1/64 */
+
+/* @draft 0x049fcc us f_049fcc
+   WHAT IT DOES: adds a sprite to the list of quads: with no list it only counts; otherwise it places the sprite's four corners by the matrix, fills the four vertices with place, texture corner and the colour of the state, notes the 64-pixel columns the quad covers and clears the clip and effect fields.
+   HOW: every field is written through quads[count]: the type of each field decides when retail reads count and quads again (the pointer at +156 and the bools at +136/+137 leave the int count alone, the byte at +164 does not).
+   entry: a0 = list, a1 = sprite item, a2 = drawing state (matrix, then colour at +64); exit: none */
+void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
+    if (!self->quads) {
+        self->count++;
+        return;
+    }
+    SpriteMovie *movie = self->movie;
+    SpriteSize *sprite = &movie->sprites[item->index];
+    float m0 = m[0], m1 = m[1], m4 = m[4], m5 = m[5];
+    float tx = m[12], ty = m[13];
+    int width = sprite->width, height = sprite->height;
+    float fw = (float)width, fh = (float)height;
+    float x[4], y[4];
+    int u[4], v[4];
+    float colour[4];
+    x[0] = tx;
+    y[0] = ty;
+    x[1] = fw * m0 + tx;
+    y[1] = fw * m1 + ty;
+    x[2] = fw * m0 + fh * m4 + tx;
+    y[2] = fw * m1 + fh * m5 + ty;
+    x[3] = fh * m4 + tx;
+    y[3] = fh * m5 + ty;
+    u[0] = 0; v[0] = 0; u[1] = width; v[1] = 0; u[2] = width; v[2] = height; u[3] = 0; v[3] = height;
+    colour[0] = m[16]; colour[1] = m[17]; colour[2] = m[18]; colour[3] = m[19];
+    int *textures = movie->textures;
+#define QUAD self->quads[self->count]
+    QUAD.effect = 0;
+    QUAD.kind = 0;
+    QUAD.palette = 0;
+    QUAD.texture = textures[item->index];
+    QUAD.x[0] = x[0]; QUAD.x[1] = x[1]; QUAD.x[2] = x[3]; QUAD.x[3] = x[2];
+    QUAD.vertex[0].x = x[0]; QUAD.vertex[1].x = x[1]; QUAD.vertex[2].x = x[3]; QUAD.vertex[3].x = x[2];
+    QUAD.y[0] = y[0]; QUAD.y[1] = y[1]; QUAD.y[2] = y[3]; QUAD.y[3] = y[2];
+    QUAD.vertex[0].y = y[0]; QUAD.vertex[1].y = y[1]; QUAD.vertex[2].y = y[3]; QUAD.vertex[3].y = y[2];
+    float edge = x[0];
+    if (x[1] < edge) edge = x[1];
+    if (x[2] < edge) edge = x[2];
+    if (x[3] < edge) edge = x[3];
+    QUAD.firstColumn = (int)(edge * (1.0f / 64.0f));
+    if (edge < x[0]) edge = x[0];
+    if (edge < x[1]) edge = x[1];
+    if (edge < x[2]) edge = x[2];
+    if (edge < x[3]) edge = x[3];
+    QUAD.lastColumn = (int)((edge + D_1a2b24) * (1.0f / 64.0f));
+    QUAD.vertex[3].z = -1.0f; QUAD.vertex[0].z = -1.0f; QUAD.vertex[1].z = -1.0f; QUAD.vertex[2].z = -1.0f;
+    QUAD.vertex[0].u = u[0]; QUAD.vertex[1].u = u[1]; QUAD.vertex[2].u = u[3]; QUAD.vertex[3].u = u[2];
+    QUAD.vertex[0].v = v[0]; QUAD.vertex[1].v = v[1]; QUAD.vertex[2].v = v[3]; QUAD.vertex[3].v = v[2];
+    QUAD.colour = (ChannelToByte(colour[0]) & 0xff) | (ChannelToByte(colour[1]) & 0xff) << 8 | (ChannelToByte(colour[2]) & 0xff) << 16 | ChannelToByte(colour[3]) << 24;
+    QUAD.vertex[0].colour = QUAD.colour;
+    QUAD.vertex[1].colour = QUAD.colour;
+    QUAD.vertex[2].colour = QUAD.colour;
+    QUAD.vertex[3].colour = QUAD.colour;
+    QUAD.visible = true;
+    QUAD.depth = (int)m[3];
+    QUAD.clipped = false;
+    QUAD.clip[0] = 0;
+    QUAD.clip[2] = 0;
+    QUAD.clip[1] = 0;
+    QUAD.clip[3] = 0;
+    QUAD.blend = 0;
+    self->count++;
+#undef QUAD
+}
+
+struct ListState { int texture; int blend; };
+struct TextureCalls { char pad0[220]; unsigned list, palette; };
+unsigned *f_0e7114(unsigned *list, Quad *quad);
+unsigned *f_0e71d4(unsigned *list, Quad *quad);
+unsigned *f_0cb3f4(void *effect, int argument, TextureCalls *texture, unsigned *list);
+TextureCalls *FindTextureInfo(int);
+void *memcpy(void *, const void *, unsigned);
+extern unsigned D_1d2d74, D_1d2d78;
+#define LIST_CALL(address) \
+    *list++ = ((address) >> 24 & 0xf) << 16 | 0x10000000; \
+    *list++ = ((address) & 0xffffff) | 0x0a000000
+
+/* @draft 0x045f8c us f_045f8c
+   WHAT IT DOES: writes one quad's drawing commands into a display list: the effect kinds 1 and 2 first add their own words, a changed blend mode its three words, a changed texture its palette and texture list calls, then the vertices are copied to frame memory and drawn, once inside the quad's clip rectangle or once for each 64-pixel column it covers.
+   HOW: each word is stored through *list++, so the pointer moves after every store; the copy goes to a void pointer, whose alignment is not known, so the block move tests it.
+   entry: a0 = the texture and blend in force, a1 = quad, a2 = texture table, a3 = list; exit: v0 = end of the list */
+unsigned *f_045f8c(ListState *state, Quad *quad, int *textures, unsigned *list) {
+    if (quad->kind == 1) list = f_0e7114(list, quad);
+    else if (quad->kind == 2) list = f_0e71d4(list, quad);
+    if (state->blend != quad->blend) {
+        if (quad->blend == 1) {
+            *list++ = 0xdf0000a2; *list++ = 0xe0000000; *list++ = 0xe10000ff;
+        } else if (quad->blend == 2) {
+            *list++ = 0xdf0002a2; *list++ = 0xe0000000; *list++ = 0xe10000ff;
+        } else {
+            *list++ = 0xdf000032; *list++ = 0xe0000000; *list++ = 0xe1000000;
+        }
+        state->blend = quad->blend;
+    }
+    if (state->texture != quad->texture) {
+        TextureCalls *texture = (TextureCalls *)quad->texture;
+        if (quad->palette) {
+            texture = FindTextureInfo(textures[quad->palette]);
+            if (quad->effect) list = f_0cb3f4(quad->effect, quad->effectArgument, texture, list);
+            if (texture->list) { LIST_CALL(texture->list); }
+            texture = (TextureCalls *)quad->texture;
+        } else {
+            if (quad->effect) list = f_0cb3f4(quad->effect, quad->effectArgument, texture, list);
+            if (texture->list) { LIST_CALL(texture->list); }
+        }
+        if (texture->palette) { LIST_CALL(texture->palette); }
+        state->texture = quad->texture;
+    }
+    void *vertex = AllocFrameData(sizeof(quad->vertex));
+    memcpy(vertex, quad->vertex, sizeof(quad->vertex));
+    *list++ = D_1d2d78;
+    *list++ = ((unsigned)vertex >> 24 & 0xf) << 16 | 0x10000000;
+    unsigned vertexWord = ((unsigned)vertex & 0xffffff) | 0x01000000;
+    if (quad->clipped) {
+        *list++ = quad->clip[0] | quad->clip[1] << 10 | 0xd4000000;
+        *list++ = quad->clip[2] | quad->clip[3] << 10 | 0xd5000000;
+        *list++ = vertexWord;
+        *list++ = D_1d2d74;
+    } else {
+        for (int column = quad->firstColumn; column < quad->lastColumn; column++) {
+            *list++ = column * 64 | 0xd4000000;
+            *list++ = (column * 64 + 63) | 0xd5043c00;
+            *list++ = vertexWord;
+            *list++ = D_1d2d74;
+        }
+    }
+    *list++ = 0xd4000000;
+    *list++ = 0xd5043ddf;
+    return list;
+}
+#undef LIST_CALL
 }
 }
