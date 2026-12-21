@@ -2,6 +2,9 @@
 """Annotated listing of one retail function from the USA BOOT.BIN.
 
     tools/rrdis.py 0xADDR          function starting at ADDR (funcs.csv)
+    tools/rrdis.py --all           list every function into build/rrdis/ADDR.txt; from then on a
+                                   single listing is read from there, unless config/us/*.csv or
+                                   this file is newer
     tools/rrdis.py --selftest      list every function; prove annotations hold
 
 Each line: address, raw word, instruction (decoded with the toolchain's own
@@ -19,6 +22,25 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+SAVED = HERE.parent / 'build' / 'rrdis'
+
+
+def saved(addr):
+    """The listing of addr that --all wrote, or None when there is none or its inputs changed."""
+    f = SAVED / f'{addr:06x}.txt'
+    if not f.exists():
+        return None
+    when = f.stat().st_mtime
+    inputs = [Path(__file__), *(HERE.parent / 'config' / 'us').glob('*.csv')]
+    return f.read_text() if all(i.stat().st_mtime <= when for i in inputs) else None
+
+
+if __name__ == '__main__' and len(sys.argv) == 2 and not sys.argv[1].startswith('-'):
+    text = saved(int(sys.argv[1], 16))
+    if text is not None:
+        sys.stdout.write(text)
+        sys.exit(0)
+
 sys.path[:0] = [str(HERE), str(HERE / 'analysis')]
 from prx import Prx          # noqa: E402
 from allegrex import decode  # noqa: E402
@@ -163,9 +185,21 @@ def selftest():
     return 1 if fails else 0
 
 
+def write_all():
+    lister = Lister()
+    SAVED.mkdir(parents=True, exist_ok=True)
+    for addr in sorted(lister.byaddr):
+        lines, _ = lister.listing(addr)
+        (SAVED / f'{addr:06x}.txt').write_text('\n'.join(lines) + '\n')
+    print(f'{len(lister.funcs)} listings in {SAVED}')
+    return 0
+
+
 def main(argv):
     if argv[1:] == ['--selftest']:
         return selftest()
+    if argv[1:] == ['--all']:
+        return write_all()
     if len(argv) != 2:
         raise SystemExit(__doc__)
     lines, _ = Lister().listing(int(argv[1], 16))
