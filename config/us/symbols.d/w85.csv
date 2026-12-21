@@ -1,0 +1,8 @@
+addr,name,evidence
+0x04b290,SwgMovieStep,"src/system/SwgPlayer.cpp: calls swg::Movie's advance (0x15bd20, adds dt to the clock and plays the whole frames in it) with 1.0"
+0x046d50,SwgCountTextLines,"src/system/SwgPlayer.cpp: lays the message out (0x07dacc) unless it is the one asked last and returns the first word of the layout, which the movie player (0x08bfa8) reads as the number of subtitle lines"
+0x08a9c0,GetMovieState,"src/system/MoviePlayer.cpp: returns the movie state word (1 while a player exists, -1 just after it ended)"
+0x2413ac,g_menuEndRoll,"src/sequence/MenuMovie.cpp: the CEndRoll the main menu creates for movie 8 (constructor 0x088b58), stepped and drawn by StepMovie and freed when the movie ends"
+0x242b78,g_movieFramesPlayed,"src/system/MoviePlayer.cpp: counts the frames the movie step has played; the menu clears it before a movie and lets the player skip only from 30 on"
+0x242b50,g_movieSubtitleMenu,"src/system/MoviePlayer.cpp: the menu object whose text drawer the subtitles are laid out and drawn with; src/sequence/MenuMovie.cpp sets it to the main menu for movie 2 and clears it at the end"
+0x078f20,_ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord,"src/sequence/MenuData.cpp: rebuilds the unlocked car, course and prize tables from the tour progress bytes and the start menu record"

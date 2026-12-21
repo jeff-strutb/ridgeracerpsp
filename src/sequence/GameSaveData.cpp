@@ -182,39 +182,39 @@ public:
     void SetName(const char *name);
 
     int raceSettingWords[2]; /* +12, +16: one member (see 0x01be44) */
-    int m20;
-    int m24[336];
-    int m1368[336];
-    Tri m2712[3][336];
+    int rallyXBonus;
+    int courseRecord[336];
+    int lapRecord[336];
+    Tri courseRecordSectors[3][336];
     int m14808;
-    int m14812;
-    int m14816;
-    int m14820;
-    int m14824;
-    int m14828;
-    int m14832;
-    int m14836;
-    int m14840;
-    int m14844;
-    int m14848;
-    int m14852;
-    int m14856;
-    int m14860;
-    int m14864;
-    int m14868;
-    int m14872[48];
-    int m15064[60];
-    int m15304[28];
-    int m15416[10];
-    int m15456;
-    int m15460;
-    int m15464;
-    int m15468;
-    int m15472;
-    int m15476;
+    int selectedMode;
+    int tourCar;
+    int tourCarColor;
+    int singleRaceCar;
+    int singleRaceCourse;
+    int singleRaceCarColor;
+    int timeAttackCar;
+    int timeAttackCourse;
+    int timeAttackCarColor;
+    int wirelessCar;
+    int wirelessTeam;
+    int wirelessCarColor;
+    int tourNumber;
+    int tourRace;
+    int customTourMinutes;
+    int tourFinishShown[48];
+    int carUnlockShown[60];
+    int courseUnlockShown[28];
+    int distancePrizeShown[10];
+    int tourBgmMenuNo;
+    int singleRaceBgmMenuNo;
+    int timeAttackBgmMenuNo;
+    int wirelessBgmMenuNo;
+    int query12Answered;
+    int gameCompleted;
     int m15480;
-    int m15484[48];
-    int m15676;
+    int tourProgress[48];
+    int bonusUnlocked;
     unsigned int distanceDriven;
     int gamesPlayed;
     int soundVolumeCh1; /* the three sound volumes in percent: ApplySettings sets the sound object's channels 1, 0 and 2 */
@@ -228,8 +228,8 @@ public:
     int padLayout;
     int useMiles;
     int m15732;
-    int m15736;
-    int m15740;
+    int disc;
+    int demo;
     int createdTickHigh;
     int createdTickLow;
     int createdId;
@@ -498,19 +498,19 @@ void Sequence::CGameSaveData::ApplySettings()
    course's rank to the highest. */
 void Sequence::CGameSaveData::UnlockAll()
 {
-    m15676 = 1;
-    m15476 = 1;
-    m15472 = 1;
+    bonusUnlocked = 1;
+    gameCompleted = 1;
+    query12Answered = 1;
     for (int i = 0; i < 48; i++)
-        m14872[i] = 1;
+        tourFinishShown[i] = 1;
     for (int i = 0; i < 60; i++)
-        m15064[i] = 1;
+        carUnlockShown[i] = 1;
     for (int i = 0; i < 28; i++)
-        m15304[i] = 1;
+        courseUnlockShown[i] = 1;
     for (int i = 0; i < 10; i++)
-        m15416[i] = 1;
+        distancePrizeShown[i] = 1;
     for (int i = 0; i < 48; i++)
-        m15484[i] = 10;
+        tourProgress[i] = 10;
 }
 
 /* @implements 0x0196cc us _ZN8Sequence13CGameSaveData11InitNewGameEv
@@ -521,54 +521,54 @@ void Sequence::CGameSaveData::InitNewGame()
 {
     unsigned long long tick;
 
-    m20 = 0;
+    rallyXBonus = 0;
     raceSettingWords[0] = 20000;
     raceSettingWords[1] = 2000;
     for (int i = 0; i < 336; i++) {
-        m24[i] = 0x525d7d;
-        m1368[i] = 0x1b747f;
+        courseRecord[i] = 0x525d7d;
+        lapRecord[i] = 0x1b747f;
     }
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 336; j++) {
-            m2712[i][j].v[0] = 0x7fffffff;
-            m2712[i][j].v[1] = 0x7fffffff;
-            m2712[i][j].v[2] = 0x7fffffff;
+            courseRecordSectors[i][j].v[0] = 0x7fffffff;
+            courseRecordSectors[i][j].v[1] = 0x7fffffff;
+            courseRecordSectors[i][j].v[2] = 0x7fffffff;
         }
     }
     m14808 = 1;
-    m14812 = 1;
-    m14816 = 1;
-    m14820 = 1;
-    m14824 = 1;
-    m14828 = 1;
-    m14832 = 1;
-    m14836 = 1;
-    m14840 = 1;
-    m14844 = 1;
-    m14848 = 1;
-    m14852 = 1;
-    m14856 = 1;
-    m14860 = 1;
-    m14864 = 1;
-    m14868 = 0;
+    selectedMode = 1;
+    tourCar = 1;
+    tourCarColor = 1;
+    singleRaceCar = 1;
+    singleRaceCourse = 1;
+    singleRaceCarColor = 1;
+    timeAttackCar = 1;
+    timeAttackCourse = 1;
+    timeAttackCarColor = 1;
+    wirelessCar = 1;
+    wirelessTeam = 1;
+    wirelessCarColor = 1;
+    tourNumber = 1;
+    tourRace = 1;
+    customTourMinutes = 0;
     for (int i = 0; i < 48; i++)
-        m14872[i] = 0;
+        tourFinishShown[i] = 0;
     for (int i = 0; i < 60; i++)
-        m15064[i] = 0;
+        carUnlockShown[i] = 0;
     for (int i = 0; i < 28; i++)
-        m15304[i] = 0;
+        courseUnlockShown[i] = 0;
     for (int i = 0; i < 10; i++)
-        m15416[i] = 0;
-    m15456 = 1;
-    m15460 = 1;
-    m15464 = 1;
-    m15468 = 1;
-    m15472 = 0;
-    m15476 = 0;
+        distancePrizeShown[i] = 0;
+    tourBgmMenuNo = 1;
+    singleRaceBgmMenuNo = 1;
+    timeAttackBgmMenuNo = 1;
+    wirelessBgmMenuNo = 1;
+    query12Answered = 0;
+    gameCompleted = 0;
     m15480 = 1;
     for (int i = 0; i < 48; i++)
-        m15484[i] = 0;
-    m15676 = 0;
+        tourProgress[i] = 0;
+    bonusUnlocked = 0;
     distanceDriven = 0;
     gamesPlayed = 0;
     soundVolumeCh1 = 100;
@@ -586,17 +586,17 @@ void Sequence::CGameSaveData::InitNewGame()
         useMiles = 0;
     padLayout = 1;
     m15732 = 0;
-    m15736 = 1;
-    m15740 = 1;
-    m15304[1] = 1;
-    m15304[3] = 1;
-    m15304[5] = 1;
-    m15304[7] = 1;
-    m15304[9] = 1;
-    m15304[11] = 1;
-    m15064[1] = 1;
-    m15064[2] = 1;
-    m15064[3] = 1;
+    disc = 1;
+    demo = 1;
+    courseUnlockShown[1] = 1;
+    courseUnlockShown[3] = 1;
+    courseUnlockShown[5] = 1;
+    courseUnlockShown[7] = 1;
+    courseUnlockShown[9] = 1;
+    courseUnlockShown[11] = 1;
+    carUnlockShown[1] = 1;
+    carUnlockShown[2] = 1;
+    carUnlockShown[3] = 1;
     sceRtcGetCurrentTick(&tick);
     createdTickHigh = tick >> 32;
     createdTickLow = tick;
@@ -623,52 +623,52 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     s->Put8(105);
     s->Put32(raceSettingWords[0]);
     s->Put32(raceSettingWords[1]);
-    s->Put8(m20);
+    s->Put8(rallyXBonus);
     for (int i = 0; i < 336; i++) {
-        s->Put32(m24[i]);
-        s->Put32(m1368[i]);
+        s->Put32(courseRecord[i]);
+        s->Put32(lapRecord[i]);
     }
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 336; j++) {
-            s->Put32(m2712[i][j].v[0]);
-            s->Put32(m2712[i][j].v[1]);
-            s->Put32(m2712[i][j].v[2]);
+            s->Put32(courseRecordSectors[i][j].v[0]);
+            s->Put32(courseRecordSectors[i][j].v[1]);
+            s->Put32(courseRecordSectors[i][j].v[2]);
         }
     }
     s->Put8(m14808);
-    s->Put8(m14812);
-    s->Put8(m14816);
-    s->Put8(m14820);
-    s->Put8(m14824);
-    s->Put8(m14828);
-    s->Put8(m14832);
-    s->Put8(m14836);
-    s->Put8(m14840);
-    s->Put8(m14844);
-    s->Put8(m14848);
-    s->Put8(m14852);
-    s->Put8(m14856);
-    s->Put8(m14860);
-    s->Put8(m14864);
-    s->Put32(m14868);
+    s->Put8(selectedMode);
+    s->Put8(tourCar);
+    s->Put8(tourCarColor);
+    s->Put8(singleRaceCar);
+    s->Put8(singleRaceCourse);
+    s->Put8(singleRaceCarColor);
+    s->Put8(timeAttackCar);
+    s->Put8(timeAttackCourse);
+    s->Put8(timeAttackCarColor);
+    s->Put8(wirelessCar);
+    s->Put8(wirelessTeam);
+    s->Put8(wirelessCarColor);
+    s->Put8(tourNumber);
+    s->Put8(tourRace);
+    s->Put32(customTourMinutes);
     for (int i = 0; i < 48; i++)
-        s->Put8(m14872[i]);
+        s->Put8(tourFinishShown[i]);
     for (int i = 0; i < 60; i++)
-        s->Put8(m15064[i]);
+        s->Put8(carUnlockShown[i]);
     for (int i = 0; i < 28; i++)
-        s->Put8(m15304[i]);
+        s->Put8(courseUnlockShown[i]);
     for (int i = 0; i < 10; i++)
-        s->Put8(m15416[i]);
-    s->Put8(m15456);
-    s->Put8(m15460);
-    s->Put8(m15464);
-    s->Put8(m15468);
-    s->Put8(m15472);
-    s->Put8(m15476);
+        s->Put8(distancePrizeShown[i]);
+    s->Put8(tourBgmMenuNo);
+    s->Put8(singleRaceBgmMenuNo);
+    s->Put8(timeAttackBgmMenuNo);
+    s->Put8(wirelessBgmMenuNo);
+    s->Put8(query12Answered);
+    s->Put8(gameCompleted);
     s->Put8(m15480);
     for (int i = 0; i < 48; i++)
-        s->Put8(m15484[i]);
-    s->Put8(m15676);
+        s->Put8(tourProgress[i]);
+    s->Put8(bonusUnlocked);
     s->Put32(distanceDriven);
     s->Put32(gamesPlayed);
     s->Put8(soundVolumeCh1);
@@ -683,8 +683,8 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     s->Put8(useMiles);
     s->Put8(padLayout);
     s->Put8(m15732);
-    s->Put8(m15736);
-    s->Put8(m15740);
+    s->Put8(disc);
+    s->Put8(demo);
     s->Put32(createdTickHigh);
     s->Put32(createdTickLow);
     s->Put32(createdId);
@@ -706,52 +706,52 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
         return -1;
     s->Get32(raceSettingWords[0]);
     s->Get32(raceSettingWords[1]);
-    m20 = *s->cur++;
+    rallyXBonus = *s->cur++;
     for (int i = 0; i < 336; i++) {
-        s->Get32(m24[i]);
-        s->Get32(m1368[i]);
+        s->Get32(courseRecord[i]);
+        s->Get32(lapRecord[i]);
     }
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 336; j++) {
-            s->Get32(m2712[i][j].v[0]);
-            s->Get32(m2712[i][j].v[1]);
-            s->Get32(m2712[i][j].v[2]);
+            s->Get32(courseRecordSectors[i][j].v[0]);
+            s->Get32(courseRecordSectors[i][j].v[1]);
+            s->Get32(courseRecordSectors[i][j].v[2]);
         }
     }
     m14808 = *s->cur++;
-    m14812 = *s->cur++;
-    m14816 = *s->cur++;
-    m14820 = *s->cur++;
-    m14824 = *s->cur++;
-    m14828 = *s->cur++;
-    m14832 = *s->cur++;
-    m14836 = *s->cur++;
-    m14840 = *s->cur++;
-    m14844 = *s->cur++;
-    m14848 = *s->cur++;
-    m14852 = *s->cur++;
-    m14856 = *s->cur++;
-    m14860 = *s->cur++;
-    m14864 = *s->cur++;
-    s->Get32(m14868);
+    selectedMode = *s->cur++;
+    tourCar = *s->cur++;
+    tourCarColor = *s->cur++;
+    singleRaceCar = *s->cur++;
+    singleRaceCourse = *s->cur++;
+    singleRaceCarColor = *s->cur++;
+    timeAttackCar = *s->cur++;
+    timeAttackCourse = *s->cur++;
+    timeAttackCarColor = *s->cur++;
+    wirelessCar = *s->cur++;
+    wirelessTeam = *s->cur++;
+    wirelessCarColor = *s->cur++;
+    tourNumber = *s->cur++;
+    tourRace = *s->cur++;
+    s->Get32(customTourMinutes);
     for (int i = 0; i < 48; i++)
-        m14872[i] = *s->cur++;
+        tourFinishShown[i] = *s->cur++;
     for (int i = 0; i < 60; i++)
-        m15064[i] = *s->cur++;
+        carUnlockShown[i] = *s->cur++;
     for (int i = 0; i < 28; i++)
-        m15304[i] = *s->cur++;
+        courseUnlockShown[i] = *s->cur++;
     for (int i = 0; i < 10; i++)
-        m15416[i] = *s->cur++;
-    m15456 = *s->cur++;
-    m15460 = *s->cur++;
-    m15464 = *s->cur++;
-    m15468 = *s->cur++;
-    m15472 = *s->cur++;
-    m15476 = *s->cur++;
+        distancePrizeShown[i] = *s->cur++;
+    tourBgmMenuNo = *s->cur++;
+    singleRaceBgmMenuNo = *s->cur++;
+    timeAttackBgmMenuNo = *s->cur++;
+    wirelessBgmMenuNo = *s->cur++;
+    query12Answered = *s->cur++;
+    gameCompleted = *s->cur++;
     m15480 = *s->cur++;
     for (int i = 0; i < 48; i++)
-        m15484[i] = *s->cur++;
-    m15676 = *s->cur++;
+        tourProgress[i] = *s->cur++;
+    bonusUnlocked = *s->cur++;
     s->Get32((int &)distanceDriven);
     s->Get32(gamesPlayed);
     soundVolumeCh1 = *s->cur++;
@@ -766,13 +766,13 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     useMiles = *s->cur++;
     padLayout = *s->cur++;
     m15732 = *s->cur++;
-    m15736 = *s->cur++;
-    m15740 = *s->cur++;
+    disc = *s->cur++;
+    demo = *s->cur++;
     s->Get32(createdTickHigh);
     s->Get32(createdTickLow);
     s->Get32(createdId);
     s->cur = start + 0x3f00;
-    m14868 = 0;
+    customTourMinutes = 0;
     if (GetLanguage() == 6)
         useMiles = 1;
     else

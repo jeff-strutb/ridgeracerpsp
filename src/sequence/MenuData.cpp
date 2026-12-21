@@ -70,9 +70,9 @@ struct StartMenuRecord {
     unsigned char tourPrizeType[48];
     unsigned char tourCount;
     unsigned char tourType[48];
-    int m772[48];
+    int tourSpare[48];                  /* cleared with the record, never filled or read */
     int courseLength[26];
-    int m1068[26];
+    int courseSpare[26];                /* the same */
     int courseClassTime[8][26];         /* CLASS1TIME..CLASS7TIME in 1..7, times 1000 */
     unsigned char courseCount;
     unsigned char carClass[60];
@@ -102,30 +102,30 @@ struct CTextureMenuData : CMenuData {
     CTextureMenuData();
     ~CTextureMenuData();
     void Init();
-    int m8;
+    int texture;
 };
 struct CCarObjMenuData : CMenuData {
     CCarObjMenuData();
     ~CCarObjMenuData();
     void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
+    int model;
+    int clut;
+    int texture;
+    int cameraPlace;
+    int reflection;
 };
 struct CCarGetObjMenuData : CMenuData {
     CCarGetObjMenuData();
     ~CCarGetObjMenuData();
     void Init();
-    int m8[16][5];
+    int file[16][5];
 };
 struct CCarGetNumberMenuData : CMenuData {
     CCarGetNumberMenuData();
     ~CCarGetNumberMenuData();
     void Init();
-    int m8[5];
-    int m28;
+    int car[5];
+    int count;
 };
 struct CSaveMenuData : CMenuData {
     CSaveMenuData();
@@ -156,7 +156,7 @@ struct CBestTimeData : CMenuData {
     CBestTimeData();
     ~CBestTimeData();
     void Init();
-    char m8[0xd200];
+    char table[0xd200];
 };
 struct CMainMenuSetData : CMenuData {
     CMainMenuSetData();
@@ -171,31 +171,31 @@ struct CMainMenuSetData2 : CMainMenuSetData {
     CMainMenuSetData2();
     ~CMainMenuSetData2();
     void Init();
-    void f_078f20(StartMenuRecord *d);
-    bool m68[60];
-    bool m128[26];
-    bool m154[8];
-    bool m162[5];
-    int m168;
+    void ApplyTourProgress(StartMenuRecord *d);
+    bool carUnlocked[60];
+    bool courseUnlocked[26];
+    bool type3PrizeWon[8];
+    bool type4PrizeWon[5];
+    int cp;
 };
 struct CRaceResultData : CMenuData {
     CRaceResultData();
     ~CRaceResultData();
     void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28[14];
-    int m84;
-    int m88;
-    bool m92;
-    char m93[16];
-    int m112;
-    int m116;
-    int m120;
-    int m124;
+    int place;
+    int car;
+    int course;
+    int tour;
+    int race;
+    int times[14];
+    int record;
+    int bestLap;
+    bool newRecord;
+    char text[16];
+    int tourOutcome;
+    int customTourMinutes;
+    int customTourRaces;
+    int spare;
 };
 struct CWirelessLanSwitchData : CMenuData {
     CWirelessLanSwitchData();
@@ -245,13 +245,13 @@ struct CWirelessRacePermData : CMenuData {
     CWirelessRacePermData();
     ~CWirelessRacePermData();
     void Init();
-    bool m8;
+    bool permitted;
 };
 struct CWirelessRaceEntryInfoData : CMenuData {
     CWirelessRaceEntryInfoData();
     ~CWirelessRaceEntryInfoData();
     void Init();
-    bool m8;
+    bool sessionClosed;
 };
 struct CWirelessRaceEntryData : CMenuData {
     CWirelessRaceEntryData();
@@ -288,22 +288,22 @@ struct CMainMenuData : CMenuData {
     CMainMenuData();
     ~CMainMenuData();
     void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    int m32[10];
-    int m72[14];
-    char m128[56];
-    bool m184[60];
-    bool m244[26];
-    bool m270[10];
-    int m280;
-    int m284;
-    bool m288;
-    bool m289;
+    int mode;
+    int car;
+    int course;
+    int carColor;
+    int tour;
+    int race;
+    int customCourse[10];
+    int customCourseRest[14];
+    char customTourState[56];
+    bool carUnlockShown[60];
+    bool courseUnlockShown[26];
+    bool distancePrizeShown[10];
+    int startPage;
+    int bgmMenuNo;
+    bool query12Answered;
+    bool gameCompleted;
     bool m290;
     bool m291;
 };
@@ -354,11 +354,11 @@ struct CResultMenuData : CMenuData {
     CResultMenuData();
     ~CResultMenuData();
     void Init();
-    bool m8;
-    int m12;
-    bool m16;
-    bool m17;
-    bool m18;
+    bool isClient;
+    int mode;
+    bool useMiles;
+    bool finished;
+    bool ghostSavable;
 };
 struct CStartMenuData : CMenuData {
     CStartMenuData();
@@ -806,7 +806,7 @@ CTextureMenuData::~CTextureMenuData()
 void CTextureMenuData::Init()
 {
     type = 4;
-    m8 = 0;
+    texture = 0;
 }
 
 /* @implements 0x078228 us _ZN6Select15CCarObjMenuDataC2Ev
@@ -834,11 +834,11 @@ CCarObjMenuData::~CCarObjMenuData()
 void CCarObjMenuData::Init()
 {
     type = 20;
-    m8 = 0;
-    m12 = 0;
-    m16 = 0;
-    m20 = 0;
-    m24 = 0;
+    model = 0;
+    clut = 0;
+    texture = 0;
+    cameraPlace = 0;
+    reflection = 0;
 }
 
 /* @implements 0x078378 us _ZN6Select18CCarGetObjMenuDataC2Ev
@@ -869,22 +869,22 @@ void CCarGetObjMenuData::Init()
 
     type = 26;
     for (i = 0; i < 5; i++) {
-        m8[0][i] = 0;
-        m8[1][i] = 0;
-        m8[2][i] = 0;
-        m8[3][i] = 0;
-        m8[4][i] = 0;
-        m8[5][i] = 0;
-        m8[6][i] = 0;
-        m8[7][i] = 0;
-        m8[8][i] = 0;
-        m8[9][i] = 0;
-        m8[10][i] = 0;
-        m8[11][i] = 0;
-        m8[12][i] = 0;
-        m8[13][i] = 0;
-        m8[14][i] = 0;
-        m8[15][i] = 0;
+        file[0][i] = 0;
+        file[1][i] = 0;
+        file[2][i] = 0;
+        file[3][i] = 0;
+        file[4][i] = 0;
+        file[5][i] = 0;
+        file[6][i] = 0;
+        file[7][i] = 0;
+        file[8][i] = 0;
+        file[9][i] = 0;
+        file[10][i] = 0;
+        file[11][i] = 0;
+        file[12][i] = 0;
+        file[13][i] = 0;
+        file[14][i] = 0;
+        file[15][i] = 0;
     }
 }
 
@@ -915,9 +915,9 @@ void CCarGetNumberMenuData::Init()
     int i;
 
     type = 27;
-    m28 = 0;
+    count = 0;
     for (i = 0; i < 5; i++)
-        m8[i] = 0;
+        car[i] = 0;
 }
 
 /* @implements 0x078664 us _ZN6Select13CSaveMenuDataC2Ev
@@ -1036,7 +1036,7 @@ CBestTimeData::~CBestTimeData()
 void CBestTimeData::Init()
 {
     type = 17;
-    memset(m8, 0, sizeof m8);
+    memset(table, 0, sizeof table);
 }
 
 /* @implements 0x078ba4 us _ZN6Select16CMainMenuSetDataC2Ev
@@ -1121,32 +1121,32 @@ void CMainMenuSetData2::Init()
     type = 19;
     int i;
     for (i = 0; i < 60; i++)
-        m68[i] = 0;
-    m68[1] = 1;
-    m68[3] = 1;
-    m68[2] = 1;
+        carUnlocked[i] = 0;
+    carUnlocked[1] = 1;
+    carUnlocked[3] = 1;
+    carUnlocked[2] = 1;
     for (i = 0; i < 26; i++)
-        m128[i] = 0;
-    m128[1] = 1;
-    m128[3] = 1;
-    m128[5] = 1;
-    m128[7] = 1;
-    m128[9] = 1;
-    m128[11] = 1;
+        courseUnlocked[i] = 0;
+    courseUnlocked[1] = 1;
+    courseUnlocked[3] = 1;
+    courseUnlocked[5] = 1;
+    courseUnlocked[7] = 1;
+    courseUnlocked[9] = 1;
+    courseUnlocked[11] = 1;
     for (i = 0; i < 8; i++)
-        m154[i] = 0;
-    m162[0] = 0;
-    m162[1] = 0;
-    m162[2] = 0;
-    m162[3] = 0;
-    m162[4] = 0;
+        type3PrizeWon[i] = 0;
+    type4PrizeWon[0] = 0;
+    type4PrizeWon[1] = 0;
+    type4PrizeWon[2] = 0;
+    type4PrizeWon[3] = 0;
+    type4PrizeWon[4] = 0;
     bonusUnlocked = 0;
     distanceMiles = 0;
     gamesPlayed = 0;
-    m168 = 0;
+    cp = 0;
 }
 
-/* @implements 0x078f20 us _ZN6Select17CMainMenuSetData28f_078f20EP15StartMenuRecord
+/* @implements 0x078f20 us _ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord
    WHAT IT DOES: Rebuilds the flag tables from a save record: clears them and sets the default
    flags as Init does (plus the flag at +126 when the flag at +56 is set and selection byte 18 is
    10), then for every selection byte from index 1 up to the record's count: type 10 adds the
@@ -1158,74 +1158,74 @@ void CMainMenuSetData2::Init()
    main menu's Setup). Its layout matters: carMaker at 2065 and carGrade at 2125 expand as
    (d+k)+2064 and (d+k)+2112 plus a byte offset, two givs loop.c finds worth reducing (the old
    flat layout gave one d+k giv of benefit 4, not reduced). */
-void CMainMenuSetData2::f_078f20(StartMenuRecord *d)
+void CMainMenuSetData2::ApplyTourProgress(StartMenuRecord *d)
 {
     int i;
     for (i = 0; i < 60; i++)
-        m68[i] = 0;
-    m68[1] = 1;
-    m68[3] = 1;
-    m68[2] = 1;
+        carUnlocked[i] = 0;
+    carUnlocked[1] = 1;
+    carUnlocked[3] = 1;
+    carUnlocked[2] = 1;
     if (bonusUnlocked && ((unsigned char *)tourProgress)[18] == 10)
-        m68[58] = bonusUnlocked;
+        carUnlocked[58] = bonusUnlocked;
     for (i = 0; i < 26; i++)
-        m128[i] = 0;
-    m128[1] = 1;
-    m128[3] = 1;
-    m128[5] = 1;
-    m128[7] = 1;
-    m128[9] = 1;
-    m128[11] = 1;
+        courseUnlocked[i] = 0;
+    courseUnlocked[1] = 1;
+    courseUnlocked[3] = 1;
+    courseUnlocked[5] = 1;
+    courseUnlocked[7] = 1;
+    courseUnlocked[9] = 1;
+    courseUnlocked[11] = 1;
     for (i = 0; i < 8; i++)
-        m154[i] = 0;
-    m162[0] = 0;
-    m162[1] = 0;
-    m162[2] = 0;
-    m162[3] = 0;
-    m162[4] = 0;
-    m168 = 0;
+        type3PrizeWon[i] = 0;
+    type4PrizeWon[0] = 0;
+    type4PrizeWon[1] = 0;
+    type4PrizeWon[2] = 0;
+    type4PrizeWon[3] = 0;
+    type4PrizeWon[4] = 0;
+    cp = 0;
     for (i = 1; i < d->tourCount; i++) {
         switch (((unsigned char *)tourProgress)[i]) {
         case 10:
-            m168 += d->tourRaces[i];
+            cp += d->tourRaces[i];
             switch (d->tourPrizeType[i]) {
             case 1:
-                m68[d->tourPrize[i]] = 1;
+                carUnlocked[d->tourPrize[i]] = 1;
                 break;
             case 2: {
                 int a = (d->tourPrize[i] + 1) / 2;
                 int b = (d->tourPrize[i] + 1) % 2 + 1;
                 for (int k = 1; k < d->carCount - 4; k++) {
-                    if (a == d->carMaker[k] && b == d->carGrade[k] && m68[k - 3 * b])
-                        m68[k] = 1;
+                    if (a == d->carMaker[k] && b == d->carGrade[k] && carUnlocked[k - 3 * b])
+                        carUnlocked[k] = 1;
                 }
                 break;
             }
             case 3:
-                m154[d->tourPrize[i]] = 1;
+                type3PrizeWon[d->tourPrize[i]] = 1;
                 break;
             case 4:
-                m162[d->tourPrize[i]] = 1;
+                type4PrizeWon[d->tourPrize[i]] = 1;
                 break;
             }
         case 6:
             if (d->tourCourse[i][6])
-                m128[d->tourCourse[i][6]] = 1;
+                courseUnlocked[d->tourCourse[i][6]] = 1;
         case 5:
             if (d->tourCourse[i][5])
-                m128[d->tourCourse[i][5]] = 1;
+                courseUnlocked[d->tourCourse[i][5]] = 1;
         case 4:
             if (d->tourCourse[i][4])
-                m128[d->tourCourse[i][4]] = 1;
+                courseUnlocked[d->tourCourse[i][4]] = 1;
         case 3:
             if (d->tourCourse[i][3])
-                m128[d->tourCourse[i][3]] = 1;
+                courseUnlocked[d->tourCourse[i][3]] = 1;
         case 2:
             if (d->tourCourse[i][2])
-                m128[d->tourCourse[i][2]] = 1;
+                courseUnlocked[d->tourCourse[i][2]] = 1;
         case 1:
             if (d->tourCourse[i][1])
-                m128[d->tourCourse[i][1]] = 1;
+                courseUnlocked[d->tourCourse[i][1]] = 1;
             break;
         }
     }
@@ -1256,33 +1256,33 @@ CRaceResultData::~CRaceResultData()
 void CRaceResultData::Init()
 {
     type = 8;
-    m8 = 1;
-    m12 = 1;
-    m16 = 1;
-    m20 = 1;
-    m88 = -1;
-    m28[0] = 0;
-    m28[1] = 0;
-    m28[2] = 0;
-    m28[3] = 0;
-    m28[4] = 0;
-    m28[5] = 0;
-    m28[6] = 0;
-    m28[7] = 0;
-    m28[8] = 0;
-    m28[9] = 0;
-    m28[10] = 0;
-    m28[11] = 0;
-    m28[12] = 0;
-    m28[13] = 0;
-    m92 = 0;
-    m24 = 1;
-    memset(m93, 0, sizeof m93);
-    m112 = 0;
-    m116 = 0;
-    m124 = 0;
-    m84 = 0;
-    m120 = 0;
+    place = 1;
+    car = 1;
+    course = 1;
+    tour = 1;
+    bestLap = -1;
+    times[0] = 0;
+    times[1] = 0;
+    times[2] = 0;
+    times[3] = 0;
+    times[4] = 0;
+    times[5] = 0;
+    times[6] = 0;
+    times[7] = 0;
+    times[8] = 0;
+    times[9] = 0;
+    times[10] = 0;
+    times[11] = 0;
+    times[12] = 0;
+    times[13] = 0;
+    newRecord = 0;
+    race = 1;
+    memset(text, 0, sizeof text);
+    tourOutcome = 0;
+    customTourMinutes = 0;
+    spare = 0;
+    record = 0;
+    customTourRaces = 0;
 }
 
 /* @implements 0x079424 us _ZN6Select22CWirelessLanSwitchDataC2Ev
@@ -1486,7 +1486,7 @@ CWirelessRacePermData::~CWirelessRacePermData()
 void CWirelessRacePermData::Init()
 {
     type = 23;
-    m8 = 0;
+    permitted = 0;
 }
 
 /* @implements 0x079c64 us _ZN6Select26CWirelessRaceEntryInfoDataC2Ev
@@ -1514,7 +1514,7 @@ CWirelessRaceEntryInfoData::~CWirelessRaceEntryInfoData()
 void CWirelessRaceEntryInfoData::Init()
 {
     type = 28;
-    m8 = 0;
+    sessionClosed = 0;
 }
 
 /* @implements 0x079da4 us _ZN6Select22CWirelessRaceEntryDataC2Ev
@@ -1650,46 +1650,46 @@ CMainMenuData::~CMainMenuData()
 void CMainMenuData::Init()
 {
     type = 5;
-    m8 = 1;
-    m12 = 1;
-    m16 = 1;
-    m24 = 1;
-    m280 = 1;
-    m20 = 1;
-    m28 = 1;
-    m284 = 0;
-    m289 = 0;
-    m288 = 0;
+    mode = 1;
+    car = 1;
+    course = 1;
+    tour = 1;
+    startPage = 1;
+    carColor = 1;
+    race = 1;
+    bgmMenuNo = 0;
+    gameCompleted = 0;
+    query12Answered = 0;
     m290 = 0;
     m291 = 0;
-    m32[0] = 0;
-    m32[1] = 0;
-    m32[2] = 0;
-    m32[3] = 0;
-    m32[4] = 0;
-    m32[5] = 0;
-    m32[6] = 0;
-    m32[7] = 0;
-    m32[8] = 0;
-    m32[9] = 0;
-    memset(m128, 0, sizeof m128);
+    customCourse[0] = 0;
+    customCourse[1] = 0;
+    customCourse[2] = 0;
+    customCourse[3] = 0;
+    customCourse[4] = 0;
+    customCourse[5] = 0;
+    customCourse[6] = 0;
+    customCourse[7] = 0;
+    customCourse[8] = 0;
+    customCourse[9] = 0;
+    memset(customTourState, 0, sizeof customTourState);
     int i;
     for (i = 0; i < 60; i++)
-        m184[i] = 0;
+        carUnlockShown[i] = 0;
     for (i = 0; i < 32; i++)
-        m244[i] = 0;
+        courseUnlockShown[i] = 0;
     for (i = 0; i < 10; i++)
-        m270[i] = 0;
-    m244[1] = 1;
-    m244[3] = 1;
-    m244[5] = 1;
-    m244[7] = 1;
-    m244[9] = 1;
-    m244[11] = 1;
-    m128[9] = 0;
-    m184[1] = 1;
-    m184[2] = 1;
-    m184[3] = 1;
+        distancePrizeShown[i] = 0;
+    courseUnlockShown[1] = 1;
+    courseUnlockShown[3] = 1;
+    courseUnlockShown[5] = 1;
+    courseUnlockShown[7] = 1;
+    courseUnlockShown[9] = 1;
+    courseUnlockShown[11] = 1;
+    customTourState[9] = 0;
+    carUnlockShown[1] = 1;
+    carUnlockShown[2] = 1;
+    carUnlockShown[3] = 1;
 }
 
 /* @implements 0x07a504 us _ZN6Select15COptionMenuDataC2Ev
@@ -1828,11 +1828,11 @@ CResultMenuData::~CResultMenuData()
 void CResultMenuData::Init()
 {
     type = 3;
-    m12 = 1;
-    m17 = 0;
-    m18 = 0;
-    m8 = 0;
-    m16 = 0;
+    mode = 1;
+    finished = 0;
+    ghostSavable = 0;
+    isClient = 0;
+    useMiles = 0;
 }
 
 /* @implements 0x07aad8 us _ZN6Select14CStartMenuDataC2Ev

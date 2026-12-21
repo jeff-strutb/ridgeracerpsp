@@ -49,11 +49,11 @@ void SwgMovieRestart(void *);
 void f_04b2d4(void *);
 void *SwgMovieGetTextDrawer(void *);
 void SwgSetTextRef(void *, int, int);
-void f_046d50(void *, int, int);
+void SwgCountTextLines(void *, int, int);
 void SwgSetText(void *, int, int, int);
 void SwgMovieGotoLabel(void *, const char *, const char *, int);
 void SwgMoviePlay(void *, const char *, int);
-void f_04b290(void *);
+void SwgMovieStep(void *);
 void ReleaseTextureArea(int);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
 extern "C" void _ZN6Select26CWirelessRaceEntryListData4InitEv(void *);
@@ -104,27 +104,30 @@ void f_06c938(void *self)
     f_04b2d4((char *)self + 4);
 }
 
-/* @implements 0x06e86c us f_06e86c
-   WHAT IT DOES: Adds two to a value at or above 40, then adds a constant 0xe4e5a8. */
-int f_06e86c(int a)
+/* @implements 0x06e86c us TourSecondLineTextId
+   WHAT IT DOES: Returns the message id of the second line of a tour's name: 15001000 plus the tour,
+   two further on from tour 40. */
+int TourSecondLineTextId(int a)
 {
     if (a >= 40)
         a += 2;
     return a + 0xe4e5a8;
 }
 
-/* @implements 0x06e888 us f_06e888
-   WHAT IT DOES: Adds one when the value is at or above 40, then adds a constant 0xe4e990. */
-int f_06e888(int a)
+/* @implements 0x06e888 us TourFirstLineTextId
+   WHAT IT DOES: Returns the message id of the first line of a tour's name: 15002000 plus the tour,
+   one further on from tour 40. */
+int TourFirstLineTextId(int a)
 {
     int z = a < 40;
     int r = a + (z == 0);
     return r + 0xe4e990;
 }
 
-/* @implements 0x06e8a8 us f_06e8a8
-   WHAT IT DOES: Adds one when the value is at or above 40, then adds a constant 0x6dace78. */
-int f_06e8a8(int a)
+/* @implements 0x06e8a8 us TourScrollingLineTextId
+   WHAT IT DOES: Returns the scrolling form (ids above 99999999) of the tour name's first line:
+   115002000 plus the tour, one further on from tour 40. */
+int TourScrollingLineTextId(int a)
 {
     int z = a < 40;
     int r = a + (z == 0);
@@ -200,12 +203,12 @@ void _ZN10CMenuLayer7SetTextEiii(void *self, int a1, int a2, int a3)
     SwgSetText(SwgMovieGetTextDrawer((char *)self + 4), a1, a2, a3);
 }
 
-/* @implements 0x06cafc us f_06cafc
-   WHAT IT DOES: Passes the sub-object at offset 4 through 0x04b280, then calls 0x046d50 with
-   the result and the two arguments. */
-void f_06cafc(void *self, int a1, int a2)
+/* @implements 0x06cafc us _ZN10CMenuLayer14CountTextLinesEii
+   WHAT IT DOES: Returns how many lines the message lays out to (the text drawer keeps the last
+   answer); the movie player places its subtitles by it. */
+void _ZN10CMenuLayer14CountTextLinesEii(void *self, int a1, int a2)
 {
-    f_046d50(SwgMovieGetTextDrawer((char *)self + 4), a1, a2);
+    SwgCountTextLines(SwgMovieGetTextDrawer((char *)self + 4), a1, a2);
 }
 
 /* @implements 0x073ea0 us _ZN6Select9CMainMenu20ShowWirelessLanErrorEv
@@ -235,13 +238,12 @@ void _ZN6Select9CMainMenu18ShowWirelessCErrorEv(void *self)
     SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
 }
 
-/* @implements 0x075b74 us f_075b74
-   WHAT IT DOES: For kind 3 only: reads the word at offset 4352, and if it is nonzero clears it
-   and, when the pointer at offset 4 is set, calls 0x04b290 on the sub-object at offset 4. Returns
-   the word read, or 0.
+/* @implements 0x075b74 us _ZN6Select11CResultMenu10TakeResultEi
+   WHAT IT DOES: Answers what the player did (kind 3 only): takes and clears the pending choice and,
+   when there was one and the movie exists, advances the movie a frame. Returns the choice, or 0.
    HOW: three `return` statements (0, s0 after the early exit, s0 at the end) give the result its
    own pseudo (a2) apart from the loaded word (s0); the pointer-typed test keeps the call in line. */
-int f_075b74(void *self, int kind)
+int _ZN6Select11CResultMenu10TakeResultEi(void *self, int kind)
 {
     if (kind == 3) {
         int s0 = at<int>(self, 4352);
@@ -251,21 +253,20 @@ int f_075b74(void *self, int kind)
             at<int>(self, 4352) = 0;
             if (!v2)
                 return s0;
-            f_04b290(sub);
+            SwgMovieStep(sub);
         }
         return s0;
     }
     return 0;
 }
 
-/* @implements 0x0740ec us f_0740ec
+/* @implements 0x0740ec us ResetWirelessMenuState
    The stores are written with the last user of the constant 1 (the byte at 7532) and the last
    user of self (the word at 2360) last: sched1 hoists the last use of a register ahead of the
    others, so they come out first.
-   WHAT IT DOES: Resets the object: clears the word at 2392, runs the routines at 0x079930 and
-   0x079afc on two sub-objects, sets the byte at 7532 and the flag words, clears the flag bytes,
-   and returns 0. */
-int f_0740ec(void *self)
+   WHAT IT DOES: Resets the wireless part of the main menu: the two console lists, the rank, group
+   and colour chosen to host with, the replies about joining and the state word. Returns 0. */
+int ResetWirelessMenuState(void *self)
 {
     at<int>(self, 2392) = 0;
     _ZN6Select26CWirelessRaceEntryListData4InitEv((char *)self + 7296);
@@ -403,21 +404,21 @@ void f_076abc(void *self) { }
    WHAT IT DOES: Virtual method slot that returns 0. */
 int f_076ac4(void *self) { return 0; }
 
-/* @implements 0x076b2c us f_076b2c
-   WHAT IT DOES: Returns the address of the sub-object at offset 3656 of the object. */
-void *f_076b2c(char *self) { return self + 3656; }
+/* @implements 0x076b2c us _ZN6Select9CMainMenu18GetStartMenuRecordEv
+   WHAT IT DOES: Returns the settings record LoadStartMenuRecord fills (+3656). */
+void *_ZN6Select9CMainMenu18GetStartMenuRecordEv(char *self) { return self + 3656; }
 
-/* @implements 0x076b34 us f_076b34
-   WHAT IT DOES: Returns the address of the sub-object at offset 6736 of the object. */
-void *f_076b34(char *self) { return self + 6736; }
+/* @implements 0x076b34 us _ZN6Select9CMainMenu17GetMusicTextTableEv
+   WHAT IT DOES: Returns the music text table (+6736). */
+void *_ZN6Select9CMainMenu17GetMusicTextTableEv(char *self) { return self + 6736; }
 
-/* @implements 0x076b9c us f_076b9c
-   WHAT IT DOES: Stores a word at offset 4356 of the object. */
-void f_076b9c(char *self, int v) { FIELD(int, self, 4356) = v; }
+/* @implements 0x076b9c us _ZN6Select11CResultMenu9SetCourseEi
+   WHAT IT DOES: Sets the course the result menu shows and lets the player step through (+4356). */
+void _ZN6Select11CResultMenu9SetCourseEi(char *self, int v) { FIELD(int, self, 4356) = v; }
 
-/* @implements 0x076ba4 us f_076ba4
-   WHAT IT DOES: Reads the word at offset 4356 of the object. */
-int f_076ba4(char *self) { return FIELD(int, self, 4356); }
+/* @implements 0x076ba4 us _ZN6Select11CResultMenu9GetCourseEv
+   WHAT IT DOES: Returns the course chosen on the result menu (+4356). */
+int _ZN6Select11CResultMenu9GetCourseEv(char *self) { return FIELD(int, self, 4356); }
 
 /* @implements 0x076c0c us f_076c0c
    WHAT IT DOES: Returns the address of the byte flag block at offset 472 of the object. */
@@ -431,9 +432,10 @@ int _ZN6Select8CLoading11SetSettingsEPNS_9CMenuDataEi(void *self) { return 0; }
    WHAT IT DOES: Virtual method slot that returns 0. */
 int _ZN6Select8CLoading11GetSettingsEPNS_9CMenuDataEi(void *self) { return 0; }
 
-/* @implements 0x076d44 us f_076d44
-   WHAT IT DOES: Sets the flag byte at offset 472 of the object to 1. */
-void f_076d44(char *self) { FIELD(unsigned char, self, 472) = 1; }
+/* @implements 0x076d44 us _ZN6Select8CLoading15LoadingFinishedEv
+   WHAT IT DOES: Notes that loading is over (virtual slot 17): sets the restart request the screen's
+   script reads and clears. */
+void _ZN6Select8CLoading15LoadingFinishedEv(char *self) { FIELD(unsigned char, self, 472) = 1; }
 
 /* @implements 0x075c50 us _ZN6Select10CPauseMenu4CSub11HandleEventEii
    WHAT IT DOES: For message code 116, stores the value into a word of the object reached through the pointer at offset 12. */
@@ -1544,50 +1546,50 @@ int f_07659c(void *self, char *s, float x0, float x1, float x2, float x3, float 
 
 
 extern bool g_resumedFromSleep;
-extern char *D_2413ac;
-extern int D_1d46f0;
-extern int D_242b78;
-extern int D_242b50;
+extern char *g_menuEndRoll;
+extern int g_movieDataReady;
+extern int g_movieFramesPlayed;
+extern int g_movieSubtitleMenu;
 extern char g_menuBgm[];
-int f_08a9c0(void);
-void f_088bd4(void *);
-void f_088bdc(void *);
-void f_088bc8(void *);
+extern "C" int GetMovieState(void);
+extern "C" void _ZN8CEndRoll4StepEv(void *);
+extern "C" void _ZN8CEndRoll9DrawFrameEv(void *);
+extern "C" void _ZN8CEndRoll4StopEv(void *);
 void StopMovie(void);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 
-/* @implements 0x0736f0 us f_0736f0
+/* @implements 0x0736f0 us _ZN6Select9CMainMenu9StepMovieEv
    WHAT IT DOES: per-frame check of the menu movie player: when the pending state is 8 it pokes the global helper object, then decides from the input flags and the poll result whether playback ended; if so it logs, tears down the helper object and resets the flag.
    HOW: the helper methods (0x088bd4, 0x088bdc, 0x088bc8) are called with the object as this, so the loaded
    pointer is passed in a0 and sits in a0; the byte at +36 is a bool, which does not act as alias set 0, so the
    global's load is scheduled above the store and self stays live in s0 while the global's address takes s1. */
-void f_0736f0(char *self)
+void _ZN6Select9CMainMenu9StepMovieEv(char *self)
 {
     if (at<int>(self, 7528) == 8) {
-        if (D_2413ac) {
-            f_088bd4(D_2413ac);
-            f_088bdc(D_2413ac);
+        if (g_menuEndRoll) {
+            _ZN8CEndRoll4StepEv(g_menuEndRoll);
+            _ZN8CEndRoll9DrawFrameEv(g_menuEndRoll);
         }
     }
     unsigned flags = g_padPressed;
-    int d = f_08a9c0();
-    if (at<int>(self, 7528) == 8 && D_2413ac)
-        d = (at<unsigned char>(D_2413ac, 4) ? -1 : 0) | 1;
+    int d = GetMovieState();
+    if (at<int>(self, 7528) == 8 && g_menuEndRoll)
+        d = (at<unsigned char>(g_menuEndRoll, 4) ? -1 : 0) | 1;
     if ((flags & 0xf008) || g_resumedFromSleep)
         d = -1;
-    if (!(d == -1 && D_1d46f0 == 1 && D_242b78 >= 30)) {
+    if (!(d == -1 && g_movieDataReady == 1 && g_movieFramesPlayed >= 30)) {
         if (!g_resumedFromSleep)
             return;
     }
     _Z14StartMenuMusicPvii(g_menuBgm, at<int>(self, 7236), at<unsigned char>(self, 7532));
     at<bool>(self, 36) = 0;
-    if (D_2413ac) {
-        f_088bc8(D_2413ac);
-        _ZdlPv(D_2413ac);
-        D_2413ac = 0;
+    if (g_menuEndRoll) {
+        _ZN8CEndRoll4StopEv(g_menuEndRoll);
+        _ZdlPv(g_menuEndRoll);
+        g_menuEndRoll = 0;
     }
     StopMovie();
-    D_242b50 = 0;
+    g_movieSubtitleMenu = 0;
 }
 
 
@@ -2010,15 +2012,15 @@ void _ZN6Select9CMainMenu7StepPadEv(void *self)
         _Z14StartMenuMusicPvii(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
     }
 }
-/* @implements 0x072080 us f_072080
-   WHAT IT DOES: asks f_0722bc to fill a 96,000-byte table, a 24-entry list and a count; on the first use it copies 24 bytes from the list's words, seeds the generator g_menuRandomSeed from g_menuRandomSeedInit once, then picks a row of the table by random number modulo the count, bumps each of its 24 bytes until one wraps to zero, collects those values into X, and writes them to out in a random (Fisher-Yates style) order; returns how many were collected. */
+/* @implements 0x072080 us PickCustomTourCourses
+   WHAT IT DOES: asks SearchCustomTourCourses to fill a 96,000-byte table, a 24-entry list and a count; on the first use it copies 24 bytes from the list's words, seeds the generator g_menuRandomSeed from g_menuRandomSeedInit once, then picks a row of the table by random number modulo the count, bumps each of its 24 bytes until one wraps to zero, collects those values into X, and writes them to out in a random (Fisher-Yates style) order; returns how many were collected. */
 
 
 extern int g_menuRandomSeed;
 extern unsigned char g_menuRandomSeeded;
 extern int g_menuRandomSeedInit;
-int f_0722bc(char *, unsigned, int, int, int *, unsigned char *, int *, unsigned, unsigned, int *, int *);
-int f_072080(char *a0, unsigned a1, int a2, int *out)
+int SearchCustomTourCourses(char *, unsigned, int, int, int *, unsigned char *, int *, unsigned, unsigned, int *, int *);
+int PickCustomTourCourses(char *a0, unsigned a1, int a2, int *out)
 {
     unsigned char A[96000];
     int X[24];
@@ -2028,7 +2030,7 @@ int f_072080(char *a0, unsigned a1, int a2, int *out)
     unsigned j, k;
     z = 0;
     flag = 0;
-    f_0722bc(a0, a1, a2, 0, X, A, &flag, 0, 0, Y, &z);
+    SearchCustomTourCourses(a0, a1, a2, 0, X, A, &flag, 0, 0, Y, &z);
     if (flag == 0) {
         for (j = 0; j < 24; j++)
             A[j] = (unsigned char)Y[j];
@@ -2090,13 +2092,13 @@ int f_0756b4(void *self, void *p)
     return 1;
 }
 
-/* @draft 0x0722bc us f_0722bc
+/* @draft 0x0722bc us SearchCustomTourCourses
    WHAT IT DOES: a recursive search for ordered picks of up to 24 entries: for each candidate depth it adds the entry at obj+(idx*26+depth)*4+4832 to a running total (base), skips totals above the limit, records the best total below it with its choice list in Y, and when the total is more than 60000 below the limit appends the choice list as a 24-byte row of table A (padded with 0xff, counter *cnt up to 3800); otherwise recurses one level deeper; returns 1 as soon as the row count is exhausted or a deeper call succeeds. */
 struct PickCosts {
     char pad0[4832];
     int cost[1]; /* +4832, 26 per index */
 };
-int f_0722bc(char *obj, unsigned limit, int idx, int base, int *X, unsigned char *A, int *cnt, unsigned depth, unsigned n, int *Y, int *best)
+int SearchCustomTourCourses(char *obj, unsigned limit, int idx, int base, int *X, unsigned char *A, int *cnt, unsigned depth, unsigned n, int *Y, int *best)
 {
     if (n < 24) {
         for (; depth < 24; depth++) {
@@ -2121,7 +2123,7 @@ int f_0722bc(char *obj, unsigned limit, int idx, int base, int *X, unsigned char
                 for (i = n + 1; i < 24; i++)
                     A[*cnt * 24 + i] = 0xff;
                 *cnt = *cnt + 1;
-            } else if (f_0722bc(obj, limit, idx, total, X, A, cnt, depth + 1, n + 1, Y, best))
+            } else if (SearchCustomTourCourses(obj, limit, idx, total, X, A, cnt, depth + 1, n + 1, Y, best))
                 return 1;
         }
     }
@@ -2383,8 +2385,8 @@ void *SwgDrawText(void *, int, int, float, float, float, float, int, int, void *
 void *SwgDrawTextCentred(void *, int, int, float, float, float, float, int, int, void *);
 void SwgDrawTextScrollingLine(void *, int, int, float, float, float, float, int, int, int, int, void *, void *);
 void DrawKanaProportionalNoAlign(void *, int, int, float, float, float, float, int, void *);
-int f_06e86c(int);
-int f_06e888(int);
+int TourSecondLineTextId(int);
+int TourFirstLineTextId(int);
 int ConvertSpeed(int);
 void ResetStyle(void *);
 void SetTextures(void *, int);
@@ -2459,13 +2461,13 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
     case 0x4c5ecc:
         if (at<int>(OWNER, 904) == 255)
             return 1;
-        t = f_06e888(at<int>(OWNER, 904));
+        t = TourFirstLineTextId(at<int>(OWNER, 904));
         SwgSetTextRef(o, 0, t);
         return 0;
     case 0x4c5ecd:
         t = at<int>(OWNER, 904);
         if (t != 255) {
-            t = f_06e86c(t);
+            t = TourSecondLineTextId(t);
             SwgSetTextRef(o, 0, t);
             return 0;
         }
@@ -2706,7 +2708,7 @@ inline T &at(void *p, unsigned int off)
 inline void *operator new(unsigned int, void *p) { return p; }
 
 extern "C" {
-int f_0740ec(void *);
+int ResetWirelessMenuState(void *);
 void _ZN8CMenuBgm4StopEv(void *);
 extern char g_menuBgm[];
 extern unsigned int g_padReader;
@@ -3037,7 +3039,7 @@ int f_06cfec(void *self, unsigned int cmd)
         F(unsigned char, 864) = 0;
         return 0;
     case 201:
-        f_0740ec(OWNER);
+        ResetWirelessMenuState(OWNER);
         return 0;
     case 202:
         if (!F(unsigned char, 2372))
@@ -3073,7 +3075,7 @@ int f_06cfec(void *self, unsigned int cmd)
 
 extern int sprintf(char *, const char *, ...);
 extern "C" void _ZN6Select17CMainMenuSetData24InitEv(void *);
-void SetVolumePercent(void *, int);
+void SoundSetVolumePercent(void *, int, int);
 extern "C" void _Z19FinishStreamChanneli(int);
 void f_08a71c(int, int);
 void *_Znwj(unsigned);
@@ -3083,9 +3085,9 @@ void f_073840(void *, int, void *);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
 void RallyXStart(int);
 void SwgMovieSetVisible(void *, const char *, int);
-int f_077d38(void *, int);
+int RaceMusicMenuForCourse(void *, int);
 int MusicTrackNumber(void *, int);
-int f_072080(void *, int, int, void *);
+int PickCustomTourCourses(void *, int, int, void *);
 extern char D_1a57a8[];
 extern char D_1a57f8[];
 extern unsigned g_menuRandomSeed;
@@ -3093,10 +3095,10 @@ extern unsigned char g_menuRandomSeeded;
 extern unsigned g_menuRandomSeedInit;
 extern char g_sound[];
 extern int D_1d46f4;
-extern int D_242b78;
+extern int g_movieFramesPlayed;
 extern char g_sequence[];
-extern void *D_242b50;
-extern void *D_2413ac;
+extern void *g_movieSubtitleMenu;
+extern void *g_menuEndRoll;
 extern int D_1d326c[];
 extern char kPartRrm307[], kPartR999Underbar[], kPartOptionIconGame[], kPartOptionIconAv[], kPartCours006[], kPartCours005[];
 extern char kPartCours004[], kPartCours003[], kPartCours002[], kPartCours001[], kPartMiniLogoPro[], kPartNavi1[];
@@ -3110,7 +3112,7 @@ struct OptionBlock {
 
 /* @draft 0x06dcb0 us f_06dcb0
    WHAT IT DOES: applies a menu command (code 0..288, with a value) to the owner object at self+12: a switch that stores the value into fields of it (+1224, +1240, +1232, +2360..+2392, ...), picks a random banner string with a linear congruential generator and prints it with sprintf, starts the sub-menu action via f_08a71c for values 1..8 of command 81, loads the resource names for value 900 of command 99, and for command 99 maps a second switch on the value to state bytes and words (+7232, +7532, +3644, ...).
-   HOW: the owner pointer is read again at each use, and every arm that ends in the f_077d38 lookup writes the
+   HOW: the owner pointer is read again at each use, and every arm that ends in the RaceMusicMenuForCourse lookup writes the
    call out by itself; the equal tails are merged by the compiler. */
 void f_06dcb0(void *self, unsigned cmd, int v)
 {
@@ -3155,20 +3157,20 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         break;
     case 61:
         F(int, 1516) = v;
-        SetVolumePercent(g_sound, 1);
+        SoundSetVolumePercent(g_sound, 1, v);
         break;
     case 62:
         F(int, 1520) = v;
-        SetVolumePercent(g_sound, 0);
+        SoundSetVolumePercent(g_sound, 0, v);
         break;
     case 63:
         F(int, 1524) = v;
-        SetVolumePercent(g_sound, 2);
+        SoundSetVolumePercent(g_sound, 2, v);
         break;
     case 81:
         if (D_1d46f4 == 1) {
             D_1d46f4 = 0;
-            D_242b78 = 0;
+            g_movieFramesPlayed = 0;
             F(int, 7528) = v;
             RunSequenceUntilIdle((CSequence *)g_sequence);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
@@ -3183,7 +3185,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
             case 2:
                 F(bool, 36) = true;
                 f_08a71c(1, 1);
-                D_242b50 = OWNER;
+                g_movieSubtitleMenu = OWNER;
                 break;
             case 3:
                 F(bool, 36) = true;
@@ -3207,9 +3209,9 @@ void f_06dcb0(void *self, unsigned cmd, int v)
                 break;
             case 8:
                 F(bool, 36) = true;
-                if (!D_2413ac) {
+                if (!g_menuEndRoll) {
                     void *player = _Znwj(32);
-                    D_2413ac = player;
+                    g_menuEndRoll = player;
                     f_088b58(player, OWNER);
                 }
                 f_08a71c(12, 1);
@@ -3356,16 +3358,16 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         if (F(int, 1240) == 21)
             F(int, 1500) = 27;
         else
-            F(int, 1500) = f_077d38(&F(char, 6736), OWNER->m3800[F(int, 1240)].slot[v]);
+            F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), OWNER->m3800[F(int, 1240)].slot[v]);
         break;
     case 102:
         at<int>(self, 20) = v * 60000;
-        F(int, 1344) = f_072080(OWNER, at<int>(self, 20), at<int>(self, 16), &F(int, 1248));
+        F(int, 1344) = PickCustomTourCourses(OWNER, at<int>(self, 20), at<int>(self, 16), &F(int, 1248));
         F(int, 1348) = v;
         F(int, 1240) = 255;
         F(int, 7516) = at<int>(self, 16);
         F(int, 1244) = 1;
-        F(int, 1500) = f_077d38(&F(char, 6736), F(int, 1248));
+        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), F(int, 1248));
         break;
     case 103:
         at<int>(self, 16) = v;
@@ -3376,7 +3378,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         break;
     case 105:
         F(int, 1232) = v;
-        F(int, 1500) = f_077d38(&F(char, 6736), v);
+        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), v);
         break;
     case 106:
         F(int, 7516) = v;
@@ -3455,7 +3457,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
         F(int, 7516) = F(int *, 7500)[v];
         F(int, 1232) = F(int *, 7504)[v];
         F(int, 2360) = F(int *, 7496)[v];
-        F(int, 1500) = f_077d38(&F(char, 6736), F(int, 1232));
+        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), F(int, 1232));
         break;
     case 207: {
         int k = 6;
@@ -3469,7 +3471,7 @@ void f_06dcb0(void *self, unsigned cmd, int v)
     case 208:
         F(int, 2368) = v;
         F(int, 1232) = v;
-        F(int, 1500) = f_077d38(&F(char, 6736), v);
+        F(int, 1500) = RaceMusicMenuForCourse(&F(char, 6736), v);
         break;
     case 209:
         F(int, 2392) = 8;
@@ -3936,9 +3938,9 @@ int f_077de4(void *, int, int, int);
 int f_06b748(int);
 int GetSpeedUnitMph(void);
 int ConvertSpeed(int);
-int f_06e888(int);
-int f_06e86c(int);
-int f_06e8a8(int);
+int TourFirstLineTextId(int);
+int TourSecondLineTextId(int);
+int TourScrollingLineTextId(int);
 void DrawKanaProportionalNoAlign(void *, int, int, int, float, float, float, float, char *);
 extern unsigned g_padReader[];
 extern char D_2400c5;
@@ -4065,7 +4067,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             }
             break;
         case 105005007:
-            t = f_06e8a8(at<int>(OWNER, 1240));
+            t = TourScrollingLineTextId(at<int>(OWNER, 1240));
             SELECT_LINE_TEXT
             break;
         case 105006007: /* leaf label, above 105005007 */
@@ -4146,8 +4148,8 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             DRAW_CENTRED(3003015);
             return 1;
         }
-        SwgSetTextRef(h, 0, f_06e888(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
-        SwgSetTextRef(h, 1, f_06e86c(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
+        SwgSetTextRef(h, 0, TourFirstLineTextId(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
+        SwgSetTextRef(h, 1, TourSecondLineTextId(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
         return 0;
     case 3003007:
         t = at<unsigned char>(OWNER, at<int>(OWNER, 7520) + 5661) + 14004004;
@@ -4189,7 +4191,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3005008:
-        t = f_06e86c(at<int>(OWNER, 1240));
+        t = TourSecondLineTextId(at<int>(OWNER, 1240));
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3005009:
@@ -4301,8 +4303,8 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
     case 5002003:
         if (at<int>(OWNER, 868) == 0)
             return 1;
-        SwgSetTextRef(h, 0, f_06e888(at<int>(OWNER, 868)));
-        SwgSetTextRef(h, 1, f_06e86c(at<int>(OWNER, 868)));
+        SwgSetTextRef(h, 0, TourFirstLineTextId(at<int>(OWNER, 868)));
+        SwgSetTextRef(h, 1, TourSecondLineTextId(at<int>(OWNER, 868)));
         return 0;
     case 5002004:
         if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4377) < 4)
@@ -4382,8 +4384,8 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         else
             t = 5002027;
         SwgSetTextRef(h, 0, t);
-        SwgSetTextRef(h, 1, f_06e888(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
-        SwgSetTextRef(h, 2, f_06e86c(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
+        SwgSetTextRef(h, 1, TourFirstLineTextId(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
+        SwgSetTextRef(h, 2, TourSecondLineTextId(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
         return 0;
     }
     case 5002023:
@@ -4403,12 +4405,12 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         return 0;
     case 5005004:
         t = at<int>(OWNER, 1240);
-        t = f_06e888(t);
+        t = TourFirstLineTextId(t);
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5005005:
         t = at<int>(OWNER, 1240);
-        t = f_06e86c(t);
+        t = TourSecondLineTextId(t);
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5005006:
@@ -4866,7 +4868,7 @@ extern int D_2413bc;
 extern int g_padReader;
 extern char D_1d3290[];
 extern char D_1d32d0[];
-void f_04b290(void *);
+void SwgMovieStep(void *);
 void f_04ad54(void *);
 void f_04b2b4(void *);
 extern "C" void _Z13BeginCallListv(void);
@@ -4882,7 +4884,7 @@ void f_0933f8(int, int);
 /* @draft 0x06c61c us _ZN6Select9CBaseMenu4StepEv
    Remaining difference (14 of 192 words, same size): the lock byte (+36) is a bool (74 -> 14 words: as a char it has alias set 0 and the lbu stayed behind the D_2413bc store).
    Left: (1) the D_1d3290/D_1d32d0 address: retail forms hi and lo in the same register a0 (`lui a0; addiu a0,a0,lo`), here the hi part is a separate pseudo in v1/v0 (if/else and ?: spellings give the same); (2) in the D_2413b4 = 0 arm retail keeps `lbu a1,36(s0)` behind the store (delay slot of the jump) while here it moves above `lui v0; sw`, but in the D_2413bc join it is above the store as in retail, so the two stores do not alias the lock byte alike in retail; the type of D_2413b4 is not known; (3) virtual slot 9: retail takes the vtable pointer in v0 and the slot in v1, here the reverse; (4) `li v0,1; sb v0,454` is v1 in retail.
-   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (f_04b290, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16. */
+   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16. */
 int _ZN6Select9CBaseMenu4StepEv(void *self)
 {
     char *sub = (char *)self + 4;
@@ -4927,7 +4929,7 @@ check:
     g_resumedFromSleep = 0;
     return at<int>(sub, 16);
 slow:
-    f_04b290(sub);
+    SwgMovieStep(sub);
     f_04ad54(sub);
     if (VT(self, 10)(self, 6) != 1 || at<unsigned char>(self, 454) != 0) {
         D_2413b4 = 0;
@@ -4965,7 +4967,7 @@ void SwgMovieGotoLabel(void *, void *, void *, int);
 void SwgMoviePlay(void *, void *, int);
 void _ZN8CMenuBgm4StopEv(void *);
 void SetSpeedUnitMph(int);
-void f_078f20(void *, void *);
+void _ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord(void *, void *);
 extern "C" void _ZN9CCarModel7ReleaseEv(void *);
 void ReleaseTextureArea(int);
 void LoadTexturesIntoArea(int, int, int);
@@ -5079,7 +5081,7 @@ int f_07251c(char *self, char *p)
         at<char>(self, 2224) = b;
         at<float>(self, 2228) = f;
         at<int>(self, 2232) = w;
-        f_078f20(self + 2168, self + 3656);
+        _ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord(self + 2168, self + 3656);
         goto one;
     }
     case 20: {
@@ -5135,7 +5137,7 @@ int f_07251c(char *self, char *p)
         f_113424(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_1a5efc))->FindFile(D_1a5ee0), x);
         f_1135b8(0, f_01c858(g_sound, 1));
         at<char>(self, 3636) = 1;
-        f_04b290(self + 4);
+        SwgMovieStep(self + 4);
         goto one;
     }
     case 28:

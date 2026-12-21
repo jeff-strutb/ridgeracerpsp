@@ -5,41 +5,42 @@
 /* The part of the start menu object these methods touch. */
 struct StartMenu {
     char m0[520];
-    bool m520;
+    bool loadingFinished;
     char m521[2];
-    bool m523;
+    bool rallyXLoaded;
 };
 
 /* The start menu's settings record, cleared before the table is read into it. */
 struct StartMenuSet {
-    char m0[48];
-    char m48[48];
-    char m96[48];
-    char m144[48][10];
-    char m624[48];
-    char m672[48];
-    char m720;
-    char m721[48];
-    int m772[48];
-    int m964[26];
-    int m1068[26];
-    char m1172[832];
-    char m2004;
-    char m2005[60];
-    char m2065[60];
-    char m2125[60];
-    char m2185[60];
-    int m2248[60];
-    int m2488[60];
-    int m2728[60];
-    char m2968;
+    char tourRaces[48];
+    char tourQualifyCP[48];
+    char tourCarLevel[48];
+    char tourCourse[48][10];
+    char tourPrize[48];
+    char tourPrizeType[48];
+    char tourCount;
+    char tourType[48];
+    int tourSpare[48];
+    int courseLength[26];
+    int courseSpare[26];
+    char courseClassTime[832];
+    char courseCount;
+    char carClass[60];
+    char carMaker[60];
+    char carGrade[60];
+    char carDriftType[60];
+    int carTextId[60];
+    int carMaxSpeed[60];
+    int carPrizeTour[60];
+    char carCount;
 };
 
-/* @implements 0x076e90 us f_076e90
-   WHAT IT DOES: Sets the start menu flag at +520. */
-extern "C" void f_076e90(StartMenu *m)
+/* @implements 0x076e90 us _ZN6Select10CStartMenu15LoadingFinishedEv
+   WHAT IT DOES: Notes that the packages the title loads are in (virtual slot 17, called by the
+   title job once the sequence is idle); Rally-X may then end. */
+extern "C" void _ZN6Select10CStartMenu15LoadingFinishedEv(StartMenu *m)
 {
-    m->m520 = 1;
+    m->loadingFinished = 1;
 }
 
 /* @implements 0x076e9c us _ZN6Select10CStartMenu11GetSettingsEPNS_9CMenuDataEi
@@ -49,11 +50,12 @@ extern "C" int _ZN6Select10CStartMenu11GetSettingsEPNS_9CMenuDataEi(StartMenu *m
     return 0;
 }
 
-/* @implements 0x076ea4 us f_076ea4
-   WHAT IT DOES: Sets the start menu flag at +523. */
-extern "C" void f_076ea4(StartMenu *m)
+/* @implements 0x076ea4 us _ZN6Select10CStartMenu12RallyXLoadedEv
+   WHAT IT DOES: Notes that the Rally-X packages are in (virtual slot 18, called by the title job
+   when the Rally-X music package answers); Rally-X may then start. */
+extern "C" void _ZN6Select10CStartMenu12RallyXLoadedEv(StartMenu *m)
 {
-    m->m523 = 1;
+    m->rallyXLoaded = 1;
 }
 
 /* @implements 0x076eb0 us ClearStartMenuRecord
@@ -65,32 +67,32 @@ extern "C" void ClearStartMenuRecord(StartMenuSet *s)
     int i, j;
 
     for (i = 0; i < 48; i++) {
-        s->m772[i] = 0;
-        s->m0[i] = 0;
-        s->m48[i] = 0;
-        s->m96[i] = 0;
-        s->m624[i] = 0;
-        s->m672[i] = 0;
-        s->m721[i] = 0;
+        s->tourSpare[i] = 0;
+        s->tourRaces[i] = 0;
+        s->tourQualifyCP[i] = 0;
+        s->tourCarLevel[i] = 0;
+        s->tourPrize[i] = 0;
+        s->tourPrizeType[i] = 0;
+        s->tourType[i] = 0;
         for (j = 0; j < 10; j++)
-            s->m144[i][j] = 0;
+            s->tourCourse[i][j] = 0;
     }
     for (i = 0; i < 26; i++) {
-        s->m964[i] = 0;
-        s->m1068[i] = 0;
+        s->courseLength[i] = 0;
+        s->courseSpare[i] = 0;
         for (j = 0; j < 8; j++)
-            s->m144[i][i] = 0;
+            s->tourCourse[i][i] = 0;
     }
     for (i = 0; i < 60; i++) {
-        s->m2005[i] = 0;
-        s->m2065[i] = 0;
-        s->m2125[i] = 0;
-        s->m2185[i] = 0;
-        s->m2488[i] = 0;
-        s->m2728[i] = 0;
-        s->m2248[i] = 0;
+        s->carClass[i] = 0;
+        s->carMaker[i] = 0;
+        s->carGrade[i] = 0;
+        s->carDriftType[i] = 0;
+        s->carMaxSpeed[i] = 0;
+        s->carPrizeTour[i] = 0;
+        s->carTextId[i] = 0;
     }
-    s->m720 = 0;
-    s->m2004 = 0;
-    s->m2968 = 0;
+    s->tourCount = 0;
+    s->courseCount = 0;
+    s->carCount = 0;
 }
