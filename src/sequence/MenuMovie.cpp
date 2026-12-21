@@ -4407,7 +4407,7 @@ void SwgSetText(int, int, const char *, int);
 void f_046910(int, int, const char *, int);
 void SwgDrawTextCentred(int, int, int, float, float, float, float, int, int, void *);
 void SwgDrawText(int, int, int, float, float, float, float, int, int, void *);
-void SwgDrawTextScaled(int, int, int, int, int, void *, float, float, float, float, float, float);
+void SwgDrawTextScaled(int, int, int, float, float, float, float, float, float, int, int, void *);
 int f_077de4(void *, int, int, int);
 int f_06b748(int);
 int GetSpeedUnitMph(void);
@@ -4415,7 +4415,7 @@ int ConvertSpeed(int);
 int TourFirstLineTextId(int);
 int TourSecondLineTextId(int);
 int TourScrollingLineTextId(int);
-void DrawKanaProportionalNoAlign(void *, int, int, int, float, float, float, float, char *);
+void DrawKanaProportionalNoAlign(void *, int, int, float, float, float, float, int, char *);
 extern unsigned g_padReader[];
 extern char D_2400c5;
 extern float g_menuScrollStep, D_1a51d8, D_1a51dc, D_1a51e0, D_1a51e4, D_1a51e8;
@@ -4450,12 +4450,17 @@ extern signed char g_rallyXAttract;
    with the pad; the others show menu text, a tour's name, a speed, a count, or the win record (5001006).
    Returns 1 when it drew the item itself or the item is to stay blank, 0 when the movie is to draw it.
    HOW: atoi on the name past its four letter prefix, then a switch over the ids. One t holds the value being
-   shown and one i the loop counts and row numbers through the whole function; the owner pointer is read again
-   at every use, and each case makes its own SwgSetTextRef call.
+   shown and one i the loop indexes and row numbers through the whole function; the win record counts in its own
+   variables. The owner pointer is read again at every use, and each case makes its own SwgSetTextRef call.
    The ids are decimal in groups of thousands. A label whose arm only returns 0 leaves no compare when it sits
    at a leaf of the compare tree, but it counts in the tree's balance, which gives how many there are and
    between which ids. Those whose value is not fixed by that are marked "leaf label". With them GCC's
    balancing gives retail's tree node for node.
+   STILL DIFFERS: mostly one register. Retail keeps the return value in t2, ours in a1, where it merges with the
+   a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: 12 bytes short); 5002019's kind and 6035007's
+   lists take other registers with it. 5001006: the second line's y is in s2 for s0, and a few argument moves are
+   in another order. 6035007: early returns, not one test of three, give retail's plain beqz. 6035018: the name's
+   address is formed before the test, in retail after it, with either form of the test.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 struct ItemSlots {
@@ -4464,25 +4469,127 @@ struct ItemSlots {
 struct PlayerName {
     char c[8];
 };
+struct Menu02List {
+    int count;
+    int item[6];
+};
+struct Menu02PrizeList {
+    int count;
+    int item[10];
+};
+struct Menu02Owner {
+    char pad0[4];
+    char movie[40];
+    char textures[444 - 44];
+    float scrollX;
+    int scrollWait;
+    bool scrollLineShown;
+    char pad453[505 - 453];
+    bool m505;
+    char pad506[868 - 506];
+    int wonTour;
+    Menu02List newCourses;
+    Menu02List newTours;
+    char pad928[1204 - 928];
+    int shownCar;
+    char pad1208[1228 - 1208];
+    int car;
+    int course;
+    int carColor;
+    int tour;
+    char pad1244[1344 - 1244];
+    int m1344;
+    int customTourMinutes;
+    char pad1352[1400 - 1352];
+    bool carUnlockShown[60];
+    bool courseUnlockShown[26];
+    char pad1486[1500 - 1486];
+    int bgmMenuNo;
+    char pad1504[1539 - 1504];
+    char m1539[8];
+    char m1547[18];
+    char m1565[1863 - 1565];
+    char m1863[2228 - 1863];
+    float distanceMiles;
+    unsigned points;
+    bool carUnlocked[60];
+    bool courseUnlocked[26];
+    char pad2322[2336 - 2322];
+    int cp;
+    char pad2340[2352 - 2340];
+    int track;
+    char pad2356[2364 - 2356];
+    int raceRank;
+    char pad2368[2376 - 2368];
+    int raceRow;
+    char pad2380[2389 - 2380];
+    bool m2389;
+    char pad2390[3652 - 2390];
+    int newPlayer;
+    unsigned char tourRaces[48];
+    unsigned char tourQualifyCP[48];
+    unsigned char tourCarLevel[48];
+    ItemSlots tourCourse[48];
+    unsigned char tourPrize[48];
+    unsigned char tourPrizeType[48];
+    unsigned char tourCount;
+    unsigned char tourType[48];
+    char pad4425[4620 - 4425];
+    unsigned courseLength[26];
+    char pad4724[5660 - 4724];
+    unsigned char courseCount;
+    unsigned char carClass[60];
+    unsigned char carMaker[60];
+    unsigned char carGrade[60];
+    unsigned char carDriftType[60];
+    int carTextId[60];
+    int carSpeed[60];
+    int carNumber[60];
+    unsigned char carCount;
+    char pad6625[6732 - 6625];
+    unsigned char minQualifyCP[3];
+    char pad6735[1];
+    char music[7236 - 6736];
+    int screenGroup;
+    char pad7240[7244 - 7240];
+    int musicTrack;
+    int m7248;
+    Menu02PrizeList distancePrizes;
+    char pad7296[7308 - 7296];
+    PlayerName playerName[8];
+    int playerPoints[8];
+    int playerRank[8];
+    int playerCar[8];
+    char pad7468[7480 - 7468];
+    char **rowName;
+    int *rowPlayers;
+    int *rowPercent;
+    int *rowPoints;
+    int *rowCar;
+    int *rowCarLevel;
+    int *rowCourse;
+    char pad7508[7520 - 7508];
+    int carNameRow;
+    bool miniGameRunning;
+};
 #undef OWNER
-#define OWNER at<char *>(self, 12)
-#define OWNER_LIST(o) at<int *>(OWNER, o)[at<int>(OWNER, 2376)]
-#define PLAYER(i) ((PlayerName *)(OWNER + 7308))[i]
-#define DRAW_SPRITE(id) SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER + 44)
-#define DRAW_CENTRED(id) SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER + 44)
+/* the menu that owns this sub-object */
+#define OWNER at<Menu02Owner *>(self, 12)
+#define DRAW_SPRITE(id) SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
+#define DRAW_CENTRED(id) SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
 /* selects text t for the scrolling line and starts the scroll again when it changed */
 #define SELECT_LINE_TEXT { \
     SwgSetTextRef(h, 0, t); \
     if (t != at<int>(self, 44)) { \
         at<int>(self, 44) = t; \
-        at<int>(OWNER, 444) = 0; \
-        at<int>(OWNER, 448) = 0; \
+        OWNER->scrollWait = 0; \
+        OWNER->scrollX = 0.0f; \
     } }
-#define PRINT_BEST_LAP_MPH { \
-    float mph = (float)at<unsigned>(OWNER, t * 4 + 4620) / 1609.344f; \
-    int whole = (int)mph; \
-    int part = (int)((mph - (float)whole) * 1000.0f); \
-    sprintf(buf, kFmtDDot03d, whole, part % 1000); \
+#define PRINT_COURSE_MILES { \
+    float miles = (float)OWNER->courseLength[t] / 1609.344f; \
+    int whole = (int)miles; \
+    int thousandths = (int)((miles - (float)whole) * 1000.0f) % 1000; \
+    sprintf(buf, kFmtDDot03d, whole, thousandths); \
     SwgSetText(h, 0, buf, 0); }
 int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f3, float f4, float f5)
 {
@@ -4495,34 +4602,34 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         mode = 1;
     else if (at<int>(self, 4) == 20)
         mode = 2;
-    SetTextures(&w, OWNER + 44);
-    int h = SwgMovieGetTextDrawer(OWNER + 4);
+    SetTextures(&w, OWNER->textures);
+    int h = SwgMovieGetTextDrawer(OWNER->movie);
     int n = atoi(name + 4);
     if (n > 99999999) {
-        at<bool>(OWNER, 452) = true;
+        OWNER->scrollLineShown = true;
         switch (n) {
         case 103001009:
-            t = at<int>(OWNER, 1232) + 113003000;
+            t = OWNER->course + 113003000;
             SELECT_LINE_TEXT
             break;
         case 103002009:
-            t = at<unsigned char>(OWNER, at<int>(OWNER, 1228) + 5661) + 114005000;
+            t = OWNER->carClass[OWNER->car] + 114005000;
             SELECT_LINE_TEXT
             break;
         case 103003012:
-            if (at<int>(OWNER, 7236) == 6) {
-                if ((at<int>(OWNER, 1204) - 1) % 9 >= 3 || at<int>(OWNER, 1204) == 57) {
-                    if (!at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 2236))
+            if (OWNER->screenGroup == 6) {
+                if ((OWNER->shownCar - 1) % 9 >= 3 || OWNER->shownCar == 57) {
+                    if (!OWNER->carUnlocked[OWNER->shownCar])
                         return 1;
-                    if (!at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 1400))
+                    if (!OWNER->carUnlockShown[OWNER->shownCar])
                         return 1;
                 }
             }
-            t = at<int>(OWNER, at<int>(OWNER, 7520) * 4 + 5904);
+            t = OWNER->carTextId[OWNER->carNameRow];
             SELECT_LINE_TEXT
             break;
         case 103004007:
-            t = at<int>(OWNER, 7244) + 117005000;
+            t = OWNER->musicTrack + 117005000;
             if (t == 117005006)
                 t = 117005008;
             else if (t == 117005007)
@@ -4530,11 +4637,11 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             SELECT_LINE_TEXT
             break;
         case 103004008:
-            t = MusicTrackTextId(OWNER + 6736, at<int>(OWNER, 7244), at<int>(OWNER, 7248), 2);
+            t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 2);
             SELECT_LINE_TEXT
             break;
         case 104010011:
-            t = f_06b748(at<int>(OWNER, 2352));
+            t = f_06b748(OWNER->track);
             if (t == 255)
                 t = 104010005;
             else if (t == 0)
@@ -4550,7 +4657,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             }
             break;
         case 105005007:
-            t = TourScrollingLineTextId(at<int>(OWNER, 1240));
+            t = TourScrollingLineTextId(OWNER->tour);
             SELECT_LINE_TEXT
             break;
         case 105006007: /* leaf label, above 105005007 */
@@ -4559,26 +4666,26 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         int width = SwgMeasureText(h, n, 480);
         if (n != at<int>(self, 40)) {
             at<int>(self, 40) = n;
-            at<int>(OWNER, 444) = 0;
-            at<int>(OWNER, 448) = 0;
+            OWNER->scrollWait = 0;
+            OWNER->scrollX = 0.0f;
         }
         if (width < 480)
             return 0;
         if (g_padReader[3] & 0x100)
-            at<int>(OWNER, 448) = 121;
-        if (at<int>(OWNER, 448) > 120) {
+            OWNER->scrollWait = 121;
+        if (OWNER->scrollWait > 120) {
             if (g_padReader[0] & 0x200)
-                at<float>(OWNER, 444) += g_menuScrollStep;
+                OWNER->scrollX += g_menuScrollStep;
             else if (g_padReader[0] & 0x100)
-                at<float>(OWNER, 444) -= g_menuScrollStep + g_menuScrollStep;
+                OWNER->scrollX -= g_menuScrollStep + g_menuScrollStep;
             else
-                at<float>(OWNER, 444) -= g_menuScrollStep;
+                OWNER->scrollX -= g_menuScrollStep;
         } else
-            at<int>(OWNER, 448) = at<int>(OWNER, 448) + 1;
-        SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, OWNER + 44, &at<float>(OWNER, 444));
+            OWNER->scrollWait = OWNER->scrollWait + 1;
+        SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, OWNER->textures, &OWNER->scrollX);
         return 1;
     }
-    if (at<unsigned char>(OWNER, 505)) {
+    if (OWNER->m505) {
         switch (n) {
         case 3001007 ... 3001008:
         case 3002010 ... 3002016:
@@ -4590,7 +4697,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             return 1;
         }
     }
-    if (at<unsigned char>(OWNER, 2389)) {
+    if (OWNER->m2389) {
         switch (n) {
         case 5005005 ... 5005006:
         case 5005009:
@@ -4601,51 +4708,51 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             return 1;
         }
     }
-    if (at<unsigned char>(OWNER, 7524))
+    if (OWNER->miniGameRunning)
         return 1;
     switch (n) {
     case 2007001:
-        f_046910(h, 0, at<int>(OWNER, 3652) == 1 ? OWNER + 1863 : OWNER + 1539, 0);
+        f_046910(h, 0, OWNER->newPlayer == 1 ? OWNER->m1863 : OWNER->m1539, 0);
         return 0;
     case 3001007:
-        t = at<int>(OWNER, 1232);
+        t = OWNER->course;
         if (t >= 25)
             t -= 24;
         if (GetSpeedUnitMph()) {
-            PRINT_BEST_LAP_MPH
+            PRINT_COURSE_MILES
             return 0;
         }
-        sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, t * 4 + 4620)));
+        sprintf(buf, kFmtD, ConvertSpeed(OWNER->courseLength[t]));
         SwgSetText(h, 0, buf, 0);
         return 0;
     case 3001008:
     case 6034003:
-        t = at<int>(OWNER, 1232);
+        t = OWNER->course;
         if (t >= 25)
             t -= 24;
         t += 13001000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3003003:
-        if (at<int>(OWNER, 1204) == 58) {
+        if (OWNER->shownCar == 58) {
             DRAW_CENTRED(3003015);
             return 1;
         }
-        SwgSetTextRef(h, 0, TourFirstLineTextId(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
-        SwgSetTextRef(h, 1, TourSecondLineTextId(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
+        SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->carNumber[OWNER->shownCar]));
+        SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->carNumber[OWNER->shownCar]));
         return 0;
     case 3003007:
-        t = at<unsigned char>(OWNER, at<int>(OWNER, 7520) + 5661) + 14004004;
+        t = OWNER->carClass[OWNER->carNameRow] + 14004004;
         SwgSetTextRef(h, 0, t);
-        t = at<int>(OWNER, 7520) + 14002000;
+        t = OWNER->carNameRow + 14002000;
         SwgSetTextRef(h, 1, t);
         return 0;
     case 3003008:
-        t = at<unsigned char>(OWNER, at<int>(OWNER, 7520) + 5841) + 14004001;
+        t = OWNER->carDriftType[OWNER->carNameRow] + 14004001;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3003009:
-        sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, at<int>(OWNER, 7520) * 4 + 6144)));
+        sprintf(buf, kFmtD, ConvertSpeed(OWNER->carSpeed[OWNER->carNameRow]));
         SwgSetText(h, 0, buf, 0);
         return 0;
     case 3003013: /* leaf label, between 3003009 and 3004003; this id is in the first list above */
@@ -4663,30 +4770,30 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
     case 6024001:
         return 0;
     case 3004005:
-        t = MusicTrackTextId(OWNER + 6736, at<int>(OWNER, 7244), at<int>(OWNER, 7248), 1);
+        t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 1);
         if (t == 0)
             return 1;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3004006:
-        t = at<int>(OWNER, 7244) + 17002000;
+        t = OWNER->musicTrack + 17002000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3005008:
-        t = TourSecondLineTextId(at<int>(OWNER, 1240));
+        t = TourSecondLineTextId(OWNER->tour);
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3005009:
-        t = at<int>(OWNER, 1236) + n;
+        t = OWNER->carColor + n;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3005015:
-        if (at<int>(OWNER, 1500) == 0)
+        if (OWNER->bgmMenuNo == 0)
             t = 17003044;
-        else if (at<int>(OWNER, 1500) == 255)
+        else if (OWNER->bgmMenuNo == 255)
             t = 17007006;
         else
-            t = at<int>(OWNER, 1500) + 17003007;
+            t = OWNER->bgmMenuNo + 17003007;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 4003009:
@@ -4696,11 +4803,11 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
     case 4003011:
         return 1;
     case 4008004:
-        t = at<int>(OWNER, 7244) + 17001000;
+        t = OWNER->musicTrack + 17001000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 4010009:
-        t = f_06b748(at<int>(OWNER, 2352));
+        t = f_06b748(OWNER->track);
         if (t == 0)
             t = 4010002;
         else if (t == 255)
@@ -4710,107 +4817,108 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 4010010:
-        t = f_06b748(at<int>(OWNER, 2352));
+        t = f_06b748(OWNER->track);
         if (t == 0 || t == 255)
             return 1;
         if (GetSpeedUnitMph()) {
-            PRINT_BEST_LAP_MPH
+            PRINT_COURSE_MILES
             return 0;
         }
-        sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, t * 4 + 4620)));
+        sprintf(buf, kFmtD, ConvertSpeed(OWNER->courseLength[t]));
         SwgSetText(h, 0, buf, 0);
         return 0;
     case 5001003:
     case 5002002:
-        f_046910(h, 0, OWNER + 1539, 0);
+        f_046910(h, 0, OWNER->m1539, 0);
         return 0;
     case 5002001:
-        f_046910(h, 0, OWNER + 1539, 0);
+        f_046910(h, 0, OWNER->m1539, 0);
         return 0;
     case 5001004:
-        SwgSetText(h, 0, OWNER + 1547, 0);
+        SwgSetText(h, 0, OWNER->m1547, 0);
         return 0;
     case 5001005:
-        SwgSetText(h, 0, OWNER + 1565, 0);
+        SwgSetText(h, 0, OWNER->m1565, 0);
         return 0;
     case 5001006: {
         int won[7] = {0, 0, 0, 0, 0, 0, 0};
         char points[16] = "999+";
         char distance[16] = "9999K+/9999M";
-        int shown = 0;
+        int tours = 0, courses = 0;
         int complete = '-', all = '-';
-        t = 0;
-        for (i = 1; i < at<unsigned char>(OWNER, 4376); i++)
-            if (at<int>(OWNER, 2336) >= at<unsigned char>(OWNER, i + 3704))
-                t++;
-        for (i = 1; i < at<unsigned char>(OWNER, 5660); i++)
-            if (at<unsigned char>(OWNER, i + 2296) && at<unsigned char>(OWNER, i + 1460))
-                shown++;
+        for (i = 1; i < OWNER->tourCount; i++)
+            if (OWNER->cp >= OWNER->tourQualifyCP[i])
+                tours++;
+        for (i = 1; i < OWNER->courseCount; i++)
+            if (OWNER->courseUnlocked[i] && OWNER->courseUnlockShown[i])
+                courses++;
         int group = 0;
-        for (i = 1; i < at<unsigned char>(OWNER, 6624); i++) {
+        for (i = 1; i < OWNER->carCount; i++) {
             if ((i - 1) % 9 == 0 && i != 1)
                 group++;
-            if (at<unsigned char>(OWNER, i + 2236) && at<unsigned char>(OWNER, i + 1400))
+            if (OWNER->carUnlocked[i] && OWNER->carUnlockShown[i])
                 won[group]++;
         }
-        if (at<unsigned char>(OWNER, 2293) && at<unsigned char>(OWNER, 1457))
+        if (OWNER->carUnlocked[57] && OWNER->carUnlockShown[57])
             complete = '+';
-        if (at<unsigned>(OWNER, 2232) < 1000)
-            sprintf(points, kFmt03d, at<unsigned>(OWNER, 2232));
-        if (at<float>(OWNER, 2228) < 10000.0f) {
-            int km = (int)(at<float>(OWNER, 2228) * 1.609344f);
+        char *pointsText = points;
+        if (OWNER->points < 1000)
+            sprintf(pointsText, kFmt03d, OWNER->points);
+        if (OWNER->distanceMiles < 10000.0f) {
+            int km = (int)(OWNER->distanceMiles * 1.609344f);
             if (km >= 10000)
-                sprintf(distance, D_1a5dac, (int)at<float>(OWNER, 2228));
+                sprintf(distance, D_1a5dac, (int)OWNER->distanceMiles);
             else
-                sprintf(distance, D_1a5dfc, km, (int)at<float>(OWNER, 2228));
+                sprintf(distance, D_1a5dfc, km, (int)OWNER->distanceMiles);
         }
-        if (t == at<unsigned char>(OWNER, 4376) - 1 && shown == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
+        int allTours = OWNER->tourCount - 1;
+        if (tours == allTours && courses == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
             won[3] == 9 && won[4] == 9 && won[5] == 9 && won[6] == 4)
             all = '+';
         int x = (int)fx, y = (int)fy;
         int secondLine = y + 10;
-        sprintf(buf, D_1a5dbc, t, shown, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
-        DrawKanaProportionalNoAlign(&w, x, y, mode, f2, f3, f4, f5, buf);
-        sprintf(buf, D_1a5dec, points, distance, all);
-        DrawKanaProportionalNoAlign(&w, x, secondLine, mode, f2, f3, f4, f5, buf);
+        sprintf(buf, D_1a5dbc, tours, courses, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
+        DrawKanaProportionalNoAlign(&w, x, y, f2, f3, f4, f5, mode, buf);
+        sprintf(buf, D_1a5dec, pointsText, distance, all);
+        DrawKanaProportionalNoAlign(&w, x, secondLine, f2, f3, f4, f5, mode, buf);
         return 1;
     }
     case 5002003:
-        if (at<int>(OWNER, 868) == 0)
+        if (OWNER->wonTour == 0)
             return 1;
-        SwgSetTextRef(h, 0, TourFirstLineTextId(at<int>(OWNER, 868)));
-        SwgSetTextRef(h, 1, TourSecondLineTextId(at<int>(OWNER, 868)));
+        SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->wonTour));
+        SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->wonTour));
         return 0;
     case 5002004:
-        if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4377) < 4)
-            t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4377) + n;
-        else
+        if (OWNER->tourType[OWNER->wonTour] >= 4)
             t = 5002027;
+        else
+            t = OWNER->tourType[OWNER->wonTour] + n;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5002009:
-        if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4328) != 1)
+        if (OWNER->tourPrizeType[OWNER->wonTour] != 1)
             return 1;
-        if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) == 58) {
+        if (OWNER->tourPrize[OWNER->wonTour] == 58) {
             DRAW_SPRITE(5002024);
             return 1;
         }
-        t = at<unsigned char>(OWNER, at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) + 5661) + n;
+        t = OWNER->carClass[OWNER->tourPrize[OWNER->wonTour]] + n;
         SwgSetTextRef(h, 0, t);
-        t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) + 14001000;
+        t = OWNER->tourPrize[OWNER->wonTour] + 14001000;
         SwgSetTextRef(h, 1, t);
         return 0;
     case 5002017:
-        t = at<int>(OWNER, at<int>(OWNER, 872) * 4 + 876) + 13001000;
+        t = OWNER->newCourses.item[OWNER->newCourses.count] + 13001000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5002018:
-        t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) + 18001000;
+        t = OWNER->tourPrize[OWNER->wonTour] + 18001000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5002019: {
-        int kind = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4328);
-        t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280);
+        int kind = OWNER->tourPrizeType[OWNER->wonTour];
+        t = OWNER->tourPrize[OWNER->wonTour];
         if (kind == 3) {
             if (t == 1)
                 t = 3;
@@ -4825,29 +4933,30 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         return 0;
     }
     case 5002020: {
-        if (at<int>(OWNER, at<int>(OWNER, 7252) * 4 + 7256) <= 0)
+        if (OWNER->distancePrizes.item[OWNER->distancePrizes.count] <= 0)
             return 1;
         T8 tbl = D_1a52d4;
-        t = at<int>(OWNER, at<int>(OWNER, 7252) * 4 + 7256) - 1;
+        t = OWNER->distancePrizes.item[OWNER->distancePrizes.count] - 1;
         SwgSetTextRef(h, 0, tbl.v[t]);
         return 0;
     }
     case 5002021: {
-        if (at<int>(OWNER, 868) <= 0)
+        if (OWNER->wonTour <= 0)
             return 1;
-        int before = at<int>(OWNER, 2336) - at<unsigned char>(OWNER, at<int>(OWNER, 868) + 3656);
-        if (before < at<unsigned char>(OWNER, 6733) && at<int>(OWNER, 2336) >= at<unsigned char>(OWNER, 6733)) {
+        int before = OWNER->cp - OWNER->tourRaces[OWNER->wonTour];
+        if (before < OWNER->minQualifyCP[1] && OWNER->cp >= OWNER->minQualifyCP[1]) {
             DRAW_CENTRED(5002026);
             return 1;
         }
-        if (before < at<unsigned char>(OWNER, 6734) && at<int>(OWNER, 2336) >= at<unsigned char>(OWNER, 6734)) {
-            DRAW_CENTRED(n + 7);
+        if (before < OWNER->minQualifyCP[2] && OWNER->cp >= OWNER->minQualifyCP[2]) {
+            int id = n + 7;
+            DRAW_CENTRED(id);
             return 1;
         }
         return 0;
     }
     case 5002022: {
-        int car = at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904);
+        int car = OWNER->newTours.item[OWNER->newTours.count];
         if (car <= 0)
             return 1;
         if (car < 10)
@@ -4859,12 +4968,12 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         else
             t = 5002027;
         SwgSetTextRef(h, 0, t);
-        SwgSetTextRef(h, 1, TourFirstLineTextId(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
-        SwgSetTextRef(h, 2, TourSecondLineTextId(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
+        SwgSetTextRef(h, 1, TourFirstLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
+        SwgSetTextRef(h, 2, TourSecondLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
         return 0;
     }
     case 5002023:
-        t = (int)(at<float>(OWNER, 2228) * 1.609344f);
+        t = (int)(OWNER->distanceMiles * 1.609344f);
         if (t >= 10000)
             t = 9999;
         sprintf(buf, kFmtD, ConvertSpeed(t));
@@ -4874,36 +4983,36 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
     case 5006004:
     case 15001041:
     case 15004040:
-        t = at<int>(OWNER, 1348);
+        t = OWNER->customTourMinutes;
         sprintf(buf, kFmtD, t);
         SwgSetText(h, 0, buf, 0);
         return 0;
     case 5005004:
-        t = at<int>(OWNER, 1240);
+        t = OWNER->tour;
         t = TourFirstLineTextId(t);
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5005005:
-        t = at<int>(OWNER, 1240);
+        t = OWNER->tour;
         t = TourSecondLineTextId(t);
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5005006:
-        t = ((ItemSlots *)(OWNER + 3800))[at<int>(OWNER, 1240)].slot[1];
+        t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[1];
         t += 13002000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5005009:
-        if (at<int>(OWNER, 1240) != 255)
-            t = at<unsigned char>(OWNER, at<int>(OWNER, 1240) + 3752);
+        if (OWNER->tour != 255)
+            t = OWNER->tourCarLevel[OWNER->tour];
         else
-            t = at<unsigned char>(OWNER, at<int>(OWNER, 1228) + 5661);
+            t = OWNER->carClass[OWNER->car];
         t += 14004004;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5005013 ... 5005017:
         t = n - 5005011;
-        t = ((ItemSlots *)(OWNER + 3800))[at<int>(OWNER, 1240)].slot[t];
+        t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[t];
         t += 13002000;
         SwgSetTextRef(h, 0, t);
         return 0;
@@ -4912,99 +5021,95 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5006014:
-        t = at<int>(OWNER, 1344);
+        t = OWNER->m1344;
         sprintf(buf, kFmtD, t);
         SwgSetText(h, 0, buf, 0);
         return 0;
     case 5015007:
-        if (at<int>(OWNER, 1228) == 0)
+        if (OWNER->car == 0)
             return 1;
-        t = at<int>(OWNER, 1228) + 14002000;
+        t = OWNER->car + 14002000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 6034002:
-        t = at<int>(OWNER, 2364) + 14004004;
+        t = OWNER->raceRank + 14004004;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 6035007:
-        if (at<int *>(OWNER, 7480) == 0)
-            return 1;
-        if (at<int *>(OWNER, 7488) == 0)
-            return 1;
-        if (at<int *>(OWNER, 7492) == 0)
-            return 1;
-        t = OWNER_LIST(7492);
-        if (t >= 1000)
-            t = 999;
-        sprintf(buf, D_1a5e10, OWNER_LIST(7480), OWNER_LIST(7488), t);
-        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, mode, f2, f3, f4, f5, buf);
+        if (OWNER->rowName && OWNER->rowPercent && OWNER->rowPoints) {
+            t = OWNER->rowPoints[OWNER->raceRow];
+            if (t >= 1000)
+                t = 999;
+            sprintf(buf, D_1a5e10, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
+            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
+        }
         return 1;
     case 6035018 ... 6035025:
         i = n - 6035018;
-        if (PLAYER(i).c[0] == 0)
-            return 1;
-        sprintf(buf, D_1a5e20, i + 1, PLAYER(i).c);
-        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, 0, f2, f3, f4, f5, buf);
+        if (OWNER->playerName[i].c[0]) {
+            sprintf(buf, D_1a5e20, i + 1, OWNER->playerName[i].c);
+            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, 0, buf);
+        }
         return 1;
     case 6035026 ... 6035033:
         i = n - 6035026;
-        if (PLAYER(i).c[0] == 0)
+        if (OWNER->playerName[i].c[0] == 0)
             return 1;
-        sprintf(buf, kFmtD, at<int>(OWNER, i * 4 + 7404));
+        sprintf(buf, kFmtD, OWNER->playerRank[i]);
         SwgSetText(h, 0, buf, 0);
-        t = at<int>(OWNER, i * 4 + 7372);
+        t = OWNER->playerPoints[i];
         if (t >= 1000)
             t = 999;
         sprintf(buf, kFmt03d, t);
         SwgSetText(h, 1, buf, 0);
         return 0;
     case 6042004:
-        if (at<int *>(OWNER, 7484) == 0)
+        if (OWNER->rowPlayers == 0)
             return 1;
-        sprintf(buf, kFmtD, OWNER_LIST(7484));
+        sprintf(buf, kFmtD, OWNER->rowPlayers[OWNER->raceRow]);
         SwgSetText(h, 0, buf, 0);
-        sprintf(buf, kFmtD, 8 - OWNER_LIST(7484));
+        sprintf(buf, kFmtD, 8 - OWNER->rowPlayers[OWNER->raceRow]);
         SwgSetText(h, 1, buf, 0);
         return 0;
     case 6042007:
-        sprintf(buf, kFmt02d, at<int>(OWNER, 2376) + 1);
+        sprintf(buf, kFmt02d, OWNER->raceRow + 1);
         SwgSetText(h, 0, buf, 0);
         return 0;
     case 6042009:
-        if (at<int *>(OWNER, 7500) == 0)
+        if (OWNER->rowCarLevel == 0)
             return 1;
-        if (at<int *>(OWNER, 7496) == 0)
+        if (OWNER->rowCar == 0)
             return 1;
-        t = OWNER_LIST(7500);
+        t = OWNER->rowCarLevel[OWNER->raceRow];
         t += 14004004;
         SwgSetTextRef(h, 0, t);
-        t = OWNER_LIST(7496);
+        t = OWNER->rowCar[OWNER->raceRow];
         t += 6042013;
         SwgSetTextRef(h, 1, t);
         return 0;
     case 6042012:
-        if (at<int *>(OWNER, 7504) == 0)
+        if (OWNER->rowCourse == 0)
             return 1;
-        t = OWNER_LIST(7504);
+        t = OWNER->rowCourse[OWNER->raceRow];
         t += 13001000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 6054003 ... 6054010:
         i = n - 6054003;
-        if (PLAYER(i).c[0] == 0)
+        if (OWNER->playerName[i].c[0] == 0)
             return 1;
-        if (at<int>(OWNER, i * 4 + 7436) == 0) {
+        if (OWNER->playerCar[i] == 0) {
             SwgSetTextRef(h, 0, 6054011);
             return 0;
         }
-        t = at<int>(OWNER, i * 4 + 7436) + 14002000;
+        t = OWNER->playerCar[i] + 14002000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 6061002:
-        SwgDrawTextScaled(h, (int)fx, (int)fy, 6061002, 480, OWNER + 44, 1.0f, 1.0f, f2, f3, f4, f5);
+        SwgDrawTextScaled(h, (int)fx, (int)fy, 1.0f, 1.0f, f2, f3, f4, f5, 6061002, 480, OWNER->textures);
         return 1;
     case 17008001 ... 17008006:
-        t = at<int>(OWNER, 7244);
+        t = OWNER->musicTrack;
         t = n + t * 6 - 4999;
         SwgSetTextRef(h, 0, t);
         return 0;
