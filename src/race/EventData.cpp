@@ -123,8 +123,8 @@ static inline int InGroup(Event *e, int group)
 /* @draft 0x0da50c us PackEventGroup
    WHAT IT DOES: Packs the events of a file that belong to a group (group 0: those without
    a group parameter) into one new block: "EVE", the count, the offsets, then the events.
-   DIFFERS: retail reloads the event count only after calls (not on the skip path) and keeps
-   the file's offset table and the wrap in the other two stack slots; 616 bytes vs 628. */
+   DIFFERS: retail reloads the event count only after calls (not on the skip path); 616 bytes
+   vs 628. */
 int *PackEventGroup(EventList *l, EventFile *f, int group)
 {
     int shift;
@@ -485,21 +485,28 @@ static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
    WHAT IT DOES: The data of record idx at a frame: none when the record is switched off;
    from the frame table (a word per step: offset, and a top byte saying the step is
    continuous); else the still frame or the record's frames laid out by frame size.
-   HOW: the header is reached through the block at every use, never kept in a local: the
-   compiler then keeps the header pointer but reads its flags again after the switch-off test.
-   WAITS: no
-   entry: the block, the frame, the record; exit: the data or 0 */
+   DIFFERS: retail reloads the header flags after the switch-off test and splits the frame
+   table offset into two arms; register choice differs throughout. */
 char *GetRecordData(AnimData *pb, unsigned int frame, int idx)
 {
-    if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
+    AnimHdr *h = pb->hdr;
+    if ((h->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
-    if (pb->hdr->flags & 8)
-        return StepData(pb, frame, idx);
-    if ((pb->hdr->flags & 4) && frame) {
-        if (!(pb->recs[idx].flags & 4))
-            return (char *)pb->tab +
-                   (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
-        frame = 0;
+    if (h->flags & 8) {
+        AnimTab *t = pb->tab;
+        unsigned int q = frame / t->n;
+        unsigned int m = frame % t->n;
+        unsigned int w = t->w[q + idx * t->stride];
+        if (w & 0xff000000)
+            return (char *)t + ((w & 0xffffff) + g_recordKindFrameSize[pb->recs[idx].kind] * m);
+        return (char *)t + (w & 0xffffff);
+    }
+    if (h->flags & 4) {
+        if (frame) {
+            if (!(pb->recs[idx].flags & 4))
+                return (char *)pb->tab + (pb->head[3] + (frame - 1) * h->frameSize + pb->recs[idx].start);
+            frame = 0;
+        }
     }
     return (char *)pb->tab + (frame * pb->head[3] + pb->recs[idx].still);
 }
@@ -515,8 +522,9 @@ static inline int Scaled(AnimData *pb, int frame)
 
 /* @draft 0x0db0d0 us GetRecordDataDivided
    WHAT IT DOES: The same with the frame first divided by the header's divider.
-   HOW: as 0x0daf64; the still frame's sum is written out for the divided and the plain frame.
-   WAITS: no
+   DIFFERS: 504 bytes against 500. The header is reached through the block at every use and the
+   still frame's sum is written out for the divided and the plain frame, as in retail; the
+   registers and the frame table arm still differ.
    entry: the block, the frame, the record; exit: the data or 0 */
 char *GetRecordDataDivided(AnimData *pb, int frame, int idx)
 {

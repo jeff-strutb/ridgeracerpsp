@@ -98,45 +98,48 @@ struct RingList {
 extern RingList D_23fbb0;
 
 /* @draft 0x02bbc0 us BuildReflectionRing
+   Remaining difference: scheduling only; retail stores cmd[0] (through the symbol, not a0)
+   after the 33 and 32 constant loads, between cmd[12] and cmd[2], and computes 0x21000001
+   late (46 words). The centre 32.0 as a loop local gives retail's constant load order 33, 32,
+   1/32, pi (loop.c hoists in body order).
    WHAT IT DOES: Builds the ring display list once per course: render state (blending on,
    depth test off, through mode 16 bit positions with 32 bit colour), then a triangle strip
    ring round the centre of a 64 x 64 texture, from radius 33 at the settings' alpha out to the
-   settings' inner radius at half alpha.
-   HOW: the list is written as the global array it is: the first word goes through the symbol's
-   high half, the rest off its address.
-   WAITS: no */
+   settings' inner radius at half alpha. */
 void BuildReflectionRing(void)
 {
-    int a = (int)D_23fbb0.v;
+    RingList *l = &D_23fbb0;
+    int a = (int)l->v;
     int i;
 
-    D_23fbb0.cmd[0] = 0x21000001;
-    D_23fbb0.cmd[1] = 0xe0000000;
-    D_23fbb0.cmd[2] = 0xdf00006a;
-    D_23fbb0.cmd[3] = 0x23000000;
-    D_23fbb0.cmd[4] = 0x1d000000;
-    D_23fbb0.cmd[5] = 0x22000000;
-    D_23fbb0.cmd[6] = 0x17000000;
-    D_23fbb0.cmd[7] = 0x1e000000;
-    D_23fbb0.cmd[8] = 0x1280011c;
-    D_23fbb0.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    D_23fbb0.cmd[10] = (a & 0xffffff) | 0x01000000;
-    D_23fbb0.cmd[11] = 0x04040042;
-    D_23fbb0.cmd[12] = 0x0b000000;
+    l->cmd[0] = 0x21000001;
+    l->cmd[1] = 0xe0000000;
+    l->cmd[2] = 0xdf00006a;
+    l->cmd[3] = 0x23000000;
+    l->cmd[4] = 0x1d000000;
+    l->cmd[5] = 0x22000000;
+    l->cmd[6] = 0x17000000;
+    l->cmd[7] = 0x1e000000;
+    l->cmd[8] = 0x1280011c;
+    l->cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
+    l->cmd[10] = (a & 0xffffff) | 0x01000000;
+    l->cmd[11] = 0x04040042;
+    l->cmd[12] = 0x0b000000;
     for (i = 0; i < 33; i++) {
         float r0 = 33.0f;
+        float c = 32.0f;
         float r1 = g_mapReflect.m88;
         float t = (float)i / 32.0f * 2.0f * 3.24159f;
-        RingVert *v = &D_23fbb0.v[i * 2];
-        v[0].x = (int)(cosf(t) * r0 + 32.0f);
-        v[0].y = (int)(sinf(t) * r0 + 32.0f);
+        RingVert *v = &l->v[i * 2];
+        v[0].x = (int)(cosf(t) * r0 + c);
+        v[0].y = (int)(sinf(t) * r0 + c);
         v[0].z = 0;
         v[0].r = 255;
         v[0].g = 255;
         v[0].b = 255;
         v[0].a = g_mapReflect.m84;
-        v[1].x = (int)(cosf(t) * r1 + 32.0f);
-        v[1].y = (int)(sinf(t) * r1 + 32.0f);
+        v[1].x = (int)(cosf(t) * r1 + c);
+        v[1].y = (int)(sinf(t) * r1 + c);
         v[1].z = 0;
         v[1].r = 255;
         v[1].g = 255;
@@ -270,8 +273,8 @@ static inline int FloatBits(float f)
    sets its (possibly scrolling) texture offset and the course colour, then each piece
    selects its texture when it changes and has its vertices drawn by f_02b854. Finally the
    ring list is called when enabled and the render state restored.
-   HOW: the camera position is copied again for each of the two translations, as the course
-   draw (0x0d6280) does; both matrix uploads are written out through the list cursor.
+   Remaining difference: 1924 bytes against 2180. The two matrix uploads are still merged into
+   one by cross jumping, where retail keeps both (its two arms use different registers).
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *p)
@@ -390,7 +393,9 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
 /* @draft 0x02c650 us _ZN10MapReflectC2Ev
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
    the same body as the complete object constructor that follows). The values that reset the
-   running state come after the shared state is cleared. */
+   running state come after the shared state is cleared.
+   Remaining difference: the last 14 words, the order in which the integer stores and m100
+   come out round the D_23ff70 store; the first 46 match. */
 MapReflect::MapReflect()
 {
     m12 = 180;

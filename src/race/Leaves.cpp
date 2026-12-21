@@ -164,10 +164,9 @@ void CLeaves::Free()
    than 600 frames is retired (and its thrower's count lowered). Otherwise it is pushed by its
    gust (a new random gust starts when the old one has passed), falls under gravity, slows
    down by a slightly random drag, moves, and spins.
-   HOW: a retired leaf ends its turn with continue, which weights the branches towards the
-   retire path; the random gust length is drawn before the gust is flattened (the order of the
-   constants).
-   WAITS: no */
+   The random gust length is drawn before the gust is flattened, which settles the order of
+   the constants. Remaining difference: 692 bytes against 688, 59 words; retail places the age
+   test with the live path at the end, after the retire path. */
 void CLeaves::Step()
 {
     float gravity;

@@ -167,8 +167,9 @@ void CMapClip::Update(ClipView *view)
    of each object's runs for this cell (every box in group 3, otherwise those in view). The
    point where objects first lie at 3001 or more is marked for the far pass. Overflowing the
    2000-word list stops with a message.
-   HOW: the fog bands are set in both arms, so nothing known before the test is carried past
-   it and the list pointer is stepped in its own register from the first store. */
+   DIFFERS: 1672 bytes against 1744; retail steps the list pointer in its own register from the
+   first store and works the group's address out again after the fog band test, and its spills
+   differ. Setting the band in both arms recovers 16 bytes of it. */
 void CMapClip::Build(int c, ClipView *view)
 {
     ClipEvents *ev = g_currentCourseEvents;

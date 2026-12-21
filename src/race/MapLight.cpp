@@ -190,6 +190,9 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
 }
 
 /* @draft 0x02c984 us WriteReflectedMesh
+   Remaining difference: 1432 bytes against 1344. The vector unit code has retail's order (each
+   step for the whole batch); in the vertex copies retail steps the two pointers in place and
+   joins the last copy of the arms, here `out++, v++` as arguments makes a pointer copy each.
    WHAT IT DOES: Converts a reflective mesh's display list for reflection mapping. It copies
    the list's first three commands, sets a vertex type of float texture coordinates, 32 bit
    colour and float positions, then for each triangle strip of the source (base, vertex
@@ -450,6 +453,9 @@ extern "C" unsigned int PackColour4(Vec4 *c)
 }
 
 /* @draft 0x02d420 us LightCar
+   Remaining difference: 1536 bytes against 1544, register allocation: retail keeps the light
+   setup's address in a caller-saved register, saved round the calls (sp+240), and gives the
+   saved registers to the addresses of the colours.
    WHAT IT DOES: Works out the light on a car at the given position for this frame. It looks
    up the light colour 3000 units below the position, takes its brightness along the light
    direction, and from that the specular and shadow strengths (smooth steps between the

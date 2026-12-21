@@ -114,7 +114,8 @@ public:
    header stores also issue in a different order (retail +8, +28, +12; here +8, +12, +28).
    Splitting i into one counter per loop would lower its priority (fewer refs over the same
    live length), so it is not the lever. The sections are set before m12: the header's load
-   for them reuses the header's own argument register and so waits for the other loads. */
+   for them reuses the header's own argument register and so waits for the other loads.
+   That settles the store order's cause only in part: 83 words still differ. */
 void CourseEvents::Setup(EventHeader *h, void *pack)
 {
     int i;
