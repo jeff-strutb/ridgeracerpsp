@@ -386,23 +386,33 @@ static inline int SequenceNumberOf(int row, int size)
     return g_cellValue[0];
 }
 
+/* Whether the race sequence with the given row has the given number (size: the size of a byte
+   cell). */
+static inline bool irc01SequenceIs(int row, int number, int size)
+{
+    return SequenceNumberOf(row, size) == number;
+}
+
 /* @draft 0x03e51c us f_03e51c
    WHAT IT DOES: sets the information up for the race from the sequence's race setup: looks
-   up the race sequence and its number, clears the frame count, takes the random seed, the
-   replay flag and frames (the end and its timed events; none outside the replay) and the
-   player's inputs (recording, or playing back in the replay). Then fills the race
-   information record: the sequence and course rows, the number, the replay flag, the laps,
-   the clock (three hours to go, the countdown before zero after a random wait), the number
-   of cars, whether the sequence is a time trial, the qualifying place (sequences 4 and 5),
-   the player's car (its finish kind 2 until it crosses the line, its row, its engine's red
-   zone and top revs from the car table), the lap and sector counters, the course's sectors
-   and where each ends (no times yet), outside the replay each lap's sector target times
-   (the setup's, or defaults by the number of sectors), the course sizes, and starts the
-   ranking checker on the cars (the standing table and the director's shot); finally the
-   ranking's car of each place.
-   Remaining difference (2052 of 2096 bytes): the row temporaries follow retail's slots now, but
-   11 instructions are missing: retail rebuilds the high part of g_raceInfoOwner at every read and
-   keeps the record pointer of the qualifying place in a saved register. */
+       up the race sequence and its number, clears the frame count, takes the random seed, the
+       replay flag and frames (the end and its timed events; none outside the replay) and the
+       player's inputs (recording, or playing back in the replay). Then fills the race
+       information record: the sequence and course rows, the number, the replay flag, the laps,
+       the clock (three hours to go, the countdown before zero after a random wait), the number
+       of cars, whether the sequence is a time trial, the qualifying place (sequences 4 and 5),
+       the player's car (its finish kind 2 until it crosses the line, its row, its engine's red
+       zone and top revs from the car table), the lap and sector counters, the course's sectors
+       and where each ends (no times yet), outside the replay each lap's sector target times
+       (the setup's, or defaults by the number of sectors), the course sizes, and starts the
+       ranking checker on the cars (the standing table and the player's car); finally the
+       ranking's car of each place.
+   HOW: the record is read afresh after each call that may change it, each time into a pointer
+       of its own, so the one the qualifying place goes to stays live over the cell reads. The
+       tests of the sequence number are bool results. The rows are found into named copies,
+       then stored in the record; the ranking's player car is stored as the pointer it is.
+   WAITS: no
+   entry: this, the race setup; exit: none */
 void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
 {
     ClearLapOffset();
@@ -445,13 +455,14 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         playerInput->Open(0, s->m92);
         secondInput->ResetChannels();
     }
-    RaceInfo *ri = g_raceInfoOwner;
+    RaceInfo *seqInfo = g_raceInfoOwner;
     Name seq = g_raceDataBase.Find((const char *)sequenceRow);
-    ri->seq = seq;
-    ri = g_raceInfoOwner;
+    seqInfo->seq = seq;
+    RaceInfo *courseInfo = g_raceInfoOwner;
     Name course = CourseOf((const char *)sequenceRow);
-    ri->course = course;
-    ri = g_raceInfoOwner;
+    courseInfo->course = course;
+
+    RaceInfo *ri = g_raceInfoOwner;
     ri->sequenceNumber = sequenceNumber;
     ri->replay = s->m16;
     ri->recordTime = s->m44;
@@ -459,48 +470,50 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     ri->timeLeft = 10800000;
     ri->laps = s->m12;
     ri->m52 = -RandomTime();
-    ri = g_raceInfoOwner;
-    ri->clock = ri->m52 - s->m52 * 50 - 3000;
-    ri->cars = s->m24->playerCars + s->m24->otherCars;
-    void *number = g_raceDataBase.Get("SequenceNumber", (const char *)ri->seq.a, 0);
+
+    RaceInfo *clockInfo = g_raceInfoOwner;
+    clockInfo->clock = clockInfo->m52 - s->m52 * 50 - 3000;
+    clockInfo->cars = s->m24->playerCars + s->m24->otherCars;
+    void *number = g_raceDataBase.Get("SequenceNumber", (const char *)clockInfo->seq.a, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, number, size);
-    ri->timeTrial = g_cellValue[0] == 5;
-    ri = g_raceInfoOwner;
-    ri->qualifyPlace = (SequenceNumberOf(ri->seq.a, size) == 4
-                        || SequenceNumberOf(g_raceInfoOwner->seq.a, size) == 5)
-                           ? Qualify(size) : 0;
-    ri = g_raceInfoOwner;
-    ri->m72 = 0;
-    ri->m84 = 0;
-    ri->m88 = s->m100;
-    ri->m92 = s->m104;
-    ri->playerCar = s->m24->GetPlayerCar(0);
+    clockInfo->timeTrial = g_cellValue[0] == 5;
+    RaceInfo *qualifyInfo = g_raceInfoOwner;
+    qualifyInfo->qualifyPlace = (irc01SequenceIs(qualifyInfo->seq.a, 4, size)
+                                 || irc01SequenceIs(g_raceInfoOwner->seq.a, 5, size))
+                                    ? Qualify(size) : 0;
+
+    RaceInfo *playerInfo = g_raceInfoOwner;
+    playerInfo->m72 = 0;
+    playerInfo->m84 = 0;
+    playerInfo->m88 = s->m100;
+    playerInfo->m92 = s->m104;
+    playerInfo->playerCar = s->m24->GetPlayerCar(0);
     InfoCar *c = s->m24->GetPlayerCar(0);
     c->finishKind = 2;
     car = c;
-    ri = g_raceInfoOwner;
+    RaceInfo *carInfo = g_raceInfoOwner;
     Name row = c->carName;
-    ri->car = row;
+    carInfo->car = row;
     c->input = playerInput;
-    ri->position = ri->cars - 1;
-    ri->bestLapTime = ri->recordLapTime;
-    ri->playerFinishKind = c->finishKind;
-    ri->bestLap = -1;
-    ri->lap = 0;
-    ri->lapClock = 0;
-    ri->lastLapTime = 0;
-    ri->raceTime = 0;
-    ri->finishTime = 0;
+    carInfo->position = carInfo->cars - 1;
+    carInfo->bestLapTime = carInfo->recordLapTime;
+    carInfo->playerFinishKind = c->finishKind;
+    carInfo->bestLap = -1;
+    carInfo->lap = 0;
+    carInfo->lapClock = 0;
+    carInfo->lastLapTime = 0;
+    carInfo->raceTime = 0;
+    carInfo->finishTime = 0;
     {
-        void *rec = g_carDataBase.Get("RedRev", (const char *)ri->car.a, 0);
+        void *rec = g_carDataBase.Get("RedRev", (const char *)carInfo->car.a, 0);
         int size = s_cellSize[2];
         memcpy(g_cellValue, rec, size);
-        ri->redZone = *(short *)g_cellValue;
-        ri = g_raceInfoOwner;
-        rec = g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0);
+        carInfo->redZone = *(short *)g_cellValue;
+        RaceInfo *revInfo = g_raceInfoOwner;
+        rec = g_carDataBase.Get("MaxRev", (const char *)revInfo->car.a, 0);
         memcpy(g_cellValue, rec, size);
-        ri->topRevs = *(short *)g_cellValue;
+        revInfo->topRevs = *(short *)g_cellValue;
     }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
@@ -548,16 +561,16 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         }
     }
     CCarJobCtrlPSP *ctrl = s->m24;
-    ri = g_raceInfoOwner;
-    ri->phase = 0;
-    ri->m216 = ctrl->playerCars + ctrl->otherCars;
-    ri->m204 = ctrl->m32;
-    ri->m208 = ctrl->m28;
+    RaceInfo *raceInfo = g_raceInfoOwner;
+    raceInfo->phase = 0;
+    raceInfo->m216 = ctrl->playerCars + ctrl->otherCars;
+    raceInfo->m204 = ctrl->m32;
+    raceInfo->m208 = ctrl->m28;
     g_racePhase = 0;
-    director.Init(ctrl, ri->course, 0, g_courseAreas.ringLength);
-    ri = g_raceInfoOwner;
-    ri->standing = director.Standing();
-    ri->cameraShot = director.GetPlayerCar();
+    director.Init(ctrl, raceInfo->course, 0, g_courseAreas.ringLength);
+    RaceInfo *rankInfo = g_raceInfoOwner;
+    rankInfo->standing = director.Standing();
+    *(InfoCar **)&rankInfo->cameraShot = (InfoCar *)director.GetPlayerCar();
     for (int i = 0; i < s->m24->otherCars; i++)
         g_raceInfoOwner->lapTimes->cars[i] = s->m24->GetOtherCar(i);
 }
@@ -719,27 +732,29 @@ int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
 }
 
 /* @draft 0x03f394 us NormalCircuitResultState
-   WHAT IT DOES: the result state: steps the camera director and records its shot, records the
-   car, advances the race clock and, outside the replay, schedules the end once the music
-   allows (or after eight seconds).
-   Remaining difference: retail loads g_raceInfoOwner for the director's shot after setting up the
-   call's argument, so the record pointer reuses the director's saved register (three saved
-   registers); here the load comes first and a fourth saved register is used. */
+   WHAT IT DOES: the result state: steps the ranking checker and records its player car,
+       records the car, advances the race clock and, outside the replay, schedules the end once
+       the music allows (or after eight seconds).
+   HOW: The record keeps the car the ranking checker returns as a pointer (CCheckRanking::
+       GetPlayerCar gives a car): stored as an int, the store would hold back the later int
+       loads, and the record would be loaded before the call's argument is set.
+   WAITS: no
+   entry: this; exit: 0 */
 int CInfoRaceNormalCircuit::NormalCircuitResultState()
 {
     director.UpdateTimeAttack();
-    g_raceInfoOwner->cameraShot = director.GetPlayerCar();
+    *(InfoCar **)&g_raceInfoOwner->cameraShot = (InfoCar *)director.GetPlayerCar();
     g_raceInfoOwner->playerFinishKind = car->finishKind;
     CopyCarState(0);
     g_raceInfoOwner->clock += 50;
     lapKind = 0;
     if (replay == 0 && endFrame < 0) {
         if (f_094254(g_radioInterface) == 1) {
-            fadeOutFrame = frameCount + 60;
             endFrame = frameCount + 120;
+            fadeOutFrame = frameCount + 60;
         } else if (finishFrame + 480 < frameCount) {
-            fadeOutFrame = frameCount + 60;
             endFrame = frameCount + 120;
+            fadeOutFrame = frameCount + 60;
         }
     }
     return 0;

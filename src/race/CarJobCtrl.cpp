@@ -989,6 +989,26 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
     f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }
 
+/* An entry of the list of cars as the game keeps it: the car's row name in the car table (none
+   for no car), then a spare word. */
+struct Cjc01CarRow {
+    char *name;
+    int pad;
+};
+#define CJC01_CAR_NAME(entry) (((Cjc01CarRow *)&(entry))->name)
+
+/* Loads the player's car's spec from the record it keeps. */
+static inline void cjc01LoadSpec(CCar *car)
+{
+    RidgeMycarLoadSpec(car, car->m3028);
+}
+
+/* Sets the car's replay state again to the one it has. */
+static inline void cjc01KeepReplayState(CCar *car)
+{
+    RidgeCarSetReplayState(car, car->replayState, 0);
+}
+
 /* @draft 0x03c340 us _ZN14CCarJobCtrlPSP19BuildTimeAttackCarsEP7CarList
    WHAT IT DOES: Builds the cars of a race with no other cars (sequence 2): makes two player's
    cars and uses one or two of them (two when the list has a second), fills the car tables,
@@ -996,15 +1016,20 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
    HOW: the record is fetched before the copy, so the copy's other arguments do not live across
-   the Get. The car count is set in two arms, as retail branches there.
-   Remaining difference (1420 bytes against 1416; 191 of 355 words): from the grid offsets on, one
-   instruction too many (the old form was one too few), not traced further. */
+   the Get. The car count is set in two arms, as retail branches there. The second car's name in
+   the list is tested as a pointer: retail reads it (+8) ahead of the two int stores of
+   SetListValues, which an int read may not pass. The second car's own fields are read through
+   the car's address (retail: myCars + 10144, then +3028, +124, +7820 and +10088), so the calls
+   that need them are inline steps on the car; its start and its active word are reached from
+   the array (+10144 and +10220).
+   WAITS: no
+   entry: the list of cars; exit: the car arrays and tables built, the cars started */
 void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
 {
     int i;
     float rz, rx;
 
-    if (l->my[1].car)
+    if (CJC01_CAR_NAME(l->my[1]))
         myCarCount = 2;
     else
         myCarCount = 1;
@@ -1031,12 +1056,12 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
     }
     RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
     myCars->SetListValues(l->m256, l->m264);
-    if (l->my[1].car) {
+    if (CJC01_CAR_NAME(l->my[1])) {
         RidgeCarSetupRace(&myCars[1], 0x8001, 1, l->my[1], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
         myCars[1].SetListValues(l->m260, l->m268);
     }
     BuildCarModels();
-    RidgeMycarLoadSpec(myCars, myCars->m3028);
+    cjc01LoadSpec(myCars);
     RidgeCarPlaceAtStart(myCars);
     myCars->transmission = l->myTransmission[0];
     myCars->nitroSupply = l->myNitroSupply[0];
@@ -1045,20 +1070,21 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
         RidgeCarLoadPointLists(myCars, r.rec);
     }
     f_0b9e04(myCars, 0);
-    RidgeCarSetReplayState(myCars, myCars->replayState, 0);
+    cjc01KeepReplayState(myCars);
     g_bodyRecord = g_bodyRecordStorage;
     myCars->Start();
-    if (l->my[1].car) {
-        RidgeMycarLoadSpec(&myCars[1], myCars[1].m3028);
+    if (CJC01_CAR_NAME(l->my[1])) {
+        cjc01LoadSpec(&myCars[1]);
         RidgeCarPlaceAtStart(&myCars[1]);
-        myCars[1].transmission = l->myTransmission[1];
-        myCars[1].nitroSupply = l->myNitroSupply[1];
+        CCar *second = &myCars[1];
+        second->transmission = l->myTransmission[1];
+        second->nitroSupply = l->myNitroSupply[1];
         {
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&myCars[1], r.rec);
         }
         f_0b9e04(&myCars[1], 0);
-        RidgeCarSetReplayState(&myCars[1], myCars[1].replayState, 0);
+        cjc01KeepReplayState(&myCars[1]);
         myCars[1].Start();
         myCars[1].active = 0x8001;
     }
@@ -1081,6 +1107,12 @@ extern CNetSession g_netSession;
 extern char D_241808[];        /* the six bytes used when a member is not found */
 extern "C" void _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(CCar *car, const char *c);
 
+/* The address bytes of the session's first member, this machine. */
+static inline const char *cjc01OwnMac(CNetSession *session)
+{
+    return session->ent[0].mac;
+}
+
 /* @draft 0x03c8c8 us _ZN14CCarJobCtrlPSP16BuildNetRaceCarsEP7CarList
    WHAT IT DOES: Builds the cars of a net race (sequence 3): the player's car and one net car
    per other member. Each car is placed on its start grid slot as in a circuit race, the
@@ -1095,8 +1127,8 @@ extern "C" void _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(CCar *car, const char
    otherCars before the test and adds the car's offset after the join, as merged tails do.
    WAITS: no
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set
-   Remaining difference (1736 bytes against 1740): the same address order as in
-   BuildCircuitCars, and one instruction too few later on. */
+   The player's own address bytes come from an inline step on the session: retail forms the
+   session's address and then adds 180. */
 void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
 {
     float rz, rx;
@@ -1117,7 +1149,7 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
     RidgeCarSetupRace(myCars, 0x1001, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
     myCars->SetListValues(l->m256, l->m264);
     myCars->linkId = l->myLinkId;
-    _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(myCars, g_netSession.ent[0].mac);
+    _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(myCars, cjc01OwnMac(&g_netSession));
     strcpy(myCars->name, l->name[0]);
     for (int i = 0; i < otherCarCount; i++) {
         {

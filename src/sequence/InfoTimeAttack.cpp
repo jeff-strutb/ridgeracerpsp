@@ -387,15 +387,19 @@ CInfoTimeAttack::~CInfoTimeAttack()
    WHAT IT DOES: the deleting destructor. */
 
 /* @draft 0x0eefd8 us f_0eefd8
-   Remaining difference (1948 of 1976 bytes): the course row is found into a temporary and copied
-   as in retail; 7 instructions are still missing, in the rows' slots and the repeated reads of the
-   cell size table.
    WHAT IT DOES: sets the information up for the race from the sequence's race setup: looks
-   up the race sequence and its number, clears the frame count, takes the replay flag and
-   frames, the player's and the ghost's inputs, then fills the race information record (rows,
-   laps, clock, cars, the ghost, the course record, the player's car, the lap and sector
-   counters, the sector ends and target times), and starts the ranking checker; finally the
-   standing table and the ghost car. */
+       up the race sequence and its number, clears the frame count, takes the replay flag and
+       frames, the player's and the ghost's inputs, then fills the race information record
+       (rows, laps, clock, cars, the ghost, the course record, the player's car, the lap and
+       sector counters, the sector ends and target times), and starts the ranking checker;
+       finally the standing table and the ghost car.
+   HOW: the record is read afresh after each call that may change it, each time into a pointer
+       of its own. The rows are found into named copies, then stored in the record. The car's
+       input and the record's followed car are stored as the pointers they are: the first makes
+       the ghost's inputs be read again for their length, the second lets the ghost test keep
+       its value.
+   WAITS: no
+   entry: this, the race setup; exit: none */
 void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
 {
     ClearLapOffset();
@@ -441,13 +445,14 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         playerInput->Open(0, s->m92);
         ghostInput->Open(1, 0);
     }
-    RaceInfo *ri = g_raceInfoOwner;
+    RaceInfo *seqInfo = g_raceInfoOwner;
     Name seq = g_raceDataBase.Find((const char *)sequenceRow);
-    ri->seq = seq;
-    ri = g_raceInfoOwner;
+    seqInfo->seq = seq;
+    RaceInfo *courseInfo = g_raceInfoOwner;
     Name course = CourseOf((const char *)sequenceRow);
-    ri->course = course;
-    ri = g_raceInfoOwner;
+    courseInfo->course = course;
+
+    RaceInfo *ri = g_raceInfoOwner;
     ghostEndFrame = 0;
     ri->sequenceNumber = sequenceNumber;
     ri->replay = s->m16;
@@ -471,37 +476,37 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     InfoCar *c = s->m24->GetMyCar(0);
     c->finishKind = 2;
     car = c;
-    c->m10116 = playerInput;
+    *(CPlayerInputProxy **)&c->m10116 = playerInput;
     if (ghost >= 0) {
         InfoCar *g = s->m24->GetMyCar(1);
         g->finishKind = 2;
-        g->m10116 = ghostInput;
+        *(CPlayerInputProxy **)&g->m10116 = ghostInput;
         view = (InfoView *)g;
         view->hidden = 1;
         ghostEndFrame = ghostInput->m2104;
     }
-    c = car;
-    ri = g_raceInfoOwner;
-    Name row = c->carRow;
-    ri->car = row;
-    ri->bestLapTime = ri->recordLapTime;
-    ri->playerFinishKind = c->finishKind;
-    ri->bestLap = -1;
-    ri->lap = 0;
-    ri->position = 0;
-    ri->lapClock = 0;
-    ri->lastLapTime = 0;
-    ri->raceTime = 0;
-    ri->finishTime = 0;
+    InfoCar *player = car;
+    RaceInfo *carInfo = g_raceInfoOwner;
+    Name row = player->carRow;
+    carInfo->car = row;
+    carInfo->bestLapTime = carInfo->recordLapTime;
+    carInfo->playerFinishKind = player->finishKind;
+    carInfo->bestLap = -1;
+    carInfo->lap = 0;
+    carInfo->position = 0;
+    carInfo->lapClock = 0;
+    carInfo->lastLapTime = 0;
+    carInfo->raceTime = 0;
+    carInfo->finishTime = 0;
     {
-        void *rec = g_carDataBase.Get("RedRev", (const char *)ri->car.a, 0);
+        void *rec = g_carDataBase.Get("RedRev", (const char *)carInfo->car.a, 0);
         int size = s_cellSize[2];
         memcpy(g_cellValue, rec, size);
-        ri->redZone = *(short *)g_cellValue;
-        ri = g_raceInfoOwner;
-        rec = g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0);
+        carInfo->redZone = *(short *)g_cellValue;
+        RaceInfo *revInfo = g_raceInfoOwner;
+        rec = g_carDataBase.Get("MaxRev", (const char *)revInfo->car.a, 0);
         memcpy(g_cellValue, rec, size);
-        ri->topRevs = *(short *)g_cellValue;
+        revInfo->topRevs = *(short *)g_cellValue;
     }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
@@ -552,17 +557,17 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     if (ghost >= 0)
         ghostPlaying = 1;
     progressLimit = car->raceProgress * 0.009765f - 10.0f;
-    ctrl = s->m24;
-    ri = g_raceInfoOwner;
-    ri->carCount = ctrl->m12 + ctrl->m16;
-    ri->phase = 0;
-    ri->sortedCars = ctrl->m32;
-    ri->allCars = ctrl->m28;
+    CCarJobCtrlPSP *cars = s->m24;
+    RaceInfo *raceInfo = g_raceInfoOwner;
+    raceInfo->carCount = cars->m12 + cars->m16;
+    raceInfo->phase = 0;
+    raceInfo->sortedCars = cars->m32;
+    raceInfo->allCars = cars->m28;
     g_racePhase = 0;
-    director.Init(ctrl, ri->course, ghost >= 0, g_courseAreas.ringLength);
-    ri = g_raceInfoOwner;
-    ri->standing = director.Standing();
-    ri->cameraShot = ghost >= 0 ? (int)s->m24->GetMyCar(1) : 0;
+    director.Init(cars, raceInfo->course, ghost >= 0, g_courseAreas.ringLength);
+    RaceInfo *rankInfo = g_raceInfoOwner;
+    rankInfo->standing = director.Standing();
+    *(InfoCar **)&rankInfo->cameraShot = ghost >= 0 ? s->m24->GetMyCar(1) : 0;
     g_raceInfoOwner->lapTimes->cars[0] = ghost >= 0 ? s->m24->GetMyCar(1) : 0;
 }
 

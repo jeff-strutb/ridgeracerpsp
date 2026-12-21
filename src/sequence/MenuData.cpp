@@ -370,6 +370,12 @@ struct CStartMenuData : CMenuData {
 }
 
 
+/* A cell of a row copied out through g_cellValue, its size read after the lookup and kept in size
+   for the cells of the same type that follow. */
+#define MDT01_CELL(cell, db, col, row, size, type)                              \
+    ((cell) = (db).Get(col, row, 0, 0), (size) = s_cellSize[type],              \
+     memcpy(g_cellValue, (cell), (size)), g_cellValue)
+
 /* @draft 0x076f98 us LoadStartMenuRecord
    WHAT IT DOES: Fills the start menu's settings record from the game tables: each car's class,
    maker, grade, drift type, text id and top speed (car table, by SelectNum); each course's
@@ -391,9 +397,10 @@ struct CStartMenuData : CMenuData {
    The award code is unsigned (srl for the halving), the car bound is read once before the inner
    loop (which is counted down), and the cell size is read again, into the same variable, for
    the course table lookup inside the race loop.
-   Remaining difference: 2900 of 2932 bytes, 404 of 733 words. Retail rebuilds the addresses of
-   g_cellValue and the course and race tables at each use in the race loop and in the course
-   loop's lookups (values that got no register); here loop.c's hoisted addresses keep one. */
+   The word and short cells of a car are read before their place in the record is worked out
+   (retail shifts the car number after the copy of SelectTextID); a course's length is the other
+   way round (the course number is shifted before the Get of SelectLength). Where a size is read
+   and kept, it is read after the Get. */
 extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
 {
     int i;
@@ -416,8 +423,10 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         s->carMaker[k] = CellByte(g_carDataBase, "SelectMaker", car.name, n);
         s->carGrade[k] = CellByte(g_carDataBase, "Grade", car.name, n);
         s->carDriftType[k] = CellByte(g_carDataBase, "DriftType", car.name, n);
-        s->carTextId[k] = CellWord(g_carDataBase, "SelectTextID", car.name, s_cellSize[3]);
-        s->carMaxSpeed[k] = CellShort(g_carDataBase, "SelectMaxSpeed", car.name, s_cellSize[2]);
+        int textId = CellWord(g_carDataBase, "SelectTextID", car.name, s_cellSize[3]);
+        s->carTextId[k] = textId;
+        int maxSpeed = CellShort(g_carDataBase, "SelectMaxSpeed", car.name, s_cellSize[2]);
+        s->carMaxSpeed[k] = maxSpeed;
         if (s->carCount < k)
             s->carCount = k;
     }
@@ -432,10 +441,9 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         else
             course.name = 0;
         int k = CellByte(g_courseDataBase, "SelectNum", course.name, s_cellSize[1]);
-        char *cell = g_courseDataBase.Get("SelectLength", course.name, 0, 0);
-        int n = s_cellSize[2];
-        memcpy(g_cellValue, cell, n);
-        s->courseLength[k] = *(short *)g_cellValue;
+        char *cell;
+        int n;
+        s->courseLength[k] = *(short *)MDT01_CELL(cell, g_courseDataBase, "SelectLength", course.name, n, 2);
         if (s->courseCount < k)
             s->courseCount = k;
         s->courseClassTime[1][k] = CellShort(g_courseDataBase, "CLASS1TIME", course.name, n) * 1000;
@@ -480,9 +488,8 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             raceInTour++;
             if (s->tourCount < tour)
                 s->tourCount = tour;
-            s->tourCourse[tour][raceInTour] = CellByte(g_courseDataBase, "SelectNum",
-                RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name,
-                n = s_cellSize[1]);
+            s->tourCourse[tour][raceInTour] = *(unsigned char *)MDT01_CELL(cell, g_courseDataBase, "SelectNum",
+                RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name, n, 1);
             s->tourType[tour] = CellByte(g_raceDataBase, "TourType", race.name, n);
             int type = s->tourType[tour];
             if (type == 2) {
