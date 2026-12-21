@@ -432,10 +432,10 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         int fs, bs;
         if (flip) {
             j = nKeys - i - 1;
-            keys[j].key = ((float)total - RDX(db2, s_cellSize[4], "RZP", 0, f)) - 1.0f;
+            keys[j].key = ((float)total - RDX2(db2, s_cellSize[4], "RZP", f)) - 1.0f;
         } else {
             j = i;
-            keys[i].key = RDX(db2, s_cellSize[4], "RZP", 0, f);
+            keys[i].key = RDX2(db2, s_cellSize[4], "RZP", f);
         }
         keys[j].fog[0] = RDX2(db2, SF(fs), "Near", f) * 1000.0f;
         keys[j].fog[1] = RDX2(db2, fs, "Far", f) * 1000.0f;
