@@ -105,9 +105,16 @@ struct SeqArgs {
     int m648;
 };
 
+/* A race sequence's row of the race table: a record type of its own, so the compiler does not
+   give it the stack slot of a course record. */
+struct SeqRec {
+    char *rec;
+    int m4;
+};
+
 /* The race information's start parameters. */
 struct InfoParams {
-    Rec course;
+    SeqRec course;
     int seed;
     int m12;
     int mode;
@@ -258,14 +265,13 @@ void CSequenceRaceNormalCircuit::Start(SeqArgs *a)
         state = 2;
     else
         state = 1;
-    Rec r = Find(&g_courseDataBase, ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0));
-    D_27ecd0 = r;
+    D_27ecd0 = Find(&g_courseDataBase, ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0));
     seed = seed * 0x19660d + 0x3c6ef35f;
     _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(carCtrl, &courseRecord, seed, a->m32);
     f_03e3b8_t *created = new f_03e3b8_t;
     {
         InfoParams p;
-        Rec c;
+        SeqRec c;
         char *name = courseRecord;
         if (name)
             c.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);

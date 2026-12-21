@@ -178,34 +178,42 @@ struct View {
     int m656;
     char m660[92];
 
-    void SetFov(float f)
+    /* Sets the lens from the full angle. */
+    void SetFov(float angle)
     {
-        fov = f;
-        cot = 1.0f / TanRational(f);
+        float half = angle * 0.5f;
+        fov = half;
+        cot = 1.0f / TanRational(half);
+    }
+    void SetRange(float nearest, float farthest)
+    {
+        zNear = nearest;
+        zFar = farthest;
+    }
+    void SetScreen(int w, int h)
+    {
+        width = count * w;
+        height = h;
+        m512 = 2048;
+        m516 = 2048;
+        cx = w * 0.5f;
+        cy = h * 0.5f;
     }
     View()
     {
-        int w = 480;
         count = 1;
         m0 = 0;
         m4 = 0;
         m8 = 0;
-        SetFov(0.523598f);
-        aspect = 1.76471f;
-        width = count * w;
-        zNear = 300.0f;
-        zFar = 2000000.0f;
+        SetFov(60.0f * 3.14159f / 180.0f);
+        aspect = 480.0f / 272.0f;
+        SetRange(300.0f, 2000000.0f);
         m528 = 1400.0f;
         m532 = 1400.0f;
-        m512 = 2048;
-        m516 = 2048;
-        height = 272;
-        cx = 240.0f;
-        cy = 136.0f;
-        SetFov(0.523598f);
-        zNear = 300.0f;
-        zFar = 3000000.0f;
-        SetFov(0.523598f);
+        SetScreen(480, 272);
+        SetFov(60.0f * 3.14159f / 180.0f);
+        SetRange(300.0f, 3000000.0f);
+        SetFov(60.0f * 3.14159f / 180.0f);
         m608 = 0;
         m612 = 0;
         m616 = 0;

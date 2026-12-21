@@ -91,13 +91,16 @@ SceUID LoadModule(const char *name, int partition)
     memset(&option, 0, sizeof(option));
     option.size = sizeof(option);
     option.mpidtext = partition;
+    option.flags = 0;
+    option.mpiddata = 0;
     option.position = 0;
-    ret = fd = sceIoOpen(path, 1, 0);
+    ret = sceIoOpen(path, 1, 0);
+    fd = ret;
     if (ret < 0)
         return 0;
-    mod = sceKernelLoadModuleByID(fd, 0, &option);
-    ret = mod;
-    if (mod >= 0) {
+    ret = sceKernelLoadModuleByID(fd, 0, &option);
+    mod = ret;
+    if (ret >= 0) {
         ret = sceKernelStartModule(mod, 0, 0, &status, 0);
         if (ret >= 0) {
             sceIoClose(fd);

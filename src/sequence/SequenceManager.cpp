@@ -490,8 +490,9 @@ static inline bool IsWireless()
    call on g_sequence itself folds every address to constants (no saved register, 36 words). */
 void ShowPauseMenu()
 {
+    const Param &course = g_sequence.course;
     CSequence *seq = &g_sequence;
-    Param p = seq->course;
+    Param p = course;
     void *rec = ((DB::CDataBase *)g_sequenceDataBase)->Get("SequenceNumber", (const char *)p.a, 0, 0);
     memcpy(g_cellValue, rec, s_cellSizeByte);
     const char *name;
@@ -1675,19 +1676,13 @@ int CSequence::FindNamedData(const char *name)
 {
     for (int i = 0; i < 80; i++) {
         int idx = scenePlayers[i].idx;
-        if (idx == -1)
-            continue;
-        if (FindFileInPackage(name, idx) == -1)
-            continue;
-        return scenePlayers[i].FindFile(name);
+        if (idx != -1 && FindFileInPackage(name, idx) != -1)
+            return scenePlayers[i].FindFile(name);
     }
     for (int i = 0; i < 40; i++) {
         int idx = subPlayers[i].idx;
-        if (idx == -1)
-            continue;
-        if (strcmp(g_fileTable[idx].name, name) != 0)
-            continue;
-        return subPlayers[i].Data();
+        if (idx != -1 && strcmp(g_fileTable[idx].name, name) == 0)
+            return subPlayers[i].Data();
     }
     return 0;
 }

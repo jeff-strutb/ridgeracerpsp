@@ -105,9 +105,16 @@ struct SeqArgs {
     int m648;
 };
 
+/* A race sequence's row of the race table: a record type of its own, so the compiler does not
+   give it the stack slot of a course record. */
+struct SeqRec {
+    char *rec;
+    int m4;
+};
+
 /* The race information's start parameters. */
 struct InfoParams {
-    Rec course;
+    SeqRec course;
     int seed;
     int m12;
     int mode;
@@ -262,17 +269,13 @@ void CSequenceRaceNet::Start(SeqArgs *a)
 {
     CSequenceBase::Initialize(a);
     state = 2;
-    {
-        char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0);
-        Rec r = Find(&g_courseDataBase, n);
-        D_27ecd0 = r;
-        seed = seed * 0x19660d + 0x3c6ef35f;
-        _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(carCtrl, &courseRecord, seed, a->m32);
-    }
+    D_27ecd0 = Find(&g_courseDataBase, ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0));
+    seed = seed * 0x19660d + 0x3c6ef35f;
+    _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(carCtrl, &courseRecord, seed, a->m32);
     f_0f08f0_t *created = new f_0f08f0_t;
     {
         InfoParams p;
-        Rec c;
+        SeqRec c;
         char *name = courseRecord;
         if (name)
             c.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
@@ -307,8 +310,7 @@ void CSequenceRaceNet::Start(SeqArgs *a)
     f_07dff0(camera, views, &views[1], (void *)_ZN14CCarJobCtrlPSP8GetMyCarEi(carCtrl, 0), (int)carCtrl->m32, carCtrl->m12 + carCtrl->m16, mode != 0, 0, 0, 0, 0);
     f_01d17c(g_raceSound, courseRecord, carCtrl->m12 + carCtrl->m16, (int)carCtrl->m32, views, 0);
     {
-        char *n = ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0);
-        Rec r = Find(&g_courseDataBase, n);
+        Rec r = Find(&g_courseDataBase, ((DB::CDataBase *)&g_raceDataBase)->Get("CourseNumber", courseRecord, 0, 0));
         f_0941c8(g_radioInterface, r.rec);
         SetupCourse(g_bgm, r);
     }

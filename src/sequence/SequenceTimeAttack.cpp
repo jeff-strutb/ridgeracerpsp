@@ -12,6 +12,8 @@ void f_07dff0(void *cam, void *view0, void *view1, void *car, void *table, int c
 void f_01d17c(void *, char *course, int count, void *table, void *views, int a5);
 void f_0941c8(void *, int);
 void SetupCourse(void *, struct Name);
+int _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(void *ctrl, char **setup, int seed, struct CarList *list);
+void *_ZN14CCarJobCtrlPSP8GetMyCarEi(void *ctrl, int i);
 void f_08d764(char *);
 void f_031b98(void *, int);
 void f_0eaca0(void *, int, void *);
@@ -29,12 +31,13 @@ void ReplayControlReset(void *);
 struct Name {
     int a;
     int b;
-    Name() {}
-    Name(const Name &o)
-    {
-        a = o.a;
-        b = o.b;
-    }
+};
+
+/* A race sequence's row of the race table: a record type of its own, so the compiler does not
+   give it the stack slot of a course record. */
+struct SeqRec {
+    char *rec;
+    int m4;
 };
 
 /* A table of the game database. */
@@ -65,16 +68,7 @@ extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
 
 /* The course the race runs on, as the course code reads it. */
-struct CourseSel {
-    int a;
-    int b;
-    void Set(const Name &n)
-    {
-        a = n.a;
-        b = n.b;
-    }
-};
-extern CourseSel D_27ecd0;
+extern Name D_27ecd0;
 
 extern char g_radioInterface[];
 extern char g_bgm[];
@@ -91,11 +85,9 @@ public:
 };
 extern CSound *g_currentOverlay;
 
-/* Three words copied as one. */
-struct Vec3 {
-    int x;
-    int y;
-    int z;
+/* Three option words. */
+struct Tri {
+    int v[3];
 };
 
 /* The cars to make, as the car job controller reads them. */
@@ -122,7 +114,7 @@ struct SeqArgs {
     int m588;
     int m592;
     int m596;
-    Vec3 m600[3];
+    Tri m600[3];
     int m636;
     int m640;
     int m644;
@@ -131,7 +123,7 @@ struct SeqArgs {
 
 /* What the race job is made from. */
 struct RaceJobArgs {
-    Name course;
+    SeqRec course;
     int seed;
     int m12;
     int mode;
@@ -144,7 +136,7 @@ struct RaceJobArgs {
     int m44;
     int m48;
     int m52;
-    Vec3 m56[3];
+    Tri m56[3];
     int m92;
     int m96;
     int m100;
@@ -166,8 +158,6 @@ struct CCarJobCtrlPSP {
     int m40;
     int m44;
     int m48;
-    void f_03a51c(void *setup, int seed, CarList *l);
-    void *f_03b518(int i);
     void Shutdown();
 };
 
@@ -179,6 +169,11 @@ struct View {
     int m664;
     int m668;
     char m672[80];
+    void Set(int a, int b)
+    {
+        m668 = a;
+        m656 = b;
+    }
 };
 
 /* The race's job (made here). */
@@ -291,44 +286,46 @@ void CSequenceTimeAttack::Start(SeqArgs *a)
         state = 2;
     else
         state = 1;
-    Name sel;
-    sel = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
-    D_27ecd0.Set(sel);
+    D_27ecd0 = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
     seed = seed * 0x19660d + 0x3c6ef35f;
-    carCtrl->f_03a51c(&courseRecord, seed, &a->list);
+    _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList(carCtrl, &courseRecord, seed, &a->list);
     RaceJob *job = (RaceJob *)new RaceJobBlock;
-    RaceJobArgs r;
-    r.course = g_raceDataBase.Find(courseRecord);
-    seed = seed * 0x19660d + 0x3c6ef35f;
-    r.seed = seed;
-    r.m12 = a->m12;
-    r.mode = mode;
-    r.m20 = a->m28;
-    r.cars = carCtrl;
-    r.m28 = a->m580;
-    r.m32 = a->m584;
-    r.m44 = a->m588;
-    r.m48 = a->m592;
-    for (int k = 0; k < 3; k++) {
-        r.m56[k].x = a->m600[k].x;
-        r.m56[k].y = a->m600[k].y;
-        r.m56[k].z = a->m600[k].z;
+    {
+        RaceJobArgs r;
+        SeqRec c;
+        char *name = courseRecord;
+        if (name)
+            c.rec = (char *)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
+        else
+            c.rec = 0;
+        seed = seed * 0x19660d + 0x3c6ef35f;
+        r.course = c;
+        r.seed = seed;
+        r.m12 = a->m12;
+        r.mode = mode;
+        r.m20 = a->m28;
+        r.cars = carCtrl;
+        r.m28 = a->m580;
+        r.m32 = a->m584;
+        r.m44 = a->m588;
+        r.m48 = a->m592;
+        for (int i = 0; i < 3; i++) {
+            r.m56[i].v[0] = a->m600[i].v[0];
+            r.m56[i].v[1] = a->m600[i].v[1];
+            r.m56[i].v[2] = a->m600[i].v[2];
+        }
+        r.m52 = f_07df70(camera);
+        r.m92 = a->m636;
+        r.m40 = a->m572;
+        r.m96 = a->m640;
+        r.m100 = a->m644;
+        r.m104 = a->m648;
+        f_0eefd8(job, &r);
     }
-    r.m52 = f_07df70(camera);
-    r.m40 = a->m572;
-    r.m96 = a->m640;
-    r.m100 = a->m644;
-    r.m104 = a->m648;
-    r.m92 = a->m636;
-    f_0eefd8(job, &r);
-    View *v = views;
     info = job;
-    v[0].m668 = 1;
-    v[0].m656 = 0;
-    v[1].m668 = 0;
-    v[1].m656 = 3;
-    void *car = carCtrl->f_03b518(0);
-    f_07dff0(camera, &views[0], &views[1], car, carCtrl->m32, carCtrl->m12 + carCtrl->m16, mode != 0, 0, 0, 0, 0);
+    views[0].Set(1, 0);
+    views[1].Set(0, 3);
+    f_07dff0(camera, views, &views[1], _ZN14CCarJobCtrlPSP8GetMyCarEi(carCtrl, 0), carCtrl->m32, carCtrl->m12 + carCtrl->m16, mode != 0, 0, 0, 0, 0);
     f_01d17c(g_raceSound, courseRecord, carCtrl->m12 + carCtrl->m16, carCtrl->m32, views, 0);
     {
         Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
@@ -338,9 +335,11 @@ void CSequenceTimeAttack::Start(SeqArgs *a)
     f_08d764(djEvent);
     f_031b98(g_raceEffects, carCtrl->m12 + carCtrl->m16);
     f_0eaca0(carCtrl, a->m636, camera);
-    int k = mode == 1;
+    int k;
     if (mode == 2)
         k = 2;
+    else
+        k = mode == 1;
     _Z13SelectOverlayi(k);
     g_currentOverlay->v2(a->m636, 0);
     _ZN2Fj11CRace2DBase11StartFadeInEi(g_currentOverlay, 3000);
