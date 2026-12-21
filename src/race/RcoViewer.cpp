@@ -265,16 +265,23 @@ void f_0e6474(Light *l, int idx, int cls);
 /* Sets up the lens and screen settings that go with the viewer's picture size: its own
    size scaled by the lens and the clip volume's depth range (the second pass overrides the
    near and far planes). */
-static inline void SetScreen(RcoViewer *v, int w, int h, float half)
+static inline void SetScreen(RcoViewer *v, int w, int h)
 {
     v->m504 = v->m500 * w;
     v->m508 = h;
     v->m512 = 2048;
     v->m516 = 2048;
-    v->m520 = w * half;
-    v->m524 = h * half;
+    v->m520 = w * 0.5f;
+    v->m524 = h * 0.5f;
     v->m528 = 1400.0f;
     v->m532 = 1400.0f;
+}
+
+/* Sets the lens from its full angle in radians, and the scale that goes with it. */
+static inline void SetLens(RcoViewer *v, float angle)
+{
+    v->fov = angle * 0.5f;
+    v->scale = 1.0f / TanRational(v->fov);
 }
 
 /* @draft 0x0e5460 us f_0e5460
@@ -293,37 +300,25 @@ static inline void SetScreen(RcoViewer *v, int w, int h, float half)
    decided elsewhere (global alloc priority), not by the pseudo creation order. */
 extern "C" void f_0e5460(RcoViewer *v)
 {
-    float half = 0.5f;
-    float fov = 1.0471967f * half;
-    float zero = 0.0f;
+    float angle = 1.0471967f;
+
     v->m500 = 1;
-    v->pos.x = zero;
-    v->pos.y = zero;
-    v->pos.z = zero;
-    v->fov = fov;
-    float t = TanRational(fov);
-    float one = 1.0f;
-    float far = 300.0f;
-    float r = one / t;
-    v->near = 2000000.0f;
+    v->pos.x = 0.0f;
+    v->pos.y = 0.0f;
+    v->pos.z = 0.0f;
+    SetLens(v, angle);
     v->aspect = 1.7647059f;
-    SetScreen(v, 480, 272, half);
-    v->far = far;
-    v->fov = fov;
-    v->scale = r;
-    t = TanRational(fov);
-    r = one / t;
-    v->far = far;
+    v->far = 300.0f;
+    v->near = 2000000.0f;
+    SetScreen(v, 480, 272);
+    SetLens(v, angle);
+    v->far = 300.0f;
     v->near = 3000000.0f;
-    v->fov = fov;
-    v->scale = r;
-    t = TanRational(fov);
-    r = one / t;
-    v->rz = zero;
-    v->rx = zero;
-    v->ry = zero;
+    SetLens(v, angle);
+    v->rx = 0.0f;
+    v->ry = 0.0f;
+    v->rz = 0.0f;
     v->m656 = 0;
-    v->scale = r;
     f_021e20(3, 0);
 }
 
@@ -333,37 +328,25 @@ extern "C" void f_0e5460(RcoViewer *v)
    attempt as f_0e5460's note (pool-order source change did not move the FPRs). */
 extern "C" void f_0e55c0(RcoViewer *v)
 {
-    float half = 0.5f;
-    float fov = 1.0471967f * half;
-    float zero = 0.0f;
+    float angle = 1.0471967f;
+
     v->m500 = 1;
-    v->pos.x = zero;
-    v->pos.y = zero;
-    v->pos.z = zero;
-    v->fov = fov;
-    float t = TanRational(fov);
-    float one = 1.0f;
-    float far = 300.0f;
-    float r = one / t;
-    v->near = 2000000.0f;
+    v->pos.x = 0.0f;
+    v->pos.y = 0.0f;
+    v->pos.z = 0.0f;
+    SetLens(v, angle);
     v->aspect = 1.7647059f;
-    SetScreen(v, 480, 272, half);
-    v->far = far;
-    v->fov = fov;
-    v->scale = r;
-    t = TanRational(fov);
-    r = one / t;
-    v->far = far;
+    v->far = 300.0f;
+    v->near = 2000000.0f;
+    SetScreen(v, 480, 272);
+    SetLens(v, angle);
+    v->far = 300.0f;
     v->near = 3000000.0f;
-    v->fov = fov;
-    v->scale = r;
-    t = TanRational(fov);
-    r = one / t;
-    v->rz = zero;
-    v->rx = zero;
-    v->ry = zero;
+    SetLens(v, angle);
+    v->rx = 0.0f;
+    v->ry = 0.0f;
+    v->rz = 0.0f;
     v->m656 = 0;
-    v->scale = r;
     f_021e20(3, 0);
 }
 
@@ -435,8 +418,7 @@ extern "C" void f_0e5760(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, v
         abort();
     }
     f_01dbc4(v->scene, p2, 2, p4, p18);
-    sc = v->scene;
-    sc->m296 = (int)p18;
+    v->scene->m296 = (int)p18;
     f_0e6334(&v->a, (int)p17);
     f_0e6334(&v->b, (int)p16);
     v->m932 = 0;
@@ -450,7 +432,8 @@ extern "C" void f_0e5760(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, v
         Grp *g = d->slots->s[i].g;
         for (j = 0; j < g->n; j++) {
             Itm *it = g->i[j];
-            for (k = 0; k < it->n; k++) {
+            k = 0;
+            while (k < it->n) {
                 Ent *e = it->e[k];
                 if (e->type) {
                     if (*e->type == 2)
@@ -460,6 +443,7 @@ extern "C" void f_0e5760(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, v
                         v->m960 = *e->tex;
                     }
                 }
+                k++;
                 if (v->m960)
                     break;
             }
@@ -529,6 +513,16 @@ static inline void Copy3(float *d, const float *s)
 static inline int Pack(const float *c)
 {
     return (int)(c[0] * 255.0f) | (int)(c[1] * 255.0f) << 8 | (int)(c[2] * 255.0f) << 16;
+}
+
+/* Adds the four dither matrix commands. Returns the next command slot. */
+static inline unsigned int *WriteDither(unsigned int *p)
+{
+    p[0] = 0xe2001d0c;
+    p[1] = 0xe300f3e2;
+    p[2] = 0xe4000c1d;
+    p[3] = 0xe500e2f3;
+    return p + 4;
 }
 
 /* @draft 0x0e5a60 us f_0e5a60
@@ -650,11 +644,8 @@ extern "C" void f_0e5a60(RcoViewer *v, float t)
     v->scene->m292 = (int)r;
     f_01ee78(v->scene);
     unsigned int *p = WriteStencilEnd((unsigned int *)v->scene->m292);
-    p[0] = 0xe2001d0c;
-    p[1] = 0xe300f3e2;
-    p[2] = 0xe4000c1d;
-    p[3] = 0xe500e2f3;
-    f_0216e8(p + 4);
+    p = WriteDither(p);
+    f_0216e8(p);
 }
 
 /* @implements 0x0e6124 us f_0e6124
@@ -826,12 +817,12 @@ extern "C" void f_0e6474(Light *l, int idx, int cls)
             l->m32 = 0;
             l->m36 = 1.0f;
             l->m40 = 0;
-            l->m44 = 166;
-            l->m48 = 156;
-            l->m52 = 150;
             l->m56 = 60;
             l->m60 = 50;
             l->m64 = 60;
+            l->m44 = 166;
+            l->m48 = 156;
+            l->m52 = 150;
             l->m68 = 128;
             l->m72 = 128;
             l->m76 = 128;
@@ -847,12 +838,12 @@ extern "C" void f_0e6474(Light *l, int idx, int cls)
             l->m32 = 0;
             l->m36 = 1.0f;
             l->m40 = 0;
-            l->m44 = 166;
-            l->m48 = 156;
-            l->m52 = 150;
             l->m56 = 40;
             l->m60 = 40;
             l->m64 = 40;
+            l->m44 = 166;
+            l->m48 = 156;
+            l->m52 = 150;
             l->m68 = 128;
             l->m72 = 128;
             l->m76 = 128;
@@ -871,12 +862,12 @@ extern "C" void f_0e6474(Light *l, int idx, int cls)
             l->m32 = 0;
             l->m36 = 1.0f;
             l->m40 = 0;
-            l->m44 = 166;
-            l->m48 = 156;
-            l->m52 = 150;
             l->m56 = 60;
             l->m60 = 50;
             l->m64 = 60;
+            l->m44 = 166;
+            l->m48 = 156;
+            l->m52 = 150;
             l->m68 = 128;
             l->m72 = 128;
             l->m76 = 128;
@@ -892,12 +883,12 @@ extern "C" void f_0e6474(Light *l, int idx, int cls)
             l->m32 = 0;
             l->m36 = 1.0f;
             l->m40 = 0;
-            l->m44 = 166;
-            l->m48 = 156;
-            l->m52 = 150;
             l->m56 = 60;
             l->m60 = 60;
             l->m64 = 60;
+            l->m44 = 166;
+            l->m48 = 156;
+            l->m52 = 150;
             l->m68 = 128;
             l->m72 = 128;
             l->m76 = 128;
