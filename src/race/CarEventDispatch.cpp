@@ -160,7 +160,8 @@ static inline float AsinPoly(float s)
    in place. All three are by-value copies, so nothing reaches the caller (the function is a
    leftover; its first argument is not used).
    WAITS: no
-   entry: list, dir, pos, place (by value); exit: none */
+   entry: list, dir, pos, place (by value); exit: none
+   Remaining difference: 544 of 548 bytes, 38 of 137 words; the cause was not looked for. */
 extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
 {
     float yaw = -Atan2Poly(dir.x, dir.z);
@@ -175,7 +176,7 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
     place.SetPos(back);
 }
 
-/* @draft 0x0be874 us f_0be874
+/* @draft 0x0be874 us CarBuildFrameBlock
    WHAT IT DOES: Tests the car's last movement against the walls of its course area. The start
    and the end of the movement go to the test in units of a thousandth, with y and z turned
    round. Without a contact the car's contact values are cleared. With one they are kept in the
@@ -184,7 +185,9 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
    frame, damped along the wall, made to leave it, turned back, and the correction is added to
    the car's position.
    WAITS: no
-   entry: the event list, the car; exit: none */
+   entry: the event list, the car; exit: none
+   Remaining difference: not known. This rewrite has not been graded: its tag did not
+   carry the function's name in the one grade run. The draft before it was 1760 of 1784 bytes. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = D_2456d0;

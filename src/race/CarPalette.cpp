@@ -62,7 +62,7 @@ CInfo *FindTextureInfo(unsigned int id);
 
 extern int g_nextPaletteId;
 
-/* @draft 0x026ab0 us SetupPalettes
+/* @implements 0x026ab0 us SetupPalettes
    WHAT IT DOES: Sets up a car's palettes from its palette file in the given texture area: on
    first use it turns the file's offsets into pointers, reserves a new palette id for each
    entry (counting up from a global id), and looks up each entry's body texture. Marks the

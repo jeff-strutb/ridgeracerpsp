@@ -231,7 +231,10 @@ void CCarManager::SortCars()
    when close. It loads the depth scale into the vector unit and gives each visible car the
    depth range command; then, with the stencil state, draws each car that is inside the view
    (hidden ones are marked) with a colour that fades with distance, then the light trails of the
-   cars, then the lamp flares. Returns the end of the list. */
+   cars, then the lamp flares. Returns the end of the list.
+   Remaining difference: 1160 of 1164 bytes, 123 of 291 words. Retail keeps the view matrix
+   address, the 128 and the trail matrix address in registers of their own before moving them to
+   the argument registers; what makes it do so is not found. */
 unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
 {
     Vec4 k = { -32768.0f, 32767.0f, 500.0f, 0.0f };

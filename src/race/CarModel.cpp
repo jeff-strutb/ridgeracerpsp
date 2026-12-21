@@ -727,7 +727,8 @@ static inline void VWheelScale(const Vec4 *scale)
    matrix, computes the model's world matrix and its inverse, builds the light matrices from
    the given position, velocity and lighting, then builds every wheel's matrices (the front
    wheels steer; how much depends on the model's steering mode) and the two steering
-   knuckles, the shadow vectors, and restores the matrix. */
+   knuckles, the shadow vectors, and restores the matrix.
+   Remaining difference: 54 of 237 words, from +0x48 (size agrees); the cause was not looked for. */
 void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
 {
     Vec4 tmp;
@@ -878,7 +879,8 @@ static inline unsigned char Level(float f)
    hidden or braking, the drift light level (from the slip angle), the brake, head and reverse
    light levels, the steering in one mode and the engine glow in another, the body and inverse
    matrices, the light matrices (moving the light along the velocity), then every wheel's
-   matrices and the steering knuckles. */
+   matrices and the steering knuckles.
+   Remaining difference: 1844 of 1820 bytes, 185 of 461 words; the cause was not looked for. */
 void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
 {
     Vec4 tmp;
@@ -1109,7 +1111,8 @@ void CCarModel::DrawFaded(int arg)
    brightens and the pop-up lights rise (the other two lights brighten once they are fully
    up); while off, everything dims and the pop-up lights fold away once dark. It then writes
    the levels to the model (and keeps the scaled values), sets the indicator lamp, steps the
-   model's animation table and, for a rotating light, turns it towards its target speed. */
+   model's animation table and, for a rotating light, turns it towards its target speed.
+   Remaining difference: 112 of 212 words, from +0x18 (size agrees); the cause was not looked for. */
 void CCarModel::StepLights()
 {
     float f;
@@ -1277,7 +1280,8 @@ static inline unsigned int FlareColour(const unsigned char *col, unsigned int s)
    pop-up or the main light level; nothing is drawn when the car faces away or the lights are
    off. On the vector unit it projects both lights to the screen, works out each light's
    strength from how directly it faces the camera and its distance, and the flare sizes. Each
-   visible light gets a small flare (with the drawing state set up first) and a large one. */
+   visible light gets a small flare (with the drawing state set up first) and a large one.
+   Remaining difference: 1688 of 1712 bytes, nearly every word; the cause was not looked for. */
 unsigned int *CCarModel::f_01f2f0(unsigned int *list)
 {
     Vec4 scr[2];

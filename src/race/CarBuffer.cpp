@@ -481,7 +481,9 @@ void CCarBufferPSP::SetColourBytes(const char *c)
 /* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
    WHAT IT DOES: Resets the car's state: no record, the identity orientation at the origin, the
    wheels at (+-1000, 300, +-1000) with zero angles, and the wheel matrices from the current
-   view matrix and the identity. */
+   view matrix and the identity.
+   Remaining difference: 1732 of 1736 bytes, 184 of 434 words (260 before Vec4 was made
+   an array and the fields their real types); the cause was not looked for. */
 void CCarBufferPSP::Reset()
 {
     CarName n;
@@ -615,7 +617,9 @@ void CCarBufferPSP::Reset()
 /* @draft 0x0ed314 us _ZN3Car13CCarBufferPSP5SetupEii7CarNamei4Quat4Vec4
    WHAT IT DOES: Sets the car up: its type, record, orientation and position, with the
    velocities and the other motion values cleared, reads its effect type from the database and
-   sets up its wheel effects. */
+   sets up its wheel effects.
+   Remaining difference: 61 of 149 words, from +0x20 (95 before Vec4 was made an
+   array); the cause was not looked for. */
 void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
 {
     carType = type;

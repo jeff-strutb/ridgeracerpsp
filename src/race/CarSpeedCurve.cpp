@@ -101,7 +101,8 @@ void f_0bbcb0(Engine *e, int locked, float a, float b);
    point and down when the lower gear would pull harder. A new gear starts a shift: clutch
    open, twelve frames.
    WAITS: no
-   entry: e, up, down requests, state (4: driving); exit: none */
+   entry: e, up, down requests, state (4: driving); exit: none
+   Remaining difference: 976 of 960 bytes, 183 of 244 words; the cause was not looked for. */
 extern "C" void f_0bb480(Engine *e, int up, int down, int state)
 {
     int old = e->gear;
@@ -180,7 +181,8 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
    grip is asked for the second look down instead of the way up, and a car below the lowest
    shift point goes down at once.
    WAITS: no
-   entry: e, up, down requests, state (4: driving); exit: none */
+   entry: e, up, down requests, state (4: driving); exit: none
+   Remaining difference: 1004 of 988 bytes, 189 of 251 words; the cause was not looked for. */
 extern "C" void f_0bb840(Engine *e, int up, int down, int state)
 {
     int old = e->gear;
@@ -260,27 +262,44 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
    WHAT IT DOES: Returns the engine's torque at the given speed: finds the first point of the
    torque curve at or above it (the curve is stretched by the engine's scale) and goes back
    from there towards the point before by the engine's own speed.
+   Remaining difference: FP register numbering (retail puts the 500.0 constant in $f1 and the
+   engine's stretched speed in $f2; here they are swapped). A for loop with the point before
+   worked out after it graded worse (140 of 148 bytes). The point before is torque[j] (retail
+   loads it from 4(v0)); the earlier draft read one entry too low.
    WAITS: no
    entry: rpm, e; exit: the torque times the scale */
 extern "C" float f_0bbc1c(float rpm, Engine *e)
 {
     float scale = e->scale;
+    float speed = e->rpm;
+    float wanted = rpm / scale;
     EngineSpec *c = e->spec;
-    float at, end;
-    int i;
+    float at = speed / scale;
+    int i = 0, j;
+    float end;
 
-    rpm = rpm / scale;
-    at = e->rpm / scale;
-    for (i = 0; i < 20; i++) {
-        end = (i + 1) * 500.0f;
-        if (rpm <= end)
+    for (;;) {
+        end = (float)(i + 1) * 500.0f;
+        if (wanted <= end) {
+            j = i - 1;
             break;
+        }
+        i++;
+        if (i >= 20) {
+            j = i - 1;
+            break;
+        }
     }
     float before = 0.0f;
-    if (i - 1 > 0)
-        before = c->torque[i - 1];
+    if (j > 0)
+        before = c->torque[j];
     float here = c->torque[i];
-    return (here + (before - here) * (end - at) / 500.0f) * scale;
+    float d = end - at;
+    before = before - here;
+    before = before * d;
+    before = before / 500.0f;
+    here = here + before;
+    return here * scale;
 }
 
 /* Sets the axle's speed from the engine's and works out the slip of the wheel. */
@@ -297,7 +316,8 @@ static inline void SetAxle(Engine *e, const EngineSpec *c)
    turns itself); with it open the engine runs free. The engine's speed is then kept between
    idle and the limit, the limiter f_0bc138 is run and the tachometer set.
    WAITS: no
-   entry: e, locked, a (slip angle), b (speed); exit: none */
+   entry: e, locked, a (slip angle), b (speed); exit: none
+   Remaining difference: 1172 of 1160 bytes, 222 of 293 words; the cause was not looked for. */
 extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
 {
     EngineSpec *c = e->spec;
@@ -465,7 +485,8 @@ extern "C" void f_0bc240(Engine *e, int count)
    shift point and down as f_0bb480 has it, and the engine's speed and the tachometer are set
    from the new gear.
    WAITS: no
-   entry: e, speed, a (both in units of 0.32); exit: none */
+   entry: e, speed, a (both in units of 0.32); exit: none
+   Remaining difference: 816 of 820 bytes, 50 of 205 words; the cause was not looked for. */
 extern "C" void f_0bc3e0(Engine *e, float speed, float a)
 {
     int old = e->gear;

@@ -314,7 +314,7 @@ static inline float Abs(float x)
     return x < 0.0f ? -x : x;
 }
 
-/* @draft 0x0bc954 us CarBlockApplySteering
+/* @implements 0x0bc954 us CarBlockApplySteering
    WHAT IT DOES: one frame of wheel spin and steering. The forward velocity and the speed,
    per frame (over 60), give each axle's rolling distance: the driven axle (front in mode 1,
    both in mode 3, rear otherwise) rolls the speed, signed by the direction of travel, when

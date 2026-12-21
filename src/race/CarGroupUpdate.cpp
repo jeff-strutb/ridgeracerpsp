@@ -243,7 +243,10 @@ static inline float Abs(float v)
    whether the race mode levels cars ("CCar_Each", then "CCar_Level"). A car that is not in
    use is flagged, one that is not a normal car is cleared, and for the others the angle to
    the player car, in proportion to its speed (at least 42.667), is compared to a threshold
-   pair for each side to set or clear the flag at +128. */
+   pair for each side to set or clear the flag at +128.
+   DRAFT: the control flow and instruction sequence agree; the registers differ (retail hoists
+   only the high half of the 42.667 constant out of the loop, this source also hoists the
+   first threshold pair, which moves every later register, and a float register differs). */
 void f_0c32f0(int n, CCar *player, CCar *c)
 {
     char *rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", (char *)D_240900, 0, 0);
@@ -263,18 +266,21 @@ void f_0c32f0(int n, CCar *player, CCar *c)
         } else if (c[i].m80 == 2) {
             float ref = ps->m16;
             float d = AngleDiffWrap(&ref, &c[i].sub.m16);
-            float hi, lo, speed;
+            float hi, lo, s;
             if (d < 0.0f) {
-                speed = Max(42.66670227f, c[i].sub.m24);
+                s = c[i].sub.m24;
+                if (!(42.66670227f < s)) s = 42.66670227f;
                 hi = 5.0f;
                 lo = 4.5f;
             } else {
                 CarSub *w = &c[i].sub;
-                speed = Max(42.66670227f, w->m24);
+                s = w->m24;
+                if (!(42.66670227f < s)) s = 42.66670227f;
                 hi = 3.0f;
                 lo = 2.5f;
             }
-            float r = Abs(d / speed);
+            float r = d / s;
+            if (r < 0.0f) r = -r;
             if (c[i].m128 == 0) {
                 if (hi < r) c[i].m128 = 1;
             } else {
@@ -463,7 +469,8 @@ struct BufState : CarState {
    (current). With flag clear it reads each remote car's (kind 0x2002) newest packet, keeps a
    newer one and brings the state forward by the time since it was sent, and drives the car
    from the smoothed state. With flag set it takes each car's state for sending, and counts
-   down a 60 frame timer (D_2466e0) restarted whenever the car's position changed. */
+   down a 60 frame timer (D_2466e0) restarted whenever the car's position changed.
+   Remaining difference: 1316 of 1340 bytes, 135 of 335 words; the cause was not looked for. */
 void f_0c38f8(int n, CCar *cars, int flag)
 {
     if (n >= 9) {

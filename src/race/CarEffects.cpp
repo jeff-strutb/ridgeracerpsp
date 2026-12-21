@@ -165,7 +165,8 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
 /* @draft 0x032e14 us CarEffectsStart
    WHAT IT DOES: Sets up the effects for the given number of cars with room for the given
    number of sparks: one 64 byte aligned spark buffer, the car records (each with a ring of ten
-   spark bursts, no backfire, no flames), and the three textures. Returns the bytes used. */
+   spark bursts, no backfire, no flames), and the three textures. Returns the bytes used.
+   Remaining difference: 11 of 98 words, from +0x30 (size agrees); the cause was not looked for. */
 extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
 {
     int i, j;
@@ -240,7 +241,8 @@ static inline void SetDirection(Vec4 *d, float x, float y, float z)
    exhaust pipes into world space with their directions (straight back, or splayed for cars
    with twin pipes). Then draws, with the camera's rotation as world matrix, every car's spark
    bursts (advancing and retiring them when the race has stepped), the backfire flashes and the
-   nitro flames, and finally restores the drawing state. */
+   nitro flames, and finally restores the drawing state.
+   Remaining difference: 2040 of 2048 bytes, 468 of 512 words; the cause was not looked for. */
 extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *dl)
 {
     Matrix rot;
@@ -413,7 +415,9 @@ extern "C" void MoveSparks(CarFxMgr *m, Spark *s)
    WHAT IT DOES: Throws a new burst of sparks from a car, at the given fraction of the way
    between its two rear contact points: four sparks fly along the car's heading, lifted, at
    random spreads, with the ground at the start height. The oldest burst is dropped when the
-   ring is full. */
+   ring is full.
+   Remaining difference: 82 of 178 words, from +0x58 (size agrees), and the constant
+   referred to at +0xa0 differs; the cause was not looked for. */
 extern "C" void CarEffectsThrowSparks(CarFxMgr *m, int i, float t)
 {
     CarFx *e = &m->cars[i];
@@ -469,7 +473,7 @@ static inline void PutLineEnd(LineVtx *v, unsigned int color, const Vec4 *p)
     v->z = p->z;
 }
 
-/* @draft 0x033be0 us DrawSparks
+/* @implements 0x033be0 us DrawSparks
    WHAT IT DOES: Draws a burst's four sparks as streaks from their old to their new position,
    bright orange fading to dark red, each drawn five times with small screen offsets to make it
    thicker. */
@@ -529,7 +533,8 @@ static inline unsigned int FloatBits(float f)
 
 /* @draft 0x033e40 us DrawBackfire
    WHAT IT DOES: Draws a car's backfire flash at each exhaust pipe: a camera facing quad
-   showing the animation frame (nine frames on a three by three sheet), faded with distance. */
+   showing the animation frame (nine frames on a three by three sheet), faded with distance.
+   Remaining difference: 134 of 336 words, from +0x50 (size agrees); the cause was not looked for. */
 extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
@@ -636,7 +641,8 @@ extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
    leaves each pipe along the pipe's direction at a random speed scaled by the nitro size, and
    every live particle slows and moves on and ages one frame (eighteen frames, two per picture
    of a three by three sheet). Each live particle is drawn as a camera facing quad at its pipe,
-   faded with distance and scaled by the nitro size. */
+   faded with distance and scaled by the nitro size.
+   Remaining difference: 1940 of 1916 bytes, 390 of 485 words; the cause was not looked for. */
 extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];

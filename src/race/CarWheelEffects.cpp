@@ -42,23 +42,6 @@ float Vec3Dot(const Vec4 *a, const Vec4 *b);
 /* A colour as a particle holds it. */
 struct Colour {
     unsigned char r, g, b;
-
-    /* Takes a colour multiplied by the bytes of a tint. */
-    void SetTinted(int cr, int cg, int cb, const unsigned char *tint)
-    {
-        unsigned int nr = cr * tint[0] >> 8;
-        unsigned int ng = cg * tint[1] >> 8;
-        unsigned int nb = cb * tint[2] >> 8;
-        if (nr > 255)
-            nr = 255;
-        if (ng > 255)
-            ng = 255;
-        if (nb > 255)
-            nb = 255;
-        r = nr;
-        b = nb;
-        g = ng;
-    }
 };
 
 /* A smoke particle as the effects return it: its colour and alpha. */
@@ -315,13 +298,18 @@ void PuffBoostExhaust(RaceCar *c, unsigned int col)
    and the wheel slides, a smoke puff in the course's smoke colour tinted by the given colour
    leaves the wheel every 3000 units. On a dusty surface, while the wheel has load, a dust puff
    leaves the two rear wheels in turn every 4000 units, fading in with speed (from 10 up over
-   200 units). */
+   200 units).
+   Remaining difference (most words): retail addresses the puff flags both from i + c and
+   from a separately stepped pointer, keeps the surface entry pointer as its own stepped
+   register and rematerialises the -1 and table constants, where here they are hoisted;
+   the control flow and the calls agree. */
 void RearWheelSmoke(RaceCar *c, unsigned int col)
 {
     unsigned char *rgb = (unsigned char *)&col;
     int i;
     Particle *p;
     float f;
+    unsigned int r, g, b;
     int a;
 
     for (i = 2; i < 4; i++) {
@@ -336,7 +324,18 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
             if (g_smokePuffDistance <= c->dist[i]) {
                 c->puff[i] = 0;
                 p = g_raceEffects.f_031d90(0, &c->wheel[i], &c->vel);
-                p->col.SetTinted(g_smokeTint.r, g_smokeTint.g, g_smokeTint.b, rgb);
+                r = g_smokeTint.r * rgb[0] >> 8;
+                g = g_smokeTint.g * rgb[1] >> 8;
+                b = g_smokeTint.b * rgb[2] >> 8;
+                if (r > 255)
+                    r = 255;
+                if (g > 255)
+                    g = 255;
+                if (b > 255)
+                    b = 255;
+                p->col.r = r;
+                p->col.b = b;
+                p->col.g = g;
                 a = 0xaf;
                 if (c->puff[i])
                     a = 0x8f;
@@ -352,7 +351,18 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
             if (g_dustPuffDistance <= c->dustDist) {
                 c->puff[i] = 1;
                 p = g_raceEffects.f_031d90(0, &c->wheel[2 + c->dustWheel], &c->vel);
-                p->col.SetTinted(p->col.r, p->col.g, p->col.b, rgb);
+                r = p->col.r * rgb[0] >> 8;
+                g = p->col.g * rgb[1] >> 8;
+                b = p->col.b * rgb[2] >> 8;
+                if (r > 255)
+                    r = 255;
+                if (g > 255)
+                    g = 255;
+                if (b > 255)
+                    b = 255;
+                p->col.r = r;
+                p->col.b = b;
+                p->col.g = g;
                 f = (c->speed - 10.0f) / 200.0f;
                 if (f < 0.0f)
                     f = 0.0f;
@@ -374,7 +384,10 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
    more than the skid threshold on a surface that marks, while the car is fast enough and off
    the grid, extends its skid mark along the car's direction, its width from the wheel and its
    strength from the slide; a wheel that stops sliding ends its mark and waits 255 frames
-   before it may start a new one. */
+   before it may start a new one.
+   Remaining difference: here loop.c hoists the race effects' address and 255 out of the
+   loop, which spills the all-wheels flag to the stack and turns the non-short-circuit rear
+   wheel test into branches; retail rematerialises both constants and keeps the flag in s8. */
 void SkidMarks(RaceCar *c, int idx, int all)
 {
     Tyres *t = &c->tyres;
@@ -382,12 +395,12 @@ void SkidMarks(RaceCar *c, int idx, int all)
     int any = all != 0;
 
     for (i = 0; i < 4; i++) {
-        int surface = t->surface[i];
+        float s;
 
         if (--c->skidWait[i] < 0)
             c->skidWait[i] = 0;
-        float s = c->slide[i];
-        if (g_skidMinSlide < s && g_wheelEffectMinSpeed < c->speed && !c->onGrid && g_surfaceEffects[surface].skid &&
+        s = c->slide[i];
+        if (g_skidMinSlide < s && g_wheelEffectMinSpeed < c->speed && !c->onGrid && g_surfaceEffects[t->surface[i]].skid &&
             (any | (i >= 2)) && c->skidWait[i] == 0) {
             Dir d = { t->dir[0], t->dir[1], t->dir[2], 0 };
 
@@ -416,7 +429,9 @@ static const Vec4 D_1b0590 = { 0.0f, 1.0f, 0.0f, 0.0f };
    finish flames; then the nitro flames by the boost state. When both rear wheels are on a
    surface that allows it, the car is fast and level and the mean load on the rear wheels is
    above 0.8, a backfire burst of up to 50 frames fires once 60 quiet frames have passed, at
-   the balance of the two loads; any other frame counts quiet frames. */
+   the balance of the two loads; any other frame counts quiet frames.
+   Remaining difference: 548 of 540 bytes, 115 of 137 words, the same as with the tests
+   nested: retail keeps boost states 1 and 2 as separate branch targets. */
 void Flames(RaceCar *c, int idx)
 {
     Matrix *m = &c->mtx;

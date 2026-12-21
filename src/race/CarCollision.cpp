@@ -188,7 +188,8 @@ extern "C" void BuildCarOutline(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
    centre offset across the hit edge is added to one car's accumulated push (+1920) and taken
    from the other; each gets a turn angle (+1960) from its contact point and a strength
    (+1964) of its push times 0.01. Returns 1 on a hit (and sets the hit flag at +1952 of both
-   when an edge crossed), 0 otherwise. */
+   when an edge crossed), 0 otherwise.
+   Remaining difference: 5404 of 5596 bytes, nearly every word; the cause was not looked for. */
 extern "C" int CollideCarPair(Car *a, Car *b, int mode)
 {
     Range boxA, boxB;

@@ -152,7 +152,12 @@ extern "C" void f_0fd6f8(void *car)
    and AngleDifference) and the car's lean, the drive state is dropped to 0 (grip 1.0) whenever the car
    is slow, straight or not steering, the slip ratio at +10092 is formed from the yaw against the
    spec's angle and scaled by the speed, and the boost at +10048 is raised with the speed curve
-   at +7800..+7812 (up to 300). */
+   at +7800..+7812 (up to 300).
+   Remaining difference: control flow, frame and block order match; FP register allocation
+   differs. In the pull-back block cse1 replaces the add's +912 load with the first load's
+   pseudo, so a copy (mov.s) of the gcse reaching register survives where retail uses f3
+   directly; the slope term and the yaw block schedule their constant loads earlier, which
+   moves the values to other FP registers (80 words). */
 extern "C" void f_0fd80c(void *car, void *bits)
 {
     char *ph = (char *)car + 5792;
@@ -172,15 +177,14 @@ extern "C" void f_0fd80c(void *car, void *bits)
         }
     }
     float w;
-    float turn = FR(ph, 912);
     if (WR(ph, 1020) > 1) {
-        w = turn * 0.0166666675f * FR(p, 36) * FR(s, 36);
+        w = FR(ph, 912) * 0.0166666675f * FR(p, 36) * FR(s, 36);
         float a = FR(ph, 1136);
         if (FR(ph, 1136) < 0.0f)
             a = -FR(ph, 1136);
         if (a < 0.785398185f) {
-            if (turn < 0.0f ? 0.0f < FR(ph, 1136) : FR(ph, 1136) < 0.0f)
-                FR(ph, 912) = turn + w;
+            if (FR(ph, 912) < 0.0f ? 0.0f < FR(ph, 1136) : FR(ph, 1136) < 0.0f)
+                FR(ph, 912) = FR(ph, 912) + w;
         }
     }
     FR(ph, 912) = FR(ph, 912) < 0.0523598827f ? FR(ph, 912) : 0.0523598827f;
@@ -193,11 +197,13 @@ extern "C" void f_0fd80c(void *car, void *bits)
                 a = -a;
             a = a < 0.785398185f ? a : 0.785398185f;
             float t = a / 1.57079637f;
-            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * ((1.0f - FR(p, 20)) + t * FR(p, 20));
+            float k = (1.0f - FR(p, 20)) + t * FR(p, 20);
+            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * k;
             FR(s, 24) = (0.5f - t) + 0.2f;
         } else {
             float t = (FR(ph, 1088) + 1.0f) * 0.5f;
-            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * ((1.0f - FR(p, 20)) + t * FR(p, 20));
+            float k = (1.0f - FR(p, 20)) + t * FR(p, 20);
+            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * k;
             FR(s, 24) = 1.0f;
         }
     } else {
@@ -213,7 +219,7 @@ extern "C" void f_0fd80c(void *car, void *bits)
                 FR(s, 24) = 1.0f;
             }
         }
-        float k = (float)((DriveBits *)bits)->steer;
+        float k = (float)*(signed char *)bits;
         if (k < 0.0f)
             k = -k;
         if (k <= 100.0f) {
@@ -300,7 +306,8 @@ extern "C" void f_0fe8a4(void *car)
    at +1108 (x0.2 when the byte is zero, else adds or clamps the level at +32/+36 against the
    level at +16/+20), clamps the ratio at +44 to 1.0, and finally runs the drive step f_0fd6f8
    or f_0fd80c according to the drive state at +4 and raises the output at +10048 when the
-   flag at +10088 is set. */
+   flag at +10088 is set.
+   Remaining difference: 392 of 388 bytes, 56 of 98 words; the cause was not looked for. */
 extern "C" void f_0fdee0(void *car, void *bp)
 {
     DriveBits *bits = (DriveBits *)bp;
@@ -473,7 +480,9 @@ extern "C" void f_0fe674(void *car)
    flag at +1020 is set, the sub-block's force (+128) is formed from the wheel record at +176,
    the speed at +1096 (clamped to 0..1) and the timer, and the car's value at +856 is advanced.
    The length of the vector at +224 sets the lateral grip and the fade of the car's values at
-   +10096, +1728, +1732 and +1736/+1740, which depend on the timer at +124 being zero. */
+   +10096, +1728, +1732 and +1736/+1740, which depend on the timer at +124 being zero.
+   Remaining difference: 64 of 243 words, from +0x170 (size agrees), and the constant
+   referred to at +0x2a0 differs; the cause was not looked for. */
 extern "C" float sqrtf(float);
 
 /* A value kept between two bounds. */

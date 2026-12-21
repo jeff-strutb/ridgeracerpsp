@@ -243,7 +243,8 @@ void CPlayerInputProxy::f_037d6c(int m, int mirrored)
    as 0), the shift and side brake, the current gear and the button bits, and packs each
    input's change since the last frame into its channel (steering as two bytes). Playing back,
    it unpacks the changes, adds them to the last frame's inputs and splits the button bits
-   back into the shift and side brake. */
+   back into the shift and side brake.
+   Remaining difference: 1688 of 1724 bytes, nearly every word; the cause was not looked for. */
 void CPlayerInputProxy::Do()
 {
     int d, e;
