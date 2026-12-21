@@ -2401,6 +2401,7 @@ struct SlotRow {
     unsigned char slot[10];
 };
 
+#undef OWNER
 /* the menu object that owns this sub-object */
 #define OWNER at<char *>(self, 12)
 #define RANK(i) (((RankRow *)(OWNER + 1048))[i])
@@ -2750,6 +2751,7 @@ struct MenuOwner {
     int m7252;
     int m7256[10];
 };
+#undef OWNER
 #define OWNER at<MenuOwner *>(self, 12)
 #define F(T, o) at<T>(OWNER, o)
 
@@ -3603,69 +3605,76 @@ extern "C" {
    progress sprites and labels and releasing the object at the end; the other modes set up the
    camera and light (fov 60, or 45 in mode 4), project the selected model with the colour pair
    chosen from the per-slot tables, and for modes 1 and 5 draw the "NN/25]" page counter.
-   Remaining difference: 1083 of 1169 words differ (same size class, 4664 vs 4676 bytes; mnemonic sequence ~89% aligned): callee-saved register
-   assignment differs (mode/self/parent in s5/s7/s2 against retail s4/s5/s1), retail spills the
-   live flag (sp+484) and the pointer at +508 (sp+480) while this keeps them in registers, the
-   text object shares its stack slot with the VFPU sin/cos temporaries in retail, and the
-   shared tails (page-counter epilogue, case-1/5 colour setup) are laid out differently. */
+   HOW: the owner pointer is read again at each use; a locked entry is blacked out by code written in both the
+   mode 1 and the mode 5 arm, and the model's colour block (+288) is a pointer local to each place that uses it. */
+struct Rgba {
+    unsigned char r, g, b, a;
+};
+struct ModelPalette {
+    char pad0[148];
+    Rgba tint[3]; /* +148 */
+    Rgba body[3]; /* +160 */
+};
+struct ColourBlock {
+    int m0;
+    int m4;
+    int variant; /* +8 */
+    int lit;     /* +12 */
+    char pad16[1612 - 16];
+    int body1; /* +1612 */
+    int body0; /* +1616 */
+};
+struct Direction {
+    float x, y, z;
+};
+#undef OWNER
+#define OWNER at<char *>(self, 12)
 void f_0702cc(void *self, int mode)
 {
-    char *p;
     if (mode == 3) {
-        p = at<char *>(self, 12);
-        void *obj = at<void *>(p, 524);
+        void *obj = at<void *>(OWNER, 524);
         if (!obj)
             return;
-        int cur = at<int>(p, 532);
-        if (cur == at<int>(p, 928))
+        if (at<int>(OWNER, 532) == at<int>(OWNER, 928))
             return;
-        float t = at<float>(p, 528);
-        if (t == -3.0f) {
-            if (at<unsigned char>(p, 865))
+        if (at<float>(OWNER, 528) == -3.0f) {
+            if (at<bool>(OWNER, 865))
                 return;
-            at<int>(p, 532) = cur + 1;
-            at<unsigned char>(p, 865) = 1;
+            at<int>(OWNER, 532) = at<int>(OWNER, 532) + 1;
+            at<bool>(OWNER, 865) = true;
             _Z19FinishStreamChanneli(0);
-            p = at<char *>(self, 12);
-            if (at<int>(p, 532) != at<int>(p, 928))
+            if (at<int>(OWNER, 532) != at<int>(OWNER, 928))
                 return;
-            at<int>(p, 532) = 0;
-            at<int>(p, 928) = 0;
+            at<int>(OWNER, 532) = 0;
+            at<int>(OWNER, 928) = 0;
             RcoViewerRestoreScreen(obj);
             _ZdlPv(obj);
-            p = at<char *>(self, 12);
-            at<int>(p, 932) = -1;
-            at<unsigned char>(p, 864) = 1;
-            at<int>(p, 524) = 0;
-            _Z14StartMenuMusicPvii(g_menuBgm, at<int>(p, 7236), at<unsigned char>(p, 7532));
+            at<int>(OWNER, 932) = -1;
+            at<bool>(OWNER, 864) = true;
+            at<int>(OWNER, 524) = 0;
+            _Z14StartMenuMusicPvii(g_menuBgm, at<int>(OWNER, 7236), at<unsigned char>(OWNER, 7532));
             return;
         }
-        float z = 0.0f;
-        if (z <= t) {
+        if (at<float>(OWNER, 528) >= 0.0f) {
             _Z11EndCallListv();
-            f_0e5a60(obj, at<float>(at<char *>(self, 12), 528));
+            f_0e5a60(obj, at<float>(OWNER, 528));
             _Z13BeginCallListv();
-            geSetup(z);
-            p = at<char *>(self, 12);
-            int sel = at<int>(p, 932 + at<int>(p, 532) * 4);
-            void *o = SwgMovieGetTextDrawer(p + 4);
-            p = at<char *>(self, 12);
-            if (360.0f < at<float>(p, 528)) {
+            geSetup(0.0f);
+            int sel = at<int>(OWNER, at<int>(OWNER, 532) * 4 + 932);
+            void *o = SwgMovieGetTextDrawer(OWNER + 4);
+            if (at<float>(OWNER, 528) > 360.0f) {
                 I9 tbl = D_1a5e30;
-                int a = (int)((at<float>(p, 528) - 360.0f) * 255.0f / 60.0f);
+                int a = (int)((at<float>(OWNER, 528) - 360.0f) * 255.0f / 60.0f);
                 if (a > 255)
                     a = 255;
-                int idx = tbl.v[at<unsigned char>(p + sel, 5721)];
-                void *tex = at<void *>(p + idx * 4, 2396);
-                S4 q = D_1a5e54;
                 S6 r;
+                S4 q = D_1a5e54;
                 r.v[0] = 0; r.v[1] = 0; r.v[2] = 0; r.v[3] = 96; r.v[4] = 128; r.v[5] = 0;
-                SendTextureToGe(tex, 0);
+                SendTextureToGe(at<void *>(OWNER, tbl.v[at<unsigned char>(OWNER, sel + 5721)] * 4 + 2396), 0);
                 _Z18DrawTexturedRect2DPK5Pos16PK4UV16j(&r, &q, (a << 24) + 0xffffff);
-                p = at<char *>(self, 12);
             }
-            if (360.0f < at<float>(p, 528)) {
-                int w = (int)((at<float>(p, 528) - 360.0f) * 460.0f / 90.0f);
+            if (at<float>(OWNER, 528) > 360.0f) {
+                int w = (int)((at<float>(OWNER, 528) - 360.0f) * 460.0f / 90.0f);
                 if (w > 460)
                     w = 460;
                 w += 10;
@@ -3674,99 +3683,78 @@ void f_0702cc(void *self, int mode)
                 _Z10DrawRect2DPK5Pos16j(&r, -1);
             }
             GuEnable(9);
-            int y = 420;
             if (_Z11GetLanguagev() == 2 || _Z11GetLanguagev() == 4)
-                y = 390;
-            SwgDrawText(o, y, 254, 1.0f, 1.0f, 1.0f, 1.0f, 0x4c6a82, 480,
-                     at<char *>(self, 12) + 44);
-            p = at<char *>(self, 12);
-            float tm = at<float>(p, 528);
-            if (30.0f < tm) {
-                float k = (float)((double)(tm - 30.0f) * 0.1);
-                float one = 1.0f;
-                float a = one;
-                if (240.0f < tm)
-                    a -= (tm - 240.0f) / 60.0f;
-                if (a < 0.0f)
-                    a = 0.0f;
-                SwgDrawTextFading(o, 50, 70, one, one, one, a, 0x4c6a81, 480, p + 44, k, 0.2f);
-                p = at<char *>(self, 12);
+                SwgDrawText(o, 390, 254, 1.0f, 1.0f, 1.0f, 1.0f, 0x4c6a82, 480, OWNER + 44);
+            else
+                SwgDrawText(o, 420, 254, 1.0f, 1.0f, 1.0f, 1.0f, 0x4c6a82, 480, OWNER + 44);
+            if (at<float>(OWNER, 528) > 30.0f) {
+                float shown = (float)((double)(at<float>(OWNER, 528) - 30.0f) * 0.1);
+                float alpha = 1.0f;
+                if (at<float>(OWNER, 528) > 240.0f)
+                    alpha -= (at<float>(OWNER, 528) - 240.0f) / 60.0f;
+                if (alpha < 0.0f)
+                    alpha = 0.0f;
+                SwgDrawTextFading(o, 50, 70, 1.0f, 1.0f, 1.0f, alpha, 0x4c6a81, 480, OWNER + 44, shown, 0.2f);
             }
-            if (480.0f < at<float>(p, 528)) {
-                float k = (float)((double)(at<float>(p, 528) - 480.0f) * 0.1);
-                SwgSetTextRef(o, 0, at<unsigned char>(p + sel, 5661) + 0xd5af24);
+            if (at<float>(OWNER, 528) > 480.0f) {
+                float shown = (float)((double)(at<float>(OWNER, 528) - 480.0f) * 0.1);
+                SwgSetTextRef(o, 0, at<unsigned char>(OWNER, sel + 5661) + 0xd5af24);
                 SwgSetTextRef(o, 1, sel + 0xd5a750);
-                float one = 1.0f;
-                SwgDrawTextFading(o, 12, 226, one, one, one, one, 0x2dd27f, 480,
-                         at<char *>(self, 12) + 44, k, 0.2f);
-                p = at<char *>(self, 12);
+                SwgDrawTextFading(o, 12, 226, 1.0f, 1.0f, 1.0f, 1.0f, 0x2dd27f, 480, OWNER + 44, shown, 0.2f);
             }
-            if (630.0f < at<float>(p, 528)) {
-                float k = (float)((double)(at<float>(p, 528) - 630.0f) * 0.1);
-                SwgSetTextRef(o, 0, at<unsigned char>(p + sel, 5841) + 0xd5af21);
-                float one = 1.0f;
-                SwgDrawTextFading(o, 12, 254, one, one, one, one, 0x2dd280, 480,
-                         at<char *>(self, 12) + 44, k, 0.2f);
-                p = at<char *>(self, 12);
+            if (at<float>(OWNER, 528) > 630.0f) {
+                float shown = (float)((double)(at<float>(OWNER, 528) - 630.0f) * 0.1);
+                SwgSetTextRef(o, 0, at<unsigned char>(OWNER, sel + 5841) + 0xd5af21);
+                SwgDrawTextFading(o, 12, 254, 1.0f, 1.0f, 1.0f, 1.0f, 0x2dd280, 480, OWNER + 44, shown, 0.2f);
             }
-            if (700.0f < at<float>(p, 528)) {
+            if (at<float>(OWNER, 528) > 700.0f) {
                 char buf[256];
-                float k = (float)((double)(at<float>(p, 528) - 700.0f) * 0.1);
-                sprintf(buf, kFmtD, ConvertSpeed(at<int>(p + sel * 4, 6144)));
+                float shown = (float)((double)(at<float>(OWNER, 528) - 700.0f) * 0.1);
+                sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, sel * 4 + 6144)));
                 SwgSetText(o, 0, buf, 0);
-                float one = 1.0f;
-                SwgDrawTextFading(o, 150, 254, one, one, one, one, 0x2dd281, 480,
-                         at<char *>(self, 12) + 44, k, 0.2f);
-                p = at<char *>(self, 12);
+                SwgDrawTextFading(o, 150, 254, 1.0f, 1.0f, 1.0f, 1.0f, 0x2dd281, 480, OWNER + 44, shown, 0.2f);
             }
-            if (at<float>(p, 528) < 100.0f) {
-                int a = (int)(255.0f - at<float>(p, 528) * 255.0f / 100.0f);
+            if (at<float>(OWNER, 528) < 100.0f) {
+                int a = (int)(255.0f - at<float>(OWNER, 528) * 255.0f / 100.0f);
                 if (a > 255)
                     a = 255;
                 S6 r = D_1a5e5c;
                 _Z10DrawRect2DPK5Pos16j(&r, a << 24);
             }
-            float lim = f_0e62d0(obj) - 100.0f;
-            p = at<char *>(self, 12);
-            if (lim <= at<float>(p, 528)) {
-                float lim2 = f_0e62d0(obj) - 100.0f;
-                int a = (int)((at<float>(at<char *>(self, 12), 528) - lim2) * 255.0f / 100.0f);
+            if (f_0e62d0(obj) - 100.0f <= at<float>(OWNER, 528)) {
+                float fadeStart = f_0e62d0(obj) - 100.0f;
+                int a = (int)((at<float>(OWNER, 528) - fadeStart) * 255.0f / 100.0f);
                 if (a > 255)
                     a = 255;
                 S6 r = D_1a5e5c;
                 _Z10DrawRect2DPK5Pos16j(&r, a << 24);
-                p = at<char *>(self, 12);
             }
         } else {
-            geSetup(z);
+            geSetup(0.0f);
             S6 r = D_1a5e5c;
             _Z10DrawRect2DPK5Pos16j(&r, 0xff000000);
             GuEnable(9);
-            p = at<char *>(self, 12);
         }
-        float nv = at<float>(p, 528) + 1.0f;
-        at<float>(p, 528) = nv;
-        if ((g_padPressed & 0x6000) && 0.0f < nv)
-            at<float>(p, 528) = f_0e62d0(obj);
-        if (f_0e62d0(obj) <= at<float>(at<char *>(self, 12), 528)) {
-            p = at<char *>(self, 12);
-            at<float>(p, 528) = -6.0f;
+        at<float>(OWNER, 528) = at<float>(OWNER, 528) + 1.0f;
+        if ((g_padPressed & 0x6000) && at<float>(OWNER, 528) > 0.0f)
+            at<float>(OWNER, 528) = f_0e62d0(obj);
+        if (f_0e62d0(obj) <= at<float>(OWNER, 528)) {
+            at<float>(OWNER, 528) = -6.0f;
             f_0e5a1c(obj);
         }
         return;
     }
 
-    p = at<char *>(self, 12);
-    if (!at<int>(p, 1204))
+    if (!at<int>(OWNER, 1204))
         return;
-    if (!at<unsigned char>(p, 7513))
+    if (!at<unsigned char>(OWNER, 7513))
         return;
     if (mode == 1) {
-        if (at<int>(p, 7228) != 555 && at<int>(p, 7236) == 3 && !at<unsigned char>(p, 2389)) {
-            at<unsigned char>(p, 7532) = 2;
-            at<unsigned char>(p, 2389) = mode;
+        if (at<int>(OWNER, 7228) != 555 && at<int>(OWNER, 7236) == 3 && !at<unsigned char>(OWNER, 2389)) {
+            char *owner = OWNER;
+            at<unsigned char>(owner, 7532) = 2;
+            at<unsigned char>(owner, 2389) = 1;
         }
-        p = at<char *>(self, 12);
     }
     V4 cam = D_1a5e70;
     V4 rot = D_1a5e80;
@@ -3781,161 +3769,138 @@ void f_0702cc(void *self, int mode)
         rot.v[0] = -0.2f;
         fov = 45.0f;
     }
-    float ang = at<float>(self, 36);
-    c.v[5] = ang;
-    at<float>(self, 36) = ang + 0.0087266443f;
-    char *ps = at<char *>(p, 516);
-    char *cs = at<char *>(p, 512);
-    int *lt = (int *)(cs + 1968);
-    char *c288 = c288;
-    char *pl = at<char *>(p, 1192);
-    int q508 = at<int>(p, 508);
+    c.v[5] = at<float>(self, 36);
+    at<float>(self, 36) += 0.0087266443f;
+    char *view = at<char *>(OWNER, 516);
+    char *model = at<char *>(OWNER, 512);
+    int *material = &at<int>(model, 1968);
+    char *place = at<char *>(OWNER, 1192);
+    int carList = at<int>(OWNER, 508);
     _Z11EndCallListv();
     _Z13BeginCallListv();
     f_118380(50.0f);
-    float lv[3];
-    lv[0] = 0.24789f; lv[1] = 0.8369f; lv[2] = -0.488006f;
-    at<float>(cs, 1936) = lv[0];
-    at<float>(cs, 1940) = lv[1];
-    at<float>(cs, 1944) = lv[2];
-    at<int>(cs, 1968) = 0xaaaaaa;
-    lt[2] = 0xaaaaaa;
-    at<int>(cs, 1984) = 0x8c8c8c;
+    Direction light;
+    light.x = 0.24789f;
+    light.y = 0.8369f;
+    light.z = -0.488006f;
+    Direction *dir = &at<Direction>(model, 1936);
+    dir->x = light.x;
+    dir->y = light.y;
+    dir->z = light.z;
+    material[0] = 0xaaaaaa;
+    material[2] = 0xaaaaaa;
+    at<int>(model, 1984) = 0x8c8c8c;
     GuEnable(11);
     GuDisable(12);
     GuDisable(13);
     GuDisable(14);
     GuEnable(10);
     f_11817c(0xff000000);
-    at<int>(ps, 0) = 0;
-    at<int>(ps, 4) = 0;
-    at<int>(ps, 8) = 0;
-    float h = fov * 3.1415927f / 180.0f * 0.5f;
-    at<float>(ps, 480) = h;
-    float tn = TanRational(h);
+    at<int>(view, 0) = 0;
+    at<int>(view, 4) = 0;
+    at<int>(view, 8) = 0;
+    float half = fov * 3.1415927f / 180.0f * 0.5f;
+    at<float>(view, 480) = half;
+    float tn = TanRational(half);
     int W = 480, H = 272;
-    at<float>(ps, 484) = 1.7647059f;
-    at<float>(ps, 488) = 300.0f;
-    at<float>(ps, 492) = 2000000.0f;
-    at<int>(ps, 516) = 2048;
-    at<int>(ps, 512) = 2048;
-    at<int>(ps, 504) = at<int>(ps, 500) * W;
-    at<int>(ps, 508) = H;
-    at<float>(ps, 496) = 1.0f / tn;
-    at<float>(ps, 520) = (float)W * 0.5f;
-    at<float>(ps, 524) = (float)H * 0.5f;
-    *(V4 *)ps = cam;
+    at<float>(view, 484) = 1.7647059f;
+    at<float>(view, 488) = 300.0f;
+    at<float>(view, 492) = 2000000.0f;
+    at<int>(view, 516) = 2048;
+    at<int>(view, 512) = 2048;
+    at<int>(view, 504) = at<int>(view, 500) * W;
+    at<int>(view, 508) = H;
+    at<float>(view, 496) = 1.0f / tn;
+    at<float>(view, 520) = (float)W * 0.5f;
+    at<float>(view, 524) = (float)H * 0.5f;
+    *(V4 *)view = cam;
     _ZN5CView8SetEuler(-rot.v[0], -rot.v[1], -rot.v[2]);
-    _ZN5CView5Apply(ps);
+    _ZN5CView5Apply(view);
     _Z11EndCallListv();
-    f_01f234(cs, 1911);
-    int i;
+    f_01f234(model, 1911);
     switch (mode) {
     case 0:
     case 3:
         break;
-    case 1: {
-        p = at<char *>(self, 12);
-        i = at<int>(p, 1204);
-        if (at<unsigned char>(p + i, 2236) && at<unsigned char>(p + i, 1400)) {
-            cur = at<int>(p, 1204);
-            break;
+    case 1:
+        if (!(at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 2236) && at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 1400))) {
+            _Z13BeginCallListv();
+            material[2] = 0;
+            material[0] = 0;
+            at<int>(model, 1984) = 0;
+            _Z11EndCallListv();
+            live = 0;
+            ColourBlock *colour = &at<ColourBlock>(model, 288);
+            colour->lit = 0;
         }
-        goto reset;
-    }
+        cur = at<int>(OWNER, 1204);
+        break;
     case 2:
-        cur = at<int>(at<char *>(self, 12), 1204);
+        cur = at<int>(OWNER, 1204);
         break;
     case 4:
-        cur = at<int>(at<char *>(self, 12), 1228);
+        cur = at<int>(OWNER, 1228);
         break;
-    case 5: {
-        p = at<char *>(self, 12);
-        i = at<int>(p, 1204);
-        if ((i - 1) % 9 < 3 && i != 57) {
-            cur = at<int>(p, 1204);
-            break;
+    case 5:
+        if (((at<int>(OWNER, 1204) - 1) % 9 >= 3 || at<int>(OWNER, 1204) == 57) &&
+            !(at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 2236) && at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 1400))) {
+            _Z13BeginCallListv();
+            material[2] = 0;
+            material[0] = 0;
+            at<int>(model, 1984) = 0;
+            _Z11EndCallListv();
+            live = 0;
+            ColourBlock *colour = &at<ColourBlock>(model, 288);
+            colour->lit = 0;
         }
-        if (at<unsigned char>(p + i, 2236) && at<unsigned char>(p + i, 1400)) {
-            cur = at<int>(p, 1204);
-            break;
-        }
-    reset:
-        _Z13BeginCallListv();
-        lt[2] = 0;
-        at<int>(cs, 1968) = 0;
-        at<int>(cs, 1984) = 0;
-        _Z11EndCallListv();
-        live = 0;
-        at<int>(c288, 12) = 0;
-        p = at<char *>(self, 12);
-        cur = at<int>(p, 1204);
+        cur = at<int>(OWNER, 1204);
         break;
     }
-    default:
-        break;
-    }
-    if (pl) {
-        rot2(*(V2 *)(pl + 4), at<float>(self, 36) * 0.6366197f, &c.v[0], &c.v[2]);
-    }
-    *(C8 *)cs = c;
-    f_01e5d0(cs, ps + 288);
-    p = at<char *>(self, 12);
+    if (place)
+        rot2(*(V2 *)(place + 4), at<float>(self, 36) * 0.6366197f, &c.v[0], &c.v[2]);
+    *(C8 *)model = c;
+    f_01e5d0(model, view + 288);
+    ColourBlock *colour = &at<ColourBlock>(model, 288);
     {
-        int m = at<unsigned char>(p + at<int>(p, 1204), 5781);
-        at<int>(c288, 8) = (m == 3) ? 0 : m;
+        int variant = at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 5781);
+        colour->variant = (variant == 3) ? 0 : variant;
     }
     if (cur && live) {
-        int m = at<unsigned char>(p + cur, 5781);
-        if (m == 3)
-            m = 0;
-        int key = at<int>(p + cur * 4, 1592);
-        if (key != 0) {
-            int v = f_01fad0(key - 1);
-            at<int>(c288, 1616) = v;
-            at<int>(c288, 1612) = v;
-            p = at<char *>(self, 12);
-            int a = f_01f9bc(at<int>(p + cur * 4, 1592) - 1);
-            p = at<char *>(self, 12);
-            int b = f_01f9d8(at<int>(p + cur * 4, 1592) - 1);
-            p = at<char *>(self, 12);
-            int d = f_01f9f4(at<int>(p + cur * 4, 1592) - 1);
-            f_026bc8(cs + 2000, a, b, d);
+        int variant = at<unsigned char>(OWNER, cur + 5781);
+        variant = (variant == 3) ? 0 : variant;
+        if (at<int>(OWNER, cur * 4 + 1592) == 0) {
+            ModelPalette *pal = at<ModelPalette *>(model, 288);
+            colour->body1 = colour->body0 = pal->body[variant].r | (pal->body[variant].g << 8) | (pal->body[variant].b << 16);
+            f_026bc8(model + 2000, pal->tint[variant].r, pal->tint[variant].g, pal->tint[variant].b);
         } else {
-            unsigned char *e = (unsigned char *)(at<char *>(cs, 288) + m * 4);
-            int col = e[160] | (e[161] << 8) | (e[162] << 16);
-            at<int>(c288, 1616) = col;
-            at<int>(c288, 1612) = col;
-            f_026bc8(cs + 2000, e[148], e[149], e[150]);
+            colour->body1 = colour->body0 = f_01fad0(at<int>(OWNER, cur * 4 + 1592) - 1);
+            int r = f_01f9bc(at<int>(OWNER, cur * 4 + 1592) - 1);
+            int g = f_01f9d8(at<int>(OWNER, cur * 4 + 1592) - 1);
+            int b = f_01f9f4(at<int>(OWNER, cur * 4 + 1592) - 1);
+            f_026bc8(model + 2000, r, g, b);
         }
     }
     {
-        int v = _Z17NextCallListStartv();
-        _Z13CloseCallListPj(f_0cac88(q508, 2, ps, v));
+        int start = _Z17NextCallListStartv();
+        _Z13CloseCallListPj(f_0cac88(carList, 2, view, start));
     }
     _Z13BeginCallListv();
     if (mode == 1 || mode == 5) {
         if (cur && live) {
             geSetup(0.0f);
             char buf[256];
-            char ts[48];
-            sprintf(buf, D_1a5e90, at<int>(at<char *>(self, 12) + cur * 4, 1592) + 1);
-            ResetStyle(ts);
-            SelectFirstGlyphSet(ts, 0);
-            SetTextures(ts, at<char *>(self, 12) + 44);
-            sprintf(buf, D_1a5e90, at<int>(at<char *>(self, 12) + cur * 4, 1592) + 1);
-            float one = 1.0f;
-            DrawKanaProportional(ts, 474, 38, 0.0f, 0.0f, 0.0f, one, 2, buf);
-            DrawKanaProportional(ts, 428, 38, 0.0f, 0.0f, 0.0f, one, 2, D_1a5e9c);
-            if (g_padPressed & 1) {
-                p = at<char *>(self, 12);
-                if (at<int>(p, 7228) != 551) {
-                    unsigned int *k = (unsigned int *)(p + cur * 4 + 1592);
-                    unsigned int nv = *k + 1;
-                    *k = nv;
-                    if (nv >= 25)
-                        *k = 0;
-                }
+            char style[16];
+            sprintf(buf, D_1a5e90, at<int>(OWNER, cur * 4 + 1592) + 1);
+            ResetStyle(style);
+            SelectFirstGlyphSet(style, 0);
+            SetTextures(style, OWNER + 44);
+            sprintf(buf, D_1a5e90, at<int>(OWNER, cur * 4 + 1592) + 1);
+            DrawKanaProportional(style, 474, 38, 0.0f, 0.0f, 0.0f, 1.0f, 2, buf);
+            DrawKanaProportional(style, 428, 38, 0.0f, 0.0f, 0.0f, 1.0f, 2, D_1a5e9c);
+            if ((g_padPressed & 1) && at<int>(OWNER, 7228) != 551) {
+                at<unsigned>(OWNER, cur * 4 + 1592)++;
+                if (at<unsigned>(OWNER, cur * 4 + 1592) >= 25)
+                    at<unsigned>(OWNER, cur * 4 + 1592) = 0;
             }
         }
     }
