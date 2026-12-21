@@ -11,7 +11,7 @@
 
 /* The drive bits at +7692 (read as bit fields by the step). */
 struct DriveBits {
-    unsigned b0 : 8;
+    signed steer : 8;       /* the stick, -127 to 127 */
     unsigned b8 : 3;
     unsigned b11 : 3;
     unsigned b14 : 1;
@@ -152,12 +152,7 @@ extern "C" void f_0fd6f8(void *car)
    and AngleDifference) and the car's lean, the drive state is dropped to 0 (grip 1.0) whenever the car
    is slow, straight or not steering, the slip ratio at +10092 is formed from the yaw against the
    spec's angle and scaled by the speed, and the boost at +10048 is raised with the speed curve
-   at +7800..+7812 (up to 300).
-   Remaining difference: control flow, frame and block order match; FP register allocation
-   differs. In the pull-back block cse1 replaces the add's +912 load with the first load's
-   pseudo, so a copy (mov.s) of the gcse reaching register survives where retail uses f3
-   directly; the slope term and the yaw block schedule their constant loads earlier, which
-   moves the values to other FP registers (80 words). */
+   at +7800..+7812 (up to 300). */
 extern "C" void f_0fd80c(void *car, void *bits)
 {
     char *ph = (char *)car + 5792;
@@ -177,14 +172,15 @@ extern "C" void f_0fd80c(void *car, void *bits)
         }
     }
     float w;
+    float turn = FR(ph, 912);
     if (WR(ph, 1020) > 1) {
-        w = FR(ph, 912) * 0.0166666675f * FR(p, 36) * FR(s, 36);
+        w = turn * 0.0166666675f * FR(p, 36) * FR(s, 36);
         float a = FR(ph, 1136);
         if (FR(ph, 1136) < 0.0f)
             a = -FR(ph, 1136);
         if (a < 0.785398185f) {
-            if (FR(ph, 912) < 0.0f ? 0.0f < FR(ph, 1136) : FR(ph, 1136) < 0.0f)
-                FR(ph, 912) = FR(ph, 912) + w;
+            if (turn < 0.0f ? 0.0f < FR(ph, 1136) : FR(ph, 1136) < 0.0f)
+                FR(ph, 912) = turn + w;
         }
     }
     FR(ph, 912) = FR(ph, 912) < 0.0523598827f ? FR(ph, 912) : 0.0523598827f;
@@ -197,13 +193,11 @@ extern "C" void f_0fd80c(void *car, void *bits)
                 a = -a;
             a = a < 0.785398185f ? a : 0.785398185f;
             float t = a / 1.57079637f;
-            float k = (1.0f - FR(p, 20)) + t * FR(p, 20);
-            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * k;
+            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * ((1.0f - FR(p, 20)) + t * FR(p, 20));
             FR(s, 24) = (0.5f - t) + 0.2f;
         } else {
             float t = (FR(ph, 1088) + 1.0f) * 0.5f;
-            float k = (1.0f - FR(p, 20)) + t * FR(p, 20);
-            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * k;
+            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * ((1.0f - FR(p, 20)) + t * FR(p, 20));
             FR(s, 24) = 1.0f;
         }
     } else {
@@ -219,7 +213,7 @@ extern "C" void f_0fd80c(void *car, void *bits)
                 FR(s, 24) = 1.0f;
             }
         }
-        float k = (float)*(signed char *)bits;
+        float k = (float)((DriveBits *)bits)->steer;
         if (k < 0.0f)
             k = -k;
         if (k <= 100.0f) {
@@ -306,25 +300,21 @@ extern "C" void f_0fe8a4(void *car)
    at +1108 (x0.2 when the byte is zero, else adds or clamps the level at +32/+36 against the
    level at +16/+20), clamps the ratio at +44 to 1.0, and finally runs the drive step f_0fd6f8
    or f_0fd80c according to the drive state at +4 and raises the output at +10048 when the
-   flag at +10088 is set.
-   Remaining difference (392 of 388 bytes): the layout now matches retail (written `!= 0` with the
-   level update first, the 0.2 arm falls out of line; the 16 level is computed before the 20
-   one). Left: retail reads the byte again (lb) above the two float stores and fills the first
-   branch's slot with the second store (one word less), and keeps the byte-converted gain in f2
-   with the 8/12 loads in f1/f0 (here f1 and f2/f0). */
-extern "C" void f_0fdee0(void *car, void *bits)
+   flag at +10088 is set. */
+extern "C" void f_0fdee0(void *car, void *bp)
 {
+    DriveBits *bits = (DriveBits *)bp;
     char *ph = (char *)car + 5792;
     char *d = (char *)car + 7092;
     char *s2 = (char *)car + 7996;
-    float a = (float)*(signed char *)bits;
+    float a = (float)bits->steer;
     if (a < 0.0f)
         a = -a;
     FR(s2, 16) = FR(s2, 8) * a / 127.0f;
     FR(s2, 20) = FR(s2, 12) * a / 127.0f;
-    if (*(signed char *)bits != 0) {
+    if (bits->steer != 0) {
         float v;
-        if (*(signed char *)bits < 0) {
+        if (bits->steer < 0) {
             v = FR(ph, 1108) + FR(s2, 32);
             FR(ph, 1108) = v;
             if (!(v < FR(s2, 16)))
@@ -483,12 +473,21 @@ extern "C" void f_0fe674(void *car)
    flag at +1020 is set, the sub-block's force (+128) is formed from the wheel record at +176,
    the speed at +1096 (clamped to 0..1) and the timer, and the car's value at +856 is advanced.
    The length of the vector at +224 sets the lateral grip and the fade of the car's values at
-   +10096, +1728, +1732 and +1736/+1740, which depend on the timer at +124 being zero.
-   Remaining difference: transcribed from retail; up to the length the code matches. Retail
-   keeps sqrt's result in f0 and copies it to f2 (here f1), so the speed curve's FP
-   registers differ from there on (f2/f5 swapped), and the 12-byte shorter body places the
-   clamp of the slip fade out of line differently. */
+   +10096, +1728, +1732 and +1736/+1740, which depend on the timer at +124 being zero. */
 extern "C" float sqrtf(float);
+
+/* A value kept between two bounds. */
+static inline float Clamp(float v, float lo, float hi)
+{
+    float r = v < lo ? lo : v;
+    return hi < r ? hi : r;
+}
+
+/* The length of a vector. */
+static inline float Length(const Vec4Out &v)
+{
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
 
 extern "C" void f_0fe2a8(void *car, void *bp)
 {
@@ -521,13 +520,11 @@ extern "C" void f_0fe2a8(void *car, void *bp)
             FR(s, 128) = -v;
         FR(ph, 856) = FR(ph, 856) + FR(s, 128);
     }
-    float *w = (float *)(ph + 224);
-    float len = sqrtf(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
-    float g;
-    if (len < 2.77778006f) {
+    float g = Length(*(Vec4Out *)(ph + 224));
+    if (g < 2.77778006f) {
         g = 0.0f;
     } else {
-        g = len - 1.66666794f;
+        g = g - 1.66666794f;
         if (55.5555992f < g)
             g = 1.0f;
         else
@@ -537,11 +534,11 @@ extern "C" void f_0fe2a8(void *car, void *bp)
     if (0.0f < f20)
         FR(car, 10096) = FR(car, 10096) + f20 * 5.0f * g;
     float x = FR(car, 10096);
-    float h;
-    if (x < 20.0f) {
+    float h = x;
+    if (h < 20.0f) {
         h = 0.0f;
     } else {
-        h = x - 20.0f;
+        h = h - 20.0f;
         if (80.0f < h)
             h = 1.0f;
         else
@@ -550,11 +547,8 @@ extern "C" void f_0fe2a8(void *car, void *bp)
     float t = h * 2.0f + h * g + h * 1.5f * g2;
     if (30.0f < x)
         t = t + 0.2f;
-    float d = x - t;
-    FR(car, 10096) = d;
-    float q = (d - 50.0f) * 0.02f;
-    q = q < 0.0f ? 0.0f : q;
-    q = 1.0f < q ? 1.0f : q;
+    FR(car, 10096) = x - t;
+    float q = Clamp((FR(car, 10096) - 50.0f) * 0.02f, 0.0f, 1.0f);
     FR(car, 1728) = q * 0.8999999762f;
     FR(car, 1732) = q * 0.3499999940f;
     if (FR(s, 124) == 0.0f) {
