@@ -106,10 +106,13 @@ extern Vec4 *g_eventView;
 /* The camera's distance along the course. */
 #define VIEW_DIST() (*(float *)((char *)g_eventView + 704))
 
-/* Whether a sphere is in the camera's view. */
+/* Whether a sphere is in the camera's view. The two returns keep the caller's test out of the
+   call's extended block, so the caller's visible arm forms the camera's address for itself. */
 static inline int InView(const Vec4 &c, float r)
 {
-    return CViewInSphere(g_eventView, c, r);
+    if (CViewInSphere(g_eventView, c, r))
+        return 1;
+    return 0;
 }
 
 /* The camera-facing matrix of the frame being run (built by Begin). */
@@ -689,23 +692,10 @@ void CEvent20::Release(EventWork *w)
 /* @draft 0x0d052c us _ZN8CEvent024Eval
    WHAT IT DOES: Asks to run while the camera is within the object's draw radius of the
    event: nearer objects and objects further along the course score higher.
-   DIFFERS: the event position's x is loaded into $f1 rather than $f0 (2 words). Deciding
-   pass: local-alloc. With sched2 enabled, block_alloc first tries each qty over a lifetime
-   widened by one insn on each side (fake_birth/fake_death) to avoid false dependences. y's
-   load/store pair is adjacent and goes first (shortest life, $f0); x's store is directly
-   followed by y's load, so x's widened life touches y and x takes $f1, and z (right after y's
-   store) takes $f1 too. Retail's x $f0, y $f0, z $f1 needs one more insn between x's store
-   and y's load in the order local-alloc sees (after sched1 and update_equiv_regs, which moves
-   the c = q word loads and the g_eventView lui down to their uses), e.g. the g_eventView load
-   scheduled after x's store by sched1. Not yet found which source shape does that.
-   Confirmed from the -da sched dump: sched1 issues x's load (60) at clock 23, the a2 =
-   g_eventView load (99, ready since clock 7, lowest priority as it only feeds the call) at 24 to
-   fill the load delay, x's store (61) at 26, y's load (65) at 29; y's load waits on x's
-   store because the event pointer may alias the stack copy. With 99 between 61 and 65 instead
-   (60 61 99 65), x and y both have two-insn lives that do not touch even widened, so x and y
-   take $f0 and z $f1 (retail); sched2 would then still hoist 99 into the x load delay, giving
-   retail's final order. So retail's 99 was not ready at clock 24 (or 61 was): the lever is
-   whatever delays the g_eventView load in sched1. Same in types 4, 16 and 18. */
+   HOW: the camera is taken into a local before the position is copied. Its load then reaches the
+   call in two steps, and the second sits between the store of x and the load of y, which gives
+   x and y the same float register.
+   WAITS: no */
 float CEvent02::Eval(EventWork *w)
 {
     Event *ev = w->ev;
@@ -716,9 +706,10 @@ float CEvent02::Eval(EventWork *w)
     Vec4 c;
 
     r2 = r2 * r2;
+    Vec4 *view = g_eventView;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, g_eventView);
+    Vec3Sub(&q, &c, view);
     l2 = Vec3Dot(&q, &q);
     float r;
     if (r2 < l2)
@@ -780,7 +771,8 @@ void CEvent03::Release(EventWork *w)
 
 /* @draft 0x0d0744 us _ZN8CEvent044Eval
    WHAT IT DOES: The same score as type 2's (its own copy of the constants).
-   DIFFERS: as type 2's. */
+   HOW: as type 2's.
+   WAITS: no */
 float CEvent04::Eval(EventWork *w)
 {
     Event *ev = w->ev;
@@ -791,9 +783,10 @@ float CEvent04::Eval(EventWork *w)
     Vec4 c;
 
     r2 = r2 * r2;
+    Vec4 *view = g_eventView;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, g_eventView);
+    Vec3Sub(&q, &c, view);
     l2 = Vec3Dot(&q, &q);
     float r;
     if (r2 < l2)
@@ -858,11 +851,8 @@ void CEvent05::Release(EventWork *w)
    WHAT IT DOES: Takes the shared object on the job's first frame (building it when this is
    the first taker, and restarting it when the camera has changed), places the event at the
    object's offset, starts the event's sound when it has one, and scores like type 0.
-   DIFFERS: the first-frame block's layout and the copy of the placed position.
-   2026-11-16 cycle: the visible arm's camera load (third argument of Vec3Sub) uses a fresh
-   lui where retail reuses s4, as in type 34 (see the note there: gcse's global const-prop
-   turns the InView block's copy of the PRE register back into a `high`, so the arm keeps
-   that pseudo). No change made. */
+   HOW: InView, see there.
+   WAITS: no */
 float CEvent06::Eval(EventWork *w)
 {
     Event *ev = w->ev;
@@ -1052,7 +1042,8 @@ void CEvent21::Release(EventWork *w)
 /* @draft 0x0d1108 us _ZN8CEvent164Eval
    WHAT IT DOES: Takes the shared object on the job's first frame (building it when this is
    the first taker) and scores like type 2.
-   DIFFERS: as type 2's. */
+   HOW: as type 2's.
+   WAITS: no */
 float CEvent16::Eval(EventWork *w)
 {
     EvShared *sh = w->shared->p;
@@ -1069,9 +1060,10 @@ float CEvent16::Eval(EventWork *w)
     r2 = o->radius;
     dist = o->dist;
     r2 = r2 * r2;
+    Vec4 *view = g_eventView;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, g_eventView);
+    Vec3Sub(&q, &c, view);
     l2 = Vec3Dot(&q, &q);
     if (r2 < l2)
         r = -1.0f;
@@ -1272,13 +1264,10 @@ float CEvent23::Eval(EventWork *w)
    WHAT IT DOES: Draws the event's frames at the event's position (rotated when the event
    says): the current frame of the cycle fully, fading in over the event's fade time, and the
    other frames fading out over the fade time after their turn.
-   DIFFERS: retail keeps the fade-time block in line after its test; this build moves it out
-   of line, shifting the code that follows.
-   2026-11-16 cycle (bp dump): the fade test's only heuristic is the call heuristic (70% for
-   skipping the guarded GetEventParam call); (leu x 0x800) gets no opcode heuristic. Retail needs
-   the block at >= 50%, i.e. some heuristic for entering it; no source form found that
-   gives one and keeps `andi 0x3800; sltiu 2049`. Taking the count as a number (`n = (flags >>
-   11) & 7; if (n > 1)`) graded 824 bytes, 179 words: worse. */
+   HOW: the parameter count is masked, shifted down and compared as a signed number: a signed
+   test against 1 is predicted true, which keeps the fade time's block in line, and the shift
+   then folds into the constant (retail compares the masked flags with 0x800).
+   WAITS: no */
 int CEvent23::Run(EventWork *w, int arg)
 {
     Event *ev = w->ev;
@@ -1292,7 +1281,7 @@ int CEvent23::Run(EventWork *w, int arg)
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    if ((ev->flags & 0x3800) > 0x800) {
+    if ((int)((ev->flags & 0x3800) >> 11) > 1) {
         fade = *GetEventParam(ev, 0x3800, 1) * 60.0f;
         if (fade < 0.0f)
             fade = -fade;
@@ -1351,7 +1340,8 @@ void CEvent23::Release(EventWork *w)
 /* @draft 0x0d1ca0 us _ZN8CEvent184Eval
    WHAT IT DOES: Takes the shared object on the job's first frame (building it when this is
    the first taker) and scores like type 2.
-   DIFFERS: as type 2's. */
+   HOW: as type 2's.
+   WAITS: no */
 float CEvent18::Eval(EventWork *w)
 {
     EvObject *o;
@@ -1368,9 +1358,10 @@ float CEvent18::Eval(EventWork *w)
     r2 = o->radius;
     dist = o->dist;
     r2 = r2 * r2;
+    Vec4 *view = g_eventView;
     Vec4 q = ToVec4(ev->pos);
     c = q;
-    Vec3Sub(&q, &c, g_eventView);
+    Vec3Sub(&q, &c, view);
     l2 = Vec3Dot(&q, &q);
     if (r2 < l2)
         r = -1.0f;
@@ -1712,13 +1703,8 @@ void CEvent19::Release(EventWork *w)
 /* @draft 0x0d2b7c us _ZN8CEvent344Eval
    WHAT IT DOES: Starts the shared animation (once) when the camera's distance along the
    course reaches the event's start distance, then scores like type 0.
-   DIFFERS: the object table load in the visible arm takes v1 rather than v0, and the camera
-   pointer is loaded late for the subtraction (+4 B).
-   2026-11-16 cycle (cse/gcse/lreg dumps): retail reuses the g_eventView high (s5) in the visible
-   arm. Here cse1 gives the InView block and the arm one high pseudo (229); gcse PRE makes
-   the InView use a copy of the entry block's high (277), but global const-prop then turns
-   that copy back into `229 = high`, so the arm's load keeps 229 and reload rematerialises a
-   lui. Type 0 matches because it has no g_eventView use before InView. No change made. */
+   HOW: InView, see there.
+   WAITS: no */
 float CEvent34::Eval(EventWork *w)
 {
     Event *ev = w->ev;

@@ -158,6 +158,25 @@ void CMapClip::Update(ClipView *view)
     FinishClipList(this, list, finished);
 }
 
+/* The commands of a draw list; a word below 0x8000 is a command's argument or an index. */
+enum {
+    CLIP_FIRST = 0,     /* the objects drawn whole */
+    CLIP_BOXED = 1,     /* the objects drawn box by box */
+    CLIP_COURSE = 2,    /* the course objects */
+    CLIP_FOG = 3,       /* the fog bands that follow */
+    CLIP_OBJECT = 4,    /* an object, then its boxes */
+    CLIP_RESET = 5,
+    CLIP_FAR = 6,
+    CLIP_END = 7,
+    CLIP_MARK = 8       /* where the far pass starts */
+};
+
+/* The list word of a command. */
+static inline int ClipCommand(int command)
+{
+    return 0x8000 | command;
+}
+
 /* @draft 0x0d55ec us _ZN8CMapClip5Build
    WHAT IT DOES: Builds the draw list for a grid cell. The list is 16-bit words: commands
    (0x8000 and up) and indices. First every object the cell's group draws whole (each with all
@@ -167,9 +186,12 @@ void CMapClip::Update(ClipView *view)
    of each object's runs for this cell (every box in group 3, otherwise those in view). The
    point where objects first lie at 3001 or more is marked for the far pass. Overflowing the
    2000-word list stops with a message.
-   DIFFERS: 1672 bytes against 1744; retail steps the list pointer in its own register from the
-   first store and works the group's address out again after the fog band test, and its spills
-   differ. Setting the band in both arms recovers 16 bytes of it. */
+   HOW: a command word comes from an inline function: its body steps the list pointer before the
+   store, so the store goes through a copy of the pointer (18 such copies in retail), and the
+   word is an int constant. Plain values step the pointer after the store. The object's type is
+   read where it is used, not into a local.
+   WAITS: no
+   entry: the grid cell, the camera; exit: list and mark filled in */
 void CMapClip::Build(int c, ClipView *view)
 {
     ClipEvents *ev = g_currentCourseEvents;
@@ -186,17 +208,17 @@ void CMapClip::Build(int c, ClipView *view)
     else
         band = 0;
     ref = ev->groups[ev->group].first;
-    *p++ = 0x8006;
+    *p++ = ClipCommand(CLIP_FAR);
     n = 0;
     *p++ = 0;
     mark = 0;
     if (*ref >= 0) {
-        *p++ = 0x8000;
+        *p++ = ClipCommand(CLIP_FIRST);
         do {
             ClipRef *r = &ev->firstRefs[*ref];
             ClipObject *o = &ev->objs[r->obj];
             int i;
-            *p++ = 0x8004;
+            *p++ = ClipCommand(CLIP_OBJECT);
             *p++ = r->obj;
             if (o->loaded)
                 for (i = 0; i < o->nBoxes; i++)
@@ -206,12 +228,12 @@ void CMapClip::Build(int c, ClipView *view)
     }
     ref = ev->groups[ev->group].boxed;
     if (*ref >= 0) {
-        *p++ = 0x8001;
+        *p++ = ClipCommand(CLIP_BOXED);
         do {
             ClipRef *r = &ev->boxedRefs[*ref];
             ClipObject *o = &ev->objs[r->obj];
             int i;
-            *p++ = 0x8004;
+            *p++ = ClipCommand(CLIP_OBJECT);
             *p++ = r->obj;
             for (i = 0; i < o->nBoxes; i++) {
                 ClipBox *b = &o->boxes[i];
@@ -221,67 +243,66 @@ void CMapClip::Build(int c, ClipView *view)
             ref++;
         } while (*ref >= 0);
     }
-    *p++ = 0x8002;
+    *p++ = ClipCommand(CLIP_COURSE);
     prev = -1;
     for (k = 0; k < ev->header->nObjects; k++) {
         ClipRef *r = &ev->order[k];
         ClipObject *o = &ev->objs[r->obj];
         ClipBox *boxes = o->boxes;
-        int type = o->type;
         int bi;
 
-        if (prev == 1 && type != 1) {
+        if (prev == 1 && o->type != 1) {
             int *q = ev->groups[ev->group].inner;
             if (*q >= 0) {
-                *p++ = 0x8000;
+                *p++ = ClipCommand(CLIP_FIRST);
                 do {
                     ClipRef *r2 = &ev->innerRefs[*q];
                     ClipObject *o2 = &ev->objs[r2->obj];
-                    *p++ = 0x8004;
+                    *p++ = ClipCommand(CLIP_OBJECT);
                     q++;
                     *p++ = r2->obj;
                     if (o2->loaded)
                         *p++ = 0;
                 } while (*q >= 0);
-                *p++ = 0x8005;
+                *p++ = ClipCommand(CLIP_RESET);
                 *p++ = 0;
-                *p++ = 0x8002;
+                *p++ = ClipCommand(CLIP_COURSE);
             }
         }
         if (band && band->tag && band->dist < o->dist) {
-            *p++ = 0x8006;
+            *p++ = ClipCommand(CLIP_FAR);
             *p++ = 1;
-            *p++ = 0x8003;
+            *p++ = ClipCommand(CLIP_FOG);
             do {
                 if (o->dist <= band->dist)
                     break;
                 if (!mark && 3001.0f <= band->dist) {
-                    *p++ = 0x8008;
+                    *p++ = ClipCommand(CLIP_MARK);
                     mark = p;
-                    *p++ = 0x8006;
+                    *p++ = ClipCommand(CLIP_FAR);
                     *p++ = 1;
-                    *p++ = 0x8003;
+                    *p++ = ClipCommand(CLIP_FOG);
                 }
                 band++;
                 *p++ = n++;
             } while (band->tag);
-            *p++ = 0x8006;
+            *p++ = ClipCommand(CLIP_FAR);
             *p++ = 0;
-            *p++ = 0x8005;
+            *p++ = ClipCommand(CLIP_RESET);
             *p++ = 0;
-            *p++ = 0x8002;
+            *p++ = ClipCommand(CLIP_COURSE);
         }
-        prev = type;
+        prev = o->type;
         bi = 0;
         if ((unsigned char)*run != 255) {
             if (!mark && 3001.0f <= o->dist) {
-                *p++ = 0x8008;
+                *p++ = ClipCommand(CLIP_MARK);
                 mark = p;
-                *p++ = 0x8006;
+                *p++ = ClipCommand(CLIP_FAR);
                 *p++ = 0;
-                *p++ = 0x8002;
+                *p++ = ClipCommand(CLIP_COURSE);
             }
-            *p++ = 0x8004;
+            *p++ = ClipCommand(CLIP_OBJECT);
             *p++ = r->obj;
         }
         while ((unsigned char)*run != 255) {
@@ -302,22 +323,22 @@ void CMapClip::Build(int c, ClipView *view)
         run++;
     }
     if (band && band->tag) {
-        *p++ = 0x8006;
+        *p++ = ClipCommand(CLIP_FAR);
         *p++ = 1;
-        *p++ = 0x8003;
+        *p++ = ClipCommand(CLIP_FOG);
         do {
             if (!mark && 3001.0f <= band->dist) {
-                *p++ = 0x8008;
+                *p++ = ClipCommand(CLIP_MARK);
                 mark = p;
-                *p++ = 0x8006;
+                *p++ = ClipCommand(CLIP_FAR);
                 *p++ = 1;
-                *p++ = 0x8003;
+                *p++ = ClipCommand(CLIP_FOG);
             }
             band++;
             *p++ = n++;
         } while (band->tag);
     }
-    *p++ = 0x8007;
+    *p++ = ClipCommand(CLIP_END);
     if (p - list >= 2000) {
         puts("MapClip Buffer overflow");
         __asm__ volatile ("break");
