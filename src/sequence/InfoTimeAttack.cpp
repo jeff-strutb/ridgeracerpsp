@@ -25,6 +25,15 @@ float SectorDistanceToTime(int count, int n, float x);
 extern char g_radioInterface[];
 extern int g_racePhase;
 
+struct Name;
+
+/* A name and row kept in a record. */
+struct Slot {
+    int a;
+    int b;
+    inline Slot &operator=(const Name &n);
+};
+
 /* A row of a table named by its interned name, as the lookups return it (see
    src/sequence/RaceSetup.cpp). */
 struct Name {
@@ -32,19 +41,15 @@ struct Name {
     int b;
     Name() {}
     Name(const Name &o) { a = o.a; b = o.b; }
+    Name(const Slot &o) { a = o.a; b = o.b; }
 };
 
-/* A name and row kept in a record. */
-struct Slot {
-    int a;
-    int b;
-    Slot &operator=(const Name &n)
-    {
-        a = n.a;
-        b = n.b;
-        return *this;
-    }
-};
+inline Slot &Slot::operator=(const Name &n)
+{
+    a = n.a;
+    b = n.b;
+    return *this;
+}
 
 /* A table of the game database (src/system/DataBase.cpp). */
 namespace DB {
@@ -67,6 +72,16 @@ struct CDataBase {
     Name Find(const char *name)
     {
         Name r;
+        if (name)
+            r.a = (int)Lookup(name, 0, rowNames, nRows);
+        else
+            r.a = 0;
+        return r;
+    }
+    /* The same row as a record keeps it. */
+    Slot FindRow(const char *name)
+    {
+        Slot r;
         if (name)
             r.a = (int)Lookup(name, 0, rowNames, nRows);
         else
@@ -208,7 +223,7 @@ struct CCarJobCtrlPSP {
     char m20[8];
     int m28;
     int m32;
-    InfoCar *f_03b518(int i);
+    InfoCar *GetMyCar(int i);
 };
 
 /* The recorder and player of a car's inputs (src/race/PlayerInputProxy.cpp). */
@@ -343,10 +358,9 @@ using namespace RacePSP;
 
 /* The course of a race sequence: the course table's row named by the sequence's course
    number. */
-static inline Name CourseOf(const char *seq)
+static inline Slot CourseOf(const char *seq)
 {
-    Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
-    return c;
+    return g_courseDataBase.FindRow((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
 }
 
 extern InfoHandler g_timeAttackStates[];
@@ -402,8 +416,11 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         sequenceRow = (int)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
     else
         sequenceRow = 0;
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0), s_cellSize[1]);
-    sequenceNumber = g_cellValue[0];
+    {
+        void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0);
+        memcpy(g_cellValue, rec, s_cellSize[1]);
+        sequenceNumber = g_cellValue[0];
+    }
     frameCount = 0;
     seed = s->m8;
     state = 0;
@@ -436,11 +453,13 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         playerInput->Open(0, s->m92);
         ghostInput->Open(1, 0);
     }
-    Name seq = g_raceDataBase.Find((const char *)sequenceRow);
-    g_raceInfoOwner->seq = seq;
-    Name course = CourseOf((const char *)sequenceRow);
-    g_raceInfoOwner->course = course;
     RaceInfo *ri = g_raceInfoOwner;
+    Name seq = g_raceDataBase.Find((const char *)sequenceRow);
+    ri->seq = seq;
+    ri = g_raceInfoOwner;
+    Name course = CourseOf((const char *)sequenceRow);
+    ri->course = course;
+    ri = g_raceInfoOwner;
     ghostEndFrame = 0;
     ri->sequenceNumber = sequenceNumber;
     ri->replay = s->m16;
@@ -449,7 +468,7 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     ri->timeLeft = 10800000;
     ri->laps = s->m12;
     ri->m52 = -9000;
-    ri->clock = -9000 - s->m52 * 50 - 3000;
+    ri->clock = ri->m52 - s->m52 * 50 - 3000;
     CCarJobCtrlPSP *ctrl = s->m24;
     ri->cars = ctrl->m12 + ctrl->m16;
     ri->qualifyPlace = 0;
@@ -460,13 +479,13 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     ri->m84 = s->m96;
     ri->m88 = 0;
     ri->m92 = 0;
-    ri->playerCar = s->m24->f_03b518(0);
-    InfoCar *c = s->m24->f_03b518(0);
+    ri->playerCar = s->m24->GetMyCar(0);
+    InfoCar *c = s->m24->GetMyCar(0);
     c->finishKind = 2;
     car = c;
     c->m10116 = playerInput;
     if (ghost >= 0) {
-        InfoCar *g = s->m24->f_03b518(1);
+        InfoCar *g = s->m24->GetMyCar(1);
         g->finishKind = 2;
         g->m10116 = ghostInput;
         view = (InfoView *)g;
@@ -486,26 +505,39 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     ri->lastLapTime = 0;
     ri->raceTime = 0;
     ri->finishTime = 0;
-    memcpy(g_cellValue, g_carDataBase.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
-    ri->redZone = *(short *)g_cellValue;
-    ri = g_raceInfoOwner;
-    memcpy(g_cellValue, g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
-    ri->topRevs = *(short *)g_cellValue;
+    {
+        void *rec = g_carDataBase.Get("RedRev", (const char *)ri->car.a, 0);
+        int size = s_cellSize[2];
+        memcpy(g_cellValue, rec, size);
+        ri->redZone = *(short *)g_cellValue;
+        ri = g_raceInfoOwner;
+        rec = g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0);
+        memcpy(g_cellValue, rec, size);
+        ri->topRevs = *(short *)g_cellValue;
+    }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
     l->sector = 0;
     l->lap = 0;
-    memcpy(g_cellValue, g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0), s_cellSize[1]);
-    l->sectorCount = g_cellValue[0];
+    {
+        void *rec = g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0);
+        memcpy(g_cellValue, rec, s_cellSize[1]);
+        l->sectorCount = g_cellValue[0];
+    }
     for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++) {
         RaceLaps *l2 = g_raceInfoOwner->lapTimes;
-        memcpy(g_cellValue, g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
+        void *rec = g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0);
+        memcpy(g_cellValue, rec, s_cellSize[2]);
         l2->sectorEnd[j] = *(short *)g_cellValue;
         for (int k = 0; k < 99; k++)
             g_raceInfoOwner->lapTimes->sectorTimes[k][j] = -1;
     }
     if (g_raceInfoOwner->replay == 0) {
-        if (s->m56[0][0] == 0x7fffffff) {
+        if (s->m56[0][0] != 0x7fffffff) {
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
+                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
+        } else {
             RaceLaps *l3 = g_raceInfoOwner->lapTimes;
             int t = 0;
             if (l3->sectorCount == 2) {
@@ -526,10 +558,6 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
                     l3->targetTimes[i][2] = t;
                 }
             }
-        } else {
-            for (int i = 0; i < 3; i++)
-                for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
-                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
         }
     }
     recording = 1;
@@ -546,8 +574,8 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     director.Init(ctrl, ri->course, ghost >= 0, g_courseAreas.ringLength);
     ri = g_raceInfoOwner;
     ri->standing = director.Standing();
-    ri->cameraShot = ghost >= 0 ? (int)s->m24->f_03b518(1) : 0;
-    g_raceInfoOwner->lapTimes->cars[0] = ghost >= 0 ? s->m24->f_03b518(1) : 0;
+    ri->cameraShot = ghost >= 0 ? (int)s->m24->GetMyCar(1) : 0;
+    g_raceInfoOwner->lapTimes->cars[0] = ghost >= 0 ? s->m24->GetMyCar(1) : 0;
 }
 
 /* @implements 0x0ef790 us _ZN7RacePSP15CInfoTimeAttack4StepEv

@@ -24,6 +24,15 @@ float SectorDistanceToTime(int count, int n, float x);
 extern char g_radioInterface[];
 extern int g_racePhase;
 
+struct Name;
+
+/* A name and row kept in a record. */
+struct Slot {
+    int a;
+    int b;
+    inline Slot &operator=(const Name &n);
+};
+
 /* A row of a table named by its interned name, as the lookups return it (see
    src/sequence/RaceSetup.cpp). */
 struct Name {
@@ -31,19 +40,15 @@ struct Name {
     int b;
     Name() {}
     Name(const Name &o) { a = o.a; b = o.b; }
+    Name(const Slot &o) { a = o.a; b = o.b; }
 };
 
-/* A name and row kept in a record. */
-struct Slot {
-    int a;
-    int b;
-    Slot &operator=(const Name &n)
-    {
-        a = n.a;
-        b = n.b;
-        return *this;
-    }
-};
+inline Slot &Slot::operator=(const Name &n)
+{
+    a = n.a;
+    b = n.b;
+    return *this;
+}
 
 /* A table of the game database (src/system/DataBase.cpp). */
 namespace DB {
@@ -66,6 +71,16 @@ struct CDataBase {
     Name Find(const char *name)
     {
         Name r;
+        if (name)
+            r.a = (int)Lookup(name, 0, rowNames, nRows);
+        else
+            r.a = 0;
+        return r;
+    }
+    /* The same row as a record keeps it. */
+    Slot FindRow(const char *name)
+    {
+        Slot r;
         if (name)
             r.a = (int)Lookup(name, 0, rowNames, nRows);
         else
@@ -287,9 +302,11 @@ public:
     virtual void Finish();
     virtual void StepInputProxy();
     void f_03e51c(InfoSetup *s);
-    int Qualify()
+    /* The place the race's sequence asks for to qualify (size: the size of a byte cell). */
+    int Qualify(int size)
     {
-        memcpy(g_cellValue, g_raceDataBase.Get("QualifyPos", (const char *)sequenceRow, 0), s_cellSize[1]);
+        void *rec = g_raceDataBase.Get("QualifyPos", (const char *)sequenceRow, 0);
+        memcpy(g_cellValue, rec, size);
         return g_cellValue[0];
     }
     int NormalCircuitCountdownState();
@@ -356,17 +373,17 @@ CInfoRaceNormalCircuit::~CInfoRaceNormalCircuit()
 
 /* The course of a race sequence: the course table's row named by the sequence's course
    number. */
-static inline Name CourseOf(const char *seq)
+static inline Slot CourseOf(const char *seq)
 {
-    Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
-    return c;
+    return g_courseDataBase.FindRow((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
 }
 
-/* Whether the race's sequence has the given number. */
-static inline bool SeqIs(int n)
+/* The number of the race sequence with the given row (size: the size of a byte cell). */
+static inline int SequenceNumberOf(int row, int size)
 {
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (const char *)g_raceInfoOwner->seq.a, 0), s_cellSize[1]);
-    return g_cellValue[0] == n;
+    void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)row, 0);
+    memcpy(g_cellValue, rec, size);
+    return g_cellValue[0];
 }
 
 /* @draft 0x03e51c us f_03e51c
@@ -398,8 +415,11 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         sequenceRow = (int)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
     else
         sequenceRow = 0;
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0), s_cellSize[1]);
-    sequenceNumber = g_cellValue[0];
+    {
+        void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0);
+        memcpy(g_cellValue, rec, s_cellSize[1]);
+        sequenceNumber = g_cellValue[0];
+    }
     frameCount = 0;
     seed = s->m8;
     state = 0;
@@ -429,9 +449,13 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         playerInput->Open(0, s->m92);
         secondInput->ResetChannels();
     }
-    g_raceInfoOwner->seq = g_raceDataBase.Find((const char *)sequenceRow);
-    g_raceInfoOwner->course = CourseOf((const char *)sequenceRow);
     RaceInfo *ri = g_raceInfoOwner;
+    Name seq = g_raceDataBase.Find((const char *)sequenceRow);
+    ri->seq = seq;
+    ri = g_raceInfoOwner;
+    Name course = CourseOf((const char *)sequenceRow);
+    ri->course = course;
+    ri = g_raceInfoOwner;
     ri->sequenceNumber = sequenceNumber;
     ri->replay = s->m16;
     ri->recordTime = s->m44;
@@ -442,8 +466,14 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     ri = g_raceInfoOwner;
     ri->clock = ri->m52 - s->m52 * 50 - 3000;
     ri->cars = s->m24->playerCars + s->m24->otherCars;
-    ri->timeTrial = SeqIs(5);
-    g_raceInfoOwner->qualifyPlace = (SeqIs(4) || SeqIs(5)) ? Qualify() : 0;
+    void *number = g_raceDataBase.Get("SequenceNumber", (const char *)ri->seq.a, 0);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, number, size);
+    ri->timeTrial = g_cellValue[0] == 5;
+    ri = g_raceInfoOwner;
+    ri->qualifyPlace = (SequenceNumberOf(ri->seq.a, size) == 4
+                        || SequenceNumberOf(g_raceInfoOwner->seq.a, size) == 5)
+                           ? Qualify(size) : 0;
     ri = g_raceInfoOwner;
     ri->m72 = 0;
     ri->m84 = 0;
@@ -454,7 +484,8 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     c->finishKind = 2;
     car = c;
     ri = g_raceInfoOwner;
-    ri->car = Name(c->carName);
+    Name row = c->carName;
+    ri->car = row;
     c->input = playerInput;
     ri->position = ri->cars - 1;
     ri->bestLapTime = ri->recordLapTime;
@@ -465,26 +496,39 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     ri->lastLapTime = 0;
     ri->raceTime = 0;
     ri->finishTime = 0;
-    memcpy(g_cellValue, g_carDataBase.Get("RedRev", (const char *)g_raceInfoOwner->car.a, 0), s_cellSize[2]);
-    ri->redZone = *(short *)g_cellValue;
-    ri = g_raceInfoOwner;
-    memcpy(g_cellValue, g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0), s_cellSize[2]);
-    ri->topRevs = *(short *)g_cellValue;
+    {
+        void *rec = g_carDataBase.Get("RedRev", (const char *)ri->car.a, 0);
+        int size = s_cellSize[2];
+        memcpy(g_cellValue, rec, size);
+        ri->redZone = *(short *)g_cellValue;
+        ri = g_raceInfoOwner;
+        rec = g_carDataBase.Get("MaxRev", (const char *)ri->car.a, 0);
+        memcpy(g_cellValue, rec, size);
+        ri->topRevs = *(short *)g_cellValue;
+    }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
     l->sector = 0;
     l->lap = 0;
-    memcpy(g_cellValue, g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0), s_cellSize[1]);
-    l->sectorCount = g_cellValue[0];
+    {
+        void *rec = g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0);
+        memcpy(g_cellValue, rec, s_cellSize[1]);
+        l->sectorCount = g_cellValue[0];
+    }
     for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++) {
         RaceLaps *l2 = g_raceInfoOwner->lapTimes;
-        memcpy(g_cellValue, g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0), s_cellSize[2]);
+        void *rec = g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0);
+        memcpy(g_cellValue, rec, s_cellSize[2]);
         l2->sectorEnd[j] = *(short *)g_cellValue;
         for (int k = 0; k < 99; k++)
             g_raceInfoOwner->lapTimes->sectorTimes[k][j] = -1;
     }
     if (g_raceInfoOwner->replay == 0) {
-        if (s->m56[0][0] == 0x7fffffff) {
+        if (s->m56[0][0] != 0x7fffffff) {
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
+                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
+        } else {
             RaceLaps *l3 = g_raceInfoOwner->lapTimes;
             int t = 0;
             if (l3->sectorCount == 2) {
@@ -505,10 +549,6 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
                     l3->targetTimes[i][2] = t;
                 }
             }
-        } else {
-            for (int i = 0; i < 3; i++)
-                for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
-                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
         }
     }
     CCarJobCtrlPSP *ctrl = s->m24;
