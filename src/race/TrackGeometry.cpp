@@ -506,15 +506,13 @@ static inline void Turn(Vec2 *v, float ang)
     Rotate2D(t, &v->x, &v->y);
 }
 
-/* @draft 0x0b2120 us FindWallSlide
+/* @implements 0x0b2120 us FindWallSlide
    WHAT IT DOES: Finds how far a move that runs through the walls has to be put back, and lets it
    slide along the wall. The part of the move beyond the farthest crossed edge, pushed on by a
    margin, comes first; the part of that along the edge is then given back, unless the neighbouring
    edge turns inwards and is crossed by the slide, which is then cut short at it.
    HOW: side[2], side[3] are the edge's two ends against the line of the move and side[0], side[1]
    the move's two ends against the edge; each pair on one side means no crossing.
-   Still 4 bytes too long: in the last arm of the zero depth case retail joins the two arms before it
-   stores d.x and d.y; here d.x is stored in each arm, ahead of the load of the edge's y.
    entry: the edges, the move's start and end, the margin
    exit: *out the correction; returns 1 when an edge was crossed
    WAITS: no */
@@ -563,11 +561,9 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
                 side[0] = e[0].x - p1.x;
                 side[1] = e[1].x - p1.x;
                 if (side[0] < side[1]) {
-                    d.x = side[0];
-                    d.y = e[0].y - p1.y;
+                    d.Set(side[0], e[0].y - p1.y);
                 } else {
-                    d.x = side[0];
-                    d.y = e[1].y - p1.y;
+                    d.Set(side[0], e[1].y - p1.y);
                 }
             }
         } else {
@@ -656,12 +652,10 @@ extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *t
     return found;
 }
 
-/* @draft 0x0b2a00 us WalkSegmentAgainstPlanes
+/* @implements 0x0b2a00 us WalkSegmentAgainstPlanes
    WHAT IT DOES: Finds how far a move that runs through the walls has to be put back: the longest
    part of the move beyond an edge it crosses, pushed on by 5 units.
    HOW: the crossing test of 0x0b2120.
-   Still 4 bytes too long: in the last arm of the zero depth case retail joins the two arms before it
-   stores d.x and d.y; here d.x is stored in each arm, ahead of the load of the edge's y.
    entry: the edges, the move's start and end
    exit: out the correction as (x, 0, z), normal the crossed edge's normal as (x, 0, z, 1) when
    one was crossed; returns 1 then
@@ -711,11 +705,9 @@ extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, co
                 side[0] = e[0].x - p1.x;
                 side[1] = e[1].x - p1.x;
                 if (side[0] < side[1]) {
-                    d.x = side[0];
-                    d.y = e[0].y - p1.y;
+                    d.Set(side[0], e[0].y - p1.y);
                 } else {
-                    d.x = side[0];
-                    d.y = e[1].y - p1.y;
+                    d.Set(side[0], e[1].y - p1.y);
                 }
             }
         } else {

@@ -50,9 +50,9 @@ struct TexVertex {
    HOW: the distance loop's vector code names the distances it writes, so it is not a volatile one and
    the index is stepped ahead of it; two vertices are the first arm. Both distances and the vertices of
    an edge are read before the first of them is copied.
-   Still 215 of 437 words, nearly all registers: retail counts the loops of a polygon in one register
-   (a3), here each has its own, so its copy of the count for the output loop is missing. Retail adds
-   the pointer to the offset for the addresses the vector code takes, here the other way round.
+   Still 67 of 437 words, nearly all registers: retail has the loop counter in a3 and an edge's
+   vertices in a0 and a2, here a2, a2 and a1. The trap of the division comes after the address of the
+   edge's first vertex, in retail before it.
    WAITS: no
    entry: the plane bits, the output, the strip and its vertex count, the display list, the two ends to
    write, whether to take quads; exit: none */
@@ -65,6 +65,7 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
     float di;
     float dj;
     int k;
+    int i;
 
     buf[0] = (TexVertex *)0x10000;
     buf[1] = (TexVertex *)0x10180;
@@ -97,7 +98,6 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
                 Plane *pl = &GetClipPlanes()->p[p];
-                int i;
                 int m;
 
                 /* The signed distance of every vertex from the plane, two at a time. */
@@ -105,34 +105,38 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
                     if (i >= 2) {
                         __asm__(
                             "lv.q C000.q, 0(%2)\n"
-                            "\tlv.s S010.s, 12(%3)\n\tlv.s S011.s, 16(%3)\n\tlv.s S012.s, 20(%3)\n"
+                            "\tlv.s S010.s, %3\n\tlv.s S011.s, %4\n\tlv.s S012.s, %5\n"
                             "\tvone.s S013.s\n"
-                            "\tlv.s S020.s, -12(%3)\n\tlv.s S021.s, -8(%3)\n"
+                            "\tlv.s S020.s, -24+%3\n\tlv.s S021.s, -24+%4\n"
                             "\tvdot.q S100.s, C000.q, C010.q\n"
-                            "\tlv.s S022.s, -4(%3)\n"
+                            "\tlv.s S022.s, -24+%5\n"
                             "\tvone.s S023.s\n"
                             "\tvdot.q S101.s, C000.q, C020.q\n"
                             "\tsv.s S100.s, %0\n"
                             "\tsv.s S101.s, %1"
-                            : "=m"(dist[i]), "=m"(dist[i - 1]) : "r"(pl), "r"(&buf[cur][i].u) : "memory");
+                            : "=m"(dist[i]), "=m"(dist[i - 1])
+                            : "r"(pl), "m"(buf[cur][i].x), "m"(buf[cur][i].y), "m"(buf[cur][i].z)
+                            : "memory");
                         i -= 2;
                     } else {
                         __asm__(
                             "lv.q C000.q, 0(%1)\n"
-                            "\tlv.s S010.s, 12(%2)\n\tlv.s S011.s, 16(%2)\n\tlv.s S012.s, 20(%2)\n"
+                            "\tlv.s S010.s, %2\n\tlv.s S011.s, %3\n\tlv.s S012.s, %4\n"
                             "\tvone.s S013.s\n"
                             "\tvdot.q S100.s, C000.q, C010.q\n"
                             "\tsv.s S100.s, %0"
-                            : "=m"(dist[i]) : "r"(pl), "r"(&buf[cur][i].u) : "memory");
+                            : "=m"(dist[i])
+                            : "r"(pl), "m"(buf[cur][i].x), "m"(buf[cur][i].y), "m"(buf[cur][i].z)
+                            : "memory");
                         i--;
                     }
                 }
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    int j = (i + 1) % cnt[cur];
                     TexVertex *kept = &buf[1 - cur][m];
                     const TexVertex *a = &buf[cur][i];
                     di = dist[i];
+                    int j = (i + 1) % cnt[cur];
                     dj = dist[j];
                     const TexVertex *b = &buf[cur][j];
 
@@ -144,26 +148,26 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
                         /* t = |di| / max(|di| + |dj|, e); the new vertex is a + (b - a) t,
                            the colour converted to floats and back. */
                         __asm__ volatile(
-                            "lv.s S200.s, %0\n"
-                            "\tlv.s S201.s, %1\n"
-                            "\tlbu $8, 8(%2)\n\tlbu $9, 9(%2)\n"
+                            "lv.s S200.s, %6\n"
+                            "\tlv.s S201.s, %7\n"
+                            "\tlbu $8, 8(%8)\n\tlbu $9, 9(%8)\n"
                             "\tvabs.p C200.p, C200.p\n"
                             "\tvcst.s S203.s, VFPU_E\n"
-                            "\tlbu $10, 10(%2)\n"
+                            "\tlbu $10, 10(%8)\n"
                             "\tvadd.s S202.s, S200.s, S201.s\n"
-                            "\tlbu $11, 11(%2)\n"
+                            "\tlbu $11, 11(%8)\n"
                             "\tmtv $8, S010.s\n"
                             "\tvmax.s S202.s, S202.s, S203.s\n"
                             "\tmtv $9, S011.s\n\tmtv $10, S012.s\n"
                             "\tvdiv.s S200.s, S200.s, S202.s\n"
                             "\tmtv $11, S013.s\n"
-                            "\tlv.s S000.s, 0(%2)\n\tlv.s S001.s, 4(%2)\n"
-                            "\tlv.s S020.s, 12(%2)\n\tlv.s S021.s, 16(%2)\n\tlv.s S022.s, 20(%2)\n"
+                            "\tlv.s S000.s, 0(%8)\n\tlv.s S001.s, 4(%8)\n"
+                            "\tlv.s S020.s, 12(%8)\n\tlv.s S021.s, 16(%8)\n\tlv.s S022.s, 20(%8)\n"
                             "\tvi2f.q C010.q, C010.q, 1/2^0\n"
-                            "\tlbu $8, 8(%3)\n\tlbu $9, 9(%3)\n\tlbu $10, 10(%3)\n\tlbu $11, 11(%3)\n"
+                            "\tlbu $8, 8(%9)\n\tlbu $9, 9(%9)\n\tlbu $10, 10(%9)\n\tlbu $11, 11(%9)\n"
                             "\tmtv $8, S110.s\n\tmtv $9, S111.s\n\tmtv $10, S112.s\n\tmtv $11, S113.s\n"
-                            "\tlv.s S100.s, 0(%3)\n\tlv.s S101.s, 4(%3)\n"
-                            "\tlv.s S120.s, 12(%3)\n\tlv.s S121.s, 16(%3)\n\tlv.s S122.s, 20(%3)\n"
+                            "\tlv.s S100.s, 0(%9)\n\tlv.s S101.s, 4(%9)\n"
+                            "\tlv.s S120.s, 12(%9)\n\tlv.s S121.s, 16(%9)\n\tlv.s S122.s, 20(%9)\n"
                             "\tvi2f.q C110.q, C110.q, 1/2^0\n"
                             "\tvone.s S202.s\n"
                             "\tvsub.s S201.s, S202.s, S200.s\n"
@@ -176,30 +180,30 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
                             "\tvadd.p C000.p, C300.p, C000.p\n"
                             "\tvadd.q C010.q, C310.q, C010.q\n"
                             "\tvadd.t C020.t, C320.t, C020.t\n"
-                            "\tsv.s S000.s, 0(%4)\n"
+                            "\tsv.s S000.s, %0\n"
                             "\tvf2in.q C010.q, C010.q, 1/2^23\n"
-                            "\tsv.s S001.s, 4(%4)\n"
-                            "\tsv.s S020.s, 12(%4)\n"
+                            "\tsv.s S001.s, %1\n"
+                            "\tsv.s S020.s, %3\n"
                             "\tvi2uc.q S120.s, C010.q\n"
-                            "\tsv.s S021.s, 16(%4)\n"
-                            "\tsv.s S022.s, 20(%4)\n"
-                            "\tsv.s S120.s, 8(%4)"
-                            : : "m"(di), "m"(dj), "r"(a), "r"(b), "r"(&buf[1 - cur][m].u)
+                            "\tsv.s S021.s, %4\n"
+                            "\tsv.s S022.s, %5\n"
+                            "\tsv.s S120.s, %2"
+                            : : "m"(buf[1 - cur][m].u), "m"(buf[1 - cur][m].v), "m"(buf[1 - cur][m].c[0]),
+                              "m"(buf[1 - cur][m].x), "m"(buf[1 - cur][m].y), "m"(buf[1 - cur][m].z),
+                              "m"(di), "m"(dj), "r"(a), "r"(b)
                             : "$8", "$9", "$10", "$11");
                         m++;
                     }
                 }
                 if (m == 0)
                     goto next;
-                int other = 1 - cur;
-                cnt[other] = m;
-                cnt[1 - other] = 0;
-                cur = other;
+                cnt[1 - cur] = m;
+                cur = 1 - cur;
+                cnt[1 - cur] = 0;
             }
         }
         {
             int c = cnt[cur];
-            int i;
 
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
@@ -251,9 +255,9 @@ struct TexNormVertex {
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   Still 8 bytes short: cur * 4 is kept in a saved register here. Setting cur after both counts gives
-   retail's size; the one counter for all the loops gives retail's registers. In the quad arm the
-   words are stored in another order than in retail.
+   One counter serves all the loops of a polygon. What still differs: in the quad arm retail stores the
+   count and two of the copied words in another order, with other registers. The trap of the division
+   comes after the address of the edge's first vertex, in retail before it.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -296,9 +300,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
                               + buf[cur][i].z * pl->z + pl->w;
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    int j = (i + 1) % cnt[cur];
                     float di = dist[i];
                     LitVertex *a = &buf[cur][i];
+                    int j = (i + 1) % cnt[cur];
                     LitVertex *b = &buf[cur][j];
                     float dj = dist[j];
 
@@ -328,10 +332,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
                 }
                 if (m == 0)
                     goto next;
-                int other = 1 - cur;
-                cur = other;
-                cnt[other] = m;
-                cnt[1 - other] = 0;
+                cnt[1 - cur] = m;
+                cur = 1 - cur;
+                cnt[1 - cur] = 0;
             }
         }
         {
@@ -360,9 +363,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   Still 8 bytes short: cur * 4 is kept in a saved register here. Setting cur after both counts gives
-   retail's size; the one counter for all the loops gives retail's registers. In the quad arm the
-   words are stored in another order than in retail.
+   One counter serves all the loops of a polygon. What still differs: in the quad arm retail stores the
+   count and two of the copied words in another order, with other registers. The trap of the division
+   comes after the address of the edge's first vertex, in retail before it.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -405,9 +408,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
                               + buf[cur][i].z * pl->z + pl->w;
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    int j = (i + 1) % cnt[cur];
                     float di = dist[i];
                     TexLitVertex *a = &buf[cur][i];
+                    int j = (i + 1) % cnt[cur];
                     TexLitVertex *b = &buf[cur][j];
                     float dj = dist[j];
 
@@ -439,10 +442,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
                 }
                 if (m == 0)
                     goto next;
-                int other = 1 - cur;
-                cur = other;
-                cnt[other] = m;
-                cnt[1 - other] = 0;
+                cnt[1 - cur] = m;
+                cur = 1 - cur;
+                cnt[1 - cur] = 0;
             }
         }
         {
@@ -471,9 +473,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   Still 8 bytes short: cur * 4 is kept in a saved register here. Setting cur after both counts gives
-   retail's size; the one counter for all the loops gives retail's registers. In the quad arm the
-   words are stored in another order than in retail.
+   One counter serves all the loops of a polygon. What still differs: in the quad arm retail stores the
+   count and two of the copied words in another order, with other registers. The trap of the division
+   comes after the address of the edge's first vertex, in retail before it.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -516,9 +518,9 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
                               + buf[cur][i].z * pl->z + pl->w;
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    int j = (i + 1) % cnt[cur];
                     float di = dist[i];
                     TexNormVertex *a = &buf[cur][i];
+                    int j = (i + 1) % cnt[cur];
                     TexNormVertex *b = &buf[cur][j];
                     float dj = dist[j];
 
@@ -546,10 +548,9 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
                 }
                 if (m == 0)
                     goto next;
-                int other = 1 - cur;
-                cur = other;
-                cnt[other] = m;
-                cnt[1 - other] = 0;
+                cnt[1 - cur] = m;
+                cur = 1 - cur;
+                cnt[1 - cur] = 0;
             }
         }
         {
@@ -638,11 +639,10 @@ struct StripVertex {
    the new list gets base, vertex address and triangle strip commands pointing at the moved
    vertices. The ends of both outputs are returned through the last two arguments. The VFPU
    matrices the routine uses are saved and restored around it.
-   HOW: the address and the count are masked as they are read, and the source address is put together
-   before the new commands are written.
-   Still 161 of 219 words, 4 bytes short: retail reads the count's word whole and masks it later. With
-   the three words read first and masked after, all but 23 words agree; what is left is registers
-   (retail has the count in a1 and the address word in a2).
+   HOW: the three commands are read first; the count and the source address are taken out of them after
+   the new base and address commands are written.
+   Still 23 of 219 words, registers and scheduling: retail has the count in a1 and the address word in
+   a2, here the other way round, and the constants of the loop are set in another order.
    WAITS: no
    entry: the mode, the new vertices, the new list, the source list, the two ends to write; exit: none */
 void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,
@@ -665,12 +665,13 @@ void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const un
         : : "m"(cam), "m"(g_pushScale), "m"(g_pushDirection));
     do {
         c = *cmds++;
-        unsigned int lo = *cmds++ & 0xffffff;
-        int n = *cmds++ & 0xff;
-        StripVertex *src = (StripVertex *)(((c & 0xff0000) << 8) | lo);
+        unsigned int lo = *cmds++;
+        unsigned int prim = *cmds++;
 
         *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
         *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
+        int n = prim & 0xff;
+        StripVertex *src = (StripVertex *)(((c & 0xff0000) << 8) | (lo & 0xffffff));
         *dl++ = n | 0x04040000;
         do {
             if (n > 3) {
