@@ -37,7 +37,7 @@ extern "C" {
 void PolySetLoad(PolySet *p, void *data);
 unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *h);
 unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *h);
-void LookupStepTable(PolySet *p, unsigned short *id);
+int LookupStepTable(PolySet *p, unsigned short *id);
 float atan2f(float y, float x);
 float sqrtf(float x);
 }
@@ -93,7 +93,7 @@ public:
     void GetRoadPosition(float *outX, float *outY, float *outZ, float side, float d);
     void ProjectOnRoad(int n, float *side, float *pos, float x, float z);
     void GetRoadWidths(int i, short *neg, short *pos);
-    void FindGroundPolygon(float x, float y, float z);
+    int FindGroundPolygon(float x, float y, float z);
     float f_0e3b30();
     float GetRingDistance(float a, float b);
     void PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx, float *ny,
@@ -115,11 +115,6 @@ static inline void cra01SetPoint(Vec4 *p, float x, float y, float z)
     p->z = z;
     p->w = 1.0f;
 }
-
-/* The step lookup returns the step's value. */
-extern "C" int cra01LookupStep(PolySet *p, unsigned short *id) __asm__("LookupStepTable");
-int FindGroundPolygon(CourseAreas *c, float x, float y, float z)
-    __asm__("_ZN11CourseAreas17FindGroundPolygonEfff");
 
 /* @implements 0x0e1eec us _ZN11CourseAreas5SetupEP9RoadPointjP6DanmenPvjS4_S4_
    WHAT IT DOES: Takes the road line, its cross sections, the run-off data and both polygon
@@ -163,13 +158,13 @@ void CourseAreas::f_0e1ff0()
 {
 }
 
-/* @draft 0x0e1ff8 us _ZN11CourseAreas14GetCenterPointEfPfS0_S0_
+/* @implements 0x0e1ff8 us _ZN11CourseAreas14GetCenterPointEfPfS0_S0_
    WHAT IT DOES: Returns the point on the road centre line at a distance, interpolating
    between the two road points around it (the height includes the cross section's centre).
    HOW: one index variable is wrapped into itself both times, and the points are read through
-   road[i] in place. The first height is read and then raised by the cross section's centre in
-   the same variable: its two further references rank it ahead of d, and d ahead of x and z,
-   which gives retail's $f20 to $f23.
+   road[i] in place. Every coordinate is scaled and raised in its own variable: the height
+   then has eight references and ranks ahead of d, and d ahead of x and z ($f20 to $f23), and
+   the scaled products stay in the variables' registers.
    WAITS: no
    entry: the distance; exit: the point through the pointers */
 void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
@@ -181,13 +176,16 @@ void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
     d -= (float)i;
     y = road[i].y;
     y += (float)danmen[road[i].section].h[32];
-    z = road[i].z;
     x = road[i].x;
+    z = road[i].z;
     i++;
     i = WrapIndex(i);
-    x = x * (1.0f - d) + road[i].x * d;
-    y = y * (1.0f - d) + (road[i].y + (float)danmen[road[i].section].h[32]) * d;
-    z = z * (1.0f - d) + road[i].z * d;
+    x *= 1.0f - d;
+    x += road[i].x * d;
+    y *= 1.0f - d;
+    y += (road[i].y + (float)danmen[road[i].section].h[32]) * d;
+    z *= 1.0f - d;
+    z += road[i].z * d;
     *px = x;
     *py = y;
     *pz = z;
@@ -224,6 +222,8 @@ float CourseAreas::GetPointHeading(int i)
    HOW: the three differences of the two centre points are taken first, then the length on the
    ground. The square root is the compiler's own sqrt.s builtin: it has no NaN test, while the
    sqrtf of PlaceAlongWalls in this same file has one.
+   Open (2 of 38 words): the square of the x side is issued one place early, before the load of
+   the first height. Squaring each side in its own variable gives the same code.
    WAITS: no
    entry: the distance; exit: the angle */
 float CourseAreas::GetRoadSlope(float d)
@@ -372,26 +372,32 @@ float CourseAreas::WrapDistance(float d)
     return r;
 }
 
-/* @draft 0x0e274c us _ZN11CourseAreas9GetBoundsEPfS0_S0_S0_
+/* @implements 0x0e274c us _ZN11CourseAreas9GetBoundsEPfS0_S0_S0_
    WHAT IT DOES: Returns the bounding rectangle of the road line.
-   HOW: the list is held in a local and every test and store indexes it anew: each then forms
+   HOW: every test reads the bound first and the point second. The list is read once the ring
+   is known not to be empty, and every test and store indexes it anew: each then forms
    its own address, so the loads are not shared between the tests and the stores, as in retail,
    and the loop steps one pointer for all of them.
    WAITS: no
    entry: the four results' addresses; exit: the bounds through them */
 void CourseAreas::GetBounds(float *minX, float *maxX, float *minZ, float *maxZ)
 {
-    RoadPoint *list = road;
+    int i = 0;
 
-    for (int i = 0; i < n; i++) {
-        if (i == 0 || list[i].x < *minX)
-            *minX = list[i].x;
-        if (i == 0 || *maxX < list[i].x)
-            *maxX = list[i].x;
-        if (i == 0 || list[i].z < *minZ)
-            *minZ = list[i].z;
-        if (i == 0 || *maxZ < list[i].z)
-            *maxZ = list[i].z;
+    if (i < n) {
+        RoadPoint *list = road;
+
+        do {
+            if (i == 0 || *minX > list[i].x)
+                *minX = list[i].x;
+            if (i == 0 || *maxX < list[i].x)
+                *maxX = list[i].x;
+            if (i == 0 || *minZ > list[i].z)
+                *minZ = list[i].z;
+            if (i == 0 || *maxZ < list[i].z)
+                *maxZ = list[i].z;
+            i++;
+        } while (i < n);
     }
 }
 
@@ -463,6 +469,8 @@ float CourseAreas::GetHeightBelow(float x, float y, float z)
    HOW: the road set is asked first, then the run-off set; one id is tested after both. The
    found arm comes first and the return of 0 last, so the run-off query falls into the store and
    retail's branch to the epilogue with the 0 in its slot follows.
+   Open (7 of 39 words): registers of the id and 0xffff, and the target of the last jump. Two
+   separate tests with a return each are further off, written out or through an inline helper.
    WAITS: no
    entry: the height's address, the point; exit: 1 and the height, or 0 */
 int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
@@ -524,13 +532,15 @@ float CourseAreas::f_0e2b2c()
 
 extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__("CourseAreas8f_0e2b2c");
 
-/* @draft 0x0e2b38 us CourseAreas8f_0e2b38
+/* @implements 0x0e2b38 us CourseAreas8f_0e2b38
    WHAT IT DOES: Returns the ground height under a point and the ground's normal, plus the
    correction f_0e2b2c gives for the road point at a distance d: the road's widths on both sides
    at that distance are interpolated between the two road points around it, and one of the first
    point's two signed flags is picked by whether half the difference of the widths is above a.
-   HOW: the ground query with the run-off set as fallback, one normal call through the set that
-   answered; then the distance is split into an index and a fraction, the next index wrapped by
+   HOW: the ground query with the run-off set as fallback, each arm with its own normal call as in
+   GetGroundHeightAndNormal (the region is then too large for sched1 to move the arguments up);
+   the first point's width is one variable for both sides, so the second side waits for the first;
+   then the distance is split into an index and a fraction, the next index wrapped by
    IntWrapPeriod. The locals passed by address stand in the order k, u, t, flag (52, 56, 60, 64).
    unit is a plain local: retail loads it before the first query and keeps it over the calls.
    WAITS: no
@@ -539,7 +549,6 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
 {
     float unit = 0.0009765625f;
     unsigned short id;
-    PolySet *p;
     Vec4 v;
     float h;
     int k;
@@ -551,22 +560,24 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
     v.z = z;
     v.w = 1.0f;
     v.y = 0.0f;
-    p = &roadPoly;
-    id = PolySetFindTriangleWithHeight(p, &v, &h);
-    if (id == 0xffff) {
-        p = &runOffPoly;
-        id = PolySetFindTriangleWithHeight(p, &v, &h);
+    id = PolySetFindTriangleWithHeight(&roadPoly, &v, &h);
+    if (id != 0xffff) {
+        *n = PolySetGetNormal(&roadPoly, &v, &id);
+    } else {
+        id = PolySetFindTriangleWithHeight(&runOffPoly, &v, &h);
+        *n = PolySetGetNormal(&runOffPoly, &v, &id);
     }
-    *n = PolySetGetNormal(p, &v, &id);
 
     int i = (int)d;
     t = d - (float)i;
     RoadPoint *p0 = &road[i];
     k = i + 1;
     RoadPoint *p1 = &road[IntWrapPeriod(&k)];
-    float s14 = ((float)p1->widthPos - (float)p0->widthPos) * t + (float)p0->widthPos;
-    float s16 = ((float)p1->widthNeg - (float)p0->widthNeg) * t + (float)p0->widthNeg;
-    float slope = (s14 * unit - unit * s16) * 0.5f;
+    float from = p0->widthPos;
+    float pos = ((float)p1->widthPos - from) * t + from;
+    from = p0->widthNeg;
+    float neg = ((float)p1->widthNeg - from) * t + from;
+    float slope = (pos * unit - unit * neg) * 0.5f;
     flag = a < slope ? p0->m23 : p0->m22;
     float extra = f_0e2b2c_3(this, &u, &t, &flag);
     return h + extra;
@@ -587,7 +598,7 @@ static inline void SetAngle(Angle *a, float v)
     a->a = v;
 }
 
-/* @draft 0x0e2d10 us _ZN11CourseAreas15GetRoadPositionEPfS0_S0_ff
+/* @implements 0x0e2d10 us _ZN11CourseAreas15GetRoadPositionEPfS0_S0_ff
    WHAT IT DOES: Returns the position on the road at a distance d and a sideways offset (in
    cross section steps): the point between the two road points around d, moved sideways along the
    interpolated heading, and its height from the cross section heights at the offset.
@@ -596,8 +607,9 @@ static inline void SetAngle(Angle *a, float v)
    position are interpolated (the heading difference wrapped first); the offset is turned by the
    heading (RotatePairPtr); the cross section index is the offset + 32 clamped to 1..62; the
    heights of both points are read at that index, interpolated between neighbours and then along
-   the road. The ring's first point is read into p1 before p0 is formed from it; both coordinates
-   are finished before the angles are set, through their addresses.
+   the road. The ring's first point is read into p1 before p0 is formed from it. Both headings are
+   worked out before either angle is set (a union store holds every later load back). The
+   difference is set first but in place, so that ang, set by address, has the lower slot.
    WAITS: no
    entry: a1/a2/a3 = x, y, z out; f12 = sideways offset, f13 = distance; exit: results through
    the pointers */
@@ -618,8 +630,10 @@ void CourseAreas::GetRoadPosition(float *outX, float *outY, float *outZ, float s
     pos.x += (p1->x - pos.x) * t;
     pos.z = p0->z;
     pos.z += (p1->z - pos.z) * t;
-    SetAngle(&ang, (float)p0->angle * 3.14159274f * 3.05175781e-05f);
-    SetAngle(&dang, (float)p1->angle * 3.14159274f * 3.05175781e-05f - ang.a);
+    float a0 = (float)p0->angle * 3.14159274f * 3.05175781e-05f;
+    float a1 = (float)p1->angle * 3.14159274f * 3.05175781e-05f;
+    dang.a = a1 - a0;
+    SetAngle(&ang, a0);
     ang.a += WrapAngleSplitTurn(&dang)->a * t;
     WrapAngleSplitTurn(&ang);
 
@@ -642,13 +656,13 @@ void CourseAreas::GetRoadPosition(float *outX, float *outY, float *outZ, float s
     else if (across > 62.0f)
         across = 62.0f;
     int k = (int)across;
+    float u = across - (float)k;
     const short *h = danmen->h;
     int k0 = p0->section * 64 + k;
     int k1 = p1->section * 64 + k;
-    float u = across - (float)k;
-    y0 += (float)h[k0] + ((float)h[k0 + 1] - (float)h[k0]) * u;
-    y1 += (float)h[k1] + ((float)h[k1 + 1] - (float)h[k1]) * u;
-    *outY = (y1 - y0) * t + y0;
+    float h0 = y0 + ((float)h[k0] + ((float)h[k0 + 1] - (float)h[k0]) * u);
+    float h1 = y1 + ((float)h[k1] + ((float)h[k1 + 1] - (float)h[k1]) * u);
+    *outY = (h1 - h0) * t + h0;
 }
 
 /* The point index i wrapped into the ring. */
@@ -673,14 +687,10 @@ static inline float RoadSide(const float *v, RoadPoint *list, int k)
    lies on), then projects the position onto that segment: stores the distance along the road
    (the segment's first point plus the clamped fraction 0..1, corrected for both end points'
    headings) in *pos and the sideways offset (scaled by 1/1024) in *side.
-   Remaining difference: 9/694 words, all sched2 order on the projection's tail. Retail adds
-   den's two products before num's after the first heading wrap call, then num += t before
-   den += t; here each pair is the other way round (sched2 keeps sched1's order for these
-   equal-priority sums, and sched1 issues num's sum first because den's dx*c product has the
-   fewest dependents and is chosen last). Retail also stores *pos before *side; with *side
-   written first (needed for retail's s7/s8 assignment: global-alloc ranks side ahead only when
-   its store is earlier) sched2 here stores *side first. Computing dx*c before the sine call
-   (tried) moves FPRs and does not reorder the sums. */
+   Open (8 of 694 words): side and pos have s7 and s8 the other way round, and after the first
+   heading wrap retail adds den's two products before num's. Storing *pos first, as retail does,
+   puts the stores in order but ranks pos ahead of side in the register order. Taking ex - x into
+   a variable ahead of the wrap costs a register more and is wrong. */
 void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z)
 {
     RoadPoint *list = road;
@@ -806,8 +816,8 @@ void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z
     da.a = h.a - ra.a;
     WrapAngleSplitTurn(&da);
     float t = u * TanPoly(da.a);
-    num += t;
     den += t;
+    num += t;
     db.a = h.a - rb.a;
     WrapAngleSplitTurn(&db);
     den -= u * TanPoly(db.a);
@@ -816,8 +826,8 @@ void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z
         r = 1.0f;
     else if (r < 0.0f)
         r = 0.0f;
-    *side = u * 0.0009765625f;
     *pos = a + r;
+    *side = u * 0.0009765625f;
 }
 
 /* @implements 0x0e3a74 us _ZN11CourseAreas13GetRoadWidthsEiPsS0_
@@ -839,7 +849,7 @@ void CourseAreas::GetRoadWidths(int i, short *neg, short *pos)
    value is this function's too.
    WAITS: no
    entry: the areas, the point; exit: the step, -1 for no polygon */
-int FindGroundPolygon(CourseAreas *c, float x, float y, float z)
+int CourseAreas::FindGroundPolygon(float x, float y, float z)
 {
     unsigned short id;
     Vec4 v;
@@ -849,12 +859,12 @@ int FindGroundPolygon(CourseAreas *c, float x, float y, float z)
     v.y = y;
     v.z = z;
     v.w = 1.0f;
-    id = PolySetFindHeight(&c->roadPoly, &v, &h);
+    id = PolySetFindHeight(&roadPoly, &v, &h);
     if (id != 0xffff) {
-        return cra01LookupStep(&c->roadPoly, &id);
+        return LookupStepTable(&roadPoly, &id);
     } else {
-        id = PolySetFindHeight(&c->runOffPoly, &v, &h);
-        return cra01LookupStep(&c->runOffPoly, &id);
+        id = PolySetFindHeight(&runOffPoly, &v, &h);
+        return LookupStepTable(&runOffPoly, &id);
     }
 }
 
@@ -926,6 +936,8 @@ void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS
    point's distance in *head.
    HOW: the points are set by one helper that works out x, y and z before it stores them, w = 1
    last. r is cleared x, y, z, w; the point index at the end is a variable of its own.
+   Open: one instruction too many (the word at sp+276 goes through f2 into f22, retail loads f22
+   itself), the order of r's clearing against the copy of c into q, and f22 for f5 in d's z.
    WAITS: no
    entry: the road point, the position wanted, the ten results' addresses; exit: the results */
 void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx,
@@ -947,15 +959,20 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
     Angle t3;
     Angle w;
     int sect = FindCourseSection(g_mapManager.Sectors(), i);
-    int k;
-    int hit;
 
     GetCenterPoint((float)i, &c.x, &c.y, &c.z);
     c.y = 0.0f;
     cra01SetPoint(&p, x, 0.0f, z);
-    cra01SetPoint(&d, p.x - c.x, p.y - c.y, p.z - c.z);
+    float dx = p.x - c.x;
+    float dz = p.z - c.z;
+    d.x = dx;
+    d.y = p.y - c.y;
+    d.z = dz;
+    d.w = 1.0f;
     float l2 = d.x * d.x + d.y * d.y + d.z * d.z;
     int n = (int)sqrtf(l2) / 2000 + 1;
+    int k = 0;
+    int hit = 0;
     q = c;
     r.x = 0.0f;
     r.y = 0.0f;
@@ -964,8 +981,7 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
     d.x /= n;
     d.y /= n;
     d.z /= n;
-    hit = 0;
-    for (k = 0; k < n; k++) {
+    for (; k < n; k++) {
         cra01SetPoint(&e, q.x + d.x, q.y + d.y, q.z + d.z);
         CollectPlanes(&h, sect, e.x, e.z);
         hit = WalkSegmentAgainstPlanes(&h, &e, &q, &r, &s);
@@ -1013,12 +1029,14 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
         *uy = v.y;
         *uz = v.z;
     }
+    Angle *turn = &w;
     int at = (int)pos;
     float a = GetPointHeading(at);
     float b = GetPointHeading(WrapIndex(at + 1));
+    float part = a - (float)(int)a;
     w.a = b - a;
-    WrapAngleSplitTurn(&w);
-    w.a = w.a * (a - (int)a);
-    WrapAngleSplitTurn(&w);
+    WrapAngleSplitTurn(turn);
+    w.a = w.a * part;
+    WrapAngleSplitTurn(turn);
     *head = a + w.a;
 }

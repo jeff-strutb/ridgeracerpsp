@@ -106,11 +106,10 @@ extern "C" void PolyTreeFree(PolyTree *t)
    ids plus the cell value and the node's child offset, times the header's scale.
    One variable holds the block code, then each cell value and the child index (retail keeps
    all of them in t2).
-   Remaining difference: 64 of 148 words, same size, from +0x14 on. Two parts are
-   known: with the special cases in the else arms of != tests, the label in front of the sixteen
-   cells' loop makes loop.c keep out stepping, as retail (graded: that part matches, but the
-   whole is 73 words off and 4 bytes short). Retail clamps the cell indices against a fresh zero
-   (t1); here cse2 reuses ret, known to be 0, in both shapes. */
+   Open (64 of 148 words, same size): with the special cases in the else arms of != tests the
+   sixteen cells' loop keeps out stepping as in retail and 59 words are off, but the entry's
+   moves are then further from retail's order. Retail clamps the cell indices against a fresh
+   zero (t1); here cse2 reuses ret, known to be 0, in every shape. */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
@@ -178,6 +177,8 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
    returns the depth reached.
    HOW: the level and the block index are the two parts of the node's first halfword. The clamps'
    zero has a register of its own beside the result's in retail.
+   Open: 4 bytes short, as cse2 clamps against the level, known to be 0 there, and not against a
+   fresh zero (t5); the level and the masked block index are one load and one copy in retail.
    WAITS: no
    entry: the tree, the node's rectangle, the node and its depth, the point; exit: the depth */
 extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)

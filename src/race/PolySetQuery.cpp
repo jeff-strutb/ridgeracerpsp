@@ -105,6 +105,8 @@ static inline Vec4 Diff(const Vec4 &a, const Vec4 &b)
    HOW: one cursor runs through the whole block; each list is its count followed by its entries.
    The box is stored as its low corner and its size, the high corner is their sum. The sum is
    copied into the set after the last list's count is read.
+   Open (17 of 68 words): the count of the blocks has v1 for v0, which moves the box's loads up by
+   one register, and the count of the records is stored ahead of the box, in retail after it.
    WAITS: no
    entry: the set, the data block; exit: the set filled */
 void PolySetLoad(PolySet *p, void *data)
@@ -693,6 +695,7 @@ float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
    HOW: a triangle's normal is the cross product of two of its sides. For a quad the corners are
    laid out with the first one repeated at the end, so that the line across it can be asked for
    from the first corner and from the second; the cross product of the two lines is the normal.
+   Open (2 of 187 words): one copied z of a corner goes through f1, in retail through f0.
    WAITS: no
    entry: the set, the point, the triangle's id; exit: the normal */
 Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
@@ -738,7 +741,10 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
    HOW: the line goes through the point where the two sides, made longer, meet; when they are near
    parallel it goes through the point along the first side. x and z decide, y is interpolated.
    The three intersections are worked out in the same variables: (ex, ez) the side that is cut,
-   (wx, wz) the way to it from the line, t first the denominator and then the share of the side.
+   (wx, wz) the way to it from the line, num the numerator, t first the denominator and then the
+   share of the side.
+   Open (4 of 123 words): the first operands of the second cut's (ex, ez) have f0 and f1 the
+   other way round.
    WAITS: no
    entry: the point and the quad's corners; exit: out[0] on q[2] q[1], out[1] on q[3] q[0]; a cut
    that does not exist (parallel lines) is left as it was, and so are those after it */
@@ -748,7 +754,7 @@ void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
     const float &x3 = q[3].x, &y3 = q[3].y, &z3 = q[3].z;
     const float &x1 = q[1].x, &y1 = q[1].y, &z1 = q[1].z;
     const float &x0 = q[0].x, &y0 = q[0].y, &z0 = q[0].z;
-    float ex, ez, wx, wz, t;
+    float ex, ez, wx, wz, num, t;
     float px, pz, dx, dz;
 
     ex = x3 - x2;
@@ -764,7 +770,8 @@ void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
     } else {
         wx = x1 - x2;
         wz = z1 - z2;
-        t = (a * wx + b * wz) / t;
+        num = a * wx + b * wz;
+        t = num / t;
         px = x2 + t * ex;
         pz = z2 + t * ez;
         dx = v->x - px;
@@ -779,7 +786,8 @@ void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
         return;
     wx = px - x2;
     wz = pz - z2;
-    t = (dz * wx + b * wz) / t;
+    num = dz * wx + b * wz;
+    t = num / t;
     out[0].x = x2 + t * ex;
     out[0].y = y2 + t * (y1 - y2);
     out[0].z = z2 + t * ez;
@@ -791,7 +799,8 @@ void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
         return;
     wx = px - x3;
     wz = pz - z3;
-    t = (dz * wx + b * wz) / t;
+    num = dz * wx + b * wz;
+    t = num / t;
     out[1].x = x3 + t * ex;
     out[1].y = y3 + t * (y0 - y3);
     out[1].z = z3 + t * ez;
