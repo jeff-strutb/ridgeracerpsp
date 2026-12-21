@@ -97,48 +97,45 @@ struct RingList {
 extern RingList D_23fbb0;
 
 /* @draft 0x02bbc0 us f_02bbc0
-   Remaining difference: scheduling only; retail stores cmd[0] (through the symbol, not a0)
-   after the 33 and 32 constant loads, between cmd[12] and cmd[2], and computes 0x21000001
-   late (46 words). The centre 32.0 as a loop local gives retail's constant load order 33, 32,
-   1/32, pi (loop.c hoists in body order).
    WHAT IT DOES: Builds the ring display list once per course: render state (blending on,
    depth test off, through mode 16 bit positions with 32 bit colour), then a triangle strip
    ring round the centre of a 64 x 64 texture, from radius 33 at the settings' alpha out to the
-   settings' inner radius at half alpha. */
+   settings' inner radius at half alpha.
+   HOW: the list is written as the global array it is: the first word goes through the symbol's
+   high half, the rest off its address.
+   WAITS: no */
 void f_02bbc0(void)
 {
-    RingList *l = &D_23fbb0;
-    int a = (int)l->v;
+    int a = (int)D_23fbb0.v;
     int i;
 
-    l->cmd[0] = 0x21000001;
-    l->cmd[1] = 0xe0000000;
-    l->cmd[2] = 0xdf00006a;
-    l->cmd[3] = 0x23000000;
-    l->cmd[4] = 0x1d000000;
-    l->cmd[5] = 0x22000000;
-    l->cmd[6] = 0x17000000;
-    l->cmd[7] = 0x1e000000;
-    l->cmd[8] = 0x1280011c;
-    l->cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    l->cmd[10] = (a & 0xffffff) | 0x01000000;
-    l->cmd[11] = 0x04040042;
-    l->cmd[12] = 0x0b000000;
+    D_23fbb0.cmd[0] = 0x21000001;
+    D_23fbb0.cmd[1] = 0xe0000000;
+    D_23fbb0.cmd[2] = 0xdf00006a;
+    D_23fbb0.cmd[3] = 0x23000000;
+    D_23fbb0.cmd[4] = 0x1d000000;
+    D_23fbb0.cmd[5] = 0x22000000;
+    D_23fbb0.cmd[6] = 0x17000000;
+    D_23fbb0.cmd[7] = 0x1e000000;
+    D_23fbb0.cmd[8] = 0x1280011c;
+    D_23fbb0.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
+    D_23fbb0.cmd[10] = (a & 0xffffff) | 0x01000000;
+    D_23fbb0.cmd[11] = 0x04040042;
+    D_23fbb0.cmd[12] = 0x0b000000;
     for (i = 0; i < 33; i++) {
         float r0 = 33.0f;
-        float c = 32.0f;
         float r1 = D_23fefc.m88;
         float t = (float)i / 32.0f * 2.0f * 3.24159f;
-        RingVert *v = &l->v[i * 2];
-        v[0].x = (int)(cosf(t) * r0 + c);
-        v[0].y = (int)(sinf(t) * r0 + c);
+        RingVert *v = &D_23fbb0.v[i * 2];
+        v[0].x = (int)(cosf(t) * r0 + 32.0f);
+        v[0].y = (int)(sinf(t) * r0 + 32.0f);
         v[0].z = 0;
         v[0].r = 255;
         v[0].g = 255;
         v[0].b = 255;
         v[0].a = D_23fefc.m84;
-        v[1].x = (int)(cosf(t) * r1 + c);
-        v[1].y = (int)(sinf(t) * r1 + c);
+        v[1].x = (int)(cosf(t) * r1 + 32.0f);
+        v[1].y = (int)(sinf(t) * r1 + 32.0f);
         v[1].z = 0;
         v[1].r = 255;
         v[1].g = 255;
@@ -152,12 +149,17 @@ struct ObjList {
     unsigned int count;
     struct Mesh *mesh[1];
 };
+struct ObjLists {
+    int m0;
+    int m4;
+    ObjList *lists[1];
+};
 struct ObjGroup {
     int m0;
     unsigned int flags;
     int m8;
     int m12;
-    char *objs;
+    ObjLists *objs;
     int m20[11];
 };
 struct ModelData {
@@ -203,9 +205,15 @@ struct Mesh {
     Piece *piece[1];
 };
 
-/* The two texture matrices (4 x 3) the reflection uses. */
-extern float D_1d1a1c[12];
-extern float D_1d1a4c[12];
+/* A 4 x 3 texture matrix: read as raw words, its translation written as floats. */
+union TexMtx {
+    unsigned int w[12];
+    float f[12];
+};
+
+/* The two texture matrices the reflection uses. */
+extern TexMtx D_1d1a1c;
+extern TexMtx D_1d1a4c;
 
 struct Vec4 {
     float x, y, z, w;
@@ -231,33 +239,27 @@ static inline int FloatBits(float f)
     } while (0)
 
 /* A matrix word as a GE float (the top 24 bits of the float) in a command. */
-#define MTX_WORD(m, k) (((*(unsigned int *)&(m)[k] >> 8) & 0xffffff) | 0x3b000000)
+#define MTX_WORD(m, k) ((((m).w[k] >> 8) & 0xffffff) | 0x3b000000)
 
-/* Uploads a texture matrix. */
-static inline unsigned int *TexMatrix(unsigned int *p, unsigned int sel, float *m)
-{
-    p[0] = 0xe7000000 | sel;
-    p[1] = 0x1f000000;
-    p[2] = 0x23000000 | !sel;
-    p[3] = 0x3a000000;
-    p[4] = MTX_WORD(m, 0);
-    p[5] = MTX_WORD(m, 1);
-    p[6] = MTX_WORD(m, 2);
-    p[7] = MTX_WORD(m, 3);
-    p[8] = MTX_WORD(m, 4);
-    p[9] = MTX_WORD(m, 5);
-    p[10] = MTX_WORD(m, 6);
-    p[11] = MTX_WORD(m, 7);
-    p[12] = MTX_WORD(m, 8);
-    p[13] = MTX_WORD(m, 9);
-    p[14] = MTX_WORD(m, 10);
-    p[15] = MTX_WORD(m, 11);
-    return p + 16;
-}
+/* Uploads a texture matrix: the start command, then its twelve words. */
+#define TEX_MATRIX(p, m)                                           \
+    do {                                                           \
+        *(p)++ = 0x3a000000;                                       \
+        *(p)++ = MTX_WORD(m, 0);                                   \
+        *(p)++ = MTX_WORD(m, 1);                                   \
+        *(p)++ = MTX_WORD(m, 2);                                   \
+        *(p)++ = MTX_WORD(m, 3);                                   \
+        *(p)++ = MTX_WORD(m, 4);                                   \
+        *(p)++ = MTX_WORD(m, 5);                                   \
+        *(p)++ = MTX_WORD(m, 6);                                   \
+        *(p)++ = MTX_WORD(m, 7);                                   \
+        *(p)++ = MTX_WORD(m, 8);                                   \
+        *(p)++ = MTX_WORD(m, 9);                                   \
+        *(p)++ = MTX_WORD(m, 10);                                  \
+        *(p)++ = MTX_WORD(m, 11);                                  \
+    } while (0)
 
 /* @draft 0x02bdcc us f_02bdcc
-   Remaining difference: the two texture matrix uploads are cross-jumped into one tail here
-   (retail keeps both, 292 bytes more), plus register allocation in the mesh loop.
    WHAT IT DOES: Draws the reflective course part into the display list and returns the new
    end of the list. It moves the reflection texture matrix with the camera, sets the texture
    function and dither, then walks the part's command list: 0x8004 picks an object group,
@@ -266,22 +268,26 @@ static inline unsigned int *TexMatrix(unsigned int *p, unsigned int sel, float *
    any other number draws that object of the current group. Each mesh calls its display list,
    sets its (possibly scrolling) texture offset and the course colour, then each piece
    selects its texture when it changes and has its vertices drawn by f_02b854. Finally the
-   ring list is called when enabled and the render state restored. */
+   ring list is called when enabled and the render state restored.
+   HOW: the camera position is copied again for each of the two translations, as the course
+   draw (0x0d6280) does; both matrix uploads are written out through the list cursor.
+   WAITS: no
+   entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
 {
-    void *buf = f_021b38(0x30000);
-    float *tm;
     Vec4 pos;
+    void *buf = f_021b38(0x30000);
+    TexMtx *tm;
     unsigned short *c;
     int lastTex, group, reflect, step;
-    unsigned int code;
 
     PushTransform();
+    tm = (TexMtx *)((int)&D_1d1a1c | 0x40000000);
+    tm->f[10] = 0.0f;
     pos = *view;
-    tm = (float *)((int)D_1d1a1c | 0x40000000);
-    tm[10] = 0;
-    tm[9] = pos.x * D_23fefc.m80;
-    tm[11] = pos.z * D_23fefc.m80;
+    tm->f[9] = pos.x * D_23fefc.m80;
+    pos = *view;
+    tm->f[11] = pos.z * D_23fefc.m80;
     *p++ = 0xc9010100;
     *p++ = 0x18000000;
     *p++ = 0x19000000;
@@ -297,27 +303,35 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
     }
     p = WriteDitherCourse(p);
     *p++ = 0x20000001;
-    while ((code = *c) != 0x8007) {
+    while (*c != 0x8007) {
         step = 1;
-        if (code == 0x8005) {
+        if (*c == 0x8005) {
             step = 2;
-        } else if (code == 0x8004) {
+        } else if (*c == 0x8004) {
             step = 2;
             group = c[1];
-        } else if (code == 0x8006) {
+        } else if (*c == 0x8006) {
             step = 2;
-        } else if ((short)code < 0) {
-            code &= 0x7fff;
-            if (code == 0) {
-                p = TexMatrix(p, 1, D_1d1a1c);
+        } else if ((short)*c < 0) {
+            switch (*c & 0x7fff) {
+            case 0:
+                *p++ = 0xe7000001;
+                *p++ = 0x1f000000;
+                *p++ = 0x23000000;
+                TEX_MATRIX(p, D_1d1a1c);
                 reflect = 1;
-            } else if (code == 2) {
-                p = TexMatrix(p, 0, D_1d1a4c);
+                break;
+            case 2:
+                *p++ = 0xe7000000;
+                *p++ = 0x1f000000;
+                *p++ = 0x23000001;
+                TEX_MATRIX(p, D_1d1a4c);
                 reflect = 0;
+                break;
             }
         } else {
             ObjGroup *g = &D_23f790.group[group];
-            ObjList *ol = *(ObjList **)(g->objs + code * 4 + 8);
+            ObjList *ol = g->objs->lists[*c];
             unsigned int i, j;
             for (i = 0; i < ol->count; i++) {
                 Mesh *m = ol->mesh[i];
@@ -364,27 +378,20 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
     }
     if (D_23fefc.m92)
         GE_CALL(p, (int)&D_23fbb0);
-    p[0] = 0xc9000100;
-    p[1] = 0x9b000001;
-    p[3] = 0xe9000000;
-    p[2] = 0x20000001;
-    p += 4;
+    *p++ = 0xc9000100;
+    *p++ = 0x9b000001;
+    *p++ = 0xe9000000;
+    *p++ = 0x20000001;
     PopTransform();
     return p;
 }
 
 /* @draft 0x02c650 us _ZN10MapReflectC2Ev
-   Remaining difference: store order from +0x94: retail stores m8, m104 and m140 to m164 after
-   the D_23ff70 store and m100 last (27 words); the first 37 words match in field order.
-   The int D_23ff70 store is an alias barrier for the int field stores, so retail's split
-   (before it: 12..60, 124, 128, 136, 152, 160; after: 8, 140, 144, 148, 156, 164, 104) is
-   either the source order or D_23ff70 has another alias set; as `void *` it stays 27 words
-   with all stores reordered, so not that. The C1 copy has the same body.
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
-   the same body as the complete object constructor that follows). */
+   the same body as the complete object constructor that follows). The values that reset the
+   running state come after the shared state is cleared. */
 MapReflect::MapReflect()
 {
-    m8 = 0;
     m12 = 180;
     m16 = 38;
     m20 = 10;
@@ -407,21 +414,22 @@ MapReflect::MapReflect()
     m88 = 28.0f;
     m92 = 1;
     m96 = 1000.0f;
-    m100 = 1.0f;
-    m104 = 0;
-    m108 = 1.0f;
-    m112 = -1.0f;
-    D_23ff70 = 0;
     m124 = 0;
     m128 = 0;
     m136 = 10;
+    m152 = 10;
+    m160 = 11;
+    m108 = 1.0f;
+    m112 = -1.0f;
+    D_23ff70 = 0;
+    m8 = 0;
     m140 = 0;
     m144 = 11;
     m148 = 0;
-    m152 = 10;
     m156 = 0;
-    m160 = 11;
     m164 = 0;
+    m100 = 1.0f;
+    m104 = 0;
 }
 
 /* @draft 0x02c760 us _ZN10MapReflectC1Ev
