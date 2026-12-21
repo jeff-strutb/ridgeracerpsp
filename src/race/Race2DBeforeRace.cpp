@@ -382,7 +382,7 @@ extern const int D_1b17f8[25] = {
    after it) it matches retail's cross-jump at the "%03d" sprintf. */
 void C2DBeforeRace::f_101f5c()
 {
-    char buf[3][8];
+    char buf[4][8];
 
     if (!g_raceInfo)
         return;
@@ -534,7 +534,8 @@ void C2DReplay::f_101f5c()
     for (int i = 0; i < 3; i++) {
         const Bar *r = &D_1b1b3c[i];
         const float (*c)[4] = D_1b1b6c[i];
-        f_04d3d8(group, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
+        Group *g = group;
+        f_04d3d8(g, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
                  r->x + r->w, r->y, c[1][0], c[1][1], c[1][2], c[1][3],
                  r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
                  r->x + r->w, r->y + r->h, c[3][0], c[3][1], c[3][2], c[3][3]);
@@ -586,7 +587,8 @@ void Fj::C2DAvPlayer::f_101f5c()
     for (int i = 0; i < 5; i++) {
         const Bar *r = &D_1b1d7c[i];
         const float (*c)[4] = D_1b1c3c[i];
-        f_04d3d8(group, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
+        Group *g = group;
+        f_04d3d8(g, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
                  r->x + r->w, r->y, c[1][0], c[1][1], c[1][2], c[1][3],
                  r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
                  r->x + r->w, r->y + r->h, c[3][0], c[3][1], c[3][2], c[3][3]);

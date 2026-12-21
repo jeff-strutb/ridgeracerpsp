@@ -155,6 +155,15 @@ struct RaceInfo {
 };
 extern RaceInfo *g_raceInfo;
 
+/* Reads a one-byte cell of a database table (through the shared cell buffer). */
+static inline int CellByte(CTable *table, const char *column, const char *row)
+{
+    char *cell = ((DB::CDataBase *)table)->Get(column, row, 0, 0);
+
+    memcpy(g_cellValue, cell, s_cellSizeByte);
+    return g_cellValue[0];
+}
+
 /* @draft 0x0897ec us _ZN2Fj13CRace2DNormal5BeginEii
    WHAT IT DOES: Starts the overlay: clears the tables, reads the race's kind, panel type,
    course and (for the tour kinds 4 and 5) the tour numbers from the databases, loads the
@@ -185,27 +194,16 @@ int CRace2DNormal::Begin(int a, int b)
     tourSubNum = 0;
     if (g_raceInfo) {
         raceKind = g_raceInfo->kind;
-        char *f = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
-        memcpy(g_cellValue, f, s_cellSizeByte);
-        type = g_cellValue[0];
+        type = CellByte(&g_carDataBase, "PanelType", g_raceInfo->car);
         char *c = g_raceInfo->course;
         if (c)
             courseIndex = FindCourseIndex(c);
         if (raceKind == 4 || raceKind == 5) {
-            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, s_cellSizeByte);
-            int n = g_cellValue[0];
-            tourNum = n;
-            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, s_cellSizeByte);
-            n = g_cellValue[0];
-            if (n < 2) {
-                f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->raceKey, 0, 0);
-                memcpy(g_cellValue, f, s_cellSizeByte);
-                n = g_cellValue[0];
-            } else
-                n = 0;
-            tourSubNum = n;
+            tourNum = CellByte(&g_raceDataBase, "TourNum", g_raceInfo->raceKey);
+            int subNum = 0;
+            if (CellByte(&g_raceDataBase, "TourExtra", g_raceInfo->raceKey) < 2)
+                subNum = CellByte(&g_raceDataBase, "TourSubNum", g_raceInfo->raceKey);
+            tourSubNum = subNum;
             qualifyPosition = g_raceInfo->qualifyPlace;
         }
     }
@@ -363,9 +361,8 @@ int CRace2DNormal::LoadPanelParts(int arg)
             f_022d00(obj, id);
         else
             LoadTexturesIntoArea(1, obj, id);
+        m556[i] = m1068[i] = id;
         panelPart[i] = obj;
-        m556[i] = id;
-        m1068[i] = id;
     }
     return 0;
 }
