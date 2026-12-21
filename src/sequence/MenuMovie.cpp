@@ -1832,7 +1832,7 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
     }
     return 1;
 }
-/* @draft 0x073840 us f_073840
+/* @implements 0x073840 us f_073840
    WHAT IT DOES: opens the system's on-screen keyboard for a player name: copies the title into its buffer of 64
    characters, clears the result, widens the seven characters of the present name, fills the keyboard's
    parameters (language, buffers, sizes, thread priorities) and starts it.
@@ -1856,10 +1856,10 @@ int f_073840(void *unused, const unsigned short *in, const signed char *init)
     d = D_1d3320;
     while (*in)
         *d++ = *in++;
-    D_241434[3] = 0;
     D_241434[0] = 0;
     D_241434[1] = 0;
     D_241434[2] = 0;
+    D_241434[3] = 0;
     D_1d3310[0] = 0;
     D_1d3310[1] = 0;
     D_1d3310[2] = 0;
@@ -1878,18 +1878,11 @@ int f_073840(void *unused, const unsigned short *in, const signed char *init)
         D_2413c0[1] = x;
     else
         D_2413c0[1] = 1;
-    D_241400[12] = 7;
-    D_2413c0[4] = 19;
-    D_2413c0[6] = 16;
-    D_2413c0[3] = 17;
-    D_2413c0[5] = 18;
-    D_241400[4] = 13;
-    D_241400[9] = 8;
-    D_241400[6] = 1;
-    D_241400[7] = (int)D_1d3320;
-    D_241400[8] = (int)D_1d3310;
-    D_241400[10] = (int)D_241434;
     D_2413c0[2] = 1;
+    D_2413c0[3] = 17;
+    D_2413c0[4] = 19;
+    D_2413c0[5] = 18;
+    D_2413c0[6] = 16;
     D_2413c0[8] = 0;
     D_2413c0[9] = 0;
     D_2413c0[12] = 1;
@@ -1900,6 +1893,13 @@ int f_073840(void *unused, const unsigned short *in, const signed char *init)
     D_241400[5] = 1;
     D_241400[11] = 0;
     D_241400[0] = 1;
+    D_241400[6] = 1;
+    D_241400[4] = 13;
+    D_241400[7] = (int)D_1d3320;
+    D_241400[8] = (int)D_1d3310;
+    D_241400[9] = 8;
+    D_241400[10] = (int)D_241434;
+    D_241400[12] = 7;
     sceUtilityOskInitStart(D_2413c0);
     return 0;
 }
@@ -1910,16 +1910,17 @@ int sceUtilityOskUpdate(int);
 int sceUtilityOskShutdownStart(void);
 int sceCtrlSetSamplingMode(int);
 extern "C" void _Z12WaitGraphicsv(void);
-int f_097524(void *);
-void f_097878(void *, int, int);
+void f_097524(void *);
+int f_097878(void *, int, int);
 extern int D_24142c;
 extern char g_menuBgm[];
 extern int D_2413a8;
-/* @draft 0x073c88 us f_073c88
+/* @implements 0x073c88 us f_073c88
    WHAT IT DOES: one frame of the main menu's name keyboard. While it is open it follows the system keyboard's
    state: draws it, shuts it down, and once it is gone sets the outcome (1 entered, 2 given up) and copies up to
    seven typed characters into the name of player one or two, zeros behind them. While it is closed it asks the
-   menu for its result 6 and keeps the menu music in step: the tune the music player reports, and its part.
+   menu for its result 6, the tune that belongs to the screen, lets the music player start what it has reserved,
+   and changes the menu music when the tune or its part is another one.
    HOW: every path of the open keyboard leaves the switch to one shared `return 1`. Which of the two names is
    written is read again for each character, into one variable that serves both loops.
    WAITS: no
@@ -1977,7 +1978,7 @@ int f_073c88(menu03MainMenu *self)
                     if (((unsigned short *)D_241434)[n] == 0)
                         break;
                     slot = self->nameSlot;
-                    char c = (char)((unsigned short *)D_241434)[n];
+                    unsigned char c = (unsigned char)((unsigned short *)D_241434)[n];
                     if (slot == 1)
                         self->name2[n] = c;
                     else
@@ -2005,8 +2006,8 @@ int f_073c88(menu03MainMenu *self)
         }
         return 1;
     }
-    self->TakeResult(6);
-    int tune = f_097524(g_menuBgm);
+    int tune = self->TakeResult(6);
+    f_097524(g_menuBgm);
     if (tune == 2)
         self->tunePart = 1;
     if (self->tune != tune) {
@@ -2024,6 +2025,8 @@ int f_073c88(menu03MainMenu *self)
     }
     return 0;
 }
+/* the names whose strings follow the switch's jump table in retail's .rodata (0x1a6078) */
+const char *menu03WirelessNames[3] = { "WirelessMenu", "WirelessLanError", "WirelessSwitchOFFType2" };
 
 
 /* RallyXFrame called with no argument (a0 left as it is): declared int, as a void prototype frees v0
@@ -2178,13 +2181,14 @@ int _ZN6Select11CResultMenu11SetSettingsEPNS_9CMenuDataEi(void *self, void *p)
     return 1;
 }
 
-/* @draft 0x0722bc us SearchCustomTourCourses
+/* @implements 0x0722bc us SearchCustomTourCourses
    WHAT IT DOES: searches the sets of courses, in rising order and at most 24 of them, whose summed cost comes
    close under a limit. Each course adds its cost (row idx of the table at +4832, 26 to a row) plus 20000. The
    best sum so far is kept with its courses in Y; a sum less than 60000 under the limit is written as a 24-byte
    row of A, filled up with 0xff.
    HOW: tries each course from depth on; a sum that is neither over the limit nor close to it goes one level
-   deeper. The early return for a full pick stands before the loop, so its 0 is set before the tests.
+   deeper. The early return for a full pick stands before the loop, so its 0 is set before the tests. One counter
+   serves all four inner loops.
    WAITS: no
    entry: base the sum so far, X the courses picked so far, n how many; exit: 1 when A holds its 3800 rows, else 0 */
 struct PickCosts {
@@ -2193,6 +2197,7 @@ struct PickCosts {
 };
 int SearchCustomTourCourses(char *obj, unsigned limit, int idx, int base, int *X, unsigned char *A, int *cnt, unsigned depth, unsigned n, int *Y, int *best)
 {
+    unsigned i;
     if (n >= 24)
         return 0;
     for (; depth < 24; depth++) {
@@ -2202,7 +2207,6 @@ int SearchCustomTourCourses(char *obj, unsigned limit, int idx, int base, int *X
         if (limit < total)
             continue;
         if (total < limit && (unsigned)*best < total) {
-            unsigned i;
             *best = total;
             for (i = 0; i <= n; i++)
                 Y[i] = X[i];
@@ -2211,7 +2215,6 @@ int SearchCustomTourCourses(char *obj, unsigned limit, int idx, int base, int *X
         }
         X[n] = depth;
         if (limit - 60000 < total) {
-            unsigned i;
             for (i = 0; i <= n; i++)
                 A[*cnt * 24 + i] = (unsigned char)X[i];
             for (i = n + 1; i < 24; i++)
@@ -3900,7 +3903,7 @@ extern "C" int _Z17NextCallListStartv(void);
 extern "C" void _Z13CloseCallListPj(int);
 void f_01f234(void *, int);
 void f_01e5d0(void *, void *);
-extern "C" void _ZN5CView8SetEuler(float, float, float);
+extern "C" void _ZN5CView8SetEuler(void *, float, float, float);
 extern "C" void _ZN5CView5Apply(void *);
 float TanRational(float);
 void f_118380(float);
@@ -3933,7 +3936,7 @@ void SwgSetText(void *, int, char *, int);
 void *SwgDrawText(void *, int, int, float, float, float, float, int, int, void *);
 void *SwgDrawTextFading(void *, int, int, float, float, float, float, int, int, void *, float, float);
 extern "C" int _Z11GetLanguagev(void);
-void SendTextureToGe(void *, int);
+void *SendTextureToGe(void *, int);
 extern "C" void _Z18DrawTexturedRect2DPK5Pos16PK4UV16j(void *, void *, int);
 extern "C" void _Z10DrawRect2DPK5Pos16j(void *, int);
 int ConvertSpeed(int);
@@ -3959,10 +3962,10 @@ static inline void geSetup(float z)
     GuEnable(4);
 }
 
-static inline void rot2(V2 v, float a, float *o0, float *o2)
+static inline void rot2(float x, float z, float a, float *o0, float *o2)
 {
-    *o0 = v.x * VCos(a) - v.z * VSin(a);
-    *o2 = v.x * VSin(a) + v.z * VCos(a);
+    *o0 = x * VCos(a) - z * VSin(a);
+    *o2 = x * VSin(a) + z * VCos(a);
 }
 
 extern "C" {
@@ -3977,6 +3980,9 @@ extern "C" {
    arrays of it: index plus owner is formed once and shared by the tables. The text buffer and the text style are
    records of their own, so no other local takes over their stack slots. The black-out is written in both the
    mode 1 and the mode 5 arm.
+   Remaining difference: 8 of 1169 words when last graded; what shows is the order of independent stores. At +0x184 the store to
+   material.colour0 comes one place before the one to light.x, retail has it after; at +0xbc0 (the underline)
+   the zero of r.v[2] is stored last of four, in retail first. Statement order or field types not found.
    WAITS: no
    entry: self the layer, mode 0 to 5; exit: nothing */
 struct Rgba {
@@ -3999,6 +4005,12 @@ struct ColourBlock {
 struct Direction {
     float x, y, z;
 };
+struct menu03Material {
+    int colour0;
+    int m4;
+    int colour2; /* +8 */
+    int m12;
+};
 struct menu03Model {
     C8 place; /* position, then rotation */
     char pad32[288 - 32];
@@ -4006,7 +4018,7 @@ struct menu03Model {
     char pad1908[1936 - 1908];
     Direction light; /* +1936 */
     char pad1948[1968 - 1948];
-    int material[4]; /* +1968 */
+    menu03Material material; /* +1968 */
     int specular;    /* +1984 */
     char pad1988[2000 - 1988];
     char paint[4]; /* +2000 */
@@ -4113,8 +4125,8 @@ void f_0702cc(menu03Layer *self, int mode)
             _Z19FinishStreamChanneli(0);
             if (self->owner->viewerIndex != self->owner->unlockCount)
                 return;
-            self->owner->viewerIndex = 0;
             self->owner->unlockCount = 0;
+            self->owner->viewerIndex = 0;
             RcoViewerRestoreScreen(viewer);
             _ZdlPv(viewer);
             self->owner->unlocked[0] = -1;
@@ -4132,24 +4144,24 @@ void f_0702cc(menu03Layer *self, int mode)
             void *drawer = SwgMovieGetTextDrawer(self->owner->movie);
             if (self->owner->viewerFrame > 360.0f) {
                 I9 pictureOfMaker = D_1a5e30;
+                int maker = self->owner->carMaker[car];
                 int alpha = (int)((self->owner->viewerFrame - 360.0f) * 255.0f / 60.0f);
                 if (alpha > 255)
                     alpha = 255;
                 S6 r;
                 S4 q = D_1a5e54;
                 r.v[0] = 0; r.v[1] = 0; r.v[2] = 0;
-                r.v[3] = 96; r.v[4] = 128; r.v[5] = 0;
-                SendTextureToGe(self->owner->pictures[pictureOfMaker.v[self->owner->carMaker[car]]], 0);
+                r.v[4] = 128; r.v[3] = 96; r.v[5] = 0;
+                SendTextureToGe(self->owner->pictures[pictureOfMaker.v[maker]], 0);
                 _Z18DrawTexturedRect2DPK5Pos16PK4UV16j(&r, &q, (alpha << 24) + 0xffffff);
             }
             if (self->owner->viewerFrame > 360.0f) {
                 int width = (int)((self->owner->viewerFrame - 360.0f) * 460.0f / 90.0f);
                 if (width > 460)
                     width = 460;
-                width += 10;
                 S6 r;
                 r.v[0] = 10; r.v[1] = 250; r.v[2] = 0;
-                r.v[3] = width; r.v[4] = 251; r.v[5] = 0;
+                r.v[3] = width + 10; r.v[4] = 251; r.v[5] = 0;
                 _Z10DrawRect2DPK5Pos16j(&r, -1);
             }
             GuEnable(9);
@@ -4169,8 +4181,10 @@ void f_0702cc(menu03Layer *self, int mode)
             }
             if (self->owner->viewerFrame > 480.0f) {
                 float shown = (float)((double)(self->owner->viewerFrame - 480.0f) * 0.1);
-                SwgSetTextRef(drawer, 0, self->owner->carClass[car] + 0xd5af24);
-                SwgSetTextRef(drawer, 1, car + 0xd5a750);
+                int text = self->owner->carClass[car] + 0xd5af24;
+                SwgSetTextRef(drawer, 0, text);
+                text = car + 0xd5a750;
+                SwgSetTextRef(drawer, 1, text);
                 SwgDrawTextFading(drawer, 12, 226, 1.0f, 1.0f, 1.0f, 1.0f, 0x2dd27f, 480,
                                   self->owner->textures, shown, 0.2f);
             }
@@ -4235,7 +4249,8 @@ void f_0702cc(menu03Layer *self, int mode)
     C8 spot;
     spot.v[0] = 0; spot.v[1] = 0; spot.v[2] = 0; spot.v[3] = 0;
     spot.v[4] = 0; spot.v[5] = 0; spot.v[6] = 0; spot.v[7] = 0;
-    int won = 1;
+    int carList;
+    bool won = true;
     int car = 0;
     float degrees = 60.0f;
     if (mode == 4) {
@@ -4248,9 +4263,9 @@ void f_0702cc(menu03Layer *self, int mode)
     self->turn += 0.0087266443f;
     menu03View *view = self->owner->view;
     menu03Model *model = self->owner->model;
-    int *material = model->material;
+    menu03Material *material = &model->material;
+    carList = self->owner->carList;
     menu03CarPlace *place = self->owner->carPlace;
-    int carList = self->owner->carList;
     _Z11EndCallListv();
     _Z13BeginCallListv();
     f_118380(50.0f);
@@ -4262,8 +4277,8 @@ void f_0702cc(menu03Layer *self, int mode)
     modelLight->x = light.x;
     modelLight->y = light.y;
     modelLight->z = light.z;
-    material[0] = 0xaaaaaa;
-    material[2] = 0xaaaaaa;
+    material->colour2 = 0xaaaaaa;
+    model->material.colour0 = 0xaaaaaa;
     model->specular = 0x8c8c8c;
     GuEnable(11);
     GuDisable(12);
@@ -4281,15 +4296,15 @@ void f_0702cc(menu03Layer *self, int mode)
     view->aspect = 1.7647059f;
     view->nearPlane = 300.0f;
     view->farPlane = 2000000.0f;
-    view->originY = 2048;
     view->originX = 2048;
+    view->originY = 2048;
     view->scaledWidth = view->widthScale * width;
     view->height = height;
     view->cotangent = 1.0f / tangent;
     view->centreX = (float)width * 0.5f;
     view->centreY = (float)height * 0.5f;
     view->position = eye;
-    _ZN5CView8SetEuler(-angles.v[0], -angles.v[1], -angles.v[2]);
+    _ZN5CView8SetEuler(view, -angles.v[0], -angles.v[1], -angles.v[2]);
     _ZN5CView5Apply(view);
     _Z11EndCallListv();
     f_01f234(model, 1911);
@@ -4300,11 +4315,11 @@ void f_0702cc(menu03Layer *self, int mode)
     case 1:
         if (!(self->owner->carWon[self->owner->car] && self->owner->carShown[self->owner->car])) {
             _Z13BeginCallListv();
-            material[2] = 0;
-            material[0] = 0;
+            material->colour2 = 0;
+            model->material.colour0 = 0;
             model->specular = 0;
             _Z11EndCallListv();
-            won = 0;
+            won = false;
             ColourBlock *colour = &model->colour;
             colour->lit = 0;
         }
@@ -4320,36 +4335,44 @@ void f_0702cc(menu03Layer *self, int mode)
         if (((self->owner->car - 1) % 9 >= 3 || self->owner->car == 57) &&
             !(self->owner->carWon[self->owner->car] && self->owner->carShown[self->owner->car])) {
             _Z13BeginCallListv();
-            material[2] = 0;
-            material[0] = 0;
+            material->colour2 = 0;
+            model->material.colour0 = 0;
             model->specular = 0;
             _Z11EndCallListv();
-            won = 0;
+            won = false;
             ColourBlock *colour = &model->colour;
             colour->lit = 0;
         }
         car = self->owner->car;
         break;
     }
-    if (place)
-        rot2(place->position, self->turn * 0.6366197f, &spot.v[0], &spot.v[2]);
+    if (place) {
+        V2 at = place->position;
+        float x = at.x;
+        at = place->position;
+        float z = at.z;
+        rot2(x, z, self->turn * 0.63661977f, &spot.v[0], &spot.v[2]);
+    }
     model->place = spot;
     f_01e5d0(model, view->matrix);
     ColourBlock *colour = &model->colour;
     {
         int variant = self->owner->carPaint[self->owner->car];
-        colour->variant = (variant == 3) ? 0 : variant;
+        if (variant == 3)
+            variant = 0;
+        colour->variant = variant;
     }
     if (car && won) {
         int variant = self->owner->carPaint[car];
-        variant = (variant == 3) ? 0 : variant;
+        if (variant == 3)
+            variant = 0;
         if (self->owner->bodyColour[car] == 0) {
             ModelPalette *palette = model->colour.palette;
-            colour->body1 = colour->body0 =
+            colour->body0 = colour->body1 =
                 palette->body[variant].r | (palette->body[variant].g << 8) | (palette->body[variant].b << 16);
             f_026bc8(model->paint, palette->tint[variant].r, palette->tint[variant].g, palette->tint[variant].b);
         } else {
-            colour->body1 = colour->body0 = f_01fad0(self->owner->bodyColour[car] - 1);
+            colour->body0 = colour->body1 = f_01fad0(self->owner->bodyColour[car] - 1);
             int r = f_01f9bc(self->owner->bodyColour[car] - 1);
             int g = f_01f9d8(self->owner->bodyColour[car] - 1);
             int b = f_01f9f4(self->owner->bodyColour[car] - 1);
@@ -4381,6 +4404,8 @@ void f_0702cc(menu03Layer *self, int mode)
         }
     }
 }
+/* the names whose strings follow the switch's jump table in retail's .rodata (0x1a5eb8) */
+const char *menu03MovieParts[5] = { "_root", "rrm_300", "rrm_800", "rrm_500", "rrm_600" };
 
 }
 }
