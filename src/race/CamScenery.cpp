@@ -3,6 +3,23 @@
    the point's target. Its out of line virtual methods and the inline destructors and show
    method emitted with its vtable. */
 
+/* The course collision areas of the map manager. */
+struct CourseAreas {
+    int WrapIndex(int pos);
+    int FindNearestPointBetween(int a, int b, float x, float z);
+    void ProjectOnRoad(int area, int *out, float *at, float x, float z);
+    int m0;
+};
+
+/* The camera sway (src/race/CamSway.cpp). */
+struct CamSway {
+    void SetDefault();
+    void Step(float t);
+    char p0[196];
+    float swayX;
+    float swayY;
+};
+
 namespace CamCtrl {
 union Angle;
 }
@@ -19,10 +36,10 @@ public:
     virtual ~CCamProto() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg) {}
-    virtual void f_07f5e8() {}
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8() {}
+    virtual void Start(int *arg) {}
+    virtual void ApplyToView() {}
+    virtual void Step() {}
+    virtual void Stop() {}
 
     CamParam param;
 };
@@ -44,9 +61,9 @@ union Angle {
 /* A car as the camera reads it. */
 struct SCar {
     char p0[2144];
-    float m2144;  /* distance along the course */
+    float courseDistance;  /* distance along the course */
     char p2148[64];
-    int m2212;    /* the car's setting */
+    int lapsDone;    /* the car's setting */
 };
 
 /* A scenery point (152 bytes): the camera moves from pos to pos1 and its target from at to
@@ -61,17 +78,17 @@ struct SPoint {
     V3 base;       /* the kept eye, unless zero */
     float fov;
     float fov1;
-    float m80;     /* the sways' time scale */
-    float m84;     /* sway amplitudes */
-    float m88;
-    float m92;
-    float m96;     /* the view's distance, unless zero */
+    float swayRate;     /* the sways' time scale */
+    float swayY;     /* sway amplitudes */
+    float swayX;
+    float swayZ;
+    float coursePos;     /* the view's distance, unless zero */
     int start;
     int accel;
     int cruise;
     int decel;
     char p116[4];
-    float m120;
+    float lensParam;
     char p124[28];
 };
 
@@ -92,49 +109,35 @@ struct SView {
         Vec4 eye;   /* the same words copied whole */
     };
     char p16[464];
-    float m480;   /* lens angle */
+    float halfFov;   /* lens angle */
     char p484[4];
-    float m488;   /* far distance */
+    float nearDistance;   /* far distance */
     char p492[4];
-    float m496;   /* lens scale */
+    float lensScale;   /* lens scale */
     char p500[72];
-    int m572;
+    int lapsDone;
     char p576[32];
-    V3 m608;      /* the point looked at */
+    V3 lookAngles;      /* the point looked at */
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    Vec4 m688;    /* the eye, kept */
-    float m704;
-    float m708;
+    Vec4 eyeKept;    /* the eye, kept */
+    float coursePos;
+    float fov;
     float m712;
     char p716[20];
     int m736;
 };
 
-/* The course collision areas of the map manager. */
-struct CourseAreas {
-    int CourseAreas8f_0e2690(int pos);
-    int CourseAreas8f_0e2448(int a, int b, float x, float z);
-    void CourseAreas8f_0e2f9c(int area, int *out, float *at, float x, float z);
-    int m0;
-};
+typedef ::CamSway CamSway;
+typedef ::CourseAreas CourseAreas;
 struct MapMgr {
-    CourseAreas *Areas() { return &m12240; }
-    char m0[12240];
-    CourseAreas m12240;
-};
-
-/* The camera sway (src/race/CamSway.cpp). */
-struct CamSway {
-    void f_0f3f30();
-    void f_0f411c(float t);
-    char m0[196];
-    float m196;   /* the sway */
-    float m200;
+    CourseAreas *Areas() { return &areas; }
+    char p0[12240];
+    CourseAreas areas;
 };
 
 /* A 3x4 matrix. */
@@ -161,16 +164,16 @@ struct Rot {
 }
 
 extern "C" {
-CamCtrl::Rot f_0825dc(CamCtrl::Vec4 v);
-void f_09f92c(CamCtrl::M34 *m, const CamCtrl::Rot &e);
+CamCtrl::Rot DirectionToEuler(CamCtrl::Vec4 v);
+void _ZN5Mat34C1ERK5Euler(CamCtrl::M34 *m, const CamCtrl::Rot &e);
 CamCtrl::M34 *Mat3Mul(CamCtrl::M34 *d, const CamCtrl::M34 *a, const CamCtrl::M34 *b);
-void f_0a4160(CamCtrl::Vec4 *o, const CamCtrl::M34 *m, int order);
+void Mat34ToEulerDup(CamCtrl::Vec4 *o, const CamCtrl::M34 *m, int order);
 }
 
 /* The time scale, pi and the sway's least amplitude. */
-extern float D_1d5d98;
-extern float D_1d5d90;
-extern float D_1d5db4;
+extern float g_camTimeScale;
+extern float g_pi;
+extern float g_scenerySwayLeast;
 
 namespace CamCtrl {
 
@@ -178,7 +181,7 @@ namespace CamCtrl {
 inline M34 FromRot(const Rot &e)
 {
     M34 m;
-    f_09f92c(&m, e);
+    _ZN5Mat34C1ERK5Euler(&m, e);
     return m;
 }
 
@@ -208,7 +211,7 @@ inline float Lerp(float a, float b, float t)
 extern CamCtrl::MapMgr g_mapManager;
 
 extern "C" {
-void f_0823f0(int n, CamCtrl::SView *v);
+void SetLensSetting(int n, CamCtrl::SView *v);
 float TanRational(float a);
 }
 
@@ -219,10 +222,10 @@ public:
     virtual ~CCamScenery() {}
     virtual void Set(const CamParam *p);
     virtual void Reset();
-    virtual void f_07f5e0(int *arg);
-    virtual void f_07f5e8();
-    virtual void f_07f5f0() {}
-    virtual void f_07f5f8();
+    virtual void Start(int *arg);
+    virtual void ApplyToView();
+    virtual void Step() {}
+    virtual void Stop();
 
     SView *View() { return (SView *)param.v[0]; }
 
@@ -230,8 +233,8 @@ public:
     SPoint *cur;
     CamSway sway;
     CamSway sway2;
-    int m444;
-    float m448;
+    int moveFrame;
+    float coursePos;
 };
 
 /* @implements 0x0f4a68 us _ZN7CamCtrl11CCamScenery3SetEPKNS_8CamParamE
@@ -250,7 +253,7 @@ void CCamScenery::Reset()
     CCamProto::Reset();
 }
 
-/* @draft 0x0f4ac4 us _ZN7CamCtrl11CCamScenery8f_07f5e0EPi
+/* @draft 0x0f4ac4 us _ZN7CamCtrl11CCamScenery5StartEPi
    WHAT IT DOES: Starts the camera at point *arg: marks the view, resets both sways and runs
    the first ahead by 50, puts lens setting 5 on the view, places it at the point with the
    point's lens angle (and its scale), aims it at the point's target, finds the course area
@@ -259,53 +262,53 @@ void CCamScenery::Reset()
    Remaining difference: allocation of the map manager's area pointer. Retail builds it in the
    sway pointer's saved register (its high half in the sway step call's slot) and the view in
    s1; here it gets s1 and the view s0. The code is otherwise the same.
-   2026-11-16: retail's lui s0 sits in the f_0f411c jal slot after move a0,s0, so the area
+   2026-11-16: retail's lui s0 sits in the Step jal slot after move a0,s0, so the area
    pointer's high half is set before that call in retail's RTL and shares s0 with &sway.
-   Tried the areas line above sway.f_0f411c(50.0f): 57 words (the whole pointer is live
+   Tried the areas line above sway.Step(50.0f): 57 words (the whole pointer is live
    across the call and takes a new saved register); reverted. */
-void CCamScenery::f_07f5e0(int *arg)
+void CCamScenery::Start(int *arg)
 {
     SView *v = View();
-    v->m668 = 1;
-    v->m672 = 0;
-    sway.f_0f3f30();
-    sway2.f_0f3f30();
-    sway.f_0f411c(50.0f);
+    v->lens = 1;
+    v->firstPerson = 0;
+    sway.SetDefault();
+    sway2.SetDefault();
+    sway.Step(50.0f);
     cur = &table[*arg];
     CourseAreas *areas = g_mapManager.Areas();
-    f_0823f0(5, View());
+    SetLensSetting(5, View());
     SPoint *e = cur;
     SView *w = View();
     w->pos.x = e->pos.x;
     w->pos.y = e->pos.y;
     w->pos.z = e->pos.z;
-    w->m480 = e->fov * 0.5f * 0.5f;
-    w->m496 = 1.0f / TanRational(w->m480);
+    w->halfFov = e->fov * 0.5f * 0.5f;
+    w->lensScale = 1.0f / TanRational(w->halfFov);
     SPoint *f = cur;
     SView *u = View();
     SCar *car = (SCar *)param.v[2];
-    u->m608.x = f->at.x;
-    u->m608.y = f->at.y;
-    u->m608.z = f->at.z;
-    int d = (int)car->m2144;
+    u->lookAngles.x = f->at.x;
+    u->lookAngles.y = f->at.y;
+    u->lookAngles.z = f->at.z;
+    int d = (int)car->courseDistance;
     int lo = d - 1000;
     int hi = d + 1000;
-    lo = areas->CourseAreas8f_0e2690(lo);
-    hi = areas->CourseAreas8f_0e2690(hi);
-    m448 = areas->CourseAreas8f_0e2448(lo, hi, cur->pos.x, cur->pos.z);
+    lo = areas->WrapIndex(lo);
+    hi = areas->WrapIndex(hi);
+    coursePos = areas->FindNearestPointBetween(lo, hi, cur->pos.x, cur->pos.z);
     SView *t = View();
     SView *o = (SView *)param.v[1];
-    t->m664 = 1;
-    t->m488 = 3500.0f;
-    m444 = 0;
-    t->m660 = 5;
+    t->cameraCut = 1;
+    t->nearDistance = 3500.0f;
+    moveFrame = 0;
+    t->cameraMode = 5;
     if (o)
-        o->m660 = -1;
+        o->cameraMode = -1;
     t->m736 = 0;
-    t->m712 = cur->m120;
+    t->m712 = cur->lensParam;
 }
 
-/* @draft 0x0f4c7c us _ZN7CamCtrl11CCamScenery8f_07f5e8Ev
+/* @draft 0x0f4c7c us _ZN7CamCtrl11CCamScenery11ApplyToViewEv
    WHAT IT DOES: Steps the camera by 5 frames along the point's timed move: the share of the
    move done (eased in over the accel frames, linear while cruising, eased out over the decel
    frames) places the eye between the point's two positions, its target between the two
@@ -313,41 +316,36 @@ void CCamScenery::f_07f5e0(int *arg)
    by the two sways (stronger while moving) and turned by the point's fixed angles, the eye is
    kept (or the point's base eye), the view's distance is the car's (or the point's), and the
    course area under the eye is updated.
-   Remaining difference: retail keeps the not-started case as the fall-through and moves the
-   ramp's four arms after the epilogue; here ce2 (find_if_case_1) hoists the not-started
-   arm's zero into the test block and inverts the branch, so the ramp falls through and every
-   later word is displaced. The frame is 16 bytes larger, and retail reloads the eye's y and z
-   from the stack after storing the view's x (the eye local may alias the view there); the
-   call sequence, the matrix products and their copy loops, and the tail match. */
-void CCamScenery::f_07f5e8()
+   HOW: the share and the ramp both start at zero (retail's mtc1 zero and mov.s before the
+   first test), so the not-started case sets nothing. */
+void CCamScenery::ApplyToView()
 {
-    float k = 0.0f;
-    float f;
-    m444 += 5;
+    float f = 0.0f;
+    float k = f;
+    moveFrame += 5;
     SPoint *e = cur;
     float total = (float)(e->accel + e->decel) * 0.5f + (float)e->cruise;
-    if (m444 <= e->start) {
-        f = 0.0f;
-    } else if (m444 <= e->start + e->accel) {
-        k = (float)(m444 - e->start) / (float)e->accel;
+    if (moveFrame <= e->start) {
+    } else if (moveFrame <= e->start + e->accel) {
+        k = (float)(moveFrame - e->start) / (float)e->accel;
         f = k * k * 0.5f * (float)e->accel / total;
-    } else if (m444 <= e->start + e->accel + e->cruise) {
-        f = (float)(m444 - e->start - e->accel) / (float)e->cruise;
+    } else if (moveFrame <= e->start + e->accel + e->cruise) {
+        f = (float)(moveFrame - e->start - e->accel) / (float)e->cruise;
         k = 1.0f;
         f = ((float)e->accel * 0.5f + f * (float)e->cruise) / total;
-    } else if (m444 <= e->start + e->accel + e->cruise + e->decel) {
-        float u = (float)(m444 - e->start - e->accel - e->cruise) / (float)e->decel;
+    } else if (moveFrame <= e->start + e->accel + e->cruise + e->decel) {
+        float u = (float)(moveFrame - e->start - e->accel - e->cruise) / (float)e->decel;
         k = 1.0f - u;
         f = ((float)e->accel * 0.5f + (float)e->cruise +
              (float)e->decel * 0.5f * (1.0f - k * k)) / total;
     } else {
         f = 1.0f;
     }
-    float *sw = &sway2.m196;
+    float *sw = &sway2.swayX;
     SView *v = View();
-    float amp = D_1d5db4 + (1.0f - D_1d5db4) * k;
-    v->m480 = Lerp(e->fov, e->fov1, f) * 0.5f * 0.5f;
-    v->m496 = 1.0f / TanRational(v->m480);
+    float amp = g_scenerySwayLeast + (1.0f - g_scenerySwayLeast) * k;
+    v->halfFov = Lerp(e->fov, e->fov1, f) * 0.5f * 0.5f;
+    v->lensScale = 1.0f / TanRational(v->halfFov);
     SPoint *c = cur;
     SView *u = View();
     Vec4 p;
@@ -362,13 +360,13 @@ void CCamScenery::f_07f5e8()
     d.x -= p.x;
     d.y -= p.y;
     d.z -= p.z;
-    Rot r = f_0825dc(d);
+    Rot r = DirectionToEuler(d);
     M34 m = FromRot(r);
-    sway2.f_0f411c(cur->m80 * D_1d5d98);
-    r.r[0] = Rad(amp * cur->m88 * sway2.m196 * 16.0f * D_1d5d90 * 3.0517578125e-05f);
-    r.r[1] = Rad(amp * cur->m84 * sw[1] * 16.0f * D_1d5d90 * 3.0517578125e-05f);
-    sway.f_0f411c(cur->m80 * D_1d5d98);
-    r.r[2] = Rad(amp * cur->m92 * sway.m196 * 16.0f * D_1d5d90 * 3.0517578125e-05f);
+    sway2.Step(cur->swayRate * g_camTimeScale);
+    r.r[0] = Rad(amp * cur->swayX * sway2.swayX * 16.0f * g_pi * 3.0517578125e-05f);
+    r.r[1] = Rad(amp * cur->swayY * sw[1] * 16.0f * g_pi * 3.0517578125e-05f);
+    sway.Step(cur->swayRate * g_camTimeScale);
+    r.r[2] = Rad(amp * cur->swayZ * sway.swayX * 16.0f * g_pi * 3.0517578125e-05f);
     m = Mul(m, FromRot(r));
     r.r[0] = Rad(cur->ang[0]);
     r.r[1] = Rad(cur->ang[1]);
@@ -376,35 +374,35 @@ void CCamScenery::f_07f5e8()
     m = Mul(m, FromRot(r));
     Vec4 out;
     SView *w = View();
-    f_0a4160(&out, &m, 4);
+    Mat34ToEulerDup(&out, &m, 4);
     SPoint *g = cur;
-    w->m608.x = out.x;
-    w->m608.y = out.y;
-    w->m608.z = out.z;
+    w->lookAngles.x = out.x;
+    w->lookAngles.y = out.y;
+    w->lookAngles.z = out.z;
     SView *t = View();
     if (g->base.x == 0.0f) {
-        t->m688 = t->eye;
+        t->eyeKept = t->eye;
     } else {
-        t->m688.x = g->base.x;
-        t->m688.y = g->base.y;
-        t->m688.z = g->base.z;
+        t->eyeKept.x = g->base.x;
+        t->eyeKept.y = g->base.y;
+        t->eyeKept.z = g->base.z;
     }
     SCar *car = (SCar *)param.v[2];
-    if (g->m96 == 0.0f)
-        t->m704 = car->m2144;
+    if (g->coursePos == 0.0f)
+        t->coursePos = car->courseDistance;
     else
-        t->m704 = g->m96;
-    t->m572 = car->m2212 + 1;
-    t->m708 = t->m480 + t->m480;
+        t->coursePos = g->coursePos;
+    t->lapsDone = car->lapsDone + 1;
+    t->fov = t->halfFov + t->halfFov;
     {
         int area[2];
-        g_mapManager.Areas()->CourseAreas8f_0e2f9c((int)m448, area, &m448, p.x, p.z);
+        g_mapManager.Areas()->ProjectOnRoad((int)coursePos, area, &coursePos, p.x, p.z);
     }
 }
 
-/* @implements 0x0f525c us _ZN7CamCtrl11CCamScenery8f_07f5f8Ev
+/* @implements 0x0f525c us _ZN7CamCtrl11CCamScenery4StopEv
    WHAT IT DOES: Stops the camera: nothing to do. */
-void CCamScenery::f_07f5f8()
+void CCamScenery::Stop()
 {
 }
 
@@ -413,7 +411,7 @@ void CCamScenery::f_07f5f8()
    base vtable. */
 /* @implements 0x0f5274 us _ZN7CamCtrl11CCamSceneryD0Ev
    WHAT IT DOES: Deleting destructor: restores the base vtable and frees the object. */
-/* @implements 0x0f529c us _ZN7CamCtrl11CCamScenery8f_07f5f0Ev
+/* @implements 0x0f529c us _ZN7CamCtrl11CCamScenery4StepEv
    WHAT IT DOES: Shows the camera: nothing to do (inline, emitted with the vtable). */
 
 }

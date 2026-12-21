@@ -7,9 +7,9 @@
 struct CamSway {
     void SetDefault();
     void Step(float t);
-    char m0[196];
-    float m196;   /* the sway */
-    float m200;
+    char p0[196];
+    float swayX;
+    float swayY;
 };
 
 namespace CamCtrl {
@@ -20,7 +20,9 @@ struct CamParam {
     OView *view;
     OView *prev;
     OCar *car;
-    int v3, v4, v5;
+    OCar **cars;
+    int carCount;
+    int kind;
 };
 
 class CCamProto {
@@ -62,14 +64,14 @@ struct M34 {
 /* A car as the camera reads it. */
 struct OCar {
     char p0[144];
-    float posv[4];    /* 144, the position */
-    Vec4 m160;        /* the velocity */
+    float pos[4];    /* 144, the position */
+    Vec4 velocity;        /* the velocity */
     char p176[32];
     float q[4];       /* 208, the orientation */
     char p224[1920];
-    float m2144;
+    float courseDistance;
     char p2148[64];
-    int m2212;        /* the car's setting */
+    int lapsDone;        /* the car's setting */
 };
 
 /* A mount point (32 bytes): its place on the car, its turn, its lens and whether it sways. */
@@ -78,33 +80,33 @@ struct OPoint {
     float ang[3];
     float fov;
     short lens;
-    short m30;
+    short sways;
 };
 
 /* The view the camera drives. */
 struct OView {
     Vec4 eye;
     char p16[464];
-    float m480;   /* lens angle */
+    float halfFov;   /* lens angle */
     char p484[4];
-    float m488;   /* far distance */
+    float nearDistance;   /* far distance */
     char p492[4];
-    float m496;   /* lens scale */
+    float lensScale;   /* lens scale */
     char p500[72];
-    int m572;
+    int lapsDone;
     char p576[32];
-    float m608, m612, m616;
+    float angleX, angleY, angleZ;
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    Vec4 m688;    /* the eye, kept */
-    float m704;
-    float m708;
+    Vec4 eyeKept;    /* the eye, kept */
+    float coursePos;
+    float fov;
     char p712[32];
-    float m744;
+    float followDistance;
 };
 
 typedef ::CamSway CamSway;
@@ -120,8 +122,8 @@ void SetLensSetting(int n, CamCtrl::OView *v);
 float TanRational(float a);
 void WrapAngleSplitTurn(CamCtrl::Angle *);
 void QuatRotateVector(CamCtrl::Vec4 *o, void *q, CamCtrl::Vec4 *v);
-void f_09ff44(CamCtrl::M34 *m);
-void f_0a082c(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
+CamCtrl::M34 *_ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
+CamCtrl::M34 *_ZN5Mat3411RotatePlaneE5Angleii(CamCtrl::M34 *m, CamCtrl::Angle a, int i, int j);
 void QuatToMat34(CamCtrl::M34 *m, void *q);
 void MulMat44Mat44Mat44ColRow3(CamCtrl::M34 *o, CamCtrl::M34 *a, CamCtrl::M34 *b);
 void Mat34ToEulerDup(CamCtrl::Vec4 *o, CamCtrl::M34 *m, int n);
@@ -131,8 +133,8 @@ float Vec3LengthInl(const void *v);
 /* The time scale, the degree, the sway speed and the sway unit. */
 extern float g_camTimeScale;
 extern float g_degToRad;
-extern float D_1d5da8;
-extern float D_1d5db0;
+extern float g_onBoardSwaySpeed;
+extern float g_onBoardSwayAmplitude;
 /* Run time units per frame. */
 extern float g_speedUnitFactor;
 
@@ -185,7 +187,7 @@ public:
     int m48;
     OPoint *cur;
     CamSway sway;
-    float m260;
+    float peakSway;   /* the strongest sway reached since the start */
 };
 
 /* @implements 0x0f42f8 us _ZN7CamCtrl11CCamOnBoard3SetEPKNS_8CamParamE
@@ -206,7 +208,7 @@ void CCamOnBoard::Reset()
    WHAT IT DOES: Starts the camera at mount point *arg: resets the sway, puts the point's lens
    on the view (lens setting 3), notes the car's position, sets the point's lens angle (and
    its scale) and a far distance of 300, numbers the view's setting after the point, clears
-   the zoom and marks the previous camera's view.
+   the peak sway and marks the previous camera's view.
    The camera parameter block holds typed pointers (view, previous view, car): the load of the
    previous view then does not alias the int store at +660, so it is not ordered after it. */
 void CCamOnBoard::Start(int *arg)
@@ -214,23 +216,23 @@ void CCamOnBoard::Start(int *arg)
     cur = &g_onBoardMounts[*arg];
     sway.SetDefault();
     OView *v = View();
-    v->m672 = 1;
-    v->m668 = cur->lens;
+    v->firstPerson = 1;
+    v->lens = cur->lens;
     SetLensSetting(3, v);
-    Vec4 *pp = (Vec4 *)param.car->posv;
+    Vec4 *pp = (Vec4 *)param.car->pos;
     OPoint *e = cur;
     OView *w = View();
     startPos = *pp;
-    w->m480 = e->fov * 0.5f;
-    w->m496 = 1.0f / TanRational(w->m480);
+    w->halfFov = e->fov * 0.5f;
+    w->lensScale = 1.0f / TanRational(w->halfFov);
     OView *t = View();
-    t->m664 = 1;
-    t->m488 = 300.0f;
+    t->cameraCut = 1;
+    t->nearDistance = 300.0f;
     OView *o = param.prev;
-    t->m660 = ((*arg + 1) << 16) | 3;
-    m260 = 0;
+    t->cameraMode = ((*arg + 1) << 16) | 3;
+    peakSway = 0;
     if (o)
-        o->m660 = -1;
+        o->cameraMode = -1;
 }
 
 /* @draft 0x0f4444 us _ZN7CamCtrl11CCamOnBoard11ApplyToViewEv
@@ -240,7 +242,7 @@ void CCamOnBoard::Start(int *arg)
    two tuning speeds, never easing off once reached) and then by the car's orientation. It
    notes the eye, sets the lens setting, the look angles, the car's setting, the eye (and its
    kept copy), the car's distance and twice the lens angle.
-   Remaining difference (35 of 222 words): the car position is a float array (posv): with named Vec4
+   Remaining difference (35 of 222 words): the car position is a float array (pos): with named Vec4
    fields the car loads hoist (nonoverlapping_component_refs_p frees them) where retail adds the
    position to the eye one component at a time through the stack; with the array that part and the
    mount point's x, y, z load order match retail (52 -> 35 words). What is left: the three reloads of
@@ -255,50 +257,50 @@ void CCamOnBoard::ApplyToView()
     QuatRotateVector(&t, Car()->q, &eye);
     eye = t;
     OCar *c = Car();
-    eye.x += c->posv[0];
-    eye.y += c->posv[1];
-    eye.z += c->posv[2];
-    if (cur->m30 != 0) {
-        a = Vec3LengthInl(&c->m160) - g_onBoardMinSwaySpeed;
+    eye.x += c->pos[0];
+    eye.y += c->pos[1];
+    eye.z += c->pos[2];
+    if (cur->sways != 0) {
+        a = Vec3LengthInl(&c->velocity) - g_onBoardMinSwaySpeed;
         if (a < 0.0f) {
             a = 0.0f;
         } else {
             a = a / (g_onBoardMaxSwaySpeed - g_onBoardMinSwaySpeed);
             if (1.0f < a)
                 a = 1.0f;
-            if (m260 < a)
-                m260 = a;
+            if (peakSway < a)
+                peakSway = a;
         }
-        sway.Step(a * D_1d5da8 * g_camTimeScale * 60.0f);
-        float k = (a + 0.01f) * 3.14159274f * D_1d5db0;
-        a = k * 1.2f * sway.m196;
-        b = k * 0.6f * sway.m200;
+        sway.Step(a * g_onBoardSwaySpeed * g_camTimeScale * 60.0f);
+        float k = (a + 0.01f) * 3.14159274f * g_onBoardSwayAmplitude;
+        a = k * 1.2f * sway.swayX;
+        b = k * 0.6f * sway.swayY;
     }
     M34 m;
-    f_09ff44(&m);
-    f_0a082c(&m, Rad(cur->ang[2]).a, 0, 1);
-    f_0a082c(&m, Rad(a + cur->ang[0]).a, 1, 2);
-    f_0a082c(&m, Rad(b + cur->ang[1]).a, 2, 0);
+    _ZN5Mat3411SetIdentityEv(&m);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(cur->ang[2]).a, 0, 1);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(a + cur->ang[0]).a, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(b + cur->ang[1]).a, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     OView *v = View();
-    v->m672 = 1;
-    v->m668 = cur->lens;
+    v->firstPerson = 1;
+    v->lens = cur->lens;
     startPos = eye;
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
-    v->m608 = out.x;
-    v->m612 = out.y;
-    v->m616 = out.z;
+    v->angleX = out.x;
+    v->angleY = out.y;
+    v->angleZ = out.z;
     OView *w = View();
     OCar *d = Car();
-    w->m572 = d->m2212;
+    w->lapsDone = d->lapsDone;
     w->eye.x = eye.x;
     w->eye.y = eye.y;
     w->eye.z = eye.z;
-    w->m688 = w->eye;
-    w->m704 = d->m2144;
-    w->m708 = w->m480 + w->m480;
-    w->m744 = d->m2144;
+    w->eyeKept = w->eye;
+    w->coursePos = d->courseDistance;
+    w->fov = w->halfFov + w->halfFov;
+    w->followDistance = d->courseDistance;
 }
 
 /* @implements 0x0f47bc us _ZN7CamCtrl11CCamOnBoard4StopEv

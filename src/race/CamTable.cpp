@@ -5,7 +5,7 @@
 extern "C" void *memset(void *, int, unsigned int);
 
 /* Degrees to radians. */
-extern float D_1d5da4;
+extern float g_degToRad;
 
 /* A camera lens setting (52 bytes). */
 struct CamLens {
@@ -27,11 +27,11 @@ struct CamLens {
 /* The parts of a replay camera that a lens sets. */
 struct CamView {
     char p0[480];
-    float fov;
+    float halfFov;
     char p484[12];
-    float zoom;
+    float lensScale;
     char p500[168];
-    int m668;
+    int lens;
     char p672[4];
     int m676;
     char p680[32];
@@ -46,17 +46,17 @@ struct CamView {
 
 extern "C" float TanRational(float);
 
-extern CamLens D_241580[9];
+extern CamLens g_lensSettings[9];
 
-/* @implements 0x0823f0 us f_0823f0
+/* @implements 0x0823f0 us SetLensSetting
    WHAT IT DOES: Puts lens setting n on a camera: half the field of view and its zoom (one
    over its tangent), and the lens's other parameters. */
-void f_0823f0(int n, CamView *__restrict v)
+extern "C" void SetLensSetting(int n, CamView *__restrict v)
 {
-    CamLens *l = &D_241580[n];
+    CamLens *l = &g_lensSettings[n];
     v->m676 = 0;
-    v->fov = l->fov * 0.5f;
-    float zoom = 1.0f / TanRational(v->fov);
+    v->halfFov = l->fov * 0.5f;
+    float zoom = 1.0f / TanRational(v->halfFov);
     float a4 = l->m4;
     int a12 = l->m12;
     int a48 = l->m48;
@@ -71,53 +71,54 @@ void f_0823f0(int n, CamView *__restrict v)
     v->m720 = a48;
     v->m724 = a16;
     v->m728 = a24;
-    v->m668 = a28;
+    v->lens = a28;
     v->m732 = a44;
-    v->zoom = zoom;
+    v->lensScale = zoom;
 }
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
-    float f_0e27f8(float x, float z);
+    float GetGroundHeight(float x, float z);
 };
 struct MapMgr {
-    CourseAreas *Areas() { return &m12240; }
-    char m0[12240];
-    CourseAreas m12240;
+    CourseAreas *Areas() { return &areas; }
+    char p0[12240];
+    CourseAreas areas;
 };
 extern MapMgr g_mapManager;
 
 /* The wall hit tester. */
-extern char D_241478[];
-extern "C" int f_0b1bc0(void *hit, int area, float x, float z);
-extern "C" int f_0b20d8(void *hit, float *pos, int a, float *out, float r);
+struct PlaneList;
+extern PlaneList g_cameraWalls;
+int CollectPlanes(PlaneList *hit, int area, float x, float z);
+extern "C" int PushOffPlanes(PlaneList *hit, float *pos, int a, float *out, float r);
 
 /* The debug text buffer. */
-extern char D_24517c[];
+extern char g_debugText[];
 
-/* @implements 0x0828c4 us f_0828c4
+/* @implements 0x0828c4 us _Z14DebugPrintLinePciPKcz
    WHAT IT DOES: Debug text output (compiled out). */
-inline void f_0828c4(char *buf, int line, const char *fmt, ...)
+inline void DebugPrintLine(char *buf, int line, const char *fmt, ...)
 {
 }
 
-/* @implements 0x08249c us f_08249c
+/* @implements 0x08249c us _Z18KeepCameraOffWallsPfiiS_
    WHAT IT DOES: Tests a camera position against the walls within 100 units (the corrected
    position goes to out) and keeps the camera at least 100 units above the ground. Returns
    the wall test's result. */
-int f_08249c(float *pos, int a, int area, float *out)
+int KeepCameraOffWalls(float *pos, int a, int area, float *out)
 {
     int hit;
     float g;
-    f_0b1bc0(D_241478, area, pos[0], pos[2]);
-    hit = f_0b20d8(D_241478, pos, a, out, 100.0f);
-    g = g_mapManager.Areas()->f_0e27f8(pos[0], pos[2]);
+    CollectPlanes(&g_cameraWalls, area, pos[0], pos[2]);
+    hit = PushOffPlanes(&g_cameraWalls, pos, a, out, 100.0f);
+    g = g_mapManager.Areas()->GetGroundHeight(pos[0], pos[2]);
     if (pos[1] + 100.0f < g)
         out[1] = g + 100.0f;
     else
         out[1] = 0;
     if (hit)
-        f_0828c4(D_24517c, 8, "HIT HIT HIT!!!!\n");
+        DebugPrintLine(g_debugText, 8, "HIT HIT HIT!!!!\n");
     return hit;
 }
 
@@ -129,9 +130,9 @@ struct Ramp {
     float lo;
 };
 
-/* @implements 0x082588 us f_082588
+/* @implements 0x082588 us _Z8ReadRampP4Rampf
    WHAT IT DOES: Reads a ramp at x. */
-float f_082588(Ramp *r, float x)
+float ReadRamp(Ramp *r, float x)
 {
     if (x <= r->lo)
         return r->loVal;
@@ -148,8 +149,8 @@ union Angle {
 
 extern "C" {
 void WrapAngleSplitTurn(Angle *);
-float f_09a9dc(float, float);
-void f_09b394(Angle, float *, float *);
+float Atan2Poly(float, float);
+void Rotate2D(Angle, float *, float *);
 }
 
 /* An angle wrapped into range. */
@@ -173,40 +174,35 @@ struct Vec4 {
     float x, y, z, w;
 };
 
-/* @draft 0x0825dc us f_0825dc
-   REMAINING DIFFERENCE: retail holds &v.z in a third saved register from after the first
-   wrap call and schedules the result stores later (320 against 308 bytes); the call
-   sequence and the by-value copy of the direction match. Here z = &p->z folds to sp+8 at
-   the call (a frame address, rematerialised); retail's z = s1+8 is built from p's register,
-   so in retail z is not a frame-address equivalence.
+/* @draft 0x0825dc us DirectionToEuler
    WHAT IT DOES: The rotation (order 4) that turns the forward axis to the direction v: the
    yaw from its x and z, then the pitch from its height after undoing the yaw. */
-Rot f_0825dc(Vec4 v)
+extern "C" Rot DirectionToEuler(Vec4 v)
 {
     Vec4 *p = &v;
-    float *z = &p->z;
     Rot r;
     r.r[0] = Rad(0);
     r.r[1] = Rad(0);
     r.r[2] = Rad(0);
     r.order = 4;
-    r.r[1] = Rad(f_09a9dc(-p->x, -p->z));
-    f_09b394(Rad(-r.r[1].a.f).a, z, &p->x);
-    r.r[0] = Rad(f_09a9dc(p->y, -p->z));
+    float *z = &p->z;
+    r.r[1] = Rad(Atan2Poly(-p->x, -p->z));
+    Rotate2D(Rad(-r.r[1].a.f).a, z, &p->x);
+    r.r[0] = Rad(Atan2Poly(p->y, -p->z));
     r.r[2] = Rad(0);
     return r;
 }
 
 /* The lens settings. */
-CamLens D_241580[9] = {
-    {D_1d5da4 * 27.5f, 1.0f, 1.0f, 0, 0, 0, 0, 0, 1.0f, -1, 1.0f, 0, 0},
-    {D_1d5da4 * 30.0f, 1.0f, 1.0f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 1, 1},
-    {D_1d5da4 * 15.0f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
-    {D_1d5da4 * 27.5f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
-    {D_1d5da4 * 27.5f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
-    {D_1d5da4 * 27.5f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
-    {D_1d5da4 * 27.5f, 0, 0, 0, 0, 0, 0, 0, 1.0f, -1, 1.0f, 0, 0},
-    {D_1d5da4 * 30.0f, 1.0f, 1.0f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 1, 1},
+CamLens g_lensSettings[9] = {
+    {g_degToRad * 27.5f, 1.0f, 1.0f, 0, 0, 0, 0, 0, 1.0f, -1, 1.0f, 0, 0},
+    {g_degToRad * 30.0f, 1.0f, 1.0f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 1, 1},
+    {g_degToRad * 15.0f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
+    {g_degToRad * 27.5f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
+    {g_degToRad * 27.5f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
+    {g_degToRad * 27.5f, 0.5f, 0.5f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 0, 0},
+    {g_degToRad * 27.5f, 0, 0, 0, 0, 0, 0, 0, 1.0f, -1, 1.0f, 0, 0},
+    {g_degToRad * 30.0f, 1.0f, 1.0f, 0, 0, 0, 0, 1, 1.0f, -1, 1.0f, 1, 1},
 };
 
 /* @implements 0x08271c us __static_initialization_and_destruction_0

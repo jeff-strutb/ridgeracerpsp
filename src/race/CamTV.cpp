@@ -92,13 +92,33 @@ static inline Vec4 operator-(const Vec4 &a, const Vec4 &b)
     return r;
 }
 
+/* The same with the other point given by its coordinates. */
+static inline Vec4 Minus(const Vec4 &a, float x, float y, float z)
+{
+    Vec4 r;
+    r.x = a.x - x;
+    r.y = a.y - y;
+    r.z = a.z - z;
+    r.w = 1.0f;
+    return r;
+}
+static inline Vec4 Plus(const Vec4 &a, float x, float y, float z)
+{
+    Vec4 r;
+    r.x = a.x + x;
+    r.y = a.y + y;
+    r.z = a.z + z;
+    r.w = 1.0f;
+    return r;
+}
+
 /* A car's replay camera data. */
 struct TVCar {
     char p0[12];
     float m12;
     float pos;
     char p20[64];
-    int m84;
+    int lapsDone;
 };
 struct TVOwner {
     char p0[144];
@@ -253,31 +273,31 @@ struct Rad {
 struct TVView {
     float px, py, pz;
     char p12[468];
-    float fov;
-    float m484;
-    float m488;
+    float halfFov;
+    float aspect;
+    float nearDistance;
     char p492[4];
-    float zoom;
+    float lensScale;
     char p500[72];
-    int m572;
+    int lapsDone;
     char p576[32];
-    float m608, m612, m616;
+    float angleX, angleY, angleZ;
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    float m688, m692, m696;
+    float keptX, keptY, keptZ;
     char p700[4];
-    float m704;
-    float m708;
+    float coursePos;
+    float fov;
     float m712;
     int m716;
     char p720[16];
     float m736;
     int m740;
-    float m744;
+    float followDistance;
 };
 
 class CCamTV : public CCamProto {
@@ -335,12 +355,12 @@ public:
     float coursePos;
     float m520;
     float m524;
-    float m528;
-    float m532;
+    float fullFov;
+    float shotCoursePos;
     int m536;
     int m540;
     int lapsWrapped;
-    int m548;
+    int cut;
     char p552[4];
     int m556;
     int m560;
@@ -413,8 +433,8 @@ void CCamTV::Set(const CamParam *cp)
     shotData = p->cameraData;
     car = &((TVOwner *)param.v[2])->car;
     coursePos = car->pos;
-    m532 = car->pos;
-    lapsWrapped = car->m84;
+    shotCoursePos = car->pos;
+    lapsWrapped = car->lapsDone;
     frames = 0;
     s = SearchTVCameraData();
     shot = s;
@@ -460,7 +480,7 @@ void CCamTV::Set(const CamParam *cp)
     b = pos + 1000;
     a = areas->WrapIndex(a);
     b = areas->WrapIndex(b);
-    m532 = (float)areas->FindNearestPointBetween(a, b, shotPos.x, shotPos.z);
+    shotCoursePos = (float)areas->FindNearestPointBetween(a, b, shotPos.x, shotPos.z);
 }
 
 /* @implements 0x07f818 us _ZN7CamCtrl6CCamTV5ResetEv
@@ -866,16 +886,15 @@ void CCamTV::StepLookBlend()
 }
 
 /* @draft 0x0808d0 us _ZN7CamCtrl6CCamTV8StepZoomEv
-   Remaining difference: only the aim blend's addressing (one word longer): retail reads
-   624.y/z through a pointer to 624 but 640 straight from this; here the operators' two
-   references to 640 are merged by cse into a second pointer register.
    WHAT IT DOES: Runs the shot's zoom once its start time comes round (time wrapped by twice
    the period at 736, or at once in the timed mode at 740); otherwise clears the zoom state.
    On its first frame keeps the lens value at 600; a negative frame count restores it.
    Otherwise counts the zoom frame at 604 up by 5 to its end and eases the lens value at 512
    toward half the zoom's value by the eased share (kept at 596). Then counts the blend frame
    at 608 up by 5 to its end and moves the aim at 624 back toward the one at 640 by the eased
-   share; once the blend is over the aim is the one at 640. */
+   share; once the blend is over the aim is the one at 640.
+   HOW: the target's coordinates are passed by value to the sum and the difference, so they are
+   read straight from this while the aim is read through its address. */
 void CCamTV::StepZoom()
 {
     TVZoom *z = &shot->zoom;
@@ -907,8 +926,8 @@ void CCamTV::StepZoom()
                 if (z->blend < blendFrame)
                     blendFrame = z->blend;
                 zoomShare = HalfSineRamp((float)blendFrame / (float)z->blend);
-                Vec4 v = aimDir - aimTarget;
-                aimDir = (1.0f - zoomShare) * v + aimTarget;
+                Vec4 v = Minus(aimDir, aimTarget.x, aimTarget.y, aimTarget.z);
+                aimDir = Plus((1.0f - zoomShare) * v, aimTarget.x, aimTarget.y, aimTarget.z);
             } else {
                 aimDir = aimTarget;
             }
@@ -1152,31 +1171,31 @@ namespace CamCtrl {
 void CCamTV::ApplyToView()
 {
     TVView *v = (TVView *)param.v[0];
-    v->fov = fieldOfView * 0.5f;
-    v->zoom = 1.0f / TanRational(v->fov);
+    v->halfFov = fieldOfView * 0.5f;
+    v->lensScale = 1.0f / TanRational(v->halfFov);
     TVView *w = (TVView *)param.v[0];
     w->px = shotPos.x;
     w->py = shotPos.y;
     w->pz = shotPos.z;
-    w->m608 = aim.x;
-    w->m612 = aim.y;
-    w->m616 = aim.z;
+    w->angleX = aim.x;
+    w->angleY = aim.y;
+    w->angleZ = aim.z;
     coursePos = g_mapManager.Areas()->WrapDistance(coursePos);
     TVView *u = (TVView *)param.v[0];
-    u->m704 = coursePos;
-    u->m688 = look.x;
-    u->m692 = look.y;
-    u->m696 = look.z;
-    u->m572 = lapsWrapped;
+    u->coursePos = coursePos;
+    u->keptX = look.x;
+    u->keptY = look.y;
+    u->keptZ = look.z;
+    u->lapsDone = lapsWrapped;
     u->m716 = m556;
-    u->m708 = m528;
+    u->fov = fullFov;
     u->m740 = shot->m276;
     u->m712 = m520;
-    u->m744 = shot->m288 < 0.0f ? ((TVOwner *)param.v[2])->car.pos : m532;
+    u->followDistance = shot->m288 < 0.0f ? ((TVOwner *)param.v[2])->car.pos : shotCoursePos;
     u->m736 = m524;
-    u->m664 = m548;
+    u->cameraCut = cut;
     if (g_tvLap != 0) {
-        float x = u->fov * 2.0f;
+        float x = u->halfFov * 2.0f;
         float r = g_lensSteps[5].val;
         LensStep *e = g_lensSteps;
         for (int i = 0; i < 6; i++, e++) {
@@ -1190,7 +1209,7 @@ void CCamTV::ApplyToView()
                 break;
             }
         }
-        u->m488 = r * 1000.0f;
+        u->nearDistance = r * 1000.0f;
     }
 }
 
@@ -1200,7 +1219,7 @@ void CCamTV::ApplyToView()
 extern float g_halfTurn;
 extern "C" {
 void Vec3TransformBankE100(CamCtrl::Vec4 *out, CamCtrl::Mat34 *m, CamCtrl::Vec4 *v);
-CamCtrl::Euler f_0825dc(CamCtrl::Vec4 v);
+CamCtrl::Euler DirectionToEuler(CamCtrl::Vec4 v);
 CamCtrl::Mat34 *Mat3Mul(CamCtrl::Mat34 *d, const CamCtrl::Mat34 *a, const CamCtrl::Mat34 *b);
 void Mat34ToEulerDup(CamCtrl::Vec4 *o, const CamCtrl::Mat34 *m, int order);
 }
@@ -1231,9 +1250,9 @@ namespace CamCtrl {
 void CCamTV::Step()
 {
     TVShot *s = SearchTVCameraData();
-    m548 = 0;
+    cut = 0;
     if (s != shot) {
-        m548 = 1;
+        cut = 1;
         if (fixedMode != 0)
             PlaceFixedShot();
         shot = s;
@@ -1302,16 +1321,16 @@ void CCamTV::Step()
     lapsWrapped += n;
     if (g_raceInfo->replay != 0) {
         CourseAreas *areas = g_mapManager.Areas();
-        if (m548 == 1) {
+        if (cut == 1) {
             int pos = (int)car->pos;
             int a = pos - 1000;
             int b = pos + 1000;
             a = areas->WrapIndex(a);
             b = areas->WrapIndex(b);
-            m532 = (float)areas->FindNearestPointBetween(a, b, shotPos.x, shotPos.z);
+            shotCoursePos = (float)areas->FindNearestPointBetween(a, b, shotPos.x, shotPos.z);
         } else {
             float side;
-            areas->ProjectOnRoad((int)m532, &side, &m532, shotPos.x, shotPos.z);
+            areas->ProjectOnRoad((int)shotCoursePos, &side, &shotCoursePos, shotPos.x, shotPos.z);
         }
     }
     StepGlide();
@@ -1353,7 +1372,7 @@ void CCamTV::Step()
              shot->shake[2] * a + z * 1.4f, shot->shake[3] * a + z * 3.0f);
     Vec3TransformBankE100(&r, &sh, &v);
     v = r;
-    Euler e = f_0825dc(v);
+    Euler e = DirectionToEuler(v);
     Mat34 m;
     _ZN5Mat34C1ERK5Euler(&m, e);
     Mat34 t;
@@ -1364,7 +1383,7 @@ void CCamTV::Step()
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
     aim = out;
-    m528 = fieldOfView + shot->m264;
+    fullFov = fieldOfView + shot->m264;
     switch (shot->lookFrom) {
     case 0:
         look = shotPos;
@@ -1399,8 +1418,8 @@ void CCamTV::Step()
 void CCamTV::Start(int *arg)
 {
     TVView *v = (TVView *)param.v[0];
-    v->m668 = 1;
-    v->m672 = 0;
+    v->lens = 1;
+    v->firstPerson = 0;
     SetLensSetting(4, v);
     TVView *w = (TVView *)param.v[0];
     m732 = w->m712;
@@ -1410,11 +1429,11 @@ void CCamTV::Start(int *arg)
     else
         d = g_courseViewDistance * 1000.0f;
     TVView *o = (TVView *)param.v[1];
-    w->m488 = d;
-    w->m664 = 1;
-    w->m660 = 4;
+    w->nearDistance = d;
+    w->cameraCut = 1;
+    w->cameraMode = 4;
     if (o)
-        o->m660 = -1;
+        o->cameraMode = -1;
 }
 
 /* @draft 0x081b10 us _ZN7CamCtrl6CCamTV14PlaceFixedShotEv

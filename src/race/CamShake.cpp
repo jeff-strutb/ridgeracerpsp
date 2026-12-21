@@ -18,7 +18,7 @@ struct ShakeCar {
 };
 
 /* Signed noise samples. */
-extern const signed char D_1aa5f4[256];
+extern const signed char g_shakeNoise[256];
 
 class CCamShake {
 public:
@@ -31,7 +31,7 @@ public:
     void Reset2();
     void Update2();
     void Init(ShakeCar *c);
-    void f_082df8();
+    void Reset();
     void Update();
 
     unsigned char noise;
@@ -59,14 +59,10 @@ void CCamShake::Reset1()
 }
 
 /* @draft 0x082984 us _ZN9CCamShake7Update1Ev
-   REMAINING DIFFERENCE: the noise index registers (retail keeps the next index in a1 and
-   steps it in place before the byte store) and the order of the rumble and noise stores.
-   Post-increments on the member and an int index stepped in place were tried. An int j
-   lets combine fold j + 1 into i + 2; `unsigned char j` keeps j and steps it in place
-   (22 -> 20 words). Left: the index's `andi` is tied to j's register (v1) here, while
-   retail masks into v1 and keeps j unmasked in a1 (so `this` goes to a2).
    WHAT IT DOES: The rumble: zero at low speed, rising to full strength 38.9 units of speed
-   later, times the next two noise samples. */
+   later, times the next two noise samples.
+   HOW: a byte copy of the noise index is stepped after each sample: the sum stays unmasked
+   for the next step and the store, and only the table index is masked (retail a1, v1). */
 void CCamShake::Update1()
 {
     float t = -27.7777996f - car->speed;
@@ -77,12 +73,11 @@ void CCamShake::Update1()
         if (1.0f < t)
             t = 1.0f;
     }
-    int i = noise;
-    unsigned char j = i + 1;
-    float a = D_1aa5f4[i] * 0.0608999953f;
-    float b = D_1aa5f4[j] * 0.0548099987f;
+    unsigned char n = noise;
+    float a = g_shakeNoise[n++] * 0.0608999953f;
+    float b = g_shakeNoise[n++] * 0.0548099987f;
     rumble = t;
-    noise = j + 1;
+    noise = n;
     rumbleX = a * t;
     rumbleY = b * t;
 }
@@ -203,9 +198,9 @@ void CCamShake::Init(ShakeCar *c)
     Reset3();
 }
 
-/* @implements 0x082df8 us _ZN9CCamShake8f_082df8Ev
-   WHAT IT DOES: Nothing. */
-void CCamShake::f_082df8()
+/* @implements 0x082df8 us _ZN9CCamShake5ResetEv
+   WHAT IT DOES: Nothing (the replay's reset calls it with its cameras' Reset). */
+void CCamShake::Reset()
 {
 }
 

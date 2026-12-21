@@ -5,8 +5,17 @@
 
 namespace CamCtrl {
 
+struct DView;
+struct DCar;
+
+/* A camera's parameter block: the view it drives, the previous camera's view, the car. */
 struct CamParam {
-    int v[6];
+    DView *view;
+    DView *prev;
+    DCar *car;
+    struct DCar **cars;
+    int carCount;
+    int kind;
 };
 
 class CCamProto {
@@ -71,16 +80,16 @@ struct Rad {
     }
 };
 
-/* Rotation angles and a zero. */
+/* Rotation angles and their axis order. */
 struct Rot {
     Rad r[3];
-    float w;
+    int order;
     Rot(float x, float y, float z)
     {
         r[0] = Rad(x);
         r[1] = Rad(y);
         r[2] = Rad(z);
-        w = 0;
+        order = 0;
     }
 };
 
@@ -103,7 +112,7 @@ inline M34 Mul(const M34 &a, const M34 &b)
 /* The car's body sizes. */
 struct DBody {
     char p0[448];
-    float m448;   /* height */
+    float height;
 };
 
 /* A position as the car keeps it. */
@@ -118,11 +127,11 @@ struct DCar {
     char p160[48];
     float q[4];       /* 208, the orientation */
     char p224[1920];
-    float m2144;
+    float courseDistance;
     char p2148[64];
-    int m2212;
+    int lapsDone;
     char p2216[5464];
-    DBody *m7680;
+    DBody *body;
 };
 
 /* The screen set up. */
@@ -136,29 +145,29 @@ struct DScreen {
 struct DView {
     DPos eye;
     char p16[464];
-    float m480;    /* lens angle */
-    float m484;
-    float m488;    /* far distance */
-    float m492;
-    float m496;    /* lens scale */
-    int m500, m504, m508, m512, m516;
-    float m520, m524, m528, m532;
+    float halfFov;    /* lens angle */
+    float aspect;
+    float nearDistance;    /* far distance */
+    float farDistance;
+    float lensScale;    /* lens scale */
+    int m500, width, height, screenX, screenY;
+    float halfWidth, halfHeight, m528, m532;
     char p536[36];
-    int m572;
+    int lapsDone;
     char p576[32];
-    Angle m608;
-    float m612, m616;
+    Angle angleX;
+    float angleY, angleZ;
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    DPos m688;     /* the eye, kept */
-    float m704;
-    float m708;
+    DPos eyeKept;     /* the eye, kept */
+    float coursePos;
+    float fov;
     char p712[32];
-    float m744;
+    float followDistance;
 };
 
 }
@@ -183,9 +192,9 @@ public:
     virtual void Start(int *arg);
     virtual void ApplyToView();
 
-    DView *View() { return (DView *)param.v[0]; }
-    DView *Prev() { return (DView *)param.v[1]; }
-    DCar *Car() { return (DCar *)param.v[2]; }
+    DView *View() { return param.view; }
+    DView *Prev() { return param.prev; }
+    DCar *Car() { return param.car; }
 };
 
 class CCamDammyEye3 : public CCamProto {
@@ -194,8 +203,8 @@ public:
     virtual void Start(int *arg);
     virtual void ApplyToView();
 
-    DView *View() { return (DView *)param.v[0]; }
-    DCar *Car() { return (DCar *)param.v[2]; }
+    DView *View() { return param.view; }
+    DCar *Car() { return param.car; }
 };
 
 /* @implements 0x0f35c0 us _ZN7CamCtrl9CCamDammy3SetEPKNS_8CamParamE
@@ -235,13 +244,13 @@ void CCamDammy::Stop()
    previous camera's view's setting, and sets the view's last two flags to 0 and 1. */
 void CCamDammyEye1::Start(int *arg)
 {
-    DView *o = (DView *)param.v[1];
-    DView *v = (DView *)param.v[0];
-    v->m660 = 0;
-    v->m668 = 0;
-    o->m660 = 0;
-    v->m672 = 1;
-    v->m664 = 1;
+    DView *o = param.prev;
+    DView *v = param.view;
+    v->cameraMode = 0;
+    v->lens = 0;
+    o->cameraMode = 0;
+    v->firstPerson = 1;
+    v->cameraCut = 1;
 }
 
 /* @draft 0x0f3634 us _ZN7CamCtrl13CCamDammyEye111ApplyToViewEv
@@ -251,18 +260,14 @@ void CCamDammyEye1::Start(int *arg)
    and the car's setting, speed and the eye position are copied. If a previous view exists,
    it is set up as the mirror of this one (turned half a turn, eye raised by the screen's
    offset) with the screen's lens, aspect, far distance and clip rectangle.
-   Remaining difference: the three residues of the third eye camera's step below (the
-   offset vectors' store order: here the copy passed to the transform is stored first,
-   since only its address is taken and its stores lead to the call; rot.w's zero store
-   before the third angle's reload; the output copy into rot against the m608 store and
-   the lens loads), plus the car setting's load scheduled after the previous view's load
-   (retail loads the setting first; the store into the view is an int store, so the
-   previous view must be read before it in the source, which sched1 then issues first).
-   2026-11-16: residues as recorded for CCamDammyEye3::ApplyToView below; no new lever. */
+   HOW: the parameter block holds typed pointers, so the previous view's load need not come
+   before the int store of the car's laps (retail loads the laps first), and the rotation's
+   fourth word is an int axis order, whose zero does not hold back the third angle's reload.
+   The store order of the two offset vectors is as in CCamDammyEye3::ApplyToView below. */
 void CCamDammyEye1::ApplyToView()
 {
     Vec4 eye;
-    Vec4 ofs(0.0f, Car()->m7680->m448 * 0.9f, -100.0f, 1.0f);
+    Vec4 ofs(0.0f, Car()->body->height * 0.9f, -100.0f, 1.0f);
     Vec4 p(ofs.x, ofs.y + 0.0f, ofs.z, ofs.w);
     Vec4 t;
     QuatRotateVector(&t, &Car()->q, &p);
@@ -286,33 +291,32 @@ void CCamDammyEye1::ApplyToView()
     Mat34ToEulerDup(&out, &m, 4);
     *(Vec4 *)&rot = out;
     DView *v = View();
-    v->m608 = rot.r[0].a;
-    v->m612 = rot.r[1].a.f;
-    v->m616 = rot.r[2].a.f;
+    v->angleX = rot.r[0].a;
+    v->angleY = rot.r[1].a.f;
+    v->angleZ = rot.r[2].a.f;
     v->eye.x = eye.x;
     v->eye.y = eye.y;
     v->eye.z = eye.z;
     float half = 0.5f;
     float lens = 0.9599311f;
     float l = lens * half;
-    v->m480 = l;
-    v->m496 = 1.0f / TanRational(l);
+    v->halfFov = l;
+    v->lensScale = 1.0f / TanRational(l);
     DCar *c = Car();
     DView *w = View();
-    int prev = param.v[1];
-    w->m572 = c->m2212;
-    w->m704 = c->m2144;
-    w->m688.x = eye.x;
-    w->m688.y = eye.y;
-    w->m688.z = eye.z;
-    w->m708 = lens;
-    w->m744 = c->m2144;
-    if (prev) {
-        DView *q = (DView *)prev;
+    w->lapsDone = c->lapsDone;
+    w->coursePos = c->courseDistance;
+    w->eyeKept.x = eye.x;
+    w->eyeKept.y = eye.y;
+    w->eyeKept.z = eye.z;
+    w->fov = lens;
+    w->followDistance = c->courseDistance;
+    DView *q = param.prev;
+    if (q) {
         DScreen *g = &D_23fefc;
-        q->m608.f = w->m608.f + g->m24 / 180.0f * 3.14159f;
-        q->m612 = w->m612 + 3.14159f;
-        q->m616 = -w->m616;
+        q->angleX.f = w->angleX.f + g->m24 / 180.0f * 3.14159f;
+        q->angleY = w->angleY + 3.14159f;
+        q->angleZ = -w->angleZ;
         float lift = g->m40 * 1000.0f;
         DPos a = w->eye;
         DPos b = w->eye;
@@ -321,32 +325,32 @@ void CCamDammyEye1::ApplyToView()
         q->eye.x = a.x;
         q->eye.y = y;
         q->eye.z = d.z;
-        q->m480 = l;
-        q->m496 = 1.0f / TanRational(l);
+        q->halfFov = l;
+        q->lensScale = 1.0f / TanRational(l);
         c = Car();
         q = Prev();
-        q->m572 = c->m2212;
-        q->m704 = c->m2144;
-        q->m744 = c->m2144;
+        q->lapsDone = c->lapsDone;
+        q->coursePos = c->courseDistance;
+        q->followDistance = c->courseDistance;
         d = q->eye;
-        q->m688 = d;
-        q->m484 = (float)g->m12 / (float)g->m16 * g->m44;
-        q->m488 = g->m28 * 1000.0f;
-        q->m492 = g->m32 * 1000.0f;
+        q->eyeKept = d;
+        q->aspect = (float)g->m12 / (float)g->m16 * g->m44;
+        q->nearDistance = g->m28 * 1000.0f;
+        q->farDistance = g->m32 * 1000.0f;
         float l2 = g->m36 / 180.0f * 3.14159f * half;
-        q->m480 = l2;
+        q->halfFov = l2;
         float s = 1.0f / TanRational(l2);
         DView *r = Prev();
         int nw = -g->m12;
         int h = g->m16;
         int top = g->m20 + h / 2 + 1912;
-        r->m504 = nw * r->m500;
-        r->m512 = 2048;
-        r->m516 = top;
-        r->m508 = h;
-        q->m496 = s;
-        r->m520 = (float)nw * half;
-        r->m524 = (float)h * half;
+        r->width = nw * r->m500;
+        r->screenX = 2048;
+        r->screenY = top;
+        r->height = h;
+        q->lensScale = s;
+        r->halfWidth = (float)nw * half;
+        r->halfHeight = (float)h * half;
         r->m528 = (float)(g->m12 / 2 + 5);
         r->m532 = (float)(g->m16 / 2 + 5);
     }
@@ -357,13 +361,13 @@ void CCamDammyEye1::ApplyToView()
    marks the previous camera's view. */
 void CCamDammyEye3::Start(int *arg)
 {
-    DView *o = (DView *)param.v[1];
-    DView *v = (DView *)param.v[0];
-    v->m660 = 1;
-    v->m672 = 1;
-    o->m660 = -1;
-    v->m664 = 1;
-    v->m668 = 1;
+    DView *o = param.prev;
+    DView *v = param.view;
+    v->cameraMode = 1;
+    v->firstPerson = 1;
+    o->cameraMode = -1;
+    v->cameraCut = 1;
+    v->lens = 1;
 }
 
 /* @draft 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye311ApplyToViewEv
@@ -371,19 +375,13 @@ void CCamDammyEye3::Start(int *arg)
    the car (turned with the car's orientation) and the look angles come from the car's
    orientation turned a fixed angle about one axis; a 55 degree lens halved and its scale,
    and the car's setting, speed and the eye position are copied.
-   Remaining difference: (1) the stores of the two offset vectors (sp+16, sp+32) come out in
-   another order (sched2 tie-break among independent stores); (2) rot.w's zero store is
-   placed before the third angle's reload, retail loads first; (3) after the output copy
-   into rot, the m608 store and the lens constant loads are scheduled differently.
-   Cycle 2026-11-16 (sched2 dump): at +0x64 the ready stores are ofs.x/p.x ($f2, insns 61, 96)
-   and ofs.w/p.w ($f3, 73, 108); here 96 (p.x) is picked, retail 108 (p.w), and retail's p.x
-   goes last into the jal slot, so it is not plain luid order. For (2) retail's rot.z reload
-   precedes the rot.w zero store (load-delay fill); here the zero store issues first.
-   No source lever named for either; no change made. */
+   REMAINING DIFFERENCE: the stores of the two offset vectors (sp+16, sp+32) come out in
+   another order: a sched2 choice among independent stores; retail puts p.x's last, into the
+   call's delay slot. */
 void CCamDammyEye3::ApplyToView()
 {
     Vec4 eye;
-    Vec4 ofs(0.0f, Car()->m7680->m448 + 800.0f, 5000.0f, 1.0f);
+    Vec4 ofs(0.0f, Car()->body->height + 800.0f, 5000.0f, 1.0f);
     Vec4 p(ofs.x, ofs.y + 0.0f, ofs.z, ofs.w);
     Vec4 t;
     QuatRotateVector(&t, &Car()->q, &p);
@@ -407,24 +405,24 @@ void CCamDammyEye3::ApplyToView()
     Mat34ToEulerDup(&out, &m, 4);
     *(Vec4 *)&rot = out;
     DView *v = View();
-    v->m608 = rot.r[0].a;
-    v->m612 = rot.r[1].a.f;
-    v->m616 = rot.r[2].a.f;
+    v->angleX = rot.r[0].a;
+    v->angleY = rot.r[1].a.f;
+    v->angleZ = rot.r[2].a.f;
     v->eye.x = eye.x;
     v->eye.y = eye.y;
     v->eye.z = eye.z;
     float lens = 0.9599311f;
-    v->m480 = lens * 0.5f;
-    v->m496 = 1.0f / TanRational(v->m480);
+    v->halfFov = lens * 0.5f;
+    v->lensScale = 1.0f / TanRational(v->halfFov);
     DCar *c = Car();
     DView *w = View();
-    w->m572 = c->m2212;
-    w->m704 = c->m2144;
-    w->m688.x = eye.x;
-    w->m688.y = eye.y;
-    w->m688.z = eye.z;
-    w->m708 = lens;
-    w->m744 = c->m2144;
+    w->lapsDone = c->lapsDone;
+    w->coursePos = c->courseDistance;
+    w->eyeKept.x = eye.x;
+    w->eyeKept.y = eye.y;
+    w->eyeKept.z = eye.z;
+    w->fov = lens;
+    w->followDistance = c->courseDistance;
 }
 
 /* @implements 0x0f3e88 us _ZN7CamCtrl9CCamDammyD1Ev

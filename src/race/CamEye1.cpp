@@ -50,7 +50,7 @@ struct Eye1Param {
     CamParam base;
     int m24;
     int m28;
-    int m32;
+    int aux;
 };
 
 }
@@ -116,43 +116,43 @@ struct E1Car {
     float q[4];       /* 208, the orientation */
     char p224[1904];
     char p2128[16];
-    float m2144;
+    float courseDistance;
     char p2148[64];
-    int m2212;
+    int lapsDone;
     char p2216[264];
-    float m2480[4];
+    float wheelHeight[4];
     char p2496[5212];
-    float m7708;
+    float bodyHeight;
     char p7712[2416];
-    Vec4 m10128;   /* the eye's offset from the car */
+    Vec4 eyeOffset;   /* the eye's offset from the car */
 };
 
 /* The view the camera drives. */
 struct E1View {
     Vec4 eye;
     char p16[464];
-    float m480;    /* lens angle */
-    float m484;
-    float m488;    /* far distance */
-    float m492;
-    float m496;    /* lens scale */
-    int m500, m504, m508, m512, m516;
-    float m520, m524, m528, m532;
+    float halfFov;    /* lens angle */
+    float aspect;
+    float nearDistance;    /* far distance */
+    float farDistance;
+    float lensScale;    /* lens scale */
+    int m500, width, height, screenX, screenY;
+    float halfWidth, halfHeight, m528, m532;
     char p536[36];
-    int m572;
+    int lapsDone;
     char p576[32];
-    float m608, m612, m616;
+    float angleX, angleY, angleZ;
     char p620[40];
-    int m660;
-    int m664;
-    int m668;
-    int m672;
+    int cameraMode;
+    int cameraCut;
+    int lens;
+    int firstPerson;
     char p676[12];
-    Vec4 m688;
-    float m704;
-    float m708;
+    Vec4 eyeKept;
+    float coursePos;
+    float fov;
     char p712[32];
-    float m744;
+    float followDistance;
 };
 
 /* Puts the eye on a view. */
@@ -199,7 +199,7 @@ public:
 
     int m28;
     Vec4 ofs;      /* 32 */
-    int m48;
+    int aux;
 };
 
 /* @implements 0x0c4444 us _ZN7CamCtrl8CCamEye13SetEPKNS_8CamParamE
@@ -207,7 +207,7 @@ public:
 void CCamEye1::Set(const CamParam *p)
 {
     CCamProto::Set(p);
-    m48 = ((const Eye1Param *)p)->m32;
+    aux = ((const Eye1Param *)p)->aux;
 }
 
 /* @implements 0x0c447c us _ZN7CamCtrl8CCamEye15ResetEv
@@ -231,20 +231,20 @@ void CCamEye1::Start(int *arg)
 {
     E1View *v = View();
     E1View *o = (E1View *)param.v[1];
-    v->m660 = 0;
-    v->m668 = 0;
-    v->m672 = 1;
-    v->m664 = 1;
+    v->cameraMode = 0;
+    v->lens = 0;
+    v->firstPerson = 1;
+    v->cameraCut = 1;
     if (o)
-        o->m660 = 0;
-    v->m488 = 300.0f;
+        o->cameraMode = 0;
+    v->nearDistance = 300.0f;
     E1Car *c = Car();
-    Vec4 &e = c->m10128;
+    Vec4 &e = c->eyeOffset;
     e.x = 0;
-    e.y = c->m7708 * 0.9f;
+    e.y = c->bodyHeight * 0.9f;
     e.z = -100.0f;
     e.w = 1.0f;
-    Vec4 t = Car()->m10128;
+    Vec4 t = Car()->eyeOffset;
     ofs = t;
 }
 
@@ -294,18 +294,18 @@ void CCamEye1::ApplyToView()
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
     *(Vec4 *)&rot = out;
-    E1Aux *aux = (E1Aux *)m48;
-    rot.r[2].a.f += aux->m20 * 1.5f * 9.5873e-05f * 1.5f;
+    E1Aux *a = (E1Aux *)aux;
+    rot.r[2].a.f += a->m20 * 1.5f * 9.5873e-05f * 1.5f;
     WrapAngleSplitTurn(&rot.r[2].a);
-    rot.r[0].a.f += aux->m36 * 0.00026844439f * 1.75f;
+    rot.r[0].a.f += a->m36 * 0.00026844439f * 1.75f;
     WrapAngleSplitTurn(&rot.r[0].a);
     E1View *v = View();
-    v->m608 = rot.r[0].a.f;
-    v->m612 = rot.r[1].a.f;
-    v->m616 = rot.r[2].a.f;
+    v->angleX = rot.r[0].a.f;
+    v->angleY = rot.r[1].a.f;
+    v->angleZ = rot.r[2].a.f;
     float h = 0;
     for (int i = 0; i < 4; i++)
-        h += Car()->m2480[i];
+        h += Car()->wheelHeight[i];
     float lim = h * 0.25f + 300.0f;
     if (v1.y < lim)
         v1.y = lim;
@@ -313,21 +313,21 @@ void CCamEye1::ApplyToView()
     float half = 0.5f;
     float lens = 0.9599311f;
     lens *= half;
-    v->m480 = lens;
-    v->m496 = 1.0f / TanRational(lens);
+    v->halfFov = lens;
+    v->lensScale = 1.0f / TanRational(lens);
     v = View();
     E1Car *c = Car();
     E1View *p = Prev();
-    v->m572 = c->m2212;
-    v->m704 = c->m2144;
-    v->m688 = v->eye;
-    v->m708 = v->m480 + v->m480;
-    v->m744 = c->m2144;
+    v->lapsDone = c->lapsDone;
+    v->coursePos = c->courseDistance;
+    v->eyeKept = v->eye;
+    v->fov = v->halfFov + v->halfFov;
+    v->followDistance = c->courseDistance;
     if (p) {
         E1Screen *g = &D_23fefc;
-        p->m616 = -v->m616;
-        p->m612 = v->m612 + 3.14159f;
-        p->m608 = g->m24 / 180.0f * 3.14159f - v->m608;
+        p->angleZ = -v->angleZ;
+        p->angleY = v->angleY + 3.14159f;
+        p->angleX = g->m24 / 180.0f * 3.14159f - v->angleX;
         Vec4 a = v->eye;
         Vec4 b = v->eye;
         b.y += g->m40 * 1000.0f;
@@ -335,29 +335,29 @@ void CCamEye1::ApplyToView()
         p->eye.x = a.x;
         p->eye.y = b.y;
         p->eye.z = d.z;
-        p->m480 = lens;
-        p->m496 = 1.0f / TanRational(lens);
+        p->halfFov = lens;
+        p->lensScale = 1.0f / TanRational(lens);
         p = Prev();
-        p->m572 = Car()->m2212;
-        p->m704 = Car()->m2144;
-        p->m744 = Car()->m2144;
+        p->lapsDone = Car()->lapsDone;
+        p->coursePos = Car()->courseDistance;
+        p->followDistance = Car()->courseDistance;
         d = p->eye;
-        p->m688 = d;
-        p->m484 = (float)g->m12 / (float)g->m16 * g->m44;
-        p->m488 = g->m28 * 1000.0f;
-        p->m492 = g->m32 * 1000.0f;
+        p->eyeKept = d;
+        p->aspect = (float)g->m12 / (float)g->m16 * g->m44;
+        p->nearDistance = g->m28 * 1000.0f;
+        p->farDistance = g->m32 * 1000.0f;
         float l2 = g->m36 / 180.0f * 3.14159f * half;
-        p->m480 = l2;
+        p->halfFov = l2;
         float s = 1.0f / TanRational(l2);
         p = Prev();
-        p->m504 = -g->m12 * p->m500;
-        p->m512 = 2048;
-        p->m516 = g->m20 + g->m16 / 2 + 1912;
-        p->m508 = g->m16;
-        View()->m496 = s;
+        p->width = -g->m12 * p->m500;
+        p->screenX = 2048;
+        p->screenY = g->m20 + g->m16 / 2 + 1912;
+        p->height = g->m16;
+        View()->lensScale = s;
         p->m532 = (float)(g->m16 / 2 + 5);
-        p->m520 = (float)-g->m12 * half;
-        p->m524 = (float)g->m16 * half;
+        p->halfWidth = (float)-g->m12 * half;
+        p->halfHeight = (float)g->m16 * half;
         p->m528 = (float)(g->m12 / 2 + 5);
     }
 }

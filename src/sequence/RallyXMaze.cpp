@@ -17,7 +17,7 @@ struct Stage {
 /* A maze: its header, then the cell kinds from offset 88 on (32 cells per row, 56 rows). */
 struct Map {
     short m0[4];
-    short m8[40];
+    short markCells[40];  /* 16 cells for flags, 12 for rocks, then the enemies' starts */
     unsigned char cell[1792];
 };
 
@@ -174,7 +174,7 @@ void PlaceMazeMarks(void *map)
 {
     int used[16];
     for (int i = 0; i < 16; i++) {
-        short c = g_rallyMap->m8[i];
+        short c = g_rallyMap->markCells[i];
         { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
@@ -191,7 +191,7 @@ void PlaceMazeMarks(void *map)
             while (used[r] == 0) {
                 r = (r + 1) % 16;
             }
-            short c = g_rallyMap->m8[r];
+            short c = g_rallyMap->markCells[r];
             g_rallyXFlags[k].cell = c;
             int cy = Row(c, 32);
             int cx = Col(c, 32);
@@ -202,7 +202,7 @@ void PlaceMazeMarks(void *map)
         }
     }
     for (int i = 0; i < 12; i++) {
-        short c = g_rallyMap->m8[16 + i];
+        short c = g_rallyMap->markCells[16 + i];
         { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
@@ -211,7 +211,7 @@ void PlaceMazeMarks(void *map)
         while (used[r] == 0) {
             r = (r + 1) % 12;
         }
-        short c = g_rallyMap->m8[16 + r];
+        short c = g_rallyMap->markCells[16 + r];
         int cy = Row(c, 32);
         int cx = Col(c, 32);
         { unsigned char *q = g_rallyMap->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x11; }
