@@ -104,7 +104,9 @@ extern RingList D_23fbb0;
    HOW: the commands name the global list (retail stores the first through the symbol's own high
    half), the vertices go through a pointer to it. The centre 32.0 is a local of the loop: loop.c
    hoists the constants in body order (33, 32, 1/32, pi).
-   WAITS: no */
+   DIFFERS: 30 words, all in the opening: retail keeps the list's own address as the base of the
+   stores, here the base is the address of the first vertex (list + 52), which renames the
+   constants' registers. */
 void BuildReflectionRing(void)
 {
     int a = (int)D_23fbb0.v;
@@ -271,8 +273,8 @@ static inline int FloatBits(float f)
    sets its (possibly scrolling) texture offset and the course colour, then each piece
    selects its texture when it changes and has its vertices drawn by f_02b854. Finally the
    ring list is called when enabled and the render state restored.
-   HOW: the reflect switch is set before each matrix upload: the 1 takes a register while the
-   list cursor is loaded, so the two uploads get different registers and stay apart.
+   Remaining difference: 1924 bytes against 2180. The two matrix uploads are still merged into
+   one by cross jumping, where retail keeps both (its two arms use different registers).
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *p)
@@ -317,18 +319,18 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
         } else if ((short)*c < 0) {
             switch (*c & 0x7fff) {
             case 0:
-                reflect = 1;
                 *p++ = 0xe7000001;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000000;
                 TEX_MATRIX(p, D_1d1a1c);
+                reflect = 1;
                 break;
             case 2:
-                reflect = 0;
                 *p++ = 0xe7000000;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000001;
                 TEX_MATRIX(p, D_1d1a4c);
+                reflect = 0;
                 break;
             }
         } else {
@@ -392,10 +394,9 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
    the same body as the complete object constructor that follows). The values that reset the
    running state come after the shared state is cleared.
-   HOW: the running state's first word is a pointer and is cleared on the global settings, not
-   through this: a pointer store holds back none of the int and float stores round it, which
-   then keep the source's order.
-   WAITS: no */
+   The word cleared by name on the global settings (0x23ff70) is g_mapReflect + 116.
+   DIFFERS: 12 words, the order of the last stores: retail keeps the source's order from m108 on,
+   here m100 and m104 are issued ahead of m160. */
 MapReflect::MapReflect()
 {
     m12 = 180;

@@ -686,38 +686,6 @@ struct Vtx32 {
     u32 w[8];
 };
 
-/* Copies one vertex, a word at a time. */
-static inline void CopyVertex(Vtx24b *o, const Vtx24b *in)
-{
-    o->w[0] = in->w[0];
-    o->w[1] = in->w[1];
-    o->w[2] = in->w[2];
-    o->w[3] = in->w[3];
-    o->w[4] = in->w[4];
-    o->w[5] = in->w[5];
-}
-static inline void CopyVertex(Vtx28 *o, const Vtx28 *in)
-{
-    o->w[0] = in->w[0];
-    o->w[1] = in->w[1];
-    o->w[2] = in->w[2];
-    o->w[3] = in->w[3];
-    o->w[4] = in->w[4];
-    o->w[5] = in->w[5];
-    o->w[6] = in->w[6];
-}
-static inline void CopyVertex(Vtx32 *o, const Vtx32 *in)
-{
-    o->w[0] = in->w[0];
-    o->w[1] = in->w[1];
-    o->w[2] = in->w[2];
-    o->w[3] = in->w[3];
-    o->w[4] = in->w[4];
-    o->w[5] = in->w[5];
-    o->w[6] = in->w[6];
-    o->w[7] = in->w[7];
-}
-
 extern "C" {
 extern MapWrap D_23fefc;
 extern char g_effectMgr[];
@@ -770,12 +738,11 @@ static inline u32 *CallList(u32 *p, u32 *list, int twice)
    (0x19f, 0x1c3, 0x1dc, 0x1df; any other is reported). A two sided object has its commands
    written a second time with the culling toggled. The three cursors are copied in and written
    back at the end.
-   WAITS: no
-   entry: the object, the view, the reflective flag, the draw mode, the three cursors;
-   exit: the display list and the two buffers written, the cursors moved on
-   DRAFT: the copy loop of vertex type 0x19f is hand written assembly in retail: it has no test
-   for an empty strip, works in the registers of its inputs and leaves the compiler to add
-   n * 24 to a cursor the loop has already moved (n is 0 by then). It is a C loop here. */
+   DRAFT: 2464 bytes against 2428, 236 of 607 words aligned. Every path is here; the
+   prologue, the colour scale word and the list setup match; from there the register
+   allocation differs (object in s4, list in s1 against retail's s5 and s2) and the
+   out-of-line blocks are placed in another order, so the vertex type blocks and the clipper
+   calls match in shape only. */
 extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, char **pcyl,
                          char **pscis)
 {
@@ -790,7 +757,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
     cyl = *pcyl;
     scis = *pscis;
     int mask;
-    int planes;
+    int m2;
 
     if (D_23fefc.on)
         s = D_23fefc.val;
@@ -840,7 +807,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                     }
                 }
             }
-            mask = keep & mask;
+            mask &= keep;
         }
         if ((mask == 0) & (mode != 3)) {
             if (D_254378 & 2) {
@@ -860,6 +827,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
             int n;
             int sk = 0;
             u32 word;
+            int skip;
 
             q[0] = list[0];
             q[1] = list[1];
@@ -879,15 +847,18 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                 }
                 a = (u32 *)((word & 0xff0000) << 8 | (c[1] & 0xffffff));
                 n = (unsigned char)c[2];
-                planes = -1;
+                m2 = -1;
                 c += 3;
+                skip = 0;
                 if (mode != 3) {
                     if (!CViewInSphere(view, &obj->sph[sk], obj->sph[sk].w))
-                        goto nextStrip;
-                    planes = f_0cca30(view, &obj->sph[sk], obj->sph[sk].w);
+                        skip = 1;
+                    else
+                        m2 = f_0cca30(view, &obj->sph[sk], obj->sph[sk].w);
                 }
+                if (!skip) {
                 if (vt == 0x1200019f) {
-                    if (planes == 0) {
+                    if (m2 == 0) {
                         if (D_254378 & 4) {
                             int i;
                             Vtx24 *o = (Vtx24 *)scis;
@@ -900,60 +871,60 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_029b58(planes, scis, (char *)a, dl, n, &scis, &dl, (mode ^ 2) != 0);
+                        f_029b58(m2, scis, (char *)a, dl, n, &scis, &dl, (mode ^ 2) != 0);
                     }
                 } else if (vt == 0x120001dc) {
-                    Vtx24b *in = (Vtx24b *)a;
-                    Vtx24b *o = (Vtx24b *)scis;
-                    if (planes == 0) {
+                    if (m2 == 0) {
                         if (D_254378 & 4) {
                             int i;
-                            *dl++ = ((((int)o >> 24) & 0xf) << 16) | 0x10000000;
-                            *dl++ = ((u32)o & 0xffffff) | 0x01000000;
+                            Vtx24b *o = (Vtx24b *)scis;
+                            Vtx24b *in = (Vtx24b *)a;
+                            *dl++ = ((((int)scis >> 24) & 0xf) << 16) | 0x10000000;
+                            *dl++ = ((u32)scis & 0xffffff) | 0x01000000;
                             *dl++ = n | 0x04040000;
                             for (i = 0; i < n; i++)
-                                CopyVertex(o++, in++);
+                                *o++ = *in++;
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_02a22c(planes, (char *)o, (char *)a, dl, n, &scis, &dl);
+                        f_02a22c(m2, scis, (char *)a, dl, n, &scis, &dl);
                     }
                 } else if (vt == 0x120001df) {
-                    Vtx32 *in = (Vtx32 *)a;
-                    Vtx32 *o = (Vtx32 *)scis;
-                    if (planes == 0) {
+                    if (m2 == 0) {
                         if (D_254378 & 4) {
                             int i;
-                            *dl++ = ((((int)o >> 24) & 0xf) << 16) | 0x10000000;
-                            *dl++ = ((u32)o & 0xffffff) | 0x01000000;
+                            Vtx32 *o = (Vtx32 *)scis;
+                            Vtx32 *in = (Vtx32 *)a;
+                            *dl++ = ((((int)scis >> 24) & 0xf) << 16) | 0x10000000;
+                            *dl++ = ((u32)scis & 0xffffff) | 0x01000000;
                             *dl++ = n | 0x04040000;
                             for (i = 0; i < n; i++)
-                                CopyVertex(o++, in++);
+                                *o++ = *in++;
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_02a910(planes, (char *)o, (char *)a, dl, n, &scis, &dl);
+                        f_02a910(m2, scis, (char *)a, dl, n, &scis, &dl);
                     }
                 } else if (vt == 0x120001c3) {
-                    Vtx28 *in = (Vtx28 *)a;
-                    Vtx28 *o = (Vtx28 *)scis;
-                    if (planes == 0) {
+                    if (m2 == 0) {
                         if (D_254378 & 4) {
                             int i;
-                            *dl++ = ((((int)o >> 24) & 0xf) << 16) | 0x10000000;
-                            *dl++ = ((u32)o & 0xffffff) | 0x01000000;
+                            Vtx28 *o = (Vtx28 *)scis;
+                            Vtx28 *in = (Vtx28 *)a;
+                            *dl++ = ((((int)scis >> 24) & 0xf) << 16) | 0x10000000;
+                            *dl++ = ((u32)scis & 0xffffff) | 0x01000000;
                             *dl++ = n | 0x04040000;
                             for (i = 0; i < n; i++)
-                                CopyVertex(o++, in++);
+                                *o++ = *in++;
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_02b09c(planes, (char *)o, (char *)a, dl, n, &scis, &dl);
+                        f_02b09c(m2, scis, (char *)a, dl, n, &scis, &dl);
                     }
                 } else {
                     iprintf("Scissor : Not Support VType : %x %s\n", vt, D_254388);
                 }
-            nextStrip:
+                }
                 sk++;
             } while ((*c >> 24) != 11);
             if (obj->flags & 1) {

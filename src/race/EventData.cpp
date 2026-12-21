@@ -124,7 +124,8 @@ int FreeEventBlock(EventList *l)
    HOW: the group test is written in the condition itself (a macro): the event count is then
    reloaded only after the calls. As an inline function its two outcomes meet before the test
    and the count is read again on every pass.
-   WAITS: no
+   DIFFERS: 38 words, the right size: s2, s3, s5 and s7 are permuted (the size, the count, the
+   index and the mask), and one load of the count is issued later.
    entry: the list (not used), the event file, the group; exit: the new block, 0 without a file */
 int *PackEventGroup(EventList *l, EventFile *f, int group)
 {
@@ -484,20 +485,28 @@ static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
    WHAT IT DOES: The data of record idx at a frame: none when the record is switched off;
    from the frame table (a word per step: offset, and a top byte saying the step is
    continuous); else the still frame or the record's frames laid out by frame size.
-   HOW: the header is reached through the block at every use: gcse joins the header loads but
-   leaves the second read of the flags, as in retail.
-   WAITS: no
-   entry: the block, the frame, the record; exit: the data or 0 */
+   DIFFERS: retail reloads the header flags after the switch-off test and splits the frame
+   table offset into two arms; register choice differs throughout. */
 char *GetRecordData(AnimData *pb, unsigned int frame, int idx)
 {
-    if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
+    AnimHdr *h = pb->hdr;
+    if ((h->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
-    if (pb->hdr->flags & 8)
-        return StepData(pb, frame, idx);
-    if ((pb->hdr->flags & 4) && frame) {
-        if (!(pb->recs[idx].flags & 4))
-            return (char *)pb->tab + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
-        frame = 0;
+    if (h->flags & 8) {
+        AnimTab *t = pb->tab;
+        unsigned int q = frame / t->n;
+        unsigned int m = frame % t->n;
+        unsigned int w = t->w[q + idx * t->stride];
+        if (w & 0xff000000)
+            return (char *)t + ((w & 0xffffff) + g_recordKindFrameSize[pb->recs[idx].kind] * m);
+        return (char *)t + (w & 0xffffff);
+    }
+    if (h->flags & 4) {
+        if (frame) {
+            if (!(pb->recs[idx].flags & 4))
+                return (char *)pb->tab + (pb->head[3] + (frame - 1) * h->frameSize + pb->recs[idx].start);
+            frame = 0;
+        }
     }
     return (char *)pb->tab + (frame * pb->head[3] + pb->recs[idx].still);
 }
@@ -526,7 +535,7 @@ static inline int StillOffset(AnimData *pb, int frame, int idx)
    before the frame table and the keyed frames; the still frame's offset is an inline function
    with a return for the plain and one for the divided frame, so the table's address is read
    once, ahead of its test.
-   WAITS: no
+   DIFFERS: 504 bytes against 500: the registers and the frame table arm.
    entry: the block, the frame, the record; exit: the data or 0 */
 char *GetRecordDataDivided(AnimData *pb, int frame, int idx)
 {

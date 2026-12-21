@@ -4,7 +4,7 @@
    distances. */
 
 extern "C" {
-void *PackEntryData(void *pack, int i) __asm__("_ZN8PackFile12GetEntryDataEi");
+void *f_029a60(void *pack, int i);
 }
 
 /* The event file header. Every pointer-like word is an offset from the header. */
@@ -35,18 +35,13 @@ struct EventHeader {
     int originZ;
 };
 
-/* A bounding sphere of an object. */
-struct EventSphere {
-    float x, y, z, r;
-};
-
-/* One object: its name, its pack data and its bounding spheres (in the file). */
+/* One object: its name, its pack data and a pointer into the file. */
 struct EventObject {
     char *name;
     int m4[3];
     void *data;
-    int nSpheres;
-    EventSphere *spheres;
+    int m20;
+    int m24;
     int m28[7];
     int loaded;
     int m60;
@@ -74,9 +69,9 @@ struct EventGroup {
     int m4;
     int m8;
     int m12;
-    int *first;         /* the objects drawn whole */
-    int *inner;         /* those drawn inside a type 1 run */
-    int *boxed;         /* those drawn sphere by sphere */
+    int p0;
+    int p4;
+    int p8;
     int *list;
 };
 
@@ -113,12 +108,14 @@ public:
    names each object (the names are packed one after another), attaches each object's pack
    entry (none without a pack), marks it loaded and fixes up its file pointer; then fixes up
    every group's pointers and offset list.
-   HOW: the spheres and the group's first three tables are pointers: their stores do not hold
-   back the reads of the header's counts, while the loaded flag, an int, must go out before the
-   object count is read again. The sections are set before m12: the header's load for them
-   reuses the header's own argument register and so waits for the other loads.
-   WAITS: no
-   entry: the event file, the pack or 0; exit: nothing */
+   DIFFERS: `this` and the loop counter take each other's saved registers (s4/s5), and the
+   object loop's field fix-up load is scheduled ahead of the loaded flag store.
+   2026-11-16 cycle: ours allocates `this` before i (this s4, i s5), retail i first; the
+   header stores also issue in a different order (retail +8, +28, +12; here +8, +12, +28).
+   Splitting i into one counter per loop would lower its priority (fewer refs over the same
+   live length), so it is not the lever. The sections are set before m12: the header's load
+   for them reuses the header's own argument register and so waits for the other loads.
+   That settles the store order's cause only in part: 83 words still differ. */
 void CourseEvents::Setup(EventHeader *h, void *pack)
 {
     int i;
@@ -141,18 +138,18 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
             s++;
         s++;
         if (pack)
-            objects[i].data = PackEntryData(pack, i);
+            objects[i].data = f_029a60(pack, i);
         else
             objects[i].data = 0;
         objects[i].loaded = 1;
-        objects[i].spheres = (EventSphere *)((char *)h + (int)objects[i].spheres);
+        objects[i].m24 = (int)((char *)h + objects[i].m24);
     }
     for (i = 0; i < header->nGroups; i++) {
         EventGroup *g = &groups[i];
         int j;
-        g->first = (int *)((char *)h + g->m0);
-        g->inner = (int *)((char *)h + g->m4);
-        g->boxed = (int *)((char *)h + g->m8);
+        g->p0 = (int)((char *)h + g->m0);
+        g->p4 = (int)((char *)h + g->m4);
+        g->p8 = (int)((char *)h + g->m8);
         g->list = (int *)((char *)h + g->m12);
         for (j = 0; j < header->nEntries; j++)
             g->list[j] = (int)((char *)h + g->list[j]);

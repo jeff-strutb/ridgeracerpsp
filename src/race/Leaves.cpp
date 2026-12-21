@@ -168,7 +168,8 @@ void CLeaves::Free()
    of the constants. The retire path stands inside the ground test and the age test, on the
    live path, jumps back to it: nothing predicts the ground test, so the retire path stays
    behind it and the live path goes to the end.
-   WAITS: no
+   DIFFERS: 27 words, the right size: the backward branch at +0x190 fills its slot from its
+   target in retail (beqzl) and from the path below here, and f25, f26 and f27 are permuted.
    entry: this; exit: nothing */
 void CLeaves::Step()
 {

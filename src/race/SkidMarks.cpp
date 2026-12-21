@@ -452,7 +452,8 @@ static inline unsigned int PoolCount(SkidPool *p)
    address is then formed at the entry test and at the latch, and the copy made at both is what
    the recycle call takes. Each end's distance is divided in place, and both are turned into
    fades after the second call.
-   WAITS: no
+   DIFFERS: 632 bytes against 636: retail moves the first distance into its saved register and
+   divides it there, here one division does both; the registers of the first point's bytes differ.
    entry: the marks, the list, the camera; exit: the end of the list */
 extern "C" unsigned int *SkidPoolDraw(SkidMarks *m, unsigned int *dl, float x, float y, float z)
 {

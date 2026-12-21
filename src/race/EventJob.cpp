@@ -689,7 +689,7 @@ void CEvent20::Release(EventWork *w)
 {
 }
 
-/* @draft 0x0d052c us _ZN8CEvent024Eval
+/* @implements 0x0d052c us _ZN8CEvent024Eval
    WHAT IT DOES: Asks to run while the camera is within the object's draw radius of the
    event: nearer objects and objects further along the course score higher.
    HOW: the camera is taken into a local before the position is copied. Its load then reaches the
@@ -769,7 +769,7 @@ void CEvent03::Release(EventWork *w)
 {
 }
 
-/* @draft 0x0d0744 us _ZN8CEvent044Eval
+/* @implements 0x0d0744 us _ZN8CEvent044Eval
    WHAT IT DOES: The same score as type 2's (its own copy of the constants).
    HOW: as type 2's.
    WAITS: no */
@@ -847,7 +847,7 @@ void CEvent05::Release(EventWork *w)
 {
 }
 
-/* @draft 0x0d0954 us _ZN8CEvent064Eval
+/* @implements 0x0d0954 us _ZN8CEvent064Eval
    WHAT IT DOES: Takes the shared object on the job's first frame (building it when this is
    the first taker, and restarting it when the camera has changed), places the event at the
    object's offset, starts the event's sound when it has one, and scores like type 0.
@@ -1039,7 +1039,7 @@ void CEvent21::Release(EventWork *w)
         puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
-/* @draft 0x0d1108 us _ZN8CEvent164Eval
+/* @implements 0x0d1108 us _ZN8CEvent164Eval
    WHAT IT DOES: Takes the shared object on the job's first frame (building it when this is
    the first taker) and scores like type 2.
    HOW: as type 2's.
@@ -1264,10 +1264,13 @@ float CEvent23::Eval(EventWork *w)
    WHAT IT DOES: Draws the event's frames at the event's position (rotated when the event
    says): the current frame of the cycle fully, fading in over the event's fade time, and the
    other frames fading out over the fade time after their turn.
-   HOW: the parameter count is masked, shifted down and compared as a signed number: a signed
-   test against 1 is predicted true, which keeps the fade time's block in line, and the shift
-   then folds into the constant (retail compares the masked flags with 0x800).
-   WAITS: no */
+   DIFFERS: retail keeps the fade-time block in line after its test; this build moves it out
+   of line, shifting the code that follows.
+   2026-11-16 cycle (bp dump): the fade test's only heuristic is the call heuristic (70% for
+   skipping the guarded GetEventParam call); (leu x 0x800) gets no opcode heuristic. Retail needs
+   the block at >= 50%, i.e. some heuristic for entering it; no source form found that
+   gives one and keeps `andi 0x3800; sltiu 2049`. Taking the count as a number (`n = (flags >>
+   11) & 7; if (n > 1)`) graded 824 bytes, 179 words: worse. */
 int CEvent23::Run(EventWork *w, int arg)
 {
     Event *ev = w->ev;
@@ -1281,7 +1284,7 @@ int CEvent23::Run(EventWork *w, int arg)
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    if ((int)((ev->flags & 0x3800) >> 11) > 1) {
+    if ((ev->flags & 0x3800) > 0x800) {
         fade = *GetEventParam(ev, 0x3800, 1) * 60.0f;
         if (fade < 0.0f)
             fade = -fade;
@@ -1337,7 +1340,7 @@ void CEvent23::Release(EventWork *w)
 {
 }
 
-/* @draft 0x0d1ca0 us _ZN8CEvent184Eval
+/* @implements 0x0d1ca0 us _ZN8CEvent184Eval
    WHAT IT DOES: Takes the shared object on the job's first frame (building it when this is
    the first taker) and scores like type 2.
    HOW: as type 2's.
@@ -1700,7 +1703,7 @@ void CEvent19::Release(EventWork *w)
 {
 }
 
-/* @draft 0x0d2b7c us _ZN8CEvent344Eval
+/* @implements 0x0d2b7c us _ZN8CEvent344Eval
    WHAT IT DOES: Starts the shared animation (once) when the camera's distance along the
    course reaches the event's start distance, then scores like type 0.
    HOW: InView, see there.

@@ -201,7 +201,8 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    vector unit registers are saved around it.
    HOW: the vector unit code does each step for the whole batch; the two pointers are stepped in
    place after each vertex copy, so the arms end alike and the compiler joins them.
-   WAITS: no
+   DIFFERS: 1292 bytes against 1344: the two shorter arms join the common vertex copy near its
+   end in retail and at its start here; the strip's count and address words swap registers.
    entry: the vertex buffer, the new list, the source list; exit: the two ends */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)

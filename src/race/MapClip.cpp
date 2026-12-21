@@ -187,10 +187,10 @@ static inline int ClipCommand(int command)
    point where objects first lie at 3001 or more is marked for the far pass. Overflowing the
    2000-word list stops with a message.
    HOW: a command word comes from an inline function: its body steps the list pointer before the
-   store, so the store goes through a copy of the pointer (18 such copies in retail), and the
-   word is an int constant. Plain values step the pointer after the store. The object's type is
+   store, so the store goes through a copy of the pointer (18 such copies in retail). Plain values step the pointer after the store. The object's type is
    read where it is used, not into a local.
-   WAITS: no
+   DIFFERS: 1732 bytes against 1744: retail loads the commands as int constants (ori 0x8006),
+   here they are cut to 16 bits first (li -32762), and retail's frame is 16 bytes larger.
    entry: the grid cell, the camera; exit: list and mark filled in */
 void CMapClip::Build(int c, ClipView *view)
 {
