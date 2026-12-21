@@ -2,13 +2,14 @@
    stage markers and the score digits, the maze cell lookups the cars use, the smoke clearing,
    and the maze generator that places the flags and the fuel cells on the 32 x 56 grid. */
 
+/* A stage: its maze, the cars' speeds and the enemy drivers (RallyX.cpp). */
 struct Stage {
-    short m0;
+    short edgeColumn;
     short map;
-    short m4;
-    short dir;
-    short enemyDir;
-    short m10;
+    short challenging;
+    short speed;
+    short enemySpeed;
+    short rocks;
     short enemies;
     short driver[7];
 };
@@ -30,11 +31,11 @@ struct Flag {
 
 extern "C" {
 extern Map *g_rallyMap;
-extern Stage *D_1d5a7c;
-extern signed char D_27ec74;
-extern int D_1d5584;
-extern Flag D_27ebf4[];
-extern int D_27ebd4;
+extern Stage *g_rallyXStageList;
+extern signed char g_rallyXStage;
+extern int g_rallyXFlagNum;
+extern Flag g_rallyXFlags[];
+extern int g_rallyXRandomSeed;
 }
 
 extern "C" {
@@ -43,18 +44,13 @@ extern "C" {
    WHAT IT DOES: Gives the slot position of a number n on the 19-slot HUD row: slot 19 is the
    current stage's marker (its start column, row 120); any other slot is laid out as a 10-wide
    grid of 24-unit cells from row 72.
-   The remainder is written before the quotient (retail's 'move a0,a1; subu a1,v1,v0': the
-   % expansion's quotient pseudo is then copied for q and its register reused for r):
-   41 -> 27 words.
-   Remaining difference: px's copy (t1, set in the beq slot) and the sign word (t0) swap
-   registers, and the slot-19 path differs: retail indexes as idx*28 + base into v0, loads
-   s->m0 into a0 and sets the 120 first, ending with its own jr ra (one word shorter). */
+   HOW: the remainder is written before the quotient, so the % expansion's quotient pseudo is
+   copied for q and its register reused for r. */
 void GetHudSlotPosition(int n, int *px, int *py)
 {
     int v = n - 1;
     if (n == 19) {
-        Stage *s = &D_1d5a7c[D_27ec74];
-        *px = 24 * s->m0;
+        *px = 24 * g_rallyXStageList[g_rallyXStage].edgeColumn;
         *py = 120;
         return;
     }
@@ -125,10 +121,10 @@ unsigned char GetMazeCellKind(int x, int y)
     return r;
 }
 
-/* @draft 0x0e8470 us GetMazeCellByte
+/* @draft 0x0e8470 us GetMazeCellRaw
    WHAT IT DOES: The maze cell byte at (x, y) as stored, with its car-occupied bit; a point off
    the grid is the maze edge, kind 19. */
-unsigned char GetMazeCellByte(int x, int y) throw()
+unsigned char GetMazeCellRaw(int x, int y) throw()
 {
     unsigned char r = 19;
     if (x >= 0) {
@@ -157,7 +153,12 @@ void ClearMazeMarks(void)
     }
 }
 
-static inline unsigned UMod(unsigned x, unsigned n) { return x % n; }
+/* Steps the random seed and gives its top 31 bits. */
+static inline int Random()
+{
+    g_rallyXRandomSeed = g_rallyXRandomSeed * 0x19660d + 0x3c6ef35f;
+    return (unsigned int)g_rallyXRandomSeed >> 1;
+}
 static inline int Col(int c, int w) { return c % w; }
 static inline int Row(int c, int w) { return c / w; }
 
@@ -166,16 +167,9 @@ static inline int Row(int c, int w) { return c / w; }
    cells, then places the round's flags on random free start cells (each flag's cell, column
    and row; the first two get states 2 and 3, the rest 1) and marks their cells, then places
    the enemy crash marks from the twelve enemy start cells of the stage.
-   Now 832 against 836 bytes with retail's shape (w27, 2026-12-04): the divisor 32 is a pseudo at
-   expansion time (Col/Row inline helpers taking the width, which gives `div` with a zero check
-   and (cy * 32 + cx) for the cell, as retail), cells are addressed through `cell + c` pointers
-   (the `cell[c] &= x` form splits 88 into 80 + 8), the flag states are D_27ebf4[0], [1], [k]
-   (so the offset k * 8 is computed per branch), the loop bounds re-read D_1d5584, and `% 16`
-   and `% 12` are signed on (int)(s >> 1) (known non-negative, giving retail's srl/sll/subu).
-   Remaining: register numbering (k in t0, offset t2, divisor t1 in retail) and the seed store,
-   which retail schedules before the used[r] load (so the base reload fills the delay slot);
-   cause not named.
-*/
+   HOW: the divisor 32 is a pseudo at expansion (Col and Row take the width), cells are
+   addressed through `cell + c` pointers, and the flag states are set through g_rallyXFlags[0],
+   [1] and [k]. */
 void PlaceMazeMarks(void *map)
 {
     int used[16];
@@ -184,27 +178,25 @@ void PlaceMazeMarks(void *map)
         { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
-    if (D_1d5584 > 0) {
-        for (int k = 0; k < D_1d5584; k++) {
+    if (g_rallyXFlagNum > 0) {
+        for (int k = 0; k < g_rallyXFlagNum; k++) {
             if (k == 0) {
-                D_27ebf4[0].state = 2;
+                g_rallyXFlags[0].state = 2;
             } else if (k == 1) {
-                D_27ebf4[1].state = 3;
+                g_rallyXFlags[1].state = 3;
             } else {
-                D_27ebf4[k].state = 1;
+                g_rallyXFlags[k].state = 1;
             }
-            unsigned int s = (unsigned int)D_27ebd4 * 0x19660d + 0x3c6ef35f;
-            int r = (int)(s >> 1) % 16;
-            D_27ebd4 = (int)s;
+            int r = Random() % 16;
             while (used[r] == 0) {
                 r = (r + 1) % 16;
             }
             short c = g_rallyMap->m8[r];
-            D_27ebf4[k].cell = c;
+            g_rallyXFlags[k].cell = c;
             int cy = Row(c, 32);
             int cx = Col(c, 32);
-            D_27ebf4[k].cx = cx;
-            D_27ebf4[k].cy = cy;
+            g_rallyXFlags[k].cx = cx;
+            g_rallyXFlags[k].cy = cy;
             { unsigned char *q = g_rallyMap->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x14; }
             used[r] = 0;
         }
@@ -214,10 +206,8 @@ void PlaceMazeMarks(void *map)
         { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
         used[i] = 1;
     }
-    for (int k = 0; k < D_1d5a7c[D_27ec74].m10; k++) {
-        unsigned int s = (unsigned int)D_27ebd4 * 0x19660d + 0x3c6ef35f;
-        int r = (int)(s >> 1) % 12;
-        D_27ebd4 = (int)s;
+    for (int k = 0; k < g_rallyXStageList[g_rallyXStage].rocks; k++) {
+        int r = Random() % 12;
         while (used[r] == 0) {
             r = (r + 1) % 12;
         }

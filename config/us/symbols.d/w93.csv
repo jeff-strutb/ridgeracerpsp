@@ -1,0 +1,8 @@
+addr,name,evidence
+0x27ebd4,g_rallyXRandomSeed,"RallyXMaze.cpp 0x0e84fc: the seed stepped by seed * 0x19660d + 0x3c6ef35f for each random flag and rock cell; RallyXSetup.cpp 0x0e7768 seeds it from FrameMicroseconds"
+0x1d5564,g_rallyXIconU,"RallyXHud.cpp 0x0e7db0: the texture u of message icon codes 64 to 70, indexed by code - 64 for a 24 x 24 sprite"
+0x1d5574,g_rallyXIconV,"RallyXHud.cpp 0x0e7db0: the texture v of message icon codes 64 to 70, read with g_rallyXIconU"
+0x0e8014,DrawFlagPoints,"RallyXHud.cpp 0x0e8014: DrawFlagIcon calls it for a taken flag (state 4 up) with state - 3; draws that digit and 00, or 1000 from ten on, and the double mark when the special flag is held"
+0x022d00,EnterTextureFile,"TextureManager.cpp doc: enters every texture of a texture file that is not loaded yet, renumbered from the given id, without copying it to video memory"
+0x023158,SelectTexture,"TextureManager.cpp doc: makes the GE run the palette and select lists of the texture with the given id"
+0x118738,GuTexFilter,"Gu.c: sends GE command 198 (0xc6, texture filter) with the min and mag filters in the low two bytes, as sceGuTexFilter does"

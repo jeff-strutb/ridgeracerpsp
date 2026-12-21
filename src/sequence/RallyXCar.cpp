@@ -9,7 +9,7 @@
 struct Car;
 
 extern "C" {
-unsigned char GetMazeCellRaw(int x, int y) throw();
+unsigned char GetMazeCellRaw(int x, int y) throw() __attribute__((pure));
 unsigned char GetMazeCellKind(int x, int y);
 void *SeBankGetInstance(void) __asm__("_ZN7CSeBank11GetInstanceEv");
 int SeBankPlay(void *snd, int se) __asm__("_ZN7CSeBank4PlayEi");
@@ -59,8 +59,9 @@ struct Car {
 
 /* A maze: its cells' kinds after the header. */
 struct Map {
-    char p0[88];
-    unsigned char cell[1024];
+    short m0[4];
+    short m8[40];
+    unsigned char cell[1792];
 };
 
 extern int g_rallyStepX[4];  /* each direction's cell step in x */
@@ -137,89 +138,71 @@ void BuySmoke(Car *c, int *score)
 /* @draft 0x0e8a24 us CanEnterCell
    WHAT IT DOES: Whether the car may drive into a cell: never a wall or the maze edge, and
    for an enemy not a cell another enemy is in, nor a crash cell.
-   DRAFT: the result register differs: retail sets a3 = 1 on the fall-through after a branchy 17/19 test; four spellings came out as setcc or used an extra copy register.
-   2026-11-16: retail's a3 is the return-value pseudo itself (no r copy) and its 17/19 test is
-   an or of two seq; direct 'return 0/1' with 'if (k == 19 || k == 17) return 0;' gives both
-   (37 -> 28 words). Remaining difference: ifcvt turns the trailing 'return 0; return 1;'
-   pairs into sltiu/sltu a3 (retail keeps bnez + li a3,1 in the delay slot), and the prologue
-   issues move v0,a1 before sw s0 and a second move a0,v0 after the call. */
+   HOW: the result is cleared at the start of each arm and set in the innermost test, so the
+   tests stay branches; the kind is masked into an int, the byte itself tests bit 7. */
 int CanEnterCell(Car *c, int x, int y)
 {
     unsigned char k = GetMazeCellRaw(x, y);
+    int r;
 
     if (c->enemy) {
-        if ((signed char)k < 0)
-            return 0;
-        k &= 0x7f;
-        if ((unsigned char)(k - 1) < 16)
-            return 0;
-        if (k == 19 || k == 17)
-            return 0;
-        return 1;
+        r = 0;
+        int kind = k & 0x7f;
+        if ((signed char)k >= 0) {
+            if (!(kind >= 1 && kind <= 16)) {
+                if (!(kind == 19 || kind == 17))
+                    r = 1;
+            }
+        }
     } else {
-        if ((unsigned char)(k - 1) < 16)
-            return 0;
-        if (k == 19)
-            return 0;
-        return 1;
+        r = 0;
+        if (!(k >= 1 && k <= 16)) {
+            if (k != 19)
+                r = 1;
+        }
     }
+    return r;
 }
 
 /* @draft 0x0e8ac8 us CheckAheadCell
    WHAT IT DOES: Centres the car across its direction of travel and looks at the cell it is
-   driving into: 0 if it may enter it, otherwise that cell's kind.
-   DRAFT: registers and scheduling differ: retail re-zero-extends x and y (andi 0xffff) and holds cx in s1 and cy in s0; three local-type variants tried.
-   2026-11-16: retail calls GetMazeCellRaw on the fall-through after the CanEnterCell test (bnez to the
-   return-0 tail); here the call is out of line. Tried 'if (!CanEnterCell(..)) return GetMazeCellRaw(..);
-   return 0;': output identical (93 words), so the layout is decided after expand (bb-reorder),
-   not by the source's branch sense; reverted. */
+   driving into: 0 if it may enter it, otherwise that cell's kind. */
 int CheckAheadCell(Car *c)
 {
-    unsigned int x = (unsigned short)c->x;
-    unsigned int y = (unsigned short)c->y;
     int cx = c->cx;
     int cy = c->cy;
-    int hx = ((unsigned short)x >> 4) / 12 & 1;
-    int hy = ((unsigned short)y >> 4) / 12 & 1;
+    int hx = ((unsigned short)c->x >> 4) / 12 & 1;
+    int hy = ((unsigned short)c->y >> 4) / 12 & 1;
     int r;
 
-    r = (unsigned short)(((unsigned short)x >> 4) % 24) - 12;
+    r = (unsigned short)(((unsigned short)c->x >> 4) % 24) - 12;
     if (r != 0) {
         if (c->dir == 0 || c->dir == 2)
-            c->x = x - r * 16;
+            c->x = c->x - r * 16;
         else if (hx)
             cx += c->dir == 1;
         else if (c->dir == 3)
             cx--;
     }
-    r = (unsigned short)(((unsigned short)y >> 4) % 24) - 12;
+    r = (unsigned short)(((unsigned short)c->y >> 4) % 24) - 12;
     if (r != 0) {
         if (c->dir == 3 || c->dir == 1)
-            c->y = y - r * 16;
+            c->y = c->y - r * 16;
         else if (hy)
             cy += c->dir == 2;
         else if (c->dir == 0)
             cy--;
     }
-    if (CanEnterCell(c, cx, cy))
-        return 0;
-    return GetMazeCellRaw(cx, cy);
+    int kind = 0;
+    if (!CanEnterCell(c, cx, cy))
+        kind = GetMazeCellRaw(cx, cy);
+    return kind;
 }
 
 /* @draft 0x0e8c58 us TurnBlockedCar
    WHAT IT DOES: Turns a blocked car: right if that way is open, else left, else back.
-   DRAFT: not tuned yet (68 of 72 words differ, same size).
-   2026-11-16: retail never reloads dir after the call: 7 saved regs, s0 = seh of the first
-   new dir, s4 = seh of the second, each 'sh' stores the unextended %4 result (so the store is
-   'c->dir = expr' and the index is CSE'd from it). Tried one 'short d' for both turns
-   (c->dir = d): body order matches retail but one pseudo serves both turns (6 saved regs, sh of
-   the seh'd value), 68 -> 71 words; reverted. Implied next shape: 'c->dir = (c->dir + 1) % 4;
-   short d = c->dir;' then 'c->dir = (d + 2) % 4; short d2 = c->dir;' and '(d2 + 3) % 4'.
-   Second pass 2026-11-16 applied that shape: 68 -> 34 words (7 saved regs, s0/s4 seh'd dirs,
-   unextended sh, as retail). Remaining: (a) first call's table loads land in a1/a2 via a3
-   (retail a2/a3 via a1, cx add before the addiu s0), (b) after the second call retail
-   branches bnez to the shared epilogue and falls into the third turn; here beqz jumps to an
-   out-of-line third-turn block that loops back (4 words longer). Not yet diagnosed. */
+   HOW: each new direction is stored first and read back into a short, so the store takes the
+   unextended value and the table index the extended one; CanEnterCell is seen as pure. */
 void TurnBlockedCar(Car *c)
 {
     short cx = c->cx;
@@ -255,13 +238,7 @@ int IsWithinCatchRange(Car *c, int x, int y)
    otherwise its drawn heading turns towards its direction, it drives (7/8 speed across),
    drifts with the steering held, centres itself and turns away from a blocked cell, and
    updates its cell and trail. An enemy marks the cell it is in and spins out on smoke or a
-   crash cell.
-   DRAFT: not tuned yet (1344 vs 1372 bytes); the control flow follows retail.
-   2026-11-16: retail keeps the spin >= 71 code on the fall-through (bnezl to the out-of-line
-   spin < 71 return block); writing 'if (c->spin >= 71) {..} else {..; return;}' gives that
-   (328 -> 184 words). Remaining from the top: retail forms the enemy cell address as
-   base + cell + 80 then lbu/sb 8(v1) (here one 88 offset), loads spin with lh a2 (here lhu
-   a1 kept for spin++), and the body is still 28 bytes longer. */
+   crash cell. */
 void MoveCar(Car *c)
 {
     short hit;
@@ -285,23 +262,17 @@ void MoveCar(Car *c)
         c->angle = a * 16;
     } else {
         short d = a - (c->angle >> 4);
-        if (d > 0 ? d < 7 : d < -5)
-            c->angle += 3;
-        else
-            c->angle -= 3;
+        c->angle = (d > 0 ? d < 7 : d < -5) ? c->angle + 3 : c->angle - 3;
+        if (c->angle < 0)
+            c->angle += 192;
+        if (c->angle > 192)
+            c->angle -= 192;
     }
-    if (c->angle < 0)
-        c->angle += 192;
-    if (c->angle > 192)
-        c->angle -= 192;
 
     int px = (unsigned short)c->x;
     int py = (unsigned short)c->y;
     if (c->dir == 0 || c->dir == 2) {
-        if (c->dir == 0)
-            c->y -= c->speed;
-        else
-            c->y += c->speed;
+        c->y = c->dir == 0 ? c->y - c->speed : c->y + c->speed;
         if (c->turn == 3) {
             c->slideX -= 4;
             if (c->slideX < -64)
@@ -365,15 +336,16 @@ void MoveCar(Car *c)
     c->cy = ((unsigned short)c->y >> 4) / 24;
     c->cx = ((unsigned short)c->x >> 4) / 24;
     c->turn = -1;
-    c->cell = c->cy * 32 + c->cx;
-    if (c->cell != c->trail[0]) {
+    int cell = c->cy * 32 + c->cx;
+    c->cell = cell;
+    if (c->trail[0] != cell) {
         c->trail[6] = c->trail[5];
         c->trail[5] = c->trail[4];
         c->trail[4] = c->trail[3];
         c->trail[3] = c->trail[2];
         c->trail[2] = c->trail[1];
         c->trail[1] = c->trail[0];
-        c->trail[0] = c->cell;
+        c->trail[0] = cell;
         c->moved = 1;
     } else {
         c->moved = 0;
@@ -387,44 +359,44 @@ void MoveCar(Car *c)
     }
 }
 
+/* Clears a cell's kind, keeping the car mark. */
+static inline void ClearMark(int idx)
+{
+    unsigned char *q = g_rallyMap->cell + idx;
+    *q &= 0x80;
+}
+
 /* @draft 0x0e930c us LaySmoke
    WHAT IT DOES: Clears the smoke on the edges of the 12 x 12 cells around the car, and
    lays a smoke screen in the cell behind it when it has one left and that cell is empty
-   (with its sound effect).
-   DRAFT: not tuned yet (616 vs 600 bytes): the loop guards and the saved-register constants differ.
-   2026-11-16: retail's loop counters are int (addiu s0,s0,1, no seh; fixed x/y and x0/y0 stay
-   short/seh'd). Tried 'int i' counters for all four loops: size now 600 = retail, but
-   107 -> 116 words, so reverted. What remains with int counters: retail keeps the cell index
-   as a strength-reduced giv (horizontal: addu a1,s4,s0 before the branch; vertical: s1 =
-   y0*32 + x, addiu s1,s1,32 per step) and holds g_rallyMap's hi in s8/s7; here the index is
-   recomputed from the counter (sll a1,s0,5) and the table word reloaded in the delay slot. */
+   (with its sound effect). */
 void LaySmoke(Car *c)
 {
-    short x, y;
-    short x0, y0;
-
-    x0 = c->cx - 6;
-    y = c->cy - 6;
-    for (x = x0; x < x0 + 12; x++)
-        if (GetMazeCellKind(x, y) == 18)
-            g_rallyMap->cell[y * 32 + x] &= 0x80;
+    short x0 = c->cx - 6;
+    short y = c->cy - 6;
+    for (int i = x0; i < x0 + 12; i++)
+        if (GetMazeCellKind(i, y) == 18)
+            ClearMark(y * 32 + i);
     y = c->cy + 6;
-    for (x = x0; x < x0 + 12; x++)
-        if (GetMazeCellKind(x, y) == 18)
-            g_rallyMap->cell[y * 32 + x] &= 0x80;
-    y0 = c->cy - 6;
-    x = c->cx - 6;
-    for (y = y0; y < y0 + 12; y++)
-        if (GetMazeCellKind(x, y) == 18)
-            g_rallyMap->cell[y * 32 + x] &= 0x80;
+    for (int i = x0; i < x0 + 12; i++)
+        if (GetMazeCellKind(i, y) == 18)
+            ClearMark(y * 32 + i);
+    short y0 = c->cy - 6;
+    short x = c->cx - 6;
+    for (int i = y0; i < y0 + 12; i++)
+        if (GetMazeCellKind(x, i) == 18)
+            ClearMark(i * 32 + x);
     x = c->cx + 6;
-    for (y = y0; y < y0 + 12; y++)
-        if (GetMazeCellKind(x, y) == 18)
-            g_rallyMap->cell[y * 32 + x] &= 0x80;
-    if (c->smoke > 0 && (g_rallyMap->cell[c->trail[1]] & 0x7f) == 0) {
-        g_rallyMap->cell[c->trail[1]] = (g_rallyMap->cell[c->trail[1]] & 0x80) | 18;
-        c->smoke--;
-        SeBankPlay(SeBankGetInstance(), 2);
+    for (int i = y0; i < y0 + 12; i++)
+        if (GetMazeCellKind(x, i) == 18)
+            ClearMark(i * 32 + x);
+    if (c->smoke > 0) {
+        unsigned char *q = g_rallyMap->cell + c->trail[1];
+        if ((*q & 0x7f) == 0) {
+            *q = (*q & 0x80) | 18;
+            c->smoke--;
+            SeBankPlay(SeBankGetInstance(), 2);
+        }
     }
 }
 
@@ -562,18 +534,7 @@ void AutopilotDrive(Car *c, Car *e)
    target cell (b), or the player's own cell (a) when the target is within five cells of a
    T junction, taking the player's side on an axis where the two lie on opposite sides; and
    it turns aside when the player is just behind it in its own row or column. Then takes the
-   turn chosen.
-   DRAFT: registers differ from the first product on, and the two-target choice block is laid out differently; the y*y > x*x spelling that fixed AutopilotJunctionSteer made this one worse.
-   2026-11-16 (fold): retail's aside block is all branches (dir tested first, then the
-   delta) with the |dxa| <= 1 test as one range (addiu 1; sltiu 3); here fold_truthop makes
-   'dir == k && dya > 0' a TRUTH_AND of setccs because dya/dxa are simple (non-addressable
-   local decls). Tried grouping '(dxa >= -1 && dxa <= 1)': the range merges as retail, but
-   the setcc ORs stay, 102 -> 118 words; reverted. Implied next shape: use the deltas as
-   non-simple operands (inline 'ax - px' etc. instead of the dxa/dya locals) so the &&/||
-   stay short-circuit. Second pass 2026-11-16 tried exactly that in the aside block: the
-   inner 'dir == 3 && delta > 0' pairs became branches as retail, but '(dir == 0 || dir == 2)'
-   stayed a setcc OR (dir is one short pseudo, t1, so still simple) and the |dxa| <= 1 range no
-   longer merged (two slti), 102 -> 120 words; reverted. */
+   turn chosen. */
 void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
 {
     short ax = ax0;
@@ -620,11 +581,11 @@ void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
                 goto aside;
             y = dya;
         }
-        if (n == 3 && x * x + y * y < 25) {
+        if (n == 3 && y * y + x * x < 25) {
             x = dxa;
             y = dya;
         }
-        if (x * x < y * y) {
+        if (y * y > x * x) {
             if (y <= 0 && u)
                 nd = 0;
             if (d && y >= 0)
@@ -636,14 +597,25 @@ void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
                 nd = 1;
         }
     aside:
-        if ((c->dir == 0 || c->dir == 2) && dxa >= -1 && dxa <= 1) {
-            if ((c->dir == 0 && dya > 0) || (c->dir == 2 && dya < 0))
-                nd = r ? 1 : 3;
+        if ((c->dir == 0 || c->dir == 2) && (dxa >= -1 && dxa <= 1)) {
+            if (c->dir == 0) {
+                if (dya > 0)
+                    nd = r ? 1 : 3;
+            } else if (c->dir == 2) {
+                if (dya < 0)
+                    nd = r ? 1 : 3;
+            }
         } else if (dya >= -1 && dya <= 1) {
-            if ((c->dir == 3 && dxa > 0) || (c->dir == 1 && dxa < 0))
-                nd = d ? 2 : 0;
+            if (c->dir == 3) {
+                if (dxa > 0)
+                    nd = d ? 2 : 0;
+            } else if (c->dir == 1) {
+                if (dxa < 0)
+                    nd = d ? 2 : 0;
+            }
         }
-        if (nd != -1 && nd != c->dir && (nd + 2) % 4 != c->dir)
+        int back = (nd + 2) % 4;
+        if (nd != -1 && nd != c->dir && back != c->dir)
             c->turn = c->want = nd;
     }
     TakeTurn(c);
