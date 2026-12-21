@@ -231,12 +231,7 @@ void CCarManager::f_0cac40()
    when close. It loads the depth scale into the vector unit and gives each visible car the
    depth range command; then, with the stencil state, draws each car that is inside the view
    (hidden ones are marked) with a colour that fades with distance, then the light trails of the
-   cars, then the lamp flares. Returns the end of the list.
-   DRAFT: same control flow and calls; about 12 instructions differ in order, the rest in
-   register choice. Retail hoists the first loop's address set up above its test and keeps
-   the trail loop's table address computation after the kind test; the second-pass call
-   shares one constant register. The first loop's unlikely block is forced out of line with
-   __builtin_expect (retail's layout; the natural form keeps it inline). */
+   cars, then the lamp flares. Returns the end of the list. */
 unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
 {
     Vec4 k = { -32768.0f, 32767.0f, 500.0f, 0.0f };
@@ -250,25 +245,25 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
         car = entries[i].car;
         Model *m = &car->model;
         const Mat *w = &m->world;
-        if (__builtin_expect(car->m2727 == 0, 0)) {
-            unsigned int depth;
-            __asm__ volatile(VFPU_BEGIN
-                             "lv.q C310.q, 48(%1)\n\t"
-                             "vmov.q C330.q, C310.q\n\t"
-                             "vadd.s S332.s, S332.s, S102.s\n\t"
-                             "vtfm4.q C300.q, E700.q, C310.q\n\t"
-                             "vtfm4.q C320.q, E700.q, C330.q\n\t"
-                             "vrcp.s S303.s, S303.s\n\t"
-                             "vrcp.s S323.s, S323.s\n\t"
-                             "vscl.t C300.t, C300.t, S303.s\n\t"
-                             "vscl.t C320.t, C320.t, S323.s\n\t"
-                             "vsub.s S302.s, S322.s, S302.s\n\t"
-                             "vmul.s S302.s, S302.s, S100.s\n\t"
-                             "vadd.s S302.s, S302.s, S101.s\n\t"
-                             "sv.s S302.s, %0" VFPU_END
-                             : "=m"(depth) : "r"(w));
-            m->m1628 = (depth >> 8) | 0x47000000;
-        }
+        if (car->m2727)
+            continue;
+        unsigned int depth;
+        __asm__ volatile(VFPU_BEGIN
+                         "lv.q C310.q, 48(%1)\n\t"
+                         "vmov.q C330.q, C310.q\n\t"
+                         "vadd.s S332.s, S332.s, S102.s\n\t"
+                         "vtfm4.q C300.q, E700.q, C310.q\n\t"
+                         "vtfm4.q C320.q, E700.q, C330.q\n\t"
+                         "vrcp.s S303.s, S303.s\n\t"
+                         "vrcp.s S323.s, S323.s\n\t"
+                         "vscl.t C300.t, C300.t, S303.s\n\t"
+                         "vscl.t C320.t, C320.t, S323.s\n\t"
+                         "vsub.s S302.s, S322.s, S302.s\n\t"
+                         "vmul.s S302.s, S302.s, S100.s\n\t"
+                         "vadd.s S302.s, S302.s, S101.s\n\t"
+                         "sv.s S302.s, %0" VFPU_END
+                         : "=m"(depth) : "r"(w));
+        m->m1628 = (depth >> 8) | 0x47000000;
     }
     dl = f_0251b4(dl);
     for (i = 0; i < n; i++) {
@@ -326,8 +321,10 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
         f_026e5c(car->res);
         if (order[i]->kind != 2) {
             car->f_01ee78();
-        } else if (!(flags & 4) || (int)(car->model.world.m[14] / view->scale) < -1899) {
-            car->f_01eebc(128);
+        } else {
+            int fade = 128;
+            if (!(flags & 4) || (int)(car->model.world.m[14] / view->scale) < -1899)
+                car->f_01eebc(fade);
         }
         dl = m->dl;
     }
@@ -339,13 +336,11 @@ unsigned int *CCarManager::f_0cac88(int flags, View *view, unsigned int *dl)
             continue;
         if (e->kind == 2)
             continue;
-        const Mat *m = 0;
-        signed char vis = 0;
-        if (!car->m2727) {
-            m = &car->model.world;
-            vis = car->m2725;
-        }
-        dl = f_026ffc(car->table, m, vis, dl);
+        const Mat *w = &car->model.world;
+        if (car->m2727)
+            dl = f_026ffc(car->table, 0, 0, dl);
+        else
+            dl = f_026ffc(car->table, w, car->m2725, dl);
     }
     dl = f_01f264(view, f_02769c(dl, &view->view));
     for (i = 0; i < n; i++) {
