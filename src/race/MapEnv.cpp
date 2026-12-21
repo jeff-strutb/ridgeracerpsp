@@ -24,10 +24,6 @@ extern Cell g_cellValue;
 
 /* The log line buffer. */
 extern char g_logBuffer[];
-extern char D_245177[];
-extern char D_245176[];
-extern char D_245175[];
-extern char D_245174[];
 
 /* A vector of four floats. */
 struct Vec4 {
@@ -363,8 +359,6 @@ void CMapEnv::Free()
 #define SF(v) ((v) = s_cellSize[4])
 
 /* @draft 0x0d8270 us _ZN3Map7CMapEnv4Load
-   DRAFT: complete transcription; the same instructions as retail up to register choice and
-   some spill slots (7,436 of 7,452 bytes).
    WHAT IT DOES: Loads the course's lighting from two game database tables (the course table,
    whose "Course" row holds the settings, and the light table, one row per key). In the light
    table column RZP is the course distance; a negative value ends a section: first the light
@@ -378,28 +372,14 @@ void CMapEnv::Free()
    to SetModel), class, the sun (type, direction, colour, size), glare, ambient shade and the
    car's tyre rotation and field of view (defaults when absent). It ends by updating the
    lighting for course distance 0 and logging each step.
-   DIFFERS: register allocation and spill slots. Retail keeps the read buffer's address in a
-   saved register through each stretch of reads and spills the four light key field addresses
-   (frame 192); here the frame is 176 and the key loop gives that register to a field address.
-   Also tried: the cell size is read once per stretch into a local ("(bs = s_cellSize[1])", as
-   array elements are never CSE'd across calls by this compiler, retail's are); the log
-   buffer is named through five aliases (D_245177+1, D_245176+2...) because one address makes
-   the global const-prop share its high half in a saved register for the whole function,
-   which retail does not (retail's later log calls rebuild it); that costs the key loop its
-   register.
-   Diagnosed 2026-11-02 (-da dumps): in the two counting loops retail loads g_cellValue's high
-   half once per loop (lui s0 / lui s2 in each pre-header, loop.c's movable), while here
-   GCSE's PRE turns every g_cellValue high half into one reaching register (set in five
-   pre-headers, live across 176 calls) that global-alloc spills, so each use gets its own lui.
-   -fno-gcse is ruled out: it breaks Update and FogAt.
-   Diagnosed 2026-11-16 (greg/lreg dumps, gcc 3.3.3 source): the key loop's buffer address is
-   one pseudo (313: &g_cellValue, hoisted by loop.c, 10 uses over 296 insns) and bs is another
-   (258: 6 uses over 87 insns). Global alloc ranks by floor_log2(uses) * freq / live length,
-   so bs wins s8 here and the address is rematerialised (lui/addiu per memcpy); retail gives s8
-   to the address and spills bs right after its load (sw a0,112(sp)), so retail's bs pseudo
-   must live longer or be used less. gcse is not skipped (its 50 MB limit is far off). The
-   s_cellSize loads are mem/s without /u: g++ 3.3 does not mark const data RTX_UNCHANGING
-   (lang_hooks.honor_readonly is off), which is why they are never CSE'd across calls. */
+   HOW: a missing RoadRef or Class column stores the -1 that Find returned, in an arm of its own.
+   Each stretch of reads loads a cell size once, at its first use, into a register of its own
+   (s2 and a spill slot in the key loop, s0 in the fog arm, s0 and s8 in the long stretch, s2 and
+   s6 from the sun on), so the size locals are scoped to their stretch.
+   DRAFT: in the key loop retail gives s8 to &g_cellValue and spills the byte size to sp+112, so
+   there the byte size ranks below the address (10 references over about 147 insns) in global
+   allocation; the high halves of g_logBuffer, "RZP" and g_cellValue are whole-function registers
+   that found no register and are rebuilt at each use (the v0, v1, a0 rotation is reload's). */
 void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
 {
     DB::CDataBase db1;
@@ -424,7 +404,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
             break;
         nFogKeys++;
     }
-    Printf(D_245177+1, 1024, "NumDynamicParam : %d , %d\n", nKeys, nFogKeys);
+    Printf(g_logBuffer, 1024, "NumDynamicParam : %d , %d\n", nKeys, nFogKeys);
     keys = new LightKey[nKeys];
     fogKeys = new FogKey[nFogKeys];
     for (i = 0; i < nKeys; i++) {
@@ -445,8 +425,11 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         keys[j].g = RDX2(db2, bs, "FogG", b);
         keys[j].b = RDX2(db2, bs, "FogB", b);
         keys[j].a = RDX2(db2, bs, "FogA", b);
-        if (db2.Find("RoadRef", db2.colName, db2.cols) != -1)
+        int col = db2.Find("RoadRef", db2.colName, db2.cols);
+        if (col != -1)
             keys[j].ambient = RDX2(db2, bs, "RoadRef", b);
+        else
+            keys[j].ambient = col;
     }
     for (i = 0; i < nFogKeys; i++) {
         int j;
@@ -460,8 +443,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         }
         fogKeys[j].value = RDX3(db2, "Near", f);
     }
-    Printf(D_245176+2, 1024, "MapEnv Init  pass1\n");
-    int fs, bs, ws;
+    Printf(g_logBuffer, 1024, "MapEnv Init  pass1\n");
     if (db1.Find("BFogNear", db1.colName, db1.cols) == -1) {
         bfog.d0 = 200000.0f;
         light[6] = 0.5f;
@@ -472,6 +454,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         light[5] = 0.5f;
         puts("Warnning!! BackMirror Fog Prameter undefined");
     } else {
+        int fs, bs;
         bfog.d0 = RDF(SF(fs), "BFogNear") * 1000.0f;
         bfog.d1 = RDF(fs, "BFogFar") * 1000.0f;
         bfog.l1 = RDF(fs, "BFogMax");
@@ -482,6 +465,7 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         light[6] = (float)RDB(bs, "BFogB") / 255.9f * a;
     }
     MakeFog(&bfog, &light[4]);
+    int fs, bs;
     {
         float a = (float)RDB(SB(bs), "MAmbA") / 255.9f;
         mAmb[0] = (float)RDB(bs, "MAmbR") / 255.9f * a;
@@ -560,62 +544,70 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     if (db1.Find("Dither", db1.colName, db1.cols) != -1)
         dither = RDB(s_cellSize[1], "Dither");
     SetModel((void *)dither);
-    int c = db1.Find("Class", db1.colName, db1.cols);
-    if (c != -1)
-        c = RDB(s_cellSize[1], "Class");
-    cls = c;
-    sunType = RDB(SB(bs), "SunS_Type");
-    sun.x = RDF(SF(fs), "SunS_X");
-    sun.y = RDF(fs, "SunS_Y");
-    sun.z = RDF(fs, "SunS_Z");
+    int col = db1.Find("Class", db1.colName, db1.cols);
+    if (col != -1)
+        cls = RDB(s_cellSize[1], "Class");
+    else
+        cls = col;
+    int byteSize, floatSize, wordSize;
+    sunType = RDB(SB(byteSize), "SunS_Type");
+    sun.x = RDF(SF(floatSize), "SunS_X");
+    sun.y = RDF(floatSize, "SunS_Y");
+    sun.z = RDF(floatSize, "SunS_Z");
     Vec3Normalize(&sun, &sun);
-    sunR = RDB(bs, "SunS_R");
-    sunG = RDB(bs, "SunS_G");
-    sunB = RDB(bs, "SunS_B");
-    sunA = RDB(bs, "SunS_A");
-    sunW = RDI(SI(ws), "SunS_W");
-    sunH = RDI(ws, "SunS_H");
-    glareLoop = RDB(bs, "Glare_Loop");
-    glareMul = RDB(bs, "Glare_Baisuu");
-    glareThr = RDB(bs, "Glare_Shikiichi");
-    ambShade = (float)RDB(bs, "AmbShade") / 255.9f;
+    sunR = RDB(byteSize, "SunS_R");
+    sunG = RDB(byteSize, "SunS_G");
+    sunB = RDB(byteSize, "SunS_B");
+    sunA = RDB(byteSize, "SunS_A");
+    sunW = RDI(SI(wordSize), "SunS_W");
+    sunH = RDI(wordSize, "SunS_H");
+    glareLoop = RDB(byteSize, "Glare_Loop");
+    glareMul = RDB(byteSize, "Glare_Baisuu");
+    glareThr = RDB(byteSize, "Glare_Shikiichi");
+    ambShade = (float)RDB(byteSize, "AmbShade") / 255.9f;
     if (db1.Find("CarGetFovY", db1.colName, db1.cols) == -1) {
         tireRot = 0.0f;
         fovY = 30.0f;
     } else {
-        tireRot = RDF(fs, "CarGetTireRot");
-        fovY = RDF(fs, "CarGetFovY");
+        tireRot = RDF(floatSize, "CarGetTireRot");
+        fovY = RDF(floatSize, "CarGetFovY");
     }
-    Printf(D_245175+3, 1024, "MapEnv Init pass2\n");
+    Printf(g_logBuffer, 1024, "MapEnv Init pass2\n");
     last = -1.0f;
     Update(0.0f, 10000.0f);
-    Printf(D_245174+4, 1024, "MapEnv Init Done\n");
+    Printf(g_logBuffer, 1024, "MapEnv Init Done\n");
 }
 
 /* @draft 0x0d9f8c us _ZN3Map7CMapEnv7MakeFog
    WHAT IT DOES: Builds the fog commands: the line through the two (distance, level) pairs
    gives the distances where the level is 0 and 255; the end, the reciprocal span and the
    colour (from 0..1 components) become graphics engine commands.
-   DIFFERS: FP register choice (retail: slope in f5, first distance in f3, zero in f6) and
-   the order of the two distance stores; 50 statement orders tried. */
+   HOW: level = slope * distance + base; a zero span or slope is replaced by 1e-06 so that
+   nothing divides by zero. The constants are literals: retail's pool holds 1e-06 before 255.
+   WAITS: no
+   entry: a1 the fog, a2 the colour; exit: the fog's start, end and three commands */
 void CMapEnv::MakeFog(Fog *f, float *col)
 {
-    float full = 255.0f;
-    float d = f->d1 - f->d0;
-    if (d == 0.0f)
-        d = 1e-06f;
-    float k = (f->l1 - f->l0) / d;
-    if (k == 0.0f)
-        k = 1e-06f;
-    float b = f->l0 - k * f->d0;
-    f->end = (full - b) / k;
-    f->start = (0.0f - b) / k;
-    unsigned int end = (Bits(f->end) >> 8) | 0xcd000000;
-    float span = f->end - f->start;
-    f->cmdColor = (int)(col[0] * full) | ((int)(col[1] * full) << 8) | ((int)(col[2] * full) << 16) | 0xcf000000;
+    float near = f->d0;
+    float dist = f->d1 - near;
+    if (dist == 0.0f)
+        dist = 1e-06f;
+    float level = f->l0;
+    float slope = (f->l1 - level) / dist;
+    if (slope == 0.0f)
+        slope = 1e-06f;
+    float base = level - slope * near;
+    float end = (255.0f - base) / slope;
+    float start = (0.0f - base) / slope;
+    f->end = end;
+    f->start = start;
+    unsigned int cmdEnd = (Bits(end) >> 8) | 0xcd000000;
+    float span = end - start;
+    f->cmdColor = (int)(col[0] * 255.0f) | ((int)(col[1] * 255.0f) << 8) |
+                  ((int)(col[2] * 255.0f) << 16) | 0xcf000000;
     if (span == 0.0f)
         span = 1e-06f;
-    f->cmdEnd = end;
+    f->cmdEnd = cmdEnd;
     f->cmdDist = (Bits(1.0f / span) >> 8) | 0xce000000;
 }
 
