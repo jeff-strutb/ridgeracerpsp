@@ -1,0 +1,12 @@
+addr,name,evidence
+0x014a08,IsRaceRunning,"RaceSetup.cpp: returns the race information's raceRunning (+36), 0 without race information"
+0x014a28,TakeStartEvent,"RaceSetup.cpp: returns the race information's startEvent (+40) and clears it, 0 without race information"
+0x017788,SetReplayEndFrame,"RaceSetup.cpp: stores s_courseEndFrame[course - 1] in race setup +28, the frame a replay ends on"
+0x01d17c,RaceSoundStart,"src/sound/RaceSound.cpp doc: starts the race sound (camera, engine samples, volumes); called by the race sequences Start with g_raceSound, the counterpart of RaceSoundStopEngines"
+0x03e51c,_ZN7RacePSP22CInfoRaceNormalCircuit5SetupEP9InfoSetup,"src/sequence/InfoRaceNormalCircuit.cpp doc: sets the information up for the race from the sequence's race setup; the twin of the tagged CInfoRaceNet::Setup (0x0f0a54)"
+0x0eefd8,_ZN7RacePSP15CInfoTimeAttack5SetupEP9InfoSetup,"src/sequence/InfoTimeAttack.cpp doc: sets the information up for the race from the sequence's race setup; the twin of the tagged CInfoRaceNet::Setup (0x0f0a54)"
+0x07dff0,ReplayControlStart,"src/race/ReplayControl.cpp doc: sets the replay controller up for a race; called by the race sequences Start on the camera, the counterpart of ReplayControlReset"
+0x08d764,DjEventCreateParts,"src/sound/DjEvent.cpp doc: creates the DJ event monitor's parts; the counterpart of DjEventDestroyParts"
+0x0941c8,RadioInterfaceSetupCourse,"src/sound/RadioInterface.cpp: CInterface::SetupCourse(const char *), plain C name for callers that pass g_radioInterface as the first argument"
+0x0eaca0,StartRaceSequence,"src/sequence/RaceCommon.cpp doc: starts a race sequence (car records, fade, race texture); the counterpart of EndRaceSequence"
+0x27ecd0,g_sequenceCourse,"the race sequences Start store here the course row found by the sequence's CourseNumber cell (0x03992c, 0x03dee8, 0x041620)"

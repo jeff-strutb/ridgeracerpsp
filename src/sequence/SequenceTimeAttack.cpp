@@ -3,202 +3,209 @@
    (the car job controller, the race job, the views, the course and the sound), steps it through
    its state table each frame and takes it down at the end. */
 
-extern "C" {
-extern "C" void _ZN7RacePSP15CInfoTimeAttackC1Ev(void *);
-void f_0eefd8(void *, void *);
-int f_07df70(void *);
-void f_07dff0(void *cam, void *view0, void *view1, void *car, void *table, int count, int replay, int a7,
-              int a8, int a9, int a10);
-void f_01d17c(void *, char *course, int count, void *table, void *views, int a5);
-void f_0941c8(void *, int);
-void SetupCourse(void *, struct Name);
-void f_08d764(char *);
-void f_031b98(void *, int);
-void f_0eaca0(void *, int, void *);
-extern "C" void _Z13SelectOverlayi(int);
-extern "C" void _ZN2Fj11CRace2DBase11StartFadeInEi(void *, int);
-void EndRaceSequence(void *);
-void _ZN12CRaceEffects4StopEv(void *);
-void RadioInterfaceResetPlayer(void *);
-void RaceSoundStopEngines(void *);
-void DjEventDestroyParts(char *);
-void ReplayControlReset(void *);
-}
-
-/* A row of a table named by its interned name. */
-struct Name {
-    int a;
-    int b;
-    Name() {}
-    Name(const Name &o)
+/* A record of the race table (a race sequence), as the lookups return it. */
+struct SequenceRow {
+    const char *name;
+    int row;
+    SequenceRow() {}
+    SequenceRow(const SequenceRow &o)
     {
-        a = o.a;
-        b = o.b;
+        name = o.name;
+        row = o.row;
     }
 };
 
-/* A table of the game database. */
+/* A record of the course table. A type of its own: the compiler gives records of different
+   types different stack slots, as in retail. */
+struct CourseRow {
+    const char *name;
+    int row;
+};
+
+/* A table of the game database (src/system/DataBase.cpp): named columns and named rows. */
 namespace DB {
 struct CDataBase {
-    int m0;
+    int version;
     int nCols;
     int nRows;
-    int m12;
-    int m16;
+    int unused12[2];
     int *colNames;
     int *rowNames;
+
     const char *Lookup(const char *name, int add, int *names, unsigned int count);
     void *Get(const char *col, const char *row, int colAdd, int rowAdd);
-    Name Find(const char *name)
+
+    void *Get(const char *col, const char *row, int i) { return Get(col, row, i, 0); }
+    SequenceRow FindSequence(const char *name)
     {
-        Name r;
+        SequenceRow r;
         if (name)
-            r.a = (int)Lookup(name, 0, rowNames, nRows);
+            r.name = Lookup(name, 0, rowNames, nRows);
         else
-            r.a = 0;
+            r.name = 0;
+        return r;
+    }
+    CourseRow FindCourse(const char *name)
+    {
+        CourseRow r;
+        if (name)
+            r.name = Lookup(name, 0, rowNames, nRows);
+        else
+            r.name = 0;
         return r;
     }
 };
 }
 typedef DB::CDataBase CTable;
-extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
+extern CTable g_raceDataBase;
+extern CourseRow g_sequenceCourse;
 
-/* The course the race runs on, as the course code reads it. */
-struct CourseSel {
-    int a;
-    int b;
-    void Set(const Name &n)
-    {
-        a = n.a;
-        b = n.b;
-    }
-};
-extern CourseSel D_27ecd0;
-
-extern char g_radioInterface[];
-extern char g_bgm[];
-extern char g_raceSound[];
-extern char g_raceEffects[];
-
-/* The sound player. */
-class CSound {
+/* The overlay in use on the race screen (src/race/Race2DBase.cpp). */
+class COverlay {
 public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2(int, int);
-    virtual void v3(int);
+    virtual ~COverlay();
+    virtual int Begin(int mirrored, int b);
+    virtual void Finish(int a);
 };
-extern CSound *g_currentOverlay;
+extern COverlay *g_currentOverlay;
 
-/* Three words copied as one. */
-struct Vec3 {
-    int x;
-    int y;
-    int z;
+/* What the cars are made from: the race and the course (kept in the sequence). */
+struct CarSetup;
+struct CarList;
+struct InfoCar;
+struct CPlayerInputProxy;
+
+/* The race's car controller (src/race/CarJobCtrl.cpp). */
+struct CCarJobCtrlPSP {
+    int raceMode;
+    int raceCourse;
+    int stepFlags;
+    int myCarCount;
+    int otherCarCount;
+    void *myCars;
+    void *otherCars;
+    int **allCars;
+    int **sortedCars;
+
+    void Init(CarSetup *s, int seed, CarList *l);
+    InfoCar *GetMyCar(int i);
+    int CarCount() { return myCarCount + otherCarCount; }
+    int **SortedCars() { return sortedCars; }
 };
 
-/* The cars to make, as the car job controller reads them. */
-struct CarList {
-    int m[38];
+/* One lap's three target sector times. */
+struct SectorTimes {
+    int v[3];
 };
 
-/* The arguments of a sequence's start. */
+/* The start arguments of a race: the race setup record (src/sequence/RaceSetup.cpp). */
 struct SeqArgs {
-    char *course;
-    int m4;
+    SequenceRow sequence;
     int seed;
-    int m12;
-    int m16;
-    int m20;
-    int mode;
-    int m28;
-    CarList list;
-    char m184[388];
-    int m572;
-    int m576;
-    int m580;
-    int m584;
-    int m588;
-    int m592;
-    int m596;
-    Vec3 m600[3];
-    int m636;
+    int laps;
+    int carLevel;
+    int rivalSeed;
+    int replay;
+    int endFrame;
+    char cars[540];
+    int ghostTime;
+    int newGhost;
+    CPlayerInputProxy *playerInput;
+    CPlayerInputProxy *ghostInput;
+    int recordTime;
+    int recordLapTime;
+    int useMiles;
+    SectorTimes recordSplits[3];
+    int mirrored;
     int m640;
     int m644;
     int m648;
 };
 
-/* What the race job is made from. */
-struct RaceJobArgs {
-    Name course;
+/* What the race information is made from (src/sequence/InfoRaceNormalCircuit.cpp). */
+struct InfoSetup {
+    SequenceRow sequence;
     int seed;
-    int m12;
-    int mode;
-    int m20;
-    void *cars;
-    int m28;
-    int m32;
-    int m36;
-    int m40;
-    int m44;
-    int m48;
-    int m52;
-    Vec3 m56[3];
-    int m92;
+    int laps;
+    int replay;
+    int endFrame;
+    CCarJobCtrlPSP *cars;
+    CPlayerInputProxy *playerInput;
+    CPlayerInputProxy *ghostInput;
+    int unused36;
+    int ghostTime;
+    int recordTime;
+    int recordLapTime;
+    int replayLength;
+    SectorTimes targetTimes[3];
+    int mirrored;
     int m96;
     int m100;
     int m104;
 };
 
-/* The car job controller (its own object file). */
-struct CCarJobCtrlPSP {
-    char *m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16;
-    void *m20;
-    void *m24;
-    void **m28;
-    void **m32;
-    int m36;
-    int m40;
-    int m44;
-    int m48;
-    void f_03a51c(void *setup, int seed, CarList *l);
-    void *f_03b518(int i);
-    void Shutdown();
-};
-
-/* One view of the race (752 bytes). */
+/* One view of the race. */
 struct View {
     char m0[656];
     int m656;
-    int m660;
-    int m664;
+    char m660[8];
     int m668;
     char m672[80];
+    void Set(int a, int b)
+    {
+        m668 = a;
+        m656 = b;
+    }
 };
 
-/* The race's job (made here). */
-class RaceJob {
-public:
-    virtual ~RaceJob();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-};
-
-/* The race job's block as it is built. */
-struct RaceJobBlock {
-    RaceJobBlock() { _ZN7RacePSP15CInfoTimeAttackC1Ev(this); }
-    char m[164];
-};
-
-typedef int (*StateFn)();
+extern "C" {
+void EndRaceSequence(void *);
+void _ZN12CRaceEffects5StartEi(void *effects, int cars);
+void _ZN12CRaceEffects4StopEv(void *effects);
+void RadioInterfaceSetupCourse(void *radio, const char *course);
+void RadioInterfaceResetPlayer(void *radio);
+void BgmSetupCourse(void *bgm, CourseRow course);
+void RaceSoundStart(void *sound, const char *sequence, int cars, int **sortedCars, View *views, int a);
+void RaceSoundStopEngines(void *sound);
+void DjEventCreateParts(void *event);
+void DjEventDestroyParts(void *event);
+int FindRecordedReplay(void *camera);
+void ReplayControlStart(void *camera, View *view, View *second, InfoCar *car, int **sortedCars, int cars,
+                        int replay, int a, int b, int c, void *info);
+void ReplayControlReset(void *camera);
+void StartRaceSequence(CCarJobCtrlPSP *cars, int mirrored, void *camera);
+void _Z13SelectOverlayi(int mode);
+void _ZN2Fj11CRace2DBase13FadeFromBlackEi(COverlay *overlay, int ms);
+void _ZN14CCarJobCtrlPSP8ShutdownEv(CCarJobCtrlPSP *cars);
+}
+extern char g_raceEffects[];
+extern char g_radioInterface[];
+extern char g_bgm[];
+extern char g_raceSound[];
 
 namespace RacePSP {
+/* The race information base (src/sequence/InfoBase.cpp). */
+class CInfoBase {
+public:
+    CInfoBase();
+    virtual ~CInfoBase();
+    virtual int Step();
+    virtual void Update();
+    virtual void Finish();
+    virtual void StepInputProxy();
+};
+
+/* The information of a time attack race (src/sequence/InfoTimeAttack.cpp). */
+class CInfoTimeAttack : public CInfoBase {
+public:
+    CInfoTimeAttack();
+    virtual ~CInfoTimeAttack();
+    void Setup(InfoSetup *s);
+    char fields[160];
+};
+
+/* The base of every sequence (src/sequence/SequenceBase.cpp). */
 class CSequenceBase {
 public:
     CSequenceBase();
@@ -208,8 +215,7 @@ public:
     virtual void End();
     void Initialize(SeqArgs *a);
     int IsFinished();
-
-    char *courseRecord;
+    const char *courseRecord;
     int m8;
     int sequenceNumber;
     int seed;
@@ -218,16 +224,16 @@ public:
     int sent;
     CCarJobCtrlPSP *carCtrl;
     View *views;
-    RaceJob *info;
+    CInfoBase *info;
     int m44;
-    char *djEvent;
+    void *djEvent;
     void *camera;
     int state;
     int m60;
-    int infoResult;
+    int finishFrame;
     int result;
-    int m72;
-    int m76;
+    int ghostTime;
+    int newGhost;
 };
 
 class CSequenceStandard : public CSequenceBase {
@@ -251,6 +257,15 @@ using namespace RacePSP;
 typedef int (CSequenceTimeAttack::*SeqHandler)();
 extern SeqHandler g_timeAttackSequenceStates[];
 
+/* The overlay of a race mode: the movie player's in a replay (2) or a demo (1), else the
+   normal one (0). */
+static inline int OverlayMode(int mode)
+{
+    if (mode == 2)
+        return 2;
+    return mode == 1;
+}
+
 /* @implements 0x03dd70 us _ZN7RacePSP19CSequenceTimeAttackC2Ev
    WHAT IT DOES: Builds the time attack sequence on the sequence base. */
 CSequenceTimeAttack::CSequenceTimeAttack()
@@ -272,78 +287,68 @@ CSequenceTimeAttack::~CSequenceTimeAttack()
 /* @implements 0x03de20 us _ZN7RacePSP19CSequenceTimeAttackD0Ev
    WHAT IT DOES: The deleting destructor. */
 
-/* @draft 0x03de58 us CSequenceTimeAttack5Start
+/* @draft 0x03de58 us _ZN7RacePSP19CSequenceTimeAttack5StartEP7SeqArgs
    WHAT IT DOES: Starts a time attack race: starts the sequence base, picks the first state
    (2 in a replay), selects the course, sets the car job controller up with the next random
    seed, makes the race job from the race's settings, sets up the two views, the camera, the
-   course's map, the ghost record and the sound.
-   Draft: the calls and the race job's argument block follow retail; the stack slots of the
-   course lookups differ (retail keeps the last lookup's result at +16 and its copy at +32, this
-   source the reverse, and retail's lookup of the course row lands at +160), and the two
-   string and table bases swap s3 and s4. The m600 -> state loop copies the three fields (a
-   plain struct copy forces &a->m600[k] and &r.m56[k] into registers, +1 word); retail keeps
-   each word's load next to its store, here the three loads come first; r.m40's load of m572
-   comes last here, first in retail. */
+   course's map, the ghost record and the sound. */
 void CSequenceTimeAttack::Start(SeqArgs *a)
 {
-    Initialize(a);
+    CSequenceBase::Initialize(a);
     if (mode)
         state = 2;
     else
         state = 1;
-    Name sel;
-    sel = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
-    D_27ecd0.Set(sel);
-    seed = seed * 0x19660d + 0x3c6ef35f;
-    carCtrl->f_03a51c(&courseRecord, seed, &a->list);
-    RaceJob *job = (RaceJob *)new RaceJobBlock;
-    RaceJobArgs r;
-    r.course = g_raceDataBase.Find(courseRecord);
-    seed = seed * 0x19660d + 0x3c6ef35f;
-    r.seed = seed;
-    r.m12 = a->m12;
-    r.mode = mode;
-    r.m20 = a->m28;
-    r.cars = carCtrl;
-    r.m28 = a->m580;
-    r.m32 = a->m584;
-    r.m44 = a->m588;
-    r.m48 = a->m592;
-    for (int k = 0; k < 3; k++) {
-        r.m56[k].x = a->m600[k].x;
-        r.m56[k].y = a->m600[k].y;
-        r.m56[k].z = a->m600[k].z;
-    }
-    r.m52 = f_07df70(camera);
-    r.m40 = a->m572;
-    r.m96 = a->m640;
-    r.m100 = a->m644;
-    r.m104 = a->m648;
-    r.m92 = a->m636;
-    f_0eefd8(job, &r);
-    View *v = views;
-    info = job;
-    v[0].m668 = 1;
-    v[0].m656 = 0;
-    v[1].m668 = 0;
-    v[1].m656 = 3;
-    void *car = carCtrl->f_03b518(0);
-    f_07dff0(camera, &views[0], &views[1], car, carCtrl->m32, carCtrl->m12 + carCtrl->m16, mode != 0, 0, 0, 0, 0);
-    f_01d17c(g_raceSound, courseRecord, carCtrl->m12 + carCtrl->m16, carCtrl->m32, views, 0);
     {
-        Name c = g_courseDataBase.Find((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0, 0));
-        f_0941c8(g_radioInterface, c.a);
-        SetupCourse(g_bgm, c);
+        CourseRow course = g_courseDataBase.FindCourse((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0));
+        g_sequenceCourse = course;
     }
-    f_08d764(djEvent);
-    f_031b98(g_raceEffects, carCtrl->m12 + carCtrl->m16);
-    f_0eaca0(carCtrl, a->m636, camera);
-    int k = mode == 1;
-    if (mode == 2)
-        k = 2;
-    _Z13SelectOverlayi(k);
-    g_currentOverlay->v2(a->m636, 0);
-    _ZN2Fj11CRace2DBase11StartFadeInEi(g_currentOverlay, 3000);
+    seed = seed * 0x19660d + 0x3c6ef35f;
+    carCtrl->Init((CarSetup *)&courseRecord, seed, (CarList *)a->cars);
+    CInfoTimeAttack *created = new CInfoTimeAttack;
+    {
+        InfoSetup s;
+        s.sequence = g_raceDataBase.FindSequence(courseRecord);
+        seed = seed * 0x19660d + 0x3c6ef35f;
+        s.seed = seed;
+        s.laps = a->laps;
+        s.replay = mode;
+        s.endFrame = a->endFrame;
+        s.cars = carCtrl;
+        s.playerInput = a->playerInput;
+        s.ghostInput = a->ghostInput;
+        s.recordTime = a->recordTime;
+        s.recordLapTime = a->recordLapTime;
+        for (int i = 0; i < 3; i++) {
+            s.targetTimes[i].v[0] = a->recordSplits[i].v[0];
+            s.targetTimes[i].v[1] = a->recordSplits[i].v[1];
+            s.targetTimes[i].v[2] = a->recordSplits[i].v[2];
+        }
+        s.replayLength = FindRecordedReplay(camera);
+        s.mirrored = a->mirrored;
+        s.ghostTime = a->ghostTime;
+        s.m96 = a->m640;
+        s.m100 = a->m644;
+        s.m104 = a->m648;
+        created->Setup(&s);
+    }
+    info = created;
+    views[0].Set(1, 0);
+    views[1].Set(0, 3);
+    ReplayControlStart(camera, views, &views[1], carCtrl->GetMyCar(0), carCtrl->SortedCars(), carCtrl->CarCount(),
+                       mode != 0, 0, 0, 0, 0);
+    RaceSoundStart(g_raceSound, courseRecord, carCtrl->CarCount(), carCtrl->SortedCars(), views, 0);
+    {
+        CourseRow course = g_courseDataBase.FindCourse((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0));
+        RadioInterfaceSetupCourse(g_radioInterface, course.name);
+        BgmSetupCourse(g_bgm, course);
+    }
+    DjEventCreateParts(djEvent);
+    _ZN12CRaceEffects5StartEi(g_raceEffects, carCtrl->CarCount());
+    StartRaceSequence(carCtrl, a->mirrored, camera);
+    _Z13SelectOverlayi(OverlayMode(mode));
+    g_currentOverlay->Begin(a->mirrored, 0);
+    _ZN2Fj11CRace2DBase13FadeFromBlackEi(g_currentOverlay, 3000);
 }
 
 /* @implements 0x03e224 us _ZN7RacePSP19CSequenceTimeAttack4StepEv
@@ -367,9 +372,9 @@ void CSequenceTimeAttack::End()
     RadioInterfaceResetPlayer(g_radioInterface);
     RaceSoundStopEngines(g_raceSound);
     DjEventDestroyParts(djEvent);
-    g_currentOverlay->v3(0);
-    info->v4();
+    g_currentOverlay->Finish(0);
+    info->Finish();
     ReplayControlReset(camera);
-    carCtrl->Shutdown();
+    _ZN14CCarJobCtrlPSP8ShutdownEv(carCtrl);
     CSequenceBase::End();
 }
