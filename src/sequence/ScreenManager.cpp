@@ -169,28 +169,21 @@ struct StartMenuData : MenuData {
     int m8;
     bool m12;
 };
-struct MainMenuHead : MenuData {
+struct MainMenuData : MenuData {
+    MainMenuData() { _ZN6Select13CMainMenuDataC1Ev(this); }
+    ~MainMenuData() { _ZN6Select13CMainMenuDataD1Ev(this); }
     int m8;
     int m12;
     int m16;
     int m20;
     int m24;
     int m28;
-};
-struct MainMenuData : MainMenuHead {
-    MainMenuData() { _ZN6Select13CMainMenuDataC1Ev(this); }
-    ~MainMenuData() { _ZN6Select13CMainMenuDataD1Ev(this); }
     int m32[24];
     int m128;
     int m132;
     int m136[12];
     int m184[15];
-    int m244;
-    int m248;
-    int m252;
-    int m256;
-    int m260;
-    int m264;
+    int m244[6];
     unsigned short m268;
     short m270[5];
     int m280;
@@ -262,30 +255,20 @@ struct ResultMenuData : MenuData {
     bool m18;
     int m20;
 };
-struct RaceResultHead : MenuData {
+struct RaceResultData : MenuData {
+    RaceResultData() { _ZN6Select15CRaceResultDataC1Ev(this); }
+    ~RaceResultData() { _ZN6Select15CRaceResultDataD1Ev(this); }
     int m8;
     int m12;
     int m16;
     int m20;
     int m24;
     int m28;
-    int m32;
-    int m36;
-    int m40;
-    int m44;
-    int m48;
-};
-struct RaceResultData : RaceResultHead {
-    RaceResultData() { _ZN6Select15CRaceResultDataC1Ev(this); }
-    ~RaceResultData() { _ZN6Select15CRaceResultDataD1Ev(this); }
+    int m32[5];
     int m52;
     int m56;
-    int m60;
-    int m64;
-    int m68;
-    int m72;
-    int m76;
-    int m80;
+    int m60[3];
+    int m72[3];
     int m84;
     int m88;
     bool m92;
@@ -512,9 +495,8 @@ void ScreenMgr::SetStartMenuSettings(const StartMenuData &d)
 
 /* @draft 0x017e40 us _ZN9ScreenMgr15SetMainMenuDataERK12MainMenuData
    WHAT IT DOES: Stores the settings for the race result menu.
-   Remaining difference: the copy after the arrays (offsets 244 to 291) is scheduled with every
-   load first and needs s1 to s4; retail interleaves the loads and stores and saves only s0.
-   As one flat class the copy is not inlined at all (more than 22 member statements). */
+   HOW: a member by member copy. The six words from 244 are one array: an int array of up to 32
+   bytes is moved word by word, and each word waits for the one before it. */
 void ScreenMgr::SetMainMenuData(const MainMenuData &d)
 {
     g_mainMenuData = d;
@@ -571,10 +553,8 @@ void ScreenMgr::SetResultMenu(const ResultMenuData &d)
 
 /* @draft 0x018380 us _ZN9ScreenMgr13SetRaceResultERK14RaceResultData
    WHAT IT DOES: Stores the second block of the result menus' settings.
-   Remaining difference: retail copies the words 8 to 88 in one scattered schedule (8 to 20
-   loaded first and stored together last, the pairs 24/28, 36/40, 44/48, 52/56 stored
-   together); the member grouping that gives it is not found. As one flat class the copy is
-   not inlined (more than 22 member statements). */
+   HOW: a member by member copy. The words at 32 to 48, 60 to 68 and 72 to 80 are three arrays:
+   within each a word waits for the one before it, while the single words move freely. */
 void ScreenMgr::SetRaceResult(const RaceResultData &d)
 {
     g_raceResultData = d;

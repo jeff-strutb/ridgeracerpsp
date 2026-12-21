@@ -141,11 +141,11 @@ public:
     char m296[24];
     int m320;
 
-    void f_0030c8(int v);
-    void f_0030d0(Pair p);
-    void f_003150(int i, Pair p);
-    void f_00317c(int i, Pair p);
-    void f_0057d0();
+    void SetSequenceNumber(int v);
+    void SetCourse(Pair p);
+    void SetRival(int i, Pair p);
+    void SetPlayerCar(int i, Pair p);
+    void ResetSequence();
     int f_005c34(const char *name);
 };
 
@@ -204,6 +204,7 @@ struct RaceSetup {
     RaceSetup() {}
     inline void SetOptions();
     void SetMode() { m588 = D_1ee1a4; }
+    void SetCar(int i, const Name &n) { car.e[i] = n; }
     void ClearPlayer(int i)
     {
         m48[i] = -1;
@@ -394,6 +395,8 @@ struct GhostData {
     int m0[3];
     GhostTrack track;
     char m13[134220 - 13];
+    int Size(int i) { return track.f_044608(i); }
+    int NextByte(int i) { return track.f_044644(i); }
     GhostData() { f_037c34(this); }
     ~GhostData() { f_037d0c(this); }
     void f_037d30(int a, int b);
@@ -438,6 +441,9 @@ struct Session {
     int m336;
     char name[20];
     char names[13][20];
+
+    /* The car chosen for rival i: the session's cars are dealt out in turn. */
+    Slot &Car(int i) { return cars[i % count]; }
 
     void f_03fe1c();
     void f_03fe80(const int &mode, const Name &seq, int c1, int c2);
@@ -520,7 +526,7 @@ void f_014950()
     D_1ee1f0.m576 = 0;
     D_2407f8 = 0;
     for (int i = 1; i < 2; i++) {
-        D_1dd6b0.f_00317c(i, Pair(0));
+        D_1dd6b0.SetPlayerCar(i, Pair(0));
         D_1ee1f0.car.e[i] = Pair(0);
         D_1ee1f0.ClearPlayer(i);
     }
@@ -615,6 +621,15 @@ static inline void Lookup(Name &out, const char *name)
 static inline void Lookup2(Name &out, RowRef n)
 {
     out.Set(D_2407a8, (const char *)n.a);
+}
+
+/* The same as a value pair, the form the sequence manager takes a course in. */
+static inline void Lookup2(Pair &out, RowRef n)
+{
+    if (n.a)
+        out.a = (int)D_2407a8.Lookup((const char *)n.a, 0, D_2407a8.rowNames, D_2407a8.nRows);
+    else
+        out.a = 0;
 }
 
 /* @implements 0x014cf8 us f_014cf8
@@ -758,13 +773,13 @@ void f_015204()
     memcpy(D_24063c, rec, D_1a211c[1]);
     if (!IsMode(2)) {
         for (i = 1; i < 2; i++) {
-            D_1dd6b0.f_00317c(i, Pair(0));
+            D_1dd6b0.SetPlayerCar(i, Pair(0));
             D_1ee1f0.car.e[i] = Pair(0);
             D_1ee1f0.ClearPlayer(i);
         }
     }
     for (i = 0; i < 13; i++) {
-        D_1dd6b0.f_003150(i, Pair(0));
+        D_1dd6b0.SetRival(i, Pair(0));
         D_1ee1f0.rival[i] = Pair(0);
         D_1ee1f0.m184[i] = -1;
         D_1ee1f0.m304[i] = -1;
@@ -791,7 +806,7 @@ void f_015204()
             if (num == D_24063c[0])
                 break;
         }
-        D_1ee1f0.car.e[i] = D_240740.Find(D_240740.Row(k));
+        D_1ee1f0.SetCar(i, D_240740.Find(D_240740.Row(k)));
         if (D_1d1638[i] < 0) {
             D_1ee1f0.m288[i] = -1;
             D_1ee1f0.m296[i] = -1;
@@ -803,8 +818,8 @@ void f_015204()
         D_1ee1f0.m64[i] = D_1ee1dc[i];
         D_1ee1f0.m72[i] = D_1ee1e4[i];
     }
-    D_1dd6b0.f_0057d0();
-    D_1dd6b0.f_0030c8(0);
+    D_1dd6b0.ResetSequence();
+    D_1dd6b0.SetSequenceNumber(0);
 }
 
 /* A colour packed as 5, 6 and 5 bits (red, green, blue) in the top half of the word, made
@@ -847,6 +862,7 @@ static inline int Colour555(unsigned int c)
 void f_0156d4()
 {
     int i;
+    int k;
     int n;
 
     Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
@@ -860,9 +876,9 @@ void f_0156d4()
     n = D_240900.count;
     if (D_241810.f_086324() != 0)
         n = D_241810.f_0859b4() - 1;
-    for (i = 0; i < n; i++) {
+    for (i = 0, k = 0; i < n; i++, k = i) {
         if (D_240900.count > 0)
-            D_1ee1f0.rival[i] = D_240900.cars[i % D_240900.count];
+            D_1ee1f0.rival[k] = D_240900.Car(k);
         else
             D_1ee1f0.rival[i] = D_240740.Find("fiera_0_s");
         D_1ee1f0.m184[i] = D_240900.m228[i];
@@ -873,7 +889,7 @@ void f_0156d4()
             strcpy(D_1ee1f0.name[i + 1], D_240900.names[i]);
         D_1ee1f0.m304[i] = D_240900.m124[i];
         D_1ee1f0.m356[i] = D_240900.m176[i];
-        D_1dd6b0.f_003150(i, D_1ee1f0.rival[i]);
+        D_1dd6b0.SetRival(i, D_1ee1f0.rival[i]);
     }
     D_1ee1f0.m56[0] = D_240900.m336;
     D_1ee1f0.m48[0] = D_240900.m332;
@@ -885,15 +901,29 @@ void f_0156d4()
         D_1ee1f0.m296[0] = Colour555(D_241810.entry[0].colours);
     }
     void *num = D_2407d0.Get("CourseNumber", (const char *)seq.a, 0);
-    Name course;
+    Pair course;
     Lookup2(course, D_2407a8.FindRow((const char *)num));
-    D_1dd6b0.f_0030d0(course);
+    D_1dd6b0.SetCourse(course);
     Pair cur = D_1ee1f0.seq;
     D_1dd6b0.m276 = cur;
     D_1dd6b0.m320 = D_1ee1f0.m16;
-    D_1dd6b0.f_0030c8(8);
-    D_1dd6b0.f_00317c(0, D_1ee1f0.car.e[0]);
+    D_1dd6b0.SetSequenceNumber(8);
+    D_1dd6b0.SetPlayerCar(0, D_1ee1f0.car.e[0]);
     D_1dd6b0.m292 = 0;
+}
+
+/* Tells whether every other player taking part is ready (state 6). */
+static inline bool AllReady(LinkEntry *e)
+{
+    int i;
+
+    for (i = 1; i < 8; i++) {
+        if (e[i].used) {
+            if (e[i].state != 6)
+                return 0;
+        }
+    }
+    return 1;
 }
 
 /* @draft 0x015ce4 us WaitLinkPlayers
@@ -912,9 +942,10 @@ void f_0156d4()
 extern "C" int WaitLinkPlayers()
 {
     int i;
+    int busy = D_241810.m4;
     LinkEntry *e = D_241810.entry;
 
-    if (D_241810.m4 == 0 && D_1d164c) {
+    if (busy == 0 && D_1d164c) {
         D_22fd18.f_083af4(8);
         for (i = 0; i < 8; i++) {
             if (e[i].used)
@@ -924,16 +955,7 @@ extern "C" int WaitLinkPlayers()
         D_1d164c = 0;
     }
     if (D_241810.m93 != 6 && D_241810.m4 == 0) {
-        bool ready = 1;
-        for (i = 1; i < 8; i++) {
-            if (!e[i].used)
-                continue;
-            if (e[i].state == 6)
-                continue;
-            ready = 0;
-            break;
-        }
-        if (ready) {
+        if (AllReady(e)) {
             D_241810.m93 = 6;
             D_241810.f_086cb4();
             return 0;
@@ -943,15 +965,11 @@ extern "C" int WaitLinkPlayers()
         D_22fdb8++;
         return 0;
     }
-    if (D_241810.m93 != 6) {
-        if (D_241810.m93 != 5) {
-            if (D_241810.m4 == 1) {
-                if (D_241804.f_084150(&D_22fd18) != -1)
-                    e[0].state = 6;
-                D_241810.f_086b40();
-                return 0;
-            }
-        }
+    if (D_241810.m93 != 6 && D_241810.m93 != 5 && D_241810.m4 == 1) {
+        if (D_241804.f_084150(&D_22fd18) != -1)
+            D_241810.entry[0].state = 6;
+        D_241810.f_086b40();
+        return 0;
     }
     D_1d164c = 1;
     return 1;
@@ -1131,6 +1149,12 @@ unsigned int Stream::Read(unsigned char *dst, unsigned int n)
 
 void SwapRacePlayers();
 
+/* The leading words of a saved block, kept in memory while the stream works on them. */
+struct BlockHead {
+    int magic;
+    int size;
+};
+
 /* @draft 0x016348 us f_016348
    WHAT IT DOES: Saves the race setup and the two ghost records into the given buffer: a zero
    word, the race sequence's row, the packed setup record, then each ghost record (the
@@ -1144,21 +1168,15 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
 {
     int status = 0;
     Stream st;
-    int i;
-    int j;
-    int k;
-    int magic;
-    int idx;
-    int n;
-    unsigned char *blk;
-    unsigned char *q;
 
     st.Begin(data, *size);
     unsigned char *work = new unsigned char[0x20000];
     Codec codec;
+    volatile BlockHead head;
+    int idx;
     codec.f_044aa4(work, 512);
-    magic = 0;
-    if (st.Write((unsigned char *)&magic, 4) != 4) {
+    head.magic = 0;
+    if (st.Write((unsigned char *)&head.magic, 4) != 4) {
         status = -2;
         goto done;
     }
@@ -1167,49 +1185,51 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
         status = -2;
         goto done;
     }
-    D_1ee1f0.seq.b = D_2407d0.Index((const char *)D_1ee1f0.seq.a);
-    for (i = 0; i < 2; i++) {
-        if (D_1ee1f0.car.e[i].a)
-            D_1ee1f0.car.e[i].b = D_240740.Index((const char *)D_1ee1f0.car.e[i].a);
-    }
-    for (i = 0; i < 13; i++) {
-        if (D_1ee1f0.rival[i].a)
-            D_1ee1f0.rival[i].b = D_240740.Index((const char *)D_1ee1f0.rival[i].a);
-    }
-    codec.f_044b44(0, 1);
-    for (i = 0; i < (int)sizeof(RaceSetup); i++)
-        codec.f_0449c0(0, ((unsigned char *)&D_1ee1f0)[i]);
-    codec.f_044a28(0);
-    n = codec.f_044608(0);
-    blk = new unsigned char[n + 4];
-    *(int *)blk = n;
-    q = blk + 4;
-    codec.f_04461c(0);
-    for (k = 0; k < n; k++)
-        *q++ = codec.f_044644(0);
-    if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
+    {
+        D_1ee1f0.seq.b = D_2407d0.Index((const char *)D_1ee1f0.seq.a);
+        for (int i = 0; i < 2; i++) {
+            if (D_1ee1f0.car.e[i].a)
+                D_1ee1f0.car.e[i].b = D_240740.Index((const char *)D_1ee1f0.car.e[i].a);
+        }
+        for (int i = 0; i < 13; i++) {
+            if (D_1ee1f0.rival[i].a)
+                D_1ee1f0.rival[i].b = D_240740.Index((const char *)D_1ee1f0.rival[i].a);
+        }
+        codec.f_044b44(0, 1);
+        for (int i = 0; i < sizeof(RaceSetup); i++)
+            codec.f_0449c0(0, ((unsigned char *)&D_1ee1f0)[i]);
+        codec.f_044a28(0);
+        head.size = codec.f_044608(0);
+        unsigned char *blk = new unsigned char[head.size + 4];
+        *(int *)blk = head.size;
+        unsigned char *q = blk + 4;
+        codec.f_04461c(0);
+        for (int k = 0; k < head.size; k++)
+            *q++ = codec.f_044644(0);
+        if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
+            delete[] blk;
+            codec.f_044c3c(0);
+            status = -7;
+            goto done;
+        }
         delete[] blk;
         codec.f_044c3c(0);
-        status = -7;
-        goto done;
     }
-    delete[] blk;
-    codec.f_044c3c(0);
     if (D_2407f8 == 0) {
-        n = 0;
-        for (i = 0; i < 16; i++)
-            n += D_1ee480.track.f_044608(i);
-        if (n >= 0) {
-            blk = new unsigned char[n + 4];
-            *(int *)blk = n;
-            q = blk + 4;
-            for (j = 0; j < 16; j++) {
+        head.size = 0;
+        for (int i = 0; i < 16; i++)
+            head.size += D_1ee480.Size(i);
+        if (head.size >= 0) {
+            unsigned char *blk = new unsigned char[head.size + 4];
+            *(int *)blk = head.size;
+            unsigned char *q = blk + 4;
+            for (int j = 0; j < 16; j++) {
                 D_1ee480.track.f_04461c(j);
                 int cnt = D_1ee480.track.f_044608(j);
-                for (k = 0; k < cnt; k++)
-                    *q++ = D_1ee480.track.f_044644(j);
+                for (int k = 0; k < cnt; k++)
+                    *q++ = D_1ee480.NextByte(j);
             }
-            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
                 status = -4;
                 goto done;
@@ -1217,20 +1237,20 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
             delete[] blk;
         }
         *firstEnd = st.pos;
-        n = 0;
-        for (i = 0; i < 16; i++)
-            n += D_20f0cc.track.f_044608(i);
-        if (n >= 0) {
-            blk = new unsigned char[n + 4];
-            *(int *)blk = n;
-            q = blk + 4;
-            for (j = 0; j < 16; j++) {
+        head.size = 0;
+        for (int i = 0; i < 16; i++)
+            head.size += D_20f0cc.Size(i);
+        if (head.size >= 0) {
+            unsigned char *blk = new unsigned char[head.size + 4];
+            *(int *)blk = head.size;
+            unsigned char *q = blk + 4;
+            for (int j = 0; j < 16; j++) {
                 D_20f0cc.track.f_04461c(j);
                 int cnt = D_20f0cc.track.f_044608(j);
-                for (k = 0; k < cnt; k++)
-                    *q++ = D_20f0cc.track.f_044644(j);
+                for (int k = 0; k < cnt; k++)
+                    *q++ = D_20f0cc.NextByte(j);
             }
-            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
                 status = -5;
                 goto done;
@@ -1238,20 +1258,20 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
             delete[] blk;
         }
     } else {
-        n = 0;
-        for (i = 0; i < 16; i++)
-            n += D_20f0cc.track.f_044608(i);
-        if (n >= 0) {
-            blk = new unsigned char[n + 4];
-            *(int *)blk = n;
-            q = blk + 4;
-            for (j = 0; j < 16; j++) {
+        head.size = 0;
+        for (int i = 0; i < 16; i++)
+            head.size += D_20f0cc.Size(i);
+        if (head.size >= 0) {
+            unsigned char *blk = new unsigned char[head.size + 4];
+            *(int *)blk = head.size;
+            unsigned char *q = blk + 4;
+            for (int j = 0; j < 16; j++) {
                 D_20f0cc.track.f_04461c(j);
                 int cnt = D_20f0cc.track.f_044608(j);
-                for (k = 0; k < cnt; k++)
-                    *q++ = D_20f0cc.track.f_044644(j);
+                for (int k = 0; k < cnt; k++)
+                    *q++ = D_20f0cc.NextByte(j);
             }
-            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
                 status = -5;
                 goto done;
@@ -1259,20 +1279,20 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
             delete[] blk;
         }
         *firstEnd = st.pos;
-        n = 0;
-        for (i = 0; i < 16; i++)
-            n += D_1ee480.track.f_044608(i);
-        if (n >= 0) {
-            blk = new unsigned char[n + 4];
-            *(int *)blk = n;
-            q = blk + 4;
-            for (j = 0; j < 16; j++) {
+        head.size = 0;
+        for (int i = 0; i < 16; i++)
+            head.size += D_1ee480.Size(i);
+        if (head.size >= 0) {
+            unsigned char *blk = new unsigned char[head.size + 4];
+            *(int *)blk = head.size;
+            unsigned char *q = blk + 4;
+            for (int j = 0; j < 16; j++) {
                 D_1ee480.track.f_04461c(j);
                 int cnt = D_1ee480.track.f_044608(j);
-                for (k = 0; k < cnt; k++)
-                    *q++ = D_1ee480.track.f_044644(j);
+                for (int k = 0; k < cnt; k++)
+                    *q++ = D_1ee480.NextByte(j);
             }
-            if (st.Write(blk, n + 4) != (unsigned int)(n + 4)) {
+            if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
                 status = -4;
                 goto done;
@@ -1303,16 +1323,15 @@ int f_016b28(unsigned char *data, unsigned int size)
     int status = 0;
     Stream st;
     int i;
-    int magic;
-    int idx;
-    int len;
     unsigned char *blk;
 
     st.Begin(data, size);
     unsigned char *work = new unsigned char[0x20000];
     Codec codec;
+    volatile BlockHead head;
+    int idx;
     codec.f_044aa4(work, 512);
-    if (st.Read((unsigned char *)&magic, 4) != 4 || magic != 0) {
+    if (st.Read((unsigned char *)&head.magic, 4) != 4 || head.magic != 0) {
         status = -2;
         goto done;
     }
@@ -1320,20 +1339,20 @@ int f_016b28(unsigned char *data, unsigned int size)
         status = -2;
         goto done;
     }
-    if (st.Read((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&head.size, 4) != 4) {
         status = -3;
         goto done;
     }
-    if (len > 0) {
-        blk = new unsigned char[len];
-        if (st.Read(blk, len) != (unsigned int)len) {
+    if (head.size > 0) {
+        blk = new unsigned char[head.size];
+        if (st.Read(blk, head.size) != (unsigned int)head.size) {
             delete[] blk;
             status = -3;
             goto done;
         }
-        codec.f_0447ac(blk, len);
+        codec.f_0447ac(blk, head.size);
         delete[] blk;
-        for (i = 0; i < (int)sizeof(RaceSetup); i++)
+        for (i = 0; i < sizeof(RaceSetup); i++)
             ((unsigned char *)&D_1ee1f0)[i] = codec.f_044a68(0);
         for (i = 0; i < 16; i++)
             codec.f_044c3c(i);
@@ -1354,36 +1373,36 @@ int f_016b28(unsigned char *data, unsigned int size)
         status = -3;
         goto done;
     }
-    if (st.Read((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&head.size, 4) != 4) {
         status = -2;
         goto done;
     }
-    if (len > 0) {
-        blk = new unsigned char[len];
-        if (st.Read(blk, len) != (unsigned int)len) {
+    if (head.size > 0) {
+        blk = new unsigned char[head.size];
+        if (st.Read(blk, head.size) != (unsigned int)head.size) {
             delete[] blk;
             status = -2;
             goto done;
         }
         for (i = 0; i < 16; i++)
             D_1ee480.track.f_044c3c(i);
-        D_1ee480.track.f_0447ac(blk, len);
+        D_1ee480.track.f_0447ac(blk, head.size);
         delete[] blk;
     }
-    if (st.Read((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&head.size, 4) != 4) {
         status = -2;
         goto done;
     }
-    if (len > 0) {
-        blk = new unsigned char[len];
-        if (st.Read(blk, len) != (unsigned int)len) {
+    if (head.size > 0) {
+        blk = new unsigned char[head.size];
+        if (st.Read(blk, head.size) != (unsigned int)head.size) {
             delete[] blk;
             status = -2;
             goto done;
         }
         for (i = 0; i < 16; i++)
             D_20f0cc.track.f_044c3c(i);
-        D_20f0cc.track.f_0447ac(blk, len);
+        D_20f0cc.track.f_0447ac(blk, head.size);
         delete[] blk;
     }
 done:
@@ -1403,8 +1422,8 @@ void f_016fd4()
     D_1ee1f0.m24 = 2;
     D_240900.f_03fe1c();
     D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    D_1dd6b0.f_0057d0();
-    D_1dd6b0.f_0030c8(0);
+    D_1dd6b0.ResetSequence();
+    D_1dd6b0.SetSequenceNumber(0);
 }
 
 /* @draft 0x0170a8 us f_0170a8
@@ -1412,8 +1431,8 @@ void f_016fd4()
    setup's choices to the session, gives every player's car as a rival slot, and sets the
    course, the sequence and both players' cars.
    Remaining difference: the rival loop and frame now match (slot passed as *(Pair *)&rival[i],
-   a plain copy). Retail passes &course (sp+48) to f_0030d0 directly and keeps the f_0030d0..
-   f_0030c8 stores in its order; here course is copied to the sp+16 argument slot first (its
+   a plain copy). Retail passes &course (sp+48) to SetCourse directly and keeps the SetCourse..
+   SetSequenceNumber stores in its order; here course is copied to the sp+16 argument slot first (its
    Name -> Pair conversion), 75 of 158 words. */
 void f_0170a8()
 {
@@ -1425,20 +1444,20 @@ void f_0170a8()
     D_240900.f_03fe80(mode, seq, D_1ee1f0.m288[0], D_1ee1f0.m296[0]);
     n = D_240900.count;
     for (i = 0; i < n; i++)
-        D_1dd6b0.f_003150(i, *(Pair *)&D_1ee1f0.rival[i]);
+        D_1dd6b0.SetRival(i, *(Pair *)&D_1ee1f0.rival[i]);
     Name seq2 = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
     void *rec = D_2407d0.Get("SequenceNumber", (const char *)seq2.a, 0);
     memcpy(D_24063c, rec, D_1a211c[1]);
     void *num = D_2407d0.Get("CourseNumber", (const char *)seq2.a, 0);
-    Name course;
+    Pair course;
     Lookup2(course, D_2407a8.FindRow((const char *)num));
-    D_1dd6b0.f_0030d0(course);
+    D_1dd6b0.SetCourse(course);
     Pair cur = D_1ee1f0.seq;
     D_1dd6b0.m276 = cur;
     D_1dd6b0.m320 = D_1ee1f0.m16;
-    D_1dd6b0.f_0030c8(8);
-    D_1dd6b0.f_00317c(0, D_1ee1f0.car.e[0]);
-    D_1dd6b0.f_00317c(1, D_1ee1f0.car.e[1]);
+    D_1dd6b0.SetSequenceNumber(8);
+    D_1dd6b0.SetPlayerCar(0, D_1ee1f0.car.e[0]);
+    D_1dd6b0.SetPlayerCar(1, D_1ee1f0.car.e[1]);
     D_1dd6b0.m292 = 0;
 }
 
@@ -1450,7 +1469,7 @@ void f_0170a8()
    negative code.
    Remaining difference: register allocation and scheduling throughout; the control flow and
    calls are the same (1108 against 1148 bytes). Two structural causes seen: retail's frame is
-   16 bytes larger with len at sp+3780, the f_00317c Pair copy at 3792 and magic at 3808 (here
+   16 bytes larger with len at sp+3780, the SetPlayerCar Pair copy at 3792 and magic at 3808 (here
    the Pair copy 3776, magic 3792, idx 3796, len 3800: the addressof slots come in another
    order); and bb-reorder puts the car/rival Row lookups out of line here while retail keeps
    them inline and puts the closing setup stores out of line. */
@@ -1460,16 +1479,15 @@ int f_01730c(unsigned char *data, unsigned int size)
     RaceSetup rs;
     Stream st;
     int i;
-    int magic;
-    int idx;
-    int len;
     unsigned char *blk;
 
     st.Begin(data, size);
     unsigned char *work = new unsigned char[0x20000];
     Codec codec;
+    volatile BlockHead head;
+    int idx;
     codec.f_044aa4(work, 512);
-    if (st.Read((unsigned char *)&magic, 4) != 4 || magic != 0) {
+    if (st.Read((unsigned char *)&head.magic, 4) != 4 || head.magic != 0) {
         status = -2;
         goto done;
     }
@@ -1477,20 +1495,20 @@ int f_01730c(unsigned char *data, unsigned int size)
         status = -2;
         goto done;
     }
-    if (st.Read((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&head.size, 4) != 4) {
         status = -3;
         goto done;
     }
-    if (len > 0) {
-        blk = new unsigned char[len];
-        if (st.Read(blk, len) != (unsigned int)len) {
+    if (head.size > 0) {
+        blk = new unsigned char[head.size];
+        if (st.Read(blk, head.size) != (unsigned int)head.size) {
             delete[] blk;
             status = -3;
             goto done;
         }
-        codec.f_0447ac(blk, len);
+        codec.f_0447ac(blk, head.size);
         delete[] blk;
-        for (i = 0; i < (int)sizeof(RaceSetup); i++)
+        for (i = 0; i < sizeof(RaceSetup); i++)
             ((unsigned char *)&rs)[i] = codec.f_044a68(0);
         for (i = 0; i < 16; i++)
             codec.f_044c3c(i);
@@ -1511,20 +1529,20 @@ int f_01730c(unsigned char *data, unsigned int size)
         status = -3;
         goto done;
     }
-    if (st.Read((unsigned char *)&len, 4) != 4) {
+    if (st.Read((unsigned char *)&head.size, 4) != 4) {
         status = -2;
         goto done;
     }
-    if (len > 0) {
-        blk = new unsigned char[len];
-        if (st.Read(blk, len) != (unsigned int)len) {
+    if (head.size > 0) {
+        blk = new unsigned char[head.size];
+        if (st.Read(blk, head.size) != (unsigned int)head.size) {
             delete[] blk;
             status = -2;
             goto done;
         }
         for (i = 0; i < 16; i++)
             D_20f0cc.track.f_044c3c(i);
-        D_20f0cc.track.f_0447ac(blk, len);
+        D_20f0cc.track.f_0447ac(blk, head.size);
         delete[] blk;
     }
     D_1ee1f0.m296[1] = rs.m296[0];
@@ -1532,8 +1550,8 @@ int f_01730c(unsigned char *data, unsigned int size)
     D_1ee1f0.m64[1] = rs.m64[0];
     D_1ee1f0.m72[1] = rs.m72[0];
     D_1ee1f0.m288[1] = rs.m288[0];
-    D_1dd6b0.f_00317c(1, rs.car.e[0]);
     D_1ee1f0.car.e[1] = rs.car.e[0];
+    D_1dd6b0.SetPlayerCar(1, D_1ee1f0.car.e[1]);
 done:
     codec.f_044d98();
     delete[] work;
@@ -1550,13 +1568,6 @@ void f_017788(int course)
         D_1ee1f0.m28 = v;
 }
 
-template <class T> inline void Swap(T &a, T &b)
-{
-    T t = a;
-    a = b;
-    b = t;
-}
-
 /* @draft 0x0177b0 us _Z15SwapRacePlayersv
    WHAT IT DOES: Swaps the two players of a two player race: their cars, options and colours,
    and which ghost record each one writes.
@@ -1566,11 +1577,22 @@ template <class T> inline void Swap(T &a, T &b)
 void SwapRacePlayers()
 {
     D_2407f8 = 1 - D_2407f8;
-    Swap(D_1ee1f0.car.e[1], D_1ee1f0.car.e[0]);
-    Swap(D_1ee1f0.m64[0], D_1ee1f0.m64[1]);
-    Swap(D_1ee1f0.m72[0], D_1ee1f0.m72[1]);
-    Swap(D_1ee1f0.m288[0], D_1ee1f0.m288[1]);
-    Swap(D_1ee1f0.m296[0], D_1ee1f0.m296[1]);
+    Slot &second = D_1ee1f0.car.e[1];
+    Slot car = second;
+    int a = D_1ee1f0.m64[1];
+    int b = D_1ee1f0.m72[1];
+    int bodyColour = D_1ee1f0.m288[1];
+    int lightColour = D_1ee1f0.m296[1];
+    second = D_1ee1f0.car.e[0];
+    D_1ee1f0.m64[1] = D_1ee1f0.m64[0];
+    D_1ee1f0.m72[1] = D_1ee1f0.m72[0];
+    D_1ee1f0.m288[1] = D_1ee1f0.m288[0];
+    D_1ee1f0.m296[1] = D_1ee1f0.m296[0];
+    D_1ee1f0.car.e[0] = car;
+    D_1ee1f0.m64[0] = a;
+    D_1ee1f0.m72[0] = b;
+    D_1ee1f0.m288[0] = bodyColour;
+    D_1ee1f0.m296[0] = lightColour;
 }
 
 /* @implements 0x017868 us __static_initialization_and_destruction_0
