@@ -304,7 +304,7 @@ struct HitTest {
     }
 };
 
-/* @draft 0x160250 us _ZN12ItemSelector8f_160250EP8HitQuery
+/* @implements 0x160250 us _ZN12ItemSelector8f_160250EP8HitQuery
    WHAT IT DOES: makes the item under a pointer the hot one.
    HOW: find_if over the items with a HitTest on the query's point, then SetHotItem with the
    index found, or -1.
