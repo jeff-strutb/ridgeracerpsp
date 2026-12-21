@@ -53,32 +53,32 @@ public:
 
 using namespace RRBios::TextureManager;
 
-int f_023340(unsigned int n);
-void f_0233dc(void);
-void f_023444(void);
-CInfo *f_02347c(unsigned int id);
-CInfo *f_0234a4(unsigned int id);
-int f_023588(unsigned int id);
-void f_0235ac(CInfo *info, TexHeader *h);
-void f_023988(CInfo *info, unsigned int fmt, unsigned int num, int a);
-void f_023a20(CInfo *info, unsigned int format, int w, int h, int a);
-int f_024474(int n);
-int f_02452c(int area, int id);
-void f_024754(int area);
-int f_02486c(int area, int i);
-int f_0248d0(int area);
-TexFile *f_024918(void *file);
-TexHeader *f_024920(void *file, int i);
-void f_024930(TexHeader *h);
-void f_024aec(CInfo *info);
-void f_024b34(TexHeader *h);
-int f_024d24(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end);
+int TextureInfoAlloc(unsigned int n);
+void TextureInfoFree(void);
+void TextureInfoClear(void);
+CInfo *TextureInfoFind(unsigned int id);
+CInfo *TextureInfoAdd(unsigned int id);
+int TextureInfoRemove(unsigned int id);
+void TextureInfoBuild(CInfo *info, TexHeader *h);
+void TextureInfoSetClut(CInfo *info, unsigned int fmt, unsigned int num, int a);
+void TextureInfoSetImage(CInfo *info, unsigned int format, int w, int h, int a);
+int AllocTextureIds(int n);
+int AddAreaTexture(int area, int id);
+void ClearAreaTextures(int area);
+int GetAreaTexture(int area, int i);
+int AreaTextureCount(int area);
+TexFile *TextureFileHeader(void *file);
+TexHeader *TextureFileEntry(void *file, int i);
+void RelocateTextureHeader(TexHeader *h);
+void CallTextureLists(CInfo *info);
+void SendFileTexture(TexHeader *h);
+int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end);
 
-unsigned int D_23c1f0;
-unsigned int D_23c1f4;
-unsigned int D_23c1f8[3];
-unsigned int D_23c204[3];
-unsigned int D_23c210[3];
+unsigned int g_paletteStart;
+unsigned int g_paletteFill;
+unsigned int g_areaStart[3];
+unsigned int g_areaFill[3];
+unsigned int g_areaEnd[3];
 
 /* @draft 0x022c30 us f_022c30
    WHAT IT DOES: Sets up texture memory for n textures: the start and fill point of the palette
@@ -95,205 +95,205 @@ int f_022c30(int n)
     unsigned int a = base + 0xcc000;
     unsigned int e = a + 0x132000;
     unsigned int b = base + 0x154000;
-    D_23c204[2] = D_23c1f8[2] = b;
-    D_23c210[2] = e;
-    D_23c1f8[1] = D_23c204[1] = a;
-    D_23c210[1] = e;
-    D_23c1f4 = D_23c1f0 = base + 960;
-    if (!f_023340(n))
+    g_areaFill[2] = g_areaStart[2] = b;
+    g_areaEnd[2] = e;
+    g_areaStart[1] = g_areaFill[1] = a;
+    g_areaEnd[1] = e;
+    g_paletteFill = g_paletteStart = base + 960;
+    if (!TextureInfoAlloc(n))
         return 0;
-    return f_024474(n) != 0;
+    return AllocTextureIds(n) != 0;
 }
 
-/* @implements 0x022ce4 us f_022ce4
+/* @implements 0x022ce4 us _Z16FreeTextureStorev
    WHAT IT DOES: Frees the texture info store. */
-void f_022ce4(void)
+void FreeTextureStore(void)
 {
-    f_0233dc();
+    TextureInfoFree();
 }
 
-/* @implements 0x022d00 us f_022d00
+/* @implements 0x022d00 us _Z16EnterTextureFilePvi
    WHAT IT DOES: Enters every texture of a texture file that is not loaded yet, without copying
    it to video memory: optionally renumbers the textures from the given id, relocates each
    header and builds its command lists over the file's own pixels. Returns the file, or 0. */
-void *f_022d00(void *file, int id)
+void *EnterTextureFile(void *file, int id)
 {
-    TexFile *f = f_024918(file);
+    TexFile *f = TextureFileHeader(file);
     if (!f)
         return 0;
     int i;
     for (i = 0; i < f->count; i++) {
-        TexHeader *e = f_024920(file, i);
+        TexHeader *e = TextureFileEntry(file, i);
         if (id) {
             e->id = id;
             id++;
         }
-        CInfo *info = f_02347c(e->id);
+        CInfo *info = TextureInfoFind(e->id);
         if (info == 0) {
-            info = f_0234a4(e->id);
-            f_024930(e);
+            info = TextureInfoAdd(e->id);
+            RelocateTextureHeader(e);
             info->clutData = e->clutOfs;
             info->image = e->image;
-            f_0235ac(info, e);
+            TextureInfoBuild(info, e);
         }
     }
     return file;
 }
 
-/* @implements 0x022de4 us f_022de4
+/* @implements 0x022de4 us _Z20LoadTexturesIntoAreaiPvi
    WHAT IT DOES: Loads every texture of a texture file that is not loaded yet into a texture
    area: optionally renumbers them from the given id, records each id in the area's list,
    enters it in the info store, copies its pixels (and, for areas 0 and 1, its palette to the
    palette area) to video memory and builds its command lists. Returns the file, or 0. */
-void *f_022de4(int area, void *file, int id)
+void *LoadTexturesIntoArea(int area, void *file, int id)
 {
-    TexFile *f = f_024918(file);
+    TexFile *f = TextureFileHeader(file);
     if (!f)
         return 0;
     int i;
     for (i = 0; i < f->count; i++) {
-        TexHeader *e = f_024920(file, i);
+        TexHeader *e = TextureFileEntry(file, i);
         if (id) {
             e->id = id;
             id++;
         }
-        if (f_02347c(e->id) == 0) {
-            f_02452c(area, e->id);
-            CInfo *info = f_0234a4(e->id);
-            f_024930(e);
+        if (TextureInfoFind(e->id) == 0) {
+            AddAreaTexture(area, e->id);
+            CInfo *info = TextureInfoAdd(e->id);
+            RelocateTextureHeader(e);
             if (area < 2)
-                f_024d24(e, &D_23c1f4, &D_23c204[area], D_23c210[area]);
+                UploadTexture(e, &g_paletteFill, &g_areaFill[area], g_areaEnd[area]);
             else
-                f_024d24(e, 0, &D_23c204[area], D_23c210[area]);
+                UploadTexture(e, 0, &g_areaFill[area], g_areaEnd[area]);
             info->clutData = e->clutOfs;
             info->image = e->image;
-            f_0235ac(info, e);
+            TextureInfoBuild(info, e);
         }
     }
     return file;
 }
 
-/* @implements 0x022f54 us f_022f54
+/* @implements 0x022f54 us _Z14ReservePaletteiijj
    WHAT IT DOES: Reserves room for a palette of n colours (32 or 16 bit) at the fill point of a
    texture area under a new id, and builds its load list. Returns the record, or 0 if the id is
    taken. */
-CInfo *f_022f54(int area, int id, unsigned int fmt, unsigned int n)
+CInfo *ReservePalette(int area, int id, unsigned int fmt, unsigned int n)
 {
-    CInfo *info = f_02347c(id);
+    CInfo *info = TextureInfoFind(id);
     if (info != 0)
         return 0;
-    f_02452c(area, id);
+    AddAreaTexture(area, id);
     unsigned int size = n * 4;
-    info = f_0234a4(id);
+    info = TextureInfoAdd(id);
     if (fmt == 3) {
         n = (n + 7) >> 3;
     } else {
         size = n * 2;
         n = (n + 15) >> 4;
     }
-    unsigned int *pos = &D_23c204[area];
+    unsigned int *pos = &g_areaFill[area];
     info->clutData = *pos;
-    f_023988(info, fmt, n, *pos);
+    TextureInfoSetClut(info, fmt, n, *pos);
     *pos += size;
     return info;
 }
 
-/* @implements 0x023038 us f_023038
+/* @implements 0x023038 us _Z14AddVramTexturejiiji
    WHAT IT DOES: Enters a texture that already sits in video memory (format, size, offset in
    video memory) under a new id and builds its select list. Returns the record, or 0 if the id
    is taken. */
-CInfo *f_023038(unsigned int fmt, int w, int h, unsigned int ofs, int id)
+CInfo *AddVramTexture(unsigned int fmt, int w, int h, unsigned int ofs, int id)
 {
-    CInfo *info = f_02347c(id);
+    CInfo *info = TextureInfoFind(id);
     if (info != 0)
         return 0;
-    info = f_0234a4(id);
+    info = TextureInfoAdd(id);
     ofs += (unsigned int)sceGeEdramGetAddr();
     info->image = ofs;
-    f_023a20(info, fmt, w, h, ofs);
+    TextureInfoSetImage(info, fmt, w, h, ofs);
     return info;
 }
 
-/* @implements 0x0230e0 us f_0230e0
+/* @implements 0x0230e0 us _Z19RelocateTextureFilePv
    WHAT IT DOES: Relocates every texture header of a texture file. Returns the file, or 0. */
-void *f_0230e0(void *file)
+void *RelocateTextureFile(void *file)
 {
-    TexFile *f = f_024918(file);
+    TexFile *f = TextureFileHeader(file);
     if (!f)
         return 0;
     int i;
     for (i = 0; i < f->count; i++)
-        f_024930(f_024920(file, i));
+        RelocateTextureHeader(TextureFileEntry(file, i));
     return file;
 }
 
-/* @implements 0x023158 us f_023158
+/* @implements 0x023158 us _Z13SelectTexturei
    WHAT IT DOES: Makes the GE run the palette and select lists of the texture with the given id.
    Returns its record, or 0 if it is not loaded. */
-CInfo *f_023158(int id)
+CInfo *SelectTexture(int id)
 {
-    CInfo *info = f_02347c(id);
+    CInfo *info = TextureInfoFind(id);
     if (!info)
         return 0;
-    f_024aec(info);
+    CallTextureLists(info);
     return info;
 }
 
-/* @implements 0x023198 us f_023198
+/* @implements 0x023198 us _Z15SendTextureToGePvi
    WHAT IT DOES: Sends texture i of a texture file to the GE directly from the file. Returns its
    header. */
-TexHeader *f_023198(void *file, int i)
+TexHeader *SendTextureToGe(void *file, int i)
 {
-    TexHeader *e = f_024920(file, i);
-    f_024b34(e);
+    TexHeader *e = TextureFileEntry(file, i);
+    SendFileTexture(e);
     return e;
 }
 
-/* @implements 0x0231c8 us f_0231c8
+/* @implements 0x0231c8 us _Z15DropTextureFilePv
    WHAT IT DOES: Drops every texture of a texture file. Returns 0 as soon as one is not
    loaded. */
-int f_0231c8(void *file)
+int DropTextureFile(void *file)
 {
     int i = 0;
-    TexFile *f = f_024918(file);
+    TexFile *f = TextureFileHeader(file);
     for (; i < f->count;) {
-        TexHeader *e = f_024920(file, i);
+        TexHeader *e = TextureFileEntry(file, i);
         i++;
-        if (f_023588(e->id) != 1)
+        if (TextureInfoRemove(e->id) != 1)
             return 0;
     }
     return 1;
 }
 
-/* @implements 0x023250 us f_023250
+/* @implements 0x023250 us _Z14ReleaseTexturei
    WHAT IT DOES: Drops the texture with the given id. */
-int f_023250(int id)
+int ReleaseTexture(int id)
 {
-    return f_023588(id);
+    return TextureInfoRemove(id);
 }
 
-/* @implements 0x02326c us f_02326c
+/* @implements 0x02326c us _Z18ReleaseTextureAreai
    WHAT IT DOES: Empties a texture area: drops every texture recorded in it, clears its id list
    and rewinds its fill point and the palette area's. Returns 0 if the area is empty or a
    texture is missing. */
-int f_02326c(int area)
+int ReleaseTextureArea(int area)
 {
-    int n = f_0248d0(area);
+    int n = AreaTextureCount(area);
     if (n == 0)
         return 0;
     int i;
     for (i = 0; i < n; i++)
-        if (!f_023588(f_02486c(area, i)))
+        if (!TextureInfoRemove(GetAreaTexture(area, i)))
             return 0;
-    f_024754(area);
-    D_23c1f4 = D_23c1f0;
-    D_23c204[area] = D_23c1f8[area];
+    ClearAreaTextures(area);
+    g_paletteFill = g_paletteStart;
+    g_areaFill[area] = g_areaStart[area];
     return 1;
 }
 
-/* @implements 0x023324 us f_023324
+/* @implements 0x023324 us _Z14ForgetTexturesv
    WHAT IT DOES: Forgets every texture. */
-void f_023324(void)
+void ForgetTextures(void)
 {
-    f_023444();
+    TextureInfoClear();
 }

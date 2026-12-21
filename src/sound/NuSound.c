@@ -36,53 +36,53 @@ typedef struct SoundLang {
     char lang[6];
 } SoundLang;
 
-extern char D_1d77a8[];         /* the product code */
-extern int D_27f168;            /* paused */
+extern char g_productCode[];         /* the product code */
+extern int g_soundPaused;            /* paused */
 
-int f_10e198(void *config);
+int ParseMixerConfig(void *config);
 int InitBuses(void);
-int f_10f378(void);
-void f_110cac(void);
-void f_10d900(unsigned int size);
-void f_10ea3c(int n);
-void f_10ea80(void);
-void f_10e788(void);
-void f_110f10(void);
+int StartSasSystem(void);
+void CreateVoiceGroups(void);
+void CreateBankList(unsigned int size);
+void OpenDelayQueue(int n);
+void CloseDelayQueue(void);
+void DelayQueueNothing(void);
+void EndDiscStreams(void);
 void DeleteBankList(void);
-void f_10f470(void);
+void StopSasSystem(void);
 int StepBusFades(int t);
-void f_10ee58(int t);
-int f_10f5ac(void);
-void f_111a48(int t);
-int f_111e04(void);
-int f_10eac8(int t);
-void f_110778(int a);
-int f_110784(void);
+void StepSoundFades(int t);
+int StepSasSystem(void);
+void StepStreamFade(int t);
+int StepDiscStream(void);
+int StepDelayQueue(int t);
+void SetSoundOutputMode(int a);
+int GetSoundOutputMode(void);
 int GetBusPan(int i);
 int SetBusPanVolume(unsigned char i, float vol, short pan);
 int GetBusVolume(int a);
-int f_10da7c(unsigned short name);
-unsigned int f_10da58(int bank);
+int FindBankByName(unsigned short name);
+unsigned int BankToneCount(int bank);
 int IsBankSlotFree(unsigned short bank);
-int f_10fd4c(unsigned short bank, unsigned short idx, float vol, short a, short b, SoundReq *q, int mode, int bus, float gain);
-int f_10d18c(int a, int key);
-SasVoice *f_10d160(int a, int ch);
-void f_10f608(int ch);
-void f_10ec84(SoundReq *r);
-void f_110d24(int ch);
-void f_110d4c(int ch);
-void f_10fa38(int ch, short pan, short pitch, float vol);
-void f_10fae0(int ch, float vol);
-void f_10fb10(int ch, short pan);
-void f_10fb44(int ch, short pitch);
-void f_10ec60(SoundReq *r);
-int f_110d74(signed char ch);
-int f_110d98(signed char ch);
-int f_10d1dc(void);
+int StartTone(unsigned short bank, unsigned short idx, float vol, short a, short b, SoundReq *q, int mode, int bus, float gain);
+int FindSasVoiceByKey(int a, int key);
+SasVoice *GetSasVoice(int a, int ch);
+void StopSasVoice(int ch);
+void DropDelayedSounds(SoundReq *r);
+void FreeGroupVoice(int ch);
+void StopVoiceGroup(int ch);
+void SetVoiceVolPanPitch(int ch, short pan, short pitch, float vol);
+void SetVoiceVolume(int ch, float vol);
+void SetVoicePan(int ch, short pan);
+void SetVoicePitch(int ch, short pitch);
+void UpdateDelayedSound(SoundReq *r);
+int GroupFreeSlots(signed char ch);
+int GroupVoiceLimit(signed char ch);
+int CopySasVoiceStates(void);
 
-/* @implements 0x10bd70 us f_10bd70
+/* @implements 0x10bd70 us RadioSpeakerMatches
    WHAT IT DOES: Whether language slot i (under 6) of a configuration record is lang. */
-int f_10bd70(int a, signed char lang, unsigned int i, SoundLang *p)
+int RadioSpeakerMatches(int a, signed char lang, unsigned int i, SoundLang *p)
 {
     int v = lang;
 
@@ -95,9 +95,9 @@ int f_10bd70(int a, signed char lang, unsigned int i, SoundLang *p)
     return lang;
 }
 
-/* @implements 0x10bd9c us f_10bd9c
+/* @implements 0x10bd9c us SoundUnavailable
    WHAT IT DOES: Returns -1. */
-int f_10bd9c(void)
+int SoundUnavailable(void)
 {
     return -1;
 }
@@ -113,67 +113,67 @@ int GetRegion(void)
    WHAT IT DOES: Returns the product code string. */
 char *GetProductCode(void)
 {
-    return D_1d77a8;
+    return g_productCode;
 }
 
-/* @implements 0x10bdb8 us f_10bdb8
+/* @implements 0x10bdb8 us StartNuSound
    WHAT IT DOES: Sets up the sound system with a sound memory size (at most 8 MB) and a
    configuration: the configuration, the bank list, the voice player, the output, the
    memory and 64 delay queue entries. */
-int f_10bdb8(unsigned int size, void *config)
+int StartNuSound(unsigned int size, void *config)
 {
     int r;
 
     if (size > 0x800000)
         return 0x80000000;
-    r = f_10e198(config);
+    r = ParseMixerConfig(config);
     if (r)
         return r;
     r = InitBuses();
     if (r)
         return r;
-    r = f_10f378();
+    r = StartSasSystem();
     if (r)
         return r;
-    f_110cac();
-    f_10d900(size);
-    f_10ea3c(64);
+    CreateVoiceGroups();
+    CreateBankList(size);
+    OpenDelayQueue(64);
     return 0;
 }
 
-/* @implements 0x10be40 us f_10be40
+/* @implements 0x10be40 us EndNuSound
    WHAT IT DOES: The per-frame sound update. */
-int f_10be40(void)
+int EndNuSound(void)
 {
-    f_10ea80();
-    f_10e788();
-    f_110f10();
+    CloseDelayQueue();
+    DelayQueueNothing();
+    EndDiscStreams();
     DeleteBankList();
-    f_10f470();
+    StopSasSystem();
     return 0;
 }
 
-/* @implements 0x10be80 us f_10be80
+/* @implements 0x10be80 us StepNuSound
    WHAT IT DOES: Advances the sound system by t ticks: the timers, the voices, the streams,
    and the fades (stopped while paused). Returns a negative error or 0. */
-int f_10be80(int t)
+int StepNuSound(int t)
 {
     int r = StepBusFades(t);
 
     if (r < 0)
         return r;
-    f_10ee58(t);
-    r = f_10f5ac();
+    StepSoundFades(t);
+    r = StepSasSystem();
     if (r < 0)
         return r;
-    f_111a48(t);
-    r = f_111e04();
+    StepStreamFade(t);
+    r = StepDiscStream();
     if (r < 0)
         return r;
-    if (D_27f168)
-        r = f_10eac8(0);
+    if (g_soundPaused)
+        r = StepDelayQueue(0);
     else
-        r = f_10eac8(t);
+        r = StepDelayQueue(t);
     return r < 0 ? r : 0;
 }
 
@@ -181,7 +181,7 @@ int f_10be80(int t)
    WHAT IT DOES: Sets the pause flag. */
 int nuSoundSetPauseMode(int pause)
 {
-    D_27f168 = pause;
+    g_soundPaused = pause;
     return 0;
 }
 
@@ -203,7 +203,7 @@ int f_10bf1c(short mode)
     if (mode != 1)
         return 0x80000000;
 call:
-    f_110778(0);
+    SetSoundOutputMode(0);
     return 0;
 }
 
@@ -211,7 +211,7 @@ call:
    WHAT IT DOES: The output mode. */
 short NuSoundGetOutputMode(void)
 {
-    return f_110784();
+    return GetSoundOutputMode();
 }
 
 /* @implements 0x10bf78 us NuSoundSetMasterVolume
@@ -261,26 +261,26 @@ int f_10bffc(void)
    WHAT IT DOES: Starts tone of the bank named name. */
 int nuSoundKeyOnID(unsigned short name, unsigned short tone, SoundReq *voice)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
 
     if (id < 0)
         return id;
-    if (tone >= f_10da58(id))
+    if (tone >= BankToneCount(id))
         return 0x80000011;
-    return f_10fd4c(id, tone, 1.0f, 0, 0, voice, 0, -1, 1.0f);
+    return StartTone(id, tone, 1.0f, 0, 0, voice, 0, -1, 1.0f);
 }
 
 /* @implements 0x10c09c us nuSoundKeySetOnID
    WHAT IT DOES: Starts tone of the bank named name with start settings and a volume. */
 int nuSoundKeySetOnID(unsigned short name, unsigned short tone, short a, short b, SoundReq *voice, float vol)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
 
     if (id < 0)
         return id;
-    if (tone >= f_10da58(id))
+    if (tone >= BankToneCount(id))
         return 0x80000011;
-    return f_10fd4c(id, tone, vol, a, b, voice, 0, -1, 1.0f);
+    return StartTone(id, tone, vol, a, b, voice, 0, -1, 1.0f);
 }
 
 /* @implements 0x10c158 us nuSoundKeyOnHandle
@@ -289,9 +289,9 @@ int nuSoundKeyOnHandle(unsigned short bank, unsigned short tone, SoundReq *voice
 {
     if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
-    if (tone >= f_10da58(bank))
+    if (tone >= BankToneCount(bank))
         return 0x80000011;
-    return f_10fd4c(bank, tone, 1.0f, 0, 0, voice, 0, -1, 1.0f);
+    return StartTone(bank, tone, 1.0f, 0, 0, voice, 0, -1, 1.0f);
 }
 
 /* @implements 0x10c1f8 us nuSoundKeySetOnHandle
@@ -300,58 +300,58 @@ int nuSoundKeySetOnHandle(unsigned short bank, unsigned short tone, short a, sho
 {
     if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
-    if (tone >= f_10da58(bank))
+    if (tone >= BankToneCount(bank))
         return 0x80000011;
-    return f_10fd4c(bank, tone, vol, a, b, voice, 0, -1, 1.0f);
+    return StartTone(bank, tone, vol, a, b, voice, 0, -1, 1.0f);
 }
 
-/* @implements 0x10c2bc us f_10c2bc
+/* @implements 0x10c2bc us SoundKeyOnBusPlain
    WHAT IT DOES: Starts tone of the bank named name on a bus. */
-int f_10c2bc(unsigned short name, unsigned short tone, signed char bus, SoundReq *voice)
+int SoundKeyOnBusPlain(unsigned short name, unsigned short tone, signed char bus, SoundReq *voice)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
 
     if (id < 0)
         return id;
-    if (tone >= f_10da58(id))
+    if (tone >= BankToneCount(id))
         return 0x80000011;
-    return f_10fd4c(id, tone, 1.0f, 0, 0, voice, 0, bus, 1.0f);
+    return StartTone(id, tone, 1.0f, 0, 0, voice, 0, bus, 1.0f);
 }
 
-/* @implements 0x10c360 us f_10c360
+/* @implements 0x10c360 us SoundKeyOnBus
    WHAT IT DOES: Starts tone of the bank named name on a bus with start settings and a
    volume. */
-int f_10c360(unsigned short name, unsigned short tone, signed char bus, short a, short b, SoundReq *voice, float vol)
+int SoundKeyOnBus(unsigned short name, unsigned short tone, signed char bus, short a, short b, SoundReq *voice, float vol)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
 
     if (id < 0)
         return id;
-    if (tone >= f_10da58(id))
+    if (tone >= BankToneCount(id))
         return 0x80000011;
-    return f_10fd4c(id, tone, vol, a, b, voice, 0, bus, 1.0f);
+    return StartTone(id, tone, vol, a, b, voice, 0, bus, 1.0f);
 }
 
-/* @implements 0x10c428 us f_10c428
+/* @implements 0x10c428 us SoundKeyOnBusHandlePlain
    WHAT IT DOES: Starts tone of a bank on a bus. */
-int f_10c428(unsigned short bank, unsigned short tone, signed char bus, SoundReq *voice)
+int SoundKeyOnBusHandlePlain(unsigned short bank, unsigned short tone, signed char bus, SoundReq *voice)
 {
     if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
-    if (tone >= f_10da58(bank))
+    if (tone >= BankToneCount(bank))
         return 0x80000011;
-    return f_10fd4c(bank, tone, 1.0f, 0, 0, voice, 0, bus, 1.0f);
+    return StartTone(bank, tone, 1.0f, 0, 0, voice, 0, bus, 1.0f);
 }
 
-/* @implements 0x10c4d4 us f_10c4d4
+/* @implements 0x10c4d4 us SoundKeyOnBusHandle
    WHAT IT DOES: Starts tone of a bank on a bus with start settings and a volume. */
-int f_10c4d4(unsigned short bank, unsigned short tone, signed char bus, short a, short b, SoundReq *voice, float vol)
+int SoundKeyOnBusHandle(unsigned short bank, unsigned short tone, signed char bus, short a, short b, SoundReq *voice, float vol)
 {
     if (IsBankSlotFree(bank) == 0x80000010)
         return 0x80000010;
-    if (tone >= f_10da58(bank))
+    if (tone >= BankToneCount(bank))
         return 0x80000011;
-    return f_10fd4c(bank, tone, vol, a, b, voice, 0, bus, 1.0f);
+    return StartTone(bank, tone, vol, a, b, voice, 0, bus, 1.0f);
 }
 
 /* @implements 0x10c5a4 us nuSoundKeyOff
@@ -363,21 +363,21 @@ int nuSoundKeyOff(SoundReq *r)
 
     if (!r->key)
         return 1;
-    ch = f_10d18c(0, r->key);
+    ch = FindSasVoiceByKey(0, r->key);
     if ((unsigned int)ch >= 32)
         return 0x8000001a;
-    f_10f608(ch);
-    f_10ec84(r);
-    f_110d24(ch);
+    StopSasVoice(ch);
+    DropDelayedSounds(r);
+    FreeGroupVoice(ch);
     return 0;
 }
 
-/* @implements 0x10c624 us f_10c624
+/* @implements 0x10c624 us StopVoice
    WHAT IT DOES: Stops voice ch. */
-int f_10c624(signed char ch)
+int StopVoice(signed char ch)
 {
     if ((unsigned char)ch < 32) {
-        f_110d4c(ch);
+        StopVoiceGroup(ch);
         return 0;
     }
     return 0x80000000;
@@ -390,13 +390,13 @@ int nuSoundKeyAllOff(void)
     int i;
 
     for (i = 0; i < 32; i++)
-        f_110d4c(i);
+        StopVoiceGroup(i);
     return 0;
 }
 
-/* @implements 0x10c698 us f_10c698
+/* @implements 0x10c698 us SoundVolume
    WHAT IT DOES: A handle's volume (0 for no handle or a bad voice). */
-float f_10c698(SoundReq *r)
+float SoundVolume(SoundReq *r)
 {
     float v = 0.0f;
 
@@ -405,9 +405,9 @@ float f_10c698(SoundReq *r)
     return v;
 }
 
-/* @implements 0x10c6bc us f_10c6bc
+/* @implements 0x10c6bc us SoundPan
    WHAT IT DOES: A handle's pan. */
-int f_10c6bc(SoundReq *r)
+int SoundPan(SoundReq *r)
 {
     int v = 0;
 
@@ -416,9 +416,9 @@ int f_10c6bc(SoundReq *r)
     return v;
 }
 
-/* @implements 0x10c6dc us f_10c6dc
+/* @implements 0x10c6dc us SoundPitch
    WHAT IT DOES: A handle's pitch. */
-int f_10c6dc(SoundReq *r)
+int SoundPitch(SoundReq *r)
 {
     int v = 0;
 
@@ -436,8 +436,8 @@ int nuSoundSetVolPanPitch(SoundReq *r, short pan, short pitch, float vol)
     r->vol = vol;
     r->pan = pan;
     r->pitch = pitch;
-    f_10fa38(r->ch, pan, pitch, vol);
-    f_10ec60(r);
+    SetVoiceVolPanPitch(r->ch, pan, pitch, vol);
+    UpdateDelayedSound(r);
     return 0;
 }
 
@@ -448,8 +448,8 @@ int nuSoundSetVol(SoundReq *r, float vol)
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
     r->vol = vol;
-    f_10fae0(r->ch, vol);
-    f_10ec60(r);
+    SetVoiceVolume(r->ch, vol);
+    UpdateDelayedSound(r);
     return 0;
 }
 
@@ -460,8 +460,8 @@ int nuSoundSetPan(short pan, SoundReq *r)
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
     r->pan = pan;
-    f_10fb10(r->ch, pan);
-    f_10ec60(r);
+    SetVoicePan(r->ch, pan);
+    UpdateDelayedSound(r);
     return 0;
 }
 
@@ -472,8 +472,8 @@ int nuSoundSetPitch(short pitch, SoundReq *r)
     if ((unsigned int)r->ch >= 32)
         return 0x8000001a;
     r->pitch = pitch;
-    f_10fb44(r->ch, pitch);
-    f_10ec60(r);
+    SetVoicePitch(r->ch, pitch);
+    UpdateDelayedSound(r);
     return 0;
 }
 
@@ -488,32 +488,32 @@ int SoundHasEnded(SoundReq *r)
         return 0x80000000;
     if (!r->key)
         return 1;
-    ch = f_10d18c(0, r->key);
+    ch = FindSasVoiceByKey(0, r->key);
     if (ch == 0x80000000)
         return 1;
-    v = f_10d160(0, ch);
+    v = GetSasVoice(0, ch);
     if (v->on && v->key)
         return 0;
     return 1;
 }
 
-/* @implements 0x10c8f4 us f_10c8f4
+/* @implements 0x10c8f4 us BusLevel1
    WHAT IT DOES: Bus ch's first level. */
-int f_10c8f4(signed char ch)
+int BusLevel1(signed char ch)
 {
-    return f_110d74(ch);
+    return GroupFreeSlots(ch);
 }
 
-/* @implements 0x10c910 us f_10c910
+/* @implements 0x10c910 us BusLevel2
    WHAT IT DOES: Bus ch's second level. */
-int f_10c910(signed char ch)
+int BusLevel2(signed char ch)
 {
-    return f_110d98(ch);
+    return GroupVoiceLimit(ch);
 }
 
-/* @implements 0x10c92c us f_10c92c
+/* @implements 0x10c92c us VoicesInUse
    WHAT IT DOES: The number of voices in use. */
-int f_10c92c(void)
+int VoicesInUse(void)
 {
-    return f_10d1dc();
+    return CopySasVoiceStates();
 }

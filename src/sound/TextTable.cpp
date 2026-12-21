@@ -42,16 +42,16 @@ public:
 
     CReader(const char *text, const char *end);
     ~CReader();
-    bool f_114db4(const char *name);
-    int f_114dd4(const char *name);
-    char *f_114e00(const char *name, int i);
-    char *f_114ee8(const char *name);
-    int f_114f04(const char *name, int i);
-    int f_114f3c(const char *text, const char *end);
-    TextRow *f_114fe0(const char *name);
-    void f_115060();
-    int f_115068(const char *line);
-    int f_115180(const char *s, int n, char *out);
+    bool HasRow(const char *name);
+    int ValueCount(const char *name);
+    char *GetString(const char *name, int i);
+    char *GetText(const char *name);
+    int GetInt(const char *name, int i);
+    int Parse(const char *text, const char *end);
+    TextRow *FindRow(const char *name);
+    void Clear();
+    int ParseLine(const char *line);
+    int GetField(const char *s, int n, char *out);
 };
 
 /* @implements 0x114d34 us _ZN7CReaderC2EPKcS1_
@@ -62,7 +62,7 @@ CReader::CReader(const char *text, const char *end)
 {
     count = 0;
     if (text && end)
-        f_114f3c(text, end);
+        Parse(text, end);
 }
 
 /* @implements 0x114da4 us _ZN7CReaderD2Ev
@@ -73,33 +73,33 @@ CReader::~CReader()
 {
 }
 
-/* @implements 0x114db4 us f_114db4
+/* @implements 0x114db4 us _ZN7CReader6HasRowEPKc
    WHAT IT DOES: Returns whether row name exists. */
-bool CReader::f_114db4(const char *name)
+bool CReader::HasRow(const char *name)
 {
-    return f_114fe0(name) != 0;
+    return FindRow(name) != 0;
 }
 
-/* @implements 0x114dd4 us f_114dd4
+/* @implements 0x114dd4 us _ZN7CReader10ValueCountEPKc
    WHAT IT DOES: Returns row name's value count, -1 if there is no such row. */
-int CReader::f_114dd4(const char *name)
+int CReader::ValueCount(const char *name)
 {
-    TextRow *r = f_114fe0(name);
+    TextRow *r = FindRow(name);
 
     if (r)
         return r->n;
     return -1;
 }
 
-/* @implements 0x114e00 us f_114e00
+/* @implements 0x114e00 us _ZN7CReader9GetStringEPKci
    WHAT IT DOES: Returns value i of row name as a string in the reader's buffer, or with i -1
    everything after the '=' to the end of the line; 0 if there is no such row.
    One shared "return buf" after the if/else: the buffer pointer becomes one global pseudo
    (s1) set in both arms. With a return in each arm the call arm's buffer pointer was
    block-local, local-alloc gave it s0, and that pushed the reader to s1. */
-char *CReader::f_114e00(const char *name, int i)
+char *CReader::GetString(const char *name, int i)
 {
-    TextRow *r = f_114fe0(name);
+    TextRow *r = FindRow(name);
 
     if (!r)
         return 0;
@@ -113,41 +113,41 @@ char *CReader::f_114e00(const char *name, int i)
             *d++ = *s++;
         *d = 0;
     } else {
-        f_115180(r->line, i + 2, buf);
+        GetField(r->line, i + 2, buf);
     }
     return buf;
 }
 
-/* @implements 0x114ee8 us f_114ee8
+/* @implements 0x114ee8 us _ZN7CReader7GetTextEPKc
    WHAT IT DOES: Returns row name's whole value text. */
-char *CReader::f_114ee8(const char *name)
+char *CReader::GetText(const char *name)
 {
-    return f_114e00(name, -1);
+    return GetString(name, -1);
 }
 
-/* @implements 0x114f04 us f_114f04
+/* @implements 0x114f04 us _ZN7CReader6GetIntEPKci
    WHAT IT DOES: Returns value i of row name as a number, 0 if there is no such row. */
-int CReader::f_114f04(const char *name, int i)
+int CReader::GetInt(const char *name, int i)
 {
-    char *s = f_114e00(name, i);
+    char *s = GetString(name, i);
 
     if (s)
         return atoi(s);
     return 0;
 }
 
-/* @implements 0x114f3c us f_114f3c
+/* @implements 0x114f3c us _ZN7CReader5ParseEPKcS1_
    WHAT IT DOES: Parses the text line by line up to the terminator line; returns 0, or the
    first failing line's code (1 for a repeated name, 2 for a line without '='). */
-int CReader::f_114f3c(const char *text, const char *end)
+int CReader::Parse(const char *text, const char *end)
 {
     int r;
 
-    f_115060();
+    Clear();
     for (;;) {
         if (strncmp(text, end, strlen(end)) == 0)
             return 0;
-        r = f_115068(text);
+        r = ParseLine(text);
         if (r)
             return r;
         while (*text != '\n')
@@ -156,9 +156,9 @@ int CReader::f_114f3c(const char *text, const char *end)
     }
 }
 
-/* @implements 0x114fe0 us f_114fe0
+/* @implements 0x114fe0 us _ZN7CReader7FindRowEPKc
    WHAT IT DOES: Finds row name. */
-TextRow *CReader::f_114fe0(const char *name)
+TextRow *CReader::FindRow(const char *name)
 {
     int i;
 
@@ -168,14 +168,14 @@ TextRow *CReader::f_114fe0(const char *name)
     return 0;
 }
 
-/* @implements 0x115060 us f_115060
+/* @implements 0x115060 us _ZN7CReader5ClearEv
    WHAT IT DOES: Empties the reader. */
-void CReader::f_115060()
+void CReader::Clear()
 {
     count = 0;
 }
 
-/* @draft 0x115068 us f_115068
+/* @draft 0x115068 us _ZN7CReader9ParseLineEPKc
    WHAT IT DOES: Parses one line into a new row: its name, '=' and the values that follow.
    Returns 0 (also for a blank line), 1 if the name is already a row, 2 without the '='.
    A 129th row ends the program. 
@@ -188,24 +188,24 @@ void CReader::f_115060()
    predicted one and the loop block sits after it; here bnez to return 2 falls into the loop.
    f_125b5c is already noreturn. No source change: the RTL fact that flips the prediction
    (and probably both differences) is not yet identified. */
-int CReader::f_115068(const char *line)
+int CReader::ParseLine(const char *line)
 {
     char *b = buf;
     TextRow *r = &rows[count];
 
-    f_115180(line, 0, b);
+    GetField(line, 0, b);
     if (b[0] == 0)
         return 0;
-    if (f_114db4(b))
+    if (HasRow(b))
         return 1;
     strcpy(r->name, b);
     r->line = line;
-    f_115180(line, 1, b);
+    GetField(line, 1, b);
     if (b[0] != '=')
         return 2;
     if (b[1] == 0) {
         r->n = 0;
-        while (f_115180(line, r->n + 2, b))
+        while (GetField(line, r->n + 2, b))
             r->n++;
         if (++count == 128)
             f_125b5c(-1);
@@ -214,7 +214,7 @@ int CReader::f_115068(const char *line)
     return 2;
 }
 
-/* @draft 0x115180 us f_115180
+/* @draft 0x115180 us _ZN7CReader8GetFieldEPKciPc
    WHAT IT DOES: Copies the n-th field of a line (fields split by tabs, spaces and commas) to
    out; returns 1 if the line has that field, 0 at the end of the line or a '/' comment. 
    DRAFT: the loops and tests match; the two "return 0" blocks stay separate in retail (here
@@ -224,7 +224,7 @@ int CReader::f_115068(const char *line)
    at +0x114 that the eol and '/' branches target (their bnez slot stays nop); here both reach
    one move v0,zero / jr ra / nop. Not yet found which RTL difference stops retail's
    post-reload crossjump; no source change made (needs the jump/bbro dumps first). */
-int CReader::f_115180(const char *s, int n, char *out)
+int CReader::GetField(const char *s, int n, char *out)
 {
     int i;
 

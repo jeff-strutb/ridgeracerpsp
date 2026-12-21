@@ -2,8 +2,8 @@
    to 16 byte channels in one work buffer of 256-byte blocks, chained through a block table and
    handed out from a free list. A channel is written as Huffman codes of its bytes, with runs of
    zero bytes coded as run lengths; it is read back by decoding the same codes. Is::CHuffman
-   holds no data of its own: its tables are global (D_1d1d04, a code and length per symbol;
-   D_1d2d04, the canonical code ranges per length; D_240bfc, the symbol of each code, built by
+   holds no data of its own: its tables are global (g_huffmanCodes, a code and length per symbol;
+   g_huffmanRanges, the canonical code ranges per length; g_huffmanSymbols, the symbol of each code, built by
    the constructor). The channel functions after the static initialisation are inline methods
    emitted out of line. */
 
@@ -28,19 +28,19 @@ struct CodeRange {
     unsigned short first;
 };
 
-extern Code D_1d1d04[];
-extern CodeRange D_1d2d04[];
-extern unsigned short D_240bfc[];
+extern Code g_huffmanCodes[];
+extern CodeRange g_huffmanRanges[];
+extern unsigned short g_huffmanSymbols[];
 
 namespace Is {
 class CHuffman {
 public:
     CHuffman();
     virtual ~CHuffman();
-    void f_044014();
-    Code f_0440e0(unsigned char run, unsigned char sym);
+    void BuildSymbolTable();
+    Code Encode(unsigned char run, unsigned char sym);
     void f_044120();
-    int f_044128(Code *c);
+    int Decode(Code *c);
 };
 }
 
@@ -79,109 +79,109 @@ union Word {
 
 /* One channel of the packer. */
 struct Chan {
-    int m0;
-    int m4;     /* first block */
+    int mode;
+    int firstBlock;     /* first block */
     Pos wr;
     Pos rd;
-    int m32;    /* bytes written */
-    int m36;    /* bytes put */
-    int m40;    /* bytes read */
-    int m44;
+    int size;    /* bytes written */
+    int putCount;    /* bytes put */
+    int getCount;    /* bytes read */
+    int frameOpen;
     char m48;
-    int m52;    /* zero run */
-    int m56;    /* state of the serialiser */
-    Word m60;   /* bits read ahead */
+    int zeroRun;    /* zero run */
+    int saveState;    /* state of the serialiser */
+    Word ahead;   /* bits read ahead */
     void Init()
     {
-        m0 = 0;
-        m4 = 0;
-        m32 = 1;
-        m36 = 0;
-        m40 = 0;
-        m44 = 0;
+        mode = 0;
+        firstBlock = 0;
+        size = 1;
+        putCount = 0;
+        getCount = 0;
+        frameOpen = 0;
         m48 = 0;
-        m52 = 0;
+        zeroRun = 0;
         wr.Clear();
         rd.Clear();
-        m60.w = 0;
+        ahead.w = 0;
     }
 };
 
 class CCodec {
 public:
-    int f_0441e4();
-    void f_04420c(int b);
-    int f_044228();
-    void f_044230(Chan c);
-    void f_044294(int ch, int bits, int n);
-    void f_0443e0(int ch, Code c);
-    void f_04449c(Pos *p, int n);
-    Code f_044500(Chan *c, int n);
-    int f_044608(int ch);
-    void f_04461c(int ch);
-    int f_044644(int ch);
-    int f_0447ac(unsigned char *p, int len);
-    int f_0449c0(int ch, unsigned char v);
-    int f_044a28(int ch);
-    int f_044a68(int ch);
-    int f_044aa4(unsigned char *buf, int n);
-    int f_044b44(int ch, int mode);
-    void f_044c3c(int ch);
-    void f_044cd4(int ch);
-    int f_044d30();
+    int TakeBlock();
+    void GiveBlock(int b);
+    int FreeBlockCount();
+    void ClearWriteByte(Chan c);
+    void PutBits(int ch, int bits, int n);
+    void PutCode(int ch, Code c);
+    void SkipBits(Pos *p, int n);
+    Code GetBits(Chan *c, int n);
+    int SavedSize(int ch);
+    void StartSave(int ch);
+    int SaveByte(int ch);
+    int LoadChannels(unsigned char *p, int len);
+    int PutByte(int ch, unsigned char v);
+    int EndFrame(int ch);
+    int GetByte(int ch);
+    int SetUp(unsigned char *buf, int n);
+    int OpenChannel(int ch, int mode);
+    void CloseChannel(int ch);
+    void RewindChannel(int ch);
+    int CheckFreeBlocks();
     void f_044d98();
-    __attribute__((noinline)) int f_044e5c(int ch, unsigned char v)
+    __attribute__((noinline)) int EncodeByte(int ch, unsigned char v)
     {
         Chan *c = &chan[ch];
         Code k;
         if (v != 0) {
-            if (c->m52 != 0) {
-                k = huff.f_0440e0(0, c->m52 - 1);
+            if (c->zeroRun != 0) {
+                k = huff.Encode(0, c->zeroRun - 1);
                 k.bits <<= 16 - k.len;
-                f_0443e0(ch, k);
-                c->m52 = 0;
+                PutCode(ch, k);
+                c->zeroRun = 0;
             }
-            k = huff.f_0440e0(v, 0);
+            k = huff.Encode(v, 0);
             k.bits <<= 16 - k.len;
-            f_0443e0(ch, k);
+            PutCode(ch, k);
             return 1;
         }
-        c->m52++;
-        if (c->m52 < 256)
+        c->zeroRun++;
+        if (c->zeroRun < 256)
             return 1;
-        k = huff.f_0440e0(0, c->m52 - 1);
+        k = huff.Encode(0, c->zeroRun - 1);
         k.bits <<= 16 - k.len;
-        f_0443e0(ch, k);
-        c->m52 -= 256;
+        PutCode(ch, k);
+        c->zeroRun -= 256;
         return 1;
     }
-    __attribute__((noinline)) int f_044fcc(int ch)
+    __attribute__((noinline)) int EncodeZeroRun(int ch)
     {
         Chan *c = &chan[ch];
         Code k;
-        if (c->m52 != 0) {
-            k = huff.f_0440e0(0, c->m52 - 1);
+        if (c->zeroRun != 0) {
+            k = huff.Encode(0, c->zeroRun - 1);
             k.bits <<= 16 - k.len;
-            f_0443e0(ch, k);
-            c->m52 = 0;
+            PutCode(ch, k);
+            c->zeroRun = 0;
         }
         return 1;
     }
-    __attribute__((noinline)) int f_04506c(Chan *c)
+    __attribute__((noinline)) int DecodeByte(Chan *c)
     {
         int r = 0;
-        if (c->m52 != 0) {
-            c->m52--;
+        if (c->zeroRun != 0) {
+            c->zeroRun--;
         } else {
             Code q;
-            q.bits = c->m60.h[0];
-            int len = huff.f_044128(&q);
-            c->m52 = q.len;
+            q.bits = c->ahead.h[0];
+            int len = huff.Decode(&q);
+            c->zeroRun = q.len;
             r = (unsigned char)q.bits;
-            q = f_044500(c, len);
-            c->m60.w <<= len;
-            c->m60.h[1] = 0;
-            c->m60.h[0] |= q.bits;
+            q = GetBits(c, len);
+            c->ahead.w <<= len;
+            c->ahead.h[1] = 0;
+            c->ahead.h[0] |= q.bits;
         }
         return r;
     }
@@ -192,7 +192,7 @@ public:
     unsigned char *data;
     Chan chan[16];
     CHuffman huff;
-    int m3084;
+    int overflow;
 };
 
 /* The object made by the library at startup. */
@@ -208,7 +208,7 @@ struct CLibObject {
    WHAT IT DOES: The same, as the complete-object constructor. */
 CHuffman::CHuffman()
 {
-    f_044014();
+    BuildSymbolTable();
 }
 
 /* @implements 0x043fcc us _ZN2Is8CHuffmanD2Ev
@@ -219,49 +219,49 @@ CHuffman::CHuffman()
    WHAT IT DOES: Destroys the coder and frees it. */
 CHuffman::~CHuffman() {}
 
-/* @implements 0x044014 us f_044014
+/* @implements 0x044014 us _ZN2Is8CHuffman16BuildSymbolTableEv
    WHAT IT DOES: Builds the symbol table: for every code of every length, finds the symbol with
    that code and length and records it at the code's index. */
-void CHuffman::f_044014()
+void CHuffman::BuildSymbolTable()
 {
-    for (int k = 0; D_1d2d04[k].len != 0; k++) {
-        int first = D_1d2d04[k].first;
-        for (int j = 0; j < D_1d2d04[k].n; j++) {
+    for (int k = 0; g_huffmanRanges[k].len != 0; k++) {
+        int first = g_huffmanRanges[k].first;
+        for (int j = 0; j < g_huffmanRanges[k].n; j++) {
             int s;
             for (s = 0; s < 512; s++) {
-                if (D_1d1d04[s].len == D_1d2d04[k].len && D_1d1d04[s].bits == first + j)
+                if (g_huffmanCodes[s].len == g_huffmanRanges[k].len && g_huffmanCodes[s].bits == first + j)
                     break;
             }
-            D_240bfc[D_1d2d04[k].base + j] = s;
+            g_huffmanSymbols[g_huffmanRanges[k].base + j] = s;
         }
     }
 }
 
-/* @implements 0x0440e0 us f_0440e0
+/* @implements 0x0440e0 us _ZN2Is8CHuffman6EncodeEhh
    WHAT IT DOES: The code of a zero run (run - 1 + 256, when run is given) or of a byte. */
-Code CHuffman::f_0440e0(unsigned char run, unsigned char sym)
+Code CHuffman::Encode(unsigned char run, unsigned char sym)
 {
     int s = run | 0x100;
     if (run == 0)
         s = sym;
-    return D_1d1d04[s];
+    return g_huffmanCodes[s];
 }
 
 /* @implements 0x044120 us f_044120
    WHAT IT DOES: Nothing. */
 void CHuffman::f_044120() {}
 
-/* @implements 0x044128 us f_044128
+/* @implements 0x044128 us _ZN2Is8CHuffman6DecodeEP4Code
    WHAT IT DOES: Decodes the code at the top of c->bits: stores the byte in bits (and 0 in len)
    or the zero-run length in len (and 0 in bits) and returns the code's length; for an invalid
    code, a run of 1 and length 16. */
-int CHuffman::f_044128(Code *c)
+int CHuffman::Decode(Code *c)
 {
     int v = c->bits;
-    for (int k = 0; D_1d2d04[k].len != 0; k++) {
-        int x = v >> (16 - D_1d2d04[k].len);
-        if (x < D_1d2d04[k].first + D_1d2d04[k].n) {
-            int s = D_240bfc[D_1d2d04[k].base + (x - D_1d2d04[k].first)];
+    for (int k = 0; g_huffmanRanges[k].len != 0; k++) {
+        int x = v >> (16 - g_huffmanRanges[k].len);
+        if (x < g_huffmanRanges[k].first + g_huffmanRanges[k].n) {
+            int s = g_huffmanSymbols[g_huffmanRanges[k].base + (x - g_huffmanRanges[k].first)];
             if (s & 0x100) {
                 c->bits = s & 0xff;
                 c->len = 0;
@@ -269,7 +269,7 @@ int CHuffman::f_044128(Code *c)
                 c->len = s & 0xff;
                 c->bits = 0;
             }
-            return D_1d2d04[k].len;
+            return g_huffmanRanges[k].len;
         }
     }
     c->len = 1;
@@ -277,9 +277,9 @@ int CHuffman::f_044128(Code *c)
     return 16;
 }
 
-/* @implements 0x0441e4 us f_0441e4
+/* @implements 0x0441e4 us _ZN6CCodec9TakeBlockEv
    WHAT IT DOES: Takes a block from the free list; -1 when none is left. */
-int CCodec::f_0441e4()
+int CCodec::TakeBlock()
 {
     int r = -1;
     if (count != 0) {
@@ -289,35 +289,35 @@ int CCodec::f_0441e4()
     return r;
 }
 
-/* @implements 0x04420c us f_04420c
+/* @implements 0x04420c us _ZN6CCodec9GiveBlockEi
    WHAT IT DOES: Returns block b to the free list. */
-void CCodec::f_04420c(int b)
+void CCodec::GiveBlock(int b)
 {
     list[count] = b;
     count++;
 }
 
-/* @implements 0x044228 us f_044228
+/* @implements 0x044228 us _ZN6CCodec14FreeBlockCountEv
    WHAT IT DOES: The number of free blocks. */
-int CCodec::f_044228()
+int CCodec::FreeBlockCount()
 {
     return count;
 }
 
-/* @implements 0x044230 us f_044230
+/* @implements 0x044230 us _ZN6CCodec14ClearWriteByteE4Chan
    WHAT IT DOES: Clears the byte at a channel's write position. */
-void CCodec::f_044230(Chan c)
+void CCodec::ClearWriteByte(Chan c)
 {
     data[c.wr.pos + (c.wr.blk << 8)] = 0;
 }
 
-/* @draft 0x044294 us f_044294
+/* @draft 0x044294 us _ZN6CCodec7PutBitsEiii
    WHAT IT DOES: Ors bits into the byte at channel ch's write position; once the byte holds n of
    8 bits it moves to the next byte, taking a new block at a block's end (flagging overflow when
    none is free), clears it and counts it.
    Remaining difference: register choice only (the block number from the free list in a1, the byte offset in a1 and the buffer in v1).
    lreg (nmG): local-alloc ties pos->offset (qty A, 4 refs over 4 insns) and data->p (qty B, 5 refs over 9 insns); A's higher priority takes v1, B gets a1, the byte t0; retail needs B ahead of A. */
-void CCodec::f_044294(int ch, int bits, int n)
+void CCodec::PutBits(int ch, int bits, int n)
 {
     unsigned char *p = &data[chan[ch].wr.pos + (chan[ch].wr.blk << 8)];
     bits |= *p;
@@ -329,30 +329,30 @@ void CCodec::f_044294(int ch, int bits, int n)
     chan[ch].wr.bit = 0;
     if (chan[ch].wr.pos == 255) {
         chan[ch].wr.pos = 0;
-        int b = f_0441e4();
+        int b = TakeBlock();
         if (b < 0) {
-            m3084 = 1;
+            overflow = 1;
         } else {
             int old = chan[ch].wr.blk;
             chan[ch].wr.blk = b;
             next[old] = b;
         }
-        f_044230(chan[ch]);
-        chan[ch].m32++;
+        ClearWriteByte(chan[ch]);
+        chan[ch].size++;
     } else {
         chan[ch].wr.pos++;
-        f_044230(chan[ch]);
-        chan[ch].m32++;
+        ClearWriteByte(chan[ch]);
+        chan[ch].size++;
     }
 }
 
-/* @draft 0x0443e0 us f_0443e0
+/* @draft 0x0443e0 us _ZN6CCodec7PutCodeEi4Code
    WHAT IT DOES: Writes a left-aligned code of c.len bits to channel ch, a byte at a time.
    Remaining difference: the constant 8 of the length clamp is hoisted out of the loop into a saved register; retail loads it in the loop (one saved register fewer). nmQ: `m = n; if (m > 8) m = 8;`
    gives retail's frame (s4 for the buffer) but a branch instead of `min` (36 words, +12 B),
    reverted; retail's in-loop `li v1,8` looks like the hoisted 8 left unallocated and
    rematerialised by reload. */
-void CCodec::f_0443e0(int ch, Code c)
+void CCodec::PutCode(int ch, Code c)
 {
     Word w;
     w.h[1] = 0;
@@ -366,13 +366,13 @@ void CCodec::f_0443e0(int ch, Code c)
         else
             m = 8;
         n -= m;
-        f_044294(ch, w.b[k], m);
+        PutBits(ch, w.b[k], m);
     }
 }
 
-/* @implements 0x04449c us f_04449c
+/* @implements 0x04449c us _ZN6CCodec8SkipBitsEP3Posi
    WHAT IT DOES: Moves a read position on by n bits, following the block chain. */
-void CCodec::f_04449c(Pos *p, int n)
+void CCodec::SkipBits(Pos *p, int n)
 {
     p->bit += n;
     while (p->bit >= 8) {
@@ -386,9 +386,9 @@ void CCodec::f_04449c(Pos *p, int n)
     }
 }
 
-/* @implements 0x044500 us f_044500
+/* @implements 0x044500 us _ZN6CCodec7GetBitsEP4Chani
    WHAT IT DOES: Reads the next n bits of channel c (right-aligned) and moves past them. */
-Code CCodec::f_044500(Chan *c, int n)
+Code CCodec::GetBits(Chan *c, int n)
 {
     Pos p = c->rd;
     Word w;
@@ -410,44 +410,44 @@ Code CCodec::f_044500(Chan *c, int n)
     Code r;
     r.bits = w.h[1];
     r.len = n;
-    f_04449c(&c->rd, n);
+    SkipBits(&c->rd, n);
     return r;
 }
 
-/* @implements 0x044608 us f_044608
+/* @implements 0x044608 us _ZN6CCodec9SavedSizeEi
    WHAT IT DOES: The size channel ch takes when saved: its bytes plus an 11-byte header. */
-int CCodec::f_044608(int ch)
+int CCodec::SavedSize(int ch)
 {
-    return chan[ch].m32 + 11;
+    return chan[ch].size + 11;
 }
 
-/* @implements 0x04461c us f_04461c
+/* @implements 0x04461c us _ZN6CCodec9StartSaveEi
    WHAT IT DOES: Starts saving channel ch: rewinds it and sets the serialiser to its first
    state. */
-void CCodec::f_04461c(int ch)
+void CCodec::StartSave(int ch)
 {
-    chan[ch].rd.Set(chan[ch].m4);
-    chan[ch].m56 = 12;
+    chan[ch].rd.Set(chan[ch].firstBlock);
+    chan[ch].saveState = 12;
 }
 
-/* @draft 0x044644 us f_044644
+/* @draft 0x044644 us _ZN6CCodec8SaveByteEi
    WHAT IT DOES: The next byte of channel ch's saved form: a serialiser that gives the channel
    number, its flag, its bit count, the written and put byte counts, then the data bytes; 0 once
    done (and after the last data byte it rewinds the channel).
    Remaining difference: the result and the channel base swap s0 and s1. Both are global-alloc pseudos; the base is a cse-made (higher-numbered) pseudo, so a priority tie would go to r: retail's base must outrank r on refs/live length, i.e. r is referenced less or lives shorter there. */
-int CCodec::f_044644(int ch)
+int CCodec::SaveByte(int ch)
 {
     unsigned char r = 0;
     Word t;
-    switch (chan[ch].m56) {
+    switch (chan[ch].saveState) {
     case 0:
         r = 0;
         break;
     case 1:
         r = data[chan[ch].rd.pos + (chan[ch].rd.blk << 8)];
         if (chan[ch].rd.blk == chan[ch].wr.blk && chan[ch].rd.pos == chan[ch].wr.pos) {
-            f_044cd4(ch);
-            chan[ch].m56--;
+            RewindChannel(ch);
+            chan[ch].saveState--;
         } else if (chan[ch].rd.pos == 255) {
             chan[ch].rd.pos = 0;
             chan[ch].rd.blk = next[chan[ch].rd.blk];
@@ -459,75 +459,75 @@ int CCodec::f_044644(int ch)
     case 3:
     case 4:
     case 5:
-        t.w = chan[ch].m36;
-        r = t.b[5 - chan[ch].m56];
-        chan[ch].m56--;
+        t.w = chan[ch].putCount;
+        r = t.b[5 - chan[ch].saveState];
+        chan[ch].saveState--;
         break;
     case 6:
     case 7:
     case 8:
     case 9:
-        t.w = chan[ch].m32;
-        r = t.b[9 - chan[ch].m56];
-        chan[ch].m56--;
+        t.w = chan[ch].size;
+        r = t.b[9 - chan[ch].saveState];
+        chan[ch].saveState--;
         break;
     case 10:
         r = chan[ch].wr.bit;
-        chan[ch].m56--;
+        chan[ch].saveState--;
         break;
     case 11:
-        r = chan[ch].m0;
-        chan[ch].m56--;
+        r = chan[ch].mode;
+        chan[ch].saveState--;
         break;
     case 12:
         r = ch;
-        chan[ch].m56--;
+        chan[ch].saveState--;
         break;
     }
     return r;
 }
 
-/* @implements 0x0447ac us f_0447ac
-   WHAT IT DOES: Loads saved channels from len bytes at p (the form f_044644 gives): each
+/* @implements 0x0447ac us _ZN6CCodec12LoadChannelsEPhi
+   WHAT IT DOES: Loads saved channels from len bytes at p (the form SaveByte gives): each
    channel's header, then its data copied into fresh blocks. Returns how many channels were
    loaded. */
-int CCodec::f_0447ac(unsigned char *p, int len)
+int CCodec::LoadChannels(unsigned char *p, int len)
 {
     unsigned char *end = p + len;
     int n = 0;
     while (p != end) {
         int ch = *p++;
         Chan *c = &chan[ch];
-        if (c->m0 != 0)
-            f_044c3c(ch);
-        c->m0 = *p++;
+        if (c->mode != 0)
+            CloseChannel(ch);
+        c->mode = *p++;
         c->wr.bit = *p++;
         unsigned char w[4];
         w[0] = *p++;
         w[1] = *p++;
         w[2] = *p++;
         w[3] = *p++;
-        c->m32 = *(int *)w;
+        c->size = *(int *)w;
         w[0] = *p++;
         w[1] = *p++;
         w[2] = *p++;
         w[3] = *p++;
-        c->m36 = *(int *)w;
-        if (c->m0 == 0) {
-            p += c->m32;
+        c->putCount = *(int *)w;
+        if (c->mode == 0) {
+            p += c->size;
             continue;
         }
-        int b = f_0441e4();
-        c->m4 = b;
+        int b = TakeBlock();
+        c->firstBlock = b;
         c->rd.Set(b);
-        int left = c->m32;
+        int left = c->size;
         int k;
         while (left != 0) {
             if (left > 256) {
                 unsigned char *d = &data[c->rd.blk << 8];
                 for (k = 0; k < 256; k++)
                     *d++ = *p++;
-                int nb = f_0441e4();
+                int nb = TakeBlock();
                 next[c->rd.blk] = nb;
                 c->rd.blk = nb;
                 left -= 256;
@@ -540,47 +540,47 @@ int CCodec::f_0447ac(unsigned char *p, int len)
                 left = 0;
             }
         }
-        f_044cd4(ch);
+        RewindChannel(ch);
         n++;
     }
     return n;
 }
 
-/* @implements 0x0449c0 us f_0449c0
+/* @implements 0x0449c0 us _ZN6CCodec7PutByteEih
    WHAT IT DOES: Puts byte v into channel ch (-1 once the buffer has overflowed). */
-int CCodec::f_0449c0(int ch, unsigned char v)
+int CCodec::PutByte(int ch, unsigned char v)
 {
-    if (m3084 != 0)
+    if (overflow != 0)
         return -1;
-    f_044e5c(ch, v);
-    chan[ch].m44 = 1;
-    chan[ch].m36++;
+    EncodeByte(ch, v);
+    chan[ch].frameOpen = 1;
+    chan[ch].putCount++;
     return 0;
 }
 
-/* @implements 0x044a28 us f_044a28
+/* @implements 0x044a28 us _ZN6CCodec8EndFrameEi
    WHAT IT DOES: Ends a frame of channel ch: writes out a pending zero run. */
-int CCodec::f_044a28(int ch)
+int CCodec::EndFrame(int ch)
 {
-    f_044fcc(ch);
-    chan[ch].m44 = 0;
+    EncodeZeroRun(ch);
+    chan[ch].frameOpen = 0;
     return 0;
 }
 
-/* @implements 0x044a68 us f_044a68
+/* @implements 0x044a68 us _ZN6CCodec7GetByteEi
    WHAT IT DOES: Gets the next byte of channel ch. */
-int CCodec::f_044a68(int ch)
+int CCodec::GetByte(int ch)
 {
     Chan *c = &chan[ch];
-    int r = f_04506c(c);
-    c->m40++;
+    int r = DecodeByte(c);
+    c->getCount++;
     return r;
 }
 
-/* @implements 0x044aa4 us f_044aa4
+/* @implements 0x044aa4 us _ZN6CCodec5SetUpEPhi
    WHAT IT DOES: Sets the packer up on n blocks of buf (at most 512): all blocks free, every
    channel closed. */
-int CCodec::f_044aa4(unsigned char *buf, int n)
+int CCodec::SetUp(unsigned char *buf, int n)
 {
     if (n > 512)
         return -1;
@@ -592,78 +592,78 @@ int CCodec::f_044aa4(unsigned char *buf, int n)
     data = buf;
     for (int c = 0; c < 16; c++)
         chan[c].Init();
-    m3084 = 0;
+    overflow = 0;
     return 0;
 }
 
-/* @implements 0x044b44 us f_044b44
+/* @implements 0x044b44 us _ZN6CCodec11OpenChannelEii
    WHAT IT DOES: Opens channel ch for writing in the given mode (non-zero) with a fresh block;
    -1 when it is already open. */
-int CCodec::f_044b44(int ch, int mode)
+int CCodec::OpenChannel(int ch, int mode)
 {
-    if (chan[ch].m0 != 0 || mode == 0)
+    if (chan[ch].mode != 0 || mode == 0)
         return -1;
     Chan *c = &chan[ch];
-    c->m0 = 0;
-    c->m4 = 0;
-    c->m32 = 1;
-    c->m36 = 0;
-    c->m40 = 0;
-    c->m44 = 0;
+    c->mode = 0;
+    c->firstBlock = 0;
+    c->size = 1;
+    c->putCount = 0;
+    c->getCount = 0;
+    c->frameOpen = 0;
     c->m48 = 0;
-    c->m52 = 0;
+    c->zeroRun = 0;
     c->wr.Clear();
     c->rd.Clear();
-    chan[ch].m0 = mode;
-    chan[ch].m60.w = 0;
-    int b = f_0441e4();
-    c->rd.blk = c->wr.blk = c->m4 = b;
-    f_044230(*c);
+    chan[ch].mode = mode;
+    chan[ch].ahead.w = 0;
+    int b = TakeBlock();
+    c->rd.blk = c->wr.blk = c->firstBlock = b;
+    ClearWriteByte(*c);
     return 0;
 }
 
-/* @implements 0x044c3c us f_044c3c
+/* @implements 0x044c3c us _ZN6CCodec12CloseChannelEi
    WHAT IT DOES: Closes channel ch and frees its blocks. */
-void CCodec::f_044c3c(int ch)
+void CCodec::CloseChannel(int ch)
 {
-    if (chan[ch].m0 == 0)
+    if (chan[ch].mode == 0)
         return;
-    int b = chan[ch].m4;
-    chan[ch].m0 = 0;
+    int b = chan[ch].firstBlock;
+    chan[ch].mode = 0;
     while (chan[ch].wr.blk != b) {
-        f_04420c(b);
+        GiveBlock(b);
         b = next[b];
     }
-    f_04420c(b);
-    chan[ch].m44 = 0;
-    m3084 = 0;
+    GiveBlock(b);
+    chan[ch].frameOpen = 0;
+    overflow = 0;
 }
 
-/* @implements 0x044cd4 us f_044cd4
+/* @implements 0x044cd4 us _ZN6CCodec13RewindChannelEi
    WHAT IT DOES: Rewinds channel ch for reading and reads its first 16 bits ahead. */
-void CCodec::f_044cd4(int ch)
+void CCodec::RewindChannel(int ch)
 {
-    chan[ch].rd.Set(chan[ch].m4);
-    chan[ch].m40 = 0;
-    chan[ch].m52 = 0;
+    chan[ch].rd.Set(chan[ch].firstBlock);
+    chan[ch].getCount = 0;
+    chan[ch].zeroRun = 0;
     Code r;
-    r = f_044500(&chan[ch], 16);
-    Word *m = &chan[ch].m60;
+    r = GetBits(&chan[ch], 16);
+    Word *m = &chan[ch].ahead;
     m->h[1] = 0;
     m->h[0] = r.bits;
 }
 
-/* @implements 0x044d30 us f_044d30
+/* @implements 0x044d30 us _ZN6CCodec15CheckFreeBlocksEv
    WHAT IT DOES: -1 when the free blocks may not last the frame (fewer than the open, written
    channels whose block is nearly full), else 0. */
-int CCodec::f_044d30()
+int CCodec::CheckFreeBlocks()
 {
     int n = 0;
     for (int k = 0; k < 16; k++) {
-        if (chan[k].m0 != 0 && chan[k].m44 != 0 && chan[k].wr.pos >= 254)
+        if (chan[k].mode != 0 && chan[k].frameOpen != 0 && chan[k].wr.pos >= 254)
             n++;
     }
-    if (f_044228() < n)
+    if (FreeBlockCount() < n)
         return -1;
     return 0;
 }
@@ -682,20 +682,20 @@ CLibObject D_240ffc;
 
 /* The channel coding methods, inline and emitted out of line after the static
    initialisation.
-   @draft 0x044e5c us f_044e5c
+   @draft 0x044e5c us _ZN6CCodec10EncodeByteEih
    WHAT IT DOES: Writes byte v to channel ch: zero bytes are counted into a run (written as a run
    code every 256), any other byte first writes the pending run, then its own code.
-   @draft 0x044fcc us f_044fcc
+   @draft 0x044fcc us _ZN6CCodec13EncodeZeroRunEi
    WHAT IT DOES: Writes a pending zero run of channel ch.
-   @draft 0x04506c us f_04506c
+   @draft 0x04506c us _ZN6CCodec10DecodeByteEP4Chan
    WHAT IT DOES: Reads the next byte of channel c: from a pending zero run, or by decoding the
    bits read ahead and refilling them.
    Remaining difference: scheduling of each code alignment (16 - len computed into a1 before the argument moves in retail).
-   Remaining difference: as f_044e5c, the scheduling of the code alignment (f_044fcc, 2026-11-16:
+   Remaining difference: as EncodeByte, the scheduling of the code alignment (EncodeZeroRun, 2026-11-16:
    retail computes 16 - len into a1 before the argument moves and stores the dead 16(sp) copy
    of the call's result after the shift; in our sched1 region those copies (insns 38/39,
    priority 3 and 11) go first and v0 is free for the subtraction. Not yet a source lever.)
    Remaining difference: the order of the two copies of the code length (argument and saved register) and one register choice.
-   (f_04506c, 2026-11-16: sched2 ties them, priority 20 each, and takes luid order; the saved
+   (DecodeByte, 2026-11-16: sched2 ties them, priority 20 each, and takes luid order; the saved
    copy len = v0 necessarily precedes a2 = len in the RTL, so retail's a2-first order needs the
    argument to be its own pseudo set from v0 ahead of len's copy; source shape not found.) */

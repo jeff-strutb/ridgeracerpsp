@@ -1,5 +1,5 @@
 /* The 3D sound play interface (retail 0x113644 to 0x114234): starts sounds at a position
-   through the 3D sound object (0x114234, D_2826d0), which gives the distance attenuation a
+   through the 3D sound object (0x114234, g_sound3D), which gives the distance attenuation a
    sound starts with and then tracks it. A sound too far away to hear (attenuation under
    0.01) is not started (0x8000001b); 0x80000000 for an unknown bank. The variants take a bank
    by name (0x10da7c) or by number, start settings, a volume and a bus. */
@@ -26,9 +26,9 @@ struct Listener {
 };
 
 extern "C" {
-int f_10da7c(unsigned short name);
-int f_10dad4(unsigned short bank);
-int f_10fd4c(unsigned short bank, unsigned short idx, short a, short b, SoundReq *q, int mode, float vol, int bus, float gain);
+int FindBankByName(unsigned short name);
+int IsBank3D(unsigned short bank);
+int StartTone(unsigned short bank, unsigned short idx, short a, short b, SoundReq *q, int mode, float vol, int bus, float gain);
 void nuSoundKeyOff(SoundReq *r);
 int nuSoundSetVol(SoundReq *r, float v);
 void NuSoundLoadBank(struct Listener *l, int a, unsigned short *b);
@@ -39,243 +39,243 @@ int NuSoundReleaseLastBank(void);
 class C3DSound {
 public:
     char m0[2888];
-    float m2888;
+    float dopplerScale;
     int m2892;
 
-    int f_114234();
-    int f_114300(int a);
-    void f_1147a0(int ch, unsigned short bank, unsigned short idx);
-    void f_1147dc(SoundReq *r, void *pos, void *vel, void *x);
-    void f_114854(int ch, short a);
-    void f_114890(int a, int b, int c, int d);
-    void f_1148f4(int a, int b, void *p);
-    int f_11490c();
-    float f_114958(void *pos, unsigned short bank, unsigned short idx);
+    int SetUp();
+    int Step(int a);
+    void SetToneParams(int ch, unsigned short bank, unsigned short idx);
+    void PlaceVoice(SoundReq *r, void *pos, void *vel, void *x);
+    void SetPitch(int ch, short a);
+    void SetListener(int a, int b, int c, int d);
+    void SetBankParams(int a, int b, void *p);
+    int FreeLastParams();
+    float Attenuation(void *pos, unsigned short bank, unsigned short idx);
 };
 
-extern C3DSound *D_2826d0;
+extern C3DSound *g_sound3D;
 
 extern "C" {
 
-/* @implements 0x113644 us f_113644
+/* @implements 0x113644 us CreateSound3D
    WHAT IT DOES: Creates the 3D sound object and sets it up. */
-void f_113644(void)
+void CreateSound3D(void)
 {
-    D_2826d0 = new C3DSound;
-    D_2826d0->f_114234();
+    g_sound3D = new C3DSound;
+    g_sound3D->SetUp();
 }
 
-/* @implements 0x113670 us f_113670
+/* @implements 0x113670 us DeleteSound3D
    WHAT IT DOES: Deletes the 3D sound object. */
-int f_113670(void)
+int DeleteSound3D(void)
 {
-    if (D_2826d0)
-        delete D_2826d0;
-    D_2826d0 = 0;
+    if (g_sound3D)
+        delete g_sound3D;
+    g_sound3D = 0;
     return 0;
 }
 
-/* @implements 0x1136b4 us f_1136b4
+/* @implements 0x1136b4 us Sound3DKeyOnPlain
    WHAT IT DOES: Starts sound idx of the bank named name at a position. */
-int f_1136b4(unsigned short name, unsigned short idx, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnPlain(unsigned short name, unsigned short idx, void *pos, void *vel, void *x, SoundReq *r)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
     unsigned short bank = id;
     float d;
 
     if (id < 0)
         return id;
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, 0, 0, r, 0, 1.0f, -1, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, 0, 0, r, 0, 1.0f, -1, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x1137cc us f_1137cc
+/* @implements 0x1137cc us Sound3DKeyOn
    WHAT IT DOES: Starts sound idx of the bank named name at a position with start settings
    and a volume. */
-int f_1137cc(unsigned short name, unsigned short idx, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOn(unsigned short name, unsigned short idx, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
     unsigned short bank = id;
     float d;
 
     if (id < 0)
         return id;
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, a, b, r, 0, vol, -1, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, a, b, r, 0, vol, -1, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113908 us f_113908
+/* @implements 0x113908 us Sound3DKeyOnHandlePlain
    WHAT IT DOES: Starts sound idx of a bank at a position. */
-int f_113908(unsigned short bank, unsigned short idx, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnHandlePlain(unsigned short bank, unsigned short idx, void *pos, void *vel, void *x, SoundReq *r)
 {
     float d;
 
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, 0, 0, r, 0, 1.0f, -1, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, 0, 0, r, 0, 1.0f, -1, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113a10 us f_113a10
+/* @implements 0x113a10 us Sound3DKeyOnHandle
    WHAT IT DOES: Starts sound idx of a bank at a position with start settings and a volume. */
-int f_113a10(unsigned short bank, unsigned short idx, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnHandle(unsigned short bank, unsigned short idx, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
 {
     float d;
 
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, a, b, r, 0, vol, -1, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, a, b, r, 0, vol, -1, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113b3c us f_113b3c
+/* @implements 0x113b3c us Sound3DKeyOnBusPlain
    WHAT IT DOES: Starts sound idx of the bank named name at a position on a bus. */
-int f_113b3c(unsigned short name, unsigned short idx, signed char bus, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnBusPlain(unsigned short name, unsigned short idx, signed char bus, void *pos, void *vel, void *x, SoundReq *r)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
     unsigned short bank = id;
     float d;
 
     if (id < 0)
         return id;
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, 0, 0, r, 0, 1.0f, bus, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, 0, 0, r, 0, 1.0f, bus, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113c60 us f_113c60
+/* @implements 0x113c60 us Sound3DKeyOnBus
    WHAT IT DOES: Starts sound idx of the bank named name at a position on a bus with start
    settings and a volume. */
-int f_113c60(unsigned short name, unsigned short idx, signed char bus, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnBus(unsigned short name, unsigned short idx, signed char bus, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
 {
-    int id = f_10da7c(name);
+    int id = FindBankByName(name);
     unsigned short bank = id;
     float d;
 
     if (id < 0)
         return id;
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, a, b, r, 0, vol, bus, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, a, b, r, 0, vol, bus, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113dac us f_113dac
+/* @implements 0x113dac us Sound3DKeyOnBusHandlePlain
    WHAT IT DOES: Starts sound idx of a bank at a position on a bus. */
-int f_113dac(unsigned short bank, unsigned short idx, signed char bus, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnBusHandlePlain(unsigned short bank, unsigned short idx, signed char bus, void *pos, void *vel, void *x, SoundReq *r)
 {
     float d;
 
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, 0, 0, r, 0, 1.0f, bus, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, 0, 0, r, 0, 1.0f, bus, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113ec0 us f_113ec0
+/* @implements 0x113ec0 us Sound3DKeyOnBusHandle
    WHAT IT DOES: Starts sound idx of a bank at a position on a bus with start settings and a
    volume. */
-int f_113ec0(unsigned short bank, unsigned short idx, signed char bus, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DKeyOnBusHandle(unsigned short bank, unsigned short idx, signed char bus, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r)
 {
     float d;
 
-    if (!f_10dad4(bank))
+    if (!IsBank3D(bank))
         return 0x80000000;
-    d = D_2826d0->f_114958(pos, bank, idx);
+    d = g_sound3D->Attenuation(pos, bank, idx);
     if (d < 0.01f)
         return 0x8000001b;
-    f_10fd4c(bank, idx, a, b, r, 0, vol, bus, d);
-    D_2826d0->f_1147dc(r, pos, vel, x);
-    D_2826d0->f_1147a0(r->ch, bank, idx);
+    StartTone(bank, idx, a, b, r, 0, vol, bus, d);
+    g_sound3D->PlaceVoice(r, pos, vel, x);
+    g_sound3D->SetToneParams(r->ch, bank, idx);
     return 0;
 }
 
-/* @implements 0x113ff8 us f_113ff8
+/* @implements 0x113ff8 us Sound3DMove
    WHAT IT DOES: Moves playing sound r to a new position. */
-int f_113ff8(void *pos, void *vel, void *x, SoundReq *r)
+int Sound3DMove(void *pos, void *vel, void *x, SoundReq *r)
 {
     if ((unsigned int)r->ch < 32) {
-        D_2826d0->f_1147dc(r, pos, vel, x);
+        g_sound3D->PlaceVoice(r, pos, vel, x);
         return 0;
     }
     return 0x80000000;
 }
 
-/* @implements 0x114048 us f_114048
+/* @implements 0x114048 us Sound3DUpdate
    WHAT IT DOES: Sets playing sound r's volume and setting a and moves it to a new
    position. */
-int f_114048(int unused, short a, void *pos, void *vel, void *x, SoundReq *r, float vol)
+int Sound3DUpdate(int unused, short a, void *pos, void *vel, void *x, SoundReq *r, float vol)
 {
     if ((unsigned int)r->ch < 32) {
         nuSoundSetVol(r, vol);
-        D_2826d0->f_114854(r->ch, a);
-        D_2826d0->f_1147dc(r, pos, vel, x);
+        g_sound3D->SetPitch(r->ch, a);
+        g_sound3D->PlaceVoice(r, pos, vel, x);
         return 0;
     }
     return 0x80000000;
 }
 
-/* @implements 0x1140f4 us f_1140f4
+/* @implements 0x1140f4 us Sound3DKeyOff
    WHAT IT DOES: Stops sound r (0x10c5a4). */
-int f_1140f4(SoundReq *r)
+int Sound3DKeyOff(SoundReq *r)
 {
     nuSoundKeyOff(r);
     return 0;
 }
 
-/* @implements 0x114114 us f_114114
+/* @implements 0x114114 us Sound3DSetListener
    WHAT IT DOES: Passes four settings to the 3D sound object (0x114890). */
-int f_114114(int a, int b, int c, int d)
+int Sound3DSetListener(int a, int b, int c, int d)
 {
-    D_2826d0->f_114890(a, b, c, d);
+    g_sound3D->SetListener(a, b, c, d);
     return 0;
 }
 
-/* @implements 0x114154 us f_114154
+/* @implements 0x114154 us Sound3DSetDopplerScale
    WHAT IT DOES: Sets the 3D sound object's setting at +2888. */
-int f_114154(float v)
+int Sound3DSetDopplerScale(float v)
 {
-    D_2826d0->m2888 = v;
+    g_sound3D->dopplerScale = v;
     return 0;
 }
 
@@ -286,11 +286,11 @@ int f_114168(void)
     return 0;
 }
 
-/* @implements 0x114170 us f_114170
+/* @implements 0x114170 us Sound3DSetDopplerScale2
    WHAT IT DOES: Sets the 3D sound object's setting at +2888 (a second entry point). */
-int f_114170(float v)
+int Sound3DSetDopplerScale2(float v)
 {
-    D_2826d0->m2888 = v;
+    g_sound3D->dopplerScale = v;
     return 0;
 }
 
@@ -307,22 +307,22 @@ int f_114184(Listener *l, int a, unsigned short *b)
     NuSoundLoadBank(l, a, b);
     n = l->n;
     e = &l->e[n];
-    D_2826d0->f_1148f4(n, *b, e);
+    g_sound3D->SetBankParams(n, *b, e);
     return 0;
 }
 
-/* @implements 0x1141e8 us f_1141e8
+/* @implements 0x1141e8 us Sound3DReleaseLastBank
    WHAT IT DOES: Updates the 3D sound object (0x11490c), then 0x10d360. */
-void f_1141e8(void)
+void Sound3DReleaseLastBank(void)
 {
-    D_2826d0->f_11490c();
+    g_sound3D->FreeLastParams();
     NuSoundReleaseLastBank();
 }
 
-/* @implements 0x114210 us f_114210
+/* @implements 0x114210 us Sound3DStep
    WHAT IT DOES: Advances the 3D sound object (0x114300). */
-int f_114210(int a)
+int Sound3DStep(int a)
 {
-    return D_2826d0->f_114300(a);
+    return g_sound3D->Step(a);
 }
 }

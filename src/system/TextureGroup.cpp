@@ -7,7 +7,7 @@
 extern "C" {
 int iprintf(const char *fmt, ...);
 void *FindTextureInfo(void *name);
-void f_1166d4(int n);
+void GuEnable(int n);
 }
 
 /* One queued draw: the object, two bytes of state and the next record of the bucket. */
@@ -41,8 +41,8 @@ struct TexGroup {
     int uses;
 };
 
-extern DrawRec D_251dc0[762];   /* the draw record pool */
-extern DrawRec *D_254178;       /* the next free record */
+extern DrawRec g_drawRecords[762];   /* the draw record pool */
+extern DrawRec *g_nextDrawRecord;       /* the next free record */
 
 class CTexGroupTable {
 public:
@@ -57,6 +57,26 @@ public:
     TexGroup *groups;
     int n;
     int cap;
+};
+
+/* A model's texture group data: groups of parts, each part with its draws. */
+struct TexPart {
+    int m0[2];
+    int group;          /* texture group number */
+    unsigned nDraws;
+    TexDraw *draws[1];
+};
+
+struct TexPartList {
+    unsigned n;
+    TexPart *parts[1];
+};
+
+struct TexModel {
+    CTexGroupTable *table;
+    short m4;
+    unsigned short nLists;
+    TexPartList *lists[1];
 };
 
 /* @implements 0x0cb694 us _ZN14CTexGroupTableC2Ei
@@ -110,7 +130,7 @@ void CTexGroupTable::Reset()
             g->b[j].tail = 0;
         }
     }
-    D_254178 = D_251dc0;
+    g_nextDrawRecord = g_drawRecords;
 }
 
 /* @implements 0x0cb940 us _ZN14CTexGroupTable3Add
@@ -118,17 +138,17 @@ void CTexGroupTable::Reset()
 void CTexGroupTable::Add(TexDraw *d, int a, int b)
 {
     TexBucket *bk = d->bucket;
-    D_254178->m5 = a;
-    D_254178->m4 = b;
-    D_254178->next = 0;
-    D_254178->obj = d;
+    g_nextDrawRecord->m5 = a;
+    g_nextDrawRecord->m4 = b;
+    g_nextDrawRecord->next = 0;
+    g_nextDrawRecord->obj = d;
     if (bk->tail == 0) {
-        bk->tail = bk->head = D_254178;
+        bk->tail = bk->head = g_nextDrawRecord;
     } else {
-        bk->tail->next = D_254178;
-        bk->tail = D_254178;
+        bk->tail->next = g_nextDrawRecord;
+        bk->tail = g_nextDrawRecord;
     }
-    D_254178++;
+    g_nextDrawRecord++;
 }
 
 /* @implements 0x0cb990 us _ZN14CTexGroupTable4Dump
@@ -151,26 +171,6 @@ TexGroup *CTexGroupTable::Open(void *owner, int idx, int count)
     groups[idx].uses = 0;
     return &groups[idx];
 }
-
-/* A model's texture group data: groups of parts, each part with its draws. */
-struct TexPart {
-    int m0[2];
-    int group;          /* texture group number */
-    unsigned nDraws;
-    TexDraw *draws[1];
-};
-
-struct TexPartList {
-    unsigned n;
-    TexPart *parts[1];
-};
-
-struct TexModel {
-    CTexGroupTable *table;
-    short m4;
-    unsigned short nLists;
-    TexPartList *lists[1];
-};
 
 /* @draft 0x0cbaa0 us _Z14BuildTexGroupsP8TexModel
    WHAT IT DOES: Builds a model's texture group table: one group per group number used by
@@ -389,5 +389,5 @@ void TexInit2()
    WHAT IT DOES: Calls 0x1166d4 with 8. */
 void TexSetup()
 {
-    f_1166d4(8);
+    GuEnable(8);
 }

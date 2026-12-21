@@ -1,0 +1,422 @@
+addr,name,evidence
+0x022ce4,_Z16FreeTextureStorev,TextureManager.cpp doc: frees the texture info store
+0x022d00,_Z16EnterTextureFilePvi,"src/rrbios/TextureManager.cpp doc: Enters every texture of a texture file that is not loaded yet, without copying it to video memory: optionally renumbers the textures from the given id, relocates each header and builds its command lis"
+0x022de4,_Z20LoadTexturesIntoAreaiPvi,"src/rrbios/TextureManager.cpp doc: Loads every texture of a texture file that is not loaded yet into a texture area: optionally renumbers them from the given id, records each id in the area's list, enters it in the info store, copies i"
+0x022f54,_Z14ReservePaletteiijj,"src/rrbios/TextureManager.cpp doc: Reserves room for a palette of n colours (32 or 16 bit) at the fill point of a texture area under a new id, and builds its load list. Returns the record, or 0 if the id is taken."
+0x023038,_Z14AddVramTexturejiiji,"src/rrbios/TextureManager.cpp doc: Enters a texture that already sits in video memory (format, size, offset in video memory) under a new id and builds its select list. Returns the record, or 0 if the id is taken."
+0x0230e0,_Z19RelocateTextureFilePv,"src/rrbios/TextureManager.cpp doc: Relocates every texture header of a texture file. Returns the file, or 0."
+0x023158,_Z13SelectTexturei,"src/rrbios/TextureManager.cpp doc: Makes the GE run the palette and select lists of the texture with the given id. Returns its record, or 0 if it is not loaded."
+0x023198,SendTextureToGe,src/rrbios/TextureManager.cpp doc: Sends texture i of a texture file to the GE directly from the file. Returns its header.
+0x023198,_Z15SendTextureToGePvi,src/rrbios/TextureManager.cpp doc: Sends texture i of a texture file to the GE directly from the file. Returns its header.
+0x0231c8,_Z15DropTextureFilePv,src/rrbios/TextureManager.cpp doc: Drops every texture of a texture file. Returns 0 as soon as one is not loaded.
+0x023250,_Z14ReleaseTexturei,src/rrbios/TextureManager.cpp doc: Drops the texture with the given id.
+0x02326c,_Z18ReleaseTextureAreai,"src/rrbios/TextureManager.cpp doc: Empties a texture area: drops every texture recorded in it, clears its id list and rewinds its fill point and the palette area's. Returns 0 if the area is empty or a texture is missing."
+0x023324,_Z14ForgetTexturesv,TextureManager.cpp doc: forgets every texture (clears the info store)
+0x023340,_Z16TextureInfoAllocj,names the function the symbols list already calls _Z16TextureInfoAllocj
+0x0233dc,_Z15TextureInfoFreev,names the function the symbols list already calls _Z15TextureInfoFreev
+0x023444,_Z16TextureInfoClearv,names the function the symbols list already calls _Z16TextureInfoClearv
+0x02347c,_Z15TextureInfoFindj,names the function the symbols list already calls FindTextureInfo
+0x0234a4,_Z14TextureInfoAddj,names the function the symbols list already calls _Z14TextureInfoAddj
+0x023588,_Z17TextureInfoRemovej,names the function the symbols list already calls _Z17TextureInfoRemovej
+0x0235ac,_Z16TextureInfoBuildPN6RRBios14TextureManager5CInfoEP9TexHeader,names the function the symbols list already calls _Z16TextureInfoBuildPN6RRBios14TextureManager5CInfoEP9TexHeader
+0x023988,_Z18TextureInfoSetClutPN6RRBios14TextureManager5CInfoEjji,names the function the symbols list already calls _Z18TextureInfoSetClutPN6RRBios14TextureManager5CInfoEjji
+0x023a20,_Z19TextureInfoSetImagePN6RRBios14TextureManager5CInfoEjiii,names the function the symbols list already calls _Z19TextureInfoSetImagePN6RRBios14TextureManager5CInfoEjiii
+0x024474,AllocTextureIds,TextureLists.c doc: allocates the id array for n textures
+0x024474,_Z15AllocTextureIdsi,TextureLists.c doc: allocates the id array for n textures
+0x0244e4,FreeTextureIds,TextureLists.c doc: frees the id array
+0x02452c,AddAreaTexture,TextureLists.c doc: records a texture id in an area of the id array
+0x02452c,_Z14AddAreaTextureii,TextureLists.c doc: records a texture id in an area of the id array
+0x02463c,RemoveAreaTexture,TextureLists.c doc: removes a texture id from its area
+0x024754,ClearAreaTextures,TextureLists.c doc: removes every id of an area from the id array
+0x024754,_Z17ClearAreaTexturesi,TextureLists.c doc: removes every id of an area from the id array
+0x02482c,ClearAllAreas,TextureLists.c doc: empties every area of the id array
+0x02486c,GetAreaTexture,"TextureLists.c doc: the id of texture i of an area, or -1"
+0x02486c,_Z14GetAreaTextureii,"TextureLists.c doc: the id of texture i of an area, or -1"
+0x0248d0,AreaTextureCount,TextureLists.c doc: how many textures an area holds
+0x0248d0,_Z16AreaTextureCounti,TextureLists.c doc: how many textures an area holds
+0x024918,TextureFileHeader,TextureLists.c doc: a texture file's header (the file itself)
+0x024918,_Z17TextureFileHeaderPv,TextureLists.c doc: a texture file's header (the file itself)
+0x024920,TextureFileEntry,TextureLists.c doc: the header of texture i of a texture file
+0x024920,_Z16TextureFileEntryPvi,TextureLists.c doc: the header of texture i of a texture file
+0x024930,RelocateTextureHeader,TextureLists.c doc: turns a texture header's offsets into addresses once
+0x024930,_Z21RelocateTextureHeaderP9TexHeader,TextureLists.c doc: turns a texture header's offsets into addresses once
+0x024aec,_Z16CallTextureListsPN6RRBios14TextureManager5CInfoE,TextureUpload.cpp doc: has the GE run a loaded texture's palette load list and select list
+0x024b34,_Z15SendFileTextureP9TexHeader,TextureUpload.cpp doc: sets the GE up for a texture straight from a texture file
+0x024d24,_Z13UploadTextureP9TexHeaderPjS1_j,TextureUpload.cpp doc: copies a texture into video memory
+0x044014,_ZN2Is8CHuffman16BuildSymbolTableEv,"src/system/Huffman.cpp doc: Builds the symbol table: for every code of every length, finds the symbol with that code and length and records it at the code's index."
+0x0440e0,_ZN2Is8CHuffman6EncodeEhh,"src/system/Huffman.cpp doc: The code of a zero run (run - 1 + 256, when run is given) or of a byte."
+0x044128,_ZN2Is8CHuffman6DecodeEP4Code,"src/system/Huffman.cpp doc: Decodes the code at the top of c->bits: stores the byte in bits (and 0 in len) or the zero-run length in len (and 0 in bits) and returns the code's length; for an invalid code, a run of 1 and length 1"
+0x0441e4,_ZN6CCodec9TakeBlockEv,src/system/Huffman.cpp doc: Takes a block from the free list; -1 when none is left.
+0x04420c,_ZN6CCodec9GiveBlockEi,src/system/Huffman.cpp doc: Returns block b to the free list.
+0x044228,_ZN6CCodec14FreeBlockCountEv,src/system/Huffman.cpp doc: The number of free blocks.
+0x044230,_ZN6CCodec14ClearWriteByteE4Chan,src/system/Huffman.cpp doc: Clears the byte at a channel's write position.
+0x044294,_ZN6CCodec7PutBitsEiii,"src/system/Huffman.cpp doc: Ors bits into the byte at channel ch's write position; once the byte holds n of 8 bits it moves to the next byte, taking a new block at a block's end (flagging overflow when none is free), clears it a"
+0x0443e0,_ZN6CCodec7PutCodeEi4Code,"src/system/Huffman.cpp doc: Writes a left-aligned code of c.len bits to channel ch, a byte at a time. Remaining difference: the constant 8 of the length clamp is hoisted out of the loop into a saved register; retail loads it in"
+0x04449c,_ZN6CCodec8SkipBitsEP3Posi,"src/system/Huffman.cpp doc: Moves a read position on by n bits, following the block chain."
+0x044500,_ZN6CCodec7GetBitsEP4Chani,src/system/Huffman.cpp doc: Reads the next n bits of channel c (right-aligned) and moves past them.
+0x044608,_ZN6CCodec9SavedSizeEi,src/system/Huffman.cpp doc: The size channel ch takes when saved: its bytes plus an 11-byte header.
+0x04461c,_ZN6CCodec9StartSaveEi,src/system/Huffman.cpp doc: Starts saving channel ch: rewinds it and sets the serialiser to its first state.
+0x044644,_ZN6CCodec8SaveByteEi,"src/system/Huffman.cpp doc: The next byte of channel ch's saved form: a serialiser that gives the channel number, its flag, its bit count, the written and put byte counts, then the data bytes; 0 once done (and after the last dat"
+0x0447ac,_ZN6CCodec12LoadChannelsEPhi,"src/system/Huffman.cpp doc: Loads saved channels from len bytes at p (the form SaveByte gives): each channel's header, then its data copied into fresh blocks. Returns how many channels were loaded."
+0x0449c0,_ZN6CCodec7PutByteEih,src/system/Huffman.cpp doc: Puts byte v into channel ch (-1 once the buffer has overflowed).
+0x044a28,_ZN6CCodec8EndFrameEi,src/system/Huffman.cpp doc: Ends a frame of channel ch: writes out a pending zero run.
+0x044a68,_ZN6CCodec7GetByteEi,src/system/Huffman.cpp doc: Gets the next byte of channel ch.
+0x044aa4,_ZN6CCodec5SetUpEPhi,"src/system/Huffman.cpp doc: Sets the packer up on n blocks of buf (at most 512): all blocks free, every channel closed."
+0x044b44,_ZN6CCodec11OpenChannelEii,src/system/Huffman.cpp doc: Opens channel ch for writing in the given mode (non-zero) with a fresh block; -1 when it is already open.
+0x044c3c,_ZN6CCodec12CloseChannelEi,src/system/Huffman.cpp doc: Closes channel ch and frees its blocks.
+0x044cd4,_ZN6CCodec13RewindChannelEi,src/system/Huffman.cpp doc: Rewinds channel ch for reading and reads its first 16 bits ahead.
+0x044d30,_ZN6CCodec15CheckFreeBlocksEv,"src/system/Huffman.cpp doc: -1 when the free blocks may not last the frame (fewer than the open, written channels whose block is nearly full), else 0."
+0x044e5c,_ZN6CCodec10EncodeByteEih,"src/system/Huffman.cpp doc: Writes byte v to channel ch: zero bytes are counted into a run (written as a run code every 256), any other byte first writes the pending run, then its own code. @draft 0x044fcc us _ZN6CCodec13EncodeZ"
+0x044fcc,_ZN6CCodec13EncodeZeroRunEi,names the function the symbols list already calls _ZN6CCodec13EncodeZeroRunEi
+0x04506c,_ZN6CCodec10DecodeByteEP4Chan,"src/system/Huffman.cpp doc: Reads the next byte of channel c: from a pending zero run, or by decoding the bits read ahead and refilling them. Remaining difference: scheduling of each code alignment (16 - len computed into a1 bef"
+0x07d76c,AttachMessageFile,"src/system/MessageText.cpp doc: Attaches a loaded message file: takes the counts from its header, resolves each font's three tables and the id and string tables to addresses, names the eight argument slots ""ARG 0"" to ""ARG 7"" and set"
+0x07d880,SetMessageArgId,src/system/MessageText.cpp doc: Makes an argument slot refer to another message by id.
+0x07d89c,SetMessageArgAscii,"src/system/MessageText.cpp doc: Sets an argument slot to an ASCII string converted to the small font's glyph codes: capitals from 2, lower case from 28, digits from 54, '.' as 127 and anything else as 1; the string is ended with 0."
+0x07d948,SetMessageArgSjis,src/system/MessageText.cpp doc: Sets an argument slot to a Shift-JIS string converted to a font's glyph codes. Lead bytes 0x81 to 0x9f and 0xe0 to 0xef take the next byte with them; each character code is looked up in the font's map
+0x07da28,SetMessageArgText,src/system/MessageText.cpp doc: Sets an argument slot to a string of 16-bit character codes converted to a font's glyph codes through its second map; characters not in the map are dropped. Does nothing when no message file is attach
+0x07dacc,LayOutMessage,src/system/MessageText.cpp doc: Lays out a message into lines of positioned glyphs. The first code of the message is its font; each glyph code takes its rectangle from the font's glyph table and advances the pen by its width. Code -
+0x07de74,GetMessageFont,"src/system/MessageText.cpp doc: Returns the first glyph code of a message (its font number), or -1 when the id is unknown."
+0x07dea0,CentreGlyphs,src/system/MessageText.cpp doc: Centres a run of laid out glyphs: moves them right by half the spare width.
+0x07dec4,MoveGlyphs,src/system/MessageText.cpp doc: Moves a run of laid out glyphs right by a distance.
+0x07deec,FindMessageText,"src/system/MessageText.cpp doc: Finds a message by id and returns its string, or the shared empty string when the id is unknown."
+0x07df34,HasMessage,"src/system/MessageText.cpp doc: Returns 1 when a message with the id exists, 0 otherwise."
+0x082e34,_Z14PacketTypeNamei,src/system/GamePacketProc.cpp doc: The name of a data type for the error text (empty in this build).
+0x082e40,_Z17PacketChannelNamei,src/system/GamePacketProc.cpp doc: The name of a channel (empty in this build).
+0x085514,_ZN11CNetSession4FailEv,src/system/NetSession.cpp doc: Moves to the failure state 10.
+0x085530,_ZN11CNetSession11FailOnErrorEi,src/system/NetSession.cpp doc: Moves to the failure state 10 on a connection error.
+0x086a60,SendGamePacket,NetSession.cpp: CNetSession::SendGamePacket
+0x086a60,_ZN11CNetSession14SendGamePacketEPKciPvi,NetSession.cpp: CNetSession::SendGamePacket
+0x0882d0,_Z14AdhocEmptyNamev,src/system/AdhocControl.cpp doc: Returns an empty name.
+0x08832c,_ZN13CAdhocControl10GetAdhocIdEv,src/system/AdhocControl.cpp doc: Returns the game's ad hoc id.
+0x088338,_ZN13CAdhocControl8GetStateEv,src/system/AdhocControl.cpp doc: Returns the state.
+0x088340,_ZN13CAdhocControl12GetScanCountEv,src/system/AdhocControl.cpp doc: Returns the number of consoles the last scan found on the channel.
+0x088348,_ZN13CAdhocControl8SetStateEi,src/system/AdhocControl.cpp doc: Sets the state.
+0x088350,_ZN13CAdhocControl11ClearEventsEv,src/system/AdhocControl.cpp doc: Forgets the events seen and the last error.
+0x08835c,_Z17AdhocEventHandleriiPv,src/system/AdhocControl.cpp doc: The library's event handler: passes the event to the object.
+0x088390,_ZN13CAdhocControl7OnEventEiiPv,"src/system/AdhocControl.cpp doc: Records a library event (as a flag bit) and advances the state: an error moves to the failure states (and tells the session), a connection completes a connect, a disconnection completes a disconnect,"
+0x0884cc,_ZN13CAdhocControl5ClearEv,"src/system/AdhocControl.cpp doc: Clears the object: no handler, no events, no channel, not started."
+0x0884f0,_ZN13CAdhocControl7BringUpEv,"src/system/AdhocControl.cpp doc: Brings ad hoc networking up: the network, ad hoc and ad hoc control libraries (with the game's product code), the event handler and the channel from the system settings (11 when automatic), then start"
+0x088664,_ZN13CAdhocControl9StartScanEv,src/system/AdhocControl.cpp doc: Starts a scan for other consoles (state 2; 11 when it cannot start).
+0x0886c0,_ZN13CAdhocControl9JoinGroupEv,"src/system/AdhocControl.cpp doc: Joins the game's group, bringing networking up first when it is down. Returns 1 when the connect started, 0x80000021 while busy, or a library error. Remaining difference: on a failed connect retail cl"
+0x0887a8,_ZN13CAdhocControl10LeaveGroupEv,"src/system/AdhocControl.cpp doc: Leaves the group and waits until the library reports the disconnection. Returns 1 after waiting, 0 when there was nothing to wait for, or a library error. Remaining difference: retail keeps the result"
+0x0888c8,_ZN13CAdhocControl9CountScanEv,"src/system/AdhocControl.cpp doc: After a finished scan, counts the consoles found on the configured channel (state 3). Returns 1 when counted, 0 while the scan runs or when it failed with a connection error (state 9), or a library er"
+0x0889d0,_ZN13CAdhocControl6UpdateEv,"src/system/AdhocControl.cpp doc: Per frame: while scanning, checks for the scan result."
+0x088a10,_ZN13CAdhocControl8ShutDownEv,"src/system/AdhocControl.cpp doc: Takes ad hoc networking down: leaves the group, removes the handler and shuts the libraries down; then returns to state 0 unless a failure state (10, 11) is kept."
+0x08cd90,_ZN11CAudioQueue5ResetEv,src/sound/AudioQueue.cpp doc: Empties the queue and clears the play and stall counters. Returns 0.
+0x08cdc8,_ZN11CAudioQueue5FrontEPPv,src/sound/AudioQueue.cpp doc: Returns how many buffers are free and gives the next one to fill (none when the queue is full).
+0x08ce0c,_ZN11CAudioQueue4PushEv,src/sound/AudioQueue.cpp doc: Queues the buffer just filled (under the lock) and moves the fill position on. Returns 0.
+0x08ce84,_ZN11CAudioQueue8PlayNextEv,src/sound/AudioQueue.cpp doc: Plays the next queued buffer at full volume on channel 1 and moves the play position on. Returns 0.
+0x08cef8,_Z16MovieSoundThreadjPv,"src/sound/AudioQueue.cpp doc: The sound thread. Works on a copy of the queue: waits for the start signal, then until the quit flag is set plays each queued buffer and (from the second one on) releases the buffer played before it,"
+0x08d17c,_ZN11CMpegFeeder5ResetEi,src/system/MpegFeeder.cpp doc: Clears the shared state word and records s. Returns 0.
+0x095c04,_Z18FixedPackFileCounti,"src/sound/StreamData.cpp doc: The number of files of a fixed pack: 30, or -1 for a bad pack."
+0x095c14,_Z17FixedPackFileNameii,src/sound/StreamData.cpp doc: The name of a file of a fixed pack; there are no names (0).
+0x10bd70,RadioSpeakerMatches,src/sound/NuSound.c doc: Whether language slot i (under 6) of a configuration record is lang.
+0x10bd9c,SoundUnavailable,src/sound/NuSound.c doc: Returns -1.
+0x10bdb8,StartNuSound,"src/sound/NuSound.c doc: Sets up the sound system with a sound memory size (at most 8 MB) and a configuration: the configuration, the bank list, the voice player, the output, the memory and 64 delay queue entries."
+0x10be40,EndNuSound,"NuSound.c: closes the delay queue, frees the streams and the bank list and stops the SAS thread; the counterpart of 0x10bdb8"
+0x10be80,StepNuSound,"src/sound/NuSound.c doc: Advances the sound system by t ticks: the timers, the voices, the streams, and the fades (stopped while paused). Returns a negative error or 0."
+0x10c2bc,SoundKeyOnBusPlain,src/sound/NuSound.c doc: Starts tone of the bank named name on a bus.
+0x10c360,SoundKeyOnBus,src/sound/NuSound.c doc: Starts tone of the bank named name on a bus with start settings and a volume.
+0x10c428,SoundKeyOnBusHandlePlain,src/sound/NuSound.c doc: Starts tone of a bank on a bus.
+0x10c4d4,SoundKeyOnBusHandle,src/sound/NuSound.c doc: Starts tone of a bank on a bus with start settings and a volume.
+0x10c624,StopVoice,src/sound/NuSound.c doc: Stops voice ch.
+0x10c698,SoundVolume,src/sound/NuSound.c doc: A handle's volume (0 for no handle or a bad voice).
+0x10c6bc,SoundPan,src/sound/NuSound.c doc: A handle's pan.
+0x10c6dc,SoundPitch,src/sound/NuSound.c doc: A handle's pitch.
+0x10c8f4,BusLevel1,src/sound/NuSound.c doc: Bus ch's first level.
+0x10c910,BusLevel2,src/sound/NuSound.c doc: Bus ch's second level.
+0x10c92c,VoicesInUse,src/sound/NuSound.c doc: The number of voices in use.
+0x10d0a4,CreateSasVoices,SasVoiceTable.cpp doc: creates the voice table
+0x10d0d0,ClearSasVoices,SasVoiceTable.cpp doc: clears the voice table
+0x10d140,UpdateSasVoices,SasVoiceTable.cpp doc: the per frame voice update
+0x10d160,GetSasVoice,"SasVoiceTable.cpp doc: returns voice ch, of the extra voices when a is set"
+0x10d18c,FindSasVoiceByKey,SasVoiceTable.cpp doc: returns the voice playing this key
+0x10d1b8,FindFreeSasVoice,SasVoiceTable.cpp doc: returns a free voice
+0x10d1dc,CopySasVoiceStates,SasVoiceTable.cpp doc: copies every voice's state out
+0x10d204,StepSasVoiceStates,SasVoiceTable.cpp doc: advances the voice states from what is sounding
+0x10d228,MarkSasVoicePitch,SasVoiceTable.cpp doc: marks voice ch for a pitch update
+0x10d250,SetMarkedPitches,SasVoiceTable.cpp doc: sets the pitch of every marked voice
+0x10d274,MarkSasVoiceKeyOn,0x10d2c4 starts the voices it marks with 0x11aeb0 (__sceSasSetKeyOn); called when a sound starts (0x10fd4c)
+0x10d2c4,KeyOnMarkedVoices,calls 0x11aeb0 (__sceSasSetKeyOn) for every voice marked by 0x10d274
+0x10d2e8,MarkSasVoiceKeyOff,0x10d310 releases the voices it marks with 0x11aeec (__sceSasSetKeyOff)
+0x10d310,KeyOffMarkedVoices,calls 0x11aeec (__sceSasSetKeyOff) for every marked voice that is playing
+0x10d44c,_ZN9CBankList11AllocBufferEj,src/sound/SoundBank.cpp doc: Allocates the bank buffer and frees every slot.
+0x10d4b0,_ZN9CBankList10FreeBufferEv,src/sound/SoundBank.cpp doc: Frees the bank buffer.
+0x10d4d4,_ZN9CBankList7AddBankEP10BankHeaderPvPt,"src/sound/SoundBank.cpp doc: Copies a bank (its data at src) into the buffer, takes the first free slot for it (its index returned in *id) and records where each of its tones is; tones recorded at 44.1 kHz have their rates rescal"
+0x10d6f8,_ZN9CBankList11ReleaseLastEv,src/sound/SoundBank.cpp doc: Releases the most recently loaded bank and its space in the buffer.
+0x10d76c,_ZN9CBankList12GetToneCountEi,src/sound/SoundBank.cpp doc: Returns the number of tones in slot i's bank.
+0x10d788,_ZN9CBankList8FindBankEt,src/sound/SoundBank.cpp doc: Returns the slot holding the bank with this name.
+0x10d7c0,_ZN9CBankList9CheckSlotEt,src/sound/SoundBank.cpp doc: Returns 0 when slot i holds a bank.
+0x10d810,_ZN9CBankList10ReleaseAllEv,src/sound/SoundBank.cpp doc: Releases every bank.
+0x10d858,_ZN9CBankList10SetNothingEti,src/sound/SoundBank.cpp doc: Nothing.
+0x10d860,_ZN9CBankList7GetToneEtt,"src/sound/SoundBank.cpp doc: Returns tone n of slot i's bank, or 0."
+0x10d8e4,_ZN9CBankList8Is3DBankEt,src/sound/SoundBank.cpp doc: Returns slot i's flag (set for banks of kind '3').
+0x10d900,CreateBankList,src/sound/SoundBank.cpp doc: Creates the bank list with a buffer of this size.
+0x10d9dc,BankListSetNothing,src/sound/SoundBank.cpp doc: Nothing (the bank list's empty method).
+0x10da58,BankToneCount,src/sound/SoundBank.cpp doc: Returns the number of tones in slot i's bank.
+0x10da7c,FindBankByName,src/sound/SoundBank.cpp doc: Returns the slot holding the bank with this name.
+0x10daa4,GetBankTone,"src/sound/SoundBank.cpp doc: Returns tone n of slot i's bank, or 0."
+0x10dad4,IsBank3D,src/sound/SoundBank.cpp doc: Returns slot i's flag.
+0x10dafc,StartBankList,src/sound/SoundBank.cpp doc: Creates the bank list; returns 0.
+0x10e198,ParseMixerConfig,Mixer.cpp doc: parses the mixer configuration
+0x10e788,DelayQueueNothing,SoundDelayQueue.cpp doc: does nothing and returns 0
+0x10ea3c,OpenDelayQueue,SoundDelayQueue.cpp doc: opens the global queue with n entries
+0x10ea80,CloseDelayQueue,SoundDelayQueue.cpp doc: closes the global queue
+0x10eac8,StepDelayQueue,SoundDelayQueue.cpp doc: advances the global queue
+0x10eaec,QueueDelayedSound,SoundDelayQueue.cpp doc: queues a delayed request on the global queue
+0x10eb28,StartLinkedSound,"SoundDelayQueue.cpp doc: starts a request on the sound its tone names, now"
+0x10ec60,UpdateDelayedSound,SoundDelayQueue.cpp doc: updates a pending request on the global queue
+0x10ec84,DropDelayedSounds,SoundDelayQueue.cpp doc: drops the global queue's requests with a key
+0x10edb0,SoundFadeKeySetOnID,src/sound/SasVoice.c doc: Starts a sound with settings a and b and a fade in (0x10f018).
+0x10edd8,SoundFadeKeyOnHandle,src/sound/SasVoice.c doc: Starts a sound the second way with a fade in (0x10f0a8).
+0x10edf8,SoundFadeKeySetOnHandle,src/sound/SasVoice.c doc: Starts a sound the second way with settings a and b and a fade in (0x10f138).
+0x10ee3c,SoundFadeCancel,src/sound/SasVoice.c doc: Cancels sound r's fade (0x10f288).
+0x10ee58,StepSoundFades,src/sound/SasVoice.c doc: Advances the fades by dt ticks (0x10f2d4).
+0x10ee74,FadeSoundTo,src/sound/SasVoice.c doc: Fades sound r's volume from where it is to a target over n ticks.
+0x10ef34,FadeInSound,src/sound/SasVoice.c doc: Starts a sound (0x10c09c) and fades it in from silence to vol over n ticks; with n 0 it starts at vol. 0x80000000 for a negative n.
+0x10f018,FadeInSoundSet,src/sound/SasVoice.c doc: Starts a sound with settings a and b (0x10c09c) silent and fades it in to vol over n ticks.
+0x10f0a8,FadeInSoundHandle,src/sound/SasVoice.c doc: Starts a sound the second way (0x10c1f8) silent and fades it in to vol over n ticks.
+0x10f138,FadeInSoundHandleSet,src/sound/SasVoice.c doc: Starts a sound the second way with settings a and b (0x10c1f8) and fades its volume by vol / n per tick over n ticks.
+0x10f1c4,FadeOutSound,src/sound/SasVoice.c doc: Fades sound r out to silence over n ticks and stops it at the end; a sound that is already silent is stopped (0x10c5a4) at once.
+0x10f288,CancelSoundFade,src/sound/SasVoice.c doc: Cancels sound r's fade.
+0x10f2d4,AdvanceFades,"src/sound/SasVoice.c doc: Steps every running fade by dt ticks, setting its sound's volume (0x10c764); a fade that runs out stops its sound if it was a fade out."
+0x10f378,StartSasSystem,"src/sound/SasVoice.c doc: Starts the SAS sound system: the SAS core and its voices, the two output buffers and the SasCore thread. Returns the first failure's code, else 0."
+0x10f470,StopSasSystem,"src/sound/SasVoice.c doc: Stops the SasCore thread, waits for it and frees the output buffers."
+0x10f4c4,SasCoreThread,"src/sound/SasVoice.c doc: The SasCore thread: while running, renders the next 1 KB part of the current output buffer and updates the voices; after three parts it outputs the buffer, switches to the other one and counts 768 mor"
+0x10f5ac,StepSasSystem,"src/sound/SasVoice.c doc: The per-frame sound update: applies bus 1's FX when it changed, updates the voices, and returns the last step's result when negative, else 0."
+0x10f608,StopSasVoice,src/sound/SasVoice.c doc: Stops voice ch (0x10d2e8) and returns 0.
+0x10f628,FillSoundRequest,src/sound/SasVoice.c doc: Fills a sound request from the sound table entry and the start settings.
+0x10f6e0,FillNewSoundRequest,"src/sound/SasVoice.c doc: Fills a sound request (0x10f628) and gives it the next request key, which wraps from 0x7fffffff to 1."
+0x10f73c,DrawToneVariations,"src/sound/SasVoice.c doc: Draws the random variations a sound table entry asks for: pitch, volume and pan each either both ways, down only or up only within the entry's range."
+0x10f990,StartToneLink,src/sound/SasVoice.c doc: Reads the sound's voice settings (0x11041c) and starts request q on them now (0x10eb28).
+0x10f9dc,PitchRatio,"src/sound/SasVoice.c doc: The pitch ratio for a pitch in cents: 1 at 0, 4 from 2400 up, else 2 ^ (cents / 1200)."
+0x10fa38,SetVoiceVolPanPitch,"src/sound/SasVoice.c doc: Sets voice ch's volume, setting a and pitch offset, and its pitch word from the base pitch and the offset."
+0x10fae0,SetVoiceVolume,src/sound/SasVoice.c doc: Sets voice ch's volume.
+0x10fb10,SetVoicePan,src/sound/SasVoice.c doc: Sets voice ch's setting a.
+0x10fb44,SetVoicePitch,src/sound/SasVoice.c doc: Sets voice ch's pitch offset and recomputes its pitch word.
+0x10fc04,SetVoicePitchScale,src/sound/SasVoice.c doc: Sets voice ch's pitch scale and recomputes its pitch word.
+0x10fcbc,ResetSasVoices,src/sound/SasVoice.c doc: Resets the voice states and sets up all 31 SAS voices silent on the shared 1 KB buffer.
+0x10fd4c,StartTone,src/sound/SasVoice.c doc: Starts a sound table entry on a free voice. A sound outside its volume range or failing its chance is rejected; one with a delay is queued; otherwise the voice gets the entry's settings with their ran
+0x110364,SoundRandom,"src/sound/SasVoice.c doc: The sound code's random number generator: a linear congruential step, returning 15 bits."
+0x110390,ReadToneDelay,"src/sound/SasVoice.c doc: Copies sound (bank, idx)'s length into request r; 0x80000010/11 for a bad bank or index."
+0x11041c,ReadToneLink,"src/sound/SasVoice.c doc: Reads sound (bank, idx)'s voice settings; 0x80000010/11 for a bad bank or index."
+0x1104ec,StartRequestedTone,"src/sound/SasVoice.c doc: Starts request r's sound now (0x10fd4c) at its volume and settings; 0x80000010/11 for a bad bank or index. The arguments read from r are locals: with r->vol written in the call, its $f12 load addresse"
+0x1105dc,WrapPan,src/sound/SasVoice.c doc: Wraps a pan into -127 to 127 by steps of 255.
+0x110630,CurveLevel,"src/sound/SasVoice.c doc: Looks a level up in curve table t: 0 below 0, 255 from 256 up."
+0x110664,PanGains,"src/sound/SasVoice.c doc: The left and right gains for a pan from the pan table, wrapping the pan into range first."
+0x1106ec,LoadLevelCurve,src/sound/SasVoice.c doc: Loads curve table t from 256 bytes.
+0x110778,SetSoundOutputMode,src/sound/SasVoice.c doc: Stores a value for 0x110784.
+0x110784,GetSoundOutputMode,src/sound/SasVoice.c doc: Returns the value stored by 0x110778.
+0x110790,_ZN12CVoiceGroups5SetUpEv,src/sound/VoiceGroups.cpp doc: Sets every configured group up empty with its voice limit.
+0x110818,_ZN12CVoiceGroups8ShutDownEv,src/sound/VoiceGroups.cpp doc: Does nothing (the groups need no shutdown).
+0x110820,_ZN12CVoiceGroups9FreeVoiceEi,src/sound/VoiceGroups.cpp doc: Frees voice ch's slot in its group.
+0x110918,_ZN12CVoiceGroups9StopGroupEi,src/sound/VoiceGroups.cpp doc: Stops every voice of group grp (0x10f608) and frees its slots.
+0x1109cc,_ZN12CVoiceGroups9FreeSlotsEi,src/sound/VoiceGroups.cpp doc: Returns group grp's free slots.
+0x1109ec,_ZN12CVoiceGroups10VoiceLimitEi,src/sound/VoiceGroups.cpp doc: Returns group grp's voice limit.
+0x110a04,_ZN12CVoiceGroups8FindSlotEiPii,"src/sound/VoiceGroups.cpp doc: Finds a slot in group grp for a sound of priority prio: the first free one, or else the lowest priority voice's (the older on a tie), whose voice is stopped."
+0x110c74,_ZN12CVoiceGroups8PutVoiceEiiii,src/sound/VoiceGroups.cpp doc: Puts voice ch with priority prio into slot of group grp.
+0x110cac,CreateVoiceGroups,src/sound/VoiceGroups.cpp doc: Creates the global voice groups and sets them up.
+0x110cd8,DeleteVoiceGroups,src/sound/VoiceGroups.cpp doc: Shuts the global voice groups down and deletes them.
+0x110d24,FreeGroupVoice,src/sound/VoiceGroups.cpp doc: Frees voice ch's slot in the global groups.
+0x110d4c,StopVoiceGroup,src/sound/VoiceGroups.cpp doc: Stops every voice of group grp.
+0x110d74,GroupFreeSlots,src/sound/VoiceGroups.cpp doc: Returns group grp's free slots.
+0x110d98,GroupVoiceLimit,src/sound/VoiceGroups.cpp doc: Returns group grp's voice limit.
+0x110dbc,FindGroupSlot,src/sound/VoiceGroups.cpp doc: Finds a slot in group grp for a sound of priority prio (0x110a04).
+0x110df0,PutGroupVoice,src/sound/VoiceGroups.cpp doc: Puts voice ch into a slot of group grp (0x110c74).
+0x110e2c,UmdStateChanged,"src/sound/StreamChannels.c doc: UMD callback: sets g_umdReady to 1 when the disc is not busy (flags 0x30 clear), else 0."
+0x110e54,InitDiscStreams,"src/sound/StreamChannels.c doc: Sets up n (below 2) disc stream channels, checks the UMD and registers the UMD callback."
+0x110f10,EndDiscStreams,src/sound/StreamChannels.c doc: Stops channel 0 slot and frees the three buffers of channel 0.
+0x110f58,nuSoundStreamStart,"src/sound/StreamChannels.c doc: Starts stream ch from file name with id: a busy stream is stopped (0x111030), reset to full volume and stepped once (0x111e04) first; the slot's fade count is cleared and the file is opened (0x111b18)"
+0x111030,nuSoundStreamStop,src/sound/StreamChannels.c doc: Moves a playing channel (state 1..4) to state 5 (all channels when ch is -1) and clears its slot word.
+0x1110c8,nuSoundStreamSetPause,src/sound/StreamChannels.c doc: Advances channel ch's state machine; with a1 zero it moves a state-4 channel on to 3 or 1.
+0x111160,nuSoundStreamReady,"src/sound/StreamChannels.c doc: Starts channel ch: stops it first if it is busy, clears its slot word, then calls 0x111b18."
+0x111228,nuSoundStreamGo,"src/sound/StreamChannels.c doc: Marks a channel state 2 as 3 (all channels when ch is -1, which sets every channel to 3). Remaining difference: block order only. Retail keeps the state 3 store on the fall-through of a bne and puts t"
+0x1112b0,nuSoundStreamFadeOut,src/sound/StreamChannels.c doc: Fades stream ch out over ms: a stream still opening or starting (state 1 or 2) is stopped at once (state 5); a playing one (state 3 or 4) gets a fade from its volume to 0 in its slot. Ch -1 stops ever
+0x1113e4,nuSoundGetParam,"src/sound/StreamChannels.c doc: Fills info with stream ch's state: the disc stream's length and loop words (also kept in the channel), its format bytes, volume (0..127), state, pan, position and the played time from 0x111900; return"
+0x1114f0,SetStreamBuffers,src/sound/StreamChannels.c doc: Sets channel ch's flag byte and its two 32-bit limits (0xc000 and 0x40000).
+0x111554,AllocStreamBuffers,src/sound/StreamChannels.c doc: Allocates channel 0's three 64-byte buffers (sizes from its two size words).
+0x1115ac,nuSoundStreamSetPlayCursor,"src/sound/StreamChannels.c doc: Sets channel ch's cursor and resume position to size / 28 blocks in 4096-byte steps, unless it is playing."
+0x1116e0,CheckStreamChannel,"src/sound/StreamChannels.c doc: Returns 0x8000000a for a bad channel, else 0."
+0x111718,SetStreamPan,src/sound/StreamChannels.c doc: Stores value v (in -128..128) into channel ch's pan; errors otherwise.
+0x111774,nuSoundStreamChangeVolume,src/sound/StreamChannels.c doc: Stores a float (clamped at zero) into channel ch's volume.
+0x1117d0,nuSoundStreamFadeStart,"src/sound/StreamChannels.c doc: Calls 0x110f58, then stores slot ch's record: size a3, a 0 word and 1/(float)a3 as a float."
+0x111868,nuSoundStreamFadeGo,"src/sound/StreamChannels.c doc: Calls 0x111228 for ch, then stores slot ch's record: a1, a 0 word and D/(float)a1."
+0x111900,StreamCursorToTime,src/sound/StreamChannels.c doc: Returns a scaled duration for a 1-state channel from the stream's rate; 0 for a short one.
+0x11198c,FadeStreamTo,src/sound/StreamChannelThreads.c doc: Starts a stream fade step: reads the stream's length and sets the volume state from it.
+0x111a1c,CancelStreamFade,src/sound/StreamChannelThreads.c doc: Resets the volume state to zero when the argument is zero.
+0x111a48,StepStreamFade,src/sound/StreamChannelThreads.c doc: Advances the volume fade by n steps and stops the stream when none remain.
+0x111acc,nuSoundStreamStartPreLoad,src/sound/StreamChannelThreads.c doc: Starts stream stream from the named pack with id (passes through to 0x110f58).
+0x111ae8,nuSoundStreamFadeStartPreLoad,src/sound/StreamChannelThreads.c doc: Starts stream stream from the named pack with id and a fade (0x1117d0).
+0x111b0c,IsDiscOut,src/sound/StreamChannelThreads.c doc: Returns the UMD check value g_umdReady.
+0x111b18,OpenStreamFile,src/sound/StreamChannelThreads.c doc: Opens the disc stream file name and resets its state; returns 0x80000000 if it is already open or fails to open.
+0x111be0,StartStreamVoices,"src/sound/StreamChannelThreads.c doc: Sets up the two stream voices ch and ch + 1 (left and right, panned -64 and +64 from the stream's pan) from the disc stream's header: rate, format bytes, volume and pan, then starts them on their SAS"
+0x111e04,StepDiscStream,"src/sound/StreamChannelThreads.c doc: The disc stream's step: in phase 2, once the two positions read by 0x111900 are within 2000 of each other, starts the 2000 ms fade (0x1112b0) and moves to phase 3; before phase 3, a stream that is not"
+0x111f18,HoldStreamVoices,"src/sound/StreamChannelThreads.c doc: Sets the flag word of the two stream voices 29 and 30 (4096 when flag is zero, else 1) and updates each."
+0x111f98,ReadDiscStream,src/sound/StreamChannelThreads.c doc: The disc stream's reader step. A stopping stream (state 5) stops voices 29 and 30 and closes the file once its last async call is done; a stream whose voice 29 has ended is closed. From phase 8 on it
+0x1128c8,RefillStreamRing,"src/sound/StreamChannelThreads.c doc: Moves the next 16 KB of the read buffer k into the voice ring (0x112aa8). When the file's data runs out first, copies what is left and either marks the end of both voice buffers (no loop point) or res"
+0x112aa8,CopyToStreamRing,"src/sound/StreamChannelThreads.c doc: Writes n bytes into the disc stream buffer at its position, wrapping at 0x20000 and advancing the position."
+0x112b70,CopyInterleaved,"src/sound/StreamChannelThreads.c doc: Copies n bytes of interleaved stream data starting at byte pos of the read buffer into the voice buffers at dst, one block of blk bytes per channel at a time (the second channel's block follows the fi"
+0x112c98,AtracPlayThread,"src/sound/StreamChannelThreads.c doc: The ATRAC3 play thread for the channel passed in argp: registers the channel's data with the ATRAC decoder (printing the error code and returning -1 on failure), sets its loop count, opens audio chann"
+0x113050,AtracReadThread,"src/sound/StreamChannelThreads.c doc: The ATRAC3 read thread for the channel passed in argp: block size 1024 for a host0: file, else the channel's buffer size; opens the channel's file (printing its name and returning -1 when that fails),"
+0x1131dc,InitAtracChannels,"src/sound/StreamChannelThreads.c doc: Sets up the two ATRAC3 channels: their buffer sizes n0 and n1, every field cleared (full volume, no file), each one's data buffer (n + 2 bytes, none when n is not positive) and 32764-byte work buffer,"
+0x113328,EndAtracChannels,src/sound/StreamChannelThreads.c doc: Frees channel 0's buffer and ends and deletes its two reader threads.
+0x11338c,StartAtracFile,src/sound/StreamChannelThreads.c doc: Copies the name into channel ch and starts its reader thread (0x80000000 if the channel is busy).
+0x113424,StartStreamChannel,src/sound/StreamChannelThreads.c doc: Starts channel ch's second reader thread with its buffer and count.
+0x113488,FinishStreamChannel,"src/sound/StreamChannelThreads.c doc: Marks channel ch as done (state 3 gives 0 and asks the play thread to stop), else 0x80000000."
+0x1134e8,StartAtracFileHeld,"src/sound/StreamChannelThreads.c doc: Copies the name into channel ch and starts its read thread, held before playing (0x80000000 if busy)."
+0x113580,ReleaseAtracHold,"src/sound/StreamChannelThreads.c doc: Lets a held channel play when its state is 1 or 2, else 0x80000000."
+0x1135b8,SetStreamChannelVolume,src/sound/StreamChannelThreads.c doc: Converts a float level to a voice level (0x110630) and stores it shifted as the channel's level.
+0x113610,SetAtracLoopCount,src/sound/StreamChannelThreads.c doc: Sets channel ch's loop count.
+0x11362c,GetAtracState,src/sound/StreamChannelThreads.c doc: Returns channel ch's state.
+0x113644,CreateSound3D,src/sound/Sound3DPlay.cpp doc: Creates the 3D sound object and sets it up.
+0x113670,DeleteSound3D,src/sound/Sound3DPlay.cpp doc: Deletes the 3D sound object.
+0x1136b4,Sound3DKeyOnPlain,src/sound/Sound3DPlay.cpp doc: Starts sound idx of the bank named name at a position.
+0x1137cc,Sound3DKeyOn,src/sound/Sound3DPlay.cpp doc: Starts sound idx of the bank named name at a position with start settings and a volume.
+0x113908,Sound3DKeyOnHandlePlain,src/sound/Sound3DPlay.cpp doc: Starts sound idx of a bank at a position.
+0x113a10,Sound3DKeyOnHandle,src/sound/Sound3DPlay.cpp doc: Starts sound idx of a bank at a position with start settings and a volume.
+0x113b3c,Sound3DKeyOnBusPlain,src/sound/Sound3DPlay.cpp doc: Starts sound idx of the bank named name at a position on a bus.
+0x113c60,Sound3DKeyOnBus,src/sound/Sound3DPlay.cpp doc: Starts sound idx of the bank named name at a position on a bus with start settings and a volume.
+0x113dac,Sound3DKeyOnBusHandlePlain,src/sound/Sound3DPlay.cpp doc: Starts sound idx of a bank at a position on a bus.
+0x113ec0,Sound3DKeyOnBusHandle,src/sound/Sound3DPlay.cpp doc: Starts sound idx of a bank at a position on a bus with start settings and a volume.
+0x113ff8,Sound3DMove,src/sound/Sound3DPlay.cpp doc: Moves playing sound r to a new position.
+0x114048,Sound3DUpdate,src/sound/Sound3DPlay.cpp doc: Sets playing sound r's volume and setting a and moves it to a new position.
+0x1140f4,Sound3DKeyOff,src/sound/Sound3DPlay.cpp doc: Stops sound r (0x10c5a4).
+0x114114,Sound3DSetListener,src/sound/Sound3DPlay.cpp doc: Passes four settings to the 3D sound object (0x114890).
+0x114154,Sound3DSetDopplerScale,src/sound/Sound3DPlay.cpp doc: Sets the 3D sound object's setting at +2888.
+0x114170,Sound3DSetDopplerScale2,src/sound/Sound3DPlay.cpp doc: Sets the 3D sound object's setting at +2888 (a second entry point).
+0x1141e8,Sound3DReleaseLastBank,"src/sound/Sound3DPlay.cpp doc: Updates the 3D sound object (0x11490c), then 0x10d360."
+0x114210,Sound3DStep,src/sound/Sound3DPlay.cpp doc: Advances the 3D sound object (0x114300).
+0x114234,_ZN8C3DSound5SetUpEv,"src/sound/Sound3D.cpp doc: Takes the 3D settings from the mixer configuration and clears the listener, the bank tables and the voices."
+0x114300,_ZN8C3DSound4StepEi,"src/sound/Sound3D.cpp doc: The 3D update. When the listener moves, rebuilds the listener's view (0x115570) and, for every voice registered since the last update, sets its pan from the angle to the listener, its attenuation from"
+0x1147a0,_ZN8C3DSound13SetToneParamsEitt,src/sound/Sound3D.cpp doc: Gives voice ch the 3D parameters of sound idx of bank b.
+0x1147dc,_ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_,src/sound/Sound3D.cpp doc: Registers sound r's voice for this update at a position with a velocity.
+0x1147dc,_ZN8C3DSound10PlaceVoiceEP8SoundReqPvS2_S2_,src/sound/Sound3D.cpp doc: Registers sound r's voice for this update at a position with a velocity.
+0x114854,_ZN8C3DSound8SetPitchEis,src/sound/Sound3D.cpp doc: Sets voice ch's pitch offset in its request and on the voice (0x10fb44).
+0x114890,_ZN8C3DSound11SetListenerEP4Vec4S1_S1_S1_,"src/sound/Sound3D.cpp doc: Sets the listener's position, velocity, movement and up vectors."
+0x114890,_ZN8C3DSound11SetListenerEiiii,"src/sound/Sound3D.cpp doc: Sets the listener's position, velocity, movement and up vectors."
+0x1148f4,_ZN8C3DSound13SetBankParamsEiiPv,src/sound/Sound3D.cpp doc: Sets bank b's 3D parameter table.
+0x1148f4,_ZN8C3DSound13SetBankParamsEitP13Sound3DParams,src/sound/Sound3D.cpp doc: Sets bank b's 3D parameter table.
+0x11490c,_ZN8C3DSound14FreeLastParamsEv,src/sound/Sound3D.cpp doc: Frees every bank's 3D parameter table.
+0x114958,_ZN8C3DSound11AttenuationEP4Vec4tt,"src/sound/Sound3D.cpp doc: The distance attenuation of sound idx of bank b at a position: 1 inside its near distance, falling linearly towards its far distance, 0 beyond."
+0x114958,_ZN8C3DSound11AttenuationEPvtt,"src/sound/Sound3D.cpp doc: The distance attenuation of sound idx of bank b at a position: 1 inside its near distance, falling linearly towards its far distance, 0 beyond."
+0x114db4,_ZN7CReader6HasRowEPKc,src/sound/TextTable.cpp doc: Returns whether row name exists.
+0x114dd4,_ZN7CReader10ValueCountEPKc,"src/sound/TextTable.cpp doc: Returns row name's value count, -1 if there is no such row."
+0x114e00,_ZN7CReader9GetStringEPKci,"src/sound/TextTable.cpp doc: Returns value i of row name as a string in the reader's buffer, or with i -1 everything after the '=' to the end of the line; 0 if there is no such row. One shared ""return buf"" after the if/else: the"
+0x114ee8,_ZN7CReader7GetTextEPKc,src/sound/TextTable.cpp doc: Returns row name's whole value text.
+0x114f04,_ZN7CReader6GetIntEPKci,"src/sound/TextTable.cpp doc: Returns value i of row name as a number, 0 if there is no such row."
+0x114f3c,_ZN7CReader5ParseEPKcS1_,"src/sound/TextTable.cpp doc: Parses the text line by line up to the terminator line; returns 0, or the first failing line's code (1 for a repeated name, 2 for a line without '=')."
+0x114fe0,_ZN7CReader7FindRowEPKc,src/sound/TextTable.cpp doc: Finds row name.
+0x115060,_ZN7CReader5ClearEv,src/sound/TextTable.cpp doc: Empties the reader.
+0x115068,_ZN7CReader9ParseLineEPKc,"src/sound/TextTable.cpp doc: Parses one line into a new row: its name, '=' and the values that follow. Returns 0 (also for a blank line), 1 if the name is already a row, 2 without the '='. A 129th row ends the program."
+0x115180,_ZN7CReader8GetFieldEPKciPc,"src/sound/TextTable.cpp doc: Copies the n-th field of a line (fields split by tabs, spaces and commas) to out; returns 1 if the line has that field, 0 at the end of the line or a '/' comment."
+0x11529c,ApplyFirstBusFx,SoundMath.c doc: mixes bus 1 up its chain and applies the first FX slot it sends to
+0x115304,ApplyFxSlot,SoundMath.c doc: applies FX slot i's settings to the SAS effect unit
+0x1164c8,_Z10GuCallListPv,"Gu.c: sends GE commands 16 (base) and 10 (call) for a list address, or signal 14 and end 12 in call mode, as sceGuCallList does"
+0x1166d4,GuEnable,names the function the symbols list already calls GuEnable
+0x119130,AudioLibInit,SceAudio.c doc: sets up the audio library
+0x119dc8,AudioSetDataLength,SceAudio.c doc: sets the sample count of an audio channel
+0x119dc8,_Z18AudioSetDataLengthii,SceAudio.c doc: sets the sample count of an audio channel
+0x119ea0,AudioSetConfig,SceAudio.c doc: changes the configuration of an audio channel (sceAudioChangeChannelConfig)
+0x119f80,AudioOutputPannedBlocking,SceAudio.c: blocking panned output on an audio channel
+0x119f80,_Z25AudioOutputPannedBlockingiiiPv,SceAudio.c: blocking panned output on an audio channel
+0x11aeb0,SasSetKeyOn,SceAudio.c: __sceSasSetKeyOn
+0x11af28,SasSetVolume,SceAudio.c: __sceSasSetVolume
+0x11af8c,SasSetPitch,SceAudio.c: __sceSasSetPitch
+0x11afdc,SasSetVoice,SceAudio.c: __sceSasSetVoice
+0x11b1a8,SasSetSimpleADSR,SceAudio.c: __sceSasSetSimpleADSR
+0x11b394,SasCoreMix,SceAudio.c doc: mixes the SAS core into a buffer
+0x11b3ec,SasInit,SceAudio.c doc: sceSasInit
+0x125c4c,memalign,names the function the symbols list already calls memalign
+0x15c1c4,MovieSetRange,SwgMovie.cpp: swg::Movie::SetRange
+0x15f6dc,MovieControllerStop,SwgMovieController.cpp: swg::MovieController::Stop
+0x15f6f8,MovieControllerPlay,SwgMovieController.cpp: swg::MovieController::Play
+0x15f714,MovieControllerGotoFrame,SwgMovieController.cpp: swg::MovieController::GotoFrame
+0x15f754,MovieControllerNextFrame,SwgMovieController.cpp: swg::MovieController::NextFrame
+0x15f798,MovieControllerPrevFrame,SwgMovieController.cpp: swg::MovieController::PrevFrame
+0x15f7dc,MovieControllerGotoLabel,SwgMovieController.cpp: swg::MovieController::GotoLabel
+0x161e48,RunReplayScript,"src/system/ReplayStream.cpp doc: starts a replay: sets the handler seed, clears the provider and runs the buffer from offset len."
+0x161e6c,RunReplayProviderScript,src/system/ReplayStream.cpp doc: starts a replay taking its seed and provider from a provider object.
+0x161e94,PlayReplayStream,"src/system/ReplayStream.cpp doc: asks the target to open a command stream and plays it: the target's slot 78 returns the offset of the commands (or a negative error), the commands are run, and the target's name is copied out."
+0x161fbc,ReplayKeyUp,"src/system/ReplayStream.cpp doc: lets the target take over the replayer (slot 77), when there is a target."
+0x161ff8,ReplayKeyDown,src/system/ReplayStream.cpp doc: same as ReplayKeyUp with slot 76.
+0x162034,RunReplayOps,src/system/ReplayStream.cpp doc: runs the command stream from the cursor until its terminating zero byte.
+0x1620ec,RunReplayFrom,"src/system/ReplayStream.cpp doc: points the replayer at the owner's buffer at offset len and runs it, with the target locked (slot 3) while it runs and released (slot 4) after."
+0x162194,ReadReplayDouble,src/system/ReplayStream.cpp doc: skips 8 bytes of the stream and returns a double (read but never filled in).
+0x1621b4,ReadReplayInt,src/system/ReplayStream.cpp doc: reads a 32 bit little endian value from the stream and advances the cursor.
+0x1621ec,ReadReplayShort,src/system/ReplayStream.cpp doc: reads a signed 16 bit little endian value from the stream and advances the cursor.
+0x162210,ReadReplayByte,src/system/ReplayStream.cpp doc: reads a signed byte from the stream and advances the cursor.
+0x162224,ReplayOpPlay,src/system/ReplayStream.cpp doc: passes the call on to the handler's MovieControllerPlay when there is a handler.
+0x162254,ReplayOpStop,src/system/ReplayStream.cpp doc: as ReplayOpPlay with MovieControllerStop.
+0x162284,ReplayOpNextFrame,src/system/ReplayStream.cpp doc: as ReplayOpPlay with MovieControllerNextFrame.
+0x1622b4,ReplayOpPrevFrame,src/system/ReplayStream.cpp doc: as ReplayOpPlay with MovieControllerPrevFrame.
+0x1622e4,ReplayOpGotoFrame,src/system/ReplayStream.cpp doc: reads a 32 bit value from the stream and hands it to the handler (MovieControllerGotoFrame).
+0x162330,ReplayOpGotoLabel,src/system/ReplayStream.cpp doc: as ReplayOpGotoFrame with MovieControllerGotoLabel.
+0x1626ec,ReplayOpSetTargetByName,opcode 0x1f of g_replayOps; target slot 11 (0x0524dc) pops a name and makes that clip the current scope
+0x1628e0,ReplayOpPush,"opcode 0x32 of g_replayOps; typed values 0 string, 1 float, 2 null, 3 undefined, 4 register, 5 bool, 6 double, 7 int, pushed by target slots 15 to 21: the SWF Push action"
+0x162a64,ReplayOpJump,opcode 0x33 of g_replayOps; adds a 16 bit offset to the cursor
+0x162ac0,ReplayOpIf,opcode 0x35 of g_replayOps; adds a 16 bit offset when target slot 52 (0x055220) pops a true value
+0x162c80,ReplayOpCallFunction,opcode 0x3b of g_replayOps; target slot 63 (0x05687c) pops a name and calls that script function
+0x162ccc,ReplayOpReturn,opcode 0x3c of g_replayOps; target slot 65 (0x0575c0) leaves a script function with its value and gives the return position
+0x162d44,ReplayOpNewObject,"opcode 0x3e of g_replayOps, where the SWF action order has NewObject; target slot 57 (0x055a98)"
+0x163038,ReplayOpCallMethod,opcode 0x50 of g_replayOps; target slot 64 (0x0569f0) is the call method action
+0x163084,ReplayOpNewMethod,"opcode 0x51 of g_replayOps, after call method as SWF NewMethod is; target slot 58 (0x055bc0) pops a function and an object"
+0x1631c0,ReplayOpStoreRegister,opcode 0x58 of g_replayOps; target slot 14 (0x052788) copies the top value into the register given by a byte
+0x163208,ReplayOpBeginWith,opcode 0x5a of g_replayOps; target slot 12 (0x0525f4) opens a with scope
+0x163380,ReplayOpSetRange,"src/system/ReplayStream.cpp doc: reads a 32 bit value and calls MovieSetRange with the owner, the value and the seed."
+0x163438,ReplayOpEndFunction,opcode 0x62 of g_replayOps; target slot 65 (0x0575c0) with no value: leaves a script function at its end
+0x163488,ReplayOpEndWith,opcode 0x63 of g_replayOps; target slot 13 (0x052720) leaves the innermost scope
+0x1a9778,g_packIsFixed,StreamData.cpp: non-zero when a pack's file list is the fixed table 0x095c04 counts
+0x1a977c,g_packPrefixes,"StreamData.cpp: the name prefix of each pack, copied before the file name"
+0x1aa700,g_sinStepTable,"FastMath.c: sine in 64 steps per radian, a cubic per step"
+0x1ab3a0,g_cosStepTable,"FastMath.c: cosine in 32 steps per radian, a cubic per step"
+0x1ab9f0,g_atanStepTable,"FastMath.c: arctangent in quarter steps of [0, 1], degree 5 per step"
+0x1b2e78,kStreamStartVolume,"StreamChannels.c: 1.0, the volume a stream channel is set up with"
+0x1b2e7c,kStreamResetVolume,"StreamChannels.c: 1.0, the volume a restarted stream is reset to"
+0x1b2e80,kStreamVolumeUnits,"StreamChannels.c: 127.0, volume to the 0 to 127 value 0x1113e4 reports"
+0x1b2e84,kStreamFadeInLevel,"StreamChannels.c: 1.0, the level a fade start reaches"
+0x1b2e88,kStreamFadeGoLevel,"StreamChannels.c: 1.0, the level a fade go reaches"
+0x1b2e8c,kStreamMsPerSecond,"StreamChannels.c: 1000.0, seconds to milliseconds in 0x111900"
+0x1d1d04,g_huffmanCodes,Huffman.cpp: the code and length of each of the 512 symbols
+0x1d2d04,g_huffmanRanges,"Huffman.cpp: per code length, the first code, the count and the table index"
+0x1d3a3c,g_emptyMessage,MessageText.cpp: the string returned for an unknown message id; its first code is 0
+0x1d3d24,g_adhocId,AdhocControl.cpp: the ad hoc id (type and product code) passed to sceNetAdhocctlInit
+0x1d77a8,g_productCode,"NuSound.c: ""ULUS10001"", returned by GetProductCode"
+0x1d77b4,g_nextSoundKey,"SasVoice.c 0x10f6e0: the next request key, wrapping from 0x7fffffff to 1"
+0x1d77b8,g_levelCurves,SasVoice.c 0x110630/0x1106ec: the 256 entry level curve tables
+0x1d79b8,g_panTable,SasVoice.c 0x110664: the pan gain table
+0x1d8510,g_replayOps,ReplayStream.cpp 0x162034: the member function of each opcode
+0x23c1f0,g_paletteStart,TextureManager.cpp: where the palette area starts
+0x23c1f4,g_paletteFill,TextureManager.cpp: the palette area's fill point
+0x23c1f8,g_areaStart,TextureManager.cpp: where each texture area starts
+0x23c204,g_areaFill,TextureManager.cpp: each texture area's fill point
+0x23c210,g_areaEnd,TextureManager.cpp: each texture area's end
+0x23c780,g_areaTextures,TextureLists.c: the array of texture ids by area
+0x23c784,g_areaTextureCount,TextureLists.c: how many ids the array holds
+0x23c788,g_areaTextureMax,TextureLists.c: how many ids the array has room for
+0x23c78c,g_textureAreas,TextureLists.c: each area's first index and count in the id array
+0x23c7a4,g_lastPaletteList,TextureLists.c 0x024a28: the palette list selected last
+0x23c7a8,g_lastTextureList,TextureLists.c 0x024a28: the texture list selected last
+0x240bfc,g_huffmanSymbols,"Huffman.cpp: the symbol of each code, built by 0x044014"
+0x242bd4,g_soundBuffersPlayed,AudioQueue.cpp: counted up for every buffer the sound thread plays
+0x242bd8,g_soundStalls,AudioQueue.cpp: counted up when nothing is queued
+0x251dc0,g_drawRecords,TextureGroup.cpp: the draw record pool
+0x254178,g_nextDrawRecord,TextureGroup.cpp: the next free record of the pool
+0x27f168,g_soundPaused,"NuSound.c 0x10be80: while set, the delay queue is advanced by 0"
+0x27f170,g_bankList,SoundBank.cpp: the one CBankList
+0x281498,g_soundFades,SasVoice.c: the fade of each of the 32 voices
+0x281698,g_samplesPlayed,SasVoice.c 0x10f4c4: counted up by 768 for every buffer output
+0x28169c,g_soundRandomState,SasVoice.c 0x110364: the state of the random number generator
+0x2816a0,g_sasRunning,SasVoice.c: the SasCore thread runs while it is set
+0x2816a4,g_sasThread,SasVoice.c: the SasCore thread's id
+0x2816a8,g_sasOutput,SasVoice.c: the two output buffers
+0x2816b0,g_silentSamples,SasVoice.c 0x10fcbc: the 1 KB buffer every voice starts on
+0x281eb4,g_soundOutputMode,"SasVoice.c: stored by 0x110778, returned by 0x110784"
+0x281eb8,g_voiceGroups,VoiceGroups.cpp: the one CVoiceGroups
+0x281ec0,g_umdCallback,StreamChannels.c: the UMD callback's id
+0x281ed0,g_streamHeader,StreamChannelThreads.c: the disc stream's 2048 byte header
+0x2826d0,g_sound3D,Sound3DPlay.cpp: the one C3DSound
+0x291980,g_discStream,StreamChannelThreads.c: the disc stream's state
+0x291a0c,g_umdReady,StreamChannels.c 0x110e2c: 1 while the disc is not busy
+0x291a44,g_discStreamCount,StreamChannels.c: how many disc stream channels are set up
+0x291a48,g_streamFade,StreamChannelThreads.c: the disc stream's volume fade
+0x291a54,g_atracChannels,StreamChannelThreads.c: the two ATRAC3 channels

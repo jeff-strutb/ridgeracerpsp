@@ -10,7 +10,7 @@ extern "C" int iprintf(const char *, ...);
 
 /* The network session object. */
 extern char g_netSession[];
-extern "C" int f_086a60(void *net, int to, int type, void *data, int size);
+extern "C" int SendGamePacket(void *net, int to, int type, void *data, int size);
 
 /* A ring queue of records. Pushing onto a full queue drops the oldest record. */
 template <class T> struct Queue {
@@ -127,23 +127,23 @@ public:
     int GetLast(PacketInfo info, int *id, void *dst);
     void Receive(int from, int header, char *data, int size);
 
-    int m0;
+    int time;
     Queue<Rec32> ch[8];
     Queue<Rec24> q24;
     Queue<Rec16> q16;
 };
 
 
-/* @implements 0x082e34 us f_082e34
+/* @implements 0x082e34 us _Z14PacketTypeNamei
    WHAT IT DOES: The name of a data type for the error text (empty in this build). */
-const char *f_082e34(int type)
+const char *PacketTypeName(int type)
 {
     return "";
 }
 
-/* @implements 0x082e40 us f_082e40
+/* @implements 0x082e40 us _Z17PacketChannelNamei
    WHAT IT DOES: The name of a channel (empty in this build). */
-const char *f_082e40(int ch)
+const char *PacketChannelName(int ch)
 {
     return "";
 }
@@ -179,7 +179,7 @@ void GamePacketProc::Init()
         ch[i].Create(4);
     q24.Create(3);
     q16.Create(20);
-    m0 = 0;
+    time = 0;
 }
 
 /* @implements 0x082f00 us _ZN14GamePacketProcD2Ev
@@ -225,13 +225,13 @@ void GamePacketProc::Clear()
 void DecodePacketHeader(int header, PacketInfo *info)
 {
     /* The data types: queue, channel and data size. */
-    static const PacketInfo D_1a75c4[4] = {
+    static const PacketInfo s_packetInfos[4] = {
         {0, 0, 28},
         {1, 0, 17},
         {2, 0, 4},
         {3, 0, 12},
     };
-    const PacketInfo *t = &D_1a75c4[(header & 0xff00) >> 8];
+    const PacketInfo *t = &s_packetInfos[(header & 0xff00) >> 8];
     info->type = t->type;
     info->ch = header & 0xff;
     info->size = t->size;
@@ -365,7 +365,7 @@ void GamePacketProc::Receive(int from, int header, char *data, int size)
     DecodePacketHeader(header, &info);
     if (size < info.size) {
         iprintf("GamePacketProc::ERROR: size=%d, ndh.DataType=%d(%s), DataSize=%d\n", size,
-                info.type, f_082e34(info.type), info.size);
+                info.type, PacketTypeName(info.type), info.size);
         return;
     }
     if (info.type == 2) {
@@ -373,13 +373,13 @@ void GamePacketProc::Receive(int from, int header, char *data, int size)
         Reply rep;
         int t;
         DecodePacketHeader(0x300, &r);
-        t = m0 - 50;
+        t = time - 50;
         if (t < 0)
             t = 0;
         int n = r.size;
         rep.stamp = *(Stamp *)data;
         rep.time = t;
-        f_086a60(g_netSession, from, 0x300, &rep, n);
+        SendGamePacket(g_netSession, from, 0x300, &rep, n);
     } else if (info.type == 3) {
         Stamp *d = (Stamp *)(data + 8);
         *d = *(Stamp *)this;

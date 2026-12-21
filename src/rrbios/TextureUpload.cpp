@@ -44,7 +44,7 @@ public:
 
 using namespace RRBios::TextureManager;
 
-void f_1164c8(void *list);
+void GuCallList(void *list);
 void f_1186c8(int format, int levels, int tmode, int swizzle);
 void f_118948(int level, int w, int h, int bw, unsigned int addr);
 void f_118ac4(int fmt, int shift, int mask, int start);
@@ -65,26 +65,26 @@ static inline int Pow2(int n)
     return k;
 }
 
-/* @implements 0x024aec us f_024aec
+/* @implements 0x024aec us _Z16CallTextureListsPN6RRBios14TextureManager5CInfoE
    WHAT IT DOES: Has the GE run a loaded texture's palette load list and select list. */
-void f_024aec(CInfo *info)
+void CallTextureLists(CInfo *info)
 {
     unsigned int *q = info->clutCall;
     if (q)
-        f_1164c8(q);
+        GuCallList(q);
     q = info->texList;
     if (q)
-        f_1164c8(q);
+        GuCallList(q);
 }
 
-/* @draft 0x024b34 us f_024b34
+/* @draft 0x024b34 us _Z15SendFileTextureP9TexHeader
    WHAT IT DOES: Sets the GE up for a texture straight from a texture file: palette mode and
    load if it has one, then the texture mode and the address, size and buffer width of every
    mipmap level.
    Remaining: only the three temporaries of the mipmap step (v1, t0, a3) and the w - 1 temporary come out in other registers.
    Local-alloc in the loop block: retail gives (w+n-1) and its quotient v1, (ht+7) a3, the bw
    temporary t0; here the bw temporary takes v1 first. Pow2() for tw/th: 45 words (worse). */
-void f_024b34(TexHeader *h)
+void SendFileTexture(TexHeader *h)
 {
     if (h->clutOfs) {
         f_118ac4(h->clutFmt, 0, 255, 0);
@@ -125,14 +125,14 @@ void f_024b34(TexHeader *h)
     }
 }
 
-/* @draft 0x024d24 us f_024d24
+/* @draft 0x024d24 us _Z13UploadTextureP9TexHeaderPjS1_j
    WHAT IT DOES: Copies a texture into video memory. Its palette goes to the palette area when
    one is given (a 64 byte palette, while the area has room below 0x883c0) or else to the
    texture area's fill point; its pixels, every mipmap level, follow at the texture area's fill
    point, which then moves past them. The header's palette and pixel addresses are pointed at
    the copies. Stops when the area has no room left.
    Remaining: retail keeps the null test of the palette destination (s4 starts at 0); here jump threading removes it, and the texture part differs in registers. */
-int f_024d24(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end)
+int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end)
 {
     if (h->clutOfs) {
         unsigned int *dst = 0;

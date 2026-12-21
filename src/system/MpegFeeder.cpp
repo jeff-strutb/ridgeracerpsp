@@ -31,7 +31,7 @@ class CMpegFeeder {
 public:
     CMpegFeeder(void *ring);
     ~CMpegFeeder();
-    int f_08d17c(int s);
+    int Reset(int s);
 
     int m0;
     SceUID sema;
@@ -60,9 +60,9 @@ CMpegFeeder::~CMpegFeeder()
     sceKernelDeleteSema(sema);
 }
 
-/* @implements 0x08d17c us f_08d17c
+/* @implements 0x08d17c us _ZN11CMpegFeeder5ResetEi
    WHAT IT DOES: Clears the shared state word and records s. Returns 0. */
-int CMpegFeeder::f_08d17c(int s)
+int CMpegFeeder::Reset(int s)
 {
     *state = 0;
     m0 = s;

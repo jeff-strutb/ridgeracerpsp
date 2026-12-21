@@ -1,7 +1,7 @@
 /* The stream replayer of the object at retail 0x161df8 to 0x1634c0 (object 447). It holds a
    recorded command stream (one opcode byte, then that command's arguments) and a target
    object at +12, and plays the stream back: each opcode is looked up in a table of pointers to
-   member functions (D_1d8510), and the member reads its arguments from the cursor and calls
+   member functions (g_replayOps), and the member reads its arguments from the cursor and calls
    the matching virtual method of the target. The wrapper's own forwarding methods are in
    ProxyForward.cpp (same object). */
 
@@ -133,22 +133,22 @@ public:
     void runOp();
 };
 
-extern Op D_1d8510[256];
+extern Op g_replayOps[256];
 
 extern "C" {
-void f_1620ec(Replay *self, int len);
-void f_162034(Replay *self);
-signed char f_162210(unsigned char **pp);
-double f_162194(unsigned char **pp);
-short f_1621ec(unsigned char **pp);
-int f_1621b4(unsigned char **pp);
-void f_15f6dc(Node *h);
-void f_15f6f8(Node *h);
-void f_15f714(Node *h, int *p);
-void f_15f754(Node *h);
-void f_15f798(Node *h);
-void f_15f7dc(Node *h, int *p);
-void f_15c1c4(Owner *o, int v, Node *seed);
+void RunReplayFrom(Replay *self, int len);
+void RunReplayOps(Replay *self);
+signed char ReadReplayByte(unsigned char **pp);
+double ReadReplayDouble(unsigned char **pp);
+short ReadReplayShort(unsigned char **pp);
+int ReadReplayInt(unsigned char **pp);
+void MovieControllerStop(Node *h);
+void MovieControllerPlay(Node *h);
+void MovieControllerGotoFrame(Node *h, int *p);
+void MovieControllerNextFrame(Node *h);
+void MovieControllerPrevFrame(Node *h);
+void MovieControllerGotoLabel(Node *h, int *p);
+void MovieSetRange(Owner *o, int v, Node *seed);
 void f_15c104(Owner *o, int v, Node *handler, void *provider);
 void f_15c13c(Owner *o, unsigned char *p, Node *handler, void *provider);
 Node *f_15e168(Node *n, int id, int a);
@@ -173,22 +173,22 @@ extern "C" void f_161df8(Replay *self, Owner *owner)
         self->target->s2();
 }
 
-/* @implements 0x161e48 us f_161e48
+/* @implements 0x161e48 us RunReplayScript
    WHAT IT DOES: starts a replay: sets the handler seed, clears the provider and runs the
    buffer from offset len.
-   HOW: stores a2 as the seed, zero as the provider, then calls f_1620ec(self, len).
+   HOW: stores a2 as the seed, zero as the provider, then calls RunReplayFrom(self, len).
    WAITS: no
    entry: a0 = replayer, a1 = start offset, a2 = seed; exit: stream played */
-extern "C" void f_161e48(Replay *self, int len, Node *seed)
+extern "C" void RunReplayScript(Replay *self, int len, Node *seed)
 {
     self->seed = seed;
     self->provider = 0;
-    f_1620ec(self, len);
+    RunReplayFrom(self, len);
 }
 
-/* @implements 0x161e6c us f_161e6c
+/* @implements 0x161e6c us RunReplayProviderScript
    WHAT IT DOES: starts a replay taking its seed and provider from a provider object.
-   HOW: stores the provider at +8 and its +32 field as the seed, then calls f_1620ec(self, len).
+   HOW: stores the provider at +8 and its +32 field as the seed, then calls RunReplayFrom(self, len).
    WAITS: no
    entry: a0 = replayer, a1 = start offset, a2 = provider; exit: stream played */
 struct Provider {
@@ -196,20 +196,20 @@ struct Provider {
     Node *seed; /* +32 */
 };
 
-extern "C" void f_161e6c(Replay *self, int len, Provider *prov)
+extern "C" void RunReplayProviderScript(Replay *self, int len, Provider *prov)
 {
     self->seed = prov->seed;
     self->provider = prov;
-    f_1620ec(self, len);
+    RunReplayFrom(self, len);
 }
 
-/* @draft 0x161e94 us f_161e94
+/* @draft 0x161e94 us PlayReplayStream
    WHAT IT DOES: asks the target to open a command stream and plays it: the target's slot 78
    returns the offset of the commands (or a negative error), the commands are run, and the
    target's name is copied out.
    HOW: stores a1 as seed and handler and clears the provider, locks the target (slot 3), calls
    slot 78 with a1..a3. On a negative result it unlocks the target (slot 4) and returns -1.
-   Otherwise it sets the cursor to the owner's buffer plus the result, runs f_162034, copies
+   Otherwise it sets the cursor to the owner's buffer plus the result, runs RunReplayOps, copies
    the target's name (slot 79) into out (or stores a NUL when there is no target), unlocks
    the target and returns 0.
    WAITS: no
@@ -217,7 +217,7 @@ extern "C" void f_161e6c(Replay *self, int len, Provider *prov)
    exit: 0 or -1
    Remaining difference: only the final release call (error path): retail loads the method
    into a1 and moves a0 after it, ours moves a0 first. Cause not found. */
-extern "C" int f_161e94(Replay *self, Node *seed, int a2, int a3, char *out, int outlen)
+extern "C" int PlayReplayStream(Replay *self, Node *seed, int a2, int a3, char *out, int outlen)
 {
     self->seed = seed;
     self->handler = seed;
@@ -231,7 +231,7 @@ extern "C" int f_161e94(Replay *self, Node *seed, int a2, int a3, char *out, int
     char *buf = self->owner->buffer;
     self->cursor = (unsigned char *)(buf + r);
     self->base = buf;
-    f_162034(self);
+    RunReplayOps(self);
     if (self->target)
         strncpy_(out, (const char *)self->target->s79(), outlen);
     else
@@ -240,51 +240,51 @@ extern "C" int f_161e94(Replay *self, Node *seed, int a2, int a3, char *out, int
     return 0;
 }
 
-/* @implements 0x161fbc us f_161fbc
+/* @implements 0x161fbc us ReplayKeyUp
    WHAT IT DOES: lets the target take over the replayer (slot 77), when there is a target.
    HOW: calls slot 77 of the target with the replayer as the argument.
    WAITS: no
    entry: a0 = replayer; exit: none */
-extern "C" void f_161fbc(Replay *self)
+extern "C" void ReplayKeyUp(Replay *self)
 {
     if (self->target)
         self->target->s77(self);
 }
 
-/* @implements 0x161ff8 us f_161ff8
-   WHAT IT DOES: same as f_161fbc with slot 76.
+/* @implements 0x161ff8 us ReplayKeyDown
+   WHAT IT DOES: same as ReplayKeyUp with slot 76.
    WAITS: no
    entry: a0 = replayer; exit: target's result */
-extern "C" void f_161ff8(Replay *self)
+extern "C" void ReplayKeyDown(Replay *self)
 {
     if (self->target)
         self->target->s76(self);
 }
 
-/* @implements 0x162034 us f_162034
+/* @implements 0x162034 us RunReplayOps
    WHAT IT DOES: runs the command stream from the cursor until its terminating zero byte.
    HOW: reads an opcode, advances the cursor past it, and calls the member function that the
-   opcode selects from the table D_1d8510 on the replayer.
+   opcode selects from the table g_replayOps on the replayer.
    WAITS: no
    entry: a0 = replayer; exit: cursor at the terminator */
-extern "C" void f_162034(Replay *self)
+extern "C" void RunReplayOps(Replay *self)
 {
     while (self->cursor && *self->cursor) {
-        Op f = D_1d8510[*self->cursor++];
+        Op f = g_replayOps[*self->cursor++];
         (self->*f)();
     }
 }
 
-/* @draft 0x1620ec us f_1620ec
+/* @draft 0x1620ec us RunReplayFrom
    WHAT IT DOES: points the replayer at the owner's buffer at offset len and runs it, with the
    target locked (slot 3) while it runs and released (slot 4) after.
    HOW: does nothing when the owner uses a target and the replayer has none. Else sets base,
-   cursor and handler, locks the target, calls f_162034 and unlocks the target.
+   cursor and handler, locks the target, calls RunReplayOps and unlocks the target.
    WAITS: no
    entry: a0 = replayer, a1 = start offset; exit: stream played
    Remaining difference: same blocks; retail keeps the target in a3 and the offset in a1,
    ours puts the offset in a3 and the target in a2. Cause not found. */
-extern "C" void f_1620ec(Replay *self, int len)
+extern "C" void RunReplayFrom(Replay *self, int len)
 {
     Owner *o = self->owner;
     if ((o->info->flags & 1) && !self->target)
@@ -294,12 +294,12 @@ extern "C" void f_1620ec(Replay *self, int len)
     self->handler = self->seed;
     if (self->target)
         self->target->s3(self->seed);
-    f_162034(self);
+    RunReplayOps(self);
     if (self->target)
         self->target->s4();
 }
 
-/* @draft 0x162194 us f_162194
+/* @draft 0x162194 us ReadReplayDouble
    WHAT IT DOES: skips 8 bytes of the stream and returns a double (read but never
    filled in).
    WAITS: no
@@ -307,18 +307,18 @@ extern "C" void f_1620ec(Replay *self, int len)
    Remaining difference: retail loads the two words after the cursor store; with a volatile
    local ours loads them first. A plain local is optimised away, so how retail kept the
    stack slot is not known. */
-extern "C" double f_162194(unsigned char **pp)
+extern "C" double ReadReplayDouble(unsigned char **pp)
 {
     char v[8];
     *pp += 8;
     return *(double *)v;
 }
 
-/* @implements 0x1621b4 us f_1621b4
+/* @implements 0x1621b4 us ReadReplayInt
    WHAT IT DOES: reads a 32 bit little endian value from the stream and advances the cursor.
    WAITS: no
    entry: a0 = pointer to the cursor; exit: the value */
-extern "C" int f_1621b4(unsigned char **pp)
+extern "C" int ReadReplayInt(unsigned char **pp)
 {
     unsigned char *p = *pp;
     int v = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
@@ -326,12 +326,12 @@ extern "C" int f_1621b4(unsigned char **pp)
     return v;
 }
 
-/* @implements 0x1621ec us f_1621ec
+/* @implements 0x1621ec us ReadReplayShort
    WHAT IT DOES: reads a signed 16 bit little endian value from the stream and advances the
    cursor.
    WAITS: no
    entry: a0 = pointer to the cursor; exit: the value */
-extern "C" short f_1621ec(unsigned char **pp)
+extern "C" short ReadReplayShort(unsigned char **pp)
 {
     unsigned char *p = *pp;
     short v = p[0] | (p[1] << 8);
@@ -339,11 +339,11 @@ extern "C" short f_1621ec(unsigned char **pp)
     return v;
 }
 
-/* @implements 0x162210 us f_162210
+/* @implements 0x162210 us ReadReplayByte
    WHAT IT DOES: reads a signed byte from the stream and advances the cursor.
    WAITS: no
    entry: a0 = pointer to the cursor; exit: the value */
-extern "C" signed char f_162210(unsigned char **pp)
+extern "C" signed char ReadReplayByte(unsigned char **pp)
 {
     signed char *p = (signed char *)*pp;
     signed char v = *p;
@@ -351,66 +351,66 @@ extern "C" signed char f_162210(unsigned char **pp)
     return v;
 }
 
-/* @implements 0x162224 us f_162224
-   WHAT IT DOES: passes the call on to the handler's f_15f6f8 when there is a handler.
+/* @implements 0x162224 us ReplayOpPlay
+   WHAT IT DOES: passes the call on to the handler's MovieControllerPlay when there is a handler.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162224(Replay *self)
+extern "C" void ReplayOpPlay(Replay *self)
 {
     if (self->handler)
-        f_15f6f8(self->handler);
+        MovieControllerPlay(self->handler);
 }
 
-/* @implements 0x162254 us f_162254
-   WHAT IT DOES: as f_162224 with f_15f6dc.
+/* @implements 0x162254 us ReplayOpStop
+   WHAT IT DOES: as ReplayOpPlay with MovieControllerStop.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162254(Replay *self)
+extern "C" void ReplayOpStop(Replay *self)
 {
     if (self->handler)
-        f_15f6dc(self->handler);
+        MovieControllerStop(self->handler);
 }
 
-/* @implements 0x162284 us f_162284
-   WHAT IT DOES: as f_162224 with f_15f754.
+/* @implements 0x162284 us ReplayOpNextFrame
+   WHAT IT DOES: as ReplayOpPlay with MovieControllerNextFrame.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162284(Replay *self)
+extern "C" void ReplayOpNextFrame(Replay *self)
 {
     if (self->handler)
-        f_15f754(self->handler);
+        MovieControllerNextFrame(self->handler);
 }
 
-/* @implements 0x1622b4 us f_1622b4
-   WHAT IT DOES: as f_162224 with f_15f798.
+/* @implements 0x1622b4 us ReplayOpPrevFrame
+   WHAT IT DOES: as ReplayOpPlay with MovieControllerPrevFrame.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1622b4(Replay *self)
+extern "C" void ReplayOpPrevFrame(Replay *self)
 {
     if (self->handler)
-        f_15f798(self->handler);
+        MovieControllerPrevFrame(self->handler);
 }
 
-/* @implements 0x1622e4 us f_1622e4
-   WHAT IT DOES: reads a 32 bit value from the stream and hands it to the handler (f_15f714).
+/* @implements 0x1622e4 us ReplayOpGotoFrame
+   WHAT IT DOES: reads a 32 bit value from the stream and hands it to the handler (MovieControllerGotoFrame).
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1622e4(Replay *self)
+extern "C" void ReplayOpGotoFrame(Replay *self)
 {
-    int v = f_1621b4(&self->cursor);
+    int v = ReadReplayInt(&self->cursor);
     if (self->handler)
-        f_15f714(self->handler, &v);
+        MovieControllerGotoFrame(self->handler, &v);
 }
 
-/* @implements 0x162330 us f_162330
-   WHAT IT DOES: as f_1622e4 with f_15f7dc.
+/* @implements 0x162330 us ReplayOpGotoLabel
+   WHAT IT DOES: as ReplayOpGotoFrame with MovieControllerGotoLabel.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162330(Replay *self)
+extern "C" void ReplayOpGotoLabel(Replay *self)
 {
-    int v = f_1621b4(&self->cursor);
+    int v = ReadReplayInt(&self->cursor);
     if (self->handler)
-        f_15f7dc(self->handler, &v);
+        MovieControllerGotoLabel(self->handler, &v);
 }
 
 /* @draft 0x16237c us f_16237c
@@ -433,7 +433,7 @@ extern "C" void f_16237c(Replay *self)
     } else {
         self->handler = self->seed;
         for (int n = count; n != 0; n--) {
-            int v = f_1621b4(&self->cursor);
+            int v = ReadReplayInt(&self->cursor);
             if (v == -2) {
                 if (self->handler)
                     self->handler = self->handler->parent;
@@ -457,12 +457,12 @@ extern "C" void f_16237c(Replay *self)
     }
 }
 
-/* @implements 0x1626ec us f_1626ec
+/* @implements 0x1626ec us ReplayOpSetTargetByName
    WHAT IT DOES: asks the target for a handler (slot 11) and takes it as the new handler when
    it returns one.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1626ec(Replay *self)
+extern "C" void ReplayOpSetTargetByName(Replay *self)
 {
     Node *h = (Node *)self->target->s11();
     if (h)
@@ -481,7 +481,7 @@ extern "C" void f_162870(Replay *self)
     self->target->s21((int)(self->owner->m4 * 1000.0f / self->owner->m260));
 }
 
-/* @implements 0x1628e0 us f_1628e0
+/* @implements 0x1628e0 us ReplayOpPush
    WHAT IT DOES: plays a block of simple value commands: a 16 bit length, then opcode bytes
    up to the end of the block. Each opcode passes one value read from the stream on to the
    target: 0 an int (slot 15), 1 a float widened to double (slot 20), 2 and 3 nothing
@@ -490,22 +490,22 @@ extern "C" void f_162870(Replay *self)
    HOW: a switch on the opcode below 8.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1628e0(Replay *self)
+extern "C" void ReplayOpPush(Replay *self)
 {
     unsigned char **pp = &self->cursor;
-    unsigned char *end = self->cursor + f_1621ec(pp);
+    unsigned char *end = self->cursor + ReadReplayShort(pp);
     while (self->cursor < end) {
-        unsigned char op = f_162210(pp);
+        unsigned char op = ReadReplayByte(pp);
         switch (op) {
         case 0:
-            self->target->s15(f_1621b4(pp));
+            self->target->s15(ReadReplayInt(pp));
             break;
         case 1: {
             union {
                 int i;
                 float f;
             } u;
-            u.i = f_1621b4(pp);
+            u.i = ReadReplayInt(pp);
             double d = u.f;
             self->target->s20(d);
             break;
@@ -517,38 +517,38 @@ extern "C" void f_1628e0(Replay *self)
             self->target->s17();
             break;
         case 4:
-            self->target->s18(f_162210(pp));
+            self->target->s18(ReadReplayByte(pp));
             break;
         case 5:
-            self->target->s19(f_162210(pp) != 0);
+            self->target->s19(ReadReplayByte(pp) != 0);
             break;
         case 6:
-            self->target->s20(f_162194(pp));
+            self->target->s20(ReadReplayDouble(pp));
             break;
         case 7:
-            self->target->s21(f_1621b4(pp));
+            self->target->s21(ReadReplayInt(pp));
             break;
         }
     }
 }
 
-/* @implements 0x162a64 us f_162a64
+/* @implements 0x162a64 us ReplayOpJump
    WHAT IT DOES: skips a block: reads a 16 bit length and advances the cursor by it.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162a64(Replay *self)
+extern "C" void ReplayOpJump(Replay *self)
 {
-    self->cursor += f_1621ec(&self->cursor);
+    self->cursor += ReadReplayShort(&self->cursor);
 }
 
-/* @implements 0x162ac0 us f_162ac0
+/* @implements 0x162ac0 us ReplayOpIf
    WHAT IT DOES: reads a 16 bit length and skips that many bytes when the target (slot 52)
    says so.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162ac0(Replay *self)
+extern "C" void ReplayOpIf(Replay *self)
 {
-    int n = f_1621ec(&self->cursor);
+    int n = ReadReplayShort(&self->cursor);
     if (self->target->s52())
         self->cursor += n;
 }
@@ -556,7 +556,7 @@ extern "C" void f_162ac0(Replay *self)
 /* @draft 0x162b20 us f_162b20
    WHAT IT DOES: reads a mode byte (1 to 3) and, for modes 2 and 3, a 16 bit offset, asks the
    target (slot 72) for a value and, when it is not negative, hands the value plus the offset
-   to the handler (f_15f714); modes 1 and 3 then also call f_15f6f8 on the handler.
+   to the handler (MovieControllerGotoFrame); modes 1 and 3 then also call MovieControllerPlay on the handler.
    WAITS: no
    entry: a0 = replayer
    Remaining difference: same code, but retail keeps the offset in s3 and the flag in s2,
@@ -565,49 +565,49 @@ extern "C" void f_162b20(Replay *self)
 {
     int off = 0;
     int flag = 0;
-    switch (f_162210(&self->cursor)) {
+    switch (ReadReplayByte(&self->cursor)) {
     case 0:
         break;
     case 3:
-        off = f_1621ec(&self->cursor);
+        off = ReadReplayShort(&self->cursor);
         flag = 1;
         break;
     case 1:
         flag = 1;
         break;
     case 2:
-        off = f_1621ec(&self->cursor);
+        off = ReadReplayShort(&self->cursor);
         break;
     }
     int r = self->target->s72();
     if (self->handler) {
         if (r >= 0) {
             int v = r + off;
-            f_15f714(self->handler, &v);
+            MovieControllerGotoFrame(self->handler, &v);
         }
         if (flag)
-            f_15f6f8(self->handler);
+            MovieControllerPlay(self->handler);
     }
 }
 
-/* @implements 0x162c80 us f_162c80
+/* @implements 0x162c80 us ReplayOpCallFunction
    WHAT IT DOES: lets the target (slot 63) consume the stream from the cursor: it gets the
    number of bytes already read from the buffer start and returns how far it got; the
    cursor becomes base + that.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162c80(Replay *self)
+extern "C" void ReplayOpCallFunction(Replay *self)
 {
     self->cursor = (unsigned char *)self->base +
         self->target->s63((char *)self->cursor - self->base);
 }
 
-/* @implements 0x162ccc us f_162ccc
+/* @implements 0x162ccc us ReplayOpReturn
    WHAT IT DOES: seeks the target (slot 65, argument 1). A result of -1 clears the cursor,
    else the cursor becomes base + result.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162ccc(Replay *self)
+extern "C" void ReplayOpReturn(Replay *self)
 {
     int r = self->target->s65(1);
     if (r == -1)
@@ -616,51 +616,51 @@ extern "C" void f_162ccc(Replay *self)
         self->cursor = (unsigned char *)self->base + r;
 }
 
-/* @implements 0x162d44 us f_162d44
-   WHAT IT DOES: as f_162c80 with slot 57.
+/* @implements 0x162d44 us ReplayOpNewObject
+   WHAT IT DOES: as ReplayOpCallFunction with slot 57.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162d44(Replay *self)
+extern "C" void ReplayOpNewObject(Replay *self)
 {
     self->cursor = (unsigned char *)self->base +
         self->target->s57((char *)self->cursor - self->base);
 }
 
-/* @implements 0x163038 us f_163038
-   WHAT IT DOES: as f_162c80 with slot 64.
+/* @implements 0x163038 us ReplayOpCallMethod
+   WHAT IT DOES: as ReplayOpCallFunction with slot 64.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_163038(Replay *self)
+extern "C" void ReplayOpCallMethod(Replay *self)
 {
     self->cursor = (unsigned char *)self->base +
         self->target->s64((char *)self->cursor - self->base);
 }
 
-/* @implements 0x163084 us f_163084
-   WHAT IT DOES: as f_162c80 with slot 58.
+/* @implements 0x163084 us ReplayOpNewMethod
+   WHAT IT DOES: as ReplayOpCallFunction with slot 58.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_163084(Replay *self)
+extern "C" void ReplayOpNewMethod(Replay *self)
 {
     self->cursor = (unsigned char *)self->base +
         self->target->s58((char *)self->cursor - self->base);
 }
 
-/* @implements 0x1631c0 us f_1631c0
+/* @implements 0x1631c0 us ReplayOpStoreRegister
    WHAT IT DOES: reads a byte and passes it to the target (slot 14).
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1631c0(Replay *self)
+extern "C" void ReplayOpStoreRegister(Replay *self)
 {
-    int v = f_162210(&self->cursor);
+    int v = ReadReplayByte(&self->cursor);
     self->target->s14(v);
 }
 
-/* @implements 0x163208 us f_163208
+/* @implements 0x163208 us ReplayOpBeginWith
    WHAT IT DOES: takes the target's value from slot 12 as the handler.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_163208(Replay *self)
+extern "C" void ReplayOpBeginWith(Replay *self)
 {
     self->handler = (Node *)self->target->s12();
 }
@@ -675,22 +675,22 @@ extern "C" void f_163208(Replay *self)
    before the base, ours uses v1 and loads it later. Cause not found. */
 extern "C" void f_163240(Replay *self)
 {
-    int a = f_1621b4(&self->cursor);
-    int n = f_1621ec(&self->cursor);
+    int a = ReadReplayInt(&self->cursor);
+    int n = ReadReplayShort(&self->cursor);
     self->cursor += n * 4;
     self->target->s62((char *)self->cursor - self->base + 2, a, n);
-    self->cursor += f_1621ec(&self->cursor);
+    self->cursor += ReadReplayShort(&self->cursor);
 }
 
-/* @implements 0x163380 us f_163380
-   WHAT IT DOES: reads a 32 bit value and calls f_15c1c4 with the owner, the value and the
+/* @implements 0x163380 us ReplayOpSetRange
+   WHAT IT DOES: reads a 32 bit value and calls MovieSetRange with the owner, the value and the
    seed.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_163380(Replay *self)
+extern "C" void ReplayOpSetRange(Replay *self)
 {
-    int v = f_1621b4(&self->cursor);
-    f_15c1c4(self->owner, v, self->seed);
+    int v = ReadReplayInt(&self->cursor);
+    MovieSetRange(self->owner, v, self->seed);
 }
 
 /* @implements 0x1633b8 us f_1633b8
@@ -700,7 +700,7 @@ extern "C" void f_163380(Replay *self)
    entry: a0 = replayer */
 extern "C" void f_1633b8(Replay *self)
 {
-    int v = f_1621b4(&self->cursor);
+    int v = ReadReplayInt(&self->cursor);
     f_15c104(self->owner, v, self->handler, self->provider);
 }
 
@@ -711,17 +711,17 @@ extern "C" void f_1633b8(Replay *self)
    entry: a0 = replayer */
 extern "C" void f_1633f4(Replay *self)
 {
-    int n = f_1621b4(&self->cursor);
+    int n = ReadReplayInt(&self->cursor);
     unsigned char *p = self->cursor;
     self->cursor = p + n;
     f_15c13c(self->owner, p, self->handler, self->provider);
 }
 
-/* @implements 0x163438 us f_163438
-   WHAT IT DOES: as f_162ccc with argument 0.
+/* @implements 0x163438 us ReplayOpEndFunction
+   WHAT IT DOES: as ReplayOpReturn with argument 0.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_163438(Replay *self)
+extern "C" void ReplayOpEndFunction(Replay *self)
 {
     int r = self->target->s65(0);
     if (r == -1)
@@ -730,11 +730,11 @@ extern "C" void f_163438(Replay *self)
         self->cursor = (unsigned char *)self->base + r;
 }
 
-/* @implements 0x163488 us f_163488
+/* @implements 0x163488 us ReplayOpEndWith
    WHAT IT DOES: takes the target's value from slot 13 as the handler.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_163488(Replay *self)
+extern "C" void ReplayOpEndWith(Replay *self)
 {
     self->handler = (Node *)self->target->s13();
 }

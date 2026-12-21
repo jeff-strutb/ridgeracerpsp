@@ -1,13 +1,13 @@
 /* The NU Sound bank list (retail 0x10d44c to 0x10db1c): up to 64 sound banks copied into
    one aligned buffer, each slot holding the bank's name, its copy in the buffer and its
-   header, and a table of every bank's tones. One global instance (D_27f170), used through
+   header, and a table of every bank's tones. One global instance (g_bankList), used through
    the plain functions at the end of the file. Banks are released last in, first out.
    Errors: 0x80000021 when the buffer is full, 0x8000001c when every slot is taken,
    0x8000001d when no bank is loaded, 0x8000000f for an unknown name, 0x80000010 for an
    empty or out of range slot. */
 
 extern "C" {
-void *f_125c4c(unsigned int align, unsigned int size); /* memalign */
+void *memalign(unsigned int align, unsigned int size); /* memalign */
 void free(void *p) throw();
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 void f_1105b4(const char *msg);
@@ -51,29 +51,29 @@ public:
     int flag[64];
 
     ~CBankList() {}
-    void f_10d44c(unsigned int size);
-    void f_10d4b0();
-    int f_10d4d4(BankHeader *h, void *src, unsigned short *id);
-    int f_10d6f8();
-    unsigned short f_10d76c(int i);
-    int f_10d788(unsigned short name);
-    int f_10d7c0(unsigned short i);
-    void f_10d810();
-    void f_10d858(unsigned short i, int a);
-    BankTone *f_10d860(unsigned short i, unsigned short n);
-    int f_10d8e4(unsigned short i);
+    void AllocBuffer(unsigned int size);
+    void FreeBuffer();
+    int AddBank(BankHeader *h, void *src, unsigned short *id);
+    int ReleaseLast();
+    unsigned short GetToneCount(int i);
+    int FindBank(unsigned short name);
+    int CheckSlot(unsigned short i);
+    void ReleaseAll();
+    void SetNothing(unsigned short i, int a);
+    BankTone *GetTone(unsigned short i, unsigned short n);
+    int Is3DBank(unsigned short i);
 };
 
-CBankList *D_27f170;
+CBankList *g_bankList;
 
-/* @implements 0x10d44c us _ZN9CBankList8f_10d44cEj
+/* @implements 0x10d44c us _ZN9CBankList11AllocBufferEj
    WHAT IT DOES: Allocates the bank buffer and frees every slot. */
-void CBankList::f_10d44c(unsigned int size)
+void CBankList::AllocBuffer(unsigned int size)
 {
     int i;
 
     cap = size;
-    buf = (char *)f_125c4c(16, size);
+    buf = (char *)memalign(16, size);
     used = 0;
     for (i = 0; i < 64; i++) {
         slot[i].name = -1;
@@ -82,14 +82,14 @@ void CBankList::f_10d44c(unsigned int size)
     }
 }
 
-/* @implements 0x10d4b0 us _ZN9CBankList8f_10d4b0Ev
+/* @implements 0x10d4b0 us _ZN9CBankList10FreeBufferEv
    WHAT IT DOES: Frees the bank buffer. */
-void CBankList::f_10d4b0()
+void CBankList::FreeBuffer()
 {
     free(buf);
 }
 
-/* @draft 0x10d4d4 us _ZN9CBankList8f_10d4d4EP10BankHeaderPvPt
+/* @draft 0x10d4d4 us _ZN9CBankList7AddBankEP10BankHeaderPvPt
    WHAT IT DOES: Copies a bank (its data at src) into the buffer, takes the first free slot
    for it (its index returned in *id) and records where each of its tones is; tones recorded
    at 44.1 kHz have their rates rescaled to 48 kHz.
@@ -105,7 +105,7 @@ void CBankList::f_10d4b0()
    weight <= data's while keeping the *id store ahead of it at t=8; moving hdr after data in
    source only ties the weights (-1/-1) and the luid then still picks data. No source shape
    found that satisfies both picks; no change made. */
-int CBankList::f_10d4d4(BankHeader *bank, void *src, unsigned short *id)
+int CBankList::AddBank(BankHeader *bank, void *src, unsigned short *id)
 {
     BankHeader *h = bank;
     int i, j, rescale;
@@ -148,9 +148,9 @@ int CBankList::f_10d4d4(BankHeader *bank, void *src, unsigned short *id)
     return 0;
 }
 
-/* @implements 0x10d6f8 us _ZN9CBankList8f_10d6f8Ev
+/* @implements 0x10d6f8 us _ZN9CBankList11ReleaseLastEv
    WHAT IT DOES: Releases the most recently loaded bank and its space in the buffer. */
-int CBankList::f_10d6f8()
+int CBankList::ReleaseLast()
 {
     BankHeader *h = 0;
     int i;
@@ -170,16 +170,16 @@ int CBankList::f_10d6f8()
     return 0;
 }
 
-/* @implements 0x10d76c us _ZN9CBankList8f_10d76cEi
+/* @implements 0x10d76c us _ZN9CBankList12GetToneCountEi
    WHAT IT DOES: Returns the number of tones in slot i's bank. */
-unsigned short CBankList::f_10d76c(int i)
+unsigned short CBankList::GetToneCount(int i)
 {
     return slot[i].hdr->count;
 }
 
-/* @implements 0x10d788 us _ZN9CBankList8f_10d788Et
+/* @implements 0x10d788 us _ZN9CBankList8FindBankEt
    WHAT IT DOES: Returns the slot holding the bank with this name. */
-int CBankList::f_10d788(unsigned short name)
+int CBankList::FindBank(unsigned short name)
 {
     int i;
 
@@ -189,9 +189,9 @@ int CBankList::f_10d788(unsigned short name)
     return 0x8000000f;
 }
 
-/* @implements 0x10d7c0 us _ZN9CBankList8f_10d7c0Et
+/* @implements 0x10d7c0 us _ZN9CBankList9CheckSlotEt
    WHAT IT DOES: Returns 0 when slot i holds a bank. */
-int CBankList::f_10d7c0(unsigned short i)
+int CBankList::CheckSlot(unsigned short i)
 {
     if (i >= 64)
         return 0x80000010;
@@ -200,125 +200,125 @@ int CBankList::f_10d7c0(unsigned short i)
     return 0;
 }
 
-/* @implements 0x10d810 us _ZN9CBankList8f_10d810Ev
+/* @implements 0x10d810 us _ZN9CBankList10ReleaseAllEv
    WHAT IT DOES: Releases every bank. */
-void CBankList::f_10d810()
+void CBankList::ReleaseAll()
 {
     int i;
 
     for (i = 0; i < 64; i++)
-        if (f_10d6f8() < 0)
+        if (ReleaseLast() < 0)
             break;
 }
 
-/* @implements 0x10d858 us _ZN9CBankList8f_10d858Eti
+/* @implements 0x10d858 us _ZN9CBankList10SetNothingEti
    WHAT IT DOES: Nothing. */
-void CBankList::f_10d858(unsigned short i, int a)
+void CBankList::SetNothing(unsigned short i, int a)
 {
 }
 
-/* @implements 0x10d860 us _ZN9CBankList8f_10d860Ett
+/* @implements 0x10d860 us _ZN9CBankList7GetToneEtt
    WHAT IT DOES: Returns tone n of slot i's bank, or 0. */
-BankTone *CBankList::f_10d860(unsigned short i, unsigned short n)
+BankTone *CBankList::GetTone(unsigned short i, unsigned short n)
 {
-    if (f_10d7c0(i) == 0 && n < f_10d76c(i))
+    if (CheckSlot(i) == 0 && n < GetToneCount(i))
         return tone[i][n];
     return 0;
 }
 
-/* @implements 0x10d8e4 us _ZN9CBankList8f_10d8e4Et
+/* @implements 0x10d8e4 us _ZN9CBankList8Is3DBankEt
    WHAT IT DOES: Returns slot i's flag (set for banks of kind '3'). */
-int CBankList::f_10d8e4(unsigned short i)
+int CBankList::Is3DBank(unsigned short i)
 {
     return flag[i];
 }
 
 extern "C" {
-/* @implements 0x10d900 us f_10d900
+/* @implements 0x10d900 us CreateBankList
    WHAT IT DOES: Creates the bank list with a buffer of this size. */
-void f_10d900(unsigned int size)
+void CreateBankList(unsigned int size)
 {
-    D_27f170 = new CBankList;
-    D_27f170->f_10d44c(size);
+    g_bankList = new CBankList;
+    g_bankList->AllocBuffer(size);
 }
 
 /* @implements 0x10d93c us DeleteBankList
    WHAT IT DOES: Frees the bank buffer and deletes the bank list. */
 void DeleteBankList(void)
 {
-    D_27f170->f_10d4b0();
-    delete D_27f170;
-    D_27f170 = 0;
+    g_bankList->FreeBuffer();
+    delete g_bankList;
+    g_bankList = 0;
 }
 
 /* @implements 0x10d988 us LoadBank
    WHAT IT DOES: Loads a bank. */
 int LoadBank(BankHeader *h, void *src, unsigned short *id)
 {
-    return D_27f170->f_10d4d4(h, src, id);
+    return g_bankList->AddBank(h, src, id);
 }
 
 /* @implements 0x10d9bc us ReleaseLastBank
    WHAT IT DOES: Releases the most recently loaded bank. */
 int ReleaseLastBank(void)
 {
-    return D_27f170->f_10d6f8();
+    return g_bankList->ReleaseLast();
 }
 
-/* @implements 0x10d9dc us f_10d9dc
+/* @implements 0x10d9dc us BankListSetNothing
    WHAT IT DOES: Nothing (the bank list's empty method). */
-void f_10d9dc(unsigned short i, int a)
+void BankListSetNothing(unsigned short i, int a)
 {
-    D_27f170->f_10d858(i, a);
+    g_bankList->SetNothing(i, a);
 }
 
 /* @implements 0x10da0c us ReleaseAllBanks
    WHAT IT DOES: Releases every bank. */
 void ReleaseAllBanks(void)
 {
-    D_27f170->f_10d810();
+    g_bankList->ReleaseAll();
 }
 
 /* @implements 0x10da30 us IsBankSlotFree
    WHAT IT DOES: Returns 0 when slot i holds a bank. */
 int IsBankSlotFree(unsigned short i)
 {
-    return D_27f170->f_10d7c0(i);
+    return g_bankList->CheckSlot(i);
 }
 
-/* @implements 0x10da58 us f_10da58
+/* @implements 0x10da58 us BankToneCount
    WHAT IT DOES: Returns the number of tones in slot i's bank. */
-unsigned short f_10da58(int i)
+unsigned short BankToneCount(int i)
 {
-    return D_27f170->f_10d76c(i);
+    return g_bankList->GetToneCount(i);
 }
 
-/* @implements 0x10da7c us f_10da7c
+/* @implements 0x10da7c us FindBankByName
    WHAT IT DOES: Returns the slot holding the bank with this name. */
-int f_10da7c(unsigned short name)
+int FindBankByName(unsigned short name)
 {
-    return D_27f170->f_10d788(name);
+    return g_bankList->FindBank(name);
 }
 
-/* @implements 0x10daa4 us f_10daa4
+/* @implements 0x10daa4 us GetBankTone
    WHAT IT DOES: Returns tone n of slot i's bank, or 0. */
-BankTone *f_10daa4(unsigned short i, unsigned short n)
+BankTone *GetBankTone(unsigned short i, unsigned short n)
 {
-    return D_27f170->f_10d860(i, n);
+    return g_bankList->GetTone(i, n);
 }
 
-/* @implements 0x10dad4 us f_10dad4
+/* @implements 0x10dad4 us IsBank3D
    WHAT IT DOES: Returns slot i's flag. */
-int f_10dad4(unsigned short i)
+int IsBank3D(unsigned short i)
 {
-    return D_27f170->f_10d8e4(i);
+    return g_bankList->Is3DBank(i);
 }
 
-/* @implements 0x10dafc us f_10dafc
+/* @implements 0x10dafc us StartBankList
    WHAT IT DOES: Creates the bank list; returns 0. */
-int f_10dafc(unsigned int size)
+int StartBankList(unsigned int size)
 {
-    f_10d900(size);
+    CreateBankList(size);
     return 0;
 }
 }

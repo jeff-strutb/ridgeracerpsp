@@ -9,8 +9,8 @@
 #include <math.h>
 
 /* Cubic coefficients per table step: ((c0 * t + c1) * t + c2) * t + c3. */
-extern const float D_1aa700[][4];
-extern const float D_1ab3a0[][4];
+extern const float g_sinStepTable[][4];
+extern const float g_cosStepTable[][4];
 
 typedef struct Angle {
     float a;
@@ -57,7 +57,7 @@ float f_099c30(float x)
     }
     i = (int)(x * 64.0f);
     t = x - (float)i * 0.015625f;
-    c = D_1aa700[i];
+    c = g_sinStepTable[i];
     r = ((c[0] * t + c[1]) * t + c[2]) * t + c[3];
     if (neg)
         r = -r;
@@ -76,7 +76,7 @@ float SinTableHalfTurn(float x)
         a = -x;
     i = (int)(a * 64.0f);
     t = a - (float)i * 0.015625f;
-    c = D_1aa700[i];
+    c = g_sinStepTable[i];
     r = ((c[0] * t + c[1]) * t + c[2]) * t + c[3];
     if (x < 0.0f)
         r = -r;
@@ -103,7 +103,7 @@ float CosTable(float x)
     x = a;
     i = (int)(a * 32.0f);
     x = x - (float)i * 0.03125f;
-    c = D_1ab3a0[i];
+    c = g_cosStepTable[i];
     return ((c[0] * x + c[1]) * x + c[2]) * x + c[3];
 }
 
@@ -121,7 +121,7 @@ float CosTableHalfTurn(float x)
     x = a;
     i = (int)(a * 32.0f);
     x = x - (float)i * 0.03125f;
-    c = D_1ab3a0[i];
+    c = g_cosStepTable[i];
     return ((c[0] * x + c[1]) * x + c[2]) * x + c[3];
 }
 
@@ -239,7 +239,7 @@ float TanPoly(float x)
 }
 
 /* Arctangent table per quarter step of [0, 1]: a degree 5 polynomial in the offset. */
-extern const float D_1ab9f0[][6];
+extern const float g_atanStepTable[][6];
 
 /* @implements 0x09a308 us AtanTableUnit
    WHAT IT DOES: Arctangent of a value in [0, 1] from the four step table of degree 5
@@ -251,7 +251,7 @@ float AtanTableUnit(float x)
     const float *c;
     i = (int)(x * 4.0f);
     t = x - (float)i * 0.25f;
-    c = D_1ab9f0[i];
+    c = g_atanStepTable[i];
     return ((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5];
 }
 

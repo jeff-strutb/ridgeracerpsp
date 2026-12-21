@@ -32,17 +32,17 @@ struct AdhocId {
     int type;
     char product[9];
 };
-extern AdhocId D_1d3d24;
+extern AdhocId g_adhocId;
 
 /* The group name joined. */
 extern char D_1d3d34[];
 
 /* The network session object (g_netSession, another object file): told about connection errors. */
-struct NetSession {
-    void f_085514();
-    void f_085530(int error);
+struct CNetSession {
+    void Fail();
+    void FailOnError(int error);
 };
-extern NetSession g_netSession;
+extern CNetSession g_netSession;
 
 /* One entry of the scan result list. */
 struct ScanInfo {
@@ -59,20 +59,20 @@ public:
     CAdhocControl();
     ~CAdhocControl();
 
-    AdhocId *f_08832c();
-    int f_088338();
-    int f_088340();
-    void f_088348(int s);
-    void f_088350();
-    void f_088390(int event, int error, void *arg);
-    void f_0884cc();
-    int f_0884f0();
-    int f_088664();
-    int f_0886c0();
-    int f_0887a8();
-    int f_0888c8();
-    void f_0889d0();
-    void f_088a10();
+    AdhocId *GetAdhocId();
+    int GetState();
+    int GetScanCount();
+    void SetState(int s);
+    void ClearEvents();
+    void OnEvent(int event, int error, void *arg);
+    void Clear();
+    int BringUp();
+    int StartScan();
+    int JoinGroup();
+    int LeaveGroup();
+    int CountScan();
+    void Update();
+    void ShutDown();
 
     int state;
     int handler;
@@ -86,9 +86,9 @@ public:
 
 CAdhocControl g_adhocControl;
 
-/* @implements 0x0882d0 us f_0882d0
+/* @implements 0x0882d0 us _Z14AdhocEmptyNamev
    WHAT IT DOES: Returns an empty name. */
-const char *f_0882d0()
+const char *AdhocEmptyName()
 {
     return "";
 }
@@ -100,7 +100,7 @@ const char *f_0882d0()
 CAdhocControl::CAdhocControl()
 {
     state = 0;
-    f_0884cc();
+    Clear();
 }
 
 /* @implements 0x08831c us _ZN13CAdhocControlD2Ev
@@ -111,54 +111,54 @@ CAdhocControl::~CAdhocControl()
 {
 }
 
-/* @implements 0x08832c us f_08832c
+/* @implements 0x08832c us _ZN13CAdhocControl10GetAdhocIdEv
    WHAT IT DOES: Returns the game's ad hoc id. */
-AdhocId *CAdhocControl::f_08832c()
+AdhocId *CAdhocControl::GetAdhocId()
 {
-    return &D_1d3d24;
+    return &g_adhocId;
 }
 
-/* @implements 0x088338 us f_088338
+/* @implements 0x088338 us _ZN13CAdhocControl8GetStateEv
    WHAT IT DOES: Returns the state. */
-int CAdhocControl::f_088338()
+int CAdhocControl::GetState()
 {
     return state;
 }
 
-/* @implements 0x088340 us f_088340
+/* @implements 0x088340 us _ZN13CAdhocControl12GetScanCountEv
    WHAT IT DOES: Returns the number of consoles the last scan found on the channel. */
-int CAdhocControl::f_088340()
+int CAdhocControl::GetScanCount()
 {
     return found;
 }
 
-/* @implements 0x088348 us f_088348
+/* @implements 0x088348 us _ZN13CAdhocControl8SetStateEi
    WHAT IT DOES: Sets the state. */
-void CAdhocControl::f_088348(int s)
+void CAdhocControl::SetState(int s)
 {
     state = s;
 }
 
-/* @implements 0x088350 us f_088350
+/* @implements 0x088350 us _ZN13CAdhocControl11ClearEventsEv
    WHAT IT DOES: Forgets the events seen and the last error. */
-void CAdhocControl::f_088350()
+void CAdhocControl::ClearEvents()
 {
     events = 0;
     error = 0;
 }
 
-/* @implements 0x08835c us f_08835c
+/* @implements 0x08835c us _Z17AdhocEventHandleriiPv
    WHAT IT DOES: The library's event handler: passes the event to the object. */
-void f_08835c(int event, int error, void *arg)
+void AdhocEventHandler(int event, int error, void *arg)
 {
-    g_adhocControl.f_088390(event, error, arg);
+    g_adhocControl.OnEvent(event, error, arg);
 }
 
-/* @implements 0x088390 us f_088390
+/* @implements 0x088390 us _ZN13CAdhocControl7OnEventEiiPv
    WHAT IT DOES: Records a library event (as a flag bit) and advances the state: an error
    moves to the failure states (and tells the session), a connection completes a connect, a
-   disconnection completes a disconnect, a finished scan is noted for f_0888c8. */
-void CAdhocControl::f_088390(int event, int err, void *arg)
+   disconnection completes a disconnect, a finished scan is noted for CountScan. */
+void CAdhocControl::OnEvent(int event, int err, void *arg)
 {
     switch (event) {
     case 0:
@@ -167,29 +167,29 @@ void CAdhocControl::f_088390(int event, int err, void *arg)
         switch (err) {
         case (int)0x80410b03:
         case (int)0x80410d0c:
-            f_088348(8);
-            g_netSession.f_085514();
+            SetState(8);
+            g_netSession.Fail();
             break;
         default:
-            g_netSession.f_085530(err);
-            f_088348(11);
+            g_netSession.FailOnError(err);
+            SetState(11);
             break;
         }
         break;
     case 1:
         events |= 2;
         error = 0;
-        if (f_088338() == 4)
-            f_088348(5);
+        if (GetState() == 4)
+            SetState(5);
         break;
     case 2:
         events |= 4;
         error = 0;
         joining = 0;
-        if (f_088338() == 6)
-            f_088348(7);
-        else if (f_088338() == 9)
-            f_088348(10);
+        if (GetState() == 6)
+            SetState(7);
+        else if (GetState() == 9)
+            SetState(10);
         break;
     case 3:
         events |= 8;
@@ -198,9 +198,9 @@ void CAdhocControl::f_088390(int event, int err, void *arg)
     }
 }
 
-/* @implements 0x0884cc us f_0884cc
+/* @implements 0x0884cc us _ZN13CAdhocControl5ClearEv
    WHAT IT DOES: Clears the object: no handler, no events, no channel, not started. */
-void CAdhocControl::f_0884cc()
+void CAdhocControl::Clear()
 {
     handler = -1;
     events = 0;
@@ -211,15 +211,15 @@ void CAdhocControl::f_0884cc()
     channel = -1;
 }
 
-/* @implements 0x0884f0 us f_0884f0
+/* @implements 0x0884f0 us _ZN13CAdhocControl7BringUpEv
    WHAT IT DOES: Brings ad hoc networking up: the network, ad hoc and ad hoc control libraries
    (with the game's product code), the event handler and the channel from the system
    settings (11 when automatic), then starts a scan. On a failure it shuts everything down
    again and returns the error. */
-int CAdhocControl::f_0884f0()
+int CAdhocControl::BringUp()
 {
     int r;
-    f_0884cc();
+    Clear();
     r = sceNetInit(0x20000, 16, 0x2000, 16, 0x2000);
     if (r < 0)
         goto fail;
@@ -227,13 +227,13 @@ int CAdhocControl::f_0884f0()
     if (r < 0)
         goto fail;
     started = 1;
-    memcpy(D_1d3d24.product, GetProductCode(), 9);
-    r = sceNetAdhocctlInit(0x4000, 18, &D_1d3d24);
+    memcpy(g_adhocId.product, GetProductCode(), 9);
+    r = sceNetAdhocctlInit(0x4000, 18, &g_adhocId);
     if (r < 0)
         goto fail;
-    f_088348(1);
-    f_088350();
-    r = sceNetAdhocctlAddHandler(f_08835c, 0);
+    SetState(1);
+    ClearEvents();
+    r = sceNetAdhocctlAddHandler(AdhocEventHandler, 0);
     if (r < 0)
         goto fail;
     handler = r;
@@ -243,24 +243,24 @@ int CAdhocControl::f_0884f0()
         goto fail;
     if (channel == 0)
         channel = 11;
-    return f_088664();
+    return StartScan();
 fail:
-    f_088a10();
+    ShutDown();
     return r;
 }
 
-/* @implements 0x088664 us f_088664
+/* @implements 0x088664 us _ZN13CAdhocControl9StartScanEv
    WHAT IT DOES: Starts a scan for other consoles (state 2; 11 when it cannot start). */
-int CAdhocControl::f_088664()
+int CAdhocControl::StartScan()
 {
-    f_088348(2);
+    SetState(2);
     int r = sceNetAdhocctlScan();
     if (r < 0)
-        f_088348(11);
+        SetState(11);
     return r;
 }
 
-/* @draft 0x0886c0 us f_0886c0
+/* @draft 0x0886c0 us _ZN13CAdhocControl9JoinGroupEv
    WHAT IT DOES: Joins the game's group, bringing networking up first when it is down.
    Returns 1 when the connect started, 0x80000021 while busy, or a library error.
    Remaining difference: on a failed connect retail clears the joining flag before copying
@@ -268,15 +268,15 @@ int CAdhocControl::f_088664()
    return label has a true dependence on the result copy (priority 2) and only an anti one on
    the store (priority 1). Ending the function with the fail path (separate busy returns)
    removes that jump but bbro then lays the function out 16 bytes longer. */
-int CAdhocControl::f_0886c0()
+int CAdhocControl::JoinGroup()
 {
     int s, st, r, c;
-    if (f_088338() == 0) {
-        int e = f_0884f0();
+    if (GetState() == 0) {
+        int e = BringUp();
         if (e < 0)
             return e;
     }
-    s = f_088338();
+    s = GetState();
     if (s == 2)
         goto busy;
     if (s == 4)
@@ -290,7 +290,7 @@ int CAdhocControl::f_0886c0()
         return r;
     if (st != 0 && st != 2)
         return 0x80000021;
-    f_088348(4);
+    SetState(4);
     joining = 1;
     c = sceNetAdhocctlConnect(D_1d3d34);
     if (c >= 0)
@@ -301,7 +301,7 @@ busy:
     return 0x80000021;
 }
 
-/* @draft 0x0887a8 us f_0887a8
+/* @draft 0x0887a8 us _ZN13CAdhocControl10LeaveGroupEv
    WHAT IT DOES: Leaves the group and waits until the library reports the disconnection.
    Returns 1 after waiting, 0 when there was nothing to wait for, or a library error.
    Remaining difference: retail keeps the result in a0 (this source gets a1), and loads the
@@ -309,29 +309,29 @@ busy:
    delay call in the final loop (the s == 6 branch jumps into the s == 9 arm's call, li a0,1000
    in its slot); here both arms keep a call. `s == 6 || s == 9` (nmQ) loses the saved 6/9
    registers, 68 words, reverted. */
-int CAdhocControl::f_0887a8()
+int CAdhocControl::LeaveGroup()
 {
-    if (f_088338() == 9) {
-        while (f_088338() == 9)
+    if (GetState() == 9) {
+        while (GetState() == 9)
             sceKernelDelayThread(1000);
         return 1;
     }
-    int s = f_088338();
+    int s = GetState();
     if (s == 3) {
-        f_088348(7);
+        SetState(7);
         return 0;
     }
     if (!joining) {
         if (s == 8)
-            f_088348(10);
+            SetState(10);
         else if (s == 6)
-            f_088348(7);
+            SetState(7);
         return 0;
     }
     if (s == 8)
-        f_088348(9);
+        SetState(9);
     else
-        f_088348(6);
+        SetState(6);
     int r = sceNetAdhocctlDisconnect();
     if (r < 0) {
         joining = 0;
@@ -339,7 +339,7 @@ int CAdhocControl::f_0887a8()
     }
     joining = 0;
     for (;;) {
-        switch (f_088338()) {
+        switch (GetState()) {
         case 6:
         case 9:
             sceKernelDelayThread(1000);
@@ -349,17 +349,17 @@ int CAdhocControl::f_0887a8()
     }
 }
 
-/* @implements 0x0888c8 us f_0888c8
+/* @implements 0x0888c8 us _ZN13CAdhocControl9CountScanEv
    WHAT IT DOES: After a finished scan, counts the consoles found on the configured channel
    (state 3). Returns 1 when counted, 0 while the scan runs or when it failed with a
    connection error (state 9), or a library error. */
-int CAdhocControl::f_0888c8()
+int CAdhocControl::CountScan()
 {
     if (!(events & 8))
         return 0;
     if (error == (int)0x80410d0c) {
         found = -1;
-        f_088348(9);
+        SetState(9);
         return 0;
     }
     int size = 0;
@@ -379,24 +379,24 @@ int CAdhocControl::f_0888c8()
                 found++;
         free(buf);
     }
-    f_088348(3);
+    SetState(3);
     return 1;
 }
 
-/* @implements 0x0889d0 us f_0889d0
+/* @implements 0x0889d0 us _ZN13CAdhocControl6UpdateEv
    WHAT IT DOES: Per frame: while scanning, checks for the scan result. */
-void CAdhocControl::f_0889d0()
+void CAdhocControl::Update()
 {
-    if (f_088338() == 2)
-        f_0888c8();
+    if (GetState() == 2)
+        CountScan();
 }
 
-/* @implements 0x088a10 us f_088a10
+/* @implements 0x088a10 us _ZN13CAdhocControl8ShutDownEv
    WHAT IT DOES: Takes ad hoc networking down: leaves the group, removes the handler and shuts
    the libraries down; then returns to state 0 unless a failure state (10, 11) is kept. */
-void CAdhocControl::f_088a10()
+void CAdhocControl::ShutDown()
 {
-    f_0887a8();
+    LeaveGroup();
     if (started) {
         if (handler >= 0) {
             sceNetAdhocctlDelHandler(handler);
@@ -407,9 +407,9 @@ void CAdhocControl::f_088a10()
         sceNetTerm();
     }
     started = 0;
-    int s = f_088338();
+    int s = GetState();
     if (s != 10 && s != 11)
-        f_088348(0);
+        SetState(0);
 }
 
 /* @implements 0x088aa4 us __static_initialization_and_destruction_0

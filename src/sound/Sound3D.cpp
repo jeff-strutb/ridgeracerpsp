@@ -64,10 +64,10 @@ struct SasVoice3 {
 
 extern "C" {
 float *GetSound3DParams(void);
-SasVoice3 *f_10d160(int a, int ch);
-int f_10fb44(int ch, short pitch);
-void f_10fc04(int ch, float scale);
-int f_1140f4(SoundReq *r);
+SasVoice3 *GetSasVoice(int a, int ch);
+int SetVoicePitch(int ch, short pitch);
+void SetVoicePitchScale(int ch, float scale);
+int Sound3DKeyOff(SoundReq *r);
 float sqrtf(float x);
 void f_115570(Vec4 *eye, Vec4 *at, Vec4 *up);
 Vec4 *f_115554(Vec4 *out, Vec4 *in);
@@ -90,29 +90,29 @@ public:
     Voice3D v[32];
     float m2880;
     float doppler;          /* the Doppler pitch scale's limit */
-    float m2888;
+    float dopplerScale;
 
-    int f_114234();
-    int f_114300(int flags);
-    void f_1147a0(int ch, unsigned short b, unsigned short idx);
-    void f_1147dc(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x);
-    void f_114854(int ch, short pitch);
-    void f_114890(Vec4 *pos, Vec4 *vel, Vec4 *move, Vec4 *up);
-    int f_1148f4(int n, unsigned short b, Sound3DParams *p);
-    int f_11490c();
-    float f_114958(Vec4 *pos, unsigned short b, unsigned short idx);
+    int SetUp();
+    int Step(int flags);
+    void SetToneParams(int ch, unsigned short b, unsigned short idx);
+    void PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x);
+    void SetPitch(int ch, short pitch);
+    void SetListener(Vec4 *pos, Vec4 *vel, Vec4 *move, Vec4 *up);
+    int SetBankParams(int n, unsigned short b, Sound3DParams *p);
+    int FreeLastParams();
+    float Attenuation(Vec4 *pos, unsigned short b, unsigned short idx);
 };
 
-/* @implements 0x114234 us f_114234
+/* @implements 0x114234 us _ZN8C3DSound5SetUpEv
    WHAT IT DOES: Takes the 3D settings from the mixer configuration and clears the listener,
    the bank tables and the voices. */
-int C3DSound::f_114234()
+int C3DSound::SetUp()
 {
     float *cfg = GetSound3DParams();
     int i;
 
     m2880 = cfg[0];
-    m2888 = cfg[2];
+    dopplerScale = cfg[2];
     doppler = cfg[3];
     lmove.z = 0;
     lmove.y = 0;
@@ -145,7 +145,7 @@ int C3DSound::f_114234()
     return 0;
 }
 
-/* @draft 0x114300 us f_114300
+/* @draft 0x114300 us _ZN8C3DSound4StepEi
    WHAT IT DOES: The 3D update. When the listener moves, rebuilds the listener's view
    (0x115570) and, for every voice registered since the last update, sets its pan from the
    angle to the listener, its attenuation from the distance, and its pitch from the Doppler
@@ -165,7 +165,7 @@ int C3DSound::f_114234()
    (div 30 + fix 4 + store 1). One shape that would: the sv->pan store ordered before the
    v[i].params / nearDist loads (a memory dependence), giving div ~48. Not tried (no evidence
    yet of what in retail makes that store alias those loads). */
-int C3DSound::f_114300(int flags)
+int C3DSound::Step(int flags)
 {
     Vec4 t;
     Vec4 rel;
@@ -183,7 +183,7 @@ int C3DSound::f_114300(int flags)
     f_115570(&lpos, &t, &lup);
     for (i = 0; i < 32; i++) {
         if (v[i].active == 1) {
-            SasVoice3 *sv = f_10d160(0, i);
+            SasVoice3 *sv = GetSasVoice(0, i);
             Sound3DParams *p;
             float ang, dist, f;
 
@@ -232,34 +232,34 @@ int C3DSound::f_114300(int flags)
                 ang2 = f_115380(c);
                 len = f_115534(&a);
                 dt = (unsigned int)flags >> 4;
-                f = 1.0f - m2888 * len * f_115354(ang2) * 60.0f / dt / 340.0f;
+                f = 1.0f - dopplerScale * len * f_115354(ang2) * 60.0f / dt / 340.0f;
             }
             if (doppler < f)
                 f = doppler;
             if (f < 1.0f / doppler)
                 f = 1.0f / doppler;
-            f_10fc04(i, f);
+            SetVoicePitchScale(i, f);
             if (1.5f < sv->atten)
                 sv->atten = 1.5f;
             if (sv->atten <= 0.001f)
-                f_1140f4(v[i].req);
+                Sound3DKeyOff(v[i].req);
         }
     }
     return 0;
 }
 
-/* @implements 0x1147a0 us f_1147a0
+/* @implements 0x1147a0 us _ZN8C3DSound13SetToneParamsEitt
    WHAT IT DOES: Gives voice ch the 3D parameters of sound idx of bank b. */
-void C3DSound::f_1147a0(int ch, unsigned short b, unsigned short idx)
+void C3DSound::SetToneParams(int ch, unsigned short b, unsigned short idx)
 {
     v[ch].params = &bank[b][idx];
 }
 
-/* @draft 0x1147dc us f_1147dc
+/* @draft 0x1147dc us _ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_
    WHAT IT DOES: Registers sound r's voice for this update at a position with a velocity.
    DRAFT: the same stores, scheduled differently: retail loads each source vector z, x, y
    before its stores (as 0x114890 does) and reads the voice index into v0. */
-void C3DSound::f_1147dc(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
+void C3DSound::PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
 {
     int ch = *(int *)r;
 
@@ -274,17 +274,17 @@ void C3DSound::f_1147dc(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
     v[ch].active = 1;
 }
 
-/* @implements 0x114854 us f_114854
+/* @implements 0x114854 us _ZN8C3DSound8SetPitchEis
    WHAT IT DOES: Sets voice ch's pitch offset in its request and on the voice (0x10fb44). */
-void C3DSound::f_114854(int ch, short pitch)
+void C3DSound::SetPitch(int ch, short pitch)
 {
     *(short *)((char *)v[ch].req + 28) = pitch;
-    f_10fb44(ch, pitch);
+    SetVoicePitch(ch, pitch);
 }
 
-/* @implements 0x114890 us f_114890
+/* @implements 0x114890 us _ZN8C3DSound11SetListenerEP4Vec4S1_S1_S1_
    WHAT IT DOES: Sets the listener's position, velocity, movement and up vectors. */
-void C3DSound::f_114890(Vec4 *pos, Vec4 *vel, Vec4 *move, Vec4 *up)
+void C3DSound::SetListener(Vec4 *pos, Vec4 *vel, Vec4 *move, Vec4 *up)
 {
     lpos.x = pos->x;
     lpos.y = pos->y;
@@ -300,17 +300,17 @@ void C3DSound::f_114890(Vec4 *pos, Vec4 *vel, Vec4 *move, Vec4 *up)
     lup.z = up->z;
 }
 
-/* @implements 0x1148f4 us f_1148f4
+/* @implements 0x1148f4 us _ZN8C3DSound13SetBankParamsEitP13Sound3DParams
    WHAT IT DOES: Sets bank b's 3D parameter table. */
-int C3DSound::f_1148f4(int n, unsigned short b, Sound3DParams *p)
+int C3DSound::SetBankParams(int n, unsigned short b, Sound3DParams *p)
 {
     bank[b] = p;
     return 0;
 }
 
-/* @implements 0x11490c us f_11490c
+/* @implements 0x11490c us _ZN8C3DSound14FreeLastParamsEv
    WHAT IT DOES: Frees every bank's 3D parameter table. */
-int C3DSound::f_11490c()
+int C3DSound::FreeLastParams()
 {
     int i;
 
@@ -324,13 +324,13 @@ int C3DSound::f_11490c()
     return 0;
 }
 
-/* @draft 0x114958 us f_114958
+/* @draft 0x114958 us _ZN8C3DSound11AttenuationEP4Vec4tt
    WHAT IT DOES: The distance attenuation of sound idx of bank b at a position: 1 inside its
    near distance, falling linearly towards its far distance, 0 beyond.
    DRAFT: the comparisons and returns match; the difference vector's loads and FP registers
    at the start are scheduled differently (retail loads the listener's z before the first
    subtraction). */
-float C3DSound::f_114958(Vec4 *pos, unsigned short b, unsigned short idx)
+float C3DSound::Attenuation(Vec4 *pos, unsigned short b, unsigned short idx)
 {
     Vec3 d;
     Sound3DParams *p;

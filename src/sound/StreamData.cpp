@@ -13,12 +13,12 @@ int PackFileOffset(void *header, int file);
 }
 
 /* Packs whose files are fixed rather than listed in a header (none). */
-extern const int D_1a9778[] = { 0 };
+extern const int g_packIsFixed[] = { 0 };
 /* Each pack's file name prefix. */
-extern const char *const D_1a977c[] = { 0 };
+extern const char *const g_packPrefixes[] = { 0 };
 
-int f_095c04(int pack);
-char *f_095c14(int pack, int file);
+int FixedPackFileCount(int pack);
+char *FixedPackFileName(int pack, int file);
 
 namespace Stream {
 
@@ -103,8 +103,8 @@ int CStreamData::GetFileNum(int pack)
         SoundDebugPrint("StreamData: GetFileNum Failed! Invalid PackID[%d]\n", pack);
         return -1;
     }
-    if (D_1a9778[pack]) {
-        int n = f_095c04(pack);
+    if (g_packIsFixed[pack]) {
+        int n = FixedPackFileCount(pack);
         if (n < 0) {
             SoundDebugPrint("StreamData: GetFileNum Failed! Invalid PackID[%d]\n", pack);
             n = -1;
@@ -128,7 +128,7 @@ int CStreamData::GetOffset(int pack, int file)
     const char *error = "StreamData: GetOffset Failed! Invalid PackID[%d]\n";
 
     if (!(pack < 0 || pack >= 1)) {
-        if (D_1a9778[pack])
+        if (g_packIsFixed[pack])
             return 0;
         error = "StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n";
         if (packHeader)
@@ -143,12 +143,12 @@ int CStreamData::GetOffset(int pack, int file)
    0, or -1 for a bad file. */
 int CStreamData::GetFileName(int pack, int file, char *out)
 {
-    char *name = f_095c14(pack, file);
+    char *name = FixedPackFileName(pack, file);
     if (!name) {
         SoundDebugPrint("StreamData: GetFileName Failed! Invalid FileNo[%d]\n", file);
         return -1;
     }
-    strcpy(out, D_1a977c[pack]);
+    strcpy(out, g_packPrefixes[pack]);
     strcat(out, name);
     strcat(out, ".nps");
     return 0;
@@ -244,16 +244,16 @@ int CStreamData::PreLoadSearchBuff(int pack, int a)
 
 }
 
-/* @implements 0x095c04 us f_095c04
+/* @implements 0x095c04 us _Z18FixedPackFileCounti
    WHAT IT DOES: The number of files of a fixed pack: 30, or -1 for a bad pack. */
-int f_095c04(int pack)
+int FixedPackFileCount(int pack)
 {
     return pack != 0 ? -1 : 30;
 }
 
-/* @implements 0x095c14 us f_095c14
+/* @implements 0x095c14 us _Z17FixedPackFileNameii
    WHAT IT DOES: The name of a file of a fixed pack; there are no names (0). */
-char *f_095c14(int pack, int file)
+char *FixedPackFileName(int pack, int file)
 {
     return 0;
 }

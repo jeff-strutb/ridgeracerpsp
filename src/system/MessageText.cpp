@@ -9,11 +9,11 @@
 /* One font's entry in the message file header (32 bytes). */
 struct MsgFontEnt {
     int m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
+    int glyphOfs;
+    int map16Ofs;
+    int map8Ofs;
+    int map16Num;
+    int map8Num;
     int m24;
     int m28;
 };
@@ -36,7 +36,7 @@ struct MsgMap {
 /* One font's tables, resolved to addresses: two character to glyph maps and a third
    table. */
 struct MsgFont {
-    char *m0;
+    char *glyphs;
     MsgMap *map16;
     MsgMap *map8;
 };
@@ -75,11 +75,11 @@ struct CMessageText {
     MsgFont font[32];
     MsgId *ids;
     short *strs;
-    int m408;
+    int wrapLimit;
     MsgArg arg[8];
 };
 
-extern short D_1d3a3c[];
+extern short g_emptyMessage[];
 
 /* One glyph image in a font's glyph table: its rectangle in the font texture (16 bytes). */
 struct MsgGlyphImg {
@@ -101,10 +101,10 @@ struct MsgLayout {
     MsgLine line[1];
 };
 
-extern "C" void f_07d89c(CMessageText *m, int slot, const char *s, int unused);
-extern "C" short *f_07deec(CMessageText *m, int id);
-extern "C" void f_07dec4(CMessageText *m, MsgGlyph *g, int n, int dx);
-extern "C" void f_07dea0(CMessageText *m, MsgGlyph *g, int n, int dx);
+extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int unused);
+extern "C" short *FindMessageText(CMessageText *m, int id);
+extern "C" void MoveGlyphs(CMessageText *m, MsgGlyph *g, int n, int dx);
+extern "C" void CentreGlyphs(CMessageText *m, MsgGlyph *g, int n, int dx);
 
 /* @implements 0x07d74c us _ZN12CMessageTextC2Ev
    WHAT IT DOES: Base object constructor: no message file loaded. */
@@ -123,11 +123,11 @@ CMessageText::~CMessageText()
 {
 }
 
-/* @implements 0x07d76c us f_07d76c
+/* @implements 0x07d76c us AttachMessageFile
    WHAT IT DOES: Attaches a loaded message file: takes the counts from its header, resolves
    each font's three tables and the id and string tables to addresses, names the eight
    argument slots "ARG 0" to "ARG 7" and sets the limit at +408 to 100000. Returns 0. */
-extern "C" int f_07d76c(CMessageText *m, MsgHdr *h)
+extern "C" int AttachMessageFile(CMessageText *m, MsgHdr *h)
 {
     char buf[32];
     int i;
@@ -139,17 +139,17 @@ extern "C" int f_07d76c(CMessageText *m, MsgHdr *h)
     m->fontEnt = h->font;
     ids = h->ids;
     for (i = 0; i < m->nfont; i++) {
-        m->font[i].m0 = (char *)m->hdr + m->fontEnt[i].m4;
-        m->font[i].map16 = (MsgMap *)((char *)m->hdr + m->fontEnt[i].m8);
-        m->font[i].map8 = (MsgMap *)((char *)m->hdr + m->fontEnt[i].m12);
+        m->font[i].glyphs = (char *)m->hdr + m->fontEnt[i].glyphOfs;
+        m->font[i].map16 = (MsgMap *)((char *)m->hdr + m->fontEnt[i].map16Ofs);
+        m->font[i].map8 = (MsgMap *)((char *)m->hdr + m->fontEnt[i].map8Ofs);
     }
     m->ids = (MsgId *)((char *)m->hdr + ids);
     m->strs = (short *)(m->ids + m->nmsg);
     for (i = 0; i < 8; i++) {
         sprintf(buf, "ARG %d", i);
-        f_07d89c(m, i, buf, 0);
+        SetMessageArgAscii(m, i, buf, 0);
     }
-    m->m408 = 100000;
+    m->wrapLimit = 100000;
     return 0;
 }
 
@@ -160,22 +160,22 @@ extern "C" void f_07d878(CMessageText *m)
     m->hdr = 0;
 }
 
-/* @implements 0x07d880 us f_07d880
+/* @implements 0x07d880 us SetMessageArgId
    WHAT IT DOES: Makes an argument slot refer to another message by id. */
-extern "C" void f_07d880(CMessageText *m, int slot, int id)
+extern "C" void SetMessageArgId(CMessageText *m, int slot, int id)
 {
     m->arg[slot].text[1] = m->arg[slot].text[0] = -1;
     m->arg[slot].ref.id = id;
 }
 
-/* @draft 0x07d89c us f_07d89c
+/* @draft 0x07d89c us SetMessageArgAscii
    WHAT IT DOES: Sets an argument slot to an ASCII string converted to the small font's glyph
    codes: capitals from 2, lower case from 28, digits from 54, '.' as 127 and anything else as
    1; the string is ended with 0.
    REMAINING DIFFERENCE: the control flow and the lbu/seb loads match; retail keeps the
    capital test in v1 and the glyph value in v0 and puts the lower case sltiu in the first
    branch's delay slot, where this build puts the -63 add (register allocation order). */
-extern "C" void f_07d89c(CMessageText *m, int slot, const char *s, int unused)
+extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int unused)
 {
     short *d = m->arg[slot].text;
     int i;
@@ -196,7 +196,7 @@ extern "C" void f_07d89c(CMessageText *m, int slot, const char *s, int unused)
     *d = 0;
 }
 
-/* @draft 0x07d948 us f_07d948
+/* @draft 0x07d948 us SetMessageArgSjis
    WHAT IT DOES: Sets an argument slot to a Shift-JIS string converted to a font's glyph codes.
    Lead bytes 0x81 to 0x9f and 0xe0 to 0xef take the next byte with them; each character code
    is looked up in the font's map and characters not in it are dropped. Does nothing when no
@@ -204,7 +204,7 @@ extern "C" void f_07d89c(CMessageText *m, int slot, const char *s, int unused)
    REMAINING DIFFERENCE: 3 words at the loop's back edge. Retail tests the reloaded byte in
    v0 and copies it to t0 in the branch slot; this build tests t0 directly and fills the slot
    from the loop head. Unsigned char, int and short variables and four loop shapes tried. */
-extern "C" void f_07d948(CMessageText *m, int slot, const unsigned char *s, int font)
+extern "C" void SetMessageArgSjis(CMessageText *m, int slot, const unsigned char *s, int font)
 {
     short *d;
     MsgFontEnt *e;
@@ -227,7 +227,7 @@ extern "C" void f_07d948(CMessageText *m, int slot, const unsigned char *s, int 
             code = c;
             s++;
         }
-        for (k = 0, map = f->map8; k < e->m20; k++) {
+        for (k = 0, map = f->map8; k < e->map8Num; k++) {
             if (map->code == code) {
                 *d++ = map->glyph;
                 break;
@@ -238,11 +238,11 @@ extern "C" void f_07d948(CMessageText *m, int slot, const unsigned char *s, int 
     *d = 0;
 }
 
-/* @implements 0x07da28 us f_07da28
+/* @implements 0x07da28 us SetMessageArgText
    WHAT IT DOES: Sets an argument slot to a string of 16-bit character codes converted to a
    font's glyph codes through its second map; characters not in the map are dropped. Does
    nothing when no message file is attached. */
-extern "C" void f_07da28(CMessageText *m, int slot, const unsigned short *s, int font)
+extern "C" void SetMessageArgText(CMessageText *m, int slot, const unsigned short *s, int font)
 {
     short *d;
     MsgFontEnt *e;
@@ -258,7 +258,7 @@ extern "C" void f_07da28(CMessageText *m, int slot, const unsigned short *s, int
     e = &m->fontEnt[font];
     c = *s;
     while (c) {
-        for (k = 0, map = f->map16; k < e->m16; k++) {
+        for (k = 0, map = f->map16; k < e->map16Num; k++) {
             if (map->code == (short)c) {
                 *d++ = map->glyph;
                 break;
@@ -271,7 +271,7 @@ extern "C" void f_07da28(CMessageText *m, int slot, const unsigned short *s, int
     *d = 0;
 }
 
-/* @draft 0x07dacc us f_07dacc
+/* @draft 0x07dacc us LayOutMessage
    WHAT IT DOES: Lays out a message into lines of positioned glyphs. The first code of the
    message is its font; each glyph code takes its rectangle from the font's glyph table and
    advances the pen by its width. Code -2 ends the line, as does a space (1) once the pen has
@@ -285,7 +285,7 @@ extern "C" void f_07da28(CMessageText *m, int slot, const unsigned short *s, int
    register fold turns "wrap && c == 1" into an and of set-flags where retail branches. Holding
    the pen state in a local struct was tried and is wrong: it loses retail's strength-reduced
    line pointers (s4, s6, s8, sp+96), so line is a plain register variable in retail. */
-extern "C" int f_07dacc(CMessageText *m, int id, MsgLayout *out, int width)
+extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
 {
     unsigned short *stk[16];
     int depth = 0;
@@ -297,7 +297,7 @@ extern "C" int f_07dacc(CMessageText *m, int id, MsgLayout *out, int width)
     int wrap = 0;
     unsigned short *s;
     int font;
-    short *p = f_07deec(m, id);
+    short *p = FindMessageText(m, id);
 
     if (p == 0)
         return -1;
@@ -312,7 +312,7 @@ extern "C" int f_07dacc(CMessageText *m, int id, MsgLayout *out, int width)
             s = stk[--depth];
             continue;
         }
-        if (x >= m->m408)
+        if (x >= m->wrapLimit)
             wrap = 1;
         if (wrap) {
             if (c == 1)
@@ -321,16 +321,16 @@ extern "C" int f_07dacc(CMessageText *m, int id, MsgLayout *out, int width)
         if (c == -2) {
         newline:
             if (center)
-                f_07dea0(m, out->line[line].g, n, width - x);
+                CentreGlyphs(m, out->line[line].g, n, width - x);
             if (right)
-                f_07dec4(m, out->line[line].g, n, width - x);
+                MoveGlyphs(m, out->line[line].g, n, width - x);
             out->line[line].n = n;
             line++;
             n = 0;
             x = 0;
             wrap = 0;
         } else if (c >= 0) {
-            MsgGlyphImg *e = &((MsgGlyphImg *)m->font[font].m0)[c - 1];
+            MsgGlyphImg *e = &((MsgGlyphImg *)m->font[font].glyphs)[c - 1];
             MsgGlyph *g = &out->line[line].g[n];
             g->m4[4] = u;
             g->m4[0] = e->x0;
@@ -350,48 +350,48 @@ extern "C" int f_07dacc(CMessageText *m, int id, MsgLayout *out, int width)
         } else if (c == -4) {
         } else if (c < -199) {
             stk[depth++] = s + 3;
-            s = (unsigned short *)(f_07deec(m, s[1] | (s[2] << 16)) + 1);
+            s = (unsigned short *)(FindMessageText(m, s[1] | (s[2] << 16)) + 1);
         } else if (c < -99) {
             MsgArg *a = &m->arg[-100 - c];
             stk[depth++] = s + 1;
             s = (unsigned short *)a->text;
             if (a->text[0] < 0)
-                s = (unsigned short *)(f_07deec(m, a->ref.id) + 1);
+                s = (unsigned short *)(FindMessageText(m, a->ref.id) + 1);
             s--;
         }
         s++;
     }
     if (center)
-        f_07dea0(m, out->line[line].g, n, width - x);
+        CentreGlyphs(m, out->line[line].g, n, width - x);
     if (right)
-        f_07dec4(m, out->line[line].g, n, width - x);
+        MoveGlyphs(m, out->line[line].g, n, width - x);
     out->nlines = line + 1;
     out->line[line].n = n;
     return font;
 }
 
-/* @implements 0x07de74 us f_07de74
+/* @implements 0x07de74 us GetMessageFont
    WHAT IT DOES: Returns the first glyph code of a message (its font number), or -1 when the
    id is unknown. */
-extern "C" int f_07de74(CMessageText *m, int id)
+extern "C" int GetMessageFont(CMessageText *m, int id)
 {
-    short *p = f_07deec(m, id);
+    short *p = FindMessageText(m, id);
     int r = -1;
     if (p)
         r = *p;
     return r;
 }
 
-/* @implements 0x07dea0 us f_07dea0
+/* @implements 0x07dea0 us CentreGlyphs
    WHAT IT DOES: Centres a run of laid out glyphs: moves them right by half the spare width. */
-extern "C" void f_07dea0(CMessageText *m, MsgGlyph *g, int n, int dx)
+extern "C" void CentreGlyphs(CMessageText *m, MsgGlyph *g, int n, int dx)
 {
-    f_07dec4(m, g, n, dx / 2);
+    MoveGlyphs(m, g, n, dx / 2);
 }
 
-/* @implements 0x07dec4 us f_07dec4
+/* @implements 0x07dec4 us MoveGlyphs
    WHAT IT DOES: Moves a run of laid out glyphs right by a distance. */
-extern "C" void f_07dec4(CMessageText *m, MsgGlyph *g, int n, int dx)
+extern "C" void MoveGlyphs(CMessageText *m, MsgGlyph *g, int n, int dx)
 {
     int i;
 
@@ -399,10 +399,10 @@ extern "C" void f_07dec4(CMessageText *m, MsgGlyph *g, int n, int dx)
         g[i].x += dx;
 }
 
-/* @implements 0x07deec us f_07deec
+/* @implements 0x07deec us FindMessageText
    WHAT IT DOES: Finds a message by id and returns its string, or the shared empty string when
    the id is unknown. */
-extern "C" short *f_07deec(CMessageText *m, int id)
+extern "C" short *FindMessageText(CMessageText *m, int id)
 {
     int i;
 
@@ -410,12 +410,12 @@ extern "C" short *f_07deec(CMessageText *m, int id)
         if (m->ids[i].id == id)
             return &m->strs[m->ids[i].off];
     }
-    return D_1d3a3c;
+    return g_emptyMessage;
 }
 
-/* @implements 0x07df34 us f_07df34
+/* @implements 0x07df34 us HasMessage
    WHAT IT DOES: Returns 1 when a message with the id exists, 0 otherwise. */
-extern "C" int f_07df34(CMessageText *m, int id)
+extern "C" int HasMessage(CMessageText *m, int id)
 {
     int i;
 
