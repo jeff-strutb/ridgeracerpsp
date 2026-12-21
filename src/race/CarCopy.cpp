@@ -10,15 +10,20 @@
    group whose first member sits on a 16-byte boundary after a gap starts a 16-byte aligned
    record in the original; its members are kept here as direct members. */
 
-extern char D_1aef10[];
-extern char D_1acab8[];
-
 inline void *operator new(unsigned int, void *p) { return p; }
 
-/* A 16-byte vector element with a constructor (arrays of it are copied in a counted loop). */
+/* A 16-byte vector. It has a constructor, so arrays of it are copied in a counted loop and a
+   single one as a class object. Its copies wait for each other but not for the car's int and
+   float members, so its words are neither here (long; the game's own type is not known). */
 struct CarVec {
-    int x, y, z, w;
+    long x, y, z, w;
     CarVec();
+} __attribute__((aligned(16)));
+
+/* An orientation quaternion, a class of its own: its copy does not wait for the vectors'. */
+struct CarQuat {
+    long x, y, z, w;
+    CarQuat();
 } __attribute__((aligned(16)));
 
 /* A 64-byte matrix element with a constructor. */
@@ -32,48 +37,13 @@ struct CarBytes6 {
     signed char b[6];
 };
 
-/* A matrix row. */
-struct CarRow {
-    float x, y, z, w;
-};
-
-/* A 3-row matrix whose copy constructor copies row by row (the rows are elements of one array,
-   so each row copy waits for the one before). */
-struct CarMtx34 {
-    CarRow v[3];
-    CarMtx34();
-    CarMtx34(const CarMtx34 &o)
-    {
-        v[0] = o.v[0];
-        v[1] = o.v[1];
-        v[2] = o.v[2];
-    }
-};
-
-/* The same with four rows. */
-struct CarMtx44 {
-    CarRow v[4];
-    CarMtx44();
-    CarMtx44(const CarMtx44 &o)
-    {
-        v[0] = o.v[0];
-        v[1] = o.v[1];
-        v[2] = o.v[2];
-        v[3] = o.v[3];
-    }
-};
-
-/* The vtable pointer of the base object, set by its copy constructor. */
-struct CarBaseVt {
-    void *vptr;
-    CarBaseVt();
-    CarBaseVt(const CarBaseVt &) { vptr = D_1aef10; }
-};
-
 #define A16 __attribute__((aligned(16)))
 
+namespace Car {
+
 /* The base object of the race car (7680 bytes). */
-struct CarBase : CarBaseVt {
+struct CCarBufferPSP {
+    virtual ~CCarBufferPSP();
     int m4[4];
     int m20;
     int m24[4];
@@ -90,10 +60,13 @@ struct CarBase : CarBaseVt {
     CarBytes6 m104;
     short m110[7];
     int m124, m128;
-    CarMtx34 m144 A16;
-    float m192;
-    int m208[4] A16;
-    int m224[8];
+    CarVec pos;             /* 144 */
+    CarVec vel;             /* 160 */
+    CarVec accel;           /* 176 */
+    float speed;            /* 192 */
+    CarQuat rot;            /* 208 */
+    CarVec angAccel;        /* 224 */
+    CarVec angVel;          /* 240 */
     CarVec m256[4];
     CarVec m320[4];
     CarVec m384[4];
@@ -115,11 +88,13 @@ struct CarBase : CarBaseVt {
     int m1828;
     float m1832;
     int m1836[3];
-    int m1856[4] A16;
-    int m1872[4];
+    CarVec m1856;
+    CarVec m1872;
     int m1888, m1892;
     float m1896, m1900;
-    CarMtx34 m1904;
+    CarVec m1904;
+    CarVec m1920;
+    CarVec m1936;
     int m1952, m1956;
     float m1960, m1964;
     int m1968, m1972, m1976;
@@ -141,16 +116,9 @@ struct CarBase : CarBaseVt {
     char m5792[1880] A16;
 };
 
-/* The race car's vtable pointer, stored after the base object is copied. */
-struct CarVt : CarBase {
-    CarVt();
-    CarVt(const CarVt &o) : CarBase(o) { vptr = D_1acab8; }
-};
-
-namespace Car {
-
 /* The race car (10116 bytes of data). */
-struct CRidgeCar : CarVt {
+struct CRidgeCar : CCarBufferPSP {
+    virtual ~CRidgeCar();
     int m7680[2] A16;
     int m7688, m7692;
     char m7696[80];
@@ -177,7 +145,7 @@ struct CRidgeCar : CarVt {
     float m9712, m9716;
     int m9720;
     float m9724;
-    int m9728[4];
+    CarVec bodyOffset;      /* 9728 */
     int m9744[2];
     int m9752[4];
     float m9768, m9772;
@@ -187,7 +155,10 @@ struct CRidgeCar : CarVt {
     float m9888, m9892, m9896, m9900;
     int m9904, m9908, m9912, m9916;
     float m9920, m9924, m9928, m9932, m9936, m9940, m9944, m9948;
-    CarMtx44 m9952;
+    CarVec frameVel;        /* 9952 */
+    CarVec frameAccel;      /* 9968 */
+    CarVec frameAngVel;     /* 9984 */
+    CarVec frameAngAccel;   /* 10000 */
     float m10016, m10020;
     float m10024, m10028, m10032, m10036, m10040;
     int m10044;
@@ -205,6 +176,7 @@ struct CRidgeCar : CarVt {
 /* The player's car class, which copies the race car as its base (its own copy is made in
    CarJobCtrl.cpp); it is here only so the compiler emits the race car's copy constructor. */
 struct CarCopyUser : Car::CRidgeCar {
+    virtual ~CarCopyUser();
     int m10116;
 };
 
@@ -213,16 +185,10 @@ void CarCopyUse(CarCopyUser *d, const CarCopyUser &s)
     new ((void *)d) CarCopyUser(s);
 }
 
-/* @draft 0x03cf94 us CRidgeCarC2ERKS0_
+/* @draft 0x03cf94 us _ZN3Car9CRidgeCarC2ERKS0_
    WHAT IT DOES: Copies a race car: copies the base object (below), sets the race car's vtable
-   pointer, then copies every race car member from +7680 to +10116.
-   Remaining difference: the 4x4 matrix at +9952 is copied through a pointer to it (the inlined
-   row-by-row copy constructor's this), which retail addresses from the car directly; the extra
-   pointers cost two saved registers and shift the schedule. */
+   pointer, then copies every race car member from +7680 to +10116. */
 
-/* @draft 0x03d528 us CarBaseC2ERKS_
+/* @draft 0x03d528 us _ZN3Car13CCarBufferPSPC2ERKS0_
    WHAT IT DOES: Copies the race car's base object: sets its vtable pointer and copies every
-   member from +4 to +7672.
-   Remaining difference: as in the race car copy, the two 3-row matrices (+144, +1904) are copied
-   through pointers retail does not have; and the vtable pointer store is scheduled earlier than
-   retail's (here a plain void * member of a separate base, not a real vtable pointer). */
+   member from +4 to +7672. */
