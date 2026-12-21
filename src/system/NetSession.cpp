@@ -1568,15 +1568,17 @@ int CNetSession::StopTakingMembers(bool v)
    ad hoc networking is connected.
    WAITS: no
    entry: none; exit: 0 not running, or the broadcast's result
-   Remaining difference: retail returns through a2 (here v0). Three separate returns give
-   retail's size with 8 words off: the result in a1 and the state < 9 flag in v0, for a2, a1. */
+   Remaining difference: 8 words, registers only: the result is in a1 and the state < 9 flag in
+   v0, retail a2 and a1. */
 int CNetSession::ResumeTakingMembers()
 {
     accepting = 1;
     closedByHost = 0;
     if (state < 2)
         return 0;
-    if (state >= 9 || g_adhocControl.GetState() != 5)
+    if (state >= 9)
+        return 0;
+    if (g_adhocControl.GetState() != 5)
         return 0;
     UpdateHelloData();
     SetSessionStatus(0);
