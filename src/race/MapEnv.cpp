@@ -592,27 +592,42 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     Printf(D_245174+4, 1024, "MapEnv Init Done\n");
 }
 
+/* Reads one cell of a table: finds it, copies it to the read buffer and gives it as a byte, a
+   float or a word. The cell is fetched before the size is read. The size is a local of the
+   stretch of reads, set in the first copy's argument (`bs = s_cellSize[1]`) and then reused. */
+#define MEN01_CELL(db, sz, name, row, at, T) \
+    ({ char *cell_ = (db).Get(name, row, 0, at); memcpy(&g_cellValue, cell_, sz); g_cellValue.T; })
+#define MEN01_BYTE(sz, name) MEN01_CELL(db1, sz, name, "Course", 0, b)
+#define MEN01_FLOAT(sz, name) MEN01_CELL(db1, sz, name, "Course", 0, f)
+#define MEN01_INT(sz, name) MEN01_CELL(db1, sz, name, "Course", 0, i)
+#define MEN01_KEY(db, sz, name, T) MEN01_CELL(db, sz, name, 0, i, T)
+#define MEN01_FOGKEY(db, name, T) MEN01_CELL(db, s_cellSize[4], name, 0, row, T)
+
 /* @draft 0x0d9f8c us _ZN3Map7CMapEnv7MakeFog
    WHAT IT DOES: Builds the fog commands: the line through the two (distance, level) pairs
    gives the distances where the level is 0 and 255; the end, the reciprocal span and the
    colour (from 0..1 components) become graphics engine commands.
-   DIFFERS: FP register choice (retail: slope in f5, first distance in f3, zero in f6) and
-   the order of the two distance stores; 50 statement orders tried. */
+   HOW: the first distance and level are read once, into locals, ahead of the second ones; read
+   again in the later blocks they would each cost a register copy. The start is worked out
+   before the end: the end, as the last user of the line's terms, is then issued first.
+   WAITS: no
+   entry: the fog, its colour; exit: its commands and the two distances */
 void CMapEnv::MakeFog(Fog *f, float *col)
 {
-    float full = 255.0f;
-    float d = f->d1 - f->d0;
+    float d0 = f->d0;
+    float d = f->d1 - d0;
     if (d == 0.0f)
         d = 1e-06f;
-    float k = (f->l1 - f->l0) / d;
+    float l0 = f->l0;
+    float k = (f->l1 - l0) / d;
     if (k == 0.0f)
         k = 1e-06f;
-    float b = f->l0 - k * f->d0;
-    f->end = (full - b) / k;
+    float b = l0 - k * d0;
     f->start = (0.0f - b) / k;
+    f->end = (255.0f - b) / k;
     unsigned int end = (Bits(f->end) >> 8) | 0xcd000000;
     float span = f->end - f->start;
-    f->cmdColor = (int)(col[0] * full) | ((int)(col[1] * full) << 8) | ((int)(col[2] * full) << 16) | 0xcf000000;
+    f->cmdColor = (int)(col[0] * 255.0f) | ((int)(col[1] * 255.0f) << 8) | ((int)(col[2] * 255.0f) << 16) | 0xcf000000;
     if (span == 0.0f)
         span = 1e-06f;
     f->cmdEnd = end;

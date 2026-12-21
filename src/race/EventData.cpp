@@ -485,28 +485,21 @@ static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
    WHAT IT DOES: The data of record idx at a frame: none when the record is switched off;
    from the frame table (a word per step: offset, and a top byte saying the step is
    continuous); else the still frame or the record's frames laid out by frame size.
-   DIFFERS: retail reloads the header flags after the switch-off test and splits the frame
-   table offset into two arms; register choice differs throughout. */
+   HOW: the header is reached through the block at every use, so its flags are read again after
+   the switch-off test; the frame table step is StepData, whose remainder is taken only in the
+   continuous arm.
+   WAITS: no
+   entry: the block, the frame, the record; exit: the data or 0 */
 char *GetRecordData(AnimData *pb, unsigned int frame, int idx)
 {
-    AnimHdr *h = pb->hdr;
-    if ((h->flags & 2) && (pb->recs[idx].flags & 2))
+    if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
-    if (h->flags & 8) {
-        AnimTab *t = pb->tab;
-        unsigned int q = frame / t->n;
-        unsigned int m = frame % t->n;
-        unsigned int w = t->w[q + idx * t->stride];
-        if (w & 0xff000000)
-            return (char *)t + ((w & 0xffffff) + g_recordKindFrameSize[pb->recs[idx].kind] * m);
-        return (char *)t + (w & 0xffffff);
-    }
-    if (h->flags & 4) {
-        if (frame) {
-            if (!(pb->recs[idx].flags & 4))
-                return (char *)pb->tab + (pb->head[3] + (frame - 1) * h->frameSize + pb->recs[idx].start);
-            frame = 0;
-        }
+    if (pb->hdr->flags & 8)
+        return StepData(pb, frame, idx);
+    if ((pb->hdr->flags & 4) && frame) {
+        if (!(pb->recs[idx].flags & 4))
+            return (char *)pb->tab + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
+        frame = 0;
     }
     return (char *)pb->tab + (frame * pb->head[3] + pb->recs[idx].still);
 }
@@ -531,23 +524,27 @@ static inline int StillOffset(AnimData *pb, int frame, int idx)
 
 /* @draft 0x0db0d0 us GetRecordDataDivided
    WHAT IT DOES: The same with the frame first divided by the header's divider.
-   HOW: the header is reached through the block at every use. The frame is scaled in place
-   before the frame table and the keyed frames; the still frame's offset is an inline function
-   with a return for the plain and one for the divided frame, so the table's address is read
-   once, ahead of its test.
-   DIFFERS: 504 bytes against 500: the registers and the frame table arm.
+   HOW: the header is reached through the block at every use. The frame itself is divided, in
+   place, before the frame table and the keyed frames; the still frame's offset is an inline
+   function with a return for the plain and one for the divided frame, so the table's address is
+   read once, ahead of its test.
+   WAITS: no
    entry: the block, the frame, the record; exit: the data or 0 */
 char *GetRecordDataDivided(AnimData *pb, int frame, int idx)
 {
     if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
     if (pb->hdr->flags & 8) {
-        frame = Scaled(pb, frame);
+        unsigned int divider = pb->hdr->mode >> 28;
+        if (divider >= 2)
+            frame /= (int)divider;
         return StepData(pb, frame, idx);
     }
     if ((pb->hdr->flags & 4) && frame) {
         if (!(pb->recs[idx].flags & 4)) {
-            frame = Scaled(pb, frame);
+            unsigned int divider = pb->hdr->mode >> 28;
+            if (divider >= 2)
+                frame /= (int)divider;
             return (char *)pb->tab + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
         }
         frame = 0;

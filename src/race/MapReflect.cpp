@@ -101,30 +101,29 @@ extern RingList D_23fbb0;
    depth test off, through mode 16 bit positions with 32 bit colour), then a triangle strip
    ring round the centre of a 64 x 64 texture, from radius 33 at the settings' alpha out to the
    settings' inner radius at half alpha.
-   HOW: the commands name the global list (retail stores the first through the symbol's own high
-   half), the vertices go through a pointer to it. The centre 32.0 is a local of the loop: loop.c
-   hoists the constants in body order (33, 32, 1/32, pi).
-   DIFFERS: 30 words, all in the opening: retail keeps the list's own address as the base of the
-   stores, here the base is the address of the first vertex (list + 52), which renames the
-   constants' registers. */
+   HOW: one pointer to the list, taken first, serves the vertices' address, the commands and the
+   loop. The centre 32.0 is a local of the loop: loop.c hoists the constants in body order (33,
+   32, 1/32, pi).
+   WAITS: no
+   entry: nothing; exit: the list built */
 void BuildReflectionRing(void)
 {
-    int a = (int)D_23fbb0.v;
-
-    D_23fbb0.cmd[0] = 0x21000001;
-    D_23fbb0.cmd[1] = 0xe0000000;
-    D_23fbb0.cmd[2] = 0xdf00006a;
-    D_23fbb0.cmd[3] = 0x23000000;
-    D_23fbb0.cmd[4] = 0x1d000000;
-    D_23fbb0.cmd[5] = 0x22000000;
-    D_23fbb0.cmd[6] = 0x17000000;
-    D_23fbb0.cmd[7] = 0x1e000000;
-    D_23fbb0.cmd[8] = 0x1280011c;
-    D_23fbb0.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    D_23fbb0.cmd[10] = (a & 0xffffff) | 0x01000000;
-    D_23fbb0.cmd[11] = 0x04040042;
-    D_23fbb0.cmd[12] = 0x0b000000;
     RingList *l = &D_23fbb0;
+    int a = (int)l->v;
+
+    l->cmd[0] = 0x21000001;
+    l->cmd[1] = 0xe0000000;
+    l->cmd[2] = 0xdf00006a;
+    l->cmd[3] = 0x23000000;
+    l->cmd[4] = 0x1d000000;
+    l->cmd[5] = 0x22000000;
+    l->cmd[6] = 0x17000000;
+    l->cmd[7] = 0x1e000000;
+    l->cmd[8] = 0x1280011c;
+    l->cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
+    l->cmd[10] = (a & 0xffffff) | 0x01000000;
+    l->cmd[11] = 0x04040042;
+    l->cmd[12] = 0x0b000000;
     for (int i = 0; i < 33; i++) {
         float r0 = 33.0f;
         float c = 32.0f;
@@ -273,18 +272,21 @@ static inline int FloatBits(float f)
    sets its (possibly scrolling) texture offset and the course colour, then each piece
    selects its texture when it changes and has its vertices drawn by f_02b854. Finally the
    ring list is called when enabled and the render state restored.
-   Remaining difference: 1924 bytes against 2180. The two matrix uploads are still merged into
-   one by cross jumping, where retail keeps both (its two arms use different registers).
+   HOW: the list's end is copied from the argument into a local ahead of the frame's vertex
+   buffer; f_02b854 moves both on, so both live in the frame, the buffer first. The two matrix
+   uploads are written out in full, each naming its matrix at every word.
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
-extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *p)
+extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
 {
     Vec4 pos;
-    void *buf = f_021b38(0x30000);
+    void *buf;
+    unsigned int *p = list;
     TexMtx *tm;
     unsigned short *c;
     int lastTex, group, reflect, step;
 
+    buf = f_021b38(0x30000);
     PushTransform();
     tm = (TexMtx *)((int)&D_1d1a1c | 0x40000000);
     tm->f[10] = 0.0f;
@@ -394,9 +396,11 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
    the same body as the complete object constructor that follows). The values that reset the
    running state come after the shared state is cleared.
-   The word cleared by name on the global settings (0x23ff70) is g_mapReflect + 116.
-   DIFFERS: 12 words, the order of the last stores: retail keeps the source's order from m108 on,
-   here m100 and m104 are issued ahead of m160. */
+   HOW: the word cleared by name on the global settings (0x23ff70) is g_mapReflect + 116. The
+   fields after it are set in address order, m100 to m112 last: the scheduler issues the last
+   user of each constant (m152, m160, m108, m112) ahead of the others, which gives retail's
+   order.
+   WAITS: no */
 MapReflect::MapReflect()
 {
     m12 = 180;
@@ -425,18 +429,18 @@ MapReflect::MapReflect()
     m128 = 0;
     m136 = 10;
     m152 = 10;
-    m160 = 11;
-    m108 = 1.0f;
-    m112 = -1.0f;
     g_mapReflect.m116 = 0;
     m8 = 0;
     m140 = 0;
     m144 = 11;
     m148 = 0;
     m156 = 0;
+    m160 = 11;
     m164 = 0;
     m100 = 1.0f;
     m104 = 0;
+    m108 = 1.0f;
+    m112 = -1.0f;
 }
 
 /* @draft 0x02c760 us _ZN10MapReflectC1Ev

@@ -1264,19 +1264,17 @@ float CEvent23::Eval(EventWork *w)
    WHAT IT DOES: Draws the event's frames at the event's position (rotated when the event
    says): the current frame of the cycle fully, fading in over the event's fade time, and the
    other frames fading out over the fade time after their turn.
-   DIFFERS: retail keeps the fade-time block in line after its test; this build moves it out
-   of line, shifting the code that follows.
-   2026-11-16 cycle (bp dump): the fade test's only heuristic is the call heuristic (70% for
-   skipping the guarded GetEventParam call); (leu x 0x800) gets no opcode heuristic. Retail needs
-   the block at >= 50%, i.e. some heuristic for entering it; no source form found that
-   gives one and keeps `andi 0x3800; sltiu 2049`. Taking the count as a number (`n = (flags >>
-   11) & 7; if (n > 1)`) graded 824 bytes, 179 words: worse. */
+   HOW: the number of periods the event gives is a signed count, and the arm without a fade time
+   comes first: the branch then goes to the fade arm on "more than 1", which the compiler takes
+   as likely, so that arm stays in line as in retail. The zero moves up ahead of the test.
+   WAITS: no
+   entry: the job, the display list's end; exit: the new end */
 int CEvent23::Run(EventWork *w, int arg)
 {
     Event *ev = w->ev;
     Vec4 p;
     Matrix m;
-    float fade = 0.0f;
+    float fade;
     int obj, period, count, t, cur, cycle, i;
 
     p.x = ev->pos.x;
@@ -1284,7 +1282,10 @@ int CEvent23::Run(EventWork *w, int arg)
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    if ((ev->flags & 0x3800) > 0x800) {
+    int periods = (ev->flags & 0x3800) >> 11;
+    if (periods <= 1)
+        fade = 0.0f;
+    else {
         fade = *GetEventParam(ev, 0x3800, 1) * 60.0f;
         if (fade < 0.0f)
             fade = -fade;
@@ -1598,41 +1599,40 @@ void CEvent17::Release(EventWork *w)
    WHAT IT DOES: While the event's object is in view, sets the job's alpha by interpolating the
    event's (distance, alpha) keys at the camera's distance along the course (fading to 0 at the
    event's end distance), then scores like type 0; without keys it never runs.
-   2026-11-16 cycle (lreg): w is pseudo 182 (10 refs over 91 insns) and the map manager 183
-   (3 refs over 78), so global gives w s1 first; retail has the map manager in s1, which
-   needs it ahead in greg's priority order (more refs or a shorter life). Not settled; no
-   change made.
-   DIFFERS: the job and the map manager take each other's saved registers, and the map
-   manager's address is rebuilt after the key search. */
+   HOW: the map manager is named at each use, not kept in a local: its address is dead once the
+   course length is read (the key's distance takes its register) and is built again for the
+   score. The event is read from the job at each use, as in the other types.
+   WAITS: no
+   entry: the job; exit: the score, -1 not to run */
 float CEvent19::Eval(EventWork *w)
 {
-    MapMgr *mm = &g_mapManager;
     Event *ev = w->ev;
     int obj = ev->obj;
-    Vec4 *box = mm->eventData.objs[obj].boxes;
+    Vec4 *box;
     EvObject *o;
     float r2, dist, l2, r;
     Vec4 p = {0, 0, 0, 0};
     Vec4 c;
-    int pd = 0, pa = 0, nd, na, d, i, n;
+    int pd = 0, pa = 0;
 
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
+    box = g_mapManager.eventData.objs[obj].boxes;
     Vec3Add(&c, box, &p);
     if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
     else {
         w->typeState = 100;
-        ev = w->ev;
-        n = (ev->flags >> 21) & 7;
+        int n = (w->ev->flags >> 21) & 7;
         if (n == 0)
             r = -1.0f;
         else {
-            int len = mm->length;
-            d = ((int)VIEW_DIST() + len - ev->rzpBegin) % len;
-            nd = 0;
-            na = 100;
+            int len = g_mapManager.length;
+            int d = ((int)VIEW_DIST() + len - w->ev->rzpBegin) % len;
+            int nd = 0;
+            int na = 100;
+            int i;
             for (i = 0; i < n; i++) {
                 pa = na;
                 pd = nd;
@@ -1641,10 +1641,9 @@ float CEvent19::Eval(EventWork *w)
                 if (d < nd)
                     break;
             }
-            ev = w->ev;
             if (i == n) {
                 pd = nd;
-                nd = ev->rzpEnd;
+                nd = w->ev->rzpEnd;
                 pa = na;
                 na = 0;
             }
@@ -1656,7 +1655,7 @@ float CEvent19::Eval(EventWork *w)
             r2 = o->radius;
             dist = o->dist;
             r2 = r2 * r2;
-            Vec4 q = ToVec4(ev->pos);
+            Vec4 q = ToVec4(w->ev->pos);
             c = q;
             Vec3Sub(&q, &c, g_eventView);
             l2 = Vec3Dot(&q, &q);
@@ -2331,18 +2330,22 @@ void CHanabiWork::Setup(::Event *e)
     }
 }
 
-/* @draft 0x0d4980 us _ZN3Map5Event11CHanabiWork4Stop
+/* FireworksFree takes the effect manager alone and StopLeaves nothing (it is an empty function):
+   neither is handed the job. */
+extern "C" void evj01_FireworksFree(EffectMgr *m) __asm__("FireworksFree");
+extern "C" void evj01_StopLeaves() __asm__("StopLeaves");
+
+/* @implements 0x0d4980 us _ZN3Map5Event11CHanabiWork4Stop
    WHAT IT DOES: Stops the firework if it is running.
-   DIFFERS: the field test is scheduled differently against the prologue (+4 B).
-   2026-11-16 cycle (lreg): sched1 moves the call's argument setup (a0 = &g_effectMgr,
-   a1 = this) up into the test block, so `this` is live across the a1 set and gets a2.
-   Retail keeps `this` in a1 (the store uses a1) and lays the call block out of line after
-   the epilogue, as CLeafWork::Stop does here. No source cause found; no change made. */
+   HOW: the call takes the effect manager only (0x0e43ec reads no other argument), so the job
+   stays in the first free register, a1.
+   WAITS: no
+   entry: the job; exit: nothing */
 void CHanabiWork::Stop()
 {
     if (active == 1) {
         active = 0;
-        FireworksFree(&g_effectMgr, this);
+        evj01_FireworksFree(&g_effectMgr);
     }
 }
 
@@ -2381,18 +2384,17 @@ void CLeafWork::Setup(::Event *e)
     colour[2] = *GetEventParam(ev, 0xe00000, 2);
 }
 
-/* @draft 0x0d4ac4 us _ZN3Map5Event9CLeafWork4Stop
+/* @implements 0x0d4ac4 us _ZN3Map5Event9CLeafWork4Stop
    WHAT IT DOES: Stops the leaves if they are running.
-   DIFFERS: retail loads the field ahead of the stack adjustment and fills the branch slot
-   with the return address store; this build keeps the prologue first (+4 B).
-   2026-11-16 cycle (sched2): the field load (insn 11) has a true dependence on the ra save
-   (insn 38): the frame store's alias set is 0 and base_alias_check does not separate a0
-   from sp here. Retail's load is independent of it. No source cause found; no change. */
+   HOW: the call takes no argument, so a0 is never set here and the field's load is free of the
+   return address store.
+   WAITS: no
+   entry: the job; exit: nothing */
 void CLeafWork::Stop()
 {
     if (active == 1) {
         active = 0;
-        StopLeaves(this);
+        evj01_StopLeaves();
     }
 }
 
