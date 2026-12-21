@@ -4,27 +4,128 @@
    can throw (every member copy is trivial), so neither gets an unwind entry, which is why the
    object shows no .eh_frame CIE.
 
-   The copy pattern gives the members: scalars are copied one by one (lw/sw, lwc1/swc1 for
-   floats, lh/sh, lb/sb, lbu/sb), plain arrays and records as one block (16-byte loops past 32
-   bytes), and arrays of a class with a constructor element by element in a counted loop. Each
-   group whose first member sits on a 16-byte boundary after a gap starts a 16-byte aligned
-   record in the original; its members are kept here as direct members. */
+   The copy pattern gives the members. Scalars and plain arrays are members proper: they never
+   wait for each other. A class or record is copied through a reference, so its words wait for
+   the members and records whose types it holds: floats for a vector, ints for the name record,
+   everything for a record of chars. A class object is copied without its tail padding (617, 2729,
+   1880, 56 and 1500 bytes), and an array of a class with a constructor element by element in a
+   counted loop. */
 
 inline void *operator new(unsigned int, void *p) { return p; }
 
-/* A 16-byte vector. It has a constructor, so arrays of it are copied in a counted loop and a
-   single one as a class object. Its copies wait for each other but not for the car's int and
-   float members, so its words are neither here (long; the game's own type is not known). */
+/* A 16-byte float vector. It has a constructor, so arrays of it are copied in a counted loop and a
+   single one through a reference: its words wait for the car's float members and for each other,
+   not for ints or for records of another type. */
 struct CarVec {
-    long x, y, z, w;
+    float v[4];
     CarVec();
 } __attribute__((aligned(16)));
 
 /* An orientation quaternion, a class of its own: its copy does not wait for the vectors'. */
 struct CarQuat {
-    long x, y, z, w;
+    float v[4];
     CarQuat();
 } __attribute__((aligned(16)));
+
+/* An angle, a class of one float: its copy waits for the float members, and they for it. */
+struct CarAngle {
+    float a;
+    CarAngle();
+};
+
+/* Euler angles with their axis order. */
+struct CarEuler {
+    CarAngle a[3];
+    long order;
+    CarEuler();
+};
+
+/* Records of two and three floats, each copied as one member. */
+struct CarPair {
+    float a, b;
+};
+struct CarTriple {
+    float a, b, c;
+};
+
+/* The car's name in the database and its index. */
+struct CarName {
+    char *rec;
+    int index;
+};
+
+/* The car's six colour bytes, a byte aligned record. */
+struct CarColours {
+    signed char b[6];
+};
+
+/* The car's place on the course (CarPhys in CarPhysics.cpp): 617 bytes, the tail padding is not
+   copied. */
+struct CarCourse {
+    float body[16];
+    CarVec normal;
+    float bank;
+    int m84[107];
+    CarVec wheelNormal[4];
+    CarVec probe;
+    float saved[6];
+    bool savedCheckHeight;
+    CarCourse();
+};
+
+/* The hit state (264 bytes). */
+struct CarHit {
+    int m0[66];
+    CarHit();
+};
+
+/* The car model (2729 bytes). */
+struct CarModel {
+    int m0[682];
+    bool m2728;
+    CarModel();
+} __attribute__((aligned(16)));
+
+/* The physics record (1880 bytes). */
+struct CarDyn {
+    CarVec pos;
+    CarEuler rot;
+    float m32[230];
+    CarVec m960;
+    int m976[226];
+    CarDyn();
+};
+
+/* The state at +7996 (56 bytes). */
+struct CarLimits {
+    float m0[14];
+    CarLimits();
+};
+
+/* One wheel (368 bytes) and the wheel block (1500 bytes). Its whole numbers are long, as the axis
+   order of the angles is: the car's int arrays at +9592 and +9608 are read before the block's
+   last words are stored. */
+struct CarWheel {
+    CarVec pos;
+    CarVec mount;
+    float m32[20];
+    CarVec load;
+    long contact;
+    long surface;
+    float radius;
+    long m140[5];
+    CarEuler tilt;
+    float m176[48];
+    CarWheel();
+};
+struct CarWheels {
+    CarWheel wheel[4];
+    long drive;
+    long driveState;
+    float spin;
+    CarEuler rot;
+    CarWheels();
+};
 
 /* A 64-byte matrix element with a constructor. */
 struct CarMtx {
@@ -32,9 +133,11 @@ struct CarMtx {
     CarMtx();
 };
 
-/* Six bytes copied as one record (byte aligned). */
-struct CarBytes6 {
-    signed char b[6];
+/* The car's random value: an object, cleared by its own constructor before the base object's body
+   runs (0x0ec37c), so its copy waits for the ints before it and those after wait for it. */
+struct CarRandom {
+    int v;
+    CarRandom();
 };
 
 #define A16 __attribute__((aligned(16)))
@@ -55,10 +158,14 @@ struct CCarBufferPSP {
     short m58[2];
     short m62[4];
     float m72;
-    int m76, m80, m84, m88;
-    int m92[3];
-    CarBytes6 m104;
-    short m110[7];
+    int active;             /* 76 */
+    int carType;
+    int m84;
+    CarRandom randomValue;
+    CarName name;           /* 92 */
+    int linkId;
+    CarColours colours;     /* 104 */
+    char playerName[14];    /* 110 */
     int m124, m128;
     CarVec pos;             /* 144 */
     CarVec vel;             /* 160 */
@@ -69,17 +176,18 @@ struct CCarBufferPSP {
     CarVec angVel;          /* 240 */
     CarVec m256[4];
     CarVec m320[4];
-    CarVec m384[4];
+    CarEuler m384[4];
     CarVec m448[4];
-    CarVec m512[4];
+    CarEuler m512[4];
     char m576[576];
     CarMtx m1152[9];
     int m1728[2];
     float m1736, m1740, m1744, m1748;
     int m1752;
     float m1756, m1760;
-    int m1764[3];
-    int m1776[4];
+    CarTriple m1764;
+    int m1776[4];           /* read as the wheels' slip ratios (float) in RidgeCarBase.cpp, but its
+                               copy does not hold back the float at +1792 */
     float m1792;
     int m1796, m1800, m1804;
     float m1808, m1812;
@@ -87,33 +195,36 @@ struct CCarBufferPSP {
     float m1820, m1824;
     int m1828;
     float m1832;
-    int m1836[3];
+    CarTriple boostGauge;   /* 1836 */
     CarVec m1856;
     CarVec m1872;
     int m1888, m1892;
-    float m1896, m1900;
+    CarAngle m1896;
+    float m1900;
     CarVec m1904;
     CarVec m1920;
     CarVec m1936;
     int m1952, m1956;
-    float m1960, m1964;
+    CarAngle hitTurn;       /* 1960 */
+    float hitStrength;
     int m1968, m1972, m1976;
-    float m1980, m1984;
+    CarAngle m1980;
+    float m1984;
     CarVec m2000[4];
-    int m2064[4];
-    int m2080[4];
+    float wheelSlip[4];     /* 2064 */
+    float wheelTravel[4];   /* 2080 */
     float m2096, m2100;
     int m2104, m2108, m2112;
     float m2116;
     int m2120, m2124;
-    char m2128[617];
-    int m2752 A16;
-    char m2756[264];
-    int m3020, m3024, m3028;
-    char m3040[2729] A16;
-    int m5776 A16;
-    int m5780;
-    char m5792[1880] A16;
+    CarCourse course;       /* 2128 */
+    void *hit;              /* 2752 */
+    CarHit hitState;        /* 2756 */
+    void *mdl, *clut, *dyn; /* 3020 */
+    CarModel model;         /* 3040 */
+    int colour;             /* 5776 */
+    int light;
+    CarDyn dynamics;        /* 5792 */
 };
 
 /* The race car (10116 bytes of data). */
@@ -124,15 +235,14 @@ struct CRidgeCar : CCarBufferPSP {
     char m7696[80];
     char m7776[40];
     char m7816[180];
-    char m7996[56];
-    char m8064[1500] A16;
-    int m9568 A16;
+    CarLimits limits;       /* 7996 */
+    CarWheels wheels;       /* 8064 */
+    int m9568;
     float m9572, m9576;
     int m9580, m9584, m9588;
-    int m9592[4];
-    int m9608[4];
-    int m9624[2];
-    int m9632[2];
+    int zoneCourse[4];      /* 9592: the zones that change the grip: course position, */
+    int zoneSide[4];        /* 9608: lateral position */
+    float zoneValue[4];     /* 9624: and the value */
     int m9640;
     int m9644[2];
     int m9652[2];
@@ -146,8 +256,8 @@ struct CRidgeCar : CCarBufferPSP {
     int m9720;
     float m9724;
     CarVec bodyOffset;      /* 9728 */
-    int m9744[2];
-    int m9752[4];
+    CarPair axleHeight;     /* 9744 */
+    float wheelHeight[4];   /* 9752 */
     float m9768, m9772;
     int m9776;
     char m9792[48] A16;
@@ -185,16 +295,10 @@ void CarCopyUse(CarCopyUser *d, const CarCopyUser &s)
     new ((void *)d) CarCopyUser(s);
 }
 
-/* @draft 0x03cf94 us _ZN3Car9CRidgeCarC2ERKS0_
+/* @implements 0x03cf94 us _ZN3Car9CRidgeCarC2ERKS0_
    WHAT IT DOES: Copies a race car: copies the base object (below), sets the race car's vtable
-   pointer, then copies every race car member from +7680 to +10116.
-   Remaining difference (1444 bytes against 1428, before 1452): this build saves two more
-   registers (s2, s3): the pointers of the +8044 copy and of the wheel block's copy loop are
-   formed early and live together, retail forms each pair just before its copy. */
+   pointer, then copies every race car member from +7680 to +10112. */
 
-/* @draft 0x03d528 us _ZN3Car13CCarBufferPSPC2ERKS0_
+/* @implements 0x03d528 us _ZN3Car13CCarBufferPSPC2ERKS0_
    WHAT IT DOES: Copies the race car's base object: sets its vtable pointer and copies every
-   member from +4 to +7672.
-   Remaining difference (228 of 530 words; the size is right now): schedule and registers of the
-   small members from +57 on: retail copies +76 to +84 as one group of three words before +92,
-   +96 and +88, and holds the bytes at +105 to +109 in t0, t1, s0. */
+   member from +4 to +7668. */
