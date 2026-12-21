@@ -454,12 +454,17 @@ def settle(lots):
             continue
         was, now = ({r['addr']: r for r in o} for o in (o0, o1))
         keep = {a for a in mine if likeness(o1, c1, a, sizes[a]) >= likeness(o0, c0, a, sizes[a])}
-        for more in (set(), {blocks_of(lot)[0] for lot in ls}, set(mine)):  # a lot's shared types may need its new bodies
-            t = splice(base, ls, keep | more)
+        def put(which):
+            t = splice(base, ls, which)
             open(src, 'w', encoding='latin-1').write(t)
-            if keep | more == set(mine) or grade.grade_file(src)[1] is not None:
-                keep |= more
-                break
+            return t, grade.grade_file(src)[1] is not None
+        t, fine = put(keep)
+        if not fine:  # an old body cannot stand with some new types: put the old ones back one by one
+            worse, keep = sorted(set(mine) - keep), set(mine)
+            for a in worse:
+                if put(keep - {a})[1]:
+                    keep.discard(a)
+            t = splice(base, ls, keep)
         good = {a for a in keep if now[a]['status'] == 'EXACT'}
         for a in good:
             t = re.sub(r'@draft(\s+0x0*%x\s+us\b)' % a, r'@implements\1', t)
