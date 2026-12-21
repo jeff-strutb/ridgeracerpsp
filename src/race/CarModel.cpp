@@ -650,7 +650,9 @@ static const float kFlareDepthScale = 100.0f;
 /* How far ahead along the velocity the lights are placed. */
 static const float kLightLead = 25.0f;
 
-/* Vector unit helpers. The matrix in M300 is the one being built; M200 and M100 are scratch. */
+/* Vector unit helpers. The matrix in M300 is the one being built; M200 and M100 are scratch.
+   The statements take their pointers as in and out operands, so nothing after one of them
+   reuses the pointer: retail forms every matrix address again for the calls that follow. */
 static inline void VLoadM300(const Mat *m)
 {
     __asm__ volatile(
@@ -658,17 +660,22 @@ static inline void VLoadM300(const Mat *m)
         "\tlv.q C310.q, 16(%0)\n"
         "\tlv.q C320.q, 32(%0)\n"
         "\tlv.q C330.q, 48(%0)"
-        : : "r"(m) : "memory");
+        : "+r"(m) : : "memory");
 }
 
-static inline void VStoreM300(Mat *m)
+/* Copies a matrix, leaving it in M300. */
+static inline void VCopyM300(Mat *out, const Mat *m)
 {
     __asm__ volatile(
-        "sv.q C300.q, 0(%0)\n"
+        "lv.q C300.q, 0(%1)\n"
+        "\tlv.q C310.q, 16(%1)\n"
+        "\tlv.q C320.q, 32(%1)\n"
+        "\tlv.q C330.q, 48(%1)\n"
+        "\tsv.q C300.q, 0(%0)\n"
         "\tsv.q C310.q, 16(%0)\n"
         "\tsv.q C320.q, 32(%0)\n"
         "\tsv.q C330.q, 48(%0)"
-        : : "r"(m) : "memory");
+        : "+r"(out), "+r"(m) : : "memory");
 }
 
 /* Multiplies the given matrix by M300 and stores the product. */
@@ -684,7 +691,7 @@ static inline void VMulStore(const Mat *a, Mat *out)
         "\tsv.q C110.q, 16(%1)\n"
         "\tsv.q C120.q, 32(%1)\n"
         "\tsv.q C130.q, 48(%1)"
-        : : "r"(a), "r"(out) : "memory");
+        : "+r"(a), "+r"(out) : : "memory");
 }
 
 /* Stores the inverse of the rigid matrix M300 (transposed rotation, moved translation). */
@@ -698,7 +705,7 @@ static inline void VStoreInverse(Mat *out)
         "\tsv.q C210.q, 16(%0)\n"
         "\tsv.q C220.q, 32(%0)\n"
         "\tsv.q C230.q, 48(%0)"
-        : : "r"(out) : "memory");
+        : "+r"(out) : : "memory");
 }
 
 /* Scales the translation of the current matrix (M700) to model units. */
@@ -720,10 +727,7 @@ static inline void VWheelScale(const Vec4 *scale)
    matrix, computes the model's world matrix and its inverse, builds the light matrices from
    the given position, velocity and lighting, then builds every wheel's matrices (the front
    wheels steer; how much depends on the model's steering mode) and the two steering
-   knuckles, the shadow vectors, and restores the matrix.
-   Remaining difference: CSE keeps the body matrix and inverse addresses (this+432, this+368)
-   in saved registers across the calls; retail recomputes each address before use, so its
-   frame saves two registers fewer. */
+   knuckles, the shadow vectors, and restores the matrix. */
 void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
 {
     Vec4 tmp;
@@ -874,17 +878,13 @@ static inline unsigned char Level(float f)
    hidden or braking, the drift light level (from the slip angle), the brake, head and reverse
    light levels, the steering in one mode and the engine glow in another, the body and inverse
    matrices, the light matrices (moving the light along the velocity), then every wheel's
-   matrices and the steering knuckles.
-   Remaining difference: as in PlaceModelWithLights (matrix addresses held across calls), plus retail
-   reads the car state word at +2112 with lw where this build narrows it to lbu; the soft
-   double helpers __ltdf2 (0x164bc0) and __truncdfsf2 (0x164f7c) are not in libfuncs.csv. */
+   matrices and the steering knuckles. */
 void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
 {
     Vec4 tmp;
     Mat save;
     Vec4 wrot;
-    Vec4 *rp;
-    float a, t, f, g;
+    float a, f, g;
 
     int hidden = s->m128;
     m2727 = hidden;
@@ -893,18 +893,18 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     m2728 = s->m1796 != 0;
     m2725 = s->m2112;
     double d = s->m2116;
-    if (d < 0.0)
+    if (!(d >= 0.0))
         d = -d;
     a = (float)d;
     if (a < 0.2617994f)
-        t = 0.0f;
+        a = 0.0f;
     else if (a < 1.2217306f)
-        t = (a - 0.2617994f) / 0.9599312f;
+        a = (a - 0.2617994f) / 0.9599312f;
     else
-        t = 1.0f;
-    t = t * 255.0f;
-    model.SetLevel(9, (unsigned int)(255.0f - t));
-    model.SetLevel(10, (unsigned int)(t));
+        a = 1.0f;
+    a = a * 255.0f;
+    model.SetLevel(9, (unsigned int)(255.0f - a));
+    model.SetLevel(10, (unsigned int)(a));
     model.SetLevel(1, (unsigned int)(s->m1728 * 255.0f));
     model.SetLevel(2, (unsigned int)(s->m1728 * 255.0f));
     f = s->m1736 * 255.0f;
@@ -916,21 +916,19 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     if (mode == 2)
         m200 = s->m2116 * 0.2f;
     if (mode == 3) {
+        f = s->m1756;
         g = s->m1792 * 255.0f;
-        if (s->m1756 < -10000.0f)
+        if (f < -10000.0f)
             f = 0.0f;
-        else if (s->m1756 < 14000.0f)
-            f = (s->m1756 - -10000.0f) / 24000.0f * 255.0f;
+        else if (f < 14000.0f)
+            f = (f - -10000.0f) / 24000.0f * 255.0f;
         else
             f = 255.0f;
-        if (f < g)
-            f = g;
-        model.SetLevel(7, (unsigned int)(f));
+        model.SetLevel(7, (unsigned int)(f < g ? g : f));
         model.SetLevel(5, (unsigned int)(g));
     }
     f_028d94(&save);
-    VLoadM300(&s->world);
-    VStoreM300(&model.part[0]);
+    VCopyM300(&model.part[0], &s->world);
     VMulStore(world, &model.world);
     VStoreInverse(&model.inverse);
     __asm__ volatile(
@@ -954,32 +952,38 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     f_028d94(&model.part[15]);
     VWheelScale(&D_1d1790);
 
-    rp = &s->wheelRot[1];
     if (mode == 1) {
         wrot.x = 0;
         wrot.y = 0;
         wrot.z = s->wheelRot[1].z;
-        rp = &wrot;
+        BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], &wrot, &model.part[5], &model.part[1],
+                                &model.part[9]);
     } else if (mode == 2) {
         wrot.x = s->wheelRot[1].x;
         wrot.y = 0;
         wrot.z = s->wheelRot[1].z;
-        rp = &wrot;
+        BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], &wrot, &model.part[5], &model.part[1],
+                                &model.part[9]);
+    } else {
+        BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], &s->wheelRot[1], &model.part[5], &model.part[1],
+                                &model.part[9]);
     }
-    BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], rp, &model.part[5], &model.part[1], &model.part[9]);
-    rp = &s->wheelRot[0];
     if (mode == 1) {
         wrot.x = 0;
         wrot.y = 0;
         wrot.z = s->wheelRot[0].z;
-        rp = &wrot;
+        BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], &wrot, &model.part[6], &model.part[2],
+                                &model.part[10]);
     } else if (mode == 2) {
         wrot.x = s->wheelRot[0].x;
         wrot.y = 0;
         wrot.z = s->wheelRot[0].z;
-        rp = &wrot;
+        BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], &wrot, &model.part[6], &model.part[2],
+                                &model.part[10]);
+    } else {
+        BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], &s->wheelRot[0], &model.part[6], &model.part[2],
+                                &model.part[10]);
     }
-    BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], rp, &model.part[6], &model.part[2], &model.part[10]);
     BuildRearWheelMatrices(&s->wheelPos[3], &wheel[2], &s->wheelRot[3], &model.part[7], &model.part[3],
              &model.part[11]);
     BuildRearWheelMatrices(&s->wheelPos[2], &wheel[3], &s->wheelRot[2], &model.part[8], &model.part[4],
@@ -1105,13 +1109,7 @@ void CCarModel::f_01eebc(int arg)
    brightens and the pop-up lights rise (the other two lights brighten once they are fully
    up); while off, everything dims and the pop-up lights fold away once dark. It then writes
    the levels to the model (and keeps the scaled values), sets the indicator lamp, steps the
-   model's animation table and, for a rotating light, turns it towards its target speed.
-   Remaining difference: the rotating light part. Retail keeps the target in $f12 (the
-   constant 0.0698 loaded straight into it) and the speed in $f0; this build swaps them.
-   Retail falls through when m200 < 0.0698 and branches (bc1f) to the 0.349/fmod part placed
-   out of line. An if / else-if / else chain assigning target in each arm gives that bc1f and
-   target in $f12, but loads 0.0698 into $f1 and copies it (+2 words, 128): retail's constant
-   pseudo is the target itself. */
+   model's animation table and, for a rotating light, turns it towards its target speed. */
 void CCarModel::f_01eee4()
 {
     float f;
@@ -1157,12 +1155,14 @@ levels:
     }
     f_026f70(&table);
     if (mode == 2) {
-        float target = 0.06981317f;
-        if (!(m200 < target)) {
-            if (m200 < 0.34906587f)
-                target = m200;
-            else
-                target = (float)fmod(m200 - 0.34906587f, 0.34906587f) + 0.34906587f;
+        float target;
+        if (m200 < 0.06981317f) {
+            target = 0.06981317f;
+        } else if (m200 < 0.34906587f) {
+            target = m200;
+        } else {
+            target = m200 - 0.34906587f;
+            target = (float)fmod(target, 0.34906587f) + 0.34906587f;
         }
         if (target < 0.34906587f) {
             if (m204 < target)
@@ -1219,53 +1219,51 @@ void CCarModel::f_01f264(int a)
     WriteDitherAlternating(a);
 }
 
-/* Builds one flare: a fan of fourteen vertices (the centre in full colour, the rim of
-   thirteen outline points in transparent colour) and the commands to draw it. */
-static inline unsigned int *DrawFlare(unsigned int *list, unsigned int c, const short *pt,
-                                      const FlarePoint *shape, float size)
+/* A flare vertex: texture, colour and screen position. */
+struct FlareVertex {
+    short u, v;
+    unsigned int color;
+    short x, y, z;
+    short pad;
+} __attribute__((packed));
+
+/* The strengths of the two lights' flares (0 to 255). */
+struct FlareLevels {
+    unsigned char small[2];
+    unsigned char large[2];
+};
+
+/* Writes the commands that draw a flare's fan of fourteen vertices. */
+static inline unsigned int *PutFan(unsigned int *list, const FlareVertex *v)
 {
-    unsigned char *v = (unsigned char *)f_021b38(224);
-    unsigned int cc = c | 0xff000000;
-    v[0] = 0;
-    v[1] = 0;
-    v[2] = 0;
-    v[3] = 0;
-    v[4] = cc;
-    v[5] = cc >> 8;
-    v[6] = cc >> 16;
-    v[7] = cc >> 24;
-    v[8] = (unsigned short)pt[0];
-    v[9] = (unsigned short)pt[0] >> 8;
-    v[10] = (unsigned short)pt[1];
-    v[11] = (unsigned short)pt[1] >> 8;
-    v[12] = 0;
-    v[13] = 0;
-    unsigned char *w = v;
-    for (int i = 0; i < 13; i++) {
-        unsigned short x = (unsigned short)pt[0] + (int)(shape[i].x * size);
-        w[24] = x;
-        w[25] = x >> 8;
-        unsigned short y = (unsigned short)pt[1] + (int)(shape[i].y * size);
-        w[28] = 0;
-        w[29] = 0;
-        w[20] = c;
-        w[27] = y >> 8;
-        w[26] = y;
-        w[21] = c >> 8;
-        w[22] = c >> 16;
-        w[23] = c >> 24;
-        w[16] = 0;
-        w[17] = 0;
-        w[18] = 0;
-        w[19] = 0;
-        w += 16;
-    }
     *list++ = 0x1e000001;
     *list++ = 0x1280011e;
     *list++ = (((unsigned int)v >> 24) & 0xf) << 16 | 0x10000000;
     *list++ = ((unsigned int)v & 0xffffff) | 0x01000000;
     *list++ = 0x0405000e;
     return list;
+}
+
+/* Builds one flare in v and draws it: the centre in full colour, the rim of thirteen outline
+   points in transparent colour. */
+static inline unsigned int *DrawFlare(unsigned int *list, FlareVertex *v, unsigned int c,
+                                      const short *pt, const FlarePoint *shape, float size)
+{
+    v->x = pt[0];
+    v->y = pt[1];
+    v->z = 0;
+    v->color = c | 0xff000000;
+    v->u = 0;
+    v->v = 0;
+    for (int i = 0; i < 13; i++) {
+        v[i + 1].x = pt[0] + (int)(shape[i].x * size);
+        v[i + 1].y = pt[1] + (int)(shape[i].y * size);
+        v[i + 1].z = 0;
+        v[i + 1].color = c;
+        v[i + 1].u = 0;
+        v[i + 1].v = 0;
+    }
+    return PutFan(list, v);
 }
 
 /* Scales the car's light colour by a flare's strength (0 to 255). */
@@ -1279,16 +1277,13 @@ static inline unsigned int FlareColour(const unsigned char *col, unsigned int s)
    pop-up or the main light level; nothing is drawn when the car faces away or the lights are
    off. On the vector unit it projects both lights to the screen, works out each light's
    strength from how directly it faces the camera and its distance, and the flare sizes. Each
-   visible light gets a small flare (with the drawing state set up first) and a large one.
-   Remaining difference: structure only. The flare fan helper is not inlined here (retail
-   inlines both fans); the vector unit block is one statement where retail interleaves its
-   address setup. */
+   visible light gets a small flare (with the drawing state set up first) and a large one. */
 unsigned int *CCarModel::f_01f2f0(unsigned int *list)
 {
     Vec4 scr[2];
     float size[4];
-    unsigned char amt[4];
-    short pt[4];
+    FlareLevels level;
+    short pt[3];
 
     D_1d17a0[2] = m2723 ? m2712 : m2708;
     if (!(model.world.m[10] < 0.0f))
@@ -1300,9 +1295,11 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
         "lv.q C400.q, 0(%0)\n"
         "\tlv.q C410.q, 16(%0)\n"
         "\tlv.q C420.q, 32(%0)\n"
-        "\tlv.q C430.q, 48(%0)\n"
-        "\tlv.q C300.q, 0(%1)\n"
-        "\tlv.q C310.q, 16(%1)\n"
+        "\tlv.q C430.q, 48(%0)"
+        : : "r"(&model.world) : "memory");
+    __asm__ volatile(
+        "lv.q C300.q, 0(%2)\n"
+        "\tlv.q C310.q, 16(%2)\n"
         "\tvtfm3.t C320.t, E400.t, C300.t\n"
         "\tvtfm3.t C330.t, E400.t, C310.t\n"
         "\tvadd.t C320.t, C430.t, C320.t\n"
@@ -1314,7 +1311,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
         "\tvscl.t C310.t, C330.t, S313.s\n"
         "\tvdot.t S303.s, C420.t, C300.t\n"
         "\tvdot.t S313.s, C420.t, C310.t\n"
-        "\tlv.q C200.q, 0(%2)\n"
+        "\tlv.q C200.q, 0(%0)\n"
         "\tvmul.s S303.s, S303.s, S202.s\n"
         "\tvmul.s S313.s, S313.s, S202.s\n"
         "\tvmul.p R323.p, R303.p, R303.p\n"
@@ -1326,9 +1323,11 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
         "\tvmul.s S313.s, S313.s, S203.s\n"
         "\tvf2iz.q R303.q, R303.q, 31\n"
         "\tvi2uc.q S203.s, R303.q\n"
-        "\tsv.s S203.s, 0(%3)\n"
-        "\tvone.p R323.p\n"
-        "\tlv.s S203.s, %4\n"
+        "\tsv.s S203.s, 0(%1)"
+        : : "r"(D_1d17a0), "r"(&level), "r"(&light[0]) : "memory");
+    __asm__ volatile(
+        "vone.p R323.p\n"
+        "\tlv.s S203.s, %2\n"
         "\tvneg.p R200.p, R322.p\n"
         "\tvadd.s S322.s, S322.s, S203.s\n"
         "\tvadd.s S332.s, S332.s, S203.s\n"
@@ -1339,28 +1338,25 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
         "\tvscl.p C300.p, C300.p, S200.s\n"
         "\tvscl.p C310.p, C310.p, S210.s\n"
         "\tvmul.p R302.p, R302.p, R303.p\n"
-        "\tsv.q C300.q, 0(%5)\n"
-        "\tsv.q C310.q, 16(%5)\n"
-        "\tlv.s S103.s, %6\n"
+        "\tsv.q C300.q, %0\n"
+        "\tsv.q C310.q, %1"
+        : "=m"(scr[0]), "=m"(scr[1]) : "m"(kFlareDepthScale));
+    __asm__ volatile(
+        "lv.s S103.s, %1\n"
         "\tvmul.s S102.s, S711.s, S103.s\n"
         "\tvmul.s S100.s, S102.s, S200.s\n"
         "\tvmul.s S101.s, S102.s, S210.s\n"
-        "\tsv.q C100.q, 0(%7)"
-        : : "r"(&model.world), "r"(&light[0]), "r"(D_1d17a0), "r"(amt), "m"(kFlareDepthScale),
-            "r"(scr), "m"(m2716), "r"(size)
-        : "memory");
+        "\tsv.q C100.q, %0"
+        : "=m"(size) : "m"(m2716));
     for (int k = 0; k < 2; k++) {
-        unsigned int s = amt[k];
+        int s = level.small[k];
         if (s > 0) {
             unsigned int c = FlareColour(col, s);
             int cx = D_23c0c0;
             float cy = D_23c0c4;
-            float fx = cx;
-            float ax = cx < 0 ? -cx : cx;
-            float z = scr[k].z * 65535.0f;
-            pt[0] = (int)(scr[k].x * fx + ax);
-            pt[2] = (int)z;
+            pt[0] = (int)(scr[k].x * (float)cx + (float)(cx < 0 ? -cx : cx));
             pt[1] = (int)(cy - scr[k].y * cy);
+            pt[2] = (int)(scr[k].z * 65535.0f);
             list = f_020cd4(pt, 0, list);
             *list++ = 0xdf0000a6;
             *list++ = 0xe1ffffff;
@@ -1369,12 +1365,14 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
             *list++ = 0xe7000001;
             *list++ = 0xc6000000;
             *list++ = 0xc7000101;
-            list = DrawFlare(list, c, pt, D_23c0c8, size[k]);
+            list = DrawFlare(list, (FlareVertex *)f_021b38(14 * sizeof(FlareVertex)), c, pt,
+                             D_23c0c8, size[k]);
         }
-        s = amt[k + 2];
+        s = level.large[k];
         if (s > 0) {
             unsigned int c = FlareColour(col, s);
-            list = DrawFlare(list, c, pt, D_23c130, size[k]);
+            list = DrawFlare(list, (FlareVertex *)f_021b38(14 * sizeof(FlareVertex)), c, pt,
+                             D_23c130, size[k]);
         }
     }
     *list++ = 0x23000001;
