@@ -282,18 +282,18 @@ void C2DMeterBase::ShowLamp(int s, int on)
     float y = g_meterLayouts[type].r[2 + on].y;
     float w = g_meterLayouts[type].r[2 + on].w;
     float h = g_meterLayouts[type].r[2 + on].h;
-    float u0, v0;
 
     c[0].x = c[2].x = x;
     c[0].y = c[1].y = y;
     c[1].x = c[3].x = x + w;
     c[2].y = c[3].y = y + h;
-    u0 = w * on;
-    v0 = 0;
-    c[0].u = c[2].u = u0;
-    c[0].v = c[1].v = v0;
-    c[1].u = c[3].u = u0 + w;
-    c[2].v = c[3].v = h + v0;
+    /* the same two variables then hold the cell's texture corner */
+    x = w * on;
+    y = 0.0f;
+    c[0].u = c[2].u = x;
+    c[0].v = c[1].v = y;
+    c[1].u = c[3].u = x + w;
+    c[2].v = c[3].v = h + y;
     {
         Group *g = group;
 
@@ -593,14 +593,15 @@ int C2DDigitalMeter::Draw()
    identified; Pac-Man's `v = MAX(v, 0)` form gives a bc1fl, not retail's two moves). */
 int C2DDigitalMeter::StepPiece()
 {
-    float t;
+    float t, v;
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
     {
-        float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
-        float m = MAX(v, 0.0f);
+        float m;
 
+        v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
+        m = MAX(v, 0.0f);
         t = MIN(m, 1.0f);
     }
     if (g_raceInfo->player->lamp) {
@@ -620,16 +621,16 @@ int C2DDigitalMeter::StepPiece()
     ShowDigit(4, g_raceInfo->gear);
     if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
-        float b = lit ? 1.0f : 0.1f;
-        float v = b;
 
+        v = lit ? 1.0f : 0.1f;
+        t = v;
         if (!blinkStarted) {
-            if (b == 0.1f)
-                v = 1.0f;
+            if (v == 0.1f)
+                t = 1.0f;
             else
                 blinkStarted = 1;
         }
-        Tint(3, v);
+        Tint(3, t);
     } else {
         Tint(3, 0.1f);
         blinkStarted = 0;
@@ -802,9 +803,11 @@ int C2DRallyXMeter::StepPiece()
     {
         float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
         float m = MAX(v, 0.0f);
-        float t = MIN(m, 1.0f);
 
-        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, t);
+        v = m;
+        if (!(m < 1.0f))
+            v = 1.0f;
+        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, v);
     }
     {
         float k = 0.216f;
