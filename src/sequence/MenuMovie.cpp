@@ -1592,19 +1592,18 @@ void f_0736f0(char *self)
 
 
 /* @draft 0x074240 us f_074240
-   WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, the id of a play-list row (codes 21..28) plus one, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
+   WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, the word +12 of a ranking row (codes 21..28) plus one, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
    HOW: cases 12 and 21..28 are written out separately; their equal `+ 1` tails are merged by the compiler. */
-struct PlayRow {
-    int m0;
+struct RankRow {
+    int id;
     int m4;
-    int m8;
+    int time; /* +8 */
     int m12;
-    char m16[8];
-    int id; /* +24 */
+    char name[12]; /* +16 */
 };
 struct QueryOwner {
-    char pad0[1036];
-    PlayRow row[8]; /* +1036 */
+    char pad0[1048];
+    RankRow row[8]; /* +1048 */
 };
 int f_074240(void *self, int a)
 {
@@ -1632,7 +1631,7 @@ int f_074240(void *self, int a)
         r = (at<int>(at<void *>(self, 12), 900) - 1) % 12 + 1;
         break;
     case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28:
-        r = at<QueryOwner *>(self, 12)->row[a - 21].id + 1;
+        r = at<QueryOwner *>(self, 12)->row[a - 21].m12 + 1;
         break;
     case 45:
         r = at<int>(at<void *>(self, 12), 1024);
@@ -2364,7 +2363,7 @@ void PlayMenuMovieSound(const char *name)
    records (results, lap times as mm:ss.ms, ids), selects a glyph with SwgSetTextRef or draws a sprite
    with SwgDrawText / SwgDrawTextCentred / the text style DrawKanaProportionalNoAlign; numbers above 99999999 run the
    SwgDrawTextScrollingLine scroll path. Returns 1 when something was drawn, 0 otherwise.
-   Remaining difference: 3372 vs 3572 bytes; callee-saved allocation differs (6 saved s registers against retail's 5: the multiply-by-reciprocal temporaries of the time splitting get their own registers) and the shared sprite-draw tails are not all merged. */
+   HOW: one function-wide t holds the value each case works on; the parent pointer is read again at every use. */
 
 extern char kFmtD[]; /* "%d" */
 extern char kFmt03d[]; /* "%03d" */
@@ -2391,219 +2390,221 @@ void ResetStyle(void *);
 void SetTextures(void *, int);
 void SelectFirstGlyphSet(void *, int);
 
-#define D77(id) SwgDrawText(o, (int)x, (int)y, xa, xb, xc, xd, (id), 480, at<char *>(self, 12) + 44)
-#define D46(id) SwgDrawTextCentred(o, (int)x, (int)y, xa, xb, xc, xd, (id), 480, at<char *>(self, 12) + 44)
-#define DZ77(id) SwgDrawText(o, (int)x, (int)y, D_1a52a4, 0.0f, 0.0f, D_1a52a4, (id), 480, at<char *>(self, 12) + 44)
-#define DZ46(id) SwgDrawTextCentred(o, (int)x, (int)y, D_1a52a4, 0.0f, 0.0f, D_1a52a4, (id), 480, at<char *>(self, 12) + 44)
+struct RankRow {
+    int id;
+    int m4;
+    int time; /* +8 */
+    int m12;
+    char name[12]; /* +16 */
+};
+struct SlotRow {
+    unsigned char slot[10];
+};
 
-#define PT3(tv0) { int tv = (tv0); int s1 = tv / 1000; sprintf(buf, kFmt03d, tv % 1000); SwgSetText(o, 2, buf, 0); \
-    sprintf(buf, kFmt02d, s1 % 60); SwgSetText(o, 1, buf, 0); sprintf(buf, kFmt02d, s1 / 60); SwgSetText(o, 0, buf, 0); }
+/* the menu object that owns this sub-object */
+#define OWNER at<char *>(self, 12)
+#define RANK(i) (((RankRow *)(OWNER + 1048))[i])
+#define D77(id) SwgDrawText(o, (int)x, (int)y, xa, xb, xc, xd, (id), 480, OWNER + 44)
+#define D46(id) SwgDrawTextCentred(o, (int)x, (int)y, xa, xb, xc, xd, (id), 480, OWNER + 44)
+#define DZ77(id) SwgDrawText(o, (int)x, (int)y, D_1a52a4, 0.0f, 0.0f, D_1a52a4, (id), 480, OWNER + 44)
+#define DZ46(id) SwgDrawTextCentred(o, (int)x, (int)y, D_1a52a4, 0.0f, 0.0f, D_1a52a4, (id), 480, OWNER + 44)
+
+/* prints t (ms) as three texts: ms, seconds, minutes */
+#define SET_TIME_TEXTS { \
+    int sec = t / 1000; \
+    sprintf(buf, kFmt03d, t % 1000); \
+    SwgSetText(o, 2, buf, 0); \
+    t = sec; \
+    int min = t / 60; \
+    sprintf(buf, kFmt02d, t % 60); \
+    SwgSetText(o, 1, buf, 0); \
+    sprintf(buf, kFmt02d, min); \
+    SwgSetText(o, 0, buf, 0); }
 
 int f_074430(void *self, char *name, float x, float y, float xa, float xb, float xc, float xd)
 {
     char buf[256];
     char ts[16];
+    int t;
     ResetStyle(ts);
     SelectFirstGlyphSet(ts, 0);
-    SetTextures(ts, (int)at<char *>(self, 12) + 44);
-    void *o = SwgMovieGetTextDrawer(at<char *>(self, 12) + 4);
-    char *nm = name + 4;
-    int n = atoi(nm);
+    SetTextures(ts, (int)OWNER + 44);
+    void *o = SwgMovieGetTextDrawer(OWNER + 4);
+    int n = atoi(name + 4);
     if (n > 99999999) {
-        at<char>(at<void *>(self, 12), 452) = 1;
+        at<char>(OWNER, 452) = 1;
         if (SwgMeasureText(o, n, 480) < 480)
             return 0;
-        char *p = at<char *>(self, 12);
-        int c = at<int>(p, 448);
-        if (c > 120) {
+        if (at<int>(OWNER, 448) > 120) {
             if (g_padReader & 0x100)
-                at<float>(p, 444) += g_menuScrollStep;
+                at<float>(OWNER, 444) += g_menuScrollStep;
             else if (g_padReader & 0x200)
-                at<float>(p, 444) -= g_menuScrollStep + g_menuScrollStep;
+                at<float>(OWNER, 444) -= g_menuScrollStep + g_menuScrollStep;
             else
-                at<float>(p, 444) -= g_menuScrollStep;
+                at<float>(OWNER, 444) -= g_menuScrollStep;
         } else
-            at<int>(p, 448) = c + 1;
-        SwgDrawTextScrollingLine(o, (int)x, (int)y, xa, xb, xc, xd, n, 0, 480, 150, p + 44, p + 444);
+            at<int>(OWNER, 448) = at<int>(OWNER, 448) + 1;
+        SwgDrawTextScrollingLine(o, (int)x, (int)y, xa, xb, xc, xd, n, 0, 480, 150, OWNER + 44, OWNER + 444);
         return 1;
     }
     switch (n) {
-    case 0x2dcab0: {
-        int t = at<int>(at<char *>(self, 12), 900);
+    case 0x2dcab0:
+        t = at<int>(OWNER, 900);
         if (t >= 25)
             t -= 24;
-        SwgSetTextRef(o, 0, t + 0xc66128);
+        t += 0xc66128;
+        SwgSetTextRef(o, 0, t);
         return 0;
-    }
-    case 0x4c5ecc: {
-        int t = at<int>(at<char *>(self, 12), 904);
-        if (t == 255)
+    case 0x4c5ecc:
+        if (at<int>(OWNER, 904) == 255)
             return 1;
-        SwgSetTextRef(o, 0, f_06e888(t));
+        t = f_06e888(at<int>(OWNER, 904));
+        SwgSetTextRef(o, 0, t);
         return 0;
-    }
-    case 0x4c5ecd: {
-        int t = at<int>(at<char *>(self, 12), 904);
+    case 0x4c5ecd:
+        t = at<int>(OWNER, 904);
         if (t != 255) {
-            SwgSetTextRef(o, 0, f_06e86c(t));
+            t = f_06e86c(t);
+            SwgSetTextRef(o, 0, t);
             return 0;
         }
-        sprintf(buf, kFmtD, at<int>(at<char *>(self, 12), 1000));
+        sprintf(buf, kFmtD, at<int>(OWNER, 1000));
         SwgSetText(o, 0, buf, 0);
         D77(0xe4e5d1);
         return 1;
-    }
-    case 0x4c5ed1: {
-        char *p = at<char *>(self, 12);
-        int t = at<int>(p, 904);
-        if (t == 255)
+    case 0x4c5ed1:
+        if (at<int>(OWNER, 904) == 255)
             return 1;
-        SwgSetTextRef(o, 0, at<unsigned char>(p, 1368 + t) + 0xd5af24);
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 904) + 1368);
+        t += 0xd5af24;
+        SwgSetTextRef(o, 0, t);
         return 0;
-    }
-    case 0x4c5ed5: {
-        char *p = at<char *>(self, 12);
-        unsigned int t;
-        if (at<int>(p, 904) == 255) {
-            SwgSetTextRef(o, 0, at<int>(p, 900) + 0xc66510);
-            p = at<char *>(self, 12);
-            unsigned int a = at<unsigned int>(p, 908);
-            if (a == 1)
+    case 0x4c5ed5:
+        if (at<int>(OWNER, 904) != 255) {
+            t = ((SlotRow *)(OWNER + 1416))[at<int>(OWNER, 904)].slot[at<int>(OWNER, 908)];
+            t += 0xc66510;
+            SwgSetTextRef(o, 0, t);
+            t = at<int>(OWNER, 908);
+            t += 0x4c5ed3;
+            if (at<int>(OWNER, 908) == 1)
                 t = 0x4c5ece;
-            else
-                t = a + 0x4c5ed3;
-            if (a >= 7)
-                t = a + 0x895855;
-            if (at<unsigned int>(p, 1004) == a)
+            if (at<int>(OWNER, 908) == at<unsigned char>(OWNER, at<int>(OWNER, 904) + 1272))
                 t = 0x89582e;
         } else {
-            SwgSetTextRef(o, 0, at<unsigned char>(p, 1416 + at<int>(p, 904) * 10 + at<int>(p, 908)) + 0xc66510);
-            p = at<char *>(self, 12);
-            unsigned int a = at<unsigned int>(p, 908);
-            if (a == 1)
+            t = at<int>(OWNER, 900);
+            t += 0xc66510;
+            SwgSetTextRef(o, 0, t);
+            t = at<int>(OWNER, 908);
+            t += 0x4c5ed3;
+            if (at<int>(OWNER, 908) == 1)
                 t = 0x4c5ece;
-            else
-                t = a + 0x4c5ed3;
-            if (a == at<unsigned char>(p, 1272 + at<int>(p, 904)))
+            if ((unsigned)at<int>(OWNER, 908) >= 7)
+                t = at<int>(OWNER, 908) + 0x895855;
+            if (at<int>(OWNER, 1004) == at<int>(OWNER, 908))
                 t = 0x89582e;
         }
         D77(t);
         return 1;
-    }
-    case 0x89582d: {
-        char *p = at<char *>(self, 12);
-        int a = at<int>(p, 908);
-        if (a == at<unsigned char>(p, 1272 + at<int>(p, 904))) {
+    case 0x89582d:
+        t = at<int>(OWNER, 908);
+        if (t == at<unsigned char>(OWNER, at<int>(OWNER, 904) + 1272)) {
             D77(0x89582e);
             return 1;
         }
-        sprintf(buf, kFmtD, a);
+        sprintf(buf, kFmtD, t);
         SwgSetText(o, 0, buf, 0);
         return 0;
-    }
-    case 0x895831: {
-        char *p = at<char *>(self, 12);
-        if ((unsigned)(at<int>(p, 904) - 19) < 3) {
-            if (at<int>(p, 892) == 1)
+    case 0x895831:
+        t = at<int>(OWNER, 892);
+        if ((unsigned)(at<int>(OWNER, 904) - 19) < 3) {
+            if (t == 1)
                 D46(0x89582f);
             else
                 D46(0x895830);
             return 1;
         }
-        SwgSetTextRef(o, 0, at<int>(p, 892) + n);
+        t += n;
+        SwgSetTextRef(o, 0, t);
         return 0;
-    }
-    case 0x89584f: {
-        char *p = at<char *>(self, 12);
-        SwgSetTextRef(o, 0, at<unsigned char>(p, 3277 + at<int>(p, 896)) + 0xd5af24);
-        SwgSetTextRef(o, 1, at<int>(at<char *>(self, 12), 896) + 0xd5a750);
+    case 0x89584a:
+    case 0x89584b:
+    case 0x89584c:
+    case 0x89584d:
+        break;
+    case 0x89584f:
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 896) + 3277);
+        t += 0xd5af24;
+        SwgSetTextRef(o, 0, t);
+        t = at<int>(OWNER, 896);
+        t += 0xd5a750;
+        SwgSetTextRef(o, 1, t);
         return 0;
-    }
     case 0x895850:
     case 0x895851:
-    case 0x895852: {
-        char *p = at<char *>(self, 12);
-        if (at<int>(p, 972) == n - 0x89584f) {
-            DZ77(n);
-            return 1;
-        }
-        return 0;
-    }
-    case 0x895853: {
-        if (!at<unsigned char>(at<char *>(self, 12), 976))
+    case 0x895852:
+        t = n - 0x89584f;
+        if (at<int>(OWNER, 972) != t)
             return 0;
         DZ77(n);
         return 1;
-    }
+    case 0x895853:
+        if (!at<unsigned char>(OWNER, 976))
+            return 0;
+        DZ77(0x895853);
+        return 1;
     case 0x895854:
     case 0x895855:
     case 0x895856:
-    case 0x895857: {
-        int idx = n - 0x895854;
-        int t;
-        char *p = at<char *>(self, 12);
-        if (idx == 3) {
-            if (at<int>(p, 880) == idx) {
-                t = at<int>(p, 968);
-                PT3(t);
-                {
-                    float z = D_1a52a4;
-                    SwgDrawText(o, 196, 136, 0.0f, 0.0f, 0.0f, z, 0x89586e, 240, at<char *>(self, 12) + 44);
-                    SwgDrawText(o, 308, 136, 0.0f, 0.0f, 0.0f, z, n, 240, at<char *>(self, 12) + 44);
-                }
+    case 0x895857:
+        t = n - 0x895854;
+        if (t == 3) {
+            if (at<int>(OWNER, 880) == t) {
+                t = at<int>(OWNER, 968);
+                SET_TIME_TEXTS
+                SwgDrawText(o, 196, 136, 0.0f, 0.0f, 0.0f, D_1a52a4, 0x89586e, 240, OWNER + 44);
+                SwgDrawText(o, 308, 136, 0.0f, 0.0f, 0.0f, D_1a52a4, n, 240, OWNER + 44);
             }
-            p = at<char *>(self, 12);
-            t = at<int>(p, 912);
+            t = at<int>(OWNER, 912);
         } else
-            t = at<int>(p, 916 + idx * 4);
+            t = at<int>(OWNER, t * 4 + 916);
         if (t == 0) {
             D77(0x895844);
             return 1;
         }
-        PT3(t);
-        {
-            char *q = at<char *>(self, 12);
-            int k = n - 0x895853;
-            if (at<int>(q, 972) == k || (k == 4 && at<unsigned char>(q, 976))) {
-                DZ77(n);
-                return 1;
-            }
+        SET_TIME_TEXTS
+        t = n - 0x895853;
+        if (at<int>(OWNER, 972) == t || (t == 4 && at<unsigned char>(OWNER, 976))) {
+            DZ77(n);
+            return 1;
         }
         return 0;
-    }
     case 0x895858:
     case 0x895859:
     case 0x89585a:
-    case 0x89585b: {
-        int idx = n - 0x895858;
-        char *p = at<char *>(self, 12);
-        int t;
-        if (idx == 3)
-            t = at<int>(p, 940);
+    case 0x89585b:
+        t = n - 0x895858;
+        if (t == 3)
+            t = at<int>(OWNER, 940);
         else
-            t = at<int>(p, 944 + idx * 4);
+            t = at<int>(OWNER, t * 4 + 944);
         if (t == 0) {
             D77(0x895846);
             return 1;
         }
+        t = ConvertSpeed(t);
         {
-            int v = ConvertSpeed(t);
-            int s0 = v / 1000;
-            sprintf(buf, kFmt03d, v - s0 * 1000);
+            int whole = t / 1000;
+            sprintf(buf, kFmt03d, t % 1000);
             SwgSetText(o, 1, buf, 0);
-            sprintf(buf, kFmt03d, s0);
+            sprintf(buf, kFmt03d, whole);
             SwgSetText(o, 0, buf, 0);
         }
-        {
-            char *q = at<char *>(self, 12);
-            int k = n - 0x895857;
-            if (at<int>(q, 972) == k || (k == 4 && at<unsigned char>(q, 976))) {
-                DZ77(n);
-                return 1;
-            }
+        t = n - 0x895857;
+        if (at<int>(OWNER, 972) == t || (t == 4 && at<unsigned char>(OWNER, 976))) {
+            DZ77(n);
+            return 1;
         }
         return 0;
-    }
     case 0x895c24:
     case 0x895c25:
     case 0x895c26:
@@ -2611,13 +2612,14 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
     case 0x895c28:
     case 0x895c29:
     case 0x895c2a:
-    case 0x895c2b: {
-        char *rec = at<char *>(self, 12) + (n - 0x895c24) * 28;
-        if (!at<char>(rec, 1064))
+    case 0x895c2b:
+        t = n - 0x895c24;
+        if (!RANK(t).name[0])
             return 1;
-        SwgSetTextRef(o, 0, at<int>(rec, 1048) + 0x895c13);
+        t = RANK(t).id;
+        t += 0x895c13;
+        SwgSetTextRef(o, 0, t);
         return 0;
-    }
     case 0x895c2c:
     case 0x895c2d:
     case 0x895c2e:
@@ -2625,13 +2627,12 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
     case 0x895c30:
     case 0x895c31:
     case 0x895c32:
-    case 0x895c33: {
-        char *rec = at<char *>(self, 12) + (n - 0x895c2c) * 28;
-        if (!at<char>(rec, 1064))
+    case 0x895c33:
+        t = n - 0x895c2c;
+        if (!RANK(t).name[0])
             return 1;
-        DrawKanaProportionalNoAlign(ts, (int)x, (int)y, xa, xb, xc, xd, 0, rec + 1064);
+        DrawKanaProportionalNoAlign(ts, (int)x, (int)y, xa, xb, xc, xd, 0, RANK(t).name);
         return 1;
-    }
     case 0x895c34:
     case 0x895c35:
     case 0x895c36:
@@ -2639,47 +2640,48 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
     case 0x895c38:
     case 0x895c39:
     case 0x895c3a:
-    case 0x895c3b: {
-        int idx = n - 0x895c34;
-        char *c0 = at<char *>(self, 12);
-        char *rec = c0 + idx * 28;
-        if (!at<char>(rec, 1064))
+    case 0x895c3b:
+        t = n - 0x895c34;
+        if (!RANK(t).name[0])
             return 1;
-        int t;
-        if (idx == 0)
-            t = at<int>(c0, 1056);
-        else
-            t = at<int>(rec, 1056);
         if (t == 0) {
-            SwgSetTextRef(o, 0, 0x895844);
-            return 0;
-        }
-        {
-            int s = t / 1000;
-            int ms = t - s * 1000;
-            int m = s / 60;
-            int sec = s - m * 60;
-            if (idx == 0)
-                sprintf(buf, kFmtMinSecMs, m, sec, ms);
-            else if (m > 0)
-                sprintf(buf, kFmtPlusMinSecMs, m, sec, ms);
+            t = RANK(0).time;
+            if (t == 0) {
+                SwgSetTextRef(o, 0, 0x895844);
+                return 0;
+            }
+            int ms = t % 1000;
+            t = t / 1000;
+            int sec = t % 60;
+            int min = t / 60;
+            sprintf(buf, kFmtMinSecMs, min, sec, ms);
+        } else {
+            t = RANK(t).time;
+            if (t == 0) {
+                SwgSetTextRef(o, 0, 0x895844);
+                return 0;
+            }
+            int ms = t % 1000;
+            t = t / 1000;
+            int sec = t % 60;
+            int min = t / 60;
+            if (min > 0)
+                sprintf(buf, kFmtPlusMinSecMs, min, sec, ms);
             else
                 sprintf(buf, kFmtPlusSecMs, sec, ms);
         }
         DrawKanaProportionalNoAlign(ts, (int)x, (int)y, xa, xb, xc, xd, 0, buf);
         return 1;
-    }
-    case 0x895c42: {
-        char *p = at<char *>(self, 12);
-        SwgSetTextRef(o, 0, at<int>(p, 4356) + 0xc66510);
-        if (at<unsigned char>(at<char *>(self, 12), 1020))
+    case 0x895c42:
+        t = at<int>(OWNER, 4356) + 0xc66510;
+        SwgSetTextRef(o, 0, t);
+        if (at<unsigned char>(OWNER, 1020))
             DZ46(0x895c42);
         else
             DZ46(0x895c43);
         return 1;
-    }
     case 0x896401:
-        SwgSetText(o, 0, at<char *>(self, 12) + 977, 0);
+        SwgSetText(o, 0, OWNER + 977, 0);
         return 0;
     }
     return 0;
@@ -2713,376 +2715,358 @@ extern int D_1a52d4[];
 #define PTR ((void *)at<int>(self, 12))
 #define Q(T, o) at<T>(PTR, o)
 
+/* the menu object that owns the sub-object, as far as the query and command switches use it */
+struct IndexStack {
+    int count;
+    int item[6];
+};
+struct MenuOwner {
+    char pad0[868];
+    int m868;
+    IndexStack m872; /* newly met +2296 entries */
+    IndexStack m900; /* +3704 thresholds passed */
+    IndexStack m928; /* newly met +2236 entries */
+    char pad956[1352 - 956];
+    unsigned char m1352[48];
+    bool m1400[60]; /* +2236 entry already shown */
+    bool m1460[26]; /* +2296 entry already shown */
+    bool m1486[8];  /* distance prize already shown */
+    char pad1494[2176 - 1494];
+    unsigned char m2176[60];
+    unsigned char m2236[60];
+    unsigned char m2296[40];
+    int m2336;
+    char pad2340[3656 - 2340];
+    unsigned char m3656[48];
+    unsigned char m3704[48];
+    unsigned char m3752[48];
+    char pad3800[4280 - 3800];
+    unsigned char m4280[48];
+    unsigned char m4328[48];
+    unsigned char m4376;
+    unsigned char m4377[5660 - 4377];
+    unsigned char m5660;
+    char pad5661[7252 - 5661];
+    int m7252;
+    int m7256[10];
+};
+#define OWNER at<MenuOwner *>(self, 12)
+#define F(T, o) at<T>(OWNER, o)
+
 /* @draft 0x06cfec us f_06cfec
-   WHAT IT DOES: answers a query code (0..250) about the owner object at self+12: a switch returning (and for many codes consuming or clearing) fields of it: flags, list counts and the stacked index lists at +872/+900/+7252, bracket tests of the value at +2336 against three thresholds, and a float scaled to a threshold table; unknown codes return 0.
-   Remaining difference: register choices in the small arms and 80 bytes of size (structure of the switch arms matches). */
+   WHAT IT DOES: answers a query code (0..250) about the owner object at self+12: a switch returning (and for many codes consuming or clearing) fields of it: flags, list counts and the stacked index lists at +872/+900/+928/+7252, bracket tests of the value at +2336 against three thresholds, and a float scaled to a threshold table; unknown codes return 0.
+   HOW: every arm returns by itself; one counter i serves the list loops, and a list is emptied by clearing its
+   count and then its items. */
 int f_06cfec(void *self, unsigned int cmd)
 {
     int tmp[8];
     int tbl[8];
+    int i;
     switch (cmd) {
     case 1:
-        { cmd = Q(unsigned char, 2164); goto out; }
+        return F(unsigned char, 2164);
     case 2: {
-        int v = Q(int, 7508);
+        int v = F(int, 7508);
         if (!v)
-            { cmd = 0; goto out; }
-        Q(int, 7508) = 0;
-        { cmd = v; goto out; }
+            return 0;
+        F(int, 7508) = 0;
+        return v;
     }
     case 3:
-        { cmd = Q(int, 1224); goto out; }
+        return F(int, 1224);
     case 4:
-        { cmd = Q(unsigned char, 1537); goto out; }
+        return F(unsigned char, 1537);
     case 7: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        int n = Q(unsigned char, 4376);
-        for (int i = 1; i < n; i++)
-            if (Q(unsigned char, 2176 + i) != 10)
-                { cmd = 0; goto out; }
-        { cmd = 1; goto out; }
+        if (!OWNER->m868)
+            return 0;
+        int n = OWNER->m4376;
+        for (i = 1; i < n; i++)
+            if (OWNER->m2176[i] != 10)
+                return 0;
+        return 1;
     }
     case 8:
-        { cmd = 1; goto out; }
+        return 1;
     case 9:
-        if (Q(int, 1240) != 255)
-            { cmd = 0; goto out; }
-        if (Q(int, 1348))
-            { cmd = 1; goto out; }
-        { cmd = 0; goto out; }
+        if (F(int, 1240) != 255)
+            return 0;
+        if (F(int, 1348))
+            return 1;
+        return 0;
     case 11:
-        { cmd = Q(int, 1588); goto out; }
+        return F(int, 1588);
     case 12:
-        if (Q(unsigned char, 1504))
-            { cmd = 1; goto out; }
-        Q(unsigned char, 1504) = 1;
-        { cmd = 0; goto out; }
+        if (F(unsigned char, 1504))
+            return 1;
+        F(unsigned char, 1504) = 1;
+        return 0;
     case 13:
-        if (!Q(unsigned char, 866))
-            { cmd = 0; goto out; }
-        Q(unsigned char, 866) = 0;
-        { cmd = 1; goto out; }
+        if (!F(unsigned char, 866))
+            return 0;
+        F(unsigned char, 866) = 0;
+        return 1;
     case 14: {
-        int i = 1;
-        int n = Q(unsigned char, 4376);
-        Q(int, 868) = 0;
-        for (; i < n; i++) {
-            if (Q(unsigned char, 2176 + i) == 10 && !Q(unsigned char, 1352 + i)) {
-                Q(unsigned char, 1352 + i) = 1;
+        OWNER->m868 = 0;
+        int n = OWNER->m4376;
+        for (i = 1; i < n; i++) {
+            if (OWNER->m2176[i] == 10 && !OWNER->m1352[i]) {
+                OWNER->m1352[i] = 1;
                 break;
             }
         }
-        if (i == Q(unsigned char, 4376))
-            { cmd = 0; goto out; }
-        Q(int, 868) = i;
-        { cmd = i; goto out; }
+        if (i == OWNER->m4376)
+            return 0;
+        OWNER->m868 = i;
+        return i;
     }
-    case 15: {
-        int k = Q(int, 868);
-        if (!k)
-            { cmd = 0; goto out; }
-        int n = Q(unsigned char, 4376);
-        int cur = Q(unsigned char, 4377 + k);
-        for (int i = 1; i < n; i++) {
-            if (cur == Q(unsigned char, 4377 + i) && Q(unsigned char, 2176 + i) != 10)
-                { cmd = 0; goto out; }
-        }
-        { cmd = Q(unsigned char, 4377 + Q(int, 868)); goto out; }
-    }
+    case 15:
+        if (!OWNER->m868)
+            return 0;
+        for (i = 1; i < OWNER->m4376; i++)
+            if (OWNER->m4377[OWNER->m868] == OWNER->m4377[i] && OWNER->m2176[i] != 10)
+                return 0;
+        return OWNER->m4377[OWNER->m868];
     case 16:
-        { cmd = Q(unsigned char, 4328 + Q(int, 868)) == 1; goto out; }
+        return OWNER->m4328[OWNER->m868] == 1;
     case 17:
-        if (Q(unsigned char, 4328 + Q(int, 868)) != 1)
-            { cmd = 0; goto out; }
-        { cmd = Q(unsigned char, 4280 + Q(int, 868)); goto out; }
+        if (OWNER->m4328[OWNER->m868] != 1)
+            return 0;
+        return OWNER->m4280[OWNER->m868];
     case 18:
-        { cmd = Q(unsigned char, 4328 + Q(int, 868)) == 2; goto out; }
+        return OWNER->m4328[OWNER->m868] == 2;
     case 19:
-        if (Q(unsigned char, 4328 + Q(int, 868)) != 2)
-            { cmd = 0; goto out; }
-        { cmd = Q(unsigned char, 4280 + Q(int, 868)); goto out; }
+        if (OWNER->m4328[OWNER->m868] != 2)
+            return 0;
+        return OWNER->m4280[OWNER->m868];
     case 20:
-        { cmd = Q(unsigned char, 4328 + Q(int, 868)) == 3; goto out; }
+        return OWNER->m4328[OWNER->m868] == 3;
     case 21:
-        if (Q(unsigned char, 4328 + Q(int, 868)) != 3)
-            { cmd = 0; goto out; }
-        { cmd = Q(unsigned char, 4280 + Q(int, 868)); goto out; }
+        if (OWNER->m4328[OWNER->m868] != 3)
+            return 0;
+        return OWNER->m4280[OWNER->m868];
     case 22:
-        { cmd = Q(unsigned char, 4328 + Q(int, 868)) == 4; goto out; }
+        return OWNER->m4328[OWNER->m868] == 4;
     case 23:
-        if (Q(unsigned char, 4328 + Q(int, 868)) != 4)
-            { cmd = 1; goto out; }
-        { cmd = Q(unsigned char, 4280 + Q(int, 868)); goto out; }
+        if (OWNER->m4328[OWNER->m868] != 4)
+            return 1;
+        return OWNER->m4280[OWNER->m868];
     case 24: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        Q(int, 896) = 0;
-        Q(int, 876) = 0;
-        Q(int, 880) = 0;
-        Q(int, 884) = 0;
-        Q(int, 888) = 0;
-        Q(int, 892) = 0;
-        Q(int, 872) = 0;
-        int n = Q(unsigned char, 5660);
-        for (int i = 1; i < n; i++) {
-            if (Q(unsigned char, 2296 + i) && !Q(unsigned char, 1460 + i)) {
-                int k = Q(int, 872);
-                Q(unsigned char, 1460 + i) = 1;
-                Q(int, 872) = k + 1;
-                Q(int, 876 + k * 4) = i;
+        if (!OWNER->m868)
+            return 0;
+        OWNER->m872.count = 0;
+        __builtin_memset(OWNER->m872.item, 0, 24);
+        int n = OWNER->m5660;
+        for (i = 1; i < n; i++) {
+            if (OWNER->m2296[i] && !OWNER->m1460[i]) {
+                OWNER->m1460[i] = true;
+                OWNER->m872.item[OWNER->m872.count++] = i;
             }
         }
-        { cmd = Q(int, 872); goto out; }
+        return OWNER->m872.count;
     }
-    case 25: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        int v = Q(int, 872);
-        if (v <= 0)
-            { cmd = 0; goto out; }
-        v--;
-        int r = Q(int, 876 + v * 4);
-        Q(int, 872) = v;
-        { cmd = r; goto out; }
-    }
+    case 25:
+        if (!OWNER->m868)
+            return 0;
+        if (OWNER->m872.count <= 0)
+            return 0;
+        return OWNER->m872.item[--OWNER->m872.count];
     case 26: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        int d = Q(int, 2336) - Q(unsigned char, 3656 + Q(int, 868));
-        if (d < Q(unsigned char, 6732) && Q(int, 2336) >= Q(unsigned char, 6732))
-            { cmd = 1; goto out; }
-        if (d >= Q(unsigned char, 6733))
-            { cmd = 0; goto out; }
-        if (Q(int, 2336) >= Q(unsigned char, 6733))
-            { cmd = 1; goto out; }
-        { cmd = 0; goto out; }
+        if (!OWNER->m868)
+            return 0;
+        int d = OWNER->m2336 - OWNER->m3656[OWNER->m868];
+        if (d < F(unsigned char, 6732) && OWNER->m2336 >= F(unsigned char, 6732))
+            return 1;
+        if (d < F(unsigned char, 6733) && OWNER->m2336 >= F(unsigned char, 6733))
+            return 1;
+        return 0;
     }
     case 27: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        int d = Q(int, 2336) - Q(unsigned char, 3656 + Q(int, 868));
-        if (d < Q(unsigned char, 6732) && Q(int, 2336) >= Q(unsigned char, 6732))
-            { cmd = 2; goto out; }
-        if (d < Q(unsigned char, 6733) && Q(int, 2336) >= Q(unsigned char, 6733))
-            { cmd = 3; goto out; }
-        if (d >= Q(unsigned char, 6734))
-            { cmd = 0; goto out; }
-        if (Q(int, 2336) >= Q(unsigned char, 6734))
-            { cmd = 4; goto out; }
-        { cmd = 0; goto out; }
+        if (!OWNER->m868)
+            return 0;
+        int d = OWNER->m2336 - OWNER->m3656[OWNER->m868];
+        if (d < F(unsigned char, 6732) && OWNER->m2336 >= F(unsigned char, 6732))
+            return 2;
+        if (d < F(unsigned char, 6733) && OWNER->m2336 >= F(unsigned char, 6733))
+            return 3;
+        if (d < F(unsigned char, 6734) && OWNER->m2336 >= F(unsigned char, 6734))
+            return 4;
+        return 0;
     }
     case 28: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        Q(int, 924) = 0;
-        Q(int, 904) = 0;
-        Q(int, 908) = 0;
-        Q(int, 912) = 0;
-        Q(int, 916) = 0;
-        Q(int, 920) = 0;
-        Q(int, 900) = 0;
-        int n = Q(unsigned char, 4376);
-        int t = Q(int, 2336);
-        int d = t - Q(unsigned char, 3656 + Q(int, 868));
-        for (int i = 1; i < n; i++) {
-            int c = Q(unsigned char, 3704 + i);
-            if (d < c && Q(int, 2336) >= c) {
-                tmp[Q(int, 900)] = i;
-                Q(int, 900) = Q(int, 900) + 1;
+        if (!OWNER->m868)
+            return 0;
+        OWNER->m900.count = 0;
+        __builtin_memset(OWNER->m900.item, 0, 24);
+        int d = OWNER->m2336 - OWNER->m3656[OWNER->m868];
+        for (i = 1; i < OWNER->m4376; i++) {
+            int limit = OWNER->m3704[i];
+            if (d < limit && OWNER->m2336 >= limit) {
+                tmp[OWNER->m900.count] = i;
+                OWNER->m900.count++;
             }
         }
-        int m = Q(int, 900);
-        if (m > 0) {
-            for (int k = 0; k < m; k++)
-                Q(int, 900 + (m - k) * 4) = tmp[k];
-        }
-        { cmd = 0; goto out; }
+        int n = OWNER->m900.count;
+        for (int j = 0; j < n; j++)
+            OWNER->m900.item[n - 1 - j] = tmp[j];
+        return 0;
     }
-    case 29: {
-        if (!Q(int, 868))
-            { cmd = 0; goto out; }
-        int v = Q(int, 900);
-        if (v <= 0)
-            { cmd = 0; goto out; }
-        v--;
-        int r = Q(int, 904 + v * 4);
-        Q(int, 900) = v;
-        { cmd = r; goto out; }
-    }
+    case 29:
+        if (!OWNER->m868)
+            return 0;
+        if (OWNER->m900.count <= 0)
+            return 0;
+        return OWNER->m900.item[--OWNER->m900.count];
     case 30: {
         __builtin_memcpy(tbl, D_1a52d4, 32);
-        self = PTR;
-        unsigned t = (unsigned)((double)at<float>(self, 2228) * D_1a6230);
-        at<int>(self, 7252) = 0;
+        unsigned distance = (unsigned)((double)F(float, 2228) * D_1a6230);
+        OWNER->m7252 = 0;
         for (int j = 0; j < 10; j++)
-            at<int>(self, 7256 + j * 4) = 0;
-        for (int i = 0; i < 8; i++) {
-            if (!at<unsigned char>(self, 1486 + i) && !(t < (unsigned)tbl[i])) {
-                int k = at<int>(self, 7252);
-                at<unsigned char>(self, 1486 + i) = 1;
-                at<int>(self, 7256 + k * 4) = i + 1;
-                at<int>(self, 7252) = k + 1;
+            OWNER->m7256[j] = 0;
+        for (i = 0; i < 8; i++) {
+            if (!OWNER->m1486[i] && distance >= (unsigned)tbl[i]) {
+                OWNER->m1486[i] = true;
+                OWNER->m7256[OWNER->m7252++] = i + 1;
             }
         }
-        { cmd = at<int>(self, 7252); goto out; }
+        return OWNER->m7252;
     }
-    case 31: {
-        int v = Q(int, 7252);
-        if (v <= 0)
-            { cmd = 0; goto out; }
-        v--;
-        int r = Q(int, 7256 + v * 4);
-        Q(int, 7252) = v;
-        { cmd = r; goto out; }
-    }
+    case 31:
+        if (OWNER->m7252 <= 0)
+            return 0;
+        return OWNER->m7256[--OWNER->m7252];
     case 32:
-        { cmd = 0; goto out; }
+        return 0;
     case 33:
-        if (!(Q(int, 2336) < Q(unsigned char, 6734)))
-            { cmd = 4; goto out; }
-        if (!(Q(int, 2336) < Q(unsigned char, 6733)))
-            { cmd = 3; goto out; }
-        { cmd = 2 - (Q(int, 2336) < Q(unsigned char, 6732)); goto out; }
+        if (OWNER->m2336 >= F(unsigned char, 6734))
+            return 4;
+        if (OWNER->m2336 >= F(unsigned char, 6733))
+            return 3;
+        return 2 - (OWNER->m2336 < F(unsigned char, 6732));
     case 41: {
-        unsigned v = Q(unsigned, 1232);
+        unsigned v = F(unsigned, 1232);
         if (v < 25)
-            { cmd = v; goto out; }
-        { cmd = v - 24; goto out; }
+            return v;
+        return v - 24;
     }
     case 42:
-        { cmd = Q(int, 1228); goto out; }
+        return F(int, 1228);
     case 43:
-        { cmd = Q(int, 7516); goto out; }
+        return F(int, 7516);
     case 45:
-        { cmd = Q(int, 1224); goto out; }
+        return F(int, 1224);
     case 47:
         if (!(g_padReader & 1))
-            { cmd = 0; goto out; }
-        if (Q(unsigned char, 1505))
-            { cmd = 1; goto out; }
-        { cmd = 0; goto out; }
+            return 0;
+        if (F(unsigned char, 1505))
+            return 1;
+        return 0;
     case 48:
-        { cmd = Q(int, 1240); goto out; }
+        return F(int, 1240);
     case 49:
-        { cmd = 0; goto out; }
+        return 0;
     case 50:
-        { cmd = Q(unsigned char, 4377 + Q(int, 1240)); goto out; }
+        return OWNER->m4377[F(int, 1240)];
     case 52:
-        { cmd = Q(unsigned char, 1536); goto out; }
+        return F(unsigned char, 1536);
     case 58:
-        { cmd = Q(int, 1584); goto out; }
+        return F(int, 1584);
     case 59:
-        { cmd = Q(int, 2352); goto out; }
+        return F(int, 2352);
     case 61:
-        { cmd = Q(int, 1516); goto out; }
+        return F(int, 1516);
     case 62:
-        { cmd = Q(int, 1520); goto out; }
+        return F(int, 1520);
     case 63:
-        { cmd = Q(int, 1524); goto out; }
+        return F(int, 1524);
     case 66:
-        { cmd = Q(unsigned char, 7524) == 0; goto out; }
-    case 68: {
-        int v = Q(int, 1232);
-        if (v >= 25)
-            v -= 24;
-        { cmd = v; goto out; }
-    }
+        return F(unsigned char, 7524) == 0;
+    case 68:
+        i = F(int, 1232);
+        if (i >= 25)
+            i -= 24;
+        return i;
     case 69:
-        { cmd = Q(unsigned char, 1506); goto out; }
+        return F(unsigned char, 1506);
     case 71: {
-        Q(int, 952) = 0;
-        Q(int, 932) = 0;
-        Q(int, 936) = 0;
-        Q(int, 940) = 0;
-        Q(int, 944) = 0;
-        Q(int, 948) = 0;
-        Q(int, 928) = 0;
-        Q(int, 532) = 0;
-        int n = Q(unsigned char, 6624);
-        for (int i = 1; i < n; i++) {
-            if (Q(unsigned char, 2236 + i) && !Q(unsigned char, 1400 + i)) {
-                int k = Q(int, 928);
-                Q(unsigned char, 1400 + i) = 1;
-                Q(int, 928) = k + 1;
-                Q(int, 932 + k * 4) = i;
+        OWNER->m928.count = 0;
+        F(int, 532) = 0;
+        __builtin_memset(OWNER->m928.item, 0, 24);
+        int n = F(unsigned char, 6624);
+        for (i = 1; i < n; i++) {
+            if (OWNER->m2236[i] && !OWNER->m1400[i]) {
+                OWNER->m1400[i] = true;
+                OWNER->m928.item[OWNER->m928.count++] = i;
             }
         }
-        if (Q(int, 928) == 0)
+        if (OWNER->m928.count)
             _ZN8CMenuBgm4StopEv(g_menuBgm);
-        { cmd = Q(int, 928); goto out; }
+        return OWNER->m928.count;
     }
     case 72:
-        { cmd = Q(unsigned char, 865) == 0; goto out; }
+        return F(unsigned char, 865) == 0;
     case 73:
-        if (!Q(unsigned char, 3636))
-            { cmd = 1; goto out; }
-        Q(unsigned char, 865) = 0;
-        Q(unsigned char, 3636) = 0;
-        { cmd = 0; goto out; }
+        if (!F(unsigned char, 3636))
+            return 1;
+        F(unsigned char, 865) = 0;
+        F(unsigned char, 3636) = 0;
+        return 0;
     case 5:
     case 74:
     case 77:
     case 78:
     case 79:
-        if (!Q(unsigned char, 453))
-            { cmd = 0; goto out; }
-        Q(unsigned char, 453) = 0;
-        { cmd = 1; goto out; }
-    case 84: {
-        int i = Q(unsigned char, 6624) - 1;
-        if (!Q(unsigned char, 2236 + i))
-            { cmd = 0; goto out; }
-        if (!Q(unsigned char, 1400 + i))
-            { cmd = 1; goto out; }
-        { cmd = 0; goto out; }
-    }
+        if (!F(unsigned char, 453))
+            return 0;
+        F(unsigned char, 453) = 0;
+        return 1;
+    case 84:
+        i = F(unsigned char, 6624) - 1;
+        if (OWNER->m2236[i] && !OWNER->m1400[i])
+            return 1;
+        return 0;
     case 85:
-        { cmd = Q(int, 7244); goto out; }
+        return F(int, 7244);
     case 86:
-        { cmd = Q(unsigned char, 1505); goto out; }
+        return F(unsigned char, 1505);
     case 87:
-        Q(unsigned char, 864) = 1;
-        if (Q(int, 532) != Q(int, 928))
-            { cmd = 1; goto out; }
-        Q(unsigned char, 864) = 0;
-        { cmd = 0; goto out; }
+        F(unsigned char, 864) = 1;
+        if (F(int, 532) != OWNER->m928.count)
+            return 1;
+        F(unsigned char, 864) = 0;
+        return 0;
     case 201:
-        f_0740ec(PTR);
-        { cmd = 0; goto out; }
+        f_0740ec(OWNER);
+        return 0;
     case 202:
-        if (!Q(unsigned char, 2372))
-            { cmd = 0; goto out; }
-        Q(unsigned char, 2372) = 0;
-        { cmd = 1; goto out; }
+        if (!F(unsigned char, 2372))
+            return 0;
+        F(unsigned char, 2372) = 0;
+        return 1;
     case 203:
-        { cmd = Q(int, 7476); goto out; }
+        return F(int, 7476);
     case 204:
-        { cmd = Q(unsigned char, 2380); goto out; }
+        return F(unsigned char, 2380);
     case 206:
-        { cmd = Q(unsigned char, 2372); goto out; }
+        return F(unsigned char, 2372);
     case 207:
-        { cmd = Q(int *, 7500)[Q(int, 2376)]; goto out; }
+        return F(int *, 7500)[F(int, 2376)];
     case 208:
-        { cmd = Q(int, 7304); goto out; }
+        return F(int, 7304);
     case 209:
-        { cmd = Q(unsigned char, 2388); goto out; }
+        return F(unsigned char, 2388);
     case 210:
-        if (!Q(unsigned char, 2357))
-            { cmd = 0; goto out; }
-        Q(unsigned char, 2357) = 0;
-        { cmd = 1; goto out; }
+        if (!F(unsigned char, 2357))
+            return 0;
+        F(unsigned char, 2357) = 0;
+        return 1;
     case 211:
-        { cmd = Q(unsigned char, 2356); goto out; }
+        return F(unsigned char, 2356);
     case 222:
-        { cmd = 8; goto out; }
+        return 8;
     case 250:
-        { cmd = Q(unsigned char, 3752 + Q(int, 1240)); goto out; }
-    default:
-        cmd = 0;
+        return OWNER->m3752[F(int, 1240)];
     }
-out:
-    return cmd;
+    return 0;
 }
 
 extern int sprintf(char *, const char *, ...);
