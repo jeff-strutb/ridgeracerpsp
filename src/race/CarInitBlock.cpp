@@ -323,16 +323,7 @@ static inline float Abs(float x)
    target is the slip angle (zero below a speed of 0.15), at least 15 times the lateral
    value, at most 35 degrees, signed by the lateral value; the steering angle moves toward
    it (twice the difference per second, five times when the target is under 2 degrees) and
-   is copied, wrapped, into the front wheels.
-   STATUS 2026-12-05: 23/191 words, 764 vs 760 bytes. Two named differences, not settled:
-   1. Switch arms: retail's out-of-line blocks are, in order, a shared "rear = forward"
-      tail (Lbe0), case 1 (falls into Lbe0 with front in f20), case 3 (sets f21 before the
-      dir test, uses bc1f, not bc1fl) and a shared "front = rear" tail (Lc44). Ours puts
-      case 1's tail in the delay slot (bc1fl) and is one word larger. Moving
-      "rear = forward" after the if in case 1 made it 187/191 (register swap f20/f21 for
-      the whole function), so the arm order in source decides which pseudo is born first;
-      retail's shape for case 1 and 3 is still unknown.
-   2. least = |lateral| * 15 lands in f3 in retail, f0 here (local-alloc, not examined). */
+   is copied, wrapped, into the front wheels. */
 extern "C" void CarBlockApplySteering(CarWheels *w, float forward, float speed, float gate,
                                       float slip, float speed2, float lateral, float dir)
 {
@@ -342,35 +333,31 @@ extern "C" void CarBlockApplySteering(CarWheels *w, float forward, float speed, 
     float front, rear;
     switch (w->mode) {
     case 1:
-        rear = forward;
         if (0.0f < gate) {
+            front = speed;
             if (dir < 0.0f)
                 front = -speed;
-            else
-                front = speed;
         } else
             front = forward;
+        rear = forward;
         break;
     case 2:
     default:
         front = forward;
         if (0.0f < gate) {
+            rear = speed;
             if (dir < 0.0f)
                 rear = -speed;
-            else
-                rear = speed;
         } else
             rear = forward;
         break;
     case 3:
         if (0.0f < gate) {
+            front = rear = speed;
             if (dir < 0.0f)
-                rear = -speed;
-            else
-                rear = speed;
+                front = rear = -speed;
         } else
-            rear = forward;
-        front = rear;
+            front = rear = forward;
         break;
     }
     float zero = 0.0f;
@@ -391,20 +378,20 @@ extern "C" void CarBlockApplySteering(CarWheels *w, float forward, float speed, 
     float target = Abs(slip);
     if (speed2 < 0.15f)
         target = zero;
-    float least = Abs(lateral) * 15.0f;
-    if (target < least)
-        target = least;
+    float d = Abs(lateral) * 15.0f; /* first the least target, then the step to it */
+    if (target < d)
+        target = d;
     if (0.6108653f < target)
         target = 0.6108653f;
     if (target < 0.034906585f)
         small = 1;
     if (lateral < zero)
         target = -target;
-    float diff = AngleDifference(target, w->steer.f);
+    d = AngleDifference(target, w->steer.f);
     if (small == 0)
-        w->steer.f += (diff + diff) * 0.016666668f;
+        w->steer.f += (d + d) * 0.016666668f;
     else
-        w->steer.f += diff * 5.0f * 0.016666668f;
+        w->steer.f += d * 5.0f * 0.016666668f;
     w->wheel[0].rot.a[1] = Angle(w->steer.f);
     w->wheel[1].rot.a[1] = Angle(w->steer.f);
 }

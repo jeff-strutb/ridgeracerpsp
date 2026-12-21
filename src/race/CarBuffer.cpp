@@ -104,14 +104,17 @@ struct Vec3 {
     float x, y, z;
 };
 
+/* A position or direction, kept as an array: the stores through Set() are then elements of one
+   member, which the scheduler orders against each other (four named members would count as
+   never overlapping). */
 struct Vec4 {
-    float x, y, z, w;
+    float v[4];
     void Set(float a, float b, float c)
     {
-        x = a;
-        y = b;
-        z = c;
-        w = 1.0f;
+        v[0] = a;
+        v[1] = b;
+        v[2] = c;
+        v[3] = 1.0f;
     }
 };
 
@@ -270,7 +273,7 @@ public:
     Vec4 pos;
     Vec4 m160;
     Vec4 m176;
-    int m192;
+    float m192;
     char m196[12];
     Quat rot;
     Vec4 m224;
@@ -306,12 +309,12 @@ public:
     float m1812;
     int m1816;
     float m1820;
-    int m1824;
+    float m1824;
     int m1828;
-    int m1832;
-    int m1836;
-    int m1840;
-    int m1844;
+    float m1832;
+    float m1836;
+    float m1840;
+    float m1844;
     char m1848[8];
     Vec4 m1856;
     Vec4 m1872;
@@ -329,18 +332,18 @@ public:
     int m1968;
     int m1972;
     int m1976;
-    int m1980;
-    int m1984;
+    float m1980;
+    float m1984;
     char m1988[12];
-    int m2000[4][4];
+    Vec4 m2000[4];
     int m2064[4];
     int m2080[4];
-    int m2096;
-    int m2100;
+    float m2096;
+    float m2100;
     int m2104;
     int m2108;
     int m2112;
-    int m2116;
+    float m2116;
     int m2120;
     int m2124;
     CMotion motion;
@@ -385,9 +388,9 @@ CCarBufferPSP::~CCarBufferPSP()
    WHAT IT DOES: Returns the car's position. */
 void CCarBufferPSP::GetPosition(Vec3 &out) const
 {
-    out.x = pos.x;
-    out.y = pos.y;
-    out.z = pos.z;
+    out.x = pos.v[0];
+    out.y = pos.v[1];
+    out.z = pos.v[2];
 }
 
 /* @implements 0x0ec724 us _ZNK3Car13CCarBufferPSP9GetMatrixEv
@@ -478,13 +481,7 @@ void CCarBufferPSP::SetColourBytes(const char *c)
 /* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
    WHAT IT DOES: Resets the car's state: no record, the identity orientation at the origin, the
    wheels at (+-1000, 300, +-1000) with zero angles, and the wheel matrices from the current
-   view matrix and the identity.
-   DRAFT: same stores, but the schedule differs from the start (retail builds the
-   orientation's stack temporary first and keeps the stores near field order); 4 bytes short.
-   Cycle 2026-11-16 (diff only, no edit): same class as 0x0ed314: retail keeps int and float
-   stores near field order (stack temp zeroed first, then copied out), here sched2 moves the s8-based
-   int clears freely past the pointer-based float stores. Both drafts point at one alias fact that
-   retail lacks (TBAA/component disambiguation of the inlined stores); not settled, nothing tried. */
+   view matrix and the identity. */
 void CCarBufferPSP::Reset()
 {
     CarName n;
@@ -493,7 +490,6 @@ void CCarBufferPSP::Reset()
     active = 0;
     carType = 0;
     m84 = 0;
-    randomValue = 0;
     n.rec = 0;
     name = n;
     linkId = -1;
@@ -508,6 +504,7 @@ void CCarBufferPSP::Reset()
     m108[7] = 0;
     m124 = 0;
     m128 = 0;
+    randomValue = 0;
     pos.Set(0, 0, 0);
     m160.Set(0, 0, 0);
     m176.Set(0, 0, 0);
@@ -515,14 +512,13 @@ void CCarBufferPSP::Reset()
     rot = Quat(0, 0, 0, 1.0f);
     m224.Set(0, 0, 0);
     up.Set(0, 0, 0);
+    m1764 = 1000000.0f;
     m1744 = 0;
     m1748 = 0;
     m1752 = 1;
     m1756 = 0;
     m1760 = 0;
-    m1764 = 1000000.0f;
-    m1768 = 1000000.0f;
-    m1772 = 1000000.0f;
+    m1768 = m1772 = 1000000.0f;
     m1776 = 0;
     m1780 = 0;
     m1784 = 0;
@@ -560,14 +556,14 @@ void CCarBufferPSP::Reset()
     m1980 = 0;
     m1984 = 0;
     for (i = 0; i < 4; i++) {
-        m320[i].x = 0;
-        m320[i].y = 0;
-        m320[i].z = 0;
-        m320[i].w = 0;
-        m2000[i][0] = 0;
-        m2000[i][1] = 0;
-        m2000[i][2] = 0;
-        m2000[i][3] = 0;
+        m320[i].v[0] = 0;
+        m320[i].v[1] = 0;
+        m320[i].v[2] = 0;
+        m320[i].v[3] = 0;
+        m2000[i].v[0] = 0;
+        m2000[i].v[1] = 0;
+        m2000[i].v[2] = 0;
+        m2000[i].v[3] = 0;
         m2064[i] = 0;
         m2080[i] = 0;
     }
@@ -619,14 +615,7 @@ void CCarBufferPSP::Reset()
 /* @draft 0x0ed314 us _ZN3Car13CCarBufferPSP5SetupEii7CarNamei4Quat4Vec4
    WHAT IT DOES: Sets the car up: its type, record, orientation and position, with the
    velocities and the other motion values cleared, reads its effect type from the database and
-   sets up its wheel effects.
-   DRAFT: same stores; the argument loads take other registers and the vectors' x
-   stores and the integer clears are scheduled later than retail's.
-   Cycle 2026-11-16 (diff only, no edit): retail's stores run in source order, each Set as
-   x (via s0+off), w, y, z (via a this+off pointer), with the int sets (active, m1752, m124...) between
-   them; here sched2 is free to move every s0-based store (all x's and the int clears) to the end, so
-   it sees them as independent of the pointer-based ones where retail does not. Not settled: which
-   alias fact (MEM attrs of the inlined Vec4::Set stores) differs; no source change tried. */
+   sets up its wheel effects. */
 void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
 {
     carType = type;
@@ -646,8 +635,7 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1744 = 0;
     m1748 = 0;
     m1756 = 0;
-    m1772 = 1000000.0f;
-    m1768 = 1000000.0f;
+    m1768 = m1772 = 1000000.0f;
     m1760 = 0;
     m1776 = 0;
     m1780 = 0;

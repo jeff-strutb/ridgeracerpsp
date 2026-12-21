@@ -416,10 +416,12 @@ void BuildLooks(void)
     c = g_smokeCells;
     for (int i = 0; i < 60; i++, c++) {
         EvalLookCurve(1, &alpha, &size, (float)i / 59.0f * 255.0f);
+        unsigned char al = alpha;
+        int u = 32;
         if (size > 128)
             size = 127;
-        c->alpha = alpha;
-        c->u0 = 32;
+        c->alpha = al;
+        c->u0 = u;
         c->v0 = 80;
         c->u1 = 63;
         c->v1 = 103;
