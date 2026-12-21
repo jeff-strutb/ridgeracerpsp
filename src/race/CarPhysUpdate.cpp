@@ -42,6 +42,14 @@ struct Rot3 {
 
 struct Vec4 {
     float x, y, z, w;
+    Vec4() {}
+    Vec4(float px, float py, float pz, float pw)
+    {
+        x = px;
+        y = py;
+        z = pz;
+        w = pw;
+    }
     void Set(float px, float py, float pz, float pw)
     {
         x = px;
@@ -84,13 +92,13 @@ struct Mat43p {
 };
 
 extern "C" {
-void Vec3SetTransformedPointMat43pWrap(Vec4 *d, const Mat43p *m, const Vec4 *v);
-Vec4 *Vec3TransformBankE100(Vec4 *d, const Mat34 *m, const Vec4 *v);
-Vec4 *Vec3TransformM100(Vec4 *d, const Mat34 *m, const Vec4 *v);
-Vec4 *Vec3CrossInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 Vec3SetTransformedPointMat43pWrap(const Mat43p &m, const Vec4 &v);
+Vec4 Vec3TransformBankE100(const Mat34 &m, const Vec4 &v);
+Vec4 Vec3TransformM100(const Mat34 &m, const Vec4 &v);
+Vec4 Vec3CrossInl(const Vec4 &a, const Vec4 &b);
 Vec4 *Vec3NormalizeSelf(Vec4 *d);
-Vec4 *Vec3DivInl(Vec4 *d, const Vec4 *a, float s);
-Vec4 *Vec3ScaleInl(Vec4 *d, const Vec4 *a, float s);
+Vec4 Vec3DivInl(const Vec4 &a, float s);
+Vec4 Vec3ScaleInl(const Vec4 &a, float s);
 float Vec3LengthInl(const Vec4 *a);
 }
 
@@ -256,27 +264,25 @@ void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth);
    constant folded, which reorders the entry. */
 extern "C" void CarWheelReadRoad(Car *car, int i)
 {
-    Wheel *w = &car->wheels.wheel[i];
+    CarWheels *wheels = &car->wheels;
+    Wheel *w = &wheels->wheel[i];
     Suspension *s = &w->susp;
     Contact *hit = &w->hit;
-    Vec4 v, r;
-
-    Vec3SetTransformedPointMat43pWrap(&v, &car->phys.world, &s->mount);
+    Vec4 v = Vec3SetTransformedPointMat43pWrap(car->phys.world, s->mount);
     Body *g = g_bodyRecord;
     WheelWork *k = &g->work;
     k->point = v;
-    k->point.y += hit->radius;
-    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - k->point.y;
+    g->work.point.y += hit->radius;
+    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - g->work.point.y;
     k->surface = car->roadSurface[i];
-    const Vec4 &n = car->roadNormal[i];
-    v.Set(n.x, -n.y, -n.z, 1.0f);
+    v.Set(car->roadNormal[i].x, -car->roadNormal[i].y, -car->roadNormal[i].z, 1.0f);
     k->normal = v;
     hit->surface = k->surface;
     w->normal = k->normal;
-    Vec3TransformM100(&r, &car->phys.world.rot, &k->normal);
-    g->normal = r;
+    g->normal = Vec3TransformM100(car->phys.world.rot, k->normal);
     g->normalLength = sqrtf(g->normal.y * g->normal.y + g->normal.z * g->normal.z);
-    w->tilt.a[0] = Angle(-Atan2Poly(g->normal.z, -g->normal.y));
+    float nz = g->normal.z;
+    w->tilt.a[0] = Angle(-Atan2Poly(nz, -g->normal.y));
     w->tilt.a[2] = Angle(Atan2Poly(g->normal.x, g->normalLength));
     g->attitude.SetIdentity();
     g->attitude.RotatePlane(Angle(-w->tilt.a[0].v.f), 1, 2);
@@ -321,7 +327,7 @@ extern "C" void CarWheelMoveSuspension(Car *car, int i)
     s->sink = 0.0f;
     s->travel = Min(s->travel, maxTravel);
     if (s->travel < 0.0f) {
-        s->sinkStep = s->sink = s->travel;
+        s->sink = s->sinkStep = s->travel;
         s->travel = 0.0f;
         if (wheels->wheel[i].hit.touching != 0)
             phys->sunkCount++;
@@ -332,10 +338,10 @@ extern "C" void CarWheelMoveSuspension(Car *car, int i)
     float rate = (s->travel - s->prevTravel) / 0.016666668f;
     s->travelRateStep = rate - s->travelRate;
     s->travelRate = rate;
-    Wheel *w = &wheels->wheel[i];
-    w->pos.x = s->mount.x;
-    w->pos.y = s->mount.y + s->travel;
-    w->pos.z = s->mount.z;
+    float *pos = &wheels->wheel[i].pos.x;
+    pos[0] = s->mount.x;
+    pos[1] = s->mount.y + s->travel;
+    pos[2] = s->mount.z;
 }
 
 /* @draft 0x0bd880 us CarUpdateWheels
@@ -355,7 +361,6 @@ extern "C" void CarUpdateWheels(Car *car)
     Phys *phys = &car->phys;
     Body *g = g_bodyRecord;
     WheelWork *k = &g->work;
-    Vec4 v;
     int i;
 
     phys->sunkCount = 0;
@@ -373,18 +378,16 @@ extern "C" void CarUpdateWheels(Car *car)
         k->corner[i] = wheels->wheel[i].susp.mount;
         k->corner[i].y = -wheels->wheel[i].susp.clearance;
     }
-    v.SetDifference(k->corner[3], k->corner[0]);
-    k->across03 = v;
-    v.SetDifference(k->corner[2], k->corner[1]);
-    k->across12 = v;
-    Vec3CrossInl(&v, &k->across12, &k->across03);
-    k->normal = v;
+    const Vec4 &c3 = k->corner[3];
+    k->across03 = Vec4(c3.x - k->corner[0].x, c3.y - k->corner[0].y, c3.z - k->corner[0].z, 1.0f);
+    const Vec4 &c2 = k->corner[2];
+    k->across12 = Vec4(c2.x - k->corner[1].x, c2.y - k->corner[1].y, c2.z - k->corner[1].z, 1.0f);
+    k->normal = Vec3CrossInl(k->across12, k->across03);
     Vec3NormalizeSelf(&k->normal);
     g->attitude.SetIdentity();
     g->attitude.RotatePlane(phys->rot.a[2], 0, 1);
     g->attitude.RotatePlane(phys->rot.a[0], 1, 2);
-    Vec3TransformBankE100(&v, &g->attitude, &k->normal);
-    phys->roadNormal = v;
+    phys->roadNormal = Vec3TransformBankE100(g->attitude, k->normal);
     Vec3NormalizeSelf(&phys->roadNormal);
     phys->roadTilt.Set(Angle(0.0f), Angle(0.0f), Angle(0.0f));
     phys->roadTilt.a[0] = Angle(-Atan2Poly(phys->roadNormal.z, -phys->roadNormal.y));
@@ -406,23 +409,22 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
     Wheel *w = car->wheels.wheel;
     int n = 3;
     do {
-        Suspension *s = &w->susp;
-        float rate = s->travelRate;
+        float rate = w->susp.travelRate;
         float level = rate / 0.3f;
-        s->force = -(s->springRate * (s->maxTravel - s->travel));
+        w->susp.force = -(w->susp.springRate * (w->susp.maxTravel - w->susp.travel));
         if (0.0f < rate) {
             f_0fa7f0(level);
-            s->damping = s->bumpRate * s->travelRate;
+            w->susp.damping = w->susp.bumpRate * w->susp.travelRate;
         } else {
             f_0fa7f0(-level);
-            s->damping = s->reboundRate * s->travelRate;
+            w->susp.damping = w->susp.reboundRate * w->susp.travelRate;
         }
         int touching = w->hit.touching;
         n--;
-        s->spring = s->force;
-        s->force = s->force + s->damping;
+        w->susp.spring = w->susp.force;
+        w->susp.force = w->susp.force + w->susp.damping;
         if (touching != 0)
-            w->load.y = s->force;
+            w->load.y = w->susp.force;
         w++;
     } while (n >= 0);
 }
@@ -449,13 +451,11 @@ extern "C" void CarLiftSunkWheels(Car *car)
     Body *g = g_bodyRecord;
     float depth[4];
     int index[4];
-    Vec4 lift, turn, spin, spinSum, at, axis, r;
-    Mat34 m;
+    Vec4 lift, turn, spin, spinSum, at, axis;
     int turns = 0;
     int lifted = 0;
     int count = 0;
-    float wheelBase = wheels->wheel[0].susp.mount.z - wheels->wheel[2].susp.mount.z;
-    float most;
+    float wheelBase = car->wheels.wheel[0].susp.mount.z - car->wheels.wheel[2].susp.mount.z;
     int i, j;
 
     for (i = 0; i < 4; i++) {
@@ -497,17 +497,17 @@ extern "C" void CarLiftSunkWheels(Car *car)
             depth[0] -= depth[1];
         } else {
             /* The point of the line through both wheels nearest to the car's middle. */
-            at = wheels->wheel[index[0]].susp.mount;
+            const Suspension *first = &wheels->wheel[index[0]].susp;
+            at = first->mount;
             at.Flip();
-            axis = wheels->wheel[index[1]].susp.mount;
+            const Suspension *second = &wheels->wheel[index[1]].susp;
+            axis = second->mount;
             axis.Flip();
             axis.SetDifference(axis, at);
-            Vec3DivInl(&r, &axis, Vec3LengthInl(&axis));
-            axis = r;
-            Vec3ScaleInl(&r, &axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z);
-            at.Add(r);
+            axis = Vec3DivInl(axis, Vec3LengthInl(&axis));
+            at.Add(Vec3ScaleInl(axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z));
             at.Flip();
-            most = Max(depth[1], -wheelBase * 0.25f);
+            float most = Max(depth[1], -wheelBase * 0.25f);
             lift.y += most * (1.0f - share);
             spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
             CarPushWheelOut(car, at, &turn, &spin, most * share);
@@ -518,9 +518,10 @@ extern "C" void CarLiftSunkWheels(Car *car)
         }
     }
     turns++;
-    at = wheels->wheel[index[0]].susp.mount;
+    const Suspension *deepest = &wheels->wheel[index[0]].susp;
+    at = deepest->mount;
     spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
-    most = Max(depth[0], -wheelBase * 0.25f);
+    float most = Max(depth[0], -wheelBase * 0.25f);
     lift.y += most * (1.0f - share);
     CarPushWheelOut(car, at, &turn, &spin, most * share);
     phys->rot.a[0].v.f += turn.x;
@@ -531,8 +532,7 @@ extern "C" void CarLiftSunkWheels(Car *car)
     phys->rot.a[2].v.f += turn.z;
     WrapAngleSplitTurn(&phys->rot.a[2].v.f);
     if (turns == 2) {
-        Vec3TransformBankE100(&r, &phys->body, &lift);
-        lift = r;
+        lift = Vec3TransformBankE100(phys->body, lift);
         phys->pos.Add(lift);
         if (lifted) {
             float limit = car->m9896 * 0.06f * car->timeScaleInv;
@@ -541,17 +541,17 @@ extern "C" void CarLiftSunkWheels(Car *car)
         }
     }
     phys->world.SetIdentity();
+    Mat34 m;
     m.SetIdentity();
     m.RotatePlane(Angle(-phys->rot.a[2].v.f), 0, 1);
     m.RotatePlane(Angle(-phys->rot.a[0].v.f), 1, 2);
     m.RotatePlane(Angle(-phys->rot.a[1].v.f), 2, 0);
     phys->world.rot = m;
-    phys->world.pos = phys->pos;
+    Vec4 &place = phys->world.pos;
+    place = phys->pos;
     g->tmp.Set(0.0f, 1.0f, 0.0f, 1.0f);
-    Vec3TransformM100(&r, &phys->world.rot, &g->tmp);
-    g->down = r;
-    Vec3ScaleInl(&r, &g->down, 9.8f);
-    phys->weight = r;
+    g->down = Vec3TransformM100(phys->world.rot, g->tmp);
+    phys->weight = Vec3ScaleInl(g->down, 9.8f);
     phys->down = g->down;
 }
 
@@ -572,47 +572,38 @@ extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float
     Phys *phys = &car->phys;
     Vec4 arm, lever, old, stop, push;
     Mat34 m;
-    Vec4 r, q;
 
     m.SetIdentity();
     push.Set(0.0f, depth, 0.0f, 1.0f);
-    Vec3TransformBankE100(&r, &phys->upright, &at);
-    arm = r;
-    Vec3TransformM100(&r, &phys->body, spin);
+    arm = Vec3TransformBankE100(phys->upright, at);
+    old = Vec3TransformM100(phys->body, *spin);
     lever = arm;
     lever.Flip();
-    old = r;
     float heading = -Atan2Poly(lever.x, lever.z);
     RotatePair(Angle(heading), lever.z, lever.x);
     m.RotatePlane(Angle(heading), 2, 0);
     old.Flip();
-    Vec3TransformBankE100(&r, &m, &old);
-    stop = r;
+    stop = Vec3TransformBankE100(m, old);
     if (0.0f < stop.x) {
         stop.Set(0.0f, 0.0f, 0.0f, 0.0f);
     } else {
         stop.x = -stop.x;
         stop.y = 0.0f;
         stop.z = 0.0f;
-        Vec3TransformM100(&r, &m, &stop);
-        stop = r;
+        stop = Vec3TransformM100(m, stop);
         stop.Flip();
-        Vec3TransformBankE100(&r, &phys->body, &stop);
-        stop = r;
+        stop = Vec3TransformBankE100(phys->body, stop);
     }
     *spin = stop;
     float angle = Atan2Poly(depth, lever.z);
-    Vec3TransformM100(&q, &phys->body, turn);
-    r = q;
-    r.Flip();
-    Vec3TransformBankE100(&q, &m, &r);
-    r = q;
-    r.x -= angle;
-    Vec3TransformM100(&q, &m, &r);
-    r = q;
-    r.Flip();
-    Vec3TransformBankE100(&q, &phys->body, &r);
-    *turn = q;
+    Vec4 sum;
+    sum = Vec3TransformM100(phys->body, *turn);
+    sum.Flip();
+    sum = Vec3TransformBankE100(m, sum);
+    sum.x -= angle;
+    sum = Vec3TransformM100(m, sum);
+    sum.Flip();
+    *turn = Vec3TransformBankE100(phys->body, sum);
 }
 
 /* The record offsets the listings use. */

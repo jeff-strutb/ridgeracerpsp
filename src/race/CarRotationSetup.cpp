@@ -31,7 +31,6 @@ struct Mat34 {
 
 struct Vec3 {
     float x, y, z;
-    Vec3 &SetTransposedProduct(const Mat34 &m, const Vec3 &a);
 };
 
 struct Vec4 : Vec3 {
@@ -45,8 +44,12 @@ struct Vec4 : Vec3 {
     }
 };
 
+/* The product with the matrix transposed (Vec3::SetTransposedProduct), its result by value. */
+Vec4 TransposedProduct(const Mat34 &m, const Vec4 &v)
+    __asm__("_ZN4Vec320SetTransposedProductERK5Mat34RKS_");
+
 extern "C" {
-Vec4 *Vec3TransformBankE100(Vec4 *d, const Mat34 *m, const Vec4 *v);
+Vec4 Vec3TransformBankE100(const Mat34 &m, const Vec4 &v);
 void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot);
 void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot);
 void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn);
@@ -79,15 +82,13 @@ static inline void SetRotation(Mat34 &m, const Vec4 &rot)
 extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
 {
     Mat34 m;
-    Vec4 f, u, r;
+    Vec4 f, u;
 
     SetRotation(m, rot);
     f.Set(0.0f, 0.0f, 1.0f, 1.0f);
     u.Set(0.0f, -1.0f, 0.0f, 1.0f);
-    r.SetTransposedProduct(m, f);
-    *forward = r;
-    r.SetTransposedProduct(m, u);
-    *up = r;
+    *forward = TransposedProduct(m, f);
+    *up = TransposedProduct(m, u);
 }
 
 /* @draft 0x0bf3b4 us CarRotationFromAxes
@@ -104,7 +105,7 @@ extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
 {
     float one = 1.0f;
     Mat34 m;
-    Vec4 v, f, u, r;
+    Vec4 v, f, u;
 
     rot->x = 0.0f;
     rot->y = 0.0f;
@@ -114,13 +115,13 @@ extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
     f.Set(k * forward.x, k * forward.y, k * forward.z, one);
     k = one / sqrtf(up.x * up.x + up.y * up.y + up.z * up.z);
     u.Set(k * up.x, k * up.y, k * up.z, one);
-    rot->x = Atan2Poly(f.y, sqrtf(one - forward.y * forward.y));
+    float rise = f.y;
+    rot->x = Atan2Poly(rise, sqrtf(one - forward.y * forward.y));
     rot->y = Atan2Poly(-f.x, f.z);
     m.SetIdentity();
     m.RotatePlane(Angle(rot->y), 2, 0);
     m.RotatePlane(Angle(rot->x), 1, 2);
-    r.SetTransposedProduct(m, u);
-    v = r;
+    v = TransposedProduct(m, u);
     rot->z = -Atan2Poly(v.x, -v.y);
 }
 
@@ -137,7 +138,7 @@ extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
 extern "C" void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn)
 {
     Mat34 step, body;
-    Vec4 f, u, angles, size, r;
+    Vec4 f, u, angles, size;
 
     size.Set(Abs(turn.x), Abs(turn.y), Abs(turn.z), 1.0f);
     SetRotation(body, rot);
@@ -146,14 +147,10 @@ extern "C" void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn)
     if (size.x >= 0.001f) {
         step.SetIdentity();
         step.RotatePlane(Angle(-turn.x), 1, 2);
-        Vec3TransformBankE100(&r, &step, &f);
-        f = r;
-        Vec3TransformBankE100(&r, &step, &u);
-        u = r;
-        Vec3TransformBankE100(&r, &body, &f);
-        f = r;
-        Vec3TransformBankE100(&r, &body, &u);
-        u = r;
+        f = Vec3TransformBankE100(step, f);
+        u = Vec3TransformBankE100(step, u);
+        f = Vec3TransformBankE100(body, f);
+        u = Vec3TransformBankE100(body, u);
         CarRotationFromAxes(f, u, &angles);
     } else {
         angles = rot;
@@ -164,12 +161,9 @@ extern "C" void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn)
     if (size.y >= 0.001f) {
         step.SetIdentity();
         step.RotatePlane(Angle(-turn.y), 2, 0);
-        Vec3TransformBankE100(&r, &step, &f);
-        f = r;
-        Vec3TransformBankE100(&r, &body, &f);
-        f = r;
-        Vec3TransformBankE100(&r, &body, &u);
-        u = r;
+        f = Vec3TransformBankE100(step, f);
+        f = Vec3TransformBankE100(body, f);
+        u = Vec3TransformBankE100(body, u);
         CarRotationFromAxes(f, u, &angles);
     }
     if (size.z >= 0.001f)
