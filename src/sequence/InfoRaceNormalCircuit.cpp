@@ -9,7 +9,7 @@ void ConstructCheckRanking(void *) __asm__("_ZN9Component13CCheckRankingC1Ev");
 void DestroyCheckRanking(void *) __asm__("_ZN9Component13CCheckRankingD1Ev");
 void WriteResult(void *) __asm__("_ZN9Component13CCheckRanking11WriteResultEv");
 void FreeRecords(void *) __asm__("_ZN9Component13CCheckRanking11FreeRecordsEv");
-int GetPlayerCar(void *) __asm__("_ZN9Component13CCheckRanking12GetPlayerCarEv");
+struct CCar *GetPlayerCar(void *) __asm__("_ZN9Component13CCheckRanking12GetPlayerCarEv");
 void UpdateTimeAttack(void *) __asm__("_ZN9Component13CCheckRanking16UpdateTimeAttackEv");
 void UpdateRace(void *) __asm__("_ZN9Component13CCheckRanking10UpdateRaceEv");
 void SortFirstOrder(void *, int) __asm__("_ZN9Component13CCheckRanking14SortFirstOrderEi");
@@ -25,12 +25,16 @@ extern char g_radioInterface[];
 extern int g_racePhase;
 
 struct Name;
+struct CCar; /* a car as the ranking checker gives it (src/race/CheckRanking.cpp) */
 
-/* A name and row kept in a record. */
+/* A name and row as the lookups and the ranking checker pass it. */
 struct Slot {
     int a;
     int b;
-    inline Slot &operator=(const Name &n);
+    Slot() {}
+    Slot(const Slot &o) { a = o.a; b = o.b; }
+    inline Slot(const Name &n);
+    inline operator Name() const;
 };
 
 /* A row of a table named by its interned name, as the lookups return it (see
@@ -40,14 +44,20 @@ struct Name {
     int b;
     Name() {}
     Name(const Name &o) { a = o.a; b = o.b; }
-    Name(const Slot &o) { a = o.a; b = o.b; }
 };
 
-inline Slot &Slot::operator=(const Name &n)
+inline Slot::Slot(const Name &n)
 {
     a = n.a;
     b = n.b;
-    return *this;
+}
+
+inline Slot::operator Name() const
+{
+    Name n;
+    n.a = a;
+    n.b = b;
+    return n;
 }
 
 /* A table of the game database (src/system/DataBase.cpp). */
@@ -101,8 +111,8 @@ extern "C" void *memcpy(void *, const void *, unsigned int);
 struct RaceLaps;
 struct InfoCar;
 struct RaceInfo {
-    Slot seq;    /* the race sequence (its row in the sequence table) */
-    Slot course; /* the course (its row in the course table) */
+    Name seq;    /* the race sequence (its row in the sequence table) */
+    Name course; /* the course (its row in the course table) */
     int sequenceNumber;     /* the sequence number */
     int replay;     /* a replay */
     int recordTime;   /* the race time to beat */
@@ -123,7 +133,7 @@ struct RaceInfo {
     int m84;
     int m88;
     int m92;
-    Slot car;  /* the player's car (its row in the car table) */
+    Name car;  /* the player's car (its row in the car table) */
     int playerFinishKind;
     int lap;  /* the player's laps */
     int position;  /* the player's place */
@@ -139,11 +149,11 @@ struct RaceInfo {
     int m164[8];
     InfoCar *playerCar; /* the player's car */
     RaceLaps *lapTimes;
-    int m204;
-    int m208;
+    InfoCar **m204; /* the cars in order */
+    InfoCar **m208; /* all the cars */
     void *standing; /* the ranking's standing table */
     int m216;
-    int cameraShot;
+    CCar *cameraShot; /* the car the camera follows */
 };
 extern RaceInfo *g_raceInfoOwner;
 extern RaceInfo *g_raceInfo;
@@ -195,17 +205,19 @@ struct GameFlags {
 };
 extern GameFlags *g_mainLoopJob;
 
+struct CPlayerInputProxy;
+
 /* The player's car as the information reads it. */
 struct InfoCar {
     char pad0[92];
-    Name carName;        /* the car (its row in the car table) */
+    Slot carName;        /* the car (its row in the car table) */
     char pad100[24];
     int finishKind;
     char pad128[2000];
     char tracker[84];  /* the course position tracker */
     int lapsDone;       /* laps done */
     char pad2216[7900];
-    void *input;    /* the car's input */
+    CPlayerInputProxy *input;    /* the car's input */
 };
 
 /* The car job controller (src/race/CarJobCtrl.cpp). */
@@ -214,8 +226,8 @@ struct CCarJobCtrlPSP {
     int playerCars;  /* the player's cars */
     int otherCars;  /* the other cars */
     char pad20[8];
-    int m28;
-    int m32;
+    InfoCar **m28; /* all the cars */
+    InfoCar **m32; /* the cars in order */
     InfoCar *GetPlayerCar(int i);
     InfoCar *GetOtherCar(int i);
 };
@@ -257,13 +269,12 @@ struct CDirector {
     ~CDirector() { DestroyCheckRanking(this); }
     void WriteResult() { ::WriteResult(this); }
     void FreeRecords() { ::FreeRecords(this); }
-    int GetPlayerCar() { return ::GetPlayerCar(this); }
+    CCar *GetPlayerCar() { return ::GetPlayerCar(this); }
     void UpdateTimeAttack() { ::UpdateTimeAttack(this); }
     void UpdateRace() { ::UpdateRace(this); }
     void SortFirstOrder(int from) { ::SortFirstOrder(this, from); }
     int GetPlayerPlace() { return ::GetPlayerPlace(this); }
     void MarkPlayerFinished(int t, int t2) { ::MarkPlayerFinished(this, t, t2); }
-    void Init(CCarJobCtrlPSP *ctrl, Slot laps, int single, float f) { InitCheckRanking(this, ctrl, laps, single, f); }
     int CarFinished() { return carFinished; }
     void *Standing() { return standingCars; }
     char pad0[20];
@@ -371,11 +382,12 @@ CInfoRaceNormalCircuit::~CInfoRaceNormalCircuit()
 /* @implements 0x03e4bc us _ZN7RacePSP22CInfoRaceNormalCircuitD0Ev
    WHAT IT DOES: the deleting destructor. */
 
-/* The course of a race sequence: the course table's row named by the sequence's course
-   number. */
-static inline Slot CourseOf(const char *seq)
+/* Where a sector of the course with the given row ends. */
+static inline int SectorEndOf(int course, int sector)
 {
-    return g_courseDataBase.FindRow((const char *)g_raceDataBase.Get("CourseNumber", seq, 0));
+    void *rec = g_courseDataBase.Get("SectionRzp_0", (const char *)course, sector, 0);
+    memcpy(g_cellValue, rec, s_cellSize[2]);
+    return *(short *)g_cellValue;
 }
 
 /* The number of the race sequence with the given row (size: the size of a byte cell). */
@@ -410,9 +422,13 @@ static inline bool irc01SequenceIs(int row, int number, int size)
    HOW: the record is read afresh after each call that may change it, each time into a pointer
        of its own, so the one the qualifying place goes to stays live over the cell reads. The
        tests of the sequence number are bool results. The rows are found into named copies,
-       then stored in the record; the ranking's player car is stored as the pointer it is.
+       then stored in the record. The car's finish kind is read before the record's counters
+       are set, the course row before the sector and lap are cleared.
    WAITS: no
-   entry: this, the race setup; exit: none */
+   entry: this, the race setup; exit: none
+   Remaining difference: one register choice. Retail keeps the high part of g_cellValue's address
+       in s8 and builds g_raceInfoOwner's again at every read (5 instructions more); here
+       g_raceInfoOwner's has s8 and g_cellValue's is built again. The rest follows from that. */
 void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
 {
     ClearLapOffset();
@@ -426,20 +442,20 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
         memcpy(g_cellValue, rec, s_cellSize[1]);
         sequenceNumber = g_cellValue[0];
     }
-    frameCount = 0;
     seed = s->m8;
+    frameCount = 0;
     state = 0;
     replay = s->m16;
     if (replay) {
         endFrame = s->m20;
-        fadeOut = 0;
         finishFrame = s->m20;
+        fadeOut = 0;
         fadeOutFrame = s->m20 - 60;
     } else {
-        fadeOutFrame = -1;
         endFrame = -1;
         finishFrame = -1;
         fadeOut = 0;
+        fadeOutFrame = -1;
     }
     playerInput = s->m28;
     secondInput = s->m32;
@@ -459,7 +475,8 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     Name seq = g_raceDataBase.Find((const char *)sequenceRow);
     seqInfo->seq = seq;
     RaceInfo *courseInfo = g_raceInfoOwner;
-    Name course = CourseOf((const char *)sequenceRow);
+    Name course = g_courseDataBase.FindRow(
+        (const char *)g_raceDataBase.Get("CourseNumber", (const char *)sequenceRow, 0));
     courseInfo->course = course;
 
     RaceInfo *ri = g_raceInfoOwner;
@@ -496,9 +513,10 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     Name row = c->carName;
     carInfo->car = row;
     c->input = playerInput;
+    int kind = c->finishKind;
     carInfo->position = carInfo->cars - 1;
     carInfo->bestLapTime = carInfo->recordLapTime;
-    carInfo->playerFinishKind = c->finishKind;
+    carInfo->playerFinishKind = kind;
     carInfo->bestLap = -1;
     carInfo->lap = 0;
     carInfo->lapClock = 0;
@@ -517,18 +535,16 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
+    const char *courseRow = (const char *)g_raceInfoOwner->course.a;
     l->sector = 0;
     l->lap = 0;
     {
-        void *rec = g_courseDataBase.Get("SectionNum", (const char *)g_raceInfoOwner->course.a, 0);
+        void *rec = g_courseDataBase.Get("SectionNum", courseRow, 0);
         memcpy(g_cellValue, rec, s_cellSize[1]);
         l->sectorCount = g_cellValue[0];
     }
     for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++) {
-        RaceLaps *l2 = g_raceInfoOwner->lapTimes;
-        void *rec = g_courseDataBase.Get("SectionRzp_0", (const char *)g_raceInfoOwner->course.a, j, 0);
-        memcpy(g_cellValue, rec, s_cellSize[2]);
-        l2->sectorEnd[j] = *(short *)g_cellValue;
+        g_raceInfoOwner->lapTimes->sectorEnd[j] = SectorEndOf(g_raceInfoOwner->course.a, j);
         for (int k = 0; k < 99; k++)
             g_raceInfoOwner->lapTimes->sectorTimes[k][j] = -1;
     }
@@ -562,15 +578,15 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     }
     CCarJobCtrlPSP *ctrl = s->m24;
     RaceInfo *raceInfo = g_raceInfoOwner;
-    raceInfo->phase = 0;
     raceInfo->m216 = ctrl->playerCars + ctrl->otherCars;
+    raceInfo->phase = 0;
     raceInfo->m204 = ctrl->m32;
     raceInfo->m208 = ctrl->m28;
     g_racePhase = 0;
-    director.Init(ctrl, raceInfo->course, 0, g_courseAreas.ringLength);
+    InitCheckRanking(&director, ctrl, raceInfo->course, 0, g_courseAreas.ringLength);
     RaceInfo *rankInfo = g_raceInfoOwner;
     rankInfo->standing = director.Standing();
-    *(InfoCar **)&rankInfo->cameraShot = (InfoCar *)director.GetPlayerCar();
+    rankInfo->cameraShot = director.GetPlayerCar();
     for (int i = 0; i < s->m24->otherCars; i++)
         g_raceInfoOwner->lapTimes->cars[i] = s->m24->GetOtherCar(i);
 }
@@ -731,19 +747,18 @@ int CInfoRaceNormalCircuit::NormalCircuitFinalLapState()
     return 0;
 }
 
-/* @draft 0x03f394 us NormalCircuitResultState
+/* @implements 0x03f394 us NormalCircuitResultState
    WHAT IT DOES: the result state: steps the ranking checker and records its player car,
        records the car, advances the race clock and, outside the replay, schedules the end once
        the music allows (or after eight seconds).
-   HOW: The record keeps the car the ranking checker returns as a pointer (CCheckRanking::
-       GetPlayerCar gives a car): stored as an int, the store would hold back the later int
-       loads, and the record would be loaded before the call's argument is set.
+   HOW: the followed car is a car pointer of the ranking checker's type (not the type of this
+       object's own car, nor an int), so the later loads do not wait for its store.
    WAITS: no
    entry: this; exit: 0 */
 int CInfoRaceNormalCircuit::NormalCircuitResultState()
 {
     director.UpdateTimeAttack();
-    *(InfoCar **)&g_raceInfoOwner->cameraShot = (InfoCar *)director.GetPlayerCar();
+    g_raceInfoOwner->cameraShot = director.GetPlayerCar();
     g_raceInfoOwner->playerFinishKind = car->finishKind;
     CopyCarState(0);
     g_raceInfoOwner->clock += 50;
@@ -801,10 +816,12 @@ int CInfoRaceNormalCircuit::NormalCircuitFinishAfterRace()
     return 0;
 }
 
-/* @draft 0x03f5b8 us NormalCircuitReplayState
-   WHAT IT DOES: the replay state: records the camera director's shot and the car.
-   Remaining difference: the saved registers of g_raceInfoOwner's high part and of the loaded record
-   pointer are swapped (retail s1/s2), and retail loads the pointer in the call's slot. */
+/* @implements 0x03f5b8 us NormalCircuitReplayState
+   WHAT IT DOES: the replay state: records the ranking checker's player car and the car's finish
+       kind and state.
+   HOW: the followed car's type as in the result state.
+   WAITS: no
+   entry: this; exit: 0 */
 int CInfoRaceNormalCircuit::NormalCircuitReplayState()
 {
     g_raceInfoOwner->cameraShot = director.GetPlayerCar();
