@@ -1015,16 +1015,16 @@ extern "C" void ProbeBodyPolyHeight(CarPhys *p)
 }
 
 /* @draft 0x0a7118 us CarPhysPlaceWheels
-   WHAT IT DOES: Sets the car physics state from a position, the four wheel offsets (two arrays of four) and a course position: clears the state, stores the position, the identity rotations and, for each wheel, its offset and its world position; then derives the two side values from the offsets, the course position and its two neighbouring course points (the next one wrapped) interpolated into the two course fields, and flags the state as placed. 
-   Remaining difference: 45 of 153 words, size as retail: the first copy loads z before y in
-   retail, and after the ring wrap retail loads the points' edge values before it sets the two
-   flag bytes, here the flags are stored first. */
+   WHAT IT DOES: Places a car: from its position, the four wheel offsets, the lap, the heading and the course position it sets up the whole physics state.
+   HOW: clears the state, stores the position and a level ground normal, places each wheel at its offset, takes the mean distance of each axle from the body, and interpolates the road's two edges between the course points either side of the course position (the next one wrapped into the ring).
+   WAITS: no
+   entry: p (car), v (position), xs and zs (wheel offsets), idx (lap), y (heading), c (course position); exit: p set up */
 extern "C" void CarPhysPlaceWheels(CarPhys *p, Vec4 v, const float *xs, const float *zs, int idx, float y, float c)
 {
     CarPhysClear(p);
     p->posX = v.x;
-    p->posZ = v.z;
     p->posY = v.y;
+    p->posZ = v.z;
     p->heading = y;
     p->normal.Set(0.0f, 1.0f, 0.0f, 1.0f);
     for (int i = 0; i < 4; i++) {
@@ -1036,14 +1036,14 @@ extern "C" void CarPhysPlaceWheels(CarPhys *p, Vec4 v, const float *xs, const fl
         p->wheelNormal[i].Set(0.0f, 1.0f, 0.0f, 1.0f);
         p->course[i] = c;
     }
-    float a = (zs[0] + zs[1]) * 0.5f;
-    float b = (zs[2] + zs[3]) * 0.5f;
-    if (a < 0.0f)
-        a = -a;
-    p->frontDist = a;
-    if (b < 0.0f)
-        b = -b;
-    p->rearDist = b;
+    float front = (zs[0] + zs[1]) * 0.5f;
+    float rear = (zs[2] + zs[3]) * 0.5f;
+    if (front < 0.0f)
+        front = -front;
+    p->frontDist = front;
+    if (rear < 0.0f)
+        rear = -rear;
+    p->rearDist = rear;
     int n = (int)c;
     p->prevCourse = c;
     p->roadCourse = c;
@@ -1051,17 +1051,17 @@ extern "C" void CarPhysPlaceWheels(CarPhys *p, Vec4 v, const float *xs, const fl
     p->lateral = 0.0f;
     p->lateralStep = 0.0f;
     p->courseStep = 0.0f;
-    float fr = c - n;
+    float f = c - n;
     RoadPoint *list = g_mapManager.areas.points;
-    RoadPoint *e = &list[n];
-    RoadPoint *f = &list[CourseWrap(n + 1)];
+    RoadPoint *a = &list[n];
+    RoadPoint *b = &list[CourseWrap(n + 1)];
+    float near = a->hi;
+    p->edgeHi = ((b->hi - near) * f + near) * 0.0009765625f;
+    near = a->lo;
+    p->edgeLo = ((b->lo - near) * f + near) * -0.0009765625f;
     p->checkHeight = 1;
-    float near = e->hi;
-    p->edgeHi = ((f->hi - near) * fr + near) * 0.0009765625f;
     p->lap = idx;
     p->smoothNormal = 0;
-    near = e->lo;
-    p->edgeLo = ((f->lo - near) * fr + near) * -0.0009765625f;
 }
 
 /* @implements 0x0a9158 us LocateWheelPoints
@@ -1478,21 +1478,39 @@ static inline CoursePos CourseAt(RoadPoint *list, float s)
     return r;
 }
 
+/* The course position at s: the points either side of s (wrapping to the first), interpolated;
+   the fraction is taken after the points are chosen, as in PlaceOnCourseLine. */
+static inline CoursePos cph01CourseAt(RoadPoint *list, float s)
+{
+    int n = (int)s;
+    RoadPoint *a = &list[n];
+    RoadPoint *b = a + 1;
+    if (n + 1 >= g_intPeriod)
+        b = list;
+    float f = s - n;
+    CoursePos r;
+    r.a = (b->x - a->x) * f + a->x;
+    r.b = (b->y - a->y) * f + a->y;
+    r.c = (b->z - a->z) * f + a->z;
+    return r;
+}
+
 /* @draft 0x0a8fa8 us GetCarCourseDirection
-   WHAT IT DOES: Writes into out the course direction at the car's course position: the course point d ahead (wrapped by AngleWrapTurn) minus the point at the position, with a last word of 1.0; returns out.
-   Remaining difference: retail copies the wrapped position to a new register and converts the second point index back through an integer register (mtc1); register choices follow from that. Both CourseAt expansions are identical in cse (fix:SI into the SI index pseudo, float:SF of it); the direct cvt here is reload reusing the fix's FP output, so retail's mtc1 means that FP value was not available at the second cvt: retail holds u in f3 (mov.s f3,f0) and puts (float)n in f0, here u stays in f0. Look at why u's pseudo is not tied to the call's f0 in retail (a second use of u, or u reaching CourseAt through a different expression). */
+   WHAT IT DOES: Gives the direction of the course line at the car: the course point d ahead of the car's course position minus the point at the position, with a last word of 1.0.
+   HOW: interpolates the course line at both positions, the second one wrapped into the lap.
+   WAITS: no
+   entry: out (four floats), c (car), d (the distance ahead in course points); exit: returns out */
 extern "C" float *GetCarCourseDirection(float *out, CarPhys *c, const float *d)
 {
     RoadPoint *list = g_mapManager.areas.points;
     float s = c->courseT;
-    CoursePos v = CourseAt(list, s);
-    float s2 = s + *d;
-    float u = AngleWrapTurn(&s2);
-    CoursePos w = CourseAt(list, u);
-    out[1] = w.b - v.b;
-    out[0] = w.a - v.a;
+    CoursePos here = cph01CourseAt(list, s);
+    float ahead = s + *d;
+    CoursePos there = cph01CourseAt(list, AngleWrapTurn(&ahead));
+    out[1] = there.b - here.b;
+    out[0] = there.a - here.a;
     out[3] = 1.0f;
-    out[2] = w.c - v.c;
+    out[2] = there.c - here.c;
     return out;
 }
 
@@ -1853,15 +1871,20 @@ extern "C" float EdgeProfileHeight(CarPhys *p, const float *x, const float *y, i
 }
 
 /* @draft 0x0a8a60 us PlaceOnCourseLine
-   WHAT IT DOES: Places the car on the course line at its course position: interpolates the two course points either side of it (the next one wrapping to the first) for the ground position and height, sets the heading to the interpolated point heading (shortest turn, wrapped), and moves the position sideways by the car's lateral offset turned by that heading.
-   Remaining difference: two words: sched1 moves the fraction (s -= n) up from the join block ahead of the point address add, so dbr fills the branch slot with the add; retail has the add first and the subtraction in the slot. A separate fraction variable or the subtraction before the if is worse (s -= n between a and the if: 23 words). Verbose sched1: the cvt and sub are interblock (useful) motions from the join block with priority 101/97, so the sub is picked at t=15 ahead of the sll/addu (priority 1/0) and sched2 then breaks the tie by luid; retail needs the address add ahead of the sub in sched1's output. */
+   WHAT IT DOES: Places the car on the course line at its course position, moved sideways by its lateral offset, and turns it along the road.
+   HOW: interpolates the two course points either side of the position (the next one wrapping to the first) for the ground position and the height, takes the heading the shorter way round between the points' headings, and turns the lateral offset by it.
+   WAITS: no
+   entry: p (car, courseT and lateral set); exit: p posX, posY, posZ and roadHeading written
+   Remaining difference: two words: the fraction (s -= n) is moved up from the join block ahead of
+   the point's address add, so the add fills the branch slot; retail has the add first and the
+   subtraction in the slot. */
 extern "C" void PlaceOnCourseLine(CarPhys *p)
 {
     float pos[4];
     float off[4];
-    Angle d;
-    Angle e;
-    float *h = &p->roadHeading;
+    Angle turn;
+    Angle heading;
+    float *roadHeading = &p->roadHeading;
     RoadPoint *b = g_mapManager.areas.points;
     float s = p->courseT;
     int n = (int)s;
@@ -1874,14 +1897,14 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
     pos[0] = a->z;
     pos[0] += (b->z - pos[0]) * s;
     p->roadHeading = a->angle * 9.58738019107841e-05f;
-    d.a = b->angle * 9.58738019107841e-05f - p->roadHeading;
-    p->roadHeading += WrapAngle(&d)->a * s;
-    WrapAngleSplitTurn(h);
-    e.a = p->roadHeading;
+    turn.a = b->angle * 9.58738019107841e-05f - p->roadHeading;
+    p->roadHeading += WrapAngle(&turn)->a * s;
+    WrapAngleSplitTurn(roadHeading);
+    heading.a = p->roadHeading;
     off[1] = p->lateral * 1024.0f;
     off[0] = 0.0f;
-    WrapAngleSplitTurn(&e);
-    RotatePair(e, off[0], off[1]);
+    WrapAngleSplitTurn(&heading);
+    RotatePair(heading, off[0], off[1]);
     pos[0] += off[0];
     pos[1] += off[1];
     p->posZ = pos[0];
@@ -2959,8 +2982,10 @@ CarPhysWork g_scratchCarPhys;
 
 
 /* @draft 0x0a74cc us CarPhysicsStep
-   WHAT IT DOES: The per frame physics step of one car: stores the previous height, looks the car up on the track, probes the four wheels, then either keeps the stored state (car inside its window) or reruns the wheel steps on a scratch copy and blends it back, for the whole car or wheel by wheel.
-   Remaining difference: loop.c hoists the -1 of the wheel loop's else arm into a sixth saved register (retail loads it in the branch slot), and retail holds the probe point's address in s2 from the prologue; the rest follows from those. */
+   WHAT IT DOES: The per frame physics step of one car: finds the ground polygon and the course position under it, fits the wheels and the body to the road or to the ground polygons, and blends in the run-off where the car or one of its wheels is over the road's edge.
+   HOW: within 4 of the road's edges the car runs on the road (mode 0), else on the polygons (mode 2). A car on the road whose body is past an edge is worked out a second time on the polygons in a scratch state and blended (mode 1); otherwise each wheel past an edge is done so alone, and the others lose their segment.
+   WAITS: no
+   entry: p (car, moved to its new position); exit: p body, wheels, lap and course step written */
 extern "C" void CarPhysicsStep(CarPhys *p)
 {
     p->courseStep = p->courseT;
@@ -2968,22 +2993,18 @@ extern "C" void CarPhysicsStep(CarPhys *p)
     SaveCourseAndHeight(p);
     WrapAngleSplitTurn(&p->heading);
     CarPhysWork w;
-    char *b = (char *)&g_mapManager;
-    PolySet *s = (PolySet *)(b + ROAD_SET);
-    char *ar = b + COURSE_AREAS;
-    GroundPt pt;
-    pt.x = p->posX;
-    pt.y = p->posY;
-    pt.z = p->posZ;
-    pt.w = 1.0f;
+    PolySet *set = g_mapManager.Road();
+    CourseAreas *areas = g_mapManager.Areas();
+    Vec4 pt;
+    pt.Set(p->posX, p->posY, p->posZ, 1.0f);
     if (p->checkHeight)
-        p->polyId = PolySetFindNearestTriangle(s, &pt);
+        p->polyId = PolySetFindNearestTriangle(set, &pt);
     else
-        p->polyId = PolySetFindTriangle(s, &pt);
-    p->surface = LookupStepTable(s, &p->polyId);
+        p->polyId = PolySetFindTriangle(set, &pt);
+    p->surface = LookupStepTable(set, &p->polyId);
     FollowWheelSegments(p);
-    float d = p->edgeLo + -4.0f;
-    if (d <= p->lateral && p->lateral <= p->edgeHi + 4.0f) {
+    float inner = p->edgeLo + -4.0f;
+    if (inner <= p->lateral && p->lateral <= p->edgeHi + 4.0f) {
         p->mode = 0;
         w.posX = p->posX;
         w.posZ = p->posZ;
@@ -3007,21 +3028,11 @@ extern "C" void CarPhysicsStep(CarPhys *p)
     if (p->mode == 0) {
         if (p->lateral < p->edgeLo + -0.0f || p->edgeHi + 0.0f < p->lateral) {
             p->mode = 1;
-            {
-                int i;
-                unsigned short *d, *q;
-                i = 0;
-                d = (unsigned short *)PH(&w, ROW_SEG);
-                w.segment = p->segment;
-                q = (unsigned short *)PH(p, ROW_SEG);
-                for (; i < 4; i++) {
-                    unsigned short h = *q++;
-                    float u = PF(p, ROW_OX)[i];
-                    float t = PF(p, ROW_OZ)[i];
-                    PF(&w, ROW_OX)[i] = u;
-                    *d++ = h;
-                    PF(&w, ROW_OZ)[i] = t;
-                }
+            w.segment = p->segment;
+            for (int k = 0; k < 4; k++) {
+                w.ox[k] = p->ox[k];
+                w.oz[k] = p->oz[k];
+                w.seg[k] = p->seg[k];
             }
             w.frontDist = p->frontDist;
             w.rearDist = p->rearDist;
@@ -3032,41 +3043,31 @@ extern "C" void CarPhysicsStep(CarPhys *p)
             BlendBodyOverEdge(p, &w);
         } else {
             if ((unsigned short)p->polyId == 0xffff) {
-                PolySet *ps = (PolySet *)(ar + (RUNOFF_SET - COURSE_AREAS));
+                set = &areas->runOff;
                 if (p->checkHeight)
-                    p->polyId = PolySetFindNearestTriangle(ps, &pt);
+                    p->polyId = PolySetFindNearestTriangle(set, &pt);
                 else
-                    p->polyId = PolySetFindTriangle(ps, &pt);
-                p->surface = LookupStepTable(ps, &p->polyId);
+                    p->polyId = PolySetFindTriangle(set, &pt);
+                p->surface = LookupStepTable(set, &p->polyId);
             }
             p->segment = -1;
             for (int i = 0; i < 4; i++) {
-                if (PF(p, ROW_LAT)[i] < PF(p, ROW_LIM_LO)[i] + -0.0f || PF(p, ROW_LIM_HI)[i] + 0.0f < PF(p, ROW_LAT)[i]) {
-                    {
-                        int j;
-                        unsigned short *d, *q;
-                        j = 0;
-                        d = (unsigned short *)PH(&w, ROW_SEG);
-                        w.segment = p->segment;
-                        q = (unsigned short *)PH(p, ROW_SEG);
-                        for (; j < 4; j++) {
-                            unsigned short h = *q++;
-                            float u = PF(p, ROW_OX)[j];
-                            float t = PF(p, ROW_OZ)[j];
-                            PF(&w, ROW_OX)[j] = u;
-                            *d++ = h;
-                            PF(&w, ROW_OZ)[j] = t;
-                        }
+                if (p->lat[i] < p->limLo[i] + -0.0f || p->limHi[i] + 0.0f < p->lat[i]) {
+                    w.segment = p->segment;
+                    for (int k = 0; k < 4; k++) {
+                        w.ox[k] = p->ox[k];
+                        w.oz[k] = p->oz[k];
+                        w.seg[k] = p->seg[k];
                     }
-                    PI(p, ROW_STATE)[i] = 1;
                     w.frontDist = p->frontDist;
                     w.rearDist = p->rearDist;
+                    p->state[i] = 1;
                     FollowOneWheelSegment(&w, i);
                     SetOneWheelPolyHeight(&w, i);
                     FitOneWheelToPolygons(&w, i);
                     BlendOneWheel(p, &w, i);
                 } else {
-                    PH(p, ROW_SEG)[i] = -1;
+                    p->seg[i] = 0xffff;
                 }
             }
         }
@@ -3076,28 +3077,26 @@ extern "C" void CarPhysicsStep(CarPhys *p)
 }
 
 /* @draft 0x0a7eac us CarPhysicsPlacedStep
-   WHAT IT DOES: The physics step used when the car is placed on the track: stores the previous height, looks the car up on the track (mode 2 when that fails), probes the wheels with the probe matching the old mode, then either keeps the state (car within 3 of its window) or reruns the wheel steps on a scratch copy and blends it back, for the whole car or wheel by wheel.
-   Remaining difference: as in CarPhysicsStep, the second loop pass hoists the wheel loop's -1 into a sixth saved register (retail: -fno-rerun-loop-opt-like behaviour for this loop, but that flag breaks three exact functions of the file); retail also keeps the two window margins in $f2/$f3 and copies them into $f20/$f21 at the loop. */
+   WHAT IT DOES: The physics step of a car that may have been put down anywhere: as CarPhysicsStep, but the car is on the road when a road polygon lies under it, and its course points are searched for afresh when it was off the road before.
+   HOW: no surface under the car means mode 2 and the ground polygons; else the road (mode 0), with the blend over the edge starting 3 outside it, for the whole car (mode 1) or wheel by wheel.
+   WAITS: no
+   entry: p (car, at its new position, mode of the last step); exit: p body, wheels, lap and course step written */
 extern "C" void CarPhysicsPlacedStep(CarPhys *p)
 {
-    int mode = p->mode;
     p->courseStep = p->courseT;
     p->lateralStep = p->lateral;
+    int oldMode = p->mode;
     SaveCourseAndHeight(p);
     WrapAngleSplitTurn(&p->heading);
     CarPhysWork w;
-    char *b = (char *)&g_mapManager;
-    PolySet *s = (PolySet *)(b + ROAD_SET);
-    GroundPt pt;
-    pt.x = p->posX;
-    pt.y = p->posY;
-    pt.z = p->posZ;
-    pt.w = 1.0f;
+    PolySet *set = g_mapManager.Road();
+    Vec4 pt;
+    pt.Set(p->posX, p->posY, p->posZ, 1.0f);
     if (p->checkHeight)
-        p->polyId = PolySetFindNearestTriangle(s, &pt);
+        p->polyId = PolySetFindNearestTriangle(set, &pt);
     else
-        p->polyId = PolySetFindTriangle(s, &pt);
-    p->surface = LookupStepTable(s, &p->polyId);
+        p->polyId = PolySetFindTriangle(set, &pt);
+    p->surface = LookupStepTable(set, &p->polyId);
     if (p->surface < 0) {
         p->mode = 2;
         FollowWheelSegments(p);
@@ -3113,7 +3112,7 @@ extern "C" void CarPhysicsPlacedStep(CarPhys *p)
         w.courseT = p->prevCourse;
         w.checkHeight = p->checkHeight;
         SaveCourseAndHeight(&w);
-        if (mode < 2)
+        if (oldMode < 2)
             LocateWheelPoints(p);
         else
             SearchWheelPoints(p);
@@ -3124,25 +3123,13 @@ extern "C" void CarPhysicsPlacedStep(CarPhys *p)
         p->roadCourse = p->courseT;
     }
     if (p->mode == 0) {
-        float lo = -3.0f;
-        float hi = 3.0f;
-        if (p->lateral < p->edgeLo + lo || p->edgeHi + hi < p->lateral) {
+        if (p->lateral < p->edgeLo + -3.0f || p->edgeHi + 3.0f < p->lateral) {
             p->mode = 1;
-            {
-                int i;
-                unsigned short *d, *q;
-                i = 0;
-                d = (unsigned short *)PH(&w, ROW_SEG);
-                w.segment = p->segment;
-                q = (unsigned short *)PH(p, ROW_SEG);
-                for (; i < 4; i++) {
-                    unsigned short h = *q++;
-                    float u = PF(p, ROW_OX)[i];
-                    float t = PF(p, ROW_OZ)[i];
-                    PF(&w, ROW_OX)[i] = u;
-                    *d++ = h;
-                    PF(&w, ROW_OZ)[i] = t;
-                }
+            w.segment = p->segment;
+            for (int k = 0; k < 4; k++) {
+                w.ox[k] = p->ox[k];
+                w.oz[k] = p->oz[k];
+                w.seg[k] = p->seg[k];
             }
             w.frontDist = p->frontDist;
             w.rearDist = p->rearDist;
@@ -3154,32 +3141,22 @@ extern "C" void CarPhysicsPlacedStep(CarPhys *p)
         } else {
             p->segment = -1;
             for (int i = 0; i < 4; i++) {
-                if (PF(p, ROW_LAT)[i] < PF(p, ROW_LIM_LO)[i] + lo || PF(p, ROW_LIM_HI)[i] + hi < PF(p, ROW_LAT)[i]) {
-                    {
-                        int j;
-                        unsigned short *d, *q;
-                        j = 0;
-                        d = (unsigned short *)PH(&w, ROW_SEG);
-                        w.segment = p->segment;
-                        q = (unsigned short *)PH(p, ROW_SEG);
-                        for (; j < 4; j++) {
-                            unsigned short h = *q++;
-                            float u = PF(p, ROW_OX)[j];
-                            float t = PF(p, ROW_OZ)[j];
-                            PF(&w, ROW_OX)[j] = u;
-                            *d++ = h;
-                            PF(&w, ROW_OZ)[j] = t;
-                        }
+                if (p->lat[i] < p->limLo[i] + -3.0f || p->limHi[i] + 3.0f < p->lat[i]) {
+                    w.segment = p->segment;
+                    for (int k = 0; k < 4; k++) {
+                        w.ox[k] = p->ox[k];
+                        w.oz[k] = p->oz[k];
+                        w.seg[k] = p->seg[k];
                     }
-                    PI(p, ROW_STATE)[i] = 1;
                     w.frontDist = p->frontDist;
                     w.rearDist = p->rearDist;
+                    p->state[i] = 1;
                     FollowOneWheelSegment(&w, i);
                     SetOneWheelPolyHeight(&w, i);
                     FitOneWheelToPolygons(&w, i);
                     BlendOneWheel(p, &w, i);
                 } else {
-                    PH(p, ROW_SEG)[i] = -1;
+                    p->seg[i] = 0xffff;
                 }
             }
         }
@@ -3189,8 +3166,10 @@ extern "C" void CarPhysicsPlacedStep(CarPhys *p)
 }
 
 /* @draft 0x0a7b60 us GroupStepBlendOffRoad
-   WHAT IT DOES: When the car is in mode 0, rebuilds a scratch copy from the stored previous state and either reruns the whole-car wheel steps on it (car outside its window) or, after looking the stored position up on the track if the car has no track piece, reruns and blends the wheels outside their own windows one by one.
-   Remaining difference: as in CarPhysicsStep: the rerun loop pass moves the wheel loop's -1 out of the loop (its first pass finds the move "not desirable", and retail's loop evidently stayed that way), costing a sixth saved register. */
+   WHAT IT DOES: The last part of the step when the cars are stepped as a group: for a car on the road (mode 0), blends in the run-off where the body or a wheel is over the road's edge.
+   HOW: as the end of CarPhysicsStep, with the scratch state and the query point made from the body as the step found it (the saved fields).
+   WAITS: no
+   entry: p (car, fitted to the road); exit: p body or wheels blended, mode 1 if the body is over the edge */
 extern "C" void GroupStepBlendOffRoad(CarPhys *p)
 {
     if (p->mode != 0)
@@ -3205,21 +3184,11 @@ extern "C" void GroupStepBlendOffRoad(CarPhys *p)
     SaveCourseAndHeight(&w);
     if (p->lateral < p->edgeLo + -0.0f || p->edgeHi + 0.0f < p->lateral) {
         p->mode = 1;
-        {
-            int i;
-            unsigned short *d, *q;
-            i = 0;
-            d = (unsigned short *)PH(&w, ROW_SEG);
-            w.segment = p->segment;
-            q = (unsigned short *)PH(p, ROW_SEG);
-            for (; i < 4; i++) {
-                unsigned short h = *q++;
-                float u = PF(p, ROW_OX)[i];
-                float t = PF(p, ROW_OZ)[i];
-                PF(&w, ROW_OX)[i] = u;
-                *d++ = h;
-                PF(&w, ROW_OZ)[i] = t;
-            }
+        w.segment = p->segment;
+        for (int k = 0; k < 4; k++) {
+            w.ox[k] = p->ox[k];
+            w.oz[k] = p->oz[k];
+            w.seg[k] = p->seg[k];
         }
         w.frontDist = p->frontDist;
         w.rearDist = p->rearDist;
@@ -3230,56 +3199,45 @@ extern "C" void GroupStepBlendOffRoad(CarPhys *p)
         BlendBodyOverEdge(p, &w);
     } else {
         if ((unsigned short)p->polyId == 0xffff) {
-            PolySet *ps = (PolySet *)((char *)&g_mapManager + RUNOFF_SET);
-            GroundPt pt;
-            pt.x = p->savedX;
-            pt.y = p->savedY;
-            pt.z = p->savedZ;
-            pt.w = 1.0f;
+            PolySet *set = g_mapManager.RunOff();
+            Vec4 pt;
+            pt.Set(p->savedX, p->savedY, p->savedZ, 1.0f);
             if (p->checkHeight)
-                p->polyId = PolySetFindNearestTriangle(ps, &pt);
+                p->polyId = PolySetFindNearestTriangle(set, &pt);
             else
-                p->polyId = PolySetFindTriangle(ps, &pt);
-            p->surface = LookupStepTable(ps, &p->polyId);
+                p->polyId = PolySetFindTriangle(set, &pt);
+            p->surface = LookupStepTable(set, &p->polyId);
         }
         p->segment = -1;
         for (int i = 0; i < 4; i++) {
-            if (PF(p, ROW_LAT)[i] < PF(p, ROW_LIM_LO)[i] + -0.0f || PF(p, ROW_LIM_HI)[i] + 0.0f < PF(p, ROW_LAT)[i]) {
-                {
-                    int j;
-                    unsigned short *d, *q;
-                    j = 0;
-                    d = (unsigned short *)PH(&w, ROW_SEG);
-                    w.segment = p->segment;
-                    q = (unsigned short *)PH(p, ROW_SEG);
-                    for (; j < 4; j++) {
-                        unsigned short h = *q++;
-                        float u = PF(p, ROW_OX)[j];
-                        float t = PF(p, ROW_OZ)[j];
-                        PF(&w, ROW_OX)[j] = u;
-                        *d++ = h;
-                        PF(&w, ROW_OZ)[j] = t;
-                    }
+            if (p->lat[i] < p->limLo[i] + -0.0f || p->limHi[i] + 0.0f < p->lat[i]) {
+                w.segment = p->segment;
+                for (int k = 0; k < 4; k++) {
+                    w.ox[k] = p->ox[k];
+                    w.oz[k] = p->oz[k];
+                    w.seg[k] = p->seg[k];
                 }
-                PI(p, ROW_STATE)[i] = 1;
                 w.frontDist = p->frontDist;
                 w.rearDist = p->rearDist;
+                p->state[i] = 1;
                 FollowOneWheelSegment(&w, i);
                 SetOneWheelPolyHeight(&w, i);
                 FitOneWheelToPolygons(&w, i);
                 BlendOneWheel(p, &w, i);
             } else {
-                PH(p, ROW_SEG)[i] = -1;
+                p->seg[i] = 0xffff;
             }
         }
     }
 }
 
 /* @draft 0x0aa204 us FindRoadPointBetween
-   WHAT IT DOES: Finds the course segment under the point pos between the course points lo and hi by bisection: tests the side of the middle point's heading line and recurses into the half that holds pos until the two points are neighbours, returning the lower point of the segment.
-   Remaining difference: one instruction: retail sets a1 to the copy of lo (sp+24) and at once
-   again to sp+40, the argument of the second course difference; here only the second is there,
-   so all that follows is one word early and a nop is added later. The stack slots are retail's. */
+   WHAT IT DOES: Finds the course segment under the point pos between the course points lo and hi, and returns its lower point.
+   HOW: by bisection: tests on which side of the middle point's heading line pos lies and searches the half that holds it until the two points are neighbours.
+   WAITS: no
+   entry: pos (x, z), lo and hi (course points); exit: returns the course point
+   Remaining difference: one instruction: retail sets a1 to the copy of lo (sp+24) in the slot of the
+   side test's branch, taken from the second arm, and at once again to sp+40 in the first arm. */
 extern "C" int FindRoadPointBetween(const float *pos, int lo, int hi)
 {
     int m = CourseWrap((CourseDiff(lo, hi) >> 1) + hi);
@@ -3288,10 +3246,11 @@ extern "C" int FindRoadPointBetween(const float *pos, int lo, int hi)
         if (CourseDiff(hi, m) < 2)
             return m;
         return FindRoadPointBetween(pos, m, hi);
+    } else {
+        if (CourseDiff(m, lo) < 2)
+            return lo;
+        return FindRoadPointBetween(pos, lo, m);
     }
-    if (CourseDiff(m, lo) < 2)
-        return lo;
-    return FindRoadPointBetween(pos, lo, m);
 }
 
 /* @draft 0x0aa748 us FollowProbeSegment
@@ -3391,41 +3350,38 @@ extern "C" void FollowProbeSegment(CarPhys *p)
         p->probeLateral = -dist;
 }
 
+/* How far past the start of segment s the position v lies along the segment's direction
+   (negative: before it). */
+static inline float cph01SegmentSide(const Vec2 &v, const RoadSegment *s)
+{
+    Vec2 d = v - Vec2(s->x, s->z);
+    return Dot(Vec2(s->dirX, s->dirZ), d);
+}
+
 /* @draft 0x0a9330 us FindProbeStart
    WHAT IT DOES: Finds the course point to start the wheel searches from when the car may have moved far: steps from the car's segment to the one that holds its position, takes the course point in the middle of that segment, walks segment by segment to the side the car is on until the middle point is past it, and bisects between the last two.
-   HOW: at most 20 segments either way for the first step, then the whole ring; the side test is CourseSide; probeStart is the middle point itself when no segment is past the car.
+   HOW: at most 20 segments either way for the first step, then the whole ring; a position is past a segment's start when the vector from the start to it points along the segment, and the side of a course point is CourseSide. probeStart is the middle point itself when no segment is past the car.
    WAITS: no
-   entry: p (car, position and segment); exit: p->probeStart
-   Remaining difference: 1440 bytes against 1448 and a frame of 240 against 208: as in
-   FollowProbeSegment the search loops keep the wrap's index address and the sum in registers
-   that retail does not use, and the locals of the search blocks take 32 bytes more. */
+   entry: p (car, position and segment); exit: p->probeStart */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();
     RoadSegment *segs = areas->segments;
     Vec2 v(p->posX, p->posZ);
     short idx = p->segment;
-    {
-        RoadSegment *s = &segs[idx];
-        Vec2 d = v - Vec2(s->x, s->z);
-        if (Dot(Vec2(s->dirX, s->dirZ), d) >= 0.0f) {
-            for (int k = 1; k < 21; k++) {
-                RoadSegment *t = &segs[SegWrap(idx + k)];
-                Vec2 e = v - Vec2(t->x, t->z);
-                if (Dot(Vec2(t->dirX, t->dirZ), e) < 0.0f) {
-                    idx = SegWrap(idx + (k - 1));
-                    break;
-                }
+    if (cph01SegmentSide(v, &segs[idx]) >= 0.0f) {
+        for (int k = 1; k < 21; k++) {
+            if (cph01SegmentSide(v, &segs[SegWrap(idx + k)]) < 0.0f) {
+                idx = SegWrap(idx + (k - 1));
+                break;
             }
-        } else {
-            for (int k = 1; k < 21; k++) {
-                int j = SegWrap(idx - k);
-                RoadSegment *t = &segs[j];
-                Vec2 e = v - Vec2(t->x, t->z);
-                if (Dot(Vec2(t->dirX, t->dirZ), e) >= 0.0f) {
-                    idx = j;
-                    break;
-                }
+        }
+    } else {
+        for (int k = 1; k < 21; k++) {
+            int j = SegWrap(idx - k);
+            if (cph01SegmentSide(v, &segs[j]) >= 0.0f) {
+                idx = j;
+                break;
             }
         }
     }
