@@ -53,6 +53,7 @@ struct Vec3 {
 
 struct Vec4 {
     float x, y, z, w;
+    float *X() { return &x; }
     float Len2() { return x * x + y * y + z * z; }
     Vec4 Plus(const Vec3 &o) const
     {
@@ -311,8 +312,7 @@ public:
     char p9220[324];
     float spinAngle;           /* 9544 */
     char p9548[180];
-    Vec3 bodyOffset;            /* 9728: body offset */
-    char p9740[4];
+    Vec4 bodyOffset;            /* 9728: body offset */
     float frontHeight;           /* 9744: front ride height */
     float rearHeight;           /* 9748: rear ride height */
     char p9752[16];
@@ -516,10 +516,11 @@ extern "C" void Matrix43To44(Mat44 *d, const Mat43p *s)
    4x4 form, then moves each wheel to its offset position (less the front or rear ride
    height) transformed by the body matrix, keeping the previous positions.
    HOW: written as the race car's own step (0x0b9644): the matrix, the point and the rotation
-   are declared first, so their stack slots come before the angles'.
-   Remaining difference (12 of 215 words, same size and registers): schedule in the two offset
-   additions: retail loads the point's x before the offset's x and y, and in the wheel loop adds
-   x and stores w later (as in 0x0b9644). */
+   are declared first, so their stack slots come before the angles'. The body offset is a vector
+   of the same type as the points: its loads then stay behind the point's.
+   Remaining difference (6 of 215 words, same size and registers): in the wheel loop retail loads
+   the point's x before the y sum and makes the x sum before the w store (as in 0x0b9644). Choosing
+   the ride height before the wheel's height is read is further away (29 words). */
 void CRidgeNetcar::PlaceWheels()
 {
     Mat43p mat;
@@ -550,7 +551,7 @@ void CRidgeNetcar::PlaceWheels()
         prevWheelPos[i] = wheelPos[i];
         Offset(v, wheelBasePos[i]);
         wheelPos[i] = v;
-        wheelPos[i].y = wheelPos[i].y - (i < 2 ? frontHeight : rearHeight);
+        wheelPos[i].y -= i < 2 ? frontHeight : rearHeight;
         Vec3SetTransformedPointMat43pWrap(&v, &mat, &wheelPos[i]);
         wheelPos[i] = v;
     }
@@ -562,32 +563,13 @@ void CRidgeNetcar::FrameSteps()
 {
 }
 
-/* @draft 0x0c21b8 us _ZN3RRP12CRidgeNetcar14BoostGaugeStepEv
+/* @implements 0x0c21b8 us _ZN3RRP12CRidgeNetcar14BoostGaugeStepEv
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling),
    started by a received boost level above 0.01 (which it consumes). Sets the speed factor,
    capped at 2.
-   DIFFERS (8 of 136 words): retail keeps the physics record in a3 (reused for the constant 3)
-   and the done flag in a1 (here a1 and t0), and stores the hold time's zero floor from f4 (here
-   sw zero). The falling factor's multiplies match: the intermediate product is add itself.
-   Cycle 2026-11-16 (-da dumps) on the sw zero: GCSE cprop replaces add (pseudo 183) with
-   0.0 in all three stores of it inside the switch (insns 53 and 195, receivedBoost; 134, boostHold);
-   cse2 then turns 53 and 195 back into reg 183 because their blocks lie on a CSE path from
-   the entry block where 183 = 0.0 is known, but not 134: case 2's block is also entered by
-   case 1's fall-through, so CSE cannot follow into it. Retail keeps f4 there, so in retail
-   either cprop did not reach 134 (add killed on some path into case 2) or cse2 knew 183 = 0
-   in case 2's block. No source shape found that does either without changing other code;
-   no change made.
-   Cycle 2026-11-16 (-dGt dumps, Mycar): gcse makes exactly one const prop, insn 149 (the case
-   2 store). cse2 cannot undo it in any switch form: label 123 (case 2) has 2 uses (dispatch
-   jump 242, case 1's skip 106) and cse_basic_block only runs past a label whose remaining
-   uses are 0, while follow-jumps needs a 1-use label after a barrier. Retail's c.le.s/swc1
-   both read f4, the register add holds live across the switch, so retail's store read add's
-   pseudo after gcse: either no gcse cprop in this TU (flags) or a non-const set of add on a
-   path into case 2, which retail's code has no room for. Volatile boostHold is ruled out
-   (retail compares the subtracted value without a reload). No source change made; the
-   -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
-   (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
-   out for these files. */
+   HOW: the step of the hold time is written in both the rising and the holding case: the
+   compiler joins the two after registers are given out, so the flag counts one more use and the
+   zero of the hold time stays in the factor's register. */
 void CRidgeNetcar::BoostGaugeStep()
 {
     Phys *p = &phys;
@@ -611,6 +593,12 @@ void CRidgeNetcar::BoostGaugeStep()
             boostLevel = boostMax;
             boostState = 2;
         }
+        boostHold -= boostHoldStep;
+        if (boostHold <= add) {
+            done = 1;
+            boostHold = add;
+        }
+        break;
     case 2:
         boostHold -= boostHoldStep;
         if (boostHold <= add) {
@@ -685,7 +673,7 @@ void CRidgeNetcar::TimeScaleStep()
     StepBoostAndTimeScale();
 }
 
-/* @draft 0x0c24e8 us _ZN3RRP12CRidgeNetcar18ApplyReceivedStateEv
+/* @implements 0x0c24e8 us _ZN3RRP12CRidgeNetcar18ApplyReceivedStateEv
    WHAT IT DOES: Applies the received state to the car: sets the brake and throttle input
    bits from the received levels, takes the received position (scaled by 1/1000, y and z
    flipped) and moves it into the body, derives the velocity from the previous position (per
@@ -693,9 +681,7 @@ void CRidgeNetcar::TimeScaleStep()
    heading, sets the steering input from the change of the yaw, keeps the previous
    orientation, runs the input step and feeds the engine sound.
    HOW: Vec3ScaleSelf and WrapAngleSplitTurn return their argument, so the words read right after
-   them go to v1 first.
-   DIFFERS (2 of 207 words): retail loads the yaw argument one instruction before the address of
-   the velocity's x, here after it. */
+   them go to v1 first. */
 void CRidgeNetcar::ApplyReceivedState()
 {
     Phys *p = &phys;
@@ -737,7 +723,7 @@ void CRidgeNetcar::ApplyReceivedState()
     up = t;
     p->speed = Vec3LengthInl(&p->worldVel);
     p->localVel = p->worldVel;
-    Rotate2D(r.y, &p->localVel.z, &p->localVel.x);
+    Rotate2D(r.y, &p->localVel.z, p->localVel.X());
     p->slipAngle = -Atan2Poly(p->localVel.x, p->localVel.z);
     CarSpeedCurveFollow(f, p->speed, p->localVel.z);
     Angle b;

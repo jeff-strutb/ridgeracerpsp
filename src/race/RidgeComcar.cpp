@@ -29,6 +29,16 @@ void Vec3SubInl(Vec4 *out, Vec4 *a, Vec4 *b);
 float Vec3LengthInl(Vec4 *v);
 }
 
+/* An angle wrapped when it is made from a value. */
+struct WrappedAngle {
+    Angle v;
+    WrappedAngle(float x)
+    {
+        v.a = x;
+        WrapAngleSplitTurn(&v);
+    }
+};
+
 struct Mat34 {
     float m[3][4];
     Mat34 &SetIdentity() __asm__("_ZN5Mat3411SetIdentityEv");
@@ -128,7 +138,7 @@ struct Phys {
     float m440;
     float m444;
     float m448;
-    int m452;
+    float m452;
     float m456;            /* 456 */
     char p460[12];
     int courseDistance;              /* 472: distance in 1/100 */
@@ -329,8 +339,8 @@ public:
     char p10088[28];
     CourseLine *courseLine;    /* 10116: the course line */
     int m10120;
-    int m10124;
-    int m10128;
+    float m10124;
+    float m10128;
     int m10132;
     int m10136;
     int m10140;
@@ -402,19 +412,13 @@ void CRidgeComcar::UpdateDirection()
     SetDir(phys.cur.heading, v.x, v.z);
 }
 
-/* @draft 0x0c0984 us _ZN3RRP12CRidgeComcar14SetupFromTableEiP6CarRow
+/* @implements 0x0c0984 us _ZN3RRP12CRidgeComcar14SetupFromTableEiP6CarRow
    WHAT IT DOES: Sets the car up from row i of a car table: clears the physics record, loads
    the row's parameters, keeps them, takes the start heading from the direction vector,
    computes the heading a quarter turn on (wrapped into -pi..pi), and starts the driving
    record (gear, speeds, lane offset) and the course follower.
-   DIFFERS (11 of 110 words): scheduling only: retail loads the heading word into v1 and stores
-   it after the quarter-turn constant's load, and interleaves the ra/s5 restores with the last stores.
-   2026-11-16 diagnosis (no edit): sched1 leaves lui LC4 / lw word / lwc1 LC4 / addiu a0 / sw
-   word, which is exactly retail's order with word = v1; but lreg (update_equiv_regs) then moves
-   the set-once, used-once pseudos 201 (lw of a) and 205/207 (the 1.5707964 load) down to their
-   uses (insns 266, 265/264), so their lives no longer overlap and both get v0. Retail's pseudos
-   were not moved; what blocks the move there is not yet known (not the source order). The
-   epilogue interleave (lw ra/s5 between sw 10124/10128) is a separate sched2 tie, not studied. */
+   HOW: the angles are made with a class that wraps the value; +10124 and +10128 are floats, so
+   their clears stay behind the follower's 1.0. */
 void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
 {
     Phys *p = &phys;
@@ -427,18 +431,13 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
     d->paramInUse = prm;
     d->m152 = r->m392;
     d->m80 = 2.0f;
-    Angle a;
-    a.a = heading;
-    WrapAngleSplitTurn(&a);
-    *(Angle *)&phys.cur.heading = a;
-    Angle b;
-    b.a = phys.cur.heading + 1.5707964f;
-    WrapAngleSplitTurn(&b);
-    d->targetHeading = b.a;
-    if (3.1415927f < b.a)
-        d->targetHeading = b.a - 6.2831855f;
-    else if (b.a < -3.1415927f)
-        d->targetHeading = b.a + 6.2831855f;
+    *(WrappedAngle *)&phys.cur.heading = WrappedAngle(heading);
+    WrappedAngle across(phys.cur.heading + 1.5707964f);
+    d->targetHeading = across.v.a;
+    if (3.1415927f < across.v.a)
+        d->targetHeading = across.v.a - 6.2831855f;
+    else if (across.v.a < -3.1415927f)
+        d->targetHeading = across.v.a + 6.2831855f;
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
@@ -448,8 +447,8 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
     g_comcarCatchUp = 0;
     d->m576 = l->m128 + g * 3000.0f;
     f->m24 = 1.0f;
-    m10124 = 0;
-    m10128 = 0;
+    m10124 = 0.0f;
+    m10128 = 0.0f;
     m10132 = 0;
 }
 
@@ -457,10 +456,9 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
    WHAT IT DOES: Sets the car up from a spec record: as the table setup, with the parameter
    block copied into the car, the start heading taken from the course areas at the car's
    start position, and the target and lap counters reset.
-   DIFFERS: register allocation: retail keeps the physics record in s2, reuses the spec's s0
-   for the constant 1 and the lane in s1 (here s1, s2, s0), plus the heading copy schedule of
-   0x0c0984. 2026-11-16 (23 -> 20 words): the counters are cleared 10124, 10128, 10132 in
-   source (sched2 issues the last one first), giving retail's 10132, 10124, 10128. */
+   DIFFERS (15 of 113 words, registers only): retail keeps the physics record in s2, the constant
+   1 in s0 and the lane in s1 (here s1, s2, s0): there the 1 is given its register before the
+   lane, so its life is shorter or it has one more use. */
 void CRidgeComcar::SetupFromSpec(Spec *s)
 {
     Phys *p = &phys;
@@ -472,18 +470,13 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     d->m152 = 0.0f;
     d->m80 = 2.0f;
     spec = s;
-    Angle a;
-    a.a = g_mapManager.Areas()->GetPointHeading((int)startDist);
-    WrapAngleSplitTurn(&a);
-    *(Angle *)&phys.cur.heading = a;
-    Angle b;
-    b.a = phys.cur.heading + 1.5707964f;
-    WrapAngleSplitTurn(&b);
-    d->targetHeading = b.a;
-    if (3.1415927f < b.a)
-        d->targetHeading = b.a - 6.2831855f;
-    else if (b.a < -3.1415927f)
-        d->targetHeading = b.a + 6.2831855f;
+    *(WrappedAngle *)&phys.cur.heading = WrappedAngle(g_mapManager.Areas()->GetPointHeading((int)startDist));
+    WrappedAngle across(phys.cur.heading + 1.5707964f);
+    d->targetHeading = across.v.a;
+    if (3.1415927f < across.v.a)
+        d->targetHeading = across.v.a - 6.2831855f;
+    else if (across.v.a < -3.1415927f)
+        d->targetHeading = across.v.a + 6.2831855f;
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
@@ -495,8 +488,8 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     d->m576 = l->m128 + g * 3000.0f;
     m10136 = -1;
     f->m24 = 1.0f;
-    m10124 = 0;
-    m10128 = 0;
+    m10124 = 0.0f;
+    m10128 = 0.0f;
     m10132 = 0;
 }
 
@@ -537,29 +530,12 @@ void CRidgeComcar::FrameSteps()
     RidgeCarIntegrate(this);
 }
 
-/* @draft 0x0c0edc us _ZN3RRP12CRidgeComcar14BoostGaugeStepEv
+/* @implements 0x0c0edc us _ZN3RRP12CRidgeComcar14BoostGaugeStepEv
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling): the
    computer car boosts whenever its boost input is set. Sets the speed factor, capped at 2.
-   DIFFERS: one word: retail stores the hold time's zero floor from f4 (add's register); this
-   build stores sw zero. (The falling factor's multiplies now match: the intermediate product
-   is add itself, `add = ...; add *= boostFallScale;`, a global pseudo local-alloc cannot tie a
-   temporary into, so both mul.s write f4.) If-chains and declaration orders do not fix the
-   store.
-   Deciding pass for the store: gcse's GLOBAL CONST-PROP replaces add with 0.0 in the case 2
-   store (the -dG dump says so); retail's store keeps the register, so in retail add's zero
-   set was not an available constant set at case 2 (cprop only records a reg = const set whose
-   reg is not set again later in the same block).
-   Cycle 2026-11-16 (-dGt dumps, Mycar): gcse makes exactly one const prop, insn 149 (the case
-   2 store). cse2 cannot undo it in any switch form: label 123 (case 2) has 2 uses (dispatch
-   jump 242, case 1's skip 106) and cse_basic_block only runs past a label whose remaining
-   uses are 0, while follow-jumps needs a 1-use label after a barrier. Retail's c.le.s/swc1
-   both read f4, the register add holds live across the switch, so retail's store read add's
-   pseudo after gcse: either no gcse cprop in this TU (flags) or a non-const set of add on a
-   path into case 2, which retail's code has no room for. Volatile boostHold is ruled out
-   (retail compares the subtracted value without a reload). No source change made; the
-   -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
-   (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
-   out for these files. */
+   HOW: the step of the hold time is written in both the rising and the holding case: the
+   compiler joins the two after registers are given out, so the flag counts one more use and the
+   zero of the hold time stays in the factor's register. */
 void CRidgeComcar::BoostGaugeStep()
 {
     Phys *p = &phys;
@@ -582,6 +558,12 @@ void CRidgeComcar::BoostGaugeStep()
             boostLevel = boostMax;
             boostState = 2;
         }
+        boostHold -= boostHoldStep;
+        if (boostHold <= add) {
+            done = 1;
+            boostHold = add;
+        }
+        break;
     case 2:
         boostHold -= boostHoldStep;
         if (boostHold <= add) {
@@ -840,16 +822,14 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
     p->speed = Vec3LengthInl(&p->worldVel);
 }
 
-/* @draft 0x0c1860 us _ZN3RRP12CRidgeComcar11TrackCourseEv
+/* @implements 0x0c1860 us _ZN3RRP12CRidgeComcar11TrackCourseEv
    WHAT IT DOES: Tracks the car along the course: when the course section changed, adds the
    section step (102 per section, wrapped around the lap) to the distance and the absolute
    change to the total distance (capped at 2e9); then splits the position along the course
    into its fraction and scaled forms, keeps the previous scaled distance, sets the speed along
    the course per second, and runs the direction vector step.
    HOW: the section count is read as a volatile int: combine does not fold an address into a
-   volatile load, so the areas' address keeps its own +12240 and the load its +8.
-   Remaining difference (30 of 97 words, same size): only the tail after the section part: retail
-   clears +452 before the float +456 and holds the course distance in f0, here f1. */
+   volatile load, so the areas' address keeps its own +12240 and the load its +8. */
 void CRidgeComcar::TrackCourse()
 {
     Phys *p = &phys;
@@ -874,15 +854,16 @@ void CRidgeComcar::TrackCourse()
             p->m496 = p->courseDistance;
         }
     }
-    p->m452 = 0;
+    p->m452 = 0.0f;
     p->m456 = 0.0f;
-    float f = courseDist - (int)courseDist;
+    float share = courseDist - (float)(int)courseDist;
     p->m488 = p->m484;
-    p->m448 = f;
-    p->m440 = f * 1.024f;
-    p->m476 = p->m440;
+    p->m448 = share;
+    float metres = share * 1.024f;
     p->m444 = courseSide * 1.024f;
-    p->m484 = p->courseDistance + (int)(p->m440 * 100.0f);
+    p->m440 = metres;
+    p->m476 = metres;
+    p->m484 = p->courseDistance + (int)(metres * 100.0f);
     p->m480 = (int)(courseDist * 100.0f);
     p->m1100 = (courseDist - prevCourseDist) / 0.016666668f;
     UpdateDirection();

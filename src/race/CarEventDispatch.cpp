@@ -3,27 +3,35 @@
    hit one, the contact is kept in the car and in the global body record, and the car's
    direction and velocity are turned along the wall. */
 
-/* A float and the word it is copied as. */
+/* A vector on a 16-byte boundary. Its parts are an array: two parts reached through different
+   pointers may be the same one to the compiler, which keeps their stores in order. */
+enum { VX, VY, VZ, VW };
 struct Vec4 {
-    float x, y, z, w;
+    float v[4];
     Vec4() {}
-    Vec4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
-    Vec4 operator-() const { return Vec4(-x, -y, -z, 1.0f); }
+    Vec4(float a, float b, float c, float d)
+    {
+        v[VX] = a;
+        v[VY] = b;
+        v[VZ] = c;
+        v[VW] = d;
+    }
+    Vec4 operator-() const { return Vec4(-v[VX], -v[VY], -v[VZ], 1.0f); }
     void Set(float a, float b, float c, float d)
     {
-        x = a;
-        y = b;
-        z = c;
-        w = d;
+        v[VX] = a;
+        v[VY] = b;
+        v[VZ] = c;
+        v[VW] = d;
     }
-    /* Turns y and z round: the course data has them the other way up. */
-    void Flip()
+    /* Sets y and z, for turning them round: the course data has them the other way up. */
+    void SetYZ1(float b, float c)
     {
-        y = -y;
-        z = -z;
-        w = 1.0f;
+        v[VY] = b;
+        v[VZ] = c;
+        v[VW] = 1.0f;
     }
-};
+} __attribute__((aligned(16)));
 
 union Angle;
 extern "C" Angle *WrapAngleSplitTurn(Angle *a);
@@ -45,7 +53,11 @@ struct Mat34 {
 struct Placement {
     Mat34 r;
     Vec4 pos;
-    void SetPos(Vec4 p) { pos = p; }
+    void SetPos(Vec4 p)
+    {
+        Vec4 *row = &pos;
+        *row = p;
+    }
 };
 
 struct PlaneList;
@@ -59,14 +71,20 @@ public:
 struct MapManager {
     char m0[12240];
     CourseAreas areas;
+    CourseAreas *Areas() { return &areas; }
 };
 
 /* The physics record of a car (+5792). */
 struct CarPhys {
     Vec4 pos;       /* 0 */
-    char m16[16];
+    float pitch;    /* 16 */
+    float heading;  /* 20 */
+    float roll;
+    float m28;
     Vec4 lastPos;   /* 32 */
-    char m48[144];
+    float lastPitch;    /* 48 */
+    float lastHeading;  /* 52 */
+    char m56[136];
     Vec4 velocity;  /* 192 */
     char m208[220];
     int m428;
@@ -118,6 +136,8 @@ struct BodyContact {
     Mat34 rot;      /* 272 */
     char m320[48];
     Vec4 velocity;  /* 368 */
+    Vec4 Pos() const { return m0; }
+    Placement Place() const { return place; }
 };
 
 struct BodyRecord {
@@ -131,7 +151,7 @@ extern MapManager g_mapManager;
 extern "C" {
 float sqrtf(float);
 float Atan2Poly(float y, float x);
-void Vec3ScaleSelf(Vec4 *v, float s);
+Vec4 *Vec3ScaleSelf(Vec4 *v, float s);
 void Vec3AddSelf(Vec4 *d, const Vec4 *a);
 void Vec3NormalizeSelf(Vec4 *v);
 Vec4 Vec3AddInl(const Vec4 &a, const Vec4 &b);
@@ -144,7 +164,7 @@ Vec4 Vec3TransformM100(const Mat34 &m, const Vec4 &v);
 /* The planes of a course area near a point, and the outline test against them
    (src/race/TrackGeometry.cpp). */
 int CollectPlanes(PlaneList *list, int area, float x, float z);
-extern "C" int f_0b2f18(PlaneList *list, const Vec4 *to, const Vec4 *from, Vec4 *out3, Vec4 *out4,
+extern "C" int PushOutlineFromWalls(PlaneList *list, const Vec4 *to, const Vec4 *from, Vec4 *out3, Vec4 *out4,
                         float *angle, float *speed, Vec4 *dir, float toAngle, float fromAngle,
                         Vec4 *endA, Vec4 *endB);
 
@@ -154,21 +174,22 @@ static inline float AsinPoly(float s)
     return Atan2Poly(s, sqrtf(1.0f - s * s));
 }
 
-/* @draft 0x0bef6c us f_0bef6c
+/* @implements 0x0bef6c us f_0bef6c
    WHAT IT DOES: Places a matrix along a direction: works out the turn and the pitch of dir,
    builds the rotation from them and stores it, with the opposite of pos as the position row,
    in place. All three are by-value copies, so nothing reaches the caller (the function is a
    leftover; its first argument is not used).
+   HOW: the rotation is declared after the opposite position is made, so the temporary of that
+   expression takes the stack slot between the two.
    WAITS: no
-   entry: list, dir, pos, place (by value); exit: none
-   Remaining difference: 544 of 548 bytes, 38 of 137 words; the cause was not looked for. */
+   entry: list, dir, pos, place (by value); exit: none */
 extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
 {
-    float yaw = -Atan2Poly(dir.x, dir.z);
-    float pitch = Atan2Poly(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
+    float yaw = -Atan2Poly(dir.v[VX], dir.v[VZ]);
+    float pitch = Atan2Poly(dir.v[VY], sqrtf(dir.v[VX] * dir.v[VX] + dir.v[VZ] * dir.v[VZ]));
     Vec4 back;
-    Mat34 rot;
     back = -pos;
+    Mat34 rot;
     rot.SetIdentity();
     rot.RotatePlane(Angle(yaw), 2, 0);
     rot.RotatePlane(Angle(pitch), 1, 2);
@@ -184,10 +205,14 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
    wall's normal go to the global body record, and the car's velocity is turned into the wall's
    frame, damped along the wall, made to leave it, turned back, and the correction is added to
    the car's position.
+   HOW: vectors are arrays of four on a 16-byte boundary; y and z are turned by SetYZ1 at the call
+   site; the position and the placement go to f_0bef6c as copies.
    WAITS: no
    entry: the event list, the car; exit: none
-   Remaining difference: not known. This rewrite has not been graded: its tag did not
-   carry the function's name in the one grade run. The draft before it was 1760 of 1784 bytes. */
+   Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
+   the third copy and loads them back (four instructions, gone here), and stores the contact's
+   values nearly in source order; here they come mixed. The registers after that follow: retail
+   has the edge pointer in s2 and the sum in s7, here the address of slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = D_2456d0;
@@ -203,73 +228,74 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
     CollectPlanes(walls, mo->area, mo->x, mo->z);
 
     Vec4 to = ph->pos;
+    to.SetYZ1(-to.v[VY], -to.v[VZ]);
     Vec4 from = ph->lastPos;
-    float toAngle = ph->pos.y;
-    float fromAngle = ph->lastPos.y;
+    float toAngle = car->phys.heading;
+    float fromAngle = car->phys.lastHeading;
     Vec4 push, slide, dir, endA, endB, up, out;
     float angle, speed;
-    to.Flip();
     Vec3ScaleSelf(&to, 1000.0f);
-    from.Flip();
+    from.SetYZ1(-from.v[VY], -from.v[VZ]);
     Vec3ScaleSelf(&from, 1000.0f);
-    int kind = f_0b2f18(walls, &to, &from, &push, &slide, &angle, &speed, &dir, toAngle, fromAngle,
-                        &endA, &endB);
+    int kind = PushOutlineFromWalls(walls, &to, &from, &push, &slide, &angle, &speed, &dir, toAngle,
+                                    fromAngle, &endA, &endB);
 
     out.Set(0.0f, 0.0f, 0.0f, 0.0f);
     car->m1896 = 0.0f;
     car->m1872 = out;
     car->m1856 = out;
     car->m1900 = 0.0f;
-    out.z = 0.0f;
-    out.w = 0.0f;
+    out.v[VZ] = 0.0f;
+    out.v[VW] = 0.0f;
     car->m1904 = out;
     car->hitKind = 0;
-    if (kind == 0)
-        return;
+    if (kind != 0) {
+        car->m1896 = angle;
+        car->m1872 = push;
+        car->m1856 = slide;
+        car->m1900 = speed;
+        car->m1904 = dir;
+        ph->hitWall = 1;
+        car->hitKind = kind;
+        endB.v[VY] = endA.v[VY] =
+            g_mapManager.Areas()->GetGroundHeightAndNormal(endA.v[VX], endA.v[VZ], &up);
+        push.SetYZ1(-push.v[VY], -push.v[VZ]);
+        Vec3ScaleSelf(&push, 0.001f);
+        slide.SetYZ1(-slide.v[VY], -slide.v[VZ]);
+        Vec3ScaleSelf(&slide, 0.001f);
+        dir.SetYZ1(-dir.v[VY], -dir.v[VZ]);
+        Vec3ScaleSelf(&dir, 0.001f);
+        endA.SetYZ1(-endA.v[VY], -endA.v[VZ]);
+        Vec3ScaleSelf(&endA, 0.001f);
+        endB.SetYZ1(-endB.v[VY], -endB.v[VZ]);
+        Vec3ScaleSelf(&endB, 0.001f);
+        up.SetYZ1(-up.v[VY], -up.v[VZ]);
 
-    car->m1896 = angle;
-    car->m1872 = push;
-    car->m1856 = slide;
-    car->m1900 = speed;
-    car->m1904 = dir;
-    ph->hitWall = 1;
-    car->hitKind = kind;
-    endA.y = endB.y = g_mapManager.areas.GetGroundHeightAndNormal(endA.x, endA.z, &up);
-    push.Flip();
-    Vec3ScaleSelf(&push, 0.001f);
-    slide.Flip();
-    Vec3ScaleSelf(&slide, 0.001f);
-    dir.Flip();
-    Vec3ScaleSelf(&dir, 0.001f);
-    endA.Flip();
-    Vec3ScaleSelf(&endA, 0.001f);
-    endB.Flip();
-    Vec3ScaleSelf(&endB, 0.001f);
-    up.Flip();
+        c->edge0 = endB;
+        c->edge1 = endA;
+        out = up;
+        Vec3ScaleSelf(&out, 10.0f);
+        c->edge0Up = Vec3AddInl(c->edge0, out);
+        c->edge1Up = Vec3AddInl(c->edge1, out);
+        c->side0 = Vec3SubInl(c->edge1, c->edge0Up);
+        c->side1 = Vec3SubInl(c->edge1Up, c->edge0);
+        out = Vec3CrossInl(c->side0, c->side1);
+        Vec3NormalizeSelf(&out);
+        f_0bef6c(list, out, c->Pos(), c->Place());
 
-    c->edge0 = endB;
-    c->edge1 = endA;
-    out = up;
-    Vec3ScaleSelf(&out, 10.0f);
-    c->edge0Up = Vec3AddInl(c->edge0, out);
-    c->edge1Up = Vec3AddInl(c->edge1, out);
-    c->side0 = Vec3SubInl(c->edge1, c->edge0Up);
-    c->side1 = Vec3SubInl(c->edge1Up, c->edge0);
-    out = Vec3CrossInl(c->side0, c->side1);
-    Vec3NormalizeSelf(&out);
-    f_0bef6c(list, out, c->m0, c->place);
-
-    c->turn.x = AsinPoly(out.y);
-    c->turn.y = Atan2Poly(-out.x, out.z);
-    Mat34 &rot = c->rot;
-    rot.SetIdentity();
-    rot.RotatePlane(Angle(c->turn.y), 2, 0);
-    rot.RotatePlane(Angle(c->turn.x), 1, 2);
-    c->velocity = Vec3TransformBankE100(rot, ph->velocity);
-    c->velocity.x *= 0.95f;
-    c->velocity.z = -8.0f;
-    if (c->velocity.y < 0.0f)
-        c->velocity.y = 0.0f;
-    ph->velocity = Vec3TransformM100(rot, c->velocity);
-    Vec3AddSelf(&ph->pos, &push);
+        c->turn.v[VX] = AsinPoly(out.v[VY]);
+        c->turn.v[VY] = Atan2Poly(-out.v[VX], out.v[VZ]);
+        Mat34 &rot = c->rot;
+        rot.SetIdentity();
+        rot.RotatePlane(Angle(c->turn.v[VY]), 2, 0);
+        rot.RotatePlane(Angle(c->turn.v[VX]), 1, 2);
+        c->velocity = Vec3TransformBankE100(rot, ph->velocity);
+        Vec4 *along = &c->velocity;
+        c->velocity.v[VX] *= 0.95f;
+        c->velocity.v[VZ] = -8.0f;
+        if (c->velocity.v[VY] < 0.0f)
+            c->velocity.v[VY] = 0.0f;
+        ph->velocity = Vec3TransformM100(rot, *along);
+        Vec3AddSelf(&ph->pos, &push);
+    }
 }

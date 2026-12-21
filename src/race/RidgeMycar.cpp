@@ -10,6 +10,20 @@ struct Vec4 {
     void Clear() { x = w = z = y = 0.0f; }
 };
 
+/* A vector on a 16-byte boundary whose parts are an array: the first part's store (made off the
+   record) stays ahead of the others' (made off the vector). */
+enum { VX, VY, VZ, VW };
+struct V4f {
+    float v[4];
+    void Set(float x, float y, float z, float w)
+    {
+        v[VX] = x;
+        v[VY] = y;
+        v[VZ] = z;
+        v[VW] = w;
+    }
+} __attribute__((aligned(16)));
+
 union Angle {
     float a;
 };
@@ -71,7 +85,10 @@ struct Pad {
 struct SpecRef {
     int m0;
     char p4[44];
-    Spec *m48;
+    union {             /* read and written in order with the floats round it */
+        Spec *m48;
+        float f48;
+    };
     void Set(Spec *s) { m48 = s; }
 };
 
@@ -97,7 +114,7 @@ struct Phys {
     char p1064[32];
     float speed;           /* 1096 */
     char p1100[20];
-    Vec4 tyreForce;            /* 1120 */
+    V4f tyreForce;             /* 1120 */
     float slipAngle;           /* 1136 */
     int sliding;             /* 1140 */
     char p1144[156];
@@ -108,7 +125,7 @@ struct Phys {
 /* The global body record (g_bodyRecord). */
 struct Body {
     char p0[64];
-    Vec4 m64;
+    V4f m64;
     char p80[224];
     char m304[200];
     float m504;
@@ -348,43 +365,37 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
 /* @draft 0x0bfe38 us RidgeMycarReadInput
    WHAT IT DOES: Packs the input record into the control word: the steering byte, the brake and
    throttle levels (7 when pressed), the two shift bits and (except while replayed) the nitro bit.
-   DIFFERS: retail keeps the first level unshifted in s2 across the third call (move in the
-   call slot, sra after it, +1 instruction) and computes d == -1 before d == 1; this build
-   shifts in the call slot.
-   2026-12-05 (w79), from the sched1 dump: `l1 >>= 4` sets l1, which is live across the third
-   call, and sched1 lets a set of a pseudo that already crosses a call move across it (the
-   anti dependence on last_function_call is only added for pseudos that cross none), so the
-   shift is lifted into the call's delay slot. Shifting into a fresh variable (`int h1 = l1 >>
-   4;`) keeps retail's `move s2,v0` before the call and `sra s2,s2,4` after it, but then the
-   same spelling for l2 lets combine merge l2's copy from v0 into the shift (retail keeps
-   `move a0,v0`; the in-place `l2 >>= 4` keeps it). Both levels through one inline helper
-   (`FeedbackLevel(int v)`) loses l2's move as well and changes the s4/s5 assignment. So
-   retail's source treats the two levels differently, or differs elsewhere; not found. */
+   HOW: both levels are shifted in place before the first test.
+   Remaining difference (8 of 86 words, same size): the mask that clears the nitro bit is made in
+   t2 and copied to t1, here the reverse, and two instructions of the nitro bit are one place off:
+   the two arms' masks are given out in the other order. */
 void CRidgeMycar::RidgeMycarReadInput()
 {
     Pad *pad = input;
-    int a = pad->m3108;
-    int b = pad->m3112;
-    int d = pad->m3120;
-    int e = pad->m3124;
-    int s = MapInputTo127(pad->m3116, 64, 200);
-    int l1 = MapInputTo127(a, 0, 100);
-    int l2 = MapInputTo127(b, 0, 100);
-    l1 >>= 4;
-    if (l1)
-        l1 = 7;
-    l2 >>= 4;
-    if (l2)
-        l2 = 7;
-    controls.b0 = s;
-    controls.b8 = l1;
-    controls.b11 = l2;
-    controls.b14 = d == 1;
-    controls.b15 = d == -1;
+    int brakeInput = pad->m3108;
+    int throttleInput = pad->m3112;
+    int shift = pad->m3120;
+    int nitro = pad->m3124;
+    int steer = MapInputTo127(pad->m3116, 64, 200);
+    int brake = MapInputTo127(brakeInput, 0, 100);
+    int throttle = MapInputTo127(throttleInput, 0, 100);
+    brake >>= 4;
+    throttle >>= 4;
+    int up = shift == 1;
+    int down = shift == -1;
+    if (brake)
+        brake = 7;
+    if (throttle)
+        throttle = 7;
+    controls.b0 = steer;
+    controls.b8 = brake;
+    controls.b11 = throttle;
+    controls.b14 = up;
+    controls.b15 = down;
     if (replayState == 2)
         controls.b16 = 0;
     else
-        controls.b16 = e;
+        controls.b16 = nitro;
 }
 
 /* @implements 0x0bff90 us f_0bff90
@@ -393,29 +404,12 @@ void CRidgeMycar::f_0bff90()
 {
 }
 
-/* @draft 0x0bff98 us BoostGaugeStep
+/* @implements 0x0bff98 us BoostGaugeStep
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling) and
    the resulting speed factor, capped at 2.
-   DIFFERS: one word: retail stores the hold time's zero floor from f4 (add's register); this
-   build stores sw zero. (The falling factor's multiplies now match: the intermediate product
-   is add itself, `add = ...; add *= boostFallScale;`, a global pseudo local-alloc cannot tie a
-   temporary into, so both mul.s write f4.) If-chains and declaration orders do not fix the
-   store.
-   Deciding pass for the store: gcse's GLOBAL CONST-PROP replaces add with 0.0 in the case 2
-   store (the -dG dump says so); retail's store keeps the register, so in retail add's zero
-   set was not an available constant set at case 2 (cprop only records a reg = const set whose
-   reg is not set again later in the same block).
-   Cycle 2026-11-16 (-dGt dumps, Mycar): gcse makes exactly one const prop, insn 149 (the case
-   2 store). cse2 cannot undo it in any switch form: label 123 (case 2) has 2 uses (dispatch
-   jump 242, case 1's skip 106) and cse_basic_block only runs past a label whose remaining
-   uses are 0, while follow-jumps needs a 1-use label after a barrier. Retail's c.le.s/swc1
-   both read f4, the register add holds live across the switch, so retail's store read add's
-   pseudo after gcse: either no gcse cprop in this TU (flags) or a non-const set of add on a
-   path into case 2, which retail's code has no room for. Volatile boostHold is ruled out
-   (retail compares the subtracted value without a reload). No source change made; the
-   -fno-gcse hypothesis needs a whole-TU check and an owner decision. Whole-file check (2026-11-16): scoring with -fno-gcse loses exact functions
-   (Mycar 14 -> 13/19, Netcar 36 -> 34/39, Comcar unchanged), so "gcse did not run" is ruled
-   out for these files. */
+   HOW: the step of the hold time is written in both the rising and the holding case: the
+   compiler joins the two after registers are given out, so the flag counts one more use and the
+   zero of the hold time stays in the factor's register. */
 void CRidgeMycar::BoostGaugeStep()
 {
     Phys *p = &phys;
@@ -441,6 +435,12 @@ void CRidgeMycar::BoostGaugeStep()
             boostLevel = boostMax;
             boostState = 2;
         }
+        boostHold -= boostHoldStep;
+        if (boostHold <= add) {
+            done = 1;
+            boostHold = add;
+        }
+        break;
     case 2:
         boostHold -= boostHoldStep;
         if (boostHold <= add) {
@@ -495,28 +495,26 @@ void CRidgeMycar::StepBoostAndTimeScale()
     stepTimeInv = timeScaleInv * 0.016666668f;
 }
 
-/* @draft 0x0c0270 us UpdateBodyRecord
+/* @implements 0x0c0270 us UpdateBodyRecord
    WHAT IT DOES: Updates the global body record from the car: the heading of the velocity
    seen in the body frame gives the side slip angle (folded into 0..pi/2); below the spec's
    slip limit the lateral force grows with it, above it is the full grip; the force is scaled
    by the frame time, the slip direction and (below 10) the speed. The car's lateral force
    vector is then rotated into the slip frame, capped by the grip, softened past the spec's
    second limit, and rotated back into the world.
-   DIFFERS: only the opening stores: retail stores the zero x of the up vector first and loads
-   the spec pointer before the stores; this build stores x after y, z and w and loads the spec
-   pointer later. Store chains, separate stores and declaration orders do not change it. */
+   HOW: the force vectors are arrays of four on a 16-byte boundary (V4f). */
 void CRidgeMycar::UpdateBodyRecord()
 {
     Phys *p = &phys;
     Body *b = g_bodyRecord;
     Spec *spec = p->m1300.m48;
-    Vec4 *up = &b->m64;
-    Vec4 t;
+    V4f *up = &b->m64;
+    V4f t;
 
-    b->m64.x = up->w = up->z = up->y = 0.0f;
-    p->tyreForce.Clear();
-    Vec3TransformM100(&t, p->bodyMat, &p->worldVel);
-    p->localVel = t;
+    up->Set(0.0f, 0.0f, 0.0f, 0.0f);
+    p->tyreForce.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    Vec3TransformM100((Vec4 *)&t, p->bodyMat, &p->worldVel);
+    p->localVel = *(Vec4 *)&t;
     float r = -Atan2Poly(phys.localVel.x, phys.localVel.z);
     p->slipAngle = r;
     b->m504 = r;
@@ -539,19 +537,19 @@ void CRidgeMycar::UpdateBodyRecord()
         b->m508 = -b->m508;
     if (p->speed < 10.0f)
         b->m508 = b->m508 * (p->speed * 0.1f);
-    up->y = 0.0f;
-    up->z = 0.0f;
-    up->w = 0.0f;
-    b->m64.x = b->m508;
+    up->v[VY] = 0.0f;
+    up->v[VZ] = 0.0f;
+    up->v[VW] = 0.0f;
+    b->m64.v[VX] = b->m508;
     _ZN5Mat3411SetIdentityEv(b->m304);
     Angle a;
     a.a = p->slipAngle;
     WrapAngleSplitTurn(&a.a);
     _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a, 2, 0);
-    Vec3TransformBankE100(&t, b->m304, up);
+    Vec3TransformBankE100((Vec4 *)&t, b->m304, (Vec4 *)up);
     p->tyreForce = t;
     float half = 0.5f;
-    float z = p->tyreForce.z;
+    float z = p->tyreForce.v[VZ];
     if (z < 0.0f)
         z = -z;
     b->m512 = z;
@@ -562,19 +560,19 @@ void CRidgeMycar::UpdateBodyRecord()
         b->m520 = c * c;
         b->m516 = (b->m512 - p->mass * 9.8f * spec->m12) * b->m520;
         b->m512 = b->m516 + p->mass * 9.8f * spec->m12;
-        if (0.0f < p->tyreForce.z)
-            p->tyreForce.z = b->m512 * half;
+        if (0.0f < p->tyreForce.v[VZ])
+            p->tyreForce.v[VZ] = b->m512 * half;
         else
-            p->tyreForce.z = -b->m512 * half;
+            p->tyreForce.v[VZ] = -b->m512 * half;
     }
     _ZN5Mat3411SetIdentityEv(b->m304);
     Angle a2;
     a2.a = -p->slipAngle;
     WrapAngleSplitTurn(&a2.a);
     _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a2, 2, 0);
-    Vec3TransformBankE100(&t, b->m304, &p->tyreForce);
+    Vec3TransformBankE100((Vec4 *)&t, b->m304, (Vec4 *)&p->tyreForce);
     p->tyreForce = t;
-    Vec3TransformM100(&t, p->m624, &p->tyreForce);
+    Vec3TransformM100((Vec4 *)&t, p->m624, (Vec4 *)&p->tyreForce);
     p->tyreForce = t;
 }
 
@@ -606,15 +604,10 @@ void CRidgeMycar::PlayerFrameStep()
 
 /* @draft 0x0c071c us RidgeMycarLoadSpec
    WHAT IT DOES: Clears the physics record, loads the spec, and keeps the spec pointer.
-   DIFFERS: retail keeps this in s1 and the spec in s0 (swapped here), and stores the spec
-   pointer through this+7092 with offset 48 instead of folding it to 7140.
-   2026-12-05 (w79): one block, so local-alloc decides: this (pseudo 181) 6 refs over 28
-   insns, priority 4285, takes s0; the spec (182) 4 refs over 24, 3333, s1; phys 1250, s2.
-   For retail's order the spec must outrank this: with these ref counts its life must end
-   before about insn 18 (or this must count under 4 refs). An explicit
-   `(SpecRef *)((char *)this + 7092)` pointer still folds to 7140 (combine merges the
-   single-use add), so in retail that sum had a second user or came from code combine
-   cannot see through; not yet found. */
+   DIFFERS (108 of 112 bytes): retail keeps this in s1 and the spec in s0 (swapped here), and
+   stores the spec pointer through this+7092 with offset 48 instead of folding it to 7140. The
+   address taken into a pointer before the calls gives that store and the size, but the 1.0 is
+   then loaded ahead of it and the two registers stay swapped (17 of 28 words). */
 void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;
