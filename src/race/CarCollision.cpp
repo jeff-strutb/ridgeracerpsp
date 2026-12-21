@@ -25,10 +25,6 @@ static inline float FAbs(float x)
     return x < 0.0f ? -x : x;
 }
 
-struct P2 {
-    float x, z;
-};
-
 /* An angle in radians, wrapped into range by WrapAngleSplitTurn when made. */
 union Angle {
     float a;
@@ -39,10 +35,76 @@ struct Vec4 {
     float x, y, z, w;
     Vec4() {}
     Vec4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
+    /* A vector on the ground. */
+    void SetFlat(float a, float b)
+    {
+        x = a;
+        z = b;
+        w = 1.0f;
+        y = 0.0f;
+    }
 };
 
-struct HitPoint {
+/* A point or vector in the ground plane (x and z). */
+struct V2 {
     float x, z;
+};
+
+static inline V2 operator-(const V2 &a, const V2 &b)
+{
+    V2 r;
+    r.x = a.x - b.x;
+    r.z = a.z - b.z;
+    return r;
+}
+
+static inline V2 operator*(const V2 &a, float s)
+{
+    V2 r;
+    r.x = a.x * s;
+    r.z = a.z * s;
+    return r;
+}
+
+static inline V2 operator*(float s, const V2 &a)
+{
+    V2 r;
+    r.x = s * a.x;
+    r.z = s * a.z;
+    return r;
+}
+
+static inline void operator+=(V2 &a, const V2 &b)
+{
+    a.x += b.x;
+    a.z += b.z;
+}
+
+static inline void operator*=(V2 &a, float s)
+{
+    a.x *= s;
+    a.z *= s;
+}
+
+static inline float Length(const V2 &v)
+{
+    return sqrtf(v.x * v.x + v.z * v.z);
+}
+
+static inline float Length(const Vec4 &v)
+{
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+/* The vector turned to the given length. */
+static inline V2 WithLength(const V2 &v, float len)
+{
+    return (len / Length(v)) * v;
+}
+
+/* The box round an edge. */
+struct Range {
+    V2 min, max;
 };
 
 /* The hit model inside a car's model record (at +112): the point count, the radius of the
@@ -51,7 +113,7 @@ struct HitModel {
     int count;
     char pad4[8];
     float radius;
-    HitPoint pt[16];
+    V2 pt[16];
 };
 
 struct CarModel {
@@ -59,15 +121,10 @@ struct CarModel {
     HitModel hit;
 };
 
-/* A point or vector in the plane (x and z); the compiler spaces these 16 bytes apart. */
-struct V2 {
-    float x, z;
-} __attribute__((aligned(16)));
-
 struct Car {
     char pad0[76];
     int m76;
-    unsigned char m80;
+    unsigned char m80 : 1;
     char pad81[47];
     int m128;
     char pad132[12];
@@ -84,6 +141,8 @@ struct Car {
     float m2136;
     char pad2140[2752 - 2140];
     CarModel *m2752;
+
+    bool HitFull() const { return !m80; }
 };
 
 /* @implements 0x0c66f4 us f_0c66f4
@@ -113,14 +172,6 @@ extern "C" void f_0c66f4(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
 }
 
 /* @draft 0x0c67e8 us f_0c67e8
-   DRAFT: complete transcription (every path), size 5228 vs 5596; every word is graded
-   different because the register allocation and frame differ from the start: retail keeps
-   the two cars in stack slots (672, 676) and the two hit model pointers in 680/684, here the
-   cars sit in s7/s8; retail declares eight vector temporaries (one per copy in the
-   normalise-and-scale chains at +0x8f0 and +0xd20, which here are scalar code), and keeps
-   the ranges and sides as memory resident vectors that the loop optimiser promotes (the
-   loads before the edge loop at +0x31c). About 1120 of 1399 instructions agree in
-   opcode order. Third parameter: unused in the body, but the pair loop at 0x0c7dc4 passes 0.
    WHAT IT DOES: Tests the outlines of two cars against each other. The cars' positions (with
    their pending push at +1936) give the distance between them: beyond the sum of the two
    bounding radii there is no hit, and below 1 the cars are moved apart by 10 each so the
@@ -140,16 +191,15 @@ extern "C" void f_0c66f4(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
    when an edge crossed), 0 otherwise. */
 extern "C" int f_0c67e8(Car *a, Car *b, int mode)
 {
-    P2 minA, maxA, minB, maxB;
-    float side1, side2, t40, t44, prod1, prod2;
+    Range boxA, boxB;
+    V2 side, prod;
     float ax[16], az[16], bx[16], bz[16];
-    float ux, uz;
     V2 u, v, e;
-    Vec4 pa, pb, d, tmp;
-    short i, j, i1, j1;
-
+    Vec4 pa, pb, d;
     HitModel *ha, *hb;
-    if (!(a->m80 & 1) && !(b->m80 & 1)) {
+    short i, j;
+
+    if (a->HitFull() && b->HitFull()) {
         ha = &a->m2752->hit;
         hb = &b->m2752->hit;
     } else {
@@ -163,88 +213,83 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     Vec3AddInl(&pa, &a->m144, &a->m1936);
     Vec3AddInl(&pb, &b->m144, &b->m1936);
     Vec3SubInl(&d, &pb, &pa);
-    float rr = ha->radius + hb->radius;
-    if (rr < Vec3LengthInl(&d))
+    if (ha->radius + hb->radius < Vec3LengthInl(&d))
         return 0;
-    float len = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-    if (len < 1.0f) {
+    if (Length(d) < 1.0f) {
         pa.x += 10.0f;
         pb.x += -10.0f;
         pa.z += 10.0f;
         pb.z += -10.0f;
         d = Vec4(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z, 1.0f);
     }
+    /* Both outlines in the world's directions, about A's centre. */
     for (i = 0; i < nA; i++) {
-        ux = ha->pt[i].x;
-        uz = ha->pt[i].z;
+        u = ha->pt[i];
         Angle ang(-yawA);
-        f_09b394(*(int *)&ang, &ux, &uz);
-        ax[i] = ux;
-        az[i] = uz;
+        f_09b394(*(int *)&ang, &u.x, &u.z);
+        ax[i] = u.x;
+        az[i] = u.z;
     }
     for (j = 0; j < nB; j++) {
-        ux = hb->pt[j].x;
-        uz = hb->pt[j].z;
+        u = hb->pt[j];
         Angle ang(-yawB);
-        f_09b394(*(int *)&ang, &ux, &uz);
-        bx[j] = ux + d.x;
-        bz[j] = uz + d.z;
+        f_09b394(*(int *)&ang, &u.x, &u.z);
+        bx[j] = u.x + d.x;
+        bz[j] = u.z + d.z;
     }
+    /* Does an edge of A cross an edge of B? */
     int hit = 0;
-    if (nA > 0) {
-    }
     for (i = 0; i < nA; i++) {
-        i1 = (i + 1) % nA;
+        short i1 = (i + 1) % nA;
         for (j = 0; j < nB; j++) {
-            j1 = (j + 1) % nB;
+            short j1 = (j + 1) % nB;
             float ex = ax[i] - ax[i1];
             float ez = az[i] - az[i1];
-            side1 = ex * (bz[j] - az[i]) + ez * (ax[i] - bx[j]);
-            side2 = ex * (bz[j1] - az[i]) + ez * (ax[i] - bx[j1]);
-            prod1 = side1 * side2;
-            if (!(0.0f < prod1))
-                goto crossing;
-            continue;
-        crossing:
+            side.x = ex * (bz[j] - az[i]) + ez * (ax[i] - bx[j]);
+            side.z = ex * (bz[j1] - az[i]) + ez * (ax[i] - bx[j1]);
+            prod.x = side.x * side.z;
+            if (0.0f < prod.x)
+                continue;
             float fx = bx[j] - bx[j1];
             float fz = bz[j] - bz[j1];
-            side1 = fx * (az[i] - bz[j]) + fz * (bx[j] - ax[i]);
-            side2 = fx * (az[i1] - bz[j]) + fz * (bx[j] - ax[i1]);
-            prod2 = side1 * side2;
-            if (0.0f < prod2)
+            side.x = fx * (az[i] - bz[j]) + fz * (bx[j] - ax[i]);
+            side.z = fx * (az[i1] - bz[j]) + fz * (bx[j] - ax[i1]);
+            prod.z = side.x * side.z;
+            if (0.0f < prod.z)
                 continue;
-            if (FAbs(prod1) < 1.1920929e-07f && FAbs(prod2) < 1.1920929e-07f) {
+            if (FAbs(prod.x) < 1.1920929e-07f && FAbs(prod.z) < 1.1920929e-07f) {
+                /* The edges lie on one line: they meet only where their boxes do. */
                 if (ax[i1] < ax[i]) {
-                    minA.x = ax[i1];
-                    maxA.x = ax[i];
+                    boxA.min.x = ax[i1];
+                    boxA.max.x = ax[i];
                 } else {
-                    minA.x = ax[i];
-                    maxA.x = ax[i1];
+                    boxA.min.x = ax[i];
+                    boxA.max.x = ax[i1];
                 }
                 if (bx[j1] < bx[j]) {
-                    minB.x = bx[j1];
-                    maxB.x = bx[j];
+                    boxB.min.x = bx[j1];
+                    boxB.max.x = bx[j];
                 } else {
-                    minB.x = bx[j];
-                    maxB.x = bx[j1];
+                    boxB.min.x = bx[j];
+                    boxB.max.x = bx[j1];
                 }
-                if (maxB.x < minA.x || maxA.x < minB.x)
+                if (boxB.max.x < boxA.min.x || boxA.max.x < boxB.min.x)
                     continue;
                 if (az[i1] < az[i]) {
-                    minA.z = az[i1];
-                    maxA.z = az[i];
+                    boxA.min.z = az[i1];
+                    boxA.max.z = az[i];
                 } else {
-                    minA.z = az[i];
-                    maxA.z = az[i1];
+                    boxA.min.z = az[i];
+                    boxA.max.z = az[i1];
                 }
                 if (bz[j1] < bz[j]) {
-                    minB.z = bz[j1];
-                    maxB.z = bz[j];
+                    boxB.min.z = bz[j1];
+                    boxB.max.z = bz[j];
                 } else {
-                    minB.z = bz[j];
-                    maxB.z = bz[j1];
+                    boxB.min.z = bz[j];
+                    boxB.max.z = bz[j1];
                 }
-                if (maxB.z < minA.z || maxA.z < minB.z)
+                if (boxB.max.z < boxA.min.z || boxA.max.z < boxB.min.z)
                     continue;
             }
             hit = 1;
@@ -255,16 +300,18 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         }
     }
     if (!hit) {
-        prod2 = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-        if (ha->radius < prod2)
+        /* No crossing: a hit only when A's centre lies inside B. */
+        prod.z = Length(d);
+        if (ha->radius < prod.z)
             return 0;
-        for (j = 0; j < nB; j++) {
-            j1 = (j + 1) % nB;
-            prod1 = bx[j] * bz[j1] - bx[j1] * bz[j];
-            if (0.0f < prod1)
+        for (i = 0; i < nB; i++) {
+            j = (i + 1) % nB;
+            prod.x = bx[i] * bz[j] - bx[j] * bz[i];
+            if (0.0f < prod.x)
                 return 0;
         }
     }
+    /* Turn both outlines so that the line between the cars is the z axis. */
     float theta = Atan2Poly(-d.x, -d.z);
     for (i = 0; i < nA; i++) {
         u.x = ax[i];
@@ -274,147 +321,148 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
         ax[i] = u.x;
         az[i] = u.z;
     }
-    for (j = 0; j < nB; j++) {
-        u.x = bx[j];
-        u.z = bz[j];
+    for (i = 0; i < nB; i++) {
+        u.x = bx[i];
+        u.z = bz[i];
         Angle ang(theta);
         f_09b394(*(int *)&ang, &u.x, &u.z);
-        bx[j] = u.x;
-        bz[j] = u.z;
+        bx[i] = u.x;
+        bz[i] = u.z;
     }
-    V2 p0, p1, n;
+    /* The deepest penetration: the contact point in each car's frame, and the way out. */
+    V2 contactA, contactB, out;
     float best;
-    int bestA, bestB, flag;
-    best = n.z = n.x = p1.z = p1.x = p0.z = p0.x = 0.0f;
+    int bestA, bestB, edgeOfB;
+    best = out.z = out.x = contactB.z = contactB.x = contactA.z = contactA.x = 0.0f;
     bestA = bestB = -1;
-    flag = 1;
+    edgeOfB = 1;
+    /* A's corners against B's edges. */
     for (i = 0; i < nA; i++) {
         for (j = 0; j < nB; j++) {
-            int jm = (j + 1) % nB;
-            if (bz[j] < az[i] && bz[jm] < az[i])
+            short j1 = (j + 1) % nB;
+            if (bz[j] < az[i] && bz[j1] < az[i])
                 continue;
-            int lo = j, hi = jm;
-            if (bx[jm] < bx[j]) {
-                lo = jm;
+            short lo = j, hi = j1;
+            if (bx[j1] < bx[j]) {
+                lo = j1;
                 hi = j;
             }
             if (ax[i] < bx[lo])
                 continue;
             if (bx[hi] < ax[i])
                 continue;
-            prod1 = (bx[hi] - bx[lo]) * (az[i] - bz[lo]) - (bz[hi] - bz[lo]) * (ax[i] - bx[lo]);
-            if (0.0f < prod1)
+            prod.x = (bx[hi] - bx[lo]) * (az[i] - bz[lo]) - (bz[hi] - bz[lo]) * (ax[i] - bx[lo]);
+            if (0.0f < prod.x)
                 continue;
             float depth;
-            if (FAbs(bx[j] - bx[jm]) < 1.1920929e-07f) {
-                depth = (bz[j] < bz[jm] ? bz[j] : bz[jm]) - az[i];
+            if (FAbs(bx[j] - bx[j1]) < 1.1920929e-07f) {
+                if (bz[j] < bz[j1])
+                    depth = bz[j] - az[i];
+                else
+                    depth = bz[j1] - az[i];
             } else {
-                float ang = Atan2Poly(bz[jm] - bz[j], bx[jm] - bx[j]);
-                depth = bz[j] + (ax[i] - bx[j]) * TanPoly(ang) - az[i];
+                float slope = Atan2Poly(bz[j1] - bz[j], bx[j1] - bx[j]);
+                depth = bz[j] + (ax[i] - bx[j]) * TanPoly(slope) - az[i];
             }
             if (depth < 0.0f)
                 continue;
             u.x = ax[i];
             u.z = az[i];
-            Angle t1(-theta);
-            f_09b394(*(int *)&t1, &u.x, &u.z);
+            Angle backU(-theta);
+            f_09b394(*(int *)&backU, &u.x, &u.z);
             v.x = ax[i];
             v.z = az[i] - depth;
-            Angle t2(-theta);
-            f_09b394(*(int *)&t2, &v.x, &v.z);
-            e.x = u.x - v.x;
-            e.z = u.z - v.z;
-            u.x = u.x - d.x;
-            u.z = u.z - d.z;
-            Angle t3(yawB);
-            f_09b394(*(int *)&t3, &u.x, &u.z);
-            Angle t4(yawA);
-            f_09b394(*(int *)&t4, &v.x, &v.z);
-            float ad = depth < 0.0f ? -depth : depth;
-            if (best < ad) {
-                best = ad;
+            Angle backV(-theta);
+            f_09b394(*(int *)&backV, &v.x, &v.z);
+            e = u - v;
+            u.x -= d.x;
+            u.z -= d.z;
+            Angle toB(yawB);
+            f_09b394(*(int *)&toB, &u.x, &u.z);
+            Angle toA(yawA);
+            f_09b394(*(int *)&toA, &v.x, &v.z);
+            float size = FAbs(depth);
+            if (best < size) {
+                best = size;
                 bestA = i;
                 bestB = j;
-                p0 = v;
-                p1 = u;
-                n = e;
+                contactA = v;
+                contactB = u;
+                out = e;
             }
         }
     }
+    /* B's corners against A's edges. */
     for (i = 0; i < nB; i++) {
         for (j = 0; j < nA; j++) {
-            int jm = (j + 1) % nA;
-            if (bz[i] < az[j] && bz[i] < az[jm])
+            short j1 = (j + 1) % nA;
+            if (bz[i] < az[j] && bz[i] < az[j1])
                 continue;
-            int lo = j, hi = jm;
-            if (ax[jm] < ax[j]) {
-                lo = jm;
+            short lo = j, hi = j1;
+            if (ax[j1] < ax[j]) {
+                lo = j1;
                 hi = j;
             }
             if (bx[i] < ax[lo])
                 continue;
             if (ax[hi] < bx[i])
                 continue;
-            prod1 = (ax[hi] - ax[lo]) * (bz[i] - az[lo]) - (az[hi] - az[lo]) * (bx[i] - ax[lo]);
-            if (prod1 < 0.0f)
+            prod.x = (ax[hi] - ax[lo]) * (bz[i] - az[lo]) - (az[hi] - az[lo]) * (bx[i] - ax[lo]);
+            if (prod.x < 0.0f)
                 continue;
             float depth;
-            if (FAbs(ax[j] - ax[jm]) < 1.1920929e-07f) {
-                depth = (az[j] < az[jm] ? az[j] : az[jm]) - bz[i];
+            if (FAbs(ax[j] - ax[j1]) < 1.1920929e-07f) {
+                if (az[j] < az[j1])
+                    depth = az[j] - bz[i];
+                else
+                    depth = az[j1] - bz[i];
             } else {
-                float ang = Atan2Poly(az[jm] - az[j], ax[jm] - ax[j]);
-                depth = az[j] + (bx[i] - ax[j]) * TanPoly(ang) - bz[i];
+                float slope = Atan2Poly(az[j1] - az[j], ax[j1] - ax[j]);
+                depth = az[j] + (bx[i] - ax[j]) * TanPoly(slope) - bz[i];
             }
             if (0.0f < depth)
                 continue;
             u.x = bx[i];
             u.z = bz[i];
-            Angle t1(-theta);
-            f_09b394(*(int *)&t1, &u.x, &u.z);
+            Angle backU(-theta);
+            f_09b394(*(int *)&backU, &u.x, &u.z);
             v.x = bx[i];
             v.z = bz[i] - depth;
-            Angle t2(-theta);
-            f_09b394(*(int *)&t2, &v.x, &v.z);
-            e.x = v.x - u.x;
-            e.z = v.z - u.z;
-            v.x = v.x - d.x;
-            v.z = v.z - d.z;
-            Angle t3(yawA);
-            f_09b394(*(int *)&t3, &u.x, &u.z);
-            Angle t4(yawB);
-            f_09b394(*(int *)&t4, &v.x, &v.z);
-            float ad = depth < 0.0f ? -depth : depth;
-            if (best < ad) {
-                best = ad;
+            Angle backV(-theta);
+            f_09b394(*(int *)&backV, &v.x, &v.z);
+            e = v - u;
+            v.x -= d.x;
+            v.z -= d.z;
+            Angle toA(yawA);
+            f_09b394(*(int *)&toA, &u.x, &u.z);
+            Angle toB(yawB);
+            f_09b394(*(int *)&toB, &v.x, &v.z);
+            float size = FAbs(depth);
+            if (best < size) {
+                best = size;
                 bestA = j;
                 bestB = i;
-                flag = 0;
-                p0 = u;
-                p1 = v;
-                n = e;
+                edgeOfB = 0;
+                contactA = u;
+                contactB = v;
+                out = e;
             }
         }
     }
-    len = sqrtf(n.x * n.x + n.z * n.z);
-    if (len < 0.1f) {
-        n.x = 100.0f;
-        n.z = 0.0f;
+    /* Ten units further out, but never beyond the two radii. */
+    if (Length(out) < 0.1f) {
+        out.x = 100.0f;
+        out.z = 0.0f;
     } else {
-        len = sqrtf(n.x * n.x + n.z * n.z);
-        float k = 1.0f / len;
-        n.x += n.x * k * 10.0f;
-        n.z += n.z * k * 10.0f;
+        out += WithLength(out, 1.0f) * 10.0f;
     }
-    len = sqrtf(n.x * n.x + n.z * n.z);
-    rr = ha->radius + hb->radius;
-    if (rr < len) {
-        n.x = ax[bestA];
-        n.z = az[bestA];
-        len = sqrtf(n.x * n.x + n.z * n.z);
-        float k = 1.0f / len;
-        n.x = n.x * k * (ha->radius + hb->radius);
-        n.z = n.z * k * (ha->radius + hb->radius);
+    if (ha->radius + hb->radius < Length(out)) {
+        out.x = ax[bestA];
+        out.z = az[bestA];
+        out = WithLength(out, 1.0f);
+        out *= ha->radius + hb->radius;
     }
+    /* The faster car takes the larger share. */
     Vec4 ca = a->m160;
     Vec4 cb = b->m160;
     Vec4 dc;
@@ -424,56 +472,54 @@ extern "C" int f_0c67e8(Car *a, Car *b, int mode)
     float diff = lb - la;
     float ratio;
     if (diff < 0.0f) {
-        ratio = FAbs(la) < 1.1920929e-07f ? -1.0f : diff / la;
+        if (FAbs(la) < 1.1920929e-07f)
+            ratio = -1.0f;
+        else
+            ratio = diff / la;
     } else {
-        ratio = FAbs(lb) < 1.1920929e-07f ? 1.0f : diff / lb;
+        if (FAbs(lb) < 1.1920929e-07f)
+            ratio = 1.0f;
+        else
+            ratio = diff / lb;
     }
     ratio = ratio < 1.0f ? ratio : 1.0f;
     ratio = -1.0f < ratio ? ratio : -1.0f;
-    float w = ratio * 0.5 + 0.5;
-    a->m1936.x = n.x;
-    a->m1936.z = n.z;
-    a->m1936.w = 1.0f;
-    a->m1936.y = 0.0f;
-    b->m1936.x = -n.x;
-    b->m1936.z = -n.z;
-    b->m1936.w = 1.0f;
-    b->m1936.y = 0.0f;
-    Vec3ScaleSelf(&a->m1936, w);
-    Vec3ScaleSelf(&b->m1936, 1.0f - w);
-    {
-        Vec4 g;
-        V2 ed;
-        if (flag) {
-            Angle q(-yawB);
-            HitPoint q0 = hb->pt[bestB];
-            HitPoint q1 = hb->pt[(bestB + 1) % nB];
-            ed.x = q1.x - q0.x;
-            ed.z = q1.z - q0.z;
-            f_09b394(*(int *)&q, &ed.x, &ed.z);
-        } else {
-            Angle q(-yawA);
-            HitPoint q0 = ha->pt[bestA];
-            HitPoint q1 = ha->pt[(bestA + 1) % nA];
-            ed.x = q0.x - q1.x;
-            ed.z = q0.z - q1.z;
-            f_09b394(*(int *)&q, &ed.x, &ed.z);
-        }
-        float eang = Atan2Poly(ed.z, ed.x);
-        g.x = dc.x;
-        g.y = 0.0f;
-        g.z = dc.z;
-        g.w = 1.0f;
-        Angle r1(eang);
-        f_09b394(*(int *)&r1, &g.z, &g.x);
-        g.x = 0.0f;
-        Angle r2(-eang);
-        f_09b394(*(int *)&r2, &g.z, &g.x);
-        Vec3AddSelf(&a->m1920, &g);
-        Vec3SubSelf(&b->m1920, &g);
+    float share = ratio * 0.5 + 0.5;
+    a->m1936.SetFlat(out.x, out.z);
+    b->m1936.SetFlat(-out.x, -out.z);
+    Vec3ScaleSelf(&a->m1936, share);
+    Vec3ScaleSelf(&b->m1936, 1.0f - share);
+    /* The part of the difference that runs across the hit edge. */
+    if (edgeOfB) {
+        i = (bestB + 1) % nB;
+        u = hb->pt[bestB];
+        v = hb->pt[i];
+        e = v - u;
+        Angle turn(-yawB);
+        f_09b394(*(int *)&turn, &e.x, &e.z);
+    } else {
+        i = (bestA + 1) % nA;
+        u = ha->pt[bestA];
+        v = ha->pt[i];
+        e = u - v;
+        Angle turn(-yawA);
+        f_09b394(*(int *)&turn, &e.x, &e.z);
     }
-    a->m1960 = -Atan2Poly(p0.x, -p0.z);
-    b->m1960 = -Atan2Poly(p1.x, -p1.z);
+    float edge = Atan2Poly(e.z, e.x);
+    Vec4 across;
+    across.x = dc.x;
+    across.y = 0.0f;
+    across.z = dc.z;
+    across.w = 1.0f;
+    Angle along(edge);
+    f_09b394(*(int *)&along, &across.z, &across.x);
+    across.x = 0.0f;
+    Angle back(-edge);
+    f_09b394(*(int *)&back, &across.z, &across.x);
+    Vec3AddSelf(&a->m1920, &across);
+    Vec3SubSelf(&b->m1920, &across);
+    a->m1960 = -Atan2Poly(contactA.x, -contactA.z);
+    b->m1960 = -Atan2Poly(contactB.x, -contactB.z);
     a->m1964 = Vec3LengthInl(&a->m1920) * 0.01f;
     b->m1964 = Vec3LengthInl(&b->m1920) * 0.01f;
     return 1;
