@@ -113,7 +113,8 @@ public:
    2026-11-16 cycle: ours allocates `this` before i (this s4, i s5), retail i first; the
    header stores also issue in a different order (retail +8, +28, +12; here +8, +12, +28).
    Splitting i into one counter per loop would lower its priority (fewer refs over the same
-   live length), so it is not the lever; no source change made, cause not yet pinned. */
+   live length), so it is not the lever. The sections are set before m12: the header's load
+   for them reuses the header's own argument register and so waits for the other loads. */
 void CourseEvents::Setup(EventHeader *h, void *pack)
 {
     int i;
@@ -122,8 +123,8 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
     header = h;
     objects = (EventObject *)((char *)h + h->objects);
     entries = (EventEntry *)((char *)h + h->entries);
-    m12 = (char *)h + h->m24;
     sections = (EventSection *)((char *)h + h->sections);
+    m12 = (char *)h + h->m24;
     m16 = (char *)h + h->m64;
     m20 = (char *)h + h->m32;
     m24 = (char *)h + h->m40;
