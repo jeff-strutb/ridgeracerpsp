@@ -43,11 +43,11 @@ struct LightTable {
     signed char phase;
 };
 
-/* One trail vertex: colour, then position. */
+/* One trail vertex: colour, then position. Packed: the colour is stored byte by byte. */
 struct TrailVertex {
-    unsigned char c[4];
+    unsigned int colour;
     float x, y, z;
-};
+} __attribute__((packed));
 
 extern "C" {
 void *f_021b38(int size);
@@ -55,16 +55,7 @@ unsigned int *WriteDitherAlternating(unsigned int *p);
 unsigned int *WriteDither(unsigned int *p);
 }
 
-/* Stores a colour byte by byte (the vertex buffer is not word aligned for the GE's sake). */
-static inline void PutColour(unsigned char *d, unsigned int c)
-{
-    d[2] = c >> 16;
-    d[3] = c >> 24;
-    d[0] = c;
-    d[1] = c >> 8;
-}
-
-/* @draft 0x026ffc us DrawLightTrails
+/* @implements 0x026ffc us DrawLightTrails
    WHAT IT DOES: Draws and records the car's light trails. For every lamp that has not faded
    out it builds a triangle strip through the recorded steps, newest first, stopping at an
    empty step: both ends of the lamp are taken through each step's matrix, and the alpha ramps
@@ -116,8 +107,8 @@ unsigned int *DrawLightTrails(LightTable *t, const Mat *m, signed char visible, 
                              "vtfm3.t C410, E300, C400\n\tvadd.t C420, C330, C410\n\t"
                              "sv.s S420, 20(%0)\n\tsv.s S421, 24(%0)\n\tsv.s S422, 28(%0)" VFPU_END
                              : : "r"(v), "r"(s), "r"(d) : "memory");
-            PutColour(v[0].c, d->colourA | alpha << 24);
-            PutColour(v[1].c, d->colourB | alpha << 24);
+            v[0].colour = d->colourA | alpha << 24;
+            v[1].colour = d->colourB | alpha << 24;
             n++;
             alpha += 128;
             v += 2;
@@ -125,16 +116,16 @@ unsigned int *DrawLightTrails(LightTable *t, const Mat *m, signed char visible, 
                 s = &t->step[8];
             s--;
         }
-        if (n < 2)
-            continue;
-        *p = 0x1200019c;
-        p++;
-        *p = (((unsigned int)buf >> 24) & 0xf) << 16 | 0x10000000;
-        p++;
-        *p = ((unsigned int)buf & 0xffffff) | 0x01000000;
-        p++;
-        *p = (n * 2) | 0x04040000;
-        p++;
+        if (n >= 2) {
+            *p = 0x1200019c;
+            p++;
+            *p = (((unsigned int)buf >> 24) & 0xf) << 16 | 0x10000000;
+            p++;
+            *p = ((unsigned int)buf & 0xffffff) | 0x01000000;
+            p++;
+            *p = (n * 2) | 0x04040000;
+            p++;
+        }
     }
 
     s = &t->step[t->phase / 2];

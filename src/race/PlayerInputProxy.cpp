@@ -237,14 +237,19 @@ void CPlayerInputProxy::f_037d6c(int m, int mirrored)
     }
 }
 
-/* @draft 0x037f48 us _ZN17CPlayerInputProxy2DoEv
+/* @implements 0x037f48 us _ZN17CPlayerInputProxy2DoEv
    WHAT IT DOES: Runs one frame. Recording, it reads the controller's gas, brake and steering
    (analogue or digital, by the kind of each control; an unknown kind logs a warning and reads
    as 0), the shift and side brake, the current gear and the button bits, and packs each
    input's change since the last frame into its channel (steering as two bytes). Playing back,
    it unpacks the changes, adds them to the last frame's inputs and splits the button bits
    back into the shift and side brake.
-   Remaining difference: 1688 of 1724 bytes, nearly every word; the cause was not looked for. */
+   HOW: a control's word is NO_DEVICE, tested first, or has the control's kind in its low four
+   bits, and a switch on the kind reads it. The changes are taken modulo 256 (65536 for the
+   steering), so a byte each is enough; button bits 0 and 1 are the shift (3 is down), bit 2 the
+   side brake.
+   WAITS: no
+   entry: this; exit: nothing, the frame's inputs are in last */
 void CPlayerInputProxy::Do()
 {
     int d, e;
@@ -252,7 +257,6 @@ void CPlayerInputProxy::Do()
     switch (mode) {
     case 0: {
         InputFrame s;
-        int k;
 
         s.rawGas = pad->f_043aa0(2);
         if (s.rawGas == NO_DEVICE)
@@ -268,10 +272,11 @@ void CPlayerInputProxy::Do()
             s.gas = 0;
             break;
         default:
-            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceGas", s.rawGas);
             s.gas = 0;
+            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceGas", s.rawGas);
             break;
         }
+
         s.rawBrake = pad->f_043aa0(3);
         if (s.rawBrake == NO_DEVICE)
             s.brake = 0;
@@ -286,33 +291,38 @@ void CPlayerInputProxy::Do()
             s.brake = 0;
             break;
         default:
-            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceBrake", s.rawBrake);
             s.brake = 0;
+            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceBrake", s.rawBrake);
             break;
         }
+
         s.rawHandle = pad->f_043aa0(0);
         if (s.rawHandle == NO_DEVICE)
             s.handle = 0;
         else switch (s.rawHandle & 15) {
-        case 1:
-            k = pad->f_042f40();
+        case 1: {
+            int turn = pad->f_042f40();
             if (mirror)
-                k = -k;
-            s.handle = k;
+                turn = -turn;
+            s.handle = turn;
             break;
+        }
         case 3:
             s.handle = pad->f_0432f8();
             break;
         case NO_DEVICE:
             s.handle = 0;
             break;
+        case 4:
+        case 5:
         default:
-            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceHandle", s.rawHandle);
             s.handle = 0;
+            Printf(g_logBuffer, 16, "Warning(%s): %s = 0x%x\n", "CPlayerInputProxy::Do write-mode", "DeviceHandle", s.rawHandle);
             break;
         }
-        k = pad->f_043a0c(4);
-        switch (k) {
+
+        int shiftKind = pad->f_043a0c(4);
+        switch (shiftKind) {
         case 1:
             s.shift = pad->f_0436d0(4);
             break;
@@ -320,12 +330,13 @@ void CPlayerInputProxy::Do()
             s.shift = 0;
             break;
         default:
-            Printf(g_logBuffer, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceShift", k);
             s.shift = 0;
+            Printf(g_logBuffer, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceShift", shiftKind);
             break;
         }
-        k = pad->f_043a0c(6);
-        switch (k) {
+
+        int sideKind = pad->f_043a0c(6);
+        switch (sideKind) {
         case 0:
             s.sideBrake = pad->f_0437cc(6);
             break;
@@ -333,15 +344,17 @@ void CPlayerInputProxy::Do()
             s.sideBrake = 0;
             break;
         default:
-            Printf(g_logBuffer, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceSideBrake", k);
             s.sideBrake = 0;
+            Printf(g_logBuffer, 16, "Warning(%s): %s = %d\n", "CPlayerInputProxy::Do write-mode", "DeviceSideBrake", sideKind);
             break;
         }
-        {
-            CCustomController *p = pad;
-            s.gear = g_portTable[p->m4] != -1 ? p->m5 : 3;
-        }
-        s.buttons = (s.sideBrake << 2) | (s.shift < 0 ? 3 : s.shift);
+
+        CCustomController *c = pad;
+        s.gear = g_portTable[c->m4] != -1 ? c->m5 : 3;
+        int shift = 3;
+        if (s.shift >= 0)
+            shift = s.shift;
+        s.buttons = (s.sideBrake << 2) | shift;
 
         d = s.gas - last.gas;
         if (d < 0)
@@ -381,14 +394,13 @@ void CPlayerInputProxy::Do()
         break;
     }
     case 1: {
-        int b;
-
         d = codec.f_044a68(0) + last.gas;
         last.gas = d % 256;
         e = codec.f_044a68(1) + last.brake;
         last.brake = e % 256;
         d = codec.f_044a68(2);
-        d += codec.f_044a68(3) << 8;
+        e = codec.f_044a68(3);
+        d += e << 8;
         if (d > 32767)
             d -= 0x10000;
         last.handle += d;
@@ -402,11 +414,11 @@ void CPlayerInputProxy::Do()
         last.gear = d % 256;
         e = codec.f_044a68(8) + last.buttons;
         last.buttons = e % 256;
-        b = last.buttons & 3;
-        if (b == 3)
+        int shift = last.buttons & 3;
+        if (shift == 3)
             last.shift = -1;
         else
-            last.shift = b;
+            last.shift = shift;
         last.sideBrake = (last.buttons >> 2) & 1;
         break;
     }
