@@ -3963,582 +3963,579 @@ extern T8 D_1a52d4;
 /* @draft 0x06e8c8 us f_06e8c8
    WHAT IT DOES: menu movie item draw/update for one numbered widget. Parses the item id after the 4-char
    prefix of the name with atoi and dispatches over a large case list: ids of 100000000 and up pick a text id
-   (through SwgSetTextRef), run the common scroll update (SwgMeasureText / SwgDrawTextScrollingLine), or draw (SwgDrawText); smaller ids
+   (through SwgSetTextRef) and run the common scroll update (SwgMeasureText / SwgDrawTextScrollingLine); smaller ids
    either return early or build a text id / formatted number string (sprintf) and print it with SwgSetTextRef /
-   SwgSetText / f_046910, or draw a sprite with SwgDrawTextCentred / SwgDrawTextScaled; id 5001006 builds the win-record
-   strings (WT.. / WF..) and draws them with DrawKanaProportionalNoAlign. Returns 1 when it drew a sprite or finished early,
-   0 after printing text.
-   Remaining difference: complete transcription of every case (6,432 of 6,660 bytes, frame size and prologue
-   equal); the compare tree shapes differ (retail's case sets have extra nodes that fall to the default, one is
-   emulated by the balance-only 0x6500000 label; the main n<=99999999 switch root is 0x4c5ecd in retail),
-   the sb 452(t1) store is placed after the first compare instead of before it, and shared tails are
-   scheduled differently. */
+   SwgSetText / f_046910, or draw a sprite with SwgDrawText / SwgDrawTextCentred / SwgDrawTextScaled; id 5000014
+   builds the win-record strings (WT.. / WF..) and draws them with DrawKanaProportionalNoAlign. Returns 1 when it drew a
+   sprite or finished early, 0 after printing text.
+   HOW: one function-wide t holds the value being printed and one i the loop counts and row numbers; the owner
+   pointer is read again at every use, and each case writes its own SwgSetTextRef.
+   The ids are decimal in groups of thousands. Labels whose arm only returns 0 leave no compare when they sit
+   at a leaf of the compare tree; the balance of the tree still counts them, which gives how many there are and
+   between which ids. Those whose value is not fixed by that are marked "leaf label". */
+struct ItemSlots {
+    unsigned char slot[10];
+};
+struct PlayerName {
+    char c[8];
+};
+#undef OWNER
+#define OWNER at<char *>(self, 12)
+#define OWNER_LIST(o) at<int *>(OWNER, o)[at<int>(OWNER, 2376)]
+#define PLAYER(i) ((PlayerName *)(OWNER + 7308))[i]
+#define DRAW_SPRITE(id) SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER + 44)
+#define DRAW_CENTRED(id) SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER + 44)
+/* selects text t for the scrolling line and starts the scroll again when it changed */
+#define SELECT_LINE_TEXT { \
+    SwgSetTextRef(h, 0, t); \
+    if (t != at<int>(self, 44)) { \
+        at<int>(self, 44) = t; \
+        at<int>(OWNER, 444) = 0; \
+        at<int>(OWNER, 448) = 0; \
+    } }
+#define PRINT_BEST_LAP_MPH { \
+    float mph = (float)at<unsigned>(OWNER, t * 4 + 4620) / D_1a51d8; \
+    int whole = (int)mph; \
+    int part = (int)((mph - (float)whole) * D_1a51dc); \
+    sprintf(buf, kFmtDDot03d, whole, part % 1000); \
+    SwgSetText(h, 0, buf, 0); }
 int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f3, float f4, float f5)
 {
     char buf[256];
     Win w;
+    int t, i;
     int mode = 3;
     ResetStyle(&w);
     if (at<int>(self, 4) == 0)
         mode = 1;
     else if (at<int>(self, 4) == 20)
         mode = 2;
-    SetTextures(&w, (char *)at<void *>(self, 12) + 44);
-    int h = SwgMovieGetTextDrawer((char *)at<void *>(self, 12) + 4);
+    SetTextures(&w, OWNER + 44);
+    int h = SwgMovieGetTextDrawer(OWNER + 4);
     int n = atoi(name + 4);
-    int s2;
     if (n > 99999999) {
-        void *d = at<void *>(self, 12);
-        at<unsigned char>(d, 452) = 1;
+        at<bool>(OWNER, 452) = true;
         switch (n) {
-        case 0x623b768:
-            s2 = f_077de4((char *)d + 6736, at<int>(d, 7244), at<int>(d, 7248), 2);
-            goto setid;
-        case 0x623af99:
-            s2 = at<unsigned char>(d, at<int>(d, 1228) + 5661) + 0x6cb9408;
-            goto setid;
-        case 0x623abb1:
-            s2 = at<int>(d, 1232) + 0x6bc49f8;
-            goto setid;
-        case 0x623b384:
-            if (at<int>(d, 7236) == 6) {
-                int a3 = at<int>(d, 1204);
-                if ((a3 - 1) % 9 >= 3 || a3 == 57) {
-                    if (!at<unsigned char>(d, 2236 + a3))
+        case 103001009:
+            t = at<int>(OWNER, 1232) + 113003000;
+            SELECT_LINE_TEXT
+            break;
+        case 103002009:
+            t = at<unsigned char>(OWNER, at<int>(OWNER, 1228) + 5661) + 114005000;
+            SELECT_LINE_TEXT
+            break;
+        case 103003012:
+            if (at<int>(OWNER, 7236) == 6) {
+                if ((at<int>(OWNER, 1204) - 1) % 9 >= 3 || at<int>(OWNER, 1204) == 57) {
+                    if (!at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 2236))
                         return 1;
-                    if (!at<unsigned char>(d, 1400 + a3))
+                    if (!at<unsigned char>(OWNER, at<int>(OWNER, 1204) + 1400))
                         return 1;
                 }
             }
-            s2 = at<int>(d, at<int>(d, 7520) * 4 + 5904);
-            goto setid;
-        case 0x623b767:
-            s2 = at<int>(d, 7244) + 0x6f95ac8;
-            if (s2 == 0x6f95ace)
-                s2 = 0x6f95ad0;
-            else if (s2 == 0x6f95acf)
-                s2 = 0x6f95ad1;
-            goto setid;
-        case 0x633111b:
-            s2 = f_06b748(at<int>(d, 2352));
-            if (s2 == 255)
-                s2 = 0x6331115;
-            else if (s2 == 0)
-                s2 = 0x6331113;
+            t = at<int>(OWNER, at<int>(OWNER, 7520) * 4 + 5904);
+            SELECT_LINE_TEXT
+            break;
+        case 103004007:
+            t = at<int>(OWNER, 7244) + 117005000;
+            if (t == 117005006)
+                t = 117005008;
+            else if (t == 117005007)
+                t = 117005009;
+            SELECT_LINE_TEXT
+            break;
+        case 103004008:
+            t = f_077de4(OWNER + 6736, at<int>(OWNER, 7244), at<int>(OWNER, 7248), 2);
+            SELECT_LINE_TEXT
+            break;
+        case 104010011:
+            t = f_06b748(at<int>(OWNER, 2352));
+            if (t == 255)
+                t = 104010005;
+            else if (t == 0)
+                t = 104010003;
             else
-                s2 += 0x6bc49f8;
-            goto setid;
-        case 0x6423fcf:
-            s2 = f_06e8a8(at<int>(d, 1240));
-            goto setid;
-        case 0x6332881:
-            if (!D_2400c5)
-                goto draw;
-            SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, 0x6332884, 480, (char *)d + 44);
-            return 1;
-        case 0x6500000: /* balance-only: retail tree has one more case that falls to the default */
-        default:
-            goto draw;
-        }
-    setid:
-        SwgSetTextRef(h, 0, s2);
-        if (s2 != at<int>(self, 44)) {
-            at<int>(self, 44) = s2;
-            at<int>(at<void *>(self, 12), 444) = 0;
-            at<int>(at<void *>(self, 12), 448) = 0;
-        }
-    draw:
-        {
-            int v = SwgMeasureText(h, n, 480);
-            if (n != at<int>(self, 40)) {
-                at<int>(self, 40) = n;
-                at<int>(at<void *>(self, 12), 444) = 0;
-                at<int>(at<void *>(self, 12), 448) = 0;
-            }
-            if (v < 480)
-                return 0;
-            d = at<void *>(self, 12);
-            if (g_padReader[3] & 0x100)
-                at<int>(d, 448) = 121;
-            if (at<int>(d, 448) < 121) {
-                at<int>(d, 448) = at<int>(d, 448) + 1;
-            } else {
-                unsigned p = g_padReader[0];
-                if (p & 0x200)
-                    at<float>(d, 444) += g_menuScrollStep;
-                else if (p & 0x100)
-                    at<float>(d, 444) -= g_menuScrollStep + g_menuScrollStep;
-                else
-                    at<float>(d, 444) -= g_menuScrollStep;
-            }
-            SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, (char *)d + 44, &at<float>(d, 444));
-            return 1;
-        }
-    } else {
-        void *d = at<void *>(self, 12);
-        if (at<unsigned char>(d, 505)) {
-            switch (n) {
-            case 0x2dcaaf ... 0x2dcab0:
-            case 0x2dce9a ... 0x2dcea0:
-            case 0x2dd27f ... 0x2dd281:
-            case 0x2dd285:
-            case 0x2dda51:
-            case 0x2dda57:
-            case 0x4c85df:
+                t += 113003000;
+            SELECT_LINE_TEXT
+            break;
+        case 104016001:
+            if (D_2400c5) {
+                DRAW_SPRITE(104016004);
                 return 1;
             }
+            break;
+        case 105005007:
+            t = f_06e8a8(at<int>(OWNER, 1240));
+            SELECT_LINE_TEXT
+            break;
+        case 105006007: /* leaf label, above 105005007 */
+            break;
         }
-        if (at<unsigned char>(d, 2389)) {
-            switch (n) {
-            case 0x4c5ecd ... 0x4c5ece:
-            case 0x4c5ed1:
-            case 0x4c5ed5 ... 0x4c5ed9:
-            case 0x4c62b1 ... 0x4c62b3:
-            case 0x4c9961:
-            case 0xe4e991:
-                return 1;
-            }
+        int width = SwgMeasureText(h, n, 480);
+        if (n != at<int>(self, 40)) {
+            at<int>(self, 40) = n;
+            at<int>(OWNER, 444) = 0;
+            at<int>(OWNER, 448) = 0;
         }
-        if (at<unsigned char>(d, 7524))
-            return 1;
+        if (width < 480)
+            return 0;
+        if (g_padReader[3] & 0x100)
+            at<int>(OWNER, 448) = 121;
+        if (at<int>(OWNER, 448) > 120) {
+            if (g_padReader[0] & 0x200)
+                at<float>(OWNER, 444) += g_menuScrollStep;
+            else if (g_padReader[0] & 0x100)
+                at<float>(OWNER, 444) -= g_menuScrollStep + g_menuScrollStep;
+            else
+                at<float>(OWNER, 444) -= g_menuScrollStep;
+        } else
+            at<int>(OWNER, 448) = at<int>(OWNER, 448) + 1;
+        SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, OWNER + 44, &at<float>(OWNER, 444));
+        return 1;
+    }
+    if (at<unsigned char>(OWNER, 505)) {
         switch (n) {
-        case 0x4c5ecd:
-            s2 = f_06e86c(at<int>(d, 1240));
-            goto t0;
-        case 0x3d3019:
-            s2 = f_06b748(at<int>(d, 2352));
-            if (s2 == 0)
-                s2 = 0x3d3012;
-            else if (s2 == 255)
-                s2 = 0x3d3014;
-            else
-                s2 += 0xc66128;
-            goto t0;
-        case 0x5beb41:
-        case 0x4c669d:
-        case 0x4c5ecf:
-        case 0x5bc04b:
-        case 0x5b9d28:
-        case 0x5b9d29:
-        case 0x2dd663 ... 0x2dd664:
-            return 0;
-        case 0x1e9fd9:
-            f_046910(h, 0, (char *)d + (at<int>(d, 3652) == 1 ? 1863 : 1539), 0);
-            return 0;
-        case 0x4c4f2b:
-        case 0x4c5312:
-            f_046910(h, 0, (char *)d + 1539, 0);
-            return 0;
-        case 0x4c5311:
-            f_046910(h, 0, (char *)d + 1539, 0);
-            return 0;
-        case 0x2dcab0:
-        case 0x5c1253:
-            s2 = at<int>(d, 1232);
-            if (s2 >= 25)
-                s2 -= 24;
-            s2 += 0xc66128;
-            goto t0;
-        case 0x2dcaaf:
-            s2 = at<int>(d, 1232);
-            if (s2 >= 25)
-                s2 -= 24;
-            if (GetSpeedUnitMph()) {
-                float q = (float)at<unsigned>(d, s2 * 4 + 4620) / D_1a51d8;
-                int ip = (int)q;
-                int fr = (int)((q - (float)ip) * D_1a51dc);
-                sprintf(buf, kFmtDDot03d, ip, fr % 1000);
-                SwgSetText(h, 0, buf, 0);
-                return 0;
-            }
-            s2 = ConvertSpeed(at<int>(d, s2 * 4 + 4620));
-            goto pnum;
-        case 0x3d301a:
-            s2 = f_06b748(at<int>(d, 2352));
-            if (s2 == 255 || s2 == 0)
-                return 1;
-            if (GetSpeedUnitMph()) {
-                float q = (float)at<unsigned>(d, s2 * 4 + 4620) / D_1a51d8;
-                int ip = (int)q;
-                int fr = (int)((q - (float)ip) * D_1a51dc);
-                sprintf(buf, kFmtDDot03d, ip, fr % 1000);
-                SwgSetText(h, 0, buf, 0);
-                return 0;
-            }
-            s2 = ConvertSpeed(at<int>(d, s2 * 4 + 4620));
-            goto pnum;
-        case 0x2dd27b: {
-            int v = at<int>(d, 1204);
-            if (v == 58) {
-                SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, 0x2dd287, 480, (char *)d + 44);
-                return 1;
-            }
-            s2 = f_06e888(at<int>(d, v * 4 + 6384));
-            SwgSetTextRef(h, 0, s2);
-            void *dd = at<void *>(self, 12);
-            s2 = f_06e86c(at<int>(dd, at<int>(dd, 1204) * 4 + 6384));
-            SwgSetTextRef(h, 1, s2);
-            return 0;
-        }
-        case 0x2dd27f:
-            s2 = at<unsigned char>(d, at<int>(d, 7520) + 5661) + 0xd5af24;
-            SwgSetTextRef(h, 0, s2);
-            s2 = at<int>(at<void *>(self, 12), 7520) + 0xd5a750;
-            SwgSetTextRef(h, 1, s2);
-            return 0;
-        case 0x2dd280:
-            s2 = at<unsigned char>(d, at<int>(d, 7520) + 5841) + 0xd5af21;
-            goto t0;
-        case 0x2dd281:
-            s2 = ConvertSpeed(at<int>(d, at<int>(d, 7520) * 4 + 6144));
-            goto pnum;
-        case 0x2dd665:
-            s2 = f_077de4((char *)d + 6736, at<int>(d, 7244), at<int>(d, 7248), 1);
-            if (s2 == 0)
-                return 1;
-            goto t0;
-        case 0x2dd666:
-            s2 = at<int>(d, 7244) + 0x1036e10;
-            goto t0;
-        case 0x2dda50:
-            s2 = f_06e86c(at<int>(d, 1240));
-            goto t0;
-        case 0x2dda51:
-            s2 = at<int>(d, 1236) + n;
-            goto t0;
-        case 0x2dda57: {
-            int v = at<int>(d, 1500);
-            if (v == 0)
-                s2 = 0x1037224;
-            else if (v == 255)
-                s2 = 0x103819e;
-            else
-                s2 = v + 0x10371ff;
-            goto t0;
-        }
-        case 0x3d14c1 ... 0x3d14c3:
-            return 1;
-        case 0x3d2844:
-            s2 = at<int>(d, 7244) + 0x1036a28;
-            goto t0;
-        case 0x4c4f2c:
-            SwgSetText(h, 0, (char *)d + 1547, 0);
-            return 0;
-        case 0x4c4f2d:
-            SwgSetText(h, 0, (char *)d + 1565, 0);
-            return 0;
-        case 0x4c5313: {
-            int a0 = at<int>(d, 868);
-            if (a0 == 0)
-                return 1;
-            s2 = f_06e888(a0);
-            SwgSetTextRef(h, 0, s2);
-            s2 = f_06e86c(at<int>(at<void *>(self, 12), 868));
-            SwgSetTextRef(h, 1, s2);
-            return 0;
-        }
-        case 0x4c5314: {
-            unsigned b = at<unsigned char>(d, at<int>(d, 868) + 4377);
-            if (b < 4)
-                s2 = b + n;
-            else
-                s2 = 0x4c532b;
-            goto t0;
-        }
-        case 0x4c4f2e: {
-            SA sa;
-            SB sb;
-            int cnt[7];
-            sa.w = *(unsigned *)D_1a5d8c;
-            sa.b = D_1a5d8c[4];
-            sb.w0 = ((unsigned *)D_1a5d9c)[0];
-            sb.w1 = ((unsigned *)D_1a5d9c)[1];
-            sb.w2 = ((unsigned *)D_1a5d9c)[2];
-            sb.b = D_1a5d9c[12];
-            for (int q = 0; q < 7; q++)
-                cnt[q] = 0;
-            for (int q = 0; q < 11; q++)
-                sa.z[q] = 0;
-            for (int q = 0; q < 3; q++)
-                sb.z[q] = 0;
-            int c1 = 0, c2 = 0, i;
-            int sg7 = '-', sg8 = '-';
-            int n1 = at<unsigned char>(d, 4376);
-            for (i = 1; i < n1; i++)
-                if (at<int>(d, 2336) >= at<unsigned char>(d, 3704 + i))
-                    c1++;
-            int n2 = at<unsigned char>(d, 5660);
-            for (i = 1; i < n2; i++)
-                if (at<unsigned char>(d, 2296 + i))
-                    c2 += at<unsigned char>(d, 1460 + i) != 0;
-            int *p = cnt;
-            for (i = 1; i < at<unsigned char>(d, 6624);) {
-                int j = i;
-                if ((i - 1) % 9 == 0 && i != 1)
-                    p++;
-                i++;
-                if (at<unsigned char>(d, 2236 + j) && at<unsigned char>(d, 1400 + j))
-                    *p += 1;
-            }
-            if (at<unsigned char>(d, 2293) && at<unsigned char>(d, 1457))
-                sg7 = '+';
-            unsigned a2 = at<unsigned>(d, 2232);
-            if (a2 < 1000)
-                sprintf((char *)&sa, kFmt03d, a2);
-            float fv = at<float>(at<void *>(self, 12), 2228);
-            if (fv < D_1a51e0) {
-                int a = (int)(fv * D_1a51e4);
-                if (a < 10000)
-                    sprintf((char *)&sb, D_1a5dfc, a, (int)fv);
-                else
-                    sprintf((char *)&sb, D_1a5dac, (int)fv);
-            }
-            if (c1 == at<unsigned char>(at<void *>(self, 12), 4376) - 1 && c2 == 24 && cnt[0] == 9 &&
-                cnt[1] == 9 && cnt[2] == 9 && cnt[3] == 9 && cnt[4] == 9 && cnt[5] == 9 && cnt[6] == 4)
-                sg8 = '+';
-            int xi = (int)fx, yi = (int)fy;
-            sprintf(buf, D_1a5dbc, c1, c2, cnt[0], cnt[1], cnt[2], cnt[3], cnt[4], cnt[5], cnt[6], sg7);
-            DrawKanaProportionalNoAlign(&w, xi, yi, mode, f2, f3, f4, f5, buf);
-            sprintf(buf, D_1a5dec, (char *)&sa, (char *)&sb, sg8);
-            DrawKanaProportionalNoAlign(&w, xi, yi + 10, mode, f2, f3, f4, f5, buf);
+        case 3001007 ... 3001008:
+        case 3002010 ... 3002016:
+        case 3003007 ... 3003009:
+        case 3003013:
+        case 3005009:
+        case 3005015:
+        case 5015007:
             return 1;
         }
-        case 0x4c5319: {
-            char *a = (char *)d + at<int>(d, 868);
-            if (at<unsigned char>(a, 4328) != 1)
-                return 1;
-            int v = at<unsigned char>(a, 4280);
-            if (v == 58) {
-                SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, 0x4c5328, 480, (char *)d + 44);
-                return 1;
-            }
-            s2 = at<unsigned char>(d, v + 5661) + n;
-            SwgSetTextRef(h, 0, s2);
-            void *dd = at<void *>(self, 12);
-            s2 = at<unsigned char>(dd, at<int>(dd, 868) + 4280) + 0xd5a368;
-            SwgSetTextRef(h, 1, s2);
-            return 0;
-        }
-        case 0x4c5321:
-            s2 = at<int>(d, at<int>(d, 872) * 4 + 876) + 0xc66128;
-            goto t0;
-        case 0x4c5322:
-            s2 = at<unsigned char>(d, at<int>(d, 868) + 4280) + 0x112ac68;
-            goto t0;
-        case 0x4c5323: {
-            char *a = (char *)d + at<int>(d, 868);
-            int a0 = at<unsigned char>(a, 4328);
-            s2 = at<unsigned char>(a, 4280);
-            if (a0 == 3) {
-                if (s2 == 1)
-                    s2 = 3;
-                else if (s2 == a0)
-                    s2 = 4;
-                else if (s2 == 4)
-                    s2 = 1;
-            } else if (a0 == 4)
-                s2 += 4;
-            s2 += 0x112b050;
-            goto t0;
-        }
-        case 0x4c5324: {
-            if (at<int>(d, at<int>(d, 7252) * 4 + 7256) <= 0)
-                return 1;
-            T8 tbl = D_1a52d4;
-            s2 = at<int>(d, at<int>(d, 7252) * 4 + 7256) - 1;
-            SwgSetTextRef(h, 0, tbl.v[s2]);
-            return 0;
-        }
-        case 0x4c5325: {
-            int idx = at<int>(d, 868);
-            if (idx <= 0)
-                return 1;
-            int a1 = at<int>(d, 2336);
-            int lo = at<unsigned char>(d, 6733);
-            int a2 = a1 - at<unsigned char>(d, idx + 3656);
-            if (a2 < lo) {
-                if (!(a1 < lo)) {
-                    SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, 0x4c532a, 480, (char *)d + 44);
-                    return 1;
-                }
-            }
-            int hi = at<unsigned char>(d, 6734);
-            if (!(a2 < hi))
-                return 0;
-            if (at<int>(d, 2336) < hi)
-                return 0;
-            SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, n + 7, 480, (char *)d + 44);
+    }
+    if (at<unsigned char>(OWNER, 2389)) {
+        switch (n) {
+        case 5005005 ... 5005006:
+        case 5005009:
+        case 5005013 ... 5005017:
+        case 5006001 ... 5006003:
+        case 5020001:
+        case 15002001:
             return 1;
         }
-        case 0x4c5326: {
-            int k = at<int>(d, at<int>(d, 900) * 4 + 904);
-            if (k <= 0)
-                return 1;
-            if (k < 10)
-                s2 = 0x4c5315;
-            else if (k < 24)
-                s2 = 0x4c5316;
-            else
-                s2 = 0x4c5317 + (k >= 40 ? 0x14 : 0);
-            SwgSetTextRef(h, 0, s2);
-            void *dd = at<void *>(self, 12);
-            s2 = f_06e888(at<int>(dd, at<int>(dd, 900) * 4 + 904));
-            SwgSetTextRef(h, 1, s2);
-            dd = at<void *>(self, 12);
-            s2 = f_06e86c(at<int>(dd, at<int>(dd, 900) * 4 + 904));
-            SwgSetTextRef(h, 2, s2);
-            return 0;
-        }
-        case 0x4c5327:
-            s2 = (int)(at<float>(d, 2228) * D_1a51e4);
-            if (s2 >= 10000)
-                s2 = 9999;
-            s2 = ConvertSpeed(s2);
-            goto pnum;
-        case 0x4c5329:
-        case 0x4c62b4:
-        case 0xe4e5d1:
-        case 0xe4f188:
-            s2 = at<int>(d, 1348);
-            goto pnum;
-        case 0x4c62be:
-            s2 = at<int>(d, 1344);
-            goto pnum;
-        case 0x4c5ecc:
-            s2 = f_06e888(at<int>(d, 1240));
-            goto t0;
-        case 0x4c5ece:
-            s2 = at<unsigned char>(d, at<int>(d, 1240) * 10 + 3801) + 0xc66510;
-            goto t0;
-        case 0x4c5ed1:
-            if (at<int>(d, 1240) == 255)
-                s2 = at<unsigned char>(d, at<int>(d, 1228) + 5661);
-            else
-                s2 = at<unsigned char>(d, at<int>(d, 1240) + 3752);
-            s2 += 0xd5af24;
-            goto t0;
-        case 0x4c5ed5 ... 0x4c5ed9:
-            s2 = at<unsigned char>(d, at<int>(d, 1240) * 10 + (n - 0x4c5ed3) + 3800) + 0xc66510;
-            goto t0;
-        case 0x4c62b5:
-            s2 = at<int>(self, 16) + 0x2dce91;
-            goto t0;
-        case 0x4c85df: {
-            int v = at<int>(d, 1228);
-            if (v == 0)
-                return 1;
-            s2 = v + 0xd5a750;
-            goto t0;
-        }
-        case 0x5c1252:
-            s2 = at<int>(d, 2364) + 0xd5af24;
-            goto t0;
-        case 0x5c163f: {
-            void *a1 = at<void *>(d, 7480);
-            if (a1 == 0)
-                return 1;
-            void *t4 = at<void *>(d, 7488);
-            if (t4 == 0)
-                return 1;
-            void *v1 = at<void *>(d, 7492);
-            if (v1 == 0)
-                return 1;
-            int off = at<int>(d, 2376) * 4;
-            s2 = at<int>(v1, off);
-            if (s2 >= 1000)
-                s2 = 999;
-            sprintf(buf, D_1a5e10, at<const char *>(a1, off), at<int>(t4, off), s2);
-            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, mode, f2, f3, f4, f5, buf);
-            return 1;
-        }
-        case 0x5c164a ... 0x5c1651: {
-            int k = n - 0x5c164a;
-            char *e = (char *)d + k * 8;
-            if (*(signed char *)(e + 7308) == 0)
-                return 1;
-            sprintf(buf, D_1a5e20, k + 1, e + 7308);
-            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, 0, f2, f3, f4, f5, buf);
-            return 1;
-        }
-        case 0x5c1652 ... 0x5c1659: {
-            int k = n - 0x5c1652;
-            if (*(signed char *)((char *)d + k * 8 + 7308) == 0)
-                return 1;
-            sprintf(buf, kFmtD, at<int>(d, k * 4 + 7404));
-            SwgSetText(h, 0, buf, 0);
-            s2 = at<int>(at<void *>(self, 12), k * 4 + 7372);
-            if (s2 >= 1000)
-                s2 = 999;
-            sprintf(buf, kFmt03d, s2);
-            SwgSetText(h, 1, buf, 0);
-            return 0;
-        }
-        case 0x5c3194: {
-            void *v1 = at<void *>(d, 7484);
-            if (v1 == 0)
-                return 1;
-            sprintf(buf, kFmtD, at<int>(v1, at<int>(d, 2376) * 4));
-            SwgSetText(h, 0, buf, 0);
-            void *dd = at<void *>(self, 12);
-            sprintf(buf, kFmtD, 8 - at<int>(at<void *>(dd, 7484), at<int>(dd, 2376) * 4));
-            SwgSetText(h, 1, buf, 0);
-            return 0;
-        }
-        case 0x5c3197:
-            sprintf(buf, kFmt02d, at<int>(d, 2376) + 1);
-            SwgSetText(h, 0, buf, 0);
-            return 0;
-        case 0x5c3199: {
-            void *a0 = at<void *>(d, 7500);
-            if (a0 == 0)
-                return 1;
-            if (at<int>(d, 7496) == 0)
-                return 1;
-            s2 = at<int>(a0, at<int>(d, 2376) * 4) + 0xd5af24;
-            SwgSetTextRef(h, 0, s2);
-            void *dd = at<void *>(self, 12);
-            s2 = at<int>(at<void *>(dd, 7496), at<int>(dd, 2376) * 4) + 0x5c319d;
-            SwgSetTextRef(h, 1, s2);
-            return 0;
-        }
-        case 0x5c319c: {
-            void *a0 = at<void *>(d, 7504);
-            if (a0 == 0)
-                return 1;
-            s2 = at<int>(a0, at<int>(d, 2376) * 4) + 0xc66128;
-            goto t0;
-        }
-        case 0x5c6073 ... 0x5c607a: {
-            int k = n - 0x5c6073;
-            if (*(signed char *)((char *)d + k * 8 + 7308) == 0)
-                return 1;
-            int v = at<int>(d, k * 4 + 7436);
-            if (v != 0)
-                s2 = v + 0xd5a750;
-            else
-                s2 = 0x5c607b;
-            goto t0;
-        }
-        case 0x5c7bca:
-            SwgDrawTextScaled(h, (int)fx, (int)fy, 0x5c7bca, 480, (char *)d + 44, D_1a51e8, D_1a51e8, f2, f3, f4, f5);
-            return 1;
-        case 0x1038581 ... 0x1038586:
-            s2 = n + at<int>(d, 7244) * 6 - 4999;
-            goto t0;
-        case 0x1038587:
-            SwgSetTextRef(h, 0, 0x1037225);
-            return 0;
-        default:
-            return 0;
-        }
-    t0:
-        SwgSetTextRef(h, 0, s2);
+    }
+    if (at<unsigned char>(OWNER, 7524))
+        return 1;
+    switch (n) {
+    case 2007001:
+        f_046910(h, 0, at<int>(OWNER, 3652) == 1 ? OWNER + 1863 : OWNER + 1539, 0);
         return 0;
-    pnum:
-        sprintf(buf, kFmtD, s2);
+    case 3001007:
+        t = at<int>(OWNER, 1232);
+        if (t >= 25)
+            t -= 24;
+        if (GetSpeedUnitMph()) {
+            PRINT_BEST_LAP_MPH
+            return 0;
+        }
+        sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, t * 4 + 4620)));
         SwgSetText(h, 0, buf, 0);
         return 0;
+    case 3001008:
+    case 6034003:
+        t = at<int>(OWNER, 1232);
+        if (t >= 25)
+            t -= 24;
+        t += 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3003003:
+        if (at<int>(OWNER, 1204) == 58) {
+            DRAW_CENTRED(3003015);
+            return 1;
+        }
+        SwgSetTextRef(h, 0, f_06e888(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
+        SwgSetTextRef(h, 1, f_06e86c(at<int>(OWNER, at<int>(OWNER, 1204) * 4 + 6384)));
+        return 0;
+    case 3003007:
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 7520) + 5661) + 14004004;
+        SwgSetTextRef(h, 0, t);
+        t = at<int>(OWNER, 7520) + 14002000;
+        SwgSetTextRef(h, 1, t);
+        return 0;
+    case 3003008:
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 7520) + 5841) + 14004001;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3003009:
+        sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, at<int>(OWNER, 7520) * 4 + 6144)));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 3003013: /* leaf label, between 3003009 and 3004003; this id is in the first list above */
+    case 3004003 ... 3004004:
+    case 5005007:
+    case 5006015: /* leaf label, between 5006014 and 5007005 */
+    case 5007005:
+    case 6004008 ... 6004009:
+    case 6006001: /* leaf label, between 6004009 and 6013003 */
+    case 6013003:
+    case 6015001: /* four leaf labels between 6013003 and 6024001 */
+    case 6016001:
+    case 6017001:
+    case 6018001:
+    case 6024001:
+    case 6042008: /* leaf label: the only id left between 6042007 and 6042009 */
+        return 0;
+    case 3004005:
+        t = f_077de4(OWNER + 6736, at<int>(OWNER, 7244), at<int>(OWNER, 7248), 1);
+        if (t == 0)
+            return 1;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3004006:
+        t = at<int>(OWNER, 7244) + 17002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3005008:
+        t = f_06e86c(at<int>(OWNER, 1240));
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3005009:
+        t = at<int>(OWNER, 1236) + n;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3005015:
+        if (at<int>(OWNER, 1500) == 0)
+            t = 17003044;
+        else if (at<int>(OWNER, 1500) == 255)
+            t = 17007006;
+        else
+            t = at<int>(OWNER, 1500) + 17003007;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 4003009:
+        return 1;
+    case 4003010:
+        return 1;
+    case 4003011:
+        return 1;
+    case 4008004:
+        t = at<int>(OWNER, 7244) + 17001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 4010009:
+        t = f_06b748(at<int>(OWNER, 2352));
+        if (t == 0)
+            t = 4010002;
+        else if (t == 255)
+            t = 4010004;
+        else
+            t += 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 4010010:
+        t = f_06b748(at<int>(OWNER, 2352));
+        if (t == 0 || t == 255)
+            return 1;
+        if (GetSpeedUnitMph()) {
+            PRINT_BEST_LAP_MPH
+            return 0;
+        }
+        sprintf(buf, kFmtD, ConvertSpeed(at<int>(OWNER, t * 4 + 4620)));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5001003:
+    case 5002002:
+        f_046910(h, 0, OWNER + 1539, 0);
+        return 0;
+    case 5002001:
+        f_046910(h, 0, OWNER + 1539, 0);
+        return 0;
+    case 5001004:
+        SwgSetText(h, 0, OWNER + 1547, 0);
+        return 0;
+    case 5001005:
+        SwgSetText(h, 0, OWNER + 1565, 0);
+        return 0;
+    case 5001006: {
+        int won[7] = {0, 0, 0, 0, 0, 0, 0};
+        SA points;
+        SB distance;
+        points.w = *(unsigned *)D_1a5d8c;
+        points.b = D_1a5d8c[4];
+        __builtin_memset(points.z, 0, 11);
+        distance.w0 = ((unsigned *)D_1a5d9c)[0];
+        distance.w1 = ((unsigned *)D_1a5d9c)[1];
+        distance.w2 = ((unsigned *)D_1a5d9c)[2];
+        distance.b = D_1a5d9c[12];
+        __builtin_memset(distance.z, 0, 3);
+        int shown = 0;
+        int complete = '-', all = '-';
+        t = 0;
+        for (i = 1; i < at<unsigned char>(OWNER, 4376); i++)
+            if (at<int>(OWNER, 2336) >= at<unsigned char>(OWNER, i + 3704))
+                t++;
+        for (i = 1; i < at<unsigned char>(OWNER, 5660); i++)
+            if (at<unsigned char>(OWNER, i + 2296) && at<unsigned char>(OWNER, i + 1460))
+                shown++;
+        int group = 0;
+        for (i = 1; i < at<unsigned char>(OWNER, 6624); i++) {
+            if ((i - 1) % 9 == 0 && i != 1)
+                group++;
+            if (at<unsigned char>(OWNER, i + 2236) && at<unsigned char>(OWNER, i + 1400))
+                won[group]++;
+        }
+        if (at<unsigned char>(OWNER, 2293) && at<unsigned char>(OWNER, 1457))
+            complete = '+';
+        if (at<unsigned>(OWNER, 2232) < 1000)
+            sprintf((char *)&points, kFmt03d, at<unsigned>(OWNER, 2232));
+        if (at<float>(OWNER, 2228) < D_1a51e0) {
+            int km = (int)(at<float>(OWNER, 2228) * D_1a51e4);
+            if (km >= 10000)
+                sprintf((char *)&distance, D_1a5dac, (int)at<float>(OWNER, 2228));
+            else
+                sprintf((char *)&distance, D_1a5dfc, km, (int)at<float>(OWNER, 2228));
+        }
+        if (t == at<unsigned char>(OWNER, 4376) - 1 && shown == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
+            won[3] == 9 && won[4] == 9 && won[5] == 9 && won[6] == 4)
+            all = '+';
+        int x = (int)fx, y = (int)fy;
+        sprintf(buf, D_1a5dbc, t, shown, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
+        DrawKanaProportionalNoAlign(&w, x, y, mode, f2, f3, f4, f5, buf);
+        sprintf(buf, D_1a5dec, (char *)&points, (char *)&distance, all);
+        DrawKanaProportionalNoAlign(&w, x, y + 10, mode, f2, f3, f4, f5, buf);
+        return 1;
     }
+    case 5002003:
+        if (at<int>(OWNER, 868) == 0)
+            return 1;
+        SwgSetTextRef(h, 0, f_06e888(at<int>(OWNER, 868)));
+        SwgSetTextRef(h, 1, f_06e86c(at<int>(OWNER, 868)));
+        return 0;
+    case 5002004:
+        if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4377) < 4)
+            t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4377) + n;
+        else
+            t = 5002027;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5002009:
+        if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4328) != 1)
+            return 1;
+        if (at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) == 58) {
+            DRAW_SPRITE(5002024);
+            return 1;
+        }
+        t = at<unsigned char>(OWNER, at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) + 5661) + n;
+        SwgSetTextRef(h, 0, t);
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) + 14001000;
+        SwgSetTextRef(h, 1, t);
+        return 0;
+    case 5002017:
+        t = at<int>(OWNER, at<int>(OWNER, 872) * 4 + 876) + 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5002018:
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280) + 18001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5002019: {
+        int kind = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4328);
+        t = at<unsigned char>(OWNER, at<int>(OWNER, 868) + 4280);
+        if (kind == 3) {
+            if (t == 1)
+                t = 3;
+            else if (t == 3)
+                t = 4;
+            else if (t == 4)
+                t = 1;
+        } else if (kind == 4)
+            t += 4;
+        t += 18002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    }
+    case 5002020: {
+        if (at<int>(OWNER, at<int>(OWNER, 7252) * 4 + 7256) <= 0)
+            return 1;
+        T8 tbl = D_1a52d4;
+        t = at<int>(OWNER, at<int>(OWNER, 7252) * 4 + 7256) - 1;
+        SwgSetTextRef(h, 0, tbl.v[t]);
+        return 0;
+    }
+    case 5002021: {
+        if (at<int>(OWNER, 868) <= 0)
+            return 1;
+        int before = at<int>(OWNER, 2336) - at<unsigned char>(OWNER, at<int>(OWNER, 868) + 3656);
+        if (before < at<unsigned char>(OWNER, 6733) && at<int>(OWNER, 2336) >= at<unsigned char>(OWNER, 6733)) {
+            DRAW_CENTRED(5002026);
+            return 1;
+        }
+        if (before < at<unsigned char>(OWNER, 6734) && at<int>(OWNER, 2336) >= at<unsigned char>(OWNER, 6734)) {
+            DRAW_CENTRED(n + 7);
+            return 1;
+        }
+        return 0;
+    }
+    case 5002022: {
+        int car = at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904);
+        if (car <= 0)
+            return 1;
+        if (car < 10)
+            t = 5002005;
+        else if (car < 24)
+            t = 5002006;
+        else if (car < 40)
+            t = 5002007;
+        else
+            t = 5002027;
+        SwgSetTextRef(h, 0, t);
+        SwgSetTextRef(h, 1, f_06e888(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
+        SwgSetTextRef(h, 2, f_06e86c(at<int>(OWNER, at<int>(OWNER, 900) * 4 + 904)));
+        return 0;
+    }
+    case 5002023:
+        t = (int)(at<float>(OWNER, 2228) * D_1a51e4);
+        if (t >= 10000)
+            t = 9999;
+        sprintf(buf, kFmtD, ConvertSpeed(t));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5002025:
+    case 5006004:
+    case 15001041:
+    case 15004040:
+        t = at<int>(OWNER, 1348);
+        sprintf(buf, kFmtD, t);
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5005004:
+        t = at<int>(OWNER, 1240);
+        t = f_06e888(t);
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005005:
+        t = at<int>(OWNER, 1240);
+        t = f_06e86c(t);
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005006:
+        t = ((ItemSlots *)(OWNER + 3800))[at<int>(OWNER, 1240)].slot[1];
+        t += 13002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005009:
+        if (at<int>(OWNER, 1240) != 255)
+            t = at<unsigned char>(OWNER, at<int>(OWNER, 1240) + 3752);
+        else
+            t = at<unsigned char>(OWNER, at<int>(OWNER, 1228) + 5661);
+        t += 14004004;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005013 ... 5005017:
+        t = n - 5005011;
+        t = ((ItemSlots *)(OWNER + 3800))[at<int>(OWNER, 1240)].slot[t];
+        t += 13002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5006005:
+        t = at<int>(self, 16) + 3002001;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5006014:
+        t = at<int>(OWNER, 1344);
+        sprintf(buf, kFmtD, t);
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5015007:
+        if (at<int>(OWNER, 1228) == 0)
+            return 1;
+        t = at<int>(OWNER, 1228) + 14002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6034002:
+        t = at<int>(OWNER, 2364) + 14004004;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6035007:
+        if (at<int *>(OWNER, 7480) == 0)
+            return 1;
+        if (at<int *>(OWNER, 7488) == 0)
+            return 1;
+        if (at<int *>(OWNER, 7492) == 0)
+            return 1;
+        t = OWNER_LIST(7492);
+        if (t >= 1000)
+            t = 999;
+        sprintf(buf, D_1a5e10, OWNER_LIST(7480), OWNER_LIST(7488), t);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, mode, f2, f3, f4, f5, buf);
+        return 1;
+    case 6035018 ... 6035025:
+        i = n - 6035018;
+        if (PLAYER(i).c[0] == 0)
+            return 1;
+        sprintf(buf, D_1a5e20, i + 1, PLAYER(i).c);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, 0, f2, f3, f4, f5, buf);
+        return 1;
+    case 6035026 ... 6035033:
+        i = n - 6035026;
+        if (PLAYER(i).c[0] == 0)
+            return 1;
+        sprintf(buf, kFmtD, at<int>(OWNER, i * 4 + 7404));
+        SwgSetText(h, 0, buf, 0);
+        t = at<int>(OWNER, i * 4 + 7372);
+        if (t >= 1000)
+            t = 999;
+        sprintf(buf, kFmt03d, t);
+        SwgSetText(h, 1, buf, 0);
+        return 0;
+    case 6042004:
+        if (at<int *>(OWNER, 7484) == 0)
+            return 1;
+        sprintf(buf, kFmtD, OWNER_LIST(7484));
+        SwgSetText(h, 0, buf, 0);
+        sprintf(buf, kFmtD, 8 - OWNER_LIST(7484));
+        SwgSetText(h, 1, buf, 0);
+        return 0;
+    case 6042007:
+        sprintf(buf, kFmt02d, at<int>(OWNER, 2376) + 1);
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 6042009:
+        if (at<int *>(OWNER, 7500) == 0)
+            return 1;
+        if (at<int *>(OWNER, 7496) == 0)
+            return 1;
+        t = OWNER_LIST(7500);
+        t += 14004004;
+        SwgSetTextRef(h, 0, t);
+        t = OWNER_LIST(7496);
+        t += 6042013;
+        SwgSetTextRef(h, 1, t);
+        return 0;
+    case 6042012:
+        if (at<int *>(OWNER, 7504) == 0)
+            return 1;
+        t = OWNER_LIST(7504);
+        t += 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6054003 ... 6054010:
+        i = n - 6054003;
+        if (PLAYER(i).c[0] == 0)
+            return 1;
+        if (at<int>(OWNER, i * 4 + 7436) == 0) {
+            SwgSetTextRef(h, 0, 6054011);
+            return 0;
+        }
+        t = at<int>(OWNER, i * 4 + 7436) + 14002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6061002:
+        SwgDrawTextScaled(h, (int)fx, (int)fy, 6061002, 480, OWNER + 44, D_1a51e8, D_1a51e8, f2, f3, f4, f5);
+        return 1;
+    case 17008001 ... 17008006:
+        t = at<int>(OWNER, 7244);
+        t = n + t * 6 - 4999;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 17008007:
+        SwgSetTextRef(h, 0, 17003045);
+        return 0;
+    }
+    return 0;
 }
 }
 }
