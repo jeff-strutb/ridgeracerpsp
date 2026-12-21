@@ -51,6 +51,10 @@ struct CarSub {
 };
 
 struct Pad;
+/* How the car changes gear, and whether its nitro runs out (+10088 set keeps the charge at 300,
+   see f_0fdee0 in CarDriveStep.cpp). Their stores do not hold back the reads of int members. */
+enum Transmission { Automatic, Manual };
+enum NitroSupply { NitroLimited, NitroEndless };
 /* A vector of four floats. */
 struct Vec4 {
     float x, y, z, w;
@@ -117,7 +121,7 @@ struct CCar {
     int gapToBehind1;
     int gapToBehind2;
     char m7028[792];
-    int m7820;
+    Transmission transmission;
     char m7824[1880];
     int m9704;
     char m9708[4];
@@ -128,7 +132,7 @@ struct CCar {
     float m9920;
     float speedFactor;
     char m9928[160];
-    int m10088;
+    NitroSupply nitroSupply;
     char m10092[24];
     Pad *m10116;           /* the input record */
     Vec4 m10128;
@@ -183,10 +187,8 @@ struct CarList {
     int m20;
     int myLinkId;          /* the player's net member number */
     int m28;
-    int m32;
-    int m36;
-    int m40;
-    int m44;
+    Transmission myTransmission[2];
+    NitroSupply myNitroSupply[2];
     CarEntry other[13];
     int m152[13];
     int linkId[13];        /* each other car's net member number */
@@ -202,7 +204,7 @@ struct CarList {
 extern "C" {
 void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
 void RidgeMycarLoadSpec(void *car, int v);
-void f_0ba4a4(void *car);
+void RidgeCarPlaceAtStart(void *car);
 void RidgeCarLoadPointLists(void *car, char *rec);
 void f_0b9e04(void *car, int v);
 void f_0c42ac(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
@@ -352,7 +354,7 @@ void f_0c3e34(int n, CCar **cars);
 void f_0c40b4(int n, CCar **cars);
 void f_0c7dc4(int n, CCar **cars);
 void f_0c38f8(int n, CCar *cars, int flag);
-void CRidgeCarC2ERKS0_(void *dst, void *src);
+void _ZN3Car9CRidgeCarC2ERKS0_(void *dst, void *src);
 int RidgeMycarBuildDirections(void *);
 void RidgeCarTrackPeakSpeed(void *);
 void f_0b6dd4(void *);
@@ -369,7 +371,7 @@ struct CCarCopy {
     Vec4 m10128;
     CCarCopy(CCar *c)
     {
-        CRidgeCarC2ERKS0_(this, c);
+        _ZN3Car9CRidgeCarC2ERKS0_(this, c);
         *(void **)this = D_1acd08;
         m10116 = c->m10116;
         m10128 = c->m10128;
@@ -896,12 +898,9 @@ extern CCar *g_playerCar;
    course's computer car line and their boost time, boost factor and time scale from the pace
    table, and each its rival slot. The tables go to f_0c42ac.
    HOW: as BuildTimeAttackCars, with a loop over the computer cars.
-   Remaining difference (33 of 450 words): the order of the rx grid read's address set up
-   (retail forms g_courseDataBase's high half in s2 before `move a2,v1`), which register the
-   loop's spilled Rand constants come back into (a1 in retail, a2 here) and the raceMode load
-   before the m10088 store at +0x460 (retail does not order them, which an int store to the
-   car would). Causes not yet named. (The input record goes through an inline setter: its
-   `this` is a value, so the store's address adds base first, as retail.)
+   The input record goes through an inline setter: its `this` is a value, so the store's address
+   adds base first, as retail. The gear and nitro settings are enums: retail reads raceMode
+   before their stores, which int stores would hold back.
    WAITS: no
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
@@ -947,9 +946,9 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
     }
     BuildCarModels();
     RidgeMycarLoadSpec(myCars, myCars->m3028);
-    f_0ba4a4(myCars);
-    myCars->m7820 = l->m32;
-    myCars->m10088 = l->m40;
+    RidgeCarPlaceAtStart(myCars);
+    myCars->transmission = l->myTransmission[0];
+    myCars->nitroSupply = l->myNitroSupply[0];
     {
         Row r = CourseRow(raceMode);
         RidgeCarLoadPointLists(myCars, r.rec);
@@ -961,7 +960,7 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
     Pad *line = (Pad *)GetComCarLine();
     for (int i = 0; i < otherCarCount; i++) {
         f_0c0b3c(&otherCars[i], otherCars[i].m3028);
-        f_0ba4a4(&otherCars[i]);
+        RidgeCarPlaceAtStart(&otherCars[i]);
         otherCars[i].SetPad(line);
         {
             Row r = CourseRow(raceMode);
@@ -994,18 +993,17 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
    reads the start grid offsets of the player's grid slot from the course table, sets each car
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
-   Remaining difference (1412 vs 1416 bytes): the database reads now match (the record is
-   fetched before the copy, so the copy's other arguments do not live across the Get; the
-   high halves of "CourseNumber" and g_raceDataBase sit in s8 and s7 as in retail). What is
-   left starts at the first line: retail sets myCarCount with a branch (beqz, li v0,2) and
-   this build if-converts the ternary to 2 - (x == 0), keeping the constants 2 and 1 in s0
-   and s5 for later; that shifts `this` from s2 to s3 and every saved register after it. */
+   HOW: the record is fetched before the copy, so the copy's other arguments do not live across
+   the Get. The car count is set in two arms, as retail branches there. */
 void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
 {
     int i;
     float rz, rx;
 
-    myCarCount = l->my[1].car ? 2 : 1;
+    if (l->my[1].car)
+        myCarCount = 2;
+    else
+        myCarCount = 1;
     myCars = (CCarMine *)new CMyCar[2];
     otherCarCount = 0;
     otherCars = 0;
@@ -1035,9 +1033,9 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
     }
     BuildCarModels();
     RidgeMycarLoadSpec(myCars, myCars->m3028);
-    f_0ba4a4(myCars);
-    myCars->m7820 = l->m32;
-    myCars->m10088 = l->m40;
+    RidgeCarPlaceAtStart(myCars);
+    myCars->transmission = l->myTransmission[0];
+    myCars->nitroSupply = l->myNitroSupply[0];
     {
         Row r = CourseRow(raceMode);
         RidgeCarLoadPointLists(myCars, r.rec);
@@ -1048,9 +1046,9 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
     myCars->v1();
     if (l->my[1].car) {
         RidgeMycarLoadSpec(&myCars[1], myCars[1].m3028);
-        f_0ba4a4(&myCars[1]);
-        myCars[1].m7820 = l->m36;
-        myCars[1].m10088 = l->m44;
+        RidgeCarPlaceAtStart(&myCars[1]);
+        myCars[1].transmission = l->myTransmission[1];
+        myCars[1].nitroSupply = l->myNitroSupply[1];
         {
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&myCars[1], r.rec);
@@ -1089,14 +1087,8 @@ extern "C" void _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(CCar *car, const char
    course's point lists, the net cars given the course's computer car line. The tables go to
    f_0c42ac.
    HOW: as BuildCircuitCars, without the pace table.
-   Remaining difference (1736 vs 1740 bytes, 332 of 435 words, nearly all register names):
-   global-alloc ranks the first loop's three pointers differently. Here (greg dump) the
-   list-entry pointer l + 8i has priority 555 and takes s3, the list `l` 422 takes s4 and the
-   car offset i * 10144 410 takes s5; retail has the offset in s3, l + 8i in s4 and l in s5, so
-   its offset ranks above both. Also in the member's colour bytes call retail loads otherCars
-   before the member test and adds the offset after the join (as if the argument's sum were
-   left unforced until the registers are loaded); this build adds it before the test, and
-   with the pointer in a local first both come after. Not yet worked further.
+   The member's colour bytes call is written in both arms of the member test: retail loads
+   otherCars before the test and adds the car's offset after the join, as merged tails do.
    WAITS: no
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set */
 void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
@@ -1140,14 +1132,17 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
         otherCars[i].linkId = l->linkId[i];
         g_playerCar = myCars;
         NetMember *m = g_netSession.FindMemberByNumber(l->linkId[i]);
-        _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], m ? m->mac : D_241808);
+        if (m)
+            _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], m->mac);
+        else
+            _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], D_241808);
         strcpy(otherCars[i].name, l->name[i]);
     }
     BuildCarModels();
     RidgeMycarLoadSpec(myCars, myCars->m3028);
-    f_0ba4a4(myCars);
-    myCars->m7820 = l->m32;
-    myCars->m10088 = l->m40;
+    RidgeCarPlaceAtStart(myCars);
+    myCars->transmission = l->myTransmission[0];
+    myCars->nitroSupply = l->myNitroSupply[0];
     {
         Row r = CourseRow(raceMode);
         RidgeCarLoadPointLists(myCars, r.rec);
@@ -1159,7 +1154,7 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
     Pad *line = (Pad *)GetComCarLine();
     for (int i = 0; i < otherCarCount; i++) {
         f_0c0b3c(&otherCars[i], otherCars[i].m3028);
-        f_0ba4a4(&otherCars[i]);
+        RidgeCarPlaceAtStart(&otherCars[i]);
         otherCars[i].SetPad(line);
         {
             Row r = CourseRow(raceMode);
