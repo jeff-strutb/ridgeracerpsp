@@ -71,11 +71,12 @@ public:
 };
 extern CRace2DBase *g_currentOverlay;
 
-/* The part of the main loop job read here. */
+/* The part of the main loop job read here (as in SequenceStandard.cpp). */
 struct MainLoopJobView {
     char m0[11];
-    unsigned char m11;
-    unsigned char m12;
+    bool pauseMenuOpen;
+    bool paused;
+    bool Paused() { return pauseMenuOpen || paused; }
 };
 extern MainLoopJobView *g_mainLoopJob;
 
@@ -230,9 +231,18 @@ struct Vec4 {
 } __attribute__((aligned(16)));
 
 /* A colour word and its bytes. */
-union Col {
-    unsigned int w;
-    unsigned char b[4];
+struct Col {
+    union {
+        unsigned int w;
+        unsigned char b[4];
+    };
+    Col() {}
+    Col(const Col &o) { w = o.w; }
+    Col &operator=(const Col &o)
+    {
+        w = o.w;
+        return *this;
+    }
     void SetAlpha(unsigned char a) { b[3] = a; }
 };
 
@@ -248,6 +258,7 @@ struct ModelLight {
     unsigned int c2[2];     /* 1696 */
     char m1704[2];
     unsigned char shadow;   /* 1706 */
+    void SetShadow(int s) { shadow = s; }
 };
 
 struct RaceCar;
@@ -263,7 +274,9 @@ public:
 struct RaceCar {
     char m0[80];
     int m80;
-    char m84[44];
+    bool IsSecondKind() { int kind = m80; return !(kind & 1); }
+    char m84[26];
+    char m110[18];
     int m128;
     char m132[12];
     float m144;
@@ -296,14 +309,19 @@ public:
     char **cars;
 };
 
-/* The course light on the cars (MapLight.cpp). */
+/* The course light on the cars (MapLight.cpp): two lights, each with a colour in the three
+   lists and a direction. */
 struct MapLight {
     char m0[48];
-    char m48;
-    char m49;
+    char hasShadow;
+    char hasLight;
     char m50[2];
-    unsigned int col[6];
+    Col c0[2];              /* 52 */
+    Col c1[2];              /* 60 */
+    Col c2[2];              /* 68 */
     unsigned int m76;
+    const Col &C0(int i) { return c0[i]; }
+    const Col &C1(int i) { return c1[i]; }
     Vec4 m80[2];
     Vec4 m112;
     int m128;
@@ -432,7 +450,7 @@ void f_0eb6b8(View *v, RaceCar *car);
    blink-mode branches' layout. */
 void f_0ea8b4(int a, View *v, View *v2, int n)
 {
-    if (!(g_mainLoopJob->m11 || g_mainLoopJob->m12)) {
+    if (!g_mainLoopJob->Paused()) {
         g_mapManager.light.m492++;
         g_mapManager.light.m496 += 1.0f;
     }
@@ -525,23 +543,23 @@ void f_0eaca0(CarList *list, int number, void *seq)
     D_27f100.f_0ff798();
     f_0eb3a4();
     char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->m0, 0, 0);
-    memcpy(g_cellValue, f, D_1a2120);
+    int size = D_1a2120;
+    memcpy(g_cellValue, f, size);
     D_27ec90 = g_cellValue[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         D_24031c->slot[j].car = list->cars[j];
     D_27eca4.f_0ca814(list->nplayers + list->nrivals);
     for (int i = 0; i < list->nplayers + list->nrivals; i++) {
-        char *car = list->cars[i];
-        *(int *)(car + 4952) = 0xff000000;
-        int t = *(int *)(car + 80);
-        int kind;
-        if (t == 1)
-            kind = 0;
-        else if (t == 0x1001)
-            kind = 0;
-        else
-            kind = t == 0x8001 ? 2 : 1;
-        D_27eca4.f_0caa5c(i, car + 3040, kind, car + 110);
+        RaceCar *car = (RaceCar *)list->cars[i];
+        CCarModel *model = &car->model;
+        model->light.col = 0xff000000;
+        int t = car->m80;
+        int kind = 0;
+        if (t != 1) {
+            if (t != 0x1001)
+                kind = t == 0x8001 ? 2 : 1;
+        }
+        D_27eca4.f_0caa5c(i, model, kind, car->m110);
     }
     D_27ecb0 = 0;
     D_27ecb1 = 0;
@@ -590,7 +608,6 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             Vec4 p = { q->x, q->w, q->y };
             Vec4 d = { car->m2192, car->m2196, car->m2200 };
             model->f_01e648(car, v->m288, &p, &d, &D_23ffc0.m112);
-            Col c[4];
             Col col;
             if (car->m1796) {
                 col.w = D_23ffc0.m76;
@@ -606,21 +623,22 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             model->f_01f234(f_0eac94());
             MapLight *l = &D_23ffc0;
             for (int k = 0; k < 2; k++) {
-                ml->c1[k] = l->col[2 + k];
-                ml->c0[k] = l->col[k];
-                ml->c2[k] = l->col[4 + k];
+                ml->c1[k] = l->c1[k].w;
+                ml->c0[k] = l->c0[k].w;
+                ml->c2[k] = l->c2[k].w;
                 Vec4 *sd = &l->m80[k];
                 Vec4 *dd = &ml->dir[k];
                 dd->x = sd->x;
                 dd->z = sd->z;
                 dd->y = sd->y;
             }
-            ml->shadow = l->m128;
+            ml->SetShadow(l->m128);
             if (D_27ecb0) {
-                c[1].w = D_23ffc0.col[1];
-                c[0].w = D_23ffc0.col[0];
-                c[2].w = D_23ffc0.col[2];
-                c[3].w = D_23ffc0.col[3];
+                Col c[4];
+                c[1] = D_23ffc0.C0(1);
+                c[0] = D_23ffc0.C0(0);
+                c[2] = D_23ffc0.C1(0);
+                c[3] = D_23ffc0.C1(1);
                 int r = c[0].b[0] + c[1].b[0] + c[2].b[0] + c[3].b[0];
                 int g = c[0].b[1] + c[1].b[1] + c[2].b[1] + c[3].b[1];
                 int b = c[0].b[2] + c[1].b[2] + c[2].b[2] + c[3].b[2];
@@ -632,7 +650,7 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                     b = 255;
                 int all = 1;
                 if (D_1d5a90)
-                    all = !(car->m80 & 1);
+                    all = car->IsSecondKind();
                 f_100f78(car, i, b << 16 | g << 8 | r, all);
             }
         }
@@ -693,18 +711,17 @@ void f_0eb41c(void)
 void f_0eb6b8(View *v, RaceCar *car)
 {
     View lv = *v;
-    SubScreen *s = &D_23fefc;
-    float fov = s->fov / 180.0f * 3.14159f * 0.5f;
     lv.m484 = 1.0f;
+    float fov = D_23fefc.fov / 180.0f * 3.14159f * 0.5f;
     lv.m480 = fov;
     lv.m496 = 1.0f / TanRational(fov);
     if (D_27ec88)
         lv.SetScreen(-64, 64, 0.5f, 1840, 1944);
     else
         lv.SetScreen(64, 64, 0.5f, 1840, 1944);
-    lv.m488 = s->m68 * 1000.0f;
-    lv.m492 = s->m72 * 1000.0f;
-    f_02b848(s->m76);
+    lv.m488 = D_23fefc.m68 * 1000.0f;
+    lv.m492 = D_23fefc.m72 * 1000.0f;
+    f_02b848(D_23fefc.m76);
     if (!D_1d5a90) {
         lv.m0 = car->m144;
         lv.m4 = car->m148;
@@ -776,17 +793,20 @@ void f_0eb440(View *v2, View *v, int unused)
     Pos16 r[2];
     r[0].x = x0 - b;
     r[0].y = y - b;
-    r[1].x = x1 + b + 1;
-    r[1].y = y1 + b + 1;
+    r[1].x = b + x1 + 1;
+    r[1].y = b + y1 + 1;
     r[0].z = 0;
     r[1].z = 0;
     f_02231c(r, col);
     EndCallList();
     unsigned int *p = f_0216d8();
-    w = f->w;
-    cx -= w / 2;
-    *p++ = cx | f->y << 10 | 0xd4000000;
-    *p++ = (cx + w) | (f->y + f->h) << 10 | 0xd5000000;
+    int width = f->w;
+    int top = f->y;
+    int height = f->h;
+    int left = cx - width / 2;
+    int bottom = top + height;
+    *p++ = left | top << 10 | 0xd4000000;
+    *p++ = (left + width) | bottom << 10 | 0xd5000000;
     MapScissor *ms = (MapScissor *)&mm->light.p244[0];
     *p++ = ms->m24;
     *p++ = ms->m16;
@@ -919,6 +939,6 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
 void f_0ec1cc(void)
 {
     g_currentOverlay->v4();
-    if (g_mainLoopJob->m11 || g_mainLoopJob->m12 || !D_27ecb1 || D_27ecb2)
+    if (g_mainLoopJob->pauseMenuOpen || g_mainLoopJob->paused || !D_27ecb1 || D_27ecb2)
         g_currentOverlay->v5();
 }
