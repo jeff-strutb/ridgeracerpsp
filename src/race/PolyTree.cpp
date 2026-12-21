@@ -106,7 +106,10 @@ extern "C" void PolyTreeFree(PolyTree *t)
    ids plus the cell value and the node's child offset, times the header's scale.
    One variable holds the block code, then each cell value and the child index (retail keeps
    all of them in t2).
-   Remaining difference: 64 of 148 words, same size, from +0x14 on; cause not worked out. */
+   The blocks lie in the reverse order of the tests, so each test is a != with the special case
+   in its else arm. That puts a label in front of the sixteen cells' loop, where loop.c stops
+   looking for out's first value, so out keeps stepping by itself (addiu t3,t3,4) and is passed
+   on as it stands. @@ */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
@@ -114,7 +117,27 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
     int ret = 0;
     int k = h & 0xfc00;
     if (k != 0xf400) {
-        if (k == 0xfc00) {
+        if (k != 0xfc00) {
+            if (k != 0xf800) {
+                int lv = (short)h >> 10;
+                if (lv > 0) {
+                    int i;
+                    for (i = 0; i < lv; i++) {
+                        k = cell[i];
+                        k += n->child;
+                        *out++ = t->ids + k * t->hdr->scale;
+                        ret++;
+                    }
+                }
+                return ret;
+            } else {
+                k = cell[root];
+                if (k < 0)
+                    return 0;
+                k += n->child;
+                return PolyTreeGatherNode(t, out, root, r, x, z, &t->node[k], depth);
+            }
+        } else {
             int i;
             for (i = 0; i < 16; i++) {
                 k = cell[i];
@@ -125,69 +148,9 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
             n++;
             return PolyTreeGatherNode(t, out, root, r, x, z, n, depth) + 16;
         }
-        if (k == 0xf800) {
-            k = cell[root];
-            if (k < 0)
-                return 0;
-            k += n->child;
-            return PolyTreeGatherNode(t, out, root, r, x, z, &t->node[k], depth);
-        }
-        int lv = (short)h >> 10;
-        if (lv > 0) {
-            int i;
-            for (i = 0; i < lv; i++) {
-                k = cell[i];
-                k += n->child;
-                *out++ = t->ids + k * t->hdr->scale;
-                ret++;
-            }
-        }
-        return ret;
-    }
-    Rect c;
-    int i, j;
-    c.w = r->w * 0.25f;
-    c.h = r->h * 0.25f;
-    i = (x - r->x) * (1.0f / c.w);
-    if (i < 0)
-        i = 0;
-    if (i > 3)
-        i = 3;
-    j = (z - r->z) * (1.0f / c.h);
-    if (j < 0)
-        j = 0;
-    if (j > 3)
-        j = 3;
-    k = cell[j * 4 + i];
-    if (k < 0)
-        return 0;
-    c.x = r->x + i * c.w;
-    c.z = r->z + j * c.h;
-    k += n->child;
-    depth++;
-    return PolyTreeGatherNode(t, out, root, &c, x, z, &t->node[k], depth);
-}
-
-/* @draft 0x0c644c us PolyTreeLeafDepthNode
-   DRAFT: full logic; 72/77 words differ, size 300 vs 308. Retail clamps the two cell
-   indices with `max` against one fresh zero register set before the level test (move t5,
-   zero, hoisted above the branch); here cse2 reuses the level register (known 0 on that
-   path) as the zero, so that word is missing and the registers shift. With the compiler
-   flag -fno-rerun-cse-after-loop the zero is a fresh register (size 308, 54/77 differ) but
-   then it is loaded twice and 6 PolyTreeGatherNode words get worse, so the flag is not used. Tried:
-   early return, level in a variable, MAX macro, zero variable, bitfield accesses.
-   WHAT IT DOES: Finds the leaf under a point: at a branch, picks the cell of its 4x4 grid
-   holding the point and descends into its child (0 when the cell has none); at a leaf,
-   returns the depth reached. */
-extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
-{
-    short h = *(short *)n;
-    short *cell = t->block + (h & 0x3ff) * 16;
-    int ret = depth;
-    if ((h >> 10) == 0) {
+    } else {
         Rect c;
-        int i, j, k;
-        ret = 0;
+        int i, j;
         c.w = r->w * 0.25f;
         c.h = r->h * 0.25f;
         i = (x - r->x) * (1.0f / c.w);
@@ -201,6 +164,48 @@ extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, f
         if (j > 3)
             j = 3;
         k = cell[j * 4 + i];
+        if (k < 0)
+            return 0;
+        c.x = r->x + i * c.w;
+        c.z = r->z + j * c.h;
+        k += n->child;
+        depth++;
+        return PolyTreeGatherNode(t, out, root, &c, x, z, &t->node[k], depth);
+    }
+}
+
+/* @draft 0x0c644c us PolyTreeLeafDepthNode
+   WHAT IT DOES: Finds the leaf under a point: at a branch, picks the cell of its 4x4 grid
+   holding the point and descends into its child (0 when the cell has none); at a leaf,
+   returns the depth reached.
+   HOW: the record's halfword goes into one variable that is then masked to the block index, so
+   the level needs its own copy (move v1,v0); the result is set to 0 only behind the two clamps,
+   so cse2 finds no zero to reuse for them. @@ */
+extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
+{
+    int block = *(short *)n;
+    int level = block;
+    block &= 0x3ff;
+    short *cell = t->block + block * 16;
+    int ret = depth;
+    level >>= 10;
+    if (level == 0) {
+        Rect c;
+        int i, j, k;
+        c.w = r->w * 0.25f;
+        c.h = r->h * 0.25f;
+        i = (x - r->x) * (1.0f / c.w);
+        if (i < 0)
+            i = 0;
+        if (i > 3)
+            i = 3;
+        j = (z - r->z) * (1.0f / c.h);
+        if (j < 0)
+            j = 0;
+        if (j > 3)
+            j = 3;
+        k = cell[j * 4 + i];
+        ret = 0;
         if (k >= 0) {
             c.x = r->x + i * c.w;
             c.z = r->z + j * c.h;

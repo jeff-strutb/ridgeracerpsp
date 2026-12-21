@@ -67,7 +67,7 @@ struct CarBlock {
     float roomShareTarget;
     float roomShare;
     float moveTime;
-    char p28[4];
+    float idleTime;               /* until the next random target */
     float moveLength;
     float moveRate;
     int moving;
@@ -148,7 +148,9 @@ struct Phys {
     int section;
     char p432[12];
     float lateral;
-    char p448[80];
+    char p448[8];
+    float roomShare;       /* the lateral as a share of the room at its side */
+    char p460[68];
     char ownerMatrix[48];         /* the matrix into the owner's frame */
     char p576[96];
     char matrix[48];         /* a 3x4 matrix */
@@ -218,13 +220,15 @@ struct MapOwner {
     int replayState;       /* 9912: 2 while replayed */
     char p9916[12];
     float timeScale;       /* 9928 */
-    char m9932[184];
+    char p9932[160];
+    float slip;            /* 10092: 0 to 1 */
+    char p10096[20];
     char *recs;
 };
 
 /* The map manager object (g_mapManager); the course areas sit at +12240. */
 extern char g_mapManager[];
-extern char *g_playerCar; /* the player's car */
+extern MapOwner *g_playerCar; /* the player's car */
 /* The global body record (g_bodyRecord), as in RidgeMycar.cpp. */
 struct Body {
     char p0[64];
@@ -281,9 +285,9 @@ extern "C" int WrapRoadIndexSum(int unused, int a, int b)
    fractional distance; a lateral offset from the car block picks the sideways value, and the
    point is moved by the lateral offset along the heading, then taken into the owner's frame
    through the owner's matrix and passed to the angle helper.
-   Graded at 1192 against 1196 bytes. The cause read from that grade is written in here and not
-   graded since: the map manager's address is formed first and the areas' offset added to it
-   (base), and one variable holds the lateral through every step ($f22 in retail). */
+   HOW: the map manager's address is formed first and the areas' offset added to it (base); one
+   variable holds the lateral through every step ($f22); the last call's x is read before its z
+   (retail loads $f13 first). @@ */
 extern "C" void PlaceOnRoadLine(MapOwner *o)
 {
     Phys *phys = &o->phys;
@@ -362,7 +366,9 @@ extern "C" void PlaceOnRoadLine(MapOwner *o)
     rel = t;
     Vec3TransformBankE100(&t, phys->ownerMatrix, &rel);
     rel = t;
-    Atan2Poly(rel.z, rel.x);
+    float rx = rel.x;
+    float rz = rel.z;
+    Atan2Poly(rz, rx);
 }
 
 /* @implements 0x0fadd4 us UpdateBodyTurn
@@ -759,7 +765,8 @@ extern "C" int f_0fb680(MapOwner *o)
    The source form that keeps PRE from firing is not found. Settled from the bytes: the call
    re-reads physics +428 (b stays live in t1); tmp[i + 1] takes +76 with the fill loop's
    counter; the record address is formed in place (shift first); the mode 1 absolute value is
-   a second variable (bc1f with mov.s in the slot). */
+   a second variable (bc1f with mov.s in the slot); the middle of the widest gap (f12) is the
+   third argument of step 28. */
 extern "C" int f_0fba10(MapOwner *o, struct Out *out)
 {
     CarBlock *c = &o->phys.car;
@@ -797,10 +804,11 @@ extern "C" int f_0fba10(MapOwner *o, struct Out *out)
             bi = i;
         }
     }
-    x = best * 0.5f + tmp[bi] - ((Record8 *)recs)[k].f0 * 1.024f;
-    if (x < 2.0f && -2.0f < x)
+    x = best * 0.5f + tmp[bi];
+    d = x - ((Record8 *)recs)[k].f0 * 1.024f;
+    if (d < 2.0f && -2.0f < d)
         return 0;
-    out->f = ((float (**)(void *, int))o->vt)[28](o, ph->section);
+    out->f = ((float (**)(void *, int, float))o->vt)[28](o, ph->section, x);
     out->flag = 1;
     return 1;
 }
@@ -871,12 +879,9 @@ extern "C" Phys *FindCarTowardsLine(MapOwner *o)
    above. When the road record's height (first float times 1.024) or the car's +444 lies
    outside the box: if the record does, the block's +16 is set from virtual step 28 and step 30
    is called with 1; otherwise step 30 is called with 0.
-   Remaining difference (34 of 196 words): (1) bbro's chain after the `flags & 1` test: both
-   arms hold a guarded call (PRED_CALL not taken on each), so the branch is 50% here and bbro
-   keeps the set-bit arm as the fall-through; retail's clear-bit arm follows (its branch was
-   predicted above 50%), with the set-bit arm after the return jumping into the shared
-   `lw; jalr` tail. `!(flags & 1)` instead adds an xori and is not it. (2) The box test value
-   is in f12 in retail, f1 here (no copy to f12 is visible to explain a preference). Settled
+   HOW: step 28 (the lateral as a share of the room) takes the car's lateral as its third
+   argument, so the box tests keep it in f12; the clear-bit arm comes first in the source and
+   holds the `lw; jalr` tail the other arm jumps into. @@ Settled
    from the bytes: the call result is taken before the band is computed; list entries and the
    car's +444 are re-read after each call through the physics pointer; step 28 re-reads +428. */
 extern "C" void f_0fbe28(MapOwner *o)
@@ -937,19 +942,19 @@ extern "C" void f_0fbe28(MapOwner *o)
         flags |= 2;
     if (flags == 0)
         return;
-    if (flags & 1) {
-        c->roomShareTarget = ((float (**)(void *, int))o->vt)[28](o, ph->section);
-        ((void (**)(void *, int))o->vt)[30](o, 1);
-    } else {
+    if ((flags & 1) == 0) {
         ((void (**)(void *, int))o->vt)[30](o, 0);
+    } else {
+        c->roomShareTarget = ((float (**)(void *, int, float))o->vt)[28](o, ph->section, h);
+        ((void (**)(void *, int))o->vt)[30](o, 1);
     }
 }
 
 /* @implements 0x0fc138 us FollowPlayerLateral
    WHAT IT DOES: When the car block is idle (both counters zero) and its level is above 0.2,
-   it stores the player's car's value at +6248 into the car block and calls the owner's virtual step with
-   1, but only when the lateral value lies in the band the table sets. The value is the float at
-   +6248 of the player's car (g_playerCar). */
+   it aims for the player's car's share of the room (its lateral over the free width at its
+   side) and calls the owner's virtual step with 1, but only when the closing time lies in the
+   band the constants set. */
 extern "C" void FollowPlayerLateral(MapOwner *o)
 {
     CarBlock *c = &o->phys.car;
@@ -969,7 +974,7 @@ extern "C" void FollowPlayerLateral(MapOwner *o)
         if (!(-10.0f < L))
             return;
     }
-    c->roomShareTarget = *(float *)(g_playerCar + 6248);
+    c->roomShareTarget = g_playerCar->phys.roomShare;
     ((void (**)(void *, int))o->vt)[30](o, 1);
 }
 
@@ -1015,55 +1020,59 @@ extern "C" void f_0fc2e0(void)
 {
 }
 
-/* @implements 0x0fc2e8 us f_0fc2e8
-   WHAT IT DOES: Car road state update: clears the car's +68 and fills its two +60 floats with
-   the float maximum, then when the owner has its record table it calls the owner's virtual
-   steps 58 and 31 and a probe (57) and steps 59 and 65; the common tail returns unless the
-   car's counters at +40 and the bounds at +28 and +24 allow the update, and then either calls
-   the owner's virtual step 30 or refreshes the car's bounds from the road sample. */
-extern "C" void f_0fc2e8(char *o)
+/* @implements 0x0fc2e8 us UpdateLateralTarget
+   WHAT IT DOES: The car's per-frame choice of where to drive across the road. Clears the count
+   of near cars, sets their two times to the float maximum and drops the hold; then, when the
+   car has its road record table, runs the virtual steps 58 and 31, takes the lateral share
+   step 57 finds between the near cars (hold it and move to it, step 30 with 1), and runs steps
+   59 and 65. When nothing holds the car, no idle time is left and no move is running, it goes
+   back to line shares (step 30 with 0) if it drives by room shares, or picks a random line
+   share within 0.1 of the line, to be reached in a second, and an idle time of 1 to 2 seconds.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void UpdateLateralTarget(MapOwner *o)
 {
-    char *p = o + 5792;
-    char *c = o + 7092;
-    float tmp, r1, r2, t;
+    Phys *p = &o->phys;
+    CarBlock *c = &o->phys.car;
+    float share, r1, r2, t;
     int i;
 
-    INT(c, 68) = 0;
+    c->m68 = 0;
     for (i = 0; i < 2; i++)
-        ((float *)(c + 60))[i] = 3.4028234663852886e+38f;
-    INT(c, 40) = 0;
-    if (*(char **)(o + 10116) != 0) {
-        ((void (*)(void *))((*(void ***)o)[58]))(o);
-        ((void (*)(void *))((*(void ***)o)[31]))(o);
-        if (((int (*)(void *, float *))((*(void ***)o)[57]))(o, &tmp)) {
-            FLD(c, 16) = tmp;
-            INT(c, 44) = 1;
-            ((void (*)(void *, int))((*(void ***)o)[30]))(o, 1);
+        (&c->m60)[i] = 3.4028234663852886e+38f;
+    c->moving = 0;
+    if (o->recs != 0) {
+        ((void (**)(void *))o->vt)[58](o);
+        ((void (**)(void *))o->vt)[31](o);
+        if (((int (**)(void *, float *))o->vt)[57](o, &share)) {
+            c->roomShareTarget = share;
+            c->holding = 1;
+            ((void (**)(void *, int))o->vt)[30](o, 1);
         }
-        ((void (*)(void *))((*(void ***)o)[59]))(o);
-        ((void (*)(void *))((*(void ***)o)[65]))(o);
+        ((void (**)(void *))o->vt)[59](o);
+        ((void (**)(void *))o->vt)[65](o);
     }
-    if (INT(c, 40) != 0)
+    if (c->moving != 0)
         return;
-    if (!(FLD(c, 28) <= 0.0f))
+    if (!(c->idleTime <= 0.0f))
         return;
-    if (!(FLD(c, 24) <= 0.0f))
+    if (!(c->moveTime <= 0.0f))
         return;
-    INT(c, 44) = 0;
-    if (INT(c, 0) != 0) {
-        ((void (*)(void *, int))((*(void ***)o)[30]))(o, 0);
+    c->holding = 0;
+    if (c->mode != 0) {
+        ((void (**)(void *, int))o->vt)[30](o, 0);
         return;
     }
-    if (!(FLD(c, 28) <= 0.0f))
+    if (!(c->idleTime <= 0.0f))
         return;
-    r1 = RandomStepFloat(p + 1272);
+    r1 = RandomStepFloat(p->random);
     t = (r1 - 0.5f) * 0.2f;
-    FLD(c, 32) = 1.0f;
-    FLD(c, 8) = t;
-    FLD(c, 36) = t - FLD(c, 12);
-    FLD(c, 24) = 1.0f;
-    r2 = RandomStepFloat(p + 1272);
-    FLD(c, 28) = r2 + 1.0f;
+    c->moveLength = 1.0f;
+    c->lineShareTarget = t;
+    c->moveRate = t - c->lineShare;
+    c->moveTime = 1.0f;
+    r2 = RandomStepFloat(p->random);
+    c->idleTime = r2 + 1.0f;
 }
 
 /* @draft 0x0fc4a8 us f_0fc4a8
@@ -1177,11 +1186,9 @@ extern "C" void f_0fc4a8(char *o)
    query) less the previous one, wrapped into -pi..pi, is summed into a negative or a positive
    sum, its size into a total, and the change of largest size kept. Stores the change (+104),
    the total (+100), the two sums (+92, +96) and the total over 60 (+116).
-   Remaining difference (21 of 328 words, register choice only): (1) global-alloc order of
-   `peak` (pri 166) and the two loop-hoisted zeros (164, 138): here peak is allocated first
-   and takes f27, retail's zeros have f27 and peak f28; (2) the heading formula's middle
-   product is in f0 here, f13 (the heading's own register) in retail; (3) the final loads of
-   the two sums and the stores to +92/+96 issue in another order. Settled from the bytes: the
+   @@ Settled from the listing: the heading is formed in its own register and the quarter turn
+   added to it in a second step (f13); the positive sum is read before the negative one, which
+   is stored last in the source and so first in the code (rule 59). Settled from the bytes: the
    loops are `while (0.0f < rest)` over a copy of the distance (the rotated entry test is
    predicted to enter, so reorg fills its slot from the fall-through, and CSE reads the
    distance there); the heading is recomputed for t at the end of each iteration; the sums are
@@ -1231,8 +1238,8 @@ extern "C" void f_0fc6e8(MapOwner *o)
 
     if (c->mode == 0) {
         while (0.0f < rest) {
-            w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f)
-                + 1.5707964f;
+            w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f);
+            w += 1.5707964f;
             if (3.1415927f < w)
                 w -= 6.2831855f;
             else if (w < -3.1415927f)
@@ -1256,8 +1263,8 @@ extern "C" void f_0fc6e8(MapOwner *o)
                 ab = -ang;
             if (peak < ab)
                 peak = ang;
-            w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f)
-                + 1.5707964f;
+            w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f);
+            w += 1.5707964f;
             if (3.1415927f < w)
                 w -= 6.2831855f;
             else if (w < -3.1415927f)
@@ -1303,9 +1310,9 @@ extern "C" void f_0fc6e8(MapOwner *o)
     }
     c->bendPeak = peak;
     c->bendTotal = sum;
-    c->bendNeg = acc[0];
     c->bendRate = sum * (1.0f / 60.0f);
     c->bendPos = acc[1];
+    c->bendNeg = acc[0];
 }
 
 /* @draft 0x0fcc08 us f_0fcc08
@@ -1356,59 +1363,62 @@ extern "C" void f_0fcc08(MapOwner *o)
     c->wobbleTime = 0.0f;
 }
 
-/* @implements 0x0fcd88 us f_0fcd88
-   WHAT IT DOES: Per-frame step of the car block: when the car block's counter at +128 is set,
-   it folds the car's value at +136 against its bound at +140 into a triangle wave, stores the
-   absolute value (clamped at 1.0) at the owner's +10092, and when the road sample at +428 and
-   the car's +132 disagree in sign it advances the car's value at +124 and clears the counter.
-   HOW: the two floats handed to 0x0af380 are separate locals (fa0 at sp+0, fa1 at sp+4), not
-   array elements: &fa[1] is computed into a pseudo first (a two-insn chain, so sched1 issues it
-   before a0 = sp); the address of a scalar local is emitted straight into the argument register. */
-extern "C" void f_0fcd88(char *o)
+/* @implements 0x0fcd88 us StepWobble
+   WHAT IT DOES: Per-frame step of the car's wobble: while one runs, its value rises to the size
+   in half the period and falls back in the other half; the car's slip is its absolute value, at
+   most 1. When the period is over, or the car is past the road point the wobble was measured
+   to, the value is added to the heading and the wobble ends.
+   HOW: the two floats handed to AngleDiffWrap are separate locals (fa0 at sp+0, fa1 at sp+4),
+   not array elements: &fa[1] is computed into a pseudo first (a two-insn chain, so sched1
+   issues it before a0 = sp); the address of a scalar local is emitted straight into the
+   argument register. The slip is cleared as an integer.
+   WAITS: no
+   entry: o, the car; exit: none */
+extern "C" void StepWobble(MapOwner *o)
 {
-    char *p = o + 5792;
-    char *c = o + 7092;
-    int s1;
-    float f2, f3, ab, v, r, n136;
+    Phys *p = &o->phys;
+    CarBlock *c = &o->phys.car;
+    int over;
+    float half, value, ab, v, r, time;
     float fa0, fa1;
 
-    int cnt;
+    int running;
 
-    s1 = 0;
-    cnt = INT(c, 128);
-    INT(o, 10092) = 0;
-    if (cnt == 0)
+    over = 0;
+    running = c->wobbling;
+    *(int *)&o->slip = 0;
+    if (running == 0)
         return;
-    f3 = FLD(c, 136);
-    f2 = FLD(c, 140) * 0.5f;
-    if (f3 < f2) {
-        r = f3 / f2;
-        f3 = FLD(c, 144) * r;
+    value = c->wobbleTime;
+    half = c->wobblePeriod * 0.5f;
+    if (value < half) {
+        r = value / half;
+        value = c->wobbleSize * r;
     } else {
-        float m144 = FLD(c, 144);
-        float q = (f3 - f2) / f2;
-        f3 = m144 - m144 * q;
+        float size = c->wobbleSize;
+        float q = (value - half) / half;
+        value = size - size * q;
     }
-    ab = f3;
-    if (f3 < 0.0f)
-        ab = -f3;
-    FLD(o, 10092) = ab;
+    ab = value;
+    if (value < 0.0f)
+        ab = -value;
+    o->slip = ab;
     v = (ab < 1.0f) ? ab : 1.0f;
-    FLD(o, 10092) = v;
-    FLD(c, 148) = f3;
-    n136 = FLD(c, 136) + 0.016666668f;
-    FLD(c, 136) = n136;
-    if (FLD(c, 140) <= n136)
-        s1 = 1;
-    fa1 = (float)INT(c, 132);
-    fa0 = (float)INT(p, 428);
+    o->slip = v;
+    c->wobble = value;
+    time = c->wobbleTime + 0.016666668f;
+    c->wobbleTime = time;
+    if (c->wobblePeriod <= time)
+        over = 1;
+    fa1 = (float)c->wobbleIndex;
+    fa0 = (float)p->section;
     if ((int)AngleDiffWrap(&fa0, &fa1) >= 0)
-        s1 = 1;
-    if (s1 == 0)
+        over = 1;
+    if (over == 0)
         return;
-    FLD(c, 124) = FLD(c, 124) + FLD(c, 148);
-    INT(c, 128) = 0;
-    FLD(c, 148) = 0.0f;
+    c->heading = c->heading + c->wobble;
+    c->wobbling = 0;
+    c->wobble = 0.0f;
 }
 
 /* @implements 0x0fcec0 us SetBelowLevel
@@ -1465,14 +1475,9 @@ extern "C" void UpdateBendLevel(MapOwner *o)
    60, times its +392, times 9.8 / 0.32) and counts the timer down by 1/60 to zero. Then it sets
    the physics +1088 to 0.225 and, when the follower's +124 and +36 are clear and the car is not
    being replayed, sets +124 to 1.
-   Remaining difference (24 of 107 words, w82 2026-12-05): the float registers of the first
-   block. Retail sets the zero for `0 < timer` (f3) in the block before the +972 branch; here
-   local-alloc's update_equiv_regs moves that set (insn 66) to its single use in the next block
-   (a set-once, used-once register with a REG_EQUIV constant is moved whatever the block), so
-   the zero, the accumulator and the timer take other registers. Retail's zero pseudo therefore
-   had more than two refs (or no REG_EQUIV) at local-alloc, although only one use survives;
-   sched2 is single-block in 3.3, so no later pass hoisted it. Declaring the zero after the
-   calls instead of at the top compiles identically. The source shape is not found.
+   HOW: the zero the timer is tested against and the squared ratio are one variable (f3 in
+   retail): set twice, it is not a constant that local-alloc moves into the next block, so its
+   first set stays in front of the +972 branch. @@
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void f_0fcfd8(MapOwner *o)
@@ -1487,18 +1492,18 @@ extern "C" void f_0fcfd8(MapOwner *o)
     f_0bb480(q, bits->b14, bits->b15, ph->driveState);
     f_0fe1b8(o, bits);
     f_0fe2a8(o, bits);
-    float zero = 0.0f;
+    float ratio = 0.0f;
     if (ph->m972 != 0) {
         float acc = o->phys.m856 + q->m76;
         o->phys.m856 = acc;
-        if (zero < c->gripTime) {
+        if (ratio < c->gripTime) {
             GripParams *g = c->grip;
             float t;
             if (g->m388 <= 60.0f) {
                 t = c->gripTime / g->m388 * g->m392;
             } else {
-                float r = c->gripTime / g->m388;
-                t = r * r * g->m392;
+                ratio = c->gripTime / g->m388;
+                t = ratio * ratio * g->m392;
             }
             o->phys.m856 = acc + t * 9.8f / 0.32f;
             float n = c->gripTime - 1.0f / 60.0f;
