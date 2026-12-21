@@ -722,27 +722,125 @@ static inline void VWheelScale(const Vec4 *scale)
 }
 
 
+/* Vector unit helpers for placing the model. They only take their pointers in,
+   with no outputs or clobbers: retail forms every address again after each of them, which
+   cse does after such a statement (not yet confirmed by a grade). */
+
+/* Loads a matrix into M300. */
+static inline void cmd01LoadBody(const Mat *m)
+{
+    __asm__ volatile(
+        "lv.q C300.q, 0(%0)\n"
+        "\tlv.q C310.q, 16(%0)\n"
+        "\tlv.q C320.q, 32(%0)\n"
+        "\tlv.q C330.q, 48(%0)"
+        : : "r"(m));
+}
+
+/* Copies a matrix, leaving it in M300. */
+static inline void cmd01CopyBody(Mat *out, const Mat *m)
+{
+    __asm__ volatile(
+        "lv.q C300.q, 0(%1)\n"
+        "\tlv.q C310.q, 16(%1)\n"
+        "\tlv.q C320.q, 32(%1)\n"
+        "\tlv.q C330.q, 48(%1)\n"
+        "\tsv.q C300.q, 0(%0)\n"
+        "\tsv.q C310.q, 16(%0)\n"
+        "\tsv.q C320.q, 32(%0)\n"
+        "\tsv.q C330.q, 48(%0)"
+        : : "r"(out), "r"(m));
+}
+
+/* Multiplies a matrix by M300 and stores the product. */
+static inline void cmd01StoreProduct(const Mat *a, Mat *out)
+{
+    __asm__ volatile(
+        "lv.q C200.q, 0(%0)\n"
+        "\tlv.q C210.q, 16(%0)\n"
+        "\tlv.q C220.q, 32(%0)\n"
+        "\tlv.q C230.q, 48(%0)\n"
+        "\tvmmul.q M100.q, M200.q, M300.q\n"
+        "\tsv.q C100.q, 0(%1)\n"
+        "\tsv.q C110.q, 16(%1)\n"
+        "\tsv.q C120.q, 32(%1)\n"
+        "\tsv.q C130.q, 48(%1)"
+        : : "r"(a), "r"(out));
+}
+
+/* Stores the inverse of the rigid matrix M300. */
+static inline void cmd01StoreInverse(Mat *out)
+{
+    __asm__ volatile(
+        "vmmov.t M200.t, E300.t\n"
+        "\tvtfm3.t C230.t, M300.t, C330.t\n"
+        "\tvneg.t C230.t, C230.t\n"
+        "\tsv.q C200.q, 0(%0)\n"
+        "\tsv.q C210.q, 16(%0)\n"
+        "\tsv.q C220.q, 32(%0)\n"
+        "\tsv.q C230.q, 48(%0)"
+        : : "r"(out));
+}
+
+/* Moves the light's place ahead along its velocity. */
+static inline void cmd01LeadLight(Vec4 *pos, const Vec4 *vel)
+{
+    __asm__ volatile(
+        "lv.q C210.q, 0(%0)\n"
+        "\tlv.s S220.s, %2\n"
+        "\tlv.q C200.q, 0(%1)\n"
+        "\tvscl.t C210.t, C210.t, S220.s\n"
+        "\tvadd.t C200.t, C200.t, C210.t\n"
+        "\tsv.q C200.q, 0(%1)"
+        : : "r"(vel), "r"(pos), "m"(kLightLead));
+}
+
+/* How far x is above the start of a range. */
+static inline float cmd01Above(float x, float from)
+{
+    return x - from;
+}
+
+/* How the flares look: the sharpness and gain of their strength over the angle to the camera,
+   and the full strengths of the small and the large flare. */
+struct cmd01FlareLook {
+    float sharpness;
+    float gain;
+    float small;
+    float large;
+};
+
+/* Sets the small flare's full strength. */
+static inline void cmd01SetSmall(cmd01FlareLook *look, float strength)
+{
+    look->small = strength;
+}
+
 /* @draft 0x01e14c us PlaceModelWithLights
    WHAT IT DOES: Places the model for drawing. It clears the hidden flags, saves the current
    matrix, computes the model's world matrix and its inverse, builds the light matrices from
    the given position, velocity and lighting, then builds every wheel's matrices (the front
    wheels steer; how much depends on the model's steering mode) and the two steering
    knuckles, the shadow vectors, and restores the matrix.
-   Remaining difference: 54 of 237 words, from +0x48 (size agrees); the cause was not looked for. */
+   HOW: matrix work on the vector unit. In mode 1 only a wheel's third angle turns it and the
+   knuckle opens by twice its second angle, up to 40 degrees; in mode 2 the second angle is
+   dropped and the knuckle follows the first; otherwise the knuckles follow the pop-up angle.
+   WAITS: no
+   entry: world = the camera matrix, p, v = the light's place and direction, c = the lighting;
+   exit: nothing. */
 void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
 {
     Vec4 tmp;
     Mat save;
     Vec4 wpos;
     Vec4 wrot;
-    float a;
 
     hiddenBits = 0;
     m2728 = 0;
     StoreTransform(&save);
-    VLoadM300(&model.part[0]);
-    VMulStore(world, &model.world);
-    VStoreInverse(&model.inverse);
+    cmd01LoadBody(&model.part[0]);
+    cmd01StoreProduct(world, &model.world);
+    cmd01StoreInverse(&model.inverse);
     PlaneFromPointNormal(&tmp, p, v);
     LoadTransform(&model.inverse);
     ApplyShadowProjection(&tmp, c);
@@ -799,32 +897,38 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
     wpos.z = wheel[3].z;
     BuildRearWheelMatrices(&wpos, &wheel[3], &wheelRot[3], &model.part[8], &model.part[4], &model.part[12]);
 
-    if (mode == 1) {
-        a = 0.0f;
-        if (!(wheelRot[0].y <= a)) {
-            a = wheelRot[0].y + wheelRot[0].y;
-            if (0.69813174f < a)
-                a = 0.69813174f;
+    {
+        float angle;
+        if (mode == 1) {
+            angle = 0.0f;
+            if (!(wheelRot[0].y <= angle)) {
+                angle = wheelRot[0].y + wheelRot[0].y;
+                if (0.69813174f < angle)
+                    angle = 0.69813174f;
+            }
+        } else if (mode == 2) {
+            angle = wheelRot[0].x;
+        } else {
+            angle = steer;
         }
-    } else if (mode == 2) {
-        a = wheelRot[0].x;
-    } else {
-        a = steer;
+        BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], angle);
     }
-    BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], a);
-    if (mode == 1) {
-        a = 0.0f;
-        if (!(a <= wheelRot[1].y)) {
-            a = -wheelRot[1].y + -wheelRot[1].y;
-            if (0.69813174f < a)
-                a = 0.69813174f;
+    {
+        float angle;
+        if (mode == 1) {
+            angle = 0.0f;
+            if (!(angle <= wheelRot[1].y)) {
+                angle = -wheelRot[1].y + -wheelRot[1].y;
+                if (0.69813174f < angle)
+                    angle = 0.69813174f;
+            }
+        } else if (mode == 2) {
+            angle = wheelRot[1].x;
+        } else {
+            angle = steer;
         }
-    } else if (mode == 2) {
-        a = wheelRot[1].x;
-    } else {
-        a = steer;
+        BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], angle);
     }
-    BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], a);
     ComputeShadowVectors();
     LoadTransform(&save);
 }
@@ -880,13 +984,17 @@ static inline unsigned char Level(float f)
    light levels, the steering in one mode and the engine glow in another, the body and inverse
    matrices, the light matrices (moving the light along the velocity), then every wheel's
    matrices and the steering knuckles.
-   Remaining difference: 1844 of 1820 bytes, 185 of 461 words; the cause was not looked for. */
+   HOW: the slip angle fades one level into another between 15 and 70 degrees. The car's
+   wheels 1, 0, 3 and 2 are the model's wheels 0 to 3. The steering modes work as in
+   PlaceModelWithLights, but in mode 2 the knuckles turn with the rotating light.
+   WAITS: no
+   entry: s = the car, world = the camera matrix, p, v = the light's place and direction (p is
+   moved ahead), c = the lighting; exit: nothing. */
 void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
 {
     Vec4 tmp;
     Mat save;
     Vec4 wrot;
-    float a, f, g;
 
     int hidden = s->m128;
     hiddenBits = hidden;
@@ -897,50 +1005,49 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     double d = s->m2116;
     if (!(d >= 0.0))
         d = -d;
-    a = (float)d;
-    if (a < 0.2617994f)
-        a = 0.0f;
-    else if (a < 1.2217306f)
-        a = (a - 0.2617994f) / 0.9599312f;
-    else
-        a = 1.0f;
-    a = a * 255.0f;
-    model.SetLevel(9, (unsigned int)(255.0f - a));
-    model.SetLevel(10, (unsigned int)(a));
+    {
+        float slip = (float)d;
+        if (slip < 0.2617994f)
+            slip = 0.0f;
+        else if (slip < 1.2217306f)
+            slip = (slip - 0.2617994f) / 0.9599312f;
+        else
+            slip = 1.0f;
+        slip = slip * 255.0f;
+        model.SetLevel(9, (unsigned int)(255.0f - slip));
+        model.SetLevel(10, (unsigned int)slip);
+    }
     model.SetLevel(1, (unsigned int)(s->m1728 * 255.0f));
     model.SetLevel(2, (unsigned int)(s->m1728 * 255.0f));
-    f = s->m1736 * 255.0f;
-    model.SetLevel(3, (unsigned int)(f));
-    m2672 = f;
-    f = s->m1740 * 255.0f;
-    model.SetLevel(4, (unsigned int)(f));
-    m2676 = f;
+    {
+        float scaled = s->m1736 * 255.0f;
+        model.SetLevel(3, (unsigned int)scaled);
+        m2672 = scaled;
+    }
+    {
+        float scaled = s->m1740 * 255.0f;
+        model.SetLevel(4, (unsigned int)scaled);
+        m2676 = scaled;
+    }
     if (mode == 2)
         m200 = s->m2116 * 0.2f;
     if (mode == 3) {
-        f = s->m1756;
-        g = s->m1792 * 255.0f;
-        if (f < -10000.0f)
-            f = 0.0f;
-        else if (f < 14000.0f)
-            f = (f - -10000.0f) / 24000.0f * 255.0f;
+        float glow = s->m1756;
+        float lamp = s->m1792 * 255.0f;
+        if (glow < -10000.0f)
+            glow = 0.0f;
+        else if (glow < 14000.0f)
+            glow = cmd01Above(glow, -10000.0f) / 24000.0f * 255.0f;
         else
-            f = 255.0f;
-        model.SetLevel(7, (unsigned int)(f < g ? g : f));
-        model.SetLevel(5, (unsigned int)(g));
+            glow = 255.0f;
+        model.SetLevel(7, (unsigned int)(glow < lamp ? lamp : glow));
+        model.SetLevel(5, (unsigned int)lamp);
     }
     StoreTransform(&save);
-    VCopyM300(&model.part[0], &s->world);
-    VMulStore(world, &model.world);
-    VStoreInverse(&model.inverse);
-    __asm__ volatile(
-        "lv.q C210.q, 0(%0)\n"
-        "\tlv.s S220.s, %2\n"
-        "\tlv.q C200.q, 0(%1)\n"
-        "\tvscl.t C210.t, C210.t, S220.s\n"
-        "\tvadd.t C200.t, C200.t, C210.t\n"
-        "\tsv.q C200.q, 0(%1)"
-        : : "r"(v), "r"(p), "m"(kLightLead) : "memory");
+    cmd01CopyBody(&model.part[0], &s->world);
+    cmd01StoreProduct(world, &model.world);
+    cmd01StoreInverse(&model.inverse);
+    cmd01LeadLight(p, v);
     PlaneFromPointNormal(&tmp, p, v);
     LoadTransform(&model.inverse);
     ApplyShadowProjection(&tmp, c);
@@ -991,32 +1098,38 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     BuildRearWheelMatrices(&s->wheelPos[2], &wheel[3], &s->wheelRot[2], &model.part[8], &model.part[4],
              &model.part[12]);
 
-    if (mode == 1) {
-        a = 0.0f;
-        if (!(s->wheelRot[1].y <= a)) {
-            a = s->wheelRot[1].y + s->wheelRot[1].y;
-            if (0.69813174f < a)
-                a = 0.69813174f;
+    {
+        float angle;
+        if (mode == 1) {
+            angle = 0.0f;
+            if (!(s->wheelRot[1].y <= angle)) {
+                angle = s->wheelRot[1].y + s->wheelRot[1].y;
+                if (0.69813174f < angle)
+                    angle = 0.69813174f;
+            }
+        } else if (mode == 2) {
+            angle = -m208;
+        } else {
+            angle = steer;
         }
-    } else if (mode == 2) {
-        a = -m208;
-    } else {
-        a = steer;
+        BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], angle);
     }
-    BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], a);
-    if (mode == 1) {
-        a = 0.0f;
-        if (!(a <= s->wheelRot[0].y)) {
-            a = -s->wheelRot[0].y + -s->wheelRot[0].y;
-            if (0.69813174f < a)
-                a = 0.69813174f;
+    {
+        float angle;
+        if (mode == 1) {
+            angle = 0.0f;
+            if (!(angle <= s->wheelRot[0].y)) {
+                angle = -s->wheelRot[0].y + -s->wheelRot[0].y;
+                if (0.69813174f < angle)
+                    angle = 0.69813174f;
+            }
+        } else if (mode == 2) {
+            angle = -m208;
+        } else {
+            angle = steer;
         }
-    } else if (mode == 2) {
-        a = -m208;
-    } else {
-        a = steer;
+        BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], angle);
     }
-    BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], a);
     ComputeShadowVectors();
     LoadTransform(&save);
 }
@@ -1281,7 +1394,10 @@ static inline unsigned int FlareColour(const unsigned char *col, unsigned int s)
    off. On the vector unit it projects both lights to the screen, works out each light's
    strength from how directly it faces the camera and its distance, and the flare sizes. Each
    visible light gets a small flare (with the drawing state set up first) and a large one.
-   Remaining difference: 1688 of 1712 bytes, nearly every word; the cause was not looked for. */
+   HOW: M400 is the model's world matrix, C320 and C330 the two lights in view space, M700 the
+   projection f_01f264 loaded. Every flare is a fan of fourteen vertices.
+   WAITS: no
+   entry: list = display list; exit: the list's new end. */
 unsigned int *CCarModel::f_01f2f0(unsigned int *list)
 {
     Vec4 scr[2];
@@ -1289,18 +1405,20 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
     FlareLevels level;
     short pt[3];
 
-    D_1d17a0[2] = m2723 ? m2712 : m2708;
-    if (!(model.world.m[10] < 0.0f))
+    cmd01SetSmall((cmd01FlareLook *)D_1d17a0, m2723 ? m2712 : m2708);
+    const Mat *place = &model.world;
+    if (!(place->m[10] < 0.0f))
         return list;
-    if (!(0.0f < D_1d17a0[2]))
+    cmd01FlareLook *look = (cmd01FlareLook *)D_1d17a0;
+    if (!(0.0f < look->small))
         return list;
-    D_1d17a0[3] = D_1d17a0[2] * 0.8f;
+    look->large = look->small * 0.8f;
     __asm__ volatile(
         "lv.q C400.q, 0(%0)\n"
         "\tlv.q C410.q, 16(%0)\n"
         "\tlv.q C420.q, 32(%0)\n"
         "\tlv.q C430.q, 48(%0)"
-        : : "r"(&model.world) : "memory");
+        : : "r"(place));
     __asm__ volatile(
         "lv.q C300.q, 0(%2)\n"
         "\tlv.q C310.q, 16(%2)\n"
@@ -1328,7 +1446,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
         "\tvf2iz.q R303.q, R303.q, 31\n"
         "\tvi2uc.q S203.s, R303.q\n"
         "\tsv.s S203.s, 0(%1)"
-        : : "r"(D_1d17a0), "r"(&level), "r"(&light[0]) : "memory");
+        : : "r"(D_1d17a0), "r"(&level), "r"(&light[0]));
     __asm__ volatile(
         "vone.p R323.p\n"
         "\tlv.s S203.s, %2\n"
@@ -1358,7 +1476,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
             unsigned int c = FlareColour(col, s);
             int cx = D_23c0c0;
             float cy = D_23c0c4;
-            pt[0] = (int)(scr[k].x * (float)cx + (float)(cx < 0 ? -cx : cx));
+            pt[0] = (int)(scr[k].x * (float)cx + (float)__builtin_abs(cx));
             pt[1] = (int)(cy - scr[k].y * cy);
             pt[2] = (int)(scr[k].z * 65535.0f);
             list = f_020cd4(pt, 0, list);

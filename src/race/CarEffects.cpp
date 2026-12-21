@@ -235,6 +235,12 @@ static inline void SetDirection(Vec4 *d, float x, float y, float z)
     d->z = z;
 }
 
+/* How far x has gone from the start of a range of the given length: 0 at the start, 1 at the end. */
+static inline float cfx01Fraction(float x, float from, float range)
+{
+    return (x - from) / range;
+}
+
 /* @draft 0x033034 us CarEffectsDraw
    WHAT IT DOES: Draws all car effects. First, for each shown car, works out how far it is
    faded with distance from the camera and, if it has a backfire or flame running, moves its
@@ -242,7 +248,10 @@ static inline void SetDirection(Vec4 *d, float x, float y, float z)
    with twin pipes). Then draws, with the camera's rotation as world matrix, every car's spark
    bursts (advancing and retiring them when the race has stepped), the backfire flashes and the
    nitro flames, and finally restores the drawing state.
-   Remaining difference: 2040 of 2048 bytes, 468 of 512 words; the cause was not looked for. */
+   HOW: four loops over the cars: distances and pipes, sparks, backfires, flames. The start of
+   the fade range is passed as a parameter, since retail subtracts the literal -0.0f.
+   WAITS: no
+   entry: m = the effects, view = the camera, dl = display list; exit: the list's new end. */
 extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *dl)
 {
     Matrix rot;
@@ -256,7 +265,7 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *d
         if (car->hidden)
             continue;
         e->faded = 1;
-        float f = (car->dist / view->m496 - -0.0f) / -80000.0f;
+        float f = cfx01Fraction(car->dist / view->m496, -0.0f, -80000.0f);
         e->fade = f;
         if (f < 0)
             e->fade = 0;
@@ -416,8 +425,11 @@ extern "C" void MoveSparks(CarFxMgr *m, Spark *s)
    between its two rear contact points: four sparks fly along the car's heading, lifted, at
    random spreads, with the ground at the start height. The oldest burst is dropped when the
    ring is full.
-   Remaining difference: 82 of 178 words, from +0x58 (size agrees), and the constant
-   referred to at +0xa0 differs; the cause was not looked for. */
+   HOW: takes the ring's tail slot, works out the start point relative to the car, then gives
+   each spark the heading at 600 plus a random part of up to 750 times the spread.
+   WAITS: no
+   entry: m = the effects, i = the car's index, t = 0 at the left wheel, 1 at the right;
+   exit: nothing. */
 extern "C" void CarEffectsThrowSparks(CarFxMgr *m, int i, float t)
 {
     CarFx *e = &m->cars[i];
@@ -425,7 +437,7 @@ extern "C" void CarEffectsThrowSparks(CarFxMgr *m, int i, float t)
     Spark *s = r->At(r->tail);
     RaceCar *car;
     const Vec4 *right, *left;
-    const Matrix *mtx;
+    const float *mtx;
     float u, x, y, z;
     Vec4 v;
     int k;
@@ -438,18 +450,19 @@ extern "C" void CarEffectsThrowSparks(CarFxMgr *m, int i, float t)
     right = &car->wheelR;
     left = &car->wheelL;
     u = 1.0f - t;
-    y = (right->y * t + left->y * u) - car->pos.y;
-    s->ground = y;
-    z = (right->z * t + left->z * u) - car->pos.z;
     x = (right->x * t + left->x * u) - car->pos.x;
+    y = (right->y * t + left->y * u) - car->pos.y;
+    z = (right->z * t + left->z * u) - car->pos.z;
+    s->ground = y;
     v.x = 0;
     v.y = 0;
     v.z = 0;
     v.w = 0;
-    mtx = &car->mtx;
-    v.x = mtx->r[2].x + 0.0f;
-    v.y = mtx->r[2].y + 0.5f;
-    v.z = mtx->r[2].z + 0.0f;
+    /* The heading is the matrix's third row. */
+    mtx = (const float *)&car->mtx;
+    v.x = mtx[8] + 0.0f;
+    v.y = mtx[9] + 0.5f;
+    v.z = mtx[10] + 0.0f;
     for (k = 0; k < 4; k++) {
         float dx, dy, dz;
         s->pos[k].x = x;
@@ -534,13 +547,17 @@ static inline unsigned int FloatBits(float f)
 /* @draft 0x033e40 us DrawBackfire
    WHAT IT DOES: Draws a car's backfire flash at each exhaust pipe: a camera facing quad
    showing the animation frame (nine frames on a three by three sheet), faded with distance.
-   Remaining difference: 134 of 336 words, from +0x50 (size agrees); the cause was not looked for. */
+   HOW: the quad's half width and half height are the fourth words of the two pipes. Each pipe
+   writes its place relative to the camera as the world translation, then four vertices.
+   WAITS: no
+   entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
+   exit: the list's new end. */
 extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     CarModelInfo *info = e->car->info;
-    float h = info->pipe[1].w;
     float w = info->pipe[0].w;
+    float h = info->pipe[1].w;
     int k;
 
     SetCorner(&c[0], -w, h);
@@ -642,7 +659,11 @@ extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
    every live particle slows and moves on and ages one frame (eighteen frames, two per picture
    of a three by three sheet). Each live particle is drawn as a camera facing quad at its pipe,
    faded with distance and scaled by the nitro size.
-   Remaining difference: 1940 of 1916 bytes, 390 of 485 words; the cause was not looked for. */
+   HOW: the pool is a ring; the walk starts at the newest slot. Both pipes share the frame
+   counters, so only the first pipe's pass ages them.
+   WAITS: no
+   entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
+   exit: the list's new end. */
 extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
@@ -653,8 +674,8 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
     int k, j;
 
     info = e->car->info;
-    h = info->pipe[1].w;
     w = info->pipe[0].w;
+    h = info->pipe[1].w;
     SetCorner(&c[0], -w, h);
     SetCorner(&c[1], w, h);
     SetCorner(&c[2], -w, -h);
@@ -673,18 +694,16 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
         }
         for (j = 0; j < 18; j++) {
             int n = (j + idx) % 18;
-            signed char *fr = &e->flame[n];
-            Vec4 *pos, *vel;
             unsigned int base, addr;
             float dx, dy, dz;
             int f, q, r;
             float u, v0;
             QuadVtx *v;
 
-            if (*fr < 0)
+            if (e->flame[n] < 0)
                 continue;
-            pos = &e->flamePos[k][n];
-            vel = &e->flameVel[k][n];
+            Vec4 *vel = &e->flameVel[k][n];
+            Vec4 *pos = &e->flamePos[k][n];
             Vec3Add(&tmp, pos, &e->pipe[k]);
             Vec3Sub(&tmp, &tmp, &view->pos);
             dx = tmp.x;
@@ -695,7 +714,7 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
             *dl++ = ((FloatBits(dy) >> 8) & 0xffffff) | 0x3b000000;
             *dl++ = ((FloatBits(dz) >> 8) & 0xffffff) | 0x3b000000;
             *dl++ = ((unsigned int)(e->nitro * 255.0f * e->fade) & 0xff) | 0x58000000;
-            f = *fr / 2;
+            f = e->flame[n] / 2;
             q = f / 3;
             r = f - q * 3;
             u = (float)r * (1.0f / 3.0f);
@@ -730,7 +749,7 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
             *dl++ = addr;
             *dl++ = 0x04040004;
             if (m->step && k == 0)
-                (*fr)++;
+                e->flame[n]++;
             if (m->step) {
                 Vec3Scale(vel, vel, 0.9f);
                 Vec3Add(pos, pos, vel);
