@@ -148,7 +148,9 @@ struct Phys {
     int m428;
     char p432[12];
     float m444;
-    char p448[224];
+    char p448[80];
+    char m528[48];         /* the matrix into the owner's frame */
+    char p576[96];
     char m672[48];         /* a 3x4 matrix */
     char p720[136];
     float m856;            /* the car's +6648 */
@@ -278,85 +280,82 @@ extern "C" int WrapRoadIndexSum(int unused, int a, int b)
    (slot 54) and its successor give two road points and headings, interpolated by the
    fractional distance; a lateral offset from the car block picks the sideways value, and the
    point is moved by the lateral offset along the heading, then taken into the owner's frame
-   through the owner's matrix and passed to the angle helper. Not yet byte-exact. */
+   through the owner's matrix and passed to the angle helper. */
 extern "C" void f_0fa928(MapOwner *o)
 {
-    char *base = g_mapManager;
-    char *areas = base + 12240;
-    char *s8 = (char *)o + 5792;
+    Phys *phys = &o->phys;
+    CarBlock *car = &o->phys.car;
+    char *areas = g_mapManager + 12240;
     float x = o->m2144;
     float frac = x - (float)(int)x;
-    int k = ((int (**)(void *, int, int))o->vt)[54](o, *(int *)(s8 + 428), 10);
+    int k = ((int (**)(void *, int, int))o->vt)[54](o, phys->m428, 10);
     int j = _ZN11CourseAreas9WrapIndexEi(areas, k + 1);
-    short s0, s2, s4;
-    Vec4 pk, pj, d, q, t, tc;
-    float h, dh, f20, f22;
+    short other, edge, nextEdge;
+    Vec4 pk, pj, pos, rel, d, t;
+    float dh, h;
+    float line, lateral, width;
 
     if (o->phys.car.m0 == 0) {
-        float rk = *(float *)(o->recs + k * 8);
-        float rj = *(float *)(o->recs + j * 8);
-        f20 = (rk + (rj - rk) * frac) * 1.024f;
-        if (o->phys.car.m12 < 0.0f) {
-            CourseAreas8f_0e3a74(areas, k, &s2, &s0);
-            CourseAreas8f_0e3a74(areas, j, &s4, &s0);
-            f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 1.0f + f20 - 2.0f;
-            if (f22 < 0.0f)
-                f22 = 0.0f;
-            f22 = f22 * o->phys.car.m12 + f20;
+        Record8 *recs = (Record8 *)o->recs;
+        float from = recs[k].f0;
+        line = from + (recs[j].f0 - from) * frac;
+        line *= 1.024f;
+        if (car->m12 < 0.0f) {
+            CourseAreas8f_0e3a74(areas, k, &edge, &other);
+            CourseAreas8f_0e3a74(areas, j, &nextEdge, &other);
+            width = (float)(nextEdge - edge) * frac + (float)edge;
+            lateral = width * 0.001f - 1.0f + line;
         } else {
-            CourseAreas8f_0e3a74(areas, k, &s0, &s2);
-            CourseAreas8f_0e3a74(areas, j, &s0, &s4);
-            f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 1.0f + f20 - 2.0f;
-            if (f22 < 0.0f)
-                f22 = 0.0f;
-            f22 = f22 * o->phys.car.m12 + f20;
+            CourseAreas8f_0e3a74(areas, k, &other, &edge);
+            CourseAreas8f_0e3a74(areas, j, &other, &nextEdge);
+            width = (float)(nextEdge - edge) * frac + (float)edge;
+            lateral = width * 0.001f - 1.0f - line;
         }
+        lateral -= 2.0f;
+        if (lateral < 0.0f)
+            lateral = 0.0f;
+        lateral = lateral * car->m12 + line;
     } else {
-        if (o->phys.car.m20f < 0.0f) {
-            CourseAreas8f_0e3a74(areas, k, &s2, &s0);
-            CourseAreas8f_0e3a74(areas, j, &s4, &s0);
+        if (car->m20f < 0.0f) {
+            CourseAreas8f_0e3a74(areas, k, &edge, &other);
+            CourseAreas8f_0e3a74(areas, j, &nextEdge, &other);
         } else {
-            CourseAreas8f_0e3a74(areas, k, &s0, &s2);
-            CourseAreas8f_0e3a74(areas, j, &s0, &s4);
+            CourseAreas8f_0e3a74(areas, k, &other, &edge);
+            CourseAreas8f_0e3a74(areas, j, &other, &nextEdge);
         }
-        f22 = ((float)s2 + (float)(s4 - s2) * frac) * 0.001f - 2.0f;
-        f22 = f22 * o->phys.car.m20f;
+        width = (float)(nextEdge - edge) * frac + (float)edge;
+        lateral = (width * 0.001f - 2.0f) * car->m20f;
     }
 
-    CourseAreas8f_0e1ff8(areas, (float)k, (float *)&pk, &pk.y, &pk.z);
-    CourseAreas8f_0e1ff8(areas, (float)j, (float *)&pj, &pj.y, &pj.z);
+    CourseAreas8f_0e1ff8(areas, (float)k, &pk.x, &pk.y, &pk.z);
+    CourseAreas8f_0e1ff8(areas, (float)j, &pj.x, &pj.y, &pj.z);
     Vec3SubInl(&d, &pj, &pk);
-    q = d;
-    Vec3ScaleSelf(&q, frac);
-    Vec3AddSelf(&q, &pk);
-    q.y = -q.y;
-    q.z = -q.z;
-    q.w = 1.0f;
-    Vec3ScaleSelf(&q, 0.001f);
+    pos = d;
+    Vec3ScaleSelf(&pos, frac);
+    Vec3AddSelf(&pos, &pk);
+    pos.y = -pos.y;
+    pos.z = -pos.z;
+    pos.w = 1.0f;
+    Vec3ScaleSelf(&pos, 0.001f);
 
     h = CourseAreas8f_0e2260(areas, k);
     dh = CourseAreas8f_0e2260(areas, j) - h;
     WrapAngleSplitTurn(&dh);
-    h = h + dh * frac;
+    h += dh * frac;
     WrapAngleSplitTurn(&h);
-    {
-        float sx = CosPolyReduced(h);
-        q.x = q.x + sx * f22;
-    }
-    {
-        float cz = SinPolyReduced(h);
-        q.z = q.z + cz * f22;
-    }
+    pos.x += CosPolyReduced(h) * lateral;
+    pos.z += SinPolyReduced(h) * lateral;
+
     d.x = o->m2128;
     d.y = -o->m2140;
     d.z = -o->m2132;
     d.w = 1.0f;
     Vec3ScaleSelf(&d, 0.001f);
-    Vec3SubInl(&t, &q, &d);
-    tc = t;
-    Vec3TransformBankE100(&t, (char *)o + 6320, &tc);
-    tc = t;
-    Atan2Poly(tc.z, tc.x);
+    Vec3SubInl(&t, &pos, &d);
+    rel = t;
+    Vec3TransformBankE100(&t, phys->m528, &rel);
+    rel = t;
+    Atan2Poly(rel.z, rel.x);
 }
 
 /* @implements 0x0fadd4 us f_0fadd4
