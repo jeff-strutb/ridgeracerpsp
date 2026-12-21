@@ -99,20 +99,22 @@ Mat44 &Mat44::SetIdentity()
    t5,t4) where this source computes k << 2 separately. */
 Mat44 &Mat44::Invert()
 {
-    for (int k = 0; k < 4; k++) {
-        float p = m[k][k];
+    float *f = &m[0][0];
+    int k, r;
+    for (k = 0, r = 0; k < 4; k++, r += 4) {
+        float p = f[r + k];
         for (int i = 0; i < 4; i++)
-            m[i][k] /= p;
-        m[k][k] = 1.0f / p;
+            f[i * 4 + k] /= p;
+        f[r + k] = 1.0f / p;
         for (int j = 0; j < 4; j++) {
             if (j == k)
                 continue;
-            float g = m[k][j];
+            float g = f[r + j];
             for (int i = 0; i < 4; i++) {
                 if (i == k)
-                    m[k][j] = -g / p;
+                    f[r + j] = -g / p;
                 else
-                    m[i][j] -= m[i][k] * g;
+                    f[i * 4 + j] -= f[i * 4 + k] * g;
             }
         }
     }
@@ -126,21 +128,22 @@ float Mat44::Determinant() const
 {
     Mat44 t = *this;
     float d = 1.0f;
-    for (int k = 0; k < 4; k++) {
-        float p = t.m[k][k];
+    int k, r;
+    for (k = 0, r = 0; k < 4; k++, r += 4) {
+        float p = t.m[0][r + k];
         d *= p;
         for (int i = 0; i < 4; i++)
-            t.m[i][k] /= p;
-        t.m[k][k] = 1.0f / p;
+            t.m[0][i * 4 + k] /= p;
+        t.m[0][r + k] = 1.0f / p;
         for (int j = 0; j < 4; j++) {
             if (j == k)
                 continue;
-            float g = t.m[k][j];
+            float g = t.m[0][r + j];
             for (int i = 0; i < 4; i++) {
                 if (i == k)
-                    t.m[k][j] = -g / p;
+                    t.m[0][r + j] = -g / p;
                 else
-                    t.m[i][j] -= t.m[i][k] * g;
+                    t.m[0][i * 4 + j] -= t.m[0][i * 4 + k] * g;
             }
         }
     }

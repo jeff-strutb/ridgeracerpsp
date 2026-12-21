@@ -215,11 +215,8 @@ int nuSoundStreamReady(int ch, int a1, int a2)
     return r;
 }
 
-/* @draft 0x111228 us nuSoundStreamGo
-   WHAT IT DOES: Marks a channel state 2 as 3 (all channels when ch is -1, which sets every channel to 3). 
-   Remaining difference: block order only. Retail keeps the state 3 store on the fall-through
-   of a bne and puts the all-channels loop last; here the store block (state == 2) is placed
-   out of line, as the equality-compare prediction makes it unlikely. */
+/* @implements 0x111228 us nuSoundStreamGo
+   WHAT IT DOES: Marks a channel state 2 as 3 (all channels when ch is -1, which sets every channel to 3). */
 int nuSoundStreamGo(int ch)
 {
     int i;
@@ -286,9 +283,9 @@ int nuSoundStreamFadeOut(int ch, int ms)
    (also kept in the channel), its format bytes, volume (0..127), state, pan, position and
    the played time from 0x111900; returns the channel's sub-state, 0x8000000a for a bad
    channel.
-   Remaining difference: retail reads the channel's fields ahead of the stores into info (the
-   +16..+39 block through its own base register, t4), as if read into locals or copied by an
-   inline on a sub-record; here each store follows its load. */
+   Remaining difference: which registers hold the channel's fields as they are copied: retail
+   reads the +56 word first and keeps the base of the +16 block in t4 with unsigned halfword
+   loads; here it is a2 with signed ones. */
 int nuSoundGetParam(int ch, struct Info *info)
 {
     int len, rate, loop, vol;

@@ -125,17 +125,19 @@ int CStreamData::GetFileNum(int pack)
    the address is loaded in the log block. */
 int CStreamData::GetOffset(int pack, int file)
 {
-    const char *error = "StreamData: GetOffset Failed! Invalid PackID[%d]\n";
-
-    if (!(pack < 0 || pack >= 1)) {
-        if (g_packIsFixed[pack])
-            return 0;
-        error = "StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n";
-        if (packHeader)
-            return PackFileOffset(packHeader, file);
+    int r;
+    if (pack < 0 || pack >= 1) {
+        SoundDebugPrint("StreamData: GetOffset Failed! Invalid PackID[%d]\n", pack);
+        r = -1;
+    } else if (g_packIsFixed[pack]) {
+        r = 0;
+    } else if (packHeader) {
+        r = PackFileOffset(packHeader, file);
+    } else {
+        SoundDebugPrint("StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n", pack);
+        r = -1;
     }
-    SoundDebugPrint(error, pack);
-    return -1;
+    return r;
 }
 
 /* @implements 0x095974 us _ZN6Stream11CStreamData11GetFileNameEiiPc

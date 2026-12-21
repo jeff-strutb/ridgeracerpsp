@@ -93,9 +93,18 @@ int f_08d190(SceSize args, void *argp)
     FeedArgs a = *p;
     int done = 0;
     while (*p->state != 2) {
-        int n = PutPackets(a.ring, done, a.total);
-        if (n < 0)
-            break;
+        int avail = sceMpegRingbufferAvailableSize(a.ring);
+        int n;
+        if (avail > 0) {
+            if (done < a.total) {
+                n = sceMpegRingbufferPut(a.ring, avail >= 32 ? 32 : MIN(avail, a.total - done),
+                                         avail);
+                if (n < 0)
+                    break;
+            } else
+                n = 0;
+        } else
+            n = 0;
         done += n << 11;
         sceKernelSignalSema(a.sema, 1);
         if (done == a.total) {

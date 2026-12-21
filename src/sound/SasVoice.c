@@ -185,7 +185,7 @@ int FadeOutSound(int n, SoundReq *r);
 int CancelSoundFade(SoundReq *r);
 void AdvanceFades(int dt);
 int SasCoreThread(int args, void *argp);
-unsigned int SoundRandom(void);
+unsigned int NuSoundRandom(void);
 void FillSoundRequest(SoundReq *r, int ch, int bank, unsigned short idx, float vol, short a, short b);
 void FillNewSoundRequest(SoundReq *r, int ch, int bank, unsigned short idx, float vol, short a, short b);
 void DrawToneVariations(SoundEntry *e, int *vol, short *pan, short *pitch);
@@ -538,35 +538,35 @@ void DrawToneVariations(SoundEntry *e, int *vol, short *pan, short *pitch)
 {
     if (e->rnd & 3) switch (e->rnd & 3) {
     case 1:
-        *pitch = SoundRandom() % (e->pitchRange * 2) - e->pitchRange;
+        *pitch = NuSoundRandom() % (e->pitchRange * 2) - e->pitchRange;
         break;
     case 2:
-        *pitch = -(SoundRandom() % e->pitchRange);
+        *pitch = -(NuSoundRandom() % e->pitchRange);
         break;
     case 3:
-        *pitch = SoundRandom() % e->pitchRange;
+        *pitch = NuSoundRandom() % e->pitchRange;
         break;
     }
     if (e->rnd & 0x0c) switch ((e->rnd & 0x0c) >> 2) {
     case 1:
-        *vol = SoundRandom() % (e->volRange * 2) - e->volRange;
+        *vol = NuSoundRandom() % (e->volRange * 2) - e->volRange;
         break;
     case 2:
-        *vol = -(SoundRandom() % e->volRange);
+        *vol = -(NuSoundRandom() % e->volRange);
         break;
     case 3:
-        *vol = SoundRandom() % e->volRange;
+        *vol = NuSoundRandom() % e->volRange;
         break;
     }
     if (e->rnd & 0x30) switch ((e->rnd & 0x30) >> 4) {
     case 1:
-        *pan = SoundRandom() % (e->panRange * 2) - e->panRange;
+        *pan = NuSoundRandom() % (e->panRange * 2) - e->panRange;
         break;
     case 2:
-        *pan = -(SoundRandom() % e->panRange);
+        *pan = -(NuSoundRandom() % e->panRange);
         break;
     case 3:
-        *pan = SoundRandom() % e->panRange;
+        *pan = NuSoundRandom() % e->panRange;
         break;
     }
 }
@@ -694,7 +694,7 @@ int StartTone(unsigned short bank, unsigned short idx, short a, short b, SoundRe
         if (e == 0)
             return 0x80000000;
         if (!((e->maxVol != 1.0f && e->maxVol < vol) || (e->minVol != 0.0f && vol < e->minVol))) {
-            if (SoundRandom() % 100 < e->chance) {
+            if (NuSoundRandom() % 100 < e->chance) {
                 if (bus == -1)
                     bus = e->bus;
                 res = FindGroupSlot(e->priority, &tmp, bus);
@@ -792,7 +792,7 @@ int StartTone(unsigned short bank, unsigned short idx, short a, short b, SoundRe
 /* @implements 0x110364 us SoundRandom
    WHAT IT DOES: The sound code's random number generator: a linear congruential step,
    returning 15 bits. */
-unsigned int SoundRandom(void)
+unsigned int NuSoundRandom(void)
 {
     g_soundRandomState = g_soundRandomState * 0x0696542d + 12345;
     return (g_soundRandomState >> 16) & 0x7fff;
@@ -898,12 +898,11 @@ void PanGains(int pan, int *l, int *r)
     if (pan < -127 || pan > 127)
         pan = WrapPan(pan);
     t = g_panTable;
+    i = 127 - pan;
+    j = pan;
     if (pan < 0) {
         i = pan + 127;
         j = -pan;
-    } else {
-        i = 127 - pan;
-        j = pan;
     }
     *l = t[i];
     *r = t[j];

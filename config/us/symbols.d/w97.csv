@@ -197,7 +197,7 @@ addr,name,evidence
 0x10fc04,SetVoicePitchScale,src/sound/SasVoice.c doc: Sets voice ch's pitch scale and recomputes its pitch word.
 0x10fcbc,ResetSasVoices,src/sound/SasVoice.c doc: Resets the voice states and sets up all 31 SAS voices silent on the shared 1 KB buffer.
 0x10fd4c,StartTone,src/sound/SasVoice.c doc: Starts a sound table entry on a free voice. A sound outside its volume range or failing its chance is rejected; one with a delay is queued; otherwise the voice gets the entry's settings with their ran
-0x110364,SoundRandom,"src/sound/SasVoice.c doc: The sound code's random number generator: a linear congruential step, returning 15 bits."
+0x110364,NuSoundRandom,"src/sound/SasVoice.c doc: The sound code's random number generator: a linear congruential step, returning 15 bits."
 0x110390,ReadToneDelay,"src/sound/SasVoice.c doc: Copies sound (bank, idx)'s length into request r; 0x80000010/11 for a bad bank or index."
 0x11041c,ReadToneLink,"src/sound/SasVoice.c doc: Reads sound (bank, idx)'s voice settings; 0x80000010/11 for a bad bank or index."
 0x1104ec,StartRequestedTone,"src/sound/SasVoice.c doc: Starts request r's sound now (0x10fd4c) at its volume and settings; 0x80000010/11 for a bad bank or index. The arguments read from r are locals: with r->vol written in the call, its $f12 load addresse"
@@ -355,6 +355,7 @@ addr,name,evidence
 0x1628e0,ReplayOpPush,"opcode 0x32 of g_replayOps; typed values 0 string, 1 float, 2 null, 3 undefined, 4 register, 5 bool, 6 double, 7 int, pushed by target slots 15 to 21: the SWF Push action"
 0x162a64,ReplayOpJump,opcode 0x33 of g_replayOps; adds a 16 bit offset to the cursor
 0x162ac0,ReplayOpIf,opcode 0x35 of g_replayOps; adds a 16 bit offset when target slot 52 (0x055220) pops a true value
+0x162b20,ReplayOpGotoFrame2,"opcode 0x37 of g_replayOps; a play flag and a frame offset, the frame popped by target slot 72, then GotoFrame and Play: the SWF GotoFrame2 action"
 0x162c80,ReplayOpCallFunction,opcode 0x3b of g_replayOps; target slot 63 (0x05687c) pops a name and calls that script function
 0x162ccc,ReplayOpReturn,opcode 0x3c of g_replayOps; target slot 65 (0x0575c0) leaves a script function with its value and gives the return position
 0x162d44,ReplayOpNewObject,"opcode 0x3e of g_replayOps, where the SWF action order has NewObject; target slot 57 (0x055a98)"

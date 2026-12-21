@@ -262,9 +262,9 @@ Vec4a *Vec4MulMat34InPlace(Vec4a *v, const Mat34 *m)
     return v;
 }
 
-/* @draft 0x09d858 us QuatToMat33
-   WHAT IT DOES: Converts a quaternion to a 3x3 rotation matrix (scale 2/norm, or 0 when the norm is tiny). 
-   Remaining difference: retail is the transpose of the earlier draft (m[0][1] = xy + wz etc.; fixed, 58 -> 17 words); left: z and w swap registers ($f9/$f8) in global-alloc (z 5 refs/25 insns, w 6/29), and sched2 orders the off-diagonal adds after that. */
+/* @implements 0x09d858 us QuatToMat33
+   WHAT IT DOES: Converts a quaternion to a 3x3 rotation matrix (scale 2/norm, or 0 when the norm is tiny).
+   As 0x09d770, reading q and writing the matrix directly. */
 void QuatToMat33(Mat33 *m, const Quat *q)
 {
     float n = q->v[0] * q->v[0] + q->v[1] * q->v[1] + q->v[2] * q->v[2] + q->v[3] * q->v[3];
@@ -284,9 +284,10 @@ void QuatToMat33(Mat33 *m, const Quat *q)
     m->m[2][2] = 1.0f - (xx + yy);
 }
 
-/* @draft 0x09d770 us QuatToMat33Dup
-   WHAT IT DOES: Converts a quaternion to a 3x3 rotation matrix (scale 2/norm, or 0 when the norm is tiny). 
-   Remaining difference: retail is the transpose of the earlier draft (m[0][1] = xy + wz etc.; fixed, 58 -> 17 words); left: z and w swap registers ($f9/$f8) in global-alloc (z 5 refs/25 insns, w 6/29), and sched2 orders the off-diagonal adds after that. */
+/* @implements 0x09d770 us QuatToMat33Dup
+   WHAT IT DOES: Converts a quaternion to a 3x3 rotation matrix (scale 2/norm, or 0 when the norm is tiny).
+   The products are taken in the order x*xs, y*ys, z*zs, xy, xz, yz, wx, wy, wz, held in
+   locals. */
 void QuatToMat33Dup(Mat33 *m, const Quat *q)
 {
     float x = q->v[0], y = q->v[1], z = q->v[2], w = q->v[3];
@@ -307,9 +308,9 @@ void QuatToMat33Dup(Mat33 *m, const Quat *q)
     m->m[2][2] = 1.0f - (xx + yy);
 }
 
-/* @draft 0x09fd1c us QuatToMat34
-   WHAT IT DOES: Converts a quaternion to a 3x4-padded rotation matrix (scale 2/norm, or 0 when the norm is tiny). 
-   Remaining difference: retail is the transpose of the earlier draft (m[0][1] = xy + wz etc.; fixed, 58 -> 17 words); left: z and w swap registers ($f9/$f8) in global-alloc (z 5 refs/25 insns, w 6/29), and sched2 orders the off-diagonal adds after that. */
+/* @implements 0x09fd1c us QuatToMat34
+   WHAT IT DOES: Converts a quaternion to a 3x4-padded rotation matrix (scale 2/norm, or 0 when the norm is tiny).
+   As 0x09d858. */
 void QuatToMat34(Mat34 *m, const Quat *q)
 {
     float n = q->v[0] * q->v[0] + q->v[1] * q->v[1] + q->v[2] * q->v[2] + q->v[3] * q->v[3];
@@ -329,9 +330,9 @@ void QuatToMat34(Mat34 *m, const Quat *q)
     m->m[2][2] = 1.0f - (xx + yy);
 }
 
-/* @draft 0x09fc34 us QuatToMat34Dup
-   WHAT IT DOES: Converts a quaternion to a 3x4-padded rotation matrix (scale 2/norm, or 0 when the norm is tiny). 
-   Remaining difference: retail is the transpose of the earlier draft (m[0][1] = xy + wz etc.; fixed, 58 -> 17 words); left: z and w swap registers ($f9/$f8) in global-alloc (z 5 refs/25 insns, w 6/29), and sched2 orders the off-diagonal adds after that. */
+/* @implements 0x09fc34 us QuatToMat34Dup
+   WHAT IT DOES: Converts a quaternion to a 3x4-padded rotation matrix (scale 2/norm, or 0 when the norm is tiny).
+   As 0x09d770. */
 void QuatToMat34Dup(Mat34 *m, const Quat *q)
 {
     float x = q->v[0], y = q->v[1], z = q->v[2], w = q->v[3];
@@ -636,14 +637,14 @@ extern const float kEulerToQuatHalf, kEulerToQuatDupHalf;
    Remaining difference: 8 of 37 words: local-alloc ties h to the dying constant (operand 1 of the mult; the angle is a subreg of a, not tieable), so the angle is reloaded into $f0 and mtc1 is scheduled early; retail ties h to the angle ($f20, mtc1 after the $f20 save). `float x = *(float *)&a; h = x * D` (the fix that matched QuatSlerpAngle) gives 9 words: x is not tied to h either (x in $f0, constant in $f1). */
 void AxisAngleToQuat(Quat *d, const Vec3 *ax, int a)
 {
-    float x = *(float *)&a;
-    float h1 = x * kEulerToQuatHalf;
+    float h = kEulerToQuatHalf * *(float *)&a;
+    float h1 = h;
     WrapAngleSplitTurn(&h1);
     float s = SinPolyHalfTurn(h1);
+    float h2 = h;
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
-    float h2 = x * kEulerToQuatHalf;
     WrapAngleSplitTurn(&h2);
     d->v[3] = cosf(h2);
 }
@@ -653,13 +654,14 @@ void AxisAngleToQuat(Quat *d, const Vec3 *ax, int a)
    Remaining difference: 8 of 37 words: local-alloc ties h to the dying constant (operand 1 of the mult; the angle is a subreg of a, not tieable), so the angle is reloaded into $f0 and mtc1 is scheduled early; retail ties h to the angle ($f20, mtc1 after the $f20 save). `float x = *(float *)&a; h = x * D` (the fix that matched QuatSlerpAngle) gives 9 words: x is not tied to h either (x in $f0, constant in $f1). */
 void AxisAngleToQuatDup(Quat *d, const Vec3 *ax, int a)
 {
-    float h1 = *(float *)&a * kEulerToQuatDupHalf;
+    float h = kEulerToQuatDupHalf * *(float *)&a;
+    float h1 = h;
     WrapAngleSplitTurn(&h1);
     float s = SinPolyHalfTurn(h1);
+    float h2 = h;
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
-    float h2 = *(float *)&a * kEulerToQuatDupHalf;
     WrapAngleSplitTurn(&h2);
     d->v[3] = cosf(h2);
 }
@@ -1403,7 +1405,9 @@ Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
 
 /* @draft 0x09c720 us QuatRotateVector
    WHAT IT DOES: Rotates the vector b by the quaternion q: multiplies q by (b, 1), then by the inverse of q, and returns the vector part with w = 1.
-   Remaining difference: retail keeps its locals in four slots (the argument copy and the final vector copy share one) and this source uses five; retail also holds &t1 (sp+32) and &inv (sp+48) in s2/s1 and q in s3 (frame 112). Pointer locals for t1 and inv set before the first call (with *pi = c_qinv(q)) give 276 bytes: worse. */
+   Remaining difference: the copy of the first two result words: retail loads and stores one at
+   a time around the move of the result pointer, here both loads come first (9 words, order
+   only). */
 Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 Quat2 QuatRotateVector(const Quat2 *q, const Vec3b *b)
 {
@@ -1427,7 +1431,8 @@ inline float QuatDot(const Quat2 &a, const Quat2 &b)
 
 /* @draft 0x09c810 us QuatLerp
    WHAT IT DOES: Quaternion lerp: d = (1 - t) * a + (t or -t) * b, taking the negated weight when the dot product of a and b is negative; returns d.
-   Remaining difference: 16 words: register choice in the dot product (retail loads b[0], b[1] into $f2, $f1; ours the reverse). */
+   Remaining difference: the first two products of the dot product swap f1 and f2 (16 words);
+   the instructions are the same. */
 Quat2 *QuatLerp(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 {
     float dot = QuatDot(*a, *b);
@@ -1443,7 +1448,8 @@ Quat2 *QuatLerp(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 
 /* @draft 0x09c930 us QuatLerpLongArc
    WHAT IT DOES: Quaternion lerp: d = (1 - t) * a + (t or -t) * b, taking the negated weight when the dot product of a and b is not negative; returns d.
-   Remaining difference: 16 words, the same as QuatLerp: register choice in the dot product (retail loads b[0], b[1] into $f2, $f1; ours the reverse). */
+   Remaining difference: as QuatLerp: the first two products of the dot product swap f1 and f2
+   (16 words). */
 Quat2 *QuatLerpLongArc(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 {
     float dot = a->v[0] * b->v[0];

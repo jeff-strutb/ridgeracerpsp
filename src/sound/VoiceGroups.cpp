@@ -125,10 +125,9 @@ int CVoiceGroups::VoiceLimit(int grp)
 /* @draft 0x110a04 us _ZN12CVoiceGroups8FindSlotEiPii
    WHAT IT DOES: Finds a slot in group grp for a sound of priority prio: the first free one,
    or else the lowest priority voice's (the older on a tie), whose voice is stopped.
-   DRAFT: 67 of 156 words differ. Retail keeps the "take slot i" block as the fall-through of
-   the priority test with the tie checks out of line; here GCC makes it a branch-likely
-   target. Retail also returns each code straight in v0 (here through t0) and keeps the
-   current best index in a1. */
+   Remaining difference: 612 bytes against 624. Retail tests the free slot with beqz over an
+   out of line store and reloads the best voice in two places; here the block is a branch
+   likely target and one reload is shared. */
 int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
 {
     int i;

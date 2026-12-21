@@ -8,13 +8,12 @@ union Bits {
 };
 
 /* @draft 0x0fa7f0 us f_0fa7f0
-   REMAINING DIFFERENCE: the operations and constants are retail's, but the float registers
-   are allocated differently: retail keeps t^3 in $f12 and copies t to $f1, keeps zero in $f5
-   and truncates n in place in $f0.
    WHAT IT DOES: Returns x to the power 0.7 (0 for x <= 0): splits x into a power of two and a
    mantissa in [0.5, 1), takes the natural logarithm from the series 2(t + t^3/3) with
    t = (m - 1)/(m + 1), scales it by 0.7, and rebuilds the power as 2^n times the Pade
-   approximation (12 + 6y + y^2)/(12 - 6y + y^2) of e^y for the remainder y. */
+   approximation (12 + 6y + y^2)/(12 - 6y + y^2) of e^y for the remainder y.
+   Remaining difference: register choice from the first word (zero in f5 and the exponent in v0
+   in retail, f4 and v1 here), and the copy of t comes earlier here. */
 float f_0fa7f0(float x)
 {
     union Bits u, s;

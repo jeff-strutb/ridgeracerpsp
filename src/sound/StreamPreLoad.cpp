@@ -161,21 +161,18 @@ int CStreamPreLoad::GetPackSize(int pack)
    takes the success path's `move a0,v1` and the message follows the branch. */
 int CStreamPreLoad::SearchBuffAddr(int pack, int stream)
 {
-    const char *error = "StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n";
-
-    if (!(pack < 0 || pack >= 1)) {
-        error = "StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n";
-        if (packHeader) {
-            error = "StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n";
-            if (buffer) {
-                int off = PreloadStreamOffset(packHeader, stream);
-                if (off < 0)
-                    return 0;
-                return (int)(buffer + off);
-            }
-        }
+    if (pack < 0 || pack >= 1) {
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n", pack);
+    } else if (!packHeader) {
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n", pack);
+    } else if (!buffer) {
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
+    } else {
+        int off = PreloadStreamOffset(packHeader, stream);
+        if (off < 0)
+            return 0;
+        return (int)(buffer + off);
     }
-    SoundDebugPrint(error, pack);
     return 0;
 }
 

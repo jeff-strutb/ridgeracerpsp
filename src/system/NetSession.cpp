@@ -655,13 +655,10 @@ int CNetSession::ReleaseSemaphore(char tag)
 }
 
 /* @draft 0x085f90 us _ZN11CNetSession11RequestJoinEP3Rec
-   REMAINING DIFFERENCE: register choice: retail keeps this in s1 and the record in s0 (swapped here).
-   The +4 B (nmQ): sched1's interblock pass speculates g_adhocControl's lui/addiu above `bnez v1`
-   (the state >= 7 test); retail leaves them in the call block (lui in the bnez slot, addiu in
-   the jal slot). Same speculation as TextureLists 0x024a3c. Unverified lead: a whole-function
-   sched region exists only under max-sched-region-blocks/insns (10/100).
    WHAT IT DOES: Asks a host seen to let this console join (a record without the host flag
-   means go back to the host list). */
+   means go back to the host list).
+   Remaining difference: the state test: retail compares with 7 and then with 2 as two tests;
+   here the compiler joins them into one range test, which is one word shorter. */
 int CNetSession::RequestJoin(Rec *r)
 {
     int ret;
@@ -1003,11 +1000,11 @@ int CNetSession::BroadcastMemberTable()
     sbuf[2] = 0;
     sbuf[3] = 0;
     for (i = 0; i < 8; i++) {
-        if (ent[i].present) {
-            memcpy(d, &ent[i], sizeof(Entry));
-            len += sizeof(Entry);
-            d += sizeof(Entry);
-        }
+        if (!ent[i].present)
+            continue;
+        memcpy(d, &ent[i], sizeof(Entry));
+        len += sizeof(Entry);
+        d += sizeof(Entry);
     }
     return SendRaw(g_broadcastMac, sbuf, len);
 }
@@ -1143,8 +1140,8 @@ int CNetSession::AnnounceSessionStatus()
    entries, takes its own number, and announces itself again if its entry differs. */
 void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
 {
-    unsigned int n, i;
-    int k;
+    unsigned int n;
+    int i;
     Entry *e;
     if (mode == 0)
         return;
@@ -1155,10 +1152,11 @@ void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
     n = len / 40;
     if ((len % 40 != 0) | (n > 8))
         return;
-    for (k = 1; k < 8; k++)
-        ent[k].present = 0;
-    e = (Entry *)data;
-    for (i = 0; i < n; i++, e++) {
+    for (i = 1; i < 8; i++)
+        ent[i].present = 0;
+    if (n == 0)
+        return;
+    for (e = (Entry *)data; n; n--, e++) {
         if (memcmp(ent[0].mac, e->mac, 6) == 0) {
             ent[0].number = e->number;
             if (memcmp(&ent[0], e, 40) != 0)
@@ -1307,14 +1305,11 @@ int CNetSession::Start(int m, Rec *r, Entry *e)
     return 1;
 }
 
-/* @draft 0x08748c us _ZN11CNetSession13StartMatchingEv
-   REMAINING DIFFERENCE: block layout of the failure paths and the host or client branch differ.
-   The mode == 0 arm (it calls sceNetGetLocalEtherAddr) is moved out of line here, as the
-   call heuristic predicts a guarded call unlikely; retail keeps it in line and moves the
-   mode != 0 arm (sb zero,94 / li a0,2) to the end.
+/* @implements 0x08748c us _ZN11CNetSession13StartMatchingEv
    WHAT IT DOES: Starts matching: opens the socket, creates the semaphore, initialises the
    matching library and creates and starts the context (host or client); the host then
-   listens (state 8), a client looks for hosts (state 2). A failure ends the session. */
+   listens (state 8), a client looks for hosts (state 2). A failure ends the session.
+   The host and the client branch each make their own Create call. */
 int CNetSession::StartMatching()
 {
     int r;

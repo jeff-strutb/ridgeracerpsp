@@ -168,9 +168,12 @@ int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
 extern "C" void f_161df8(Replay *self, Owner *owner)
 {
     self->owner = owner;
-    self->target = (owner->info->flags & 1) ? owner->target : 0;
-    if (self->target)
-        self->target->s2();
+    Target *t = 0;
+    if (owner->info->flags & 1)
+        t = owner->target;
+    self->target = t;
+    if (t)
+        t->s2();
 }
 
 /* @implements 0x161e48 us RunReplayScript
@@ -282,8 +285,9 @@ extern "C" void RunReplayOps(Replay *self)
    cursor and handler, locks the target, calls RunReplayOps and unlocks the target.
    WAITS: no
    entry: a0 = replayer, a1 = start offset; exit: stream played
-   Remaining difference: same blocks; retail keeps the target in a3 and the offset in a1,
-   ours puts the offset in a3 and the target in a2. Cause not found. */
+   Remaining difference: retail loads the +8 word ahead of the seed and builds the cursor from
+   it in v0, storing the cursor, handler and base in that order; here the seed and that word
+   swap registers and the stores are reordered. */
 extern "C" void RunReplayFrom(Replay *self, int len)
 {
     Owner *o = self->owner;
@@ -299,14 +303,12 @@ extern "C" void RunReplayFrom(Replay *self, int len)
         self->target->s4();
 }
 
-/* @draft 0x162194 us ReadReplayDouble
+/* @implements 0x162194 us ReadReplayDouble
    WHAT IT DOES: skips 8 bytes of the stream and returns a double (read but never
    filled in).
    WAITS: no
    entry: a0 = pointer to the cursor; exit: v0:v1
-   Remaining difference: retail loads the two words after the cursor store; with a volatile
-   local ours loads them first. A plain local is optimised away, so how retail kept the
-   stack slot is not known. */
+   The eight bytes are a char array read back as a double. */
 extern "C" double ReadReplayDouble(unsigned char **pp)
 {
     char v[8];
@@ -422,9 +424,9 @@ extern "C" void ReplayOpGotoLabel(Replay *self)
    seed when the current node was lost, then calls the target.
    WAITS: no
    entry: a0 = replayer; exit: handler = the node reached
-   Remaining difference: same operations; retail places the code after the loop first and the
-   loop body after it (loop entered by a branch), ours keeps the loop inline. Cause not
-   found. */
+   Remaining difference: 320 bytes against 336: the empty path's code after the loop is shared
+   here where retail has its own copy, and the seed test compares its operands the other way
+   round. */
 extern "C" void f_16237c(Replay *self)
 {
     unsigned char count = *self->cursor++;
@@ -474,8 +476,8 @@ extern "C" void ReplayOpSetTargetByName(Replay *self)
    owner->m4 * 1000 / owner->m260, as an integer.
    WAITS: no
    entry: a0 = replayer
-   Remaining difference: three register names (retail loads the vtable into v0 and the method
-   into v1 after the constant load; ours uses v1 and v0). Cause not found. */
+   Remaining difference: three register names: retail has the vtable in v0 and the method in
+   v1, here the other way round. */
 extern "C" void f_162870(Replay *self)
 {
     self->target->s21((int)(self->owner->m4 * 1000.0f / self->owner->m260));
@@ -553,15 +555,14 @@ extern "C" void ReplayOpIf(Replay *self)
         self->cursor += n;
 }
 
-/* @draft 0x162b20 us f_162b20
+/* @implements 0x162b20 us ReplayOpGotoFrame2
    WHAT IT DOES: reads a mode byte (1 to 3) and, for modes 2 and 3, a 16 bit offset, asks the
    target (slot 72) for a value and, when it is not negative, hands the value plus the offset
    to the handler (MovieControllerGotoFrame); modes 1 and 3 then also call MovieControllerPlay on the handler.
    WAITS: no
    entry: a0 = replayer
-   Remaining difference: same code, but retail keeps the offset in s3 and the flag in s2,
-   ours has them the other way round. Cause not found. */
-extern "C" void f_162b20(Replay *self)
+   Case 3 sets the play flag itself. */
+extern "C" void ReplayOpGotoFrame2(Replay *self)
 {
     int off = 0;
     int flag = 0;
@@ -671,8 +672,8 @@ extern "C" void ReplayOpBeginWith(Replay *self)
    count, and then skips the 16 bit length that follows.
    WAITS: no
    entry: a0 = replayer
-   Remaining difference: same operations; retail holds the old cursor in t0 and loads it
-   before the base, ours uses v1 and loads it later. Cause not found. */
+   Remaining difference: retail loads the vtable after the old cursor's address and copies the
+   count to a3 just before the call; here both are earlier. */
 extern "C" void f_163240(Replay *self)
 {
     int a = ReadReplayInt(&self->cursor);

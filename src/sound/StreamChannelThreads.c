@@ -673,10 +673,9 @@ int ReadDiscStream(int ch)
    WHAT IT DOES: Moves the next 16 KB of the read buffer k into the voice ring (0x112aa8).
    When the file's data runs out first, copies what is left and either marks the end of both
    voice buffers (no loop point) or restarts the ring at the loop point (the block holding
-   of the loop point, rounded to 2048-byte lines) and steps the loop count.
-   Remaining difference: register choice only. Retail gives the loop-point position p s0 and
-   builds pos % 2048 in it; here p gets s1 and the remainder a temporary (global allocation
-   order of p and dst). */
+   the loop sample, rounded to 2048-byte lines) and steps the loop count.
+   Remaining difference: two words: retail stores the resume position's cursor word (+88) in
+   the delay slot of the second copy call; here the store comes before the call. */
 void RefillStreamRing(int k)
 {
     int pos = (g_discStream.loopPoint + 27) / 28 * 16;
@@ -712,24 +711,25 @@ void RefillStreamRing(int k)
 
 /* @draft 0x112aa8 us CopyToStreamRing
    WHAT IT DOES: Writes n bytes into the disc stream buffer at its position, wrapping at 0x20000
-   and advancing the position. */
-int CopyToStreamRing(int from, int n, int dst)
+   and advancing the position. DRAFT. */
+int CopyToStreamRing(int a0, int a1, int a2)
 {
     struct StreamFile *f = &g_discStream;
     int size = 0x20000;
-    int end = f->readPos + n;
-    int over = end - size;
-    int first = n - over;
-    int done = 0;
+    int pos = f->readPos + a1;
+    int wrap = pos - size;
+    int first = a1 - wrap;
+    int res;
 
-    if (end > size) {
-        CopyInterleaved(f->channels, from, first, dst, f->blockSize);
-        CopyInterleaved(f->channels, 0, over, dst + first, f->blockSize);
-        f->readPos = over;
+    if (size < pos) {
+        res = 0;
+        CopyInterleaved(f->channels, a0, first, a2, f->blockSize);
+        CopyInterleaved(f->channels, 0, wrap, a2 + first, f->blockSize);
     } else {
-        done = CopyInterleaved(f->channels, from, n, dst, f->blockSize);
+        res = CopyInterleaved(f->channels, a0, a1, a2, f->blockSize);
     }
-    return done;
+    f->readPos = wrap;
+    return res;
 }
 
 /* @implements 0x112b70 us CopyInterleaved

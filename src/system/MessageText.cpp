@@ -280,11 +280,8 @@ extern "C" void SetMessageArgText(CMessageText *m, int slot, const unsigned shor
    message it refers to) and codes below -199 insert the message whose id follows in two
    codes. Inserted text is walked through a stack of return positions. Returns the font, or
    -1 when the message id is unknown.
-   Remaining difference: allocation. Global-alloc gives the wrap flag a register (fp) and
-   spills the font, where retail keeps the font in s7 and the flag at sp+88; with the flag in a
-   register fold turns "wrap && c == 1" into an and of set-flags where retail branches. Holding
-   the pen state in a local struct was tried and is wrong: it loses retail's strength-reduced
-   line pointers (s4, s6, s8, sp+96), so line is a plain register variable in retail. */
+   Remaining difference: retail keeps the wrap flag and the line number in stack slots (sp+88,
+   sp+96) set at the start; here the flag has s8, and the code is one word shorter. */
 extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
 {
     unsigned short *stk[16];

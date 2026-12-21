@@ -101,9 +101,10 @@ void FreeTextureIds(void)
    scan takes the store. dbr's backward scan stops only at a label or a resource conflict. */
 int AddAreaTexture(unsigned int area, int id)
 {
+    struct Slot *p = g_areaTextures;
     struct Group *g;
-    int pos;
-    if (!g_areaTextures)
+    int pos, next;
+    if (!p)
         return 0;
     if (area >= 3)
         return 0;
@@ -111,15 +112,16 @@ int AddAreaTexture(unsigned int area, int id)
         return 0;
     g = &g_textureAreas[area];
     pos = g->start + g->num;
-    memmove(&g_areaTextures[pos + 1], &g_areaTextures[pos], (g_areaTextureCount - pos) * 8);
-    g_areaTextures[pos].area = area;
-    g_areaTextures[pos].id = id;
+    next = pos + 1;
+    memmove(&p[next], &p[pos], (g_areaTextureCount - pos) * 8);
+    p = &g_areaTextures[pos];
+    p->area = area;
+    p->id = id;
     g_areaTextureCount++;
     g->num++;
-    g++;
     for (area = 2 - area; area != 0; area--) {
-        g->start++;
         g++;
+        g->start++;
     }
     return 1;
 }
@@ -127,9 +129,8 @@ int AddAreaTexture(unsigned int area, int id)
 /* @draft 0x02463c us RemoveAreaTexture
    WHAT IT DOES: Removes a texture id from an area's part of the id array, moving the later
    areas down by one.
-   Remaining: retail keeps the index in a1 (id moved to t0) and computes next as a copy; three instructions short.
-   The third: retail's start-- loop stores before its bnez and fills both branch slots with
-   g++ from the loop top (retargeted), where ours puts the stores in the slots. */
+   Remaining difference: register choice only: retail has the id in t0, the array in a3 and the
+   count in a2; here each is one lower. */
 void RemoveAreaTexture(unsigned int area, int id)
 {
     struct Group *g;
@@ -168,10 +169,8 @@ void RemoveAreaTexture(unsigned int area, int id)
 
 /* @draft 0x024754 us ClearAreaTextures
    WHAT IT DOES: Removes every id of an area from the id array, moving the later areas down.
-   Remaining: register and order differences after the memmove. The +4 B is dbr (nmQ):
-   retail leaves `sw zero,4(s1)` before `beqz s0` and fills that slot with the loop's
-   `addiu s1,8` (from the fall-through), then steals the top `addiu` into the bnez slot;
-   here dbr takes the store into the beqz slot. Cause of retail's unmovable store unknown. */
+   Remaining difference: retail keeps the total in t0 and the area count in a2; here they have
+   a2 and v0, which moves one address word. */
 void ClearAreaTextures(unsigned int area)
 {
     struct Slot *p = g_areaTextures;
@@ -217,18 +216,18 @@ void ClearAllAreas(void)
    Remaining: retail keeps the result in v1 (li v1,-1 in each slot) and the array in a2. */
 int GetAreaTexture(unsigned int area, unsigned int i)
 {
+    struct Slot *p = g_areaTextures;
     struct Group *g;
-    int id = -1;
-    if (!g_areaTextures)
-        return id;
+    if (!p)
+        return -1;
     if (area >= 3)
-        return id;
+        return -1;
     g = &g_textureAreas[area];
     if (g_areaTextureCount == 0)
-        return id;
+        return -1;
     if (i < g->num)
-        id = g_areaTextures[g->start + i].id;
-    return id;
+        return p[g->start + i].id;
+    return -1;
 }
 
 /* @implements 0x0248d0 us AreaTextureCount

@@ -348,10 +348,9 @@ void CCodec::PutBits(int ch, int bits, int n)
 
 /* @draft 0x0443e0 us _ZN6CCodec7PutCodeEi4Code
    WHAT IT DOES: Writes a left-aligned code of c.len bits to channel ch, a byte at a time.
-   Remaining difference: the constant 8 of the length clamp is hoisted out of the loop into a saved register; retail loads it in the loop (one saved register fewer). nmQ: `m = n; if (m > 8) m = 8;`
-   gives retail's frame (s4 for the buffer) but a branch instead of `min` (36 words, +12 B),
-   reverted; retail's in-loop `li v1,8` looks like the hoisted 8 left unallocated and
-   rematerialised by reload. */
+   Remaining difference: 200 bytes against 188. Retail clamps with min to an 8 loaded inside
+   the loop and keeps the byte pointer from sp+16 plus the count; here the clamp is a compare
+   and the pointer is counted back. */
 void CCodec::PutCode(int ch, Code c)
 {
     Word w;

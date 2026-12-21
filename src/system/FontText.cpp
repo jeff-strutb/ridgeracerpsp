@@ -209,10 +209,8 @@ next:
    space advances half the scaled pitch and other characters are skipped. Alignment 2 ends the
    text at x and 3 centres it on x (using the scaled pitch times the length). Returns 0 when
    the style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: as in DrawAsciiProportional, global-alloc gives the style pointer s0 and the
-   alignment/index s1 (retail the reverse) and the colour floats other saved FPRs; in the
-   alignment blocks the FP temporaries differ, so align 2's tail cross-jumps into align 3's
-   (8 bytes short). The control flow and every address match. */
+   Remaining difference: the style pointer and the alignment swap s0 and s1, and the four
+   colour floats sit in other saved registers; the instructions are the same. */
 extern "C" int DrawKanaPitchTightPunct(TextStyle *t, int x, int y, int pitch, int align, const char *s,
                         float r, float g, float b, float a)
 {
@@ -433,21 +431,14 @@ extern "C" void DrawTexturedRect2DCall(const Pos16 *v, const UV16 *uv, unsigned 
 extern "C" int DrawTexturedRect(TextStyle *t, int x0, int y0, int z0, int u0, int v0, int x1, int y1,
                         int z1, int u1, int v1, int tex, float r, float g, float b, float a);
 
-/* @draft 0x07c03c us DrawAsciiPitch
+/* @implements 0x07c03c us DrawAsciiPitch
    WHAT IT DOES: Draws an ASCII string in a text style at (x, y), one character cell of the
    given pitch per glyph, tinted by a colour given as four 0 to 1 floats: digits, letters, a
    two byte code introduced by 0x83 and the 0x81 code each draw their glyph scaled by the style
    and centred in its cell; other characters are skipped. Alignment 2 ends the text at x and
    3 centres it on x. Returns 0 when the style has no texture table or the string is empty,
    otherwise 1.
-   Remaining difference: as in DrawCodesPitch, the alignment 3 block builds the 0.5 constant's
-   address half in v1 instead of v0 (local-alloc choice); every other word matches.
-   (2026-11-16: the cause is sched1. With the mult's latency pending it issues the 0.5 HIGH and
-   load (insns 97, 99) before floatsisf2 (96); update_equiv_regs then moves them after 96, but
-   local-alloc still sees 203 (the product) live across 4 insns, overlapping 207, so 207 gets
-   v1. Retail needs 96 ahead of the constant in sched1's order.) Not a named constant: retail's
-   .rodata holds 0.5f seven times at 0x1a7188-0x1a71a0, one per function's literal pool (this
-   function's at 0x1a718c, DrawCodesPitch's at 0x1a719c), so the source writes the literal. */
+   The width is held in one int that both alignment arms set. */
 extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, int align, const char *s,
                         float r, float g, float b, float a)
 {
@@ -505,9 +496,8 @@ extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, int align, 
    style and the pen advances by each one's scaled width; other characters are skipped.
    Alignment 2 ends the text at x and 3 centres it on x (using the measured width). Returns 0
    when the style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: global-alloc gives x s2 and the alignment/index s3 (retail the
-   reverse), and in both alignment blocks local-alloc picks the FP registers in the other
-   order (retail keeps the measured width in f0 and truncates in place). */
+   Remaining difference: x and the alignment swap s2 and s3 (15 words); the instructions are
+   the same. */
 extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, int align, const char *s, float r, float g,
                         float b, float a)
 {
@@ -557,8 +547,8 @@ extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, int align, cons
    and centred in its cell, a space is an empty cell and other characters are skipped.
    Alignment 2 ends the text at x and 3 centres it on x. Returns 0 when the style has no
    texture table or the string is empty, otherwise 1.
-   Remaining difference: global-alloc gives the style pointer s0 and the alignment/index s1
-   (retail the reverse: pseudo 182 is allocated before 186/195 here); every other word matches. */
+   Remaining difference: the style pointer and the alignment swap s0 and s1 (31 words); the
+   instructions are the same. */
 extern "C" int DrawKanaPitch(TextStyle *t, int x, int y, int pitch, int align, const char *s,
                         float r, float g, float b, float a)
 {
@@ -643,9 +633,8 @@ extern "C" int DrawKanaPitch(TextStyle *t, int x, int y, int pitch, int align, c
    its scaled width; a space advances 9 and other characters are skipped. Alignment 2 ends the
    text at x and 3 centres it on x (using the width GetKanaWidth measures). Returns 0 when the
    style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: as in DrawAsciiProportional, global-alloc gives the style pointer s1 and the
-   alignment/index s2 (retail the reverse), the four colour floats land in other saved FPRs,
-   and both alignment blocks pick the FP temporaries in the other order. */
+   Remaining difference: the style pointer and the alignment swap s1 and s2, and the four
+   colour floats sit in other saved registers; the instructions are the same. */
 extern "C" int DrawKanaProportional(TextStyle *t, int x, int y, int align, const char *s, float r, float g,
                         float b, float a)
 {
@@ -722,17 +711,13 @@ extern "C" int DrawKanaProportional(TextStyle *t, int x, int y, int align, const
     return ret;
 }
 
-/* @draft 0x07d060 us DrawCodesPitch
+/* @implements 0x07d060 us DrawCodesPitch
    WHAT IT DOES: Draws a string of glyph codes (at most n, ending at 0) in a text style at
    (x, y), one character cell of the given pitch per code, tinted by a colour given as four 0
    to 1 floats. Alignment 2 ends the text at x and 3 centres it on x. Each glyph is scaled by
    the style and centred in its cell; code 255 is an empty cell. Returns 0 when the style has
    no texture table or the string is empty, otherwise 1.
-   Remaining difference: in the alignment 3 block the 0.5 constant's address half is built in
-   v1 instead of v0 (local-alloc gives it v1 after update_equiv_regs moves the load next to its
-   use); every other word matches. Root cause as in DrawAsciiPitch: sched1 places the constant's
-   HIGH and load ahead of floatsisf2 while the mult's latency is pending. Its 0.5f is this
-   function's own literal-pool word (0x1a719c), so a named constant is ruled out. */
+   The width is held in one int that both alignment arms set. */
 extern "C" int DrawCodesPitch(TextStyle *t, int x, int y, int pitch, int align, unsigned int n,
                         const char *s, float r, float g, float b, float a)
 {
@@ -777,17 +762,13 @@ extern "C" int DrawCodesPitch(TextStyle *t, int x, int y, int pitch, int align, 
     return ret;
 }
 
-/* @draft 0x07d2d8 us DrawCodesProportional
+/* @implements 0x07d2d8 us DrawCodesProportional
    WHAT IT DOES: Draws a string of glyph codes (at most n, ending at 0) in a text style at
    (x, y) with proportional spacing, tinted by a colour given as four 0 to 1 floats: each
    glyph is scaled by the style and the pen advances by its scaled width; code 255 advances
    16. Alignment 2 ends the text at x and 3 centres it on x (using the measured width).
    Returns 0 when the style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: in both alignment blocks local-alloc picks the FP registers in the
-   other order (retail keeps the measured width in f0 and truncates in place); the loop and
-   every other word match. In align 2 retail gives the int-in-FPR (mtc1) f0, the tied cvt/mul
-   pair f1 and the truncation f0 again: the mtc1 pseudo is allocated before the 4-ref cvt/mul qty,
-   which this source's priorities (refs/length) do not allow. */
+   The width is held in one int that both alignment arms set. */
 extern "C" int DrawCodesProportional(TextStyle *t, int x, int y, int align, unsigned int n, const char *s,
                         float r, float g, float b, float a)
 {

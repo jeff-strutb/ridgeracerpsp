@@ -26,11 +26,20 @@ static inline Vec4 operator-(const Vec4 &a, const Vec4 &b)
 struct Vec3 {
     float x, y, z;
 
-    void Set(float ax, float ay, float az)
+    void Set(const Vec4 &o)
     {
-        x = ax;
-        y = ay;
-        z = az;
+        x = o.x;
+        y = o.y;
+        z = o.z;
+    }
+};
+
+struct Vec4s : Vec4 {
+    void Set(const Vec4 &o)
+    {
+        x = o.x;
+        y = o.y;
+        z = o.z;
     }
 };
 
@@ -46,8 +55,8 @@ struct Sound3DParams {
 struct Voice3D {
     int active;
     int m4[3];
-    Vec4 pos;
-    Vec4 vel;
+    Vec4s pos;
+    Vec4s vel;
     Vec3 x;
     Sound3DParams *params;
     SoundReq *req;
@@ -263,13 +272,9 @@ void C3DSound::PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
 {
     int ch = *(int *)r;
 
-    v[ch].pos.x = pos->x;
-    v[ch].pos.y = pos->y;
-    v[ch].pos.z = pos->z;
-    v[ch].vel.x = vel->x;
-    v[ch].vel.y = vel->y;
-    v[ch].vel.z = vel->z;
-    v[ch].x.Set(x->x, x->y, x->z);
+    v[ch].pos.Set(*pos);
+    v[ch].vel.Set(*vel);
+    v[ch].x.Set(*x);
     v[ch].req = r;
     v[ch].active = 1;
 }
@@ -335,13 +340,10 @@ float C3DSound::Attenuation(Vec4 *pos, unsigned short b, unsigned short idx)
     Vec3 d;
     Sound3DParams *p;
     float dist;
-    float x = pos->x;
-    float y = pos->y;
-    float z = pos->z;
 
-    d.x = lpos.x - x;
-    d.y = lpos.y - y;
-    d.z = lpos.z - z;
+    d.x = lpos.x - pos->x;
+    d.y = lpos.y - pos->y;
+    d.z = lpos.z - pos->z;
     p = &bank[b][idx];
     dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
     if (dist < p->nearDist)
