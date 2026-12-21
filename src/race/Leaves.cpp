@@ -164,11 +164,10 @@ void CLeaves::Free()
    than 600 frames is retired (and its thrower's count lowered). Otherwise it is pushed by its
    gust (a new random gust starts when the old one has passed), falls under gravity, slows
    down by a slightly random drag, moves, and spins.
-   Remaining difference: block layout. Retail falls through from the height test into the
-   retire path and places the age test with the live path at the end; here the age test
-   follows the height test. The constants f23 to f27 are also assigned in a different order.
-   Merging the two retire arms with || keeps the same layout (81 words): the retail
-   compare is c.le.s y,g+1 (the <= as written), so the placement comes from bb-reorder. */
+   HOW: a retired leaf ends its turn with continue, which weights the branches towards the
+   retire path; the random gust length is drawn before the gust is flattened (the order of the
+   constants).
+   WAITS: no */
 void CLeaves::Step()
 {
     float gravity;
@@ -180,31 +179,28 @@ void CLeaves::Step()
     for (int i = head; i != tail; i = Next(i)) {
         Leaf *e = &buf[i];
         e->age++;
-        if (e->pos.y <= e->ground + 1.0f) {
+        if (e->pos.y <= e->ground + 1.0f || e->age > 600) {
             if (i == head)
                 head = Next(i);
             if (e->count)
                 (*e->count)--;
-        } else if (e->age >= 601) {
-            if (i == head)
-                head = Next(i);
-            if (e->count)
-                (*e->count)--;
-        } else {
+            continue;
+        }
+        {
             Vec4 r;
             __asm__ volatile(VFPU_BEGIN "vrndf1.t C010\n\tlv.s S000, %1\n\t.word 0xdd0000c0\n\t"
                              "vsub.t C020, C010, C000\n\tsv.q C020, %0" VFPU_END
                              : "=m"(r) : "m"(D_1a20ec) : "memory");
-            if (e->t < 1.0f) {
+            if (1.0f <= e->t) {
+                Vec3Scale(&e->gust, &r, D_1d1c08);
+                e->t = 0;
+                e->dt = Rand() * 0.1f;
+                e->gust.y *= 0.7f;
+            } else {
                 __asm__ volatile(VFPU_BEGIN "lv.q C400, %0\n\tlv.q C410, %1\n\tlv.s S420, %2\n\t"
                                  "vscl.t C430, C410, S420\n\tvadd.t C410, C430, C400\n\tsv.q C410, %0" VFPU_END
                                  : "+m"(e->vel) : "m"(e->gust), "m"(e->t) : "memory");
                 e->t += e->dt;
-            } else {
-                Vec3Scale(&e->gust, &r, D_1d1c08);
-                e->gust.y *= 0.7f;
-                e->t = 0;
-                e->dt = Rand() * 0.1f;
             }
             e->vel.y -= gravity;
             Vec3Scale(&e->vel, &e->vel, D_1d1be8 + r.x * drag);
