@@ -98,34 +98,33 @@ struct RingList {
 extern RingList D_23fbb0;
 
 /* @draft 0x02bbc0 us BuildReflectionRing
-   Remaining difference: scheduling only; retail stores cmd[0] (through the symbol, not a0)
-   after the 33 and 32 constant loads, between cmd[12] and cmd[2], and computes 0x21000001
-   late (46 words). The centre 32.0 as a loop local gives retail's constant load order 33, 32,
-   1/32, pi (loop.c hoists in body order).
    WHAT IT DOES: Builds the ring display list once per course: render state (blending on,
    depth test off, through mode 16 bit positions with 32 bit colour), then a triangle strip
    ring round the centre of a 64 x 64 texture, from radius 33 at the settings' alpha out to the
-   settings' inner radius at half alpha. */
+   settings' inner radius at half alpha.
+   HOW: the commands name the global list (retail stores the first through the symbol's own high
+   half), the vertices go through a pointer to it. The centre 32.0 is a local of the loop: loop.c
+   hoists the constants in body order (33, 32, 1/32, pi).
+   WAITS: no */
 void BuildReflectionRing(void)
 {
-    RingList *l = &D_23fbb0;
-    int a = (int)l->v;
-    int i;
+    int a = (int)D_23fbb0.v;
 
-    l->cmd[0] = 0x21000001;
-    l->cmd[1] = 0xe0000000;
-    l->cmd[2] = 0xdf00006a;
-    l->cmd[3] = 0x23000000;
-    l->cmd[4] = 0x1d000000;
-    l->cmd[5] = 0x22000000;
-    l->cmd[6] = 0x17000000;
-    l->cmd[7] = 0x1e000000;
-    l->cmd[8] = 0x1280011c;
-    l->cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    l->cmd[10] = (a & 0xffffff) | 0x01000000;
-    l->cmd[11] = 0x04040042;
-    l->cmd[12] = 0x0b000000;
-    for (i = 0; i < 33; i++) {
+    D_23fbb0.cmd[0] = 0x21000001;
+    D_23fbb0.cmd[1] = 0xe0000000;
+    D_23fbb0.cmd[2] = 0xdf00006a;
+    D_23fbb0.cmd[3] = 0x23000000;
+    D_23fbb0.cmd[4] = 0x1d000000;
+    D_23fbb0.cmd[5] = 0x22000000;
+    D_23fbb0.cmd[6] = 0x17000000;
+    D_23fbb0.cmd[7] = 0x1e000000;
+    D_23fbb0.cmd[8] = 0x1280011c;
+    D_23fbb0.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
+    D_23fbb0.cmd[10] = (a & 0xffffff) | 0x01000000;
+    D_23fbb0.cmd[11] = 0x04040042;
+    D_23fbb0.cmd[12] = 0x0b000000;
+    RingList *l = &D_23fbb0;
+    for (int i = 0; i < 33; i++) {
         float r0 = 33.0f;
         float c = 32.0f;
         float r1 = g_mapReflect.m88;
@@ -273,8 +272,8 @@ static inline int FloatBits(float f)
    sets its (possibly scrolling) texture offset and the course colour, then each piece
    selects its texture when it changes and has its vertices drawn by f_02b854. Finally the
    ring list is called when enabled and the render state restored.
-   Remaining difference: 1924 bytes against 2180. The two matrix uploads are still merged into
-   one by cross jumping, where retail keeps both (its two arms use different registers).
+   HOW: the reflect switch is set before each matrix upload: the 1 takes a register while the
+   list cursor is loaded, so the two uploads get different registers and stay apart.
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *p)
@@ -319,18 +318,18 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
         } else if ((short)*c < 0) {
             switch (*c & 0x7fff) {
             case 0:
+                reflect = 1;
                 *p++ = 0xe7000001;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000000;
                 TEX_MATRIX(p, D_1d1a1c);
-                reflect = 1;
                 break;
             case 2:
+                reflect = 0;
                 *p++ = 0xe7000000;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000001;
                 TEX_MATRIX(p, D_1d1a4c);
-                reflect = 0;
                 break;
             }
         } else {
@@ -410,7 +409,6 @@ MapReflect::MapReflect()
     m48 = 300;
     m52 = 64;
     m56 = 64;
-    m60 = 0;
     m64 = 100.0f;
     m68 = 1.0f;
     m72 = 4000.0f;
@@ -420,6 +418,7 @@ MapReflect::MapReflect()
     m88 = 28.0f;
     m92 = 1;
     m96 = 1000.0f;
+    m60 = 0;
     m124 = 0;
     m128 = 0;
     m136 = 10;

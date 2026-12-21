@@ -151,6 +151,16 @@ void ReleaseTextureFile(void *self);
 void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, char **cyl, char **scis);
 }
 
+/* The third row of a projection matrix from the far and near planes. */
+static inline float DepthOffset(const float zFar, const float zNear)
+{
+    return zFar * -2.0f * zNear / (zFar - zNear);
+}
+static inline float DepthScale(const float zFar, const float zNear)
+{
+    return -(zFar + zNear) / (zFar - zNear);
+}
+
 /* @draft 0x0d6280 us DrawClipList
    WHAT IT DOES: Draws one part of the course from the clipper's command list. It sets the
    culling and the unit's state commands (written to the display list), keeps the scratch
@@ -163,9 +173,10 @@ void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, char **cyl, char **scis)
    visible ones in the texture group. A group is drawn (0x0d71f8) when the list changes
    model or ends. Ends with the state commands that restore the unit, checks the two scratch
    buffers against their sizes and returns the new end of the display list.
-   The projection words of the near and the far draw come from the same formula. The far draw's
-   far plane is the constant 3000000: retail's pool holds 3000000, -2, 0.1745 and then the
-   folded -6000000, so the formula is written out with the constant and cse folds the product.
+   The projection words of the near and the far draw come from the same two inline functions. The
+   far draw's far plane is the constant 3000000: retail's pool holds 3000000, -2, 0.1745 and then
+   the folded -6000000, so the constant reaches the formula through a parameter and cse folds the
+   product.
    The two end tests are kept apart because one range test would fold them.
    DRAFT: complete. Retail keeps the view in s8 and the draw mode at sp+72; which of the two gets
    the register is global allocation's choice. */
@@ -209,20 +220,21 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
         else
             *dl++ = 0x9b000001;
     }
+    const u32 *vm = v->vm;
     *dl++ = 0xc9010100;
     *dl++ = 0xe0000000;
     *dl++ = 0xe1ffffff;
     *dl++ = 0x5d0000ff;
     *dl++ = 0x22000001;
     *dl++ = 0x40000000;
-    *dl++ = (v->vm[0] >> 8) | 0x41000000;
-    *dl++ = (v->vm[1] >> 8) | 0x41000000;
+    *dl++ = (vm[0] >> 8) | 0x41000000;
+    *dl++ = (vm[1] >> 8) | 0x41000000;
     *dl++ = 0x41000000;
-    *dl++ = (v->vm[4] >> 8) | 0x41000000;
-    *dl++ = (v->vm[5] >> 8) | 0x41000000;
+    *dl++ = (vm[4] >> 8) | 0x41000000;
+    *dl++ = (vm[5] >> 8) | 0x41000000;
     *dl++ = 0x41000000;
-    *dl++ = (v->vm[7] >> 8) | 0x41000000;
-    *dl++ = (v->vm[8] >> 8) | 0x41000000;
+    *dl++ = (vm[7] >> 8) | 0x41000000;
+    *dl++ = (vm[8] >> 8) | 0x41000000;
     *dl++ = 0x41000000;
     *dl++ = 0x413f0000;
     *dl++ = 0x413f0000;
@@ -324,10 +336,8 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = ((D_1d4ccc.w[10] >> 8) & 0xffffff) | 0x3b000000;
                 *dl++ = ((D_1d4ccc.w[11] >> 8) & 0xffffff) | 0x3b000000;
                 {
-                    float zFar = 3000000.0f;
-                    float zNear = v->zNear;
-                    float a = zFar * -2.0f * zNear / (zFar - zNear);
-                    float b = -(zFar + zNear) / (zFar - zNear);
+                    float a = DepthOffset(3000000.0f, v->zNear);
+                    float b = DepthScale(3000000.0f, v->zNear);
                     cull = 0;
                     *dl++ = 0x3e00000a;
                     *dl++ = ((Bits(b) >> 8) & 0xffffff) | 0x3f000000;
@@ -352,10 +362,8 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = ((D_1d4ccc.w[10] >> 8) & 0xffffff) | 0x3b000000;
                 *dl++ = ((D_1d4ccc.w[11] >> 8) & 0xffffff) | 0x3b000000;
                 {
-                    float zFar = v->zFar;
-                    float zNear = v->zNear;
-                    float a = zFar * -2.0f * zNear / (zFar - zNear);
-                    float b = -(zFar + zNear) / (zFar - zNear);
+                    float a = DepthOffset(v->zFar, v->zNear);
+                    float b = DepthScale(v->zFar, v->zNear);
                     cull = cullA == 0;
                     *dl++ = 0x3e00000a;
                     *dl++ = ((Bits(b) >> 8) & 0xffffff) | 0x3f000000;
@@ -400,8 +408,10 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                         Sphere *s = pt->sub[j];
                         if (CViewInSphere(v, &s->c, s->c.w)) {
                             int b = 0;
-                            if (pt->info && pt->info->w0 == 2 && cullA == 0)
-                                b = 1;
+                            if (pt->info) {
+                                if (pt->info->w0 == 2 && cullA == 0)
+                                    b = 1;
+                            }
                             f_0cb940(pend, s, mode, b);
                         }
                     }
@@ -676,6 +686,38 @@ struct Vtx32 {
     u32 w[8];
 };
 
+/* Copies one vertex, a word at a time. */
+static inline void CopyVertex(Vtx24b *o, const Vtx24b *in)
+{
+    o->w[0] = in->w[0];
+    o->w[1] = in->w[1];
+    o->w[2] = in->w[2];
+    o->w[3] = in->w[3];
+    o->w[4] = in->w[4];
+    o->w[5] = in->w[5];
+}
+static inline void CopyVertex(Vtx28 *o, const Vtx28 *in)
+{
+    o->w[0] = in->w[0];
+    o->w[1] = in->w[1];
+    o->w[2] = in->w[2];
+    o->w[3] = in->w[3];
+    o->w[4] = in->w[4];
+    o->w[5] = in->w[5];
+    o->w[6] = in->w[6];
+}
+static inline void CopyVertex(Vtx32 *o, const Vtx32 *in)
+{
+    o->w[0] = in->w[0];
+    o->w[1] = in->w[1];
+    o->w[2] = in->w[2];
+    o->w[3] = in->w[3];
+    o->w[4] = in->w[4];
+    o->w[5] = in->w[5];
+    o->w[6] = in->w[6];
+    o->w[7] = in->w[7];
+}
+
 extern "C" {
 extern MapWrap D_23fefc;
 extern char g_effectMgr[];
@@ -728,11 +770,12 @@ static inline u32 *CallList(u32 *p, u32 *list, int twice)
    (0x19f, 0x1c3, 0x1dc, 0x1df; any other is reported). A two sided object has its commands
    written a second time with the culling toggled. The three cursors are copied in and written
    back at the end.
-   DRAFT: 2464 bytes against 2428, 236 of 607 words aligned. Every path is here; the
-   prologue, the colour scale word and the list setup match; from there the register
-   allocation differs (object in s4, list in s1 against retail's s5 and s2) and the
-   out-of-line blocks are placed in another order, so the vertex type blocks and the clipper
-   calls match in shape only. */
+   WAITS: no
+   entry: the object, the view, the reflective flag, the draw mode, the three cursors;
+   exit: the display list and the two buffers written, the cursors moved on
+   DRAFT: the copy loop of vertex type 0x19f is hand written assembly in retail: it has no test
+   for an empty strip, works in the registers of its inputs and leaves the compiler to add
+   n * 24 to a cursor the loop has already moved (n is 0 by then). It is a C loop here. */
 extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, char **pcyl,
                          char **pscis)
 {
@@ -747,7 +790,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
     cyl = *pcyl;
     scis = *pscis;
     int mask;
-    int m2;
+    int planes;
 
     if (D_23fefc.on)
         s = D_23fefc.val;
@@ -797,7 +840,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                     }
                 }
             }
-            mask &= keep;
+            mask = keep & mask;
         }
         if ((mask == 0) & (mode != 3)) {
             if (D_254378 & 2) {
@@ -817,7 +860,6 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
             int n;
             int sk = 0;
             u32 word;
-            int skip;
 
             q[0] = list[0];
             q[1] = list[1];
@@ -837,18 +879,15 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                 }
                 a = (u32 *)((word & 0xff0000) << 8 | (c[1] & 0xffffff));
                 n = (unsigned char)c[2];
-                m2 = -1;
+                planes = -1;
                 c += 3;
-                skip = 0;
                 if (mode != 3) {
                     if (!CViewInSphere(view, &obj->sph[sk], obj->sph[sk].w))
-                        skip = 1;
-                    else
-                        m2 = f_0cca30(view, &obj->sph[sk], obj->sph[sk].w);
+                        goto nextStrip;
+                    planes = f_0cca30(view, &obj->sph[sk], obj->sph[sk].w);
                 }
-                if (!skip) {
                 if (vt == 0x1200019f) {
-                    if (m2 == 0) {
+                    if (planes == 0) {
                         if (D_254378 & 4) {
                             int i;
                             Vtx24 *o = (Vtx24 *)scis;
@@ -861,60 +900,60 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int bf, int mode, u32 **pdl, 
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_029b58(m2, scis, (char *)a, dl, n, &scis, &dl, (mode ^ 2) != 0);
+                        f_029b58(planes, scis, (char *)a, dl, n, &scis, &dl, (mode ^ 2) != 0);
                     }
                 } else if (vt == 0x120001dc) {
-                    if (m2 == 0) {
+                    Vtx24b *in = (Vtx24b *)a;
+                    Vtx24b *o = (Vtx24b *)scis;
+                    if (planes == 0) {
                         if (D_254378 & 4) {
                             int i;
-                            Vtx24b *o = (Vtx24b *)scis;
-                            Vtx24b *in = (Vtx24b *)a;
-                            *dl++ = ((((int)scis >> 24) & 0xf) << 16) | 0x10000000;
-                            *dl++ = ((u32)scis & 0xffffff) | 0x01000000;
+                            *dl++ = ((((int)o >> 24) & 0xf) << 16) | 0x10000000;
+                            *dl++ = ((u32)o & 0xffffff) | 0x01000000;
                             *dl++ = n | 0x04040000;
                             for (i = 0; i < n; i++)
-                                *o++ = *in++;
+                                CopyVertex(o++, in++);
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_02a22c(m2, scis, (char *)a, dl, n, &scis, &dl);
+                        f_02a22c(planes, (char *)o, (char *)a, dl, n, &scis, &dl);
                     }
                 } else if (vt == 0x120001df) {
-                    if (m2 == 0) {
+                    Vtx32 *in = (Vtx32 *)a;
+                    Vtx32 *o = (Vtx32 *)scis;
+                    if (planes == 0) {
                         if (D_254378 & 4) {
                             int i;
-                            Vtx32 *o = (Vtx32 *)scis;
-                            Vtx32 *in = (Vtx32 *)a;
-                            *dl++ = ((((int)scis >> 24) & 0xf) << 16) | 0x10000000;
-                            *dl++ = ((u32)scis & 0xffffff) | 0x01000000;
+                            *dl++ = ((((int)o >> 24) & 0xf) << 16) | 0x10000000;
+                            *dl++ = ((u32)o & 0xffffff) | 0x01000000;
                             *dl++ = n | 0x04040000;
                             for (i = 0; i < n; i++)
-                                *o++ = *in++;
+                                CopyVertex(o++, in++);
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_02a910(m2, scis, (char *)a, dl, n, &scis, &dl);
+                        f_02a910(planes, (char *)o, (char *)a, dl, n, &scis, &dl);
                     }
                 } else if (vt == 0x120001c3) {
-                    if (m2 == 0) {
+                    Vtx28 *in = (Vtx28 *)a;
+                    Vtx28 *o = (Vtx28 *)scis;
+                    if (planes == 0) {
                         if (D_254378 & 4) {
                             int i;
-                            Vtx28 *o = (Vtx28 *)scis;
-                            Vtx28 *in = (Vtx28 *)a;
-                            *dl++ = ((((int)scis >> 24) & 0xf) << 16) | 0x10000000;
-                            *dl++ = ((u32)scis & 0xffffff) | 0x01000000;
+                            *dl++ = ((((int)o >> 24) & 0xf) << 16) | 0x10000000;
+                            *dl++ = ((u32)o & 0xffffff) | 0x01000000;
                             *dl++ = n | 0x04040000;
                             for (i = 0; i < n; i++)
-                                *o++ = *in++;
+                                CopyVertex(o++, in++);
                             scis = (char *)o;
                         }
                     } else if (D_254378 & 1) {
-                        f_02b09c(m2, scis, (char *)a, dl, n, &scis, &dl);
+                        f_02b09c(planes, (char *)o, (char *)a, dl, n, &scis, &dl);
                     }
                 } else {
                     iprintf("Scissor : Not Support VType : %x %s\n", vt, D_254388);
                 }
-                }
+            nextStrip:
                 sk++;
             } while ((*c >> 24) != 11);
             if (obj->flags & 1) {

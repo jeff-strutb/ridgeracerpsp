@@ -190,9 +190,6 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
 }
 
 /* @draft 0x02c984 us WriteReflectedMesh
-   Remaining difference: 1432 bytes against 1344. The vector unit code has retail's order (each
-   step for the whole batch); in the vertex copies retail steps the two pointers in place and
-   joins the last copy of the arms, here `out++, v++` as arguments makes a pointer copy each.
    WHAT IT DOES: Converts a reflective mesh's display list for reflection mapping. It copies
    the list's first three commands, sets a vertex type of float texture coordinates, 32 bit
    colour and float positions, then for each triangle strip of the source (base, vertex
@@ -201,7 +198,11 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    each vertex gets sphere map coordinates from the camera position and its normal (three, two
    or one vertex at a time on the vector unit), then its colour and position. Ends the new
    list with a return and hands back the ends of the vertex buffer and of the list. The
-   vector unit registers are saved around it. */
+   vector unit registers are saved around it.
+   HOW: the vector unit code does each step for the whole batch; the two pointers are stepped in
+   place after each vertex copy, so the arms end alike and the compiler joins them.
+   WAITS: no
+   entry: the vertex buffer, the new list, the source list; exit: the two ends */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
 {
@@ -241,22 +242,34 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
                                  ENV_EACH3(ENV_NORMAL) ENV_STEPS(ENV_EACH3) VFPU_END
                                  : : "r"(v), "r"(out) : "memory");
                 n -= 3;
-                EnvCopy(out++, v++);
-                EnvCopy(out++, v++);
-                EnvCopy(out++, v++);
+                EnvCopy(out, v);
+                v++;
+                out++;
+                EnvCopy(out, v);
+                v++;
+                out++;
+                EnvCopy(out, v);
+                v++;
+                out++;
             } else if (n >= 3) {
                 __asm__ volatile(VFPU_BEGIN ENV_EACH2(ENV_POS) ENV_EACH2(ENV_NORMAL)
                                  ENV_EACH2(ENV_TO_EYE) ENV_STEPS(ENV_EACH2) VFPU_END
                                  : : "r"(v), "r"(out) : "memory");
                 n -= 2;
-                EnvCopy(out++, v++);
-                EnvCopy(out++, v++);
+                EnvCopy(out, v);
+                v++;
+                out++;
+                EnvCopy(out, v);
+                v++;
+                out++;
             } else {
                 __asm__ volatile(VFPU_BEGIN ENV_EACH1(ENV_POS) ENV_EACH1(ENV_NORMAL)
                                  ENV_EACH1(ENV_TO_EYE) ENV_STEPS(ENV_EACH1) VFPU_END
                                  : : "r"(v), "r"(out) : "memory");
                 n -= 1;
-                EnvCopy(out++, v++);
+                EnvCopy(out, v);
+                v++;
+                out++;
             }
         } while (n);
     } while (((base = *src) >> 24) != 0x0b);
