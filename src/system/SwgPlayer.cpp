@@ -4656,11 +4656,22 @@ extern "C" void *f_066e94(void *unused, void *a1) {
 }
 
 /* @draft 0x066e1c us f_066e1c
-   WHAT IT DOES: makes a node of an object's member map (name to value handle) holding a copy of the pair.
-   HOW: the library's _M_create_node; the copy of the handle counts one more user.
-   WAITS: no
-   entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
-extern "C" void *f_066e1c(void *tree, const swg13Pair<const swg13Key, swg13Handle> &x) { return swg13CreateNode(x); }
+   WHAT IT DOES: allocates a 40-byte node and, when the address of its sub-object at offset 16 is non-null, copy-constructs the source's five words and the counted pointer there (bumping the count when the pointer is non-null). Returns the node.
+   Remaining difference (15/30 words): which base each store uses. Retail writes w1 through the
+   tested node+16 register (t1) and every other word through the node (a3: 16, 24 .. 36);
+   ours writes w0 through the node and the rest through node+16 (the constructor's this), with
+   the two registers swapped (node+16 a3, node t1). The same base choice as f_066f5c; the pair
+   case f_066fe0 (w0 via the node, w1 via this) matches retail. */
+struct Six066e1c {
+    int w0, w1, w2, w3, w4; int *cnt;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    Six066e1c(const Six066e1c &o) : w0(o.w0), w1(o.w1), w2(o.w2), w3(o.w3), w4(o.w4), cnt(o.cnt) { if (cnt) ++*cnt; }
+};
+extern "C" void *f_066e1c(void *unused, Six066e1c *src) {
+    char *node = (char *)SwgHeapAlloc(40);
+    new (node + 16) Six066e1c(*src);
+    return node;
+}
 
 /* @implements 0x0672b0 us f_0672b0
    WHAT IT DOES: when the object at +228 of the source's child is non-null, calls its virtual slot 23 on the object at +52 and passes that result to its virtual slot 6, then clears this object's link through SwgHandleInit. Returns this. */
@@ -4714,11 +4725,18 @@ extern "C" void f_0655dc(void *self, unsigned *node) {
 }
 
 /* @draft 0x066f04 us f_066f04
-   WHAT IT DOES: makes a node of the built-in method map (name to method table entry) holding a copy of the pair.
-   HOW: the library's _M_create_node.
-   WAITS: no
-   entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
-extern "C" void *f_066f04(void *tree, const swg13Pair<const swg13Key, const swg13HookName *> &x) { return swg13CreateNode(x); }
+   WHAT IT DOES: allocates a 36-byte record and, when the address of its inner five-word group at offset 16 is not null, copy-constructs the five words from the source there.
+   Remaining difference (12/22, w78): retail loads all five words (16, 0, 4, 8, 12) then stores them through two bases (16(t1), 28(v0), 16(v0), 4(t1), 24(v0)); the implicit copy constructor gives load/store pairs (12/22 too), so it is not a plain trivial copy. */
+struct Five066f04 {
+    int w0, w1, w2, w3; void *w4;
+    static void *operator new(unsigned, void *q) throw() { return q; }
+    Five066f04(const Five066f04 &o) : w0(o.w0), w1(o.w1), w2(o.w2), w3(o.w3), w4(o.w4) {}
+};
+extern "C" void *f_066f04(void *unused, Five066f04 *src) {
+    char *node = (char *)SwgHeapAlloc(36);
+    new (node + 16) Five066f04(*src);
+    return node;
+}
 struct HandleElem8 { int a, b; };
 struct HandleIter8 {
     HandleElem8 *p;
@@ -5073,26 +5091,25 @@ unsigned char TaggedIteratorLess(char *, void *);
 void SwgObjectDelete(void *);
 
 /* @draft 0x061c7c us f_061c7c
-   WHAT IT DOES: std::uninitialized_copy over vector iterators for counted handles: copy-constructs [first, last) at result, counting each reference, and returns the end of the copies.
-   HOW: the library loop on a class iterator passed by value: the element's address and the cursor are separate values, unlike in the plain-pointer instance 0x061c38. The null test is that of a placement new declared throw().
-   WAITS: no
-   entry: a0 = first, a1 = last, a2 = result; exit: v0 = end of the copies */
+   WHAT IT DOES: copies the counted handles in [first, last) into the uninitialized array d,
+   bumping each copied count, and returns the end of the copies (uninitialized_copy).
+   HOW: the library loop `for (; first != last; ++first, ++d) construct(d, *first)` with a
+   placement operator new declared throw(), whose null check is retail's test of d; the inline
+   construct's reference to *first is retail's second pointer (v1).
+   Remaining difference (16/19 words, 68 vs 76 bytes): retail keeps three registers, first (a0),
+   a copy of it used for the loads (v1, set from first at entry and from first+8 in the bne delay
+   slot) and first+8 (v0); ours does the loads from a0 and dbr makes the d test a beqzl. Same
+   bytes as the earlier explicit loop; where retail's extra copy comes from is not found. */
 struct Handle061c7c {
-    void *object;
+    char *object;
     int *count;
     static void *operator new(unsigned, void *q) throw() { return q; }
     Handle061c7c(const Handle061c7c &o) : object(o.object), count(o.count) { if (count) ++*count; }
 };
-struct Iter061c7c {
-    Handle061c7c *p;
-    Handle061c7c &operator*() const { return *p; }
-    Iter061c7c &operator++() { ++p; return *this; }
-    bool operator!=(const Iter061c7c &o) const { return p != o.p; }
-};
-static inline void construct061c7c(Handle061c7c *p, const Handle061c7c &value) { new (p) Handle061c7c(value); }
-Handle061c7c *f_061c7c(Iter061c7c first, Iter061c7c last, Handle061c7c *result) {
-    for (; first != last; ++first, ++result) construct061c7c(result, *first);
-    return result;
+static inline void Construct061c7c(Handle061c7c *p, const Handle061c7c &v) { new (p) Handle061c7c(v); }
+Handle061c7c *f_061c7c(Handle061c7c *first, Handle061c7c *last, Handle061c7c *d) {
+    for (; first != last; ++first, ++d) Construct061c7c(d, *first);
+    return d;
 }
 
 /* @implements 0x060ac4 us f_060ac4
@@ -5618,11 +5635,17 @@ Ref f_06aba4(void) {
 }
 
 /* @draft 0x066f5c us f_066f5c
-   WHAT IT DOES: makes a node of the machine's clip map (clip to its name and script object) holding a copy of the pair.
-   HOW: the library's _M_create_node; the copy of the handle counts one more user.
-   WAITS: no
-   entry: a0 = tree (unused), a1 = pair; exit: v0 = node */
-void *f_066f5c(void *tree, const swgF::swg13Pair<swgF::swg13Clip *const, swgF::swg13Entry> &x) { return swgF::swg13CreateNode(x); }
+   WHAT IT DOES: allocates a 44-byte tree node and copy-constructs the 28-byte value (six words plus a refcounted pointer) at node+16 from the source, incrementing the refcount.
+   Remaining difference (21/33 words, 128 vs 132 bytes): retail tests node+16 in a register that
+   dies at the test (v0) and writes every word off the node pointer (16(t0) .. 40(t0)); ours
+   writes through the constructor's this, the register of the tested value (cse's canonical
+   register of the node+16 equivalence: 00.rtl this = reg 190 <- 185 <- 188), so the stores are
+   4(t0) .. 24(t0) off node+16. Retail's this was not that register; spelling not found. */
+N *f_066f5c(int unused, V *src) {
+    N *n = (N *)SwgHeapAlloc(44);
+    new (&n->v) V(*src);
+    return n;
+}
 
 /* @implements 0x068148 us f_068148
    WHAT IT DOES: calls virtual slot 9 on the object at +44, converts through f_06b624 and f_15f714 (and f_15f6f8 in the second form), then clears the returned reference through SwgHandleInit; returns the result slot. */
@@ -5945,24 +5968,40 @@ Str f_05a578(Str &a, Str &b) {
     return r;
 }
 
-/* @draft 0x05e4a8 us f_05e4a8
-   WHAT IT DOES: copies a string handle: when the rep is marked unshareable it clones via f_05e404, otherwise it bumps the rep reference count under interrupt suspend and shares it.
-   Remaining difference: string copy: share the rep or clone it via f_05e404; landing-pad order differs, 7/38 words */
-void f_05e4a8(Str *out, Str *a) throw() {
-    char *s0 = a->p;
-    char *rep = s0 - 12;
+/* drops one reference of a string's characters (count at -4) and says whether it was the last; the test comes back as a
+   bool, so the caller's branch is a test of a flag */
+static inline bool Swg10DropReference(char *text) {
+    int intr = sceKernelCpuSuspendIntr();
+    volatile int *refs = (volatile int *)(text - 4);
+    int old = *refs;
+    *refs += -1;
+    sceKernelCpuResumeIntr(intr);
+    return old <= 0;
+}
+
+/* the library's _M_refcopy: a throw() function, so only its two interrupt calls sit in an exception-specification region */
+static inline char *Swg10ShareText(char *text) throw() {
+    int intr = sceKernelCpuSuspendIntr();
+    volatile int *refs = (volatile int *)(text - 4);
+    int old = *refs; (void)old;
+    *refs += 1;
+    sceKernelCpuResumeIntr(intr);
+    return text;
+}
+
+/* @implements 0x05e4a8 us f_05e4a8
+   WHAT IT DOES: copy constructor of the counted string: shares the source's characters, or clones them when they are marked unshareable (negative count).
+   HOW: the library's _M_grab with its three allocator temporaries; the sharing arm is an inlined throw() function (as in f_05fadc), the function itself has no exception specification.
+   WAITS: no
+   entry: a0 = new string, a1 = source; exit: none */
+void Swg10CopyString(Str *out, Str *a) __asm__("f_05e4a8");
+void Swg10CopyString(Str *out, Str *a) {
+    G2 g; G2 g1; G2 g2;
+    char *text = a->p;
+    char *rep = text - 12;
     char *r;
-    if (*(int *)(rep + 8) < 0) {
-        G2 g; G2 g0; G2 g1;
-        r = f_05e404((unsigned *)rep, &g, 0);
-    } else {
-        int st = sceKernelCpuSuspendIntr();
-        volatile int *c = (volatile int *)(s0 - 4);
-        int o = *c; (void)o;
-        *c += 1;
-        sceKernelCpuResumeIntr(st);
-        r = s0;
-    }
+    if (*(int *)(rep + 8) < 0) r = f_05e404((unsigned *)rep, &g, 0);
+    else r = Swg10ShareText(text);
     out->p = r;
 }
 
@@ -6920,26 +6959,25 @@ void SwgHeapReset(void) {
 }
 
 /* @draft 0x046c8c us SwgMeasureText
-   WHAT IT DOES: lays a text out into the drawer's measuring record and returns its length in pixels: the sum of its glyphs' widths when it has one line, otherwise 0; 0 as well when it cannot be laid out.
-   HOW: notes the width and the key it was laid out with, which f_046d50 compares.
-   WAITS: no
-   entry: a0 = drawer, a1 = text key, a2 = width; exit: v0 = length */
-int SwgMeasureText(swg01Drawer *self, int key, int width) {
-    swg01Record *rec = self->measured;
-    int page = swg01LayOut(self->source, key, rec, width);
-    self->page = page;
-    if (page == -1) return 0;
-    self->measuredWidth = width;
-    self->measuredKey = key;
-    if (rec->groups != 1) return 0;
-    int length = 0;
-    int u[2];
-    for (int j = 0; j < rec->group->count; j++) {
-        u[0] = rec->group->glyph[j].u0;
-        u[1] = rec->group->glyph[j].u1;
-        length += u[1] - u[0];
+   WHAT IT DOES: looks up the clip data with f_07dacc, caches the key (a1, a2); if the result is a type-1 list, returns the sum of (end - start) halfword spans over its 16-byte records, else 0. */
+int SwgMeasureText(char *s, int a1, int a2) {
+    int *p = *(int **)(s + 4);
+    int r = f_07dacc(*(void **)s, a1, (int)p, a2);
+    *(int *)(s + 8) = r;
+    if (r == -1) return 0;
+    *(int *)(s + 12) = a1;
+    *(int *)(s + 16) = a2;
+    if (*p != 1) return 0;
+    int sum = 0, i;
+    volatile int sp_[2];
+    short *q = (short *)(p + 1);
+    for (i = 0; i < p[1]; i++, q += 8) {
+        int x = q[4], y = q[6];
+        sp_[0] = x;
+        sp_[1] = y;
+        sum += y - x;
     }
-    return length;
+    return sum;
 }
 
 }
@@ -7838,36 +7876,26 @@ struct E44 {
     int vt; int w1, w2, w3, w4; int b, c; int d1, d2, d3, d4;
 };
 /* @draft 0x061da4 us f_061da4
-   WHAT IT DOES: std::uninitialized_copy over plain pointers for button controllers (44 bytes): copy-constructs [first, last) at result and returns the end of the copies.
-   HOW: the copy constructor sets the class's vtable and copies member by member, the action range (+16) through that range's own copy constructor.
-   WAITS: no
-   entry: a0 = first, a1 = last, a2 = result; exit: v0 = end of the copies */
-struct Span061da4 {
-    void *first;
-    void *last;
-    int count;
-    Span061da4(const Span061da4 &o) : first(o.first), last(o.last), count(o.count) {}
-};
-struct Button061da4 {
-    char *vt;
-    const void *command;
-    int *cursor;
-    void *table;
-    Span061da4 actions;
-    int flag;
-    void *parent;
-    Button061da4 *prev;
-    Button061da4 *next;
-    static void *operator new(unsigned, void *p) throw() { return p; }
-    Button061da4(const Button061da4 &o)
-        : vt(SwgButtonControllerVtable), command(o.command), cursor(o.cursor), table(o.table), actions(o.actions),
-          flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
-};
-static inline void construct061da4(Button061da4 *p, const Button061da4 &value) { new (p) Button061da4(value); }
-void *f_061da4(Button061da4 *first, Button061da4 *last, Button061da4 *result)
+   WHAT IT DOES: uninitialized copy: copy-constructs 44-byte records (vtable SwgButtonControllerVtable plus fields) from [first, last) into dest and returns the end of dest.
+   Remaining difference (30/35 words, but every load and store is now in retail's order: c, b, w1..w4, d1..d4 loaded; c, w1..w4, b, d1..d4, vt stored; the vt field is an int so its store stays behind the loads): the cursor and temporary registers are numbered differently (retail first = t6, dest = t5, last = t7, vtable = t8; here first = t5, dest = t4) because retail's two sub-object pointers share v0 while ours leaves v0 as a load temporary. */
+void *f_061da4(char *first, char *last, char *dest)
 {
-    for (; first != last; ++first, ++result) construct061da4(result, *first);
-    return result;
+    for (; first != last; first += 44, dest += 44) {
+        if (dest) {
+            E44 *s = (E44 *)first, *d = (E44 *)dest;
+            Sub44 *ss = (Sub44 *)&s->w4;
+            int c = ss->c, b = ss->b;
+            int w1 = s->w1, w2 = s->w2, w3 = s->w3, w4 = s->w4;
+            int d1 = s->d1, d2 = s->d2, d3 = s->d3, d4 = s->d4;
+            Sub44 *ds = (Sub44 *)&d->w4;
+            ds->c = c;
+            d->w1 = w1; d->w2 = w2; d->w3 = w3; d->w4 = w4;
+            ds->b = b;
+            d->d1 = d1; d->d2 = d2; d->d3 = d3; d->d4 = d4;
+            d->vt = (int)SwgButtonControllerVtable;
+        }
+    }
+    return dest;
 }
 
 /* @implements 0x0625ac us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5ArrayD0Ev
@@ -8208,22 +8236,27 @@ typedef Sx3 (Pa::*PMf)(void *);
 extern PMf D_1d3068[];
 struct Xi { int p[3]; int idx; };
 /* @draft 0x066c60 us f_066c60
-   WHAT IT DOES: runs a built-in method of the Math object: the entry's number selects a member function of the table D_1d3068, which gets the way of the call (0 = read, else write or call) and returns a value handle.
-   HOW: a call through a pointer to member; the handle is built in the caller's place.
-   WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how, a3 = entry; exit: v0 = a0 */
-swgF::swg13Handle f_066c60(swgF::swg13Hooked *self, int how, const swgF::swg13HookName *hook) {
-    return (self->*swgF::swg13MathMethods[hook->method])(how);
+   WHAT IT DOES: looks up a pointer-to-member-function in the table D_1d3068 indexed by the field at +12 of the third argument and calls it on the second argument (adjusted by the stored delta, virtual dispatch when the delta's low bit is set) with the first argument passed through; returns the struct result. Remaining difference: callee pointer lives in v0 instead of v1 (7 of 31 words). */
+Sx3 f_066c60(Pa *a, void *u, Xi *x) {
+    PMf m = D_1d3068[x->idx];
+    return (a->*m)(u);
 }
 
 struct It4 { int *p; It4() {} It4(const It4 &o) { p = o.p; } void inc() { p = (int *)*p; } It4 &operator=(const It4 &o) { p = o.p; return *this; } };
 void HandleListErase(void *, void *, void *);
 /* @draft 0x069ea0 us f_069ea0
-   WHAT IT DOES: removes every handle to the given object from a list of handles.
-   HOW: the library's list::remove: the next position is taken before the element is erased.
-   WAITS: no
-   entry: a0 = list, a1 = handle to compare with; exit: none */
-void f_069ea0(swgF::swg13HandleList *list, const swgF::swg13Handle &value) { list->remove(value); }
+   WHAT IT DOES: walks the circular list headed at the sentinel in field +4 and erases (HandleListErase) every node whose value at +8 equals the key pointed to by the second argument. Remaining difference: iterator temporaries stack layout (22 of 34 words). */
+void f_069ea0(int *l, int **k) {
+    It4 first; It4 end; It4 tmp[4]; It4 arg;
+    end.p = (int *)l[1];
+    first.p = (int *)*end.p;
+    while (first.p != end.p) {
+        It4 nx(first);
+        nx.inc();
+        if (*k == (int *)first.p[2]) { arg = first; HandleListErase(tmp, l, &arg); }
+        first = nx;
+    }
+}
 
 char *f_05f0b8(void *, void *) __attribute__((pure)); /* retail defines the (read-only) find earlier in this TU, so the compiler saw it as pure and gave its call arm no unlikely-call penalty */
 /* @implements 0x068808 us f_068808
@@ -8725,41 +8758,39 @@ void f_04c7b8(char *s, int a1, float *r, float *g, float *b, float *a) {
     }
 }
 
-/* any of the movie's objects, seen only through its virtual destructor */
-struct Swg03Owned { virtual ~Swg03Owned(); };
-static inline void Swg03Destroy(void *object) {
-    ((Swg03Owned *)object)->~Swg03Owned();
-    SwgHeapFree(object);
-}
-
 /* @draft 0x04b724 us f_04b724
-   WHAT IT DOES: takes a player's movie down and leaves the player without one.
-   HOW: the callback object (with its two tables), the sound controller and the renderer are destroyed only when the player made them; the movie, its script machine and its memory always.
-   WAITS: no
-   entry: a0 = player; exit: none */
-void f_04b724(swg3a::Swg03Player *self) {
-    swg3a::Swg03Movie *movie = self->movie;
-    if (movie) {
-        swg3a::Swg03Memory *memory = movie->memory;
-        void *renderer = movie->renderer;
-        swg3a::Swg03Sound *sound = movie->sound;
-        swg3a::Swg03CallBack *callBack = movie->callBack;
-        if (callBack && self->ownsCallBack) {
-            if (callBack->pictures) SwgHeapFree(callBack->pictures);
-            callBack->pictures = 0;
-            if (callBack->texts) SwgHeapFree(callBack->texts);
-            callBack->texts = 0;
-            Swg03Destroy(callBack);
+   WHAT IT DOES: tears down the sub-objects owned by the object at s[0]: frees the entry at +236 (clearing its two fields, virtual destructor, SwgHeapFree) when s[12] is set, likewise the ones at +228 and +224 under s[8] and s[4], then destroys and frees the object itself, calls virtual slot 1 on the members at +232 and +220 and clears s[0]. */
+void f_04b724(char *s) {
+    char *p = *(char **)s;
+    if (p) {
+        char *a = *(char **)(p + 236);
+        char *e = *(char **)(p + 220);
+        char *c = *(char **)(p + 224);
+        char *b = *(char **)(p + 228);
+        if (a && *(int *)(s + 12)) {
+            if (*(void **)(a + 8)) SwgHeapFree(*(void **)(a + 8));
+            *(int *)(a + 8) = 0;
+            if (*(void **)(a + 12)) SwgHeapFree(*(void **)(a + 12));
+            *(int *)(a + 12) = 0;
+            VC(a, 0);
+            SwgHeapFree(a);
         }
-        if (sound && self->ownsSound) Swg03Destroy(sound);
-        if (renderer && self->ownsRenderer) Swg03Destroy(renderer);
-        if (movie) {
-            f_15b670(movie);
-            SwgHeapFree(movie);
+        if (b && *(int *)(s + 8)) {
+            VC(b, 0);
+            SwgHeapFree(b);
         }
-        delete (Swg03Owned *)movie->context;
-        delete (Swg03Owned *)memory;
-        self->movie = 0;
+        if (c && *(int *)(s + 4)) {
+            VC(c, 0);
+            SwgHeapFree(c);
+        }
+        if (p) {
+            f_15b670(p);
+            SwgHeapFree(p);
+        }
+        void *d = *(void **)(p + 232);
+        if (d) VC(d, 1);
+        if (e) VC(e, 1);
+        *(int *)s = 0;
     }
 }
 
@@ -9245,21 +9276,16 @@ struct Cf0 { int p0, p1, p2; Cfg *cfg; char pad[216]; Lsn *lsn; };
 struct Par { int p0; Cf0 *c; };
 struct Obj { virtual void v0(); int p[3]; Own *own; char pad[312]; int x; };
 
-struct swg08FreeAllocator { ~swg08FreeAllocator() {} };
-static inline void swg08FreeMovie(void *p) { swg08FreeAllocator g; SwgHeapFree(p); }
-
 /* @draft 0x05a258 us f_05a258
-   WHAT IT DOES: destroys a movie made by f_05a01c: runs its unload slot, destroys it, tells the host's listener (slot 6) when the host asks for that and the movie has a script object, deletes its memory record and frees it.
-   HOW: the memory record's pointer is read before the movie's destructor (virtual slot 0) runs; the record goes through its deleting destructor (slot 1).
-   WAITS: no
-   entry: a0 = owner, a1 = movie; exit: none */
+   WHAT IT DOES: calls f_15f12c(obj,1), invokes the object's first virtual slot, then if a flag in the owner's config is set and the object has a field at 332 notifies the owner's listener through virtual slot 6, releases the object kept at +16 through its slot 1 and finishes with SwgHeapFree. */
 void f_05a258(Par *self, Obj *o) {
+    Tmp16 t;
     f_15f12c(o, 1);
-    Own *memory = o->own;
+    Own *k = o->own;
     o->v0();
     if ((self->c->cfg->fl & 1) && o->x) self->c->lsn->a6(o);
-    if (memory) memory->v1();
-    swg08FreeMovie(o);
+    if (k) k->v1();
+    SwgHeapFree(o);
 }
 
 void *SwgHeapAlloc(unsigned);
@@ -9465,67 +9491,86 @@ void f_064d8c(int *, char *, char *, char *, void *);
 struct InsRes { int a, b; };
 InsRes *f_061528(InsRes *, char *, void *);
 
+/* an iterator in its 16-byte stack slot */
+struct Swg10HintIter { char *node; int pad[3]; };
+
 /* @draft 0x05e068 us f_05e068
-   WHAT IT DOES: ordered-tree unique insert with a position hint: when the hint is the leftmost node or the end, or the key falls between the hint's predecessor and the hint, inserts there with f_064d8c; otherwise falls back to the plain unique insert f_061528 and stores its iterator in *out. */
-struct Slot16c05e068 { char *p; int pad[3]; };
-struct Res16c05e068 : InsRes { int pad[2]; };
+   WHAT IT DOES: red-black tree unique insert with a position hint, for the member map keyed by TaggedIteratorLess: inserts at the hint when the key fits there, else through the plain unique insert f_061528.
+   HOW: the library shape of f_05f238: the hint is read again through pos each time, the result iterator is declared before the predecessor, and the end case has an else of its own.
+   WAITS: no
+   entry: a0 = result iterator, a1 = tree, a2 = hint iterator, a3 = value; exit: v0 = a0 */
 int *f_05e068(int *out, char *t, char **pos, void *key) {
-    Res16c05e068 r;
-    Slot16c05e068 before;
-    char *hd = *(char **)(t + 4);
-    if (*pos == *(char **)(hd + 8)) {
-        if (*(int *)(t + 8) != 0 && TaggedIteratorLess(key, *pos + 16) & 0xff) {
+    Swg10HintIter r;
+    Swg10HintIter before;
+    char *header = *(char **)(t + 4);
+    if (*pos == *(char **)(header + 8)) {
+        if (*(int *)(t + 8) != 0 && (TaggedIteratorLess(key, *pos + 16) & 0xff)) {
             f_064d8c(out, t, *pos, *pos, key);
             return out;
         }
-    } else if (*pos == hd) {
+    } else if (*pos == header) {
         if (TaggedIteratorLess(*(char **)(*pos + 12) + 16, key) & 0xff) {
             f_064d8c(out, t, 0, *(char **)(*(char **)(t + 4) + 12), key);
             return out;
+        } else {
+            f_061528((InsRes *)&r, t, key);
+            *out = (int)r.node;
+            return out;
         }
     } else {
-        before.p = *pos;
-        RbTreeIteratorDecrement(&before.p);
-        if ((TaggedIteratorLess(before.p + 16, key) & 0xff) && (TaggedIteratorLess(key, *pos + 16) & 0xff)) {
-            if (*(int *)(before.p + 12) == 0) f_064d8c(out, t, 0, before.p, key);
+        before.node = *pos;
+        RbTreeIteratorDecrement(&before.node);
+        if ((TaggedIteratorLess(before.node + 16, key) & 0xff) && (TaggedIteratorLess(key, *pos + 16) & 0xff)) {
+            if (*(char **)(before.node + 12) == 0) f_064d8c(out, t, 0, before.node, key);
             else f_064d8c(out, t, *pos, *pos, key);
             return out;
         }
     }
-    f_061528(&r, t, key);
-    *out = r.a;
+    f_061528((InsRes *)&r, t, key);
+    *out = (int)r.node;
     return out;
 }
 
 void f_06523c(int *, char *, char *, char *, void *);
 InsRes *f_0616fc(InsRes *, char *, void *);
 
+/* an iterator of the other map in its 16-byte stack slot */
+struct Swg10HookHintIter { char *node; int pad[3]; };
+
 /* @draft 0x05e834 us f_05e834
-   WHAT IT DOES: ordered-tree unique insert with a position hint: when the hint is the leftmost node or the end, or the key falls between the hint's predecessor and the hint, inserts there with f_06523c; otherwise falls back to the plain unique insert f_0616fc and stores its iterator in *out. */
+   WHAT IT DOES: red-black tree unique insert with a position hint, for the map of built-in methods: the twin of f_05e068 over f_06523c and f_0616fc.
+   HOW: as f_05e068.
+   WAITS: no
+   entry: a0 = result iterator, a1 = tree, a2 = hint iterator, a3 = value; exit: v0 = a0 */
 int *f_05e834(int *out, char *t, char **pos, void *key) {
-    char *hd = *(char **)(t + 4);
-    if (*pos == *(char **)(hd + 8)) {
-        if (*(int *)(t + 8) != 0 && TaggedIteratorLess(key, *pos + 16) & 0xff) {
+    Swg10HookHintIter r;
+    Swg10HookHintIter before;
+    char *header = *(char **)(t + 4);
+    if (*pos == *(char **)(header + 8)) {
+        if (*(int *)(t + 8) != 0 && (TaggedIteratorLess(key, *pos + 16) & 0xff)) {
             f_06523c(out, t, *pos, *pos, key);
             return out;
         }
-    } else if (*pos == hd) {
+    } else if (*pos == header) {
         if (TaggedIteratorLess(*(char **)(*pos + 12) + 16, key) & 0xff) {
             f_06523c(out, t, 0, *(char **)(*(char **)(t + 4) + 12), key);
             return out;
+        } else {
+            f_0616fc((InsRes *)&r, t, key);
+            *out = (int)r.node;
+            return out;
         }
     } else {
-        char *before = *pos;
-        RbTreeIteratorDecrement(&before);
-        if ((TaggedIteratorLess(before + 16, key) & 0xff) && (TaggedIteratorLess(key, *pos + 16) & 0xff)) {
-            if (*(int *)(before + 12) == 0) f_06523c(out, t, 0, before, key);
+        before.node = *pos;
+        RbTreeIteratorDecrement(&before.node);
+        if ((TaggedIteratorLess(before.node + 16, key) & 0xff) && (TaggedIteratorLess(key, *pos + 16) & 0xff)) {
+            if (*(char **)(before.node + 12) == 0) f_06523c(out, t, 0, before.node, key);
             else f_06523c(out, t, *pos, *pos, key);
             return out;
         }
     }
-    InsRes r;
-    f_0616fc(&r, t, key);
-    *out = r.a;
+    f_0616fc((InsRes *)&r, t, key);
+    *out = (int)r.node;
     return out;
 }
 }
@@ -10023,24 +10068,29 @@ extern E D_291900[];
 extern char D_1a3388[], D_1a3390[], D_1a339c[], D_1a33a8[], D_1a33b0[], D_1a33bc[], D_1a33c4[];
 static inline void ini(E *p, int a, int b, int c) { p->a = a; p->b = b; p->c = c; }
 /* @draft 0x065c80 us f_065c80
-   WHAT IT DOES: returns the table of built-in members of the Sound object (7 and an end mark), filling it on the first call.
-   HOW: slot 41 of ASSoundObjectHandlerVtable: a static table in the function, each entry set by an inline constructor behind the table's guard byte.
-   WAITS: no
-   entry: none; exit: v0 = the table */
-const swgE::swg12Hook *f_065c80(void) {
-    using namespace swgE;
-    if (!swg12SoundHooksReady[0]) {
-        swg12SoundHooks[0].set(D_1a3390, 2, 1, 0);   /* attachSound */
-        swg12SoundHooks[1].set(D_1a3388, 2, 0, 1);   /* getPan */
-        swg12SoundHooks[2].set(D_1a339c, 2, 0, 2);   /* getVolume */
-        swg12SoundHooks[3].set(D_1a33a8, 2, 1, 3);   /* setPan */
-        swg12SoundHooks[4].set(D_1a33b0, 2, 1, 4);   /* setVolume */
-        swg12SoundHooks[5].set(D_1a33bc, 2, -1, 5);   /* start */
-        swg12SoundHooks[6].set(D_1a33c4, 2, -2, 6);   /* stop */
-        swg12SoundHooks[7].set(0, 1, 0, 0);
-        swg12SoundHooksReady[0] = 1;
+   WHAT IT DOES: one-time initialisation (guarded by the byte at D_291418) of the 8-entry table at D_291900 (name string, kind and three integers per entry: attachSound, getPan, getVolume, setPan, setVolume, start, stop and a terminator); returns the table.
+   Remaining difference: store scheduling and pointer CSE of the entries */
+E *f_065c80(void) {
+    if (!D_291418[0]) {
+        ini(D_291900 + 0, 2, 1, 0);
+        ini(D_291900 + 1, 2, 0, 1);
+        ini(D_291900 + 2, 2, 0, 2);
+        ini(D_291900 + 3, 2, 1, 3);
+        ini(D_291900 + 4, 2, 1, 4);
+        ini(D_291900 + 5, 2, -1, 5);
+        ini(D_291900 + 6, 2, -2, 6);
+        ini(D_291900 + 7, 1, 0, 0);
+        D_291900[0].name = D_1a3390;
+        D_291900[1].name = D_1a3388;
+        D_291900[2].name = D_1a339c;
+        D_291900[3].name = D_1a33a8;
+        D_291900[4].name = D_1a33b0;
+        D_291900[5].name = D_1a33bc;
+        D_291900[6].name = D_1a33c4;
+        D_291900[7].name = 0;
+        D_291418[0] = 1;
     }
-    return swg12SoundHooks;
+    return D_291900;
 }
 void f_1312d4(const char *);
 void f_131378(const char *);
@@ -10722,27 +10772,36 @@ extern char D_1a3500[]; /* "addListener" */
 extern char D_1a350c[]; /* "removeListener" */
 static inline void ini(KEnt *e, int a, int b, int c) { e->a = a; e->c = c; e->b = b; }
 /* @draft 0x0665bc us f_0665bc
-   WHAT IT DOES: returns the table of built-in members of the Key object (10 and an end mark), filling it on the first call.
-   HOW: slot 41 of ASKeyHandlerVtable: a static table in the function, each entry set by an inline constructor behind the table's guard byte.
-   WAITS: no
-   entry: none; exit: v0 = the table */
-const swgE::swg12Hook *f_0665bc(void) {
-    using namespace swgE;
-    if (!swg12KeyHooksReady[0]) {
-        swg12KeyHooks[0].set(D_1a34c8, 0, 0, 0);   /* UP */
-        swg12KeyHooks[1].set(D_1a34c0, 0, 0, 1);   /* DOWN */
-        swg12KeyHooks[2].set(D_1a34cc, 0, 0, 2);   /* RIGHT */
-        swg12KeyHooks[3].set(D_1a34d4, 0, 0, 3);   /* LEFT */
-        swg12KeyHooks[4].set(D_1a34dc, 0, 0, 4);   /* SPACE */
-        swg12KeyHooks[5].set(D_1a34e4, 0, 0, 5);   /* BACKSPACE */
-        swg12KeyHooks[6].set(D_1a34f0, 2, 0, 6);   /* getCode */
-        swg12KeyHooks[7].set(D_1a34f8, 2, 1, 7);   /* isDown */
-        swg12KeyHooks[8].set(D_1a3500, 2, 1, 8);   /* addListener */
-        swg12KeyHooks[9].set(D_1a350c, 2, 1, 9);   /* removeListener */
-        swg12KeyHooks[10].set(0, 1, 0, 0);
-        swg12KeyHooksReady[0] = 1;
+   WHAT IT DOES: on first call fills the static 11-entry key-name table at D_291694 (name pointer plus three ints per 16-byte entry, names DOWN/UP/RIGHT/LEFT/SPACE/BACKSPACE/getCode/isDown/addListener/removeListener, codes 0 to 9, null terminator entry), sets the init flag, and returns the table.
+   Remaining difference: instruction scheduling and constant register sharing (retail keeps 1 and 2 in a2/a3 from function entry) */
+KEnt *f_0665bc(void) {
+    if (!D_291688[0]) {
+        KEnt *t = D_291694;
+        ini(&t[0], 0, 0, 0);
+        ini(&t[1], 0, 0, 1);
+        ini(&t[2], 0, 0, 2);
+        ini(&t[3], 0, 0, 3);
+        ini(&t[4], 0, 0, 4);
+        ini(&t[5], 0, 0, 5);
+        ini(&t[6], 2, 0, 6);
+        ini(&t[7], 2, 1, 7);
+        ini(&t[8], 2, 1, 8);
+        ini(&t[9], 2, 1, 9);
+        ini(&t[10], 1, 0, 0);
+        t[0].name = D_1a34c8;
+        t[1].name = D_1a34c0;
+        t[2].name = D_1a34cc;
+        t[3].name = D_1a34d4;
+        t[4].name = D_1a34dc;
+        t[5].name = D_1a34e4;
+        t[6].name = D_1a34f0;
+        t[7].name = D_1a34f8;
+        t[8].name = D_1a3500;
+        t[9].name = D_1a350c;
+        t[10].name = 0;
+        D_291688[0] = 1;
     }
-    return swg12KeyHooks;
+    return D_291694;
 }
 }}
 
@@ -10809,13 +10868,26 @@ inline int swgDistance4b(It4 first, It4 last) {
     return n;
 }
 inline int swgDistance4(It4 first, It4 last) { return swgDistance4b(first, last); }
-/* @draft 0x05e2c4 us f_05e2c4
-   WHAT IT DOES: map::erase(key): takes the equal range of the key (lower and upper bound, f_05dff0 / f_064e98), counts the entries in it by stepping an iterator (RbTreeIteratorIncrement) until it reaches the end of the range, then erases the range (f_064f10) and returns the count.
-   HOW: the SGI map::erase(key): equal_range builds the pair from the two bound results (temporaries at sp+16/+32), distance() is two nested inline by-value wrappers (copies at sp+16/+32 then sp+48/+64, so the iterators are address-taken stack slots) returning the count, and the erase arguments are fresh by-value temporaries; this gives retail's 112-byte frame, slots and register assignment.
-   Remaining difference: block layout only (25/52 words): retail lays the stepping loop out of line after the epilogue (entry `bne` into it, `j` back at its exit); ours keeps it inline behind a `beq` (the predictor gives the loop entry 65%; whatever makes retail's entry unlikely is not found). */
+/* the library's distance() over tree iterators; the iterators are compared by an inline bool function, as operator!= is */
+inline bool Swg10Differs(const It4 &a, const It4 &b) { return a.p != b.p; }
+inline int Swg10CountSteps(It4 first, It4 last) {
+    int n = 0;
+    while (Swg10Differs(first, last)) {
+        RbTreeIteratorIncrement(&first);
+        ++n;
+    }
+    return n;
+}
+inline int Swg10Distance(It4 first, It4 last) { return Swg10CountSteps(first, last); }
+
+/* @implements 0x05e2c4 us f_05e2c4
+   WHAT IT DOES: map::erase(key): takes the equal range of the key (f_05dff0, f_064e98), counts its entries, erases them (f_064f10) and returns the count.
+   HOW: the library's form: a pair of iterators from the two bounds, distance() as two nested inline functions taking iterators by value, the erase with fresh copies. The loop test is the bool of an inline operator!=, which gets none of the compiler's guesses for a plain compare, so the loop goes behind the function's end.
+   WAITS: no
+   entry: a0 = tree, a1 = key; exit: v0 = number of entries erased */
 int f_05e2c4(char *self, void *key) {
     Pair4 p(f_05dff0r(self, key), f_064e98r(self, key));
-    int n = swgDistance4(p.first, p.second);
+    int n = Swg10Distance(p.first, p.second);
     f_064f10r(self, p.first, p.second);
     return n;
 }
@@ -10826,88 +10898,97 @@ struct Rs { int a; char b; Rs() {} Rs(const Rs &o) { a = o.a; b = o.b; } };
 struct E8 { int a, b; E8() {} E8(const E8 &o) { a = o.a; b = o.b; } };
 
 extern char ASSObjectVtable[], ASMovieClipVtable[];
+/* the parts of a movie clip's script object, as its constructor builds them */
+void Swg10ObjectDtor(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
+extern char ASMovieClipVtable[];
+struct Swg10ClipAlloc { ~Swg10ClipAlloc() {} };
+struct Swg10ClipNode { int color; Swg10ClipNode *parent, *left, *right; };
+struct Swg10ClipTree {
+    int alloc;
+    Swg10ClipNode *header;
+    int count;
+    int compare;
+    Swg10ClipTree(int nodeSize, const Swg10ClipAlloc &a = Swg10ClipAlloc()) : header(0) {
+        header = (Swg10ClipNode *)SwgHeapAlloc(nodeSize);
+        count = 0;
+        header->color = 0;
+        header->parent = 0;
+        header->left = header;
+        header->right = header;
+    }
+};
+struct Swg10ClipValue {
+    char *vtable;
+    int tag;
+    Swg10ClipValue(char *v) : vtable(v), tag(0) {}
+    ~Swg10ClipValue() { SwgVariableBase_base_dtor(this); }
+};
+struct Swg10ClipMembers : Swg10ClipValue {
+    Swg10ClipTree members;
+    Swg10ClipMembers() : Swg10ClipValue(ASSObjectVtable), members(40) {}
+    static void *operator new(unsigned, void *place) { return place; }
+};
+/* the object with members; complete, it is destroyed by retail's own destructor */
+struct Swg10ClipObject {
+    char *vtable;
+    int w4[5];
+    Swg10ClipObject(char *derived) { new (this) Swg10ClipMembers; vtable = derived; }
+    ~Swg10ClipObject() { Swg10ObjectDtor(this); }
+};
+struct Swg10ClipLevels {
+    int alloc;
+    void **first, **last, **cap;
+    Swg10ClipLevels(const Swg10ClipAlloc &a = Swg10ClipAlloc()) : first(0), last(0), cap(0) {}
+    ~Swg10ClipLevels() { if (first) SwgHeapFree(first); }
+};
+struct Swg10MovieClip : Swg10ClipObject {
+    void *instance;             /* +24 */
+    unsigned char flag;         /* +28 */
+    Swg10ClipLevels levels;     /* +32, the children by level */
+    Swg10ClipTree depths;       /* +48, the level of each child */
+    Swg10MovieClip(void *clip, unsigned char f)
+        : Swg10ClipObject(ASMovieClipVtable), instance(clip), flag(f), depths(24) {}
+    static void *operator new(unsigned, void *place) { return place; }
+};
+
 /* @draft 0x05f374 us f_05f374
-   WHAT IT DOES: constructs a movie-clip style object: base part (vtable ASSObjectVtable, an empty tree at +8 with an allocated 40-byte header node linked to itself), then the derived vtable ASMovieClipVtable, a pointer at +24, a flag byte at +28, an empty four-word vector at +32 and a second empty tree at +48 with a 24-byte header node linked to itself.
-   Remaining difference: the three landing pads (base destroy SwgVariableBase_base_dtor, vector buffer free SwgHeapFree, map destroy ASSObject_base_dtor) are not reproduced. */
+   WHAT IT DOES: constructor of a movie clip's script object: an object with an empty member map, the clip it stands for, a flag, an empty vector of children by level and an empty map from child to level.
+   HOW: written as the constructor it is, built in place by a class operator new that is not throw() (no null test). Three default allocator arguments are the three stack slots; a failing allocation destroys what is already built (value base, vector block, member object).
+   WAITS: no
+   entry: a0 = storage, a1 = clip, a2 = flag; exit: none */
 void f_05f374(char *s0, char *a1, int flag) {
-    *(char **)s0 = ASSObjectVtable;
-    *(int *)(s0 + 4) = 0;
-    *(int *)(s0 + 12) = 0;
-    int *n = (int *)SwgHeapAlloc(40);
-    *(int **)(s0 + 12) = n;
-    n[1] = 0;
-    *(char **)s0 = ASMovieClipVtable;
-    int *h = *(int **)(s0 + 12);
-    h[2] = (int)h;
-    int *h2 = *(int **)(s0 + 12);
-    *(char **)(s0 + 24) = a1;
-    h2[3] = (int)h2;
-    *(char *)(s0 + 28) = (char)flag;
-    *(int *)(s0 + 16) = 0;
-    n[0] = 0;
-    *(int *)(s0 + 36) = 0;
-    *(int *)(s0 + 40) = 0;
-    *(int *)(s0 + 44) = 0;
-    *(int *)(s0 + 52) = 0;
-    int *m = (int *)SwgHeapAlloc(24);
-    *(int **)(s0 + 52) = m;
-    m[1] = 0;
-    int *m1 = *(int **)(s0 + 52);
-    *(int *)(s0 + 56) = 0;
-    m1[2] = (int)m1;
-    int *m2 = *(int **)(s0 + 52);
-    m[0] = 0;
-    m2[3] = (int)m2;
+    new (s0) Swg10MovieClip(a1, flag);
 }
 
-/* a list of polymorphic entries and the condition that picks the ones to remove */
-struct swg09Entry { virtual void removed(); };
-struct swg09Receiver { virtual void v0(); virtual void v1(); virtual void v2(); virtual void take(swg09Entry *e); };
-bool swg09Matches(swg09Entry *e, void *what) __asm__("f_160a30");
-struct swg09Filter {
-    void *what;
-    swg09Receiver *receiver;
-    swg09Filter(const swg09Filter &o) : what(o.what), receiver(o.receiver) {}
-    bool operator()(swg09Entry *e) const {
-        bool hit = swg09Matches(e, what);
-        if (hit) { e->removed(); receiver->take(e); }
-        return hit;
-    }
-};
-struct swg09EntryNode { swg09EntryNode *next, *prev; swg09Entry *value; };
-struct swg09EntryIter {
-    swg09EntryNode *node;
-    swg09EntryIter(swg09EntryNode *n) : node(n) {}
-    swg09EntryIter(const swg09EntryIter &o) : node(o.node) {}
-    swg09EntryIter &operator=(const swg09EntryIter &o) { node = o.node; return *this; }
-    swg09EntryIter &operator++() { node = node->next; return *this; }
-    swg09Entry *&operator*() const { return node->value; }
-    bool operator!=(const swg09EntryIter &o) const { return node != o.node; }
-};
-struct swg09EntryList {
-    int alloc;
-    swg09EntryNode *head;
-    swg09EntryIter erase(swg09EntryIter pos) __asm__("f_05c790");
-    swg09EntryIter begin() { return swg09EntryIter(head->next); }
-    swg09EntryIter end() { return swg09EntryIter(head); }
-    void removeIf(swg09Filter accept) {
-        swg09EntryIter first = begin();
-        swg09EntryIter last = end();
-        while (first != last) {
-            swg09EntryIter next = first;
-            ++next;
-            if (accept(*first)) erase(first);
-            first = next;
-        }
-    }
-};
-
 /* @draft 0x05c698 us f_05c698
-   WHAT IT DOES: removes from a list every entry that belongs to the given owner: such an entry is told first (its first virtual function), then handed to the receiver.
-   HOW: the library's remove_if with the condition passed by value, so the function works on its own copy of it; the step to the next node is made before the entry is erased.
-   WAITS: no
-   entry: a0 = list, a1 = condition (owner, receiver); exit: none */
-void f_05c698(swg09EntryList *self, const swg09Filter &accept) { self->removeIf(accept); }
+   WHAT IT DOES: walks the list at +4 of the object; for each node it tests the node's value against the first word of the range argument (f_160a30); on a match it calls the value's virtual +0 and then virtual +12 of the second word with the value, and erases that node (f_05c790). Steps to the next link saved before the erase.
+   Remaining difference: not compared. */
+void f_05c698(char *self, int *rng) {
+    int r[2];
+    r[1] = rng[1];
+    r[0] = rng[0];
+    int *hdr = *(int **)(self + 4);
+    It4 it, nx, end;
+    it.p = *hdr;
+    end.p = (int)hdr;
+    while (it.p != end.p) {
+        nx.p = it.p;
+        char *v = *(char **)(it.p + 8);
+        nx.p = *(int *)it.p;
+        bool hit = f_160a30(v, r[0]);
+        if (hit) {
+            (*(void (**)(void *))*(void **)v)(v);
+            void *o = (void *)r[1];
+            (*(void (**)(void *, void *))((char *)*(void **)o + 12))(o, v);
+        }
+        if (hit) {
+            It4 out, a;
+            a.p = it.p;
+            f_05c790(&out, self, &a);
+        }
+        it = nx;
+    }
+}
 
 /* @draft 0x05f0b8 us f_05f0b8
    WHAT IT DOES: map subscript: finds the entry for the key (f_05f1f4); when it is the end or its key is greater than the requested one, builds a default value (zero fields, -1, an empty counted reference) and inserts the key/value pair at that position with f_05f238; returns the address of the value (+20) of the found or inserted node.
@@ -11163,31 +11244,116 @@ struct Ctx : CtxBase {
     RefD r372, r380;
     ~Ctx() { vt = ASContextVtable; }
 };
-/* @draft 0x05d368 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED1Ev
-   WHAT IT DOES: destructor of the ActionScript context object: sets the derived vtable (ASContextVtable), then destroys the members from the last to the first (two counted references at +380 and +372, the vector at +364, the tree at +348, the vectors at +340 and +328, the array of four references at +296, the references at +288..+264, and the tree at +8) and finally stores the base vtable SwgASContextBaseVtable. The landing pads destroy the not yet destroyed members when one destructor throws.
-   Remaining difference: not compared. */
+/* the script machine's members, as its destructor takes them down */
+struct Swg10CtxAlloc { ~Swg10CtxAlloc() {} };
+static inline void Swg10CtxFree(void *p) { SwgHeapFree(p); }
+struct Swg10CtxNode { int color; Swg10CtxNode *parent, *left, *right; };
+/* the owner of a tree's header node: it is freed after the entries, also when erasing them throws */
+struct Swg10CtxTreeBase : Swg10CtxAlloc {
+    int alloc;
+    Swg10CtxNode *header;
+    ~Swg10CtxTreeBase() { Swg10CtxFree(header); }
+};
+struct Swg10CtxNames : Swg10CtxTreeBase {
+    int count;
+    int compare;
+    ~Swg10CtxNames() {
+        if (count != 0) {
+            f_04ec74(this, header->parent);
+            header->left = header;
+            header->parent = 0;
+            header->right = header;
+            count = 0;
+        }
+    }
+};
+struct Swg10CtxClips : Swg10CtxTreeBase {
+    int count;
+    int compare;
+    ~Swg10CtxClips() {
+        if (count != 0) {
+            f_04ee08(this, header->parent);
+            header->left = header;
+            header->parent = 0;
+            header->right = header;
+            count = 0;
+        }
+    }
+};
+struct Swg10CtxList {
+    int alloc;
+    void *head;
+    ~Swg10CtxList() { f_04eda0(this); Swg10CtxFree(head); }
+};
+struct Swg10CtxHandle { void *object; int *refs; ~Swg10CtxHandle() { SwgHandleReset(this); } };
+struct Swg10ContextBase { char *vtable; ~Swg10ContextBase() { vtable = SwgASContextBaseVtable; } };
+struct Swg10Context : Swg10ContextBase {
+    void *movie;                    /* +4 */
+    Swg10CtxNames names;            /* +8 */
+    int keys[15][4];                /* +24 */
+    Swg10CtxHandle global;          /* +264 */
+    Swg10CtxHandle locals;          /* +272 */
+    Swg10CtxHandle root;            /* +280 */
+    Swg10CtxHandle self;            /* +288 */
+    Swg10CtxHandle registers[4];    /* +296 */
+    Swg10CtxList stack;             /* +328 */
+    void *frame;                    /* +336 */
+    Swg10CtxList scopes;            /* +340 */
+    Swg10CtxClips clips;            /* +348 */
+    Swg10CtxList links;             /* +364 */
+    Swg10CtxHandle clipClass;       /* +372 */
+    Swg10CtxHandle soundClass;      /* +380 */
+    ~Swg10Context() {}
+};
+
+/* @implements 0x05d368 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED1Ev
+   WHAT IT DOES: destructor of the script machine: destroys its members from the last to the first (class handles, a list, the clip map, the scope chain, the operand stack, the registers, the four object handles, the name set) and goes back to the base class's vtable.
+   HOW: the member-wise destructor of the class; each tree is an owner of the header node plus the entries, so the header is freed even when erasing throws. The empty-destructor local is the stack slot of the operator delete that only the deleting twin runs.
+   WAITS: no
+   entry: a0 = machine; exit: none */
 void ASContext_dtor(Ctx *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED1Ev");
 void ASContext_dtor(Ctx *self) {
-    self->~Ctx();
+    Swg10Context *vm = (Swg10Context *)self;
+    {
+        Swg10CtxAlloc g;
+        vm->vtable = ASContextVtable;
+    }
+    vm->~Swg10Context();
 }
 
-/* @draft 0x05d6dc us f_05d6dc
-   WHAT IT DOES: second copy of the context object destructor (same member destruction sequence as ASContext_dtor, at a different address).
-   Remaining difference: not compared. */
+/* @implements 0x05d6dc us f_05d6dc
+   WHAT IT DOES: the script machine's destructor again, as the copy that a derived machine's destructor calls.
+   HOW: as ASContext_dtor.
+   WAITS: no
+   entry: a0 = machine; exit: none */
 void f_05d6dc(Ctx *self) {
-    self->~Ctx();
+    Swg10Context *vm = (Swg10Context *)self;
+    {
+        Swg10CtxAlloc g;
+        vm->vtable = ASContextVtable;
+    }
+    vm->~Swg10Context();
 }
+
+/* the library's small helpers of the node removal */
+inline void Swg10SwapColors(int &a, int &b) { int tmp = a; a = b; b = tmp; }
+inline RbN *Swg10Leftmost(RbN *x) { while (x->left != 0) x = x->left; return x; }
+inline RbN *Swg10Rightmost(RbN *x) { while (x->right != 0) x = x->right; return x; }
 
 /* @draft 0x05cc58 us f_05cc58
-   WHAT IT DOES: red-black tree node removal with rebalancing (the standard rebalance-for-erase): unlinks node z, substituting its in-order successor when it has two children, then recolours and rotates (RbTreeRotateLeft rotate left, RbTreeRotateRight rotate right) up from the replacement until the black-height is restored; the root, leftmost and rightmost slots are passed by address (leftmost and rightmost are updated when z was one of them). Returns z.
-   Remaining difference: not compared. */
-RbN *f_05cc58(RbN *z, RbN **root, RbN **lm, RbN **rm) {
+   WHAT IT DOES: red-black tree node removal: unlinks node z (putting its successor in its place when it has two children), keeps the root, leftmost and rightmost links right, recolours and rotates until the tree is balanced again, and returns the node to free.
+   HOW: the library's _Rb_tree_rebalance_for_erase, word for word: colour 0 is red, 1 is black; the colours are swapped by std::swap and the new ends found by the inline minimum and maximum.
+   WAITS: no
+   entry: a0 = node, a1 = root, a2 = leftmost, a3 = rightmost (by reference); exit: v0 = the unlinked node */
+RbN *f_05cc58(RbN *z, RbN *&root, RbN *&leftmost, RbN *&rightmost) {
     RbN *y = z;
-    RbN *x;
-    RbN *xp;
-    if (y->left == 0) x = y->right;
-    else if (y->right == 0) x = y->left;
-    else {
+    RbN *x = 0;
+    RbN *xParent = 0;
+    if (y->left == 0) {
+        x = y->right;
+    } else if (y->right == 0) {
+        x = y->left;
+    } else {
         y = y->right;
         while (y->left != 0) y = y->left;
         x = y->right;
@@ -11196,93 +11362,85 @@ RbN *f_05cc58(RbN *z, RbN **root, RbN **lm, RbN **rm) {
         z->left->parent = y;
         y->left = z->left;
         if (y != z->right) {
-            xp = y->parent;
+            xParent = y->parent;
             if (x) x->parent = y->parent;
             y->parent->left = x;
             y->right = z->right;
             z->right->parent = y;
-        } else xp = y;
-        if (*root == z) *root = y;
+        } else {
+            xParent = y;
+        }
+        if (root == z) root = y;
         else if (z->parent->left == z) z->parent->left = y;
         else z->parent->right = y;
         y->parent = z->parent;
-        int c = y->color;
-        y->color = z->color;
-        z->color = c;
+        Swg10SwapColors(y->color, z->color);
         y = z;
     } else {
-        xp = y->parent;
+        xParent = y->parent;
         if (x) x->parent = y->parent;
-        if (*root == z) *root = x;
+        if (root == z) root = x;
         else if (z->parent->left == z) z->parent->left = x;
         else z->parent->right = x;
-        if (*lm == z) {
-            if (z->right == 0) *lm = z->parent;
-            else {
-                RbN *t = x;
-                while (t->left) t = t->left;
-                *lm = t;
-            }
+        if (leftmost == z) {
+            if (z->right == 0) leftmost = z->parent;
+            else leftmost = Swg10Leftmost(x);
         }
-        if (*rm == z) {
-            if (z->left == 0) *rm = z->parent;
-            else {
-                RbN *t = x;
-                while (t->right) t = t->right;
-                *rm = t;
-            }
+        if (rightmost == z) {
+            if (z->left == 0) rightmost = z->parent;
+            else rightmost = Swg10Rightmost(x);
         }
     }
     if (y->color != 0) {
-        while (x != *root && (x == 0 || x->color == 1)) {
-            if (x == xp->left) {
-                RbN *w = xp->right;
+        while (x != root && (x == 0 || x->color == 1)) {
+            if (x == xParent->left) {
+                RbN *w = xParent->right;
                 if (w->color == 0) {
                     w->color = 1;
-                    xp->color = 0;
-                    RbTreeRotateLeft(xp, root);
-                    w = xp->right;
+                    xParent->color = 0;
+                    RbTreeRotateLeft(xParent, &root);
+                    w = xParent->right;
                 }
                 if ((w->left == 0 || w->left->color == 1) && (w->right == 0 || w->right->color == 1)) {
                     w->color = 0;
-                    x = xp;
-                    xp = xp->parent;
+                    x = xParent;
+                    xParent = xParent->parent;
                 } else {
                     if (w->right == 0 || w->right->color == 1) {
                         if (w->left) w->left->color = 1;
                         w->color = 0;
-                        RbTreeRotateRight(w, root);
-                        w = xp->right;
+                        RbTreeRotateRight(w, &root);
+                        w = xParent->right;
                     }
-                    w->color = xp->color;
-                    xp->color = 1;
+                    w->color = xParent->color;
+                    xParent->color = 1;
                     if (w->right) w->right->color = 1;
-                    RbTreeRotateLeft(xp, root);
+                    RbTreeRotateLeft(xParent, &root);
                     break;
                 }
             } else {
-                RbN *w = xp->left;
+                RbN *w = xParent->left;
                 if (w->color == 0) {
                     w->color = 1;
-                    xp->color = 0;
-                    RbTreeRotateRight(xp, root);
-                    w = xp->left;
+                    xParent->color = 0;
+                    RbTreeRotateRight(xParent, &root);
+                    w = xParent->left;
                 }
                 if ((w->right == 0 || w->right->color == 1) && (w->left == 0 || w->left->color == 1)) {
                     w->color = 0;
-                    x = xp;
-                    xp = xp->parent;
+                    x = xParent;
+                    xParent = xParent->parent;
                 } else {
                     if (w->left == 0 || w->left->color == 1) {
                         if (w->right) w->right->color = 1;
                         w->color = 0;
-                        RbTreeRotateLeft(w, root);
-                        w = xp->left;
+                        RbTreeRotateLeft(w, &root);
+                        w = xParent->left;
                     }
-                    w->color = xp->color;
-                    xp->color = 1;
+                    w->color = xParent->color;
+                    xParent->color = 1;
                     if (w->left) w->left->color = 1;
-                    RbTreeRotateRight(xp, root);
+                    RbTreeRotateRight(xParent, &root);
                     break;
                 }
             }
@@ -11292,13 +11450,17 @@ RbN *f_05cc58(RbN *z, RbN **root, RbN **lm, RbN **rm) {
     return y;
 }
 
-/* @draft 0x05cfe8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED0Ev
-   WHAT IT DOES: deleting destructor of the ActionScript context object: runs the same member destruction sequence as ASContext_dtor and then frees the allocation, which starts 4 bytes before the object (the size word written by the allocator), with SwgHeapFree.
-   Remaining difference: not compared. */
+/* @implements 0x05cfe8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED0Ev
+   WHAT IT DOES: deleting destructor of the script machine: destroys it as ASContext_dtor does and frees its block, which starts 4 bytes before the object.
+   HOW: the free may throw with only the empty-destructor allocator live, so its landing pad is the _Unwind_Resume call itself.
+   WAITS: no
+   entry: a0 = machine; exit: none */
 void ASContext_deleting_dtor(Ctx *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED0Ev");
 void ASContext_deleting_dtor(Ctx *self) {
-    self->~Ctx();
-    SwgHeapFree((char *)self - 4);
+    Swg10Context *vm = (Swg10Context *)self;
+    vm->vtable = ASContextVtable;
+    vm->~Swg10Context();
+    { Swg10CtxAlloc g; SwgHeapFree((char *)self - 4); }
 }
 
 }  // extern "C"
@@ -12463,42 +12625,65 @@ inline bool cmp8(Sp8 &ka, Sp8 &kb) {
 struct NodeIt8 { char *n; int pad[3]; };
 struct InsRes8 { char *it; unsigned char ok; };
 
+/* the string keys of the name set and their order; memcmp is known to write nothing, so the lengths stay in registers */
+int Swg10CompareBytes(const void *, const void *, unsigned) throw() __asm__("memcmp") __attribute__((pure));
+inline const unsigned &Swg10Min(const unsigned &a, const unsigned &b) { if (b < a) return b; return a; }
+struct Swg10TextHead { unsigned length, capacity; int refs; };
+struct Swg10Text {
+    char *p;
+    unsigned length() const { return ((const Swg10TextHead *)p)[-1].length; }
+    int compare(const Swg10Text &o) const {
+        unsigned size = length();
+        unsigned otherSize = o.length();
+        int r = Swg10CompareBytes(p, o.p, Swg10Min(size, otherSize));
+        if (!r) r = size - otherSize;
+        return r;
+    }
+};
+inline bool Swg10TextLess(const Swg10Text &a, const Swg10Text &b) { return a.compare(b) < 0; }
+struct Swg10TextNode { int color; Swg10TextNode *parent, *left, *right; Swg10Text value; };
+struct Swg10TextTree { int alloc; Swg10TextNode *header; int count; };
+struct Swg10TextIter { Swg10TextNode *node; int pad[3]; };
+
 /* @draft 0x05e540 us f_05e540
-   Remaining difference: the string length compare reloads its lengths after memcmp and the frame is 16 bytes short.
-   WHAT IT DOES: unique insert into the string keyed tree: walks down comparing the key string with memcmp and the length difference, checks the predecessor for an equal key, and either inserts through f_0650fc (returning the new node and 1) or returns the existing node and 0. */
+   WHAT IT DOES: unique insert into the machine's set of names: walks down the tree by string compare, looks at the predecessor for an equal name, and either inserts through f_0650fc (new node, 1) or gives the node already there (node, 0).
+   HOW: the library's insert_unique with the node insert written at both of its call sites, as RbTreeInsertUnique; the order is basic_string::compare: memcmp over the shorter length (std::min by reference puts both lengths on the stack), then the difference of the lengths.
+   WAITS: no
+   entry: a0 = result pair, a1 = tree, a2 = string; exit: v0 = a0 */
 InsRes8 *f_05e540(InsRes8 *out, char *t, Sp8 *key) {
-    char *x;
-    char *y = *(char **)(t + 4);
-    x = *(char **)(y + 4);
+    Swg10TextTree *tree = (Swg10TextTree *)t;
+    const Swg10Text &text = *(const Swg10Text *)key;
+    Swg10TextNode *x;
+    Swg10TextNode *y = tree->header;
+    x = y->parent;
     int comp = 1;
-    Sp8 k = *key;
     while (x) {
         y = x;
-        comp = cmp8(k, *(Sp8 *)(x + 16));
-        x = comp ? *(char **)(x + 8) : *(char **)(x + 12);
+        comp = Swg10TextLess(text, x->value);
+        x = comp ? x->left : x->right;
     }
-    NodeIt8 j;
-    NodeIt8 lm;
-    NodeIt8 r;
-    j.n = y;
+    Swg10TextIter j;
+    Swg10TextIter first;
+    Swg10TextIter r;
+    j.node = y;
     if (comp) {
-        lm.n = *(char **)(*(char **)(t + 4) + 8);
-        if (j.n != lm.n)
-            RbTreeIteratorDecrement(&j);
-        else
-            goto ins;
+        first.node = tree->header->left;
+        if (j.node == first.node) {
+            f_0650fc((int *)&r, t, (char *)x, (char *)y, key);
+            out->ok = 1;
+            out->it = (char *)r.node;
+            return out;
+        }
+        RbTreeIteratorDecrement(&j);
     }
-    if (!cmp8(*(Sp8 *)(j.n + 16), *key)) {
-        out->ok = 0;
-        out->it = j.n;
+    if (Swg10TextLess(j.node->value, text)) {
+        f_0650fc((int *)&r, t, (char *)x, (char *)y, key);
+        out->ok = 1;
+        out->it = (char *)r.node;
         return out;
     }
-ins:
-    {
-        f_0650fc((int *)&r, t, x, y, key);
-        out->ok = 1;
-        out->it = r.n;
-    }
+    out->ok = 0;
+    out->it = (char *)j.node;
     return out;
 }
 
@@ -12601,48 +12786,40 @@ int f_058a44(char *s) {
 }
 
 /* @draft 0x05f774 us f_05f774
-   WHAT IT DOES: vector<T *>::_M_fill_insert: inserts n copies of *x before pos in a vector of words.
-   HOW: the library body. With room to spare the tail moves up (copy, then copy_backward) and the gap is filled; the part past the old end is filled as raw storage. Otherwise a block of size + max(size, n) words takes the head, the copies and the tail, and replaces the old one. n and the old size are passed to max by reference, so both live in the frame.
-   WAITS: no
-   entry: a0 = vector, a1 = position, a2 = count, a3 = value; exit: none */
-static inline unsigned *copyWords05f774(const unsigned *first, const unsigned *last, unsigned *result) {
-    memmove(result, first, sizeof(unsigned) * (last - first));
-    return result + (last - first);
-}
-static inline unsigned *copyWordsBackward05f774(const unsigned *first, const unsigned *last, unsigned *result) {
-    const int count = last - first;
-    memmove(result - count, first, sizeof(unsigned) * count);
-    return result - count;
-}
+   Remaining difference: register allocation only (retail keeps the vector in s2 and reuses s1 for the element count in the in-place path; here x lives in s4), 4 bytes longer.
+   WHAT IT DOES: vector fill insert: inserts n copies of *x at pos in a vector of 4-byte elements; when the spare capacity suffices it shifts the tail up with memmove and fills (uninitialized fill for the part past the old end), otherwise allocates a block of size old + max(old, n), memmoves the head, fills, memmoves the tail, frees the old block and updates begin, end and capacity. */
 void f_05f774(Vec8 *v, unsigned *pos, unsigned n, const unsigned *x) {
     if (n != 0) {
         if ((unsigned)(v->c - v->e) >= n) {
-            unsigned value = *x;
-            const unsigned after = v->e - pos;
-            unsigned *oldEnd = v->e;
-            if (after > n) {
-                copyWords05f774(v->e - n, v->e, v->e);
+            unsigned xc = *x;
+            unsigned *old = v->e;
+            unsigned ab = (char *)old - (char *)pos;
+            unsigned after = (int)ab >> 2;
+            if (n < after) {
+                memmove(old, old - n, (char *)old - (char *)(old - n));
                 v->e += n;
-                copyWordsBackward05f774(pos, oldEnd - n, oldEnd);
-                f_06544c(pos, pos + n, &value);
+                memmove(old - (old - n - pos), pos, (old - n - pos) * 4);
+                f_06544c(pos, pos + n, &xc);
             } else {
-                f_06547c(v->e, n - after, &value);
+                f_06547c(old, n - after, &xc);
                 v->e += n - after;
-                copyWords05f774(pos, oldEnd, v->e);
+                memmove(v->e, pos, ab);
                 v->e += after;
-                f_06544c(pos, oldEnd, &value);
+                f_06544c(pos, old, &xc);
             }
         } else {
-            const unsigned oldSize = v->e - v->b;
-            const unsigned len = oldSize + mx8(oldSize, n);
-            unsigned *newStart = (unsigned *)SwgHeapAlloc(len * sizeof(unsigned));
-            unsigned *newEnd = copyWords05f774(v->b, pos, newStart);
-            newEnd = f_0618ec(newEnd, n, x);
-            newEnd = copyWords05f774(pos, v->e, newEnd);
+            unsigned osz = v->e - v->b;
+            unsigned len = osz + mx8(osz, n);
+            unsigned *nb = (unsigned *)SwgHeapAlloc(len * 4);
+            unsigned bytes = (char *)pos - (char *)v->b;
+            memmove(nb, v->b, bytes);
+            unsigned *p = f_0618ec((unsigned *)((char *)nb + bytes), n, x);
+            unsigned tail = (char *)v->e - (char *)pos;
+            memmove(p, pos, tail);
             if (v->b) SwgHeapFree(v->b);
-            v->c = newStart + len;
-            v->e = newEnd;
-            v->b = newStart;
+            v->c = nb + len;
+            v->e = (unsigned *)((char *)p + tail);
+            v->b = nb;
         }
     }
 }
@@ -14349,145 +14526,184 @@ static inline char *mk_tree_obj(unsigned n) {
     return o;
 }
 
+/* the machine and the objects it starts with */
+void SwgObjectDelete(void *);
+void Swg10SObjectDtor(void *) throw() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
+void Swg10MakeKey(void *key, void *vm, const char *name) __asm__("f_05e6cc");
+struct Swg10Machine;
+struct Swg10Alloc { ~Swg10Alloc() {} };
+struct Swg10Less { char unused; };
+struct Swg10Node { int color; Swg10Node *parent, *left, *right; };
+/* a member key: the movie's id for a name, or an entry of the machine's own names */
+struct Swg10Key {
+    void *owner;
+    int id;
+    void *set;
+    const void *entry;
+    Swg10Key(Swg10Machine *vm, const char *name) { Swg10MakeKey(this, vm, name); }
+    Swg10Key &operator=(const Swg10Key &o) { owner = o.owner; id = o.id; set = o.set; entry = o.entry; return *this; }
+};
+struct Swg10Value;
+/* a counted handle, and the same passed by value */
+struct Swg10Ref {
+    Swg10Value *object;
+    int *refs;
+    Swg10Ref(void *p) { SwgHandleInit(this, p); }
+    ~Swg10Ref() { SwgHandleReset(this); }
+    Swg10Value *operator->() const { return object; }
+};
+struct Swg10Arg {
+    Swg10Value *object;
+    int *refs;
+    Swg10Arg(const Swg10Ref &o) { f_05dc90(this, &o); }
+    ~Swg10Arg() { SwgHandleReset(this); }
+};
+/* a handle the machine holds */
+struct Swg10Slot {
+    Swg10Value *object;
+    int *refs;
+    void operator=(const Swg10Ref &o) { SwgHandleAssign(this, (void *)&o); }
+    Swg10Value *operator->() const { return object; }
+};
+/* the virtual functions of a script value used here */
+struct Swg10Value {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13();
+    virtual void setMember(const Swg10Key &key, Swg10Arg value);    /* 14 */
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
+    virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24(); virtual void v25(); virtual void v26();
+    virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31(); virtual void v32();
+    virtual void v33(); virtual void v34(); virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38();
+    virtual void v39(); virtual void v40(); virtual void v41();
+    virtual void attach(Swg10Machine *vm);                          /* 42 */
+};
+struct Swg10Members {
+    int alloc;
+    Swg10Node *header;
+    int count;
+    int compare;
+    Swg10Members(const Swg10Alloc &a = Swg10Alloc()) : header(0) {
+        header = (Swg10Node *)SwgHeapAlloc(40);
+        count = 0;
+        header->color = 0;
+        header->parent = 0;
+        header->left = header;
+        header->right = header;
+    }
+};
+struct Swg10ValueBase {
+    char *vtable;
+    int tag;
+    Swg10ValueBase(char *v) : vtable(v), tag(0) {}
+    ~Swg10ValueBase() { SwgVariableBase_base_dtor(this); }
+};
+struct Swg10ObjectParts : Swg10ValueBase {
+    Swg10Members members;
+    Swg10ObjectParts() : Swg10ValueBase(ASSObjectVtable) {}
+    static void *operator new(unsigned, void *place) { return place; }
+};
+/* an object with members (24 bytes); complete, it is destroyed by retail's own destructor */
+struct Swg10Object {
+    char *vtable;
+    int w4[5];
+    Swg10Object() { new (this) Swg10ObjectParts; }
+    Swg10Object(char *derived) { new (this) Swg10ObjectParts; vtable = derived; }
+    ~Swg10Object() { Swg10SObjectDtor(this); }
+    static void *operator new(unsigned n) { return SwgObjectNew(n); }
+    static void operator delete(void *p) { SwgObjectDelete(p); }
+};
+struct Swg10HookMap {
+    int w[4];
+    Swg10HookMap(const Swg10Less &c = Swg10Less(), const Swg10Alloc &a = Swg10Alloc()) { f_04ea4c(this, (void *)&c, (void *)&a); }
+};
+/* an object with built-in methods (56 bytes) */
+struct Swg10Hooked : Swg10Object {
+    Swg10HookMap hooks;
+    void *owner;
+    int w44[3];
+    Swg10Hooked() : Swg10Object(ASPropertyHandlerVtable) {}
+};
+struct Swg10MathObject : Swg10Hooked { Swg10MathObject() { vtable = ASMathHandlerVtable; } };
+/* the same with the movie it acts on (60 bytes) */
+struct Swg10MovieHooked : Swg10Hooked {
+    int movie;                      /* +56 */
+    Swg10MovieHooked(char *derived) { vtable = derived; }
+    void start(Swg10Machine *vm, int m) { f_050018(this, vm); movie = m; }
+};
+struct Swg10Tree {
+    int alloc;
+    Swg10Node *header;
+    int count;
+    int compare;
+    void reset() {
+        header->left = header;
+        header->parent = 0;
+        header->right = header;
+        count = 0;
+    }
+};
+struct Swg10NameTree : Swg10Tree { void clear() { if (count != 0) { f_04ec74(this, (int)header->parent); reset(); } } };
+struct Swg10ClipTree : Swg10Tree { void clear() { if (count != 0) { f_04ee08(this, (int)header->parent); reset(); } } };
+struct Swg10Machine {
+    void *vtable;
+    int movie;                      /* +4 */
+    Swg10NameTree names;            /* +8 */
+    Swg10Key keys[15];              /* +24; [8] is __proto__ */
+    Swg10Slot global;               /* +264 */
+    Swg10Slot locals;               /* +272 */
+    Swg10Slot root;                 /* +280 */
+    Swg10Slot self;                 /* +288 */
+    Swg10Slot registers[4];         /* +296 */
+    int stack[2];                   /* +328 */
+    void *frame;                    /* +336 */
+    int scopes[2];                  /* +340 */
+    Swg10ClipTree clips;            /* +348 */
+    int links[2];                   /* +364 */
+    Swg10Slot clipClass;            /* +372 */
+    Swg10Slot soundClass;           /* +380 */
+};
+
 /* @draft 0x05e980 us f_05e980
-   Remaining difference: 1680 vs 1848 bytes; landing pads (the object classes are written as raw field stores here) are not reproduced.
-   WHAT IT DOES: stores the argument at +4, empties the two trees at +8 and +348 if they hold entries, fills the 15 sixteen-byte records at +24 from the name table D_1d2e8c (f_05e6cc), then builds the manager objects: two handles installed at +280 and +264 (a 24-byte and a 56-byte tree object, the latter initialised through its virtual slot 42), registers them under the keys at +152, "Math" and "Key", and creates three 60-byte tree objects whose handles are stored at +372 and +380 (and one registered), finishing with f_04eda0 on +364. */
+   WHAT IT DOES: starts the script machine for a movie: forgets the names and clips of the last one, makes the fifteen built-in member keys, an empty root handle and the global object, enters the "Math" and "Key" objects into the global object (each as the __proto__ of an object of its own), makes the clip and sound classes, and empties the list at +364.
+   HOW: every object is a new expression of its class, so a failing constructor destroys the finished part and frees the block; keys are temporaries built by f_05e6cc, handles are passed by value through f_05dc90.
+   WAITS: no
+   entry: a0 = machine, a1 = movie; exit: none */
 void f_05e980(char *s, int a1) {
-    char *t = s + 8;
-    I5(s, 4) = a1;
-    if (I5(t, 8)) {
-        f_04ec74(t, I5(I5(t, 4), 4));
-        int h = I5(t, 4);
-        I5(t, 8) = 0;
-        I5(h, 8) = h;
-        I5(I5(t, 4), 4) = 0;
-        h = I5(t, 4);
-        I5(h, 12) = h;
-    }
-    int i;
-    for (i = 0; i < 15; i++) *(K16 *)(s + 24 + 16 * i) = f_05e6cc(s, D_1d2e8c[i]);
-    char *u = s + 348;
-    if (I5(u, 8)) {
-        f_04ee08(u, I5(I5(u, 4), 4));
-        int h = I5(u, 4);
-        I5(u, 8) = 0;
-        I5(h, 8) = h;
-        I5(I5(u, 4), 4) = 0;
-        h = I5(u, 4);
-        I5(h, 12) = h;
+    Swg10Machine *vm = (Swg10Machine *)s;
+    vm->movie = a1;
+    vm->names.clear();
+    for (int i = 0; i < 15; i++) vm->keys[i] = Swg10Key(vm, D_1d2e8c[i]);
+    vm->clips.clear();
+    vm->root = Swg10Ref(0);
+    vm->global = Swg10Ref(new Swg10Object);
+    {
+        Swg10MathObject *handler = new Swg10MathObject;
+        ((Swg10Value *)handler)->attach(vm);
+        Swg10Ref proto(handler);
+        Swg10Ref object(new Swg10Object);
+        object->setMember(vm->keys[8], proto);
+        vm->global->setMember(Swg10Key(vm, D_1a3214), object);
     }
     {
-        Rg e(0);
-        SwgHandleAssign(s + 280, &e);
+        Swg10MovieHooked *handler = new Swg10MovieHooked(ASKeyHandlerVtable);
+        handler->start(vm, vm->movie);
+        Swg10Ref proto(handler);
+        Swg10Ref object(new Swg10Object);
+        object->setMember(vm->keys[8], proto);
+        vm->global->setMember(Swg10Key(vm, D_1a321c), object);
     }
     {
-        char *o = mk_tree_obj(24);
-        Rg r(o);
-        SwgHandleAssign(s + 264, &r);
-    }
-    char *o2 = (char *)SwgObjectNew(56);
-    I5(o2, 0) = (int)ASSObjectVtable;
-    I5(o2, 4) = 0;
-    I5(o2 + 8, 4) = 0;
-    {
-        char *nd = (char *)SwgHeapAlloc(40);
-        I5(o2 + 8, 4) = (int)nd;
-        I5(nd, 4) = 0;
-        int h = I5(o2 + 8, 4);
-        I5(o2 + 8, 8) = 0;
-        I5(h, 8) = h;
-        I5(nd, 0) = 0;
-    }
-    char c1[16], c2[16];
-    I5(o2, 0) = (int)ASPropertyHandlerVtable;
-    f_04ea4c(o2 + 24, c1, c2);
-    I5(o2, 0) = (int)ASMathHandlerVtable;
-    ((Vm *)o2)->s42(s);
-    Rg e2(o2);
-    Rg r1(mk_tree_obj(24));
-    {
-        Rg cp(e2);
-        ((Vk *)r1.p)->s14(*(K16 *)(s + 152), cp);
+        Swg10MovieHooked *handler = new Swg10MovieHooked(ASMovieClipHandlerVtable);
+        handler->start(vm, vm->movie);
+        vm->clipClass = Swg10Ref(handler);
     }
     {
-        K16 k = f_05e6cc(s, D_1a3214);
-        Rg cp(r1);
-        ((Vk *)I5(s, 264))->s14(k, cp);
+        Swg10MovieHooked *handler = new Swg10MovieHooked(ASSoundObjectHandlerVtable);
+        handler->start(vm, vm->movie);
+        vm->soundClass = Swg10Ref(handler);
     }
-    char *o4 = (char *)SwgObjectNew(60);
-    I5(o4, 0) = (int)ASSObjectVtable;
-    I5(o4, 4) = 0;
-    I5(o4 + 8, 4) = 0;
-    {
-        char *nd = (char *)SwgHeapAlloc(40);
-        I5(o4 + 8, 4) = (int)nd;
-        I5(nd, 4) = 0;
-        int h = I5(o4 + 8, 4);
-        I5(o4 + 8, 8) = 0;
-        I5(h, 8) = h;
-        I5(nd, 0) = 0;
-    }
-    I5(o4, 0) = (int)ASPropertyHandlerVtable;
-    f_04ea4c(o4 + 24, c1 + 1, c2);
-    I5(o4, 0) = (int)ASKeyHandlerVtable;
-    f_050018(o4, s);
-    I5(o4, 56) = I5(s, 4);
-    Rg e4(o4);
-    Rg r2(mk_tree_obj(24));
-    {
-        Rg cp(e4);
-        ((Vk *)r1.p)->s14(*(K16 *)(s + 152), cp);
-    }
-    {
-        K16 k = f_05e6cc(s, D_1a321c);
-        Rg cp(r2);
-        ((Vk *)I5(s, 264))->s14(k, cp);
-    }
-    char *o6 = (char *)SwgObjectNew(60);
-    I5(o6, 0) = (int)ASSObjectVtable;
-    I5(o6, 4) = 0;
-    I5(o6 + 8, 4) = 0;
-    {
-        char *nd = (char *)SwgHeapAlloc(40);
-        I5(o6 + 8, 4) = (int)nd;
-        I5(nd, 4) = 0;
-        int h = I5(o6 + 8, 4);
-        I5(o6 + 8, 8) = 0;
-        I5(h, 8) = h;
-        I5(nd, 0) = 0;
-    }
-    I5(o6, 0) = (int)ASPropertyHandlerVtable;
-    f_04ea4c(o6 + 24, c1 + 2, c2);
-    I5(o6, 0) = (int)ASMovieClipHandlerVtable;
-    f_050018(o6, s);
-    I5(o6, 56) = I5(s, 4);
-    {
-        Rg h6(o6);
-        SwgHandleAssign(s + 372, &h6);
-    }
-    char *o7 = (char *)SwgObjectNew(60);
-    I5(o7, 0) = (int)ASSObjectVtable;
-    I5(o7, 4) = 0;
-    I5(o7 + 8, 4) = 0;
-    {
-        char *nd = (char *)SwgHeapAlloc(40);
-        I5(o7 + 8, 4) = (int)nd;
-        I5(nd, 4) = 0;
-        int h = I5(o7 + 8, 4);
-        I5(o7 + 8, 8) = 0;
-        I5(h, 8) = h;
-        I5(nd, 0) = 0;
-    }
-    I5(o7, 0) = (int)ASPropertyHandlerVtable;
-    f_04ea4c(o7 + 24, c1 + 3, c2);
-    I5(o7, 0) = (int)ASSoundObjectHandlerVtable;
-    f_050018(o7, s);
-    I5(o7, 56) = I5(s, 4);
-    {
-        Rg h7(o7);
-        SwgHandleAssign(s + 380, &h7);
-    }
-    f_04eda0(s + 364);
+    f_04eda0(vm->links);
 }
 
 }
@@ -16285,22 +16501,35 @@ struct KeyOut { int w[4]; };
 struct MemberKeyOut : KeyOut { MemberKeyOut(ASContext *vm, const char *s) { MakePropertyKey((PropertyKey *)this, vm, s); } };
 extern "C" {
 
+/* a member key under construction: the reference to the name set's entry is a small class of its own */
+struct Swg10NameRef {
+    NameSet *set;
+    const Str *key;
+    Swg10NameRef() : set(0), key(0) {}
+    Swg10NameRef(NameSet *s, const StrOut &n) : set(s) {
+        NameInsert r = s->insert((const Str &)n);
+        key = &((NameNode *)r.first.node)->value;
+    }
+    Swg10NameRef &operator=(const Swg10NameRef &o) { set = o.set; key = o.key; return *this; }
+};
+struct Swg10KeyInit {
+    ASContext *owner;
+    int id;
+    Swg10NameRef name;
+    Swg10KeyInit(ASContext *vm, const char *s) : owner(vm) {
+        id = FindName(vm->movie, 7, s);
+        if (id == -1) name = Swg10NameRef(&owner->names, StrOut(s));
+    }
+    static void *operator new(unsigned, PropertyKey *place) { return place; }
+};
+
 /* @draft 0x05e6cc us f_05e6cc
    WHAT IT DOES: builds a member key from a name: the movie's id for it, or, when the movie does not know it (-1), a reference to the entry of the machine's own name set, where it is added if missing.
-   HOW: the out-of-line copy of the PropertyKey constructor that f_0539dc and f_053534 inline; here retail calls the string destructor (SwgStringRelease).
-   entry: a0 = key to build, a1 = machine, a2 = name; exit: none
-   Remaining difference (50/60 words differ, first at +0x8): not named; the shape and the calls agree with the listing, registers and stack places do not. */
+   HOW: the constructor itself, built in place by a class operator new that is not throw() (no null test); f_0539dc and f_053534 hold the same constructor inlined. Here retail calls the string destructor (SwgStringRelease).
+   WAITS: no
+   entry: a0 = key to build, a1 = machine, a2 = name; exit: none */
 void f_05e6cc(PropertyKey *key, ASContext *vm, const char *s) {
-    NameRef *ref = &key->name;
-    key->owner = vm;
-    key->name.set = 0;
-    ref->key = 0;
-    key->id = FindName(vm->movie, 7, s);
-    if (key->id == -1) {
-        const NameRefOut &r = NameRefOut(&key->owner->names, StrOut(s));
-        ref->set = r.set;
-        ref->key = r.key;
-    }
+    new (key) Swg10KeyInit(vm, s);
 }
 
 /* @draft 0x04fddc us f_04fddc
@@ -16522,21 +16751,19 @@ void f_050e04(ASContext *vm, Clip *clip) {
 
 /* @draft 0x05152c us f_05152c
    WHAT IT DOES: forgets a clip that goes away: takes it out of its parent object's level tables, deletes the parent's member of its name when that still is this clip, and erases its entry from the clip map.
-   HOW: the machine is only used for its clip map, which is taken by reference once at the start.
-   WAITS: no
-   entry: a0 = machine, a1 = clip; exit: none */
+   entry: a0 = machine, a1 = clip; exit: none
+   Remaining difference (compiled 724 bytes, retail 716; 163/181 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_05152c(ASContext *vm, Clip *clip) {
-    swg05ClipMap &clips = (swg05ClipMap &)vm->clips;
-    ClipIter i = clips.find(clip);
-    if (i != clips.end()) {
+    ClipIter i = vm->clips.find(clip);
+    if (i != vm->clips.end()) {
         Clip *parent = clip->parent;
         if (parent) {
-            MovieClipObject *p = (MovieClipObject *)castClip(clips[parent].object.object);
+            MovieClipObject *p = (MovieClipObject *)castClip(vm->clips[parent].object.object);
             p->dropLevel(clip);
             VarHandle v = p->asVariable()->getMember(i->second.key);
             if (v->clip() == clip) p->asVariable()->deleteMember(i->second.key);
         }
-        clips.erase(i);
+        vm->clips.erase(i);
     }
 }
 
@@ -16672,37 +16899,10 @@ void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p)
     else vm->stack.push_back(VarHandle(fn));
 }
 
-/* the string where retail builds it inline and calls the destructor out of line */
-struct swg09Text {
-    char *p;
-    swg09Text() throw() {
-        char *rep = D_291400;
-        unsigned intr = CpuSuspendIntr();
-        volatile int *c = (volatile int *)(rep + 8);
-        int o = *c; (void)o;
-        *c += 1;
-        CpuResumeIntr(intr);
-        p = rep + 12;
-    }
-    swg09Text(const swg09Text &o) { StrCopy((Str *)this, (const Str *)&o); }
-    ~swg09Text() { StrRelease(this); }
-};
-static inline const Str &swg09AsStr(const swg09Text &t) { return (const Str &)t; }
-typedef swg09Text (Variable::*swg09ToText)();
-/* "new String(x)": constructValue, with the temporary string and the pushed handle destroyed out of line */
-static inline void swg09ConstructString(HandleList &stack, swg09ToText convert) {
-    VarHandle count = stack.back(); stack.pop_back();
-    int n = count->toInteger();
-    ASString *v = new ASString(swg09AsStr(n > 0 ? (stack.back().object->*convert)() : swg09Text()));
-    for (int i = 0; i < n; i++) stack.pop_back();
-    stack.push_back((const VarHandle &)HandleOut(v));
-}
-
 /* @draft 0x05aaf8 us f_05aaf8
    WHAT IT DOES: the "new object" action: with the argument count and arguments on the operand stack, makes the object for a constructor given by name: the built-in Array, Boolean, Number, Object, String and Sound directly, any other name through its script function, which is entered with a new object whose __proto__ is the function's prototype; an unknown constructor is reported and drops its arguments.
-   HOW: the name's key is compared with the machine's own keys in turn. Boolean, Number and String are one template: the first argument converted by a member function, the arguments dropped, the new value pushed. The cast result is kept as a plain word, since retail lays the function's arm out of line.
-   WAITS: no
-   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at */
+   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at
+   Remaining difference (compiled 3232 bytes, retail 3208; 782/808 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
     PropertyKey key = ctor->toKey(vm);
     if (key == vm->keyArray) {
@@ -16714,30 +16914,29 @@ int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
     } else if (key == vm->keyObject) {
         vm->makeObject();
     } else if (key == vm->keyString) {
-        swg09ConstructString(vm->stack, *(const swg09ToText *)D_1a3024);
+        constructValue<ASString, Str>(vm->stack, *(const ToText *)D_1a3024);
     } else if (key == vm->keySound) {
         HandleList &stack = vm->stack;
         int n = stack.back()->toInteger();
         stack.pop_back();
-        for (int i = 0; i < n; i++) stack.pop_back();
+        for (; n > 0; n--) stack.pop_back();
         SoundObject *sound = new SoundObject;
         ((Variable *)sound)->setMember(vm->keyProto, vm->soundClass);
         stack.push_back(VarHandle(sound));
     } else {
         VarHandle member = LookupVariable(vm, key);
-        unsigned fn = (unsigned)castFunction(member.object);
-        if (!fn) {
-            PrintTrace(D_1a302c, key.c_str(), member->kindName());
-            HandleList &stack = vm->stack;
-            VarHandle count = stack.back(); stack.pop_back();
-            int n = count->toInteger();
-            for (int i = 0; i < n; i++) stack.pop_back();
-            vm->pushUndefined();
-            vm->pushUndefined();
-        } else {
+        ASFunction *fn = (ASFunction *)castFunction(member.object);
+        if (fn) {
             VarHandle object(new SObject);
             object->setMember(vm->keyProto, ((Variable *)fn)->getMember(vm->keyPrototype));
-            ret = CallFunction(vm, object, (ASFunction *)fn, ret, true);
+            ret = CallFunction(vm, object, fn, ret, true);
+        } else {
+            PrintTrace(D_1a302c, key.c_str(), member->kindName());
+            VarHandle count = vm->stack.back(); vm->stack.pop_back();
+            int n = count->toInteger();
+            for (int i = 0; i < n; i++) vm->stack.pop_back();
+            vm->pushUndefined();
+            vm->pushUndefined();
         }
         return ret;
     }
@@ -17250,28 +17449,26 @@ int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *texture
 
 /* @draft 0x047b84 us f_047b84
    WHAT IT DOES: as SwgDrawText with an x offset for each line.
-   HOW: the line's offset is read again for every glyph and added after x.
-   WAITS: no
-   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn */
+   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1008 bytes, retail 1016; 224/254 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, int *textures, float r, float g, float b, float a) {
-    SWG01_TEXT_RECORD(rec, width);
+    TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     int i, j;
     int current = self->page;
     f_046620(state, -1);
     int bottom = 0;
-    i = 0;
     f_04637c(state, textures[self->page]);
-    for (; i < rec->groups; i++) {
+    for (i = 0; i < rec->groups; i++) {
         for (j = 0; j < rec->group[i].count; j++) {
-            SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
             px[0] = rec->group[i].glyph[j].x + x + offsets[i];
             py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x + offsets[i];
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
-            bottom = SWG01_LOWER(bottom, py[1]);
-            SWG01_DRAW_GLYPH();
+            bottom = LOWER(bottom, py[1]);
+            DRAW_GLYPH(a);
         }
         y = bottom + 1;
     }
@@ -17327,29 +17524,11 @@ int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, 
 }
 
 /* @draft 0x048410 us SwgDrawTextFading
-   WHAT IT DOES: draws a text at x, y like SwgDrawText, with an alpha that fades along it: each glyph multiplies the alpha by (from - t) kept in 0..1, and t grows by step with every glyph.
-   HOW: finds the text among the twenty kept ones or lays it out again, then draws its groups of glyphs one under the other; the thousands of a glyph's v number its texture, which is sent when it changes.
-   WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour, $f16 = from, $f17 = step; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out */
+   WHAT IT DOES: as SwgDrawText with an alpha that fades along the text: each glyph multiplies it by (from - t), kept in 0..1, and t grows by step for every glyph.
+   entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1032 bytes, retail 1064; 263/266 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a, float from, float step) {
-    void *source = self->source;
-    if (x > 480) return 0;
-    int slot = self->next;
-    TextRecord *rec = self->records + slot;
-    self->page = self->pages[slot];
-    if (key != self->key[slot] || self->width[slot] != width || self->dirty) {
-        int page = f_07dacc(source, key, rec, width);
-        self->page = page;
-        if (page == -1) return 0;
-        slot = self->next;
-        self->pages[slot] = page;
-        self->key[slot] = key;
-        self->width[slot] = width;
-    }
-    self->dirty = 0;
-    self->next = slot + 1;
-    if (self->next >= 20) self->next = 0;
-
+    TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     int i, j;
@@ -17360,29 +17539,17 @@ int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *t
     f_04637c(state, textures[self->page]);
     for (i = 0; i < rec->groups; i++) {
         for (j = 0; j < rec->group[i].count; j++) {
-            u[0] = rec->group[i].glyph[j].u0;
-            u[1] = rec->group[i].glyph[j].u1;
-            v[0] = rec->group[i].glyph[j].v0;
-            v[1] = rec->group[i].glyph[j].v1;
-            int number = v[0] / 1000;
-            if (number != current) {
-                int offset = number * 10;
-                current = number;
-                f_04639c(state);
-                f_04637c(state, textures[self->page + offset]);
-            }
-            v[0] %= 1000;
-            v[1] %= 1000;
+            GLYPH_TEXTURE(rec->group[i].glyph[j]);
             px[0] = rec->group[i].glyph[j].x + x;
             py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
-            bottom = bottom >= py[1] ? bottom : py[1];
+            bottom = LOWER(bottom, py[1]);
             float fade = from - t;
             if (fade < 0.0f) fade = 0.0f;
             if (fade > 1.0f) fade = 1.0f;
             a *= fade;
-            f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
+            DRAW_GLYPH(a);
             t += step;
         }
         y = bottom + 1;
