@@ -267,14 +267,9 @@ using namespace Fj;
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/* @draft 0x107edc us C2DMeterBase8ShowLamp
+/* @implements 0x107edc us C2DMeterBase8ShowLamp
    WHAT IT DOES: Shows a meter lamp lit or dark: places the sprite at the lamp's rectangle
-   for that state and picks the matching cell from the strip of two.
-   Remaining difference (2026-11-16 cycle): retail loads w, x, h, y (x f6, y f5, w f0, h f1)
-   and stores x and y into c[2]/c[0], c[1]/c[0] straight after the loads; its mtc1 zero for
-   v0 comes late and reuses y's dead f5. Here sched1 hoists mtc1 zero to the top (0.0 takes
-   f5 for the whole body), which shifts every FP register and the store order. No source
-   lever for the late zero named yet; no change made. */
+   for that state and picks the matching cell from the strip of two. */
 void C2DMeterBase::ShowLamp(int s, int on)
 {
     Corner c[4];
@@ -590,18 +585,18 @@ int C2DDigitalMeter::Draw()
    (pseudo 199, preferences $f2 and $f12, the latter through t's copy into $f12 for FillBar)
    first and gives it $f12, then v (186, preference $f2) gets $f2. Retail's assignment is the
    mirror image, so retail's v carries the $f12 preference instead (source shape not yet
-   identified; Pac-Man's `v = MAX(v, 0)` form gives a bc1fl, not retail's two moves). */
+   identified; Pac-Man's `v = MAX(v, 0)` form gives a bc1fl, not retail's two moves).
+   Sharing one variable between the clamp and the blink level is worse (4 bytes short). */
 int C2DDigitalMeter::StepPiece()
 {
-    float t, v;
+    float t;
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
     {
-        float m;
+        float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
+        float m = MAX(v, 0.0f);
 
-        v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
-        m = MAX(v, 0.0f);
         t = MIN(m, 1.0f);
     }
     if (g_raceInfo->player->lamp) {
@@ -621,16 +616,16 @@ int C2DDigitalMeter::StepPiece()
     ShowDigit(4, g_raceInfo->gear);
     if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
+        float b = lit ? 1.0f : 0.1f;
+        float v = b;
 
-        v = lit ? 1.0f : 0.1f;
-        t = v;
         if (!blinkStarted) {
-            if (v == 0.1f)
-                t = 1.0f;
+            if (b == 0.1f)
+                v = 1.0f;
             else
                 blinkStarted = 1;
         }
-        Tint(3, t);
+        Tint(3, v);
     } else {
         Tint(3, 0.1f);
         blinkStarted = 0;
@@ -795,7 +790,9 @@ int C2DRallyXMeter::Draw()
    t not tied): MIN is `bc1t` over `mov.s $f14,$f0` (t = 1.0) with `mov.s $f14,$f2` in the
    slot, one word longer. Here m and t share $f14 (v in $f2) and MIN becomes a bc1fl with
    t = 1.0 in the likely slot. The copy t = m is coalesced here and not in retail; the source
-   shape that blocks that tie is not identified yet; no change made. */
+   shape that blocks that tie is not identified yet; no change made.
+   Writing the MIN as v = m; if (!(m < 1.0f)) v = 1.0f; is worse (58 words, still 4 bytes
+   short). */
 int C2DRallyXMeter::StepPiece()
 {
     if (!C2DDecorationBase::StepPiece())
@@ -803,11 +800,9 @@ int C2DRallyXMeter::StepPiece()
     {
         float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
         float m = MAX(v, 0.0f);
+        float t = MIN(m, 1.0f);
 
-        v = m;
-        if (!(m < 1.0f))
-            v = 1.0f;
-        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, v);
+        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, t);
     }
     {
         float k = 0.216f;

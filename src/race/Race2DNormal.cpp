@@ -155,15 +155,6 @@ struct RaceInfo {
 };
 extern RaceInfo *g_raceInfo;
 
-/* Reads a one-byte cell of a database table (through the shared cell buffer). */
-static inline int CellByte(CTable *table, const char *column, const char *row)
-{
-    char *cell = ((DB::CDataBase *)table)->Get(column, row, 0, 0);
-
-    memcpy(g_cellValue, cell, s_cellSizeByte);
-    return g_cellValue[0];
-}
-
 /* @draft 0x0897ec us _ZN2Fj13CRace2DNormal5BeginEii
    WHAT IT DOES: Starts the overlay: clears the tables, reads the race's kind, panel type,
    course and (for the tour kinds 4 and 5) the tour numbers from the databases, loads the
@@ -175,7 +166,8 @@ static inline int CellByte(CTable *table, const char *column, const char *row)
    lookup retail loads the size (lui v1; lw s1) before `move a1,v0`, so the size pseudo is
    allocated first by global-alloc (s1, then the address s4, then its high half s5); here
    `move a1,v0` goes first and the order is address, high half, size. Also `lbu v0` vs v1
-   for TourExtra. */
+   for TourExtra.
+   Reading the cells through one inline helper is worse by one word (19). */
 int CRace2DNormal::Begin(int a, int b)
 {
     CRace2DBase::Begin(a, b);
@@ -194,16 +186,27 @@ int CRace2DNormal::Begin(int a, int b)
     tourSubNum = 0;
     if (g_raceInfo) {
         raceKind = g_raceInfo->kind;
-        type = CellByte(&g_carDataBase, "PanelType", g_raceInfo->car);
+        char *f = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
+        memcpy(g_cellValue, f, s_cellSizeByte);
+        type = g_cellValue[0];
         char *c = g_raceInfo->course;
         if (c)
             courseIndex = FindCourseIndex(c);
         if (raceKind == 4 || raceKind == 5) {
-            tourNum = CellByte(&g_raceDataBase, "TourNum", g_raceInfo->raceKey);
-            int subNum = 0;
-            if (CellByte(&g_raceDataBase, "TourExtra", g_raceInfo->raceKey) < 2)
-                subNum = CellByte(&g_raceDataBase, "TourSubNum", g_raceInfo->raceKey);
-            tourSubNum = subNum;
+            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
+            memcpy(g_cellValue, f, s_cellSizeByte);
+            int n = g_cellValue[0];
+            tourNum = n;
+            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->raceKey, 0, 0);
+            memcpy(g_cellValue, f, s_cellSizeByte);
+            n = g_cellValue[0];
+            if (n < 2) {
+                f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->raceKey, 0, 0);
+                memcpy(g_cellValue, f, s_cellSizeByte);
+                n = g_cellValue[0];
+            } else
+                n = 0;
+            tourSubNum = n;
             qualifyPosition = g_raceInfo->qualifyPlace;
         }
     }
@@ -306,7 +309,8 @@ void CRace2DNormal::Draw()
    work array only reproduces retail's frame (the name buffer at sp+256). The lreg/greg dumps
    show buf (5 refs, 290 insns) and the hoisted 21 (4 refs, 282 insns) competing for the last
    saved register; 3.3's priority weights refs by block frequency, so the 21's uses sit in
-   hotter blocks here than in retail's source (counts and structure otherwise agree). */
+   hotter blocks here than in retail's source (counts and structure otherwise agree).
+   Filling both id tables by one chained store grades the same. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];

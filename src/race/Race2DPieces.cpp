@@ -51,11 +51,11 @@ struct RaceInfo {
     char m88[20];
     int lap;
     int position;
-    int m116;
-    int m120;
-    int m124;
+    int lapClock;
+    int lastLapTime;
+    int bestLapTime;
     char m128[4];
-    int m132;
+    int raceTime;
     char m136[44];
     float nitro[3];
     int m192;
@@ -476,12 +476,12 @@ public:
     void ShowRow(int row, int mn, int sc, int ms, int color, unsigned char show);
 
     int sprite[54];
-    int m240;
-    int m244;
-    unsigned char m248;
-    int m252;
-    int m256;
-    int m260[3];
+    int bestTimeStart;
+    int lastLap;
+    unsigned char bestTimeShown;
+    int bestTime;
+    int bestRow;
+    int lapTime[3];
 };
 
 }
@@ -521,17 +521,12 @@ using namespace Fj;
 extern const MapInfo g_courseMaps[];
 
 /* @draft 0x101f7c us C2DCourseMap10WorldToMap
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Turns a world position into a position on the course map: scales it to map
    pixels around the course's centre, turns it by the course's map rotation (mirrored when the
    course runs reversed) and offsets it to the map's centre on the sprite.
-   Remaining difference: the order of the scale and rotation arithmetic and its registers
-   (8 bytes longer here); the sine and cosine and the stores agree.
-   2026-11-16 cycle: retail computes mx + 375, my + 2 and loads 8.0 in the block before the
-   flip test (only the two adds, two subs and stores are in the join block), and evaluates
-   cx - mx before the scale muls. Tried `float ox = m->mx + 375.0f, oy = m->my + 2.0f;` before
-   the if: 65 words (mx/my reloaded, 268 bytes); restored. Next lead: the whole expression
-   before the test, e.g. the flip as a conditional inside one expression. */
+   DRAFT: same size, 40 of 64 words differ: the order and registers of the scale and rotation
+   arithmetic. Retail evaluates cx - mx before the scale muls and has mx + 375, my + 2 and the
+   8.0 load in the block before the mirror test. */
 void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 {
     const MapInfo *m = &g_courseMaps[course];
@@ -565,38 +560,45 @@ void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
    2026-11-16 (30 -> 28 words): mx read before my in source gives retail's my-then-mx loads
    around the IsCourseMirrored call (the second load fills the delay slot). Still differing: retail
    keeps my live in f20 and computes -my into f1 (ours negates f20 in place), adds mx+375 and
-   my+2 first, and stores 44 56 24 60 (104.0) / 0 4 16 36 / 32 20 48 52 / zeros 40 8 28 12. */
+   my+2 first, and stores 44 56 24 60 (104.0) / 0 4 16 36 / 32 20 48 52 / zeros 40 8 28 12.
+   Computing mx + 375 and my + 2 first with all chained stores is worse (32 words). */
 void C2DCourseMap::PlaceMapSprite()
 {
     const MapInfo *m = &g_courseMaps[course];
     float mx = m->mx;
     float my = m->my;
     Corner c[4];
-    float px, py, x0, x1, y0, y1;
+    float x0, x1, y0, y1;
 
     flip = OVERLAY(race)->IsCourseMirrored();
-    px = mx + 375.0f;
-    py = my + 2.0f;
-    x1 = 104.0f - mx;
     x0 = -mx;
-    y1 = 104.0f - my;
+    x1 = 104.0f - mx;
     y0 = -my;
+    y1 = 104.0f - my;
     if (flip) {
         x1 = -x1;
         x0 = mx;
     }
-    x1 = px + x1;
-    y1 = py + y1;
-    x0 = px + x0;
-    y0 = py + y0;
-    c[0].x = c[2].x = x0;
-    c[0].y = c[1].y = y0;
-    c[1].x = c[3].x = x1;
-    c[2].y = c[3].y = y1;
-    c[1].u = c[3].u = 104.0f;
-    c[2].v = c[3].v = 104.0f;
-    c[0].u = c[2].u = 0.0f;
-    c[0].v = c[1].v = 0.0f;
+    x1 = mx + 375.0f + x1;
+    y1 = my + 2.0f + y1;
+    x0 = mx + 375.0f + x0;
+    y0 = my + 2.0f + y0;
+    c[0].x = x0;
+    c[0].y = y0;
+    c[0].u = 0;
+    c[0].v = 0;
+    c[1].x = x1;
+    c[1].y = y0;
+    c[1].u = 104.0f;
+    c[1].v = 0;
+    c[2].x = x0;
+    c[2].y = y1;
+    c[2].u = 0;
+    c[2].v = 104.0f;
+    c[3].x = x1;
+    c[3].y = y1;
+    c[3].u = 104.0f;
+    c[3].v = 104.0f;
     {
         Group *g = group;
 
@@ -789,14 +791,9 @@ int C2DCourseMapWbattle::Draw()
    marker for every car of the race's list: the player's (flag bit 0) with marker 9, the other
    cars that are running with markers 8 downwards, each in its colour rectangle (its index plus 3
    or plus 11). Returns 0.
-   Remaining difference (24 words): register choice in the first loop (retail: this s2, group
-   s1, counter s0) and the order of the marker call's argument loads. Separate loop variables
-   for the two loops took it from 44 to 24. Diagnosed 2026-11-16 (lreg/greg dumps, no source
-   change made): the inlined Show's `g` (pseudo 193) lives only in the loop body's block, so
-   local-alloc gives it s0 before global-alloc sees the counter i (183), which then takes s1;
-   retail has the counter in s0 and g in s1, so in retail g is not block-local (or the counter
-   is allocated first). In the marker calls the g_raceInfo pseudo gets a0 here, v0 in retail,
-   and the m100 load goes straight to a2 (retail loads it to v1/v0, then addiu a2). */
+   DRAFT: 18 of 111 words differ: in the two marker calls the g_raceInfo pointer takes a0 here
+   and v0 in retail, and +100 is loaded straight into a2 (retail loads v1, then addiu a2). The
+   first loop agrees. */
 int C2DCourseMapWbattle::StepPiece()
 {
     float m[2];
@@ -925,7 +922,6 @@ int C2DNitro::Draw()
 }
 
 /* @draft 0x102ec4 us C2DNitro9StepPiece
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Steps the nitro gauge. During the start animation it places the three bars
    (ShowStock) from the race's nitro levels (scaled by one hundredth) and clears the race's
    word at +140. After it, each bar starts a refill state (m60[i] = 1) when its level reaches
@@ -933,14 +929,9 @@ int C2DNitro::Draw()
    set to state 2 with a random shake offset (0 to 5, minus 2), and a state 2 bar otherwise
    returns to 0; then the bars are placed with their shake offsets and an alpha taken from
    the race (the second value when a boost began, else the first). Returns 0.
-   Remaining difference: about 40 percent of the words; the test of the boost kind (1 or 2) is
-   merged into one range test here, retail compares the two kinds one after the other.
-   2026-11-16 diagnosis (no edit): retail is lw 2108; beql ==1 (s6) ; beql ==2 (s3), both to
-   the m10052 test, with m10052 loaded in both delay slots. fold_range_test turns any
-   `k == 1 || k == 2` into (k-1) < 2u, and a switch with case 1: case 2: is merged into the
-   same range by the case-node merge, so the source must test the kinds in separate
-   conditions (not one || expression; handbook: 0x008244); the exact shape is not derived yet. The s4/s5/s6/s7
-   renumbering follows from the extra constant 2 register (s3) retail keeps. */
+   DRAFT: 4 of 157 words differ: the four loads ahead of the bar loop (retail reads the clock
+   record's +12 first and +16 last, here +16 first and +12 last, and the pool address halves
+   follow). Lead: the order in which lo and hi are read. */
 int C2DNitro::StepPiece()
 {
     int i;
@@ -994,7 +985,9 @@ int C2DNitro::StepPiece()
    (derived, not tried): retail's remaining order is zeros (124 104 136 108), 152, 156 140, then
    the x0 pair 128 96 and y0 pair 116 100, so the x0/y0 pair statements come after the u/v ones
    in the first quad; the zero order 124 104 136 108 is not yet explained. The loop quads
-   (k = 1, 2) differ the same way and were not touched. */
+   (k = 1, 2) differ the same way and were not touched.
+   Moving the first quad's x0/y0 pairs after the u/v ones with the 0.7 in a variable is worse (4
+   bytes short). */
 void C2DNitro::ShowStock(int i, float scale, float alpha, float dy)
 {
     int idx[9] = { 3, 4, 5, 7, 8, 6, 0, 1, 2 };
@@ -1004,40 +997,37 @@ void C2DNitro::ShowStock(int i, float scale, float alpha, float dy)
         { -20.0f, -15.0f, 88.0f, 54.0f },
     };
     Corner c[3][4];
-    float left = 6.0f, top = 139.0f, size = 0.7f;
-    float x = i * 35.0f + left;
-    float y = dy + top;
-    float x0, y0, x1, y1;
+    float x = i * 35.0f + 6.0f;
+    float y = dy + 139.0f;
+    float x0, y0;
     int k;
 
-    x0 = x + tbl[0][0] * size;
-    y0 = y + tbl[0][1] * size;
-    x1 = x0 + tbl[0][2] * size * scale;
-    y1 = y0 + tbl[0][3] * size;
-    c[0][0].u = c[0][1].v = 0.0f;
-    c[0][0].v = c[0][2].u = 0.0f;
-    c[0][1].u = c[0][3].u = tbl[0][2] * scale;
-    c[0][2].v = c[0][3].v = tbl[0][3];
+    x0 = x + tbl[0][0] * 0.7f;
+    y0 = y + tbl[0][1] * 0.7f;
     c[0][0].x = c[0][2].x = x0;
     c[0][0].y = c[0][1].y = y0;
-    c[0][1].x = c[0][3].x = x1;
-    c[0][2].y = c[0][3].y = y1;
+    c[0][2].u = c[0][0].u = 0;
+    c[0][0].v = c[0][1].v = 0;
+    c[0][1].u = c[0][3].u = tbl[0][2] * scale;
+    c[0][2].v = c[0][3].v = tbl[0][3];
+    c[0][1].x = c[0][3].x = x0 + tbl[0][2] * 0.7f * scale;
+    c[0][2].y = c[0][3].y = y0 + tbl[0][3] * 0.7f;
     {
         Group *g = group;
 
         SpriteGroupSetCorners(g, SpriteHandle(idx[i]), c[0]);
     }
     for (k = 1; k < 3; k++) {
-        y0 = y + tbl[k][1] * size;
-        x0 = x + tbl[k][0] * size;
-        c[k][0].u = c[k][1].v = 0.0f;
-        c[k][0].v = c[k][2].u = 0.0f;
-        c[k][3].u = c[k][1].u = tbl[k][2];
-        c[k][3].v = c[k][2].v = tbl[k][3];
-        c[k][0].y = c[k][1].y = y0;
+        x0 = x + tbl[k][0] * 0.7f;
+        y0 = y + tbl[k][1] * 0.7f;
         c[k][0].x = c[k][2].x = x0;
-        c[k][1].x = c[k][3].x = x0 + tbl[k][2] * size;
-        c[k][3].y = c[k][2].y = y0 + tbl[k][3] * size;
+        c[k][0].y = c[k][1].y = y0;
+        c[k][2].u = c[k][0].u = 0;
+        c[k][0].v = c[k][1].v = 0;
+        c[k][3].u = c[k][1].u = tbl[k][2];
+        c[k][2].v = c[k][3].v = tbl[k][3];
+        c[k][3].x = c[k][1].x = x0 + tbl[k][2] * 0.7f;
+        c[k][3].y = c[k][2].y = y0 + tbl[k][3] * 0.7f;
         {
             Group *g = group;
 
@@ -1193,13 +1183,9 @@ int C2DPositionTour::Draw()
    WHAT IT DOES: Once the start animation is over, shows the tour position: while the player
    is behind the lap count of the leader (0x0f6420) the two ring sprites pulse with the clock's
    low phase and the position blinks; otherwise they are plain white. Returns 0.
-   Remaining difference: retail keeps 0.5 in two saved FPRs (f20 and a copy in f22, used for
-   the add) and 1.0 in f21 in the pulse arm (frame +4 bytes, one more saved FPR); here the
-   copy is folded away (416 bytes against 436).
-   2026-11-16 cycle: retail's mul writes b's own register (mul.s f20,f0,f20) and the add reads the
-   copy in f22, so b is overwritten before the 0.5 is re-read: the copy is live because b dies at
-   the mul. Tried `float half = b;` hoisted before the if: identical output (CSE still folds the
-   copy into b). Untried: writing the update as two statements (b *= clk.lo; b += half;). */
+   DRAFT: 12 bytes short, 101 of 109 words differ (a shift from the pulse arm on): retail keeps
+   0.5 in two saved FPRs (f20 and a copy in f22 for the add); writing the update as b *= lo; b
+   += half; does not keep the copy either. */
 int C2DPositionTour::StepPiece()
 {
     if (!C2DDecorationBase::StepPiece())
@@ -1247,20 +1233,12 @@ int C2DLap::StepPiece()
     return 0;
 }
 
-/* @draft 0x104184 us _ZN2Fj6C2DLap12ShowLapCountEiif
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x104184 us _ZN2Fj6C2DLap12ShowLapCountEiif
    WHAT IT DOES: Shows the lap counter as sprites at a horizontal position: the label sprites
    (0 and 1) placed at the position (the first one 40 pixels right of it), the tens sprite (4)
    hidden, the lap digit (sprite 5, 10 pixels left) with its texture rectangle and the number
    of laps digit (sprite 3, 6 further left) with its rectangle, the second tens sprite (2)
-   hidden.
-   2026-11-16 cycle: retail calls SpriteHandle(5) and SpriteHandle(3) once each (v0 kept in s1 for both
-   the rectangle and the move, group re-read after the call): written so, 704 -> 656 bytes
-   (retail 668), 171 -> 161 words.
-   Remaining difference: retail computes x + 40 before the first SpriteHandle(0) call and holds it
-   in a third saved FPR (f20; x in f21, y in f22, frame saves f20-f22); here x + 40 is formed
-   after the call, so only two FPRs are saved (12 bytes short). Untried: a local
-   `float x40 = x + 40.0f;` ahead of the first MOVE. */
+   hidden. */
 void C2DLap::ShowLapCount(int n, int of, float x)
 {
     float y = 0.0f;
@@ -1375,17 +1353,16 @@ int C2DRaceInfo::StepPiece()
    the 0.5 constant's lui after the table-row sll/addu (its luid was later), so the row took v1.
    `float half = 0.5f;` declared before the table reads expands the constant load first: the row
    is now a2 and the HI v1, as in retail. Remaining (6 words): sched2 still issues the two table
-   loads before the 0.5 load (retail: 0.5, +12, +8) and the 240/136 HI lui ahead of the sll. */
+   loads before the 0.5 load (retail: 0.5, +12, +8) and the 240/136 HI lui ahead of the sll.
+   Reading h before w with the halves in variables is worse (21 words). */
 void C2DRaceInfo::ShowComment(int kind)
 {
     Corner c[4];
     float half = 0.5f;
-    float h = g_commentRects[kind][3];
     float w = g_commentRects[kind][2];
-    float halfH = h * half;
-    float halfW = w * half;
-    float x = 240.0f - halfW;
-    float y = 136.0f - halfH;
+    float h = g_commentRects[kind][3];
+    float x = 240.0f - w * half;
+    float y = 136.0f - h * half;
     float v0 = kind * 28;
     float v1 = kind * 28 + 28;
 
@@ -1581,13 +1558,10 @@ int C2DInfoWin::Draw()
    records; 5 slides the panels back until one is above 128 (state 6); 6 shrinks the frame
    away and returns to state 0. Every call ends by scrolling the background strip
    (ScrollStrip). Returns 0.
-   Remaining difference: 30 of 863 words, same size. (1) At the five sprite lookups that feed
-   PlacePanel sched1 puts li a1,N before move a0,this; retail has the reverse. Both moves have
-   equal priority, and the tie goes to the one with more dependants (a1, which the outer
-   call's a1 copy output-depends on), so it is an RTL difference not yet found. (2) Small
-   register choices (the copy of h in state 6 is t0 here, v0 in retail; the second record
-   line's y in f1/f0). (3) The jump table must be followed in .rodata by the piece names
-   ("course", "label_timelimit", ...), which this file does not define yet. */
+   Remaining difference: 28 of 863 words, same size. (1) At the five sprite lookups that feed
+   PlacePanel sched1 puts li a1,N before move a0,this; retail has the reverse (RTL difference
+   not yet found). (2) Small register choices (the copy of h in state 6; the second record
+   line's y). */
 int C2DInfoWin::StepPiece()
 {
     float p[2];
@@ -1873,17 +1847,10 @@ const char *g_spriteSetRaceFinish = "raceinfo_finish_ranking";
 const char *g_spriteSetInfoWindow = "infowindow";
 const char *g_spriteSetAllTime = "time";
 
-/* @draft 0x105fa8 us C2DInfoWin11ScrollStrip
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x105fa8 us C2DInfoWin11ScrollStrip
    WHAT IT DOES: Scrolls the info window's background strip: advances the scroll position by 2
    (wrapping at 120) and places the 100 pixel square sprite 0 at the position, its texture
-   rectangle starting at 120 minus the scroll.
-   Remaining difference (23 words, 2026-11-16 diagnosis, no edit): (1) the % 120 keeps scroll + 2
-   in a2 in retail (ours a1, result moved to a2); (2) retail stores scroll in the middle of the
-   corner stores (after 16 36 8 44), ours first; store order retail 32 0 16 36 8 44 scroll 20 4 48
-   52 40 28 12 56 24 60, the x/y pairs going 32-before-0 and 20-before-4 as in 0x106090, where
-   flipping those pairs alone made it worse (17 -> 19). Same sched1 store-rank problem as
-   0x106090/0x106120. */
+   rectangle starting at 120 minus the scroll. */
 void C2DInfoWin::ScrollStrip(float x, float y)
 {
     Corner c[4];
@@ -1907,16 +1874,9 @@ void C2DInfoWin::ScrollStrip(float x, float y)
     }
 }
 
-/* @draft 0x106090 us C2DInfoWin10PlacePanel
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x106090 us C2DInfoWin10PlacePanel
    WHAT IT DOES: Places a 24 pixel square sprite at a position with the texture row n of a strip
-   of 24 pixel rows (the texture rectangle from row n to row n + 1).
-   Remaining difference (17 words): retail computes v1 = (n+1)*s and both adds before v0 = n*s
-   (mul.s f2; add.s; add.s; mul.s f1), and its store order is 8 16 36 12 44 32 0 20 4 48 52 40
-   28 56 24 60 (offsets in c). 2026-11-16 cycle: writing x and y as `c[0].x = c[2].x` (retail
-   stores 32 before 0, 20 before 4) fixes those two pairs but moves the whole store sequence
-   (19 words); flipping all eight pairs gave 20. Restored. The deciding input is the mul order
-   (v1 before v0) in sched1, not the pair direction. */
+   of 24 pixel rows (the texture rectangle from row n to row n + 1). */
 void C2DInfoWin::PlacePanel(float x, float y, int sprite, int n)
 {
     Corner c[4];
@@ -1933,20 +1893,11 @@ void C2DInfoWin::PlacePanel(float x, float y, int sprite, int n)
     SpriteGroupSetCorners(group, sprite, c);
 }
 
-/* @draft 0x106120 us C2DInfoWin11ShowNameTag
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x106120 us C2DInfoWin11ShowNameTag
    WHAT IT DOES: Draws a panel's name tag at a position (offset 52 left and 25 up): the tag sprite
    (29) gets its corners and texture rectangle from the table row of the panel kind b (b - 1
    clamped to 0 to 3). For kind a = 1 it also shows the number sprite (11) with the texture
-   rectangle of the digit b, 2 right and 16 below the tag, in red.
-   2026-11-16 cycle (16 -> 12 words): the digit move is SpriteGroupMoveTo (retail's call), not MOVE's
-   SpriteGroupMove; the corners are written as chained pairs (`c[0].x = c[2].x = x0`, as 0x104620),
-   which gives retail's x0/y0 store pairs (32,0 and 20,4). Remaining difference: the order of
-   the twelve corner stores after the add.s block (sched1 rank). Retail: 44 24 16 36 48 52 40 8
-   28 12 56 60 (offsets in c); ours: 8 48 52 12 56 60 16 36 40 28 24 44. Statement order or the
-   pair order inside x1/y1/u1/v1 not yet derived from the sched1 ranking. Lead (from 0x102190,
-   solved the same day): sched1 issues the stores whose value dies (the `a` of `a = b = v`, when
-   v is not used again) first, then the rest by luid; derive the statement order from that. */
+   rectangle of the digit b, 2 right and 16 below the tag, in red. */
 void C2DInfoWin::ShowNameTag(float x, float y, int a, int b)
 {
     int k = b - 1;
@@ -2004,7 +1955,8 @@ void C2DInfoWin::ShowNameTag(float x, float y, int a, int b)
    Here CSE shares that high too (combine dump: pseudo 589, insns 171 and 449), but global
    alloc gives it no hard register, so reload re-forms the lui at the second use, and s3
    goes to the g_digitTints row copy instead (retail moves s0 -> s3 at +0x2f0, here +0x2a8).
-   So the first divergence is the allocator's priority for 589 against that copy. */
+   So the first divergence is the allocator's priority for 589 against that copy.
+   Keeping the row address in a variable from the colon on is worse (317 words, 4 bytes short). */
 void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
 {
     float x = 0.0f;
@@ -2012,7 +1964,6 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
     int mn, sc, ms;
     int s, i;
     int base = slot * 10;
-    const float *row;
 
     if (slot == 0) {
         s = SpriteHandle(base + 11);
@@ -2054,11 +2005,11 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
     SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
                  g_digitTints[flag][3]);
     x += 11.0f;
-    row = g_digitTints[flag];
     s = SpriteHandle(base + 9);
     SpriteGroupShow(group, s, 1);
     SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
-    SpriteGroupSetColor(group, s, row[0], row[1], row[2], row[3]);
+    SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
     d[0] = sc / 10;
     d[1] = sc % 10;
     x += 7.0f;
@@ -2068,13 +2019,15 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
         SpriteGroupSetRect(group, s, g_infoDigitRects[d[i]]);
         SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        SpriteGroupSetColor(group, s, row[0], row[1], row[2], row[3]);
+        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
         s++;
     }
     s = SpriteHandle(base + 10);
     SpriteGroupShow(group, s, 1);
     SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
-    SpriteGroupSetColor(group, s, row[0], row[1], row[2], row[3]);
+    SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
+                 g_digitTints[flag][3]);
     d[0] = ms / 100;
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
@@ -2091,17 +2044,9 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
     }
 }
 
-/* @draft 0x106a5c us C2DAllTime9BindPiece
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x106a5c us C2DAllTime9BindPiece
    WHAT IT DOES: Sets the all-time records table up: its six rows cleared (all but the third
-   shown), its nine number sprites placed, and its state reset.
-   Remaining difference (7 words, scheduling): retail stores 248, 240, 260, 244, 252, 256,
-   268, 264; here the second -1 store (256) is pulled up after the byte store.
-   Diagnosed 2026-11-16 (sched1 dump, no source change made): sched1's rank_for_schedule
-   prefers the stores at which a register dies (INSN_REG_WEIGHT -1): insn 170 (m256, last use
-   of the -1 pseudo) and insn 178 (m260[1], last use of `this`) go first, the rest follow in
-   source order; sched2 keeps it. Retail is plain source order, so in retail neither store
-   ends a register's life ahead of the others (source shape not yet identified). */
+   shown), its nine number sprites placed, and its state reset. */
 int C2DAllTime::BindPiece(Group *g, Race *r)
 {
     int base;
@@ -2117,11 +2062,11 @@ int C2DAllTime::BindPiece(Group *g, Race *r)
     base = SpriteHandle(18);
     for (i = 0; i < 9; i++)
         SpriteGroupMove(group, base + i, -5.0f, 16.0f);
-    m248 = 1;
-    m244 = 0;
-    m252 = 0;
-    m240 = m256 = -1;
-    m260[0] = m260[1] = m260[2] = 0;
+    bestTimeShown = 1;
+    lastLap = 0;
+    bestTime = 0;
+    bestTimeStart = bestRow = -1;
+    lapTime[0] = lapTime[1] = lapTime[2] = 0;
     return 1;
 }
 
@@ -2142,15 +2087,15 @@ int C2DAllTime::Draw()
    time in row 0 and the time left in row 2 (zero when out of time, hidden past six
    minutes); notes the best lap times by lap and which is the current best; and shows the
    three best times in rows 3 to 5, the best one in the highlight colour. Returns 0.
-   2026-11-16 cycle: retail loads g_raceInfo (a1) and race (a0) once ahead of the m252 test and
-   reuses both through the blink test (no reload after the m248/m240 stores): held in locals
+   2026-11-16 cycle: retail loads g_raceInfo (a1) and race (a0) once ahead of the bestTime test and
+   reuses both through the blink test (no reload after the bestTimeShown/bestTimeStart stores): held in locals
    ri and r, 138 -> 4 words.
    Remaining difference (4 words): (1) the first ShowRow call sets a1 before a0 (this); the
    later calls set this first, as here (same open question as C2DNitro 0x102e34). (2) reorg:
-   retail's `beqz m252` to the shared `sw m124,252(s0)` keeps a nop slot; here it becomes beqzl
+   retail's `beqz bestTime` to the shared `sw bestLapTime,252(s0)` keeps a nop slot; here it becomes beqzl
    with that store stolen from the target (branch-likely choice, cause not found).
    2026-11-16 second cycle, diagnosed (no change made): (2) is reorg's fill_eager_delay_slots.
-   The `if (m252)` jump (insn 113) has REG_BR_PROB 5000 (no heuristic applies to a compare
+   The `if (bestTime)` jump (insn 113) has REG_BR_PROB 5000 (no heuristic applies to a compare
    with 0), so mostly_true_jump returns 1 and the target thread is filled with annulling.
    Retail must have had that jump at < 50% (or no note); no source shape giving that found.
    (1): sched2 ties a0<-s0 and a1<-1 (same priority, no deps) and takes a0 by luid. */
@@ -2163,26 +2108,26 @@ int C2DAllTime::StepPiece()
         return 0;
     if (Starting())
         return 0;
-    SplitTime(g_raceInfo->m132, &min, &sec, &ms);
+    SplitTime(g_raceInfo->raceTime, &min, &sec, &ms);
     ShowRow(1, min, sec, ms, 0, 1);
     {
         RaceInfo *ri = g_raceInfo;
         Race *r = race;
 
-        if (m252 != ri->m124) {
-            if (m252) {
-                m248 = 1;
-                m240 = r->clk.t;
+        if (bestTime != ri->bestLapTime) {
+            if (bestTime) {
+                bestTimeShown = 1;
+                bestTimeStart = r->clk.t;
             }
-            m252 = ri->m124;
+            bestTime = ri->bestLapTime;
         }
-        if ((m240 > 0) & ((r->clk.t - m240) / 50 < 120))
-            m248 = ((unsigned)(r->clk.t / 50) >> 3 ^ 1) & 1;
+        if ((bestTimeStart > 0) & ((r->clk.t - bestTimeStart) / 50 < 120))
+            bestTimeShown = ((unsigned)(r->clk.t / 50) >> 3 ^ 1) & 1;
         else
-            m248 = 1;
+            bestTimeShown = 1;
     }
-    SplitTime(m252, &min, &sec, &ms);
-    ShowRow(0, min, sec, ms, 0, m248);
+    SplitTime(bestTime, &min, &sec, &ms);
+    ShowRow(0, min, sec, ms, 0, bestTimeShown);
     SplitTime(g_raceInfo->timeLeft, &min, &sec, &ms);
     if (min < 6) {
         if (g_raceInfo->timeLeft < 0)
@@ -2191,16 +2136,16 @@ int C2DAllTime::StepPiece()
     } else {
         ShowRow(2, min, sec, ms, 0, 0);
     }
-    if (m244 != g_raceInfo->lap) {
-        m260[m244] = g_raceInfo->m120;
-        if (g_raceInfo->m124 == g_raceInfo->m120)
-            m256 = m244;
-        m244 = g_raceInfo->lap;
+    if (lastLap != g_raceInfo->lap) {
+        lapTime[lastLap] = g_raceInfo->lastLapTime;
+        if (g_raceInfo->bestLapTime == g_raceInfo->lastLapTime)
+            bestRow = lastLap;
+        lastLap = g_raceInfo->lap;
     }
-    m260[g_raceInfo->lap] = g_raceInfo->m116;
+    lapTime[g_raceInfo->lap] = g_raceInfo->lapClock;
     for (i = 0; i < 3; i++) {
-        SplitTime(m260[i], &min, &sec, &ms);
-        if (m256 == i)
+        SplitTime(lapTime[i], &min, &sec, &ms);
+        if (bestRow == i)
             ShowRow(i + 3, min, sec, ms, 1, 1);
         else
             ShowRow(i + 3, min, sec, ms, 0, 1);
@@ -2209,19 +2154,14 @@ int C2DAllTime::StepPiece()
 }
 
 /* @draft 0x106e8c us C2DAllTime7ShowRow
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Shows one row of the all-time records table (row 0 to 5, nine sprites each from
    row * 9): its two background sprites, then a time as sprites: the minutes in two digits
    (the tens hidden when zero), the seconds in two digits and the milliseconds in three, each
    with its texture rectangle and the colour of the given row of the colour table. Rows other
    than the third show blank glyphs (11) in place of the digits of a time that is all zero.
-   Remaining difference: most words; the register assignment and the order of the scheduling around the sprite lookups differ.
-   2026-11-16 cycle: retail has 17 SpriteHandle calls to our 16: the tens-of-minutes Show is two
-   calls (the zero arm inline with a2 = 0, the shown arm out of line at +0x6b4 jumping back to
-   the shared SpriteGroupShow call), so the source is an if/else of two Shows, not a ternary argument:
-   written so, 1692 -> 1720 bytes (retail 1752), 409 -> 413 words (shifted, not worse in
-   kind). Remaining: register assignment from the prologue on (retail forms row * 9 as
-   (row << 3) + row in v0 at +0x64 and holds different values in s4/s6/s7). */
+   DRAFT: 18 of 438 words differ, all in the three divisions that split the milliseconds: the
+   order of the constants' loads and one register (v0 against a0). Everything before +0x504
+   agrees. */
 void C2DAllTime::ShowRow(int row, int mn, int sc, int ms, int color, unsigned char show)
 {
     int d[3];

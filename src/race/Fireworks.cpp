@@ -97,14 +97,6 @@ typedef float (*CurveFunc)(float);
 struct Glow {
     unsigned int color;        /* +0: the sum of the shells' colours this frame */
     CurveFunc curve[4];        /* +4 */
-
-    void SetCurves(CurveFunc a, CurveFunc b, CurveFunc c, CurveFunc d)
-    {
-        curve[0] = a;
-        curve[1] = b;
-        curve[2] = c;
-        curve[3] = d;
-    }
 };
 
 /* The settings of the manager. */
@@ -255,7 +247,7 @@ unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p)
 
 /* @draft 0x0e49dc us CurveValueAt
    DRAFT: same instructions; the registers of the settings base and the table flag differ
-   (a3/a2 for t0/a3, 15 words).
+   (a3/a2 for t0/a3, 15 words), also with the curve array addressed plainly.
    WHAT IT DOES: A curve value at the given position along its length, from the table when
    tables are in use (the entry at the position, a byte scaled to 0..1) and otherwise from
    the curve itself. */
@@ -277,12 +269,16 @@ float CurveValueAt(Fireworks *m, int i, float x)
 /* @draft 0x0e4a9c us MakeCurveTables
    DRAFT: same size and structure; retail addresses the four curve pointers from the colour
    word (base +0x2a4c0, displacements 4..16, an `ori 0xa4c0` constant) where this builds
-   +0x2a4c4 (108 words). Casting to the colour word, an array indexed from it, a struct at
-   the colour and a union were all tried.
+   +0x2a4c4 (108 words, graded before the sparks became four component vectors). Casting to the
+   colour word, an array indexed from it, a struct at the colour and a union were all tried;
+   setting the four through one inline member of that struct is 8 bytes too long.
    WHAT IT DOES: Makes the four curve tables: a byte per entry of the response curve (0 to 255). */
 void MakeCurveTables(Fireworks *m)
 {
-    m->cfg.glow.SetCurves(LookupSizeCurve, LookupUnusedBurstCurve, LookupColorMixCurve, LookupDimCurve);
+    m->cfg.glow.curve[0] = LookupSizeCurve;
+    m->cfg.glow.curve[1] = LookupUnusedBurstCurve;
+    m->cfg.glow.curve[2] = LookupColorMixCurve;
+    m->cfg.glow.curve[3] = LookupDimCurve;
     for (int k = 0; k < 4; k++) {
         m->cfg.table[k] = new unsigned char[(int)m->cfg.tableLen + 1];
         for (int i = 0; i < (int)m->cfg.tableLen; i++)
@@ -376,12 +372,11 @@ void ReadyShell(Fireworks *m, Body *b)
 }
 
 /* @draft 0x0e486c us WriteShellColour
-   DRAFT: same size and instruction sequence up to the palette lookup; retail computes the palette
-   row address as index+frame (this has frame+index), keeps the 1.0 in $f0 and shares one
-   row base register for the second colour's first two components (46 words).
    WHAT IT DOES: Works out a shell's colour for this moment of its burst: its palette pair mixed
    by the second curve, dimmed by the third. Writes the colour (0 to 1 each) into the shell
-   and the colour command for the display list. Returns the end of the list. */
+   and the colour command for the display list. Returns the end of the list.
+   DRAFT: 43 of 92 words differ, from the palette lookup on: retail keeps 1.0 in f0 and one row
+   address (v1) for the second colour's y and z. */
 unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
 {
     CurveValueAt(m, 1, b->age);
@@ -405,18 +400,15 @@ unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
 #define FLOAT_COMMAND(command, bits) ((((bits) >> 8) & 0xffffff) | (command))
 
 /* @draft 0x0e4d28 us FireworksDraw
-   DRAFT: 3 words shorter than retail (1632 vs 1644 bytes) and 298 of 411 words differ, mostly
-   register numbers and scheduling of the display-list stores. Retail keeps the vertex address
-   and the quad base word in stack slots (136..144) and spills the view-matrix pointer after
-   the texture set up; here the register allocation and the stack slot order differ, and the
-   retail loop recomputes the vertex address word (and 0xffffff, or 0x01000000) from the
-   saved address where this keeps the first one.
    WHAT IT DOES: Draws the fireworks into the display list: loads the settings' sphere scale,
    sets up the quad and the spark texture, then for each shell that has burst places a
    billboard (the inverse of the view turned to face the viewer, at the shell's position) and
    draws the quad scaled to the shell's size in its colour, counting the shell on and
    starting it over when it is done. The sum of the shells' colours, scaled and kept to 1, is
-   left as the manager's colour. Returns the end of the list. */
+   left as the manager's colour. Returns the end of the list.
+   DRAFT: same size, 324 of 411 words differ, from +0xb8 on: registers and the order of the
+   first display list stores, which shift the stack slots of the vertex address, the base word
+   and the view matrix. */
 unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, float y, float z)
 {
     Setup *c = &m->cfg;

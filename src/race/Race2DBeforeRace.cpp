@@ -518,7 +518,8 @@ int C2DReplay::StepPiece()
    draws its three bars and its four texts.
    DRAFT: one instruction's position: retail loads the group (lw a0,8(s4)) right after the
    first add.s of the bar loop; here sched2 ranks it below every colour load and issues it
-   last. Same residue in 0x10a77c. */
+   last. Same residue in 0x10a77c.
+   Reading the group into a local first grades the same. */
 void C2DReplay::DrawOverlay()
 {
     if (GetLanguage() == 2) {

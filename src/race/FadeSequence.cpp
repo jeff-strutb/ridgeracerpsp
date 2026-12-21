@@ -93,12 +93,13 @@ static inline void HoldTint()
 }
 
 /* @draft 0x0ff81c us _ZN13CFadeSequence4DrawEii
-   REMAINING DIFFERENCE: retail tests the states in order 0, 1, 2, 3 and places the bodies in
-   the order fade step, 3, 2, 1, 0; this switch dispatches as a tree and keeps case 0 early.
    WHAT IT DOES: The per frame step: sets the fade colours for the state (state 1 fades in
    from black over 30 frames, state 2 holds the tint, state 3 scales it by the tint level)
    and runs the fade pass; state 0 instead runs the picture fade passes while that fade is
-   on. Returns what the passes hand back. */
+   on. Returns what the passes hand back.
+   DRAFT: 11 of 138 words differ, all in the state 3 block: retail multiplies by 0, 7 and 150 in
+   that order, here by 0, 150 and 7. The last statement's product, where tintLevel dies, issues
+   ahead of the second one's, so the inset's statement is the last in retail's source. */
 int CFadeSequence::Draw(int a, int b)
 {
     if (g_sunFlareOn)

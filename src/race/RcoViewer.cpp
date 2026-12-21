@@ -272,52 +272,60 @@ void SetupSpotLight(Light *l, int idx, int cls);
 /* Sets up the lens and screen settings that go with the viewer's picture size: its own
    size scaled by the lens and the clip volume's depth range (the second pass overrides the
    near and far planes). */
-static inline void SetScreen(RcoViewer *v, int w, int h)
+static inline void SetScreen(RcoViewer *v, int w, int h, float half)
 {
     v->w = v->m500 * w;
     v->h = h;
     v->x = 2048;
     v->y = 2048;
-    v->halfW = w * 0.5f;
-    v->halfH = h * 0.5f;
+    v->halfW = w * half;
+    v->halfH = h * half;
     v->m528 = 1400.0f;
     v->m532 = 1400.0f;
-}
-
-/* Sets the lens from its full angle in radians, and the scale that goes with it. */
-static inline void SetLens(RcoViewer *v, float angle)
-{
-    v->halfAngle = angle * 0.5f;
-    v->scale = 1.0f / TanRational(v->halfAngle);
 }
 
 /* @draft 0x0e5460 us _ZN9RcoViewerC2Ev
    WHAT IT DOES: The viewer at the start: a lens of 60 degrees with its scale, an aspect of
    1.7647, the near and far planes, a 480 by 272 picture and the camera at the origin; and the
-   screen switched to the 32 bit format. */
+   screen switched to the 32 bit format.
+   DRAFT (both copies): same size; the four constants kept in float registers across the calls
+   take other registers (retail f21 = 1.0, f22 = 0.0, f23 = 0.5; here 0.0, 0.5, 1.0), 46 of 88
+   words. The lens set through an inline helper is 12 bytes short. */
 /* @draft 0x0e55c0 us _ZN9RcoViewerC1Ev
    WHAT IT DOES: The complete-object copy of the constructor. */
 RcoViewer::RcoViewer()
 {
-    float angle = 1.0471967f;
-
+    float half = 0.5f;
+    float fov = 1.0471967f * half;
+    float zero = 0.0f;
     m500 = 1;
-    pos.x = 0.0f;
-    pos.y = 0.0f;
-    pos.z = 0.0f;
-    SetLens(this, angle);
-    aspect = 1.7647059f;
-    zNear = 300.0f;
+    pos.x = zero;
+    pos.y = zero;
+    pos.z = zero;
+    halfAngle = fov;
+    float t = TanRational(fov);
+    float one = 1.0f;
+    float far = 300.0f;
+    float r = one / t;
     zFar = 2000000.0f;
-    SetScreen(this, 480, 272);
-    SetLens(this, angle);
-    zNear = 300.0f;
+    aspect = 1.7647059f;
+    SetScreen(this, 480, 272, half);
+    zNear = far;
+    halfAngle = fov;
+    scale = r;
+    t = TanRational(fov);
+    r = one / t;
+    zNear = far;
     zFar = 3000000.0f;
-    SetLens(this, angle);
-    rx = 0.0f;
-    ry = 0.0f;
-    rz = 0.0f;
+    halfAngle = fov;
+    scale = r;
+    t = TanRational(fov);
+    r = one / t;
+    rz = zero;
+    rx = zero;
+    ry = zero;
     m656 = 0;
+    scale = r;
     SwitchPixelFormat(3, 0);
 }
 
@@ -359,10 +367,11 @@ void PictureFadeStart(int a);
    Diagnosis (sched1 dump): sched1's interblock pass makes 3 speculative motions: the k++
    (insn 327) and the k < n compare (252) leave the loop latch for the loop's top block
    (e = it->e[k]), which keeps the compare result live across the body (hence every loop
-   register one higher). Retail did not hoist them: its k++ sits in the m960-test block and
+   register one higher). Retail did not hoist them: its k++ sits in the envMap-test block and
    the compare stays in the latch. Not yet known what in retail's source stops that motion
    (same CFG and block count; is_cfg_nonregular would, e.g. an EH handler in the function,
-   but retail is the same size, so no landing pad). No source change tried. */
+   but retail is the same size, so no landing pad). Written as a while loop with the step after
+   the type test, and with the scene reloaded for its last store, it grades the same. */
 extern "C" void RcoViewerInit(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, void *p6,
                          void *p7, void *p8, void *p9, void *p10, void *p11, void *p12,
                          void *p13, void *p14, int p15, void *p16, void *p17, void *p18)
@@ -444,7 +453,7 @@ extern "C" void RcoViewerFree(RcoViewer *v)
 
 struct MainLoopJobView {
     char p0[14];
-    unsigned char m14;
+    unsigned char paused;
 };
 extern MainLoopJobView *g_mainLoopJob;
 
@@ -521,7 +530,7 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     float k1, k2, d;
     Vec4 tmp;
 
-    if (g_mainLoopJob->m14)
+    if (g_mainLoopJob->paused)
         return;
     mm = &g_mapManager;
     RcoViewerPlaceCamera(v, v, t);
@@ -750,21 +759,10 @@ extern "C" float MotionLength(Motion *s)
     return (float)s->data->keys;
 }
 
-/* @draft 0x0e6474 us SetupSpotLight
+/* @implements 0x0e6474 us SetupSpotLight
    WHAT IT DOES: Sets up one of the viewer's two lights from the course's light class (1 or
    2): prints which class it is, then fills the light's spot position, direction, spot angles
-   and colours with the preset for that class and for light number idx (0 or 1).
-   DRAFT: same size and control flow (the four presets share their store tails as in retail);
-   about 36 of 150 words differ: the constants take other registers and the stores of each
-   preset come out in a different order.
-   Diagnosis (sched1/flow2/sched2 dumps): sched1 puts each preset's stores as 76 first, then
-   the non-shared ones in source order (20 24 28 36 44 48 52 60 64), then the zero/shared
-   ones (0 4 8 12 16 32 40 56 68 72); flow2 cross-jumps that sched1 order into the shared
-   tails (retail's tails are the same, so the zero/shared group matches); sched2 then hoists
-   the first two int stores above 76. Retail's int stores come out 60 44 76 64 48 52 (ours
-   44 48 76 52 60 64), i.e. retail's sched1 order was 76, 60, 44, 64, 48, 52: the m60/m64
-   stores rank ahead of m48/m52 in retail. Source order or field types that give that rank
-   not yet worked out; no source change tried. */
+   and colours with the preset for that class and for light number idx (0 or 1). */
 extern "C" void SetupSpotLight(Light *l, int idx, int cls)
 {
     if (cls == 1) {
