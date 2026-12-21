@@ -250,7 +250,10 @@ void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth);
    HOW: the road's height is in thousandths and counts down; its rows run right to left, so
    the height comes through the row table; the normal's y and z change sign.
    WAITS: no
-   entry: car, the wheel's index; exit: the wheel's contact, normal, tilt and frame set */
+   entry: car, the wheel's index; exit: the wheel's contact, normal, tilt and frame set
+   Remaining difference: 135 of 172 words, size as retail: retail addresses the wheels from
+   their own base (car + 8064, then the index), here the index is added to the car and the
+   constant folded, which reorders the entry. */
 extern "C" void CarWheelReadRoad(Car *car, int i)
 {
     Wheel *w = &car->wheels.wheel[i];
@@ -287,7 +290,10 @@ extern "C" void CarWheelReadRoad(Car *car, int i)
    wheel held by the road touches it); a travel below zero is kept as the wheel's sink. Then
    the travel's rate and the wheel's place in the car follow.
    WAITS: no
-   entry: car, the wheel's index; exit: none */
+   entry: car, the wheel's index; exit: none
+   Remaining difference: 16 of 116 words. The two sink fields are stored in the other order
+   (retail +88 then +84), and the last three copies are scheduled together here, where retail
+   finishes x before y and y before z: its wheel pointer may alias the suspension there. */
 extern "C" void CarWheelMoveSuspension(Car *car, int i)
 {
     Phys *phys = &car->phys;
@@ -339,7 +345,10 @@ extern "C" void CarWheelMoveSuspension(Car *car, int i)
    and its pitch and roll.
    HOW: the normal is the cross product of the two diagonals of the wheel rectangle.
    WAITS: no
-   entry: car; exit: none */
+   entry: car; exit: none
+   Remaining difference: 868 bytes against 860: in the two diagonals both corners get a pointer
+   of their own here; retail has one for the last corner only and addresses the first from the
+   work block. */
 extern "C" void CarUpdateWheels(Car *car)
 {
     CarWheels *wheels = &car->wheels;
@@ -389,8 +398,9 @@ extern "C" void CarUpdateWheels(Car *car)
    towards the full travel, plus the damper's, which has one rate while the travel grows and
    another while it shrinks. A wheel on the road passes the force to its load.
    The travel's rate over 0.3 also goes to the 0.7 power, whose result is not used.
-   Remaining difference: retail also saves f22, which no instruction uses (a pseudo given f22
-   whose uses were removed after allocation; not found), and holds +296 in f1, +320 in f0. */
+   Remaining difference: 216 bytes against 212 (the older form was 204). Retail also saves f22,
+   which no instruction uses (a pseudo given f22 whose uses were removed after allocation; not
+   found), and holds +296 in f1, +320 in f0. */
 extern "C" void CarWheelsSetSpringForce(Car *car)
 {
     Wheel *w = car->wheels.wheel;
@@ -427,7 +437,10 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    and the straight down vector in the car's axes are rebuilt.
    HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
    WAITS: no
-   entry: car; exit: none */
+   entry: car; exit: none
+   Remaining difference: 1976 bytes against 1984: the wheel base is loaded from the wheels' base
+   where retail loads it from the car (+8344, +9080), the wheel elements' sums have their
+   operands the other way round, and two instructions are missing before the common return. */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
     float share = 0.8f;
@@ -550,7 +563,10 @@ extern "C" void CarLiftSunkWheels(Car *car)
    to the car's axes.
    HOW: the point is passed by value; m is the heading of the lever.
    WAITS: no
-   entry: car, the point, the turn so far and the turning speed (both replaced), the depth */
+   entry: car, the point, the turn so far and the turning speed (both replaced), the depth
+   Remaining difference: 992 bytes against 996: at the entry retail takes the address of the
+   stop vector into s7 and then the high part of the 1.0 constant into s6, here the high part
+   goes into s7 at once; the rest is not looked into. */
 extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth)
 {
     Phys *phys = &car->phys;

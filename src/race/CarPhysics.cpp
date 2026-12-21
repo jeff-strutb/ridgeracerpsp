@@ -399,7 +399,10 @@ extern "C" void CarPhysDestruct(CarPhys *p)
 
 /* @draft 0x0a6fb4 us CarPhysClear
    WHAT IT DOES: Clears the car physics state: zeroes the position, motion and mode fields, sets the two rotations to the identity, and for each of the four wheels zeroes its per wheel values and sets its scale pair to one.
-   Remaining difference: store order only. sched1 ranks the w store (its 1.0 register dies there) ahead of x, and int stores pass the float ones; retail keeps x, w, y, z and interleaves 84/88/80 and the wheel loop's short stores differently. Retail's order x(0x40), 84, w, y, z, 88, 80 is not an alias-set effect (lapStep is int by its other uses, line ~451); here w/y/z pass the int stores 44/48 because float vs int sets are disjoint, retail keeps them after 48. */
+   Remaining difference: 8 of 89 words, store order only: retail stores the lap (84) before the
+   normal's w and issues 88 before 80, and in the wheel loop the edge kind (576) before the
+   normal's w; here the 1.0 store goes first. Not an alias effect: retail keeps the same store
+   in front of floats and ints. */
 extern "C" void CarPhysClear(CarPhys *p)
 {
     int i;
@@ -816,6 +819,16 @@ extern "C" void SetOneWheelPolyHeight(CarPhys *p, int i)
 }
 
 
+struct Sub64 {
+    float x, y, z, w;
+    void Set(float a, float b, float c)
+    {
+        y = a;
+        z = b;
+        w = c;
+    }
+};
+
 /* @draft 0x0a737c us CarPhysSetPoint
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
    The y, z, w stores of the +64 sub-object go through an inline method (Sub64::Set), which gives retail's v1 = s0 + 64 base and its w, y, z order (size 176 now, was 172). Remaining difference (21 of 44 words): retail issues `li -1; addiu v1,s0,64; sw 84; li 1` and then the float stores, so the -1 and the 1 share v0; here sw 84 has no dependants (an int store through s0 does not conflict with the float stores through either base), so sched1 (priority 3, dependants 0) issues it after the three float stores (dependants 3 each), the two constants are live together (v1 and v0) and the sub-object pointer lands in a0. Retail's sw 84 must outrank them in sched1 (it would need three dependants, i.e. an alias conflict with the later float stores); not found what gives it that. */
@@ -826,9 +839,9 @@ extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
     p->posX = x;
     p->posY = y;
     p->posZ = z;
-    p->heading = 0.0f;
+    p->normal.x = p->heading = 0.0f;
     p->checkHeight = 1;
-    p->normal.Set(0.0f, 1.0f, 0.0f, 1.0f);
+    ((Sub64 *)&p->normal.x)->Set(1.0f, 0.0f, 1.0f);
     p->smoothNormal = 0;
     p->roadCourse = p->prevCourse = p->courseT = w;
     p->lateralStep = p->lateral = p->courseStep = 0.0f;
@@ -997,7 +1010,10 @@ extern "C" void ProbeBodyPolyHeight(CarPhys *p)
 
 /* @draft 0x0a7118 us CarPhysPlaceWheels
    WHAT IT DOES: Sets the car physics state from a position, the four wheel offsets (two arrays of four) and a course position: clears the state, stores the position, the identity rotations and, for each wheel, its offset and its world position; then derives the two side values from the offsets, the course position and its two neighbouring course points (the next one wrapped) interpolated into the two course fields, and flags the state as placed. 
-   Remaining difference (105 of 153 words, size 604 vs 612): the frame, the by-value copy of v, the call, and the loop body's wheel stores match retail's shape. Retail reads the quaternion z (p+72, an int 0 store) once before the loop into $f4 and stores it as the wheel quaternion's x and z; here the load stays inside the loop (the wheel stores may alias p+72 for this compiler's alias analysis, even with real struct members), and sched1 orders the position stores and the by-value copy loads (retail 0,4,12,8; here 0,12,4,8) differently. The source that makes retail's z load a hoisted invariant is not known. */
+   Remaining difference: 65 of 153 words, size as retail: the heading, normal and position
+   stores before the loop are scheduled differently, the last stores (the lateral copies) come
+   in another order, and of the course points' edge values retail loads the first point's hi
+   first where its lo comes first here. */
 extern "C" void CarPhysPlaceWheels(CarPhys *p, Vec4 v, const float *xs, const float *zs, int idx, float y, float c)
 {
     CarPhysClear(p);
@@ -1826,7 +1842,9 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
 
 /* @draft 0x0aa3f8 us ProjectProbeOnRoad
    WHAT IT DOES: Projects the probe point (probeX, probeZ) onto the course segment between the points probePoint0 and probePoint1: takes the segment's direction, measures the probe's sideways distance from it (scaled by 1/1024 into probeLateral), corrects the along-segment distance for the two end points' headings, and stores the clamped fraction 0..1 in probeFrac and the wrapped course position (point probePoint0 plus the fraction) in probeCourse.
-   Remaining difference: sched1 order around the first heading call: retail keeps all four products before the call and both sums (den, num) after it, with u's subtraction in the call slot, which costs a sixth saved FPR (f25 holds the angle scale); here num's sum goes before the call and dy*sn into the slot, so the FPRs differ throughout. Sums written after the call are worse (sched1 does not hoist the products back). */
+   Remaining difference: 39 of 132 words, size and saved registers as retail: ex and ez have
+   each other's registers (f20 and f22), so the four differences and products after the first
+   heading are scheduled in pairs the other way round. */
 extern "C" void ProjectProbeOnRoad(CarPhys *p)
 {
     Angle a;
@@ -1924,9 +1942,8 @@ extern "C" float EdgeProfileWidth(CarPhys *p, const float *v, int *k)
     return r;
 }
 
-/* @draft 0x0a98d8 us FindRoadPoints
-   WHAT IT DOES: Finds the course segment under the probe point (probeX, probeZ): a binary search over the 16 course points around the car's last point probeStart, each step testing which side of a point's heading line the probe lies on; the segment's two point indices go into probePoint0 and probePoint1.
-   Remaining difference (46 of 587 words): one register swap: retail keeps the point list in s1 and probeStart in s2, here the reverse; the code is otherwise retail's. Global-alloc ranks n (pseudo, 21 refs, freq 6250, live 391 insns: priority 63.94) just ahead of the list (16 refs, freq 5000, live 313: 63.90); retail must have n's live length at least 392 against 313, or two fewer insns where both are live. Not the declaration order, not loading the list after v, not the helper as a statement expression (the post-sched1 live lengths do not move), and not a const view of the global (that drops the list below p). */
+/* @implements 0x0a98d8 us FindRoadPoints
+   WHAT IT DOES: Finds the course segment under the probe point (probeX, probeZ): a binary search over the 16 course points around the car's last point probeStart, each step testing which side of a point's heading line the probe lies on; the segment's two point indices go into probePoint0 and probePoint1. */
 extern "C" void FindRoadPoints(CarPhys *p)
 {
     RoadPoint *list = g_mapManager.areas.points;
@@ -2029,7 +2046,10 @@ extern "C" void FindRoadPoints(CarPhys *p)
    WHAT IT DOES: Finds the run-off polygon under wheel i. It tries first the polygons the four wheels already have, then the grid records those were found in, nearest wheel first, and only then searches the whole set; returns 0xffff for none.
    HOW: the query point goes into the car's probe; the switch orders the wheels by their distance from wheel i; a candidate equal to the one before it is not tried twice.
    WAITS: no
-   entry: p (car), i (wheel 0..3); exit: the polygon id, p->probe = the wheel's position */
+   entry: p (car), i (wheel 0..3); exit: the polygon id, p->probe = the wheel's position
+   Remaining difference: 45 of 307 words: the scheduling of the entry (retail adds the wheel's
+   index in v0 and loads z before x, here v1 and x first), and in the query calls retail sets a1
+   before a2, here a2 is set first. */
 extern "C" unsigned short FindWheelPolygon(CarPhys *p, int i)
 {
     unsigned short id[4];
@@ -2147,7 +2167,9 @@ extern "C" unsigned short FindWheelPolygon(CarPhys *p, int i)
    WHAT IT DOES: Puts the four wheels on the road surface: works out the road's edges at each wheel and the kind of the edge strip on its side, adds the strip's height, looks up the road polygon under the wheel (or the run-off polygon when there is none) for its surface and normal, and, when the car asks for smooth normals, replaces the normal and the height by those of four points 200 units around the wheel.
    HOW: a loop over the wheels; the edges are the two course points' values interpolated by the wheel's fraction; a smooth sample outside the road is blended over 1 unit from the road's height to the run-off polygon's; the normal is the cross product of the two diagonals.
    WAITS: no
-   entry: p (car, wheels located and projected); exit: the wheel rows from prevHeight to wheelNormal written */
+   entry: p (car, wheels located and projected); exit: the wheel rows from prevHeight to wheelNormal written
+   Remaining difference: 1856 bytes against 1872 and a frame of 256 against 272: retail has one
+   more 16-byte local, which moves the saved registers; which value it holds is not found. */
 extern "C" void FitWheelsToRoad(CarPhys *p)
 {
     RoadPoint *list = g_mapManager.Areas()->points;
@@ -2288,7 +2310,10 @@ extern "C" void FitWheelsToRoad(CarPhys *p)
    WHAT IT DOES: The run-off form of FitWheelsToRoad: works out the road's edges and the edge strip's kind for each wheel, then takes the surface and the normal of the run-off polygon under it, keeping the old ones when there is none.
    HOW: a loop over the four wheels, each as FitOneWheelToPolygons; the edge strip's height is asked for only because that call clears the kind of a strip the wheel is not on.
    WAITS: no
-   entry: p (car, wheels located and projected); exit: the wheel rows from prevHeight to wheelNormal written but height */
+   entry: p (car, wheels located and projected); exit: the wheel rows from prevHeight to wheelNormal written but height
+   Remaining difference: 60 of 193 words: s7 holds the wheel's surface in retail and the first
+   halfword at s5 here, and retail loads the points' hi edge values before the lo ones, here lo
+   comes first. */
 extern "C" void FitWheelsToPolygons(CarPhys *p)
 {
     RoadPoint *list = g_mapManager.Areas()->points;
@@ -2343,7 +2368,10 @@ extern "C" void FitWheelsToPolygons(CarPhys *p)
    WHAT IT DOES: The one-wheel form of FitWheelsToPolygons for wheel i: the road's edges at the wheel, the edge strip's kind and width, then the surface and the normal of the run-off polygon under the wheel, or the old ones when there is none.
    HOW: straight line code; the strip's height is not asked for here.
    WAITS: no
-   entry: p (car), i (wheel 0..3); exit: wheel i's rows from prevHeight to wheelNormal written but height */
+   entry: p (car), i (wheel 0..3); exit: wheel i's rows from prevHeight to wheelNormal written but height
+   Remaining difference: 724 bytes against 732: retail forms the course point's row address in
+   a1 at the entry and keeps the wheel's element in s1, where it is made again here and kept in
+   s0. */
 extern "C" void FitOneWheelToPolygons(CarPhys *p, int i)
 {
     Vec4 oldNormal = p->wheelNormal[i];
@@ -2394,7 +2422,10 @@ extern "C" void FitOneWheelToPolygons(CarPhys *p, int i)
    WHAT IT DOES: Puts the body on the plane of its four wheels on the road: the course position, the lateral position and the height are the axle averages blended by the axle distances; the road's edges, the edge strip and the course event section are taken at that position; the road's heading there is interpolated; the ground normal is the mean of the normals of two wheel triangles, and the bank is its slope across the road's heading.
    HOW: the averages go through CourseBlend so that they pass the lap line; the normal is turned by the road's heading before its slope is taken.
    WAITS: no
-   entry: p (car, wheels fitted); exit: p body fields from courseT to surface written */
+   entry: p (car, wheels fitted); exit: p body fields from courseT to surface written
+   Remaining difference: 56 of 356 words: f20 and f21 (the axle weight and 1.0) are handed out
+   as in retail but the interpolations of the edges are paired differently: retail finishes the
+   hi edge before it subtracts for the lo edge, here both run together. */
 extern "C" void FitBodyToRoad(CarPhys *p)
 {
     Vec3 d1;
@@ -2504,7 +2535,9 @@ extern "C" void FitBodyToRoad(CarPhys *p)
    WHAT IT DOES: The run-off form of FitBodyToRoad: the course and lateral positions are the axle averages of the wheels', the height and the surface come from the run-off polygon under the body, the road's edges, edge strip, section and heading are taken at the course position, the bank is zero and the ground normal is that of the wheels' two diagonals.
    HOW: a surface of -1 (no polygon) keeps the old surface; the height is taken when the car has a surface at all.
    WAITS: no
-   entry: p (car, wheels fitted); exit: p body fields from courseT to surface written */
+   entry: p (car, wheels fitted); exit: p body fields from courseT to surface written
+   Remaining difference: 48 of 292 words: f20 and f21 (the axle weight and 0.5) are swapped, and
+   the edge interpolations are paired as in FitBodyToRoad. */
 extern "C" void FitBodyToPolygons(CarPhys *p)
 {
     Vec4 pt;
@@ -2602,7 +2635,10 @@ extern "C" void FitBodyToPolygons(CarPhys *p)
    WHAT IT DOES: Puts the body on the ground at its own position, without the wheels: takes the road's edges, the edge strip, the section and the road's heading at the course position, adds the strip's height, takes the normal of the polygon the body already has (straight up when it has none), then looks up the polygon and the surface under the body again.
    HOW: the second query point is the body's height turned by its heading and moved to its position; the road's set or the run-off's by the car's mode.
    WAITS: no
-   entry: p (car, courseT and polyId set); exit: p body fields from edgeHi to surface written */
+   entry: p (car, courseT and polyId set); exit: p body fields from edgeHi to surface written
+   Remaining difference: the edge interpolations are paired as in FitBodyToRoad, which moves
+   most words of the first half; the entry forms the map manager's address in a1 where retail
+   uses v0. Size as retail. */
 extern "C" void FitBodyAtPoint(CarPhys *p)
 {
     Vec4 pt;
@@ -2701,7 +2737,9 @@ extern "C" void FitBodyAtPoint(CarPhys *p)
    WHAT IT DOES: Puts the body on the road at its own position: takes the road's edges, the edge strip, the section and the road's heading at the course position, adds the strip's height, and gets the ground normal from the road's height at two points 400 units away.
    HOW: the two probes lie at (+400, -400) and (-400, -400) in x and z; the normal is the cross product of the two vectors from the body to them.
    WAITS: no
-   entry: p (car, courseT set); exit: p body fields from edgeHi to normal written, the probe moved */
+   entry: p (car, courseT set); exit: p body fields from edgeHi to normal written, the probe moved
+   Remaining difference: the edge interpolations are paired as in FitBodyToRoad, which moves
+   most words after them. Size as retail. */
 extern "C" void FitBodyByProbes(CarPhys *p)
 {
     RoadPoint *list = g_mapManager.Areas()->points;
@@ -2779,7 +2817,10 @@ extern "C" void FitBodyByProbes(CarPhys *p)
    WHAT IT DOES: Puts a car that knows its last road position back on the ground: projects its position onto the course from there, locates and projects the four wheels, finds the polygon and the height under the body and under each wheel (on the road's set, else on the run-off's), fits the wheels and the body to them, and measures the step from the last frame.
    HOW: the set found for the body is the one the wheels try first; a wheel outside it takes the run-off's.
    WAITS: no
-   entry: p (car, position, heading and roadCourse set); exit: p body and wheel fields written */
+   entry: p (car, position, heading and roadCourse set); exit: p body and wheel fields written
+   Remaining difference: 115 of 185 words, size as retail: s7 and s8 are swapped, the wheel
+   loop's counter and the address of the query point are in s6 and s7 where retail has s5 and
+   s6, and the copies of the old course values at the entry are loaded in another order. */
 extern "C" void CarPhysPlaceNearCourse(CarPhys *p)
 {
     Vec4 pt;
@@ -3186,7 +3227,9 @@ extern "C" void GroupStepBlendOffRoad(CarPhys *p)
 
 /* @draft 0x0aa204 us FindRoadPointBetween
    WHAT IT DOES: Finds the course segment under the point pos between the course points lo and hi by bisection: tests the side of the middle point's heading line and recurses into the half that holds pos until the two points are neighbours, returning the lower point of the segment.
-   Remaining difference: stack slot numbering only (retail: wrap temporary 16, the copy of lo 20, lo 24, hi 28, then the angle and m); the instructions are otherwise retail's. Not a by-value, by-reference or pointer form of the distance helper, nor a 16-byte probe vector, nor CourseWrap taking a const reference (no slot moves). Retail's order (wrap param before the distance copy, then lo, hi) means the wrap temporary exists before its argument is expanded. */
+   Remaining difference: one instruction: retail sets a1 to the copy of lo (sp+24) and at once
+   again to sp+40, the argument of the second course difference; here only the second is there,
+   so all that follows is one word early and a nop is added later. The stack slots are retail's. */
 extern "C" int FindRoadPointBetween(const float *pos, int lo, int hi)
 {
     int m = CourseWrap((CourseDiff(lo, hi) >> 1) + hi);
@@ -3205,7 +3248,9 @@ extern "C" int FindRoadPointBetween(const float *pos, int lo, int hi)
    WHAT IT DOES: Tracks the probe point (probeX, probeZ) along the course segments: finds the segment from the stored one (searching the whole ring the first time, by course position), steps forward or back to the segment that holds the point, projects the point onto it (a straight or a curve), and stores the course position, its fraction and the signed distance from the course line.
    HOW: a point is past a segment's start when the vector from the start to it points along the segment's direction; on a curve the point is moved along the line through the centre onto the segment's line, on a straight along the segment's cross direction. The 2D vectors go through by-value helpers, whose copies fix retail's stack slots.
    WAITS: no
-   entry: p (car, probeX, probeZ, probeSegment); exit: probeSegment, probeCourse, probeFrac and probeLateral */
+   entry: p (car, probeX, probeZ, probeSegment); exit: probeSegment, probeCourse, probeFrac and probeLateral
+   Remaining difference: 2008 bytes against 2080 and a frame of 256 against 272: one 2D vector
+   local or two are still missing; the slots below them follow retail's order. */
 extern "C" void FollowProbeSegment(CarPhys *p)
 {
     RoadSegment *segs = g_mapManager.areas.segments;
@@ -3297,7 +3342,9 @@ extern "C" void FollowProbeSegment(CarPhys *p)
    WHAT IT DOES: Finds the course point to start the wheel searches from when the car may have moved far: steps from the car's segment to the one that holds its position, takes the course point in the middle of that segment, walks segment by segment to the side the car is on until the middle point is past it, and bisects between the last two.
    HOW: at most 20 segments either way for the first step, then the whole ring; the side test is CourseSide; probeStart is the middle point itself when no segment is past the car.
    WAITS: no
-   entry: p (car, position and segment); exit: p->probeStart */
+   entry: p (car, position and segment); exit: p->probeStart
+   Remaining difference: 1420 bytes against 1448 and a frame of 224 against 208: one 16-byte
+   local too many here, which shifts the saved registers. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();

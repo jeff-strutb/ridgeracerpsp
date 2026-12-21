@@ -73,7 +73,9 @@ static inline void SetRotation(Mat34 &m, const Vec4 &rot)
    HOW: the angles are passed by value (a copy in the callee's frame); each rotation takes the
    negated angle, wrapped; one result vector serves both products.
    WAITS: no
-   entry: the two results, the angles; exit: none */
+   entry: the two results, the angles; exit: none
+   Remaining difference: 7 of 94 words: in the first copy of the result to *forward retail loads
+   and stores x ahead of w's store (96, 100, 104 after 108), here x comes last. */
 extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
 {
     Mat34 m;
@@ -95,7 +97,9 @@ extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
    HOW: both vectors are passed by value; the level part is sqrt(1 - y * y) of the forward
    vector as given, which its callers pass at unit length.
    WAITS: no
-   entry: forward, up, the angles to set; exit: rot set, its fourth word zero */
+   entry: forward, up, the angles to set; exit: rot set, its fourth word zero
+   Remaining difference: 584 bytes against 592: retail saves f21 as well as f20 (the unit
+   forward vector's y, kept across the last square root call); here only f20 is saved. */
 extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
 {
     float one = 1.0f;
@@ -127,7 +131,9 @@ extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
    HOW: the angles and the step are passed by value; the arm with the products is the
    unlikely one to the compiler, so it stands after the function's end.
    WAITS: no
-   entry: rot, the result, the step; exit: out set */
+   entry: rot, the result, the step; exit: out set
+   Remaining difference: 10 of 312 words, all in the five copies of a product into a vector:
+   retail loads the third word before it stores the second, here the two are swapped. */
 extern "C" void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn)
 {
     Mat34 step, body;
