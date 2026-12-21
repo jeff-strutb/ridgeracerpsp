@@ -409,56 +409,167 @@ extern "C" void RidgeCarUpdateAll(void *c)
     RidgeCarCalcHeading(c);
 }
 
+/* A position or direction read from the physics record and turned to the course's axes. */
+struct Rcb01Vec {
+    float x, y, z, w;
+    void FlipYZ()
+    {
+        float ny = -y;
+        float nz = -z;
+        y = ny;
+        z = nz;
+        w = 1.0f;
+    }
+};
+
+/* The fields of the car's spec, physics record and wheels the course step uses. */
+struct Rcb01Spec {
+    int kind;
+    int drive;                  /* bit 0 = wheels 2 and 3, bit 1 = wheels 0 and 1 */
+};
+struct Rcb01Phys {
+    Rcb01Vec pos;
+    char gap0[412];
+    int segment;                /* road segment under the car */
+    int prevSegment;
+    int segmentMoved;
+    float roadMetres;           /* place within the segment */
+    float sideMetres;
+    float segmentShare;         /* 0 to 1 within the segment */
+    int cleared[2];              /* set to 0 each step; no reader known */
+    char gap1[12];
+    int distance;               /* 102 per segment from the start line */
+    float roadMetresCopy;
+    int courseHundredths;
+    int distanceHundredths;
+    int prevDistanceHundredths;
+    int odometer;
+    int odometerDistance;
+    char gap2[76];
+    float matBody[12];
+    char gap3[272];
+    Rcb01Vec groundNormal;
+    char gap4[56];
+    short frontDown;            /* wheels 0 and 1 both touch the ground */
+    short rearDown;             /* wheels 2 and 3 */
+    int drivenDown;             /* a driven pair touches the ground */
+    char gap5[124];
+    float courseRate;           /* segments a second */
+    Rcb01Spec *spec;
+};
+struct Rcb01Wheel {
+    char gap0[128];
+    int contact;
+    char gap1[236];
+};
+struct Rcb01Car {
+    char gap0[2144];
+    float course;               /* the course coordinate: segment and share */
+    float side;
+    char gap1[60];
+    int startOffset;            /* negative behind the start line */
+    char gap2[40];
+    float prevCourse;
+    char gap3[3532];
+    Rcb01Phys ph;
+    char gap4[1164];
+    Rcb01Wheel wheel[4];
+};
+
+/* The start of the course areas object. */
+struct Rcb01Course {
+    void *road;
+    void *sections;
+    int segments;
+};
+
+/* The fields the drift and nitro values are read into. */
+struct Rcb01DriftCar {
+    char gap0[92];
+    char *record;               /* the car's key in the database */
+    char gap1[9600];
+    int driftType;
+    int grade;
+    int nitroFreq;
+    int nitroTrigger;
+    char gap2[12];
+    float corneringLossRatio;
+};
+
+/* A cell of the car table. */
+static inline char *Rcb01CarCell(const char *field, const DbRec &r)
+{
+    return f_0368e8(&g_carDataBase, field, r.p, 0, 0);
+}
+
+/* An angle that is zero until it is set. The zero goes through Put's parameter, so it is one
+   value for the loop over an array of them and for a later comparison with 0. */
+struct Rcb01Angle {
+    FloatBits v;
+    Rcb01Angle() { Put(0.0f); }
+    void Put(float x) { v.f = x; }
+};
+
+/* Three angles and the order they are applied in, for EulerToQuatDup. */
+struct Rcb01Rot {
+    Rcb01Angle a[3];
+    long order;
+    Rcb01Rot(Angle x, Angle y, Angle z, long n)
+    {
+        a[0].v = x.v;
+        a[1].v = y.v;
+        a[2].v = z.v;
+        order = n;
+    }
+};
+
 /* @draft 0x0b6e44 us RidgeCarCalcBodyMatrix
-   WHAT IT DOES: Builds the body matrix at +576 of the physics record: the heading angle (the
-   negated angle of the record's +904 and -+900) and the pitch angle (of +896 against the
-   length of +900 and +904) rotate an identity matrix. Then combines the wheel contact
-   halfwords of the sub-object at +8064 into +968 and +970 of the record, and sets +972 when
-   the spec's flag bits ask for a contact that is present, clears +452 and +456, and splits
-   the course coordinate at +2144 into its fraction (+448, scaled into +440, +476 and +484)
-   and stores the lateral coordinate scaled at +444, the progress over a 60th at +1100 and
-   the coordinate times 100 truncated at +480.
-   Remaining difference (65 of 147 words, 588 bytes against 584): the angle and matrix half
-   matches; s2/s3 are swapped between the car and the +8064 pointer, retail loads all four
-   contact halfwords in one group before the first test, and it clears +452 once, after the
-   join, where this build has the store in both arms. The closing float block follows. */
+   WHAT IT DOES: Builds the body matrix of the physics record from the ground's normal: the
+   pitch (the negated angle of z and -y) and the roll (of x against the length of y and z)
+   rotate an identity matrix. Then notes which axles stand on the ground (both wheels of a
+   pair) and whether a driven one does, clears two words (+452, +456), and splits the course
+   coordinate into the share of its segment and metres (1.024 a segment), with the distance and
+   the coordinate in hundredths and the speed along the course in segments a second.
+   HOW: an axle's flag is the and of its two wheels' contact words, kept as a short.
+   WAITS: no
+   entry: c = the car; exit: nothing */
 extern "C" void RidgeCarCalcBodyMatrix(void *cp)
 {
-    char *c = (char *)cp;
-    char *ph = c + 5792;
-    char *sc = c + 8064;
+    Rcb01Car *c = (Rcb01Car *)cp;
+    Rcb01Wheel *wheel = c->wheel;
+    Rcb01Phys *ph = &c->ph;
+
     Rot3 r(0.0f, 0.0f, 0.0f);
-    r.a[0] = Angle(-Atan2Poly(FLT(ph, 904), -FLT(ph, 900)));
-    float len = sqrtf(FLT(ph, 900) * FLT(ph, 900) + FLT(ph, 904) * FLT(ph, 904));
-    r.a[2] = Angle(Atan2Poly(FLT(ph, 896), len));
-    char *m = ph + 576;
+    r.a[0] = Angle(-Atan2Poly(ph->groundNormal.z, -ph->groundNormal.y));
+    float len = sqrtf(ph->groundNormal.y * ph->groundNormal.y + ph->groundNormal.z * ph->groundNormal.z);
+    r.a[2] = Angle(Atan2Poly(ph->groundNormal.x, len));
+    float *m = ph->matBody;
     _ZN5Mat3411SetIdentityEv(m);
     _ZN5Mat3411RotatePlaneE5Angleii(m, r.a[2].v, 0, 1);
     _ZN5Mat3411RotatePlaneE5Angleii(m, r.a[0].v, 1, 2);
-    INT(ph, 972) = 0;
-    SHT(ph, 968) = USH(sc, 128) & USH(sc, 496);
-    SHT(ph, 970) = USH(sc, 864) & USH(sc, 1232);
-    if (INT(*(char **)(ph + 1104), 4) & 1) {
-        if (SHT(ph, 970) != 0)
-            INT(ph, 972) = 1;
-    }
-    if (INT(*(char **)(ph + 1104), 4) & 2) {
-        if (SHT(ph, 968) != 0)
-            INT(ph, 972) = 1;
-    }
-    INT(ph, 452) = 0;
-    INT(ph, 456) = 0;
-    float x = FLT(c, 2144);
-    float fr = x - (float)(int)x;
-    INT(ph, 488) = INT(ph, 484);
-    FLT(ph, 448) = fr;
-    float f = fr * 1.024f;
-    FLT(ph, 440) = f;
-    FLT(ph, 476) = f;
-    FLT(ph, 444) = FLT(c, 2148) * 1.024f;
-    INT(ph, 484) = INT(ph, 472) + (int)(f * 100.0f);
-    FLT(ph, 1100) = (FLT(c, 2144) - FLT(c, 2256)) / 0.016666668f;
-    INT(ph, 480) = (int)(FLT(c, 2144) * 100.0f);
+
+    /* The axles on the ground. */
+    ph->drivenDown = 0;
+    ph->frontDown = wheel[0].contact & wheel[1].contact;
+    ph->rearDown = wheel[2].contact & wheel[3].contact;
+    if ((ph->spec->drive & 1) && ph->rearDown != 0)
+        ph->drivenDown = 1;
+    if ((ph->spec->drive & 2) && ph->frontDown != 0)
+        ph->drivenDown = 1;
+
+    /* The place on the course. */
+    ph->cleared[0] = 0;
+    ph->cleared[1] = 0;
+    float share = c->course - (float)(int)c->course;
+    ph->prevDistanceHundredths = ph->distanceHundredths;
+    ph->segmentShare = share;
+    float metres = share * 1.024f;
+    ph->roadMetres = metres;
+    ph->roadMetresCopy = metres;
+    ph->sideMetres = c->side * 1.024f;
+    ph->distanceHundredths = ph->distance + (int)(metres * 100.0f);
+    ph->courseRate = (c->course - c->prevCourse) / 0.016666668f;
+    ph->courseHundredths = (int)(c->course * 100.0f);
 }
 
 void operator delete(void *);
@@ -474,45 +585,40 @@ extern "C" void RidgeCarCompleteDestructor(void *p)
 }
 
 /* @draft 0x0b708c us f_0b708c
-   WHAT IT DOES: Builds the heading vector from the physics record (y and z negated, w 1.0),
-   scales it to length 1000, asks the course manager for the road segment, then steps the
-   segment index forward until it matches the stored one, and stores the resulting distance
-   (102 per step, less the manager's word at +8 when the car's word at +2212 is negative) at
-   +496 and +472 of the record before calling RidgeCarCalcBodyMatrix.
-   Remaining difference: 23 of 77 words. Retail's lw v1,5792(a0) reads c through a0 (postreload's copy of s4), so in its pre-sched2 order the c[5792] load preceded a0=&v; here sched1 (-fsched-verbose) has a0=&v ready from t=0 and issues it at t=10 while the memory unit is busy, and ranks the two constant HIGHs above g_mapManager's (retail builds D first); trunc.w.s uses f0 not f1 (local-alloc). */
+   WHAT IT DOES: Finds the car's road segment and its distance from the start line: turns the
+   record's position to the course's axes in millimetres, asks the course areas for the segment
+   at it, walks the course from segment 0 to that segment at 102 a step (less a whole lap when
+   the car stands behind the line), clears the odometer and builds the body matrix.
+   HOW: the position is a copy of the record's vector, turned in place.
+   WAITS: no
+   entry: c = the car; exit: nothing */
 extern "C" void f_0b708c(void *cp)
 {
-    char *c = (char *)cp;
-    char *ph = c + 5792;
+    Rcb01Car *c = (Rcb01Car *)cp;
+    Rcb01Phys *ph = &c->ph;
     MapMgr *mp = &g_mapManager;
-    char *mm = mp->areas;
-    int dist = 0;
-    int j = 0;
-    FloatBits v[4];
-    float o[2];
-    v[2].i = INT(ph, 8);
-    v[1].i = INT(ph, 4);
-    v[2].f = -v[2].f;
-    v[1].f = -v[1].f;
-    v[0].i = INT(c, 5792);
-    v[3].f = 1.0f;
-    Vec3ScaleSelf(v, 1000.0f);
-    CourseAreas8f_0e2f9c(mm, v[0].f, v[2].f, INT(ph, 428), &o[0], &o[1]);
-    int idx = CourseAreas8f_0e2690(mm, (int)o[1]);
-    INT(ph, 428) = idx;
-    INT(ph, 432) = idx;
+    Rcb01Course *course = (Rcb01Course *)mp->areas;
+    int distance = 0;
+    int segment = 0;
+    Rcb01Vec v = ph->pos;
+    float side;
+    float along;
+
+    v.FlipYZ();
+    Vec3ScaleSelf(&v, 1000.0f);
+    CourseAreas8f_0e2f9c(course, v.x, v.z, ph->segment, &side, &along);
+    ph->segment = ph->prevSegment = CourseAreas8f_0e2690(course, (int)along);
     for (;;) {
-        dist += 102;
-        if (INT(ph, 428) == j)
+        distance += 102;
+        if (ph->segment == segment)
             break;
-        j++;
-        j = CourseAreas8f_0e2690(mm, j);
+        segment++;
+        segment = CourseAreas8f_0e2690(course, segment);
     }
-    if (INT(c, 2212) < 0)
-        dist -= INT(mm, 8) * 102;
-    INT(ph, 472) = dist;
-    INT(ph, 496) = dist;
-    INT(ph, 492) = 0;
+    if (c->startOffset < 0)
+        distance -= course->segments * 102;
+    ph->distance = ph->odometerDistance = distance;
+    ph->odometer = 0;
     RidgeCarCalcBodyMatrix(c);
 }
 
@@ -987,9 +1093,10 @@ static const float s_surfaceDrag[7] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.2f
    HOW: working vectors live in the body record (g_bodyRecord). The step's two clamps of the
    weight shift both write the z part, from the x part, so the first is lost; retail does the
    same.
-   Remaining difference (458 of 784 words, same size): the opening zero stores of +6032 come
-   in another order, the count of wheels 4 is held in s3 across the first block in retail and
-   made at its use here, and the registers of the surface loop and the torque part differ. */
+   The counter of the first two loops is one variable: its value after the wheel loop, 4, stays
+   in the counter's register (s3) and serves the test of the wheels on the ground.
+   WAITS: no
+   entry: c = the car, the second argument is not used; exit: nothing */
 extern "C" void RidgeCarCalcMotion(void *cp, int unused)
 {
     RaceCar *c = (RaceCar *)cp;
@@ -1000,6 +1107,7 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
     V4f sum;
     V4f r;
     IVec4 n;
+    int i;
 
     Vec3TransformM100(&t, &ph->body, &ph->vel);
     g->local = t;
@@ -1025,7 +1133,7 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
     Vec3ScaleInl(&t, &g->step, (float)ph->wheelsDown);
     ph->force = t;
     g->sum.Set(0.0f, 0.0f, 0.0f, 0.0f);
-    for (int i = 0; i < 4; i++)
+    for (i = 0; i < 4; i++)
         Vec3AddSelf(&g->sum, &w->wheel[i].load);
     Vec3ScaleInl(&t, &g->sum, c->invMass);
     g->step = t;
@@ -1064,7 +1172,7 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
         g->dragSpeed = g->dragSpeed < 1.0f ? g->dragSpeed : 1.0f;
         g->drag = g->dragSpeed * 0.196f;
         if (10.0f < ph->speed) {
-            for (int i = 0; i < 4; i++) {
+            for (i = 0; i < 4; i++) {
                 int kind = w->wheel[i].surface;
                 if (kind > 0 && w->wheel[i].contact != 0)
                     g->drag += s_surfaceDrag[kind - 1] * 9.8f * g->dragSpeed;
@@ -1143,8 +1251,8 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
     ph->torque.Set(0.0f, 0.0f, 0.0f, 1.0f);
     t.Set(0.0f, 0.0f, 0.0f, 0.0f);
     sum.Set(0.0f, 0.0f, 0.0f, 0.0f);
-    for (int i = 0; i < 4; i++) {
-        Vec3CrossInl(&r, &w->wheel[i].load, &w->wheel[i].mount);
+    for (int k = 0; k < 4; k++) {
+        Vec3CrossInl(&r, &w->wheel[k].load, &w->wheel[k].mount);
         t = r;
         Vec3AddSelf(&sum, &t);
     }
@@ -2057,9 +2165,10 @@ extern "C" void RidgeCarOpenDriveGate(void *c)
    position, the orientation quaternion, velocity, acceleration, angular acceleration and angular
    velocity in the drawn car's axes and millimetres, the speed, the four wheel heights and the
    height over the ground.
-   Remaining difference (385 of 418 words, same size): retail also saves f22, writes the
-   gear, the meter's engine speed, the kept gear and the meter's gear in that order (here the
-   meter's two first), and lays the later blocks out in another order. */
+   HOW: the gear and the engine speed are chained assignments that end at the car's own field.
+   The zero of the angle triple and of the last comparison is one value (f22), see Rcb01Angle.
+   WAITS: no
+   entry: c = the car; exit: nothing */
 extern "C" void RidgeCarPublishState(void *cp)
 {
     RaceCar *c = (RaceCar *)cp;
@@ -2070,15 +2179,9 @@ extern "C" void RidgeCarPublishState(void *cp)
 
     c->wheelSpin = w->spin;
     unsigned int input = c->input;
-    int gear = f->gear + 1;
-    float rpm = f->rpm;
-    c->gear = gear;
-    c->rpm = rpm;
-    c->keptRpm = rpm;
-    c->meterRpm = rpm;
-    c->keptGear = gear;
+    c->gear = c->meterGear = c->keptGear = f->gear + 1;
+    c->rpm = c->meterRpm = c->keptRpm = f->rpm;
     c->meterRpmRate = f->rpmRate;
-    c->meterGear = gear;
     c->brake = (float)((input >> 8) & 7) / 7.0f;
     c->throttle = (float)((input >> 11) & 7) / 7.0f;
     c->boostShare = (c->boostLevel - 1.0f) * c->boostFallGain;
@@ -2102,13 +2205,11 @@ extern "C" void RidgeCarPublishState(void *cp)
         c->boostGauge[slot] = hold < 100.0f ? hold : 100.0f;
     } else {
         c->boostGauge[slot] = charge < 100.0f ? charge : 100.0f;
-        charge = charge - 100.0f;
-        charge = 0.0f < charge ? charge : 0.0f;
+        charge = 0.0f < charge - 100.0f ? charge - 100.0f : 0.0f;
     }
     slot = (slot + 1) % 3;
     c->boostGauge[slot] = charge < 100.0f ? charge : 100.0f;
-    float rest = charge - 100.0f;
-    rest = 0.0f < rest ? rest : 0.0f;
+    float rest = 0.0f < charge - 100.0f ? charge - 100.0f : 0.0f;
     slot = (slot + 1) % 3;
     c->boostGauge[slot] = rest < 100.0f ? rest : 100.0f;
 
@@ -2121,7 +2222,7 @@ extern "C" void RidgeCarPublishState(void *cp)
         c->boostState = c->nitroState;
         if (ph->wrongWay == 1) {
             c->wrongWayFrames++;
-            if (c->ph.computerDriven == 0 && c->wrongWayFrames > 300)
+            if (ph->computerDriven == 0 && c->wrongWayFrames > 300)
                 c->wrongWay = 1;
         } else {
             c->wrongWay = 0;
@@ -2135,7 +2236,7 @@ extern "C" void RidgeCarPublishState(void *cp)
     FlipYZ(c->pos);
     Vec3ScaleSelf(&c->pos, 1000.0f);
     V4f q;
-    Rot3 r(Angle(-ph->rot.a[0].v.f), ph->rot.a[1], ph->rot.a[2], 4);
+    Rcb01Rot r(Angle(-ph->rot.a[0].v.f), ph->rot.a[1], ph->rot.a[2], 4);
     EulerToQuatDup(&q, &r);
     c->rot = q;
     c->vel = c->frameVel;

@@ -73,17 +73,20 @@ static inline void PutColour(unsigned char *d, unsigned int c)
    otherwise the lamps' levels are their brightness scaled by how far the car is in front of
    the viewer (full up to 10000 units, fading out from 10000 to 100000, off when behind or when
    the car is hidden) and by which way it faces (front lamps when facing the viewer, rear lamps
-   when facing away), and the matrix is kept. Returns the end of the GE list.
-   Remaining difference: 1336 of 1320 bytes, 150 of 334 words; the cause was not looked for. */
+   when facing away), and the matrix is kept.
+   HOW: the eight steps are a ring walked backwards from the one before the current; the vertices
+   go to a 256-byte buffer of the frame, 32 bytes a step, and each strip is four GE commands.
+   WAITS: no
+   entry: the car's light table, its matrix in the view or 0, whether it is visible, the end of
+   the GE list; exit: the new end of the list */
 unsigned int *DrawLightTrails(LightTable *t, const Mat *m, signed char visible, unsigned int *p)
 {
     LightStep *s;
-    unsigned int i;
 
     if (t->lamps == 0)
         return p;
     const LampDesc *d = t->lamps->lamp;
-    for (i = 0; i < t->lamps->count; i++, d++) {
+    for (unsigned int i = 0; i < t->lamps->count; i++, d++) {
         TrailVertex *v, *buf;
         unsigned int alpha;
         int n, j;
@@ -136,46 +139,47 @@ unsigned int *DrawLightTrails(LightTable *t, const Mat *m, signed char visible, 
 
     s = &t->step[t->phase / 2];
     if (m == 0) {
-        for (i = 0; i < 6; i++)
+        for (int i = 0; i < 6; i++)
             s->level[i] = 0;
         s->empty = 1;
         return p;
     }
-    {
-        float k = 0.0f;
-        float front, back;
 
-        if (visible) {
-            float z = m->m[14];
-            if (!(0.0f < z)) {
-                if (-10000.0f < z)
-                    k = 1.0f;
-                else if (-100000.0f < z)
-                    k = (z + 100000.0f) / 90000.0f;
-            }
+    float k = 0.0f;
+    if (visible) {
+        float z = m->m[14];
+        if (!(0.0f < z)) {
+            if (-10000.0f < z)
+                k = 1.0f;
+            else if (-100000.0f < z)
+                k = (z + 100000.0f) / 90000.0f;
         }
-        if (0.0f < k && k <= 1.0f) {
-            front = 0.0f;
-            back = -m->m[10];
-            if (0.0f < m->m[10]) {
-                back = front;
-                front = m->m[10];
-            }
-            front *= k;
-            back *= k;
-            s->level[0] = (unsigned int)(t->bright[0] * front) & 0xff;
-            s->level[1] = (unsigned int)(t->bright[1] * front) & 0xff;
-            s->level[2] = (unsigned int)(t->bright[2] * front) & 0xff;
-            s->level[3] = (unsigned int)(t->bright[3] * front) & 0xff;
-            s->level[4] = (unsigned int)(t->bright[4] * back) & 0xff;
-            s->level[5] = (unsigned int)(t->bright[5] * back) & 0xff;
-        } else {
-            for (i = 0; i < 6; i++)
-                s->level[i] = 0;
-        }
-        s->m = *m;
-        s->empty = 0;
     }
+    if (0.0f < k && k <= 1.0f) {
+        float front, back;
+        float facing = m->m[10];
+
+        if (0.0f < facing) {
+            back = 0.0f;
+            front = facing;
+        } else {
+            front = 0.0f;
+            back = -facing;
+        }
+        front *= k;
+        back *= k;
+        s->level[0] = (unsigned int)(t->bright[0] * front) & 0xff;
+        s->level[1] = (unsigned int)(t->bright[1] * front) & 0xff;
+        s->level[2] = (unsigned int)(t->bright[2] * front) & 0xff;
+        s->level[3] = (unsigned int)(t->bright[3] * front) & 0xff;
+        s->level[4] = (unsigned int)(t->bright[4] * back) & 0xff;
+        s->level[5] = (unsigned int)(t->bright[5] * back) & 0xff;
+    } else {
+        for (int i = 0; i < 6; i++)
+            s->level[i] = 0;
+    }
+    s->m = *m;
+    s->empty = 0;
     return p;
 }
 

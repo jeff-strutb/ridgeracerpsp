@@ -482,12 +482,18 @@ void CCarBufferPSP::SetColourBytes(const char *c)
    WHAT IT DOES: Resets the car's state: no record, the identity orientation at the origin, the
    wheels at (+-1000, 300, +-1000) with zero angles, and the wheel matrices from the current
    view matrix and the identity.
-   Remaining difference: 1732 of 1736 bytes, 184 of 434 words (260 before Vec4 was made
-   an array and the fields their real types); the cause was not looked for. */
+   HOW: clears the fields in order, then sets the up vector, the two sets of wheel positions and
+   the two sets of wheel angles, and fills the nine matrices of each set from one local. The
+   empty name, the identity orientation and the two matrices are locals of the whole function:
+   their stack slots (0, 16, 32, 96) come before those of the wheel angles (160 on).
+   WAITS: no
+   entry: this; exit: nothing */
 void CCarBufferPSP::Reset()
 {
     CarName n;
-    int i;
+    Quat q(0, 0, 0, 1.0f);
+    Mat view;
+    Mat43p id;
 
     active = 0;
     carType = 0;
@@ -504,14 +510,14 @@ void CCarBufferPSP::Reset()
     m108[5] = 0;
     m108[6] = 0;
     m108[7] = 0;
+    rot = q;
+    pos.Set(0, 0, 0);
     m124 = 0;
     m128 = 0;
     randomValue = 0;
-    pos.Set(0, 0, 0);
     m160.Set(0, 0, 0);
     m176.Set(0, 0, 0);
     m192 = 0;
-    rot = Quat(0, 0, 0, 1.0f);
     m224.Set(0, 0, 0);
     up.Set(0, 0, 0);
     m1764 = 1000000.0f;
@@ -526,12 +532,12 @@ void CCarBufferPSP::Reset()
     m1784 = 0;
     m1788 = 0;
     m1792 = 0;
+    m1816 = 1;
     m1796 = 0;
     m1800 = 0;
     m1804 = 0;
     m1808 = 0;
     m1812 = 0;
-    m1816 = 1;
     m1820 = 0;
     m1824 = 0;
     m1828 = 0;
@@ -557,7 +563,7 @@ void CCarBufferPSP::Reset()
     m1976 = 0;
     m1980 = 0;
     m1984 = 0;
-    for (i = 0; i < 4; i++) {
+    for (int i = 0; i < 4; i++) {
         m320[i].v[0] = 0;
         m320[i].v[1] = 0;
         m320[i].v[2] = 0;
@@ -604,13 +610,11 @@ void CCarBufferPSP::Reset()
     m1736 = 0;
     m1740 = 0;
     SetIdentityTransform();
-    Mat view;
     StoreTransform((Matrix *)&view);
-    for (i = 0; i < 9; i++)
+    for (int i = 0; i < 9; i++)
         m576[i] = view;
-    Mat43p id;
     id.f_0a2db0();
-    for (i = 0; i < 9; i++)
+    for (int i = 0; i < 9; i++)
         m1152[i] = *(Mat *)&id;
 }
 
@@ -618,8 +622,11 @@ void CCarBufferPSP::Reset()
    WHAT IT DOES: Sets the car up: its type, record, orientation and position, with the
    velocities and the other motion values cleared, reads its effect type from the database and
    sets up its wheel effects.
-   Remaining difference: 61 of 149 words, from +0x20 (95 before Vec4 was made an
-   array); the cause was not looked for. */
+   HOW: copies the arguments in, clears the motion fields, fetches the record's "EffectType"
+   cell first and then copies it to the shared cell buffer, whose first byte is the type.
+   WAITS: no
+   entry: the car type, the second id, the record's name, the random value, the orientation and
+   the position; exit: nothing */
 void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
 {
     carType = type;
@@ -661,9 +668,10 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1964 = 0;
     m1956 = 0;
     m1960 = 0;
-    memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("EffectType", name.rec, 0, 0), s_cellSizeByte);
+    char *cell = ((DB::CDataBase *)&g_carDataBase)->Get("EffectType", name.rec, 0, 0);
+    memcpy(g_cellValue, cell, s_cellSizeByte);
     hit = 0;
-    m2124 = g_cellValue[0];
+    m2124 = rec_byte();
     ResetWheelEffects(this);
 }
 
