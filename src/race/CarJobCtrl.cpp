@@ -64,8 +64,8 @@ struct Vec4 {
    other cars. */
 struct CCar {
     virtual ~CCar();
-    virtual void v1();
-    virtual void v2();
+    virtual void Start();
+    virtual void StepCar();
     virtual void v3();
     virtual void v4();
     virtual void v5();
@@ -75,7 +75,7 @@ struct CCar {
     virtual void v9();
     virtual void v10();
     virtual void v11();
-    virtual void f_v13();
+    virtual void Stop();
     virtual void v56();
     virtual int v60();
     virtual void v64();
@@ -97,7 +97,7 @@ struct CCar {
     int linkId;
     char m104[6];
     char name[14];         /* the player's name (net races) */
-    int m124;
+    int replayState;
     char m128[2016];
     float progress;
     char m2148[880];
@@ -210,7 +210,7 @@ void f_0b9e04(void *car, int v);
 void f_0c42ac(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
 }
 extern void *g_bodyRecord;
-extern char D_2456e0[];
+extern char g_bodyRecordStorage[];
 
 /* The rubber banding table of the game (made elsewhere): three rows of curve points, one per
    kind of other car (the first row also keeps the slopes), and more floats and ints as seen
@@ -219,7 +219,7 @@ union Tune {
     float f[64];
     int i[64];
 };
-extern Tune D_240af4;
+extern Tune g_comcarPace;
 
 /* Reads one of the curve points of row j of the table (the row of a car that is not 0, 1 or 2
    is left unread). */
@@ -227,9 +227,9 @@ static inline float Top(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[14]; break;
-    case 1: r = D_240af4.f[41]; break;
-    case 2: r = D_240af4.f[54]; break;
+    case 0: r = g_comcarPace.f[14]; break;
+    case 1: r = g_comcarPace.f[41]; break;
+    case 2: r = g_comcarPace.f[54]; break;
     }
     return r;
 }
@@ -237,9 +237,9 @@ static inline float Hi(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[16]; break;
-    case 1: r = D_240af4.f[43]; break;
-    case 2: r = D_240af4.f[56]; break;
+    case 0: r = g_comcarPace.f[16]; break;
+    case 1: r = g_comcarPace.f[43]; break;
+    case 2: r = g_comcarPace.f[56]; break;
     }
     return r;
 }
@@ -247,9 +247,9 @@ static inline float Lo(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[15]; break;
-    case 1: r = D_240af4.f[42]; break;
-    case 2: r = D_240af4.f[55]; break;
+    case 0: r = g_comcarPace.f[15]; break;
+    case 1: r = g_comcarPace.f[42]; break;
+    case 2: r = g_comcarPace.f[55]; break;
     }
     return r;
 }
@@ -257,9 +257,9 @@ static inline float SlopeUp(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[17]; break;
-    case 1: r = (D_240af4.f[41] - 1.0f) / (D_240af4.f[43] - D_240af4.f[42]); break;
-    case 2: r = (D_240af4.f[54] - 1.0f) / (D_240af4.f[56] - D_240af4.f[55]); break;
+    case 0: r = g_comcarPace.f[17]; break;
+    case 1: r = (g_comcarPace.f[41] - 1.0f) / (g_comcarPace.f[43] - g_comcarPace.f[42]); break;
+    case 2: r = (g_comcarPace.f[54] - 1.0f) / (g_comcarPace.f[56] - g_comcarPace.f[55]); break;
     }
     return r;
 }
@@ -267,9 +267,9 @@ static inline float Bot(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[10]; break;
-    case 1: r = D_240af4.f[38]; break;
-    case 2: r = D_240af4.f[51]; break;
+    case 0: r = g_comcarPace.f[10]; break;
+    case 1: r = g_comcarPace.f[38]; break;
+    case 2: r = g_comcarPace.f[51]; break;
     }
     return r;
 }
@@ -277,9 +277,9 @@ static inline float Lo2(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[11]; break;
-    case 1: r = D_240af4.f[39]; break;
-    case 2: r = D_240af4.f[52]; break;
+    case 0: r = g_comcarPace.f[11]; break;
+    case 1: r = g_comcarPace.f[39]; break;
+    case 2: r = g_comcarPace.f[52]; break;
     }
     return r;
 }
@@ -287,9 +287,9 @@ static inline float Hi2(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[12]; break;
-    case 1: r = D_240af4.f[40]; break;
-    case 2: r = D_240af4.f[53]; break;
+    case 0: r = g_comcarPace.f[12]; break;
+    case 1: r = g_comcarPace.f[40]; break;
+    case 2: r = g_comcarPace.f[53]; break;
     }
     return r;
 }
@@ -297,15 +297,15 @@ static inline float SlopeDown(int j)
 {
     float r;
     switch (j) {
-    case 0: r = D_240af4.f[13]; break;
-    case 1: r = (1.0f - D_240af4.f[38]) / (D_240af4.f[40] - D_240af4.f[39]); break;
-    case 2: r = (1.0f - D_240af4.f[51]) / (D_240af4.f[53] - D_240af4.f[52]); break;
+    case 0: r = g_comcarPace.f[13]; break;
+    case 1: r = (1.0f - g_comcarPace.f[38]) / (g_comcarPace.f[40] - g_comcarPace.f[39]); break;
+    case 2: r = (1.0f - g_comcarPace.f[51]) / (g_comcarPace.f[53] - g_comcarPace.f[52]); break;
     }
     return r;
 }
 
-extern int D_2408f4;
-extern char D_24186d;
+extern int g_stateSendTick;
+extern char g_netRacePacketReady;
 extern char g_gamePacketProc[];
 
 /* A car's state as exchanged between consoles. */
@@ -337,30 +337,30 @@ struct CarState {
         m12 = 0;
         m42 = 1;
     }
-    void f_0849a4(CCar *car);
+    void TakeCar(CCar *car);
 };
 class CNetRacePacket {
 public:
-    void f_083fa8(unsigned int ch, CarState *car, char *b);
+    void SendCarState(unsigned int ch, CarState *car, char *b);
 };
-extern CNetRacePacket D_241804;
+extern CNetRacePacket g_netRacePacket;
 
 extern "C" {
 void ApplyRubberBand(int n, void *me, void *cars);
-void f_0bfe38(CCar *);
-void f_0b9d28(void *car, int a, int b);
-void f_0c3514(int n, CCar *player, CCar *c);
-void f_0c3e34(int n, CCar **cars);
-void f_0c40b4(int n, CCar **cars);
-void f_0c7dc4(int n, CCar **cars);
-void f_0c38f8(int n, CCar *cars, int flag);
+void RidgeMycarReadInput(CCar *);
+void RidgeCarSetReplayState(void *car, int a, int b);
+void StepAndLevelCarGroup(int n, CCar *player, CCar *c);
+void StepCarGroupPhysics(int n, CCar **cars);
+void FinishCarGroupStep(int n, CCar **cars);
+void CollideCars(int n, CCar **cars);
+void SyncRemoteCars(int n, CCar *cars, int flag);
 void _ZN3Car9CRidgeCarC2ERKS0_(void *dst, void *src);
 int RidgeMycarBuildDirections(void *);
 void RidgeCarTrackPeakSpeed(void *);
-void f_0b6dd4(void *);
+void RidgeCarPlaceWheelsUnlessType1(void *);
 extern "C" void _ZN3RRP11CRidgeMycarD1Ev(void *);
 }
-extern char D_1acd08[];
+extern char g_ridgeMycarVtable[];
 
 /* A copy of a car on the stack. The player's car class copies its base class (made elsewhere),
    sets its own vtable, then copies its two members (the copy constructor the compiler writes:
@@ -372,7 +372,7 @@ struct CCarCopy {
     CCarCopy(CCar *c)
     {
         _ZN3Car9CRidgeCarC2ERKS0_(this, c);
-        *(void **)this = D_1acd08;
+        *(void **)this = g_ridgeMycarVtable;
         m10116 = c->m10116;
         m10128 = c->m10128;
     }
@@ -511,26 +511,26 @@ void CCarJobCtrlPSP::Step()
         for (int i = 0; i < myCarCount; i++) {
             if (myCars[i].Active()) {
                 ApplyRubberBand(otherCarCount, myCars, otherCars);
-                f_0bfe38(&myCars[i]);
-                f_0b9d28(&myCars[i], myCars->m124, 0);
-                myCars[i].v2();
+                RidgeMycarReadInput(&myCars[i]);
+                RidgeCarSetReplayState(&myCars[i], myCars->replayState, 0);
+                myCars[i].StepCar();
                 CCar *car = &myCars[i];
                 if (car->type == 0x1001) {
                     int id = car->linkId;
-                    if (++D_2408f4 % 3 == 0) {
+                    if (++g_stateSendTick % 3 == 0) {
                         CCarCopy tmp(car);
                         CCar *list[1];
                         list[0] = (CCar *)&tmp;
-                        f_0c3e34(1, list);
+                        StepCarGroupPhysics(1, list);
                         if (((CCar *)&tmp)->active && RidgeMycarBuildDirections(&tmp))
                             RidgeCarTrackPeakSpeed(&tmp);
-                        f_0c40b4(1, list);
-                        f_0b6dd4(&tmp);
+                        FinishCarGroupStep(1, list);
+                        RidgeCarPlaceWheelsUnlessType1(&tmp);
                         CarState st;
                         st.Init();
-                        st.f_0849a4((CCar *)&tmp);
-                        if (D_24186d == 7)
-                            D_241804.f_083fa8(id, &st, g_gamePacketProc);
+                        st.TakeCar((CCar *)&tmp);
+                        if (g_netRacePacketReady == 7)
+                            g_netRacePacket.SendCarState(id, &st, g_gamePacketProc);
                     }
                 }
             }
@@ -539,13 +539,13 @@ void CCarJobCtrlPSP::Step()
     if (otherCars) {
         for (int i = 0; i < otherCarCount; i++) {
             if (otherCars[i].Active())
-                f_0b9d28(&otherCars[i], myCars->m124, 0);
+                RidgeCarSetReplayState(&otherCars[i], myCars->replayState, 0);
         }
         if (otherCars->type == 0x2002) {
-            f_0c38f8(otherCarCount, otherCars, 0);
-            f_0c3514(otherCarCount, myCars, otherCars);
+            SyncRemoteCars(otherCarCount, otherCars, 0);
+            StepAndLevelCarGroup(otherCarCount, myCars, otherCars);
         } else
-            f_0c3514(otherCarCount, myCars, otherCars);
+            StepAndLevelCarGroup(otherCarCount, myCars, otherCars);
     }
     SortCars();
     if (otherCarCount > 0 && GetMyCar(0)->type == 1) {
@@ -603,28 +603,28 @@ void CCarJobCtrlPSP::Step()
                     else if (d < Hi2(j))
                         f = (d - Hi2(j)) * SlopeDown(j) + 1.0f;
                 }
-                if (0.0f < otherCars[j].boostTime && myCars->m124 != 2) {
+                if (0.0f < otherCars[j].boostTime && myCars->replayState != 2) {
                     otherCars[j].boostTime = otherCars[j].boostTime - 0.016666668f;
                     otherCars[j].speedFactor = f * otherCars[j].boostFactor;
                 } else
                     otherCars[j].speedFactor = f;
             }
         } else {
-            float d = (float)GetOtherCar(D_240af4.i[60])->raceProgress * 0.009765f - (float)GetMyCar(0)->raceProgress * 0.009765f;
+            float d = (float)GetOtherCar(g_comcarPace.i[60])->raceProgress * 0.009765f - (float)GetMyCar(0)->raceProgress * 0.009765f;
             float f = 1.0f;
             if (0.0f < d) {
-                if (D_240af4.f[16] < d)
-                    f = D_240af4.f[14];
-                else if (D_240af4.f[15] < d)
-                    f = (d - D_240af4.f[15]) * D_240af4.f[17] + 1.0f;
+                if (g_comcarPace.f[16] < d)
+                    f = g_comcarPace.f[14];
+                else if (g_comcarPace.f[15] < d)
+                    f = (d - g_comcarPace.f[15]) * g_comcarPace.f[17] + 1.0f;
             } else {
-                if (d < D_240af4.f[11])
-                    f = D_240af4.f[10];
-                else if (d < D_240af4.f[12])
-                    f = (d - D_240af4.f[12]) * D_240af4.f[13] + 1.0f;
+                if (d < g_comcarPace.f[11])
+                    f = g_comcarPace.f[10];
+                else if (d < g_comcarPace.f[12])
+                    f = (d - g_comcarPace.f[12]) * g_comcarPace.f[13] + 1.0f;
             }
             for (int j = 0; j < otherCarCount; j++) {
-                if (0.0f < otherCars[j].boostTime && myCars->m124 != 2) {
+                if (0.0f < otherCars[j].boostTime && myCars->replayState != 2) {
                     otherCars[j].boostTime = otherCars[j].boostTime - 0.016666668f;
                     otherCars[j].speedFactor = f * otherCars[j].boostFactor;
                 } else
@@ -632,9 +632,9 @@ void CCarJobCtrlPSP::Step()
             }
         }
     }
-    f_0c3e34(myCarCount + otherCarCount, allCars);
+    StepCarGroupPhysics(myCarCount + otherCarCount, allCars);
     if (stepFlags & 2) {
-        f_0c7dc4(myCarCount + otherCarCount, allCars);
+        CollideCars(myCarCount + otherCarCount, allCars);
         if (myCars) {
             for (int i = 0; i < myCarCount; i++) {
                 if (myCars[i].Active() && myCars[i].v60())
@@ -660,7 +660,7 @@ void CCarJobCtrlPSP::Step()
                 otherCars[i].v72();
         }
     }
-    f_0c40b4(myCarCount + otherCarCount, allCars);
+    FinishCarGroupStep(myCarCount + otherCarCount, allCars);
     if (myCars) {
         for (int i = 0; i < myCarCount; i++) {
             if (myCars[i].Active())
@@ -674,7 +674,7 @@ void CCarJobCtrlPSP::Step()
         }
     }
     if (myCars->type == 0x1001)
-        f_0c38f8(otherCarCount, otherCars, 1);
+        SyncRemoteCars(otherCarCount, otherCars, 1);
     start = Now() - start;
     stepTime = start;
 }
@@ -686,9 +686,9 @@ void CCarJobCtrlPSP::Shutdown()
 {
     int i;
     for (i = 0; i < myCarCount; i++)
-        myCars[i].f_v13();
+        myCars[i].Stop();
     for (i = 0; i < otherCarCount; i++)
-        otherCars[i].f_v13();
+        otherCars[i].Stop();
     for (i = 0; i < myCarCount; i++)
         CarBufferReleaseModel(&myCars[i]);
     for (i = 0; i < otherCarCount; i++)
@@ -883,7 +883,7 @@ static inline unsigned Rand(int &seed)
 }
 
 extern "C" {
-void f_0c0b3c(void *car, int spec);
+void _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec(void *car, int spec);
 void *GetComCarLine(void);
 }
 extern CCar *g_playerCar;
@@ -954,12 +954,12 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
         RidgeCarLoadPointLists(myCars, r.rec);
     }
     f_0b9e04(myCars, 0);
-    f_0b9d28(myCars, myCars->m124, 0);
-    g_bodyRecord = D_2456e0;
-    myCars->v1();
+    RidgeCarSetReplayState(myCars, myCars->replayState, 0);
+    g_bodyRecord = g_bodyRecordStorage;
+    myCars->Start();
     Pad *line = (Pad *)GetComCarLine();
     for (int i = 0; i < otherCarCount; i++) {
-        f_0c0b3c(&otherCars[i], otherCars[i].m3028);
+        _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec(&otherCars[i], otherCars[i].m3028);
         RidgeCarPlaceAtStart(&otherCars[i]);
         otherCars[i].SetPad(line);
         {
@@ -967,17 +967,17 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
             RidgeCarLoadPointLists(&otherCars[i], r.rec);
         }
         f_0b9e04(&otherCars[i], 0);
-        f_0b9d28(&otherCars[i], otherCars[i].m124, 0);
-        otherCars[i].m9920 = D_240af4.f[44 + i];
-        otherCars[i].boostFactor = D_240af4.f[31 + i];
-        otherCars[i].boostTime = D_240af4.f[18 + i];
-        otherCars[i].v1();
+        RidgeCarSetReplayState(&otherCars[i], otherCars[i].replayState, 0);
+        otherCars[i].m9920 = g_comcarPace.f[44 + i];
+        otherCars[i].boostFactor = g_comcarPace.f[31 + i];
+        otherCars[i].boostTime = g_comcarPace.f[18 + i];
+        otherCars[i].Start();
     }
     /* Each computer car's rival slot (1 to 3): its place in the pace table's list of the three
        rival cars, 0 when it is not one of them (written on every pass that does not match). */
     for (int i = 0; i < otherCarCount; i++) {
         for (int j = 0; j < 3; j++) {
-            if (D_240af4.i[60 + j] == i) {
+            if (g_comcarPace.i[60 + j] == i) {
                 otherCars[i].m9720 = j + 1;
                 break;
             } else
@@ -1041,9 +1041,9 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
         RidgeCarLoadPointLists(myCars, r.rec);
     }
     f_0b9e04(myCars, 0);
-    f_0b9d28(myCars, myCars->m124, 0);
-    g_bodyRecord = D_2456e0;
-    myCars->v1();
+    RidgeCarSetReplayState(myCars, myCars->replayState, 0);
+    g_bodyRecord = g_bodyRecordStorage;
+    myCars->Start();
     if (l->my[1].car) {
         RidgeMycarLoadSpec(&myCars[1], myCars[1].m3028);
         RidgeCarPlaceAtStart(&myCars[1]);
@@ -1054,8 +1054,8 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
             RidgeCarLoadPointLists(&myCars[1], r.rec);
         }
         f_0b9e04(&myCars[1], 0);
-        f_0b9d28(&myCars[1], myCars[1].m124, 0);
-        myCars[1].v1();
+        RidgeCarSetReplayState(&myCars[1], myCars[1].replayState, 0);
+        myCars[1].Start();
         myCars[1].active = 0x8001;
     }
     f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
@@ -1148,12 +1148,12 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
         RidgeCarLoadPointLists(myCars, r.rec);
     }
     f_0b9e04(myCars, 0);
-    f_0b9d28(myCars, myCars->m124, 0);
-    g_bodyRecord = D_2456e0;
-    myCars->v1();
+    RidgeCarSetReplayState(myCars, myCars->replayState, 0);
+    g_bodyRecord = g_bodyRecordStorage;
+    myCars->Start();
     Pad *line = (Pad *)GetComCarLine();
     for (int i = 0; i < otherCarCount; i++) {
-        f_0c0b3c(&otherCars[i], otherCars[i].m3028);
+        _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec(&otherCars[i], otherCars[i].m3028);
         RidgeCarPlaceAtStart(&otherCars[i]);
         otherCars[i].SetPad(line);
         {
@@ -1161,8 +1161,8 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
             RidgeCarLoadPointLists(&otherCars[i], r.rec);
         }
         f_0b9e04(&otherCars[i], 0);
-        f_0b9d28(&otherCars[i], otherCars[i].m124, 0);
-        otherCars[i].v1();
+        RidgeCarSetReplayState(&otherCars[i], otherCars[i].replayState, 0);
+        otherCars[i].Start();
     }
     f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }

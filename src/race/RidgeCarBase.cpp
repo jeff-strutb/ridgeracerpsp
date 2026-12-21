@@ -16,14 +16,14 @@ void f_0bc88c(void *);
 void CarUpdateWheels(void *);
 void RidgeCarCalcOrientation(void *);
 void RidgeCarBookkeeping(void *);
-void f_0b9e0c(void *);
-float f_0bb40c(void *cp, float *v);
+void RidgeCarOpenDriveGate(void *);
+float CarSpeedCurveSetTable(void *cp, float *v);
 void RidgeCarCalcBodyMatrix(void *);
 void RidgeCarCalcCourseZones(void *);
 void RidgeCarCalcHeading(void *);
 void CarPhysicsStep(void *);
 void QuatToEulerDup(void *out, void *m, int axis);
-void f_0bd234(void *o, float a, float b);
+void CarLimitsUpdate(void *o, float a, float b);
 void Vec3ScaleInl(void *out, void *m, float f);
 void *Vec3AddSelf(void *d, void *b);
 float Vec3LengthInl(void *v);
@@ -229,9 +229,9 @@ CRidgeCar::CRidgeCar()
 /* @implements 0x0b6990 us RidgeCarCompleteDestructor
    WHAT IT DOES: Complete object destructor, the same as the base object one. */
 
-/* @implements 0x0b6ab0 us f_0b6ab0
+/* @implements 0x0b6ab0 us RidgeCarStart
    WHAT IT DOES: An empty function. */
-extern "C" void f_0b6ab0(void *c)
+extern "C" void RidgeCarStart(void *c)
 {
     (void)c;
 }
@@ -246,9 +246,9 @@ extern "C" void RidgeCarDeletingDestructor(void *p)
     operator delete(p);
 }
 
-/* @implements 0x0b6ab8 us f_0b6ab8
+/* @implements 0x0b6ab8 us RidgeCarStop
    WHAT IT DOES: An empty function. */
-extern "C" void f_0b6ab8(void *c)
+extern "C" void RidgeCarStop(void *c)
 {
     (void)c;
 }
@@ -356,14 +356,14 @@ extern "C" void RidgeCarApplySteering(void *cp)
     CarBlockApplySteering(c + 8064, a, b, f, d, b, g, a);
 }
 
-/* @implements 0x0b6d58 us f_0b6d58
-   WHAT IT DOES: Passes two of the physics record's floats to f_0bd234 at +7996.
+/* @implements 0x0b6d58 us RidgeCarUpdateLimits
+   WHAT IT DOES: Passes two of the physics record's floats to CarLimitsUpdate at +7996.
    Remaining difference: not yet compared. */
-extern "C" void f_0b6d58(void *cp)
+extern "C" void RidgeCarUpdateLimits(void *cp)
 {
     char *c = (char *)cp;
     char *ph = c + 5792;
-    f_0bd234(c + 7996, FLT(ph, 1096), FLT(ph, 1088));
+    CarLimitsUpdate(c + 7996, FLT(ph, 1096), FLT(ph, 1088));
 }
 
 /* @implements 0x0b6d80 us RidgeCarUpdateBodyMatrix
@@ -387,10 +387,10 @@ extern "C" void RidgeCarUpdateHeading(void *c)
     RidgeCarCalcHeading(c);
 }
 
-/* @implements 0x0b6dd4 us f_0b6dd4
+/* @implements 0x0b6dd4 us RidgeCarPlaceWheelsUnlessType1
    WHAT IT DOES: Calls the car's virtual slot 19 unless the car's state at +128 is 1.
    Remaining difference: not yet compared. */
-extern "C" void f_0b6dd4(void *c)
+extern "C" void RidgeCarPlaceWheelsUnlessType1(void *c)
 {
     if (INT(c, 128) != 1) {
         typedef void (*VFn)(void *);
@@ -1301,7 +1301,7 @@ extern "C" void RidgeCarIntegrate(void *cp)
    the moved flag at +436. Then stores the ground speed at +496 of the global body record,
    the full speed at +1096 of the record and that speed times 3.6 at +1092, the values scaled
    by 3.125 at +7816+96 and +7816+88, and passes the speeds to the sub-objects at +8064
-   (CarBlockApplySteering) and +7996 (f_0bd234).
+   (CarBlockApplySteering) and +7996 (CarLimitsUpdate).
    HOW: the point count is read as volatile, see RidgeCarUpdateCoursePosition. */
 extern "C" void RidgeCarBookkeeping(void *cp)
 {
@@ -1342,7 +1342,7 @@ extern "C" void RidgeCarBookkeeping(void *cp)
     FLT(q, 88) = FLT(ph, 1096) * 3.125f;
     CarBlockApplySteering(c + 8064, FLT(q, 96), FLT(q, 80), FLT(q, 20), FLT(ph, 1136), FLT(ph, 1096),
              FLT(ph, 1108), FLT(ph, 232));
-    f_0bd234(sb, FLT(ph, 1096), FLT(ph, 1088));
+    CarLimitsUpdate(sb, FLT(ph, 1096), FLT(ph, 1088));
 }
 
 /* The car's name in the database and its index. */
@@ -1975,21 +1975,21 @@ extern "C" void RidgeCarTrackPeakSpeed(void *cp)
         FLT(c, 10112) = f1;
 }
 
-/* @draft 0x0b9d28 us f_0b9d28
-   WHAT IT DOES: When the second argument is zero, reads the word at +9912, runs f_0b9e0c
+/* @draft 0x0b9d28 us RidgeCarSetReplayState
+   WHAT IT DOES: When the second argument is zero, reads the word at +9912, runs RidgeCarOpenDriveGate
    when that word is 2 and the first argument is 0, then stores the first argument at +7948
    and +9912 and the old word at +9916. Otherwise stores the old word at +9916 and switches on
-   the first argument: case 0 sets +9912 and +9916 to 2, case 2 runs f_0b9e0c and clears
+   the first argument: case 0 sets +9912 and +9916 to 2, case 2 runs RidgeCarOpenDriveGate and clears
    +9912 when the word is 2, case 4 sets +9912 to 1; then stores the word at +7948.
    Retail's jump table (D_1ac944) has 7 entries, so cases 1, 3, 5 and 6 are listed empty; the old word lives in a2 itself; sched2 reverses independent stores, so the first arm's stores are written 9912, 9916, 7948.
    Remaining difference: one word (the jump table's data now matches since the functions follow address order): the table index shift reads s1 in retail and a1 here. Postreload leaves both uses as s1; the a1 comes from copyprop_hardreg_forward (cprop_registers), which carries s1 == a1 from block 0 into the bounds-check block and on into the dispatch block (each has one predecessor laid out before it). Retail's dispatch block did not inherit that value, so in retail it must have had a second predecessor or an earlier-laid-out source. The .rodata word after the table: retail has RidgeCarLoadDriftValues's "DriftType" strings at 0x1ac900, before the table at 0x1ac944, then the floats; here RidgeCarLoadDriftValues is defined after this function, so its strings land after the table. That is source order in this file, not this function. */
-extern "C" void f_0b9d28(void *cp, int a1, int a2)
+extern "C" void RidgeCarSetReplayState(void *cp, int a1, int a2)
 {
     char *c = (char *)cp;
     if (a2 == 0) {
         a2 = INT(c, 9912);
         if (a2 == 2 && a1 == 0) {
-            f_0b9e0c(c);
+            RidgeCarOpenDriveGate(c);
             a2 = INT(c, 9912);
         }
         INT(c, 9912) = a1;
@@ -2011,7 +2011,7 @@ extern "C" void f_0b9d28(void *cp, int a1, int a2)
         break;
     case 2:
         if (a2 == 2) {
-            f_0b9e0c(c);
+            RidgeCarOpenDriveGate(c);
             a2 = 0;
             INT(c, 9912) = 0;
         }
@@ -2033,9 +2033,9 @@ extern "C" void f_0b9e04(void *c, int v)
     INT(c, 9904) = v;
 }
 
-/* @implements 0x0b9e0c us f_0b9e0c
+/* @implements 0x0b9e0c us RidgeCarOpenDriveGate
    WHAT IT DOES: Stores 1.0 at +7836 of the car (the follower's offset field). */
-extern "C" void f_0b9e0c(void *c)
+extern "C" void RidgeCarOpenDriveGate(void *c)
 {
     FLT(c, 7836) = 1.0f;
 }
@@ -2408,7 +2408,7 @@ extern "C" void RidgeCarSyncPhysicsRecord(void *cp)
    records of 368 bytes from +8336 (each takes its +16 word into +36 and +40, adds the spec's
    +16 word to it, and sets +24 and +28 from the spec's +20 and +24 words scaled by 9.8 / 0.3
    and +32 to 10.0). Sets +1080 and +1072 to the physics record's +1060 times 9.8, calls
-   f_0bb40c on +7816 with the spec's +28, stores the spec's +208 record at +8048, scales its
+   CarSpeedCurveSetTable on +7816 with the spec's +28, stores the spec's +208 record at +8048, scales its
    +212 word by 1/3.6 when its +236 word is 0 (then sets that word to 1), and sets +9892 to
    1.0 divided by the word at +16 of that record.
    The word at +8048 is reached through the sub-object at +7996 (address taken before the call). */
@@ -2436,7 +2436,7 @@ extern "C" void RidgeCarApplySpec(void *cp, void *spec)
     float t = FLT(ph, 1060) * 9.8f;
     FLT(ph, 1072) = t;
     FLT(ph, 1080) = t;
-    f_0bb40c(c + 7816, (float *)(s + 28));
+    CarSpeedCurveSetTable(c + 7816, (float *)(s + 28));
     char *a = s + 208;
     *(void **)(o + 52) = a;
     if (INT(a, 28) == 0) {
@@ -2501,11 +2501,11 @@ extern "C" void RidgeCarClearState(void *cp)
     INT(c, 176) = 0;
 }
 
-/* @implements 0x0bb40c us f_0bb40c
+/* @implements 0x0bb40c us CarSpeedCurveSetTable
    WHAT IT DOES: Stores the pointer to a 20 float table in the car, keeps the largest of its
    values at +152, stores that value over 15 at +160 and then overwrites it with the value
    capped at 2.0, which it returns. */
-extern "C" float f_0bb40c(void *cp, float *v)
+extern "C" float CarSpeedCurveSetTable(void *cp, float *v)
 {
     char *c = (char *)cp;
     INT(c, 152) = 0;

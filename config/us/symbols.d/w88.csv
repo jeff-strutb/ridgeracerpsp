@@ -1,0 +1,67 @@
+addr,name,evidence
+0x03cf94,_ZN3Car9CRidgeCarC2ERKS0_,"the compiler's copy constructor of Car::CRidgeCar: base copy (0x03d528), vtable 0x1acab0 + 8, member copies"
+0x03d528,_ZN3Car13CCarBufferPSPC2ERKS0_,"the compiler's copy constructor of Car::CCarBufferPSP: vtable 0x1aef08 + 8, member copies"
+0x0849a4,_ZN8CarState7TakeCarEP4CCar,takes a car's state for sending (src/system/NetRacePacket.cpp)
+0x0b1ccc,FindNearestCourseWall,projects the car position onto every segment of a list and keeps the shortest offset below 50000 (src/race/TrackGeometry.cpp); called with the car's segment list and position
+0x0b6ab0,RidgeCarStart,"virtual slot 2, called once on every car after the cars are set up; empty in the base car"
+0x0b6ab8,RidgeCarStop,"virtual slot 13, called on every car by CCarJobCtrlPSP::Shutdown (0x03b400); empty in the base car"
+0x0b6d58,RidgeCarUpdateLimits,virtual slot 8: updates the steering limit block at +7996 (0x0bd234) from the speed and the grip value
+0x0b6dd4,RidgeCarPlaceWheelsUnlessType1,virtual slot 12: runs slot 19 (PlaceWheels) unless the car's type word (+128) is 1
+0x0b73b4,RidgeCarCalcMotion,"sums the forces and torques on the car body from the wheels, drag and road into the body record (src/race/RidgeCarBase.cpp)"
+0x0b7ff4,RidgeCarIntegrate,"steps the physics record's velocities, position and angles by the frame time (src/race/RidgeCarBase.cpp)"
+0x0b9d28,RidgeCarSetReplayState,"stores the new state at +9912 (2 while replayed), keeps the old one at +9916 and sets +7948"
+0x0b9e0c,RidgeCarOpenDriveGate,sets +7836 to 1.0: the gate CarBlockApplySteering (0x0bc954) tests before it rolls the driven wheels with the speed
+0x0b9e1c,RidgeCarPublishState,virtual slot 20: copies the step's results from the physics record to the car's public fields
+0x0ba4a4,RidgeCarPlaceAtStart,sets the car and its physics record up at its start distance and side on the course; called by the CCarJobCtrlPSP set-up functions
+0x0bb40c,CarSpeedCurveSetTable,stores the 20 float table pointer in the speed curve block (+7816) and works out its largest value
+0x0bc3e0,CarSpeedCurveFollow,steps the speed curve block (+7816) from the two received inputs (src/race/CarSpeedCurve.cpp); called by CRidgeNetcar::ApplyReceivedState
+0x0bd234,CarLimitsUpdate,works out the limit block (+7996) from the speed clamped to the record's first value and the grip value (src/race/CarInitBlock.cpp)
+0x0bdbdc,CarWheelsCalcSlip,for each of the four wheel records at +8064 works out a slip value and stores the slip times its two rates (src/race/CarPhysUpdate.cpp)
+0x0bfc04,_ZN3RRP11CRidgeMycar5StartEv,"virtual slot 2, the player car's empty override of the slot named Start in CRidgeComcar"
+0x0bfc40,_ZN3RRP11CRidgeMycar4StopEv,"virtual slot 13, the player car's empty override of the slot named Stop in CRidgeComcar"
+0x0bfe38,RidgeMycarReadInput,"packs the input record (+10116) into the control word +7692: steering byte, brake and throttle levels, two shift bits, the nitro bit"
+0x0c08bc,_ZN3RRP12CRidgeComcar5StartEv,"virtual slot 2, called once on every car after the cars are set up (CCarJobCtrlPSP set-up functions); empty here"
+0x0c0900,_ZN3RRP12CRidgeComcar4StopEv,"virtual slot 13, called on every car by CCarJobCtrlPSP::Shutdown (0x03b400); empty here"
+0x0c0984,_ZN3RRP12CRidgeComcar14SetupFromTableEiP6CarRow,"sets a computer car up from row i of a car table (RidgeCarApplySpec on the row, driving record start values)"
+0x0c0b3c,_ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec,sets a computer car up from a spec record; called by the CCarJobCtrlPSP set-up functions
+0x0c121c,_ZN3RRP12CRidgeComcar13RoadStateStepEv,"virtual slot 40: runs slot 32 (0x0fc2e8, the car road state update) unless replayed"
+0x0c1250,_ZN3RRP12CRidgeComcar9SweepStepEv,"virtual slot 41: runs slot 33 (0x0fc4a8, moves the two sweep floats towards their limits) unless replayed"
+0x0c1284,_ZN3RRP12CRidgeComcar12RoadBendStepEv,"virtual slot 42: runs slot 34 (0x0fc6e8, measures the road's bend ahead) unless replayed"
+0x0c12b8,_ZN3RRP12CRidgeComcar9PedalStepEv,"virtual slot 43: slot 64 (0x0fcec0, sets the three brake bits) when replayed, else slot 35 (0x0fced0, sets the brake or throttle bits by level)"
+0x0c12f0,_ZN3RRP12CRidgeComcar12FollowerStepEv,"virtual slot 44: runs slot 36 (0x0fcfd8, feeds the follower at +7816)"
+0x0c1314,_ZN3RRP12CRidgeComcar12SteeringStepEv,"virtual slot 45: runs slot 37 (0x0fd184, the per-frame steering update) unless replayed"
+0x0c1348,_ZN3RRP12CRidgeComcar13WheelLoadStepEv,"virtual slot 46: runs slot 63 unless replayed, then CarWheelsSetLoad (0x0bcc4c)"
+0x0c13c0,_ZN3RRP12CRidgeComcar13WheelSlipStepEv,virtual slot 47: runs CarWheelsCalcSlip (0x0bdbdc) only; no camera work
+0x0c13dc,_ZN3RRP12CRidgeComcar14BodyRecordStepEv,"virtual slot 48: runs slot 23 (0x0fadd4, updates the global body record)"
+0x0c1400,_ZN3RRP12CRidgeComcar10MotionStepEv,virtual slot 49: runs RidgeCarCalcMotion (0x0b73b4) only
+0x0c141c,_ZN3RRP12CRidgeComcar13IntegrateStepEv,virtual slot 50: runs RidgeCarIntegrate (0x0b7ff4) only
+0x0c1acc,_ZN3RRP12CRidgeNetcar5StartEv,"virtual slot 2 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named Start in the base cars"
+0x0c1afc,_ZN3RRP12CRidgeNetcar12UpdateLimitsEv,"virtual slot 8 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named UpdateLimits in the base cars"
+0x0c1b30,_ZN3RRP12CRidgeNetcar4StopEv,"virtual slot 13 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named Stop in the base cars"
+0x0c1b80,_ZN3RRP12CRidgeNetcar12PublishStateEv,"virtual slot 20, the override of RidgeCarPublishState (0x0b9e1c)"
+0x0c21b0,_ZN3RRP12CRidgeNetcar10FrameStepsEv,"virtual slot 38 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named FrameSteps in the base cars"
+0x0c2824,_ZN3RRP12CRidgeNetcar9SweepStepEv,"virtual slot 41 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named SweepStep in the base cars"
+0x0c282c,_ZN3RRP12CRidgeNetcar12RoadBendStepEv,"virtual slot 42 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named RoadBendStep in the base cars"
+0x0c2834,_ZN3RRP12CRidgeNetcar9PedalStepEv,"virtual slot 43 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named PedalStep in the base cars"
+0x0c283c,_ZN3RRP12CRidgeNetcar12FollowerStepEv,"virtual slot 44 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named FollowerStep in the base cars"
+0x0c2844,_ZN3RRP12CRidgeNetcar12SteeringStepEv,"virtual slot 45 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named SteeringStep in the base cars"
+0x0c284c,_ZN3RRP12CRidgeNetcar13WheelLoadStepEv,"virtual slot 46 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named WheelLoadStep in the base cars"
+0x0c2854,_ZN3RRP12CRidgeNetcar13WheelSlipStepEv,"virtual slot 47 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named WheelSlipStep in the base cars"
+0x0c285c,_ZN3RRP12CRidgeNetcar14BodyRecordStepEv,"virtual slot 48 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named BodyRecordStep in the base cars"
+0x0c2864,_ZN3RRP12CRidgeNetcar10MotionStepEv,"virtual slot 49 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named MotionStep in the base cars"
+0x0c286c,_ZN3RRP12CRidgeNetcar13IntegrateStepEv,"virtual slot 50 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named IntegrateStep in the base cars"
+0x0c2874,_ZN3RRP12CRidgeNetcar13DirectionStepEv,"virtual slot 51 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named DirectionStep in the base cars"
+0x0c2898,_ZN3RRP12CRidgeNetcar15MoveAlongCourseEv,"virtual slot 52 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named MoveAlongCourse in the base cars"
+0x0c28e4,_ZN3RRP12CRidgeNetcar11TrackCourseEv,"virtual slot 53 (vtable _ZTVN3RRP12CRidgeNetcarE), the override of the slot named TrackCourse in the base cars"
+0x0c2908,NetcarLeanStep,moves the network car's lean (+5792+1108) toward the steered side and stores its ratio to the limit; called by CRidgeNetcar::ApplyReceivedState
+0x0c3514,StepAndLevelCarGroup,levels the cars (0x0c32f0) and then steps them (src/race/CarGroupUpdate.cpp)
+0x0c38f8,SyncRemoteCars,keeps and smooths the states of the remote cars of a wireless race (src/race/CarGroupUpdate.cpp)
+0x0c3e34,StepCarGroupPhysics,runs the ten physics steps one after the other over a group of cars (src/race/CarGroupUpdate.cpp)
+0x0c40b4,FinishCarGroupStep,runs the later virtual steps over a group of cars after the collision steps (src/race/CarGroupUpdate.cpp)
+0x0c7dc4,CollideCars,tests every pair of the cars in play and stores each hit in both cars (src/race/CarCollision.cpp)
+0x0fe8a4,CarDriveStep,the car's drive step (doc in src/race/CarDriveStep.cpp); called by CRidgeMycar::PlayerFrameStep when racing
+0x1acd08,g_ridgeMycarVtable,"the address point of _ZTVN3RRP11CRidgeMycarE (0x1acd00 + 8), stored by the copy of the player's car"
+0x2408f4,g_stateSendTick,counter in CCarJobCtrlPSP::Step: the car state is sent every third count
+0x241804,g_netRacePacket,the CNetRacePacket object: SendCarState (0x083fa8) is called on it
+0x24186d,g_netRacePacketReady,byte in the race packet object (0x241804 + 105); Step sends the state only while it is 7
+0x2456e0,g_bodyRecordStorage,the block g_bodyRecord is pointed at by the three car set-up functions

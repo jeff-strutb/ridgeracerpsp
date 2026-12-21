@@ -1,7 +1,7 @@
 /* The player's car (retail 0x0bfae4 to 0x0c078c, "RRP::CRidgeMycar"). It derives from the
    race car (constructed and destroyed in another object file) and adds the player's own per
    frame steps: the boost gauge state machine, the frame time scaling, the tilt and spin of
-   the car's body record, the controller's force feedback bits and the camera vectors. */
+   the car's body record, the control word read from the input record and the camera vectors. */
 
 #include <string.h>
 
@@ -25,12 +25,12 @@ void Vec3ScaleSelf(Vec4 *v, float len);
 void WrapAngleSplitTurn(float *a);
 void Vec3SetTransformedPointMat43pWrap(Vec4 *out, void *m, Vec4 *v);
 void CarBuildFrameBlock(void *list, void *car);
-void f_0b1ccc(void *a, void *b, Vec3 *out);
-void f_0fe8a4(void *car);
+void FindNearestCourseWall(void *a, void *b, Vec3 *out);
+void CarDriveStep(void *car);
 void CarWheelsSetLoad(void *wheels, Vec4 weight, float scale);
-void f_0bdbdc(void *car);
-void f_0b73b4(void *car, int a);
-void f_0b7ff4(void *car);
+void CarWheelsCalcSlip(void *car);
+void RidgeCarCalcMotion(void *car, int a);
+void RidgeCarIntegrate(void *car);
 void RidgeCarApplySpec(void *car, void *spec);
 void Vec3TransformM100(Vec4 *out, void *m, Vec4 *v);
 float Atan2Poly(float x, float z);
@@ -81,25 +81,25 @@ struct Phys {
     char p12[8];
     float heading;         /* 20: the car's heading (CRidgeComcar's phys.cur.heading) */
     char p24[40];
-    Vec4 m64[4];           /* 64 */
-    Vec4 m128[4];          /* 128 */
-    Vec4 m192;             /* 192 */
+    Vec4 wheelLocal[4];    /* 64 */
+    Vec4 wheelWorld[4];          /* 128 */
+    Vec4 worldVel;             /* 192 */
     char p208[16];
-    Vec4 m224;             /* 224 */
+    Vec4 localVel;             /* 224 */
     char p240[144];
-    Vec4 m384;             /* 384 */
+    Vec4 weight;             /* 384 */
     char p400[224];
     char m624[144];        /* 624 */
-    char m768[212];        /* 768: the body matrix */
+    char bodyMat[212];        /* 768: the body matrix */
     float groundHeight;            /* 980 */
     char p984[76];
-    float m1060;           /* 1060 */
+    float mass;           /* 1060 */
     char p1064[32];
     float speed;           /* 1096 */
     char p1100[20];
-    Vec4 m1120;            /* 1120 */
-    float m1136;           /* 1136 */
-    int m1140;             /* 1140 */
+    Vec4 tyreForce;            /* 1120 */
+    float slipAngle;           /* 1136 */
+    int sliding;             /* 1140 */
     char p1144[156];
     SpecRef m1300;         /* 1300 */
     char p1352[536];
@@ -135,7 +135,7 @@ class CRidgeMycar : public CRidgeCar {
 public:
     CRidgeMycar();
     virtual ~CRidgeMycar();
-    virtual void f_0bfc04();
+    virtual void Start();
     virtual void RidgeMycarStep();
     virtual void v4();
     virtual void v5();
@@ -146,7 +146,7 @@ public:
     virtual void v10();
     virtual void v11();
     virtual void v12();
-    virtual void f_0bfc40();
+    virtual void Stop();
     virtual void v14();
     virtual void v15();
     virtual void v16();
@@ -158,7 +158,7 @@ public:
 
     void BuildDirectionVector();
     int MapInputTo127(int v, int lo, int hi);
-    void f_0bfe38();
+    void RidgeMycarReadInput();
     void f_0bff90();
     void BoostGaugeStep();
     void StepBoostAndTimeScale();
@@ -168,20 +168,20 @@ public:
     void RidgeMycarLoadSpec(Spec *s);
 
     char p4[140];
-    char m144[1620];       /* 144 */
-    Vec3 m1764;            /* 1764 */
+    char pos[1620];       /* 144 */
+    Vec3 wallOffset;            /* 1764 */
     char p1776[112];
-    int m1888;             /* 1888 */
+    int drawFlag;             /* 1888 */
     char p1892[236];
     float directionX;           /* 2128 */
     float directionZ;
     float heading;
     char p2140[616];
-    char m2756[3036];      /* 2756 */
+    char courseWalls[3036];      /* 2756 */
     Phys phys;             /* 5792 */
     char p7680[8];
-    Spec *m7688;           /* 7688 */
-    Bits m7692;            /* 7692 */
+    Spec *spec;           /* 7688 */
+    Bits controls;            /* 7692 */
     char p7696[84];
     float boostStart;           /* 7780 */
     char p7784[4];
@@ -191,7 +191,7 @@ public:
     char p7844[112];
     float effectScale;           /* 7956 */
     char p7960[104];
-    char m8064[1848];      /* 8064 */
+    char wheels[1848];      /* 8064 */
     int replayState;             /* 9912 */
     char p9916[4];
     float timeScaleBase;           /* 9920 */
@@ -246,9 +246,9 @@ CRidgeMycar::~CRidgeMycar()
 {
 }
 
-/* @implements 0x0bfc04 us f_0bfc04
+/* @implements 0x0bfc04 us _ZN3RRP11CRidgeMycar5StartEv
    WHAT IT DOES: Nothing for the player's car. */
-void CRidgeMycar::f_0bfc04()
+void CRidgeMycar::Start()
 {
 }
 
@@ -261,9 +261,9 @@ void CRidgeMycar::RidgeMycarStep()
     v20();
 }
 
-/* @implements 0x0bfc40 us f_0bfc40
+/* @implements 0x0bfc40 us _ZN3RRP11CRidgeMycar4StopEv
    WHAT IT DOES: Nothing for the player's car. */
-void CRidgeMycar::f_0bfc40()
+void CRidgeMycar::Stop()
 {
 }
 
@@ -303,19 +303,19 @@ int CRidgeMycar::RidgeMycarBuildDirections()
     int i;
     Vec4 t;
     for (i = 0; i < 4; i++) {
-        Vec3SetTransformedPointMat43pWrap(&t, p->m768, &p->m64[i]);
-        *(Vec3 *)&p->m128[i] = *(Vec3 *)&t;
-        p->m128[i].w = 1.0f;
-        p->m128[i].y = -p->m128[i].y;
-        p->m128[i].z = -p->m128[i].z;
-        Vec3ScaleSelf(&p->m128[i], 1000.0f);
+        Vec3SetTransformedPointMat43pWrap(&t, p->bodyMat, &p->wheelLocal[i]);
+        *(Vec3 *)&p->wheelWorld[i] = *(Vec3 *)&t;
+        p->wheelWorld[i].w = 1.0f;
+        p->wheelWorld[i].y = -p->wheelWorld[i].y;
+        p->wheelWorld[i].z = -p->wheelWorld[i].z;
+        Vec3ScaleSelf(&p->wheelWorld[i], 1000.0f);
     }
     CarBuildFrameBlock(g_carEventList, this);
-    f_0b1ccc(m2756, m144, (Vec3 *)&t);
-    m1764.x = t.x;
-    m1764.y = t.y;
-    m1764.z = t.z;
-    return m1888;
+    FindNearestCourseWall(courseWalls, pos, (Vec3 *)&t);
+    wallOffset.x = t.x;
+    wallOffset.y = t.y;
+    wallOffset.z = t.z;
+    return drawFlag;
 }
 
 /* @implements 0x0bfdd0 us MapInputTo127
@@ -345,9 +345,9 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
     return v;
 }
 
-/* @draft 0x0bfe38 us f_0bfe38
-   WHAT IT DOES: Packs the force feedback bits from the input record: strength, two levels,
-   direction flags and (except in mode 2) the vibration bit.
+/* @draft 0x0bfe38 us RidgeMycarReadInput
+   WHAT IT DOES: Packs the input record into the control word: the steering byte, the brake and
+   throttle levels (7 when pressed), the two shift bits and (except while replayed) the nitro bit.
    DIFFERS: retail keeps the first level unshifted in s2 across the third call (move in the
    call slot, sra after it, +1 instruction) and computes d == -1 before d == 1; this build
    shifts in the call slot.
@@ -360,7 +360,7 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
    `move a0,v0`; the in-place `l2 >>= 4` keeps it). Both levels through one inline helper
    (`FeedbackLevel(int v)`) loses l2's move as well and changes the s4/s5 assignment. So
    retail's source treats the two levels differently, or differs elsewhere; not found. */
-void CRidgeMycar::f_0bfe38()
+void CRidgeMycar::RidgeMycarReadInput()
 {
     Pad *pad = input;
     int a = pad->m3108;
@@ -376,15 +376,15 @@ void CRidgeMycar::f_0bfe38()
     l2 >>= 4;
     if (l2)
         l2 = 7;
-    m7692.b0 = s;
-    m7692.b8 = l1;
-    m7692.b11 = l2;
-    m7692.b14 = d == 1;
-    m7692.b15 = d == -1;
+    controls.b0 = s;
+    controls.b8 = l1;
+    controls.b11 = l2;
+    controls.b14 = d == 1;
+    controls.b15 = d == -1;
     if (replayState == 2)
-        m7692.b16 = 0;
+        controls.b16 = 0;
     else
-        m7692.b16 = e;
+        controls.b16 = e;
 }
 
 /* @implements 0x0bff90 us f_0bff90
@@ -424,7 +424,7 @@ void CRidgeMycar::BoostGaugeStep()
 
     switch (boostState) {
     case 0:
-        if (m7692.b16) {
+        if (controls.b16) {
             if (100.0f <= boostCharge) {
                 boostLevel = boostStart;
                 boostCharge -= 100.0f;
@@ -454,7 +454,7 @@ void CRidgeMycar::BoostGaugeStep()
             boostLevel = 1.0f;
             boostState = 0;
         }
-        if (m7692.b16 && 100.0f <= boostCharge) {
+        if (controls.b16 && 100.0f <= boostCharge) {
             boostCharge -= 100.0f;
             boostState = 1;
             boostHold = 100.0f;
@@ -514,11 +514,11 @@ void CRidgeMycar::UpdateBodyRecord()
     Vec4 t;
 
     b->m64.x = up->w = up->z = up->y = 0.0f;
-    p->m1120.Clear();
-    Vec3TransformM100(&t, p->m768, &p->m192);
-    p->m224 = t;
-    float r = -Atan2Poly(phys.m224.x, phys.m224.z);
-    p->m1136 = r;
+    p->tyreForce.Clear();
+    Vec3TransformM100(&t, p->bodyMat, &p->worldVel);
+    p->localVel = t;
+    float r = -Atan2Poly(phys.localVel.x, phys.localVel.z);
+    p->slipAngle = r;
     b->m504 = r;
     if (r < 0.0f)
         b->m504 = -r;
@@ -528,14 +528,14 @@ void CRidgeMycar::UpdateBodyRecord()
     float lim = spec->m8 * 3.1415927f / 180.0f;
     if (b->m504 < lim) {
         b->m504 = b->m504 / lim;
-        p->m1140 = 0;
-        b->m508 = p->m1060 * 9.8f * b->m504 * spec->m4;
+        p->sliding = 0;
+        b->m508 = p->mass * 9.8f * b->m504 * spec->m4;
     } else {
-        p->m1140 = 1;
-        b->m508 = p->m1060 * 9.8f * spec->m4;
+        p->sliding = 1;
+        b->m508 = p->mass * 9.8f * spec->m4;
     }
     b->m508 = b->m508 * timeScale;
-    if (p->m1136 < 0.0f)
+    if (p->slipAngle < 0.0f)
         b->m508 = -b->m508;
     if (p->speed < 10.0f)
         b->m508 = b->m508 * (p->speed * 0.1f);
@@ -545,51 +545,51 @@ void CRidgeMycar::UpdateBodyRecord()
     b->m64.x = b->m508;
     _ZN5Mat3411SetIdentityEv(b->m304);
     Angle a;
-    a.a = p->m1136;
+    a.a = p->slipAngle;
     WrapAngleSplitTurn(&a.a);
     _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a, 2, 0);
     Vec3TransformBankE100(&t, b->m304, up);
-    p->m1120 = t;
+    p->tyreForce = t;
     float half = 0.5f;
-    float z = p->m1120.z;
+    float z = p->tyreForce.z;
     if (z < 0.0f)
         z = -z;
     b->m512 = z;
-    b->m512 = b->m512 < p->m1060 * 9.8f ? b->m512 : p->m1060 * 9.8f;
-    if (p->m1060 * 9.8f * spec->m12 < b->m512) {
+    b->m512 = b->m512 < p->mass * 9.8f ? b->m512 : p->mass * 9.8f;
+    if (p->mass * 9.8f * spec->m12 < b->m512) {
         b->m520 = b->m520 + b->m520;
         float c = CosPolyHalfTurn(b->m520);
         b->m520 = c * c;
-        b->m516 = (b->m512 - p->m1060 * 9.8f * spec->m12) * b->m520;
-        b->m512 = b->m516 + p->m1060 * 9.8f * spec->m12;
-        if (0.0f < p->m1120.z)
-            p->m1120.z = b->m512 * half;
+        b->m516 = (b->m512 - p->mass * 9.8f * spec->m12) * b->m520;
+        b->m512 = b->m516 + p->mass * 9.8f * spec->m12;
+        if (0.0f < p->tyreForce.z)
+            p->tyreForce.z = b->m512 * half;
         else
-            p->m1120.z = -b->m512 * half;
+            p->tyreForce.z = -b->m512 * half;
     }
     _ZN5Mat3411SetIdentityEv(b->m304);
     Angle a2;
-    a2.a = -p->m1136;
+    a2.a = -p->slipAngle;
     WrapAngleSplitTurn(&a2.a);
     _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a2, 2, 0);
-    Vec3TransformBankE100(&t, b->m304, &p->m1120);
-    p->m1120 = t;
-    Vec3TransformM100(&t, p->m624, &p->m1120);
-    p->m1120 = t;
+    Vec3TransformBankE100(&t, b->m304, &p->tyreForce);
+    p->tyreForce = t;
+    Vec3TransformM100(&t, p->m624, &p->tyreForce);
+    p->tyreForce = t;
 }
 
 /* @implements 0x0c063c us ClearBodyAndStepSubsystems
-   WHAT IT DOES: Clears the global body record, then runs the sound, camera, body, effect
-   and light steps. */
+   WHAT IT DOES: Clears the global body record, then sets the wheel loads, works out the
+   wheels' slip and the body record, and runs the motion and its integration. */
 void CRidgeMycar::ClearBodyAndStepSubsystems()
 {
     Phys *p = &phys;
     memset(g_bodyRecord, 0, 1632);
-    CarWheelsSetLoad(m8064, p->m384, p->m1060);
-    f_0bdbdc(this);
+    CarWheelsSetLoad(wheels, p->weight, p->mass);
+    CarWheelsCalcSlip(this);
     UpdateBodyRecord();
-    f_0b73b4(this, 0);
-    f_0b7ff4(this);
+    RidgeCarCalcMotion(this, 0);
+    RidgeCarIntegrate(this);
 }
 
 /* @implements 0x0c06d4 us PlayerFrameStep
@@ -599,7 +599,7 @@ void CRidgeMycar::PlayerFrameStep()
 {
     StepBoostAndTimeScale();
     if (replayState >= 0)
-        f_0fe8a4(this);
+        CarDriveStep(this);
     ClearBodyAndStepSubsystems();
     BuildDirectionVector();
 }
@@ -621,11 +621,11 @@ void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
     memset(p, 0, sizeof(Phys));
     RidgeCarApplySpec(this, s->m28);
     phys.m1300.Set(s);
-    m7688 = s;
+    spec = s;
     p->m1300.m0 = 0;
     m7840 = 1.0f;
 }
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeMycar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(input) == 10116 && OFS(eyeOffset) == 10128 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(m1888) == 1888 && OFS(directionX) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(spec) == 7688 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(input) == 10116 && OFS(eyeOffset) == 10128 && OFS(wheels) == 8064 && OFS(effectScale) == 7956 && OFS(drawFlag) == 1888 && OFS(directionX) == 2128 ? 1 : -1];

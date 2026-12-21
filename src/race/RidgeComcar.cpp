@@ -18,12 +18,12 @@ extern "C" {
 extern "C" void _ZN3Car9CRidgeCarC2Ev(void *car);
 void RidgeCarBaseDestructor(void *car);
 void Vec3ScaleSelf(Vec4 *v, float len);
-void WrapAngleSplitTurn(Angle *a);
+Angle *WrapAngleSplitTurn(Angle *a);
 void RidgeCarApplySpec(void *car, void *param);
-void f_0bcc4c(void *o, Vec4 v, float f);
-void f_0bdbdc(void *car);
-void f_0b73b4(void *car, int a);
-void f_0b7ff4(void *car);
+void CarWheelsSetLoad(void *wheels, Vec4 weight, float mass);
+void CarWheelsCalcSlip(void *car);
+void RidgeCarCalcMotion(void *car, int hold);
+void RidgeCarIntegrate(void *car);
 float RandomStepFloat(void *o);
 void Vec3SubInl(Vec4 *out, Vec4 *a, Vec4 *b);
 float Vec3LengthInl(Vec4 *v);
@@ -31,13 +31,13 @@ float Vec3LengthInl(Vec4 *v);
 
 struct Mat34 {
     float m[3][4];
-    Mat34 &f_09ff44();
-    Mat34 &f_0a082c(Angle a, int i, int j);
+    Mat34 &SetIdentity() __asm__("_ZN5Mat3411SetIdentityEv");
+    Mat34 &RotatePlane(Angle a, int i, int j) __asm__("_ZN5Mat3411RotatePlaneE5Angleii");
 };
 
 struct Mat43p {
     float m[4][4];
-    Mat43p &f_0a2db0();
+    Mat43p &SetIdentity() __asm__("_ZN6Mat43p11SetIdentityEv");
 };
 
 /* A course line point: the lateral offset and the heading (65536 to a turn). */
@@ -63,16 +63,17 @@ extern int g_playerCar;
 /* The course collision areas of the map manager. */
 struct CourseAreas {
     char p0[8];
-    int m8;                /* sections */
-    float CourseAreas8f_0e2260(int i) __asm__("CourseAreas8f_0e2260");
-    float CourseAreas8f_0e26dc(float d) __asm__("CourseAreas8f_0e26dc");
-    void CourseAreas8f_0e2d10(float x, float d, float *px, float *py, float *pz);
-    int Count() { return m8; }
+    volatile int sections; /* the number of road sections; read again at every use */
+    float GetPointHeading(int i) __asm__("_ZN11CourseAreas15GetPointHeadingEi");
+    float WrapDistance(float d) __asm__("_ZN11CourseAreas12WrapDistanceEf");
+    void GetRoadPosition(float side, float d, float *px, float *py, float *pz)
+        __asm__("_ZN11CourseAreas15GetRoadPositionEPfS0_S0_ff");
+    int Count() { return sections; }
 };
 struct MapMgr {
-    CourseAreas *Areas() { return &m12240; }
+    CourseAreas *Areas() { return &areas; }
     char m0[12240];
-    CourseAreas m12240;
+    CourseAreas areas;
 };
 extern MapMgr g_mapManager;
 
@@ -112,42 +113,42 @@ struct Phys {
     Pose cur;              /* 0 */
     Pose prev;             /* 32 */
     char p64[128];
-    Vec4 m192;             /* 192: velocity per second */
+    Vec4 worldVel;             /* 192: velocity per second */
     char p208[16];
-    Vec4 m224;             /* 224: velocity */
+    Vec4 localVel;             /* 224: velocity */
     char p240[96];
-    Vec4 m336;             /* 336: previous velocity */
-    Vec4 m352;             /* 352: previous velocity per second */
+    Vec4 prevLocalVel;             /* 336: previous velocity */
+    Vec4 prevWorldVel;             /* 352: previous velocity per second */
     char p368[16];
-    Vec4 m384;             /* 384 */
+    Vec4 weight;             /* 384 */
     char p400[28];
-    int m428;              /* 428: section */
-    int m432;              /* 432: previous section */
-    int m436;              /* 436: section changed */
+    int section;              /* 428: section */
+    int prevSection;              /* 432: previous section */
+    int sectionChanged;              /* 436: section changed */
     float m440;
     float m444;
     float m448;
     int m452;
     float m456;            /* 456 */
     char p460[12];
-    int m472;              /* 472: distance in 1/100 */
+    int courseDistance;              /* 472: distance in 1/100 */
     float m476;
     int m480;
     int m484;
     int m488;
-    int m492;              /* 492: total distance */
+    int totalDistance;              /* 492: total distance */
     int m496;
     char p500[268];
-    Mat43p m768;           /* 768: body matrix */
+    Mat43p bodyMat;           /* 768: body matrix */
     char p832[148];
     float groundHeight;            /* 980: ground height */
     char p984[76];
-    float m1060;           /* 1060 */
+    float mass;           /* 1060 */
     char p1064[32];
     float speed;           /* 1096: speed */
     float m1100;           /* 1100 */
     char p1104[168];
-    char m1272[616];       /* 1272 */
+    char random[616];       /* 1272 */
 };
 
 /* The driving record (+7092). */
@@ -196,7 +197,7 @@ class CRidgeComcar : public CRidgeCar, public ComCount {
 public:
     CRidgeComcar();
     virtual ~CRidgeComcar();
-    virtual void f_0c08bc();
+    virtual void Start();
     virtual void Step();
     virtual void v4();
     virtual void v5();
@@ -207,17 +208,17 @@ public:
     virtual void v10();
     virtual void v11();
     virtual void v12();
-    virtual void f_0c0900();
+    virtual void Stop();
     virtual void v14();
     virtual void v15();
     virtual void v16();
     virtual void v17();
     virtual void v18();
     virtual void v19();
-    virtual void v20();
+    virtual void PublishState();
     virtual void v21();
     virtual void UpdateDirection();
-    virtual void v23();
+    virtual void UpdateBodyRecord();
     virtual void v24();
     virtual void v25();
     virtual void v26();
@@ -226,25 +227,25 @@ public:
     virtual void v29();
     virtual void v30();
     virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
+    virtual void UpdateRoadState();
+    virtual void UpdateSweep();
+    virtual void MeasureRoadBend();
+    virtual void UpdatePedals();
+    virtual void UpdateFollower();
+    virtual void UpdateSteering();
     virtual void FrameSteps();
     virtual void TimeScaleStep();
-    virtual void f_0c121c();
-    virtual void f_0c1250();
-    virtual void f_0c1284();
-    virtual void f_0c12b8();
-    virtual void f_0c12f0();
-    virtual void f_0c1314();
-    virtual void f_0c1348();
-    virtual void CameraStep();
-    virtual void BodyStep();
-    virtual void EffectStep();
-    virtual void LightStep();
+    virtual void RoadStateStep();
+    virtual void SweepStep();
+    virtual void RoadBendStep();
+    virtual void PedalStep();
+    virtual void FollowerStep();
+    virtual void SteeringStep();
+    virtual void WheelLoadStep();
+    virtual void WheelSlipStep();
+    virtual void BodyRecordStep();
+    virtual void MotionStep();
+    virtual void IntegrateStep();
     virtual void DirectionStep();
     virtual void MoveAlongCourse(float a, float b, float c);
     virtual void TrackCourse();
@@ -257,8 +258,8 @@ public:
     virtual void v60();
     virtual void v61();
     virtual void v62();
-    virtual void v63();
-    virtual void v64();
+    virtual void UpdateHeadingWave();
+    virtual void HoldBrake();
     virtual void v65();
     virtual void BoostGaugeStep();
     virtual void StepBoostAndTimeScale();
@@ -271,36 +272,36 @@ public:
         directionZ = z;
         heading = h;
     }
-    void f_0c0984(int i, CarRow *tab);
-    void f_0c0b3c(Spec *s);
+    void SetupFromTable(int i, CarRow *tab);
+    void SetupFromSpec(Spec *s);
     void LoadSpec(Spec *s);
 
     char p4[2124];
     float directionX;           /* 2128 */
     float directionZ;
     float heading;
-    float m2140;
-    float m2144;           /* 2144: distance along the course */
-    float m2148;
+    float courseHeight;
+    float courseDist;           /* 2144: distance along the course */
+    float courseSide;
     char p2152[104];
-    float m2256;           /* 2256: previous distance */
-    float m2260;
+    float prevCourseDist;           /* 2256: previous distance */
+    float prevCourseHeight;
     char p2264[3528];
     Phys phys;             /* 5792 */
     char p7680[8];
-    Spec *m7688;           /* 7688 */
-    unsigned m7692;        /* 7692: input bits */
+    Spec *spec;           /* 7688 */
+    unsigned input;        /* 7692: input bits */
     char p7696[84];
     float boostStart;           /* 7780 */
     char p7784[4];
     float boostMax;           /* 7788 */
     char p7792[24];
-    Follow m7816;          /* 7816 */
+    Follow follow;          /* 7816 */
     char p7844[112];
     float effectScale;           /* 7956 */
     char p7960[104];
-    char m8064[1508];      /* 8064 */
-    float m9572;           /* 9572 */
+    char wheels[1508];      /* 8064 */
+    float startDist;           /* 9572 */
     char p9576[336];
     int replayState;             /* 9912: 2 while replayed */
     char p9916[4];
@@ -326,7 +327,7 @@ public:
     char p10080[4];
     float boostFallGain;
     char p10088[28];
-    CourseLine *m10116;    /* 10116: the course line */
+    CourseLine *courseLine;    /* 10116: the course line */
     int m10120;
     int m10124;
     int m10128;
@@ -366,9 +367,9 @@ CRidgeComcar::~CRidgeComcar()
 {
 }
 
-/* @implements 0x0c08bc us f_0c08bc
+/* @implements 0x0c08bc us _ZN3RRP12CRidgeComcar5StartEv
    WHAT IT DOES: Nothing for a computer car. */
-void CRidgeComcar::f_0c08bc()
+void CRidgeComcar::Start()
 {
 }
 
@@ -378,12 +379,12 @@ void CRidgeComcar::f_0c08bc()
 void CRidgeComcar::Step()
 {
     Frame();
-    v20();
+    PublishState();
 }
 
-/* @implements 0x0c0900 us f_0c0900
+/* @implements 0x0c0900 us _ZN3RRP12CRidgeComcar4StopEv
    WHAT IT DOES: Nothing for a computer car. */
-void CRidgeComcar::f_0c0900()
+void CRidgeComcar::Stop()
 {
 }
 
@@ -401,7 +402,7 @@ void CRidgeComcar::UpdateDirection()
     SetDir(phys.cur.heading, v.x, v.z);
 }
 
-/* @draft 0x0c0984 us f_0c0984
+/* @draft 0x0c0984 us _ZN3RRP12CRidgeComcar14SetupFromTableEiP6CarRow
    WHAT IT DOES: Sets the car up from row i of a car table: clears the physics record, loads
    the row's parameters, keeps them, takes the start heading from the direction vector,
    computes the heading a quarter turn on (wrapped into -pi..pi), and starts the driving
@@ -414,10 +415,10 @@ void CRidgeComcar::UpdateDirection()
    uses (insns 266, 265/264), so their lives no longer overlap and both get v0. Retail's pseudos
    were not moved; what blocks the move there is not yet known (not the source order). The
    epilogue interleave (lw ra/s5 between sw 10124/10128) is a separate sched2 tie, not studied. */
-void CRidgeComcar::f_0c0984(int i, CarRow *tab)
+void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
 {
     Phys *p = &phys;
-    Follow *f = &m7816;
+    Follow *f = &follow;
     Drive *d = (Drive *)((char *)this + 7092);
     memset(p, 0, sizeof(Phys));
     CarRow *r = &tab[i];
@@ -441,9 +442,9 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
-    d->m28 = RandomStepFloat(p->m1272) * 3.0f + 5.0f;
+    d->m28 = RandomStepFloat(p->random) * 3.0f + 5.0f;
     Lane *l = f->m0;
-    float g = RandomStepFloat(p->m1272);
+    float g = RandomStepFloat(p->random);
     g_comcarCatchUp = 0;
     d->m576 = l->m128 + g * 3000.0f;
     f->m24 = 1.0f;
@@ -452,7 +453,7 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
     m10132 = 0;
 }
 
-/* @draft 0x0c0b3c us f_0c0b3c
+/* @draft 0x0c0b3c us _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec
    WHAT IT DOES: Sets the car up from a spec record: as the table setup, with the parameter
    block copied into the car, the start heading taken from the course areas at the car's
    start position, and the target and lap counters reset.
@@ -460,19 +461,19 @@ void CRidgeComcar::f_0c0984(int i, CarRow *tab)
    for the constant 1 and the lane in s1 (here s1, s2, s0), plus the heading copy schedule of
    0x0c0984. 2026-11-16 (23 -> 20 words): the counters are cleared 10124, 10128, 10132 in
    source (sched2 issues the last one first), giving retail's 10132, 10124, 10128. */
-void CRidgeComcar::f_0c0b3c(Spec *s)
+void CRidgeComcar::SetupFromSpec(Spec *s)
 {
     Phys *p = &phys;
-    Follow *f = &m7816;
+    Follow *f = &follow;
     Drive *d = (Drive *)((char *)this + 7092);
     memset(p, 0, sizeof(Phys));
     RidgeCarApplySpec(this, &s->param);
     LoadSpec(s);
     d->m152 = 0.0f;
     d->m80 = 2.0f;
-    m7688 = s;
+    spec = s;
     Angle a;
-    a.a = g_mapManager.Areas()->CourseAreas8f_0e2260((int)m9572);
+    a.a = g_mapManager.Areas()->GetPointHeading((int)startDist);
     WrapAngleSplitTurn(&a);
     *(Angle *)&phys.cur.heading = a;
     Angle b;
@@ -486,9 +487,9 @@ void CRidgeComcar::f_0c0b3c(Spec *s)
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
-    d->m28 = RandomStepFloat(p->m1272) * 3.0f + 5.0f;
+    d->m28 = RandomStepFloat(p->random) * 3.0f + 5.0f;
     Lane *l = f->m0;
-    float g = RandomStepFloat(p->m1272);
+    float g = RandomStepFloat(p->random);
     g_comcarCatchUp = 0;
     m10140 = 1;
     d->m576 = l->m128 + g * 3000.0f;
@@ -511,29 +512,29 @@ void CRidgeComcar::LoadSpec(Spec *s)
 
 /* @implements 0x0c0d98 us _ZN3RRP12CRidgeComcar10FrameStepsEv
    WHAT IT DOES: The computer car's frame steps: clears the global body record, runs the
-   driving steps (only the replay step and the body step while replayed), then the sound,
-   camera, effect and light steps. */
+   driving steps (only the brake hold and the follower step while replayed), then the wheel
+   loads, the wheel slip, the body record, the motion and its integration. */
 void CRidgeComcar::FrameSteps()
 {
     Phys *p = &phys;
     memset(g_bodyRecord, 0, 1632);
     if (replayState != 2) {
-        v32();
-        v33();
-        v34();
-        v35();
-        v36();
-        v37();
-        v63();
+        UpdateRoadState();
+        UpdateSweep();
+        MeasureRoadBend();
+        UpdatePedals();
+        UpdateFollower();
+        UpdateSteering();
+        UpdateHeadingWave();
     } else {
-        v64();
-        v36();
+        HoldBrake();
+        UpdateFollower();
     }
-    f_0bcc4c(m8064, p->m384, p->m1060);
-    f_0bdbdc(this);
-    v23();
-    f_0b73b4(this, 0);
-    f_0b7ff4(this);
+    CarWheelsSetLoad(wheels, p->weight, p->mass);
+    CarWheelsCalcSlip(this);
+    UpdateBodyRecord();
+    RidgeCarCalcMotion(this, 0);
+    RidgeCarIntegrate(this);
 }
 
 /* @draft 0x0c0edc us _ZN3RRP12CRidgeComcar14BoostGaugeStepEv
@@ -567,7 +568,7 @@ void CRidgeComcar::BoostGaugeStep()
 
     switch (boostState) {
     case 0:
-        if (m7692 & 0x10000) {
+        if (input & 0x10000) {
             boostLevel = boostStart;
             boostState = 1;
             boostHold = 100.0f;
@@ -594,7 +595,7 @@ void CRidgeComcar::BoostGaugeStep()
             boostLevel = 1.0f;
             boostState = 0;
         }
-        if (m7692 & 0x10000) {
+        if (input & 0x10000) {
             boostState = 1;
             boostHold = 100.0f;
         }
@@ -657,91 +658,91 @@ void CRidgeComcar::TimeScaleStep()
     memset(b, 0, 1632);
 }
 
-/* @implements 0x0c121c us f_0c121c
-   WHAT IT DOES: Driving step 32 unless replayed. */
-void CRidgeComcar::f_0c121c()
+/* @implements 0x0c121c us _ZN3RRP12CRidgeComcar13RoadStateStepEv
+   WHAT IT DOES: The road state update unless replayed. */
+void CRidgeComcar::RoadStateStep()
 {
     if (replayState != 2)
-        v32();
+        UpdateRoadState();
 }
 
-/* @implements 0x0c1250 us f_0c1250
-   WHAT IT DOES: Driving step 33 unless replayed. */
-void CRidgeComcar::f_0c1250()
+/* @implements 0x0c1250 us _ZN3RRP12CRidgeComcar9SweepStepEv
+   WHAT IT DOES: The sweep update unless replayed. */
+void CRidgeComcar::SweepStep()
 {
     if (replayState != 2)
-        v33();
+        UpdateSweep();
 }
 
-/* @implements 0x0c1284 us f_0c1284
-   WHAT IT DOES: Driving step 34 unless replayed. */
-void CRidgeComcar::f_0c1284()
+/* @implements 0x0c1284 us _ZN3RRP12CRidgeComcar12RoadBendStepEv
+   WHAT IT DOES: The measure of the bend ahead unless replayed. */
+void CRidgeComcar::RoadBendStep()
 {
     if (replayState != 2)
-        v34();
+        MeasureRoadBend();
 }
 
-/* @implements 0x0c12b8 us f_0c12b8
-   WHAT IT DOES: The replay step when replayed, otherwise driving step 35. */
-void CRidgeComcar::f_0c12b8()
+/* @implements 0x0c12b8 us _ZN3RRP12CRidgeComcar9PedalStepEv
+   WHAT IT DOES: Holds the brake when replayed, otherwise sets the pedals. */
+void CRidgeComcar::PedalStep()
 {
     if (replayState == 2)
-        v64();
+        HoldBrake();
     else
-        v35();
+        UpdatePedals();
 }
 
-/* @implements 0x0c12f0 us f_0c12f0
-   WHAT IT DOES: Driving step 36. */
-void CRidgeComcar::f_0c12f0()
+/* @implements 0x0c12f0 us _ZN3RRP12CRidgeComcar12FollowerStepEv
+   WHAT IT DOES: The course follower's step. */
+void CRidgeComcar::FollowerStep()
 {
-    v36();
+    UpdateFollower();
 }
 
-/* @implements 0x0c1314 us f_0c1314
-   WHAT IT DOES: Driving step 37 unless replayed. */
-void CRidgeComcar::f_0c1314()
+/* @implements 0x0c1314 us _ZN3RRP12CRidgeComcar12SteeringStepEv
+   WHAT IT DOES: The steering update unless replayed. */
+void CRidgeComcar::SteeringStep()
 {
     if (replayState != 2)
-        v37();
+        UpdateSteering();
 }
 
-/* @implements 0x0c1348 us f_0c1348
-   WHAT IT DOES: Driving step 63 unless replayed, then the sound step. */
-void CRidgeComcar::f_0c1348()
+/* @implements 0x0c1348 us _ZN3RRP12CRidgeComcar13WheelLoadStepEv
+   WHAT IT DOES: The heading wave (slot 63) unless replayed, then the wheel loads. */
+void CRidgeComcar::WheelLoadStep()
 {
     Phys *p = &phys;
     if (replayState != 2)
-        v63();
-    f_0bcc4c(m8064, p->m384, p->m1060);
+        UpdateHeadingWave();
+    CarWheelsSetLoad(wheels, p->weight, p->mass);
 }
 
-/* @implements 0x0c13c0 us _ZN3RRP12CRidgeComcar10CameraStepEv
-   WHAT IT DOES: The camera step. */
-void CRidgeComcar::CameraStep()
+/* @implements 0x0c13c0 us _ZN3RRP12CRidgeComcar13WheelSlipStepEv
+   WHAT IT DOES: The wheels' slip. */
+void CRidgeComcar::WheelSlipStep()
 {
-    f_0bdbdc(this);
+    CarWheelsCalcSlip(this);
 }
 
-/* @implements 0x0c13dc us _ZN3RRP12CRidgeComcar8BodyStepEv
-   WHAT IT DOES: The body step (slot 23). */
-void CRidgeComcar::BodyStep()
+/* @implements 0x0c13dc us _ZN3RRP12CRidgeComcar14BodyRecordStepEv
+   WHAT IT DOES: The body record update (slot 23). */
+void CRidgeComcar::BodyRecordStep()
 {
-    v23();
+    UpdateBodyRecord();
 }
 
-/* @implements 0x0c1400 us _ZN3RRP12CRidgeComcar10EffectStepEv
-   WHAT IT DOES: The effect step. */
-void CRidgeComcar::EffectStep()
+/* @implements 0x0c1400 us _ZN3RRP12CRidgeComcar10MotionStepEv
+   WHAT IT DOES: The motion step. */
+void CRidgeComcar::MotionStep()
 {
-    f_0b73b4(this, 0);
+    RidgeCarCalcMotion(this, 0);
 }
 
-/* @implements 0x0c141c us _ZN3RRP12CRidgeComcar9LightStepEv
-   WHAT IT DOES: The light step. */
-void CRidgeComcar::LightStep()
+/* @implements 0x0c141c us _ZN3RRP12CRidgeComcar13IntegrateStepEv
+   WHAT IT DOES: Integrates the motion. */
+void CRidgeComcar::IntegrateStep()
 {
-    f_0b7ff4(this);
+    RidgeCarIntegrate(this);
 }
 
 /* @implements 0x0c1438 us _ZN3RRP12CRidgeComcar13DirectionStepEv
@@ -762,7 +763,7 @@ void CRidgeComcar::DirectionStep()
    DIFFERS: 2 words: retail loads the heading before the quarter turn constant (after the
    constant's lui); here the constant loads first. Reading the heading into a float local
    first gives the same code, so the insn order going into sched2 is not what decides it.
-   (Indexing m10116[sec] directly, not through an element pointer, gives retail's offset-first
+   (Indexing courseLine[sec] directly, not through an element pointer, gives retail's offset-first
    addu for the course line lookup.)
    sched2 trace (-fsched-verbose=4): the quarter turn constant is a reload-made pool load
    (insn 569, with its lui 570) after the heading load (290) in insn order; the heading load
@@ -779,25 +780,25 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
 
     if (replayState == 2)
         return;
-    m2256 = m2144;
-    m2260 = m2140;
+    prevCourseDist = courseDist;
+    prevCourseHeight = courseHeight;
     Drive *d = (Drive *)((char *)this + 7092);
     p->prev = p->cur;
-    p->m336 = p->m224;
-    p->m352 = p->m192;
+    p->prevLocalVel = p->localVel;
+    p->prevWorldVel = p->worldVel;
     float step = a * (timeScale * b + c);
-    float dist = m2144 + step;
-    dist = ar->CourseAreas8f_0e26dc(dist);
+    float dist = courseDist + step;
+    dist = ar->WrapDistance(dist);
     int sec = (int)dist;
-    float x = m10116[sec].f;
-    float h = (float)-m10116[sec].h * 9.58738e-05f;
-    p->m432 = p->m428;
-    p->m428 = sec;
+    float x = courseLine[sec].f;
+    float h = (float)-courseLine[sec].h * 9.58738e-05f;
+    p->prevSection = p->section;
+    p->section = sec;
     heading = h;
-    ar->CourseAreas8f_0e2d10(x, dist, &v.x, &v.y, &v.z);
-    m2140 = v.y;
-    m2148 = x;
-    m2144 = dist;
+    ar->GetRoadPosition(x, dist, &v.x, &v.y, &v.z);
+    courseHeight = v.y;
+    courseSide = x;
+    courseDist = dist;
     v.y = -v.y;
     v.z = -v.z;
     v.w = 1.0f;
@@ -805,7 +806,7 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
     p->cur.pos = v;
     float hh = h;
     WrapAngleSplitTurn((Angle *)&hh);
-    Vec4 *vel = &p->m224;
+    Vec4 *vel = &p->localVel;
     vel->x = 0.0f;
     *(Angle *)&phys.cur.heading = *(Angle *)&hh;
     vel->z = step;
@@ -823,29 +824,29 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
     d->m124 = d->m124 + d->m148;
     d->m148 = 0.0f;
     d->m128 = 0;
-    p->m768.f_0a2db0();
+    p->bodyMat.SetIdentity();
     Mat34 rot;
-    rot.f_09ff44();
+    rot.SetIdentity();
     Angle m;
     m.a = -p->cur.rz;
     WrapAngleSplitTurn(&m);
-    rot.f_0a082c(m, 0, 1);
+    rot.RotatePlane(m, 0, 1);
     Angle n;
     n.a = -p->cur.rx;
     WrapAngleSplitTurn(&n);
-    rot.f_0a082c(n, 1, 2);
+    rot.RotatePlane(n, 1, 2);
     Angle o;
     o.a = -p->cur.heading;
     WrapAngleSplitTurn(&o);
-    rot.f_0a082c(o, 2, 0);
-    *(Mat34 *)p->m768.m = rot;
-    Vec4 *tr = (Vec4 *)p->m768.m[3];
+    rot.RotatePlane(o, 2, 0);
+    *(Mat34 *)p->bodyMat.m = rot;
+    Vec4 *tr = (Vec4 *)p->bodyMat.m[3];
     *tr = p->cur.pos;
     Vec4 t;
     Vec3SubInl(&t, &p->cur.pos, &p->prev.pos);
-    p->m192 = t;
-    Vec3ScaleSelf(&p->m192, 60.0f);
-    p->speed = Vec3LengthInl(&p->m192);
+    p->worldVel = t;
+    Vec3ScaleSelf(&p->worldVel, 60.0f);
+    p->speed = Vec3LengthInl(&p->worldVel);
 }
 
 /* @draft 0x0c1860 us _ZN3RRP12CRidgeComcar11TrackCourseEv
@@ -854,52 +855,47 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
    change to the total distance (capped at 2e9); then splits the position along the course
    into its fraction and scaled forms, keeps the previous scaled distance, sets the speed along
    the course per second, and runs the direction vector step.
-   DIFFERS: retail forms the course areas' address with a separate +12240 before loading the
-   section count (this build folds it into the load), which shifts the schedule after it.
-   2026-11-16 diagnosis (no edit): retail is lui/addiu %lo(g_mapManager), addiu +12240, lw 8: the
-   inline Areas() result stays a separate register as in the handbook's LoadCourse row (a call on
-   the sub-object), but here the inline Count() load lets combine fold 12240 + 8 into %lo.
-   Retail needs the sub-object pointer to survive as a value (e.g. passed on or reused); the
-   exact source form is not derived. The rest of the 90 words is the schedule shift after it. */
+   HOW: the section count is read as a volatile int: combine does not fold an address into a
+   volatile load, so the areas' address keeps its own +12240 and the load its +8. */
 void CRidgeComcar::TrackCourse()
 {
     Phys *p = &phys;
-    p->m436 = 0;
-    if (p->m432 != p->m428) {
+    p->sectionChanged = 0;
+    if (p->prevSection != p->section) {
         int n = g_mapManager.Areas()->Count();
-        int d = p->m428 - p->m432;
+        int d = p->section - p->prevSection;
         if (n >> 1 < d)
             d -= n;
         if (d < -(n >> 1))
             d += n;
-        int pos = p->m472 + d * 102;
+        int pos = p->courseDistance + d * 102;
         int a = pos - p->m496;
         if (a < 0)
             a = -a;
-        p->m436 = 1;
-        p->m472 = pos;
+        p->sectionChanged = 1;
+        p->courseDistance = pos;
         if (a / 100 > 0) {
-            p->m492 += a;
-            if (p->m492 > 1999999999)
-                p->m492 = 2000000000;
-            p->m496 = p->m472;
+            p->totalDistance += a;
+            if (p->totalDistance > 1999999999)
+                p->totalDistance = 2000000000;
+            p->m496 = p->courseDistance;
         }
     }
     p->m452 = 0;
     p->m456 = 0.0f;
-    float f = m2144 - (int)m2144;
+    float f = courseDist - (int)courseDist;
     p->m488 = p->m484;
     p->m448 = f;
     p->m440 = f * 1.024f;
     p->m476 = p->m440;
-    p->m444 = m2148 * 1.024f;
-    p->m484 = p->m472 + (int)(p->m440 * 100.0f);
-    p->m480 = (int)(m2144 * 100.0f);
-    p->m1100 = (m2144 - m2256) / 0.016666668f;
+    p->m444 = courseSide * 1.024f;
+    p->m484 = p->courseDistance + (int)(p->m440 * 100.0f);
+    p->m480 = (int)(courseDist * 100.0f);
+    p->m1100 = (courseDist - prevCourseDist) / 0.016666668f;
     UpdateDirection();
 }
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 typedef char check_drive[sizeof(Drive) == 580 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeComcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(m7688) == 7688 && OFS(m7816) == 7816 && OFS(m9572) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(m10116) == 10116 && OFS(m10140) == 10140 && OFS(m8064) == 8064 && OFS(effectScale) == 7956 && OFS(directionX) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(spec) == 7688 && OFS(follow) == 7816 && OFS(startDist) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(courseLine) == 10116 && OFS(m10140) == 10140 && OFS(wheels) == 8064 && OFS(effectScale) == 7956 && OFS(directionX) == 2128 ? 1 : -1];
