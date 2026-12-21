@@ -3331,7 +3331,7 @@ extern char ASStringVtable[];
 /* the allocator object the library passes about: empty, but with a destructor */
 struct swg12Alloc { ~swg12Alloc() {} };
 
-static inline const unsigned &swg12Min(const unsigned &a, const unsigned &b) { return b < a ? b : a; }
+static inline const unsigned &swg12Min(const unsigned &a, const unsigned &b) { if (b < a) return b; return a; }
 static inline const unsigned &swg12Max(const unsigned &a, const unsigned &b) { if (a < b) return b; return a; }
 static inline void swg12AssignChar(char &to, const char &from) { to = from; }
 
@@ -3342,8 +3342,10 @@ struct swg12Text {
     swg12Text(const char *s, const swg12Alloc &a = swg12Alloc()) { swg12TextInit(this, s, &a); }
     swg12Text(const swg12Text &o) { swg12TextCopy(this, &o); }
     ~swg12Text() { swg12TextRelease(this); }
-    swg12Text &operator=(const swg12Text &o) __asm__("f_05fadc");
-    swg12Text &operator+=(const swg12Text &o) __asm__("f_05c8d0");
+    swg12Text &assign(const swg12Text &o) __asm__("f_05fadc");
+    swg12Text &append(const swg12Text &o) __asm__("f_05c8d0");
+    swg12Text &operator=(const swg12Text &o) { assign(o); return *this; }
+    swg12Text &operator+=(const swg12Text &o) { append(o); return *this; }
     unsigned length() const { return ((const swg12TextHeader *)p)[-1].length; }
     const char *data() const { return p; }
     const char *c_str() const { swg12AssignChar(p[length()], swg12Terminal[0]); return p; }
@@ -3359,6 +3361,8 @@ struct swg12Text {
     bool operator<(const swg12Text &o) const { return compare(o) < 0; }
     bool operator>(const swg12Text &o) const { return compare(o) > 0; }
 };
+/* a text around ready characters: they are found before the text's address is taken, and the allocator lives to the end of the caller's expression */
+static inline swg12Text swg12MakeText(const char *s, const swg12Alloc &a = swg12Alloc()) { return swg12Text(s, a); }
 
 /* the counted holder of a script value */
 struct swg12Handle {
@@ -3370,8 +3374,6 @@ struct swg12Handle {
     swg12Handle &operator=(const swg12Handle &o) __asm__("SwgHandleAssign");
     ~swg12Handle() { swg12HandleReset(this); }
 };
-/* the same built around a new value, with the allocator alive meanwhile */
-struct swg12NewHandle : swg12Alloc, swg12Handle { swg12NewHandle(void *value) : swg12Handle(value) {} };
 
 /* the red-black tree: links in front of the value, a header whose parent is the root */
 struct swg12Links { int color; swg12Links *parent, *left, *right; };
@@ -3431,10 +3433,6 @@ struct swg12Key {
         if (id == -1) name = swg12NameRef(&owner->names, s);
     }
     const char *c_str() const { return id == -1 ? name.key->c_str() : swg12GetString(owner->movie, 7, id); }
-    swg12Text text() const {
-        if (id != -1) return swg12Text(swg12GetString(owner->movie, 7, id));
-        return *name.key;
-    }
 };
 
 /* a script value as seen through its vtable: slot 21 gives its text */
@@ -3464,6 +3462,10 @@ struct swg12StringValue : swg12Object {
     swg12Text text;     /* +28 */
     swg12StringValue(const swg12Text &s) : swg12Object(ASStringVtable), hasText(true), text(s) {}
     ~swg12StringValue() { vtable = ASStringVtable; }
+    swg12Text keyText() const {
+        if (key.id != -1) return swg12Text(swg12GetString(key.owner->movie, 7, key.id));
+        return *key.name.key;
+    }
     int toInteger() __asm__("f_06264c");
 };
 struct swg12Float { void *vtable; int tag; double value; };
@@ -3476,6 +3478,7 @@ struct swg12Iter {
     swg12Iter &operator++() { ++p; return *this; }
     swg12Iter operator+(int n) const { return swg12Iter(p + n); }
     swg12Iter operator-(int n) const { return swg12Iter(p - n); }
+    int operator-(const swg12Iter &o) const { return p - o.p; }
     bool operator!=(const swg12Iter &o) const { return p != o.p; }
     swg12Handle *const &base() const { return p; }
 };
@@ -3578,16 +3581,8 @@ struct swg12Hook {
     int kind;
     int arguments;
     int id;
-    void set(const char *n, int k, int a, int i) { name = n; kind = k; arguments = a; id = i; }
+    swg12Hook(const char *n, int k, int a, int i) : name(n), kind(k), arguments(a), id(i) {}
 };
-extern swg12Hook swg12SoundHooks[] __asm__("D_291900");
-extern swg12Hook swg12ClipHooks[] __asm__("D_291428");
-extern swg12Hook swg12KeyHooks[] __asm__("D_291694");
-extern swg12Hook swg12MathHooks[] __asm__("D_291750");
-extern char swg12SoundHooksReady[] __asm__("D_291418");
-extern char swg12ClipHooksReady[] __asm__("D_291678");
-extern char swg12KeyHooksReady[] __asm__("D_291688");
-extern char swg12MathHooksReady[] __asm__("D_291670");
 
 /* the object that runs built-in methods, and the member functions its tables hold */
 struct swg12Handler { };
@@ -4966,7 +4961,9 @@ typedef SwgPmRet (SwgPmObj::*SwgPmFn)(int);
    WHAT IT DOES: runs a built-in member of the Sound object: the member function its number selects.
    HOW: slot 43 of ASSoundObjectHandlerVtable. The pointer to member is copied out of the table first (hence the stack slot); the returned handle is built through the hidden result pointer.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0
+   Remaining difference: 7 words, registers only: the virtual flag (lbu, xori, andi) is in v0 and the function's address in v1 in retail, the other way round here.
+   Cause open: the same call without a returned handle (0x162034, 0x15ff90) gets retail's registers; passing the pointer to member through an inline helper changes nothing. */
 extern "C" swgE::swg12Handle f_065d94(swgE::swg12Handler *self, int how, const swgE::swg12Hook *hook) {
     int id = hook->id;
     swgE::swg12Method method = swgE::swg12SoundMethods[id];
@@ -4977,7 +4974,9 @@ extern "C" swgE::swg12Handle f_065d94(swgE::swg12Handler *self, int how, const s
    WHAT IT DOES: runs a built-in member of a movie clip: the member function its number selects.
    HOW: slot 43 of ASMovieClipHandlerVtable. The pointer to member is copied out of the table first (hence the stack slot); the returned handle is built through the hidden result pointer.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0
+   Remaining difference: 7 words, registers only: the virtual flag (lbu, xori, andi) is in v0 and the function's address in v1 in retail, the other way round here.
+   Cause open: the same call without a returned handle (0x162034, 0x15ff90) gets retail's registers; passing the pointer to member through an inline helper changes nothing. */
 extern "C" swgE::swg12Handle f_0663f0(swgE::swg12Handler *self, int how, const swgE::swg12Hook *hook) {
     int id = hook->id;
     swgE::swg12Method method = swgE::swg12ClipMethods[id];
@@ -4988,7 +4987,9 @@ extern "C" swgE::swg12Handle f_0663f0(swgE::swg12Handler *self, int how, const s
    WHAT IT DOES: runs a built-in member of the Key object: the member function its number selects.
    HOW: slot 43 of ASKeyHandlerVtable. The pointer to member is copied out of the table first (hence the stack slot); the returned handle is built through the hidden result pointer.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0
+   Remaining difference: 7 words, registers only: the virtual flag (lbu, xori, andi) is in v0 and the function's address in v1 in retail, the other way round here.
+   Cause open: the same call without a returned handle (0x162034, 0x15ff90) gets retail's registers; passing the pointer to member through an inline helper changes nothing. */
 extern "C" swgE::swg12Handle f_066728(swgE::swg12Handler *self, int how, const swgE::swg12Hook *hook) {
     int id = hook->id;
     swgE::swg12Method method = swgE::swg12KeyMethods[id];
@@ -8280,7 +8281,7 @@ Selector061f88 *f_061f88(Iter061f88 first, Iter061f88 last, Selector061f88 *resu
 void SwgHandleAssign(void *d, void *s);
 void SwgHandleReset(void *p);
 struct Rng8 { char *b; char *c; };
-/* @draft 0x065670 us f_065670
+/* @implements 0x065670 us f_065670
    WHAT IT DOES: erases the range [first, last) of a vector of handles: assigns the tail down over it, releases the handles left over at the end and pulls the end back. Returns first.
    HOW: the library's vector erase: copy (a counted loop on the bare pointers, its result wrapped in an iterator), then _Destroy with a class iterator, whose cursor lives in a stack slot.
    WAITS: no
@@ -8290,14 +8291,14 @@ swgE::swg12Iter f_065670(swgE::swg12HandleVector *items, swgE::swg12Iter first, 
     using namespace swgE;
     swg12Iter i(swg12Copy(last, items->end(), first));
     swg12Destroy(i, items->end());
-    items->last = items->last - (last.base() - first.base());
+    items->last = items->last - (last - first);
     return first;
 }
 
 void f_05e4a8(void *s, int a);
 void f_05fadc(void *a, void *b);
 void f_05c8d0(void *a, void *b);
-/* @draft 0x0645e0 us f_0645e0
+/* @implements 0x0645e0 us f_0645e0
    WHAT IT DOES: appends another value's text to a script string, first turning the string's key into text of its own.
    HOW: slot 27 of ASStringVtable. The key's text is a temporary assigned to the member; the other value's text comes from its slot 21.
    WAITS: no
@@ -8306,7 +8307,7 @@ void f_0645e0(swgE::swg12StringValue *self, swgE::swg12Value *other)
 {
     if (!self->hasText) {
         self->hasText = true;
-        self->text = self->key.text();
+        self->text = self->keyText();
     }
     self->text += other->toString();
 }
@@ -9294,7 +9295,7 @@ inline int cmp4d(Sp4d &ka, Sp4d &kb) {
     if (!r) r = a - b;
     return r;
 }
-/* @draft 0x0650fc us f_0650fc
+/* @implements 0x0650fc us f_0650fc
    WHAT IT DOES: links a new name into the machine's name set under a given parent, left of it when the place is known, the parent is the header or the name sorts before it, and returns the iterator to it.
    HOW: the library's tree _M_insert (twin of RbTreeInsertNode) with the string compare inline: std::min by reference puts both lengths in stack slots.
    WAITS: no
@@ -10280,35 +10281,25 @@ void f_064f10(swgE::swg12MemberMap *map, swgE::swg12TreeIter first, swgE::swg12T
     else
         while (first != last) map->eraseNode(first++);
 }
-struct E { const char *name; int a, b, c; E() {} };
-extern char D_291418[];
-extern E D_291900[];
 extern char D_1a3388[], D_1a3390[], D_1a339c[], D_1a33a8[], D_1a33b0[], D_1a33bc[], D_1a33c4[];
-static inline void ini(E *p, int a, int b, int c) { p->a = a; p->b = b; p->c = c; }
-/* @draft 0x065c80 us f_065c80
-   WHAT IT DOES: one-time initialisation (guarded by the byte at D_291418) of the 8-entry table at D_291900 (name string, kind and three integers per entry: attachSound, getPan, getVolume, setPan, setVolume, start, stop and a terminator); returns the table.
-   Remaining difference: store scheduling and pointer CSE of the entries */
-E *f_065c80(void) {
-    if (!D_291418[0]) {
-        ini(D_291900 + 0, 2, 1, 0);
-        ini(D_291900 + 1, 2, 0, 1);
-        ini(D_291900 + 2, 2, 0, 2);
-        ini(D_291900 + 3, 2, 1, 3);
-        ini(D_291900 + 4, 2, 1, 4);
-        ini(D_291900 + 5, 2, -1, 5);
-        ini(D_291900 + 6, 2, -2, 6);
-        ini(D_291900 + 7, 1, 0, 0);
-        D_291900[0].name = D_1a3390;
-        D_291900[1].name = D_1a3388;
-        D_291900[2].name = D_1a339c;
-        D_291900[3].name = D_1a33a8;
-        D_291900[4].name = D_1a33b0;
-        D_291900[5].name = D_1a33bc;
-        D_291900[6].name = D_1a33c4;
-        D_291900[7].name = 0;
-        D_291418[0] = 1;
-    }
-    return D_291900;
+/* @implements 0x065c80 us f_065c80
+   WHAT IT DOES: returns the table of built-in members of the Sound object (7 and an end mark), filling it on the first call.
+   HOW: slot 41 of ASSoundObjectHandlerVtable: a static table in the function, each entry set by an inline constructor, behind the compiler's guard byte.
+   WAITS: no
+   entry: none; exit: v0 = the table */
+const swgE::swg12Hook *f_065c80(void) {
+    using namespace swgE;
+    static swg12Hook hooks[] __asm__("D_291900") = {
+        swg12Hook(D_1a3390, 2, 1, 0),   /* attachSound */
+        swg12Hook(D_1a3388, 2, 0, 1),   /* getPan */
+        swg12Hook(D_1a339c, 2, 0, 2),   /* getVolume */
+        swg12Hook(D_1a33a8, 2, 1, 3),   /* setPan */
+        swg12Hook(D_1a33b0, 2, 1, 4),   /* setVolume */
+        swg12Hook(D_1a33bc, 2, -1, 5),   /* start */
+        swg12Hook(D_1a33c4, 2, -2, 6),   /* stop */
+        swg12Hook(0, 1, 0, 0),
+    };
+    return hooks;
 }
 void f_1312d4(const char *);
 void f_131378(const char *);
@@ -10356,14 +10347,14 @@ inline bool eqs2a(S &s1, S &s2) {
     if (!r) r = la - lb;
     return r == 0;
 }
-/* @draft 0x0646c0 us f_0646c0
+/* @implements 0x0646c0 us f_0646c0
    WHAT IT DOES: returns whether a script string is equal to another value's text.
    HOW: slot 38 of ASStringVtable. The left side is the string's own text or a temporary made from its key; the library compare takes the shorter length through std::min's references (both lengths in stack slots), then memcmp, then the length difference.
    WAITS: no
    entry: a0 = string value, a1 = other value; exit: v0 = 1 or 0 */
 bool f_0646c0(swgE::swg12StringValue *self, swgE::swg12Value *other) {
     if (self->hasText) return self->text == other->toString();
-    return self->key.text() == other->toString();
+    return self->keyText() == other->toString();
 }
 inline bool eqsb(S &s1, S &s2) {
     const char *d1 = s1.p;
@@ -10381,14 +10372,14 @@ inline bool eqs2b(S &s1, S &s2) {
     if (!r) r = la - lb;
     return r < 0;
 }
-/* @draft 0x064838 us f_064838
+/* @implements 0x064838 us f_064838
    WHAT IT DOES: returns whether a script string is less than another value's text.
    HOW: slot 39 of ASStringVtable. The left side is the string's own text or a temporary made from its key; the library compare takes the shorter length through std::min's references (both lengths in stack slots), then memcmp, then the length difference.
    WAITS: no
    entry: a0 = string value, a1 = other value; exit: v0 = 1 or 0 */
 bool f_064838(swgE::swg12StringValue *self, swgE::swg12Value *other) {
     if (self->hasText) return self->text < other->toString();
-    return self->key.text() < other->toString();
+    return self->keyText() < other->toString();
 }
 inline bool eqsc(S &s1, S &s2) {
     const char *d1 = s1.p;
@@ -10406,14 +10397,14 @@ inline bool eqs2c(S &s1, S &s2) {
     if (!r) r = la - lb;
     return r > 0;
 }
-/* @draft 0x0649b0 us f_0649b0
+/* @implements 0x0649b0 us f_0649b0
    WHAT IT DOES: returns whether a script string is greater than another value's text.
    HOW: slot 40 of ASStringVtable. The left side is the string's own text or a temporary made from its key; the library compare takes the shorter length through std::min's references (both lengths in stack slots), then memcmp, then the length difference.
    WAITS: no
    entry: a0 = string value, a1 = other value; exit: v0 = 1 or 0 */
 bool f_0649b0(swgE::swg12StringValue *self, swgE::swg12Value *other) {
     if (self->hasText) return self->text > other->toString();
-    return self->key.text() > other->toString();
+    return self->keyText() > other->toString();
 }
 }
 }
@@ -10848,31 +10839,31 @@ extern char ASNullVtable[];
 struct Holder { int a, b; ~Holder() { SwgHandleReset(this); } };
 struct Itr { char *p; Itr(char*q){p=q;} Itr(const Itr&o){p=o.p;} };
 struct It { char *p; It(char*q){p=q;} It(const It&o){p=o.p;} };
-/* @draft 0x062e80 us f_062e80
+/* @implements 0x062e80 us f_062e80
    WHAT IT DOES: enumerates a script array's values onto the operand stack: a null as end mark, then each element.
    HOW: slot 19 of ASArrayVtable. push_back of a temporary handle around the new null, then the library loop with a class iterator, whose cursor lives in a stack slot.
    WAITS: no
    entry: a0 = array, a1 = operand stack; exit: none */
 void f_062e80(swgE::swg12Array *self, swgE::swg12HandleList *out) {
     using namespace swgE;
-    out->push_back(swg12NewHandle(new swg12Null));
+    out->push_back(swg12Handle(new swg12Null));
     for (swg12Iter i = self->items.begin(), last = self->items.end(); i != last; ++i) out->push_back(*i);
 }
 extern char ASIntegerVtable[];
 struct Vec8 { int a, b, c; int size() { return (c - b) >> 3; } };
-/* @draft 0x062d5c us f_062d5c
+/* @implements 0x062d5c us f_062d5c
    WHAT IT DOES: enumerates a script array's member names onto the operand stack: a null as end mark, then each index as an integer value.
    HOW: slot 18 of ASArrayVtable. Each push_back takes a temporary handle around a new value.
    WAITS: no
    entry: a0 = array, a1 = operand stack; exit: none */
 void f_062d5c(swgE::swg12Array *self, swgE::swg12HandleList *out) {
     using namespace swgE;
-    out->push_back(swg12NewHandle(new swg12Null));
+    out->push_back(swg12Handle(new swg12Null));
     swg12HandleVector &items = self->items;
     unsigned i = 0;
     for (;;) {
         if (!(i < items.size())) break;
-        out->push_back(swg12NewHandle(new swg12Integer(i)));
+        out->push_back(swg12Handle(new swg12Integer(i)));
         ++i;
     }
 }
@@ -10968,20 +10959,17 @@ struct Sx {
     char *vt; int w4; unsigned char b8; int w12, w16, w20, w24; int s28;
     ~Sx() { vt = ASStringVtable; SwgStringRelease(&s28); SwgVariableBase_base_dtor(this); }
 };
-/* @draft 0x062bd4 us f_062bd4
+/* @implements 0x062bd4 us f_062bd4
    WHAT IT DOES: deletes a member of a script array: the element the key names as a number becomes an empty handle.
    HOW: slot 16 of ASArrayVtable. The key's text becomes a temporary string value whose toInteger gives the index; the length is not looked at.
    WAITS: no
    entry: a0 = array, a1 = key; exit: none */
 void f_062bd4(swgE::swg12Array *self, const swgE::swg12Key &key) {
     using namespace swgE;
-    int index = swg12StringValue(swg12Text(key.c_str())).toInteger();
+    int index = swg12StringValue(swg12MakeText(key.c_str())).toInteger();
     self->items[index] = swg12Handle((void *)0);
 }
 
-struct KEnt { const char *name; int a, b, c; };
-extern char D_291688[];
-extern KEnt D_291694[11];
 extern char D_1a34c0[]; /* "DOWN" */
 extern char D_1a34c8[]; /* "UP" */
 extern char D_1a34cc[]; /* "RIGHT" */
@@ -10992,38 +10980,27 @@ extern char D_1a34f0[]; /* "getCode" */
 extern char D_1a34f8[]; /* "isDown" */
 extern char D_1a3500[]; /* "addListener" */
 extern char D_1a350c[]; /* "removeListener" */
-static inline void ini(KEnt *e, int a, int b, int c) { e->a = a; e->c = c; e->b = b; }
-/* @draft 0x0665bc us f_0665bc
-   WHAT IT DOES: on first call fills the static 11-entry key-name table at D_291694 (name pointer plus three ints per 16-byte entry, names DOWN/UP/RIGHT/LEFT/SPACE/BACKSPACE/getCode/isDown/addListener/removeListener, codes 0 to 9, null terminator entry), sets the init flag, and returns the table.
-   Remaining difference: instruction scheduling and constant register sharing (retail keeps 1 and 2 in a2/a3 from function entry) */
-KEnt *f_0665bc(void) {
-    if (!D_291688[0]) {
-        KEnt *t = D_291694;
-        ini(&t[0], 0, 0, 0);
-        ini(&t[1], 0, 0, 1);
-        ini(&t[2], 0, 0, 2);
-        ini(&t[3], 0, 0, 3);
-        ini(&t[4], 0, 0, 4);
-        ini(&t[5], 0, 0, 5);
-        ini(&t[6], 2, 0, 6);
-        ini(&t[7], 2, 1, 7);
-        ini(&t[8], 2, 1, 8);
-        ini(&t[9], 2, 1, 9);
-        ini(&t[10], 1, 0, 0);
-        t[0].name = D_1a34c8;
-        t[1].name = D_1a34c0;
-        t[2].name = D_1a34cc;
-        t[3].name = D_1a34d4;
-        t[4].name = D_1a34dc;
-        t[5].name = D_1a34e4;
-        t[6].name = D_1a34f0;
-        t[7].name = D_1a34f8;
-        t[8].name = D_1a3500;
-        t[9].name = D_1a350c;
-        t[10].name = 0;
-        D_291688[0] = 1;
-    }
-    return D_291694;
+/* @implements 0x0665bc us f_0665bc
+   WHAT IT DOES: returns the table of built-in members of the Key object (10 and an end mark), filling it on the first call.
+   HOW: slot 41 of ASKeyHandlerVtable: a static table in the function, each entry set by an inline constructor, behind the compiler's guard byte.
+   WAITS: no
+   entry: none; exit: v0 = the table */
+const swgE::swg12Hook *f_0665bc(void) {
+    using namespace swgE;
+    static swg12Hook hooks[] __asm__("D_291694") = {
+        swg12Hook(D_1a34c8, 0, 0, 0),   /* UP */
+        swg12Hook(D_1a34c0, 0, 0, 1),   /* DOWN */
+        swg12Hook(D_1a34cc, 0, 0, 2),   /* RIGHT */
+        swg12Hook(D_1a34d4, 0, 0, 3),   /* LEFT */
+        swg12Hook(D_1a34dc, 0, 0, 4),   /* SPACE */
+        swg12Hook(D_1a34e4, 0, 0, 5),   /* BACKSPACE */
+        swg12Hook(D_1a34f0, 2, 0, 6),   /* getCode */
+        swg12Hook(D_1a34f8, 2, 1, 7),   /* isDown */
+        swg12Hook(D_1a3500, 2, 1, 8),   /* addListener */
+        swg12Hook(D_1a350c, 2, 1, 9),   /* removeListener */
+        swg12Hook(0, 1, 0, 0),
+    };
+    return hooks;
 }
 }}
 
@@ -13741,56 +13718,53 @@ extern char D_1a348c[]; /* "_xmouse" */
 extern char D_1a3494[]; /* "_ymouse" */
 extern char D_1a349c[]; /* "onLoad" */
 extern char D_1a34a4[]; /* "onUnload" */
-extern char D_1a34b0[]; /* "onEnterFrame" */struct Ent { const char *n; int a, b, id; };
-extern Ent D_291428[36];
-extern char D_291678;
-/* @draft 0x065f60 us f_065f60
+extern char D_1a34b0[]; /* "onEnterFrame" */
+/* @implements 0x065f60 us f_065f60
    WHAT IT DOES: returns the table of built-in members of a movie clip (35 and an end mark), filling it on the first call.
    HOW: slot 41 of ASMovieClipHandlerVtable: a static table in the function, each entry set by an inline constructor behind the table's guard byte.
    WAITS: no
    entry: none; exit: v0 = the table */
 const swgE::swg12Hook *f_065f60(void) {
     using namespace swgE;
-    if (!swg12ClipHooksReady[0]) {
-        swg12ClipHooks[0].set(D_1a2edc, 1, 1, 0);   /* _alpha */
-        swg12ClipHooks[1].set(D_1a2ebc, 0, 0, 1);   /* _currentframe */
-        swg12ClipHooks[2].set(D_1a33cc, 2, -4, 2);   /* attachMovie */
-        swg12ClipHooks[3].set(D_1a33d8, 2, 2, 3);   /* duplicateMovieClip */
-        swg12ClipHooks[4].set(D_1a2f14, 0, 0, 4);   /* _framesloaded */
-        swg12ClipHooks[5].set(D_1a33fc, 0, 0, 5);   /* getBytesLoaded */
-        swg12ClipHooks[6].set(D_1a33ec, 0, 0, 6);   /* getBytesTotal */
-        swg12ClipHooks[7].set(D_1a3418, 2, 1, 7);   /* globalToLocal */
-        swg12ClipHooks[8].set(D_1a340c, 2, 1, 8);   /* gotoAndPlay */
-        swg12ClipHooks[9].set(D_1a3434, 2, 1, 9);   /* gotoAndStop */
-        swg12ClipHooks[10].set(D_1a3428, 2, 1, 10);   /* loadMovie */
-        swg12ClipHooks[11].set(D_1a3440, 2, 1, 11);   /* localToGlobal */
-        swg12ClipHooks[12].set(D_1a2f24, 0, 0, 12);   /* _name */
-        swg12ClipHooks[13].set(D_1a3450, 2, 0, 13);   /* nextFrame */
-        swg12ClipHooks[14].set(D_1a31b0, 0, 0, 14);   /* _parent */
-        swg12ClipHooks[15].set(D_1a345c, 2, 0, 15);   /* play */
-        swg12ClipHooks[16].set(D_1a3464, 2, 0, 16);   /* prevFrame */
-        swg12ClipHooks[17].set(D_1a3470, 2, 0, 17);   /* removeMovieClip */
-        swg12ClipHooks[18].set(D_1a2f00, 1, 1, 18);   /* _rotation */
-        swg12ClipHooks[19].set(D_1a33c4, 2, 0, 19);   /* stop */
-        swg12ClipHooks[20].set(D_1a3480, 2, 1, 20);   /* swapDepths */
-        swg12ClipHooks[21].set(D_1a2f0c, 0, 0, 21);   /* _target */
-        swg12ClipHooks[22].set(D_1a2ecc, 0, 0, 22);   /* _totalframes */
-        swg12ClipHooks[23].set(D_1a2ee4, 1, 1, 23);   /* _visible */
-        swg12ClipHooks[24].set(D_1a2ea4, 1, 1, 24);   /* _x */
-        swg12ClipHooks[25].set(D_1a348c, 0, 0, 25);   /* _xmouse */
-        swg12ClipHooks[26].set(D_1a2eac, 1, 1, 26);   /* _xscale */
-        swg12ClipHooks[27].set(D_1a2ea8, 1, 1, 27);   /* _y */
-        swg12ClipHooks[28].set(D_1a3494, 0, 0, 28);   /* _ymouse */
-        swg12ClipHooks[29].set(D_1a2eb4, 1, 1, 29);   /* _yscale */
-        swg12ClipHooks[30].set(D_1a349c, 1, 1, 30);   /* onLoad */
-        swg12ClipHooks[31].set(D_1a34a4, 1, 1, 31);   /* onUnload */
-        swg12ClipHooks[32].set(D_1a34b0, 1, 1, 32);   /* onEnterFrame */
-        swg12ClipHooks[33].set(D_1a3220, 1, 1, 33);   /* onKeyDown */
-        swg12ClipHooks[34].set(D_1a322c, 1, 1, 34);   /* onKeyUp */
-        swg12ClipHooks[35].set(0, 1, 0, 0);
-        swg12ClipHooksReady[0] = 1;
-    }
-    return swg12ClipHooks;
+    static swg12Hook hooks[] __asm__("D_291428") = {
+        swg12Hook(D_1a2edc, 1, 1, 0), /* _alpha */
+        swg12Hook(D_1a2ebc, 0, 0, 1), /* _currentframe */
+        swg12Hook(D_1a33cc, 2, -4, 2), /* attachMovie */
+        swg12Hook(D_1a33d8, 2, 2, 3), /* duplicateMovieClip */
+        swg12Hook(D_1a2f14, 0, 0, 4), /* _framesloaded */
+        swg12Hook(D_1a33fc, 0, 0, 5), /* getBytesLoaded */
+        swg12Hook(D_1a33ec, 0, 0, 6), /* getBytesTotal */
+        swg12Hook(D_1a3418, 2, 1, 7), /* globalToLocal */
+        swg12Hook(D_1a340c, 2, 1, 8), /* gotoAndPlay */
+        swg12Hook(D_1a3434, 2, 1, 9), /* gotoAndStop */
+        swg12Hook(D_1a3428, 2, 1, 10), /* loadMovie */
+        swg12Hook(D_1a3440, 2, 1, 11), /* localToGlobal */
+        swg12Hook(D_1a2f24, 0, 0, 12), /* _name */
+        swg12Hook(D_1a3450, 2, 0, 13), /* nextFrame */
+        swg12Hook(D_1a31b0, 0, 0, 14), /* _parent */
+        swg12Hook(D_1a345c, 2, 0, 15), /* play */
+        swg12Hook(D_1a3464, 2, 0, 16), /* prevFrame */
+        swg12Hook(D_1a3470, 2, 0, 17), /* removeMovieClip */
+        swg12Hook(D_1a2f00, 1, 1, 18), /* _rotation */
+        swg12Hook(D_1a33c4, 2, 0, 19), /* stop */
+        swg12Hook(D_1a3480, 2, 1, 20), /* swapDepths */
+        swg12Hook(D_1a2f0c, 0, 0, 21), /* _target */
+        swg12Hook(D_1a2ecc, 0, 0, 22), /* _totalframes */
+        swg12Hook(D_1a2ee4, 1, 1, 23), /* _visible */
+        swg12Hook(D_1a2ea4, 1, 1, 24), /* _x */
+        swg12Hook(D_1a348c, 0, 0, 25), /* _xmouse */
+        swg12Hook(D_1a2eac, 1, 1, 26), /* _xscale */
+        swg12Hook(D_1a2ea8, 1, 1, 27), /* _y */
+        swg12Hook(D_1a3494, 0, 0, 28), /* _ymouse */
+        swg12Hook(D_1a2eb4, 1, 1, 29), /* _yscale */
+        swg12Hook(D_1a349c, 1, 1, 30), /* onLoad */
+        swg12Hook(D_1a34a4, 1, 1, 31), /* onUnload */
+        swg12Hook(D_1a34b0, 1, 1, 32), /* onEnterFrame */
+        swg12Hook(D_1a3220, 1, 1, 33), /* onKeyDown */
+        swg12Hook(D_1a322c, 1, 1, 34), /* onKeyUp */
+        swg12Hook(0, 1, 0, 0),
+    };
+    return hooks;
 }
 
 /* ---- vector of 56-byte nodes (each holding a vector of 36-byte records) ---- */
@@ -13903,47 +13877,43 @@ extern char D_1a35a8[]; /* "sqrt" */
 extern char D_1a35a0[]; /* "SQRT1_2" */
 extern char D_1a35b4[]; /* "SQRT2" */
 extern char D_1a35b0[]; /* "tan" */
-
-extern Ent D_291750[27];
-extern char D_291670;
-/* @draft 0x0668f4 us f_0668f4
+/* @implements 0x0668f4 us f_0668f4
    WHAT IT DOES: returns the table of built-in members of the Math object (26 and an end mark), filling it on the first call.
    HOW: slot 41 of ASMathHandlerVtable: a static table in the function, each entry set by an inline constructor behind the table's guard byte.
    WAITS: no
    entry: none; exit: v0 = the table */
 const swgE::swg12Hook *f_0668f4(void) {
     using namespace swgE;
-    if (!swg12MathHooksReady[0]) {
-        swg12MathHooks[0].set(D_1a3524, 2, 1, 0);   /* abs */
-        swg12MathHooks[1].set(D_1a351c, 2, 1, 1);   /* acos */
-        swg12MathHooks[2].set(D_1a3528, 2, 1, 2);   /* asin */
-        swg12MathHooks[3].set(D_1a3538, 2, 1, 3);   /* atan */
-        swg12MathHooks[4].set(D_1a3530, 2, 2, 4);   /* atan2 */
-        swg12MathHooks[5].set(D_1a3544, 2, 1, 5);   /* ceil */
-        swg12MathHooks[6].set(D_1a3540, 2, 1, 6);   /* cos */
-        swg12MathHooks[7].set(D_1a3550, 0, 0, 7);   /* E */
-        swg12MathHooks[8].set(D_1a354c, 2, 1, 8);   /* exp */
-        swg12MathHooks[9].set(D_1a3558, 2, 1, 9);   /* floor */
-        swg12MathHooks[10].set(D_1a3554, 2, 1, 10);   /* log */
-        swg12MathHooks[11].set(D_1a3560, 0, 0, 11);   /* LOG2E */
-        swg12MathHooks[12].set(D_1a3568, 0, 0, 12);   /* LOG10E */
-        swg12MathHooks[13].set(D_1a3570, 0, 0, 13);   /* LN2 */
-        swg12MathHooks[14].set(D_1a3574, 0, 0, 14);   /* LN10 */
-        swg12MathHooks[15].set(D_1a357c, 2, 2, 15);   /* max */
-        swg12MathHooks[16].set(D_1a3580, 2, 2, 16);   /* min */
-        swg12MathHooks[17].set(D_1a3588, 0, 0, 17);   /* PI */
-        swg12MathHooks[18].set(D_1a3584, 2, 2, 18);   /* pow */
-        swg12MathHooks[19].set(D_1a358c, 2, 0, 19);   /* random */
-        swg12MathHooks[20].set(D_1a3598, 2, 1, 20);   /* round */
-        swg12MathHooks[21].set(D_1a3594, 2, 1, 21);   /* sin */
-        swg12MathHooks[22].set(D_1a35a8, 2, 1, 22);   /* sqrt */
-        swg12MathHooks[23].set(D_1a35a0, 0, 0, 23);   /* SQRT1_2 */
-        swg12MathHooks[24].set(D_1a35b4, 0, 0, 24);   /* SQRT2 */
-        swg12MathHooks[25].set(D_1a35b0, 2, 1, 25);   /* tan */
-        swg12MathHooks[26].set(0, 1, 0, 0);
-        swg12MathHooksReady[0] = 1;
-    }
-    return swg12MathHooks;
+    static swg12Hook hooks[] __asm__("D_291750") = {
+        swg12Hook(D_1a3524, 2, 1, 0), /* abs */
+        swg12Hook(D_1a351c, 2, 1, 1), /* acos */
+        swg12Hook(D_1a3528, 2, 1, 2), /* asin */
+        swg12Hook(D_1a3538, 2, 1, 3), /* atan */
+        swg12Hook(D_1a3530, 2, 2, 4), /* atan2 */
+        swg12Hook(D_1a3544, 2, 1, 5), /* ceil */
+        swg12Hook(D_1a3540, 2, 1, 6), /* cos */
+        swg12Hook(D_1a3550, 0, 0, 7), /* E */
+        swg12Hook(D_1a354c, 2, 1, 8), /* exp */
+        swg12Hook(D_1a3558, 2, 1, 9), /* floor */
+        swg12Hook(D_1a3554, 2, 1, 10), /* log */
+        swg12Hook(D_1a3560, 0, 0, 11), /* LOG2E */
+        swg12Hook(D_1a3568, 0, 0, 12), /* LOG10E */
+        swg12Hook(D_1a3570, 0, 0, 13), /* LN2 */
+        swg12Hook(D_1a3574, 0, 0, 14), /* LN10 */
+        swg12Hook(D_1a357c, 2, 2, 15), /* max */
+        swg12Hook(D_1a3580, 2, 2, 16), /* min */
+        swg12Hook(D_1a3588, 0, 0, 17), /* PI */
+        swg12Hook(D_1a3584, 2, 2, 18), /* pow */
+        swg12Hook(D_1a358c, 2, 0, 19), /* random */
+        swg12Hook(D_1a3598, 2, 1, 20), /* round */
+        swg12Hook(D_1a3594, 2, 1, 21), /* sin */
+        swg12Hook(D_1a35a8, 2, 1, 22), /* sqrt */
+        swg12Hook(D_1a35a0, 0, 0, 23), /* SQRT1_2 */
+        swg12Hook(D_1a35b4, 0, 0, 24), /* SQRT2 */
+        swg12Hook(D_1a35b0, 2, 1, 25), /* tan */
+        swg12Hook(0, 1, 0, 0),
+    };
+    return hooks;
 }
 
 /* ---- vector of 8-byte counted handles: fill insert ---- */
@@ -14041,7 +14011,7 @@ static inline int slotidx9(Ar9 *a) {
   Ob9 o(&tmp);
   return f_06264c(&o);
 }
-/* @draft 0x06297c us f_06297c
+/* @implements 0x06297c us f_06297c
    WHAT IT DOES: sets a member of a script array: a key the object itself accepts (f_05de94) is stored there; any other key is read as a number and names the element, the array growing with undefined values up to it.
    HOW: slot 14 of ASArrayVtable. The key's text becomes a temporary string value whose toInteger gives the index; growing is the vector's resize with a handle to a new undefined value.
    WAITS: no
@@ -14049,7 +14019,7 @@ static inline int slotidx9(Ar9 *a) {
 int f_06297c(swgE::swg12Array *self, const swgE::swg12Key &key, swgE::swg12Handle value) {
     using namespace swgE;
     if (swg12SetMember(self, key, value)) return 1;
-    unsigned index = swg12StringValue(swg12Text(key.c_str())).toInteger();
+    unsigned index = swg12StringValue(swg12MakeText(key.c_str())).toInteger();
     swg12HandleVector &items = self->items;
     if (index >= items.size()) items.resize(index + 1, swg12Handle(new swg12Undefined));
     self->items[index] = value;
