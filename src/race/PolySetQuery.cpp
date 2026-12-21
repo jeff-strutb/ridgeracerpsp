@@ -133,10 +133,10 @@ void PolySetLoad(PolySet *p, const int *data)
    100 levels at most, until a record without sub-records (n0 is 0). The triangles are that
    record's list. */
 
-/* @draft 0x0af788 us TriangleUnderPoint
+/* @draft 0x0af788 us PolySetTriangleAt
    WHAT IT DOES: Returns the id of the first triangle of the set that holds a point's x and z, or
    0xffff when none does. */
-unsigned short TriangleUnderPoint(PolySet *p, const Vec4 *v)
+unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
     float x, z;
@@ -199,9 +199,9 @@ unsigned short TriangleUnderPoint(PolySet *p, const Vec4 *v)
     return 0xffff;
 }
 
-/* @draft 0x0af9c4 us TriangleAndHeightUnderPoint
-   WHAT IT DOES: TriangleUnderPoint that also gives the triangle's height at the point. */
-unsigned short TriangleAndHeightUnderPoint(PolySet *p, const Vec4 *v, float *height)
+/* @draft 0x0af9c4 us PolySetFindTriangleWithHeight
+   WHAT IT DOES: PolySetTriangleAt that also gives the triangle's height at the point. */
+unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
     float x, z;
@@ -266,10 +266,10 @@ unsigned short TriangleAndHeightUnderPoint(PolySet *p, const Vec4 *v, float *hei
     return 0xffff;
 }
 
-/* @draft 0x0afc38 us RecordUnderPoint
-   WHAT IT DOES: TriangleAndHeightUnderPoint that also gives the grid record the triangle was found
+/* @draft 0x0afc38 us PolySetRecordAt
+   WHAT IT DOES: PolySetFindTriangleWithHeight that also gives the grid record the triangle was found
    in, 0 when the grid has none there; the next query can start from it (FindTriangleInRecord). */
-unsigned short RecordUnderPoint(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
+unsigned short PolySetRecordAt(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
     float x, z;
@@ -368,10 +368,10 @@ unsigned short FindTriangleInRecord(PolySet *p, const Vec4 *v, const Rec **recp)
     return 0xffff;
 }
 
-/* @draft 0x0aff7c us NearestTriangleAtPoint
+/* @draft 0x0aff7c us PolySetNearestAt
    WHAT IT DOES: Returns the id of the triangle that holds a point's x and z and is nearest to it in
    height, within 2000, or 0xffff when none is. */
-unsigned short NearestTriangleAtPoint(PolySet *p, const Vec4 *v)
+unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
     float x, z;
@@ -443,9 +443,9 @@ unsigned short NearestTriangleAtPoint(PolySet *p, const Vec4 *v)
     return best;
 }
 
-/* @draft 0x0b0234 us NearestTriangleAndHeight
-   WHAT IT DOES: NearestTriangleAtPoint that also gives the triangle's height at the point. */
-unsigned short NearestTriangleAndHeight(PolySet *p, const Vec4 *v, float *height)
+/* @draft 0x0b0234 us PolySetFindHeight
+   WHAT IT DOES: PolySetNearestAt that also gives the triangle's height at the point. */
+unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
     float x, z;
@@ -519,10 +519,10 @@ unsigned short NearestTriangleAndHeight(PolySet *p, const Vec4 *v, float *height
     return best;
 }
 
-/* @draft 0x0b0500 us NearestTriangleRecord
-   WHAT IT DOES: NearestTriangleAndHeight that also gives the grid record the triangle was found in,
+/* @draft 0x0b0500 us PolySetNearestRecord
+   WHAT IT DOES: PolySetFindHeight that also gives the grid record the triangle was found in,
    0 when the grid has none there; the next query can start from it (FindNearestTriangleInRecord). */
-unsigned short NearestTriangleRecord(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
+unsigned short PolySetNearestRecord(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
     float x, z;
@@ -740,11 +740,11 @@ float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
     }
 }
 
-/* @draft 0x0b0d98 us GetTriangleNormal
+/* @draft 0x0b0d98 us PolySetGetNormal
    WHAT IT DOES: Returns the unit normal of a triangle of the set, or of a quad at a point: a quad
    need not be flat, so its normal is taken from the two lines through the point across it.
    entry: the set, the point, the triangle's id; exit: the normal */
-Vec4 GetTriangleNormal(PolySet *p, const Vec4 *v, unsigned short *id)
+Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
 {
     const Cell *c = &p->cells[*id];
 

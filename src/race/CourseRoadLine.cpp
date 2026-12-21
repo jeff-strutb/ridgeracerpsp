@@ -51,8 +51,8 @@ struct FlagHolder {
 
 struct EightBlock {
     char m0[8];
-    float m8;              /* upper steering bound */
-    float m12;             /* lower steering bound */
+    float stepMax;              /* upper steering bound */
+    float stepMin;             /* lower steering bound */
 };
 
 struct GripParams;
@@ -60,47 +60,47 @@ struct GripParams;
 /* The per-car block at +7092 of the map manager, as the road queries read it. The union at +20
    is the char view the sweep reads and the float view the road point queries read. */
 struct CarBlock {
-    int m0;
+    int mode;
     char p4[4];
-    float m8;
-    float m12;
-    float m16;
-    float m20f;
-    float m24;
+    float lineShareTarget;
+    float lineShare;
+    float roomShareTarget;
+    float roomShare;
+    float moveTime;
     char p28[4];
-    float m32;
-    float m36;
-    int m40;
-    int m44;
+    float moveLength;
+    float moveRate;
+    int moving;
+    int holding;
     char m48[8];
-    float m56;
+    float closingTime;
     float m60;
     float m64;
     int m68;
     float m72;
     float m76;
     char m80[8];
-    float m88;
-    float m92;
-    float m96;
-    float m100;
-    float m104;
+    float lookAhead;
+    float bendNeg;
+    float bendPos;
+    float bendTotal;
+    float bendPeak;
     char p108[4];
-    float m112;
-    float m116;
-    float m120;            /* heading step */
-    float m124;            /* heading */
-    int m128;
-    int m132;
-    float m136;
-    float m140;
-    float m144;
-    float m148;
-    float m152;
-    GripParams *m156;
+    float steerTarget;
+    float bendRate;
+    float headingStep;            /* heading step */
+    float heading;            /* heading */
+    int wobbling;
+    int wobbleIndex;
+    float wobbleTime;
+    float wobblePeriod;
+    float wobbleSize;
+    float wobble;
+    float gripTime;
+    GripParams *grip;
     char p160[396];
-    int m556;
-    int m560;
+    int sideMode;
+    int positiveSide;
 };
 
 /* The map manager object: the virtual table, the floats of the owner, the car block at +7092,
@@ -135,55 +135,55 @@ struct GripParams {
 struct Phys {
     Vec4 pos;              /* 0 */
     char p16[4];
-    float m20;
+    float yaw;
     char p24[8];
     Vec4 m32;
     char p48[176];
-    float m224;
+    float velX;
     char p228[4];
-    float m232;
+    float velZ;
     char p236[180];
     int m416;
     char p420[8];
-    int m428;
+    int section;
     char p432[12];
-    float m444;
+    float lateral;
     char p448[80];
-    char m528[48];         /* the matrix into the owner's frame */
+    char ownerMatrix[48];         /* the matrix into the owner's frame */
     char p576[96];
-    char m672[48];         /* a 3x4 matrix */
+    char matrix[48];         /* a 3x4 matrix */
     char p720[136];
     float m856;            /* the car's +6648 */
     char p860[52];
-    float m912;
-    float m916;
+    float yawCorrection;
+    float turnCorrection;
     char p920[44];
-    float m964;
+    float turnAngle;
     char p968[4];
     int m972;
     char p976[16];
     float m992;
     char p996[24];
-    int m1020;
+    int driveState;
     char p1024[36];
-    float m1060;
+    float accelG;
     char p1064[24];
     float m1088;
     char p1092[4];
     float speed;           /* 1096 */
     char p1100[8];
-    float m1108;
+    float travelAngle;
     char p1112[8];
-    V4 m1120;
-    float m1136;
-    int m1140;
-    Phys *m1144[2];        /* two cars of the first list */
+    V4 bodyPush;
+    float pushAngle;
+    int turning;
+    Phys *firstCars[2];        /* two cars of the first list */
     char p1152[20];
-    int m1172[2];          /* their band widths (hundredths) */
+    int firstBands[2];          /* their band widths (hundredths) */
     char p1180[20];
-    Phys *m1200[2];        /* two cars of the second list */
+    Phys *secondCars[2];        /* two cars of the second list */
     char p1208[20];
-    int m1228[2];
+    int secondBands[2];
     char p1236[36];
     char random[28];       /* 1272: a random number source */
     CarBlock car;          /* 1300 (the car's +7092) */
@@ -193,11 +193,11 @@ struct Phys {
 struct MapOwner {
     void *vt;
     char m4[2124];
-    float m2128;
-    float m2132;
+    float posX;
+    float posZ;
     char p2136[4];
-    float m2140;
-    float m2144;
+    float height;
+    float distance;
     char p2148[3644];
     Phys phys;
     char p7680[12];
@@ -211,9 +211,9 @@ struct MapOwner {
     char p7944[52];
     EightBlock e;          /* 7996 */
     char p8012[1656];
-    float m9668;
+    float steerScale;
     char p9672[52];
-    float m9724;
+    float pushScale;
     char p9728[184];
     int replayState;       /* 9912: 2 while replayed */
     char p9916[12];
@@ -228,20 +228,20 @@ extern char *g_playerCar; /* the player's car */
 /* The global body record (g_bodyRecord), as in RidgeMycar.cpp. */
 struct Body {
     char p0[64];
-    V4 m64;
+    V4 push;
     char p80[224];
-    char m304[200];        /* a 3x4 matrix */
-    float m504;
-    float m508;
+    char turnMatrix[200];        /* a 3x4 matrix */
+    float turnSize;
+    float pushSize;
 };
 extern Body *g_bodyRecord;
 
 extern "C" {
 /* CourseAreas members (src/race/CourseAreas.cpp) reached through the areas pointer. */
 int _ZN11CourseAreas9WrapIndexEi(void *areas, int i);
-void CourseAreas8f_0e3a74(void *areas, int i, short *a, short *b);
-float CourseAreas8f_0e2260(void *areas, int i);
-void CourseAreas8f_0e1ff8(void *areas, float d, float *px, float *py, float *pz);
+void _ZN11CourseAreas13GetRoadWidthsEiPsS0_(void *areas, int i, short *a, short *b);
+float _ZN11CourseAreas15GetPointHeadingEi(void *areas, int i);
+void _ZN11CourseAreas14GetCenterPointEfPfS0_S0_(void *areas, float d, float *px, float *py, float *pz);
 float RandomStepFloat(void *self);
 float AngleDifference(float a, float b);
 float AngleDiffWrap(float *a, float *b);
@@ -275,60 +275,60 @@ extern "C" int WrapRoadIndexSum(int unused, int a, int b)
     return _ZN11CourseAreas9WrapIndexEi(base + 12240, a + b);
 }
 
-/* @draft 0x0fa928 us f_0fa928
+/* @draft 0x0fa928 us PlaceOnRoadLine
    WHAT IT DOES: Places the car on the road line: the road distance from the virtual query
    (slot 54) and its successor give two road points and headings, interpolated by the
    fractional distance; a lateral offset from the car block picks the sideways value, and the
    point is moved by the lateral offset along the heading, then taken into the owner's frame
    through the owner's matrix and passed to the angle helper. */
-extern "C" void f_0fa928(MapOwner *o)
+extern "C" void PlaceOnRoadLine(MapOwner *o)
 {
     Phys *phys = &o->phys;
     CarBlock *car = &o->phys.car;
     char *areas = g_mapManager + 12240;
-    float x = o->m2144;
+    float x = o->distance;
     float frac = x - (float)(int)x;
-    int k = ((int (**)(void *, int, int))o->vt)[54](o, phys->m428, 10);
+    int k = ((int (**)(void *, int, int))o->vt)[54](o, phys->section, 10);
     int j = _ZN11CourseAreas9WrapIndexEi(areas, k + 1);
     short other, edge, nextEdge;
     Vec4 pk, pj, pos, rel, d, t;
     float dh, h;
     float line, lateral, width;
 
-    if (o->phys.car.m0 == 0) {
+    if (o->phys.car.mode == 0) {
         Record8 *recs = (Record8 *)o->recs;
         float from = recs[k].f0;
         line = from + (recs[j].f0 - from) * frac;
         line *= 1.024f;
-        if (car->m12 < 0.0f) {
-            CourseAreas8f_0e3a74(areas, k, &edge, &other);
-            CourseAreas8f_0e3a74(areas, j, &nextEdge, &other);
+        if (car->lineShare < 0.0f) {
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &edge, &other);
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &nextEdge, &other);
             width = (float)(nextEdge - edge) * frac + (float)edge;
             lateral = width * 0.001f - 1.0f + line;
         } else {
-            CourseAreas8f_0e3a74(areas, k, &other, &edge);
-            CourseAreas8f_0e3a74(areas, j, &other, &nextEdge);
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &other, &edge);
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &other, &nextEdge);
             width = (float)(nextEdge - edge) * frac + (float)edge;
             lateral = width * 0.001f - 1.0f - line;
         }
         lateral -= 2.0f;
         if (lateral < 0.0f)
             lateral = 0.0f;
-        lateral = lateral * car->m12 + line;
+        lateral = lateral * car->lineShare + line;
     } else {
-        if (car->m20f < 0.0f) {
-            CourseAreas8f_0e3a74(areas, k, &edge, &other);
-            CourseAreas8f_0e3a74(areas, j, &nextEdge, &other);
+        if (car->roomShare < 0.0f) {
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &edge, &other);
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &nextEdge, &other);
         } else {
-            CourseAreas8f_0e3a74(areas, k, &other, &edge);
-            CourseAreas8f_0e3a74(areas, j, &other, &nextEdge);
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, k, &other, &edge);
+            _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, j, &other, &nextEdge);
         }
         width = (float)(nextEdge - edge) * frac + (float)edge;
-        lateral = (width * 0.001f - 2.0f) * car->m20f;
+        lateral = (width * 0.001f - 2.0f) * car->roomShare;
     }
 
-    CourseAreas8f_0e1ff8(areas, (float)k, &pk.x, &pk.y, &pk.z);
-    CourseAreas8f_0e1ff8(areas, (float)j, &pj.x, &pj.y, &pj.z);
+    _ZN11CourseAreas14GetCenterPointEfPfS0_S0_(areas, (float)k, &pk.x, &pk.y, &pk.z);
+    _ZN11CourseAreas14GetCenterPointEfPfS0_S0_(areas, (float)j, &pj.x, &pj.y, &pj.z);
     Vec3SubInl(&d, &pj, &pk);
     pos = d;
     Vec3ScaleSelf(&pos, frac);
@@ -338,27 +338,27 @@ extern "C" void f_0fa928(MapOwner *o)
     pos.w = 1.0f;
     Vec3ScaleSelf(&pos, 0.001f);
 
-    h = CourseAreas8f_0e2260(areas, k);
-    dh = CourseAreas8f_0e2260(areas, j) - h;
+    h = _ZN11CourseAreas15GetPointHeadingEi(areas, k);
+    dh = _ZN11CourseAreas15GetPointHeadingEi(areas, j) - h;
     WrapAngleSplitTurn(&dh);
     h += dh * frac;
     WrapAngleSplitTurn(&h);
     pos.x += CosPolyReduced(h) * lateral;
     pos.z += SinPolyReduced(h) * lateral;
 
-    d.x = o->m2128;
-    d.y = -o->m2140;
-    d.z = -o->m2132;
+    d.x = o->posX;
+    d.y = -o->height;
+    d.z = -o->posZ;
     d.w = 1.0f;
     Vec3ScaleSelf(&d, 0.001f);
     Vec3SubInl(&t, &pos, &d);
     rel = t;
-    Vec3TransformBankE100(&t, phys->m528, &rel);
+    Vec3TransformBankE100(&t, phys->ownerMatrix, &rel);
     rel = t;
     Atan2Poly(rel.z, rel.x);
 }
 
-/* @implements 0x0fadd4 us f_0fadd4
+/* @implements 0x0fadd4 us UpdateBodyTurn
    WHAT IT DOES: Per-frame update of the global body record from the car. The record's +504 is
    the size of the road line block's heading step folded into 0..pi/2; under one degree it is
    rescaled to degrees, the physics flag +1140 is cleared and +508 is set to physics +1060
@@ -374,7 +374,7 @@ extern "C" void f_0fa928(MapOwner *o)
    pointers are set where they are first used.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fadd4(MapOwner *o)
+extern "C" void UpdateBodyTurn(MapOwner *o)
 {
     Phys *ph = &o->phys;
     Body *g = g_bodyRecord;
@@ -384,40 +384,40 @@ extern "C" void f_0fadd4(MapOwner *o)
     V4 t;
     union Angle turn;
 
-    a = o->phys.car.m120;
+    a = o->phys.car.headingStep;
     if (a < 0.0f)
         a = -a;
-    g->m504 = a;
-    if (g->m504 < 0.0f)
-        g->m504 = -g->m504;
-    if (1.5707964f <= g->m504)
-        g->m504 = 3.1415927f - g->m504;
-    if (g->m504 < 0.017453292f) {
-        g->m504 = g->m504 / 0.017453292f;
-        ph->m1140 = 0;
-        g->m508 = ph->m1060 * 9.8f * g->m504 * 0.2f;
+    g->turnSize = a;
+    if (g->turnSize < 0.0f)
+        g->turnSize = -g->turnSize;
+    if (1.5707964f <= g->turnSize)
+        g->turnSize = 3.1415927f - g->turnSize;
+    if (g->turnSize < 0.017453292f) {
+        g->turnSize = g->turnSize / 0.017453292f;
+        ph->turning = 0;
+        g->pushSize = ph->accelG * 9.8f * g->turnSize * 0.2f;
     } else {
-        ph->m1140 = 1;
-        g->m508 = ph->m1060 * 9.8f * 0.2f;
+        ph->turning = 1;
+        g->pushSize = ph->accelG * 9.8f * 0.2f;
     }
     if (ph->speed < 10.0f)
-        g->m508 = g->m508 * (ph->speed * 0.1f);
-    v = &g->m64;
-    g->m64.x = 0.0f;
-    m = g->m304;
+        g->pushSize = g->pushSize * (ph->speed * 0.1f);
+    v = &g->push;
+    g->push.x = 0.0f;
+    m = g->turnMatrix;
     v->y = 0.0f;
     v->z = 0.0f;
     v->w = 0.0f;
-    ph->m1136 = -Atan2Poly(ph->m224, ph->m232);
-    g->m64.z = -g->m508 * o->m9724;
+    ph->pushAngle = -Atan2Poly(ph->velX, ph->velZ);
+    g->push.z = -g->pushSize * o->pushScale;
     _ZN5Mat3411SetIdentityEv(m);
-    turn.a = ph->m1136;
+    turn.a = ph->pushAngle;
     WrapAngleSplitTurn(&turn);
     _ZN5Mat3411RotatePlaneE5Angleii(m, turn, 2, 0);
     Vec3TransformBankE100(&t, m, v);
-    ph->m1120 = t;
-    Vec3TransformBankE100(&t, ph->m672, &ph->m1120);
-    ph->m1120 = t;
+    ph->bodyPush = t;
+    Vec3TransformBankE100(&t, ph->matrix, &ph->bodyPush);
+    ph->bodyPush = t;
 }
 
 /* @implements 0x0fafe8 us BoxGap
@@ -455,7 +455,7 @@ extern "C" float LateralShareFromLine(MapOwner *o, int k, float x)
     float t, den, r = 0.0f;
 
     t = x - *(float *)(o->recs + k * 8) * 1.024f;
-    CourseAreas8f_0e3a74(base + 12240, k, &a, &b);
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, k, &a, &b);
     if (t < 0.0f) {
         den = ((float)a * 0.001f - 1.0f) + *(float *)(o->recs + k * 8) * 1.024f;
         r = t / (den - 2.0f);
@@ -485,7 +485,7 @@ extern "C" float LateralShareOfRoom(void *self, int i, float x)
     short v;
     float d;
 
-    CourseAreas8f_0e3a74(base + 12240, i, &a, &b);
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, i, &a, &b);
     v = x >= 0.0f ? b : a;
     d = (float)v;
     d *= 0.001f;
@@ -507,7 +507,7 @@ extern "C" float LateralFromLineShare(MapOwner *o, float x, int k)
     float d;
 
     char *base = g_mapManager;
-    CourseAreas8f_0e3a74(base + 12240, k, &a, &b);
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, k, &a, &b);
     if (x < 0.0f)
         d = ((float)a * 0.001f - 1.0f) + *(float *)(o->recs + k * 8) * 1.024f;
     else
@@ -530,7 +530,7 @@ extern "C" float LateralFromRoomShare(void *self, float x, int i)
     short v;
     float d;
 
-    CourseAreas8f_0e3a74(base + 12240, i, &a, &b);
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, i, &a, &b);
     v = x >= 0.0f ? b : a;
     d = (float)v;
     d *= 0.001f;
@@ -543,7 +543,7 @@ extern "C" float LateralFromRoomShare(void *self, float x, int i)
     return r;
 }
 
-/* @implements 0x0fb3f0 us f_0fb3f0
+/* @implements 0x0fb3f0 us SetLateralMode
    WHAT IT DOES: Switches the car's road line block between its two modes (when the car has its
    road record table). Mode 0, from mode 1: converts the block's value (+20) back through the
    car's virtual steps 29 and 26 into +12, zeroes +8, sets the difference +36 to +8 - +12 and
@@ -553,12 +553,12 @@ extern "C" float LateralFromRoomShare(void *self, float x, int i)
    ends by setting the busy flag +40.
    HOW: a switch, so the case tests come first and the case bodies after (GCC 3.3 emits the
    dispatch after the bodies). Steps 27 and 29 take (float, int): their argument loads tie in
-   sched1 and retail issues the float first. `m32 = 1; m24 = 1;` puts the m24 store first (the
+   sched1 and retail issues the float first. `moveLength = 1; moveTime = 1;` puts the moveTime store first (the
    source-last user of the 1.0 register is issued first). +8 is reloaded after its zero store
    because cse cannot use the float constant in sub.s.
    WAITS: no
    entry: o, the car; mode 0 or 1; exit: none */
-extern "C" void f_0fb3f0(MapOwner *o, int mode)
+extern "C" void SetLateralMode(MapOwner *o, int mode)
 {
     Phys *ph = &o->phys;
     CarBlock *c = &o->phys.car;
@@ -567,33 +567,33 @@ extern "C" void f_0fb3f0(MapOwner *o, int mode)
         return;
     switch (mode) {
     case 0:
-        if (c->m0 == 0)
+        if (c->mode == 0)
             return;
-        c->m0 = 0;
+        c->mode = 0;
         {
-            float r = ((float (**)(void *, float, int))o->vt)[29](o, c->m20f, ph->m428);
-            c->m12 = ((float (**)(void *, int, float))o->vt)[26](o, ph->m428, r);
+            float r = ((float (**)(void *, float, int))o->vt)[29](o, c->roomShare, ph->section);
+            c->lineShare = ((float (**)(void *, int, float))o->vt)[26](o, ph->section, r);
         }
-        c->m8 = 0.0f;
-        c->m36 = c->m8 - c->m12;
-        c->m32 = 1.0f;
-        c->m24 = 1.0f;
+        c->lineShareTarget = 0.0f;
+        c->moveRate = c->lineShareTarget - c->lineShare;
+        c->moveLength = 1.0f;
+        c->moveTime = 1.0f;
         break;
     case 1: {
-        if (c->m0 != mode) {
-            c->m0 = mode;
-            float r = ((float (**)(void *, float, int))o->vt)[27](o, c->m12, ph->m428);
-            c->m20f = ((float (**)(void *, int, float))o->vt)[28](o, ph->m428, r);
+        if (c->mode != mode) {
+            c->mode = mode;
+            float r = ((float (**)(void *, float, int))o->vt)[27](o, c->lineShare, ph->section);
+            c->roomShare = ((float (**)(void *, int, float))o->vt)[28](o, ph->section, r);
         }
-        float d = c->m16 - c->m20f;
-        c->m36 = d;
+        float d = c->roomShareTarget - c->roomShare;
+        c->moveRate = d;
         float a = d < 0.0f ? -d : d;
-        c->m24 = a + 1.0f;
-        c->m36 = d / c->m24 * (1.0f / 60.0f);
+        c->moveTime = a + 1.0f;
+        c->moveRate = d / c->moveTime * (1.0f / 60.0f);
         break;
     }
     }
-    c->m40 = 1;
+    c->moving = 1;
 }
 
 /* @draft 0x0fb534 us f_0fb534
@@ -625,7 +625,7 @@ extern "C" void f_0fb534(char *o, char *s, char *out)
     }
     char *base = g_mapManager;
 
-    CourseAreas8f_0e3a74(base + 12240, INT(s, 428), &a, &b);
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(base + 12240, INT(s, 428), &a, &b);
     m = FLD(s, 444);
     if (m < 0.0f) {
         t2 = (((float)b * 0.001f - m) - 2.0f) * 0.5f;
@@ -677,27 +677,27 @@ extern "C" int f_0fb680(MapOwner *o)
         gap[i] = 0.0f;
         time[i] = 0.0f;
     }
-    c->m56 = -3.4028234663852886e+38f;
-    if (ph->m1144[0] == 0)
+    c->closingTime = -3.4028234663852886e+38f;
+    if (ph->firstCars[0] == 0)
         return 0;
 
     for (i = 0; i < 2; i++) {
-        if (ph->m1144[i] == 0)
+        if (ph->firstCars[i] == 0)
             break;
-        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1144[i], 0);
-        gap[i] = (float)ph->m1172[i] * 0.01f - ret;
-        d = f_0a5e88_v(&ph->m32, &ph->m1144[i]->m32);
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->firstCars[i], 0);
+        gap[i] = (float)ph->firstBands[i] * 0.01f - ret;
+        d = f_0a5e88_v(&ph->m32, &ph->firstCars[i]->m32);
         near = sqrtf(d.x * d.x + d.z * d.z);
-        d = f_0a5e88_v(&ph->pos, &ph->m1144[i]->pos);
+        d = f_0a5e88_v(&ph->pos, &ph->firstCars[i]->pos);
         far = sqrtf(d.x * d.x + d.z * d.z);
         rate = (far - near) / 0.016666668f;
         if (rate < 0.0f)
             time[i] = gap[i] / -rate;
-        if (ph->m1144[i]->m416 == 0) {
+        if (ph->firstCars[i]->m416 == 0) {
             if (time[i] != 0.0f)
-                c->m56 = time[i];
+                c->closingTime = time[i];
             else if (gap[i] < ph->speed * 0.8f)
-                c->m56 = -rate;
+                c->closingTime = -rate;
         }
     }
 
@@ -708,7 +708,7 @@ extern "C" int f_0fb680(MapOwner *o)
         if (time[i] < 2.0f && 0.0f < time[i]) {
             if (time[i] < best[1]) {
                 best[1] = time[i];
-                c->m64 = ph->m1144[i]->m444;
+                c->m64 = ph->firstCars[i]->lateral;
                 if (n < 2) {
                     c->m68 = n + 1;
                     n++;
@@ -727,10 +727,10 @@ extern "C" int f_0fb680(MapOwner *o)
 
     for (i = 0; i < n - 1; i++) {
         for (j = n - 1; i < j; j--) {
-            if ((&c->m56)[j + 1] < (&c->m56)[j]) {
-                t = (&c->m56)[j + 1];
-                (&c->m56)[j + 1] = (&c->m56)[j];
-                (&c->m56)[j] = t;
+            if ((&c->closingTime)[j + 1] < (&c->closingTime)[j]) {
+                t = (&c->closingTime)[j + 1];
+                (&c->closingTime)[j + 1] = (&c->closingTime)[j];
+                (&c->closingTime)[j] = t;
             }
         }
     }
@@ -766,14 +766,14 @@ extern "C" int f_0fba10(MapOwner *o, struct Out *out)
     if (mode == 0)
         return 0;
     if (mode == 1) {
-        k = ph->m428;
+        k = ph->section;
         recs = o->recs;
         x = c->m60 - ((Record8 *)recs)[k].f0 * 1.024f;
         d = x < 0.0f ? -x : x;
         if (2.5f < d)
             return 0;
     }
-    k = ph->m428;
+    k = ph->section;
     recs = o->recs;
     tmp[0] = c->m72;
     for (i = 0; i < mode; i++)
@@ -793,12 +793,12 @@ extern "C" int f_0fba10(MapOwner *o, struct Out *out)
     x = best * 0.5f + tmp[bi] - ((Record8 *)recs)[k].f0 * 1.024f;
     if (x < 2.0f && -2.0f < x)
         return 0;
-    out->f = ((float (**)(void *, int))o->vt)[28](o, ph->m428);
+    out->f = ((float (**)(void *, int))o->vt)[28](o, ph->section);
     out->flag = 1;
     return 1;
 }
 
-/* @implements 0x0fbbe8 us f_0fbbe8
+/* @implements 0x0fbbe8 us FindCarTowardsLine
    WHAT IT DOES: Picks a car to react to. The target is the road record (from the car's virtual
    step 54 with physics +428 and 10) first float times 1.024; the gap is the target less the
    car's +444. Each of the two cars of the first list (+1144, stopping at a null entry) is
@@ -813,43 +813,43 @@ extern "C" int f_0fba10(MapOwner *o, struct Out *out)
    across the loop in v1.
    WAITS: no
    entry: o, the car; exit: v0, the car to react to or null */
-extern "C" Phys *f_0fbbe8(MapOwner *o)
+extern "C" Phys *FindCarTowardsLine(MapOwner *o)
 {
     Phys *ph = &o->phys;
     float target, gap, ret, d, e;
     int n;
 
-    target = ((Record8 *)o->recs)[((int (**)(void *, int, int))o->vt)[54](o, ph->m428, 10)].f0 * 1.024f;
-    gap = target - ph->m444;
+    target = ((Record8 *)o->recs)[((int (**)(void *, int, int))o->vt)[54](o, ph->section, 10)].f0 * 1.024f;
+    gap = target - ph->lateral;
     for (n = 0; n < 2; n++) {
-        if (ph->m1144[n] == 0)
+        if (ph->firstCars[n] == 0)
             break;
-        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1144[n], 0);
-        if ((float)ph->m1172[n] * 0.01f < ret) {
-            d = ph->m1144[n]->m444 - ph->m444;
-            e = ph->m1144[n]->m444 - target;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->firstCars[n], 0);
+        if ((float)ph->firstBands[n] * 0.01f < ret) {
+            d = ph->firstCars[n]->lateral - ph->lateral;
+            e = ph->firstCars[n]->lateral - target;
             if (gap < 0.0f) {
                 if (d < 0.0f && -1.5f < e)
-                    return ph->m1144[n];
+                    return ph->firstCars[n];
             } else {
                 if (0.0f < d && e < 1.5f)
-                    return ph->m1144[n];
+                    return ph->firstCars[n];
             }
         }
     }
     for (n = 0; n < 2; n++) {
-        if (ph->m1200[n] == 0)
+        if (ph->secondCars[n] == 0)
             break;
-        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1200[n], 1);
-        if ((float)ph->m1228[n] * -0.01f < ret) {
-            d = ph->m1200[n]->m444 - ph->m444;
-            e = ph->m1200[n]->m444 - target;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->secondCars[n], 1);
+        if ((float)ph->secondBands[n] * -0.01f < ret) {
+            d = ph->secondCars[n]->lateral - ph->lateral;
+            e = ph->secondCars[n]->lateral - target;
             if (gap < 0.0f) {
                 if (d < 0.0f && -1.5f < e)
-                    return ph->m1200[n];
+                    return ph->secondCars[n];
             } else {
                 if (0.0f < d && e < 1.5f)
-                    return ph->m1200[n];
+                    return ph->secondCars[n];
             }
         }
     }
@@ -882,48 +882,48 @@ extern "C" void f_0fbe28(MapOwner *o)
     float h, ret;
     int n, flags;
 
-    CourseAreas8f_0e3a74(areas, ph->m428, &lo, &hi);
+    _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, ph->section, &lo, &hi);
     c->m72 = -((float)lo * 0.001f - 2.0f);
     c->m76 = (float)hi * 0.001f - 2.0f;
     for (n = 0; n < 2; n++) {
-        if (ph->m1144[n] == 0)
+        if (ph->firstCars[n] == 0)
             break;
-        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1144[n], 0);
-        if ((float)ph->m1172[n] * 0.01f < ret) {
-            if (ph->m1144[n]->m444 - ph->m444 < 0.0f) {
-                h = ph->m1144[n]->m444 + 3.0f;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->firstCars[n], 0);
+        if ((float)ph->firstBands[n] * 0.01f < ret) {
+            if (ph->firstCars[n]->lateral - ph->lateral < 0.0f) {
+                h = ph->firstCars[n]->lateral + 3.0f;
                 if (c->m72 < h)
                     c->m72 = h;
             } else {
-                h = ph->m1144[n]->m444 - 3.0f;
+                h = ph->firstCars[n]->lateral - 3.0f;
                 if (h < c->m76)
                     c->m76 = h;
             }
         }
     }
     for (n = 0; n < 2; n++) {
-        if (ph->m1200[n] == 0)
+        if (ph->secondCars[n] == 0)
             break;
-        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->m1200[n], 1);
-        if ((float)ph->m1228[n] * -0.01f < ret) {
-            if (ph->m1200[n]->m444 - ph->m444 < 0.0f) {
-                h = ph->m1200[n]->m444 + 3.0f;
+        ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->secondCars[n], 1);
+        if ((float)ph->secondBands[n] * -0.01f < ret) {
+            if (ph->secondCars[n]->lateral - ph->lateral < 0.0f) {
+                h = ph->secondCars[n]->lateral + 3.0f;
                 if (c->m72 < h)
                     c->m72 = h;
             } else {
-                h = ph->m1200[n]->m444 - 3.0f;
+                h = ph->secondCars[n]->lateral - 3.0f;
                 if (h < c->m76)
                     c->m76 = h;
             }
         }
     }
     flags = 0;
-    h = ((Record8 *)o->recs)[ph->m428].f0 * 1.024f;
+    h = ((Record8 *)o->recs)[ph->section].f0 * 1.024f;
     if (h < c->m72)
         flags = 1;
     else if (c->m76 < h)
         flags = 1;
-    h = ph->m444;
+    h = ph->lateral;
     if (h < c->m72)
         flags |= 2;
     else if (c->m76 < h)
@@ -931,28 +931,28 @@ extern "C" void f_0fbe28(MapOwner *o)
     if (flags == 0)
         return;
     if (flags & 1) {
-        c->m16 = ((float (**)(void *, int))o->vt)[28](o, ph->m428);
+        c->roomShareTarget = ((float (**)(void *, int))o->vt)[28](o, ph->section);
         ((void (**)(void *, int))o->vt)[30](o, 1);
     } else {
         ((void (**)(void *, int))o->vt)[30](o, 0);
     }
 }
 
-/* @implements 0x0fc138 us f_0fc138
+/* @implements 0x0fc138 us FollowPlayerLateral
    WHAT IT DOES: When the car block is idle (both counters zero) and its level is above 0.2,
    it stores the player's car's value at +6248 into the car block and calls the owner's virtual step with
    1, but only when the lateral value lies in the band the table sets. The value is the float at
    +6248 of the player's car (g_playerCar). */
-extern "C" void f_0fc138(MapOwner *o)
+extern "C" void FollowPlayerLateral(MapOwner *o)
 {
     CarBlock *c = &o->phys.car;
     float L;
 
-    if (c->m40 || c->m44)
+    if (c->moving || c->holding)
         return;
-    if (!(0.2f < c->m100))
+    if (!(0.2f < c->bendTotal))
         return;
-    L = c->m56;
+    L = c->closingTime;
     if (0.0f < L) {
         if (!(1.5f < L))
             return;
@@ -962,42 +962,42 @@ extern "C" void f_0fc138(MapOwner *o)
         if (!(-10.0f < L))
             return;
     }
-    c->m16 = *(float *)(g_playerCar + 6248);
+    c->roomShareTarget = *(float *)(g_playerCar + 6248);
     ((void (**)(void *, int))o->vt)[30](o, 1);
 }
 
-/* @implements 0x0fc1fc us f_0fc1fc
+/* @implements 0x0fc1fc us HoldRoadSide
    WHAT IT DOES: When the car block is in state 1 and idle, sets its value to plus or minus 0.9
    from the sign of its two bounds' sum and a latch, then calls the owner's virtual step with 1.
-   HOW: the latch is c->m560 itself, read back after the stores (cse forwards the stored 1 or 0).
+   HOW: the latch is c->positiveSide itself, read back after the stores (cse forwards the stored 1 or 0).
    Each arm stores its constant and makes the call; cross-jumping after sched1 shares the tail
    from the store on, so each arm keeps its own vtable load. The zero arm comes first in the
    source (its -0.9 is first in the pool) and is predicted unlikely (`== 0`), so it is laid out of line.
    WAITS: no
    entry: o, the map owner; exit: none */
-extern "C" void f_0fc1fc(MapOwner *o)
+extern "C" void HoldRoadSide(MapOwner *o)
 {
     CarBlock *c = &o->phys.car;
     float s;
     int latch;
 
-    if (c->m556 != 1)
+    if (c->sideMode != 1)
         return;
-    if (c->m40 || c->m44)
+    if (c->moving || c->holding)
         return;
-    s = c->m92 + c->m96;
+    s = c->bendNeg + c->bendPos;
     if (s < 0.0f) {
-        if (c->m560 == 0 && s < -0.2f)
-            c->m560 = 1;
+        if (c->positiveSide == 0 && s < -0.2f)
+            c->positiveSide = 1;
     } else {
-        if (c->m560 == 1 && 0.2f < s)
-            c->m560 = 0;
+        if (c->positiveSide == 1 && 0.2f < s)
+            c->positiveSide = 0;
     }
-    if (c->m560 == 0) {
-        c->m16 = -0.9f;
+    if (c->positiveSide == 0) {
+        c->roomShareTarget = -0.9f;
         ((void (**)(void *, int))o->vt)[30](o, 1);
     } else {
-        c->m16 = 0.9f;
+        c->roomShareTarget = 0.9f;
         ((void (**)(void *, int))o->vt)[30](o, 1);
     }
 }
@@ -1190,12 +1190,12 @@ extern "C" void f_0fc6e8(MapOwner *o)
     float sum, peak, dist, rest, ang, t, w, d, ab;
     int i;
 
-    c->m88 = ph->speed;
-    if (100.0f < c->m88)
-        c->m88 = 100.0f;
-    dist = c->m88;
+    c->lookAhead = ph->speed;
+    if (100.0f < c->lookAhead)
+        c->lookAhead = 100.0f;
+    dist = c->lookAhead;
     if (dist < 10.0f) {
-        c->m88 = 10.0f;
+        c->lookAhead = 10.0f;
         dist = 10.0f;
     }
     sum = 0.0f;
@@ -1204,14 +1204,14 @@ extern "C" void f_0fc6e8(MapOwner *o)
     rest = dist;
     acc[0] = sum;
 
-    ang = AngleDifference(c->m112, ph->m992);
+    ang = AngleDifference(c->steerTarget, ph->m992);
     t = ang + ph->m992;
     if (3.1415927f < t)
         t -= 6.2831855f;
     else if (t < -3.1415927f)
         t += 6.2831855f;
-    i = ph->m428;
-    i += (int)(c->m88 / 2.5f);
+    i = ph->section;
+    i += (int)(c->lookAhead / 2.5f);
     i = _ZN11CourseAreas9WrapIndexEi(areas, i);
     if (ang < 0.0f)
         acc[0] += ang;
@@ -1222,7 +1222,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
         ab = -ang;
     sum += ab;
 
-    if (c->m0 == 0) {
+    if (c->mode == 0) {
         while (0.0f < rest) {
             w = (float)-((RoadRec *)(o->recs + i * 8))->s4 * 3.1415927f * (1.0f / 32768.0f)
                 + 1.5707964f;
@@ -1261,7 +1261,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
         }
     } else {
         while (0.0f < rest) {
-            w = CourseAreas8f_0e2260(areas, i) + 1.5707964f;
+            w = _ZN11CourseAreas15GetPointHeadingEi(areas, i) + 1.5707964f;
             if (3.1415927f < w)
                 w -= 6.2831855f;
             else if (w < -3.1415927f)
@@ -1284,7 +1284,7 @@ extern "C" void f_0fc6e8(MapOwner *o)
                 ab = -ang;
             if (peak < ab)
                 peak = ang;
-            w = CourseAreas8f_0e2260(areas, i) + 1.5707964f;
+            w = _ZN11CourseAreas15GetPointHeadingEi(areas, i) + 1.5707964f;
             if (3.1415927f < w)
                 w -= 6.2831855f;
             else if (w < -3.1415927f)
@@ -1294,11 +1294,11 @@ extern "C" void f_0fc6e8(MapOwner *o)
             i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
         }
     }
-    c->m104 = peak;
-    c->m100 = sum;
-    c->m92 = acc[0];
-    c->m116 = sum * (1.0f / 60.0f);
-    c->m96 = acc[1];
+    c->bendPeak = peak;
+    c->bendTotal = sum;
+    c->bendNeg = acc[0];
+    c->bendRate = sum * (1.0f / 60.0f);
+    c->bendPos = acc[1];
 }
 
 /* @draft 0x0fcc08 us f_0fcc08
@@ -1327,26 +1327,26 @@ extern "C" void f_0fcc08(MapOwner *o)
     int n, idx;
     float d, prev, cur, sum;
 
-    if (c->m128 != 0)
+    if (c->wobbling != 0)
         return;
-    if (p->m1020 != 4)
+    if (p->driveState != 4)
         return;
-    d = (float)p->m428;
-    cur = CourseAreas8f_0e2260(areas, p->m428);
+    d = (float)p->section;
+    cur = _ZN11CourseAreas15GetPointHeadingEi(areas, p->section);
     sum = 0.0f;
     for (n = 0; n < 3; n++) {
         prev = cur;
         d = d + p->speed;
         idx = _ZN11CourseAreas9WrapIndexEi(areas, (int)d);
-        cur = CourseAreas8f_0e2260(areas, idx);
+        cur = _ZN11CourseAreas15GetPointHeadingEi(areas, idx);
         sum = sum + AngleDifference(cur, prev) * 0.5f;
     }
-    c->m144 = sum;
-    c->m132 = idx;
-    c->m144 = c->m144 * ((RandomStepFloat(p->random) * 0.4f - 0.2f) + 1.0f);
-    c->m140 = (RandomStepFloat(p->random) + 3.0f) - 0.5f;
-    c->m128 = 1;
-    c->m136 = 0.0f;
+    c->wobbleSize = sum;
+    c->wobbleIndex = idx;
+    c->wobbleSize = c->wobbleSize * ((RandomStepFloat(p->random) * 0.4f - 0.2f) + 1.0f);
+    c->wobblePeriod = (RandomStepFloat(p->random) + 3.0f) - 0.5f;
+    c->wobbling = 1;
+    c->wobbleTime = 0.0f;
 }
 
 /* @implements 0x0fcd88 us f_0fcd88
@@ -1404,14 +1404,14 @@ extern "C" void f_0fcd88(char *o)
     FLD(c, 148) = 0.0f;
 }
 
-/* @implements 0x0fcec0 us f_0fcec0
+/* @implements 0x0fcec0 us SetBelowLevel
    WHAT IT DOES: Sets the bits 0x700 in the flag word at +7692 of the object. */
-extern "C" void f_0fcec0(FlagHolder *p)
+extern "C" void SetBelowLevel(FlagHolder *p)
 {
     p->flags |= 0x700;
 }
 
-/* @implements 0x0fced0 us f_0fced0
+/* @implements 0x0fced0 us UpdateBendLevel
    WHAT IT DOES: Sorts the car's height (+116 of its road line block) against a level, the
    time scale times the value at +8 of the block at +7996: below the level it sets the below
    band; otherwise it clears it, sets the above band at twice the level or more and calls the
@@ -1423,7 +1423,7 @@ extern "C" void f_0fcec0(FlagHolder *p)
    (lower pseudo, so it wins the global-alloc tie and gets v1) but set after it.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fced0(MapOwner *o)
+extern "C" void UpdateBendLevel(MapOwner *o)
 {
     Phys *ph = &o->phys;
     CarBlock *c;
@@ -1433,13 +1433,13 @@ extern "C" void f_0fced0(MapOwner *o)
     o->bits.aboveLevel = 0;
     e = &o->e;
     c = &o->phys.car;
-    if (c->m116 < e->m8 * o->timeScale) {
+    if (c->bendRate < e->stepMax * o->timeScale) {
         o->bits.belowLevel = 7;
     } else {
         o->bits.belowLevel = 0;
-        if (e->m8 * o->timeScale + e->m8 * o->timeScale <= c->m116)
+        if (e->stepMax * o->timeScale + e->stepMax * o->timeScale <= c->bendRate)
             o->bits.aboveLevel = 7;
-        if (e->m8 * o->timeScale <= c->m116)
+        if (e->stepMax * o->timeScale <= c->bendRate)
             ((void (**)(void *))o->vt)[62](o);
     }
     if (!(ph->speed < 5.5f))
@@ -1476,28 +1476,28 @@ extern "C" void f_0fcfd8(MapOwner *o)
     DriveBits *bits = &o->bits;
 
     f_0fe674(o);
-    f_0bbcb0(q, ph->m1136, ph->speed, ph->m972);
-    f_0bb480(q, bits->b14, bits->b15, ph->m1020);
+    f_0bbcb0(q, ph->pushAngle, ph->speed, ph->m972);
+    f_0bb480(q, bits->b14, bits->b15, ph->driveState);
     f_0fe1b8(o, bits);
     f_0fe2a8(o, bits);
     float zero = 0.0f;
     if (ph->m972 != 0) {
         float acc = o->phys.m856 + q->m76;
         o->phys.m856 = acc;
-        if (zero < c->m152) {
-            GripParams *g = c->m156;
+        if (zero < c->gripTime) {
+            GripParams *g = c->grip;
             float t;
             if (g->m388 <= 60.0f) {
-                t = c->m152 / g->m388 * g->m392;
+                t = c->gripTime / g->m388 * g->m392;
             } else {
-                float r = c->m152 / g->m388;
+                float r = c->gripTime / g->m388;
                 t = r * r * g->m392;
             }
             o->phys.m856 = acc + t * 9.8f / 0.32f;
-            float n = c->m152 - 1.0f / 60.0f;
-            c->m152 = n;
+            float n = c->gripTime - 1.0f / 60.0f;
+            c->gripTime = n;
             if (n < 0.0f)
-                c->m152 = 0.0f;
+                c->gripTime = 0.0f;
         }
     }
     ph->m1088 = 0.225f;
@@ -1505,7 +1505,7 @@ extern "C" void f_0fcfd8(MapOwner *o)
         q->m124 = 1.0f;
 }
 
-/* @implements 0x0fd184 us f_0fd184
+/* @implements 0x0fd184 us UpdateSteering
    WHAT IT DOES: Per-frame steering update. It stores the car's virtual step 55 value (the
    steering target) at +112 of the road line block, clamps its difference from the heading
    (+124) between the two bounds of the block at +7996 (each times the time scale and +9668),
@@ -1522,7 +1522,7 @@ extern "C" void f_0fcfd8(MapOwner *o)
    sum f1 are separate variables: the sum is used in later blocks (global), d is not.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fd184(MapOwner *o)
+extern "C" void UpdateSteering(MapOwner *o)
 {
     EightBlock *e = &o->e;
     Phys *ph = &o->phys;
@@ -1531,54 +1531,54 @@ extern "C" void f_0fd184(MapOwner *o)
     union Angle sp;
 
     target = ((float (**)(void *))o->vt)[55](o);
-    c->m112 = target;
-    x = AngleDifference(target, c->m124);
-    hi = e->m8 * o->timeScale * o->m9668;
+    c->steerTarget = target;
+    x = AngleDifference(target, c->heading);
+    hi = e->stepMax * o->timeScale * o->steerScale;
     if (hi < x) {
         x = hi;
     } else {
-        lo = e->m12 * o->timeScale * o->m9668;
+        lo = e->stepMin * o->timeScale * o->steerScale;
         if (x < lo)
             x = lo;
     }
-    x = AngleDifference(x, c->m120);
-    c->m120 = c->m120 + x * 30.0f * (1.0f / 60.0f);
-    f0 = Atan2Poly(ph->m224, ph->m232);
+    x = AngleDifference(x, c->headingStep);
+    c->headingStep = c->headingStep + x * 30.0f * (1.0f / 60.0f);
+    f0 = Atan2Poly(ph->velX, ph->velZ);
     f0 = -f0;
-    ph->m1108 = f0;
-    if (ph->m1020 >= 3) {
-        s = c->m124 + c->m120;
-        c->m124 = s;
+    ph->travelAngle = f0;
+    if (ph->driveState >= 3) {
+        s = c->heading + c->headingStep;
+        c->heading = s;
         if (3.1415927f < s)
-            c->m124 = s - 6.2831855f;
+            c->heading = s - 6.2831855f;
         else if (s < -3.1415927f)
-            c->m124 = s + 6.2831855f;
+            c->heading = s + 6.2831855f;
     }
-    sp.a = ph->m20 + 1.5707964f;
+    sp.a = ph->yaw + 1.5707964f;
     WrapAngleSplitTurn(&sp);
     a = sp.a;
     if (3.1415927f < a)
         a = a - 6.2831855f;
     else if (a < -3.1415927f)
         a = a + 6.2831855f;
-    f0 = AngleDifference(c->m124, a);
+    f0 = AngleDifference(c->heading, a);
     d = f0 * (1.0f / 60.0f);
     d = d / 0.05f;
-    ph->m912 = d;
-    f0 = c->m148 * (1.0f / 60.0f);
+    ph->yawCorrection = d;
+    f0 = c->wobble * (1.0f / 60.0f);
     f0 = f0 / 0.05f;
     f1 = d + f0;
-    ph->m912 = f1;
+    ph->yawCorrection = f1;
     if (3.1415927f < f1)
-        ph->m912 = f1 - 6.2831855f;
+        ph->yawCorrection = f1 - 6.2831855f;
     else if (f1 < -3.1415927f)
-        ph->m912 = f1 + 6.2831855f;
-    x = AngleDifference(c->m124, ph->m964);
-    if (ph->m1020 >= 3) {
+        ph->yawCorrection = f1 + 6.2831855f;
+    x = AngleDifference(c->heading, ph->turnAngle);
+    if (ph->driveState >= 3) {
         f0 = x * (1.0f / 60.0f);
         f0 = f0 / 0.05f;
-        ph->m916 = f0;
+        ph->turnCorrection = f0;
     } else {
-        ph->m916 = x * (1.0f / 60.0f);
+        ph->turnCorrection = x * (1.0f / 60.0f);
     }
 }

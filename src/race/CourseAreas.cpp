@@ -15,8 +15,8 @@ struct RoadPoint {
     float z;
     float y;
     short angle;        /* heading, 0x8000 = pi */
-    unsigned short m14;
-    unsigned short m16;
+    short widthPos;    /* road width on each lateral side, in thousandths */
+    short widthNeg;
     unsigned short section;
     unsigned char m20[2];
     signed char m22;
@@ -92,7 +92,7 @@ public:
     float f_0e2b38(Vec4 *n, float x, float z, float a, float d);
     void GetRoadPosition(float *outX, float *outY, float *outZ, float side, float d);
     void ProjectOnRoad(int n, float *side, float *pos, float x, float z);
-    void f_0e3a74(int i, unsigned short *a, unsigned short *b);
+    void GetRoadWidths(int i, short *neg, short *pos);
     void FindGroundPolygon(float x, float y, float z);
     float f_0e3b30();
     float GetRingDistance(float a, float b);
@@ -538,8 +538,8 @@ float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
     RoadPoint *p0 = &road[i];
     k = i + 1;
     RoadPoint *p1 = &road[IntWrapPeriod(&k)];
-    float s14 = ((float)p1->m14 - (float)p0->m14) * t + (float)p0->m14;
-    float s16 = ((float)p1->m16 - (float)p0->m16) * t + (float)p0->m16;
+    float s14 = ((float)p1->widthPos - (float)p0->widthPos) * t + (float)p0->widthPos;
+    float s16 = ((float)p1->widthNeg - (float)p0->widthNeg) * t + (float)p0->widthNeg;
     float slope = (s14 * unit - unit * s16) * 0.5f;
     flag = a < slope ? p0->m23 : p0->m22;
     float extra = f_0e2b2c_3(this, &u, &t, &flag);
@@ -785,14 +785,15 @@ void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z
     *pos = a + r;
 }
 
-/* @implements 0x0e3a74 us CourseAreas8f_0e3a74
-   WHAT IT DOES: Returns two fields of a road point. */
-void CourseAreas::f_0e3a74(int i, unsigned short *a, unsigned short *b)
+/* @implements 0x0e3a74 us _ZN11CourseAreas13GetRoadWidthsEiPsS0_
+   WHAT IT DOES: Returns the road's two widths at a point, in thousandths: on the negative and on
+   the positive lateral side of the centre (PlaceOnRoadLine takes the one of the car's side). */
+void CourseAreas::GetRoadWidths(int i, short *neg, short *pos)
 {
     RoadPoint *p = &road[i];
 
-    *a = p->m16;
-    *b = p->m14;
+    *neg = p->widthNeg;
+    *pos = p->widthPos;
 }
 
 /* @draft 0x0e3a9c us _ZN11CourseAreas17FindGroundPolygonEfff
@@ -869,8 +870,8 @@ struct HitList {
 /* The map manager's block: the sector lookup object sits at +12144. */
 struct MapBlock {
     char pad[12144];
-    char m12144[16];
-    void *Sectors() { return m12144; }
+    char sectors[16];
+    void *Sectors() { return sectors; }
 };
 extern MapBlock g_mapManager;
 
