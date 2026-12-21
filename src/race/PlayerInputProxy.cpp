@@ -130,11 +130,9 @@ public:
     void f_038734(const InputFrame &f);
 };
 
-/* The kind of a controller channel: 255 when it is not fitted. */
-static inline int Kind(int raw)
-{
-    return raw == 255 ? 255 : raw & 15;
-}
+/* What a controller channel says of its device: 255 is no device, else the low four bits are
+   its kind. */
+enum { NO_DEVICE = 255 };
 
 /* @implements 0x037b78 us _ZN17CPlayerInputProxyC2Ev
    WHAT IT DOES: Makes an input proxy: clears the packer's channels, makes its dictionary and
@@ -245,26 +243,27 @@ void CPlayerInputProxy::f_037d6c(int m, int mirrored)
    as 0), the shift and side brake, the current gear and the button bits, and packs each
    input's change since the last frame into its channel (steering as two bytes). Playing back,
    it unpacks the changes, adds them to the last frame's inputs and splits the button bits
-   back into the shift and side brake.
-   REMAINING: retail keeps the per channel sums and deltas in s0/s1 (four saved registers, an
-   80 byte frame; this gives three and 64), and its raw == 255 test jumps straight to the
-   zero store, where this Kind() spelling jumps back into the switch with the kind set to 255. */
+   back into the shift and side brake. */
 void CPlayerInputProxy::Do()
 {
+    int d, e;
+
     switch (mode) {
     case 0: {
         InputFrame s;
-        int k, d, hi;
+        int k;
 
         s.rawGas = pad->f_043aa0(2);
-        switch (Kind(s.rawGas)) {
+        if (s.rawGas == NO_DEVICE)
+            s.gas = 0;
+        else switch (s.rawGas & 15) {
         case 2:
             s.gas = pad->f_043498();
             break;
         case 0:
             s.gas = pad->f_04361c(2) * 255;
             break;
-        case 255:
+        case NO_DEVICE:
             s.gas = 0;
             break;
         default:
@@ -273,14 +272,16 @@ void CPlayerInputProxy::Do()
             break;
         }
         s.rawBrake = pad->f_043aa0(3);
-        switch (Kind(s.rawBrake)) {
+        if (s.rawBrake == NO_DEVICE)
+            s.brake = 0;
+        else switch (s.rawBrake & 15) {
         case 2:
             s.brake = pad->f_0434f0();
             break;
         case 0:
             s.brake = pad->f_04361c(3) * 255;
             break;
-        case 255:
+        case NO_DEVICE:
             s.brake = 0;
             break;
         default:
@@ -289,7 +290,9 @@ void CPlayerInputProxy::Do()
             break;
         }
         s.rawHandle = pad->f_043aa0(0);
-        switch (Kind(s.rawHandle)) {
+        if (s.rawHandle == NO_DEVICE)
+            s.handle = 0;
+        else switch (s.rawHandle & 15) {
         case 1:
             k = pad->f_042f40();
             if (mirror)
@@ -299,7 +302,7 @@ void CPlayerInputProxy::Do()
         case 3:
             s.handle = pad->f_0432f8();
             break;
-        case 255:
+        case NO_DEVICE:
             s.handle = 0;
             break;
         default:
@@ -312,7 +315,7 @@ void CPlayerInputProxy::Do()
         case 1:
             s.shift = pad->f_0436d0(4);
             break;
-        case 255:
+        case NO_DEVICE:
             s.shift = 0;
             break;
         default:
@@ -325,7 +328,7 @@ void CPlayerInputProxy::Do()
         case 0:
             s.sideBrake = pad->f_0437cc(6);
             break;
-        case 255:
+        case NO_DEVICE:
             s.sideBrake = 0;
             break;
         default:
@@ -343,28 +346,28 @@ void CPlayerInputProxy::Do()
         if (d < 0)
             d += 256;
         codec.f_0449c0(0, d & 0xff);
-        d = s.brake - last.brake;
-        if (d < 0)
-            d += 256;
-        codec.f_0449c0(1, d & 0xff);
+        e = s.brake - last.brake;
+        if (e < 0)
+            e += 256;
+        codec.f_0449c0(1, e & 0xff);
         d = s.handle - last.handle;
         if (d < 0)
             d += 0x10000;
-        hi = d / 256;
+        e = d / 256;
         codec.f_0449c0(2, d & 0xff);
-        codec.f_0449c0(3, hi & 0xff);
-        d = s.rawGas - last.rawGas;
-        if (d < 0)
-            d += 256;
-        codec.f_0449c0(4, d & 0xff);
+        codec.f_0449c0(3, e & 0xff);
+        e = s.rawGas - last.rawGas;
+        if (e < 0)
+            e += 256;
+        codec.f_0449c0(4, e & 0xff);
         d = s.rawBrake - last.rawBrake;
         if (d < 0)
             d += 256;
         codec.f_0449c0(5, d & 0xff);
-        d = s.rawHandle - last.rawHandle;
-        if (d < 0)
-            d += 256;
-        codec.f_0449c0(6, d & 0xff);
+        e = s.rawHandle - last.rawHandle;
+        if (e < 0)
+            e += 256;
+        codec.f_0449c0(6, e & 0xff);
         d = s.gear - last.gear;
         if (d < 0)
             d += 256;
@@ -377,20 +380,27 @@ void CPlayerInputProxy::Do()
         break;
     }
     case 1: {
-        int d, b;
+        int b;
 
-        last.gas = (codec.f_044a68(0) + last.gas) % 256;
-        last.brake = (codec.f_044a68(1) + last.brake) % 256;
+        d = codec.f_044a68(0) + last.gas;
+        last.gas = d % 256;
+        e = codec.f_044a68(1) + last.brake;
+        last.brake = e % 256;
         d = codec.f_044a68(2);
         d += codec.f_044a68(3) << 8;
         if (d > 32767)
             d -= 0x10000;
         last.handle += d;
-        last.rawGas = (codec.f_044a68(4) + last.rawGas) % 256;
-        last.rawBrake = (codec.f_044a68(5) + last.rawBrake) % 256;
-        last.rawHandle = (codec.f_044a68(6) + last.rawHandle) % 256;
-        last.gear = (codec.f_044a68(7) + last.gear) % 256;
-        last.buttons = (codec.f_044a68(8) + last.buttons) % 256;
+        e = codec.f_044a68(4) + last.rawGas;
+        last.rawGas = e % 256;
+        d = codec.f_044a68(5) + last.rawBrake;
+        last.rawBrake = d % 256;
+        e = codec.f_044a68(6) + last.rawHandle;
+        last.rawHandle = e % 256;
+        d = codec.f_044a68(7) + last.gear;
+        last.gear = d % 256;
+        e = codec.f_044a68(8) + last.buttons;
+        last.buttons = e % 256;
         b = last.buttons & 3;
         if (b == 3)
             last.shift = -1;
