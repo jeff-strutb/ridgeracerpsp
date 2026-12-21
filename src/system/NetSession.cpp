@@ -657,8 +657,10 @@ int CNetSession::ReleaseSemaphore(char tag)
 /* @draft 0x085f90 us _ZN11CNetSession11RequestJoinEP3Rec
    WHAT IT DOES: Asks a host seen to let this console join (a record without the host flag
    means go back to the host list).
-   Remaining difference: the state test: retail compares with 7 and then with 2 as two tests;
-   here the compiler joins them into one range test, which is one word shorter. */
+   HOW: each bad state returns on its own, as in WithdrawJoinRequest; then the wait for the
+   answer starts (30 s) and the host is selected with this console's member entry.
+   WAITS: no
+   entry: r the host's record; exit: 1 asked, 0 not in a state to ask, or the library's error */
 int CNetSession::RequestJoin(Rec *r)
 {
     int ret;
@@ -666,7 +668,11 @@ int CNetSession::RequestJoin(Rec *r)
         SetState(4);
         return 1;
     }
-    if (state < 2 || state >= 7 || g_adhocControl.GetState() != 5)
+    if (state < 2)
+        return 0;
+    if (state >= 7)
+        return 0;
+    if (g_adhocControl.GetState() != 5)
         return 0;
     SetState(3);
     hostTimer = 30000000;
@@ -988,13 +994,15 @@ int CNetSession::CloseSocket()
     return r;
 }
 
-/* @draft 0x086968 us _ZN11CNetSession20BroadcastMemberTableEv
-   REMAINING DIFFERENCE: the copy loop branch shape differs (retail jumps out of line to the copy when the member is active).
-   WHAT IT DOES: Broadcasts the member table (type 0): every member's entry. */
+/* @implements 0x086968 us _ZN11CNetSession20BroadcastMemberTableEv
+   WHAT IT DOES: Broadcasts the member table (type 0): every member's entry.
+   HOW: a zero header word, then the entries present, packed; the packet length is also the
+   place the next entry goes to.
+   WAITS: no
+   entry: none; exit: SendRaw's result */
 int CNetSession::BroadcastMemberTable()
 {
     int i, len = 4;
-    char *d = sbuf + 4;
     sbuf[0] = 0;
     sbuf[1] = 0;
     sbuf[2] = 0;
@@ -1002,9 +1010,8 @@ int CNetSession::BroadcastMemberTable()
     for (i = 0; i < 8; i++) {
         if (!ent[i].present)
             continue;
-        memcpy(d, &ent[i], sizeof(Entry));
+        memcpy(&sbuf[len], &ent[i], sizeof(Entry));
         len += sizeof(Entry);
-        d += sizeof(Entry);
     }
     return SendRaw(g_broadcastMac, sbuf, len);
 }
@@ -1079,18 +1086,20 @@ int CNetSession::BroadcastSessionStatus()
 }
 
 /* @draft 0x086bec us _ZN11CNetSession15UpdateHelloDataEv
-   REMAINING DIFFERENCE: the two hello calls share registers differently (retail sets up the 28-byte call in the branch slot).
    WHAT IT DOES: As a listening host, sets the matching hello data to the session record (or
-   none). */
+   none).
+   HOW: the record while members are taken, else no data; each arm makes its own call.
+   WAITS: no
+   entry: none; exit: 1 set, 0 not listening, or the library's error */
 int CNetSession::UpdateHelloData()
 {
     int r;
     if (state != 8)
         return 0;
-    if (!accepting)
-        r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
+    if (accepting)
+        r = sceNetAdhocMatchingSetHelloOpt(matching, sizeof self, &self);
     else
-        r = sceNetAdhocMatchingSetHelloOpt(matching, 28, &self);
+        r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
     if (r < 0)
         return r;
     return 1;
@@ -1537,17 +1546,18 @@ int CNetSession::StopTakingMembers(bool v)
 }
 
 /* @draft 0x087b68 us _ZN11CNetSession19ResumeTakingMembersEv
-   REMAINING DIFFERENCE: register choice only: retail returns through a2 and tests the state with a1 and v1.
-   WHAT IT DOES: The host takes members again (status 0): the session record as hello data. */
+   WHAT IT DOES: The host takes members again (status 0): the session record as hello data.
+   HOW: the flags are set in any state; the rest only while matching runs (states 2 to 8) and
+   ad hoc networking is connected.
+   WAITS: no
+   entry: none; exit: 0 not running, or the broadcast's result */
 int CNetSession::ResumeTakingMembers()
 {
     accepting = 1;
     closedByHost = 0;
     if (state < 2)
         return 0;
-    if (state >= 9)
-        return 0;
-    if (g_adhocControl.GetState() != 5)
+    if (state >= 9 || g_adhocControl.GetState() != 5)
         return 0;
     UpdateHelloData();
     SetSessionStatus(0);
@@ -1599,9 +1609,12 @@ int CNetSession::Leave()
 }
 
 /* @draft 0x087d0c us _ZN11CNetSession12WaitForAdhocEv
-   REMAINING DIFFERENCE: the bytes match; its jump table entries point into NetSessionFrame, which is still a draft.
    WHAT IT DOES: Waits for ad hoc networking to come up: starts matching once connected, and
-   fails on the states that cannot lead there. */
+   fails on the states that cannot lead there.
+   HOW: once the scan is done (3) a host needs its group to be free and a client needs it to
+   exist, else the session goes to state 11 or 12.
+   WAITS: its jump table lies in this file's, so it follows NetSessionFrame
+   entry: none; exit: 1, or StartMatching's result */
 int CNetSession::WaitForAdhoc()
 {
     switch (g_adhocControl.GetState()) {
@@ -1681,24 +1694,23 @@ int CNetSession::WaitForJoinAnswer()
 }
 
 /* @draft 0x087f34 us NetSessionFrame
-   REMAINING DIFFERENCE: the state tests and the ad hoc state checks are laid out differently.
-   Retail returns through a0 (move a0,v0 after each call, move v0,a0 at the exit) and keeps
-   &g_adhocControl in s2 for the first look; one result variable assigned on every path (r = 1 /
-   r = f()) compiles byte-identically to the returns, so that is not the cause.
    WHAT IT DOES: The session's frame: follows ad hoc networking (ending the session on a
-   failure), takes every packet received, then runs the state's step. */
+   failure), takes every packet received, then runs the state's step.
+   HOW: the idle and failed states are dealt with first, leaving (9) ahead of them; the
+   others need ad hoc networking in its states 2 to 5.
+   WAITS: no
+   entry: none; exit: the step's result, 1 where there is none */
 int CNetSession::NetSessionFrame()
 {
     g_adhocControl.Update();
     switch (state) {
-    case 0:
-        return 1;
     case 9:
         return Leave();
     case 10:
         if (g_adhocControl.GetState() == 8 || g_adhocControl.GetState() == 11)
             End();
         return 1;
+    case 0:
     case 11:
     case 12:
         return 1;

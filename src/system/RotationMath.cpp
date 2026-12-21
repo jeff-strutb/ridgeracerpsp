@@ -632,38 +632,53 @@ float cosf(float);
 extern const float kEulerToQuatHalf, kEulerToQuatDupHalf;
 
 /* Rotation vector scaled to an axis-angle quaternion: (axis * sin(a/2), cos(a/2)). */
-/* @draft 0x09c0c4 us AxisAngleToQuat
-   WHAT IT DOES: Builds an axis-angle quaternion: the axis scaled by sin(angle/2) with w = cos(angle/2).
-   Remaining difference: 8 of 37 words: local-alloc ties h to the dying constant (operand 1 of the mult; the angle is a subreg of a, not tieable), so the angle is reloaded into $f0 and mtc1 is scheduled early; retail ties h to the angle ($f20, mtc1 after the $f20 save). `float x = *(float *)&a; h = x * D` (the fix that matched QuatSlerpAngle) gives 9 words: x is not tied to h either (x in $f0, constant in $f1). */
-void AxisAngleToQuat(Quat *d, const Vec3 *ax, int a)
+/* An angle passed by value in an integer register. */
+union rtm01Angle {
+    float a;
+};
+
+/* An angle wrapped into (-pi, pi] on construction, in memory. */
+struct rtm01Wrapped {
+    float a;
+    rtm01Wrapped(float x) : a(x) { WrapAngleSplitTurn(&a); }
+};
+
+/* @implements 0x09c0c4 us AxisAngleToQuat
+   WHAT IT DOES: Builds an axis-angle quaternion: the axis scaled by sin(angle/2) with
+   w = cos(angle/2).
+   HOW: as QuatSlerpAngle: the angle is read into a float local, and each use of its half
+   wraps an angle object of its own.
+   WAITS: no
+   entry: d the result, ax the unit axis, a the angle in radians; exit: none */
+void AxisAngleToQuat(Quat *d, const Vec3 *ax, rtm01Angle a)
 {
-    float h = kEulerToQuatHalf * *(float *)&a;
-    float h1 = h;
-    WrapAngleSplitTurn(&h1);
-    float s = SinPolyHalfTurn(h1);
-    float h2 = h;
+    float t = a.a;
+    rtm01Wrapped hs(t * 0.5f);
+    float s = SinPolyHalfTurn(hs.a);
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
-    WrapAngleSplitTurn(&h2);
-    d->v[3] = cosf(h2);
+    rtm01Wrapped hc(t * 0.5f);
+    d->v[3] = cosf(hc.a);
 }
 
-/* @draft 0x09c158 us AxisAngleToQuatDup
-   WHAT IT DOES: Builds an axis-angle quaternion: the axis scaled by sin(angle/2) with w = cos(angle/2).
-   Remaining difference: 8 of 37 words: local-alloc ties h to the dying constant (operand 1 of the mult; the angle is a subreg of a, not tieable), so the angle is reloaded into $f0 and mtc1 is scheduled early; retail ties h to the angle ($f20, mtc1 after the $f20 save). `float x = *(float *)&a; h = x * D` (the fix that matched QuatSlerpAngle) gives 9 words: x is not tied to h either (x in $f0, constant in $f1). */
-void AxisAngleToQuatDup(Quat *d, const Vec3 *ax, int a)
+/* @implements 0x09c158 us AxisAngleToQuatDup
+   WHAT IT DOES: Builds an axis-angle quaternion: the axis scaled by sin(angle/2) with
+   w = cos(angle/2).
+   HOW: as QuatSlerpAngle: the angle is read into a float local, and each use of its half
+   wraps an angle object of its own.
+   WAITS: no
+   entry: d the result, ax the unit axis, a the angle in radians; exit: none */
+void AxisAngleToQuatDup(Quat *d, const Vec3 *ax, rtm01Angle a)
 {
-    float h = kEulerToQuatDupHalf * *(float *)&a;
-    float h1 = h;
-    WrapAngleSplitTurn(&h1);
-    float s = SinPolyHalfTurn(h1);
-    float h2 = h;
+    float t = a.a;
+    rtm01Wrapped hs(t * 0.5f);
+    float s = SinPolyHalfTurn(hs.a);
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
-    WrapAngleSplitTurn(&h2);
-    d->v[3] = cosf(h2);
+    rtm01Wrapped hc(t * 0.5f);
+    d->v[3] = cosf(hc.a);
 }
 
 /* @implements 0x09eda0 us MulMat33Mat33Mat33RowCol
@@ -935,49 +950,89 @@ void Vec4SetTransposedProductMat34(Vec4 *o, const Mat34 *m, const Vec4 *a) __asm
 void Mat33Transposed(Mat33 *o, const Mat33 *s) __asm__("_ZNK5Mat3310TransposedEv");
 void Vec4SetTransposedProductMat33(Vec4 *o, const Mat33 *m, const Vec4 *a) __asm__("_ZN4Vec320SetTransposedProductERK5Mat33RKS_");
 
-/* @draft 0x09eb40 us MulMat33Mat33Mat33ColRow
-   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for two 3x3 matrices (a transposed times b transposed), one column per pass.
-   Remaining difference: retail keeps an up-counting loop with separate address registers for the second and third source rows and reloads a's three elements for every result row (no common subexpression across the stores). Tried (m210c): byte-offset and float-index forms, manual offset counters written as int + (int)a (matches the addu operand order, but gets a recomputed sll/addu for the first row), local copies; none matched; an inline accessor At(a, k, i) for a's reads gives identical code (the tree inliner substitutes the constant row). */
+/* Element (row, col) of a matrix with rows of three floats. */
+inline float rtm01At3(const void *m, int row, int col)
+{
+    return ((const float *)m)[row * 3 + col];
+}
+
+inline float &rtm01Ref3(void *m, int row, int col)
+{
+    return ((float *)m)[row * 3 + col];
+}
+
+/* @implements 0x09eb40 us MulMat33Mat33Mat33ColRow
+   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for two
+   3x3 matrices (a transposed times b transposed).
+   HOW: one column of d per pass. d and a have rows of the same length, so the offset of
+   (row, i) is worked out once and serves both; a is read again for every result because d
+   may be a.
+   WAITS: no
+   entry: d the result, a and b the factors; exit: d */
 Mat33 *MulMat33Mat33Mat33ColRow(Mat33 *d, const Mat33 *a, const Mat33 *b)
 {
-    int i = 0;
-    do {
-        d->m[0][i] = a->m[0][i] * b->m[0][0] + a->m[1][i] * b->m[0][1] + a->m[2][i] * b->m[0][2];
-        d->m[1][i] = a->m[0][i] * b->m[1][0] + a->m[1][i] * b->m[1][1] + a->m[2][i] * b->m[1][2];
-        d->m[2][i] = a->m[0][i] * b->m[2][0] + a->m[1][i] * b->m[2][1] + a->m[2][i] * b->m[2][2];
-        i++;
-    } while (i < 3);
+    for (int i = 0; i < 3; i++) {
+        rtm01Ref3(d, 0, i) = rtm01At3(a, 0, i) * rtm01At3(b, 0, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 0, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 0, 2);
+        rtm01Ref3(d, 1, i) = rtm01At3(a, 0, i) * rtm01At3(b, 1, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 1, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 1, 2);
+        rtm01Ref3(d, 2, i) = rtm01At3(a, 0, i) * rtm01At3(b, 2, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 2, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 2, 2);
+    }
     return d;
 }
 
-/* @draft 0x09f158 us MulMat43Mat33Mat43ColRow
-   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for a 3x3 matrix a and a four-row matrix b (a transposed times b transposed), one column of d per pass over four result rows; returns d.
-   Remaining difference: same unsolved codegen as MulMat33Mat33Mat33ColRow: retail strength-reduces a's second and third rows to byte-offset counters added to a each pass, and reloads a for every result. */
+/* @implements 0x09f158 us MulMat43Mat33Mat43ColRow
+   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for a 3x3
+   matrix a and a four-row matrix b (a transposed times b transposed).
+   HOW: one column of d per pass. d and a have rows of the same length, so the offset of
+   (row, i) is worked out once and serves both; a is read again for every result because d
+   may be a.
+   WAITS: no
+   entry: d the result, a and b the factors; exit: d */
 Mat43 *MulMat43Mat33Mat43ColRow(Mat43 *d, const Mat33 *a, const Mat43 *b)
 {
-    int i = 0;
-    do {
-        d->m[0][i] = a->m[0][i] * b->m[0][0] + a->m[1][i] * b->m[0][1] + a->m[2][i] * b->m[0][2];
-        d->m[1][i] = a->m[0][i] * b->m[1][0] + a->m[1][i] * b->m[1][1] + a->m[2][i] * b->m[1][2];
-        d->m[2][i] = a->m[0][i] * b->m[2][0] + a->m[1][i] * b->m[2][1] + a->m[2][i] * b->m[2][2];
-        d->m[3][i] = a->m[0][i] * b->m[3][0] + a->m[1][i] * b->m[3][1] + a->m[2][i] * b->m[3][2];
-        i++;
-    } while (i < 3);
+    for (int i = 0; i < 3; i++) {
+        rtm01Ref3(d, 0, i) = rtm01At3(a, 0, i) * rtm01At3(b, 0, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 0, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 0, 2);
+        rtm01Ref3(d, 1, i) = rtm01At3(a, 0, i) * rtm01At3(b, 1, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 1, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 1, 2);
+        rtm01Ref3(d, 2, i) = rtm01At3(a, 0, i) * rtm01At3(b, 2, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 2, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 2, 2);
+        rtm01Ref3(d, 3, i) = rtm01At3(a, 0, i) * rtm01At3(b, 3, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 3, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 3, 2);
+    }
     return d;
 }
 
-/* @draft 0x09ec14 us MulMat33Mat33Mat33ColCol
-   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[k][j] for two 3x3 matrices (a transposed times b), one column of d per pass; returns d.
-   Remaining difference: same loop shape and same unsolved codegen as MulMat33Mat33Mat33ColRow: retail keeps a byte-offset counter per source row and reloads a's three elements for every result; ours 184 bytes vs 212 (float-pointer and byte-offset forms tried, 180 and 204 bytes, none matched). */
+/* @implements 0x09ec14 us MulMat33Mat33Mat33ColCol
+   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[k][j] for two
+   3x3 matrices (a transposed times b).
+   HOW: one column of d per pass. d and a have rows of the same length, so the offset of
+   (row, i) is worked out once and serves both; a is read again for every result because d
+   may be a.
+   WAITS: no
+   entry: d the result, a and b the factors; exit: d */
 Mat33 *MulMat33Mat33Mat33ColCol(Mat33 *d, const Mat33 *a, const Mat33 *b)
 {
-    int i = 0;
-    do {
-        d->m[0][i] = a->m[0][i] * b->m[0][0] + a->m[1][i] * b->m[1][0] + a->m[2][i] * b->m[2][0];
-        d->m[1][i] = a->m[0][i] * b->m[0][1] + a->m[1][i] * b->m[1][1] + a->m[2][i] * b->m[2][1];
-        d->m[2][i] = a->m[0][i] * b->m[0][2] + a->m[1][i] * b->m[1][2] + a->m[2][i] * b->m[2][2];
-        i++;
-    } while (i < 3);
+    for (int i = 0; i < 3; i++) {
+        rtm01Ref3(d, 0, i) = rtm01At3(a, 0, i) * rtm01At3(b, 0, 0)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 1, 0)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 2, 0);
+        rtm01Ref3(d, 1, i) = rtm01At3(a, 0, i) * rtm01At3(b, 0, 1)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 1, 1)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 2, 1);
+        rtm01Ref3(d, 2, i) = rtm01At3(a, 0, i) * rtm01At3(b, 0, 2)
+            + rtm01At3(a, 1, i) * rtm01At3(b, 1, 2)
+            + rtm01At3(a, 2, i) * rtm01At3(b, 2, 2);
+    }
     return d;
 }
 
@@ -1331,49 +1386,89 @@ namespace m210c {
 struct Mat44 { float m[4][4]; };
 
 extern "C" {
-/* @draft 0x0a12ac us MulMat44Mat44Mat44ColRow3
-   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[b[j][k]] for two 4x4 matrices (only the upper-left 3x3 is used), one column of d per pass; returns d.
-   Remaining difference: same unsolved codegen as MulMat33Mat33Mat33ColRow: retail strength-reduces a's second and third rows to byte-offset counters added to a each pass, and reloads a for every result. */
+/* Element (row, col) of a matrix with rows of four floats. */
+inline float rtm01At4(const void *m, int row, int col)
+{
+    return ((const float *)m)[row * 4 + col];
+}
+
+inline float &rtm01Ref4(void *m, int row, int col)
+{
+    return ((float *)m)[row * 4 + col];
+}
+
+/* @implements 0x0a12ac us MulMat44Mat44Mat44ColRow3
+   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for the
+   upper-left 3x3 of two 4x4 matrices.
+   HOW: one column of d per pass. d and a have rows of the same length, so the offset of
+   (row, i) is worked out once and serves both; a is read again for every result because d
+   may be a.
+   WAITS: no
+   entry: d the result, a and b the factors; exit: d */
 Mat44 *MulMat44Mat44Mat44ColRow3(Mat44 *d, const Mat44 *a, const Mat44 *b)
 {
-    int i = 0;
-    do {
-        d->m[0][i] = a->m[0][i] * b->m[0][0] + a->m[1][i] * b->m[0][1] + a->m[2][i] * b->m[0][2];
-        d->m[1][i] = a->m[0][i] * b->m[1][0] + a->m[1][i] * b->m[1][1] + a->m[2][i] * b->m[1][2];
-        d->m[2][i] = a->m[0][i] * b->m[2][0] + a->m[1][i] * b->m[2][1] + a->m[2][i] * b->m[2][2];
-        i++;
-    } while (i < 3);
+    for (int i = 0; i < 3; i++) {
+        rtm01Ref4(d, 0, i) = rtm01At4(a, 0, i) * rtm01At4(b, 0, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 0, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 0, 2);
+        rtm01Ref4(d, 1, i) = rtm01At4(a, 0, i) * rtm01At4(b, 1, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 1, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 1, 2);
+        rtm01Ref4(d, 2, i) = rtm01At4(a, 0, i) * rtm01At4(b, 2, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 2, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 2, 2);
+    }
     return d;
 }
 
-/* @draft 0x0a1794 us MulMat44Mat44Mat44ColRow4
-   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for 4x4 matrices (upper-left 3x3 of a, four result rows), one column of d per pass; returns d.
-   Remaining difference: same unsolved codegen as MulMat33Mat33Mat33ColRow: retail strength-reduces a's second and third rows to byte-offset counters added to a each pass, and reloads a for every result. */
+/* @implements 0x0a1794 us MulMat44Mat44Mat44ColRow4
+   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[j][k] for 4x4
+   matrices (the upper-left 3x3 of a, all four rows of b).
+   HOW: one column of d per pass. d and a have rows of the same length, so the offset of
+   (row, i) is worked out once and serves both; a is read again for every result because d
+   may be a.
+   WAITS: no
+   entry: d the result, a and b the factors; exit: d */
 Mat44 *MulMat44Mat44Mat44ColRow4(Mat44 *d, const Mat44 *a, const Mat44 *b)
 {
-    int i = 0;
-    do {
-        d->m[0][i] = a->m[0][i] * b->m[0][0] + a->m[1][i] * b->m[0][1] + a->m[2][i] * b->m[0][2];
-        d->m[1][i] = a->m[0][i] * b->m[1][0] + a->m[1][i] * b->m[1][1] + a->m[2][i] * b->m[1][2];
-        d->m[2][i] = a->m[0][i] * b->m[2][0] + a->m[1][i] * b->m[2][1] + a->m[2][i] * b->m[2][2];
-        d->m[3][i] = a->m[0][i] * b->m[3][0] + a->m[1][i] * b->m[3][1] + a->m[2][i] * b->m[3][2];
-        i++;
-    } while (i < 3);
+    for (int i = 0; i < 3; i++) {
+        rtm01Ref4(d, 0, i) = rtm01At4(a, 0, i) * rtm01At4(b, 0, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 0, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 0, 2);
+        rtm01Ref4(d, 1, i) = rtm01At4(a, 0, i) * rtm01At4(b, 1, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 1, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 1, 2);
+        rtm01Ref4(d, 2, i) = rtm01At4(a, 0, i) * rtm01At4(b, 2, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 2, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 2, 2);
+        rtm01Ref4(d, 3, i) = rtm01At4(a, 0, i) * rtm01At4(b, 3, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 3, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 3, 2);
+    }
     return d;
 }
 
-/* @draft 0x0a1380 us MulMat44Mat44Mat44ColCol3
-   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[b[k][j]] for two 4x4 matrices (only the upper-left 3x3 is used), one column of d per pass; returns d.
-   Remaining difference: same unsolved codegen as MulMat33Mat33Mat33ColRow: retail strength-reduces a's second and third rows to byte-offset counters added to a each pass, and reloads a for every result. */
+/* @implements 0x0a1380 us MulMat44Mat44Mat44ColCol3
+   WHAT IT DOES: Sets d[j][i] to the sum over k of a[k][i] * b[k][j] for the
+   upper-left 3x3 of two 4x4 matrices.
+   HOW: one column of d per pass. d and a have rows of the same length, so the offset of
+   (row, i) is worked out once and serves both; a is read again for every result because d
+   may be a.
+   WAITS: no
+   entry: d the result, a and b the factors; exit: d */
 Mat44 *MulMat44Mat44Mat44ColCol3(Mat44 *d, const Mat44 *a, const Mat44 *b)
 {
-    int i = 0;
-    do {
-        d->m[0][i] = a->m[0][i] * b->m[0][0] + a->m[1][i] * b->m[1][0] + a->m[2][i] * b->m[2][0];
-        d->m[1][i] = a->m[0][i] * b->m[0][1] + a->m[1][i] * b->m[1][1] + a->m[2][i] * b->m[2][1];
-        d->m[2][i] = a->m[0][i] * b->m[0][2] + a->m[1][i] * b->m[1][2] + a->m[2][i] * b->m[2][2];
-        i++;
-    } while (i < 3);
+    for (int i = 0; i < 3; i++) {
+        rtm01Ref4(d, 0, i) = rtm01At4(a, 0, i) * rtm01At4(b, 0, 0)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 1, 0)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 2, 0);
+        rtm01Ref4(d, 1, i) = rtm01At4(a, 0, i) * rtm01At4(b, 0, 1)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 1, 1)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 2, 1);
+        rtm01Ref4(d, 2, i) = rtm01At4(a, 0, i) * rtm01At4(b, 0, 2)
+            + rtm01At4(a, 1, i) * rtm01At4(b, 1, 2)
+            + rtm01At4(a, 2, i) * rtm01At4(b, 2, 2);
+    }
     return d;
 }
 
@@ -1404,24 +1499,25 @@ Quat2 *c_qmul(Quat2 *d, const Quat2 *a, Quat2 b) __asm__("_ZN4Quat10SetProductER
 Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
 
 /* @draft 0x09c720 us QuatRotateVector
-   WHAT IT DOES: Rotates the vector b by the quaternion q: multiplies q by (b, 1), then by the inverse of q, and returns the vector part with w = 1.
-   Remaining difference: the copy of the first two result words: retail loads and stores one at
-   a time around the move of the result pointer, here both loads come first (9 words, order
-   only). */
+   WHAT IT DOES: Rotates the vector b by the quaternion q: multiplies q by (b, 1), then by the
+   inverse of q, and returns the vector part with w = 1.
+   HOW: the point is a whole quaternion copied before the first product and after the second;
+   the last copy's w is never read, so only three words of it are left.
+   WAITS: no
+   entry: q the rotation, b the vector; exit: the rotated vector */
 Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 Quat2 QuatRotateVector(const Quat2 *q, const Vec3b *b)
 {
     Quat2 p;
-    Quat2 v(b->v[0], b->v[1], b->v[2], kQuatRotateVectorW);
+    Quat2 v(b->v[0], b->v[1], b->v[2], 1.0f);
     p = v;
     Quat2 product;
     Quat2 &t1 = product;
     QuatSetProduct(&t1, q, p);
     const Quat2 &inv = c_qinv(q);
     QuatSetProduct(&v, &t1, inv);
-    Vec3b &res = *(Vec3b *)&p;
-    res = *(Vec3b *)&v;
-    return Quat2(res.v[0], res.v[1], res.v[2], kQuatRotateVectorW);
+    p = v;
+    return Quat2(p.v[0], p.v[1], p.v[2], 1.0f);
 }
 
 inline float QuatDot(const Quat2 &a, const Quat2 &b)
@@ -1429,40 +1525,49 @@ inline float QuatDot(const Quat2 &a, const Quat2 &b)
     return a.v[0] * b.v[0] + a.v[1] * b.v[1] + a.v[2] * b.v[2] + a.v[3] * b.v[3];
 }
 
-/* @draft 0x09c810 us QuatLerp
-   WHAT IT DOES: Quaternion lerp: d = (1 - t) * a + (t or -t) * b, taking the negated weight when the dot product of a and b is negative; returns d.
-   Remaining difference: the first two products of the dot product swap f1 and f2 (16 words);
-   the instructions are the same. */
+/* s * q. */
+inline Quat2 rtm01Scale(float s, const Quat2 &q)
+{
+    return Quat2(s * q.v[0], s * q.v[1], s * q.v[2], s * q.v[3]);
+}
+
+/* a + b. */
+inline Quat2 rtm01Add(const Quat2 &a, const Quat2 &b)
+{
+    return Quat2(a.v[0] + b.v[0], a.v[1] + b.v[1], a.v[2] + b.v[2], a.v[3] + b.v[3]);
+}
+
+/* @implements 0x09c810 us QuatLerp
+   WHAT IT DOES: Quaternion lerp: d = (1 - t) * a + (t or -t) * b, taking the negated weight
+   when the dot product of a and b is negative.
+   HOW: the linear end of QuatSlerp: d is set to the scaled a, then the scaled b is added.
+   WAITS: no
+   entry: d the result, a and b the ends, t the weight of b; exit: d */
 Quat2 *QuatLerp(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 {
-    float dot = QuatDot(*a, *b);
-    float u = kQuatLerpOne - t;
-    float x = u * a->v[0], y = u * a->v[1], z = u * a->v[2], w = u * a->v[3];
-    if (dot < 0.0f)
+    float cosom = a->v[0] * b->v[0] + a->v[1] * b->v[1] + a->v[2] * b->v[2] + a->v[3] * b->v[3];
+    float scale0 = 1.0f - t;
+    if (cosom < 0.0f)
         t = -t;
-    *d = Quat2(x, y, z, w);
-    *d = Quat2(d->v[0] + t * b->v[0], d->v[1] + t * b->v[1], d->v[2] + t * b->v[2], d->v[3] + t * b->v[3]);
-    struct T16 { float f[4]; ~T16() {} } pad;
+    *d = rtm01Scale(scale0, *a);
+    *d = rtm01Add(*d, rtm01Scale(t, *b));
     return d;
 }
 
-/* @draft 0x09c930 us QuatLerpLongArc
-   WHAT IT DOES: Quaternion lerp: d = (1 - t) * a + (t or -t) * b, taking the negated weight when the dot product of a and b is not negative; returns d.
-   Remaining difference: as QuatLerp: the first two products of the dot product swap f1 and f2
-   (16 words). */
+/* @implements 0x09c930 us QuatLerpLongArc
+   WHAT IT DOES: Quaternion lerp: d = (1 - t) * a + (t or -t) * b, taking the negated weight
+   when the dot product of a and b is not negative.
+   HOW: the linear end of QuatSlerp: d is set to the scaled a, then the scaled b is added.
+   WAITS: no
+   entry: d the result, a and b the ends, t the weight of b; exit: d */
 Quat2 *QuatLerpLongArc(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 {
-    float dot = a->v[0] * b->v[0];
-    dot += a->v[1] * b->v[1];
-    dot += a->v[2] * b->v[2];
-    dot += a->v[3] * b->v[3];
-    float u = kQuatLerpLongArcOne - t;
-    float x = u * a->v[0], y = u * a->v[1], z = u * a->v[2], w = u * a->v[3];
-    if (dot >= 0.0f)
+    float cosom = a->v[0] * b->v[0] + a->v[1] * b->v[1] + a->v[2] * b->v[2] + a->v[3] * b->v[3];
+    float scale0 = 1.0f - t;
+    if (cosom >= 0.0f)
         t = -t;
-    *d = Quat2(x, y, z, w);
-    *d = Quat2(d->v[0] + t * b->v[0], d->v[1] + t * b->v[1], d->v[2] + t * b->v[2], d->v[3] + t * b->v[3]);
-    struct T16 { float f[4]; ~T16() {} } pad;
+    *d = rtm01Scale(scale0, *a);
+    *d = rtm01Add(*d, rtm01Scale(t, *b));
     return d;
 }
 
@@ -1786,22 +1891,69 @@ inline EulOut::EulOut(const float *m, int order_, const float &eps)
     order = order_;
 }
 extern "C" { extern const float kMat33ToEulerGimbalEpsilon; extern const float kMat33ToEulerDupGimbalEpsilon; }
-/* @draft 0x0a3938 us Mat33ToEuler
-   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at EulerAxisOrderTable plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by WrapAngleSplitTurn, negated first when the order's low bit is set, and the order code is stored after the three angles.
-   e[k] is stored in each branch (as in EulOutB), so &e[j] and &e[k] are formed before the calls, as retail does.
-   Remaining difference: global-alloc swaps j and m (retail j in s1, m in s2; here the reverse), so both branches end up storing e[k] through s0 and cross-jumping merges the two stores into the join (one word short; retail stores through s1 in the first branch and s0 in the second, then bnezl). */
-void Mat33ToEuler(EulOut *d, const float *m, int order)
+/* Element (row, col) of a 3x3 matrix. */
+inline float rtm01Elem(const float *m, int row, int col)
 {
-    new (d) EulOut(m, order, kMat33ToEulerGimbalEpsilon);
+    return m[row * 3 + col];
 }
 
-/* @draft 0x0a3bf8 us Mat33ToEulerDup
-   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for the axis order code (0..23, three signed bytes per order in the table at EulerAxisOrderTable plus a parity bit): the middle angle from atan2 of the off-axis element and the sqrt of the sum of squares of two elements, with the gimbal-lock fallback when that is below a threshold; every angle is wrapped by WrapAngleSplitTurn, negated first when the order's low bit is set, and the order code is stored after the three angles.
-   e[k] is stored in each branch (as in EulOutB), so &e[j] and &e[k] are formed before the calls, as retail does.
-   Remaining difference: global-alloc swaps j and m (retail j in s1, m in s2; here the reverse), so both branches end up storing e[k] through s0 and cross-jumping merges the two stores into the join (one word short; retail stores through s1 in the first branch and s0 in the second, then bnezl). */
+/* The Euler angles of a 3x3 matrix with their axis order code (EulOut's layout). */
+struct rtm01Euler {
+    AngI e[3];
+    int order;
+    static void *operator new(unsigned, void *p) { return p; }
+    rtm01Euler(const float *m, int order_, const float &eps) __attribute__((always_inline));
+};
+inline rtm01Euler::rtm01Euler(const float *m, int order_, const float &eps)
+{
+    const signed char *t = EulerAxisOrderTable + order_ * 3;
+    int i = t[0];
+    int j = t[1];
+    int k = t[2];
+    float cy = sqrtf(rtm01Elem(m, i, i) * rtm01Elem(m, i, i) + rtm01Elem(m, i, j) * rtm01Elem(m, i, j));
+    if (cy > eps) {
+        e[i] = Ang(c_atan2(rtm01Elem(m, j, k), rtm01Elem(m, k, k)));
+        e[j] = Ang(c_atan2(-rtm01Elem(m, i, k), cy));
+        e[k] = Ang(c_atan2(rtm01Elem(m, i, j), rtm01Elem(m, i, i)));
+    } else {
+        e[i] = Ang(c_atan2(-rtm01Elem(m, k, j), rtm01Elem(m, j, j)));
+        e[j] = Ang(c_atan2(-rtm01Elem(m, i, k), cy));
+        e[k] = Ang(0.0f);
+    }
+    if (order_ & 1) {
+        e[0] = Ang(-*(float *)&e[0]);
+        e[1] = Ang(-*(float *)&e[1]);
+        e[2] = Ang(-*(float *)&e[2]);
+    }
+    order = order_;
+}
+
+/* @implements 0x0a3938 us Mat33ToEuler
+   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for an axis order code
+   (0 to 23: an axis triple in EulerAxisOrderTable, the low bit the parity).
+   HOW: the middle angle comes from the off-axis element and the length of the other two in its
+   row; when that length is tiny (gimbal lock) the last angle is 0. Every angle is wrapped, and
+   negated and wrapped again for odd parity. Elements are taken by row and column, the diagonal
+   ones too.
+   WAITS: no
+   entry: d the result, m the matrix, order the axis order; exit: none */
+void Mat33ToEuler(EulOut *d, const float *m, int order)
+{
+    new (d) rtm01Euler(m, order, kMat33ToEulerGimbalEpsilon);
+}
+
+/* @implements 0x0a3bf8 us Mat33ToEulerDup
+   WHAT IT DOES: Extracts three Euler angles from a 3x3 rotation matrix for an axis order code
+   (0 to 23: an axis triple in EulerAxisOrderTable, the low bit the parity).
+   HOW: the middle angle comes from the off-axis element and the length of the other two in its
+   row; when that length is tiny (gimbal lock) the last angle is 0. Every angle is wrapped, and
+   negated and wrapped again for odd parity. Elements are taken by row and column, the diagonal
+   ones too.
+   WAITS: no
+   entry: d the result, m the matrix, order the axis order; exit: none */
 void Mat33ToEulerDup(EulOut *d, const float *m, int order)
 {
-    new (d) EulOut(m, order, kMat33ToEulerDupGimbalEpsilon);
+    new (d) rtm01Euler(m, order, kMat33ToEulerDupGimbalEpsilon);
 }
 
 struct EulOutB {
