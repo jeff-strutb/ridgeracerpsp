@@ -9,10 +9,10 @@
 
 extern "C" {
 void Printf(char *buf, int size, const char *fmt, ...);
-void f_10fcbc(void);
+void ResetSasVoices(void);
 void nuSoundKeyAllOff(void);
-int f_10c910(signed char);
-int f_10c8f4(signed char);
+int BusLevel2(signed char);
+int BusLevel1(signed char);
 void SetBusPanVolume(int, float, int);
 }
 
@@ -30,9 +30,9 @@ struct CPackage {
 
 /* The sequence manager, as far as its settings and scene players are concerned. */
 struct CSequence {
-    Pair f_0031c0();
-    Pair f_0031dc(int i);
-    Pair f_003200(int i);
+    Pair GetCourse();
+    Pair GetRival(int i);
+    Pair GetPlayerCar(int i);
     CPackage *FindScenePlayer(const char *name);
     void RequestScene(const char *name);
 };
@@ -48,28 +48,28 @@ typedef DB::CDataBase CTable;
 
 /* The sound system. */
 struct CSound {
-    int f_01c458(void *hd, void *bd, int is3d, unsigned short *out);
-    void f_01c578();
-    void f_01c7a4(int which, int percent);
+    int PushBank(void *hd, void *bd, int is3d, unsigned short *out);
+    void PopBank();
+    void SetVolumePercent(int which, int percent);
 };
 
 /* A car's engine sound (1904 bytes). */
-struct CEngine {
+struct CEngineSound {
     int m0;
     int id;
     char m8[136];
-    float level;
+    float level;        /* its distance to the listener */
     char m148[1904 - 148];
-    void f_0c8fec(int sample);
-    void f_0c9310(int);
-    void f_0c9b24(int mute);
-    void f_0c9b54();
+    void Setup(int car);
+    void Step(int start);
+    void SetMute(short mute);
+    void Stop();
 };
 
 /* A sound emitter placed on the course (836 bytes). */
 struct CEmitter {
-    void f_0ca584(int kind, void *data);
-    void f_0ca77c();
+    void BuildCurves(int kind, void *data);
+    void FreeCurves();
     char m0[836];
 };
 
@@ -86,7 +86,7 @@ struct CCamera {
 struct CRaceInfo {
     int m0[4];
     int mode;
-    int m20;
+    int replay;
 };
 
 /* The part of the main loop job read here: two flags that keep the race sound held. */
@@ -143,6 +143,14 @@ struct Vec4 {
         z = c;
         w = d;
     }
+    /* Takes a point (w 1). */
+    void SetPoint(float a, float b, float c)
+    {
+        x = a;
+        y = b;
+        z = c;
+        w = 1.0f;
+    }
     float x, y, z, w;
 };
 
@@ -154,9 +162,9 @@ union Angle {
 
 extern "C" {
 void WrapAngleSplitTurn(Angle *);
-void f_09b394(Angle, float *, float *);
-int f_114114(Vec3 *pos, Vec3 *vel, Vec3 *front, Vec3 *up);
+int Sound3DSetListener(Vec3 *pos, Vec3 *vel, Vec3 *front, Vec3 *up);
 }
+void RotatePair(Angle a, float &x, float &y);
 
 /* An engine sample list: the samples a car can use. */
 struct CSampleEntry {
@@ -171,42 +179,42 @@ struct CSampleList {
 
 extern CSequence g_sequence;
 extern CPackage g_soundCommonPackage;
-extern CPackage D_1d8aa0;
-extern CTable D_240740;
+extern CPackage g_engineSoundPackage;
+extern CTable g_carDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-extern int D_240910;
+extern int g_comCarCount;
 extern char g_logBuffer[];
 extern CSound g_sound;
-extern CEngine D_249330[];
-extern CEmitter D_24ecc0[];
-extern CEmitter D_251a78;
+extern CEngineSound g_engineSounds[];
+extern CEmitter g_carEmitters[];
+extern CEmitter g_mapEmitter;
 extern CMainLoopView *g_mainLoopJob;
 extern CRaceInfo *g_raceInfo;
-extern int D_23f7f8;
+extern int g_courseLength;
 
 class CRaceSound {
 public:
     void f_01ca78();
-    void f_01ca80();
-    void f_01cd54();
-    void f_01cdf4();
-    void f_01cec4();
-    int f_01d174();
-    void f_01d17c(int a, int b, int *samples, CCamera *camera, int c);
-    void f_01d4b8(int flags);
-    void f_01d934();
-    void f_01d994();
-    void f_01dac0(int f);
+    void PlanEngineSamples();
+    void RequestFreeScenes();
+    void RequestScenes();
+    void LoadBanks();
+    int IsReady();
+    void Start(int a, int b, int *samples, CCamera *camera, int c);
+    void Update(int flags);
+    void StopEngines();
+    void End();
+    void StepHold(int f);
     bool Busy() { return g_mainLoopJob->a || g_mainLoopJob->b; }
 
     int m0;
     int count;
     int m8[2];
-    short state;
-    int m20;
+    short hold;
+    int wallSize;       /* the bytes of one wall sound table */
     char m24[60];
-    int m84;
+    int frames;
     char *wall[12];
     CCamera *camera;
     int m140;
@@ -215,54 +223,58 @@ public:
     int sample[64];
     int nSample;
     int nEmitter;
-    int m520[4];
-    int m536;
+    int busRoom[4];
+    int busRoomTotal;
     int m540;
     int m544;
     float fade;
     CIdling *idling[6];
 };
 
-CRaceSound D_23be80;
+CRaceSound g_raceSound;
 
-/* @implements 0x01ca78 us f_01ca78
+/* @implements 0x01ca78 us _ZN10CRaceSound8f_01ca78Ev
    WHAT IT DOES: Does nothing. */
 void CRaceSound::f_01ca78()
 {
 }
 
-/* @draft 0x01ca80 us f_01ca80
+/* A text cell of the car table's record rec. */
+static inline char *CarText(const char *field, int rec)
+{
+    return g_carDataBase.Get(field, (char *)rec, 0, 0);
+}
+
+/* A number cell of the car table's record rec, of the database's column type (2: 16 bits). */
+static inline short CarNumber(const char *field, int rec, int type)
+{
+    memcpy(g_cellValue, g_carDataBase.Get(field, (char *)rec, 0, 0), s_cellSize[type]);
+    return *(short *)g_cellValue;
+}
+
+/* @draft 0x01ca80 us _ZN10CRaceSound17PlanEngineSamplesEv
    WHAT IT DOES: Works out the engine samples the race needs. For the player's car and then
    each rival it looks up the car's name and maximum revs in the car table (reporting both),
    reads the car's engine sample list from the engine sound package and adds every sample not
-   yet listed. It then sorts the list and reports it.
-   Remaining difference: loop-invariant motion. Retail keeps the sequence manager's address
-   unhoisted (lui/addiu in each branch) and hoists the engine package's HI into s5; this build
-   hoists the sequence manager's full address into s5, which shifts every saved register.
-   The sort's inner guard is also tested once (slt/beqzl) here, twice (blez) in retail.
-   (2026-11-16, diagnosis only) The hoisted full address is &s_cellSize (the memcpy size), not the
-   sequence manager: retail builds it inside the loop (lui a0; addiu v1,a0,lo; lw a2,8(v1),
-   the +8 not folded into the lo), so retail reads the size through a pointer value, not as a
-   constant-array element; the string HIs (CarName s6, MaxRev s7) are what retail hoists. */
-void CRaceSound::f_01ca80()
+   yet listed. It then sorts the list and reports it. */
+void CRaceSound::PlanEngineSamples()
 {
     char name[48];
     int i, j, k;
 
     nSample = 0;
-    count = D_240910 + 1;
+    count = g_comCarCount + 1;
     for (i = 0; i < count; i++) {
         Pair p;
         if (i == 0) {
-            p = g_sequence.f_003200(0);
-            sprintf(name, "%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
+            p = g_sequence.GetPlayerCar(0);
+            sprintf(name, "%s", CarText("CarName", p.a));
         } else {
-            p = g_sequence.f_0031dc(i - 1);
-            sprintf(name, "com_%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
+            p = g_sequence.GetRival(i - 1);
+            sprintf(name, "com_%s", CarText("CarName", p.a));
         }
-        memcpy(g_cellValue, D_240740.Get("MaxRev", (char *)p.a, 0, 0), s_cellSize[2]);
-        Printf(g_logBuffer, 128, "%s %.1f\n", name, (float)*(short *)g_cellValue);
-        CSampleList *list = (CSampleList *)D_1d8aa0.FindFile(name);
+        Printf(g_logBuffer, 128, "%s %.1f\n", name, (float)CarNumber("MaxRev", p.a, 2));
+        CSampleList *list = (CSampleList *)g_engineSoundPackage.FindFile(name);
         for (j = 0; j < list->count; j++) {
             for (k = 0; k < nSample; k++)
                 if (sample[k] == list->e[j].id)
@@ -271,10 +283,9 @@ void CRaceSound::f_01ca80()
                 sample[nSample++] = list->e[j].id;
         }
     }
-    int n = nSample;
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < n; j++) {
-            if (sample[i] < sample[j]) {
+    for (i = 0; i < nSample; i++) {
+        for (j = 0; j < nSample; j++) {
+            if (sample[j] > sample[i]) {
                 int t = sample[i];
                 sample[i] = sample[j];
                 sample[j] = t;
@@ -286,10 +297,10 @@ void CRaceSound::f_01ca80()
         Printf(g_logBuffer, 128, "E%03d\n", sample[i] + 1);
 }
 
-/* @implements 0x01cd54 us f_01cd54
+/* @implements 0x01cd54 us _ZN10CRaceSound17RequestFreeScenesEv
    WHAT IT DOES: Releases the race's sound scenes: the common race sounds and each engine
    sample's sample data. */
-void CRaceSound::f_01cd54()
+void CRaceSound::RequestFreeScenes()
 {
     char name[48];
     int i;
@@ -301,15 +312,15 @@ void CRaceSound::f_01cd54()
     }
 }
 
-/* @implements 0x01cdf4 us f_01cdf4
+/* @implements 0x01cdf4 us _ZN10CRaceSound13RequestScenesEv
    WHAT IT DOES: Shows the race's sound scenes: the course's wall sounds, the idling sounds and
    each engine sample's header. */
-void CRaceSound::f_01cdf4()
+void CRaceSound::RequestScenes()
 {
     char name[48];
     int i;
 
-    Pair p = g_sequence.f_0031c0();
+    Pair p = g_sequence.GetCourse();
     sprintf(name, "WallSound_%s", (char *)p.a);
     g_sequence.RequestScene(name);
     g_sequence.RequestScene("Idling");
@@ -319,60 +330,50 @@ void CRaceSound::f_01cdf4()
     }
 }
 
-/* @draft 0x01cec4 us f_01cec4
+/* @draft 0x01cec4 us _ZN10CRaceSound9LoadBanksEv
    WHAT IT DOES: Loads the race's sound banks (the common race bank and one bank per engine
    sample) into the sound processor, then starts an engine sound emitter for the player's car
-   and each rival, using the car's engine data, and the course's map sound emitter.
-   Remaining difference (6 words): the %hi of D_240740 and of "CarName", kept across the rival
-   loop, land in s6 and s5 here and s5 and s6 in retail. Both pseudos cost the same in greg;
-   the D_240740 one is set first in the first Get call (insn order this, then the
-   string), so it lives longer and is allocated second. Retail needs the string's %hi set
-   first. */
-void CRaceSound::f_01cec4()
+   and each rival, using the car's engine data, and the course's map sound emitter. */
+void CRaceSound::LoadBanks()
 {
     char name[48];
     int i;
 
     void *hd = g_soundCommonPackage.FindFile("Race");
-    g_sound.f_01c458(hd, g_sequence.FindScenePlayer("Sound_Race_Free")->FindFile("RaceBd"), 1, 0);
+    g_sound.PushBank(hd, g_sequence.FindScenePlayer("Sound_Race_Free")->FindFile("RaceBd"), 1, 0);
     for (i = 0; i < nSample; i++) {
         sprintf(name, "EngineSampleE%03d", sample[i] + 1);
         hd = g_sequence.FindScenePlayer(name)->FindFile("Hd");
         sprintf(name, "EngineSampleE%03d_Free", sample[i] + 1);
-        g_sound.f_01c458(hd, g_sequence.FindScenePlayer(name)->FindFile("Bd"), 1, 0);
+        g_sound.PushBank(hd, g_sequence.FindScenePlayer(name)->FindFile("Bd"), 1, 0);
     }
     Pair p;
-    p = g_sequence.f_003200(0);
-    D_24ecc0[0].f_0ca584(0, D_1d8aa0.FindFile(D_240740.Get("CarName", (char *)p.a, 0, 0)));
+    p = g_sequence.GetPlayerCar(0);
+    g_carEmitters[0].BuildCurves(0, g_engineSoundPackage.FindFile(CarText("CarName", p.a)));
     nEmitter++;
     for (i = 1; i < count; i++) {
-        p = g_sequence.f_0031dc(i - 1);
-        sprintf(name, "com_%s", D_240740.Get("CarName", (char *)p.a, 0, 0));
-        D_24ecc0[i].f_0ca584(0, D_1d8aa0.FindFile(name));
+        p = g_sequence.GetRival(i - 1);
+        sprintf(name, "com_%s", CarText("CarName", p.a));
+        g_carEmitters[i].BuildCurves(0, g_engineSoundPackage.FindFile(name));
         nEmitter++;
     }
-    D_251a78.f_0ca584(1, g_soundCommonPackage.FindFile("MapDat"));
-    f_10fcbc();
+    g_mapEmitter.BuildCurves(1, g_soundCommonPackage.FindFile("MapDat"));
+    ResetSasVoices();
 }
 
-/* @implements 0x01d174 us f_01d174
+/* @implements 0x01d174 us _ZN10CRaceSound7IsReadyEv
    WHAT IT DOES: Reports that the race sound is ready. */
-int CRaceSound::f_01d174()
+int CRaceSound::IsReady()
 {
     return 1;
 }
 
-/* @draft 0x01d17c us f_01d17c
+/* @draft 0x01d17c us _ZN10CRaceSound5StartEiiPiP7CCamerai
    WHAT IT DOES: Starts the race sound: records the camera to follow (reporting a fatal error
    if there is none), gives each car its engine sample, holds the sound while the game is
    held, finds the idling and wall sound data, measures the sound processor's free voices and
-   sets the four effect volumes (lower in one race mode).
-   Remaining difference (29 words): the engine loop indexes D_249330[j] (giv, e++ at the bottom)
-   and the idling loop walks a pointer and a byte offset so k only counts (check_dbra_loop
-   reverses it: li 5, bgez). Left: the idling and four-voice loops swap their counter and
-   pointer registers (retail counter s2, offset s1; n s2, pointer s3), and the fade 1.0 load
-   is scheduled before the D_249330 address where retail loads it after. */
-void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
+   sets the four effect volumes (lower in one race mode). */
+void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
 {
     int i;
 
@@ -382,66 +383,58 @@ void CRaceSound::f_01d17c(int a, int b, int *samples, CCamera *cam, int c)
     else
         Printf(g_logBuffer, 128, "No Camera!!!!! Fatal Error\n");
     m544 = c;
-    m84 = 0;
+    frames = 0;
     fade = 1.0f;
-    CEngine *e = D_249330;
+    CEngineSound *e = g_engineSounds;
     e->id = 0;
-    e->f_0c8fec(samples[0]);
-    for (int j = 1; j < count; j++) {
-        e = &D_249330[j];
-        e->id = j;
-        e->f_0c8fec(samples[j]);
+    e->Setup(samples[0]);
+    for (i = 1; i < count; i++) {
+        e = &g_engineSounds[i];
+        e->id = i;
+        e->Setup(samples[i]);
     }
-    state = Busy();
-    CIdling **ip = idling;
-    int off = 0;
-    for (int k = 0; k < 6; k++) {
-        *ip++ = (CIdling *)((char *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + off);
-        off += sizeof(CIdling);
-    }
-    for (int n = 0; n < 4; n++)
-        m520[n] = f_10c910(n) - f_10c8f4(n);
-    m536 = m520[0] + m520[1] + m520[2] + m520[3];
-    Pair p = g_sequence.f_0031c0();
-    m20 = (D_23f7f8 / 2 + 15) / 16 * 16;
+    hold = Busy();
+    for (i = 0; i < 6; i++)
+        idling[i] = (CIdling *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + i;
+    for (i = 0; i < 4; i++)
+        busRoom[i] = BusLevel2(i) - BusLevel1(i);
+    busRoomTotal = busRoom[0] + busRoom[1] + busRoom[2] + busRoom[3];
+    Pair p = g_sequence.GetCourse();
+    wallSize = (g_courseLength / 2 + 15) / 16 * 16;
     char *w = (char *)g_sequence.FindScenePlayer("WallSound_")->FindFile("Dat");
     wall[0] = w;
-    wall[1] = wall[0] + m20;
-    wall[2] = wall[1] + m20;
-    wall[3] = wall[2] + m20;
-    wall[4] = wall[3] + m20;
-    wall[5] = wall[4] + m20;
-    wall[6] = wall[5] + m20;
-    wall[7] = wall[6] + m20;
-    wall[8] = wall[7] + m20;
-    wall[9] = wall[8] + m20;
-    wall[10] = wall[9] + m20;
-    wall[11] = wall[10] + m20;
-    if (g_raceInfo->m20 == 2) {
-        g_sound.f_01c7a4(4, 70);
-        g_sound.f_01c7a4(5, 70);
-        g_sound.f_01c7a4(6, 70);
-        g_sound.f_01c7a4(7, 70);
+    wall[1] = wall[0] + wallSize;
+    wall[2] = wall[1] + wallSize;
+    wall[3] = wall[2] + wallSize;
+    wall[4] = wall[3] + wallSize;
+    wall[5] = wall[4] + wallSize;
+    wall[6] = wall[5] + wallSize;
+    wall[7] = wall[6] + wallSize;
+    wall[8] = wall[7] + wallSize;
+    wall[9] = wall[8] + wallSize;
+    wall[10] = wall[9] + wallSize;
+    wall[11] = wall[10] + wallSize;
+    if (g_raceInfo->replay == 2) {
+        g_sound.SetVolumePercent(4, 70);
+        g_sound.SetVolumePercent(5, 70);
+        g_sound.SetVolumePercent(6, 70);
+        g_sound.SetVolumePercent(7, 70);
     } else {
-        g_sound.f_01c7a4(4, 100);
-        g_sound.f_01c7a4(5, 100);
-        g_sound.f_01c7a4(6, 100);
-        g_sound.f_01c7a4(7, 100);
+        g_sound.SetVolumePercent(4, 100);
+        g_sound.SetVolumePercent(5, 100);
+        g_sound.SetVolumePercent(6, 100);
+        g_sound.SetVolumePercent(7, 100);
     }
     SetBusPanVolume(1, 0.0f, 64);
 }
 
-/* @draft 0x01d4b8 us f_01d4b8
+/* @draft 0x01d4b8 us _ZN10CRaceSound6UpdateEi
    WHAT IT DOES: Called every frame of the race. It places the listener at the camera (and
    its velocity from the last frame), with the camera's facing. At the end of a race it fades
    the race volume out over a hundred frames and then holds the sound; otherwise it updates
    the hold state. With more than four cars it keeps only the three loudest rivals' engines
-   playing. It then steps every car's engine sound and measures the free voices again.
-   Remaining difference: two words at the end, a sched2 tie: retail stores the listener's x
-   before loading the 1.0 for its w, this build loads first. Retail's 1.0 is a named .rodata
-   word (D_1a1734), not a cst4 literal: if its load is ordered by aliasing after the x store,
-   the source evaluates it after `x = ...` (not as a Set argument, which loads it first). */
-void CRaceSound::f_01d4b8(int flags)
+   playing. It then steps every car's engine sound and measures the free voices again. */
+void CRaceSound::Update(int flags)
 {
     int i, k;
     CCamera *cam = camera;
@@ -466,31 +459,31 @@ void CRaceSound::f_01d4b8(int flags)
     Angle ang;
     ang.f = cam->m612;
     WrapAngleSplitTurn(&ang);
-    f_09b394(ang, &v.z, &v.x);
+    RotatePair(ang, v.z, v.x);
     front.Set(v.x, v.y, v.z);
     v.Set(0.0f, 1.0f, 0.0f, 1.0f);
     up.Set(v.x, v.y, v.z);
-    f_114114(&pos, &vel, &front, &up);
+    Sound3DSetListener(&pos, &vel, &front, &up);
     if (g_raceInfo->mode == 3) {
         if (fade < 1.0f && 0.0f <= fade) {
-            g_sound.f_01c7a4(3, (int)(fade * 100.0f));
+            g_sound.SetVolumePercent(3, (int)(fade * 100.0f));
             SetBusPanVolume(1, fade, 64);
             fade = fade - 0.01f;
         } else if (fade <= 0.0f) {
-            f_01dac0(1);
+            StepHold(1);
         }
         if (count >= 4) {
             int sel[3] = { 1, 2, 3 };
             float max = 0.0f;
             int best = 0;
             for (i = 1; i < 4; i++) {
-                if (max < D_249330[i].level) {
-                    max = D_249330[i].level;
+                if (max < g_engineSounds[i].level) {
+                    max = g_engineSounds[i].level;
                     best = i;
                 }
             }
             for (i = 4; i < count; i++) {
-                if (max < D_249330[i].level)
+                if (max < g_engineSounds[i].level)
                     continue;
                 {
                     for (k = 0; k < 3; k++)
@@ -499,7 +492,7 @@ void CRaceSound::f_01d4b8(int flags)
                     max = 0.0f;
                     best = 0;
                     for (k = 0; k < 3; k++) {
-                        CEngine *c = &D_249330[sel[k]];
+                        CEngineSound *c = &g_engineSounds[sel[k]];
                         if (max < c->level) {
                             max = c->level;
                             best = sel[k];
@@ -508,78 +501,78 @@ void CRaceSound::f_01d4b8(int flags)
                 }
             }
             for (i = 1; i < count; i++)
-                D_249330[i].f_0c9b24(1);
+                g_engineSounds[i].SetMute(1);
             for (i = 0; i < 3; i++)
-                D_249330[sel[i]].f_0c9b24(0);
+                g_engineSounds[sel[i]].SetMute(0);
         }
     } else {
-        f_01dac0(flags & 1);
+        StepHold(flags & 1);
     }
-    D_249330[0].f_0c9310(3);
+    g_engineSounds[0].Step(3);
     for (i = 1; i < count; i++)
-        D_249330[i].f_0c9310(3);
-    m84++;
+        g_engineSounds[i].Step(3);
+    frames++;
     for (i = 0; i < 4; i++)
-        m520[i] = f_10c910(i) - f_10c8f4(i);
-    m536 = m520[0] + m520[1] + m520[2] + m520[3];
-    listener.Set(pos.x, pos.y, pos.z, 1.0f);
+        busRoom[i] = BusLevel2(i) - BusLevel1(i);
+    busRoomTotal = busRoom[0] + busRoom[1] + busRoom[2] + busRoom[3];
+    listener.SetPoint(pos.x, pos.y, pos.z);
 }
 
-/* @implements 0x01d934 us f_01d934
+/* @implements 0x01d934 us _ZN10CRaceSound11StopEnginesEv
    WHAT IT DOES: Stops every car's engine sound. */
-void CRaceSound::f_01d934()
+void CRaceSound::StopEngines()
 {
     int i;
     for (i = 0; i < count; i++)
-        D_249330[i].f_0c9b54();
+        g_engineSounds[i].Stop();
 }
 
-/* @implements 0x01d994 us f_01d994
+/* @implements 0x01d994 us _ZN10CRaceSound3EndEv
    WHAT IT DOES: Ends the race sound: stops every emitter, pops the engine banks and the race
    bank, forgets the idling data, stops the map emitter, silences the effect volumes and
    restores the race volume and the output level. */
-void CRaceSound::f_01d994()
+void CRaceSound::End()
 {
     int i;
 
     while (nEmitter > 0) {
         nEmitter--;
-        D_24ecc0[nEmitter].f_0ca77c();
+        g_carEmitters[nEmitter].FreeCurves();
     }
     while (nSample > 0) {
         nSample--;
-        g_sound.f_01c578();
+        g_sound.PopBank();
     }
     for (i = 0; i < 6; i++)
         idling[i] = 0;
-    D_251a78.f_0ca77c();
-    g_sound.f_01c578();
-    g_sound.f_01c7a4(4, 0);
-    g_sound.f_01c7a4(5, 0);
-    g_sound.f_01c7a4(6, 0);
-    g_sound.f_01c7a4(7, 0);
-    g_sound.f_01c7a4(3, 100);
+    g_mapEmitter.FreeCurves();
+    g_sound.PopBank();
+    g_sound.SetVolumePercent(4, 0);
+    g_sound.SetVolumePercent(5, 0);
+    g_sound.SetVolumePercent(6, 0);
+    g_sound.SetVolumePercent(7, 0);
+    g_sound.SetVolumePercent(3, 100);
     SetBusPanVolume(1, 0.8f, 64);
     nuSoundKeyAllOff();
 }
 
-/* @implements 0x01dac0 us f_01dac0
+/* @implements 0x01dac0 us _ZN10CRaceSound8StepHoldEi
    WHAT IT DOES: Updates the hold state: holds the race sound while the game is held or when
    asked, marks it released (2) the frame the hold ends, and keeps it held before the first
    frame has run. */
-void CRaceSound::f_01dac0(int f)
+void CRaceSound::StepHold(int f)
 {
-    if (state == 0) {
-        state = Busy() | f;
-    } else if (state == 1) {
-        state = Busy() | f;
-        if (state == 0)
-            state = 2;
+    if (hold == 0) {
+        hold = Busy() | f;
+    } else if (hold == 1) {
+        hold = Busy() | f;
+        if (hold == 0)
+            hold = 2;
     } else {
-        state = 0;
+        hold = 0;
     }
-    if (m84 == 0)
-        state = 1;
+    if (frames == 0)
+        hold = 1;
 }
 
 /* @implements 0x01db58 us __static_initialization_and_destruction_0
