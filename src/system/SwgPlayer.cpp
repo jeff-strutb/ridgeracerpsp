@@ -8675,6 +8675,41 @@ unsigned slen(const char*) __asm__("strlen");
 struct E { int a, b, c, d; };
 struct A5 { int v[5]; };
 struct B5 { const char *v[5]; };
+/* @draft 0x04f35c us f_04f35c
+   WHAT IT DOES: looks up a key in the map: returns a copy (refcount bumped) of the found handle, or a null handle when absent.
+   Remaining difference: stack slot of the end iterator and prologue order (18 of 51 words). Retail has no landing pad; declaring f_05dbf4/f_05dddc throw() removes ours (and the sp+48 store) but then sched1 does interblock motion (sched-rgn treats only functions with EH handlers as non-regular) and hoists the f_05dddc arg setup and t+8 above the first branch: 40/51, 184 vs 204, reverted. Retail neither has a pad nor hoisted: the cause is elsewhere. */
+R *f_04f35c(R *out, char *t, void *k) {
+  R r;
+  f_05dbf4(&r, t, k);
+  if (r.a) { out->a = r.a; out->c = r.c; if (r.c) ++*r.c; return out; }
+  char *s = t + 8;
+  It b;
+  f_05dddc(&b, s, k);
+  It e0; e0.p = *(int**)(s+4); It e(e0);
+  if (b.p == e0.p) { out->a = 0; out->c = 0; return out; }
+  out->c = (int*)b.p[9]; out->a = (int*)b.p[8];
+  if (out->c) ++*out->c;
+  return out;
+}
+
+/* @draft 0x04f874 us f_04f874
+   WHAT IT DOES: looks up the list for a class tag in the argument object through __dynamic_cast and calls virtual slot 14 of this object for each element, passing the element key and a copy (refcount bumped) of its handle, destroying the copy afterwards.
+   Remaining difference: retail rebuilds the iterator address each pass and has a trailing landing pad (47 of 53 words). */
+void f_04f874(char *self, void *obj) {
+  if (!obj) return;
+  char *r = (char*)__dynamic_cast(obj, ASVariableTypeInfo, ASSObjectTypeInfo, 0);
+  if (!r) return;
+  int *s0 = *(int**)(r+12);
+  It it; it.p = (int*)s0[2];
+  while (it.p != s0) {
+    int *n = it.p;
+    R h; h.a = (int*)n[8]; h.c = (int*)n[9]; if (h.c) ++*h.c;
+    void **vt = *(void***)self;
+    ((void(*)(void*,void*,R*))vt[14])(self, n+4, &h);
+    RbTreeIteratorIncrement(&it);
+  }
+}
+
 /* @draft 0x04e74c us f_04e74c
    WHAT IT DOES: copies two five-entry tables from rodata (values and name strings), stores the argument at +60, allocates a 100-byte block (size header 100) kept at +56 and fills five 16-byte records {value, 2, strlen(name) or 0, index}, then a sixth record {0, 1, 0, 0}.
    Remaining difference: retail keeps a second 16-byte temporary below the record temporary (frame 128 vs 112), the trailing landing pad is missing (91 of 93 words). */
@@ -9889,6 +9924,36 @@ void f_05f374(char *s0, char *a1, int flag) {
     int *m2 = *(int **)(s0 + 52);
     m[0] = 0;
     m2[3] = (int)m2;
+}
+
+/* @draft 0x05c698 us f_05c698
+   WHAT IT DOES: walks the list at +4 of the object; for each node it tests the node's value against the first word of the range argument (f_160a30); on a match it calls the value's virtual +0 and then virtual +12 of the second word with the value, and erases that node (f_05c790). Steps to the next link saved before the erase.
+   Remaining difference: not compared. */
+void f_05c698(char *self, int *rng) {
+    int r[2];
+    r[1] = rng[1];
+    r[0] = rng[0];
+    int *hdr = *(int **)(self + 4);
+    It4 it, nx, end;
+    it.p = *hdr;
+    end.p = (int)hdr;
+    while (it.p != end.p) {
+        nx.p = it.p;
+        char *v = *(char **)(it.p + 8);
+        nx.p = *(int *)it.p;
+        bool hit = f_160a30(v, r[0]);
+        if (hit) {
+            (*(void (**)(void *))*(void **)v)(v);
+            void *o = (void *)r[1];
+            (*(void (**)(void *, void *))((char *)*(void **)o + 12))(o, v);
+        }
+        if (hit) {
+            It4 out, a;
+            a.p = it.p;
+            f_05c790(&out, self, &a);
+        }
+        it = nx;
+    }
 }
 
 /* @draft 0x05f0b8 us f_05f0b8
@@ -11763,6 +11828,26 @@ struct Rz {
     return *this;
   }
 };
+/* @draft 0x04f248 us f_04f248
+   WHAT IT DOES: asks the object (virtual slot 13) for a counted handle for the key; if it is non-null returns a copy. Otherwise looks the key up in the map at +24; when the entry is missing or its payload state is 2 it returns an empty handle, else stores the third argument at +44, clears +48 and returns the result of virtual slot 43 with 0.
+   Retail has no unused second argument (val in a2, key in a3). Remaining difference: saved-register assignment (20 of 69 words): retail m=s0, key=s1, self=s3 (ours key=s0, self=s1, m=s3), and it.n/nd in a3 (ours v1). */
+Hr f_04f248(Vo *self, int val, void *key) {
+  Hr t = self->s13(key);
+  if (t.p) return Hr(t);
+  Ia it; Ib end;
+  char *m = (char *)self + 24;
+  f_05dd24(&it, m, key);
+  end.n = *(char **)(m + 4);
+  if (it.n != end.n) {
+    char *nd = *(char **)(it.n + 32);
+    if ((*(int *)(nd + 4) ^ 2) != 0) {
+      Q7(self, 44) = val; Q7(self, 48) = 0;
+      return self->s43(0);
+    }
+  }
+  return Hr(0, 0);
+}
+
 /* @implements 0x050cc4 us f_050cc4
    WHAT IT DOES: resets the object: replaces the counted handle at +272 with an empty one, clears the container at +328 (f_04eda0), empties the four handles at +296 + 8*i, clears the container at +340 and empties the handle at +288. */
 void f_050cc4(char *self) {
@@ -13165,6 +13250,31 @@ int f_126e54x(const char *, ...) __asm__("iprintf");
 extern char D_1a2fec[];
 struct Hn { Vs *p; int *c; Hn() {} ~Hn() { SwgHandleReset(this); } };
 
+/* @draft 0x05099c us f_05099c
+   WHAT IT DOES: finds the entry for the key in the map at +348 (f_05f1f4), inserting a default entry (zero fields, -1, an empty counted reference) at that position with f_05f238 when it is absent or its key is larger; then calls HandleListInsert on the tree at +340 with that tree's end position and the entry's value reference (+36).
+   Remaining difference: 11 of 87 words: argument setup order at the first call and the order of two scratch stores in the insert arm. */
+void f_05099c(char *self, unsigned key) {
+  char *m = self + 348;
+  char *t = self + 340;
+  It4 pos, end, res, h;
+  f_05f1f4(&pos, m, &key);
+  end.p = *(int *)(m + 4);
+  if (pos.p == end.p || lt(key, *(unsigned *)(pos.p + 16))) {
+    h.p = pos.p;
+    KV28 kv;
+    V32 v;
+    kv.key = key; kv.a = v.a; kv.b = v.b; kv.c = v.c; kv.d = v.d;
+    kv.r.p = v.r.p; kv.r.rc = v.r.rc;
+    if (kv.r.rc) ++*(int *)kv.r.rc;
+    H2 h2(h);
+    f_05f238(&res, m, &h2, &kv);
+    pos = res;
+  }
+  It4 out, e2;
+  e2.p = *(int *)(t + 4);
+  HandleListInsert(&out, t, &e2, (char *)pos.p + 36);
+}
+
 /* @draft 0x0552c4 us f_0552c4
    WHAT IT DOES: takes the top node of the registry tree at +328, copies its counted handle (+8/+12), erases the node (HandleListErase), then asks the handle's object for an integer (virtual slot 7) and its name string (virtual slot 21), terminates the name and prints both with iprintf (D_1a2fec); releases the name and the handle.
    The iterator argument is a temporary It4(nxp) (no named copy: retail's 128-byte frame), h is declared before it (retail h at 0, it at 16), and the top-node link is read as int so the first it.p store survives flow's dead-store pass (41 -> 1 word).
@@ -13613,7 +13723,8 @@ int ParseInt(const char *) __asm__("atoi");
 extern "C" {
 /* @draft 0x04de10 us f_04de10
    WHAT IT DOES: draws one picture item of a movie. When the table has a hook object it is told the item's blend and depth and offered the picture with its position and tinted colour (each byte over 255, times the state's tint); when there is none or it declines, a 24-byte draw record with the number the picture's name spells, its blend and colour goes to the target's slot 10.
-   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none */
+   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none
+   Remaining difference (compiled 372 bytes, retail 384; 48/96 words differ): s3/s4 are exchanged and retail computes the item's offset apart in the two arms; ours shares it. */
 void f_04de10(PictureTable *self, PictureTarget *target, int unused, const PictureItem *item, int arg, DrawState *state) {
     PictureHook *hook = self->hook;
     int index = item->index;
@@ -14214,40 +14325,46 @@ extern "C" {
 /* @draft 0x0529a4 us f_0529a4
    WHAT IT DOES: pushes a null value onto the machine's operand stack.
    HOW: push_back of a temporary handle around a new ASNull; the handle, the object's operator new and the handle constructor each declare the allocator object retail declares.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (6/46 words differ, first at +0x2c): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
 void f_0529a4(ASContext *vm) { vm->stack.push_back(VarHandle(new ASNull)); }
 
 /* @draft 0x052a5c us f_052a5c
    WHAT IT DOES: pushes an undefined value onto the machine's operand stack.
    HOW: as f_0529a4 with ASUndefined.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (6/46 words differ, first at +0x2c): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
 void f_052a5c(ASContext *vm) { vm->stack.push_back(VarHandle(new ASUndefined)); }
 
 /* @draft 0x052b54 us f_052b54
    WHAT IT DOES: pushes a boolean value onto the machine's operand stack.
    HOW: as f_0529a4 with ASBoolean.
-   entry: a0 = machine, a1 = value; exit: none */
+   entry: a0 = machine, a1 = value; exit: none
+   Remaining difference (4/50 words differ, first at +0x34): two pairs of stores: retail stores the vtable before the size word and the count before the handle's count pointer; ours the other way round (scheduler ties, cause not found). */
 void f_052b54(ASContext *vm, bool v) { vm->stack.push_back(VarHandle(new ASBoolean(v))); }
 
 /* @draft 0x052c1c us f_052c1c
    WHAT IT DOES: pushes a number onto the machine's operand stack.
    HOW: as f_0529a4 with ASFloat (a double).
-   entry: a0 = machine, a2/a3 = value; exit: none */
+   entry: a0 = machine, a2/a3 = value; exit: none
+   Remaining difference (4/54 words differ, first at +0x3c): two pairs of stores: retail stores the vtable before the size word and the count before the handle's count pointer; ours the other way round (scheduler ties, cause not found). */
 void f_052c1c(ASContext *vm, double v) { vm->stack.push_back(VarHandle(new ASFloat(v))); }
 
 /* @draft 0x052cf4 us f_052cf4
    WHAT IT DOES: pushes an integer onto the machine's operand stack.
    HOW: as f_0529a4 with ASInteger.
-   entry: a0 = machine, a1 = value; exit: none */
+   entry: a0 = machine, a1 = value; exit: none
+   Remaining difference (2/50 words differ, first at +0x5c): one pair of stores: retail stores the count before the handle's count pointer; ours the other way round (scheduler tie, cause not found). */
 void f_052cf4(ASContext *vm, int v) { vm->stack.push_back(VarHandle(new ASInteger(v))); }
 
 /* @draft 0x05280c us f_05280c
    WHAT IT DOES: pushes a string value that is given by the movie's id for it: the object keeps the key (machine, id) and an empty text.
    HOW: the key is a temporary copied into the new ASString; the empty string shares the static empty rep, counted up with interrupts off inside a throw() constructor.
-   entry: a0 = machine, a1 = name id; exit: none */
+   entry: a0 = machine, a1 = name id; exit: none
+   Remaining difference (compiled 404 bytes, retail 408; 74/102 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_05280c(ASContext *vm, int id) { vm->stack.push_back(VarHandle(new ASString(PropertyKey(vm, id)))); }
 
-/* @draft 0x052dfc us f_052dfc
+/* @implements 0x052dfc us f_052dfc
    WHAT IT DOES: swaps the two values on top of the operand stack.
    HOW: pops both, pushes the first popped, then the second.
    entry: a0 = machine; exit: none */
@@ -14259,7 +14376,7 @@ void f_052dfc(ASContext *vm) {
     stack.push_back(b);
 }
 
-/* @draft 0x052f84 us f_052f84
+/* @implements 0x052f84 us f_052f84
    WHAT IT DOES: replaces the name on top of the operand stack with the value of the variable it names.
    HOW: pops the name, makes the member key from it (slot 20), looks it up with f_05a61c and pushes the handle that returns.
    entry: a0 = machine; exit: none */
@@ -14269,7 +14386,7 @@ void f_052f84(ASContext *vm) {
     stack.push_back(LookupVariable(vm, name->toKey(vm)));
 }
 
-/* @draft 0x0540a0 us f_0540a0
+/* @implements 0x0540a0 us f_0540a0
    WHAT IT DOES: replaces the name on top of the operand stack with the member names of the object it refers to: resolves the variable (slot 25), pops it and has it enumerate itself onto the stack (slot 18).
    entry: a0 = machine; exit: none */
 void f_0540a0(ASContext *vm) {
@@ -14279,7 +14396,7 @@ void f_0540a0(ASContext *vm) {
     h->enumerate(&stack);
 }
 
-/* @draft 0x05414c us f_05414c
+/* @implements 0x05414c us f_05414c
    WHAT IT DOES: like f_0540a0 with the object's slot 19.
    entry: a0 = machine; exit: none */
 void f_05414c(ASContext *vm) {
@@ -14289,7 +14406,7 @@ void f_05414c(ASContext *vm) {
     h->enumerateValues(&stack);
 }
 
-/* @draft 0x052720 us f_052720
+/* @implements 0x052720 us f_052720
    WHAT IT DOES: leaves the innermost scope and returns the clip of the scope that is current again (slot 9).
    entry: a0 = machine; exit: v0 = clip */
 Clip *f_052720(ASContext *vm) {
@@ -14301,7 +14418,8 @@ Clip *f_052720(ASContext *vm) {
 /* @draft 0x051df8 us f_051df8
    WHAT IT DOES: pops a value and, when it is a movie clip, starts that clip playing (f_15fb50 with 1).
    HOW: the cast result is kept as a plain word: retail lays the call out of line, which a pointer variable's non-null prediction would prevent.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 208 bytes, retail 212; 29/53 words differ): the null arm of the inlined cast: retail branches away and clears the result there, ours clears it in the branch's delay slot. */
 void f_051df8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -14309,7 +14427,7 @@ void f_051df8(ASContext *vm) {
     if (clip) PlayClip(((Variable *)clip)->clip(), 1);
 }
 
-/* @draft 0x0524dc us f_0524dc
+/* @implements 0x0524dc us f_0524dc
    WHAT IT DOES: pops a name, looks the variable up, and when it stands for a movie clip makes that clip the current scope (slot 10); returns the clip.
    entry: a0 = machine; exit: v0 = clip or null */
 Clip *f_0524dc(ASContext *vm) {
@@ -14323,7 +14441,8 @@ Clip *f_0524dc(ASContext *vm) {
 
 /* @draft 0x0525f4 us f_0525f4
    WHAT IT DOES: opens a "with" scope: pops a value and pushes it on the scope chain when it is an object with members, else pushes the current scope again; returns the value's clip (slot 9).
-   entry: a0 = machine; exit: v0 = clip */
+   entry: a0 = machine; exit: v0 = clip
+   Remaining difference (37/75 words differ, first at +0x74): the null arm of the inlined cast: retail branches away and clears the result there, ours clears it in the branch's delay slot. */
 Clip *f_0525f4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -14332,7 +14451,7 @@ Clip *f_0525f4(ASContext *vm) {
     return h->clip();
 }
 
-/* @draft 0x055bc0 us f_055bc0
+/* @implements 0x055bc0 us f_055bc0
    WHAT IT DOES: pops a function value and an object and calls the one on the other through f_05aaf8, both handles passed by value; returns its result.
    entry: a0 = machine, a1 = argument for f_05aaf8; exit: v0 = result */
 int f_055bc0(ASContext *vm, int arg) {
@@ -14344,7 +14463,8 @@ int f_055bc0(ASContext *vm, int arg) {
 
 /* @draft 0x05687c us f_05687c
    WHAT IT DOES: pops a name, looks the variable up and calls it as a script function with the machine's current "this" (f_05b964); returns that function's result.
-   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at */
+   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at
+   Remaining difference (20/93 words differ, first at +0xa4): retail does the cast before it copies the handle for the call; ours copies the handle first, so the cast belongs in a statement of its own. */
 int f_05687c(ASContext *vm, int ret) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -14355,7 +14475,8 @@ int f_05687c(ASContext *vm, int ret) {
 /* @draft 0x054358 us f_054358
    WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with the member function at D_1a2fc4 (slot 38, equality).
    HOW: the member pointer is copied out of the constant first; the pushed handle is built by the out-of-line SwgHandleInit.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 552 bytes, retail 540; 92/138 words differ): retail reads the stack's head before it copies the member function pointer constant; ours copies the constant first, and is three instructions longer. */
 void f_054358(ASContext *vm) {
     Compare op = *(const Compare *)D_1a2fc4;
     HandleList &stack = vm->stack;
@@ -14366,7 +14487,8 @@ void f_054358(ASContext *vm) {
 
 /* @draft 0x0547d0 us f_0547d0
    WHAT IT DOES: as f_054358 with the member function at D_1a2fcc (slot 39).
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 552 bytes, retail 540; 92/138 words differ): retail reads the stack's head before it copies the member function pointer constant; ours copies the constant first, and is three instructions longer. */
 void f_0547d0(ASContext *vm) {
     Compare op = *(const Compare *)D_1a2fcc;
     HandleList &stack = vm->stack;
@@ -14377,7 +14499,8 @@ void f_0547d0(ASContext *vm) {
 
 /* @draft 0x0549ec us f_0549ec
    WHAT IT DOES: as f_054358 with the member function at D_1a2fd4 (slot 40).
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 552 bytes, retail 540; 92/138 words differ): retail reads the stack's head before it copies the member function pointer constant; ours copies the constant first, and is three instructions longer. */
 void f_0549ec(ASContext *vm) {
     Compare op = *(const Compare *)D_1a2fd4;
     HandleList &stack = vm->stack;
@@ -14388,7 +14511,8 @@ void f_0549ec(ASContext *vm) {
 
 /* @draft 0x054574 us f_054574
    WHAT IT DOES: the untyped equality action: pops two values and pushes whether they are equal, where the 14 by 14 table at D_1d2dc8 says which pairs of kinds can be equal at all and slot 38 of the second popped decides the rest.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (9/151 words differ, first at +0xf0): s6 and s7 (the constructor-running flag and the zero) are exchanged, nothing else. */
 void f_054574(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14398,7 +14522,8 @@ void f_054574(ASContext *vm) {
 
 /* @draft 0x054c08 us f_054c08
    WHAT IT DOES: the logical "and" action: pops two values and pushes whether both are true (slot 22), asking the second popped first.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 540 bytes, retail 544; 78/136 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_054c08(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14408,7 +14533,8 @@ void f_054c08(ASContext *vm) {
 
 /* @draft 0x054e28 us f_054e28
    WHAT IT DOES: the logical "or" action: pops two values and pushes whether either is true (slot 22), asking the second popped first.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 544 bytes, retail 548; 79/137 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_054e28(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14418,7 +14544,8 @@ void f_054e28(ASContext *vm) {
 
 /* @draft 0x05508c us f_05508c
    WHAT IT DOES: the logical "not" action: pops a value and pushes whether it is false (slot 22).
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 400 bytes, retail 404; 63/101 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_05508c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14427,7 +14554,8 @@ void f_05508c(ASContext *vm) {
 
 /* @draft 0x055444 us f_055444
    WHAT IT DOES: the "to integer" action: pops a value and pushes its integer value (slot 23).
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 396 bytes, retail 400; 62/100 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_055444(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14436,7 +14564,8 @@ void f_055444(ASContext *vm) {
 
 /* @draft 0x0555d4 us f_0555d4
    WHAT IT DOES: the "to string" action: pops a value and pushes its text (slot 21).
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 596 bytes, retail 600; 111/150 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_0555d4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14445,7 +14574,8 @@ void f_0555d4(ASContext *vm) {
 
 /* @draft 0x05582c us f_05582c
    WHAT IT DOES: the "typeof" action: pops a value and pushes the name of its kind (slot 7) as a string.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 616 bytes, retail 620; 113/155 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_05582c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -14454,7 +14584,8 @@ void f_05582c(ASContext *vm) {
 
 /* @draft 0x05814c us f_05814c
    WHAT IT DOES: the "string extract" action: pops a count, a 1-based position and a string and pushes the part of the string from there; a position of 0 counts as the start, one past the end raises the string library's range error.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 1068 bytes, retail 1088; 177/272 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_05814c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle count = stack.back(); stack.pop_back();
@@ -14467,7 +14598,8 @@ void f_05814c(ASContext *vm) {
 
 /* @draft 0x055d80 us f_055d80
    WHAT IT DOES: the "delete" action: pops a member name and an object, removes that member and pushes whether it had been defined (its kind was other than 3, undefined).
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (2/137 words differ, first at +0x158): one pair of stores: retail stores the new object's vtable before its size word; ours the other way round (scheduler tie, cause not found). */
 void f_055d80(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -14480,7 +14612,8 @@ void f_055d80(ASContext *vm) {
 
 /* @draft 0x055fa4 us f_055fa4
    WHAT IT DOES: as f_055d80 for a variable: pops a name, removes that member of the machine's current "this" object and pushes whether it had been defined.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (2/113 words differ, first at +0x10c): one pair of stores: retail stores the new object's vtable before its size word; ours the other way round (scheduler tie, cause not found). */
 void f_055fa4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -14492,7 +14625,8 @@ void f_055fa4(ASContext *vm) {
 
 /* @draft 0x056168 us f_056168
    WHAT IT DOES: the "instance of" action: pops a constructor and an object and pushes whether the object's __proto__.constructor is that constructor.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (2/138 words differ, first at +0x138): one pair of stores: retail stores the new object's vtable before its size word; ours the other way round (scheduler tie, cause not found). */
 void f_056168(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle ctor = stack.back(); stack.pop_back();
@@ -14503,7 +14637,8 @@ void f_056168(ASContext *vm) {
 
 /* @draft 0x053e2c us f_053e2c
    WHAT IT DOES: defines a local variable: takes the value from the operand stack when the flag is set, else a new undefined value; pops the name and sets that member of the machine's locals object.
-   entry: a0 = machine, a1 = value is on the stack; exit: none */
+   entry: a0 = machine, a1 = value is on the stack; exit: none
+   Remaining difference (6/157 words differ, first at +0x1a8): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
 void f_053e2c(ASContext *vm, bool hasValue) {
     VarHandle value;
     if (hasValue) { value = vm->stack.back(); vm->stack.pop_back(); }
@@ -14514,7 +14649,8 @@ void f_053e2c(ASContext *vm, bool hasValue) {
 
 /* @draft 0x0539dc us f_0539dc
    WHAT IT DOES: the "set member" action: pops a value, a member name and an object and sets the member. An object given as the empty string stands for the current scope; for a clip (kind 10) a number below 20 picks one of the built-in property names at D_1d2d7c.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 1108 bytes, retail 1104; 63/277 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_0539dc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
@@ -14550,7 +14686,8 @@ extern "C" {
 /* @draft 0x05e6cc us f_05e6cc
    WHAT IT DOES: builds a member key from a name: the movie's id for it, or, when the movie does not know it (-1), a reference to the entry of the machine's own name set, where it is added if missing.
    HOW: the out-of-line copy of the PropertyKey constructor that f_0539dc and f_053534 inline; here retail calls the string destructor (SwgStringRelease).
-   entry: a0 = key to build, a1 = machine, a2 = name; exit: none */
+   entry: a0 = key to build, a1 = machine, a2 = name; exit: none
+   Remaining difference (50/60 words differ, first at +0x8): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_05e6cc(PropertyKey *key, ASContext *vm, const char *s) {
     NameRef *ref = &key->name;
     key->owner = vm;
@@ -14567,7 +14704,8 @@ void f_05e6cc(PropertyKey *key, ASContext *vm, const char *s) {
 /* @draft 0x04fddc us f_04fddc
    WHAT IT DOES: the member key a value stands for: its text (slot 21) looked up as in f_05e6cc.
    HOW: returns a PropertyKey by value built in place from the string temporary.
-   entry: a0 = result, a1 = value, a2 = machine; exit: v0 = result */
+   entry: a0 = result, a1 = value, a2 = machine; exit: v0 = result
+   Remaining difference (compiled 368 bytes, retail 372; 21/93 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 PropertyKey f_04fddc(Variable *self, ASContext *vm) {
     Str s = self->toString();
     return PropertyKey(vm, s);
@@ -14575,21 +14713,18 @@ PropertyKey f_04fddc(Variable *self, ASContext *vm) {
 
 /* @draft 0x04fc40 us f_04fc40
    WHAT IT DOES: enumerates an object's members onto the operand stack: pushes a null as end mark, then the handle at +32 of every node of the member map.
-   entry: a0 = object, a1 = operand stack; exit: none */
+   entry: a0 = object, a1 = operand stack; exit: none
+   Remaining difference (6/74 words differ, first at +0x38): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
 void f_04fc40(SObject *self, HandleList *out) {
     out->push_back(VarHandle(new ASNull));
     for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(i->value);
 }
 
-/* @draft 0x05099c us f_05099c
-   WHAT IT DOES: makes a clip's object the current scope: looks it up in the clip map, adding an empty entry when the clip is unknown, and pushes it on the scope chain.
-   HOW: map operator[]: lower bound, then an insertion at that position of a pair around a default entry.
-   entry: a0 = machine, a1 = clip; exit: none */
-void f_05099c(ASContext *vm, Clip *clip) { vm->scopes.push_back(vm->clips[clip].object); }
 
 /* @draft 0x050754 us f_050754
    WHAT IT DOES: makes the host's extension object available to scripts, once: starts the machine (f_05e980), attaches the object at +388, wraps it in a handle and installs it as the __proto__ of a new object that becomes the member "SWG" of the global object.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 568 bytes, retail 584; 144/146 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_050754(ASContext *vm) {
     if (vm->extension && !vm->extensionReady) {
         ContextStart(vm);
@@ -14602,7 +14737,7 @@ void f_050754(ASContext *vm) {
     }
 }
 
-/* @draft 0x050af8 us f_050af8
+/* @implements 0x050af8 us f_050af8
    WHAT IT DOES: starts a run of actions for a clip: makes the clip the current scope (slot 10) and "this", pushes the return position -1 (slot 21), marks the bottom of the frame and gives the run a new empty locals object.
    entry: a0 = machine, a1 = clip; exit: none */
 void f_050af8(ASContext *vm, Clip *clip) {
@@ -14615,7 +14750,8 @@ void f_050af8(ASContext *vm, Clip *clip) {
 
 /* @draft 0x0530a8 us f_0530a8
    WHAT IT DOES: the "set variable" action: pops a value and a name and stores the value where the name is already a member, trying the locals, "this", each scope of the chain and the global object in turn; a new name goes into the current scope.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (45/291 words differ, first at +0x21c): ours computes the scope chain's address (+340) once and early, retail at its use; the rest is shifted by that one instruction. */
 void f_0530a8(ASContext *vm) {
     VarHandle value = vm->stack.back(); vm->stack.pop_back();
     VarHandle name = vm->stack.back(); vm->stack.pop_back();
@@ -14636,7 +14772,8 @@ void f_0530a8(ASContext *vm) {
 
 /* @draft 0x053534 us f_053534
    WHAT IT DOES: the "get member" action: pops a member name and an object and pushes the member's value, or undefined when there is none; the object and key rules are those of f_0539dc.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 1188 bytes, retail 1192; 157/298 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_053534(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -14650,7 +14787,8 @@ void f_053534(ASContext *vm) {
 
 /* @draft 0x05a61c us f_05a61c
    WHAT IT DOES: finds the value of a variable: the names the movie knows as "", this, _root, _level0, _parent and _global stand for the current scope, the "this" object, the root object, the parent clip's object (the root when there is none) and the global object; any other name is asked of the locals, "this", each scope of the chain and the global object in turn; an unknown name gives a new undefined value.
-   entry: a0 = result, a1 = machine, a2 = key; exit: v0 = result */
+   entry: a0 = result, a1 = machine, a2 = key; exit: v0 = result
+   Remaining difference (compiled 1272 bytes, retail 1244; 301/318 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 VarHandle f_05a61c(ASContext *vm, const PropertyKey &key) {
     if (key.known()) {
         if (key == vm->keyEmpty) return vm->scopes.back();
@@ -14680,7 +14818,8 @@ VarHandle f_05a61c(ASContext *vm, const PropertyKey &key) {
 
 /* @draft 0x05b964 us f_05b964
    WHAT IT DOES: enters a script function: makes its locals object, pops the argument count and that many arguments, binding each to its parameter's name; then saves the frame on the operand stack ("this" when asked for, the old frame position, the return position, the old locals and the old "this") and switches to the new ones. A null function only drops the arguments.
-   entry: a0 = machine, a1 = "this" handle (by value), a2 = function or null, a3 = return position, t0 = also push "this" for a constructor; exit: v0 = the function's first position, or a3 for a null function */
+   entry: a0 = machine, a1 = "this" handle (by value), a2 = function or null, a3 = return position, t0 = also push "this" for a constructor; exit: v0 = the function's first position, or a3 for a null function
+   Remaining difference (compiled 1164 bytes, retail 1184; 273/296 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 int f_05b964(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSelf) {
     VarHandle locals;
     int start = ret;
@@ -14708,7 +14847,8 @@ int f_05b964(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSe
 
 /* @draft 0x0591c0 us f_0591c0
    WHAT IT DOES: calls a script function of a clip by name with one string argument: finds the clip's object, reads the member, and when that is a function pushes the argument and the count 1 and enters it (f_05b964) with return position -1.
-   entry: a0 = machine, a1 = clip, a2 = function name, a3 = argument; exit: v0 = the function's first position, -1 when there is no such function */
+   entry: a0 = machine, a1 = clip, a2 = function name, a3 = argument; exit: v0 = the function's first position, -1 when there is no such function
+   Remaining difference (compiled 1476 bytes, retail 1468; 356/369 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 int f_0591c0(ASContext *vm, Clip *clip, const char *name, const char *arg) {
     VarHandle object = vm->clips[clip].object;
     VarHandle member = object->getMember(PropertyKey(vm, name));
@@ -14721,7 +14861,8 @@ int f_0591c0(ASContext *vm, Clip *clip, const char *name, const char *arg) {
 
 /* @draft 0x050e04 us f_050e04
    WHAT IT DOES: gives a new clip its script object: a MovieClip object whose __proto__ is the clip class, linked from the clip (+332), entered in the clip map under its instance name (or "_mc<address>_" when it has none) and made a member of its parent's object under that name; a clip without parent becomes the root object.
-   entry: a0 = machine, a1 = clip; exit: none */
+   entry: a0 = machine, a1 = clip; exit: none
+   Remaining difference (compiled 1848 bytes, retail 1832; 436/462 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_050e04(ASContext *vm, Clip *clip) {
     VarHandle object(new MovieClipObject(clip, 0));
     clip->object = object.object;
@@ -14742,7 +14883,8 @@ void f_050e04(ASContext *vm, Clip *clip) {
 
 /* @draft 0x05152c us f_05152c
    WHAT IT DOES: forgets a clip that goes away: takes it out of its parent object's level tables, deletes the parent's member of its name when that still is this clip, and erases its entry from the clip map.
-   entry: a0 = machine, a1 = clip; exit: none */
+   entry: a0 = machine, a1 = clip; exit: none
+   Remaining difference (compiled 724 bytes, retail 716; 163/181 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_05152c(ASContext *vm, Clip *clip) {
     ClipIter i = vm->clips.find(clip);
     if (i != vm->clips.end()) {
@@ -14759,7 +14901,8 @@ void f_05152c(ASContext *vm, Clip *clip) {
 
 /* @draft 0x051ecc us f_051ecc
    WHAT IT DOES: the "target path" action: pops a value and pushes the dotted path of its clip, built from the clip's name outwards through its parents; empty for a value that is no clip.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 1556 bytes, retail 1552; 307/389 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_051ecc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -14820,7 +14963,8 @@ extern char D_1a3014[], D_1a301c[], D_1a3024[];
 
 /* @draft 0x0517f8 us f_0517f8
    WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 1540 bytes, retail 1536; 286/385 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_0517f8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle depth = stack.back(); stack.pop_back();
@@ -14852,7 +14996,8 @@ void f_0517f8(ASContext *vm) {
 
 /* @draft 0x056390 us f_056390
    WHAT IT DOES: the "define function" action: makes a function object for the code at the given position with its parameter names (little-endian words of the action's data), and a prototype object whose constructor member is a copy of the function; the function goes into the current scope under its name, or onto the operand stack when it has none (-1).
-   entry: a0 = machine, a1 = code position, a2 = name id or -1, a3 = parameter count, t0 = parameter name ids; exit: none */
+   entry: a0 = machine, a1 = code position, a2 = name id or -1, a3 = parameter count, t0 = parameter name ids; exit: none
+   Remaining difference (compiled 1264 bytes, retail 1260; 307/316 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p) {
     ASFunction *fn = new ASFunction(vm, entry, n);
     for (int i = 0; i < n; i++) {
@@ -14870,7 +15015,8 @@ void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p)
 
 /* @draft 0x05aaf8 us f_05aaf8
    WHAT IT DOES: the "new object" action: with the argument count and arguments on the operand stack, makes the object for a constructor given by name: the built-in Array, Boolean, Number, Object, String and Sound directly, any other name through its script function, which is entered with a new object whose __proto__ is the function's prototype; an unknown constructor is reported and drops its arguments.
-   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at */
+   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at
+   Remaining difference (compiled 3232 bytes, retail 3208; 782/808 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
     PropertyKey key = ctor->toKey(vm);
     if (key == vm->keyArray) {
@@ -15012,7 +15158,8 @@ extern "C" {
 
 /* @draft 0x0575c0 us f_0575c0
    WHAT IT DOES: leaves a script function: keeps the value on top of the operand stack (or a new undefined value), reads back what f_05b964 saved at the frame position (the old frame, the return position, the locals and the "this"), drops the function's part of the stack and pushes the value.
-   entry: a0 = machine, a1 = a value is on the stack; exit: v0 = return position, -1 when no function is running */
+   entry: a0 = machine, a1 = a value is on the stack; exit: v0 = return position, -1 when no function is running
+   Remaining difference (compiled 788 bytes, retail 796; 157/199 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 int f_0575c0(ASContext *vm, bool hasValue) {
     int ret = -1;
     if (vm->frame != vm->stack.begin()) {
@@ -15036,7 +15183,8 @@ int f_0575c0(ASContext *vm, bool hasValue) {
 
 /* @draft 0x0578dc us f_0578dc
    WHAT IT DOES: the "init array" action: pops a count and that many values and pushes a new array of them, first popped first.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 804 bytes, retail 812; 112/203 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_0578dc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle count = stack.back(); stack.pop_back();
@@ -15049,7 +15197,7 @@ void f_0578dc(ASContext *vm) {
     stack.push_back(VarHandle(array));
 }
 
-/* @draft 0x057c08 us f_057c08
+/* @implements 0x057c08 us f_057c08
    WHAT IT DOES: the "init object" action: pops a count and that many pairs of value and member name and pushes a new object with those members.
    entry: a0 = machine; exit: none */
 void f_057c08(ASContext *vm) {
@@ -15067,7 +15215,8 @@ void f_057c08(ASContext *vm) {
 
 /* @draft 0x057f2c us f_057f2c
    WHAT IT DOES: the "string length" action: pops a value and pushes the length of its text.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (16/136 words differ, first at +0x80): s4/s5 and s1/s2 are exchanged, nothing else. */
 void f_057f2c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -15077,7 +15226,8 @@ void f_057f2c(ASContext *vm) {
 /* @draft 0x05858c us f_05858c
    WHAT IT DOES: the "character to code" action: pops a value and pushes the first character of its text as an integer.
    HOW: the text's non-const operator[] first makes the characters its own (f_060ac4) when the count says they may be shared.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (compiled 580 bytes, retail 588; 105/147 words differ): retail loads the popped object into one register, reads its vtable from that and moves it to the argument register; ours loads it straight into the argument register, one instruction less (cause not found). */
 void f_05858c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -15086,7 +15236,8 @@ void f_05858c(ASContext *vm) {
 
 /* @draft 0x0587d8 us f_0587d8
    WHAT IT DOES: the "code to character" action: pops an integer and pushes a string of that one character.
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference (6/155 words differ, first at +0xe8): the order of the key id and tag stores, and s2/s3 exchanged in the string's release. */
 void f_0587d8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -15096,7 +15247,7 @@ void f_0587d8(ASContext *vm) {
     stack.push_back(VarHandle(new ASString(Str(text))));
 }
 
-/* @draft 0x058c10 us f_058c10
+/* @implements 0x058c10 us f_058c10
    WHAT IT DOES: the "random number" action: pops a limit and pushes a random integer below it, 0 for a limit of 0.
    entry: a0 = machine; exit: none */
 void f_058c10(ASContext *vm) {
@@ -15108,7 +15259,8 @@ void f_058c10(ASContext *vm) {
 
 /* @draft 0x0569f0 us f_0569f0
    WHAT IT DOES: the "call method" action: pops a member name and an object. When the member is a script function it is entered with the object as "this". Otherwise the argument count and arguments are popped into a vector; a clip with a host interface (+336) is offered the call as two strings (name and first argument) and its answer pushed when it takes it; else the object's own built-in method (slot 15) is called, with the machine's "this" set to the object meanwhile, and its result, or undefined, is pushed.
-   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at */
+   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at
+   Remaining difference (compiled 2960 bytes, retail 3024; 604/756 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 int f_0569f0(ASContext *vm, int ret) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -15148,7 +15300,8 @@ int f_0569f0(ASContext *vm, int ret) {
 
 /* @draft 0x04f940 us f_04f940
    WHAT IT DOES: enumerates an object's member names onto the operand stack: pushes a null as end mark, then each key's text as a string value.
-   entry: a0 = object, a1 = operand stack; exit: none */
+   entry: a0 = object, a1 = operand stack; exit: none
+   Remaining difference (compiled 760 bytes, retail 768; 178/192 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_04f940(SObject *self, HandleList *out) {
     out->push_back(VarHandle(new ASNull));
     for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(VarHandle(new ASString(i->key.text())));
@@ -15156,7 +15309,8 @@ void f_04f940(SObject *self, HandleList *out) {
 
 /* @draft 0x050018 us f_050018
    WHAT IT DOES: attaches an object with built-in methods to a machine: remembers the machine, empties the object's method map and enters each name of its table (slot 41, 16-byte entries ended by a null name) under the machine's key for it.
-   entry: a0 = object, a1 = machine; exit: none */
+   entry: a0 = object, a1 = machine; exit: none
+   Remaining difference (compiled 640 bytes, retail 648; 111/162 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 void f_050018(HookedObject *self, ASContext *vm) {
     self->owner = vm;
     self->hooks.clear();
@@ -15166,39 +15320,12 @@ void f_050018(HookedObject *self, ASContext *vm) {
     }
 }
 
-/* @draft 0x05c698 us f_05c698
-   WHAT IT DOES: takes every entry the predicate accepts out of a list: an entry whose f_160a30 with the predicate's first word is true is told so (its slot 0), handed to the predicate's receiver (slot 3) and erased.
-   HOW: list::remove_if with a function object of two words, copied by value.
-   entry: a0 = list, a1 = predicate; exit: none */
-void f_05c698(EntryList *list, const EntryFilter &filter) { list->removeIf(filter); }
 
-/* @draft 0x04f248 us f_04f248
-   WHAT IT DOES: reads a member of an object with built-in methods: the object's own member when it has one, else, when the method map holds the key and the entry is not a call (kind 2), the entry is run as a property read (slot 43, how = 0); null otherwise.
-   entry: a0 = result handle, a1 = object, a2 = the reading object, a3 = key; exit: v0 = a0 */
-VarHandle f_04f248(HookedObject *self, Variable *caller, const PropertyKey &key) {
-    VarHandle own = ((Variable *)self)->getMember(key);
-    if (!own.isNull()) return own;
-    HookIter i = self->hooks.find(key);
-    if (i == self->hooks.end() || i->hook->kind == 2) return VarHandle();
-    self->caller = caller;
-    self->count = 0;
-    return hooked(self)->invoke(0, i->hook);
-}
-
-/* @draft 0x04f35c us f_04f35c
-   WHAT IT DOES: reads a member of a plain object: what f_05dbf4 finds for the key, else the object's own member of that key, else null.
-   entry: a0 = result handle, a1 = object, a2 = key; exit: v0 = a0 */
-VarHandle f_04f35c(SObject *self, const PropertyKey &key) {
-    VarHandle found = SObjectGetMember(self, key);
-    if (!found.isNull()) return found;
-    MemberIter i = self->members.find(key);
-    if (i != self->end()) return i->value;
-    return VarHandle();
-}
 
 /* @draft 0x04f718 us f_04f718
    WHAT IT DOES: calls a built-in method by key: when the method map holds the key and the entry is a call (kind 2), the caller and the arguments are remembered, their count checked (f_05e264) and the entry run (slot 43, how = 2); null otherwise.
-   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key, t0 = argument count, t1 = arguments; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key, t0 = argument count, t1 = arguments; exit: v0 = a0
+   Remaining difference (compiled 216 bytes, retail 212; 36/54 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 VarHandle f_04f718(HookedObject *self, Variable *caller, const PropertyKey &key, int count, const VarHandle *args) {
     HookIter i = self->hooks.find(key);
     if (i == self->hooks.end() || i->hook->kind != 2) return VarHandle();
@@ -15209,18 +15336,6 @@ VarHandle f_04f718(HookedObject *self, Variable *caller, const PropertyKey &key,
     return hooked(self)->invoke(2, i->hook);
 }
 
-/* @draft 0x04f874 us f_04f874
-   WHAT IT DOES: copies every member of a script object into another through the target's setMember; nothing for a value that is not an object.
-   entry: a0 = target, a1 = source; exit: none */
-void f_04f874(Variable *self, Variable *source) {
-    if (source) {
-        SObject *o = (SObject *)DynamicCast(source, VariableTypeInfo, SObjectTypeInfo, 0);
-        if (o) {
-            TreeNode *end = o->members.header;
-            for (MemberIter i(end->left); i.node != end; ++i) self->setMember(i->key, i->value);
-        }
-    }
-}
 }
 }
 
@@ -15260,7 +15375,7 @@ void f_04637c(void *, int);
 void f_04639c(void *);
 int f_07dacc(void *source, int key, TextRecord *rec, int width);
 
-/* @draft 0x0455e8 us f_0455e8
+/* @implements 0x0455e8 us f_0455e8
    WHAT IT DOES: draws a textured quad: unless the texture number is -1, sends the texture, fills four 10-byte vertices (texture coordinate and position as halfwords) in the frame buffer memory, sets the colour packed from four floats and draws them as a strip.
    HOW: packed halfword vertices, so every store is two byte stores; the vertices come in as corners 0, 1, 3, 2.
    entry: a1.. = x, y, z, u, v of each corner, then the texture number, $f12-$f15 = colour; exit: v0 = 0 */
@@ -15280,7 +15395,7 @@ int f_0455e8(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1
     return 0;
 }
 
-/* @draft 0x0463a4 us f_0463a4
+/* @implements 0x0463a4 us f_0463a4
    WHAT IT DOES: draws a glyph as a sprite of two corners: nothing when it lies right of the screen or ends left of it; otherwise packs the colour from four floats, fills two 10-byte vertices in the frame buffer memory, sets the colour and draws them.
    entry: a1.. = x, y, z, u, v of each corner, $f12-$f15 = colour; exit: v0 = 0 */
 int f_0463a4(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1, int z1, int u1, int v1, float r, float g, float b, float a) {
@@ -15333,7 +15448,8 @@ int f_0463a4(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1
 
 /* @draft 0x046de0 us SwgDrawTextCentred
    WHAT IT DOES: draws a text with each line centred on x: sums the line's glyph widths, starts half of that left of x and draws the glyphs; the next line starts one row below the lowest glyph so far (an empty line keeps the row before). Returns 1, or 0 when x is off the screen or the text cannot be laid out.
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1116 bytes, retail 1128; 258/282 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15370,7 +15486,8 @@ int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *
 
 /* @draft 0x047248 us SwgDrawTextScaled
    WHAT IT DOES: as SwgDrawTextCentred with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
-   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1332 bytes, retail 1384; 314/346 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15419,7 +15536,8 @@ int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *t
 
 /* @draft 0x0477b0 us SwgDrawText
    WHAT IT DOES: draws a text at x, y: lays it out or takes it from the ring of kept ones, then draws each line's glyphs; the next line starts one row below the lowest glyph so far. Returns 1, or 0 when x is off the screen or the text cannot be laid out.
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
+   Remaining difference (compiled 968 bytes, retail 980; 220/245 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15447,7 +15565,8 @@ int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *texture
 
 /* @draft 0x047b84 us f_047b84
    WHAT IT DOES: as SwgDrawText with an x offset for each line.
-   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn */
+   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1008 bytes, retail 1016; 224/254 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, int *textures, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15492,7 +15611,8 @@ int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, i
 
 /* @draft 0x047f7c us f_047f7c
    WHAT IT DOES: as SwgDrawText with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
-   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1132 bytes, retail 1172; 292/293 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15519,7 +15639,8 @@ int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, 
 
 /* @draft 0x048410 us SwgDrawTextFading
    WHAT IT DOES: as SwgDrawText with an alpha that fades along the text: each glyph multiplies it by (from - t), kept in 0..1, and t grows by step for every glyph.
-   entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn */
+   entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1032 bytes, retail 1064; 263/266 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a, float from, float step) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15553,7 +15674,8 @@ int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *t
 
 /* @draft 0x048838 us f_048838
    WHAT IT DOES: as f_047f7c (scaled) with SwgDrawTextFading's fading alpha.
-   entry: as SwgDrawText with $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn */
+   entry: as SwgDrawText with $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1212 bytes, retail 1252; 312/313 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a, float from, float step) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15586,7 +15708,8 @@ int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, 
 
 /* @draft 0x048d1c us SwgDrawTextScrolling
    WHAT IT DOES: draws one line that scrolls round and round in a window: the scroll is kept between minus the line's length (with a gap) and 0, each glyph is wrapped by that length and cut at the window's edges, and glyphs outside are left out. Returns 1, or 0 when x is off the screen or the text cannot be laid out.
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1120 bytes, retail 1132; 273/283 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15619,7 +15742,8 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
 
 /* @draft 0x049188 us SwgDrawTextScrollingLine
    WHAT IT DOES: as SwgDrawTextScrolling with a window whose left edge is given apart from the text's x.
-   entry: as SwgDrawTextScrolling with t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll; exit: v0 = 1 when drawn */
+   entry: as SwgDrawTextScrolling with t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1140 bytes, retail 1144; 201/286 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15652,7 +15776,8 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
 
 /* @draft 0x049600 us f_049600
    WHAT IT DOES: as SwgDrawTextScrolling with the glyphs scaled by sx and sy; the parts cut off at the window's edges are scaled back into the texture.
-   entry: as SwgDrawTextScrolling with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+   entry: as SwgDrawTextScrolling with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
+   Remaining difference (compiled 1324 bytes, retail 1336; 324/334 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
 int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float sx, float sy, float r, float g, float b, float a) {
     TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -15692,7 +15817,8 @@ int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *t
 
 /* @draft 0x04699c us f_04699c
    WHAT IT DOES: draws a text that is already laid out, as SwgDrawText does once it has the record.
-   entry: a0 = unused, a1/a2 = x, y, a3 = record, t0 = first texture, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 */
+   entry: a0 = unused, a1/a2 = x, y, a3 = record, t0 = first texture, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1
+   Remaining difference (14/183 words differ, first at +0x120): retail computes number * 10 before the f_04639c call (it lives in s0 across it), ours after; the rest is equal but for the maximum's operand order. The offset belongs in a variable of its own set before that call. */
 int f_04699c(void *unused, int x, int y, TextRecord *rec, int page, int *textures, float r, float g, float b, float a) {
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -15755,7 +15881,8 @@ extern const float D_1a2b24;    /* 63.0f, read as a variable: retail keeps the s
 /* @draft 0x049fcc us f_049fcc
    WHAT IT DOES: adds a sprite to the list of quads: with no list it only counts; otherwise it places the sprite's four corners by the matrix, fills the four vertices with place, texture corner and the colour of the state, notes the 64-pixel columns the quad covers and clears the clip and effect fields.
    HOW: every field is written through quads[count]: the type of each field decides when retail reads count and quads again (the pointer at +156 and the bools at +136/+137 leave the int count alone, the byte at +164 does not).
-   entry: a0 = list, a1 = sprite item, a2 = drawing state (matrix, then colour at +64); exit: none */
+   entry: a0 = list, a1 = sprite item, a2 = drawing state (matrix, then colour at +64); exit: none
+   Remaining difference (24/333 words differ, first at +0x70): $f10/$f11 (the x translation) are exchanged and retail reads the texture table before the corner arrays are stored; ours after. */
 void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
     if (!self->quads) {
         self->count++;
@@ -15835,7 +15962,8 @@ extern unsigned D_1d2d74, D_1d2d78;
 /* @draft 0x045f8c us f_045f8c
    WHAT IT DOES: writes one quad's drawing commands into a display list: the effect kinds 1 and 2 first add their own words, a changed blend mode its three words, a changed texture its palette and texture list calls, then the vertices are copied to frame memory and drawn, once inside the quad's clip rectangle or once for each 64-pixel column it covers.
    HOW: each word is stored through *list++, so the pointer moves after every store; the copy goes to a void pointer, whose alignment is not known, so the block move tests it.
-   entry: a0 = the texture and blend in force, a1 = quad, a2 = texture table, a3 = list; exit: v0 = end of the list */
+   entry: a0 = the texture and blend in force, a1 = quad, a2 = texture table, a3 = list; exit: v0 = end of the list
+   Remaining difference (compiled 928 bytes, retail 1008; 229/252 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
 unsigned *f_045f8c(ListState *state, Quad *quad, int *textures, unsigned *list) {
     if (quad->kind == 1) list = f_0e7114(list, quad);
     else if (quad->kind == 2) list = f_0e71d4(list, quad);
