@@ -1623,7 +1623,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
    stores the lap record (the two stores come in the other order). */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
-    switch (g_screenManager.layer->v10(3)) {
+    int choice = g_screenManager.layer->v10(3);
+    switch (choice) {
     case 1:
         queue.push(16);
         break;
@@ -1642,7 +1643,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 
     ScreenReq req;
     g_screenManager.layer->v3(&req, 0);
-    switch (req.m12) {
+    choice = req.m12;
+    switch ((unsigned int)choice) {
     case 1:
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
@@ -1689,21 +1691,21 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     case 2: {
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
-        int mode = g_selectedMode;
-        switch (mode) {
+        choice = g_selectedMode;
+        switch (choice) {
         case 2:
-            mode = 4;
+            choice = 4;
             break;
         case 1:
-            mode = 5;
+            choice = 5;
             break;
         case 3:
             break;
         default:
-            mode = 4;
+            choice = 4;
             break;
         }
-        g_selectedCourse = mode;
+        g_selectedCourse = choice;
         if (customTour && !customTourDone)
             tour = 1;
         queue.push(9);
