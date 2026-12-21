@@ -83,6 +83,16 @@ struct CarObj {
     float z;
 };
 struct InfoSub {
+    /* The kind is 1 or 2 (each tested on its own, not as one range). */
+    bool Boosting()
+    {
+        if (m2108 == 1)
+            return true;
+        if (m2108 == 2)
+            return true;
+        return false;
+    }
+
     char m0[144];
     float x;
     char m148[4];
@@ -161,19 +171,19 @@ extern const float D_1b0aa8[][4];   /* the race info comments' texture rectangle
 extern float D_1d5f74[][4];
 
 /* The sprite set names. */
-extern const char *D_1d5fb4;
-extern const char *D_1d5fb8;
-extern const char *D_1d5fbc;
-extern const char *D_1d5fc0;
-extern const char *D_1d5fc4;
-extern const char *D_1d5fc8;
-extern const char *D_1d5fcc;
-extern const char *D_1d5fd0;
-extern const char *D_1d5fd4;
-extern const char *D_1d5fd8;
-extern const char *D_1d5fdc;
-extern const char *D_1d5fe0;
-extern const char *D_1d5fe4;
+extern const char *g_spriteSetCourse;
+extern const char *g_spriteSetTimeLimit;
+extern const char *g_spriteSetLapTime;
+extern const char *g_spriteSetNitro;
+extern const char *g_spriteSetTotalTime;
+extern const char *g_spriteSetRecordTime;
+extern const char *g_spriteSetPosition;
+extern const char *g_spriteSetFlag;
+extern const char *g_spriteSetRaceInfo;
+extern const char *g_spriteSetRaceStart;
+extern const char *g_spriteSetRaceFinish;
+extern const char *g_spriteSetInfoWindow;
+extern const char *g_spriteSetAllTime;
 
 namespace Fj {
 
@@ -208,6 +218,13 @@ public:
         Group *g = group;
 
         f_04c668(g, SpriteHandle(i), 1.0f, 1.0f, 1.0f, t);
+    }
+    /* Sets one sprite's grey level and alpha. */
+    void Tint(int i, float grey, float a)
+    {
+        Group *g = group;
+
+        f_04c668(g, SpriteHandle(i), grey, grey, grey, a);
     }
     /* Moves one sprite. */
     void Move(int i, float x, float y)
@@ -253,9 +270,9 @@ public:
     virtual int Draw() = 0;
     virtual int StepPiece() = 0;
     virtual int *SpriteSlot(int i) { return &sprite[i]; }
-    virtual const char *SpriteSetName() { return D_1d5fb4; }
+    virtual const char *SpriteSetName() { return g_spriteSetCourse; }
     virtual void SlideIn(float t);
-    void f_101f7c(float x, float z, float *mx, float *my);
+    void f_101f7c(float x, float z, float *outX, float *outY);
     void PlaceMapSprite();
     void f_102190(int s, int rect, unsigned char on, float x, float y);
     int FindCourse();
@@ -285,7 +302,7 @@ public:
 
 class C2DTimeLimit : public C2DDecorationBase {
 public:
-    PIECE(3, 1, D_1d5fb8)
+    PIECE(3, 1, g_spriteSetTimeLimit)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -296,7 +313,7 @@ public:
 
 class C2DLapTime : public C2DDecorationBase {
 public:
-    PIECE(4, 1, D_1d5fbc)
+    PIECE(4, 1, g_spriteSetLapTime)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -307,7 +324,7 @@ public:
 
 class C2DNitro : public C2DDecorationBase {
 public:
-    PIECE(5, 9, D_1d5fc0)
+    PIECE(5, 9, g_spriteSetNitro)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -320,7 +337,7 @@ public:
 
 class C2DTotalTime : public C2DDecorationBase {
 public:
-    PIECE(6, 1, D_1d5fc4)
+    PIECE(6, 1, g_spriteSetTotalTime)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -331,7 +348,7 @@ public:
 
 class C2DRecordTime : public C2DDecorationBase {
 public:
-    PIECE(7, 1, D_1d5fc8)
+    PIECE(7, 1, g_spriteSetRecordTime)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -342,7 +359,7 @@ public:
 
 class C2DPosition : public C2DDecorationBase {
 public:
-    PIECE(8, 6, D_1d5fcc)
+    PIECE(8, 6, g_spriteSetPosition)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -371,7 +388,7 @@ public:
 
 class C2DFlag : public C2DDecorationBase {
 public:
-    PIECE(11, 1, D_1d5fd0)
+    PIECE(11, 1, g_spriteSetFlag)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -382,7 +399,7 @@ public:
 
 class C2DRaceInfo : public C2DDecorationBase {
 public:
-    PIECE(12, 1, D_1d5fd4)
+    PIECE(12, 1, g_spriteSetRaceInfo)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -394,7 +411,7 @@ public:
 
 class C2DRaceInfoStart : public C2DDecorationBase {
 public:
-    PIECE(13, 4, D_1d5fd8)
+    PIECE(13, 4, g_spriteSetRaceStart)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -404,7 +421,7 @@ public:
 
 class C2DRaceInfoFinish : public C2DDecorationBase {
 public:
-    PIECE(14, 1, D_1d5fdc)
+    PIECE(14, 1, g_spriteSetRaceFinish)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -414,7 +431,7 @@ public:
 
 class C2DInfoWin : public C2DDecorationBase {
 public:
-    PIECE(15, 30, D_1d5fe0)
+    PIECE(15, 30, g_spriteSetInfoWindow)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -443,7 +460,7 @@ public:
 
 class C2DAllTime : public C2DDecorationBase {
 public:
-    PIECE(23, 54, D_1d5fe4)
+    PIECE(23, 54, g_spriteSetAllTime)
     virtual int BindPiece(Group *group, Race *race);
     virtual int Draw();
     virtual int StepPiece();
@@ -507,23 +524,29 @@ extern const MapInfo D_1b0be4[];
    cx - mx before the scale muls. Tried `float ox = m->mx + 375.0f, oy = m->my + 2.0f;` before
    the if: 65 words (mx/my reloaded, 268 bytes); restored. Next lead: the whole expression
    before the test, e.g. the flip as a conditional inside one expression. */
-void C2DCourseMap::f_101f7c(float x, float z, float *mx, float *my)
+void C2DCourseMap::f_101f7c(float x, float z, float *outX, float *outY)
 {
     const MapInfo *m = &D_1b0be4[course];
+    float ox = 375.0f, oy = 2.0f;
     float k = 1.0f / m->scale;
     float a = m->rot * 0.017453292f * 0.63661975f;
-    float s, c, u, v;
+    float cx = m->cx, mx = m->mx;
+    float cy = m->cy, my = m->my;
+    float s, c, u, v, px, py, half;
 
-    x = x * k + (m->cx - m->mx);
-    z = z * k + (m->cy - m->my);
+    x = x * k + (cx - mx);
+    z = z * k + (cy - my);
     s = VSin(a);
     c = VCos(a);
-    v = x * s + z * c;
     u = x * c - z * s;
+    v = x * s + z * c;
+    px = mx + ox;
+    py = my + oy;
+    half = 8.0f;
     if (flip)
         u = -u;
-    *mx = m->mx + 375.0f + u - 8.0f;
-    *my = m->my + 2.0f + v - 8.0f;
+    *outX = px + u - half;
+    *outY = py + v - half;
 }
 
 /* @draft 0x10207c us _ZN2Fj12C2DCourseMap14PlaceMapSpriteEv
@@ -541,37 +564,31 @@ void C2DCourseMap::PlaceMapSprite()
     float mx = m->mx;
     float my = m->my;
     Corner c[4];
-    float x0, x1, y0, y1;
+    float px, py, x0, x1, y0, y1;
 
     flip = f_0f6450(race);
-    x0 = -mx;
+    px = mx + 375.0f;
+    py = my + 2.0f;
     x1 = 104.0f - mx;
-    y0 = -my;
+    x0 = -mx;
     y1 = 104.0f - my;
+    y0 = -my;
     if (flip) {
         x1 = -x1;
         x0 = mx;
     }
-    x1 = mx + 375.0f + x1;
-    y1 = my + 2.0f + y1;
-    x0 = mx + 375.0f + x0;
-    y0 = my + 2.0f + y0;
-    c[0].x = x0;
-    c[0].y = y0;
-    c[0].u = 0;
-    c[0].v = 0;
-    c[1].x = x1;
-    c[1].y = y0;
-    c[1].u = 104.0f;
-    c[1].v = 0;
-    c[2].x = x0;
-    c[2].y = y1;
-    c[2].u = 0;
-    c[2].v = 104.0f;
-    c[3].x = x1;
-    c[3].y = y1;
-    c[3].u = 104.0f;
-    c[3].v = 104.0f;
+    x1 = px + x1;
+    y1 = py + y1;
+    x0 = px + x0;
+    y0 = py + y0;
+    c[0].x = c[2].x = x0;
+    c[0].y = c[1].y = y0;
+    c[1].x = c[3].x = x1;
+    c[2].y = c[3].y = y1;
+    c[1].u = c[3].u = 104.0f;
+    c[2].v = c[3].v = 104.0f;
+    c[0].u = c[2].u = 0.0f;
+    c[0].v = c[1].v = 0.0f;
     {
         Group *g = group;
 
@@ -780,10 +797,8 @@ int C2DCourseMapWbattle::StepPiece()
     if (!C2DDecorationBase::StepPiece())
         return 0;
     k = 0;
-    for (i = 0; i < 9;) {
-        i++;
-        Show(i, 0);
-    }
+    for (i = 0; i < 9; i++)
+        Show(i + 1, 0);
     n = g_raceInfo->nlist;
     for (j = 0; j < n; j++) {
         CarObj *c = g_raceInfo->list[j];
@@ -792,12 +807,10 @@ int C2DCourseMapWbattle::StepPiece()
             continue;
         if (c->m80 & 1) {
             f_101f7c(c->x, c->z, &m[0], &m[1]);
-            int s = SpriteHandle(9);
-            f_102190(s, g_raceInfo->list[j]->m100 + 3, 1, m[0], m[1]);
+            f_102190(SpriteHandle(9), g_raceInfo->list[j]->m100 + 3, 1, m[0], m[1]);
         } else if (c->m76) {
             f_101f7c(c->x, c->z, &m[0], &m[1]);
-            int s = SpriteHandle(8 - k++);
-            f_102190(s, g_raceInfo->list[j]->m100 + 11, 1, m[0], m[1]);
+            f_102190(SpriteHandle(8 - k++), g_raceInfo->list[j]->m100 + 11, 1, m[0], m[1]);
         }
     }
     return 0;
@@ -943,8 +956,7 @@ int C2DNitro::StepPiece()
         if (m60[i] == 0) {
             if (g_raceInfo->nitro[i] >= 100.0f)
                 m60[i] = 1;
-        } else if ((g_raceInfo->sub->m2108 == 1 || g_raceInfo->sub->m2108 == 2) &&
-                   i == g_raceInfo->sub->m10052) {
+        } else if (g_raceInfo->sub->Boosting() && i == g_raceInfo->sub->m10052) {
             m60[i] = 2;
             boost = 1;
             a[i] = rand() % 6 + -2.0f;
@@ -984,37 +996,40 @@ void C2DNitro::f_103138(int i, float scale, float alpha, float dy)
         { -20.0f, -15.0f, 88.0f, 54.0f },
     };
     Corner c[3][4];
-    float x = i * 35.0f + 6.0f;
-    float y = dy + 139.0f;
-    float x0, y0;
+    float left = 6.0f, top = 139.0f, size = 0.7f;
+    float x = i * 35.0f + left;
+    float y = dy + top;
+    float x0, y0, x1, y1;
     int k;
 
-    x0 = x + tbl[0][0] * 0.7f;
-    y0 = y + tbl[0][1] * 0.7f;
-    c[0][0].x = c[0][2].x = x0;
-    c[0][0].y = c[0][1].y = y0;
-    c[0][2].u = c[0][0].u = 0;
-    c[0][0].v = c[0][1].v = 0;
+    x0 = x + tbl[0][0] * size;
+    y0 = y + tbl[0][1] * size;
+    x1 = x0 + tbl[0][2] * size * scale;
+    y1 = y0 + tbl[0][3] * size;
+    c[0][0].u = c[0][1].v = 0.0f;
+    c[0][0].v = c[0][2].u = 0.0f;
     c[0][1].u = c[0][3].u = tbl[0][2] * scale;
     c[0][2].v = c[0][3].v = tbl[0][3];
-    c[0][1].x = c[0][3].x = x0 + tbl[0][2] * 0.7f * scale;
-    c[0][2].y = c[0][3].y = y0 + tbl[0][3] * 0.7f;
+    c[0][0].x = c[0][2].x = x0;
+    c[0][0].y = c[0][1].y = y0;
+    c[0][1].x = c[0][3].x = x1;
+    c[0][2].y = c[0][3].y = y1;
     {
         Group *g = group;
 
         SpriteGroupSetCorners(g, SpriteHandle(idx[i]), c[0]);
     }
     for (k = 1; k < 3; k++) {
-        x0 = x + tbl[k][0] * 0.7f;
-        y0 = y + tbl[k][1] * 0.7f;
-        c[k][0].x = c[k][2].x = x0;
-        c[k][0].y = c[k][1].y = y0;
-        c[k][2].u = c[k][0].u = 0;
-        c[k][0].v = c[k][1].v = 0;
+        y0 = y + tbl[k][1] * size;
+        x0 = x + tbl[k][0] * size;
+        c[k][0].u = c[k][1].v = 0.0f;
+        c[k][0].v = c[k][2].u = 0.0f;
         c[k][3].u = c[k][1].u = tbl[k][2];
-        c[k][2].v = c[k][3].v = tbl[k][3];
-        c[k][3].x = c[k][1].x = x0 + tbl[k][2] * 0.7f;
-        c[k][3].y = c[k][2].y = y0 + tbl[k][3] * 0.7f;
+        c[k][3].v = c[k][2].v = tbl[k][3];
+        c[k][0].y = c[k][1].y = y0;
+        c[k][0].x = c[k][2].x = x0;
+        c[k][1].x = c[k][3].x = x0 + tbl[k][2] * size;
+        c[k][3].y = c[k][2].y = y0 + tbl[k][3] * size;
         {
             Group *g = group;
 
@@ -1184,35 +1199,19 @@ int C2DPositionTour::StepPiece()
     if (Starting())
         return 0;
     int blink = 0;
-    RaceInfo *ri = g_raceInfo;
     float b = 0.5f;
 
-    if (ri->position < f_0f6420(race)) {
+    if (g_raceInfo->position < f_0f6420(race)) {
         float half = b;
 
-        b = race->clk.lo * b + half;
+        b = race->clk.lo * b;
+        b += half;
         blink = 1;
-        {
-            Group *g = group;
-
-            f_04c668(g, SpriteHandle(4), b, b, b, 1.0f);
-        }
-        {
-            Group *g = group;
-
-            f_04c668(g, SpriteHandle(5), b, b, b, 1.0f);
-        }
+        Tint(4, b, 1.0f);
+        Tint(5, b, 1.0f);
     } else {
-        {
-            Group *g = group;
-
-            f_04c668(g, SpriteHandle(4), 1.0f, 1.0f, 1.0f, 1.0f);
-        }
-        {
-            Group *g = group;
-
-            f_04c668(g, SpriteHandle(5), 1.0f, 1.0f, 1.0f, 1.0f);
-        }
+        Tint(4, 1.0f, 1.0f);
+        Tint(5, 1.0f, 1.0f);
     }
     ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, blink);
     return 0;
@@ -1257,26 +1256,24 @@ int C2DLap::StepPiece()
 void C2DLap::ShowLapCount(int n, int of, float x)
 {
     float y = 0.0f;
+    int digit;
+    int s;
 
     n %= 10;
     of %= 10;
-    MOVE(0, x + 40.0f, y);
-    MOVE(1, x, y);
+    Move(0, x + 40.0f, y);
+    Move(1, x, y);
     Show(4, 0);
-    {
-        int s = SpriteHandle(5);
-
-        SpriteGroupSetRect(group, s, g_bigDigitRects[n % 10]);
-        SpriteGroupMove(group, s, x + -10.0f, y);
-    }
+    digit = n % 10;
+    s = SpriteHandle(5);
+    SpriteGroupSetRect(group, s, g_bigDigitRects[digit]);
+    SpriteGroupMove(group, s, x + -10.0f, y);
     Show(2, 0);
-    {
-        int s = SpriteHandle(3);
-
-        SpriteGroupSetRect(group, s, g_smallDigitRects[of % 10]);
-        x += -6.0f;
-        SpriteGroupMove(group, s, x, y);
-    }
+    digit = of % 10;
+    s = SpriteHandle(3);
+    SpriteGroupSetRect(group, s, g_smallDigitRects[digit]);
+    x += -6.0f;
+    SpriteGroupMove(group, s, x, y);
 }
 
 /* @implements 0x104420 us C2DFlag9BindPiece
@@ -1375,10 +1372,12 @@ void C2DRaceInfo::ShowComment(int kind)
 {
     Corner c[4];
     float half = 0.5f;
-    float w = D_1b0aa8[kind][2];
     float h = D_1b0aa8[kind][3];
-    float x = 240.0f - w * half;
-    float y = 136.0f - h * half;
+    float w = D_1b0aa8[kind][2];
+    float halfH = h * half;
+    float halfW = w * half;
+    float x = 240.0f - halfW;
+    float y = 136.0f - halfH;
     float v0 = kind * 28;
     float v1 = kind * 28 + 28;
 
@@ -1584,7 +1583,6 @@ int C2DInfoWin::Draw()
 int C2DInfoWin::StepPiece()
 {
     float p[2];
-    int t;
     int w;
     int h;
 
@@ -1687,7 +1685,9 @@ int C2DInfoWin::StepPiece()
         f_0f64f4(race, 1);
         m148 = 2;
         /* fall through */
-    case 2:
+    case 2: {
+        int t;
+
         {
             int now = g_raceInfo->clock / 50;
 
@@ -1714,6 +1714,7 @@ int C2DInfoWin::StepPiece()
         Show(0, 1);
         f_0e71e4((float)h / 60.0f);
         break;
+    }
     case 3:
         {
             int now = g_raceInfo->clock / 50;
@@ -1813,7 +1814,9 @@ int C2DInfoWin::StepPiece()
         f_106090(m208, m212, SpriteHandle(2), 5);
         f_106090(m216, m220, SpriteHandle(3), 4);
         break;
-    case 6:
+    case 6: {
+        int t;
+
         {
             int now = g_raceInfo->clock / 50;
 
@@ -1841,9 +1844,26 @@ int C2DInfoWin::StepPiece()
         }
         break;
     }
+    }
     f_105fa8(10.0f, 162.0f);
     return 0;
 }
+
+/* The sprite set names. They are defined here because the object's read only data keeps their
+   strings right after the jump table of the step above. */
+const char *g_spriteSetCourse = "course";
+const char *g_spriteSetTimeLimit = "label_timelimit";
+const char *g_spriteSetLapTime = "label_laptime";
+const char *g_spriteSetNitro = "nitro";
+const char *g_spriteSetTotalTime = "label_totaltime";
+const char *g_spriteSetRecordTime = "label_laprecord";
+const char *g_spriteSetPosition = "position";
+const char *g_spriteSetFlag = "flag";
+const char *g_spriteSetRaceInfo = "receinfo_coment";
+const char *g_spriteSetRaceStart = "raceinfo_start";
+const char *g_spriteSetRaceFinish = "raceinfo_finish_ranking";
+const char *g_spriteSetInfoWindow = "infowindow";
+const char *g_spriteSetAllTime = "time";
 
 /* @draft 0x105fa8 us C2DInfoWin8f_105fa8
    DRAFT: complete transcription, not byte-exact (see the remaining difference).
@@ -1860,20 +1880,18 @@ void C2DInfoWin::f_105fa8(float x, float y)
 {
     Corner c[4];
     float s = 100.0f;
-    float v0, v1;
-    int t = (m144 + 2) % 120;
+    float v;
 
-    v0 = 120.0f - t;
-    v1 = v0 + s;
-    m144 = t;
-    c[2].x = c[0].x = x;
-    c[1].y = c[0].y = y;
-    c[0].u = c[2].u = 0.0f;
-    c[0].v = c[1].v = v0;
+    m144 = (m144 + 2) % 120;
+    v = 120.0f - m144;
+    c[0].x = c[2].x = x;
+    c[0].y = c[1].y = y;
     c[1].x = c[3].x = x + s;
     c[2].y = c[3].y = y + s;
+    c[0].u = c[2].u = 0.0f;
+    c[0].v = c[1].v = v;
     c[1].u = c[3].u = s;
-    c[2].v = c[3].v = v1;
+    c[2].v = c[3].v = v + s;
     {
         Group *g = group;
 
@@ -1895,17 +1913,15 @@ void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
 {
     Corner c[4];
     float s = 24.0f;
-    float v0 = n * s;
-    float v1 = (n + 1) * s;
 
-    c[2].x = c[0].x = x;
-    c[1].y = c[0].y = y;
-    c[0].u = c[2].u = 0.0f;
-    c[0].v = c[1].v = v0;
+    c[0].x = c[2].x = x;
+    c[0].y = c[1].y = y;
     c[1].x = c[3].x = x + s;
     c[2].y = c[3].y = y + s;
+    c[0].u = c[2].u = 0.0f;
+    c[0].v = c[1].v = n * s;
     c[1].u = c[3].u = s;
-    c[2].v = c[3].v = v1;
+    c[2].v = c[3].v = (n + 1) * s;
     SpriteGroupSetCorners(group, sprite, c);
 }
 
@@ -1926,7 +1942,8 @@ void C2DInfoWin::f_106090(float x, float y, int sprite, int n)
 void C2DInfoWin::f_106120(float x, float y, int a, int b)
 {
     int k = b - 1;
-    float x0, y0, u0, v0, u1, v1, x1, y1;
+    float x0, y0;
+    const float *r;
     Corner c[4];
 
     if (k < 0)
@@ -1936,20 +1953,15 @@ void C2DInfoWin::f_106120(float x, float y, int a, int b)
     x0 = x - 52.0f;
     y0 = y - 25.0f;
     Show(29, 1);
-    u0 = D_1d5f74[k][0];
-    x1 = x0 + D_1d5f74[k][2];
-    y1 = y0 + D_1d5f74[k][3];
-    u1 = u0 + D_1d5f74[k][2];
-    v0 = D_1d5f74[k][1];
-    v1 = v0 + D_1d5f74[k][3];
+    r = D_1d5f74[k];
+    c[1].x = c[3].x = x0 + r[2];
+    c[2].y = c[3].y = y0 + r[3];
+    c[0].u = c[2].u = r[0];
+    c[0].v = c[1].v = r[1];
+    c[1].u = c[3].u = r[0] + r[2];
+    c[2].v = c[3].v = r[1] + r[3];
     c[0].x = c[2].x = x0;
     c[0].y = c[1].y = y0;
-    c[3].x = c[1].x = x1;
-    c[3].y = c[2].y = y1;
-    c[0].u = c[2].u = u0;
-    c[0].v = c[1].v = v0;
-    c[3].u = c[1].u = u1;
-    c[3].v = c[2].v = v1;
     {
         Group *g = group;
 
@@ -1992,6 +2004,7 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     int mn, sc, ms;
     int s, i;
     int base = slot * 10;
+    const float *row;
 
     if (slot == 0) {
         s = SpriteHandle(base + 11);
@@ -2033,11 +2046,11 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
     f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
                  D_1b063c[flag][3]);
     x += 11.0f;
+    row = D_1b063c[flag];
     s = SpriteHandle(base + 9);
     SpriteGroupShow(group, s, 1);
     f_04c278(group, s, p[0] + x, p[1]);
-    f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+    f_04c668(group, s, row[0], row[1], row[2], row[3]);
     d[0] = sc / 10;
     d[1] = sc % 10;
     x += 7.0f;
@@ -2047,15 +2060,13 @@ void C2DInfoWin::f_10636c(int slot, int value, float *p, int flag)
         SpriteGroupSetRect(group, s, D_1b065c[d[i]]);
         f_04c278(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+        f_04c668(group, s, row[0], row[1], row[2], row[3]);
         s++;
     }
     s = SpriteHandle(base + 10);
     SpriteGroupShow(group, s, 1);
     f_04c278(group, s, p[0] + x, p[1]);
-    f_04c668(group, s, D_1b063c[flag][0], D_1b063c[flag][1], D_1b063c[flag][2],
-                 D_1b063c[flag][3]);
+    f_04c668(group, s, row[0], row[1], row[2], row[3]);
     d[0] = ms / 100;
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
@@ -2099,13 +2110,10 @@ int C2DAllTime::BindPiece(Group *g, Race *r)
     for (i = 0; i < 9; i++)
         SpriteGroupMove(group, base + i, -5.0f, 16.0f);
     m248 = 1;
-    m240 = -1;
-    m260[0] = 0;
     m244 = 0;
     m252 = 0;
-    m256 = -1;
-    m260[2] = 0;
-    m260[1] = 0;
+    m240 = m256 = -1;
+    m260[0] = m260[1] = m260[2] = 0;
     return 1;
 }
 
@@ -2216,9 +2224,10 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
     mn %= 100;
     sc %= 100;
     ms %= 1000;
-    Show(base, show);
     s = base;
-    TCOLOR(s++, color);
+    Show(s, show);
+    TCOLOR(s, color);
+    s++;
     Show(s, show);
     TCOLOR(s, color);
     s = base + 2;
@@ -2228,26 +2237,24 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
         if ((sc | ms) == 0)
             d[1] = 11;
     }
-    SpriteGroupSetRect(group, SpriteHandle(s), D_1b065c[d[0]]);
+    RECT(s, D_1b065c[d[0]]);
     if (d[0] == 0)
         Show(s, 0);
     else
         Show(s, show);
-    TCOLOR(s++, color);
-    SpriteGroupSetRect(group, SpriteHandle(s), D_1b065c[d[1]]);
-    Show(s, show);
     TCOLOR(s, color);
+    RECT(s + 1, D_1b065c[d[1]]);
+    Show(s + 1, show);
+    TCOLOR(s + 1, color);
     s = base + 4;
     d[0] = sc / 10;
     d[1] = sc % 10;
     if (row != 2 && mn == 0) {
-        if ((sc | ms) == 0) {
-            d[0] = 11;
-            d[1] = 11;
-        }
+        if ((sc | ms) == 0)
+            d[0] = d[1] = 11;
     }
     for (i = 0; i < 2; i++) {
-        SpriteGroupSetRect(group, SpriteHandle(s + i), D_1b065c[d[i]]);
+        RECT(s + i, D_1b065c[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
@@ -2256,14 +2263,11 @@ void C2DAllTime::f_106e8c(int row, int mn, int sc, int ms, int color, unsigned c
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
     if (row != 2 && mn == 0) {
-        if ((sc | ms) == 0) {
-            d[0] = 11;
-            d[1] = 11;
-            d[2] = 11;
-        }
+        if ((sc | ms) == 0)
+            d[0] = d[1] = d[2] = 11;
     }
     for (i = 0; i < 3; i++) {
-        SpriteGroupSetRect(group, SpriteHandle(s + i), D_1b065c[d[i]]);
+        RECT(s + i, D_1b065c[d[i]]);
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
