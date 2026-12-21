@@ -3,12 +3,6 @@
    equally good candidates, and makes and clears the race's per car record and the pace
    database. */
 
-/* Constructs an object in place. */
-inline void *operator new(unsigned int, void *p)
-{
-    return p;
-}
-
 #include <stdio.h>
 #include <string.h>
 
@@ -56,15 +50,6 @@ struct Rec {
     int m4;
 };
 
-/* Whether a sequence record has the given sequence number. */
-inline bool IsSequence(const Rec &r, int n)
-{
-    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
-    memcpy(g_cellValue, f, s_cellSizeByte);
-    return g_cellValue[0] == n;
-}
-
-
 extern "C" void ReadComcarPaceTables(DB::CDataBase *db, void *data, int flag);
 
 /* The sequence manager (its own object file). */
@@ -72,7 +57,7 @@ struct CSequence {
     void *FindNamedData(const char *name);
     void RequestScene(const char *name);
     char m0[276];
-    Rec m276;
+    Rec current;
 };
 extern CSequence g_sequence;
 
@@ -90,7 +75,7 @@ struct LinkEntry {
     signed char id;
     char m12[6];
     signed char used;
-    unsigned char m19;
+    unsigned char selectNum;
     unsigned int colours;
     char m24[16];
 };
@@ -103,30 +88,43 @@ struct Link {
     signed char m93;
     char m94[74];
     LinkEntry entry[8];
-    int f_0859b4();
+    int CountMembers();
 };
 extern Link g_netSession;
 
-/* The race's per car record (cleared by its own function). */
+/* The race's rivals: the cars the race runs against, chosen from the car table or made from
+   the wireless link, with each one's paint colours and name (cleared by Clear, in
+   InfoRaceNormalCircuit.cpp). */
 struct RaceCars {
     Rec seq;
     unsigned int seed;
-    int cls;
-    int count;
+    int carClass;
+    int rivalCount;
     Rec cars[13];
-    int m124[13];
-    int m176[13];
-    int m228[13];
-    int m280[13];
-    int m332;
-    int m336;
-    char names[14][20];
-    void f_03fe1c();
-    void f_03fe80(const int &mode, const Rec &seq, int c1, int c2);
-    void f_0408b8(NetName n);
+    int colour565[13];
+    int colour555[13];
+    int nameIndex[13];
+    int linkId[13];
+    int hostNameIndex;
+    int hostLinkId;
+    char names[8][20];
+    RaceCars() { seed = 0; Clear(); }
+    void Clear();
+    void MakeFromTable(const int &mode, const Rec &seq, int bodyColour, int lightColour);
+    void MakeFromLink(NetName n);
 };
-extern RaceCars g_rivalCars;
-extern DB::CDataBase g_comcarPace;
+
+/* The rivals of the race and the computer cars' pace, made at start up. */
+RaceCars g_rivalCars;
+DB::CDataBase g_comcarPace;
+
+/* @draft 0x040f54 us __static_initialization_and_destruction_0
+   WHAT IT DOES: At start up, clears the rivals' record and makes the empty pace database; at
+   exit, takes the database down. */
+/* @draft 0x040ff0 us _GLOBAL__I_
+   WHAT IT DOES: Runs the start up half of the above. */
+/* @draft 0x041010 us _GLOBAL__D_
+   WHAT IT DOES: Runs the exit half of the above. */
 
 /* A random source: a seed stepped by the usual linear congruence. */
 struct RandOwner {
@@ -136,8 +134,8 @@ struct RandOwner {
 extern CTable g_carDataBase;
 void LoadComcarPace(int arg);
 int PickRandomLowest(RandOwner *o, int *vals, int *pn);
-int f_01fa10(int i);
-int f_01fad0(int i);
+int GetBodyColourPacked(int i);
+int GetLightColourPacked(int i);
 
 /* The first byte of a cell of a table, copied out. */
 inline unsigned char ByteCell(CTable *t, const char *field, char *rec, int bs)
@@ -180,7 +178,7 @@ inline char *RivalRec(const char *field, const Rec &r)
     return k ? ((DB::CDataBase *)&g_carDataBase)->Lookup(k, 0, g_carDataBase.index, g_carDataBase.count) : 0;
 }
 
-/* @draft 0x03fe80 us _ZN8RaceCars8f_03fe80ERKiRK3Recii
+/* @draft 0x03fe80 us _ZN8RaceCars13MakeFromTableERKiRK3Recii
    WHAT IT DOES: makes the race's per car record from the race table: the sequence, the class and
    number of the computer cars, the loading of the pace database for the story sequences, then
    for each computer car picks (at random among the best scored candidates of the class) a car
@@ -188,9 +186,9 @@ inline char *RivalRec(const char *field, const Rec &r)
    make) and capping how many distinct picks and makes are allowed; unused slots are cleared,
    and the pace pairs (matching the two given selectors) are drawn by the same random pick.
    DRAFT: first transcription. */
-void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
+void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, int lightColour)
 {
-    int vals[16];
+    int vals[13];
     Rec pairs[13];
     unsigned char got[13];
     unsigned char same[13];
@@ -199,8 +197,8 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
     int counts[24];
     int n;
     int n2;
-    int c356;
-    int c360;
+    int makes;
+    int picks;
     int i, j, k, s;
     int bs;
     char *f;
@@ -209,14 +207,14 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
     seed = mode;
     f = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", seq.rec, 0, 0);
     memcpy(g_cellValue, f, bs = s_cellSize[1]);
-    cls = g_cellValue[0];
-    count = ByteCell(&g_raceDataBase, "CCar_Num", seq.rec, bs);
-    m332 = 13;
+    carClass = g_cellValue[0];
+    rivalCount = ByteCell(&g_raceDataBase, "CCar_Num", seq.rec, bs);
+    hostNameIndex = 13;
     if (IsSeq(seq, 1, bs) || IsSeq(seq, 4, bs) || IsSeq(seq, 5, bs))
         LoadComcarPace(ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec));
     n = 0;
-    c356 = 0;
-    c360 = 0;
+    makes = 0;
+    picks = 0;
     for (i = 0; i < 13; i++) {
         vals[i] = 0;
         tmp.rec = 0;
@@ -224,49 +222,51 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
         got[i] = 0;
         same[i] = 0;
     }
-    if (cls) {
+    n = 0;
+    if (carClass) {
         for (i = 0; i < g_carDataBase.count; i++) {
             tmp.rec = CarRow(i);
-            if (ByteCell(&g_carDataBase, "Class", tmp.rec) == cls) {
+            if (ByteCell(&g_carDataBase, "Class", tmp.rec) == carClass) {
                 pairs[n] = tmp;
                 n++;
                 if (n == 13)
                     break;
             }
         }
-        for (k = 0; k < count; k++) {
+        for (k = 0; k < rivalCount; k++) {
             s = PickRandomLowest((RandOwner *)this, vals, &n);
             cars[k] = pairs[s];
             if (IsSeqF(this->seq, 5))
-                m228[k] = (k + 11) % 12;
+                nameIndex[k] = (k + 11) % 12;
             else
-                m228[k] = k;
+                nameIndex[k] = k;
             vals[s] += 9;
             if (!got[s]) {
                 got[s] = 1;
-                if (c360 < 8)
-                    c360++;
+                if (picks < 8)
+                    picks++;
                 else
                     for (j = 0; j < n; j++)
                         if (!got[j])
                             vals[j] += 999;
             }
-            if (same[s]) {
-                for (j = 0; j < n; j++)
-                    if (((DB::CDataBase *)&g_carDataBase)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&g_carDataBase)->Get("CarName", pairs[j].rec, 0, 0))
-                        vals[j] += 3;
-            } else {
+            if (!same[s]) {
                 for (j = 0; j < n; j++)
                     if (((DB::CDataBase *)&g_carDataBase)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&g_carDataBase)->Get("CarName", pairs[j].rec, 0, 0)) {
                         same[j] = 1;
                         vals[j] += 3;
                     }
-                if (c356 < 2)
-                    c356++;
-                else
+                if (makes >= 2) {
                     for (j = 0; j < n; j++)
                         if (!same[j])
                             vals[j] += 999;
+                } else {
+                    makes++;
+                }
+            } else {
+                for (j = 0; j < n; j++)
+                    if (((DB::CDataBase *)&g_carDataBase)->Get("CarName", cars[k].rec, 0, 0) == ((DB::CDataBase *)&g_carDataBase)->Get("CarName", pairs[j].rec, 0, 0))
+                        vals[j] += 3;
             }
         }
     } else {
@@ -275,38 +275,38 @@ void RaceCars::f_03fe80(const int &mode, const Rec &seq, int c1, int c2)
         n = 2;
     }
     if (ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec)) {
-        if (!cls) {
+        if (!carClass) {
             cars[0].rec = RivalRec("CCar_Rival0", seq);
             cars[1].rec = RivalRec("CCar_Rival1", seq);
             cars[2].rec = RivalRec("CCar_Rival2", seq);
         }
-        m228[0] = 22;
-        m228[1] = 23;
-        m228[2] = 24;
-        m332 = 25;
+        nameIndex[0] = 22;
+        nameIndex[1] = 23;
+        nameIndex[2] = 24;
+        hostNameIndex = 25;
     }
-    for (k = count; k < 13; k++) {
+    for (k = rivalCount; k < 13; k++) {
         z.rec = 0;
         cars[k] = z;
-        m124[k] = -1;
-        m176[k] = -1;
-        m228[k] = -1;
+        colour565[k] = -1;
+        colour555[k] = -1;
+        nameIndex[k] = -1;
     }
     n2 = 24;
     for (i = 0; i < n2; i++) {
-        if (f_01fa10(i) == c1 && f_01fad0(i) == c2)
+        if (GetBodyColourPacked(i) == bodyColour && GetLightColourPacked(i) == lightColour)
             counts[i] = 1;
         else
             counts[i] = 0;
     }
-    for (k = 0; k < count; k++) {
+    for (k = 0; k < rivalCount; k++) {
         if (ByteCell(&g_carDataBase, "Class", cars[k].rec) == 7) {
-            m124[k] = -1;
-            m176[k] = -1;
+            colour565[k] = -1;
+            colour555[k] = -1;
         } else {
             s = PickRandomLowest((RandOwner *)this, counts, &n2);
-            m124[k] = f_01fa10(s);
-            m176[k] = f_01fad0(s);
+            colour565[k] = GetBodyColourPacked(s);
+            colour555[k] = GetLightColourPacked(s);
             counts[s]++;
         }
     }
@@ -328,7 +328,19 @@ inline int Colour555(unsigned int c)
     return ((c >> 10 & 31) * 255 / 31 << 16) + ((c >> 5 & 31) * 255 / 31 << 8) + (c & 31) * 255 / 31;
 }
 
-/* @draft 0x0408b8 us _ZN8RaceCars8f_0408b8E7NetName
+/* The row of the car table with the given select number (the row count when none has it). */
+inline int CarOfSelectNum(int sel)
+{
+    int row;
+    for (row = 0; row < g_carDataBase.count; row++) {
+        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, row), s_cellSize[1]);
+        if (sel == g_cellValue[0])
+            break;
+    }
+    return row;
+}
+
+/* @draft 0x0408b8 us _ZN8RaceCars12MakeFromLinkE7NetName
    WHAT IT DOES: makes the per car record from the wireless link: the player count (the link's
    count less one), the host's id and name, then for every player in use (entries 1 to 7) the
    car whose select number matches, both of its colours as 24 bit colours, its id, the name
@@ -337,45 +349,36 @@ inline int Colour555(unsigned int c)
    `if (!e->used) continue;` then the block gives exactly retail's loop layout, but i is then
    spilled to sp+24 where retail keeps it in s8 and other temporaries shift: 241 words, 1000 B,
    so not kept). */
-void RaceCars::f_0408b8(NetName n)
+void RaceCars::MakeFromLink(NetName n)
 {
     Rec z;
-    int j;
-    int i, k, s;
-    LinkEntry *h;
-    LinkEntry *e;
+    int j, k;
 
-    count = g_netSession.f_0859b4() - 1;
-    h = &g_netSession.entry[0];
-    m336 = h->id;
-    m332 = n.m17[h->id] + 13;
-    strcpy(names[0], h->m0);
+    rivalCount = g_netSession.CountMembers() - 1;
+    LinkEntry *host = &g_netSession.entry[0];
+    hostLinkId = host->id;
+    hostNameIndex = n.m17[hostLinkId] + 13;
+    strcpy(names[0], host->m0);
     j = 0;
-    for (i = 1, e = &g_netSession.entry[1]; i < 8; i++, e++) {
-        if (e->used) {
-            Rec *c = &cars[j];
-            int sel = e->m19;
-            for (s = 0; s < g_carDataBase.count; s++) {
-                memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, s), s_cellSize[1]);
-                if (sel == g_cellValue[0])
-                    break;
-            }
-            c->rec = CarRow(s);
-            m124[j] = Colour565(e->colours);
-            m176[j] = Colour555(e->colours);
-            m280[j] = e->id;
-            m228[j] = n.m17[e->id] + 13;
-            strcpy(names[j], e->m0);
-            j++;
-        }
+    for (int i = 1; i < 8; i++) {
+        LinkEntry *e = &g_netSession.entry[i];
+        if (!e->used)
+            continue;
+        cars[j].rec = CarRow(CarOfSelectNum(e->selectNum));
+        colour565[j] = Colour565(e->colours);
+        colour555[j] = Colour555(e->colours);
+        linkId[j] = e->id;
+        nameIndex[j] = n.m17[linkId[j]] + 13;
+        strcpy(names[j], e->m0);
+        j++;
     }
-    for (k = count; k < 13; k++) {
+    for (k = rivalCount; k < 13; k++) {
         z.rec = 0;
         cars[k] = z;
-        m124[k] = -1;
-        m176[k] = -1;
-        m228[k] = -1;
-        m280[j] = -1;
+        colour565[k] = -1;
+        colour555[k] = -1;
+        nameIndex[k] = -1;
+        linkId[j] = -1;
     }
 }
 
@@ -389,10 +392,13 @@ void RaceCars::f_0408b8(NetName n)
 void LoadPacePackage()
 {
     char name[64];
-    Rec r = g_sequence.m276;
+    Rec r = g_sequence.current;
     if (r.rec) {
-        if (IsSequence(r, 1) || IsSequence(r, 4) || IsSequence(r, 5)) {
-            Rec c = g_sequence.m276;
+        char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
+        int size = s_cellSizeByte;
+        memcpy(g_cellValue, f, size);
+        if (g_cellValue[0] == 1 || IsSeq(r, 4, size) || IsSeq(r, 5, size)) {
+            Rec c = g_sequence.current;
             sprintf(name, "Pace_%s", c.rec);
             g_sequence.RequestScene(name);
         }
@@ -431,41 +437,6 @@ int PickRandomLowest(RandOwner *o, int *vals, int *pn)
     }
     o->seed = o->seed * 0x19660d + 0x3c6ef35f;
     return list[(int)((float)(int)(o->seed >> 8) * 5.9604645e-08f * (float)cnt)];
-}
-
-/* @draft 0x040f54 us MakeOrTakeDownPace
-   WHAT IT DOES: for every car (0xffff): mode 1 makes the per car record and the pace
-   database, mode 0 takes the database down.
-   Remaining difference: retail tests the make flag again after the record's call (it stays in
-   s0); here the two tests are merged, the second body following the first. RTL: pass 03
-   (jump) threads only the false edge; cse (pass 09) follows the fall-through through the call
-   and folds the second make == 0 test from the first jump's recorded condition. */
-void MakeOrTakeDownPace(int mode, int car)
-{
-    int all = car == 0xffff;
-    int make = all && mode == 1;
-    if (make) {
-        g_rivalCars.seed = 0;
-        g_rivalCars.f_03fe1c();
-    }
-    if (make)
-        new (&g_comcarPace) DB::CDataBase;
-    if (all && mode == 0)
-        g_comcarPace.DB::CDataBase::~CDataBase();
-}
-
-/* @implements 0x040ff0 us MakePaceForAllCars
-   WHAT IT DOES: makes the record and the database for every car. */
-void MakePaceForAllCars()
-{
-    MakeOrTakeDownPace(1, 0xffff);
-}
-
-/* @implements 0x041010 us TakeDownPaceForAllCars
-   WHAT IT DOES: takes the database down for every car. */
-void TakeDownPaceForAllCars()
-{
-    MakeOrTakeDownPace(0, 0xffff);
 }
 
 /* @implements 0x041030 us ReadComcarPaceTables
