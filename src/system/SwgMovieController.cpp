@@ -9,12 +9,13 @@
 extern "C" {
 void _ZdlPv(void *);
 void *memset(void *, int, unsigned int);
-void f_161e48(void *, int, void *);
-int f_15c07c(void *, int, int);
-int f_15c098(void *, int, int);
-void f_15bbac(void *, const void *);
-void f_16091c(void *, unsigned int);
-void f_15bd20(void *, float);
+/* Runs a script of the movie on a clip (src/system/ReplayStream.cpp). */
+void RunReplayScript(void *, int, void *);
+int MovieFindName(void *, int, int) __asm__("_ZN3swg5Movie8FindNameEiPKc");
+int MovieGetString(void *, int, int) __asm__("_ZN3swg5Movie9GetStringEii");
+void MovieOnEvent(void *, const void *) __asm__("_ZN3swg5Movie7OnEventEPKNS_5EventE");
+void FireEventTable(void *, unsigned int) __asm__("_Z14FireEventTableP10EventTablej");
+void MovieUpdate(void *, float) __asm__("_ZN3swg5Movie6UpdateEf");
 }
 
 namespace swg {
@@ -214,30 +215,30 @@ public:
     char m232[4];
     Loader *loader;
     char m240[40];
-    bool m280;
+    bool modesEnabled;
 };
 
 struct ChildMovie {
     char m0[244];
     MovieController *controller;
     char m248[32];
-    bool m280;
+    bool modesEnabled;
 };
 
-extern Matrix D_1d82b8;
-extern Cxform D_1d82f8;
+extern "C" Matrix g_movieIdentityMatrix;
+extern "C" Cxform g_movieIdentityCxform;
 
 /* A position and colour transform with the default (identity) values. */
 struct Transform {
     Matrix matrix;
     Cxform cxform;
-    float m96;
+    float mode;
     Transform()
     {
-        matrix = D_1d82b8;
-        cxform = D_1d82f8;
+        matrix = g_movieIdentityMatrix;
+        cxform = g_movieIdentityCxform;
     }
-    void Clear() { m96 = 0; }
+    void Clear() { mode = 0; }
     void Set(const Matrix &m, const Cxform &c)
     {
         matrix = m;
@@ -280,19 +281,19 @@ public:
     int *placedAt;
     Owner *owner;
     Host *host;
-    int m20;
+    int parentClip;
     MovieController *next;
     MovieController *prev;
     MovieData data;
     Transform xf;
     int id;
-    bool m168;
+    bool started;
     bool playing;
     bool jumped;
-    bool m171;
+    bool visible;
     int frame;
-    int m176;
-    int m180;
+    int shownFrame;
+    int scriptedFrame;
     MovieController *children;
     MovieController *childTail;
     ButtonController *buttonTail;
@@ -302,27 +303,27 @@ public:
     Matrix *current;
     Matrix world;
     Cxform worldCx;
-    int m308;
+    int mode;
     int slots[5];
-    Loaded *m332;
+    Loaded *attachment;
     ChildMovie *child;
     bool dying;
 
     bool IsPlaying() const;
     int GetLabelFrame(int label);
     int FindFrame(int label);
-    int f_15e0f4() const;
+    int GetShownFrame() const;
     int GetFrameCount() const;
     MovieController *FindChild(int id, bool deep);
     void OnEvent(const int *event);
     void Update(const Matrix *parent);
     void UpdateChild(MovieController *c);
-    void f_15eaa4();
-    void f_15eaf0();
-    void f_15eb3c();
-    void f_15eb88();
-    void f_15ebd4();
-    void f_15ec14();
+    void RunMatrixRefCxformRef();
+    void RunMatrixRefCxformIndex();
+    void RunMatrixIndexCxformRef();
+    void RunMatrixIndexCxformIndex();
+    void RunInlineMatrix();
+    void RunInlineMatrixCxform();
     void CmdHostCall();
     void CmdSetSlot();
     void CmdStartSound();
@@ -357,17 +358,17 @@ public:
     const Matrix *GetMatrix(const Record *r);
     const Matrix *MatrixByRef(const Record *r);
     const Matrix *MatrixByRefB(const Record *r);
-    const Matrix *f_15f8ec(const Record *r);
-    const Matrix *f_15f904(const Record *r);
-    const Matrix *f_15f91c(const Record *r);
-    const Matrix *f_15f934(const Record *r);
+    const Matrix *MatrixAtWord3(const Record *r);
+    const Matrix *MatrixAtWord2(const Record *r);
+    const Matrix *MatrixAtWord5(const Record *r);
+    const Matrix *MatrixAtWord5B(const Record *r);
     const Cxform *GetCxform(const Record *r);
-    const Cxform *f_15f9bc(const Record *r);
-    const Cxform *f_15f9e4(const Record *r);
-    const Cxform *f_15fa24(const Record *r);
-    const Cxform *f_15f9fc(const Record *r);
+    const Cxform *CxformByRefWord3(const Record *r);
+    const Cxform *CxformAtWord3(const Record *r);
+    const Cxform *CxformAtWord3B(const Record *r);
+    const Cxform *CxformByRefWord2(const Record *r);
     const Cxform *CxformDefault(const Record *r);
-    const Cxform *f_15fa48(const Record *r);
+    const Cxform *CxformAtWord6(const Record *r);
     MovieController *Clone(MovieController *parent);
     MovieController *CreateNested(int i);
     void Release(bool defer);
@@ -376,46 +377,46 @@ public:
 
 typedef const Matrix *(MovieController::*MatrixHandler)(const Record *);
 typedef const Cxform *(MovieController::*CxformHandler)(const Record *);
-extern MatrixHandler D_1d8398[];
-extern CxformHandler D_1d83e8[];
+extern "C" MatrixHandler g_matrixKinds[];
+extern "C" CxformHandler g_cxformKinds[];
 
 typedef void (MovieController::*OpHandler)();
-extern OpHandler D_1d8318[];
+extern "C" OpHandler g_runOpcodes[];
 
 typedef void (MovieController::*KindHandler)(const CommandEntry *, const Record *, int *);
-extern KindHandler D_1d8368[];
+extern "C" KindHandler g_runKinds[];
 
 /* @implements 0x15d9d4 us _ZN3swg15MovieControllerC2EPNS_5OwnerEPNS_4HostEiPNS_9MovieFileEPNS_6HeaderEi
    WHAT IT DOES: builds a movie controller (base object version).
    HOW: member initialisers, then the stores. The last user of `this` among the three tail stores is
-   the one sched1 issues first, so `dying` is written last; typing xf.m96 as float, like the colour
+   the one sched1 issues first, so `dying` is written last; typing xf.mode as float, like the colour
    transform it follows, puts its store where retail has it.
    WAITS: no
    entry: this, owner, host, a, file, header, id; exit: nothing */
 /* @implements 0x15db40 us _ZN3swg15MovieControllerC1EPNS_5OwnerEPNS_4HostEiPNS_9MovieFileEPNS_6HeaderEi
    WHAT IT DOES: the same constructor (complete object version). */
 MovieController::MovieController(Owner *o, Host *h, int a, MovieFile *f, Header *hd, int i)
-    : placedBy(0), placedAt(0), owner(o), host(h), m20(a), next(0), prev(0), data(f, hd)
+    : placedBy(0), placedAt(0), owner(o), host(h), parentClip(a), next(0), prev(0), data(f, hd)
 {
     id = i;
-    m168 = 0;
+    started = 0;
     playing = 1;
     jumped = 0;
     xf.Clear();
-    m171 = 1;
+    visible = 1;
     frame = -1;
-    m176 = -1;
-    m180 = -1;
+    shownFrame = -1;
+    scriptedFrame = -1;
     children = 0;
     childTail = 0;
     buttonTail = 0;
     buttons = 0;
-    current = &D_1d82b8;
-    m308 = 0;
+    current = &g_movieIdentityMatrix;
+    mode = 0;
     int *p = slots;
     for (int n = 5; n--;)
         *p++ = -1;
-    m332 = 0;
+    attachment = 0;
     child = 0;
     dying = 0;
 }
@@ -437,8 +438,8 @@ MovieController::~MovieController()
         n = n->next;
         host->Release(cur);
     }
-    if (m332)
-        m332->l20();
+    if (attachment)
+        attachment->l20();
     if (child)
         owner->loader->Unload(child);
 }
@@ -466,7 +467,7 @@ int MovieController::GetLabelFrame(int label)
 {
     if (child)
         return child->controller->GetLabelFrame(label);
-    int id = f_15c07c(owner, 0, label);
+    int id = MovieFindName(owner, 0, label);
     if (id == -1)
         return -1;
     return FindFrame(id);
@@ -482,16 +483,16 @@ int MovieController::FindFrame(int label)
     return data.FindFrame(label);
 }
 
-/* @implements 0x15e0f4 us _ZNK3swg15MovieController8f_15e0f4Ev
-   WHAT IT DOES: returns the clip's m176 word, or the sub-movie's when one is loaded.
+/* @implements 0x15e0f4 us _ZNK3swg15MovieController13GetShownFrameEv
+   WHAT IT DOES: returns the clip's shownFrame word, or the sub-movie's when one is loaded.
    HOW: recurses into the sub-movie's controller.
    WAITS: no
-   entry: this; exit: m176 */
-int MovieController::f_15e0f4() const
+   entry: this; exit: shownFrame */
+int MovieController::GetShownFrame() const
 {
     if (child)
-        return child->controller->f_15e0f4();
-    return m176;
+        return child->controller->GetShownFrame();
+    return shownFrame;
 }
 
 /* @implements 0x15e128 us _ZNK3swg15MovieController13GetFrameCountEv
@@ -537,13 +538,13 @@ void MovieController::OnEvent(const int *event)
 {
     for (MovieController *c = children; c; c = c->next)
         c->OnEvent(event);
-    if (m332)
-        m332->l16(event);
+    if (attachment)
+        attachment->l16(event);
     if (child)
-        f_15bbac(child, event);
+        MovieOnEvent(child, event);
     if (event[0] == 5) {
         for (ButtonController *b = buttons; b; b = b->next)
-            f_16091c(b, ((const unsigned char *)event)[4] | 0x1000);
+            FireEventTable(b, ((const unsigned char *)event)[4] | 0x1000);
         RunSlot(3);
     } else if (event[0] == 6) {
         RunSlot(4);
@@ -557,7 +558,7 @@ void MovieController::OnEvent(const int *event)
    (repeating while a command jumped to another frame), hands the host the pending script events,
    then applies the clip's own transform, updates the children and the sub-movie and runs the
    frame script slot.
-   HOW: the frame's command stream is walked through the cursor opcode table (D_1d8318); the
+   HOW: the frame's command stream is walked through the cursor opcode table (g_runOpcodes); the
    previous frame's children are released after the new ones are placed.
    WAITS: no
    entry: this, the parent's matrix, colour transform and flag word (read through one pointer);
@@ -576,7 +577,7 @@ void MovieController::Update(const Matrix *parent)
         Mul(world, par->matrix, *m);
         par->cxform.Compose(GetCxform(r), &worldCx);
     } else {
-        current = &D_1d82b8;
+        current = &g_movieIdentityMatrix;
         world = par->matrix;
         worldCx = par->cxform;
     }
@@ -590,39 +591,39 @@ void MovieController::Update(const Matrix *parent)
         buttons = 0;
         host->h8();
         host->h52();
-        if (m168)
-            m176 = frame;
+        if (started)
+            shownFrame = frame;
         else
-            m176 = 0;
-        const Slot8 *e = data.frames.begin + m176;
+            shownFrame = 0;
+        const Slot8 *e = data.frames.begin + shownFrame;
         int n = e->b;
         int a = e->a;
         cursor = (int *)(data.file->base + a);
         for (int i = 0; i < n; i++) {
             int op = *cursor;
-            (this->*D_1d8318[op])();
+            (this->*g_runOpcodes[op])();
         }
         for (MovieController *n2 = oldChildren; n2;) {
             MovieController *cur = n2;
             n2 = n2->next;
             host->Release(cur);
         }
-        if (!m168) {
+        if (!started) {
             RunSlot(0);
-            m168 = 1;
+            started = 1;
         }
         int cnt = host->PendingCount();
         if (cnt > 0) {
-            if (m180 != m176 || jumped) {
+            if (scriptedFrame != shownFrame || jumped) {
                 for (int i = 0; i < cnt; i++)
-                    f_161e48(host->GetScript(), host->Pending(i), this);
-                m180 = m176;
+                    RunReplayScript(host->GetScript(), host->Pending(i), this);
+                scriptedFrame = shownFrame;
             }
             host->h52();
         } else {
-            m180 = -1;
+            scriptedFrame = -1;
         }
-    } while (m176 != frame);
+    } while (shownFrame != frame);
     Matrix t;
     Mul(t, world, xf.matrix);
     world = t;
@@ -631,14 +632,14 @@ void MovieController::Update(const Matrix *parent)
     worldCx = tmp;
     for (MovieController *c = children; c; c = c->next)
         c->Update(&world);
-    if (m332)
-        m332->l8();
+    if (attachment)
+        attachment->l8();
     if (child) {
         child->controller->xf.Set(world, worldCx);
-        f_15bd20(child, 1.0f);
+        MovieUpdate(child, 1.0f);
     }
     RunSlot(2);
-    if (m176 == frame)
+    if (shownFrame == frame)
         jumped = 0;
 }
 
@@ -652,62 +653,62 @@ void MovieController::UpdateChild(MovieController *c)
     c->Update(&world);
 }
 
-/* @implements 0x15eaa4 us _ZN3swg15MovieController8f_15eaa4Ev
+/* @implements 0x15eaa4 us _ZN3swg15MovieController21RunMatrixRefCxformRefEv
    WHAT IT DOES: cursor opcode: runs the command the record at the cursor points to, then
    steps over the 16-byte record.
    HOW: finds the command in the movie data at the record's offset and dispatches it.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_15eaa4()
+void MovieController::RunMatrixRefCxformRef()
 {
     int *cur = cursor;
     RunCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x15eaf0 us _ZN3swg15MovieController8f_15eaf0Ev
-   WHAT IT DOES: cursor opcode 1: the same as opcode 0 (f_15eaa4). */
-void MovieController::f_15eaf0()
+/* @implements 0x15eaf0 us _ZN3swg15MovieController23RunMatrixRefCxformIndexEv
+   WHAT IT DOES: cursor opcode 1: the same as opcode 0 (RunMatrixRefCxformRef). */
+void MovieController::RunMatrixRefCxformIndex()
 {
     int *cur = cursor;
     RunCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x15eb3c us _ZN3swg15MovieController8f_15eb3cEv
-   WHAT IT DOES: cursor opcode 2: the same as opcode 0 (f_15eaa4). */
-void MovieController::f_15eb3c()
+/* @implements 0x15eb3c us _ZN3swg15MovieController23RunMatrixIndexCxformRefEv
+   WHAT IT DOES: cursor opcode 2: the same as opcode 0 (RunMatrixRefCxformRef). */
+void MovieController::RunMatrixIndexCxformRef()
 {
     int *cur = cursor;
     RunCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x15eb88 us _ZN3swg15MovieController8f_15eb88Ev
-   WHAT IT DOES: cursor opcode 3: the same as opcode 0 (f_15eaa4). */
-void MovieController::f_15eb88()
+/* @implements 0x15eb88 us _ZN3swg15MovieController25RunMatrixIndexCxformIndexEv
+   WHAT IT DOES: cursor opcode 3: the same as opcode 0 (RunMatrixRefCxformRef). */
+void MovieController::RunMatrixIndexCxformIndex()
 {
     int *cur = cursor;
     RunCommand((const Record *)(data.file->base + cur[1]), cur);
     cursor = cur + 4;
 }
 
-/* @implements 0x15ebd4 us _ZN3swg15MovieController8f_15ebd4Ev
+/* @implements 0x15ebd4 us _ZN3swg15MovieController15RunInlineMatrixEv
    WHAT IT DOES: cursor opcode: runs the command that is the record itself, then steps over
    its 24 bytes.
    HOW: dispatches the cursor as the command, with no placing cursor.
    WAITS: no
    entry: this; exit: the cursor advanced */
-void MovieController::f_15ebd4()
+void MovieController::RunInlineMatrix()
 {
     int *cur = cursor;
     RunCommand((const Record *)cur, 0);
     cursor = cur + 6;
 }
 
-/* @implements 0x15ec14 us _ZN3swg15MovieController8f_15ec14Ev
+/* @implements 0x15ec14 us _ZN3swg15MovieController21RunInlineMatrixCxformEv
    WHAT IT DOES: cursor opcode: the same for a 28-byte record. */
-void MovieController::f_15ec14()
+void MovieController::RunInlineMatrixCxform()
 {
     int *cur = cursor;
     RunCommand((const Record *)cur, 0);
@@ -758,7 +759,7 @@ void MovieController::CmdStartSound()
     int off = e->offset;
     const int *name = (const int *)(data.file->base + off);
     if (s)
-        s->Play(f_15c098(o, 7, *name), 1, 0.0f);
+        s->Play(MovieGetString(o, 7, *name), 1, 0.0f);
     cursor = cur + 2;
 }
 
@@ -776,21 +777,21 @@ void MovieController::CmdStopSound()
     int off = e->offset;
     const int *name = (const int *)(data.file->base + off);
     if (s)
-        s->Stop(f_15c098(o, 7, *name));
+        s->Stop(MovieGetString(o, 7, *name));
     cursor = cur + 2;
 }
 
 /* @implements 0x15ee3c us _ZN3swg15MovieController10RunCommandEPKNS_6RecordEPi
    WHAT IT DOES: runs one command of the movie data.
    HOW: the command's third word indexes the movie data's command table; the entry's kind
-   picks a member function from the kind table (D_1d8368), which is called with the entry,
+   picks a member function from the kind table (g_runKinds), which is called with the entry,
    the command and the cursor when the table has one.
    WAITS: no
    entry: this, the command, the cursor it was placed from (or 0); exit: nothing */
 void MovieController::RunCommand(const Record *cmd, int *cur)
 {
     const CommandEntry *e = data.file->commands + cmd->w[2];
-    KindHandler h = D_1d8368[e->kind];
+    KindHandler h = g_runKinds[e->kind];
     if (h)
         (this->*h)(e, cmd, cur);
 }
@@ -900,7 +901,7 @@ void MovieController::RunSlot(int i)
     int *p = slots + i;
     int s = *p;
     if (s != -1)
-        f_161e48(host->GetScript(), s, this);
+        RunReplayScript(host->GetScript(), s, this);
 }
 
 /* @implements 0x15f190 us _ZNK3swg15MovieController11GetPositionEPfS1_
@@ -924,7 +925,7 @@ void MovieController::SetPosition(const float *x, const float *y)
 
 /* @implements 0x15f1e8 us _ZNK3swg15MovieController7ToWorldEPfS1_
    WHAT IT DOES: converts a point in the clip's own space to the screen by the world matrix.
-   HOW: x' = m0 x + m4 y + m12, y' = m1 x + m5 y + m13.
+   HOW: x' = a x + c y + tx, y' = b x + d y + ty.
    WAITS: no
    entry: this, the point (x, y) read and replaced; exit: *x and *y */
 void MovieController::ToWorld(float *x, float *y) const
@@ -1046,13 +1047,13 @@ void MovieController::GotoLabel(const Record *r)
 /* @implements 0x15f82c us _ZN3swg15MovieController9GetMatrixEPKNS_6RecordE
    WHAT IT DOES: the matrix a reference record stands for.
    HOW: the record's first word (its kind) picks a member function from the matrix table
-   (D_1d8398), which is called with the record.
+   (g_matrixKinds), which is called with the record.
    WAITS: no
    entry: this, the reference record; exit: the matrix */
 const Matrix *MovieController::GetMatrix(const Record *r)
 {
     int kind = r->w[0];
-    return (this->*D_1d8398[kind])(r);
+    return (this->*g_matrixKinds[kind])(r);
 }
 
 /* @implements 0x15f89c us _ZN3swg15MovieController11MatrixByRefEPKNS_6RecordE
@@ -1070,30 +1071,30 @@ const Matrix *MovieController::MatrixByRefB(const Record *r)
     return GetMatrix((const Record *)(data.file->base + r->w[2]));
 }
 
-/* @implements 0x15f8ec us _ZN3swg15MovieController8f_15f8ecEPKNS_6RecordE
+/* @implements 0x15f8ec us _ZN3swg15MovieController13MatrixAtWord3EPKNS_6RecordE
    WHAT IT DOES: matrix reference kind: the matrix whose index is the record's fourth word. */
-const Matrix *MovieController::f_15f8ec(const Record *r)
+const Matrix *MovieController::MatrixAtWord3(const Record *r)
 {
     return data.file->matrices + r->w[3];
 }
 
-/* @implements 0x15f904 us _ZN3swg15MovieController8f_15f904EPKNS_6RecordE
+/* @implements 0x15f904 us _ZN3swg15MovieController13MatrixAtWord2EPKNS_6RecordE
    WHAT IT DOES: matrix reference kind: the matrix whose index is the record's third word. */
-const Matrix *MovieController::f_15f904(const Record *r)
+const Matrix *MovieController::MatrixAtWord2(const Record *r)
 {
     return data.file->matrices + r->w[2];
 }
 
-/* @implements 0x15f91c us _ZN3swg15MovieController8f_15f91cEPKNS_6RecordE
+/* @implements 0x15f91c us _ZN3swg15MovieController13MatrixAtWord5EPKNS_6RecordE
    WHAT IT DOES: matrix reference kind: the matrix whose index is the record's sixth word. */
-const Matrix *MovieController::f_15f91c(const Record *r)
+const Matrix *MovieController::MatrixAtWord5(const Record *r)
 {
     return data.file->matrices + r->w[5];
 }
 
-/* @implements 0x15f934 us _ZN3swg15MovieController8f_15f934EPKNS_6RecordE
-   WHAT IT DOES: matrix reference kind 5: the same as kind 4 (f_15f91c). */
-const Matrix *MovieController::f_15f934(const Record *r)
+/* @implements 0x15f934 us _ZN3swg15MovieController14MatrixAtWord5BEPKNS_6RecordE
+   WHAT IT DOES: matrix reference kind 5: the same as kind 4 (MatrixAtWord5). */
+const Matrix *MovieController::MatrixAtWord5B(const Record *r)
 {
     return data.file->matrices + r->w[5];
 }
@@ -1101,42 +1102,42 @@ const Matrix *MovieController::f_15f934(const Record *r)
 /* @implements 0x15f94c us _ZN3swg15MovieController9GetCxformEPKNS_6RecordE
    WHAT IT DOES: the colour transform a reference record stands for.
    HOW: the record's first word picks a member function from the colour-transform table
-   (D_1d83e8), which is called with the record.
+   (g_cxformKinds), which is called with the record.
    WAITS: no
    entry: this, the reference record; exit: the colour transform */
 const Cxform *MovieController::GetCxform(const Record *r)
 {
     int kind = r->w[0];
-    return (this->*D_1d83e8[kind])(r);
+    return (this->*g_cxformKinds[kind])(r);
 }
 
-/* @implements 0x15f9bc us _ZN3swg15MovieController8f_15f9bcEPKNS_6RecordE
+/* @implements 0x15f9bc us _ZN3swg15MovieController16CxformByRefWord3EPKNS_6RecordE
    WHAT IT DOES: colour-transform reference kind: the record's fourth word is an offset to
    another reference record; the colour transform is that one's. */
-const Cxform *MovieController::f_15f9bc(const Record *r)
+const Cxform *MovieController::CxformByRefWord3(const Record *r)
 {
     return GetCxform((const Record *)(data.file->base + r->w[3]));
 }
 
-/* @implements 0x15f9e4 us _ZN3swg15MovieController8f_15f9e4EPKNS_6RecordE
+/* @implements 0x15f9e4 us _ZN3swg15MovieController13CxformAtWord3EPKNS_6RecordE
    WHAT IT DOES: colour-transform reference kind: the colour transform whose index is the
    record's fourth word. */
-const Cxform *MovieController::f_15f9e4(const Record *r)
+const Cxform *MovieController::CxformAtWord3(const Record *r)
 {
     return data.file->cxforms + r->w[3];
 }
 
-/* @implements 0x15f9fc us _ZN3swg15MovieController8f_15f9fcEPKNS_6RecordE
+/* @implements 0x15f9fc us _ZN3swg15MovieController16CxformByRefWord2EPKNS_6RecordE
    WHAT IT DOES: colour-transform reference kind: the record's third word is an offset to
    another reference record; the colour transform is that one's. */
-const Cxform *MovieController::f_15f9fc(const Record *r)
+const Cxform *MovieController::CxformByRefWord2(const Record *r)
 {
     return GetCxform((const Record *)(data.file->base + r->w[2]));
 }
 
-/* @implements 0x15fa24 us _ZN3swg15MovieController8f_15fa24EPKNS_6RecordE
-   WHAT IT DOES: colour-transform reference kind 3: the same as kind 1 (f_15f9e4). */
-const Cxform *MovieController::f_15fa24(const Record *r)
+/* @implements 0x15fa24 us _ZN3swg15MovieController14CxformAtWord3BEPKNS_6RecordE
+   WHAT IT DOES: colour-transform reference kind 3: the same as kind 1 (CxformAtWord3). */
+const Cxform *MovieController::CxformAtWord3B(const Record *r)
 {
     return data.file->cxforms + r->w[3];
 }
@@ -1145,13 +1146,13 @@ const Cxform *MovieController::f_15fa24(const Record *r)
    WHAT IT DOES: colour-transform reference kind: the default (identity) colour transform. */
 const Cxform *MovieController::CxformDefault(const Record *)
 {
-    return &D_1d82f8;
+    return &g_movieIdentityCxform;
 }
 
-/* @implements 0x15fa48 us _ZN3swg15MovieController8f_15fa48EPKNS_6RecordE
+/* @implements 0x15fa48 us _ZN3swg15MovieController13CxformAtWord6EPKNS_6RecordE
    WHAT IT DOES: colour-transform reference kind: the colour transform whose index is the
    record's seventh word. */
-const Cxform *MovieController::f_15fa48(const Record *r)
+const Cxform *MovieController::CxformAtWord6(const Record *r)
 {
     return data.file->cxforms + r->w[6];
 }
@@ -1170,9 +1171,8 @@ MovieController *MovieController::Clone(MovieController *parent)
     MovieController *c = host->CreateChild(parent, data.file, (char *)data.header, -1, 1);
     c->placedBy = placedBy;
     c->placedAt = placedAt;
-    int *p = slots;
     for (int i = 0; i < 5; i++)
-        c->SetSlot(i, *p++);
+        c->SetSlot(i, slots[i]);
     return c;
 }
 
@@ -1218,7 +1218,7 @@ void MovieController::LoadMovie(int name)
         if (child)
             ld->Unload(child);
         child = owner->loader->Load(name);
-        child->m280 = owner->m280;
+        child->modesEnabled = owner->modesEnabled;
     }
 }
 

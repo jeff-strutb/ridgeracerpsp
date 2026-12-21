@@ -266,10 +266,10 @@ struct SwgBlock {
     Span4 t92;
     Span4 t104;
     Span4 lists[8];
-    SwgBlock(char *block);
+    void Open(char *block);
 };
 
-/* @draft 0x15a7b0 us _ZN8SwgBlockC2EPc
+/* @draft 0x15a7b0 us _ZN8SwgBlock4OpenEPc
    WHAT IT DOES: Sets up a data block: remembers it and its header, and when the header checks
    out points every table at its place in the block.
    HOW: each table's range is released and then set to data + header offset with the header
@@ -279,7 +279,7 @@ struct SwgBlock {
    the base register; ours forwards the base. The first 16 words and the loop shapes match.
    WAITS: no
    entry: a0 this, a1 block; exit: none */
-SwgBlock::SwgBlock(char *block)
+void SwgBlock::Open(char *block)
 {
     data = block;
     hdr = (SwgHeader *)block;

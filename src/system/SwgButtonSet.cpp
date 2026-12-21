@@ -2,8 +2,6 @@
    The only function here without source is the base-object constructor of
    swg::ButtonController (its vtable pointer is 0x1a4868 = _ZTVN3swg16ButtonControllerE + 8). */
 
-extern char D_1a4868[];
-
 struct Pair8 {
     int a, b;
 };
@@ -32,14 +30,29 @@ struct Span {
 };
 
 namespace swg {
-struct ButtonController {
-    int vt;
-    int m4, m8;
-    int src;
-    Span span;
-    int m28;
-    int m32;
+struct Record;
+class MovieController;
+
+class Controller {
+public:
+    virtual ~Controller() {}
+};
+
+enum ButtonState { ButtonStateNone, ButtonStateUp };
+
+/* A button of a clip. The clip's PlaceButton (src/system/SwgMovieController.cpp) sets the
+   command, the cursor and the parent. */
+class ButtonController : public Controller {
+public:
     ButtonController(SwgTable *t);
+    virtual ~ButtonController();
+
+    const Record *command;
+    int *cursor;
+    SwgTable *shape;
+    Span span;
+    ButtonState state;
+    MovieController *parent;
 };
 }
 
@@ -68,12 +81,7 @@ struct ButtonController {
    WAITS: no
    entry: a0 this, a1 table (+4 count, items from +20, 8 bytes each); exit: none */
 swg::ButtonController::ButtonController(SwgTable *t)
+    : command(0), cursor(0), shape(t), state(ButtonStateUp), parent(0)
 {
-    vt = (int)D_1a4868;
-    m4 = 0;
-    m8 = 0;
-    src = (int)t;
-    m28 = 1;
-    m32 = 0;
     span.Init(t->items, t->count);
 }

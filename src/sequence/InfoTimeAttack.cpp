@@ -19,7 +19,7 @@ void _ZN9Component13CCheckRanking18MarkPlayerFinishedEii(void *, int, int);
 int CrossingStep(void *pos, float *at, int a, int b, int c);
 void _ZN17CPlayerInputProxy15FinishRecordingEv(void *);
 extern "C" void _ZN17CPlayerInputProxy2DoEv(void *);
-int f_094254(void *);
+int HasFinishedPendingCondition(void *) __asm__("_ZN5Radio10CInterface27HasFinishedPendingConditionEv");
 float SectorDistanceToTime(int count, int n, float x);
 }
 extern char g_radioInterface[];
@@ -113,15 +113,15 @@ struct RaceInfo {
     int m40;
     int m44;
     int clock;    /* race clock */
-    int m52;
+    int clockBase;
     int phase;    /* race phase */
     int cars;    /* cars racing */
     int timeTrial;
     int qualifyPlace;
     int m72;
-    int m76;    /* the course record */
-    int m80;    /* a new record was set */
-    int m84;
+    int courseRecord;    /* the course record */
+    int newRecord;    /* a new record was set */
+    int showGhost;
     int m88;
     int m92;
     Slot car;   /* the player's car (its row in the car table) */
@@ -143,10 +143,10 @@ struct RaceInfo {
     int m164[8];
     InfoCar *playerCar; /* the player's car */
     RaceLaps *lapTimes;
-    int m204;
-    int m208;
+    int sortedCars;
+    int allCars;
     void *standing; /* the ranking's standing table */
-    int m216;
+    int carCount;
     int cameraShot;
 };
 extern RaceInfo *g_raceInfoOwner;
@@ -257,9 +257,9 @@ struct InfoSetup {
 /* The race display flags object (made elsewhere). */
 struct InfoView {
     char m0[76];
-    int m76;
+    int active;
     char m80[48];
-    int m128;
+    int hidden;
 };
 
 /* The ranking checker (src/race/CheckRanking.cpp), made and destroyed with the
@@ -467,16 +467,16 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     ri->recordLapTime = s->m48;
     ri->timeLeft = 10800000;
     ri->laps = s->m12;
-    ri->m52 = -9000;
-    ri->clock = ri->m52 - s->m52 * 50 - 3000;
+    ri->clockBase = -9000;
+    ri->clock = ri->clockBase - s->m52 * 50 - 3000;
     CCarJobCtrlPSP *ctrl = s->m24;
     ri->cars = ctrl->m12 + ctrl->m16;
     ri->qualifyPlace = 0;
     ri->m72 = 0;
     ghost = (ctrl->m12 == 2) - 1;
-    ri->m76 = s->m40;
-    ri->m80 = 0;
-    ri->m84 = s->m96;
+    ri->courseRecord = s->m40;
+    ri->newRecord = 0;
+    ri->showGhost = s->m96;
     ri->m88 = 0;
     ri->m92 = 0;
     ri->playerCar = s->m24->GetMyCar(0);
@@ -489,7 +489,7 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
         g->finishKind = 2;
         g->m10116 = ghostInput;
         view = (InfoView *)g;
-        view->m128 = 1;
+        view->hidden = 1;
         ghostEndFrame = ghostInput->m2104;
     }
     c = car;
@@ -566,10 +566,10 @@ void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
     progressLimit = car->raceProgress * 0.009765f - 10.0f;
     ctrl = s->m24;
     ri = g_raceInfoOwner;
-    ri->m216 = ctrl->m12 + ctrl->m16;
+    ri->carCount = ctrl->m12 + ctrl->m16;
     ri->phase = 0;
-    ri->m204 = ctrl->m32;
-    ri->m208 = ctrl->m28;
+    ri->sortedCars = ctrl->m32;
+    ri->allCars = ctrl->m28;
     g_racePhase = 0;
     director.Init(ctrl, ri->course, ghost >= 0, g_courseAreas.ringLength);
     ri = g_raceInfoOwner;
@@ -600,8 +600,8 @@ int CInfoTimeAttack::Step()
         fadeOut = 1;
     if (ghost >= 0 && ghostPlaying && frameCount == ghostEndFrame) {
         ghostPlaying = 0;
-        view->m128 = 1;
-        view->m76 = 0;
+        view->hidden = 1;
+        view->active = 0;
     }
     return r;
 }
@@ -675,10 +675,10 @@ void CInfoTimeAttack::Finish()
 void CInfoTimeAttack::StepInputProxy()
 {
     RaceInfo *ri = g_raceInfoOwner;
-    if (ri->m84 && ghost >= 0 && ghostPlaying && ri->clock >= 0)
-        view->m128 = 0;
+    if (ri->showGhost && ghost >= 0 && ghostPlaying && ri->clock >= 0)
+        view->hidden = 0;
     if (!replay && ghost >= 0 && !ghostPlaying)
-        view->m76 = 0;
+        view->active = 0;
     if (recording)
         _ZN17CPlayerInputProxy2DoEv(playerInput);
     if (ghostPlaying)
@@ -776,7 +776,7 @@ int CInfoTimeAttack::TimeAttackResultState()
     g_raceInfoOwner->clock += 50;
     lapKind = 0;
     if (replay == 0 && endFrame < 0) {
-        if (f_094254(g_radioInterface) == 1) {
+        if (HasFinishedPendingCondition(g_radioInterface) == 1) {
             endFrame = frameCount + 120;
             fadeOutFrame = frameCount + 60;
         } else if (finishFrame + 480 < frameCount) {
@@ -921,7 +921,7 @@ void CInfoTimeAttack::TimeAttackFinalLapsStep()
             if (finishFrame < 0)
                 finishFrame = frameCount + 120;
             if (endFrame < 0) {
-                if (f_094254(g_radioInterface) == 1) {
+                if (HasFinishedPendingCondition(g_radioInterface) == 1) {
                     endFrame = frameCount + 120;
                     fadeOutFrame = frameCount + 60;
                 } else if (finishFrame + 480 < frameCount) {
@@ -929,11 +929,11 @@ void CInfoTimeAttack::TimeAttackFinalLapsStep()
                     fadeOutFrame = frameCount + 60;
                 }
             }
-            if (ghost < 0 || g_raceInfoOwner->raceTime < g_raceInfoOwner->m76) {
-                g_raceInfoOwner->m80 = 1;
-                g_raceInfoOwner->m76 = g_raceInfoOwner->raceTime;
+            if (ghost < 0 || g_raceInfoOwner->raceTime < g_raceInfoOwner->courseRecord) {
+                g_raceInfoOwner->newRecord = 1;
+                g_raceInfoOwner->courseRecord = g_raceInfoOwner->raceTime;
             } else {
-                g_raceInfoOwner->m80 = 0;
+                g_raceInfoOwner->newRecord = 0;
             }
         }
         {

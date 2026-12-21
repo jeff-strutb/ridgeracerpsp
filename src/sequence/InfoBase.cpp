@@ -64,28 +64,28 @@ struct InfoCarState {
 
 /* The race information record (224 bytes). */
 struct RaceInfo {
-    InfoPair m0;
-    InfoPair2 m8;
-    float m16;
-    int seed;
-    int m24;
-    int m28;
-    int m32;
-    int m36;
+    InfoPair seq;
+    InfoPair2 course;
+    float sequenceNumber;
+    int replay;
+    int recordTime;
+    int recordLapTime;
+    int timeLeft;
+    int laps;
     int m40;
-    float m44;
-    int m48;
-    int m52;
-    int m56;
-    int m60;
+    float coursePos;
+    int clock;
+    int clockBase;
+    int phase;
+    int cars;
     int m64[8];
-    InfoCarState m96;
+    InfoCarState carState;
     int *lapBlock;
-    int m204;
-    int m208;
-    int m212;
-    int m216;
-    int m220;
+    int sortedCars;
+    int allCars;
+    int standing;
+    int carCount;
+    int cameraShot;
 };
 
 /* The race result record (240 bytes). Its base has a constructor that does nothing, so the
@@ -203,31 +203,31 @@ void RacePSP::CInfoBase::ResetInfo()
 
     if (g_raceInfoOwner == 0)
         return;
-    g_raceInfoOwner->m0 = InfoPair();
-    g_raceInfoOwner->m8 = InfoPair2();
-    g_raceInfoOwner->m16 = 0.0f;
-    g_raceInfoOwner->seed = 0;
-    g_raceInfoOwner->m24 = 0;
-    g_raceInfoOwner->m28 = 0;
-    g_raceInfoOwner->m32 = 0;
-    g_raceInfoOwner->m36 = 0;
-    g_raceInfoOwner->m44 = 0.0f;
-    g_raceInfoOwner->m48 = 0;
-    g_raceInfoOwner->m52 = 0;
-    g_raceInfoOwner->m56 = 0;
-    g_raceInfoOwner->m60 = 0;
+    g_raceInfoOwner->seq = InfoPair();
+    g_raceInfoOwner->course = InfoPair2();
+    g_raceInfoOwner->sequenceNumber = 0.0f;
+    g_raceInfoOwner->replay = 0;
+    g_raceInfoOwner->recordTime = 0;
+    g_raceInfoOwner->recordLapTime = 0;
+    g_raceInfoOwner->timeLeft = 0;
+    g_raceInfoOwner->laps = 0;
+    g_raceInfoOwner->coursePos = 0.0f;
+    g_raceInfoOwner->clock = 0;
+    g_raceInfoOwner->clockBase = 0;
+    g_raceInfoOwner->phase = 0;
+    g_raceInfoOwner->cars = 0;
     {
-        int *q = (int *)&g_raceInfoOwner->m96;
+        int *q = (int *)&g_raceInfoOwner->carState;
         for (i = 0; i < 26; i++)
             *q++ = 0;
     }
     if (g_raceInfoOwner->lapBlock)
         CInfoBase::ClearLapBlock();
-    g_raceInfoOwner->m204 = 0;
-    g_raceInfoOwner->m208 = 0;
-    g_raceInfoOwner->m212 = 0;
-    g_raceInfoOwner->m216 = 0;
-    g_raceInfoOwner->m220 = 0;
+    g_raceInfoOwner->sortedCars = 0;
+    g_raceInfoOwner->allCars = 0;
+    g_raceInfoOwner->standing = 0;
+    g_raceInfoOwner->carCount = 0;
+    g_raceInfoOwner->cameraShot = 0;
 }
 
 RaceResult g_raceResult;
@@ -319,7 +319,7 @@ void RacePSP::CInfoBase::StepInputProxy()
    WHAT IT DOES: Copies the player car's position, speed and orientation into the record. */
 void RacePSP::CInfoBase::CopyCarState()
 {
-    InfoCarState *s = &g_raceInfoOwner->m96;
+    InfoCarState *s = &g_raceInfoOwner->carState;
     InfoCar *c = s->car;
 
     s->m44 = c->m192;

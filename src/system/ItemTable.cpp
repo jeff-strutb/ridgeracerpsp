@@ -35,10 +35,10 @@ struct ItemVec {
     void Init(Item36 *p, int cnt)
     {
         first = p;
-        last = p + cnt;
+        last = first + cnt;
         n = cnt;
-        if (last < first)
-            for (Item36 *q = last; q != first; ++q) {
+        if (last < p)
+            for (Item36 *q = last; q != p; ++q) {
             }
     }
     Item36 *begin() { return first; }
@@ -111,7 +111,7 @@ struct ItemOwner {
     char p0[220];
     TableLookup *lookup;
     char p224[20];
-    int m244;
+    int rootClip;
     char p248[20];
     bool follow;
 };
@@ -138,17 +138,18 @@ struct ItemRecord {
     int count;
     int start;
 };
-extern "C" int f_15ab74(SwgFile *file, int kind, const char *name);
+extern "C" int SwgFindName(SwgFile *file, int kind, const char *name);
 
 struct NavInput {
     int p0;
     int dir;
 };
-extern int D_1d8470[];
+/* The link of an item each input direction follows. */
+extern "C" int g_linkOfDirection[];
 
 struct ItemSelector;
 typedef void (ItemSelector::*CommandHandler)(const Command *);
-extern CommandHandler D_1d8438[];
+extern "C" CommandHandler g_itemCommands[];
 
 struct ItemSelector {
     ItemOwner *owner;
@@ -159,19 +160,19 @@ struct ItemSelector {
     int current;
     int hot;
     int p36, p40;
-    int p44, p48, p52;
-    void f_15ff90(const Command *c);
-    void f_1602ec();
-    void f_1603a0();
-    void f_160250(HitQuery *q);
-    void f_1601c4(const Command *c);
-    void f_160000(const NavInput *in);
+    int cantPressName, cantPassName, noFocusName;
+    void RunCommand(const Command *c);
+    void PressHotItem();
+    void ReleaseHotItem();
+    void SelectItemAt(HitQuery *q);
+    void SelectItemById(const Command *c);
+    void MoveHotItem(const NavInput *in);
     ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemRecord *rec);
 };
 
-extern "C" EventTable *f_15c014(ItemOwner *o, int id);
-extern "C" int f_160980(EventTable *t, float x, float y);
-extern "C" void f_15c104(ItemOwner *o, int sound, int a, int b);
+extern "C" EventTable *FindObject(ItemOwner *o, int id) __asm__("_ZN3swg5Movie10FindObjectEv");
+extern "C" int WidgetContains(EventTable *t, float x, float y);
+extern "C" void CallFunction(ItemOwner *o, int name, int clip, int provider) __asm__("_ZN3swg5Movie12CallFunctionEv");
 extern "C" void SetHotItem(ItemSelector *s, int index);
 
 /* @implements 0x15fe18 us _Z14RefreshHotItemP12ItemSelector
@@ -215,27 +216,27 @@ void SetHotItem(ItemSelector *s, int index)
     }
 }
 
-/* @implements 0x15ff90 us _ZN12ItemSelector8f_15ff90EPK7Command
+/* @implements 0x15ff90 us _ZN12ItemSelector10RunCommandEPK7Command
    WHAT IT DOES: runs a command: the member function the command's first word picks from a table.
-   HOW: indexes the handler table (D_1d8438) by the command's op and calls the handler with the
+   HOW: indexes the handler table (g_itemCommands) by the command's op and calls the handler with the
    command when the table has one.
    WAITS: no
    entry: this, the command; exit: nothing */
-void ItemSelector::f_15ff90(const Command *c)
+void ItemSelector::RunCommand(const Command *c)
 {
-    CommandHandler h = D_1d8438[c->op];
+    CommandHandler h = g_itemCommands[c->op];
     if (h)
         (this->*h)(c);
 }
 
-/* @implements 0x1602ec us _ZN12ItemSelector8f_1602ecEv
+/* @implements 0x1602ec us _ZN12ItemSelector12PressHotItemEv
    WHAT IT DOES: acts on the current item's event table: when it is not marked, fires mask 0x100
    at it, else plays the selector's first sound.
    HOW: finds the current item's id (or -1), looks its table up through the owner and tests bit 1
    of the table's flags.
    WAITS: no
    entry: this; exit: nothing */
-void ItemSelector::f_1602ec()
+void ItemSelector::PressHotItem()
 {
     int id;
     if (hot == -1)
@@ -253,16 +254,16 @@ void ItemSelector::f_1602ec()
         FireEventTable(t, 0x100);
     else {
         ItemOwner *o = owner;
-        int h = o->m244;
-        f_15c104(o, p44, h, 0);
+        int h = o->rootClip;
+        CallFunction(o, cantPressName, h, 0);
     }
 }
 
-/* @implements 0x1603a0 us _ZN12ItemSelector8f_1603a0Ev
-   WHAT IT DOES: as f_1602ec with mask 0x200.
+/* @implements 0x1603a0 us _ZN12ItemSelector14ReleaseHotItemEv
+   WHAT IT DOES: as PressHotItem with mask 0x200.
    WAITS: no
    entry: this; exit: nothing */
-void ItemSelector::f_1603a0()
+void ItemSelector::ReleaseHotItem()
 {
     int id;
     if (hot == -1)
@@ -280,8 +281,8 @@ void ItemSelector::f_1603a0()
         FireEventTable(t, 0x200);
     else {
         ItemOwner *o = owner;
-        int h = o->m244;
-        f_15c104(o, p44, h, 0);
+        int h = o->rootClip;
+        CallFunction(o, cantPressName, h, 0);
     }
 }
 
@@ -296,21 +297,21 @@ struct HitTest {
     {
         if (q->taken)
             return false;
-        EventTable *t = f_15c014(owner, item.id);
-        if (!f_160980(t, x, y))
+        EventTable *t = FindObject(owner, item.id);
+        if (!WidgetContains(t, x, y))
             return false;
         q->taken = true;
         return true;
     }
 };
 
-/* @implements 0x160250 us _ZN12ItemSelector8f_160250EP8HitQuery
+/* @implements 0x160250 us _ZN12ItemSelector12SelectItemAtEP8HitQuery
    WHAT IT DOES: makes the item under a pointer the hot one.
    HOW: find_if over the items with a HitTest on the query's point, then SetHotItem with the
    index found, or -1.
    WAITS: no
    entry: this, the query; exit: nothing */
-void ItemSelector::f_160250(HitQuery *q)
+void ItemSelector::SelectItemAt(HitQuery *q)
 {
     Item36 *found = std::find_if(items.begin(), items.end(), HitTest(owner, q));
     if (found == items.end())
@@ -319,11 +320,11 @@ void ItemSelector::f_160250(HitQuery *q)
         SetHotItem(this, found - items.begin());
 }
 
-/* @implements 0x1601c4 us _ZN12ItemSelector8f_1601c4EPK7Command
+/* @implements 0x1601c4 us _ZN12ItemSelector14SelectItemByIdEPK7Command
    WHAT IT DOES: makes the item whose id the command names the hot one.
    WAITS: no
    entry: this, the command; exit: nothing */
-void ItemSelector::f_1601c4(const Command *c)
+void ItemSelector::SelectItemById(const Command *c)
 {
     int id = c->id;
     if (id == -1)
@@ -370,12 +371,12 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
     p4 = a;
     p8 = rec;
     items.Init((Item36 *)(file->base + rec->offset), rec->count);
-    p44 = f_15ab74(file, 5, "_CANTPRESSBUTTON");
-    p48 = f_15ab74(file, 5, "_CANTTHROUGHBUTTON");
-    p52 = f_15ab74(file, 5, "_NOFOCUSRULE");
+    cantPressName = SwgFindName(file, 5, "_CANTPRESSBUTTON");
+    cantPassName = SwgFindName(file, 5, "_CANTTHROUGHBUTTON");
+    noFocusName = SwgFindName(file, 5, "_NOFOCUSRULE");
 }
 
-/* @draft 0x160000 us _ZN12ItemSelector8f_160000EPK8NavInput
+/* @draft 0x160000 us _ZN12ItemSelector11MoveHotItemEPK8NavInput
    WHAT IT DOES: moves the hot item one step in the direction the input names: follows the
    current item's link in that direction, skipping items whose event table is of kind 8, and
    plays the sound of the link, of a blocked item (kind 4) or of running out of links.
@@ -388,53 +389,38 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
    base + offset adds and (it + 8k) + 4 for the link. The loop's re-entry block (it = first +
    l->next) is laid out before the sound calls here and after them in retail.
    entry: this, the input; exit: nothing */
-void ItemSelector::f_160000(const NavInput *in)
+void ItemSelector::MoveHotItem(const NavInput *in)
 {
-    int h = hot;
-    if (h == -1) {
-        h = current;
-        hot = h;
-        if (h == -1) {
-            hot = -1;
-            return;
-        }
+    int id = hot;
+    if (id == -1) {
+        id = current;
+        hot = id;
     }
-    Item36 *it = items.first + h;
-    EventTable *t = owner->lookup->Find(it->id);
-    if (!t) {
-        hot = -1;
-        return;
-    }
-    if (t->flags & 0xc) {
+    Item36 *it;
+    EventTable *t;
+    if (id == -1 || !(it = items.first + id, t = owner->lookup->Find(it->id)) || (t->flags & 0xc)) {
         hot = -1;
         return;
     }
     if (in->dir == 0)
         return;
-    int k = D_1d8470[in->dir - 1];
+    int k = g_linkOfDirection[in->dir - 1];
     it = items.first + hot;
     Link *l = &it->link[k];
     if (l->sound != -1)
-        f_15c104(owner, l->sound, owner->m244, 0);
-    for (;;) {
-        int n = l->next;
-        if (n == -1) {
-            f_15c104(owner, p52, owner->m244, 0);
-            return;
-        }
-        it = items.first + n;
+        CallFunction(owner, l->sound, owner->rootClip, 0);
+    while (l->next != -1) {
+        it = items.first + l->next;
         EventTable *u = owner->lookup->Find(it->id);
-        if (u) {
-            if (u->flags != 8) {
-                if (u->flags == 4) {
-                    f_15c104(owner, p48, owner->m244, 0);
-                    return;
-                }
+        if (u && u->flags != 8) {
+            if (u->flags != 4)
                 SetHotItem(this, l->next);
-                return;
-            }
+            else
+                CallFunction(owner, cantPassName, owner->rootClip, 0);
+            return;
         }
         it = items.first + l->next;
         l = &it->link[k];
     }
+    CallFunction(owner, noFocusName, owner->rootClip, 0);
 }

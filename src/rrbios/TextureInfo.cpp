@@ -287,20 +287,17 @@ CInfo *TextureInfoAdd(unsigned int id)
     CLinkList<CInfo> *l = &g_textureInfoStore;
     InfoNode *n = l->Insert(l->m_used.next, tmp);
     CInfo *p = &n->data;
-    CInfo *r = 0;
     if (!g->m_table.Insert(id, p)) {
         l->Erase(n);
-    } else {
-        if (p) {
-            p->clutList = 0;
-            p->clutCall = 0;
-            p->texList = 0;
-            p->clutData = 0;
-            p->image = 0;
-        }
-        r = p;
+    } else if (p) {
+        p->clutList = 0;
+        p->clutCall = 0;
+        p->texList = 0;
+        p->clutData = 0;
+        p->image = 0;
+        return p;
     }
-    return r;
+    return 0;
 }
 
 /* @implements 0x023588 us _Z17TextureInfoRemovej

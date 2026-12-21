@@ -1,8 +1,8 @@
 /* The race sequence's common part (retail 0x0ea8b4 to 0x0ec254): the state every race sequence
    (normal circuit, time attack, network) shares. It records the race's car list and number,
    reads the sequence number from the race table, registers every car with the race's car
-   manager (D_27eca4) and its fade, sets up the small race texture, and steps the per-frame
-   draw of the race view and the two blinking flags (D_27ecb1, D_27ecb2) that drive the 2D
+   manager (g_carManager) and its fade, sets up the small race texture, and steps the per-frame
+   draw of the race view and the two blinking flags (g_overlayHideMode, g_overlayPeek) that drive the 2D
    overlay's blink. */
 
 #include <string.h>
@@ -27,10 +27,10 @@ struct View;
 /* The fade sequence (FadeSequence.cpp). */
 class CFadeSequence {
 public:
-    void f_0ff798();
-    void f_0ff7f0();
-    unsigned int *f_0ff81c(View *v, unsigned int *p);
-    void f_0ffa44();
+    void Begin();
+    void Step();
+    unsigned int *Draw(View *v, unsigned int *p);
+    void End();
     void Set(int s, float level)
     {
         m8 = m4;
@@ -44,21 +44,21 @@ public:
     float m12;
     float m16;
 };
-extern CFadeSequence D_27f100;
+extern "C" CFadeSequence g_fadeSequence;
 
 /* The race's car manager (its own object file, 0x0ca814..). */
 class CCarManager {
 public:
-    void f_0ca814(int n);
-    void f_0ca98c();
-    void f_0caa5c(int i, void *a, int kind, void *b);
+    void Allocate(int n) __asm__("CarListAllocate");
+    void Free() __asm__("CarListFree");
+    void Set(int i, void *a, int kind, void *b) __asm__("CarListSet");
     void f_0caab4(View *view);
     void f_0cac40();
     unsigned int *f_0cac88(int flags, View *view, unsigned int *dl);
     unsigned int *f_0cb114(View *view, unsigned int *dl);
     unsigned int *f_0cb2ac(int flags, View *view, unsigned int *dl);
 };
-extern CCarManager D_27eca4;
+extern "C" CCarManager g_carManager;
 
 /* The 2D overlay of the race (Race2DBase.cpp). */
 class CRace2DBase {
@@ -86,9 +86,9 @@ extern CTable D_2407d0;
 extern unsigned char g_cellValue[];
 extern const int D_1a2120;
 struct RaceInfo {
-    char *m0;
+    char *sequence;
     char m4[16];
-    int m20;
+    int replay;
 };
 extern RaceInfo *g_raceInfo;
 
@@ -119,27 +119,27 @@ struct CarList {
     char **cars;
 };
 
-unsigned int f_021e08(void);
-void *f_023038(unsigned int fmt, int w, int h, unsigned int ofs, int id);
-int f_023250(int id);
+unsigned int GetDepthBufferOffset(void);
+void *AddVramTexture(unsigned int fmt, int w, int h, unsigned int ofs, int id);
+extern "C" int ReleaseTexture(int id);
 
-extern int D_1d5a90;
-extern int D_27ec84;
-extern int D_27ec88;
-extern int D_27ec90;
+extern "C" int g_defaultLens;
+extern "C" int g_secondViewInUse;
+extern "C" int g_raceMirrored;
+extern "C" int g_showRivalNames;
 extern void *D_27eca0;
 extern int D_27ecb4;
-extern int D_27ecbc;
-extern int D_27ecc0;
-extern int D_27ecc4;
-extern int D_27ecc8;
-extern signed char D_27ecb0;
-extern signed char D_27ecb1;
-extern signed char D_27ecb2;
-extern unsigned char D_27ecb3;
+extern "C" int g_raceTextureFormat;
+extern "C" int g_raceTextureId;
+extern "C" int g_raceTextureOffset;
+extern "C" int g_raceTextureDepth;
+extern "C" signed char g_viewsStepped;
+extern "C" signed char g_overlayHideMode;
+extern "C" signed char g_overlayPeek;
+extern "C" unsigned char g_overlayPeekFrames;
 
-void f_0eb3a4(void);
-void f_0eb41c(void);
+void SetUpRaceTexture(void);
+void ReleaseRaceTexture(void);
 
 /* The course lighting the map manager holds (at +12512), as in RcoViewer.cpp. */
 struct LightSetup {
@@ -152,12 +152,12 @@ struct LightSetup {
     char p92[20];
     float c4[3];
     char p124[20];
-    float m144;
+    float specularPower;
     float m148;
     char p152[80];
-    int m232;
-    float m236;
-    float m240;
+    int fogColour;
+    float fogNear;
+    float fogFar;
     char p244[248];
     int m492;
     float m496;
@@ -194,14 +194,14 @@ struct View {
     char m528[80];
     float m608, m612, m616; /* camera angles */
     char m620[40];
-    int m660;
+    int cameraMode;
     int m664;
-    int m668;
-    int m672;
+    int lens;
+    int firstPerson;
     char m676[12];
     float m688, m692, m696; /* camera target */
     char m700[4];
-    float m704;
+    float coursePos;
     char m708[40];
 
     /* The picture size settings for a w by h picture centred at (ox, oy). */
@@ -219,11 +219,11 @@ struct View {
 /* The race effects (RaceEffects.cpp). */
 class CRaceEffects {
 public:
-    void f_031c40(View *view);
-    void f_031c04();
-    void f_031cbc(View *view);
+    void DrawSkidMarks(View *view);
+    void StepFrame();
+    void DrawView(View *view);
 };
-extern CRaceEffects D_2402e0;
+extern "C" CRaceEffects g_raceEffects;
 
 /* The car job controller (CarJobCtrl.cpp). */
 struct Vec4 {
@@ -283,12 +283,12 @@ struct RaceCar {
     float m148;
     float m152;
     char m156[1792 - 156];
-    float m1792;
+    float fadeLevel;
     int m1796;
     char m1800[2100 - 1800];
     float m2100;
     char m2104[4];
-    int m2108;
+    int fadeState;
     char m2112[16];
     Vec4 m2128;
     float m2144;
@@ -301,7 +301,7 @@ struct RaceCar {
 };
 class CCarJobCtrl {
 public:
-    RaceCar *f_03b518(int i);
+    RaceCar *GetMyCar(int i) __asm__("_ZN14CCarJobCtrlPSP8GetMyCarEi");
     char m0[12];
     int nplayers;
     int nrivals;
@@ -332,13 +332,13 @@ void f_100f78(RaceCar *c, int idx, unsigned int col, int all);
 
 
 
-unsigned int *f_0216d8(void);
-void f_0216e8(unsigned int *p);
-void f_118380(float a);
-void f_1184d8(int a);
-void f_1185dc(int light, int what, int color);
-void f_118428(int light, int what, int n, const float *v);
-void f_116898(int a);
+unsigned int *NextCallListStart(void);
+void CloseCallList(unsigned int *p);
+extern "C" void GuSpecular(float power);
+extern "C" void GuLightMode(int mode);
+extern "C" void GuLightColor(int light, int what, int color);
+extern "C" void GuLight(int light, int type, int parts, const float *v);
+extern "C" void GuDisable(int state);
 extern "C" void GuFog(int a, float b, float c);
 
 /* The camera and matrix helpers (Transform.cpp and others). */
@@ -390,14 +390,14 @@ static inline void Camera(View *v, Matrix *m)
 struct Pos16 {
     unsigned short x, y, z;
 };
-void f_022020(unsigned short depth);
-unsigned int *f_02202c(int flags, unsigned int *p);
-void f_02231c(const Pos16 *v, unsigned int color);
-unsigned int *f_0cc438(View *v, unsigned int *p);
+void SetClearDepth(unsigned short depth);
+unsigned int *WriteClearCommands(int flags, unsigned int *p);
+void DrawRect2D(const Pos16 *v, unsigned int color);
+unsigned int *PutCameraViewport(View *v, unsigned int *p) __asm__("_ZN5CView11PutViewport");
 float TanRational(float x);
-void f_02b848(float a);
-unsigned int *f_021798(int psm, unsigned int width, int height, unsigned int fbp, void *zbp);
-void f_021880(unsigned int *p);
+void SetClipPush(float a);
+unsigned int *WriteSetTarget(int psm, unsigned int width, int height, unsigned int fbp, void *zbp);
+void WriteResetTarget(unsigned int *p);
 
 /* The sub screen's frame: its size and position and its depth. */
 struct SubScreen {
@@ -426,13 +426,13 @@ struct MapScissor {
     unsigned int m20;
     unsigned int m24;
 };
-unsigned int *f_0cc584(View *view, unsigned int *p);
+unsigned int *PutView(View *view, unsigned int *p) __asm__("_ZN5CView3Put");
 extern "C" unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
-extern "C" int f_0ea8a8(void);
-void f_0eb440(View *v2, View *v, int a);
-void f_0eb6b8(View *v, RaceCar *car);
+extern "C" int SecondViewInUse(void);
+void DrawSubScreen(View *v2, View *v, int a);
+void DrawRaceTexture(View *v, RaceCar *car);
 
-/* @draft 0x0ea8b4 us f_0ea8b4
+/* @draft 0x0ea8b4 us _Z9StepViewsiP4ViewS0_i
    WHAT IT DOES: Steps the race views for a frame. Unless the game is paused it steps the
    course lighting's frame counter and time. Records whether the second view is in use and
    whether the first one is the main view; when the race is the second one both views get
@@ -448,15 +448,15 @@ void f_0eb6b8(View *v, RaceCar *car);
    set in the prologue and the second test is a bnezl. A map pointer declared at the top
    made the full address a saved register (worse). The tail differences follow from the
    blink-mode branches' layout. */
-void f_0ea8b4(int a, View *v, View *v2, int n)
+void StepViews(int a, View *v, View *v2, int n)
 {
     if (!g_mainLoopJob->Paused()) {
         g_mapManager.light.m492++;
         g_mapManager.light.m496 += 1.0f;
     }
-    D_27ec84 = v2->m660 != -1;
-    D_1d5a90 = v->m668 == 0;
-    if (D_27ec88) {
+    g_secondViewInUse = v2->cameraMode != -1;
+    g_defaultLens = v->lens == 0;
+    if (g_raceMirrored) {
         D_23ff04 = 1;
         v2->m500 = -1;
         v->m500 = -1;
@@ -465,41 +465,41 @@ void f_0ea8b4(int a, View *v, View *v2, int n)
         D_23ff04 = 0;
     }
     Matrix m;
-    if (f_0ea8a8() && v2) {
+    if (SecondViewInUse() && v2) {
         Camera(v2, &m);
         MapManager6Update(&g_mapManager, 1, v2);
     }
     MapMgr *mm = &g_mapManager;
     Camera(v, &m);
-    D_27eca4.f_0caab4(v);
-    f_0da098(&mm->light, v->m704, mm->m12248);
+    g_carManager.f_0caab4(v);
+    f_0da098(&mm->light, v->coursePos, mm->m12248);
     MapManager6Update(mm, 0, v);
-    D_27f100.f_0ff7f0();
-    D_2402e0.f_031c04();
+    g_fadeSequence.Step();
+    g_raceEffects.StepFrame();
     int btn = g_padReader.m0;
     if (g_padReader.m8 & 1) {
-        if (g_raceInfo->m20) {
-            D_27ecb1 = (D_27ecb1 + 1) % 2;
-        } else if (D_1d5a90) {
-            D_27ecb1 = (D_27ecb1 + 1) % 3;
+        if (g_raceInfo->replay) {
+            g_overlayHideMode = (g_overlayHideMode + 1) % 2;
+        } else if (g_defaultLens) {
+            g_overlayHideMode = (g_overlayHideMode + 1) % 3;
         } else {
-            if (D_27ecb1 > 1)
-                D_27ecb1 = 1;
-            D_27ecb1 = (D_27ecb1 + 1) % 2;
+            if (g_overlayHideMode > 1)
+                g_overlayHideMode = 1;
+            g_overlayHideMode = (g_overlayHideMode + 1) % 2;
         }
     }
-    if ((btn & 0xe0) == 0x40 && D_27ecb1) {
-        if (D_27ecb3 > 20) {
-            D_27ecb2 = 1;
+    if ((btn & 0xe0) == 0x40 && g_overlayHideMode) {
+        if (g_overlayPeekFrames > 20) {
+            g_overlayPeek = 1;
         } else {
-            D_27ecb3++;
-            D_27ecb2 = 0;
+            g_overlayPeekFrames++;
+            g_overlayPeek = 0;
         }
     } else {
-        D_27ecb2 = 0;
-        D_27ecb3 = 0;
+        g_overlayPeek = 0;
+        g_overlayPeekFrames = 0;
     }
-    D_27ecb0 = 1;
+    g_viewsStepped = 1;
 }
 
 /* @implements 0x0eac84 us f_0eac84
@@ -515,14 +515,14 @@ void f_0eac8c(void)
 {
 }
 
-/* @implements 0x0eac94 us f_0eac94
+/* @implements 0x0eac94 us _Z14GetRaceTexturev
    WHAT IT DOES: Returns the id of the race's small texture. */
-int f_0eac94(void)
+int GetRaceTexture(void)
 {
-    return D_27ecc0;
+    return g_raceTextureId;
 }
 
-/* @draft 0x0eaca0 us f_0eaca0
+/* @draft 0x0eaca0 us _Z17BeginRaceSequenceP7CarListiPv
    WHAT IT DOES: Starts a race sequence: records the car list's number and the sequence
    object, starts the fade, sets up the race texture, reads the race's sequence number from the
    race table (type 3 is flagged), copies every car into the race's car records, registers the
@@ -533,22 +533,22 @@ int f_0eac94(void)
    load is scheduled after the lookup result's move, and in the car loop retail fills the
    f_0caa5c slot with the manager's address and steps the counter late; here the slot is a
    nop (+4 bytes). */
-void f_0eaca0(CarList *list, int number, void *seq)
+void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     D_27ecb4 = number;
-    D_27ec84 = 1;
+    g_secondViewInUse = 1;
     D_27eca0 = seq;
-    D_1d5a90 = 1;
-    D_27ec88 = number;
-    D_27f100.f_0ff798();
-    f_0eb3a4();
-    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->m0, 0, 0);
+    g_defaultLens = 1;
+    g_raceMirrored = number;
+    g_fadeSequence.Begin();
+    SetUpRaceTexture();
+    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
     int size = D_1a2120;
     memcpy(g_cellValue, f, size);
-    D_27ec90 = g_cellValue[0] == 3;
+    g_showRivalNames = g_cellValue[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         D_24031c->slot[j].car = list->cars[j];
-    D_27eca4.f_0ca814(list->nplayers + list->nrivals);
+    g_carManager.Allocate(list->nplayers + list->nrivals);
     for (int i = 0; i < list->nplayers + list->nrivals; i++) {
         RaceCar *car = (RaceCar *)list->cars[i];
         CCarModel *model = &car->model;
@@ -559,25 +559,25 @@ void f_0eaca0(CarList *list, int number, void *seq)
             if (t != 0x1001)
                 kind = t == 0x8001 ? 2 : 1;
         }
-        D_27eca4.f_0caa5c(i, model, kind, car->m110);
+        g_carManager.Set(i, model, kind, car->m110);
     }
-    D_27ecb0 = 0;
-    D_27ecb1 = 0;
-    D_27ecb2 = 0;
-    D_27ecb3 = 0;
+    g_viewsStepped = 0;
+    g_overlayHideMode = 0;
+    g_overlayPeek = 0;
+    g_overlayPeekFrames = 0;
 }
 
-/* @implements 0x0eae7c us f_0eae7c
+/* @implements 0x0eae7c us _Z15EndRaceSequencev
    WHAT IT DOES: Ends a race sequence: ends the fade, releases the car manager's cars and the
    race texture. */
-void f_0eae7c(void)
+void EndRaceSequence(void)
 {
-    D_27f100.f_0ffa44();
-    D_27eca4.f_0ca98c();
-    f_0eb41c();
+    g_fadeSequence.End();
+    g_carManager.Free();
+    ReleaseRaceTexture();
 }
 
-/* @draft 0x0eaeb0 us f_0eaeb0
+/* @draft 0x0eaeb0 us _Z12DrawRaceCarsiP4ViewP11CCarJobCtrlP7RaceCar
    WHAT IT DOES: Sets the cars up for the view's draw: every car's model is stepped from the
    car (a hidden car without its matrices); a shown car is lit by the course light at its
    position, its light colour's alpha faded by its damage level, its light colours,
@@ -594,7 +594,7 @@ void f_0eae7c(void)
    colour array) where retail has it at sp+64 before the array; a byte-struct colour made the
    copies bytewise (worse). The shadow flag and the car's kind bit load narrow to lbu where
    retail keeps lw. */
-void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
+void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
 {
     for (int i = 0; i < ctrl->nplayers + ctrl->nrivals; i++) {
         RaceCar *car = (RaceCar *)ctrl->cars[i];
@@ -620,7 +620,7 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             }
             ModelLight *ml = &model->light;
             ml->col = col.w;
-            model->f_01f234(f_0eac94());
+            model->f_01f234(GetRaceTexture());
             MapLight *l = &D_23ffc0;
             for (int k = 0; k < 2; k++) {
                 ml->c1[k] = l->c1[k].w;
@@ -633,7 +633,7 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                 dd->y = sd->y;
             }
             ml->SetShadow(l->m128);
-            if (D_27ecb0) {
+            if (g_viewsStepped) {
                 Col c[4];
                 c[1] = D_23ffc0.C0(1);
                 c[0] = D_23ffc0.C0(0);
@@ -649,15 +649,15 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                 if (b > 255)
                     b = 255;
                 int all = 1;
-                if (D_1d5a90)
+                if (g_defaultLens)
                     all = car->IsSecondKind();
                 f_100f78(car, i, b << 16 | g << 8 | r, all);
             }
         }
     }
-    D_27eca4.f_0cac40();
-    D_2402e0.f_031c40(v);
-    unsigned int *p = f_0216d8();
+    g_carManager.f_0cac40();
+    g_raceEffects.DrawSkidMarks(v);
+    unsigned int *p = NextCallListStart();
     *p++ = 0x5d0000ff;
     *p++ = 0x5c000000;
     *p++ = 0x17000001;
@@ -665,38 +665,38 @@ void f_0eaeb0(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
     *p++ = 0x1b000000;
     *p++ = 0x1f000001;
     int flags;
-    if (g_raceInfo->m20) {
+    if (g_raceInfo->replay) {
         flags = 0;
-        if (v->m672)
-            flags = v->m668 ? 2 : 7;
+        if (v->firstPerson)
+            flags = v->lens ? 2 : 7;
     } else {
-        flags = !D_1d5a90 ? 2 : 7;
+        flags = !g_defaultLens ? 2 : 7;
     }
-    p = D_27eca4.f_0cac88(flags, v, p);
-    if (D_27ec90)
-        p = D_27eca4.f_0cb2ac(flags, v, p);
-    f_0216e8(p);
+    p = g_carManager.f_0cac88(flags, v, p);
+    if (g_showRivalNames)
+        p = g_carManager.f_0cb2ac(flags, v, p);
+    CloseCallList(p);
 }
 
-/* @implements 0x0eb3a4 us f_0eb3a4
+/* @implements 0x0eb3a4 us _Z16SetUpRaceTexturev
    WHAT IT DOES: Sets up the race's small 64x64 texture in video memory at 0x1fe000. */
-void f_0eb3a4(void)
+void SetUpRaceTexture(void)
 {
-    D_27ecbc = 0;
-    D_27ecc0 = 0x0a000200;
-    D_27ecc4 = 0x1fe000;
-    D_27ecc8 = f_021e08();
-    f_023038(D_27ecbc, 64, 64, D_27ecc4, D_27ecc0);
+    g_raceTextureFormat = 0;
+    g_raceTextureId = 0x0a000200;
+    g_raceTextureOffset = 0x1fe000;
+    g_raceTextureDepth = GetDepthBufferOffset();
+    AddVramTexture(g_raceTextureFormat, 64, 64, g_raceTextureOffset, g_raceTextureId);
 }
 
-/* @implements 0x0eb41c us f_0eb41c
+/* @implements 0x0eb41c us _Z18ReleaseRaceTexturev
    WHAT IT DOES: Releases the race's small texture. */
-void f_0eb41c(void)
+void ReleaseRaceTexture(void)
 {
-    f_023250(f_0eac94());
+    ReleaseTexture(GetRaceTexture());
 }
 
-/* @draft 0x0eb6b8 us f_0eb6b8
+/* @draft 0x0eb6b8 us _Z15DrawRaceTextureP4ViewP7RaceCar
    WHAT IT DOES: Draws the small race texture (the rear view): a copy of the view gets the
    sub screen's lens (angle in degrees, near and far scaled by 1000), a 64x64 picture
    (mirrored when the race is the second one) centred at (1840, 1944), the car's position
@@ -708,21 +708,21 @@ void f_0eb41c(void)
    rebuilds its address at each use (the source names D_23fefc directly; the pointer local
    here takes a saved register and shifts s1/s2), and the screen setup's stores and the
    angle copies are scheduled in another order. */
-void f_0eb6b8(View *v, RaceCar *car)
+void DrawRaceTexture(View *v, RaceCar *car)
 {
     View lv = *v;
     lv.m484 = 1.0f;
     float fov = D_23fefc.fov / 180.0f * 3.14159f * 0.5f;
     lv.m480 = fov;
     lv.m496 = 1.0f / TanRational(fov);
-    if (D_27ec88)
+    if (g_raceMirrored)
         lv.SetScreen(-64, 64, 0.5f, 1840, 1944);
     else
         lv.SetScreen(64, 64, 0.5f, 1840, 1944);
     lv.m488 = D_23fefc.m68 * 1000.0f;
     lv.m492 = D_23fefc.m72 * 1000.0f;
-    f_02b848(D_23fefc.m76);
-    if (!D_1d5a90) {
+    SetClipPush(D_23fefc.m76);
+    if (!g_defaultLens) {
         lv.m0 = car->m144;
         lv.m4 = car->m148;
         lv.m8 = car->m152;
@@ -739,20 +739,20 @@ void f_0eb6b8(View *v, RaceCar *car)
     lv.m696 = lv.m8;
     Matrix m;
     Camera(&lv, &m);
-    unsigned int *p = f_021798(D_27ecbc, 64, 64, D_27ecc4, (void *)D_27ecc8);
+    unsigned int *p = WriteSetTarget(g_raceTextureFormat, 64, 64, g_raceTextureOffset, (void *)g_raceTextureDepth);
     *p++ = 0x9b000001;
     *p++ = 0x18000000;
     *p++ = 0x19000000;
     *p++ = 0x1a000000;
     *p++ = 0x1b000000;
-    p = f_0cc584(&lv, p);
-    f_022020(0);
-    p = f_02202c(4, p);
+    p = PutView(&lv, p);
+    SetClearDepth(0);
+    p = WriteClearCommands(4, p);
     MapMgr *mm = &g_mapManager;
     MapManager6Update(mm, 2, &lv);
     p = MapManager4Draw(mm, 2, &lv, p);
-    p = f_02202c(4, p);
-    f_021880(p);
+    p = WriteClearCommands(4, p);
+    WriteResetTarget(p);
 }
 
 /* A colour from three floats in 0..1 as packed bytes (red lowest). */
@@ -761,7 +761,7 @@ static inline int Pack(const float *c)
     return (int)(c[0] * 255.0f) | (int)(c[1] * 255.0f) << 8 | (int)(c[2] * 255.0f) << 16;
 }
 
-/* @draft 0x0eb440 us f_0eb440
+/* @draft 0x0eb440 us _Z13DrawSubScreenP4ViewS0_i
    WHAT IT DOES: Draws the sub screen (the second view) in its frame: a border rectangle in
    the border colour around the frame (centred on x 240), then the frame's scissor and the
    map's scissor words, the depth, the second view, the map's pass 1 and the cars' sub
@@ -773,7 +773,7 @@ static inline int Pack(const float *c)
    retail loads the frame's width, y and height before the first store; here the store comes
    first (reusing the first part's locals there kept them live in saved registers, worse;
    separate locals for the second part are the next thing to try). */
-void f_0eb440(View *v2, View *v, int unused)
+void DrawSubScreen(View *v2, View *v, int unused)
 {
     SubScreen *f = &D_23fefc;
     unsigned int cmd = 0x9b000000;
@@ -783,8 +783,8 @@ void f_0eb440(View *v2, View *v, int unused)
     int w = f->w;
     int y = f->y;
     int h = f->h;
-    f_116898(1);
-    f_116898(4);
+    GuDisable(1);
+    GuDisable(4);
     unsigned int col = D_27ec9c << 16 | D_27ec98 << 8 | D_27ec94 | 0xff000000;
     int b = D_1d5a94;
     int x0 = cx - w / 2;
@@ -797,9 +797,9 @@ void f_0eb440(View *v2, View *v, int unused)
     r[1].y = b + y1 + 1;
     r[0].z = 0;
     r[1].z = 0;
-    f_02231c(r, col);
+    DrawRect2D(r, col);
     EndCallList();
-    unsigned int *p = f_0216d8();
+    unsigned int *p = NextCallListStart();
     int width = f->w;
     int top = f->y;
     int height = f->h;
@@ -811,21 +811,21 @@ void f_0eb440(View *v2, View *v, int unused)
     *p++ = ms->m24;
     *p++ = ms->m16;
     *p++ = ms->m20;
-    f_022020(f->depth);
-    p = f_02202c(5, p);
-    f_022020(0);
-    p = f_0cc584(v2, p);
+    SetClearDepth(f->depth);
+    p = WriteClearCommands(5, p);
+    SetClearDepth(0);
+    p = PutView(v2, p);
     p = MapManager4Draw(mm, 1, v2, p);
-    *p++ = (D_27ec88 != 0) | cmd;
-    p = D_27eca4.f_0cb114(v2, p);
-    *p++ = (D_27ec88 == 0) | cmd;
+    *p++ = (g_raceMirrored != 0) | cmd;
+    p = g_carManager.f_0cb114(v2, p);
+    *p++ = (g_raceMirrored == 0) | cmd;
     *p++ = 0xd4000000;
     *p++ = 0xd50441e0;
-    p = f_0cc438(v, p);
-    f_0216e8(p);
+    p = PutCameraViewport(v, p);
+    CloseCallList(p);
 }
 
-/* @implements 0x0eba3c us f_0eba3c
+/* @implements 0x0eba3c us _Z12DrawRaceViewiP4ViewS0_P11CCarJobCtrlP7RaceCar
    WHAT IT DOES: Draws the race view of one player for a frame (the car is looked up from the
    car controller when none is given): steps the view with the car, then twice (the map's
    pass 0, then after the view's own draw its pass 4) sets the graphics engine's three lights
@@ -837,14 +837,14 @@ void f_0eb440(View *v2, View *v, int unused)
    Each pass's display list pointer is its own variable (one shared variable is allocated to
    a2, the fade pass's register, instead of a1).
    The second pass reads the two fog floats into locals before the call: ls is dead after that
-   call, and with the three loads written as call arguments the m240 load (the last use of ls)
-   was issued first by sched1's register weight; reading m236 and m240 first leaves the integer
-   m232 load as the last use, as in retail (-da 22.sched). */
-void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
+   call, and with the three loads written as call arguments the fogFar load (the last use of ls)
+   was issued first by sched1's register weight; reading fogNear and fogFar first leaves the integer
+   fogColour load as the last use, as in retail (-da 22.sched). */
+void DrawRaceView(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
 {
     if (!car)
-        car = ctrl->f_03b518(a);
-    f_0eb6b8(v, car);
+        car = ctrl->GetMyCar(a);
+    DrawRaceTexture(v, car);
     BeginCallList();
     MapMgr *mm = &g_mapManager;
     LightSetup *ls = &mm->light;
@@ -852,93 +852,93 @@ void f_0eba3c(int a, View *v, View *v2, CCarJobCtrl *ctrl, RaceCar *car)
     float *dir = ls->dir;
     float *c1 = ls->c1;
     float *c2 = ls->c2;
-    f_118380(ls->m144);
-    f_1184d8(1);
-    f_1185dc(0, 1, 0);
-    f_1185dc(0, 2, 0);
-    f_1185dc(0, 4, Pack(c4));
-    f_118428(0, 0, 6, dir);
-    f_1185dc(1, 1, Pack(c1));
-    f_1185dc(1, 2, Pack(c2));
-    f_1185dc(1, 4, 0);
-    f_118428(1, 0, 2, dir);
-    f_1185dc(2, 1, Pack(c1));
-    f_1185dc(2, 2, Pack(c2));
-    f_1185dc(2, 4, Pack(c4));
-    f_118428(2, 0, 6, dir);
-    f_116898(11);
-    f_116898(12);
-    f_116898(13);
-    f_116898(14);
-    GuFog(ls->m232, ls->m236, ls->m240);
+    GuSpecular(ls->specularPower);
+    GuLightMode(1);
+    GuLightColor(0, 1, 0);
+    GuLightColor(0, 2, 0);
+    GuLightColor(0, 4, Pack(c4));
+    GuLight(0, 0, 6, dir);
+    GuLightColor(1, 1, Pack(c1));
+    GuLightColor(1, 2, Pack(c2));
+    GuLightColor(1, 4, 0);
+    GuLight(1, 0, 2, dir);
+    GuLightColor(2, 1, Pack(c1));
+    GuLightColor(2, 2, Pack(c2));
+    GuLightColor(2, 4, Pack(c4));
+    GuLight(2, 0, 6, dir);
+    GuDisable(11);
+    GuDisable(12);
+    GuDisable(13);
+    GuDisable(14);
+    GuFog(ls->fogColour, ls->fogNear, ls->fogFar);
     EndCallList();
-    unsigned int *p = f_0216d8();
-    p = f_0cc584(v, p);
+    unsigned int *p = NextCallListStart();
+    p = PutView(v, p);
     p = MapManager4Draw(mm, 0, v, p);
-    if (D_27ec88)
+    if (g_raceMirrored)
         *p++ = 0x9b000000;
-    f_0216e8(p);
+    CloseCallList(p);
 
-    f_0eaeb0(a, v, ctrl, car);
+    DrawRaceCars(a, v, ctrl, car);
 
     BeginCallList();
-    f_118380(ls->m144);
-    f_1184d8(1);
-    f_1185dc(0, 1, 0);
-    f_1185dc(0, 2, 0);
-    f_1185dc(0, 4, Pack(c4));
-    f_118428(0, 0, 6, dir);
-    f_1185dc(1, 1, Pack(c1));
-    f_1185dc(1, 2, Pack(c2));
-    f_1185dc(1, 4, 0);
-    f_118428(1, 0, 2, dir);
-    f_1185dc(2, 1, Pack(c1));
-    f_1185dc(2, 2, Pack(c2));
-    f_1185dc(2, 4, Pack(c4));
-    f_118428(2, 0, 6, dir);
-    f_116898(11);
-    f_116898(12);
-    f_116898(13);
-    f_116898(14);
-    float fogNear = ls->m236;
-    float fogFar = ls->m240;
-    GuFog(ls->m232, fogNear, fogFar);
+    GuSpecular(ls->specularPower);
+    GuLightMode(1);
+    GuLightColor(0, 1, 0);
+    GuLightColor(0, 2, 0);
+    GuLightColor(0, 4, Pack(c4));
+    GuLight(0, 0, 6, dir);
+    GuLightColor(1, 1, Pack(c1));
+    GuLightColor(1, 2, Pack(c2));
+    GuLightColor(1, 4, 0);
+    GuLight(1, 0, 2, dir);
+    GuLightColor(2, 1, Pack(c1));
+    GuLightColor(2, 2, Pack(c2));
+    GuLightColor(2, 4, Pack(c4));
+    GuLight(2, 0, 6, dir);
+    GuDisable(11);
+    GuDisable(12);
+    GuDisable(13);
+    GuDisable(14);
+    float fogNear = ls->fogNear;
+    float fogFar = ls->fogFar;
+    GuFog(ls->fogColour, fogNear, fogFar);
     EndCallList();
-    unsigned int *q = f_0216d8();
-    q = f_0cc584(v, q);
+    unsigned int *q = NextCallListStart();
+    q = PutView(v, q);
     q = MapManager4Draw(mm, 4, v, q);
-    if (D_27ec88)
+    if (g_raceMirrored)
         *q++ = 0x9b000000;
-    f_0216e8(q);
+    CloseCallList(q);
 
-    if (v->m660 != 0x20003)
-        D_2402e0.f_031cbc(v);
-    if (f_0ea8a8() && ((D_1d5a90 != 0) & (v2 != 0))) {
-        if (D_27ecb1 != 2)
-            f_0eb440(v2, v, 0);
+    if (v->cameraMode != 0x20003)
+        g_raceEffects.DrawView(v);
+    if (SecondViewInUse() && ((g_defaultLens != 0) & (v2 != 0))) {
+        if (g_overlayHideMode != 2)
+            DrawSubScreen(v2, v, 0);
     }
-    if (g_raceInfo->m20)
-        D_27f100.Set(0, 0.0f);
+    if (g_raceInfo->replay)
+        g_fadeSequence.Set(0, 0.0f);
     else
-        D_27f100.Set(car->m2108, car->m1792);
-    unsigned int *r = f_0216d8();
-    r = D_27f100.f_0ff81c(v, r);
-    if (D_27ec88) {
+        g_fadeSequence.Set(car->fadeState, car->fadeLevel);
+    unsigned int *r = NextCallListStart();
+    r = g_fadeSequence.Draw(v, r);
+    if (g_raceMirrored) {
         *r++ = 0x9b000001;
         r = PutViewport(2048, 2048, 480, 272, r);
     } else {
         *r++ = 0x9b000000;
     }
-    f_0216e8(r);
-    D_27ecb0 = 0;
+    CloseCallList(r);
+    g_viewsStepped = 0;
 }
 
-/* @implements 0x0ec1cc us f_0ec1cc
+/* @implements 0x0ec1cc us _Z15DrawRaceOverlayv
    WHAT IT DOES: Draws the race's 2D overlay: its first pass always, its second pass unless
    the game is running normally with the blink on and its second flag off. */
-void f_0ec1cc(void)
+void DrawRaceOverlay(void)
 {
     g_currentOverlay->v4();
-    if (g_mainLoopJob->pauseMenuOpen || g_mainLoopJob->paused || !D_27ecb1 || D_27ecb2)
+    if (g_mainLoopJob->pauseMenuOpen || g_mainLoopJob->paused || !g_overlayHideMode || g_overlayPeek)
         g_currentOverlay->v5();
 }

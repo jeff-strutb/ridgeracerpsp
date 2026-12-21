@@ -56,19 +56,19 @@ struct Movie;
 struct MovieData;
 struct Obj96 {
     char pad[96];
-    int m96;
+    int mode;
 };
 struct Item244;
 struct Item252 {
     char pad[24];
-    int m24;
+    int id;
     char pad28[8];
-    int m36;
-    int m40;
+    int clip;
+    int clipFrame;
     void SetRange(int a, int b)
     {
-        m36 = a;
-        m40 = b;
+        clip = a;
+        clipFrame = b;
     }
 };
 
@@ -79,7 +79,7 @@ struct Renderer {
     virtual void v2();
     virtual void v3();
     virtual void v4(Movie *, MovieData *);
-    virtual int v5(int, MovieData *, char *, void *, int);
+    virtual int v5(int, MovieData *, char *, int, int);
     virtual void v6(int);
     virtual void v7();
     virtual Item252 *v8(...);
@@ -139,10 +139,10 @@ struct Item244 {
     char pad[164];
     int m164;
     char pad168[140];
-    Mode m308;
+    Mode mode;
 };
 
-/* A growable array as the movie file reader keeps them: begin, end, capacity. Its destructor only
+/* A growable array as the movie file reader keeps them: begin, end, count. Its destructor only
    walks the (trivially destroyed) elements. */
 template <class T>
 inline void destroy(T *first, T *last)
@@ -152,8 +152,9 @@ inline void destroy(T *first, T *last)
 }
 template <class T>
 struct Vec {
-    T *b, *e, *c;
-    Vec() : b(0), e(0), c(0) {}
+    T *b, *e;
+    int n;
+    Vec() : b(0), e(0), n(0) {}
     T *begin() { return b; }
     T *end() { return e; }
     ~Vec()
@@ -177,9 +178,9 @@ struct E64 {
 struct MovieHeader {
     char pad[40];
     unsigned flags40;
-    int m44;
+    int frameRate;
     char pad48[144];
-    int m192;
+    int rootEntry;
 };
 
 /* The movie file data: the file base and header, ten tables and eight lists of words. */
@@ -203,8 +204,11 @@ struct MovieData {
     const char *StringOf(int k, int i)
     {
         const char *s = "";
-        if (i >= 0 && i < lists[k].e - lists[k].b)
-            s = base + lists[k].b[i];
+        Vec<int> &l = lists[k];
+        if (i >= 0 && i < l.e - l.b) {
+            int off = l.b[i];
+            s = base + off;
+        }
         return s;
     }
 };
@@ -212,20 +216,18 @@ struct MovieData {
 }
 
 struct Replay;
-extern "C" void f_161fbc(Replay *);
-extern "C" void f_161ff8(Replay *);
-void f_15a754(void *);
-int f_15e1f0(void *, const swg::Event *);
-void f_15ff90(swg::Item252 *, const swg::Event *);
-void f_15a7b0(void *, void *);
-void f_160a88(void *);
-void f_15fe18(void *);
-void *f_161e94(void *, void *, int, int, int, int);
-namespace swg {
-struct MovieController;
-}
-void *f_15ab74(void *, int, const char *);
-int f_15e0f4(int);
+/* The key release and the key press of the command replayer (src/system/ReplayStream.cpp). */
+extern "C" void ReplayKeyUp(Replay *);
+extern "C" void ReplayKeyDown(Replay *);
+extern "C" int SwgDataIsValid(void *);
+extern "C" int SwgFindName(void *, int, const char *);
+extern "C" void OpenBlock(void *data, void *file) __asm__("_ZN8SwgBlock4OpenEPc");
+extern "C" int ClipOnEvent(void *clip, const swg::Event *) __asm__("_ZN3swg15MovieController7OnEventEPKi");
+extern "C" void ClipDraw(void *clip) __asm__("_ZN3swg15MovieController4DrawEv");
+extern "C" int ClipShownFrame(int clip) __asm__("_ZNK3swg15MovieController13GetShownFrameEv");
+extern "C" void SelectorRunCommand(swg::Item252 *, const swg::Event *) __asm__("_ZN12ItemSelector10RunCommandEPK7Command");
+extern "C" void RefreshHotItem(void *selector) __asm__("_Z14RefreshHotItemP12ItemSelector");
+extern "C" void *PlayReplayStream(void *, void *, int, int, int, int);
 
 namespace swg {
 
@@ -259,59 +261,59 @@ struct MovieController {
 
 struct Movie {
     bool flag0, flag1, flag2;
-    float m4;
+    float elapsed;
     MovieData data;
     Renderer *renderer;
     Hook *hook224;
     Hook *hook228;
-    int m232;
+    int scriptContext;
     SoundController *sound;
     int pad240;
     unsigned item244;
-    void *item248;
+    int rootName;
     Item252 *item252;
-    int range256;
-    int m260;
-    float m264;
+    int selectorId;
+    int frameLength;
+    float frameClock;
     unsigned char m268;
     char pad269[3];
-    int range272;
-    int m276;
-    char m280;
+    int selectorClip;
+    int selectorFrame;
+    char modesEnabled;
     char pad281[3];
-    int m284;
-    float m288, m292;
+    int mode;
+    float pointerX, pointerY;
     int bits[8];
-    signed char m328;
+    signed char lastKey;
 
     Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, unsigned char v268);
     ~Movie();
-    void f_15b950(void *file);
-    void f_15ba88();
-    void f_15bbac(const Event *e);
-    void f_15bd20(float dt);
-    void f_15bee8(Mode v);
+    void LoadFile(void *file);
+    void Restart();
+    void OnEvent(const Event *e);
+    void Update(float dt);
+    void DrawWithMode(Mode v);
     int f_15c0f0(int i);
-    const char *f_15c098(int k, int i);
-    void f_15c2a4(Obj96 *a, Obj96 *b, int c);
+    const char *GetString(int k, int i);
+    void ApplyMode(Obj96 *a, Obj96 *b, int c);
     void SetRenderer(Renderer *r);
-    void f_15b934();
-    void f_15b9bc(Hook *h);
-    void f_15b9f8(Hook *h);
-    void f_15ba34(int v);
+    void CheckData();
+    void SetDrawHook(Hook *h);
+    void SetSoundHook(Hook *h);
+    void SetScriptContext(int v);
     void SetSound(SoundController *s);
-    void f_15ba78(int v);
+    void SetFrameLength(int v);
     void f_15ba80(unsigned char v);
     MovieController *FindController(int id);
-    void f_15c014();
-    void f_15c03c();
-    int f_15c064();
-    void *f_15c07c(int k, const char *name);
-    void f_15c104();
-    void f_15c13c();
+    void FindObject();
+    void GetSelector();
+    int GetSelectorId();
+    int FindName(int k, const char *name);
+    void CallFunction();
+    void PassActionData();
     void f_15c174();
     void f_15c19c();
-    void SetRange(int a, int b);
+    void SetSelector(int a, int b);
     bool TestBit(signed char i);
     template <class A, class B>
     bool ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A &, const B &), const A &a, const B &b);
@@ -338,8 +340,8 @@ struct Movie {
     bool QueuePrevFrame(int id, bool imm);
     bool QueueGotoLabel(int id, int v, bool imm);
     bool QueueSetVisible(int id, bool v, bool imm);
-    void f_15c200();
-    void *f_15c35c(int a, int b, int c, int d);
+    void RefreshSelector();
+    void *PlayStream(int a, int b, int c, int d);
     char *EntryOfType0(int i);
     char *EntryOfType1(int i);
     char *EntryOfType2(int i);
@@ -350,7 +352,7 @@ struct Movie {
 
 /* @draft 0x15d318 us _ZN3swg9MovieDataC1Ev
    WHAT IT DOES: Clears the movie file data: file base, header, ten empty tables and eight empty word lists.
-   HOW: each table is three zero pointers (begin, end, capacity); the eight lists are a counted loop.
+   HOW: each table is three zero words (begin, end, count); the eight lists are a counted loop.
    WAITS: no
    entry: a0 the data; exit: none */
 MovieData::MovieData() : base(0), header(0) {}
@@ -370,14 +372,14 @@ Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundCon
     flag1 = 0;
     renderer = 0;
     item244 = 0;
-    SetRenderer(r);
     item252 = 0;
-    f_15b9bc(h224);
-    f_15b9f8(h228);
-    f_15ba34(v232);
+    SetRenderer(r);
+    SetDrawHook(h224);
+    SetSoundHook(h228);
+    SetScriptContext(v232);
     SetSound(snd);
-    f_15b950(file);
-    f_15ba78(v260);
+    LoadFile(file);
+    SetFrameLength(v260);
     f_15ba80(v268);
 }
 
@@ -408,38 +410,38 @@ Movie::~Movie()
    WAITS: no
    entry: a0 this; exit: none */
 
-/* @implements 0x15b950 us _ZN3swg5Movie8f_15b950EPv
+/* @implements 0x15b950 us _ZN3swg5Movie8LoadFileEPv
    WHAT IT DOES: Loads the movie file into the file data and reads its header flag: bit 1 of the
    header word at +40 goes to the byte at +280; then calls the sound controller's slot 3.
-   HOW: f_15a7b0 on the data, bit test, virtual call when there is a sound controller.
+   HOW: SwgBlock::Open on the data, bit test, virtual call when there is a sound controller.
    WAITS: no
    entry: a0 this, a1 file; exit: none */
-void Movie::f_15b950(void *file)
+void Movie::LoadFile(void *file)
 {
     MovieData *d = &data;
-    f_15a7b0(d, file);
-    m280 = (d->header->flags40 >> 1) & 1;
+    OpenBlock(d, file);
+    modesEnabled = (d->header->flags40 >> 1) & 1;
     if (sound)
         sound->v3();
 }
 
-/* @draft 0x15ba88 us _ZN3swg5Movie8f_15ba88Ev
+/* @draft 0x15ba88 us _ZN3swg5Movie7RestartEv
    WHAT IT DOES: Restarts the movie: converts the word at +260 to the float at +264, clears the bit
    set at +296 and the byte at +328, drops the +252 object, has the renderer set up the file data
    and build the +244 object from the entry the header names, and tells the sound controller.
-   HOW: renderer slots 6, 4 and 5, f_15c07c for the root name.
+   HOW: renderer slots 6, 4 and 5, FindName for the root name.
    WAITS: no
    entry: a0 this; exit: none
-   Remaining difference (15 of 73 words): retail stores the result of f_15c07c (+248) before loading the
+   Remaining difference (15 of 73 words): retail stores the result of FindName (+248) before loading the
    arguments of the next renderer call (the file data pointers); here those loads are issued first. The
-   flag at +328 is a signed char now (f_15bbac stores the raw bit index there and its reload of the event type
+   flag at +328 is a signed char now (OnEvent stores the raw bit index there and its reload of the event type
    after that store needs a char store); as a bool the nine clearing stores came in retail's order (15 words),
    as a char sched1 issues the byte store first (it has dependants in the later blocks: alias set 0
    against the loads through the file data pointer), 24 words. */
-void Movie::f_15ba88()
+void Movie::Restart()
 {
     int p = item244;
-    m264 = (float)m260;
+    frameClock = (float)frameLength;
     bits[0] = 0;
     bits[1] = 0;
     bits[2] = 0;
@@ -448,20 +450,20 @@ void Movie::f_15ba88()
     bits[5] = 0;
     bits[6] = 0;
     bits[7] = 0;
-    m328 = 0;
-    m4 = 0;
+    lastKey = 0;
+    elapsed = 0;
     item252 = 0;
     if (p)
         renderer->v6(p);
     MovieData *d = &data;
     renderer->v4(this, d);
-    item248 = f_15c07c(3, "_root");
-    item244 = renderer->v5(0, d, d->base + d->entries.b[d->header->m192].offset, item248, 0);
+    rootName = FindName(3, "_root");
+    item244 = renderer->v5(0, d, d->base + d->entries.b[d->header->rootEntry].offset, rootName, 0);
     if (sound)
         sound->v4();
 }
 
-/* @implements 0x15bbac us _ZN3swg5Movie8f_15bbacEPKNS_5EventE
+/* @implements 0x15bbac us _ZN3swg5Movie7OnEventEPKNS_5EventE
    WHAT IT DOES: Takes an input event while the movie runs: type 1 stores two floats (+288, +292),
    type 5 sets and type 6 clears a bit of the word array at +296 (type 5 also remembers the
    bit index at +328); then types 5 and 6 are passed to the +244 object and to the replayer the
@@ -471,7 +473,7 @@ void Movie::f_15ba88()
    bit index (a char, alias set 0) does (type 5 reloads it, type 6 does not).
    WAITS: no
    entry: a0 this, a1 event; exit: none */
-void Movie::f_15bbac(const Event *e)
+void Movie::OnEvent(const Event *e)
 {
     if (flag0)
         return;
@@ -479,12 +481,12 @@ void Movie::f_15bbac(const Event *e)
         return;
     switch (e->type) {
     case 1:
-        m288 = e->a.f;
-        m292 = e->g;
+        pointerX = e->a.f;
+        pointerY = e->g;
         break;
     case 5: {
         signed char b = e->a.bit;
-        m328 = b;
+        lastKey = b;
         bits[b >> 5] |= 1 << (b & 31);
         break;
     }
@@ -496,36 +498,36 @@ void Movie::f_15bbac(const Event *e)
     }
     switch (e->type) {
     case 5:
-        f_15e1f0((void *)item244, e);
-        f_161ff8((Replay *)renderer->v12());
+        ClipOnEvent((void *)item244, e);
+        ReplayKeyDown((Replay *)renderer->v12());
         break;
     case 6:
-        f_15e1f0((void *)item244, e);
-        f_161fbc((Replay *)renderer->v12());
+        ClipOnEvent((void *)item244, e);
+        ReplayKeyUp((Replay *)renderer->v12());
         break;
     default:
-        if (item252 && item252->m24 == range256)
-            f_15ff90(item252, e);
+        if (item252 && item252->id == selectorId)
+            SelectorRunCommand(item252, e);
         break;
     }
 }
 
 /* The default (identity) transform handed to a clip's Update: matrix, colour transform, zero tail. */
-extern Matrix D_1d82b8;
-extern Cxform D_1d82f8;
+extern "C" Matrix g_movieIdentityMatrix;
+extern "C" Cxform g_movieIdentityCxform;
 struct Identity {
     Matrix matrix;
     Cxform cxform;
-    float m96;
+    float mode;
     Identity()
     {
-        matrix = D_1d82b8;
-        cxform = D_1d82f8;
-        m96 = 0;
+        matrix = g_movieIdentityMatrix;
+        cxform = g_movieIdentityCxform;
+        mode = 0;
     }
 };
 
-/* @implements 0x15bd20 us _ZN3swg5Movie8f_15bd20Ef
+/* @implements 0x15bd20 us _ZN3swg5Movie6UpdateEf
    WHAT IT DOES: Advances the running movie by dt: adds dt to the clock at +4, tells the sound controller (slot 5), then
    for every whole frame stored in +264 (the frame length in +260) clears the range, takes one frame
    off, updates the root clip with the identity transform and refreshes the +252 object; the
@@ -533,46 +535,46 @@ struct Identity {
    HOW: float loop with the frame-length compare at the bottom; Update is MovieController::Update.
    WAITS: no
    entry: a0 this, f12 dt; exit: none */
-void Movie::f_15bd20(float dt)
+void Movie::Update(float dt)
 {
     if (flag1)
         return;
     if (flag0)
         return;
-    m4 += dt;
+    elapsed += dt;
     if (sound)
         sound->v5();
-    while ((float)m260 <= m264) {
-        SetRange(-1, 0);
-        m264 -= (float)m260;
+    while ((float)frameLength <= frameClock) {
+        SetSelector(-1, 0);
+        frameClock -= (float)frameLength;
         Identity t;
         ((MovieController *)item244)->Update(&t.matrix);
-        f_15c200();
+        RefreshSelector();
     }
     if (sound)
         sound->v6();
-    m264 += (float)data.header->m44 * dt;
+    frameClock += (float)data.header->frameRate * dt;
 }
 
-/* @implements 0x15bee8 us _ZN3swg5Movie8f_15bee8ENS_4ModeE
+/* @implements 0x15bee8 us _ZN3swg5Movie12DrawWithModeENS_4ModeE
    WHAT IT DOES: Sets the mode at +284 and the +244 object's word at +308, then runs the hook's
    slots for the mode.
    HOW: hook slot 3 first, hook slot 11 last, slots 5, 6, 7 or 7 between for mode 1 or 2.
    WAITS: no
    entry: a0 this, a1 mode; exit: none */
-void Movie::f_15bee8(Mode v)
+void Movie::DrawWithMode(Mode v)
 {
     if (flag0 == 0 && hook224) {
         hook224->v3();
-        m284 = v;
-        ((Item244 *)item244)->m308 = v;
-        f_160a88((void *)item244);
+        mode = v;
+        ((Item244 *)item244)->mode = v;
+        ClipDraw((void *)item244);
         if (v == 0) {
-            if (m284 == 1) {
+            if (mode == 1) {
                 hook224->v5();
                 hook224->v6();
                 hook224->v7();
-            } else if (m284 == 2) {
+            } else if (mode == 2) {
                 hook224->v7();
             }
         }
@@ -590,32 +592,32 @@ int Movie::f_15c0f0(int i)
     return data.Word92(i);
 }
 
-/* @draft 0x15c098 us _ZN3swg5Movie8f_15c098Eii
+/* @draft 0x15c098 us _ZN3swg5Movie9GetStringEii
    WHAT IT DOES: Returns the string at index i of list k in the file data, or "" when the index is out of range.
    HOW: list k is one of the eight lists at data +116; the entry is an offset from the file base.
    WAITS: no
    entry: a0 this, a1 list, a2 index; exit: v0 string */
-const char *Movie::f_15c098(int k, int i)
+const char *Movie::GetString(int k, int i)
 {
     return data.StringOf(k, i);
 }
 
-/* @implements 0x15c2a4 us _ZN3swg5Movie8f_15c2a4EPNS_5Obj96ES2_i
+/* @implements 0x15c2a4 us _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i
    WHAT IT DOES: Sets the mode of the first object from the second's (or the default) and, when it
    changed against the stored mode, calls the hook's slots for it.
    HOW: switch on the mode: 0 slot 7, 1 slot 4, 2 slots 5 and 6.
    WAITS: no
    entry: a0 this, a1 first, a2 second, a3 default; exit: none */
-void Movie::f_15c2a4(Obj96 *a, Obj96 *b, int c)
+void Movie::ApplyMode(Obj96 *a, Obj96 *b, int c)
 {
     if (hook224) {
-        int m = b->m96;
+        int m = b->mode;
         if (m == 0)
-            a->m96 = c;
+            a->mode = c;
         else
-            a->m96 = m;
-        int s = a->m96;
-        if (s != m284) {
+            a->mode = m;
+        int s = a->mode;
+        if (s != mode) {
             switch (s) {
             case 0:
                 hook224->v7();
@@ -628,7 +630,7 @@ void Movie::f_15c2a4(Obj96 *a, Obj96 *b, int c)
                 hook224->v6();
                 break;
             }
-            m284 = a->m96;
+            mode = a->mode;
         }
     }
 }
@@ -643,54 +645,54 @@ void Movie::SetRenderer(Renderer *r)
     renderer = r;
 }
 
-/* @implements 0x15b934 us _ZN3swg5Movie8f_15b934Ev
-   WHAT IT DOES: Calls f_15a754 on the movie.
+/* @implements 0x15b934 us _ZN3swg5Movie9CheckDataEv
+   WHAT IT DOES: Calls SwgDataIsValid on the movie.
    HOW: passes this through.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15b934()
+void Movie::CheckData()
 {
-    f_15a754(this);
+    SwgDataIsValid(this);
 }
 
-/* @implements 0x15b9bc us _ZN3swg5Movie8f_15b9bcEPNS_4HookE
+/* @implements 0x15b9bc us _ZN3swg5Movie11SetDrawHookEPNS_4HookE
    WHAT IT DOES: Sets the controller object at +224 and, when there is one, attaches it to this
    movie (its virtual slot 2).
    HOW: store, null check, virtual call.
    WAITS: no
    entry: a0 this, a1 controller; exit: none */
-void Movie::f_15b9bc(Hook *h)
+void Movie::SetDrawHook(Hook *h)
 {
     hook224 = h;
     if (h)
         h->Attach(this);
 }
 
-/* @implements 0x15b9f8 us _ZN3swg5Movie8f_15b9f8EPNS_4HookE
+/* @implements 0x15b9f8 us _ZN3swg5Movie12SetSoundHookEPNS_4HookE
    WHAT IT DOES: Sets the controller object at +228 and attaches it to this movie.
-   HOW: as f_15b9bc.
+   HOW: as SetDrawHook.
    WAITS: no
    entry: a0 this, a1 controller; exit: none */
-void Movie::f_15b9f8(Hook *h)
+void Movie::SetSoundHook(Hook *h)
 {
     hook228 = h;
     if (h)
         h->Attach(this);
 }
 
-/* @implements 0x15ba34 us _ZN3swg5Movie8f_15ba34Ei
+/* @implements 0x15ba34 us _ZN3swg5Movie16SetScriptContextEi
    WHAT IT DOES: Sets the word at +232.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::f_15ba34(int v)
+void Movie::SetScriptContext(int v)
 {
-    m232 = v;
+    scriptContext = v;
 }
 
 /* @implements 0x15ba3c us _ZN3swg5Movie8SetSoundEPNS_15SoundControllerE
    WHAT IT DOES: Sets the sound controller at +236 and attaches it to this movie.
-   HOW: as f_15b9bc.
+   HOW: as SetDrawHook.
    WAITS: no
    entry: a0 this, a1 controller; exit: none */
 void Movie::SetSound(SoundController *s)
@@ -700,14 +702,14 @@ void Movie::SetSound(SoundController *s)
         s->Attach(this);
 }
 
-/* @implements 0x15ba78 us _ZN3swg5Movie8f_15ba78Ei
+/* @implements 0x15ba78 us _ZN3swg5Movie14SetFrameLengthEi
    WHAT IT DOES: Sets the word at +260.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::f_15ba78(int v)
+void Movie::SetFrameLength(int v)
 {
-    m260 = v;
+    frameLength = v;
 }
 
 /* @implements 0x15ba80 us _ZN3swg5Movie8f_15ba80Eh
@@ -734,63 +736,63 @@ MovieController *Movie::FindController(int id)
     return p->FindChild(id, true);
 }
 
-/* @implements 0x15c014 us _ZN3swg5Movie8f_15c014Ev
+/* @implements 0x15c014 us _ZN3swg5Movie10FindObjectEv
    WHAT IT DOES: Calls the renderer's virtual slot 7.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c014()
+void Movie::FindObject()
 {
     renderer->v7();
 }
 
-/* @implements 0x15c03c us _ZN3swg5Movie8f_15c03cEv
+/* @implements 0x15c03c us _ZN3swg5Movie11GetSelectorEv
    WHAT IT DOES: Calls the renderer's virtual slot 8.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c03c()
+void Movie::GetSelector()
 {
     renderer->v8();
 }
 
-/* @implements 0x15c064 us _ZN3swg5Movie8f_15c064Ev
+/* @implements 0x15c064 us _ZN3swg5Movie13GetSelectorIdEv
    WHAT IT DOES: Returns the word at +24 of the object at +252, or -1 when there is none.
    HOW: null check.
    WAITS: no
    entry: a0 this; exit: v0 value */
-int Movie::f_15c064()
+int Movie::GetSelectorId()
 {
-    return item252 ? item252->m24 : -1;
+    return item252 ? item252->id : -1;
 }
 
-/* @implements 0x15c07c us _ZN3swg5Movie8f_15c07cEi
-   WHAT IT DOES: Calls f_15ab74 on the data block at +8, passing the selector through.
+/* @implements 0x15c07c us _ZN3swg5Movie8FindNameEiPKc
+   WHAT IT DOES: Calls SwgFindName on the data block at +8, passing the selector through.
    HOW: this + 8, tail value returned.
    WAITS: no
    entry: a0 this, a1 selector; exit: v0 result */
-void *Movie::f_15c07c(int k, const char *name)
+int Movie::FindName(int k, const char *name)
 {
-    return f_15ab74(&data, k, name);
+    return SwgFindName(&data, k, name);
 }
 
-/* @implements 0x15c104 us _ZN3swg5Movie8f_15c104Ev
+/* @implements 0x15c104 us _ZN3swg5Movie12CallFunctionEv
    WHAT IT DOES: Calls the sound controller's virtual slot 7, if there is one.
    HOW: null check, virtual call.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c104()
+void Movie::CallFunction()
 {
     if (sound)
         sound->v7();
 }
 
-/* @implements 0x15c13c us _ZN3swg5Movie8f_15c13cEv
+/* @implements 0x15c13c us _ZN3swg5Movie14PassActionDataEv
    WHAT IT DOES: Calls the sound controller's virtual slot 8, if there is one.
    HOW: null check, virtual call.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c13c()
+void Movie::PassActionData()
 {
     if (sound)
         sound->v8();
@@ -816,40 +818,40 @@ void Movie::f_15c19c()
     renderer->v11();
 }
 
-/* @implements 0x15c1c4 us _ZN3swg5Movie8SetRangeEii
+/* @implements 0x15c1c4 us _ZN3swg5Movie11SetSelectorEii
    WHAT IT DOES: Stores a range start (+256) and, unless it is -1, the range end (+272) and
-   f_15e0f4 of it (+276).
+   GetShownFrame of it (+276).
    HOW: stores, one call.
    WAITS: no
    entry: a0 this, a1 start, a2 end; exit: none */
-void Movie::SetRange(int a, int b)
+void Movie::SetSelector(int a, int b)
 {
-    range256 = a;
+    selectorId = a;
     if (a != -1) {
-        range272 = b;
-        m276 = f_15e0f4(b);
+        selectorClip = b;
+        selectorFrame = ClipShownFrame(b);
     }
 }
 
-/* @implements 0x15c200 us _ZN3swg5Movie8f_15c200Ev
+/* @implements 0x15c200 us _ZN3swg5Movie15RefreshSelectorEv
    WHAT IT DOES: Refreshes the object at +252 from the stored range: with no range the object is
    cleared; otherwise the renderer provides one for the range start, it receives the range end
-   and its derived value, and when it is a new object it is stored and f_15fe18 is run on it.
+   and its derived value, and when it is a new object it is stored and RefreshHotItem is run on it.
    HOW: renderer virtual slot 8, then the two range words are passed to a setter, so both are loaded before either
    is stored (the stored int and the loaded int would otherwise be ordered), compare with the old object.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c200()
+void Movie::RefreshSelector()
 {
-    if (range256 == -1) {
+    if (selectorId == -1) {
         item252 = 0;
         return;
     }
-    Item252 *n = renderer->v8(range256);
-    n->SetRange(range272, m276);
+    Item252 *n = renderer->v8(selectorId);
+    n->SetRange(selectorClip, selectorFrame);
     if (n != item252) {
         item252 = n;
-        f_15fe18(n);
+        RefreshHotItem(n);
     }
 }
 
@@ -865,16 +867,16 @@ bool Movie::TestBit(signed char i)
     return (w & m) != 0;
 }
 
-/* @implements 0x15c35c us _ZN3swg5Movie8f_15c35cEiiii
+/* @implements 0x15c35c us _ZN3swg5Movie10PlayStreamEiiii
    WHAT IT DOES: Asks the renderer for an object from three values, then builds the movie-side
    object from it with the movie's +244 object and the four values.
-   HOW: virtual slot 12 of the renderer, then f_161e94.
+   HOW: virtual slot 12 of the renderer, then PlayReplayStream.
    WAITS: no
    entry: a0 this, a1..a3 and t0 values; exit: v0 the built object */
-void *Movie::f_15c35c(int a, int b, int c, int d)
+void *Movie::PlayStream(int a, int b, int c, int d)
 {
     void *r = renderer->v12();
-    return f_161e94(r, (void *)item244, a, b, c, d);
+    return PlayReplayStream(r, (void *)item244, a, b, c, d);
 }
 
 /* @implements 0x15c3d8 us _ZN3swg5Movie12EntryOfType0Ei
