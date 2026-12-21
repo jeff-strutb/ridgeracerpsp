@@ -10,6 +10,18 @@ struct Vec4 {
     float x, y, z, w;
     void Set(float a, float b, float c, float d)
     {
+        float *v = &x;
+        v[0] = a;
+        v[1] = b;
+        v[2] = c;
+        v[3] = d;
+    }
+};
+
+/* A vector made from its four values. */
+struct NewVec4 : Vec4 {
+    NewVec4(float a, float b, float c, float d)
+    {
         x = a;
         y = b;
         z = c;
@@ -290,6 +302,10 @@ Vec4 *Vec3CrossInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3NormalizeInl(Vec4 *d, const Vec4 *a);
 }
 
+/* The same two as the class library declares them, with the result by value. */
+Vec4 Vec3CrossOf(const Vec4 &a, const Vec4 &b) __asm__("Vec3CrossInl");
+Vec4 Vec3NormalizeOf(const Vec4 &a) __asm__("Vec3NormalizeInl");
+
 unsigned short FindTriangleInRecord(PolySet *s, const Vec4 *v, const Rec **rec);
 unsigned short FindNearestTriangleInRecord(PolySet *s, const Vec4 *v, const Rec **rec);
 
@@ -304,24 +320,21 @@ struct Vec2 {
 static inline Vec2 operator-(const Vec2 &a, const Vec2 &b)
 {
     Vec2 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
+    r = Vec2(a.x - b.x, a.y - b.y);
     return r;
 }
 
 static inline Vec2 operator+(const Vec2 &a, const Vec2 &b)
 {
     Vec2 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
+    r = Vec2(a.x + b.x, a.y + b.y);
     return r;
 }
 
 static inline Vec2 operator*(float k, const Vec2 &a)
 {
     Vec2 r;
-    r.x = k * a.x;
-    r.y = k * a.y;
+    r = Vec2(k * a.x, k * a.y);
     return r;
 }
 
@@ -365,10 +378,28 @@ static inline float CourseSide(const Vec2 &v, RoadPoint *list, int k)
     return (v.y - e->z) * CosPolyReduced(t) + (v.x - e->x) * SinPolyReduced(t);
 }
 
-/* The value between a (t = 0) and b (t = 1). */
-static inline float Lerp(float a, float b, float t)
+/* The mean of two course positions, taken the shorter way round the ring. */
+static inline float CourseMean(const float *to, const float *from)
 {
-    return (b - a) * t + a;
+    float a = *to;
+    float b = AngleDiffWrap(&a, from) * 0.5f + *from;
+    return AngleWrapTurn(&b);
+}
+
+/* The cross product of a and b into r. */
+static inline void CrossProduct(const Vec3 &a, const Vec3 &b, Vec3 *r)
+{
+    r->SetCross(a, b);
+}
+
+static inline NewVec4 Sum(const Vec4 &a, const Vec4 &b)
+{
+    return NewVec4(a.x + b.x, a.y + b.y, a.z + b.z, 1.0f);
+}
+
+static inline NewVec4 Scaled(const Vec4 &a, float k)
+{
+    return NewVec4(a.x * k, a.y * k, a.z * k, 1.0f);
 }
 
 /* @implements 0x0a6f6c us CarPhysConstructBase
@@ -843,8 +874,8 @@ extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
     p->checkHeight = 1;
     ((Sub64 *)&p->normal.x)->Set(1.0f, 0.0f, 1.0f);
     p->smoothNormal = 0;
-    p->roadCourse = p->prevCourse = p->courseT = w;
-    p->lateralStep = p->lateral = p->courseStep = 0.0f;
+    p->courseT = p->roadCourse = p->prevCourse = w;
+    p->courseStep = p->lateralStep = p->lateral = 0.0f;
 }
 
 /* @implements 0x0a78f0 us GroupStepFindPolygon
@@ -1040,25 +1071,23 @@ extern "C" void CarPhysPlaceWheels(CarPhys *p, Vec4 v, const float *xs, const fl
         b = -b;
     p->rearDist = b;
     int n = (int)c;
-    p->courseStep = 0.0f;
-    float fr = c - n;
     p->prevCourse = c;
     p->roadCourse = c;
     p->courseT = c;
     p->lateral = 0.0f;
     p->lateralStep = 0.0f;
+    p->courseStep = 0.0f;
+    float fr = c - n;
     RoadPoint *list = g_mapManager.areas.points;
     RoadPoint *e = &list[n];
     RoadPoint *f = &list[CourseWrap(n + 1)];
-    float a0 = e->hi;
-    float a1 = f->hi;
-    float b0 = e->lo;
-    float b1 = f->lo;
     p->checkHeight = 1;
-    p->edgeHi = ((a1 - a0) * fr + a0) * 0.0009765625f;
+    float near = e->hi;
+    p->edgeHi = ((f->hi - near) * fr + near) * 0.0009765625f;
     p->lap = idx;
     p->smoothNormal = 0;
-    p->edgeLo = ((b1 - b0) * fr + b0) * -0.0009765625f;
+    near = e->lo;
+    p->edgeLo = ((f->lo - near) * fr + near) * -0.0009765625f;
 }
 
 /* @implements 0x0a9158 us LocateWheelPoints
@@ -1863,14 +1892,14 @@ extern "C" void ProjectProbeOnRoad(CarPhys *p)
     a.a = Atan2PolyUnchecked(dx, dy);
     WrapAngleSplitTurn(&a);
     float c = SinPolyHalfTurn(a.a);
-    float denX = dx * c;
     float sn = CosPolyHalfTurn(a.a);
-    float px = p->probeX;
     float pz = p->probeZ;
+    float px = p->probeX;
     float u = (px - ex) * sn - (pz - ey) * c;
+    float denX = dx * c;
     float denZ = dy * sn;
-    float numX = (ex - px) * c;
     float numZ = (ey - pz) * sn;
+    float numX = (ex - px) * c;
     ra.a = e->angle * 9.58738019107841e-05f;
     WrapAngleSplitTurn(&ra);
     float den = denX + denZ;
@@ -1891,8 +1920,9 @@ extern "C" void ProjectProbeOnRoad(CarPhys *p)
     else if (num < 0.0f)
         num = 0.0f;
     w = p->probePoint0 + num;
-    p->probeCourse = AngleWrapTurn(&w);
+    float course = AngleWrapTurn(&w);
     p->probeFrac = num;
+    p->probeCourse = course;
     p->probeLateral = u * 0.0009765625f;
 }
 
@@ -2056,10 +2086,7 @@ extern "C" unsigned short FindWheelPolygon(CarPhys *p, int i)
     Vec4 v;
     const Rec *rec[4];
     PolySet *set = g_mapManager.RunOff();
-    v.x = p->px[i];
-    v.y = p->posY;
-    v.z = p->pz[i];
-    v.w = 1.0f;
+    v.Set(p->px[i], p->posY, p->pz[i], 1.0f);
     p->probe = v;
     rec[0] = rec[1] = rec[2] = rec[3] = set->recs;
     switch (i) {
@@ -2184,8 +2211,10 @@ extern "C" void FitWheelsToRoad(CarPhys *p)
         float f = s - n;
         RoadPoint *a = &list[n];
         RoadPoint *b = &list[CourseWrap(n + 1)];
-        p->limHi[i] = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-        p->limLo[i] = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+        float near = a->hi;
+        p->limHi[i] = ((b->hi - near) * f + near) * 0.0009765625f;
+        near = a->lo;
+        p->limLo[i] = ((b->lo - near) * f + near) * -0.0009765625f;
         int below;
         int kind;
         if (p->lat[i] < (p->limHi[i] + p->limLo[i]) * 0.5f) {
@@ -2233,10 +2262,11 @@ extern "C" void FitWheelsToRoad(CarPhys *p)
         }
         if (p->smoothNormal) {
             Vec4 pts[4];
+            Vec4 v;
             float sum = 0.0f;
             for (int k = 0; k < 4; k++) {
-                Vec4 v = p->probe;
                 unsigned short id;
+                v = p->probe;
                 if (k & 1)
                     v.x += 200.0f;
                 else
@@ -2328,8 +2358,10 @@ extern "C" void FitWheelsToPolygons(CarPhys *p)
         float f = s - n;
         RoadPoint *a = &list[n];
         RoadPoint *b = &list[CourseWrap(n + 1)];
-        p->limHi[i] = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-        p->limLo[i] = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+        float near = a->hi;
+        p->limHi[i] = ((b->hi - near) * f + near) * 0.0009765625f;
+        near = a->lo;
+        p->limLo[i] = ((b->lo - near) * f + near) * -0.0009765625f;
         int below;
         int kind;
         if (p->lat[i] < (p->limHi[i] + p->limLo[i]) * 0.5f) {
@@ -2378,6 +2410,7 @@ extern "C" void FitOneWheelToPolygons(CarPhys *p, int i)
     unsigned short oldPoly = p->poly[i];
     int oldState = p->state[i];
     int oldSurface = p->wheelSurface[i];
+    PolySet *set = g_mapManager.RunOff();
     RoadPoint *list = g_mapManager.Areas()->points;
     p->prevHeight[i] = p->height[i];
     float s = p->course[i];
@@ -2385,8 +2418,10 @@ extern "C" void FitOneWheelToPolygons(CarPhys *p, int i)
     float f = s - n;
     RoadPoint *a = &list[n];
     RoadPoint *b = &list[CourseWrap(n + 1)];
-    p->limHi[i] = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-    p->limLo[i] = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+    float near = a->hi;
+    p->limHi[i] = ((b->hi - near) * f + near) * 0.0009765625f;
+    near = a->lo;
+    p->limLo[i] = ((b->lo - near) * f + near) * -0.0009765625f;
     int below;
     int kind;
     if (p->lat[i] < (p->limHi[i] + p->limLo[i]) * 0.5f) {
@@ -2406,8 +2441,8 @@ extern "C" void FitOneWheelToPolygons(CarPhys *p, int i)
     unsigned short id = FindWheelPolygon(p, i);
     p->probePoly = id;
     if (id != 0xffff) {
-        p->wheelSurface[i] = LookupStepTable(&g_mapManager.areas.runOff, &p->probePoly);
-        p->wheelNormal[i] = PolySetGetNormal(&g_mapManager.areas.runOff, &p->probe, &p->probePoly);
+        p->wheelSurface[i] = LookupStepTable(set, &p->probePoly);
+        p->wheelNormal[i] = PolySetGetNormal(set, &p->probe, &p->probePoly);
     } else {
         p->wheelNormal[i] = oldNormal;
         p->poly[i] = oldPoly;
@@ -2432,11 +2467,9 @@ extern "C" void FitBodyToRoad(CarPhys *p)
     Vec3 d2;
     Vec4 n1;
     Vec4 n2;
-    Vec3 cross;
-    Vec4 sum;
     float t = p->rearDist / (p->frontDist + p->rearDist);
-    float front = CourseBlend(&p->course[0], &p->course[1], 0.5f);
-    float rear = CourseBlend(&p->course[2], &p->course[3], 0.5f);
+    float front = CourseMean(&p->course[0], &p->course[1]);
+    float rear = CourseMean(&p->course[2], &p->course[3]);
     float mean = AngleDiffWrapReverse(&front, &rear) * t + rear;
     float s = AngleWrapTurn(&mean);
     int n = (int)s;
@@ -2451,8 +2484,10 @@ extern "C" void FitBodyToRoad(CarPhys *p)
     RoadPoint *list = g_mapManager.Areas()->points;
     RoadPoint *a = &list[n];
     RoadPoint *b = &list[CourseWrap(n + 1)];
-    p->edgeHi = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-    p->edgeLo = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+    float near = a->hi;
+    p->edgeHi = ((b->hi - near) * f + near) * 0.0009765625f;
+    near = a->lo;
+    p->edgeLo = ((b->lo - near) * f + near) * -0.0009765625f;
     int below;
     int kind;
     if (p->lateral < (p->edgeHi + p->edgeLo) * 0.5f) {
@@ -2488,8 +2523,11 @@ extern "C" void FitBodyToRoad(CarPhys *p)
     d2.y = p->height[1] - p->height[3];
     d2.z = p->pz[1] - p->pz[3];
     d2.w = 1.0f;
-    cross.SetCross(d1, d2);
-    n1 = cross;
+    {
+        Vec3 cross;
+        CrossProduct(d1, d2, &cross);
+        n1 = cross;
+    }
     d1.x = p->px[0] - p->px[2];
     d1.y = p->height[0] - p->height[2];
     d1.z = p->pz[0] - p->pz[2];
@@ -2498,20 +2536,14 @@ extern "C" void FitBodyToRoad(CarPhys *p)
     d2.y = p->height[1] - p->height[2];
     d2.z = p->pz[1] - p->pz[2];
     d2.w = 1.0f;
-    cross.SetCross(d1, d2);
-    n2 = cross;
-    sum.x = n1.x + n2.x;
-    sum.y = n1.y + n2.y;
-    sum.z = n1.z + n2.z;
-    sum.w = 1.0f;
-    cross.x = sum.x * 0.5f;
-    cross.y = sum.y * 0.5f;
-    cross.z = sum.z * 0.5f;
-    cross.w = 1.0f;
-    n1 = cross;
-    p->normal = n1;
-    Vec3NormalizeInl(&sum, &n1);
-    p->normal = sum;
+    {
+        Vec3 cross;
+        CrossProduct(d1, d2, &cross);
+        n2 = cross;
+    }
+    p->normal = Scaled(Sum(n1, n2), 0.5f);
+    n1 = p->normal;
+    p->normal = Vec3NormalizeOf(n1);
     Angle h;
     h.a = p->roadHeading;
     WrapAngleSplitTurn(&h);
@@ -2544,8 +2576,8 @@ extern "C" void FitBodyToPolygons(CarPhys *p)
     PolySet *set = g_mapManager.RunOff();
     CourseAreas *areas = g_mapManager.Areas();
     float t = p->rearDist / (p->frontDist + p->rearDist);
-    float front = CourseBlend(&p->course[0], &p->course[1], 0.5f);
-    float rear = CourseBlend(&p->course[2], &p->course[3], 0.5f);
+    float front = CourseMean(&p->course[0], &p->course[1]);
+    float rear = CourseMean(&p->course[2], &p->course[3]);
     float mean = AngleDiffWrapReverse(&front, &rear) * t + rear;
     p->courseT = AngleWrapTurn(&mean);
     float latFront = (p->lat[0] + p->lat[1]) * 0.5f;
@@ -2572,8 +2604,10 @@ extern "C" void FitBodyToPolygons(CarPhys *p)
     RoadPoint *list = areas->points;
     RoadPoint *a = &list[n];
     RoadPoint *b = &list[CourseWrap(n + 1)];
-    p->edgeHi = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-    p->edgeLo = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+    float near = a->hi;
+    p->edgeHi = ((b->hi - near) * f + near) * 0.0009765625f;
+    near = a->lo;
+    p->edgeLo = ((b->lo - near) * f + near) * -0.0009765625f;
     int below;
     int kind;
     if (p->lateral < (p->edgeHi + p->edgeLo) * 0.5f) {
@@ -2616,8 +2650,6 @@ extern "C" void FitBodyToPolygons(CarPhys *p)
         p->surface = 0;
     Vec4 d1;
     Vec4 d2;
-    Vec4 unit;
-    Vec4 cross;
     d1.x = p->px[0] - p->px[3];
     d1.y = p->height[0] - p->height[3];
     d1.z = p->pz[0] - p->pz[3];
@@ -2626,9 +2658,7 @@ extern "C" void FitBodyToPolygons(CarPhys *p)
     d2.y = p->height[1] - p->height[2];
     d2.z = p->pz[1] - p->pz[2];
     d2.w = 1.0f;
-    Vec3CrossInl(&cross, &d1, &d2);
-    Vec3NormalizeInl(&unit, &cross);
-    p->normal = unit;
+    p->normal = Vec3NormalizeOf(Vec3CrossOf(d1, d2));
 }
 
 /* @draft 0x0ae24c us FitBodyAtPoint
@@ -2642,15 +2672,17 @@ extern "C" void FitBodyToPolygons(CarPhys *p)
 extern "C" void FitBodyAtPoint(CarPhys *p)
 {
     Vec4 pt;
+    RoadPoint *list = g_mapManager.Areas()->points;
     CourseAreas *areas = g_mapManager.Areas();
-    RoadPoint *list = areas->points;
     float s = p->courseT;
     int n = (int)s;
     float f = s - n;
     RoadPoint *a = &list[n];
     RoadPoint *b = &list[CourseWrap(n + 1)];
-    p->edgeHi = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-    p->edgeLo = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+    float near = a->hi;
+    p->edgeHi = ((b->hi - near) * f + near) * 0.0009765625f;
+    near = a->lo;
+    p->edgeLo = ((b->lo - near) * f + near) * -0.0009765625f;
     int below;
     int kind;
     if (p->lateral < (p->edgeHi + p->edgeLo) * 0.5f) {
@@ -2688,8 +2720,8 @@ extern "C" void FitBodyAtPoint(CarPhys *p)
         p->outerHi = hi + EdgeProfileWidth(p, &f, &p->edgeKind);
     float x = below ? lo - p->lateral : p->lateral - hi;
     p->posY += EdgeProfileHeight(p, &x, &f, &p->edgeKind);
-    PolySet *runOffSet = &areas->runOff;
     PolySet *roadSet = &areas->road;
+    PolySet *runOffSet = &areas->runOff;
     pt.x = p->posX;
     pt.y = p->posY;
     pt.z = p->posZ;
@@ -2716,20 +2748,22 @@ extern "C" void FitBodyAtPoint(CarPhys *p)
     v.x += p->posX;
     v.z += p->posZ;
     int oldSurface = p->surface;
+    int surface;
     if (p->mode == 0) {
         if (p->checkHeight)
             p->polyId = PolySetFindNearestTriangle(roadSet, &v);
         else
             p->polyId = PolySetFindTriangle(roadSet, &v);
-        p->surface = LookupStepTable(roadSet, &p->polyId);
+        surface = LookupStepTable(roadSet, &p->polyId);
     } else {
         if (p->checkHeight)
             p->polyId = PolySetFindNearestTriangle(runOffSet, &v);
         else
             p->polyId = PolySetFindTriangle(runOffSet, &v);
-        p->surface = LookupStepTable(runOffSet, &p->polyId);
+        surface = LookupStepTable(runOffSet, &p->polyId);
     }
-    if (p->surface < 0)
+    p->surface = surface;
+    if (surface < 0)
         p->surface = oldSurface;
 }
 
@@ -2748,8 +2782,10 @@ extern "C" void FitBodyByProbes(CarPhys *p)
     float f = s - n;
     RoadPoint *a = &list[n];
     RoadPoint *b = &list[CourseWrap(n + 1)];
-    p->edgeHi = Lerp(a->hi, b->hi, f) * 0.0009765625f;
-    p->edgeLo = Lerp(a->lo, b->lo, f) * -0.0009765625f;
+    float near = a->hi;
+    p->edgeHi = ((b->hi - near) * f + near) * 0.0009765625f;
+    near = a->lo;
+    p->edgeLo = ((b->lo - near) * f + near) * -0.0009765625f;
     int below;
     int kind;
     if (p->lateral < (p->edgeHi + p->edgeLo) * 0.5f) {
@@ -2829,9 +2865,9 @@ extern "C" void CarPhysPlaceNearCourse(CarPhys *p)
     float y;
     SaveCourseAndHeight(p);
     p->probeStart = (int)p->roadCourse;
-    p->lateralStep = p->lateral;
     p->courseStep = p->courseT;
     p->probeX = p->posX;
+    p->lateralStep = p->lateral;
     p->probeZ = p->posZ;
     FindRoadPoints(p);
     ProjectProbeOnRoad(p);
@@ -2872,11 +2908,11 @@ extern "C" void CarPhysPlaceNearCourse(CarPhys *p)
             p->wheelNormal[i] = PolySetGetNormal(set, &v, &p->probePoly);
         } else {
             if (p->checkHeight)
-                p->probePoly = PolySetFindHeight(&g_mapManager.areas.runOff, &v, &p->height[i]);
+                p->probePoly = PolySetFindHeight(&areas->runOff, &v, &p->height[i]);
             else
-                p->probePoly = PolySetFindTriangleWithHeight(&g_mapManager.areas.runOff, &v, &p->height[i]);
+                p->probePoly = PolySetFindTriangleWithHeight(&areas->runOff, &v, &p->height[i]);
             v.y = p->height[i];
-            p->wheelNormal[i] = PolySetGetNormal(&g_mapManager.areas.runOff, &v, &p->probePoly);
+            p->wheelNormal[i] = PolySetGetNormal(&areas->runOff, &v, &p->probePoly);
         }
         p->poly[i] = p->probePoly;
     }
@@ -3235,13 +3271,14 @@ extern "C" int FindRoadPointBetween(const float *pos, int lo, int hi)
     int m = CourseWrap((CourseDiff(lo, hi) >> 1) + hi);
     Vec2 v(pos[0], pos[1]);
     if (CourseSide(v, g_mapManager.areas.points, m) < 0.0f) {
-        if (CourseDiff(hi, m) < 2)
-            return m;
-        return FindRoadPointBetween(pos, m, hi);
-    }
-    if (CourseDiff(m, lo) < 2)
+        if (CourseDiff(hi, m) >= 2)
+            return FindRoadPointBetween(pos, m, hi);
+        return m;
+    } else {
+        if (CourseDiff(m, lo) >= 2)
+            return FindRoadPointBetween(pos, lo, m);
         return lo;
-    return FindRoadPointBetween(pos, lo, m);
+    }
 }
 
 /* @draft 0x0aa748 us FollowProbeSegment
@@ -3396,10 +3433,15 @@ extern "C" void FindProbeStart(CarPhys *p)
             break;
         }
     }
-    if (found == -1)
+    if (found == -1) {
         p->probeStart = m;
-    else if (dir == 1)
-        p->probeStart = FindRoadPointBetween(&p->posX, m, found);
-    else
-        p->probeStart = FindRoadPointBetween(&p->posX, found, m);
+    } else {
+        int from = m;
+        int to = found;
+        if (dir != 1) {
+            from = found;
+            to = m;
+        }
+        p->probeStart = FindRoadPointBetween(&p->posX, from, to);
+    }
 }
