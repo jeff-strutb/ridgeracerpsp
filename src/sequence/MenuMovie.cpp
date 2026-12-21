@@ -1514,6 +1514,8 @@ void _ZN6Select9CMainMenuD0Ev(PBase *self) { self->~PBase(); _ZdlPv(self); }
    for an item that is not a scrolling line and is left to the movie.
    HOW: the item's name ends in its text id; ids above 99999999 are scrolling lines. The text shown depends on the
    loaded flag, which is read a second time to pick it. The line waits 120 frames before it starts to move.
+   LEFT: 2 words. Retail forms the textures' address (+44) before the scroll's (+444), we the other way round.
+   The same call in 0x075c74 is exact; here the owner is also a typed pointer and has only one way to scroll.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 struct Menu04StartMenu {
@@ -1549,9 +1551,11 @@ int f_07659c(void *self, char *name, float x, float y, float xa, float xb, float
                 menu->scroll -= g_menuScrollStep;
             else
                 menu->scrollWait = wait + 1;
-            SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150, menu->textures, &menu->scroll);
+            SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150,
+                                     (char *)menu + 44, (char *)menu + 444); /* textures, scroll */
         } else {
-            SwgDrawText(text, (int)x - 3, (int)y, xa, xb, xc, xd, id, 480, OWNER->textures);
+            int top = (int)y;
+            SwgDrawText(text, (int)x - 3, top, xa, xb, xc, xd, id, 480, OWNER->textures);
         }
         return 1;
     }
@@ -1697,6 +1701,9 @@ int f_074240(void *self, int a)
    it does not know give 0.
    HOW: a switch over the question number (34 to 83); each arm reads the menu's own tables at the entry given.
    Questions 40 and 44 answer 0 only for an entry that is open and has been shown as new already.
+   LEFT: 12 bytes too short, 87 words. One i for 34 and 36, 34 as if (entry >= 1 && entry <= 7) {...} break; and
+   36 ending in break; matched retail up to question 40. There if (open && shown) return 0; return 1; gave retail's
+   branches in 40 and 44, but the two together were 4 bytes too long and moved entry out of a2.
    WAITS: no
    entry: self, the question, the entry; exit: the answer */
 struct Menu01Tables {
@@ -2463,6 +2470,8 @@ void PlayMenuMovieSound(const char *name)
    are wider than 480 pixels, moved faster or backwards with the pad; the others go through a switch. One t holds
    the value each case works on, and the owner pointer is read again at every use. Texts with numbers in
    them have the numbers set first, then the text is drawn here or left to the movie.
+   LEFT: 2 words. For the scrolling line retail forms the textures' address (+44) before the scroll's (+444),
+   we the other way round.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 
@@ -2583,7 +2592,8 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
                 OWNER->scroll -= g_menuScrollStep;
         } else
             OWNER->scrollWait = OWNER->scrollWait + 1;
-        SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150, OWNER->textures, &OWNER->scroll);
+        SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150,
+                                 (char *)OWNER + 44, (char *)OWNER + 444); /* textures, scroll */
         return 1;
     }
     switch (id) {
@@ -2629,6 +2639,8 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
                 t = 5005006;
             if (OWNER->race == OWNER->tourRaces[OWNER->tour])
                 t = 9001006;
+            DRAW_ITEM(t);
+            return 1;
         } else {
             t = OWNER->course;
             t += 13002000;
@@ -2641,9 +2653,9 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
                 t = OWNER->race + 9001045;
             if (OWNER->customTourRaces == OWNER->race)
                 t = 9001006;
+            DRAW_ITEM(t);
+            return 1;
         }
-        DRAW_ITEM(t);
-        return 1;
     case 9001005:
         t = OWNER->race;
         if (t == OWNER->tourRaces[OWNER->tour]) {
@@ -2687,10 +2699,11 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
         DRAW_PLAIN(id);
         return 1;
     case 9001043: /* the mark of a new record */
-        if (!OWNER->newRecord)
-            return 0;
-        DRAW_PLAIN(9001043);
-        return 1;
+        if (OWNER->newRecord) {
+            DRAW_PLAIN(9001043);
+            return 1;
+        }
+        break;
     case 9001044: /* the lap times, and the total in the last row */
     case 9001045:
     case 9001046:
@@ -2768,9 +2781,8 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
     case 9002034:
     case 9002035:
         t = id - 9002028;
-        if (!OWNER->row[t].name[0])
-            return 1;
-        DrawKanaProportionalNoAlign(style, (int)x, (int)y, xa, xb, xc, xd, 0, OWNER->row[t].name);
+        if (OWNER->row[t].name[0])
+            DrawKanaProportionalNoAlign(style, (int)x, (int)y, xa, xb, xc, xd, 0, OWNER->row[t].name);
         return 1;
     case 9002036: /* the winner's time, and how far the others were behind */
     case 9002037:
@@ -2899,8 +2911,11 @@ struct MenuOwner {
    and distance reached), and the replies of the wireless screens. Questions it does not know give 0.
    HOW: a switch over the question number (1 to 250), each arm returning by itself. Asking whether something
    happened clears its flag. Lists are asked for in two steps: one question fills the list and marks its entries as
-   shown, the next takes the last entry off it each time. One i serves the loops, and the owner pointer is read
-   again at each use.
+   shown, the next takes the last entry off it each time. One i serves the loops; the owner pointer is read
+   again at each use, except in questions 7 and 30.
+   LEFT: question 7: retail walks tourProgress with a stepped pointer (owner + 2177, set after the count is
+   copied), we add i to the base each time, one instruction more, which shifts the code up to question 30.
+   Question 30: retail loads the owner into a3, reads the miles, then copies it to s0; we load s0 at once.
    WAITS: no
    entry: self, the question; exit: the answer */
 struct Menu01List {
@@ -2918,7 +2933,7 @@ struct Menu01State {
     int carShowIndex;
     char pad536[864 - 536];
     bool carShowDone;
-    bool carShowWaiting;
+    unsigned char carShowWaiting;
     bool m866;
     char pad867[868 - 867];
     int wonTour;
@@ -3005,7 +3020,7 @@ struct Menu01State {
     char pad7512[7516 - 7512];
     int carLevel;
     char pad7520[7524 - 7520];
-    bool miniGameRunning;
+    unsigned char miniGameRunning;
 };
 #undef OWNER
 /* the menu that owns this sub-object */
@@ -3029,19 +3044,21 @@ int f_06cfec(void *self, unsigned int query)
         return OWNER->mode;
     case 4:
         return OWNER->m1537;
-    case 7: /* every tour is won */
-        if (!OWNER->wonTour)
+    case 7: { /* every tour is won */
+        Menu01State *menu = OWNER;
+        if (!menu->wonTour)
             return 0;
-        for (i = 1; i < OWNER->tourCount; i++)
-            if (OWNER->tourProgress[i] != 10)
+        for (i = 1; i < menu->tourCount; i++) {
+            const unsigned char *progress = menu->tourProgress;
+            if (progress[i] != 10)
                 return 0;
+        }
         return 1;
+    }
     case 8:
         return 1;
     case 9: /* a custom tour is set up */
-        if (OWNER->tour != 255)
-            return 0;
-        if (OWNER->customTourMinutes)
+        if (OWNER->tour == 255 && OWNER->customTourMinutes)
             return 1;
         return 0;
     case 11:
@@ -3152,8 +3169,8 @@ int f_06cfec(void *self, unsigned int query)
             }
         }
         int n = OWNER->newTours.count;
-        for (int j = 0; j < n; j++)
-            OWNER->newTours.item[n - 1 - j] = reached[j];
+        for (i = 0; i < n; i++)
+            OWNER->newTours.item[n - 1 - i] = reached[i];
         return 0;
     }
     case 29:
@@ -3164,17 +3181,19 @@ int f_06cfec(void *self, unsigned int query)
         return OWNER->newTours.item[--OWNER->newTours.count];
     case 30: { /* list the distances reached that have not been shown */
         __builtin_memcpy(distanceStep, D_1a52d4, sizeof distanceStep);
-        unsigned kilometres = (unsigned)((double)OWNER->distanceMiles * 1.609344);
-        OWNER->distancePrizes.count = 0;
-        for (int j = 0; j < 10; j++)
-            OWNER->distancePrizes.item[j] = 0;
+        float miles = OWNER->distanceMiles;
+        Menu01State *menu = OWNER;
+        unsigned kilometres = (unsigned)((double)miles * 1.609344);
+        menu->distancePrizes.count = 0;
+        for (i = 0; i < 10; i++)
+            menu->distancePrizes.item[i] = 0;
         for (i = 0; i < 8; i++) {
-            if (!OWNER->distancePrizeShown[i] && kilometres >= (unsigned)distanceStep[i]) {
-                OWNER->distancePrizeShown[i] = true;
-                OWNER->distancePrizes.item[OWNER->distancePrizes.count++] = i + 1;
+            if (!menu->distancePrizeShown[i] && kilometres >= (unsigned)distanceStep[i]) {
+                menu->distancePrizeShown[i] = true;
+                menu->distancePrizes.item[menu->distancePrizes.count++] = i + 1;
             }
         }
-        return OWNER->distancePrizes.count;
+        return menu->distancePrizes.count;
     }
     case 31:
         if (OWNER->distancePrizes.count <= 0)
@@ -3187,12 +3206,14 @@ int f_06cfec(void *self, unsigned int query)
             return 4;
         if (OWNER->cp >= OWNER->minQualifyCP[1])
             return 3;
-        return 2 - (OWNER->cp < OWNER->minQualifyCP[0]);
+        if (OWNER->cp >= OWNER->minQualifyCP[0])
+            return 2;
+        return 1;
     case 41: { /* the course without its direction: 25 and up are the reversed ones */
         unsigned course = OWNER->course;
-        if (course < 25)
-            return course;
-        return course - 24;
+        if (course >= 25)
+            return course - 24;
+        return course;
     }
     case 42:
         return OWNER->car;
@@ -3201,9 +3222,7 @@ int f_06cfec(void *self, unsigned int query)
     case 45:
         return OWNER->mode;
     case 47:
-        if (!(g_padReader & 1))
-            return 0;
-        if (OWNER->gameCompleted)
+        if ((g_padReader & 1) && OWNER->gameCompleted)
             return 1;
         return 0;
     case 48:
@@ -3251,8 +3270,8 @@ int f_06cfec(void *self, unsigned int query)
     case 73:
         if (!OWNER->m3636)
             return 1;
-        OWNER->carShowWaiting = false;
         OWNER->m3636 = false;
+        OWNER->carShowWaiting = false;
         return 0;
     case 5:
     case 74:
@@ -3317,6 +3336,8 @@ extern int sprintf(char *, const char *, ...);
 extern "C" void _ZN6Select17CMainMenuSetData24InitEv(void *);
 void SoundSetVolumePercent(void *, int, int);
 extern "C" void _Z19FinishStreamChanneli(int);
+/* FinishStreamChannel returns a value, which this file leaves unused */
+int FinishStreamChannel(int) __asm__("_Z19FinishStreamChanneli");
 void f_08a71c(int, int);
 void *_Znwj(unsigned);
 void f_088b58(void *, void *);
@@ -3357,6 +3378,9 @@ struct B324 { int w[81]; };
    race also asks the music menu which list goes with it. Command 99 has a second switch over the screen's number,
    and screen 900 starts Rally X and hides the menu's own parts behind it. The player's name with command
    1 is picked by the menu's random generator, which takes its seed on first use.
+   LEFT: in command 81 retail clears D_1d46f4 first and g_movieFramesPlayed after g_sequence's address is
+   formed; we clear g_movieFramesPlayed first, whichever comes first in the source. The table of the movie
+   switch is followed in retail by the text "%d.%03d", here by another table (reference notes only).
    WAITS: no
    entry: self, the command, its value; exit: none */
 struct Menu01Options {
@@ -3474,7 +3498,8 @@ void f_06dcb0(void *self, unsigned command, int value)
                 g_menuRandomSeed = g_menuRandomSeedInit;
             }
             g_menuRandomSeed = g_menuRandomSeed * 1664525 + 1013904223;
-            sprintf(OWNER->newOptions.playerName, D_1a57f8, names[g_menuRandomSeed % 10]);
+            int pick = g_menuRandomSeed % 10;
+            sprintf(OWNER->newOptions.playerName, D_1a57f8, names[pick]);
         } else {
             OWNER->result4 = 2;
             OWNER->newPlayer = 0;
@@ -3516,12 +3541,13 @@ void f_06dcb0(void *self, unsigned command, int value)
         break;
     case 81: /* play a movie, once the last one has ended */
         if (D_1d46f4 == 1) {
-            D_1d46f4 = 0;
+            Menu01Choices *menu = OWNER;
             g_movieFramesPlayed = 0;
-            OWNER->moviePlayed = value;
+            D_1d46f4 = 0;
+            menu->moviePlayed = value;
             RunSequenceUntilIdle((CSequence *)g_sequence);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
-            _Z19FinishStreamChanneli(0);
+            FinishStreamChannel(0);
             switch (value) {
             case 1:
                 OWNER->moviePlaying = true;
@@ -3650,16 +3676,15 @@ void f_06dcb0(void *self, unsigned command, int value)
         case 653:
             menu->musicPart = 2;
             break;
-        case 555:
-            if (menu->musicMode != 3)
-                menu->m505 = false;
-            menu->m2389 = false;
-            menu->musicPart = 3;
-            break;
         case 560:
             if (menu->musicMode != 3)
                 menu->m505 = false;
             break;
+        case 555:
+            if (menu->musicMode != 3)
+                menu->m505 = false;
+            menu->m2389 = false;
+            /* and the music as in 662 */
         case 662:
             menu->musicPart = 3;
             break;
