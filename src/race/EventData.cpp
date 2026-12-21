@@ -116,11 +116,8 @@ int f_0da4c0(EventList *l)
 /* Whether an event belongs to a group: group 0 holds those without a group parameter. */
 static inline int InGroup(Event *e, int group)
 {
-    if ((group == 0) & (((e->flags >> 19) ^ 1) & 1))
-        return 1;
-    if ((e->flags & 0x80000) && *f_0dad68(e, 0x80000, 0) == group)
-        return 1;
-    return 0;
+    return ((group == 0) & (((e->flags >> 19) ^ 1) & 1)) ||
+           ((e->flags & 0x80000) && *f_0dad68(e, 0x80000, 0) == group);
 }
 
 /* @draft 0x0da50c us f_0da50c
@@ -130,9 +127,11 @@ static inline int InGroup(Event *e, int group)
    the file's offset table and the wrap in the other two stack slots; 616 bytes vs 628. */
 int *f_0da50c(EventList *l, EventFile *f, int group)
 {
-    int shift, wrap, i, count, off;
+    int shift;
+    int *offs;
+    int wrap, i, count, off;
     unsigned int size;
-    int *offs, *buf, *o;
+    int *buf, *o;
     Event *e;
 
     if (f == 0)
@@ -467,40 +466,50 @@ void f_0daf30(AnimData *pb, char *d)
     pb->tab = (AnimTab *)(d + h[2]);
 }
 
+/* The offset of a frame table step: the entry's own offset, moved on by whole frames of the
+   record's kind when the entry covers a continuous run. */
+static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
+{
+    AnimTab *t = pb->tab;
+    unsigned int q = frame / t->n;
+    unsigned int m = frame % t->n;
+    unsigned int w = t->w[q + idx * t->stride];
+    unsigned int off;
+
+    if ((w & 0xff000000) == 0)
+        off = w & 0xffffff;
+    else
+        off = (w & 0xffffff) + D_1d547c[pb->recs[idx].kind] * m;
+    return (char *)t + off;
+}
+
 /* @draft 0x0daf64 us f_0daf64
    WHAT IT DOES: The data of record idx at a frame: none when the record is switched off;
    from the frame table (a word per step: offset, and a top byte saying the step is
    continuous); else the still frame or the record's frames laid out by frame size.
-   DIFFERS: retail reloads the header flags after the switch-off test and splits the frame
-   table offset into two arms; register choice differs throughout. */
+   HOW: the header is reached through the block at every use, never kept in a local: the
+   compiler then keeps the header pointer but reads its flags again after the switch-off test.
+   WAITS: no
+   entry: the block, the frame, the record; exit: the data or 0 */
 char *f_0daf64(AnimData *pb, unsigned int frame, int idx)
 {
-    AnimHdr *h = pb->hdr;
-    if ((h->flags & 2) && (pb->recs[idx].flags & 2))
+    if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
-    if (h->flags & 8) {
-        AnimTab *t = pb->tab;
-        unsigned int q = frame / t->n;
-        unsigned int m = frame % t->n;
-        unsigned int w = t->w[q + idx * t->stride];
-        if (w & 0xff000000)
-            return (char *)t + ((w & 0xffffff) + D_1d547c[pb->recs[idx].kind] * m);
-        return (char *)t + (w & 0xffffff);
-    }
-    if (h->flags & 4) {
-        if (frame) {
-            if (!(pb->recs[idx].flags & 4))
-                return (char *)pb->tab + (pb->head[3] + (frame - 1) * h->frameSize + pb->recs[idx].start);
-            frame = 0;
-        }
+    if (pb->hdr->flags & 8)
+        return StepData(pb, frame, idx);
+    if ((pb->hdr->flags & 4) && frame) {
+        if (!(pb->recs[idx].flags & 4))
+            return (char *)pb->tab +
+                   (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
+        frame = 0;
     }
     return (char *)pb->tab + (frame * pb->head[3] + pb->recs[idx].still);
 }
 
 /* The frame scaled by the header's divider. */
-static inline int Scaled(AnimHdr *h, int frame)
+static inline int Scaled(AnimData *pb, int frame)
 {
-    unsigned int k = h->mode >> 28;
+    unsigned int k = pb->hdr->mode >> 28;
     if (k >= 2)
         frame = frame / (int)k;
     return frame;
@@ -508,30 +517,27 @@ static inline int Scaled(AnimHdr *h, int frame)
 
 /* @draft 0x0db0d0 us f_0db0d0
    WHAT IT DOES: The same with the frame first divided by the header's divider.
-   DIFFERS: as 0x0daf64; 464 bytes vs 500. */
+   HOW: as 0x0daf64; the still frame's sum is written out for the divided and the plain frame.
+   WAITS: no
+   entry: the block, the frame, the record; exit: the data or 0 */
 char *f_0db0d0(AnimData *pb, int frame, int idx)
 {
-    AnimHdr *h = pb->hdr;
-    if ((h->flags & 2) && (pb->recs[idx].flags & 2))
+    unsigned int k;
+
+    if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
-    if (h->flags & 8) {
-        frame = Scaled(h, frame);
-        AnimTab *t = pb->tab;
-        unsigned int q = (unsigned int)frame / t->n;
-        unsigned int m = (unsigned int)frame % t->n;
-        unsigned int w = t->w[q + idx * t->stride];
-        if (w & 0xff000000)
-            return (char *)t + ((w & 0xffffff) + D_1d547c[pb->recs[idx].kind] * m);
-        return (char *)t + (w & 0xffffff);
+    if (pb->hdr->flags & 8)
+        return StepData(pb, Scaled(pb, frame), idx);
+    if ((pb->hdr->flags & 4) && frame) {
+        if (!(pb->recs[idx].flags & 4))
+            return (char *)pb->tab + (pb->head[3] + (Scaled(pb, frame) - 1) * pb->hdr->frameSize +
+                                      pb->recs[idx].start);
+        frame = 0;
     }
-    if (h->flags & 4) {
-        if (frame) {
-            if (!(pb->recs[idx].flags & 4))
-                return (char *)pb->tab + (pb->head[3] + (Scaled(h, frame) - 1) * h->frameSize + pb->recs[idx].start);
-            frame = 0;
-        }
-    }
-    return (char *)pb->tab + (Scaled(h, frame) * pb->head[3] + pb->recs[idx].still);
+    k = pb->hdr->mode >> 28;
+    if (k < 2)
+        return (char *)pb->tab + (frame * pb->head[3] + pb->recs[idx].still);
+    return (char *)pb->tab + (frame / (int)k * pb->head[3] + pb->recs[idx].still);
 }
 
 }
