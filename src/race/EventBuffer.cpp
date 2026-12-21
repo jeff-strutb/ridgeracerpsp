@@ -426,8 +426,9 @@ extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int
 
 /* @draft 0x0cee28 us EventListSortBands
    WHAT IT DOES: Sorts the first n bands by score (a heap sort, highest last).
-   DIFFERS: register choice only: retail keeps the child offset j*8 in a0 (ours v1) and the
-   second phase's element pointer in t3 (ours t2). */
+   DIFFERS: registers only, 29 words: retail keeps the child offset j*8 in a0 (ours v1) in both
+   loops; in the second loop the next child is in v0 (ours a0), which moves the child's address to
+   a1, the hole's to t2, the element pointer to t3 and the loop's flag to t4. */
 extern "C" void EventListSortBands(EventList *l, int n)
 {
     Band *a = l->bands - 1;
@@ -452,13 +453,15 @@ extern "C" void EventListSortBands(EventList *l, int n)
         a[n] = a[1];
         n--;
         i = 1;
-        for (j = 2; j <= n; j *= 2) {
+        for (j = 2; j <= n; ) {
             if (j < n && a[j].dist < a[j + 1].dist)
                 j++;
             if (a[j].dist <= t.dist)
                 break;
             a[i] = a[j];
+            int next = j * 2;
             i = j;
+            j = next;
         }
         a[i] = t;
     }
@@ -512,35 +515,33 @@ extern "C" void EventListReleaseBuffer(EventList *l, int i)
    WHAT IT DOES: Compacts the ring (moving live buffers over dead ones toward the head),
    advances the tail past dead buffers, then moves both cursors back over inactive events that
    are still in reach.
-   DIFFERS: retail keeps the compaction loop's index twice (s1 for the slot and the loop test,
-   s4 for the next step) and saves s8; ours keeps one (1044 bytes against 1056), so the frame and
-   every later register choice differ. Stepping into a second variable and copying it back
-   gives the same code. The control flow and the cursor scans agree. */
+   HOW: each compaction loop steps its own index, i = Prev(i); the function's result and the index
+   are then two registers, the first used to the loop's test, the second for the next step. The
+   index of the tail's loop is the first loop's, the cursor scans have their own.
+   DIFFERS: 33 words, the right size, registers only but for one copy: retail gives the position s6
+   and the constant -1 s7 (ours the other way), the first scan's reach t0 and the event count t1
+   (ours the other way), and sets the scan's index one block earlier. */
 extern "C" void EventListCompact(EventList *l, int len, int pos)
 {
-    int i, j, k, cur, best, dist, d;
+    int i, j, cur, best, dist;
     Event *e;
-    CEventBuffer *s, *t;
 
     i = l->head;
     while (i != l->tail) {
-        j = l->Prev(i);
-        i = j;
-        if (l->bufs[j].state == -1) {
-            EventListReleaseBuffer(l, j);
-            for (d = j; d != l->tail; ) {
-                k = l->Prev(d);
-                d = k;
-                s = &l->bufs[k];
-                if (s->state != -1) {
-                    if (s->band)
-                        s->band->buf = &l->bufs[j];
-                    l->bufs[j] = l->bufs[k];
-                    l->bufs[k].index = -1;
-                    EventListReleaseBuffer(l, k);
+        i = l->Prev(i);
+        if (l->bufs[i].state == -1) {
+            EventListReleaseBuffer(l, i);
+            for (int from = i; from != l->tail; ) {
+                from = l->Prev(from);
+                if (l->bufs[from].state != -1) {
+                    if (l->bufs[from].band)
+                        l->bufs[from].band->buf = &l->bufs[i];
+                    l->bufs[i] = l->bufs[from];
+                    l->bufs[from].index = -1;
+                    EventListReleaseBuffer(l, from);
                     break;
                 }
-                EventListReleaseBuffer(l, k);
+                EventListReleaseBuffer(l, from);
             }
         }
     }
@@ -551,10 +552,10 @@ extern "C" void EventListCompact(EventList *l, int len, int pos)
     cur = l->cur0;
     e = l->events[cur];
     best = cur;
+    j = cur;
     dist = (e->start - pos + len) % len;
     if (dist == 0)
         dist = len;
-    j = cur;
     for (;;) {
         j = (j + l->n - 1) % l->n;
         if (j == cur)
@@ -579,14 +580,13 @@ extern "C" void EventListCompact(EventList *l, int len, int pos)
         j = (j + l->n - 1) % l->n;
         if (j == cur)
             break;
-        k = l->order[j];
+        int k = l->order[j];
         if (l->Active(k))
             continue;
         e = l->events[k];
         if (e->len % len == 0)
             continue;
-        d = (pos + len * 2 - (e->start + e->len)) % len;
-        if (!(d < dist))
+        if (!((pos + len * 2 - (e->start + e->len)) % len < dist))
             break;
         best = j;
     }

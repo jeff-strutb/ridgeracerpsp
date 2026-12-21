@@ -73,6 +73,9 @@ struct CEmitter {
     char m0[836];
 };
 
+/* A car of the race: its engine sound is set up from it. */
+struct CCar;
+
 /* The camera the listener follows. */
 struct CCamera {
     float pos[3];
@@ -183,7 +186,10 @@ extern CPackage g_engineSoundPackage;
 extern CTable g_carDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
-extern int g_comCarCount;
+/* The computer cars of the race (a field of a larger record). */
+extern struct ComCarCount {
+    int n;
+} g_comCarCount;
 extern char g_logBuffer[];
 extern CSound g_sound;
 extern CEngineSound g_engineSounds[];
@@ -248,7 +254,8 @@ static inline char *CarText(const char *field, int rec)
 /* A number cell of the car table's record rec, of the database's column type (2: 16 bits). */
 static inline short CarNumber(const char *field, int rec, int type)
 {
-    memcpy(g_cellValue, g_carDataBase.Get(field, (char *)rec, 0, 0), s_cellSize[type]);
+    const char *cell = g_carDataBase.Get(field, (char *)rec, 0, 0);
+    memcpy(g_cellValue, cell, s_cellSize[type]);
     return *(short *)g_cellValue;
 }
 
@@ -256,14 +263,17 @@ static inline short CarNumber(const char *field, int rec, int type)
    WHAT IT DOES: Works out the engine samples the race needs. For the player's car and then
    each rival it looks up the car's name and maximum revs in the car table (reporting both),
    reads the car's engine sample list from the engine sound package and adds every sample not
-   yet listed. It then sorts the list and reports it. */
+   yet listed. It then sorts the list and reports it.
+   DIFFERS: 30 words: retail keeps the engine package's address high half in a saved register over
+   the loop and forms the cell size table's in place, ours the other way, which shifts the three
+   text addresses by one register; and the sort's two values are in a0 and a1 the other way. */
 void CRaceSound::PlanEngineSamples()
 {
     char name[48];
     int i, j, k;
 
     nSample = 0;
-    count = g_comCarCount + 1;
+    count = g_comCarCount.n + 1;
     for (i = 0; i < count; i++) {
         Pair p;
         if (i == 0) {
@@ -373,8 +383,12 @@ int CRaceSound::IsReady()
    if there is none), gives each car its engine sample, holds the sound while the game is
    held, finds the idling and wall sound data, measures the sound processor's free voices and
    sets the four effect volumes (lower in one race mode).
-   DRAFT: 29 words: the idling and four voice loops swap their counter and pointer registers, and
-   the fade's 1.0 is loaded before the engine table's address. Plain indexed loops grade 167 words. */
+   HOW: the samples are the race's cars, by pointer: as ints the engine's id store held their
+   load back and the fade's 1.0 came after the engine table's address.
+   DIFFERS: one word long: retail counts the idling loop down from 5 (li s2,5; bgez), ours up,
+   as the index is still used; with a stepped pointer and offset it counts down. In it and in the
+   voice loop retail has the counter in s2, ours in s3 (the "Data" address and the voice pointer
+   take s2). */
 void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
 {
     int i;
@@ -388,22 +402,19 @@ void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
     frames = 0;
     fade = 1.0f;
     CEngineSound *e = g_engineSounds;
+    CCar **cars = (CCar **)samples;
     e->id = 0;
-    e->Setup(samples[0]);
+    e->Setup((int)cars[0]);
     for (int j = 1; j < count; j++) {
         e = &g_engineSounds[j];
         e->id = j;
-        e->Setup(samples[j]);
+        e->Setup((int)cars[j]);
     }
     hold = Busy();
-    CIdling **ip = idling;
-    int off = 0;
-    for (int k = 0; k < 6; k++) {
-        *ip++ = (CIdling *)((char *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + off);
-        off += sizeof(CIdling);
-    }
-    for (int n = 0; n < 4; n++)
-        busRoom[n] = BusLevel2(n) - BusLevel1(n);
+    for (i = 0; i < 6; i++)
+        idling[i] = (CIdling *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + i;
+    for (i = 0; i < 4; i++)
+        busRoom[i] = BusLevel2(i) - BusLevel1(i);
     busRoomTotal = busRoom[0] + busRoom[1] + busRoom[2] + busRoom[3];
     Pair p = g_sequence.GetCourse();
     wallSize = (g_courseLength / 2 + 15) / 16 * 16;
@@ -439,7 +450,9 @@ void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
    its velocity from the last frame), with the camera's facing. At the end of a race it fades
    the race volume out over a hundred frames and then holds the sound; otherwise it updates
    the hold state. With more than four cars it keeps only the three loudest rivals' engines
-   playing. It then steps every car's engine sound and measures the free voices again. */
+   playing. It then steps every car's engine sound and measures the free voices again.
+   DIFFERS: 2 words: retail stores the listener's x before it loads the closing 1.0, ours after;
+   setting the point through Set(pos, 1.0f) gives the same code. Cause not known. */
 void CRaceSound::Update(int flags)
 {
     int i, k;

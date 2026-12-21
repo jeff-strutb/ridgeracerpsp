@@ -168,8 +168,11 @@ void CLeaves::Free()
    of the constants. The retire path stands inside the ground test and the age test, on the
    live path, jumps back to it: nothing predicts the ground test, so the retire path stays
    behind it and the live path goes to the end.
-   DIFFERS: 27 words, the right size: the backward branch at +0x190 fills its slot from its
-   target in retail (beqzl) and from the path below here, and f25, f26 and f27 are permuted.
+   DIFFERS: one word short: the age test's branch back to the retire path is a beqzl filled from
+   its target in retail, ours fills its slot from the path below (the goto is guessed not taken);
+   and f23 and f24, the two spin steps, are swapped. The retire path written out in both tests
+   (an inline function, then continue) joins again and gives the beqzl and the right size, but
+   the next index then sits in a2 for a1 and the arguments of Vec3Add change order (14 words).
    entry: this; exit: nothing */
 void CLeaves::Step()
 {
@@ -188,13 +191,15 @@ void CLeaves::Step()
                 head = Next(i);
             if (e->count)
                 (*e->count)--;
-        } else {
+            continue;
+        }
+        {
             if (e->age > 600)
                 goto retire;
             Vec4 r;
             __asm__ volatile(VFPU_BEGIN "vrndf1.t C010\n\tlv.s S000, %1\n\t.word 0xdd0000c0\n\t"
                              "vsub.t C020, C010, C000\n\tsv.q C020, %0" VFPU_END
-                             : "=m"(r) : "m"(D_1a20ec) : "memory");
+                             : "=m"(r) : "m"(D_1a20ec));
             if (1.0f <= e->t) {
                 Vec3Scale(&e->gust, &r, g_leafGustStrength);
                 e->t = 0;
@@ -203,7 +208,7 @@ void CLeaves::Step()
             } else {
                 __asm__ volatile(VFPU_BEGIN "lv.q C400, %0\n\tlv.q C410, %1\n\tlv.s S420, %2\n\t"
                                  "vscl.t C430, C410, S420\n\tvadd.t C410, C430, C400\n\tsv.q C410, %0" VFPU_END
-                                 : "+m"(e->vel) : "m"(e->gust), "m"(e->t) : "memory");
+                                 : "+m"(e->vel) : "m"(e->gust), "m"(e->t));
                 e->t += e->dt;
             }
             e->vel.y -= gravity;

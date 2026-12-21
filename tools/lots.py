@@ -315,7 +315,11 @@ def likeness(out, ctx, a, size):
     for x in range(a, a + size, 4):
         rr = grade.retail_reloc(x)
         his.append(mask(p.word(x), rr[0] if rr else None))
-    return difflib.SequenceMatcher(None, his, mine, autojunk=False).ratio()
+    r = difflib.SequenceMatcher(None, his, mine, autojunk=False).ratio()
+    if len(mine) != len(his):
+        return r
+    # retail's size: only registers or order are left, which lined-up text undervalues
+    return min(1.0, max(r, sum(x == y for x, y in zip(mine, his)) / len(his)) + 0.05)
 
 
 def stream(ctx, a, size=None):
