@@ -1,0 +1,47 @@
+addr,name,evidence
+0x014a4c,CourseSequenceNumber,"RaceSetup.cpp: turns a menu course number into s_courseSequenceNumber of its course table row, the number the sequence names sr_/ta_/wb_ carry"
+0x014b9c,CarClassOf,"RaceSetup.cpp: returns the car's Class cell (0 to 6), the cN of the sequence name sr_%02d_c%d"
+0x014cf8,SelectTourRace,"RaceSetup.cpp: names the sequence wt_%d_%d (tour, race) and stores it in the race setup"
+0x014dd0,SelectSingleRace,RaceSetup.cpp: names the sequence sr_%02d_c%d and stores it in the race setup
+0x014ec8,SelectTimeAttack,RaceSetup.cpp: names the sequence ta_%02d and stores it in the race setup
+0x014fb0,SelectWirelessBattle,RaceSetup.cpp: names the sequence wb_%02d_c1 and stores it in the race setup
+0x015094,RaceSequenceName,RaceSetup.cpp: returns the race setup's sequence row name
+0x0150a0,RaceCourse,RaceSetup.cpp: returns the course row named by the race sequence's CourseNumber cell
+0x01515c,RaceLaps,RaceSetup.cpp: returns the race sequence's Laps cell
+0x0151e8,IsNewGhost,"returns race setup +576, copied from CSequenceBase +76, which End (0x038fe4) takes from race info +80: InfoTimeAttack.cpp sets it to 1 when the race time beats the ghost time (+76)"
+0x0151f4,IsReverseCourse,tells whether race setup +636 is set: the course number was over 24 (reverse layout); the inputs are opened mirrored by it
+0x01614c,StartRaceEffects,RaceSetup.cpp: calls StartSwgOverlay
+0x01619c,StopRaceEffects,RaceSetup.cpp: calls StopSwgOverlay
+0x0967c4,BgmIsPackmanRace,src/sound/Bgm.cpp: race type 5 and the first computer car has the BgmPackman flag
+0x1a0e48,s_courseSequenceNumber,table by course row: the number printed into the sequence names
+0x1a0f28,s_courseEndFrame,"table by course: copied to race setup +28, the frame a replay ends on"
+0x1d1638,g_chosenEmblem,"each player's emblem number less one, turned into its body and light colours (GetBodyColourPacked, GetLightColourPacked)"
+0x1ee10c,g_racerListFrames,counts the frames the lobby is in session states 12 and 2; the racers are listed after 180 (WirelessState4Lobby)
+0x1ee110,g_joinStep,"the lobby step: 1 racers listed, 2 join requested, 3 refused or ended, 4 reported lost (WirelessState4Lobby)"
+0x1ee114,g_lobbyPreviewLoading,set while the scene of the previewed car loads (WirelessState4Lobby)
+0x1ee118,g_lobbyPreviewRequest,the car the lobby screen asks to preview
+0x1ee11c,g_lobbyPreviewLoadingCar,the car whose preview scene was started
+0x1ee120,g_lobbyPreviewActive,"set once a preview scene was started, cleared when the preview is dropped"
+0x1ee16c,g_joinChoice,the index of the session the player chose to join (the join reply's word)
+0x1ee198,g_chosenMusicMenu,set from the option bgmMenuNo by the race and wireless mode jobs; -1 lets StartRaceRules choose the music
+0x1ee19c,g_chosenSeed,"first Rand() of the mode jobs, copied to the race setup's seed"
+0x1ee1a0,g_chosenRivalSeed,"second Rand() of the mode jobs, copied to race setup +20, the seed the computer cars are picked with"
+0x1ee1a4,g_chosenRecordTime,"the mode job's race time record of the course and class, copied to race setup +588 (race info recordTime)"
+0x1ee1a8,g_chosenRecordLapTime,"the mode job's lap record of the course and class, copied to race setup +592 (race info recordLapTime)"
+0x1ee1ac,g_chosenRecordSplits,"the course record's nine split times, copied to race setup +600"
+0x1ee1d0,g_chosenPlayers,number of players BuildRaceSetup makes cars for
+0x1ee1d4,g_chosenCar,each player's chosen car (its SelectNum)
+0x1ee1dc,g_chosenCarColour,"each player's chosen car colour, less one"
+0x1ee1e4,g_chosenCarOption,each player's car option
+0x1ee1ec,g_chosenUseMiles,"the option useMiles, copied to race setup +596"
+0x1ee1f0,g_raceSetup,the 652 byte race setup record BuildRaceSetup (0x015204) fills; saved and loaded byte for byte
+0x1ee47c,g_raceSequence,"the CSequenceBase made by CreateSequence (0x0396b0) for the race, deleted by EndRace"
+0x1ee480,g_playerInputRecord,CPlayerInputProxy given to the race as the player inputs (setup +580) when the players are not swapped
+0x20f0cc,g_ghostInputRecord,CPlayerInputProxy given to the race as the ghost's inputs (setup +584) when the players are not swapped
+0x22fd18,g_startingGrid,CStartingGridManager object built by the static init 0x017868
+0x22fd34,g_startingGridCount,word cleared by the static init 0x017868 right after g_startingGrid
+0x22fd38,g_tourRaceName,buffer the sequence name wt_%d_%d is printed into
+0x22fd58,g_singleRaceName,buffer the sequence name sr_%02d_c%d is printed into
+0x22fd78,g_timeAttackName,buffer the sequence name ta_%02d is printed into
+0x22fd98,g_wirelessBattleName,buffer the sequence name wb_%02d_c1 is printed into
+0x2407f8,g_playersSwapped,toggled by SwapRacePlayers (0x0177b0); picks which input record is the player and which the ghost

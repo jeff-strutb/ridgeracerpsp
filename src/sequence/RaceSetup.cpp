@@ -134,7 +134,7 @@ inline void Name::Set(CTable &t, const char *name)
 class CSequence {
 public:
     char m0[276];
-    Pair m276;
+    Pair course;
     int m284;
     char m288[4];
     int m292;
@@ -146,7 +146,6 @@ public:
     void SetRival(int i, Pair p);
     void SetPlayerCar(int i, Pair p);
     void ResetSequence();
-    int f_005c34(const char *name);
 };
 
 /* The two players' cars; their setup code is in the next object file. */
@@ -163,108 +162,115 @@ struct Choice3 {
     int c;
 };
 
-extern int D_1ee1a4;
+extern int g_chosenRecordTime;
 
 /* The race setup record (652 bytes; saved and loaded byte for byte). */
 struct RaceSetup {
     Name seq;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
+    int seed;
+    int laps;
+    int carLevel;
+    int rivalSeed;
+    int replay;
+    int endFrame;
     Cars car;
-    int m48[2];
-    int m56[2];
-    int m64[2];
-    int m72[2];
+    int playerId[2];
+    int playerNameIndex[2];
+    int carColour[2];
+    int carOption[2];
     Slot rival[13];
-    int m184[13];
-    int m236[13];
-    int m288[2];
-    int m296[2];
-    int m304[13];
-    int m356[13];
+    int rivalId[13];
+    int rivalNameIndex[13];
+    int bodyColour[2];
+    int lightColour[2];
+    int rivalBodyColour[13];
+    int rivalLightColour[13];
     char name[8][20];
     int m568;
-    int m572;
-    int m576;
-    struct GhostData *m580;
-    struct GhostData *m584;
-    int m588;
-    int m592;
-    int m596;
+    int ghostTime;
+    int newGhost;
+    struct GhostData *playerInput;
+    struct GhostData *ghostInput;
+    int recordTime;
+    int recordLapTime;
+    int useMiles;
     Choice3 opt[3];
-    int m636;
+    int reverse;
     int m640;
     int m644;
     int m648;
 
     RaceSetup() {}
     inline void SetOptions();
-    void SetMode() { m588 = D_1ee1a4; }
+    void SetMode() { recordTime = g_chosenRecordTime; }
     void SetCar(int i, const Name &n) { car.e[i] = n; }
     void ClearPlayer(int i)
     {
-        m48[i] = -1;
-        m288[i] = -1;
-        m296[i] = -1;
-        m64[i] = 0;
-        m72[i] = 0;
+        playerId[i] = -1;
+        bodyColour[i] = -1;
+        lightColour[i] = -1;
+        carColour[i] = 0;
+        carOption[i] = 0;
     }
 };
 
-extern CSequence D_1dd6b0;
-extern RaceSetup D_1ee1f0;
-extern CTable D_2407a8;
-extern CTable D_240740;
-extern CTable D_2407d0;
-extern int D_2407f8;
-extern int D_240800;
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
-extern const int D_1a0e48[];
-extern const int D_1a0f28[];
-extern char D_22fd38[];
-extern char D_22fd58[];
-extern char D_22fd78[];
-extern char D_22fd98[];
+extern CSequence g_sequence;
+extern RaceSetup g_raceSetup;
+extern CTable g_courseDataBase;
+extern CTable g_carDataBase;
+extern CTable g_raceDataBase;
+extern int g_playersSwapped;
+extern int g_raceResult;
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
+extern const int s_courseSequenceNumber[];
+extern const int s_courseEndFrame[];
+extern char g_tourRaceName[];
+extern char g_singleRaceName[];
+extern char g_timeAttackName[];
+extern char g_wirelessBattleName[];
 
-struct Ghost {
+/* The race's information object, as far as the setup reads it. */
+struct RaceJob {
     char m0[36];
-    int m36;
-    int m40;
+    int raceRunning;
+    int startEvent;
 };
-/* The rules object of the race being run, made for the race's mode. */
-class CRaceRule {
+
+/* The sequence object that runs the race, made for the race's mode. */
+namespace RacePSP {
+class CSequenceBase {
 public:
-    virtual ~CRaceRule();
-    virtual void v8(struct RaceSetup *setup);
-    virtual int v12();
+    virtual ~CSequenceBase();
+    virtual void Start(struct RaceSetup *setup);
+    virtual int Step();
     int Result()
     {
-        int r = v12();
+        int r = Step();
         if (r)
             return r;
         return 0;
     }
-    virtual void v16();
+    virtual void End();
+    static CSequenceBase *CreateSequence(unsigned int kind);
     int m4[5];
-    int m24;
+    int finished;
     int m28[3];
-    Ghost *m40;
+    RaceJob *info;
     int m44[4];
     int m60;
-    int m64;
-    int m68;
-    int m72;
-    int m76;
+    int endFrame;
+    int result;
+    int ghostTime;
+    int newGhost;
 };
-extern CRaceRule *D_1ee47c;
+}
+typedef RacePSP::CSequenceBase CRaceRule;
+extern CRaceRule *g_raceSequence;
 
-/* The course display object, reached through its accessor. */
-class CCourseView {
+/* The overlay object, reached through its accessor; its last slot here gives what the music
+   choice is made from. */
+class CSwg {
 public:
     virtual void v0();
     virtual void v4();
@@ -286,24 +292,24 @@ public:
     virtual void v68();
     virtual void v72();
     virtual void v76();
-    virtual void *v80();
+    virtual void *RaceMusicMenu();
 };
-CCourseView *f_017970();
+CSwg *GetSwgOverlay();
+
+void StartSwgOverlay();
+int StepSwgOverlay();
+void StopSwgOverlay();
 
 extern "C" {
-void f_01797c(void);
-int f_017a20(void);
-void f_017ad8(void);
-int f_0967c4(void *);
-int f_077d38(void *, int);
-CRaceRule *f_0396b0(int mode);
-void f_0292fc(void *);
-void f_038828(void);
+int BgmIsPackmanRace(void *);
+int RaceMusicMenuForCourse(void *, int);
+void MapManager6Delete(void *);
+void _ZN7RacePSP9CInfoBase10DeleteInfoEv(void);
 }
-void f_038780(const Name &seq);
-extern char D_242cb0[];
-extern char D_23c820[];
-extern int D_1d3d3c;
+void _ZN7RacePSP9CInfoBase10CreateInfoEv(const Name &seq);
+extern char g_bgm[];
+extern char g_mapManager[];
+extern int g_raceMusicMenu;
 
 /* A ghost record: the recorded runs of up to 16 cars. */
 struct GhostTrack {
@@ -314,15 +320,15 @@ struct GhostTrack {
     void f_044c3c(int i);
 };
 extern "C" {
-void f_043fa4(void *);
-void f_043fdc(void *);
+void _ZN2Is8CHuffmanC1Ev(void *);
+void _ZN2Is8CHuffmanD1Ev(void *);
 }
 
 /* The packer's dictionary (made and destroyed by the packer code). */
 struct CodecDict {
     char m0[16];
-    CodecDict() { f_043fa4(this); }
-    ~CodecDict() { f_043fdc(this); }
+    CodecDict() { _ZN2Is8CHuffmanC1Ev(this); }
+    ~CodecDict() { _ZN2Is8CHuffmanD1Ev(this); }
 };
 
 /* Three counters of a packer channel. */
@@ -388,8 +394,8 @@ struct Codec {
 };
 
 extern "C" {
-void f_037c34(void *);
-void f_037d0c(void *);
+void _ZN17CPlayerInputProxyC1Ev(void *);
+void _ZN17CPlayerInputProxyD1Ev(void *);
 }
 struct GhostData {
     int m0[3];
@@ -397,30 +403,30 @@ struct GhostData {
     char m13[134220 - 13];
     int Size(int i) { return track.f_044608(i); }
     int NextByte(int i) { return track.f_044644(i); }
-    GhostData() { f_037c34(this); }
-    ~GhostData() { f_037d0c(this); }
+    GhostData() { _ZN17CPlayerInputProxyC1Ev(this); }
+    ~GhostData() { _ZN17CPlayerInputProxyD1Ev(this); }
     void f_037d30(int a, int b);
 };
-extern GhostData D_1ee480;
-extern GhostData D_20f0cc;
+extern GhostData g_playerInputRecord;
+extern GhostData g_ghostInputRecord;
 
 /* The wireless session. */
 extern "C" {
-void f_083ac0(void *);
-void f_083aec(void *);
+void _ZN20CStartingGridManagerC1Ev(void *);
+void _ZN20CStartingGridManagerD1Ev(void *);
 }
 
 /* A player's name entry of the wireless link (made and destroyed by the link code). */
 struct NetName {
     int m0[6];
     unsigned char m24;
-    NetName() { f_083ac0(this); }
-    ~NetName() { f_083aec(this); }
+    NetName() { _ZN20CStartingGridManagerC1Ev(this); }
+    ~NetName() { _ZN20CStartingGridManagerD1Ev(this); }
     void f_083af4(int n);
     void f_083bd4(int id);
     void f_083c18();
 };
-extern NetName D_22fd18;
+extern NetName g_startingGrid;
 
 /* A counter of the link, cleared at program start. */
 struct LinkCount {
@@ -428,8 +434,9 @@ struct LinkCount {
     LinkCount() { n = 0; }
 };
 
-/* The wireless session: the players of a wireless race and their choices. */
-struct Session {
+/* The race's other cars: the computer cars picked from the tables, or the players of a
+   wireless race. */
+struct RaceCars {
     int m0[4];
     int count;
     Slot cars[13];
@@ -445,11 +452,11 @@ struct Session {
     /* The car chosen for rival i: the session's cars are dealt out in turn. */
     Slot &Car(int i) { return cars[i % count]; }
 
-    void f_03fe1c();
+    void Clear();
     void f_03fe80(const int &mode, const Name &seq, int c1, int c2);
     void f_0408b8(NetName n);
 };
-extern Session D_240900;
+extern RaceCars g_raceRivals;
 
 /* One player entry of the wireless link. */
 struct LinkEntry {
@@ -476,7 +483,7 @@ struct Link {
     void f_086b40();
     void f_086cb4();
 };
-extern Link D_241810;
+extern Link g_netSession;
 
 /* The message queue of the wireless link. */
 struct LinkQueue {
@@ -487,78 +494,77 @@ extern LinkQueue D_241804;
 extern int D_1d164c;
 extern unsigned char D_22fdb8;
 
-extern int D_1ee198;
-extern int D_1ee19c;
-extern int D_1ee1a0;
-extern int D_1ee1a4;
-extern int D_1ee1a8;
-extern Choice3 D_1ee1ac[3];
-extern int D_1ee1d0;
-extern int D_1ee1d4[2];
-extern int D_1ee1dc[2];
-extern int D_1ee1e4[2];
-extern int D_1ee1ec;
-extern int D_1d1638[2];
+extern int g_chosenMusicMenu;
+extern int g_chosenSeed;
+extern int g_chosenRivalSeed;
+extern int g_chosenRecordTime;
+extern int g_chosenRecordLapTime;
+extern Choice3 g_chosenRecordSplits[3];
+extern int g_chosenPlayers;
+extern int g_chosenCar[2];
+extern int g_chosenCarColour[2];
+extern int g_chosenCarOption[2];
+extern int g_chosenUseMiles;
+extern int g_chosenEmblem[2];
 extern int D_1d1640;
 extern int D_1d1644;
 extern int D_1d1648;
 
-extern "C" {
-int f_01fa10(int);
-int f_01fad0(int);
-}
+int GetBodyColourPacked(int);
+int GetLightColourPacked(int);
 
-RaceSetup D_1ee1f0;
-GhostData D_1ee480;
-GhostData D_20f0cc;
-NetName D_22fd18;
-LinkCount D_22fd34;
+RaceSetup g_raceSetup;
+GhostData g_playerInputRecord;
+GhostData g_ghostInputRecord;
+NetName g_startingGrid;
+LinkCount g_startingGridCount;
 
-/* @implements 0x014950 us f_014950
+/* @implements 0x014950 us ClearSecondCarAndGhosts
    WHAT IT DOES: Clears the parts of the setup that describe the second car and the ghosts:
    no ghost and no rival record, the wireless flag off, and the second car slot of the sequence
    manager emptied. */
-void f_014950()
+void ClearSecondCarAndGhosts()
 {
-    D_1ee1f0.m568 = -1;
-    D_1ee1f0.m28 = -1;
-    D_1ee1f0.m572 = -1;
-    D_1ee1f0.m576 = 0;
-    D_2407f8 = 0;
+    g_raceSetup.m568 = -1;
+    g_raceSetup.endFrame = -1;
+    g_raceSetup.ghostTime = -1;
+    g_raceSetup.newGhost = 0;
+    g_playersSwapped = 0;
     for (int i = 1; i < 2; i++) {
-        D_1dd6b0.SetPlayerCar(i, Pair(0));
-        D_1ee1f0.car.e[i] = Pair(0);
-        D_1ee1f0.ClearPlayer(i);
+        g_sequence.SetPlayerCar(i, Pair(0));
+        g_raceSetup.car.e[i] = Pair(0);
+        g_raceSetup.ClearPlayer(i);
     }
 }
 
-/* @implements 0x0149e8 us f_0149e8
+/* @implements 0x0149e8 us IsGhostMode
    WHAT IT DOES: Tells whether the current race mode is one of the two ghost modes (2 or 6). */
-int f_0149e8()
+int IsGhostMode()
 {
-    return D_240800 == 2 || D_240800 == 6;
+    return g_raceResult == 2 || g_raceResult == 6;
 }
 
-/* @implements 0x014a08 us f_014a08
-   WHAT IT DOES: Returns a value of the current ghost, 0 when there is none. */
-int f_014a08()
+/* @implements 0x014a08 us GetGhostValue
+   WHAT IT DOES: Tells whether the race is running (the race information's flag), 0 when
+   there is no race information. The name is the one its callers use. */
+int GetGhostValue()
 {
-    Ghost *g = D_1ee47c->m40;
+    RaceJob *g = g_raceSequence->info;
     if (g)
-        return g->m36;
+        return g->raceRunning;
     return 0;
 }
 
-/* @implements 0x014a28 us f_014a28
-   WHAT IT DOES: Takes the pending value of the current ghost (clearing it), 0 when there is no
-   ghost. */
-int f_014a28()
+/* @implements 0x014a28 us TakeGhostPending
+   WHAT IT DOES: Takes the race information's pending start event (clearing it), 0 when there
+   is no race information. The name is the one its callers use. */
+int TakeGhostPending()
 {
-    Ghost *g = D_1ee47c->m40;
+    RaceJob *g = g_raceSequence->info;
     int r = 0;
     if (g) {
-        r = g->m40;
-        g->m40 = 0;
+        r = g->startEvent;
+        g->startEvent = 0;
     }
     return r;
 }
@@ -570,18 +576,18 @@ static inline void FindSelect(Name &out, CTable &t, int num)
 
     for (i = 0; i < t.nRows; i++) {
         void *rec = t.Get("SelectNum", 0, i);
-        memcpy(D_24063c, rec, D_1a211c[1]);
-        if (num == D_24063c[0])
+        memcpy(g_cellValue, rec, s_cellSize[1]);
+        if (num == g_cellValue[0])
             break;
     }
     out.Set(t, t.Row(i));
 }
 
-/* @implements 0x014a4c us f_014a4c
+/* @implements 0x014a4c us CourseSequenceNumber
    WHAT IT DOES: Turns a course number of the menus into the course's entry: numbers past 24
    are the reverse layouts of 1 to 24 (the flag is set). It finds the course table row whose
    selection number matches and returns the course value listed for that row. */
-int f_014a4c(int course, bool *reverse)
+int CourseSequenceNumber(int course, bool *reverse)
 {
     Name id;
 
@@ -590,21 +596,21 @@ int f_014a4c(int course, bool *reverse)
         *reverse = 1;
         course -= 24;
     }
-    FindSelect(id, D_2407a8, course);
-    return D_1a0e48[D_2407a8.Index((const char *)id.a)];
+    FindSelect(id, g_courseDataBase, course);
+    return s_courseSequenceNumber[g_courseDataBase.Index((const char *)id.a)];
 }
 
-/* @implements 0x014b9c us f_014b9c
+/* @implements 0x014b9c us CarClassOf
    WHAT IT DOES: Turns a car number of the menus into the car's class (0 to 6): it finds the
    car table row whose selection number matches and reads the class from the car's record. */
-int f_014b9c(int car)
+int CarClassOf(int car)
 {
     Name id;
 
-    FindSelect(id, D_240740, car);
-    void *rec = D_240740.Get("Class", (const char *)id.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    int c = D_24063c[0];
+    FindSelect(id, g_carDataBase, car);
+    void *rec = g_carDataBase.Get("Class", (const char *)id.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    int c = g_cellValue[0];
     if (c >= 7)
         c = 6;
     return c;
@@ -613,116 +619,117 @@ int f_014b9c(int car)
 /* Names the row of a table with the given name. */
 static inline void Lookup(Name &out, const char *name)
 {
-    Name n = D_2407d0.Find(name);
-    out = D_2407d0.Find((const char *)n.a);
+    Name n = g_raceDataBase.Find(name);
+    out = g_raceDataBase.Find((const char *)n.a);
 }
 
 /* Names the row of the course table given by another row. */
 static inline void Lookup2(Name &out, RowRef n)
 {
-    out.Set(D_2407a8, (const char *)n.a);
+    out.Set(g_courseDataBase, (const char *)n.a);
 }
 
 /* The same as a value pair, the form the sequence manager takes a course in. */
 static inline void Lookup2(Pair &out, RowRef n)
 {
     if (n.a)
-        out.a = (int)D_2407a8.Lookup((const char *)n.a, 0, D_2407a8.rowNames, D_2407a8.nRows);
+        out.a = (int)g_courseDataBase.Lookup((const char *)n.a, 0, g_courseDataBase.rowNames, g_courseDataBase.nRows);
     else
         out.a = 0;
 }
 
-/* @implements 0x014cf8 us f_014cf8
-   WHAT IT DOES: Selects the wireless time trial race sequence for the given two numbers
+/* @implements 0x014cf8 us SelectTourRace
+   WHAT IT DOES: Selects the world tour race sequence for the given tour and race
    ("wt_<a>_<b>"), forward direction. */
-void f_014cf8(int a, int b)
+void SelectTourRace(int a, int b)
 {
-    sprintf(D_22fd38, "wt_%d_%d", a, b);
-    Lookup(D_1ee1f0.seq, D_22fd38);
-    D_1ee1f0.m636 = 0;
-    D_1dd6b0.m276.Set(D_1ee1f0.seq);
+    sprintf(g_tourRaceName, "wt_%d_%d", a, b);
+    Lookup(g_raceSetup.seq, g_tourRaceName);
+    g_raceSetup.reverse = 0;
+    g_sequence.course.Set(g_raceSetup.seq);
 }
 
-/* @implements 0x014dd0 us f_014dd0
+/* @implements 0x014dd0 us SelectSingleRace
    WHAT IT DOES: Selects the single race sequence for the chosen course and car
    ("sr_<course>_c<class>"), in the course's direction. */
-void f_014dd0(int course, int car)
+void SelectSingleRace(int course, int car)
 {
     bool reverse = 0;
-    int c = f_014a4c(course, &reverse);
-    int cls = f_014b9c(car);
-    sprintf(D_22fd58, "sr_%02d_c%d", c, cls);
-    Lookup(D_1ee1f0.seq, D_22fd58);
-    D_1ee1f0.m636 = reverse;
-    D_1dd6b0.m276.Set(D_1ee1f0.seq);
+    int c = CourseSequenceNumber(course, &reverse);
+    int cls = CarClassOf(car);
+    sprintf(g_singleRaceName, "sr_%02d_c%d", c, cls);
+    Lookup(g_raceSetup.seq, g_singleRaceName);
+    g_raceSetup.reverse = reverse;
+    g_sequence.course.Set(g_raceSetup.seq);
 }
 
-/* @implements 0x014ec8 us f_014ec8
+/* @implements 0x014ec8 us SelectTimeAttack
    WHAT IT DOES: Selects the time attack sequence for the chosen course ("ta_<course>"), in the
-   course's direction, and clears the ghost choice. */
-void f_014ec8(int course)
+   course's direction, and clears the new ghost flag. */
+void SelectTimeAttack(int course)
 {
     bool reverse = 0;
-    int c = f_014a4c(course, &reverse);
-    sprintf(D_22fd78, "ta_%02d", c);
-    Lookup(D_1ee1f0.seq, D_22fd78);
-    D_1ee1f0.m636 = reverse;
-    D_1ee1f0.m576 = 0;
-    D_1dd6b0.m276.Set(D_1ee1f0.seq);
+    int c = CourseSequenceNumber(course, &reverse);
+    sprintf(g_timeAttackName, "ta_%02d", c);
+    Lookup(g_raceSetup.seq, g_timeAttackName);
+    g_raceSetup.reverse = reverse;
+    g_raceSetup.newGhost = 0;
+    g_sequence.course.Set(g_raceSetup.seq);
 }
 
-/* @implements 0x014fb0 us f_014fb0
+/* @implements 0x014fb0 us SelectWirelessBattle
    WHAT IT DOES: Selects the wireless battle sequence for the chosen course ("wb_<course>_c1"),
    in the course's direction. */
-void f_014fb0(int course)
+void SelectWirelessBattle(int course)
 {
     bool reverse = 0;
-    int c = f_014a4c(course, &reverse);
-    sprintf(D_22fd98, "wb_%02d_c1", c);
-    Lookup(D_1ee1f0.seq, D_22fd98);
-    D_1ee1f0.m636 = reverse;
-    D_1dd6b0.m276.Set(D_1ee1f0.seq);
+    int c = CourseSequenceNumber(course, &reverse);
+    sprintf(g_wirelessBattleName, "wb_%02d_c1", c);
+    Lookup(g_raceSetup.seq, g_wirelessBattleName);
+    g_raceSetup.reverse = reverse;
+    g_sequence.course.Set(g_raceSetup.seq);
 }
 
-/* @implements 0x015094 us f_015094
+/* @implements 0x015094 us RaceSequenceName
    WHAT IT DOES: Returns the name of the current race sequence. */
-const char *f_015094()
+const char *RaceSequenceName()
 {
-    return (const char *)D_1ee1f0.seq.a;
+    return (const char *)g_raceSetup.seq.a;
 }
 
-/* @implements 0x0150a0 us f_0150a0
+/* @implements 0x0150a0 us RaceCourse
    WHAT IT DOES: Returns the course of the current race sequence: the course table row named by
    the sequence's course number. */
-RowRef f_0150a0()
+RowRef RaceCourse()
 {
-    Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    void *num = D_2407d0.Get("CourseNumber", (const char *)seq.a, 0);
-    return D_2407a8.FindRow((const char *)num);
+    Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    void *num = g_raceDataBase.Get("CourseNumber", (const char *)seq.a, 0);
+    return g_courseDataBase.FindRow((const char *)num);
 }
 
-/* @implements 0x01515c us f_01515c
+/* @implements 0x01515c us RaceLaps
    WHAT IT DOES: Returns the number of laps of the current race sequence. */
-int f_01515c()
+int RaceLaps()
 {
-    Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    void *rec = D_2407d0.Get("Laps", (const char *)seq.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    return D_24063c[0];
+    Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    void *rec = g_raceDataBase.Get("Laps", (const char *)seq.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    return g_cellValue[0];
 }
 
-/* @implements 0x0151e8 us f_0151e8
-   WHAT IT DOES: Returns the ghost choice of the setup. */
-int f_0151e8()
+/* @implements 0x0151e8 us IsNewGhost
+   WHAT IT DOES: Tells whether the race just run set a new ghost time (the time attack beat
+   the ghost). */
+int IsNewGhost()
 {
-    return D_1ee1f0.m576;
+    return g_raceSetup.newGhost;
 }
 
-/* @implements 0x0151f4 us f_0151f4
+/* @implements 0x0151f4 us IsReverseCourse
    WHAT IT DOES: Tells whether the course is run in reverse. */
-bool f_0151f4()
+bool IsReverseCourse()
 {
-    return D_1ee1f0.m636 != 0;
+    return g_raceSetup.reverse != 0;
 }
 
 /* Copies the chosen race options into the setup. */
@@ -730,23 +737,23 @@ inline void RaceSetup::SetOptions()
 {
     int j;
 
-    m588 = D_1ee1a4;
-    m592 = D_1ee1a8;
+    recordTime = g_chosenRecordTime;
+    recordLapTime = g_chosenRecordLapTime;
     for (j = 0; j < 3; j++) {
-        opt[j].a = D_1ee1ac[j].a;
-        opt[j].b = D_1ee1ac[j].b;
-        opt[j].c = D_1ee1ac[j].c;
+        opt[j].a = g_chosenRecordSplits[j].a;
+        opt[j].b = g_chosenRecordSplits[j].b;
+        opt[j].c = g_chosenRecordSplits[j].c;
     }
-    m596 = D_1ee1ec;
+    useMiles = g_chosenUseMiles;
 }
 
 /* Tells whether the record just read is of the given race mode. */
 static inline bool IsMode(int mode)
 {
-    return D_24063c[0] == mode;
+    return g_cellValue[0] == mode;
 }
 
-/* @draft 0x015204 us f_015204
+/* @draft 0x015204 us BuildRaceSetup
    WHAT IT DOES: Builds the setup for a race from the player's choices: picks which ghost
    record is written and which is played against, copies the chosen options, clears the
    second car (unless the sequence is a two player one) and every rival, reads the laps and
@@ -757,69 +764,69 @@ static inline bool IsMode(int mode)
    for the setup's address after the copy, strength reduces the car loop from &car[0], and
    spills the player counter to the stack; this build indexes the cars and keeps the counter in
    a register (237 of 308 words). */
-void f_015204()
+void BuildRaceSetup()
 {
     int i;
 
-    Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    D_1ee480.f_037d30(0, 0);
-    D_20f0cc.f_037d30(0, 1);
-    D_1ee1f0.m580 = !D_2407f8 ? &D_1ee480 : &D_20f0cc;
-    D_1ee1f0.m584 = !D_2407f8 ? &D_20f0cc : &D_1ee480;
-    D_1ee1f0.m24 = 0;
-    D_240900.f_03fe1c();
-    D_1ee1f0.SetOptions();
-    void *rec = D_2407d0.Get("SequenceNumber", (const char *)D_1ee1f0.seq.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
+    Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    g_playerInputRecord.f_037d30(0, 0);
+    g_ghostInputRecord.f_037d30(0, 1);
+    g_raceSetup.playerInput = !g_playersSwapped ? &g_playerInputRecord : &g_ghostInputRecord;
+    g_raceSetup.ghostInput = !g_playersSwapped ? &g_ghostInputRecord : &g_playerInputRecord;
+    g_raceSetup.replay = 0;
+    g_raceRivals.Clear();
+    g_raceSetup.SetOptions();
+    void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)g_raceSetup.seq.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
     if (!IsMode(2)) {
         for (i = 1; i < 2; i++) {
-            D_1dd6b0.SetPlayerCar(i, Pair(0));
-            D_1ee1f0.car.e[i] = Pair(0);
-            D_1ee1f0.ClearPlayer(i);
+            g_sequence.SetPlayerCar(i, Pair(0));
+            g_raceSetup.car.e[i] = Pair(0);
+            g_raceSetup.ClearPlayer(i);
         }
     }
     for (i = 0; i < 13; i++) {
-        D_1dd6b0.SetRival(i, Pair(0));
-        D_1ee1f0.rival[i] = Pair(0);
-        D_1ee1f0.m184[i] = -1;
-        D_1ee1f0.m304[i] = -1;
-        D_1ee1f0.m356[i] = -1;
+        g_sequence.SetRival(i, Pair(0));
+        g_raceSetup.rival[i] = Pair(0);
+        g_raceSetup.rivalId[i] = -1;
+        g_raceSetup.rivalBodyColour[i] = -1;
+        g_raceSetup.rivalLightColour[i] = -1;
     }
-    D_1ee1f0.m8 = D_1ee19c;
-    D_1ee1f0.m20 = D_1ee1a0;
-    D_1ee1f0.m640 = D_1d1640;
-    D_1ee1f0.m644 = D_1d1644;
-    D_1ee1f0.m648 = D_1d1648;
-    int size = D_1a211c[1];
-    rec = D_2407d0.Get("Laps", (const char *)seq.a, 0);
-    memcpy(D_24063c, rec, size);
-    D_1ee1f0.m12 = D_24063c[0];
-    rec = D_2407d0.Get("CCar_Level", (const char *)seq.a, 0);
-    memcpy(D_24063c, rec, size);
-    D_1ee1f0.m16 = D_24063c[0];
-    for (i = 0; i < D_1ee1d0; i++) {
-        int num = D_1ee1d4[i];
+    g_raceSetup.seed = g_chosenSeed;
+    g_raceSetup.rivalSeed = g_chosenRivalSeed;
+    g_raceSetup.m640 = D_1d1640;
+    g_raceSetup.m644 = D_1d1644;
+    g_raceSetup.m648 = D_1d1648;
+    int size = s_cellSize[1];
+    rec = g_raceDataBase.Get("Laps", (const char *)seq.a, 0);
+    memcpy(g_cellValue, rec, size);
+    g_raceSetup.laps = g_cellValue[0];
+    rec = g_raceDataBase.Get("CCar_Level", (const char *)seq.a, 0);
+    memcpy(g_cellValue, rec, size);
+    g_raceSetup.carLevel = g_cellValue[0];
+    for (i = 0; i < g_chosenPlayers; i++) {
+        int num = g_chosenCar[i];
         int k;
-        for (k = 0; k < D_240740.nRows; k++) {
-            rec = D_240740.Get("SelectNum", 0, k);
-            memcpy(D_24063c, rec, D_1a211c[1]);
-            if (num == D_24063c[0])
+        for (k = 0; k < g_carDataBase.nRows; k++) {
+            rec = g_carDataBase.Get("SelectNum", 0, k);
+            memcpy(g_cellValue, rec, s_cellSize[1]);
+            if (num == g_cellValue[0])
                 break;
         }
-        D_1ee1f0.SetCar(i, D_240740.Find(D_240740.Row(k)));
-        if (D_1d1638[i] < 0) {
-            D_1ee1f0.m288[i] = -1;
-            D_1ee1f0.m296[i] = -1;
+        g_raceSetup.SetCar(i, g_carDataBase.Find(g_carDataBase.Row(k)));
+        if (g_chosenEmblem[i] < 0) {
+            g_raceSetup.bodyColour[i] = -1;
+            g_raceSetup.lightColour[i] = -1;
         } else {
-            D_1ee1f0.m288[i] = f_01fa10(D_1d1638[i]);
-            D_1ee1f0.m296[i] = f_01fad0(D_1d1638[i]);
+            g_raceSetup.bodyColour[i] = GetBodyColourPacked(g_chosenEmblem[i]);
+            g_raceSetup.lightColour[i] = GetLightColourPacked(g_chosenEmblem[i]);
         }
-        D_1ee1f0.m48[i] = i;
-        D_1ee1f0.m64[i] = D_1ee1dc[i];
-        D_1ee1f0.m72[i] = D_1ee1e4[i];
+        g_raceSetup.playerId[i] = i;
+        g_raceSetup.carColour[i] = g_chosenCarColour[i];
+        g_raceSetup.carOption[i] = g_chosenCarOption[i];
     }
-    D_1dd6b0.ResetSequence();
-    D_1dd6b0.SetSequenceNumber(0);
+    g_sequence.ResetSequence();
+    g_sequence.SetSequenceNumber(0);
 }
 
 /* A colour packed as 5, 6 and 5 bits (red, green, blue) in the top half of the word, made
@@ -846,7 +853,7 @@ static inline int Colour555(unsigned int c)
     return ((r * 255 / 31) << 16) + ((g * 255 / 31) << 8) + b * 255 / 31;
 }
 
-/* @draft 0x0156d4 us f_0156d4
+/* @draft 0x0156d4 us BuildWirelessRaceSetup
    WHAT IT DOES: Builds the setup of a wireless race. A two player link race sends the local
    player's name entry to the session; other modes send the setup's choices. Every player of
    the session becomes a rival (with its car, colours and options, and in link races its
@@ -859,57 +866,57 @@ static inline int Colour555(unsigned int c)
    gives retail's (base + 8k) + 20 addressing (1568 B, but 321 words: the counter copy is
    still missing); moving the whole if/else into an inline RaceSetup::SetRival(k) did not
    bring the copy back (358 words). */
-void f_0156d4()
+void BuildWirelessRaceSetup()
 {
     int i;
     int k;
     int n;
 
-    Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    int mode = D_1ee1f0.m20;
-    void *rec = D_2407d0.Get("SequenceNumber", (const char *)seq.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
+    Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    int mode = g_raceSetup.rivalSeed;
+    void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
     if (IsMode(3))
-        D_240900.f_0408b8(D_22fd18);
+        g_raceRivals.f_0408b8(g_startingGrid);
     else
-        D_240900.f_03fe80(mode, seq, D_1ee1f0.m288[0], D_1ee1f0.m296[0]);
-    n = D_240900.count;
-    if (D_241810.f_086324() != 0)
-        n = D_241810.f_0859b4() - 1;
+        g_raceRivals.f_03fe80(mode, seq, g_raceSetup.bodyColour[0], g_raceSetup.lightColour[0]);
+    n = g_raceRivals.count;
+    if (g_netSession.f_086324() != 0)
+        n = g_netSession.f_0859b4() - 1;
     for (i = 0, k = 0; i < n; i++, k = i) {
-        if (D_240900.count > 0)
-            D_1ee1f0.rival[k] = D_240900.Car(k);
+        if (g_raceRivals.count > 0)
+            g_raceSetup.rival[k] = g_raceRivals.Car(k);
         else
-            D_1ee1f0.rival[i] = D_240740.Find("fiera_0_s");
-        D_1ee1f0.m184[i] = D_240900.m228[i];
-        D_1ee1f0.m236[i] = D_240900.m280[i];
-        rec = D_2407d0.Get("SequenceNumber", (const char *)seq.a, 0);
-        memcpy(D_24063c, rec, D_1a211c[1]);
+            g_raceSetup.rival[i] = g_carDataBase.Find("fiera_0_s");
+        g_raceSetup.rivalId[i] = g_raceRivals.m228[i];
+        g_raceSetup.rivalNameIndex[i] = g_raceRivals.m280[i];
+        rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
+        memcpy(g_cellValue, rec, s_cellSize[1]);
         if (IsMode(3))
-            strcpy(D_1ee1f0.name[i + 1], D_240900.names[i]);
-        D_1ee1f0.m304[i] = D_240900.m124[i];
-        D_1ee1f0.m356[i] = D_240900.m176[i];
-        D_1dd6b0.SetRival(i, D_1ee1f0.rival[i]);
+            strcpy(g_raceSetup.name[i + 1], g_raceRivals.names[i]);
+        g_raceSetup.rivalBodyColour[i] = g_raceRivals.m124[i];
+        g_raceSetup.rivalLightColour[i] = g_raceRivals.m176[i];
+        g_sequence.SetRival(i, g_raceSetup.rival[i]);
     }
-    D_1ee1f0.m56[0] = D_240900.m336;
-    D_1ee1f0.m48[0] = D_240900.m332;
-    rec = D_2407d0.Get("SequenceNumber", (const char *)seq.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
+    g_raceSetup.playerNameIndex[0] = g_raceRivals.m336;
+    g_raceSetup.playerId[0] = g_raceRivals.m332;
+    rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
     if (IsMode(3)) {
-        strcpy(D_1ee1f0.name[0], D_240900.name);
-        D_1ee1f0.m288[0] = Colour565(D_241810.entry[0].colours);
-        D_1ee1f0.m296[0] = Colour555(D_241810.entry[0].colours);
+        strcpy(g_raceSetup.name[0], g_raceRivals.name);
+        g_raceSetup.bodyColour[0] = Colour565(g_netSession.entry[0].colours);
+        g_raceSetup.lightColour[0] = Colour555(g_netSession.entry[0].colours);
     }
-    void *num = D_2407d0.Get("CourseNumber", (const char *)seq.a, 0);
+    void *num = g_raceDataBase.Get("CourseNumber", (const char *)seq.a, 0);
     Pair course;
-    Lookup2(course, D_2407a8.FindRow((const char *)num));
-    D_1dd6b0.SetCourse(course);
-    Pair cur = D_1ee1f0.seq;
-    D_1dd6b0.m276 = cur;
-    D_1dd6b0.m320 = D_1ee1f0.m16;
-    D_1dd6b0.SetSequenceNumber(8);
-    D_1dd6b0.SetPlayerCar(0, D_1ee1f0.car.e[0]);
-    D_1dd6b0.m292 = 0;
+    Lookup2(course, g_courseDataBase.FindRow((const char *)num));
+    g_sequence.SetCourse(course);
+    Pair cur = g_raceSetup.seq;
+    g_sequence.course = cur;
+    g_sequence.m320 = g_raceSetup.carLevel;
+    g_sequence.SetSequenceNumber(8);
+    g_sequence.SetPlayerCar(0, g_raceSetup.car.e[0]);
+    g_sequence.m292 = 0;
 }
 
 /* Tells whether every other player taking part is ready (state 6). */
@@ -937,49 +944,49 @@ static inline bool AllReady(LinkEntry *e)
    address at entry and a register holding 6 for the state tests and store; this build folds
    the entry address into constants (103 of 119 words, 24 bytes shorter). cse's related-value
    lookup bases m4 (-164) on e's constant because e's sym+168 is seen first; retail bases e on
-   &D_241810 (v0+168). A `Link *l = &D_241810` local holds the whole address in s2 for the
+   &g_netSession (v0+168). A `Link *l = &g_netSession` local holds the whole address in s2 for the
    function (lbu+seb for m93, 444 B): not it. */
 extern "C" int WaitLinkPlayers()
 {
     int i;
-    int busy = D_241810.m4;
-    LinkEntry *e = D_241810.entry;
+    int busy = g_netSession.m4;
+    LinkEntry *e = g_netSession.entry;
 
     if (busy == 0 && D_1d164c) {
-        D_22fd18.f_083af4(8);
+        g_startingGrid.f_083af4(8);
         for (i = 0; i < 8; i++) {
             if (e[i].used)
-                D_22fd18.f_083bd4(e[i].id);
+                g_startingGrid.f_083bd4(e[i].id);
         }
-        D_22fd18.f_083c18();
+        g_startingGrid.f_083c18();
         D_1d164c = 0;
     }
-    if (D_241810.m93 != 6 && D_241810.m4 == 0) {
+    if (g_netSession.m93 != 6 && g_netSession.m4 == 0) {
         if (AllReady(e)) {
-            D_241810.m93 = 6;
-            D_241810.f_086cb4();
+            g_netSession.m93 = 6;
+            g_netSession.f_086cb4();
             return 0;
         }
         if ((D_22fdb8 & 0xf) == 0)
-            D_241804.f_0840f4(&D_22fd18);
+            D_241804.f_0840f4(&g_startingGrid);
         D_22fdb8++;
         return 0;
     }
-    if (D_241810.m93 != 6 && D_241810.m93 != 5 && D_241810.m4 == 1) {
-        if (D_241804.f_084150(&D_22fd18) != -1)
-            D_241810.entry[0].state = 6;
-        D_241810.f_086b40();
+    if (g_netSession.m93 != 6 && g_netSession.m93 != 5 && g_netSession.m4 == 1) {
+        if (D_241804.f_084150(&g_startingGrid) != -1)
+            g_netSession.entry[0].state = 6;
+        g_netSession.f_086b40();
         return 0;
     }
     D_1d164c = 1;
     return 1;
 }
 
-/* @implements 0x015ec0 us f_015ec0
+/* @implements 0x015ec0 us MarkSetupFromReplay
    WHAT IT DOES: Marks the setup as coming from a replay. */
-void f_015ec0()
+void MarkSetupFromReplay()
 {
-    D_1ee1f0.m24 = 1;
+    g_raceSetup.replay = 1;
 }
 
 /* @implements 0x015ed0 us f_015ed0
@@ -988,46 +995,46 @@ void f_015ed0()
 {
 }
 
-void f_01614c(int unused);
-void f_01619c();
+void StartRaceEffects(int unused);
+void StopRaceEffects();
 
-/* @implements 0x015ed8 us f_015ed8
+/* @implements 0x015ed8 us StartRaceRules
    WHAT IT DOES: Starts the rules of the race about to be run. It looks up the course, starts the
    effects, picks the background music (the fixed one in the attract demo, otherwise the one the
    course view chooses for the course), loads the sequence and makes the rules object for the
    sequence's race mode. */
-void f_015ed8()
+void StartRaceRules()
 {
-    Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    void *num = D_2407d0.Get("CourseNumber", (const char *)seq.a, 0);
+    Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    void *num = g_raceDataBase.Get("CourseNumber", (const char *)seq.a, 0);
     Name course;
-    Lookup2(course, D_2407a8.FindRow((const char *)num));
-    f_01614c(0);
-    if (D_1ee198 == -1) {
-        if (f_0967c4(D_242cb0) == 1) {
-            D_1d3d3c = 27;
+    Lookup2(course, g_courseDataBase.FindRow((const char *)num));
+    StartRaceEffects(0);
+    if (g_chosenMusicMenu == -1) {
+        if (BgmIsPackmanRace(g_bgm) == 1) {
+            g_raceMusicMenu = 27;
         } else {
-            void *v = f_017970()->v80();
-            void *rec = D_2407a8.Get("SelectNum", (const char *)course.a, 0);
-            memcpy(D_24063c, rec, D_1a211c[1]);
-            D_1d3d3c = f_077d38(v, D_24063c[0]);
+            void *v = GetSwgOverlay()->RaceMusicMenu();
+            void *rec = g_courseDataBase.Get("SelectNum", (const char *)course.a, 0);
+            memcpy(g_cellValue, rec, s_cellSize[1]);
+            g_raceMusicMenu = RaceMusicMenuForCourse(v, g_cellValue[0]);
         }
     }
-    f_038780(seq);
-    void *rec = D_2407d0.Get("SequenceNumber", (const char *)seq.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    D_1ee47c = f_0396b0(D_24063c[0]);
+    _ZN7RacePSP9CInfoBase10CreateInfoEv(seq);
+    void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    g_raceSequence = CRaceRule::CreateSequence(g_cellValue[0]);
 }
 
-/* @implements 0x0160bc us f_0160bc
+/* @implements 0x0160bc us HandSetupToRules
    WHAT IT DOES: Copies the chosen option into the setup and hands the setup to the rules
-   object (vtable slot +8, the sequences' f_038fd4(SeqArgs *)); the setup's address, used twice,
+   object (vtable slot +8, the sequence's Start); the setup's address, used twice,
    stays in a1 instead of folding into the store's %lo. */
-void f_0160bc()
+void HandSetupToRules()
 {
-    CRaceRule *r = D_1ee47c;
-    D_1ee1f0.SetMode();
-    r->v8(&D_1ee1f0);
+    CRaceRule *r = g_raceSequence;
+    g_raceSetup.SetMode();
+    r->Start(&g_raceSetup);
 }
 
 /* @implements 0x0160fc us GetRulesResult
@@ -1037,64 +1044,64 @@ void f_0160bc()
    the 81% pointer guess moved it out of line. */
 extern "C" int GetRulesResult()
 {
-    return D_1ee47c->Result();
+    return g_raceSequence->Result();
 }
 
-/* @implements 0x016138 us f_016138
+/* @implements 0x016138 us AbandonRace
    WHAT IT DOES: Tells the rules object the race has been abandoned. */
-void f_016138()
+void AbandonRace()
 {
-    D_1ee47c->m24 = 1;
+    g_raceSequence->finished = 1;
 }
 
-/* @implements 0x01614c us f_01614c
+/* @implements 0x01614c us StartRaceEffects
    WHAT IT DOES: Starts the race effects. */
-void f_01614c(int unused)
+void StartRaceEffects(int unused)
 {
-    f_01797c();
+    StartSwgOverlay();
 }
 
-/* @implements 0x016168 us f_016168
+/* @implements 0x016168 us StepRaceRulesAndEffects
    WHAT IT DOES: Lets the rules object finish its result, then steps the race effects. */
-void f_016168()
+void StepRaceRulesAndEffects()
 {
-    D_1ee47c->v12();
-    f_017a20();
+    g_raceSequence->Step();
+    StepSwgOverlay();
 }
 
-/* @implements 0x01619c us f_01619c
+/* @implements 0x01619c us StopRaceEffects
    WHAT IT DOES: Stops the race effects. */
-void f_01619c()
+void StopRaceEffects()
 {
-    f_017ad8();
+    StopSwgOverlay();
 }
 
-/* @implements 0x0161b8 us f_0161b8
+/* @implements 0x0161b8 us EndRaceKeepResults
    WHAT IT DOES: Ends the race in the rules object and keeps its results in the setup: the
    rival record and the ghost, and (unless the race came from a replay) the best lap and time. */
-void f_0161b8()
+void EndRaceKeepResults()
 {
-    D_1ee47c->v16();
-    CRaceRule *r = D_1ee47c;
-    D_1ee1f0.m28 = r->m64;
-    D_1ee1f0.m568 = r->m60;
-    if (D_1ee1f0.m24 == 0) {
-        D_1ee1f0.m572 = r->m72;
-        D_1ee1f0.m576 = r->m76;
+    g_raceSequence->End();
+    CRaceRule *r = g_raceSequence;
+    g_raceSetup.endFrame = r->endFrame;
+    g_raceSetup.m568 = r->m60;
+    if (g_raceSetup.replay == 0) {
+        g_raceSetup.ghostTime = r->ghostTime;
+        g_raceSetup.newGhost = r->newGhost;
     }
 }
 
-/* @implements 0x016220 us f_016220
+/* @implements 0x016220 us EndRace
    WHAT IT DOES: Ends the race: stops the effects, deletes the rules object and frees the race
    resources. */
-void f_016220()
+void EndRace()
 {
-    f_01619c();
-    if (D_1ee47c)
-        delete D_1ee47c;
-    D_1ee47c = 0;
-    f_0292fc(D_23c820);
-    f_038828();
+    StopRaceEffects();
+    if (g_raceSequence)
+        delete g_raceSequence;
+    g_raceSequence = 0;
+    MapManager6Delete(g_mapManager);
+    _ZN7RacePSP9CInfoBase10DeleteInfoEv();
 }
 
 /* A byte stream over a buffer of a known size. */
@@ -1155,7 +1162,7 @@ struct BlockHead {
     int size;
 };
 
-/* @draft 0x016348 us f_016348
+/* @draft 0x016348 us SaveRaceSetupAndGhosts
    WHAT IT DOES: Saves the race setup and the two ghost records into the given buffer: a zero
    word, the race sequence's row, the packed setup record, then each ghost record (the
    recorded one first), storing the stream position after each ghost. It returns 0, or a
@@ -1164,7 +1171,7 @@ struct BlockHead {
    Remaining difference: register allocation and scheduling throughout (the packer's stream
    object, the block pointers and the loop counters land in other registers); the control flow
    and calls are the same (1828 against 2016 bytes). */
-int f_016348(unsigned char *data, int *firstEnd, int *size)
+int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *size)
 {
     int status = 0;
     Stream st;
@@ -1180,24 +1187,24 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
         status = -2;
         goto done;
     }
-    idx = D_2407d0.Index((const char *)D_1ee1f0.seq.a);
+    idx = g_raceDataBase.Index((const char *)g_raceSetup.seq.a);
     if (st.Write((unsigned char *)&idx, 4) != 4) {
         status = -2;
         goto done;
     }
     {
-        D_1ee1f0.seq.b = D_2407d0.Index((const char *)D_1ee1f0.seq.a);
+        g_raceSetup.seq.b = g_raceDataBase.Index((const char *)g_raceSetup.seq.a);
         for (int i = 0; i < 2; i++) {
-            if (D_1ee1f0.car.e[i].a)
-                D_1ee1f0.car.e[i].b = D_240740.Index((const char *)D_1ee1f0.car.e[i].a);
+            if (g_raceSetup.car.e[i].a)
+                g_raceSetup.car.e[i].b = g_carDataBase.Index((const char *)g_raceSetup.car.e[i].a);
         }
         for (int i = 0; i < 13; i++) {
-            if (D_1ee1f0.rival[i].a)
-                D_1ee1f0.rival[i].b = D_240740.Index((const char *)D_1ee1f0.rival[i].a);
+            if (g_raceSetup.rival[i].a)
+                g_raceSetup.rival[i].b = g_carDataBase.Index((const char *)g_raceSetup.rival[i].a);
         }
         codec.f_044b44(0, 1);
         for (int i = 0; i < sizeof(RaceSetup); i++)
-            codec.f_0449c0(0, ((unsigned char *)&D_1ee1f0)[i]);
+            codec.f_0449c0(0, ((unsigned char *)&g_raceSetup)[i]);
         codec.f_044a28(0);
         head.size = codec.f_044608(0);
         unsigned char *blk = new unsigned char[head.size + 4];
@@ -1215,19 +1222,19 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
         delete[] blk;
         codec.f_044c3c(0);
     }
-    if (D_2407f8 == 0) {
+    if (g_playersSwapped == 0) {
         head.size = 0;
         for (int i = 0; i < 16; i++)
-            head.size += D_1ee480.Size(i);
+            head.size += g_playerInputRecord.Size(i);
         if (head.size >= 0) {
             unsigned char *blk = new unsigned char[head.size + 4];
             *(int *)blk = head.size;
             unsigned char *q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                D_1ee480.track.f_04461c(j);
-                int cnt = D_1ee480.track.f_044608(j);
+                g_playerInputRecord.track.f_04461c(j);
+                int cnt = g_playerInputRecord.track.f_044608(j);
                 for (int k = 0; k < cnt; k++)
-                    *q++ = D_1ee480.NextByte(j);
+                    *q++ = g_playerInputRecord.NextByte(j);
             }
             if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
@@ -1239,16 +1246,16 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
         *firstEnd = st.pos;
         head.size = 0;
         for (int i = 0; i < 16; i++)
-            head.size += D_20f0cc.Size(i);
+            head.size += g_ghostInputRecord.Size(i);
         if (head.size >= 0) {
             unsigned char *blk = new unsigned char[head.size + 4];
             *(int *)blk = head.size;
             unsigned char *q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                D_20f0cc.track.f_04461c(j);
-                int cnt = D_20f0cc.track.f_044608(j);
+                g_ghostInputRecord.track.f_04461c(j);
+                int cnt = g_ghostInputRecord.track.f_044608(j);
                 for (int k = 0; k < cnt; k++)
-                    *q++ = D_20f0cc.NextByte(j);
+                    *q++ = g_ghostInputRecord.NextByte(j);
             }
             if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
@@ -1260,16 +1267,16 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
     } else {
         head.size = 0;
         for (int i = 0; i < 16; i++)
-            head.size += D_20f0cc.Size(i);
+            head.size += g_ghostInputRecord.Size(i);
         if (head.size >= 0) {
             unsigned char *blk = new unsigned char[head.size + 4];
             *(int *)blk = head.size;
             unsigned char *q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                D_20f0cc.track.f_04461c(j);
-                int cnt = D_20f0cc.track.f_044608(j);
+                g_ghostInputRecord.track.f_04461c(j);
+                int cnt = g_ghostInputRecord.track.f_044608(j);
                 for (int k = 0; k < cnt; k++)
-                    *q++ = D_20f0cc.NextByte(j);
+                    *q++ = g_ghostInputRecord.NextByte(j);
             }
             if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
@@ -1281,16 +1288,16 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
         *firstEnd = st.pos;
         head.size = 0;
         for (int i = 0; i < 16; i++)
-            head.size += D_1ee480.Size(i);
+            head.size += g_playerInputRecord.Size(i);
         if (head.size >= 0) {
             unsigned char *blk = new unsigned char[head.size + 4];
             *(int *)blk = head.size;
             unsigned char *q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                D_1ee480.track.f_04461c(j);
-                int cnt = D_1ee480.track.f_044608(j);
+                g_playerInputRecord.track.f_04461c(j);
+                int cnt = g_playerInputRecord.track.f_044608(j);
                 for (int k = 0; k < cnt; k++)
-                    *q++ = D_1ee480.NextByte(j);
+                    *q++ = g_playerInputRecord.NextByte(j);
             }
             if (st.Write(blk, head.size + 4) != (unsigned int)(head.size + 4)) {
                 delete[] blk;
@@ -1304,21 +1311,21 @@ int f_016348(unsigned char *data, int *firstEnd, int *size)
 done:
     codec.f_044d98();
     delete[] work;
-    void *rec = D_2407d0.Get("SequenceNumber", (const char *)D_1ee1f0.seq.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    if (IsMode(2) && f_0151e8())
+    void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)g_raceSetup.seq.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    if (IsMode(2) && IsNewGhost())
         SwapRacePlayers();
     return status;
 }
 
-/* @draft 0x016b28 us f_016b28
-   WHAT IT DOES: Loads what f_016348 saved: checks the leading zero word, unpacks the setup
+/* @draft 0x016b28 us LoadSetup
+   WHAT IT DOES: Loads what SaveRaceSetupAndGhosts saved: checks the leading zero word, unpacks the setup
    record, turns its table rows back into names (the sequence, the cars and the rivals), checks
    that the sequence is the one saved, and unpacks the two ghost records. Returns 0, or a
    negative code for the part that was missing or wrong.
    Remaining difference: register allocation and scheduling throughout; the control flow and
    calls are the same (1136 against 1196 bytes). */
-int f_016b28(unsigned char *data, unsigned int size)
+int LoadSetup(unsigned char *data, unsigned int size)
 {
     int status = 0;
     Stream st;
@@ -1353,23 +1360,23 @@ int f_016b28(unsigned char *data, unsigned int size)
         codec.f_0447ac(blk, head.size);
         delete[] blk;
         for (i = 0; i < sizeof(RaceSetup); i++)
-            ((unsigned char *)&D_1ee1f0)[i] = codec.f_044a68(0);
+            ((unsigned char *)&g_raceSetup)[i] = codec.f_044a68(0);
         for (i = 0; i < 16; i++)
             codec.f_044c3c(i);
     }
-    D_1ee1f0.m580 = &D_1ee480;
-    D_1ee1f0.m584 = &D_20f0cc;
-    D_2407f8 = 0;
-    D_1ee1f0.seq.a = (int)D_2407d0.Row(D_1ee1f0.seq.b);
+    g_raceSetup.playerInput = &g_playerInputRecord;
+    g_raceSetup.ghostInput = &g_ghostInputRecord;
+    g_playersSwapped = 0;
+    g_raceSetup.seq.a = (int)g_raceDataBase.Row(g_raceSetup.seq.b);
     for (i = 0; i < 2; i++) {
-        if (D_1ee1f0.car.e[i].a)
-            D_1ee1f0.car.e[i].a = (int)D_240740.Row(D_1ee1f0.car.e[i].b);
+        if (g_raceSetup.car.e[i].a)
+            g_raceSetup.car.e[i].a = (int)g_carDataBase.Row(g_raceSetup.car.e[i].b);
     }
     for (i = 0; i < 13; i++) {
-        if (D_1ee1f0.rival[i].a)
-            D_1ee1f0.rival[i].a = (int)D_240740.Row(D_1ee1f0.rival[i].b);
+        if (g_raceSetup.rival[i].a)
+            g_raceSetup.rival[i].a = (int)g_carDataBase.Row(g_raceSetup.rival[i].b);
     }
-    if (D_2407d0.Index((const char *)D_1ee1f0.seq.a) != idx) {
+    if (g_raceDataBase.Index((const char *)g_raceSetup.seq.a) != idx) {
         status = -3;
         goto done;
     }
@@ -1385,8 +1392,8 @@ int f_016b28(unsigned char *data, unsigned int size)
             goto done;
         }
         for (i = 0; i < 16; i++)
-            D_1ee480.track.f_044c3c(i);
-        D_1ee480.track.f_0447ac(blk, head.size);
+            g_playerInputRecord.track.f_044c3c(i);
+        g_playerInputRecord.track.f_0447ac(blk, head.size);
         delete[] blk;
     }
     if (st.Read((unsigned char *)&head.size, 4) != 4) {
@@ -1401,8 +1408,8 @@ int f_016b28(unsigned char *data, unsigned int size)
             goto done;
         }
         for (i = 0; i < 16; i++)
-            D_20f0cc.track.f_044c3c(i);
-        D_20f0cc.track.f_0447ac(blk, head.size);
+            g_ghostInputRecord.track.f_044c3c(i);
+        g_ghostInputRecord.track.f_0447ac(blk, head.size);
         delete[] blk;
     }
 done:
@@ -1411,22 +1418,22 @@ done:
     return status;
 }
 
-/* @implements 0x016fd4 us f_016fd4
+/* @implements 0x016fd4 us PrepareReplay
    WHAT IT DOES: Prepares a replay of the race just run: hands the race sequence back to the
    sequence manager, marks the setup as a replay, restarts the wireless session's record and
    resets the sequence manager. */
-void f_016fd4()
+void PrepareReplay()
 {
-    D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    D_1dd6b0.m276 = Pair(D_1ee1f0.seq);
-    D_1ee1f0.m24 = 2;
-    D_240900.f_03fe1c();
-    D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    D_1dd6b0.ResetSequence();
-    D_1dd6b0.SetSequenceNumber(0);
+    g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    g_sequence.course = Pair(g_raceSetup.seq);
+    g_raceSetup.replay = 2;
+    g_raceRivals.Clear();
+    g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    g_sequence.ResetSequence();
+    g_sequence.SetSequenceNumber(0);
 }
 
-/* @draft 0x0170a8 us f_0170a8
+/* @draft 0x0170a8 us BuildWirelessSequenceView
    WHAT IT DOES: Builds the sequence manager's view of a wireless race from the setup: sends the
    setup's choices to the session, gives every player's car as a rival slot, and sets the
    course, the sequence and both players' cars.
@@ -1434,34 +1441,34 @@ void f_016fd4()
    a plain copy). Retail passes &course (sp+48) to SetCourse directly and keeps the SetCourse..
    SetSequenceNumber stores in its order; here course is copied to the sp+16 argument slot first (its
    Name -> Pair conversion), 75 of 158 words. */
-void f_0170a8()
+void BuildWirelessSequenceView()
 {
     int i;
     int n;
 
-    Name seq = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    int mode = D_1ee1f0.m20;
-    D_240900.f_03fe80(mode, seq, D_1ee1f0.m288[0], D_1ee1f0.m296[0]);
-    n = D_240900.count;
+    Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    int mode = g_raceSetup.rivalSeed;
+    g_raceRivals.f_03fe80(mode, seq, g_raceSetup.bodyColour[0], g_raceSetup.lightColour[0]);
+    n = g_raceRivals.count;
     for (i = 0; i < n; i++)
-        D_1dd6b0.SetRival(i, *(Pair *)&D_1ee1f0.rival[i]);
-    Name seq2 = D_2407d0.Find((const char *)D_1ee1f0.seq.a);
-    void *rec = D_2407d0.Get("SequenceNumber", (const char *)seq2.a, 0);
-    memcpy(D_24063c, rec, D_1a211c[1]);
-    void *num = D_2407d0.Get("CourseNumber", (const char *)seq2.a, 0);
+        g_sequence.SetRival(i, *(Pair *)&g_raceSetup.rival[i]);
+    Name seq2 = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
+    void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq2.a, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    void *num = g_raceDataBase.Get("CourseNumber", (const char *)seq2.a, 0);
     Pair course;
-    Lookup2(course, D_2407a8.FindRow((const char *)num));
-    D_1dd6b0.SetCourse(course);
-    Pair cur = D_1ee1f0.seq;
-    D_1dd6b0.m276 = cur;
-    D_1dd6b0.m320 = D_1ee1f0.m16;
-    D_1dd6b0.SetSequenceNumber(8);
-    D_1dd6b0.SetPlayerCar(0, D_1ee1f0.car.e[0]);
-    D_1dd6b0.SetPlayerCar(1, D_1ee1f0.car.e[1]);
-    D_1dd6b0.m292 = 0;
+    Lookup2(course, g_courseDataBase.FindRow((const char *)num));
+    g_sequence.SetCourse(course);
+    Pair cur = g_raceSetup.seq;
+    g_sequence.course = cur;
+    g_sequence.m320 = g_raceSetup.carLevel;
+    g_sequence.SetSequenceNumber(8);
+    g_sequence.SetPlayerCar(0, g_raceSetup.car.e[0]);
+    g_sequence.SetPlayerCar(1, g_raceSetup.car.e[1]);
+    g_sequence.m292 = 0;
 }
 
-/* @draft 0x01730c us f_01730c
+/* @draft 0x01730c us LoadReplayIntoSecondPlayer
    WHAT IT DOES: Loads a saved replay into the second player's slot: unpacks the saved setup
    into a local copy, names its rows again, checks the sequence matches, loads the replay's
    ghost record into the second ghost, and copies the first player's car, options, colours and
@@ -1473,7 +1480,7 @@ void f_0170a8()
    the Pair copy 3776, magic 3792, idx 3796, len 3800: the addressof slots come in another
    order); and bb-reorder puts the car/rival Row lookups out of line here while retail keeps
    them inline and puts the closing setup stores out of line. */
-int f_01730c(unsigned char *data, unsigned int size)
+int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int size)
 {
     int status = 0;
     RaceSetup rs;
@@ -1513,19 +1520,19 @@ int f_01730c(unsigned char *data, unsigned int size)
         for (i = 0; i < 16; i++)
             codec.f_044c3c(i);
     }
-    D_1ee1f0.m584 = &D_20f0cc;
-    D_1ee1f0.m580 = &D_1ee480;
-    D_2407f8 = 0;
-    rs.seq.a = (int)D_2407d0.Row(rs.seq.b);
+    g_raceSetup.ghostInput = &g_ghostInputRecord;
+    g_raceSetup.playerInput = &g_playerInputRecord;
+    g_playersSwapped = 0;
+    rs.seq.a = (int)g_raceDataBase.Row(rs.seq.b);
     for (i = 0; i < 2; i++) {
         if (rs.car.e[i].a)
-            rs.car.e[i].a = (int)D_240740.Row(rs.car.e[i].b);
+            rs.car.e[i].a = (int)g_carDataBase.Row(rs.car.e[i].b);
     }
     for (i = 0; i < 13; i++) {
         if (rs.rival[i].a)
-            rs.rival[i].a = (int)D_240740.Row(rs.rival[i].b);
+            rs.rival[i].a = (int)g_carDataBase.Row(rs.rival[i].b);
     }
-    if (D_2407d0.Index((const char *)rs.seq.a) != idx) {
+    if (g_raceDataBase.Index((const char *)rs.seq.a) != idx) {
         status = -3;
         goto done;
     }
@@ -1541,31 +1548,31 @@ int f_01730c(unsigned char *data, unsigned int size)
             goto done;
         }
         for (i = 0; i < 16; i++)
-            D_20f0cc.track.f_044c3c(i);
-        D_20f0cc.track.f_0447ac(blk, head.size);
+            g_ghostInputRecord.track.f_044c3c(i);
+        g_ghostInputRecord.track.f_0447ac(blk, head.size);
         delete[] blk;
     }
-    D_1ee1f0.m296[1] = rs.m296[0];
-    D_1ee1f0.m572 = rs.m572;
-    D_1ee1f0.m64[1] = rs.m64[0];
-    D_1ee1f0.m72[1] = rs.m72[0];
-    D_1ee1f0.m288[1] = rs.m288[0];
-    D_1ee1f0.car.e[1] = rs.car.e[0];
-    D_1dd6b0.SetPlayerCar(1, D_1ee1f0.car.e[1]);
+    g_raceSetup.lightColour[1] = rs.lightColour[0];
+    g_raceSetup.ghostTime = rs.ghostTime;
+    g_raceSetup.carColour[1] = rs.carColour[0];
+    g_raceSetup.carOption[1] = rs.carOption[0];
+    g_raceSetup.bodyColour[1] = rs.bodyColour[0];
+    g_raceSetup.car.e[1] = rs.car.e[0];
+    g_sequence.SetPlayerCar(1, g_raceSetup.car.e[1]);
 done:
     codec.f_044d98();
     delete[] work;
     return status;
 }
 
-/* @implements 0x017788 us f_017788
+/* @implements 0x017788 us SetRivalRecord
    WHAT IT DOES: Sets the rival record of the setup from the table of records for the given
    course (1 based), when the course has one. */
-void f_017788(int course)
+void SetRivalRecord(int course)
 {
-    int v = D_1a0f28[course - 1];
+    int v = s_courseEndFrame[course - 1];
     if (v > 0)
-        D_1ee1f0.m28 = v;
+        g_raceSetup.endFrame = v;
 }
 
 /* @draft 0x0177b0 us _Z15SwapRacePlayersv
@@ -1576,23 +1583,23 @@ void f_017788(int course)
    fields on &car[1] too and uses temporaries only (32 byte frame). */
 void SwapRacePlayers()
 {
-    D_2407f8 = 1 - D_2407f8;
-    Slot &second = D_1ee1f0.car.e[1];
+    g_playersSwapped = 1 - g_playersSwapped;
+    Slot &second = g_raceSetup.car.e[1];
     Slot car = second;
-    int a = D_1ee1f0.m64[1];
-    int b = D_1ee1f0.m72[1];
-    int bodyColour = D_1ee1f0.m288[1];
-    int lightColour = D_1ee1f0.m296[1];
-    second = D_1ee1f0.car.e[0];
-    D_1ee1f0.m64[1] = D_1ee1f0.m64[0];
-    D_1ee1f0.m72[1] = D_1ee1f0.m72[0];
-    D_1ee1f0.m288[1] = D_1ee1f0.m288[0];
-    D_1ee1f0.m296[1] = D_1ee1f0.m296[0];
-    D_1ee1f0.car.e[0] = car;
-    D_1ee1f0.m64[0] = a;
-    D_1ee1f0.m72[0] = b;
-    D_1ee1f0.m288[0] = bodyColour;
-    D_1ee1f0.m296[0] = lightColour;
+    int a = g_raceSetup.carColour[1];
+    int b = g_raceSetup.carOption[1];
+    int bodyColour = g_raceSetup.bodyColour[1];
+    int lightColour = g_raceSetup.lightColour[1];
+    second = g_raceSetup.car.e[0];
+    g_raceSetup.carColour[1] = g_raceSetup.carColour[0];
+    g_raceSetup.carOption[1] = g_raceSetup.carOption[0];
+    g_raceSetup.bodyColour[1] = g_raceSetup.bodyColour[0];
+    g_raceSetup.lightColour[1] = g_raceSetup.lightColour[0];
+    g_raceSetup.car.e[0] = car;
+    g_raceSetup.carColour[0] = a;
+    g_raceSetup.carOption[0] = b;
+    g_raceSetup.bodyColour[0] = bodyColour;
+    g_raceSetup.lightColour[0] = lightColour;
 }
 
 /* @implements 0x017868 us __static_initialization_and_destruction_0

@@ -52,8 +52,8 @@ extern "C" void _ZN7RacePSP9CInfoBase11ClearResultEv();
 /* The race information record as the sequences read it. */
 struct SeqInfo {
     char m0[76];
-    int m76;
-    int m80;
+    int ghostTime;
+    int newGhost;
 };
 extern SeqInfo *g_raceInfoOwner;
 
@@ -233,7 +233,7 @@ class RaceJob {
 public:
     virtual ~RaceJob();
     char m4[24];
-    int m28;
+    int finishFrame;
 };
 
 /* The arguments of a sequence's start. */
@@ -281,10 +281,10 @@ public:
     Camera *camera;
     int m56;
     int m60;
-    int infoResult;
+    int finishFrame;
     int result;
-    int m72;
-    int m76;
+    int ghostTime;
+    int newGhost;
 };
 }
 
@@ -343,9 +343,9 @@ int CSequenceBase::Step()
    information's values, then takes down the working objects. */
 void CSequenceBase::End()
 {
-    infoResult = info->m28;
-    m72 = g_raceInfoOwner->m76;
-    m76 = g_raceInfoOwner->m80;
+    finishFrame = info->finishFrame;
+    ghostTime = g_raceInfoOwner->ghostTime;
+    newGhost = g_raceInfoOwner->newGhost;
     delete[] camera;
     delete info;
     if (views)
