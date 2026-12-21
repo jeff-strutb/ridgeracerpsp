@@ -1272,26 +1272,25 @@ float CEvent23::Eval(EventWork *w)
    WHAT IT DOES: Draws the event's frames at the event's position (rotated when the event
    says): the current frame of the cycle fully, fading in over the event's fade time, and the
    other frames fading out over the fade time after their turn.
-   DIFFERS: retail keeps the fade-time block in line after its test; this build moves it out
-   of line, shifting the code that follows.
-   2026-11-16 cycle (bp dump): the fade test's only heuristic is the call heuristic (70% for
-   skipping the guarded GetEventParam call); (leu x 0x800) gets no opcode heuristic. Retail needs
-   the block at >= 50%, i.e. some heuristic for entering it; no source form found that
-   gives one and keeps `andi 0x3800; sltiu 2049`. No change made. */
+   HOW: the event's count of 0x3800 parameters is taken as a number and compared with 1; that
+   comparison is what keeps the fade time block in line (combine still tests the flag bits in
+   place).
+   WAITS: no */
 int CEvent23::Run(EventWork *w, int arg)
 {
     Event *ev = w->ev;
     Vec4 p;
     Matrix m;
     float fade = 0.0f;
-    int obj, period, count, t, cur, cycle, i;
+    int obj, period, count, t, cur, cycle, i, times;
 
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
     p.w = 1.0f;
     obj = ev->obj;
-    if ((ev->flags & 0x3800) > 0x800) {
+    times = (ev->flags >> 11) & 7;
+    if (times > 1) {
         fade = *GetEventParam(ev, 0x3800, 1) * 60.0f;
         if (fade < 0.0f)
             fade = -fade;
@@ -1937,10 +1936,10 @@ public:
     virtual void Stop();
     CFlashWork() { periods = 0; flashes = 0; }
 
-    /* One flash: its offset and its time. */
+    /* One flash: its offset, its time and its brightness. */
     struct Flash {
         float x, y;
-        int time;
+        float time;
         float level;
     };
 
@@ -2277,10 +2276,8 @@ void CCycleWork::Update()
    path (an and, never a quotient), so retail took those two `% 32768` unsigned while the
    first stays signed (srl/sll/subu, as all three of HatoBird::Scatter's): they now call
    RandU (`(seed >> 1) % 32768` unsigned, returned as int). Size 480 -> 464 = retail.
-   Remaining difference (33 words, scheduling only): around the first draw retail loads h
-   and forms periods+i*4 before the flashes load and issues `time = 0` before the periods[i] store;
-   ours loads flashes first and stores periods[i] first (sched1/register choice, a0 vs a1 for the
-   seed). Not yet diagnosed. CFlashWork::Update has the same change and remainder. */
+   The flash time is a float: retail moves its zero store across the int stores of the
+   periods and the seed, which only a different type allows. */
 void CFlashWork::Setup(::Event *e)
 {
     ev = e;
@@ -2312,9 +2309,7 @@ void CFlashWork::Stop()
    WHAT IT DOES: While any job holds it and no replay runs, counts each flash's period down;
    when one runs out it fires again at full level with a new random period and offset.
    2026-11-16: second and third draws via RandU (unsigned modulo), as in Setup: 516 -> 500 B
-   = retail. Remaining difference (27 words, scheduling only): retail loads h and forms
-   periods+i before the flashes load, and stores level/time after the periods[i] store and the next
-   seed load; same open cause as Setup. */
+   = retail. The float flash time is as in Setup. */
 void CFlashWork::Update()
 {
     if (ref == 0)
