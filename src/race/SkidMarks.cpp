@@ -441,17 +441,19 @@ extern "C" unsigned int *f_035818(SkidMarks *m, char *car, unsigned int *dl, flo
    A strip whose both ends are further from the camera than the fade distance is not drawn;
    if it is closed and the pool is running low, it is marked for recycling, and strips so
    marked are returned to the pool. 
-   Remaining: retail keeps the pool pointer in s2 and a copy in a1 reset at the loop latch for the recycle call; register choice and the state 2 test branch direction differ. */
+   HOW: the pool the strip goes back to is named again in every pass, beside the pointer the
+   loop itself runs on. */
 extern "C" unsigned int *f_035aa0(SkidMarks *m, unsigned int *dl, float x, float y, float z)
 {
     SkidPool *pool = &m->pool;
     unsigned int i;
 
     for (i = 0; i < (unsigned int)pool->count; i++) {
+        SkidPool *owner = &m->pool;
         SkidRec *r = &m->pool.recs[i];
         float a, b;
         if (r->state == 3) {
-            SkidPoolFree(&m->pool, r);
+            SkidPoolFree(owner, r);
             continue;
         }
         if (r->count < 3)
@@ -462,7 +464,9 @@ extern "C" unsigned int *f_035aa0(SkidMarks *m, unsigned int *dl, float x, float
         b = 1.0f - CourseAreas8f_0e3b3c(D_23f7f0, z, s1) / 700.0f;
         }
         if (a < 0 && b < 0) {
-            if (r->state == 2 && m->keep < pool->used)
+            if (r->state != 2)
+                continue;
+            if (m->keep < pool->used)
                 r->state = 3;
             continue;
         }
