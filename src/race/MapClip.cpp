@@ -8,10 +8,11 @@ struct ClipEvents;
 extern "C" {
 unsigned int sceKernelGetSystemTimeLow(void);
 int puts(const char *fmt, ...);
-int f_0cc8c8(void *view, void *box, float r);
-void f_0d710c(void *clip, short *list, void *out);
-int f_0d5fd8(ClipEvents *events, int dist, int *out, int start, float x, float z, int def);
-int f_0d6280(void *clip, short *list, int arg, void *view, int mode, int marked);
+int CViewInSphere(void *view, void *box, float r);
+void FinishClipList(void *clip, short *list, void *out);
+int LocateCourseCell(ClipEvents *events, int dist, int *out, int start, float x, float z, int def)
+    __asm__("_ZN12CourseEvents6Locate");
+int DrawClipList(void *clip, short *list, int arg, void *view, int mode, int marked);
 }
 
 /* The camera: its position at +688, its distance along the course at +704. */
@@ -87,9 +88,9 @@ struct ClipShade {
 };
 
 extern signed char D_254370;
-extern signed char D_254371;      /* nonzero: keep the last section and cell */
+extern signed char g_clipFrozen;      /* nonzero: keep the last section and cell */
 extern signed char D_254372;
-extern ClipEvents *D_254374;      /* the course event data */
+extern ClipEvents *g_currentCourseEvents;      /* the course event data */
 
 class CMapClip {
 public:
@@ -106,7 +107,7 @@ public:
     int buildTime;
     int drawTime;
     short list[2000];
-    int m4020[4];
+    int finished[4];
     short *mark;
     int m4040[2];
 };
@@ -137,7 +138,7 @@ void CMapClip::Init(ClipShade *s)
     section = 0;
     D_254372 = -1;
     D_254370 = 0;
-    D_254371 = 0;
+    g_clipFrozen = 0;
 }
 
 /* @implements 0x0d5514 us _ZN8CMapClip6Update
@@ -147,14 +148,14 @@ void CMapClip::Init(ClipShade *s)
 void CMapClip::Update(ClipView *view)
 {
     buildTime = sceKernelGetSystemTimeLow();
-    if (!D_254371) {
+    if (!g_clipFrozen) {
         Vec4 p = view->pos;
         Vec4 q = view->pos;
-        cell = f_0d5fd8(D_254374, (int)view->dist, &section, section, p.x, q.z, cell);
+        cell = LocateCourseCell(g_currentCourseEvents, (int)view->dist, &section, section, p.x, q.z, cell);
     }
     buildTime = sceKernelGetSystemTimeLow() - buildTime;
     Build(cell, view);
-    f_0d710c(this, list, m4020);
+    FinishClipList(this, list, finished);
 }
 
 /* @draft 0x0d55ec us _ZN8CMapClip5Build
@@ -170,7 +171,7 @@ void CMapClip::Update(ClipView *view)
    it and the list pointer is stepped in its own register from the first store. */
 void CMapClip::Build(int c, ClipView *view)
 {
-    ClipEvents *ev = D_254374;
+    ClipEvents *ev = g_currentCourseEvents;
     short *p = list;
     FogBand *band;
     char *run = ev->groups[ev->group].runs[c];
@@ -213,7 +214,7 @@ void CMapClip::Build(int c, ClipView *view)
             *p++ = r->obj;
             for (i = 0; i < o->nBoxes; i++) {
                 ClipBox *b = &o->boxes[i];
-                if (f_0cc8c8(view, b, b->r) && o->loaded)
+                if (CViewInSphere(view, b, b->r) && o->loaded)
                     *p++ = i;
             }
             ref++;
@@ -291,7 +292,7 @@ void CMapClip::Build(int c, ClipView *view)
                     if (ev->objs[r->obj].loaded)
                         *p++ = bi;
                 } else if (ev->objs[r->obj].loaded) {
-                    if (f_0cc8c8(view, b, b->r))
+                    if (CViewInSphere(view, b, b->r))
                         *p++ = bi;
                 }
             }
@@ -331,9 +332,9 @@ int CMapClip::Draw(ClipView *view, int mode, int arg, int flag)
 
     drawTime = sceKernelGetSystemTimeLow();
     if (!flag)
-        r = f_0d6280(this, list, arg, view, mode, 0);
+        r = DrawClipList(this, list, arg, view, mode, 0);
     else if (mark)
-        r = f_0d6280(this, mark, arg, view, mode, 1);
+        r = DrawClipList(this, mark, arg, view, mode, 1);
     else
         r = arg;
     drawTime = sceKernelGetSystemTimeLow() - drawTime;

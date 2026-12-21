@@ -1918,10 +1918,10 @@ public:
     virtual void Update();
     virtual void Setup(::Event *e);
     virtual void Stop();
-    CCycleWork() { intervals = 0; m16 = 0; }
+    CCycleWork() { intervals = 0; carried = 0; }
 
     int *intervals;          /* per cyclist: its interval */
-    int *m16;
+    int *carried;       /* per cyclist: the entry carried over from the one before, else 0 */
     int count;          /* +20 */
     int cur;            /* +24: the cyclist due next */
     int time;           /* +28 */
@@ -2225,11 +2225,11 @@ void CCycleWork::Setup(::Event *e)
     ev = e;
     count = (e->flags & 0x3800) >> 11;
     intervals = new int[count];
-    m16 = new int[count];
+    carried = new int[count];
     for (i = 0; i < count; i++) {
         intervals[i] = *GetEventParam(e, 0x3800, i);
         int v = intervals[i];
-        m16[i] = (i == 0 ? v == -1 : v == 0) ? m16[i - 1] : 0;
+        carried[i] = (i == 0 ? v == -1 : v == 0) ? carried[i - 1] : 0;
     }
     if (intervals[0] > 0) {
         cur = 0x1e3779af % count;
@@ -2246,8 +2246,8 @@ void CCycleWork::Stop()
 {
     if (intervals)
         delete[] intervals;
-    if (m16)
-        delete[] m16;
+    if (carried)
+        delete[] carried;
 }
 
 /* @implements 0x0d43d8 us _ZN3Map5Event10CCycleWork6Update

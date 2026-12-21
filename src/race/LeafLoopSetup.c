@@ -17,13 +17,13 @@ struct LeafLoop {
     unsigned char limit;    /* copied from the count when the loop starts */
 };
 
-/* Three words in .bss at 0x27eca4. */
-struct LeafReset {
-    int m0;
-    int m4;
-    int m8;
+/* The car manager (src/race/CarManager.cpp), in .bss at 0x27eca4. */
+struct CarManager {
+    int count;
+    void *entries;
+    void **order;
 };
-extern struct LeafReset D_27eca4;
+extern struct CarManager g_carManager;
 
 /* @implements 0x0ec254 us __static_initialization_and_destruction_0
    WHAT IT DOES: The static initialiser of this object file (the compiler's test: initialise when a is 1
@@ -33,9 +33,9 @@ void __static_initialization_and_destruction_0(int a, int b)
 {
     int ok = (b == 0xffff) & (a == 1);
     if (ok) {
-        D_27eca4.m0 = 0;
-        D_27eca4.m4 = 0;
-        D_27eca4.m8 = 0;
+        g_carManager.count = 0;
+        g_carManager.entries = 0;
+        g_carManager.order = 0;
     }
 }
 

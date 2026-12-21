@@ -52,7 +52,7 @@ public:
         count = -1;
         state = 0;
         m30 = 0;
-        m24 = 0;
+        typeState = 0;
         typeData = 0;
     }
 
@@ -61,7 +61,7 @@ public:
     void *typeData;
     int count;
     int index;
-    int m24;
+    int typeState;      /* kept by the type's handlers (EventJob.cpp) */
     short state;
     short m30;
     Band *band;
@@ -80,8 +80,8 @@ struct Block {
     int count;
     Event **events;
     int *data;
-    int m12;
-    int m16;
+    int file;           /* the event file it was loaded from, twice */
+    int source;
     int m20;
     void *table[18];
 };
@@ -479,7 +479,7 @@ extern "C" void EventListTakeBuffer(EventList *l, Event *e, int *data, int i)
     b = &l->bufs[l->head];
     b->index = i;
     b->count = -1;
-    b->m24 = 0;
+    b->typeState = 0;
     b->ev = e;
     l->active[i >> 5] |= 1 << (i & 31);
     b->typeData = l->table[e->type];
@@ -647,8 +647,8 @@ extern "C" unsigned int EventListEventEnd(EventList *l, Event *e)
    WHAT IT DOES: Sets up the event data from its two arguments and loads the first block. */
 extern "C" void EventDataMgrLoad(CEventDataMgr *m, int a, int b)
 {
-    m->blk[1].m12 = b;
-    m->blk[0].m16 = m->blk[0].m12 = a;
+    m->blk[1].file = b;
+    m->blk[0].source = m->blk[0].file = a;
     LoadEventBlock(&m->blk[0]);
 }
 
@@ -669,8 +669,8 @@ extern "C" void EventDataMgrClear(CEventDataMgr *m)
     int k, j;
 
     for (k = 0; k < 3; k++) {
-        m->blk[k].m12 = 0;
-        m->blk[k].m16 = 0;
+        m->blk[k].file = 0;
+        m->blk[k].source = 0;
         m->blk[k].count = 0;
         m->blk[k].events = 0;
         m->blk[k].data = 0;

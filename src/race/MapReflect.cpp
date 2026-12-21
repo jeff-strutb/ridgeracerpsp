@@ -10,7 +10,7 @@ void PopTransform();
 
 extern "C" {
 void *f_021b38(unsigned int size);
-unsigned int *f_0249a0(void *tex, unsigned int *p);
+unsigned int *WriteTextureSelect(void *tex, unsigned int *p);
 unsigned int *WriteDitherCourse(unsigned int *p);
 void f_02b854(int reflect, void *buf, unsigned int *p, void *mesh, void **bufp, unsigned int **pp);
 }
@@ -24,7 +24,8 @@ struct CTable {
     int *index;
 };
 extern CTable g_courseDataBase;
-extern "C" char *f_036984(CTable *t, const char *key, int i, int *index, int count);
+extern "C" char *DataBaseLookup(CTable *t, const char *key, int i, int *index, int count)
+    __asm__("_ZN2DB9CDataBase6LookupEPKciPij");
 
 /* A record found in a database table. */
 struct Rec {
@@ -36,7 +37,7 @@ struct Rec {
 class MapReflect {
 public:
     MapReflect();
-    Rec m0;
+    Rec scenery;        /* the reflected scenery's record */
     int m8;
     int m12;
     int m16;
@@ -78,7 +79,7 @@ public:
     int m160;
     int m164;
 };
-extern MapReflect D_23fefc;
+extern MapReflect g_mapReflect;
 extern int D_23ff70;
 
 /* One vertex of the ring: colour, then a 16 bit screen position. */
@@ -96,7 +97,7 @@ struct RingList {
 };
 extern RingList D_23fbb0;
 
-/* @draft 0x02bbc0 us f_02bbc0
+/* @draft 0x02bbc0 us BuildReflectionRing
    WHAT IT DOES: Builds the ring display list once per course: render state (blending on,
    depth test off, through mode 16 bit positions with 32 bit colour), then a triangle strip
    ring round the centre of a 64 x 64 texture, from radius 33 at the settings' alpha out to the
@@ -104,7 +105,7 @@ extern RingList D_23fbb0;
    HOW: the list is written as the global array it is: the first word goes through the symbol's
    high half, the rest off its address.
    WAITS: no */
-void f_02bbc0(void)
+void BuildReflectionRing(void)
 {
     int a = (int)D_23fbb0.v;
     int i;
@@ -124,7 +125,7 @@ void f_02bbc0(void)
     D_23fbb0.cmd[12] = 0x0b000000;
     for (i = 0; i < 33; i++) {
         float r0 = 33.0f;
-        float r1 = D_23fefc.m88;
+        float r1 = g_mapReflect.m88;
         float t = (float)i / 32.0f * 2.0f * 3.24159f;
         RingVert *v = &D_23fbb0.v[i * 2];
         v[0].x = (int)(cosf(t) * r0 + 32.0f);
@@ -133,7 +134,7 @@ void f_02bbc0(void)
         v[0].r = 255;
         v[0].g = 255;
         v[0].b = 255;
-        v[0].a = D_23fefc.m84;
+        v[0].a = g_mapReflect.m84;
         v[1].x = (int)(cosf(t) * r1 + 32.0f);
         v[1].y = (int)(sinf(t) * r1 + 32.0f);
         v[1].z = 0;
@@ -259,7 +260,7 @@ static inline int FloatBits(float f)
         *(p)++ = MTX_WORD(m, 11);                                  \
     } while (0)
 
-/* @draft 0x02bdcc us f_02bdcc
+/* @draft 0x02bdcc us DrawReflectedCourse
    WHAT IT DOES: Draws the reflective course part into the display list and returns the new
    end of the list. It moves the reflection texture matrix with the camera, sets the texture
    function and dither, then walks the part's command list: 0x8004 picks an object group,
@@ -273,7 +274,7 @@ static inline int FloatBits(float f)
    draw (0x0d6280) does; both matrix uploads are written out through the list cursor.
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
-extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
+extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *p)
 {
     Vec4 pos;
     void *buf = f_021b38(0x30000);
@@ -285,9 +286,9 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
     tm = (TexMtx *)((int)&D_1d1a1c | 0x40000000);
     tm->f[10] = 0.0f;
     pos = *view;
-    tm->f[9] = pos.x * D_23fefc.m80;
+    tm->f[9] = pos.x * g_mapReflect.m80;
     pos = *view;
-    tm->f[11] = pos.z * D_23fefc.m80;
+    tm->f[11] = pos.z * g_mapReflect.m80;
     *p++ = 0xc9010100;
     *p++ = 0x18000000;
     *p++ = 0x19000000;
@@ -297,7 +298,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
     lastTex = -1;
     group = -1;
     reflect = 0;
-    if (D_23fefc.m60 == 3) {
+    if (g_mapReflect.m60 == 3) {
         *p++ = 0x20000000;
         *p++ = 0xe90000ff;
     }
@@ -366,7 +367,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
                     if (pc->tex == 0) {
                         *p++ = 0x1e000000;
                     } else if ((int)pc->tex != lastTex) {
-                        p = f_0249a0(pc->tex, p);
+                        p = WriteTextureSelect(pc->tex, p);
                         *p++ = 0x1e000001;
                         lastTex = (int)pc->tex;
                     }
@@ -376,7 +377,7 @@ extern "C" unsigned int *f_02bdcc(char *part, Vec4 *view, unsigned int *p)
         }
         c += step;
     }
-    if (D_23fefc.m92)
+    if (g_mapReflect.m92)
         GE_CALL(p, (int)&D_23fbb0);
     *p++ = 0xc9000100;
     *p++ = 0x9b000001;
@@ -435,22 +436,22 @@ MapReflect::MapReflect()
 /* @draft 0x02c760 us _ZN10MapReflectC1Ev
    WHAT IT DOES: The complete object constructor: the same defaults as above. */
 
-/* @implements 0x02c870 us f_02c870
+/* @implements 0x02c870 us SelectReflectionScenery
    WHAT IT DOES: Points the reflection settings at the Mountain_N record of the course table
    (the reflected scenery). */
-extern "C" void f_02c870(void)
+extern "C" void SelectReflectionScenery(void)
 {
-    MapReflect *m = &D_23fefc;
+    MapReflect *m = &g_mapReflect;
     Rec r;
     const char *n = "Mountain_N";
     if (n)
-        r.rec = f_036984(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.rec = DataBaseLookup(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
-    m->m0 = r;
+    m->scenery = r;
 }
 
-MapReflect D_23fefc;
+MapReflect g_mapReflect;
 
 /* @implements 0x02c8d8 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global reflection settings at start up. */

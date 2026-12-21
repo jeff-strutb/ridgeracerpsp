@@ -130,10 +130,10 @@ extern char g_mapManager[];
 extern ModelTable D_23f790;
 extern Mat12 D_1d4c9c;
 extern Mat12 D_1d4ccc;
-extern DrawFn D_1d4aec[];
+extern DrawFn g_eventRunHandlers[];
 int puts(const char *fmt, ...);
 void f_0cc8a0(void *view);
-int f_0cc8c8(void *view, void *c, float r);
+int CViewInSphere(void *view, void *c, float r);
 int f_0cc9b8(void *view, void *c, float r);
 void *f_021b38(unsigned int size);
 u32 *WriteDither(u32 *p);
@@ -143,15 +143,15 @@ void f_02b714(void *planes, float d);
 void f_0cb8e8(void *group);
 void f_0cb940(void *group, void *obj, signed char a, signed char b);
 void f_0fea38(void);
-int f_0fe990(void *self);
-void *f_022d00(void *file, int id);
-void *f_022de4(int area, void *file, int id);
+int RelocatePackage(void *self);
+void *EnterTextureFile(void *file, int id);
+void *LoadTexturesIntoArea(int area, void *file, int id);
 void FreeTexGroups(void *self);
-void f_0231c8(void *self);
+void ReleaseTextureFile(void *self);
 void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, char **cyl, char **scis);
 }
 
-/* @draft 0x0d6280 us f_0d6280
+/* @draft 0x0d6280 us DrawClipList
    WHAT IT DOES: Draws one part of the course from the clipper's command list. It sets the
    culling and the unit's state commands (written to the display list), keeps the scratch
    buffers (allocating them on a first call), then walks the command words: 0x8004 selects a
@@ -169,7 +169,7 @@ void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, char **cyl, char **scis)
    The two end tests are kept apart because one range test would fold them.
    DRAFT: complete. Retail keeps the view in s8 and the draw mode at sp+72; which of the two gets
    the register is global allocation's choice. */
-extern "C" u32 *f_0d6280(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int cullA, int resume)
+extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int cullA, int resume)
 {
     char *scis;
     char *cyl;
@@ -368,7 +368,7 @@ extern "C" u32 *f_0d6280(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int
             if (kind == 1) {
                 DrawObj *o = self->shade->bands[(short)*cmd].tag;
                 cmd++;
-                dl = D_1d4aec[o->info->kind](o, dl);
+                dl = g_eventRunHandlers[o->info->kind](o, dl);
                 goto next;
             }
             D_254388 = D_23f790.tab[idx].name;
@@ -398,7 +398,7 @@ extern "C" u32 *f_0d6280(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int
                     unsigned int j;
                     for (j = 0; j < pt->count; j++) {
                         Sphere *s = pt->sub[j];
-                        if (f_0cc8c8(v, &s->c, s->c.w)) {
+                        if (CViewInSphere(v, &s->c, s->c.w)) {
                             int b = 0;
                             if (pt->info && pt->info->w0 == 2 && cullA == 0)
                                 b = 1;
@@ -440,9 +440,9 @@ done:
     return dl;
 }
 
-/* @implements 0x0d710c us f_0d710c
+/* @implements 0x0d710c us FinishClipList
    WHAT IT DOES: An empty function (a virtual stub with nothing to do). */
-extern "C" void f_0d710c(void *self)
+extern "C" void FinishClipList(void *self)
 {
 }
 
@@ -452,45 +452,45 @@ extern "C" void f_0d7114(void *self)
 {
 }
 
-/* @implements 0x0d711c us f_0d711c
+/* @implements 0x0d711c us InitModel
    WHAT IT DOES: Initialises the model through 0x0fe990; when that reports failure, logs
    "Model Init Failed" through 0x126f1c. */
-extern "C" void f_0d711c(void *self)
+extern "C" void InitModel(void *self)
 {
-    if (f_0fe990(self) == 0)
+    if (RelocatePackage(self) == 0)
         puts("Model Init Failed");
 }
 
-/* @implements 0x0d7154 us f_0d7154
+/* @implements 0x0d7154 us InitTexture
    WHAT IT DOES: Initialises a texture: an id of -1 goes through 0x022d00 with the object,
    any other id through 0x022de4 with the id and the object; when the result is null it logs
    "Texture Init Failed" through 0x126f1c. */
-extern "C" void f_0d7154(void *self, int unused, int id)
+extern "C" void InitTexture(void *self, int unused, int id)
 {
     void *r;
     if (id == -1) {
-        r = f_022d00(self, 0);
+        r = EnterTextureFile(self, 0);
         if (r == 0)
             puts("Texture Init Failed");
         return;
     }
-    r = f_022de4(id, self, 0);
+    r = LoadTexturesIntoArea(id, self, 0);
     if (r == 0)
         puts("Texture Init Failed");
 }
 
-/* @implements 0x0d71b8 us f_0d71b8
+/* @implements 0x0d71b8 us FreeModel
    WHAT IT DOES: Passes its argument on to 0x0cbd88. */
-extern "C" void f_0d71b8(void *self)
+extern "C" void FreeModel(void *self)
 {
     FreeTexGroups(self);
 }
 
-/* @implements 0x0d71d4 us f_0d71d4
+/* @implements 0x0d71d4 us FreeTexture
    WHAT IT DOES: Passes its argument on to 0x0231c8. */
-extern "C" void f_0d71d4(void *self)
+extern "C" void FreeTexture(void *self)
 {
-    f_0231c8(self);
+    ReleaseTextureFile(self);
 }
 
 /* @implements 0x0d71f0 us f_0d71f0
@@ -552,7 +552,7 @@ static inline int MapLen(char *m)
 
 extern "C" {
 u32 *WriteTextureSelect(void *info, u32 *p);
-void f_02c93c(float angle);
+void SetReflectionTurn(float angle);
 float floorf(float x);
 void f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, char **cyl, char **scis);
 }
@@ -611,7 +611,7 @@ extern "C" void f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, char **pcyl, ch
                             break;
                         }
                         case 2:
-                            f_02c93c(pos->f4);
+                            SetReflectionTurn(pos->f4);
                             *dl++ = 0x4a000000;
                             *dl++ = 0x4b000000;
                             *dl++ = 0xc0000000;
@@ -678,10 +678,10 @@ struct Vtx32 {
 
 extern "C" {
 extern MapWrap D_23fefc;
-extern char D_2543a0[];
+extern char g_effectMgr[];
 int f_0cca30(void *view, void *c, float r);
 float Vec3Dot(const void *a, const void *b);
-u32 *f_0e4c88(void *m, u32 *p);
+u32 *WriteSparkRenderState(void *m, u32 *p);
 int iprintf(const char *fmt, ...);
 void f_02c984(void *out, u32 *dl, u32 *src, char **outEnd, char **dlEnd);
 void f_02b09c(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
@@ -767,7 +767,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
     if (D_25437c)
         *dl++ = D_254380 | 0x5c000000;
     if (D_254384)
-        dl = f_0e4c88(D_2543a0, dl);
+        dl = WriteSparkRenderState(g_effectMgr, dl);
     if (mode == 0) {
         if (D_254378 & 2)
             CallList(dl, list, obj);
@@ -832,7 +832,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                 int cross = -1;
                 c += 3;
                 if (mode != 3) {
-                    if (!f_0cc8c8(view, &obj->strips[strip], obj->strips[strip].w))
+                    if (!CViewInSphere(view, &obj->strips[strip], obj->strips[strip].w))
                         goto next;
                     cross = f_0cca30(view, &obj->strips[strip], obj->strips[strip].w);
                 }

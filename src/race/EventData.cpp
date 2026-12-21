@@ -5,7 +5,7 @@
 
 extern "C" {
 int iprintf(const char *fmt, ...);
-int f_126f1c(const char *s, ...);
+int puts(const char *s, ...);
 void *memcpy(void *d, const void *s, unsigned int n);
 }
 
@@ -16,10 +16,10 @@ struct Vec3 {
 /* A course event: a fixed header, then its parameters. */
 struct Event {
     short type;
-    unsigned short m2;
+    unsigned short scene;
     unsigned int flags;
-    int m8;
-    int m12;
+    int rzpBegin;       /* the course distances it lasts between */
+    int rzpEnd;
     Vec3 pos;
     int obj;
     int params[1];
@@ -38,7 +38,7 @@ struct EventParam {
     int offset;         /* where the unpacked event keeps it */
 };
 
-extern EventParam D_1d4cfc[];
+extern EventParam g_eventParams[];
 
 /* The event list: the events of a loaded event file. */
 struct EventList {
@@ -61,27 +61,27 @@ struct EventFull {
     int w[61];
 };
 
-extern int D_23f7f8;   /* the lap time wrap */
-extern EventParam *D_254390;
+extern int g_courseLength;   /* the lap time wrap */
+extern EventParam *g_eventParamsEnd;
 
 extern "C" {
 
-int f_0dadf0(Event *e);
-int *f_0dad68(Event *e, int key, int i);
-void f_0daa80(EventList *l, Event *e);
+int GetEventSize(Event *e);
+int *GetEventParam(Event *e, int key, int i);
+void PrintEvent(EventList *l, Event *e);
 
-/* @implements 0x0da414 us f_0da414
+/* @implements 0x0da414 us GetPackTimeShift
    WHAT IT DOES: Returns 0 (no time shift for the packed events). */
-int f_0da414()
+int GetPackTimeShift()
 {
     return 0;
 }
 
-/* @implements 0x0da41c us f_0da41c
+/* @implements 0x0da41c us LoadEventBlock
    WHAT IT DOES: Takes an event file: turns its event offsets into pointers in place, marks
    events whose scene bits are clear but for bit 3 with scene bit 0, and allocates a work
    word per event. With no file the list is empty. */
-void f_0da41c(EventList *l, EventFile *f)
+void LoadEventBlock(EventList *l, EventFile *f)
 {
     if (f == 0) {
         l->count = 0;
@@ -96,14 +96,14 @@ void f_0da41c(EventList *l, EventFile *f)
     for (int i = 0; i < l->count; i++) {
         Event *e = (Event *)((int)l->events[i] + (int)f);
         l->events[i] = e;
-        if ((e->m2 & ~8) == 0)
-            e->m2 |= 1;
+        if ((e->scene & ~8) == 0)
+            e->scene |= 1;
     }
 }
 
-/* @implements 0x0da4c0 us f_0da4c0
+/* @implements 0x0da4c0 us FreeEventBlock
    WHAT IT DOES: Frees the work words and empties the list. */
-int f_0da4c0(EventList *l)
+int FreeEventBlock(EventList *l)
 {
     if (l->work)
         delete[] l->work;
@@ -117,15 +117,15 @@ int f_0da4c0(EventList *l)
 static inline int InGroup(Event *e, int group)
 {
     return ((group == 0) & (((e->flags >> 19) ^ 1) & 1)) ||
-           ((e->flags & 0x80000) && *f_0dad68(e, 0x80000, 0) == group);
+           ((e->flags & 0x80000) && *GetEventParam(e, 0x80000, 0) == group);
 }
 
-/* @draft 0x0da50c us f_0da50c
+/* @draft 0x0da50c us PackEventGroup
    WHAT IT DOES: Packs the events of a file that belong to a group (group 0: those without
    a group parameter) into one new block: "EVE", the count, the offsets, then the events.
    DIFFERS: retail reloads the event count only after calls (not on the skip path) and keeps
    the file's offset table and the wrap in the other two stack slots; 616 bytes vs 628. */
-int *f_0da50c(EventList *l, EventFile *f, int group)
+int *PackEventGroup(EventList *l, EventFile *f, int group)
 {
     int shift;
     int *offs;
@@ -137,14 +137,14 @@ int *f_0da50c(EventList *l, EventFile *f, int group)
     if (f == 0)
         return 0;
     size = 16;
-    shift = f_0da414();
-    wrap = D_23f7f8;
+    shift = GetPackTimeShift();
+    wrap = g_courseLength;
     count = 0;
     offs = f->offs;
     for (i = 0; i < f->count; i++) {
         e = (Event *)(offs[i] + (int)f);
         if (InGroup(e, group)) {
-            size += f_0dadf0(e);
+            size += GetEventSize(e);
             count++;
         }
     }
@@ -161,34 +161,34 @@ int *f_0da50c(EventList *l, EventFile *f, int group)
         if (InGroup(e, group)) {
             *o = off;
             Event *d = (Event *)((char *)buf + off);
-            memcpy(d, e, f_0dadf0(e));
+            memcpy(d, e, GetEventSize(e));
             o++;
-            if (shift && d->m8 && d->m12) {
-                d->m8 -= 200;
-                if (d->m8 < 0)
-                    d->m8 += wrap;
-                d->m12 += 400;
+            if (shift && d->rzpBegin && d->rzpEnd) {
+                d->rzpBegin -= 200;
+                if (d->rzpBegin < 0)
+                    d->rzpBegin += wrap;
+                d->rzpEnd += 400;
             }
-            off += f_0dadf0(e);
+            off += GetEventSize(e);
         }
     }
     return buf;
 }
 
-/* @implements 0x0da780 us f_0da780
+/* @implements 0x0da780 us UnpackEvent
    WHAT IT DOES: Unpacks an event: copies its first 244 bytes, then puts the last of each
    parameter kind at that kind's fixed place.
    HOW: one case per parameter kind (2, 3 and 4 spelled separately) keeps the jump table; a
    vector is copied as three float stores through float pointers, which stops the stores moving
-   (as in the packer f_0da8a0).
+   (as in the packer PackEvent).
    WAITS: no
-   entry: out (the unpacked event), e (the packed one); globals: the parameter table D_1d4cfc up
-   to D_254390; exit: nothing. */
-void f_0da780(EventFull *out, Event *e)
+   entry: out (the unpacked event), e (the packed one); globals: the parameter table g_eventParams up
+   to g_eventParamsEnd; exit: nothing. */
+void UnpackEvent(EventFull *out, Event *e)
 {
     *out = *(EventFull *)e;
     int *p = e->params;
-    for (EventParam *t = D_1d4cfc; t != D_254390; t++) {
+    for (EventParam *t = g_eventParams; t != g_eventParamsEnd; t++) {
         for (int k = ((e->flags & t->mask) >> t->shift) - 1; k >= 0; k--) {
             switch (t->type) {
             case 0:
@@ -214,8 +214,8 @@ void f_0da780(EventFull *out, Event *e)
     }
 }
 
-/* @implements 0x0da8a0 us f_0da8a0
-   WHAT IT DOES: Packs an unpacked event (the inverse of f_0da780): the header field by field,
+/* @implements 0x0da8a0 us PackEvent
+   WHAT IT DOES: Packs an unpacked event (the inverse of UnpackEvent): the header field by field,
    then every parameter present by the flags, from its fixed place in the unpacked form.
    HOW: the header is read through the unpacked form's word array and cast pointers, so no loads
    move above the stores to the packed header (retail keeps each load behind the previous store
@@ -223,22 +223,22 @@ void f_0da780(EventFull *out, Event *e)
    reason. The switch has a case per kind (2, 3 and 4 spelled separately) so it keeps its
    five-entry jump table.
    WAITS: no
-   entry: out (the packed event), in (the unpacked one); globals: the parameter table D_1d4cfc up
-   to D_254390; exit: nothing. */
-void f_0da8a0(Event *out, EventFull *in)
+   entry: out (the packed event), in (the unpacked one); globals: the parameter table g_eventParams up
+   to g_eventParamsEnd; exit: nothing. */
+void PackEvent(Event *out, EventFull *in)
 {
     Event *h = (Event *)in;
     out->flags = in->w[1];
     out->pos.x = *(float *)&in->w[4];
-    out->m8 = in->w[2];
+    out->rzpBegin = in->w[2];
     out->type = *(unsigned short *)&in->w[0];
-    out->m12 = in->w[3];
+    out->rzpEnd = in->w[3];
     out->pos.y = *(float *)&in->w[5];
-    out->m2 = *((unsigned short *)&in->w[0] + 1);
+    out->scene = *((unsigned short *)&in->w[0] + 1);
     out->pos.z = *(float *)&in->w[6];
     out->obj = in->w[7];
     int *p = out->params;
-    for (EventParam *t = D_1d4cfc; t != D_254390; t++) {
+    for (EventParam *t = g_eventParams; t != g_eventParamsEnd; t++) {
         int n = (h->flags & t->mask) >> t->shift;
         for (int k = 0; k < n; k++) {
             switch (t->type) {
@@ -271,31 +271,31 @@ void f_0da8a0(Event *out, EventFull *in)
     }
 }
 
-/* @implements 0x0da9e4 us f_0da9e4
+/* @implements 0x0da9e4 us PrintEvents
    WHAT IT DOES: Prints every event of the list. */
-void f_0da9e4(EventList *l)
+void PrintEvents(EventList *l)
 {
-    f_126f1c("==================================================");
-    f_126f1c("\xa5\xa4\xa5\xd9\xa5\xf3\xa5\xc8\xa5\xc7\xa1\xbc\xa5\xbf");
-    f_126f1c("==================================================");
+    puts("==================================================");
+    puts("\xa5\xa4\xa5\xd9\xa5\xf3\xa5\xc8\xa5\xc7\xa1\xbc\xa5\xbf");
+    puts("==================================================");
     for (int i = 0; i < l->count; i++) {
         iprintf("%d--------------------------------------------------\n", i);
-        f_0daa80(l, l->events[i]);
+        PrintEvent(l, l->events[i]);
     }
 }
 
-/* @implements 0x0daa80 us f_0daa80
+/* @implements 0x0daa80 us PrintEvent
    WHAT IT DOES: Prints one event: its header, then every parameter present. */
-void f_0daa80(EventList *l, Event *e)
+void PrintEvent(EventList *l, Event *e)
 {
     iprintf("    Type:%d\n", e->type);
     iprintf("   Model:%d\n", e->obj);
-    iprintf("   Scene:0x%x\n", e->m2);
-    iprintf("RzpBegin:%d\n", e->m8);
-    iprintf("  RzpEnd:%d\n", e->m12);
+    iprintf("   Scene:0x%x\n", e->scene);
+    iprintf("RzpBegin:%d\n", e->rzpBegin);
+    iprintf("  RzpEnd:%d\n", e->rzpEnd);
     iprintf("   Trans:%f %f %f\n", e->pos.x, e->pos.y, e->pos.z);
     int *p = e->params;
-    for (EventParam *t = D_1d4cfc; t != D_254390; t++) {
+    for (EventParam *t = g_eventParams; t != g_eventParamsEnd; t++) {
         for (int k = ((e->flags & t->mask) >> t->shift) - 1; k >= 0; k--) {
             switch (t->type) {
             case 0:
@@ -317,9 +317,9 @@ void f_0daa80(EventList *l, Event *e)
     }
 }
 
-/* @implements 0x0dacb4 us f_0dacb4
+/* @implements 0x0dacb4 us GetEventPosition
    WHAT IT DOES: The event's position (as three floats written to out, which is returned). */
-float *f_0dacb4(float *out, Event *e)
+float *GetEventPosition(float *out, Event *e)
 {
     out[0] = e->pos.x;
     out[1] = e->pos.y;
@@ -327,9 +327,9 @@ float *f_0dacb4(float *out, Event *e)
     return out;
 }
 
-/* @implements 0x0dacd4 us f_0dacd4
+/* @implements 0x0dacd4 us GetEventRotation
    WHAT IT DOES: The event's rotation (zero without flag 1). */
-float *f_0dacd4(float *out, Event *e)
+float *GetEventRotation(float *out, Event *e)
 {
     if (e->flags & 1) {
         Vec3 *p = (Vec3 *)e->params;
@@ -344,10 +344,10 @@ float *f_0dacd4(float *out, Event *e)
     return out;
 }
 
-/* @implements 0x0dad14 us f_0dad14
+/* @implements 0x0dad14 us GetEventScale
    WHAT IT DOES: The event's scale (after the rotation when there is one; one without
    flag 2). */
-float *f_0dad14(float *out, Event *e)
+float *GetEventScale(float *out, Event *e)
 {
     if (e->flags & 2) {
         Vec3 *p = (Vec3 *)e->params;
@@ -362,13 +362,13 @@ float *f_0dad14(float *out, Event *e)
     return out;
 }
 
-/* @implements 0x0dad68 us f_0dad68
+/* @implements 0x0dad68 us GetEventParam
    WHAT IT DOES: The i-th value of the event's parameter of the given key, or 0 when it has
    fewer. */
-int *f_0dad68(Event *e, int key, int i)
+int *GetEventParam(Event *e, int key, int i)
 {
     int *p = e->params;
-    for (EventParam *t = D_1d4cfc; t != D_254390; t++) {
+    for (EventParam *t = g_eventParams; t != g_eventParamsEnd; t++) {
         int n = (e->flags & t->mask) >> t->shift;
         if (key & t->mask) {
             if (i < n)
@@ -380,23 +380,23 @@ int *f_0dad68(Event *e, int key, int i)
     return 0;
 }
 
-/* @implements 0x0dadf0 us f_0dadf0
+/* @implements 0x0dadf0 us GetEventSize
    WHAT IT DOES: The event's size in bytes. */
-int f_0dadf0(Event *e)
+int GetEventSize(Event *e)
 {
     int size = 32;
-    for (EventParam *t = D_1d4cfc; t != D_254390; t++)
+    for (EventParam *t = g_eventParams; t != g_eventParamsEnd; t++)
         size += ((e->flags & t->mask) >> t->shift) * t->size * 4;
     return size;
 }
 
-/* @implements 0x0dae44 us f_0dae44
+/* @implements 0x0dae44 us EventIsActiveOnLap
    WHAT IT DOES: Whether the event is active on a lap, by its lap parameter: 100 even laps,
    0 odd laps, -1000 from lap 0 on, 1000 before it, a negative n every lap but -n-1,
    otherwise lap n-1 only. */
-int f_0dae44(Event *e, int lap)
+int EventIsActiveOnLap(Event *e, int lap)
 {
-    int v = *f_0dad68(e, 4, 0);
+    int v = *GetEventParam(e, 4, 0);
     int odd = lap & 1;
     if (v == 100)
         return odd == 0;
@@ -417,28 +417,26 @@ int f_0dae44(Event *e, int lap)
    offsets from the base. */
 struct AnimHdr {
     unsigned short flags;   /* 2: per record off switch, 4: keyed by frame, 8: by table */
-    short m2;
-    short m4;
+    char pad2[4];
     unsigned short frameSize;
-    int m8;
+    char pad8[4];
     unsigned int mode;      /* top 4 bits: frame divider */
 };
 
 struct AnimRec {
-    int m0;
+    char pad0[4];
     unsigned char kind;
-    char m5;
-    char m6;
+    char pad5[2];
     unsigned char flags;    /* 2: off, 4: still */
     int start;
     int still;
 };
 
 struct AnimTab {
-    int m0[3];
+    char pad0[12];
     int stride;
     unsigned int n;
-    int m20[11];
+    char pad20[44];
     unsigned int w[1];
 };
 
@@ -450,13 +448,13 @@ struct AnimData {
     AnimTab *tab;
 };
 
-extern int D_1d547c[];  /* the frame size of each record kind */
+extern int g_recordKindFrameSize[];  /* the frame size of each record kind */
 
 extern "C" {
 
-/* @implements 0x0daf30 us f_0daf30
+/* @implements 0x0daf30 us SetupParamBlock
    WHAT IT DOES: Sets a parameter block up from its data. */
-void f_0daf30(AnimData *pb, char *d)
+void SetupParamBlock(AnimData *pb, char *d)
 {
     int *h = (int *)(d + 32);
     pb->recs = (AnimRec *)(d + h[0]);
@@ -479,11 +477,11 @@ static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
     if ((w & 0xff000000) == 0)
         off = w & 0xffffff;
     else
-        off = (w & 0xffffff) + D_1d547c[pb->recs[idx].kind] * m;
+        off = (w & 0xffffff) + g_recordKindFrameSize[pb->recs[idx].kind] * m;
     return (char *)t + off;
 }
 
-/* @draft 0x0daf64 us f_0daf64
+/* @draft 0x0daf64 us GetRecordData
    WHAT IT DOES: The data of record idx at a frame: none when the record is switched off;
    from the frame table (a word per step: offset, and a top byte saying the step is
    continuous); else the still frame or the record's frames laid out by frame size.
@@ -491,7 +489,7 @@ static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
    compiler then keeps the header pointer but reads its flags again after the switch-off test.
    WAITS: no
    entry: the block, the frame, the record; exit: the data or 0 */
-char *f_0daf64(AnimData *pb, unsigned int frame, int idx)
+char *GetRecordData(AnimData *pb, unsigned int frame, int idx)
 {
     if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
@@ -515,12 +513,12 @@ static inline int Scaled(AnimData *pb, int frame)
     return frame;
 }
 
-/* @draft 0x0db0d0 us f_0db0d0
+/* @draft 0x0db0d0 us GetRecordDataDivided
    WHAT IT DOES: The same with the frame first divided by the header's divider.
    HOW: as 0x0daf64; the still frame's sum is written out for the divided and the plain frame.
    WAITS: no
    entry: the block, the frame, the record; exit: the data or 0 */
-char *f_0db0d0(AnimData *pb, int frame, int idx)
+char *GetRecordDataDivided(AnimData *pb, int frame, int idx)
 {
     unsigned int k;
 
@@ -550,10 +548,10 @@ char *f_0db0d0(AnimData *pb, int frame, int idx)
 /* The end of the parameter table, found at start up. */
 static inline EventParam *ParamEnd()
 {
-    EventParam *p = D_1d4cfc;
+    EventParam *p = g_eventParams;
     while (p->key >= 0)
         p++;
     return p;
 }
 
-EventParam *D_254390 = ParamEnd();
+EventParam *g_eventParamsEnd = ParamEnd();

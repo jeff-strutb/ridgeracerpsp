@@ -58,7 +58,7 @@ struct MapMgr {
     LightSetup light;
 };
 extern MapMgr g_mapManager;
-extern char D_24517c[];
+extern char g_debugText[];
 extern "C" float f_0da324(LightSetup *l, float dir, float n);
 
 /* A smooth step from 0 at lo to 1 at hi. */
@@ -189,7 +189,7 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
     d->z = s->z;
 }
 
-/* @draft 0x02c984 us f_02c984
+/* @draft 0x02c984 us WriteReflectedMesh
    WHAT IT DOES: Converts a reflective mesh's display list for reflection mapping. It copies
    the list's first three commands, sets a vertex type of float texture coordinates, 32 bit
    colour and float positions, then for each triangle strip of the source (base, vertex
@@ -199,7 +199,7 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    or one vertex at a time on the vector unit), then its colour and position. Ends the new
    list with a return and hands back the ends of the vertex buffer and of the list. The
    vector unit registers are saved around it. */
-extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
+extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
 {
     char save[192];
@@ -449,7 +449,7 @@ extern "C" unsigned int PackColour4(Vec4 *c)
            (int)(c->w * 255.0f) << 24;
 }
 
-/* @draft 0x02d420 us f_02d420
+/* @draft 0x02d420 us LightCar
    WHAT IT DOES: Works out the light on a car at the given position for this frame. It looks
    up the light colour 3000 units below the position, takes its brightness along the light
    direction, and from that the specular and shadow strengths (smooth steps between the
@@ -459,7 +459,7 @@ extern "C" unsigned int PackColour4(Vec4 *c)
    ambient, diffuse and specular into two packed colours (for the two directions blended), and
    records which of them dominates. The values are printed to the (compiled out) debug
    text. */
-extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
+extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
 {
     LightSetup *ls = &g_mapManager.light;
     Vec4 p = *pos;
@@ -515,14 +515,14 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
         l->m128 = 2;
     else
         l->m128 = 3;
-    DebugPrint(D_24517c, 1024, 32, 20, -1, "Intensity : %5.2f%5.2f%5.2f", r.x, r.y, r.z);
-    DebugPrint(D_24517c, 1024, 32, 21, -1, "Lit       : %5.2f", lit);
-    DebugPrint(D_24517c, 1024, 32, 22, -1, "Specular  : %5.2f", spec);
-    DebugPrint(D_24517c, 1024, 32, 23, -1, "Shadow    : %5.2f", shadow);
-    DebugPrint(D_24517c, 1024, 32, 24, -1, "DirRate   : %5.2f %d", rate, l->m128);
+    DebugPrint(g_debugText, 1024, 32, 20, -1, "Intensity : %5.2f%5.2f%5.2f", r.x, r.y, r.z);
+    DebugPrint(g_debugText, 1024, 32, 21, -1, "Lit       : %5.2f", lit);
+    DebugPrint(g_debugText, 1024, 32, 22, -1, "Specular  : %5.2f", spec);
+    DebugPrint(g_debugText, 1024, 32, 23, -1, "Shadow    : %5.2f", shadow);
+    DebugPrint(g_debugText, 1024, 32, 24, -1, "DirRate   : %5.2f %d", rate, l->m128);
 }
 
-MapLight D_23ffc0;
+MapLight g_mapLight;
 
 /* @implements 0x02da28 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the course light at start up (empty shadow polygon sets) and frees

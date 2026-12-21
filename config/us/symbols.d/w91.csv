@@ -1,0 +1,40 @@
+addr,name,evidence
+0x0da414,GetPackTimeShift,returns 0; its result gates the time shift of packed events in 0x0da50c
+0x0da50c,PackEventGroup,"packs the events of one group of an event file into a new ""EVE"" block"
+0x0da780,UnpackEvent,copies an event and spreads its optional parameters to fixed places
+0x0da8a0,PackEvent,the inverse of 0x0da780
+0x0da9e4,PrintEvents,prints every event of the list
+0x0daa80,PrintEvent,"prints one event: ""Type:%d"", ""Model:%d"", ""Scene:0x%x"", its parameters"
+0x0dacb4,GetEventPosition,returns the event's three position floats; beside GetEventRotation and GetEventScale
+0x0dadf0,GetEventSize,32 bytes plus each parameter's count times size
+0x1d4cfc,g_eventParams,"table of 60 byte parameter records (key, names, type, size, shift, mask) ended by key -1"
+0x254390,g_eventParamsEnd,set at start up to the -1 record of g_eventParams
+0x1d547c,g_recordKindFrameSize,"12 words indexed by an animation record's kind, multiplied by the frame in 0x0daf64"
+0x1d1bd4,g_skidMinStepSquared,1e6: a tyre point is committed when the squared step exceeds it (0x03529c)
+0x1d1bd8,g_skidHalfWidth,120: scales the unit vector across a skid mark (0x03529c)
+0x1d1be0,g_skidTexU,"four u coordinates (128,0,128,0) indexed by vertex number (0x034e24)"
+0x1d1be4,g_skidTexV,"four v coordinates (128,128,0,0) indexed by vertex number (0x034e24)"
+0x034cfc,SkidPoolTake,takes a free strip from the skid pool; pair of SkidPoolFree
+0x035aa0,SkidPoolDraw,draws every strip of the skid pool
+0x27eca4,g_carManager,the CCarManager object of src/race/CarManager.cpp (RaceCommon.cpp calls its methods on it)
+0x254371,g_clipFrozen,nonzero makes CMapClip::Update keep the last section and cell
+0x254374,g_currentCourseEvents,MapManager::Allocate stores the loaded course's event data here; the clippers read it
+0x0d6280,DrawClipList,writes the display list for a map clipper's command list; called only by CMapClip::Draw
+0x0d710c,FinishClipList,empty; called by CMapClip::Update with the finished list
+0x0d711c,InitModel,"logs ""Model Init Failed"" when setting up the model package fails"
+0x0d7154,InitTexture,"logs ""Texture Init Failed"" when entering or loading a texture file fails"
+0x0d71b8,FreeModel,frees a model's texture groups; pair of 0x0d711c in MapManager::Delete
+0x0d71d4,FreeTexture,releases a texture file; pair of 0x0d7154 in MapManager::Delete
+0x022d00,EnterTextureFile,TextureManager.cpp doc: enters every texture of a texture file without copying it to video memory (same row as w93)
+0x0fe990,RelocatePackage,"PackReloc.cpp doc: sets a loaded package up in place, relocating its offsets to pointers"
+0x02bdcc,DrawReflectedCourse,draws the reflective course part
+0x02bbc0,BuildReflectionRing,builds the ring display list the reflection pass calls
+0x02c870,SelectReflectionScenery,"points the settings at the ""Mountain_N"" course record"
+0x23fefc,g_mapReflect,the reflection settings constructed by MapReflect::MapReflect (0x02c760)
+0x02c984,WriteReflectedMesh,rewrites a mesh's display list with sphere map coordinates
+0x02d420,LightCar,works out the course light on a car
+0x23ffc0,g_mapLight,the course light constructed at start up (0x02da28)
+0x02b67c,SetClipPlanes,PolygonClip.cpp doc: sets the four clip planes from a plane matrix
+0x02b7f0,SetClipEye,PolygonClip.cpp doc: sets the camera position
+0x02b81c,SetClipPushDirection,PolygonClip.cpp doc: sets the direction distant vertices are pushed along
+0x0cb688,SetCurrentMotionId,MotionCurrent.c doc: stores the motion record id in the current motion word
