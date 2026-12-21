@@ -7,30 +7,6 @@ struct Vec2 {
     float x, y;
 };
 
-/* A plane kept as a Vec4: normal in x and z (y is zero), and the constant in w. */
-struct V4 {
-    float a[4];
-};
-
-struct Plane {
-    float x, y, z, w;
-};
-
-/* A car or course object: the value at offset 4 is its state word. */
-struct StateObj {
-    int m0;
-    int m4;
-};
-
-extern "C" {
-int f_0b2120_3(int a, int b, int c, float *out) __asm__("f_0b2120");
-extern const float D_1ac7e0;
-void f_0b2f18_i(int a, int b, int c, int d, int e, int f, int g, int h, float x, float y, void *s, void *t) __asm__("f_0b2f18");
-/* The caller at 0x0b6738 passes no floats: it sees the routine through an alias with eight
-   integer arguments. */
-void f_0b6710_8(int a, int b, int c, int d, int e, int f, int g, int h) __asm__("f_0b6710");
-}
-
 static inline Vec2 operator-(const Vec2 &a, const Vec2 &b)
 {
     Vec2 r;
@@ -39,62 +15,223 @@ static inline Vec2 operator-(const Vec2 &a, const Vec2 &b)
     return r;
 }
 
+static inline Vec2 operator-(const Vec2 &v)
+{
+    Vec2 r;
+    r.x = -v.x;
+    r.y = -v.y;
+    return r;
+}
+
+static inline Vec2 operator+(const Vec2 &a, const Vec2 &b)
+{
+    Vec2 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    return r;
+}
+
+static inline Vec2 operator*(float s, const Vec2 &v)
+{
+    Vec2 r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    return r;
+}
+
+static inline Vec2 operator/(const Vec2 &v, float s)
+{
+    return (1.0f / s) * v;
+}
+
+static inline void operator+=(Vec2 &a, const Vec2 &b)
+{
+    a.x = a.x + b.x;
+    a.y = a.y + b.y;
+}
+
+static inline void operator*=(Vec2 &v, float s)
+{
+    v.x = v.x * s;
+    v.y = v.y * s;
+}
+
 static inline float Dot(const Vec2 &a, const Vec2 &b)
 {
     return a.x * b.x + a.y * b.y;
 }
 
-static inline Vec2 operator*(const Vec2 &a, float s)
+static inline float Length(const Vec2 &v)
 {
-    Vec2 r;
-    r.x = a.x * s;
-    r.y = a.y * s;
-    return r;
+    return __builtin_sqrtf(v.x * v.x + v.y * v.y);
 }
 
-/* @draft 0x0b1400 us f_0b1400
-   WHAT IT DOES: Projects the vector from the first point to the third onto a direction: the
-   component along the direction, scaled back into a vector.
-   Remaining difference: this source compiles to a 48-byte frame (three slots: op- result 16, d 0,
-   product 32); retail's 112-byte frame has seven 16-byte slots with d at 16, the op- result at 64,
-   the product at 80 and 0/32/48/96 unused, so retail's inline helpers create four more stack
-   temporaries (e.g. constructor-built returns); not yet identified. */
-Vec2 f_0b1400(const Vec2 *a, const Vec2 *, const Vec2 *b, const Vec2 *dir)
-{
-    Vec2 d = *b - *a;
-    return *dir * Dot(d, *dir);
-}
-
-/* @draft 0x0b17ac us f_0b17ac
-   WHAT IT DOES: Takes three points, forms the edge vector from the first to the second and the
-   vector from the first to the third, and returns the third's offset projected onto the unit
-   normal of the first edge (the normal is the first edge turned a quarter, scaled by the cross
-   product of the two edges; a zero-length normal is left unscaled).
-   Remaining difference: 332 bytes against retail's 476, and every word differs; the stack
-   temporaries and the normalisation path (with its sqrtf fallback) are not yet matched. */
-Vec2 f_0b17ac(const Vec2 *a, const Vec2 *b, const Vec2 *c)
-{
-    Vec2 ab = *b - *a;
-    Vec2 ac = *c - *a;
-    float k = ab.x * ac.y - ab.y * ac.x;
-    Vec2 n;
-    n.x = -ab.y * k;
-    n.y = ab.x * k;
-    float len = __builtin_sqrtf(n.x * n.x + n.y * n.y);
-    if (len != 0.0f) {
-        float s = 1.0f / len;
-        n.x = n.x * s;
-        n.y = n.y * s;
-    }
-    float d = Dot(ac, n);
-    return n * d;
-}
-
-/* The difference of two points given by address; retail wraps the subtraction in a second
-   by-value layer, which gives each result its own stack slot. */
+/* The point-pointer forms of the operators. Each is one more function that returns a Vec2 by
+   value, and so one more 16-byte stack slot in the caller: an assignment `v = Diff(..)` goes
+   through three slots, `v = Normalize(..)` through four (read off the copies in 0x0b1270). */
 static inline Vec2 Diff(const Vec2 *a, const Vec2 *b)
 {
     return *a - *b;
+}
+
+static inline Vec2 Sum(const Vec2 *a, const Vec2 *b)
+{
+    return *a + *b;
+}
+
+static inline Vec2 Negate(const Vec2 *v)
+{
+    return -*v;
+}
+
+static inline Vec2 Normalize(const Vec2 *v)
+{
+    return *v / Length(*v);
+}
+
+/* @draft 0x0b1270 us EdgeUnitNormal
+   WHAT IT DOES: Returns the unit normal of the edge from the first point to the second, on the
+   side the third point lies: the edge turned a quarter and scaled by the cross product of the two
+   edges from the first point, then normalised unless its length is zero.
+   entry: the edge's two ends and the point; exit: the normal */
+Vec2 EdgeUnitNormal(const Vec2 *a, const Vec2 *b, const Vec2 *c)
+{
+    Vec2 ab, ac, n;
+
+    ab = Diff(b, a);
+    ac = Diff(c, a);
+    float side = ab.x * ac.y - ab.y * ac.x;
+    n.x = -ab.y * side;
+    n.y = ab.x * side;
+    if (Length(n) != 0.0f)
+        n = Normalize(&n);
+    return n;
+}
+
+/* @draft 0x0b1400 us ProjectOnNormal
+   WHAT IT DOES: Projects the vector from the first point to the third onto a unit direction (the
+   edge normal of 0x0b1270) and returns the projection as a vector.
+   The other two difference vectors are formed as in 0x0b17ac and never used: their code is dead,
+   and only their stack slots are left in retail's 112-byte frame.
+   entry: the edge's two ends, the point and the direction; exit: the projection */
+Vec2 ProjectOnNormal(const Vec2 *a, const Vec2 *b, const Vec2 *c, const Vec2 *dir)
+{
+    Vec2 ab, ac, bc, proj;
+
+    ab = Diff(b, a);
+    ac = Diff(c, a);
+    bc = Diff(c, b);
+    proj = Dot(ac, *dir) * *dir;
+    return proj;
+}
+
+/* @draft 0x0b1470 us VectorFromEdge
+   WHAT IT DOES: Returns the shortest vector from an edge to a point: the projection of the point
+   on the edge's normal when its foot lies on the edge, otherwise the vector from the end the foot
+   lies beyond.
+   HOW: the foot is told from the lengths: the edge plus the projection against the vectors from
+   either end to the point.
+   entry: the edge's two ends and the point; exit: the vector */
+extern "C" Vec2 VectorFromEdge(const Vec2 *a, const Vec2 *b, const Vec2 *c)
+{
+    Vec2 ab, ac, bc, n, r, foot;
+
+    ab = Diff(b, a);
+    ac = Diff(c, a);
+    bc = Diff(c, b);
+    float side = ab.x * ac.y - ab.y * ac.x;
+    n.x = -ab.y * side;
+    n.y = ab.x * side;
+    if (Length(n) != 0.0f)
+        n = Normalize(&n);
+    r = Dot(ac, n) * n;
+    foot = Sum(&ab, &r);
+    if (Length(ac) > Length(foot))
+        r = bc;
+    else if (Length(bc) > Length(foot))
+        r = ac;
+    return r;
+}
+
+/* @draft 0x0b17ac us VectorFromLine
+   WHAT IT DOES: Returns the vector from the line through the first two points to the third,
+   perpendicular to the line: the third point's offset projected on the edge's unit normal.
+   entry: the line's two points and the point; exit: the vector */
+Vec2 VectorFromLine(const Vec2 *a, const Vec2 *b, const Vec2 *c)
+{
+    Vec2 ab, ac, bc, n, proj;
+
+    ab = Diff(b, a);
+    ac = Diff(c, a);
+    bc = Diff(c, b);
+    float side = ab.x * ac.y - ab.y * ac.x;
+    n.x = -ab.y * side;
+    n.y = ab.x * side;
+    if (Length(n) != 0.0f)
+        n = Normalize(&n);
+    proj = Dot(ac, n) * n;
+    return proj;
+}
+
+/* An angle in radians, passed by value in an integer register. */
+union Angle {
+    float a;
+};
+
+extern "C" {
+float Atan2Poly(float x, float z);
+Angle *WrapAngleSplitTurn(Angle *a);
+void Rotate2D(Angle a, float *x, float *y);
+}
+
+/* @draft 0x0b1988 us IsOutsideEdgeSpan
+   WHAT IT DOES: Forms the vectors from the first point to the second and to the third, turns
+   both by the negated heading of the first (the second point's vector), and returns whether the
+   third's x is negative or the second's x is less than the third's.
+   entry: the three points; exit: 1 or 0 */
+int IsOutsideEdgeSpan(const Vec2 *a, const Vec2 *b, const Vec2 *c)
+{
+    Vec2 p = Diff(b, a);
+    Vec2 q = Diff(c, a);
+    float ang = -Atan2Poly(p.y, p.x);
+    Angle t1;
+    t1.a = ang;
+    WrapAngleSplitTurn(&t1);
+    Rotate2D(t1, &p.x, &p.y);
+    Angle t2;
+    t2.a = ang;
+    WrapAngleSplitTurn(&t2);
+    Rotate2D(t2, &q.x, &q.y);
+    if (q.x < 0.0f)
+        return 1;
+    if (p.x < q.x)
+        return 1;
+    return 0;
+}
+
+/* @implements 0x0b1a78 us IsOutsideVectorSpan
+   WHAT IT DOES: Turns both points by the negated heading of the first point (its angle about
+   the origin, wrapped and applied as a rotation to each), then returns whether the second point
+   lies at a negative x, or the first's x is less than the second's.
+   WrapAngleSplitTurn returns its argument; with that prototype v0 stays live across the call as in retail. */
+int IsOutsideVectorSpan(const Vec2 *a, const Vec2 *b)
+{
+    Vec2 p = *a;
+    Vec2 q = *b;
+    float ang = -Atan2Poly(a->y, a->x);
+    Angle t1;
+    t1.a = ang;
+    WrapAngleSplitTurn(&t1);
+    Rotate2D(t1, &p.x, &p.y);
+    Angle t2;
+    t2.a = ang;
+    WrapAngleSplitTurn(&t2);
+    Rotate2D(t2, &q.x, &q.y);
+    if (q.x < 0.0f)
+        return 1;
+    if (p.x < q.x)
+        return 1;
+    return 0;
 }
 
 static inline float Cross(Vec2 a, Vec2 b)
@@ -110,642 +247,441 @@ float TriangleCross2D(const Vec2 *a, const Vec2 *b, const Vec2 *c)
     return Cross(Diff(b, a), Diff(c, a));
 }
 
-/* @implements 0x0b1ba8 us f_0b1ba8
-   WHAT IT DOES: Stores a value into the object's state word at offset 4, adding 112 when the
-   flag is clear.
-   Retail computes (flag ^ 1) & 1. */
-void f_0b1ba8(StateObj *o, int v, int flag)
-{
-    if ((flag ^ 1) & 1)
-        v += 112;
-    o->m4 = v;
-}
-
-/* @implements 0x0b20d8 us f_0b20d8
-   WHAT IT DOES: Computes a plane from the first three arguments through the routine at
-   0x0b2120 and stores it at the fourth argument: normal x, zero, normal z, and a constant of 1.0. */
-int f_0b20d8(int a, int b, int c, float *out)
-{
-    float t[2];
-    int r = f_0b2120_3(a, b, c, t);
-    out[0] = t[0];
-    out[1] = 0.0f;
-    out[2] = t[1];
-    out[3] = D_1ac7e0;
-    return r;
-}
-
-/* @implements 0x0b6710 us f_0b6710
-   WHAT IT DOES: Calls the routine at 0x0b2f18 with its own eight integer arguments and two
-   floats passed on, and two local 16-byte buffers as the last two arguments. */
-void f_0b6710(int a, int b, int c, int d, int e, int f, int g, int h, float x, float y)
-{
-    V4 p, q;
-
-    f_0b2f18_i(a, b, c, d, e, f, g, h, x, y, &p, &q);
-}
-
-/* @implements 0x0b6738 us f_0b6738
-   WHAT IT DOES: Calls the routine at 0x0b6710, passing its own arguments on and a 16-byte local
-   buffer as the eighth. */
-void f_0b6738(int a, int b, int c, int d, int e, int f, int g, void *h)
-{
-    float buf[4];
-
-    f_0b6710_8(a, b, c, d, e, f, g, (int)buf);
-}
-
-/* An angle in radians, passed by value in an integer register. */
-union Angle {
-    float a;
-};
-
-extern "C" {
-float Atan2Poly(float x, float z);
-Angle *WrapAngleSplitTurn(Angle *a);
-void f_09b394(Angle a, float *x, float *y);
-}
-
-/* @implements 0x0b1a78 us f_0b1a78
-   WHAT IT DOES: Turns both points by the negated heading of the first point (its angle about
-   the origin, wrapped and applied as a rotation to each), then returns whether the second point
-   lies at a negative x, or the first's x is less than the second's.
-   WrapAngleSplitTurn returns its argument; with that prototype v0 stays live across the call as in retail. */
-int f_0b1a78(const Vec2 *a, const Vec2 *b)
-{
-    Vec2 p = *a;
-    Vec2 q = *b;
-    float ang = -Atan2Poly(a->y, a->x);
-    Angle t1;
-    t1.a = ang;
-    WrapAngleSplitTurn(&t1);
-    f_09b394(t1, &p.x, &p.y);
-    Angle t2;
-    t2.a = ang;
-    WrapAngleSplitTurn(&t2);
-    f_09b394(t2, &q.x, &q.y);
-    if (q.x < 0.0f)
-        return 1;
-    if (p.x < q.x)
-        return 1;
-    return 0;
-}
-
-/* @draft 0x0b1988 us f_0b1988
-   WHAT IT DOES: Forms the vectors from the first point to the second and to the third, turns
-   both by the negated heading of the first (the second point's vector), and returns whether the
-   third's x is negative or the second's x is less than the third's.
-   Remaining difference: 57 of 60 words differ, and the frame is 232 bytes against retail's 240 (retail keeps f20 for the negated angle across the calls). */
-int f_0b1988(const Vec2 *a, const Vec2 *b, const Vec2 *c)
-{
-    Vec2 p = *b - *a;
-    Vec2 q = *c - *a;
-    float ang = -Atan2Poly(p.y, p.x);
-    Angle t1;
-    t1.a = ang;
-    WrapAngleSplitTurn(&t1);
-    f_09b394(t1, &p.x, &p.y);
-    Angle t2;
-    t2.a = ang;
-    WrapAngleSplitTurn(&t2);
-    f_09b394(t2, &q.x, &q.y);
-    if (q.x < 0.0f)
-        return 1;
-    if (p.x < q.x)
-        return 1;
-    return 0;
-}
-
-/* A three-component float point with its middle component zero. */
-struct Vec3 {
-    float x, y, z;
-};
-
-/* A plane record: x and z are the normal, y is zero in the plane, w is the constant. */
-struct PlaneRec {
+/* A point or a direction on the ground as a Vec4: x and z, y is zero, w is 1. */
+struct Vec4 {
     float x, y, z, w;
 };
 
-/* A car outline: a vertex count, the centre of its bounding circle (x, z), the circle's radius,
-   and up to sixteen outline vertices. */
-struct Shape {
+/* A car's outline seen from above: the vertex count, the centre of its bounding circle, the
+   circle's radius and the vertices. */
+struct Outline {
     int n;
     float cx, cz, r;
-    Vec2 v[16];
+    Vec2 v[12];
 };
 
-/* A list of plane records: two halfword counts, then a word, then the pointer array. */
+/* A car's hit state (CHit in CarBuffer.cpp): the wall edges near it, how many, how many of them
+   are the course's own, and the car's outline. An edge points at the first of its two vertices in
+   the wall's vertex run, so the neighbouring edges start one vertex further on and one back. */
 struct PlaneList {
-    unsigned short m0;
-    unsigned short m2;
-    Shape *m4;
-    PlaneRec *m8[1];
+    unsigned short count;
+    unsigned short polyCount;
+    Outline *outline;
+    Vec2 *edge[64];
 };
+
+/* @implements 0x0b1ba8 us SelectOutline
+   WHAT IT DOES: Gives the hit state one of the hit model's two outlines: the first when the flag's
+   low bit is set, otherwise the second. */
+void SelectOutline(PlaneList *o, Outline *model, int first)
+{
+    if ((first ^ 1) & 1)
+        model++;
+    o->outline = model;
+}
 
 extern "C" {
 extern char g_wallHit;
-int f_0c5998(void *g, void *arr, void *p, int n, unsigned short *out);
+int FindPolygonsAndAddedWalls(void *wallHit, Vec2 **found, Vec4 *pos, int max, int *nPoly)
+    __asm__("_ZN3Map7WallHit12CManagerBase25FindPolygonsAndAddedWallsEPPvP4Vec4iPi");
 }
 
 /* @draft 0x0b1bc0 us _Z13CollectPlanesP9PlaneListiff
-   WHAT IT DOES: Builds the point (x, 0, z), runs the list search at 0x0c5998 on it, stores the
-   count and the second halfword, then removes every record that duplicates the first pair of
-   words (x equal to z and y equal to w), shifting the later pointers down, and returns the
-   count.
-   Remaining difference: 52 of 67 words differ, from +0x20 (the scheduling of the search call's argument setup and the shift loop). */
-int CollectPlanes(PlaneList *o, int n, float x, float z)
+   WHAT IT DOES: Fills the list with the wall edges near a point: the search of the wall hit
+   manager, then every edge whose vertices satisfy x0 == x1 and z0 == z1 (no length) is taken out
+   and the later ones moved down.
+   entry: the list, the most edges to take, the point's x and z; exit: the number of edges
+   The count is read from the list each time, as in retail. */
+int CollectPlanes(PlaneList *o, int max, float x, float z)
 {
-    Vec3 p;
-    unsigned short out16;
-    p.x = x;
-    p.y = 0.0f;
-    p.z = z;
-    int cnt = f_0c5998(&g_wallHit, o->m8, &p, n, &out16);
-    o->m0 = (unsigned short)cnt;
-    o->m2 = out16;
-    if ((cnt & 0xffff) == 0)
-        return o->m0;
+    Vec4 pos;
+    int nPoly;
+
+    pos.x = x;
+    pos.y = 0.0f;
+    pos.z = z;
+    o->count = FindPolygonsAndAddedWalls(&g_wallHit, o->edge, &pos, max, &nPoly);
+    o->polyCount = nPoly;
     int i = 0;
-    while (i < (cnt & 0xffff)) {
-        PlaneRec *e = o->m8[i];
-        if (e->x == e->z && e->y == e->w) {
-            int last = (cnt & 0xffff) - 1;
-            if (i < last) {
-                for (int k = i; k < last; k++)
-                    o->m8[k] = o->m8[k + 1];
-            }
-            cnt = cnt - 1;
-            o->m0 = (unsigned short)cnt;
+    while (i < o->count) {
+        const Vec2 *e = o->edge[i];
+        if (e[0].x == e[1].x && e[0].y == e[1].y) {
+            for (int k = i; k < o->count - 1; k++)
+                o->edge[k] = o->edge[k + 1];
+            o->count--;
         } else {
             i++;
         }
     }
-    return cnt & 0xffff;
+    return o->count;
 }
 
-/* @draft 0x0b1270 us f_0b1270
-   WHAT IT DOES: Forms the edge vector from the first point to the second and the vector from
-   the first to the third, takes the cross product of the two, and returns the edge's normal
-   (the first edge turned a quarter, scaled by that cross product), normalised when its length
-   is not zero.
-   Remaining difference: all 100 words differ and the frame is 288 bytes against retail's 400: the angle wrap and the two-rotation path are not yet written out as retail has them. */
-Vec2 f_0b1270(const Vec2 *a, const Vec2 *b, const Vec2 *c)
+/* @draft 0x0b1ccc us NearestEdgeVector
+   WHAT IT DOES: Finds the vector from a point to the nearest edge of the list, 50000 at most.
+   entry: the list and the point; exit: the vector as (x, 0, z, 1), or (50000, 0, 50000, 1) when
+   no edge is that near; returns 1 when one is */
+int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
 {
-    Vec2 ab = *b - *a;
-    Vec2 ac = *c - *a;
-    float k = ab.x * ac.y - ab.y * ac.x;
-    Vec2 n;
-    n.x = -ab.y * k;
-    n.y = ab.x * k;
-    float len = __builtin_sqrtf(n.x * n.x + n.y * n.y);
-    if (len != 0.0f) {
-        float s = 1.0f / len;
-        n.x = n.x * s;
-        n.y = n.y * s;
-    }
-    return n;
-}
-
-extern "C" {
-Vec2 f_0b1470(const Vec2 *a, const Vec2 *b, const Vec2 *c);
-}
-
-/* @draft 0x0b1470 us f_0b1470
-   WHAT IT DOES: Takes three points A, B and C. Forms the normal of the edge A to B scaled by
-   the cross product of the two edges (normalised when its length is not zero), projects the
-   edge A to C onto it, and returns one of three vectors: the edge B to C when the offset of
-   B plus the projection is shorter than A to C, the edge A to C when the offset is not shorter
-   than the projected length, and otherwise the projection itself.
-   Remaining difference: 186 of 207 words differ and the frame is 796 bytes against 828; the sqrt NaN fallbacks and the store order of the temporaries are not yet matched. */
-Vec2 f_0b1470(const Vec2 *a, const Vec2 *b, const Vec2 *c)
-{
-    Vec2 ab = *b - *a;
-    Vec2 ac = *c - *a;
-    Vec2 bc = *c - *b;
-    float k = ab.x * ac.y - ab.y * ac.x;
-    Vec2 n;
-    n.x = -ab.y * k;
-    n.y = ab.x * k;
-    float len = __builtin_sqrtf(n.x * n.x + n.y * n.y);
-    if (len != 0.0f) {
-        float s = 1.0f / __builtin_sqrtf(n.x * n.x + n.y * n.y);
-        n.x = s * n.x;
-        n.y = s * n.y;
-    }
-    float al = __builtin_sqrtf(ac.x * ac.x + ac.y * ac.y);
-    float d = ac.x * n.x + ac.y * n.y;
-    Vec2 proj = n * d;
-    Vec2 q;
-    q.x = ab.x + proj.x;
-    q.y = ab.y + proj.y;
-    float ql = __builtin_sqrtf(q.x * q.x + q.y * q.y);
-    if (ql < al)
-        return bc;
-    float t = __builtin_sqrtf(q.x * q.x + bc.y * bc.y);
-    float ql2 = __builtin_sqrtf(q.x * q.x + q.y * q.y);
-    if (ql2 < t)
-        return ac;
-    return proj;
-}
-
-/* @draft 0x0b1ccc us f_0b1ccc
-   WHAT IT DOES: For each record of the list, takes the segment from its first pair to its
-   second pair, projects the third point (the first two words of the query) onto it through
-   0x0b1470, and keeps the shortest result below 50000. The output is the negated kept vector
-   as a plane (x, 0, z, 1.0). Returns whether any record was kept.
-   Remaining difference: 103 of 116 words differ and the frame is 376 bytes against 464 (the stack copies of the segment ends and the normalisation temporaries). */
-int f_0b1ccc(const PlaneList *o, const PlaneRec *q, PlaneRec *out)
-{
-    Vec2 c;
-    c.x = q->x;
-    c.y = q->z;
-    float best = 50000.0f;
-    Vec2 mn;
-    mn.x = best;
-    mn.y = best;
+    Vec2 a, b, p, d, nearest;
     int found = 0;
-    int i = 0;
-    if (o->m0 != 0) {
-        do {
-            PlaneRec *e = o->m8[i];
-            Vec2 p0;
-            p0.x = e->x;
-            p0.y = e->y;
-            Vec2 p1;
-            p1.x = e->z;
-            p1.y = e->w;
-            Vec2 r = f_0b1470(&p0, &p1, &c);
-            float len = __builtin_sqrtf(r.x * r.x + r.y * r.y);
-            if (len < best) {
-                best = len;
-                mn.x = -r.x;
-                mn.y = -r.y;
-                found = 1;
-            }
-            i++;
-        } while (i < o->m0);
+    float best = 50000.0f;
+
+    p.x = pos->x;
+    p.y = pos->z;
+    nearest.x = 50000.0f;
+    nearest.y = 50000.0f;
+    for (int i = 0; i < o->count; i++) {
+        const Vec2 *e = o->edge[i];
+        a.x = e[0].x;
+        a.y = e[0].y;
+        b.x = e[1].x;
+        b.y = e[1].y;
+        d = VectorFromEdge(&a, &b, &p);
+        if (best <= Length(d))
+            continue;
+        best = Length(d);
+        nearest = Negate(&d);
+        found = 1;
     }
-    out->x = mn.x;
+    out->x = nearest.x;
     out->y = 0.0f;
-    out->z = mn.y;
+    out->z = nearest.y;
     out->w = 1.0f;
     return found;
 }
 
-/* @draft 0x0b1e9c us f_0b1e9c
-   WHAT IT DOES: The same search as 0x0b1ccc, which also keeps the index of the shortest
-   record; when one is found it writes the record's two end pairs as plane-form values to the
-   two extra outputs. Returns whether a record was kept.
-   Remaining difference: 129 of 143 words differ and the frame is 484 bytes against 572 (the output and segment temporaries are not yet placed as retail does). */
-int f_0b1e9c(const PlaneList *o, const PlaneRec *q, PlaneRec *out, PlaneRec *seg0, PlaneRec *seg1)
+/* @draft 0x0b1e9c us FindNearestEdge
+   WHAT IT DOES: The search of 0x0b1ccc that also gives the nearest edge's two ends.
+   entry: the list and the point; exit: the vector, and the two ends when an edge was found, all
+   as (x, 0, z, 1); returns 1 when one was found */
+int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, Vec4 *end1)
 {
-    Vec2 c;
-    c.x = q->x;
-    c.y = q->z;
-    float best = 50000.0f;
-    Vec2 mn;
-    mn.x = best;
-    mn.y = best;
+    Vec2 a, b, p, d, nearest;
     int found = 0;
-    int bestIdx = 0;
-    int i = 0;
-    if (o->m0 != 0) {
-        do {
-            PlaneRec *e = o->m8[i];
-            Vec2 p0;
-            p0.x = e->x;
-            p0.y = e->y;
-            Vec2 p1;
-            p1.x = e->z;
-            p1.y = e->w;
-            Vec2 r = f_0b1470(&p0, &p1, &c);
-            float len = __builtin_sqrtf(r.x * r.x + r.y * r.y);
-            if (len < best) {
-                best = len;
-                mn.x = -r.x;
-                mn.y = -r.y;
-                bestIdx = i;
-                found = 1;
-            }
-            i++;
-        } while (i < o->m0);
+    int nearestEdge = 0;
+    float best = 50000.0f;
+
+    p.x = pos->x;
+    p.y = pos->z;
+    nearest.x = 50000.0f;
+    nearest.y = 50000.0f;
+    for (int i = 0; i < o->count; i++) {
+        const Vec2 *e = o->edge[i];
+        a.x = e[0].x;
+        a.y = e[0].y;
+        b.x = e[1].x;
+        b.y = e[1].y;
+        d = VectorFromEdge(&a, &b, &p);
+        if (best <= Length(d))
+            continue;
+        best = Length(d);
+        nearest = Negate(&d);
+        found = 1;
+        nearestEdge = i;
     }
-    out->x = mn.x;
+    out->x = nearest.x;
     out->y = 0.0f;
-    out->z = mn.y;
+    out->z = nearest.y;
     out->w = 1.0f;
     if (found == 1) {
-        PlaneRec *e = o->m8[bestIdx];
-        seg0->x = e->x;
-        seg0->y = 0.0f;
-        seg0->z = e->y;
-        seg0->w = 1.0f;
-        seg1->x = e->z;
-        seg1->y = 0.0f;
-        seg1->z = e->w;
-        seg1->w = 1.0f;
+        const Vec2 *e = o->edge[nearestEdge];
+        end0->x = e[0].x;
+        end0->y = 0.0f;
+        end0->z = e[0].y;
+        end0->w = 1.0f;
+        end1->x = e[1].x;
+        end1->y = 0.0f;
+        end1->z = e[1].y;
+        end1->w = 1.0f;
     }
+    return found;
+}
+
+extern "C" {
+int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *to, Vec2 *out, float margin);
+}
+
+/* @implements 0x0b20d8 us SlideAlongWalls
+   WHAT IT DOES: FindWallSlide with the correction given as (x, 0, z, 1).
+   entry: the edges, the move's start and end, the margin; exit: as FindWallSlide */
+extern "C" int SlideAlongWalls(const PlaneList *o, const Vec4 *from, const Vec4 *to, Vec4 *out, float margin)
+{
+    Vec2 t;
+    int found = FindWallSlide(o, from, to, &t, margin);
+
+    out->x = t.x;
+    out->y = 0.0f;
+    out->z = t.y;
+    out->w = 1.0f;
     return found;
 }
 
 extern "C" {
 float Atan2PolyUnchecked(float y, float x);
-}
-
-/* A point on the ground plane: x, an unused height and z. */
-struct Pt3 {
-    float x, y, z;
-};
-
-static inline float Len2(const Vec2 &v)
-{
-    return __builtin_sqrtf(v.x * v.x + v.y * v.y);
-}
-
-/* @draft 0x0b2a00 us WalkSegmentAgainstPlanes
-   WHAT IT DOES: Walks the segment from the first point to the second against every edge of the
-   list. For each edge that the segment crosses (both ends of the segment on opposite sides of
-   the edge and both ends of the edge on opposite sides of the segment) it finds the crossing
-   (the segment scaled by the ratio of the two end distances; for a parallel edge it takes the
-   nearer end of the edge), and keeps the longest such offset, pushed on by five units. The best
-   offset goes to the first output as (x, 0, z); when one was found, the normal of its edge
-   (the edge direction turned a quarter) goes to the second output as (x, 0, z, 1.0), and the
-   result is 1, otherwise 0.
-   Remaining difference: not yet compared word by word against retail; the stack temporaries of
-   the by-value vectors are not matched. */
-extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Pt3 *out, PlaneRec *outn)
-{
-    Vec2 B;
-    B.x = pb->x;
-    B.y = pb->z;
-    Vec2 A;
-    A.x = pa->x;
-    A.y = pa->z;
-    Vec2 best;
-    best.x = 0.0f;
-    best.y = 0.0f;
-    float bestLen = 0.0f;
-    int found = 0;
-    int bestIdx = 0;
-    int i = 0;
-    if (o->m0 != 0) {
-        do {
-            const PlaneRec *e = o->m8[i];
-            float dx = B.x - A.x;
-            float dy = B.y - A.y;
-            float t1 = dx * (e->y - B.y) + dy * (B.x - e->x);
-            float t2 = dx * (e->w - B.y) + dy * (B.x - e->z);
-            if (t1 * t2 > 0.0f)
-                goto next;
-            {
-                float u1 = (e->x - e->z) * (B.y - e->y) + (e->y - e->w) * (e->x - B.x);
-                float u2 = (e->x - e->z) * (A.y - e->y) + (e->y - e->w) * (e->x - A.x);
-                if (u1 * u2 > 0.0f)
-                    goto next;
-                float a1 = u1 < 0.0f ? -u1 : u1;
-                float a2 = u2 < 0.0f ? -u2 : u2;
-                Vec2 r;
-                if (a1 != 0.0f || a2 != 0.0f) {
-                    float s = a2 / (a1 + a2);
-                    r.y = dy * s;
-                    r.x = dx * s;
-                } else if (B.x == A.x) {
-                    float z0 = e->y - B.y;
-                    float z1 = e->w - B.y;
-                    r.y = z0;
-                    if (z0 < z1)
-                        r.x = e->x - B.x;
-                    else
-                        r.x = e->z - B.x;
-                } else {
-                    float x0 = e->x - B.x;
-                    float x1 = e->z - B.x;
-                    r.x = x0;
-                    if (x0 < x1)
-                        r.y = e->y - B.y;
-                    else
-                        r.y = e->w - B.y;
-                }
-                if (!(bestLen < Len2(r)))
-                    goto next;
-                bestLen = Len2(r);
-                best = r;
-                float l = Len2(best);
-                Vec2 n;
-                n.x = best.x * (1.0f / l);
-                n.y = best.y * (1.0f / l);
-                best.x = n.x * 5.0f + r.x;
-                best.y = n.y * 5.0f + r.y;
-                found = 1;
-                bestIdx = i;
-            }
-        next:
-            i++;
-        } while (i < o->m0);
-    }
-    out->x = best.x;
-    out->z = best.y;
-    out->y = 0.0f;
-    if (found == 1) {
-        const PlaneRec *e = o->m8[bestIdx];
-        Vec2 d;
-        d.x = e->z - e->x;
-        d.y = e->w - e->y;
-        float l = Len2(d);
-        float s = 1.0f / l;
-        Vec2 u;
-        u.y = d.y * s;
-        u.x = d.x * s;
-        Angle ang;
-        ang.a = Atan2PolyUnchecked(u.y, u.x);
-        WrapAngleSplitTurn(&ang);
-        Vec2 v;
-        v.x = 0.0f;
-        v.y = 1.0f;
-        f_09b394(ang, &v.x, &v.y);
-        outn->x = v.x;
-        outn->y = 0.0f;
-        outn->z = v.y;
-        outn->w = 1.0f;
-    }
-    return found;
-}
-
-extern "C" {
 float CosPolyReduced(float a);
 }
 
-/* Tests whether the segment A to B crosses the edge e (its two ends on opposite sides of the
-   segment and the segment's ends on opposite sides of the edge). On a crossing it returns 1 and
-   the distances of the segment's two ends from the edge's line. */
-static inline int CrossesEdge(const PlaneRec *e, const Vec2 &A, const Vec2 &B, float &a1, float &a2)
+static inline float Abs(float x)
 {
-    float dx = B.x - A.x;
-    float dy = B.y - A.y;
-    float t1 = dx * (e->y - B.y) + dy * (B.x - e->x);
-    float t2 = dx * (e->w - B.y) + dy * (B.x - e->z);
-    if (t1 * t2 > 0.0f)
-        return 0;
-    float u1 = (e->x - e->z) * (B.y - e->y) + (e->y - e->w) * (e->x - B.x);
-    float u2 = (e->x - e->z) * (A.y - e->y) + (e->y - e->w) * (e->x - A.x);
-    if (u1 * u2 > 0.0f)
-        return 0;
-    a1 = u1 < 0.0f ? -u1 : u1;
-    a2 = u2 < 0.0f ? -u2 : u2;
-    return 1;
+    return x < 0.0f ? -x : x;
 }
 
-/* @draft 0x0b2120 us f_0b2120
-   WHAT IT DOES: Slides a displacement along the edges of the list. It walks the segment from
-   the first point to the second against every edge, keeping the longest crossing offset (as in
-   0x0b2a00, pushed on by the float argument). The offset is stored to the in-out vector; when
-   a crossing was found, the vector's angle against the crossing edge decides whether the
-   neighbouring edge (the next vertex pair or the previous) also blocks the shifted segment,
-   and if so the offset is scaled back to that edge and pushed on again. The in-out vector is
-   finally increased by the offset. Returns whether a crossing was found.
-   Remaining difference: not yet compared word by word against retail; stack temporaries of the
-   by-value vectors not matched. */
-extern "C" int f_0b2120(const PlaneList *o, const Pt3 *pa, const Pt3 *pb, Vec2 *out, float eps)
+/* Turns a vector by an angle, wrapped first. */
+static inline void Turn(Vec2 *v, float ang)
 {
-    Vec2 B;
-    B.x = pb->x;
-    B.y = pb->z;
-    Vec2 A;
-    A.x = pa->x;
-    A.y = pa->z;
-    Vec2 best;
+    Angle t;
+    t.a = ang;
+    WrapAngleSplitTurn(&t);
+    Rotate2D(t, &v->x, &v->y);
+}
+
+/* @draft 0x0b2120 us FindWallSlide
+   WHAT IT DOES: Finds how far a move that runs through the walls has to be put back, and lets it
+   slide along the wall. The part of the move beyond the farthest crossed edge, pushed on by a
+   margin, comes first; the part of that along the edge is then given back, unless the neighbouring
+   edge turns inwards and is crossed by the slide, which is then cut short at it.
+   HOW: side[2], side[3] are the edge's two ends against the line of the move and side[0], side[1]
+   the move's two ends against the edge; each pair on one side means no crossing.
+   entry: the edges, the move's start and end, the margin
+   exit: *out the correction; returns 1 when an edge was crossed */
+extern "C" int FindWallSlide(const PlaneList *o, const Vec4 *from, const Vec4 *to, Vec2 *out,
+                             float margin)
+{
+    float side[4], depth[2], same[2];
+    Vec2 dir, d, best, p1, p0;
+    int found = 0;
+    int bestEdge = 0;
+    float bestLen = 0.0f;
+
+    p1.x = to->x;
+    p1.y = to->z;
+    p0.x = from->x;
+    p0.y = from->z;
     best.x = 0.0f;
     best.y = 0.0f;
-    float bestLen = 0.0f;
-    int found = 0;
-    int bestIdx = 0;
-    int i = 0;
-    if (o->m0 != 0) {
-        do {
-            const PlaneRec *e = o->m8[i];
-            float a1, a2;
-            if (CrossesEdge(e, A, B, a1, a2)) {
-                float dx = B.x - A.x;
-                float dy = B.y - A.y;
-                Vec2 r;
-                if (a1 != 0.0f || a2 != 0.0f) {
-                    float s = a2 / (a1 + a2);
-                    r.y = dy * s;
-                    r.x = dx * s;
-                } else if (B.x == A.x) {
-                    float z0 = e->y - B.y;
-                    float z1 = e->w - B.y;
-                    r.y = z0;
-                    if (z0 < z1)
-                        r.x = e->x - B.x;
-                    else
-                        r.x = e->z - B.x;
+    for (int i = 0; i < o->count; i++) {
+        const Vec2 *e = o->edge[i];
+        side[2] = (p1.x - p0.x) * (e[0].y - p1.y) + (p1.y - p0.y) * (p1.x - e[0].x);
+        side[3] = (p1.x - p0.x) * (e[1].y - p1.y) + (p1.y - p0.y) * (p1.x - e[1].x);
+        same[0] = side[2] * side[3];
+        if (same[0] > 0.0f)
+            continue;
+        side[0] = (e[0].x - e[1].x) * (p1.y - e[0].y) + (e[0].y - e[1].y) * (e[0].x - p1.x);
+        side[1] = (e[0].x - e[1].x) * (p0.y - e[0].y) + (e[0].y - e[1].y) * (e[0].x - p0.x);
+        same[1] = side[0] * side[1];
+        if (same[1] > 0.0f)
+            continue;
+        depth[0] = Abs(side[0]);
+        depth[1] = Abs(side[1]);
+        if (depth[0] == 0.0f && depth[1] == 0.0f) {
+            if (p1.x == p0.x) {
+                side[0] = e[0].y - p1.y;
+                side[1] = e[1].y - p1.y;
+                if (side[0] < side[1]) {
+                    d.x = e[0].x - p1.x;
+                    d.y = side[0];
                 } else {
-                    float x0 = e->x - B.x;
-                    float x1 = e->z - B.x;
-                    r.x = x0;
-                    if (x0 < x1)
-                        r.y = e->y - B.y;
-                    else
-                        r.y = e->w - B.y;
+                    d.x = e[1].x - p1.x;
+                    d.y = side[0];
                 }
-                if (bestLen < Len2(r)) {
-                    bestLen = Len2(r);
-                    best = r;
-                    float l = Len2(best);
-                    Vec2 n;
-                    n.x = best.x * (1.0f / l);
-                    n.y = best.y * (1.0f / l);
-                    best.x = n.x * eps + r.x;
-                    best.y = n.y * eps + r.y;
-                    found = 1;
-                    bestIdx = i;
+            } else {
+                side[0] = e[0].x - p1.x;
+                side[1] = e[1].x - p1.x;
+                if (side[0] < side[1]) {
+                    d.x = side[0];
+                    d.y = e[0].y - p1.y;
+                } else {
+                    d.x = side[0];
+                    d.y = e[1].y - p1.y;
                 }
             }
-            i++;
-        } while (i < o->m0);
-    }
-    out->x = best.x;
-    out->y = best.y;
-    if (found == 0)
-        return found;
-
-    const PlaneRec *e = o->m8[bestIdx];
-    Vec2 d;
-    d.x = e->z - e->x;
-    d.y = e->w - e->y;
-    float edgeAng = Atan2Poly(d.y, d.x);
-    Vec2 v;
-    v.x = -out->x;
-    v.y = -out->y;
-    float vAng = -Atan2Poly(v.y, v.x);
-    float vLen = Len2(v);
-    Angle diff;
-    diff.a = vAng - -edgeAng;
-    WrapAngleSplitTurn(&diff);
-    if (diff.a < 0.0f)
-        diff.a = -diff.a;
-    float along = vLen * CosPolyReduced(diff.a);
-    Vec2 slide;
-    slide.x = along;
-    slide.y = 0.0f;
-    Angle t1;
-    t1.a = edgeAng;
-    WrapAngleSplitTurn(&t1);
-    f_09b394(t1, &slide.x, &slide.y);
-    Vec2 push;
-    push.x = 0.0f;
-    push.y = eps;
-    Angle t2;
-    t2.a = edgeAng;
-    WrapAngleSplitTurn(&t2);
-    f_09b394(t2, &push.x, &push.y);
-    best.x = slide.x + push.x;
-    best.y = slide.y + push.y;
-
-    const PlaneRec *n;
-    Angle da;
-    if (diff.a < 1.5707963705062866f) {
-        n = (const PlaneRec *)((const char *)e + 8);
-        da.a = -Atan2Poly(n->w - n->y, n->z - n->x) - -edgeAng;
-    } else {
-        n = (const PlaneRec *)((const char *)e - 8);
-        da.a = -edgeAng + Atan2Poly(n->w - n->y, n->z - n->x);
-    }
-    WrapAngleSplitTurn(&da);
-    if (da.a < -1.5717964172363281f)
-        da.a = da.a + 3.1415927410125732f;
-    if (da.a > 1.5717964172363281f)
-        da.a = da.a - 3.1415927410125732f;
-    if (da.a < 0.0f) {
-        Vec2 nB;
-        nB.x = pa->x + out->x;
-        nB.y = pa->z + out->y;
-        Vec2 nA;
-        nA.x = nB.x + best.x;
-        nA.y = nB.y + best.y;
-        float c1, c2;
-        if (CrossesEdge(n, nA, nB, c1, c2)) {
-            float ratio = c1 / (c1 + c2);
-            best.y = best.y * ratio;
-            best.x = best.x * ratio;
-            Vec2 neg;
-            neg.x = -best.x;
-            neg.y = -best.y;
-            float l = Len2(neg);
-            float s = 1.0f / l;
-            Vec2 u;
-            u.y = neg.y * s;
-            u.x = neg.x * s;
-            best.y = best.y + u.y * eps;
-            best.x = best.x + u.x * eps;
+        } else {
+            float part = depth[1] / (depth[0] + depth[1]);
+            d.x = (p1.x - p0.x) * part;
+            d.y = (p1.y - p0.y) * part;
+        }
+        if (bestLen < Length(d)) {
+            bestLen = Length(d);
+            best = d;
+            best = Normalize(&best);
+            best *= margin;
+            best += d;
+            found = 1;
+            bestEdge = i;
         }
     }
-    out->x = out->x + best.x;
-    out->y = out->y + best.y;
+    *out = best;
+    if (found != 0) {
+        Vec2 push;
+        const Vec2 *e = o->edge[bestEdge];
+
+        dir.x = e[1].x - e[0].x;
+        dir.y = e[1].y - e[0].y;
+        float edgeAng = Atan2Poly(dir.y, dir.x);
+        float back = -edgeAng;
+        d = Negate(out);
+        float ang = -Atan2Poly(d.y, d.x);
+        float len = Length(d);
+        Angle turn;
+        turn.a = ang - back;
+        WrapAngleSplitTurn(&turn);
+        if (turn.a < 0.0f)
+            turn.a = -turn.a;
+
+        /* The slide along the edge, with the margin off it. */
+        best.x = len * CosPolyReduced(turn.a);
+        best.y = 0.0f;
+        Turn(&best, edgeAng);
+        push.x = 0.0f;
+        push.y = margin;
+        Turn(&push, edgeAng);
+        best += push;
+
+        /* The neighbouring edge on the side of the slide, and its angle to this one. */
+        float bend;
+        if (turn.a < 1.5707963705062866f) {
+            e++;
+            d.x = e[1].x - e[0].x;
+            d.y = e[1].y - e[0].y;
+            bend = -Atan2Poly(d.y, d.x) - back;
+        } else {
+            e--;
+            d.x = e[1].x - e[0].x;
+            d.y = e[1].y - e[0].y;
+            bend = back + Atan2Poly(d.y, d.x);
+        }
+        const float pi = 3.1415927410125732f;
+        Angle corner;
+        corner.a = bend;
+        WrapAngleSplitTurn(&corner);
+        if (corner.a < -1.5717964172363281f)
+            corner.a = corner.a + pi;
+        if (corner.a > 1.5717964172363281f)
+            corner.a = corner.a - pi;
+        if (corner.a < 0.0f) {
+            p1.x = from->x + out->x;
+            p1.y = from->z + out->y;
+            p0.x = p1.x + best.x;
+            p0.y = p1.y + best.y;
+            side[2] = (p1.x - p0.x) * (e[0].y - p1.y) + (p1.y - p0.y) * (p1.x - e[0].x);
+            side[3] = (p1.x - p0.x) * (e[1].y - p1.y) + (p1.y - p0.y) * (p1.x - e[1].x);
+            same[0] = side[2] * side[3];
+            side[0] = (e[0].x - e[1].x) * (p1.y - e[0].y) + (e[0].y - e[1].y) * (e[0].x - p1.x);
+            side[1] = (e[0].x - e[1].x) * (p0.y - e[0].y) + (e[0].y - e[1].y) * (e[0].x - p0.x);
+            same[1] = side[0] * side[1];
+            if (same[0] <= 0.0f && same[1] <= 0.0f) {
+                depth[0] = Abs(side[0]);
+                depth[1] = Abs(side[1]);
+                float part = depth[0] / (depth[0] + depth[1]);
+                best *= part;
+                push = Negate(&best);
+                push = Normalize(&push);
+                push *= margin;
+                best += push;
+            }
+        }
+        *out += best;
+    }
     return found;
 }
 
+/* @draft 0x0b2a00 us WalkSegmentAgainstPlanes
+   WHAT IT DOES: Finds how far a move that runs through the walls has to be put back: the longest
+   part of the move beyond an edge it crosses, pushed on by 5 units.
+   HOW: the crossing test of 0x0b2120.
+   entry: the edges, the move's start and end
+   exit: out the correction as (x, 0, z), normal the crossed edge's normal as (x, 0, z, 1) when
+   one was crossed; returns 1 then */
+extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, const Vec4 *to, Vec4 *out,
+                                        Vec4 *normal)
+{
+    float side[4], depth[2], same[2];
+    Vec2 dir, d, best, p1, p0;
+    int found = 0;
+    int bestEdge = 0;
+    float bestLen = 0.0f;
+
+    p1.x = to->x;
+    p1.y = to->z;
+    p0.x = from->x;
+    p0.y = from->z;
+    best.x = 0.0f;
+    best.y = 0.0f;
+    for (int i = 0; i < o->count; i++) {
+        const Vec2 *e = o->edge[i];
+        side[2] = (p1.x - p0.x) * (e[0].y - p1.y) + (p1.y - p0.y) * (p1.x - e[0].x);
+        side[3] = (p1.x - p0.x) * (e[1].y - p1.y) + (p1.y - p0.y) * (p1.x - e[1].x);
+        same[0] = side[2] * side[3];
+        if (same[0] > 0.0f)
+            continue;
+        side[0] = (e[0].x - e[1].x) * (p1.y - e[0].y) + (e[0].y - e[1].y) * (e[0].x - p1.x);
+        side[1] = (e[0].x - e[1].x) * (p0.y - e[0].y) + (e[0].y - e[1].y) * (e[0].x - p0.x);
+        same[1] = side[0] * side[1];
+        if (same[1] > 0.0f)
+            continue;
+        depth[0] = Abs(side[0]);
+        depth[1] = Abs(side[1]);
+        if (depth[0] == 0.0f && depth[1] == 0.0f) {
+            if (p1.x == p0.x) {
+                side[0] = e[0].y - p1.y;
+                side[1] = e[1].y - p1.y;
+                if (side[0] < side[1]) {
+                    d.x = e[0].x - p1.x;
+                    d.y = side[0];
+                } else {
+                    d.x = e[1].x - p1.x;
+                    d.y = side[0];
+                }
+            } else {
+                side[0] = e[0].x - p1.x;
+                side[1] = e[1].x - p1.x;
+                if (side[0] < side[1]) {
+                    d.x = side[0];
+                    d.y = e[0].y - p1.y;
+                } else {
+                    d.x = side[0];
+                    d.y = e[1].y - p1.y;
+                }
+            }
+        } else {
+            float part = depth[1] / (depth[0] + depth[1]);
+            d.x = (p1.x - p0.x) * part;
+            d.y = (p1.y - p0.y) * part;
+        }
+        if (bestLen < Length(d)) {
+            bestLen = Length(d);
+            best = d;
+            best = Normalize(&best);
+            best *= 5.0f;
+            best += d;
+            found = 1;
+            bestEdge = i;
+        }
+    }
+    out->x = best.x;
+    out->y = 0.0f;
+    out->z = best.y;
+    if (found == 1) {
+        const Vec2 *e = o->edge[bestEdge];
+        dir.x = e[1].x - e[0].x;
+        dir.y = e[1].y - e[0].y;
+        dir = Normalize(&dir);
+        float edgeAng = Atan2PolyUnchecked(dir.y, dir.x);
+        d.x = 0.0f;
+        d.y = 1.0f;
+        Turn(&d, edgeAng);
+        normal->x = d.x;
+        normal->y = 0.0f;
+        normal->z = d.y;
+        normal->w = 1.0f;
+    }
+    return found;
+}
+
+/* A Vec4 by index. */
+struct V4 {
+    float a[4];
+};
 
 /* The height query of the course areas, reached through the map manager. */
 struct CourseAreas2 {
@@ -774,7 +710,7 @@ static inline void Rot(float ang, float *x, float *y)
     Angle *p = &t;
     p->a = ang;
     WrapAngleSplitTurn(p);
-    f_09b394(t, x, y);
+    Rotate2D(t, x, y);
 }
 
 struct PVec {
@@ -791,7 +727,7 @@ struct PVec {
         float ex = (ep)[0] - (ep)[2];                                                       \
         float ey = (ep)[1] - (ep)[3];                                                       \
         short k;                                                                            \
-        for (k = 0; k < o->m4->n; k++) {                                                    \
+        for (k = 0; k < o->outline->n; k++) {                                                    \
             float *ep = &pts[JJ].x;                                                         \
             {                                                                               \
                 dA = ex * (Ay[k] - (ep)[1]) + ey * ((ep)[0] - Ax[k]);                          \
@@ -862,7 +798,7 @@ struct Flag {
     Flag() {}
 };
 
-/* @draft 0x0b2f18 us f_0b2f18
+/* @draft 0x0b2f18 us PushOutlineFromWalls
    WHAT IT DOES: Moves a car outline (the shape at the list's offset 4: a bounding circle and up
    to sixteen vertices) from the position Q to the position P (the orientations are the two
    float arguments) against the wall edges of the list, and reports how it was blocked. Edges
@@ -884,8 +820,8 @@ struct Flag {
    field by field as in retail's lwc1/swc1), are for loops with "if (flags[i].v) continue;",
    whose continue prediction (56%) makes bb-reorder chain the increment first and put the bodies
    out of line as in retail. All 117 calls now come in retail's order. The first correction's bounds are single
-   expressions (xlo = -(o->m4->r + sqrtf(..)), xhi = sqrtf(len) + r + sqrtf(..)): the r operand
-   stays a MEM through the shape pointer loaded before the sqrt, so retail reloads o->m4 only once
+   expressions (xlo = -(o->outline->r + sqrtf(..)), xhi = sqrtf(len) + r + sqrtf(..)): the r operand
+   stays a MEM through the shape pointer loaded before the sqrt, so retail reloads o->outline only once
    (after len), and so are the later bounds and radius sums; the second cull loop has retail's while guard. Inner loops whose tests skip to
    the next element are for loops with continue (not goto to the increment), which gives
    retail's out-of-line placement of the code after the first test. Open: retail keeps hitAny in memory (spilled) and hoists the angle addresses and the
@@ -903,7 +839,7 @@ struct Flag {
    retail's move a0,v0, giving retail's bottom-tested loop with ep reloaded at each use. (With
    one ep, gcse PREs those loads into the latch: beqzl exit, latch reloads, j back.) Reading
    ex/ey as pts[jj0] - pts[jj0 + 1] also stops the PRE but gives offset addressing (496(v0))
-   where retail has base addressing. The k loop reads o->m4->n in its test and in the modulus
+   where retail has base addressing. The k loop reads o->outline->n in its test and in the modulus
    (no local n): gcse replaces the fully redundant in-loop loads with copies of the reaching
    register, which are retail's move a1,v1 / move t0,v1 and the in-loop move a1,t0. Still
    different here (the block after the k loop re-forms ep, as retail's addu s1,t2,s1):
@@ -912,8 +848,8 @@ struct Flag {
    The second look's xi selection is an == else-if chain (V464.y == 0, then V480.y == 0): the
    FP tests against 0 get no prediction (50/50), so bb-reorder follows the RTL fallthrough and
    keeps xi = V464.x inline with the rest of the chain out of line, as retail does.
-   Layout aids with no counterpart in the original: the two unused angle locals (retail leaves
-   a hole of two slots after the first outline loop) and the packed scratch array tt.
+   The scratch array tt is retail's three arrays (four side values, two depths, two products)
+   packed in one; retail also leaves a hole of two angle slots after the first outline loop.
    The second look's k loop re-forms ep as its first statement (retail's move s4,v0 copy,
    ep reloaded from it); TriangleCross2D is called through a declaration the compiler has not marked
    pure, so &ep[2] is formed in the loop as retail's addiu a2,s4,8 (a pure call's libcall note
@@ -923,16 +859,16 @@ struct Flag {
    store on MIPS), so its register lives two luids and loop.c finds it worth hoisting (retail's
    li s5,1 / s2 / s4 before each cull loop). Folded straight into the store it lives one luid
    and the movable test (threshold ~64 against 91 insns) rejects it.
-   The second look reads o->m8[i] into a local before adding the side offset: the address insns
+   The second look reads o->edge[i] into a local before adding the side offset: the address insns
    then feed the load directly (lifetime 2), so loop.c leaves i*4 and o + i*4 in the k loop as
    retail does; with the side arithmetic between them they were hoisted, strength-reduced in
    the outer loop and spilled (frame 2416). Frame now 2400 as retail.
    Open: global register choice.
    Retail also reads a stale vector in the slide's second box (V1808 is the leftover of the
    last cull iteration); that is kept here as in retail. */
-extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, float *out4,
-                        float *outAng, float *outSpd, float *out7, float fx, float fy,
-                        float *outA, float *outB)
+extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *P, const Vec4 *Q, Vec4 *push, Vec4 *slide,
+                                    float *outAng, float *outSpd, Vec4 *edgeDir, float fx, float fy,
+                                    Vec4 *end0, Vec4 *end1)
 {
 #define V448 (*(Vec2 *)&v448)
 #define V464 (*(Vec2 *)&v464)
@@ -983,7 +919,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
 #define V1888 (*(Vec2 *)&v_V1888)
     PVec v_V1904;
 #define V1904 (*(Vec2 *)&v_V1904)
-    PlaneRec seg;
+    Vec4 seg;
     PVec v_V1936;
 #define V1936 (*(Vec2 *)&v_V1936)
     V4 D, acc;
@@ -998,18 +934,18 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     PVec v_V2048;
 #define V2048 (*(Vec2 *)&v_V2048)
     V4 v2064, v2080, v2096;
-    out3[0] = 0.0f;
-    out3[1] = 0.0f;
-    out3[2] = 0.0f;
-    out3[3] = 0.0f;
-    out4[0] = 0.0f;
-    out4[1] = 0.0f;
-    out4[2] = 0.0f;
-    out4[3] = 0.0f;
+    push->x = 0.0f;
+    push->y = 0.0f;
+    push->z = 0.0f;
+    push->w = 0.0f;
+    slide->x = 0.0f;
+    slide->y = 0.0f;
+    slide->z = 0.0f;
+    slide->w = 0.0f;
     hitAny = 0;
     *outAng = 0.0f;
     *outSpd = 0.0f;
-    if (o->m0 == 0)
+    if (o->count == 0)
         return 0;
 
     /* Frame along the motion, and the outline's reach. */
@@ -1023,7 +959,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     V1840 = V1872;
     V1856 = V1872;
     ang = -Atan2Poly(V1808.y, V1808.x);
-    rad = o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
+    rad = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
     xlo = -rad;
     xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) - xlo;
     yhi = rad;
@@ -1031,8 +967,8 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
 
     /* Cull the edges: flag 1 = outside the box around the motion. */
     i = 0;
-    while (i < o->m0) {
-        PlaneRec *e = o->m8[i];
+    while (i < o->count) {
+        Vec4 *e = (Vec4 *)o->edge[i];
         short jj = i * 2;
         float *ep = &pts[jj].x;
         float ex0 = e->x, ey0 = e->y;
@@ -1072,29 +1008,26 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     V1824.x = 0.0f;
     V1824.y = 0.0f;
     i = 0;
-    if (o->m4->n > 0) {
+    if (o->outline->n > 0) {
         do {
-            V448 = o->m4->v[i];
+            V448 = o->outline->v[i];
             Rot(-fy, &V448.x, &V448.y);
             V448.x = V448.x + Q->x;
             V448.y = V448.y + Q->z;
             Ax[i] = V448.x;
             Ay[i] = V448.y;
-            V448 = o->m4->v[i];
+            V448 = o->outline->v[i];
             Rot(-fx, &V448.x, &V448.y);
             V448.x = V448.x + P->x;
             V448.y = V448.y + P->z;
             Bx[i] = V448.x;
             By[i] = V448.y;
             i = i + 1;
-        } while (i < o->m4->n);
+        } while (i < o->outline->n);
     }
 
-    Angle pad1, pad2;
-    __asm__("" : : "m"(pad1), "m"(pad2));
-
     /* Sweep the outline across every surviving edge. */
-    for (i = 0; i < o->m0; i++) {
+    for (i = 0; i < o->count; i++) {
         if (flags[i].v != 0)
             continue;
         short jj = i * 2;
@@ -1104,19 +1037,19 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
 
     /* First correction. */
     V1888 = Pp;
-    out3[0] = V1824.x;
-    out3[2] = V1824.y;
+    push->x = V1824.x;
+    push->z = V1824.y;
     if (bestEdge != 0xffff) {
         V1888.x = V1888.x + V1824.x;
         V1888.y = V1888.y + V1824.y;
         result = 1;
         i = 0;
-        if (o->m4->n > 0) {
+        if (o->outline->n > 0) {
             do {
                 Bx[i] = Bx[i] + V1824.x;
                 By[i] = By[i] + V1824.y;
                 i = i + 1;
-            } while (i < o->m4->n);
+            } while (i < o->outline->n);
         }
         V1840.x = V1888.x - Qp.x;
         V1840.y = V1888.y - Qp.y;
@@ -1124,13 +1057,13 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         V1872 = V1840;
         V1856 = V1840;
         ang = -Atan2Poly(V1808.y, V1808.x);
-        xlo = -(o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
-        xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) + o->m4->r
-              + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
-        yhi = o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
-        ylo = -(o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
+        xlo = -(o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
+        xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) + o->outline->r
+              + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
+        yhi = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
+        ylo = -(o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
         i = 0;
-        while (i < o->m0) {
+        while (i < o->count) {
             short jj = i * 2;
             V1808 = pts[jj];
             V1808.x = V1808.x - Qp.x;
@@ -1158,19 +1091,19 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
 
     /* Second look: the outline after the first correction against the vertex contacts. */
     i = 0;
-    if (o->m4->n > 0) {
+    if (o->outline->n > 0) {
         do {
             Cx[i] = Bx[i];
             Cy[i] = By[i];
             i = i + 1;
-        } while (i < o->m4->n);
+        } while (i < o->outline->n);
     }
     zero = 0.0f;
     V1872.x = zero;
     V1872.y = zero;
     bestLen2 = zero;
     ang2 = zero;
-    for (i = 0; i < o->m0; i++) {
+    for (i = 0; i < o->count; i++) {
         if (flags[i].v != 0)
             continue;
             {
@@ -1178,10 +1111,10 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                 float *ep = &pts[jj].x;
                 float ex = ep[0] - ep[2];
                 float ey = ep[1] - ep[3];
-                for (k = 0; k < o->m4->n; k++) {
+                for (k = 0; k < o->outline->n; k++) {
                     float *ep = &pts[jj].x;
                     {
-                        short k1 = (k + 1) % o->m4->n;
+                        short k1 = (k + 1) % o->outline->n;
                         float c0x = Cx[k], c0y = Cy[k], c1x = Cx[k1], c1y = Cy[k1];
                         dA = ex * (c0y - ep[1]) + ey * (ep[0] - c0x);
                         dB = ex * (c1y - ep[1]) + ey * (ep[0] - c1x);
@@ -1201,7 +1134,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                         if (!(f_0b1b28_call(&V464, &V480, (const Vec2 *)&ep[2]) > 0.0f))
                             side = 0;
                         {
-                            PlaneRec *eg = o->m8[i];
+                            Vec4 *eg = (Vec4 *)o->edge[i];
                             Vec2 *vv = (Vec2 *)((char *)eg + 8 * (side ^ 1));
                             side = side ^ 1;
                             float ax = vv[1].x - vv[0].x, ay = vv[1].y - vv[0].y;
@@ -1242,7 +1175,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                             V1904.x = t2x;
                             V1904.y = t2y;
                             float l2 = __builtin_sqrtf(V1904.x * V1904.x + V1904.y * V1904.y);
-                            short k2 = (k + 1) % o->m4->n;
+                            short k2 = (k + 1) % o->outline->n;
                             float t3x = Cx[k2] - Ax[k2], t3y = Cy[k2] - Ay[k2];
                             V1904.x = t3x;
                             V1904.y = t3y;
@@ -1258,8 +1191,8 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                             bestLen2 = xi;
                             if (side != 0) {
                                 int a;
-                                for (a = 0; a < o->m0; a++) {
-                                    PlaneRec *q = o->m8[a];
+                                for (a = 0; a < o->count; a++) {
+                                    Vec4 *q = (Vec4 *)o->edge[a];
                                     if (vv->x == q->x) {
                                         if (vv->y == q->y)
                                             bestEdge = (unsigned short)a;
@@ -1281,8 +1214,8 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         V1824.y = 0.0f;
         V1824.x = eps;
         Rot(-ang2, &V1824.x, &V1824.y);
-        out3[0] = out3[0] + V1872.x;
-        out3[2] = out3[2] + V1872.y;
+        push->x = push->x + V1872.x;
+        push->z = push->z + V1872.y;
         w.a[0] = w.a[0] + (V1872.x + V1824.x);
         w.a[2] = w.a[2] + (V1872.y + V1824.y);
     }
@@ -1292,22 +1225,22 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         V1888.x = V1888.x + V1872.x;
         V1888.y = V1888.y + V1872.y;
         i = 0;
-        if (o->m4->n > 0) {
+        if (o->outline->n > 0) {
             do {
                 Bx[i] = Bx[i] + V1872.x;
                 By[i] = By[i] + V1872.y;
                 i = i + 1;
-            } while (i < o->m4->n);
+            } while (i < o->outline->n);
         }
-        xlo = V1888.x - (o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
-        xhi = V1888.x + o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
-        yhi = V1888.y + o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
-        ylo = V1888.y - (o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
-        cnt = o->m0;
+        xlo = V1888.x - (o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
+        xhi = V1888.x + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
+        yhi = V1888.y + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
+        ylo = V1888.y - (o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
+        cnt = o->count;
         if (cnt != 0) {
             i = 0;
             do {
-                PlaneRec *e = o->m8[i];
+                Vec4 *e = (Vec4 *)o->edge[i];
                 short jj = i * 2;
                 float *ep = &pts[jj].x;
                 float ex0 = e->x, ey0 = e->y;
@@ -1330,7 +1263,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                     continue;
                 flags[j].v = 0;
             } while (i < cnt);
-            for (i = 0; i < o->m0; i++) {
+            for (i = 0; i < o->count; i++) {
                 if (flags[i].v != 0)
                     continue;
                     {
@@ -1338,9 +1271,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                         float *ep = &pts[jj0].x;
                         float ex = ep[0] - ep[2];
                         float ey = ep[1] - ep[3];
-                        for (k = 0; k < o->m4->n; k++) {
+                        for (k = 0; k < o->outline->n; k++) {
                             float *ep = &pts[jj0].x;
-                            short k1 = (k + 1) % o->m4->n;
+                            short k1 = (k + 1) % o->outline->n;
                             dA = ex * (By[k] - ep[1]) + ey * (ep[0] - Bx[k]);
                             dB = ey * (ep[0] - Bx[k1]) + ex * (By[k1] - ep[1]);
                             pA = dA * dB;
@@ -1353,7 +1286,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                                 continue;
                             break;
                         }
-                        if (k < o->m4->n) {
+                        if (k < o->outline->n) {
                             float *ep = &pts[jj0].x;
                             V1904.x = 0.0f;
                             bestLen2 = V1904.x;
@@ -1365,7 +1298,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                             V1856.x = __builtin_sqrtf(V464.x * V464.x + V464.y * V464.y);
                             V1856.y = 0.0f;
                             k = 0;
-                            if (o->m4->n > 0) {
+                            if (o->outline->n > 0) {
                                 do {
                                     float qx = Bx[k] - ep[0], qy = By[k] - ep[1];
                                     V1808.x = qx;
@@ -1374,9 +1307,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                                     Cx[k] = V1808.x;
                                     Cy[k] = -V1808.y;
                                     k = k + 1;
-                                } while (k < o->m4->n);
+                                } while (k < o->outline->n);
                             }
-                            for (k = 0; k < o->m4->n; k++) {
+                            for (k = 0; k < o->outline->n; k++) {
                                 if (Cy[k] < 0.0f)
                                     continue;
                                 if (Cx[k] < 0.0f)
@@ -1389,9 +1322,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                                 bestVert = (unsigned short)k;
                                 bestLen2 = Cy[k];
                             }
-                            for (k = 0; k < o->m4->n; k++) {
+                            for (k = 0; k < o->outline->n; k++) {
                                 {
-                                    short k1 = (k + 1) % o->m4->n;
+                                    short k1 = (k + 1) % o->outline->n;
                                     short lo, hi;
                                     float y;
                                     if (Cx[k] < Cx[k1]) {
@@ -1437,27 +1370,27 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                                 Rot(-ang, &V1808.x, &V1808.y);
                                 w.a[0] = w.a[0] - (V1904.x + V1808.x);
                                 w.a[2] = w.a[2] - (V1904.y + V1808.y);
-                                out3[0] = out3[0] - V1904.x;
-                                out3[2] = out3[2] - V1904.y;
+                                push->x = push->x - V1904.x;
+                                push->z = push->z - V1904.y;
                                 V1888.x = V1888.x - V1904.x;
                                 V1888.y = V1888.y - V1904.y;
                                 k = 0;
-                                if (o->m4->n > 0) {
+                                if (o->outline->n > 0) {
                                     do {
                                         Bx[k] = Bx[k] - V1904.x;
                                         By[k] = By[k] - V1904.y;
                                         k = k + 1;
-                                    } while (k < o->m4->n);
+                                    } while (k < o->outline->n);
                                 }
-                                xlo = -(V1888.x + o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
-                                xhi = V1888.x + o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
-                                yhi = V1888.y + o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
-                                ylo = -(V1888.y + o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz));
+                                xlo = -(V1888.x + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
+                                xhi = V1888.x + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
+                                yhi = V1888.y + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
+                                ylo = -(V1888.y + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
                                 {
                                     short j = i + 1;
-                                    cnt = o->m0;
+                                    cnt = o->count;
                                     while (j < (int)cnt) {
-                                        PlaneRec *e = o->m8[j];
+                                        Vec4 *e = (Vec4 *)o->edge[j];
                                         short jj = j;
                                         j = j + 1;
                                         flags[jj].v = 0;
@@ -1490,14 +1423,14 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     if (bestEdge != 0xffff) {
         float f22, f20, f24, f21;
         if (result & 1) {
-            PlaneRec *e = o->m8[bestEdge];
+            Vec4 *e = (Vec4 *)o->edge[bestEdge];
             float dx = e->z - e->x, dy = e->w - e->y;
             V448.x = dx;
             V448.y = dy;
             f22 = Atan2Poly(V448.y, V448.x);
             f21 = -f22;
-            V1808.y = -out3[2];
-            V1808.x = -out3[0];
+            V1808.y = -push->z;
+            V1808.x = -push->x;
             f20 = -Atan2Poly(V1808.y, V1808.x);
             float lenv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
             a2172.a = f20 - f21;
@@ -1519,7 +1452,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V1824.x = acc.a[0];
             V1824.y = acc.a[2];
         } else {
-            Shape *s = o->m4;
+            Outline *s = o->outline;
             int vn = bestVert + 1;
             short nx = (short)(vn % s->n);
             float ux = s->v[bestVert].x + s->cx, uy = s->v[bestVert].y + s->cz;
@@ -1536,8 +1469,8 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V2000 = V1840;
             Rot(-fx, &V448.x, &V448.y);
             Rot(-fx, &V1808.x, &V1808.y);
-            float bx0 = P->x + out3[0];
-            float bz0 = P->z + out3[2];
+            float bx0 = P->x + push->x;
+            float bz0 = P->z + push->z;
             V448.x = V448.x + bx0;
             V1808.x = V1808.x + bx0;
             V1808.y = V1808.y + bz0;
@@ -1549,8 +1482,8 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V2000 = V1840;
             f22 = Atan2Poly(V1824.y, V1824.x);
             f24 = -f22;
-            f20 = __builtin_sqrtf(out3[0] * out3[0] + out3[1] * out3[1] + out3[2] * out3[2]);
-            a2172.a = f24 + Atan2Poly(-out3[2], -out3[0]);
+            f20 = __builtin_sqrtf(push->x * push->x + push->y * push->y + push->z * push->z);
+            a2172.a = f24 + Atan2Poly(-push->z, -push->x);
             float along = f20 * CosPolyReduced(a2172.a);
             V1856.y = zero;
             V1856.x = along;
@@ -1568,9 +1501,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         }
 
         /* Cull the edges around the slid outline and find how far it must be pushed back. */
-        V448.x = P->x + out3[0];
-        V448.y = P->z + out3[2];
-        rad = o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
+        V448.x = P->x + push->x;
+        V448.y = P->z + push->z;
+        rad = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
         {
             float la = __builtin_sqrtf(acc.a[0] * acc.a[0] + acc.a[1] * acc.a[1] + acc.a[2] * acc.a[2]);
             xlo = -rad;
@@ -1579,9 +1512,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         }
         hitAny = 0;
         i = 0;
-        while (i < o->m0) {
+        while (i < o->count) {
             {
-                PlaneRec *e = o->m8[i];
+                Vec4 *e = (Vec4 *)o->edge[i];
                 short jj = i * 2;
                 float d0x = e->x - V448.x, d0y = e->y - V448.y;
                 V1808.x = d0x;
@@ -1612,9 +1545,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         if (hitAny) {
             i = 0;
             best = 0.0f;
-            if (o->m4->n > 0) {
+            if (o->outline->n > 0) {
                 do {
-                    V448 = o->m4->v[i];
+                    V448 = o->outline->v[i];
                     Rot(-fx, &V448.x, &V448.y);
                     V448.x = V448.x + acc.a[0];
                     V448.y = V448.y + acc.a[2];
@@ -1622,9 +1555,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                     Bx[i] = V448.x;
                     By[i] = V448.y;
                     i = i + 1;
-                } while (i < o->m4->n);
+                } while (i < o->outline->n);
             }
-            for (i = 0; i < o->m0; i++) {
+            for (i = 0; i < o->count; i++) {
                 if (flags[i].v != 0)
                     continue;
                     {
@@ -1645,9 +1578,9 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                         if (!(seg.y < seg.w))
                             s2 = 0;
                         s2 = s2 ^ 1;
-                        for (k = 0; k < o->m4->n; k++) {
+                        for (k = 0; k < o->outline->n; k++) {
                             {
-                                short k1 = (k + 1) % o->m4->n;
+                                short k1 = (k + 1) % o->outline->n;
                                 V1904.y = By[k];
                                 V1904.x = Bx[k];
                                 V448.x = Bx[k1];
@@ -1701,15 +1634,15 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         }
 
         /* The other group of edges, against the outline in world coordinates. */
-        cnt = o->m0;
-        if (o->m2 < cnt) {
-            int istart = (bestEdge < o->m2) ? o->m2 : 0;
-            V2000.x = P->x + out3[0];
-            V2000.y = P->z + out3[2];
+        cnt = o->count;
+        if (o->polyCount < cnt) {
+            int istart = (bestEdge < o->polyCount) ? o->polyCount : 0;
+            V2000.x = P->x + push->x;
+            V2000.y = P->z + push->z;
             V1984.x = V2000.x + acc.a[0];
             V1984.y = V2000.y + acc.a[2];
             ang = -Atan2Poly(acc.a[2], acc.a[0]);
-            rad = o->m4->r + __builtin_sqrtf(o->m4->cx * o->m4->cx + o->m4->cz * o->m4->cz);
+            rad = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
             {
                 float lv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
                 xlo = -rad;
@@ -1720,7 +1653,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             hitAny = 0;
             if (i < (int)cnt) {
                 do {
-                    PlaneRec *e = o->m8[i];
+                    Vec4 *e = (Vec4 *)o->edge[i];
                     short jj = i * 2;
                     float *ep = &pts[jj].x;
                     float ex0 = e->x, ey0 = e->y;
@@ -1757,10 +1690,10 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                     V1824.x = 0.0f;
                     V1824.y = 0.0f;
                     k = 0;
-                    if (o->m4->n > 0) {
+                    if (o->outline->n > 0) {
                         do {
-                            V2032.y = o->m4->v[k].y + o->m4->cz;
-                            V2032.x = o->m4->v[k].x + o->m4->cx;
+                            V2032.y = o->outline->v[k].y + o->outline->cz;
+                            V2032.x = o->outline->v[k].x + o->outline->cx;
                             V448 = V2032;
                             V2016 = V2032;
                             V1840 = V2032;
@@ -1772,7 +1705,7 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                             Bx[k] = V448.x + acc.a[0];
                             By[k] = V448.y + acc.a[2];
                             k = k + 1;
-                        } while (k < o->m4->n);
+                        } while (k < o->outline->n);
                     }
                     for (i = istart; i < (int)cnt; i++) {
                         if (flags[i].v != 0)
@@ -1786,12 +1719,12 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
                 }
             }
         }
-        float o0 = out3[0] + acc.a[0], w0 = w.a[0] + acc.a[0];
-        float w2 = w.a[2] + acc.a[2], o2 = out3[2] + acc.a[2];
-        out3[0] = o0;
+        float o0 = push->x + acc.a[0], w0 = w.a[0] + acc.a[0];
+        float w2 = w.a[2] + acc.a[2], o2 = push->z + acc.a[2];
+        push->x = o0;
         w.a[0] = w0;
         w.a[2] = w2;
-        out3[2] = o2;
+        push->z = o2;
     }
 
     /* The final slide and the contact data. */
@@ -1799,16 +1732,16 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
     if (result == 0)
         return 0;
     {
-        float h1 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x + out3[0], P->y + out3[1], P->z + out3[2]);
+        float h1 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x + push->x, P->y + push->y, P->z + push->z);
         float h0 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x, P->y, P->z);
-        out3[1] = h1 - h0;
+        push->y = h1 - h0;
         v2080.a[0] = P->x + w.a[0];
-        v2080.a[1] = P->y + out3[1];
+        v2080.a[1] = P->y + push->y;
         v2080.a[2] = P->z + w.a[2];
         v2080.a[3] = 1.0f;
         pA = h0;
         w.a[1] = h1 - h0;
-        PlaneRec *e = o->m8[bestEdge];
+        Vec4 *e = (Vec4 *)o->edge[bestEdge];
         float dx = e->z - e->x, dy = e->w - e->y;
         V448.x = dx;
         V448.y = dy;
@@ -1845,10 +1778,10 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
         v2064.a[1] = v2064.a[1] < 163.3333740234375f ? v2064.a[1] : 163.3333740234375f;
         v2064.a[0] = 0.0f;
         Rot(-eang, &v2064.a[2], &v2064.a[0]);
-        *(V4 *)out4 = v2064;
+        *(V4 *)slide = v2064;
         {
             int vn = bestVert + 1;
-            Shape *s = o->m4;
+            Outline *s = o->outline;
             int modv = vn % s->n;
             (void)modv;
             V2016.y = s->v[bestVert].y + s->cz;
@@ -1858,32 +1791,32 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
             V2048 = V2016;
             *outAng = -Atan2Poly(V448.x, -V448.y);
         }
-        *outSpd = __builtin_sqrtf(SQ3(out4[0], out4[1], out4[2])) * 0.009999999776482582f;
-        PlaneRec *ee = o->m8[bestEdge];
+        *outSpd = __builtin_sqrtf(SQ3(slide->x, slide->y, slide->z)) * 0.009999999776482582f;
+        Vec4 *ee = (Vec4 *)o->edge[bestEdge];
         V448.y = P->z - Q->z;
         V448.x = P->x - Q->x;
         if (ee->z == ee->x && ee->w == ee->y)
-            ee = o->m8[bestEdge + 1];
+            ee = (Vec4 *)o->edge[bestEdge + 1];
         float zz = 0.0f;
         float ox = ee->z - ee->x, oz = ee->w - ee->y;
-        out7[0] = ox;
-        out7[1] = zz;
-        out7[2] = oz;
-        out7[3] = 1.0f;
-        float inv = 1.0f / __builtin_sqrtf(out7[0] * out7[0] + zz + out7[2] * out7[2]);
-        out7[0] = out7[0] * inv;
-        out7[2] = out7[2] * inv;
-        out7[1] = out7[1] * inv;
+        edgeDir->x = ox;
+        edgeDir->y = zz;
+        edgeDir->z = oz;
+        edgeDir->w = 1.0f;
+        float inv = 1.0f / __builtin_sqrtf(edgeDir->x * edgeDir->x + zz + edgeDir->z * edgeDir->z);
+        edgeDir->x = edgeDir->x * inv;
+        edgeDir->z = edgeDir->z * inv;
+        edgeDir->y = edgeDir->y * inv;
         float ax = ee->x, ay = ee->y;
-        outA[3] = 1.0f;
-        outA[0] = ax;
-        outA[2] = ay;
-        outA[1] = zz;
+        end0->w = 1.0f;
+        end0->x = ax;
+        end0->z = ay;
+        end0->y = zz;
         float bw = ee->w, bz = ee->z;
-        outB[3] = 1.0f;
-        outB[0] = bz;
-        outB[1] = zz;
-        outB[2] = bw;
+        end1->w = 1.0f;
+        end1->x = bz;
+        end1->y = zz;
+        end1->z = bw;
     }
     return result;
 }
@@ -1898,3 +1831,26 @@ extern "C" int f_0b2f18(PlaneList *o, const Pt3 *P, const Pt3 *Q, float *out3, f
 #undef V448
 #undef V464
 #undef V480
+
+/* @implements 0x0b6710 us PushFromWallsNoEdge
+   WHAT IT DOES: PushOutlineFromWalls for a caller that does not want the edge's two ends. */
+extern "C" int PushFromWallsNoEdge(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push, Vec4 *slide,
+                                   float *contactAngle, float *speed, Vec4 *edgeDir, float toAngle,
+                                   float fromAngle)
+{
+    Vec4 end0, end1;
+
+    return PushOutlineFromWalls(o, to, from, push, slide, contactAngle, speed, edgeDir, toAngle, fromAngle,
+                                &end0, &end1);
+}
+
+/* @implements 0x0b6738 us PushFromWallsNoDirection
+   WHAT IT DOES: PushFromWallsNoEdge for a caller that does not want the edge's direction. */
+extern "C" int PushFromWallsNoDirection(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push,
+                                        Vec4 *slide, float *contactAngle, float *speed, float toAngle,
+                                        float fromAngle)
+{
+    Vec4 edgeDir;
+
+    return PushFromWallsNoEdge(o, to, from, push, slide, contactAngle, speed, &edgeDir, toAngle, fromAngle);
+}
