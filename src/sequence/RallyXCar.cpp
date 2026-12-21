@@ -207,23 +207,30 @@ int CheckAheadCell(Car *c)
 /* @draft 0x0e8c58 us TurnBlockedCar
    WHAT IT DOES: Turns a blocked car: right if that way is open, else left, else back.
    HOW: each new direction is stored first and read back into a short, so the store takes the
-   unextended value and the table index the extended one; CanEnterCell is seen as pure.
-   REMAINING DIFFERENCE: 11 words: retail reads both step tables before forming the call's x and
-   y and reuses a1 and a2 for them; here the reads go through a3. */
+   unextended value and the table index the extended one; both steps are read before the cell
+   they lead to is formed.
+   WAITS: no
+   entry: a0 car; exit: the car's direction changed */
 void TurnBlockedCar(Car *c)
 {
     short cx = c->cx;
     short cy = c->cy;
 
     c->dir = (c->dir + 1) % 4;
-    short d = c->dir;
-    if (CanEnterCell(c, cx + g_rallyStepX[d], cy + g_rallyStepY[d]))
+    short right = c->dir;
+    int stepX = g_rallyStepX[right];
+    int stepY = g_rallyStepY[right];
+    if (CanEnterCell(c, cx + stepX, cy + stepY))
         return;
-    c->dir = (d + 2) % 4;
-    short d2 = c->dir;
-    if (CanEnterCell(c, cx + g_rallyStepX[d2], cy + g_rallyStepY[d2]))
+
+    c->dir = (right + 2) % 4;
+    short left = c->dir;
+    int leftX = g_rallyStepX[left];
+    int leftY = g_rallyStepY[left];
+    if (CanEnterCell(c, cx + leftX, cy + leftY))
         return;
-    c->dir = (d2 + 3) % 4;
+
+    c->dir = (left + 3) % 4;
 }
 
 /* @implements 0x0e8d78 us IsWithinCatchRange
@@ -380,32 +387,36 @@ static inline void ClearMark(int idx)
    WHAT IT DOES: Clears the smoke on the edges of the 12 x 12 cells around the car, and
    lays a smoke screen in the cell behind it when it has one left and that cell is empty
    (with its sound effect).
-   REMAINING DIFFERENCE: 35 words: four saved registers rotated, and the last mask as and with
-   -128 where retail rereads the cell byte and masks with 0x80. */
+   HOW: one x and one y are the window's corner for all four edges. The cell's kind is taken as
+   a byte and its enemy mark as an int, so the cell is read again for the mark.
+   WAITS: no
+   entry: a0 car; exit: none */
 void LaySmoke(Car *c)
 {
-    short x0 = c->cx - 6;
+    short x = c->cx - 6;
     short y = c->cy - 6;
-    for (int i = x0; i < x0 + 12; i++)
+    for (int i = x; i < x + 12; i++)
         if (GetMazeCellKind(i, y) == 18)
             ClearMark(y * 32 + i);
     y = c->cy + 6;
-    for (int i = x0; i < x0 + 12; i++)
+    for (int i = x; i < x + 12; i++)
         if (GetMazeCellKind(i, y) == 18)
             ClearMark(y * 32 + i);
-    short y0 = c->cy - 6;
-    short x = c->cx - 6;
-    for (int i = y0; i < y0 + 12; i++)
+    y = c->cy - 6;
+    x = c->cx - 6;
+    for (int i = y; i < y + 12; i++)
         if (GetMazeCellKind(x, i) == 18)
             ClearMark(i * 32 + x);
     x = c->cx + 6;
-    for (int i = y0; i < y0 + 12; i++)
+    for (int i = y; i < y + 12; i++)
         if (GetMazeCellKind(x, i) == 18)
             ClearMark(i * 32 + x);
+
     if (c->smoke > 0) {
-        unsigned char *q = g_rallyMap->cell + c->trail[1];
-        if ((*q & 0x7f) == 0) {
-            *q = (*q & 0x80) | 18;
+        unsigned char kind = g_rallyMap->cell[c->trail[1]] & 0x7f;
+        if (kind == 0) {
+            int mark = g_rallyMap->cell[c->trail[1]] & 0x80;
+            g_rallyMap->cell[c->trail[1]] = mark | 18;
             c->smoke--;
             SeBankPlay(SeBankGetInstance(), 2);
         }

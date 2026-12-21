@@ -165,60 +165,60 @@ static inline int Col(int c, int w) { return c % w; }
 static inline int Row(int c, int w) { return c / w; }
 
 /* @draft 0x0e84fc us PlaceMazeMarks
-   WHAT IT DOES: Builds a new maze's cell marks: clears the bit 7 mark of the sixteen start
-   cells, then places the round's flags on random free start cells (each flag's cell, column
-   and row; the first two get states 2 and 3, the rest 1) and marks their cells, then places
-   the enemy crash marks from the twelve enemy start cells of the stage.
-   HOW: the divisor 32 is a pseudo at expansion (Col and Row take the width), cells are
-   addressed through `cell + c` pointers, and the flag states are set through g_rallyXFlags[0],
-   [1] and [k].
-   REMAINING DIFFERENCE: 832 against 836 bytes: retail stores the seed before the cell test (here
-   in its slot) and the remainder before the quotient; registers follow. */
+   WHAT IT DOES: Builds a new maze's cell marks: clears the kinds of the sixteen flag cells (bit 7,
+   an enemy's mark, is kept), then places the round's flags on random free ones (each flag's cell,
+   column and row; the first two get states 2 and 3, the rest 1) and marks their cells, then clears
+   the twelve rock cells and places the stage's rocks on random free ones.
+   HOW: the divisor 32 is a pseudo at expansion (Col and Row take the width), the column is formed
+   before the row, cells are addressed through `cell + c` pointers, and the flag states are set
+   through g_rallyXFlags[0], [1] and [k].
+   WAITS: no
+   entry: a0 the maze (unused, read through g_rallyMap); exit: none */
 void PlaceMazeMarks(void *map)
 {
     int used[16];
     for (int i = 0; i < 16; i++) {
         short c = g_rallyMap->markCells[i];
-        { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
+        unsigned char *q = g_rallyMap->cell + c;
+        *q &= 0x80;
         used[i] = 1;
     }
-    if (g_rallyXFlagNum > 0) {
-        for (int k = 0; k < g_rallyXFlagNum; k++) {
-            if (k == 0) {
-                g_rallyXFlags[0].state = 2;
-            } else if (k == 1) {
-                g_rallyXFlags[1].state = 3;
-            } else {
-                g_rallyXFlags[k].state = 1;
-            }
-            int r = Random() % 16;
-            while (used[r] == 0) {
-                r = (r + 1) % 16;
-            }
-            short c = g_rallyMap->markCells[r];
-            g_rallyXFlags[k].cell = c;
-            int cy = Row(c, 32);
-            int cx = Col(c, 32);
-            g_rallyXFlags[k].cx = cx;
-            g_rallyXFlags[k].cy = cy;
-            { unsigned char *q = g_rallyMap->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x14; }
-            used[r] = 0;
+    for (int k = 0; k < g_rallyXFlagNum; k++) {
+        if (k == 0) {
+            g_rallyXFlags[0].state = 2;
+        } else if (k == 1) {
+            g_rallyXFlags[1].state = 3;
+        } else {
+            g_rallyXFlags[k].state = 1;
         }
+        int r = Random() % 16;
+        while (used[r] == 0)
+            r = (r + 1) % 16;
+        short c = g_rallyMap->markCells[r];
+        g_rallyXFlags[k].cell = c;
+        int cx = Col(c, 32);
+        int cy = Row(c, 32);
+        g_rallyXFlags[k].cx = cx;
+        g_rallyXFlags[k].cy = cy;
+        unsigned char *q = g_rallyMap->cell + (cy * 32 + cx);
+        *q = (*q & 0x80) | 0x14;
+        used[r] = 0;
     }
     for (int i = 0; i < 12; i++) {
         short c = g_rallyMap->markCells[16 + i];
-        { unsigned char *q = g_rallyMap->cell + c; *q &= 0x80; }
+        unsigned char *q = g_rallyMap->cell + c;
+        *q &= 0x80;
         used[i] = 1;
     }
     for (int k = 0; k < g_rallyXStageList[g_rallyXStage].rocks; k++) {
         int r = Random() % 12;
-        while (used[r] == 0) {
+        while (used[r] == 0)
             r = (r + 1) % 12;
-        }
         short c = g_rallyMap->markCells[16 + r];
-        int cy = Row(c, 32);
         int cx = Col(c, 32);
-        { unsigned char *q = g_rallyMap->cell + (cy * 32 + cx); *q = (*q & 0x80) | 0x11; }
+        int cy = Row(c, 32);
+        unsigned char *q = g_rallyMap->cell + (cy * 32 + cx);
+        *q = (*q & 0x80) | 0x11;
         used[r] = 0;
     }
 }

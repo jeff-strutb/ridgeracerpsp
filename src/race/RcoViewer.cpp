@@ -292,40 +292,39 @@ static inline void SetScreen(RcoViewer *v, int w, int h, float half)
    take other registers (retail f21 = 1.0, f22 = 0.0, f23 = 0.5; here 0.0, 0.5, 1.0), 46 of 88
    words. The lens set through an inline helper is 12 bytes short. */
 /* @draft 0x0e55c0 us _ZN9RcoViewerC1Ev
-   WHAT IT DOES: The complete-object copy of the constructor. */
+   WHAT IT DOES: The complete-object copy of the constructor.
+   HOW: the lens (half the angle and the scale that goes with it) is set three times, after the
+   origin, after the screen and after the second pair of planes. The angle and the zero are
+   variables: the zero keeps a saved float register for the two groups of stores (without it
+   the function is 12 bytes short); the other constants are literals where they are used,
+   which gives retail's constant order.
+   WAITS: no
+   entry: a0 this; exit: none */
 RcoViewer::RcoViewer()
 {
-    float half = 0.5f;
-    float fov = 1.0471967f * half;
+    float angle = 1.0471967f;
     float zero = 0.0f;
+
     m500 = 1;
     pos.x = zero;
     pos.y = zero;
     pos.z = zero;
-    halfAngle = fov;
-    float t = TanRational(fov);
-    float one = 1.0f;
-    float far = 300.0f;
-    float r = one / t;
-    zFar = 2000000.0f;
+    halfAngle = angle * 0.5f;
+    scale = 1.0f / TanRational(halfAngle);
     aspect = 1.7647059f;
-    SetScreen(this, 480, 272, half);
-    zNear = far;
-    halfAngle = fov;
-    scale = r;
-    t = TanRational(fov);
-    r = one / t;
-    zNear = far;
+    zNear = 300.0f;
+    zFar = 2000000.0f;
+    SetScreen(this, 480, 272, 0.5f);
+    halfAngle = angle * 0.5f;
+    scale = 1.0f / TanRational(halfAngle);
+    zNear = 300.0f;
     zFar = 3000000.0f;
-    halfAngle = fov;
-    scale = r;
-    t = TanRational(fov);
-    r = one / t;
-    rz = zero;
+    halfAngle = angle * 0.5f;
+    scale = 1.0f / TanRational(halfAngle);
     rx = zero;
     ry = zero;
+    rz = zero;
     m656 = 0;
-    scale = r;
     SwitchPixelFormat(3, 0);
 }
 
@@ -351,43 +350,41 @@ void CourseAreas8f_0e1fc8(void *areas, void *road, int roadSize, void *danmen);
 void PictureFadeStart(int a);
 }
 
+/* Creates a car model. */
+static inline Scene *rco01NewScene()
+{
+    Scene *s = (Scene *)operator new(2736);
+
+    CCarModelC1Ev(s);
+    return s;
+}
+
 /* @draft 0x0e5760 us RcoViewerInit
    WHAT IT DOES: Initialises the viewer from an RTS file ("RCOViewerInit"): hands the course
    data (model, textures, clip, event, environment and motion data) to the map manager and
-   sets up the course's collision areas, the camera at the origin, and creates the scene
-   object and loads it from the file (a message and abort when it is not an RTS file). Sets
-   up the two sprite sources, clears the viewer's own light and tracking state, searches the
+   sets up the course's collision areas, the camera at the origin, and creates the car model
+   and loads it from the file (a message and abort when it is not an RTS file). Sets up the
+   camera's and the car's motion, clears the wheel turn and the car's last place, searches the
    course data for the environment map texture address (the first entry of type 2 or 3),
    and sets both lights up from the course's light class.
-   DRAFT: same size and the same calls and loops; the register of the scene pointer reloaded
-   for its last-argument store (retail v1/v0, here s0/v0) and the search loop's registers and
-   bottom (retail keeps the counter step and the break test after the type test, here the
-   step and the bound compare are hoisted above it and every loop register is one higher)
-   differ: 32 of 175 words.
-   Diagnosis (sched1 dump): sched1's interblock pass makes 3 speculative motions: the k++
-   (insn 327) and the k < n compare (252) leave the loop latch for the loop's top block
-   (e = it->e[k]), which keeps the compare result live across the body (hence every loop
-   register one higher). Retail did not hoist them: its k++ sits in the envMap-test block and
-   the compare stays in the latch. Not yet known what in retail's source stops that motion
-   (same CFG and block count; is_cfg_nonregular would, e.g. an EH handler in the function,
-   but retail is the same size, so no landing pad). Written as a while loop with the step after
-   the type test, and with the scene reloaded for its last store, it grades the same. */
+   HOW: the search is three counted loops over the map's slots, their groups' items and the
+   items' entries; the entry's type goes through a switch whose two cases (2 and 3) each take
+   the address, and the entry loop ends once an address is found.
+   WAITS: no
+   entry: a0 v, a1 the car model, a2 its textures, a3 and up the course's files; exit: none
+   With the two types tested by ifs that share one store (32 words), the step and the bound
+   test of the entry loop move up into the loop's first block; retail keeps them at its end. */
 extern "C" void RcoViewerInit(RcoViewer *v, void *p2, void *p3, void *p4, void *p5, void *p6,
                          void *p7, void *p8, void *p9, void *p10, void *p11, void *p12,
                          void *p13, void *p14, int p15, void *p16, void *p17, void *p18)
 {
     MapMgr *mm = &g_mapManager;
-    Scene *sc;
-    int i, j;
-    unsigned long k;
 
     CourseAreas8f_0e1fc8(mm->areas, p13, p15, p14);
     MapManager12AllocateFree(mm, p6, 2);
     MapManager8AllocateE(mm, p5, p7, p8, p9, p10, p11, p12, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     RcoViewerResetCamera(v, v);
-    sc = (Scene *)operator new(2736);
-    CCarModelC1Ev(sc);
-    v->scene = sc;
+    v->scene = rco01NewScene();
     if (!LoadTexturesIntoArea(2, p3, 0)) {
         Printf(g_logBuffer, 1, "Error(RCOViewerInit) : This RTS File is not RTS file.\n");
         abort();
@@ -396,29 +393,31 @@ extern "C" void RcoViewerInit(RcoViewer *v, void *p2, void *p3, void *p4, void *
     v->scene->m296 = (int)p18;
     MotionClear(&v->camera, (int)p17);
     MotionClear(&v->car, (int)p16);
-    v->wheelTurn1 = 0;
-    v->wheelTurn0 = 0;
-    v->lastCarPos.z = 0;
-    v->lastCarPos.y = 0;
-    v->lastCarPos.x = 0;
+    v->wheelTurn0 = v->wheelTurn1 = 0;
+    v->lastCarPos.x = v->lastCarPos.y = v->lastCarPos.z = 0;
     v->envMap = 0;
+
     Dir *d = &mm->dir;
-    for (i = 0; i < d->top->n; i++) {
+
+    for (int i = 0; i < d->top->n; i++) {
         Grp *g = d->slots->s[i].g;
-        for (j = 0; j < g->n; j++) {
+
+        for (int j = 0; j < g->n; j++) {
             Itm *it = g->i[j];
-            k = 0;
-            while (k < it->n) {
+
+            for (unsigned long k = 0; k < it->n; k++) {
                 Ent *e = it->e[k];
+
                 if (e->type) {
-                    if (*e->type == 2)
-                        goto set;
-                    if (*e->type == 3) {
-                    set:
+                    switch (*e->type) {
+                    case 2:
                         v->envMap = *e->tex;
+                        break;
+                    case 3:
+                        v->envMap = *e->tex;
+                        break;
                     }
                 }
-                k++;
                 if (v->envMap)
                     break;
             }
@@ -426,8 +425,10 @@ extern "C" void RcoViewerInit(RcoViewer *v, void *p2, void *p3, void *p4, void *
     }
     Printf(g_logBuffer, 1024, "CarGet StaticEnvMap TexAddr : %p\n", v->envMap);
     PictureFadeStart(3);
+
     MapMgr *m2 = &g_mapManager;
     LightSetup *ls = &m2->light;
+
     g_pictureFadeOn = 1;
     SetupSpotLight(&v->spot1, 0, ls->cls);
     SetupSpotLight(&v->spot2, 1, ls->cls);
