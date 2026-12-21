@@ -70,15 +70,13 @@ static inline void SetRotation(Mat34 &m, const Vec4 &rot)
     m.RotatePlane(Angle(-rot.y), 2, 0);
 }
 
-/* @draft 0x0bf23c us CarRotationToAxes
+/* @implements 0x0bf23c us CarRotationToAxes
    WHAT IT DOES: gives the car's forward and up directions for three rotation angles: the
    rotation applied to (0, 0, 1) and to (0, -1, 0).
    HOW: the angles are passed by value (a copy in the callee's frame); each rotation takes the
    negated angle, wrapped; one result vector serves both products.
    WAITS: no
-   entry: the two results, the angles; exit: none
-   Remaining difference: 7 of 94 words: in the first copy of the result to *forward retail loads
-   and stores x ahead of w's store (96, 100, 104 after 108), here x comes last. */
+   entry: the two results, the angles; exit: none */
 extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
 {
     Mat34 m;
@@ -99,8 +97,8 @@ extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
    vector as given, which its callers pass at unit length.
    WAITS: no
    entry: forward, up, the angles to set; exit: rot set, its fourth word zero
-   Remaining difference: 584 bytes against 592: retail saves f21 as well as f20 (the unit
-   forward vector's y, kept across the last square root call); here only f20 is saved. */
+   Remaining difference: 17 of 148 words, size and saved registers as retail: float registers
+   only, the two reciprocal lengths are in f3 here and in f2 and f0 in retail. */
 extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
 {
     float one = 1.0f;
@@ -125,16 +123,14 @@ extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
     rot->z = -Atan2Poly(v.x, -v.y);
 }
 
-/* @draft 0x0bf604 us CarRotationTurn
+/* @implements 0x0bf604 us CarRotationTurn
    WHAT IT DOES: turns the car's rotation angles by a step about its own axes: a pitch step
    and then a heading step (each only from 0.001 up) turn the forward and up directions
    before the car's rotation is applied and give new angles; the roll step is added.
    HOW: the angles and the step are passed by value; the arm with the products is the
    unlikely one to the compiler, so it stands after the function's end.
    WAITS: no
-   entry: rot, the result, the step; exit: out set
-   Remaining difference: 10 of 312 words, all in the five copies of a product into a vector:
-   retail loads the third word before it stores the second, here the two are swapped. */
+   entry: rot, the result, the step; exit: out set */
 extern "C" void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn)
 {
     Mat34 step, body;
