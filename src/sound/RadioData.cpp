@@ -104,6 +104,15 @@ public:
     int LogPlayedScript(Ent *e);
     int IsEqualFileNo(Ent *a, Ent *b);
     int GetTableNo(int i);
+    /* Follows the select channel's stream: stamps the previous script when it changes. */
+    void StepPlaying()
+    {
+        if (playingId != g_radioPlayer->GetPlayingScriptId(0)) {
+            if (playingId >= 0)
+                lastPlayFrame[playingId] = frame;
+            playingId = g_radioPlayer->GetPlayingScriptId(0);
+        }
+    }
     void Update();
     int SetTableData(void *data);
     int ResetTableData();
@@ -502,13 +511,17 @@ int CData::IsEqualFileNo(Ent *a, Ent *b)
         return 1;
     if (a->nfile == 0)
         return 0;
-    short *p = a->file;
-    short *q = b->file;
-    for (int i = 0; i < a->nfile; i++) {
-        if (*p != *q)
-            return 0;
-        p++;
-        q++;
+    int i = 0;
+    if (i < a->nfile) {
+        short *p = a->file;
+        short *q = b->file;
+        do {
+            if (*p != *q)
+                return 0;
+            i++;
+            p++;
+            q++;
+        } while (i < a->nfile);
     }
     return 1;
 }
@@ -537,11 +550,7 @@ int CData::GetTableNo(int i)
    the player pointer's high half in s2; the source shape that keeps that copy is not found. */
 void CData::Update()
 {
-    if (playingId != g_radioPlayer->GetPlayingScriptId(0)) {
-        if (playingId >= 0)
-            lastPlayFrame[playingId] = frame;
-        playingId = g_radioPlayer->GetPlayingScriptId(0);
-    }
+    StepPlaying();
     frame++;
 }
 

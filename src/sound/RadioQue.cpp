@@ -8,7 +8,7 @@
 int SoundDebugPrint(const char *fmt, ...);
 
 extern "C" {
-int f_0f6b90(void);
+int SoundRandom(void);
 }
 
 namespace Radio {
@@ -242,13 +242,6 @@ int CQue::GetNodeScriptCount(int node)
 }
 
 /* @draft 0x0f7da8 us _ZN5Radio4CQue8StageRunEPPNS_3EntEPNS_3RecEtPNS_3TabEi
-   REMAINING DIFFERENCE: retail indexes ents[i] and recs[i] afresh in each pass (offset register
-   first) and assigns the saved registers in another order; here the entry pointer is strength
-   reduced.
-   Diagnosis (2026-11-16): loop.c strength-reduces the ents[i] and recs[i] address givs here;
-   retail keeps only the destination item pointer (+20) reduced and rebuilds the other two
-   from i (sll a3,2 / sll a3,3). Retail also binds n to s1, t to s2, ents to s3, b to s4 and
-   recs to s5 (here s2, s1, s5, s3, s4). No source lever identified; no change.
    WHAT IT DOES: Stages a run of n scripts. A run already staged this frame is kept if it is
    more important, or on a coin toss if it is equally important. A run whose table says so
    first drops the queued runs of lower priority. Returns -1 if the run was not staged. */
@@ -263,7 +256,7 @@ int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
         signed char cur = staged.e[0].tab->pri;
         if (cur < pri)
             return -1;
-        if (pri == cur && (f_0f6b90() & 1))
+        if (pri == cur && (SoundRandom() & 1))
             return -1;
     }
     if (t->flags & 2)
@@ -271,8 +264,8 @@ int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
     staged.n = n;
     staged.wait = ents[0]->waitTime;
     staged.delay = ents[0]->startDelay;
+    Item *d = staged.e;
     for (int i = 0; i < n; i++) {
-        Item *d = &staged.e[i];
         d->ent = ents[i];
         unsigned short *dp = d->rec.v;
         const unsigned short *sp = recs[i].v;
@@ -280,6 +273,7 @@ int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
             *dp++ = *sp++;
         d->tab = t;
         d->b = b;
+        d++;
     }
     return 0;
 }
@@ -370,21 +364,16 @@ int CQue::CountDown()
 }
 
 /* @draft 0x0f80c8 us _ZN5Radio4CQue9SortNodesEv
-   REMAINING DIFFERENCE: in the slot scan retail stores the priority before loading the serial
-   (they may alias there) and keeps the array base in a3; here the serial load is hoisted above
-   the store.
-   Diagnosis (2026-11-16): retail forms sp + i*4 once in a3 and stores pri and ser through it
-   (128(a3), 256(a3)), so sched1 sees a non-frame base it cannot tell apart from p->serial;
-   here each store gets a fresh 'addu vX,a2,sp' (frame base, known not to alias) and the load
-   is hoisted. Untried: a source shape that gives pri/ser one shared i-indexed base pointer.
    WHAT IT DOES: Re-sorts the queue: orders the node slots by priority, then by age (free slots
    last), and relinks the used ones into the circular list in that order, the most important
    first. */
 int CQue::SortNodes()
 {
-    int idx[32];
-    int pri[32];
-    unsigned int ser[32];
+    struct {
+        int idx[32];
+        int pri[32];
+        unsigned int ser[32];
+    } s;
     int n = queued;
     int i, j;
 
@@ -393,42 +382,42 @@ int CQue::SortNodes()
     for (i = 0; i < maxNodes; i++) {
         Node *p = &nodes[i];
         if (p->prev) {
-            pri[i] = p->e[0].tab->pri;
-            ser[i] = p->serial;
+            s.pri[i] = p->e[0].tab->pri;
+            s.ser[i] = p->serial;
         } else {
-            pri[i] = -1;
-            ser[i] = 0;
+            s.pri[i] = -1;
+            s.ser[i] = 0;
         }
-        idx[i] = i;
+        s.idx[i] = i;
     }
     for (i = 0; i < maxNodes - 1; i++) {
         for (j = maxNodes - 1; j > i; j--) {
-            if (pri[j - 1] > pri[j] || (pri[j - 1] == pri[j] && ser[j - 1] > ser[j])) {
-                int t = pri[j];
-                pri[j] = pri[j - 1];
-                pri[j - 1] = t;
-                unsigned int s = ser[j];
-                ser[j] = ser[j - 1];
-                ser[j - 1] = s;
-                int k = idx[j];
-                idx[j] = idx[j - 1];
-                idx[j - 1] = k;
+            if (s.pri[j - 1] > s.pri[j] || (s.pri[j - 1] == s.pri[j] && s.ser[j - 1] > s.ser[j])) {
+                int t = s.pri[j];
+                s.pri[j] = s.pri[j - 1];
+                s.pri[j - 1] = t;
+                unsigned int age = s.ser[j];
+                s.ser[j] = s.ser[j - 1];
+                s.ser[j - 1] = age;
+                int k = s.idx[j];
+                s.idx[j] = s.idx[j - 1];
+                s.idx[j - 1] = k;
             }
         }
     }
     int first = maxNodes - n;
-    listHead = &nodes[idx[first]];
+    listHead = &nodes[s.idx[first]];
     for (i = first; i < maxNodes; i++) {
-        int cur = idx[i];
+        int cur = s.idx[i];
         int nx, pv;
         if (i + 1 < maxNodes)
-            nx = idx[i + 1];
+            nx = s.idx[i + 1];
         else
-            nx = idx[first];
+            nx = s.idx[first];
         if (i == first)
-            pv = idx[maxNodes - 1];
+            pv = s.idx[maxNodes - 1];
         else
-            pv = idx[i - 1];
+            pv = s.idx[i - 1];
         Node *q = &nodes[cur];
         q->next = &nodes[nx];
         q->prev = &nodes[pv];

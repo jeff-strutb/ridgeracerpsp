@@ -699,7 +699,7 @@ void CState::StepAdvance()
     Ent *e = items.e[scriptIndex].ent;
     short k = fileIndex;
     k = k + 1;
-    short j = scriptIndex;
+    short script = scriptIndex;
     if (k < e->nfile) {
         step = 4;
         fileIndex = k;
@@ -713,7 +713,7 @@ void CState::StepAdvance()
             step = 9;
             return;
         }
-        j++;
+        short j = script + 1;
         if (j >= scriptCount) {
             Clear();
             SoundDebugPrint("RadioState: End\n\n");
@@ -822,13 +822,13 @@ int CState::GetNextChannel()
     int r;
     Ent *e = items.e[scriptIndex].ent;
     if (e) {
-        short k = fileIndex;
-        k = k + 1;
+        short file = fileIndex;
+        short script = scriptIndex;
+        short k = file + 1;
+        short j = script + 1;
         if (k < e->nfile) {
             r = channel;
         } else {
-            short j = scriptIndex;
-            j = j + 1;
             if (j < scriptCount && items.e[j].ent->nfile)
                 r = GetSpeakerChannel(items.e[j].ent->speaker);
             else

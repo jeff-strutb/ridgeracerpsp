@@ -14,10 +14,11 @@ int GetPlayCh(int n)
 {
     signed char speaker = n;
 
-    if ((unsigned char)speaker < 4)
-        return s_speakerStreamCh[speaker];
-    SoundDebugPrint("RadioCommon: GetPlayCh Failed! Invalid Speaker:%d\n", speaker);
-    return -1;
+    if (speaker < 0 || speaker >= 4) {
+        SoundDebugPrint("RadioCommon: GetPlayCh Failed! Invalid Speaker:%d\n", speaker);
+        return -1;
+    }
+    return s_speakerStreamCh[speaker];
 }
 
 /* @implements 0x10abd0 us _Z11CheckPlayChv

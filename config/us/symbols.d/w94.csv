@@ -13,3 +13,4 @@ addr,name,evidence
 0x10c8f4,BusLevel1,"src/sound/NuSound.c doc: a bus's first level"
 0x10c910,BusLevel2,"src/sound/NuSound.c doc: a bus's second level"
 0x10fcbc,ResetSasVoices,"src/sound/SasVoice.c doc: resets the voice states and sets up all 31 SAS voices silent"
+0x1d5db8,g_voiceBankNames,"RadioBank.cpp: table of the twenty voice bank names (DjNormal to DjBsUnio) indexed by the bank number"
