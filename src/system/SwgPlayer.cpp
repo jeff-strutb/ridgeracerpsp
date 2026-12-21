@@ -14958,13 +14958,13 @@ struct HookedObject : SObject {
     HookTable hooks;            /* +24 */
     ASContext *owner;           /* +40 */
     Variable *caller;           /* +44 */
-    const HandleVector *args;   /* +48 */
-    int argument;               /* +52 */
+    int count;                  /* +48 */
+    const VarHandle *args;      /* +52 */
 };
 /* the same object seen through its vtable: slot 43 runs a built-in method (0 = read a property, 2 = call) */
 struct HookedVariable : Variable { virtual VarHandle invoke(int how, const HookName *hook); };
 static inline HookedVariable *hooked(HookedObject *o) { return (HookedVariable *)o; }
-void CheckHookArgs(const HookName *hook, const HandleVector &args) __asm__("f_05e264");
+void CheckHookArgs(const HookName *hook, int count) __asm__("f_05e264");
 VarHandle SObjectGetMember(SObject *self, const PropertyKey &key) __asm__("f_05dbf4");
 
 /* a list of polymorphic entries and the filter that removes from it */
@@ -15181,7 +15181,7 @@ VarHandle f_04f248(HookedObject *self, Variable *caller, const PropertyKey &key)
     HookIter i = self->hooks.find(key);
     if (i == self->hooks.end() || i->hook->kind == 2) return VarHandle();
     self->caller = caller;
-    self->args = 0;
+    self->count = 0;
     return hooked(self)->invoke(0, i->hook);
 }
 
@@ -15197,15 +15197,15 @@ VarHandle f_04f35c(SObject *self, const PropertyKey &key) {
 }
 
 /* @draft 0x04f718 us f_04f718
-   WHAT IT DOES: calls a built-in method by key: when the method map holds the key and the entry is a call (kind 2), the caller and the arguments are remembered, the arguments checked (f_05e264) and the entry run (slot 43, how = 2); null otherwise.
-   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key, t0 = arguments, t1 = argument passed on; exit: v0 = a0 */
-VarHandle f_04f718(HookedObject *self, Variable *caller, const PropertyKey &key, const HandleVector &args, int argument) {
+   WHAT IT DOES: calls a built-in method by key: when the method map holds the key and the entry is a call (kind 2), the caller and the arguments are remembered, their count checked (f_05e264) and the entry run (slot 43, how = 2); null otherwise.
+   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key, t0 = argument count, t1 = arguments; exit: v0 = a0 */
+VarHandle f_04f718(HookedObject *self, Variable *caller, const PropertyKey &key, int count, const VarHandle *args) {
     HookIter i = self->hooks.find(key);
     if (i == self->hooks.end() || i->hook->kind != 2) return VarHandle();
     self->caller = caller;
-    self->args = &args;
-    self->argument = argument;
-    CheckHookArgs(i->hook, args);
+    self->count = count;
+    self->args = args;
+    CheckHookArgs(i->hook, count);
     return hooked(self)->invoke(2, i->hook);
 }
 
