@@ -388,10 +388,9 @@ struct CStartMenuData : CMenuData {
    variable read after the first Get (the const load is not reused across calls); each loop's
    count reset follows its bound read (it fills the blez delay slot); the tour type test is an
    if/else chain with the minimum read into an int first (lbu before the call, signed slt).
-   Remaining difference (406 of 733 words): which saved register each loop-local address pseudo
-   gets (course table vs g_cellValue in loop 2, s1..s5 roles in loop 3), and loop 3's g_cellValue
-   and race table addresses, which retail rematerialises in each block and this hoists out of the
-   loop (loop.c's move threshold). Not analysed further. */
+   The award code is unsigned (srl for the halving), the car bound is read once before the inner
+   loop (which is counted down), and the cell size is read again, into the same variable, for
+   the course table lookup inside the race loop. */
 extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
 {
     int i;
@@ -479,7 +478,8 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             if (s->tourCount < tour)
                 s->tourCount = tour;
             s->tourCourse[tour][raceInTour] = CellByte(g_courseDataBase, "SelectNum",
-                RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name, n);
+                RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name,
+                n = s_cellSize[1]);
             s->tourType[tour] = CellByte(g_raceDataBase, "TourType", race.name, n);
             int type = s->tourType[tour];
             if (type == 2) {
@@ -504,10 +504,11 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         if (s->tourPrizeType[i] == 1) {
             s->carPrizeTour[s->tourPrize[i]] = i;
         } else if (s->tourPrizeType[i] == 2) {
-            int code = s->tourPrize[i] + 1;
-            int maker = code / 2;
-            int grade = code - maker * 2 + 1;
-            for (int j = 1; j < s->carCount - 4; j++) {
+            unsigned int code = s->tourPrize[i] + 1;
+            unsigned int maker = code / 2;
+            unsigned int grade = code - maker * 2 + 1;
+            int end = s->carCount - 4;
+            for (int j = 1; j < end; j++) {
                 if (s->carMaker[j] == maker && s->carGrade[j] == grade)
                     s->carPrizeTour[j] = i;
             }
