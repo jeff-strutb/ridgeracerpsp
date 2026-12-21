@@ -1504,7 +1504,10 @@ Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
    HOW: the point is a whole quaternion copied before the first product and after the second;
    the last copy's w is never read, so only three words of it are left.
    WAITS: no
-   entry: q the rotation, b the vector; exit: the rotated vector */
+   entry: q the rotation, b the vector; exit: the rotated vector
+   Remaining difference: 9 words, order only: retail loads the last copy's three words in turn
+   before the first store; here z is loaded before y, and y only after x is stored. A
+   three-float copy gives the same words. */
 Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 Quat2 QuatRotateVector(const Quat2 *q, const Vec3b *b)
 {

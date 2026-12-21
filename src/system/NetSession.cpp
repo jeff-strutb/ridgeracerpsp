@@ -660,7 +660,9 @@ int CNetSession::ReleaseSemaphore(char tag)
    HOW: each bad state returns on its own, as in WithdrawJoinRequest; then the wait for the
    answer starts (30 s) and the host is selected with this console's member entry.
    WAITS: no
-   entry: r the host's record; exit: 1 asked, 0 not in a state to ask, or the library's error */
+   entry: r the host's record; exit: 1 asked, 0 not in a state to ask, or the library's error
+   Remaining difference: this and r have each other's saved register, and the address of
+   g_adhocControl is formed before the state >= 7 branch (one word more); retail forms it after. */
 int CNetSession::RequestJoin(Rec *r)
 {
     int ret;
@@ -1090,31 +1092,33 @@ int CNetSession::BroadcastSessionStatus()
    none).
    HOW: the record while members are taken, else no data; each arm makes its own call.
    WAITS: no
-   entry: none; exit: 1 set, 0 not listening, or the library's error */
+   entry: none; exit: 1 set, 0 not listening, or the library's error
+   Remaining difference: 5 words, the arms are the other way round: retail has the no-data arm
+   in line and both arguments of the record's call set before the branch. */
 int CNetSession::UpdateHelloData()
 {
     int r;
     if (state != 8)
         return 0;
-    if (accepting)
+    if (accepting) {
         r = sceNetAdhocMatchingSetHelloOpt(matching, sizeof self, &self);
-    else
-        r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
+        if (r < 0)
+            return r;
+        return 1;
+    }
+    r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
     if (r < 0)
         return r;
     return 1;
 }
 
 /* @draft 0x086c50 us _ZN11CNetSession21AnnounceSessionRecordEv
-   REMAINING DIFFERENCE: register choice only: retail puts the 5000000 constant in v1 and the recordThrottle load in v0.
-   Cause (sched1 + lreg dumps, 2026-11-16): sched1 puts the speculative `li 180` (insn 40, from the
-   else block) between the call and the recordThrottle load; update_equiv_regs then moves it back to its use,
-   so the load sits right after the call_value. local-alloc's INSN_SCHEDULING fake lifetime
-   (birth-2) then overlaps the call's v0 set, so the load gets v1. Retail must keep a
-   non-movable insn there (e.g. the 5000000 lui, insn 69); same mechanism as CarInitBlock
-   0x0bc714 and CamTV 0x0803e4 (pseudo born right after a call avoids v0).
    WHAT IT DOES: Updates the hello data and broadcasts the session record, at most once every
-   180 frames. */
+   180 frames.
+   Remaining difference: 7 words, registers only: retail has 5000000 in v1 and recordThrottle in
+   v0. Here the load comes right after the call in the first scheduling pass (the li 180 between
+   them is moved back to its use), so it avoids v0; retail keeps something between the two.
+   Setting the timer before the flag did not grade better. */
 int CNetSession::AnnounceSessionRecord()
 {
     UpdateHelloData();
@@ -1144,31 +1148,34 @@ int CNetSession::AnnounceSessionStatus()
 }
 
 /* @draft 0x086d0c us _ZN11CNetSession18ReceiveMemberTableEPcS0_j
-   REMAINING DIFFERENCE: register and scheduling differences around the length division and the table loop.
    WHAT IT DOES: A client takes the member table from its host: rebuilds its table from the
-   entries, takes its own number, and announces itself again if its entry differs. */
+   entries, takes its own number, and announces itself again if its entry differs.
+   HOW: only a whole number of entries, at most 8, from the host is taken; the other members
+   are marked absent and each entry that is not this console's goes into a free one.
+   WAITS: no
+   entry: from the sender's address, data and len the packet; exit: none
+   Remaining difference: 8 words: retail copies the count for the loop after the n == 0 branch,
+   here the copy is made before it, which also swaps the s2 and s3 saves. Counting up to n
+   does not turn into a down-counter (396 bytes). */
 void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
 {
-    unsigned int n;
-    int i;
-    Entry *e;
+    int n, i;
     if (mode == 0)
         return;
     if (!self.hostFlag)
         return;
     if (memcmp(from, self.mac, 6) != 0)
         return;
-    n = len / 40;
-    if ((len % 40 != 0) | (n > 8))
+    n = len / sizeof(Entry);
+    if ((len % sizeof(Entry) != 0) | (n > 8))
         return;
     for (i = 1; i < 8; i++)
         ent[i].present = 0;
-    if (n == 0)
-        return;
-    for (e = (Entry *)data; n; n--, e++) {
+    Entry *e = (Entry *)data;
+    for (int left = n; left; left--, e++) {
         if (memcmp(ent[0].mac, e->mac, 6) == 0) {
             ent[0].number = e->number;
-            if (memcmp(&ent[0], e, 40) != 0)
+            if (memcmp(&ent[0], e, sizeof(Entry)) != 0)
                 BroadcastMemberEntry();
         } else {
             Entry *f = FindFreeMember();
@@ -1466,26 +1473,36 @@ int CNetSession::WatchHost(bool quick)
 }
 
 /* @draft 0x0878b4 us _ZN11CNetSession18HandleJoinRequestsEv
-   REMAINING DIFFERENCE: block order of the accept and refuse paths differs. Retail's loop
-   giv is `this` itself (lb 506(s1), &req[i] = s0+488 / s1+488); here it is this+488. Indexing
-   req[i] directly (no q) was tried (nmQ): three givs, 71 words differ, reverted.
    WHAT IT DOES: The host's join requests: accepts the first one queued while listening with
    room, else refuses it; closes the session when the table is full and reopens it when
-   there is room again. */
+   there is room again.
+   HOW: one request a frame. A session not running, one that does not take members and a full
+   table each make their own refusal.
+   WAITS: no
+   entry: none; exit: 1
+   Remaining difference: the shared refusal comes before the accepting arm, retail has it last
+   (one word less, as the address set in FindFreeMember's branch slot serves both). */
 int CNetSession::HandleJoinRequests()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        Entry *q = &req[i];
-        if (q->present) {
-            if (running && accepting && FindFreeMember()) {
-                AcceptJoinRequest(&req[i]);
-                NumberMembers();
-                UpdateHelloData();
-                broadcastTimer = 0;
-                return 1;
+        if (req[i].present) {
+            if (running) {
+                if (accepting) {
+                    if (FindFreeMember()) {
+                        AcceptJoinRequest(&req[i]);
+                        NumberMembers();
+                        UpdateHelloData();
+                        broadcastTimer = 0;
+                    } else {
+                        RefuseJoinRequest(&req[i]);
+                    }
+                } else {
+                    RefuseJoinRequest(&req[i]);
+                }
+            } else {
+                RefuseJoinRequest(&req[i]);
             }
-            RefuseJoinRequest(q);
             return 1;
         }
     }
@@ -1550,7 +1567,9 @@ int CNetSession::StopTakingMembers(bool v)
    HOW: the flags are set in any state; the rest only while matching runs (states 2 to 8) and
    ad hoc networking is connected.
    WAITS: no
-   entry: none; exit: 0 not running, or the broadcast's result */
+   entry: none; exit: 0 not running, or the broadcast's result
+   Remaining difference: retail returns through a2 (here v0). Three separate returns give
+   retail's size with 8 words off: the result in a1 and the state < 9 flag in v0, for a2, a1. */
 int CNetSession::ResumeTakingMembers()
 {
     accepting = 1;
@@ -1608,12 +1627,12 @@ int CNetSession::Leave()
     return 1;
 }
 
-/* @draft 0x087d0c us _ZN11CNetSession12WaitForAdhocEv
+/* @implements 0x087d0c us _ZN11CNetSession12WaitForAdhocEv
    WHAT IT DOES: Waits for ad hoc networking to come up: starts matching once connected, and
    fails on the states that cannot lead there.
    HOW: once the scan is done (3) a host needs its group to be free and a client needs it to
    exist, else the session goes to state 11 or 12.
-   WAITS: its jump table lies in this file's, so it follows NetSessionFrame
+   WAITS: no
    entry: none; exit: 1, or StartMatching's result */
 int CNetSession::WaitForAdhoc()
 {
@@ -1693,7 +1712,7 @@ int CNetSession::WaitForJoinAnswer()
     return 1;
 }
 
-/* @draft 0x087f34 us NetSessionFrame
+/* @implements 0x087f34 us NetSessionFrame
    WHAT IT DOES: The session's frame: follows ad hoc networking (ending the session on a
    failure), takes every packet received, then runs the state's step.
    HOW: the idle and failed states are dealt with first, leaving (9) ahead of them; the
@@ -1707,8 +1726,10 @@ int CNetSession::NetSessionFrame()
     case 9:
         return Leave();
     case 10:
-        if (g_adhocControl.GetState() == 8 || g_adhocControl.GetState() == 11)
+        if (g_adhocControl.GetState() == 8 || g_adhocControl.GetState() == 11) {
             End();
+            return 1;
+        }
         return 1;
     case 0:
     case 11:
@@ -1720,9 +1741,15 @@ int CNetSession::NetSessionFrame()
         End();
         return 1;
     }
-    if ((g_adhocControl.GetState() == 11 && g_netSession.state != 10)
-        || (g_adhocControl.GetState() != 2 && g_adhocControl.GetState() != 3
-            && g_adhocControl.GetState() != 4 && g_adhocControl.GetState() != 5)) {
+    if (g_adhocControl.GetState() == 11) {
+        if (g_netSession.state != 10) {
+            End();
+            SetState(10);
+            return 1;
+        }
+    }
+    if (g_adhocControl.GetState() != 2 && g_adhocControl.GetState() != 3
+        && g_adhocControl.GetState() != 4 && g_adhocControl.GetState() != 5) {
         End();
         SetState(10);
         return 1;
