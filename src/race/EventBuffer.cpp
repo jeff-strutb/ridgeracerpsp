@@ -512,9 +512,8 @@ extern "C" void EventListReleaseBuffer(EventList *l, int i)
    WHAT IT DOES: Compacts the ring (moving live buffers over dead ones toward the head),
    advances the tail past dead buffers, then moves both cursors back over inactive events that
    are still in reach.
-   DIFFERS: retail keeps the compaction loop's index twice (s1 for the slot and the loop test,
-   s4 for the next step) and saves s8; ours keeps one, so the frame and every later register
-   choice differ. The control flow and the cursor scans agree. */
+   HOW: each ring walk steps into a second variable and copies it back, so the slot (used for
+   the buffer and the loop test) and the walk position are two registers. */
 extern "C" void EventListCompact(EventList *l, int len, int pos)
 {
     int i, j, k, cur, best, dist, d;
@@ -528,18 +527,18 @@ extern "C" void EventListCompact(EventList *l, int len, int pos)
         if (l->bufs[j].state == -1) {
             EventListReleaseBuffer(l, j);
             for (d = j; d != l->tail; ) {
-                k = d;
-                d = l->Prev(k);
-                s = &l->bufs[d];
+                k = l->Prev(d);
+                d = k;
+                s = &l->bufs[k];
                 if (s->state != -1) {
                     if (s->band)
                         s->band->buf = &l->bufs[j];
-                    l->bufs[j] = l->bufs[d];
-                    l->bufs[d].index = -1;
-                    EventListReleaseBuffer(l, d);
+                    l->bufs[j] = l->bufs[k];
+                    l->bufs[k].index = -1;
+                    EventListReleaseBuffer(l, k);
                     break;
                 }
-                EventListReleaseBuffer(l, d);
+                EventListReleaseBuffer(l, k);
             }
         }
     }
