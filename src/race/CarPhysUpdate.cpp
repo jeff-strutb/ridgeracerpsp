@@ -1,347 +1,614 @@
 /* Car physics object file (retail 0x0bd400 to 0x0be8b0, the object TU 226 and its gap TU 227):
-   the per frame car update over the four wheel records (368 bytes each, from +8064) and the
-   smoothing that follows it. The four empty stubs at 0x0be854 to 0x0be870 belong here too. */
+   the per frame update of the car's four wheels against the road and the push that keeps the
+   body from sinking through its suspension. The four empty stubs at 0x0be854 to 0x0be870
+   belong here too. */
 
-#define FR(p, o) (*(float *)((char *)(p) + (o)))
-#define WR(p, o) (*(int *)((char *)(p) + (o)))
+extern "C" {
+float sqrtf(float);
+float *WrapAngleSplitTurn(float *p); /* returns p (src/system/FastMath.c) */
+float Atan2Poly(float y, float x);
+float f_0fa7f0(float x);             /* x to the power 0.7 (src/sound/Pow07.c) */
+}
 
-static inline int fbits(float f)
+/* An angle, zero by default, wrapped by WrapAngleSplitTurn when made from a value. */
+union FloatBits {
+    float f;
+    int i;
+};
+struct Angle {
+    FloatBits v;
+    Angle() { v.f = 0.0f; }
+    Angle(float x)
+    {
+        v.f = x;
+        WrapAngleSplitTurn(&v.f);
+    }
+};
+
+void RotatePair(Angle a, float &x, float &y);
+
+/* Three angles and a pad word (CarInitBlock's Rot3). */
+struct Rot3 {
+    Angle a[3];
+    long w;
+    void Set(Angle x, Angle y, Angle z)
+    {
+        a[0] = x;
+        a[1] = y;
+        a[2] = z;
+        w = 0;
+    }
+};
+
+struct Vec4 {
+    float x, y, z, w;
+    void Set(float px, float py, float pz, float pw)
+    {
+        x = px;
+        y = py;
+        z = pz;
+        w = pw;
+    }
+    void SetDifference(const Vec4 &a, const Vec4 &b)
+    {
+        x = a.x - b.x;
+        y = a.y - b.y;
+        z = a.z - b.z;
+        w = 1.0f;
+    }
+    /* Between the car's axes and the course's: y and z change sign. */
+    void Flip()
+    {
+        y = -y;
+        z = -z;
+        w = 1.0f;
+    }
+    void Add(const Vec4 &v)
+    {
+        x += v.x;
+        y += v.y;
+        z += v.z;
+    }
+};
+
+/* The matrix classes of src/system/Matrix34.cpp and Matrix43p.cpp (the members used here). */
+struct Mat34 {
+    float m[3][4];
+    Mat34 &SetIdentity();
+    Mat34 &RotatePlane(Angle a, int i, int j);
+};
+struct Mat43p {
+    Mat34 rot;
+    Vec4 pos;
+    Mat43p &SetIdentity();
+};
+
+extern "C" {
+void Vec3SetTransformedPointMat43pWrap(Vec4 *d, const Mat43p *m, const Vec4 *v);
+Vec4 *Vec3TransformBankE100(Vec4 *d, const Mat34 *m, const Vec4 *v);
+Vec4 *Vec3TransformM100(Vec4 *d, const Mat34 *m, const Vec4 *v);
+Vec4 *Vec3CrossInl(Vec4 *d, const Vec4 *a, const Vec4 *b);
+Vec4 *Vec3NormalizeSelf(Vec4 *d);
+Vec4 *Vec3DivInl(Vec4 *d, const Vec4 *a, float s);
+Vec4 *Vec3ScaleInl(Vec4 *d, const Vec4 *a, float s);
+float Vec3LengthInl(const Vec4 *a);
+}
+
+/* A wheel's contact with the road. */
+struct Contact {
+    int touching;
+    int surface;           /* the surface kind under the wheel */
+    float radius;
+    int m12;
+};
+
+/* A wheel's suspension. Lengths are metres, up is positive for the travel. */
+struct Suspension {
+    Vec4 mount;            /* 0: the top of the travel, in the car's axes */
+    float maxTravel;       /* 16 */
+    float springRate;      /* 20 */
+    float bumpRate;        /* 24: damping while the travel grows */
+    float reboundRate;     /* 28: damping while it shrinks */
+    float invMass;         /* 32 */
+    float travel;          /* 36 */
+    float prevTravel;      /* 40 */
+    float travelRateStep;  /* 44: the change of travelRate since the last frame */
+    float travelRate;      /* 48: the travel's change per second */
+    float damping;         /* 52: the damper's force */
+    float accel;           /* 56 */
+    float speed;           /* 60 */
+    float clearance;       /* 64: the mount's height over the road, less the wheel's radius */
+    float gap;             /* 68: clearance plus the travel lost this frame */
+    float mountStep;       /* 72: how far the body moves the mount this frame */
+    float force;           /* 76: spring and damper together */
+    float spring;          /* 80: the spring's force */
+    float sinkStep;        /* 84 */
+    float sink;            /* 88: how far the road is above the mount, negative */
+    float m92;
+};
+
+/* One wheel's 368-byte record. */
+struct Wheel {
+    Vec4 pos;              /* 0 */
+    Vec4 m16;
+    Vec4 m32;
+    Rot3 m48;
+    Rot3 m64;
+    Vec4 m80;
+    Vec4 m96;
+    Vec4 load;             /* 112 */
+    Contact hit;           /* 128 */
+    Vec4 normal;           /* 144: the road's normal in the car's course axes */
+    Rot3 tilt;             /* 160: the road's pitch and roll against the car */
+    Vec4 m176[3];
+    Mat34 frame;           /* 224: the rotation by tilt */
+    Suspension susp;       /* 272 */
+};
+struct CarWheels {
+    Wheel wheel[4];
+};
+
+/* The car's physics record (+5792 of the car). */
+struct Phys {
+    Vec4 pos;              /* 0 */
+    Rot3 rot;              /* 16: pitch, heading, roll */
+    char p32[160];
+    Vec4 m192;
+    char p208[16];
+    Vec4 velocity;         /* 224 */
+    char p240[16];
+    Vec4 spin;             /* 256: the turning speed about each axis */
+    char p272[112];
+    Vec4 weight;           /* 384: down times 9.8 */
+    Vec4 down;             /* 400: straight down in the car's axes */
+    char p416[160];
+    Mat34 body;            /* 576 */
+    Mat34 upright;         /* 624: the pitch and roll only (built in RidgeCarBase) */
+    char p672[96];
+    Mat43p world;          /* 768: the car's rotation and position */
+    char p832[96];
+    Vec4 roadNormal;       /* 928: the normal of the plane under the wheels */
+    Rot3 roadTilt;         /* 944 */
+    char p960[56];
+    int sunkCount;         /* 1016: wheels past the end of their travel */
+    int touchCount;        /* 1020: wheels on the road */
+    char p1024[864];
+};
+
+struct Car {
+    char p0[2464];
+    float roadHeight[4];   /* 2464: the road under each wheel, in thousandths */
+    char p2480[144];
+    int roadSurface[4];    /* 2624 */
+    Vec4 roadNormal[4];    /* 2640 */
+    char p2704[3088];
+    Phys phys;             /* 5792 */
+    char p7680[384];
+    CarWheels wheels;      /* 8064 */
+    char p9536[360];
+    float m9896;
+    char p9900[32];
+    float timeScaleInv;    /* 9932 */
+    char p9936[8];
+    float frameTime;       /* 9944 */
+};
+
+/* The part of the global body record the wheel update works in (+576). */
+struct WheelWork {
+    char p0[48];
+    Vec4 normal;           /* 48 */
+    char p64[64];
+    Vec4 point;            /* 128: the wheel's mount in the course's axes */
+    char p144[28];
+    int surface;           /* 172 */
+    Vec4 corner[4];        /* 176: the points where the wheels meet the road */
+    Vec4 across03;         /* 240 */
+    Vec4 across12;         /* 256 */
+};
+
+/* The global body record. */
+struct Body {
+    char p0[48];
+    Vec4 tmp;              /* 48 */
+    Vec4 down;             /* 64 */
+    char p80[32];
+    Vec4 normal;           /* 112: the road's normal in the car's axes */
+    char p128[176];
+    Mat34 attitude;        /* 304 */
+    char p352[144];
+    float mountSpeed;      /* 496 */
+    float normalYZ;        /* 500 */
+    char p504[56];
+    float normalLength;    /* 560: length of the normal's y, z part */
+    char p564[12];
+    WheelWork work;        /* 576 */
+};
+extern Body *g_bodyRecord;
+
+/* The road row of each wheel (the rows are numbered from the other side). */
+extern const int g_wheelRoadRow[4];
+
+static inline float Min(float a, float b)
 {
-    union { float f; int i; } u;
-    u.f = f;
-    return u.i;
+    return a < b ? a : b;
+}
+static inline float Max(float a, float b)
+{
+    return b < a ? a : b;
 }
 
 extern "C" {
-void f_0a6d4c(void *out, void *a, void *b);
-void Vec3TransformM100(void *out, void *m, void *v);
-void Vec3NormalizeSelf(void *p);
-void f_09ff44(void *p);
-void f_0a082c(void *p, int bits, int a2, int a3);
-void WrapAngleSplitTurn(void *p);
-float f_09a9dc(float a, float b);
-void f_0fa7f0(float a);
-void Vec3CrossInl(void *p);
-void Vec3TransformBankE100(void *out, void *a, void *b);
-void f_0bd6b0(char *self, int i);
-void f_0bd400(char *self, int i);
-void f_0bdcb0(char *self);
-void f_09b394(int a, void *x, void *y);
-void f_0be470(char *self, const void *in, void *out, void *v3, float k);
-float Vec3LengthInl(void *v);
-void Vec3DivInl(void *d, void *a, float k);
-void Vec3ScaleInl(void *d, void *a, float k);
-void f_0a2db0(void *m, void *v);
+void CarWheelReadRoad(Car *car, int i);
+void CarWheelMoveSuspension(Car *car, int i);
+void CarLiftSunkWheels(Car *car);
+void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth);
 }
 
-extern "C" float sqrtf(float);
-
-extern char *D_2456d0;
-extern float D_1acc4c;
-extern float D_1acc50;
-extern float D_1acc54;
-extern float D_1acc58;
-extern float D_1acc5c;
-extern float D_1acc74;
-extern float D_1acc60;
-extern float D_1acc64;
-extern float D_1acc68;
-extern float D_1acc6c;
-extern float D_1acc70;
-extern int D_1ac834[];
-
-/* @draft 0x0bd400 us f_0bd400
-   WHAT IT DOES: refreshes one wheel record from the car's vector block and the global body
-   block, and copies the wheel's two vectors into the body block.
-   Remaining difference: 165 of 172 words differ, size 656 vs 688; the scheduling of the
-   loads and stores differs and the sqrt call path is not matched. */
-extern "C" void f_0bd400(char *self, int i)
+/* @draft 0x0bd400 us CarWheelReadRoad
+   WHAT IT DOES: reads the road under one wheel: the mount's height over it, the surface kind
+   and the normal, then the wheel's pitch and roll against the road and the rotation by them.
+   HOW: the road's height is in thousandths and counts down; its rows run right to left, so
+   the height comes through the row table; the normal's y and z change sign.
+   WAITS: no
+   entry: car, the wheel's index; exit: the wheel's contact, normal, tilt and frame set */
+extern "C" void CarWheelReadRoad(Car *car, int i)
 {
-    int vo[4];
-    int vp[4];
-    char *s5 = self + 8064 + i * 368;
-    char *s3 = s5 + 272;
-    f_0a6d4c(vo, self + 6560, s3);
-    char *s4 = D_2456d0;
-    char *a3 = s4 + 576;
-    WR(a3, 128) = vo[0];
-    WR(a3, 132) = vo[1];
-    WR(a3, 136) = vo[2];
-    WR(a3, 140) = vo[3];
-    char *t0 = self + D_1ac834[i] * 4;
-    int t2 = WR(self + i * 4, 2624);
-    float f0 = FR(s5, 136);
-    float f1 = D_1acc4c;
-    float f2 = FR(s4, 708);
-    f2 = f2 + f0;
-    FR(s4, 708) = f2;
-    f0 = FR(t0, 2464);
-    f0 = -f0;
-    f0 = f0 * f1;
-    f0 = f0 - f2;
-    FR(s3, 64) = f0;
-    WR(a3, 172) = t2;
-    char *s0 = self + i * 16;
-    float g3 = FR(s0, 2640);
-    float g2 = -FR(s0, 2648);
-    float g1 = -FR(s0, 2644);
-    WR(a3, 48) = fbits(g3);
-    WR(a3, 52) = fbits(g1);
-    WR(a3, 56) = fbits(g2);
-    WR(a3, 60) = fbits(D_1acc50);
-    WR(s5, 144) = fbits(g3);
-    WR(s5, 132) = t2;
-    char *t1 = s5 + 144;
-    WR(t1, 4) = WR(a3, 52);
-    WR(t1, 8) = WR(a3, 56);
-    WR(t1, 12) = WR(a3, 60);
-    Vec3TransformM100(vp, self + 6560, s4 + 624);
-    WR(s4, 112) = vp[0];
-    WR(s4, 116) = vp[1];
-    WR(s4, 120) = vp[2];
-    WR(s4, 124) = vp[3];
-    float len = sqrtf(FR(s4, 116) * FR(s4, 116) + FR(s4, 120) * FR(s4, 120));
-    FR(s4, 560) = len;
-    float a = f_09a9dc(FR(s4, 120), -FR(s4, 116));
-    char *q = s4 + 304;
-    float n = -a;
-    WrapAngleSplitTurn(&n);
-    WR(s5, 160) = fbits(n);
-    float c = f_09a9dc(FR(s4, 112), FR(s4, 560));
-    WrapAngleSplitTurn(&c);
-    WR(s5, 168) = fbits(c);
-    f_09ff44(q);
-    float e = -FR(s5, 160);
-    WrapAngleSplitTurn(&e);
-    f_0a082c(q, fbits(e), 1, 2);
-    float h = -FR(s5, 168);
-    WrapAngleSplitTurn(&h);
-    f_0a082c(q, fbits(h), 0, 1);
-    char *d = s5 + 224;
-    char *end = s4 + 352;
-    do {
-        WR(d, 0) = WR(q, 0);
-        WR(d, 4) = WR(q, 4);
-        WR(d, 8) = WR(q, 8);
-        WR(d, 12) = WR(q, 12);
-        q += 16;
-        d += 16;
-    } while (q != end);
+    Wheel *w = &car->wheels.wheel[i];
+    Suspension *s = &w->susp;
+    Contact *hit = &w->hit;
+    Vec4 v, r;
+
+    Vec3SetTransformedPointMat43pWrap(&v, &car->phys.world, &s->mount);
+    Body *g = g_bodyRecord;
+    WheelWork *k = &g->work;
+    k->point = v;
+    k->point.y += hit->radius;
+    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - k->point.y;
+    k->surface = car->roadSurface[i];
+    const Vec4 &n = car->roadNormal[i];
+    v.Set(n.x, -n.y, -n.z, 1.0f);
+    k->normal = v;
+    hit->surface = k->surface;
+    w->normal = k->normal;
+    Vec3TransformM100(&r, &car->phys.world.rot, &k->normal);
+    g->normal = r;
+    g->normalLength = sqrtf(g->normal.y * g->normal.y + g->normal.z * g->normal.z);
+    w->tilt.a[0] = Angle(-Atan2Poly(g->normal.z, -g->normal.y));
+    w->tilt.a[2] = Angle(Atan2Poly(g->normal.x, g->normalLength));
+    g->attitude.SetIdentity();
+    g->attitude.RotatePlane(Angle(-w->tilt.a[0].v.f), 1, 2);
+    g->attitude.RotatePlane(Angle(-w->tilt.a[2].v.f), 0, 1);
+    w->frame = g->attitude;
 }
 
-/* @draft 0x0bd6b0 us f_0bd6b0
-   WHAT IT DOES: updates one wheel record's slip and travel values from the wheel's
-   parameters, clamps them to the range from the record, and sets the record's flags.
-   Remaining difference: 108 of 116 words differ, size 396 vs 464; the tail after the second
-   clamp is missing part of the retail code. */
-extern "C" void f_0bd6b0(char *self, int i)
+/* @draft 0x0bd6b0 us CarWheelMoveSuspension
+   WHAT IT DOES: moves one wheel's suspension a frame: the last frame's force moves the
+   travel, which stays between zero and its limit and never lets the wheel pass the road (a
+   wheel held by the road touches it); a travel below zero is kept as the wheel's sink. Then
+   the travel's rate and the wheel's place in the car follow.
+   WAITS: no
+   entry: car, the wheel's index; exit: none */
+extern "C" void CarWheelMoveSuspension(Car *car, int i)
 {
-    char *r = self + 8064 + i * 368;
-    char *a2 = r + 272;
-    char *t0 = self + 5792;
-    float f1 = FR(a2, 32);
-    float f0 = FR(a2, 80) * f1;
-    float f3 = FR(a2, 36);
-    float f2 = FR(a2, 60);
-    FR(a2, 40) = f3;
-    f0 = -f0;
-    float f4 = FR(a2, 16);
-    FR(a2, 56) = f0;
-    f1 = FR(self, 9944);
-    f0 = f0 * f1;
-    f2 = f2 + f0;
-    FR(a2, 60) = f2;
-    f0 = FR(self, 9944);
-    f2 = f2 * f0;
-    f3 = f3 + f2;
-    FR(a2, 36) = f3;
-    if (!(f3 < f4)) {
-        f3 = f4;
-    }
-    FR(a2, 36) = f3;
-    if (!(0.0f < f3)) {
-        f3 = 0.0f;
-    }
-    float f5 = FR(a2, 64);
-    FR(a2, 36) = f3;
-    if (f5 < f3) {
-        FR(a2, 36) = f5;
-        WR(r, 128) = 1;
-        WR(t0, 1020) = WR(t0, 1020) + 1;
+    Phys *phys = &car->phys;
+    CarWheels *wheels = &car->wheels;
+    Suspension *s = &wheels->wheel[i].susp;
+    float clearance;
+    float maxTravel;
+
+    s->prevTravel = s->travel;
+    s->accel = -(s->spring * s->invMass);
+    s->speed += s->accel * car->frameTime;
+    s->travel += s->speed * car->frameTime;
+    maxTravel = s->maxTravel;
+    s->travel = Min(s->travel, maxTravel);
+    s->travel = Max(s->travel, 0.0f);
+    clearance = s->clearance;
+    if (clearance < s->travel) {
+        s->travel = clearance;
+        wheels->wheel[i].hit.touching = 1;
+        phys->touchCount++;
     } else {
-        WR(r, 128) = 0;
+        wheels->wheel[i].hit.touching = 0;
     }
-    WR(a2, 84) = 0;
-    f0 = FR(a2, 36);
-    WR(a2, 88) = 0;
-    if (!(f0 < f4)) {
-        f0 = f4;
+    s->sinkStep = 0.0f;
+    s->sink = 0.0f;
+    s->travel = Min(s->travel, maxTravel);
+    if (s->travel < 0.0f) {
+        s->sinkStep = s->sink = s->travel;
+        s->travel = 0.0f;
+        if (wheels->wheel[i].hit.touching != 0)
+            phys->sunkCount++;
     }
-    FR(a2, 36) = f0;
-    if (f0 < 0.0f) {
-        FR(a2, 88) = f0;
-        FR(a2, 36) = 0.0f;
-        int rr = WR(r, 128);
-        FR(a2, 84) = f0;
-        if (rr != 0) {
-            WR(t0, 1016) = WR(t0, 1016) + 1;
-        }
-    }
-    float f6 = FR(a2, 40);
-    f4 = FR(a2, 36);
-    f0 = FR(a2, 72);
-    f2 = 0.0f;
-    f1 = f6 - f4;
-    f1 = f5 + f1;
-    FR(a2, 68) = f1;
-    if (0.0f <= f0) {
-        if (f4 < f6) {
-            f1 = f6;
-        } else {
-            f1 = f4;
-        }
-        FR(a2, 40) = f1;
-        f6 = f1;
-    }
-    f1 = f4 - f6;
-    f0 = D_1acc54;
-    f2 = FR(a2, 48);
-    f1 = f1 / f0;
-    f3 = FR(a2, 0);
-    f2 = f1 - f2;
-    FR(a2, 48) = f1;
-    FR(a2, 44) = f2;
-    WR(r, 0) = fbits(f3);
-    f1 = FR(a2, 36);
-    f0 = FR(a2, 4);
-    f0 = f0 + f1;
-    WR(r, 4) = fbits(f0);
-    f1 = FR(a2, 8);
-    WR(r, 8) = fbits(f1);
+    s->gap = clearance + (s->prevTravel - s->travel);
+    if (0.0f <= s->mountStep)
+        s->prevTravel = Max(s->prevTravel, s->travel);
+    float rate = (s->travel - s->prevTravel) / 0.016666668f;
+    s->travelRateStep = rate - s->travelRate;
+    s->travelRate = rate;
+    Wheel *w = &wheels->wheel[i];
+    w->pos.x = s->mount.x;
+    w->pos.y = s->mount.y + s->travel;
+    w->pos.z = s->mount.z;
 }
 
-/* @draft 0x0bd880 us f_0bd880
-   WHAT IT DOES: runs the four wheel updates, the per wheel smoothing and the body
-   bookkeeping, then the second pass that copies the wheel vectors into the body.
-   Remaining difference: 200 of 215 words differ, size 824 vs 860; the call order near the
-   end is wrong (retail calls Vec3CrossInl where the source calls Vec3NormalizeSelf, and Vec3NormalizeSelf where
-   it calls f_0a082c). Also the tail after Vec3TransformBankE100 is written from the listing, not checked. */
-extern "C" void f_0bd880(char *self)
+/* @draft 0x0bd880 us CarUpdateWheels
+   WHAT IT DOES: updates the car's four wheels for a frame: the road under each, the
+   suspension with the body's own movement at the mount, the push for wheels that sank; then
+   the plane through the four road points gives the road's normal in the car's upright axes
+   and its pitch and roll.
+   HOW: the normal is the cross product of the two diagonals of the wheel rectangle.
+   WAITS: no
+   entry: car; exit: none */
+extern "C" void CarUpdateWheels(Car *car)
 {
-    char *s5 = self + 8064;
-    char *s4 = self + 5792;
-    char *s6 = D_2456d0;
-    char *s3 = s6 + 576;
-    WR(s4, 1016) = 0;
-    WR(s4, 1020) = 0;
-    for (int i = 0; i < 4; i++) {
-        f_0bd400(self, i);
+    CarWheels *wheels = &car->wheels;
+    Phys *phys = &car->phys;
+    Body *g = g_bodyRecord;
+    WheelWork *k = &g->work;
+    Vec4 v;
+    int i;
+
+    phys->sunkCount = 0;
+    phys->touchCount = 0;
+    for (i = 0; i < 4; i++)
+        CarWheelReadRoad(car, i);
+    for (i = 0; i < 4; i++) {
+        Suspension *s = &wheels->wheel[i].susp;
+        g->mountSpeed = phys->velocity.y + phys->spin.x * s->mount.z - s->mount.x * phys->spin.z;
+        s->mountStep = g->mountSpeed * car->frameTime;
+        CarWheelMoveSuspension(car, i);
     }
-    char *s0 = s5;
-    for (int i = 0; i < 4; i++) {
-        float f1 = FR(s4, 256);
-        float f3 = FR(s0, 280);
-        float f0 = FR(s4, 228);
-        float f2 = FR(s0, 272);
-        float f4 = FR(s4, 264);
-        f1 = f1 * f3;
-        f0 = f0 + f1;
-        f2 = f2 * f4;
-        f0 = f0 - f2;
-        FR(s6, 496) = f0;
-        f1 = FR(self, 9944);
-        f0 = f0 * f1;
-        FR(s0, 344) = f0;
-        f_0bd6b0(self, i);
-        s0 += 368;
+    CarLiftSunkWheels(car);
+    for (i = 0; i < 4; i++) {
+        k->corner[i] = wheels->wheel[i].susp.mount;
+        k->corner[i].y = -wheels->wheel[i].susp.clearance;
     }
-    f_0bdcb0(self);
-    char *a0 = s3;
-    char *a1 = s5;
-    for (int i = 3; i >= 0; i--) {
-        WR(a0, 176) = WR(a1, 272);
-        WR(a0, 180) = WR(a1, 276);
-        WR(a0, 184) = WR(a1, 280);
-        WR(a0, 188) = WR(a1, 284);
-        FR(a0, 180) = -FR(a1, 336);
-        a0 += 16;
-        a1 += 368;
-    }
-    float f2 = FR(s3, 176);
-    float f0 = FR(s3, 224);
-    char *v0 = s3 + 224;
-    float f4 = FR(v0, 8);
-    f0 = f0 - f2;
-    float f1 = FR(v0, 4);
-    f2 = FR(s3, 180);
-    float f3 = FR(s3, 184);
-    float sp[4];
-    sp[0] = f0;
-    f1 = f1 - f2;
-    f4 = f4 - f3;
-    float f5 = D_1acc58;
-    sp[1] = f1;
-    sp[3] = f5;
-    sp[2] = f4;
-    WR(s3, 240) = fbits(sp[0]);
-    WR(s3, 244) = fbits(sp[1]);
-    f2 = FR(s3, 208);
-    f0 = FR(s3, 192);
-    WR(s3, 248) = fbits(sp[2]);
-    f2 = f2 - f0;
-    f4 = FR(s3, 196);
-    f3 = FR(s3, 200);
-    WR(s3, 252) = fbits(sp[3]);
-    f1 = FR(s3, 216);
-    f0 = FR(s3, 212);
-    sp[0] = f2;
-    f1 = f1 - f3;
-    f0 = f0 - f4;
-    sp[3] = f5;
-    sp[2] = f1;
-    sp[1] = f0;
-    WR(s3, 256) = fbits(sp[0]);
-    WR(s3, 260) = fbits(sp[1]);
-    WR(s3, 264) = fbits(sp[2]);
-    WR(s3, 268) = fbits(sp[3]);
-    Vec3CrossInl(sp);
-    char *s2 = s3 + 48;
-    WR(s3, 48) = fbits(sp[0]);
-    WR(s3, 52) = fbits(sp[1]);
-    WR(s3, 56) = fbits(sp[2]);
-    WR(s3, 60) = fbits(sp[3]);
-    Vec3NormalizeSelf(s2);
-    f_09ff44(s0 = s6 + 304);
-    f_0a082c(s0, WR(s4, 24), 0, 1);
-    f_0a082c(s0, WR(s4, 16), 1, 2);
-    Vec3TransformBankE100(sp, s0, s2);
-    WR(s4, 936) = WR(sp, 8);
-    WR(s4, 940) = WR(sp, 12);
-    WR(s4, 932) = WR(sp, 4);
-    WR(s4, 928) = WR(sp, 0);
-    Vec3NormalizeSelf(s4 + 928);
-    float z0 = 0.0f;
-    WR(sp, 0) = fbits(z0);
-    WrapAngleSplitTurn(&z0);
-    float z1 = 0.0f;
-    WrapAngleSplitTurn(&z1);
-    float z2 = 0.0f;
-    WrapAngleSplitTurn(&z2);
-    WR(s4, 944) = fbits(z0);
-    WR(s4 + 944, 12) = 0;
-    WR(s4 + 944, 4) = fbits(z1);
-    WR(s4 + 944, 8) = fbits(z2);
-    float a = f_09a9dc(FR(s4, 932), -FR(s4, 936));
-    a = -a;
-    float b = a;
-    WrapAngleSplitTurn(&b);
-    float q = sqrtf(FR(s4, 932) * FR(s4, 932) + FR(s4, 936) * FR(s4, 936));
-    FR(s4, 500) = q;
-    float c = f_09a9dc(FR(s4, 928), q);
-    c = -c;
-    WrapAngleSplitTurn(&c);
-    WR(s4, 952) = fbits(c);
+    v.SetDifference(k->corner[3], k->corner[0]);
+    k->across03 = v;
+    v.SetDifference(k->corner[2], k->corner[1]);
+    k->across12 = v;
+    Vec3CrossInl(&v, &k->across12, &k->across03);
+    k->normal = v;
+    Vec3NormalizeSelf(&k->normal);
+    g->attitude.SetIdentity();
+    g->attitude.RotatePlane(phys->rot.a[2], 0, 1);
+    g->attitude.RotatePlane(phys->rot.a[0], 1, 2);
+    Vec3TransformBankE100(&v, &g->attitude, &k->normal);
+    phys->roadNormal = v;
+    Vec3NormalizeSelf(&phys->roadNormal);
+    phys->roadTilt.Set(Angle(0.0f), Angle(0.0f), Angle(0.0f));
+    phys->roadTilt.a[0] = Angle(-Atan2Poly(phys->roadNormal.z, -phys->roadNormal.y));
+    g->normalYZ = sqrtf(phys->roadNormal.y * phys->roadNormal.y +
+                        phys->roadNormal.z * phys->roadNormal.z);
+    phys->roadTilt.a[2] = Angle(Atan2Poly(phys->roadNormal.x, g->normalYZ));
 }
+
+/* @draft 0x0bdbdc us CarWheelsSetSpringForce
+   WHAT IT DOES: works out each wheel's suspension force from its travel: the spring's pull
+   towards the full travel, plus the damper's, which has one rate while the travel grows and
+   another while it shrinks. A wheel on the road passes the force to its load.
+   The travel's rate over 0.3 also goes to the 0.7 power, whose result is not used.
+   Remaining difference: retail also saves f22, which no instruction uses (a pseudo given f22
+   whose uses were removed after allocation; not found), and holds +296 in f1, +320 in f0. */
+extern "C" void CarWheelsSetSpringForce(Car *car)
+{
+    Wheel *w = car->wheels.wheel;
+    int n = 3;
+    do {
+        Suspension *s = &w->susp;
+        float rate = s->travelRate;
+        float level = rate / 0.3f;
+        s->force = -(s->springRate * (s->maxTravel - s->travel));
+        if (0.0f < rate) {
+            f_0fa7f0(level);
+            s->damping = s->bumpRate * s->travelRate;
+        } else {
+            f_0fa7f0(-level);
+            s->damping = s->reboundRate * s->travelRate;
+        }
+        int touching = w->hit.touching;
+        n--;
+        s->spring = s->force;
+        s->force = s->force + s->damping;
+        if (touching != 0)
+            w->load.y = s->force;
+        w++;
+    } while (n >= 0);
+}
+
+/* @draft 0x0bdcb0 us CarLiftSunkWheels
+   WHAT IT DOES: lifts the car when wheels sank past the end of their travel. The sunk wheels
+   are sorted deepest first. The depth all of three or more share, or two on one diagonal, is
+   a plain lift; the rest is taken out by turning the car, first about the line through the
+   two deepest wheels and then about the deepest one, most of it as a turn and the last fifth
+   as a lift. The turns change the body's angles and turning speed; after a second turn, or a
+   lift, the body's place moves too and its force upwards is limited. Then the body matrix
+   and the straight down vector in the car's axes are rebuilt.
+   HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
+   WAITS: no
+   entry: car; exit: none */
+extern "C" void CarLiftSunkWheels(Car *car)
+{
+    float share = 0.8f;
+    Phys *phys = &car->phys;
+    CarWheels *wheels = &car->wheels;
+    Body *g = g_bodyRecord;
+    float depth[4];
+    int index[4];
+    Vec4 lift, turn, spin, spinSum, at, axis, r;
+    Mat34 m;
+    int turns = 0;
+    int lifted = 0;
+    int count = 0;
+    float wheelBase = wheels->wheel[0].susp.mount.z - wheels->wheel[2].susp.mount.z;
+    float most;
+    int i, j;
+
+    for (i = 0; i < 4; i++) {
+        if (wheels->wheel[i].susp.sink < 0.0f) {
+            depth[count] = wheels->wheel[i].susp.sink;
+            index[count] = i;
+            count++;
+        }
+    }
+    if (count == 0)
+        return;
+    for (i = count; i >= 2; i--) {
+        for (j = 1; j < i; j++) {
+            if (depth[j - 1] > depth[j]) {
+                float d = depth[j];
+                int x = index[j];
+                depth[j] = depth[j - 1];
+                depth[j - 1] = d;
+                index[j] = index[j - 1];
+                index[j - 1] = x;
+            }
+        }
+    }
+    lift.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    spinSum.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    turn.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    if (count >= 3) {
+        turns = 1;
+        lifted = 1;
+        lift.y = depth[2];
+        depth[1] -= depth[2];
+        depth[0] -= depth[2];
+    }
+    if (count >= 2) {
+        if (index[0] + index[1] == 3) {
+            turns = 1;
+            lifted = 1;
+            lift.y += depth[1];
+            depth[0] -= depth[1];
+        } else {
+            /* The point of the line through both wheels nearest to the car's middle. */
+            at = wheels->wheel[index[0]].susp.mount;
+            at.Flip();
+            axis = wheels->wheel[index[1]].susp.mount;
+            axis.Flip();
+            axis.SetDifference(axis, at);
+            Vec3DivInl(&r, &axis, Vec3LengthInl(&axis));
+            axis = r;
+            Vec3ScaleInl(&r, &axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z);
+            at.Add(r);
+            at.Flip();
+            most = Max(depth[1], -wheelBase * 0.25f);
+            lift.y += most * (1.0f - share);
+            spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
+            CarPushWheelOut(car, at, &turn, &spin, most * share);
+            phys->spin.x += spin.x;
+            phys->spin.z += spin.z;
+            spinSum.Add(spin);
+            depth[0] -= depth[1];
+        }
+    }
+    turns++;
+    at = wheels->wheel[index[0]].susp.mount;
+    spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
+    most = Max(depth[0], -wheelBase * 0.25f);
+    lift.y += most * (1.0f - share);
+    CarPushWheelOut(car, at, &turn, &spin, most * share);
+    phys->rot.a[0].v.f += turn.x;
+    phys->spin.x += spin.x;
+    phys->spin.z += spin.z;
+    spinSum.Add(spin);
+    WrapAngleSplitTurn(&phys->rot.a[0].v.f);
+    phys->rot.a[2].v.f += turn.z;
+    WrapAngleSplitTurn(&phys->rot.a[2].v.f);
+    if (turns == 2) {
+        Vec3TransformBankE100(&r, &phys->body, &lift);
+        lift = r;
+        phys->pos.Add(lift);
+        if (lifted) {
+            float limit = car->m9896 * 0.06f * car->timeScaleInv;
+            if (limit < phys->m192.y)
+                phys->m192.y = limit;
+        }
+    }
+    phys->world.SetIdentity();
+    m.SetIdentity();
+    m.RotatePlane(Angle(-phys->rot.a[2].v.f), 0, 1);
+    m.RotatePlane(Angle(-phys->rot.a[0].v.f), 1, 2);
+    m.RotatePlane(Angle(-phys->rot.a[1].v.f), 2, 0);
+    phys->world.rot = m;
+    phys->world.pos = phys->pos;
+    g->tmp.Set(0.0f, 1.0f, 0.0f, 1.0f);
+    Vec3TransformM100(&r, &phys->world.rot, &g->tmp);
+    g->down = r;
+    Vec3ScaleInl(&r, &g->down, 9.8f);
+    phys->weight = r;
+    phys->down = g->down;
+}
+
+/* @draft 0x0be470 us CarPushWheelOut
+   WHAT IT DOES: works out the turn that lifts a point of the car by a depth: the lever is the
+   point in the upright axes, the turn is about the level axis square to it, by the angle of
+   the depth over the lever's length. The turning speed about that axis is stopped when it
+   works against the lift and dropped to nothing when it helps. Both results are turned back
+   to the car's axes.
+   HOW: the point is passed by value; m is the heading of the lever.
+   WAITS: no
+   entry: car, the point, the turn so far and the turning speed (both replaced), the depth */
+extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float depth)
+{
+    Phys *phys = &car->phys;
+    Vec4 arm, lever, old, stop, push;
+    Mat34 m;
+    Vec4 r, q;
+
+    m.SetIdentity();
+    push.Set(0.0f, depth, 0.0f, 1.0f);
+    Vec3TransformBankE100(&r, &phys->upright, &at);
+    arm = r;
+    Vec3TransformM100(&r, &phys->body, spin);
+    lever = arm;
+    lever.Flip();
+    old = r;
+    float heading = -Atan2Poly(lever.x, lever.z);
+    RotatePair(Angle(heading), lever.z, lever.x);
+    m.RotatePlane(Angle(heading), 2, 0);
+    old.Flip();
+    Vec3TransformBankE100(&r, &m, &old);
+    stop = r;
+    if (0.0f < stop.x) {
+        stop.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    } else {
+        stop.x = -stop.x;
+        stop.y = 0.0f;
+        stop.z = 0.0f;
+        Vec3TransformM100(&r, &m, &stop);
+        stop = r;
+        stop.Flip();
+        Vec3TransformBankE100(&r, &phys->body, &stop);
+        stop = r;
+    }
+    *spin = stop;
+    float angle = Atan2Poly(depth, lever.z);
+    Vec3TransformM100(&q, &phys->body, turn);
+    r = q;
+    r.Flip();
+    Vec3TransformBankE100(&q, &m, &r);
+    r = q;
+    r.x -= angle;
+    Vec3TransformM100(&q, &m, &r);
+    r = q;
+    r.Flip();
+    Vec3TransformBankE100(&q, &phys->body, &r);
+    *turn = q;
+}
+
+/* The record offsets the listings use. */
+#define OFS(t, m) ((unsigned)&((t *)16)->m - 16)
+typedef char check_wheel[sizeof(Wheel) == 368 && OFS(Wheel, susp) == 272 && OFS(Wheel, tilt) == 160 ? 1 : -1];
+typedef char check_phys[OFS(Phys, m192) == 192 && OFS(Phys, spin) == 256 && OFS(Phys, weight) == 384 &&
+    OFS(Phys, body) == 576 && OFS(Phys, world) == 768 && OFS(Phys, roadNormal) == 928 &&
+    OFS(Phys, sunkCount) == 1016 && sizeof(Phys) == 1888 ? 1 : -1];
+typedef char check_car[OFS(Car, roadSurface) == 2624 && OFS(Car, phys) == 5792 && OFS(Car, wheels) == 8064 &&
+    OFS(Car, m9896) == 9896 && OFS(Car, timeScaleInv) == 9932 && OFS(Car, frameTime) == 9944 ? 1 : -1];
+typedef char check_body[OFS(Body, attitude) == 304 && OFS(Body, mountSpeed) == 496 &&
+    OFS(Body, normalLength) == 560 && OFS(Body, work.corner) == 752 && OFS(Body, work.across12) == 832 ? 1 : -1];
 
 /* @implements 0x0be854 us f_0be854
    WHAT IT DOES: empty stub. */
@@ -365,523 +632,4 @@ extern "C" void f_0be864(void *p)
    WHAT IT DOES: empty stub. */
 extern "C" void f_0be86c(void *p)
 {
-}
-
-/* @draft 0x0bdbdc us f_0bdbdc
-   WHAT IT DOES: for each of the four wheel records (from +8064, 368 bytes apart, lowest index
-   first) it works out a slip value from the record's two travel values, passes the scaled
-   slip to f_0fa7f0 with its sign taken from the scaled value, and stores the sum of the two
-   results back into the record.
-   The else arm reads +300 (not +296); each arm stores +324 itself (cross-jumping merges the
-   tails, so the join reloads +324 as retail does); 0.3 is a literal (hoisted into f21).
-   Remaining difference: retail also saves f22, which no instruction uses (a pseudo given f22
-   whose uses were removed after allocation; not found), and holds +296 in f1, +320 in f0. */
-extern "C" void f_0bdbdc(char *car)
-{
-    char *s0 = car + 8064;
-    int s1 = 3;
-    do {
-        float x = FR(s0, 320);
-        float q = x / 0.3f;
-        FR(s0, 348) = -(FR(s0, 292) * (FR(s0, 288) - FR(s0, 308)));
-        if (0.0f < x) {
-            f_0fa7f0(q);
-            FR(s0, 324) = FR(s0, 296) * FR(s0, 320);
-        } else {
-            f_0fa7f0(-q);
-            FR(s0, 324) = FR(s0, 300) * FR(s0, 320);
-        }
-        int v = WR(s0, 128);
-        s1--;
-        FR(s0, 352) = FR(s0, 348);
-        FR(s0, 348) = FR(s0, 348) + FR(s0, 324);
-        if (v != 0) {
-            FR(s0, 116) = FR(s0, 348);
-        }
-        s0 += 368;
-    } while (s1 >= 0);
-}
-
-static inline void copy16p(char *d, const char *s)
-{
-    WR(d, 0) = WR(s, 0);
-    WR(d, 4) = WR(s, 4);
-    WR(d, 8) = WR(s, 8);
-    WR(d, 12) = WR(s, 12);
-}
-
-/* @draft 0x0be470 us f_0be470
-   WHAT IT DOES: transforms the input vector through the car's matrices (Vec3TransformBankE100 and Vec3TransformM100
-   against the blocks at +6416, +6368 and +576), takes the angle of one component against the
-   float argument and writes a 16 byte vector to the output; the sign of the first component
-   selects one of two transform chains.
-   Remaining difference: not yet compared against retail. */
-extern "C" void f_0be470(char *self, const void *in, void *out, void *v3, float k)
-{
-    char sp[256];
-    char *s1 = sp + 96;
-    char *s4 = sp + 144;
-    char *s7 = sp + 64;
-    char *s0 = sp + 160;
-    char *s2 = self + 6368;
-    WR(sp, 0) = WR(in, 0);
-    WR(sp, 4) = WR(in, 4);
-    WR(sp, 8) = WR(in, 8);
-    WR(sp, 12) = WR(in, 12);
-    f_09ff44(s1);
-    FR(sp, 80) = 0.0f;
-    FR(sp, 84) = k;
-    FR(sp, 88) = 0.0f;
-    FR(sp, 92) = D_1acc74;
-    Vec3TransformBankE100(s4, self + 6416, sp);
-    copy16p(sp + 16, s4);
-    Vec3TransformM100(s4, s2, v3);
-    WR(sp, 32) = WR(sp, 16);
-    WR(sp, 36) = WR(sp, 20);
-    WR(sp, 40) = WR(sp, 24);
-    FR(sp, 44) = D_1acc74;
-    FR(sp, 36) = -FR(sp, 36);
-    FR(sp, 40) = -FR(sp, 40);
-    copy16p(sp + 48, s4);
-    float r1 = f_09a9dc(FR(sp, 32), FR(sp, 40));
-    float n1 = -r1;
-    FR(sp, 176) = n1;
-    WrapAngleSplitTurn(sp + 176);
-    f_09b394(WR(sp, 176), sp + 40, sp + 32);
-    FR(sp, 180) = n1;
-    WrapAngleSplitTurn(sp + 180);
-    f_0a082c(s1, WR(sp, 180), 2, 0);
-    FR(sp, 52) = -FR(sp, 52);
-    FR(sp, 56) = -FR(sp, 56);
-    FR(sp, 60) = D_1acc74;
-    Vec3TransformBankE100(s4, s1, sp + 48);
-    copy16p(sp + 64, s4);
-    if (0.0f < FR(sp, 64)) {
-        FR(sp, 76) = 0.0f;
-        FR(sp, 64) = 0.0f;
-        FR(sp, 68) = 0.0f;
-        FR(sp, 72) = 0.0f;
-    } else {
-        FR(sp, 64) = -FR(sp, 64);
-        FR(sp, 72) = 0.0f;
-        FR(sp, 68) = 0.0f;
-        Vec3TransformM100(s4, s1, s7);
-        WR(sp, 68) = WR(sp, 148);
-        WR(sp, 64) = WR(sp, 144);
-        WR(sp, 72) = WR(sp, 152);
-        FR(sp, 76) = D_1acc74;
-        FR(sp, 68) = -FR(sp, 68);
-        FR(sp, 72) = -FR(sp, 72);
-        Vec3TransformBankE100(s4, s2, s7);
-        copy16p(sp + 64, s4);
-    }
-    WR(v3, 12) = WR(sp, 76);
-    WR(v3, 0) = WR(sp, 64);
-    WR(v3, 4) = WR(sp, 68);
-    WR(v3, 8) = WR(sp, 72);
-    char *m576 = self + 576;
-    float r2 = f_09a9dc(k, FR(sp, 40));
-    Vec3TransformM100(s0, m576, out);
-    WR(sp, 148) = WR(sp, 164);
-    FR(sp, 156) = D_1acc74;
-    WR(sp, 152) = WR(sp, 168);
-    FR(sp, 148) = -FR(sp, 148);
-    FR(sp, 152) = -FR(sp, 152);
-    WR(sp, 144) = WR(sp, 160);
-    Vec3TransformBankE100(s0, s1, s4);
-    WR(sp, 144) = WR(sp, 160);
-    WR(sp, 156) = WR(sp, 172);
-    FR(sp, 144) = FR(sp, 144) - r2;
-    WR(sp, 148) = WR(sp, 164);
-    WR(sp, 152) = WR(sp, 168);
-    Vec3TransformM100(s0, s1, s4);
-    WR(sp, 148) = WR(sp, 164);
-    WR(sp, 144) = WR(sp, 160);
-    WR(sp, 152) = WR(sp, 168);
-    FR(sp, 148) = -FR(sp, 148);
-    FR(sp, 156) = D_1acc74;
-    FR(sp, 152) = -FR(sp, 152);
-    Vec3TransformBankE100(s0, m576, s4);
-    WR(out, 12) = WR(sp, 172);
-    WR(out, 0) = WR(sp, 160);
-    WR(out, 4) = WR(sp, 164);
-    WR(out, 8) = WR(sp, 168);
-}
-
-/* @draft 0x0bdcb0 us f_0bdcb0
-   WHAT IT DOES: lists the wheel records whose first value is negative, sorts that list, runs the
-   correction chain on the two worst wheels (f_0be470 and the matrix helpers) and writes the
-   results back into the car block and the global block D_2456d0.
-   Remaining difference: transcribed block by block from the listing (labels keep retail's
-   branch structure); not yet compared against retail. */
-extern "C" void f_0bdcb0(char *self)
-{
-    char sp[272];
-    char *s2 = self + 5792;
-    char *s3 = self + 8064;
-    char *s4 = D_2456d0;
-    char *s0;
-    char *s7;
-    char *s8;
-    char *s3b;
-    char *v0;
-    char *v1;
-    char *a2p;
-    char *a2q;
-    char *p;
-    char *v;
-    char *a0p;
-    int s5 = 0;
-    int s6 = 0;
-    int a3 = 0;
-    int a2 = 0;
-    int n;
-    int a1;
-    int idx0;
-    int idx1;
-    int x;
-    float f22 = D_1acc60;
-    float f3 = FR(self, 8344) - FR(self, 9080);
-    float f20;
-    float f21;
-    float f0;
-    float f1;
-    float f2;
-    float f4;
-    float f5;
-    float f6;
-    float f7;
-    float f12;
-    float g0;
-    float g1;
-    float r;
-
-    p = sp;
-    v = self + 8424;
-    do {
-        if (FR(v, 0) < 0.0f) {
-            FR(p, 0) = FR(v, 0);
-            WR(p, 16) = a2;
-            a3++;
-            p += 4;
-        }
-        v += 368;
-        a2++;
-    } while (a2 < 4);
-    if (a3 == 0) {
-        return;
-    }
-    if (a3 >= 2) {
-        n = a3;
-        do {
-            a1 = 1;
-            if (1 < n) {
-                a0p = sp + 4;
-                a1 = n - 1;
-                do {
-                    g0 = FR(a0p, -4);
-                    g1 = FR(a0p, 0);
-                    a1--;
-                    if (g1 < g0) {
-                        FR(a0p, 0) = g0;
-                        FR(a0p, -4) = g1;
-                        x = WR(a0p, 16);
-                        WR(a0p, 16) = WR(a0p, 12);
-                        WR(a0p, 12) = x;
-                    }
-                    a0p += 4;
-                } while (a1 != 0);
-            }
-            n--;
-        } while (n >= 2);
-    }
-    f21 = -f3;
-    WR(sp, 32) = 0;
-    WR(sp, 36) = 0;
-    WR(sp, 40) = 0;
-    WR(sp, 44) = 0;
-    WR(sp, 80) = 0;
-    WR(sp, 84) = 0;
-    WR(sp, 88) = 0;
-    WR(sp, 92) = 0;
-    WR(sp, 48) = 0;
-    WR(sp, 52) = 0;
-    WR(sp, 56) = 0;
-    WR(sp, 60) = 0;
-    if (a3 >= 3) {
-        FR(sp, 36) = FR(sp, 8);
-        f2 = FR(sp, 4) - FR(sp, 8);
-        f1 = FR(sp, 0) - FR(sp, 8);
-        s5 = 1;
-        s6 = 1;
-        FR(sp, 4) = f2;
-        FR(sp, 0) = f1;
-    }
-    if (a3 < 2) {
-        goto L45c;
-    }
-    idx0 = WR(sp, 16);
-    idx1 = WR(sp, 20);
-    if (idx0 + idx1 == 3) {
-        goto L424;
-    }
-
-    /* E path: wheel vectors through Vec3LengthInl and the two helpers, then the first compare. */
-    f20 = D_1acc64;
-    s0 = sp + 112;
-    v0 = s3 + idx0 * 368;
-    WR(sp, 96) = WR(v0, 272);
-    a2p = v0 + 272;
-    v1 = s3 + idx1 * 368;
-    WR(sp, 100) = WR(a2p, 4);
-    WR(sp, 104) = WR(a2p, 8);
-    FR(sp, 108) = f20;
-    a2q = v1 + 272;
-    f2 = -FR(sp, 100);
-    FR(sp, 100) = f2;
-    f3 = -FR(sp, 104);
-    FR(sp, 104) = f3;
-    f1 = FR(sp, 96);
-    WR(sp, 112) = WR(v1, 272);
-    WR(sp, 116) = WR(a2q, 4);
-    f0 = FR(sp, 112) - f1;
-    FR(sp, 112) = f0;
-    WR(sp, 120) = WR(a2q, 8);
-    f1 = -FR(sp, 116) - f2;
-    FR(sp, 116) = f1;
-    FR(sp, 124) = f20;
-    f0 = -FR(sp, 120) - f3;
-    FR(sp, 120) = f0;
-    r = Vec3LengthInl(s0);
-    Vec3DivInl(sp + 128, s0, r);
-    WR(sp, 112) = WR(sp, 128);
-    f12 = -FR(sp, 96);
-    WR(sp, 116) = WR(sp, 132);
-    f1 = FR(sp, 112);
-    f12 = f12 * f1;
-    WR(sp, 120) = WR(sp, 136);
-    f0 = FR(sp, 100);
-    f1 = FR(sp, 116);
-    f0 = f0 * f1;
-    f12 = f12 - f0;
-    WR(sp, 124) = WR(sp, 140);
-    f1 = FR(sp, 104);
-    f0 = FR(sp, 120);
-    f1 = f1 * f0;
-    f12 = f12 - f1;
-    Vec3ScaleInl(sp + 128, sp + 112, f12);
-    f3 = FR(sp, 100) + FR(sp, 132);
-    f0 = FR(sp, 132);
-    f1 = D_1acc68;
-    f2 = FR(sp, 104) + FR(sp, 136);
-    f12 = f21 * f1;
-    f6 = FR(sp, 4);
-    f1 = FR(sp, 96) + FR(sp, 128);
-    f3 = -f3;
-    f2 = -f2;
-    FR(sp, 96) = f1;
-    FR(sp, 100) = f3;
-    FR(sp, 104) = f2;
-    if (f12 < f6) {
-        f1 = f6;
-    } else {
-        f1 = f12;
-    }
-    FR(sp, 108) = f20;
-    goto L_post_compare1;
-
-L424:
-    f21 = -f3;
-    s5 = 1;
-    s6 = 1;
-    s8 = sp + 64;
-    s7 = sp + 96;
-    s0 = sp + 48;
-    FR(sp, 36) = FR(sp, 36) + FR(sp, 4);
-    FR(sp, 0) = FR(sp, 0) - FR(sp, 4);
-    goto L08c;
-
-L45c:
-    s8 = sp + 64;
-    s7 = sp + 96;
-    s0 = sp + 48;
-    goto L08c;
-
-L_post_compare1:
-    f6 = f1;
-    f3 = D_1acc64;
-    f0 = FR(sp, 36);
-    f1 = f3 - f22;
-    f12 = f6 * f22;
-    f4 = FR(s2, 256);
-    f5 = FR(s2, 260);
-    f1 = f6 * f1;
-    f2 = FR(s2, 264);
-    s8 = sp + 64;
-    s7 = sp + 96;
-    f0 = f0 + f1;
-    s0 = sp + 48;
-    FR(sp, 36) = f0;
-    FR(sp, 64) = f4;
-    FR(sp, 68) = f5;
-    FR(sp, 72) = f2;
-    FR(sp, 76) = f3;
-    f_0be470(self, s7, s0, s8, f12);
-    f2 = FR(sp, 84) + FR(sp, 68);
-    f0 = FR(sp, 4);
-    f3 = FR(sp, 0) - f0;
-    f4 = FR(s2, 256);
-    f5 = FR(s2, 264);
-    f6 = FR(sp, 64);
-    f7 = FR(sp, 72);
-    f1 = FR(sp, 80);
-    f0 = FR(sp, 88);
-    f4 = f4 + f6;
-    f5 = f5 + f7;
-    f1 = f1 + f6;
-    f0 = f0 + f7;
-    FR(sp, 84) = f2;
-    FR(sp, 80) = f1;
-    FR(sp, 88) = f0;
-    FR(s2, 256) = f4;
-    FR(s2, 264) = f5;
-    FR(sp, 0) = f3;
-
-L08c:
-    /* Common block: the second wheel pass (entered from the E path, the idx sum 3 path and the
-       cnt < 2 path). */
-    v0 = s3 + WR(sp, 16) * 368;
-    WR(sp, 96) = WR(v0, 272);
-    a2p = v0 + 272;
-    f0 = D_1acc68;
-    f3 = FR(s2, 256);
-    f6 = FR(sp, 0);
-    f12 = f21 * f0;
-    s5++;
-    WR(sp, 100) = WR(a2p, 4);
-    f1 = FR(s2, 260);
-    f2 = FR(s2, 264);
-    WR(sp, 104) = WR(a2p, 8);
-    f0 = D_1acc64;
-    WR(sp, 108) = WR(a2p, 12);
-    FR(sp, 64) = f3;
-    FR(sp, 68) = f1;
-    FR(sp, 72) = f2;
-    FR(sp, 76) = f0;
-    if (f12 < f6) {
-        f0 = f6;
-    } else {
-        f0 = f12;
-    }
-    /* L104: the second correction call. */
-    f1 = D_1acc64;
-    f12 = f0 * f22;
-    f1 = f1 - f22;
-    f1 = f0 * f1;
-    f0 = FR(sp, 36) + f1;
-    FR(sp, 36) = f0;
-    f_0be470(self, s7, s0, s8, f12);
-    FR(s2, 16) = FR(s2, 16) + FR(sp, 48);
-    f1 = FR(sp, 64);
-    f7 = FR(sp, 72);
-    f4 = FR(s2, 256) + f1;
-    f5 = FR(s2, 264);
-    f2 = FR(sp, 80) + f1;
-    f0 = FR(sp, 68);
-    f1 = FR(sp, 84) + f0;
-    f5 = f5 + f7;
-    f3 = FR(sp, 88) + f7;
-    FR(s2, 256) = f4;
-    FR(s2, 264) = f5;
-    FR(sp, 80) = f2;
-    FR(sp, 84) = f1;
-    FR(sp, 88) = f3;
-    WrapAngleSplitTurn(s2 + 16);
-    f0 = FR(s2, 24) + FR(sp, 56);
-    FR(s2, 24) = f0;
-    WrapAngleSplitTurn(s2 + 24);
-    if (s5 == 2) {
-        goto L380;
-    }
-
-L1b8:
-    s3b = s2 + 768;
-    s0 = sp + 144;
-    f_0a2db0(s3b, s2 + 576);
-    f_09ff44(s0);
-    f0 = -FR(s2, 24);
-    FR(sp, 192) = f0;
-    WrapAngleSplitTurn(sp + 192);
-    f_0a082c(s0, WR(sp, 192), 0, 1);
-    f0 = -FR(s2, 16);
-    FR(sp, 196) = f0;
-    WrapAngleSplitTurn(sp + 196);
-    f_0a082c(s0, WR(sp, 196), 1, 2);
-    f0 = -FR(s2, 20);
-    FR(sp, 200) = f0;
-    WrapAngleSplitTurn(sp + 200);
-    f_0a082c(s0, WR(sp, 200), 2, 0);
-    {
-        char *d = s3b;
-        char *e = sp + 144;
-        do {
-            copy16p(d, e);
-            d += 16;
-            e += 16;
-        } while (e != sp + 192);
-    }
-    WR(s2, 816) = WR(s2, 0);
-    WR(s2 + 816, 4) = WR(s2, 4);
-    WR(s2 + 816, 8) = WR(s2, 8);
-    WR(s2 + 816, 12) = WR(s2, 12);
-    WR(s4, 48) = 0;
-    FR(s4 + 48, 12) = D_1acc64;
-    FR(s4 + 48, 4) = D_1acc64;
-    WR(s4 + 48, 8) = 0;
-    Vec3TransformM100(sp + 128, s3b, s4 + 48);
-    WR(s4, 64) = WR(sp, 128);
-    WR(s4, 68) = WR(sp, 132);
-    WR(s4, 72) = WR(sp, 136);
-    WR(s4, 76) = WR(sp, 140);
-    Vec3ScaleInl(sp + 128, s4 + 64, D_1acc70);
-    WR(s2, 384) = WR(sp, 128);
-    WR(s2, 388) = WR(sp, 132);
-    WR(s2, 392) = WR(sp, 136);
-    WR(s2, 396) = WR(sp, 140);
-    WR(s2, 400) = WR(s4, 64);
-    WR(s2, 404) = WR(s4, 68);
-    WR(s2, 408) = WR(s4, 72);
-    WR(s2, 412) = WR(s4, 76);
-    return;
-
-L380:
-    Vec3TransformBankE100(sp + 128, s2 + 576, sp + 32);
-    WR(sp, 32) = WR(sp, 128);
-    WR(sp, 36) = WR(sp, 132);
-    WR(sp, 40) = WR(sp, 136);
-    f0 = FR(sp, 32);
-    f2 = FR(s2, 0) + f0;
-    f1 = FR(sp, 36);
-    f3 = FR(s2, 4) + f1;
-    f0 = FR(sp, 40);
-    f4 = FR(s2, 8) + f0;
-    WR(sp, 44) = WR(sp, 140);
-    FR(s2, 0) = f2;
-    FR(s2, 4) = f3;
-    if (s6 == 0) {
-        FR(s2, 8) = f4;
-        goto L1b8;
-    }
-    FR(s2, 8) = f4;
-    f1 = FR(self, 9896);
-    f0 = D_1acc6c;
-    f2 = FR(self, 9932);
-    f3 = FR(s2, 196);
-    f1 = f1 * f0;
-    f1 = f1 * f2;
-    if (f1 < f3) {
-        FR(s2, 196) = f1;
-    }
-    goto L1b8;
-
 }

@@ -1,0 +1,9 @@
+addr,name,evidence
+0x0af788,PolySetFindTriangle,"polygon set query at a point; returns the triangle or none (called by 0x0a85b4 and 0x0ad360 with the road and run-off sets)"
+0x0aff7c,PolySetFindNearestTriangle,"as PolySetFindTriangle, but the nearest triangle when none holds the point (second try of 0x0ad360)"
+0x0afc38,PolySetFindTriangleRecord,"as PolySetFindTriangle, also returns the record the triangle came from"
+0x0b0500,PolySetFindHeightRecord,"polygon and record at a point by height (the last query of the wheel lookup)"
+0x1ac174,g_edgeKindClass,"int table indexed by edge kind less 44 in 0x0a9134; values 0 to 2 for kinds 44 to 63"
+0x2456a0,g_probeWheel,"wheel index the probe fit at 0x0ae674 leaves for the lookup"
+0x245430,g_scratchCarPhys,"the CarPhys copy the step functions work in before writing back"
+0x1ac834,g_wheelRoadRow,"int[4] = 1, 0, 3, 2: the road height row read for each wheel in 0x0bd400 (car + 2464 + 4 * row)"

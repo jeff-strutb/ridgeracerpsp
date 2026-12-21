@@ -1,247 +1,172 @@
-/* Car rotation setup object file (retail 0x0bf23c to 0x0bf3b4, the gap TU 230): builds a
-   rotation matrix from a 16 byte vector block, applies it to two fixed vectors and writes
-   the two resulting vectors out. */
-
-#define FR(p, o) (*(float *)((char *)(p) + (o)))
-#define WR(p, o) (*(int *)((char *)(p) + (o)))
-
-static inline int fbits(float f)
-{
-    union { float f; int i; } u;
-    u.f = f;
-    return u.i;
-}
+/* Car rotation setup object file (retail 0x0bf23c to 0x0bfae4, the gap TU 230): the car's
+   direction axes from its three rotation angles, the angles back from two axes, and the
+   angles after a turn about the car's own axes. */
 
 extern "C" {
-void f_09ff44(void *p);
-void WrapAngleSplitTurn(void *p);
-void f_0a082c(void *p, int bits, int a2, int a3);
-void f_09fe84(void *out, void *m, void *v);
-float f_09a9dc(float a, float b);
-void Vec3TransformBankE100(void *out, void *m, void *v);
-void f_0bf3b4(const void *pa, const void *pb, void *out);
+float sqrtf(float);
+float *WrapAngleSplitTurn(float *p); /* returns p (src/system/FastMath.c) */
+float Atan2Poly(float y, float x);
 }
 
-extern "C" float sqrtf(float);
+/* An angle wrapped into half a turn when it is made from a value. */
+union FloatBits {
+    float f;
+    int i;
+};
+struct Angle {
+    FloatBits v;
+    Angle(float x)
+    {
+        v.f = x;
+        WrapAngleSplitTurn(&v.f);
+    }
+};
 
-extern float D_1acc94;
-extern float D_1acc98;
+/* The 3x4 matrix class of src/system/Matrix34.cpp (only the members used here). */
+struct Mat34 {
+    float m[3][4];
+    Mat34 &SetIdentity();
+    Mat34 &RotatePlane(Angle a, int i, int j);
+};
 
-/* @draft 0x0bf3b4 us f_0bf3b4
-   WHAT IT DOES: normalises the first three components of two vectors, takes the angle of
-   the first one against the second's and writes a 4 word result (the two angles and a
-   third value, negated, and a zero word).
-   Remaining difference: locals cut to retail's 144 bytes (t1/t0 then land at 144/148
-    as in retail). Retail saves only f20/f21: it rereads the vector components from the
-    stack copies at each use (lwc1 16/20/24(sp) after the out clears), where this source
-    holds ax..bz in f22-f28 across the sqrt calls (frame 224 vs 192). */
-extern "C" void f_0bf3b4(const void *pa, const void *pb, void *out)
-{
-    char sp[144];
-    char *m = sp + 32;
-    WR(sp, 0) = WR(pa, 0);
-    WR(sp, 4) = WR(pa, 4);
-    WR(sp, 8) = WR(pa, 8);
-    WR(sp, 12) = WR(pa, 12);
-    WR(sp, 16) = WR(pb, 0);
-    WR(sp, 20) = WR(pb, 4);
-    WR(sp, 24) = WR(pb, 8);
-    WR(sp, 28) = WR(pb, 12);
-    float ax = FR(sp, 0), ay = FR(sp, 4), az = FR(sp, 8);
-    float bx = FR(sp, 16), by = FR(sp, 20), bz = FR(sp, 24);
-    float la = sqrtf(ax * ax + ay * ay + az * az);
-    WR(out, 0) = 0;
-    WR(out, 4) = 0;
-    WR(out, 8) = 0;
-    float inv = 1.0f / la;
-    WR(out, 12) = 0;
-    float lb = sqrtf(bx * bx + by * by + bz * bz);
-    FR(sp, 104) = inv * az;
-    FR(sp, 96) = inv * ax;
-    FR(sp, 100) = inv * ay;
-    float ib = 1.0f / lb;
-    FR(sp, 124) = 1.0f;
-    float s = sqrtf(1.0f - ay * ay);
-    FR(sp, 112) = ib * bx;
-    FR(sp, 120) = ib * bz;
-    FR(sp, 116) = ib * by;
-    WR(out, 0) = fbits(f_09a9dc(FR(sp, 100), s));
-    WR(out, 4) = fbits(f_09a9dc(-FR(sp, 96), FR(sp, 104)));
-    f_09ff44(m);
-    float t1 = FR(out, 4);
-    WrapAngleSplitTurn(&t1);
-    f_0a082c(m, fbits(t1), 2, 0);
-    float t0 = FR(out, 0);
-    WrapAngleSplitTurn(&t0);
-    f_0a082c(m, fbits(t0), 1, 2);
-    f_09fe84(sp + 128, m, sp + 112);
-    WR(sp, 84) = WR(sp, 132);
-    WR(sp, 80) = WR(sp, 128);
-    WR(sp, 88) = WR(sp, 136);
-    WR(sp, 92) = WR(sp, 140);
-    WR(out, 8) = fbits(-f_09a9dc(FR(sp, 80), -FR(sp, 84)));
+struct Vec3 {
+    float x, y, z;
+    Vec3 &SetTransposedProduct(const Mat34 &m, const Vec3 &a);
+};
+
+struct Vec4 : Vec3 {
+    float w;
+    void Set(float px, float py, float pz, float pw)
+    {
+        x = px;
+        y = py;
+        z = pz;
+        w = pw;
+    }
+};
+
+extern "C" {
+Vec4 *Vec3TransformBankE100(Vec4 *d, const Mat34 *m, const Vec4 *v);
+void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot);
+void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot);
+void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn);
 }
 
-static inline void copy16(char *d, const char *s)
+/* A float's size (the branch form retail uses, not fabsf). */
+static inline float Abs(float x)
 {
-    WR(d, 0) = WR(s, 0);
-    WR(d, 4) = WR(s, 4);
-    WR(d, 8) = WR(s, 8);
-    WR(d, 12) = WR(s, 12);
+    return x < 0.0f ? -x : x;
 }
 
-/* @draft 0x0bf604 us f_0bf604
-   WHAT IT DOES: takes an input vector and a second vector, applies two matrix transforms
-   chosen by the magnitudes of the second vector's components (through Vec3TransformBankE100 and
-   f_0bf3b4), rebuilds a matrix from the negated input and writes the resulting four words.
-   Remaining difference: locals cut to retail's 240 bytes. Retail saves only
-   f20/f21 (frame 304); this source keeps the |q| components in f22-f24 as well (320). */
-extern "C" void f_0bf604(const void *pa, void *out, const void *pq)
+/* The car's rotation: the three negated angles, roll, pitch and heading in turn. */
+static inline void SetRotation(Mat34 &m, const Vec4 &rot)
 {
-    char sp[240];
-    char *s0 = sp + 32;
-    char *s3 = sp + 80;
-    char *s5 = sp + 128;
-    char *s6 = sp + 144;
-    char *s1 = sp + 192;
-    char *p = sp + 160;
-    WR(sp, 0) = WR(pa, 0);
-    WR(sp, 4) = WR(pa, 4);
-    WR(sp, 8) = WR(pa, 8);
-    WR(sp, 12) = WR(pa, 12);
-    WR(sp, 16) = WR(pq, 0);
-    WR(sp, 20) = WR(pq, 4);
-    WR(sp, 24) = WR(pq, 8);
-    WR(sp, 28) = WR(pq, 12);
-    float q0 = FR(sp, 16);
-    if (q0 < 0.0f) {
-        q0 = -q0;
-    }
-    float q1 = FR(sp, 20);
-    if (q1 < 0.0f) {
-        q1 = -q1;
-    }
-    float q2 = FR(sp, 24);
-    if (q2 < 0.0f) {
-        q2 = -q2;
-    }
-    FR(sp, 176) = q0;
-    FR(sp, 180) = q1;
-    FR(sp, 184) = q2;
-    FR(sp, 188) = 1.0f;
-    f_09ff44(s3);
-    FR(sp, 208) = -FR(sp, 8);
-    WrapAngleSplitTurn(sp + 208);
-    f_0a082c(s3, WR(sp, 208), 0, 1);
-    FR(sp, 212) = -FR(sp, 0);
-    WrapAngleSplitTurn(sp + 212);
-    f_0a082c(s3, WR(sp, 212), 1, 2);
-    FR(sp, 216) = -FR(sp, 4);
-    WrapAngleSplitTurn(sp + 216);
-    f_0a082c(s3, WR(sp, 216), 2, 0);
-    FR(sp, 152) = 0.0f;
-    FR(sp, 148) = -1.0f;
-    FR(sp, 156) = 1.0f;
-    FR(sp, 128) = 0.0f;
-    FR(sp, 132) = 0.0f;
-    FR(sp, 136) = 1.0f;
-    FR(sp, 140) = 1.0f;
-    FR(sp, 144) = 0.0f;
-    if (0.001f <= q0) {
-        f_09ff44(s0);
-        FR(sp, 220) = -FR(sp, 16);
-        WrapAngleSplitTurn(sp + 220);
-        f_0a082c(s0, WR(sp, 220), 1, 2);
-        Vec3TransformBankE100(s1, s0, s5);
-        copy16(s5, s1);
-        Vec3TransformBankE100(s1, s0, s6);
-        copy16(s6, s1);
-        Vec3TransformBankE100(s1, s3, s5);
-        copy16(s5, s1);
-        Vec3TransformBankE100(s1, s3, s6);
-        copy16(s6, s1);
-        f_0bf3b4(s5, s6, p);
+    m.SetIdentity();
+    m.RotatePlane(Angle(-rot.z), 0, 1);
+    m.RotatePlane(Angle(-rot.x), 1, 2);
+    m.RotatePlane(Angle(-rot.y), 2, 0);
+}
+
+/* @draft 0x0bf23c us CarRotationToAxes
+   WHAT IT DOES: gives the car's forward and up directions for three rotation angles: the
+   rotation applied to (0, 0, 1) and to (0, -1, 0).
+   HOW: the angles are passed by value (a copy in the callee's frame); each rotation takes the
+   negated angle, wrapped; one result vector serves both products.
+   WAITS: no
+   entry: the two results, the angles; exit: none */
+extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
+{
+    Mat34 m;
+    Vec4 f, u, r;
+
+    SetRotation(m, rot);
+    f.Set(0.0f, 0.0f, 1.0f, 1.0f);
+    u.Set(0.0f, -1.0f, 0.0f, 1.0f);
+    r.SetTransposedProduct(m, f);
+    *forward = r;
+    r.SetTransposedProduct(m, u);
+    *up = r;
+}
+
+/* @draft 0x0bf3b4 us CarRotationFromAxes
+   WHAT IT DOES: works the three rotation angles out of a forward and an up direction: pitch
+   from the unit forward vector's height against its level part, heading from its x and z,
+   and roll from the unit up vector turned back by the other two.
+   HOW: both vectors are passed by value; the level part is sqrt(1 - y * y) of the forward
+   vector as given, which its callers pass at unit length.
+   WAITS: no
+   entry: forward, up, the angles to set; exit: rot set, its fourth word zero */
+extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
+{
+    float one = 1.0f;
+    Mat34 m;
+    Vec4 v, f, u, r;
+
+    rot->x = 0.0f;
+    rot->y = 0.0f;
+    rot->z = 0.0f;
+    rot->w = 0.0f;
+    float k = one / sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
+    f.Set(k * forward.x, k * forward.y, k * forward.z, one);
+    k = one / sqrtf(up.x * up.x + up.y * up.y + up.z * up.z);
+    u.Set(k * up.x, k * up.y, k * up.z, one);
+    rot->x = Atan2Poly(f.y, sqrtf(one - forward.y * forward.y));
+    rot->y = Atan2Poly(-f.x, f.z);
+    m.SetIdentity();
+    m.RotatePlane(Angle(rot->y), 2, 0);
+    m.RotatePlane(Angle(rot->x), 1, 2);
+    r.SetTransposedProduct(m, u);
+    v = r;
+    rot->z = -Atan2Poly(v.x, -v.y);
+}
+
+/* @draft 0x0bf604 us CarRotationTurn
+   WHAT IT DOES: turns the car's rotation angles by a step about its own axes: a pitch step
+   and then a heading step (each only from 0.001 up) turn the forward and up directions
+   before the car's rotation is applied and give new angles; the roll step is added.
+   HOW: the angles and the step are passed by value; the arm with the products is the
+   unlikely one to the compiler, so it stands after the function's end.
+   WAITS: no
+   entry: rot, the result, the step; exit: out set */
+extern "C" void CarRotationTurn(Vec4 rot, Vec4 *out, Vec4 turn)
+{
+    Mat34 step, body;
+    Vec4 f, u, angles, size, r;
+
+    size.Set(Abs(turn.x), Abs(turn.y), Abs(turn.z), 1.0f);
+    SetRotation(body, rot);
+    f.Set(0.0f, 0.0f, 1.0f, 1.0f);
+    u.Set(0.0f, -1.0f, 0.0f, 1.0f);
+    if (size.x >= 0.001f) {
+        step.SetIdentity();
+        step.RotatePlane(Angle(-turn.x), 1, 2);
+        Vec3TransformBankE100(&r, &step, &f);
+        f = r;
+        Vec3TransformBankE100(&r, &step, &u);
+        u = r;
+        Vec3TransformBankE100(&r, &body, &f);
+        f = r;
+        Vec3TransformBankE100(&r, &body, &u);
+        u = r;
+        CarRotationFromAxes(f, u, &angles);
     } else {
-        copy16(p, sp);
+        angles = rot;
     }
-    f_09ff44(s3);
-    FR(sp, 224) = -FR(sp, 168);
-    WrapAngleSplitTurn(sp + 224);
-    f_0a082c(s3, WR(sp, 224), 0, 1);
-    FR(sp, 228) = -FR(sp, 160);
-    WrapAngleSplitTurn(sp + 228);
-    f_0a082c(s3, WR(sp, 228), 1, 2);
-    FR(sp, 232) = -FR(sp, 164);
-    WrapAngleSplitTurn(sp + 232);
-    f_0a082c(s3, WR(sp, 232), 2, 0);
-    FR(sp, 156) = 1.0f;
-    FR(sp, 148) = -1.0f;
-    WR(sp, 128) = 0;
-    WR(sp, 132) = 0;
-    FR(sp, 136) = 1.0f;
-    FR(sp, 140) = 1.0f;
-    WR(sp, 144) = 0;
-    WR(sp, 152) = 0;
-    if (0.001f <= q1) {
-        f_09ff44(s0);
-        FR(sp, 236) = -FR(sp, 20);
-        WrapAngleSplitTurn(sp + 236);
-        f_0a082c(s0, WR(sp, 236), 2, 0);
-        Vec3TransformBankE100(s1, s0, s5);
-        copy16(s5, s1);
-        Vec3TransformBankE100(s1, s3, s5);
-        copy16(s5, s1);
-        Vec3TransformBankE100(s1, s3, s6);
-        copy16(s6, s1);
-        f_0bf3b4(s5, s6, p);
+    SetRotation(body, angles);
+    f.Set(0.0f, 0.0f, 1.0f, 1.0f);
+    u.Set(0.0f, -1.0f, 0.0f, 1.0f);
+    if (size.y >= 0.001f) {
+        step.SetIdentity();
+        step.RotatePlane(Angle(-turn.y), 2, 0);
+        Vec3TransformBankE100(&r, &step, &f);
+        f = r;
+        Vec3TransformBankE100(&r, &body, &f);
+        f = r;
+        Vec3TransformBankE100(&r, &body, &u);
+        u = r;
+        CarRotationFromAxes(f, u, &angles);
     }
-    if (0.001f <= q2) {
-        FR(sp, 168) = FR(sp, 168) + FR(sp, 24);
-    }
-    WR(out, 12) = WR(sp, 172);
-    WR(out, 0) = WR(sp, 160);
-    WR(out, 4) = WR(sp, 164);
-    WR(out, 8) = WR(sp, 168);
-}
-
-/* @draft 0x0bf23c us f_0bf23c
-   WHAT IT DOES: copies a 16 byte vector, builds a rotation matrix from its three components
-   (negated, each through WrapAngleSplitTurn), applies it to two fixed vectors and writes both results
-   to the two output vectors.
-   Remaining difference (50 of 94 words, size 372 vs 376, frame 160 as retail): written with typed locals (vector, matrix, two constant vectors, result, three angles in declaration order = retail's stack layout). Retail copies the input vector 12, 4, 8, 0 (here 12, 0, 4, 8), sets the argument registers after the angle load (a2, a1, a3 before a0), loads the two constants with the zero between them (f2, f1, f0) and stores the constant vectors 84, 88, 92, 64 ... 80; here the constants take f0, f1, f2 in order of use. Cause not named (sched1 ordering of the unaliased stack stores). */
-struct F4 {
-    float x, y, z, w;
-} __attribute__((aligned(16)));
-
-extern "C" void f_0bf23c(void *o1, void *o2, const void *in)
-{
-    F4 v;
-    char m[48];
-    F4 c1, c2, r;
-    float a0, a1, a2;
-    v = *(const F4 *)in;
-    f_09ff44(m);
-    a0 = -v.z;
-    WrapAngleSplitTurn(&a0);
-    f_0a082c(m, fbits(a0), 0, 1);
-    a1 = -v.x;
-    WrapAngleSplitTurn(&a1);
-    f_0a082c(m, fbits(a1), 1, 2);
-    a2 = -v.y;
-    WrapAngleSplitTurn(&a2);
-    f_0a082c(m, fbits(a2), 2, 0);
-    float f2 = D_1acc94;
-    float f0 = D_1acc98;
-    c1.x = 0.0f;
-    c1.y = 0.0f;
-    c1.z = f2;
-    c1.w = f2;
-    c2.x = 0.0f;
-    c2.y = f0;
-    c2.z = 0.0f;
-    c2.w = f2;
-    f_09fe84(&r, m, &c1);
-    *(F4 *)o1 = r;
-    f_09fe84(&r, m, &c2);
-    *(F4 *)o2 = r;
+    if (size.z >= 0.001f)
+        angles.z += turn.z;
+    *out = angles;
 }
