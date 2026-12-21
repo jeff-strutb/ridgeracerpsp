@@ -1507,14 +1507,9 @@ void _ZN6Select9CMainMenuD1Ev(PBase *self) { self->~PBase(); }
 void _ZN6Select9CMainMenuD0Ev(PBase *self) { self->~PBase(); _ZdlPv(self); }
 
 /* @draft 0x07659c us f_07659c
-   Remaining difference (87 of 113 words, 440 bytes against 452), from the listing and a -da run: (1) the select
-   `flag520 ? 0x6332882 : 0x6332883` is if-converted here (constants one apart: `sltiu` + add; the if/else spelling too);
-   retail keeps two branches with a lui/ori pair in each arm. (2) Retail's second flag test is a reload (`lbu v0,520`) into
-   the register the first test used, so the merge block tests v0 again on both edges and is not threaded. Written with one
-   `bool f` set twice (f = p[520]; if (!f) { if (!p[521]) return 1; f = p[520]; }) the branches appear (440 bytes, 80
-   words) but the first test is threaded into the arm. What keeps retail's merge test unthreaded and the select
-   unconverted is not found.
-   WHAT IT DOES: like _ZN6Select10CPauseMenu4CSub8DrawItemEPcffffff but only runs when the parent's flag at +520 or +521 is set: parses the number after the first four characters of the string and, if it is above 99999999, measures it with SwgMeasureText (code 0x6332882 or 0x6332883 by the +520 flag); on a short result draws with SwgDrawText, else steps the value at parent+444 down by g_menuScrollStep (or the counter at +448) and draws with SwgDrawTextScrollingLine; returns 1 (0 for a small number). */
+   WHAT IT DOES: like _ZN6Select10CPauseMenu4CSub8DrawItemEPcffffff but only runs when the parent's flag at +520 or +521 is set: parses the number after the first four characters of the string and, if it is above 99999999, measures it with SwgMeasureText (code 0x6332882 or 0x6332883 by the +520 flag); on a short result draws with SwgDrawText, else steps the value at parent+444 down by g_menuScrollStep (or the counter at +448) and draws with SwgDrawTextScrollingLine; returns 1 (0 for a small number).
+   HOW: the text code is set first and changed under a second read of the +520 flag; written as a select, the two
+   constants one apart become one add. */
 int f_07659c(void *self, char *s, float x0, float x1, float x2, float x3, float x4, float x5)
 {
     void *o = SwgMovieGetTextDrawer((char *)at<void *>(self, 12) + 4);
@@ -1523,7 +1518,9 @@ int f_07659c(void *self, char *s, float x0, float x1, float x2, float x3, float 
         char *p = at<char *>(self, 12);
         if (!at<bool>(p, 520) && !at<bool>(p, 521))
             return 1;
-        n = at<bool>(p, 520) ? 0x6332882 : 0x6332883;
+        n = 0x6332883;
+        if (at<bool>(p, 520))
+            n = 0x6332882;
         at<char>(p, 452) = 1;
         if (SwgMeasureText(o, n, 480) < 480) {
             int ia = (int)x0 - 3;
@@ -1595,18 +1592,23 @@ void f_0736f0(char *self)
 
 
 /* @draft 0x074240 us f_074240
-   WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
-   Remaining difference (2026-11-16, diagnosis only, nothing changed): global-alloc gives t
-   (shared by cases 12 and 21-28 through add1) v1 where retail has a0: retail computes the
-   remainder in place in a0 (subu a0,a0,v0) and loads case 21's word into a0; the index
-   arithmetic of case 21 then swaps v0/v1. Folding v and k into t (`t = ...-1; t = t % 12;`,
-   `t = a - 21; off = t * 28;`) gives retail's in-place remainder but ties t to a's a1
-   (14 words): retail's k is not tied to a. Folding only v into t (k separate) gives the in-place
-   remainder but t lands in a1 and o in a0 (13 words): t still conflicts with a's register. */
+   WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, the id of a play-list row (codes 21..28) plus one, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
+   HOW: cases 12 and 21..28 are written out separately; their equal `+ 1` tails are merged by the compiler. */
+struct PlayRow {
+    int m0;
+    int m4;
+    int m8;
+    int m12;
+    char m16[8];
+    int id; /* +24 */
+};
+struct QueryOwner {
+    char pad0[1036];
+    PlayRow row[8]; /* +1036 */
+};
 int f_074240(void *self, int a)
 {
-    int r, t, k, off;
-    char *o;
+    int r;
     switch (a) {
     case 10: {
         void *o = at<void *>(self, 12);
@@ -1626,20 +1628,12 @@ int f_074240(void *self, int a)
             r = at<unsigned char>(o, v + 1993);
         break;
     }
-    case 12: {
-        void *o = at<void *>(self, 12);
-        int v = at<int>(o, 900) - 1;
-        t = v % 12;
-        goto add1;
-    }
-    case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: {
-        k = a - 21;
-        off = k * 28;
-        t = at<int>(at<char *>(self, 12) + off, 1060);
-    add1:
-        r = t + 1;
+    case 12:
+        r = (at<int>(at<void *>(self, 12), 900) - 1) % 12 + 1;
         break;
-    }
+    case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28:
+        r = at<QueryOwner *>(self, 12)->row[a - 21].id + 1;
+        break;
     case 45:
         r = at<int>(at<void *>(self, 12), 1024);
         break;
@@ -1677,116 +1671,55 @@ int f_074240(void *self, int a)
 
 
 /* @draft 0x06dac0 us f_06dac0
-   WHAT IT DOES: answers a menu-slot query by code (34..83) with argument b from the parent object at self+12: scans the slot flags (+2236, +1400, +5661) for a duplicate of b, compares indexed byte tables (+3704/+2336, +3752/+5662), tests slot flag pairs (+2296/+1460, +2236/+1400), returns table bytes (+2176, +5721 plus 1, +3656, +2322, +2324, +1505 for b == 100); 0 for unknown codes. 
-   Remaining difference (98 words; checked against the listing): case 36 compares unsigned
-   (retail sltu: c must be unsigned) and exits through the common a1 exit (found: a1 = 1; loop
-   end: j exit with a1 = 0 set after the loop), not `return 1`. Making c unsigned and the
-   return an `a = 1; break` gives sltu and retail's exit (move v0,a1) but 1 word short (114,
-   size 492): case 36's after-loop a = 0 is missing. Retail also computes a-34 in place in a1. */
+   WHAT IT DOES: answers a menu-slot query by code (34..83) with argument b from the parent object at self+12: scans the slot flags (+2236, +1400, +5661) for an open slot of class b, compares indexed byte tables (+3704/+2336, +3752/+5661), tests slot flag pairs (+2296/+1460, +2236/+1400), returns table bytes (+2176, +5721 plus 1, +3656, +2322, +2324, +1505 for b == 100); 0 for unknown codes.
+   HOW: each case returns by itself and reads the parent pointer again where it needs it. */
 int f_06dac0(void *self, int a, int b)
 {
+    int i;
     switch (a) {
-    case 34: {
-        a = 0;
-        if ((unsigned)(b - 1) < 7) {
-            char *o = at<char *>(self, 12);
-            int i = 1;
-            int n = at<unsigned char>(o, 6624);
-            if (i < n) {
-                char *p = o;
-                do {
-                    if (at<unsigned char>(p + i, 2236) != 0 && at<unsigned char>(p + i, 1400) != 0 && at<unsigned char>(p + i, 5661) == b)
-                        goto out34;
-                    i++;
-                } while (i < n);
-            }
-            a = 1;
-        }
-    out34:
-        break;
-    }
-    case 35: {
-        a = 0;
-        if (b >= 0) {
-            char *o = at<char *>(self, 12);
-            char *p = o + b;
-            if (at<int>(o, 2336) < at<unsigned char>(p, 3704))
-                a = 11;
-            else
-                a = at<unsigned char>(p, 2176);
-        }
-        break;
-    }
-    case 36: {
-        a = 0;
-        char *o = at<char *>(self, 12);
-        int n = at<unsigned char>(o, 6624);
-        int i = 1;
-        if (i < n) {
-            int c = at<unsigned char>(b + o, 3752);
-            char *p = o + 5662;
-            do {
-                if (!(*(unsigned char *)p < c))
-                    return 1;
-                i++;
-                p++;
-            } while (i < n);
-        }
-        break;
-    }
-    case 40: {
-        a = 0;
-        if (b >= 0) {
-            char *p = at<char *>(self, 12) + b;
-            if (at<unsigned char>(p, 2296) == 0)
-                a = 1;
-            else if (at<unsigned char>(p, 1460) != 0)
-                a = 0;
-            else
-                a = 1;
-        }
-        break;
-    }
-    case 44: {
-        a = 0;
-        if (b >= 0) {
-            char *p = at<char *>(self, 12) + b;
-            if (at<unsigned char>(p, 2236) == 0)
-                a = 1;
-            else if (at<unsigned char>(p, 1400) != 0)
-                a = 0;
-            else
-                a = 1;
-        }
-        break;
-    }
+    case 34:
+        if ((unsigned)(b - 1) >= 7)
+            return 0;
+        for (i = 1; i < at<unsigned char>(at<char *>(self, 12), 6624); i++)
+            if (at<unsigned char>(at<char *>(self, 12), i + 2236) && at<unsigned char>(at<char *>(self, 12), i + 1400) &&
+                at<unsigned char>(at<char *>(self, 12), i + 5661) == b)
+                return 0;
+        return 1;
+    case 35:
+        if (b < 0)
+            return 0;
+        if (at<int>(at<char *>(self, 12), 2336) < at<unsigned char>(at<char *>(self, 12), b + 3704))
+            return 11;
+        return at<unsigned char>(at<char *>(self, 12), b + 2176);
+    case 36:
+        for (i = 1; i < at<unsigned char>(at<char *>(self, 12), 6624); i++)
+            if (at<unsigned char>(at<char *>(self, 12), i + 5661) >= at<unsigned char>(at<char *>(self, 12), b + 3752))
+                return 1;
+        return 0;
+    case 40:
+        return b >= 0 && (!at<unsigned char>(at<char *>(self, 12), b + 2296) || !at<unsigned char>(at<char *>(self, 12), b + 1460));
+    case 44:
+        return b >= 0 && (!at<unsigned char>(at<char *>(self, 12), b + 2236) || !at<unsigned char>(at<char *>(self, 12), b + 1400));
     case 64:
-        a = 0;
-        if (b >= 0)
-            a = at<unsigned char>(at<char *>(self, 12) + b, 5721) + 1;
-        break;
+        if (b < 0)
+            return 0;
+        return at<unsigned char>(at<char *>(self, 12), b + 5721) + 1;
     case 51:
     case 65:
-        a = 0;
-        if (b >= 0)
-            a = at<unsigned char>(at<char *>(self, 12) + b, 3656);
-        break;
+        if (b < 0)
+            return 0;
+        return at<unsigned char>(at<char *>(self, 12), b + 3656);
     case 38:
     case 83:
         if ((unsigned)b < 7)
-            a = at<unsigned char>(at<char *>(self, 12) + b, 2322);
-        else if ((unsigned)(b - 7) < 3)
-            a = at<unsigned char>(at<char *>(self, 12) + b, 2324);
-        else if (b == 100)
-            a = at<unsigned char>(at<char *>(self, 12), 1505);
-        else
-            a = 0;
-        break;
-    default:
-        a = 0;
-        break;
+            return at<unsigned char>(at<char *>(self, 12), b + 2322);
+        if ((unsigned)(b - 7) < 3)
+            return at<unsigned char>(at<char *>(self, 12), b + 2324);
+        if (b == 100)
+            return at<unsigned char>(at<char *>(self, 12), 1505);
+        return 0;
     }
-    return a;
+    return 0;
 }
 
 
@@ -1837,7 +1770,8 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
 }
 /* @draft 0x073840 us f_073840
    WHAT IT DOES: opens the on-screen keyboard: clears and fills the 64-character title buffer D_1d3320 from the zero-terminated string in, clears the result block D_241434 and the 7-character initial text D_1d3310 and fills the latter from the signed bytes of init, then builds the OSK parameter block D_2413c0 (size 64, language from _Z11GetLanguagev mapped to 0/2/3/4/1, one data block D_241400 pointing at the buffers) and calls sceUtilityOskInitStart; returns 0.
-   Remaining difference (59 of 129 words, same size): the language chain now stores D_2413c0[1] in each arm, as retail. Left: global-alloc ranks the parameter `in` (183: 5 refs, freq 2774, live length 14, priority 3962) above the copy pointer `d` (185: 5 refs, same freq, length 30, priority 1849); retail needs d first, which takes a length of `in` above 30 (born at entry) or d's below 14, neither reachable from the source, so ours has in=s0, d=s1 where retail has d=s0, in=s1; a local copy `c = in` is propagated and changes nothing. The rest (the D_241434 zero stores and the D_2413c0/D_241400 store order) follows the register numbers. */
+   HOW: the title is copied by index (the loop's two pointers are made by the compiler) and the two 16-byte buffers
+   are cleared word by word in address order. */
 
 
 void *memset(void *, int, unsigned int);
@@ -1850,20 +1784,19 @@ extern int D_2413c0[];
 extern int D_241400[];
 int f_073840(void *unused, const unsigned short *in, const signed char *init)
 {
-    unsigned short *d = D_1d3320;
-    int i, x;
+    int x;
     memset(D_1d3320, 0, 128);
-    while (*in)
-        *d++ = *in++;
-    D_241434[3] = 0;
+    for (int i = 0; in[i]; i++)
+        D_1d3320[i] = in[i];
     D_241434[0] = 0;
     D_241434[1] = 0;
     D_241434[2] = 0;
+    D_241434[3] = 0;
     D_1d3310[0] = 0;
     D_1d3310[1] = 0;
     D_1d3310[2] = 0;
     D_1d3310[3] = 0;
-    for (i = 0; i < 7; i++)
+    for (int i = 0; i < 7; i++)
         ((short *)D_1d3310)[i] = init[i];
     memset(D_2413c0, 0, 64);
     D_2413c0[0] = 64;
@@ -1915,18 +1848,28 @@ extern int D_24142c;
 extern char g_menuBgm[];
 extern int D_2413a8;
 /* @draft 0x073c88 us f_073c88
-   WHAT IT DOES: per-frame update of the on-screen keyboard screen: while the keyboard is open (flag at +7512) it follows sceUtilityOskGetStatus (running: update; finished: close it, pick the result mode from D_24142c and copy up to seven result characters into the name field at +1539, or +1863 when +3652 is 1, padding with zero up to eight; shutting down: start the shutdown); otherwise it polls the pad type, tracks the button state at +7236 and +7532/+7533 and tells the pad object when it changes. Returns 1 while the keyboard is up, 0 otherwise.
-   Remaining difference (544 bytes against 536, 108 of 136 words): the D_24142c switch is now the three-case tree of retail (==1, <2, ==2; cases 0 and 1 written apart so the tree is not merged). Left: retail ends every path with its own `li v0,1` (in branch delay slots) and the result is v0; here cse treats the later `return 1` sets as redundant, the result pseudo (181 in the greg dump, set 11 times) stays live across the loops and takes a0 (`move v0,a0` in the epilogue, `lw ra` in the delay slots). Not found what makes retail's constant reload. */
+   WHAT IT DOES: per-frame update of the on-screen keyboard screen: while the keyboard is open (flag at +7512) it follows sceUtilityOskGetStatus (running: update; finished: close it, pick the result mode from D_24142c and copy up to seven result characters into the first option record's name (+1539), or the second's (+1863) when +3652 is 1, padding with zero up to eight; shutting down: start the shutdown); otherwise it polls the pad type, tracks the button state at +7236 and +7532/+7533 and tells the pad object when it changes. Returns 1 while the keyboard is up, 0 otherwise.
+   HOW: every path of the open keyboard leaves the switch to one shared `return 1`. */
+struct OptionRecord {
+    char m0[31];
+    char name[293]; /* +31, eight characters used */
+};
+struct KeyboardOwner {
+    char pad0[1508];
+    OptionRecord option[2]; /* +1508, +1832 */
+    char pad2156[3652 - 2156];
+    int nameSlot; /* +3652 */
+};
 int f_073c88(void *self)
 {
     char *s = (char *)self;
-    int p, n, v;
+    int p, v;
     if (at<unsigned char>(s, 7512)) {
         switch (sceUtilityOskGetStatus()) {
         case 2:
             _Z12WaitGraphicsv();
             sceUtilityOskUpdate(1);
-            return 1;
+            break;
         case 0:
             at<unsigned char>(s, 7512) = 0;
             sceCtrlSetSamplingMode(1);
@@ -1937,46 +1880,37 @@ int f_073c88(void *self)
             case 1:
                 at<int>(s, 7508) = 2;
                 break;
-            case 2:
+            case 2: {
+                KeyboardOwner *o = (KeyboardOwner *)self;
+                int n;
                 at<int>(s, 7508) = 1;
-                n = 0;
-                {
-                    unsigned short *src = (unsigned short *)D_241434;
-                    char *d = s + 1539;
-                    do {
-                        if (*src == 0)
-                            break;
-                        if (at<int>(s, 3652) == 1)
-                            at<char>(d, 324) = *(unsigned char *)src;
-                        else
-                            *d = *(unsigned char *)src;
-                        n++;
-                        src++;
-                        d++;
-                    } while (n < 7);
+                for (n = 0; n < 7; n++) {
+                    if (((unsigned short *)D_241434)[n] == 0)
+                        break;
+                    char c = (char)((unsigned short *)D_241434)[n];
+                    if (o->nameSlot == 1)
+                        o->option[1].name[n] = c;
+                    else
+                        o->option[0].name[n] = c;
                 }
-                if (n == 0)
-                    break;
-                if (n < 8) {
-                    char *d = s + n + 1539;
-                    do {
-                        if (at<int>(s, 3652) == 1)
-                            at<char>(d, 324) = 0;
+                if (n != 0) {
+                    for (; n < 8; n++) {
+                        if (o->nameSlot == 1)
+                            o->option[1].name[n] = 0;
                         else
-                            *d = 0;
-                        n++;
-                        d++;
-                    } while (n < 8);
+                            o->option[0].name[n] = 0;
+                    }
                 }
                 break;
             }
-            return 1;
+            }
+            break;
         case 3:
             sceUtilityOskShutdownStart();
-            return 1;
+            break;
         case 1:
         case 4:
-            return 1;
+            break;
         }
         return 1;
     }
@@ -1997,10 +1931,10 @@ int f_073c88(void *self)
         else
             D_2413a8 = 0;
     }
-    if (at<unsigned char>(s, 7532) == at<unsigned char>(s, 7533))
-        return 0;
-    f_097878(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
-    at<unsigned char>(s, 7533) = at<unsigned char>(s, 7532);
+    if (at<unsigned char>(s, 7532) != at<unsigned char>(s, 7533)) {
+        f_097878(g_menuBgm, at<int>(s, 7236), at<unsigned char>(s, 7532));
+        at<unsigned char>(s, 7533) = at<unsigned char>(s, 7532);
+    }
     return 0;
 }
 
@@ -2126,7 +2060,7 @@ int f_072080(char *a0, unsigned a1, int a2, int *out)
 }
 /* @draft 0x0756b4 us f_0756b4
    WHAT IT DOES: loads saved state from the buffer p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports: kind 3 copies 24 bytes to self+1012, mirrors the word at +1024 into +880 (calling _ZN10CMenuVoice9PlayEventEi with 10 when it is 3 and the byte at +1030 is set) and calls SetSpeedUnitMph with the byte at +1028; kind 8 copies 128 bytes to self+884 and the word at +900 into +4356; kind 15 copies 236 bytes to self+1036 and calls f_07a19c on it; returns 1 when handled, else 0.
-   Remaining difference: the result is carried in v1 and moved to v0 at the shared return, 8 bytes longer than retail. */
+   HOW: same shape as CMainMenu::GetSettings: the handled kinds break to one `return 1`. */
 
 void SetSpeedUnitMph(int);
 void f_07a19c(void *);
@@ -2141,62 +2075,58 @@ int f_0756b4(void *self, void *p)
         if (v == 3 && at<unsigned char>(s, 1030))
             _ZN10CMenuVoice9PlayEventEi(_ZN10CMenuVoice3GetEv(), 10);
         SetSpeedUnitMph(at<char>(s, 1028));
-        return 1;
+        break;
     }
     case 8:
         __builtin_memcpy(s + 884, p, 128);
         at<int>(s, 4356) = at<int>(s, 900);
-        return 1;
+        break;
     case 15:
         __builtin_memcpy(s + 1036, p, 236);
         f_07a19c(s + 1036);
-        return 1;
+        break;
+    default:
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 /* @draft 0x0722bc us f_0722bc
    WHAT IT DOES: a recursive search for ordered picks of up to 24 entries: for each candidate depth it adds the entry at obj+(idx*26+depth)*4+4832 to a running total (base), skips totals above the limit, records the best total below it with its choice list in Y, and when the total is more than 60000 below the limit appends the choice list as a 24-byte row of table A (padded with 0xff, counter *cnt up to 3800); otherwise recurses one level deeper; returns 1 as soon as the row count is exhausted or a deeper call succeeds. */
+struct PickCosts {
+    char pad0[4832];
+    int cost[1]; /* +4832, 26 per index */
+};
 int f_0722bc(char *obj, unsigned limit, int idx, int base, int *X, unsigned char *A, int *cnt, unsigned depth, unsigned n, int *Y, int *best)
 {
-    int r = 0;
-    if (n < 24 && depth < 24) {
-        int c = idx * 26;
-        int *pX = X + n;
-        unsigned lim28 = limit - 60000;
-        do {
-            if ((unsigned)*cnt >= 3800) {
-                r = 1;
-                break;
-            }
-            unsigned a3 = base + at<int>(obj, (c + depth) * 4 + 4832) + 20000;
-            if (limit < a3)
+    if (n < 24) {
+        for (; depth < 24; depth++) {
+            if ((unsigned)*cnt >= 3800)
+                return 1;
+            unsigned total = base + ((PickCosts *)obj)->cost[idx * 26 + depth] + 20000;
+            if (limit < total)
                 continue;
-            if (a3 < limit) {
-                if ((unsigned)*best < a3) {
-                    unsigned i;
-                    *best = a3;
-                    for (i = 0; i <= n; i++)
-                        Y[i] = X[i];
-                    for (i = n + 1; i < 24; i++)
-                        Y[i] = -1;
-                }
+            if (total < limit && (unsigned)*best < total) {
+                unsigned i;
+                *best = total;
+                for (i = 0; i <= n; i++)
+                    Y[i] = X[i];
+                for (i = n + 1; i < 24; i++)
+                    Y[i] = -1;
             }
-            *pX = depth;
-            if (lim28 < a3) {
+            X[n] = depth;
+            if (limit - 60000 < total) {
                 unsigned i;
                 for (i = 0; i <= n; i++)
                     A[*cnt * 24 + i] = (unsigned char)X[i];
                 for (i = n + 1; i < 24; i++)
                     A[*cnt * 24 + i] = 0xff;
                 *cnt = *cnt + 1;
-            } else if (f_0722bc(obj, limit, idx, a3, X, A, cnt, depth + 1, n + 1, Y, best)) {
-                r = 1;
-                break;
-            }
-        } while (++depth < 24);
+            } else if (f_0722bc(obj, limit, idx, total, X, A, cnt, depth + 1, n + 1, Y, best))
+                return 1;
+        }
     }
-    return r;
+    return 0;
 }
 }
 }
