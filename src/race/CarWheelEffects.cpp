@@ -295,11 +295,11 @@ void PuffBoostExhaust(RaceCar *c, unsigned int col)
 
 /* Sets a colour to another one (bytes or words) tinted by a third, each part up to 255. */
 template <class T>
-static inline void cwe01_Tint(Colour *d, const T *s, const unsigned char *tint)
+static inline void cwe01_Tint(unsigned char *d, const T *s, const unsigned char *tint)
 {
-    unsigned int r = (unsigned int)(s->r * tint[0]) >> 8;
-    unsigned int g = (unsigned int)(s->g * tint[1]) >> 8;
-    unsigned int b = (unsigned int)(s->b * tint[2]) >> 8;
+    unsigned int r = (unsigned int)(s[0] * tint[0]) >> 8;
+    unsigned int g = (unsigned int)(s[1] * tint[1]) >> 8;
+    unsigned int b = (unsigned int)(s[2] * tint[2]) >> 8;
 
     if (r > 255)
         r = 255;
@@ -307,9 +307,9 @@ static inline void cwe01_Tint(Colour *d, const T *s, const unsigned char *tint)
         g = 255;
     if (b > 255)
         b = 255;
-    d->r = r;
-    d->g = g;
-    d->b = b;
+    d[0] = r;
+    d[1] = g;
+    d[2] = b;
 }
 
 /* The car's direction of travel, as the skid marks take it. */
@@ -330,42 +330,42 @@ void cwe01_ThrowSparks(CarFxMgr *m, int i, float t, float load) __asm__("CarEffe
    leaves the wheel every 3000 units. On a dusty surface, while the wheel has load, a dust puff
    leaves the two rear wheels in turn every 4000 units, fading in with speed (from 10 up over
    200 units).
-   HOW: a wheel that may not smoke has its puff mark and distance reset; any other wheel adds
-   the car's speed to its distance. Both kinds of puff go through one tint of the particle's
-   colour, from the course's words or from the particle's own bytes.
+   HOW: a wheel that may not smoke has its puff mark and distance reset, in one place for both
+   kinds of surface; any other wheel adds the car's speed to its distance. Both kinds of puff
+   go through one tint of the particle's colour, from the course's words or from its own bytes.
    WAITS: no
-   entry: the car and the tint colour; exit: nothing */
+   entry: the car and the tint colour; exit: nothing
+   Remaining difference (888 of 880 bytes): the -1 of the puff marks takes s8 here and the puff
+   mark's address goes to the stack; retail keeps the address in s7 and builds the -1 at each use. */
 void RearWheelSmoke(RaceCar *c, unsigned int col)
 {
     const unsigned char *tint = (const unsigned char *)&col;
+    const Tyres *t = &c->tyres;
     int i;
 
     for (i = 2; i < 4; i++) {
-        const Surface *s = &g_surfaceEffects[c->tyres.surface[i]];
+        const Surface *s = &g_surfaceEffects[t->surface[i]];
 
         if (s->smoke) {
-            if (c->speed < g_wheelEffectMinSpeed || c->slide[i] < g_smokeMinSlide) {
-                c->puff[i] = -1;
-                c->dist[i] = 0;
-                continue;
-            }
+            if (c->speed < g_wheelEffectMinSpeed || c->slide[i] < g_smokeMinSlide)
+                goto idle;
             if (g_smokePuffDistance <= c->dist[i]) {
                 c->puff[i] = 0;
                 Particle *p = g_raceEffects.f_031d90(0, &c->wheel[i], &c->vel);
-                cwe01_Tint(&p->col, &g_smokeTint, tint);
-                p->a = c->puff[i] ? 0x8f : 0xaf;
+                cwe01_Tint(&p->col.r, &g_smokeTint.r, tint);
+                if (c->puff[i])
+                    p->a = 0x8f;
+                else
+                    p->a = 0xaf;
                 c->dist[i] = 0;
             }
         } else if (s->dust) {
-            if (c->load[i] == 0.0f) {
-                c->puff[i] = -1;
-                c->dist[i] = 0;
-                continue;
-            }
+            if (c->load[i] == 0.0f)
+                goto idle;
             if (g_dustPuffDistance <= c->dustDist) {
                 c->puff[i] = 1;
                 Particle *p = g_raceEffects.f_031d90(0, &c->wheel[2 + c->dustWheel], &c->vel);
-                cwe01_Tint(&p->col, &p->col, tint);
+                cwe01_Tint(&p->col.r, &p->col.r, tint);
                 float f = (c->speed - 10.0f) / 200.0f;
                 if (f < 0.0f)
                     f = 0.0f;
@@ -379,6 +379,10 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
         }
         c->puff[i] = -1;
         c->dist[i] += c->speed;
+        continue;
+    idle:
+        c->puff[i] = -1;
+        c->dist[i] = 0;
     }
 }
 
@@ -392,7 +396,10 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
    value from a function that returns it, so the argument's copy lies below the value itself on
    the stack.
    WAITS: no
-   entry: the car, its index, and whether the front wheels mark too; exit: nothing */
+   entry: the car, its index, and whether the front wheels mark too; exit: nothing
+   Remaining difference (19 of 132 words): the strength stays in f13 throughout in retail, here
+   it starts in f1; the heading's zero word is stored before its copy's; the arm for a mark that
+   could not be fed comes first in retail. */
 void SkidMarks(RaceCar *c, int idx, int all)
 {
     Tyres *t = &c->tyres;
@@ -432,31 +439,47 @@ static const Vec4 D_1b0590 = { 0.0f, 1.0f, 0.0f, 0.0f };
    surface that allows it, the car is fast and level and the mean load on the rear wheels is
    above 0.8, a burst of sparks of up to 50 frames is thrown once 60 quiet frames have passed,
    at the balance of the two loads; any other frame counts quiet frames.
-   HOW: one condition holds all the tests in retail's order, and sets the sum and the mean of
-   the loads on the way.
+   HOW: each test that fails goes to the quiet frame's count; the sum and the mean of the loads
+   are set on the way.
    WAITS: no
-   entry: the car and its index; exit: nothing */
+   entry: the car and its index; exit: nothing
+   Remaining difference (536 of 540 bytes): retail loads the 0.5 of the mean between the sum and
+   its test against zero, here it is after the compare, which saves a nop; the zero and the rear
+   load have f0 and f1 swapped. */
 void Flames(RaceCar *c, int idx)
 {
     const Matrix *m = &c->mtx;
     const Tyres *t;
-    float sum, mean;
+    float left, sum, mean;
 
     if (c->m2120 && !(c->flags & 2))
         CarEffectsBackfire(g_raceEffects.fx(), idx);
     FLAMES(c, idx);
     t = &c->tyres;
-    if (g_surfaceEffects[t->surface[2]].flame && g_surfaceEffects[t->surface[3]].flame &&
-        !(c->load[3] < 0.8f && c->load[2] < 0.8f) && !(c->speed < g_wheelEffectMinSpeed) &&
-        !(Vec3Dot(&D_1b0590, &m->r[1]) < 0.998f) && (sum = c->load[3] + c->load[2]) != 0.0f &&
-        0.8f < (mean = sum * 0.5f) && c->flameOn < 50 && c->flameWait >= 60) {
-        cwe01_ThrowSparks(g_raceEffects.fx(), idx, c->load[3] / sum, mean);
-        c->flameOn++;
-    } else {
-        if (c->flameOn)
-            c->flameWait = 0;
-        c->flameOn = 0;
-        if (c->flameWait < 60)
-            c->flameWait++;
+    int leftSurface = t->surface[2];
+    int rightSurface = t->surface[3];
+    if (g_surfaceEffects[leftSurface].flame && g_surfaceEffects[rightSurface].flame) {
+        if (c->load[3] < 0.8f && c->load[2] < 0.8f)
+            goto quiet;
+        if (c->speed < g_wheelEffectMinSpeed)
+            goto quiet;
+        if (Vec3Dot(&D_1b0590, &m->r[1]) < 0.998f)
+            goto quiet;
+        left = c->load[2];
+        sum = c->load[3] + left;
+        mean = sum * 0.5f;
+        if (sum == 0.0f)
+            goto quiet;
+        if (0.8f < mean && c->flameOn < 50 && c->flameWait >= 60) {
+            cwe01_ThrowSparks(g_raceEffects.fx(), idx, c->load[3] / sum, mean);
+            c->flameOn++;
+            return;
+        }
     }
+quiet:
+    if (c->flameOn)
+        c->flameWait = 0;
+    c->flameOn = 0;
+    if (c->flameWait < 60)
+        c->flameWait++;
 }

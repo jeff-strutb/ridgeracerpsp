@@ -317,13 +317,6 @@ typedef char cds01_layout[CDS01_AT(brakeGlow) == 1736 && CDS01_AT(wheelSpin) == 
     (unsigned)&((cds01_SlideTuning *)0)->counterRate == 24 && (unsigned)&((cds01_SlideTuning *)0)->pullBack == 36 &&
     (unsigned)&((cds01_Engine *)0)->brakeG == 176 ? 1 : -1];
 
-/* A value kept between two bounds. */
-static inline float cds01_Clamp(float v, float lo, float hi)
-{
-    float r = v < lo ? lo : v;
-    return hi < r ? hi : r;
-}
-
 /* The length of a vector. */
 static inline float cds01_Length(const cds01_Vec4 &v)
 {
@@ -337,12 +330,17 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    HOW: the yaw correction moves by the travel angle, at a rate that depends on whether the
    push and travel angles have opposite signs, is pulled back while the car is nearly straight
    and is kept within 3 degrees. The turn correction is the angle to the road 2 units ahead,
-   scaled by a share that is set twice in each arm: first the push angle's part of 90 degrees
-   (or the side force's), then its blend with the tuning's turn share. The slip is the push
+   scaled by the blend of the tuning's turn share with the push angle's part of 90 degrees (or
+   with the side force's share). The pull back and the turn are one variable, and the speed is
+   read again into its variable for the boost. The slip is the push
    angle over the tuning's full angle, faded in between 50 and 100 km/h. The boost charge
    rises with the speed, up to 300.
    WAITS: no
-   entry: the car and its drive bits; exit: nothing */
+   entry: the car and its drive bits; exit: nothing
+   Remaining difference (1536 of 1516 bytes): the two arms of the pull back are not joined here
+   (the copy to yaw and the store come in another order in the second), and the shared pull and
+   turn variable takes f2 where retail has f7. In the turn's share, the push and its limit have
+   f0 and f1 swapped, and the later registers follow. */
 extern "C" void f_0fd80c(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -365,41 +363,49 @@ extern "C" void f_0fd80c(void *cp, void *bits)
         }
     }
 
+    float turn;
     float yaw = body->yawCorrection;
     if (body->driveState > 1) {
-        float pull = yaw * 0.0166666675f * tuning->pullBack;
-        pull = pull * drive->pedal;
+        turn = yaw * 0.0166666675f * tuning->pullBack;
+        turn = turn * drive->pedal;
         float push = body->pushAngle;
         if (body->pushAngle < 0.0f)
             push = -body->pushAngle;
         if (push < 0.785398185f) {
-            if (yaw < 0.0f ? 0.0f < body->pushAngle : body->pushAngle < 0.0f) {
-                body->yawCorrection = yaw + pull;
-                yaw = body->yawCorrection;
+            if (yaw < 0.0f) {
+                if (0.0f < body->pushAngle) {
+                    body->yawCorrection = yaw + turn;
+                    yaw = body->yawCorrection;
+                }
+            } else {
+                if (body->pushAngle < 0.0f) {
+                    body->yawCorrection = yaw + turn;
+                    yaw = body->yawCorrection;
+                }
             }
         }
     }
     body->yawCorrection = yaw < 0.0523598827f ? yaw : 0.0523598827f;
     body->yawCorrection = -0.0523598827f < body->yawCorrection ? body->yawCorrection : -0.0523598827f;
 
-    float turn = AngleDifference(f_0fe064(car, 2), body->turnAngle);
+    turn = AngleDifference(f_0fe064(car, 2), body->turnAngle);
     if (body->driveState != 0) {
-        float share;
+        float part, share;
         if (0.0f < tuning->pullBack) {
             float push = body->pushAngle;
             if (push < 0.0f)
                 push = -push;
-            float bent = push < 0.785398185f ? push : 0.785398185f;
-            share = bent / 1.57079637f;
-            float rest = 1.0f - tuning->turnShare;
-            float grip = (0.5f - share) + 0.2f;
-            share = rest + share * tuning->turnShare;
+            float bent = 0.785398185f;
+            if (push < bent)
+                bent = push;
+            part = bent / 1.57079637f;
+            share = (1.0f - tuning->turnShare) + part * tuning->turnShare;
             body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
-            drive->grip = grip;
+            drive->grip = (0.5f - part) + 0.2f;
         } else {
-            share = (body->sideShare + 1.0f) * 0.5f;
-            float rest = 1.0f - tuning->turnShare;
-            share = rest + share * tuning->turnShare;
+            part = body->sideShare + 1.0f;
+            part = part * 0.5f;
+            share = (1.0f - tuning->turnShare) + part * tuning->turnShare;
             body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
             drive->grip = 1.0f;
         }
@@ -448,29 +454,33 @@ extern "C" void f_0fd80c(void *cp, void *bits)
     over = over - full;
     car->slip = over / full + 0.4f;
     float fade;
-    if (27.7777996f < body->speed)
+    float speed = body->speed;
+    if (27.7777996f < speed)
         fade = 1.0f;
-    else if (body->speed < 13.8888998f)
+    else if (speed < 13.8888998f)
         fade = 0.0f;
     else
-        fade = body->speed * 0.8f * 0.0359999985f + 0.2f;
+        fade = speed * 0.8f * 0.0359999985f + 0.2f;
     car->slip = car->slip * fade;
     car->slip = 0.0f < car->slip ? car->slip : 0.0f;
     car->slip = car->slip < 1.0f ? car->slip : 1.0f;
 
     int state = car->boostState;
     if (state == 0 || state == 3) {
-        float speed = body->speed;
         float share;
+        speed = body->speed;
         if (speed < car->boostLowSpeed) {
             share = car->boostLowShare;
         } else if (car->boostFullSpeed < speed) {
             share = 1.0f;
         } else {
-            float above = speed - car->boostLowSpeed;
-            if (!(0.0f < above))
-                above = 0.0f;
-            share = car->boostLowShare + (1.0f - car->boostLowShare) * (above * car->boostSpeedScale);
+            share = speed - car->boostLowSpeed;
+            if (!(0.0f < share))
+                share = 0.0f;
+            float low = car->boostLowShare;
+            float room = 1.0f - low;
+            share = share * car->boostSpeedScale;
+            share = low + room * share;
         }
         car->boostCharge = car->boostCharge + car->boostGain * share;
         car->boostCharge = car->boostCharge < 300.0f ? car->boostCharge : 300.0f;
@@ -501,7 +511,7 @@ extern "C" void f_0fe8a4(void *car)
     f_0fdee0(car, bits);
 }
 
-/* @draft 0x0fdee0 us f_0fdee0
+/* @implements 0x0fdee0 us f_0fdee0
    WHAT IT DOES: Steers the car: moves the travel angle by the stick, then runs the drive step
    of a gripping or a sliding car.
    HOW: the stick's size over 127 scales the limit of each side. The travel angle takes one step
@@ -536,12 +546,12 @@ extern "C" void f_0fdee0(void *cp, void *bp)
         body->travelAngle = body->travelAngle * 0.200000018f;
     }
 
-    if (steer->leftLimit == 0.0f) {
-        steer->used = 0.0f;
-    } else {
+    if (steer->leftLimit != 0.0f) {
         steer->used = body->travelAngle / steer->leftLimit;
         steer->used = steer->used < 0.0f ? -steer->used : steer->used;
         steer->used = steer->used < 1.0f ? steer->used : 1.0f;
+    } else {
+        steer->used = 0.0f;
     }
 
     switch (slide->sliding) {
@@ -556,16 +566,15 @@ extern "C" void f_0fdee0(void *cp, void *bp)
         car->boostCharge = 300.0f;
 }
 
-/* @draft 0x0fe064 us f_0fe064
+/* @implements 0x0fe064 us f_0fe064
    WHAT IT DOES: Returns a float: the car's value from the input k (negated when the halfword
    at +468 is set), offset by the float at +2144, passed through the helper CourseAreas8f_0e26dc into the
    global block at g_mapManager; the three outputs of CourseAreas8f_0e2d10 (y and z negated) form a vector
    that is normalised by Vec3ScaleSelf, transformed by Vec3SubInl and Vec3TransformM100 against the matrix at
    +576, and its x and z components are passed to Atan2Poly.
-   Remaining difference (336 of 340 bytes): the stack frame, slots and the copies now match
-   (v at 0, w at 16, tmp at 32 reused for the final copy, o at 48 held in s0); retail's
-   first sum is built in f0 and copied to f12 in the call's delay slot where here combine
-   merges the add into f12 (one word less), and every word after that is shifted. */
+   HOW: the distance ahead and the wrapped distance are one variable, so the sum stands in the
+   result's register and is copied to the argument. Stack slots: v at 0, w at 16, tmp at
+   32 (used again for the final copy), o at 48. */
 struct Vec4Out {
     float x, y, z, w;
 };
@@ -576,13 +585,13 @@ extern "C" float f_0fe064(void *car, int k)
     char *base = (char *)&g_mapManager;
     char *g = base + 12240;
     short h = HR(ph, 468);
-    float t = (float)(h != 0 ? -k : k) + FR(car, 2144);
-    float r = CourseAreas8f_0e26dc(g, t);
+    float r = FR(car, 2144) + (float)(h != 0 ? -k : k);
+    r = CourseAreas8f_0e26dc(g, r);
     Vec4Out v, w, tmp, o;
     Vec4Out *po = &o;
     CourseAreas8f_0e2d10(g, &v.x, &v.y, &v.z, FR(car, 2148), r);
-    v.z = -v.z;
     v.y = -v.y;
+    v.z = -v.z;
     v.w = 1.0f;
     Vec3ScaleSelf(&v, 0.001f);
     w = v;
@@ -590,7 +599,9 @@ extern "C" float f_0fe064(void *car, int k)
     tmp = *po;
     Vec3TransformM100(po, ph + 576, &tmp);
     tmp = *po;
-    return Atan2Poly(tmp.z, tmp.x);
+    float x = tmp.x;
+    float z = tmp.z;
+    return Atan2Poly(z, x);
 }
 
 /* @draft 0x0fe674 us f_0fe674
@@ -599,8 +610,11 @@ extern "C" float f_0fe064(void *car, int k)
    grip then comes back over that time.
    HOW: revs within 1000 of the top give the spin its length, 3 ms for each rev. In gear 0, revs
    within 2000 of the top also launch the car: at a half to all of 0.32 of the wheel speed, with
-   the spin shortened by the same share. The revs over the second mark are worked out before the
-   gear test, and the mark's 2000 is a variable that both the mark and the range test use.
+   the spin shortened by the same share. The second mark is worked out before the gear test and
+   the revs over it after; its 2000 is a variable that both the mark and the range test use.
+   Remaining difference (2 of 140 words): retail works out the revs over the mark before the
+   gear test's branch, here that is in the arm. Written before the test, the revs and the 1000
+   swap registers (11 words).
    WAITS: no
    entry: the car; exit: nothing */
 extern "C" void f_0fe674(void *cp)
@@ -624,20 +638,23 @@ extern "C" void f_0fe674(void *cp)
         }
 
         float range = 2000.0f;
-        float launch = revs - (drive->engine->topRevs - range);
+        float launchMark = drive->engine->topRevs - range;
         float share = 0.0f;
-        if (drive->gear == 0 && 0.0f <= launch && launch <= range) {
-            share = launch / 1000.0f;
-            float part = 1.0f;
-            if (share < part)
-                part = share;
-            part = part * 0.5f;
-            share = part + 0.5f;
-            body->localVel.z = body->speed = drive->wheelSpeed * 0.3199999928f * share;
-            cds01_Vec4 world;
-            Vec3TransformBankE100(&world, body->toWorld, &body->localVel);
-            body->worldVel = world;
-            drive->spinLeft = drive->spinLeft * (1.0f - share);
+        if (drive->gear == 0) {
+            float launch = revs - launchMark;
+            if (0.0f <= launch && launch <= range) {
+                share = launch / 1000.0f;
+                float part = 1.0f;
+                if (share < part)
+                    part = share;
+                part = part * 0.5f;
+                share = part + 0.5f;
+                body->localVel.z = body->speed = drive->wheelSpeed * 0.3199999928f * share;
+                cds01_Vec4 world;
+                Vec3TransformBankE100(&world, body->toWorld, &body->localVel);
+                body->worldVel = world;
+                drive->spinLeft = drive->spinLeft * (1.0f - share);
+            }
         }
         if (share <= 0.0f)
             car->wheelSpin = 0;
@@ -656,20 +673,20 @@ extern "C" void f_0fe674(void *cp)
             drive->grip = 1.0f;
         }
         if (0.0f < drive->m108) {
-            drive->grip = 1.0f;
             drive->spinLeft = 0.0f;
+            drive->grip = 1.0f;
         }
     }
 }
 
-/* @draft 0x0fe2a8 us f_0fe2a8
+/* @implements 0x0fe2a8 us f_0fe2a8
    WHAT IT DOES: The car's brake step: follows the brake input, slows the car, and heats and
    lights the brakes.
    HOW: the input's seven steps give the target, which the brake reaches by a twelfth a frame;
    a released brake is off at once. The force is the engine's brake G times the brake, against
    the car's direction and faded out below 1 m/s. The heat rises with the brake and the speed
    (as a share from 1.67 m/s up), and falls by terms of its own share above 20 and of the
-   speed's share and its square. The glow values follow the heat above 50, and the brake light
+   speed's share and its square; the variable of the heat's share then holds the loss and the glow's raw level. The glow values follow the heat above 50, and the brake light
    fades in while the brake is on and out when it is off.
    WAITS: no
    entry: the car and its drive bits; exit: nothing */
@@ -695,11 +712,12 @@ extern "C" void f_0fe2a8(void *cp, void *bp)
         pressed = drive->brake;
     }
 
+    float level;
     if (body->driveState != 0) {
-        float speed = body->speed;
-        if (speed < 0.0f)
-            speed = -speed;
-        float low = speed < 1.0f ? speed : 1.0f;
+        level = body->speed;
+        if (level < 0.0f)
+            level = -level;
+        float low = level < 1.0f ? level : 1.0f;
         float fade = 0.0f < low ? low : 0.0f;
         float force = engine->brakeG * 9.8000001907f * fade * drive->brake;
         drive->brakeForce = force;
@@ -723,6 +741,7 @@ extern "C" void f_0fe2a8(void *cp, void *bp)
         car->brakeHeat = car->brakeHeat + pressed * 5.0f * rush;
 
     float hot = car->brakeHeat;
+    float heat = hot;
     if (hot < 20.0f) {
         hot = 0.0f;
     } else {
@@ -732,12 +751,14 @@ extern "C" void f_0fe2a8(void *cp, void *bp)
         else
             hot = hot * 0.0125000002f;
     }
-    float loss = hot * 2.0f + hot * rush + hot * 1.5f * rush2;
-    if (30.0f < car->brakeHeat)
-        loss = loss + 0.2f;
-    car->brakeHeat = car->brakeHeat - loss;
+    hot = hot * 2.0f + hot * rush + hot * 1.5f * rush2;
+    if (30.0f < heat)
+        hot = hot + 0.2f;
+    car->brakeHeat = heat - hot;
 
-    float glow = cds01_Clamp((car->brakeHeat - 50.0f) * 0.02f, 0.0f, 1.0f);
+    hot = (car->brakeHeat - 50.0f) * 0.02f;
+    level = hot < 0.0f ? 0.0f : hot;
+    float glow = 1.0f < level ? 1.0f : level;
     car->m1728 = glow * 0.8999999762f;
     car->m1732 = glow * 0.3499999940f;
 

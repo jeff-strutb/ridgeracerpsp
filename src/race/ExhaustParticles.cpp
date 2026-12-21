@@ -472,7 +472,9 @@ static inline unsigned int Bits(float f)
    ten values live across it and there are nine saved registers, so the mask, a constant built
    in two steps, is the one that goes to the stack.
    WAITS: no
-   entry: the particle and the display list; exit: the display list's new end */
+   entry: the particle and the display list; exit: the display list's new end
+   Remaining difference (6 of 125 words): the left texture column and the lower row have s7 and
+   s8 swapped; the order in which the two are declared does not change it. */
 unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
 {
     *p++ = 0x3a000009;
