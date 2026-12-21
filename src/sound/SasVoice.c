@@ -898,11 +898,12 @@ void f_110664(int pan, int *l, int *r)
     if (pan < -127 || pan > 127)
         pan = f_1105dc(pan);
     t = D_1d79b8;
-    i = 127 - pan;
-    j = pan;
     if (pan < 0) {
         i = pan + 127;
         j = -pan;
+    } else {
+        i = 127 - pan;
+        j = pan;
     }
     *l = t[i];
     *r = t[j];

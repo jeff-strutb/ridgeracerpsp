@@ -138,14 +138,13 @@ int CVoiceGroups::f_110a04(int prio, int *slot, int grp)
         return 0x80000013;
     if (m[grp].count >= m[grp].max) {
         for (i = 1; i < m[grp].max; i++) {
-            if (m[grp].prio[i] >= m[grp].prio[*slot]) {
-                if (m[grp].prio[i] != m[grp].prio[*slot])
-                    continue;
-                if (m[grp].prio[i] != -1
-                    && f_10d160(0, m[grp].ch[i])->age <= f_10d160(0, m[grp].ch[*slot])->age)
-                    continue;
+            if (m[grp].prio[i] < m[grp].prio[*slot]) {
+                *slot = i;
+            } else if (m[grp].prio[i] == m[grp].prio[*slot]) {
+                if (m[grp].prio[i] == -1
+                    || f_10d160(0, m[grp].ch[i])->age > f_10d160(0, m[grp].ch[*slot])->age)
+                    *slot = i;
             }
-            *slot = i;
         }
         if (prio < m[grp].prio[*slot] || m[grp].prio[*slot] == -1)
             return 0x80000019;
@@ -159,16 +158,15 @@ int CVoiceGroups::f_110a04(int prio, int *slot, int grp)
         m[grp].ch[*slot] = -1;
         m[grp].prio[*slot] = -1;
         m[grp].count--;
-        return 0;
     } else {
         for (i = 0; i < m[grp].max; i++) {
             if (m[grp].ch[i] == -1) {
                 *slot = i;
-                return 0;
+                break;
             }
         }
-        return 0;
     }
+    return 0;
 }
 
 /* @implements 0x110c74 us _ZN12CVoiceGroups8f_110c74Eiiii

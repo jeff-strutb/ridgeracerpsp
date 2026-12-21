@@ -223,20 +223,16 @@ int f_111160(int ch, int a1, int a2)
 int f_111228(int ch)
 {
     int i;
-    int r;
 
-    if (ch != -1) {
-        r = 0x8000000c;
-        if (D_291980[ch].state != 2)
-            return r;
-        D_291980[ch].state = 3;
-        r = 0;
-    } else {
+    if (ch == -1) {
         for (i = 0; i < D_291a44; i++)
             D_291980[i].state = 3;
-        r = 0;
+        return 0;
     }
-    return r;
+    if (D_291980[ch].state != 2)
+        return 0x8000000c;
+    D_291980[ch].state = 3;
+    return 0;
 }
 
 /* @implements 0x1112a8 us f_1112a8
@@ -256,29 +252,33 @@ int f_1112b0(int ch, int ms)
 {
     struct Chan *c;
     int i;
+    int r;
 
     if (ch == -1) {
         for (i = 0; i < D_291a44; i++) {
             if (D_291980[i].state != 2)
                 f_111030(i);
         }
-        return 0;
-    }
-    c = &D_291980[ch];
-    if ((unsigned short)(c->state - 1) < 2) {
-        f_111030(ch);
-        c->state = 5;
-        return 0x8000000c;
-    }
-    if ((unsigned short)(c->state - 3) < 2) {
-        float v = c->m176;
+        r = 0;
+    } else {
+        c = &D_291980[ch];
+        if ((unsigned short)(c->state - 1) < 2) {
+            f_111030(ch);
+            c->state = 5;
+            r = 0x8000000c;
+        } else {
+            r = 0x8000000c;
+            if ((unsigned short)(c->state - 3) < 2) {
+                float v = c->m176;
 
-        D_291a48[ch].m8 = ms;
-        D_291a48[ch].m0 = v;
-        D_291a48[ch].m4 = (0.0f - v) / (float)ms;
-        return 0;
+                D_291a48[ch].m8 = ms;
+                D_291a48[ch].m0 = v;
+                D_291a48[ch].m4 = (0.0f - v) / (float)ms;
+                r = 0;
+            }
+        }
     }
-    return 0x8000000c;
+    return r;
 }
 
 /* @draft 0x1113e4 us f_1113e4
@@ -291,33 +291,43 @@ int f_1112b0(int ch, int ms)
    inline on a sub-record; here each store follows its load. */
 int f_1113e4(int ch, struct Info *info)
 {
-    struct Chan *c;
-    int len;
-    int vol;
+    int len, rate, loop, vol;
+    unsigned char kind, flag;
+    int state, bus, pan, m24, m28, m32, m36;
 
     if (badch(ch))
         return 0x8000000a;
-    c = &D_291980[ch];
     len = D_291980[0].m52;
-    c->m0 = len;
+    D_291980[ch].m0 = len;
     info->m0 = len;
-    vol = (int)(c->m176 * D_1b2e80);
-    c->m4 = D_291980[0].m56;
-    info->m4 = c->m4;
-    info->m9 = c->m9;
-    info->m12 = c->m12;
-    info->m8 = c->m8;
-    c->m20 = vol;
-    info->m16 = c->state;
-    info->m18 = c->m18;
-    info->m22 = c->m22 + c->m172;
-    info->m24 = c->m24;
-    info->m28 = c->m28;
-    info->m32 = c->m32;
-    info->m36 = c->m36;
+    rate = D_291980[0].m56;
+    kind = D_291980[ch].m8;
+    flag = D_291980[ch].m9;
+    loop = D_291980[ch].m12;
+    vol = (int)(D_291980[ch].m176 * D_1b2e80);
+    D_291980[ch].m4 = rate;
+    info->m9 = flag;
+    info->m12 = loop;
+    info->m4 = rate;
+    info->m8 = kind;
+    pan = D_291980[ch].m22 + D_291980[ch].m172;
+    state = D_291980[ch].state;
+    bus = D_291980[ch].m18;
+    m24 = D_291980[ch].m24;
+    m28 = D_291980[ch].m28;
+    m32 = D_291980[ch].m32;
+    m36 = D_291980[ch].m36;
+    D_291980[ch].m20 = vol;
+    info->m16 = state;
+    info->m18 = bus;
+    info->m22 = pan;
+    info->m24 = m24;
+    info->m28 = m28;
+    info->m32 = m32;
+    info->m36 = m36;
     info->m20 = vol;
     info->m40 = f_111900(ch, len);
-    return c->m100;
+    return D_291980[ch].m100;
 }
 
 /* @implements 0x1114f0 us f_1114f0

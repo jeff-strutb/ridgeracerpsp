@@ -301,8 +301,13 @@ int f_114170(float v)
    (the record's own register) before copying it to a3; here the two are swapped. */
 int f_114184(Listener *l, int a, unsigned short *b)
 {
+    int n;
+    ListenerEntry *e;
+
     NuSoundLoadBank(l, a, b);
-    D_2826d0->f_1148f4(l->n, *b, &l->e[l->n]);
+    n = l->n;
+    e = &l->e[n];
+    D_2826d0->f_1148f4(n, *b, e);
     return 0;
 }
 

@@ -689,20 +689,16 @@ void f_1128c8(int k)
             D_291980.m184[r - 15] = 7;
             D_291980.m188[r - 15] = 7;
         } else {
-            int p;
             int dst = k << 14;
+            int p;
 
             r = f_112aa8(D_291980.m84, D_291980.m52 - D_291980.m88, dst);
-            p = pos % 2048;
-            p += (D_291980.m84 + r) / 2048 * 2048;
-            p += 2048;
+            p = pos % 2048 + (D_291980.m84 + r) / 2048 * 2048 + 2048;
             D_291980.m32 = pos;
             D_291980.m88 = pos;
             dst += r;
             f_112aa8(p % 0x20000, 0x4000 - r, dst);
-            p -= r;
-            p += 0x4000;
-            D_291980.m84 = p % 0x20000;
+            D_291980.m84 = (p - r + 0x4000) % 0x20000;
             D_291980.m88 = D_291980.m88 - r + 0x4000;
             D_291980.m152 = -1;
             D_291980.m128++;
@@ -717,24 +713,23 @@ void f_1128c8(int k)
 /* @draft 0x112aa8 us f_112aa8
    WHAT IT DOES: Writes n bytes into the disc stream buffer at its position, wrapping at 0x20000
    and advancing the position. DRAFT. */
-int f_112aa8(int a0, int a1, int a2)
+int f_112aa8(int from, int n, int dst)
 {
     struct StreamFile *f = &D_291980;
     int size = 0x20000;
-    int pos = f->m84 + a1;
-    int wrap = pos - size;
-    int first = a1 - wrap;
-    int res;
+    int end = f->m84 + n;
+    int over = end - size;
+    int first = n - over;
+    int done = 0;
 
-    if (size < pos) {
-        res = 0;
-        f_112b70(f->m44, a0, first, a2, f->m48);
-        f_112b70(f->m44, 0, wrap, a2 + first, f->m48);
+    if (end > size) {
+        f_112b70(f->m44, from, first, dst, f->m48);
+        f_112b70(f->m44, 0, over, dst + first, f->m48);
+        f->m84 = over;
     } else {
-        res = f_112b70(f->m44, a0, a1, a2, f->m48);
+        done = f_112b70(f->m44, from, n, dst, f->m48);
     }
-    f->m84 = wrap;
-    return res;
+    return done;
 }
 
 /* @implements 0x112b70 us f_112b70
