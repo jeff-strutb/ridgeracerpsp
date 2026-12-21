@@ -92,11 +92,10 @@ extern Vec4 g_sunPosition;
 extern unsigned int g_sunSampleAddress;
 extern SVert g_sunClearPoint;
 
-/* Sets the sun sprite's colour, alpha and size; its texture sits near the top of video
+/* Sets the sun sprite's alpha and size; its texture sits near the top of video
    memory. */
-static __inline__ void SetSprite(unsigned int color, int alpha, int w, int h)
+static __inline__ void SetSprite(int alpha, int w, int h)
 {
-    g_sunColor = color;
     g_sunAlpha = alpha;
     g_sunWidth = w;
     g_sunHeight = h;
@@ -114,12 +113,9 @@ static __inline__ void Copy(Vec4 *d, const Vec4 *s)
    and its record, puts the sun a million units along the course's sun direction, and copies
    the course's sun colour, alpha and size into the sprite settings, with the sampling target
    near the top of video memory.
-   Remaining difference (15 words, scheduling only): retail shifts the colour's two high bytes
-   before loading the alpha byte, and its colour bytes land in v0, v1, a0 (here a0, v0, v1);
-   the stores and every other instruction agree. lreg: the colour pseudos chain (215, 217,
-   221 -> the inlined parameter 214) all land in a0, the alpha load is moved above the shifts
-   by sched2. Tried the colour computed inside SetSprite from the LightSetup pointer (no
-   parameter pseudo): colour registers unchanged, width/height became lhu, 17 words; reverted. */
+   HOW: the colour is stored on its own, ahead of the inline function that takes the alpha and
+   the size as ints: the alpha is then read after the colour's bytes.
+   WAITS: no */
 void SunFlareStart(void)
 {
     MapMgr *mm;
@@ -134,7 +130,8 @@ void SunFlareStart(void)
     Copy(&g_sunPosition, &mm->light.sunDir);
     Vec3Scale(&g_sunPosition, &g_sunPosition, 1000000.0f);
     l = &mm->light;
-    SetSprite(l->rgb[2] << 16 | l->rgb[1] << 8 | l->rgb[0], l->alpha, l->width, l->height);
+    g_sunColor = l->rgb[2] << 16 | l->rgb[1] << 8 | l->rgb[0];
+    SetSprite(l->alpha, l->width, l->height);
     g_sunSampleAddress = (unsigned int)sceGeEdramGetAddr() + (unsigned int)g_sunSampleBuffer;
 }
 
