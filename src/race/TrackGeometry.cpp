@@ -384,9 +384,8 @@ int NearestEdgeVector(const PlaneList *o, const Vec4 *pos, Vec4 *out)
    WHAT IT DOES: The search of 0x0b1ccc that also gives the nearest edge's two ends.
    entry: the list and the point; exit: the vector, and the two ends when an edge was found, all
    as (x, 0, z, 1); returns 1 when one was found
-   Remaining difference: 17 of 143 words: the same slot of the call as 0x0b1ccc, and in the copy of
-   the edge's ends retail loads both floats through the reloaded edge pointer in $v0 before it
-   stores, where here the pointer is in $v1 and the stores come between the loads. */
+   Remaining difference: 9 of 143 words: the same 4 at the call as 0x0b1ccc, and the edge pointer
+   that is read again after the loop is in $v0 in retail and in $v1 here (5 words). */
 int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, Vec4 *end1)
 {
     Vec2 a, b, p, d, nearest;
@@ -814,8 +813,11 @@ static inline const Vec2 *SegmentEnd(const Segment *s, int i)
    sp+1776 to sp+2111 follows from the slot rule (a new variable or temporary takes the highest
    free slot of its size). A pair of coordinates is always computed before it is stored (Set), and
    the outline arrays' stores make the fields reload (X, Y).
-   Retail has two more angle slots (sp+2128, sp+2132) between the first outline loop and the
-   second flag loop; no code is left that uses them. */
+   Remaining difference: 14324 of 14328 bytes, 3073 of 3582 words. The frame (2400) and every slot
+   up to sp+2127 are retail's. Retail leaves two angle slots unused (sp+2128, sp+2132) between the
+   first outline loop and the second flag loop, so the later angles lie 8 bytes lower here, and it
+   keeps two more values in memory (sp+2292, sp+2296). The register choice follows from that. The
+   source of the two unused slots is not known. */
 extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push, Vec4 *slide,
                                     float *contactAngle, float *speed, Vec4 *edgeDir, float toAngle,
                                     float fromAngle, Vec4 *end0, Vec4 *end1)
