@@ -339,12 +339,9 @@ int CAdhocControl::f_0887a8()
     }
     joining = 0;
     for (;;) {
-        s = f_088338();
-        if (s == 6) {
-            sceKernelDelayThread(1000);
-            continue;
-        }
-        if (s == 9) {
+        switch (f_088338()) {
+        case 6:
+        case 9:
             sceKernelDelayThread(1000);
             continue;
         }

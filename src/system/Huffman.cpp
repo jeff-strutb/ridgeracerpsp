@@ -360,7 +360,11 @@ void CCodec::f_0443e0(int ch, Code c)
     int n = chan[ch].wr.bit + c.len;
     w.w <<= 8 - chan[ch].wr.bit;
     for (int k = 2; n != 0; k--) {
-        int m = n < 8 ? n : 8;
+        int m;
+        if (n < 8)
+            m = n;
+        else
+            m = 8;
         n -= m;
         f_044294(ch, w.b[k], m);
     }

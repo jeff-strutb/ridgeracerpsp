@@ -14,7 +14,7 @@ public:
     virtual int s0();
     virtual int s1();
     virtual int s2();
-    virtual int s3();
+    virtual int s3(Node *seed);
     virtual int s4();
     virtual int s5();
     virtual int s6();
@@ -168,12 +168,9 @@ int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
 extern "C" void f_161df8(Replay *self, Owner *owner)
 {
     self->owner = owner;
-    Target *t = 0;
-    if (owner->info->flags & 1)
-        t = owner->target;
-    self->target = t;
-    if (t)
-        t->s2();
+    self->target = (owner->info->flags & 1) ? owner->target : 0;
+    if (self->target)
+        self->target->s2();
 }
 
 /* @implements 0x161e48 us f_161e48
@@ -225,7 +222,7 @@ extern "C" int f_161e94(Replay *self, Node *seed, int a2, int a3, char *out, int
     self->seed = seed;
     self->handler = seed;
     self->provider = 0;
-    self->target->s3();
+    self->target->s3(seed);
     int r = self->target->s78(seed, a2, a3);
     if (r < 0) {
         self->target->s4();
@@ -292,12 +289,11 @@ extern "C" void f_1620ec(Replay *self, int len)
     Owner *o = self->owner;
     if ((o->info->flags & 1) && !self->target)
         return;
-    char *buf = o->buffer;
-    self->base = buf;
-    self->cursor = (unsigned char *)(buf + len);
+    self->base = o->buffer;
+    self->cursor = (unsigned char *)(self->base + len);
     self->handler = self->seed;
     if (self->target)
-        self->target->s3();
+        self->target->s3(self->seed);
     f_162034(self);
     if (self->target)
         self->target->s4();
@@ -313,9 +309,9 @@ extern "C" void f_1620ec(Replay *self, int len)
    stack slot is not known. */
 extern "C" double f_162194(unsigned char **pp)
 {
-    volatile double v;
+    char v[8];
     *pp += 8;
-    return v;
+    return *(double *)v;
 }
 
 /* @implements 0x1621b4 us f_1621b4
@@ -431,25 +427,25 @@ extern "C" void f_162330(Replay *self)
    found. */
 extern "C" void f_16237c(Replay *self)
 {
-    int n = *self->cursor++;
-    self->handler = self->seed;
-    while (n) {
-        int v = f_1621b4(&self->cursor);
-        if (v == -2) {
-            if (self->handler)
-                self->handler = self->handler->parent;
-        } else if (v == -1) {
-            self->handler = self->owner->root;
-        } else {
-            if (self->handler) {
-                self->handler = f_15e168(self->handler, v, 1);
+    unsigned char count = *self->cursor++;
+    if (count == 0) {
+        self->handler = self->seed;
+    } else {
+        self->handler = self->seed;
+        for (int n = count; n != 0; n--) {
+            int v = f_1621b4(&self->cursor);
+            if (v == -2) {
                 if (self->handler)
-                    goto next;
+                    self->handler = self->handler->parent;
+            } else if (v == -1) {
+                self->handler = self->owner->root;
+            } else {
+                if (self->handler)
+                    self->handler = f_15e168(self->handler, v, 1);
+                if (!self->handler)
+                    self->handler = f_15bfe4(self->owner, v);
             }
-            self->handler = f_15bfe4(self->owner, v);
         }
-    next:
-        n--;
     }
     if (!self->handler)
         self->handler = self->seed;
@@ -482,9 +478,7 @@ extern "C" void f_1626ec(Replay *self)
    into v1 after the constant load; ours uses v1 and v0). Cause not found. */
 extern "C" void f_162870(Replay *self)
 {
-    Owner *o = self->owner;
-    int v = (int)(o->m4 * 1000.0f / (float)o->m260);
-    self->target->s21(v);
+    self->target->s21((int)(self->owner->m4 * 1000.0f / self->owner->m260));
 }
 
 /* @implements 0x1628e0 us f_1628e0
@@ -576,7 +570,8 @@ extern "C" void f_162b20(Replay *self)
         break;
     case 3:
         off = f_1621ec(&self->cursor);
-        /* fall through */
+        flag = 1;
+        break;
     case 1:
         flag = 1;
         break;
@@ -682,9 +677,8 @@ extern "C" void f_163240(Replay *self)
 {
     int a = f_1621b4(&self->cursor);
     int n = f_1621ec(&self->cursor);
-    unsigned char *p = self->cursor + n * 4;
-    self->cursor = p;
-    self->target->s62((char *)p - self->base + 2, a, n);
+    self->cursor += n * 4;
+    self->target->s62((char *)self->cursor - self->base + 2, a, n);
     self->cursor += f_1621ec(&self->cursor);
 }
 
