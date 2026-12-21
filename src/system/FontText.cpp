@@ -229,10 +229,14 @@ extern "C" int DrawKanaPitchTightPunct(TextStyle *t, int x, int y, int pitch, in
     gl = 0;
     if (len == 0)
         return ret;
-    if (align == 2)
-        x -= (int)((float)(pitch * len) * t->sx);
-    else if (align == 3)
-        x -= (int)((float)(int)((float)(pitch * len) * t->sx) * 0.5f);
+    int width;
+    if (align == 2) {
+        width = (int)((float)(pitch * len) * t->sx);
+        x -= width;
+    } else if (align == 3) {
+        width = (int)((float)(pitch * len) * t->sx);
+        x -= (int)(width * 0.5f);
+    }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];
         if ((unsigned char)(c - '0') < 10)
@@ -458,10 +462,14 @@ extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, int align, 
     gl = 0;
     if (len == 0)
         return ret;
-    if (align == 2)
-        x -= pitch * len;
-    else if (align == 3)
-        x -= (int)((float)(int)(pitch * len) * 0.5f);
+    int width;
+    if (align == 2) {
+        width = pitch * len;
+        x -= width;
+    } else if (align == 3) {
+        width = pitch * len;
+        x -= (int)(width * 0.5f);
+    }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];
         if ((unsigned char)(c - '0') < 10)
@@ -514,10 +522,13 @@ extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, int align, cons
     gl = 0;
     if (len == 0)
         return ret;
+    int width;
     if (align == 2) {
-        x -= (int)(GetAsciiWidth(t, s) * t->sx);
+        width = (int)(GetAsciiWidth(t, s) * t->sx);
+        x -= width;
     } else if (align == 3) {
-        x -= (int)((int)(GetAsciiWidth(t, s) * t->sx) * 0.5f);
+        width = (int)(GetAsciiWidth(t, s) * t->sx);
+        x -= (int)(width * 0.5f);
     }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];
@@ -562,10 +573,14 @@ extern "C" int DrawKanaPitch(TextStyle *t, int x, int y, int pitch, int align, c
     gl = 0;
     if (len == 0)
         return ret;
-    if (align == 2)
-        x -= pitch * len;
-    else if (align == 3)
-        x -= (int)((float)(int)(pitch * len) * 0.5f);
+    int width;
+    if (align == 2) {
+        width = pitch * len;
+        x -= width;
+    } else if (align == 3) {
+        width = pitch * len;
+        x -= (int)(width * 0.5f);
+    }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];
         if ((unsigned char)(c - '0') < 10)
@@ -645,10 +660,13 @@ extern "C" int DrawKanaProportional(TextStyle *t, int x, int y, int align, const
     gl = 0;
     if (len == 0)
         return ret;
+    int width;
     if (align == 2) {
-        x -= (int)(GetKanaWidth(t, s) * t->sx);
+        width = (int)(GetKanaWidth(t, s) * t->sx);
+        x -= width;
     } else if (align == 3) {
-        x -= (int)((int)(GetKanaWidth(t, s) * t->sx) * 0.5f);
+        width = (int)(GetKanaWidth(t, s) * t->sx);
+        x -= (int)(width * 0.5f);
     }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];
@@ -732,10 +750,14 @@ extern "C" int DrawCodesPitch(TextStyle *t, int x, int y, int pitch, int align, 
     }
     if (len == 0)
         return ret;
-    if (align == 2)
-        x -= pitch * len;
-    else if (align == 3)
-        x -= (int)((float)(int)(pitch * len) * 0.5f);
+    int width;
+    if (align == 2) {
+        width = pitch * len;
+        x -= width;
+    } else if (align == 3) {
+        width = pitch * len;
+        x -= (int)(width * 0.5f);
+    }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];
         if (c != 0 && c != 0xff)
@@ -783,10 +805,13 @@ extern "C" int DrawCodesProportional(TextStyle *t, int x, int y, int align, unsi
     }
     if (len == 0)
         return ret;
+    int width;
     if (align == 2) {
-        x -= (int)(GetCodesWidth(t, n, s) * t->sx);
+        width = (int)(GetCodesWidth(t, n, s) * t->sx);
+        x -= width;
     } else if (align == 3) {
-        x -= (int)((int)(GetCodesWidth(t, n, s) * t->sx) * 0.5f);
+        width = (int)(GetCodesWidth(t, n, s) * t->sx);
+        x -= (int)(width * 0.5f);
     }
     for (i = 0; i < len; i++) {
         unsigned char c = s[i];

@@ -101,10 +101,9 @@ void f_0244e4(void)
    scan takes the store. dbr's backward scan stops only at a label or a resource conflict. */
 int f_02452c(unsigned int area, int id)
 {
-    struct Slot *p = D_23c780;
     struct Group *g;
-    int pos, next;
-    if (!p)
+    int pos;
+    if (!D_23c780)
         return 0;
     if (area >= 3)
         return 0;
@@ -112,16 +111,15 @@ int f_02452c(unsigned int area, int id)
         return 0;
     g = &D_23c78c[area];
     pos = g->start + g->num;
-    next = pos + 1;
-    memmove(&p[next], &p[pos], (D_23c784 - pos) * 8);
-    p = &D_23c780[pos];
-    p->area = area;
-    p->id = id;
+    memmove(&D_23c780[pos + 1], &D_23c780[pos], (D_23c784 - pos) * 8);
+    D_23c780[pos].area = area;
+    D_23c780[pos].id = id;
     D_23c784++;
     g->num++;
+    g++;
     for (area = 2 - area; area != 0; area--) {
-        g++;
         g->start++;
+        g++;
     }
     return 1;
 }
@@ -134,11 +132,10 @@ int f_02452c(unsigned int area, int id)
    g++ from the loop top (retargeted), where ours puts the stores in the slots. */
 void f_02463c(unsigned int area, int id)
 {
-    struct Slot *p = D_23c780;
     struct Group *g;
     struct Slot *e;
     unsigned int n, i, next;
-    if (!p)
+    if (!D_23c780)
         return;
     if (area >= 3)
         return;
@@ -149,7 +146,7 @@ void f_02463c(unsigned int area, int id)
     if (n == 0)
         return;
     i = g->start;
-    e = &p[i];
+    e = &D_23c780[i];
     for (; n != 0; n--) {
         if (e->id == id)
             break;
@@ -158,13 +155,14 @@ void f_02463c(unsigned int area, int id)
     }
     if (n == 0)
         return;
-    next = i + 1;
-    memmove(&D_23c780[i], &D_23c780[next], (D_23c784 - next) * 8);
+    next = i++;
+    memmove(&D_23c780[next], &D_23c780[i], (D_23c784 - i) * 8);
     g->num--;
     D_23c784--;
+    g++;
     for (area = 2 - area; area != 0; area--) {
-        g++;
         g->start--;
+        g++;
     }
 }
 
@@ -178,25 +176,25 @@ void f_024754(unsigned int area)
 {
     struct Slot *p = D_23c780;
     struct Group *g;
-    unsigned int count, end, n;
+    unsigned int end, n;
     if (!p)
         return;
     if (area >= 3)
         return;
-    count = D_23c784;
-    if (count == 0)
+    if (D_23c784 == 0)
         return;
     g = &D_23c78c[area];
     if (g->num == 0)
         return;
     end = g->start + g->num;
-    memmove(&p[g->start], &p[end], (count - end) * 8);
+    memmove(&p[g->start], &p[end], (D_23c784 - end) * 8);
     n = g->num;
     D_23c784 -= n;
     g->num = 0;
+    g++;
     for (area = 2 - area; area != 0; area--) {
-        g++;
         g->start -= n;
+        g++;
     }
 }
 
@@ -219,18 +217,18 @@ void f_02482c(void)
    Remaining: retail keeps the result in v1 (li v1,-1 in each slot) and the array in a2. */
 int f_02486c(unsigned int area, unsigned int i)
 {
-    struct Slot *p = D_23c780;
     struct Group *g;
-    if (!p)
-        return -1;
+    int id = -1;
+    if (!D_23c780)
+        return id;
     if (area >= 3)
-        return -1;
+        return id;
     g = &D_23c78c[area];
     if (D_23c784 == 0)
-        return -1;
+        return id;
     if (i < g->num)
-        return p[g->start + i].id;
-    return -1;
+        id = D_23c780[g->start + i].id;
+    return id;
 }
 
 /* @implements 0x0248d0 us f_0248d0

@@ -314,7 +314,12 @@ extern "C" int f_07dacc(CMessageText *m, int id, MsgLayout *out, int width)
         }
         if (x >= m->m408)
             wrap = 1;
-        if ((wrap && c == 1) || c == -2) {
+        if (wrap) {
+            if (c == 1)
+                goto newline;
+        }
+        if (c == -2) {
+        newline:
             if (center)
                 f_07dea0(m, out->line[line].g, n, width - x);
             if (right)
