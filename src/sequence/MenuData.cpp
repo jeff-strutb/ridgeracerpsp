@@ -372,9 +372,8 @@ struct CStartMenuData : CMenuData {
 
 /* A cell of a row copied out through g_cellValue, its size read after the lookup and kept in size
    for the cells of the same type that follow. */
-#define MDT01_CELL(cell, db, col, row, size, type)                              \
-    ((cell) = (db).Get(col, row, 0, 0), (size) = s_cellSize[type],              \
-     memcpy(g_cellValue, (cell), (size)), g_cellValue)
+#define MDT01_CELL(cell, find, size, type)                                      \
+    ((cell) = (find), (size) = s_cellSize[type], memcpy(g_cellValue, (cell), (size)), g_cellValue)
 
 /* @draft 0x076f98 us LoadStartMenuRecord
    WHAT IT DOES: Fills the start menu's settings record from the game tables: each car's class,
@@ -400,7 +399,16 @@ struct CStartMenuData : CMenuData {
    The word and short cells of a car are read before their place in the record is worked out
    (retail shifts the car number after the copy of SelectTextID); a course's length is the other
    way round (the course number is shifted before the Get of SelectLength). Where a size is read
-   and kept, it is read after the Get. */
+   and kept, it is read after the Get. The test for sequence 4 or 5 goes into a bool first: tested
+   in the if itself, cse carries the g_cellValue address of the test into the tour's block, where
+   retail has one of its own.
+   Remaining difference (353 of 733 words, same size), nearly all register names from which
+   addresses loop.c moves out of the loops. Race loop: g_cellValue's moved address gets s7 here and
+   no register in retail (formed again at each copy), "QualifyCP" is moved out of tour types 3 and
+   4 here and stays in s3 in retail, and the course table's address at the row lookup is moved here
+   only. Course loop: `lw a2,16(sp)` comes before the table's high half, and the table and
+   g_cellValue have s3 and s4 swapped. Car loop: the table's address is copied to s3 before the two
+   high halves, after them in retail. */
 extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
 {
     int i;
@@ -443,7 +451,7 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         int k = CellByte(g_courseDataBase, "SelectNum", course.name, s_cellSize[1]);
         char *cell;
         int n;
-        s->courseLength[k] = *(short *)MDT01_CELL(cell, g_courseDataBase, "SelectLength", course.name, n, 2);
+        s->courseLength[k] = *(short *)MDT01_CELL(cell, g_courseDataBase.Get("SelectLength", course.name, 0, 0), n, 2);
         if (s->courseCount < k)
             s->courseCount = k;
         s->courseClassTime[1][k] = CellShort(g_courseDataBase, "CLASS1TIME", course.name, n) * 1000;
@@ -470,11 +478,12 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             race.name = g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowName, g_raceDataBase.rows);
         else
             race.name = 0;
-        char *cell = g_raceDataBase.Get("SequenceNumber", race.name, 0, 0);
+        const char *key = "SequenceNumber";
+        char *cell = g_raceDataBase.Get(key, race.name, 0, 0);
         int n = s_cellSize[1];
         memcpy(g_cellValue, cell, n);
-        if (g_cellValue[0] == 4 ||
-            CellByte(g_raceDataBase, "SequenceNumber", race.name, n) == 5) {
+        bool tourRace = g_cellValue[0] == 4 || CellByte(g_raceDataBase, key, race.name, n) == 5;
+        if (tourRace) {
             int tour = CellByte(g_raceDataBase, "TourNum", race.name, n);
             s->tourRaces[tour]++;
             s->tourQualifyCP[tour] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
@@ -488,10 +497,11 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             raceInTour++;
             if (s->tourCount < tour)
                 s->tourCount = tour;
-            s->tourCourse[tour][raceInTour] = *(unsigned char *)MDT01_CELL(cell, g_courseDataBase, "SelectNum",
-                RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name, n, 1);
-            s->tourType[tour] = CellByte(g_raceDataBase, "TourType", race.name, n);
-            int type = s->tourType[tour];
+            s->tourCourse[tour][raceInTour] = *(unsigned char *)MDT01_CELL(cell,
+                g_courseDataBase.Get("SelectNum",
+                    RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name, 0, 0),
+                n, 1);
+            int type = s->tourType[tour] = CellByte(g_raceDataBase, "TourType", race.name, n);
             if (type == 2) {
                 int m = s->minQualifyCP[0];
                 if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
@@ -509,8 +519,7 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
     }
     s->tourCount++;
 
-    int tours = s->tourCount;
-    for (i = 0; i < tours; i++) {
+    for (i = 0; i < s->tourCount; i++) {
         if (s->tourPrizeType[i] == 1) {
             s->carPrizeTour[s->tourPrize[i]] = i;
         } else if (s->tourPrizeType[i] == 2) {
@@ -519,7 +528,7 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             unsigned int grade = code - maker * 2 + 1;
             int end = s->carCount - 4;
             for (int j = 1; j < end; j++) {
-                if (s->carMaker[j] == maker && s->carGrade[j] == grade)
+                if (maker == s->carMaker[j] && grade == s->carGrade[j])
                     s->carPrizeTour[j] = i;
             }
         }

@@ -51,10 +51,10 @@ struct CarSub {
 };
 
 struct Pad;
-/* How the car changes gear, and whether its nitro runs out (+10088 set keeps the charge at 300,
-   see f_0fdee0 in CarDriveStep.cpp). Their stores do not hold back the reads of int members. */
-enum Transmission { Automatic, Manual };
-enum NitroSupply { NitroLimited, NitroEndless };
+/* The car's settings: how it changes gear, and whether its nitro runs out (+10088 set keeps the
+   charge at 300, see f_0fdee0 in CarDriveStep.cpp). One type: retail stores the first before it
+   reads the second, and neither store holds back the reads of int members. */
+enum CarSetting { Automatic = 0, Manual = 1, NitroLimited = 0, NitroEndless = 1 };
 /* A vector of four floats. */
 struct Vec4 {
     float x, y, z, w;
@@ -121,7 +121,7 @@ struct CCar {
     int gapToBehind1;
     int gapToBehind2;
     char m7028[792];
-    Transmission transmission;
+    CarSetting transmission;
     char m7824[1880];
     int m9704;
     char m9708[4];
@@ -132,7 +132,7 @@ struct CCar {
     float m9920;
     float speedFactor;
     char m9928[160];
-    NitroSupply nitroSupply;
+    CarSetting nitroSupply;
     char m10092[24];
     Pad *m10116;           /* the input record */
     Vec4 m10128;
@@ -170,10 +170,11 @@ struct CGhostCar {
     ~CGhostCar() { ((CCar *)this)->~CCar(); }
 } __attribute__((aligned(16)));
 
-/* One entry of the list of cars to make. */
+/* One entry of the list of cars to make: the car's row name in the car table (none for no car)
+   and its index. */
 struct CarEntry {
-    int car;
-    int m4;
+    char *car;
+    int index;
 };
 
 /* What the race passes in: its mode and course, then the player's and the other cars. */
@@ -187,8 +188,8 @@ struct CarList {
     int m20;
     int myLinkId;          /* the player's net member number */
     int m28;
-    Transmission myTransmission[2];
-    NitroSupply myNitroSupply[2];
+    CarSetting myTransmission[2];
+    CarSetting myNitroSupply[2];
     CarEntry other[13];
     int m152[13];
     int linkId[13];        /* each other car's net member number */
@@ -202,7 +203,7 @@ struct CarList {
 };
 
 extern "C" {
-void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, int last, float d, float f);
+void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, float z, float x, int last);
 void RidgeMycarLoadSpec(void *car, int v);
 void RidgeCarPlaceAtStart(void *car);
 void RidgeCarLoadPointLists(void *car, char *rec);
@@ -888,6 +889,16 @@ void *GetComCarLine(void);
 }
 extern CCar *g_playerCar;
 
+/* Reads from the game database whether the computer cars of a race mode are paced each on its
+   own; the key is in a local, as in Sequence. */
+static inline int CarEach(int mode)
+{
+    const char *name = "CCar_Each";
+    void *rec = g_raceDataBase.Get(name, (char *)mode, 0, 0);
+    memcpy(g_cellValue, rec, s_cellSize[1]);
+    return g_cellValue[0];
+}
+
 /* @draft 0x03bc38 us _ZN14CCarJobCtrlPSP16BuildCircuitCarsEP7CarList
    WHAT IT DOES: Builds the cars of a circuit race (sequences 1, 4 and 5): the player's car and
    the computer cars of the list. Each car is placed on its start grid slot (the course
@@ -899,12 +910,12 @@ extern CCar *g_playerCar;
    table, and each its rival slot. The tables go to f_0c42ac.
    HOW: as BuildTimeAttackCars, with a loop over the computer cars.
    The input record goes through an inline setter: its `this` is a value, so the store's address
-   adds base first, as retail. The gear and nitro settings are enums: retail reads raceMode
-   before their stores, which int stores would hold back.
+   adds base first, as retail. The grid column names are in locals, as the key in CourseRow.
    WAITS: no
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set
-   Remaining difference (28 of 450 words, same size): where the database address and the cell
-   buffer's address are formed around the grid column names. */
+   Remaining difference (4 of 450 words): the first list value (l->m272[i]) waits for its store in
+   a1 in retail and in a2 here, and the high half of "CCar_Each" then takes v1 for v0. The first
+   scheduling pass forms the column name's address in a1 before that store; retail does not. */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
 {
     float rz, rx;
@@ -912,38 +923,40 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
     BuildCars(l, 0);
     {
         Row r = CourseRow(raceMode);
-        void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->m16 * 2, 0);
+        const char *key = "GridRzp_0";
+        void *rec = g_courseDataBase.Get(key, r.rec, l->m16 * 2, 0);
         memcpy(g_cellValue, rec, s_cellSize[4]);
         rz = *(float *)g_cellValue;
     }
     {
         Row r = CourseRow(raceMode);
-        void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->m16 * 2, 0);
+        const char *key = "GridRxp_0";
+        void *rec = g_courseDataBase.Get(key, r.rec, l->m16 * 2, 0);
         memcpy(g_cellValue, rec, s_cellSize[4]);
         rx = *(float *)g_cellValue;
     }
-    RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
     myCars->SetListValues(l->m256, l->m264);
     for (int i = 0; i < otherCarCount; i++) {
         {
             Row r = CourseRow(raceMode);
-            void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->m152[i] * 2, 0);
+            const char *key = "GridRzp_0";
+            void *rec = g_courseDataBase.Get(key, r.rec, l->m152[i] * 2, 0);
             memcpy(g_cellValue, rec, s_cellSize[4]);
             rz = *(float *)g_cellValue;
         }
         {
             Row r = CourseRow(raceMode);
-            void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->m152[i] * 2, 0);
+            const char *key = "GridRxp_0";
+            void *rec = g_courseDataBase.Get(key, r.rec, l->m152[i] * 2, 0);
             memcpy(g_cellValue, rec, s_cellSize[4]);
             rx = *(float *)g_cellValue;
         }
         RidgeCarSetupRace(&otherCars[i], 2, 0, l->other[i], (Rand(startSeed) + Rand(startSeed)) >> 1,
-                          rz < 0.0f ? -1 : 0, rz, rx);
+                          rz, rx, rz < 0.0f ? -1 : 0);
         otherCars[i].SetListValues(l->m272[i], l->m324[i]);
         g_playerCar = myCars;
-        void *rec = g_raceDataBase.Get("CCar_Each", (char *)raceMode, 0, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
-        if (g_cellValue[0])
+        if (CarEach(raceMode))
             otherCars[i].m9704 = -1;
     }
     BuildCarModels();
@@ -989,14 +1002,6 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
     f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }
 
-/* An entry of the list of cars as the game keeps it: the car's row name in the car table (none
-   for no car), then a spare word. */
-struct Cjc01CarRow {
-    char *name;
-    int pad;
-};
-#define CJC01_CAR_NAME(entry) (((Cjc01CarRow *)&(entry))->name)
-
 /* Loads the player's car's spec from the record it keeps. */
 static inline void cjc01LoadSpec(CCar *car)
 {
@@ -1009,16 +1014,16 @@ static inline void cjc01KeepReplayState(CCar *car)
     RidgeCarSetReplayState(car, car->replayState, 0);
 }
 
-/* @draft 0x03c340 us _ZN14CCarJobCtrlPSP19BuildTimeAttackCarsEP7CarList
+/* @implements 0x03c340 us _ZN14CCarJobCtrlPSP19BuildTimeAttackCarsEP7CarList
    WHAT IT DOES: Builds the cars of a race with no other cars (sequence 2): makes two player's
    cars and uses one or two of them (two when the list has a second), fills the car tables,
    reads the start grid offsets of the player's grid slot from the course table, sets each car
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
    HOW: the record is fetched before the copy, so the copy's other arguments do not live across
-   the Get. The car count is set in two arms, as retail branches there. The second car's name in
-   the list is tested as a pointer: retail reads it (+8) ahead of the two int stores of
-   SetListValues, which an int read may not pass. The second car's own fields are read through
+   the Get. The car count is set in two arms, as retail branches there. The second car's name is
+   a pointer: retail reads it (+8) ahead of the two int stores of SetListValues, which an int read
+   may not pass; tested through a local of its own each time, which keeps the arm in line. The second car's own fields are read through
    the car's address (retail: myCars + 10144, then +3028, +124, +7820 and +10088), so the calls
    that need them are inline steps on the car; its start and its active word are reached from
    the array (+10144 and +10220).
@@ -1029,7 +1034,7 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
     int i;
     float rz, rx;
 
-    if (CJC01_CAR_NAME(l->my[1]))
+    if (l->my[1].car)
         myCarCount = 2;
     else
         myCarCount = 1;
@@ -1054,10 +1059,11 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
         memcpy(g_cellValue, rec, s_cellSize[4]);
         rx = *(float *)g_cellValue;
     }
-    RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
     myCars->SetListValues(l->m256, l->m264);
-    if (CJC01_CAR_NAME(l->my[1])) {
-        RidgeCarSetupRace(&myCars[1], 0x8001, 1, l->my[1], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    char *second = l->my[1].car;
+    if (second) {
+        RidgeCarSetupRace(&myCars[1], 0x8001, 1, l->my[1], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
         myCars[1].SetListValues(l->m260, l->m268);
     }
     BuildCarModels();
@@ -1073,7 +1079,8 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
     cjc01KeepReplayState(myCars);
     g_bodyRecord = g_bodyRecordStorage;
     myCars->Start();
-    if (CJC01_CAR_NAME(l->my[1])) {
+    char *secondName = l->my[1].car;
+    if (secondName) {
         cjc01LoadSpec(&myCars[1]);
         RidgeCarPlaceAtStart(&myCars[1]);
         CCar *second = &myCars[1];
@@ -1113,7 +1120,7 @@ static inline const char *cjc01OwnMac(CNetSession *session)
     return session->ent[0].mac;
 }
 
-/* @draft 0x03c8c8 us _ZN14CCarJobCtrlPSP16BuildNetRaceCarsEP7CarList
+/* @implements 0x03c8c8 us _ZN14CCarJobCtrlPSP16BuildNetRaceCarsEP7CarList
    WHAT IT DOES: Builds the cars of a net race (sequence 3): the player's car and one net car
    per other member. Each car is placed on its start grid slot as in a circuit race, the
    player's car as type 0x1001, each other as type 0x2002 on the side its lateral offset
@@ -1136,17 +1143,19 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
     BuildCars(l, 1);
     {
         Row r = CourseRow(raceMode);
-        void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->m16 * 2, 0);
+        const char *key = "GridRzp_0";
+        void *rec = g_courseDataBase.Get(key, r.rec, l->m16 * 2, 0);
         memcpy(g_cellValue, rec, s_cellSize[4]);
         rz = *(float *)g_cellValue;
     }
     {
         Row r = CourseRow(raceMode);
-        void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->m16 * 2, 0);
+        const char *key = "GridRxp_0";
+        void *rec = g_courseDataBase.Get(key, r.rec, l->m16 * 2, 0);
         memcpy(g_cellValue, rec, s_cellSize[4]);
         rx = *(float *)g_cellValue;
     }
-    RidgeCarSetupRace(myCars, 0x1001, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, -1, rz, rx);
+    RidgeCarSetupRace(myCars, 0x1001, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
     myCars->SetListValues(l->m256, l->m264);
     myCars->linkId = l->myLinkId;
     _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(myCars, cjc01OwnMac(&g_netSession));
@@ -1165,7 +1174,7 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
             rx = *(float *)g_cellValue;
         }
         RidgeCarSetupRace(&otherCars[i], 0x2002, 0, l->other[i], (Rand(startSeed) + Rand(startSeed)) >> 1,
-                          rz < 0.0f ? -1 : 0, rz, rx);
+                          rz, rx, rz < 0.0f ? -1 : 0);
         otherCars[i].SetListValues(l->m272[i], l->m324[i]);
         otherCars[i].linkId = l->linkId[i];
         g_playerCar = myCars;
