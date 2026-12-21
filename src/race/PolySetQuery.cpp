@@ -155,11 +155,9 @@ void PolySetLoad(PolySet *p, void *data)
    steps at the end, behind the conditional return, so loop.c cannot tell the number of passes
    and the walk does not outweigh the triangle loop. */
 
-/* @draft 0x0af788 us PolySetTriangleAt
+/* @implements 0x0af788 us PolySetTriangleAt
    WHAT IT DOES: Returns the id of the first triangle of the set that holds a point's x and z, or
-   0xffff when none does.
-   Remaining difference: 1 word at +0x19c, the operand order of the cell number: retail adds
-   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
+   0xffff when none does. */
 unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
@@ -184,7 +182,7 @@ unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
         int iz = (int)((v->z - org.z) / size.z);
         org.x = org.x + size.x * (float)ix;
         org.z = org.z + size.z * (float)iz;
-        int sub = ix + iz * 4;
+        int sub = iz * 4 + ix;
         unsigned short base = r->base;
         int id;
         if (sub != 0)
@@ -210,10 +208,8 @@ unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
     return 0xffff;
 }
 
-/* @draft 0x0af9c4 us PolySetFindTriangleWithHeight
-   WHAT IT DOES: PolySetTriangleAt that also gives the triangle's height at the point.
-   Remaining difference: 1 word at +0x1a8, the operand order of the cell number: retail adds
-   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
+/* @implements 0x0af9c4 us PolySetFindTriangleWithHeight
+   WHAT IT DOES: PolySetTriangleAt that also gives the triangle's height at the point. */
 unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
@@ -238,7 +234,7 @@ unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *h
         int iz = (int)((v->z - org.z) / size.z);
         org.x = org.x + size.x * (float)ix;
         org.z = org.z + size.z * (float)iz;
-        int sub = ix + iz * 4;
+        int sub = iz * 4 + ix;
         unsigned short base = r->base;
         int id;
         if (sub != 0)
@@ -266,11 +262,9 @@ unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *h
     return 0xffff;
 }
 
-/* @draft 0x0afc38 us PolySetRecordAt
+/* @implements 0x0afc38 us PolySetRecordAt
    WHAT IT DOES: PolySetFindTriangleWithHeight that also gives the grid record the triangle was found
-   in, 0 when the grid has none there; the next query can start from it (FindTriangleInRecord).
-   Remaining difference: 1 word at +0x1a4, the operand order of the cell number: retail adds
-   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
+   in, 0 when the grid has none there; the next query can start from it (FindTriangleInRecord). */
 unsigned short PolySetRecordAt(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
@@ -295,7 +289,7 @@ unsigned short PolySetRecordAt(PolySet *p, const Vec4 *v, float *height, const R
         int iz = (int)((v->z - org.z) / size.z);
         org.x = org.x + size.x * (float)ix;
         org.z = org.z + size.z * (float)iz;
-        int sub = ix + iz * 4;
+        int sub = iz * 4 + ix;
         unsigned short base = r->base;
         int id;
         if (sub != 0)
@@ -357,11 +351,9 @@ unsigned short FindTriangleInRecord(PolySet *p, const Vec4 *v, const Rec **recp)
     return 0xffff;
 }
 
-/* @draft 0x0aff7c us PolySetNearestAt
+/* @implements 0x0aff7c us PolySetNearestAt
    WHAT IT DOES: Returns the id of the triangle that holds a point's x and z and is nearest to it in
-   height, within 2000, or 0xffff when none is.
-   Remaining difference: 1 word at +0x1b4, the operand order of the cell number: retail adds
-   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
+   height, within 2000, or 0xffff when none is. */
 unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
@@ -387,7 +379,7 @@ unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
         int iz = (int)((v->z - org.z) / size.z);
         org.x = org.x + size.x * (float)ix;
         org.z = org.z + size.z * (float)iz;
-        int sub = ix + iz * 4;
+        int sub = iz * 4 + ix;
         unsigned short base = r->base;
         int id;
         if (sub != 0)
@@ -422,10 +414,8 @@ unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
     return best;
 }
 
-/* @draft 0x0b0234 us PolySetFindHeight
-   WHAT IT DOES: PolySetNearestAt that also gives the triangle's height at the point.
-   Remaining difference: 1 word at +0x1c0, the operand order of the cell number: retail adds
-   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
+/* @implements 0x0b0234 us PolySetFindHeight
+   WHAT IT DOES: PolySetNearestAt that also gives the triangle's height at the point. */
 unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
@@ -450,7 +440,7 @@ unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
         int iz = (int)((v->z - org.z) / size.z);
         org.x = org.x + size.x * (float)ix;
         org.z = org.z + size.z * (float)iz;
-        int sub = ix + iz * 4;
+        int sub = iz * 4 + ix;
         unsigned short base = r->base;
         int id;
         if (sub != 0)
@@ -487,11 +477,9 @@ unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
     return best;
 }
 
-/* @draft 0x0b0500 us PolySetNearestRecord
+/* @implements 0x0b0500 us PolySetNearestRecord
    WHAT IT DOES: PolySetFindHeight that also gives the grid record the triangle was found in,
-   0 when the grid has none there; the next query can start from it (FindNearestTriangleInRecord).
-   Remaining difference: 1 word at +0x1bc, the operand order of the cell number: retail adds
-   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
+   0 when the grid has none there; the next query can start from it (FindNearestTriangleInRecord). */
 unsigned short PolySetNearestRecord(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
@@ -516,7 +504,7 @@ unsigned short PolySetNearestRecord(PolySet *p, const Vec4 *v, float *height, co
         int iz = (int)((v->z - org.z) / size.z);
         org.x = org.x + size.x * (float)ix;
         org.z = org.z + size.z * (float)iz;
-        int sub = ix + iz * 4;
+        int sub = iz * 4 + ix;
         unsigned short base = r->base;
         int id;
         if (sub != 0)
