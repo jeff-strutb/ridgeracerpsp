@@ -5,6 +5,10 @@
 
 struct Vec2 {
     float x, y;
+
+    void Set(float vx, float vy) { x = vx; y = vy; }
+    float X() const { return x; }
+    float Y() const { return y; }
 };
 
 static inline Vec2 operator-(const Vec2 &a, const Vec2 &b)
@@ -242,6 +246,10 @@ static inline float Cross(Vec2 a, Vec2 b)
     return a.x * b.y - a.y * b.x;
 }
 
+/* Weak, so that the compiler does not take its calls as pure ones: 0x0b2f18 then forms the third
+   argument inside its loop as retail does. */
+float TriangleCross2D(const Vec2 *a, const Vec2 *b, const Vec2 *c) __attribute__((weak));
+
 /* @implements 0x0b1b28 us TriangleCross2D
    WHAT IT DOES: Returns the z component of the cross product of the vectors from the first
    point to the second and to the third point. */
@@ -253,13 +261,28 @@ float TriangleCross2D(const Vec2 *a, const Vec2 *b, const Vec2 *c)
 /* A point or a direction on the ground as a Vec4: x and z, y is zero, w is 1. */
 struct Vec4 {
     float x, y, z, w;
+
+    void Set(float vx, float vy, float vz, float vw) { x = vx; y = vy; z = vz; w = vw; }
+    float X() const { return x; }
+    float Z() const { return z; }
 };
+
+/* Sets a Vec4 to a point or a direction on the ground. Both coordinates are read before either is
+   stored. */
+static inline void SetGround(Vec4 *p, float x, float z)
+{
+    p->x = x;
+    p->y = 0.0f;
+    p->z = z;
+    p->w = 1.0f;
+}
 
 /* A car's outline seen from above: the vertex count, the centre of its bounding circle, the
    circle's radius and the vertices. */
 struct Outline {
     int n;
-    float cx, cz, r;
+    Vec2 c;
+    float r;
     Vec2 v[12];
 };
 
@@ -389,20 +412,11 @@ int FindNearestEdge(const PlaneList *o, const Vec4 *pos, Vec4 *out, Vec4 *end0, 
         found = 1;
         nearestEdge = i;
     }
-    out->x = nearest.x;
-    out->y = 0.0f;
-    out->z = nearest.y;
-    out->w = 1.0f;
+    SetGround(out, nearest.x, nearest.y);
     if (found == 1) {
         const Vec2 *e = o->edge[nearestEdge];
-        end0->x = e[0].x;
-        end0->y = 0.0f;
-        end0->z = e[0].y;
-        end0->w = 1.0f;
-        end1->x = e[1].x;
-        end1->y = 0.0f;
-        end1->z = e[1].y;
-        end1->w = 1.0f;
+        SetGround(end0, e[0].x, e[0].y);
+        SetGround(end1, e[1].x, e[1].y);
     }
     return found;
 }
@@ -436,12 +450,26 @@ static inline float Abs(float x)
     return x < 0.0f ? -x : x;
 }
 
-/* Turns a vector by an angle, wrapped first. */
+/* Sets an angle and wraps it. The angle is reached through the pointer, so its address is a value
+   of its own that a loop can keep in a register. */
+static inline void SetWrapped(Angle *a, float ang)
+{
+    a->a = ang;
+    WrapAngleSplitTurn(a);
+}
+
+/* Turns a pair of coordinates, or a vector, by an angle, wrapped first. */
+static inline void TurnPair(float *x, float *y, float ang)
+{
+    Angle t;
+    SetWrapped(&t, ang);
+    Rotate2D(t, x, y);
+}
+
 static inline void Turn(Vec2 *v, float ang)
 {
     Angle t;
-    t.a = ang;
-    WrapAngleSplitTurn(&t);
+    SetWrapped(&t, ang);
     Rotate2D(t, &v->x, &v->y);
 }
 
@@ -682,270 +710,137 @@ extern "C" int WalkSegmentAgainstPlanes(const PlaneList *o, const Vec4 *from, co
         d.x = 0.0f;
         d.y = 1.0f;
         Turn(&d, edgeAng);
-        normal->x = d.x;
-        normal->y = 0.0f;
-        normal->z = d.y;
-        normal->w = 1.0f;
+        SetGround(normal, d.x, d.y);
     }
     return found;
 }
 
-/* A Vec4 by index. */
-struct V4 {
-    float a[4];
-};
-
-/* The height query of the course areas, reached through the map manager. */
-struct CourseAreas2 {
-    float CourseAreas8f_0e2944(float x, float y, float z);
-};
-struct MapMgr2 {
-    CourseAreas2 *Areas() { return &m12240; }
-    char m0[12240];
-    CourseAreas2 m12240;
-};
-extern MapMgr2 g_mapManager;
-
-/* TriangleCross2D as f_0b2f18 calls it: a declaration the compiler has not analysed, so the call is
-   not a pure-function libcall block (whose REG_EQUAL note would give each argument pseudo a
-   second use and keep loop.c from substituting it into the argument register). */
-float f_0b1b28_call(const Vec2 *a, const Vec2 *b, const Vec2 *c) __asm__("_Z8f_0b1b28PK4Vec2S1_S1_");
-
-/* The rotation helper used all over the body: wrap the angle, then rotate (x, y) by it.
-   The angle temporary is reached through a pointer (as an inlined member call's this would
-   be): t itself is a register local turned into ADDRESSOF, which never gets a pseudo as a call
-   argument, but the pointer is a pseudo, so cse1 hands WrapAngleSplitTurn that pointer and loop.c hoists
-   it out of loops (retail's addiu s2,sp,2120 before the outline loop, move a0,s2 inside). */
-static inline void Rot(float ang, float *x, float *y)
+/* A point moved by a vector on the ground. */
+static inline void operator+=(Vec2 &v, const Vec4 &p)
 {
-    Angle t;
-    Angle *p = &t;
-    p->a = ang;
-    WrapAngleSplitTurn(p);
-    Rotate2D(t, x, y);
+    v.x = v.x + p.x;
+    v.y = v.y + p.z;
 }
 
-struct PVec {
-    float x, y, z, w;
+static inline void operator-=(Vec2 &a, const Vec2 &b)
+{
+    a.x = a.x - b.x;
+    a.y = a.y - b.y;
+}
+
+static inline Vec4 operator+(const Vec4 &a, const Vec4 &b)
+{
+    Vec4 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = 1.0f;
+    return r;
+}
+
+static inline Vec4 operator-(const Vec4 &a, const Vec4 &b)
+{
+    Vec4 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = 1.0f;
+    return r;
+}
+
+static inline void operator*=(Vec4 &v, float s)
+{
+    v.x = v.x * s;
+    v.y = v.y * s;
+    v.z = v.z * s;
+}
+
+static inline float Length(const Vec4 &v)
+{
+    return __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+/* The course areas and the map manager that holds them (CourseAreas.cpp). */
+struct CourseAreas {
+    float GetHeightBelow(float x, float y, float z);
 };
 
-#define SQ3(a, b, c) ((a) * (a) + (b) * (b) + (c) * (c))
+struct MapManager {
+    char world[12240];
+    CourseAreas areas;
 
-/* Sweep the outline vertices (from the A to the B arrays) across the edge ep: for every vertex
-   path that crosses the edge, form the overshoot, and keep the longest one, pushed on by ten
-   units. */
-#define SWEEP_EDGE(ep, JJ, TRACK, LBL)                                                         \
-    {                                                                                       \
-        float ex = (ep)[0] - (ep)[2];                                                       \
-        float ey = (ep)[1] - (ep)[3];                                                       \
-        short k;                                                                            \
-        for (k = 0; k < o->outline->n; k++) {                                                    \
-            float *ep = &pts[JJ].x;                                                         \
-            {                                                                               \
-                dA = ex * (Ay[k] - (ep)[1]) + ey * ((ep)[0] - Ax[k]);                          \
-                dB = ex * (By[k] - (ep)[1]) + ey * ((ep)[0] - Bx[k]);                          \
-                pA = dA * dB;                                                      \
-                if (pA > 0.0f)                                                           \
-                    continue;                                                  \
-                sA = (Ax[k] - Bx[k]) * ((ep)[1] - Ay[k]) + (Ay[k] - By[k]) * (Ax[k] - (ep)[0]);            \
-                sB = (Ax[k] - Bx[k]) * ((ep)[3] - Ay[k]) + (Ay[k] - By[k]) * (Ax[k] - (ep)[2]);            \
-                pB = sA * sB;                                                      \
-                if (pB > 0.0f)                                                           \
-                    continue;                                                  \
-                aA = dA < 0.0f ? -dA : dA;                                      \
-                aB = dB < 0.0f ? -dB : dB;                                      \
-                if (aA == 0.0f && aB == 0.0f) {                                       \
-                    if (Ax[k] == Bx[k]) {                                                         \
-                        dA = (ep)[1] - Ay[k];                                               \
-                        dB = (ep)[3] - Ay[k];                                               \
-                        if (dA < dB) {                                                \
-                            V1808.y = dA;                                                \
-                            V1808.x = (ep)[0] - Ax[k];                                         \
-                        } else {                                                            \
-                            V1808.y = dB;                                                \
-                            V1808.x = (ep)[2] - Ax[k];                                         \
-                        }                                                                   \
-                    } else {                                                                \
-                        dA = (ep)[0] - Ax[k];                                               \
-                        dB = (ep)[2] - Ax[k];                                               \
-                        if (dA < dB)                                                  \
-                            V1808.y = (ep)[1] - Ay[k];                                         \
-                        else                                                                \
-                            V1808.y = (ep)[3] - Ay[k];                                         \
-                        V1808.x = dA;                                                    \
-                    }                                                                       \
-                } else {                                                                    \
-                    float fr = aB / (aA + aB);                                     \
-                    float vx = (Ax[k] - Bx[k]) * fr, vy = (Ay[k] - By[k]) * fr;    \
-                    V1808.x = vx;                                                  \
-                    V1808.y = vy;                                                  \
-                }                                                                           \
-                if (best < __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y)) {        \
-                    best = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);          \
-                    V1824 = V1808;                                                          \
-                    float il = 1.0f / __builtin_sqrtf(V1824.x * V1824.x + V1824.y * V1824.y); \
-                    V2048.y = il * V1824.y;                                                 \
-                    V2048.x = il * V1824.x;                                                 \
-                    V1824 = V2048;                                                          \
-                    V1840 = V2048;                                                          \
-                    V2016 = V2048;                                                          \
-                    float uy = V1824.y * eps;                                             \
-                    float ux = V1824.x * eps;                                             \
-                    V1824.x = ux + V1808.x;                                                 \
-                    V1824.y = uy + V1808.y;                                                 \
-                    V2032 = V2048;                                                          \
-                    if (TRACK) {                                                            \
-                        bestEdge = (unsigned short)i;                                       \
-                        bestVert = (unsigned short)k;                                       \
-                        w.a[0] = V1808.x;                                                   \
-                        w.a[2] = V1808.y;                                                   \
-                    }                                                                       \
-                }                                                                           \
-            }                                                                               \
-        }                                                                                   \
-    }
+    CourseAreas *Areas() { return &areas; }
+};
 
-struct Flag {
+extern MapManager g_mapManager;
+
+/* An outside flag for each edge of the list. The empty constructor leaves retail's empty loop
+   over the 128 of them. */
+struct EdgeFlag {
     unsigned short v;
-    Flag() {}
+    EdgeFlag() {}
 };
+
+/* An edge in the frame of the slide: its two ends and the vector between them. */
+struct Segment {
+    Vec2 p[2];
+    Vec2 dir;
+};
+
+static inline const Vec2 *SegmentEnd(const Segment *s, int i)
+{
+    return &s->p[i];
+}
 
 /* @draft 0x0b2f18 us PushOutlineFromWalls
-   WHAT IT DOES: Moves a car outline (the shape at the list's offset 4: a bounding circle and up
-   to sixteen vertices) from the position Q to the position P (the orientations are the two
-   float arguments) against the wall edges of the list, and reports how it was blocked. Edges
-   are first culled in a frame turned along the motion; the vertices of the outline at both
-   ends are swept across the surviving edges, the longest overshoot (pushed on by ten units)
-   becomes the first correction. The corrected outline is then tested against the remaining
-   edges for a vertex bisector contact (result 2) and for edges that cut into the outline
-   (result 3). The corrections add up into the first output (x, height, z), the second output
-   gets the final slide along the contact edge (height from the course areas), and the
-   remaining outputs get the contact vertex angle, a speed, the edge direction and the edge's
-   two end points. Returns 0 (no contact) to 3.
-   DRAFT: complete transcription of every path; size 14,200 vs 14,328 bytes. Proven so far
-   (each matches retail's code at that point): flags is an array of a class with an empty
-   constructor (Flag), declared after result = 0 and before Qp, which gives retail's empty
-   127-step-32 loop and keeps the frame offsets; every loop indexes the edge points as Vec2
-   pts[128] through short jj = i * 2, storing through a float pointer (retail's separate
-   &pts + jj*8 base) and reading pts[jj] / pts[jj + 1]; the edge loops of the sweep and of the
-   second look, the later sweep (from istart), and the two later edge loops (the count loop and the seg loop, whose seg copy is
-   field by field as in retail's lwc1/swc1), are for loops with "if (flags[i].v) continue;",
-   whose continue prediction (56%) makes bb-reorder chain the increment first and put the bodies
-   out of line as in retail. All 117 calls now come in retail's order. The first correction's bounds are single
-   expressions (xlo = -(o->outline->r + sqrtf(..)), xhi = sqrtf(len) + r + sqrtf(..)): the r operand
-   stays a MEM through the shape pointer loaded before the sqrt, so retail reloads o->outline only once
-   (after len), and so are the later bounds and radius sums; the second cull loop has retail's while guard. Inner loops whose tests skip to
-   the next element are for loops with continue (not goto to the increment), which gives
-   retail's out-of-line placement of the code after the first test. Open: retail keeps hitAny in memory (spilled) and hoists the angle addresses and the
-   constant 1 out of the first cull loop; the block with TriangleCross2D at retail 0x1e78 is still
-   placed differently (resolved: it was the seg loop). The seg loop's edge ends ea and eb are
-   written at each use (retail recomputes (s2 + 1) % 2 per use). Register choice and scheduling
-   still differ throughout.
-   One-cycle diagnosis, count-loop body: retail re-forms ep after the inner loop (addu s1,t2,s1)
-   with base addressing (addiu t2,sp,496); a per-use ep gives offset addressing (496(a0)), so ep
-   is a pointer variable and the re-forming is reload rematerialising it under pressure. Retail
-   also spills hitAny (2284) where this keeps it in s6.
-   Count-loop inner k loop (retail 0x2434..0x24d0): ep is re-formed as the k loop's first
-   statement. cse1 gives the in-loop &pts[jj0] its own pseudo, so gcse does not load-PRE
-   ep[0]/ep[1] against the pre-loop ex/ey loads; loop.c hoists the address and it survives as
-   retail's move a0,v0, giving retail's bottom-tested loop with ep reloaded at each use. (With
-   one ep, gcse PREs those loads into the latch: beqzl exit, latch reloads, j back.) Reading
-   ex/ey as pts[jj0] - pts[jj0 + 1] also stops the PRE but gives offset addressing (496(v0))
-   where retail has base addressing. The k loop reads o->outline->n in its test and in the modulus
-   (no local n): gcse replaces the fully redundant in-loop loads with copies of the reaching
-   register, which are retail's move a1,v1 / move t0,v1 and the in-loop move a1,t0. Still
-   different here (the block after the k loop re-forms ep, as retail's addu s1,t2,s1):
-   after the loop retail computes both V464 differences into $f0/$f1 and copies them to the
-   argument registers, where this computes x straight into $f13.
-   The second look's xi selection is an == else-if chain (V464.y == 0, then V480.y == 0): the
-   FP tests against 0 get no prediction (50/50), so bb-reorder follows the RTL fallthrough and
-   keeps xi = V464.x inline with the rest of the chain out of line, as retail does.
-   The scratch array tt is retail's three arrays (four side values, two depths, two products)
-   packed in one; retail also leaves a hole of two angle slots after the first outline loop.
-   The second look's k loop re-forms ep as its first statement (retail's move s4,v0 copy,
-   ep reloaded from it); TriangleCross2D is called through a declaration the compiler has not marked
-   pure, so &ep[2] is formed in the loop as retail's addiu a2,s4,8 (a pure call's libcall note
-   gives the argument a second use, and loop.c then hoists and spills it). Size now matches.
-   The cull loops write their flag through a local holding 1 (unsigned short out = 1): the 1 is
-   then set before the element address, cse cannot fold it into the sh (no nonzero-constant
-   store on MIPS), so its register lives two luids and loop.c finds it worth hoisting (retail's
-   li s5,1 / s2 / s4 before each cull loop). Folded straight into the store it lives one luid
-   and the movable test (threshold ~64 against 91 insns) rejects it.
-   The second look reads o->edge[i] into a local before adding the side offset: the address insns
-   then feed the load directly (lifetime 2), so loop.c leaves i*4 and o + i*4 in the k loop as
-   retail does; with the side arithmetic between them they were hoisted, strength-reduced in
-   the outer loop and spilled (frame 2416). Frame now 2400 as retail.
-   Open: global register choice.
-   Retail also reads a stale vector in the slide's second box (V1808 is the leftover of the
-   last cull iteration); that is kept here as in retail. */
-extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *P, const Vec4 *Q, Vec4 *push, Vec4 *slide,
-                                    float *outAng, float *outSpd, Vec4 *edgeDir, float fx, float fy,
-                                    Vec4 *end0, Vec4 *end1)
+   WHAT IT DOES: Moves a car's outline from one position and heading to another against the wall
+   edges of the list and gives the push that keeps it out of the walls, the slide along the wall
+   and the contact.
+   HOW: 1. The edges outside the box around the move are flagged. Each vertex's path is run
+   against the others with the crossing test of 0x0b2120; the longest overshoot, pushed on by 10
+   units, is the first push (result 1).
+   2. The pushed outline's sides are run against the wall corners: where a corner stands inside
+   the outline, the depth along the corner's bisector is the second push (result 2).
+   3. The outline is tested against each edge that still cuts it: the deepest vertex behind the
+   edge, or the depth at the edge's ends, is the third push (result 3).
+   4. The outline slides along the edge touched (results 1 and 3) or along its own side (result
+   2). The slid outline is run once more against the edges in the frame of the slide and, for the
+   added walls that follow the course's own polygons, with the vertex paths again.
+   entry: the edges with the outline, the position and heading moved to and moved from
+   exit: *push the push (y the change of the ground's height), *slide the contact's way along the
+   wall, *contactAngle the angle of the vertex touched, *speed the slide's length in metres,
+   *edgeDir the edge's direction, *end0, *end1 its ends; returns 0 (no contact) to 3
+   Read from the listing: every Vec2 value goes through the operators above, and each slot from
+   sp+1776 to sp+2111 follows from the slot rule (a new variable or temporary takes the highest
+   free slot of its size). A pair of coordinates is always computed before it is stored (Set), and
+   the outline arrays' stores make the fields reload (X, Y).
+   Retail has two more angle slots (sp+2128, sp+2132) between the first outline loop and the
+   second flag loop; no code is left that uses them. */
+extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push, Vec4 *slide,
+                                    float *contactAngle, float *speed, Vec4 *edgeDir, float toAngle,
+                                    float fromAngle, Vec4 *end0, Vec4 *end1)
 {
-#define V448 (*(Vec2 *)&v448)
-#define V464 (*(Vec2 *)&v464)
-#define V480 (*(Vec2 *)&v480)
-    float tt[12];
-#define dA tt[0]
-#define dB tt[1]
-#define sA tt[2]
-#define sB tt[3]
-#define aA tt[4]
-#define aB tt[5]
-#define pA tt[8]
-#define pB tt[9]
-    V4 w;
-    float Ax[16], Ay[16], Bx[16], By[16], Cx[16], Cy[16];
-    PVec v448, v464, v480;
+    float side[4], depth[2], same[2];
+    Vec4 contact;
+    float fromX[16], fromY[16], toX[16], toY[16], workX[16], workY[16];
+    Vec2 a, b, c;
     Vec2 pts[128];
-    unsigned int bestEdge;
-    int bestVert, result, hitAny, side;
-    float best, bestLen2, ang, xlo, xhi, yhi, ylo, rad, zero, ang2, xi;
+    float margin = 10.0f;
+    unsigned short bestEdge, bestVert;
+    int result, hitAny;
+    float bestLen, ang, xMin, xMax, yMin, yMax, reach;
     short i, k;
-    unsigned short cnt;
 
-    float eps = 10.0f;
-    w.a[0] = 0.0f;
-    w.a[1] = 0.0f;
-    w.a[2] = 0.0f;
-    w.a[3] = 0.0f;
+    contact.x = 0.0f;
+    contact.y = 0.0f;
+    contact.z = 0.0f;
+    contact.w = 0.0f;
     bestEdge = 0xffff;
     bestVert = 0xffff;
     result = 0;
-    Flag flags[128];
-    PVec v_Qp;
-#define Qp (*(Vec2 *)&v_Qp)
-    PVec v_Pp;
-#define Pp (*(Vec2 *)&v_Pp)
-    PVec v_V1808;
-#define V1808 (*(Vec2 *)&v_V1808)
-    PVec v1824;
-#define V1824 (*(Vec2 *)&v1824)
-    PVec v_V1840;
-#define V1840 (*(Vec2 *)&v_V1840)
-    PVec v_V1856;
-#define V1856 (*(Vec2 *)&v_V1856)
-    PVec v_V1872;
-#define V1872 (*(Vec2 *)&v_V1872)
-    PVec v_V1888;
-#define V1888 (*(Vec2 *)&v_V1888)
-    PVec v_V1904;
-#define V1904 (*(Vec2 *)&v_V1904)
-    Vec4 seg;
-    PVec v_V1936;
-#define V1936 (*(Vec2 *)&v_V1936)
-    V4 D, acc;
-    PVec v_V1984;
-#define V1984 (*(Vec2 *)&v_V1984)
-    PVec v_V2000;
-#define V2000 (*(Vec2 *)&v_V2000)
-    PVec v_V2016;
-#define V2016 (*(Vec2 *)&v_V2016)
-    PVec v_V2032;
-#define V2032 (*(Vec2 *)&v_V2032)
-    PVec v_V2048;
-#define V2048 (*(Vec2 *)&v_V2048)
-    V4 v2064, v2080, v2096;
+    EdgeFlag flags[128];
+    Vec2 start, stop, d, best;
+
     push->x = 0.0f;
     push->y = 0.0f;
     push->z = 0.0f;
@@ -955,894 +850,773 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *P, const Vec4 *Q, 
     slide->z = 0.0f;
     slide->w = 0.0f;
     hitAny = 0;
-    *outAng = 0.0f;
-    *outSpd = 0.0f;
+    *contactAngle = 0.0f;
+    *speed = 0.0f;
     if (o->count == 0)
         return 0;
 
-    /* Frame along the motion, and the outline's reach. */
-    Qp.x = Q->x;
-    Qp.y = Q->z;
-    Pp.x = P->x;
-    Pp.y = P->z;
-    V1872.x = Pp.x - Qp.x;
-    V1872.y = Pp.y - Qp.y;
-    V1808 = V1872;
-    V1840 = V1872;
-    V1856 = V1872;
-    ang = -Atan2Poly(V1808.y, V1808.x);
-    rad = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-    xlo = -rad;
-    xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) - xlo;
-    yhi = rad;
-    ylo = xlo;
-
-    /* Cull the edges: flag 1 = outside the box around the motion. */
-    i = 0;
-    while (i < o->count) {
-        Vec4 *e = (Vec4 *)o->edge[i];
+    /* The frame along the move, and the box around the outline's way in it. */
+    start.x = from->x;
+    start.y = from->z;
+    stop.x = to->x;
+    stop.y = to->z;
+    d = Diff(&stop, &start);
+    ang = -Atan2Poly(d.y, d.x);
+    yMax = o->outline->r + Length(o->outline->c);
+    xMin = -yMax;
+    xMax = Length(d) - xMin;
+    yMin = xMin;
+    for (i = 0; i < o->count;) {
+        const Vec2 *e = o->edge[i];
         short jj = i * 2;
-        float *ep = &pts[jj].x;
-        float ex0 = e->x, ey0 = e->y;
-        ep[0] = ex0;
-        ep[1] = ey0;
-        V1808 = pts[jj];
-        V1808.x = V1808.x - Qp.x;
-        V1808.y = V1808.y - Qp.y;
-        Rot(ang, &V1808.x, &V1808.y);
-        float ew0 = e->w, ez0 = e->z;
-        ep[3] = ew0;
-        ep[2] = ez0;
-        V1824 = pts[jj + 1];
-        V1824.x = V1824.x - Qp.x;
-        V1824.y = V1824.y - Qp.y;
-        Rot(ang, &V1824.x, &V1824.y);
-        short j = i;
+        Vec2 *p = &pts[jj];
+
+        p[0].Set(e[0].x, e[0].y);
+        d = pts[jj];
+        d -= start;
+        Turn(&d, ang);
+        p[1].Set(e[1].x, e[1].y);
+        best = pts[jj + 1];
+        best -= start;
+        Turn(&best, ang);
+        short cur = i;
         i = i + 1;
-        unsigned short out = 1;
-        flags[j].v = out;
-        if (V1808.x < xlo && V1824.x < xlo)
+        unsigned short outside = 1;
+        flags[cur].v = outside;
+        if (d.x < xMin && best.x < xMin)
             continue;
-        if (xhi < V1808.x && xhi < V1824.x)
+        if (xMax < d.x && xMax < best.x)
             continue;
-        if (yhi < V1808.y && yhi < V1824.y)
+        if (yMax < d.y && yMax < best.y)
             continue;
-        if (V1808.y < ylo && V1824.y < ylo)
+        if (d.y < yMin && best.y < yMin)
             continue;
         hitAny = 1;
-        flags[j].v = 0;
+        flags[cur].v = 0;
     }
     if (!hitAny)
         return 0;
 
-    /* The outline at the start (A, turned by fy) and at the end (B, turned by fx). */
-    best = 0.0f;
-    V1824.x = 0.0f;
-    V1824.y = 0.0f;
-    i = 0;
-    if (o->outline->n > 0) {
-        do {
-            V448 = o->outline->v[i];
-            Rot(-fy, &V448.x, &V448.y);
-            V448.x = V448.x + Q->x;
-            V448.y = V448.y + Q->z;
-            Ax[i] = V448.x;
-            Ay[i] = V448.y;
-            V448 = o->outline->v[i];
-            Rot(-fx, &V448.x, &V448.y);
-            V448.x = V448.x + P->x;
-            V448.y = V448.y + P->z;
-            Bx[i] = V448.x;
-            By[i] = V448.y;
-            i = i + 1;
-        } while (i < o->outline->n);
+    /* The outline at both ends of the move. */
+    bestLen = 0.0f;
+    best.x = 0.0f;
+    best.y = 0.0f;
+    for (i = 0; i < o->outline->n; i++) {
+        a = o->outline->v[i];
+        Turn(&a, -fromAngle);
+        a += *from;
+        fromX[i] = a.X();
+        fromY[i] = a.Y();
+        a = o->outline->v[i];
+        Turn(&a, -toAngle);
+        a += *to;
+        toX[i] = a.X();
+        toY[i] = a.Y();
     }
 
-    /* Sweep the outline across every surviving edge. */
+    /* Each vertex's path against each edge left. */
     for (i = 0; i < o->count; i++) {
-        if (flags[i].v != 0)
+        if (flags[i].v)
             continue;
         short jj = i * 2;
-        float *ep = &pts[jj].x;
-        SWEEP_EDGE(ep, jj, 1, sw1)
+        const Vec2 *edge = &pts[jj];
+        float ex = edge[0].x - edge[1].x;
+        float ey = edge[0].y - edge[1].y;
+        for (k = 0; k < o->outline->n; k++) {
+            const Vec2 *e = &pts[jj];
+
+            side[0] = ex * (fromY[k] - e[0].y) + ey * (e[0].x - fromX[k]);
+            side[1] = ex * (toY[k] - e[0].y) + ey * (e[0].x - toX[k]);
+            same[0] = side[0] * side[1];
+            if (same[0] > 0.0f)
+                continue;
+            side[2] = (fromX[k] - toX[k]) * (e[0].y - fromY[k]) + (fromY[k] - toY[k]) * (fromX[k] - e[0].x);
+            side[3] = (fromX[k] - toX[k]) * (e[1].y - fromY[k]) + (fromY[k] - toY[k]) * (fromX[k] - e[1].x);
+            same[1] = side[2] * side[3];
+            if (same[1] > 0.0f)
+                continue;
+            depth[0] = Abs(side[0]);
+            depth[1] = Abs(side[1]);
+            if (depth[0] == 0.0f && depth[1] == 0.0f) {
+                if (fromX[k] == toX[k]) {
+                    side[0] = e[0].y - fromY[k];
+                    side[1] = e[1].y - fromY[k];
+                    if (side[0] < side[1])
+                        d.Set(e[0].x - fromX[k], side[0]);
+                    else
+                        d.Set(e[1].x - fromX[k], side[1]);
+                } else {
+                    side[0] = e[0].x - fromX[k];
+                    side[1] = e[1].x - fromX[k];
+                    if (side[0] < side[1])
+                        d.Set(side[0], e[0].y - fromY[k]);
+                    else
+                        d.Set(side[0], e[1].y - fromY[k]);
+                }
+            } else {
+                float part = depth[1] / (depth[0] + depth[1]);
+                d.Set((fromX[k] - toX[k]) * part, (fromY[k] - toY[k]) * part);
+            }
+            if (bestLen < Length(d)) {
+                bestLen = Length(d);
+                bestEdge = i;
+                bestVert = k;
+                best = d;
+                best = Normalize(&best);
+                best *= margin;
+                best += d;
+                contact.x = d.x;
+                contact.z = d.y;
+            }
+        }
     }
 
-    /* First correction. */
-    V1888 = Pp;
-    push->x = V1824.x;
-    push->z = V1824.y;
+    /* The first push, and the edges left around the pushed move. */
+    Vec2 at = stop;
+    push->x = best.x;
+    push->z = best.y;
     if (bestEdge != 0xffff) {
-        V1888.x = V1888.x + V1824.x;
-        V1888.y = V1888.y + V1824.y;
+        at += best;
         result = 1;
-        i = 0;
-        if (o->outline->n > 0) {
-            do {
-                Bx[i] = Bx[i] + V1824.x;
-                By[i] = By[i] + V1824.y;
-                i = i + 1;
-            } while (i < o->outline->n);
+        for (i = 0; i < o->outline->n; i++) {
+            toX[i] = toX[i] + best.X();
+            toY[i] = toY[i] + best.Y();
         }
-        V1840.x = V1888.x - Qp.x;
-        V1840.y = V1888.y - Qp.y;
-        V1808 = V1840;
-        V1872 = V1840;
-        V1856 = V1840;
-        ang = -Atan2Poly(V1808.y, V1808.x);
-        xlo = -(o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
-        xhi = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y) + o->outline->r
-              + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-        yhi = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-        ylo = -(o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
-        i = 0;
-        while (i < o->count) {
+        d = Diff(&at, &start);
+        ang = -Atan2Poly(d.y, d.x);
+        xMin = -(o->outline->r + Length(o->outline->c));
+        xMax = Length(d) + o->outline->r + Length(o->outline->c);
+        yMax = o->outline->r + Length(o->outline->c);
+        yMin = -(o->outline->r + Length(o->outline->c));
+        for (i = 0; i < o->count;) {
             short jj = i * 2;
-            V1808 = pts[jj];
-            V1808.x = V1808.x - Qp.x;
-            V1808.y = V1808.y - Qp.y;
-            Rot(ang, &V1808.x, &V1808.y);
-            V1824 = pts[jj + 1];
-            V1824.x = V1824.x - Qp.x;
-            V1824.y = V1824.y - Qp.y;
-            Rot(ang, &V1824.x, &V1824.y);
-            short j = i;
+
+            d = pts[jj];
+            d -= start;
+            Turn(&d, ang);
+            best = pts[jj + 1];
+            best -= start;
+            Turn(&best, ang);
+            short cur = i;
             i = i + 1;
-            unsigned short out = 1;
-            flags[j].v = out;
-            if (V1808.x < xlo && V1824.x < xlo)
+            unsigned short outside = 1;
+            flags[cur].v = outside;
+            if (d.x < xMin && best.x < xMin)
                 continue;
-            if (xhi < V1808.x && xhi < V1824.x)
+            if (xMax < d.x && xMax < best.x)
                 continue;
-            if (yhi < V1808.y && yhi < V1824.y)
+            if (yMax < d.y && yMax < best.y)
                 continue;
-            if (V1808.y < ylo && V1824.y < ylo)
+            if (d.y < yMin && best.y < yMin)
                 continue;
-            flags[j].v = 0;
+            flags[cur].v = 0;
         }
     }
 
-    /* Second look: the outline after the first correction against the vertex contacts. */
-    i = 0;
-    if (o->outline->n > 0) {
-        do {
-            Cx[i] = Bx[i];
-            Cy[i] = By[i];
-            i = i + 1;
-        } while (i < o->outline->n);
+    /* The pushed outline's sides against the wall corners. */
+    for (i = 0; i < o->outline->n; i++) {
+        workX[i] = toX[i];
+        workY[i] = toY[i];
     }
-    zero = 0.0f;
-    V1872.x = zero;
-    V1872.y = zero;
-    bestLen2 = zero;
-    ang2 = zero;
+    float backAng = 0.0f;
+    Vec2 back;
+    reach = 0.0f;
+    back.x = 0.0f;
+    back.y = 0.0f;
     for (i = 0; i < o->count; i++) {
-        if (flags[i].v != 0)
+        if (flags[i].v)
             continue;
-            {
-                short jj = i * 2;
-                float *ep = &pts[jj].x;
-                float ex = ep[0] - ep[2];
-                float ey = ep[1] - ep[3];
+        short jj = i * 2;
+        const Vec2 *edge = &pts[jj];
+        float ex = edge[0].x - edge[1].x;
+        float ey = edge[0].y - edge[1].y;
+        for (k = 0; k < o->outline->n; k++) {
+            const Vec2 *e = &pts[jj];
+            short next = (k + 1) % o->outline->n;
+
+            side[0] = ex * (workY[k] - e[0].y) + ey * (e[0].x - workX[k]);
+            side[1] = ex * (workY[next] - e[0].y) + ey * (e[0].x - workX[next]);
+            same[0] = side[0] * side[1];
+            if (same[0] > 0.0f)
+                continue;
+            side[2] = (workX[k] - workX[next]) * (e[0].y - workY[k])
+                      + (workY[k] - workY[next]) * (workX[k] - e[0].x);
+            side[3] = (workX[k] - workX[next]) * (e[1].y - workY[k])
+                      + (workY[k] - workY[next]) * (workX[k] - e[1].x);
+            same[1] = side[2] * side[3];
+            if (same[1] > 0.0f)
+                continue;
+
+            /* The end of the edge that stands inside, and the bisector of the walls there. */
+            b.Set(workX[k], workY[k]);
+            c.Set(workX[next], workY[next]);
+            int end = TriangleCross2D(&b, &c, &e[1]) > 0.0f;
+            const Vec2 *corner = o->edge[i];
+            end ^= 1;
+            corner += end;
+            a.Set(corner[1].x - corner[0].x, corner[1].y - corner[0].y);
+            d.Set(corner[-1].x - corner[0].x, corner[-1].y - corner[0].y);
+            const Vec2 *p = &pts[jj + end];
+            b.Set(workX[k] - p->x, workY[k] - p->y);
+            c.Set(workX[next] - p->x, workY[next] - p->y);
+            best = Sum(&a, &d);
+            ang = -Atan2Poly(best.y, best.x);
+            Turn(&b, ang);
+            Turn(&c, ang);
+            if (b.y * c.y > 0.0f)
+                continue;
+            float cut;
+            if (b.y == 0.0f)
+                cut = b.x;
+            else if (c.y == 0.0f)
+                cut = c.x;
+            else
+                cut = b.x - b.y * ((c.x - b.x) / (c.y - b.y));
+
+            /* The lengths of the move and of the two vertices' ways are formed and not used. */
+            Vec2 way = Diff(&stop, &start);
+            float moveLen = Length(way);
+            way.Set(workX[k] - fromX[k], workY[k] - fromY[k]);
+            float wayLen = Length(way);
+            short other = (k + 1) % o->outline->n;
+            way.Set(workX[other] - fromX[other], workY[other] - fromY[other]);
+            float otherLen = Length(way);
+            (void)moveLen;
+            (void)wayLen;
+            (void)otherLen;
+            if (2314.81494140625f < cut)
+                continue;
+            if (cut <= reach)
+                continue;
+            bestEdge = i;
+            reach = cut;
+            if (end != 0) {
+                for (int j = 0; j < o->count; j++) {
+                    const Vec2 *q = o->edge[j];
+                    if (corner->x == q->x && corner->y == q->y)
+                        bestEdge = j;
+                }
+            }
+            backAng = ang;
+            bestVert = k;
+            back.x = -(cut + margin);
+            back.y = 0.0f;
+            Turn(&back, -ang);
+        }
+    }
+    if (reach != 0.0f) {
+        result = 2;
+        best.x = margin;
+        best.y = 0.0f;
+        Turn(&best, -backAng);
+        push->x = push->x + back.x;
+        push->z = push->z + back.y;
+        contact.x = contact.x + (back.x + best.x);
+        contact.z = contact.z + (back.y + best.y);
+    }
+
+    /* The outline after the second push against each edge that still cuts it. */
+    if (result != 0) {
+        at += back;
+        for (i = 0; i < o->outline->n; i++) {
+            toX[i] = toX[i] + back.X();
+            toY[i] = toY[i] + back.Y();
+        }
+        xMin = at.x - (o->outline->r + Length(o->outline->c));
+        xMax = at.x + o->outline->r + Length(o->outline->c);
+        yMax = at.y + o->outline->r + Length(o->outline->c);
+        yMin = at.y - (o->outline->r + Length(o->outline->c));
+        for (i = 0; i < o->count;) {
+            const Vec2 *e = o->edge[i];
+            short jj = i * 2;
+            Vec2 *p = &pts[jj];
+
+            p[0].Set(e[0].x, e[0].y);
+            p[1].Set(e[1].x, e[1].y);
+            short cur = i;
+            i = i + 1;
+            unsigned short outside = 1;
+            flags[cur].v = outside;
+            if (e[0].x < xMin && e[1].x < xMin)
+                continue;
+            if (xMax < e[0].x && xMax < e[1].x)
+                continue;
+            if (yMax < e[0].y && yMax < e[1].y)
+                continue;
+            if (e[0].y < yMin && e[1].y < yMin)
+                continue;
+            flags[cur].v = 0;
+        }
+        for (i = 0; i < o->count; i++) {
+            if (flags[i].v)
+                continue;
+            short jj = i * 2;
+            const Vec2 *edge = &pts[jj];
+            float ex = edge[0].x - edge[1].x;
+            float ey = edge[0].y - edge[1].y;
+            for (k = 0; k < o->outline->n; k++) {
+                const Vec2 *e = &pts[jj];
+                short next = (k + 1) % o->outline->n;
+
+                side[0] = ex * (toY[k] - e[0].y) + ey * (e[0].x - toX[k]);
+                side[1] = ex * (toY[next] - e[0].y) + ey * (e[0].x - toX[next]);
+                same[0] = side[0] * side[1];
+                if (same[0] > 0.0f)
+                    continue;
+                side[2] = (toX[k] - toX[next]) * (e[0].y - toY[k]) + (toY[k] - toY[next]) * (toX[k] - e[0].x);
+                side[3] = (toX[k] - toX[next]) * (e[1].y - toY[k]) + (toY[k] - toY[next]) * (toX[k] - e[1].x);
+                same[1] = side[2] * side[3];
+                if (same[1] > 0.0f)
+                    continue;
+                break;
+            }
+            if (k < o->outline->n) {
+                const Vec2 *e = &pts[jj];
+                Vec2 out, end;
+
+                /* The outline in the frame of the edge: x along it, y the depth behind it. */
+                reach = 0.0f;
+                out.x = 0.0f;
+                out.y = 0.0f;
+                b.Set(e[1].x - e[0].x, e[1].y - e[0].y);
+                ang = -Atan2Poly(b.y, b.x);
+                end.x = Length(b);
+                end.y = 0.0f;
                 for (k = 0; k < o->outline->n; k++) {
-                    float *ep = &pts[jj].x;
-                    {
-                        short k1 = (k + 1) % o->outline->n;
-                        float c0x = Cx[k], c0y = Cy[k], c1x = Cx[k1], c1y = Cy[k1];
-                        dA = ex * (c0y - ep[1]) + ey * (ep[0] - c0x);
-                        dB = ex * (c1y - ep[1]) + ey * (ep[0] - c1x);
-                        pA = dA * dB;
-                        if (pA > 0.0f)
+                    d.Set(toX[k] - e[0].x, toY[k] - e[0].y);
+                    Turn(&d, ang);
+                    workX[k] = d.X();
+                    workY[k] = -d.Y();
+                }
+
+                /* The deepest vertex behind the edge. */
+                for (k = 0; k < o->outline->n; k++) {
+                    if (workY[k] < 0.0f)
+                        continue;
+                    if (workX[k] < 0.0f)
+                        continue;
+                    if (end.x < workX[k])
+                        continue;
+                    if (workY[k] <= reach)
+                        continue;
+                    bestEdge = i;
+                    bestVert = k;
+                    reach = workY[k];
+                }
+
+                /* The depth of the outline's sides at the edge's two ends. */
+                for (k = 0; k < o->outline->n; k++) {
+                    short next = (k + 1) % o->outline->n;
+                    short lo, hi;
+                    float y;
+
+                    if (workX[k] < workX[next]) {
+                        lo = k;
+                        hi = next;
+                    } else {
+                        lo = next;
+                        hi = k;
+                    }
+                    if (workX[lo] <= 0.0f && 0.0f <= workX[hi]) {
+                        if (workX[hi] - workX[lo] < 9.999999747378752e-05f)
+                            y = workY[k] < workY[next] ? workY[k] : workY[next];
+                        else
+                            y = workY[lo] - workX[lo] * ((workY[next] - workY[k]) / (workX[next] - workX[k]));
+                        if (y <= reach)
                             continue;
-                        sA = (c0x - c1x) * (ep[1] - c0y) + (c0y - c1y) * (c0x - ep[0]);
-                        sB = (c0x - c1x) * (ep[3] - c0y) + (c0y - c1y) * (c0x - ep[2]);
-                        pB = sA * sB;
-                        if (pB > 0.0f)
+                        bestEdge = i;
+                        bestVert = k;
+                        reach = y;
+                    }
+                    if (workX[lo] <= end.x && end.x <= workX[hi]) {
+                        if (workX[hi] - workX[lo] < 9.999999747378752e-05f)
+                            y = workY[k] < workY[next] ? workY[k] : workY[next];
+                        else
+                            y = workY[lo]
+                                + (end.x - workX[lo]) * ((workY[next] - workY[k]) / (workX[next] - workX[k]));
+                        if (y <= reach)
                             continue;
-                        V464.x = c0x;
-                        V464.y = c0y;
-                        side = 1;
-                        V480.x = Cx[k1];
-                        V480.y = Cy[k1];
-                        if (!(f_0b1b28_call(&V464, &V480, (const Vec2 *)&ep[2]) > 0.0f))
-                            side = 0;
-                        {
-                            Vec4 *eg = (Vec4 *)o->edge[i];
-                            Vec2 *vv = (Vec2 *)((char *)eg + 8 * (side ^ 1));
-                            side = side ^ 1;
-                            float ax = vv[1].x - vv[0].x, ay = vv[1].y - vv[0].y;
-                            V448.x = ax;
-                            V448.y = ay;
-                            float bx = vv[-1].x - vv[0].x, by = vv[-1].y - vv[0].y;
-                            V1808.x = bx;
-                            V1808.y = by;
-                            Vec2 *rv = &((Vec2 *)pts)[2 * i + side];
-                            float cy = Cy[k] - rv->y, cx = Cx[k] - rv->x;
-                            V464.y = cy;
-                            V464.x = cx;
-                            float dy = Cy[k1] - rv->y, dx = Cx[k1] - rv->x;
-                            V1904.x = V448.x + V1808.x;
-                            V1904.y = V448.y + V1808.y;
-                            V480.y = dy;
-                            V480.x = dx;
-                            V1840 = V1904;
-                            V1824 = V1904;
-                            V1856 = V1904;
-                            ang = -Atan2Poly(V1824.y, V1824.x);
-                            Rot(ang, &V464.x, &V464.y);
-                            Rot(ang, &V480.x, &V480.y);
-                            if (V464.y * V480.y > 0.0f)
-                                continue;
-                            if (V464.y == 0.0f)
-                                xi = V464.x;
-                            else if (V480.y == 0.0f)
-                                xi = V480.x;
-                            else
-                                xi = V464.x - V464.y * ((V480.x - V464.x) / (V480.y - V464.y));
-                            V1840.x = Pp.x - Qp.x;
-                            V1840.y = Pp.y - Qp.y;
-                            V1856 = V1840;
-                            V1904 = V1840;
-                            float l1 = __builtin_sqrtf(V1904.x * V1904.x + V1904.y * V1904.y);
-                            float t2x = Cx[k] - Ax[k], t2y = Cy[k] - Ay[k];
-                            V1904.x = t2x;
-                            V1904.y = t2y;
-                            float l2 = __builtin_sqrtf(V1904.x * V1904.x + V1904.y * V1904.y);
-                            short k2 = (k + 1) % o->outline->n;
-                            float t3x = Cx[k2] - Ax[k2], t3y = Cy[k2] - Ay[k2];
-                            V1904.x = t3x;
-                            V1904.y = t3y;
-                            float l3 = __builtin_sqrtf(V1904.x * V1904.x + V1904.y * V1904.y);
-                            (void)l1;
-                            (void)l2;
-                            (void)l3;
-                            if (2314.81494140625f < xi)
-                                continue;
-                            if (xi <= bestLen2)
-                                continue;
-                            bestEdge = (unsigned short)i;
-                            bestLen2 = xi;
-                            if (side != 0) {
-                                int a;
-                                for (a = 0; a < o->count; a++) {
-                                    Vec4 *q = (Vec4 *)o->edge[a];
-                                    if (vv->x == q->x) {
-                                        if (vv->y == q->y)
-                                            bestEdge = (unsigned short)a;
-                                    }
-                                }
-                            }
-                            ang2 = ang;
-                            V1872.x = -(xi + eps);
-                            V1872.y = 0.0f;
-                            bestVert = (unsigned short)k;
-                            Rot(-ang, &V1872.x, &V1872.y);
-                        }
+                        bestEdge = i;
+                        bestVert = k;
+                        reach = y;
+                    }
+                }
+                if (reach != 0.0f) {
+                    result = 3;
+                    out.x = 0.0f;
+                    out.y = -(reach + margin);
+                    Turn(&out, -ang);
+                    d.x = 0.0f;
+                    d.y = margin;
+                    Turn(&d, -ang);
+                    contact.x = contact.x - (out.x + d.x);
+                    contact.z = contact.z - (out.y + d.y);
+                    push->x = push->x - out.x;
+                    push->z = push->z - out.y;
+                    at -= out;
+                    for (k = 0; k < o->outline->n; k++) {
+                        toX[k] = toX[k] - out.X();
+                        toY[k] = toY[k] - out.Y();
+                    }
+                    xMin = -(at.x + o->outline->r + Length(o->outline->c));
+                    xMax = at.x + o->outline->r + Length(o->outline->c);
+                    yMax = at.y + o->outline->r + Length(o->outline->c);
+                    yMin = -(at.y + o->outline->r + Length(o->outline->c));
+
+                    /* Retail clears the flag in both places, so every later edge is tested. */
+                    for (short j = i + 1; j < o->count;) {
+                        const Vec2 *q = o->edge[j];
+                        short cur = j;
+
+                        j = j + 1;
+                        flags[cur].v = 0;
+                        if (q[0].x < xMin && q[1].x < xMin)
+                            continue;
+                        if (xMax < q[0].x && xMax < q[1].x)
+                            continue;
+                        if (yMax < q[0].y && yMax < q[1].y)
+                            continue;
+                        if (q[0].y < yMin && q[1].y < yMin)
+                            continue;
+                        flags[cur].v = 0;
                     }
                 }
             }
-    }
-    if (bestLen2 != 0.0f) {
-        result = 2;
-        V1824.y = 0.0f;
-        V1824.x = eps;
-        Rot(-ang2, &V1824.x, &V1824.y);
-        push->x = push->x + V1872.x;
-        push->z = push->z + V1872.y;
-        w.a[0] = w.a[0] + (V1872.x + V1824.x);
-        w.a[2] = w.a[2] + (V1872.y + V1824.y);
-    }
-
-    /* Third look: the outline after the second correction, against the edge boxes. */
-    if (result != 0) {
-        V1888.x = V1888.x + V1872.x;
-        V1888.y = V1888.y + V1872.y;
-        i = 0;
-        if (o->outline->n > 0) {
-            do {
-                Bx[i] = Bx[i] + V1872.x;
-                By[i] = By[i] + V1872.y;
-                i = i + 1;
-            } while (i < o->outline->n);
-        }
-        xlo = V1888.x - (o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
-        xhi = V1888.x + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-        yhi = V1888.y + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-        ylo = V1888.y - (o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
-        cnt = o->count;
-        if (cnt != 0) {
-            i = 0;
-            do {
-                Vec4 *e = (Vec4 *)o->edge[i];
-                short jj = i * 2;
-                float *ep = &pts[jj].x;
-                float ex0 = e->x, ey0 = e->y;
-                ep[0] = ex0;
-                ep[1] = ey0;
-                float ew0 = e->w, ez0 = e->z;
-                ep[3] = ew0;
-                ep[2] = ez0;
-                short j = i;
-                i = i + 1;
-                unsigned short out = 1;
-                flags[j].v = out;
-                if (e->x < xlo && e->z < xlo)
-                    continue;
-                if (xhi < e->x && xhi < e->z)
-                    continue;
-                if (yhi < e->y && yhi < e->w)
-                    continue;
-                if (e->y < ylo && e->w < ylo)
-                    continue;
-                flags[j].v = 0;
-            } while (i < cnt);
-            for (i = 0; i < o->count; i++) {
-                if (flags[i].v != 0)
-                    continue;
-                    {
-                        short jj0 = i * 2;
-                        float *ep = &pts[jj0].x;
-                        float ex = ep[0] - ep[2];
-                        float ey = ep[1] - ep[3];
-                        for (k = 0; k < o->outline->n; k++) {
-                            float *ep = &pts[jj0].x;
-                            short k1 = (k + 1) % o->outline->n;
-                            dA = ex * (By[k] - ep[1]) + ey * (ep[0] - Bx[k]);
-                            dB = ey * (ep[0] - Bx[k1]) + ex * (By[k1] - ep[1]);
-                            pA = dA * dB;
-                            if (pA > 0.0f)
-                                continue;
-                            sA = (Bx[k] - Bx[k1]) * (ep[1] - By[k]) + (By[k] - By[k1]) * (Bx[k] - ep[0]);
-                            sB = (Bx[k] - Bx[k1]) * (ep[3] - By[k]) + (By[k] - By[k1]) * (Bx[k] - ep[2]);
-                            pB = sA * sB;
-                            if (pB > 0.0f)
-                                continue;
-                            break;
-                        }
-                        if (k < o->outline->n) {
-                            float *ep = &pts[jj0].x;
-                            V1904.x = 0.0f;
-                            bestLen2 = V1904.x;
-                            V1904.y = 0.0f;
-                            float dx = ep[2] - ep[0], dy = ep[3] - ep[1];
-                            V464.x = dx;
-                            V464.y = dy;
-                            ang = -Atan2Poly(V464.y, V464.x);
-                            V1856.x = __builtin_sqrtf(V464.x * V464.x + V464.y * V464.y);
-                            V1856.y = 0.0f;
-                            k = 0;
-                            if (o->outline->n > 0) {
-                                do {
-                                    float qx = Bx[k] - ep[0], qy = By[k] - ep[1];
-                                    V1808.x = qx;
-                                    V1808.y = qy;
-                                    Rot(ang, &V1808.x, &V1808.y);
-                                    Cx[k] = V1808.x;
-                                    Cy[k] = -V1808.y;
-                                    k = k + 1;
-                                } while (k < o->outline->n);
-                            }
-                            for (k = 0; k < o->outline->n; k++) {
-                                if (Cy[k] < 0.0f)
-                                    continue;
-                                if (Cx[k] < 0.0f)
-                                    continue;
-                                if (V1856.x < Cx[k])
-                                    continue;
-                                if (Cy[k] <= bestLen2)
-                                    continue;
-                                bestEdge = (unsigned short)i;
-                                bestVert = (unsigned short)k;
-                                bestLen2 = Cy[k];
-                            }
-                            for (k = 0; k < o->outline->n; k++) {
-                                {
-                                    short k1 = (k + 1) % o->outline->n;
-                                    short lo, hi;
-                                    float y;
-                                    if (Cx[k] < Cx[k1]) {
-                                        lo = k;
-                                        hi = k1;
-                                    } else {
-                                        lo = k1;
-                                        hi = k;
-                                    }
-                                    if (Cx[lo] <= 0.0f && 0.0f <= Cx[hi]) {
-                                        if (Cx[hi] - Cx[lo] < 9.999999747378752e-05f) {
-                                            y = Cy[k] < Cy[k1] ? Cy[k] : Cy[k1];
-                                        } else {
-                                            y = Cy[lo] - Cx[lo] * ((Cy[k1] - Cy[k]) / (Cx[k1] - Cx[k]));
-                                        }
-                                        if (y <= bestLen2)
-                                            continue;
-                                        bestEdge = (unsigned short)i;
-                                        bestVert = (unsigned short)k;
-                                        bestLen2 = y;
-                                    }
-                                    if (Cx[lo] <= V1856.x && V1856.x <= Cx[hi]) {
-                                        if (Cx[hi] - Cx[lo] < 9.999999747378752e-05f) {
-                                            y = Cy[k] < Cy[k1] ? Cy[k] : Cy[k1];
-                                        } else {
-                                            y = Cy[lo] + (V1856.x - Cx[lo]) * ((Cy[k1] - Cy[k]) / (Cx[k1] - Cx[k]));
-                                        }
-                                        if (y <= bestLen2)
-                                            continue;
-                                        bestEdge = (unsigned short)i;
-                                        bestVert = (unsigned short)k;
-                                        bestLen2 = y;
-                                    }
-                                }
-                            }
-                            if (bestLen2 != 0.0f) {
-                                result = 3;
-                                V1904.x = 0.0f;
-                                V1904.y = -(bestLen2 + eps);
-                                Rot(-ang, &V1904.x, &V1904.y);
-                                V1808.x = 0.0f;
-                                V1808.y = eps;
-                                Rot(-ang, &V1808.x, &V1808.y);
-                                w.a[0] = w.a[0] - (V1904.x + V1808.x);
-                                w.a[2] = w.a[2] - (V1904.y + V1808.y);
-                                push->x = push->x - V1904.x;
-                                push->z = push->z - V1904.y;
-                                V1888.x = V1888.x - V1904.x;
-                                V1888.y = V1888.y - V1904.y;
-                                k = 0;
-                                if (o->outline->n > 0) {
-                                    do {
-                                        Bx[k] = Bx[k] - V1904.x;
-                                        By[k] = By[k] - V1904.y;
-                                        k = k + 1;
-                                    } while (k < o->outline->n);
-                                }
-                                xlo = -(V1888.x + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
-                                xhi = V1888.x + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-                                yhi = V1888.y + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-                                ylo = -(V1888.y + o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz));
-                                {
-                                    short j = i + 1;
-                                    cnt = o->count;
-                                    while (j < (int)cnt) {
-                                        Vec4 *e = (Vec4 *)o->edge[j];
-                                        short jj = j;
-                                        j = j + 1;
-                                        flags[jj].v = 0;
-                                        if (e->x < xlo && e->z < xlo)
-                                            continue;
-                                        if (xhi < e->x && xhi < e->z)
-                                            continue;
-                                        if (yhi < e->y && yhi < e->w)
-                                            continue;
-                                        if (e->y < ylo && e->w < ylo)
-                                            continue;
-                                        flags[jj].v = 0;
-                                    }
-                                }
-                            }
-                        }
-                    }
-            }
         }
     }
 
-    /* Slide along the contact edge (or the contact vertex's edge). */
-    Angle a2172;
-    a2172.a = 0.0f;
-    zero = a2172.a;
-    acc.a[0] = zero;
-    acc.a[1] = zero;
-    acc.a[2] = zero;
-    acc.a[3] = zero;
+    /* The slide along the edge touched, or along the outline's own side. */
+    Vec2 rest, along;
+    Segment seg;
+    Vec4 travel, slip;
+    Angle turn;
+
+    turn.a = 0.0f;
+    slip.w = slip.z = slip.y = slip.x = 0.0f;
     if (bestEdge != 0xffff) {
-        float f22, f20, f24, f21;
         if (result & 1) {
-            Vec4 *e = (Vec4 *)o->edge[bestEdge];
-            float dx = e->z - e->x, dy = e->w - e->y;
-            V448.x = dx;
-            V448.y = dy;
-            f22 = Atan2Poly(V448.y, V448.x);
-            f21 = -f22;
-            V1808.y = -push->z;
-            V1808.x = -push->x;
-            f20 = -Atan2Poly(V1808.y, V1808.x);
-            float lenv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
-            a2172.a = f20 - f21;
-            WrapAngleSplitTurn(&a2172);
-            if (a2172.a < zero)
-                a2172.a = -a2172.a;
-            float along = lenv * CosPolyReduced(a2172.a);
-            V1824.y = zero;
-            V1824.x = along;
-            Rot(f22, &V1824.x, &V1824.y);
-            ang = -Atan2Poly(V1824.y, V1824.x);
-            V1904.x = zero;
-            V1904.y = eps;
-            Rot(f22, &V1904.x, &V1904.y);
-            acc.a[0] = V1824.x + V1904.x;
-            acc.a[1] = zero;
-            acc.a[2] = V1824.y + V1904.y;
-            acc.a[3] = 1.0f;
-            V1824.x = acc.a[0];
-            V1824.y = acc.a[2];
+            const Vec2 *e = o->edge[bestEdge];
+
+            a.Set(e[1].x - e[0].x, e[1].y - e[0].y);
+            float edgeAng = Atan2Poly(a.y, a.x);
+            float edgeBack = -edgeAng;
+            d.Set(-push->x, -push->z);
+            float pushAng = -Atan2Poly(d.y, d.x);
+            float len = Length(d);
+            SetWrapped(&turn, pushAng - edgeBack);
+            if (turn.a < 0.0f)
+                turn.a = -turn.a;
+            best.x = len * CosPolyReduced(turn.a);
+            best.y = 0.0f;
+            Turn(&best, edgeAng);
+            ang = -Atan2Poly(best.y, best.x);
+            rest.x = 0.0f;
+            rest.y = margin;
+            Turn(&rest, edgeAng);
+            slip.Set(best.x + rest.x, 0.0f, best.y + rest.y, 1.0f);
+            best.Set(slip.x, slip.z);
         } else {
-            Outline *s = o->outline;
-            int vn = bestVert + 1;
-            short nx = (short)(vn % s->n);
-            float ux = s->v[bestVert].x + s->cx, uy = s->v[bestVert].y + s->cz;
-            V2000.x = ux;
-            V2000.y = uy;
-            V1840 = V2000;
-            V1984 = V2000;
-            V448 = V2000;
-            float wy = s->v[nx].y + s->cz, wx = s->v[nx].x + s->cx;
-            V1840.y = wy;
-            V1840.x = wx;
-            V1808 = V1840;
-            V1984 = V1840;
-            V2000 = V1840;
-            Rot(-fx, &V448.x, &V448.y);
-            Rot(-fx, &V1808.x, &V1808.y);
-            float bx0 = P->x + push->x;
-            float bz0 = P->z + push->z;
-            V448.x = V448.x + bx0;
-            V1808.x = V1808.x + bx0;
-            V1808.y = V1808.y + bz0;
-            V448.y = V448.y + bz0;
-            V1840.x = V1808.x - V448.x;
-            V1840.y = V1808.y - V448.y;
-            V1824 = V1840;
-            V1984 = V1840;
-            V2000 = V1840;
-            f22 = Atan2Poly(V1824.y, V1824.x);
-            f24 = -f22;
-            f20 = __builtin_sqrtf(push->x * push->x + push->y * push->y + push->z * push->z);
-            a2172.a = f24 + Atan2Poly(-push->z, -push->x);
-            float along = f20 * CosPolyReduced(a2172.a);
-            V1856.y = zero;
-            V1856.x = along;
-            Rot(f22, &V1856.x, &V1856.y);
-            ang = -Atan2Poly(V1856.y, V1856.x);
-            V1904.y = -eps;
-            V1904.x = zero;
-            Rot(f22, &V1904.x, &V1904.y);
-            acc.a[0] = V1856.x + V1904.x;
-            acc.a[1] = zero;
-            acc.a[2] = V1856.y + V1904.y;
-            acc.a[3] = 1.0f;
-            V1856.x = acc.a[0];
-            V1856.y = acc.a[2];
+            i = (bestVert + 1) % o->outline->n;
+            a = Sum(&o->outline->v[bestVert], &o->outline->c);
+            d = Sum(&o->outline->v[i], &o->outline->c);
+            Turn(&a, -toAngle);
+            Turn(&d, -toAngle);
+            a.x = a.x + (to->x + push->x);
+            a.y = a.y + (to->z + push->z);
+            d.x = d.x + (to->x + push->x);
+            d.y = d.y + (to->z + push->z);
+            best = Diff(&d, &a);
+            float sideAng = Atan2Poly(best.y, best.x);
+            float sideBack = -sideAng;
+            float len = Length(*push);
+            turn.a = sideBack + Atan2Poly(-push->z, -push->x);
+            along.x = len * CosPolyReduced(turn.a);
+            along.y = 0.0f;
+            Turn(&along, sideAng);
+            ang = -Atan2Poly(along.y, along.x);
+            rest.x = 0.0f;
+            rest.y = -margin;
+            Turn(&rest, sideAng);
+            slip.Set(along.x + rest.x, 0.0f, along.y + rest.y, 1.0f);
+            along.Set(slip.x, slip.z);
         }
 
-        /* Cull the edges around the slid outline and find how far it must be pushed back. */
-        V448.x = P->x + push->x;
-        V448.y = P->z + push->z;
-        rad = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-        {
-            float la = __builtin_sqrtf(acc.a[0] * acc.a[0] + acc.a[1] * acc.a[1] + acc.a[2] * acc.a[2]);
-            xlo = -rad;
-            xhi = la - xlo;
-            yhi = rad;
-        }
+        /* The edges around the slide, in its frame. */
+        a.Set(to->x + push->x, to->z + push->z);
+        yMax = o->outline->r + Length(o->outline->c);
+        xMin = -yMax;
+        xMax = Length(slip) - xMin;
         hitAny = 0;
-        i = 0;
-        while (i < o->count) {
-            {
-                Vec4 *e = (Vec4 *)o->edge[i];
-                short jj = i * 2;
-                float d0x = e->x - V448.x, d0y = e->y - V448.y;
-                V1808.x = d0x;
-                V1808.y = d0y;
-                Rot(ang, &V1808.x, &V1808.y);
-                pts[jj] = V1808;
-                float d1y = e->w - V448.y, d1x = e->z - V448.x;
-                V1824.y = d1y;
-                V1824.x = d1x;
-                Rot(ang, &V1824.x, &V1824.y);
-                pts[jj + 1] = V1824;
-                short j = i;
-                i = i + 1;
-                unsigned short out = 1;
-                flags[j].v = out;
-                if (V1808.x < zero && V1824.x < zero)
-                    continue;
-                if (xhi < V1808.x && xhi < V1824.x)
-                    continue;
-                if (yhi < V1808.y && yhi < V1824.y)
-                    continue;
-                if (V1808.y < xlo && V1824.y < xlo)
-                    continue;
-                hitAny = 1;
-                flags[j].v = 0;
-            }
+        for (i = 0; i < o->count;) {
+            const Vec2 *e = o->edge[i];
+            short jj = i * 2;
+
+            d.Set(e[0].x - a.x, e[0].y - a.y);
+            Turn(&d, ang);
+            pts[jj] = d;
+            best.Set(e[1].x - a.x, e[1].y - a.y);
+            Turn(&best, ang);
+            pts[jj + 1] = best;
+            short cur = i;
+            i = i + 1;
+            unsigned short outside = 1;
+            flags[cur].v = outside;
+            if (d.x < 0.0f && best.x < 0.0f)
+                continue;
+            if (xMax < d.x && xMax < best.x)
+                continue;
+            if (yMax < d.y && yMax < best.y)
+                continue;
+            if (d.y < xMin && best.y < xMin)
+                continue;
+            hitAny = 1;
+            flags[cur].v = 0;
         }
         if (hitAny) {
-            i = 0;
-            best = 0.0f;
-            if (o->outline->n > 0) {
-                do {
-                    V448 = o->outline->v[i];
-                    Rot(-fx, &V448.x, &V448.y);
-                    V448.x = V448.x + acc.a[0];
-                    V448.y = V448.y + acc.a[2];
-                    Rot(ang, &V448.x, &V448.y);
-                    Bx[i] = V448.x;
-                    By[i] = V448.y;
-                    i = i + 1;
-                } while (i < o->outline->n);
+            bestLen = 0.0f;
+            for (i = 0; i < o->outline->n; i++) {
+                a = o->outline->v[i];
+                Turn(&a, -toAngle);
+                a += slip;
+                Turn(&a, ang);
+                toX[i] = a.X();
+                toY[i] = a.Y();
             }
             for (i = 0; i < o->count; i++) {
-                if (flags[i].v != 0)
+                if (flags[i].v)
                     continue;
-                    {
-                        short jj1 = i * 2;
-                        float *ep = &pts[jj1].x;
-                        float sy = ep[1], sx = ep[0];
-                        seg.y = sy;
-                        seg.x = sx;
-                        float sw = ep[3], sz = ep[2];
-                        seg.z = sz;
-                        seg.w = sw;
-                        V1840.x = seg.z - seg.x;
-                        V1840.y = seg.w - seg.y;
-                        V1936 = V1840;
-                        V1984 = V1840;
-                        V2000 = V1840;
-                        int s2 = 1;
-                        if (!(seg.y < seg.w))
-                            s2 = 0;
-                        s2 = s2 ^ 1;
-                        for (k = 0; k < o->outline->n; k++) {
-                            {
-                                short k1 = (k + 1) % o->outline->n;
-                                V1904.y = By[k];
-                                V1904.x = Bx[k];
-                                V448.x = Bx[k1];
-                                V448.y = By[k1];
-                                if (V1904.y < V448.y) {
-                                    V1984 = V448;
-                                    V2000 = V1904;
-                                } else {
-                                    V1984 = V1904;
-                                    V2000 = V448;
-                                }
-                                if (f_0b1b28_call((const Vec2 *)&seg.x, (const Vec2 *)&seg.z, &V448) > 0.0f)
-                                    continue;
-                                {
-#define ea (&((Vec2 *)&seg)[s2])
-#define eb (&((Vec2 *)&seg)[(s2 + 1) % 2])
-                                    float gap8, gap0, g;
-                                    if (eb->y < V2000.y)
-                                        continue;
-                                    if (V1984.y < ea->y)
-                                        continue;
-                                    if (V2000.y < ea->y)
-                                        gap8 = (V2000.x + (ea->y - V2000.y) * ((V1984.x - V2000.x) / (V1984.y - V2000.y))) - ea->x;
-                                    else
-                                        gap8 = -((ea->x + (V2000.y - ea->y) * ((eb->x - ea->x) / (eb->y - ea->y))) - V2000.x);
-                                    if (eb->y < V1984.y)
-                                        gap0 = (V2000.x + (eb->y - V2000.y) * ((V1984.x - V2000.x) / (V1984.y - V2000.y))) - eb->x;
-                                    else
-                                        gap0 = -((ea->x + (V1984.y - ea->y) * ((eb->x - ea->x) / (eb->y - ea->y))) - V1984.x);
-                                    g = gap0 < gap8 ? gap0 : gap8;
-                                    if (best < g) {
-                                        if (g <= __builtin_sqrtf(acc.a[0] * acc.a[0] + acc.a[1] * acc.a[1] + acc.a[2] * acc.a[2])) {
-                                            bestEdge = (unsigned short)i;
-                                            best = g;
-#undef ea
-#undef eb
-                                        }
-                                    }
-                                }
-                            }
+                short jj = i * 2;
+                const Vec2 *e = &pts[jj];
+
+                seg.p[0].Set(e[0].x, e[0].y);
+                seg.p[1].Set(e[1].x, e[1].y);
+                seg.dir = Diff(&seg.p[1], &seg.p[0]);
+                int low = seg.p[0].y < seg.p[1].y;
+                low ^= 1;
+                for (k = 0; k < o->outline->n; k++) {
+                    int next = (k + 1) % o->outline->n;
+                    Vec2 bottom, top;
+
+                    rest.Set(toX[k], toY[k]);
+                    a.Set(toX[next], toY[next]);
+                    if (rest.y < a.y) {
+                        top = a;
+                        bottom = rest;
+                    } else {
+                        top = rest;
+                        bottom = a;
+                    }
+                    float gap = TriangleCross2D(&seg.p[0], &seg.p[1], &a);
+                    if (gap > 0.0f)
+                        continue;
+                    if (SegmentEnd(&seg, (low + 1) % 2)->y < bottom.y)
+                        continue;
+                    if (top.y < SegmentEnd(&seg, low)->y)
+                        continue;
+
+                    /* The gap along the slide at the lower and at the upper end of the overlap. */
+                    float gapLow, gapHigh;
+                    if (bottom.y < SegmentEnd(&seg, low)->y)
+                        gapLow = (bottom.x + (SegmentEnd(&seg, low)->y - bottom.y)
+                                  * ((top.x - bottom.x) / (top.y - bottom.y))) - SegmentEnd(&seg, low)->x;
+                    else
+                        gapLow = -((SegmentEnd(&seg, low)->x + (bottom.y - SegmentEnd(&seg, low)->y)
+                                    * ((SegmentEnd(&seg, (low + 1) % 2)->x - SegmentEnd(&seg, low)->x)
+                                       / (SegmentEnd(&seg, (low + 1) % 2)->y - SegmentEnd(&seg, low)->y)))
+                                   - bottom.x);
+                    if (SegmentEnd(&seg, (low + 1) % 2)->y < top.y)
+                        gapHigh = (bottom.x + (SegmentEnd(&seg, (low + 1) % 2)->y - bottom.y)
+                                   * ((top.x - bottom.x) / (top.y - bottom.y)))
+                                  - SegmentEnd(&seg, (low + 1) % 2)->x;
+                    else
+                        gapHigh = -((SegmentEnd(&seg, low)->x + (top.y - SegmentEnd(&seg, low)->y)
+                                     * ((SegmentEnd(&seg, (low + 1) % 2)->x - SegmentEnd(&seg, low)->x)
+                                        / (SegmentEnd(&seg, (low + 1) % 2)->y - SegmentEnd(&seg, low)->y)))
+                                    - top.x);
+                    gap = gapHigh < gapLow ? gapLow : gapHigh;
+                    if (bestLen < gap) {
+                        if (gap <= Length(slip)) {
+                            bestEdge = i;
+                            bestLen = gap;
                         }
                     }
-            }
-            if (0.0f < best) {
-                V1824.y = 0.0f;
-                V1824.x = -(best + eps);
-                Rot(-ang, &V1824.x, &V1824.y);
-                acc.a[0] = acc.a[0] + V1824.x;
-                acc.a[2] = acc.a[2] + V1824.y;
-            }
-        }
-
-        /* The other group of edges, against the outline in world coordinates. */
-        cnt = o->count;
-        if (o->polyCount < cnt) {
-            int istart = (bestEdge < o->polyCount) ? o->polyCount : 0;
-            V2000.x = P->x + push->x;
-            V2000.y = P->z + push->z;
-            V1984.x = V2000.x + acc.a[0];
-            V1984.y = V2000.y + acc.a[2];
-            ang = -Atan2Poly(acc.a[2], acc.a[0]);
-            rad = o->outline->r + __builtin_sqrtf(o->outline->cx * o->outline->cx + o->outline->cz * o->outline->cz);
-            {
-                float lv = __builtin_sqrtf(V1808.x * V1808.x + V1808.y * V1808.y);
-                xlo = -rad;
-                xhi = lv - xlo;
-                yhi = rad;
-            }
-            i = istart;
-            hitAny = 0;
-            if (i < (int)cnt) {
-                do {
-                    Vec4 *e = (Vec4 *)o->edge[i];
-                    short jj = i * 2;
-                    float *ep = &pts[jj].x;
-                    float ex0 = e->x, ey0 = e->y;
-                    ep[0] = ex0;
-                    ep[1] = ey0;
-                    V1808 = pts[jj];
-                    V1808.x = V1808.x - V2000.x;
-                    V1808.y = V1808.y - V2000.y;
-                    Rot(ang, &V1808.x, &V1808.y);
-                    float ew0 = e->w, ez0 = e->z;
-                    ep[3] = ew0;
-                    ep[2] = ez0;
-                    V1824 = pts[jj + 1];
-                    V1824.x = V1824.x - V2000.x;
-                    V1824.y = V1824.y - V2000.y;
-                    Rot(ang, &V1824.x, &V1824.y);
-                    short j = i;
-                    i = i + 1;
-                    unsigned short out = 1;
-                    flags[j].v = out;
-                    if (V1808.x < xlo && V1824.x < xlo)
-                        continue;
-                    if (xhi < V1808.x && xhi < V1824.x)
-                        continue;
-                    if (yhi < V1808.y && yhi < V1824.y)
-                        continue;
-                    if (V1808.y < xlo && V1824.y < xlo)
-                        continue;
-                    hitAny = 1;
-                    flags[j].v = 0;
-                } while (i < (int)cnt);
-                if (hitAny) {
-                    best = 0.0f;
-                    V1824.x = 0.0f;
-                    V1824.y = 0.0f;
-                    k = 0;
-                    if (o->outline->n > 0) {
-                        do {
-                            V2032.y = o->outline->v[k].y + o->outline->cz;
-                            V2032.x = o->outline->v[k].x + o->outline->cx;
-                            V448 = V2032;
-                            V2016 = V2032;
-                            V1840 = V2032;
-                            Rot(-fx, &V448.x, &V448.y);
-                            V448.x = V448.x + V2000.x;
-                            V448.y = V448.y + V2000.y;
-                            Ax[k] = V448.x;
-                            Ay[k] = V448.y;
-                            Bx[k] = V448.x + acc.a[0];
-                            By[k] = V448.y + acc.a[2];
-                            k = k + 1;
-                        } while (k < o->outline->n);
-                    }
-                    for (i = istart; i < (int)cnt; i++) {
-                        if (flags[i].v != 0)
-                            continue;
-                        short jj2 = i * 2;
-                        float *ep = &pts[jj2].x;
-        SWEEP_EDGE(ep, jj2, 0, sw2)
-                    }
-                    acc.a[0] = acc.a[0] + V1824.x;
-                    acc.a[2] = acc.a[2] + V1824.y;
                 }
             }
+            if (0.0f < bestLen) {
+                best.x = -(bestLen + margin);
+                best.y = 0.0f;
+                Turn(&best, -ang);
+                slip.x = slip.x + best.x;
+                slip.z = slip.z + best.y;
+            }
         }
-        float o0 = push->x + acc.a[0], w0 = w.a[0] + acc.a[0];
-        float w2 = w.a[2] + acc.a[2], o2 = push->z + acc.a[2];
-        push->x = o0;
-        w.a[0] = w0;
-        w.a[2] = w2;
-        push->z = o2;
+
+        /* The added walls, against the vertices' ways along the slide. */
+        unsigned short count = o->count;
+        if (o->polyCount < count) {
+            int first = bestEdge < o->polyCount ? o->polyCount : 0;
+            Vec2 base, slid;
+
+            base.Set(to->x + push->x, to->z + push->z);
+            slid.Set(base.x + slip.x, base.y + slip.z);
+            ang = -Atan2Poly(slip.z, slip.x);
+            yMax = o->outline->r + Length(o->outline->c);
+            xMin = -yMax;
+            xMax = Length(d) - xMin;
+            hitAny = 0;
+            for (i = first; i < count;) {
+                const Vec2 *e = o->edge[i];
+                short jj = i * 2;
+                Vec2 *p = &pts[jj];
+
+                p[0].Set(e[0].x, e[0].y);
+                d = pts[jj];
+                d -= base;
+                Turn(&d, ang);
+                p[1].Set(e[1].x, e[1].y);
+                best = pts[jj + 1];
+                best -= base;
+                Turn(&best, ang);
+                short cur = i;
+                i = i + 1;
+                unsigned short outside = 1;
+                flags[cur].v = outside;
+                if (d.x < xMin && best.x < xMin)
+                    continue;
+                if (xMax < d.x && xMax < best.x)
+                    continue;
+                if (yMax < d.y && yMax < best.y)
+                    continue;
+                if (d.y < xMin && best.y < xMin)
+                    continue;
+                hitAny = 1;
+                flags[cur].v = 0;
+            }
+            if (hitAny) {
+                bestLen = 0.0f;
+                best.x = 0.0f;
+                best.y = 0.0f;
+                for (i = 0; i < o->outline->n; i++) {
+                    a = Sum(&o->outline->v[i], &o->outline->c);
+                    Turn(&a, -toAngle);
+                    a += base;
+                    fromX[i] = a.X();
+                    fromY[i] = a.Y();
+                    toX[i] = a.X() + slip.X();
+                    toY[i] = a.Y() + slip.Z();
+                }
+                for (i = first; i < count; i++) {
+                    if (flags[i].v)
+                        continue;
+                    short jj = i * 2;
+                    const Vec2 *edge = &pts[jj];
+                    float ex = edge[0].x - edge[1].x;
+                    float ey = edge[0].y - edge[1].y;
+                    for (k = 0; k < o->outline->n; k++) {
+                        const Vec2 *e = &pts[jj];
+
+                        side[0] = ex * (fromY[k] - e[0].y) + ey * (e[0].x - fromX[k]);
+                        side[1] = ex * (toY[k] - e[0].y) + ey * (e[0].x - toX[k]);
+                        same[0] = side[0] * side[1];
+                        if (same[0] > 0.0f)
+                            continue;
+                        side[2] = (fromX[k] - toX[k]) * (e[0].y - fromY[k])
+                                  + (fromY[k] - toY[k]) * (fromX[k] - e[0].x);
+                        side[3] = (fromX[k] - toX[k]) * (e[1].y - fromY[k])
+                                  + (fromY[k] - toY[k]) * (fromX[k] - e[1].x);
+                        same[1] = side[2] * side[3];
+                        if (same[1] > 0.0f)
+                            continue;
+                        depth[0] = Abs(side[0]);
+                        depth[1] = Abs(side[1]);
+                        if (depth[0] == 0.0f && depth[1] == 0.0f) {
+                            if (fromX[k] == toX[k]) {
+                                side[0] = e[0].y - fromY[k];
+                                side[1] = e[1].y - fromY[k];
+                                if (side[0] < side[1])
+                                    d.Set(e[0].x - fromX[k], side[0]);
+                                else
+                                    d.Set(e[1].x - fromX[k], side[1]);
+                            } else {
+                                side[0] = e[0].x - fromX[k];
+                                side[1] = e[1].x - fromX[k];
+                                if (side[0] < side[1])
+                                    d.Set(side[0], e[0].y - fromY[k]);
+                                else
+                                    d.Set(side[0], e[1].y - fromY[k]);
+                            }
+                        } else {
+                            float part = depth[1] / (depth[0] + depth[1]);
+                            d.Set((fromX[k] - toX[k]) * part, (fromY[k] - toY[k]) * part);
+                        }
+                        if (bestLen < Length(d)) {
+                            bestLen = Length(d);
+                            best = d;
+                            best = Normalize(&best);
+                            best *= margin;
+                            best += d;
+                        }
+                    }
+                }
+                slip.x = slip.x + best.x;
+                slip.z = slip.z + best.y;
+            }
+        }
+        push->x = push->x + slip.x;
+        push->z = push->z + slip.z;
+        contact.x = contact.x + slip.x;
+        contact.z = contact.z + slip.z;
     }
 
-    /* The final slide and the contact data. */
-    D.a[3] = D.a[2] = D.a[1] = D.a[0] = pA = pB = 0.0f;
-    if (result == 0)
-        return 0;
-    {
-        float h1 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x + push->x, P->y + push->y, P->z + push->z);
-        float h0 = g_mapManager.Areas()->CourseAreas8f_0e2944(P->x, P->y, P->z);
-        push->y = h1 - h0;
-        v2080.a[0] = P->x + w.a[0];
-        v2080.a[1] = P->y + push->y;
-        v2080.a[2] = P->z + w.a[2];
-        v2080.a[3] = 1.0f;
-        pA = h0;
-        w.a[1] = h1 - h0;
-        Vec4 *e = (Vec4 *)o->edge[bestEdge];
-        float dx = e->z - e->x, dy = e->w - e->y;
-        V448.x = dx;
-        V448.y = dy;
-        float eang = Atan2Poly(V448.y, V448.x);
-        v2096.a[0] = v2080.a[0] - P->x;
-        v2096.a[1] = v2080.a[1] - P->y;
-        v2096.a[2] = v2080.a[2] - P->z;
-        v2096.a[3] = 1.0f;
-        v2064 = v2096;
-        Rot(eang, &v2064.a[2], &v2064.a[0]);
-        if (v2064.a[0] * v2064.a[0] + v2064.a[2] * v2064.a[2] < 9.999999747378752e-05f) {
-            v2064.a[1] = 0.0f;
+    /* The contact: the way to the point touched, along the edge, no longer than the move. */
+    travel.w = travel.z = travel.y = travel.x = same[0] = same[1] = 0.0f;
+    if (result != 0) {
+        Vec4 rel;
+
+        float height = g_mapManager.Areas()->GetHeightBelow(to->x + push->x, to->y + push->y, to->z + push->z);
+        same[0] = g_mapManager.Areas()->GetHeightBelow(to->x, to->y, to->z);
+        push->y = height - same[0];
+        contact.y = height - same[0];
+        Vec4 point = *to + contact;
+        const Vec2 *e = o->edge[bestEdge];
+        a.Set(e[1].x - e[0].x, e[1].y - e[0].y);
+        float edgeAng = Atan2Poly(a.y, a.x);
+        rel = point - *to;
+        TurnPair(&rel.z, &rel.x, edgeAng);
+        if (rel.x * rel.x + rel.z * rel.z < 9.999999747378752e-05f) {
+            rel.y = 0.0f;
         } else {
-            float q = v2064.a[2] / __builtin_sqrtf(v2064.a[0] * v2064.a[0] + v2064.a[2] * v2064.a[2]);
-            if (q < 0.0f)
-                q = -q;
-            v2064.a[1] = v2064.a[1] * q;
+            float slope = rel.z / __builtin_sqrtf(rel.x * rel.x + rel.z * rel.z);
+            if (slope < 0.0f)
+                slope = -slope;
+            rel.y = rel.y * slope;
         }
-        v2096.a[0] = P->x - Q->x;
-        v2096.a[1] = P->y - Q->y;
-        v2096.a[2] = P->z - Q->z;
-        v2096.a[3] = 1.0f;
-        D = v2096;
-        float vlen = __builtin_sqrtf(SQ3(v2064.a[0], v2064.a[1], v2064.a[2]));
-        if (__builtin_sqrtf(SQ3(D.a[0], D.a[1], D.a[2])) < vlen) {
-            float dl = __builtin_sqrtf(SQ3(D.a[0], D.a[1], D.a[2]));
-            float vl = __builtin_sqrtf(SQ3(v2064.a[0], v2064.a[1], v2064.a[2]));
-            float sc = dl / vl;
-            pB = sc;
-            v2064.a[0] = v2064.a[0] * sc;
-            v2064.a[1] = v2064.a[1] * sc;
-            v2064.a[2] = v2064.a[2] * sc;
+        travel = *to - *from;
+        if (Length(rel) > Length(travel)) {
+            same[1] = Length(travel) / Length(rel);
+            rel *= same[1];
         }
-        v2064.a[1] = v2064.a[1] < 163.3333740234375f ? v2064.a[1] : 163.3333740234375f;
-        v2064.a[0] = 0.0f;
-        Rot(-eang, &v2064.a[2], &v2064.a[0]);
-        *(V4 *)slide = v2064;
-        {
-            int vn = bestVert + 1;
-            Outline *s = o->outline;
-            int modv = vn % s->n;
-            (void)modv;
-            V2016.y = s->v[bestVert].y + s->cz;
-            V2016.x = s->v[bestVert].x + s->cx;
-            V448 = V2016;
-            V2032 = V2016;
-            V2048 = V2016;
-            *outAng = -Atan2Poly(V448.x, -V448.y);
-        }
-        *outSpd = __builtin_sqrtf(SQ3(slide->x, slide->y, slide->z)) * 0.009999999776482582f;
-        Vec4 *ee = (Vec4 *)o->edge[bestEdge];
-        V448.y = P->z - Q->z;
-        V448.x = P->x - Q->x;
-        if (ee->z == ee->x && ee->w == ee->y)
-            ee = (Vec4 *)o->edge[bestEdge + 1];
-        float zz = 0.0f;
-        float ox = ee->z - ee->x, oz = ee->w - ee->y;
-        edgeDir->x = ox;
-        edgeDir->y = zz;
-        edgeDir->z = oz;
-        edgeDir->w = 1.0f;
-        float inv = 1.0f / __builtin_sqrtf(edgeDir->x * edgeDir->x + zz + edgeDir->z * edgeDir->z);
-        edgeDir->x = edgeDir->x * inv;
-        edgeDir->z = edgeDir->z * inv;
-        edgeDir->y = edgeDir->y * inv;
-        float ax = ee->x, ay = ee->y;
-        end0->w = 1.0f;
-        end0->x = ax;
-        end0->z = ay;
-        end0->y = zz;
-        float bw = ee->w, bz = ee->z;
-        end1->w = 1.0f;
-        end1->x = bz;
-        end1->y = zz;
-        end1->z = bw;
+        rel.y = rel.y < 163.3333740234375f ? rel.y : 163.3333740234375f;
+        rel.x = 0.0f;
+        TurnPair(&rel.z, &rel.x, -edgeAng);
+        *slide = rel;
+        i = (bestVert + 1) % o->outline->n;
+        a = Sum(&o->outline->v[bestVert], &o->outline->c);
+        *contactAngle = -Atan2Poly(a.x, -a.y);
+        *speed = Length(*slide) * 0.009999999776482582f;
+
+        /* The edge touched, or the next one when it has no length. */
+        a.Set(to->x - from->x, to->z - from->z);
+        e = o->edge[bestEdge];
+        if (e[1].x == e[0].x && e[1].y == e[0].y)
+            e = o->edge[bestEdge + 1];
+        SetGround(edgeDir, e[1].x - e[0].x, e[1].y - e[0].y);
+        *edgeDir *= 1.0f / Length(*edgeDir);
+        SetGround(end0, e[0].x, e[0].y);
+        SetGround(end1, e[1].x, e[1].y);
     }
     return result;
 }
-#undef dA
-#undef dB
-#undef sA
-#undef sB
-#undef aA
-#undef aB
-#undef pA
-#undef pB
-#undef V448
-#undef V464
-#undef V480
 
 /* @implements 0x0b6710 us PushFromWallsNoEdge
    WHAT IT DOES: PushOutlineFromWalls for a caller that does not want the edge's two ends. */
