@@ -103,38 +103,82 @@ struct EnvVert {
     float x, y, z;
 };
 
-/* The sphere map coordinates of one vertex on the vector unit, with the camera position in
-   C730 and the constants in C720: the direction to the camera is reflected about the normal;
-   v comes from the reflection's height, u from its horizontal direction (bent towards the
-   viewer) plus the reflection's turn. R is the vertex's matrix (0, 2 or 4), T the next matrix
-   (for temporaries) and K the vertex's index in the batch. */
-#define ENV_UV(R, T, K, src, dst)                                                               \
-    "lv.s S" #R "00, 16+28*" #K "(" src ")\n\tlv.s S" #R "01, 20+28*" #K "(" src ")\n\t"       \
-    "lv.s S" #R "02, 24+28*" #K "(" src ")\n\tlv.s S" #R "10, 4+28*" #K "(" src ")\n\t"        \
-    "lv.s S" #R "11, 8+28*" #K "(" src ")\n\tlv.s S" #R "12, 12+28*" #K "(" src ")\n\t"        \
-    "vsub.t C" #R "00, C730, C" #R "00\n\t"                                                    \
-    "vdot.t S" #T "30, C" #R "00, C" #R "00\n\t"                                               \
-    "vrsq.s S" #T "30, S" #T "30\n\t"                                                          \
-    "vscl.t C" #R "00, C" #R "00, S" #T "30\n\t"                                               \
-    "vdot.t S" #T "30, C" #R "00, C" #R "10\n\t"                                               \
-    "vscl.t C" #R "20, C" #R "10, S" #T "30\n\t"                                               \
-    "vadd.t C" #R "20, C" #R "20, C" #R "20\n\t"                                               \
-    "vsub.t C" #R "20, C" #R "20, C" #R "00\n\t"                                               \
-    "vneg.s S" #R "21, S" #R "21\n\t"                                                          \
-    "vmul.s S" #R "31, S" #R "21, S721\n\t"                                                    \
-    "vadd.s S" #R "31, S" #R "31, S721\n\t"                                                    \
-    "vadd.s S" #R "21, S" #R "22, S720\n\t"                                                    \
-    "vdot.p S" #T "32, C" #R "20, C" #R "20\n\t"                                               \
-    "vrsq.s S" #T "32, S" #T "32\n\t"                                                          \
-    "vscl.p C" #R "20, C" #R "20, S" #T "32\n\t"                                               \
-    "vadd.s S" #R "21, S" #R "21, S723\n\t"                                                    \
-    "vdot.p S" #T "32, C" #R "20, C" #R "20\n\t"                                               \
-    "vrsq.s S" #T "32, S" #T "32\n\t"                                                          \
-    "vmul.s S" #R "30, S" #T "32, S" #R "20\n\t"                                               \
-    "vmul.s S" #R "30, S" #R "30, S721\n\t"                                                    \
-    "vadd.s S" #R "30, S" #R "30, S721\n\t"                                                    \
-    "vadd.s S" #R "30, S" #R "30, S733\n\t"                                                    \
-    "sv.s S" #R "30, 24*" #K "(" dst ")\n\tsv.s S" #R "31, 4+24*" #K "(" dst ")\n\t"
+/* The sphere map coordinates of a batch of vertices on the vector unit, with the camera
+   position in C730 and the constants in C720. Each vertex has a matrix R (0, 2 or 4), the next
+   matrix T for its temporaries, and its index K in the batch; every step is done for the whole
+   batch before the next one. %0 is the source vertex, %1 the vertex written. */
+/* The vertex's position (CR00). */
+#define ENV_POS(R, T, K) \
+    "lv.s S" #R "00, 16+28*" #K "(%0)\n\t" \
+    "lv.s S" #R "01, 20+28*" #K "(%0)\n\t" \
+    "lv.s S" #R "02, 24+28*" #K "(%0)\n\t"
+/* Its normal (CR10). */
+#define ENV_NORMAL(R, T, K) \
+    "lv.s S" #R "10, 4+28*" #K "(%0)\n\t" \
+    "lv.s S" #R "11, 8+28*" #K "(%0)\n\t" \
+    "lv.s S" #R "12, 12+28*" #K "(%0)\n\t"
+/* The direction to the camera. */
+#define ENV_TO_EYE(R, T, K) \
+    "vsub.t C" #R "00, C730, C" #R "00\n\t"
+/* Its length, inverted, and the unit direction. */
+#define ENV_LEN2(R, T, K) \
+    "vdot.t S" #T "30, C" #R "00, C" #R "00\n\t"
+#define ENV_INV(R, T, K) \
+    "vrsq.s S" #T "30, S" #T "30\n\t"
+#define ENV_UNIT(R, T, K) \
+    "vscl.t C" #R "00, C" #R "00, S" #T "30\n\t"
+/* The direction reflected about the normal: 2 (d . n) n - d. */
+#define ENV_DOT(R, T, K) \
+    "vdot.t S" #T "30, C" #R "00, C" #R "10\n\t"
+#define ENV_SCALE(R, T, K) \
+    "vscl.t C" #T "20, C" #R "10, S" #T "30\n\t"
+#define ENV_TWICE(R, T, K) \
+    "vadd.t C" #T "20, C" #T "20, C" #T "20\n\t"
+#define ENV_REFLECT(R, T, K) \
+    "vsub.t C" #R "20, C" #T "20, C" #R "00\n\t"
+/* V is half of one minus the height. */
+#define ENV_DOWN(R, T, K) \
+    "vneg.s S" #R "21, S" #R "21\n\t"
+#define ENV_V_HALF(R, T, K) \
+    "vmul.s S" #R "31, S" #R "21, S721\n\t"
+#define ENV_V(R, T, K) \
+    "vadd.s S" #R "31, S" #R "31, S721\n\t"
+/* The horizontal direction, bent towards the viewer. */
+#define ENV_FLAT(R, T, K) \
+    "vadd.s S" #R "21, S" #R "22, S720\n\t"
+#define ENV_FLAT_LEN2(R, T, K) \
+    "vdot.p S" #T "32, C" #R "20, C" #R "20\n\t"
+#define ENV_FLAT_INV(R, T, K) \
+    "vrsq.s S" #T "32, S" #T "32\n\t"
+#define ENV_FLAT_UNIT(R, T, K) \
+    "vscl.p C" #R "20, C" #R "20, S" #T "32\n\t"
+#define ENV_BEND(R, T, K) \
+    "vadd.s S" #R "21, S" #R "21, S723\n\t"
+/* U is half of one plus its sine, plus the turn. */
+#define ENV_U_SIN(R, T, K) \
+    "vmul.s S" #R "30, S" #T "32, S" #R "20\n\t"
+#define ENV_U_HALF(R, T, K) \
+    "vmul.s S" #R "30, S" #R "30, S721\n\t"
+#define ENV_U_MID(R, T, K) \
+    "vadd.s S" #R "30, S" #R "30, S721\n\t"
+#define ENV_U_TURN(R, T, K) \
+    "vadd.s S" #R "30, S" #R "30, S733\n\t"
+/* The coordinates into the written vertex. */
+#define ENV_STORE(R, T, K) \
+    "sv.s S" #R "30, 24*" #K "(%1)\n\t" \
+    "sv.s S" #R "31, 4+24*" #K "(%1)\n\t"
+
+#define ENV_EACH1(STEP) STEP(0, 1, 0)
+#define ENV_EACH2(STEP) STEP(0, 1, 0) STEP(2, 3, 1)
+#define ENV_EACH3(STEP) STEP(0, 1, 0) STEP(2, 3, 1) STEP(4, 5, 2)
+
+/* All the steps after the loads. */
+#define ENV_STEPS(EACH)                                                                    \
+    EACH(ENV_LEN2) EACH(ENV_INV) EACH(ENV_UNIT) EACH(ENV_DOT) EACH(ENV_SCALE)              \
+    EACH(ENV_TWICE) EACH(ENV_REFLECT) EACH(ENV_DOWN) EACH(ENV_V_HALF) EACH(ENV_V)          \
+    EACH(ENV_FLAT) EACH(ENV_FLAT_LEN2) EACH(ENV_FLAT_INV) EACH(ENV_FLAT_UNIT)              \
+    EACH(ENV_BEND) EACH(ENV_FLAT_LEN2) EACH(ENV_FLAT_INV) EACH(ENV_U_SIN)                  \
+    EACH(ENV_U_HALF) EACH(ENV_U_MID) EACH(ENV_U_TURN) EACH(ENV_STORE)
 
 /* Copies a vertex's colour and position after its sphere map coordinates. */
 static inline void EnvCopy(EnvVert *d, SrcVert *s)
@@ -146,8 +190,6 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
 }
 
 /* @draft 0x02c984 us f_02c984
-   Remaining difference: retail interleaves the vector unit loads of the batched vertices and
-   allocates the source and output pointers differently (343 of 360 words).
    WHAT IT DOES: Converts a reflective mesh's display list for reflection mapping. It copies
    the list's first three commands, sets a vertex type of float texture coordinates, 32 bit
    colour and float positions, then for each triangle strip of the source (base, vertex
@@ -164,8 +206,8 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
     unsigned int base;
 
     SaveVfpuMatrices(save);
-    __asm__ volatile(VFPU_BEGIN "lv.q C730, 0(%0)\n\tlv.q C720, 0(%1)" VFPU_END
-                     : : "r"(&g_reflectEye), "r"(&D_1d1a80) : "memory");
+    __asm__ volatile(VFPU_BEGIN "lv.q C730, %0\n\tlv.q C720, %1" VFPU_END
+                     : : "m"(g_reflectEye), "m"(D_1d1a80));
     *dl++ = *src++;
     *dl++ = *src++;
     *dl++ = *src;
@@ -192,21 +234,23 @@ extern "C" void f_02c984(EnvVert *out, unsigned int *dl, unsigned int *src, EnvV
         src++;
         do {
             if (n >= 4) {
-                __asm__ volatile(VFPU_BEGIN ENV_UV(0, 1, 0, "%0", "%1") ENV_UV(2, 3, 1, "%0", "%1")
-                                 ENV_UV(4, 5, 2, "%0", "%1") VFPU_END
+                __asm__ volatile(VFPU_BEGIN ENV_EACH3(ENV_POS) ENV_EACH3(ENV_TO_EYE)
+                                 ENV_EACH3(ENV_NORMAL) ENV_STEPS(ENV_EACH3) VFPU_END
                                  : : "r"(v), "r"(out) : "memory");
                 n -= 3;
                 EnvCopy(out++, v++);
                 EnvCopy(out++, v++);
                 EnvCopy(out++, v++);
             } else if (n >= 3) {
-                __asm__ volatile(VFPU_BEGIN ENV_UV(0, 1, 0, "%0", "%1") ENV_UV(2, 3, 1, "%0", "%1") VFPU_END
+                __asm__ volatile(VFPU_BEGIN ENV_EACH2(ENV_POS) ENV_EACH2(ENV_NORMAL)
+                                 ENV_EACH2(ENV_TO_EYE) ENV_STEPS(ENV_EACH2) VFPU_END
                                  : : "r"(v), "r"(out) : "memory");
                 n -= 2;
                 EnvCopy(out++, v++);
                 EnvCopy(out++, v++);
             } else {
-                __asm__ volatile(VFPU_BEGIN ENV_UV(0, 1, 0, "%0", "%1") VFPU_END
+                __asm__ volatile(VFPU_BEGIN ENV_EACH1(ENV_POS) ENV_EACH1(ENV_NORMAL)
+                                 ENV_EACH1(ENV_TO_EYE) ENV_STEPS(ENV_EACH1) VFPU_END
                                  : : "r"(v), "r"(out) : "memory");
                 n -= 1;
                 EnvCopy(out++, v++);
@@ -406,8 +450,6 @@ extern "C" unsigned int PackColour4(Vec4 *c)
 }
 
 /* @draft 0x02d420 us f_02d420
-   Remaining difference: register allocation and scheduling of the vector copies and the
-   smooth steps throughout (control flow and calls match).
    WHAT IT DOES: Works out the light on a car at the given position for this frame. It looks
    up the light colour 3000 units below the position, takes its brightness along the light
    direction, and from that the specular and shadow strengths (smooth steps between the
@@ -419,13 +461,12 @@ extern "C" unsigned int PackColour4(Vec4 *c)
    text. */
 extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
 {
-    MapMgr *mm = &g_mapManager;
-    LightSetup *ls = &mm->light;
+    LightSetup *ls = &g_mapManager.light;
     Vec4 p = *pos;
-    Vec4 amb = mm->light.ambient;
-    Vec4 dif = mm->light.diffuse;
-    Vec4 spc = mm->light.specular;
-    Vec4 shd = mm->light.shadow;
+    Vec4 amb = g_mapManager.light.ambient;
+    Vec4 dif = g_mapManager.light.diffuse;
+    Vec4 spc = g_mapManager.light.specular;
+    Vec4 shd = g_mapManager.light.shadow;
     Vec4 r, q, d, t0, t1, t2, t3, t4, t5;
     float k, lit, spec, shadow, rate, rest;
 
@@ -433,7 +474,7 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
     q.y = p.y - 3000.0f;
     q.z = p.z;
     LightAtPoint(l, &r, &q, max);
-    d = mm->light.dir;
+    d = g_mapManager.light.dir;
     k = ls->floor;
     lit = r.x * d.x + r.y * d.y + r.z * d.z;
     amb.x = amb.x * r.x;
@@ -454,7 +495,7 @@ extern "C" void f_02d420(MapLight *l, Vec4 *pos, int max, float dir)
     l->m104 = 0;
     l->m112 = ls->m64;
     l->m76 = PackColour4(&shd);
-    rate = f_0da324(ls, dir, (float)mm->m12248);
+    rate = f_0da324(ls, dir, (float)g_mapManager.m12248);
     rest = 1.0f - rate;
     Vec3Scale(&t0, &amb, rest);
     Vec3Scale(&t1, &amb, rate);
