@@ -466,11 +466,13 @@ static inline unsigned int Bits(float f)
 /* @draft 0x032c20 us _ZN10CParticles12DrawParticleEP8ParticlePj
    WHAT IT DOES: Draws one particle as a sprite: places it at its view position, takes its look
    for its age, and writes a four vertex strip with its colour and opacity.
-   Remaining difference (95 words, semantics checked equal to retail): retail's first store
-   (0x3a000009) comes after the saves and the 0xffffff mask is built next to its stack store,
-   where ours hoists it into a2 at the top (pushing age*6 to a3); callee-saved order differs
-   (retail e s5, u0 s8, v0 s6, u1 s4; ours e s4, u0 s6, v0 s5, u1 s8). Declaring mask after
-   the Cell reads made it worse (109). */
+   HOW: the position goes into the world matrix's last row as 24 bit floats. The cell of the
+   particle's age gives the texture corners, the opacity and the half size, all read before
+   the vertices are allocated. The address mask is an ordinary variable set before that call:
+   ten values live across it and there are nine saved registers, so the mask, a constant built
+   in two steps, is the one that goes to the stack.
+   WAITS: no
+   entry: the particle and the display list; exit: the display list's new end */
 unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
 {
     *p++ = 0x3a000009;
@@ -479,7 +481,7 @@ unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
     *p++ = (*(unsigned int *)&w->y >> 8) | 0x3b000000;
     *p++ = (*(unsigned int *)&w->z >> 8) | 0x3b000000;
     Cell *c = &g_particleCellTables[e->type][e->age];
-    volatile unsigned int mask = 0xffffff;
+    unsigned int mask = 0xffffff;
     int alpha = c->alpha * e->scale;
     signed char s = c->size;
     signed char ns = -c->size;
@@ -487,7 +489,7 @@ unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
     unsigned char v0 = c->v0;
     unsigned char u1 = c->u1;
     unsigned char v1 = c->v1;
-    Vtx *q = (Vtx *)AllocFrameDataCall(20);
+    Vtx *q = (Vtx *)AllocFrameDataCall(4 * sizeof(Vtx));
     Vtx *v = q;
     q->u = u0;
     q->v = v0;

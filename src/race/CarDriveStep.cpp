@@ -143,136 +143,337 @@ extern "C" void f_0fd6f8(void *car)
         WR(d, 36) = 1;
 }
 
-/* @draft 0x0fd80c us f_0fd80c
-   WHAT IT DOES: The drive step of the second drive state. When the flag at +968 is set the
-   angle at +912 is turned toward +1108 (by a rate that depends on whether +1136 and +1108 have
-   opposite signs and on the spec's time step); in a high gear (+1020 above 1) it is also pulled
-   back while the car is nearly straight. The angle is clamped to 3 degrees either way. The
-   ground term at +916 and the sub-block's grip at +24 are set from the slope helper (f_0fe064
-   and AngleDifference) and the car's lean, the drive state is dropped to 0 (grip 1.0) whenever the car
-   is slow, straight or not steering, the slip ratio at +10092 is formed from the yaw against the
-   spec's angle and scaled by the speed, and the boost at +10048 is raised with the speed curve
-   at +7800..+7812 (up to 300).
-   Remaining difference: control flow, frame and block order match; FP register allocation
-   differs. In the pull-back block cse1 replaces the add's +912 load with the first load's
-   pseudo, so a copy (mov.s) of the gcse reaching register survives where retail uses f3
-   directly; the slope term and the yaw block schedule their constant loads earlier, which
-   moves the values to other FP registers (80 words). */
-extern "C" void f_0fd80c(void *car, void *bits)
+extern "C" float sqrtf(float);
+
+struct cds01_Vec4 {
+    float x, y, z, w;
+};
+
+/* The car's physics record (+5792). */
+struct cds01_Body {
+    cds01_Vec4 pos;
+    char p16[176];
+    cds01_Vec4 worldVel;      /* 192 */
+    char p208[16];
+    cds01_Vec4 localVel;      /* 224: z is forward */
+    char p240[228];
+    short reversed;           /* 468: the car faces against the course */
+    char p470[106];
+    float toLocal[16];        /* 576 */
+    char p640[128];
+    float toWorld[16];        /* 768 */
+    char p832[24];
+    float spin;               /* 856 */
+    char p860[52];
+    float yawCorrection;      /* 912 */
+    float turnCorrection;     /* 916 */
+    char p920[44];
+    float turnAngle;          /* 964 */
+    short correcting;         /* 968 */
+    char p970[50];
+    int driveState;           /* 1020 */
+    char p1024[64];
+    float sideShare;          /* 1088: the side force as a share of its limit, -1 to 1 */
+    char p1092[4];
+    float speed;              /* 1096 */
+    char p1100[8];
+    float travelAngle;        /* 1108 */
+    char p1112[24];
+    float pushAngle;          /* 1136: between the car's nose and its travel */
+    int turning;              /* 1140 */
+    char p1144[156];
+};
+
+/* The slide's tuning. */
+struct cds01_SlideTuning {
+    char p0[8];
+    float fullAngle;          /* 8: degrees */
+    char p12[4];
+    float turnRate;           /* 16 */
+    float turnShare;          /* 20: the part of the turn that depends on the angle */
+    float counterRate;        /* 24 */
+    char p28[8];
+    float pullBack;           /* 36 */
+};
+
+/* The slide state (+7092). */
+struct cds01_Slide {
+    int m0;
+    int sliding;              /* 4: 0 gripping, 1 sliding */
+    char p8[40];
+    cds01_SlideTuning *tuning; /* 48 */
+};
+
+/* The engine's tuning. */
+struct cds01_Engine {
+    char p0[144];
+    float topRevs;            /* 144 */
+    char p148[28];
+    float brakeG;             /* 176 */
+};
+
+/* The tyre and drive block (+7816). */
+struct cds01_Drive {
+    cds01_Engine *engine;
+    char p4[12];
+    int gear;                 /* 16 */
+    char p20[4];
+    float grip;               /* 24 */
+    char p28[8];
+    float pedal;              /* 36 */
+    float revs;               /* 40 */
+    char p44[36];
+    float wheelSpeed;         /* 80 */
+    char p84[16];
+    float spinTime;           /* 100 */
+    float spinLeft;           /* 104 */
+    float m108;
+    char p112[8];
+    float brakeInput;         /* 120 */
+    float brake;              /* 124 */
+    float brakeForce;         /* 128 */
+    char p132[48];
+};
+
+struct cds01_SteerTuning {
+    char p0[16];
+    float responseTime;       /* 16 */
+};
+
+/* The steering block (+7996): one value for each side. */
+struct cds01_Steer {
+    char p0[8];
+    float leftGain;           /* 8 */
+    float rightGain;          /* 12 */
+    float leftLimit;          /* 16 */
+    float rightLimit;         /* 20 */
+    float straightAngle;      /* 24 */
+    char p28[4];
+    float leftStep;           /* 32 */
+    float rightStep;          /* 36 */
+    char p40[4];
+    float used;               /* 44: the travel angle as a share of the limit */
+    char p48[4];
+    cds01_SteerTuning *tuning; /* 52 */
+};
+
+struct cds01_Car {
+    char p0[1728];
+    float m1728;
+    float m1732;
+    float brakeGlow;          /* 1736 */
+    float braking;            /* 1740 */
+    char p1744[60];
+    int wheelSpin;            /* 1804: 0 none, 1 some, 2 full */
+    char p1808[336];
+    float courseDistance;     /* 2144 */
+    float courseSide;         /* 2148 */
+    char p2152[3640];
+    cds01_Body body;          /* 5792 */
+    cds01_Slide slide;        /* 7092 */
+    char p7144[656];
+    float boostGain;          /* 7800 */
+    float boostFullSpeed;     /* 7804 */
+    float boostLowSpeed;      /* 7808 */
+    float boostLowShare;      /* 7812 */
+    cds01_Drive drive;        /* 7816 */
+    cds01_Steer steer;        /* 7996 */
+    char p8052[1840];
+    float steerRate;          /* 9892: 1 / the steer tuning's response time */
+    char p9896[16];
+    int replayState;          /* 9912 */
+    int lastReplayState;      /* 9916 */
+    char p9920[124];
+    int boostState;           /* 10044 */
+    float boostCharge;        /* 10048 */
+    char p10052[28];
+    float boostSpeedScale;    /* 10080 */
+    char p10084[4];
+    int boostFull;            /* 10088 */
+    float slip;               /* 10092 */
+    float brakeHeat;          /* 10096 */
+};
+
+/* The layout above, checked. */
+#define CDS01_AT(m) ((unsigned)&((cds01_Car *)0)->m)
+typedef char cds01_layout[CDS01_AT(brakeGlow) == 1736 && CDS01_AT(wheelSpin) == 1804 &&
+    CDS01_AT(courseSide) == 2148 && CDS01_AT(body.worldVel) == 5792 + 192 &&
+    CDS01_AT(body.localVel) == 5792 + 224 && CDS01_AT(body.reversed) == 5792 + 468 &&
+    CDS01_AT(body.toLocal) == 5792 + 576 && CDS01_AT(body.toWorld) == 5792 + 768 &&
+    CDS01_AT(body.spin) == 5792 + 856 && CDS01_AT(body.yawCorrection) == 5792 + 912 &&
+    CDS01_AT(body.turnAngle) == 5792 + 964 && CDS01_AT(body.correcting) == 5792 + 968 &&
+    CDS01_AT(body.driveState) == 5792 + 1020 && CDS01_AT(body.sideShare) == 5792 + 1088 &&
+    CDS01_AT(body.speed) == 5792 + 1096 && CDS01_AT(body.travelAngle) == 5792 + 1108 &&
+    CDS01_AT(body.turning) == 5792 + 1140 && CDS01_AT(slide) == 7092 &&
+    CDS01_AT(slide.tuning) == 7092 + 48 && CDS01_AT(boostGain) == 7800 && CDS01_AT(drive) == 7816 &&
+    CDS01_AT(drive.gear) == 7816 + 16 && CDS01_AT(drive.grip) == 7816 + 24 &&
+    CDS01_AT(drive.revs) == 7816 + 40 && CDS01_AT(drive.wheelSpeed) == 7816 + 80 &&
+    CDS01_AT(drive.m108) == 7816 + 108 && CDS01_AT(drive.brakeForce) == 7816 + 128 &&
+    CDS01_AT(steer) == 7996 && CDS01_AT(steer.straightAngle) == 7996 + 24 &&
+    CDS01_AT(steer.rightStep) == 7996 + 36 && CDS01_AT(steer.used) == 7996 + 44 &&
+    CDS01_AT(steer.tuning) == 7996 + 52 && CDS01_AT(steerRate) == 9892 &&
+    CDS01_AT(lastReplayState) == 9916 && CDS01_AT(boostCharge) == 10048 &&
+    CDS01_AT(boostSpeedScale) == 10080 && CDS01_AT(brakeHeat) == 10096 &&
+    (unsigned)&((cds01_SlideTuning *)0)->counterRate == 24 && (unsigned)&((cds01_SlideTuning *)0)->pullBack == 36 &&
+    (unsigned)&((cds01_Engine *)0)->brakeG == 176 ? 1 : -1];
+
+/* A value kept between two bounds. */
+static inline float cds01_Clamp(float v, float lo, float hi)
 {
-    char *ph = (char *)car + 5792;
-    char *d = (char *)car + 7092;
-    char *s = (char *)car + 7816;
-    char *s2 = (char *)car + 7996;
-    char *q = *(char **)(s2 + 52);
-    char *p = *(char **)(d + 48);
-    if (HR(ph, 968) != 0) {
-        if (FR(ph, 1136) < 0.0f ? 0.0f < FR(ph, 1108) : FR(ph, 1108) < 0.0f) {
-            if (0.0166666675f < FR(q, 16))
-                FR(ph, 912) = FR(ph, 912) + FR(ph, 1108) * 0.0166666675f * FR(car, 9892) * 0.1f;
+    float r = v < lo ? lo : v;
+    return hi < r ? hi : r;
+}
+
+/* The length of a vector. */
+static inline float cds01_Length(const cds01_Vec4 &v)
+{
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+/* @draft 0x0fd80c us f_0fd80c
+   WHAT IT DOES: The drive step of a sliding car: turns the yaw correction toward the travel
+   angle, sets the turn correction and the grip, ends the slide when the car is slow, straight
+   or not steered, and works out the slip and the boost it earns.
+   HOW: the yaw correction moves by the travel angle, at a rate that depends on whether the
+   push and travel angles have opposite signs, is pulled back while the car is nearly straight
+   and is kept within 3 degrees. The turn correction is the angle to the road 2 units ahead,
+   scaled by a share that is set twice in each arm: first the push angle's part of 90 degrees
+   (or the side force's), then its blend with the tuning's turn share. The slip is the push
+   angle over the tuning's full angle, faded in between 50 and 100 km/h. The boost charge
+   rises with the speed, up to 300.
+   WAITS: no
+   entry: the car and its drive bits; exit: nothing */
+extern "C" void f_0fd80c(void *cp, void *bits)
+{
+    cds01_Car *car = (cds01_Car *)cp;
+    cds01_Body *body = &car->body;
+    cds01_Slide *slide = &car->slide;
+    cds01_Drive *drive = &car->drive;
+    cds01_Steer *steer = &car->steer;
+    cds01_SteerTuning *response = steer->tuning;
+    cds01_SlideTuning *tuning = slide->tuning;
+
+    if (body->correcting != 0) {
+        if (body->pushAngle < 0.0f ? 0.0f < body->travelAngle : body->travelAngle < 0.0f) {
+            if (0.0166666675f < response->responseTime)
+                body->yawCorrection = body->yawCorrection + body->travelAngle * 0.0166666675f * car->steerRate * 0.1f;
             else
-                FR(ph, 912) = FR(ph, 912) + FR(ph, 1108) * 0.1f;
+                body->yawCorrection = body->yawCorrection + body->travelAngle * 0.1f;
         } else {
-            FR(ph, 912) = FR(ph, 912) + FR(ph, 1108) * FR(p, 24) * 0.0166666675f * FR(car, 9892);
+            body->yawCorrection =
+                body->yawCorrection + body->travelAngle * tuning->counterRate * 0.0166666675f * car->steerRate;
         }
     }
-    float w;
-    if (WR(ph, 1020) > 1) {
-        w = FR(ph, 912) * 0.0166666675f * FR(p, 36) * FR(s, 36);
-        float a = FR(ph, 1136);
-        if (FR(ph, 1136) < 0.0f)
-            a = -FR(ph, 1136);
-        if (a < 0.785398185f) {
-            if (FR(ph, 912) < 0.0f ? 0.0f < FR(ph, 1136) : FR(ph, 1136) < 0.0f)
-                FR(ph, 912) = FR(ph, 912) + w;
+
+    float yaw = body->yawCorrection;
+    if (body->driveState > 1) {
+        float pull = yaw * 0.0166666675f * tuning->pullBack;
+        pull = pull * drive->pedal;
+        float push = body->pushAngle;
+        if (body->pushAngle < 0.0f)
+            push = -body->pushAngle;
+        if (push < 0.785398185f) {
+            if (yaw < 0.0f ? 0.0f < body->pushAngle : body->pushAngle < 0.0f) {
+                body->yawCorrection = yaw + pull;
+                yaw = body->yawCorrection;
+            }
         }
     }
-    FR(ph, 912) = FR(ph, 912) < 0.0523598827f ? FR(ph, 912) : 0.0523598827f;
-    FR(ph, 912) = -0.0523598827f < FR(ph, 912) ? FR(ph, 912) : -0.0523598827f;
-    w = AngleDifference(f_0fe064(car, 2), FR(ph, 964));
-    if (WR(ph, 1020) != 0) {
-        if (0.0f < FR(p, 36)) {
-            float a = FR(ph, 1136);
-            if (a < 0.0f)
-                a = -a;
-            a = a < 0.785398185f ? a : 0.785398185f;
-            float t = a / 1.57079637f;
-            float k = (1.0f - FR(p, 20)) + t * FR(p, 20);
-            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * k;
-            FR(s, 24) = (0.5f - t) + 0.2f;
+    body->yawCorrection = yaw < 0.0523598827f ? yaw : 0.0523598827f;
+    body->yawCorrection = -0.0523598827f < body->yawCorrection ? body->yawCorrection : -0.0523598827f;
+
+    float turn = AngleDifference(f_0fe064(car, 2), body->turnAngle);
+    if (body->driveState != 0) {
+        float share;
+        if (0.0f < tuning->pullBack) {
+            float push = body->pushAngle;
+            if (push < 0.0f)
+                push = -push;
+            float bent = push < 0.785398185f ? push : 0.785398185f;
+            share = bent / 1.57079637f;
+            float rest = 1.0f - tuning->turnShare;
+            float grip = (0.5f - share) + 0.2f;
+            share = rest + share * tuning->turnShare;
+            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
+            drive->grip = grip;
         } else {
-            float t = (FR(ph, 1088) + 1.0f) * 0.5f;
-            float k = (1.0f - FR(p, 20)) + t * FR(p, 20);
-            FR(ph, 916) = w * 0.0166666675f * FR(p, 16) * k;
-            FR(s, 24) = 1.0f;
+            share = (body->sideShare + 1.0f) * 0.5f;
+            float rest = 1.0f - tuning->turnShare;
+            share = rest + share * tuning->turnShare;
+            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
+            drive->grip = 1.0f;
         }
     } else {
-        WR(ph, 916) = 0;
+        WR(&body->turnCorrection, 0) = 0;
     }
-    if (WR(ph, 1140) == 0) {
-        float a = FR(ph, 912);
-        if (a < 0.0f)
-            a = -a;
-        if (a < FR(s2, 24) * 0.1f) {
-            if (1.38889003f < FR(ph, 1096)) {
-                WR(d, 4) = 0;
-                FR(s, 24) = 1.0f;
+
+    if (body->turning == 0) {
+        float bend = body->yawCorrection;
+        if (bend < 0.0f)
+            bend = -bend;
+        if (bend < steer->straightAngle * 0.1f) {
+            if (1.38889003f < body->speed) {
+                slide->sliding = 0;
+                drive->grip = 1.0f;
             }
         }
-        float k = (float)*(signed char *)bits;
-        if (k < 0.0f)
-            k = -k;
-        if (k <= 100.0f) {
-            float b = FR(ph, 1136);
-            if (b < 0.0f)
-                b = -b;
-            if (b < FR(s2, 24)) {
-                WR(d, 4) = 0;
-                FR(s, 24) = 1.0f;
+        float stick = (float)*(signed char *)bits;
+        if (stick < 0.0f)
+            stick = -stick;
+        if (stick <= 100.0f) {
+            float push = body->pushAngle;
+            if (push < 0.0f)
+                push = -push;
+            if (push < steer->straightAngle) {
+                slide->sliding = 0;
+                drive->grip = 1.0f;
             }
         }
-        if (FR(ph, 1096) < 27.7800007f) {
-            WR(d, 4) = 0;
-            FR(s, 24) = 1.0f;
+        if (body->speed < 27.7800007f) {
+            slide->sliding = 0;
+            drive->grip = 1.0f;
         }
     }
-    if (FR(ph, 1096) < 2.77778006f) {
-        WR(d, 4) = 0;
-        FR(s, 24) = 1.0f;
+    if (body->speed < 2.77778006f) {
+        slide->sliding = 0;
+        drive->grip = 1.0f;
     }
-    float y = FR(ph, 1136);
-    if (y < 0.0f)
-        y = -y;
-    if (1.57079637f <= y)
-        y = 3.14159274f - y;
-    float lim = FR(p, 8) * 3.14159274f / 180.0f;
-    FR(car, 10092) = (y - lim) / lim + 0.4f;
-    float m;
-    if (27.7777996f < FR(ph, 1096))
-        m = 1.0f;
-    else if (FR(ph, 1096) < 13.8888998f)
-        m = 0.0f;
+
+    float over = body->pushAngle;
+    if (over < 0.0f)
+        over = -over;
+    if (1.57079637f <= over)
+        over = 3.14159274f - over;
+    float full = tuning->fullAngle * 3.14159274f / 180.0f;
+    over = over - full;
+    car->slip = over / full + 0.4f;
+    float fade;
+    if (27.7777996f < body->speed)
+        fade = 1.0f;
+    else if (body->speed < 13.8888998f)
+        fade = 0.0f;
     else
-        m = FR(ph, 1096) * 0.8f * 0.0359999985f + 0.2f;
-    FR(car, 10092) = FR(car, 10092) * m;
-    FR(car, 10092) = 0.0f < FR(car, 10092) ? FR(car, 10092) : 0.0f;
-    FR(car, 10092) = FR(car, 10092) < 1.0f ? FR(car, 10092) : 1.0f;
-    int st = WR(car, 10044);
-    if (st == 0 || st == 3) {
-        float v = FR(ph, 1096);
-        float g;
-        if (v < FR(car, 7808)) {
-            g = FR(car, 7812);
-        } else if (FR(car, 7804) < v) {
-            g = 1.0f;
+        fade = body->speed * 0.8f * 0.0359999985f + 0.2f;
+    car->slip = car->slip * fade;
+    car->slip = 0.0f < car->slip ? car->slip : 0.0f;
+    car->slip = car->slip < 1.0f ? car->slip : 1.0f;
+
+    int state = car->boostState;
+    if (state == 0 || state == 3) {
+        float speed = body->speed;
+        float share;
+        if (speed < car->boostLowSpeed) {
+            share = car->boostLowShare;
+        } else if (car->boostFullSpeed < speed) {
+            share = 1.0f;
         } else {
-            float t = v - FR(car, 7808);
-            if (!(0.0f < t))
-                t = 0.0f;
-            g = FR(car, 7812) + (1.0f - FR(car, 7812)) * (t * FR(car, 10080));
+            float above = speed - car->boostLowSpeed;
+            if (!(0.0f < above))
+                above = 0.0f;
+            share = car->boostLowShare + (1.0f - car->boostLowShare) * (above * car->boostSpeedScale);
         }
-        FR(car, 10048) = FR(car, 10048) + FR(car, 7800) * g;
-        FR(car, 10048) = FR(car, 10048) < 300.0f ? FR(car, 10048) : 300.0f;
+        car->boostCharge = car->boostCharge + car->boostGain * share;
+        car->boostCharge = car->boostCharge < 300.0f ? car->boostCharge : 300.0f;
     }
 }
 
@@ -301,54 +502,58 @@ extern "C" void f_0fe8a4(void *car)
 }
 
 /* @draft 0x0fdee0 us f_0fdee0
-   WHAT IT DOES: Updates the car's two sub-block levels (+16, +20, from the scaled gains at
-   +8 and +12 over 127) from the signed byte at the drive bits, then moves the car's value
-   at +1108 (x0.2 when the byte is zero, else adds or clamps the level at +32/+36 against the
-   level at +16/+20), clamps the ratio at +44 to 1.0, and finally runs the drive step f_0fd6f8
-   or f_0fd80c according to the drive state at +4 and raises the output at +10048 when the
-   flag at +10088 is set.
-   Remaining difference: 392 of 388 bytes, 56 of 98 words; the cause was not looked for. */
-extern "C" void f_0fdee0(void *car, void *bp)
+   WHAT IT DOES: Steers the car: moves the travel angle by the stick, then runs the drive step
+   of a gripping or a sliding car.
+   HOW: the stick's size over 127 scales the limit of each side. The travel angle takes one step
+   to the stick's side and stops at that side's limit (each side clamps the stored angle on its
+   own), or falls to a fifth when the stick is centred. The share of the left limit in use is
+   kept, up to 1. The boost charge is held at 300 while the boost is full.
+   WAITS: no
+   entry: the car and its drive bits; exit: nothing */
+extern "C" void f_0fdee0(void *cp, void *bp)
 {
+    cds01_Car *car = (cds01_Car *)cp;
     DriveBits *bits = (DriveBits *)bp;
-    char *ph = (char *)car + 5792;
-    char *d = (char *)car + 7092;
-    char *s2 = (char *)car + 7996;
-    float a = (float)bits->steer;
-    if (a < 0.0f)
-        a = -a;
-    FR(s2, 16) = FR(s2, 8) * a / 127.0f;
-    FR(s2, 20) = FR(s2, 12) * a / 127.0f;
+    cds01_Body *body = &car->body;
+    cds01_Slide *slide = &car->slide;
+    cds01_Steer *steer = &car->steer;
+
+    float stick = (float)bits->steer;
+    if (stick < 0.0f)
+        stick = -stick;
+    steer->leftLimit = steer->leftGain * stick / 127.0f;
+    steer->rightLimit = steer->rightGain * stick / 127.0f;
+
     if (bits->steer != 0) {
-        float v;
         if (bits->steer < 0) {
-            v = FR(ph, 1108) + FR(s2, 32);
-            FR(ph, 1108) = v;
-            if (!(v < FR(s2, 16)))
-                v = FR(s2, 16);
+            body->travelAngle = body->travelAngle + steer->leftStep;
+            body->travelAngle = body->travelAngle < steer->leftLimit ? body->travelAngle : steer->leftLimit;
         } else {
-            v = FR(ph, 1108) + FR(s2, 36);
-            FR(ph, 1108) = v;
-            if (!(FR(s2, 20) < v))
-                v = FR(s2, 20);
+            body->travelAngle = body->travelAngle + steer->rightStep;
+            body->travelAngle = steer->rightLimit < body->travelAngle ? body->travelAngle : steer->rightLimit;
         }
-        FR(ph, 1108) = v;
     } else {
-        FR(ph, 1108) = FR(ph, 1108) * 0.2f;
+        body->travelAngle = body->travelAngle * 0.200000018f;
     }
-    if (FR(s2, 16) == 0.0f) {
-        FR(s2, 44) = 0.0f;
+
+    if (steer->leftLimit == 0.0f) {
+        steer->used = 0.0f;
     } else {
-        FR(s2, 44) = FR(ph, 1108) / FR(s2, 16);
-        FR(s2, 44) = FR(s2, 44) < 0.0f ? -FR(s2, 44) : FR(s2, 44);
-        FR(s2, 44) = FR(s2, 44) < 1.0f ? FR(s2, 44) : 1.0f;
+        steer->used = body->travelAngle / steer->leftLimit;
+        steer->used = steer->used < 0.0f ? -steer->used : steer->used;
+        steer->used = steer->used < 1.0f ? steer->used : 1.0f;
     }
-    if (WR(d, 4) == 0)
+
+    switch (slide->sliding) {
+    case 0:
         f_0fd6f8(car);
-    else if (WR(d, 4) == 1)
+        break;
+    case 1:
         f_0fd80c(car, bits);
-    if (WR(car, 10088) == 1)
-        FR(car, 10048) = 300.0f;
+        break;
+    }
+    if (car->boostFull == 1)
+        car->boostCharge = 300.0f;
 }
 
 /* @draft 0x0fe064 us f_0fe064
@@ -389,188 +594,160 @@ extern "C" float f_0fe064(void *car, int k)
 }
 
 /* @draft 0x0fe674 us f_0fe674
-   WHAT IT DOES: The car's brake and slip step. When the mode word at +9916 is 2 and the
-   word at +9912 is zero, the block first takes the slip from the wheel record at +144 of the
-   sub-block (against 1000 and 2000) and the lateral limit, runs the transform Vec3TransformBankE100 on the
-   physics block and copies its result into +192..+204, and records a state at +1804 (0, 1 or
-   2) from the ratio. Then, for any mode, the decay at +104 is applied: while it is above zero
-   it is reduced by 0.0166667 and the level at +24 is set from its ratio to +100, clamped to 0
-   and 1.0 by the speed at +108.
-   The clamp of the ratio to 1.0 is an if over a 1.0 default (from an earlier helper's draft):
-   the conditional expression costs 4 bytes (564 vs 560). That draft also swapped the +1804
-   state's 1 and 2, which retail does not (it stores 2 when 1.0 <= ratio).
-   Remaining difference (28 of 140 words, was 61): from the second table lookup on, the 2000.0
-   constant is f1 here and the difference is f2; retail has them the other way, and the later FP
-   registers follow. The constant is a block-local pseudo (local-alloc, takes f1 first); the
-   difference is global. Why retail's constant is not allocated before it is not found.
-   Found: the ratio's min with 1.0 is `if (f20 < f2)` on the variable (no separate constant
-   pseudo, so nothing is held in a call-saved FPR over the call); the first difference and the
-   product are separate variables (a variable set twice is not tied to its source load, the
-   subtraction then leaves its destination out of place). */
-extern "C" void f_0fe674(void *car)
+   WHAT IT DOES: The car's wheel spin at the start: when the drive is let go (the last replay
+   state 2, the state 0) with high revs, the wheels spin and the grip is lost for a while; the
+   grip then comes back over that time.
+   HOW: revs within 1000 of the top give the spin its length, 3 ms for each rev. In gear 0, revs
+   within 2000 of the top also launch the car: at a half to all of 0.32 of the wheel speed, with
+   the spin shortened by the same share. The revs over the second mark are worked out before the
+   gear test, and the mark's 2000 is a variable that both the mark and the range test use.
+   WAITS: no
+   entry: the car; exit: nothing */
+extern "C" void f_0fe674(void *cp)
 {
-    char *ph = (char *)car + 5792;
-    char *s = (char *)car + 7816;
-    if (WR(car, 9916) == 2 && WR(car, 9912) == 0) {
-        char *p = *(char **)s;
-        float f3 = FR(s, 40);
-        float d1 = FR(p, 144) - 1000.0f;
-        if (d1 < f3) {
-            float f1 = f3 - d1;
-            if (!(f1 < 1000.0f))
-                f1 = 1000.0f;
-            float f0 = f1 * 0.0010000000475f;
-            f0 = f0 * 3.0f;
-            FR(s, 100) = f0;
-            FR(s, 104) = f0;
+    cds01_Car *car = (cds01_Car *)cp;
+    cds01_Body *body = &car->body;
+    cds01_Drive *drive = &car->drive;
+
+    if (car->lastReplayState == 2 && car->replayState == 0) {
+        cds01_Engine *engine = drive->engine;
+        float revs = drive->revs;
+        float mark = engine->topRevs - 1000.0f;
+        if (mark < revs) {
+            float over = revs - mark;
+            if (!(over < 1000.0f))
+                over = 1000.0f;
+            float time = over * 0.0010000000475f;
+            time = time * 3.0f;
+            drive->spinTime = time;
+            drive->spinLeft = time;
         }
-        char *q = *(char **)s;
-        float f1;
-        float f0 = FR(q, 144) - 2000.0f;
-        float f20 = 0.0f;
-        if (WR(s, 16) == 0) {
-            f1 = f3 - f0;
-            if (0.0f <= f1 && f1 <= 2000.0f) {
-                f20 = f1 / 1000.0f;
-                float f2 = 1.0f;
-                if (f20 < f2)
-                    f2 = f20;
-                f2 = f2 * 0.5f;
-                f20 = f2 + 0.5f;
-                f1 = FR(s, 80) * 0.3199999928f * f20;
-                FR(ph, 232) = f1;
-                FR(ph, 1096) = f1;
-                char tmp[16];
-                Vec3TransformBankE100(tmp, ph + 768, ph + 224);
-                WR(ph, 192) = WR(tmp, 0);
-                WR(ph, 196) = WR(tmp, 4);
-                WR(ph, 200) = WR(tmp, 8);
-                WR(ph, 204) = WR(tmp, 12);
-                f1 = 1.0f - f20;
-                FR(s, 104) = FR(s, 104) * f1;
-            }
+
+        float range = 2000.0f;
+        float launch = revs - (drive->engine->topRevs - range);
+        float share = 0.0f;
+        if (drive->gear == 0 && 0.0f <= launch && launch <= range) {
+            share = launch / 1000.0f;
+            float part = 1.0f;
+            if (share < part)
+                part = share;
+            part = part * 0.5f;
+            share = part + 0.5f;
+            body->localVel.z = body->speed = drive->wheelSpeed * 0.3199999928f * share;
+            cds01_Vec4 world;
+            Vec3TransformBankE100(&world, body->toWorld, &body->localVel);
+            body->worldVel = world;
+            drive->spinLeft = drive->spinLeft * (1.0f - share);
         }
-        if (f20 <= 0.0f) {
-            WR(car, 1804) = 0;
-        } else {
-            WR(car, 1804) = (1.0f <= f20) ? 2 : 1;
-        }
+        if (share <= 0.0f)
+            car->wheelSpin = 0;
+        else
+            car->wheelSpin = 1.0f <= share ? 2 : 1;
     }
-    if (0.0f < FR(s, 104)) {
-        float f2 = FR(s, 104);
-        float f1 = f2 / FR(s, 100);
-        float f0 = f2 - 0.0166666675f;
-        FR(s, 104) = f0;
-        FR(s, 24) = 1.0f - f1;
-        if (f0 < 0.0f) {
-            FR(s, 104) = 0.0f;
-            FR(s, 24) = 1.0f;
+
+    if (0.0f < drive->spinLeft) {
+        float left = drive->spinLeft;
+        float part = left / drive->spinTime;
+        float next = left - 0.0166666675f;
+        drive->spinLeft = next;
+        drive->grip = 1.0f - part;
+        if (next < 0.0f) {
+            drive->spinLeft = 0.0f;
+            drive->grip = 1.0f;
         }
-        if (0.0f < FR(s, 108)) {
-            FR(s, 104) = 0.0f;
-            FR(s, 24) = 1.0f;
+        if (0.0f < drive->m108) {
+            drive->grip = 1.0f;
+            drive->spinLeft = 0.0f;
         }
     }
 }
 
 /* @draft 0x0fe2a8 us f_0fe2a8
-   WHAT IT DOES: The car's tyre and slip step over the 3 bit field b11 of the drive bits. The
-   sub-block's ratio (+120) is set from b11 / 7 and its timer (+124) rises toward it (clamped
-   to that ratio); the ratio is then divided into the timer to give the slip factor. When the
-   flag at +1020 is set, the sub-block's force (+128) is formed from the wheel record at +176,
-   the speed at +1096 (clamped to 0..1) and the timer, and the car's value at +856 is advanced.
-   The length of the vector at +224 sets the lateral grip and the fade of the car's values at
-   +10096, +1728, +1732 and +1736/+1740, which depend on the timer at +124 being zero.
-   Remaining difference: 64 of 243 words, from +0x170 (size agrees), and the constant
-   referred to at +0x2a0 differs; the cause was not looked for. */
-extern "C" float sqrtf(float);
-
-/* A value kept between two bounds. */
-static inline float Clamp(float v, float lo, float hi)
+   WHAT IT DOES: The car's brake step: follows the brake input, slows the car, and heats and
+   lights the brakes.
+   HOW: the input's seven steps give the target, which the brake reaches by a twelfth a frame;
+   a released brake is off at once. The force is the engine's brake G times the brake, against
+   the car's direction and faded out below 1 m/s. The heat rises with the brake and the speed
+   (as a share from 1.67 m/s up), and falls by terms of its own share above 20 and of the
+   speed's share and its square. The glow values follow the heat above 50, and the brake light
+   fades in while the brake is on and out when it is off.
+   WAITS: no
+   entry: the car and its drive bits; exit: nothing */
+extern "C" void f_0fe2a8(void *cp, void *bp)
 {
-    float r = v < lo ? lo : v;
-    return hi < r ? hi : r;
-}
-
-/* The length of a vector. */
-static inline float Length(const Vec4Out &v)
-{
-    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
-}
-
-extern "C" void f_0fe2a8(void *car, void *bp)
-{
+    cds01_Car *car = (cds01_Car *)cp;
     DriveBits *bits = (DriveBits *)bp;
-    char *ph = (char *)car + 5792;
-    char *s = (char *)car + 7816;
-    char *s2 = *(char **)s;
-    float f2 = (float)bits->b11 / 7.0f;
-    FR(s, 120) = f2;
-    float f20;
+    cds01_Body *body = &car->body;
+    cds01_Drive *drive = &car->drive;
+    cds01_Engine *engine = drive->engine;
+
+    float input = (float)bits->b11 / 7.0f;
+    drive->brakeInput = input;
+    float pressed;
     if (bits->b11 != 0) {
-        float sum = FR(s, 124) + 0.0833333358f;
-        FR(s, 124) = sum;
-        float f1 = sum < f2 ? sum : f2;
-        FR(s, 124) = f1;
-        f20 = f1 / FR(s, 120);
+        float next = drive->brake + 0.0833333358f;
+        drive->brake = next;
+        float brake = next < input ? next : input;
+        drive->brake = brake;
+        pressed = brake / drive->brakeInput;
     } else {
-        WR(s, 124) = 0;
-        f20 = FR(s, 124);
+        WR(&drive->brake, 0) = 0;
+        pressed = drive->brake;
     }
-    if (WR(ph, 1020) != 0) {
-        float x = FR(ph, 1096);
-        if (x < 0.0f)
-            x = -x;
-        float m = x < 1.0f ? x : 1.0f;
-        float c = 0.0f < m ? m : 0.0f;
-        float v = FR(s2, 176) * 9.8000001907f * c * FR(s, 124);
-        FR(s, 128) = v;
-        if (0.0f < FR(ph, 232))
-            FR(s, 128) = -v;
-        FR(ph, 856) = FR(ph, 856) + FR(s, 128);
+
+    if (body->driveState != 0) {
+        float speed = body->speed;
+        if (speed < 0.0f)
+            speed = -speed;
+        float low = speed < 1.0f ? speed : 1.0f;
+        float fade = 0.0f < low ? low : 0.0f;
+        float force = engine->brakeG * 9.8000001907f * fade * drive->brake;
+        drive->brakeForce = force;
+        if (0.0f < body->localVel.z)
+            drive->brakeForce = -force;
+        body->spin = body->spin + drive->brakeForce;
     }
-    float g = Length(*(Vec4Out *)(ph + 224));
-    if (g < 2.77778006f) {
-        g = 0.0f;
+
+    float rush = cds01_Length(body->localVel);
+    if (rush < 2.77778006f) {
+        rush = 0.0f;
     } else {
-        g = g - 1.66666794f;
-        if (55.5555992f < g)
-            g = 1.0f;
+        rush = rush - 1.66666794f;
+        if (55.5555992f < rush)
+            rush = 1.0f;
         else
-            g = g * 0.0240000002f;
+            rush = rush * 0.0240000002f;
     }
-    float g2 = g * g;
-    if (0.0f < f20)
-        FR(car, 10096) = FR(car, 10096) + f20 * 5.0f * g;
-    float x = FR(car, 10096);
-    float h = x;
-    if (h < 20.0f) {
-        h = 0.0f;
+    float rush2 = rush * rush;
+    if (0.0f < pressed)
+        car->brakeHeat = car->brakeHeat + pressed * 5.0f * rush;
+
+    float hot = car->brakeHeat;
+    if (hot < 20.0f) {
+        hot = 0.0f;
     } else {
-        h = h - 20.0f;
-        if (80.0f < h)
-            h = 1.0f;
+        hot = hot - 20.0f;
+        if (80.0f < hot)
+            hot = 1.0f;
         else
-            h = h * 0.0125000002f;
+            hot = hot * 0.0125000002f;
     }
-    float t = h * 2.0f + h * g + h * 1.5f * g2;
-    if (30.0f < x)
-        t = t + 0.2f;
-    FR(car, 10096) = x - t;
-    float q = Clamp((FR(car, 10096) - 50.0f) * 0.02f, 0.0f, 1.0f);
-    FR(car, 1728) = q * 0.8999999762f;
-    FR(car, 1732) = q * 0.3499999940f;
-    if (FR(s, 124) == 0.0f) {
-        float a = FR(car, 1736);
-        float b = a * 0.1299999952f + 0.0599999987f;
-        FR(car, 1740) = 0.0f;
-        a = a - b;
-        FR(car, 1736) = a;
-        FR(car, 1736) = 0.0f < a ? a : 0.0f;
+    float loss = hot * 2.0f + hot * rush + hot * 1.5f * rush2;
+    if (30.0f < car->brakeHeat)
+        loss = loss + 0.2f;
+    car->brakeHeat = car->brakeHeat - loss;
+
+    float glow = cds01_Clamp((car->brakeHeat - 50.0f) * 0.02f, 0.0f, 1.0f);
+    car->m1728 = glow * 0.8999999762f;
+    car->m1732 = glow * 0.3499999940f;
+
+    if (drive->brake == 0.0f) {
+        car->braking = 0.0f;
+        car->brakeGlow = car->brakeGlow - (car->brakeGlow * 0.1299999952f + 0.0599999987f);
+        car->brakeGlow = 0.0f < car->brakeGlow ? car->brakeGlow : 0.0f;
     } else {
-        float a = FR(car, 1736) + 0.2099999934f;
-        FR(car, 1740) = 1.0f;
-        FR(car, 1736) = a;
-        FR(car, 1736) = a < 1.0f ? a : 1.0f;
+        car->braking = 1.0f;
+        car->brakeGlow = car->brakeGlow + 0.2099999934f;
+        car->brakeGlow = car->brakeGlow < 1.0f ? car->brakeGlow : 1.0f;
     }
 }

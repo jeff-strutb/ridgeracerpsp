@@ -189,7 +189,11 @@ extern "C" void BuildCarOutline(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
    from the other; each gets a turn angle (+1960) from its contact point and a strength
    (+1964) of its push times 0.01. Returns 1 on a hit (and sets the hit flag at +1952 of both
    when an edge crossed), 0 otherwise.
-   Remaining difference: 5404 of 5596 bytes, nearly every word; the cause was not looked for. */
+   HOW: comparisons read their operands in retail's order (this corner, then the next one); the
+   edge boxes, cross products and sides are plane vectors on the stack, kept in registers over
+   the two edge loops.
+   WAITS: no
+   entry: a, b, mode (not used); exit: 1 on a hit, 0 otherwise */
 extern "C" int CollideCarPair(Car *a, Car *b, int mode)
 {
     Range boxA, boxB;
@@ -249,53 +253,53 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
             side.x = ex * (bz[j] - az[i]) + ez * (ax[i] - bx[j]);
             side.z = ex * (bz[j1] - az[i]) + ez * (ax[i] - bx[j1]);
             prod.x = side.x * side.z;
-            if (0.0f < prod.x)
+            if (prod.x > 0.0f)
                 continue;
             float fx = bx[j] - bx[j1];
             float fz = bz[j] - bz[j1];
             side.x = fx * (az[i] - bz[j]) + fz * (bx[j] - ax[i]);
             side.z = fx * (az[i1] - bz[j]) + fz * (bx[j] - ax[i1]);
             prod.z = side.x * side.z;
-            if (0.0f < prod.z)
+            if (prod.z > 0.0f)
                 continue;
             if (FAbs(prod.x) < 1.1920929e-07f && FAbs(prod.z) < 1.1920929e-07f) {
                 /* The edges lie on one line: they meet only where their boxes do. */
-                if (ax[i1] < ax[i]) {
+                if (ax[i] > ax[i1]) {
                     boxA.min.x = ax[i1];
                     boxA.max.x = ax[i];
                 } else {
                     boxA.min.x = ax[i];
                     boxA.max.x = ax[i1];
                 }
-                if (bx[j1] < bx[j]) {
+                if (bx[j] > bx[j1]) {
                     boxB.min.x = bx[j1];
                     boxB.max.x = bx[j];
                 } else {
                     boxB.min.x = bx[j];
                     boxB.max.x = bx[j1];
                 }
-                if (boxB.max.x < boxA.min.x || boxA.max.x < boxB.min.x)
+                if (boxA.min.x > boxB.max.x || boxA.max.x < boxB.min.x)
                     continue;
-                if (az[i1] < az[i]) {
+                if (az[i] > az[i1]) {
                     boxA.min.z = az[i1];
                     boxA.max.z = az[i];
                 } else {
                     boxA.min.z = az[i];
                     boxA.max.z = az[i1];
                 }
-                if (bz[j1] < bz[j]) {
+                if (bz[j] > bz[j1]) {
                     boxB.min.z = bz[j1];
                     boxB.max.z = bz[j];
                 } else {
                     boxB.min.z = bz[j];
                     boxB.max.z = bz[j1];
                 }
-                if (boxB.max.z < boxA.min.z || boxA.max.z < boxB.min.z)
+                if (boxA.min.z > boxB.max.z || boxA.max.z < boxB.min.z)
                     continue;
             }
             hit = 1;
-            a->carHit = hit;
-            b->carHit = hit;
+            a->carHit = 1;
+            b->carHit = 1;
             i = nA;
             j = nB;
         }
@@ -308,7 +312,7 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
         for (i = 0; i < nB; i++) {
             j = (i + 1) % nB;
             prod.x = bx[i] * bz[j] - bx[j] * bz[i];
-            if (0.0f < prod.x)
+            if (prod.x > 0.0f)
                 return 0;
         }
     }
@@ -344,16 +348,14 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
             if (bz[j] < az[i] && bz[j1] < az[i])
                 continue;
             short lo = j, hi = j1;
-            if (bx[j1] < bx[j]) {
+            if (bx[j] > bx[j1]) {
                 lo = j1;
                 hi = j;
             }
-            if (ax[i] < bx[lo])
-                continue;
-            if (bx[hi] < ax[i])
+            if (bx[lo] > ax[i] || bx[hi] < ax[i])
                 continue;
             prod.x = (bx[hi] - bx[lo]) * (az[i] - bz[lo]) - (bz[hi] - bz[lo]) * (ax[i] - bx[lo]);
-            if (0.0f < prod.x)
+            if (prod.x > 0.0f)
                 continue;
             float depth;
             if (FAbs(bx[j] - bx[j1]) < 1.1920929e-07f) {
@@ -397,16 +399,14 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     for (i = 0; i < nB; i++) {
         for (j = 0; j < nA; j++) {
             short j1 = (j + 1) % nA;
-            if (bz[i] < az[j] && bz[i] < az[j1])
+            if (az[j] > bz[i] && az[j1] > bz[i])
                 continue;
             short lo = j, hi = j1;
-            if (ax[j1] < ax[j]) {
+            if (ax[j] > ax[j1]) {
                 lo = j1;
                 hi = j;
             }
-            if (bx[i] < ax[lo])
-                continue;
-            if (ax[hi] < bx[i])
+            if (ax[lo] > bx[i] || ax[hi] < bx[i])
                 continue;
             prod.x = (ax[hi] - ax[lo]) * (bz[i] - az[lo]) - (az[hi] - az[lo]) * (bx[i] - ax[lo]);
             if (prod.x < 0.0f)
@@ -421,7 +421,7 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
                 float slope = Atan2Poly(az[j1] - az[j], ax[j1] - ax[j]);
                 depth = az[j] + (bx[i] - ax[j]) * TanPoly(slope) - bz[i];
             }
-            if (0.0f < depth)
+            if (depth > 0.0f)
                 continue;
             u.x = bx[i];
             u.z = bz[i];
@@ -508,10 +508,7 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     }
     float edge = Atan2Poly(e.z, e.x);
     Vec4 across;
-    across.x = dc.x;
-    across.y = 0.0f;
-    across.z = dc.z;
-    across.w = 1.0f;
+    across.SetFlat(dc.x, dc.z);
     Angle along(edge);
     RotatePair(*(int *)&along, &across.z, &across.x);
     across.x = 0.0f;

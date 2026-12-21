@@ -100,9 +100,10 @@ void f_0bbcb0(Engine *e, int locked, float a, float b);
    request with the manual gearbox; with the automatic one it goes up at the gear's shift
    point and down when the lower gear would pull harder. A new gear starts a shift: clutch
    open, twelve frames.
+   HOW: the automatic gearbox comes first and the manual one last, as retail lays them out; the
+   gear is read from the record again after every change.
    WAITS: no
-   entry: e, up, down requests, state (4: driving); exit: none
-   Remaining difference: 976 of 960 bytes, 183 of 244 words; the cause was not looked for. */
+   entry: e, up, down requests, state (4: driving); exit: none */
 extern "C" void f_0bb480(Engine *e, int up, int down, int state)
 {
     int old = e->gear;
@@ -117,7 +118,7 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
                 e->shift = GEAR_SYNC;
                 e->clutch = 1.0f;
             }
-            if (e->shift == GEAR_UP ? -20.0f < d : d < 20.0f) {
+            if (e->shift == GEAR_UP ? d > -20.0f : d < 20.0f) {
                 e->shift = GEAR_SYNC;
                 e->clutch = 1.0f;
             }
@@ -130,39 +131,40 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
             }
         }
     } else {
-        if (e->manual) {
-            if (up)
-                e->gear = old + 1;
-            else if (down)
-                e->gear = old - 1;
-        } else if (0.0f < e->clutch) {
-            if (0.01f < e->m36) {
-                if (c->upRpm[old] <= e->rpm) {
-                    if (state == 4 && -1500.0f < e->slip && 0.95f < e->grip)
-                        e->gear = old + 1;
-                } else if (old > 0) {
-                    float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
-                    float torque = f_0bbc1c(e->rpm, e);
-                    if (lower < c->upRpm[e->gear] - 500.0f) {
-                        if (f_0bbc1c(e->rpm, e) < torque)
-                            e->gear--;
+        if (!e->manual) {
+            if (e->clutch > 0.0f) {
+                if (e->m36 > 0.01f) {
+                    if (e->rpm >= c->upRpm[old]) {
+                        if (state == 4 && e->slip > -1500.0f && e->grip > 0.95f)
+                            e->gear = old + 1;
+                    } else if (old > 0) {
+                        float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
+                        float torque = f_0bbc1c(e->rpm, e);
+                        if (lower < c->upRpm[e->gear] - 500.0f) {
+                            if (f_0bbc1c(e->rpm, e) < torque)
+                                e->gear--;
+                        }
+                    }
+                }
+                if (old == e->gear) {
+                    if (e->rpm <= c->downRpm) {
+                        e->gear = old - 1;
+                    } else if (old > 0) {
+                        float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
+                        float torque = f_0bbc1c(lower, e);
+                        if (lower < c->upRpm[e->gear] - 500.0f) {
+                            if (f_0bbc1c(e->rpm, e) < torque)
+                                e->gear--;
+                        }
                     }
                 }
             }
-            if (old == e->gear) {
-                if (e->rpm <= c->downRpm) {
-                    e->gear = old - 1;
-                } else if (old > 0) {
-                    float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
-                    float torque = f_0bbc1c(lower, e);
-                    if (lower < c->upRpm[e->gear] - 500.0f) {
-                        if (f_0bbc1c(e->rpm, e) < torque)
-                            e->gear--;
-                    }
-                }
-            }
+        } else if (up) {
+            e->gear = old + 1;
+        } else if (down) {
+            e->gear = old - 1;
         }
-        if (c->gears - 1 < e->gear)
+        if (e->gear > c->gears - 1)
             e->gear = c->gears - 1;
         if (e->gear < 0)
             e->gear = 0;
@@ -180,9 +182,9 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
    WHAT IT DOES: Chooses the gear as f_0bb480 does, with other rules for the automatic gearbox: the
    grip is asked for the second look down instead of the way up, and a car below the lowest
    shift point goes down at once.
+   HOW: laid out as f_0bb480.
    WAITS: no
-   entry: e, up, down requests, state (4: driving); exit: none
-   Remaining difference: 1004 of 988 bytes, 189 of 251 words; the cause was not looked for. */
+   entry: e, up, down requests, state (4: driving); exit: none */
 extern "C" void f_0bb840(Engine *e, int up, int down, int state)
 {
     int old = e->gear;
@@ -197,7 +199,7 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
                 e->shift = GEAR_SYNC;
                 e->clutch = 1.0f;
             }
-            if (e->shift == GEAR_UP ? -20.0f < d : d < 20.0f) {
+            if (e->shift == GEAR_UP ? d > -20.0f : d < 20.0f) {
                 e->shift = GEAR_SYNC;
                 e->clutch = 1.0f;
             }
@@ -210,41 +212,42 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
             }
         }
     } else {
-        if (e->manual) {
-            if (up)
-                e->gear = old + 1;
-            else if (down)
-                e->gear = old - 1;
-        } else if (0.0f < e->clutch) {
-            if (0.01f < e->m36) {
-                if (c->upRpm[old] <= e->rpm) {
-                    if (state == 4 && -1500.0f < e->slip)
-                        e->gear = old + 1;
-                } else if (e->rpm <= c->downRpm) {
-                    e->gear = old - 1;
-                } else if (old > 0) {
-                    float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
-                    float torque = f_0bbc1c(e->rpm, e);
-                    if (lower < c->upRpm[e->gear] - 500.0f) {
-                        if (f_0bbc1c(e->rpm, e) < torque)
-                            e->gear--;
+        if (!e->manual) {
+            if (e->clutch > 0.0f) {
+                if (e->m36 > 0.01f) {
+                    if (e->rpm >= c->upRpm[old]) {
+                        if (state == 4 && e->slip > -1500.0f)
+                            e->gear = old + 1;
+                    } else if (e->rpm <= c->downRpm) {
+                        e->gear = old - 1;
+                    } else if (old > 0) {
+                        float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
+                        float torque = f_0bbc1c(e->rpm, e);
+                        if (lower < c->upRpm[e->gear] - 500.0f) {
+                            if (f_0bbc1c(e->rpm, e) < torque)
+                                e->gear--;
+                        }
+                    }
+                }
+                if (old == e->gear && e->grip > 0.95f) {
+                    if (e->rpm <= c->downRpm) {
+                        e->gear = old - 1;
+                    } else if (old > 0) {
+                        float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
+                        float torque = f_0bbc1c(lower, e);
+                        if (lower < c->upRpm[e->gear] - 500.0f) {
+                            if (f_0bbc1c(e->rpm, e) < torque)
+                                e->gear--;
+                        }
                     }
                 }
             }
-            if (old == e->gear && 0.95f < e->grip) {
-                if (e->rpm <= c->downRpm) {
-                    e->gear = old - 1;
-                } else if (old > 0) {
-                    float lower = RPM_IN(c, e->axleSpeed, c->ratio[old - 1]);
-                    float torque = f_0bbc1c(lower, e);
-                    if (lower < c->upRpm[e->gear] - 500.0f) {
-                        if (f_0bbc1c(e->rpm, e) < torque)
-                            e->gear--;
-                    }
-                }
-            }
+        } else if (up) {
+            e->gear = old + 1;
+        } else if (down) {
+            e->gear = old - 1;
         }
-        if (c->gears - 1 < e->gear)
+        if (e->gear > c->gears - 1)
             e->gear = c->gears - 1;
         if (e->gear < 0)
             e->gear = 0;
@@ -262,44 +265,32 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
    WHAT IT DOES: Returns the engine's torque at the given speed: finds the first point of the
    torque curve at or above it (the curve is stretched by the engine's scale) and goes back
    from there towards the point before by the engine's own speed.
-   Remaining difference: FP register numbering (retail puts the 500.0 constant in $f1 and the
-   engine's stretched speed in $f2; here they are swapped). A for loop with the point before
-   worked out after it graded worse (140 of 148 bytes). The point before is torque[j] (retail
-   loads it from 4(v0)); the earlier draft read one entry too low.
+   HOW: a loop over the twenty points, 500 rpm apart, then one straight line between two of them;
+   the first two points have nothing before them.
    WAITS: no
    entry: rpm, e; exit: the torque times the scale */
 extern "C" float f_0bbc1c(float rpm, Engine *e)
 {
     float scale = e->scale;
-    float speed = e->rpm;
     float wanted = rpm / scale;
+    float at = e->rpm / scale;
     EngineSpec *c = e->spec;
-    float at = speed / scale;
-    int i = 0, j;
     float end;
+    int i = 0;
 
-    for (;;) {
+    do {
         end = (float)(i + 1) * 500.0f;
-        if (wanted <= end) {
-            j = i - 1;
+        if (wanted <= end)
             break;
-        }
         i++;
-        if (i >= 20) {
-            j = i - 1;
-            break;
-        }
-    }
+    } while (i < 20);
+
+    int j = i - 1;
     float before = 0.0f;
     if (j > 0)
         before = c->torque[j];
     float here = c->torque[i];
-    float d = end - at;
-    before = before - here;
-    before = before * d;
-    before = before / 500.0f;
-    here = here + before;
-    return here * scale;
+    return (here + (before - here) * (end - at) / 500.0f) * scale;
 }
 
 /* Sets the axle's speed from the engine's and works out the slip of the wheel. */
@@ -315,9 +306,10 @@ static inline void SetAxle(Engine *e, const EngineSpec *c)
    clutch closed the wheel's speed pulls the engine along (or, when not locked, the engine only
    turns itself); with it open the engine runs free. The engine's speed is then kept between
    idle and the limit, the limiter f_0bc138 is run and the tachometer set.
+   HOW: the engine's speed is read from the record each time; it is only written once the new
+   turning speed is known.
    WAITS: no
-   entry: e, locked, a (slip angle), b (speed); exit: none
-   Remaining difference: 1172 of 1160 bytes, 222 of 293 words; the cause was not looked for. */
+   entry: e, locked, a (slip angle), b (speed); exit: none */
 extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
 {
     EngineSpec *c = e->spec;
@@ -325,15 +317,14 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
     float limit = c->maxRpm * e->scale;
 
     e->torque = e->curveTorque = f_0bbc1c(last, e);
-    float now = e->rpm;
-    if (limit <= e->rpm)
+    if (e->rpm >= limit)
         e->torque = 0.0f;
-    if (0.0f < e->rpm && (e->gas < 0.01f || limit <= e->rpm)) {
+    if (e->rpm > 0.0f && (e->gas < 0.01f || e->rpm >= limit)) {
         e->dragTorque = -((e->rpm - c->idleRpm) * 0.003f * c->drag);
         if (b < 20.0f)
             e->dragTorque = e->dragTorque * (b * 0.025f + (1.0f - e->clutch * 0.5f) * 0.5f);
-        if (1.0f < b) {
-            if (1.5707964f < (a < 0.0f ? -a : a))
+        if (b > 1.0f) {
+            if ((a < 0.0f ? -a : a) > 1.5707964f)
                 e->dragTorque = -e->dragTorque;
         }
     } else {
@@ -343,7 +334,7 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
     e->torque = e->torque * e->gas + e->dragTorque;
     e->driveTorque = e->torque * c->ratio[e->gear] * c->finalRatio;
     e->force = e->driveTorque * 9.8f * 3.125f;
-    if (0.1f < e->clutch) {
+    if (e->clutch > 0.1f) {
         float target = e->wheelSpeed * (c->ratio[e->gear] * c->finalRatio);
         e->wheelForce = e->force;
         if (locked) {
@@ -356,7 +347,7 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
         } else {
             e->wheelForce = 0.0f;
             e->alpha = e->torque / (c->inertia + 0.03f);
-            e->omega = (now - c->idleRpm) / 60.0f * 6.2831855f + e->alpha * 0.016666668f;
+            e->omega = (e->rpm - c->idleRpm) / 60.0f * 6.2831855f + e->alpha * 0.016666668f;
             e->rpm = e->omega * 60.0f / 6.2831855f + c->idleRpm;
             SetAxle(e, c);
         }
@@ -370,12 +361,12 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
         } else {
             e->alpha = e->torque / c->inertia;
         }
-        e->omega = (now - c->idleRpm) / 60.0f * 6.2831855f + e->alpha * 0.016666668f;
+        e->omega = (e->rpm - c->idleRpm) / 60.0f * 6.2831855f + e->alpha * 0.016666668f;
         e->rpm = e->omega * 60.0f / 6.2831855f + c->idleRpm;
         SetAxle(e, c);
     }
 
-    if (limit < e->rpm) {
+    if (e->rpm > limit) {
         e->rpm = limit;
         e->omega = (limit - c->idleRpm) / 60.0f * 6.2831855f;
     }
@@ -437,9 +428,8 @@ extern "C" void f_0bc138(Obj *o, float x) {
    WHAT IT DOES: Moves the smoothed pair at +144 and +148 (a value and its speed, like a spring)
    towards a target made from the torque in reserve and from a counter that runs up to seven
    while the count is above zero and no shift is on.
-   REMAINING: registers only when last graded: retail has e in s0 and the count in s1, global
-   allocation here ranks the count first (4000 against 3964). The count's `if` form gives
-   retail's mask, and the blend is written once per arm for retail's constant loads.
+   HOW: the counter is held at seven (the earlier draft held it at seven or more); the reserve
+   becomes a share between 0 and 1 with a round end, blended with the counter's share.
    WAITS: no
    entry: e, count; exit: none */
 extern "C" void f_0bc240(Engine *e, int count)
@@ -447,36 +437,36 @@ extern "C" void f_0bc240(Engine *e, int count)
     if (e->shift != GEAR_IN)
         count = 0;
     if (count > 0) {
-        float n = e->m156 + 1.0f;
-        if (n < 7.0f)
-            n = 7.0f;
-        e->m156 = n;
+        float held = e->m156 + 1.0f;
+        e->m156 = held < 7.0f ? held : 7.0f;
     } else {
         e->m156 = 0.0f;
     }
-    float spare = f_0bbc1c(e->rpm, e) - (7 - count) * 15.0f;
+
+    float spare = f_0bbc1c(e->rpm, e) - (float)(7 - count) * 15.0f;
     float pull;
-    if (0.0f < spare) {
+    if (spare > 0.0f) {
         pull = spare / e->m152;
-        if (1.0f < pull)
+        if (pull > 1.0f)
             pull = 1.0f;
         pull = 1.0f - pull;
         pull = 1.0f - pull * pull;
     } else {
         pull = spare * 0.6f / e->m152;
     }
-    float held = (e->m156 / 7.0f - 0.5f) * 2.0f;
+
+    float share = (e->m156 / 7.0f - 0.5f) * 2.0f;
     float to;
-    if (0.0f < held)
-        to = pull * 0.3f + held * 0.7f;
+    if (share > 0.0f)
+        to = pull * 0.3f + share * 0.7f;
     else
-        to = pull * 0.3f + held * 0.49f;
-    if (0.0f < to)
+        to = pull * 0.3f + share * 0.49f;
+    if (to > 0.0f)
         to *= e->m160;
-    float v = e->m148 + (to - e->m144) * 0.24f;
-    v = v - v * 0.3f;
-    e->m148 = v;
-    e->m144 = e->m144 + v;
+
+    e->m148 += (to - e->m144) * 0.24f;
+    e->m148 -= e->m148 * 0.3f;
+    e->m144 += e->m148;
 }
 
 /* @draft 0x0bc3e0 us f_0bc3e0
@@ -484,17 +474,17 @@ extern "C" void f_0bc240(Engine *e, int count)
    the engine's speed follows from the wheel's in the current gear, the gear goes up at its
    shift point and down as f_0bb480 has it, and the engine's speed and the tachometer are set
    from the new gear.
+   HOW: the gear is first read for the engine's speed and kept from there; the rest as f_0bb480.
    WAITS: no
-   entry: e, speed, a (both in units of 0.32); exit: none
-   Remaining difference: 816 of 820 bytes, 50 of 205 words; the cause was not looked for. */
+   entry: e, speed, a (both in units of 0.32); exit: none */
 extern "C" void f_0bc3e0(Engine *e, float speed, float a)
 {
-    int old = e->gear;
     EngineSpec *c = e->spec;
 
     e->wheelSpeed = speed / 0.32f;
     e->m96 = a / 0.32f;
-    float rpm = RPM_IN(c, e->wheelSpeed, c->ratio[old]);
+    float rpm = RPM_IN(c, e->wheelSpeed, c->ratio[e->gear]);
+    int old = e->gear;
     if (e->shift != GEAR_IN) {
         if (e->mode == 2) {
             e->shift = GEAR_IN;
@@ -507,9 +497,9 @@ extern "C" void f_0bc3e0(Engine *e, float speed, float a)
                 e->shift = GEAR_IN;
             }
         }
-    } else if (0.0f < e->clutch) {
-        if (0.01f < e->m36) {
-            if (c->upRpm[old] <= rpm) {
+    } else if (e->clutch > 0.0f) {
+        if (e->m36 > 0.01f) {
+            if (rpm >= c->upRpm[old]) {
                 e->gear = old + 1;
             } else if (old > 0) {
                 float lower = RPM_IN(c, e->wheelSpeed, c->ratio[old - 1]);
@@ -533,7 +523,7 @@ extern "C" void f_0bc3e0(Engine *e, float speed, float a)
             }
         }
     }
-    if (c->gears - 1 < e->gear)
+    if (e->gear > c->gears - 1)
         e->gear = c->gears - 1;
     if (e->gear < 0)
         e->gear = 0;

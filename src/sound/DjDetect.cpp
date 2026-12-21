@@ -1114,42 +1114,54 @@ int CDjDetect::WatchCarBehind()
     return 0;
 }
 
-/* @draft 0x09196c us _ZN9CDjDetect13WatchCarAheadEv
+/* The size of a number without its sign. */
+static inline double djd01Magnitude(double x)
+{
+    if (!(x >= 0.0))
+        x = -x;
+    return x;
+}
+
+/* @implements 0x09196c us _ZN9CDjDetect13WatchCarAheadEv
    WHAT IT DOES: Watches the car ahead: once the player has stayed within 15 of it (20 in second
    place) for 180 frames, returns 1 (2 in second place); otherwise 0.
-   DRAFT: 18 words, 216 of 224 bytes: retail reloads g_raceInfo for the second place test and has its
-   result in a0. A conditional expression for the limit and early returns grade 228 bytes, 26 words. */
+   HOW: the two limits are named first (retail's constants stand in the order 15, 20) and one is
+   picked by the place; each outcome is a return of its own.
+   WAITS: no
+   entry: aheadFrames counts the frames so far; exit: it is counted on, or cleared. */
 int CDjDetect::WatchCarAhead()
 {
-    int r;
+    float near = 15.0f;
+    float nearSecond = 20.0f;
+
     if (!CarAhead()) {
         aheadFrames = 0;
-        r = 0;
-    } else {
-        float d = CarAhead()->courseDistance;
-        d = d - PlayerCar()->courseDistance;
-        if (d < 0)
-            d += CourseLength();
-        float lim = 20.0f;
-        if (g_raceInfo->position != 1)
-            lim = 15.0f;
-        if (lim < d) {
-            aheadFrames = 0;
-            r = 0;
-        } else {
-            aheadFrames++;
-            if (aheadFrames < 181) {
-                r = 0;
-            } else if (g_raceInfo->position == 1) {
-                aheadFrames = 0;
-                r = 2;
-            } else {
-                aheadFrames = 0;
-                r = 1;
-            }
-        }
+        return 0;
     }
-    return r;
+    float d = CarAhead()->courseDistance;
+
+    d = d - PlayerCar()->courseDistance;
+    if (d < 0)
+        d += CourseLength();
+    float lim;
+
+    if (g_raceInfo->position == 1)
+        lim = nearSecond;
+    else
+        lim = near;
+    if (lim < d) {
+        aheadFrames = 0;
+        return 0;
+    }
+    aheadFrames++;
+    if (aheadFrames < 181)
+        return 0;
+    if (g_raceInfo->position == 1) {
+        aheadFrames = 0;
+        return 2;
+    }
+    aheadFrames = 0;
+    return 1;
 }
 
 /* @draft 0x091714 us _ZN9CDjDetect13WatchOvertakeEv
@@ -1158,26 +1170,34 @@ int CDjDetect::WatchCarAhead()
    changed, notes an overtake made (1) or suffered (-1), or cancels it if the place went back.
    Otherwise counts the frames of a pending overtake: after 48 it is dropped, and once the gap
    (behind for a pass made, ahead for one suffered) exceeds 10 it returns 1 or -1; else 0.
-   DRAFT: 48 words, 604 of 600 bytes; one instruction long, cause not found. */
+   HOW: the limits are named first (retail's constants stand in the order 10, 5, 500).
+   WAITS: no
+   entry: lastPosition is the place of the last frame; exit: overtake and overtakeFrames. */
 int CDjDetect::WatchOvertake()
 {
-    float ahead = 500.0f;
     float lim = 10.0f;
+    float margin = 5.0f;
+    float ahead = 500.0f;
+
     if (CarAhead()) {
         float d = CarAhead()->courseDistance;
+
         ahead = d - PlayerCar()->courseDistance;
         if (ahead < 0)
             ahead += CourseLength();
     }
     float behind;
+
     if (CarBehind()) {
         float d = PlayerCar()->courseDistance;
+
         behind = d - CarBehind()->courseDistance;
         if (behind < 0)
             behind += CourseLength();
-    } else
+    } else {
         behind = 500.0f;
-    if (ahead > lim + 5.0f && behind > lim + 5.0f) {
+    }
+    if (ahead > lim + margin && behind > lim + margin) {
         overtake = 0;
         overtakeFrames = 0;
     }
@@ -1217,18 +1237,21 @@ int CDjDetect::WatchOvertake()
         return 0;
     if (overtake == 1) {
         int wait = 48;
+
         if (++overtakeFrames > wait) {
             overtakeFrames = 0;
             overtake = 0;
             return 0;
         }
-        if (behind > lim) {
-            overtakeFrames = 0;
-            overtake = 0;
-            return 1;
-        }
-    } else if (overtake == -1) {
+        if (!(behind > lim))
+            return 0;
+        overtakeFrames = 0;
+        overtake = 0;
+        return 1;
+    }
+    if (overtake == -1) {
         int wait = 48;
+
         if (++overtakeFrames > wait) {
             overtakeFrames = 0;
             overtake = 0;

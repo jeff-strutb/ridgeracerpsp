@@ -360,37 +360,62 @@ public:
     }
 };
 
+/* The echo of the walls on the two sides at a place on the course. */
+static inline int eng01EchoRight(const CRaceView *g, int k)
+{
+    return g->echoRight[k];
+}
+
+static inline int eng01EchoLeft(const CRaceView *g, int k)
+{
+    return g->echoLeft[k];
+}
+
+/* The distance from the car to the listener, in the sound library's units. */
+static inline float eng01ListenerDistance(const Vec4 *p, const CRaceView *g)
+{
+    Vec4 b;
+
+    b = Vec4(p->x / 1000.0f, p->y / 1000.0f, p->z / 1000.0f, 1.0f);
+    Vec4 l = g->listener;
+    return b.Distance(l);
+}
+
 /* @draft 0x0c80a8 us _ZN12CEngineSound10StartVoiceEfthssii
    WHAT IT DOES: Starts a voice in slot [i][j] if the slot is free and fewer than four
    voices started this frame: 2D in the near views of the player's car, 3D at the car
    otherwise. Returns 1 when it started.
-   DRAFT: 456 of 468 bytes, 90 words: the vectors and the shared result differ from the first test on. */
+   HOW: the 3D voice's velocity is the car's step since the last frame; the library's 0x80000018
+   counts as started.
+   WAITS: no
+   entry: started counts this frame's voices; exit: started is one up, the slot plays if 1. */
 int CEngineSound::StartVoice(float vol, unsigned short name, unsigned char tone, short a, short b, int i, int j)
 {
+    int r;
+
     if (started++ >= 4)
         return 0;
 
     int own = flags;
     unsigned int v = view;
 
-    if (slot[i][j].state == 0) {
-        if ((v < 2 || v == 3) && (own & 1)) {
-            int r = SoundKeyOnBus(name, tone, 0, a, b, &slot[i][j].req, vol);
+    if (slot[i][j].state != 0)
+        return 0;
+    if ((v < 2 || v == 3) && (own & 1)) {
+        r = SoundKeyOnBus(name, tone, 0, a, b, &slot[i][j].req, vol);
+        if (r == 0 || r == (int)0x80000018) {
+            slot[i][j].state = 1;
+            return 1;
+        }
+    } else {
+        Vec3 p(pos.x, pos.y, pos.z);
+        Vec3 vel(pos.x - last.x, pos.y - last.y, pos.z - last.z);
+        Vec3 x(0.0f, 0.0f, 0.0f);
 
-            if (r == 0 || r == (int)0x80000018) {
-                slot[i][j].state = 1;
-                return 1;
-            }
-        } else {
-            Vec3 p(pos.x, pos.y, pos.z);
-            Vec3 vel(pos.x - last.x, pos.y - last.y, pos.z - last.z);
-            Vec3 x(0.0f, 0.0f, 0.0f);
-            int r = Sound3DKeyOnBus(name, tone, 0, 0, b, vol, &p, &vel, &x, &slot[i][j].req);
-
-            if (r == 0 || r == (int)0x80000018) {
-                slot[i][j].state = 2;
-                return 1;
-            }
+        r = Sound3DKeyOnBus(name, tone, 0, 0, b, vol, &p, &vel, &x, &slot[i][j].req);
+        if (r == 0 || r == (int)0x80000018) {
+            slot[i][j].state = 2;
+            return 1;
         }
     }
     return 0;
@@ -400,17 +425,19 @@ int CEngineSound::StartVoice(float vol, unsigned short name, unsigned char tone,
    WHAT IT DOES: Starts a 2D voice in slot [i][j] on bus 1 (row 0) or 0, or bus 3 for a
    car other than the player's. Returns 1 when it started, -1 when four voices already
    started this frame, 0 when the slot is busy, else the library's error.
-   DRAFT: 224 of 228 bytes, 48 words; one instruction short, cause not found. */
+   HOW: the bus is picked before the slot is tested; 0x80000018 counts as started.
+   WAITS: no
+   entry: started counts this frame's voices; exit: started is one up, the slot plays if 1. */
 int CEngineSound::StartFlatVoice(float vol, unsigned short name, unsigned char tone, short a, short b, int i, int j)
 {
     int r = 0;
+    int bus;
 
     if (started++ >= 4)
         return -1;
-
-    int bus = i == 0;
-
-    if ((flags & 1) == 0)
+    if (flags & 1)
+        bus = i == 0;
+    else
         bus = 3;
     if (slot[i][j].state == 0) {
         r = SoundKeyOnBus(name, tone, bus, a, b, &slot[i][j].req, vol);
@@ -423,11 +450,15 @@ int CEngineSound::StartFlatVoice(float vol, unsigned short name, unsigned char t
 }
 
 /* @draft 0x0c8360 us _ZN12CEngineSound9StopVoiceEii
-   WHAT IT DOES: Stops the voice in slot [i][j]; a 3D voice of the player's car in the
-   near views is first moved far away. Returns 1 when one was stopped.
-   DRAFT: 316 of 324 bytes, 63 words; two instructions short, cause not found. */
+   WHAT IT DOES: Stops the voice in slot [i][j]; a 3D voice of the player's car that is held
+   is first moved far away. Returns 1 when one was stopped.
+   HOW: by the slot's state, 2 a 3D voice and 1 a 2D one.
+   WAITS: no
+   entry: any slot; exit: the slot is free. */
 int CEngineSound::StopVoice(int i, int j)
 {
+    int stopped = 0;
+
     switch (slot[i][j].state) {
     case 2:
         if (hold != 0 && (flags & 1)) {
@@ -439,13 +470,15 @@ int CEngineSound::StopVoice(int i, int j)
         }
         Sound3DKeyOff(&slot[i][j].req);
         slot[i][j].state = 0;
-        return 1;
+        stopped = 1;
+        break;
     case 1:
         nuSoundKeyOff(&slot[i][j].req);
         slot[i][j].state = 0;
-        return 1;
+        stopped = 1;
+        break;
     }
-    return 0;
+    return stopped;
 }
 
 /* @draft 0x0c84a4 us _ZN12CEngineSound11UpdateVoiceEfssiii
@@ -488,21 +521,19 @@ int CEngineSound::UpdateVoice(float vol, short pan, short pitch, int i, int j, i
 /* @draft 0x0c8618 us _ZN12CEngineSound9ReapVoiceEii
    WHAT IT DOES: Tests whether the voice in slot [i][j] has ended; frees the slot and
    returns 1 if so, else -1.
-   DRAFT: retail keeps the result in a3 and the call on the fall-through path; this keeps it in s1.
-   Early returns instead of the result variable give 120 bytes for 124. */
+   HOW: each outcome is a return of its own, so none is held across the call.
+   WAITS: no
+   entry: any slot; exit: the slot is free if 1. */
 int CEngineSound::ReapVoice(int i, int j)
 {
-    Slot *s = &slot[i][j];
-    int ret = -1;
-
-    if (s->state) {
-        ret = -1;
+    if (slot[i][j].state) {
         if (SoundHasEnded(&slot[i][j].req) == 1) {
-            s->state = 0;
-            ret = 1;
+            slot[i][j].state = 0;
+            return 1;
         }
+        return -1;
     }
-    return ret;
+    return -1;
 }
 
 /* @implements 0x0c8694 us _ZN12CEngineSound10ViewVolumeEiP6Sample
@@ -535,74 +566,103 @@ float CEngineSound::ViewVolume(int sel, Sample *s)
    each (-1 to 7); 10 is the wall scrape and 11 the wall echo, each by the side of the wall
    (pan offset written to *pan); 19 sounds as the first level falls below the limit; 20
    follows the car's +1832 up to a peak; 21 is the car's boost strength.
-   DRAFT: 1204 of 1264 bytes. The i == 7 test of kind 8 is missing and kind 11 reads the side where
-   the listing reads the echo level; a body with both, a ramp helper and one gear test per kind
-   grades 1096 bytes and is in this file's history. */
+   HOW: two switches, kinds 0 to 8 and 9 to 22. In the second the order of retail's constants
+   puts kind 20 before the walls.
+   WAITS: no
+   entry: s is slot i's sample; exit: *pan is 0 but for a wall on one side; m176, m180 and the
+   tones of the surface noises are kept up. */
 float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
 {
     float r = 0;
-    int kind = s->kind;
+    int kind;
 
     *pan = 0;
+    kind = s->kind;
     switch (kind) {
     case 0:
         r = 1.0f;
         break;
     case 1:
-        if (s->from < m48) {
-            if (m48 < s->to)
-                r = (float)(m48 - s->from) / (float)(s->to - s->from);
-            else
-                r = 1.0f;
-        }
+        if (m48 <= s->from)
+            r = 0;
+        else if (m48 < s->to)
+            r = (float)(m48 - s->from) / (float)(s->to - s->from);
+        else
+            r = 1.0f;
         break;
     case 2:
-        if (!(s->from < m48)) {
+        if (m48 <= s->from)
             r = 1.0f;
-        } else if (m48 < s->to) {
+        else if (m48 < s->to)
             r = 1.0f - (float)(m48 - s->from) / (float)(s->to - s->from);
-        }
+        else
+            r = 0;
         break;
     case 3:
-        if (s->from < m52) {
-            if (m52 < s->to)
-                r = (float)(m52 - s->from) / (float)(s->to - s->from);
-            else
-                r = 1.0f;
-        }
+        if (m52 <= s->from)
+            r = 0;
+        else if (m52 < s->to)
+            r = (float)(m52 - s->from) / (float)(s->to - s->from);
+        else
+            r = 1.0f;
         break;
     case 4:
     case 5:
         break;
     case 6:
-        if ((gear == lastGear + 1) | (ended == 0))
+        if (gear == lastGear + 1 || ended == 0)
             r = 1.0f;
         break;
     case 7:
-        if ((gear == lastGear - 1) | (ended == 0))
+        if (gear == lastGear - 1 || ended == 0)
             r = 1.0f;
         break;
     case 8:
-        if (i == 5) {
+        switch (i) {
+        case 3:
+            r = 1.0 - toneMix;
+            if (car->jumpState)
+                r = 0;
+            g_mapEmitter.set->s[3].tone = GetTone(0);
+            break;
+        case 5:
             r = toneMix;
             if (car->jumpState)
                 r = 0;
             g_mapEmitter.set->s[5].tone = GetTone(1);
-        } else if (i < 6) {
-            if (i == 3) {
-                r = 1.0 - toneMix;
-                if (car->jumpState)
-                    r = 0;
-                g_mapEmitter.set->s[3].tone = GetTone(0);
-            }
+            break;
+        case 7:
+            r = 0;
+            break;
+        default:
+            r = 0;
+            break;
         }
         break;
-    default: {
-        int want;
-
+    default:
         switch (kind) {
+        case 19:
+            if ((s->from >= m48 && s->from < m1868) || ended == 0)
+                r = 1.0f;
+            break;
+        case 20:
+            if (ended == 0) {
+                r = m180;
+                if (m176 + 0.05f < -car->m1832)
+                    m180 = 0;
+            } else if (m176 - 0.2f > -car->m1832 && m176 > 0.8f) {
+                r = m180 = m176 > 1.0f ? 1.0f : m176;
+            } else {
+                m180 = 0;
+            }
+            m176 = -car->m1832;
+            break;
+        case 21:
+            r = car->boostStrength;
+            break;
         case 9:
-            want = -1;
+            if (gear == -1)
+                r = 1.0f;
             break;
         case 10:
             if (wallSide == 1) {
@@ -613,80 +673,56 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
                 *pan = wallPan - 64;
                 r = wallVolume * g_raceSound.wallLeft[wallIndex] / 75.0f;
             }
-            return r;
+            break;
         case 11: {
-            CRaceView *g = &g_raceSound;
             int k = wallIndex;
 
-            if (g->echoRight[k] >= 80 && g->echoLeft[k] >= 80) {
-                r = (float)wallSide / 80.0f;
+            if (eng01EchoRight(&g_raceSound, k) >= 80 && eng01EchoLeft(&g_raceSound, k) >= 80) {
+                r = eng01EchoRight(&g_raceSound, k) / 80.0f;
             } else {
                 if (wallSide == 1) {
                     *pan = wallPan + 64;
-                    r = wallVolume * g->echoRight[k] / 60.0f;
+                    r = wallVolume * eng01EchoRight(&g_raceSound, k) / 60.0f;
                 }
                 if (wallSide == 2) {
                     *pan = wallPan - 64;
-                    r = wallVolume * g->echoLeft[k] / 60.0f;
+                    r = wallVolume * eng01EchoLeft(&g_raceSound, k) / 60.0f;
                 }
             }
-            return r;
+            break;
         }
         case 12:
-            want = 1;
+            if (gear == 1)
+                r = 1.0f;
             break;
         case 13:
-            want = 2;
+            if (gear == 2)
+                r = 1.0f;
             break;
         case 14:
-            want = 3;
+            if (gear == 3)
+                r = 1.0f;
             break;
         case 15:
-            want = 4;
+            if (gear == 4)
+                r = 1.0f;
             break;
         case 16:
-            want = 5;
+            if (gear == 5)
+                r = 1.0f;
             break;
         case 17:
-            want = 6;
+            if (gear == 6)
+                r = 1.0f;
             break;
         case 18:
-            want = 7;
+            if (gear == 7)
+                r = 1.0f;
             break;
-        case 19:
-            if (!(s->from < m48) && s->from < m1868)
-                return 1.0f;
-            if (ended)
-                return r;
-            return 1.0f;
-        case 20:
-            if (ended == 0) {
-                r = m180;
-                if (m176 + 0.05f < -car->m1832)
-                    m180 = 0;
-            } else if (!(-car->m1832 < m176 - 0.2f)) {
-                m180 = 0;
-            } else if (!(0.8f < m176)) {
-                m180 = 0;
-            } else {
-                float v = m176;
-
-                if (1.0f < v)
-                    v = 1.0f;
-                m180 = v;
-                r = v;
-            }
-            m176 = -car->m1832;
-            return r;
-        case 21:
-            return car->boostStrength;
-        default:
-            return r;
+        case 22:
+            break;
         }
-        if (gear == want)
-            return 1.0f;
         break;
-    }
     }
     return r;
 }
@@ -699,7 +735,10 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
    from its pitch curve (over the revs, or the speed). Then it starts the voice when the slot
    is free and has waited long enough, stops it when it has gone quiet, or updates it. For
    row 0 it ends by saving the state and the position for the next frame.
-   DRAFT: 992 of 1016 bytes, 247 words; cause not found. */
+   HOW: a volume below a thousandth is silence and one above a tenth starts a voice; the pitch
+   of the last sounding sample stands where none is worked out.
+   WAITS: no
+   entry: Step has placed the sound; exit: every slot of the row is stepped. */
 void CEngineSound::StepRow(int row, int add, int start)
 {
     short pan = 0;
@@ -712,11 +751,12 @@ void CEngineSound::StepRow(int row, int add, int start)
         n = Emitter()->set->count;
     for (int i = 0; i < n; i++) {
         float vol = 0;
+        int kinds = flags;
         Sample *s;
 
-        if ((flags & 2) && row && i != 5 && i != 9)
+        if ((kinds & 2) && row && i != 5 && i != 9)
             continue;
-        if ((flags & 1) && (row && i == 9))
+        if ((kinds & 1) && (row && i == 9))
             continue;
         if (row)
             s = &g_mapEmitter.set->s[i];
@@ -792,19 +832,23 @@ static inline short CarNumber(const char *field, Pair car)
    the view (the player's car follows the camera's, others use 1), places the sound at the
    car, resets the state, and reads the car's maximum revolutions from the car table to set the
    rev scale.
-   DRAFT: right size, 153 words: register choice from +0x44 on. */
+   HOW: the rev scale makes the maximum come out at 10000.
+   WAITS: no
+   entry: id is set, c is the car; exit: the sound is reset and stands at the car. */
 void CEngineSound::Setup(int c)
 {
-    int i, n;
+    int i;
 
     car = (EngCar *)c;
-    n = Emitter()->set->count;
-    for (i = 0; i < n; i++) {
+    int own = Emitter()->set->count;
+
+    for (i = 0; i < own; i++) {
         slot[0][i].pitchCurve = Emitter()->slot[i].pitchCurve;
         slot[0][i].volumeCurve = Emitter()->slot[i].volumeCurve;
     }
-    n = g_mapEmitter.set->count;
-    for (i = 0; i < n; i++) {
+    int common = g_mapEmitter.set->count;
+
+    for (i = 0; i < common; i++) {
         slot[1][i].pitchCurve = g_mapEmitter.slot[i].pitchCurve;
         slot[1][i].volumeCurve = g_mapEmitter.slot[i].volumeCurve;
     }
@@ -856,7 +900,9 @@ void CEngineSound::Setup(int c)
    without the noises, and before the start the engine follows one of the six idling sounds,
    a step every three frames. Then it stops or restarts the engine with the hold state and
    steps both rows of slots.
-   DRAFT: 1876 of 1904 bytes, 425 words; cause not found. */
+   HOW: the levels and the revs are means over the histories, so they follow the car smoothly.
+   WAITS: no
+   entry: once a frame per car; exit: both rows are stepped. */
 void CEngineSound::Step(int start)
 {
     CRaceView *g = &g_raceSound;
@@ -902,7 +948,7 @@ void CEngineSound::Step(int start)
         SetBusPanVolume(1, 64, g->courseNoise[wallIndex] / 50.0f);
         if (g->cam->cut)
             SetView(g->cam->view);
-        distance = ListenerDistance(g);
+        distance = eng01ListenerDistance(&car->pos, g);
         if (g_raceInfo->replay && view != 0 && view != 3 && g_raceInfo->clock > 0) {
             if (distance < 20.0f)
                 nearScale = (20.0f - distance) / 20.0f + 1.0f;
@@ -916,7 +962,7 @@ void CEngineSound::Step(int start)
         if (run != 2) {
             started = 2;
             StepSurfaceTones();
-            distance = ListenerDistance(g);
+            distance = eng01ListenerDistance(&car->pos, g);
             if (g_raceInfo->phase) {
                 if (g_raceInfo->replay) {
                     if (distance < 20.0f)

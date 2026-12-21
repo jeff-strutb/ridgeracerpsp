@@ -334,14 +334,43 @@ int f_0c3514(int n, CCar *player, CCar *c)
     return na;
 }
 
+/* The value, or the least one allowed. */
+static inline float cgu01AtLeast(float v, float least)
+{
+    return v > least ? v : least;
+}
+
+/* Sets or clears a car's leveling flag from its angle to the player in proportion to its speed:
+   above `on` the flag is set, below `off` it is cleared. */
+static inline void cgu01Level(CCar *car, float d, float speed, float on, float off)
+{
+    float r = d / speed;
+    if (r < 0.0f)
+        r = -r;
+    if (!car->m128) {
+        if (r > on)
+            car->m128 = 1;
+    } else {
+        if (r < off)
+            car->m128 = 0;
+    }
+}
+
+/* Whether two points differ. */
+static inline bool cgu01Differ(const Vec4 &a, const Vec4 &b)
+{
+    return a.x != b.x || a.y != b.y || a.z != b.z;
+}
+
 /* @draft 0x0c3e34 us f_0c3e34
    WHAT IT DOES: Steps the physics sub objects (at +2128) of n cars given as an array of
    pointers: the cars that are in use are split into the normal ones and the others (the
    cars of kind 0x2002, or without bit 0 and with the flag at +128), and the normal ones run ten
    physics steps one after the other over the group, the others the one step of their kind.
-   DRAFT: instruction for instruction the same as retail; only two registers are swapped (the
-   count of normal cars and the "any normal cars" flag) and the two stack array pointers are set
-   up in the other order. Tried (2026-11-16): declaring nb before na changes nothing (27 words). */
+   HOW: the remote car is sorted out first, which is the order retail sets the two array pointers
+   up in; each group is filled from two places.
+   WAITS: no
+   entry: n, cars; exit: none */
 void f_0c3e34(int n, CCar **cars)
 {
     CCar *a[16];
@@ -353,14 +382,14 @@ void f_0c3e34(int n, CCar **cars)
     for (i = 0; i < n; i++) {
         CCar *p = cars[i];
         if (p->m76) {
-            int v = p->m80;
-            if (v != 0x2002) {
-                if ((v & 1) || !p->m128) {
-                    a[na++] = p;
-                    continue;
-                }
-            }
-            b[nb++] = p;
+            if (p->m80 == 0x2002)
+                b[nb++] = p;
+            else if (p->m80 & 1)
+                a[na++] = p;
+            else if (p->m128)
+                b[nb++] = p;
+            else
+                a[na++] = p;
         }
     }
     for (i = 0; i < na; i++) f_0a78f0(&a[i]->sub);
@@ -385,14 +414,10 @@ void f_0c3e34(int n, CCar **cars)
    WHAT IT DOES: Runs virtual steps 16 to 44 of the cars in use that are of an odd kind or
    not flagged, over a group of n cars given as an array of pointers, one step after
    another.
-   DRAFT: instruction for instruction the same as retail; only two registers are swapped (the
-   count of normal cars and the "any normal cars" flag).
-   Global-alloc priorities here (-da greg, tools/allocpri.py): na = pseudo 183, 12 refs, freq
-   1285, live 208, priority 185 -> s2; the flag (cse's shared `0 < na` of the eight entry
-   tests) = pseudo 288, 9 refs, freq 472, live 79, priority 179 -> s3. Retail has the flag
-   first. The ref counts are the same in retail's code (one set, the increment, the test,
-   eight copies; one set, eight branches), so retail differs in block frequency or live
-   length; the source form behind that is not found. */
+   HOW: the cars are sorted as f_0c3e34 sorts them, without its test for a remote car; the second
+   group is filled and not used.
+   WAITS: no
+   entry: n, cars; exit: none */
 void f_0c40b4(int n, CCar **cars)
 {
     CCar *a[16];
@@ -404,11 +429,12 @@ void f_0c40b4(int n, CCar **cars)
     for (i = 0; i < n; i++) {
         CCar *p = cars[i];
         if (p->m76) {
-            if ((p->m80 & 1) || !p->m128) {
+            if (p->m80 & 1)
                 a[na++] = p;
-                continue;
-            }
-            b[nb++] = p;
+            else if (p->m128)
+                b[nb++] = p;
+            else
+                a[na++] = p;
         }
     }
     for (i = 0; i < na; i++) a[i]->v16();
@@ -470,7 +496,10 @@ struct BufState : CarState {
    newer one and brings the state forward by the time since it was sent, and drives the car
    from the smoothed state. With flag set it takes each car's state for sending, and counts
    down a 60 frame timer (D_2466e0) restarted whenever the car's position changed.
-   Remaining difference: 1316 of 1340 bytes, 135 of 335 words; the cause was not looked for. */
+   HOW: the two positions are compared by an inline test that takes them by reference; the two
+   speeds are worked out and not used.
+   WAITS: no
+   entry: n, cars, flag (send); exit: none */
 void f_0c38f8(int n, CCar *cars, int flag)
 {
     if (n >= 9) {
@@ -518,13 +547,14 @@ void f_0c38f8(int n, CCar *cars, int flag)
         BufState now;
         for (int i = 0; i < n; i++) {
             now.f_0849a4(&cars[i]);
-            if (now.pos.x != current[i].pos.x || now.pos.y != current[i].pos.y || now.pos.z != current[i].pos.z) {
+            if (cgu01Differ(now.pos, current[i].pos)) {
                 Length(current[i].vel);
                 Length(now.vel);
                 D_2466e0[i] = 60;
             }
             D_2466e0[i]--;
-            if (D_2466e0[i] < 0) D_2466e0[i] = 0;
+            if (D_2466e0[i] < 0)
+                D_2466e0[i] = 0;
             current[i].f_0849a4(&cars[i]);
         }
     }

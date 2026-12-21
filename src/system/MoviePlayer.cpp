@@ -762,15 +762,30 @@ int MovieDecodeThread(SceSize args, void *argp)
     return 0;
 }
 
+/* One more digit of a decimal number. The digit comes by reference, which keeps the character
+   a byte in its register. */
+static inline int mvp01AddDigit(int number, const char &digit)
+{
+    return number * 10 + digit - '0';
+}
+
+/* Waits for the feeder while the stream is not all read and the ring buffer has room. */
+static inline void mvp01WaitForPackets()
+{
+    if (*g_mpegFeeder->state != 1 && sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) != 0)
+        sceKernelWaitSema(g_mpegFeeder->sema, 1, 0);
+}
+
 /* @draft 0x08bb10 us _ZN12CMoviePlayer6DecodeEPvP12MovieStreams
    WHAT IT DOES: The decode loop: while the movie plays, decodes sound units into free sound
    buffers and video frames into free display buffers, waiting for the feeder when nothing
    could be decoded; stops when the stream has been read and the ring buffer drained. Then
    finishes the decoder into one last display buffer and sets the quit flags. Returns the
    play status (0 at a normal end), or -1 on a decoder error.
-   DRAFT: 896 of 904 bytes: the inline wait keeps the feeder pointer in a saved register, which
-   spills first; retail reads g_mpegFeeder again after the ring buffer call, so the wait is written
-   on the global, not as a member. */
+   HOW: the feeder is read from its global again after each library call.
+   WAITS: on the feeder's and the display ring's semaphores
+   entry: rb is the ring buffer, s the registered streams; exit: the other threads are told to
+   quit, unless the decoder failed. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;
@@ -801,10 +816,11 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
                 first = 0;
             }
         } else {
-            g_mpegFeeder->WaitForPackets();
+            mvp01WaitForPackets();
         }
         if (g_movieDisplay->Space() > 0) {
             int r = sceMpegGetAvcAu(this, s->video, s->videoAu, &vattr);
+
             if (r == 0) {
                 g_movieDisplay->Front(&vbuf);
                 g_movieDecodeBuffer = vbuf;
@@ -817,10 +833,10 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
             } else {
                 if (r != (int)0x80618001)
                     return -1;
-                g_mpegFeeder->WaitForPackets();
+                mvp01WaitForPackets();
             }
         } else {
-            g_mpegFeeder->WaitForPackets();
+            mvp01WaitForPackets();
         }
         if (*g_mpegFeeder->state == 1 || sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) == 0)
             sceKernelWaitSema(g_mpegFeeder->sema, 1, 0);
@@ -831,8 +847,11 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
     *g_mpegFeeder->state = 2;
     if (g_movieHasSound)
         *g_movieAudioQueue->quit = 1;
-    while (g_movieDisplay->Front(&vbuf) <= 0)
+    for (;;) {
+        if (g_movieDisplay->Front(&vbuf) > 0)
+            break;
         sceKernelWaitSema(g_movieDisplay->wait, 1, 0);
+    }
     g_movieDecodeBuffer = vbuf;
     if (sceMpegAvcDecodeStop(this, 512, &g_movieDecodeBuffer, &n) != 0)
         return -1;

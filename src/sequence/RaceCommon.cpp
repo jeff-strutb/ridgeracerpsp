@@ -574,23 +574,71 @@ void EndRaceSequence(void)
     ReleaseRaceTexture();
 }
 
+extern const int s_cellSize[];
+
+/* The kind the car manager registers a car under: 0 for the player kinds 1 and 0x1001, 2 for
+   0x8001 and 1 for every other. */
+static inline int rcm01ManagerKind(const RaceCar *car)
+{
+    int type = car->m80;
+    int kind = 0;
+    if (type != 1 && type != 0x1001) {
+        kind = 2;
+        if (type != 0x8001)
+            kind = 1;
+    }
+    return kind;
+}
+
+/* A colour word that is copied as one word, with its bytes. */
+struct rcm01Colour {
+    union {
+        unsigned int w;
+        unsigned char b[4];
+    };
+    unsigned char Red() const { return b[0]; }
+    unsigned char Green() const { return b[1]; }
+    unsigned char Blue() const { return b[2]; }
+    void SetAlpha(unsigned char a) { b[3] = a; }
+};
+
+/* The course light's colours (at +48 of the light): two lights in each of three lists. */
+struct rcm01LightColours {
+    char hasShadow;
+    char hasLight;
+    char m2[2];
+    rcm01Colour c0[2];
+    rcm01Colour c1[2];
+    rcm01Colour c2[2];
+    rcm01Colour C0(int i) const { return c0[i]; }
+    rcm01Colour C1(int i) const { return c1[i]; }
+};
+
+/* The picture size settings of a view for a w by h picture centred at (ox, oy). */
+static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int oy)
+{
+    v->m512 = ox;
+    v->m516 = oy;
+    v->m504 = v->m500 * w;
+    v->m520 = w * half;
+    v->m524 = h * half;
+    v->m508 = h;
+}
+
 /* @draft 0x0eaeb0 us _Z12DrawRaceCarsiP4ViewP11CCarJobCtrlP7RaceCar
    WHAT IT DOES: Sets the cars up for the view's draw: every car's model is stepped from the
    car (a hidden car without its matrices); a shown car is lit by the course light at its
    position, its light colour's alpha faded by its damage level, its light colours,
-   directions and shadow flag copied onto the model, and (when the race's wheel effects are
-   on) its wheel effects run with the sum of the course's four light colours (clamped to
-   255). Then the car manager and the race effects are set up and the cars' display list is
-   recorded after the six fixed state commands, with the flags 7 or 2 (see below) and a
-   second pass when the race has it.
-   Remaining difference (1256 of 1268 bytes): the control flow, calls, stack temporaries and
-   the flag selects match. Retail holds the course light's address only as a hoisted high
-   part (s7) and its colour words through two hoisted bases (l+48, l+52 in s6/s8); here
-   loop.c hoists the full address into one register, so the saved set and the frame differ.
-   The light colour word lands at sp+80 (put on the stack by purge_addressof, after the
-   colour array) where retail has it at sp+64 before the array; a byte-struct colour made the
-   copies bytewise (worse). The shadow flag and the car's kind bit load narrow to lbu where
-   retail keeps lw. */
+   directions and shadow flag copied onto the model, and (once the views have been stepped)
+   its wheel effects run with the sum of the course's four light colours (clamped to 255).
+   Then the car manager and the race effects are set up and the cars' display list is recorded
+   after the six fixed state commands, with the flags 7 or 2 (0 for a replay view from
+   outside) and a second pass when the race shows the rivals' names.
+   HOW: the light is reached through one pointer up to the colour word and a second one for
+   the copy onto the model; the four colours are fetched as whole words from the light's
+   colour block and summed byte by byte.
+   WAITS: no
+   entry: unused, the view, the car controller, unused; exit: nothing */
 void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
 {
     for (int i = 0; i < ctrl->nplayers + ctrl->nrivals; i++) {
@@ -599,21 +647,22 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
         if (car->m128) {
             model->f_01e648(car, 0, 0, 0, 0);
         } else {
+            MapLight *light = &D_23ffc0;
             Vec4 pos = { car->m144, car->m148, car->m152 };
-            f_02d420(&D_23ffc0, &pos, 0, car->m2144);
+            f_02d420(light, &pos, 0, car->m2144);
             Vec4 *q = &car->m2128;
             Vec4 p = { q->x, q->w, q->y };
             Vec4 d = { car->m2192, car->m2196, car->m2200 };
-            model->f_01e648(car, v->m288, &p, &d, &D_23ffc0.m112);
-            Col col;
+            model->f_01e648(car, v->m288, &p, &d, &light->m112);
+            rcm01Colour col;
             if (car->m1796) {
-                col.w = D_23ffc0.m76;
+                col.w = light->m76;
                 float t = 1.0f - car->m2100 / 1000.0f;
                 if (t < 0.0f)
                     t = 0.0f;
                 col.SetAlpha((unsigned int)(col.b[3] * t));
             } else {
-                col.w = D_23ffc0.m76;
+                col.w = light->m76;
             }
             ModelLight *ml = &model->light;
             ml->col = col.w;
@@ -623,32 +672,32 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                 ml->c1[k] = l->c1[k].w;
                 ml->c0[k] = l->c0[k].w;
                 ml->c2[k] = l->c2[k].w;
-                Vec4 *sd = &l->m80[k];
-                Vec4 *dd = &ml->dir[k];
-                dd->x = sd->x;
-                dd->z = sd->z;
-                dd->y = sd->y;
+                Vec4 *from = &l->m80[k];
+                Vec4 *to = &ml->dir[k];
+                to->x = from->x;
+                to->y = from->y;
+                to->z = from->z;
             }
             ml->SetShadow(l->m128);
             if (g_viewsStepped) {
-                Col c[4];
-                c[1] = D_23ffc0.C0(1);
-                c[0] = D_23ffc0.C0(0);
-                c[2] = D_23ffc0.C1(0);
-                c[3] = D_23ffc0.C1(1);
-                int r = c[0].b[0] + c[1].b[0] + c[2].b[0] + c[3].b[0];
-                int g = c[0].b[1] + c[1].b[1] + c[2].b[1] + c[3].b[1];
-                int b = c[0].b[2] + c[1].b[2] + c[2].b[2] + c[3].b[2];
-                if (r > 255)
-                    r = 255;
-                if (g > 255)
-                    g = 255;
-                if (b > 255)
-                    b = 255;
+                const rcm01LightColours *lc = (const rcm01LightColours *)&D_23ffc0.hasShadow;
+                rcm01Colour second = lc->C0(1);
+                rcm01Colour first = lc->C0(0);
+                rcm01Colour third = lc->C1(0);
+                rcm01Colour fourth = lc->C1(1);
+                int red = first.Red() + second.Red() + third.Red() + fourth.Red();
+                int green = first.Green() + second.Green() + third.Green() + fourth.Green();
+                int blue = first.Blue() + second.Blue() + third.Blue() + fourth.Blue();
+                if (red > 255)
+                    red = 255;
+                if (green > 255)
+                    green = 255;
+                if (blue > 255)
+                    blue = 255;
                 int all = 1;
                 if (g_defaultLens)
                     all = car->IsSecondKind();
-                f_100f78(car, i, b << 16 | g << 8 | r, all);
+                f_100f78(car, i, blue << 16 | green << 8 | red, all);
             }
         }
     }
@@ -696,13 +745,12 @@ void ReleaseRaceTexture(void)
 /* @draft 0x0eb6b8 us _Z15DrawRaceTextureP4ViewP7RaceCar
    WHAT IT DOES: Draws the small race texture (the rear view): a copy of the view gets the
    sub screen's lens (angle in degrees, near and far scaled by 1000), a 64x64 picture
-   (mirrored when the race is the second one) centred at (1840, 1944), the car's position
-   (the view's own when it is the main view), the view's angles turned round and its
-   position as the target; its camera is set and the map's pass 2 recorded into the small
-   texture.
-   Remaining difference (51 of 225 words, first at +0xb8, same size): the sub screen is named
-   directly, so its high part stays in a register as in retail; the screen setup's stores and the
-   angle copies are scheduled in another order. */
+   (flipped when the race is mirrored) centred at (1840, 1944), the car's position (the
+   view's own when it is the main view), its position as the target and the view's angles
+   turned round; its camera is set and the map's pass 2 recorded into the small texture.
+   HOW: the sub screen is named directly, so only the high part of its address is kept.
+   WAITS: no
+   entry: the view, the player's car; exit: nothing */
 void DrawRaceTexture(View *v, RaceCar *car)
 {
     View lv = *v;
@@ -711,9 +759,9 @@ void DrawRaceTexture(View *v, RaceCar *car)
     lv.m480 = fov;
     lv.m496 = 1.0f / TanRational(fov);
     if (g_raceMirrored)
-        lv.SetScreen(-64, 64, 0.5f, 1840, 1944);
+        rcm01SetScreen(&lv, -64, 64, 0.5f, 1840, 1944);
     else
-        lv.SetScreen(64, 64, 0.5f, 1840, 1944);
+        rcm01SetScreen(&lv, 64, 64, 0.5f, 1840, 1944);
     lv.m488 = D_23fefc.m68 * 1000.0f;
     lv.m492 = D_23fefc.m72 * 1000.0f;
     SetClipPush(D_23fefc.m76);
@@ -726,12 +774,12 @@ void DrawRaceTexture(View *v, RaceCar *car)
         lv.m4 = v->m4;
         lv.m8 = v->m8;
     }
+    lv.m688 = lv.m0;
+    lv.m696 = lv.m8;
+    lv.m692 = lv.m4;
     lv.m608 = -v->m608;
     lv.m612 = v->m612 + 3.14159f;
     lv.m616 = v->m616;
-    lv.m688 = lv.m0;
-    lv.m692 = lv.m4;
-    lv.m696 = lv.m8;
     Matrix m;
     Camera(&lv, &m);
     unsigned int *p = WriteSetTarget(g_raceTextureFormat, 64, 64, g_raceTextureOffset, (void *)g_raceTextureDepth);

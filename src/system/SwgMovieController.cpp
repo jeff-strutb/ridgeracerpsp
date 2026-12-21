@@ -935,38 +935,40 @@ void MovieController::ToWorld(float *x, float *y) const
 
 /* @draft 0x15f238 us _ZNK3swg15MovieController7ToLocalEPfS1_
    WHAT IT DOES: converts a screen point to the clip's own space: the inverse of ToWorld.
-   HOW: builds the inverse of the world matrix's 2 by 2 part and offset (when its determinant
-   is 0 the matrix itself is used) and applies it to the point.
+   HOW: builds the inverse of the world matrix's 2 by 2 part and offset in a local (the matrix
+   itself when its determinant is 0) and applies it to the point.
    WAITS: no
-   entry: this, the point (x, y) read and replaced; exit: *x and *y
-   Not exact (52 of 97 words): the stack frame matches but scheduling does not: retail
-   materialises the local matrix's address at the top and orders the prologue saves and the
-   inverse's loads differently; no source shape found yet. */
+   entry: this, the point (x, y) read and replaced; exit: *x and *y */
 void MovieController::ToLocal(float *x, float *y) const
 {
-    Matrix inv = world.Inverse();
+    Matrix inv;
+    Invert(inv, world);
     inv.Apply(x, y);
 }
 
 /* @draft 0x15f3bc us _ZN3swg15MovieController8ToPlacedEPfS1_PKNS_6MatrixEPKNS_6RecordES7_
    WHAT IT DOES: converts a screen point into the space of a shape placed in this clip.
    HOW: the clip's world matrix is multiplied by the matrix the placing record stands for (the
-   cursor record when there is one, else the command) and by the shape's own matrix; the inverse
-   of the product (the product itself when its determinant is 0) is applied to the point.
+   cursor record when there is one, else the command; with neither the product is left unset)
+   and by the shape's own matrix; the inverse of the product (the product itself when its
+   determinant is 0) is applied to the point.
    WAITS: no
    entry: this, the point (x, y) read and replaced, the shape's matrix, the command, the cursor
    record; exit: *x and *y */
 void MovieController::ToPlaced(float *x, float *y, const Matrix *shape, const Record *a, const Record *b)
 {
-    if (!b)
-        b = a;
-    Matrix t;
-    if (b)
-        Mul(t, world, *GetMatrix(b));
-    Matrix s;
-    Mul(s, t, *shape);
+    Matrix placed;
+    Matrix product;
     Matrix inv;
-    Invert(inv, s);
+    const Record *r = b;
+    if (!r)
+        r = a;
+    if (r) {
+        const Matrix *m = GetMatrix(r);
+        Mul(placed, world, *m);
+    }
+    Mul(product, placed, *shape);
+    Invert(inv, product);
     inv.Apply(x, y);
 }
 
@@ -1161,36 +1163,36 @@ const Cxform *MovieController::CxformAtWord6(const Record *r)
    WHAT IT DOES: makes a copy of the clip under another parent: the host builds a new
    controller from the same movie data, which is told what placed this one and gets this
    clip's five script slots.
+   HOW: the slot counter is set before the host is called.
    WAITS: no
-   entry: this, the parent for the copy; exit: the new controller
-   Not exact (9 of 36 words): register roles only. Retail keeps the counter in s1 (set before
-   the host call) and reuses s0 for the slot pointer (addiu s0,s0,312 after the call); ours
-   computes this+312 before the call into s1 and reuses s0 for the counter.
-   Indexing slots[i] in the loop instead of stepping a pointer gives the same 9 words. */
+   entry: this, the parent for the copy; exit: the new controller */
 MovieController *MovieController::Clone(MovieController *parent)
 {
+    int i = 0;
     MovieController *c = host->CreateChild(parent, data.file, (char *)data.header, -1, 1);
     c->placedBy = placedBy;
     c->placedAt = placedAt;
-    for (int i = 0; i < 5; i++)
+    for (; i < 5; i++)
         c->SetSlot(i, slots[i]);
     return c;
+}
+
+/* The data of one of the movie's nested movie definitions: the table of definitions gives the
+   command, the command where its data is. */
+static inline char *smc01Definition(const MovieFile *file, int i)
+{
+    return file->base + file->commands[file->refs[i]].offset;
 }
 
 /* @draft 0x15faf0 us _ZN3swg15MovieController12CreateNestedEi
    WHAT IT DOES: builds a clip from one of the movie data's nested movie definitions: the
    data's table of definitions gives the command, whose data is the new clip's header.
+   HOW: the host makes the clip, with this one as its parent and no id.
    WAITS: no
-   entry: this, the definition's index; exit: the new controller
-   Not exact (13 of 24 words): register roles only. Retail holds this in t1, the id -1 in t0
-   and the flag 1 (set last, in the call's delay slot) in t1; ours swaps t0 and t1. */
+   entry: this, the definition's index; exit: the new controller */
 MovieController *MovieController::CreateNested(int i)
 {
-    MovieFile *f = data.file;
-    const CommandEntry *e = f->commands + f->refs[i];
-    int off = e->offset;
-    char *header = f->base + off;
-    return host->CreateChild(this, f, header, -1, 1);
+    return host->CreateChild(this, data.file, smc01Definition(data.file, i), -1, 1);
 }
 
 /* @implements 0x15fb50 us _ZN3swg15MovieController7ReleaseEb
