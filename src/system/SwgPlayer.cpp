@@ -7253,6 +7253,15 @@ void *Swg03Alloc(unsigned) __asm__("SwgHeapAlloc");
 void Swg03Free(void *) __asm__("SwgHeapFree");
 static inline void *Swg03Storage(unsigned n) { Swg03Allocator g; return Swg03Alloc(n); }
 static inline void Swg03Release(void *p) { Swg03Allocator g; Swg03Free(p); }
+static inline void Swg03Deallocate(void *p) { if (p) Swg03Free(p); }
+/* each container has an allocator type of its own: temporaries of different types never share a stack slot */
+struct Swg03BlockAllocator { ~Swg03BlockAllocator() {} };
+struct Swg03GroupAllocator { ~Swg03GroupAllocator() {} };
+struct Swg03ListAllocator { ~Swg03ListAllocator() {} };
+struct Swg03MemberAllocator { ~Swg03MemberAllocator() {} };
+struct Swg03MemberNodeAllocator { ~Swg03MemberNodeAllocator() {} };
+struct Swg03HookAllocator { ~Swg03HookAllocator() {} };
+static inline void *Swg03MemberNodeStorage(unsigned n) { Swg03MemberNodeAllocator g; return Swg03Alloc(n); }
 
 extern char Swg03MemoryVtable[] __asm__("SwgMemoryVtable");
 extern char Swg03MemoryBaseVtable[] __asm__("SwgMemoryBaseVtable");
@@ -7268,7 +7277,7 @@ extern char Swg03HandlerVtable[] __asm__("AnCASContextSWGHandlerVtable");
 extern char Swg03MessageText[] __asm__("D_24100c");
 extern char Swg03ContextBaseType[] __asm__("D_1a3b18");
 extern char Swg03ContextType[] __asm__("D_1a3b64");
-void Swg03ListInit(void *list, const Swg03Allocator *a) __asm__("f_04e694");
+void Swg03ListInit(void *list, const Swg03ListAllocator *a) __asm__("f_04e694");
 void Swg03DestroyGroups(void *first, void *last, int) __asm__("f_04e65c");
 void Swg03FreeGroups(void *vector, void *first, int n) __asm__("f_04e638");
 void Swg03MovieInit(void *movie, void *memory, void *file, void *renderer, void *sound, void *context, void *callBack,
@@ -7277,8 +7286,7 @@ void Swg03ContextInit(void *) __asm__("f_04e1a0");
 void Swg03ValueEnd(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void Swg03ObjectEnd(void *) throw() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void Swg03MemberMapEnd(void *) __asm__("f_04e6d0");
-void Swg03HookMapInit(void *map, const void *less, const void *a) __asm__("f_04ea4c");
-void *Swg03DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast");
+unsigned Swg03DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 
 /* the movie's memory (swg::Memory<>): two vectors and a list of blocks */
 struct Swg03MemoryBase {
@@ -7287,27 +7295,36 @@ struct Swg03MemoryBase {
     ~Swg03MemoryBase() { vt = Swg03MemoryBaseVtable; }
 };
 struct Swg03Block { virtual ~Swg03Block(); int w4[10]; };
+static inline void Swg03DestroyBlocks(Swg03Block *first, Swg03Block *last) {
+    if (first != last) {
+        do {
+            first->~Swg03Block();
+            ++first;
+        } while (first != last);
+    }
+}
 struct Swg03BlockVectorBase {
     int alloc;
     Swg03Block *first, *last, *cap;
     Swg03BlockVectorBase() : first(0), last(0), cap(0) {}
-    ~Swg03BlockVectorBase() { if (first) Swg03Free(first); }
+    ~Swg03BlockVectorBase() { Swg03Deallocate(first); }
 };
 struct Swg03BlockVector : Swg03BlockVectorBase {
-    Swg03BlockVector(const Swg03Allocator &a = Swg03Allocator()) {}
-    ~Swg03BlockVector() { for (Swg03Block *p = first, *e = last; p != e; ++p) p->~Swg03Block(); }
+    Swg03BlockVector(const Swg03BlockAllocator &a = Swg03BlockAllocator()) {}
+    ~Swg03BlockVector() { Swg03DestroyBlocks(first, last); }
 };
 struct Swg03Group { int w0[14]; };
+static inline void Swg03DestroyGroupRange(void *first, void *last) { Swg03DestroyGroups(first, last, 0); }
 struct Swg03GroupVector {
     int alloc;
     Swg03Group *first, *last, *cap;
-    Swg03GroupVector(const Swg03Allocator &a = Swg03Allocator()) : first(0), last(0), cap(0) {}
-    ~Swg03GroupVector() { Swg03DestroyGroups(first, last, 0); Swg03FreeGroups(this, first, cap - first); }
+    Swg03GroupVector(const Swg03GroupAllocator &a = Swg03GroupAllocator()) : first(0), last(0), cap(0) {}
+    ~Swg03GroupVector() { Swg03DestroyGroupRange(first, last); Swg03FreeGroups(this, first, cap - first); }
 };
 struct Swg03List {
     int alloc;
     void *head;
-    Swg03List(const Swg03Allocator &a = Swg03Allocator()) { Swg03ListInit(this, &a); }
+    Swg03List(const Swg03ListAllocator &a = Swg03ListAllocator()) { Swg03ListInit(this, &a); }
 };
 struct Swg03Memory : Swg03MemoryBase {
     int w4, w8;
@@ -7396,8 +7413,9 @@ struct Swg03Movie {
 struct Swg03Sized {
     static void *operator new(unsigned n) {
         Swg03Allocator g;
-        unsigned *p = (unsigned *)Swg03Alloc(n + 4);
-        *p = n + 4;
+        unsigned size = n + 4;
+        unsigned *p = (unsigned *)Swg03Alloc(size);
+        *p = size;
         return p + 1;
     }
     static void operator delete(void *p) { Swg03Release((char *)p - 4); }
@@ -7414,8 +7432,8 @@ struct Swg03MemberMap {
     Swg03TreeNode *header;
     int count;
     int compare;
-    Swg03MemberMap() : header(0) {
-        header = (Swg03TreeNode *)Swg03Storage(40);
+    Swg03MemberMap(const Swg03MemberAllocator &a = Swg03MemberAllocator()) : header(0) {
+        header = (Swg03TreeNode *)Swg03MemberNodeStorage(40);
         count = 0;
         header->colour = 0;
         header->parent = 0;
@@ -7436,10 +7454,11 @@ struct Swg03ObjectPart {
     Swg03ObjectPart(void *derived) { new ((void *)this) Swg03Object; vt = derived; }
     ~Swg03ObjectPart() { Swg03ObjectEnd(this); }
 };
-struct Swg03HookLess { char unused; };
+struct Swg03HookLess { Swg03HookLess() {} };
+void Swg03HookMapInit(void *map, const Swg03HookLess &less, const Swg03HookAllocator &a) __asm__("f_04ea4c");
 struct Swg03HookMap {
     int w0[4];
-    Swg03HookMap(const Swg03HookLess &c = Swg03HookLess(), const Swg03Allocator &a = Swg03Allocator()) { Swg03HookMapInit(this, &c, &a); }
+    Swg03HookMap() { Swg03HookMapInit(this, Swg03HookLess(), Swg03HookAllocator()); }
 };
 /* a built-in function a script can call: its name, a kind (1 ends the table) and its argument count */
 struct Swg03HookName {
@@ -7467,8 +7486,9 @@ struct Swg03Context : Swg03ContextBase, Swg03Sized {
     bool handlerReady;          /* +392 */
     Swg03Context() { vt = Swg03ContextVtable; handler = 0; handlerReady = false; }
 };
-static inline Swg03Context *Swg03CastContext(Swg03Context *c) {
-    return c ? (Swg03Context *)Swg03DynamicCast(c, Swg03ContextBaseType, Swg03ContextType, 0) : 0;
+/* dynamic_cast to the game's context; the answer is a plain word, about whose null test the compiler guesses nothing */
+static inline unsigned Swg03CastContext(Swg03Context *c) {
+    return Swg03DynamicCast(c, Swg03ContextBaseType, Swg03ContextType, 0);
 }
 
 /* the movie player */
@@ -8960,39 +8980,42 @@ void f_04c7b8(char *s, int a1, float *r, float *g, float *b, float *a) {
     }
 }
 
-/* @draft 0x04b724 us f_04b724
-   WHAT IT DOES: tears down the sub-objects owned by the object at s[0]: frees the entry at +236 (clearing its two fields, virtual destructor, SwgHeapFree) when s[12] is set, likewise the ones at +228 and +224 under s[8] and s[4], then destroys and frees the object itself, calls virtual slot 1 on the members at +232 and +220 and clears s[0]. */
-void f_04b724(char *s) {
-    char *p = *(char **)s;
-    if (p) {
-        char *a = *(char **)(p + 236);
-        char *e = *(char **)(p + 220);
-        char *c = *(char **)(p + 224);
-        char *b = *(char **)(p + 228);
-        if (a && *(int *)(s + 12)) {
-            if (*(void **)(a + 8)) SwgHeapFree(*(void **)(a + 8));
-            *(int *)(a + 8) = 0;
-            if (*(void **)(a + 12)) SwgHeapFree(*(void **)(a + 12));
-            *(int *)(a + 12) = 0;
-            VC(a, 0);
-            SwgHeapFree(a);
+/* any of the movie's objects, seen only through its virtual destructor */
+struct Swg03Owned { virtual ~Swg03Owned(); };
+static inline void Swg03Destroy(void *object) {
+    ((Swg03Owned *)object)->~Swg03Owned();
+    SwgHeapFree(object);
+}
+
+/* @implements 0x04b724 us f_04b724
+   WHAT IT DOES: takes a player's movie down and leaves the player without one.
+   HOW: the callback object (with its two tables), the sound controller and the renderer are destroyed only when the player made them; the movie, its script machine and its memory always. The movie is kept as a plain word: retail guesses nothing about its null tests, so its destruction lies behind the function's end.
+   WAITS: no
+   entry: a0 = player; exit: none */
+void f_04b724(swg3a::Swg03Player *self) {
+    unsigned movie = (unsigned)self->movie;
+    if (movie) {
+        swg3a::Swg03Memory *memory = ((swg3a::Swg03Movie *)movie)->memory;
+        void *renderer = ((swg3a::Swg03Movie *)movie)->renderer;
+        swg3a::Swg03Sound *sound = ((swg3a::Swg03Movie *)movie)->sound;
+        swg3a::Swg03CallBack *callBack = ((swg3a::Swg03Movie *)movie)->callBack;
+        if (callBack && self->ownsCallBack) {
+            if (callBack->pictures) SwgHeapFree(callBack->pictures);
+            callBack->pictures = 0;
+            if (callBack->texts) SwgHeapFree(callBack->texts);
+            callBack->texts = 0;
+            Swg03Destroy(callBack);
         }
-        if (b && *(int *)(s + 8)) {
-            VC(b, 0);
-            SwgHeapFree(b);
+        if (sound && self->ownsSound) Swg03Destroy(sound);
+        if (renderer && self->ownsRenderer) Swg03Destroy(renderer);
+        if (movie) {
+            f_15b670((char *)movie);
+            SwgHeapFree((void *)movie);
         }
-        if (c && *(int *)(s + 4)) {
-            VC(c, 0);
-            SwgHeapFree(c);
-        }
-        if (p) {
-            f_15b670(p);
-            SwgHeapFree(p);
-        }
-        void *d = *(void **)(p + 232);
-        if (d) VC(d, 1);
-        if (e) VC(e, 1);
-        *(int *)s = 0;
+        Swg03Owned *context = (Swg03Owned *)((swg3a::Swg03Movie *)movie)->context;
+        delete context;
+        delete (Swg03Owned *)memory;
+        self->movie = 0;
     }
 }
 
@@ -12581,17 +12604,25 @@ void f_0463a4(void *, int, int, int, int, int, int, int, int, int, int, float, f
 extern float D_1a2b10, D_1a2b50, D_1a2b54, D_1a2b58, D_1a2b7c, D_1a2b80, D_1a2b84, D_1a2b88, D_1a2b8c, D_1a2b90;
 
 /* the handler with the destructor of its object part written out: retail expands it in SwgMovieCreate only */
-struct Swg03ValueGuard { void *object; Swg03ValueGuard(void *o) : object(o) {} ~Swg03ValueGuard() { swg3a::Swg03ValueEnd(object); } };
+struct Swg03OpenValue {
+    void *vt;
+    int tag;
+    ~Swg03OpenValue() { swg3a::Swg03ValueEnd(this); }
+};
+struct Swg03OpenMembers {
+    int map[4];
+    ~Swg03OpenMembers() { swg3a::Swg03MemberMapEnd(this); }
+};
+struct Swg03OpenObject : Swg03OpenValue {
+    Swg03OpenMembers members;
+    ~Swg03OpenObject() { vt = swg3a::Swg03ObjectVtable; }
+};
 struct Swg03OpenObjectPart {
     void *vt;
     int tag;
     int members[4];
     Swg03OpenObjectPart(void *derived) { new ((void *)this) swg3a::Swg03Object; vt = derived; }
-    ~Swg03OpenObjectPart() {
-        Swg03ValueGuard base(this);
-        vt = swg3a::Swg03ObjectVtable;
-        swg3a::Swg03MemberMapEnd(members);
-    }
+    ~Swg03OpenObjectPart() { ((Swg03OpenObject *)this)->~Swg03OpenObject(); }
 };
 struct Swg03NameList { const char *text[5]; };
 struct Swg03OpenHandler : swg3a::Swg03Sized {
@@ -12601,85 +12632,89 @@ struct Swg03OpenHandler : swg3a::Swg03Sized {
     swg3a::Swg03HookName *names;        /* +56 */
     void *hook;                         /* +60 */
     Swg03OpenHandler() : object(swg3a::Swg03PropertyVtable) { object.vt = swg3a::Swg03HandlerVtable; names = 0; }
-    /* fills the table of built-in functions: the name and, as many letters as arguments, the types */
-    void setHook(void *h) {
-        Swg03NameList name = *(Swg03NameList *)D_1a2be8;
-        Swg03NameList types = *(Swg03NameList *)D_1a2c08;
-        hook = h;
-        names = (swg3a::Swg03HookName *)f_04ebf4(this, 6 * sizeof(swg3a::Swg03HookName));
-        for (int i = 0; i < 5; i++)
-            names[i] = swg3a::Swg03HookName(name.text[i], 2, types.text[i] ? strlen(types.text[i]) : 0, i);
-        names[5] = swg3a::Swg03HookName();
-    }
 };
-static inline void Swg03GiveHandler(swg3a::Swg03Context *context, void *hook) {
-    Swg03OpenHandler *handler = new Swg03OpenHandler;
-    context->handler = handler;
-    handler->setHook(hook);
-}
 
 /* @draft 0x04a648 us SwgMovieCreate
    WHAT IT DOES: opens a SWG movie for a player, in place of the one it had. A renderer, a sound controller and a callback object can be passed in; the player makes, and later frees, the ones that are not.
    HOW: makes the movie's memory, the missing objects and the movie; when the file asks for scripts, a script machine with the handler of the game's own functions; restarts the movie, gives it the textures, and turns the file's two lists of offsets (pictures and texts) into tables of addresses for the player's own callback object.
+   DIFFERS: 1748 bytes against 1768, 314 of 442 words. (1) Retail saves the address of a new sound controller, callback object or renderer (move s4,v0) before it writes the vtable, here after. (2) The landing pad of the block vector has its own copy of the free (the 20 bytes), here it jumps into the usual path. (3) s1, s2, s4 and s5 are handed out in another order. Cause of all three not found; an empty base class with its own vtable does not give (1).
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = textures, a3 = unused, t0 = callback object, t1 = sound controller, t2 = renderer (each may be 0); exit: v0 = 1, or 0 when there is no valid file */
 int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textures, int unused, swg3a::Swg03CallBack *callBack,
                    swg3a::Swg03Sound *sound, swg3a::Swg03Renderer *renderer) {
     f_04b724(self);
-    if (!file || !SwgDataIsValid(file)) return 0;
+    if (!file) return 0;
+    if (!SwgDataIsValid(file)) return 0;
     swg3a::Swg03Memory *memory = new swg3a::Swg03Memory;
+    swg3a::Swg03Renderer *movieRenderer;
     if (!renderer) {
         self->ownsRenderer = 1;
-        renderer = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Renderer))) swg3a::Swg03Renderer;
-        renderer->hook = self->hook;
+        movieRenderer = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Renderer))) swg3a::Swg03Renderer;
+        movieRenderer->hook = self->hook;
     } else {
         self->ownsRenderer = 0;
+        movieRenderer = renderer;
     }
+    swg3a::Swg03Sound *movieSound;
     if (!sound) {
         self->ownsSound = 1;
-        sound = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Sound))) swg3a::Swg03Sound;
-        sound->stop = 0;
-        sound->play = 0;
+        movieSound = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Sound))) swg3a::Swg03Sound;
+        movieSound->stop = 0;
+        movieSound->play = 0;
     } else {
         self->ownsSound = 0;
+        movieSound = sound;
     }
+    swg3a::Swg03CallBack *movieCallBack;
     if (!callBack) {
         self->ownsCallBack = 1;
-        callBack = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03CallBack))) swg3a::Swg03CallBack;
-        callBack->hook = 0;
-        callBack->state = 0;
-        callBack->hook = self->hook;
-        callBack->pictures = 0;
-        callBack->texts = 0;
-        callBack->repeats = 0;
+        movieCallBack = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03CallBack))) swg3a::Swg03CallBack;
+        movieCallBack->hook = 0;
+        movieCallBack->state = 0;
+        movieCallBack->hook = self->hook;
+        movieCallBack->pictures = 0;
+        movieCallBack->texts = 0;
+        movieCallBack->repeats = 0;
     } else {
         self->ownsCallBack = 0;
+        movieCallBack = callBack;
     }
-    swg3a::Swg03Movie *movie = new (swg3a::Swg03Alloc(sizeof(swg3a::Swg03Movie))) swg3a::Swg03Movie(memory, file, renderer, sound, callBack);
+    swg3a::Swg03Movie *movie = new (swg3a::Swg03Alloc(sizeof(swg3a::Swg03Movie))) swg3a::Swg03Movie(memory, file, movieRenderer, movieSound, movieCallBack);
     if (movie->header->flags & 1) f_15ba34(movie, new swg3a::Swg03Context);
-    swg3a::Swg03Context *context = swg3a::Swg03CastContext(movie->context);
-    if (context) Swg03GiveHandler(context, self->hook);
+    unsigned context;
+    if (movie->context && (context = swg3a::Swg03CastContext(movie->context)) != 0) {
+        void *hook = self->hook;
+        Swg03OpenHandler *handler = new Swg03OpenHandler;
+        ((swg3a::Swg03Context *)context)->handler = handler;
+        /* the table of built-in functions: the name and, as many letters as arguments, the types */
+        Swg03NameList name = *(Swg03NameList *)D_1a2be8;
+        Swg03NameList types = *(Swg03NameList *)D_1a2c08;
+        handler->hook = hook;
+        handler->names = (swg3a::Swg03HookName *)f_04ebf4(handler, 6 * sizeof(swg3a::Swg03HookName));
+        for (int i = 0; i < 5; i++)
+            handler->names[i] = swg3a::Swg03HookName(name.text[i], 2, types.text[i] ? strlen(types.text[i]) : 0, i);
+        swg3a::Swg03HookName *end = &handler->names[5];
+        *end = swg3a::Swg03HookName();
+    }
     f_15ba88(movie);
     if (movie->sprites.size() > 0) movie->textures = textures;
     self->movie = movie;
     if (self->ownsCallBack) {
-        callBack->state = &self->state;
-        callBack->repeats = &self->repeats;
+        movieCallBack->state = &self->state;
+        movieCallBack->repeats = &self->repeats;
         int pictureCount = file->pictureCount;
         int pictureTable = file->pictureTable;
         if (pictureCount > 0) {
             char **pictures = (char **)SwgHeapAlloc(pictureCount * sizeof(char *));
-            callBack->pictures = pictures;
-            int *offset = (int *)(pictureTable + (char *)file);
-            for (int i = 0; i < pictureCount; i++) pictures[i] = (char *)file + offset[i];
+            movieCallBack->pictures = pictures;
+            for (int i = 0; i < pictureCount; i++) pictures[i] = (char *)file + *(int *)((char *)file + (pictureTable + i * 4));
         }
         int textCount = file->textCount;
         int textTable = file->textTable;
         if (textCount > 0) {
             char **texts = (char **)SwgHeapAlloc(textCount * sizeof(char *));
-            callBack->texts = texts;
-            int *offset = (int *)(textTable + (char *)file);
-            for (int i = 0; i < textCount; i++) texts[i] = (char *)file + offset[i];
+            movieCallBack->texts = texts;
+            for (int i = 0; i < textCount; i++) texts[i] = (char *)file + *(int *)((char *)file + (textTable + i * 4));
         }
     }
     return 1;
@@ -12717,33 +12752,36 @@ void f_04c4c8(swg3a::Swg03Player *self, int index, float cx, float cy, float ang
 /* @draft 0x04cb48 us f_04cb48
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
+   DIFFERS: 22 of 185 words. Retail negates left and top one after the other, here the negation of top comes two products later, and f5 and f6 are exchanged. Working out the width and height before or after the two negations gives the same code; cause not found.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void f_04cb48(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
     if (self->quadCount >= index) {
         swg3a::Swg03Quad *quad = self->quads;
         quad += index;
-        float left = -(cx * sx);
-        float top = -(cy * sy);
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float right = (quad->x[1] - startX) * sx + left;
-        float bottom = (quad->y[2] - startY) * sy + top;
+        float width = (quad->x[1] - startX) * sx;
+        float height = (quad->y[2] - startY) * sy;
+        float left = -(cx * sx);
+        float top = -(cy * sy);
+        float right = width + left;
+        float bottom = height + top;
         cx = cx + startX;
         cy = cy + startY;
-        angle = angle * 0.636619747f;
-        float x0 = left * VCos(angle) - top * VSin(angle) + cx;
+        float turn = angle * 0.636619747f;
+        float x0 = left * VCos(turn) - top * VSin(turn) + cx;
         quad->vertex[0].x = x0;
-        quad->vertex[0].y = left * VSin(angle) + top * VCos(angle) + cy;
-        float x1 = right * VCos(angle) - top * VSin(angle) + cx;
+        quad->vertex[0].y = left * VSin(turn) + top * VCos(turn) + cy;
+        float x1 = right * VCos(turn) - top * VSin(turn) + cx;
         quad->vertex[1].x = x1;
-        quad->vertex[1].y = right * VSin(angle) + top * VCos(angle) + cy;
-        float x3 = right * VCos(angle) - bottom * VSin(angle) + cx;
+        quad->vertex[1].y = right * VSin(turn) + top * VCos(turn) + cy;
+        float x3 = right * VCos(turn) - bottom * VSin(turn) + cx;
         quad->vertex[3].x = x3;
-        quad->vertex[3].y = right * VSin(angle) + bottom * VCos(angle) + cy;
-        float x2 = left * VCos(angle) - bottom * VSin(angle) + cx;
+        quad->vertex[3].y = right * VSin(turn) + bottom * VCos(turn) + cy;
+        float x2 = left * VCos(turn) - bottom * VSin(turn) + cx;
         quad->vertex[2].x = x2;
-        quad->vertex[2].y = left * VSin(angle) + bottom * VCos(angle) + cy;
+        quad->vertex[2].y = left * VSin(turn) + bottom * VCos(turn) + cy;
         float edge = x0;
         if (x1 < edge) edge = x1;
         if (x2 < edge) edge = x2;
@@ -12760,33 +12798,36 @@ void f_04cb48(swg3a::Swg03Player *self, int index, float cx, float cy, float ang
 /* @draft 0x04ce2c us f_04ce2c
    WHAT IT DOES: like 0x04cb48, but the sprite is also moved: the point (cx, cy) of it, about which it is scaled and turned, comes to lie at (x + cx, y + cy).
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
+   DIFFERS: 6 of 185 words. Retail negates left and top one after the other, here the negation of top comes some products later. Working out the width and height before or after the two negations gives the same code; cause not found.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale, f17, f18 = place; exit: none */
 void f_04ce2c(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy, float x, float y) {
     if (self->quadCount >= index) {
         swg3a::Swg03Quad *quad = self->quads;
         quad += index;
-        float left = -(cx * sx);
-        float top = -(cy * sy);
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float right = (quad->x[1] - startX) * sx + left;
-        float bottom = (quad->y[2] - startY) * sy + top;
+        float width = (quad->x[1] - startX) * sx;
+        float height = (quad->y[2] - startY) * sy;
+        float left = -(cx * sx);
+        float top = -(cy * sy);
+        float right = width + left;
+        float bottom = height + top;
         x = x + cx;
         y = y + cy;
-        angle = angle * 0.636619747f;
-        float x0 = left * VCos(angle) - top * VSin(angle) + x;
+        float turn = angle * 0.636619747f;
+        float x0 = left * VCos(turn) - top * VSin(turn) + x;
         quad->vertex[0].x = x0;
-        quad->vertex[0].y = left * VSin(angle) + top * VCos(angle) + y;
-        float x1 = right * VCos(angle) - top * VSin(angle) + x;
+        quad->vertex[0].y = left * VSin(turn) + top * VCos(turn) + y;
+        float x1 = right * VCos(turn) - top * VSin(turn) + x;
         quad->vertex[1].x = x1;
-        quad->vertex[1].y = right * VSin(angle) + top * VCos(angle) + y;
-        float x3 = right * VCos(angle) - bottom * VSin(angle) + x;
+        quad->vertex[1].y = right * VSin(turn) + top * VCos(turn) + y;
+        float x3 = right * VCos(turn) - bottom * VSin(turn) + x;
         quad->vertex[3].x = x3;
-        quad->vertex[3].y = right * VSin(angle) + bottom * VCos(angle) + y;
-        float x2 = left * VCos(angle) - bottom * VSin(angle) + x;
+        quad->vertex[3].y = right * VSin(turn) + bottom * VCos(turn) + y;
+        float x2 = left * VCos(turn) - bottom * VSin(turn) + x;
         quad->vertex[2].x = x2;
-        quad->vertex[2].y = left * VSin(angle) + bottom * VCos(angle) + y;
+        quad->vertex[2].y = left * VSin(turn) + bottom * VCos(turn) + y;
         float edge = x0;
         if (x1 < edge) edge = x1;
         if (x2 < edge) edge = x2;
@@ -13459,6 +13500,7 @@ void f_04e74c(void *, int);
 /* @draft 0x04b9c4 us f_04b9c4
    WHAT IT DOES: opens a SWG movie whose sprites the player draws itself, in place of the one it had. The renderer it makes only collects the movie's quads; the texture numbers passed in are looked up in place.
    HOW: makes the movie's memory, the renderer, sound controller, callback object and the movie; when the file asks for scripts, a script machine with the handler of the game's own functions; restarts the movie, then turns each sprite's texture number into the texture.
+   DIFFERS: 1312 bytes against 1332, 104 of 333 words: the same as SwgMovieCreate, (1) a new object's address is saved after the vtable is written, not before, (2) the block vector's landing pad has no copy of the free of its own (the 20 bytes), (3) s1 and s2 are exchanged. Cause not found.
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = texture numbers, a3, t0 = two words kept in the player; exit: v0 = 1, or 0 when there is no valid file ("NotSWGFILE" is printed for a bad one) */
 int f_04b9c4(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a4) {
@@ -13485,11 +13527,11 @@ int f_04b9c4(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a4
     callBack->repeats = 0;
     swg3a::Swg03Movie *movie = new (swg3a::Swg03Alloc(sizeof(swg3a::Swg03Movie))) swg3a::Swg03Movie(memory, file, renderer, sound, callBack);
     if (movie->header->flags & 1) f_15ba34(movie, new swg3a::Swg03Context);
-    swg3a::Swg03Context *context = swg3a::Swg03CastContext(movie->context);
-    if (context) {
+    unsigned context;
+    if (movie->context && (context = swg3a::Swg03CastContext(movie->context)) != 0) {
         void *hook = self->hook;
         swg3a::Swg03Handler *handler = new swg3a::Swg03Handler;
-        context->handler = handler;
+        ((swg3a::Swg03Context *)context)->handler = handler;
         f_04e74c(handler, (int)hook);
     }
     f_15ba88(movie);
@@ -13497,9 +13539,9 @@ int f_04b9c4(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a4
         for (int i = 0; i < movie->sprites.size(); i++) textures[i] = (int)FindTextureInfo(textures[i]);
         movie->textures = textures;
     }
-    self->w52 = a4;
     self->movie = movie;
     self->w40 = a3;
+    self->w52 = a4;
     return 1;
 }
 }
