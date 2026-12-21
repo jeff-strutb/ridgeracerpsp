@@ -6,6 +6,7 @@
 
 extern "C" float cosf(float);
 extern "C" float sinf(float);
+extern "C" void *memset(void *, int, unsigned);
 
 namespace swg {
 
@@ -142,7 +143,7 @@ struct Item244 {
     Mode mode;
 };
 
-/* A growable array as the movie file reader keeps them: begin, end, capacity. Its destructor only
+/* A table as the movie file reader keeps them: begin, end, entry count. Its destructor only
    walks the (trivially destroyed) elements. */
 template <class T>
 inline void destroy(T *first, T *last)
@@ -152,10 +153,13 @@ inline void destroy(T *first, T *last)
 }
 template <class T>
 struct Vec {
-    T *b, *e, *c;
-    Vec() : b(0), e(0), c(0) {}
+    T *b, *e;
+    int n;
+    Vec() : b(0), e(0), n(0) {}
     T *begin() { return b; }
     T *end() { return e; }
+    int size() { return e - b; }
+    T &operator[](int i) { return b[i]; }
     ~Vec()
     {
         T *last = e;
@@ -174,6 +178,17 @@ struct E40 {
 struct E64 {
     int a[16];
 };
+/* The tables' small elements, one type per table (the constructor's stores show that no two of the
+   nine tables share an element type). */
+struct E12b {
+    int a[3];
+};
+struct Word80 {
+    int v;
+};
+struct Word104 {
+    int v;
+};
 struct MovieHeader {
     char pad[40];
     unsigned flags40;
@@ -191,9 +206,11 @@ struct MovieData {
     Vec<E12> t32;
     Vec<E40> t44;
     Vec<Entry> entries;
-    Vec<E12> t68;
-    Vec<int> w80, w92, w104;
-    Vec<int> lists[8];
+    Vec<E12b> t68;
+    Vec<Word80> w80;
+    Vec<int> w92;
+    Vec<Word104> w104;
+    Vec<int> lists[8];   /* string offsets from the file base */
     MovieData();
     int Word92(int i)
     {
@@ -203,8 +220,10 @@ struct MovieData {
     const char *StringOf(int k, int i)
     {
         const char *s = "";
-        if (i >= 0 && i < lists[k].e - lists[k].b)
-            s = base + lists[k].b[i];
+        if (i >= 0 && i < lists[k].size()) {
+            int offset = lists[k][i];
+            s = base + offset;
+        }
         return s;
     }
 };
@@ -346,30 +365,26 @@ struct Movie {
     char *EntryOfType5(int i);
 };
 
-/* @draft 0x15d318 us _ZN3swg9MovieDataC1Ev
-   WHAT IT DOES: Clears the movie file data: file base, header, ten empty tables and eight empty word lists.
-   HOW: each table is three zero pointers (begin, end, capacity); the eight lists are a counted loop.
+/* @implements 0x15d318 us _ZN3swg9MovieDataC1Ev
+   WHAT IT DOES: Clears the movie file data: file base, header, nine empty tables and eight empty word lists.
+   HOW: each table is three zero words (begin, end, count); the eight lists are a counted loop.
    WAITS: no
    entry: a0 the data; exit: none */
 MovieData::MovieData() : base(0), header(0) {}
 
-/* @draft 0x15af2c us _ZN3swg5MovieC2EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
-   WHAT IT DOES: Constructs a movie: clears the file data, the renderer, the +244 and +252 objects
-   and sets its flags, then installs the renderer, both hooks, the word at +232, the sound
-   controller, loads the movie file and sets the word at +260 and the byte at +268.
-   HOW: calls the setters in order; a throw from any of them destroys the file data.
+/* @implements 0x15af2c us _ZN3swg5MovieC2EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
+   WHAT IT DOES: Constructs a movie: sets its flags, clears the file data, the renderer, the +244 and
+   +252 objects, then installs the renderer, both hooks, the word at +232, the sound controller,
+   loads the movie file and sets the word at +260 and the byte at +268.
+   HOW: the flags are initialised ahead of the file data, the three pointers after it; the body
+   calls the setters in order, and a throw from any of them destroys the file data.
    WAITS: no
    entry: a0 this, a1 renderer, a2 file, a3 hook, t0 hook, t1 +232 value, t2 sound controller,
    t3 +260 value, 64(sp) +268 byte; exit: none */
 Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundController *snd, int v260, unsigned char v268)
+    : flag0(false), flag1(false), flag2(true), renderer(0), item244(0), item252(0)
 {
-    flag2 = 1;
-    flag0 = 0;
-    flag1 = 0;
-    renderer = 0;
-    item244 = 0;
     SetRenderer(r);
-    item252 = 0;
     SetDrawHook(h224);
     SetSoundHook(h228);
     SetScriptContext(v232);
@@ -379,7 +394,7 @@ Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundCon
     f_15ba80(v268);
 }
 
-/* @draft 0x15b170 us _ZN3swg5MovieC1EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
+/* @implements 0x15b170 us _ZN3swg5MovieC1EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
    WHAT IT DOES: The complete-object constructor of Movie: the same source as the base-object
    constructor above (no virtual bases), compiled as a second copy; it differs from 0x15af2c only in
    its jump targets.
@@ -421,28 +436,18 @@ void Movie::LoadFile(void *file)
         sound->v3();
 }
 
-/* @draft 0x15ba88 us _ZN3swg5Movie7RestartEv
-   WHAT IT DOES: Restarts the movie: converts the word at +260 to the float at +264, clears the bit
-   set at +296 and the byte at +328, drops the +252 object, has the renderer set up the file data
+/* @implements 0x15ba88 us _ZN3swg5Movie7RestartEv
+   WHAT IT DOES: Restarts the movie: converts the word at +260 to the float at +264, clears the key
+   bits at +296 and the byte at +328, drops the +252 object, has the renderer set up the file data
    and build the +244 object from the entry the header names, and tells the sound controller.
    HOW: renderer slots 6, 4 and 5, FindName for the root name.
    WAITS: no
-   entry: a0 this; exit: none
-   Remaining difference (17 of 73 words): sched1 issues the byte store of lastKey before the
-   other clearing stores. The root name is an index (int), which puts its store back before the
-   loads of the next call's arguments as in retail. */
+   entry: a0 this; exit: none */
 void Movie::Restart()
 {
     int p = item244;
     frameClock = (float)frameLength;
-    bits[0] = 0;
-    bits[1] = 0;
-    bits[2] = 0;
-    bits[3] = 0;
-    bits[4] = 0;
-    bits[5] = 0;
-    bits[6] = 0;
-    bits[7] = 0;
+    memset(bits, 0, sizeof(bits));
     lastKey = 0;
     elapsed = 0;
     item252 = 0;
@@ -451,7 +456,7 @@ void Movie::Restart()
     MovieData *d = &data;
     renderer->v4(this, d);
     rootName = FindName(3, "_root");
-    item244 = renderer->v5(0, d, d->base + d->entries.b[d->header->rootEntry].offset, rootName, 0);
+    item244 = renderer->v5(0, d, d->base + d->entries[d->header->rootEntry].offset, rootName, 0);
     if (sound)
         sound->v4();
 }
@@ -589,7 +594,10 @@ int Movie::f_15c0f0(int i)
    WHAT IT DOES: Returns the string at index i of list k in the file data, or "" when the index is out of range.
    HOW: list k is one of the eight lists at data +116; the entry is an offset from the file base.
    WAITS: no
-   entry: a0 this, a1 list, a2 index; exit: v0 string */
+   entry: a0 this, a1 list, a2 index; exit: v0 string
+   Not exact (17 of 22 words): the same instructions, registers differ. Retail has data in v0, k * 12
+   in v1 and the upper half of the "" address in a0; here that half is allocated first and takes v0,
+   data v1, k * 12 a0. Taking the list's address ahead of the range test is further off. */
 const char *Movie::GetString(int k, int i)
 {
     return data.StringOf(k, i);
