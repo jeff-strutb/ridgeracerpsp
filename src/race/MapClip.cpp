@@ -166,14 +166,13 @@ void CMapClip::Update(ClipView *view)
    of each object's runs for this cell (every box in group 3, otherwise those in view). The
    point where objects first lie at 3001 or more is marked for the far pass. Overflowing the
    2000-word list stops with a message.
-   DIFFERS: retail keeps the list pointer in a register from the start (the first stores are
-   not folded into offsets from `this`) and has a 112-byte frame; the order and spills differ
-   throughout. */
+   HOW: the fog bands are set in both arms, so nothing known before the test is carried past
+   it and the list pointer is stepped in its own register from the first store. */
 void CMapClip::Build(int c, ClipView *view)
 {
     ClipEvents *ev = D_254374;
     short *p = list;
-    FogBand *band = 0;
+    FogBand *band;
     char *run = ev->groups[ev->group].runs[c];
     int *ref;
     short n;
@@ -182,6 +181,8 @@ void CMapClip::Build(int c, ClipView *view)
 
     if (shade)
         band = shade->bands;
+    else
+        band = 0;
     ref = ev->groups[ev->group].first;
     *p++ = 0x8006;
     n = 0;
