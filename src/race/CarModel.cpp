@@ -241,6 +241,10 @@ struct CCarState {
     char m1800[312];
     int m2112;
     float m2116;
+
+    /* A wheel's place and rotation. */
+    Vec4 *WheelPos(int i) { return &wheelPos[i]; }
+    Vec4 *WheelRot(int i) { return &wheelRot[i]; }
 };
 
 class CCarModel {
@@ -284,6 +288,13 @@ public:
     void SetTexture(int a);
     void f_01f264(int a);
     unsigned int *f_01f2f0(unsigned int *list);
+    /* The matrix of one of the model's parts. */
+    Mat *Part(int i) { return &model.part[i]; }
+    /* The car's light colour scaled by a flare's strength (0 to 255). */
+    unsigned int FlareColour(unsigned int s)
+    {
+        return (s * col[0] / 255) | (s * col[1] / 255) << 8 | (s * col[2] / 255) << 16;
+    }
 
     Vec4 pos;
     Vec4 rot;
@@ -724,7 +735,7 @@ static inline void VWheelScale(const Vec4 *scale)
 
 /* Vector unit helpers for placing the model. They only take their pointers in,
    with no outputs or clobbers: retail forms every address again after each of them, which
-   cse does after such a statement (not yet confirmed by a grade). */
+   cse does after such a statement. */
 
 /* Loads a matrix into M300. */
 static inline void cmd01LoadBody(const Mat *m)
@@ -816,7 +827,7 @@ static inline void cmd01SetSmall(cmd01FlareLook *look, float strength)
     look->small = strength;
 }
 
-/* @draft 0x01e14c us PlaceModelWithLights
+/* @implements 0x01e14c us PlaceModelWithLights
    WHAT IT DOES: Places the model for drawing. It clears the hidden flags, saves the current
    matrix, computes the model's world matrix and its inverse, builds the light matrices from
    the given position, velocity and lighting, then builds every wheel's matrices (the front
@@ -870,7 +881,7 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
         wrot.y = wheelRot[0].y;
         wrot.z = wheelRot[0].z;
     }
-    BuildFrontWheelMatrices(&wpos, &wheel[0], &wrot, &model.part[5], &model.part[1], &model.part[9]);
+    BuildFrontWheelMatrices(&wpos, &wheel[0], &wrot, Part(5), Part(1), Part(9));
     wpos.x = wheel[1].x;
     wpos.y = wheel[1].y;
     wpos.z = wheel[1].z;
@@ -887,22 +898,23 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
         wrot.y = wheelRot[1].y;
         wrot.z = wheelRot[1].z;
     }
-    BuildFrontWheelMatrices(&wpos, &wheel[1], &wrot, &model.part[6], &model.part[2], &model.part[10]);
+    BuildFrontWheelMatrices(&wpos, &wheel[1], &wrot, Part(6), Part(2), Part(10));
     wpos.x = wheel[2].x;
     wpos.y = wheel[2].y;
     wpos.z = wheel[2].z;
-    BuildRearWheelMatrices(&wpos, &wheel[2], &wheelRot[2], &model.part[7], &model.part[3], &model.part[11]);
+    BuildRearWheelMatrices(&wpos, &wheel[2], &wheelRot[2], Part(7), Part(3), Part(11));
     wpos.x = wheel[3].x;
     wpos.y = wheel[3].y;
     wpos.z = wheel[3].z;
-    BuildRearWheelMatrices(&wpos, &wheel[3], &wheelRot[3], &model.part[8], &model.part[4], &model.part[12]);
+    BuildRearWheelMatrices(&wpos, &wheel[3], &wheelRot[3], Part(8), Part(4), Part(12));
 
     {
         float angle;
         if (mode == 1) {
+            float y = wheelRot[0].y;
             angle = 0.0f;
-            if (!(wheelRot[0].y <= angle)) {
-                angle = wheelRot[0].y + wheelRot[0].y;
+            if (!(y <= angle)) {
+                angle = y * 2.0f;
                 if (0.69813174f < angle)
                     angle = 0.69813174f;
             }
@@ -911,14 +923,15 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
         } else {
             angle = steer;
         }
-        BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], angle);
+        BuildKnuckleMatrix(&pivot[0], &knuckle[0], Part(13), angle);
     }
     {
         float angle;
         if (mode == 1) {
+            float y = wheelRot[1].y;
             angle = 0.0f;
-            if (!(angle <= wheelRot[1].y)) {
-                angle = -wheelRot[1].y + -wheelRot[1].y;
+            if (!(angle <= y)) {
+                angle = -y * 2.0f;
                 if (0.69813174f < angle)
                     angle = 0.69813174f;
             }
@@ -927,7 +940,7 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
         } else {
             angle = steer;
         }
-        BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], angle);
+        BuildKnuckleMatrix(&pivot[1], &knuckle[1], Part(14), angle);
     }
     ComputeShadowVectors();
     LoadTransform(&save);
@@ -989,7 +1002,9 @@ static inline unsigned char Level(float f)
    PlaceModelWithLights, but in mode 2 the knuckles turn with the rotating light.
    WAITS: no
    entry: s = the car, world = the camera matrix, p, v = the light's place and direction (p is
-   moved ahead), c = the lighting; exit: nothing. */
+   moved ahead), c = the lighting; exit: nothing.
+   Remaining difference: 3 of 455 words: the first knuckle's y is in f0 in retail, f1 here (the
+   same lines are exact in PlaceModelWithLights, where mode 2 has no negated angle). */
 void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
 {
     Vec4 tmp;
@@ -1001,7 +1016,8 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     if ((signed char)hidden != 0)
         return;
     m2728 = s->m1796 != 0;
-    m2725 = s->m2112;
+    int lightsOn = s->m2112;
+    m2725 = lightsOn;
     double d = s->m2116;
     if (!(d >= 0.0))
         d = -d;
@@ -1040,7 +1056,10 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
             glow = cmd01Above(glow, -10000.0f) / 24000.0f * 255.0f;
         else
             glow = 255.0f;
-        model.SetLevel(7, (unsigned int)(glow < lamp ? lamp : glow));
+        float brightest = glow;
+        if (glow < lamp)
+            brightest = lamp;
+        model.SetLevel(7, (unsigned int)brightest);
         model.SetLevel(5, (unsigned int)lamp);
     }
     StoreTransform(&save);
@@ -1065,45 +1084,46 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         wrot.x = 0;
         wrot.y = 0;
         wrot.z = s->wheelRot[1].z;
-        BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], &wrot, &model.part[5], &model.part[1],
-                                &model.part[9]);
+        BuildFrontWheelMatrices(s->WheelPos(1), &wheel[0], &wrot, Part(5), Part(1),
+                                Part(9));
     } else if (mode == 2) {
         wrot.x = s->wheelRot[1].x;
         wrot.y = 0;
         wrot.z = s->wheelRot[1].z;
-        BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], &wrot, &model.part[5], &model.part[1],
-                                &model.part[9]);
+        BuildFrontWheelMatrices(s->WheelPos(1), &wheel[0], &wrot, Part(5), Part(1),
+                                Part(9));
     } else {
-        BuildFrontWheelMatrices(&s->wheelPos[1], &wheel[0], &s->wheelRot[1], &model.part[5], &model.part[1],
-                                &model.part[9]);
+        BuildFrontWheelMatrices(s->WheelPos(1), &wheel[0], s->WheelRot(1), Part(5), Part(1),
+                                Part(9));
     }
     if (mode == 1) {
         wrot.x = 0;
         wrot.y = 0;
         wrot.z = s->wheelRot[0].z;
-        BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], &wrot, &model.part[6], &model.part[2],
-                                &model.part[10]);
+        BuildFrontWheelMatrices(s->WheelPos(0), &wheel[1], &wrot, Part(6), Part(2),
+                                Part(10));
     } else if (mode == 2) {
         wrot.x = s->wheelRot[0].x;
         wrot.y = 0;
         wrot.z = s->wheelRot[0].z;
-        BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], &wrot, &model.part[6], &model.part[2],
-                                &model.part[10]);
+        BuildFrontWheelMatrices(s->WheelPos(0), &wheel[1], &wrot, Part(6), Part(2),
+                                Part(10));
     } else {
-        BuildFrontWheelMatrices(&s->wheelPos[0], &wheel[1], &s->wheelRot[0], &model.part[6], &model.part[2],
-                                &model.part[10]);
+        BuildFrontWheelMatrices(s->WheelPos(0), &wheel[1], s->WheelRot(0), Part(6), Part(2),
+                                Part(10));
     }
-    BuildRearWheelMatrices(&s->wheelPos[3], &wheel[2], &s->wheelRot[3], &model.part[7], &model.part[3],
-             &model.part[11]);
-    BuildRearWheelMatrices(&s->wheelPos[2], &wheel[3], &s->wheelRot[2], &model.part[8], &model.part[4],
-             &model.part[12]);
+    BuildRearWheelMatrices(s->WheelPos(3), &wheel[2], s->WheelRot(3), Part(7), Part(3),
+             Part(11));
+    BuildRearWheelMatrices(s->WheelPos(2), &wheel[3], s->WheelRot(2), Part(8), Part(4),
+             Part(12));
 
+    float angle;
     {
-        float angle;
         if (mode == 1) {
+            float y = s->wheelRot[1].y;
             angle = 0.0f;
-            if (!(s->wheelRot[1].y <= angle)) {
-                angle = s->wheelRot[1].y + s->wheelRot[1].y;
+            if (!(y <= angle)) {
+                angle = y * 2.0f;
                 if (0.69813174f < angle)
                     angle = 0.69813174f;
             }
@@ -1112,14 +1132,14 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         } else {
             angle = steer;
         }
-        BuildKnuckleMatrix(&pivot[0], &knuckle[0], &model.part[13], angle);
+        BuildKnuckleMatrix(&pivot[0], &knuckle[0], Part(13), angle);
     }
     {
-        float angle;
         if (mode == 1) {
+            float y = s->wheelRot[0].y;
             angle = 0.0f;
-            if (!(angle <= s->wheelRot[0].y)) {
-                angle = -s->wheelRot[0].y + -s->wheelRot[0].y;
+            if (!(angle <= y)) {
+                angle = -y * 2.0f;
                 if (0.69813174f < angle)
                     angle = 0.69813174f;
             }
@@ -1128,7 +1148,7 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
         } else {
             angle = steer;
         }
-        BuildKnuckleMatrix(&pivot[1], &knuckle[1], &model.part[14], angle);
+        BuildKnuckleMatrix(&pivot[1], &knuckle[1], Part(14), angle);
     }
     ComputeShadowVectors();
     LoadTransform(&save);
@@ -1225,7 +1245,8 @@ void CCarModel::DrawFaded(int arg)
    up); while off, everything dims and the pop-up lights fold away once dark. It then writes
    the levels to the model (and keeps the scaled values), sets the indicator lamp, steps the
    model's animation table and, for a rotating light, turns it towards its target speed.
-   Remaining difference: 112 of 212 words, from +0x18 (size agrees); the cause was not looked for. */
+   Remaining difference: 844 of 848 bytes, only registers in the rotating light's target: retail
+   has the target and its least value in f12 and m200 in f0, ours has m200 and the target in f12. */
 void CCarModel::StepLights()
 {
     float f;
@@ -1243,10 +1264,10 @@ void CCarModel::StepLights()
     } else {
         m2704 = LightFallFifth(m2704);
         float g = m2708 = LightFadeTenth(m2708);
-        f = m2712 = LightDim(m2712);
+        float dark = m2712 = LightDim(m2712);
         if (!m2723)
-            f = g;
-        if (f == 0.0f && steerMax != 0.0f) {
+            dark = g;
+        if (dark == 0.0f && steerMax != 0.0f) {
             steer = steer - 0.017453292f;
             if (steer < 0.0f)
                 steer = 0.0f;
@@ -1349,44 +1370,33 @@ struct FlareLevels {
     unsigned char large[2];
 };
 
-/* Writes the commands that draw a flare's fan of fourteen vertices. */
-static inline unsigned int *PutFan(unsigned int *list, const FlareVertex *v)
-{
-    *list++ = 0x1e000001;
-    *list++ = 0x1280011e;
-    *list++ = (((unsigned int)v >> 24) & 0xf) << 16 | 0x10000000;
-    *list++ = ((unsigned int)v & 0xffffff) | 0x01000000;
-    *list++ = 0x0405000e;
-    return list;
-}
-
-/* Builds one flare in v and draws it: the centre in full colour, the rim of thirteen outline
-   points in transparent colour. */
-static inline __attribute__((always_inline)) unsigned int *DrawFlare(unsigned int *list, FlareVertex *v, unsigned int c,
-                                      const short *pt, const FlarePoint *shape, float size)
-{
-    v->x = pt[0];
-    v->y = pt[1];
-    v->z = 0;
-    v->color = c | 0xff000000;
-    v->u = 0;
-    v->v = 0;
-    for (int i = 0; i < 13; i++) {
-        v[i + 1].x = pt[0] + (int)(shape[i].x * size);
-        v[i + 1].y = pt[1] + (int)(shape[i].y * size);
-        v[i + 1].z = 0;
-        v[i + 1].color = c;
-        v[i + 1].u = 0;
-        v[i + 1].v = 0;
-    }
-    return PutFan(list, v);
-}
-
-/* Scales the car's light colour by a flare's strength (0 to 255). */
-static inline unsigned int FlareColour(const unsigned char *col, unsigned int s)
-{
-    return (s * col[0] / 255) | (s * col[1] / 255) << 8 | (s * col[2] / 255) << 16;
-}
+/* Builds one flare in a new fan of fourteen vertices and draws it: the centre PT in full
+   colour, the rim of thirteen outline points in transparent colour. Written out in place:
+   retail reads PT from its own slot for every point and steps LIST after every word. */
+#define DRAW_FLARE(LIST, COLOUR, PT, SHAPE, SIZE)                                          \
+    do {                                                                                   \
+        FlareVertex *v = (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex));          \
+        float scale = SIZE;                                                                \
+        v->x = PT[0];                                                                      \
+        v->y = PT[1];                                                                      \
+        v->z = 0;                                                                          \
+        v->color = COLOUR | 0xff000000;                                                    \
+        v->u = 0;                                                                          \
+        v->v = 0;                                                                          \
+        for (int i = 0; i < 13; i++) {                                                     \
+            v[i + 1].x = PT[0] + (int)(SHAPE[i].x * scale);                                \
+            v[i + 1].y = PT[1] + (int)(SHAPE[i].y * scale);                                \
+            v[i + 1].z = 0;                                                                \
+            v[i + 1].color = COLOUR;                                                       \
+            v[i + 1].u = 0;                                                                \
+            v[i + 1].v = 0;                                                                \
+        }                                                                                  \
+        *LIST++ = 0x1e000001;                                                              \
+        *LIST++ = 0x1280011e;                                                              \
+        *LIST++ = (((unsigned int)v >> 24) & 0xf) << 16 | 0x10000000;                      \
+        *LIST++ = ((unsigned int)v & 0xffffff) | 0x01000000;                               \
+        *LIST++ = 0x0405000e;                                                              \
+    } while (0)
 
 /* @draft 0x01f2f0 us f_01f2f0
    WHAT IT DOES: Draws the head light flares into the display list. The flare strength is the
@@ -1397,7 +1407,9 @@ static inline unsigned int FlareColour(const unsigned char *col, unsigned int s)
    HOW: M400 is the model's world matrix, C320 and C330 the two lights in view space, M700 the
    projection f_01f264 loaded. Every flare is a fan of fourteen vertices.
    WAITS: no
-   entry: list = display list; exit: the list's new end. */
+   entry: list = display list; exit: the list's new end.
+   Remaining difference: 36 of 428 words: t1 and t2 change places in the second flare, and the
+   addresses of the two strengths are formed a few words early. */
 unsigned int *CCarModel::f_01f2f0(unsigned int *list)
 {
     Vec4 scr[2];
@@ -1407,98 +1419,98 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
 
     cmd01SetSmall((cmd01FlareLook *)D_1d17a0, m2723 ? m2712 : m2708);
     const Mat *place = &model.world;
-    if (!(place->m[10] < 0.0f))
-        return list;
-    cmd01FlareLook *look = (cmd01FlareLook *)D_1d17a0;
-    if (!(0.0f < look->small))
-        return list;
-    look->large = look->small * 0.8f;
-    __asm__ volatile(
-        "lv.q C400.q, 0(%0)\n"
-        "\tlv.q C410.q, 16(%0)\n"
-        "\tlv.q C420.q, 32(%0)\n"
-        "\tlv.q C430.q, 48(%0)"
-        : : "r"(place));
-    __asm__ volatile(
-        "lv.q C300.q, 0(%2)\n"
-        "\tlv.q C310.q, 16(%2)\n"
-        "\tvtfm3.t C320.t, E400.t, C300.t\n"
-        "\tvtfm3.t C330.t, E400.t, C310.t\n"
-        "\tvadd.t C320.t, C430.t, C320.t\n"
-        "\tvadd.t C330.t, C430.t, C330.t\n"
-        "\tvdot.t S303.s, C320.t, C320.t\n"
-        "\tvdot.t S313.s, C330.t, C330.t\n"
-        "\tvrsq.p R303.p, R303.p\n"
-        "\tvscl.t C300.t, C320.t, S303.s\n"
-        "\tvscl.t C310.t, C330.t, S313.s\n"
-        "\tvdot.t S303.s, C420.t, C300.t\n"
-        "\tvdot.t S313.s, C420.t, C310.t\n"
-        "\tlv.q C200.q, 0(%0)\n"
-        "\tvmul.s S303.s, S303.s, S202.s\n"
-        "\tvmul.s S313.s, S313.s, S202.s\n"
-        "\tvmul.p R323.p, R303.p, R303.p\n"
-        "\tvmul.p R323.p, R323.p, R323.p\n"
-        "\tvmul.p R323.p, R323.p, R323.p\n"
-        "\tvmul.p R303.p, R303.p, C200.p\n"
-        "\tvsat0.q R303.q, R303.q\n"
-        "\tvmul.s S303.s, S303.s, S203.s\n"
-        "\tvmul.s S313.s, S313.s, S203.s\n"
-        "\tvf2iz.q R303.q, R303.q, 31\n"
-        "\tvi2uc.q S203.s, R303.q\n"
-        "\tsv.s S203.s, 0(%1)"
-        : : "r"(D_1d17a0), "r"(&level), "r"(&light[0]));
-    __asm__ volatile(
-        "vone.p R323.p\n"
-        "\tlv.s S203.s, %2\n"
-        "\tvneg.p R200.p, R322.p\n"
-        "\tvadd.s S322.s, S322.s, S203.s\n"
-        "\tvadd.s S332.s, S332.s, S203.s\n"
-        "\tvtfm4.q C300.q, E700.q, C320.q\n"
-        "\tvtfm4.q C310.q, E700.q, C330.q\n"
-        "\tvrcp.p R200.p, R200.p\n"
-        "\tvrcp.p R303.p, R303.p\n"
-        "\tvscl.p C300.p, C300.p, S200.s\n"
-        "\tvscl.p C310.p, C310.p, S210.s\n"
-        "\tvmul.p R302.p, R302.p, R303.p\n"
-        "\tsv.q C300.q, %0\n"
-        "\tsv.q C310.q, %1"
-        : "=m"(scr[0]), "=m"(scr[1]) : "m"(kFlareDepthScale));
-    __asm__ volatile(
-        "lv.s S103.s, %1\n"
-        "\tvmul.s S102.s, S711.s, S103.s\n"
-        "\tvmul.s S100.s, S102.s, S200.s\n"
-        "\tvmul.s S101.s, S102.s, S210.s\n"
-        "\tsv.q C100.q, %0"
-        : "=m"(size) : "m"(m2716));
-    for (int k = 0; k < 2; k++) {
-        int s = level.small[k];
-        if (s > 0) {
-            unsigned int c = FlareColour(col, s);
-            int cx = D_23c0c0;
-            float cy = D_23c0c4;
-            pt[0] = (int)(scr[k].x * (float)cx + (float)__builtin_abs(cx));
-            pt[1] = (int)(cy - scr[k].y * cy);
-            pt[2] = (int)(scr[k].z * 65535.0f);
-            list = f_020cd4(pt, 0, list);
-            *list++ = 0xdf0000a6;
-            *list++ = 0xe1ffffff;
-            *list++ = 0x21000001;
-            *list++ = 0x23000000;
-            *list++ = 0xe7000001;
-            *list++ = 0xc6000000;
-            *list++ = 0xc7000101;
-            list = DrawFlare(list, (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex)), c, pt,
-                             D_23c0c8, size[k]);
-        }
-        s = level.large[k];
-        if (s > 0) {
-            unsigned int c = FlareColour(col, s);
-            list = DrawFlare(list, (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex)), c, pt,
-                             D_23c130, size[k]);
+    if (place->m[10] < 0.0f) {
+        cmd01FlareLook *look = (cmd01FlareLook *)D_1d17a0;
+        if (0.0f < look->small) {
+            unsigned char *small = level.small;
+            look->large = look->small * 0.8f;
+            __asm__ volatile(
+                "lv.q C400.q, 0(%0)\n"
+                "\tlv.q C410.q, 16(%0)\n"
+                "\tlv.q C420.q, 32(%0)\n"
+                "\tlv.q C430.q, 48(%0)"
+                : : "r"(place));
+            __asm__ volatile(
+                "lv.q C300.q, 0(%2)\n"
+                "\tlv.q C310.q, 16(%2)\n"
+                "\tvtfm3.t C320.t, E400.t, C300.t\n"
+                "\tvtfm3.t C330.t, E400.t, C310.t\n"
+                "\tvadd.t C320.t, C430.t, C320.t\n"
+                "\tvadd.t C330.t, C430.t, C330.t\n"
+                "\tvdot.t S303.s, C320.t, C320.t\n"
+                "\tvdot.t S313.s, C330.t, C330.t\n"
+                "\tvrsq.p R303.p, R303.p\n"
+                "\tvscl.t C300.t, C320.t, S303.s\n"
+                "\tvscl.t C310.t, C330.t, S313.s\n"
+                "\tvdot.t S303.s, C420.t, C300.t\n"
+                "\tvdot.t S313.s, C420.t, C310.t\n"
+                "\tlv.q C200.q, 0(%0)\n"
+                "\tvmul.s S303.s, S303.s, S202.s\n"
+                "\tvmul.s S313.s, S313.s, S202.s\n"
+                "\tvmul.p R323.p, R303.p, R303.p\n"
+                "\tvmul.p R323.p, R323.p, R323.p\n"
+                "\tvmul.p R323.p, R323.p, R323.p\n"
+                "\tvmul.p R303.p, R303.p, C200.p\n"
+                "\tvsat0.q R303.q, R303.q\n"
+                "\tvmul.s S303.s, S303.s, S203.s\n"
+                "\tvmul.s S313.s, S313.s, S203.s\n"
+                "\tvf2iz.q R303.q, R303.q, 31\n"
+                "\tvi2uc.q S203.s, R303.q\n"
+                "\tsv.s S203.s, 0(%1)"
+                : : "r"(D_1d17a0), "r"(small), "r"(&light[0]));
+            __asm__ volatile(
+                "vone.p R323.p\n"
+                "\tlv.s S203.s, %2\n"
+                "\tvneg.p R200.p, R322.p\n"
+                "\tvadd.s S322.s, S322.s, S203.s\n"
+                "\tvadd.s S332.s, S332.s, S203.s\n"
+                "\tvtfm4.q C300.q, E700.q, C320.q\n"
+                "\tvtfm4.q C310.q, E700.q, C330.q\n"
+                "\tvrcp.p R200.p, R200.p\n"
+                "\tvrcp.p R303.p, R303.p\n"
+                "\tvscl.p C300.p, C300.p, S200.s\n"
+                "\tvscl.p C310.p, C310.p, S210.s\n"
+                "\tvmul.p R302.p, R302.p, R303.p\n"
+                "\tsv.q C300.q, %0\n"
+                "\tsv.q C310.q, %1"
+                : "=m"(scr[0]), "=m"(scr[1]) : "m"(kFlareDepthScale));
+            __asm__ volatile(
+                "lv.s S103.s, %1\n"
+                "\tvmul.s S102.s, S711.s, S103.s\n"
+                "\tvmul.s S100.s, S102.s, S200.s\n"
+                "\tvmul.s S101.s, S102.s, S210.s\n"
+                "\tsv.q C100.q, %0"
+                : "=m"(size) : "m"(m2716));
+            unsigned char *large = level.large;
+            for (int k = 0; k < 2; k++) {
+                int tint = small[k];
+                if (tint > 0) {
+                    tint = FlareColour(tint);
+                    float cy = D_23c0c4;
+                    int cx = D_23c0c0;
+                    pt[0] = (int)(scr[k].x * (float)cx + (float)__builtin_abs(cx));
+                    pt[1] = (int)(cy - scr[k].y * cy);
+                    pt[2] = (int)(scr[k].z * 65535.0f);
+                    list = f_020cd4(pt, 0, list);
+                    *list++ = 0xdf0000a6;
+                    *list++ = 0xe1ffffff;
+                    *list++ = 0x21000001;
+                    *list++ = 0x23000000;
+                    *list++ = 0xe7000001;
+                    *list++ = 0xc6000000;
+                    *list++ = 0xc7000101;
+                    DRAW_FLARE(list, tint, pt, D_23c0c8, size[k]);
+                }
+                tint = large[k];
+                if (tint > 0) {
+                    tint = FlareColour(tint);
+                    DRAW_FLARE(list, tint, pt, D_23c130, size[k]);
+                }
+            }
+            *list++ = 0x23000001;
+            *list++ = 0xe7000000;
         }
     }
-    *list++ = 0x23000001;
-    *list++ = 0xe7000000;
     return list;
 }
 
