@@ -24,7 +24,7 @@ void RidgeCarCalcHeading(void *);
 void CarPhysicsStep(void *);
 void QuatToEulerDup(void *out, void *m, int axis);
 void f_0bd234(void *o, float a, float b);
-void *Vec3ScaleInl(void *out, void *m, float f);
+void Vec3ScaleInl(void *out, void *m, float f);
 void *Vec3AddSelf(void *d, void *b);
 float Vec3LengthInl(void *v);
 void CarBlockApplySteering(void *o, float a, float b, float c, float d, float e, float g, float h);
@@ -39,11 +39,26 @@ float CourseAreas8f_0e2260(void *m, int i);
 float Atan2Poly(float x, float z);
 void Vec3TransformBankE100(void *out, void *m, void *v);
 float AngleDifference(float a, float b);
+void *Vec3SubSelf(void *d, void *b);
+void Vec3SubInl(void *out, void *a, void *b);
+void Vec3CrossInl(void *out, void *a, void *b);
+void Vec3NormalizeSelf(void *v);
+void f_0bf604(void *out, void *v, void *step);
+void EulerToQuatDup(void *quat, const void *euler);
+void _ZN3Car13CCarBufferPSP13SetupHitStateEv(void *c);
+void CourseAreas8f_0e2d10(void *m, float *x, float *y, float *z, float side, float d);
 }
 
 struct MapMgr {
-    char m0[12240];
+    char head[12240];
     char areas[1];
+};
+/* The start of the course areas object: the road line and its point count, which the race car
+   reads as volatile (see RidgeCarUpdateCoursePosition). */
+struct CourseRing {
+    void *road;
+    void *sections;
+    volatile int count;
 };
 extern MapMgr g_mapManager;
 struct CTable {
@@ -91,6 +106,7 @@ extern "C" {
 void Vec3TransformM100(void *out, void *m, void *v);
 void *_ZN5Mat3411SetIdentityEv(void *m);
 void *_ZN5Mat3411RotatePlaneE5Angleii(void *m, FloatBits angle, int i, int j);
+void *_ZN6Mat43p11SetIdentityEv(void *m);
 }
 
 #define CHR(p, o) (*(signed char *)((char *)(p) + (o)))
@@ -137,18 +153,37 @@ struct Angle {
         v.f = x;
         WrapAngleSplitTurn(&v.f);
     }
+    void operator*=(float s)
+    {
+        v.f *= s;
+        WrapAngleSplitTurn(&v.f);
+    }
 };
 
-/* Three angles and a pad word, built from three values. */
+/* Three angles (pitch, heading, roll) and the order they are applied in. */
 struct Rot3 {
     Angle a[3];
-    int w;
+    long w;
     Rot3(float x, float y, float z)
     {
         a[0] = Angle(x);
         a[1] = Angle(y);
         a[2] = Angle(z);
         w = 0;
+    }
+    Rot3(Angle x, Angle y, Angle z, long order)
+    {
+        a[0] = x;
+        a[1] = y;
+        a[2] = z;
+        w = order;
+    }
+    void Set(Angle x, Angle y, Angle z, long order)
+    {
+        a[0] = x;
+        a[1] = y;
+        a[2] = z;
+        w = order;
     }
 };
 
@@ -259,11 +294,8 @@ extern "C" void RidgeCarUpdateOrientation(void *c)
    Then stores the ground speed (the length of x and z of the velocity at +9952) at +496 of
    the global body record, the full speed at +1096 of the record and that speed times 3.6 at
    +1092, and two values scaled by 3.125 at +7816+96 and +7816+88.
-   Remaining difference: retail forms the course areas address in two steps (g_mapManager, then
-   +12240) and loads +8 from it; combine folds this build's single-use address into the load
-   (lw 12248), so everything after +0x48 is shifted by two words. The expand RTL is already
-   high/lo_sum of g_mapManager then a separate plus 12240; the fold happens later (see RidgeCarBookkeeping for
-   the Areas() accessor tried). */
+   HOW: the point count is read as volatile: retail keeps the address in two steps (g_mapManager,
+   then +12240) and loads +8 from it, where combine folds a plain read into one lw 12248. */
 extern "C" void RidgeCarUpdateCoursePosition(void *cp)
 {
     char *c = (char *)cp;
@@ -277,8 +309,8 @@ extern "C" void RidgeCarUpdateCoursePosition(void *cp)
     INT(ph, 436) = 0;
     if (old != k) {
         MapMgr *mp = &g_mapManager;
-        char *mm = mp->areas;
-        int n = INT(mm, 8);
+        CourseRing *ring = (CourseRing *)mp->areas;
+        int n = ring->count;
         int d = k - old;
         int h = n >> 1;
         if (h < d)
@@ -404,14 +436,13 @@ extern "C" void RidgeCarCalcBodyMatrix(void *cp)
     _ZN5Mat3411RotatePlaneE5Angleii(m, r.a[2].v, 0, 1);
     _ZN5Mat3411RotatePlaneE5Angleii(m, r.a[0].v, 1, 2);
     INT(ph, 972) = 0;
-    char *sp = *(char **)(ph + 1104);
     SHT(ph, 968) = USH(sc, 128) & USH(sc, 496);
     SHT(ph, 970) = USH(sc, 864) & USH(sc, 1232);
-    if (INT(sp, 4) & 1) {
+    if (INT(*(char **)(ph + 1104), 4) & 1) {
         if (SHT(ph, 970) != 0)
             INT(ph, 972) = 1;
     }
-    if (INT(sp, 4) & 2) {
+    if (INT(*(char **)(ph + 1104), 4) & 2) {
         if (SHT(ph, 968) != 0)
             INT(ph, 972) = 1;
     }
@@ -535,6 +566,734 @@ extern "C" void RidgeCarCalcOrientation(void *cp)
     *(V4w *)(ph + 880) = tmp;
 }
 
+/* Three angles and an order word (a wheel's Euler angles). */
+struct Euler {
+    Angle a[3];
+    long w;
+    void Set(Angle x, Angle y, Angle z)
+    {
+        a[0] = x;
+        a[1] = y;
+        a[2] = z;
+        w = 0;
+    }
+};
+
+/* A float vector. */
+struct V4f {
+    float x, y, z, w;
+    void Set(float nx, float ny, float nz, float nw)
+    {
+        x = nx;
+        y = ny;
+        z = nz;
+        w = nw;
+    }
+    void SetYZ1(float ny, float nz)
+    {
+        y = ny;
+        z = nz;
+        w = 1.0f;
+    }
+};
+
+/* A vector rounded through whole numbers. */
+struct IVec4 {
+    int x, y, z, w;
+};
+
+/* A 4x4 matrix and the 3x4 rotation part. */
+struct M44 {
+    float m[4][4];
+};
+struct M34 {
+    float m[3][4];
+};
+
+/* The world to body matrix with the position last. */
+struct BodyMat {
+    M34 rot;
+    V4f origin;
+};
+
+/* A collision corner of the car model. */
+struct HitCorner {
+    float x, z;
+};
+
+/* The car's measured sizes in millimetres, percents and metres (80 bytes, copied from the spec). */
+struct CarDims {
+    char gap0[4];
+    float length;
+    float width;
+    float height;
+    float centreHeight;         /* share of the height */
+    float frontRide;            /* added to the front wheel radius */
+    float rearRide;
+    float frontTrackExtra;
+    float rearTrackExtra;
+    float frontShare;           /* percent of the wheelbase ahead of the origin */
+    float frontValueA;
+    float frontValueB;
+    float rearValueA;
+    float rearValueB;
+    float frontTravel;
+    float rearTravel;
+    float frontLift;
+    float rearLift;
+    float frontRadiusExtra;
+    float rearRadiusExtra;
+};
+
+/* The nitro tuning values (40 bytes). */
+struct NitroTune {
+    char gap0[4];
+    float startLevel;
+    int riseFrames;
+    float peakLevel;
+    int holdFrames;
+    float startCharge;
+    float chargeRate;
+    float highSpeed;
+    float lowSpeed;
+    float gripFloor;
+};
+
+/* The car's spec record. */
+struct CarSpec {
+    int kind;
+    int drive;                  /* 1 = front wheels, 2 = rear wheels */
+    char gap0[260];
+    NitroTune nitro;
+    CarDims dims;
+};
+
+/* The car model's collision corners. */
+struct CarHitData {
+    char gap0[128];
+    HitCorner corner[4];
+};
+
+/* The car model's measured wheel positions. */
+struct CarDimensions {
+    char gap0[44];
+    float wheelbase;
+    float frontTrack;
+    float frontRadius;
+    char gap1[4];
+    float rearTrack;
+    float rearRadius;
+};
+
+/* The physics record of the race car (+5792): metres, y and z pointing the other way from the
+   drawn car. */
+struct PhysRecord {
+    V4f pos;
+    Rot3 rot;                   /* pitch, heading, roll */
+    V4f prevPos;
+    Rot3 prevRot;
+    V4f corner[4];              /* the hit corners in body space */
+    V4f cornerWorld[4];
+    V4f vel;
+    V4f accel;
+    V4f localVel;               /* z = forward speed */
+    V4f force;                  /* per unit of mass, body space */
+    V4f angVel;
+    V4f angAccel;
+    V4f torque;
+    char gap0[16];
+    V4f prevMoveRate;
+    V4f prevLocalVel;
+    V4f prevVel;
+    V4f loadAccel;
+    V4f gravity;
+    V4f down;
+    char gap1[12];
+    int segment;
+    int prevSegment;
+    char gap2[28];
+    int wrongWay;
+    short spinning;
+    short collided;
+    char gap3[52];
+    float lift;
+    M34 matA;
+    M34 matBody;
+    M34 matGround;
+    M34 matB;
+    M34 matC;
+    BodyMat body;               /* world to body, position last */
+    char gap4[16];
+    V4f extForce;
+    V4f groundVel;
+    V4f groundAngVel;
+    V4f groundNormal;
+    float yawRate;
+    float slide;
+    char gap5[56];
+    V4f bodyOffset;
+    float velHeading;
+    float prevVelHeading;
+    float slideLimit;
+    char gap6[16];
+    int wheelsDown;
+    char gap7[12];
+    short jumpState;
+    short jumpTimer;
+    char gap8[20];
+    float mass;
+    char gap9[8];
+    float sideLimit;
+    char gap10[4];
+    float gripLimit;
+    char gap11[12];
+    float speed;
+    char gap12[4];
+    CarSpec *spec;
+    char gap13[12];
+    V4f sideForce;
+    char gap14[140];
+    float inertiaX;
+    float inertiaY;
+    float inertiaZ;
+    float ratioX;
+    float ratioY;
+    float ratioZ;
+    char gap15[4];
+    int computerDriven;
+    char gap16[580];
+};
+
+/* One wheel of the wheel block (368 bytes). */
+struct WheelRec {
+    V4f pos;
+    V4f mount;
+    char gap0[80];
+    V4f load;
+    int contact;
+    int surface;                /* kind of ground under it, 0 = the road */
+    float radius;
+    char gap1[132];
+    V4f hub;
+    float rest;
+    float spring;
+    char gap2[12];
+    float travel;
+    char gap3[20];
+    float sink;
+    char gap4[32];
+};
+
+/* The wheel block (+8064). */
+struct WheelBlock {
+    WheelRec wheel[4];
+    int drive;
+    int driveState;
+    float spin;
+};
+
+/* The engine and gear block (+7816). */
+struct Follower {
+    char gap0[16];
+    int gear;
+    char gap1[24];
+    float rpm;
+    char gap2[88];
+    float driveRadius;
+    char gap3[4];
+    float rpmRate;
+    char gap4[16];
+    int shiftState;
+};
+
+/* The race car, as the functions below use it. */
+struct RaceCar {
+    char *vptr;
+    char gap0[140];
+    V4f pos;
+    V4f vel;
+    V4f accel;
+    float speed;
+    char gap1[12];
+    V4f rot;                    /* orientation quaternion */
+    V4f angAccel;
+    V4f angVel;
+    V4f wheelPos[4];
+    char gap2[64];
+    Rot3 wheelRot[4];
+    V4f wheelBasePos[4];
+    Rot3 wheelBaseRot[4];
+    char gap3[1168];
+    float brake;                /* three bits of the input word */
+    float throttle;
+    int gear;
+    float rpm;
+    char gap4[16];
+    float slip[4];              /* the slip ratio, per wheel */
+    float boostShare;
+    int jumpEvent;
+    int jumpIndex;
+    char gap5[12];
+    int meterGear;
+    float meterRpm;
+    char gap6[4];
+    int wrongWay;
+    float meterRpmRate;
+    float boostGauge[3];
+    char gap7[216];
+    float wheelSlip[4];
+    float wheelTravel[4];
+    float rearBottomed;
+    float groundClearance;
+    char gap8[4];
+    int boostState;
+    char gap9[4];
+    float wheelTurn;
+    int shiftState;
+    char gap10[4];
+    float course[3];            /* the course position state: x, z, heading */
+    float groundY;
+    char gap11[48];
+    V4f groundNormal;
+    char gap12[52];
+    float prevGroundY;
+    char gap13[488];
+    CarHitData *hit;
+    char gap14[572];
+    CarDimensions *dimensions;
+    char gap15[2460];
+    PhysRecord ph;
+    char gap16[8];
+    CarSpec *spec;
+    unsigned int input;
+    CarDims dims;
+    NitroTune nitro;
+    Follower follower;
+    char gap17[80];
+    WheelBlock wheels;
+    char gap18[24];
+    float startDist;
+    float startSide;
+    int startIndex;
+    char gap19[4];
+    int jumpPoint;
+    char gap20[136];
+    V4f bodyOffset;
+    float frontHeight;
+    float rearHeight;
+    float wheelHeight[4];
+    float wheelSpin;
+    float keptRpm;
+    int keptGear;
+    char gap21[108];
+    float invMass;
+    char gap22[4];
+    float groundDrop;
+    float gripFactor;
+    char gap23[4];
+    int wrongWayFrames;
+    int replayState;
+    char gap24[12];
+    float timeScale;
+    float timeScaleInv;
+    float stepTime;
+    float stepRate;
+    float stepTimeInv;
+    char gap25[4];
+    V4f frameVel;
+    V4f frameAccel;
+    V4f frameAngVel;
+    V4f frameAngAccel;
+    float wheelbase;
+    float frontRadius;
+    float rearRadius;
+    float frontTrack;
+    float rearTrack;
+    float boostLevel;
+    char gap26[4];
+    int nitroState;
+    float boostCharge;
+    int boostSlot;
+    float boostHold;
+    float boostHoldStep;
+    char gap27[12];
+    float boostRiseStep;
+    float gripSpeedGain;
+    float boostFallGain;
+    char gap28[4];
+    float slipRatio;
+    char gap29[8];
+    float jumpScore;
+    float airTime;
+    char gap30[4];
+};
+
+/* The body record: working vectors shared by the physics steps. */
+struct BodyRecord {
+    V4f sum;
+    V4f step;
+    V4f local;
+    V4f up;
+    V4f move;
+    char gap0[96];
+    V4f turn;
+    char gap1[112];
+    M34 slideMat;
+    char gap2[144];
+    float drag;
+    float dragSpeed;
+};
+
+extern "C" void f_0a7118(void *course, const V4f &pos, const float *xs, const float *zs, int index, float heading, float dist);
+
+/* A vector given in one axis system, stored in the other (y and z change sign). */
+static inline void SetFlipped(V4f &out, float x, float y, float z)
+{
+    out.Set(x, -y, -z, 1.0f);
+}
+
+/* A scaled copy of a direction. */
+static inline void SetScaled(V4f &out, const V4f &a, float s)
+{
+    out.Set(a.x * s, a.y * s, a.z * s, 1.0f);
+}
+
+static inline float Abs(float x)
+{
+    return x < 0.0f ? -x : x;
+}
+
+/* Turns a vector from the drawn car's axes to the physics record's or back (y and z change
+   sign, w is 1.0). */
+static inline void FlipYZ(V4f &v)
+{
+    v.SetYZ1(-v.y, -v.z);
+}
+
+/* The rolling drag a wheel adds by the kind of surface under it (1 to 7; 0 is the road). */
+static const float s_surfaceDrag[7] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.2f };
+
+/* @draft 0x0b73b4 us RidgeCarCalcMotion
+   WHAT IT DOES: The force half of the car's physics step. Turns the velocity by the slide angle
+   (+916) in the ground's plane, then adds up the force per unit of mass in body space (+240):
+   the side force shared by the wheels on the ground, the four wheel loads, gravity, the outside
+   force (+848), the air drag (0.15 * 1.7 * 1.225 * speed squared, along the velocity) and the
+   rolling drag of the wheels on the ground with the surface kinds of s_surfaceDrag. Turns it to
+   the world, steps the jump state (+1036: 1 jump point reached, 2 waiting to leave the ground, 3
+   in the air, which scores the air time over 0.2 s when the car lands), integrates the velocity,
+   lifts the car by the drop of the ground under it, and builds the torque from the wheel loads
+   and the weight shift of the measured acceleration (+368), rounded to a thousandth, and from it
+   the angular velocity. The outside force is cleared at the end.
+   HOW: working vectors live in the body record (g_bodyRecord). The step's two clamps of the
+   weight shift both write the z part, from the x part, so the first is lost; retail does the
+   same. */
+extern "C" void RidgeCarCalcMotion(void *cp, int unused)
+{
+    RaceCar *c = (RaceCar *)cp;
+    PhysRecord *ph = &c->ph;
+    WheelBlock *w = &c->wheels;
+    BodyRecord *g = (BodyRecord *)g_bodyRecord;
+    V4f t;
+    V4f sum;
+    V4f r;
+    IVec4 n;
+
+    Vec3TransformM100(&t, &ph->body, &ph->vel);
+    g->local = t;
+    Vec3TransformBankE100(&t, &ph->matGround, &g->local);
+    ph->groundVel = t;
+    if (ph->slide != 0.0f) {
+        _ZN5Mat3411SetIdentityEv(&g->slideMat);
+        Angle turn(-ph->slide);
+        _ZN5Mat3411RotatePlaneE5Angleii(&g->slideMat, turn.v, 2, 0);
+        Vec3TransformBankE100(&t, &g->slideMat, &ph->groundVel);
+        g->local = t;
+        Vec3TransformM100(&t, &ph->matGround, &g->local);
+        g->local = t;
+        Vec3TransformBankE100(&t, &ph->body, &g->local);
+        ph->vel = t;
+    }
+
+    /* The force per unit of mass. */
+    ph->force.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    g->step.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    Vec3ScaleInl(&t, &ph->sideForce, c->invMass * 0.25f);
+    g->step = t;
+    Vec3ScaleInl(&t, &g->step, (float)ph->wheelsDown);
+    ph->force = t;
+    g->sum.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    for (int i = 0; i < 4; i++)
+        Vec3AddSelf(&g->sum, &w->wheel[i].load);
+    Vec3ScaleInl(&t, &g->sum, c->invMass);
+    g->step = t;
+    Vec3AddSelf(&ph->force, &g->step);
+    g->step = ph->gravity;
+    if (c->timeScale < 1.0f)
+        Vec3ScaleSelf(&g->step, c->timeScaleInv);
+    if (ph->wheelsDown == 4)
+        g->step.x = 0.0f;
+    Vec3AddSelf(&ph->force, &g->step);
+    if (ph->wheelsDown != 0) {
+        Vec3TransformM100(&t, &ph->matGround, &ph->extForce);
+        g->step = t;
+        Vec3ScaleSelf(&g->step, c->invMass);
+        Vec3AddSelf(&ph->force, &g->step);
+    }
+
+    /* The air drag. */
+    ph->lift = 0.0f;
+    g->local = ph->localVel;
+    float speed = ph->speed * c->timeScaleInv;
+    if (0.0f < Vec3LengthInl(&g->local)) {
+        Vec3NormalizeSelf(&g->local);
+        g->drag = (1.225f - ph->lift) * 0.15f * speed * speed * 1.7f;
+        Vec3ScaleInl(&t, &g->local, -(g->drag * c->invMass));
+        g->step = t;
+        Vec3AddSelf(&ph->force, &g->step);
+    }
+
+    /* The rolling drag. */
+    if (ph->wheelsDown != 0) {
+        float v = ph->speed;
+        if (v < 0.0f)
+            v = -v;
+        g->dragSpeed = v * c->timeScaleInv;
+        g->dragSpeed = g->dragSpeed < 1.0f ? g->dragSpeed : 1.0f;
+        g->drag = g->dragSpeed * 0.196f;
+        if (10.0f < ph->speed) {
+            for (int i = 0; i < 4; i++) {
+                int kind = w->wheel[i].surface;
+                if (kind > 0 && w->wheel[i].contact != 0)
+                    g->drag += s_surfaceDrag[kind - 1] * 9.8f * g->dragSpeed;
+            }
+        }
+        float forward = ph->localVel.z * c->timeScaleInv;
+        if (0.0f < forward)
+            g->drag = -g->drag;
+        else if (forward < -5.0f)
+            g->drag = g->drag * 50.0f;
+        else
+            g->drag = g->drag * ((2.0f - forward) * 10.0f);
+        ph->force.z += g->drag;
+    }
+    Vec3TransformBankE100(&t, &ph->body, &ph->force);
+    ph->accel = t;
+
+    /* The jump state. */
+    c->jumpEvent = 0;
+    c->jumpScore = 0.0f;
+    if (ph->wheelsDown != 4) {
+        switch (ph->jumpState) {
+        case 0:
+            break;
+        case 1:
+            ph->jumpState = 2;
+            ph->jumpTimer = 30;
+        case 2:
+            if (ph->wheelsDown == 0) {
+                ph->jumpState = 3;
+                c->jumpEvent = 1;
+                c->jumpIndex = c->jumpPoint;
+            }
+            if (ph->jumpTimer > 0) {
+                ph->jumpTimer--;
+            } else {
+                ph->jumpState = 0;
+                ph->jumpTimer = 0;
+            }
+            break;
+        case 3:
+            c->airTime += 0.016666668f;
+            c->jumpEvent = 2;
+            break;
+        }
+    } else if (ph->jumpState >= 2) {
+        ph->jumpState = 0;
+        c->jumpEvent = 3;
+        float air = c->airTime - 0.2f;
+        if (0.0f < air) {
+            float score = air * 3.57f;
+            if (1.0f < score)
+                score = 1.0f;
+            c->jumpScore = score;
+        }
+        c->airTime = 0.0f;
+    }
+
+    /* The velocity. */
+    ph->prevVel = ph->vel;
+    ph->prevLocalVel = ph->localVel;
+    Vec3ScaleInl(&t, &ph->accel, c->stepTime);
+    g->step = t;
+    Vec3AddSelf(&ph->vel, &g->step);
+    Vec3ScaleInl(&t, &ph->accel, c->timeScale);
+    c->frameAccel = t;
+    float drop = c->prevGroundY - c->groundY;
+    float push = drop - c->groundDrop;
+    if (0.0f < push)
+        ph->vel.y += push * (c->stepRate * 0.001f) * c->gripFactor;
+    c->groundDrop = drop;
+    Vec3TransformM100(&t, &ph->body, &ph->vel);
+    ph->localVel = t;
+
+    /* The torque of the wheel loads. */
+    ph->torque.Set(0.0f, 0.0f, 0.0f, 1.0f);
+    t.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    sum.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    for (int i = 0; i < 4; i++) {
+        Vec3CrossInl(&r, &w->wheel[i].load, &w->wheel[i].mount);
+        t = r;
+        Vec3AddSelf(&sum, &t);
+    }
+    ph->torque.x = sum.x;
+    ph->torque.z = sum.z;
+
+    /* The weight shift of the measured acceleration. */
+    Vec3SubInl(&r, &ph->pos, &ph->prevPos);
+    g->local = r;
+    Vec3ScaleSelf(&g->local, c->stepRate);
+    Vec3SubInl(&r, &g->local, &ph->prevMoveRate);
+    g->step = r;
+    Vec3TransformM100(&r, &ph->body, &g->step);
+    ph->loadAccel = r;
+    ph->prevMoveRate = g->local;
+    Vec3ScaleInl(&r, &ph->loadAccel, ph->mass * c->stepRate);
+    g->local = r;
+    if (ph->wheelsDown != 4)
+        g->local.x = 0.0f;
+    g->sum.Set(g->local.x, 0.0f, g->local.z * 4.0f, 0.0f);
+    if (0.0f <= g->sum.x) {
+        float limit = ph->sideLimit * 4.0f;
+        g->sum.x = (g->sum.x < limit ? g->sum.x : limit) * 0.25f;
+    } else {
+        float limit = -ph->sideLimit * 4.0f;
+        g->sum.x = (limit < g->sum.x ? g->sum.x : limit) * 0.25f;
+    }
+    float *shift = &g->sum.z;
+    *shift = g->sum.x < ph->gripLimit ? g->sum.x : ph->gripLimit;
+    *shift = -ph->gripLimit < g->sum.x ? g->sum.x : -ph->gripLimit;
+    ph->torque.x -= g->sum.z * w->wheel[0].mount.y;
+    ph->torque.z += g->sum.x * w->wheel[0].mount.y;
+
+    /* Rounded to a thousandth. */
+    Vec3ScaleSelf(&ph->torque, 1000.0f);
+    n.x = (int)ph->torque.x;
+    n.y = (int)ph->torque.y;
+    n.z = (int)ph->torque.z;
+    ph->torque.Set((float)n.x, (float)n.y, (float)n.z, 1.0f);
+    Vec3ScaleSelf(&ph->torque, 0.001f);
+
+    /* The angular velocity. */
+    if (ph->collided != 0)
+        ph->angVel.Set(0.0f, 0.0f, 0.0f, 1.0f);
+    ph->angAccel.x = ph->torque.x / ph->inertiaX + ph->ratioX * ph->angVel.y * ph->angVel.z;
+    ph->angAccel.y = 0.0f;
+    ph->angAccel.z = ph->torque.z / ph->inertiaZ + ph->ratioZ * ph->angVel.x * ph->angVel.y;
+    Vec3ScaleInl(&r, &ph->angAccel, c->stepTime);
+    g->up = r;
+    Vec3ScaleInl(&r, &ph->angAccel, c->timeScale);
+    c->frameAngAccel = r;
+    Vec3AddSelf(&ph->angVel, &g->up);
+    ph->extForce.Set(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+/* @draft 0x0b7ff4 us RidgeCarIntegrate
+   WHAT IT DOES: The position half of the car's physics step. Turns the angular velocity and the
+   yaw rate (+912) into this step's rotation, rounded to a thousandth of a radian, and applies it
+   to the car's angles with f_0bf604. In the air the pitch is held within a quarter of pi and the
+   roll within 0.15 pi, and the spin dies down. Then moves the position by the velocity (rounded
+   the same way; while the replay state is 2 only the height moves and the velocity is cleared),
+   keeps the heading of the velocity, and rebuilds the world to body matrix from the three angles
+   and the position, with the gravity and the down direction in body space.
+   HOW: angles are made with the Angle class, which wraps the value when it is built. */
+extern "C" void RidgeCarIntegrate(void *cp)
+{
+    RaceCar *c = (RaceCar *)cp;
+    PhysRecord *ph = &c->ph;
+    BodyRecord *g = (BodyRecord *)g_bodyRecord;
+    V4f v;
+
+    g->up.Set(0.0f, 1.0f, 0.0f, 1.0f);
+    ph->prevRot = ph->rot;
+    Vec3ScaleInl(&v, &ph->angVel, c->stepTimeInv);
+    g->turn = v;
+    Vec3ScaleInl(&v, &ph->angVel, c->timeScaleInv);
+    c->frameAngVel = v;
+    Angle yaw(ph->yawRate);
+    yaw *= c->timeScale;
+    g->turn.y += yaw.v.f;
+    Rot3 r(Angle(g->turn.x), Angle(g->turn.y), Angle(g->turn.z), 0);
+    IVec4 n;
+    g->turn.Set(r.a[0].v.f, r.a[1].v.f, r.a[2].v.f, 1.0f);
+    Vec3ScaleSelf(&g->turn, 1000.0f);
+    n.x = (int)g->turn.x;
+    n.y = (int)g->turn.y;
+    n.z = (int)g->turn.z;
+    g->turn.Set((float)n.x, (float)n.y, (float)n.z, 1.0f);
+    Vec3ScaleSelf(&g->turn, 0.001f);
+    v.Set(ph->rot.a[0].v.f, ph->rot.a[1].v.f, ph->rot.a[2].v.f, 1.0f);
+    V4f q = g->turn;
+    f_0bf604(&v, &v, &q);
+    ph->rot.Set(Angle(v.x), Angle(v.y), Angle(v.z), 0);
+    if (ph->wheelsDown == 0) {
+        float maxPitch = 0.7853981852531433f;
+        float maxRoll = 0.4712389409542084f;
+        if (maxPitch < ph->rot.a[0].v.f)
+            ph->rot.a[0] = Angle(maxPitch);
+        if (ph->rot.a[0].v.f < -maxPitch)
+            ph->rot.a[0] = Angle(-maxPitch);
+        if (maxRoll < ph->rot.a[2].v.f)
+            ph->rot.a[2] = Angle(maxRoll);
+        if (ph->rot.a[2].v.f < -maxRoll)
+            ph->rot.a[2] = Angle(-maxRoll);
+        ph->angVel.x *= 0.98f;
+        ph->angVel.z *= 0.95f;
+        ph->yawRate *= 0.98f;
+    }
+
+    /* The position. */
+    ph->prevPos = ph->pos;
+    Vec3ScaleInl(&q, &ph->vel, c->stepTime);
+    g->move = q;
+    Vec3ScaleInl(&q, &ph->vel, c->timeScale);
+    c->frameVel = q;
+    Vec3ScaleSelf(&g->move, 1000.0f);
+    n.x = (int)g->move.x;
+    n.y = (int)g->move.y;
+    n.z = (int)g->move.z;
+    g->move.Set((float)n.x, (float)n.y, (float)n.z, 1.0f);
+    Vec3ScaleSelf(&g->move, 0.001f);
+    if (c->replayState == 2) {
+        ph->pos.y += g->move.y;
+        ph->vel.x = 0.0f;
+        ph->vel.z = 0.0f;
+    } else {
+        Vec3AddSelf(&ph->pos, &g->move);
+    }
+    ph->prevVelHeading = ph->velHeading;
+    ph->velHeading = Atan2Poly(ph->vel.z, ph->vel.x);
+
+    /* The world to body matrix. */
+    _ZN6Mat43p11SetIdentityEv(&ph->body);
+    M34 m;
+    _ZN5Mat3411SetIdentityEv(&m);
+    Angle roll(-ph->rot.a[2].v.f);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, roll.v, 0, 1);
+    Angle pitch(-ph->rot.a[0].v.f);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, pitch.v, 1, 2);
+    Angle heading(-ph->rot.a[1].v.f);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, heading.v, 2, 0);
+    ph->body.rot = m;
+    V4f *origin = &ph->body.origin;
+    *origin = ph->pos;
+    g->up.Set(0.0f, 1.0f, 0.0f, 1.0f);
+    Vec3TransformM100(&q, &ph->body, &g->up);
+    g->move = q;
+    SetScaled(q, g->move, 9.8f);
+    ph->gravity = q;
+    ph->down = g->move;
+}
+
 /* @draft 0x0b86ac us RidgeCarBookkeeping
    WHAT IT DOES: The car's per frame bookkeeping: runs CarUpdateWheels and RidgeCarCalcOrientation, stores the
    truncated course coordinate at +2144 as the record's segment (+428, the old one at +432),
@@ -543,11 +1302,7 @@ extern "C" void RidgeCarCalcOrientation(void *cp)
    the full speed at +1096 of the record and that speed times 3.6 at +1092, the values scaled
    by 3.125 at +7816+96 and +7816+88, and passes the speeds to the sub-objects at +8064
    (CarBlockApplySteering) and +7996 (f_0bd234).
-   Remaining difference: the same as RidgeCarUpdateCoursePosition: retail forms the course areas address in two
-   steps (g_mapManager, then +12240) and loads +8 from it; this build folds it into lw 12248.
-   Tried: an inline MapMgr::Areas() returning areas (the accessor CamTable uses, whose retail
-   call site f_08249c has the same la + addiu 12240 pair): no change, since there the address
-   is a call argument, while here combine still folds the +8 load into one lw. */
+   HOW: the point count is read as volatile, see RidgeCarUpdateCoursePosition. */
 extern "C" void RidgeCarBookkeeping(void *cp)
 {
     char *c = (char *)cp;
@@ -563,8 +1318,8 @@ extern "C" void RidgeCarBookkeeping(void *cp)
     INT(ph, 428) = k;
     if (old != k) {
         MapMgr *mp = &g_mapManager;
-        char *mm = mp->areas;
-        int n = INT(mm, 8);
+        CourseRing *ring = (CourseRing *)mp->areas;
+        int n = ring->count;
         int d = k - old;
         int h = n >> 1;
         if (h < d)
@@ -656,7 +1411,8 @@ static inline void zero4i(char *v)
    direction in the physics record (+960, +964), then, against the road direction at the
    course position, sets the two flags at +468 and +464 when the car points more than a quarter
    turn away from the road, and stores the lateral offset term at +1024.
-   Remaining difference: retail copies the first abs() result into a second register ($f2) before the negate; here it is negated in place (45 of 89 words, size 352 vs 356). 'b = a; if (a < 0) b = -a;' gives the same code as the ternary (copy coalesced); the copy needs a second live value, perhaps an inline helper's parameter. */
+   HOW: one variable holds both angle differences, so it outlives the first size taken from it and
+   the two keep separate registers. */
 extern "C" void RidgeCarCalcHeading(void *cp)
 {
     char *c = (char *)cp;
@@ -672,13 +1428,15 @@ extern "C" void RidgeCarCalcHeading(void *cp)
     FLT(ph, 964) = Atan2Poly(t[2].f, t[0].f);
     MapMgr *mp = &g_mapManager;
     float road = CourseAreas8f_0e2260(mp->areas, (int)FLT(c, 2144));
-    float a = AngleDifference(Atan2Poly(-t[0].f, t[2].f), road);
-    float b = a < 0.0f ? -a : a;
-    if (1.5707963705f < b)
+    float d = AngleDifference(Atan2Poly(-t[0].f, t[2].f), road);
+    float off = d;
+    if (d < 0.0f)
+        off = -d;
+    if (1.5707963705f < off)
         *(short *)(ph + 468) = 1;
     else
         *(short *)(ph + 468) = 0;
-    float d = AngleDifference(FLT(ph, 20), road);
+    d = AngleDifference(FLT(ph, 20), road);
     if (d < 0.0f)
         d = -d;
     if (1.5707963705f < d)
@@ -1008,32 +1766,6 @@ extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
     }
 }
 
-/* Three angles and an order word (a wheel's Euler angles). */
-struct Euler {
-    Angle a[3];
-    int w;
-    void Set(Angle x, Angle y, Angle z)
-    {
-        a[0] = x;
-        a[1] = y;
-        a[2] = z;
-        w = 0;
-    }
-};
-
-/* A float vector. */
-struct V4f {
-    float x, y, z, w;
-};
-
-/* A 4x4 matrix and the 3x4 rotation part. */
-struct M44 {
-    float m[4][4];
-};
-struct M34 {
-    float m[3][4];
-};
-
 extern "C" void f_0a28c4(void *m, float s);
 extern "C" void QuatToMat34(void *m, const void *q);
 
@@ -1054,27 +1786,28 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
    car has a record key (+92) it finds that record, then copies the "DriftType", "Grade",
    "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
    and +9724 of the car.
-   The key is tested as a pointer local (the pointer heuristic beats the call heuristic), which puts the no-key arm out of line as retail does (416 -> 412 bytes).
-   Remaining difference: sched1 hoists &g_carDataBase and the 0 argument above the key test into s2; retail materialises lui s3 on both arms (the no-key arm's delay slot) and does all six saved-register stores first. */
+   HOW: the record handle is a two word struct (DbRec), so it lives in memory and is read again
+   for each field; the byte size is read after the first field is found. */
 extern "C" void RidgeCarLoadDriftValues(void *cp)
 {
     char *c = (char *)cp;
-    char *volatile rec;
+    DbRec r;
     char *key = *(char **)(c + 92);
     if (key != 0)
-        rec = f_036984(&g_carDataBase, key, 0, g_carDataBase.index, g_carDataBase.count);
+        r.p = f_036984(&g_carDataBase, key, 0, g_carDataBase.index, g_carDataBase.count);
     else
-        rec = 0;
+        r.p = 0;
+    char *type = f_0368e8(&g_carDataBase, "DriftType", r.p, 0, 0);
     int n = s_cellSize[1];
-    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "DriftType", rec, 0, 0), n);
+    memcpy(g_cellValue, type, n);
     INT(c, 9696) = g_cellValue[0];
-    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "Grade", rec, 0, 0), n);
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "Grade", r.p, 0, 0), n);
     INT(c, 9700) = g_cellValue[0];
-    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "NitroFreq", rec, 0, 0), n);
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "NitroFreq", r.p, 0, 0), n);
     INT(c, 9704) = g_cellValue[0];
-    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "NitroTrigger", rec, 0, 0), n);
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "NitroTrigger", r.p, 0, 0), n);
     INT(c, 9708) = g_cellValue[0];
-    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "CorneringLossRatio", rec, 0, 0), s_cellSize[4]);
+    memcpy(g_cellValue, f_0368e8(&g_carDataBase, "CorneringLossRatio", r.p, 0, 0), s_cellSize[4]);
     FLT(c, 9724) = *(float *)g_cellValue;
 }
 
@@ -1307,6 +2040,335 @@ extern "C" void f_0b9e0c(void *c)
     FLT(c, 7836) = 1.0f;
 }
 
+/* @draft 0x0b9e1c us RidgeCarPublishState
+   WHAT IT DOES: Copies the step's results from the physics record to the fields the rest of the
+   game reads: the wheel spin, gear, engine speed and pedals (three bits each of the input word),
+   the boost share, the slip ratio of each wheel, the wheel travel, the three nitro gauges (the
+   charge in hundreds, spread over the gauges from the current one on), the rear suspension
+   bottoming out, the wrong way flag (after 300 frames, not for a computer driven car), then the
+   position, the orientation quaternion, velocity, acceleration, angular acceleration and angular
+   velocity in the drawn car's axes and millimetres, the speed, the four wheel heights and the
+   height over the ground. */
+extern "C" void RidgeCarPublishState(void *cp)
+{
+    RaceCar *c = (RaceCar *)cp;
+    PhysRecord *ph = &c->ph;
+    WheelBlock *w = &c->wheels;
+    Follower *f = &c->follower;
+    V4f t;
+
+    c->wheelSpin = w->spin;
+    unsigned int input = c->input;
+    int gear = f->gear + 1;
+    float rpm = f->rpm;
+    c->gear = gear;
+    c->rpm = rpm;
+    c->keptRpm = rpm;
+    c->meterRpm = rpm;
+    c->keptGear = gear;
+    c->meterRpmRate = f->rpmRate;
+    c->meterGear = gear;
+    c->brake = (float)((input >> 8) & 7) / 7.0f;
+    c->throttle = (float)((input >> 11) & 7) / 7.0f;
+    c->boostShare = (c->boostLevel - 1.0f) * c->boostFallGain;
+    c->boostShare = c->boostShare < 1.0f ? c->boostShare : 1.0f;
+    c->shiftState = f->shiftState;
+    c->wheelTurn = ph->localVel.z * c->stepTime / c->rearRadius;
+    c->slip[2] = c->slip[3] = c->slip[0] = c->slip[1] = c->wheelSlip[2] = c->wheelSlip[3] =
+        c->wheelSlip[0] = c->wheelSlip[1] = c->slipRatio;
+    for (int i = 0; i < 4; i++) {
+        if (w->wheel[i].contact == 0)
+            c->wheelTravel[i] = 0.0f;
+        else
+            c->wheelTravel[i] = 1.0f - w->wheel[i].travel / w->wheel[i].rest;
+    }
+
+    /* The nitro gauges. */
+    float hold = c->boostHold;
+    float charge = c->boostCharge;
+    int slot = c->boostSlot;
+    if (hold != 0.0f) {
+        c->boostGauge[slot] = hold < 100.0f ? hold : 100.0f;
+    } else {
+        c->boostGauge[slot] = charge < 100.0f ? charge : 100.0f;
+        charge = charge - 100.0f;
+        charge = 0.0f < charge ? charge : 0.0f;
+    }
+    slot = (slot + 1) % 3;
+    c->boostGauge[slot] = charge < 100.0f ? charge : 100.0f;
+    float rest = charge - 100.0f;
+    rest = 0.0f < rest ? rest : 0.0f;
+    slot = (slot + 1) % 3;
+    c->boostGauge[slot] = rest < 100.0f ? rest : 100.0f;
+
+    if (c->replayState != 2) {
+        c->rearBottomed = 0.0f;
+        if (w->wheel[2].travel <= 0.0f && w->wheel[2].contact != 0)
+            c->rearBottomed = 0.5f;
+        if (w->wheel[3].travel <= 0.0f && w->wheel[3].contact != 0)
+            c->rearBottomed += 0.5f;
+        c->boostState = c->nitroState;
+        if (ph->wrongWay == 1) {
+            c->wrongWayFrames++;
+            if (c->ph.computerDriven == 0 && c->wrongWayFrames > 300)
+                c->wrongWay = 1;
+        } else {
+            c->wrongWay = 0;
+            c->wrongWayFrames = 0;
+        }
+    }
+
+    /* The drawn car's position and motion. */
+    Vec3SubInl(&t, &ph->pos, &ph->bodyOffset);
+    c->pos = t;
+    FlipYZ(c->pos);
+    Vec3ScaleSelf(&c->pos, 1000.0f);
+    V4f q;
+    Rot3 r(Angle(-ph->rot.a[0].v.f), ph->rot.a[1], ph->rot.a[2], 4);
+    EulerToQuatDup(&q, &r);
+    c->rot = q;
+    c->vel = c->frameVel;
+    FlipYZ(c->vel);
+    Vec3ScaleSelf(&c->vel, 16.666669845581055f);
+    c->accel = c->frameAccel;
+    FlipYZ(c->accel);
+    Vec3ScaleSelf(&c->accel, 0.2777833640575409f);
+    c->angAccel = c->frameAngAccel;
+    FlipYZ(c->angAccel);
+    c->angVel = c->frameAngVel;
+    FlipYZ(c->angVel);
+    c->speed = ph->speed * 16.666669845581055f;
+    c->wheelHeight[1] = -(w->wheel[0].hub.y + w->wheel[0].travel) * 1000.0f;
+    c->wheelHeight[0] = -(w->wheel[1].hub.y + w->wheel[1].travel) * 1000.0f;
+    c->wheelHeight[3] = -(w->wheel[2].hub.y + w->wheel[2].travel) * 1000.0f;
+    c->wheelHeight[2] = -(w->wheel[3].hub.y + w->wheel[3].travel) * 1000.0f;
+    c->groundClearance = c->pos.y - c->groundY;
+    c->groundClearance = 0.0f < c->groundClearance ? c->groundClearance : 0.0f;
+}
+
+extern "C" void RidgeCarSyncPhysicsRecord(void *cp);
+
+/* @draft 0x0ba4a4 us RidgeCarPlaceAtStart
+   WHAT IT DOES: Builds the car's geometry and puts it on the start grid. Reads the wheelbase,
+   tracks and wheel radii of the car model and the spec's sizes (CarDims), sets the four wheel
+   positions and angles, takes the road position and heading of the start distance and side
+   (+9572, +9576) into the course position state, then builds the physics side in metres: the
+   body offset, the four wheel hubs with their suspension, the hit corners, the spring rates that
+   carry the car's weight at rest and the inertia of a box of the car's size. Sets the car's
+   angles from the ground normal, publishes position and orientation, runs the virtual slots 19
+   (wheel placement) and 21 (course distance), and sets the nitro tuning, from the spec record
+   when its kind is 2, with the rates derived from it. */
+extern "C" void RidgeCarPlaceAtStart(void *cp)
+{
+    RaceCar *c = (RaceCar *)cp;
+    PhysRecord *ph = &c->ph;
+    WheelBlock *w = &c->wheels;
+    V4f t;
+    float xs[4];
+    float ys[4];
+    float zs[4];
+
+    _ZN3Car13CCarBufferPSP13SetupHitStateEv(c);
+    CarDimensions *d = c->dimensions;
+    c->wheelbase = d->wheelbase;
+    c->frontTrack = d->frontTrack;
+    c->rearTrack = d->rearTrack;
+    c->frontRadius = d->frontRadius * 0.001f;
+    c->rearRadius = d->rearRadius * 0.001f;
+    CarDims *s = &c->spec->dims;
+    c->dims.frontRide = s->frontRide;
+    c->dims.rearRide = s->rearRide;
+    c->dims.frontTrackExtra = s->frontTrackExtra;
+    c->dims.rearTrackExtra = s->rearTrackExtra;
+    c->dims.frontShare = s->frontShare;
+    c->dims.length = s->length;
+    c->dims.width = s->width;
+    c->dims.height = s->height;
+    c->dims.centreHeight = s->centreHeight;
+    c->dims.frontValueA = s->frontValueA;
+    c->dims.frontValueB = s->frontValueB;
+    c->dims.rearValueA = s->rearValueA;
+    c->dims.rearValueB = s->rearValueB;
+    c->dims.frontTravel = -s->frontTravel * 0.001f;
+    c->dims.rearTravel = -s->rearTravel * 0.001f;
+    c->dims.frontLift = s->frontLift * 0.001f;
+    c->dims.rearLift = s->rearLift * 0.001f;
+    c->dims.frontRadiusExtra = s->frontRadiusExtra * 0.001f;
+    c->dims.rearRadiusExtra = s->rearRadiusExtra * 0.001f;
+    if (ph->spec->drive & 1)
+        c->follower.driveRadius = c->rearRadius;
+    else
+        c->follower.driveRadius = c->frontRadius;
+
+    /* The wheel positions in the drawn car's axes. */
+    c->frontHeight = c->frontRadius * 1000.0f + c->dims.frontRide;
+    c->rearHeight = c->rearRadius * 1000.0f + c->dims.rearRide;
+    float front = c->frontTrack + c->dims.frontTrackExtra;
+    float rear = c->rearTrack + c->dims.rearTrackExtra;
+    xs[0] = front * 0.5f;
+    xs[1] = -front * 0.5f;
+    xs[2] = rear * 0.5f;
+    xs[3] = -rear * 0.5f;
+    ys[0] = c->frontHeight;
+    ys[1] = c->frontHeight;
+    ys[2] = c->rearHeight;
+    ys[3] = c->rearHeight;
+    float zf = -c->wheelbase * c->dims.frontShare * 0.01f;
+    float zr = c->wheelbase + zf;
+    zs[0] = zf;
+    zs[1] = zf;
+    zs[2] = zr;
+    zs[3] = zr;
+    for (int i = 0; i < 4; i++) {
+        c->wheelPos[i].Set(xs[i], ys[i], zs[i], 1.0f);
+        c->wheelBasePos[i].Set(xs[i], ys[i], zs[i], 1.0f);
+        c->wheelRot[i].Set(Angle(0.0f), Angle(0.0f), Angle(0.0f), 0);
+        c->wheelBaseRot[i].Set(Angle(0.0f), Angle(0.0f), Angle(0.0f), 0);
+    }
+
+    /* The place on the course. */
+    MapMgr *mp = &g_mapManager;
+    char *areas = mp->areas;
+    float dist = CourseAreas8f_0e26dc(areas, c->startDist);
+    float heading = CourseAreas8f_0e2260(areas, (int)dist);
+    float x, y, z;
+    CourseAreas8f_0e2d10(areas, &x, &y, &z, c->startSide, dist);
+    c->pos.Set(x, y, z, 1.0f);
+    V4f v = c->pos;
+    f_0a7118(c->course, v, xs, zs, c->startIndex, heading, dist);
+    CarPhysicsStep(c->course);
+    c->bodyOffset.Set(0.0f, 0.0f, -(zs[2] - c->wheelbase * 0.5f), 1.0f);
+    SetFlipped(t, 0.0f, c->dims.height * c->dims.centreHeight * 0.001f, 0.0f);
+    ph->bodyOffset = t;
+
+    /* The wheel hubs in metres. */
+    SetFlipped(t, c->wheelPos[1].x, c->wheelPos[1].y + c->dims.frontLift * 1000.0f + 100.0f, c->wheelPos[1].z);
+    Vec3ScaleSelf(&t, 0.001f);
+    w->wheel[0].hub = t;
+    SetFlipped(t, c->wheelPos[0].x, c->wheelPos[0].y + c->dims.frontLift * 1000.0f + 100.0f, c->wheelPos[0].z);
+    Vec3ScaleSelf(&t, 0.001f);
+    w->wheel[1].hub = t;
+    SetFlipped(t, c->wheelPos[3].x, c->wheelPos[3].y + c->dims.rearLift * 1000.0f + 100.0f, c->wheelPos[3].z);
+    Vec3ScaleSelf(&t, 0.001f);
+    w->wheel[2].hub = t;
+    SetFlipped(t, c->wheelPos[2].x, c->wheelPos[2].y + c->dims.rearLift * 1000.0f + 100.0f, c->wheelPos[2].z);
+    Vec3ScaleSelf(&t, 0.001f);
+    w->wheel[3].hub = t;
+    for (int i = 0; i < 4; i++) {
+        w->wheel[i].hub.y -= ph->bodyOffset.y;
+        if (i < 2) {
+            w->wheel[i].travel = w->wheel[i].rest = c->dims.frontTravel;
+            w->wheel[i].rest += c->dims.frontLift;
+        } else {
+            w->wheel[i].travel = w->wheel[i].rest = c->dims.rearTravel;
+            w->wheel[i].rest += c->dims.rearLift;
+        }
+        if (i < 2)
+            w->wheel[i].radius = c->frontRadius + c->dims.frontRadiusExtra;
+        else
+            w->wheel[i].radius = c->rearRadius + c->dims.rearRadiusExtra;
+        w->wheel[i].mount.Set(w->wheel[i].hub.x, -ph->bodyOffset.y, w->wheel[i].hub.z, 1.0f);
+        if (Abs(w->wheel[i].mount.x) < 0.1f) {
+            if (w->wheel[i].mount.x < 0.0f)
+                w->wheel[i].mount.x = -1.0f;
+            else
+                w->wheel[i].mount.x = 1.0f;
+        }
+        const HitCorner *corner = &c->hit->corner[i];
+        ph->corner[i].Set(corner->x * 0.001f, w->wheel[i].hub.y, corner->z * 0.001f, 1.0f);
+        Vec3SubSelf(&ph->corner[i], &ph->bodyOffset);
+        w->wheel[i].pos.Set(w->wheel[i].hub.x, w->wheel[i].hub.y + w->wheel[i].travel, w->wheel[i].hub.z, 1.0f);
+    }
+
+    /* The springs that carry the car at rest, and the inertia. */
+    float frontArm = -w->wheel[0].hub.z;
+    float rearArm = w->wheel[2].hub.z;
+    w->wheel[0].spring = ph->mass * rearArm / (frontArm + rearArm) * 9.8f * 0.5f;
+    w->wheel[2].spring = ph->mass * frontArm / (frontArm + rearArm) * 9.8f * 0.5f;
+    w->wheel[0].spring /= c->dims.frontTravel;
+    w->wheel[1].spring = w->wheel[0].spring;
+    w->wheel[2].spring /= c->dims.rearTravel;
+    w->wheel[3].spring = w->wheel[2].spring;
+    w->wheel[0].sink = 0.0f;
+    w->wheel[1].sink = 0.0f;
+    w->wheel[2].sink = 0.0f;
+    w->wheel[3].sink = 0.0f;
+    float share = ph->mass / 12.0f;
+    float length = c->dims.length * 0.001f;
+    float width = c->dims.width * 0.001f;
+    float height = c->dims.height * 0.001f;
+    length *= length;
+    width *= width;
+    height *= height;
+    ph->inertiaX = (length + height) * share;
+    ph->inertiaY = (length + width) * share;
+    ph->inertiaZ = (width + height) * share;
+    ph->ratioX = (ph->inertiaY - ph->inertiaZ) / ph->inertiaX;
+    ph->ratioY = (ph->inertiaZ - ph->inertiaX) / ph->inertiaY;
+    ph->ratioZ = (ph->inertiaX - ph->inertiaY) / ph->inertiaZ;
+
+    /* The angles of the ground, and the drawn car's position. */
+    ph->rot.Set(Angle(0.0f), Angle(0.0f), Angle(0.0f), 4);
+    RidgeCarSyncPhysicsRecord(c);
+    ph->groundNormal = c->groundNormal;
+    FlipYZ(ph->groundNormal);
+    Rot3 tilt(0.0f, 0.0f, 0.0f);
+    tilt.a[0] = Angle(-Atan2Poly(ph->groundNormal.z, -ph->groundNormal.y));
+    float len = sqrtf(ph->groundNormal.y * ph->groundNormal.y + ph->groundNormal.z * ph->groundNormal.z);
+    tilt.a[2] = Angle(Atan2Poly(ph->groundNormal.x, len));
+    ph->rot.a[0] = Angle(-tilt.a[0].v.f);
+    ph->rot.a[2] = Angle(-tilt.a[2].v.f);
+    Vec3SubInl(&v, &ph->pos, &ph->bodyOffset);
+    c->pos = v;
+    FlipYZ(c->pos);
+    Vec3ScaleSelf(&c->pos, 1000.0f);
+    V4f q;
+    Rot3 r(Angle(-ph->rot.a[0].v.f), ph->rot.a[1], ph->rot.a[2], 4);
+    EulerToQuatDup(&q, &r);
+    c->rot = q;
+    typedef void (*VFn)(void *);
+    (*(VFn *)(c->vptr + 76))(c);
+    (*(VFn *)(c->vptr + 84))(c);
+
+    /* The nitro. */
+    c->groundDrop = 0.0f;
+    w->drive = ph->spec->drive;
+    w->driveState = 0;
+    c->nitro.riseFrames = 50;
+    c->nitro.holdFrames = 300;
+    ph->yawRate = 0.0f;
+    ph->slideLimit = 16.0f;
+    c->nitro.startLevel = 1.0499999523162842f;
+    c->nitro.peakLevel = 1.2f;
+    c->nitro.chargeRate = 0.1f;
+    c->nitro.highSpeed = 55.555599212646484f;
+    c->nitro.lowSpeed = 33.33335876464844f;
+    c->nitro.gripFloor = 0.2f;
+    c->nitro.startCharge = 0.0f;
+    if (c->spec->kind == 2) {
+        NitroTune *tune = &c->spec->nitro;
+        c->nitro.startLevel = tune->startLevel;
+        c->nitro.riseFrames = tune->riseFrames;
+        c->nitro.peakLevel = tune->peakLevel;
+        c->nitro.holdFrames = tune->holdFrames;
+        c->nitro.startCharge = tune->startCharge;
+        c->nitro.chargeRate = tune->chargeRate;
+        c->nitro.highSpeed = tune->highSpeed * 0.2777779996395111f;
+        c->nitro.lowSpeed = tune->lowSpeed * 0.2777779996395111f;
+        c->nitro.gripFloor = tune->gripFloor;
+    }
+    c->boostCharge = c->nitro.startCharge;
+    c->boostRiseStep = (c->nitro.peakLevel - c->nitro.startLevel) / (float)c->nitro.riseFrames;
+    c->boostFallGain = 1.0f / (c->nitro.peakLevel - 1.0f);
+    c->boostHoldStep = 100.0f / (float)c->nitro.holdFrames;
+    c->gripSpeedGain = 1.0f / (c->nitro.highSpeed - c->nitro.lowSpeed);
+    _ZN5Mat3411SetIdentityEv(&ph->matA);
+    _ZN5Mat3411SetIdentityEv(&ph->matBody);
+    _ZN5Mat3411SetIdentityEv(&ph->matGround);
+    _ZN5Mat3411SetIdentityEv(&ph->matB);
+    _ZN5Mat3411SetIdentityEv(&ph->matC);
+    _ZN6Mat43p11SetIdentityEv(&ph->body);
+}
 
 /* @implements 0x0bb154 us RidgeCarSyncPhysicsRecord
    WHAT IT DOES: Builds a vector from the car's words at +144, +148 and +152 (the last two
