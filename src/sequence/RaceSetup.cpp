@@ -416,6 +416,19 @@ struct GhostData {
     ~GhostData() { _ZN17CPlayerInputProxyD1Ev(this); }
     void f_037d30(int a, int b);
 };
+
+/* The number of bytes recorded in one channel of a ghost record. */
+static inline int ChannelSize(GhostData *g, int i)
+{
+    return g->track.f_044608(i);
+}
+
+/* The next recorded byte of one channel of a ghost record. */
+static inline int NextByte(GhostData *g, int i)
+{
+    return g->track.f_044644(i);
+}
+
 extern GhostData g_playerInputRecord;
 extern GhostData g_ghostInputRecord;
 
@@ -1175,18 +1188,6 @@ struct NamedRow {
     const char *name;
     int row;
 };
-
-/* The number of bytes recorded in one channel of a ghost record. */
-static inline int ChannelSize(GhostData *g, int i)
-{
-    return g->track.f_044608(i);
-}
-
-/* The next recorded byte of one channel of a ghost record. */
-static inline int NextByte(GhostData *g, int i)
-{
-    return g->track.f_044644(i);
-}
 
 /* @draft 0x016348 us SaveRaceSetupAndGhosts
    WHAT IT DOES: Saves the race setup and the two ghost records into the given buffer: a zero
