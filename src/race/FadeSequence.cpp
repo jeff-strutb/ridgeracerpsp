@@ -83,6 +83,15 @@ void CFadeSequence::f_0ff7f0()
     f_0ffc40();
 }
 
+/* The tint once the fade in has ended. */
+static inline void HoldTint()
+{
+    g_fadeLevel = 150;
+    g_fadeInset = 7;
+    g_fadeGrey = 37;
+    g_fadeCentreAlpha = 0;
+}
+
 /* @draft 0x0ff81c us f_0ff81c
    REMAINING DIFFERENCE: retail tests the states in order 0, 1, 2, 3 and places the bodies in
    the order fade step, 3, 2, 1, 0; this switch dispatches as a tree and keeps case 0 early.
@@ -102,44 +111,37 @@ int CFadeSequence::f_0ff81c(int a, int b)
             m0 = 0;
         }
     }
-    switch (st) {
-    case 0:
-        if (!D_1d5a88[0])
-            return b;
+    if (st != 0) {
+        if (st == 1) {
+            if (!m20) {
+                if (m0 >= 30)
+                    m20 = 1;
+                float t = (float)m0 / 30.0f;
+                g_fadeInset = 7;
+                g_fadeGrey = 37;
+                g_fadeLevel = (int)((1.0f - t) * 145.0f + t * 150.0f);
+                g_fadeCentreAlpha = (int)((1.0f - t) * 110.0f + t * 0.0f);
+            } else {
+                HoldTint();
+            }
+        } else if (st == 2) {
+            HoldTint();
+        } else if (st == 3) {
+            g_fadeCentreAlpha = (int)(m16 * 0.0f);
+            g_fadeInset = (int)(m16 * 7.0f);
+            g_fadeLevel = (int)(m16 * 150.0f);
+            g_fadeGrey = 37;
+        }
+        b = f_100bc4(b);
+        m0++;
+    } else if (D_1d5a88[0]) {
         if (m12 < 1.0f) {
             b = f_0e9ebc(b);
             m12 += 0.0033333334f;
         } else {
             b = f_0e9f0c(b);
         }
-        return b;
-    case 1:
-        if (!m20) {
-            if (m0 >= 30)
-                m20 = 1;
-            float t = (float)m0 / 30.0f;
-            g_fadeInset = 7;
-            g_fadeGrey = 37;
-            float u = 1.0f - t;
-            g_fadeCentreAlpha = (int)(u * 110.0f + t * 0.0f);
-            g_fadeLevel = (int)(u * 145.0f + t * 150.0f);
-            break;
-        }
-    case 2:
-        g_fadeLevel = 150;
-        g_fadeInset = 7;
-        g_fadeGrey = 37;
-        g_fadeCentreAlpha = 0;
-        break;
-    case 3:
-        g_fadeCentreAlpha = (int)(m16 * 0.0f);
-        g_fadeInset = (int)(m16 * 7.0f);
-        g_fadeLevel = (int)(m16 * 150.0f);
-        g_fadeGrey = 37;
-        break;
     }
-    b = f_100bc4(b);
-    m0++;
     return b;
 }
 
