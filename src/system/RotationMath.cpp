@@ -267,13 +267,12 @@ Vec4a *Vec4MulMat34InPlace(Vec4a *v, const Mat34 *m)
    Remaining difference: retail is the transpose of the earlier draft (m[0][1] = xy + wz etc.; fixed, 58 -> 17 words); left: z and w swap registers ($f9/$f8) in global-alloc (z 5 refs/25 insns, w 6/29), and sched2 orders the off-diagonal adds after that. */
 void QuatToMat33(Mat33 *m, const Quat *q)
 {
-    float x = q->v[0], y = q->v[1], z = q->v[2], w = q->v[3];
-    float n = x * x + y * y + z * z + w * w;
+    float n = q->v[0] * q->v[0] + q->v[1] * q->v[1] + q->v[2] * q->v[2] + q->v[3] * q->v[3];
     float s = fabsf(n) > 1.1920929e-07f ? 2.0f / n : 0.0f;
-    float xs = x * s, ys = y * s, zs = z * s;
-    float xx = x * xs, yy = y * ys, zz = z * zs;
-    float xy = x * ys, xz = x * zs, yz = y * zs;
-    float wx = w * xs, wy = w * ys, wz = w * zs;
+    float xs = q->v[0] * s, ys = q->v[1] * s, zs = q->v[2] * s;
+    float wx = q->v[3] * xs, wy = q->v[3] * ys, wz = q->v[3] * zs;
+    float xx = q->v[0] * xs, xy = q->v[0] * ys, xz = q->v[0] * zs;
+    float yy = q->v[1] * ys, yz = q->v[1] * zs, zz = q->v[2] * zs;
     m->m[0][0] = 1.0f - (yy + zz);
     m->m[1][0] = xy - wz;
     m->m[2][0] = xz + wy;
@@ -294,9 +293,9 @@ void QuatToMat33Dup(Mat33 *m, const Quat *q)
     float n = x * x + y * y + z * z + w * w;
     float s = fabsf(n) > 1.1920929e-07f ? 2.0f / n : 0.0f;
     float xs = x * s, ys = y * s, zs = z * s;
-    float xx = x * xs, yy = y * ys, zz = z * zs;
-    float xy = x * ys, xz = x * zs, yz = y * zs;
     float wx = w * xs, wy = w * ys, wz = w * zs;
+    float xx = x * xs, xy = x * ys, xz = x * zs;
+    float yy = y * ys, yz = y * zs, zz = z * zs;
     m->m[0][0] = 1.0f - (yy + zz);
     m->m[1][0] = xy - wz;
     m->m[2][0] = xz + wy;
@@ -313,13 +312,12 @@ void QuatToMat33Dup(Mat33 *m, const Quat *q)
    Remaining difference: retail is the transpose of the earlier draft (m[0][1] = xy + wz etc.; fixed, 58 -> 17 words); left: z and w swap registers ($f9/$f8) in global-alloc (z 5 refs/25 insns, w 6/29), and sched2 orders the off-diagonal adds after that. */
 void QuatToMat34(Mat34 *m, const Quat *q)
 {
-    float x = q->v[0], y = q->v[1], z = q->v[2], w = q->v[3];
-    float n = x * x + y * y + z * z + w * w;
+    float n = q->v[0] * q->v[0] + q->v[1] * q->v[1] + q->v[2] * q->v[2] + q->v[3] * q->v[3];
     float s = fabsf(n) > 1.1920929e-07f ? 2.0f / n : 0.0f;
-    float xs = x * s, ys = y * s, zs = z * s;
-    float xx = x * xs, yy = y * ys, zz = z * zs;
-    float xy = x * ys, xz = x * zs, yz = y * zs;
-    float wx = w * xs, wy = w * ys, wz = w * zs;
+    float xs = q->v[0] * s, ys = q->v[1] * s, zs = q->v[2] * s;
+    float wx = q->v[3] * xs, wy = q->v[3] * ys, wz = q->v[3] * zs;
+    float xx = q->v[0] * xs, xy = q->v[0] * ys, xz = q->v[0] * zs;
+    float yy = q->v[1] * ys, yz = q->v[1] * zs, zz = q->v[2] * zs;
     m->m[0][0] = 1.0f - (yy + zz);
     m->m[1][0] = xy - wz;
     m->m[2][0] = xz + wy;
@@ -340,9 +338,9 @@ void QuatToMat34Dup(Mat34 *m, const Quat *q)
     float n = x * x + y * y + z * z + w * w;
     float s = fabsf(n) > 1.1920929e-07f ? 2.0f / n : 0.0f;
     float xs = x * s, ys = y * s, zs = z * s;
-    float xx = x * xs, yy = y * ys, zz = z * zs;
-    float xy = x * ys, xz = x * zs, yz = y * zs;
     float wx = w * xs, wy = w * ys, wz = w * zs;
+    float xx = x * xs, xy = x * ys, xz = x * zs;
+    float yy = y * ys, yz = y * zs, zz = z * zs;
     m->m[0][0] = 1.0f - (yy + zz);
     m->m[1][0] = xy - wz;
     m->m[2][0] = xz + wy;
@@ -638,14 +636,14 @@ extern const float kEulerToQuatHalf, kEulerToQuatDupHalf;
    Remaining difference: 8 of 37 words: local-alloc ties h to the dying constant (operand 1 of the mult; the angle is a subreg of a, not tieable), so the angle is reloaded into $f0 and mtc1 is scheduled early; retail ties h to the angle ($f20, mtc1 after the $f20 save). `float x = *(float *)&a; h = x * D` (the fix that matched QuatSlerpAngle) gives 9 words: x is not tied to h either (x in $f0, constant in $f1). */
 void AxisAngleToQuat(Quat *d, const Vec3 *ax, int a)
 {
-    float h = kEulerToQuatHalf * *(float *)&a;
-    float h1 = h;
+    float x = *(float *)&a;
+    float h1 = x * kEulerToQuatHalf;
     WrapAngleSplitTurn(&h1);
     float s = SinPolyHalfTurn(h1);
-    float h2 = h;
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
+    float h2 = x * kEulerToQuatHalf;
     WrapAngleSplitTurn(&h2);
     d->v[3] = cosf(h2);
 }
@@ -655,14 +653,13 @@ void AxisAngleToQuat(Quat *d, const Vec3 *ax, int a)
    Remaining difference: 8 of 37 words: local-alloc ties h to the dying constant (operand 1 of the mult; the angle is a subreg of a, not tieable), so the angle is reloaded into $f0 and mtc1 is scheduled early; retail ties h to the angle ($f20, mtc1 after the $f20 save). `float x = *(float *)&a; h = x * D` (the fix that matched QuatSlerpAngle) gives 9 words: x is not tied to h either (x in $f0, constant in $f1). */
 void AxisAngleToQuatDup(Quat *d, const Vec3 *ax, int a)
 {
-    float h = kEulerToQuatDupHalf * *(float *)&a;
-    float h1 = h;
+    float h1 = *(float *)&a * kEulerToQuatDupHalf;
     WrapAngleSplitTurn(&h1);
     float s = SinPolyHalfTurn(h1);
-    float h2 = h;
     d->v[0] = ax->v[0] * s;
     d->v[1] = ax->v[1] * s;
     d->v[2] = ax->v[2] * s;
+    float h2 = *(float *)&a * kEulerToQuatDupHalf;
     WrapAngleSplitTurn(&h2);
     d->v[3] = cosf(h2);
 }
@@ -1407,23 +1404,25 @@ Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
 /* @draft 0x09c720 us QuatRotateVector
    WHAT IT DOES: Rotates the vector b by the quaternion q: multiplies q by (b, 1), then by the inverse of q, and returns the vector part with w = 1.
    Remaining difference: retail keeps its locals in four slots (the argument copy and the final vector copy share one) and this source uses five; retail also holds &t1 (sp+32) and &inv (sp+48) in s2/s1 and q in s3 (frame 112). Pointer locals for t1 and inv set before the first call (with *pi = c_qinv(q)) give 276 bytes: worse. */
+Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 Quat2 QuatRotateVector(const Quat2 *q, const Vec3b *b)
 {
-    Quat2 t1;
-    {
-        Quat2 v(b->v[0], b->v[1], b->v[2], kQuatRotateVectorW);
-        Quat2 bc;
-        bc = v;
-        c_qmul(&t1, q, bc);
-    }
-    Quat2 inv = c_qinv(q);
-    Vec3b res;
-    {
-        Quat2 r;
-        c_qmul(&r, &t1, inv);
-        res = *(Vec3b *)&r;
-    }
+    Quat2 p;
+    Quat2 v(b->v[0], b->v[1], b->v[2], kQuatRotateVectorW);
+    p = v;
+    Quat2 product;
+    Quat2 &t1 = product;
+    QuatSetProduct(&t1, q, p);
+    const Quat2 &inv = c_qinv(q);
+    QuatSetProduct(&v, &t1, inv);
+    Vec3b &res = *(Vec3b *)&p;
+    res = *(Vec3b *)&v;
     return Quat2(res.v[0], res.v[1], res.v[2], kQuatRotateVectorW);
+}
+
+inline float QuatDot(const Quat2 &a, const Quat2 &b)
+{
+    return a.v[0] * b.v[0] + a.v[1] * b.v[1] + a.v[2] * b.v[2] + a.v[3] * b.v[3];
 }
 
 /* @draft 0x09c810 us QuatLerp
@@ -1431,7 +1430,7 @@ Quat2 QuatRotateVector(const Quat2 *q, const Vec3b *b)
    Remaining difference: 16 words: register choice in the dot product (retail loads b[0], b[1] into $f2, $f1; ours the reverse). */
 Quat2 *QuatLerp(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 {
-    float dot = a->v[0] * b->v[0] + a->v[1] * b->v[1] + a->v[2] * b->v[2] + a->v[3] * b->v[3];
+    float dot = QuatDot(*a, *b);
     float u = kQuatLerpOne - t;
     float x = u * a->v[0], y = u * a->v[1], z = u * a->v[2], w = u * a->v[3];
     if (dot < 0.0f)
@@ -1447,7 +1446,10 @@ Quat2 *QuatLerp(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
    Remaining difference: 16 words, the same as QuatLerp: register choice in the dot product (retail loads b[0], b[1] into $f2, $f1; ours the reverse). */
 Quat2 *QuatLerpLongArc(Quat2 *d, const Quat2 *a, const Quat2 *b, float t)
 {
-    float dot = a->v[0] * b->v[0] + a->v[1] * b->v[1] + a->v[2] * b->v[2] + a->v[3] * b->v[3];
+    float dot = a->v[0] * b->v[0];
+    dot += a->v[1] * b->v[1];
+    dot += a->v[2] * b->v[2];
+    dot += a->v[3] * b->v[3];
     float u = kQuatLerpLongArcOne - t;
     float x = u * a->v[0], y = u * a->v[1], z = u * a->v[2], w = u * a->v[3];
     if (dot >= 0.0f)
