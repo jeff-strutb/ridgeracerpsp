@@ -294,19 +294,51 @@ void CCamEye3::Reset()
     CCamProto::Reset();
 }
 
+/* Clears the four words at v. */
+static inline void ce301_Clear(float *v)
+{
+    v[0] = 0;
+    v[1] = 0;
+    v[2] = 0;
+    v[3] = 0;
+}
+
+/* x held within lim either side of zero. */
+static inline float ce301_Within(float x, float lim)
+{
+    if (x > lim)
+        x = lim;
+    else if (x < -lim)
+        x = -lim;
+    return x;
+}
+
+/* The road under the car (car +2128): the turned frame's up direction is at +64. */
+struct ce301_Road {
+    char p0[64];
+    Vec4 up;
+};
+
+/* Puts the eye and the look angles on a view. */
+static inline void ce301_Look(E3View *v, const Rot4 &at, const Vec4 &eye)
+{
+    v->angleX = at.r[0].a.i;
+    v->angleY = at.r[1].a.f;
+    v->angleZ = at.r[2].a.f;
+    v->x = eye.x;
+    v->y = eye.y;
+    v->z = eye.z;
+}
+
 /* @draft 0x0c4c20 us _ZN7CamCtrl8CCamEye39PlaceEyesEv
-   DRAFT: the second half (motion set up, car position, clears) matches; the offset and eyePos
-   arithmetic is scheduled differently (retail computes the length only after the push clear
-   and keeps the car pointer in v1).
    WHAT IT DOES: Sets the camera up behind the car: its offset from the car (raised by the
    car's two heights and pushed back), the eye at the car plus that offset, the offset's
    length and angle, the car's position, and the remaining state cleared, with a lens angle
    of a quarter turn.
-   Cycle 2026-11-16 (diff only, no edit): Zero() stores float 0s, yet retail reloads ofs.x/y/z
-   for the length after the push clear (stores kept in x, w, y, z order) while here cse reuses the
-   early ofs.x load ($f4) across them and sched2 reorders the clears: retail could not prove push and
-   ofs disjoint. Same symptom as CarBuffer 0x0ed314/0x0ecc4c; which MEM attribute differs is not
-   settled, nothing tried. */
+   HOW: the push is cleared through a float pointer, x, y, z then w, so the offset is read again
+   from memory for its length.
+   WAITS: no
+   entry: this; exit: the camera's state set from the car */
 void CCamEye3::PlaceEyes()
 {
     E3Car *c = Car();
@@ -314,7 +346,7 @@ void CCamEye3::PlaceEyes()
     ofs.y += c->m7708 + c->m7744;
     ofs.z += c->m7748;
     lastEye = eyePos = Point(c->pos, ofs);
-    push.Zero();
+    ce301_Clear(&push.x);
     dist = ofs.Length();
     ang = Atan2Poly(ofs.y, ofs.z);
     m756 = Atan2Poly(ofs.y, ofs.z);
@@ -336,19 +368,20 @@ void CCamEye3::PlaceEyes()
 }
 
 /* @draft 0x0c4df4 us _ZN7CamCtrl8CCamEye34StepEv
-   DRAFT: whole-function hand transcription, 2292 vs 2300 bytes. One cycle: declaring d and q
-   before e gives retail's frame (r 0, d 16, q 32, e 48, up 64, t 80) -- kept. Remaining
-   difference from the first word: retail keeps 0.0 in $f20 for the whole entry (mtc1 zero, the
-   Rad() loop stores swc1 $f20, the m720 and k clamps compare against it, and acc is loaded from
-   d.x into the same register); here the loop stores sw zero and acc's d.x load is a separate
-   pseudo, so allocation and scheduling diverge from +0x4 on. Not yet checked: the 0.0 shape
-   (a float zero local shared by the Rad ctor and the clamps), eye/push add order.
    WHAT IT DOES: The per frame update. Takes the car's heading, eases the camera's sway terms
    toward the car's speed scaled values and its roll, raises the followed point to half way to
    the car's wheel height (eased by a sine), swings the pitch toward the car's slope (holding a
    direction once it starts to move), places the eye at the rotated offset behind the car kept
    300 above the ground, pushes it out of walls (else lets the push decay), and sets the angles
-   the view looks along. */
+   the view looks along.
+   HOW: the roll's step is held within one limit either side (retail negates it at run time and
+   has no negative constant for it); the turn added to the heading starts as the cleared
+   offset's x, read before the first clamp. The wheel loop keeps the last wheel only, as retail
+   does.
+   REMAINING DIFFERENCE: retail holds a float zero from entry through the angles' clearing loop
+   to the first clamp; no source for it was found.
+   WAITS: no
+   entry: this; exit: look, eyePos, lastEye, push and the eased terms updated */
 void CCamEye3::Step()
 {
     Rot4 r(0, 0, 0);
@@ -364,9 +397,9 @@ void CCamEye3::Step()
     d.z = 0;
     d.w = 1.0f;
     m720 -= 0.008f;
+    float turn = d.x;
     if (m720 < 0)
         m720 = 0;
-    float acc = d.x;
     float k = Vec3LengthInl(&c->body.m864) - 1.944446f;
     if (k < 0)
         k = 0;
@@ -382,22 +415,17 @@ void CCamEye3::Step()
     m724 += (sp * -37.5f - m724) * 0.12f;
     m728 += (sp * -0.01308997f - m728) * 0.12f;
     m732 += (sp * -0.017453292f - m732) * 0.2f;
-    acc += m728;
-    acc += m732;
+    turn += m728;
+    turn += m732;
     float roll = b->m1136;
     if (roll > 1.5707964f)
         roll = 3.1415927f - roll;
     else if (roll < -1.5707964f)
         roll = -3.1415927f - roll;
     roll *= k;
-    float dr = roll - m744;
-    if (dr > 0.15707964f)
-        dr = 0.15707964f;
-    else if (dr < -0.15707964f)
-        dr = -0.15707964f;
-    m744 = dr + m744;
-    acc += m744 * 0.25f;
-    r.r[1].Add(acc);
+    m744 = ce301_Within(roll - m744, 0.15707964f) + m744;
+    turn += m744 * 0.25f;
+    r.r[1].Add(turn);
     Rotate2D(r.r[1].a, &d.z, &d.x);
 
     float w;
@@ -429,9 +457,8 @@ void CCamEye3::Step()
     if (b->m1036 >= 2)
         m680 = -1;
     else {
-        q = *(const Vec4 *)((const char *)&Car()->m2128 + 64);
-        Rad n(-r.r[1].a.f);
-        Rotate2D(n.a, &q.z, &q.x);
+        q = ((const ce301_Road *)&Car()->m2128)->up;
+        Rotate2D(Rad(-r.r[1].a.f).a, &q.z, &q.x);
         float a = Atan2Poly(q.z, q.y);
         float f;
         if (a > 0)
@@ -462,8 +489,7 @@ void CCamEye3::Step()
     }
 
     eyePos = ofs;
-    Rad p(eyePitch);
-    Rotate2D(p.a, &eyePos.y, &eyePos.z);
+    Rotate2D(Rad(eyePitch).a, &eyePos.y, &eyePos.z);
     float y = eyePos.y;
     Rotate2D(r.r[1].a, &eyePos.z, &eyePos.x);
     eyePos.Add(carPos);
@@ -474,8 +500,7 @@ void CCamEye3::Step()
             s = 1.0f;
         eyePitch = -(FastAsinTable(s) - ang);
         eyePos = ofs;
-        Rad p2(eyePitch);
-        Rotate2D(p2.a, &eyePos.y, &eyePos.z);
+        Rotate2D(Rad(eyePitch).a, &eyePos.y, &eyePos.z);
         Rotate2D(r.r[1].a, &eyePos.z, &eyePos.x);
         eyePos.Add(carPos);
     }

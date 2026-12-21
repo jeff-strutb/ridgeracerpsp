@@ -217,16 +217,49 @@ void CCamEye1::Reset()
     CCamProto::Reset();
 }
 
+/* Rotation angles with their axis order. */
+struct ce101_Euler {
+    Rad r[3];
+    int order;
+    ce101_Euler(float x, float y, float z)
+    {
+        r[0] = Rad(x);
+        r[1] = Rad(y);
+        r[2] = Rad(z);
+        order = 0;
+    }
+};
+
+/* The followed car's position, as the car keeps it (a type of its own, not the camera's Vec4). */
+struct ce101_Pos {
+    float x, y, z, w;
+};
+struct ce101_Car {
+    char p0[144];
+    ce101_Pos pos;
+};
+static inline ce101_Car *ce101_Followed(int car)
+{
+    return (ce101_Car *)car;
+}
+
+/* Makes v the point x, y, z. */
+static inline void ce101_SetPoint(Vec4 &v, float x, float y, float z)
+{
+    v.x = x;
+    v.y = y;
+    v.z = z;
+    v.w = 1.0f;
+}
+
 /* @draft 0x0c4498 us _ZN7CamCtrl8CCamEye15StartEPi
-   DRAFT: 12 words. The view stores match; retail schedules the height product before the
-   w and z stores (constants loaded 0.9, 1, -100), here the 1.0 store goes first. All store
-   orders, a reference, a pointer, an inline Set and reloading the car were tried.
-   Cycle 2026-11-16: the .rodata.cst4 pool follows source order and retail's is 300, 0.9, -100, 1.0,
-   so z is written before w (13 -> 12 words, pool now equal). Left: sched2 issues the 1.0 load and
-   w store ahead of the 0.9 load and multiply; retail the multiply first.
    WHAT IT DOES: Starts the camera: marks its view (and clears the previous camera's mark),
-   sets a far distance of 300, and puts the eye's offset on the car (0.9 of its height up,
-   100 forward) and takes a copy of it. */
+   sets a near distance of 300, puts the eye's offset on the car (0.9 of its height up, 100
+   forward) and takes a copy of it.
+   HOW: the offset is set as a point, coordinates first and w = 1 last (the constant pool holds
+   300, 0.9, -100, 1), then read back from the car through a local.
+   WAITS: no
+   entry: this, arg unused; exit: ofs and the car's eyeOffset set */
 void CCamEye1::Start(int *arg)
 {
     E1View *v = View();
@@ -239,126 +272,116 @@ void CCamEye1::Start(int *arg)
         o->cameraMode = 0;
     v->nearDistance = 300.0f;
     E1Car *c = Car();
-    Vec4 &e = c->eyeOffset;
-    e.x = 0;
-    e.y = c->bodyHeight * 0.9f;
-    e.z = -100.0f;
-    e.w = 1.0f;
+    ce101_SetPoint(c->eyeOffset, 0.0f, c->bodyHeight * 0.9f, -100.0f);
     Vec4 t = Car()->eyeOffset;
     ofs = t;
 }
 
 /* @draft 0x0c453c us _ZN7CamCtrl8CCamEye111ApplyToViewEv
-   DRAFT: all the logic and the call sequence are in retail's order, and the stack frame
-   layout (rot 0, the two points 16 and 32, the transform result 48, the up vector 64, the
-   matrices 80/128/176, the angles 224, three eye copies 240) matches; 347/406 words differ,
-   size 1624 vs 1608. What differs: (1) retail keeps one float zero in $f20 for the up
-   vector's x and z (mtc1 zero + swc1 at the two stores); here, after the three Rad
-   constructions, cse folds them to sw $0 (tried the Vec4 constructor, a chain, an inline
-   Set, a zero helper; 2026-11-16 also `float z = 0.0f;` first, used for rot and u's x and z:
-   no change at all, cse still folds it to sw $0 -- retail's mtc1 zero,$f20 sits between the
-   first and second Rad calls); (2) retail defines the address of the product matrix (sp+128) after
-   the first transform call so it shares the register of the result pointer (sp+48), seven
-   saved registers; here it is hoisted before that call and an eighth (s7) is needed;
-   (3) the height clamp: retail stores the clamped y in a branch-likely delay slot and
-   reloads it, here a mov.s copy follows the store and a plain branch is used.
    WHAT IT DOES: Puts the camera on its view: the eye is the car's offset point and the look
    angles come from the car's orientation turned a fixed angle about one axis, nudged by the
-   second parameter block and wrapped; the lens is 55 degrees halved and its scale, the
-   car's setting, speed and position and the lens span are copied, and the eye is held at or
-   above a height taken from the car's four heights. If a previous view exists, it is set up
-   as the mirror of this one (look angles negated, eye raised by the screen's offset) with
-   the screen's lens, aspect, far distance and clip rectangle. */
+   second parameter block and wrapped; the eye is held at or above the mean height of the four
+   wheels plus 300. The lens is 55 degrees, halved, with its scale; the car's laps, course
+   distance and the lens span are copied. If a previous view exists, it is set up as the mirror
+   of this one (roll negated, turned half a turn, eye raised by the screen's offset) with the
+   screen's lens, aspect, distances and clip rectangle.
+   HOW: the zero of the up vector and the lowest height are one variable (one register at retail,
+   kept across the calls). The mirror is an int test, so its body lies after the epilogue; every
+   value of the mirror, its lens scale included, goes to the previous view.
+   WAITS: no
+   entry: this; exit: the view of param, and the previous view if there is one, filled in */
 void CCamEye1::ApplyToView()
 {
-    Rot rot(0, 0, 0);
+    ce101_Euler rot(0, 0, 0);
     Vec4 v1, v2, t;
+    float lowest = 0.0f;
     QuatRotateVector(&t, &Car()->q, &ofs);
     v1 = t;
-    Vec4 u(0.0f, 1000.0f, 0.0f, 1.0f);
+    Vec4 u(lowest, 1000.0f, lowest, 1.0f);
     QuatRotateVector(&t, &Car()->q, &u);
     v2 = t;
-    v1.x += Car()->pos.x;
-    v1.y += Car()->pos.y;
-    v1.z += Car()->pos.z;
-    v2.x += Car()->pos.x;
-    v2.y += Car()->pos.y;
-    v2.z += Car()->pos.z;
+    v1.x += ce101_Followed(param.v[2])->pos.x;
+    v1.y += ce101_Followed(param.v[2])->pos.y;
+    v1.z += ce101_Followed(param.v[2])->pos.z;
+    v2.x += ce101_Followed(param.v[2])->pos.x;
+    v2.y += ce101_Followed(param.v[2])->pos.y;
+    v2.z += ce101_Followed(param.v[2])->pos.z;
     M34 m;
     _ZN5Mat3411SetIdentityEv(&m);
-    Angle ang;
-    ang.f = 0.017444444f;
-    WrapAngleSplitTurn(&ang);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, ang, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.017444444f).a, 1, 2);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
-    *(Vec4 *)&rot = out;
-    E1Aux *a = (E1Aux *)aux;
-    rot.r[2].a.f += a->m20 * 1.5f * 9.5873e-05f * 1.5f;
+    rot = *(ce101_Euler *)&out;
+    rot.r[2].a.f += ((E1Aux *)aux)->m20 * 1.5f * 9.5873e-05f * 1.5f;
     WrapAngleSplitTurn(&rot.r[2].a);
-    rot.r[0].a.f += a->m36 * 0.00026844439f * 1.75f;
+    rot.r[0].a.f += ((E1Aux *)aux)->m36 * 0.00026844439f * 1.75f;
     WrapAngleSplitTurn(&rot.r[0].a);
     E1View *v = View();
     v->angleX = rot.r[0].a.f;
     v->angleY = rot.r[1].a.f;
     v->angleZ = rot.r[2].a.f;
-    float h = 0;
+    float sum = 0.0f;
     for (int i = 0; i < 4; i++)
-        h += Car()->wheelHeight[i];
-    float lim = h * 0.25f + 300.0f;
-    if (v1.y < lim)
-        v1.y = lim;
+        sum += Car()->wheelHeight[i];
+    lowest = sum * 0.25f;
+    lowest += 300.0f;
+    if (v1.y < lowest)
+        v1.y = lowest;
     SetEye(v, v1);
-    float half = 0.5f;
     float lens = 0.9599311f;
+    float half = 0.5f;
     lens *= half;
     v->halfFov = lens;
     v->lensScale = 1.0f / TanRational(lens);
-    v = View();
+    E1View *w = View();
     E1Car *c = Car();
-    E1View *p = Prev();
-    v->lapsDone = c->lapsDone;
-    v->coursePos = c->courseDistance;
-    v->eyeKept = v->eye;
-    v->fov = v->halfFov + v->halfFov;
-    v->followDistance = c->courseDistance;
-    if (p) {
+    int prev = param.v[1];
+    w->lapsDone = c->lapsDone;
+    w->coursePos = c->courseDistance;
+    w->eyeKept = w->eye;
+    w->fov = w->halfFov + w->halfFov;
+    w->followDistance = c->courseDistance;
+    if (prev) {
+        E1View *p = (E1View *)prev;
         E1Screen *g = &D_23fefc;
-        p->angleZ = -v->angleZ;
-        p->angleY = v->angleY + 3.14159f;
-        p->angleX = g->m24 / 180.0f * 3.14159f - v->angleX;
-        Vec4 a = v->eye;
-        Vec4 b = v->eye;
-        b.y += g->m40 * 1000.0f;
-        Vec4 d = v->eye;
+        p->angleX = g->m24 / 180.0f * 3.14159f - w->angleX;
+        p->angleY = w->angleY + 3.14159f;
+        p->angleZ = -w->angleZ;
+        float lift = g->m40 * 1000.0f;
+        Vec4 a = w->eye;
+        Vec4 b = w->eye;
+        float y = b.y + lift;
+        Vec4 d = w->eye;
         p->eye.x = a.x;
-        p->eye.y = b.y;
+        p->eye.y = y;
         p->eye.z = d.z;
         p->halfFov = lens;
         p->lensScale = 1.0f / TanRational(lens);
-        p = Prev();
-        p->lapsDone = Car()->lapsDone;
-        p->coursePos = Car()->courseDistance;
-        p->followDistance = Car()->courseDistance;
-        d = p->eye;
-        p->eyeKept = d;
-        p->aspect = (float)g->m12 / (float)g->m16 * g->m44;
-        p->nearDistance = g->m28 * 1000.0f;
-        p->farDistance = g->m32 * 1000.0f;
-        float l2 = g->m36 / 180.0f * 3.14159f * half;
-        p->halfFov = l2;
-        float s = 1.0f / TanRational(l2);
-        p = Prev();
-        p->width = -g->m12 * p->m500;
-        p->screenX = 2048;
-        p->screenY = g->m20 + g->m16 / 2 + 1912;
-        p->height = g->m16;
-        View()->lensScale = s;
-        p->m532 = (float)(g->m16 / 2 + 5);
-        p->halfWidth = (float)-g->m12 * half;
-        p->halfHeight = (float)g->m16 * half;
-        p->m528 = (float)(g->m12 / 2 + 5);
+        c = Car();
+        E1View *q = Prev();
+        q->lapsDone = c->lapsDone;
+        q->coursePos = c->courseDistance;
+        q->followDistance = c->courseDistance;
+        d = q->eye;
+        q->eyeKept = d;
+        q->aspect = (float)g->m12 / (float)g->m16 * g->m44;
+        q->nearDistance = g->m28 * 1000.0f;
+        q->farDistance = g->m32 * 1000.0f;
+        q->halfFov = g->m36 / 180.0f * 3.14159f * half;
+        q->lensScale = 1.0f / TanRational(q->halfFov);
+        E1View *r = Prev();
+        int across = -g->m12;
+        int down = g->m16;
+        int top = g->m20 + down / 2 + 1912;
+        r->width = across * r->m500;
+        r->screenX = 2048;
+        r->screenY = top;
+        r->height = down;
+        r->halfWidth = (float)across * half;
+        r->halfHeight = (float)down * half;
+        r->m528 = (float)(g->m12 / 2 + 5);
+        r->m532 = (float)(g->m16 / 2 + 5);
     }
 }
 

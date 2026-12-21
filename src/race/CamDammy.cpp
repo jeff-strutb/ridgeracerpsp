@@ -366,46 +366,60 @@ void CCamDammyEye3::Start(int *arg)
     v->lens = 1;
 }
 
+/* Rotation angles with their axis order, as the matrix gives them back. */
+struct cdm01_Euler {
+    Rad r[3];
+    int order;
+    cdm01_Euler(float x, float y, float z)
+    {
+        r[0] = Rad(x);
+        r[1] = Rad(y);
+        r[2] = Rad(z);
+        order = 0;
+    }
+};
+
+/* The point at a moved by x, y, z. */
+static inline Vec4 cdm01_Moved(const Vec4 &a, float x, float y, float z)
+{
+    Vec4 r;
+    r.x = a.x + x;
+    r.y = a.y + y;
+    r.z = a.z + z;
+    r.w = 1.0f;
+    return r;
+}
+
 /* @draft 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye311ApplyToViewEv
-   WHAT IT DOES: Puts the camera on its view: the eye is a point 800 above and 5000 along
-   the car (turned with the car's orientation) and the look angles come from the car's
-   orientation turned a fixed angle about one axis; a 55 degree lens halved and its scale,
-   and the car's setting, speed and the eye position are copied.
-   Remaining difference: (1) the stores of the two offset vectors (sp+16, sp+32) come out in
-   another order (sched2 tie-break among independent stores); (2) rot.w's zero store is
-   placed before the third angle's reload, retail loads first; (3) after the output copy
-   into rot, the m608 store and the lens constant loads are scheduled differently.
-   Cycle 2026-11-16 (sched2 dump): at +0x64 the ready stores are ofs.x/p.x ($f2, insns 61, 96)
-   and ofs.w/p.w ($f3, 73, 108); here 96 (p.x) is picked, retail 108 (p.w), and retail's p.x
-   goes last into the jal slot, so it is not plain luid order. For (2) retail's rot.z reload
-   precedes the rot.w zero store (load-delay fill); here the zero store issues first.
-   No source lever named for either; no change made. */
+   WHAT IT DOES: Puts the camera on its view: the eye is a point 800 above the car's height
+   and 5000 along the car, turned with the car's orientation; the look angles are the car's
+   orientation turned a fixed angle about one axis. The lens is 55 degrees, halved, with its
+   scale; the car's laps, course distance and the eye position are copied.
+   HOW: the offset is moved by nothing (its height still gets a run time add of zero) before it
+   is turned; the angles are read from the matrix into a typed set of Euler angles, so the first
+   angle's store into the view waits for the whole copy.
+   WAITS: no
+   entry: this; exit: the view of param is filled in */
 void CCamDammyEye3::ApplyToView()
 {
     Vec4 eye;
     Vec4 ofs(0.0f, Car()->body->height + 800.0f, 5000.0f, 1.0f);
-    Vec4 p(ofs.x, ofs.y + 0.0f, ofs.z, ofs.w);
+    Vec4 p = cdm01_Moved(ofs, 0.0f, 0.0f, 0.0f);
     Vec4 t;
     QuatRotateVector(&t, &Car()->q, &p);
     eye = t;
     eye.x += Car()->pos.x;
     eye.y += Car()->pos.y;
     eye.z += Car()->pos.z;
-    Rot rot(0, 0, 0);
+    cdm01_Euler rot(0, 0, 0);
     M34 m;
     _ZN5Mat3411SetIdentityEv(&m);
-    Angle a1;
-    a1.f = 0.017444444f;
-    WrapAngleSplitTurn(&a1);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, a1, 1, 2);
-    Angle a2;
-    a2.f = 0;
-    WrapAngleSplitTurn(&a2);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, a2, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.017444444f).a, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.0f).a, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
-    *(Vec4 *)&rot = out;
+    rot = *(cdm01_Euler *)&out;
     DView *v = View();
     v->angleX = rot.r[0].a;
     v->angleY = rot.r[1].a.f;

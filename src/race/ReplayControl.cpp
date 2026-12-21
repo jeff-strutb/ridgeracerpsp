@@ -354,24 +354,28 @@ extern "C" int GetOpeningFrame(Replay *r)
 }
 
 /* @draft 0x07dff0 us InitReplay
-   WHAT IT DOES: Sets the replay controller up for a race: the mode handlers, the views, car
-   and display settings, the starting view from the display choice, the recorded replay
-   (found in the race package unless given), the cameras' parameters, the opening's length,
-   the TV camera (when camera 4 is one) and the chase camera, and places every camera spot,
-   zone and track of the recording on the course.
-   REMAINING DIFFERENCE: 968 against 952 bytes when graded with the view's field of view divided
-   at run time and the starting view chosen by a conditional; both are now plain, changed after
-   the one grade from what the listing shows, not graded again. */
+   WHAT IT DOES: Sets the replay controller up for a race: the camera shake, the mode handlers,
+   the views, car and display settings, the starting view from the display choice, the recorded
+   replay (found in the race package unless given), the cameras' parameters, the opening's length,
+   the TV camera (when camera 4 is one) and the chase camera, and places every camera spot, zone
+   and track of the recording on the course.
+   HOW: the shake's address is taken once and used for its Init and for shakePtr (retail keeps it
+   in s2 over the two calls). The starting view is three separate arms; the last two end in the
+   same stores.
+   WAITS: no
+   entry: r: raw, its eleven camera pointers set; info: the recording, or 0 to look it up;
+   exit: r ready for StepOpeningScenery and PlayReplay, the recording's cameras placed */
 extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, ReplayCar *car, ReplayCar **cars, int carCount,
                            int kind, int a7, int state, int otherSet, ReplayInfo *info)
 {
+    CCamShake *shake = &r->shake;
     ReplaySpot *spots;
     ReplayZone *zones;
     float z[4];
     int i;
 
     Printf(g_logBuffer, 0x40000, "Initalize CCamCtrl %x\n", r);
-    r->shake.Init((struct ShakeCar *)car);
+    shake->Init((struct ShakeCar *)car);
     r->modes.handler[0][0] = &Replay::PlayFrameState0;
     r->modes.handler[0][1] = &Replay::PlayFrame;
     r->modes.handler[1][0] = &Replay::PlayEventFrame;
@@ -387,7 +391,7 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     r->curSub = 0;
     r->clock = 0;
     r->viewSettled = 0;
-    r->shakePtr = &r->shake;
+    r->shakePtr = shake;
     r->curCam = r->cam[6];
     r->param.view = view;
     r->param.view2 = view2;

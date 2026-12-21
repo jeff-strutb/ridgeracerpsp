@@ -257,15 +257,13 @@ void CCamScenery::Reset()
    WHAT IT DOES: Starts the camera at point *arg: marks the view, resets both sways and runs
    the first ahead by 50, puts lens setting 5 on the view, places it at the point with the
    point's lens angle (and its scale), aims it at the point's target, finds the course area
-   around the followed car (1000 either side of it) that the point looks onto, sets a far
+   around the followed car (1000 either side of it) that the point looks onto, sets a near
    distance of 3500, marks the previous camera's view and takes the point's view setting.
-   Remaining difference: allocation of the map manager's area pointer. Retail builds it in the
-   sway pointer's saved register (its high half in the sway step call's slot) and the view in
-   s1; here it gets s1 and the view s0. The code is otherwise the same.
-   2026-11-16: retail's lui s0 sits in the Step jal slot after move a0,s0, so the area
-   pointer's high half is set before that call in retail's RTL and shares s0 with &sway.
-   Tried the areas line above sway.Step(50.0f): 57 words (the whole pointer is live
-   across the call and takes a new saved register); reverted. */
+   HOW: the course areas' address is taken right after the sway has run, before the point is
+   chosen (retail builds its high half in the sway call's delay slot, in the sway pointer's
+   register).
+   WAITS: no
+   entry: this, arg the point's index; exit: cur, coursePos, moveFrame and the view set */
 void CCamScenery::Start(int *arg)
 {
     SView *v = View();
@@ -274,8 +272,8 @@ void CCamScenery::Start(int *arg)
     sway.SetDefault();
     sway2.SetDefault();
     sway.Step(50.0f);
-    cur = &table[*arg];
     CourseAreas *areas = g_mapManager.Areas();
+    cur = &table[*arg];
     SetLensSetting(5, View());
     SPoint *e = cur;
     SView *w = View();
@@ -316,49 +314,52 @@ void CCamScenery::Start(int *arg)
    by the two sways (stronger while moving) and turned by the point's fixed angles, the eye is
    kept (or the point's base eye), the view's distance is the car's (or the point's), and the
    course area under the eye is updated.
-   HOW: the share and the ramp both start at zero (retail's mtc1 zero and mov.s before the
-   first test), so the not-started case sets nothing.
-   REMAINING DIFFERENCE: 1488 against 1504 bytes, as before: the ramp still comes in line, where
-   retail has it after the epilogue, and the frame is 16 bytes larger than retail's. */
+   HOW: the not started move is an arm of its own that sets only the share; that arm is one move,
+   done ahead of the test, which leaves the other four arms after the epilogue. The speed starts
+   at zero and is left so before and after the move.
+   WAITS: no
+   entry: this; exit: moveFrame, coursePos and the view set */
 void CCamScenery::ApplyToView()
 {
-    float f = 0.0f;
-    float k = f;
+    float speed = 0.0f;
+    float share;
     moveFrame += 5;
     SPoint *e = cur;
     float total = (float)(e->accel + e->decel) * 0.5f + (float)e->cruise;
     if (moveFrame <= e->start) {
+        share = 0.0f;
     } else if (moveFrame <= e->start + e->accel) {
-        k = (float)(moveFrame - e->start) / (float)e->accel;
-        f = k * k * 0.5f * (float)e->accel / total;
+        speed = (float)(moveFrame - e->start) / (float)e->accel;
+        share = speed * speed * 0.5f * (float)e->accel / total;
     } else if (moveFrame <= e->start + e->accel + e->cruise) {
-        f = (float)(moveFrame - e->start - e->accel) / (float)e->cruise;
-        k = 1.0f;
-        f = ((float)e->accel * 0.5f + f * (float)e->cruise) / total;
+        share = (float)(moveFrame - e->start - e->accel) / (float)e->cruise;
+        speed = 1.0f;
+        share = ((float)e->accel * 0.5f + share * (float)e->cruise) / total;
     } else if (moveFrame <= e->start + e->accel + e->cruise + e->decel) {
-        float u = (float)(moveFrame - e->start - e->accel - e->cruise) / (float)e->decel;
-        k = 1.0f - u;
-        f = ((float)e->accel * 0.5f + (float)e->cruise +
-             (float)e->decel * 0.5f * (1.0f - k * k)) / total;
+        float gone = (float)(moveFrame - e->start - e->accel - e->cruise) / (float)e->decel;
+        speed = 1.0f - gone;
+        share = (float)e->accel * 0.5f + (float)e->cruise +
+                (float)e->decel * 0.5f * (1.0f - speed * speed);
+        share /= total;
     } else {
-        f = 1.0f;
+        share = 1.0f;
     }
     float *sw = &sway2.swayX;
     SView *v = View();
-    float amp = g_scenerySwayLeast + (1.0f - g_scenerySwayLeast) * k;
-    v->halfFov = Lerp(e->fov, e->fov1, f) * 0.5f * 0.5f;
+    float amp = g_scenerySwayLeast + (1.0f - g_scenerySwayLeast) * speed;
+    v->halfFov = Lerp(e->fov, e->fov1, share) * 0.5f * 0.5f;
     v->lensScale = 1.0f / TanRational(v->halfFov);
     SPoint *c = cur;
     SView *u = View();
     Vec4 p;
-    p.x = Lerp(c->pos.x, c->pos1.x, f);
-    p.y = Lerp(c->pos.y, c->pos1.y, f);
-    p.z = Lerp(c->pos.z, c->pos1.z, f);
+    p.x = Lerp(c->pos.x, c->pos1.x, share);
+    p.y = Lerp(c->pos.y, c->pos1.y, share);
+    p.z = Lerp(c->pos.z, c->pos1.z, share);
     SetEye(u, p);
     Vec4 d;
-    d.x = Lerp(c->at.x, c->at1.x, f);
-    d.y = Lerp(c->at.y, c->at1.y, f);
-    d.z = Lerp(c->at.z, c->at1.z, f);
+    d.x = Lerp(c->at.x, c->at1.x, share);
+    d.y = Lerp(c->at.y, c->at1.y, share);
+    d.z = Lerp(c->at.z, c->at1.z, share);
     d.x -= p.x;
     d.y -= p.y;
     d.z -= p.z;
@@ -390,16 +391,14 @@ void CCamScenery::ApplyToView()
         t->eyeKept.z = g->base.z;
     }
     SCar *car = (SCar *)param.v[2];
-    if (g->coursePos == 0.0f)
-        t->coursePos = car->courseDistance;
-    else
+    if (g->coursePos != 0.0f)
         t->coursePos = g->coursePos;
+    else
+        t->coursePos = car->courseDistance;
     t->lapsDone = car->lapsDone + 1;
     t->fov = t->halfFov + t->halfFov;
-    {
-        int area[2];
-        g_mapManager.Areas()->ProjectOnRoad((int)coursePos, area, &coursePos, p.x, p.z);
-    }
+    int area[2];
+    g_mapManager.Areas()->ProjectOnRoad((int)coursePos, area, &coursePos, p.x, p.z);
 }
 
 /* @implements 0x0f525c us _ZN7CamCtrl11CCamScenery4StopEv
