@@ -405,15 +405,14 @@ void f_0c3e34(int n, CCar **cars)
     }
 }
 
-/* @draft 0x0c40b4 us f_0c40b4
+/* @implements 0x0c40b4 us f_0c40b4
    WHAT IT DOES: Runs virtual steps 16 to 44 of the cars in use that are of an odd kind or
    not flagged, over a group of n cars given as an array of pointers, one step after
    another.
    HOW: the cars are sorted as f_0c3e34 sorts them, without its test for a remote car; the second
    group is filled and not used.
-   DIFFERS: the order of the blocks: retail has the append to the first group inside the loop and the
-   test of m128 at the end. With "continue" after each append to it (as in f_0c3e34) the order is
-   retail's and only s2 and s3 (the first group's count and its test) stay swapped, 21 words.
+   The "continue" after each of the first two appends decides the order of the blocks and which of
+   the count and its test gets s2.
    WAITS: no
    entry: n, cars; exit: none */
 void f_0c40b4(int n, CCar **cars)
@@ -427,12 +426,15 @@ void f_0c40b4(int n, CCar **cars)
     for (i = 0; i < n; i++) {
         CCar *p = cars[i];
         if (p->m76) {
-            if (p->m80 & 1)
+            if (p->m80 & 1) {
                 a[na++] = p;
-            else if (p->m128)
+                continue;
+            }
+            if (p->m128) {
                 b[nb++] = p;
-            else
-                a[na++] = p;
+                continue;
+            }
+            a[na++] = p;
         }
     }
     for (i = 0; i < na; i++) a[i]->v16();
@@ -497,7 +499,8 @@ struct BufState : CarState {
    HOW: the two positions are compared by an inline test that takes them by reference; the two
    speeds are worked out and not used.
    DIFFERS: 10 words: s7 and s8 swapped between the address of the previous states and the high half
-   of g_gamePacketProc, whose load comes one instruction late, and one beq that is beql here.
+   of g_gamePacketProc, whose load comes one instruction late, and one beq that is beql here. Retail sets the high
+   half of D_2466fc last; the arm without a newer packet written first is not the cause (102 words).
    WAITS: no
    entry: n, cars, flag (send); exit: none */
 void f_0c38f8(int n, CCar *cars, int flag)
