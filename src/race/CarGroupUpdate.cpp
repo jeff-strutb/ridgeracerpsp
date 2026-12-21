@@ -30,7 +30,7 @@ struct CTable {
 };
 extern CTable D_2407d0;
 extern unsigned char g_cellValue[];
-extern const int s_cellSize[];
+extern const int s_cellSizeByte;
 extern int D_240900;
 
 /* A position or velocity vector. */
@@ -131,8 +131,8 @@ struct CarState {
     float m4;
     float m8;
     float m12;
-    int m16;
-    int m20;
+    float m16;
+    float m20;
     char m24[8];
     int m32;
     bool m36;
@@ -153,6 +153,16 @@ struct CarState {
         m8 = 2000.0f;
         m12 = 0;
         m42 = 1;
+    }
+    /* Starts the smoothing again. */
+    void Restart()
+    {
+        m0 = 0;
+        m4 = 0;
+        m8 = 2000.0f;
+        m12 = 0;
+        m16 = 0;
+        m20 = 0;
     }
     void f_0849a4(CCar *car);
     void f_084ad0(CCar *car);
@@ -227,15 +237,28 @@ void f_0c2f24(int n, CCar *c)
     for (i = 0; i < nb; i++) b[i]->v80();
 }
 
-/* The larger of two values, and the size of one. */
-static inline float Max(float a, float b)
+/* The value, or the least one allowed. */
+static inline float cgu01AtLeast(float v, float least)
 {
-    return a < b ? b : a;
+    return v > least ? v : least;
 }
 
-static inline float Abs(float v)
+/* Sets or clears a car's leveling flag from its angle to the player in proportion to its speed:
+   above `on` the flag is set, below `off` it is cleared. */
+static inline void cgu01Level(CCar *car, float d, float speed, float on, float off)
+    __attribute__((always_inline));
+static inline void cgu01Level(CCar *car, float d, float speed, float on, float off)
 {
-    return v < 0.0f ? -v : v;
+    float r = d / speed;
+    if (r < 0.0f)
+        r = -r;
+    if (!car->m128) {
+        if (r > on)
+            car->m128 = 1;
+    } else {
+        if (r < off)
+            car->m128 = 0;
+    }
 }
 
 /* @draft 0x0c32f0 us f_0c32f0
@@ -244,48 +267,40 @@ static inline float Abs(float v)
    use is flagged, one that is not a normal car is cleared, and for the others the angle to
    the player car, in proportion to its speed (at least 42.667), is compared to a threshold
    pair for each side to set or clear the flag at +128.
-   DRAFT: the control flow and instruction sequence agree; the registers differ (retail hoists
-   only the high half of the 42.667 constant out of the loop, this source also hoists the
-   first threshold pair, which moves every later register, and a float register differs). */
+   HOW: each side runs the test with its own pair of thresholds; the compiler joins the two tails.
+   DIFFERS: retail has one copy of the test and only the threshold pair loaded per side, so the pair
+   is chosen first; here each side keeps its division and its test for a negative angle (24 bytes
+   more). The test for kind 2 stands inside the loop here, behind it in retail.
+   WAITS: no
+   entry: n, player, c (n cars); exit: none */
 void f_0c32f0(int n, CCar *player, CCar *c)
 {
-    char *rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", (char *)D_240900, 0, 0);
-    memcpy(g_cellValue, rec, s_cellSize[1]);
+    int i;
+    const char *row = (const char *)D_240900;
+    char *rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", row, 0, 0);
+    memcpy(g_cellValue, rec, s_cellSizeByte);
     if (g_cellValue[0]) {
-        rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", (char *)D_240900, 0, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
+        const char *mode = (const char *)D_240900;
+        rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", mode, 0, 0);
+        memcpy(g_cellValue, rec, s_cellSizeByte);
         if (!g_cellValue[0]) {
-            for (int i = 0; i < n; i++) c[i].m128 = 0;
+            for (i = 0; i < n; i++)
+                c[i].m128 = 0;
             return;
         }
     }
     CarSub *ps = &player->sub;
-    for (int i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         if (!c[i].m76) {
             c[i].m128 = 1;
         } else if (c[i].m80 == 2) {
             float ref = ps->m16;
             float d = AngleDiffWrap(&ref, &c[i].sub.m16);
-            float hi, lo, s;
-            if (d < 0.0f) {
-                s = c[i].sub.m24;
-                if (!(42.66670227f < s)) s = 42.66670227f;
-                hi = 5.0f;
-                lo = 4.5f;
-            } else {
-                CarSub *w = &c[i].sub;
-                s = w->m24;
-                if (!(42.66670227f < s)) s = 42.66670227f;
-                hi = 3.0f;
-                lo = 2.5f;
-            }
-            float r = d / s;
-            if (r < 0.0f) r = -r;
-            if (c[i].m128 == 0) {
-                if (hi < r) c[i].m128 = 1;
-            } else {
-                if (r < lo) c[i].m128 = 0;
-            }
+            CarSub *s = &c[i].sub;
+            if (d < 0.0f)
+                cgu01Level(&c[i], d, cgu01AtLeast(s->m24, 42.66670227f), 5.0f, 4.5f);
+            else
+                cgu01Level(&c[i], d, cgu01AtLeast(s->m24, 42.66670227f), 3.0f, 2.5f);
         } else {
             c[i].m128 = 0;
         }
@@ -334,35 +349,13 @@ int f_0c3514(int n, CCar *player, CCar *c)
     return na;
 }
 
-/* The value, or the least one allowed. */
-static inline float cgu01AtLeast(float v, float least)
-{
-    return v > least ? v : least;
-}
-
-/* Sets or clears a car's leveling flag from its angle to the player in proportion to its speed:
-   above `on` the flag is set, below `off` it is cleared. */
-static inline void cgu01Level(CCar *car, float d, float speed, float on, float off)
-{
-    float r = d / speed;
-    if (r < 0.0f)
-        r = -r;
-    if (!car->m128) {
-        if (r > on)
-            car->m128 = 1;
-    } else {
-        if (r < off)
-            car->m128 = 0;
-    }
-}
-
 /* Whether two points differ. */
 static inline bool cgu01Differ(const Vec4 &a, const Vec4 &b)
 {
     return a.x != b.x || a.y != b.y || a.z != b.z;
 }
 
-/* @draft 0x0c3e34 us f_0c3e34
+/* @implements 0x0c3e34 us f_0c3e34
    WHAT IT DOES: Steps the physics sub objects (at +2128) of n cars given as an array of
    pointers: the cars that are in use are split into the normal ones and the others (the
    cars of kind 0x2002, or without bit 0 and with the flag at +128), and the normal ones run ten
@@ -384,12 +377,14 @@ void f_0c3e34(int n, CCar **cars)
         if (p->m76) {
             if (p->m80 == 0x2002)
                 b[nb++] = p;
-            else if (p->m80 & 1)
+            else if (p->m80 & 1) {
                 a[na++] = p;
-            else if (p->m128)
+                continue;
+            } else if (!p->m128) {
+                a[na++] = p;
+                continue;
+            } else
                 b[nb++] = p;
-            else
-                a[na++] = p;
         }
     }
     for (i = 0; i < na; i++) f_0a78f0(&a[i]->sub);
@@ -416,6 +411,9 @@ void f_0c3e34(int n, CCar **cars)
    another.
    HOW: the cars are sorted as f_0c3e34 sorts them, without its test for a remote car; the second
    group is filled and not used.
+   DIFFERS: the order of the blocks: retail has the append to the first group inside the loop and the
+   test of m128 at the end. With "continue" after each append to it (as in f_0c3e34) the order is
+   retail's and only s2 and s3 (the first group's count and its test) stay swapped, 21 words.
    WAITS: no
    entry: n, cars; exit: none */
 void f_0c40b4(int n, CCar **cars)
@@ -498,6 +496,8 @@ struct BufState : CarState {
    down a 60 frame timer (D_2466e0) restarted whenever the car's position changed.
    HOW: the two positions are compared by an inline test that takes them by reference; the two
    speeds are worked out and not used.
+   DIFFERS: 10 words: s7 and s8 swapped between the address of the previous states and the high half
+   of g_gamePacketProc, whose load comes one instruction late, and one beq that is beql here.
    WAITS: no
    entry: n, cars, flag (send); exit: none */
 void f_0c38f8(int n, CCar *cars, int flag)
@@ -523,12 +523,7 @@ void f_0c38f8(int n, CCar *cars, int flag)
                     car->m10136 = time;
                     if (car->m10140) {
                         current[i] = newest[i];
-                        current[i].m0 = 0;
-                        current[i].m4 = 0;
-                        current[i].m8 = 2000.0f;
-                        current[i].m12 = 0;
-                        current[i].m16 = 0;
-                        current[i].m20 = 0;
+                        current[i].Restart();
                         car->m10140 = 0;
                     }
                     newest[i].f_084bd8(g_gamePacketProc - time);
