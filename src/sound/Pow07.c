@@ -18,7 +18,7 @@ union Bits {
 float f_0fa7f0(float x)
 {
     union Bits u, s;
-    float t2, a, b;
+    float t2, y, a, b;
     int e, n;
 
     u.f = x;
@@ -29,12 +29,15 @@ float f_0fa7f0(float x)
     x = x * s.f;
     x = (x - 1.0f) / (x + 1.0f);
     t2 = x * x;
-    x = (float)e * 0.6931472f + 2.0f * (x + x * t2 * 0.33333334f);
+    y = x;
+    x = x * t2;
+    y = y + x * 0.33333334f;
+    x = (float)e * 0.6931472f + 2.0f * y;
     x = x * 0.7f;
     n = (int)(x * 1.442695f + (x >= 0.0f ? 0.5f : -0.5f));
     x = x - (float)n * 0.6931472f;
-    b = x * 6.0f;
     a = x * x + 12.0f;
+    b = x * 6.0f;
     u.f = (a + b) / (a - b);
     u.i = u.i + (n << 23);
     return u.f;

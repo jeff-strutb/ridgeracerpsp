@@ -669,11 +669,7 @@ int CNetSession::RequestJoin(Rec *r)
         SetState(4);
         return 1;
     }
-    if (state < 2)
-        return 0;
-    if (state >= 7)
-        return 0;
-    if (g_adhocControl.GetState() != 5)
+    if (state < 2 || state >= 7 || g_adhocControl.GetState() != 5)
         return 0;
     SetState(3);
     hostTimer = 30000000;
@@ -1007,11 +1003,11 @@ int CNetSession::BroadcastMemberTable()
     sbuf[2] = 0;
     sbuf[3] = 0;
     for (i = 0; i < 8; i++) {
-        if (!ent[i].present)
-            continue;
-        memcpy(d, &ent[i], sizeof(Entry));
-        len += sizeof(Entry);
-        d += sizeof(Entry);
+        if (ent[i].present) {
+            memcpy(d, &ent[i], sizeof(Entry));
+            len += sizeof(Entry);
+            d += sizeof(Entry);
+        }
     }
     return SendRaw(g_broadcastMac, sbuf, len);
 }
@@ -1147,8 +1143,8 @@ int CNetSession::AnnounceSessionStatus()
    entries, takes its own number, and announces itself again if its entry differs. */
 void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
 {
-    unsigned int n;
-    int i;
+    unsigned int n, i;
+    int k;
     Entry *e;
     if (mode == 0)
         return;
@@ -1159,11 +1155,10 @@ void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
     n = len / 40;
     if ((len % 40 != 0) | (n > 8))
         return;
-    for (i = 1; i < 8; i++)
-        ent[i].present = 0;
-    if (n == 0)
-        return;
-    for (e = (Entry *)data; n; n--, e++) {
+    for (k = 1; k < 8; k++)
+        ent[k].present = 0;
+    e = (Entry *)data;
+    for (i = 0; i < n; i++, e++) {
         if (memcmp(ent[0].mac, e->mac, 6) == 0) {
             ent[0].number = e->number;
             if (memcmp(&ent[0], e, 40) != 0)
@@ -1344,17 +1339,15 @@ int CNetSession::StartMatching()
     if (r < 0)
         goto fail;
     matchingInited = 1;
-    int mm;
     if (mode == 0) {
         self.hostFlag = 1;
         ent[0].number = 0;
         sceNetGetLocalEtherAddr(self.mac);
-        mm = 1;
+        r = sceNetAdhocMatchingCreate(1, 8, 1, 16384, 1000000, 5000000, 6, 500000, MatchingEventHandler);
     } else {
         self.hostFlag = 0;
-        mm = 2;
+        r = sceNetAdhocMatchingCreate(2, 8, 1, 16384, 1000000, 5000000, 6, 500000, MatchingEventHandler);
     }
-    r = sceNetAdhocMatchingCreate(mm, 8, 1, 16384, 1000000, 5000000, 6, 500000, MatchingEventHandler);
     if (r < 0)
         goto fail;
     matching = r;
@@ -1720,11 +1713,13 @@ int CNetSession::NetSessionFrame()
         End();
         return 1;
     }
-    if (g_adhocControl.GetState() == 11 && g_netSession.state != 10)
-        goto fail;
-    if (g_adhocControl.GetState() != 2 && g_adhocControl.GetState() != 3 && g_adhocControl.GetState() != 4
-        && g_adhocControl.GetState() != 5)
-        goto fail;
+    if ((g_adhocControl.GetState() == 11 && g_netSession.state != 10)
+        || (g_adhocControl.GetState() != 2 && g_adhocControl.GetState() != 3
+            && g_adhocControl.GetState() != 4 && g_adhocControl.GetState() != 5)) {
+        End();
+        SetState(10);
+        return 1;
+    }
     while (ReceiveAndDispatch() > 0)
         ;
     switch (state) {
@@ -1739,10 +1734,6 @@ int CNetSession::NetSessionFrame()
     case 8:
         return HostFrame();
     }
-    return 1;
-fail:
-    End();
-    SetState(10);
     return 1;
 }
 
