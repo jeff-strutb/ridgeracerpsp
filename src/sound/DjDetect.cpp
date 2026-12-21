@@ -1,8 +1,8 @@
 /* The DJ event detector object file (retail 0x08f608 to 0x09232c). Each frame the detector
    looks at the race (the player's position, the lap, the gaps to the cars ahead and behind,
-   the time, the section records) and raises flags for the DJ events it sees; the event monitor
-   queues the raised ones. A section table keeps per car and per section split records. The
-   file's last function, 0x09232c, is in DjSound.cpp. */
+   the time, the corners) and raises flags for the DJ events it sees; the event monitor
+   queues the raised ones. The cornering judge keeps a record per lap and per corner of the course.
+   The file's last function, 0x09232c, is in DjSound.cpp. */
 
 struct Pair {
     char *a;
@@ -11,9 +11,9 @@ struct Pair {
 
 /* The sequence manager, as far as its car settings are concerned. */
 struct CSequence {
-    Pair f_003200(int i);
+    Pair GetPlayerCar(int i);
 };
-extern CSequence D_1dd6b0;
+extern CSequence g_sequence;
 
 /* The car database. */
 namespace DB {
@@ -22,333 +22,334 @@ public:
     char *Get(const char *col, const char *row, int colAdd, int rowAdd);
 };
 }
-extern DB::CDataBase D_240740;
-extern DB::CDataBase D_2407d0;
+extern DB::CDataBase g_carDataBase;
+extern DB::CDataBase g_raceDataBase;
 
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
-extern unsigned char D_24063c[];
-extern const int D_1a211c[];
+extern unsigned char g_cellValue[];
+extern const int s_cellSize[];
 
-/* The course's section data. */
-struct CCourseData {
-    int m0[2];
-    void *sections;
+/* The course's talking points for the DJ (RadioDrive.cpp): its corners, by car class, and its
+   jumps. */
+class RadioDrive {
+public:
+    int GetPointCount();
+    int GetCornerStart(int point, int cls);
+    int GetCornerEnd(int point, int cls);
+    int GetCornerLimitTime(int point, int cls);
+    float GetLastCornerPos();
+    float GetLastStraightPos();
+    int TalksAboutJump(int i);
+    int IsLargeJump(int i);
+    int TalksAboutCorner(int i);
+    int TalksAboutDrift(int i);
 };
-extern CCourseData D_242c90;
 
-void f_09b070(float *out, const void *rot, int n);
-int f_093bac(void *s);
-int f_093bc8(void *s, int i, int cls);
-int f_093bf0(void *s, int i, int cls);
-int f_093c18(void *s, int i, int cls);
-int f_093ca0(void *s, int i);
-int f_093cb4(void *s, int i);
-int f_093c78(void *s, int i);
-int f_093c8c(void *s, int i);
-float f_093c68(void *s);
-float f_093c70(void *s);
+/* The radio interface (RadioInterface.cpp). */
+struct CRadioInterface {
+    int player;
+    int table;
+    RadioDrive *drive;
+};
+extern CRadioInterface g_radioInterface;
 
+extern "C" void QuatToEulerDup(float *out, const void *rot, int order);
+/* A race car, as far as the detector reads it. */
 struct CCar {
     char pad0[76];
-    int m76;
+    int active;
     char pad80[112];
-    float m192;
+    float speed;
     char pad196[12];
-    int rot[4];
+    int rot[4];             /* its orientation, a quaternion */
     char pad224[1520];
     float m1744;
     float m1748;
     char pad1752[40];
-    float m1792;
-    int m1796;
-    int m1800;
-    int m1804;
+    float boostStrength;    /* 0 to 1, above 0 while it boosts */
+    int jumpState;          /* 1 in the air over a jump */
+    int jumpIndex;          /* the course's jump it takes */
+    int startGrade;         /* how well it left the grid, 0 to 2 */
     char pad1808[28];
-    float m1836[3];
+    float boostGauge[3];    /* 0 to 100 */
     char pad1848[40];
-    int m1888;
+    int wallHit;
     char pad1892[8];
-    float m1900;
+    float wallHitDamage;
     char pad1904[48];
-    int m1952;
+    int carHit;
     char pad1956[8];
-    float m1964;
+    float carHitDamage;
     char pad1968[176];
-    float m2144;
+    float courseDistance;
     char pad2148[64];
-    int m2212;
+    int lapsDone;
 };
 
+/* The race information record. */
 struct CRaceInfo {
-    int m0[4];
-    int m16;
-    int m20[4];
-    int m36;
-    int m40[2];
-    int m48;
-    int m52;
-    int m56;
+    char *raceKey;
+    int pad4[3];
+    int sequenceNumber;
+    int replay;
+    int recordTime;
+    int recordLapTime;
+    int timeLeft;
+    int laps;
+    int pad40[2];
+    int clock;
+    int pad52;
+    int phase;
     char pad60[8];
-    int m68;
+    int qualifyPlace;
     char pad72[36];
-    int m108;
-    int m112;
+    int lap;
+    int position;           /* the player's place, 0 for first */
     char pad116[12];
-    int m128;
-    int m132;
+    int bestLap;
+    int raceTime;
     char pad136[4];
-    float m140;
-    float m144;
+    float speed;
+    float lapPosition;      /* the player's distance along the lap */
     char pad148[44];
     int m192;
     CCar *player;
-    int m200;
+    int pad200;
     CCar **cars;
     CCar **m208;
-    CCar **order;
+    CCar **standing;        /* the cars by place */
     int count;
     CCar *marked;
 };
-extern CRaceInfo *D_2407fc;
+extern CRaceInfo *g_raceInfo;
 
 struct CSystemFlags {
-    int m0;
+    int pad0;
     int seed;
-    char m8[3];
-    unsigned char m11;
+    char pad8[3];
+    unsigned char pauseMenuOpen;
 };
-extern CSystemFlags *D_1d88a0;
+extern CSystemFlags *g_mainLoopJob;
 
-extern int D_23f7f8;
-extern char D_245178[];
-void f_00d354(void *log, int level, const char *fmt, ...);
-extern char D_24517c[];
-void f_02db68(void *buf, int size, int x, int y, int color, const char *fmt, ...);
-
-/* One car's record for one section. */
-struct CSplit {
-    float m0;
-    float m4;
-    int m8;
-    bool m12;
-    bool m13;
-    int m16;
-    int m20;
-};
-
-/* The section table: a record per car and per section. */
-class CDjSection {
-public:
-    CDjSection();
-    ~CDjSection();
-    void f_08f680();
-    void f_08f8e4();
-    int f_08f988();
-    int f_08fef4();
-    int f_08ff5c();
-
-    int m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16;
-    CSplit **m20;
-};
-
-/* @implements 0x08f608 us _ZN10CDjSectionC2Ev
-   WHAT IT DOES: Builds the table with no records, then loads them. */
-CDjSection::CDjSection()
-{
-    m20 = 0;
-    f_08f680();
+extern int g_courseLength;
+extern char g_logBuffer[];
+extern char g_debugText[];
+extern "C" {
+void Printf(void *log, int level, const char *fmt, ...);
+void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 }
 
-/* @implements 0x08f628 us _ZN10CDjSectionC1Ev
+/* One lap's record of one corner: where it starts and ends, the time to beat, what the DJ says
+   there, and when the player entered and left it. */
+struct CCornerRecord {
+    float start;
+    float end;
+    int limitTime;
+    bool cornering;
+    bool drift;
+    int enterTime;
+    int exitTime;
+};
+
+/* The cornering judge: a record per lap and per corner. */
+class CCorneringJudge {
+public:
+    CCorneringJudge();
+    ~CCorneringJudge();
+    void Load();
+    void Free();
+    int Process();
+    int CountHits();
+    int Judge();
+
+    int nState;             /* 0 before the corner, 1 inside it, 2 past it */
+    int corner;             /* the corner in turn */
+    int reserved;
+    int hits;
+    int cornerCount;
+    CCornerRecord **record; /* a row of corners per lap */
+};
+
+/* @implements 0x08f608 us _ZN15CCorneringJudgeC2Ev
+   WHAT IT DOES: Builds the judge with no records, then loads them. */
+CCorneringJudge::CCorneringJudge()
+{
+    record = 0;
+    Load();
+}
+
+/* @implements 0x08f628 us _ZN15CCorneringJudgeC1Ev
    WHAT IT DOES: The same, as the complete object. */
 
-/* @implements 0x08f648 us _ZN10CDjSectionD2Ev
+/* @implements 0x08f648 us _ZN15CCorneringJudgeD2Ev
    WHAT IT DOES: Frees the records. */
-CDjSection::~CDjSection()
+CCorneringJudge::~CCorneringJudge()
 {
-    f_08f8e4();
+    Free();
 }
 
-/* @implements 0x08f664 us _ZN10CDjSectionD1Ev
+/* @implements 0x08f664 us _ZN15CCorneringJudgeD1Ev
    WHAT IT DOES: The same, as the complete object. */
 
 /* A player car's settings. */
 static inline Pair GetM(int i)
 {
-    Pair r = D_1dd6b0.f_003200(i);
+    Pair r = g_sequence.GetPlayerCar(i);
     return r;
 }
 
-/* @implements 0x08f680 us f_08f680
-   WHAT IT DOES: Looks up the player car's class, counts the course's sections and allocates a
-   record row per car, each record starting from the section's reference times for that class
-   and its two flags.
-   Remaining difference: the bytes match; the "Class" string reference is BADREF only because
-   the strings that follow it in .rodata belong to f_08f988 (CCorneringJudge::Process), not yet
-   transcribed. */
-void CDjSection::f_08f680()
+/* @implements 0x08f680 us _ZN15CCorneringJudge4LoadEv
+   WHAT IT DOES: Looks up the player car's class, counts the course's corners and allocates a
+   record row per lap, each record starting from the corner's start, end and limit time for that
+   class and the DJ's two flags. */
+void CCorneringJudge::Load()
 {
-    m0 = 0;
-    m4 = 0;
-    m8 = 0;
-    m12 = 0;
+    nState = 0;
+    corner = 0;
+    reserved = 0;
+    hits = 0;
     Pair p = GetM(0);
     char *c = p.a;
-    char *f = D_240740.Get("Class", c, 0, 0);
-    memcpy(D_24063c, f, D_1a211c[1]);
-    int cls = D_24063c[0];
-    m16 = f_093bac(D_242c90.sections);
-    int n = D_2407fc->m36;
-    if (m16 == 0) {
-        m20 = 0;
+    char *f = g_carDataBase.Get("Class", c, 0, 0);
+    memcpy(g_cellValue, f, s_cellSize[1]);
+    int cls = g_cellValue[0];
+    cornerCount = g_radioInterface.drive->GetPointCount();
+    int n = g_raceInfo->laps;
+    if (cornerCount == 0) {
+        record = 0;
         return;
     }
-    m20 = new CSplit *[n];
+    record = new CCornerRecord *[n];
     for (int i = 0; i < n; i++)
-        m20[i] = new CSplit[m16];
+        record[i] = new CCornerRecord[cornerCount];
     for (int j = 0; j < n; j++) {
-        for (int k = 0; k < m16; k++) {
-            m20[j][k].m0 = f_093bc8(D_242c90.sections, k, cls);
-            m20[j][k].m4 = f_093bf0(D_242c90.sections, k, cls);
-            m20[j][k].m8 = f_093c18(D_242c90.sections, k, cls);
-            m20[j][k].m12 = f_093ca0(D_242c90.sections, k);
-            m20[j][k].m13 = f_093cb4(D_242c90.sections, k);
-            m20[j][k].m20 = m20[j][k].m16 = 0;
+        for (int k = 0; k < cornerCount; k++) {
+            record[j][k].start = g_radioInterface.drive->GetCornerStart(k, cls);
+            record[j][k].end = g_radioInterface.drive->GetCornerEnd(k, cls);
+            record[j][k].limitTime = g_radioInterface.drive->GetCornerLimitTime(k, cls);
+            record[j][k].cornering = g_radioInterface.drive->TalksAboutCorner(k);
+            record[j][k].drift = g_radioInterface.drive->TalksAboutDrift(k);
+            record[j][k].exitTime = record[j][k].enterTime = 0;
         }
     }
 }
 
-/* @implements 0x08f8e4 us f_08f8e4
-   WHAT IT DOES: Frees every car's record row and the row table. */
-void CDjSection::f_08f8e4()
+/* @implements 0x08f8e4 us _ZN15CCorneringJudge4FreeEv
+   WHAT IT DOES: Frees every lap's record row and the row table. */
+void CCorneringJudge::Free()
 {
-    if (m20) {
-        for (int i = 0; i < D_2407fc->m36; i++)
-            if (m20[i])
-                delete[] m20[i];
-        if (m20)
-            delete[] m20;
-        m20 = 0;
+    if (record) {
+        for (int i = 0; i < g_raceInfo->laps; i++)
+            if (record[i])
+                delete[] record[i];
+        if (record)
+            delete[] record;
+        record = 0;
     }
 }
 
-/* @draft 0x08f988 us f_08f988
-   WHAT IT DOES: The cornering judge (CCorneringJudge::Process). State 0 waits for the player to
-   enter the section in turn (the debug screen shows its distance, its kind and the previous
-   section's limit and process times) and records the entry once the player is inside it; state
-   1 shows the progress through the section as dots, records the entry time if missing and,
-   once past the section's end, the exit time, moving to state 2; state 2 goes back to 0. An
-   unknown state is logged and reset. Returns the state.
-   Remaining difference: retail places the previous-section fix-up (m16 - 1 when m4 is 0) out of
-   line with a jump back; here bb-reorder keeps it inline (both if spellings, and the assign-
-   then-fix-up form, compile alike), shifting the state 0 tail; state 1's float registers
-   (section start in $f2, the 60.0 load after the division) are a local-alloc tie. Retail's
-   shape is k = m4 (v0); if (!k) k = m16 (out of line); prev = k - 1 (a1, the addiu in the join);
-   written so (int k = m4; if (k == 0) k = m16;) k ties to a1 and dbr makes it beqzl inline (-8 B). */
-int CDjSection::f_08f988()
+/* @draft 0x08f988 us _ZN15CCorneringJudge7ProcessEv
+   WHAT IT DOES: The cornering judge's state machine (its log line names it). State 0 waits for
+   the player to enter the corner in turn (the debug screen shows the corner's start, its kind and
+   the previous corner's limit and process times); state 1 shows the progress through the corner
+   as dots, records the time of entry and, once past the corner's end, the time of exit, moving to
+   state 2; state 2 goes back to 0. An unknown state is logged and reset. Returns the state. */
+int CCorneringJudge::Process()
 {
-    CCar *p = D_2407fc->player;
-    if (m16 == 0) {
-        m0 = 0;
-        return m0;
+    CCar *p = g_raceInfo->player;
+    if (cornerCount == 0) {
+        nState = 0;
+        return nState;
     }
-    if (m0 == 0) {
-        f_02db68(D_24517c, 0x800000, 1, 18, 0xffffff, "Next Corner Rzp = %.1f",
-                 m20[p->m2212][m4].m0);
-        if (m20[p->m2212][m4].m12 && m20[p->m2212][m4].m13)
-            f_02db68(D_24517c, 0x800000, 30, 18, 0xffffff, "(Cornering or Drift)");
-        else if (m20[p->m2212][m4].m12)
-            f_02db68(D_24517c, 0x800000, 30, 18, 0xffffff, "(Cornering)");
-        else if (m20[p->m2212][m4].m13)
-            f_02db68(D_24517c, 0x800000, 30, 18, 0xffffff, "(Drift)");
+    if (nState == 0) {
+        DebugPrint(g_debugText, 0x800000, 1, 18, 0xffffff, "Next Corner Rzp = %.1f",
+                 record[p->lapsDone][corner].start);
+        if (record[p->lapsDone][corner].cornering && record[p->lapsDone][corner].drift)
+            DebugPrint(g_debugText, 0x800000, 30, 18, 0xffffff, "(Cornering or Drift)");
+        else if (record[p->lapsDone][corner].cornering)
+            DebugPrint(g_debugText, 0x800000, 30, 18, 0xffffff, "(Cornering)");
+        else if (record[p->lapsDone][corner].drift)
+            DebugPrint(g_debugText, 0x800000, 30, 18, 0xffffff, "(Drift)");
         else
-            f_02db68(D_24517c, 0x800000, 30, 18, 0xffffff, "(not assigned)");
-        f_02db68(D_24517c, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", D_2407fc->m144);
+            DebugPrint(g_debugText, 0x800000, 30, 18, 0xffffff, "(not assigned)");
+        DebugPrint(g_debugText, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", g_raceInfo->lapPosition);
         {
-            int prev = m4 - 1;
-            if (m4 == 0)
-                prev = m16 - 1;
-            f_02db68(D_24517c, 0x800000, 1, 21, 0xffffff, "Limit time = %d",
-                     m20[p->m2212][prev].m8);
-            f_02db68(D_24517c, 0x800000, 1, 22, 0xffffff, "Process time = %d",
-                     m20[p->m2212][prev].m20 - m20[p->m2212][prev].m16);
+            int prev = corner ? corner - 1 : cornerCount - 1;
+            DebugPrint(g_debugText, 0x800000, 1, 21, 0xffffff, "Limit time = %d",
+                     record[p->lapsDone][prev].limitTime);
+            DebugPrint(g_debugText, 0x800000, 1, 22, 0xffffff, "Process time = %d",
+                     record[p->lapsDone][prev].exitTime - record[p->lapsDone][prev].enterTime);
         }
-        if (m20[p->m2212][m4].m0 < D_2407fc->m144 && D_2407fc->m144 < m20[p->m2212][m4].m4
-            && m20[p->m2212][m4].m16 == 0)
-            m0 = 1;
-    } else if (m0 == 1) {
-        int n = (int)((D_2407fc->m144 - m20[p->m2212][m4].m0)
-                      / (m20[p->m2212][m4].m4 - m20[p->m2212][m4].m0) * 60.0f);
-        f_02db68(D_24517c, 0x800000, 1, 18, 0xffffff, "timing......");
-        f_02db68(D_24517c, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", D_2407fc->m144);
+        if (record[p->lapsDone][corner].start < g_raceInfo->lapPosition && g_raceInfo->lapPosition < record[p->lapsDone][corner].end
+            && record[p->lapsDone][corner].enterTime == 0)
+            nState = 1;
+    } else if (nState == 1) {
+        float start = record[p->lapsDone][corner].start;
+        int n = (int)((g_raceInfo->lapPosition - start) / (record[p->lapsDone][corner].end - start) * 60.0f);
+        DebugPrint(g_debugText, 0x800000, 1, 18, 0xffffff, "timing......");
+        DebugPrint(g_debugText, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", g_raceInfo->lapPosition);
         for (int i = 0; i < n; i++)
-            f_02db68(D_24517c, 0x800000, i, 20, 0xffffff, ".");
-        f_02db68(D_24517c, 0x800000, 1, 21, 0xffffff, "Limit time = %d",
-                 m20[p->m2212][m4].m8);
-        f_02db68(D_24517c, 0x800000, 1, 22, 0xffffff, "timing......");
-        if (m20[p->m2212][m4].m16 == 0)
-            m20[p->m2212][m4].m16 = D_2407fc->m48 / 3;
-        if (m20[p->m2212][m4].m20 == 0 && m20[p->m2212][m4].m4 < D_2407fc->m144) {
-            m20[p->m2212][m4].m20 = D_2407fc->m48 / 3;
-            m0 = 2;
+            DebugPrint(g_debugText, 0x800000, i, 20, 0xffffff, ".");
+        DebugPrint(g_debugText, 0x800000, 1, 21, 0xffffff, "Limit time = %d",
+                 record[p->lapsDone][corner].limitTime);
+        DebugPrint(g_debugText, 0x800000, 1, 22, 0xffffff, "timing......");
+        if (record[p->lapsDone][corner].enterTime == 0)
+            record[p->lapsDone][corner].enterTime = g_raceInfo->clock / 3;
+        if (record[p->lapsDone][corner].exitTime == 0 && record[p->lapsDone][corner].end < g_raceInfo->lapPosition) {
+            record[p->lapsDone][corner].exitTime = g_raceInfo->clock / 3;
+            nState = 2;
         }
-    } else if (m0 == 2) {
-        m0 = 0;
+    } else if (nState == 2) {
+        nState = 0;
     } else {
-        f_00d354(D_245178, 0x800000, "Errer!! in func CCorneringJudge::Process(): nState = %d\n", m0);
-        m0 = 0;
+        Printf(g_logBuffer, 0x800000, "Errer!! in func CCorneringJudge::Process(): nState = %d\n", nState);
+        nState = 0;
     }
-    return m0;
+    return nState;
 }
 
-/* @implements 0x08fef4 us f_08fef4
-   WHAT IT DOES: Counts the player's drift and boost frames while the state is 1 (state 0
-   clears the count) and returns the count. */
-int CDjSection::f_08fef4()
+/* @implements 0x08fef4 us _ZN15CCorneringJudge9CountHitsEv
+   WHAT IT DOES: Counts the player's wall and car hits while in a corner (state 0 clears the
+   count) and returns the count. */
+int CCorneringJudge::CountHits()
 {
-    if (m0 == 0) {
-        m12 = 0;
+    if (nState == 0) {
+        hits = 0;
         return 0;
     }
-    if (m0 != 1)
-        return m12;
-    CCar *p = D_2407fc->player;
-    if (p->m1888)
-        m12++;
-    if (p->m1952)
-        m12++;
-    return m12;
+    if (nState != 1)
+        return hits;
+    CCar *p = g_raceInfo->player;
+    if (p->wallHit)
+        hits++;
+    if (p->carHit)
+        hits++;
+    return hits;
 }
 
-/* @implements 0x08ff5c us f_08ff5c
-   WHAT IT DOES: The section split check, in race mode 1 once the player is on a section: runs
-   the cornering judge and the drift count; when the judge says 2 and the player did not drift,
-   compares the split of the section in turn against its reference and returns 3, 1, 2 or 4 by
-   the section's two flags (0 when the split was not beaten), then moves on to the next section
-   in turn. */
-int CDjSection::f_08ff5c()
+/* @implements 0x08ff5c us _ZN15CCorneringJudge5JudgeEv
+   WHAT IT DOES: The corner check, while racing (phase 1): runs the state machine and the hit
+   count; once a corner is done, without a hit and under its limit time, returns 3, 1, 2 or 4 by
+   the corner's two flags (0 otherwise), then moves on to the next corner. */
+int CCorneringJudge::Judge()
 {
     int r = 0;
-    CCar *p = D_2407fc->player;
-    if (D_2407fc->m56 == 1 && p->m2212 >= 0) {
-        int a = f_08f988();
-        int b = f_08fef4();
+    CCar *p = g_raceInfo->player;
+    if (g_raceInfo->phase == 1 && p->lapsDone >= 0) {
+        int a = Process();
+        int b = CountHits();
         if (a == 2) {
-            if (b == 0 && m20[p->m2212][m4].m20 - m20[p->m2212][m4].m16 < m20[p->m2212][m4].m8) {
-                if (m20[p->m2212][m4].m12 && m20[p->m2212][m4].m13)
+            if (b == 0 && record[p->lapsDone][corner].exitTime - record[p->lapsDone][corner].enterTime < record[p->lapsDone][corner].limitTime) {
+                if (record[p->lapsDone][corner].cornering && record[p->lapsDone][corner].drift)
                     r = 3;
-                else if (m20[p->m2212][m4].m12)
+                else if (record[p->lapsDone][corner].cornering)
                     r = 1;
                 else
-                    r = m20[p->m2212][m4].m13 ? 2 : 4;
+                    r = record[p->lapsDone][corner].drift ? 2 : 4;
             }
-            if (++m4 == m16)
-                m4 = 0;
+            if (++corner == cornerCount)
+                corner = 0;
         }
     }
     return r;
@@ -356,7 +357,7 @@ int CDjSection::f_08ff5c()
 
 static inline CCar *Car(int i)
 {
-    return D_2407fc->cars[i];
+    return g_raceInfo->cars[i];
 }
 
 /* The event detector. */
@@ -364,94 +365,94 @@ class CDjDetect {
 public:
     CDjDetect();
     ~CDjDetect();
-    void f_090104();
-    void f_09022c();
-    void f_0902bc(int n);
-    void f_0902e8(int n);
-    void f_090320();
-    void f_090340();
-    int *f_090360();
-    void f_090368();
-    int f_090370();
-    CCar *f_0903c4();
-    CCar *f_0903d4();
-    CCar *f_0903e4();
-    CCar *f_090474();
-    CCar *f_090530();
-    int f_090654();
-    int f_09066c();
-    int f_090684();
-    int f_09069c();
-    int f_0906b4();
-    int f_0906cc();
-    int f_0906e0();
-    int f_0906f8();
-    int f_090710();
-    float f_090728();
-    void f_090738();
-    void f_090778();
-    void f_0907c4();
-    void f_0908c0();
-    void f_090900();
-    void f_090944();
-    void f_090aa4();
-    void f_090c2c();
-    void f_090ef0();
-    void f_0910f4();
-    int f_091634();
-    int f_09196c();
-    int f_091e74();
-    int f_091e9c();
-    int f_092080();
-    int f_09211c();
-    int f_091714();
-    int f_091a4c();
-    void f_091258();
-    void f_091578();
-    int f_091bf0();
-    int f_091d9c();
-    int f_0922a0();
+    void Init();
+    void Free();
+    void RaiseEvent(int n);
+    void RaiseEventOnce(int n);
+    void ClearFlags();
+    void ClearCounts();
+    int *GetFlags();
+    void EndStep();
+    int CountCars();
+    CCar *PlayerCar();
+    CCar *MarkedCar();
+    CCar *CarAhead();
+    CCar *CarBehind();
+    CCar *NearestCar();
+    int IsSequence1();
+    int IsSequence2();
+    int IsSequence3();
+    int IsSequence4();
+    int IsSequence5();
+    int IsPhase0();
+    int IsPhase5();
+    int IsPhase1();
+    int IsPhase2();
+    float CourseLength();
+    void NoteNewLap();
+    void SaveLast();
+    void Step();
+    void StepReplay();
+    void StepBeforeRace();
+    void CheckStart();
+    void CheckLap();
+    void CheckFinish();
+    void CheckPlayer();
+    void CheckRivals();
+    int WatchCarBehind();
+    int WatchCarAhead();
+    int HasNewBestLap();
+    int WatchBoosts();
+    int CountFullGauges();
+    int WatchSpin();
+    int WatchOvertake();
+    int WatchBattle();
+    void CheckTimes();
+    void CheckCorner();
+    int CarHitLevel();
+    int WallHitLevel();
+    int JumpSize();
 
-    CDjSection *section;
-    int *count;
-    int *flag;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    float m32;
-    int m36;
-    float m40[32];
-    int m168[32];
-    float m296[3];
-    int m308;
-    float m312;
-    float m316;
-    int m320;
-    int m324;
+    CCorneringJudge *cornering;
+    int *count;             /* the times each event was raised */
+    int *flag;              /* the events raised this frame */
+    int startCalls;
+    int frames;
+    int runFrames;          /* frames in phases 5 and 1 */
+    int raceFrames;         /* frames in phase 1 */
+    int lastLap;
+    float lastDistance;
+    int lastPosition;
+    float lastBoost[32];    /* per car, its boost strength last seen */
+    int boosting[32];       /* per car, 1 once its boost was noticed */
+    float gauge[3];
+    int fullGauges;
+    float lastHeading;
+    float turned;           /* the angle turned one way so far */
+    int turnFrames;
+    int reserved;
     struct {
-        int a;
-        int b;
-        int c;
-    } m328[3];
-    int m364;
-    int m368;
-    int m372;
-    int m376;
-    int m380;
-    int m384;
-    int m388;
-    int m392;
-    int m396;
-    bool m400;
+        int frame;
+        int ahead;
+        int behind;
+    } battle[3];            /* the cars around the player at the last lap ends */
+    int behindFrames;
+    int overtake;           /* 1 passed a car, -1 was passed, 0 none pending */
+    int overtakeFrames;
+    int aheadFrames;
+    int flagFrames;
+    int idleFrames;
+    int slowFrames;
+    int newLap;
+    int lastBestLap;
+    bool finished;
 };
 
 /* @implements 0x090094 us _ZN9CDjDetectC2Ev
    WHAT IT DOES: Builds the detector. */
 CDjDetect::CDjDetect()
 {
-    f_090104();
+    Init();
 }
 
 /* @implements 0x0900b0 us _ZN9CDjDetectC1Ev
@@ -461,58 +462,58 @@ CDjDetect::CDjDetect()
    WHAT IT DOES: Frees the detector's tables. */
 CDjDetect::~CDjDetect()
 {
-    f_09022c();
+    Free();
 }
 
 /* @implements 0x0900e8 us _ZN9CDjDetectD1Ev
    WHAT IT DOES: The same, as the complete object. */
 
-/* @implements 0x090104 us f_090104
-   WHAT IT DOES: Creates the section table and the event flag and count arrays (82 events
+/* @implements 0x090104 us _ZN9CDjDetect4InitEv
+   WHAT IT DOES: Creates the cornering judge and the event flag and count arrays (82 events
    each), and clears every counter and record. */
-void CDjDetect::f_090104()
+void CDjDetect::Init()
 {
-    section = new CDjSection;
+    cornering = new CCorneringJudge;
     flag = new int[82];
     count = new int[82];
-    f_090320();
-    f_090340();
-    m12 = 0;
-    m16 = 0;
-    m20 = 0;
-    m24 = 0;
+    ClearFlags();
+    ClearCounts();
+    startCalls = 0;
+    frames = 0;
+    runFrames = 0;
+    raceFrames = 0;
     int i;
     for (i = 0; i < 32; i++) {
-        m40[i] = 0;
-        m168[i] = 0;
+        lastBoost[i] = 0;
+        boosting[i] = 0;
     }
     for (int j = 0; j < 3; j++)
-        m296[j] = 0;
-    m308 = 0;
-    m312 = 0;
-    m316 = 0;
-    m320 = 0;
-    m28 = -1;
-    m396 = -1;
-    m364 = 0;
-    m368 = 0;
-    m372 = 0;
-    m376 = 0;
-    m380 = 0;
-    m384 = 0;
-    m388 = 0;
-    m400 = 0;
-    m324 = 0;
+        gauge[j] = 0;
+    fullGauges = 0;
+    lastHeading = 0;
+    turned = 0;
+    turnFrames = 0;
+    lastLap = -1;
+    lastBestLap = -1;
+    behindFrames = 0;
+    overtake = 0;
+    overtakeFrames = 0;
+    aheadFrames = 0;
+    flagFrames = 0;
+    idleFrames = 0;
+    slowFrames = 0;
+    finished = 0;
+    reserved = 0;
     for (i = 0; i < 3; i++) {
-        m328[i].a = 0;
-        m328[i].b = -1;
-        m328[i].c = -1;
+        battle[i].frame = 0;
+        battle[i].ahead = -1;
+        battle[i].behind = -1;
     }
 }
 
-/* @implements 0x09022c us f_09022c
-   WHAT IT DOES: Frees the flag and count arrays and the section table. */
-void CDjDetect::f_09022c()
+/* @implements 0x09022c us _ZN9CDjDetect4FreeEv
+   WHAT IT DOES: Frees the flag and count arrays and the cornering judge. */
+void CDjDetect::Free()
 {
     if (flag)
         delete[] flag;
@@ -520,936 +521,933 @@ void CDjDetect::f_09022c()
     if (count)
         delete[] count;
     count = 0;
-    delete section;
-    section = 0;
+    delete cornering;
+    cornering = 0;
 }
 
-/* @implements 0x0902bc us f_0902bc
+/* @implements 0x0902bc us _ZN9CDjDetect10RaiseEventEi
    WHAT IT DOES: Raises event n and counts it. */
-void CDjDetect::f_0902bc(int n)
+void CDjDetect::RaiseEvent(int n)
 {
     flag[n] = 1;
     count[n]++;
 }
 
-/* @implements 0x0902e8 us f_0902e8
+/* @implements 0x0902e8 us _ZN9CDjDetect14RaiseEventOnceEi
    WHAT IT DOES: Raises event n the first time only, and counts it. */
-void CDjDetect::f_0902e8(int n)
+void CDjDetect::RaiseEventOnce(int n)
 {
     if (count[n] == 0)
         flag[n] = 1;
     count[n]++;
 }
 
-/* @implements 0x090320 us f_090320
+/* @implements 0x090320 us _ZN9CDjDetect10ClearFlagsEv
    WHAT IT DOES: Lowers every event flag. */
-void CDjDetect::f_090320()
+void CDjDetect::ClearFlags()
 {
     for (int i = 0; i < 82; i++)
         flag[i] = 0;
 }
 
-/* @implements 0x090340 us f_090340
+/* @implements 0x090340 us _ZN9CDjDetect11ClearCountsEv
    WHAT IT DOES: Clears every event count. */
-void CDjDetect::f_090340()
+void CDjDetect::ClearCounts()
 {
     for (int i = 0; i < 82; i++)
         count[i] = 0;
 }
 
-/* @implements 0x090360 us f_090360
+/* @implements 0x090360 us _ZN9CDjDetect8GetFlagsEv
    WHAT IT DOES: Returns the event flags. */
-int *CDjDetect::f_090360()
+int *CDjDetect::GetFlags()
 {
     return flag;
 }
 
-/* @implements 0x090368 us f_090368
+/* @implements 0x090368 us _ZN9CDjDetect7EndStepEv
    WHAT IT DOES: Nothing. */
-void CDjDetect::f_090368()
+void CDjDetect::EndStep()
 {
 }
 
-/* @implements 0x090370 us f_090370
+/* @implements 0x090370 us _ZN9CDjDetect9CountCarsEv
    WHAT IT DOES: Counts the cars still in the race. */
-int CDjDetect::f_090370()
+int CDjDetect::CountCars()
 {
     int n = 0;
-    for (int i = 0; i < D_2407fc->count; i++)
-        if (Car(i)->m76)
+    for (int i = 0; i < g_raceInfo->count; i++)
+        if (Car(i)->active)
             n++;
     return n;
 }
 
-/* @implements 0x0903c4 us f_0903c4
+/* @implements 0x0903c4 us _ZN9CDjDetect9PlayerCarEv
    WHAT IT DOES: Returns the player's car. */
-CCar *CDjDetect::f_0903c4()
+CCar *CDjDetect::PlayerCar()
 {
-    return D_2407fc->player;
+    return g_raceInfo->player;
 }
 
-/* @implements 0x0903d4 us f_0903d4
+/* @implements 0x0903d4 us _ZN9CDjDetect9MarkedCarEv
    WHAT IT DOES: Returns the race's marked car. */
-CCar *CDjDetect::f_0903d4()
+CCar *CDjDetect::MarkedCar()
 {
-    return D_2407fc->marked;
+    return g_raceInfo->marked;
 }
 
-/* @implements 0x0903e4 us f_0903e4
+/* @implements 0x0903e4 us _ZN9CDjDetect8CarAheadEv
    WHAT IT DOES: Returns the car one place ahead of the player, or 0 when the player leads. */
-CCar *CDjDetect::f_0903e4()
+CCar *CDjDetect::CarAhead()
 {
     int i;
-    for (i = 0; i < D_2407fc->count; i++)
-        if (D_2407fc->order[i] == f_0903c4())
+    for (i = 0; i < g_raceInfo->count; i++)
+        if (g_raceInfo->standing[i] == PlayerCar())
             break;
     if (i == 0)
         return 0;
-    return D_2407fc->order[i - 1];
+    return g_raceInfo->standing[i - 1];
 }
 
-/* @implements 0x090474 us f_090474
+/* @implements 0x090474 us _ZN9CDjDetect9CarBehindEv
    WHAT IT DOES: Returns the car one place behind the player, or 0 when the player is last of
    the cars still running. */
-CCar *CDjDetect::f_090474()
+CCar *CDjDetect::CarBehind()
 {
     int i;
-    for (i = 0; i < D_2407fc->count; i++)
-        if (D_2407fc->order[i] == f_0903c4())
+    for (i = 0; i < g_raceInfo->count; i++)
+        if (g_raceInfo->standing[i] == PlayerCar())
             break;
-    if (i < f_090370() - 1)
-        return D_2407fc->order[i + 1];
+    if (i < CountCars() - 1)
+        return g_raceInfo->standing[i + 1];
     return 0;
 }
 
-/* @implements 0x090530 us f_090530
+/* @implements 0x090530 us _ZN9CDjDetect10NearestCarEv
    WHAT IT DOES: Returns the nearest rival by distance: the car ahead or behind, whichever gap
    is smaller (0 when the player runs alone). */
-CCar *CDjDetect::f_090530()
+CCar *CDjDetect::NearestCar()
 {
-    if (f_090370() == 1)
+    if (CountCars() == 1)
         return 0;
     int i;
-    for (i = 0; i < D_2407fc->count; i++)
-        if (D_2407fc->m208[i] == f_0903c4())
+    for (i = 0; i < g_raceInfo->count; i++)
+        if (g_raceInfo->m208[i] == PlayerCar())
             break;
-    if (i >= f_090370() - 1)
-        return D_2407fc->order[i - 1];
+    if (i >= CountCars() - 1)
+        return g_raceInfo->standing[i - 1];
     if (i == 0)
-        return D_2407fc->order[1];
-    CCar **o = D_2407fc->order;
-    if (o[i - 1]->m2144 - o[i]->m2144 < o[i]->m2144 - o[i + 1]->m2144)
+        return g_raceInfo->standing[1];
+    CCar **o = g_raceInfo->standing;
+    if (o[i - 1]->courseDistance - o[i]->courseDistance < o[i]->courseDistance - o[i + 1]->courseDistance)
         return o[i - 1];
     return o[i + 1];
 }
 
-/* @implements 0x090654 us f_090654
-   WHAT IT DOES: Tells whether the race state is 1. */
-int CDjDetect::f_090654()
+/* @implements 0x090654 us _ZN9CDjDetect11IsSequence1Ev
+   WHAT IT DOES: Tells whether the race's sequence number is 1. */
+int CDjDetect::IsSequence1()
 {
-    return D_2407fc->m16 == 1;
+    return g_raceInfo->sequenceNumber == 1;
 }
 
-/* @implements 0x09066c us f_09066c
-   WHAT IT DOES: Tells whether the race state is 2. */
-int CDjDetect::f_09066c()
+/* @implements 0x09066c us _ZN9CDjDetect11IsSequence2Ev
+   WHAT IT DOES: Tells whether the race's sequence number is 2. */
+int CDjDetect::IsSequence2()
 {
-    return D_2407fc->m16 == 2;
+    return g_raceInfo->sequenceNumber == 2;
 }
 
-/* @implements 0x090684 us f_090684
-   WHAT IT DOES: Tells whether the race state is 3. */
-int CDjDetect::f_090684()
+/* @implements 0x090684 us _ZN9CDjDetect11IsSequence3Ev
+   WHAT IT DOES: Tells whether the race's sequence number is 3. */
+int CDjDetect::IsSequence3()
 {
-    return D_2407fc->m16 == 3;
+    return g_raceInfo->sequenceNumber == 3;
 }
 
-/* @implements 0x09069c us f_09069c
-   WHAT IT DOES: Tells whether the race state is 4. */
-int CDjDetect::f_09069c()
+/* @implements 0x09069c us _ZN9CDjDetect11IsSequence4Ev
+   WHAT IT DOES: Tells whether the race's sequence number is 4. */
+int CDjDetect::IsSequence4()
 {
-    return D_2407fc->m16 == 4;
+    return g_raceInfo->sequenceNumber == 4;
 }
 
-/* @implements 0x0906b4 us f_0906b4
-   WHAT IT DOES: Tells whether the race state is 5. */
-int CDjDetect::f_0906b4()
+/* @implements 0x0906b4 us _ZN9CDjDetect11IsSequence5Ev
+   WHAT IT DOES: Tells whether the race's sequence number is 5. */
+int CDjDetect::IsSequence5()
 {
-    return D_2407fc->m16 == 5;
+    return g_raceInfo->sequenceNumber == 5;
 }
 
-/* @implements 0x0906cc us f_0906cc
-   WHAT IT DOES: Tells whether the race mode is 0. */
-int CDjDetect::f_0906cc()
+/* @implements 0x0906cc us _ZN9CDjDetect8IsPhase0Ev
+   WHAT IT DOES: Tells whether the race phase is 0. */
+int CDjDetect::IsPhase0()
 {
-    return D_2407fc->m56 == 0;
+    return g_raceInfo->phase == 0;
 }
 
-/* @implements 0x0906e0 us f_0906e0
-   WHAT IT DOES: Tells whether the race mode is 5. */
-int CDjDetect::f_0906e0()
+/* @implements 0x0906e0 us _ZN9CDjDetect8IsPhase5Ev
+   WHAT IT DOES: Tells whether the race phase is 5. */
+int CDjDetect::IsPhase5()
 {
-    return D_2407fc->m56 == 5;
+    return g_raceInfo->phase == 5;
 }
 
-/* @implements 0x0906f8 us f_0906f8
-   WHAT IT DOES: Tells whether the race mode is 1. */
-int CDjDetect::f_0906f8()
+/* @implements 0x0906f8 us _ZN9CDjDetect8IsPhase1Ev
+   WHAT IT DOES: Tells whether the race phase is 1. */
+int CDjDetect::IsPhase1()
 {
-    return D_2407fc->m56 == 1;
+    return g_raceInfo->phase == 1;
 }
 
-/* @implements 0x090710 us f_090710
-   WHAT IT DOES: Tells whether the race mode is 2. */
-int CDjDetect::f_090710()
+/* @implements 0x090710 us _ZN9CDjDetect8IsPhase2Ev
+   WHAT IT DOES: Tells whether the race phase is 2. */
+int CDjDetect::IsPhase2()
 {
-    return D_2407fc->m56 == 2;
+    return g_raceInfo->phase == 2;
 }
 
-/* @implements 0x090728 us f_090728
-   WHAT IT DOES: Returns the frame counter as a float. */
-float CDjDetect::f_090728()
+/* @implements 0x090728 us _ZN9CDjDetect12CourseLengthEv
+   WHAT IT DOES: Returns the course's length as a float. */
+float CDjDetect::CourseLength()
 {
-    return D_23f7f8;
+    return g_courseLength;
 }
 
-/* @implements 0x090738 us f_090738
-   WHAT IT DOES: Notes whether the player has passed a new section since the last frame. */
-void CDjDetect::f_090738()
+/* @implements 0x090738 us _ZN9CDjDetect10NoteNewLapEv
+   WHAT IT DOES: Notes whether the player has begun a new lap since the last frame. */
+void CDjDetect::NoteNewLap()
 {
-    if (m28 < f_0903c4()->m2212)
-        m392 = 1;
+    if (lastLap < PlayerCar()->lapsDone)
+        newLap = 1;
     else
-        m392 = 0;
+        newLap = 0;
 }
 
-/* @implements 0x090778 us f_090778
-   WHAT IT DOES: Remembers the player's section, distance and lap for the next frame. */
-void CDjDetect::f_090778()
+/* @implements 0x090778 us _ZN9CDjDetect8SaveLastEv
+   WHAT IT DOES: Remembers the player's lap, distance and place for the next frame. */
+void CDjDetect::SaveLast()
 {
-    m28 = f_0903c4()->m2212;
-    m32 = f_0903c4()->m2144;
-    m36 = D_2407fc->m112;
+    lastLap = PlayerCar()->lapsDone;
+    lastDistance = PlayerCar()->courseDistance;
+    lastPosition = g_raceInfo->position;
 }
 
-/* @implements 0x0907c4 us f_0907c4
-   WHAT IT DOES: The frame step. Unless the game is paused: notes a new section; before the
-   first frame is done runs the event checks; then the per-frame checks, remembers the state
-   and counts the frames, the frames in modes 5 or 1 and the frames in mode 1. */
-void CDjDetect::f_0907c4()
+/* @implements 0x0907c4 us _ZN9CDjDetect4StepEv
+   WHAT IT DOES: The frame step. Unless the pause menu is open: notes a new lap; until the
+   player has finished runs the event checks; then the finish check, remembers the player's state
+   and counts the frames, the frames in phases 5 or 1 and the frames in phase 1. */
+void CDjDetect::Step()
 {
-    if (D_1d88a0->m11)
+    if (g_mainLoopJob->pauseMenuOpen)
         return;
-    f_090738();
-    if (!m400) {
-        f_090944();
-        f_090aa4();
-        f_090ef0();
-        if (!f_09066c())
-            f_0910f4();
-        f_091258();
-        f_091578();
+    NoteNewLap();
+    if (!finished) {
+        CheckStart();
+        CheckLap();
+        CheckPlayer();
+        if (!IsSequence2())
+            CheckRivals();
+        CheckTimes();
+        CheckCorner();
     }
-    f_090c2c();
-    f_090778();
-    m16++;
-    if (f_0906e0() || f_0906f8())
-        m20++;
-    if (f_0906f8())
-        m24++;
+    CheckFinish();
+    SaveLast();
+    frames++;
+    if (IsPhase5() || IsPhase1())
+        runFrames++;
+    if (IsPhase1())
+        raceFrames++;
 }
 
-/* @implements 0x0908c0 us f_0908c0
-   WHAT IT DOES: Raises event 63 in race state 2, otherwise event 62. */
-void CDjDetect::f_0908c0()
+/* @implements 0x0908c0 us _ZN9CDjDetect10StepReplayEv
+   WHAT IT DOES: The step of a replay: raises event 63 in sequence 2 (time attack), otherwise event 62. */
+void CDjDetect::StepReplay()
 {
-    if (f_09066c())
-        f_0902e8(63);
+    if (IsSequence2())
+        RaiseEventOnce(63);
     else
-        f_0902e8(62);
+        RaiseEventOnce(62);
 }
 
-/* @implements 0x090900 us f_090900
+/* @implements 0x090900 us _ZN9CDjDetect14StepBeforeRaceEv
    WHAT IT DOES: Raises event 0 on the first call and counts the calls. */
-void CDjDetect::f_090900()
+void CDjDetect::StepBeforeRace()
 {
-    if (m12 == 0)
-        f_0902e8(0);
-    m12++;
+    if (startCalls == 0)
+        RaiseEventOnce(0);
+    startCalls++;
 }
 
-/* @implements 0x090944 us f_090944
-   WHAT IT DOES: Time checks: raises events 5 to 8 as the race time passes -9, -6 and -3
-   seconds and zero, the start position events 11, 10 and 9 at frame 120, and while the player
-   is still in the first section beyond 300, event 12 (13 on the final lap in state 3). */
-void CDjDetect::f_090944()
+/* @implements 0x090944 us _ZN9CDjDetect10CheckStartEv
+   WHAT IT DOES: Start checks: raises events 5 to 8 as the clock passes -9, -6 and -3 seconds
+   and zero, events 11, 10 and 9 by how well the player left the grid at frame 120, and once the
+   player is 300 along the first lap, event 12 (13 in second place in sequence 3). */
+void CDjDetect::CheckStart()
 {
-    if (D_2407fc->m48 > -9000)
-        f_0902e8(5);
-    if (D_2407fc->m48 > -6000)
-        f_0902e8(6);
-    if (D_2407fc->m48 > -3000)
-        f_0902e8(7);
-    if (D_2407fc->m48 >= 0)
-        f_0902e8(8);
-    if (m20 == 120) {
-        int s = f_0903c4()->m1804;
+    if (g_raceInfo->clock > -9000)
+        RaiseEventOnce(5);
+    if (g_raceInfo->clock > -6000)
+        RaiseEventOnce(6);
+    if (g_raceInfo->clock > -3000)
+        RaiseEventOnce(7);
+    if (g_raceInfo->clock >= 0)
+        RaiseEventOnce(8);
+    if (runFrames == 120) {
+        int s = PlayerCar()->startGrade;
         if (s == 0)
-            f_0902e8(11);
+            RaiseEventOnce(11);
         else if (s == 1)
-            f_0902e8(10);
+            RaiseEventOnce(10);
         else if (s == 2)
-            f_0902e8(9);
+            RaiseEventOnce(9);
     }
-    CCar *p = f_0903c4();
-    if (p->m2212 == 0 && p->m2144 > 300.0f) {
-        if (f_090684() && D_2407fc->m112 == 1)
-            f_0902e8(13);
+    CCar *p = PlayerCar();
+    if (p->lapsDone == 0 && p->courseDistance > 300.0f) {
+        if (IsSequence3() && g_raceInfo->position == 1)
+            RaiseEventOnce(13);
         else
-            f_0902e8(12);
+            RaiseEventOnce(12);
     }
 }
 
-/* @implements 0x090aa4 us f_090aa4
-   WHAT IT DOES: Position checks on a new section: event 14 for a change of place, 17, 16 and
-   24 for third, second and first place, and in first place outside state 2 the lap events 18
-   to 23. */
-void CDjDetect::f_090aa4()
+/* @implements 0x090aa4 us _ZN9CDjDetect8CheckLapEv
+   WHAT IT DOES: Lap checks when a new lap begins: event 14 for a new best lap, 17, 16 and 24
+   with three, two and one lap to go, and on the last lap outside sequence 2 the events 18 to 23
+   by the player's place. */
+void CDjDetect::CheckLap()
 {
-    if (m392 != 1)
+    if (newLap != 1)
         return;
-    if (D_2407fc->m56 == 2)
+    if (g_raceInfo->phase == 2)
         return;
-    int r = D_2407fc->m36 - D_2407fc->m108;
-    if (r != D_2407fc->m36) {
-        if (f_091e74() == 1)
-            f_0902bc(14);
+    int r = g_raceInfo->laps - g_raceInfo->lap;
+    if (r != g_raceInfo->laps) {
+        if (HasNewBestLap() == 1)
+            RaiseEvent(14);
     }
     if (r == 3)
-        f_0902e8(17);
+        RaiseEventOnce(17);
     if (r == 2)
-        f_0902e8(16);
+        RaiseEventOnce(16);
     if (r == 1) {
-        if (f_09066c())
-            f_0902e8(24);
+        if (IsSequence2())
+            RaiseEventOnce(24);
     }
-    if (r == 1 && !f_09066c()) {
-        int lap = D_2407fc->m112;
+    if (r == 1 && !IsSequence2()) {
+        int lap = g_raceInfo->position;
         if (lap == 0)
-            f_0902bc(18);
+            RaiseEvent(18);
         else if (lap == 1)
-            f_0902bc(19);
+            RaiseEvent(19);
         else if (lap == 2)
-            f_0902bc(20);
+            RaiseEvent(20);
         else if (lap == 3)
-            f_0902bc(21);
+            RaiseEvent(21);
         else if (lap >= 4 && lap <= 7)
-            f_0902bc(22);
+            RaiseEvent(22);
         else if (lap >= 8)
-            f_0902bc(23);
+            RaiseEvent(23);
     }
 }
 
-/* @implements 0x090c2c us f_090c2c
-   WHAT IT DOES: The end of race checks, every frame: on the last lap past the final straight
-   (or the last corner when the course has no straight) raises event 48 (49 without a straight)
-   and stops the event checks; then, in race mode 2, the result events for states 1 (50 to 53
-   by place), 2 (61 or 60 by the record), 3 (58 or 59), 4 (57, or 54 to 56 by the tour's extra
-   class) and 5 (58 or 59). */
-void CDjDetect::f_090c2c()
+/* @implements 0x090c2c us _ZN9CDjDetect11CheckFinishEv
+   WHAT IT DOES: The finish checks, every frame: on the last lap past the last corner (or the
+   last straight when the course gives no corner) raises event 48 (49 for the straight) and stops
+   the event checks; then, in phase 2, the result events for sequences 1 (50 to 53 by place), 2
+   (61 or 60 by the record), 3 (58 or 59), 4 (57, or 54 to 56 by the tour's extra class) and 5
+   (58 or 59). */
+void CDjDetect::CheckFinish()
 {
     int first = 1;
-    float pos = f_093c68(D_242c90.sections);
+    float pos = g_radioInterface.drive->GetLastCornerPos();
     if (pos == 0) {
-        pos = f_093c70(D_242c90.sections);
+        pos = g_radioInterface.drive->GetLastStraightPos();
         first = 0;
     }
-    if (f_0903c4()->m2212 == D_2407fc->m36 - 1 && pos <= D_2407fc->m144) {
+    if (PlayerCar()->lapsDone == g_raceInfo->laps - 1 && pos <= g_raceInfo->lapPosition) {
         if (first)
-            f_0902e8(48);
+            RaiseEventOnce(48);
         else
-            f_0902e8(49);
-        m400 = 1;
+            RaiseEventOnce(49);
+        finished = 1;
     }
-    CRaceInfo *ri = D_2407fc;
-    if (ri->m56 != 2)
+    CRaceInfo *ri = g_raceInfo;
+    if (ri->phase != 2)
         return;
-    if (f_090654()) {
-        int lap = ri->m112;
+    if (IsSequence1()) {
+        int lap = ri->position;
         if (lap == 0)
-            f_0902e8(50);
+            RaiseEventOnce(50);
         if (lap == 1)
-            f_0902e8(51);
+            RaiseEventOnce(51);
         if (lap == 2)
-            f_0902e8(52);
+            RaiseEventOnce(52);
         if (lap >= 3)
-            f_0902e8(53);
+            RaiseEventOnce(53);
     }
-    if (f_09066c()) {
-        if (D_2407fc->m132 < D_2407fc->m20[1])
-            f_0902e8(61);
+    if (IsSequence2()) {
+        if (g_raceInfo->raceTime < g_raceInfo->recordTime)
+            RaiseEventOnce(61);
         else
-            f_0902e8(60);
+            RaiseEventOnce(60);
     }
-    if (f_090684()) {
-        if (D_2407fc->m112 == 0)
-            f_0902e8(58);
+    if (IsSequence3()) {
+        if (g_raceInfo->position == 0)
+            RaiseEventOnce(58);
         else
-            f_0902e8(59);
+            RaiseEventOnce(59);
     }
-    if (f_09069c()) {
-        if (D_2407fc->m112 < D_2407fc->m68) {
-            char *f = D_2407d0.Get("TourExtra", (char *)D_2407fc->m0[0], 0, 0);
-            memcpy(D_24063c, f, D_1a211c[1]);
-            int cls = D_24063c[0];
+    if (IsSequence4()) {
+        if (g_raceInfo->position < g_raceInfo->qualifyPlace) {
+            char *f = g_raceDataBase.Get("TourExtra", g_raceInfo->raceKey, 0, 0);
+            memcpy(g_cellValue, f, s_cellSize[1]);
+            int cls = g_cellValue[0];
             if (cls == 1)
-                f_0902e8(54);
+                RaiseEventOnce(54);
             if (cls == 2)
-                f_0902e8(55);
+                RaiseEventOnce(55);
             if (cls == 3)
-                f_0902e8(56);
+                RaiseEventOnce(56);
         } else
-            f_0902e8(57);
+            RaiseEventOnce(57);
     }
-    if (f_0906b4()) {
-        if (D_2407fc->m112 == 0)
-            f_0902e8(58);
+    if (IsSequence5()) {
+        if (g_raceInfo->position == 0)
+            RaiseEventOnce(58);
         else
-            f_0902e8(59);
+            RaiseEventOnce(59);
     }
 }
 
-/* @implements 0x090ef0 us f_090ef0
-   WHAT IT DOES: The per-car checks: the boost gauges (events 25, and 26 outside state 2), the
-   player's full gauges in mode 1 (27 to 29), the drift against the nearest rival (38, 37, 40,
-   39), the boost level (41, 42), the spin (45) and the jumps (46, 47). */
-void CDjDetect::f_090ef0()
+/* @implements 0x090ef0 us _ZN9CDjDetect11CheckPlayerEv
+   WHAT IT DOES: The checks on the player's driving: the boosts (events 25, and 26 outside
+   sequence 2), the full boost gauges in phase 1 (27 to 29), the car hits (38, 37, 40, 39), the
+   wall hits (41, 42), the spin (45) and the jumps (46, 47). */
+void CDjDetect::CheckPlayer()
 {
-    int r = f_091e9c();
+    int r = WatchBoosts();
     if (r == 1)
-        f_0902bc(25);
-    if (!f_09066c() && r == 2)
-        f_0902bc(26);
-    r = f_092080();
-    if (f_0906f8()) {
+        RaiseEvent(25);
+    if (!IsSequence2() && r == 2)
+        RaiseEvent(26);
+    r = CountFullGauges();
+    if (IsPhase1()) {
         if (r == 1)
-            f_0902bc(27);
+            RaiseEvent(27);
         if (r == 2)
-            f_0902bc(28);
+            RaiseEvent(28);
         if (r == 3)
-            f_0902bc(29);
+            RaiseEvent(29);
     }
-    r = f_091bf0();
+    r = CarHitLevel();
     if (r == -2)
-        f_0902bc(38);
+        RaiseEvent(38);
     if (r == -1)
-        f_0902bc(37);
+        RaiseEvent(37);
     if (r == 2)
-        f_0902bc(40);
+        RaiseEvent(40);
     if (r == 1)
-        f_0902bc(39);
-    r = f_091d9c();
+        RaiseEvent(39);
+    r = WallHitLevel();
     if (r == 1)
-        f_0902bc(41);
+        RaiseEvent(41);
     if (r == 2)
-        f_0902bc(42);
-    r = f_09211c();
+        RaiseEvent(42);
+    r = WatchSpin();
     if (r == 1)
-        f_0902bc(45);
-    r = f_0922a0();
+        RaiseEvent(45);
+    r = JumpSize();
     if (r == 1)
-        f_0902bc(46);
+        RaiseEvent(46);
     if (r == 2)
-        f_0902bc(47);
+        RaiseEvent(47);
 }
 
-/* @implements 0x0910f4 us f_0910f4
-   WHAT IT DOES: The rival checks of mode 1: outside state 3 the car behind (events 30, 31),
-   then the overtakes (33 passed, 32 passed by), and outside state 3 the car ahead (36, 35)
+/* @implements 0x0910f4 us _ZN9CDjDetect11CheckRivalsEv
+   WHAT IT DOES: The rival checks of phase 1: outside sequence 3 the car behind (events 30, 31),
+   then the overtakes (33 passed, 32 passed by), and outside sequence 3 the car ahead (36, 35)
    and the battle event 34. */
-void CDjDetect::f_0910f4()
+void CDjDetect::CheckRivals()
 {
-    if (D_2407fc->m56 != 1)
+    if (g_raceInfo->phase != 1)
         return;
     int r;
-    if (!f_090684()) {
-        r = f_091634();
+    if (!IsSequence3()) {
+        r = WatchCarBehind();
         if (r == 1)
-            f_0902bc(30);
+            RaiseEvent(30);
         if (r == 2)
-            f_0902bc(31);
+            RaiseEvent(31);
     }
-    r = f_091714();
+    r = WatchOvertake();
     if (r == 1)
-        f_0902bc(33);
+        RaiseEvent(33);
     if (r == -1)
-        f_0902bc(32);
-    if (!f_090684()) {
-        r = f_09196c();
+        RaiseEvent(32);
+    if (!IsSequence3()) {
+        r = WatchCarAhead();
         if (r == 1)
-            f_0902bc(36);
+            RaiseEvent(36);
         if (r == 2)
-            f_0902bc(35);
+            RaiseEvent(35);
     }
-    if (!f_090684()) {
-        r = f_091a4c();
+    if (!IsSequence3()) {
+        r = WatchBattle();
         if (r == 1)
-            f_0902bc(34);
+            RaiseEvent(34);
     }
 }
 
-/* @implements 0x091258 us f_091258
-   WHAT IT DOES: The idle checks of race modes 5 and 1: 300 frames of a race flag raise event
-   78; the player standing still for over 300 frames raises 79; over 180 frames at a speed of
-   50 or less raises 81 in state 2, otherwise 80; then the race time events: 64 and 65 below
-   3:02.7 and 1:32.7 (not in state 3), and 66 to 76 as the time falls below the thresholds
-   from 32.7 down to 0.15 seconds. */
-void CDjDetect::f_091258()
+/* @implements 0x091258 us _ZN9CDjDetect10CheckTimesEv
+   WHAT IT DOES: The checks of phases 5 and 1: 300 frames of a race flag raise event 78; the
+   player giving no pedal input for over 300 frames raises 79; over 180 frames at a speed of 50 or
+   less raises 81 in sequence 2, otherwise 80; then the events of the time left: 64 and 65 below
+   3:02.7 and 1:32.7 (not in sequence 3), and 66 to 76 as it falls below the thresholds from 32.7
+   down to 0.15 seconds. */
+void CDjDetect::CheckTimes()
 {
-    CRaceInfo *ri = D_2407fc;
-    if ((ri->m56 == 5) | (ri->m56 == 1)) {
+    CRaceInfo *ri = g_raceInfo;
+    if ((ri->phase == 5) | (ri->phase == 1)) {
         if (ri->m192 == 0)
-            m380 = 0;
-        else if (++m380 == 300) {
-            f_0902bc(78);
-            m380 = 0;
+            flagFrames = 0;
+        else if (++flagFrames == 300) {
+            RaiseEvent(78);
+            flagFrames = 0;
         }
         int wait = 300;
-        CCar *p = f_0903c4();
+        CCar *p = PlayerCar();
         if (p->m1744 == 0 && p->m1748 == 0) {
-            if (++m384 > wait) {
-                f_0902bc(79);
-                m384 = 0;
+            if (++idleFrames > wait) {
+                RaiseEvent(79);
+                idleFrames = 0;
             }
         } else
-            m384 = 0;
+            idleFrames = 0;
         int slow = 180;
-        if (D_2407fc->m140 > 50.0f)
-            m388 = 0;
-        else if (++m388 > slow) {
-            if (f_09066c())
-                f_0902bc(81);
+        if (g_raceInfo->speed > 50.0f)
+            slowFrames = 0;
+        else if (++slowFrames > slow) {
+            if (IsSequence2())
+                RaiseEvent(81);
             else
-                f_0902bc(80);
-            m388 = 0;
+                RaiseEvent(80);
+            slowFrames = 0;
         }
-        if (!f_090684()) {
-            if (D_2407fc->m20[3] < 182700)
-                f_0902e8(64);
-            if (D_2407fc->m20[3] < 92700)
-                f_0902e8(65);
+        if (!IsSequence3()) {
+            if (g_raceInfo->timeLeft < 182700)
+                RaiseEventOnce(64);
+            if (g_raceInfo->timeLeft < 92700)
+                RaiseEventOnce(65);
         }
-        if (D_2407fc->m20[3] < 32699)
-            f_0902e8(66);
-        if (D_2407fc->m20[3] < 29699)
-            f_0902e8(67);
-        if (D_2407fc->m20[3] < 26699)
-            f_0902e8(68);
-        if (D_2407fc->m20[3] < 23700)
-            f_0902e8(69);
-        if (D_2407fc->m20[3] < 20700)
-            f_0902e8(70);
-        if (D_2407fc->m20[3] < 17700)
-            f_0902e8(71);
-        if (D_2407fc->m20[3] < 14700)
-            f_0902e8(72);
-        if (D_2407fc->m20[3] < 11700)
-            f_0902e8(73);
-        if (D_2407fc->m20[3] < 8700)
-            f_0902e8(74);
-        if (D_2407fc->m20[3] < 5700)
-            f_0902e8(75);
-        if (D_2407fc->m20[3] < 150)
-            f_0902e8(76);
+        if (g_raceInfo->timeLeft < 32699)
+            RaiseEventOnce(66);
+        if (g_raceInfo->timeLeft < 29699)
+            RaiseEventOnce(67);
+        if (g_raceInfo->timeLeft < 26699)
+            RaiseEventOnce(68);
+        if (g_raceInfo->timeLeft < 23700)
+            RaiseEventOnce(69);
+        if (g_raceInfo->timeLeft < 20700)
+            RaiseEventOnce(70);
+        if (g_raceInfo->timeLeft < 17700)
+            RaiseEventOnce(71);
+        if (g_raceInfo->timeLeft < 14700)
+            RaiseEventOnce(72);
+        if (g_raceInfo->timeLeft < 11700)
+            RaiseEventOnce(73);
+        if (g_raceInfo->timeLeft < 8700)
+            RaiseEventOnce(74);
+        if (g_raceInfo->timeLeft < 5700)
+            RaiseEventOnce(75);
+        if (g_raceInfo->timeLeft < 150)
+            RaiseEventOnce(76);
     }
 }
 
-/* @implements 0x091578 us f_091578
-   WHAT IT DOES: Turns the section table's split result into events 44 and 43 (result 3 picks
-   one by the frame count's parity). */
-void CDjDetect::f_091578()
+/* @implements 0x091578 us _ZN9CDjDetect11CheckCornerEv
+   WHAT IT DOES: Turns the cornering judge's result into events 44 and 43 (result 3 picks one by
+   the frame count's parity). */
+void CDjDetect::CheckCorner()
 {
-    int r = section->f_08ff5c();
+    int r = cornering->Judge();
     if (r == 1)
-        f_0902bc(44);
+        RaiseEvent(44);
     if (r == 2)
-        f_0902bc(43);
+        RaiseEvent(43);
     if (r == 3) {
-        if ((m16 & 1) == 0)
-            f_0902bc(44);
+        if ((frames & 1) == 0)
+            RaiseEvent(44);
         else
-            f_0902bc(43);
+            RaiseEvent(43);
     }
     if (r == 4)
-        f_0902bc(44);
+        RaiseEvent(44);
 }
 
-/* @implements 0x091634 us f_091634
+/* @implements 0x091634 us _ZN9CDjDetect14WatchCarBehindEv
    WHAT IT DOES: Watches the car behind: once it has stayed within 15 for 300 frames, returns 1
-   (2 when it is the race's marked car); otherwise 0. */
-int CDjDetect::f_091634()
+   (2 unless it is the race's marked car); otherwise 0. */
+int CDjDetect::WatchCarBehind()
 {
-    if (!f_090474())
+    if (!CarBehind())
         return 0;
-    float d = f_0903c4()->m2144;
-    d = d - f_090474()->m2144;
+    float d = PlayerCar()->courseDistance;
+    d = d - CarBehind()->courseDistance;
     if (d < 0)
-        d += f_090728();
+        d += CourseLength();
     if (d > 15.0f) {
-        m364 = 0;
+        behindFrames = 0;
         return 0;
     }
     int wait = 300;
-    m364++;
-    if (m364 > wait) {
-        m364 = 0;
-        CCar *b = f_090474();
-        int h = b != f_0903d4();
+    behindFrames++;
+    if (behindFrames > wait) {
+        behindFrames = 0;
+        CCar *b = CarBehind();
+        int h = b != MarkedCar();
         return h + 1;
     }
     return 0;
 }
 
-/* @draft 0x09196c us f_09196c
-   WHAT IT DOES: Watches the car ahead: once the player has stayed within 15 of it (20 on the
-   final lap) for 180 frames, returns 1 (2 on the final lap); otherwise 0.
-   Remaining difference (18 of 56 words, 216 against 224 bytes): the result is a variable set in
-   every arm (not early returns), which puts it in a0 as retail (the early-return form left it
-   in v0's copy path). Retail also reloads D_2407fc for the second lap test, keeping the HIGH
-   half of its address (lui a1) across the join, so its first pointer register is free for the
-   result; here the first load is reused (cse skips the one-set block of the limit choice) and
-   the result lands in a1. Why retail's store of m376 (or the join) kills the load for cse/gcse
-   is not found. */
-int CDjDetect::f_09196c()
+/* @draft 0x09196c us _ZN9CDjDetect13WatchCarAheadEv
+   WHAT IT DOES: Watches the car ahead: once the player has stayed within 15 of it (20 in second
+   place) for 180 frames, returns 1 (2 in second place); otherwise 0. */
+int CDjDetect::WatchCarAhead()
 {
-    int r;
-    if (!f_0903e4()) {
-        m376 = 0;
-        r = 0;
-    } else {
-        float d = f_0903e4()->m2144;
-        d = d - f_0903c4()->m2144;
-        if (d < 0)
-            d += f_090728();
-        float lim = 20.0f;
-        if (D_2407fc->m112 != 1)
-            lim = 15.0f;
-        if (lim < d) {
-            m376 = 0;
-            r = 0;
-        } else {
-            m376++;
-            if (m376 < 181) {
-                r = 0;
-            } else if (D_2407fc->m112 == 1) {
-                m376 = 0;
-                r = 2;
-            } else {
-                m376 = 0;
-                r = 1;
-            }
-        }
+    if (!CarAhead()) {
+        aheadFrames = 0;
+        return 0;
     }
-    return r;
+    float d = CarAhead()->courseDistance;
+    d = d - PlayerCar()->courseDistance;
+    if (d < 0)
+        d += CourseLength();
+    float lim = g_raceInfo->position != 1 ? 15.0f : 20.0f;
+    if (lim < d) {
+        aheadFrames = 0;
+        return 0;
+    }
+    aheadFrames++;
+    if (aheadFrames < 181)
+        return 0;
+    if (g_raceInfo->position == 1) {
+        aheadFrames = 0;
+        return 2;
+    }
+    aheadFrames = 0;
+    return 1;
 }
 
-/* @draft 0x091714 us f_091714
+/* @draft 0x091714 us _ZN9CDjDetect13WatchOvertakeEv
    WHAT IT DOES: Overtake check. Measures the gaps to the cars ahead and behind (500 when there
    is none) and forgets a pending overtake once both are beyond 15. When the player's place
    changed, notes an overtake made (1) or suffered (-1), or cancels it if the place went back.
    Otherwise counts the frames of a pending overtake: after 48 it is dropped, and once the gap
-   (behind for a pass made, ahead for one suffered) exceeds 10 it returns 1 or -1; else 0.
-   Remaining difference: the registers and the frame now match; retail zeroes the result in
-   every lap-change exit block (move a0,zero before each jump), here the exits share one r = 0
-   join block, which moves the delay-slot fills and the block order after the -1 case. */
-int CDjDetect::f_091714()
+   (behind for a pass made, ahead for one suffered) exceeds 10 it returns 1 or -1; else 0. */
+int CDjDetect::WatchOvertake()
 {
     float ahead = 500.0f;
     float lim = 10.0f;
-    if (f_0903e4()) {
-        float d = f_0903e4()->m2144;
-        ahead = d - f_0903c4()->m2144;
+    if (CarAhead()) {
+        float d = CarAhead()->courseDistance;
+        ahead = d - PlayerCar()->courseDistance;
         if (ahead < 0)
-            ahead += f_090728();
+            ahead += CourseLength();
     }
     float behind;
-    if (f_090474()) {
-        float d = f_0903c4()->m2144;
-        behind = d - f_090474()->m2144;
+    if (CarBehind()) {
+        float d = PlayerCar()->courseDistance;
+        behind = d - CarBehind()->courseDistance;
         if (behind < 0)
-            behind += f_090728();
+            behind += CourseLength();
     } else
         behind = 500.0f;
     if (ahead > lim + 5.0f && behind > lim + 5.0f) {
-        m368 = 0;
-        m372 = 0;
+        overtake = 0;
+        overtakeFrames = 0;
     }
-    int r;
-    if (m36 != D_2407fc->m112) {
-        m372 = 0;
-        if (m368 == 0) {
-            if (D_2407fc->m112 < m36)
-                m368 = 1;
-            else if (D_2407fc->m112 > m36)
-                m368 = -1;
-        } else if (m368 == 1) {
-            if (D_2407fc->m112 < m36)
-                m368 = 1;
-            else if (D_2407fc->m112 > m36)
-                m368 = 0;
-        } else if (m368 == -1) {
-            if (D_2407fc->m112 < m36)
-                m368 = 0;
-            else if (D_2407fc->m112 > m36)
-                m368 = -1;
-        }
-        r = 0;
-    } else {
-        r = 0;
-        if (m368 != 0) {
-            if (m368 == 1) {
-                int wait = 48;
-                if (++m372 > wait) {
-                    m372 = 0;
-                    m368 = 0;
-                } else if (behind > lim) {
-                    r = 1;
-                    m372 = 0;
-                    m368 = 0;
-                }
-            } else if (m368 == -1) {
-                int wait = 48;
-                if (++m372 > wait) {
-                    m372 = 0;
-                    m368 = 0;
-                } else if (ahead > lim) {
-                    r = -1;
-                    m372 = 0;
-                    m368 = 0;
-                }
+    if (lastPosition != g_raceInfo->position) {
+        overtakeFrames = 0;
+        if (overtake == 0) {
+            if (g_raceInfo->position < lastPosition) {
+                overtake = 1;
+                return 0;
+            }
+            if (g_raceInfo->position > lastPosition) {
+                overtake = -1;
+                return 0;
+            }
+        } else if (overtake == 1) {
+            if (g_raceInfo->position < lastPosition) {
+                overtake = 1;
+                return 0;
+            }
+            if (g_raceInfo->position > lastPosition) {
+                overtake = 0;
+                return 0;
+            }
+        } else if (overtake == -1) {
+            if (g_raceInfo->position < lastPosition) {
+                overtake = 0;
+                return 0;
+            }
+            if (g_raceInfo->position > lastPosition) {
+                overtake = -1;
+                return 0;
             }
         }
+        return 0;
     }
-    return r;
+    if (overtake == 0)
+        return 0;
+    if (overtake == 1) {
+        int wait = 48;
+        if (++overtakeFrames > wait) {
+            overtakeFrames = 0;
+            overtake = 0;
+            return 0;
+        }
+        if (behind > lim) {
+            overtakeFrames = 0;
+            overtake = 0;
+            return 1;
+        }
+    } else if (overtake == -1) {
+        int wait = 48;
+        if (++overtakeFrames > wait) {
+            overtakeFrames = 0;
+            overtake = 0;
+            return 0;
+        }
+        if (ahead > lim) {
+            overtakeFrames = 0;
+            overtake = 0;
+            return -1;
+        }
+    }
+    return 0;
 }
 
-/* @implements 0x091a4c us f_091a4c
+/* @implements 0x091a4c us _ZN9CDjDetect11WatchBattleEv
    WHAT IT DOES: Battle check, once per lap: forgets records older than 3600 frames, records
    the cars ahead and behind in the first free of three slots, and when all three slots are
    full returns 1 if one car of the first record is also in the second and the third (the
    player has been fighting the same car for three laps), clearing the newest record. */
-int CDjDetect::f_091a4c()
+int CDjDetect::WatchBattle()
 {
     int r = 0;
-    if (m36 != D_2407fc->m112) {
+    if (lastPosition != g_raceInfo->position) {
         for (int i = 0; i < 3; i++)
-            if (m16 - m328[i].a > 3600) {
-                m328[i].a = 0;
-                m328[i].b = -1;
-                m328[i].c = -1;
+            if (frames - battle[i].frame > 3600) {
+                battle[i].frame = 0;
+                battle[i].ahead = -1;
+                battle[i].behind = -1;
             }
         for (int i = 0; i < 3; i++)
-            if (m328[i].a == 0) {
-                m328[i].a = m16;
-                m328[i].b = (int)f_0903e4();
-                m328[i].c = (int)f_090474();
+            if (battle[i].frame == 0) {
+                battle[i].frame = frames;
+                battle[i].ahead = (int)CarAhead();
+                battle[i].behind = (int)CarBehind();
                 break;
             }
-        if (m328[0].a && m328[1].a && m328[2].a) {
-            if (m328[0].b == m328[1].b || m328[0].b == m328[1].c) {
-                if (m328[0].b == m328[2].b || m328[0].b == m328[2].c)
+        if (battle[0].frame && battle[1].frame && battle[2].frame) {
+            if (battle[0].ahead == battle[1].ahead || battle[0].ahead == battle[1].behind) {
+                if (battle[0].ahead == battle[2].ahead || battle[0].ahead == battle[2].behind)
                     r = 1;
-            } else if (m328[0].c == m328[1].b || m328[0].c == m328[1].c) {
-                if (m328[0].c == m328[2].b || m328[0].c == m328[2].c)
+            } else if (battle[0].behind == battle[1].ahead || battle[0].behind == battle[1].behind) {
+                if (battle[0].behind == battle[2].ahead || battle[0].behind == battle[2].behind)
                     r = 1;
             }
             int k = 0;
             for (int i = 0; i < 3; i++)
-                if (m328[k].a < m328[i].a)
+                if (battle[k].frame < battle[i].frame)
                     k = i;
-            m328[k].a = 0;
-            m328[k].b = -1;
-            m328[k].c = -1;
+            battle[k].frame = 0;
+            battle[k].ahead = -1;
+            battle[k].behind = -1;
         }
     }
     return r;
 }
 
-/* @implements 0x091bf0 us f_091bf0
-   WHAT IT DOES: Drift chance against the nearest rival: while the player drifts at an angle of
-   at least 1.5, returns on 20 of every 100 frames below 3, and on every frame from 3 up, a
-   value for the drift: -1 or -2 when the player is behind the rival, 1 or 2 when level or
-   ahead; otherwise 0. */
-int CDjDetect::f_091bf0()
+/* @implements 0x091bf0 us _ZN9CDjDetect11CarHitLevelEv
+   WHAT IT DOES: A hit between cars: when the player was hit with a damage of at least 1.5,
+   returns on 20 of every 100 frames below 3, and on every frame from 3 up, a value for the hit:
+   -1 or -2 when the player is slower than the nearest car, 1 or 2 otherwise; else 0. */
+int CDjDetect::CarHitLevel()
 {
     float lo = 1.5f;
     float hi = 3.0f;
     int n = 100;
-    if (!f_0903c4()->m1952)
+    if (!PlayerCar()->carHit)
         return 0;
-    CCar *c = f_090530();
+    CCar *c = NearestCar();
     if (!c)
         return 0;
-    float d = c->m192;
-    CCar *p = f_0903c4();
-    if (p->m192 < d) {
-        if (p->m1964 < lo)
+    float d = c->speed;
+    CCar *p = PlayerCar();
+    if (p->speed < d) {
+        if (p->carHitDamage < lo)
             return 0;
-        if (p->m1964 < hi) {
-            if (m16 % 100 < 20)
+        if (p->carHitDamage < hi) {
+            if (frames % 100 < 20)
                 return -1;
             return 0;
         }
-        if (m16 % 100 < n)
+        if (frames % 100 < n)
             return -2;
         return 0;
     }
-    if (p->m1964 < lo)
+    if (p->carHitDamage < lo)
         return 0;
-    if (p->m1964 < hi)
-        return m16 % 100 < 20;
-    if (m16 % 100 < n)
+    if (p->carHitDamage < hi)
+        return frames % 100 < 20;
+    if (frames % 100 < n)
         return 2;
     return 0;
 }
 
-/* @draft 0x091d9c us f_091d9c
-   WHAT IT DOES: Boost chance: while the player boosts with a level of at least 1.5, returns 1
-   on 20 of every 100 frames below level 3, and 2 from level 3 up; otherwise 0. The 100 held
-   in a local is what cse substitutes for the remainder's multiplier (retail's li s1,100).
-   Remaining difference: the result lives in a1, not v0: sched1 hoists the level-1.5 return-0
-   set above the constant's lui, which local-alloc's update_equiv_regs then puts in v0.
-   A result variable for the last two arms (r = ... ? 2 : 0; return r;) is worse (224 B). */
-int CDjDetect::f_091d9c()
+/* @draft 0x091d9c us _ZN9CDjDetect12WallHitLevelEv
+   WHAT IT DOES: A wall hit: when the player hit a wall with a damage of at least 1.5, returns 1
+   on 20 of every 100 frames below 3, and 2 from 3 up; otherwise 0. The 100 held in a local is what
+   the remainder's multiplier uses. */
+int CDjDetect::WallHitLevel()
 {
     int n = 100;
-    if (!f_0903c4()->m1888)
-        return 0;
-    float v = f_0903c4()->m1900;
-    if (v < 1.5f)
+    float v;
+    if (!PlayerCar()->wallHit || (v = PlayerCar()->wallHitDamage) < 1.5f)
         return 0;
     if (v < 3.0f)
-        return m16 % 100 < 20;
-    if (m16 % 100 < n)
+        return frames % 100 < 20;
+    if (frames % 100 < n)
         return 2;
     return 0;
 }
 
-/* @implements 0x091e74 us f_091e74
-   WHAT IT DOES: Tells whether the race's leader changed since the last call. */
-int CDjDetect::f_091e74()
+/* @implements 0x091e74 us _ZN9CDjDetect13HasNewBestLapEv
+   WHAT IT DOES: Tells whether the best lap changed since the last call. */
+int CDjDetect::HasNewBestLap()
 {
     int r = 0;
-    if (D_2407fc->m128 != m396) {
-        m396 = D_2407fc->m128;
+    if (g_raceInfo->bestLap != lastBestLap) {
+        lastBestLap = g_raceInfo->bestLap;
         r = 1;
     }
     return r;
 }
 
-/* @implements 0x091e9c us f_091e9c
-   WHAT IT DOES: Watches every car's boost gauge: a gauge that empties clears the car's mark;
-   a gauge that rises marks the car once, and the first rise of the player returns 1 while a
-   rival's within 15 of the player returns 2 (logging its slot and distance); a full gauge
-   marks it, a falling one clears the mark. */
-int CDjDetect::f_091e9c()
+/* @implements 0x091e9c us _ZN9CDjDetect11WatchBoostsEv
+   WHAT IT DOES: Watches every car's boost: a boost that ends clears the car's mark; one that
+   rises marks the car once, and the player's first rise returns 1 while that of a rival within 15
+   of the player returns 2 (logging its slot and distance); a full boost marks the car, a falling
+   one clears the mark. */
+int CDjDetect::WatchBoosts()
 {
-    for (int i = 0; i < D_2407fc->count; i++) {
-        CCar *c = D_2407fc->cars[i];
-        if (c->m1792 == 0) {
-            m40[i] = 0;
-            m168[i] = 0;
-        } else if (m40[i] < c->m1792) {
-            m40[i] = c->m1792;
-            if (m168[i] == 0) {
-                m168[i] = 1;
-                CCar *p = f_0903c4();
+    for (int i = 0; i < g_raceInfo->count; i++) {
+        CCar *c = g_raceInfo->cars[i];
+        if (c->boostStrength == 0) {
+            lastBoost[i] = 0;
+            boosting[i] = 0;
+        } else if (lastBoost[i] < c->boostStrength) {
+            lastBoost[i] = c->boostStrength;
+            if (boosting[i] == 0) {
+                boosting[i] = 1;
+                CCar *p = PlayerCar();
                 if (c == p)
                     return 1;
-                double dist = p->m2144 - c->m2144;
-                f_00d354(D_245178, 0x800000, "BufferNum = %d  Distance = %f\n", i, dist);
+                double dist = p->courseDistance - c->courseDistance;
+                Printf(g_logBuffer, 0x800000, "BufferNum = %d  Distance = %f\n", i, dist);
                 double a = dist;
                 if (!(a >= 0))
                     a = -a;
                 if (a < 15.0)
                     return 2;
             } else {
-                m40[i] = c->m1792;
-                m168[i] = 1;
+                lastBoost[i] = c->boostStrength;
+                boosting[i] = 1;
             }
-        } else if (c->m1792 == 1.0f) {
-            m40[i] = 1.0f;
-            m168[i] = 1;
-        } else if (c->m1792 < m40[i]) {
-            m40[i] = c->m1792;
-            m168[i] = 0;
+        } else if (c->boostStrength == 1.0f) {
+            lastBoost[i] = 1.0f;
+            boosting[i] = 1;
+        } else if (c->boostStrength < lastBoost[i]) {
+            lastBoost[i] = c->boostStrength;
+            boosting[i] = 0;
         }
     }
     return 0;
 }
 
-/* @implements 0x092080 us f_092080
-   WHAT IT DOES: Copies the player's three gauges and counts the full ones; returns the count
-   when it grew since the last call, otherwise 0. */
-int CDjDetect::f_092080()
+/* @implements 0x092080 us _ZN9CDjDetect15CountFullGaugesEv
+   WHAT IT DOES: Copies the player's three boost gauges and counts the full ones; returns the
+   count when it grew since the last call, otherwise 0. */
+int CDjDetect::CountFullGauges()
 {
     int n = 0;
     for (int i = 0; i < 3; i++) {
-        float v = f_0903c4()->m1836[i];
-        m296[i] = v;
+        float v = PlayerCar()->boostGauge[i];
+        gauge[i] = v;
         if (v == 100.0f)
             n++;
     }
-    if (m308 < n) {
-        m308 = n;
+    if (fullGauges < n) {
+        fullGauges = n;
         return n;
     }
-    m308 = n;
+    fullGauges = n;
     return 0;
 }
 
-/* @draft 0x09211c us f_09211c
+/* @draft 0x09211c us _ZN9CDjDetect9WatchSpinEv
    WHAT IT DOES: Spin check: adds up the player's heading change (wrapped into -pi to pi);
-   a change of direction or 199 frames restart it, and a full turn either way returns 1.
-   Remaining difference: retail reloads the frame count after the angle store and the angle
-   for the double compare; here both stay in registers (the angle sum lands in $f12). */
-int CDjDetect::f_09211c()
+   a change of direction or 199 frames restart it, and a full turn either way returns 1. */
+int CDjDetect::WatchSpin()
 {
     float a[4];
-    f_09b070(a, f_0903c4()->rot, 4);
-    float d = a[1] - m312;
-    m312 = a[1];
+    QuatToEulerDup(a, PlayerCar()->rot, 4);
+    float d = a[1] - lastHeading;
+    lastHeading = a[1];
     if (d < -3.14159265f)
         d += 6.2831853f;
     if (d > 3.14159265f)
         d -= 6.2831853f;
-    m316 += d;
-    m320++;
-    int wait = 198;
-    int r = 0;
-    if ((m316 > 0 && d < 0) || (m316 < 0 && d > 0) || m320 > wait) {
-        m320 = 0;
-    } else {
-        double v = m316;
-        if (v < 0)
-            v = -v;
-        if (!(v > 6.28318548202514648))
-            return 0;
-        m320 = 0;
-        r = 1;
+    float sum = turned + d;
+    turned = sum;
+    turnFrames++;
+    if (sum > 0 && d < 0) {
+        turnFrames = 0;
+        turned = 0;
+        return 0;
     }
-    m316 = 0;
-    return r;
+    if (sum < 0 && d > 0) {
+        turnFrames = 0;
+        turned = 0;
+        return 0;
+    }
+    if (turnFrames > 198) {
+        turnFrames = 0;
+        turned = 0;
+        return 0;
+    }
+    double v = turned;
+    if (v < 0)
+        v = -v;
+    if (!(v > 6.28318548202514648))
+        return 0;
+    turnFrames = 0;
+    turned = 0;
+    return 1;
 }
 
-/* @implements 0x0922a0 us f_0922a0
-   WHAT IT DOES: Jump check: when the player is in the air (state 1) over a jump the DJ talks
-   about, returns 2 for a large jump and 1 for a small one; otherwise 0. */
-int CDjDetect::f_0922a0()
+/* @implements 0x0922a0 us _ZN9CDjDetect8JumpSizeEv
+   WHAT IT DOES: Jump check: when the player is in the air over a jump the DJ talks about,
+   returns 2 for a large jump and 1 for a small one; otherwise 0. */
+int CDjDetect::JumpSize()
 {
     int r;
-    if (f_0903c4()->m1796 == 1 && f_093c78(D_242c90.sections, f_0903c4()->m1800))
-        r = f_093c8c(D_242c90.sections, f_0903c4()->m1800) ? 2 : 1;
+    if (PlayerCar()->jumpState == 1 && g_radioInterface.drive->TalksAboutJump(PlayerCar()->jumpIndex))
+        r = g_radioInterface.drive->IsLargeJump(PlayerCar()->jumpIndex) ? 2 : 1;
     else
         r = 0;
     return r;

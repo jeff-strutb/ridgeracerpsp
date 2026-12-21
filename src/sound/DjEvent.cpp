@@ -1,5 +1,5 @@
 /* The DJ event object file (retail 0x08d394 to 0x08e06c). The race keeps one event monitor
-   (D_242be0): each frame its detector raises flags for up to 82 race events, the raised ones
+   (g_djEvent): each frame its detector raises flags for up to 82 race events, the raised ones
    are queued, and the oldest queued event is handed to the DJ drive as a voice number. The
    monitor also keeps a small on-screen message log for debugging. */
 
@@ -9,49 +9,53 @@ int sprintf(char *, const char *, ...);
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
-void f_00d354(void *log, int level, const char *fmt, ...);
-void f_02db68(void *buf, int size, int x, int y, int color, const char *fmt, ...);
-void f_0943d0(void *dj, short voice);
+extern "C" {
+void Printf(void *log, int level, const char *fmt, ...);
+void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
+}
 
-/* The event detector (another object file). */
-void f_0900b0(void *);
-void f_0900e8(void *);
-void f_090320(void *);
-int *f_090360(void *);
-void f_090368(void *);
-void f_0907c4(void *);
-void f_0908c0(void *);
-void f_090900(void *);
-void f_09232c(void *);
-
-/* The per-frame race checks (another object file). */
-void f_08e088(void *);
-void f_08e0ac(void *);
-void f_08e0c8(void *);
-
-extern char D_242c90[];
-extern char D_245178[];
-extern char D_24517c[];
+/* The radio interface (RadioInterface.cpp). */
+namespace Radio {
+class CInterface {
+public:
+    int SetCondition(short voice);
+};
+}
+extern Radio::CInterface g_radioInterface;
+extern char g_logBuffer[];
+extern char g_debugText[];
 
 struct CRaceInfo {
-    int m0[5];
-    int m20;
+    int pad0[5];
+    int replay;
 };
-extern CRaceInfo *D_2407fc;
+extern CRaceInfo *g_raceInfo;
 
 /* The on-screen message lines, "NULL" when free. */
-char D_1d47ac[8][64] = {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL"};
+char g_djMessages[8][64] = {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL"};
 
-struct CDjDetect {
-    CDjDetect() { f_0900b0(this); }
-    ~CDjDetect() { f_0900e8(this); }
-    char m0[404];
+/* The event detector (DjDetect.cpp). */
+class CDjDetect {
+public:
+    CDjDetect();
+    ~CDjDetect();
+    void ClearFlags();
+    int *GetFlags();
+    void EndStep();
+    void Step();
+    void StepReplay();
+    void StepBeforeRace();
+    void RequestEvent78();
+    char parts[404];
 };
 
-struct CDjCheck {
-    CDjCheck() { f_08e088(this); }
-    ~CDjCheck() { f_08e0ac(this); }
-    char m0[160];
+/* The per-frame race checks (DjCheck.cpp). */
+class CDjCheck {
+public:
+    CDjCheck();
+    ~CDjCheck();
+    void DjCheckStep();
+    char parts[160];
 };
 
 /* A queue of up to eight event numbers. */
@@ -65,9 +69,9 @@ public:
         for (int i = 0; i < 8; i++)
             e[i] = 0;
     }
-    void f_08dbc0(int v);
-    int f_08dbe8();
-    void f_08dc28();
+    void Push(int v);
+    int Pop();
+    void Print();
 
     int e[8];
     int count;
@@ -78,12 +82,12 @@ class CDjLog {
 public:
     CDjLog();
     ~CDjLog();
-    void f_08dd1c();
-    void f_08dd5c();
-    void f_08de54(const char *s);
-    void f_08df0c(const char *fmt, int v);
-    void f_08df40(const char *fmt, float v);
-    void f_08df90();
+    void Step();
+    void ShowMessage();
+    void AddMessage(const char *s);
+    void AddInt(const char *fmt, int v);
+    void AddFloat(const char *fmt, float v);
+    void ClearFlags();
 
     int timer;
     int flag[82];
@@ -93,15 +97,15 @@ class CDjEvent {
 public:
     CDjEvent();
     ~CDjEvent();
-    int f_08d484();
-    int f_08d644();
-    void f_08d764();
-    void f_08d7f0();
-    int f_08d890(int e);
-    void f_08db24();
+    int Step();
+    int StepBeforeRace();
+    void CreateParts();
+    void DestroyParts();
+    int EventToVoice(int e);
+    void RequestEvent78();
 
-    int m0;
-    int m4;
+    int reserved;
+    int delay;
     CDjQueue queue;
     CDjLog *log;
     CDjDetect *detect;
@@ -114,8 +118,8 @@ public:
    WHAT IT DOES: The same, as the complete object. */
 CDjEvent::CDjEvent()
 {
-    m0 = 0;
-    m4 = 60;
+    reserved = 0;
+    delay = 60;
 }
 
 /* @implements 0x08d3fc us _ZN8CDjEventD2Ev
@@ -124,79 +128,80 @@ CDjEvent::CDjEvent()
    WHAT IT DOES: The same, as the complete object. */
 CDjEvent::~CDjEvent()
 {
-    f_08d7f0();
+    DestroyParts();
 }
 
-/* @implements 0x08d484 us f_08d484
+/* @implements 0x08d484 us _ZN8CDjEvent4StepEv
    WHAT IT DOES: One frame of the monitor (the timed variant). Lets the detector run for the
-   race mode (0 and 1 have their own steps), copies its 82 event flags into the log, queues
+   race (a replay has its own step), copies its 82 event flags into the log, queues
    every raised event, and hands the oldest queued event to the DJ drive. Then runs the race
    checks, shows the time taken as a percentage of the frame ("IW_CPU"), and updates the log.
    Returns 0.
    WAITS: no
    entry: this; exit: 0 (the cpu share is computed inside the call's argument list) */
-int CDjEvent::f_08d484()
+int CDjEvent::Step()
 {
     unsigned int t0 = sceKernelGetSystemTimeLow();
-    int mode = D_2407fc->m20;
-    if (mode == 0)
-        f_0907c4(detect);
-    else if (mode == 1)
-        f_0908c0(detect);
-    int *flags = f_090360(detect);
+    int replay = g_raceInfo->replay;
+    if (replay == 0)
+        detect->Step();
+    else if (replay == 1)
+        detect->StepReplay();
+    int *flags = detect->GetFlags();
     for (int i = 0; i < 82; i++)
         log->flag[i] = flags[i];
     for (int j = 0; j < 82; j++)
         if (flags[j] == 1)
-            queue.f_08dbc0(j);
-    f_090320(detect);
-    int e = queue.f_08dbe8();
+            queue.Push(j);
+    detect->ClearFlags();
+    int e = queue.Pop();
     if (e >= 0)
-        f_0943d0(D_242c90, f_08d890(e));
-    f_08e0c8(check);
-    f_02db68(D_24517c, 0x800000, 1, 3, 0xffffff, "IW_CPU:%4.1f ",
+        g_radioInterface.SetCondition(EventToVoice(e));
+    check->DjCheckStep();
+    DebugPrint(g_debugText, 0x800000, 1, 3, 0xffffff, "IW_CPU:%4.1f ",
              (float)(int)(sceKernelGetSystemTimeLow() - t0) / 290.0f / 50.0f * 100.0f);
-    f_090368(detect);
-    log->f_08dd1c();
+    detect->EndStep();
+    log->Step();
     return 0;
 }
 
-/* @implements 0x08d644 us f_08d644
-   WHAT IT DOES: One frame of the monitor (the plain variant): nothing in race mode 2;
+/* @implements 0x08d644 us _ZN8CDjEvent14StepBeforeRaceEv
+   WHAT IT DOES: One frame of the monitor (the plain variant): nothing when the replay
+   word is 2;
    otherwise the detector runs, the flags are copied and queued, the oldest queued event goes
    to the DJ drive, and the log is updated. Returns 0. */
-int CDjEvent::f_08d644()
+int CDjEvent::StepBeforeRace()
 {
-    if (D_2407fc->m20 == 2)
+    if (g_raceInfo->replay == 2)
         return 0;
-    f_090900(detect);
-    int *flags = f_090360(detect);
+    detect->StepBeforeRace();
+    int *flags = detect->GetFlags();
     for (int i = 0; i < 82; i++)
         log->flag[i] = flags[i];
     for (int j = 0; j < 82; j++)
         if (flags[j] == 1)
-            queue.f_08dbc0(j);
-    f_090320(detect);
-    int e = queue.f_08dbe8();
+            queue.Push(j);
+    detect->ClearFlags();
+    int e = queue.Pop();
     if (e >= 0)
-        f_0943d0(D_242c90, f_08d890(e));
-    f_090368(detect);
-    log->f_08dd1c();
+        g_radioInterface.SetCondition(EventToVoice(e));
+    detect->EndStep();
+    log->Step();
     return 0;
 }
 
-/* @implements 0x08d764 us f_08d764
+/* @implements 0x08d764 us _ZN8CDjEvent11CreatePartsEv
    WHAT IT DOES: Creates the monitor's parts: the log, the event detector and the race checks. */
-void CDjEvent::f_08d764()
+void CDjEvent::CreateParts()
 {
     log = new CDjLog;
     detect = new CDjDetect;
     check = new CDjCheck;
 }
 
-/* @implements 0x08d7f0 us f_08d7f0
+/* @implements 0x08d7f0 us _ZN8CDjEvent12DestroyPartsEv
    WHAT IT DOES: Deletes the monitor's parts and clears the pointers. */
-void CDjEvent::f_08d7f0()
+void CDjEvent::DestroyParts()
 {
     if (log)
         delete log;
@@ -209,10 +214,10 @@ void CDjEvent::f_08d7f0()
     check = 0;
 }
 
-/* @implements 0x08d890 us f_08d890
+/* @implements 0x08d890 us _ZN8CDjEvent12EventToVoiceEi
    WHAT IT DOES: Maps an event number (0 to 81) to the DJ voice that announces it; 0 for
    events with no voice. */
-int CDjEvent::f_08d890(int e)
+int CDjEvent::EventToVoice(int e)
 {
     switch (e) {
     case 0: return 0;
@@ -297,11 +302,11 @@ int CDjEvent::f_08d890(int e)
     return 0;
 }
 
-/* @implements 0x08db24 us f_08db24
+/* @implements 0x08db24 us _ZN8CDjEvent14RequestEvent78Ev
    WHAT IT DOES: Passes a request on to the event detector. */
-void CDjEvent::f_08db24()
+void CDjEvent::RequestEvent78()
 {
-    f_09232c(detect);
+    detect->RequestEvent78();
 }
 
 /* @implements 0x08db40 us _ZN8CDjQueueC2Ev
@@ -322,9 +327,9 @@ CDjQueue::~CDjQueue()
     Clear();
 }
 
-/* @implements 0x08dbc0 us f_08dbc0
+/* @implements 0x08dbc0 us _ZN8CDjQueue4PushEi
    WHAT IT DOES: Appends an event number unless the queue is full. */
-void CDjQueue::f_08dbc0(int v)
+void CDjQueue::Push(int v)
 {
     if (count < 8) {
         e[count] = v;
@@ -332,9 +337,9 @@ void CDjQueue::f_08dbc0(int v)
     }
 }
 
-/* @implements 0x08dbe8 us f_08dbe8
+/* @implements 0x08dbe8 us _ZN8CDjQueue3PopEv
    WHAT IT DOES: Takes the oldest event number off the queue; -1 when it is empty. */
-int CDjQueue::f_08dbe8()
+int CDjQueue::Pop()
 {
     if (count <= 0)
         return -1;
@@ -345,14 +350,14 @@ int CDjQueue::f_08dbe8()
     return r;
 }
 
-/* @implements 0x08dc28 us f_08dc28
+/* @implements 0x08dc28 us _ZN8CDjQueue5PrintEv
    WHAT IT DOES: Logs the queue's eight slots on one line. */
-void CDjQueue::f_08dc28()
+void CDjQueue::Print()
 {
-    f_00d354(D_245178, 0x800000, "Que\t");
+    Printf(g_logBuffer, 0x800000, "Que\t");
     for (int i = 0; i < 8; i++)
-        f_00d354(D_245178, 0x800000, "%d:%d ", i, e[i]);
-    f_00d354(D_245178, 0x800000, "\n");
+        Printf(g_logBuffer, 0x800000, "%d:%d ", i, e[i]);
+    Printf(g_logBuffer, 0x800000, "\n");
 }
 
 /* @implements 0x08dcc4 us _ZN6CDjLogC2Ev
@@ -362,7 +367,7 @@ void CDjQueue::f_08dc28()
 CDjLog::CDjLog()
 {
     timer = 60;
-    f_08df90();
+    ClearFlags();
 }
 
 /* @implements 0x08dd0c us _ZN6CDjLogD2Ev
@@ -373,78 +378,77 @@ CDjLog::~CDjLog()
 {
 }
 
-/* @implements 0x08dd1c us f_08dd1c
+/* @implements 0x08dd1c us _ZN6CDjLog4StepEv
    WHAT IT DOES: Per frame: walks the flags (the display of them is compiled out), clears them
    and shows the message lines. */
-void CDjLog::f_08dd1c()
+void CDjLog::Step()
 {
     for (int i = 0; i < 82; i++) {
     }
-    f_08df90();
-    f_08dd5c();
+    ClearFlags();
+    ShowMessage();
 }
 
-/* @implements 0x08dd5c us f_08dd5c
+/* @implements 0x08dd5c us _ZN6CDjLog11ShowMessageEv
    WHAT IT DOES: Shows the first message line, if any, for 60 frames; then scrolls the lines
    up by one, frees the last and restarts the timer. */
-void CDjLog::f_08dd5c()
+void CDjLog::ShowMessage()
 {
-    if (strcmp(D_1d47ac[0], "NULL")) {
+    if (strcmp(g_djMessages[0], "NULL")) {
         if (timer < 0) {
             for (int i = 0; i < 7; i++)
-                sprintf(D_1d47ac[i], "%s", D_1d47ac[i + 1]);
-            sprintf(D_1d47ac[7], "NULL");
+                sprintf(g_djMessages[i], "%s", g_djMessages[i + 1]);
+            sprintf(g_djMessages[7], "NULL");
             timer = 60;
         } else {
-            f_02db68(D_24517c, 0x800000, 1, 24, 0xffffff, "DJ \" %s \" ", D_1d47ac[0]);
+            DebugPrint(g_debugText, 0x800000, 1, 24, 0xffffff, "DJ \" %s \" ", g_djMessages[0]);
             timer--;
         }
     }
 }
 
-/* @draft 0x08de54 us f_08de54
-   WHAT IT DOES: Puts a message into the first free line; warns when all are in use.
-   Draft: the counter, the line pointer and the constant 8 get retail's registers; retail
-   copies the line pointer (move v1,s1) before stepping it and saves ra last. A `char *line`
-   local for D_1d47ac[i] compiles identically. */
-void CDjLog::f_08de54(const char *s)
+/* @draft 0x08de54 us _ZN6CDjLog10AddMessageEPKc
+   WHAT IT DOES: Puts a message into the first free line; warns when all are in use. */
+void CDjLog::AddMessage(const char *s)
 {
+    char *line = g_djMessages[0];
     for (int i = 0; i != 8; i++) {
-        if (!strcmp(D_1d47ac[i], "NULL")) {
-            sprintf(D_1d47ac[i], "%s", s);
+        if (!strcmp(line, "NULL")) {
+            sprintf(line, "%s", s);
             return;
         }
+        line += sizeof g_djMessages[0];
     }
-    f_02db68(D_24517c, 0x800000, 1, 25, 0xffffff, "QUE ga ippai.");
+    DebugPrint(g_debugText, 0x800000, 1, 25, 0xffffff, "QUE ga ippai.");
 }
 
-/* @implements 0x08df0c us f_08df0c
+/* @implements 0x08df0c us _ZN6CDjLog6AddIntEPKci
    WHAT IT DOES: Formats a message with one integer and queues it. */
-void CDjLog::f_08df0c(const char *fmt, int v)
+void CDjLog::AddInt(const char *fmt, int v)
 {
     char buf[64];
     sprintf(buf, fmt, v);
-    f_08de54(buf);
+    AddMessage(buf);
 }
 
-/* @implements 0x08df40 us f_08df40
+/* @implements 0x08df40 us _ZN6CDjLog8AddFloatEPKcf
    WHAT IT DOES: Formats a message with one float and queues it. */
-void CDjLog::f_08df40(const char *fmt, float v)
+void CDjLog::AddFloat(const char *fmt, float v)
 {
     char buf[64];
     sprintf(buf, fmt, v);
-    f_08de54(buf);
+    AddMessage(buf);
 }
 
-/* @implements 0x08df90 us f_08df90
+/* @implements 0x08df90 us _ZN6CDjLog10ClearFlagsEv
    WHAT IT DOES: Clears the 82 event flags. */
-void CDjLog::f_08df90()
+void CDjLog::ClearFlags()
 {
     for (int i = 0; i < 82; i++)
         flag[i] = 0;
 }
 
-CDjEvent D_242be0;
+CDjEvent g_djEvent;
 
 /* @implements 0x08dfb0 us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, constructs the event monitor; at exit, destroys it. */

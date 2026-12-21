@@ -27,15 +27,15 @@ extern char g_logBuffer[];
 /* The event detector (its file ends here). */
 class CDjDetect {
 public:
-    void f_0902bc(int n);
-    void f_09232c();
+    void RaiseEvent(int n);
+    void RequestEvent78();
 };
 
-/* @implements 0x09232c us f_09232c
+/* @implements 0x09232c us _ZN9CDjDetect14RequestEvent78Ev
    WHAT IT DOES: Sends the detector request 78. */
-void CDjDetect::f_09232c()
+void CDjDetect::RequestEvent78()
 {
-    f_0902bc(78);
+    RaiseEvent(78);
 }
 
 class CDjSound {
