@@ -307,7 +307,11 @@ int CNetRacePacket::TakeStartingGrid(CStartingGridManager *g)
    y times 16 offset by 2048 in 12 bits) with four flags (6 bytes); the orientation as three
    16-bit angles (6 bytes); and the sum of the first 24 bytes as words (4 bytes).
    HOW: the checksum's bound is the length written so far in words, p less the start (retail
-   holds the 6 in a register: li t2,6 / sltu). */
+   holds the 6 in a register: li t2,6 / sltu).
+   REMAINING DIFFERENCE: 932 against 928 bytes when graded, the four bytes being the checksum
+   loop's entry test; the loop now tests at the end only, changed after the one grade from what
+   the listing shows, not graded again. Left: the 2^21 constant's high half and the first flags
+   swap a0 and a1. */
 void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
 {
     char *p = out;
@@ -353,8 +357,11 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
 
     p = out + 24;
     int sum = 0;
-    for (unsigned int i = 0; i < (p - out) / sizeof(int); i++)
+    unsigned int i = 0;
+    do {
         sum += ((int *)out)[i];
+        i++;
+    } while (i < (p - out) / sizeof(int));
     *(Bytes4 *)p = *(Bytes4 *)&sum;
 }
 
@@ -366,7 +373,10 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
    checksum (the sum of the first six words) agrees, else -1.
    HOW: the two middle flags of the second four go through ints (retail tests them with andi
    and sltu; a bit test converted to bool directly gives srl and andi). The checksum's bound
-   is p less the start in words, as in PackCarState. */
+   is p less the start in words, as in PackCarState.
+   REMAINING DIFFERENCE: 984 against 1000 bytes: retail keeps every (byte & 0xf0) >> 4 and (byte
+   & 0xc0) >> 6 as andi and sra; here combine folds each into one srl. The checksum loop now
+   tests at the end only, as in PackCarState. */
 int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
 {
     unsigned char *p;
@@ -410,8 +420,11 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
 
     p = (unsigned char *)in + 24;
     int sum = 0;
-    for (unsigned int i = 0; i < (p - (unsigned char *)in) / sizeof(int); i++)
+    unsigned int i = 0;
+    do {
         sum += ((int *)in)[i];
+        i++;
+    } while (i < (p - (unsigned char *)in) / sizeof(int));
     return sum == *(int *)p ? 0 : -1;
 }
 

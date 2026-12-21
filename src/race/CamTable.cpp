@@ -176,7 +176,8 @@ struct Vec4 {
 
 /* @draft 0x0825dc us DirectionToEuler
    WHAT IT DOES: The rotation (order 4) that turns the forward axis to the direction v: the
-   yaw from its x and z, then the pitch from its height after undoing the yaw. */
+   yaw from its x and z, then the pitch from its height after undoing the yaw.
+   REMAINING DIFFERENCE: 4 words: the axis order's 4 and the third angle swap v0 and v1. */
 extern "C" Rot DirectionToEuler(Vec4 v)
 {
     Vec4 *p = &v;

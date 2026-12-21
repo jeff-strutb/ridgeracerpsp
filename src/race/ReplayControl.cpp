@@ -39,6 +39,8 @@ struct ReplayInfo {
         int ev;
         int track;
     } pair[7];
+    ReplayEvent *Opening() { return (ReplayEvent *)(opening + (int)this); }
+    ReplayEvent *Events2() { return (ReplayEvent *)(events2 + (int)this); }
     ReplayEvent *List(int k) { return (ReplayEvent *)(pair[k].ev + (int)this); }
 };
 
@@ -223,12 +225,6 @@ static inline void SetCamera(ReplayView *v)
     SetView(v, (Matrix *)m);
 }
 
-/* An angle in degrees as radians. */
-static inline float DegToRad(float d)
-{
-    return d / 180.0f * 3.1415f;
-}
-
 /* A fixed camera spot (60 bytes): its position and its distance along the course, computed
    on first use (negative until then). */
 struct ReplaySpot {
@@ -362,7 +358,10 @@ extern "C" int GetOpeningFrame(Replay *r)
    and display settings, the starting view from the display choice, the recorded replay
    (found in the race package unless given), the cameras' parameters, the opening's length,
    the TV camera (when camera 4 is one) and the chase camera, and places every camera spot,
-   zone and track of the recording on the course. */
+   zone and track of the recording on the course.
+   REMAINING DIFFERENCE: 968 against 952 bytes when graded with the view's field of view divided
+   at run time and the starting view chosen by a conditional; both are now plain, changed after
+   the one grade from what the listing shows, not graded again. */
 extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, ReplayCar *car, ReplayCar **cars, int carCount,
                            int kind, int a7, int state, int otherSet, ReplayInfo *info)
 {
@@ -396,10 +395,12 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     if (g_replayDisplay.startView & 1) {
         r->viewChoice = 0;
         r->mode = 0;
+    } else if (g_replayDisplay.startView & 2) {
+        r->mode = 1;
+        r->viewChoice = 1;
     } else {
-        int m = (g_replayDisplay.startView & 2) ? 1 : 4;
-        r->mode = m;
-        r->viewChoice = m;
+        r->mode = 4;
+        r->viewChoice = 4;
     }
     r->drawView2 = (ReplayView2 *)view2;
     r->caughtUp = 0;
@@ -423,7 +424,7 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     r->list = 0;
     g_tvLap = 0;
     r->bestLap = car->lapsDone - 1;
-    view->fov = DegToRad(45.0f);
+    view->fov = 0.785375f;
     r->cameraPlaced = 0;
     view->m724 = 0;
     z[3] = 1.0f;
@@ -453,10 +454,10 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     r->modes.chaseCam = r->cam[1];
     spots = (ReplaySpot *)(r->info->spots + (int)r->info);
     zones = (ReplayZone *)(r->info->zones + (int)r->info);
-    PlaceEventCameras(r, (ReplayEvent *)(r->info->opening + (int)r->info), spots, zones);
-    PlaceEventCameras(r, (ReplayEvent *)(r->info->events2 + (int)r->info), spots, zones);
+    PlaceEventCameras(r, r->info->Opening(), spots, zones);
+    PlaceEventCameras(r, r->info->Events2(), spots, zones);
     for (i = 0; i < 7; i++)
-        PlaceEventCameras(r, (ReplayEvent *)(r->info->pair[i].ev + (int)r->info), spots, zones);
+        PlaceEventCameras(r, r->info->List(i), spots, zones);
     for (i = 0; i < 7; i++)
         PlaceCameraTracks(r, (ReplayTrackRef *)(r->info->pair[i].track + (int)r->info));
 }
@@ -482,7 +483,10 @@ extern "C" void ResetReplay(Replay *r)
    up the camera transform. From frame 3 on, once the clock passes the opening's length or a
    button is pressed, logs the end and leaves the opening (to view 4 when the race has a
    second replay kind, else view 0). Returns 0 while running, 1 at the end of the opening
-   and 2 when it was skipped. */
+   and 2 when it was skipped.
+   REMAINING DIFFERENCE: 756 against 808 bytes: loop.c steps one event pointer here; retail keeps
+   the event index apart (index * 12 rebuilt after the loop) and reloads the list on the early
+   exit. */
 extern "C" int StepOpeningScenery(Replay *r)
 {
     char m[64];
@@ -974,15 +978,14 @@ extern "C" void PlaceCameraTracks(Replay *r, ReplayTrackRef *list)
    runs the handler for the current replay kind and state, and copies the car display's
    value at +704 to +744. Then sets up the camera transform from the view's rotation (each
    angle normalised first) and position, and hands the resulting matrix to the view.
-   REMAINING DIFFERENCE: 4 words in the handler call. Retail forms the entry address as
-   (index * 8 + this) + 3248 at the call and reloads the delta this-relative; this build
-   keeps this + 3248 in a3 from before the index arithmetic. A direct member access folds
-   the 3248 away, an inline method on the sub-object differs more.
-   w81: retail's shape is get_inner_reference's split, (this + idx*8) + 3248 with the small
-   remainder in the load (Learned 1 of the w81 handover), un-folded in the vbit/pfn block where
-   three loads share it and folded (3260) in the single-use delta load before the call. The
-   direct form (checked again) folds all three, so something keeps combine off the first
-   block's address in retail; not identified. */
+   REMAINING DIFFERENCE: 4 words in the handler call. Retail forms the entry address as (index *
+   8 + this) + 3248 at the call and reloads the delta this-relative; this build keeps this + 3248
+   in a3 from before the index arithmetic. A direct member access folds the 3248 away, an inline
+   method on the sub-object differs more. w81: retail's shape is get_inner_reference's split,
+   (this + idx*8) + 3248 with the small remainder in the load (Learned 1 of the w81 handover),
+   un-folded in the vbit/pfn block where three loads share it and folded (3260) in the single-use
+   delta load before the call. The direct form (checked again) folds all three, so something
+   keeps combine off the first block's address in retail; not identified. */
 extern "C" void PlayReplay(Replay *r)
 {
     if (!g_mainLoopJob->pauseMenuOpen && !g_mainLoopJob->paused) {

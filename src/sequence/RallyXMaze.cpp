@@ -45,7 +45,9 @@ extern "C" {
    current stage's marker (its start column, row 120); any other slot is laid out as a 10-wide
    grid of 24-unit cells from row 72.
    HOW: the remainder is written before the quotient, so the % expansion's quotient pseudo is
-   copied for q and its register reused for r. */
+   copied for q and its register reused for r.
+   REMAINING DIFFERENCE: 6 words: retail sets the y pointer copy after the sign word of the
+   division; here first. */
 void GetHudSlotPosition(int n, int *px, int *py)
 {
     int v = n - 1;
@@ -169,7 +171,9 @@ static inline int Row(int c, int w) { return c / w; }
    the enemy crash marks from the twelve enemy start cells of the stage.
    HOW: the divisor 32 is a pseudo at expansion (Col and Row take the width), cells are
    addressed through `cell + c` pointers, and the flag states are set through g_rallyXFlags[0],
-   [1] and [k]. */
+   [1] and [k].
+   REMAINING DIFFERENCE: 832 against 836 bytes: retail stores the seed before the cell test (here
+   in its slot) and the remainder before the quotient; registers follow. */
 void PlaceMazeMarks(void *map)
 {
     int used[16];

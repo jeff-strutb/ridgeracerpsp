@@ -894,7 +894,9 @@ void CCamTV::StepLookBlend()
    at 608 up by 5 to its end and moves the aim at 624 back toward the one at 640 by the eased
    share; once the blend is over the aim is the one at 640.
    HOW: the target's coordinates are passed by value to the sum and the difference, so they are
-   read straight from this while the aim is read through its address. */
+   read straight from this while the aim is read through its address.
+   REMAINING DIFFERENCE: 8 words, all order: retail loads the share before the first target
+   coordinate and subtracts in the other order; the size is now retail's. */
 void CCamTV::StepZoom()
 {
     TVZoom *z = &shot->zoom;
@@ -1405,16 +1407,15 @@ void CCamTV::Step()
 }
 
 /* @draft 0x07f834 us _ZN7CamCtrl6CCamTV5StartEPi
-   REMAINING DIFFERENCE: only the FP registers of the far distance (retail f0 for the
-   result and the course value, f1 for 1000); an in-place multiply and a ternary were
-   tried. Cause (lreg dump): sched1 keeps lw g_courseViewDistance (65) before lw 1000 (68), so the
-   course pseudo lives one insn longer and local-alloc gives 1000 f0 first; d (global)
-   then follows the mult's first operand (set_preference) into f1. Retail needs the course
-   load after the constant's (or a tie in its favour); swapping the operands does not do
-   it (expand_binop swaps the constant back to op1).
-   WHAT IT DOES: Starts the camera: puts lens setting 4 on the view, takes its far distance
-   (300, or the course value times 1000 when the course setting is on) and marks the view
-   and the previous camera's view. */
+   REMAINING DIFFERENCE: only the FP registers of the far distance (retail f0 for the result and
+   the course value, f1 for 1000); an in-place multiply and a ternary were tried. Cause (lreg
+   dump): sched1 keeps lw g_courseViewDistance (65) before lw 1000 (68), so the course pseudo
+   lives one insn longer and local-alloc gives 1000 f0 first; d (global) then follows the mult's
+   first operand (set_preference) into f1. Retail needs the course load after the constant's (or
+   a tie in its favour); swapping the operands does not do it (expand_binop swaps the constant
+   back to op1). WHAT IT DOES: Starts the camera: puts lens setting 4 on the view, takes its far
+   distance (300, or the course value times 1000 when the course setting is on) and marks the
+   view and the previous camera's view. */
 void CCamTV::Start(int *arg)
 {
     TVView *v = (TVView *)param.v[0];

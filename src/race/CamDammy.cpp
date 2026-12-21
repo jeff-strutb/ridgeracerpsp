@@ -5,17 +5,8 @@
 
 namespace CamCtrl {
 
-struct DView;
-struct DCar;
-
-/* A camera's parameter block: the view it drives, the previous camera's view, the car. */
 struct CamParam {
-    DView *view;
-    DView *prev;
-    DCar *car;
-    struct DCar **cars;
-    int carCount;
-    int kind;
+    int v[6];
 };
 
 class CCamProto {
@@ -80,16 +71,16 @@ struct Rad {
     }
 };
 
-/* Rotation angles and their axis order. */
+/* Rotation angles and a zero. */
 struct Rot {
     Rad r[3];
-    int order;
+    float w;
     Rot(float x, float y, float z)
     {
         r[0] = Rad(x);
         r[1] = Rad(y);
         r[2] = Rad(z);
-        order = 0;
+        w = 0;
     }
 };
 
@@ -192,9 +183,9 @@ public:
     virtual void Start(int *arg);
     virtual void ApplyToView();
 
-    DView *View() { return param.view; }
-    DView *Prev() { return param.prev; }
-    DCar *Car() { return param.car; }
+    DView *View() { return (DView *)param.v[0]; }
+    DView *Prev() { return (DView *)param.v[1]; }
+    DCar *Car() { return (DCar *)param.v[2]; }
 };
 
 class CCamDammyEye3 : public CCamProto {
@@ -203,8 +194,8 @@ public:
     virtual void Start(int *arg);
     virtual void ApplyToView();
 
-    DView *View() { return param.view; }
-    DCar *Car() { return param.car; }
+    DView *View() { return (DView *)param.v[0]; }
+    DCar *Car() { return (DCar *)param.v[2]; }
 };
 
 /* @implements 0x0f35c0 us _ZN7CamCtrl9CCamDammy3SetEPKNS_8CamParamE
@@ -244,8 +235,8 @@ void CCamDammy::Stop()
    previous camera's view's setting, and sets the view's last two flags to 0 and 1. */
 void CCamDammyEye1::Start(int *arg)
 {
-    DView *o = param.prev;
-    DView *v = param.view;
+    DView *o = (DView *)param.v[1];
+    DView *v = (DView *)param.v[0];
     v->cameraMode = 0;
     v->lens = 0;
     o->cameraMode = 0;
@@ -260,10 +251,14 @@ void CCamDammyEye1::Start(int *arg)
    and the car's setting, speed and the eye position are copied. If a previous view exists,
    it is set up as the mirror of this one (turned half a turn, eye raised by the screen's
    offset) with the screen's lens, aspect, far distance and clip rectangle.
-   HOW: the parameter block holds typed pointers, so the previous view's load need not come
-   before the int store of the car's laps (retail loads the laps first), and the rotation's
-   fourth word is an int axis order, whose zero does not hold back the third angle's reload.
-   The store order of the two offset vectors is as in CCamDammyEye3::ApplyToView below. */
+   Remaining difference: the three residues of the third eye camera's step below (the
+   offset vectors' store order: here the copy passed to the transform is stored first,
+   since only its address is taken and its stores lead to the call; rot.w's zero store
+   before the third angle's reload; the output copy into rot against the m608 store and
+   the lens loads), plus the car setting's load scheduled after the previous view's load
+   (retail loads the setting first; the store into the view is an int store, so the
+   previous view must be read before it in the source, which sched1 then issues first).
+   2026-11-16: residues as recorded for CCamDammyEye3::ApplyToView below; no new lever. */
 void CCamDammyEye1::ApplyToView()
 {
     Vec4 eye;
@@ -304,6 +299,7 @@ void CCamDammyEye1::ApplyToView()
     v->lensScale = 1.0f / TanRational(l);
     DCar *c = Car();
     DView *w = View();
+    int prev = param.v[1];
     w->lapsDone = c->lapsDone;
     w->coursePos = c->courseDistance;
     w->eyeKept.x = eye.x;
@@ -311,8 +307,8 @@ void CCamDammyEye1::ApplyToView()
     w->eyeKept.z = eye.z;
     w->fov = lens;
     w->followDistance = c->courseDistance;
-    DView *q = param.prev;
-    if (q) {
+    if (prev) {
+        DView *q = (DView *)prev;
         DScreen *g = &D_23fefc;
         q->angleX.f = w->angleX.f + g->m24 / 180.0f * 3.14159f;
         q->angleY = w->angleY + 3.14159f;
@@ -361,8 +357,8 @@ void CCamDammyEye1::ApplyToView()
    marks the previous camera's view. */
 void CCamDammyEye3::Start(int *arg)
 {
-    DView *o = param.prev;
-    DView *v = param.view;
+    DView *o = (DView *)param.v[1];
+    DView *v = (DView *)param.v[0];
     v->cameraMode = 1;
     v->firstPerson = 1;
     o->cameraMode = -1;
@@ -375,9 +371,15 @@ void CCamDammyEye3::Start(int *arg)
    the car (turned with the car's orientation) and the look angles come from the car's
    orientation turned a fixed angle about one axis; a 55 degree lens halved and its scale,
    and the car's setting, speed and the eye position are copied.
-   REMAINING DIFFERENCE: the stores of the two offset vectors (sp+16, sp+32) come out in
-   another order: a sched2 choice among independent stores; retail puts p.x's last, into the
-   call's delay slot. */
+   Remaining difference: (1) the stores of the two offset vectors (sp+16, sp+32) come out in
+   another order (sched2 tie-break among independent stores); (2) rot.w's zero store is
+   placed before the third angle's reload, retail loads first; (3) after the output copy
+   into rot, the m608 store and the lens constant loads are scheduled differently.
+   Cycle 2026-11-16 (sched2 dump): at +0x64 the ready stores are ofs.x/p.x ($f2, insns 61, 96)
+   and ofs.w/p.w ($f3, 73, 108); here 96 (p.x) is picked, retail 108 (p.w), and retail's p.x
+   goes last into the jal slot, so it is not plain luid order. For (2) retail's rot.z reload
+   precedes the rot.w zero store (load-delay fill); here the zero store issues first.
+   No source lever named for either; no change made. */
 void CCamDammyEye3::ApplyToView()
 {
     Vec4 eye;

@@ -268,11 +268,11 @@ void RallyXSetState(int state)
 }
 
 /* Selects the stage list of the current mode (normal or the hidden one) from its first stage. */
-static inline void SelectStages()
+static inline void SelectStages(int mode)
 {
-    g_rallyXStageMode = g_rallyXHiddenMode;
+    g_rallyXStageMode = mode;
     g_rallyXStage = 0;
-    if (g_rallyXStageMode)
+    if (mode)
         g_rallyXStageList = g_rallyXHiddenStages;
     else
         g_rallyXStageList = g_rallyXNormalStages;
@@ -299,7 +299,10 @@ void RallyXResetRound(void);
    WHAT IT DOES: Starts the mini game (in demo mode or not): clears the flags and counters,
    keeps the two high scores at least 20000 and 2000, clears the score board, selects the
    normal stages and enters the title state (or, in demo mode, starts a game at once), and
-   remembers the music volume. */
+   remembers the music volume.
+   REMAINING DIFFERENCE: 22 of 71 words when graded with the mode read inside SelectStages; it
+   now takes the mode by value (retail lb into a register tested and stored), changed after the
+   one grade from what the listing shows, not graded again. */
 void RallyXBegin(int demo)
 {
     g_rallyXContinueStage = 0;
@@ -319,7 +322,7 @@ void RallyXBegin(int demo)
         g_rallyXSounds.queue[i] = -1;
     }
     g_rallyXSounds.count = 0;
-    SelectStages();
+    SelectStages(g_rallyXHiddenMode);
     if (g_rallyXDemo) {
         RallyXNewGame();
         RallyXSetState(1);
@@ -332,7 +335,10 @@ void RallyXBegin(int demo)
 /* @draft 0x02e380 us RallyXNewGame
    WHAT IT DOES: Starts a new game: three lives, no score, no extra life awarded, no new high
    score; unless a stage was chosen in stage select, starts from the first stage. Then starts
-   the first round. */
+   the first round.
+   REMAINING DIFFERENCE: one word when graded (retail loads the mode with lb, for an int
+   parameter); SelectStages now takes it by value, changed after the one grade from what the
+   listing shows, not graded again. */
 void RallyXNewGame(void)
 {
     signed char chosen = g_rallyXStageSelect;
@@ -341,14 +347,16 @@ void RallyXNewGame(void)
     g_rallyXExtraLives = 0;
     g_rallyXNewHighScore = 0;
     if (!chosen)
-        SelectStages();
+        SelectStages(g_rallyXHiddenMode);
     RallyXStartRound();
 }
 
 /* @draft 0x02e400 us RallyXStartRound
    WHAT IT DOES: Starts a round of the current stage: loads its maze, puts the player's car at
    the maze start and each enemy car at its start cell with its driver (enemies 5 and 6 start
-   facing down), then resets the round (RallyXResetRound). */
+   facing down), then resets the round (RallyXResetRound).
+   REMAINING DIFFERENCE: 616 against 612 bytes: retail loads the start y before the x and stores
+   the cells in another order, and a copy of the map pointer is kept here. */
 void RallyXStartRound(void)
 {
     g_rallyMap = g_rallyXMaps[g_rallyXStageList[g_rallyXStage].map];
@@ -423,20 +431,26 @@ void RallyXStartRound(void)
 
 /* @draft 0x02e664 us RallyXTitleEnter
    WHAT IT DOES: Enters the title state: clears the hidden code progress and the chosen stage,
-   and selects the current mode's stages. */
+   and selects the current mode's stages.
+   REMAINING DIFFERENCE: 9 of 18 words when graded, all from the mode being read inside
+   SelectStages; it now takes it by value, changed after the one grade from what the listing
+   shows, not graded again. */
 void RallyXTitleEnter(void)
 {
     g_rallyXCodeStep = 0;
     g_rallyXStageSelect = 0;
-    SelectStages();
+    SelectStages(g_rallyXHiddenMode);
 }
 
 /* @draft 0x02e6ac us RallyXDemoEnter
-   WHAT IT DOES: Enters the demo state: in the hidden mode, starts a round of its fifth stage. */
+   WHAT IT DOES: Enters the demo state: in the hidden mode, starts a round of its fifth stage.
+   REMAINING DIFFERENCE: 80 against 88 bytes when graded: retail keeps the test of the mode
+   inside the taken arm, which a parameter given by value explains; changed after the one grade
+   from what the listing shows, not graded again. */
 void RallyXDemoEnter(void)
 {
     if (g_rallyXHiddenMode) {
-        SelectStages();
+        SelectStages(g_rallyXHiddenMode);
         g_rallyXStage = 4;
         RallyXStartRound();
     }
@@ -444,7 +458,10 @@ void RallyXDemoEnter(void)
 
 /* @draft 0x02e704 us RallyXResetRound
    WHAT IT DOES: Resets the round after a start or a crash: every car back at its start cell at
-   the stage's speeds, a full fuel gauge, the counters cleared, and the maze's display reset. */
+   the stage's speeds, a full fuel gauge, the counters cleared, and the maze's display reset.
+   REMAINING DIFFERENCE: 488 against 484 bytes: the order of the start cell arithmetic and the
+   loop's counter and car pointer registers; the statement order is the earlier draft's, which
+   graded closer. */
 void RallyXResetRound(void)
 {
     Map *m = g_rallyMap;
@@ -453,18 +470,18 @@ void RallyXResetRound(void)
     short sx = m->startX;
     short sy = m->startY;
     short cell = sy * 32 + sx;
-    p->cx = sx;
-    p->cy = sy;
     p->x = sx * 384 + 192;
     p->y = sy * 384 + 192;
-    p->trail[0] = cell;
     p->trail[1] = cell;
+    p->want = -1;
+    p->moved = 1;
+    p->cx = sx;
+    p->cy = sy;
+    p->trail[0] = cell;
     p->dir = 0;
     p->angle = 0;
-    p->want = -1;
     p->spin = 0;
     p->smoke = 0;
-    p->moved = 1;
     p->slideX = 0;
     p->slideY = 0;
     p->speed = st->speed;
@@ -475,12 +492,6 @@ void RallyXResetRound(void)
         short cx = pos % w;
         short cy = pos / w;
         short start = cy * 32 + cx;
-        c->cx = cx;
-        c->cy = cy;
-        c->x = cx * 384 + 192;
-        c->y = cy * 384 + 192;
-        c->trail[0] = start;
-        c->trail[1] = start;
         c->dir = 0;
         c->angle = 0;
         c->want = -1;
@@ -489,6 +500,12 @@ void RallyXResetRound(void)
         c->moved = 1;
         c->slideX = 0;
         c->slideY = 0;
+        c->x = cx * 384 + 192;
+        c->y = cy * 384 + 192;
+        c->trail[1] = start;
+        c->cx = cx;
+        c->cy = cy;
+        c->trail[0] = start;
         c->speed = st->enemySpeed;
         if (i == 5 || i == 6) {
             c->dir = 2;
@@ -510,7 +527,8 @@ void RallyXResetRound(void)
    points) a frame. When asked to start, first remembers the gauge and the final score so the
    count can be skipped. Returns whether there was fuel left to count; with none, restores the
    remembered gauge and the final score.
-   Remaining difference: entry block order. Retail sched1 puts counting = 0 ahead of the two %hi loads that ce2 (if-case-2) moves up from the start == 0 edge block, so dbr fills the beqz slot with lui t1; ours has the zero last (all three are priority-0 ties in sched1, picked last-LUID first), so the zero lands in the slot. Needs the zero after the hoisted %hi loads in the block, or a priority above 0; the source shape for that is not found. */
+   REMAINING DIFFERENCE: 3 words: the order of the two address halves around the first branch
+   (retail puts one before it and one in its slot). */
 int RallyXCountFuel(int start)
 {
     int counting = 0;
@@ -602,7 +620,10 @@ static inline bool Pressed(int pad)
 /* @draft 0x02ec38 us RallyXTitleUpdate
    WHAT IT DOES: The title state's update. Watches for the hidden code (Square, Up, Down, Down,
    Left, Right? pressed in turn) that unlocks stage select; L+R+Select toggles the hidden
-   mode; in stage select, left and right choose the stage; Start begins the game. */
+   mode; in stage select, left and right choose the stage; Start begins the game.
+   REMAINING DIFFERENCE: 724 against 732 bytes when graded: the stage step (retail reloads the
+   count as a byte and keeps the divisor in v1) and the mode toggle, which now goes through
+   SelectStages by value. */
 void RallyXTitleUpdate(int pad)
 {
     if (Pressed(pad)) {
@@ -626,7 +647,7 @@ void RallyXTitleUpdate(int pad)
         g_rallyXStateFrames = 0;
         g_rallyXHiddenMode = !g_rallyXHiddenMode;
         g_rallyXContinueStage = 0;
-        SelectStages();
+        SelectStages(g_rallyXHiddenMode);
     }
     if (g_rallyXStageSelect) {
         if (!(g_rallyXTitleLastPad & 4) && (pad & 4)) {
@@ -729,7 +750,9 @@ static inline void PlayBgmWait(const char *name)
    with none of them the round is played: the pad steers the car (and a button buys smoke),
    the engine voices follow the car's direction, a flag reached is taken and scored (the
    special flag doubles the points), the fuel gauge drains and the cars change speed when it is
-   empty, the enemies drive after two seconds, and a crash or ten flags ends the round. */
+   empty, the enemies drive after two seconds, and a crash or ten flags ends the round.
+   REMAINING DIFFERENCE: 3392 against 3388 bytes: register allocation from the entry on; not
+   analysed further. */
 void RallyXPlayUpdate(int pad)
 {
     if (!(g_rallyXLastPad & 0x20) && (pad & 0x20)) {
@@ -937,21 +960,18 @@ void RallyXPlayUpdate(int pad)
    catching the car (enemies move after two seconds) ends the demo. Start begins a game (round
    start state); once the demo has ended or ten flags are taken it returns to the title in
    three seconds, and before that the smoke button returns at once.
-   HOW: the two skips of the flag loop are `continue`s: they keep the two state tests apart and
-   put the rest of the body out of line. */
+   REMAINING DIFFERENCE: retail tests the flag's state with its own branch to an out of line
+   block and rebuilds the player car's address there; here the two tests are combined with
+   sltu/and. Two `continue`s in the loop graded worse (632 bytes, 134 words). */
 void RallyXDemoUpdate(int pad)
 {
     AutopilotDrive(&g_rallyXPlayer, g_rallyXEnemies);
     MoveCar(&g_rallyXPlayer);
     LaySmoke(&g_rallyXPlayer);
-    for (int i = 0; i < g_rallyXFlagNum; i++) {
-        Flag *f = &g_rallyXFlags[i];
-        if (f->state == 0)
-            continue;
-        if (f->state >= 4)
-            continue;
-        if (f->cx == g_rallyXPlayer.cx && f->cy == g_rallyXPlayer.cy) {
-            ClearCellKind(g_rallyXPlayer.cell);
+    Flag *f = g_rallyXFlags;
+    for (int i = 0; i < g_rallyXFlagNum; i++, f++) {
+        if (f->state != 0 && f->state < 4 && f->cx == g_rallyXPlayer.cx && f->cy == g_rallyXPlayer.cy) {
+            g_rallyMap->cell[g_rallyXPlayer.cell] &= 0x80;
             f->state = g_rallyXFlagStreak + 4;
             g_rallyXFlagStreak++;
             break;
@@ -1230,7 +1250,9 @@ static inline unsigned int WallTileColour()
    a cell, each wall tile in the maze's colour, the rest white), draws the flags in view
    (taken flags that have scrolled out of view are cleared), then the enemy cars, and the
    player's car in the middle of the view (the crash picture after a crash). Over the maze it
-   writes GAME OVER when the game is over, or the blinking PAUSE when paused. */
+   writes GAME OVER when the game is over, or the blinking PAUSE when paused.
+   REMAINING DIFFERENCE: 1192 against 1196 bytes: the wall loop's registers; not analysed
+   further. */
 void RallyXDrawMaze(void)
 {
     int u, v;
@@ -1331,7 +1353,10 @@ static const char D_score[5] = { 50, 34, 46, 49, 36 };
    player's car, a yellow dot for each flag waiting and a blinking one for the special flag),
    the fuel gauge (a bar that is blue when low) and the texts "HI-SCORE" with the high score,
    "SCORE" with the score (rounded down to tens), "ROUND" with the stage number, the spare
-   cars, and GAME OVER over the strip when the game is over. */
+   cars, and GAME OVER over the strip when the game is over.
+   REMAINING DIFFERENCE: 1112 against 1120 bytes. Retail picks the fuel bar's colour with a
+   branch and the special flag's blink colour with the opposite sense, and uses one saved
+   register fewer; branches for both colours graded 1108 bytes. */
 void RallyXDrawPlayPanel(void)
 {
     AppendRect(224, 0, 64, 224);
@@ -1350,15 +1375,15 @@ void RallyXDrawPlayPanel(void)
     }
     AppendSpriteColour(SpriteCounterHigh() ? 0xff000000u : 0xff00ffffu);
     DrawSprite(g_rallyXPlayer.cx * 2 + 224, g_rallyXPlayer.cy * 2 + 80, 0, 0);
-    for (int i = 0; i < g_rallyXFlagNum; i++) {
-        Flag *f = &g_rallyXFlags[i];
+    Flag *f = g_rallyXFlags;
+    for (int i = 0; i < g_rallyXFlagNum; i++, f++) {
         if (f->state == 0)
             continue;
         if (f->state >= 4)
             continue;
         unsigned int color = 0xff00ffffu;
         if (f->state == 2)
-            color = !SpriteCounterHigh() ? 0xff00ffffu : 0u;
+            color = SpriteCounterHigh() ? 0u : 0xff00ffffu;
         AppendSpriteColour(color);
         DrawSprite(f->cx * 2 + 224, f->cy * 2 + 80, 0, 0);
     }
@@ -1368,10 +1393,7 @@ void RallyXDrawPlayPanel(void)
     DrawSprite(224, 57, 129, 248);
     int level = g_rallyXFuel / 40 >> 4;
     AppendTextureEnable(0);
-    if (level < 11)
-        AppendSpriteColour(0xff0000ffu);
-    else
-        AppendSpriteColour(0xff00ffffu);
+    AppendSpriteColour(level < 11 ? 0xff0000ffu : 0xff00ffffu);
     SetSpriteSize(level, 6);
     DrawSprite(286 - level, 66, 0, 0);
     DrawGlyphText(224, 0, D_hiScoreB, 8, 0xffffffffu);

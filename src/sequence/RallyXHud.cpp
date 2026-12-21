@@ -63,7 +63,8 @@ void DrawGlyphNumber(int x, int y, int value, unsigned int color)
    following bytes, '=' the pen position from two, '?' drops its following byte's count from
    len, '>' ends the text; codes 64 to 70 are the 24 x 24 icons (the first one drawn as the
    devil car when flag is set), 71 to 75 the 12 unit wide glyphs, the rest font glyphs.
-   Returns 1 once len glyphs are drawn, 0 when the text ended first. */
+   Returns 1 once len glyphs are drawn, 0 when the text ended first.
+   REMAINING DIFFERENCE: 568 against 612 bytes, not analysed further. */
 int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 {
     int penX = 0, penY = 0;
@@ -108,7 +109,7 @@ int DrawGlyphMessage(const unsigned char *text, int len, int flag)
     return r;
 }
 
-/* @draft 0x0e8014 us DrawFlagPoints
+/* @implements 0x0e8014 us DrawFlagPoints
    WHAT IT DOES: Draws the points a flag gave in the small digits: n followed by "00", or
    "1000" from the tenth flag on, with the double mark beside it when flag is set. */
 void DrawFlagPoints(int x, int y, int n, int flag)

@@ -523,7 +523,11 @@ void CCamEye3::Start(int *arg)
    WHAT IT DOES: Puts the camera on its view: the eye and the point looked at, a 55 degree
    lens and its scale, the car's setting, speed and position, and the lens span.
    HOW: the angles looked along are a local set to zero and then copied over (retail's zero
-   rotation and the copy share one stack slot, and the third angle's store is dead). */
+   rotation and the copy share one stack slot, and the third angle's store is dead).
+   REMAINING DIFFERENCE: 340 against 352 bytes when graded with the lens folded to one constant
+   (retail loads two and multiplies); the lens is now halved at run time, changed after the one
+   grade from what the listing shows, not graded again. The third and later angle loads are also
+   ordered differently. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;
@@ -532,7 +536,8 @@ void CCamEye3::ApplyToView()
     eye = eyePos;
     E3View *v = View();
     Look(v, *(Vec4 *)&at, eye);
-    v->halfFov = 0.95993108f * 0.5f;
+    float lens = 0.95993108f;
+    v->halfFov = lens * 0.5f;
     v->lensScale = 1.0f / TanRational(v->halfFov);
     E3Car *c = Car();
     E3View *w = View();

@@ -74,7 +74,9 @@ void RallyXStart(void *arg)
    reg in register order, and v0 is free over p's life, so p gets v0. Retail's p in a0 needs v0
    busy over p's life or no v0 suggestion on p (e.g. p not a plain copy of the call result, or
    p left to global-alloc); no source shape for that found. The RTL itself (store, p += 4,
-   store, a0 = p + 4) already has retail's shape. */
+   store, a0 = p + 4) already has retail's shape.
+   REMAINING DIFFERENCE: 8 words: retail moves the list cursor to a second register before the
+   two command words; here the same register is stepped. */
 int RallyXFrame(void)
 {
     int v = g_padReader;

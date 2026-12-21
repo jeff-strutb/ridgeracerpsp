@@ -44,7 +44,10 @@ public:
    WHAT IT DOES: Copies a parameter block into the camera.
    HOW: member by member in declaration order. The two views are of one pointer type, the
    car and the car list of others, the count and the kind ints: only a store and a load of
-   one type are kept in order, which gives retail's loads 0, 4, 2 before the first store. */
+   one type are kept in order, which gives retail's loads 0, 4, 2 before the first store.
+   REMAINING DIFFERENCE: 12 of 13 words: with typed members all six loads come before the stores,
+   since fields of one struct type never conflict; retail's first two stores come before the last
+   three loads. */
 void CCamProto::Set(const CamParam *p)
 {
     param.view = p->view;

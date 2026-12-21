@@ -139,7 +139,9 @@ void BuySmoke(Car *c, int *score)
    WHAT IT DOES: Whether the car may drive into a cell: never a wall or the maze edge, and
    for an enemy not a cell another enemy is in, nor a crash cell.
    HOW: the result is cleared at the start of each arm and set in the innermost test, so the
-   tests stay branches; the kind is masked into an int, the byte itself tests bit 7. */
+   tests stay branches; the kind is masked into an int, the byte itself tests bit 7.
+   REMAINING DIFFERENCE: 14 words: the last pair of tests. Retail forms both tests as sltiu 1
+   joined by or; here fold turns them into sltu joined by and. */
 int CanEnterCell(Car *c, int x, int y)
 {
     unsigned char k = GetMazeCellRaw(x, y);
@@ -166,7 +168,10 @@ int CanEnterCell(Car *c, int x, int y)
 
 /* @draft 0x0e8ac8 us CheckAheadCell
    WHAT IT DOES: Centres the car across its direction of travel and looks at the cell it is
-   driving into: 0 if it may enter it, otherwise that cell's kind. */
+   driving into: 0 if it may enter it, otherwise that cell's kind.
+   REMAINING DIFFERENCE: 392 against 400 bytes: retail steps the cell in four branch arms (addiu
+   1 or -1); here the comparisons are turned into set and subtract. x and y also swap s0 and s1.
+   */
 int CheckAheadCell(Car *c)
 {
     int cx = c->cx;
@@ -202,7 +207,9 @@ int CheckAheadCell(Car *c)
 /* @draft 0x0e8c58 us TurnBlockedCar
    WHAT IT DOES: Turns a blocked car: right if that way is open, else left, else back.
    HOW: each new direction is stored first and read back into a short, so the store takes the
-   unextended value and the table index the extended one; CanEnterCell is seen as pure. */
+   unextended value and the table index the extended one; CanEnterCell is seen as pure.
+   REMAINING DIFFERENCE: 11 words: retail reads both step tables before forming the call's x and
+   y and reuses a1 and a2 for them; here the reads go through a3. */
 void TurnBlockedCar(Car *c)
 {
     short cx = c->cx;
@@ -238,7 +245,10 @@ int IsWithinCatchRange(Car *c, int x, int y)
    otherwise its drawn heading turns towards its direction, it drives (7/8 speed across),
    drifts with the steering held, centres itself and turns away from a blocked cell, and
    updates its cell and trail. An enemy marks the cell it is in and spins out on smoke or a
-   crash cell. */
+   crash cell.
+   REMAINING DIFFERENCE: 1364 against 1372 bytes: the drift back to the lane centre (retail keeps
+   the difference in a register, sign extends it for each test and stores in both arms) and the x
+   and y load's sign. */
 void MoveCar(Car *c)
 {
     short hit;
@@ -369,7 +379,9 @@ static inline void ClearMark(int idx)
 /* @draft 0x0e930c us LaySmoke
    WHAT IT DOES: Clears the smoke on the edges of the 12 x 12 cells around the car, and
    lays a smoke screen in the cell behind it when it has one left and that cell is empty
-   (with its sound effect). */
+   (with its sound effect).
+   REMAINING DIFFERENCE: 35 words: four saved registers rotated, and the last mask as and with
+   -128 where retail rereads the cell byte and masks with 0x80. */
 void LaySmoke(Car *c)
 {
     short x0 = c->cx - 6;
@@ -534,7 +546,11 @@ void AutopilotDrive(Car *c, Car *e)
    target cell (b), or the player's own cell (a) when the target is within five cells of a
    T junction, taking the player's side on an axis where the two lie on opposite sides; and
    it turns aside when the player is just behind it in its own row or column. Then takes the
-   turn chosen. */
+   turn chosen.
+   REMAINING DIFFERENCE: registers from the first product on, and the layout of the two-target
+   choice. Retail tests the direction by branches and the sideways distance as one range; here
+   the pairs become setcc ORs. Splitting them into nested ifs graded worse (772 bytes, 117
+   words). */
 void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
 {
     short ax = ax0;
@@ -581,11 +597,11 @@ void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
                 goto aside;
             y = dya;
         }
-        if (n == 3 && y * y + x * x < 25) {
+        if (n == 3 && x * x + y * y < 25) {
             x = dxa;
             y = dya;
         }
-        if (y * y > x * x) {
+        if (x * x < y * y) {
             if (y <= 0 && u)
                 nd = 0;
             if (d && y >= 0)
@@ -597,25 +613,14 @@ void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
                 nd = 1;
         }
     aside:
-        if ((c->dir == 0 || c->dir == 2) && (dxa >= -1 && dxa <= 1)) {
-            if (c->dir == 0) {
-                if (dya > 0)
-                    nd = r ? 1 : 3;
-            } else if (c->dir == 2) {
-                if (dya < 0)
-                    nd = r ? 1 : 3;
-            }
+        if ((c->dir == 0 || c->dir == 2) && dxa >= -1 && dxa <= 1) {
+            if ((c->dir == 0 && dya > 0) || (c->dir == 2 && dya < 0))
+                nd = r ? 1 : 3;
         } else if (dya >= -1 && dya <= 1) {
-            if (c->dir == 3) {
-                if (dxa > 0)
-                    nd = d ? 2 : 0;
-            } else if (c->dir == 1) {
-                if (dxa < 0)
-                    nd = d ? 2 : 0;
-            }
+            if ((c->dir == 3 && dxa > 0) || (c->dir == 1 && dxa < 0))
+                nd = d ? 2 : 0;
         }
-        int back = (nd + 2) % 4;
-        if (nd != -1 && nd != c->dir && back != c->dir)
+        if (nd != -1 && nd != c->dir && (nd + 2) % 4 != c->dir)
             c->turn = c->want = nd;
     }
     TakeTurn(c);

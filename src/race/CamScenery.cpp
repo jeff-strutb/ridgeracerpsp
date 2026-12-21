@@ -317,7 +317,9 @@ void CCamScenery::Start(int *arg)
    kept (or the point's base eye), the view's distance is the car's (or the point's), and the
    course area under the eye is updated.
    HOW: the share and the ramp both start at zero (retail's mtc1 zero and mov.s before the
-   first test), so the not-started case sets nothing. */
+   first test), so the not-started case sets nothing.
+   REMAINING DIFFERENCE: 1488 against 1504 bytes, as before: the ramp still comes in line, where
+   retail has it after the epilogue, and the frame is 16 bytes larger than retail's. */
 void CCamScenery::ApplyToView()
 {
     float f = 0.0f;
