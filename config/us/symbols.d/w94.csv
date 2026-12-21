@@ -14,3 +14,6 @@ addr,name,evidence
 0x10c910,BusLevel2,"src/sound/NuSound.c doc: a bus's second level"
 0x10fcbc,ResetSasVoices,"src/sound/SasVoice.c doc: resets the voice states and sets up all 31 SAS voices silent"
 0x1d5db8,g_voiceBankNames,"RadioBank.cpp: table of the twenty voice bank names (DjNormal to DjBsUnio) indexed by the bank number"
+0x1a9780,g_streamConfig,"StreamManager.cpp 0x095c34: the three set up values passed to the stream library (0x1114f0)"
+0x24504c,g_menuBgmDataBase,"MenuBgmDataBase.cpp: the DB::CDataBase MainLoopJob.cpp loads from the package file ""MenuBgm""; read by CMenuBgm::LoadMenuToneTable (0x097cbc)"
+0x1d47ac,g_djMessages,"DjEvent.cpp: the DJ message log's eight lines, ""NULL"" when free"

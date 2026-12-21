@@ -79,17 +79,16 @@ void CMenuVoice::Shutdown()
 /* @draft 0x0929b4 us _ZN10CMenuVoice9PlayEventEi
    WHAT IT DOES: Plays the voice for a menu event at full volume from voice set 632 (the
    language announcement picks its own set); returns the voice handle, or -1 when the event
-   has no voice (18).
-   Draft: retail loads the bank handle before the voice set for the play call (a load order
-   tie). 2026-11-16: retail's SePlayerPlayByName is CSePlayer::SePlayerPlayByName(set, snd, vol) and g_menuVoiceSePlayer a
-   CSePlayer *; calling it as a method on that pointer compiles identically (no change). */
+   has no voice (18). */
 int CMenuVoice::PlayEvent(int ev)
 {
     set = 632;
     m0 = 0;
     int r = -1;
-    if (PickSound(ev) != 18)
-        r = SePlayerPlayByName(g_menuVoiceSePlayer, set, PickSound(ev), 1.0f);
+    if (PickSound(ev) != 18) {
+        int v = PickSound(ev);
+        r = SePlayerPlayByName(g_menuVoiceSePlayer, set, v, 1.0f);
+    }
     return r;
 }
 

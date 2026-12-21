@@ -4,8 +4,8 @@
    The manager also prints the background music's disc and track for debugging. */
 
 void SoundDebugPrint(const char *fmt, ...);
-void f_095660(int ch);
-void f_0956a8();
+void OnStreamLoop(int ch);
+void ResetStreamLoops();
 
 extern "C" {
 int f_110e54(int);
@@ -18,33 +18,33 @@ void DebugPrint(void *screen, int x, int y, int z, int color, const char *fmt, .
 
 /* The stream library's set up values. */
 struct StreamConfig {
-    int m0;
+    int bufferSize;
     int m4;
     int m8;
 };
-extern const StreamConfig D_1a9780 = { 0x20000, 0, 1 };
+extern const StreamConfig g_streamConfig = { 0x20000, 0, 1 };
 
-/* The background music player (its own object file). */
-class CBgm {
-public:
-    int f_09662c();
-    int f_09664c();
-    void f_0969ac();
-    void f_09694c();
-};
-extern CBgm D_242cb0;
-extern char D_24517c[];
+extern char g_debugText[];
 
 namespace Stream {
+
+/* The background music player (Bgm.cpp). */
+class CBgm {
+public:
+    int GetTrackGroup();
+    int GetTrackPlaceInGroup();
+    int CheckDisc();
+    int RetryPauseOff();
+};
 
 class CStreamState {
 public:
     CStreamState();
-    int f_095c34();
+    int Start();
     void f_095cb0();
 
-    int m0;
-    char m4[264];
+    int ready;
+    char work[264];
 };
 
 /* The stream data (StreamData.cpp). */
@@ -52,8 +52,7 @@ class CStreamData {
 public:
     CStreamData();
     ~CStreamData();
-    void *m0;
-    void *m4;
+    void *packs[2];
 };
 
 /* @implements 0x095c1c us _ZN6Stream12CStreamStateC2Ev
@@ -62,21 +61,21 @@ public:
    WHAT IT DOES: The same (complete object constructor). */
 CStreamState::CStreamState()
 {
-    m0 = 1;
+    ready = 1;
 }
 
-/* @implements 0x095c34 us f_095c34
+/* @implements 0x095c34 us _ZN6Stream12CStreamState5StartEv
    WHAT IT DOES: Starts the sound library's streaming: its set up values, its work area,
    cleared loop counters and the loop callback. Returns 0. */
-int CStreamState::f_095c34()
+int CStreamState::Start()
 {
     f_110e54(1);
-    f_1114f0(0, D_1a9780.m0, D_1a9780.m4, D_1a9780.m8);
+    f_1114f0(0, g_streamConfig.bufferSize, g_streamConfig.m4, g_streamConfig.m8);
     f_111554();
-    f_111b04(m4, 1);
-    f_0956a8();
-    f_1112a8(f_095660, 0);
-    m0 = 1;
+    f_111b04(work, 1);
+    ResetStreamLoops();
+    f_1112a8(OnStreamLoop, 0);
+    ready = 1;
     return 0;
 }
 
@@ -88,22 +87,24 @@ void CStreamState::f_095cb0()
 
 }
 
+extern Stream::CBgm g_bgm;
+
 using Stream::CStreamState;
 using Stream::CStreamData;
 
-CStreamData *D_242ca0;
-CStreamState *D_242ca4;
+CStreamData *g_streamData;
+CStreamState *g_streamState;
 
 class CStreamManager {
 public:
     CStreamManager();
     ~CStreamManager() {}
-    int f_095f9c();
-    void f_096048();
-    void f_0960cc();
+    int Create();
+    void UpdateBgm();
+    void Delete();
 
-    CStreamState *m0;
-    CStreamData *m4;
+    CStreamState *state;
+    CStreamData *data;
 };
 
 /* @implements 0x095f84 us _ZN14CStreamManagerC2Ev
@@ -112,11 +113,11 @@ public:
    WHAT IT DOES: The same (complete object constructor). */
 CStreamManager::CStreamManager()
 {
-    m4 = 0;
-    m0 = 0;
+    data = 0;
+    state = 0;
 }
 
-/* @draft 0x095f9c us f_095f9c
+/* @draft 0x095f9c us _ZN14CStreamManager6CreateEv
    WHAT IT DOES: Creates the stream state and the stream data and marks the state ready.
    Returns 1.
    Remaining difference: retail keeps each global's full address in s1 (built before the new)
@@ -124,37 +125,37 @@ CStreamManager::CStreamManager()
    first global is stored through its %lo, the objects use other saved registers and the 1
    is loaded twice. Pointer locals for the two globals (`T **ps = &D; *ps = new T;`) change
    nothing: cse folds them back to constants. */
-int CStreamManager::f_095f9c()
+int CStreamManager::Create()
 {
-    D_242ca4 = new CStreamState;
-    D_242ca0 = new CStreamData;
-    m0 = D_242ca4;
-    m4 = D_242ca0;
-    return m0->m0 = 1;
+    g_streamState = new CStreamState;
+    g_streamData = new CStreamData;
+    state = g_streamState;
+    data = g_streamData;
+    return state->ready = 1;
 }
 
-/* @implements 0x096048 us f_096048
+/* @implements 0x096048 us _ZN14CStreamManager9UpdateBgmEv
    WHAT IT DOES: Prints the background music's disc and track, then updates the player. */
-void CStreamManager::f_096048()
+void CStreamManager::UpdateBgm()
 {
-    int disc = D_242cb0.f_09662c();
-    int track = D_242cb0.f_09664c();
-    DebugPrint(D_24517c, 8192, 2, 20, 0xffffff, "BGM: DISC[%d] TRACK[%d]", disc, track + 1);
-    D_242cb0.f_0969ac();
-    D_242cb0.f_09694c();
+    int disc = g_bgm.GetTrackGroup();
+    int track = g_bgm.GetTrackPlaceInGroup();
+    DebugPrint(g_debugText, 8192, 2, 20, 0xffffff, "BGM: DISC[%d] TRACK[%d]", disc, track + 1);
+    g_bgm.CheckDisc();
+    g_bgm.RetryPauseOff();
 }
 
-/* @implements 0x0960cc us f_0960cc
+/* @implements 0x0960cc us _ZN14CStreamManager6DeleteEv
    WHAT IT DOES: Deletes the stream data and the stream state and clears the manager. */
-void CStreamManager::f_0960cc()
+void CStreamManager::Delete()
 {
-    delete D_242ca0;
-    if (D_242ca4)
-        delete D_242ca4;
-    D_242ca4 = 0;
-    D_242ca0 = 0;
-    m0 = 0;
-    m4 = 0;
+    delete g_streamData;
+    if (g_streamState)
+        delete g_streamState;
+    g_streamState = 0;
+    g_streamData = 0;
+    state = 0;
+    data = 0;
 }
 
 /* The stream manager the game uses. */

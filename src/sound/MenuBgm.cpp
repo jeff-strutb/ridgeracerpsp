@@ -13,17 +13,16 @@ void SoundDebugPrint(const char *fmt, ...);
 /* One sound voice (36 bytes); its methods are in the voice object file at 0x0fa28c. The
    key-off call (0x0fa640) is declared with three arguments: retail's callers leave a3 as
    it was. */
-extern "C" void f_0fa28c(void *voice);
 struct CVoice {
-    CVoice() { f_0fa28c(this); }
+    CVoice();
     ~CVoice() {}
-    int f_0fa3c0(unsigned short id, unsigned short tone, int d, float vol);
-    int f_0fa458();
-    int f_0fa5a8(int time, float vol);
-    int f_0fa5f4(int time);
-    int f_0fa640(unsigned short id, unsigned short tone, float vol);
-    int f_0fa6d4();
-    int m[9];
+    int KeyOnIDVol(unsigned short id, unsigned short tone, int d, float vol) __asm__("_ZN6CVoice10KeyOnIDVolEttf");
+    int KeyOff();
+    int Fade(int time, float vol) __asm__("_ZN6CVoice4FadeEi");
+    int FadeKeyOff(int time);
+    int FadeKeyOnID(unsigned short id, unsigned short tone, float vol) __asm__("_ZN6CVoice11FadeKeyOnIDEttif");
+    int IsFinished();
+    int handle[9];
 };
 
 namespace DB {
@@ -42,19 +41,19 @@ public:
 };
 }
 
-extern DB::CDataBase D_24504c;
+extern DB::CDataBase g_menuBgmDataBase;
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[];
 
 class CMenuBgm {
 public:
     CMenuBgm();
-    void f_0974cc();
-    void f_0974f8();
-    void f_097524();
-    int f_097680(int mode, int part);
-    int f_097878(int mode, int part);
-    int f_097ba8();
+    void Load();
+    void Unload();
+    void StepReserved();
+    int Start(int mode, int part);
+    int Change(int mode, int part);
+    int Stop();
     int MenuModeToTableMode(int mode);
     int MenuPartToTablePart(int part);
     void LoadMenuToneTable();
@@ -63,12 +62,12 @@ public:
     int MenuRowHasNoTone(unsigned int idx);
     int MenuAllVoicesFinished();
 
-    int m0;
-    int m4;
-    int m8;
-    int m12;
-    int m16;
-    unsigned char m20;
+    int lastMode;
+    int mode;
+    int lastPart;
+    int part;
+    int reserved;           /* the table row of a start that waits for the voices, -1 for none */
+    unsigned char playing;
     CVoice voice[24];
     int on[24];
     int tone[27][24];
@@ -89,70 +88,70 @@ CMenuBgm::CMenuBgm()
     ClearMenuToneTable();
 }
 
-/* @implements 0x0974cc us f_0974cc
+/* @implements 0x0974cc us _ZN8CMenuBgm4LoadEv
    WHAT IT DOES: Resets the play state and loads the tone table from the database. */
-void CMenuBgm::f_0974cc()
+void CMenuBgm::Load()
 {
     ResetMenuPlayState();
     LoadMenuToneTable();
 }
 
-/* @implements 0x0974f8 us f_0974f8
+/* @implements 0x0974f8 us _ZN8CMenuBgm6UnloadEv
    WHAT IT DOES: Resets the play state and clears the tone table. */
-void CMenuBgm::f_0974f8()
+void CMenuBgm::Unload()
 {
     ResetMenuPlayState();
     ClearMenuToneTable();
 }
 
-/* @implements 0x097524 us f_097524
+/* @implements 0x097524 us _ZN8CMenuBgm12StepReservedEv
    WHAT IT DOES: Plays a reserved start once every voice has finished: keys on the reserved
    mode's tones at their volumes, keys the others off, and marks the music playing. */
-void CMenuBgm::f_097524()
+void CMenuBgm::StepReserved()
 {
     int i;
-    if (m16 < 0)
+    if (reserved < 0)
         return;
     if (MenuAllVoicesFinished() != 1)
         return;
-    SoundDebugPrint("CMenuBgm: ReservePlay Mode[%d] Part[%d]  ", m4, m12);
+    SoundDebugPrint("CMenuBgm: ReservePlay Mode[%d] Part[%d]  ", mode, part);
     for (i = 0; i < 24; i++) {
-        if (tone[m16][i]) {
-            voice[i].f_0fa3c0(609, i, 0, vol[m16][i]);
+        if (tone[reserved][i]) {
+            voice[i].KeyOnIDVol(609, i, 0, vol[reserved][i]);
             on[i] = 1;
-            SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[m16][i]);
+            SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[reserved][i]);
         } else {
-            voice[i].f_0fa640(609, i, 0.0f);
+            voice[i].FadeKeyOnID(609, i, 0.0f);
             on[i] = 0;
         }
     }
     SoundDebugPrint(" \n");
-    m20 = 1;
-    m16 = -1;
+    playing = 1;
+    reserved = -1;
 }
 
-/* @implements 0x097680 us f_097680
+/* @implements 0x097680 us _ZN8CMenuBgm5StartEii
    WHAT IT DOES: Starts the music of a menu mode and part: keys the mode's tones on (or
    reserves the start while the voices still sound); returns -1 for an invalid mode or
    part, else 0. */
-int CMenuBgm::f_097680(int mode, int part)
+int CMenuBgm::Start(int menuMode, int menuPart)
 {
     int i;
-    int m = MenuModeToTableMode(mode);
+    int m = MenuModeToTableMode(menuMode);
     int p = 0;
-    if (part >= 0)
-        p = MenuPartToTablePart(part);
+    if (menuPart >= 0)
+        p = MenuPartToTablePart(menuPart);
     if (m < 0)
         return -1;
     if (p < 0)
         return -1;
-    if (m20 == 1)
+    if (playing == 1)
         SoundDebugPrint("CMenuBgm: Start: Error! Multiple Start Function! Mode[%d] Part[%d]\n", m, p);
-    m0 = -1;
-    m4 = m;
-    m8 = -1;
-    m12 = p;
-    m16 = -1;
+    lastMode = -1;
+    mode = m;
+    lastPart = -1;
+    part = p;
+    reserved = -1;
     int idx = m * 3 + p;
     SoundDebugPrint("CMenuBgm: Start: Mode[%d] Part[%d]  ", m, p);
     if (MenuRowHasNoTone(idx) == 1) {
@@ -162,48 +161,48 @@ int CMenuBgm::f_097680(int mode, int part)
         return 0;
     }
     if (!MenuAllVoicesFinished()) {
-        m16 = idx;
+        reserved = idx;
         SoundDebugPrint("Tone has not Finished\n");
         return 0;
     }
     for (i = 0; i < 24; i++) {
         if (tone[idx][i]) {
-            voice[i].f_0fa3c0(609, i, 0, vol[idx][i]);
+            voice[i].KeyOnIDVol(609, i, 0, vol[idx][i]);
             on[i] = 1;
             SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[idx][i]);
         } else {
-            voice[i].f_0fa640(609, i, 0.0f);
+            voice[i].FadeKeyOnID(609, i, 0.0f);
             on[i] = 0;
         }
     }
     SoundDebugPrint(" \n");
-    m20 = 1;
+    playing = 1;
     return 0;
 }
 
-/* @implements 0x097878 us f_097878
+/* @implements 0x097878 us _ZN8CMenuBgm6ChangeEii
    WHAT IT DOES: Changes the music to another menu mode and part. While playing, fades the
    new mode's tones in and the others out (or fades everything out when the new mode has no
    tones); when stopped, restarts like Start. Returns -1 for an invalid mode or part. */
-int CMenuBgm::f_097878(int mode, int part)
+int CMenuBgm::Change(int menuMode, int menuPart)
 {
     int i;
-    int m = MenuModeToTableMode(mode);
+    int m = MenuModeToTableMode(menuMode);
     int p = 0;
-    if (part >= 0)
-        p = MenuPartToTablePart(part);
+    if (menuPart >= 0)
+        p = MenuPartToTablePart(menuPart);
     if (m < 0)
         return -1;
     if (p < 0)
         return -1;
-    m16 = -1;
-    m0 = m4;
-    m4 = m;
-    m8 = m12;
-    m12 = p;
+    reserved = -1;
+    lastMode = mode;
+    mode = m;
+    lastPart = part;
+    part = p;
     int idx = m * 3 + p;
-    SoundDebugPrint("CMenuBgm: Change: Mode[%d -> %d] Part[%d -> %d] ", m0, m4, m8, m12);
-    if (m20 == 0) {
+    SoundDebugPrint("CMenuBgm: Change: Mode[%d -> %d] Part[%d -> %d] ", lastMode, mode, lastPart, part);
+    if (playing == 0) {
         if (MenuRowHasNoTone(idx) == 1) {
             for (i = 0; i < 24; i++)
                 on[i] = 0;
@@ -211,19 +210,19 @@ int CMenuBgm::f_097878(int mode, int part)
             return 0;
         }
         if (!MenuAllVoicesFinished()) {
-            m16 = idx;
+            reserved = idx;
             SoundDebugPrint("Tone has not Finished\n");
             return 0;
         }
-        m20 = 1;
+        playing = 1;
         SoundDebugPrint(" Restart\n");
         for (i = 0; i < 24; i++) {
             if (tone[idx][i]) {
-                voice[i].f_0fa3c0(609, i, 0, vol[idx][i]);
+                voice[i].KeyOnIDVol(609, i, 0, vol[idx][i]);
                 on[i] = 1;
                 SoundDebugPrint("Tone[%d] Vol[%f]  ", i, vol[idx][i]);
             } else {
-                voice[i].f_0fa640(609, i, 0.0f);
+                voice[i].FadeKeyOnID(609, i, 0.0f);
                 on[i] = 0;
             }
         }
@@ -233,11 +232,11 @@ int CMenuBgm::f_097878(int mode, int part)
     if (MenuRowHasNoTone(idx) == 1) {
         for (i = 0; i < 24; i++) {
             int t = fade[idx][i];
-            voice[i].f_0fa5f4(t);
+            voice[i].FadeKeyOff(t);
             on[i] = 0;
             SoundDebugPrint("FadeKeyOff: Tone[%d] FadeTime[%d]  ", i, t);
         }
-        m20 = 0;
+        playing = 0;
         SoundDebugPrint("\n");
         return 0;
     }
@@ -245,14 +244,14 @@ int CMenuBgm::f_097878(int mode, int part)
         if (tone[idx][i]) {
             if (!on[i]) {
                 int t = fade[idx][i];
-                voice[i].f_0fa5a8(t, vol[idx][i]);
+                voice[i].Fade(t, vol[idx][i]);
                 on[i] = 1;
                 SoundDebugPrint("FadeIn: Tone[%d] FadeTime[%d] Vol[%f]  ", i, t, vol[idx][i]);
             }
         } else {
             if (on[i]) {
                 int t = fade[idx][i];
-                voice[i].f_0fa5a8(t, 0.0f);
+                voice[i].Fade(t, 0.0f);
                 on[i] = 0;
                 SoundDebugPrint("FadeOut: Tone[%d] FadeTime[%d]  ", i, t);
             }
@@ -262,14 +261,14 @@ int CMenuBgm::f_097878(int mode, int part)
     return 0;
 }
 
-/* @implements 0x097ba8 us f_097ba8
+/* @implements 0x097ba8 us _ZN8CMenuBgm4StopEv
    WHAT IT DOES: Stops the music: resets the play state and stops every voice. */
-int CMenuBgm::f_097ba8()
+int CMenuBgm::Stop()
 {
     int i;
     ResetMenuPlayState();
     for (i = 0; i < 24; i++) {
-        voice[i].f_0fa458();
+        voice[i].KeyOff();
         on[i] = 0;
     }
     SoundDebugPrint("CMenuBgm: Stop \n ");
@@ -310,31 +309,28 @@ int CMenuBgm::MenuPartToTablePart(int part)
     return part;
 }
 
+/* Reads column col of the table's row number row into the cell value; type is the column's
+   type, which gives the cell's size. */
+static inline void ReadCell(DB::CDataBase *db, int row, int col, int type)
+{
+    memcpy(g_cellValue, db->Get(0, db->Lookup(0, row, (int *)db->rowName, db->rows), col, 0), s_cellSize[type]);
+}
+
 /* @draft 0x097cbc us LoadMenuToneTable
    WHAT IT DOES: Loads the tone table from the menu music database: for each mode and part
-   row, each tone's on flag, fade time and volume (three columns per tone).
-   Remaining difference: retail rebuilds the addresses of g_cellValue and s_cellSize before each
-   copy (only g_cellValue's high half is kept in s6) and keeps the tone counter in a stack slot
-   (not reversed into a down-counter); here loop.c hoists both addresses into saved registers,
-   reverses the counter and spills the mode and part instead. Five loop spellings (column
-   as i * 3, a separate column counter, row local, database pointer inside the loop) give
-   the same code. */
+   row, each tone's on flag, fade time and volume (three columns per tone). */
 void CMenuBgm::LoadMenuToneTable()
 {
     int m, p, i;
-    DB::CDataBase *db = &D_24504c;
+
     for (m = 0; m < 9; m++) {
         for (p = 0; p < 3; p++) {
             for (i = 0; i < 24; i++) {
-                char *f;
-                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3, 0);
-                memcpy(g_cellValue, f, s_cellSize[1]);
+                ReadCell(&g_menuBgmDataBase, m * 3 + p, i * 3, 1);
                 tone[m * 3 + p][i] = g_cellValue[0];
-                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 1, 0);
-                memcpy(g_cellValue, f, s_cellSize[2]);
+                ReadCell(&g_menuBgmDataBase, m * 3 + p, i * 3 + 1, 2);
                 fade[m * 3 + p][i] = *(short *)g_cellValue;
-                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 2, 0);
-                memcpy(g_cellValue, f, s_cellSize[4]);
+                ReadCell(&g_menuBgmDataBase, m * 3 + p, i * 3 + 2, 4);
                 vol[m * 3 + p][i] = *(float *)g_cellValue;
             }
         }
@@ -361,12 +357,12 @@ void CMenuBgm::ClearMenuToneTable()
 void CMenuBgm::ResetMenuPlayState()
 {
     int i;
-    m0 = -1;
-    m4 = -1;
-    m8 = -1;
-    m12 = -1;
-    m20 = 0;
-    m16 = -1;
+    lastMode = -1;
+    mode = -1;
+    lastPart = -1;
+    part = -1;
+    playing = 0;
+    reserved = -1;
     for (i = 0; i < 24; i++)
         on[i] = 0;
 }
@@ -394,7 +390,7 @@ int CMenuBgm::MenuAllVoicesFinished()
 {
     int i;
     for (i = 0; i < 24; i++) {
-        if (!voice[i].f_0fa6d4())
+        if (!voice[i].IsFinished())
             return 0;
     }
     return 1;

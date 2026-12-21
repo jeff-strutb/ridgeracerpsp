@@ -23,7 +23,7 @@ struct Pair {
 /* The sequence manager, as far as its settings and current race are concerned. */
 struct CSequence {
     Pair GetRival(int i);
-    int m0[69];
+    int pad0[69];
     Pair seq;           /* the current race's record */
 };
 extern CSequence g_sequence;
@@ -34,7 +34,7 @@ public:
     CDataBase();
     virtual ~CDataBase();
     char *Get(const char *col, const char *row, int colAdd, int rowAdd);
-    int m4[9];
+    int pad4[9];
 };
 }
 extern DB::CDataBase g_carDataBase;  /* the cars */
@@ -43,7 +43,6 @@ extern DB::CDataBase g_raceDataBase;  /* the races */
 
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[2];   /* the database field sizes */
-extern const int D_1a2120;      /* the same, second entry */
 extern int g_comCarCount;            /* the number of computer cars */
 
 /* A computer car's settings. */
@@ -56,14 +55,14 @@ static inline Pair GetS(int i)
 /* Whether a race record has the given sequence number. */
 static inline bool IsSequence(const Pair &r, int n)
 {
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", r.a, 0, 0), D_1a2120);
+    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", r.a, 0, 0), s_cellSize[1]);
     return g_cellValue[0] == n;
 }
 
 /* Whether a car plays the Pac-Man music. */
-static inline bool IsPackman(Pair car)
+static inline bool PlaysPackman(Pair car)
 {
-    memcpy(g_cellValue, g_carDataBase.Get("BgmPackman", car.a, 0, 0), D_1a2120);
+    memcpy(g_cellValue, g_carDataBase.Get("BgmPackman", car.a, 0, 0), s_cellSize[1]);
     return g_cellValue[0] != 0;
 }
 
@@ -107,7 +106,7 @@ public:
     int GetTrackPlaceInGroup();
     int MenuNumberToGroup(int n);
     int MenuNumberToPlaceInGroup(int n);
-    int f_0967c4();
+    int IsPackman();
     int PauseMusic();
     int ResumeMusic();
     int RetryPauseOff();
@@ -326,20 +325,16 @@ int CBgm::MenuNumberToPlaceInGroup(int n)
     return n - first;
 }
 
-/* @draft 0x0967c4 us f_0967c4
+/* @draft 0x0967c4 us _ZN6Stream4CBgm9IsPackmanEv
    WHAT IT DOES: Says whether the current race plays the Pac-Man music: race type 5 with the
-   first computer car's "BgmPackman" flag set.
-   DRAFT: ten words: retail keeps the field size in s1 and the race record's address in s2
-   (its lui of the size in v1); here the allocator swaps the two and uses v0.
-   Remaining difference: greg (nmG) ranks the record address (pseudo 184, 3 refs over 58 insns) above the
-   size (202, 3 refs over 74 insns, 3 calls); retail's order needs the size live shorter or the address longer. */
-int CBgm::f_0967c4()
+   first computer car's "BgmPackman" flag set. */
+int CBgm::IsPackman()
 {
     bool r;
     Pair seq = g_sequence.seq;
     if (IsSequence(seq, 5)) {
         if (g_comCarCount > 0) {
-            r = IsPackman(GetS(0));
+            r = PlaysPackman(GetS(0));
         } else {
             SoundDebugPrint("CBgm: IsPackman Failed! Invalid ComCar Num:%d\n", g_comCarCount);
             r = false;

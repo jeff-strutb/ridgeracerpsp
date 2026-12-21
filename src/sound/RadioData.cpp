@@ -104,15 +104,7 @@ public:
     int LogPlayedScript(Ent *e);
     int IsEqualFileNo(Ent *a, Ent *b);
     int GetTableNo(int i);
-    /* Follows the select channel's stream: stamps the previous script when it changes. */
-    void StepPlaying()
-    {
-        if (playingId != g_radioPlayer->GetPlayingScriptId(0)) {
-            if (playingId >= 0)
-                lastPlayFrame[playingId] = frame;
-            playingId = g_radioPlayer->GetPlayingScriptId(0);
-        }
-    }
+    void StepPlaying();
     void Update();
     int SetTableData(void *data);
     int ResetTableData();
@@ -494,13 +486,7 @@ int CData::LogPlayedScript(Ent *e)
 }
 
 /* @draft 0x10b6f0 us _ZN5Radio5CData13IsEqualFileNoEPNS_3EntES2_
-   WHAT IT DOES: Tells whether two entries are the same script or play the same files.
-   DRAFT: retail sets up the two file pointers after the loop's guard and keeps the count in
-   t2 and the index in t1; here they are set up before it with the index in a3.
-   Tried (2026-11-16): indexing a->file[i] / b->file[i] instead of the two pointers gives
-   retail's guard, index and count order (beqz; i = 0; count in t2) but loop.c does not
-   strength-reduce the addresses (sll/addu per iteration, 34/39 words): retail's pointers are
-   reduced or written after the guard. Reverted. */
+   WHAT IT DOES: Tells whether two entries are the same script or play the same files. */
 int CData::IsEqualFileNo(Ent *a, Ent *b)
 {
     if (a == 0 || b == 0) {
@@ -543,11 +529,19 @@ int CData::GetTableNo(int i)
     return s->id;
 }
 
+/* Follows the select channel's stream: stamps the previous script when it changes. */
+inline void CData::StepPlaying()
+{
+    if (playingId != g_radioPlayer->GetPlayingScriptId(0)) {
+        if (playingId >= 0)
+            lastPlayFrame[playingId] = frame;
+        playingId = g_radioPlayer->GetPlayingScriptId(0);
+    }
+}
+
 /* @draft 0x10b7f0 us _ZN5Radio5CData6UpdateEv
    WHAT IT DOES: The per-frame step: when the select channel's stream changes, stamps the
-   previous stream's script with the frame and takes the new one; counts the frame.
-   DRAFT: retail keeps a second copy of this (s1) for the final store of the new stream, and
-   the player pointer's high half in s2; the source shape that keeps that copy is not found. */
+   previous stream's script with the frame and takes the new one; counts the frame. */
 void CData::Update()
 {
     StepPlaying();
