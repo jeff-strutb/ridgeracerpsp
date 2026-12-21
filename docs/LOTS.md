@@ -21,6 +21,16 @@ that from the listing as you write; nothing is graded while you work.
 All lots are put in and graded together, once. What is EXACT is tagged; an old body that was
 nearer is put back. That is not your work.
 
+**The second round.** After the lots are put in, `lots.py diff LOT` writes `build/lots/LOT.diff`: for
+each function not yet EXACT, retail against compiled, lined up instruction by instruction (`=` runs
+that agree; `r` same instruction, other register or place; `-` only in retail; `+` only in ours).
+Whoever corrects a lot reads the whole diff first and names the cause of each difference: a store
+or load in another order (statement order, or types that may alias), an address made again or kept
+(a pointer local or the field written out), one variable for two or two for one, an operand order, a
+missing copy. Then all the functions are corrected in the source file itself, together, and
+`lots.py round LOT ...` grades the file once. Put back what it calls WORSE or LOST. A second pass
+over the whole diff is allowed; single changes tried one at a time are not.
+
 Header, above each function:
 
     /* @draft 0xADDR us Name

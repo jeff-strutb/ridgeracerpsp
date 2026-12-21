@@ -6,6 +6,11 @@
                                  --far leaves out near misses (under 15% of words differ)
     lots.py check LOT            compile the writer's build/lots/LOT.cpp in its file's place;
                                  prints compile errors only
+    lots.py diff LOT ...         after a settle: grade the lots' sources once and write
+                                 build/lots/LOT.diff, retail against compiled, for what is not EXACT
+    lots.py round LOT ...        after correcting the source itself from the diffs: grade it once
+                                 against the committed one, tag what is EXACT, say what got better
+                                 or worse, write the diffs again
     lots.py settle LOT ...       put the lots into their sources, grade each source once, tag
                                  what is EXACT, put back every old body the new one does not beat
 
@@ -19,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import struct
 import sys
 
@@ -28,6 +34,7 @@ import cc  # noqa: E402
 import grade  # noqa: E402
 import names as namesmod  # noqa: E402
 import rrdis  # noqa: E402
+from allegrex import decode  # noqa: E402
 
 LOTS = os.environ.get('RR_LOTS', os.path.join(ROOT, 'build', 'lots'))
 TAG = re.compile(r'@(implements|draft)\s+0x([0-9a-fA-F]+)\s+us\s+([A-Za-z_][\w:~]*)')
@@ -311,6 +318,123 @@ def likeness(out, ctx, a, size):
     return difflib.SequenceMatcher(None, his, mine, autojunk=False).ratio()
 
 
+def stream(ctx, a, size=None):
+    """[(offset, text, key)] of retail's function at a (size given) or of the compiled one. key is
+    the instruction with its registers left out, for lining the two up; a branch goes by distance."""
+    p, obj, res = grade.retail()['p'], ctx['obj'], ctx['resolver']
+    out = []
+    if size is None:
+        s = ctx['found'][a]
+        sec, base, size = s['shndx'], s['value'], obj.size_of(s)
+        rel = {o: (t, si) for o, t, si in obj.rels.get(sec, [])}
+    for o in range(0, size, 4):
+        if ctx.get('retail'):
+            w, r = p.word(a + o), grade.retail_reloc(a + o)
+            to = ('?' if r[1] is None else f'0x{r[1]:x}') if r else None
+        else:
+            w, r = obj.word(sec, base + o), rel.get(base + o)
+            to = None
+            if r:
+                t = res.target(sec, base + o, *r)
+                to = f'0x{t[1]:x}' if t[0] == 'addr' else obj.syms[r[1]]['name'] or 'data'
+        i = decode(w, o)
+        text = ' '.join(i.text().split())
+        if r:
+            text = re.sub(r'(-?\d+|0x[0-9a-f]+)(\(\w+\))?$', lambda m: f'<{to}>' + (m[2] or ''), text)
+        elif i.is_branch:
+            text = re.sub(r'0x[0-9a-f]+$', lambda m: f'{int(m[0], 16) - o:+#x}', text)
+        key = re.sub(r'\$f\d+|\b(v[01]|a[0-3]|t\d|s[0-8]|zero|at|k[01]|ra)\b', 'r', text)
+        out.append((o, text, re.sub(r'<.*>|[-+]0x[0-9a-f]+$|-?\d+\(sp\)', '', key)))
+    return out
+
+
+def diff(lots):
+    """LOT.diff: for each function, retail | compiled, lined up. '=' runs are counted, 'r' marks the
+    same instruction with other registers, stack places or targets, '-' only retail, '+' only ours."""
+    done, sizes = {}, grade.retail()['funcs']
+    for lot in lots:
+        info = json.load(open(os.path.join(LOTS, lot + '.json')))
+        if info['file'] not in done:
+            done[info['file']] = grade.grade_file(os.path.join(ROOT, info['file']))
+        out, ctx = done[info['file']]
+        row, text = {r['addr']: r for r in out}, []
+        for a in info['addrs']:
+            r = row.get(a)
+            if r is None or r['status'] == 'EXACT' or a not in ctx['found']:
+                continue
+            L, R = stream(dict(ctx, retail=True), a, sizes[a]), stream(ctx, a)
+            text.append(f'\n== 0x{a:06x} {r["name"]}: {r["status"]} {r["detail"]}')
+            same, pairs = 0, {}
+            m = difflib.SequenceMatcher(None, [x[2] for x in L], [x[2] for x in R], autojunk=False)
+            for op, i0, i1, j0, j1 in m.get_opcodes():
+                for k in range(max(i1 - i0, j1 - j0)):
+                    l, c = (L[i0 + k] if i0 + k < i1 else None), (R[j0 + k] if j0 + k < j1 else None)
+                    if l and c and (l[1] == c[1] or re.sub('<.*>', '', l[1]) == re.sub('<.*>', '', c[1])
+                                    and not re.search('<0x', c[1])):
+                        same += 1
+                        continue
+                    if same:
+                        text.append(f'   = {same}')
+                        same = 0
+                    mark = 'r' if op == 'equal' else '-' if not c else '+' if not l else '!'
+                    if op == 'equal':
+                        for x, y in zip(re.findall(r'\$f\d+|\b[vatsk][0-9]\b', l[1]), re.findall(r'\$f\d+|\b[vatsk][0-9]\b', c[1])):
+                            if x != y:
+                                pairs[x, y] = pairs.get((x, y), 0) + 1
+                    text.append(f' {mark} {f"+{l[0]:x}" if l else "":6s}{l[1] if l else "":34s} | {f"+{c[0]:x} " if c else ""}{c[1] if c else ""}'.rstrip())
+            if same:
+                text.append(f'   = {same}')
+            if pairs:
+                text.append('   registers, retail:ours (times): ' + ', '.join(
+                    f'{x}:{y} ({n})' for (x, y), n in sorted(pairs.items(), key=lambda z: -z[1])[:12]))
+        q = os.path.join(LOTS, lot + '.diff')
+        open(q, 'w').write('\n'.join(text) + '\n')
+        print(f'{os.path.relpath(q, ROOT)}: {sum(x.startswith(chr(10)) for x in text)} functions, {len(text)} lines')
+
+
+def rounds(lots):
+    sizes, files = grade.retail()['funcs'], {}
+    for lot in lots:
+        files.setdefault(json.load(open(os.path.join(LOTS, lot + '.json')))['file'], []).append(lot)
+    for rel in sorted(files):
+        src = os.path.join(ROOT, rel)
+        d = os.path.join(ROOT, 'build', 'lotcheck', 'was')
+        os.makedirs(d, exist_ok=True)
+        for h in glob.glob(os.path.join(os.path.dirname(src), '*.h')):
+            shutil.copy(h, d)
+        q = os.path.join(d, os.path.basename(src))
+        open(q, 'wb').write(subprocess.run(['git', 'show', f'HEAD:{rel}'], cwd=ROOT, capture_output=True, check=True).stdout)
+        (o0, c0), (o1, c1) = grade.grade_file(q), grade.grade_file(src)
+        if c1 is None:
+            print(f'{rel}: does not compile: {o1[0]["detail"]}')
+            continue
+        was, t = {r['addr']: r for r in o0}, open(src, encoding='latin-1').read()
+        n = b = 0
+        for r in o1:
+            a, w = r['addr'], was.get(r['addr'])
+            if w is None or a not in sizes:
+                continue
+            if r['status'] == 'EXACT':
+                if w['status'] != 'EXACT':
+                    n, b = n + 1, b + sizes[a]
+                    t = re.sub(r'@draft(\s+0x0*%x\s+us\b)' % a, r'@implements\1', t)
+                    print(f'  0x{a:06x} EXACT')
+                continue
+            x, y = likeness(o0, c0, a, sizes[a]), likeness(o1, c1, a, sizes[a])
+            if r['kind'] == 'implements' or w['status'] == 'EXACT':
+                print(f'  0x{a:06x} LOST   {r["status"]} {r["detail"][:90]}')
+            elif (x, w['detail']) != (y, r['detail']):
+                print(f'  0x{a:06x} {"better" if y > x else "WORSE " if y < x else "same  "} {x:.3f} to {y:.3f}; {r["detail"][:90]}')
+        open(src, 'w', encoding='latin-1').write(t)
+        print(f'{rel}: {n} newly EXACT ({b:,} B)')
+    namesmod._cache.clear()
+    diff(lots)
+
+
+def blocks_of(lot):
+    return list(blocks(open(os.path.join(LOTS, lot + '.cpp'), encoding='latin-1').read()))
+
+
 def settle(lots):
     files, sizes, tot = {}, grade.retail()['funcs'], [0, 0, 0, 0]
     for lot in lots:
@@ -330,7 +454,12 @@ def settle(lots):
             continue
         was, now = ({r['addr']: r for r in o} for o in (o0, o1))
         keep = {a for a in mine if likeness(o1, c1, a, sizes[a]) >= likeness(o0, c0, a, sizes[a])}
-        t = splice(base, ls, keep)
+        for more in (set(), {blocks_of(lot)[0] for lot in ls}, set(mine)):  # a lot's shared types may need its new bodies
+            t = splice(base, ls, keep | more)
+            open(src, 'w', encoding='latin-1').write(t)
+            if keep | more == set(mine) or grade.grade_file(src)[1] is not None:
+                keep |= more
+                break
         good = {a for a in keep if now[a]['status'] == 'EXACT'}
         for a in good:
             t = re.sub(r'@draft(\s+0x0*%x\s+us\b)' % a, r'@implements\1', t)
@@ -357,6 +486,10 @@ def main(v):
         return check(v[1])
     elif len(v) > 1 and v[0] == 'settle':
         settle(v[1:])
+    elif len(v) > 1 and v[0] == 'round':
+        rounds(v[1:])
+    elif len(v) > 1 and v[0] == 'diff':
+        diff(v[1:])
     else:
         print(__doc__)
         return 2
