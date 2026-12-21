@@ -251,13 +251,9 @@ CSequenceRaceNormalCircuit::~CSequenceRaceNormalCircuit()
    another seed, the start arguments' grid and the replay), both views' modes, the replay, the
    race sound, the music, the race effects and the camera, and the race sound mode and a 3
    second sound fade in.
-   Draft: the course records are found through an inline returning the record by value
-   (memory temporaries as in retail for the first and last lookups); remaining differences:
-   retail keeps the information's course record in its own frame slot (sp+160, frame 208)
-   where this source shares sp+32, and the course table's address is kept in a saved register
-   (s5) instead of being rebuilt for the last lookup. The state select (if/else stores) now
-   matches; with the first record at function scope the frame is 208 as retail, but c still
-   lands at sp+32 and the last lookup at sp+160 (retail: 160 and 16). */
+   Remaining difference: 134 of 241 words differ; the size and the frame (208) are retail's. The
+   course table's address is kept in a fifth saved register across the lookups (s5) where
+   retail rebuilds it, and &D_27ecd0 is formed in s2 before the store instead of beside it. */
 void CSequenceRaceNormalCircuit::Start(SeqArgs *a)
 {
     CSequenceBase::Initialize(a);

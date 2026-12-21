@@ -805,7 +805,7 @@ extern "C" {
    with int parameters); a plain short-to-short copy gives lhu. Look there next. */
 void f_002734(CPackage *l, unsigned char nowait)
 {
-    int n = g_packageTable[l->package].last - g_packageTable[l->package].first;
+    int n = -(g_packageTable[l->package].first - g_packageTable[l->package].last);
     int i;
 
     for (i = 0; i < n; i++)
@@ -816,15 +816,11 @@ void f_002734(CPackage *l, unsigned char nowait)
     if (g_loadMode == 2) {
         Package *p = &g_packageTable[l->package];
         if (p->packed == 0) {
-            int first = p->first;
-            int last = p->last;
-            Request r = { g_loadMode, l, l->buf, 0, 0, 0, p->sector, p->sectors, first, last };
+            Request r = { g_loadMode, l, l->buf, 0, 0, 0, p->sector, p->sectors, p->first, p->last };
             g_loadJob.Add(r);
         } else {
             unsigned char *at = (unsigned char *)(((int)(l->buf + p->size + p->extra - (p->sectors << 11)) + 127) & -128);
-            int first = p->first;
-            int last = p->last;
-            Request r = { g_loadMode, l, at, 0, 0, 0, p->sector, p->sectors, first, last,
+            Request r = { g_loadMode, l, at, 0, 0, 0, p->sector, p->sectors, p->first, p->last,
                           p->packedSize, at + (p->sectors << 11) - p->packedSize, l->buf };
             g_loadJob.Add(r);
         }

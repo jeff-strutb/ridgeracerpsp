@@ -403,10 +403,10 @@ void CSequenceBase::CreateCarCtrl()
 /* @draft 0x0392b0 us _ZN7RacePSP13CSequenceBase11CreateViewsEv
    WHAT IT DOES: Builds the two views: each full screen (480 by 272, centred), 30 degrees of
    field of view, with its depth range.
-   Draft: the stores and calls follow retail; the allocation differs: the loop's -1 is hoisted
-   into fp, the 1 and 2048 swap saved registers, and the aspect's FPR depends on where its
-   constant is first used (retail's literal pool order is 1.0, aspect, 300, 2e6, 1400, 3e6,
-   the field of view, 240, 136). */
+   Remaining difference: 113 of 118 words differ (472 bytes against 464). The constants now have
+   retail's values; the loop's -1 is hoisted into s8 (its save and restore are the two extra
+   words) where retail sets it in v0 inside the loop, the 1 takes s4 (retail s3), and the
+   float stores at 484 to 528 are scheduled in another order. */
 void CSequenceBase::CreateViews()
 {
     views = new View[2];

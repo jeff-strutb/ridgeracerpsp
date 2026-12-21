@@ -496,7 +496,10 @@ void ScreenMgr::SetStartMenuSettings(const StartMenuData &d)
 /* @draft 0x017e40 us _ZN9ScreenMgr15SetMainMenuDataERK12MainMenuData
    WHAT IT DOES: Stores the settings for the race result menu.
    HOW: a member by member copy. The six words from 244 are one array: an int array of up to 32
-   bytes is moved word by word, and each word waits for the one before it. */
+   bytes is moved word by word, and each word waits for the one before it.
+   Remaining difference: 111 of 115 words differ (460 bytes against 452). The source pointer and
+   the last halfwords need one more saved register here (s1), which adds its save and
+   restore, and the loads and stores from 256 on are scheduled in another order. */
 void ScreenMgr::SetMainMenuData(const MainMenuData &d)
 {
     g_mainMenuData = d;
@@ -554,7 +557,10 @@ void ScreenMgr::SetResultMenu(const ResultMenuData &d)
 /* @draft 0x018380 us _ZN9ScreenMgr13SetRaceResultERK14RaceResultData
    WHAT IT DOES: Stores the second block of the result menus' settings.
    HOW: a member by member copy. The words at 32 to 48, 60 to 68 and 72 to 80 are three arrays:
-   within each a word waits for the one before it, while the single words move freely. */
+   within each a word waits for the one before it, while the single words move freely.
+   Remaining difference: all 94 words differ in place (376 bytes against 360). The settings' address
+   base takes s0 here, with a 16 byte frame, where retail keeps it in t9 and has no frame; past
+   that the three arrays' loads and stores come in another order. */
 void ScreenMgr::SetRaceResult(const RaceResultData &d)
 {
     g_raceResultData = d;

@@ -78,7 +78,10 @@ void SetDataDir(const char *dir)
 /* @draft 0x0004a4 us LoadModule
    WHAT IT DOES: Loads and starts one system module from the data folder into the given memory
    partition. It returns the module's id; 0 if the file cannot be opened; or, after undoing
-   whatever had already succeeded, the error code of the load or start that failed. */
+   whatever had already succeeded, the error code of the load or start that failed.
+   Remaining difference: 36 of 73 words differ (288 bytes against 292). Retail copies the module
+   id to its own register (move s0,v0) after the load, before the test; here the id and the
+   result share one register. */
 SceUID LoadModule(const char *name, int partition)
 {
     SceKernelLMOption option;

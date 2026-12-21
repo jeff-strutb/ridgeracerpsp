@@ -262,9 +262,9 @@ CSequenceRaceNet::~CSequenceRaceNet()
    start arguments' grid and the replay), both views' modes, the replay, the race sound, the
    music, the race effects and the camera, and the race sound mode and a 3 second sound fade
    in.
-   Remaining difference: gcse PRE keeps %hi(g_courseDataBase) in a sixth saved register across both
-   lookups (frame 192 vs 208), where retail rebuilds it in each; the course record also shares
-   sp+32 instead of retail's own slot at sp+160 (as in the normal circuit sibling 0x03989c). */
+   Remaining difference: 136 of 238 words differ; the size and the frame (208) are retail's. As in the
+   normal circuit sibling (0x03989c): an address is kept in s5 across the lookups where retail
+   rebuilds it, and &D_27ecd0 is formed in s2 before the store instead of beside it. */
 void CSequenceRaceNet::Start(SeqArgs *a)
 {
     CSequenceBase::Initialize(a);

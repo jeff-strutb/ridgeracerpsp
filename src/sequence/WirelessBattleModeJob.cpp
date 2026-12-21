@@ -1025,7 +1025,7 @@ void EndSession(void)
    Remaining difference: control flow and every call match in order; the callee-saved
    registers are numbered one off from retail (this in s5, retail s4), the racer copy loops
    and the console list constructor are scheduled differently (both car lookups' null
-   branches now match retail). 6412 bytes against 6452.
+   branches now match retail). 6432 bytes against 6452.
    The register shift comes from the racer copy loops (w81): retail computes
    &g_netSession.racers (lui/addiu .bss+0x69000) and the "%s" format address afresh in every
    iteration, while ours has loop.c hoist them out of the loop. Hoisted, they hold a saved
@@ -1608,11 +1608,10 @@ void Sequence::CWirelessBattleModeJob::WirelessState16CloseLobby()
    that finished (by gap to the winner; those that did not finish after them, by distance run)
    and shows the ranking with each player's car and gap. It counts the race, and a win when
    the player's time is the winner's.
-   Remaining difference: identical up to the course lookup (+0x160); from there retail keeps
-   the class in s0 and the course table's high half in s1 (here swapped), copies the chosen
-   course record with lw a1/lw v0 then both stores (here lw v0/lw v1, move a1), and the result
-   message's store order and the sort's inner compare (retail beqzl that assigns the best index
-   in the slot) differ; 1852 bytes against 1868. */
+   Remaining difference: 366 of 467 words differ (1860 bytes against 1868). The instructions line up to the
+   course lookup; from there the course record's copy, the result message's store order and
+   the sort's inner compare differ. A tie for first place counts as a game won, and every game
+   counts as played. */
 void Sequence::CWirelessBattleModeJob::WirelessState17Result()
 {
     int me = g_raceResult.me;
@@ -1733,12 +1732,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState19Idle()
    Otherwise, once the screen has an answer: leaving with 3 or 0 and 2 ends the session and
    goes back to the menu (event 10), 4 enters the race (event 12) and 1 restarts the session as
    host when it is not running.
-   Remaining difference: retail keeps the session's address in s3 and this in s2 (here s4 and
-   s3); in the course pick retail's chosen course record sits at 16(sp) and its copy at 48(sp)
-   (here 0 and 32), and retail stores the two course records through separate lui of
-   g_chosenMusicMenu+16 and +12 where this build forms one base register; 1612 bytes against 1592.
-   PICK_COURSE now stores g_chosenRecordLapTime (lapRecord) before g_chosenRecordTime (courseRecord) as retail; the Find call
-   before it keeps a nop slot where retail has lw a3,8(a0). */
+   Remaining difference: 273 of 406 words differ (1624 bytes against 1592). Retail keeps the session's address in
+   s3 and this in s2 (here s4 and s3), so the saved registers are one off throughout, and the
+   three course lookups are longer here. */
 void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
 {
     if (g_netSession.mode == 1) {

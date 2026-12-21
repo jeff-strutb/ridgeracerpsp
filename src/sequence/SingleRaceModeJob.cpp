@@ -1460,7 +1460,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
    are beaten, and decides the outcome for the event kind: whether the player qualified in a
    tour (and the tour's extra reward), or the series progress. It adds the course length to
    the total distance driven when the race counts, hands the records to the race settings
-   and moves the screen on (to the special page when a tour was completed). */
+   and moves the screen on (to the special page when a tour was completed).
+   Remaining difference: 562 of 645 words differ (2576 bytes against 2580). Retail's frame is 48
+   bytes larger (336 against 288), so some of its course records have slots of their own that
+   are shared here; the offsets of every saved register and local follow from that. */
 void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = g_raceResult.me;
@@ -1602,12 +1605,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
    frees the race data buffer and acts on it: back to the menus (the race kind's mode), to the
    series next race (moving on in the series, or preparing the next race of a time attack and
    its course records) or to retrying the race.
-   Remaining difference: the screen's choice is kept in s0 and the constant 2 in s2 (retail:
-   choice in v1, 2 in s0, shared with g_selectedCourse = 2 and the g_selectedMode switch), which shifts the
-   rest of the allocation; 1288 bytes against 1276. Cases 3 and 4 of the first switch are
-   separate (retail tests them one by one). Cause: in case 2 cse replaces the inner switch's
-   constant 2 with the choice register (known equal on that edge), so the choice lives across
-   operator delete[] in s0; retail uses its constant-2 register there (and for g_selectedCourse = 2). */
+   Remaining difference: 141 of 319 words differ, the first at +0xd0; the size is retail's. The screen's choice
+   is kept in s0 and the constant 2 in s2 (retail: choice in v1, 2 in s0, shared with
+   g_selectedCourse = 2 and the g_selectedMode switch). In case 2 cse replaces the inner
+   switch's constant 2 with the choice register (known equal on that edge), so the choice
+   lives across operator delete[]. At +0x360 the race time record is stored where this build
+   stores the lap record (the two stores come in the other order). */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
     switch (g_screenManager.layer->v10(3)) {
