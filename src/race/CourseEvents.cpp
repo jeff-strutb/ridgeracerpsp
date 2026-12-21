@@ -4,7 +4,7 @@
    distances. */
 
 extern "C" {
-void *f_029a60(void *pack, int i);
+void *PackEntryData(void *pack, int i) __asm__("_ZN8PackFile12GetEntryDataEi");
 }
 
 /* The event file header. Every pointer-like word is an offset from the header. */
@@ -141,7 +141,7 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
             s++;
         s++;
         if (pack)
-            objects[i].data = f_029a60(pack, i);
+            objects[i].data = PackEntryData(pack, i);
         else
             objects[i].data = 0;
         objects[i].loaded = 1;

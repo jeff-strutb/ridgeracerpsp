@@ -59,7 +59,7 @@ struct MapMgr {
 };
 extern MapMgr g_mapManager;
 extern char g_debugText[];
-extern "C" float f_0da324(LightSetup *l, float dir, float n);
+extern "C" float MapEnvFogAt(LightSetup *l, float dir, float n) __asm__("_ZN3Map7CMapEnv5FogAt");
 
 /* A smooth step from 0 at lo to 1 at hi. */
 static inline float Smooth(float x, float lo, float hi)
@@ -514,7 +514,7 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     l->m104 = 0;
     l->m112 = ls->m64;
     l->m76 = PackColour4(&shd);
-    rate = f_0da324(ls, dir, (float)g_mapManager.m12248);
+    rate = MapEnvFogAt(ls, dir, (float)g_mapManager.m12248);
     rest = 1.0f - rate;
     Vec3Scale(&t0, &amb, rest);
     Vec3Scale(&t1, &amb, rate);

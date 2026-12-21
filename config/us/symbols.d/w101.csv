@@ -1,0 +1,7 @@
+addr,name,evidence
+0x240620,g_leafTexture,the record of texture 0xa000003 (Leaf) found by CLeaves::Start (0x035ef0) and selected by CLeaves::Draw (0x0362a8)
+0x240624,g_leafRandom,the leaves' random seed: stepped by CLeaves::Step (0x035ff8) and CLeaves::Throw (0x036600) and zeroed by the object file's static initialiser (0x0367c4)
+0x240628,g_leafQuad,the four corners of the leaf quad filled in by CLeaves::Start (0x035ef0) and drawn by CLeaves::Draw (0x0362a8)
+0x1d1be8,g_leafDrag,the factor CLeaves::Step (0x035ff8) scales a leaf's velocity by each frame
+0x1d1bec,g_leafGravity,what CLeaves::Step (0x035ff8) takes from a leaf's vertical velocity each frame
+0x1d1c08,g_leafGustStrength,the scale of the random vector that becomes a leaf's gust in CLeaves::Step (0x035ff8)

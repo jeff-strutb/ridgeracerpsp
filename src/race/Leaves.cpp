@@ -74,18 +74,18 @@ struct CRand {
     unsigned int seed;
 };
 
-extern float D_1d1be8;
-extern float D_1d1bec;
-extern float D_1d1c08;
-CInfo *D_240620;
-CRand D_240624;
-Vtx D_240628[4];
+extern float g_leafDrag;
+extern float g_leafGravity;
+extern float g_leafGustStrength;
+CInfo *g_leafTexture;
+CRand g_leafRandom;
+Vtx g_leafQuad[4];
 
 /* A random number from 0 to 1. */
 static inline float Rand()
 {
-    D_240624.seed = D_240624.seed * 0x19660d + 0x3c6ef35f;
-    return (int)(D_240624.seed >> 8) * 5.96046448e-08f;
+    g_leafRandom.seed = g_leafRandom.seed * 0x19660d + 0x3c6ef35f;
+    return (int)(g_leafRandom.seed >> 8) * 5.96046448e-08f;
 }
 
 static const float D_1a20ec = 1.5f;
@@ -127,27 +127,27 @@ int CLeaves::Start(int n)
     buf = b;
     size = n;
     head = tail = 0;
-    D_240628[0].x = -63;
-    D_240628[0].y = 0;
-    D_240628[0].z = 0;
-    D_240628[1].x = 63;
-    D_240628[1].y = 0;
-    D_240628[1].z = 0;
-    D_240628[2].x = -63;
-    D_240628[2].y = 0;
-    D_240628[2].z = -127;
-    D_240628[3].x = 63;
-    D_240628[3].y = 0;
-    D_240628[3].z = -127;
-    D_240628[0].u = 0;
-    D_240628[0].v = 0;
-    D_240628[1].u = 128;
-    D_240628[1].v = 0;
-    D_240628[2].u = 0;
-    D_240628[2].v = 128;
-    D_240628[3].u = 128;
-    D_240628[3].v = 128;
-    D_240620 = FindTextureInfo(0xa000003);
+    g_leafQuad[0].x = -63;
+    g_leafQuad[0].y = 0;
+    g_leafQuad[0].z = 0;
+    g_leafQuad[1].x = 63;
+    g_leafQuad[1].y = 0;
+    g_leafQuad[1].z = 0;
+    g_leafQuad[2].x = -63;
+    g_leafQuad[2].y = 0;
+    g_leafQuad[2].z = -127;
+    g_leafQuad[3].x = 63;
+    g_leafQuad[3].y = 0;
+    g_leafQuad[3].z = -127;
+    g_leafQuad[0].u = 0;
+    g_leafQuad[0].v = 0;
+    g_leafQuad[1].u = 128;
+    g_leafQuad[1].v = 0;
+    g_leafQuad[2].u = 0;
+    g_leafQuad[2].v = 128;
+    g_leafQuad[3].u = 128;
+    g_leafQuad[3].v = 128;
+    g_leafTexture = FindTextureInfo(0xa000003);
     return 0;
 }
 
@@ -175,8 +175,8 @@ void CLeaves::Step()
     float gravity;
     float drag;
 
-    drag = D_1d1be8 * 0.25f;
-    gravity = D_1d1bec;
+    drag = g_leafDrag * 0.25f;
+    gravity = g_leafGravity;
 
     for (int i = head; i != tail; i = Next(i)) {
         Leaf *e = &buf[i];
@@ -195,7 +195,7 @@ void CLeaves::Step()
                              "vsub.t C020, C010, C000\n\tsv.q C020, %0" VFPU_END
                              : "=m"(r) : "m"(D_1a20ec) : "memory");
             if (1.0f <= e->t) {
-                Vec3Scale(&e->gust, &r, D_1d1c08);
+                Vec3Scale(&e->gust, &r, g_leafGustStrength);
                 e->t = 0;
                 e->dt = Rand() * 0.1f;
                 e->gust.y *= 0.7f;
@@ -206,7 +206,7 @@ void CLeaves::Step()
                 e->t += e->dt;
             }
             e->vel.y -= gravity;
-            Vec3Scale(&e->vel, &e->vel, D_1d1be8 + r.x * drag);
+            Vec3Scale(&e->vel, &e->vel, g_leafDrag + r.x * drag);
             Vec3Add(&e->pos, &e->pos, &e->vel);
             e->rx.a += 0.147259027f;
             WrapAngle(&e->rx);
@@ -230,7 +230,7 @@ void CLeaves::Step()
    create 532's pseudo first) wrecks the function (size 848); not the source. */
 unsigned int *CLeaves::Draw(unsigned int *p)
 {
-    p = WriteTextureSelect(D_240620, p);
+    p = WriteTextureSelect(g_leafTexture, p);
     PushTransform();
     *p++ = 0x1d000000;
     *p++ = 0x21000001;
@@ -239,7 +239,7 @@ unsigned int *CLeaves::Draw(unsigned int *p)
     *p++ = 0x1e000001;
     *p++ = 0x17000000;
     *p++ = 0x12000081;
-    *p++ = (((unsigned int)D_240628 >> 24) & 0xf) << 16 | 0x10000000;
+    *p++ = (((unsigned int)g_leafQuad >> 24) & 0xf) << 16 | 0x10000000;
     *p++ = 0x580000ff;
     for (int i = head; i != tail; i = Next(i)) {
         Leaf *e = &buf[i];
@@ -267,7 +267,7 @@ unsigned int *CLeaves::Draw(unsigned int *p)
             *p++ = ((m.m[13] >> 8) & 0xffffff) | 0x3b000000;
             *p++ = ((m.m[14] >> 8) & 0xffffff) | 0x3b000000;
             *p++ = e->color | 0x55000000;
-            *p++ = ((int)D_240628 & 0xffffff) | 0x01000000;
+            *p++ = ((int)g_leafQuad & 0xffffff) | 0x01000000;
             *p++ = 0x04040004;
         }
     }
