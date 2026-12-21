@@ -41,15 +41,17 @@ inline Pair::Pair(const Slot &s)
     b = s.b;
 }
 
-/* A row of a table as the lookups pass it on. */
+namespace DB { struct CDataBase; }
+typedef DB::CDataBase CTable;
+
+/* A row of a table as the lookups pass it on (the course rows). */
 struct RowRef {
     int a;
     int b;
+    inline void Set(CTable &t, const char *name);
 };
 
-/* A row of a table named by its interned name. */
-namespace DB { struct CDataBase; }
-typedef DB::CDataBase CTable;
+/* A row of a table named by its interned name (the race sequence rows). */
 
 struct Name {
     int a;
@@ -130,6 +132,14 @@ inline void Name::Set(CTable &t, const char *name)
         a = 0;
 }
 
+inline void RowRef::Set(CTable &t, const char *name)
+{
+    if (name)
+        a = (int)t.Lookup(name, 0, t.rowNames, t.nRows);
+    else
+        a = 0;
+}
+
 /* The part of the sequence manager the setup writes. */
 class CSequence {
 public:
@@ -142,11 +152,13 @@ public:
     int m320;
 
     void SetSequenceNumber(int v);
-    void SetCourse(Pair p);
     void SetRival(int i, Pair p);
     void SetPlayerCar(int i, Pair p);
     void ResetSequence();
 };
+
+/* Hands the sequence manager the course the race runs on (CSequence::SetCourse). */
+extern "C" void _ZN9CSequence9SetCourseE4Pair(CSequence *, RowRef course);
 
 /* The two players' cars; their setup code is in the next object file. */
 struct Cars {
@@ -303,9 +315,9 @@ extern "C" {
 int BgmIsPackmanRace(void *);
 int RaceMusicMenuForCourse(void *, int);
 void MapManager6Delete(void *);
+void _ZN7RacePSP9CInfoBase10CreateInfoEv(const Name &seq);
 void _ZN7RacePSP9CInfoBase10DeleteInfoEv(void);
 }
-void f_038780(const Name &seq);
 extern char g_bgm[];
 extern char g_mapManager[];
 extern int g_raceMusicMenu;
@@ -414,16 +426,16 @@ void _ZN20CStartingGridManagerD1Ev(void *);
 }
 
 /* A player's name entry of the wireless link (made and destroyed by the link code). */
-struct NetName {
+struct CStartingGridManager {
     int m0[6];
     unsigned char m24;
-    NetName() { _ZN20CStartingGridManagerC1Ev(this); }
-    ~NetName() { _ZN20CStartingGridManagerD1Ev(this); }
-    void f_083af4(int n);
-    void f_083bd4(int id);
-    void f_083c18();
+    CStartingGridManager() { _ZN20CStartingGridManagerC1Ev(this); }
+    ~CStartingGridManager() { _ZN20CStartingGridManagerD1Ev(this); }
+    void BeginEntry(int n);
+    void TakeEntry(int id);
+    void DealPositions();
 };
-extern NetName g_startingGrid;
+extern CStartingGridManager g_startingGrid;
 
 /* A counter of the link, cleared at program start. */
 struct LinkCount {
@@ -451,7 +463,7 @@ struct RaceCars {
 
     void Clear();
     void f_03fe80(const int &mode, const Name &seq, int c1, int c2);
-    void f_0408b8(NetName n);
+    void f_0408b8(CStartingGridManager n);
 };
 extern RaceCars g_raceRivals;
 
@@ -468,28 +480,29 @@ struct LinkEntry {
 };
 
 /* The wireless link. */
-struct Link {
+struct CNetSession {
     int m0;
     int m4;
     char m8[85];
-    signed char m93;
+    signed char memberState; /* this console's state: 6 started, 5 stopped */
     char m94[74];
     LinkEntry entry[8];
-    int f_086324();
-    int f_0859b4();
-    void f_086b40();
-    void f_086cb4();
+    int MemberState() { return memberState; }
+    int IsUp();
+    int CountMembers();
+    void AnnounceMemberState();
+    void AnnounceSessionStatus();
 };
-extern Link g_netSession;
+extern CNetSession g_netSession;
 
 /* The message queue of the wireless link. */
-struct LinkQueue {
-    void f_0840f4(NetName *n);
-    int f_084150(NetName *n);
+struct CNetRacePacket {
+    void SendStartingGrid(CStartingGridManager *n);
+    int TakeStartingGrid(CStartingGridManager *n);
 };
-extern LinkQueue D_241804;
-extern int D_1d164c;
-extern unsigned char D_22fdb8;
+extern CNetRacePacket g_netRacePacket;
+extern int g_startingGridDue;
+extern unsigned char g_startingGridSteps;
 
 extern int g_chosenMusicMenu;
 extern int g_chosenSeed;
@@ -513,7 +526,7 @@ int GetLightColourPacked(int);
 RaceSetup g_raceSetup;
 GhostData g_playerInputRecord;
 GhostData g_ghostInputRecord;
-NetName g_startingGrid;
+CStartingGridManager g_startingGrid;
 LinkCount g_startingGridCount;
 
 /* @implements 0x014950 us ClearSecondCarAndGhosts
@@ -541,10 +554,10 @@ int IsGhostMode()
     return g_raceResult == 2 || g_raceResult == 6;
 }
 
-/* @implements 0x014a08 us GetGhostValue
+/* @implements 0x014a08 us IsRaceRunning
    WHAT IT DOES: Tells whether the race is running (the race information's flag), 0 when
-   there is no race information. The name is the one its callers use. */
-int GetGhostValue()
+   there is no race information. */
+int IsRaceRunning()
 {
     RaceJob *g = g_raceSequence->info;
     if (g)
@@ -552,10 +565,10 @@ int GetGhostValue()
     return 0;
 }
 
-/* @implements 0x014a28 us TakeGhostPending
+/* @implements 0x014a28 us TakeStartEvent
    WHAT IT DOES: Takes the race information's pending start event (clearing it), 0 when there
-   is no race information. The name is the one its callers use. */
-int TakeGhostPending()
+   is no race information. */
+int TakeStartEvent()
 {
     RaceJob *g = g_raceSequence->info;
     int r = 0;
@@ -626,13 +639,10 @@ static inline void Lookup2(Name &out, RowRef n)
     out.Set(g_courseDataBase, (const char *)n.a);
 }
 
-/* The same as a value pair, the form the sequence manager takes a course in. */
-static inline void Lookup2(Pair &out, RowRef n)
+/* The same in the form the sequence manager takes a course in. */
+static inline void Lookup2(RowRef &out, RowRef n)
 {
-    if (n.a)
-        out.a = (int)g_courseDataBase.Lookup((const char *)n.a, 0, g_courseDataBase.rowNames, g_courseDataBase.nRows);
-    else
-        out.a = 0;
+    out.Set(g_courseDataBase, (const char *)n.a);
 }
 
 /* @implements 0x014cf8 us SelectTourRace
@@ -777,14 +787,20 @@ void BuildRaceSetup()
     memcpy(g_cellValue, rec, s_cellSize[1]);
     if (!IsMode(2)) {
         for (i = 1; i < 2; i++) {
-            g_sequence.SetPlayerCar(i, Pair(0));
-            g_raceSetup.car.e[i] = Pair(0);
+            Pair none;
+            none.a = 0;
+            g_sequence.SetPlayerCar(i, none);
+            none.a = 0;
+            g_raceSetup.car.e[i] = none;
             g_raceSetup.ClearPlayer(i);
         }
     }
     for (i = 0; i < 13; i++) {
-        g_sequence.SetRival(i, Pair(0));
-        g_raceSetup.rival[i] = Pair(0);
+        Pair none;
+        none.a = 0;
+        g_sequence.SetRival(i, none);
+        none.a = 0;
+        g_raceSetup.rival[i] = none;
         g_raceSetup.rivalId[i] = -1;
         g_raceSetup.rivalBodyColour[i] = -1;
         g_raceSetup.rivalLightColour[i] = -1;
@@ -794,8 +810,8 @@ void BuildRaceSetup()
     g_raceSetup.m640 = D_1d1640;
     g_raceSetup.m644 = D_1d1644;
     g_raceSetup.m648 = D_1d1648;
-    int size = s_cellSize[1];
     rec = g_raceDataBase.Get("Laps", (const char *)seq.a, 0);
+    int size = s_cellSize[1];
     memcpy(g_cellValue, rec, size);
     g_raceSetup.laps = g_cellValue[0];
     rec = g_raceDataBase.Get("CCar_Level", (const char *)seq.a, 0);
@@ -810,7 +826,13 @@ void BuildRaceSetup()
             if (num == g_cellValue[0])
                 break;
         }
-        g_raceSetup.car.e[i] = g_carDataBase.Find(g_carDataBase.Row(k));
+        const char *name = g_carDataBase.Row(k);
+        Pair car;
+        if (name)
+            car.a = (int)g_carDataBase.Lookup(name, 0, g_carDataBase.rowNames, g_carDataBase.nRows);
+        else
+            car.a = 0;
+        g_raceSetup.car.e[i] = car;
         if (g_chosenEmblem[i] < 0) {
             g_raceSetup.bodyColour[i] = -1;
             g_raceSetup.lightColour[i] = -1;
@@ -865,27 +887,37 @@ void BuildWirelessRaceSetup()
     int i;
     int k;
     int n;
+    int size;
 
     Name seq = g_raceDataBase.Find((const char *)g_raceSetup.seq.a);
     int mode = g_raceSetup.rivalSeed;
     void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
-    memcpy(g_cellValue, rec, s_cellSize[1]);
+    size = s_cellSize[1];
+    memcpy(g_cellValue, rec, size);
     if (IsMode(3))
         g_raceRivals.f_0408b8(g_startingGrid);
     else
         g_raceRivals.f_03fe80(mode, seq, g_raceSetup.bodyColour[0], g_raceSetup.lightColour[0]);
     n = g_raceRivals.count;
-    if (g_netSession.f_086324() != 0)
-        n = g_netSession.f_0859b4() - 1;
-    for (i = 0, k = 0; i < n; i++, k = i) {
-        if (g_raceRivals.count > 0)
+    if (g_netSession.IsUp() != 0)
+        n = g_netSession.CountMembers() - 1;
+    for (i = 0, k = 0; i < n; k = ++i) {
+        if (g_raceRivals.count > 0) {
             g_raceSetup.rival[k] = g_raceRivals.Car(k);
-        else
-            g_raceSetup.rival[i] = g_carDataBase.Find("fiera_0_s");
+        } else {
+            const char *name = "fiera_0_s";
+            Pair car;
+            if (name)
+                car.a = (int)g_carDataBase.Lookup(name, 0, g_carDataBase.rowNames, g_carDataBase.nRows);
+            else
+                car.a = 0;
+            g_raceSetup.rival[i] = car;
+        }
         g_raceSetup.rivalId[i] = g_raceRivals.m228[i];
         g_raceSetup.rivalNameIndex[i] = g_raceRivals.m280[i];
         rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
+        size = s_cellSize[1];
+        memcpy(g_cellValue, rec, size);
         if (IsMode(3))
             strcpy(g_raceSetup.name[i + 1], g_raceRivals.names[i]);
         g_raceSetup.rivalBodyColour[i] = g_raceRivals.m124[i];
@@ -895,18 +927,20 @@ void BuildWirelessRaceSetup()
     g_raceSetup.playerNameIndex[0] = g_raceRivals.m336;
     g_raceSetup.playerId[0] = g_raceRivals.m332;
     rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
-    memcpy(g_cellValue, rec, s_cellSize[1]);
+    size = s_cellSize[1];
+    memcpy(g_cellValue, rec, size);
     if (IsMode(3)) {
         strcpy(g_raceSetup.name[0], g_raceRivals.name);
-        g_raceSetup.bodyColour[0] = Colour565(g_netSession.entry[0].colours);
-        g_raceSetup.lightColour[0] = Colour555(g_netSession.entry[0].colours);
+        unsigned int colours = g_netSession.entry[0].colours;
+        g_raceSetup.bodyColour[0] = Colour565(colours);
+        g_raceSetup.lightColour[0] = Colour555(colours);
     }
     void *num = g_raceDataBase.Get("CourseNumber", (const char *)seq.a, 0);
-    Pair course;
+    RowRef course;
     Lookup2(course, g_courseDataBase.FindRow((const char *)num));
-    g_sequence.SetCourse(course);
-    Pair cur = g_raceSetup.seq;
-    g_sequence.course = cur;
+    _ZN9CSequence9SetCourseE4Pair(&g_sequence, course);
+    Name cur = g_raceSetup.seq;
+    g_sequence.course.Set(cur);
     g_sequence.m320 = g_raceSetup.carLevel;
     g_sequence.SetSequenceNumber(8);
     g_sequence.SetPlayerCar(0, g_raceSetup.car.e[0]);
@@ -914,15 +948,15 @@ void BuildWirelessRaceSetup()
 }
 
 /* Tells whether every other player taking part is ready (state 6). */
-static inline bool AllReady(LinkEntry *e)
+static inline int AllReady(LinkEntry *e)
 {
     int i;
 
     for (i = 1; i < 8; i++) {
-        if (e[i].used) {
-            if (e[i].state != 6)
-                return 0;
-        }
+        if (!e[i].used)
+            continue;
+        if (e[i].state != 6)
+            return 0;
     }
     return 1;
 }
@@ -943,33 +977,33 @@ extern "C" int WaitLinkPlayers()
     int busy = g_netSession.m4;
     LinkEntry *e = g_netSession.entry;
 
-    if (busy == 0 && D_1d164c) {
-        g_startingGrid.f_083af4(8);
+    if (busy == 0 && g_startingGridDue) {
+        g_startingGrid.BeginEntry(8);
         for (i = 0; i < 8; i++) {
             if (e[i].used)
-                g_startingGrid.f_083bd4(e[i].id);
+                g_startingGrid.TakeEntry(e[i].id);
         }
-        g_startingGrid.f_083c18();
-        D_1d164c = 0;
+        g_startingGrid.DealPositions();
+        g_startingGridDue = 0;
     }
-    if (g_netSession.m93 != 6 && g_netSession.m4 == 0) {
+    if (g_netSession.MemberState() != 6 && g_netSession.m4 == 0) {
         if (AllReady(e)) {
-            g_netSession.m93 = 6;
-            g_netSession.f_086cb4();
+            g_netSession.memberState = 6;
+            g_netSession.AnnounceSessionStatus();
             return 0;
         }
-        if ((D_22fdb8 & 0xf) == 0)
-            D_241804.f_0840f4(&g_startingGrid);
-        D_22fdb8++;
+        if ((g_startingGridSteps & 0xf) == 0)
+            g_netRacePacket.SendStartingGrid(&g_startingGrid);
+        g_startingGridSteps++;
         return 0;
     }
-    if (g_netSession.m93 != 6 && g_netSession.m93 != 5 && g_netSession.m4 == 1) {
-        if (D_241804.f_084150(&g_startingGrid) != -1)
+    if (g_netSession.MemberState() != 6 && g_netSession.MemberState() != 5 && g_netSession.m4 == 1) {
+        if (g_netRacePacket.TakeStartingGrid(&g_startingGrid) != -1)
             g_netSession.entry[0].state = 6;
-        g_netSession.f_086b40();
+        g_netSession.AnnounceMemberState();
         return 0;
     }
-    D_1d164c = 1;
+    g_startingGridDue = 1;
     return 1;
 }
 
@@ -1011,7 +1045,7 @@ void StartRaceRules()
             g_raceMusicMenu = RaceMusicMenuForCourse(v, g_cellValue[0]);
         }
     }
-    f_038780(seq);
+    _ZN7RacePSP9CInfoBase10CreateInfoEv(seq);
     void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
     memcpy(g_cellValue, rec, s_cellSize[1]);
     g_raceSequence = CRaceRule::CreateSequence(g_cellValue[0]);
@@ -1082,10 +1116,10 @@ void EndRaceKeepResults()
     }
 }
 
-/* @implements 0x016220 us f_016220
+/* @implements 0x016220 us _Z7EndRacev
    WHAT IT DOES: Ends the race: stops the effects, deletes the rules object and frees the race
    resources. */
-void f_016220()
+void EndRace()
 {
     StopRaceEffects();
     if (g_raceSequence)
@@ -1452,11 +1486,11 @@ void BuildWirelessSequenceView()
     void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq2.a, 0);
     memcpy(g_cellValue, rec, s_cellSize[1]);
     void *num = g_raceDataBase.Get("CourseNumber", (const char *)seq2.a, 0);
-    Name course;
+    RowRef course;
     Lookup2(course, g_courseDataBase.FindRow((const char *)num));
-    g_sequence.SetCourse(course);
-    Pair cur = g_raceSetup.seq;
-    g_sequence.course = cur;
+    _ZN9CSequence9SetCourseE4Pair(&g_sequence, course);
+    Name cur = g_raceSetup.seq;
+    g_sequence.course.Set(cur);
     g_sequence.m320 = g_raceSetup.carLevel;
     g_sequence.SetSequenceNumber(8);
     g_sequence.SetPlayerCar(0, g_raceSetup.car.e[0]);
@@ -1559,10 +1593,10 @@ done:
     return status;
 }
 
-/* @implements 0x017788 us SetRivalRecord
-   WHAT IT DOES: Sets the rival record of the setup from the table of records for the given
-   course (1 based), when the course has one. */
-void SetRivalRecord(int course)
+/* @implements 0x017788 us SetReplayEndFrame
+   WHAT IT DOES: Sets the frame the setup's replay ends at from the table of end frames for the
+   given course (1 based), when the course has one. */
+void SetReplayEndFrame(int course)
 {
     int v = s_courseEndFrame[course - 1];
     if (v > 0)

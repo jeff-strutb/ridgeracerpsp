@@ -10,3 +10,6 @@ addr,name,evidence
 0x0941c8,RadioInterfaceSetupCourse,"src/sound/RadioInterface.cpp: CInterface::SetupCourse(const char *), plain C name for callers that pass g_radioInterface as the first argument"
 0x0eaca0,StartRaceSequence,"src/sequence/RaceCommon.cpp doc: starts a race sequence (car records, fade, race texture); the counterpart of EndRaceSequence"
 0x27ecd0,g_sequenceCourse,"the race sequences Start store here the course row found by the sequence's CourseNumber cell (0x03992c, 0x03dee8, 0x041620)"
+0x241804,g_netRacePacket,"the object CNetRacePacket::SendStartingGrid (0x0840f4) and TakeStartingGrid (0x084150) are called on in WaitLinkPlayers"
+0x1d164c,g_startingGridDue,"WaitLinkPlayers (0x015ce4): while set, the next idle step builds the starting grid and clears it; set again when the wait is over"
+0x22fdb8,g_startingGridSteps,"WaitLinkPlayers (0x015ce4): counts the waiting steps; the grid is sent on every 16th"
