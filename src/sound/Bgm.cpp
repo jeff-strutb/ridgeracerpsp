@@ -162,7 +162,7 @@ void CBgm::SetupCourse(Pair course)
 {
     if (course.a) {
         char *f = g_courseDataBase.Get("Bgm", course.a, 0, 0);
-        memcpy(g_cellValue, f, g_raceCellSize);
+        memcpy(g_cellValue, f, s_cellSize[1]);
         int bgm = g_cellValue[0];
         courseMenuNo = bgm;
         SoundDebugPrint("Stream CBgm: Setup: Course BGM:%d\n", bgm);

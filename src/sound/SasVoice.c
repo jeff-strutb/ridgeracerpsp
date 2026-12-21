@@ -789,7 +789,7 @@ int StartTone(unsigned short bank, unsigned short idx, short a, short b, SoundRe
     }
 }
 
-/* @implements 0x110364 us SoundRandom
+/* @implements 0x110364 us NuSoundRandom
    WHAT IT DOES: The sound code's random number generator: a linear congruential step,
    returning 15 bits. */
 unsigned int NuSoundRandom(void)
