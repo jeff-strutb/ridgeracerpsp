@@ -164,9 +164,12 @@ void CLeaves::Free()
    than 600 frames is retired (and its thrower's count lowered). Otherwise it is pushed by its
    gust (a new random gust starts when the old one has passed), falls under gravity, slows
    down by a slightly random drag, moves, and spins.
-   The random gust length is drawn before the gust is flattened, which settles the order of
-   the constants. Remaining difference: 692 bytes against 688, 59 words; retail places the age
-   test with the live path at the end, after the retire path. */
+   HOW: the random gust length is drawn before the gust is flattened, which settles the order
+   of the constants. The retire path stands inside the ground test and the age test, on the
+   live path, jumps back to it: nothing predicts the ground test, so the retire path stays
+   behind it and the live path goes to the end.
+   WAITS: no
+   entry: this; exit: nothing */
 void CLeaves::Step()
 {
     float gravity;
@@ -178,14 +181,15 @@ void CLeaves::Step()
     for (int i = head; i != tail; i = Next(i)) {
         Leaf *e = &buf[i];
         e->age++;
-        if (e->pos.y <= e->ground + 1.0f || e->age > 600) {
+        if (e->pos.y <= e->ground + 1.0f) {
+        retire:
             if (i == head)
                 head = Next(i);
             if (e->count)
                 (*e->count)--;
-            continue;
-        }
-        {
+        } else {
+            if (e->age > 600)
+                goto retire;
             Vec4 r;
             __asm__ volatile(VFPU_BEGIN "vrndf1.t C010\n\tlv.s S000, %1\n\t.word 0xdd0000c0\n\t"
                              "vsub.t C020, C010, C000\n\tsv.q C020, %0" VFPU_END
