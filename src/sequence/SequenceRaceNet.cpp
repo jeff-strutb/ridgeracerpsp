@@ -278,7 +278,7 @@ CSequenceRaceNet::~CSequenceRaceNet()
 /* @implements 0x041564 us _ZN7RacePSP16CSequenceRaceNetD0Ev
    WHAT IT DOES: the deleting destructor. */
 
-/* @draft 0x04159c us _ZN7RacePSP16CSequenceRaceNet5StartEP7SeqArgs
+/* @implements 0x04159c us _ZN7RacePSP16CSequenceRaceNet5StartEP7SeqArgs
    WHAT IT DOES: Starts the wireless race: the base start, then state 2, the course's record,
    the cars (with a new random seed), the wireless race information (with another seed, the
    start arguments' grid and the replay), both views' modes, the replay, the race sound, the

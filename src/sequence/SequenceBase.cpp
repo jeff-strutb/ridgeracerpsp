@@ -190,22 +190,14 @@ struct View {
         zNear = nearest;
         zFar = farthest;
     }
-    /* Sets the picture: its shape, depth range, size and centre on the screen. */
-    void SetPicture(float ratio, float nearest, float farthest, int w, int h)
+    void SetScreen(int w, int h)
     {
-        float halfW = w * 0.5f;
-        float halfH = h * 0.5f;
-        zNear = nearest;
-        zFar = farthest;
-        m528 = 1400.0f;
-        m532 = 1400.0f;
-        aspect = ratio;
-        m512 = 2048;
-        m516 = 2048;
         width = count * w;
         height = h;
-        cx = halfW;
-        cy = halfH;
+        m512 = 2048;
+        m516 = 2048;
+        cx = w * 0.5f;
+        cy = h * 0.5f;
     }
     View()
     {
@@ -214,7 +206,11 @@ struct View {
         m4 = 0;
         m8 = 0;
         SetFov(60.0f * 3.14159f / 180.0f);
-        SetPicture(480.0f / 272.0f, 300.0f, 2000000.0f, 480, 272);
+        aspect = 480.0f / 272.0f;
+        SetRange(300.0f, 2000000.0f);
+        m528 = 1400.0f;
+        m532 = 1400.0f;
+        SetScreen(480, 272);
         SetFov(60.0f * 3.14159f / 180.0f);
         SetRange(300.0f, 3000000.0f);
         SetFov(60.0f * 3.14159f / 180.0f);

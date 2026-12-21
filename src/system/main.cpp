@@ -79,9 +79,10 @@ void SetDataDir(const char *dir)
    WHAT IT DOES: Loads and starts one system module from the data folder into the given memory
    partition. It returns the module's id; 0 if the file cannot be opened; or, after undoing
    whatever had already succeeded, the error code of the load or start that failed.
-   Remaining difference: 36 of 73 words differ (288 bytes against 292). Retail copies the module
-   id to its own register (move s0,v0) after the load, before the test; here the id and the
-   result share one register. */
+   Remaining difference: 36 of 73 words differ (288 bytes against 292). Retail moves the
+   file id into a0 before it tests StartModule's result and fills the branch slot with that
+   move; here the slot takes the copy of the result, so the close call's slot takes the file
+   id. */
 SceUID LoadModule(const char *name, int partition)
 {
     SceKernelLMOption option;

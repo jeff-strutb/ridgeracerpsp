@@ -1467,9 +1467,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
    tour (and the tour's extra reward), or the series progress. It adds the course length to
    the total distance driven when the race counts, hands the records to the race settings
    and moves the screen on (to the special page when a tour was completed).
-   Remaining difference: 562 of 645 words differ (2576 bytes against 2580). Retail's frame is 48
-   bytes larger (336 against 288), so some of its course records have slots of their own that
-   are shared here; the offsets of every saved register and local follow from that. */
+   Remaining difference: 520 of 645 words differ (2564 bytes against 2580). Up to the course
+   lookup it matches; then the course row copied for CourseIndex: retail loads its name
+   straight into a1 and stores the copy before the table's fields are read, this build loads
+   it into v0 and moves it to a1 late. SequenceIs reads the cell size after its Get, where
+   retail keeps it in s2 across both calls and takes the race record's address again before
+   each. */
 void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = g_raceResult.me;
@@ -1625,8 +1628,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
    stores the lap record (the two stores come in the other order). */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
-    int choice = g_screenManager.layer->v10(3);
-    switch (choice) {
+    switch (g_screenManager.layer->v10(3)) {
     case 1:
         queue.push(16);
         break;
@@ -1645,8 +1647,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 
     ScreenReq req;
     g_screenManager.layer->v3(&req, 0);
-    choice = req.m12;
-    switch ((unsigned int)choice) {
+    switch (req.m12) {
     case 1:
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
@@ -1669,12 +1670,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         g_chosenMusicMenu = -1;
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
-        char *f = g_carDataBase.Field("Class", carRow.rec);
-        memcpy(g_cellValue, f, s_cellSizeByte);
+        memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
         int cls = g_cellValue[0] - 1;
         Rec crs = ChosenCourse(D_1dd7c4);
-        int index = CourseIndex(crs);
-        int k = cls * 24 + index;
+        int k = cls * 24 + CourseIndex(crs);
         if (m15788)
             k += 168;
         g_chosenRecordLapTime = recordLapTime[k];
@@ -1693,21 +1692,22 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     case 2: {
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
-        choice = g_selectedMode;
-        switch (choice) {
+        int mode;
+        switch (g_selectedMode) {
         case 2:
-            choice = 4;
+            mode = 4;
             break;
         case 1:
-            choice = 5;
+            mode = 5;
             break;
         case 3:
+            mode = 3;
             break;
         default:
-            choice = 4;
+            mode = 4;
             break;
         }
-        g_selectedCourse = choice;
+        g_selectedCourse = mode;
         if (customTour && !customTourDone)
             tour = 1;
         queue.push(9);

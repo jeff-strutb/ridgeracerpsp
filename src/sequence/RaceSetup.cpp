@@ -787,20 +787,14 @@ void BuildRaceSetup()
     memcpy(g_cellValue, rec, s_cellSize[1]);
     if (!IsMode(2)) {
         for (i = 1; i < 2; i++) {
-            Pair none;
-            none.a = 0;
-            g_sequence.SetPlayerCar(i, none);
-            none.a = 0;
-            g_raceSetup.car.e[i] = none;
+            g_sequence.SetPlayerCar(i, Pair(0));
+            g_raceSetup.car.e[i] = Pair(0);
             g_raceSetup.ClearPlayer(i);
         }
     }
     for (i = 0; i < 13; i++) {
-        Pair none;
-        none.a = 0;
-        g_sequence.SetRival(i, none);
-        none.a = 0;
-        g_raceSetup.rival[i] = none;
+        g_sequence.SetRival(i, Pair(0));
+        g_raceSetup.rival[i] = Pair(0);
         g_raceSetup.rivalId[i] = -1;
         g_raceSetup.rivalBodyColour[i] = -1;
         g_raceSetup.rivalLightColour[i] = -1;
@@ -810,8 +804,8 @@ void BuildRaceSetup()
     g_raceSetup.m640 = D_1d1640;
     g_raceSetup.m644 = D_1d1644;
     g_raceSetup.m648 = D_1d1648;
-    rec = g_raceDataBase.Get("Laps", (const char *)seq.a, 0);
     int size = s_cellSize[1];
+    rec = g_raceDataBase.Get("Laps", (const char *)seq.a, 0);
     memcpy(g_cellValue, rec, size);
     g_raceSetup.laps = g_cellValue[0];
     rec = g_raceDataBase.Get("CCar_Level", (const char *)seq.a, 0);
@@ -826,13 +820,7 @@ void BuildRaceSetup()
             if (num == g_cellValue[0])
                 break;
         }
-        const char *name = g_carDataBase.Row(k);
-        Pair car;
-        if (name)
-            car.a = (int)g_carDataBase.Lookup(name, 0, g_carDataBase.rowNames, g_carDataBase.nRows);
-        else
-            car.a = 0;
-        g_raceSetup.car.e[i] = car;
+        g_raceSetup.car.e[i] = g_carDataBase.Find(g_carDataBase.Row(k));
         if (g_chosenEmblem[i] < 0) {
             g_raceSetup.bodyColour[i] = -1;
             g_raceSetup.lightColour[i] = -1;
@@ -878,10 +866,10 @@ static inline int Colour555(unsigned int c)
    the session becomes a rival (with its car, colours and options, and in link races its
    name), the local player's own car, colours and name are taken from the link, and the
    sequence manager is given the course, the sequence and the player's car.
-   Remaining difference: 274 of 389 words differ (1556 bytes against 1552). The rival loop now has retail's
-   second copy of the counter and its (base + 8k) + 20 addressing; the frame is 16 bytes
-   larger (208 against 192), which moves every saved slot, and the prologue tests the
-   sequence's row earlier. */
+   Remaining difference: 258 of 388 words differ (1544 bytes against 1552). After Get the
+   cell size's address goes to v0 and the result is moved to a1 first (retail: size address
+   in v1, then the move); the rival loop's (i + 1) copy is folded away here, where retail
+   keeps it in v0 for the test; the local player's colour words are packed in another order. */
 void BuildWirelessRaceSetup()
 {
     int i;
@@ -948,15 +936,15 @@ void BuildWirelessRaceSetup()
 }
 
 /* Tells whether every other player taking part is ready (state 6). */
-static inline int AllReady(LinkEntry *e)
+static inline bool AllReady(LinkEntry *e)
 {
     int i;
 
     for (i = 1; i < 8; i++) {
-        if (!e[i].used)
-            continue;
-        if (e[i].state != 6)
-            return 0;
+        if (e[i].used) {
+            if (e[i].state != 6)
+                return 0;
+        }
     }
     return 1;
 }
@@ -986,7 +974,7 @@ extern "C" int WaitLinkPlayers()
         g_startingGrid.DealPositions();
         g_startingGridDue = 0;
     }
-    if (g_netSession.MemberState() != 6 && g_netSession.m4 == 0) {
+    if (g_netSession.memberState != 6 && g_netSession.m4 == 0) {
         if (AllReady(e)) {
             g_netSession.memberState = 6;
             g_netSession.AnnounceSessionStatus();
@@ -997,7 +985,7 @@ extern "C" int WaitLinkPlayers()
         g_startingGridSteps++;
         return 0;
     }
-    if (g_netSession.MemberState() != 6 && g_netSession.MemberState() != 5 && g_netSession.m4 == 1) {
+    if (g_netSession.memberState != 6 && g_netSession.memberState != 5 && g_netSession.m4 == 1) {
         if (g_netRacePacket.TakeStartingGrid(&g_startingGrid) != -1)
             g_netSession.entry[0].state = 6;
         g_netSession.AnnounceMemberState();
@@ -1206,9 +1194,10 @@ static inline int NextByte(GhostData *g, int i)
    recorded one first), storing the stream position after each ghost. It returns 0, or a
    negative code for the part that did not fit. At the end, a two player race whose setup has
    a ghost choice gets its players swapped back.
-   Remaining difference: register allocation and scheduling throughout (the packer's stream
-   object, the block pointers and the loop counters land in other registers); the control flow
-   and calls are the same (1828 against 2016 bytes). */
+   Remaining difference: 369 of 504 words differ, same size. All calls and stores match in
+   order. Two causes: the status and the size pointer take s5 and s6 (retail s6 and s4), and
+   the two car row loops' bodies are placed after the function's end (the name test is
+   predicted false), where retail keeps them in the loops. */
 int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
 {
     int status = 0;
@@ -1391,9 +1380,10 @@ done:
    record, turns its table rows back into names (the sequence, the cars and the rivals), checks
    that the sequence is the one saved, and unpacks the two ghost records. Returns 0, or a
    negative code for the part that was missing or wrong.
-   Remaining difference: 250 of 299 words differ (1176 bytes against 1196). The frame is 16 bytes larger (3200
-   against 3184) and the status and the stream take s4 and s3 (retail s3 and s2), which moves
-   every saved register up by one; the stream's first stores are ordered differently. */
+   Remaining difference: 165 of 301 words differ (1204 bytes against 1196). As in
+   SaveRaceSetupAndGhosts the car row loops' bodies are placed out of line, where retail has
+   them in the loops; the unpack loop increments its counter and its pointer the other way
+   round. */
 int LoadSetup(unsigned char *data, unsigned int total)
 {
     int status = 0;
@@ -1519,10 +1509,9 @@ void PrepareReplay()
    WHAT IT DOES: Builds the sequence manager's view of a wireless race from the setup: sends the
    setup's choices to the session, gives every player's car as a rival slot, and sets the
    course, the sequence and both players' cars.
-   Remaining difference: the rival loop and frame now match (slot passed as *(Pair *)&rival[i],
-   a plain copy). Retail passes &course (sp+48) to SetCourse directly and keeps the SetCourse..
-   SetSequenceNumber stores in its order; here course is copied to the sp+16 argument slot first (its
-   Name -> Pair conversion), 75 of 158 words. */
+   Remaining difference: 6 of 153 words differ, all scheduling: `move a0,s0` is issued one
+   slot early before the first Find, and the setup's three words (+0, +4, +16) for
+   SetSequenceNumber are loaded and stored in another order. */
 void BuildWirelessSequenceView()
 {
     int i;
@@ -1556,10 +1545,9 @@ void BuildWirelessSequenceView()
    ghost record into the second ghost, and copies the first player's car, options, colours and
    record times of the saved race into the second player of the current setup. Returns 0 or a
    negative code.
-   Remaining difference: 217 of 287 words differ (1136 bytes against 1148). The frame now has retail's size
-   (3872). The status takes s5 (retail s4), and retail keeps the constant 4 of the read checks
-   in s1 and sets the status in the branch's delay slot, where this build compares against
-   another register and branches to the store. */
+   Remaining difference: 138 of 289 words differ (1156 bytes against 1148). The car row
+   loops' bodies are placed out of line, where retail has them in the loops, and the saved
+   car record is stored into the setup before the lap times, where retail stores it last. */
 int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int total)
 {
     int status = 0;

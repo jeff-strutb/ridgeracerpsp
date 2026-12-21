@@ -278,7 +278,7 @@ CSequenceRaceNormalCircuit::~CSequenceRaceNormalCircuit()
 /* @implements 0x039864 us _ZN7RacePSP26CSequenceRaceNormalCircuitD0Ev
    WHAT IT DOES: The deleting destructor. */
 
-/* @draft 0x03989c us _ZN7RacePSP26CSequenceRaceNormalCircuit5StartEP7SeqArgs
+/* @implements 0x03989c us _ZN7RacePSP26CSequenceRaceNormalCircuit5StartEP7SeqArgs
    WHAT IT DOES: Starts the race: the base start, then the first state (2 in a replay, else
    1), the course's record, the cars (with a new random seed), the race information (with
    another seed, the start arguments' grid and the replay), both views' modes, the replay, the

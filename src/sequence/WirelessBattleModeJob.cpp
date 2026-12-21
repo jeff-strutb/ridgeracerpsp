@@ -1033,20 +1033,13 @@ void EndSession(void)
    leaves the screen it ends the session (event 6); when the screen is done it takes the race
    settings, the random seeds, the course records and the player's car for the race and moves
    on (event 4).
-   Remaining difference: control flow and every call match in order; the callee-saved
-   registers are numbered one off from retail (this in s5, retail s4), the racer copy loops
-   and the console list constructor are scheduled differently (both car lookups' null
-   branches now match retail). 6432 bytes against 6452.
-   The register shift comes from the racer copy loops (w81): retail computes
-   &g_netSession.racers (lui/addiu .bss+0x69000) and the "%s" format address afresh in every
-   iteration, while ours has loop.c hoist them out of the loop. Hoisted, they hold a saved
-   register each (ours: %hi($LC41) in s7), and in the first st==12 loop %hi(g_netSession+112)
-   lands in t6 and is caller-saved around sprintf at 1072(sp). That save slot is our extra 16
-   frame bytes (1136 against 1120; the locals at 0..1060 sit at retail's offsets), and the
-   extra live pseudo moves every saved-register role up by one. What makes retail's loops
-   keep those addresses inside is not settled: the copy loop's shape (struct copy then the
-   present test) matches, so the next look is loop.c's movable decision for these sets
-   (-dL dump) against retail's insn count per loop. */
+   Remaining difference: 1094 of 1613 words differ (6428 bytes against 6452). The register
+   roles now match retail's (this s4, session state s3, session address s6). The frame is
+   still 16 bytes larger (1136 against 1120). In case 1 the team is stored and the session
+   flags are set later than in retail, and the course row copied for CourseIndex: retail
+   loads its name straight into a1 and stores the copy before the table's fields are read,
+   this build loads it into v0 and moves it to a1 late, which moves the stores of the chosen
+   values after it. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();
@@ -1634,8 +1627,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
     Rec crs = ChosenCourse(D_1dd7c4);
-    int index = CourseIndex(crs);
-    int k = cls * 24 + index;
+    int k = cls * 24 + CourseIndex(crs);
 
     ScreenReq req;
     req.Reset();
@@ -1648,52 +1640,48 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
 
     ResultMsg m;
     m.Reset();
+    m.time = g_raceResult.time[me] / 3;
     m.car = selectedCar;
     m.color = team;
-    m.m20 = 1;
-    m.m24 = 1;
-    m.time = g_raceResult.time[me] / 3;
     m.place = me + 1;
+    m.m24 = 1;
+    m.m20 = 1;
     m.record = (unsigned int)courseRecord[k] / 3;
-    for (int i = 0; i < 6; i++)
+    int i;
+    for (i = 0; i < 6; i++)
         m.laps[i] = 0;
     m.avg = 0;
-    for (int i = 0; i < 6; i++)
+    for (i = 0; i < 6; i++)
         m.lapMs[i] = 0;
     m.bestLap = -1;
-    for (int i = 0; i < 3; i++)
+    for (i = 0; i < 3; i++)
         m.laps[i] = g_raceResult.best[i] / 3;
-    for (int i = 0; i < 3; i++)
+    for (i = 0; i < 3; i++)
         m.lapMs[i] = (unsigned int)(g_raceResult.lap[i] * 1000.0f);
     m.newRecord = 0;
     m.m93 = 0;
     m.m112 = 0;
     _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(&g_screenManager, &m);
 
-    NetEntry *e = g_netSession.Entries();
+    NetEntry *e = g_netSession.entries;
     int list[8];
     int n = 0;
-    for (int i = 0; i < 8; i++) {
-        if (!e[i].active)
-            continue;
-        if (e[i].time == -2)
-            continue;
-        list[n++] = i;
-    }
-    for (int i = 0; i < n - 1; i++) {
+    for (i = 0; i < 8; i++)
+        if (e[i].active && e[i].time != -2)
+            list[n++] = i;
+    for (i = 0; i < n - 1; i++) {
         int b = i;
         for (int j = i + 1; j < n; j++) {
             NetEntry *pj = &e[list[j]];
             NetEntry *pb = &e[list[b]];
             if (pj->gap != -1) {
-                if (pb->gap != -1 && pb->gap < pj->gap)
-                    continue;
-                b = j;
-            } else {
-                if (pb->gap != -1)
-                    continue;
-                if (pj->dist < pb->dist)
-                    continue;
+                if (pb->gap != -1) {
+                    if (!(pb->gap < pj->gap))
+                        b = j;
+                } else {
+                    b = j;
+                }
+            } else if (pb->gap == -1 && !(pj->dist < pb->dist)) {
                 b = j;
             }
         }
@@ -1703,7 +1691,6 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     }
 
     RankMsg r;
-    int i;
     for (i = 0; i < n; i++) {
         r.line[i].rank = i + 1;
         r.line[i].car = e[list[i]].car;
@@ -1751,9 +1738,10 @@ void Sequence::CWirelessBattleModeJob::WirelessState19Idle()
    Otherwise, once the screen has an answer: leaving with 3 or 0 and 2 ends the session and
    goes back to the menu (event 10), 4 enters the race (event 12) and 1 restarts the session as
    host when it is not running.
-   Remaining difference: 273 of 406 words differ (1624 bytes against 1592). Retail keeps the session's address in
-   s3 and this in s2 (here s4 and s3), so the saved registers are one off throughout, and the
-   three course lookups are longer here. */
+   Remaining difference: 265 of 403 words differ (1612 bytes against 1592). The session's
+   address takes s4 and this s3 (retail s3 and s2). Both come from the course row copied for
+   CourseIndex: retail loads its name straight into a1 and stores the copy before the
+   table's fields are read, this build loads it into v0 and moves it to a1 late. */
 void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
 {
     if (g_netSession.mode == 1) {

@@ -291,7 +291,10 @@ CSequenceTimeAttack::~CSequenceTimeAttack()
    WHAT IT DOES: Starts a time attack race: starts the sequence base, picks the first state
    (2 in a replay), selects the course, sets the car job controller up with the next random
    seed, makes the race job from the race's settings, sets up the two views, the camera, the
-   course's map, the ghost record and the sound. */
+   course's map, the ghost record and the sound.
+   Remaining difference: 36 of 243 words differ (968 bytes against 972). Only the choice of
+   the overlay's argument: retail computes mode == 1 before it tests mode == 2 and sets 2 in
+   a block of its own; this build sets 2 first and overwrites it. */
 void CSequenceTimeAttack::Start(SeqArgs *a)
 {
     CSequenceBase::Initialize(a);
