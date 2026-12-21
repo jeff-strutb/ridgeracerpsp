@@ -902,7 +902,9 @@ extern CCar *g_playerCar;
    adds base first, as retail. The gear and nitro settings are enums: retail reads raceMode
    before their stores, which int stores would hold back.
    WAITS: no
-   entry: the list of cars; exit: the car arrays and tables built, g_playerCar set */
+   entry: the list of cars; exit: the car arrays and tables built, g_playerCar set
+   Remaining difference (28 of 450 words, same size): where the database address and the cell
+   buffer's address are formed around the grid column names. */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
 {
     float rz, rx;
@@ -994,7 +996,9 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
    values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
    HOW: the record is fetched before the copy, so the copy's other arguments do not live across
-   the Get. The car count is set in two arms, as retail branches there. */
+   the Get. The car count is set in two arms, as retail branches there.
+   Remaining difference (1420 bytes against 1416; 191 of 355 words): from the grid offsets on, one
+   instruction too many (the old form was one too few), not traced further. */
 void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
 {
     int i;
@@ -1090,7 +1094,9 @@ extern "C" void _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(CCar *car, const char
    The member's colour bytes call is written in both arms of the member test: retail loads
    otherCars before the test and adds the car's offset after the join, as merged tails do.
    WAITS: no
-   entry: the list of cars; exit: the car arrays and tables built, g_playerCar set */
+   entry: the list of cars; exit: the car arrays and tables built, g_playerCar set
+   Remaining difference (1736 bytes against 1740): the same address order as in
+   BuildCircuitCars, and one instruction too few later on. */
 void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
 {
     float rz, rx;

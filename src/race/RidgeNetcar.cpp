@@ -516,7 +516,10 @@ extern "C" void Matrix43To44(Mat44 *d, const Mat43p *s)
    4x4 form, then moves each wheel to its offset position (less the front or rear ride
    height) transformed by the body matrix, keeping the previous positions.
    HOW: written as the race car's own step (0x0b9644): the matrix, the point and the rotation
-   are declared first, so their stack slots come before the angles'. */
+   are declared first, so their stack slots come before the angles'.
+   Remaining difference (12 of 215 words, same size and registers): schedule in the two offset
+   additions: retail loads the point's x before the offset's x and y, and in the wheel loop adds
+   x and stores w later (as in 0x0b9644). */
 void CRidgeNetcar::PlaceWheels()
 {
     Mat43p mat;
@@ -563,9 +566,9 @@ void CRidgeNetcar::FrameSteps()
    WHAT IT DOES: The boost gauge state machine (0 idle, 1 rising, 2 holding, 3 falling),
    started by a received boost level above 0.01 (which it consumes). Sets the speed factor,
    capped at 2.
-   DIFFERS: retail keeps the physics record in a3 (reused for the constant 3) and the done
-   flag in a1 (here a1 and t0), multiplies the falling factor straight into f4, and stores the
-   hold time's zero floor from f4 (here sw zero).
+   DIFFERS (8 of 136 words): retail keeps the physics record in a3 (reused for the constant 3)
+   and the done flag in a1 (here a1 and t0), and stores the hold time's zero floor from f4 (here
+   sw zero). The falling factor's multiplies match: the intermediate product is add itself.
    Cycle 2026-11-16 (-da dumps) on the sw zero: GCSE cprop replaces add (pseudo 183) with
    0.0 in all three stores of it inside the switch (insns 53 and 195, receivedBoost; 134, boostHold);
    cse2 then turns 53 and 195 back into reg 183 because their blocks lie on a CSE path from
@@ -689,9 +692,10 @@ void CRidgeNetcar::TimeScaleStep()
    second), the orientation from the received matrix, the up vector, the speed and the
    heading, sets the steering input from the change of the yaw, keeps the previous
    orientation, runs the input step and feeds the engine sound.
-   DIFFERS: two register/schedule details: retail loads the previous position's first two
-   words into v1/v0 (here v0/v1), and loads the yaw argument before the first velocity word
-   store. */
+   HOW: Vec3ScaleSelf and WrapAngleSplitTurn return their argument, so the words read right after
+   them go to v1 first.
+   DIFFERS (2 of 207 words): retail loads the yaw argument one instruction before the address of
+   the velocity's x, here after it. */
 void CRidgeNetcar::ApplyReceivedState()
 {
     Phys *p = &phys;

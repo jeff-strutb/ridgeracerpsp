@@ -163,10 +163,10 @@ struct Drive {
     char p32[48];
     float m80;
     char p84[40];
-    float m124;            /* heading */
-    int m128;
+    float targetHeading;            /* heading */
+    int headingWaveOn;     /* 128: the heading wave (slot 63) runs */
     char p132[16];
-    float m148;
+    float pendingSteer;
     float m152;
     CarParam *paramInUse;        /* the parameter block in use */
     ParamCopy paramCopy;        /* 160 */
@@ -407,8 +407,8 @@ void CRidgeComcar::UpdateDirection()
    the row's parameters, keeps them, takes the start heading from the direction vector,
    computes the heading a quarter turn on (wrapped into -pi..pi), and starts the driving
    record (gear, speeds, lane offset) and the course follower.
-   DIFFERS: scheduling only: retail loads the heading word into v1 and stores it after the
-   quarter-turn constant's load, and interleaves the ra/s5 restores with the last stores.
+   DIFFERS (11 of 110 words): scheduling only: retail loads the heading word into v1 and stores
+   it after the quarter-turn constant's load, and interleaves the ra/s5 restores with the last stores.
    2026-11-16 diagnosis (no edit): sched1 leaves lui LC4 / lw word / lwc1 LC4 / addiu a0 / sw
    word, which is exactly retail's order with word = v1; but lreg (update_equiv_regs) then moves
    the set-once, used-once pseudos 201 (lw of a) and 205/207 (the 1.5707964 load) down to their
@@ -434,11 +434,11 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
     Angle b;
     b.a = phys.cur.heading + 1.5707964f;
     WrapAngleSplitTurn(&b);
-    d->m124 = b.a;
+    d->targetHeading = b.a;
     if (3.1415927f < b.a)
-        d->m124 = b.a - 6.2831855f;
+        d->targetHeading = b.a - 6.2831855f;
     else if (b.a < -3.1415927f)
-        d->m124 = b.a + 6.2831855f;
+        d->targetHeading = b.a + 6.2831855f;
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
@@ -479,11 +479,11 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     Angle b;
     b.a = phys.cur.heading + 1.5707964f;
     WrapAngleSplitTurn(&b);
-    d->m124 = b.a;
+    d->targetHeading = b.a;
     if (3.1415927f < b.a)
-        d->m124 = b.a - 6.2831855f;
+        d->targetHeading = b.a - 6.2831855f;
     else if (b.a < -3.1415927f)
-        d->m124 = b.a + 6.2831855f;
+        d->targetHeading = b.a + 6.2831855f;
     d->m4 = 1;
     d->m0 = 1;
     d->m16 = d->m20 = p->m456;
@@ -752,7 +752,7 @@ void CRidgeComcar::DirectionStep()
     UpdateDirection();
 }
 
-/* @draft 0x0c145c us _ZN3RRP12CRidgeComcar15MoveAlongCourseEfff
+/* @implements 0x0c145c us _ZN3RRP12CRidgeComcar15MoveAlongCourseEfff
    WHAT IT DOES: Moves the computer car along the course line (skipped while replayed): keeps
    the previous pose and velocities, advances the distance by a * (frame scale * b + c) and
    lets the course areas wrap it, looks up the course line point (lateral offset and heading)
@@ -760,18 +760,9 @@ void CRidgeComcar::DirectionStep()
    heading, velocity and course heading (a quarter turn on, wrapped into -pi..pi, plus the
    pending steer), rebuilds the body matrix from the angles and the position, and derives the
    per-second velocity and the speed.
-   DIFFERS: 2 words: retail loads the heading before the quarter turn constant (after the
-   constant's lui); here the constant loads first. Reading the heading into a float local
-   first gives the same code, so the insn order going into sched2 is not what decides it.
-   (Indexing courseLine[sec] directly, not through an element pointer, gives retail's offset-first
-   addu for the course line lookup.)
-   sched2 trace (-fsched-verbose=4): the quarter turn constant is a reload-made pool load
-   (insn 569, with its lui 570) after the heading load (290) in insn order; the heading load
-   only has an anti dependence on the preceding call, so 290 is ready at the same cycle as
-   570. 570 wins (higher priority, via 569), then at the next cycle 569 beats 290 although 290
-   has the lower luid: both are class 3 against the lui, so 569 has the higher priority or
-   more dependents (its f0 output dependence on the next call). Retail picks 290 there. No
-   source lever identified from this; no change made. */
+   HOW: WrapAngleSplitTurn returns its argument, so v0 is taken right after the call and the
+   heading word is loaded into v1 before the quarter turn constant. The course line is indexed
+   directly (courseLine[sec]), not through an element pointer, which gives the offset-first addu. */
 void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
 {
     CourseAreas *ar = g_mapManager.Areas();
@@ -816,14 +807,14 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
     Angle k;
     k.a = phys.cur.heading + 1.5707964f;
     WrapAngleSplitTurn(&k);
-    d->m124 = k.a;
+    d->targetHeading = k.a;
     if (3.1415927f < k.a)
-        d->m124 = k.a - 6.2831855f;
+        d->targetHeading = k.a - 6.2831855f;
     else if (k.a < -3.1415927f)
-        d->m124 = k.a + 6.2831855f;
-    d->m124 = d->m124 + d->m148;
-    d->m148 = 0.0f;
-    d->m128 = 0;
+        d->targetHeading = k.a + 6.2831855f;
+    d->targetHeading = d->targetHeading + d->pendingSteer;
+    d->pendingSteer = 0.0f;
+    d->headingWaveOn = 0;
     p->bodyMat.SetIdentity();
     Mat34 rot;
     rot.SetIdentity();
@@ -856,7 +847,9 @@ void CRidgeComcar::MoveAlongCourse(float a, float b, float c)
    into its fraction and scaled forms, keeps the previous scaled distance, sets the speed along
    the course per second, and runs the direction vector step.
    HOW: the section count is read as a volatile int: combine does not fold an address into a
-   volatile load, so the areas' address keeps its own +12240 and the load its +8. */
+   volatile load, so the areas' address keeps its own +12240 and the load its +8.
+   Remaining difference (30 of 97 words, same size): only the tail after the section part: retail
+   clears +452 before the float +456 and holds the course distance in f0, here f1. */
 void CRidgeComcar::TrackCourse()
 {
     Phys *p = &phys;

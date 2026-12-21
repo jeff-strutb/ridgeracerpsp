@@ -285,7 +285,7 @@ extern "C" void RidgeCarUpdateOrientation(void *c)
     RidgeCarCalcOrientation(c);
 }
 
-/* @draft 0x0b6b48 us RidgeCarUpdateCoursePosition
+/* @implements 0x0b6b48 us RidgeCarUpdateCoursePosition
    WHAT IT DOES: Updates the car's course position: stores the truncated course coordinate at
    +2144 as the record's segment (+428), keeping the old one at +432. When the segment
    changed, adds the step (wrapped to half the course's segment count either way) times 102
@@ -418,10 +418,10 @@ extern "C" void RidgeCarUpdateAll(void *c)
    the course coordinate at +2144 into its fraction (+448, scaled into +440, +476 and +484)
    and stores the lateral coordinate scaled at +444, the progress over a 60th at +1100 and
    the coordinate times 100 truncated at +480.
-   Remaining difference: the angle and matrix half (+0x28 to +0x120) matches; global-alloc
-   swaps s2/s3 between the car and the +8064 pointer, retail reloads the spec's flag word at
-   the join after the first contact test where this build's gcse keeps it in a register, and
-   the closing float block is scheduled differently (68 of 147 words, size 588 vs 584). */
+   Remaining difference (65 of 147 words, 588 bytes against 584): the angle and matrix half
+   matches; s2/s3 are swapped between the car and the +8064 pointer, retail loads all four
+   contact halfwords in one group before the first test, and it clears +452 once, after the
+   join, where this build has the store in both arms. The closing float block follows. */
 extern "C" void RidgeCarCalcBodyMatrix(void *cp)
 {
     char *c = (char *)cp;
@@ -986,7 +986,10 @@ static const float s_surfaceDrag[7] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.2f
    the angular velocity. The outside force is cleared at the end.
    HOW: working vectors live in the body record (g_bodyRecord). The step's two clamps of the
    weight shift both write the z part, from the x part, so the first is lost; retail does the
-   same. */
+   same.
+   Remaining difference (458 of 784 words, same size): the opening zero stores of +6032 come
+   in another order, the count of wheels 4 is held in s3 across the first block in retail and
+   made at its use here, and the registers of the surface loop and the torque part differ. */
 extern "C" void RidgeCarCalcMotion(void *cp, int unused)
 {
     RaceCar *c = (RaceCar *)cp;
@@ -1205,7 +1208,9 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
    the same way; while the replay state is 2 only the height moves and the velocity is cleared),
    keeps the heading of the velocity, and rebuilds the world to body matrix from the three angles
    and the position, with the gravity and the down direction in body space.
-   HOW: angles are made with the Angle class, which wraps the value when it is built. */
+   HOW: angles are made with the Angle class, which wraps the value when it is built.
+   Remaining difference (50 of 430 words, same size): schedule. Retail clears the w word of a
+   rotation before the calls that round the next one, here the store sinks below them. */
 extern "C" void RidgeCarIntegrate(void *cp)
 {
     RaceCar *c = (RaceCar *)cp;
@@ -1294,7 +1299,7 @@ extern "C" void RidgeCarIntegrate(void *cp)
     ph->down = g->move;
 }
 
-/* @draft 0x0b86ac us RidgeCarBookkeeping
+/* @implements 0x0b86ac us RidgeCarBookkeeping
    WHAT IT DOES: The car's per frame bookkeeping: runs CarUpdateWheels and RidgeCarCalcOrientation, stores the
    truncated course coordinate at +2144 as the record's segment (+428, the old one at +432),
    adds the wrapped segment step times 102 to the distance at +472 when it changed and sets
@@ -1406,7 +1411,7 @@ static inline void zero4i(char *v)
     INT(v, 12) = 0;
 }
 
-/* @draft 0x0b8884 us RidgeCarCalcHeading
+/* @implements 0x0b8884 us RidgeCarCalcHeading
    WHAT IT DOES: Finds the car's heading angles: the angle of the velocity and of the body's
    direction in the physics record (+960, +964), then, against the road direction at the
    course position, sets the two flags at +468 and +464 when the car points more than a quarter
@@ -1787,7 +1792,10 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
    "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
    and +9724 of the car.
    HOW: the record handle is a two word struct (DbRec), so it lives in memory and is read again
-   for each field; the byte size is read after the first field is found. */
+   for each field; the byte size is read after the first field is found.
+   Remaining difference (412 bytes against 404): this build addresses the database's fields from
+   its high part (one extra pointer) and tests the key in v1 before copying it to a1; retail
+   forms the database's address once and loads the key straight into a1. */
 extern "C" void RidgeCarLoadDriftValues(void *cp)
 {
     char *c = (char *)cp;
@@ -2048,7 +2056,10 @@ extern "C" void RidgeCarOpenDriveGate(void *c)
    bottoming out, the wrong way flag (after 300 frames, not for a computer driven car), then the
    position, the orientation quaternion, velocity, acceleration, angular acceleration and angular
    velocity in the drawn car's axes and millimetres, the speed, the four wheel heights and the
-   height over the ground. */
+   height over the ground.
+   Remaining difference (385 of 418 words, same size): retail also saves f22, writes the
+   gear, the meter's engine speed, the kept gear and the meter's gear in that order (here the
+   meter's two first), and lays the later blocks out in another order. */
 extern "C" void RidgeCarPublishState(void *cp)
 {
     RaceCar *c = (RaceCar *)cp;
@@ -2157,7 +2168,9 @@ extern "C" void RidgeCarSyncPhysicsRecord(void *cp);
    carry the car's weight at rest and the inertia of a box of the car's size. Sets the car's
    angles from the ground normal, publishes position and orientation, runs the virtual slots 19
    (wheel placement) and 21 (course distance), and sets the nitro tuning, from the spec record
-   when its kind is 2, with the rates derived from it. */
+   when its kind is 2, with the rates derived from it.
+   Remaining difference (159 of 812 words, same size): the float registers of the eight dimension
+   limits (f2 to f8) and the order of their stores, then local schedule differences. */
 extern "C" void RidgeCarPlaceAtStart(void *cp)
 {
     RaceCar *c = (RaceCar *)cp;

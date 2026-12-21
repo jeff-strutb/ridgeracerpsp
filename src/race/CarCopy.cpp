@@ -187,8 +187,14 @@ void CarCopyUse(CarCopyUser *d, const CarCopyUser &s)
 
 /* @draft 0x03cf94 us _ZN3Car9CRidgeCarC2ERKS0_
    WHAT IT DOES: Copies a race car: copies the base object (below), sets the race car's vtable
-   pointer, then copies every race car member from +7680 to +10116. */
+   pointer, then copies every race car member from +7680 to +10116.
+   Remaining difference (1444 bytes against 1428, before 1452): this build saves two more
+   registers (s2, s3): the pointers of the +8044 copy and of the wheel block's copy loop are
+   formed early and live together, retail forms each pair just before its copy. */
 
 /* @draft 0x03d528 us _ZN3Car13CCarBufferPSPC2ERKS0_
    WHAT IT DOES: Copies the race car's base object: sets its vtable pointer and copies every
-   member from +4 to +7672. */
+   member from +4 to +7672.
+   Remaining difference (228 of 530 words; the size is right now): schedule and registers of the
+   small members from +57 on: retail copies +76 to +84 as one group of three words before +92,
+   +96 and +88, and holds the bytes at +105 to +109 in t0, t1, s0. */
