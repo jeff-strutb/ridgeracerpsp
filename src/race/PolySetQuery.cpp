@@ -100,12 +100,13 @@ static inline Vec4 Diff(const Vec4 &a, const Vec4 &b)
 }
 
 /* @draft 0x0af678 us PolySetLoad
-   WHAT IT DOES: Loads a polygon set from its data block: the count, the cell list and the
-   triangle table of the set, and the origin and cell size of its first record.
-   HOW: one cursor (q) runs through the whole block, also after the call, where it is live beside the
-   four words of the sum; that keeps it out of the argument registers. Remaining difference:
-   29/68 words, registers only: the cursor is in a3 in retail and t0 here, which shifts the
-   four words of the sum by one. */
+   WHAT IT DOES: Loads a polygon set from its data block: finds the index lists, the vertices, the
+   triangle records, the grid's blocks and the grid's records in it, and the box of the grid.
+   HOW: one cursor runs through the whole block; each list is its count followed by its entries.
+   The box is stored as its low corner and its size, the high corner is their sum. The sum is
+   copied into the set after the last list's count is read.
+   WAITS: no
+   entry: the set, the data block; exit: the set filled */
 void PolySetLoad(PolySet *p, void *data)
 {
     const int *q = (const int *)data + 1;
@@ -134,15 +135,16 @@ void PolySetLoad(PolySet *p, void *data)
     p->cell.y = box[4];
     p->cell.z = box[5];
     Vec3AddTo(&sum, &p->lo, &p->cell);
-    p->hi = sum;
     int blocks = *(const int *)(box + 6);
     q = (const int *)(box + 7);
     p->blockCount = blocks;
     p->blocks = (Block *)q;
     const int *recHead = (const int *)((Block *)q + blocks);
-    p->recCount = *recHead;
+    int recs = *recHead;
     q = recHead + 1;
     p->recs = (Rec *)q;
+    p->hi = sum;
+    p->recCount = recs;
 }
 
 /* The point queries below all go down the grid in the same way: from the last record, each level
@@ -688,8 +690,11 @@ float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
 /* @draft 0x0b0d98 us PolySetGetNormal
    WHAT IT DOES: Returns the unit normal of a triangle of the set, or of a quad at a point: a quad
    need not be flat, so its normal is taken from the two lines through the point across it.
-   entry: the set, the point, the triangle's id; exit: the normal
-   Remaining difference: 2 of 187 words: the load and store of q[1].z use $f0 in retail, $f1 here. */
+   HOW: a triangle's normal is the cross product of two of its sides. For a quad the corners are
+   laid out with the first one repeated at the end, so that the line across it can be asked for
+   from the first corner and from the second; the cross product of the two lines is the normal.
+   WAITS: no
+   entry: the set, the point, the triangle's id; exit: the normal */
 Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
 {
     const Cell *c = &p->cells[*id];
@@ -703,7 +708,8 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
         return Vec3NormalizeInl(Vec3CrossInl(Vec3SubInl(v2, v1), Diff(v1, v0)));
     } else {
         Vec4 q[5];
-        Vec4 along[2], across[2];
+        Vec4 along[2];
+        Vec4 across[2];
 
         q[0].x = p->verts[c->i0].x;
         q[0].y = p->verts[c->i0].y;
@@ -720,8 +726,8 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
         q[4].x = p->verts[c->i0].x;
         q[4].y = p->verts[c->i0].y;
         q[4].z = p->verts[c->i0].z;
-        CrossQuadAtPoint(p, v, &q[0], along);
-        CrossQuadAtPoint(p, v, &q[1], across);
+        CrossQuadAtPoint(p, v, q, along);
+        CrossQuadAtPoint(p, v, q + 1, across);
         return Vec3NormalizeInl(Vec3CrossInl(Vec3SubInl(across[1], across[0]), Diff(along[1], along[0])));
     }
 }
@@ -731,58 +737,62 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
    q[2] q[3], and gives where it cuts the other two sides.
    HOW: the line goes through the point where the two sides, made longer, meet; when they are near
    parallel it goes through the point along the first side. x and z decide, y is interpolated.
+   The three intersections are worked out in the same variables: (ex, ez) the side that is cut,
+   (wx, wz) the way to it from the line, t first the denominator and then the share of the side.
+   WAITS: no
    entry: the point and the quad's corners; exit: out[0] on q[2] q[1], out[1] on q[3] q[0]; a cut
-   that does not exist (parallel lines) is left as it was, and so are those after it
-   The second side's differences (sx, sz) are taken before the first side's: the order of the eight
-   loads shows it.
-   Remaining difference: 76/123 words, float registers only from the first block on. */
+   that does not exist (parallel lines) is left as it was, and so are those after it */
 void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
 {
     const float &x2 = q[2].x, &y2 = q[2].y, &z2 = q[2].z;
     const float &x3 = q[3].x, &y3 = q[3].y, &z3 = q[3].z;
     const float &x1 = q[1].x, &y1 = q[1].y, &z1 = q[1].z;
     const float &x0 = q[0].x, &y0 = q[0].y, &z0 = q[0].z;
-    float sx = x3 - x2;
-    float sz = z3 - z2;
-    float a = z0 - z1;
-    float b = x1 - x0;
-    float den = a * sx + b * sz;
+    float ex, ez, wx, wz, t;
     float px, pz, dx, dz;
 
-    if (Abs(den) < 100.0f) {
+    ex = x3 - x2;
+    ez = z3 - z2;
+    float a = z0 - z1;
+    float b = x1 - x0;
+    t = a * ex + b * ez;
+    if (Abs(t) < 100.0f) {
         px = v->x;
         pz = v->z;
         dx = x0 - x1;
         dz = z0 - z1;
     } else {
-        float t = (a * (x1 - x2) + b * (z1 - z2)) / den;
-        px = x2 + t * sx;
-        pz = z2 + t * sz;
+        wx = x1 - x2;
+        wz = z1 - z2;
+        t = (a * wx + b * wz) / t;
+        px = x2 + t * ex;
+        pz = z2 + t * ez;
         dx = v->x - px;
         dz = v->z - pz;
     }
-    a = dz;
     b = -dx;
-    {
-        float ex = x1 - x2;
-        float ez = z1 - z2;
-        float side = a * ex + b * ez;
-        if (side == 0.0f)
-            return;
-        float t = (a * (px - x2) + b * (pz - z2)) / side;
-        out[0].x = x2 + t * ex;
-        out[0].y = y2 + t * (y1 - y2);
-        out[0].z = z2 + t * ez;
-    }
-    {
-        float ex = x0 - x3;
-        float ez = z0 - z3;
-        float side = a * ex + b * ez;
-        if (side == 0.0f)
-            return;
-        float t = (a * (px - x3) + b * (pz - z3)) / side;
-        out[1].x = x3 + t * ex;
-        out[1].y = y3 + t * (y0 - y3);
-        out[1].z = z3 + t * ez;
-    }
+
+    ex = x1 - x2;
+    ez = z1 - z2;
+    t = dz * ex + b * ez;
+    if (t == 0.0f)
+        return;
+    wx = px - x2;
+    wz = pz - z2;
+    t = (dz * wx + b * wz) / t;
+    out[0].x = x2 + t * ex;
+    out[0].y = y2 + t * (y1 - y2);
+    out[0].z = z2 + t * ez;
+
+    ex = x0 - x3;
+    ez = z0 - z3;
+    t = dz * ex + b * ez;
+    if (t == 0.0f)
+        return;
+    wx = px - x3;
+    wz = pz - z3;
+    t = (dz * wx + b * wz) / t;
+    out[1].x = x3 + t * ex;
+    out[1].y = y3 + t * (y0 - y3);
+    out[1].z = z3 + t * ez;
 }

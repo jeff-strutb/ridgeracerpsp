@@ -176,22 +176,20 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
    WHAT IT DOES: Finds the leaf under a point: at a branch, picks the cell of its 4x4 grid
    holding the point and descends into its child (0 when the cell has none); at a leaf,
    returns the depth reached.
-   HOW: the record's halfword goes into one variable that is then masked to the block index, so
-   the level needs its own copy (move v1,v0); the result is set to 0 only behind the two clamps,
-   to keep it apart from the clamps' zero.
-   Remaining difference: 300 against 308 bytes. The level's copy now matches; the zero of the
-   clamps is still not a register of its own: cse2 takes the level, known to be 0 on that path. */
+   HOW: the level and the block index are the two parts of the node's first halfword. The clamps'
+   zero has a register of its own beside the result's in retail.
+   WAITS: no
+   entry: the tree, the node's rectangle, the node and its depth, the point; exit: the depth */
 extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
 {
-    int block = *(short *)n;
-    int level = block;
-    block &= 0x3ff;
-    short *cell = t->block + block * 16;
+    int level = n->level;
+    short *cell = t->block + n->block * 16;
     int ret = depth;
-    level >>= 10;
+
     if (level == 0) {
         Rect c;
         int i, j, k;
+
         c.w = r->w * 0.25f;
         c.h = r->h * 0.25f;
         i = (x - r->x) * (1.0f / c.w);
@@ -209,7 +207,8 @@ extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, f
         if (k >= 0) {
             c.x = r->x + i * c.w;
             c.z = r->z + j * c.h;
-            ret = PolyTreeLeafDepthNode(t, &c, &t->node[k + n->child], depth + 1, x, z);
+            k += n->child;
+            ret = PolyTreeLeafDepthNode(t, &c, &t->node[k], depth + 1, x, z);
         }
     }
     return ret;
