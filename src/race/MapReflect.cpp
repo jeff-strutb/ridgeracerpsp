@@ -65,7 +65,7 @@ public:
     int m104;
     float m108;
     float m112;
-    int m116;
+    void *m116;         /* cleared on the global settings by the constructor */
     int m120;
     int m124;
     int m128;
@@ -80,7 +80,6 @@ public:
     int m164;
 };
 extern MapReflect g_mapReflect;
-extern int D_23ff70;
 
 /* One vertex of the ring: colour, then a 16 bit screen position. */
 struct RingVert {
@@ -393,8 +392,10 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
    the same body as the complete object constructor that follows). The values that reset the
    running state come after the shared state is cleared.
-   Remaining difference: the last 14 words, the order in which the integer stores and m100
-   come out round the D_23ff70 store; the first 46 match. */
+   HOW: the running state's first word is a pointer and is cleared on the global settings, not
+   through this: a pointer store holds back none of the int and float stores round it, which
+   then keep the source's order.
+   WAITS: no */
 MapReflect::MapReflect()
 {
     m12 = 180;
@@ -426,7 +427,7 @@ MapReflect::MapReflect()
     m160 = 11;
     m108 = 1.0f;
     m112 = -1.0f;
-    D_23ff70 = 0;
+    g_mapReflect.m116 = 0;
     m8 = 0;
     m140 = 0;
     m144 = 11;
