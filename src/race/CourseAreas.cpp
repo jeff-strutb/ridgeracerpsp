@@ -156,7 +156,9 @@ void CourseAreas::f_0e1ff0()
    between the two road points around it (the height includes the cross section's centre).
    HOW: one index variable is wrapped into itself both times (retail keeps the call's result in it,
    move t0,v0), and the points are read through road[i] in place (the offset comes first in the
-   address sum). @@ */
+   address sum).
+   Remaining difference: 23/84 words, float registers only: retail has d in $f21 and the height in
+   $f20, here d is allocated first and takes $f20. */
 void CourseAreas::GetCenterPoint(float d, float *px, float *py, float *pz)
 {
     int i = (int)d;
@@ -357,23 +359,28 @@ float CourseAreas::WrapDistance(float d)
 
 /* @draft 0x0e274c us _ZN11CourseAreas9GetBoundsEPfS0_S0_S0_
    WHAT IT DOES: Returns the bounding rectangle of the road line.
-   HOW: retail loads the coordinate again in front of each store, and road only behind the loop's
-   entry test. The stores read road[i] in place, so the store's load and the test's have two address
-   registers when gcse runs (one register makes it move the load onto the i == 0 edge); loop.c then
-   turns both into the one pointer. @@ */
+   Remaining difference: 29/43 words. Retail puts the field in $f0 and the bound in $f1 for
+   every test and uses plain beqz (no beqzl) for the i == 0 shortcuts; here the field takes $f1.
+   Spelling the tests as `*minX > p->x` compiles identically (tried once).
+   Cycle 2026-11-16: ours loads p->x once before the i == 0 branch, so that pseudo spans blocks,
+   goes to greg and gets $f1 after the local bound; retail reloads in each block (local $f0). Tried
+   if (i == 0) store; else if (cmp) store; for all four: 47/49 words, 196 bytes (no cross-jump), reverted.
+   Indexing road[i] in every test is 200 bytes against 172, 45/50 words: not the shape either. */
 void CourseAreas::GetBounds(float *minX, float *maxX, float *minZ, float *maxZ)
 {
-    for (int i = 0; i < n; i++) {
-        const RoadPoint *p = &road[i];
+    int i;
+    RoadPoint *p = road;
 
+    for (i = 0; i < n; i++) {
         if (i == 0 || p->x < *minX)
-            *minX = road[i].x;
-        if (i == 0 || p->x > *maxX)
-            *maxX = road[i].x;
+            *minX = p->x;
+        if (i == 0 || *maxX < p->x)
+            *maxX = p->x;
         if (i == 0 || p->z < *minZ)
-            *minZ = road[i].z;
-        if (i == 0 || p->z > *maxZ)
-            *maxZ = road[i].z;
+            *minZ = p->z;
+        if (i == 0 || *maxZ < p->z)
+            *maxZ = p->z;
+        p++;
     }
 }
 
@@ -442,8 +449,17 @@ float CourseAreas::GetHeightBelow(float x, float y, float z)
 /* @draft 0x0e29b8 us _ZN11CourseAreas15FindHeightBelowEPffff
    WHAT IT DOES: Finds the ground height below a point in space; returns 0 when there is no
    ground there.
-   HOW: one id local tested after the join, which gives retail's li 0xffff ahead of the first call;
-   the found arm comes first in the source, so the second test branches on "none" (beq) as retail's. @@ */
+   Was 28/40 words with the && form (first result went to s1 and cse reused it as the constant
+   for the second test; a local holding 0xffff compiled identically). 2026-11-16: one id local
+   tested after the join (id = road; if (id == 0xffff) id = runOff; if (id == 0xffff) return 0)
+   gives retail's li 0xffff hoisted before the first call: 7/39 words, retail size.
+   Remaining difference: out is s1 and 0xffff s2 (retail s2 / s1), and the second test's tail
+   is bne to the store block + j to the epilogue where retail has beq + j back with the lwc1
+   in the j slot.
+   2026-11-16 second cycle: tried the second call and test nested inside the first test (one id
+   local): 28/40 words, size 160, the && result again (first result kept in s1, 0xffff loaded
+   after the call), and the second test is still bne + j, so nesting is not the layout lever.
+   Restored. */
 int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
 {
     unsigned short id;
@@ -457,11 +473,10 @@ int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
     id = PolySetFindHeight(&roadPoly, &v, &h);
     if (id == 0xffff)
         id = PolySetFindHeight(&runOffPoly, &v, &h);
-    if (id != 0xffff) {
-        *out = h;
-        return 1;
-    }
-    return 0;
+    if (id == 0xffff)
+        return 0;
+    *out = h;
+    return 1;
 }
 
 /* @implements 0x0e2a54 us _ZN11CourseAreas23GetHeightBelowAndNormalEP4Vec4fff
@@ -514,7 +529,9 @@ extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__
    WAITS: no
    entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction
    unit is a plain local: retail loads it before the first query and keeps it in $f22 over the
-   calls, which a const float (folded at each use) does not give. @@ */
+   calls, which a const float (folded at each use) does not give.
+   Remaining difference: 88/118 words, same size: &v is in s3 and this in s2 in retail, the other
+   way round here, and the road index is formed after the copy of the normal in retail. */
 float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
 {
     float unit = 0.0009765625f;
@@ -580,7 +597,9 @@ static inline void SetAngle(Angle *a, float v)
    Settled from the listing: the ring's first point is read into p1 before p0 is formed from it;
    both coordinates are finished before the angles are set (their loads do not wait for the angle
    stores); the angles are set through their address (ang has the lower slot although dang's
-   address is passed first); the heights are read in place (index first in the address sum). @@ */
+   address is passed first); the heights are read in place (index first in the address sum).
+   Remaining difference: 656 against 652 bytes. Retail forms i * 24 before the period test and
+   uses it for p0 alone; it still has x and the heading loads interleaved. */
 void CourseAreas::GetRoadPosition(float *outX, float *outY, float *outZ, float side, float d)
 {
     ZX pos, off;
@@ -907,7 +926,10 @@ void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS
    Settled from the listing: the step length is 2000 (the 0x10624dd3 product shifted by 7); r is
    cleared x, y, z, w (the store that ends the zero's register goes first, and that is w's); the
    point index at the end is a variable of its own (with the walk's counter reused, the counter
-   outranks the step count for s0). @@ */
+   outranks the step count for s0).
+   Remaining difference: 1284 against 1288 bytes, 174/322 words (was 275): the loop registers now
+   match. Retail divides all three step parts into fresh registers (y in $f5, reloaded in the
+   loop); here y stays in a saved register, and the clears of r are scheduled earlier. */
 void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx,
                            float *ny, float *nz, float *ux, float *uy, float *uz, float *head)
 {

@@ -103,7 +103,9 @@ static inline Vec4 Diff(const Vec4 &a, const Vec4 &b)
    WHAT IT DOES: Loads a polygon set from its data block: the count, the cell list and the
    triangle table of the set, and the origin and cell size of its first record.
    HOW: one cursor (q) runs through the whole block, also after the call, where it is live beside the
-   four words of the sum; that keeps it out of the argument registers. @@ */
+   four words of the sum; that keeps it out of the argument registers. Remaining difference:
+   29/68 words, registers only: the cursor is in a3 in retail and t0 here, which shifts the
+   four words of the sum by one. */
 void PolySetLoad(PolySet *p, void *data)
 {
     const int *q = (const int *)data + 1;
@@ -156,7 +158,8 @@ void PolySetLoad(PolySet *p, void *data)
 /* @draft 0x0af788 us PolySetTriangleAt
    WHAT IT DOES: Returns the id of the first triangle of the set that holds a point's x and z, or
    0xffff when none does.
-   @@ */
+   Remaining difference: 1 word at +0x19c, the operand order of the cell number: retail adds
+   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
 unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
@@ -209,7 +212,8 @@ unsigned short PolySetTriangleAt(PolySet *p, const Vec4 *v)
 
 /* @draft 0x0af9c4 us PolySetFindTriangleWithHeight
    WHAT IT DOES: PolySetTriangleAt that also gives the triangle's height at the point.
-   @@ */
+   Remaining difference: 1 word at +0x1a8, the operand order of the cell number: retail adds
+   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
 unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
@@ -265,7 +269,8 @@ unsigned short PolySetFindTriangleWithHeight(PolySet *p, const Vec4 *v, float *h
 /* @draft 0x0afc38 us PolySetRecordAt
    WHAT IT DOES: PolySetFindTriangleWithHeight that also gives the grid record the triangle was found
    in, 0 when the grid has none there; the next query can start from it (FindTriangleInRecord).
-   @@ */
+   Remaining difference: 1 word at +0x1a4, the operand order of the cell number: retail adds
+   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
 unsigned short PolySetRecordAt(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
@@ -355,7 +360,8 @@ unsigned short FindTriangleInRecord(PolySet *p, const Vec4 *v, const Rec **recp)
 /* @draft 0x0aff7c us PolySetNearestAt
    WHAT IT DOES: Returns the id of the triangle that holds a point's x and z and is nearest to it in
    height, within 2000, or 0xffff when none is.
-   @@ */
+   Remaining difference: 1 word at +0x1b4, the operand order of the cell number: retail adds
+   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
 unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
 {
     int node = p->recCount;
@@ -418,7 +424,8 @@ unsigned short PolySetNearestAt(PolySet *p, const Vec4 *v)
 
 /* @draft 0x0b0234 us PolySetFindHeight
    WHAT IT DOES: PolySetNearestAt that also gives the triangle's height at the point.
-   @@ */
+   Remaining difference: 1 word at +0x1c0, the operand order of the cell number: retail adds
+   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
 unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
 {
     int node = p->recCount;
@@ -483,7 +490,8 @@ unsigned short PolySetFindHeight(PolySet *p, const Vec4 *v, float *height)
 /* @draft 0x0b0500 us PolySetNearestRecord
    WHAT IT DOES: PolySetFindHeight that also gives the grid record the triangle was found in,
    0 when the grid has none there; the next query can start from it (FindNearestTriangleInRecord).
-   @@ */
+   Remaining difference: 1 word at +0x1bc, the operand order of the cell number: retail adds
+   ix to iz * 4 (addu v1,v1,v0 with iz << 2 in v1), so the source sum is iz * 4 + ix. */
 unsigned short PolySetNearestRecord(PolySet *p, const Vec4 *v, float *height, const Rec **rec)
 {
     int node = p->recCount;
@@ -586,7 +594,7 @@ unsigned short FindNearestTriangleInRecord(PolySet *p, const Vec4 *v, const Rec 
     return best;
 }
 
-/* @draft 0x0b0910 us TriangleHoldsPoint
+/* @implements 0x0b0910 us TriangleHoldsPoint
    WHAT IT DOES: Tests whether a point lies inside one triangle (or quad) of the set and returns
    1 when it does: the point must be inside the cell's box and on the inner side of every edge
    within one unit of the edge's length.
@@ -594,7 +602,7 @@ unsigned short FindNearestTriangleInRecord(PolySet *p, const Vec4 *v, const Rec 
    stored at sp+80/88), the vertex table pointer is read inside the copy loop (hoisted to the
    preheader) and the box tests put the point's coordinate first.
    Retail loads vert[i].z after the store of w.x: the two are float array accesses, as in the copy
-   loop above (named fields x and z of one struct never conflict, elements at a varying index do). @@ */
+   loop above (named fields x and z of one struct never conflict, elements at a varying index do). */
 int TriangleHoldsPoint(PolySet *p, const Vec4 *v, const unsigned short *id)
 {
     const Cell *c = (const Cell *)(PF(const char *, p, 64) + 24 * (unsigned int)*id);
@@ -738,7 +746,8 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
    entry: the point and the quad's corners; exit: out[0] on q[2] q[1], out[1] on q[3] q[0]; a cut
    that does not exist (parallel lines) is left as it was, and so are those after it
    The second side's differences (sx, sz) are taken before the first side's: the order of the eight
-   loads shows it. @@ */
+   loads shows it.
+   Remaining difference: 76/123 words, float registers only from the first block on. */
 void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
 {
     const float &x2 = q[2].x, &y2 = q[2].y, &z2 = q[2].z;

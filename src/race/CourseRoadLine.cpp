@@ -279,7 +279,7 @@ extern "C" int WrapRoadIndexSum(int unused, int a, int b)
     return _ZN11CourseAreas9WrapIndexEi(base + 12240, a + b);
 }
 
-/* @draft 0x0fa928 us PlaceOnRoadLine
+/* @implements 0x0fa928 us PlaceOnRoadLine
    WHAT IT DOES: Places the car on the road line: the road distance from the virtual query
    (slot 54) and its successor give two road points and headings, interpolated by the
    fractional distance; a lateral offset from the car block picks the sideways value, and the
@@ -287,7 +287,7 @@ extern "C" int WrapRoadIndexSum(int unused, int a, int b)
    through the owner's matrix and passed to the angle helper.
    HOW: the map manager's address is formed first and the areas' offset added to it (base); one
    variable holds the lateral through every step ($f22); the last call's x is read before its z
-   (retail loads $f13 first). @@ */
+   (retail loads $f13 first). */
 extern "C" void PlaceOnRoadLine(MapOwner *o)
 {
     Phys *phys = &o->phys;
@@ -881,7 +881,9 @@ extern "C" Phys *FindCarTowardsLine(MapOwner *o)
    is called with 1; otherwise step 30 is called with 0.
    HOW: step 28 (the lateral as a share of the room) takes the car's lateral as its third
    argument, so the box tests keep it in f12; the clear-bit arm comes first in the source and
-   holds the `lw; jalr` tail the other arm jumps into. @@ Settled
+   holds the `lw; jalr` tail the other arm jumps into. Remaining difference: 12/196
+   words: the bound in the two car loops is in f1 in retail and in f12 here, so it is a variable
+   of its own there and not the h of the box tests. Settled
    from the bytes: the call result is taken before the band is computed; list entries and the
    car's +444 are re-read after each call through the physics pointer; step 28 re-reads +428. */
 extern "C" void f_0fbe28(MapOwner *o)
@@ -1186,7 +1188,9 @@ extern "C" void f_0fc4a8(char *o)
    query) less the previous one, wrapped into -pi..pi, is summed into a negative or a positive
    sum, its size into a total, and the change of largest size kept. Stores the change (+104),
    the total (+100), the two sums (+92, +96) and the total over 60 (+116).
-   @@ Settled from the listing: the heading is formed in its own register and the quarter turn
+   Remaining difference: 12/328 words, one cause: global-alloc takes `peak` before the two
+   loop-hoisted zeros, so it gets f27 and they f28; retail has them the other way round.
+   Settled from the listing: the heading is formed in its own register and the quarter turn
    added to it in a second step (f13); the positive sum is read before the negative one, which
    is stored last in the source and so first in the code (rule 59). Settled from the bytes: the
    loops are `while (0.0f < rest)` over a copy of the distance (the rotated entry test is
@@ -1477,7 +1481,10 @@ extern "C" void UpdateBendLevel(MapOwner *o)
    being replayed, sets +124 to 1.
    HOW: the zero the timer is tested against and the squared ratio are one variable (f3 in
    retail): set twice, it is not a constant that local-alloc moves into the next block, so its
-   first set stays in front of the +972 branch. @@
+   first set stays in front of the +972 branch.
+   Remaining difference: 424 against 428 bytes: the last product of the else arm is cross-jumped
+   with the other arm's here (both end in the same registers), not in retail, where the grip
+   record's +392 is in f1 in the first arm and f0 in the second.
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void f_0fcfd8(MapOwner *o)
