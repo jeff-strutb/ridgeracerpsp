@@ -257,15 +257,6 @@ using namespace RacePSP;
 typedef int (CSequenceTimeAttack::*SeqHandler)();
 extern SeqHandler g_timeAttackSequenceStates[];
 
-/* The overlay of a race mode: the movie player's in a replay (2) or a demo (1), else the
-   normal one (0). */
-static inline int OverlayMode(int mode)
-{
-    if (mode == 2)
-        return 2;
-    return mode == 1;
-}
-
 /* @implements 0x03dd70 us _ZN7RacePSP19CSequenceTimeAttackC2Ev
    WHAT IT DOES: Builds the time attack sequence on the sequence base. */
 CSequenceTimeAttack::CSequenceTimeAttack()
@@ -287,14 +278,13 @@ CSequenceTimeAttack::~CSequenceTimeAttack()
 /* @implements 0x03de20 us _ZN7RacePSP19CSequenceTimeAttackD0Ev
    WHAT IT DOES: The deleting destructor. */
 
-/* @draft 0x03de58 us _ZN7RacePSP19CSequenceTimeAttack5StartEP7SeqArgs
+/* @implements 0x03de58 us _ZN7RacePSP19CSequenceTimeAttack5StartEP7SeqArgs
    WHAT IT DOES: Starts a time attack race: starts the sequence base, picks the first state
    (2 in a replay), selects the course, sets the car job controller up with the next random
    seed, makes the race job from the race's settings, sets up the two views, the camera, the
    course's map, the ghost record and the sound.
-   Remaining difference: 36 of 243 words differ (968 bytes against 972). Only the choice of
-   the overlay's argument: retail computes mode == 1 before it tests mode == 2 and sets 2 in
-   a block of its own; this build sets 2 first and overwrites it. */
+   WAITS: no
+   entry: a0 this, a1 the race's settings; exit: nothing */
 void CSequenceTimeAttack::Start(SeqArgs *a)
 {
     CSequenceBase::Initialize(a);
@@ -349,7 +339,12 @@ void CSequenceTimeAttack::Start(SeqArgs *a)
     DjEventCreateParts(djEvent);
     _ZN12CRaceEffects5StartEi(g_raceEffects, carCtrl->CarCount());
     StartRaceSequence(carCtrl, a->mirrored, camera);
-    _Z13SelectOverlayi(OverlayMode(mode));
+    int overlay;
+    if (mode != 2)
+        overlay = mode == 1;
+    else
+        overlay = 2;
+    _Z13SelectOverlayi(overlay);
     g_currentOverlay->Begin(a->mirrored, 0);
     _ZN2Fj11CRace2DBase13FadeFromBlackEi(g_currentOverlay, 3000);
 }

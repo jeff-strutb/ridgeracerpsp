@@ -8,7 +8,7 @@
 
 extern "C" {
 int ErrorPrint(const char *fmt, ...);
-int Printf(char *buf, int size, const char *fmt);
+void Printf(char *buf, int size, const char *fmt);
 void PackInit(void *pack) __asm__("_ZN8PackFileC1Ev");
 void PackAttach(void *pack, void *data) __asm__("_ZN8PackFile6AttachEPv");
 int PackEntryCount(void *pack) __asm__("_ZN8PackFile13GetEntryCountEv");
@@ -182,20 +182,13 @@ void MapManager::AllocateFree(void *data, int area)
     textureArea = area;
 }
 
-/* @draft 0x029040 us MapManager8AllocateE
+/* @implements 0x029040 us MapManager8AllocateE
    WHAT IT DOES: Loads a course: reads the motion and map class packs, sets up the motion and
    event systems, loads the textures of the map class pack, creates the motions, then brings up
    the map class, the three course parts, the event and shading systems, optionally a further
    system, and marks the manager valid. Progress is logged to a text buffer.
-   Remaining difference (8 words): the two stack arguments tested before the optional system
-   are loaded into each other's registers (retail: first value in v1, its sltu result in v0), and
-   the three first stores come out as 13016, isValid, 13020 where retail has 13020, 13016,
-   isValid. Cause found for the last part (sched2, -da): the QI stores and the `li 1` carry the
-   blockage insn as a direct dependant (5 dependants against 4 for the int store), so rank puts
-   them ahead of 13020; the closing zero stores are in retail's order because sched picks the
-   LAST of equal-rank stores first (mini test: the source order 12996, 13004, 13008, 12992 gives
-   12992 first), and isValid is stored before restartEvents so that the `1` dies at the restartEvents store
-   (killer first). Why retail's 13020 outranks the byte stores is not known. */
+   WAITS: no
+   entry: the course's packs, tables and flags; exit: the manager valid */
 void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int shadeArg,
                           int motionA, int motionB, int classArg, int a8, int a9, int a10,
                           int a11, int a12, int a13, int extra1, int extra0, int motionC)
@@ -236,7 +229,8 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     StartCourseEvents(shadeArg, 0);
     AllocEventList(eventList, 0);
     Printf(g_logBuffer, 1024, "Shade init\n");
-    if (extra0 && extra1)
+    bool hasLights = extra0 && extra1;
+    if (hasLights)
         LoadLightPolygons(g_mapLight, extra0, extra1);
     seed = 0x12dfc3e;
     m_isValid = 1;

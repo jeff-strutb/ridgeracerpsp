@@ -129,11 +129,11 @@ struct CamTail {
     CamTail()
     {
         m0 = 0;
-        m244 = 0;
         m200 = 0;
         m8 = 0;
         m20 = 0;
         m28 = 0;
+        m244 = 0;
     }
 };
 
@@ -145,16 +145,14 @@ struct f_08206c_t {
 };
 
 /* The race camera (3376 bytes): the eyes and the camera's state. */
-struct Camera : f_08206c_t {
-    Camera() {}
+struct Camera {
+    f_08206c_t eyes;
     CamTail m3104;
 };
 
 /* One view of the race (752 bytes). */
 struct View {
-    int m0;
-    int m4;
-    int m8;
+    float x, y, z;
     char m12[468];
     float fov;
     float aspect;
@@ -171,9 +169,7 @@ struct View {
     float m528;
     float m532;
     char m536[72];
-    int m608;
-    int m612;
-    int m616;
+    float rx, ry, rz; /* 608 */
     char m620[36];
     int m656;
     char m660[92];
@@ -190,33 +186,43 @@ struct View {
         zNear = nearest;
         zFar = farthest;
     }
+    /* Sets the clip volume: the picture's shape, the range and the half sizes. */
+    void SetClip(float shape, float nearest, float farthest)
+    {
+        zNear = nearest;
+        zFar = farthest;
+        m528 = 1400.0f;
+        m532 = 1400.0f;
+        aspect = shape;
+    }
+    void SetOrigin(int x0, int y0)
+    {
+        m512 = x0;
+        m516 = y0;
+    }
     void SetScreen(int w, int h)
     {
         width = count * w;
         height = h;
-        m512 = 2048;
-        m516 = 2048;
         cx = w * 0.5f;
         cy = h * 0.5f;
     }
     View()
     {
         count = 1;
-        m0 = 0;
-        m4 = 0;
-        m8 = 0;
+        x = 0.0f;
+        y = 0.0f;
+        z = 0.0f;
         SetFov(60.0f * 3.14159f / 180.0f);
-        aspect = 480.0f / 272.0f;
-        SetRange(300.0f, 2000000.0f);
-        m528 = 1400.0f;
-        m532 = 1400.0f;
+        SetClip(480.0f / 272.0f, 300.0f, 2000000.0f);
+        SetOrigin(2048, 2048);
         SetScreen(480, 272);
         SetFov(60.0f * 3.14159f / 180.0f);
         SetRange(300.0f, 3000000.0f);
         SetFov(60.0f * 3.14159f / 180.0f);
-        m608 = 0;
-        m612 = 0;
-        m616 = 0;
+        rx = 0.0f;
+        ry = 0.0f;
+        rz = 0.0f;
         m656 = 0;
     }
 };
@@ -403,10 +409,10 @@ void CSequenceBase::CreateCarCtrl()
 /* @draft 0x0392b0 us _ZN7RacePSP13CSequenceBase11CreateViewsEv
    WHAT IT DOES: Builds the two views: each full screen (480 by 272, centred), 30 degrees of
    field of view, with its depth range.
-   Remaining difference: 113 of 118 words differ (472 bytes against 464). The constants now have
-   retail's values; the loop's -1 is hoisted into s8 (its save and restore are the two extra
-   words) where retail sets it in v0 inside the loop, the 1 takes s4 (retail s3), and the
-   float stores at 484 to 528 are scheduled in another order. */
+   DIFFERS: 472 bytes against 464; the instructions and their order are retail's but for the
+   array loop's end value -1: kept in s8 here (saved and restored), set in v0 inside the loop in
+   retail, as in the map manager's constructor (0x029824). Besides that 1 and 2048 change
+   places in s3/s4 and three constants in f22/f24/f25. */
 void CSequenceBase::CreateViews()
 {
     views = new View[2];
@@ -414,11 +420,11 @@ void CSequenceBase::CreateViews()
 
 /* @draft 0x039480 us _ZN7RacePSP13CSequenceBase12CreateCameraEv
    WHAT IT DOES: Builds the race camera and clears its state.
-   Draft: retail forms the state's address (raw block + 3120) in s1 before the eyes'
-   constructor call and stores through it after; this source forms it after the call.
-   sched1 lets a pseudo set after a call move above it only if that pseudo already crosses a
-   call (REG_N_CALLS_CROSSED), so retail's state pointer must be a value also live across
-   another call (not yet found; m0 is stored from the raw block, the rest through s1). */
+   DIFFERS: 41 of 66 words, one cause: retail forms the state's address (block + 3120) in s1
+   before the eyes' constructor call, here it is formed after it, so every saved register is one
+   lower. The clearing stores are in retail's order. Retail's form is what the array loop gives when
+   that address is stepped with the element before the single turn is unrolled; why it is not
+   stepped here is not known. */
 void CSequenceBase::CreateCamera()
 {
     camera = new Camera[1];

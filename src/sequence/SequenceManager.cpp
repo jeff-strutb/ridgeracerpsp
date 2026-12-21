@@ -273,7 +273,7 @@ extern char g_carDataBase[];
 extern char g_carBlockName[];
 extern char g_sequenceDataBase[];
 extern unsigned char g_cellValue[];
-extern const int s_cellSizeByte;
+extern const int s_cellSize[]; /* the database's field sizes by type; [1] is a byte's */
 
 CSequence g_sequence;
 char g_courseSceneName[64];
@@ -363,12 +363,14 @@ void ShowTestModeScene()
    WHAT IT DOES: Prepares the race scenes for the chosen car: looks up the car's course block
    and shows "Course<block>", copies the car's class record, and shows the engine sound scene
    for a plane-type car or for a truck-type car.
-   Remaining difference: scheduling only; retail loads the address of g_carBlockName into s0
-   before the first call (in its delay slot), this build after it, shifting the prologue.
-   2026-11-16 (sched2 dump): no EH region here, so sched2 hoists the saved-register address
-   sets across calls; lui s0 (insn 30) waits on the s0 save (anti dependence), which issues
-   last, and then the call wins the tie; retail issues lui s0 first. A scheduling order, not
-   the source's statement order. */
+   HOW: the block name is copied to its buffer, the scene name is made from it; the class byte
+   chooses between the two sound scenes.
+   WAITS: no
+   entry: nothing; exit: nothing
+   DIFFERS: 21 of 74 words, order only: retail has the four kept addresses in front of the first
+   call in the order their registers are saved, the call last; here the database's goes first and
+   the block name's comes after the call. Naming the buffer in a local before the call, or nesting
+   the look-ups in the copies, is further off. */
 void RequestCarAndSoundScenes()
 {
     char *block = ((DB::CDataBase *)g_carDataBase)->Field("CarGetBlock", (const char *)g_sequence.GetRival(0).a, -1);
@@ -376,7 +378,7 @@ void RequestCarAndSoundScenes()
     sprintf(g_courseSceneName, "Course%s", g_carBlockName);
     g_sequence.RequestScene(g_courseSceneName);
     void *cls = ((DB::CDataBase *)g_carDataBase)->Get("Class", (const char *)g_sequence.GetRival(0).a, 0, 0);
-    memcpy(g_cellValue, cls, s_cellSizeByte);
+    memcpy(g_cellValue, cls, s_cellSize[1]);
     if (g_cellValue[0] == 7)
         g_sequence.RequestScene("SoundCarGetPlane");
     else
@@ -481,25 +483,28 @@ static inline bool IsWireless()
     return g_cellValue[0] == 3;
 }
 
-/* @draft 0x0036a0 us _Z13ShowPauseMenuv
+/* Tells whether a remembered parameter names a car: the row's name, asked for as the string it is. */
+static inline bool smr01NamesCar(const Param &p)
+{
+    return (const char *const &)p.a != 0;
+}
+
+/* @implements 0x0036a0 us _Z13ShowPauseMenuv
    WHAT IT DOES: Copies the record for the current sequence number and shows the pause menu,
    the wireless pause menu when the record says the race is wireless.
-   Remaining difference: retail keeps &g_sequence.course in s1 across the calls and forms
-   &g_sequence as s1-276 for the last call; this build keeps &g_sequence in s1 (prologue order
-   and the final addiu differ). Tried 2026-11-16: a Param *pm = &g_sequence.course local with the
-   call on g_sequence itself folds every address to constants (no saved register, 36 words). */
+   HOW: the manager is named directly each time, so its address for the last call is taken back
+   from the course parameter's; the request is written in both arms.
+   WAITS: no
+   entry: nothing; exit: nothing */
 void ShowPauseMenu()
 {
-    CSequence *seq = &g_sequence;
-    Param p = seq->course;
+    Param p = g_sequence.course;
     void *rec = ((DB::CDataBase *)g_sequenceDataBase)->Get("SequenceNumber", (const char *)p.a, 0, 0);
-    memcpy(g_cellValue, rec, s_cellSizeByte);
-    const char *name;
+    memcpy(g_cellValue, rec, s_cellSize[1]);
     if (IsWireless())
-        name = "WirelessPauseMenu";
+        g_sequence.RequestScene(AddLanguageSuffix("WirelessPauseMenu"));
     else
-        name = "PauseMenu";
-    seq->RequestScene(AddLanguageSuffix(name));
+        g_sequence.RequestScene(AddLanguageSuffix("PauseMenu"));
 }
 
 /* @implements 0x003744 us StartTitleScene
@@ -878,17 +883,15 @@ void CSequence::LeaveSequence3()
     leaveHandler = 0;
 }
 
-/* @draft 0x004198 us _ZN9CSequence15EnterSingleRaceEv
+/* @implements 0x004198 us _ZN9CSequence15EnterSingleRaceEv
    WHAT IT DOES: Enters the single race (sequence 5). It saves the 14 game parameters and
    clears them; coming from the race setup it stops the old car scenes, from sequence 4 it
    resets. It starts the intro timer and, when a car is chosen, shows the result effects and
    the car's course and sound scenes with that car's parameter in force, then restores the
    parameters and continues in RememberSingleRaceParams.
-   Remaining difference: retail reloads saved[0].a for the second test and does not thread
-   the two tests together; this build threads them and shares the constants 2 and 24 in
-   s1/s4. With -fno-thread-jumps only the reload remains. Retail's reload means saved[0] is
-   not CSE'd across the first block's calls; a `const Param &sv = saved[0]` test changes
-   nothing (same 136 words). */
+   HOW: the chosen car is asked for before each of the two slots.
+   WAITS: no
+   entry: a0 this; exit: the step handler set */
 void CSequence::EnterSingleRace()
 {
     Param saved[14];
@@ -908,7 +911,7 @@ void CSequence::EnterSingleRace()
             ResetSequence();
         heaps[2].Init(GetSingleRaceIntroLength(), 0);
     }
-    if (saved[0].a) {
+    if (smr01NamesCar(saved[0])) {
         Slot *s = &slots[5];
         slots[5].timer = 2;
         slots[5].first = 24;
@@ -1666,28 +1669,28 @@ Elem28 *CSequence::FindSubPlayer(const char *name)
     return &subPlayers[i];
 }
 
-/* @draft 0x005c34 us FindNamedData
+/* @implements 0x005c34 us FindNamedData
    WHAT IT DOES: Sends a named event to the scene player or sub-player that knows it and
    returns its answer, 0 if none does.
-   Remaining difference: register allocation only; retail has name in s4, -1 in s3, the
-   table in s5 and this in s6, this build swaps each pair. */
+   HOW: the 80 scene players first, asked through their package's file list, then the 40
+   sub-players, asked by their file's name; one counter serves both searches.
+   WAITS: no
+   entry: a0 this, a1 name; exit: the data's address or 0 */
 int CSequence::FindNamedData(const char *name)
 {
-    for (int i = 0; i < 80; i++) {
-        int idx = scenePlayers[i].idx;
-        if (idx == -1)
+    int i;
+
+    for (i = 0; i < 80; i++) {
+        if (scenePlayers[i].idx == -1)
             continue;
-        if (FindFileInPackage(name, idx) == -1)
-            continue;
-        return scenePlayers[i].FindFile(name);
+        if (FindFileInPackage(name, scenePlayers[i].idx) != -1)
+            return scenePlayers[i].FindFile(name);
     }
-    for (int i = 0; i < 40; i++) {
-        int idx = subPlayers[i].idx;
-        if (idx == -1)
+    for (i = 0; i < 40; i++) {
+        if (subPlayers[i].idx == -1)
             continue;
-        if (strcmp(g_fileTable[idx].name, name) != 0)
-            continue;
-        return subPlayers[i].Data();
+        if (strcmp(g_fileTable[subPlayers[i].idx].name, name) == 0)
+            return subPlayers[i].Data();
     }
     return 0;
 }

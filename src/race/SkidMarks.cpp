@@ -130,37 +130,29 @@ extern "C" void SkidPoolInit(SkidPool *p, void *buf, int nvert, int nrec)
     }
 }
 
-/* @draft 0x034cfc us SkidPoolTake
+/* @implements 0x034cfc us SkidPoolTake
    WHAT IT DOES: Takes a free strip from the pool, searching round from where the last search
    stopped; returns 0 when every strip is in use. 
-   The result is set on each path (`else r = 0;` is hoisted by ce2 above the first test, so r
-   takes v1 as retail). Remaining: same size; only t1/t2/t3 are permuted (retail: p copy t3,
-   recs base t2, idx*16 t1). */
+   WAITS: no
+   entry: a0 the pool; exit: the strip, or 0 */
 extern "C" SkidRec *SkidPoolTake(SkidPool *p)
 {
-    SkidRec *r;
-
-    if (p->used < p->count) {
-        unsigned int idx = p->next;
-        unsigned int k;
-        for (k = 0; k < (unsigned int)p->count; k++) {
-            if (p->recs[idx].state == 0) {
-                p->recs[idx].state = 1;
-                p->recs[idx].count = 0;
-                p->recs[idx].start = 0;
-                p->recs[idx].end = 0;
-                p->used++;
-                p->next = (p->next + 1) % p->count;
-                r = &p->recs[idx];
-                goto out;
-            }
-            idx = (idx + 1) % p->count;
+    if (p->used >= p->count)
+        return 0;
+    unsigned int idx = p->next;
+    for (unsigned int k = 0; k < (unsigned int)p->count; k++) {
+        if (p->recs[idx].state == 0) {
+            p->recs[idx].state = 1;
+            p->recs[idx].count = 0;
+            p->recs[idx].start = 0;
+            p->recs[idx].end = 0;
+            p->used++;
+            p->next = (p->next + 1) % p->count;
+            return &p->recs[idx];
         }
-        r = 0;
-    } else
-        r = 0;
-out:
-    return r;
+        idx = (idx + 1) % p->count;
+    }
+    return 0;
 }
 
 /* @implements 0x034df4 us SkidPoolFree
@@ -443,17 +435,21 @@ static inline unsigned int PoolCount(SkidPool *p)
     return p->count;
 }
 
-/* @draft 0x035aa0 us SkidPoolDraw
+static inline int PoolUsed(SkidPool *p)
+{
+    return p->used;
+}
+
+/* @implements 0x035aa0 us SkidPoolDraw
    WHAT IT DOES: Draws every strip of the pool with at least three points as a triangle strip.
    A strip whose both ends are further from the camera than the fade distance is not drawn;
    if it is closed and the pool is running low, it is marked for recycling, and strips so
    marked are returned to the pool.
    HOW: the loop's test asks the pool for its count through an inline function: the pool's
    address is then formed at the entry test and at the latch, and the copy made at both is what
-   the recycle call takes. Each end's distance is divided in place, and both are turned into
-   fades after the second call.
-   DIFFERS: 632 bytes against 636: retail moves the first distance into its saved register and
-   divides it there, here one division does both; the registers of the first point's bytes differ.
+   the recycle call takes. Both ends' distances are measured first, then each is turned into
+   a fade.
+   WAITS: no
    entry: the marks, the list, the camera; exit: the end of the list */
 extern "C" unsigned int *SkidPoolDraw(SkidMarks *m, unsigned int *dl, float x, float y, float z)
 {
@@ -470,15 +466,13 @@ extern "C" unsigned int *SkidPoolDraw(SkidMarks *m, unsigned int *dl, float x, f
         float start = r->start;
         float end = r->end;
         float a = CourseAreas8f_0e3b3c(g_courseAreas, z, start);
-        a = a / 700.0f;
         float b = CourseAreas8f_0e3b3c(g_courseAreas, z, end);
-        b = b / 700.0f;
-        a = 1.0f - a;
-        b = 1.0f - b;
-        if (a < 0 && b < 0) {
+        float startFade = 1.0f - a / 700.0f;
+        float endFade = 1.0f - b / 700.0f;
+        if (startFade < 0 && endFade < 0) {
             if (r->state != 2)
                 continue;
-            if (m->keep < m->pool.used)
+            if (m->keep < PoolUsed(&m->pool))
                 r->state = 3;
             continue;
         }
