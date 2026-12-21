@@ -47,9 +47,9 @@ struct TexVertex {
    interpolated along the edge (texture coordinates, colour and position). A polygon with
    something left is written as vertices to out and as base, vertex address and fan commands
    to the display list; the ends of both outputs are returned through outEnd and dlEnd.
-   Remaining difference: control flow and the vector code match; register allocation differs
-   from the strip pointer's register (retail keeps the input in s1, set after the first test)
-   and the distance loop's index givs onward. */
+   Remaining difference: 1732 vs 1748 bytes, 336 of 437 words. Retail makes the plane's bit at the
+   head of the plane loop and again at its end, with an empty delay slot after the test (0x029cb0 to
+   0x029cc8); here it is made once per pass. The index givs of the distance and edge loops differ. */
 void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in, unsigned int *dl, int n,
               TexVertex **outEnd, unsigned int **dlEnd, int strips)
 {
@@ -237,8 +237,9 @@ struct TexNormVertex {
    first vertex). A polygon with something left is written as vertices to out and as base,
    vertex address and fan commands to the display list; the ends of both outputs are returned
    through outEnd and dlEnd.
-   Remaining difference: retail spills planes and keeps the buffer index unscaled (s7), and
-   computes the interpolated colour before the position and normal stores of the same block. */
+   Remaining difference: 433 of 441 words: retail spills planes and keeps the buffer index unscaled
+   (s7); here planes stays in a saved register. Retail also computes the interpolated colour before
+   the position and normal stores of the same block. */
 void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned int *dl, int n,
               LitVertex **outEnd, unsigned int **dlEnd)
 {
@@ -348,8 +349,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    first vertex). A polygon with something left is written as vertices to out and as base,
    vertex address and fan commands to the display list; the ends of both outputs are returned
    through outEnd and dlEnd.
-   Remaining difference: retail spills planes and keeps the buffer index unscaled (s7), and
-   computes the interpolated colour before the position and normal stores of the same block. */
+   Remaining difference: 478 of 483 words: retail spills planes and keeps the buffer index unscaled
+   (s7); here planes stays in a saved register. Retail also computes the interpolated colour before
+   the position and normal stores of the same block. */
 void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, unsigned int *dl,
               int n, TexLitVertex **outEnd, unsigned int **dlEnd)
 {
@@ -461,8 +463,8 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
    first vertex). A polygon with something left is written as vertices to out and as base,
    vertex address and fan commands to the display list; the ends of both outputs are returned
    through outEnd and dlEnd.
-   Remaining difference: retail spills planes and keeps the buffer index unscaled (s7); the
-   rest is register allocation and scheduling that follows from it. */
+   Remaining difference: 309 of 376 words: retail spills planes and keeps the buffer index unscaled
+   (s7); the rest is register allocation and scheduling that follows from it. */
 void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
               unsigned int *dl, int n, TexNormVertex **outEnd, unsigned int **dlEnd)
 {

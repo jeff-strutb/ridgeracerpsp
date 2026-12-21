@@ -252,9 +252,8 @@ void CView::Apply()
 /* @draft 0x0cc438 us _ZN5CView11PutViewport
    WHAT IT DOES: Writes the viewport scale and offset commands into a display list; returns
    the next free word.
-   DIFFERS: FP register choice for the converted values (retail converts the negated half
-   height from a separate register, f4 into f3) and the order of the first two loads; all
-   24 orders of the four locals tried, also int locals and an inline helper. */
+   HOW: the offset is h / -2, not -(h / 2): that gives the converted value its own register.
+   DIFFERS: 7 words, the order of the first loads and the registers that follow from it. */
 unsigned int *CView::PutViewport(unsigned int *p)
 {
     float sw = (float)(w / 2);
@@ -272,9 +271,9 @@ unsigned int *CView::PutViewport(unsigned int *p)
     return p;
 }
 
-/* @draft 0x0cc4e4 us _Z11PutViewportiiiiPj
+/* @implements 0x0cc4e4 us _Z11PutViewportiiiiPj
    WHAT IT DOES: The same for a given viewport.
-   DIFFERS: FP register choice only, as in the member version. */
+   HOW: the offset is h / -2, as in the member version. */
 unsigned int *PutViewport(int x, int y, int w, int h, unsigned int *p)
 {
     float sw = (float)(w / 2);
@@ -295,16 +294,10 @@ unsigned int *PutViewport(int x, int y, int w, int h, unsigned int *p)
 #define VIEW_WORD(k) *p = (((const unsigned int *)view.m)[k] >> 8) | 0x3d000000; p++;
 #define PROJ_WORD(k) *p = (((const unsigned int *)proj.m)[k] >> 8) | 0x3f000000; p++;
 
-/* @draft 0x0cc584 us _ZN5CView3Put
+/* @implements 0x0cc584 us _ZN5CView3Put
    WHAT IT DOES: Writes the viewport, the view matrix's 4x3 part and the projection matrix
    into a display list, and loads the clip planes; returns the next free word.
-   DIFFERS: only the viewport part's FP registers, as in PutViewport.
-   Cycle 2026-11-16 (lreg dump): the floats are (subreg:SF (reg/v:SI)) user vars via Bits();
-   local-alloc combine_regs ties the negated int (neg:SI, pseudo 196) to sh's floatsisf output
-   (209), so ours converts in place (f1); retail leaves them untied (mtc1 f4, cvt f3,f4), which
-   shifts sh/ox/oy to f3/f2/f1. The other three conversions tie in both. No source shape that
-   stops only that tie is derivable (local orders, int locals and a helper already tried); no
-   change made. */
+   HOW: the viewport offset is h / -2, as in PutViewport. */
 unsigned int *CView::Put(unsigned int *p)
 {
     float sw = (float)(w / 2);

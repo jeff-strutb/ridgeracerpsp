@@ -412,7 +412,10 @@ extern "C" void ChooseShorterAngleTriple(AngLerp *a)
    HOW: the same node walk as 0x0db864; the first animation's data comes through the divided-frame
    reader, the second's straight from its current frame.
    WAITS: no
-   entry: from, to = the animations, out = matrix array, t = blend (0 to 1); exit: out filled. */
+   entry: from, to = the animations, out = matrix array, t = blend (0 to 1); exit: out filled.
+   Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
+   Remaining difference: 2872 vs 2864 bytes, 318 of 718 words. First draft; the control flow follows the
+   listing, the cause of the 8 bytes is not looked for yet. */
 extern "C" void BlendNodesAtFrame(AnimData *from, AnimData *to, Matrix *out, float t)
 {
     AngLerp l;
@@ -546,7 +549,10 @@ extern "C" void BlendNodesAtFrame(AnimData *from, AnimData *to, Matrix *out, flo
    kind 7 nodes.
    HOW: as 0x0dc0d0; the third animation's data is read at its current frame and is not tested.
    WAITS: no
-   entry: from, to, pos = the animations, out = matrix array, blend (0 to 1); exit: out filled. */
+   entry: from, to, pos = the animations, out = matrix array, blend (0 to 1); exit: out filled.
+   Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
+   Remaining difference: 3240 vs 3200 bytes, 779 of 810 words. First draft; the cause of the 40 bytes is
+   not looked for yet, the word count is mostly the shift that follows from it. */
 extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
                                               float blend)
 {
@@ -691,7 +697,9 @@ extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, Anim
    HOW: as 0x0dcc00.
    WAITS: no
    entry: from, to, pos = the animations, out = matrix array, weights = one per node; exit: out
-   filled. */
+   filled.
+   Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
+   Remaining difference: 3248 vs 3208 bytes, 772 of 812 words; the same 40 bytes as 0x0dcc00. */
 extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
                                        const float *weights)
 {
@@ -847,7 +855,9 @@ extern "C" unsigned char *ReadRecord(AnimData *pb, unsigned int frame, int idx)
    calls); three zero-initialised angle unions live across the loop receive the angles of kinds 4-6
    beside the key (retail's 16-byte aligned slots are the spilled halfword unions).
    WAITS: no
-   entry: keys, pb, pos (second animation or null); exit: keys filled. */
+   entry: keys, pb, pos (second animation or null); exit: keys filled.
+   Remaining difference: 2228 vs 2248 bytes, 542 of 562 words. Retail stores the third components
+   (offsets 8 and 20) through an FP register, as in WriteKeyFromRecord; cause not found. */
 extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, int arg)
 {
     Key *keys = (Key *)a;
@@ -993,8 +1003,8 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, int arg)
    the kind selects the part of the key as in WriteKeyFromRecord.
    WAITS: no
    entry: k = output key, pb = animation, arg = the second animation (may be null), i = record.
-   Remaining difference: not graded yet; see WriteKeyFromRecord for the FPR store of the third
-   component. */
+   Remaining difference: 442 of 474 words. Retail stores the third components (offsets 8 and 20)
+   through an FP register, as in WriteKeyFromRecord; cause not found. */
 extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, int arg, int i)
 {
     Bytes4 x, y, z;
@@ -1234,15 +1244,10 @@ static inline int FindKeySpan(const HKey *e, int n, float t)
 /* @draft 0x0dfba8 us EvalHermite
    WHAT IT DOES: Evaluates a Hermite spline through n keys at frame t: finds the span whose end key
    is at or after t and blends its two values and tangents with the cubic Hermite weights.
-   Remaining difference: the span search loop (8 bytes short, every later word shifted). Retail
-   counts i from 1 against n and recomputes j = i - 1 inside the loop and again on the normal exit,
-   then tests j == -1; this spelling counts j against n - 1 (blez guard). The arithmetic after the
-   search matches retail's instruction for instruction.
-   2026-11-16 cycle: tried i from 1 with j = i - 1 after the loop: the loop head now matches (li a2,1;
-   slt; beqz), 63 -> 61 words, size still 252, but combine folds j == -1 into i == 0 (beqz a2) and j
-   is only made after the exit. Retail keeps j in its own register made every pass (addiu a3,a2,-1
-   before the step) and remade on the normal exit: loop.c's shape for a second induction variable
-   reduced to a giv of i. Lead (tested on 0x0dfca4, see there): j stepped with i. */
+   Remaining difference: 2 words, two loads swapped. Retail loads the second key's time difference
+   operand (12(v0)) before the subu and the second key's value (0(v0)) after it; here the value
+   comes first. The search loop is retail's now: an inline search that returns i - 1 from both
+   exits gives the separate register for j. */
 extern "C" float EvalHermite(HKey *e, int n, float t)
 {
     int j = FindKeySpan(e, n, t);
@@ -1270,9 +1275,13 @@ extern "C" float EvalHermite(HKey *e, int n, float t)
    0x0dfba8's cycle showed). The source shape that sets it on both exits is not found yet. */
 extern "C" short EvalHermiteAngle(HKey *e, int n, float t)
 {
-    int j = FindKeySpan(e, n, t);
+    int i, j;
     short r = 0;
 
+    for (i = 1, j = 0; i < n; i++, j++) {
+        if (t <= (float)e[i].time)
+            break;
+    }
     if (j != -1) {
         HKey *a = &e[j];
         HKey *b = a + 1;
@@ -1383,12 +1392,9 @@ struct SegTab {
    between them, through the segment table (each passed segment adds its length to the frame base;
    the last frame of a segment does not blend forward) and the header's frame divider. Returns 0 when
    the animation has no segment table or fewer than two segments.
-   Remaining difference: 17 words. (1) Retail converts the time for the loop tests before the loop's
-   blez guard; here loop.c hoists it into the preheader after the guard. (2) Retail holds the first
-   frame in t0, the register of the 0/1 result, so the source probably reuses the result variable
-   for it; here it gets a0. Tried (2026-11-16): `int ti = (int)time;` before the loop puts the
-   conversion before the guard, but CSE then reuses ti for the later (int)time in the k < 2 arm,
-   which retail converts again (300 B vs 308, 61 words). */
+   Remaining difference: 9 words, all in the k < 2 path. Retail keeps the first frame in t0, the
+   register of the 0/1 result, and moves it to v0 at the end, and leaves a delay slot empty; here
+   the frame gets a0 and the slot is filled. The source probably reuses the result variable. */
 extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
 {
     int wrap = 0;
@@ -1520,6 +1526,7 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
     BuildKeysWithTranslationAnim(tmp, pb, arg);
     for (i = 0; i < pb->hdr->count; i++) {
         Key *a = &keys[i];
+        Key *c = &tmp[i];
         float x0, x1, x2, x3, x4, x5;
         float d0, d1, d2, d3, d4, d5;
 
@@ -1528,11 +1535,11 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, int arg)
         l.from[0] = a->r[0];
         l.from[1] = a->r[1];
         l.from[2] = a->r[2];
-        d0 = tmp[i].t[0] - x0; d1 = tmp[i].t[1] - x1; d2 = tmp[i].t[2] - x2;
-        d3 = tmp[i].s[0] - x3; d4 = tmp[i].s[1] - x4; d5 = tmp[i].s[2] - x5;
-        l.to[0] = tmp[i].r[0];
-        l.to[1] = tmp[i].r[1];
-        l.to[2] = tmp[i].r[2];
+        d0 = c->t[0] - x0; d1 = c->t[1] - x1; d2 = c->t[2] - x2;
+        d3 = c->s[0] - x3; d4 = c->s[1] - x4; d5 = c->s[2] - x5;
+        l.to[0] = c->r[0];
+        l.to[1] = c->r[1];
+        l.to[2] = c->r[2];
         d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
         a->t[0] = x0 + d0;
         a->t[1] = x1 + d1;
@@ -1568,7 +1575,9 @@ extern "C" void BuildKeysAtWholeFrame(void *a, AnimData *pb)
    which shifts the divider path by a word.
    2026-11-16 cycle on (2): out's six floats read into locals before the blend (in out, then tmp
    order): no change at all (88 words, same load order), so the order is sched1's choice, not
-   expansion order; reverted. Next look belongs in the sched1 dump (priorities of the two load sets). */
+   expansion order; reverted. Next look belongs in the sched1 dump (priorities of the two load sets).
+   Corrected after the last grade, so not measured: the fraction near the end divides by the
+   remainder frames % k (the listing's mfhi at 0x0e0ac4), not by k as the graded body did. */
 extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
 {
     int f0, f1;
@@ -1617,17 +1626,12 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, int arg, int idx)
     WriteKeyWithTranslationAnim(out, pb, arg, idx);
     pb->frame = f1;
     WriteKeyWithTranslationAnim(&tmp, pb, arg, idx);
-    float x0 = out->t[0], x1 = out->t[1], x2 = out->t[2];
-    float x3 = out->s[0], x4 = out->s[1], x5 = out->s[2];
-    float d0 = tmp.t[0] - x0, d1 = tmp.t[1] - x1, d2 = tmp.t[2] - x2;
-    float d3 = tmp.s[0] - x3, d4 = tmp.s[1] - x4, d5 = tmp.s[2] - x5;
-    d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
-    out->t[0] = x0 + d0;
-    out->t[1] = x1 + d1;
-    out->t[2] = x2 + d2;
-    out->s[0] = x3 + d3;
-    out->s[1] = x4 + d4;
-    out->s[2] = x5 + d5;
+    out->t[0] = out->t[0] + (tmp.t[0] - out->t[0]) * frac;
+    out->t[1] = out->t[1] + (tmp.t[1] - out->t[1]) * frac;
+    out->t[2] = out->t[2] + (tmp.t[2] - out->t[2]) * frac;
+    out->s[0] = out->s[0] + (tmp.s[0] - out->s[0]) * frac;
+    out->s[1] = out->s[1] + (tmp.s[1] - out->s[1]) * frac;
+    out->s[2] = out->s[2] + (tmp.s[2] - out->s[2]) * frac;
     l.from[0] = out->r[0];
     l.from[1] = out->r[1];
     l.from[2] = out->r[2];

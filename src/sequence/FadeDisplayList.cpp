@@ -70,7 +70,10 @@ static inline void SetVertex(SpriteVertex *q, int x, int y, int u, int v)
    the whole screen. Every sprite is two vertices from the frame's vertex memory: the BASE and
    VADDR commands, then the PRIM command.
    WAITS: no
-   entry: list = the display list cursor; exit: the new cursor. */
+   entry: list = the display list cursor; exit: the new cursor.
+   Remaining difference: 2452 vs 2440 bytes, 340 of 613 words. In the spreading
+   loop retail keeps the step counter on the stack (0(sp), cleared at 0x0ea37c) and the clear
+   colour's 0xcb000000 word in s8; here the counter has s4 and the word is made again each time. */
 int WriteGlowList(int list)
 {
     unsigned int *p = (unsigned int *)list;

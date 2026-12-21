@@ -27,7 +27,7 @@ static __inline__ unsigned int PackWord(unsigned int w)
     return (w >> 8) | 0x3b000000;
 }
 
-/* @draft 0x0fea50 us WriteWorldMatrix
+/* @implements 0x0fea50 us WriteWorldMatrix
    WHAT IT DOES: Writes a model's world matrix as GE commands: a 0x3a command, then the
    twelve matrix words of the 4x3 block (each row's first three words, packed), then a 0x1f
    command whose low bit is the flag bit 0x10. When flag bit 0x20 is set, the first three rows
@@ -216,7 +216,10 @@ static inline int Bits(float f)
    changes, and the call of the mesh's command list. Ends with WritePartListEnd.
    HOW: the last texture and the last group written are remembered in two globals.
    WAITS: no
-   entry: idx = object number, mat = world matrix, p = list, clip; exit: the list's new end. */
+   entry: idx = object number, mat = world matrix, p = list, clip; exit: the list's new end.
+   Remaining difference: 956 vs 920 bytes, 29 of 239 words: retail sends both a missing placement and
+   type 2 to one block that writes 0x4a, 0x4b and 0xc0; here that block is emitted twice, so
+   the source has one shared case for the two. */
 extern "C" unsigned int *WriteModelListAtMatrix(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
 {
     EvData *data = g_mapManager.Events();
@@ -314,7 +317,10 @@ extern "C" unsigned int *WriteModelListAtMatrix(int idx, const Mat43 *mat, unsig
    HOW: as WriteModelListAtMatrix.
    WAITS: no
    entry: idx = object number, mat = world matrix, p = list, clip, u, v = the texture shift; exit:
-   the list's new end. */
+   the list's new end.
+   Remaining difference: 652 vs 668 bytes, 145 of 167 words: retail makes the 0x4a and 0x4b words
+   from the two floats once, before the loop, and keeps them on the stack; here they are made in
+   the loop. */
 extern "C" unsigned int *WriteModelListAtScreenPoint(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip, float u,
                                                      float v)
 {
@@ -375,7 +381,10 @@ extern "C" unsigned int *WriteModelListAtScreenPoint(int idx, const Mat43 *mat, 
    every group.
    HOW: as WriteModelListAtMatrix.
    WAITS: no
-   entry: idx = object number, mat = world matrix, p = list, clip; exit: the list's new end. */
+   entry: idx = object number, mat = world matrix, p = list, clip; exit: the list's new end.
+   Remaining difference: 1052 vs 1008 bytes, 197 of 263 words: retail sends both a missing placement and
+   type 2 to one block that writes 0x4a, 0x4b and 0xc0; here that block is emitted twice.
+   Retail also only compares the last-group global and never stores it; here it is stored. */
 extern "C" unsigned int *WriteModelListFromMatrixFloats(int idx, const Mat43 *mat, unsigned int *p, unsigned int clip)
 {
     EvData *data = g_mapManager.Events();

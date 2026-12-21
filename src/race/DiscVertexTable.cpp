@@ -65,7 +65,10 @@ extern "C" void RunDiscInit(void)
    of the compiler's static initialiser, so this is the constructor of a static object
    (g_disc) that holds no data.
    WAITS: no
-   entry: the object, unused; exit: none. */
+   entry: the object, unused; exit: none.
+   Remaining difference: 1004 vs 1016 bytes, 220 of 254 words. The vertex loops
+   match but for the register save order. In the command buffer retail holds the constant words in
+   other stack slots and loads kDiscX and kDiscY after the address words are split. */
 extern "C" void BuildDisc(void *unused)
 {
     ByteVertex *v = g_discQuad;

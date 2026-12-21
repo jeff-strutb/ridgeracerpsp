@@ -259,8 +259,6 @@ struct AngObj {
    DRAFT: size 180 vs 184 and 43 words differ; retail keeps the source pointer and the three output pointers in copies (move t1..t3) and reads the packed bytes in the order 1, 2, 0, 3 with the three stores last, which this form does not reproduce. */
 void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
 {
-    int ax, ay, az;
-
     if ((o->src->fmt >> 28) < 6) {
         *x = p[0] | (p[1] << 8);
         p += 2;
@@ -269,10 +267,7 @@ void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, 
         *z = p[0] | (p[1] << 8);
         return;
     }
-    ax = (p[3] << 8) | (p[2] & 0xe0);
-    ay = ((p[2] & 0x1f) << 11) | ((p[1] >> 2) << 5);
-    az = ((p[1] & 3) << 14) | (p[0] << 6);
-    *x = ax;
-    *y = ay;
-    *z = az;
+    *x = (p[3] << 8) | (p[2] & 0xe0);
+    *y = ((p[2] & 0x1f) << 11) | ((p[1] >> 2) << 5);
+    *z = ((p[1] & 3) << 14) | (p[0] << 6);
 }
