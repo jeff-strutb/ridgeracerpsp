@@ -69,6 +69,17 @@ int CMpegFeeder::f_08d17c(int s)
     return 0;
 }
 
+/* Puts what the ring has room for, 32 packets at most; 0 when it is full or all is in. */
+static inline int PutPackets(void *ring, int done, int total)
+{
+    int avail = sceMpegRingbufferAvailableSize(ring);
+    if (avail <= 0)
+        return 0;
+    if (done < total)
+        return sceMpegRingbufferPut(ring, avail < 32 ? MIN(total - done, avail) : 32, avail);
+    return 0;
+}
+
 /* @draft 0x08d190 us f_08d190
    WHAT IT DOES: The feeder thread: until told to stop, puts as many packets of the stream as
    the ring buffer has room for (32 at most), signals the decoder, marks the stream complete
@@ -82,18 +93,9 @@ int f_08d190(SceSize args, void *argp)
     FeedArgs a = *p;
     int done = 0;
     while (*p->state != 2) {
-        int avail = sceMpegRingbufferAvailableSize(a.ring);
-        int n;
-        if (avail > 0) {
-            if (done < a.total) {
-                n = sceMpegRingbufferPut(a.ring, avail >= 32 ? 32 : MIN(avail, a.total - done),
-                                         avail);
-                if (n < 0)
-                    break;
-            } else
-                n = 0;
-        } else
-            n = 0;
+        int n = PutPackets(a.ring, done, a.total);
+        if (n < 0)
+            break;
         done += n << 11;
         sceKernelSignalSema(a.sema, 1);
         if (done == a.total) {

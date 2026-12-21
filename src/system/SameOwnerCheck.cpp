@@ -29,10 +29,7 @@ struct Item {
    entry: this, other item; exit: 1 when same owner and the byte is clear, else 0 */
 bool Owned::SameOwnerIdle(const Item *other)
 {
-    if (other->owner != m4)
-        return false;
-    Refresh();
-    if (m8 != 0)
+    if (other->owner != m4 || (Refresh(), m8 != 0))
         return false;
     return true;
 }

@@ -28,10 +28,10 @@ struct Quat {
 Quat &Quat::Normalize()
 {
     float inv = 1.0f / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
+    v[3] *= inv;
     v[0] *= inv;
     v[1] *= inv;
     v[2] *= inv;
-    v[3] *= inv;
     return *this;
 }
 

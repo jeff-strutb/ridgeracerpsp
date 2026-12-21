@@ -42,14 +42,15 @@ float f_099c30(float x)
 {
     int neg = 0;
     int i;
-    float t, r;
+    float t, r, w;
     const float *c;
     if (x < 0.0f) {
         x = -x;
         neg = 1;
     }
+    w = x;
     while (x > 3.14159274f)
-        x = x - 6.28320312f + 1.78178198e-05f;
+        w = x = w - 6.28320312f + 1.78178198e-05f;
     if (x < 0.0f) {
         x = -x;
         neg ^= 1;
@@ -146,6 +147,13 @@ float SinPolyReduced(float x)
     return p;
 }
 
+static __inline__ float AbsFloat(float v)
+{
+    if (v < 0.0f)
+        v = -v;
+    return v;
+}
+
 /* @draft 0x099fc4 us SinPolyHalfTurn
    WHAT IT DOES: Sine by a degree 11 polynomial for an angle within a half turn (mirrored
    about a quarter turn).
@@ -154,10 +162,8 @@ float SinPolyReduced(float x)
    variable p then `a = p;`: 43 words differ, reverted. */
 float SinPolyHalfTurn(float x)
 {
-    float a = x;
+    float a = AbsFloat(x);
     float z, p;
-    if (x < 0.0f)
-        a = -x;
     if (a > 1.57079637f)
         a = 3.14160156f - a - 8.90890988e-06f;
     z = a * a;
