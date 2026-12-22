@@ -127,7 +127,8 @@ struct CarState {
    there ends the compiler's common path and 1.0 is loaded again at the end.
    DRAFT: same size, 60 words, all in the last block: the order of the copies (velocity, flags,
    orientation) among the step and the position's sum, and f1/f2/f3 after it. Retail loads the
-   orientation's first word before the last two sums are stored. */
+   orientation's first word before the last two sums are stored, and forms the step's x product
+   first; here z goes first, as the step dies in it. No order of the statements changes that. */
 void CarState::StepTowardsState(CarState *s)
 {
     speed += rate;

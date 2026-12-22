@@ -40,42 +40,44 @@ struct Rot3 {
     }
 };
 
+enum { VX, VY, VZ, VW };
+
 struct Vec4 {
-    float x, y, z, w;
+    float v[4];
     Vec4() {}
     Vec4(float px, float py, float pz, float pw)
     {
-        x = px;
-        y = py;
-        z = pz;
-        w = pw;
+        v[VX] = px;
+        v[VY] = py;
+        v[VZ] = pz;
+        v[VW] = pw;
     }
     void Set(float px, float py, float pz, float pw)
     {
-        x = px;
-        y = py;
-        z = pz;
-        w = pw;
+        v[VX] = px;
+        v[VY] = py;
+        v[VZ] = pz;
+        v[VW] = pw;
     }
     void SetDifference(const Vec4 &a, const Vec4 &b)
     {
-        x = a.x - b.x;
-        y = a.y - b.y;
-        z = a.z - b.z;
-        w = 1.0f;
+        v[VX] = a.v[VX] - b.v[VX];
+        v[VY] = a.v[VY] - b.v[VY];
+        v[VZ] = a.v[VZ] - b.v[VZ];
+        v[VW] = 1.0f;
     }
     /* Between the car's axes and the course's: y and z change sign. */
     void Flip()
     {
-        y = -y;
-        z = -z;
-        w = 1.0f;
+        v[VY] = -v[VY];
+        v[VZ] = -v[VZ];
+        v[VW] = 1.0f;
     }
-    void Add(const Vec4 &v)
+    void Add(const Vec4 &o)
     {
-        x += v.x;
-        y += v.y;
-        z += v.z;
+        v[VX] += o.v[VX];
+        v[VY] += o.v[VY];
+        v[VZ] += o.v[VZ];
     }
 };
 
@@ -263,10 +265,10 @@ Vec4 Cpu01TransformPoint(const Mat43p &m, const Vec4 &v) __asm__("Vec3SetTransfo
 /* Sets a direction: the fourth word is one. */
 static inline void Cpu01SetDirection(Vec4 &d, float x, float y, float z)
 {
-    d.x = x;
-    d.y = y;
-    d.z = z;
-    d.w = 1.0f;
+    d.v[VX] = x;
+    d.v[VY] = y;
+    d.v[VZ] = z;
+    d.v[VW] = 1.0f;
 }
 
 /* @implements 0x0bd400 us CarWheelReadRoad
@@ -286,20 +288,20 @@ extern "C" void CarWheelReadRoad(Car *car, int i)
     WheelWork *k = &g->work;
     Contact *hit = &w->hit;
     k->point = v;
-    g->work.point.y += hit->radius;
-    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - g->work.point.y;
+    g->work.point.v[VY] += hit->radius;
+    s->clearance = -car->roadHeight[g_wheelRoadRow[i]] * 0.001f - g->work.point.v[VY];
     k->surface = car->roadSurface[i];
-    const float *across = &car->roadNormal[i].x;
-    Cpu01SetDirection(v, *across, -car->roadNormal[i].y, -car->roadNormal[i].z);
+    const float *across = &car->roadNormal[i].v[VX];
+    Cpu01SetDirection(v, *across, -car->roadNormal[i].v[VY], -car->roadNormal[i].v[VZ]);
     k->normal = v;
     hit->surface = k->surface;
     Vec4 &normal = w->normal;
     normal = k->normal;
     g->normal = Vec3TransformM100(car->phys.world.rot, k->normal);
-    g->normalLength = sqrtf(g->normal.y * g->normal.y + g->normal.z * g->normal.z);
-    float nz = g->normal.z;
-    w->tilt.a[0] = Angle(-Atan2Poly(nz, -g->normal.y));
-    w->tilt.a[2] = Angle(Atan2Poly(g->normal.x, g->normalLength));
+    g->normalLength = sqrtf(g->normal.v[VY] * g->normal.v[VY] + g->normal.v[VZ] * g->normal.v[VZ]);
+    float nz = g->normal.v[VZ];
+    w->tilt.a[0] = Angle(-Atan2Poly(nz, -g->normal.v[VY]));
+    w->tilt.a[2] = Angle(Atan2Poly(g->normal.v[VX], g->normalLength));
     g->attitude.SetIdentity();
     g->attitude.RotatePlane(Angle(-w->tilt.a[0].v.f), 1, 2);
     g->attitude.RotatePlane(Angle(-w->tilt.a[2].v.f), 0, 1);
@@ -351,10 +353,10 @@ extern "C" void CarWheelMoveSuspension(Car *car, int i)
     float rate = (s->travel - s->prevTravel) / 0.016666668f;
     s->travelRateStep = rate - s->travelRate;
     s->travelRate = rate;
-    float *pos = &wheels->wheel[i].pos.x;
-    pos[0] = s->mount.x;
-    pos[1] = s->mount.y + s->travel;
-    pos[2] = s->mount.z;
+    float *pos = &wheels->wheel[i].pos.v[VX];
+    pos[0] = s->mount.v[VX];
+    pos[1] = s->mount.v[VY] + s->travel;
+    pos[2] = s->mount.v[VZ];
 }
 
 /* @implements 0x0bd880 us CarUpdateWheels
@@ -379,19 +381,19 @@ extern "C" void CarUpdateWheels(Car *car)
         CarWheelReadRoad(car, i);
     for (i = 0; i < 4; i++) {
         Suspension *s = &wheels->wheel[i].susp;
-        g->mountSpeed = phys->velocity.y + phys->spin.x * s->mount.z - s->mount.x * phys->spin.z;
+        g->mountSpeed = phys->velocity.v[VY] + phys->spin.v[VX] * s->mount.v[VZ] - s->mount.v[VX] * phys->spin.v[VZ];
         s->mountStep = g->mountSpeed * car->frameTime;
         CarWheelMoveSuspension(car, i);
     }
     CarLiftSunkWheels(car);
     for (i = 0; i < 4; i++) {
         k->corner[i] = wheels->wheel[i].susp.mount;
-        k->corner[i].y = -wheels->wheel[i].susp.clearance;
+        k->corner[i].v[VY] = -wheels->wheel[i].susp.clearance;
     }
     const Vec4 &c3 = k->corner[3];
-    k->across03 = Vec4(c3.x - k->corner[0].x, c3.y - k->corner[0].y, c3.z - k->corner[0].z, 1.0f);
+    k->across03 = Vec4(c3.v[VX] - k->corner[0].v[VX], c3.v[VY] - k->corner[0].v[VY], c3.v[VZ] - k->corner[0].v[VZ], 1.0f);
     const Vec4 &c2 = k->corner[2];
-    k->across12 = Vec4(c2.x - k->corner[1].x, c2.y - k->corner[1].y, c2.z - k->corner[1].z, 1.0f);
+    k->across12 = Vec4(c2.v[VX] - k->corner[1].v[VX], c2.v[VY] - k->corner[1].v[VY], c2.v[VZ] - k->corner[1].v[VZ], 1.0f);
     k->normal = Vec3CrossInl(k->across12, k->across03);
     Vec3NormalizeSelf(&k->normal);
     g->attitude.SetIdentity();
@@ -400,10 +402,10 @@ extern "C" void CarUpdateWheels(Car *car)
     phys->roadNormal = Vec3TransformBankE100(g->attitude, k->normal);
     Vec3NormalizeSelf(&phys->roadNormal);
     phys->roadTilt.Set(Angle(0.0f), Angle(0.0f), Angle(0.0f));
-    phys->roadTilt.a[0] = Angle(-Atan2Poly(phys->roadNormal.z, -phys->roadNormal.y));
-    g->normalYZ = sqrtf(phys->roadNormal.y * phys->roadNormal.y +
-                        phys->roadNormal.z * phys->roadNormal.z);
-    phys->roadTilt.a[2] = Angle(Atan2Poly(phys->roadNormal.x, g->normalYZ));
+    phys->roadTilt.a[0] = Angle(-Atan2Poly(phys->roadNormal.v[VZ], -phys->roadNormal.v[VY]));
+    g->normalYZ = sqrtf(phys->roadNormal.v[VY] * phys->roadNormal.v[VY] +
+                        phys->roadNormal.v[VZ] * phys->roadNormal.v[VZ]);
+    phys->roadTilt.a[2] = Angle(Atan2Poly(phys->roadNormal.v[VX], g->normalYZ));
 }
 
 /* @draft 0x0bdbdc us CarWheelsSetSpringForce
@@ -434,7 +436,7 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
         w->susp.spring = w->susp.force;
         w->susp.force = w->susp.force + w->susp.damping;
         if (touching != 0)
-            w->load.y = w->susp.force;
+            w->load.v[VY] = w->susp.force;
         w++;
     } while (n >= 0);
 }
@@ -450,8 +452,9 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
    WAITS: no
    entry: car; exit: none
-   Remaining difference: 4 bytes short: retail copies the clamped depth to a register of its own
-   (one move more), and has the second wheel's index in a3 and the mounts in a2; ours has a2 and a1. */
+   Remaining difference: 10 words, same size: the addresses of the turn and of the place turned
+   about have s0 and s7 the other way round; the two tie in the global pass, and in retail the
+   place's address lives a little longer. */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
     Phys *phys = &car->phys;
@@ -465,7 +468,8 @@ extern "C" void CarLiftSunkWheels(Car *car)
     int turns = 0;
     int lifted = 0;
     int count = 0;
-    float wheelBase = car->wheels.wheel[0].susp.mount.z - car->wheels.wheel[2].susp.mount.z;
+    float wheelBase = car->wheels.wheel[0].susp.mount.v[VZ] - car->wheels.wheel[2].susp.mount.v[VZ];
+    float most;
     int i, j;
 
     for (i = 0; i < 4; i++) {
@@ -495,7 +499,7 @@ extern "C" void CarLiftSunkWheels(Car *car)
     if (count >= 3) {
         turns = 1;
         lifted = 1;
-        lift.y = depth[2];
+        lift.v[VY] = depth[2];
         depth[1] -= depth[2];
         depth[0] -= depth[2];
     }
@@ -503,7 +507,7 @@ extern "C" void CarLiftSunkWheels(Car *car)
         if (index[0] + index[1] == 3) {
             turns = 1;
             lifted = 1;
-            lift.y += depth[1];
+            lift.v[VY] += depth[1];
             depth[0] -= depth[1];
         } else {
             /* The point of the line through both wheels nearest to the car's middle. */
@@ -514,41 +518,43 @@ extern "C" void CarLiftSunkWheels(Car *car)
             axis = *mount;
             axis.Flip();
             axis.SetDifference(axis, at);
-            axis = Vec3DivInl(axis, Vec3LengthInl(&axis));
-            at.Add(Vec3ScaleInl(axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z));
+            float reach = Vec3LengthInl(&axis);
+            axis = Vec3DivInl(axis, reach);
+            at.Add(Vec3ScaleInl(axis, -at.v[VX] * axis.v[VX] - at.v[VY] * axis.v[VY] - at.v[VZ] * axis.v[VZ]));
             at.Flip();
-            float most = depth[1];
+            most = depth[1];
             most = Max(most, -wheelBase * 0.25f);
-            lift.y += most * (1.0f - share);
-            spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
+            lift.v[VY] += most * (1.0f - share);
+            spin.Set(phys->spin.v[VX], phys->spin.v[VY], phys->spin.v[VZ], 1.0f);
             CarPushWheelOut(car, at, &turn, &spin, most * share);
             spinSum.Add(spin);
-            phys->spin.x += spin.x;
-            phys->spin.z += spin.z;
+            phys->spin.v[VX] += spin.v[VX];
+            phys->spin.v[VZ] += spin.v[VZ];
             depth[0] -= depth[1];
         }
     }
     turns++;
     mount = &wheels->wheel[index[0]].susp.mount;
     at = *mount;
-    spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
-    float most = Max(depth[0], -wheelBase * 0.25f);
-    lift.y += most * (1.0f - share);
+    spin.Set(phys->spin.v[VX], phys->spin.v[VY], phys->spin.v[VZ], 1.0f);
+    most = depth[0];
+    most = Max(most, -wheelBase * 0.25f);
+    lift.v[VY] += most * (1.0f - share);
     CarPushWheelOut(car, at, &turn, &spin, most * share);
-    phys->spin.x += spin.x;
-    phys->spin.z += spin.z;
-    phys->rot.a[0].v.f += turn.x;
     spinSum.Add(spin);
+    phys->spin.v[VX] += spin.v[VX];
+    phys->spin.v[VZ] += spin.v[VZ];
+    phys->rot.a[0].v.f += turn.v[VX];
     WrapAngleSplitTurn(&phys->rot.a[0].v.f);
-    phys->rot.a[2].v.f += turn.z;
+    phys->rot.a[2].v.f += turn.v[VZ];
     WrapAngleSplitTurn(&phys->rot.a[2].v.f);
     if (turns == 2) {
         lift = Vec3TransformBankE100(phys->body, lift);
         phys->pos.Add(lift);
         if (lifted) {
             float limit = car->groundDrop * 0.06f * car->timeScaleInv;
-            if (limit < phys->worldVel.y)
-                phys->worldVel.y = limit;
+            if (limit < phys->worldVel.v[VY])
+                phys->worldVel.v[VY] = limit;
         }
     }
     phys->world.SetIdentity();
@@ -587,30 +593,30 @@ extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float
     arm = Vec3TransformBankE100(phys->upright, at);
     old = Vec3TransformM100(phys->body, *spin);
     lever = arm;
-    lever.Set(lever.x, -lever.y, -lever.z, 1.0f);
-    float heading = -Atan2Poly(lever.x, lever.z);
-    RotatePair(Angle(heading), lever.z, lever.x);
+    lever.Set(lever.v[VX], -lever.v[VY], -lever.v[VZ], 1.0f);
+    float heading = -Atan2Poly(lever.v[VX], lever.v[VZ]);
+    RotatePair(Angle(heading), lever.v[VZ], lever.v[VX]);
     m.RotatePlane(Angle(heading), 2, 0);
     old.Flip();
     stop = Vec3TransformBankE100(m, old);
-    if (0.0f < stop.x) {
+    if (0.0f < stop.v[VX]) {
         stop.Set(0.0f, 0.0f, 0.0f, 0.0f);
     } else {
-        stop.x = -stop.x;
-        stop.y = 0.0f;
-        stop.z = 0.0f;
+        stop.v[VX] = -stop.v[VX];
+        stop.v[VY] = 0.0f;
+        stop.v[VZ] = 0.0f;
         stop = Vec3TransformM100(m, stopped);
         stop.Flip();
         stop = Vec3TransformBankE100(phys->body, stopped);
     }
-    float reach = lever.z;
+    float reach = lever.v[VZ];
     *spin = stop;
     float angle = Atan2Poly(depth, reach);
     Vec4 sum;
     sum = Vec3TransformM100(phys->body, *turn);
     sum.Flip();
     sum = Vec3TransformBankE100(m, sum);
-    sum.x -= angle;
+    sum.v[VX] -= angle;
     sum = Vec3TransformM100(m, sum);
     sum.Flip();
     *turn = Vec3TransformBankE100(phys->body, sum);

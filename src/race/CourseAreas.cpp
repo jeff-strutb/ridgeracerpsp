@@ -217,13 +217,21 @@ float CourseAreas::GetPointHeading(int i)
     return (float)road[i].angle * 3.05175781e-05f * 3.14159274f;
 }
 
-/* @draft 0x0e229c us _ZN11CourseAreas12GetRoadSlopeEf
+/* The square root as the machine's own instruction: no NaN test, and to the scheduler no
+   longer than any other step. */
+static inline float RootOf(float x)
+{
+    float r;
+
+    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
+    return r;
+}
+
+/* @implements 0x0e229c us _ZN11CourseAreas12GetRoadSlopeEf
    WHAT IT DOES: Returns the road's slope angle at a distance (over one distance unit).
    HOW: the three differences of the two centre points are taken first, then the length on the
-   ground. The square root is the compiler's own sqrt.s builtin: it has no NaN test, while the
-   sqrtf of PlaceAlongWalls in this same file has one.
-   Open (2 of 38 words): retail loads the first height ahead of the square of the x side, which has
-   the higher priority in sched1 here.
+   ground. The root is an inline asm: as the compiler's builtin its long latency would put the
+   square of the x side ahead of the first height's load.
    WAITS: no
    entry: the distance; exit: the angle */
 float CourseAreas::GetRoadSlope(float d)
@@ -236,7 +244,7 @@ float CourseAreas::GetRoadSlope(float d)
     float dx = x1 - x0;
     float dz = z1 - z0;
     float dy = y1 - y0;
-    return atan2f(dy, __builtin_allegrex_sqrt_s(dx * dx + dz * dz));
+    return atan2f(dy, RootOf(dx * dx + dz * dz));
 }
 
 /* @implements 0x0e2334 us _ZN11CourseAreas13GetRoadHeightEff
@@ -689,7 +697,7 @@ static inline float RoadSide(const float *v, RoadPoint *list, int k)
    (the segment's first point plus the clamped fraction 0..1, corrected for both end points'
    headings) in *pos and the sideways offset (scaled by 1/1024) in *side.
    Open (8 of 694 words): side and pos have s7 and s8 the other way round (6), and after the first
-   heading wrap retail adds den's two products before num's (2). */
+   heading wrap retail adds den's two products before num's (2), as in ProjectProbeOnRoad. */
 void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z)
 {
     RoadPoint *list = road;

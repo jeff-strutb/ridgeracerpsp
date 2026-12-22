@@ -1502,13 +1502,11 @@ static inline CoursePos cph01CourseAt(RoadPoint *list, float s)
     return r;
 }
 
-/* @draft 0x0a8fa8 us GetCarCourseDirection
+/* @implements 0x0a8fa8 us GetCarCourseDirection
    WHAT IT DOES: Gives the direction of the course line at the car: the course point d ahead of the car's course position minus the point at the position, with a last word of 1.0.
    HOW: interpolates the course line at both positions, the second one wrapped into the lap.
    WAITS: no
-   entry: out (four floats), c (car), d (the distance ahead in course points); exit: returns out
-   Remaining difference: 4 words: f2 and f3 swapped between the wrapped position and its index as
-   a float. */
+   entry: out (four floats), c (car), d (the distance ahead in course points); exit: returns out */
 extern "C" float *GetCarCourseDirection(float *out, CarPhys *c, const float *d)
 {
     RoadPoint *list = g_mapManager.areas.points;
@@ -1530,13 +1528,13 @@ extern "C" float *GetCarCourseDirection(float *out, CarPhys *c, const float *d)
     near = a->z;
     here.c = (b->z - near) * f + near;
     float ahead = s + *d;
-    s = AngleWrapTurn(&ahead);
-    int n2 = (int)s;
+    near = AngleWrapTurn(&ahead);
+    int n2 = (int)near;
     a = &list[n2];
     RoadPoint *b2 = a + 1;
     if (n2 + 1 >= g_intPeriod)
         b2 = list;
-    float f2 = s - n2;
+    float f2 = near - n2;
     near = a->x;
     there.a = (b2->x - near) * f2 + near;
     near = a->y;
@@ -1902,37 +1900,34 @@ extern "C" float EdgeProfileHeight(CarPhys *p, const float *x, const float *y, i
     return r;
 }
 
-/* @draft 0x0a8a60 us PlaceOnCourseLine
+/* @implements 0x0a8a60 us PlaceOnCourseLine
    WHAT IT DOES: Places the car on the course line at its course position, moved sideways by its lateral offset, and turns it along the road.
    HOW: interpolates the two course points either side of the position (the next one wrapping to the first) for the ground position and the height, takes the heading the shorter way round between the points' headings, and turns the lateral offset by it.
    WAITS: no
-   entry: p (car, courseT and lateral set); exit: p posX, posY, posZ and roadHeading written
-   Remaining difference: 2 words: the fraction (s -= n) is moved up from the join block ahead of
-   the point's address add, so the add fills the branch slot; retail has the add first. With s -= n
-   before the test the entry is scheduled anew (23 words). */
+   entry: p (car, courseT and lateral set); exit: p posX, posY, posZ and roadHeading written */
 extern "C" void PlaceOnCourseLine(CarPhys *p)
 {
     float pos[4];
     float off[4];
     Angle turn;
     Angle heading;
-    float *roadHeading = &p->roadHeading;
     RoadPoint *b = g_mapManager.areas.points;
     float s = p->courseT;
     int n = (int)s;
     RoadPoint *a = &b[n];
+    s -= n;
     if (n + 1 < g_intPeriod)
         b = a + 1;
-    s -= n;
     pos[1] = a->x;
     pos[1] += (b->x - pos[1]) * s;
     pos[0] = a->z;
     pos[0] += (b->z - pos[0]) * s;
-    p->roadHeading = a->angle * 9.58738019107841e-05f;
-    turn.a = b->angle * 9.58738019107841e-05f - p->roadHeading;
-    p->roadHeading += WrapAngle(&turn)->a * s;
+    float *roadHeading = &p->roadHeading;
+    *roadHeading = a->angle * 9.58738019107841e-05f;
+    turn.a = b->angle * 9.58738019107841e-05f - *roadHeading;
+    *roadHeading += WrapAngle(&turn)->a * s;
     WrapAngleSplitTurn(roadHeading);
-    heading.a = p->roadHeading;
+    heading.a = *roadHeading;
     off[1] = p->lateral * 1024.0f;
     off[0] = 0.0f;
     WrapAngleSplitTurn(&heading);
@@ -1948,7 +1943,7 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
 /* @draft 0x0aa3f8 us ProjectProbeOnRoad
    WHAT IT DOES: Projects the probe point (probeX, probeZ) onto the course segment between the points probePoint0 and probePoint1: takes the segment's direction, measures the probe's sideways distance from it (scaled by 1/1024 into probeLateral), corrects the along-segment distance for the two end points' headings, and stores the clamped fraction 0..1 in probeFrac and the wrapped course position (point probePoint0 plus the fraction) in probeCourse.
    Remaining difference: 2 words: the two sums after the first heading (den, num) are issued the
-   other way round. */
+   other way round; here one of den's products has a dependent fewer, so den's sum is ready last. */
 extern "C" void ProjectProbeOnRoad(CarPhys *p)
 {
     Angle a;

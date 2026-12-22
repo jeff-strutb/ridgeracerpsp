@@ -74,10 +74,15 @@ struct OCar {
     int lapsDone;        /* the car's setting */
 };
 
+/* Three floats: a place or a turn. */
+struct OVec3 {
+    float x, y, z;
+};
+
 /* A mount point (32 bytes): its place on the car, its turn, its lens and whether it sways. */
 struct OPoint {
-    float pos[3];
-    float ang[3];
+    OVec3 pos;
+    OVec3 ang;
     float fov;
     short lens;
     short sways;
@@ -262,7 +267,7 @@ void CCamOnBoard::ApplyToView()
     float b = 0.0f;
     float a = b;
     OPoint *e = cur;
-    Vec4 eye(e->pos[0], e->pos[1], e->pos[2], 1.0f);
+    Vec4 eye(e->pos.x, e->pos.y, e->pos.z, 1.0f);
     Vec4 t;
     QuatRotateVector(&t, Car()->q, &eye);
     eye = t;
@@ -288,9 +293,9 @@ void CCamOnBoard::ApplyToView()
     }
     M34 m;
     _ZN5Mat3411SetIdentityEv(&m);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(cur->ang[2]).a, 0, 1);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(a + cur->ang[0]).a, 1, 2);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(b + cur->ang[1]).a, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(cur->ang.z).a, 0, 1);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(a + cur->ang.x).a, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(b + cur->ang.y).a, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     OView *v = View();
     v->firstPerson = 1;
@@ -340,11 +345,8 @@ CamCtrl::OPoint g_onBoardMounts[10] = {
     {{-800.0f, 5000.0f, 0.0f}, {g_degToRad * 0.0f, g_degToRad * 90.0f, g_degToRad * 0.0f}, g_degToRad * 38.0f, 0, 1},
 };
 
-/* @draft 0x0f47c4 us __static_initialization_and_destruction_0
-   WHAT IT DOES: Converts the sway speeds and builds the mount point table at start up.
-   REMAINING DIFFERENCE: 127 words, same size and stores: retail loads g_degToRad (f7) before the
-   reload of the table's first 0.0 (f6); here the reload, of equal priority but with more
-   dependents, goes first, so the two registers swap and every later product is renamed. */
+/* @implements 0x0f47c4 us __static_initialization_and_destruction_0
+   WHAT IT DOES: Converts the sway speeds and builds the mount point table at start up. */
 /* @implements 0x0f4a10 us _GLOBAL__I
    WHAT IT DOES: Runs the above. */
 
