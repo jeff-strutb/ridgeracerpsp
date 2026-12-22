@@ -242,57 +242,40 @@ void ResetSmokeState(RaceCar *c)
     c->dustDist = 0;
 }
 
-/* The exhaust puff's offset from the car's centre. */
-static const Vec4 kExhaustOffset = { 0.0f, -200.0f, 2500.0f, 0.0f };
-
-/* Every 4500 units driven, puffs exhaust smoke 2500 units ahead of and 200 below the car's
-   centre, in the given colour slightly darkened. */
-#define EXHAUST(c, col)                                                          \
-    do {                                                                         \
-        (c)->exhaustDist += (c)->speed;                                          \
-        if (g_exhaustPuffDistance <= (c)->exhaustDist) {                                      \
-            (c)->exhaustDist = 0;                                                \
-            off = kExhaustOffset;                                                      \
-            LoadTransform(&(c)->mtx);                                                 \
-            Vec3TransformPoint(&p, &off);                                                  \
-            r = (unsigned int)(((unsigned char *)&col)[0] * 255) >> 8;           \
-            g = (unsigned int)(((unsigned char *)&col)[1] * 255) >> 8;           \
-            b = (unsigned int)(((unsigned char *)&col)[2] * 255) >> 8;           \
-            if (r > 255)                                                         \
-                r = 255;                                                         \
-            if (g > 255)                                                         \
-                g = 255;                                                         \
-            if (b > 255)                                                         \
-                b = 255;                                                         \
-            q = (unsigned char *)&t;                                             \
-            q[0] = r;                                                            \
-            q[1] = g;                                                            \
-            q[2] = b;                                                            \
-            g_raceEffects.Particles()->EmitSmoke(&p, t);                               \
-        }                                                                        \
-    } while (0)
-
-/* @draft 0x1010e4 us _Z16PuffBoostExhaustP7RaceCarj
+/* @implements 0x1010e4 us _Z16PuffBoostExhaustP7RaceCarj
    WHAT IT DOES: While the car is in state 1 with boost state 1 or 2, counts the distance
    driven and every 4500 units puffs exhaust smoke 2500 units ahead of and 200 below the
-   car's centre, in the given colour slightly darkened.
-   Remaining difference (10 words, scheduling): retail loads the offset constant's words in
-   the order 0, 12, 8, 4 (stores 0, 12, 4, 8) with the distance clear after the address; here
-   0, 12, 4, 8. */
+   car's centre, in the given colour slightly darkened. */
 void PuffBoostExhaust(RaceCar *c, unsigned int col)
 {
-    Vec4 p;
-    Vec4 off;
-    unsigned int t;
-    unsigned char *q;
-    unsigned int r, g, b;
-
     if (c->flags == 1) {
         if (c->boostState != 1) {
             if (c->boostState != 2)
                 return;
         }
-        EXHAUST(c, col);
+        c->exhaustDist += c->speed;
+        if (g_exhaustPuffDistance <= c->exhaustDist) {
+            c->exhaustDist = 0;
+            Vec4 p;
+            Vec4 off = { 0.0f, -200.0f, 2500.0f, 0.0f };
+            unsigned int t;
+            LoadTransform(&c->mtx);
+            Vec3TransformPoint(&p, &off);
+            unsigned int r = (unsigned int)(((unsigned char *)&col)[0] * 255) >> 8;
+            unsigned int g = (unsigned int)(((unsigned char *)&col)[1] * 255) >> 8;
+            unsigned int b = (unsigned int)(((unsigned char *)&col)[2] * 255) >> 8;
+            if (r > 255)
+                r = 255;
+            if (g > 255)
+                g = 255;
+            if (b > 255)
+                b = 255;
+            unsigned char *q = (unsigned char *)&t;
+            q[0] = r;
+            q[1] = g;
+            q[2] = b;
+            g_raceEffects.Particles()->EmitSmoke(&p, t);
+        }
     }
 }
 
@@ -338,8 +321,9 @@ void cwe01_ThrowSparks(CarFxMgr *m, int i, float t, float load) __asm__("CarEffe
    go through one tint of the particle's colour, from the course's words or from its own bytes.
    WAITS: no
    entry: the car and the tint colour; exit: nothing
-   Remaining difference (888 of 880 bytes): the -1 of the puff marks takes s8 here and the puff
-   mark's address goes to the stack; retail keeps the address in s7 and builds the -1 at each use. */
+   Remaining difference (217 of 222 words, 888 of 880 bytes): the -1 of the puff marks
+   takes s8 here and the puff mark's address goes to the stack; retail keeps the address in s7 and builds the -1 at each use.
+   The address lives two instructions too long to come before the -1. */
 void RearWheelSmoke(RaceCar *c, unsigned int col)
 {
     const unsigned char *tint = (const unsigned char *)&col;

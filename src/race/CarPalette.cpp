@@ -224,14 +224,10 @@ void ResetLights(LightTable *t)
     }
 }
 
-/* @draft 0x026f70 us FadeLights
+/* @implements 0x026f70 us FadeLights
    WHAT IT DOES: Fades the lamps one frame: every level drops by 21 and stops at zero; a lamp is
    marked faded only if all eight of its levels reached zero. The fade phase counts 0 to 15.
-   Remaining difference: retail recomputes the column address (sll/addu from the lamp index)
-   every outer pass and steps the faded flag by a byte pointer; this source strength reduces
-   both, which adds one register and shifts the rest. nmQ: the inner giv also splits its
-   constant differently: retail a1 = 2*i + t with displacement 80 (row 40 + v 40 folded as one
-   constant); here a1 = (t + 2i) + 64 with displacement 16, so the address tree differs. */
+   HOW: a lamp's levels are a column of the table, 40 shorts from row to row, the first at +80. */
 void FadeLights(LightTable *t)
 {
     int i, j;
@@ -239,12 +235,14 @@ void FadeLights(LightTable *t)
     if (t->on) {
         for (i = 0; i < 6; i++) {
             t->done[i] = 1;
+            short *v = (short *)(i * (int)sizeof(short) + (int)t);
             for (j = 0; j < 8; j++) {
-                short v = t->row[j].v[i] -= 21;
-                if (v <= 0)
-                    t->row[j].v[i] = 0;
+                short level = v[40] -= 21;
+                if (level <= 0)
+                    v[40] = 0;
                 else
                     t->done[i] = 0;
+                v += 40;
             }
         }
         if (++t->phase >= 16)

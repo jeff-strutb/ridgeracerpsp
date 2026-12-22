@@ -14,15 +14,10 @@ extern const float D_1acfcc;    /* the decay of the lean with no steering */
    magnitude, then moves the lean toward the steered side by its step (+32 when steering one
    way, +36 the other), limited by the scaled limit, or decays it when there is no steering;
    stores the lean's magnitude over the first limit (0 when that limit is 0).
-   Remaining difference (29 words): retail forms c right after the first read and p in the
-   bc1f slot, and re-reads the steering byte before the limit stores (here after); the
-   magnitude path keeps r in f1. Reading the byte into an int local before the stores lets
-   CSE merge it with the first read (64 words), so retail's second read follows the join.
-   Cycle 2026-11-16: c declared before a and p = car + 5792 before the a < 0 test (for retail's
-   addiu in the bc1f slot): 29 -> 56 words (c and p swap v1/a0, the D_1acfcc branch becomes
-   likely), reverted. p's addiu reaching the slot is reorg's choice, not source order.
-   Reading the byte through a volatile bit field is ruled out: the volatile load is not joined
-   with its sign extension (lbu, seb for retail's lb), 264 bytes. */
+   Remaining difference (29 of 64 words): retail reads the steering byte again before it stores
+   the two limits, here the read waits for the stores; written before them it joins the first
+   read. With p formed before c and the magnitude as r < 0 ? -r : r only that read's place and
+   f1/f2 differ, but the words from it on shift (51). */
 void NetcarLeanStep(char *car, signed char *bits)
 {
     float a = (float)*bits;

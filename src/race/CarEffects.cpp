@@ -166,7 +166,8 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
    WHAT IT DOES: Sets up the effects for the given number of cars with room for the given
    number of sparks: one 64 byte aligned spark buffer, the car records (each with a ring of ten
    spark bursts, no backfire, no flames), and the three textures. Returns the bytes used.
-   Remaining difference: 11 of 98 words, from +0x30 (size agrees); the cause was not looked for. */
+   Remaining difference: 9 of 98 words: s5, s6 and s7 change places between the bytes and the
+   loops' two constants 9 and 10; retail gives the bytes their register first. */
 extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
 {
     int i, j;
@@ -178,8 +179,8 @@ extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
     m->m4 = 0;
     m->m8 = 0;
     carBytes = ncars * (int)sizeof(CarFx);
-    bytes = sparkBytes + carBytes;
     m->cars = (CarFx *)f_125c4c(16, carBytes);
+    bytes = sparkBytes + carBytes;
     for (i = 0; i < ncars; i++) {
         SparkRing *r;
         m->cars[i].backfire = 9;
@@ -252,8 +253,9 @@ static inline float cfx01Fraction(float x, float from, float range)
    the fade range is passed as a parameter, since retail subtracts the literal -0.0f.
    WAITS: no
    entry: m = the effects, view = the camera, dl = display list; exit: the list's new end.
-   Remaining difference: 2052 of 2048 bytes. Retail hoists the high half of the address of 1.0f
-   out of the first loop and the f > 1.0f test loads through it; ours forms it again there. */
+   Remaining difference: 14 of 513 words (2052 of 2048 bytes). Retail hoists the high half of the
+   address of 1.0f out of the first loop and the f > 1.0f test loads through it; ours forms it
+   twice in the loop, so it is not hoisted. */
 extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *dl)
 {
     Matrix rot;
@@ -662,8 +664,8 @@ extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
    WAITS: no
    entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
    exit: the list's new end.
-   Remaining difference: 1920 of 1916 bytes. The vertex writes differ as in DrawBackfire; the
-   extra word is the inner loop's counter, stored and loaded again at its end. */
+   Remaining difference: 187 of 480 words (1920 of 1916 bytes). The vertex writes differ as in
+   DrawBackfire; the extra word is the inner loop's counter, stored and loaded again at its end. */
 extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];

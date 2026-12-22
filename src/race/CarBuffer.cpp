@@ -488,7 +488,8 @@ void CCarBufferPSP::SetColourBytes(const char *c)
    set: their stack slots (0, 16, 32, 96) come before those of the wheel angles (160 on).
    Remaining difference: 118 of 434 words, the size is right. Retail stores the name's index and
    the link id before it loads the orientation back from the stack; here the orientation goes
-   first, which moves the first vector stores and most registers. Its cause is not found.
+   first, which moves the first vector stores and most registers. The order of the
+   statements does not change it.
    WAITS: no
    entry: this; exit: nothing */
 void CCarBufferPSP::Reset()

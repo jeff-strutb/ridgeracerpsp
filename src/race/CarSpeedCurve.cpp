@@ -81,7 +81,7 @@ struct Engine {
 };
 
 extern "C" {
-float f_0bbc1c(float rpm, Engine *e);
+float f_0bbc1c(Engine *e, float rpm);
 void f_0bc138(Obj *o, float x);
 void f_0bb480(Engine *e, int up, int down, int state);
 void f_0bb840(Engine *e, int up, int down, int state);
@@ -143,9 +143,9 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(e->rpm, e);
+                        float torque = f_0bbc1c(e, e->rpm);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e->rpm, e) < torque)
+                            if (f_0bbc1c(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -156,9 +156,9 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(lower, e);
+                        float torque = f_0bbc1c(e, lower);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e->rpm, e) < torque)
+                            if (f_0bbc1c(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -230,9 +230,9 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(e->rpm, e);
+                        float torque = f_0bbc1c(e, e->rpm);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e->rpm, e) < torque)
+                            if (f_0bbc1c(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -243,9 +243,9 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(lower, e);
+                        float torque = f_0bbc1c(e, lower);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e->rpm, e) < torque)
+                            if (f_0bbc1c(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -277,8 +277,8 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
    HOW: a loop over the twenty points, 500 rpm apart, then one straight line between two of them;
    the first two points have nothing before them.
    WAITS: no
-   entry: rpm, e; exit: the torque times the scale */
-extern "C" float f_0bbc1c(float rpm, Engine *e)
+   entry: e, rpm; exit: the torque times the scale */
+extern "C" float f_0bbc1c(Engine *e, float rpm)
 {
     float scale = e->scale;
     float wanted = rpm / scale;
@@ -330,7 +330,7 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
     float last = e->rpm;
     float limit = c->maxRpm * e->scale;
 
-    e->curveTorque = e->torque = f_0bbc1c(last, e);
+    e->curveTorque = e->torque = f_0bbc1c(e, last);
     if (e->rpm >= limit)
         e->torque = 0.0f;
     if (e->rpm > 0.0f && (e->gas < 0.01f || e->rpm >= limit)) {
@@ -458,7 +458,7 @@ extern "C" void f_0bc240(Engine *e, int count)
     }
 
     float share;
-    float pull = f_0bbc1c(e->rpm, e) - (float)(7 - count) * 15.0f;
+    float pull = f_0bbc1c(e, e->rpm) - (float)(7 - count) * 15.0f;
     if (pull > 0.0f) {
         pull = pull / e->m152;
         share = 1.0f;
@@ -483,15 +483,12 @@ extern "C" void f_0bc240(Engine *e, int count)
     e->m144 += e->m148;
 }
 
-/* @draft 0x0bc3e0 us f_0bc3e0
+/* @implements 0x0bc3e0 us f_0bc3e0
    WHAT IT DOES: Runs the gearbox of a car whose speed is given (a car driven by another console):
    the engine's speed follows from the wheel's in the current gear, the gear goes up at its
    shift point and down as f_0bb480 has it, and the engine's speed and the tachometer are set
    from the new gear.
    HOW: the gear is first read for the engine's speed and kept from there; the rest as f_0bb480.
-   DIFFERS: one word short at +308, all else the same: retail leaves the slot of a branch empty and
-   moves the speed in the slot of the call for torque after it; here the move fills the branch's
-   slot and the two calls become one. Cause not known.
    WAITS: no
    entry: e, speed, a (both in units of 0.32); exit: none */
 extern "C" void f_0bc3e0(Engine *e, float speed, float a)
@@ -524,9 +521,9 @@ extern "C" void f_0bc3e0(Engine *e, float speed, float a)
             } else if (old > 0) {
                 omega = e->wheelSpeed * (c->ratio[old - 1] * c->finalRatio);
                 lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                float torque = f_0bbc1c(rpm, e);
+                float torque = f_0bbc1c(e, rpm);
                 if (lower < c->upRpm[e->gear] - 500.0f) {
-                    if (f_0bbc1c(rpm, e) < torque)
+                    if (f_0bbc1c(e, rpm) < torque)
                         e->gear--;
                 }
             }
@@ -537,9 +534,9 @@ extern "C" void f_0bc3e0(Engine *e, float speed, float a)
             } else if (old > 0) {
                 omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                 lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                float torque = f_0bbc1c(lower, e);
+                float torque = f_0bbc1c(e, lower);
                 if (lower < c->upRpm[e->gear] - 500.0f) {
-                    if (f_0bbc1c(rpm, e) < torque)
+                    if (f_0bbc1c(e, rpm) < torque)
                         e->gear--;
                 }
             }

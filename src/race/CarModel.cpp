@@ -991,7 +991,7 @@ static inline unsigned char Level(float f)
     return (unsigned int)f;
 }
 
-/* @draft 0x01e648 us f_01e648
+/* @implements 0x01e648 us f_01e648
    WHAT IT DOES: Updates the model from the car's physics state each frame: whether the car is
    hidden or braking, the drift light level (from the slip angle), the brake, head and reverse
    light levels, the steering in one mode and the engine glow in another, the body and inverse
@@ -1002,9 +1002,7 @@ static inline unsigned char Level(float f)
    PlaceModelWithLights, but in mode 2 the knuckles turn with the rotating light.
    WAITS: no
    entry: s = the car, world = the camera matrix, p, v = the light's place and direction (p is
-   moved ahead), c = the lighting; exit: nothing.
-   Remaining difference: 3 of 455 words: the first knuckle's y is in f0 in retail, f1 here (the
-   same lines are exact in PlaceModelWithLights, where mode 2 has no negated angle). */
+   moved ahead), c = the lighting; exit: nothing. */
 void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
 {
     Vec4 tmp;
@@ -1117,18 +1115,19 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     BuildRearWheelMatrices(s->WheelPos(2), &wheel[3], s->WheelRot(2), Part(8), Part(4),
              Part(12));
 
-    float angle;
+    float turn, angle;
     {
         if (mode == 1) {
-            float y = s->wheelRot[1].y;
+            turn = s->wheelRot[1].y;
             angle = 0.0f;
-            if (!(y <= angle)) {
-                angle = y * 2.0f;
+            if (!(turn <= angle)) {
+                angle = turn * 2.0f;
                 if (0.69813174f < angle)
                     angle = 0.69813174f;
             }
         } else if (mode == 2) {
-            angle = -m208;
+            turn = m208;
+            angle = -turn;
         } else {
             angle = steer;
         }
@@ -1136,15 +1135,16 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     }
     {
         if (mode == 1) {
-            float y = s->wheelRot[0].y;
+            turn = s->wheelRot[0].y;
             angle = 0.0f;
-            if (!(angle <= y)) {
-                angle = -y * 2.0f;
+            if (!(angle <= turn)) {
+                angle = -turn * 2.0f;
                 if (0.69813174f < angle)
                     angle = 0.69813174f;
             }
         } else if (mode == 2) {
-            angle = -m208;
+            turn = m208;
+            angle = -turn;
         } else {
             angle = steer;
         }
@@ -1245,8 +1245,9 @@ void CCarModel::DrawFaded(int arg)
    up); while off, everything dims and the pop-up lights fold away once dark. It then writes
    the levels to the model (and keeps the scaled values), sets the indicator lamp, steps the
    model's animation table and, for a rotating light, turns it towards its target speed.
-   Remaining difference: 844 of 848 bytes, only registers in the rotating light's target: retail
-   has the target and its least value in f12 and m200 in f0, ours has m200 and the target in f12. */
+   Remaining difference: 128 of 212 words (844 of 848 bytes), all behind the rotating light's
+   target: retail loads the least value into the target (f12) before the test and has m200 in f0.
+   That order written out turns the first branch round. */
 void CCarModel::StepLights()
 {
     float f;
@@ -1375,7 +1376,7 @@ struct FlareLevels {
    retail reads PT from its own slot for every point and steps LIST after every word. */
 #define DRAW_FLARE(LIST, COLOUR, PT, SHAPE, SIZE)                                          \
     do {                                                                                   \
-        FlareVertex *v = (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex));          \
+        v = (FlareVertex *)AllocFrameData(14 * sizeof(FlareVertex));                       \
         float scale = SIZE;                                                                \
         v->x = PT[0];                                                                      \
         v->y = PT[1];                                                                      \
@@ -1398,7 +1399,7 @@ struct FlareLevels {
         *LIST++ = 0x0405000e;                                                              \
     } while (0)
 
-/* @draft 0x01f2f0 us f_01f2f0
+/* @implements 0x01f2f0 us f_01f2f0
    WHAT IT DOES: Draws the head light flares into the display list. The flare strength is the
    pop-up or the main light level; nothing is drawn when the car faces away or the lights are
    off. On the vector unit it projects both lights to the screen, works out each light's
@@ -1407,22 +1408,20 @@ struct FlareLevels {
    HOW: M400 is the model's world matrix, C320 and C330 the two lights in view space, M700 the
    projection f_01f264 loaded. Every flare is a fan of fourteen vertices.
    WAITS: no
-   entry: list = display list; exit: the list's new end.
-   Remaining difference: 36 of 428 words: t1 and t2 change places in the second flare, and the
-   addresses of the two strengths are formed a few words early. */
+   entry: list = display list; exit: the list's new end. */
 unsigned int *CCarModel::f_01f2f0(unsigned int *list)
 {
     Vec4 scr[2];
     float size[4];
     FlareLevels level;
     short pt[3];
+    FlareVertex *v;
 
     cmd01SetSmall((cmd01FlareLook *)D_1d17a0, m2723 ? m2712 : m2708);
     const Mat *place = &model.world;
     if (place->m[10] < 0.0f) {
         cmd01FlareLook *look = (cmd01FlareLook *)D_1d17a0;
         if (0.0f < look->small) {
-            unsigned char *small = level.small;
             look->large = look->small * 0.8f;
             __asm__ volatile(
                 "lv.q C400.q, 0(%0)\n"
@@ -1430,6 +1429,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                 "\tlv.q C420.q, 32(%0)\n"
                 "\tlv.q C430.q, 48(%0)"
                 : : "r"(place));
+            unsigned char *small = level.small;
             __asm__ volatile(
                 "lv.q C300.q, 0(%2)\n"
                 "\tlv.q C310.q, 16(%2)\n"
@@ -1460,7 +1460,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                 : : "r"(D_1d17a0), "r"(small), "r"(&light[0]));
             __asm__ volatile(
                 "vone.p R323.p\n"
-                "\tlv.s S203.s, %2\n"
+                "\tlv.s S203.s, %1\n"
                 "\tvneg.p R200.p, R322.p\n"
                 "\tvadd.s S322.s, S322.s, S203.s\n"
                 "\tvadd.s S332.s, S332.s, S203.s\n"
@@ -1472,8 +1472,8 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                 "\tvscl.p C310.p, C310.p, S210.s\n"
                 "\tvmul.p R302.p, R302.p, R303.p\n"
                 "\tsv.q C300.q, %0\n"
-                "\tsv.q C310.q, %1"
-                : "=m"(scr[0]), "=m"(scr[1]) : "m"(kFlareDepthScale));
+                "\tsv.q C310.q, 16+%0"
+                : "=m"(scr) : "m"(kFlareDepthScale));
             __asm__ volatile(
                 "lv.s S103.s, %1\n"
                 "\tvmul.s S102.s, S711.s, S103.s\n"
@@ -1481,8 +1481,9 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                 "\tvmul.s S101.s, S102.s, S210.s\n"
                 "\tsv.q C100.q, %0"
                 : "=m"(size) : "m"(m2716));
+            int k = 0;
             unsigned char *large = level.large;
-            for (int k = 0; k < 2; k++) {
+            for (; k < 2; k++) {
                 int tint = small[k];
                 if (tint > 0) {
                     tint = FlareColour(tint);

@@ -235,8 +235,8 @@ void CCarManager::SortCars()
    HOW: five passes over the entries, the last four in the sorted order: depth range, first
    pass (white up to 15000 units away, black from 30000, even steps between), second pass, light
    trails, flares. The third kind's second pass has an opacity, 128 or none.
-   Remaining difference: 1160 of 1164 bytes. Retail holds the opacity in a register (a2) from
-   before the kind test and copies it to the argument; here it is loaded straight into a1. The
+   Remaining difference: 124 of 291 words (1160 of 1164 bytes). Retail holds the
+   opacity in a register (a2) from before the kind test and copies it to the argument; here it is loaded straight into a1. The
    depth and the trail matrix address also get other registers (a2 and t0 in retail).
    WAITS: no
    entry: the flags, the view, the end of the GE list; exit: the new end of the list */

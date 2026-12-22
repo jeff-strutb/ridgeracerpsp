@@ -249,14 +249,14 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
     __attribute__((always_inline));
 static inline void cgu01Level(CCar *car, float d, float speed, float on, float off)
 {
-    float r = d / speed;
-    if (r < 0.0f)
-        r = -r;
+    d = d / speed;
+    if (d < 0.0f)
+        d = -d;
     if (!car->m128) {
-        if (r > on)
+        if (d > on)
             car->m128 = 1;
     } else {
-        if (r < off)
+        if (d < off)
             car->m128 = 0;
     }
 }
@@ -267,22 +267,19 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
    use is flagged, one that is not a normal car is cleared, and for the others the angle to
    the player car, in proportion to its speed (at least 42.667), is compared to a threshold
    pair for each side to set or clear the flag at +128.
-   HOW: each side runs the test with its own pair of thresholds; the compiler joins the two tails.
-   DIFFERS: retail has one copy of the test and only the threshold pair loaded per side, so the pair
-   is chosen first; here each side keeps its division and its test for a negative angle (24 bytes
-   more). The test for kind 2 stands inside the loop here, behind it in retail.
+   HOW: the threshold pair is chosen by the angle's side, then one test serves both sides.
+   DIFFERS: 6 of 137 words, s2 and s3 swapped: retail has the cell size in s2 and the address of
+   the cell value in s3; here the address lives shorter and takes s2 first.
    WAITS: no
    entry: n, player, c (n cars); exit: none */
 void f_0c32f0(int n, CCar *player, CCar *c)
 {
     int i;
     const char *row = (const char *)D_240900;
-    char *rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", row, 0, 0);
-    memcpy(g_cellValue, rec, s_cellSizeByte);
+    memcpy(g_cellValue, ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", row, 0, 0), s_cellSizeByte);
     if (g_cellValue[0]) {
         const char *mode = (const char *)D_240900;
-        rec = ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", mode, 0, 0);
-        memcpy(g_cellValue, rec, s_cellSizeByte);
+        memcpy(g_cellValue, ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", mode, 0, 0), s_cellSizeByte);
         if (!g_cellValue[0]) {
             for (i = 0; i < n; i++)
                 c[i].m128 = 0;
@@ -293,17 +290,26 @@ void f_0c32f0(int n, CCar *player, CCar *c)
     for (i = 0; i < n; i++) {
         if (!c[i].m76) {
             c[i].m128 = 1;
-        } else if (c[i].m80 == 2) {
-            float ref = ps->m16;
-            float d = AngleDiffWrap(&ref, &c[i].sub.m16);
-            CarSub *s = &c[i].sub;
-            if (d < 0.0f)
-                cgu01Level(&c[i], d, cgu01AtLeast(s->m24, 42.66670227f), 5.0f, 4.5f);
-            else
-                cgu01Level(&c[i], d, cgu01AtLeast(s->m24, 42.66670227f), 3.0f, 2.5f);
-        } else {
-            c[i].m128 = 0;
+            continue;
         }
+        if (c[i].m80 != 2) {
+            c[i].m128 = 0;
+            continue;
+        }
+        float ref = ps->m16;
+        float d = AngleDiffWrap(&ref, &c[i].sub.m16);
+        CarSub *s = &c[i].sub;
+        float speed, on, off;
+        if (d < 0.0f) {
+            speed = cgu01AtLeast(s->m24, 42.66670227f);
+            on = 5.0f;
+            off = 4.5f;
+        } else {
+            speed = cgu01AtLeast(s->m24, 42.66670227f);
+            on = 3.0f;
+            off = 2.5f;
+        }
+        cgu01Level(&c[i], d, speed, on, off);
     }
 }
 
