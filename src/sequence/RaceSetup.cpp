@@ -1426,10 +1426,9 @@ done:
    record, turns its table rows back into names (the sequence, the cars and the rivals), checks
    that the sequence is the one saved, and unpacks the two ghost records. Returns 0, or a
    negative code for the part that was missing or wrong.
-   Remaining difference: 10 of 299 words, same size: the address halves of the race table and of the setup are in
-   s8 and s7, retail s7 and s8. Both have priority 0, so the order the two were numbered in decides; it follows
-   from the number of instructions before the common subexpression pass (307 here; 296 to 303 or 312 to 343 give
-   retail's order). */
+   Remaining difference: 10 of 299 words, same size: s7 and s8 (the address halves of the race table and of the
+   setup) are swapped. The stand-in names of the two globals decide it: the race table's must be numbered ahead of
+   the setup's. With the setup under another name (g_setup) every register is retail's. */
 int LoadSetup(unsigned char *data, unsigned int total)
 {
     int status = 0;
@@ -1596,8 +1595,8 @@ void BuildWirelessSequenceView()
    record times of the saved race into the second player of the current setup. Returns 0 or a
    negative code.
    Remaining difference: 62 of 287 words, same size, most of them moved by one word: s8 keeps the setup's address
-   half, retail the race table's. As in LoadSetup the instruction count decides (288 here; 296 to 303 or 312 to
-   343 give retail's order). */
+   half, retail the race table's. The names of the two globals decide it as in LoadSetup: the race table's must be
+   numbered ahead of the setup's. */
 int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int total)
 {
     int status = 0;
