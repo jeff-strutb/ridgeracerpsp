@@ -361,6 +361,15 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    One more copy inside the product (10 uses, life 28) would do it in the model; combine or cse removes every one that
    ordinary code makes, as nothing changes the copied variable while the copy is in use.
    No boundary explains it: one after the share's copy and the three loads leaves the copy in the code (4 bytes longer).
+   MEASURED, the copy and the order: without the copy (the grip worked out before the share becomes the blend) the product's life is 24, a tie
+   with 0.2 that it wins as the earlier one: 1 / 60 in f0, 0.2 in f1 and 0.5 in f2 as retail, but then 1 and 1 - turnShare get f1 and move the
+   part, the rate and the share down one each (25 words). Retail's f3 needs a value in f1 beside them, which only the copy gives, and the copy
+   makes the product lose. So the product needs a higher rank with the copy inside it: two more references, or uses that go after the first life pass.
+   1 / 60 named at the start of the arm (it moves back to its use) changes nothing in its rank and gives 37 words; named ahead of the pull back's
+   test both arms share it, 8 bytes shorter. A rank counts the frequency of the block a constant was set in, but the arm's own blocks are all equal.
+   Whole versions with helpers: the blend, the limit and the absolute value as inline functions, by value (12 bytes longer: the absolute
+   value), by reference (60 to 71) or by const reference (22 and more); the turn as a class of one float, with its operators, no change; as a
+   union: a value held as an integer is not tied to the float products, 24 to 48 or 4 bytes longer. None beats the locals.
    Tried before: a one float class with inline helpers, a second test on the drive state, the tail in both arms of the
    limit or of the turn's sign, the turn's share in the grip's, push's, speed's or yaw correction's variable: 33 to 63 words
    or longer; the 33 needed a test that means nothing. */
@@ -430,7 +439,7 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
             drive->grip = 1.0f;
         }
     } else {
-        WR(&body->turnCorrection, 0) = 0;
+        body->turnCorrection = 0.0f;
     }
 
     if (body->turning == 0) {
