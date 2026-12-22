@@ -827,11 +827,11 @@ struct Sub64 {
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
    HOW: the y, z, w stores of the normal go through an inline method (Sub64::Set).
    Remaining difference: 18 words: retail stores the lap first of all, so -1 and 1 share v0; here the
-   scheduler puts it next to the flag, both constants are live together and the normal's address
-   goes to a0. The stores of the floats come first because they may overlap the normal's; the lap,
-   an int, may not. As a member of a union it leaves 2 words here but breaks CarPhysClear, and the 2
-   words are its own: the store then has 7 dependents against the address's 6 in the second pass. So
-   in retail it waits for no float; -1 and 1 already share one register in the first pass. */
+   first scheduling pass puts it next to the flag, both constants are live together and the normal's
+   address goes to a0. One instruction between the two stores at register allocation is enough, and
+   the second pass then gives retail's order with the types as they are. As a member of a union the
+   lap leaves 2 words here but breaks CarPhysClear; flags of a char type break their readers; the
+   clear and the lap in one inline method, or the normal as a union, do not move it. */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     CarPhysClear(p);

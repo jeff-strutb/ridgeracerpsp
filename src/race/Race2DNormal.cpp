@@ -297,11 +297,12 @@ void CRace2DNormal::Draw()
    player car's own package ("<car name>_M"), using the "_MPH" variant of the speedometer
    parts for American English. Each part is registered as a texture (kind 0) or in area 1
    by its id, and its object and id are kept in the overlay's tables. Returns 0.
-   Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here and the
-   g_sceneName address in retail. With the "_MPH" body written out in each of the three type tests buf
-   has 9 uses and gets s8, but only two of the bodies are merged again, so it is 28 bytes too long:
-   retail keeps the upper half of "_MPH" inside the loop, here it is moved out by the second loop
-   pass, and the third body then orders its arguments differently. */
+   Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here (priority
+   .105) and the g_sceneName address in retail (.083 with 5 uses). With the "_MPH" body written out in
+   each of the three type tests it has 9 uses and gets s8, and everything up to that body is retail's,
+   but the function is 28 bytes too long: the first loop pass moves the upper half of "%s%s" out and
+   leaves "_MPH"'s inside, as retail has it; the second then moves that too, the bodies take their
+   arguments in different orders and only two merge. A helper for the name moves both the same. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];

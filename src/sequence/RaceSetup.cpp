@@ -825,11 +825,10 @@ static inline bool IsMode(int mode)
    the rivals' level of the sequence, and fills in each player's car (from its selection
    number), colour and options. Then it resets the sequence manager.
    Remaining difference: 12 of 308 words, same size: the race's name (a2 of the "Laps" lookup) is loaded
-   before the stores of the chosen options, retail after the fourth of them. The load heads the
-   longest chain of its block here and nothing holds it back; retail's waits for the stores. The
-   name kept as an int (so that int stores could hold it) does not: the first scheduling pass knows
-   the local and the setup apart. Only the first four stores can hold it, for retail's load is ahead
-   of the fifth and of the laps, which would fit options of the name's own type. */
+   ahead of the stores of the chosen options, retail after the fourth of them. With the name kept as
+   an int the second scheduling pass does hold the load behind int stores, but the first pass still
+   knows the local and the setup apart and has already put it on top; retail's first pass must have
+   had the first four stores in front, the fifth behind. A setup pointer set twice folds to one. */
 void BuildRaceSetup()
 {
     Name seq = g_raceDataBase.Find((const char *)g_setup.seq.a);
