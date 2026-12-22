@@ -622,6 +622,9 @@ void CCamEye3::Start(int *arg)
    (16), the lens or its half declared at the top (16 to 27), eye copied first (17); longer: brace initialised eye or angles, getters by value or reference, setters.
    The angles copied one by one in the function (20 to 33); their order copied once more gives t0 and
    t1 as in retail but moves a1, a2, a3 and three stores (8).
+   A record filled with braces has such an instruction (a CLOBBER, dropped by reload), but eye has the
+   first stack slot, so it is declared ahead of the zero rotation and filled after it, and the angles
+   have a constructor. The angles or the whole pose in a braced record: a slot more (384, 404 bytes).
    A memberwise operator= of the angles gives the registers but is one instruction too long and
    breaks 0x0c4df4. */
 void CCamEye3::ApplyToView()

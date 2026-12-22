@@ -829,6 +829,7 @@ static inline void ctv01_SetBack(Vec4 &v)
    An else arm that copies lookDir onto itself: through two references or pointers of an inline helper
    the compiler drops the arm before sched1 (10 words); through one reference its stores stay (448
    bytes). The call written in both arms of a test on the look's mode: 424 bytes.
+   A braced vector after the call, for a compiled out drawing helper: its stores stay (464 bytes).
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()

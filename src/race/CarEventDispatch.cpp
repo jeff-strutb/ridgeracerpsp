@@ -219,24 +219,17 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    site; the position and the placement go to PlaceMatrixAlongDirection as copies.
    WAITS: no
    entry: the event list, the car; exit: none
-   Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
-   the third copy and loads them back; here the first schedule moves the second pair up to the first
-   one, and the pass after reload drops it as a repeat.
-   Cause: retail had a block boundary between the copy to wallPush and the pair, gone after reload.
-   A test whose arm only repeats stores already made does that: `if (kind != 0) wallPush = out` again
-   gives all of the first part's instructions, 4 bytes too long in all, but has no sense as source.
-   Two things stay open with it. The four words of out are in t3, t1, t0, a3 in retail, in a0, a1,
-   v0, v1 here: something that is gone now held the lower registers. And with a contact the 1 for
-   hitWall is held in v1 across the copies in retail, so the last word of dir needs s0 and the edge
-   pointers move up; here it is set next to its store. That leaves s8 for the address of slide, the
-   word too many.
-   Tried: a loop that never runs, on either side of wallHitDamage (three instructions back, other
-   order of the first stores); the pair, or all of out, cleared as doubles (worse); speed as a struct
-   like the angle; hitWall set first, before wallDirection or last (same registers for the copies);
-   the two stores in both arms of a test; all four words cleared again; 0.95 in a local; wallPush
-   copied onto itself under a test of kind (the arm goes after reload: 1788 bytes); out cleared as
-   whole words (1776, 1760) or with memset (1764); the pair cleared with memset: it then stays behind
-   the copies as in retail, but the words read back are known to be 0 and are not loaded (1780). */
+   Each vector cleared in the car is a zero vector of its own, made in the statement. They share one
+   stack slot (retail's 144, later taken by the raised normal), so z and w are written again for the
+   last one and read back, as in retail, and the words are in t3, t0 and a3 as there.
+   Remaining difference (1788 of 1784 bytes): retail stores the cleared angle ahead of the vectors and
+   has the second word in t1, here t2; and with a contact it holds the 1 for hitWall in v1 across the
+   copies, so the last word of dir needs s0. Here the 1 is set next to its store, and the address of
+   slide takes s8, which retail gives to the raised normal.
+   Tried: the zero vectors as locals in blocks of their own, hitWall set after hitKind (both the same
+   size); one inline that stores a contact, for both arms (1800); one zero vector for all three (1772:
+   the second pair of clears is lost), also cleared as whole words (1776, 1760), with memset (1764,
+   1780), as doubles, or with a test between the copies (1788). */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;
@@ -257,7 +250,7 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
     *(VecWords *)&from = *(VecWords *)&ph->lastPos;
     float toAngle = car->phys.heading;
     float fromAngle = car->phys.lastHeading;
-    Vec4 push, slide, dir, endA, endB, up, out;
+    Vec4 push, slide, dir, endA, endB, up;
     CarAngle angle;
     float speed;
     Vec3ScaleSelf(&to, 1000.0f);
@@ -266,14 +259,11 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
     int kind = PushOutlineFromWalls(walls, &to, toAngle, &from, fromAngle, &push, &slide, &angle.a, &speed,
                                     &dir, &endA, &endB);
 
-    out.Set(0.0f, 0.0f, 0.0f, 0.0f);
     car->wallHitAngle.a = 0.0f;
-    car->contactPush = out;
-    car->wallPush = out;
+    car->contactPush = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
+    car->wallPush = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
     car->wallHitDamage = 0.0f;
-    out.v[VZ] = 0.0f;
-    out.v[VW] = 0.0f;
-    car->wallDirection = out;
+    car->wallDirection = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
     car->hitKind = 0;
     if (kind != 0) {
         car->wallHitAngle = angle;
@@ -299,7 +289,7 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
 
         c->edge0 = endB;
         c->edge1 = endA;
-        out = up;
+        Vec4 out = up;
         Vec3ScaleSelf(&out, 10.0f);
         c->edge0Up = Vec3AddInl(c->edge0, out);
         c->edge1Up = Vec3AddInl(c->edge1, out);

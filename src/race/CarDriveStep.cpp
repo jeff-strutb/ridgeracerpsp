@@ -360,7 +360,7 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    arms (all longer). The tail after the division written alike in both arms of a second test on the
    drive state gives a boundary there that flow2 removes, at retail's size, but 63 words differ, with
    the turn's share read ahead of the test or not; with only the grip in both arms 52. So a boundary
-   alone is not enough. */
+   alone is not enough. No record can be behind it: retail's frame holds saved registers only. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
