@@ -12954,24 +12954,11 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
     }
 }
 
-/* @draft 0x04cb48 us SpriteGroupScaleRotate
+/* @implements 0x04cb48 us SpriteGroupScaleRotate
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 4 of 185 words, all registers equal: retail multiplies and negates left before top. With left first in the source the order is retail's, but f5 and f6 change places (18 words): the height's chain (13 references, 101 instructions) then ranks 965 in local-alloc and left's (14, 109) 963, and the first takes f5. The constant's address does not count, it is moved behind the height's load before the lives are measured.
-   Single changes that put left first: three or more instructions within both lives that print nothing (the ranks meet at 937 and left, set first, wins); one reference more to left; one fewer in the height's chain. Left's life cannot get shorter against the height's, as all eight instructions between their ends are in the listing.
-   Nearest: the sine and cosine without the memory clobber (as in EventJob.cpp) and the corners read straight from the quad, as the sibling functions do. That keeps every other function exact and adds one such instruction, the copy of the second corner's x: 955 to 954, still 18 words. Four copies (the x read into locals after the corners) give 937 to 937 and the right registers, but two of them stay as moves (748 bytes). So: what makes three copies in the first block that all vanish.
-   No change (18): each corner's x as `float x0 = quad->vertex[0].x = ...` or read back right after its store. The four copies are made but global copy
-   propagation removes them, since their targets are set once; a copy that lasts needs a target set more than once and used after this block.
-   Worse: smallest and largest of four by an inline helper (748), of two (756), the corners as braced vertices (1188, a temporary each). No change (18): the vector unit's number as a one-float struct filled by braces, which emits no clobber, or handed over by address.
-   Fresh versions (reused arguments, a turning class, a corner helper, corners read straight from the quad): none below 18 words. Left loses by one instruction, not
-   only by three hidden ones: its life is 8 longer than the height's, 7 would do. It is 7 when the first schedule issues top's product after the four loads. The three
-   idle cycles before the quad's address take both products (priority 153) and the angle constant's `lui`; its load has 152 and comes too late, wherever the angle is
-   turned to quarter turns (first in the block, ahead of the block: 18). A fourth instruction of priority 153 there would settle it.
-   A corner's x read into a temporary vanishes only if all its uses come before the first label (the cse after reload forgets at labels): that is the second corner's alone.
-   Worse: the sine and cosine not volatile (656 bytes, equal ones merge, 0x04c4c8 and 0x04ce2c lost), number and result in one struct (756, both lost), `if/else` for the first of the four (760).
-   Left first, the angle turned at each use or in radian helpers around the sine and cosine: 18, the same words. Also 18: the
-   smallest y worked out and not used. Worse: the angle turned in its own argument (68), left and top negated in a second step (21), the point negated first (20), radian
-   helpers with width and height ahead of left (20). vanish/index.tsv: nothing but argument copies and the sine's and cosine's loads vanishes in this function and 0x04ce2c.
+   The point is kept in pointX, pointY before cx, cy become its place on the screen. The two copies print nothing: they stay until local-alloc, as cx, cy change after them, and the
+   copy propagation after reload removes them. They hold back top's product in the first schedule and count for left, which so gets f5 ahead of the height.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -12980,10 +12967,12 @@ void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float
         quad += index;
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float top = -(cy * sy);
-        float left = -(cx * sx);
+        float pointX = cx;
+        float pointY = cy;
         cx = cx + startX;
         cy = cy + startY;
+        float left = -(pointX * sx);
+        float top = -(pointY * sy);
         float width = quad->x[1] - startX;
         float height = quad->y[2] - startY;
         width *= sx;
