@@ -450,8 +450,8 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
    WAITS: no
    entry: car; exit: none
-   Remaining difference: retail keeps the clamped depth in a register of its own (one move more), and
-   the addresses of the mounts in a2 where ours reuses v0. */
+   Remaining difference: 4 bytes short: retail copies the clamped depth to a register of its own
+   (one move more), and has the second wheel's index in a3 and the mounts in a2; ours has a2 and a1. */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
     Phys *phys = &car->phys;
@@ -461,6 +461,7 @@ extern "C" void CarLiftSunkWheels(Car *car)
     float depth[4];
     int index[4];
     Vec4 lift, turn, spin, spinSum, at, axis;
+    const Vec4 *mount;
     int turns = 0;
     int lifted = 0;
     int count = 0;
@@ -506,18 +507,18 @@ extern "C" void CarLiftSunkWheels(Car *car)
             depth[0] -= depth[1];
         } else {
             /* The point of the line through both wheels nearest to the car's middle. */
-            at = wheels->wheel[index[0]].susp.mount;
+            mount = &wheels->wheel[index[0]].susp.mount;
+            at = *mount;
             at.Flip();
-            const Suspension *second = &wheels->wheel[index[1]].susp;
-            axis = second->mount;
+            mount = &wheels->wheel[index[1]].susp.mount;
+            axis = *mount;
             axis.Flip();
             axis.SetDifference(axis, at);
             axis = Vec3DivInl(axis, Vec3LengthInl(&axis));
             at.Add(Vec3ScaleInl(axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z));
             at.Flip();
-            float limit = -wheelBase * 0.25f;
             float most = depth[1];
-            most = limit < most ? most : limit;
+            most = Max(most, -wheelBase * 0.25f);
             lift.y += most * (1.0f - share);
             spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
             CarPushWheelOut(car, at, &turn, &spin, most * share);
@@ -528,7 +529,8 @@ extern "C" void CarLiftSunkWheels(Car *car)
         }
     }
     turns++;
-    at = wheels->wheel[index[0]].susp.mount;
+    mount = &wheels->wheel[index[0]].susp.mount;
+    at = *mount;
     spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
     float most = Max(depth[0], -wheelBase * 0.25f);
     lift.y += most * (1.0f - share);
