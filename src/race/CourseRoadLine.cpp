@@ -1166,8 +1166,9 @@ extern "C" void StepLateralMove(MapOwner *o)
    runs over a copy of it (`while (0.0f < rest)`). The heading is formed in its own register and
    the quarter turn added in a second step (f13); it is formed again for the next step at the
    end of each round. The sums are a two-float array; the positive one is stored first.
-   Open (12 of 328 words): peak has f27 and the loops' zero f28, retail the other way round; the
-   zero needs a fourth reference that leaves no code.
+   Open (12 of 328 words): peak has f27 and the loops' zero f28, retail the other way round. The
+   zero ranks below peak (138 and 164 against 166); a use in the loop that is gone before the first
+   scheduling pass would put it between peak and the turn's half, as retail; a lasting one, too high.
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void MeasureRoadBend(MapOwner *o)

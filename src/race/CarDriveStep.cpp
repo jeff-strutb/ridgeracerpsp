@@ -611,8 +611,9 @@ extern "C" float CarAngleToRoadAhead(void *car, int k)
    the spin shortened by the same share. The second mark is worked out before the gear test and
    the revs over it after; its 2000 is a variable that both the mark and the range test use.
    Remaining difference (2 of 140 words): retail works out the revs over the mark before the
-   gear test's branch, here that is in the arm. Written before the test, the revs and the 1000
-   swap registers (11 words), also with one mark and one variable for the revs over it, or with
+   gear test's branch, here that is in the arm. Written before the test, the order is retail's but
+   the revs live shorter and rank above the 1000 (422 against 398), and the two swap registers
+   (11 words), also with one mark and one variable for the revs over it, or with
    the limited revs in a variable of their own (12).
    WAITS: no
    entry: the car; exit: nothing */

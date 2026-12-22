@@ -31,10 +31,12 @@ public:
 };
 }
 
+union Angle;
+
 extern "C" {
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 int sprintf(char *buf, const char *fmt, ...) throw();
-void WrapAngleSplitTurn(void *a);
+Angle *WrapAngleSplitTurn(Angle *a);   /* returns a (FastMath.c) */
 void CarPhysConstruct(void *m);
 void CarPhysDestruct(void *m);
 void CCarModelC1Ev(void *m);
@@ -486,7 +488,7 @@ void CCarBufferPSP::SetColourBytes(const char *c)
     memcpy(colourName.bytes, c, 6);
 }
 
-/* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
+/* @implements 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
    WHAT IT DOES: Resets the car's state: no record, the identity orientation at the origin, the
    wheels at (+-1000, 300, +-1000) with zero angles, and the wheel matrices from the current
    view matrix and the identity.
@@ -495,9 +497,8 @@ void CCarBufferPSP::SetColourBytes(const char *c)
    empty name, the identity orientation and the two matrices are declared before the wheels are
    set: their stack slots (0, 16, 32, 96) come before those of the wheel angles (160 on).
    The colour and name words are a union, whose clears wait for the vectors' stores.
-   Remaining difference: 2 of 434 words: the addresses of wheelPos[1] and wheelPos[2] are formed in
-   the other order (same registers); the scheduler holds the two equal and takes the first written.
-   Setting wheelPos[2] before wheelPos[1] gives 6 words: the stores follow the written order.
+   WrapAngleSplitTurn is declared with its result: a call that sets v0 ends the earlier chain on
+   that register, which puts the address of wheelPos[2] ahead of that of wheelPos[1].
    WAITS: no
    entry: this; exit: nothing */
 void CCarBufferPSP::Reset()

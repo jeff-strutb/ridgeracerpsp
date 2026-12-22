@@ -1943,7 +1943,8 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
 /* @draft 0x0aa3f8 us ProjectProbeOnRoad
    WHAT IT DOES: Projects the probe point (probeX, probeZ) onto the course segment between the points probePoint0 and probePoint1: takes the segment's direction, measures the probe's sideways distance from it (scaled by 1/1024 into probeLateral), corrects the along-segment distance for the two end points' headings, and stores the clamped fraction 0..1 in probeFrac and the wrapped course position (point probePoint0 plus the fraction) in probeCourse.
    Remaining difference: 2 words: the two sums after the first heading (den, num) are issued the
-   other way round; here one of den's products has a dependent fewer, so den's sum is ready last. */
+   other way round; here one of den's products has a dependent fewer (both its factors live
+   across calls), so den's sum is ready last. That product before the second heading call: 15. */
 extern "C" void ProjectProbeOnRoad(CarPhys *p)
 {
     Angle a;
@@ -3381,9 +3382,9 @@ extern "C" void FollowProbeSegment(CarPhys *p)
    entry: p (car, position and segment); exit: p->probeStart
    The two calls give p the uses that keep it in s7; the found case is written first, so its first
    call follows the test directly.
-   Remaining difference: 13 of 362 words, registers only: the walk's two constants (the angle scale
-   and 0.0) have f22 and f23 swapped as the scale lives two instructions longer, the angle's load
-   takes v0 and v1 in turn the other way round, and f0 and f1 at the first position. */
+   Remaining difference: 10 of 362 words, registers only: the walk's two constants (the angle scale
+   and 0.0) have f22 and f23 swapped as the scale lives two instructions longer, and the angle's
+   load takes v0 and v1 in turn the other way round. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();
@@ -3412,16 +3413,18 @@ extern "C" void FindProbeStart(CarPhys *p)
     }
     int cur = idx;
     int lo = (int)segs[cur].pos;
-    int mid = (CourseDiff((int)segs[SegWrap(cur + 1)].pos, lo) >> 1) + lo;
-    int m = CourseWrap(mid);
+    RingIndex end((int)segs[Cph02SegWrap(cur + 1)].pos);
+    int mid = (IntAngleDiffWrap(&end.i, &lo) >> 1) + lo;
+    int m = CourseWrapInt(mid);
     RoadPoint *points = areas->points;
     int dir = CourseSide(v, points, m) < 0.0f ? 1 : -1;
     int found = -1;
     for (int k = 0; k < g_intPeriod2; k++) {
-        cur = SegWrap(cur + dir);
+        cur = Cph02SegWrap(cur + dir);
         lo = (int)segs[cur].pos;
-        mid = (CourseDiff((int)segs[SegWrap(cur + 1)].pos, lo) >> 1) + lo;
-        int at = CourseWrap(mid);
+        RingIndex next((int)segs[Cph02SegWrap(cur + 1)].pos);
+        mid = (IntAngleDiffWrap(&next.i, &lo) >> 1) + lo;
+        int at = CourseWrapInt(mid);
         if (dir == 1 && CourseSide(v, points, at) >= 0.0f) {
             found = at;
             break;

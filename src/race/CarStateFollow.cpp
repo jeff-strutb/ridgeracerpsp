@@ -8,15 +8,15 @@ float sqrtf(float);
 }
 
 struct Vec4 {
-    float x, y, z, w;
+    float v[4];
 
     /* A point: w is 1. */
     void Set(float a, float b, float c)
     {
-        x = a;
-        y = b;
-        z = c;
-        w = 1.0f;
+        v[0] = a;
+        v[1] = b;
+        v[2] = c;
+        v[3] = 1.0f;
     }
 } __attribute__((aligned(16)));
 struct Rot4 {
@@ -26,52 +26,52 @@ struct Rot4 {
 static inline Vec4 operator*(float t, const Vec4 &v)
 {
     Vec4 r;
-    r.x = t * v.x;
-    r.y = t * v.y;
-    r.z = t * v.z;
-    r.w = 1.0f;
+    r.v[0] = t * v.v[0];
+    r.v[1] = t * v.v[1];
+    r.v[2] = t * v.v[2];
+    r.v[3] = 1.0f;
     return r;
 }
 static inline Vec4 operator*(const Vec4 &v, float t)
 {
     Vec4 r;
-    r.x = v.x * t;
-    r.y = v.y * t;
-    r.z = v.z * t;
-    r.w = 1.0f;
+    r.v[0] = v.v[0] * t;
+    r.v[1] = v.v[1] * t;
+    r.v[2] = v.v[2] * t;
+    r.v[3] = 1.0f;
     return r;
 }
 static inline Vec4 operator/(const Vec4 &v, float d)
 {
     Vec4 r;
-    r.x = v.x / d;
-    r.y = v.y / d;
-    r.z = v.z / d;
-    r.w = 1.0f;
+    r.v[0] = v.v[0] / d;
+    r.v[1] = v.v[1] / d;
+    r.v[2] = v.v[2] / d;
+    r.v[3] = 1.0f;
     return r;
 }
 static inline Vec4 operator+(const Vec4 &p, const Vec4 &v)
 {
     Vec4 r;
-    r.Set(p.x + v.x, p.y + v.y, p.z + v.z);
+    r.Set(p.v[0] + v.v[0], p.v[1] + v.v[1], p.v[2] + v.v[2]);
     return r;
 }
 static inline Vec4 operator-(const Vec4 &p, const Vec4 &v)
 {
     Vec4 r;
-    r.x = p.x - v.x;
-    r.y = p.y - v.y;
-    r.z = p.z - v.z;
-    r.w = 1.0f;
+    r.v[0] = p.v[0] - v.v[0];
+    r.v[1] = p.v[1] - v.v[1];
+    r.v[2] = p.v[2] - v.v[2];
+    r.v[3] = 1.0f;
     return r;
 }
 static inline float Dot(const Vec4 &a, const Vec4 &b)
 {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
+    return a.v[0] * b.v[0] + a.v[1] * b.v[1] + a.v[2] * b.v[2];
 }
 static inline float Length(const Vec4 &v)
 {
-    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+    return sqrtf(v.v[0] * v.v[0] + v.v[1] * v.v[1] + v.v[2] * v.v[2]);
 }
 
 /* A car's state as exchanged between consoles. */
@@ -97,20 +97,20 @@ struct CarState {
     Vec4 Offset(const Vec4 &p)
     {
         Vec4 r;
-        r.x = p.x - pos.x;
-        r.y = p.y - pos.y;
-        r.z = p.z - pos.z;
-        r.w = 1.0f;
+        r.v[0] = p.v[0] - pos.v[0];
+        r.v[1] = p.v[1] - pos.v[1];
+        r.v[2] = p.v[2] - pos.v[2];
+        r.v[3] = 1.0f;
         return r;
     }
     /* The velocity over t time units (it is per 16 units). */
     Vec4 Travel(float t)
     {
         Vec4 r;
-        r.x = vel.x * t;
-        r.y = vel.y * t;
-        r.z = vel.z * t;
-        r.w = 1.0f;
+        r.v[0] = vel.v[0] * t;
+        r.v[1] = vel.v[1] * t;
+        r.v[2] = vel.v[2] * t;
+        r.v[3] = 1.0f;
         return r;
     }
     /* This car's position t time units on. */
@@ -133,9 +133,9 @@ struct CarState {
    there ends the compiler's common path and 1.0 is loaded again at the end.
    The sum goes through Set, which puts the step's x product first; the offset is scaled before the
    velocity is copied.
-   DRAFT: same size, 28 words: l is in f2, retail has f3 (5 words); in the last block retail loads
-   the position's y and z before the flags are stored, here they come next to their sums. The
-   position set before the flags gives 62 words. */
+   The vector is an array of four: with named fields the position's y and z are loaded only after
+   the flags are stored.
+   DRAFT: same size, 5 of 194 words: l is in f2, retail has f3; nothing here holds f2 while l lives. */
 void CarState::StepTowardsState(CarState *s)
 {
     speed += rate;
