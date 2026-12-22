@@ -138,7 +138,7 @@ How the port is made: [native/PORT.md](native/PORT.md).
 ## Progress
 
 <!-- progress:start -->
-Measured 2026-12-22 by `python3 tools/progress.py` at `13b2cace`.
+Measured 2026-12-22 by `python3 tools/progress.py` at `aaaf2595`.
 
 | | Routines | Bytes | Share |
 |---|---|---|---|
