@@ -75,19 +75,17 @@ void SetDataDir(const char *dir)
     sprintf(g_dataDir, "disc0:%s", dir);
 }
 
-/* @draft 0x0004a4 us LoadModule
+/* @implements 0x0004a4 us LoadModule
    WHAT IT DOES: Loads and starts one system module from the data folder into the given memory
    partition. It returns the module's id; 0 if the file cannot be opened; or, after undoing
    whatever had already succeeded, the error code of the load or start that failed.
-   Remaining difference: 21 of 73 words, size equal: ret, fd and mod are in s1, s2 and s0, retail
-   s0, s1 and s2. Retail copies ret to mod right after the load call, as it does with fd, so mod
-   is probably set after the test of ret, with the failed load returning on its own; not graded. */
+   HOW: the file and the module start at 0 and both failures share one way out. */
 SceUID LoadModule(const char *name, int partition)
 {
     SceKernelLMOption option;
     char path[256];
     int status = 0;
-    SceUID fd, mod;
+    SceUID fd = 0, mod = 0;
     int ret;
 
     sprintf(path, "%s%s", g_dataDir, name);
@@ -102,18 +100,23 @@ SceUID LoadModule(const char *name, int partition)
         return 0;
     fd = ret;
     ret = sceKernelLoadModuleByID(fd, 0, &option);
+    if (ret < 0)
+        goto error;
     mod = ret;
-    if (ret < 0 || (ret = sceKernelStartModule(mod, 0, 0, &status, 0)) < 0) {
-        if (mod > 0) {
-            sceKernelStopModule(mod, 0, 0, &status, 0);
-            sceKernelUnloadModule(mod);
-        }
-        if (fd > 0)
-            sceIoClose(fd);
-        return ret;
-    }
+    ret = sceKernelStartModule(mod, 0, 0, &status, 0);
+    if (ret < 0)
+        goto error;
     sceIoClose(fd);
     return mod;
+
+error:
+    if (mod > 0) {
+        sceKernelStopModule(mod, 0, 0, &status, 0);
+        sceKernelUnloadModule(mod);
+    }
+    if (fd > 0)
+        sceIoClose(fd);
+    return ret;
 }
 
 /* @implements 0x0005c8 us LoadSystemModules

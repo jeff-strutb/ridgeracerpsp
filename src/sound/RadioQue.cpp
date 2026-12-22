@@ -231,7 +231,9 @@ int CQue::GetNodeScriptCount(int node)
    first drops the queued runs of lower priority. Returns -1 if the run was not staged.
    DRAFT: 34 words, all from one cause: the loop optimiser steps a pointer through ents, where
    retail forms ents + i * 4 again in each pass; the registers of the other arguments follow. With
-   staged.e[i] written out in every line it is formed again, but the copy loop then grows by 12 bytes. */
+   staged.e[i] written out in every line it is formed again, but the copy loop then grows by 12 bytes.
+   An index in the copy loop, an inline copy or setter and a copy of the record as a whole step
+   both pointers. */
 int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
 {
     signed char pri = t->pri;

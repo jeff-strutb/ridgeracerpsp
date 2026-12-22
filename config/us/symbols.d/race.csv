@@ -102,10 +102,10 @@ addr,name,evidence
 0x0bd1c4,CarLimitsConstruct,"empty constructor of the limits record (car +7996), called by both race car constructors"
 0x0bd1cc,CarLimitsDestructBase,"empty twin in front of 0x0bd1d4, the limits record's destructor; not called"
 0x0bd1d4,CarLimitsDestruct,"empty destructor of the limits record (car +7996), called by the race car destructors"
-0x0be854,CarEventListConstructBase,"empty twin in front of 0x0be85c, g_carEventList's constructor; not called"
-0x0be85c,CarEventListConstruct,empty constructor the static initialiser 0x0bf190 runs on g_carEventList
-0x0be864,CarEventListDestructBase,"empty twin in front of 0x0be86c, g_carEventList's destructor; not called"
-0x0be86c,CarEventListDestruct,empty destructor the static destruction (0x0bf190 with 0) runs on g_carEventList
+0x0be854,_ZN13CCarEventListC2Ev,"empty twin in front of 0x0be85c, g_carEventList's constructor; not called"
+0x0be85c,_ZN13CCarEventListC1Ev,empty constructor the static initialiser 0x0bf190 runs on g_carEventList
+0x0be864,_ZN13CCarEventListD2Ev,"empty twin in front of 0x0be86c, g_carEventList's destructor; not called"
+0x0be86c,_ZN13CCarEventListD1Ev,empty destructor the static destruction (0x0bf190 with 0) runs on g_carEventList
 0x0a7e9c,GroupStepNothing1,"empty function behind GroupStepFinish, not called; purpose not certain"
 0x0a7ea4,GroupStepNothing2,"empty function behind GroupStepFinish, not called; purpose not certain"
 0x0fd6c4,CarDriveBlockConstructBase,"empty twin in front of 0x0fd6cc, the drive block's constructor; not called"

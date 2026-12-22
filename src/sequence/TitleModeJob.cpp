@@ -81,13 +81,8 @@ extern char g_menuPackage[];
 
 /* The global game state words this mode saves, restores and sets. */
 struct SavedPair {
-    void Set(int x, int y)
-    {
-        a = x;
-        b = y;
-    }
-    int a;
-    int b;
+    void Set(int i, int value) { v[i] = value; }
+    int v[2];
 };
 struct GameState {
     int m0[3];
@@ -104,7 +99,7 @@ struct GameState {
     int titleMenuFlag;
 };
 extern GameState g_gameSaveData;
-SavedPair g_raceSettingWords = {20000, 2000};
+SavedPair g_raceSettingWords = {{20000, 2000}};
 extern int g_rallyXBonusEarned;
 extern int g_savedOption120;
 
@@ -308,21 +303,21 @@ void Sequence::CTitleModeJob::End()
         g_gameSaveData.rallyXBonus = 1;
     if (g_gameSaveData.rallyXBonus && g_gameSaveData.gameCompleted)
         g_gameSaveData.bonusUnlocked = 1;
-    g_gameSaveData.rallyXScore0 = g_raceSettingWords.a;
-    g_gameSaveData.rallyXScore1 = g_raceSettingWords.b;
+    g_gameSaveData.rallyXScore0 = g_raceSettingWords.v[0];
+    g_gameSaveData.rallyXScore1 = g_raceSettingWords.v[1];
 }
 
 /* @draft 0x0070ec us TitleState0OpenLayer
    WHAT IT DOES: State 0: saves two game state words, then opens the title screen layer.
-   Remaining difference (4 words): the two loads from g_gameSaveData and the two stores to g_raceSettingWords
-   come out second word first; retail does the first word first. sched2 ranks the second
-   load higher because its store's base register (v0) is reused right after the constructor
-   call. The statement order, temporaries, an array, a struct copy (wrong base: g_gameSaveData+12)
-   and an inline setter all give the same order. */
+   Remaining difference: 2 of 35 words: the two loads from g_gameSaveData come out second word
+   first. The second store goes through the pair's address in a register and waits for the call
+   after it, the first goes to the symbol itself and does not, so the scheduler puts the second
+   pair's load first. Set takes an index, which puts the two stores in retail's order; statement
+   order, temporaries and a struct copy (wrong base: g_gameSaveData+12) do not move the loads. */
 void Sequence::CTitleModeJob::TitleState0OpenLayer()
 {
-    g_raceSettingWords.a = g_gameSaveData.rallyXScore0;
-    g_raceSettingWords.b = g_gameSaveData.rallyXScore1;
+    g_raceSettingWords.Set(0, g_gameSaveData.rallyXScore0);
+    g_raceSettingWords.Set(1, g_gameSaveData.rallyXScore1);
     LayerMsg msg;
     msg.titleMenuFlag = 1;
     msg.notice = 0;

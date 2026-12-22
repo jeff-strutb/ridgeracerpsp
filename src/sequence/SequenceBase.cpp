@@ -112,24 +112,37 @@ public:
 };
 }
 
+struct Camera;
+
+/* Which of its modes the camera is in. */
+struct CamMode {
+    int mode;
+    CamMode() { mode = 0; }
+};
+
+/* A camera effect: its kind and whether it runs. */
+struct CamEffect {
+    int kind;
+    unsigned char on;
+    CamEffect() { on = 0; }
+};
+
 /* The camera's tail: its state and flags. */
 struct CamTail {
-    int m0;
+    CamMode mode;
     int m4;
     int m8;
     int m12[2];
     int m20;
     int m24;
     bool m28;
-    char m29[171];
-    bool m200;
-    char m201[43];
-    int m244;
+    char m29[167];
+    CamEffect effect;
+    char rest[40];
+    Camera *m244;
     int m248[6];
     CamTail()
     {
-        m0 = 0;
-        m200 = 0;
         m8 = 0;
         m20 = 0;
         m28 = 0;
@@ -412,13 +425,12 @@ void CSequenceBase::CreateViews()
     views = new View[2];
 }
 
-/* @draft 0x039480 us _ZN7RacePSP13CSequenceBase12CreateCameraEv
+/* @implements 0x039480 us _ZN7RacePSP13CSequenceBase12CreateCameraEv
    WHAT IT DOES: Builds the race camera and clears its state.
-   DIFFERS: 41 of 66 words, one cause: retail forms the state's address (block + 3120) in s1
-   before the eyes' constructor call, here it is formed after it, so every saved register is one
-   lower. The clearing stores are in retail's order. Retail's form is what the array loop gives when
-   that address is stepped with the element before the single turn is unrolled; here the loop pass
-   reckons the step not worth while. */
+   HOW: the state's address (block + 3120) is formed in front of the eyes' constructor call: the
+   array loop steps it with the element, which pays only when a part of the state is reached
+   through an address of its own (the effect's flag, not at the start of its part). The camera's
+   store waits for the state's pointer and byte flag, so it stands between the clearing stores. */
 void CSequenceBase::CreateCamera()
 {
     camera = new Camera[1];

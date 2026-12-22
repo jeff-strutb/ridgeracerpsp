@@ -627,26 +627,3 @@ typedef char check_car[OFS(Car, roadSurface) == 2624 && OFS(Car, phys) == 5792 &
 typedef char check_body[OFS(Body, attitude) == 304 && OFS(Body, mountSpeed) == 496 &&
     OFS(Body, normalLength) == 560 && OFS(Body, work.corner) == 752 && OFS(Body, work.across12) == 832 ? 1 : -1];
 
-/* @implements 0x0be854 us CarEventListConstructBase
-   WHAT IT DOES: empty stub. */
-extern "C" void CarEventListConstructBase(void *p)
-{
-}
-
-/* @implements 0x0be85c us CarEventListConstruct
-   WHAT IT DOES: empty stub. */
-extern "C" void CarEventListConstruct(void *p)
-{
-}
-
-/* @implements 0x0be864 us CarEventListDestructBase
-   WHAT IT DOES: empty stub. */
-extern "C" void CarEventListDestructBase(void *p)
-{
-}
-
-/* @implements 0x0be86c us CarEventListDestruct
-   WHAT IT DOES: empty stub. */
-extern "C" void CarEventListDestruct(void *p)
-{
-}

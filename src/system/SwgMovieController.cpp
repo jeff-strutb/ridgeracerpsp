@@ -93,6 +93,18 @@ static inline void Invert(Matrix &dst, const Matrix &p)
 }
 struct Cxform {
     float rm, gm, bm, am, ra, ga, ba, aa;
+    /* The same product, each channel's scale and offset together. */
+    void Product(const Cxform &a, const Cxform &c)
+    {
+        rm = a.rm * c.rm;
+        ra = a.ra * c.rm + c.ra;
+        gm = a.gm * c.gm;
+        ga = a.ga * c.gm + c.ga;
+        bm = a.bm * c.bm;
+        ba = a.ba * c.bm + c.ba;
+        am = a.am * c.am;
+        aa = a.aa * c.am + c.aa;
+    }
     void Compose(const Cxform *c, Cxform *out) const
     {
         out->rm = rm * c->rm;
@@ -252,11 +264,8 @@ struct Transform {
         cxform = g_movieIdentityCxform;
     }
     void Clear() { mode = 0; }
-    void Set(const Matrix &m, const Cxform &c)
-    {
-        matrix = m;
-        cxform = c;
-    }
+    void SetMatrix(const Matrix &m) { matrix = m; }
+    void SetCxform(const Cxform &c) { cxform = c; }
     void GetOffset(const Matrix *cur, float *x, float *y) const
     {
         float ax = matrix.tx;
@@ -564,7 +573,7 @@ void MovieController::OnEvent(const int *event)
     }
 }
 
-/* @draft 0x15e2e0 us _ZN3swg15MovieController6UpdateEPKNS_6MatrixE
+/* @implements 0x15e2e0 us _ZN3swg15MovieController6UpdateEPKNS_6MatrixE
    WHAT IT DOES: advances the clip by one tick against its parent's world transform: steps the
    frame, composes the world matrix and colour transform from the parent's and the placing
    record's, rebuilds the child and button lists by running the current frame's cursor commands
@@ -572,7 +581,9 @@ void MovieController::OnEvent(const int *event)
    then applies the clip's own transform, updates the children and the sub-movie and runs the
    frame script slot.
    HOW: the frame's command stream is walked through the cursor opcode table (g_runOpcodes); the
-   previous frame's children are released after the new ones are placed.
+   previous frame's children are released after the new ones are placed. The colour product works
+   channel by channel, scale and offset together; the sub-movie's matrix and colours are set by
+   two calls.
    WAITS: no
    entry: this, the parent's matrix, colour transform and flag word (read through one pointer);
    exit: nothing */
@@ -638,17 +649,19 @@ void MovieController::Update(const Matrix *parent)
         }
     } while (shownFrame != frame);
     Matrix t;
-    Mul(t, world, xf.matrix);
+    smc01Product(t, world, xf.matrix);
     world = t;
     Cxform tmp;
-    worldCx.Compose(&xf.cxform, &tmp);
+    tmp.Product(worldCx, xf.cxform);
     worldCx = tmp;
     for (MovieController *c = children; c; c = c->next)
         c->Update(&world);
     if (attachment)
         attachment->l8();
     if (child) {
-        child->controller->xf.Set(world, worldCx);
+        Transform &to = child->controller->xf;
+        to.SetMatrix(world);
+        to.SetCxform(worldCx);
         MovieUpdate(child, 1.0f);
     }
     RunSlot(2);

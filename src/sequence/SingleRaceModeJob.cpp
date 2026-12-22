@@ -516,6 +516,15 @@ extern int g_chosenMenuAnswer109;
 extern int g_chosenCustomTourMinutes;
 extern int g_chosenCustomTourRace;
 
+/* Empties one of the two car places of the chosen race. */
+static inline void ClearChosenCar(int i)
+{
+    g_chosenCar[i] = 0;
+    g_chosenEmblem[i] = -1;
+    g_chosenCarColour[i] = 0;
+    g_chosenCarOption[i] = 0;
+}
+
 /* A pair of values; only the first is used here. */
 struct Param {
     int a;
@@ -1057,7 +1066,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
     g_coursePreviewLoadingCourse = 0;
 }
 
-/* @draft 0x009c30 us SingleRaceState4SetupScreens
+/* @implements 0x009c30 us SingleRaceState4SetupScreens
    WHAT IT DOES: State 4: runs the race setup screens. It draws two random seeds; when the
    player moves to another car or course, it plays that car's or course's sound once the
    previous one has finished and then hands the screen the models to show; it restarts the
@@ -1066,11 +1075,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    race kind (normal race, time attack or the others), fills in what the race needs (seeds,
    the course's records, car, colour and options) and starts the race (event 4, or 5 for a
    sequence that waits for something to load).
-   Remaining difference: 7 of 817 words, the size is retail's, all from +0x66c where the two
-   cars are set: retail loads the first car's option before the -1, stores it before the second
-   car's colour and stores the number of players last; here the players come before the option.
-   Only the order of these instructions is left; no other order of the eight statements, nor a
-   local for the option, comes closer. */
+   HOW: the second car's place is emptied by a routine that takes the place's number: its stores
+   into the four tables are then not known apart from the first car's and stay behind them. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
     randomA = g_gameModeJob.Rand();
@@ -1237,10 +1243,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     g_chosenCar[0] = selectedCar;
     g_chosenCarColour[0] = carColour - 1;
     g_chosenCarOption[0] = nitroEndless;
-    g_chosenCar[1] = 0;
-    g_chosenEmblem[1] = -1;
-    g_chosenCarColour[1] = 0;
-    g_chosenCarOption[1] = 0;
+    ClearChosenCar(1);
     ClearSecondCarAndGhosts();
     g_chosenMenuAnswer109 = showGhost;
     if (customTour) {

@@ -226,6 +226,8 @@ struct EngCar {
     char m1780[12];
     float boostStrength;
     int jumpState;
+    int *GetSurfaces() { return surface; }
+    int GetJumpState() { return jumpState; }
     char m1800[32];
     float boostPressure;
     char m1836[308];
@@ -246,7 +248,7 @@ extern CRaceView g_raceSound;
 
 extern "C" {
 float *WrapAngleSplitTurn(float *a);
-int DebugTextPrint(char *buf, int line, const char *fmt, ...);
+void DebugTextPrint(char *buf, int line, const char *fmt, ...);
 }
 extern char g_debugText[];
 extern unsigned char g_surfaceToneR[];
@@ -1080,24 +1082,23 @@ void CEngineSound::Stop()
     }
 }
 
-/* @draft 0x0c9bd8 us _ZN12CEngineSound16StepSurfaceTonesEv
+/* @implements 0x0c9bd8 us _ZN12CEngineSound16StepSurfaceTonesEv
    WHAT IT DOES: Takes the car's two surface numbers and its +1776 (the mix of the two surface
    noises, which it clears), prints them as debug text, and when the higher surface number
    picks another tone for one of the two surface noises stops its voice (row 1, slot 3 and
    slot 5) and takes the tone.
-   DRAFT: 19 words, right size: the first loop comes out reversed (bgez) where retail counts up,
-   with a stepped pointer or an index alike; the two tone tables are then read in the other order. */
+   HOW: the first loop reads through a pointer and writes a member array: the first loop pass steps
+   only one of the two, so the counter still has a use in the second and is not reversed. */
 void CEngineSound::StepSurfaceTones()
 {
     int i;
-    int *carSurface = car->surface;
 
     for (i = 0; i < 2; i++)
-        surface[i] = *carSurface++;
+        surface[i] = car->GetSurfaces()[i];
     toneMix = car->slip;
     car->slip = 0;
     for (i = 0; i < 2; i++)
-        DebugTextPrint(g_debugText, 128, "%d(R%d S%d) J%d", surface[i], g_surfaceToneR[surface[i]], g_surfaceToneS[surface[i]], car->jumpState);
+        DebugTextPrint(g_debugText, 128, "%d(R%d S%d) J%d", surface[i], g_surfaceToneR[surface[i]], g_surfaceToneS[surface[i]], car->GetJumpState());
     int top = surface[0] > surface[1] ? surface[0] : surface[1];
 
     if (GetTone(0) != g_surfaceToneR[top]) {

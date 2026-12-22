@@ -236,6 +236,19 @@ void MovieCommand2<A, B>::Execute(MovieController *target)
    WAITS: no
    entry: a0 this, a1 target controller; exit: none */
 
+/* @implements 0x15d99c us _ZN3swg16MovieCommandBaseD1Ev
+   WHAT IT DOES: Complete-object destructor of the command base class: sets its own vtable pointer.
+   HOW: one store of the vtable address.
+   WAITS: no
+   entry: a0 this; exit: none */
+
+/* @implements 0x15d9ac us _ZN3swg16MovieCommandBaseD0Ev
+   WHAT IT DOES: Deleting destructor of the command base class: sets its vtable pointer, then frees the
+   command with operator delete.
+   HOW: store the vtable address, call operator delete (0x1521a8) on this.
+   WAITS: no
+   entry: a0 this; exit: none */
+
 
 /* The renderer the movie queues its commands on: slot 2 hands out memory for a command, slot 9
    takes the finished command. */

@@ -14,6 +14,7 @@ extern "C" int SoundRandom(void);   /* the DJ's random number */
 
 /* A pair of values handed back by value. */
 struct Pair {
+    char *Name() const { return (char *)a; }
     int a;
     int b;
 };
@@ -261,7 +262,7 @@ int CTable::PickDjBank()
     int bank;
     Pair r = g_sequence.raceSequence;
     int language = GetLanguage();
-    char *f = g_raceDataBase.Get("SequenceNumber", (char *)r.a, 0, 0);
+    char *f = g_raceDataBase.Get("SequenceNumber", r.Name(), 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellCopy, f, size);
     if (IsSeq(5)) {
@@ -294,13 +295,12 @@ int CTable::PickDjBank()
     return bank;
 }
 
-/* @draft 0x0f9f88 us _ZN5Radio6CTable12PickRaceBankEv
+/* @implements 0x0f9f88 us _ZN5Radio6CTable12PickRaceBankEv
    WHAT IT DOES: Picks the race's bank by the race's sequence: one of the shared banks or the
    course's own, at random, with the time attack, net and single race banks for their modes;
    -1 for an unknown mode or course.
-   HOW: the draws share one variable for the remainder.
-   DRAFT: 2 words: before the first lookup retail forms the column name's and the table's high halves,
-   then loads the row; here the row comes first (the scheduler's register weight). */
+   HOW: the draws share one variable for the remainder; the row is read through Name(), whose
+   value is loaded after the column name's and the table's high halves are formed. */
 int CTable::PickRaceBank()
 {
     Pair r = g_sequence.raceSequence;
@@ -321,14 +321,14 @@ int CTable::PickRaceBank()
     }
     const char *col = "SequenceNumber";
     CTableDB *races = &g_raceDataBase;
-    char *f = races->Get(col, (char *)r.a, 0, 0);
+    char *f = races->Get(col, r.Name(), 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellCopy, f, size);
     int res;
     int k;
     if (IsSeq(1))
         goto single;
-    memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
+    memcpy(g_cellCopy, races->Get(col, r.Name(), 0, 0), size);
     if (IsSeq(4)) {
 single:
         k = SoundRandom() % 3;
@@ -339,7 +339,7 @@ single:
         else
             res = 6;
     } else {
-        memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
+        memcpy(g_cellCopy, races->Get(col, r.Name(), 0, 0), size);
         if (IsSeq(2)) {
             k = SoundRandom() % 2;
             if (k == 0)
@@ -347,10 +347,10 @@ single:
             else
                 res = 7;
         } else {
-            memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellCopy, races->Get(col, r.Name(), 0, 0), size);
             if (IsSeq(5))
                 return -1;
-            memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellCopy, races->Get(col, r.Name(), 0, 0), size);
             if (IsSeq(3)) {
                 k = SoundRandom() % 3;
                 if (k == 0)
