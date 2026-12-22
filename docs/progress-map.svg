@@ -229,7 +229,7 @@
 <rect x="146.2" y="431.5" width="13.7" height="12.7" fill="#1f6feb"><title>_ZN13CMovieDisplay4ShowEv  0x08c8e0 src/system/MovieDisplay.cpp  244 B  M2  [Support code]</title></rect>
 <rect x="146.2" y="444.7" width="13.7" height="12.7" fill="#1f6feb"><title>_ZN8C3DSound11AttenuationEP4Vec4tt  0x114958 src/sound/Sound3D.cpp  244 B  M2  [Support code]</title></rect>
 <rect x="146.2" y="457.9" width="13.7" height="12.5" fill="#1f6feb"><title>TanPoly  0x09a218 src/system/FastMath.c  240 B  M2  [Support code]</title></rect>
-<rect x="146.2" y="470.8" width="13.7" height="12.5" fill="#e3b341"><title>QuatRotateVector  0x09c720 src/system/RotationMath.cpp  240 B  written  [Support code]</title></rect>
+<rect x="146.2" y="470.8" width="13.7" height="12.5" fill="#1f6feb"><title>QuatRotateVector  0x09c720 src/system/RotationMath.cpp  240 B  M2  [Support code]</title></rect>
 <rect x="160.4" y="196.8" width="13.2" height="12.9" fill="#1f6feb"><title>MulMat44Mat43Mat44ColRowAffine  0x0a27a0 src/system/RotationMath.cpp  240 B  M2  [Support code]</title></rect>
 <rect x="174.1" y="196.8" width="13.2" height="12.9" fill="#1f6feb"><title>MulMat43Mat44Mat43ColRowAffine  0x0a356c src/system/RotationMath.cpp  240 B  M2  [Support code]</title></rect>
 <rect x="187.8" y="196.8" width="13.2" height="12.9" fill="#1f6feb"><title>BuildBuses  0x10db58 src/sound/SoundBus.cpp  240 B  M2  [Support code]</title></rect>
@@ -348,7 +348,7 @@
 <rect x="186.0" y="353.7" width="11.3" height="11.4" fill="#1f6feb"><title>_ZN6Mat43p11RotatePlaneE5Angleii  0x0a304c src/system/Matrix43p.cpp  184 B  M2  [Support code]</title></rect>
 <rect x="186.0" y="365.6" width="11.3" height="11.4" fill="#1f6feb"><title>_Z14RelocTexRecordP9TexRecord  0x0cbef8 src/system/TextureGroup.cpp  184 B  M2  [Support code]</title></rect>
 <rect x="186.0" y="377.5" width="11.3" height="11.4" fill="#1f6feb"><title>_Z17ViewFromAxisAnglePK4Vec4S1_f  0x0cda74 src/system/ViewProjection.cpp  184 B  M2  [Support code]</title></rect>
-<rect x="186.0" y="389.4" width="11.3" height="11.4" fill="#e3b341"><title>UnpackAngles  0x0e1e34 src/system/KeyBlend.c  184 B  written  [Support code]</title></rect>
+<rect x="186.0" y="389.4" width="11.3" height="11.4" fill="#1f6feb"><title>UnpackAngles  0x0e1e34 src/system/KeyBlend.c  184 B  M2  [Support code]</title></rect>
 <rect x="186.0" y="401.3" width="11.3" height="11.4" fill="#1f6feb"><title>_ZN10CSasVoices12KeyOffVoicesEv  0x10cfec src/sound/SasVoiceTable.cpp  184 B  M2  [Support code]</title></rect>
 <rect x="186.0" y="413.2" width="11.3" height="11.4" fill="#1f6feb"><title>FillSoundRequest  0x10f628 src/sound/SasVoice.c  184 B  M2  [Support code]</title></rect>
 <rect x="186.0" y="425.1" width="11.3" height="11.4" fill="#1f6feb"><title>SetVoicePitchScale  0x10fc04 src/sound/SasVoice.c  184 B  M2  [Support code]</title></rect>
