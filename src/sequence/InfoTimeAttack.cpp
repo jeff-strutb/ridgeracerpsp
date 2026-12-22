@@ -224,7 +224,7 @@ struct InfoCar {
     char m2216[4048];
     int raceProgress;
     char m6268[3848];
-    CPlayerInputProxy *m10116;    /* the car's input */
+    CPlayerInputProxy *inputProxy;    /* the car's input */
 };
 
 /* The car job controller (src/race/CarJobCtrl.cpp). */
@@ -486,11 +486,11 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
     InfoCar *c = s->cars->GetMyCar(0);
     c->finishKind = 2;
     car = c;
-    c->m10116 = playerInput;
+    c->inputProxy = playerInput;
     if (ghost >= 0) {
         InfoCar *g = s->cars->GetMyCar(1);
         g->finishKind = 2;
-        g->m10116 = ghostInput;
+        g->inputProxy = ghostInput;
         view = (InfoView *)g;
         ghostEndFrame = ghostInput->frameCount;
         view->hidden = 1;
