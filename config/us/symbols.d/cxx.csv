@@ -9,5 +9,5 @@ addr,name,evidence
 0x118ac4,_Z10GuClutModeiiii,GuClutMode as the sources that declare it as a C++ function call it
 0x081dcc,_ZN15ReplayCameraSetC2Ev,"holds the nine replay cameras and the table of pointers to them; base constructor"
 0x08206c,_ZN15ReplayCameraSetC1Ev,"the same as a complete object"
-0x0992fc,_ZN21DisplayTimingSettingsC1Ev,"base of CDisplayTiming: fifteen words, five of them set here (248, 4, 480, 128, 5)"
-0x099328,_ZN21DisplayTimingSettingsC2Ev,"the same as a base"
+0x0992fc,_ZN21DisplayTimingSettingsC2Ev,"base of CDisplayTiming: fifteen words, five of them set here (248, 4, 480, 128, 5)"
+0x099328,_ZN21DisplayTimingSettingsC1Ev,"the same as a complete object"
