@@ -826,14 +826,25 @@ struct Sub64 {
 /* @draft 0x0a737c us CarPhysSetPoint
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
    HOW: the y, z, w stores of the normal go through an inline method (Sub64::Set).
-   Remaining difference: 18 words. Retail stores the lap first, so -1 and 1 share v0. In the first
-   schedule the stores of x, y and z rank above the lap's (same priority and register weight, but
-   the normal's three stores wait for each of them and none waits for an int), so the lap lands
-   next to the flag, both constants are live together and the normal's address goes to a0.
-   Tried: member setters for every part, one for the lap and the flags, a reference to the normal,
-   the flag first, a result (4 bytes long), int, enum and long: the same words. The lap in a union
-   leaves 2 words but breaks CarPhysClear; the normal in a union gives the registers, not the order
-   of the stores; one variable for both constants leaves 8 words. */
+   Remaining difference: 18 words, all from one distance. The allocator sets each constant right
+   before its store and keeps a value's register one step longer on both sides, so -1 and 1 only
+   share v0 when some step stands between the lap's store and the flag's in the first schedule.
+   Ours puts them side by side: x, y and z go first (the normal's three stores wait for them),
+   then the lap and the flag, then the stores that end no value.
+   Any one of these would do it, and none was found in ordinary source:
+   - a store or other step between the two that ends a value, has no dependents and is gone
+     after allocation;
+   - a block that ends between the two and is joined again before the second schedule;
+   - the lap's store ending two values, not one;
+   - y and z waiting for the store of x in the first schedule only;
+   - the normal's stores waiting for the lap. This one is ruled out: with the lap in a union 2
+     words are left, because in the second schedule the lap then has more dependents than the
+     normal's address and goes ahead of it. In retail nothing waits for the lap.
+   One variable for both constants gives retail's order, but the address then takes v0 (8 words).
+   Same 18 words: setters for every part, one inline for the whole placing with lap and heading as
+   parameters, the lap as a class of one int, the flag first, int, enum and long. A normal built
+   with braces takes 16 bytes of stack that retail does not have. Only 18 memory accesses are
+   pending, so the scheduler's limit of 32 plays no part. */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     CarPhysClear(p);

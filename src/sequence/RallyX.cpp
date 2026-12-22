@@ -487,14 +487,24 @@ void RallyXDemoEnter(void)
    The cells are ints and the speeds go through short locals (retail loads them with lh).
    REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
    position in a0, here the other way round. The constant 1 is served before the pointer (1260
-   against 1232): the pointer lives 23 steps and 22 would do. The step too many is the loop
-   counter's clear, which the first schedule puts in an idle cycle between the player's stores. A
-   test around the loop takes it out and gives retail's registers (11 words left), but the clear
-   then misses the branch's delay slot.
-   Tried, same words: inline setters for the speed, the place, the stop and the stage's numbers, a
-   one pass loop or do/while around the player, int speeds, a while loop, rlx01Face for the player.
-   Worse: the fields in any other order, the trail in a loop, one pointer for player and enemies,
-   the stage through a pointer or reference (4 bytes short), the stage's index in a local.
+   against 1232: 15 uses over 23 steps). Any one of these would turn it round:
+   - 22 steps, with the loop counter's clear outside the first schedule's block. A test around the
+     loop does that and gives retail's registers (11 words left), but the clear then misses the
+     branch's delay slot, so retail has it in the block again by the end;
+   - 22 steps, with the first shift of the stage's index ranked above the pointer's address. That
+     takes one step more in the index, which is counted itself unless it is gone by then;
+   - 16 uses of the pointer (1753). Retail shows 15, so the last would have to vanish after
+     allocation; a copy of the pointer does not live that long;
+   - the constant set two steps before its store. The allocator moves a constant used once right
+     to its use, and a second use of this one does not show in retail.
+   No ordinary source was found for any of them. Block 0 has 23 memory accesses pending, below the
+   scheduler's limit of 32, and no arms that could have been merged.
+   Tried, same words: inline setters for the speed, the place, the stop and the stage's numbers,
+   one inline reset for the player and the enemies, a one pass loop or do/while around the player,
+   int speeds, a while loop, rlx01Face for the player. Worse: the fields in any other order, the
+   trail in a loop, one pointer for player and enemies, the shared reset with the speed by
+   reference (56 words), the stage through a pointer or reference (4 bytes short), the stage's
+   index in a local or in the loop counter's variable.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
