@@ -1,0 +1,32 @@
+Ridge Racer Builder: what others wrote in it
+============================================
+
+FFmpeg 9.0.2: its ATRAC3plus decoder (parts of libavcodec and libavutil)
+------------------------------------------------------------------------
+The builder uses it to convert the disc's jingles and the sound of its movies. The games it builds do not carry it.
+
+This software uses code of FFmpeg (https://ffmpeg.org) licensed under the GNU Lesser General Public License, version
+2.1 or later; that license follows at the end of this file. Copyright (c) the FFmpeg developers; the decoder:
+copyright (c) 2010-2014 Maxim Poliakovski.
+
+Its source, unchanged: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+The builder's own source, with the scripts that build FFmpeg's part and the builder, to change either and build it
+again: https://github.com/jeff-strutb/ridgeracerpsp (builder/README.md, builder/toolchain/atrac3p.sh)
+
+SDL 3: in the games built for Windows and Linux
+-----------------------------------------------
+Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+
+This software is provided 'as-is', without any express or implied warranty. In no event will the authors be held
+liable for any damages arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter
+it and redistribute it freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If
+   you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not
+   required.
+2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original
+   software.
+3. This notice may not be removed or altered from any source distribution.
+

@@ -33,4 +33,7 @@ int font_draw(const FontFace *face, const float *cover, int w, int h, const Font
 int font_draw_text(const FontFace *face, const float *cover, int w, int h, const int rect[4], const char *text,
                    uint8_t *out, float *worst);
 
+/* Lets go of what was drawn so far: both keep it, for the same picture often comes again. */
+void font_forget(void);
+
 #endif

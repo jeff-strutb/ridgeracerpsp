@@ -9,6 +9,7 @@
 #include "rr/rr_gfx.h"
 #include "host/host.h"
 #include "os/pack_format.h"
+#include "os/tables_format.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -353,6 +354,8 @@ int rr_pack_open(const char *path)
     }
     if (!map_start(h->mapped))
         return fail("rrdata.bin cannot be mapped into memory");
+    if (!rr_tables_load())
+        return fail("rrdata.bin was built for another version of the game; build it again");
     return 1;
 }
 

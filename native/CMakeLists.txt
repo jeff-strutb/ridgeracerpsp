@@ -37,6 +37,7 @@ set(RR_DATAFILE "" CACHE FILEPATH "an rrdata.bin made before, used in place of c
 set(RR_HOST_CC cc CACHE STRING "C compiler of the building machine, for rrconvert in a cross build")
 option(RR_NO_MEDIA "leave music and movies out of rrdata.bin" OFF)
 option(RR_ALLOW_MISSING "build while parts of the game are still missing (liftdata.py --allow-missing)" OFF)
+set(RR_TABLES_DIR "" CACHE PATH "what tools/liftdata.py --tables made: the game's tables come from rrdata.bin (the builder)")
 set(RR_SDL3_DIR "" CACHE PATH "SDL 3 with include/ and lib/libSDL3.a; empty: the system's")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -65,7 +66,7 @@ if(CMAKE_CROSSCOMPILING)
     file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/host-tools")
     add_custom_command(OUTPUT "${rrconvert}"
         COMMAND ${RR_HOST_CC} -std=gnu17 -O2 -g -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing
-                -I include -I platform -I convert ${convert_all} -o "${rrconvert}" -lm
+                -I include -I platform -I convert ${convert_all} -o "${rrconvert}" -lm -lpthread
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS ${convert_all} ${headers} COMMENT "Building rrconvert for this machine" VERBATIM)
     add_custom_target(rrconvert DEPENDS "${rrconvert}")
@@ -76,6 +77,8 @@ else()
     if(NOT WIN32)
         target_link_libraries(rrconvert PRIVATE m)
     endif()
+    find_package(Threads REQUIRED)
+    target_link_libraries(rrconvert PRIVATE Threads::Threads)
     set(rrconvert "$<TARGET_FILE:rrconvert>")
 endif()
 
@@ -98,9 +101,12 @@ endif()
 add_custom_target(rrdata DEPENDS "${rrdata}")
 
 # ---- the lifted tables ---------------------------------------------------------------------------
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 file(GLOB_RECURSE game_src CONFIGURE_DEPENDS src/*.c)
 file(GLOB_RECURSE game_headers CONFIGURE_DEPENDS include/*.h src/*.h)
+if(RR_TABLES_DIR)
+    set(rr_data "${RR_TABLES_DIR}/rr_tables.c" "${RR_TABLES_DIR}/rr_tables_store.c")
+else()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(rr_data "${CMAKE_BINARY_DIR}/gen/rr_data.c")
 set(allow_missing "")
 if(RR_ALLOW_MISSING)
@@ -114,6 +120,7 @@ add_custom_command(OUTPUT "${rr_data}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     DEPENDS "${RR_BOOT}" tools/liftdata.py tools/layout32.sh ${game_src} ${game_headers}
     COMMENT "Lifting the game's tables" VERBATIM)
+endif()
 
 # ---- the game ------------------------------------------------------------------------------------
 file(GLOB platform_src CONFIGURE_DEPENDS platform/gfx/*.c platform/audio/*.c platform/movie/*.c platform/os/*.c
@@ -150,8 +157,11 @@ if(ANDROID)
 else()
     add_executable(ridgeracer)
 endif()
-target_sources(ridgeracer PRIVATE ${game_src} ${platform_src} ${host_src} "${rr_data}")
+target_sources(ridgeracer PRIVATE ${game_src} ${platform_src} ${host_src} ${rr_data})
 target_include_directories(ridgeracer PRIVATE include platform)
+if(RR_TABLES_DIR)
+    target_compile_definitions(ridgeracer PRIVATE RR_TABLES_DATA=1)
+endif()
 target_compile_options(ridgeracer PRIVATE
     "$<$<COMPILE_LANGUAGE:C,OBJC>:${RR_FLAGS}>" "$<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>")
 

@@ -2,6 +2,8 @@
  *
  *     rrconvert DISC.iso OUT/rrdata.bin [--no-media]
  *
+ * The builder (builder/README.md) has it in itself, without main, and calls rrc_convert.
+ *
  * The disc is the USA release (ULUS-10001). The game's data are in RRP.DAT: the program (BOOT.BIN)
  * holds the table of its packages and files. Every package is read and unpacked, each file goes to
  * the converter of its kind (kind_of), and what the converter builds in memory is written with a
@@ -14,13 +16,17 @@
 #include "rr/rr_pack.h"
 #include "rr/rr_gfx.h"
 #include "os/pack_format.h"
+#include "conv_font.h"
 
 #include <ctype.h>
+#include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #define seek64(f, o) _fseeki64((f), (long long)(o), SEEK_SET)
 #else
 #include <sys/types.h>
@@ -39,30 +45,60 @@ enum { ADDR_PACKAGES = 0x1b8c04, ADDR_FILES = 0x1c0614, ADDR_PACKAGE_COUNT = 0x1
 
 /* A growing array. */
 #define VEC(T) struct { T *v; size_t n, cap; }
-#define VEC_ADD(a) (vec_grow((void **)&(a).v, (a).n, &(a).cap, sizeof *(a).v), &(a).v[(a).n++])
+#define VEC_ADD(a) (vec_grow(c, (void **)&(a).v, (a).n, &(a).cap, sizeof *(a).v), &(a).v[(a).n++])
 
-static void *xalloc(size_t n)
+static void *xalloc(RrConv *c, size_t n)
 {
     void *p = calloc(1, n ? n : 1);
-    if (!p) {
-        fprintf(stderr, "rrconvert: out of memory\n");
-        exit(1);
-    }
+    if (!p)
+        rrc_fail(c, "out of memory");
     return p;
 }
 
-static void vec_grow(void **v, size_t n, size_t *cap, size_t record)
+static void vec_grow(RrConv *c, void **v, size_t n, size_t *cap, size_t record)
 {
+    size_t more = *cap ? *cap * 2 : 64;
+    void *p;
     if (n < *cap)
         return;
-    *cap = *cap ? *cap * 2 : 64;
-    *v = realloc(*v, *cap * record);
-    if (!*v) {
-        fprintf(stderr, "rrconvert: out of memory\n");
-        exit(1);
-    }
+    p = realloc(*v, more * record);
+    if (!p)
+        rrc_fail(c, "out of memory");
+    *v = p;
+    *cap = more;
     memset((char *)*v + n * record, 0, (*cap - n) * record);
 }
+
+/* Files by names in UTF-8, on every system. */
+#if defined(_WIN32)
+static wchar_t *wide(const char *s, wchar_t *w, int n)
+{
+    return MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n) ? w : NULL;
+}
+
+static FILE *open_file(const char *path, const char *mode)
+{
+    wchar_t w[2048], m[8];
+    return wide(path, w, 2048) && wide(mode, m, 8) ? _wfopen(w, m) : NULL;
+}
+
+static void remove_file(const char *path)
+{
+    wchar_t w[2048];
+    if (wide(path, w, 2048))
+        DeleteFileW(w);
+}
+
+static int rename_file(const char *from, const char *to)
+{
+    wchar_t f[2048], t[2048];
+    return wide(from, f, 2048) && wide(to, t, 2048) && MoveFileExW(f, t, MOVEFILE_REPLACE_EXISTING);
+}
+#else
+static FILE *open_file(const char *path, const char *mode) { return fopen(path, mode); }
+static void remove_file(const char *path) { remove(path); }
+static int rename_file(const char *from, const char *to) { return rename(from, to) == 0; }
+#endif
 
 /* A block of the memory of the file being converted. */
 typedef struct Chunk {
@@ -132,6 +168,9 @@ struct RrConv {
     VEC(void *) slots;
     int in_blob;
     int warnings;
+
+    RrcJob *job;
+    jmp_buf stop;               /* where rrc_fail goes */
 };
 
 /* ---- messages ---- */
@@ -144,9 +183,9 @@ static void remove_output(RrConv *c)
         fclose(c->blob_file);
     c->out = c->blob_file = NULL;
     if (c->tmp_path)
-        remove(c->tmp_path);
+        remove_file(c->tmp_path);
     if (c->blob_path)
-        remove(c->blob_path);
+        remove_file(c->blob_path);
 }
 
 void rrc_warn(RrConv *c, const char *fmt, ...)
@@ -164,14 +203,21 @@ void rrc_warn(RrConv *c, const char *fmt, ...)
 void rrc_fail(RrConv *c, const char *fmt, ...)
 {
     va_list ap;
-    fflush(stdout);
-    fprintf(stderr, "rrconvert: %s%s", c->where, c->where[0] ? ": " : "");
+    int n = snprintf(c->job->error, sizeof c->job->error, "%s%s", c->where, c->where[0] ? ": " : "");
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    vsnprintf(c->job->error + n, sizeof c->job->error - (size_t)n, fmt, ap);
     va_end(ap);
-    fputc('\n', stderr);
-    remove_output(c);
-    exit(1);
+    longjmp(c->stop, 1);
+}
+
+void rrc_progress(RrConv *c, int stage, int i, int n, const char *name)
+{
+    if (c->job->cancel && *c->job->cancel) {
+        c->where[0] = 0;
+        rrc_fail(c, "the build was cancelled");
+    }
+    if (c->job->progress)
+        c->job->progress(c->job->ctx, stage, i, n, name);
 }
 
 int rrc_no_media(const RrConv *c)
@@ -215,7 +261,7 @@ int rrc_disc_find(RrConv *c, const char *path, uint64_t *offset, uint64_t *size)
     for (;;) {
         const char *slash = strchr(path, '/');
         size_t n = slash ? (size_t)(slash - path) : strlen(path);
-        uint8_t *list = xalloc(dir_size);
+        uint8_t *list = xalloc(c, dir_size);
         int found = 0;
         if (rrc_disc_read(c, dir, list, dir_size) != dir_size) {
             free(list);
@@ -255,7 +301,7 @@ void *rrc_disc_load(RrConv *c, const char *path, size_t *size)
     void *p;
     if (!rrc_disc_find(c, path, &offset, &n))
         return NULL;
-    p = xalloc((size_t)n);
+    p = xalloc(c, (size_t)n);
     if (rrc_disc_read(c, offset, p, (size_t)n) != n)
         rrc_fail(c, "the disc image ends inside %s", path);
     if (size)
@@ -287,7 +333,7 @@ static void open_disc(RrConv *c, const char *path)
     size_t n;
     char *id;
 
-    c->iso = fopen(path, "rb");
+    c->iso = open_file(path, "rb");
     if (!c->iso)
         rrc_fail(c, "%s cannot be opened", path);
     id = rrc_disc_load(c, "UMD_DATA.BIN", &n);
@@ -305,8 +351,8 @@ static void open_disc(RrConv *c, const char *path)
 
     c->package_count = rrc_s32(rrc_boot(c, ADDR_PACKAGE_COUNT));
     c->file_count = rrc_s32(rrc_boot(c, ADDR_FILE_COUNT));
-    c->packages = xalloc(sizeof *c->packages * (size_t)c->package_count);
-    c->files = xalloc(sizeof *c->files * (size_t)c->file_count);
+    c->packages = xalloc(c, sizeof *c->packages * (size_t)c->package_count);
+    c->files = xalloc(c, sizeof *c->files * (size_t)c->file_count);
     for (int i = 0; i < c->package_count; i++) {
         const uint8_t *p = rrc_boot(c, ADDR_PACKAGES + 36u * (uint32_t)i);
         DiscPackage *d = &c->packages[i];
@@ -377,12 +423,12 @@ static const Unpacked *load_package(RrConv *c, int package)
     for (size_t i = 0; i < c->unpacked.n; i++)
         if (c->unpacked.v[i].package == package)
             return &c->unpacked.v[i];
-    raw = xalloc(size);
+    raw = xalloc(c, size);
     if (rrc_disc_read(c, c->rrp + (uint64_t)p->sector * SECTOR, raw, size) != size)
         rrc_fail(c, "the disc image ends inside package %s", p->name);
     if (p->packed) {
         /* the packed bytes fill the end of the sectors */
-        uint8_t *data = xalloc(p->size);
+        uint8_t *data = xalloc(c, p->size);
         if (p->packed_size > size)
             rrc_fail(c, "package %s has a wrong size", p->name);
         unpack(c, p, raw + size - p->packed_size, data);
@@ -443,7 +489,7 @@ void *rrc_alloc(RrConv *c, size_t size, size_t align)
     if (align == 0)
         align = 16;
     if (align > PACK_ALIGN || (align & (align - 1)))
-        rrc_fail(c, "bad alignment %zu", align);
+        rrc_fail(c, "bad alignment %u", (unsigned)align);
     if (size == 0)
         size = 1;
     if (c->chunks.n) {
@@ -456,7 +502,7 @@ void *rrc_alloc(RrConv *c, size_t size, size_t align)
     }
     k = VEC_ADD(c->chunks);
     k->size = size > (1u << 20) ? size : (1u << 20);
-    k->memory = xalloc(k->size + PACK_ALIGN);
+    k->memory = xalloc(c, k->size + PACK_ALIGN);
     k->base = (uint8_t *)(((uintptr_t)k->memory + PACK_ALIGN - 1) & ~(uintptr_t)(PACK_ALIGN - 1));
     k->used = size;
     return k->base;
@@ -593,7 +639,7 @@ void rrc_file_end(RrConv *c, const void *root)
         c->chunks.v[i].offset = size;
         size = (size + c->chunks.v[i].used + PACK_ALIGN - 1) & ~(uint64_t)(PACK_ALIGN - 1);
     }
-    sorted = xalloc(sizeof *sorted * (c->chunks.n + 1));
+    sorted = xalloc(c, sizeof *sorted * (c->chunks.n + 1));
     if (c->chunks.n)
         memcpy(sorted, c->chunks.v, sizeof *sorted * c->chunks.n);
     qsort(sorted, c->chunks.n, sizeof *sorted, by_base);
@@ -722,7 +768,7 @@ void rrc_blob_end(RrConv *c)
 void rrc_blob_from_disc(RrConv *c, const char *name, uint64_t disc_offset, uint64_t size)
 {
     size_t part = 1u << 20;
-    uint8_t *buf = xalloc(part);
+    uint8_t *buf = xalloc(c, part);
     rrc_blob_begin(c, name);
     while (size) {
         size_t n = size < part ? (size_t)size : part;
@@ -809,11 +855,10 @@ static const void *convert(RrConv *c, const RrcFile *f)
 
 static void convert_archive(RrConv *c)
 {
-    c->entries = xalloc(sizeof *c->entries * (size_t)c->file_count);
+    c->entries = xalloc(c, sizeof *c->entries * (size_t)c->file_count);
     for (int i = 0; i < c->package_count; i++) {
         const DiscPackage *p = &c->packages[i];
-        printf("\r%4d of %d  %-40s", i + 1, c->package_count, p->name);
-        fflush(stdout);
+        rrc_progress(c, RRC_ARCHIVE, i, c->package_count, p->name);
         for (int j = p->first; j < p->last; j++) {
             Entry *e = &c->entries[j];
             RrcFile f;
@@ -830,7 +875,6 @@ static void convert_archive(RrConv *c)
         }
         free_packages(c);
     }
-    printf("\r%60s\r", "");
 }
 
 /* ---- the output ---- */
@@ -839,16 +883,16 @@ static void open_output(RrConv *c, const char *path)
 {
     size_t n = strlen(path) + 16;
     PackHeader head = {0};
-    c->out_path = xalloc(n);
-    c->tmp_path = xalloc(n);
-    c->blob_path = xalloc(n);
+    c->out_path = xalloc(c, n);
+    c->tmp_path = xalloc(c, n);
+    c->blob_path = xalloc(c, n);
     snprintf(c->out_path, n, "%s", path);
     snprintf(c->tmp_path, n, "%s.part", path);
     snprintf(c->blob_path, n, "%s.blobs", path);
-    c->out = fopen(c->tmp_path, "wb");
+    c->out = open_file(c->tmp_path, "wb");
     if (!c->out)
         rrc_fail(c, "%s cannot be written", c->tmp_path);
-    c->blob_file = fopen(c->blob_path, "w+b");
+    c->blob_file = open_file(c->blob_path, "w+b");
     if (!c->blob_file)
         rrc_fail(c, "%s cannot be written", c->blob_path);
     write_out(c, &head, sizeof head);
@@ -875,12 +919,13 @@ static void finish_output(RrConv *c)
 {
     PackHeader h;
     int extra = (int)c->extra.n, total = c->file_count + extra;
-    PackPackage *packages = xalloc(sizeof *packages * (size_t)(c->package_count + extra));
-    PackEntry *entries = xalloc(sizeof *entries * (size_t)total);
+    PackPackage *packages = xalloc(c, sizeof *packages * (size_t)(c->package_count + extra));
+    PackEntry *entries = xalloc(c, sizeof *entries * (size_t)total);
     int npackages = c->package_count, nentries;
     uint64_t left;
+    int n;
     size_t part = 4u << 20;
-    uint8_t *buf = xalloc(part);
+    uint8_t *buf = xalloc(c, part);
 
     memset(&h, 0, sizeof h);
     memcpy(h.magic, PACK_MAGIC, 8);
@@ -940,6 +985,7 @@ static void finish_output(RrConv *c)
     if (fflush(c->blob_file) != 0 || seek64(c->blob_file, 0) != 0)
         rrc_fail(c, "%s cannot be read back", c->blob_path);
     for (left = c->blob_at; left;) {
+        rrc_progress(c, RRC_WRITING, (int)((c->blob_at - left) >> 20), (int)(c->blob_at >> 20) + 1, NULL);
         size_t n = left < part ? (size_t)left : part;
         if (fread(buf, 1, n, c->blob_file) != n)
             rrc_fail(c, "%s cannot be read back", c->blob_path);
@@ -948,57 +994,140 @@ static void finish_output(RrConv *c)
     }
     fclose(c->blob_file);
     c->blob_file = NULL;
-    remove(c->blob_path);
+    remove_file(c->blob_path);
 
     /* the header last, so that a build that stopped half way is never taken for a whole one */
     h.size = c->at;
     h.complete = 1;
-    if (seek64(c->out, 0) != 0 || fwrite(&h, sizeof h, 1, c->out) != 1 || fclose(c->out) != 0) {
-        c->out = NULL;
+    if (seek64(c->out, 0) != 0 || fwrite(&h, sizeof h, 1, c->out) != 1 || fflush(c->out) != 0)
         rrc_fail(c, "%s cannot be written: is the disk full?", c->tmp_path);
-    }
+    n = fclose(c->out);
     c->out = NULL;
-    remove(c->out_path);
-    if (rename(c->tmp_path, c->out_path) != 0)
+    if (n != 0)
+        rrc_fail(c, "%s cannot be written: is the disk full?", c->tmp_path);
+    if (!rename_file(c->tmp_path, c->out_path))
         rrc_fail(c, "%s cannot be renamed to %s", c->tmp_path, c->out_path);
     free(buf);
     free(packages);
     free(entries);
 }
 
-int main(int argc, char **argv)
-{
-    static RrConv conv;
-    RrConv *c = &conv;
-    const char *disc = NULL, *out = NULL;
+/* ---- the whole ---- */
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--no-media") == 0)
-            c->no_media = 1;
-        else if (!disc)
-            disc = argv[i];
-        else if (!out)
-            out = argv[i];
-        else
-            disc = out = NULL, i = argc;
+static void release(RrConv *c)
+{
+    if (c->iso)
+        fclose(c->iso);
+    font_forget();
+    free_packages(c);
+    for (size_t i = 0; i < c->chunks.n; i++)
+        free(c->chunks.v[i].memory);
+    free(c->boot);
+    free(c->out_path);
+    free(c->tmp_path);
+    free(c->blob_path);
+    free(c->packages);
+    free(c->files);
+    free(c->unpacked.v);
+    free(c->entries);
+    free(c->extra.v);
+    free(c->bodies.v);
+    free(c->hashes.v);
+    free(c->blobs.v);
+    free(c->relocs.v);
+    free(c->strings.v);
+    free(c->chunks.v);
+    free(c->slots.v);
+    free(c);
+}
+
+/* What a converter was holding when rrc_fail left it is not given back: it is little, and the next step is the
+   end of the program or another try. */
+int rrc_convert(RrcJob *job)
+{
+    RrConv *c = calloc(1, sizeof *c);
+
+    job->error[0] = job->summary[0] = 0;
+    if (!c) {
+        snprintf(job->error, sizeof job->error, "out of memory");
+        return 0;
     }
-    if (!disc || !out) {
-        fprintf(stderr, "usage: rrconvert DISC.iso OUT/rrdata.bin [--no-media]\n"
-                        "DISC.iso is an image of your own disc of Ridge Racer for the USA (ULUS-10001).\n"
-                        "--no-media leaves the music and the movies out.\n");
-        return 2;
+    c->job = job;
+    c->no_media = job->no_media;
+    if (setjmp(c->stop)) {
+        remove_output(c);
+        release(c);
+        return 0;
     }
-    open_disc(c, disc);
-    open_output(c, out);
+    open_disc(c, job->disc);
+    open_output(c, job->out);
     convert_archive(c);
+    rrc_conv_tables(c);
     if (!c->no_media) {
         rrc_conv_streams(c);
         rrc_conv_movies(c);
     }
     finish_output(c);
-    printf("%s: %d files in %d packages, %zu different, %zu blobs, %.1f MB\n", out, c->file_count,
-           c->package_count, c->bodies.n, c->blobs.n, (double)c->at / 1e6);
-    if (c->warnings)
-        printf("%d warnings\n", c->warnings);
+    snprintf(job->summary, sizeof job->summary, "%d files in %d packages, %zu different, %zu blobs, %.1f MB, %d warnings",
+             c->file_count, c->package_count, c->bodies.n, c->blobs.n, (double)c->at / 1e6, c->warnings);
+    release(c);
+    return 1;
+}
+
+int rrc_check_disc(const char *disc, char *error, size_t n)
+{
+    RrcJob job = { 0 };
+    RrConv *c = calloc(1, sizeof *c);
+
+    if (!c)
+        return 0;
+    c->job = &job;
+    if (setjmp(c->stop)) {
+        snprintf(error, n, "%s", job.error);
+        release(c);
+        return 0;
+    }
+    open_disc(c, disc);
+    release(c);
+    return 1;
+}
+
+#if !defined(RRC_LIBRARY)
+
+static void show(void *ctx, int stage, int i, int n, const char *name)
+{
+    static const char *const what[] = { "package", "music", "movie", "writing" };
+    (void)ctx;
+    printf("\r%s %4d of %d  %-40s", what[stage], i + 1, n, name ? name : "");
+    fflush(stdout);
+}
+
+int main(int argc, char **argv)
+{
+    RrcJob job = { .progress = show };
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--no-media") == 0)
+            job.no_media = 1;
+        else if (!job.disc)
+            job.disc = argv[i];
+        else if (!job.out)
+            job.out = argv[i];
+        else
+            job.disc = job.out = NULL, i = argc;
+    }
+    if (!job.disc || !job.out) {
+        fprintf(stderr, "usage: rrconvert DISC.iso OUT/rrdata.bin [--no-media]\n"
+                        "DISC.iso is an image of your own disc of Ridge Racer for the USA (ULUS-10001).\n"
+                        "--no-media leaves the music and the movies out.\n");
+        return 2;
+    }
+    if (!rrc_convert(&job)) {
+        fprintf(stderr, "\nrrconvert: %s\n", job.error);
+        return 1;
+    }
+    printf("\r%70s\r%s: %s\n", "", job.out, job.summary);
     return 0;
 }
+
+#endif

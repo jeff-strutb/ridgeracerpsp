@@ -739,5 +739,5 @@ void conv_lettering(RrConv *c, const RrcFile *pack, const TexPack *done, int slo
         ok = draw_painted(c, t, label, n);
     }
     if (!ok)
-        fprintf(stderr, "rrconvert: %s, picture %d: its words stay as they are on the disc\n", pack->package, slot);
+        rrc_warn(c, "picture %d: its words stay as they are on the disc", slot);
 }

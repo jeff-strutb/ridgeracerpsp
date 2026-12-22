@@ -7,6 +7,7 @@
  * can. Then it is drawn at FONT_SCALE times the size, so a letter keeps its place, size, weight and width. */
 #include "conv_font.h"
 #include "font_shapes.h"
+#include "conv_media.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -442,7 +443,8 @@ static void keep_sound(Fit *f, int nv)
 /* Levenberg and Marquardt's least squares. Returns the root mean square difference of the pixels. */
 static float fit(Problem *p, Fit *f)
 {
-    static float r[MAX_ROWS], q[MAX_ROWS], jac[V_FIXED + MAX_VARS][MAX_ROWS];
+    float (*room)[MAX_ROWS] = malloc(sizeof *room * (V_FIXED + MAX_VARS + 2));
+    float *r = room[0], *q = room[1], (*jac)[MAX_ROWS] = room + 2;
     float damp = 0.01f;
     int n = differences(p, f, r), nv = p->nv, pixels = p->bw * p->bh;
     float cost = square_sum(r, n);
@@ -492,12 +494,20 @@ static float fit(Problem *p, Fit *f)
         if (better != 1)
             break;
     }
-    return sqrtf(square_sum(r, pixels) / (float)pixels);
+    cost = sqrtf(square_sum(r, pixels) / (float)pixels);
+    free(room);
+    return cost;
 }
 
 /* ---- drawing ---- */
 
-static void draw_outline(const Outline *o, const Goal *g, uint8_t *out)
+/* What a letter covers of the new picture: its own drawing and its mark's, each a rectangle of it. */
+typedef struct Drawn {
+    struct { int l, t, r, b; uint8_t *px; } part[2];
+    int n;
+} Drawn;
+
+static void draw_outline(const Outline *o, const Goal *g, Drawn *out)
 {
     int w = g->w * FONT_SCALE, h = g->h * FONT_SCALE;
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
@@ -517,25 +527,48 @@ static void draw_outline(const Outline *o, const Goal *g, uint8_t *out)
     /* a letter stays within its rectangle, as on the disc: what is outside belongs to another one */
     int l = (int)fmaxf((float)g->x0, x0 - 1) * FONT_SCALE, r = (int)fminf((float)g->x1, x1 + 1) * FONT_SCALE;
     int t = (int)fmaxf((float)g->from, y0 - 1) * FONT_SCALE, b = (int)fminf((float)g->to, y1 + 1) * FONT_SCALE;
-    for (int y = t < 0 ? 0 : t; y < b && y < h; y++)
-        for (int x = l < 0 ? 0 : l; x < r && x < w; x++) {
+    l = l < 0 ? 0 : l;
+    t = t < 0 ? 0 : t;
+    r = r < w ? r : w;
+    b = b < h ? b : h;
+    if (l >= r || t >= b)
+        return;
+    uint8_t *q = malloc((size_t)(r - l) * (size_t)(b - t));
+    out->part[out->n].l = l;
+    out->part[out->n].t = t;
+    out->part[out->n].r = r;
+    out->part[out->n].b = b;
+    out->part[out->n++].px = q;
+    for (int y = t; y < b; y++)
+        for (int x = l; x < r; x++) {
             float c = covered(o, (float)x / FONT_SCALE, (float)y / FONT_SCALE, 1.0f / FONT_SCALE, 3);
-            uint8_t v = (uint8_t)(c * 255 + 0.5f), *q = &out[y * w + x];
-            if (v > *q)
-                *q = v;
+            *q++ = (uint8_t)(c * 255 + 0.5f);
         }
+}
+
+/* Adds a letter to the new picture, W wide. */
+static void put_letter(uint8_t *out, int W, Drawn *d)
+{
+    for (int i = 0; i < d->n; i++) {
+        const uint8_t *p = d->part[i].px;
+        for (int y = d->part[i].t; y < d->part[i].b; y++)
+            for (int x = d->part[i].l; x < d->part[i].r; x++, p++)
+                if (*p > out[y * W + x])
+                    out[y * W + x] = *p;
+        free(d->part[i].px);
+    }
+    d->n = 0;
 }
 
 /* How a letter came out, or is to: the width of its strokes and its upper and lower edge. NAN: free. */
 typedef struct Line { float width, top, bottom; } Line;
 
-/* Fits a drawing to the rows of g that count and draws it. Its box is first that of the coverages from least on.
+/* Fits a drawing to the rows of g that count and draws it, unless out is NULL. Its box is first that of the coverages from least on.
    like: the edges that the letters of its line have, which it keeps to (NAN: free), or NULL. */
-static float place_drawing(const FontFace *face, const char *text, const Goal *g, float least, uint8_t *out,
+static float place_drawing(const FontFace *face, const char *text, const Goal *g, float least, Drawn *out,
                            Line *found, const Line *like)
 {
-    static Drawing d;
-    static Outline o;
+    Drawing d;
     Problem p;
     Fit f;
     int box[4];
@@ -584,8 +617,11 @@ static float place_drawing(const FontFace *face, const char *text, const Goal *g
     if (found)
         *found = (Line){ f.v[V_WIDTH] / d.width, f.v[V_TOP] - f.v[V_WIDTH] * 0.5f,
                          f.v[V_BOTTOM] + f.v[V_WIDTH] * 0.5f };
-    lay_out(&d, face, &f, &o);
-    draw_outline(&o, g, out);
+    if (out) {
+        Outline o;
+        lay_out(&d, face, &f, &o);
+        draw_outline(&o, g, out);
+    }
     return rms;
 }
 
@@ -636,7 +672,7 @@ static int plain_height(const float *cover, int w, int h, const FontCell *cell, 
 
 /* Draws the letter whose pixels g has. high: how high it is without its mark, where it has one. Returns the root
    mean square difference from the disc's pixels, or -1: it has no drawing. */
-static float draw_letter(const FontFace *face, int code, Goal g, int high, uint8_t *out, Line *found,
+static float draw_letter(const FontFace *face, int code, Goal g, int high, Drawn *out, Line *found,
                          const Line *like)
 {
     const FontAccent *accent = accent_of(code);
@@ -653,7 +689,8 @@ static float draw_letter(const FontFace *face, int code, Goal g, int high, uint8
         Goal mark = g;
         *(below ? &g.to : &g.from) = split;
         *(below ? &mark.from : &mark.to) = split;
-        place_drawing(face, kFontMarks[accent->mark], &mark, 0.2f, out, NULL, NULL);
+        if (out)
+            place_drawing(face, kFontMarks[accent->mark], &mark, 0.2f, out, NULL, NULL);
     }
     return place_drawing(face, text, &g, 0.4f, out, found, like);
 }
@@ -751,13 +788,35 @@ static void leave_strays(Goal *g)
         g->to = above.to;
 }
 
-int font_draw(const FontFace *face, const float *cover, int w, int h, const FontCell *cell, int n,
-              uint8_t *out, float *worst)
+/* The letters of a picture, each fitted by itself: a piece of the work for any processor. */
+typedef struct Letter {
+    int code, high, drawn;              /* drawn: 0: there is nothing, or no drawing of it */
+    Goal goal;
+    float y;                            /* what its lines count from */
+    float *own;                         /* its pixels, where the picture's are not only its own */
+    Line line, like;
+    Drawn out;
+    float rms;
+} Letter;
+typedef struct Letters { const FontFace *face; Letter *letter; int turn; } Letters;
+
+/* Turn 0 only measures: what it would draw is drawn over in turn 1. */
+static void fit_letter(void *ctx, int i)
+{
+    const Letters *all = ctx;
+    Letter *k = &all->letter[i];
+
+    if (k->drawn)
+        k->rms = draw_letter(all->face, k->code, k->goal, k->high, all->turn ? &k->out : NULL, &k->line,
+                             all->turn ? &k->like : NULL);
+}
+
+static int draw_font(const FontFace *face, const float *cover, int w, int h, const FontCell *cell, int n,
+                     uint8_t *out, float *worst)
 {
     int missing = 0;
 
-    if (worst)
-        *worst = 0;
+    *worst = 0;
     /* what no letter names stays, enlarged */
     float *rest = malloc(sizeof *rest * (size_t)(w * h));
     memcpy(rest, cover, sizeof *rest * (size_t)(w * h));
@@ -769,42 +828,53 @@ int font_draw(const FontFace *face, const float *cover, int w, int h, const Font
     }
     enlarge(&(Goal){ rest, w, h, 0, 0, w, h, 0, h }, out);
     free(rest);
-    /* twice: first each letter by itself, which tells where the font's lines are, then all of them on the lines */
     int *code = malloc(sizeof *code * (size_t)(n + 1));
     Line *line = malloc(sizeof *line * (size_t)(n + 1));
+    Letter *letter = calloc((size_t)n + 1, sizeof *letter);
     float at[EDGES];
+    for (int i = 0; i < n; i++) {
+        const FontAccent *accent = accent_of(cell[i].code);
+        Letter *k = &letter[i];
+        int box[4];
+        k->code = code[i] = cell[i].code;
+        k->goal = (Goal){ cover, w, h, cell[i].x0, cell[i].y0, cell[i].x1, cell[i].y1, cell[i].y0, cell[i].y1 };
+        k->line = (Line){ NAN, NAN, NAN };
+        k->y = (float)cell[i].y0;
+        if (!find_box(&k->goal, 0.02f, box))
+            continue;
+        if (!drawing_of(accent ? accent->base : cell[i].code, face->wide)) {
+            missing++;
+            continue;
+        }
+        leave_strays(&k->goal);
+        k->high = accent ? plain_height(cover, w, h, cell, n, accent->base) : 0;
+        k->drawn = 1;
+    }
+    /* twice: first each letter by itself, which tells where the font's lines are, then all of them on the lines */
     for (int turn = 0; turn < 2; turn++) {
+        for (int i = 0; i < n && turn; i++) {
+            letter[i].like = lines_for(code[i], &line[i], at, NAN);
+            letter[i].like.top += letter[i].y;
+            letter[i].like.bottom += letter[i].y;
+        }
+        for (int i = 0; i < n; i++) {   /* what is not found counts as it was */
+            letter[i].line.top = line[i].top + letter[i].y;
+            letter[i].line.bottom = line[i].bottom + letter[i].y;
+            if (!turn)
+                letter[i].line = (Line){ NAN, NAN, NAN };
+        }
+        media_share_out(fit_letter, &(Letters){ face, letter, turn }, n);
         for (int i = 0; i < n; i++) {
-            Goal g = { cover, w, h, cell[i].x0, cell[i].y0, cell[i].x1, cell[i].y1, cell[i].y0, cell[i].y1 };
-            const FontAccent *accent = accent_of(cell[i].code);
-            float y = (float)cell[i].y0;
-            Line like, *own = &line[i];
-            int box[4];
-            if (turn == 0) {
-                code[i] = cell[i].code;
-                *own = (Line){ NAN, NAN, NAN };
-            }
-            if (!find_box(&g, 0.02f, box))
+            const Goal *g = &letter[i].goal;
+            line[i] = letter[i].line;
+            line[i].top -= letter[i].y;
+            line[i].bottom -= letter[i].y;
+            if (!turn || !letter[i].drawn)
                 continue;
-            if (!drawing_of(accent ? accent->base : cell[i].code, face->wide)) {
-                missing += turn;
-                continue;
-            }
-            leave_strays(&g);
-            for (int row = g.y0 * FONT_SCALE; row < g.y1 * FONT_SCALE; row++)
-                memset(&out[row * w * FONT_SCALE + g.x0 * FONT_SCALE], 0, (size_t)(g.x1 - g.x0) * FONT_SCALE);
-            if (turn) {
-                like = lines_for(code[i], own, at, NAN);
-                like.top += y;
-                like.bottom += y;
-            }
-            float rms = draw_letter(face, cell[i].code, g,
-                                    accent ? plain_height(cover, w, h, cell, n, accent->base) : 0, out, own,
-                                    turn ? &like : NULL);
-            own->top -= y;
-            own->bottom -= y;
-            if (turn && worst && rms > *worst)
-                *worst = rms;
+            for (int row = g->y0 * FONT_SCALE; row < g->y1 * FONT_SCALE; row++)
+                memset(&out[row * w * FONT_SCALE + g->x0 * FONT_SCALE], 0, (size_t)(g->x1 - g->x0) * FONT_SCALE);
+            put_letter(out, w * FONT_SCALE, &letter[i].out);
+            *worst = fmaxf(*worst, letter[i].rms);
         }
         find_lines(code, line, n, at);
     }
@@ -814,6 +884,7 @@ int font_draw(const FontFace *face, const float *cover, int w, int h, const Font
 #endif
     free(code);
     free(line);
+    free(letter);
     return missing;
 }
 
@@ -1070,7 +1141,7 @@ static int kind_height(const int *code, const Part *part, int n, int small)
     return best;
 }
 
-int font_draw_text(const FontFace *face, const float *cover, int w, int h, const int rect[4], const char *text,
+static int draw_text(const FontFace *face, const float *cover, int w, int h, const int rect[4], const char *text,
                    uint8_t *out, float *worst)
 {
     static const float kLeast[] = { 0.3f, 0.2f, 0.4f, 0.5f, 0.6f, 0.7f };
@@ -1079,9 +1150,9 @@ int font_draw_text(const FontFace *face, const float *cover, int w, int h, const
     uint8_t space[MAX_TEXT];
     float least = 1e9f;
     int *label = malloc(sizeof *label * (size_t)(rw * rh));
-    float *own = malloc(sizeof *own * (size_t)(w * h)), middle[MAX_TEXT], at[EDGES];
+    float middle[MAX_TEXT], at[EDGES];
     Line line[MAX_TEXT];
-    uint8_t *trial = malloc((size_t)(w * h) * FONT_SCALE * FONT_SCALE);
+    Letter *letter = calloc(MAX_TEXT, sizeof *letter);
     Part part[MAX_PARTS];
     FontFace f = *face;
 
@@ -1113,30 +1184,36 @@ int font_draw_text(const FontFace *face, const float *cover, int w, int h, const
         grow_parts(cover, w, rect, label);
         /* twice: the second time every letter's strokes are as wide as the text's usually are, and small letters
            stand as high as the others; at a few pixels one letter alone does not tell either */
+        for (int i = 0; i < n; i++) {
+            const FontAccent *accent = accent_of(code[i]);
+            Letter *k = &letter[i];
+            k->own = calloc((size_t)(w * h), sizeof *k->own);
+            for (int y = 0; y < rh; y++)
+                for (int x = 0; x < rw; x++)
+                    if (label[y * rw + x] == part[i].label)
+                        k->own[(y + rect[1]) * w + x + rect[0]] = cover[(y + rect[1]) * w + x + rect[0]];
+            k->goal = (Goal){ k->own, w, h, rect[0] + part[i].x0 - 3, rect[1], rect[0] + part[i].x1 + 3, rect[3],
+                              rect[1], rect[3] };
+            k->code = code[i];
+            k->high = accent && (accent->base >= 'a') ? small : capital;
+            k->drawn = 1;
+        }
         for (int turn = 0; turn < 2; turn++) {
             f.loose = turn == 0;
-            if (worst)
-                *worst = 0;
+            *worst = 0;
             for (int i = 0; i < n; i++) {
-                const FontAccent *accent = accent_of(code[i]);
-                Goal g = { own, w, h, rect[0] + part[i].x0 - 3, rect[1], rect[0] + part[i].x1 + 3, rect[3],
-                           rect[1], rect[3] };
-                memset(own, 0, sizeof *own * (size_t)(w * h));
-                for (int y = 0; y < rh; y++)
-                    for (int x = 0; x < rw; x++)
-                        if (label[y * rw + x] == part[i].label)
-                            own[(y + rect[1]) * w + x + rect[0]] = cover[(y + rect[1]) * w + x + rect[0]];
-                Line like;
                 if (turn)
-                    like = lines_for(code[i], &line[i], at, f.weight);
+                    letter[i].like = lines_for(code[i], &line[i], at, f.weight);
                 else
-                    line[i] = (Line){ f.weight, NAN, NAN };
-                float rms = draw_letter(&f, code[i], g, accent && (accent->base >= 'a') ? small : capital,
-                                        turn ? out : trial, &line[i], turn ? &like : NULL);
-                if (rms < 0)
+                    letter[i].line = (Line){ f.weight, NAN, NAN };
+            }
+            media_share_out(fit_letter, &(Letters){ &f, letter, turn }, n);
+            for (int i = 0; i < n; i++) {
+                line[i] = letter[i].line;
+                put_letter(out, w * FONT_SCALE, &letter[i].out);
+                if (letter[i].rms < 0)
                     found = 0;
-                if (worst && rms > *worst)
-                    *worst = rms;
+                *worst = fmaxf(*worst, letter[i].rms);
             }
             if (!found)
                 break;
@@ -1149,8 +1226,102 @@ int font_draw_text(const FontFace *face, const float *cover, int w, int h, const
     } else {
         found = 0;
     }
+    for (int i = 0; i < MAX_TEXT; i++)
+        free(letter[i].own);
+    free(letter);
     free(label);
-    free(own);
-    free(trial);
     return found != 0;
+}
+
+/* ---- pictures seen before ---- */
+
+/* Many menus bring the same fonts and the same words along, each in its own file: what was drawn once is kept. */
+typedef struct Seen {
+    struct Seen *next;
+    uint8_t *key, *out;
+    size_t size;
+    int result;
+    float worst;
+} Seen;
+static Seen *s_seen;
+
+static Seen *find_seen(uint8_t *key, size_t size, size_t room, int *is_new)
+{
+    Seen *s = s_seen;
+
+    while (s && (s->size != size || memcmp(s->key, key, size) != 0))
+        s = s->next;
+    *is_new = !s;
+    if (s) {
+        free(key);
+        return s;
+    }
+    s = calloc(1, sizeof *s);
+    *s = (Seen){ s_seen, key, calloc(room, 1), size, 0, 0 };
+    return s_seen = s;
+}
+
+void font_forget(void)
+{
+    while (s_seen) {
+        Seen *s = s_seen;
+        s_seen = s->next;
+        free(s->key);
+        free(s->out);
+        free(s);
+    }
+}
+
+/* All that a drawing depends on, as bytes. */
+static uint8_t *key_of(const FontFace *face, const float *cover, int w, int h, const void *more, size_t more_size,
+                       int kind, size_t *size)
+{
+    int head[3] = { kind, w, h };
+    size_t pixels = sizeof *cover * (size_t)(w * h);
+    uint8_t *key = malloc(sizeof head + sizeof *face + pixels + more_size), *p = key;
+
+    memcpy(p, head, sizeof head);
+    memcpy(p += sizeof head, face, sizeof *face);
+    memcpy(p += sizeof *face, cover, pixels);
+    memcpy(p += pixels, more, more_size);
+    *size = (size_t)(p - key) + more_size;
+    return key;
+}
+
+int font_draw(const FontFace *face, const float *cover, int w, int h, const FontCell *cell, int n,
+              uint8_t *out, float *worst)
+{
+    size_t size, room = (size_t)(w * h) * FONT_SCALE * FONT_SCALE;
+    int is_new;
+    uint8_t *key = key_of(face, cover, w, h, cell, sizeof *cell * (size_t)n, 0, &size);
+    Seen *s = find_seen(key, size, room, &is_new);
+
+    if (is_new)
+        s->result = draw_font(face, cover, w, h, cell, n, s->out, &s->worst);
+    memcpy(out, s->out, room);
+    if (worst)
+        *worst = s->worst;
+    return s->result;
+}
+
+int font_draw_text(const FontFace *face, const float *cover, int w, int h, const int rect[4], const char *text,
+                   uint8_t *out, float *worst)
+{
+    size_t size, room = (size_t)(w * h) * FONT_SCALE * FONT_SCALE, length = strlen(text) + 1;
+    int is_new;
+    uint8_t *more = malloc(sizeof *rect * 4 + length);
+    memcpy(more, rect, sizeof *rect * 4);
+    memcpy(more + sizeof *rect * 4, text, length);
+    uint8_t *key = key_of(face, cover, w, h, more, sizeof *rect * 4 + length, 1, &size);
+    Seen *s = find_seen(key, size, room, &is_new);
+
+    free(more);
+    if (is_new)
+        s->result = draw_text(face, cover, w, h, rect, text, s->out, &s->worst);
+    for (size_t i = 0; i < room && s->result; i++)
+        if (s->out[i] > out[i])
+            out[i] = s->out[i];
+    if (worst)
+        *worst = s->worst;
+    return s->result;
 }

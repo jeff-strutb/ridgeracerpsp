@@ -70,7 +70,8 @@ On a phone it is played with the thumbs, held either way:
 - **Network races** have run between copies of the game on one Mac only, with a slow and lossy network imitated: not yet
   between two machines, nor over real Wi-Fi.
 - **Saves from a PSP** have not been tried.
-- **Linux** builds, but has not yet run on a Linux machine.
+- **Linux.** The game has run on a Linux machine without a window only (Vulkan, on a Radeon RX 6950 XT in a virtual
+  machine); its window, sound and controllers there are untried.
 - **Phones.** The game has run in the iPhone simulator and an Android emulator only, not on a real phone, and its speed
   there has not been measured. On the iPad only the start
   has been seen.
@@ -79,7 +80,23 @@ On a phone it is played with the thumbs, held either way:
 - **Smoothness on Windows.** In a virtual machine with a 64 Hz display the game kept its 60 ticks a second, but showed
   about 57 pictures a second and many came late. It has not been measured on a PC of its own.
 - **Lettering:** the logos and the race display are still the disc's own pictures.
-- **There is no builder or download yet:** the game is built from source.
+- **The builder's .ipa and .apk** have been checked with Apple's and Google's tools but not yet installed on a device.
+
+### Getting it: Ridge Racer Builder
+
+[Ridge Racer Builder](builder/README.md) makes the game from your own disc image, with nothing else to install. It is not
+released yet; `builder/build.sh` makes the three downloads.
+
+| It runs on | and builds for |
+|---|---|
+| macOS 12 or later | the Mac, iPhone and iPad (an .ipa), Android (an .apk) |
+| Windows 10 or later, 64-bit | Windows, Android |
+| Linux x86-64, glibc 2.31 or later (an AppImage) | Linux, Android |
+
+It needs a plain `.iso` of Ridge Racer (USA) (En,Fr,De,Es,It), ULUS-10001, MD5 `ef89c58442f1c17ca3d060f0077d67b0`, and
+up to 4 GB of room; a build takes about a minute on a fast computer. The .ipa is signed with your Xcode signing when the
+Mac has it, else you sign it yourself. No download has any of the disc's data in it, which
+`builder/check_payload.py` proves for every one.
 
 ### Building it from source
 
@@ -97,7 +114,7 @@ native/ios/build.sh              # iPhone and iPad, iOS 16 or later; --sim for t
 native/android/build.sh          # one APK for Android 10 or later: build/native/android/ridgeracer.apk
 ```
 
-It needs `clang`, CMake, Ninja, Python 3 and `ffmpeg`. Windows is built with mingw-w64. Windows and Linux also need
+It needs `clang`, CMake, Ninja, Python 3 and `ffmpeg` (for the jingles and the movies' sound). Windows is built with mingw-w64. Windows and Linux also need
 SDL 3, and Linux built on another system a sysroot: both are looked for in
 [Boss Rally's](https://github.com/jeff-strutb/brally) `tools/toolchains`, in a checkout beside this one, or where
 `RR_TOOLCHAINS` says; the `setup.sh` in its `linux` and `windows` folders makes them. The iPhone build needs Xcode, and your own certificate to go
@@ -148,6 +165,11 @@ from an earlier version is taken over.
   and sideways, were looked at.
 - **On phones.** In the iPhone 17 simulator and an Android 16 emulator, by touch alone: from first start through the
   name, the save and the menus into a race.
+
+- **The builder.** Its Mac app, on this disc, made the app, a signed .ipa and an .apk; its Windows and Linux programs, on
+  machines of their own, the game for their system and an .apk, each through its window too. Four frames of the Mac
+  game, from the menus to a race, are the same to the last bit as those of a build from source, and the games built on
+  Windows and Linux reached the same race. Apple's and Google's own tools accept the two packages.
 
 How the port is made: [native/PORT.md](native/PORT.md).
 
@@ -206,4 +228,5 @@ The compilers are 32-bit Linux programs: on a Mac they run in a local Lima VM
 - [docs/HANDBOOK.md](docs/HANDBOOK.md): compiler findings, one rule per finding
 - [docs/COMPILER.md](docs/COMPILER.md): the compiler, flags and how they were settled
 - [native/PORT.md](native/PORT.md): how the native port is made
+- [builder/README.md](builder/README.md): the builder that makes the game from a player's disc
 - [docs/DENOMINATOR.md](docs/DENOMINATOR.md): the static map of the binary

@@ -2,6 +2,7 @@
 """Lift the tables that only the program on the disc has into C.
 
     python3 native/tools/liftdata.py BOOT.BIN OUT.c [--allow-missing]
+    python3 native/tools/liftdata.py BOOT.BIN --tables FOLDER
 
 Every `extern TYPE name[...] RR_DATA(0xADDR);` in native/include names a table and its address in the
 game's program. clang gives the types; the values come from BOOT.BIN, laid out as the PSP had them.
@@ -10,6 +11,14 @@ it, to a string, to a global that the headers declare under the decompilation's 
 function whose @from tag in native/ has that address. Whatever leads nowhere is an error with the
 table, the element and the address; with --allow-missing it becomes NULL and only a warning, for
 building while parts of the game are still being written.
+
+With --tables no value of the program is written, only where each belongs, for a game that is built
+before the disc is there (the builder's, builder/README.md):
+
+    rr_tables_store.c   the tables, all zero, for the game
+    rr_tables.c         for the game: where they are, what their pointers may lead to, and a check that
+                        the compiler lays them out as is assumed here
+    rr_recipe.c         for the converter: what to copy from the player's program to where
 """
 import collections
 import csv
@@ -19,6 +28,7 @@ import os
 import re
 import struct
 import subprocess
+import zlib
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -619,7 +629,7 @@ class Lift:
             return None
         return self.number(t, raw) if any(raw) else None
 
-    def union(self, t, addr, where):
+    def union_member(self, t, addr):
         """The member that fits: the one with a pointer where the program has one, else the first of
         the largest ones."""
         def pointers(x, a):
@@ -633,7 +643,10 @@ class Lift:
         there = {a for a in range(addr, addr + t.size, 4) if a in self.p.relocs}
         laid = t.record.laid
         fits = [f for f in laid if pointers(f[1], addr) & there == there and (there or not pointers(f[1], addr))]
-        pick = max(fits or laid, key=lambda f: f[1].size)
+        return max(fits or laid, key=lambda f: f[1].size)
+
+    def union(self, t, addr, where):
+        pick = self.union_member(t, addr)
         v = self.value(pick[1], addr, f'{where}.{pick[0]}' if pick[0] else where)
         if v is None:
             return None
@@ -679,9 +692,214 @@ class Lift:
         return body
 
 
+# ---- the tables as data --------------------------------------------------------------------------
+
+TABLE, FUNCTION, GLOBAL, STRING = range(4)              # RrTableFix.kind, os/tables_format.h
+
+
+class Recipe:
+    """What the tables are made of, for the 64-bit machines the port runs on: there a pointer has eight
+    bytes, and every other type its 32-bit size and alignment."""
+
+    def __init__(self, lift):
+        self.l, self.p = lift, lift.p
+        self.copies, self.fixes = [], []
+        self.functions, self.globals, self.asserts = {}, {}, {}
+        at = 0
+        self.at = []
+        for _addr, _size, _name, t in lift.places:
+            self.lay_out(t)
+            at = align_up(at, 64)
+            self.at.append(at)
+            at += t.size64
+        self.size = align_up(at, 64)
+
+    def lay_out(self, t):
+        if hasattr(t, 'size64'):
+            return
+        if t.kind == 'ptr':
+            t.size64 = t.align64 = 8
+        elif t.kind == 'array':
+            self.lay_out(t.item)
+            t.size64, t.align64 = t.count * t.item.size64, t.item.align64
+        elif t.kind == 'rec':
+            r, at, size, align, out = t.record, 0, 0, 1, []
+            fields = {f[0]: f for f in r.fields}
+            for name, ft, _off, bits in r.laid:
+                if bits:
+                    raise ValueError(f'{r.name}.{name}: bit fields are laid out differently by each system')
+                self.lay_out(ft)
+                fa = max(1 if r.packed else ft.align64, fields[name][4] if name in fields else 0)
+                align = max(align, fa)
+                at = 0 if r.tag == 'union' else align_up(at, fa)
+                out.append(at)
+                at += ft.size64
+                size = max(size, at)
+            align = max(align, r.align_as)
+            r.at64 = out
+            t.size64, t.align64 = align_up(size, align), align
+        else:
+            t.size64, t.align64 = t.size, t.align
+
+    def has_pointer(self, t):
+        if t.kind == 'array':
+            return self.has_pointer(t.item)
+        return t.kind == 'ptr' or t.kind == 'rec' and any(self.has_pointer(f[1]) for f in t.record.laid)
+
+    def inside(self, addr):
+        """The table and the offset in it of the object at an address."""
+        for k, (base, size, _name, t) in enumerate(self.l.places):
+            if base > addr:
+                break
+            if not base <= addr < base + size:
+                continue
+            off, to = addr - base, 0
+            while off:
+                if t.kind == 'array' and t.item.size:
+                    to += off // t.item.size * t.item.size64
+                    off %= t.item.size
+                    t = t.item
+                elif t.kind == 'rec':
+                    f = [(x, a) for x, a in zip(t.record.laid, t.record.at64) if x[2] <= off < x[2] + max(x[1].size, 1)]
+                    if not f:
+                        break
+                    off -= f[0][0][2]
+                    to += f[0][1]
+                    t = f[0][0][1]
+                else:
+                    break
+            if off == 0:
+                return k, to
+        return None
+
+    def pointer(self, t, addr, to64, where):
+        to = self.p.relocs.get(addr)
+        raw = self.p.read(addr, 4)
+        text = self.l.pointer(t, addr, raw, where)      # (says what is wrong, if anything is)
+        if text == 'NULL':
+            return
+        if t.target.kind == 'func' or to < 0x16e418:
+            name = self.l.functions[to]
+            self.fixes.append((to64, FUNCTION, self.functions.setdefault(name, len(self.functions)), 0))
+            return
+        place = self.inside(to)
+        if place:
+            self.fixes.append((to64, TABLE) + place)
+            return
+        if '"' in text:
+            self.fixes.append((to64, STRING, to, len(self.p.string(to)) + 1))
+            return
+        self.fixes.append((to64, GLOBAL, self.globals.setdefault(text, len(self.globals)), 0))
+
+    def value(self, t, addr, to, where):
+        if not self.has_pointer(t):
+            if t.size != t.size64:
+                raise ValueError(f'{where}: {t.size} bytes on the PSP, {t.size64} here')
+            if self.p.read(addr, t.size) is None:
+                raise ValueError(f'{where}: 0x{addr:x} has no value in the program (it starts as zero)')
+            last = self.copies[-1] if self.copies else None
+            if last and last[0] + last[2] == addr and last[1] + last[2] == to:
+                last[2] += t.size
+            else:
+                self.copies.append([addr, to, t.size])
+        elif t.kind == 'array':
+            for i in range(t.count):
+                self.value(t.item, addr + i * t.item.size, to + i * t.item.size64, f'{where}[{i}]')
+        elif t.kind == 'rec':
+            laid = list(zip(t.record.laid, t.record.at64))
+            if t.record.tag == 'union':
+                pick = self.l.union_member(t, addr)
+                laid = [x for x in laid if x[0] is pick]
+            for (name, ft, off, _bits), at in laid:
+                self.value(ft, addr + off, to + at, f'{where}.{name}' if name else where)
+        else:
+            self.pointer(t, addr, to, where)
+
+    def check(self, t, path):
+        """The compiler's own word for the layout, once for each record."""
+        if t.kind == 'array':
+            self.check(t.item, path + '[0]')
+        elif t.kind == 'rec' and id(t) not in self.asserts:
+            lines = self.asserts[id(t)] = [f'sizeof({path}) == {t.size64}']
+            if t.record.name in self.l.h.typedefs:
+                for (name, _ft, _off, _bits), at in zip(t.record.laid, t.record.at64):
+                    if name:
+                        lines.append(f'offsetof({t.record.name}, {name}) == {at}')
+            for (name, ft, _off, _bits) in t.record.laid:
+                if name:
+                    self.check(ft, f'{path}.{name}')
+
+    def write(self, folder):
+        lift = self.l
+        for (addr, _size, name, t), at in zip(lift.places, self.at):
+            try:
+                self.value(t, addr, at, name)
+                self.check(t, name)
+            except ValueError as e:
+                lift.errors.append(str(e))
+        if lift.errors:
+            return
+        # strings: each once, one after the other
+        pool, strings = {}, 0
+        for k, (at, kind, a, b) in enumerate(self.fixes):
+            if kind == STRING:
+                if a not in pool:
+                    pool[a] = (strings, b)
+                    strings += b
+                self.fixes[k] = (at, kind, 0, pool[a][0])
+        self.fixes.sort()
+        recipe = ('static const RrTableCopy k_copies[] = {\n'
+                  + rows(f'{{0x{a:x}, {to}, {n}}}' for a, to, n in self.copies) + '};\n\n'
+                  '/* the strings the tables point to: where they are, their place among the strings, their length */\n'
+                  'static const RrTableCopy k_strings[] = {\n'
+                  + rows(f'{{0x{a:x}, {to}, {n}}}' for a, (to, n) in pool.items()) + '};\n\n'
+                  'static const RrTableFix k_fixes[] = {\n'
+                  + rows('{%d, %d, %d, %d}' % f for f in self.fixes) + '};\n')
+        places = ''.join(f'    {{(void *){name}, {at}, {t.size64}}},\n' if t.kind == 'array' else
+                         f'    {{(void *)&{name}, {at}, {t.size64}}},\n'
+                         for (_a, _s, name, t), at in zip(lift.places, self.at))
+        functions = ''.join(f'    (void *){n},\n' for n in self.functions)
+        globals_ = ''.join(f'    (void *){n},\n' for n in self.globals)
+        mark = zlib.crc32((recipe + places + functions + globals_).encode())
+        note = '/* %s Made by tools/liftdata.py --tables; it holds no value of the game\'s program. */\n'
+        used = sorted({lift.tables[p[2]][2] for p in lift.places})
+        with open(folder + '/rr_tables_store.c', 'w') as o:
+            o.write(note % 'The tables of the game, filled by os/tables.c when the game starts.')
+            for _addr, _size, name, t in lift.places:
+                o.write(f'_Alignas({max(16, t.align64)}) unsigned char {name}[{t.size64}];\n')
+        with open(folder + '/rr_tables.c', 'w') as o:
+            o.write(note % 'Where the tables are, and what their pointers may lead to.')
+            o.write(''.join(f'#include "{h}"\n' for h in used) + '#include "os/tables_format.h"\n\n')
+            o.write(''.join(f'extern void {n}();\n' for n in sorted(lift.externs)) + '\n')
+            for lines in self.asserts.values():
+                o.write(''.join(f'_Static_assert({x}, "layout");\n' for x in lines))
+            o.write(f'\nconst RrTablePlace rr_table_places[] = {{\n{places}}};\n'
+                    f'void *const rr_table_functions[] = {{\n{functions}    NULL}};\n'
+                    f'void *const rr_table_globals[] = {{\n{globals_}    NULL}};\n'
+                    f'const RrTableCounts rr_table_counts = {{0x{mark:08x}u, {len(lift.places)}, {len(self.functions)}, '
+                    f'{len(self.globals)}}};\n')
+        with open(folder + '/rr_recipe.c', 'w') as o:
+            o.write(note % 'Which bytes of the player\'s program go where in the tables.')
+            o.write('#include "os/tables_format.h"\n\n' + recipe + '\n'
+                    f'const RrTableRecipe rr_table_recipe = {{\n    0x{mark:08x}u, {self.size}, {strings},\n'
+                    f'    k_copies, {len(self.copies)}, k_strings, {len(pool)}, k_fixes, {len(self.fixes)}\n}};\n')
+        print(f'{folder}: {len(lift.places)} tables of {self.size} bytes, {len(self.copies)} copies, '
+              f'{len(self.fixes)} pointers')
+
+
+def rows(items):
+    out, line = '', ''
+    for i in items:
+        if len(line) + len(i) > 108:
+            out += line + '\n'
+            line = ''
+        line += (' ' if line else '    ') + i + ','
+    return out + line + '\n'
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    if len(args) != 2:
+    if len(args) != 2:                  # (with --tables the second is the folder)
         sys.exit(__doc__)
     program = Program(args[0])
     headers = Headers('--allow-missing' in sys.argv)
@@ -693,12 +911,17 @@ def main():
         sys.exit(f'liftdata: the headers do not compile together ({len(headers.problems)} errors)')
     lift = Lift(program, headers, '--allow-missing' in sys.argv)
     body = lift.run()
+    if '--tables' in sys.argv and not lift.errors:
+        os.makedirs(args[1], exist_ok=True)
+        Recipe(lift).write(args[1])
     for w in lift.warnings:
         print('liftdata: warning:', w, file=sys.stderr)
     for e in lift.errors:
         print('liftdata:', e, file=sys.stderr)
     if lift.errors:
         sys.exit(f'liftdata: {len(lift.errors)} errors, nothing written')
+    if '--tables' in sys.argv:
+        return
     used = sorted({lift.tables[p[2]][2] for p in lift.places})
     with open(args[1], 'w') as o:
         o.write('/* Tables of the game, taken from the program on the disc by tools/liftdata.py. Made by the\n'

@@ -2,146 +2,21 @@
  *
  * The race music is Data/Sound/bgm_nps_pack.bin: thirty NPSF files, each a 2048 byte header and
  * 4-bit ADPCM, left and right in turns of 2048 bytes. It is decoded here, exactly as the sound
- * chip does it. The jingles inside RRP.DAT are ATRAC3plus in RIFF files, which the ffmpeg program
- * decodes. From the 16-bit samples on nothing is changed: they are stored as FLAC, which ffmpeg
- * writes, and every track is decoded again with the game's own decoder and compared, sample by
+ * chip does it. The jingles inside RRP.DAT are ATRAC3plus in RIFF files, which
+ * media_decode_at3 decodes. From the 16-bit samples on nothing is changed: they are stored as FLAC
+ * (conv_flac.c), and every track is decoded again with the game's own decoder and compared, sample by
  * sample, before it goes into rrdata.bin.
  */
-#if !defined(_WIN32)
-#define _GNU_SOURCE
-#endif
 #include "conv_media.h"
 #include "audio/flac.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#if defined(_WIN32)
-#include <process.h>
-#define getpid _getpid
-#else
-#include <unistd.h>
-#endif
 
 static void *need(RrConv *c, void *p)
 {
     if (!p) rrc_fail(c, "out of memory");
     return p;
-}
-
-/* ---- the ffmpeg program ---- */
-/* It is "ffmpeg" on the path, or what $FFMPEG names. */
-
-static void temp_name(char *out, size_t n, const char *ext)
-{
-    const char *dir = getenv("TMPDIR");
-    static int count;
-
-    if (!dir || !*dir) dir = getenv("TEMP");
-#if defined(_WIN32)
-    if (!dir || !*dir) dir = ".";
-#else
-    if (!dir || !*dir) dir = "/tmp";
-#endif
-    snprintf(out, n, "%s/rrconvert-%d-%d.%s", dir, (int)getpid(), count++, ext);
-}
-
-/* s as one word of a command line */
-static void put_word(char *out, size_t n, const char *s)
-{
-    size_t at = strlen(out);
-#if defined(_WIN32)
-    snprintf(out + at, n - at, " \"%s\"", s);
-#else
-    if (at + 3 < n) { out[at++] = ' '; out[at++] = '\''; }
-    for (; *s && at + 6 < n; s++) {
-        if (*s == '\'') { memcpy(out + at, "'\\''", 4); at += 4; }
-        else out[at++] = *s;
-    }
-    if (at + 1 < n) out[at++] = '\'';
-    out[at] = 0;
-#endif
-}
-
-/* ffmpeg [before] -i in [after] out */
-static int run_ffmpeg(const char *before, const char *in, const char *after, const char *out)
-{
-    const char *program = getenv("FFMPEG");
-    char cmd[4096] = "", line[4200];
-
-    put_word(cmd, sizeof cmd, program && *program ? program : "ffmpeg");
-    snprintf(cmd + strlen(cmd), sizeof cmd - strlen(cmd), " -nostdin -v error -y %s -i", before);
-    put_word(cmd, sizeof cmd, in);
-    snprintf(cmd + strlen(cmd), sizeof cmd - strlen(cmd), " %s", after);
-    put_word(cmd, sizeof cmd, out);
-#if defined(_WIN32)
-    snprintf(line, sizeof line, "\"%s\"", cmd + 1);     /* cmd.exe takes the outer pair off */
-#else
-    snprintf(line, sizeof line, "%s", cmd + 1);
-#endif
-    return system(line) == 0;
-}
-
-static void write_file(RrConv *c, const char *path, const void *p, size_t n)
-{
-    FILE *f = fopen(path, "wb");
-
-    if (!f || fwrite(p, 1, n, f) != n || fclose(f) != 0)
-        rrc_fail(c, "%s cannot be written: is the disk full?", path);
-}
-
-static uint8_t *read_file(RrConv *c, const char *path, size_t *size)
-{
-    FILE *f = fopen(path, "rb");
-    size_t cap = 1 << 20, n = 0, got;
-    uint8_t *p = need(c, malloc(cap));
-
-    if (!f) rrc_fail(c, "ffmpeg left no %s", path);
-    while ((got = fread(p + n, 1, cap - n, f)) > 0) {
-        n += got;
-        if (n == cap) p = need(c, realloc(p, cap *= 2));
-    }
-    fclose(f);
-    *size = n;
-    return p;
-}
-
-static void no_ffmpeg(RrConv *c, const char *what)
-{
-    rrc_fail(c, "ffmpeg could not convert %s. The build needs the ffmpeg program for the music and the "
-                "movies' sound: put it on the path or its place into $FFMPEG, or build with --no-media", what);
-}
-
-int16_t *media_decode_at3(RrConv *c, const char *what, const char *ext, const void *file, size_t size,
-                          uint32_t channels, uint32_t units)
-{
-    char in[1024], out[1024];
-    size_t n, count = (size_t)units * 2048 * channels;
-    uint8_t *raw;
-    int16_t *pcm;
-
-    temp_name(in, sizeof in, ext);
-    temp_name(out, sizeof out, "f32");
-    write_file(c, in, file, size);
-    /* the decoder's own float samples; they become 16-bit here, so there is no dither anywhere.
-       asetpts only counts the samples anew, for the raw file's writer to be content */
-    if (!run_ffmpeg("", in, "-map 0:a:0 -af asetpts=N -c:a pcm_f32le -f f32le", out)) {
-        remove(in);
-        remove(out);
-        no_ffmpeg(c, what);
-    }
-    raw = read_file(c, out, &n);
-    remove(in);
-    remove(out);
-    if (n != count * sizeof(float))
-        rrc_fail(c, "%s decodes to %zu samples, not the %zu it holds", what, n / sizeof(float) / channels,
-                 count / channels);
-    pcm = need(c, malloc(count * sizeof *pcm + 1));
-    for (size_t i = 0; i < count; i++) {
-        long v = lrintf(rrc_f32(raw + i * 4) * 32768.0f);
-        pcm[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
-    }
-    free(raw);
-    return pcm;
 }
 
 /* ---- MD5 (RFC 1321), as FLAC has it in its header ---- */
@@ -197,7 +72,6 @@ static void md5(const void *data, size_t n, uint8_t out[16])
 
 uint8_t *media_track(RrConv *c, const MediaTrack *in, size_t *size)
 {
-    char raw[1024], out[1024], opts[160];
     size_t bytes = (size_t)in->frames * in->channels * 2, n, at, table;
     uint32_t blocks, max_bytes = 0, done = 0, i = 0;
     int32_t *pcm[2];
@@ -206,26 +80,14 @@ uint8_t *media_track(RrConv *c, const MediaTrack *in, size_t *size)
     AudTrackHead h;
     FlacInfo info;
 
-    temp_name(raw, sizeof raw, "pcm");
-    temp_name(out, sizeof out, "flac");
-    write_file(c, raw, in->pcm, bytes);
-    snprintf(opts, sizeof opts, "-f s16le -ar %u -ac %u", in->rate, in->channels);
-    if (!run_ffmpeg(opts, raw, "-map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a flac "
-                               "-sample_fmt s16 -compression_level 8 -f flac", out)) {
-        remove(raw);
-        remove(out);
-        no_ffmpeg(c, in->name);
-    }
-    flac = read_file(c, out, &n);
-    remove(raw);
-    remove(out);
+    md5(in->pcm, bytes, sum);
+    flac = need(c, media_flac(in->pcm, in->frames, in->channels, in->rate, sum, &n));
 
     /* what the stream says of itself */
     at = flac_read_info(flac, n, &info);
-    md5(in->pcm, bytes, sum);
     if (!at || info.bits != 16 || info.channels != in->channels || info.rate != in->rate
         || info.frames != in->frames || memcmp(info.md5, sum, 16) != 0)
-        rrc_fail(c, "the FLAC file of %s does not hold the samples it was made from", in->name);
+        rrc_fail(c, "the FLAC stream of %s does not hold the samples it was made from", in->name);
 
     /* and what it holds: every sample back, and where each frame begins */
     blocks = (in->frames + info.max_block - 1) / info.max_block;
@@ -240,18 +102,18 @@ uint8_t *media_track(RrConv *c, const MediaTrack *in, size_t *size)
         if (!flac_decode_frame(&info, flac + at, n - at, pcm, &f) || f.first != done
             || f.channels != in->channels || f.block > in->frames - done
             || (f.block != info.max_block && done + f.block != in->frames))
-            rrc_fail(c, "the FLAC file of %s is broken at sample %u", in->name, done);
+            rrc_fail(c, "the FLAC stream of %s is broken at sample %u", in->name, done);
         for (uint32_t k = 0; k < f.block; k++)
             for (uint32_t ch = 0; ch < in->channels; ch++)
                 if (pcm[ch][k] != want[k * in->channels + ch])
-                    rrc_fail(c, "the FLAC file of %s differs at sample %u", in->name, done + k);
+                    rrc_fail(c, "the FLAC stream of %s differs at sample %u", in->name, done + k);
         index[i++] = at;
         if (f.size > max_bytes) max_bytes = (uint32_t)f.size;
         at += f.size;
         done += f.block;
     }
     if (done != in->frames || i != blocks || at != n)
-        rrc_fail(c, "the FLAC file of %s has %u samples, not %u", in->name, done, in->frames);
+        rrc_fail(c, "the FLAC stream of %s has %u samples, not %u", in->name, done, in->frames);
     index[blocks] = at;
 
     memset(&h, 0, sizeof h);
@@ -475,9 +337,7 @@ void rrc_conv_streams(RrConv *c)
     for (int i = 0; i < count; i++) {
         uint64_t at = (uint64_t)rrc_u32(table.data + 16 + i * 4) << 11;
 
-        printf("\rmusic %2d of %d  ", i + 1, count);
-        fflush(stdout);
+        rrc_progress(c, RRC_MUSIC, i, count, NULL);
         conv_bgm(c, i, pack + at, pack + size);
     }
-    printf("\r%40s\r", "");
 }

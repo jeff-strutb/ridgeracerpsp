@@ -149,6 +149,10 @@ const uint8_t *rrc_boot(RrConv *c, uint32_t address);
 /* --no-media was given: leave music and movies out. */
 int rrc_no_media(const RrConv *c);
 
+/* How far the conversion is: part i of n of a stage. It is also where a conversion asked to stop does so. */
+enum { RRC_ARCHIVE, RRC_MUSIC, RRC_MOVIES, RRC_WRITING };
+void rrc_progress(RrConv *c, int stage, int i, int n, const char *name);
+
 /* Messages. rrc_fail does not return. */
 void rrc_warn(RrConv *c, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void rrc_fail(RrConv *c, const char *fmt, ...) __attribute__((format(printf, 2, 3), noreturn));
@@ -182,5 +186,23 @@ void *rrc_conv_model(RrConv *c, const RrcFile *in);
 void *rrc_conv_course_model(RrConv *c, const RrcFile *in);
 /* conv_course.c. */
 void *rrc_conv_course(RrConv *c, const RrcFile *in);
+
+/* conv_tables.c. The game's own tables as the file "Native"/"Tables", for a game built without them; called once,
+   after the archive. */
+void rrc_conv_tables(RrConv *c);
+
+/* The whole conversion. Returns 1, or 0 with the reason in error and nothing left of the output. */
+typedef struct RrcJob {
+    const char *disc, *out;         /* the disc image, rrdata.bin; UTF-8 */
+    int no_media;
+    void (*progress)(void *ctx, int stage, int i, int n, const char *name);     /* may be NULL */
+    void *ctx;
+    const volatile int *cancel;     /* becomes nonzero to stop; may be NULL */
+    char error[512];
+    char summary[256];
+} RrcJob;
+int rrc_convert(RrcJob *job);
+/* Whether a file is the disc the converter reads: 1, or 0 with the reason in error. */
+int rrc_check_disc(const char *disc, char *error, size_t n);
 
 #endif

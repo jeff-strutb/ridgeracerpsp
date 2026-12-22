@@ -75,6 +75,24 @@ the 32-bit layout from the compiler, reads the values from the user's BOOT.BIN (
 its relocations: to other tables, strings or functions) and generates `gen/rr_data.c` in the
 build folder. Zero-initialised globals are plain definitions in their owner's `.c` file.
 
+The builder (`builder/README.md`) ships the game before there is a disc, so its tables are data instead: `liftdata.py
+--tables FOLDER` writes the same tables empty, a list of them for the game, and a recipe without values for the
+converter. `convert/conv_tables.c` follows the recipe over the player's BOOT.BIN into the "Native"/"Tables" part of
+`rrdata.bin`, and `platform/os/tables.c` fills the tables from it at start (CMake: `RR_TABLES_DIR`). Both files carry a
+mark of the recipe, so a game never takes another version's tables. Every `rrdata.bin` has that part; a build from
+source does not read it.
+
+## The converter
+
+`convert/rrconvert.c` is a program for the build and a function (`rrc_convert`) for the builder.
+
+- Pictures' lettering, streams and movies are converted on all of the computer's processors (`conv_threads.c`); the file
+  comes out the same whatever their number.
+- FLAC is written by our own encoder (`conv_flac.c`) and read back to compare before it is kept.
+- ATRAC3plus, for the jingles and the movies' sound, is decoded by the ffmpeg program in a build from source
+  (`conv_at3.c`) and by the same decoder linked into the builder. It works in floating point: between processors a
+  sample in some thousands differs by one step of 65,536.
+
 ## Where a function came from
 
 Each ported function carries its retail address in the comment above it, with what it does:

@@ -73,7 +73,7 @@ static void each_packet(RrConv *c, Film *f, const uint8_t *file, size_t size, Pa
         size_t n, skip;
         int64_t pts = -1;
 
-        if (p[0] || p[1] || p[2] != 1) rrc_fail(c, "%s has no packet at byte %zu", f->name, at);
+        if (p[0] || p[1] || p[2] != 1) rrc_fail(c, "%s has no packet at byte %llu", f->name, (unsigned long long)at);
         if (p[3] == ID_END) { at += 4; continue; }
         if (p[3] == ID_PACK) {
             if (at + 14 > end) rrc_fail(c, "%s ends inside a pack", f->name);
@@ -85,7 +85,7 @@ static void each_packet(RrConv *c, Film *f, const uint8_t *file, size_t size, Pa
         at += 6 + n;
         if (p[3] != ID_PRIVATE1 && (p[3] < ID_VIDEO || p[3] > ID_VIDEO_LAST)) continue;
         if (n < 3 || (p[6] & 0xc0) != 0x80 || (skip = 3 + (size_t)p[8]) > n)
-            rrc_fail(c, "%s has a wrong packet before byte %zu", f->name, at);
+            rrc_fail(c, "%s has a wrong packet before byte %llu", f->name, (unsigned long long)at);
         if (p[7] & 0x80 && p[8] >= 5) pts = stamp_of(p + 9);
         take(c, f, p[3], p + 6 + skip, n - skip, pts);
     }
@@ -408,13 +408,11 @@ void rrc_conv_movies(RrConv *c)
         size_t size;
         uint8_t *file;
 
-        printf("\rmovie %2d of %d  ", i + 1, (int)RR_COUNT(names));
-        fflush(stdout);
+        rrc_progress(c, RRC_MOVIES, i, (int)RR_COUNT(names), names[i]);
         snprintf(path, sizeof path, "PSP_GAME/USRDIR/Data/Movie/%s.pmf", names[i]);
         file = rrc_disc_load(c, path, &size);
         if (!file) rrc_fail(c, "the disc has no %s", path);
         conv_movie(c, names[i], file, size);
         free(file);
     }
-    printf("\r%40s\r", "");
 }

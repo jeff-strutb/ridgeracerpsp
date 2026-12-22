@@ -1,0 +1,104 @@
+#!/bin/sh
+# builder/release.sh: build Ridge Racer Builder for macOS, Windows and Linux and publish it on the repository's GitHub
+# Releases page as vVERSION.
+#
+#   builder/release.sh [--dry-run] [--no-build]
+#
+#   --dry-run    show the notes and the files, publish nothing
+#   --no-build   publish what is in build/builder/dist already; it must be built from HEAD (build.sh writes the commit
+#                to dist/REV): for files built and tried before the release
+#
+# VERSION: 1.0 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
+# Running it again at the same version replaces the files of that release.
+set -e
+cd "$(dirname "$0")/.."
+DRY='' BUILD=1
+for a in "$@"; do
+    case $a in
+        --dry-run) DRY=1 ;;
+        --no-build) BUILD='' ;;
+        *) echo "release.sh: --dry-run or --no-build (got $a)" >&2; exit 2 ;;
+    esac
+done
+VERSION=${VERSION:-1.0}
+TAG=v$VERSION
+DIST=build/builder/dist
+MAC=RidgeRacerBuilder-$VERSION-macOS.zip
+WIN=RidgeRacerBuilder-$VERSION-Windows.zip
+LINUX=RidgeRacerBuilder-$VERSION-Linux-x86_64.AppImage
+
+if [ -n "$(git status --porcelain -- builder native)" ]; then
+    echo "release.sh: builder/ or native/ has uncommitted changes; commit them first" >&2
+    [ -n "$DRY" ] || exit 1
+fi
+REV=$(git rev-parse HEAD)          # the commit checked here is the one tagged, whatever lands meanwhile
+if [ -z "$DRY" ]; then
+    git fetch -q origin
+    git merge-base --is-ancestor "$REV" origin/main || { echo "release.sh: HEAD is not on origin/main; push it first" >&2; exit 1; }
+    if [ -n "$BUILD" ]; then
+        VERSION=$VERSION REV=$REV builder/build.sh
+    fi
+    [ "$(cat $DIST/REV 2> /dev/null)" = "$REV" ] && [ -f "$DIST/$MAC" ] && [ -f "$DIST/$WIN" ] && [ -f "$DIST/$LINUX" ] ||
+        { echo "release.sh: the files in $DIST are not built from HEAD ($REV); build them first" >&2; exit 1; }
+fi
+
+NOTES=$(mktemp)
+trap 'rm -f "$NOTES"' EXIT
+cat > "$NOTES" <<NOTES_END
+Ridge Racer Builder makes the native game of **Ridge Racer** (PSP, 2006) from your own copy of the disc: the decompilation's C, compiled for your device, with no emulator. On a Mac it builds for the Mac, for the iPhone and iPad, and for Android; on Windows, for Windows and Android; on Linux, for Linux and Android.
+
+The game's data is copyrighted, so the builder does not include it. You choose an image of your disc; the builder checks it, converts its cars, courses, music and movies, and makes a game that runs on its own. None of the disc's program code is used, and the image is not needed once the build is done. Nothing else has to be installed: no compiler, no ffmpeg, no Android tools.
+
+### Download
+| | |
+|---|---|
+| **macOS** 12 or later, Apple silicon and Intel | \`$MAC\`. Unzip it and open Ridge Racer Builder. It is not notarized: if macOS refuses to open it, allow it in System Settings, Privacy & Security. |
+| **Windows** 10 or later, 64-bit | \`$WIN\`. Unzip all of it and run \`RidgeRacerBuilder.exe\`; it needs the \`game\` folder beside it. It is not signed: if SmartScreen stops it, choose More info, then Run anyway. |
+| **Linux** x86-64, glibc 2.31 or later, GTK 3 for the window | \`$LINUX\`. Make it executable and run it. Without a desktop: \`./$LINUX --disc DISC.iso --dest FOLDER --build\`. |
+
+### What it needs
+| Your disc image | MD5 |
+|---|---|
+| Ridge Racer (USA) (En,Fr,De,Es,It), ULUS-10001, a plain \`.iso\` | \`ef89c58442f1c17ca3d060f0077d67b0\` |
+
+Another dump of the same disc is taken too when the program on it is the original's. A compressed image (.cso, .chd) has to be expanded first. The European and Japanese discs are not supported.
+
+A build takes about 2 GB, and up to 4 GB while it is made.
+
+### What it makes
+- **Mac:** \`Ridge Racer.app\`, for macOS 12 or later.
+- **iPhone and iPad** (iOS 16 or later), from the Mac: \`Ridge Racer.ipa\`. When your Mac has Xcode signing (a certificate with a provisioning profile), it is signed with that, ready to install from Xcode or Apple Configurator. Otherwise the builder says so and you sign it yourself, for example with AltStore or Sideloadly.
+- **Android** (10 or later, with Vulkan 1.1), from any of the three: \`Ridge Racer.apk\`, signed with a key made for you and kept on your computer. Builds from the same computer update an installed game and keep its saves.
+- **Windows:** a folder, \`Ridge Racer\`, with \`Ridge Racer.exe\` in it. It draws with Direct3D 12, or 11 where that is missing.
+- **Linux:** a folder, \`Ridge Racer\`, with the program and a launcher in it. It draws with Vulkan. Add to Applications puts it in your desktop's menu, where Steam's Add a Non-Steam Game finds it.
+
+Saves are in your own user folder, not with the game, so building again keeps them.
+
+### The game
+- 60 steps a second exactly, and pictures at your display's own rate, blended between the steps.
+- Any window and any shape, at the window's own pixels; a wider window sees more of the course.
+- The menus' lettering drawn anew in high resolution, in all five languages.
+- The original movies, bit for bit; music, voices and sounds converted without loss.
+- Keyboard and game controllers, with a page (F1) that changes the keys; touch controls on phones and tablets, held either way.
+
+What has not been tried yet is listed in the [README](https://github.com/jeff-strutb/ridgeracerpsp/blob/$REV/README.md#not-done).
+
+Source: [builder/](https://github.com/jeff-strutb/ridgeracerpsp/tree/$REV/builder), [native/](https://github.com/jeff-strutb/ridgeracerpsp/tree/$REV/native). The builder contains FFmpeg's ATRAC3plus decoder, under the LGPL 2.1; its notice is in Licenses.txt in each download and in [builder/LICENSES.txt](https://github.com/jeff-strutb/ridgeracerpsp/blob/$REV/builder/LICENSES.txt).
+NOTES_END
+
+if [ -n "$DRY" ]; then
+    cat "$NOTES"
+    ls -la $DIST
+    exit 0
+fi
+if gh release view "$TAG" > /dev/null 2>&1; then
+    # the same version again: its tag moves to the source that these files are from
+    git tag -f "$TAG" "$REV" > /dev/null
+    git push -q -f origin "refs/tags/$TAG"
+    gh release upload "$TAG" "$DIST/$MAC" "$DIST/$WIN" "$DIST/$LINUX" --clobber
+    gh release edit "$TAG" --notes-file "$NOTES"
+else
+    gh release create "$TAG" "$DIST/$MAC" "$DIST/$WIN" "$DIST/$LINUX" --target "$REV" \
+        --title "Ridge Racer Builder $VERSION" --notes-file "$NOTES"
+fi
+gh release view "$TAG" --json url -q .url

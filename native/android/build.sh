@@ -2,9 +2,12 @@
 # Builds the game for Android 10 and later, its data inside the one APK: no Gradle, only the SDK's tools.
 #
 #   native/android/build.sh [--x86_64] [--no-media] [--install [--device SERIAL]]
+#   native/android/build.sh --bare TABLES
 #
 #   --x86_64       for x86_64 devices and emulators as well as arm64
 #   --no-media     without music and movies
+#   --bare TABLES  the package for the builder (builder/build.sh), build/native/bare-android/game.apk: for arm64 and
+#                  x86_64, unsigned, with nothing of the disc in it. TABLES is the folder tools/liftdata.py --tables made
 #   --install      put it on the connected phone with adb (its saves stay)
 #
 # The result is build/native/android/ridgeracer.apk. The disc is converted once: an rrdata.bin made by
@@ -19,11 +22,12 @@ set -e
 cd "$(dirname "$0")/../.."
 fail() { echo "android/build.sh: $*" >&2; exit 1; }
 min_sdk=29 target_sdk=35 version=1.0
-abis=arm64-v8a install="" device="" no_media=OFF out=build/native/android
+abis=arm64-v8a install="" device="" no_media=OFF bare="" out=build/native/android
 while [ $# -gt 0 ]; do
     case $1 in
         --x86_64) abis="arm64-v8a x86_64" ;;
         --no-media) no_media=ON ;;
+        --bare) bare=$(cd "$2" && pwd) abis="arm64-v8a x86_64" out=build/native/bare-android; shift ;;
         --install) install=1 ;;
         --device) [ $# -gt 1 ] || fail "--device needs a SERIAL"; device=$2; shift ;;
         *) echo "android/build.sh: unknown argument $1" >&2; exit 2 ;;
@@ -60,12 +64,14 @@ mkdir -p "$w/files" "$w/classes"
 for abi in $abis; do
     cmake -S native -B "$out/$abi" -G Ninja "-DCMAKE_TOOLCHAIN_FILE=$ndk/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-$min_sdk -DANDROID_STL=none \
-        -DRR_NO_MEDIA=$no_media > "$out/$abi.log" || { cat "$out/$abi.log" >&2; exit 1; }
+        -DRR_NO_MEDIA=$no_media "-DRR_TABLES_DIR=$bare" > "$out/$abi.log" || { cat "$out/$abi.log" >&2; exit 1; }
     cmake --build "$out/$abi" --target ridgeracer
     mkdir -p "$w/files/lib/$abi"
     "$strip" --strip-unneeded -o "$w/files/lib/$abi/libridgeracer.so" "$out/$abi/libridgeracer.so"
 done
-if [ -z "$data" ]; then
+if [ -n "$bare" ]; then
+    data=""
+elif [ -z "$data" ]; then
     cmake --build "$out/arm64-v8a" --target rrdata
     data=$PWD/$out/arm64-v8a/rrdata.bin
 fi
@@ -108,11 +114,17 @@ with zipfile.ZipFile(apk, 'a') as z:
         for n in sorted(names):
             p = os.path.join(folder, n)
             add(z, p, os.path.relpath(p, files), n.endswith('.so'))
-    add(z, data, 'assets/rrdata.bin', True)
+    if data:
+        add(z, data, 'assets/rrdata.bin', True)
 PY
 "$tools/zipalign" -c -P 16 4 "$w/unsigned.apk" || fail "the package is not aligned"
 
 # ---- signing ----
+if [ -n "$bare" ]; then                 # (the builder's work, with a key of the player's)
+    mv "$w/unsigned.apk" "$out/game.apk"
+    echo "built $out/game.apk"
+    exit 0
+fi
 if [ -n "$RR_KEYSTORE" ]; then
     [ -n "$RR_KEY_ALIAS" ] && [ -n "$RR_KEY_PASS" ] || fail "RR_KEYSTORE needs RR_KEY_ALIAS and RR_KEY_PASS"
     key=$RR_KEYSTORE alias=$RR_KEY_ALIAS
