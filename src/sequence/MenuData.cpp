@@ -55,8 +55,6 @@ static inline DbRow RowNamed(DB::CDataBase &db, const char *name)
 /* A cell of a row, size bytes copied out through g_cellCopy, read as a byte, a short and a word. */
 #define CELL(db, col, row, size) (memcpy(g_cellCopy, (db).Get(col, row, 0, 0), size), g_cellCopy)
 #define CellByte(db, col, row, size) (*(unsigned char *)CELL(db, col, row, size))
-#define CellShort(db, col, row, size) (*(short *)CELL(db, col, row, size))
-#define CellWord(db, col, row, size) (*(int *)CELL(db, col, row, size))
 
 /* The start menu's settings record: the tours, courses and cars of the game as the start
    menu shows them, read from the car, course and race tables. Indexes are the tables' own
@@ -370,12 +368,32 @@ struct CStartMenuData : CMenuData {
 }
 
 
+/* the size of a cell of the given type */
+static inline int CellSize(int type) { return s_cellSize[type]; }
+
 /* A cell of a row copied out through g_cellCopy, its size read after the lookup and kept in size
    for the cells of the same type that follow. */
 #define MDT01_CELL(cell, find, size, type)                                      \
-    ((cell) = (find), (size) = s_cellSize[type], memcpy(g_cellCopy, (cell), (size)), g_cellCopy)
+    ((cell) = (find), memcpy(g_cellCopy, (cell), (size) = CellSize(type)), g_cellCopy)
 
-/* @draft 0x076f98 us LoadStartMenuRecord
+static inline char *FindCell(DB::CDataBase &db, const char *col, const char *row)
+{
+    return db.Get(col, row, 0, 0);
+}
+
+static inline short ReadShort(DB::CDataBase &db, const char *col, const char *row, int size)
+{
+    memcpy(g_cellCopy, db.Get(col, row, 0, 0), size);
+    return *(short *)g_cellCopy;
+}
+
+static inline unsigned char ReadByte(DB::CDataBase &db, const char *col, const char *row, int size)
+{
+    memcpy(g_cellCopy, db.Get(col, row, 0, 0), size);
+    return *(unsigned char *)g_cellCopy;
+}
+
+/* @implements 0x076f98 us LoadStartMenuRecord
    WHAT IT DOES: Fills the start menu's settings record from the game tables: each car's class,
    maker, grade, drift type, text id and top speed (car table, by SelectNum); each course's
    length, class times and row (course table, by SelectNum); and for each race of sequence 4
@@ -394,21 +412,17 @@ struct CStartMenuData : CMenuData {
    count reset follows its bound read (it fills the blez delay slot); the tour type test is an
    if/else chain with the minimum read into an int first (lbu before the call, signed slt).
    The award code is unsigned (srl for the halving), the car bound is read once before the inner
-   loop (which is counted down), and the cell size is read again, into the same variable, for
-   the course table lookup inside the race loop.
+   loop (which is counted down).
    The word and short cells of a car are read before their place in the record is worked out
    (retail shifts the car number after the copy of SelectTextID); a course's length is the other
    way round (the course number is shifted before the Get of SelectLength). Where a size is read
-   and kept, it is read after the Get. The test for sequence 4 or 5 goes into a bool first: tested
-   in the if itself, cse carries the g_cellCopy address of the test into the tour's block, where
-   retail has one of its own.
-   Remaining difference (353 of 733 words, same size), nearly all register names from which
-   addresses loop.c moves out of the loops. Race loop: g_cellCopy's moved address gets s7 here and
-   no register in retail (formed again at each copy), "QualifyCP" is moved out of tour types 3 and
-   4 here and stays in s3 in retail, and the course table's address at the row lookup is moved here
-   only. Course loop: `lw a2,16(sp)` comes before the table's high half, and the table and
-   g_cellCopy have s3 and s4 swapped. Car loop: the table's address is copied to s3 before the two
-   high halves, after them in retail. */
+   and kept, it is read after the Get, as the last argument of the copy. The test for sequence 4
+   or 5 goes into a bool first: tested in the if itself, cse carries the g_cellCopy address of the
+   test into the tour's block, where retail has one of its own.
+   The size comes from an inline taking the cell type: its index is worked out beside the table's
+   address, which lives long enough to be moved out of the race loop. The course cell and its size
+   have variables of their own, not those of the sequence number. The reads by inline functions
+   load the row name into a register of its own, so it reaches a2 after the addresses. */
 extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
 {
     int i;
@@ -424,16 +438,16 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         else
             car.name = 0;
         char *cell = g_carDataBase.Get("SelectNum", car.name, 0, 0);
-        int n = s_cellSize[1];
+        int n = CellSize(1);
         memcpy(g_cellCopy, cell, n);
         int k = g_cellCopy[0];
         s->carClass[k] = CellByte(g_carDataBase, "Class", car.name, n);
         s->carMaker[k] = CellByte(g_carDataBase, "SelectMaker", car.name, n);
         s->carGrade[k] = CellByte(g_carDataBase, "Grade", car.name, n);
         s->carDriftType[k] = CellByte(g_carDataBase, "DriftType", car.name, n);
-        int textId = CellWord(g_carDataBase, "SelectTextID", car.name, s_cellSize[3]);
+        int textId = *(int *)MDT01_CELL(cell, g_carDataBase.Get("SelectTextID", car.name, 0, 0), n, 3);
         s->carTextId[k] = textId;
-        int maxSpeed = CellShort(g_carDataBase, "SelectMaxSpeed", car.name, s_cellSize[2]);
+        int maxSpeed = *(short *)MDT01_CELL(cell, g_carDataBase.Get("SelectMaxSpeed", car.name, 0, 0), n, 2);
         s->carMaxSpeed[k] = maxSpeed;
         if (s->carCount < k)
             s->carCount = k;
@@ -448,19 +462,20 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             course.name = g_courseDataBase.Lookup(name, 0, g_courseDataBase.rowName, g_courseDataBase.rows);
         else
             course.name = 0;
-        int k = CellByte(g_courseDataBase, "SelectNum", course.name, s_cellSize[1]);
-        char *cell;
+        char *cell = FindCell(g_courseDataBase, "SelectNum", course.name);
+        memcpy(g_cellCopy, cell, CellSize(1));
+        int k = g_cellCopy[0];
         int n;
         s->courseLength[k] = *(short *)MDT01_CELL(cell, g_courseDataBase.Get("SelectLength", course.name, 0, 0), n, 2);
         if (s->courseCount < k)
             s->courseCount = k;
-        s->courseClassTime[1][k] = CellShort(g_courseDataBase, "CLASS1TIME", course.name, n) * 1000;
-        s->courseClassTime[2][k] = CellShort(g_courseDataBase, "CLASS2TIME", course.name, n) * 1000;
-        s->courseClassTime[3][k] = CellShort(g_courseDataBase, "CLASS3TIME", course.name, n) * 1000;
-        s->courseClassTime[4][k] = CellShort(g_courseDataBase, "CLASS4TIME", course.name, n) * 1000;
-        s->courseClassTime[5][k] = CellShort(g_courseDataBase, "CLASS5TIME", course.name, n) * 1000;
-        s->courseClassTime[6][k] = CellShort(g_courseDataBase, "CLASS6TIME", course.name, n) * 1000;
-        s->courseClassTime[7][k] = CellShort(g_courseDataBase, "CLASS7TIME", course.name, n) * 1000;
+        s->courseClassTime[1][k] = ReadShort(g_courseDataBase, "CLASS1TIME", course.name, n) * 1000;
+        s->courseClassTime[2][k] = ReadShort(g_courseDataBase, "CLASS2TIME", course.name, n) * 1000;
+        s->courseClassTime[3][k] = ReadShort(g_courseDataBase, "CLASS3TIME", course.name, n) * 1000;
+        s->courseClassTime[4][k] = ReadShort(g_courseDataBase, "CLASS4TIME", course.name, n) * 1000;
+        s->courseClassTime[5][k] = ReadShort(g_courseDataBase, "CLASS5TIME", course.name, n) * 1000;
+        s->courseClassTime[6][k] = ReadShort(g_courseDataBase, "CLASS6TIME", course.name, n) * 1000;
+        s->courseClassTime[7][k] = ReadShort(g_courseDataBase, "CLASS7TIME", course.name, n) * 1000;
         s->courseRow[k] = course.name;
     }
     s->courseCount++;
@@ -479,17 +494,17 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         else
             race.name = 0;
         const char *key = "SequenceNumber";
-        char *cell = g_raceDataBase.Get(key, race.name, 0, 0);
-        int n = s_cellSize[1];
+        char *cell = FindCell(g_raceDataBase, key, race.name);
+        int n = CellSize(1);
         memcpy(g_cellCopy, cell, n);
-        bool tourRace = g_cellCopy[0] == 4 || CellByte(g_raceDataBase, key, race.name, n) == 5;
+        bool tourRace = g_cellCopy[0] == 4 || ReadByte(g_raceDataBase, key, race.name, n) == 5;
         if (tourRace) {
-            int tour = CellByte(g_raceDataBase, "TourNum", race.name, n);
+            int tour = ReadByte(g_raceDataBase, "TourNum", race.name, n);
             s->tourRaces[tour]++;
-            s->tourQualifyCP[tour] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
-            s->tourCarLevel[tour] = CellByte(g_raceDataBase, "MyCar_Level", race.name, n);
-            s->tourPrizeType[tour] = CellByte(g_raceDataBase, "PrizeType", race.name, n);
-            s->tourPrize[tour] = CellByte(g_raceDataBase, "Prize", race.name, n);
+            s->tourQualifyCP[tour] = ReadByte(g_raceDataBase, "QualifyCP", race.name, n);
+            s->tourCarLevel[tour] = ReadByte(g_raceDataBase, "MyCar_Level", race.name, n);
+            s->tourPrizeType[tour] = ReadByte(g_raceDataBase, "PrizeType", race.name, n);
+            s->tourPrize[tour] = ReadByte(g_raceDataBase, "Prize", race.name, n);
             if (lastTour != tour) {
                 raceInTour = 0;
                 lastTour = tour;
@@ -497,23 +512,25 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             raceInTour++;
             if (s->tourCount < tour)
                 s->tourCount = tour;
-            s->tourCourse[tour][raceInTour] = *(unsigned char *)MDT01_CELL(cell,
+            int size;
+            char *courseCell;
+            s->tourCourse[tour][raceInTour] = *(unsigned char *)MDT01_CELL(courseCell,
                 g_courseDataBase.Get("SelectNum",
                     RowNamed(g_courseDataBase, g_raceDataBase.Get("CourseNumber", race.name, 0, 0)).name, 0, 0),
-                n, 1);
-            int type = s->tourType[tour] = CellByte(g_raceDataBase, "TourType", race.name, n);
+                size, 1);
+            int type = s->tourType[tour] = ReadByte(g_raceDataBase, "TourType", race.name, size);
             if (type == 2) {
                 int m = s->minQualifyCP[0];
-                if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
-                    s->minQualifyCP[0] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+                if (ReadByte(g_raceDataBase, "QualifyCP", race.name, size) < m)
+                    s->minQualifyCP[0] = ReadByte(g_raceDataBase, "QualifyCP", race.name, size);
             } else if (type == 3) {
                 int m = s->minQualifyCP[1];
-                if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
-                    s->minQualifyCP[1] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+                if (ReadByte(g_raceDataBase, "QualifyCP", race.name, size) < m)
+                    s->minQualifyCP[1] = ReadByte(g_raceDataBase, "QualifyCP", race.name, size);
             } else if (type == 4) {
                 int m = s->minQualifyCP[2];
-                if (CellByte(g_raceDataBase, "QualifyCP", race.name, n) < m)
-                    s->minQualifyCP[2] = CellByte(g_raceDataBase, "QualifyCP", race.name, n);
+                if (ReadByte(g_raceDataBase, "QualifyCP", race.name, size) < m)
+                    s->minQualifyCP[2] = ReadByte(g_raceDataBase, "QualifyCP", race.name, size);
             }
         }
     }

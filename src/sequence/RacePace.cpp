@@ -97,7 +97,7 @@ extern Link g_netSession;
    InfoRaceNormalCircuit.cpp). */
 struct RaceCars {
     Rec seq;
-    unsigned int seed;
+    unsigned long seed;
     int carClass;
     int rivalCount;
     Rec cars[13];
@@ -110,7 +110,8 @@ struct RaceCars {
     char names[8][20];
     RaceCars() { seed = 0; Clear(); }
     void Clear();
-    void MakeFromTable(const int &mode, const Rec &seq, int bodyColour, int lightColour);
+    void MakeFromTable(const unsigned long &mode, const Rec &seq, int bodyColour, int lightColour)
+        __asm__("_ZN8RaceCars13MakeFromTableERKiRK3Recii");
     void MakeFromLink(NetName n);
 };
 
@@ -156,6 +157,12 @@ inline unsigned char ByteCell(CTable *t, const char *field, char *rec)
 inline bool IsSeqF(const Rec &r, int n)
 {
     return ByteCell(&g_raceDataBase, "SequenceNumber", r.rec) == n;
+}
+
+/* The first byte of the cell a sequence record has in a column of the race table. */
+inline unsigned char SeqCell(const char *field, const Rec &r)
+{
+    return ByteCell(&g_raceDataBase, field, r.rec);
 }
 
 /* Whether a sequence record has the given sequence number (the cell size already read). */
@@ -220,10 +227,10 @@ inline void rpc01FindSelect(Rec &out, int num)
 }
 
 /* The name of the car a record stands for. */
-inline char *rpc01Name(const Rec &r)
+inline char *rpc01Name(char *rec)
 {
     const char *key = "CarName";
-    return ((DB::CDataBase *)&g_carDataBase)->Get(key, r.rec, 0, 0);
+    return ((DB::CDataBase *)&g_carDataBase)->Get(key, rec, 0, 0);
 }
 
 /* A colour packed as 5, 6 and 5 bits (red, green, blue) in the top half of the word, made
@@ -250,7 +257,7 @@ inline int rpc01Colour555(unsigned int c)
     return ((r * 255 / 31) << 16) + ((g * 255 / 31) << 8) + b * 255 / 31;
 }
 
-/* @draft 0x03fe80 us _ZN8RaceCars13MakeFromTableERKiRK3Recii
+/* @implements 0x03fe80 us _ZN8RaceCars13MakeFromTableERKiRK3Recii
    WHAT IT DOES: makes the race's per car record from the race table: the sequence, the class and
    number of the computer cars, the loading of the pace database for the story sequences, then
    for each computer car picks (at random among the best scored candidates of the class) a car
@@ -259,28 +266,28 @@ inline int rpc01Colour555(unsigned int c)
    and the paint colours (other than the player's own pair) are drawn by the same random pick.
    HOW: the cell size is read once after the first lookup and kept for the reads that follow it
    directly; later reads take it afresh. A class of 0 means the table names the rivals itself.
-   Remaining difference (272 of 655 words, 2620 of 2616 bytes): the registers that spilled values
-   are read back into take turns, with a1 among them in retail and not here, which turns the scratch
-   registers through the whole body; retail also counts the picks in place where
-   one more load is made here.
+   The rivals the table names are the first arm: its n = 2 is then the first thing the pick
+   count is set to. The seed is an unsigned long, so its load and store pass the record's int
+   word. The flags are bools: setting one does not make the pick count be read again. The name
+   of a car is fetched by its record's address, which is loaded before the call's other
+   arguments are set.
    WAITS: no
    entry: this, the random seed, the sequence's record, the player's body and light colours;
    exit: nothing */
-void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, int lightColour)
+void RaceCars::MakeFromTable(const unsigned long &mode, const Rec &seq, int bodyColour, int lightColour)
 {
     int vals[13];
     Rec pairs[13];
-    unsigned char got[13];
-    unsigned char same[13];
+    bool got[13];
+    bool same[13];
     Rec tmp;
     Rec z;
     int counts[24];
     int n;
     int n2;
 
-    unsigned int start = mode;
     this->seq = seq;
-    seed = start;
+    seed = mode;
     char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", seq.rec, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellCopy, f, size);
@@ -288,10 +295,7 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
     rivalCount = ByteCell(&g_raceDataBase, "CCar_Num", seq.rec, size);
     hostNameIndex = 13;
     if (IsSeq(seq, 1, size) || IsSeq(seq, 4, size) || IsSeq(seq, 5, size)) {
-        DB::CDataBase *races = (DB::CDataBase *)&g_raceDataBase;
-        char *each = races->Get("CCar_Each", this->seq.rec, 0, 0);
-        memcpy(g_cellCopy, each, s_cellSize[1]);
-        LoadComcarPace(g_cellCopy[0]);
+        LoadComcarPace(SeqCell("CCar_Each", this->seq));
     }
     n = 0;
     int makes = 0;
@@ -300,11 +304,15 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
         vals[i] = 0;
         tmp.rec = 0;
         pairs[i] = tmp;
-        got[i] = 0;
-        same[i] = 0;
+        got[i] = false;
+        same[i] = false;
     }
     n = 0;
-    if (carClass) {
+    if (!carClass) {
+        rpc01SetRival(pairs[0], "CCar_Rival0", seq);
+        rpc01SetRival(pairs[1], "CCar_Rival1", seq);
+        n = 2;
+    } else {
         for (int row = 0; row < g_carDataBase.count; row++) {
             rpc01SetCar(tmp, rpc01CarName(row));
             if (ByteCell(&g_carDataBase, "Class", tmp.rec) == carClass) {
@@ -314,10 +322,6 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
                     break;
             }
         }
-    } else {
-        rpc01SetRival(pairs[0], "CCar_Rival0", seq);
-        rpc01SetRival(pairs[1], "CCar_Rival1", seq);
-        n = 2;
     }
     for (int k = 0; k < rivalCount; k++) {
         int s = PickRandomLowest((RandOwner *)this, vals, &n);
@@ -328,7 +332,7 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
             nameIndex[k] = k;
         vals[s] += 9;
         if (!got[s]) {
-            got[s] = 1;
+            got[s] = true;
             if (picks < 8) {
                 picks++;
             } else {
@@ -339,21 +343,21 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
         }
         if (!same[s]) {
             for (int j = 0; j < n; j++) {
-                if (rpc01Name(cars[k]) == rpc01Name(pairs[j])) {
-                    same[j] = 1;
+                if (rpc01Name(cars[k].rec) == rpc01Name(pairs[j].rec)) {
+                    same[j] = true;
                     vals[j] += 3;
                 }
             }
-            if (makes >= 2) {
+            if (makes < 2) {
+                makes++;
+            } else {
                 for (int j = 0; j < n; j++)
                     if (!same[j])
                         vals[j] += 999;
-            } else {
-                makes++;
             }
         } else {
             for (int j = 0; j < n; j++)
-                if (rpc01Name(cars[k]) == rpc01Name(pairs[j]))
+                if (rpc01Name(cars[k].rec) == rpc01Name(pairs[j].rec))
                     vals[j] += 3;
         }
     }
@@ -419,10 +423,11 @@ inline int Colour555(unsigned int c)
    HOW: a pointer walks the entries beside the counter; an entry not in use is passed over. The
    clearing loop writes -1 over the link id of the slot after the last player only (retail
    indexes it with the player counter, not its own).
-   Remaining difference (15 of 246 words): three saved registers turned: the entry pointer, the
-   column name and the cell size are in s4, s5, s6 in retail and in s6, s4, s5 here. The pointer is
-   used too little to be served first: it would be if the search for the car were expected to take
-   about 4 rounds (6.5 here). The test as a bool inline changes nothing.
+   Remaining difference (15 of 246 words): the entry pointer, the column name and the cell size
+   are in s4, s5, s6 in retail and in s6, s4, s5 here. The pointer is served last because its
+   first value is known to be constant (g_netSession + 208), which halves its weight; without
+   that the order is retail's. An index in place of the pointer, a return from the search and a
+   continue in it do not change that.
    WAITS: no
    entry: this, the name indices by link id; exit: nothing */
 void RaceCars::MakeFromLink(NetName n)

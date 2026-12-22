@@ -2844,7 +2844,6 @@ void _ZN8CMenuBgm4StopEv(void *);
 extern char g_menuBgm[];
 extern unsigned int g_padReader;
 extern double kKmPerMileDouble;
-extern int kDistancePrizeKm[];
 
 struct SlotRow {
     unsigned char slot[10];
@@ -2888,7 +2887,7 @@ struct MenuOwner {
 #define OWNER at<MenuOwner *>(self, 12)
 #define F(T, o) at<T>(OWNER, o)
 
-/* @draft 0x06cfec us MainMenuAnswerQuery
+/* @implements 0x06cfec us MainMenuAnswerQuery
    WHAT IT DOES: answers a question of the main menu's movie about the menu: the mode, car, course, tour and race
    chosen, the volumes, what a tour just won has brought (its prize, courses, tours and cars newly open, points
    and distance reached), and the replies of the wireless screens. Questions it does not know give 0.
@@ -2897,8 +2896,8 @@ struct MenuOwner {
    shown, the next takes the last entry off it each time. One i serves the loops; the owner pointer is read
    again at each use. The tour progress sits in a record of its own at +2168: counted from the record, the
    array's address is formed in two steps, and only then does the loop of question 7 walk a stepped pointer.
-   LEFT, 8 of 693 words, in question 30: the order in one block. Retail reads the miles and copies the owner to s0
-   one and three places earlier among the loads of the distance table.
+   The distances of question 30 are a local table with its values: they are read only for the compiler, so the
+   stores that follow do not wait for their loads, and the miles go straight into the product.
    WAITS: no
    entry: self, the question; exit: the answer */
 struct Menu01List {
@@ -3016,7 +3015,6 @@ struct Menu01State {
 int MainMenuAnswerQuery(void *self, unsigned int query)
 {
     int reached[8];
-    int distanceStep[8];
     int i;
     switch (query) {
     case 1:
@@ -3164,9 +3162,8 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
             return 0;
         return OWNER->newTours.item[--OWNER->newTours.count];
     case 30: { /* list the distances reached that have not been shown */
-        __builtin_memcpy(distanceStep, kDistancePrizeKm, sizeof distanceStep);
-        float miles = OWNER->distanceMiles;
-        unsigned kilometres = (unsigned)((double)miles * 1.609344);
+        int distanceStep[8] = {50, 100, 333, 765, 1000, 1250, 1500, 2000};
+        unsigned kilometres = (unsigned)(OWNER->distanceMiles * 1.609344);
         OWNER->distancePrizes.count = 0;
         for (i = 0; i < 10; i++)
             OWNER->distancePrizes.item[i] = 0;
@@ -3930,12 +3927,10 @@ extern signed char g_rallyXAttract;
    at a leaf of the compare tree, but it counts in the tree's balance, which gives how many there are and
    between which ids. Those whose value is not fixed by that are marked "leaf label". With them GCC's
    balancing gives retail's tree node for node.
-   LEFT, 6648 bytes against 6660: one register. Retail keeps the return value in t2, ours in a1, where it merges with
-   the a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: the 12 bytes) and shifts all that follows;
-   6035007's lists take other registers with it. Lined up, about 90 of 1665 words differ. The place of the
-   17008001 cases in the switch does not change it.
-   In 5001006 retail has y and the second line both in s0, y read again from f21: x and y would have to live over
-   more than one block, which would also keep a1 from the return value. 6035018: number before name, 2 words.
+   The order of the cases: those of the player names (6035018, 6035026, 6054003) come before those of the race rows
+   (6035007 and the 6042 ones). The registers an earlier case prefers are handed on to the later ones, and only in
+   this order do the row pointers prefer a1, which sends the return value to t2.
+   LEFT, 2 of 1665 words, in 6042004: before the first SwgSetText retail loads the text (a2) before the line (a1).
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 struct ItemSlots {
@@ -4047,16 +4042,27 @@ struct Menu02Owner {
     int carNameRow;
     bool miniGameRunning;
 };
+/* the part of the menu that answers the movie */
+struct MainMenuMovie {
+    void *vtable;
+    int screen;
+    char pad8[4];
+    Menu02Owner *owner; /* the menu that owns this sub-object */
+    int customCarLevel;
+    char pad20[40 - 20];
+    int measuredText;
+    int lineText;
+};
 #undef OWNER
-/* the menu that owns this sub-object */
-#define OWNER at<Menu02Owner *>(self, 12)
+#define MOVIE ((MainMenuMovie *)self)
+#define OWNER MOVIE->owner
 #define DRAW_SPRITE(id) SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
 #define DRAW_CENTRED(id) SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
 /* selects text t for the scrolling line and starts the scroll again when it changed */
 #define SELECT_LINE_TEXT { \
     SwgSetTextRef(h, 0, t); \
-    if (t != at<int>(self, 44)) { \
-        at<int>(self, 44) = t; \
+    if (t != MOVIE->lineText) { \
+        MOVIE->lineText = t; \
         OWNER->scrollWait = 0; \
         OWNER->scrollX = 0.0f; \
     } }
@@ -4073,9 +4079,9 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     int t, i;
     int mode = 3;
     ResetStyle(&w);
-    if (at<int>(self, 4) == 0)
+    if (MOVIE->screen == 0)
         mode = 1;
-    else if (at<int>(self, 4) == 20)
+    else if (MOVIE->screen == 20)
         mode = 2;
     SetTextures(&w, OWNER->textures);
     int h = SwgMovieGetTextDrawer(OWNER->movie);
@@ -4139,8 +4145,8 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             break;
         }
         int width = SwgMeasureText(h, n, 480);
-        if (n != at<int>(self, 40)) {
-            at<int>(self, 40) = n;
+        if (n != MOVIE->measuredText) {
+            MOVIE->measuredText = n;
             OWNER->scrollWait = 0;
             OWNER->scrollX = 0.0f;
         }
@@ -4350,12 +4356,10 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         if (tours == allTours && courses == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
             won[3] == 9 && won[4] == 9 && won[5] == 9 && won[6] == 4)
             all = '+';
-        int x = (int)fx, y = (int)fy;
-        int secondLine = y + 10;
         sprintf(buf, kFmtRecordCounts, tours, courses, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
-        DrawKanaProportionalNoAlign(&w, x, y, f2, f3, f4, f5, mode, buf);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
         sprintf(buf, kFmtRecordTotals, pointsText, distance, all);
-        DrawKanaProportionalNoAlign(&w, x, secondLine, f2, f3, f4, f5, mode, buf);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy + 10, f2, f3, f4, f5, mode, buf);
         return 1;
     }
     case 5002003:
@@ -4426,8 +4430,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             return 1;
         }
         if (before < OWNER->minQualifyCP[2] && OWNER->cp >= OWNER->minQualifyCP[2]) {
-            int id = n + 7;
-            DRAW_CENTRED(id);
+            DRAW_CENTRED(n + 7);
             return 1;
         }
         return 0;
@@ -4494,7 +4497,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5006005:
-        t = at<int>(self, 16) + 3002001;
+        t = MOVIE->customCarLevel + 3002001;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5006014:
@@ -4512,19 +4515,6 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         t = OWNER->raceRank + 14004004;
         SwgSetTextRef(h, 0, t);
         return 0;
-    case 6035007:
-        if (OWNER->rowName == 0)
-            return 1;
-        if (OWNER->rowPercent == 0)
-            return 1;
-        if (OWNER->rowPoints == 0)
-            return 1;
-        t = OWNER->rowPoints[OWNER->raceRow];
-        if (t >= 1000)
-            t = 999;
-        sprintf(buf, kFmtNamePercentPoints, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
-        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
-        return 1;
     case 6035018 ... 6035025:
         i = n - 6035018;
         if (OWNER->playerName[i].c[0] == 0)
@@ -4544,6 +4534,30 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         sprintf(buf, kFmt03d, t);
         SwgSetText(h, 1, buf, 0);
         return 0;
+    case 6054003 ... 6054010:
+        i = n - 6054003;
+        if (OWNER->playerName[i].c[0] == 0)
+            return 1;
+        if (OWNER->playerCar[i] == 0) {
+            SwgSetTextRef(h, 0, 6054011);
+            return 0;
+        }
+        t = OWNER->playerCar[i] + 14002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6035007:
+        if (OWNER->rowName == 0)
+            return 1;
+        if (OWNER->rowPercent == 0)
+            return 1;
+        if (OWNER->rowPoints == 0)
+            return 1;
+        t = OWNER->rowPoints[OWNER->raceRow];
+        if (t >= 1000)
+            t = 999;
+        sprintf(buf, kFmtNamePercentPoints, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
+        return 1;
     case 6042004:
         if (OWNER->rowPlayers == 0)
             return 1;
@@ -4573,17 +4587,6 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             return 1;
         t = OWNER->rowCourse[OWNER->raceRow];
         t += 13001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 6054003 ... 6054010:
-        i = n - 6054003;
-        if (OWNER->playerName[i].c[0] == 0)
-            return 1;
-        if (OWNER->playerCar[i] == 0) {
-            SwgSetTextRef(h, 0, 6054011);
-            return 0;
-        }
-        t = OWNER->playerCar[i] + 14002000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 6061002:

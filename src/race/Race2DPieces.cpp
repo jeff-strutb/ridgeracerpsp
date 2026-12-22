@@ -446,6 +446,11 @@ public:
     int sprite[1];
 };
 
+/* A place on the screen. */
+struct ScreenPlace {
+    float x, y;
+};
+
 class C2DInfoWin : public C2DDecorationBase {
 public:
     PIECE(15, 30, g_spriteSetInfoWindow)
@@ -454,17 +459,11 @@ public:
     virtual int StepPiece();
 
     void ScrollStrip(float x, float y);
-    void PlacePanel(float x, float y, int sprite, int n);
+    void PlacePanel(int sprite, int n, float x, float y);
     void PlacePanels()
     {
-        int s = SpriteHandle(2);
-        float x = panel0X, y = panel0Y;
-
-        PlacePanel(x, y, s, 5);
-        s = SpriteHandle(3);
-        x = panel1X;
-        y = panel1Y;
-        PlacePanel(x, y, s, 4);
+        PlacePanel(SpriteHandle(2), 5, panel0.x, panel0.y);
+        PlacePanel(SpriteHandle(3), 4, panel1.x, panel1.y);
     }
     void ShowNameTag(float x, float y, int a, int b);
     void ShowTime(int slot, int value, float *p, int flag);
@@ -484,7 +483,7 @@ public:
     int lastTime;
     int bestSplit[3];
     int firstChanged;
-    float panel0X, panel0Y, panel1X, panel1Y;
+    ScreenPlace panel0, panel1;
 };
 
 class C2DAllTime : public C2DDecorationBase {
@@ -1586,7 +1585,7 @@ int C2DInfoWin::Draw()
     return 1;
 }
 
-/* @draft 0x10522c us C2DInfoWin9StepPiece
+/* @implements 0x10522c us C2DInfoWin9StepPiece
    WHAT IT DOES: Steps the info window (the lap record list, two panels that slide in over the
    race) after the start animation. It flags the record selection that changed in changed (bit 0
    for the best, bit 1 for the second table) and remembers which in firstChanged; then, by state
@@ -1599,15 +1598,13 @@ int C2DInfoWin::Draw()
    records; 5 slides the panels back until one is above 128 (state 6); 6 shrinks the frame
    away and returns to state 0. Every call ends by scrolling the background strip
    (ScrollStrip). Returns 0.
-   HOW: the two panels are placed by one inline member, which reads each handle before the place.
-   REMAINING DIFFERENCE: 16 words, same size: move a0 / move a1 at four panel calls (with the handle as
-   a direct argument those four are right and the others turn), the two floats of the second time's
-   place, the race's load for the qualifying place, and the copy of t in state 6 (v0, here t0). */
+   HOW: the panel's handle is the first argument of PlacePanel, given in place: it then moves
+   right after the call that fetched it, together with this. The panels' places and the one the
+   records are drawn at are of one struct type, so a store to one field does not hold back the
+   load of the other. Each state has its own width and height. */
 int C2DInfoWin::StepPiece()
 {
-    float p[2];
-    int w;
-    int h;
+    ScreenPlace p;
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
@@ -1627,10 +1624,10 @@ int C2DInfoWin::StepPiece()
             if (lap == 0 && split == 0)
                 bestSplit[0] = g_raceInfo->rec->c[0];
             time = g_raceInfo->rec->a[lap * 3 + split];
-            panel0X = 49.0f;
-            panel0Y = 287.0f;
-            panel1X = 120.0f;
-            panel1Y = 272.0f;
+            panel0.x = 49.0f;
+            panel0.y = 287.0f;
+            panel1.x = 120.0f;
+            panel1.y = 272.0f;
             PlacePanels();
             split = g_raceInfo->rec->m2376;
             layout = 1;
@@ -1647,20 +1644,20 @@ int C2DInfoWin::StepPiece()
             if (firstChanged != 1) {
                 time = g_raceInfo->rec->a[lap * 3 + split];
                 rivalTime = g_raceInfo->rec->b[lap * 3 + split];
-                panel0X = 40.0f;
-                panel0Y = 302.0f;
-                panel1X = 58.0f;
-                panel1Y = 272.0f;
+                panel0.x = 40.0f;
+                panel0.y = 302.0f;
+                panel1.x = 58.0f;
+                panel1.y = 272.0f;
                 PlacePanels();
                 split = g_raceInfo->rec->m2376;
                 layout = 1;
             } else {
                 time = g_raceInfo->rec->a[lap * 3 + split];
                 rivalTime = g_raceInfo->rec->b[lap * 3 + split];
-                panel0X = 58.0f;
-                panel0Y = 272.0f;
-                panel1X = 40.0f;
-                panel1Y = 302.0f;
+                panel0.x = 58.0f;
+                panel0.y = 272.0f;
+                panel1.x = 40.0f;
+                panel1.y = 302.0f;
                 PlacePanels();
                 split = g_raceInfo->rec->m2380;
                 layout = 0;
@@ -1675,10 +1672,10 @@ int C2DInfoWin::StepPiece()
         if (!placeShown && (OVERLAY(race)->GetRaceKind() == 4 || OVERLAY(race)->GetRaceKind() == 5) &&
             !g_raceInfo->sub->lap) {
             layout = 2;
-            panel0X = 49.0f;
-            panel0Y = 287.0f;
-            panel1X = 120.0f;
-            panel1Y = 272.0f;
+            panel0.x = 49.0f;
+            panel0.y = 287.0f;
+            panel1.x = 120.0f;
+            panel1.y = 272.0f;
             PlacePanels();
             placeShown = 1;
             step = 1;
@@ -1705,7 +1702,7 @@ int C2DInfoWin::StepPiece()
         step = 2;
         /* fall through */
     case 2: {
-        int t;
+        int t, w, h;
 
         {
             int now = g_raceInfo->clock / 50;
@@ -1740,14 +1737,14 @@ int C2DInfoWin::StepPiece()
             float d = (float)(now - lastTick) * 2;
 
             lastTick = now;
-            panel0Y -= d;
-            panel1Y -= d;
+            panel0.y -= d;
+            panel1.y -= d;
         }
         {
-            float v = panel0Y;
+            float v = panel0.y;
 
             if (layout)
-                v = panel1Y;
+                v = panel1.y;
             if (v < 188.0f) {
                 step = 4;
                 elapsed = 0;
@@ -1780,30 +1777,33 @@ int C2DInfoWin::StepPiece()
             step = 5;
         } else {
             if (layout == 2) {
-                p[0] = panel0X + 20.0f;
-                p[1] = panel0Y;
-                ShowNameTag(p[0], p[1], 1, OVERLAY(race)->GetQualifyPosition());
+                Fj::C2DList *list = OVERLAY(race);
+
+                p.x = panel0.x + 20.0f;
+                p.y = panel0.y;
+                ShowNameTag(p.x, p.y, 1, list->GetQualifyPosition());
             } else if (layout == 3) {
-                p[0] = panel1X + 25.0f;
-                p[1] = panel1Y;
-                ShowNameTag(p[0], p[1], 0, 0);
+                p.x = panel1.x + 25.0f;
+                p.y = panel1.y;
+                ShowNameTag(p.x, p.y, 0, 0);
             } else if (OVERLAY(race)->GetRaceKind() == 2) {
                 int n = g_raceInfo->rec->m2404;
                 int d;
 
-                p[0] = panel0X + 20.0f;
-                p[1] = panel0Y - 8.0f;
+                p.x = panel0.x + 20.0f;
+                p.y = panel0.y - 8.0f;
                 d = time - bestSplit[(split + n - 1) % n];
                 if (d < 0)
-                    ShowTime(0, d, p, 1);
+                    ShowTime(0, d, &p.x, 1);
                 else
-                    ShowTime(0, d, p, 0);
-                p[1] = panel0Y + 16.0f;
-                ShowTime(1, time, p, 0);
+                    ShowTime(0, d, &p.x, 0);
+                p.y = panel0.y + 16.0f;
+                int shown = time;
+                ShowTime(1, shown, &p.x, 0);
             } else {
-                p[0] = panel0X + 20.0f;
-                p[1] = panel0Y;
-                ShowTime(0, time - rivalTime, p, 0);
+                p.x = panel0.x + 20.0f;
+                p.y = panel0.y;
+                ShowTime(0, time - rivalTime, &p.x, 0);
             }
         }
         break;
@@ -1813,14 +1813,14 @@ int C2DInfoWin::StepPiece()
             float d = (float)(now - lastTick) * 2;
 
             lastTick = now;
-            panel0Y -= d;
-            panel1Y -= d;
+            panel0.y -= d;
+            panel1.y -= d;
         }
         {
-            float v = panel1Y;
+            float v = panel1.y;
 
             if (layout)
-                v = panel0Y;
+                v = panel0.y;
             if (v < 128.0f) {
                 step = 6;
                 elapsed = 0;
@@ -1832,7 +1832,7 @@ int C2DInfoWin::StepPiece()
         PlacePanels();
         break;
     case 6: {
-        int t;
+        int t, w, h;
 
         {
             int now = g_raceInfo->clock / 50;
@@ -1912,7 +1912,7 @@ void C2DInfoWin::ScrollStrip(float x, float y)
 /* @implements 0x106090 us C2DInfoWin10PlacePanel
    WHAT IT DOES: Places a 24 pixel square sprite at a position with the texture row n of a strip
    of 24 pixel rows (the texture rectangle from row n to row n + 1). */
-void C2DInfoWin::PlacePanel(float x, float y, int sprite, int n)
+void C2DInfoWin::PlacePanel(int sprite, int n, float x, float y)
 {
     Corner c[4];
     float s = 24.0f;
