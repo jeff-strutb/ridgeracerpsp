@@ -82,7 +82,7 @@ extern MainLoopJobView *g_mainLoopJob;
 
 /* The race table (CTable) and the race being set up. */
 struct CTable;
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 struct RaceInfo {
@@ -354,7 +354,7 @@ extern "C" void SetTranslation(float x, float y, float z);
 extern "C" void InvertTransform(void);
 void ViewSetView(View *v, Matrix *m) __asm__("_ZN5CView7SetView");
 extern "C" void MapManager6Update(MapMgr *mm, int a, View *v);
-void f_0da098(LightSetup *ls, float a, float b);
+void UpdateMapLight(LightSetup *ls, float a, float b) __asm__("_ZN3Map7CMapEnv6Update");
 
 /* The pad state. */
 struct Pad {
@@ -469,7 +469,7 @@ void StepViews(int a, View *v, View *v2, int n)
     MapMgr *mm = &g_mapManager;
     Camera(v, &m);
     g_carManager.StepCarLights(v);
-    f_0da098(&mm->light, v->coursePos, mm->length);
+    UpdateMapLight(&mm->light, v->coursePos, mm->length);
     MapManager6Update(mm, 0, v);
     g_fadeSequence.Step();
     g_raceEffects.StepFrame();
@@ -550,7 +550,7 @@ void BeginRaceSequence(CarList *list, int number, void *seq)
     g_raceMirrored = number;
     g_fadeSequence.Begin();
     SetUpRaceTexture();
-    char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
+    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
     int size = s_cellSize[1];
     try {
         memcpy(g_cellCopy, f, size);

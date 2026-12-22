@@ -726,7 +726,6 @@ addr,name,evidence
 0x021750,EndCallList,"plain C alias of _Z11EndCallListv for the extern C declaration in src/sequence/SequenceManager.cpp"
 0x240740,g_carDataBase,"DB::CDataBase of the cars: SequenceManager's car scene preparation (0x003404) reads its CarGetBlock field and Class column for the chosen car; RadioBank.cpp calls it the cars table"
 0x240768,g_carBlockName,"64 byte buffer the car's course block name from CarGetBlock is copied into (0x003404) and scene names such as '%s_M_Free' are formatted in (0x036cb8)"
-0x2407d0,g_sequenceDataBase,"DB::CDataBase of the sequences: queried with the SequenceNumber column for the current sequence's record (0x0036a0); RadioBank.cpp calls it the sequences table"
 0x1a2120,s_cellSizeByte,"s_cellSize[1] (s_cellSize at 0x1a211c): the bytes copied out of a one byte column cell; the size memcpy'd into g_cellCopy in 0x003404 and 0x0036a0"
 0x036f84,RequestRivalCarScenes,"requests the scene '<car>_S' of each computer car (src/race/CarData.cpp doc)"
 0x03702c,RequestRivalCarScenesTwice,"requests the scene '<car>_S' of each computer car twice (src/race/CarData.cpp doc)"
@@ -811,7 +810,6 @@ addr,name,evidence
 0x111900,StreamCursorToTime,src/sound/StreamChannels.c: converts a play cursor (16 sample blocks of 28 bytes) into a time from the stream rate; GetRemaining subtracts it from the length
 0x111b0c,IsDiscOut,"src/sound/Bgm.cpp: CBgm compares the result with 1 and logs ""StreamInterface: No Disc!""; src/sound/StreamChannelThreads.c returns the UMD check value"
 0x240740,g_carDataBase,"src/sound/Bgm.cpp: the database read for the columns ""BgmPackman"", ""Grade"", ""EffectType"", ""PanelType"" of a car record (src/race/CarBuffer.cpp)"
-0x2407d0,g_raceDataBase,"src/sound/Bgm.cpp: the database read for the ""SequenceNumber"" column of the current race record"
 0x240910,g_comCarCount,"src/sound/Bgm.cpp: logged as ""Invalid ComCar Num"" when not above 0 before the first computer car is read"
 0x0dad68,GetEventParam,"src/race/EventData.cpp: the i-th value of the event's parameter of the given key, or 0 when it has fewer"
 0x0dae44,EventIsActiveOnLap,"src/race/EventData.cpp: whether the event is active on a lap, by its lap parameter"
@@ -994,7 +992,7 @@ addr,name,evidence
 0x1ee174,g_wirelessScreenRequest,src/sequence/WirelessBattleModeJob.cpp: a ScreenReq this file keeps (built and destroyed by its static initialisation)
 0x01dbc4,_ZN9CCarModel10SetupModelEPviS0_i,"src/race/CarModel.cpp: sets the model up from its model data: resource, wheel/light/axle positions, colour set"
 0x01dee4,_ZN9CCarModel7ReleaseEv,src/race/CarModel.cpp: releases the model resource and switches its animation table off
-0x026bc8,PaintCarPalette,src/race/CarPalette.cpp: paints the car: every palette colour from the base colour plus the mask colour scaled by the body colour
+0x026bc8,PaintBody,src/race/CarPalette.cpp: paints the car: every palette colour from the base colour plus the mask colour scaled by the body colour
 0x0eda14,CarBufferReleaseModel,plain alias of the Car::CCarBufferPSP method named in src/race/CarBuffer.cpp
 0x1d1074,g_titleScriptTable,src/sequence/TitleModeJob.cpp: the CTitleModeJob constructor stores it as the script table
 0x1d1090,g_titleScriptCode,src/sequence/TitleModeJob.cpp: the CTitleModeJob constructor stores it as the script code

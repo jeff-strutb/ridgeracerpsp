@@ -25,7 +25,7 @@ public:
 };
 }
 
-DB::CDataBase D_2407d0;
+DB::CDataBase g_raceDataBase;
 
 /* @implements 0x037abc us __static_initialization_and_destruction_0
    WHAT IT DOES: At startup, constructs the race database (empty); at exit, destroys it. */

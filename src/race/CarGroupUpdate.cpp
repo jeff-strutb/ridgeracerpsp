@@ -28,7 +28,7 @@ struct CTable {
     int m12[3];
     int *index;
 };
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern unsigned char g_cellCopy[];
 extern const int s_cellSizeByte;
 extern int D_240900;
@@ -276,10 +276,10 @@ void LevelGroupedCars(int n, CCar *player, CCar *c)
 {
     int i;
     const char *row = (const char *)D_240900;
-    memcpy(g_cellCopy, ((DB::CDataBase *)&D_2407d0)->Get("CCar_Each", row, 0, 0), s_cellSizeByte);
+    memcpy(g_cellCopy, ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Each", row, 0, 0), s_cellSizeByte);
     if (g_cellCopy[0]) {
         const char *mode = (const char *)D_240900;
-        memcpy(g_cellCopy, ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", mode, 0, 0), s_cellSizeByte);
+        memcpy(g_cellCopy, ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", mode, 0, 0), s_cellSizeByte);
         if (!g_cellCopy[0]) {
             for (i = 0; i < n; i++)
                 c[i].hidden = 0;

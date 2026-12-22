@@ -271,7 +271,7 @@ extern void *g_envBank;
 extern char g_screenManager[];
 extern char g_carDataBase[];
 extern char g_carBlockName[];
-extern char g_sequenceDataBase[];
+extern char g_raceDataBase[];
 extern unsigned char g_cellCopy[];
 extern const int s_cellSize[]; /* the database's field sizes by type; [1] is a byte's */
 
@@ -500,7 +500,7 @@ static inline bool smr01NamesCar(const Param &p)
 void ShowPauseMenu()
 {
     Param p = g_sequence.course;
-    void *rec = ((DB::CDataBase *)g_sequenceDataBase)->Get("SequenceNumber", (const char *)p.a, 0, 0);
+    void *rec = ((DB::CDataBase *)g_raceDataBase)->Get("SequenceNumber", (const char *)p.a, 0, 0);
     memcpy(g_cellCopy, rec, s_cellSize[1]);
     if (IsWireless())
         g_sequence.RequestScene(AddLanguageSuffix("WirelessPauseMenu"));

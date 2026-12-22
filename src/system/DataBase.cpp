@@ -20,8 +20,8 @@ class CDataBase {
 public:
     virtual ~CDataBase() {}
     virtual int Set(void *data);
-    virtual int f_0368d8();
-    virtual int f_0368e0();
+    virtual int ReturnZeroSlot3();
+    virtual int ReturnZeroSlot4();
     virtual char *Data() { return (char *)table; }
     virtual void Clear();
 
@@ -84,16 +84,16 @@ void CDataBase::Clear()
     table = 0;
 }
 
-/* @implements 0x0368d8 us _ZN2DB9CDataBase8f_0368d8Ev
+/* @implements 0x0368d8 us _ZN2DB9CDataBase15ReturnZeroSlot3Ev
    WHAT IT DOES: A virtual hook that does nothing here; returns 0. */
-int CDataBase::f_0368d8()
+int CDataBase::ReturnZeroSlot3()
 {
     return 0;
 }
 
-/* @implements 0x0368e0 us _ZN2DB9CDataBase8f_0368e0Ev
+/* @implements 0x0368e0 us _ZN2DB9CDataBase15ReturnZeroSlot4Ev
    WHAT IT DOES: A second virtual hook that does nothing here; returns 0. */
-int CDataBase::f_0368e0()
+int CDataBase::ReturnZeroSlot4()
 {
     return 0;
 }

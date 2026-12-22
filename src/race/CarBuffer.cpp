@@ -39,7 +39,7 @@ void CarPhysConstruct(void *m);
 void CarPhysDestruct(void *m);
 void CCarModelC1Ev(void *m);
 void SetIdentityTransform(void);
-void PaintCarPalette(void *res, int r, int g, int b);
+void PaintBody(void *res, int r, int g, int b);
 void ResetWheelEffects(void *car) __asm__("_Z17ResetWheelEffectsP7RaceCar");
 }
 
@@ -751,7 +751,7 @@ void CCarBufferPSP::BuildModel()
     memcpy(g_cellCopy, f, s_cellSize[1]);
     model.SetupModel(mdl, 1, clut, rec_byte() % 3);
     if (colour >= 0 && light >= 0) {
-        PaintCarPalette(model.res, colour & 0xff, (colour >> 8) & 0xff, (colour >> 16) & 0xff);
+        PaintBody(model.res, colour & 0xff, (colour >> 8) & 0xff, (colour >> 16) & 0xff);
         model.model.SetLight(light);
     }
 }

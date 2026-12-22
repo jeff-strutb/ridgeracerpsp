@@ -4658,7 +4658,7 @@ void GuTexFilter(int, int);
 void GuTexWrap(int, int);
 void GuTexLevelMode(int, float);
 int CarManagerDrawCars(int, int, void *, int) __asm__("_ZN11CCarManager8DrawCarsEiP4ViewPj");
-void f_026bc8(void *, int, int, int);
+void PaintBody(void *, int, int, int);
 int GetLightColourPacked(int) __asm__("_Z20GetLightColourPackedi");
 int GetBodyColourRed(int) __asm__("_Z16GetBodyColourRedi");
 int GetBodyColourGreen(int) __asm__("_Z18GetBodyColourGreeni");
@@ -5109,13 +5109,13 @@ void MainMenuDrawScene(menu03Layer *self, int mode)
             ModelPalette *palette = model->colour.palette;
             colour->body0 = colour->body1 =
                 palette->body[variant].r | (palette->body[variant].g << 8) | (palette->body[variant].b << 16);
-            f_026bc8(model->paint, palette->tint[variant].r, palette->tint[variant].g, palette->tint[variant].b);
+            PaintBody(model->paint, palette->tint[variant].r, palette->tint[variant].g, palette->tint[variant].b);
         } else {
             colour->body0 = colour->body1 = GetLightColourPacked(self->owner->bodyColour[car] - 1);
             int r = GetBodyColourRed(self->owner->bodyColour[car] - 1);
             int g = GetBodyColourGreen(self->owner->bodyColour[car] - 1);
             int b = GetBodyColourBlue(self->owner->bodyColour[car] - 1);
-            f_026bc8(model->paint, r, g, b);
+            PaintBody(model->paint, r, g, b);
         }
     }
     {

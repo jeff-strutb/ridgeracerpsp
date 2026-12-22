@@ -177,7 +177,7 @@ extern char g_bgm[];
 extern char g_radioInterface[];
 extern CTable g_courseDataBase;
 extern CTable g_carDataBase;
-extern CTable D_2407d0;
+extern CTable g_raceDataBase;
 extern CTable g_menuBgmDataBase;
 extern char g_screenManager[];
 extern CPackage g_menuPackage;
@@ -296,7 +296,7 @@ void System::CMainLoopJob::Begin()
     g_dataBasePackage.LoadPackage(0);
     g_courseDataBase.Set(g_dataBasePackage.FindFile("Course"));
     g_carDataBase.Set(g_dataBasePackage.FindFile("Car"));
-    D_2407d0.Set(g_dataBasePackage.FindFile("Race"));
+    g_raceDataBase.Set(g_dataBasePackage.FindFile("Race"));
     g_menuBgmDataBase.Set(g_dataBasePackage.FindFile("MenuBgm"));
     SelectReflectionScenery();
     SwgHeapInit(0x100000);
