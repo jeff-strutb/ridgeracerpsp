@@ -279,7 +279,8 @@ int nuSoundStreamFadeOut(int ch, int ms)
    the played time from 0x111900; returns the channel's sub-state, 0x8000000a for a bad
    channel.
    DRAFT: 20 words, register numbers: retail keeps the address of the +16 block in t4, given out after
-   the copied fields; here it is given out before them, in a2. */
+   the copied fields; here it is given out before them, in a2. Storing volUnits last puts it in t4,
+   but then that store comes last too and the first four fields still differ. */
 int nuSoundGetParam(int ch, struct Info *info)
 {
     int len, rate, loop, vol;

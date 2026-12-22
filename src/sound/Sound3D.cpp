@@ -6,19 +6,7 @@
 
 struct SoundReq;
 
-/* A vector as the VFPU helpers (0x1154c4...) use it: 16 bytes. */
-struct Vec4 {
-    float x, y, z, w;
-
-    void Set(float ax, float ay, float az)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
-/* A position as voices keep it. */
+/* A position or a direction. */
 struct Vec3 {
     float x, y, z;
 
@@ -28,6 +16,11 @@ struct Vec3 {
         y = ay;
         z = az;
     }
+};
+
+/* The same as the VFPU helpers (0x1154c4...) use it: 16 bytes. */
+struct Vec4 : public Vec3 {
+    float w;
 };
 
 /* A 3D sound's distance parameters (24 bytes per sound of a bank). */
@@ -246,17 +239,17 @@ void C3DSound::SetToneParams(int ch, unsigned short b, unsigned short idx)
 
 /* @draft 0x1147dc us _ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_
    WHAT IT DOES: Registers sound r's voice for this update at a position with a velocity.
-   DRAFT: 15 words, the scheduler's order: retail loads and stores each vector's x before its y (here y
-   first for the position and the velocity) and stores the last z before the sound. */
+   DRAFT: 11 words, the order of two stores: retail stores the position's and the velocity's x before
+   their y, here y goes first (more later stores depend on it); the registers follow. */
 void C3DSound::PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
 {
     int ch = *(int *)r;
 
-    v[ch].req = r;
     v[ch].active = 1;
     v[ch].pos.Set(pos->x, pos->y, pos->z);
     v[ch].vel.Set(vel->x, vel->y, vel->z);
     v[ch].x.Set(x->x, x->y, x->z);
+    v[ch].req = r;
 }
 
 /* @implements 0x114854 us _ZN8C3DSound8SetPitchEis

@@ -297,7 +297,8 @@ int Sound3DSetDopplerScale2(float v)
 /* @draft 0x114184 us Sound3DLoadBank
    WHAT IT DOES: Updates the listener record (0x10d334) and passes its current entry to the
    3D sound object (0x1148f4).
-   DRAFT: 17 words, 4 bytes short: retail holds n in v1 and copies it to a1; here it is loaded into a1. */
+   DRAFT: 17 words, 4 bytes short: retail has n in v1 and copies it to a1 before its last use, and the
+   entry in a3; here n is loaded into a1 and the entry shares v0 with its offset. */
 int Sound3DLoadBank(Listener *l, int a, unsigned short *b)
 {
     int n;
