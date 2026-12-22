@@ -53,7 +53,10 @@ struct TexVertex {
    only then does the compiler know their slots from the array, and the second load passes the first store.
    Still 56 of 437 words, all registers, in retail's order: retail has the edge loop's remainder in a1 and
    the buffer's address in a2, here a0 and a1. The loop counter (a3, here a2), the edge's vertices (a0 and
-   a2, here a2 and a1) and the plane (a2, here a3) follow from those two.
+   a2, here a2 and a1) and the plane (a2, here a3) follow from those two. Both live in that block only, so
+   a third value of the block held a0 beside them, one that left no instruction. References to the vertices
+   give the same words; one count shared with the fan, the other clippers' order and an inline function
+   for the edge are worse.
    WAITS: no
    entry: the plane bits, the output, the strip and its vertex count, the display list, the two ends to
    write, whether to take quads; exit: none */
@@ -374,7 +377,7 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    Open (6 of 483 words): the trap of the division comes after the address of the edge's first
    vertex, in retail before it. Reading the distance after the division puts it there (a load waits for
    a trap ahead of it) but swaps v0 and v1: with four uses each, the distance's address then lives four
-   steps and the vertex's three; retail has the distance's first.
+   steps and the vertex's three; retail has the distance's first, so one more step stood in the vertex's.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -664,9 +667,10 @@ struct StripVertex {
    HOW: the three commands are read first; the count and the source address are taken out of them after
    the new base and address commands are written.
    Still 3 of 219 words, the order of three steps in the last arm: retail steps the count, out and the
-   source, here out, the source and the count, whose step the loop test makes the last. The other two
-   arms end in a jump, which holds their order; so did retail's last arm. A test of the count in each
-   arm gives the order but makes the outer loop rarer, and its four constants change registers.
+   source, here out, the source and the count. Only the loop test, in a later block, uses the count's
+   step, which gives it priority 0 against 1. The other two arms end in a jump, which holds their order;
+   so did retail's last arm. A test of the count in each arm (continue, or goto the top) gives the order
+   but changes how often the outer loop is taken to run, and its four constants change registers.
    WAITS: no
    entry: the mode, the new vertices, the new list, the source list, the two ends to write; exit: none */
 void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,

@@ -22,9 +22,10 @@ struct Quat {
 
 /* @draft 0x09c43c us _ZN4Quat9NormalizeEv
    WHAT IT DOES: Normalises the quaternion in place and returns it.
-   Remaining difference: FP register choice only; retail loads x, y, z, w into f6, f5, f4, f3
-   and scales w in place, this source gets f6, f3, f5, f4 (operator forms and local copies
-   tried, all the same). */
+   Remaining: 20 words, registers: retail loads x, y, z, w into f6, f5, f4, f3 and scales w in
+   place, here f6, f3, f5, f4. Retail's first scheduling pass does not issue the store of w first
+   of the four, and copies this to v0 a step further from the load of 1.0. An inline Set, scaling
+   by 1 / Norm(), operator /= and inv * v[i] tried. */
 Quat &Quat::Normalize()
 {
     float inv = 1.0f / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
