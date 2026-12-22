@@ -256,7 +256,7 @@ static inline unsigned int *DrawCarTrails(CarModel *car, unsigned int *dl)
     return DrawLightTrails(car->table, &car->model.world, car->lightsOn, dl);
 }
 
-/* @draft 0x0cac88 us _ZN11CCarManager8DrawCarsEiP4ViewPj
+/* @implements 0x0cac88 us _ZN11CCarManager8DrawCarsEiP4ViewPj
    WHAT IT DOES: Draws every car for the frame; the flag bits are 1: leave the player kind
    out, 2: leave the player kind's light trails out, 4: draw the third kind's second pass only
    when close. It loads the depth scale into the vector unit and gives each visible car the
@@ -266,10 +266,8 @@ static inline unsigned int *DrawCarTrails(CarModel *car, unsigned int *dl)
    HOW: five passes over the entries, the last four in the sorted order: depth range, first
    pass (white up to 15000 units away, black from 30000, even steps between), second pass, light
    trails, flares. The third kind's second pass has an opacity, 128 or none.
-   Remaining difference: 2 words: in the opacity pass the first schedule moves both arguments of
-   the faded draw, a0 and a1, above the test of the flag; retail moves a0 only. So the loop keeps
-   its ten blocks (with eleven a0 stays at the calls too, 53 lines worse), and in retail the block
-   that tests the distance still sets the opacity when that schedule runs.
+   The opacity must be set in each arm of the flag's test: both are hoisted above their branches
+   before the first schedule, which keeps the loop at ten blocks.
    WAITS: no
    entry: the flags, the view, the end of the GE list; exit: the new end of the list */
 unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
@@ -343,12 +341,12 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         Model *m = &car->model;
         m->dl = dl;
         ApplyPalettes(car->res);
-        amount = 128;
         if (order[i]->kind == 2) {
             if (flags & 4) {
                 float scale = view->scale;
-                if ((int)(car->model.world.m[14] / scale) >= -1899)
-                    amount = 0;
+                amount = (int)(car->model.world.m[14] / scale) < -1899 ? 128 : 0;
+            } else {
+                amount = 128;
             }
             if (amount)
                 car->DrawFaded(amount);
