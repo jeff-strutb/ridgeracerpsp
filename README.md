@@ -21,6 +21,9 @@ Support code (decompiled and tracked, not counted until its origin is proven): M
 
 ![Every routine by part of the game, coloured by status](docs/progress-map.svg)
 
+3 of the byte exact routines have one inferred line: the retail game shows no trace of that line, and it is
+there only because the bytes match with it and not without it. Their headers say so under `INFERRED LINE`.
+
 Every box is one routine, sized by its code bytes and grouped by part of the game: dark blue M2, light
 blue M1 only, amber written but not yet byte exact, grey not written. Open the picture and hover a box
 for its name and place. `tools/progress.py` draws both.

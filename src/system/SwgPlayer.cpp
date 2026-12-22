@@ -11971,11 +11971,11 @@ struct swg05Result {
     void *object;
     int *refs;
     swg05Result() { swg05CountGuard g; object = 0; refs = 0; }
-    swg05Result(void *p) {
+    swg05Result(void *p, int first) {
         swg05CountGuard g;
         object = p;
         refs = 0;
-        if (p) { int *n = (int *)SwgHeapAlloc(4); *n = 1; refs = n; }
+        if (p) { int *n = (int *)SwgHeapAlloc(4); *n = first; refs = n; }
     }
     ~swg05Result() { SwgHandleReset(this); }
 };
@@ -12010,32 +12010,26 @@ struct swg05NativeCall {
 static inline void swg05Put(long *words, int at, long value) { words[at] = value; }
 struct swg05NativeHook { const char *name; int kind; int count; unsigned call; };
 
-/* @draft 0x0502bc us AnCASContextSWGHandlerInvoke
+/* @implements 0x0502bc us AnCASContextSWGHandlerInvoke
    WHAT IT DOES: runs an entry of a built-in object's member table on the native object behind it. The entry says which of five calls it is (set integer, set float, get integer, get float, get integer by index); a table of format strings per call says what each script argument becomes (I = integer, F = float) and another what the answer is, which is handed back as a new integer or float value; null for a call without answer or an unknown one.
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after. Only the first schedule decides it: stores go three cycles apart there, the float's clear takes one of the two free cycles and the pointer's the other. Once the pointer's clear stands behind the second store, the schedule after reload keeps it there, since the float's clear ends the store's wait.
-   Single changes that give retail's order: one more instruction in this block of the first schedule, without a memory access, that is set before the pointer's clear in the source (or is a copy that ends its source's life) and is gone or moved by the second schedule. Behind the pointer's clear it does nothing.
-   Proof: `int first = 1;` between number and words, handed to both swg05Result constructors as the starting count, is EXACT and loses no other function; no register is left for it, so the 1 is formed again at each use. It is not used here: nothing but the match asks for that local. A constant or an address that is declared at the top and used only at the end is what to look for.
-   It must be a constant the compiler cannot place in its use: one that is stored (1, 16, 20) or compared with (70, 73). A constant argument or a zero is put
-   into the use before the first schedule and is gone by then.
-   No change (2 words): n cleared ahead of the pointer, number as a class with a constructor, the answer as a class with a constructor and inline accessors, or
-   stored through an inline by reference. A pointer to the answer: 912 bytes. Worse: the block as a class (920 bytes), with a destructor (1036), the answer ahead of the pointer (4 words), a double in the union (908), a second pointer walking the block (924), number and answer in one record (904).
-   Fresh versions: each arm of the conversion loop needs its own step, a plain `for` with the step shared is 888 bytes; one value pointer and one exit 872; the conversion
-   as an inline that returns the block 652. Same 2 words: the block as `void *`, `if` for the closing switch. Tables as local arrays with braces give the same code too.
-   Worse: a conditional expression for the return (984), an inline that names the answer's kind (940), the number as a union (924), the answer cleared as a float (924).
-   In the first schedule cycles 16, 17, 19 and 20 are free between the stores; retail has number, X, pointer, answer in them. X is not among the tests' 70 and 73:
-   gcse does not move constants, and the loop's own go to its preheader, not to this block.
-   The pointer cleared in an else arm instead (three ways): the clear is lifted above the branch before the first schedule, so the answer's takes the free cycle and
-   s6 and s7 change places (17 words). An empty allocator object built ahead of the pointer: 936 bytes. A search of vanish/index.tsv by source
-   context found no function that copies a table and keeps a constant from that block for a later one; those it found are stored or compared close by. */
+   INFERRED LINE: `int first = 1;`, the reference count that both results start with. Retail shows no trace of
+   it: no register is left for it, so the 1 is formed again at each use. It stands here because of the match
+   alone: its set is the one more instruction the first schedule needs for retail's order of the second word
+   of the first table copy and the clear of the block pointer. Without it 2 of 229 words differ, those two
+   swapped. A constant argument or a zero does not do it, since it goes into its use before that schedule.
+   No form without such a local was found: the block, the number or the answer as a class, a union or
+   through a pointer or reference, the pointer cleared in an else arm, the conversion as an inline, other
+   loops and other closing tests all give the same 2 words or more. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
     T5 argumentTypes = *(T5 *)kSwgHandlerHookArgTypes;
     T5 answerTypes = *(T5 *)kASNativeResultTypes;
     float number = 0;
+    int first = 1;
     long *words = 0;
     swg05Word answer;
     answer.i = 0;
@@ -12088,9 +12082,9 @@ swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const s
     if (words) swg05Value::operator delete(words);
     switch (answerTypes.w[call][0]) {
     case 'I':
-        return swg05Result(new swg05Integer(answer.i));
+        return swg05Result(new swg05Integer(answer.i), first);
     case 'F':
-        return swg05Result(new swg05Float(number));
+        return swg05Result(new swg05Float(number), first);
     }
     return swg05Result();
 }

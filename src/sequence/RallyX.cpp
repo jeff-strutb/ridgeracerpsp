@@ -489,7 +489,7 @@ void RallyXDemoEnter(void)
    the stage's speeds, a full fuel gauge, the counters cleared, and the maze's display reset.
    HOW: as in RallyXStartRound the maze and the stage are read through their globals each time.
    The cells are ints and the speeds go through short locals (retail loads them with lh).
-   Both cars go through rlx01SetSide, as in RallyXStartRound, with the side they already have. The
+   INFERRED LINE: both cars go through rlx01SetSide, as in RallyXStartRound, with the side they already have. The
    compiler reads the mark and stores it back, sees in combine that this does nothing and drops both,
    so no word shows it. The two uses still count for the pointer in local-alloc (REG_FREQ is not
    reset after the first life analysis), which puts it ahead of the constant 1: v1 and a0, as retail.

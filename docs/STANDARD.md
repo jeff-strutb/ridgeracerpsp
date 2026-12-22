@@ -61,6 +61,9 @@ The only mechanical checks before a push are the two in
    official count), copies once; the same two numbers are kept separately for
    the unknown class:
    - **M1**: functions filed byte exact.
+     A byte exact function may rest on one line that retail shows no trace of. It counts only
+     when its header names that line under `INFERRED LINE:` and says what differs without it;
+     `tools/progress.py` counts these and the README gives their number.
    - **M2**: M1 functions that are fully symbolic: no address-named placeholder
      (`f_XXXXXX`, `D_XXXXXX`) and no offset-named field (`mN`) in the
      function's name or body.

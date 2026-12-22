@@ -821,7 +821,7 @@ extern "C" void SetOneWheelPolyHeight(CarPhys *p, int i)
 
 /* @implements 0x0a737c us CarPhysSetPoint
    WHAT IT DOES: Puts a car's physics state on a point: clears it, stores the position with heading 0 and a level normal, sets the lap to -1, turns the height check on, and sets the course position, its last values and the lateral position.
-   HOW: the lap goes in through SetLap, as in CarPhysClear, with the lap step the car already has.
+   INFERRED LINE: the lap goes in through SetLap, as in CarPhysClear, with the lap step the car already has.
    The pass after reload finds that this stores back what was just read and drops the store, and the
    dead load goes next, so no word shows it. In the first schedule the store still stands between the lap's and the flag's, which
    lets local-alloc give -1 and 1 the same v0, as retail has. The setter is inferred from that alone:

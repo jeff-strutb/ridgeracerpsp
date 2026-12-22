@@ -30,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'analysis')]
 TAG = re.compile(r'@(?:implements|draft)\s+0x[0-9a-fA-F]+\s+us\b')
 CLAIM = re.compile(r'@implements\s+0x([0-9a-fA-F]+)\s+us\b')
+INFERRED = re.compile(r'@implements\s+0x([0-9a-fA-F]+)\s+us\b(?:(?!\*/).)*?\bINFERRED LINE:', re.S)
 PLACEHOLDER = re.compile(r'\b[fD]_[0-9a-fA-F]{6}\b|\bm\d+\b')
 
 
@@ -118,6 +119,8 @@ def main():
         print(f'  M2 and fully symbolic     {100 * f(m2) / b:5.1f}%  {f(m2):,} B  {len(m2):,} routines')
     line('Official count: game class', [r for r in rows if r['cls'] == 'game'])
     line('Tracked, not counted: unknown class', [r for r in rows if r['cls'] == 'unknown'])
+    inferred = {int(m.group(1), 16) for f in files for m in INFERRED.finditer(open(f, encoding='latin-1').read())}
+    print(f'Byte exact with one inferred line: {len(inferred)}: ' + ', '.join(f'0x{a:06x}' for a in sorted(inferred)))
     bad = [a for a, s in graded.items() if s != 'EXACT']
     print(f'@implements not EXACT: {len(bad)}' + (': ' + ', '.join(f'0x{a:06x}' for a in sorted(bad)[:10]) if bad else ''))
     return 1 if bad else 0
