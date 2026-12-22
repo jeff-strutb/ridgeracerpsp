@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.6%, M2 99.6%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.7%, M2 99.7%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -1564,7 +1564,7 @@
 <rect x="105.0" y="647.4" width="25.6" height="27.9" fill="#1f6feb"><title>SwgDrawText  0x0477b0 src/system/SwgPlayer.cpp  980 B  M2  [Flash player]</title></rect>
 <rect x="105.0" y="675.8" width="25.6" height="27.4" fill="#1f6feb"><title>_ZN8SwgBlock4OpenEPc  0x15a7b0 src/system/SwgData.cpp  964 B  M2  [Flash player]</title></rect>
 <rect x="105.0" y="703.7" width="25.6" height="27.0" fill="#1f6feb"><title>ASContextDuplicateMovieClip  0x06b0f0 src/system/SwgPlayer.cpp  948 B  M2  [Flash player]</title></rect>
-<rect x="105.0" y="731.2" width="25.6" height="26.0" fill="#e3b341"><title>AnCASContextSWGHandlerInvoke  0x0502bc src/system/SwgPlayer.cpp  916 B  written  [Flash player]</title></rect>
+<rect x="105.0" y="731.2" width="25.6" height="26.0" fill="#1f6feb"><title>AnCASContextSWGHandlerInvoke  0x0502bc src/system/SwgPlayer.cpp  916 B  M2  [Flash player]</title></rect>
 <rect x="105.0" y="757.8" width="25.6" height="25.9" fill="#1f6feb"><title>RbTreeRebalanceForErase  0x05cc58 src/system/SwgPlayer.cpp  912 B  M2  [Flash player]</title></rect>
 <rect x="105.0" y="784.2" width="25.6" height="25.8" fill="#1f6feb"><title>_ZN3swg15MovieController10DrawButtonEPKNS_6RecordEPi  0x161950 src/system/SwgMovieFrame.cpp  908 B  M2  [Flash player]</title></rect>
 <rect x="131.1" y="500.8" width="23.9" height="27.2" fill="#1f6feb"><title>_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEED0Ev  0x05cfe8 src/system/SwgPlayer.cpp  896 B  M2  [Flash player]</title></rect>
