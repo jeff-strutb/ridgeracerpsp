@@ -343,6 +343,12 @@ public:
     void EndStepNothing2();
     void InitTurn();
     Vec4 LookAheadOffset();
+    /* Makes s the shot shown and gives its kind. */
+    int TakeShot(TVShot *s)
+    {
+        shot = s;
+        return s->fixed;
+    }
     Vec4 &ShotPos() { return shotPos; }
     Vec4 &LookPos() { return look; }
     Vec4 &LookRot() { return aim; }
@@ -447,7 +453,7 @@ void CCamTV::Set(const CamParam *cp)
     lapsWrapped = car->lapsDone;
     frames = 0;
     s = SearchTVCameraData();
-    shot = s;
+    TakeShot(s);
     period = (float)areas->length * 0.5f;
     if (s->fixed == 1) {
         float tmp;
@@ -804,49 +810,22 @@ static inline void ctv01_SetBack(Vec4 &v)
     ctv01_SetPoint(v, 0.0f, 0.0f, -1.0f);
 }
 
-/* @draft 0x0804bc us _ZN7CamCtrl6CCamTV3AimEv
+/* @implements 0x0804bc us _ZN7CamCtrl6CCamTV3AimEv
    WHAT IT DOES: Aims the camera: the followed object's position less the shot position
    (the height raised by 350, the car's and the shot's heights, then halved) and its
    length; then, when the shot has a look set, its mode and a unit vector turned by the
    shot's two angles, carried into the object's frame for mode 2.
    HOW: the look direction is set as a point (straight back, w = 1), turned in place, and the
    carried one is assigned to the member itself.
-   REMAINING DIFFERENCE: 4 words: v0 and v1 are swapped in the last test of the shot's kind (retail
-   has the shot in v1, the 2 in v0 and the kind in a1).
-   WHAT IT NEEDS: exactly one insn between the loads of the shot and of its kind when local-alloc runs
-   (the 2 does not count, it is moved down to the branch first). None: the shot takes v0, as here. Two:
-   the shot takes a1 and the kind v1. Here sched1 issues both lifted arguments of the last call (a2, a0)
-   ahead of the shot: priority 7 against 6. So either one argument is issued before the shot and one
-   after it (both at 6), or something else stands between the loads and is gone after reload.
-   MEASURED: an arm of the call that ends in a jump is not the answer, as was written here before: both
-   arguments then fall between the loads (`lookBlend = 0` in an else arm: shot a1, kind v1).
-   TRIED, same 4 words: a local or the look's pointer cleared in an else arm of either test,
-   a switch (also with the other kinds named), early returns, a local shot, a
-   named result, a second reference to the direction, a quaternion operator returning the vector, the
-   look part as a member of its own, an int result of RotatePair.
-   TRIED, further off: result through a pointer (10), both turns in one inline (35), a conditional
-   expression or an inline returning the vector (460 bytes), lookBlend stored in both arms (424
-   bytes), an int result with a return in the else arm (436 bytes, two callers lost).
-   An else arm that copies lookDir onto itself: through two references or pointers of an inline helper
-   the compiler drops the arm before sched1 (10 words); through one reference its stores stay (448
-   bytes). The call written in both arms of a test on the look's mode: 424 bytes.
-   A braced vector after the call, for a compiled out drawing helper: its stores stay (464 bytes).
-   An else arm that stores rampValue or lookBlend again: the store stays (424 bytes), since its label
-   makes the pass after reload forget what memory holds. lookDir = lookDir in the else arm of the last
-   test, the angles or the car's rotation as objects of their own: the same 4 words.
-   An arm that combine or regmove empties is no answer: regmove is followed by a flow graph cleanup, so the
-   arm must still hold an instruction at sched1.
-   Written again from the listing alone, the plain form gives the same 4 words. Also the same 4: a float
-   result with nothing returned at the end (the callers stay exact; an int, bool or reference result
-   loses two), the carried direction as a const local, a const result of QuatRotateVector or of an inline
-   around it. Further off: the look distance returned from the arm without a look (428 bytes), the
-   carried direction stored twice (432; its w alone twice, 10 words), the direction made as a point and
-   assigned (472). A returned value leaves its USE and CLOBBER in the block behind the arm, which does
-   not reach the arm: float with nothing returned, the same 4; float returned only without a look, 428;
-   int, a reference or this returned at the end, 424, two callers lost.
-   Also the same 4: the test of the kind in an inline that returns true or false, the result through a
-   pointer to a local. Further off: that inline as one expression (6), one variable for both reads of
-   the shot (10) or for the look and the kind (9), an inline that does the test and the turn (424).
+   INFERRED LINE: `TakeShot(shot)`, which stores the shot and gives its kind, here with the shot the camera
+   already has. Set and Step use it for the shot they change to, ahead of their own tests of the kind.
+   Retail does not show the store here: the pass after reload finds that memory already holds the shot and
+   drops it. Until then it is a third use of the shot's register and lengthens its life past the load of the
+   kind, so local-alloc serves the 2 first (v0), then the shot (v1) and the kind (a1), as retail has. With
+   `shot->fixed == 2` instead the shot takes v0 and the 2 v1 (4 words). The helper is inferred from that alone.
+   RULED OUT without such a line: the test through an inline, a bool, a const local or a switch (4 to 6
+   words), one variable for both reads of the shot (10), the carry through a pointer or an inline (10 or
+   more), an else arm of either test (4 words, or stores that stay).
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
@@ -862,7 +841,7 @@ void CCamTV::Aim()
         lookHold = lk->mode;
         ctv01_TurnPair(Rad(lk->a).a, &lookDir.v[VY], &lookDir.v[VZ]);
         ctv01_TurnPair(Rad(lk->b).a, &lookDir.v[VZ], &lookDir.v[VX]);
-        if (shot->fixed == 2)
+        if (TakeShot(shot) == 2)
             lookDir = QuatRotateVector(((TVOwner *)param.v[2])->State(), &lookDir);
     }
 }
@@ -1331,8 +1310,7 @@ void CCamTV::Step()
         cut = 1;
         if (fixedMode != 0)
             PlaceFixedShot();
-        shot = s;
-        if (s->fixed == 1) {
+        if (TakeShot(s) == 1) {
             float tmp;
             g_mapManager.Areas()->GetRoadPosition(s->pos.x, s->pos.z, &s->pos.x, &tmp, &s->pos.z);
             shot->fixed = 0;
