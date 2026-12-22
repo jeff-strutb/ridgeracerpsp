@@ -109,13 +109,6 @@ extern "C" CScreen *GetSwgOverlay(void);
 struct NetInfo {
     char m0[11];
     signed char team;
-    bool SetTeam(signed char t)
-    {
-        if (team == t)
-            return false;
-        team = t;
-        return true;
-    }
 };
 /* A player taking part in a race: name, presence, colour, console id, two small settings,
    car, the player's games played and win percentage. */
@@ -128,6 +121,7 @@ struct Racer {
     unsigned char car;
     unsigned int record;
     int m24;
+    bool IsPresent() const { return present != 0; }
     void SetWinPercent(int pct) { record = (record & 0xffffff) + (pct << 24); }
     void SetGames(int games) { record = (record & 0xff000000) + (games & 0xffffff); }
     void SetRank(int rank) { flags = (flags & 0x1c) + (rank & 3); }
@@ -1034,11 +1028,11 @@ void EndSession(void)
    leaves the screen it ends the session (event 6); when the screen is done it takes the race
    settings, the random seeds, the course records and the player's car for the race and moves
    on (event 4).
-   Remaining difference: 1101 of 1613 words differ (6428 bytes against 6452), most of them
+   Remaining difference: 1127 of 1613 words differ (6428 bytes against 6452), most of them
    moved by 8 bytes; the frame and the instructions of nearly every block agree. What is left
-   is register choice: in the car preview retail keeps the car row's address in s8 (here it
-   is made again from sp), and in the second racer loop of state 12 retail keeps the session's
-   racers in s8, where this build keeps the 0xffffff mask in s5. */
+   is register choice in the car preview: retail keeps the car row's address in s8 and makes the
+   sequence's address again (+8ec); here the sequence's upper half stays in s0 and the row's
+   address is made again from sp, and the saved registers after it are permuted. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();
@@ -1102,7 +1096,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             int n = 0;
             for (int i = 0; i < 2; i++) {
                 g_racers[i] = racers[i];
-                if (racers[i].present) {
+                if (racers[i].IsPresent()) {
                     sprintf(g_racerNames[n], "%s", racers[i].name);
                     g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
                     g_racerColours[n] = racers[i].color;
@@ -1122,7 +1116,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             int n = 0;
             for (int i = 0; i < 2; i++) {
                 g_racers[i] = racers[i];
-                if (racers[i].present) {
+                if (racers[i].IsPresent()) {
                     sprintf(g_racerNames[n], "%s", racers[i].name);
                     g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
                     g_racerColours[n] = racers[i].color;
@@ -1153,7 +1147,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             int n = 0;
             for (int i = 0; i < 2; i++) {
                 g_racers[i] = racers[i];
-                if (racers[i].present) {
+                if (racers[i].IsPresent()) {
                     sprintf(g_racerNames[n], "%s", racers[i].name);
                     g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
                     g_racerColours[n] = racers[i].color;
@@ -1175,7 +1169,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
             int n = 0;
             for (int i = 0; i < 2; i++) {
                 g_racers[i] = racers[i];
-                if (racers[i].present) {
+                if (racers[i].IsPresent()) {
                     sprintf(g_racerNames[n], "%s", racers[i].name);
                     g_racerGroups[n] = (racers[i].flags & 0x1c) >> 2;
                     g_racerColours[n] = racers[i].color;
@@ -1738,10 +1732,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState19Idle()
    Otherwise, once the screen has an answer: leaving with 3 or 0 and 2 ends the session and
    goes back to the menu (event 10), 4 enters the race (event 12) and 1 restarts the session as
    host when it is not running.
-   Remaining difference: 38 of 398 words, the size agrees. Registers only: the searched car
-   number takes s2 here and this s3 (retail this s2, the car number s3, so the session's
-   address moves from s3 to s4); and the queue's tail is loaded one instruction early in
-   answer 3. */
+   Remaining difference: 2 of 398 words, the size agrees: in answer 3 the queue's tail is loaded
+   one instruction before the constant 10, in retail after it (+418). */
 void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
 {
     if (g_netSession.mode == 1) {
@@ -1754,7 +1746,9 @@ void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
         }
     } else {
         signed char team = g_screenManager.screen->Team();
-        if (g_netSession.info.SetTeam(team)) {
+        NetInfo *info = &g_netSession.info;
+        if (info->team != team) {
+            info->team = team;
             _ZN11CNetSession21AnnounceSessionStatusEv(&g_netSession);
             this->team = team;
         }

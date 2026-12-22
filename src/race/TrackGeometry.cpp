@@ -847,8 +847,10 @@ static inline const Vec2 *SegmentEnd(const Segment *s, int i)
    vertex counter (s0), as does the flag loop inside stage 3. turn.a heads the chain that clears
    slip: retail reads it back for the four stores.
    Not known: retail leaves two angle slots unused (sp+2128, sp+2132) between the first outline
-   loop and the second flag loop, so the later angles lie 8 bytes lower here. The pair (s8 in retail),
-   next (s2), xMax and yMax (f24, f20) are in other registers here. */
+   loop and the second flag loop, so the later angles lie 8 bytes lower here. An angle gets its slot
+   when its address is taken, so two more turns stood there and were dropped later as never reached;
+   nothing of them is left in retail's code. The pair (s8 in retail), next (s2), xMax and yMax (f24,
+   f20) are in other registers here. */
 extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push, Vec4 *slide,
                                     float *contactAngle, float *speed, Vec4 *edgeDir, float toAngle,
                                     float fromAngle, Vec4 *end0, Vec4 *end1)

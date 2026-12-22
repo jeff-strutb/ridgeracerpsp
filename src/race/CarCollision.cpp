@@ -6,13 +6,13 @@
    hit flag at +1952. */
 
 extern "C" {
-void WrapAngleSplitTurn(void *a);
+void *WrapAngleSplitTurn(void *a);
 void RotatePair(int angle, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
 float Atan2Poly(float z, float x);
 float TanPoly(float a);
 float Vec3LengthInl(const void *v);
 void *Vec3AddInl(void *d, const void *a, const void *b);
-void *Vec3SubInl(void *d, const void *a, const void *b);
+void Vec3SubInl(void *d, const void *a, const void *b);
 void *Vec3AddSelf(void *d, const void *b);
 void *Vec3SubSelf(void *d, const void *b);
 void *Vec3ScaleSelf(void *d, float s);
@@ -45,6 +45,15 @@ struct Vec4 {
     }
 };
 
+/* The same through a float pointer, as the vector functions above take theirs. */
+static inline void SetFlat(float *v, float x, float z)
+{
+    v[0] = x;
+    v[2] = z;
+    v[3] = 1.0f;
+    v[1] = 0.0f;
+}
+
 /* An angle by which a pair is turned: handed on by value, and brought into range where it is used. */
 struct HitAngle {
     float a;
@@ -72,7 +81,11 @@ struct V2 {
         x = px;
         z = pz;
     }
-    void Turn(HitAngle by) { TurnPair(by, x, z); }
+    void Turn(HitAngle by)
+    {
+        by.Wrap();
+        RotatePair(*(int *)&by, &x, &z);
+    }
 };
 
 static inline V2 Difference(const V2 &a, const V2 &b)
@@ -154,27 +167,29 @@ struct CarModel {
 };
 
 struct Car {
-    char pad0[76];
+    int pad0[19];
     int active;
-    unsigned char m80;      /* bit 0: the hit model is the one at +0 of the model */
-    char pad81[47];
+    unsigned int flags : 8; /* bit 0: the hit model is the one at +0 of the model */
+    unsigned int bits8 : 24;
+    int pad84[11];
     int hidden;
-    char pad132[12];
+    int pad132[3];
     Vec4 pos;
     Vec4 velocity;
-    char pad176[1920 - 176];
+    int pad176[436];
     Vec4 pushSum;
     Vec4 push;
     int carHit;
     int pad1956;
     float carHitAngle;
     float carHitDamage;
-    char pad1968[2136 - 1968];
+    int pad1968[42];
     float heading;
-    char pad2140[2752 - 2140];
+    int pad2140[153];
     CarModel *model;
 
-    bool HitFull() const { return !(m80 & 1); }
+    const Vec4 &Velocity() const { return velocity; }
+    bool HitFull() const { return !(flags & 1); }
 };
 
 /* @implements 0x0c66f4 us BuildCarOutline
@@ -224,9 +239,10 @@ extern "C" void BuildCarOutline(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
    HOW: comparisons read their operands in retail's order (this corner, then the next one); the
    edge boxes, cross products and sides are plane vectors on the stack, kept in registers over
    the two edge loops.
-   DIFFERS: same size, 1072 words, mostly places moved by the first differences: retail keeps the
-   element's offset and address apart in the two search loops (one register more), gives the
-   box corners other float registers, and orders the copies of the two velocities otherwise.
+   The corner loops share j1, lo, hi and the four edge and point differences (aX to bZ); the car's
+   record has no char member, or its flag byte would be loaded after the arguments are saved.
+   DIFFERS: same size, 4 of 1399 words, one register: the size of the depth in the first corner loop
+   (+136c to +1390) is in f0 in retail and in f1 here, as it is in the second loop on both sides.
    WAITS: no
    entry: a, b, mode (not used); exit: 1 on a hit, 0 otherwise */
 extern "C" int CollideCarPair(Car *a, Car *b, int mode)
@@ -237,7 +253,7 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     V2 u, v, e;
     Vec4 pa, pb, d;
     HitModel *ha, *hb;
-    short i, j;
+    short i, j, j1, lo, hi;
 
     if (a->HitFull() && b->HitFull()) {
         ha = &a->model->hit;
@@ -257,8 +273,8 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
         return 0;
     if (Length(d) < 1.0f) {
         pa.x += 10.0f;
-        pb.x += -10.0f;
         pa.z += 10.0f;
+        pb.x += -10.0f;
         pb.z += -10.0f;
         d = Vec4(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z, 1.0f);
     }
@@ -283,7 +299,7 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     for (i = 0; i < nA; i++) {
         short i1 = (i + 1) % nA;
         for (j = 0; j < nB; j++) {
-            short j1 = (j + 1) % nB;
+            j1 = (j + 1) % nB;
             float ex = ax[i] - ax[i1];
             float ez = az[i] - az[i1];
             side.x = ex * (bz[j] - az[i]) + ez * (ax[i] - bx[j]);
@@ -370,18 +386,17 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     }
     /* The deepest penetration: the contact point in each car's frame, and the way out. */
     V2 contactA, contactB, out;
-    float best;
+    float best, aX, aZ, bX, bZ;
     int bestA, bestB, edgeOfB;
     best = out.z = out.x = contactB.z = contactB.x = contactA.z = contactA.x = 0.0f;
-    bestA = bestB = -1;
+    bestB = bestA = -1;
     edgeOfB = 1;
     /* A's corners against B's edges. */
     for (i = 0; i < nA; i++) {
         for (j = 0; j < nB; j++) {
-            short j1 = (j + 1) % nB;
+            j1 = (j + 1) % nB;
             if (bz[j] < az[i] && bz[j1] < az[i])
                 continue;
-            short lo, hi;
             if (bx[j] > bx[j1]) {
                 lo = j1;
                 hi = j;
@@ -391,7 +406,11 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
             }
             if (bx[lo] > ax[i] || bx[hi] < ax[i])
                 continue;
-            prod.x = (bx[hi] - bx[lo]) * (az[i] - bz[lo]) - (bz[hi] - bz[lo]) * (ax[i] - bx[lo]);
+            bX = bx[hi] - bx[lo];
+            aX = ax[i] - bx[lo];
+            bZ = bz[hi] - bz[lo];
+            aZ = az[i] - bz[lo];
+            prod.x = bX * aZ - bZ * aX;
             if (prod.x > 0.0f)
                 continue;
             float depth;
@@ -429,10 +448,9 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     /* B's corners against A's edges. */
     for (i = 0; i < nB; i++) {
         for (j = 0; j < nA; j++) {
-            short j1 = (j + 1) % nA;
+            j1 = (j + 1) % nA;
             if (az[j] > bz[i] && az[j1] > bz[i])
                 continue;
-            short lo, hi;
             if (ax[j] > ax[j1]) {
                 lo = j1;
                 hi = j;
@@ -442,7 +460,11 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
             }
             if (ax[lo] > bx[i] || ax[hi] < bx[i])
                 continue;
-            prod.x = (ax[hi] - ax[lo]) * (bz[i] - az[lo]) - (az[hi] - az[lo]) * (bx[i] - ax[lo]);
+            aX = ax[hi] - ax[lo];
+            bX = bx[i] - ax[lo];
+            aZ = az[hi] - az[lo];
+            bZ = bz[i] - az[lo];
+            prod.x = aX * bZ - aZ * bX;
             if (prod.x < 0.0f)
                 continue;
             float depth;
@@ -472,8 +494,8 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
                 bestA = j;
                 bestB = i;
                 edgeOfB = 0;
-                contactA = u;
                 contactB = v;
+                contactA = u;
                 out = e;
             }
         }
@@ -486,14 +508,13 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
         out += WithLength(out, 1.0f) * 10.0f;
     }
     if (ha->radius + hb->radius < Length(out)) {
-        out.x = ax[bestA];
-        out.z = az[bestA];
+        out.Set(ax[bestA], az[bestA]);
         out = WithLength(out, 1.0f);
         out *= ha->radius + hb->radius;
     }
     /* The faster car takes the larger share. */
-    Vec4 ca = a->velocity;
-    Vec4 cb = b->velocity;
+    Vec4 ca = a->Velocity();
+    Vec4 cb = b->Velocity();
     Vec4 dc;
     Vec3SubInl(&dc, &cb, &ca);
     float la = Vec3LengthInl(&ca);
@@ -514,8 +535,8 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     float held = ratio < 1.0f ? ratio : 1.0f;
     held = -1.0f < held ? held : -1.0f;
     ratio = held * 0.5 + 0.5;
-    a->push.SetFlat(out.x, out.z);
-    b->push.SetFlat(-out.x, -out.z);
+    SetFlat(&a->push.x, out.x, out.z);
+    SetFlat(&b->push.x, -out.x, -out.z);
     Vec3ScaleSelf(&a->push, ratio);
     Vec3ScaleSelf(&b->push, 1.0f - ratio);
     /* The part of the difference that runs across the hit edge. */
@@ -533,11 +554,12 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
         e.Turn(AngleOf(-yawA));
     }
     float edge = Atan2Poly(e.z, e.x);
+    float back = -edge;
     Vec4 across;
     across.SetFlat(dc.x, dc.z);
     TurnPair(AngleOf(edge), across.z, across.x);
     across.x = 0.0f;
-    TurnPair(AngleOf(-edge), across.z, across.x);
+    TurnPair(AngleOf(back), across.z, across.x);
     Vec3AddSelf(&a->pushSum, &across);
     Vec3SubSelf(&b->pushSum, &across);
     a->carHitAngle = -Atan2Poly(contactA.x, -contactA.z);
