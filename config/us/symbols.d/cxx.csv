@@ -3,3 +3,5 @@ addr,name,evidence
 0x09299c,_Z18MenuVoiceCloseStubv,MenuVoiceCloseStub as the sources that declare it as a C++ function call it
 0x092d10,_Z18RaceVoiceCloseStubv,RaceVoiceCloseStub as the sources that declare it as a C++ function call it
 0x07183c,_Z17MainMenuConstructPv,MainMenuConstruct as the sources that declare it as a C++ function call it
+0x1186c8,_Z9GuTexModeiiii,GuTexMode as the sources that declare it as a C++ function call it
+0x118948,_Z10GuTexImageiiiij,GuTexImage as the sources that declare it as a C++ function call it

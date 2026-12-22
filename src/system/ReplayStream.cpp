@@ -156,7 +156,7 @@ Node *f_15bfe4(Owner *o, int id);
 int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
 }
 
-/* @draft 0x161df8 us f_161df8
+/* @draft 0x161df8 us ReplayAttach
    WHAT IT DOES: attaches the replayer to its owner: remembers the owner and, when the owner
    uses a target, takes the owner's target and adds a reference to it.
    HOW: stores the owner, reads bit 0 of the owner's info flags, copies the owner's target
@@ -165,7 +165,7 @@ int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
    entry: a0 = replayer, a1 = owner; exit: replayer's owner and target set
    Remaining difference: 7 words, registers only: retail has self in a3 for the first store and
    the target in v1, here a0 and a2. */
-extern "C" void f_161df8(Replay *self, Owner *owner)
+extern "C" void ReplayAttach(Replay *self, Owner *owner)
 {
     Target *t;
 
@@ -416,7 +416,7 @@ extern "C" void ReplayOpGotoLabel(Replay *self)
         MovieControllerGotoLabel(self->handler, &v);
 }
 
-/* @implements 0x16237c us f_16237c
+/* @implements 0x16237c us ReplayOpSetTarget
    WHAT IT DOES: follows a path of node ids: a count byte, then that many 32 bit ids. Id -2
    goes to the parent node, id -1 to the owner's root node, any other id to the child with
    that id (found, or made by the owner). After the path the target (slot 13 when the current
@@ -425,7 +425,7 @@ extern "C" void ReplayOpGotoLabel(Replay *self)
    seed when the current node was lost, then calls the target.
    WAITS: no
    entry: a0 = replayer; exit: handler = the node reached */
-extern "C" void f_16237c(Replay *self)
+extern "C" void ReplayOpSetTarget(Replay *self)
 {
     unsigned char count = *self->cursor++;
     if (count == 0) {
@@ -469,12 +469,12 @@ extern "C" void ReplayOpSetTargetByName(Replay *self)
         self->handler = h;
 }
 
-/* @implements 0x162870 us f_162870
+/* @implements 0x162870 us ReplayOpGetTime
    WHAT IT DOES: tells the target (slot 21) the owner's value scaled to 1000 ths:
    owner->m4 * 1000 / owner->m260, as an integer.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_162870(Replay *self)
+extern "C" void ReplayOpGetTime(Replay *self)
 {
     self->target->s21((int)(self->owner->m4 * 1000.0f / self->owner->m260));
 }
@@ -662,7 +662,7 @@ extern "C" void ReplayOpBeginWith(Replay *self)
     self->handler = (Node *)self->target->s12();
 }
 
-/* @draft 0x163240 us f_163240
+/* @draft 0x163240 us ReplayOpDefineFunction
    WHAT IT DOES: reads a 32 bit value and a 16 bit count, then skips count 32 bit words:
    hands the target (slot 62) the offset just past the words (plus 2), the value and the
    count, and then skips the 16 bit length that follows.
@@ -670,7 +670,7 @@ extern "C" void ReplayOpBeginWith(Replay *self)
    entry: a0 = replayer
    Remaining difference: retail loads the vtable after the old cursor's address and copies the
    count to a3 just before the call; here both are earlier. */
-extern "C" void f_163240(Replay *self)
+extern "C" void ReplayOpDefineFunction(Replay *self)
 {
     int a = ReadReplayInt(&self->cursor);
     int n = ReadReplayShort(&self->cursor);
@@ -690,23 +690,23 @@ extern "C" void ReplayOpSetRange(Replay *self)
     MovieSetRange(self->owner, v, self->seed);
 }
 
-/* @implements 0x1633b8 us f_1633b8
+/* @implements 0x1633b8 us ReplayOpMovieCallFunction
    WHAT IT DOES: reads a 32 bit value and calls f_15c104 with the owner, the value, the
    handler and the provider.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1633b8(Replay *self)
+extern "C" void ReplayOpMovieCallFunction(Replay *self)
 {
     int v = ReadReplayInt(&self->cursor);
     f_15c104(self->owner, v, self->handler, self->provider);
 }
 
-/* @implements 0x1633f4 us f_1633f4
+/* @implements 0x1633f4 us ReplayOpMovieActionData
    WHAT IT DOES: reads a 32 bit length, skips that many bytes and calls f_15c13c with the
    owner, the start of the skipped bytes, the handler and the provider.
    WAITS: no
    entry: a0 = replayer */
-extern "C" void f_1633f4(Replay *self)
+extern "C" void ReplayOpMovieActionData(Replay *self)
 {
     int n = ReadReplayInt(&self->cursor);
     unsigned char *p = self->cursor;

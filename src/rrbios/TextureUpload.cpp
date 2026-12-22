@@ -53,18 +53,6 @@ void f_118afc(int num, unsigned int addr);
 extern signed char D_1d1a08[];
 extern signed char D_1d1a10[];
 
-/* The smallest power of two at least n (n up to 512). */
-static inline int Pow2(int n)
-{
-    int k;
-    for (k = 256; k > 0; k >>= 1)
-        if (k & (n - 1)) {
-            k <<= 1;
-            break;
-        }
-    return k;
-}
-
 /* @implements 0x024aec us _Z16CallTextureListsPN6RRBios14TextureManager5CInfoE
    WHAT IT DOES: Has the GE run a loaded texture's palette load list and select list. */
 void CallTextureLists(CInfo *info)
@@ -77,13 +65,10 @@ void CallTextureLists(CInfo *info)
         GuCallList(q);
 }
 
-/* @draft 0x024b34 us _Z15SendFileTextureP9TexHeader
+/* @implements 0x024b34 us _Z15SendFileTextureP9TexHeader
    WHAT IT DOES: Sets the GE up for a texture straight from a texture file: palette mode and
    load if it has one, then the texture mode and the address, size and buffer width of every
-   mipmap level.
-   Remaining: only the three temporaries of the mipmap step (v1, t0, a3) and the w - 1 temporary come out in other registers.
-   Local-alloc in the loop block: retail gives (w+n-1) and its quotient v1, (ht+7) a3, the bw
-   temporary t0; here the bw temporary takes v1 first. Pow2() for tw/th: 45 words (worse). */
+   mipmap level. */
 void SendFileTexture(TexHeader *h)
 {
     if (h->clutOfs) {
@@ -114,7 +99,8 @@ void SendFileTexture(TexHeader *h)
     f_118948(0, tw, th, bw, img);
     int lv;
     for (lv = 0; lv < levels;) {
-        bw = ((bw >> 1) + n - 1) / n * n;
+        bw >>= 1;
+        bw = (bw + n - 1) / n * n;
         a += (w + n - 1) / n * ((ht + 7) / 8) * 128;
         lv++;
         tw >>= 1;
@@ -131,7 +117,9 @@ void SendFileTexture(TexHeader *h)
    texture area's fill point; its pixels, every mipmap level, follow at the texture area's fill
    point, which then moves past them. The header's palette and pixel addresses are pointed at
    the copies. Stops when the area has no room left.
-   Remaining: retail keeps the null test of the palette destination (s4 starts at 0); here jump threading removes it, and the texture part differs in registers. */
+   Remaining: 117 words, 4 bytes too long: here the palette's new address is read again after the
+   first store, retail keeps it in v1; and retail keeps w + n in a0 from before the two size loops,
+   here it is added again after them. */
 int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end)
 {
     if (h->clutOfs) {
@@ -145,16 +133,16 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
                 if (!((unsigned int)sceGeEdramGetAddr() + 0x883c0 < e)) {
                     dst = clutPos;
                     shared = 1;
-                    goto copy;
                 }
             }
         }
-        e = *pos + size;
-        if (!(end < e))
-            dst = pos;
+        if (!dst) {
+            e = *pos + size;
+            if (!(end < e))
+                dst = pos;
+        }
         if (!dst)
             return 0;
-    copy:
         memcpy((void *)*dst, (void *)h->clutOfs, size);
         if (h->clut == h->clutOfs)
             h->clut = *dst;
@@ -164,26 +152,38 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
         else
             *dst = h->clutOfs + size;
     }
-    unsigned int src = h->image;
-    if (!src)
+    unsigned int img = h->image;
+    if (!img)
         return 0;
     int n = D_1d1a10[h->format];
     int w = h->width;
     int levels = h->levels;
     int ht = h->height;
-    Pow2(w);
-    Pow2(ht);
+    int bw = (w + n - 1) / n * n;
+    unsigned int src = img;
+    int tw, th;
+    for (tw = 256; tw > 0; tw >>= 1)
+        if (tw & (w - 1)) {
+            tw <<= 1;
+            break;
+        }
+    for (th = 256; th > 0; th >>= 1)
+        if (th & (ht - 1)) {
+            th <<= 1;
+            break;
+        }
     unsigned int size = (w + n - 1) / n * ((ht + 7) / 8) * 128;
     unsigned int d = *pos;
     unsigned int e = d + size;
     if (end < e)
         return 0;
-    memcpy((void *)d, (void *)src, size);
-    d = e;
+    memcpy((void *)d, (void *)img, size);
+    d += size;
     int lv;
     for (lv = 0; lv < levels;) {
         w >>= 1;
         ht >>= 1;
+        bw >>= 1;
         src += size;
         lv++;
         size = (w + n - 1) / n * ((ht + 7) / 8) * 128;
@@ -191,7 +191,7 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
         if (end < e)
             return 0;
         memcpy((void *)d, (void *)src, size);
-        d = e;
+        d += size;
     }
     h->image = *pos;
     *pos = d;

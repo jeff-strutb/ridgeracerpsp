@@ -17,18 +17,18 @@ struct Mat34 { float m[3][4]; };
 
 extern "C" {
 
-/* @implements 0x09ee58 us f_09ee58
+/* @implements 0x09ee58 us MulMat33EmptyHook
    WHAT IT DOES: Empty function; returns immediately. */
-void f_09ee58() {}
-/* @implements 0x09ee60 us f_09ee60
+void MulMat33EmptyHook() {}
+/* @implements 0x09ee60 us MulMat33EmptyHook2
    WHAT IT DOES: Empty function; returns immediately. */
-void f_09ee60() {}
-/* @implements 0x09f148 us f_09f148
+void MulMat33EmptyHook2() {}
+/* @implements 0x09f148 us MulMat34EmptyHook
    WHAT IT DOES: Empty function; returns immediately. */
-void f_09f148() {}
-/* @implements 0x09f150 us f_09f150
+void MulMat34EmptyHook() {}
+/* @implements 0x09f150 us MulMat34EmptyHook2
    WHAT IT DOES: Empty function; returns immediately. */
-void f_09f150() {}
+void MulMat34EmptyHook2() {}
 
 Mat34 Mat34SetInverse(const Mat34 *a) __asm__("_ZN5Mat3410SetInverseERKS_");
 Mat44 Mat43pInverse(const Mat44 *a);

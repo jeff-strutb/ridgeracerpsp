@@ -13,14 +13,14 @@ struct PadData {
     int stickY;
 };
 extern PadData g_padReader;
-extern signed char D_240bf0;
+extern signed char g_controllerOpenValue;
 
 /* Whether a button was pressed this frame. */
 inline bool Pressed(int m)
 {
     return g_padReader.pressed & m;
 }
-extern char D_240bf4[2];
+extern char g_controllerOpenBytes[2];
 extern signed char g_portTable[];
 
 namespace Controller {
@@ -68,8 +68,8 @@ void CController::Open(int p, unsigned char d, unsigned char r)
 {
     port = p;
     g_portTable[port] = p;
-    D_240bf4[0] = 0;
-    D_240bf4[1] = 0;
+    g_controllerOpenBytes[0] = 0;
+    g_controllerOpenBytes[1] = 0;
     rate = r;
     hold = 0;
     last = 0;
@@ -81,7 +81,7 @@ void CController::Open(int p, unsigned char d, unsigned char r)
         timer[i] = delay;
     }
     mode = 3;
-    D_240bf0 = -1;
+    g_controllerOpenValue = -1;
     m100 = 1;
 }
 
@@ -123,9 +123,9 @@ int CrossPressed()
     return 0;
 }
 
-/* @implements 0x041e40 us f_041e40
+/* @implements 0x041e40 us ControllerReturnZero
    WHAT IT DOES: always 0. */
-int f_041e40()
+int ControllerReturnZero()
 {
     return 0;
 }
@@ -258,9 +258,9 @@ void CController::ReadPad()
     repeat |= trig;
 }
 
-/* @implements 0x042438 us f_042438
+/* @implements 0x042438 us ControllerReturnOne
    WHAT IT DOES: always 1. */
-int f_042438()
+int ControllerReturnOne()
 {
     return 1;
 }

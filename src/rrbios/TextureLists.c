@@ -91,18 +91,16 @@ void FreeTextureIds(void)
     g_areaTextureCount = 0;
 }
 
-/* @draft 0x02452c us AddAreaTexture
+/* @implements 0x02452c us AddAreaTexture
    WHAT IT DOES: Records a texture id at the end of an area's part of the id array, moving the
    later areas up by one. Returns 0 if there is no array, the area is out of range or the array
-   is full.
-   Remaining difference: 23 words, size equal, registers only: retail has the high halves in s4
-   and s5, the id in s3 and the end position in a2; here s5, s3, s4 and s0. */
+   is full. */
 int AddAreaTexture(unsigned int area, int id)
 {
-    struct Slot *p = g_areaTextures;
     struct Group *g;
-    int pos, next;
-    if (!p)
+    struct Slot *e;
+    int pos, next, n;
+    if (!g_areaTextures)
         return 0;
     if (area >= 3)
         return 0;
@@ -111,9 +109,11 @@ int AddAreaTexture(unsigned int area, int id)
     g = &g_textureAreas[area];
     pos = g->start + g->num;
     next = pos + 1;
-    memmove(&p[next], &p[pos], (g_areaTextureCount - pos) * 8);
-    g_areaTextures[pos].area = area;
-    g_areaTextures[pos].id = id;
+    n = g_areaTextureCount - pos;
+    memmove(&g_areaTextures[next], &g_areaTextures[pos], n * 8);
+    e = &g_areaTextures[pos];
+    e->area = area;
+    e->id = id;
     g_areaTextureCount++;
     g->num++;
     g++;
@@ -124,11 +124,9 @@ int AddAreaTexture(unsigned int area, int id)
     return 1;
 }
 
-/* @draft 0x02463c us RemoveAreaTexture
+/* @implements 0x02463c us RemoveAreaTexture
    WHAT IT DOES: Removes a texture id from an area's part of the id array, moving the later
-   areas down by one.
-   Remaining difference: 6 words, registers at the memmove: retail has the count in v1 and the
-   array in a0, here a2 and v1. */
+   areas down by one. */
 void RemoveAreaTexture(unsigned int area, int id)
 {
     struct Group *g;
@@ -155,8 +153,9 @@ void RemoveAreaTexture(unsigned int area, int id)
     if (n == 0)
         return;
     next = i++;
-    e = &g_areaTextures[next];
-    memmove(e, &g_areaTextures[i], (g_areaTextureCount - i) * 8);
+    n = g_areaTextureCount - i;
+    n *= sizeof(struct Slot);
+    memmove(&g_areaTextures[next], &g_areaTextures[i], n);
     g->num--;
     g_areaTextureCount--;
     g++;
@@ -166,16 +165,13 @@ void RemoveAreaTexture(unsigned int area, int id)
     }
 }
 
-/* @draft 0x024754 us ClearAreaTextures
-   WHAT IT DOES: Removes every id of an area from the id array, moving the later areas down.
-   Remaining difference: 12 words, registers only: retail keeps the total in t0 and the area
-   count in a2, here a2 and a1. */
+/* @implements 0x024754 us ClearAreaTextures
+   WHAT IT DOES: Removes every id of an area from the id array, moving the later areas down. */
 void ClearAreaTextures(unsigned int area)
 {
-    struct Slot *p = g_areaTextures;
     struct Group *g;
     unsigned int end, n;
-    if (!p)
+    if (!g_areaTextures)
         return;
     if (area >= 3)
         return;
@@ -186,7 +182,8 @@ void ClearAreaTextures(unsigned int area)
     if (n == 0)
         return;
     end = g->start + n;
-    memmove(&p[g->start], &p[end], (g_areaTextureCount - end) * 8);
+    n = g_areaTextureCount - end;
+    memmove(&g_areaTextures[g->start], &g_areaTextures[end], n * 8);
     n = g->num;
     g_areaTextureCount -= n;
     g->num = 0;
@@ -213,7 +210,8 @@ void ClearAllAreas(void)
 
 /* @draft 0x02486c us GetAreaTexture
    WHAT IT DOES: Returns the id of texture i of an area, or -1.
-   Remaining: retail keeps the result in v1 (li v1,-1 in each slot) and the array in a2. */
+   Remaining: 16 words, registers: retail sets -1 in v1 twice (once for the first two tests,
+   once for the last two) and keeps the array in a2; tests joined with || come out 8 bytes longer. */
 int GetAreaTexture(unsigned int area, unsigned int i)
 {
     struct Slot *p = g_areaTextures;
@@ -293,8 +291,9 @@ void RelocateTextureHeader(struct H024 *h)
 /* @draft 0x0249a0 us WriteTextureSelect
    WHAT IT DOES: Writes into a display list the GE calls of a texture's palette load list and
    select list (base, then call, for each one it has). Returns the new end of the list.
-   Remaining: retail rematerialises 0x10000000 and 0x0a000000 per block (only the 0xffffff mask is shared); here both stay in registers. nmQ: an inline put(p, a) helper called twice gives retail's
-   `move t0,a0` copy of info but still shares the constants and copies p (34 words), reverted. */
+   Remaining: 32 words and the size: retail loads 0x10000000 and 0x0a000000 anew for each list and
+   shares only the 0xffffff mask, which an inline helper called twice also gives; but a helper that
+   returns p copies it, and one that takes &p comes out 12 bytes short. */
 unsigned int *WriteTextureSelect(struct CInfo *info, unsigned int *p)
 {
     int a = info->clutCall;
@@ -322,34 +321,26 @@ void ForgetLastTexture(void)
     g_lastTextureList = 0;
 }
 
+/* Writes the GE base and call commands for a list unless it is the last one written. */
+static inline void PutNewListCall(unsigned int **p, int a, int *last)
+{
+    if (a) {
+        if (*last != a) {
+            *last = a;
+            *(*p)++ = ((a >> 24) & 0xf) << 16 | 0x10000000;
+            *(*p)++ = (a & 0xffffff) | 0x0a000000;
+        }
+    }
+}
+
 /* @draft 0x024a3c us WriteTextureSelectCached
    WHAT IT DOES: Like WriteTextureSelect, but skips the palette or select list call when it is the one
    selected last. Returns the new end of the list.
-   Remaining: same constant sharing difference as WriteTextureSelect, and the cache compare is scheduled earlier in retail.
-   nmQ: here sched1's interblock pass speculates the base/call arithmetic above `beqz a`
-   (retail computes it after the test, constants per block). -fno-sched-interblock for the
-   file gives retail's size (176) but still 43 words and loses three EXACT; not the answer. */
+   Remaining: 34 words, size equal, registers: retail has the list in a2 and p in a3, here they
+   are swapped, and p is copied before the first test instead of in its slot. */
 unsigned int *WriteTextureSelectCached(struct CInfo *info, unsigned int *p)
 {
-    int a = info->clutCall;
-    if (a) {
-        unsigned int base = ((a >> 24) & 0xf) << 16 | 0x10000000;
-        unsigned int call = (a & 0xffffff) | 0x0a000000;
-        if (g_lastPaletteList != a) {
-            g_lastPaletteList = a;
-            *p++ = base;
-            *p++ = call;
-        }
-    }
-    a = info->texList;
-    if (a) {
-        unsigned int base = ((a >> 24) & 0xf) << 16 | 0x10000000;
-        unsigned int call = (a & 0xffffff) | 0x0a000000;
-        if (g_lastTextureList != a) {
-            g_lastTextureList = a;
-            *p++ = base;
-            *p++ = call;
-        }
-    }
+    PutNewListCall(&p, info->clutCall, &g_lastPaletteList);
+    PutNewListCall(&p, info->texList, &g_lastTextureList);
     return p;
 }

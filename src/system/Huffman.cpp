@@ -39,7 +39,7 @@ public:
     virtual ~CHuffman();
     void BuildSymbolTable();
     Code Encode(unsigned char run, unsigned char sym);
-    void f_044120();
+    void HuffmanEmptyHook();
     int Decode(Code *c);
 };
 }
@@ -129,7 +129,7 @@ public:
     void CloseChannel(int ch);
     void RewindChannel(int ch);
     int CheckFreeBlocks();
-    void f_044d98();
+    void CodecEmptyHook();
     __attribute__((noinline)) int EncodeByte(int ch, unsigned char v)
     {
         Chan *c = &chan[ch];
@@ -247,9 +247,9 @@ Code CHuffman::Encode(unsigned char run, unsigned char sym)
     return g_huffmanCodes[s];
 }
 
-/* @implements 0x044120 us f_044120
+/* @implements 0x044120 us HuffmanEmptyHook
    WHAT IT DOES: Nothing. */
-void CHuffman::f_044120() {}
+void CHuffman::HuffmanEmptyHook() {}
 
 /* @implements 0x044128 us _ZN2Is8CHuffman6DecodeEP4Code
    WHAT IT DOES: Decodes the code at the top of c->bits: stores the byte in bits (and 0 in len)
@@ -350,7 +350,8 @@ void CCodec::PutBits(int ch, int bits, int n)
    WHAT IT DOES: Writes a left-aligned code of c.len bits to channel ch, a byte at a time.
    Remaining difference: 200 bytes against 188. Retail clamps with min to an 8 loaded inside
    the loop and keeps the byte pointer from sp+16 plus the count; here the clamp is a compare
-   and the pointer is counted back. */
+   and the pointer is counted back. An inline Min(n, 8) gives the min and the pointer, but the 8
+   moves out of the loop into a saved register (196 bytes). */
 void CCodec::PutCode(int ch, Code c)
 {
     Word w;
@@ -667,9 +668,9 @@ int CCodec::CheckFreeBlocks()
     return 0;
 }
 
-/* @implements 0x044d98 us f_044d98
+/* @implements 0x044d98 us CodecEmptyHook
    WHAT IT DOES: Nothing. */
-void CCodec::f_044d98() {}
+void CCodec::CodecEmptyHook() {}
 
 /* @implements 0x044da0 us __static_initialization_and_destruction_0
    WHAT IT DOES: Makes (and at exit destroys) the library object below.
@@ -677,7 +678,7 @@ void CCodec::f_044d98() {}
    WHAT IT DOES: Static construction of this object file.
    @implements 0x044e3c us _GLOBAL__D
    WHAT IT DOES: Static destruction of this object file. */
-CLibObject D_240ffc;
+CLibObject g_huffmanIosInit;
 
 /* The channel coding methods, inline and emitted out of line after the static
    initialisation.

@@ -35,6 +35,8 @@ struct Mat44 {
     Mat44 &SetIdentity();
     Mat44 &Invert();
     float Determinant() const;
+    float &At(int r, int c) { return m[0][r * 4 + c]; }
+    float At(int r, int c) const { return m[0][r * 4 + c]; }
     Mat44 &SetProduct(const Mat44 &a, const Mat44 &b);
 };
 
@@ -95,6 +97,7 @@ Mat44 &Mat44::SetIdentity()
    (no pivot search) and returns it.
    The pivot index is r + k from two counters (k, and r = 4k stepped by 4): a sum of two bivs is
    no giv, so it is recomputed each use as retail does (same size now).
+   One index k * 4 + k in place of the two counters is stepped as a pointer and is 16 bytes short.
    Remaining difference: 19 words: retail also addresses column k through r (addu t4,a0; move
    t5,t4) where this source computes k << 2 separately. */
 Mat44 &Mat44::Invert()
@@ -150,22 +153,18 @@ float Mat44::Determinant() const
     return d;
 }
 
-/* @draft 0x09bb28 us _ZN5Mat4410SetProductERKS_S1_
+/* @implements 0x09bb28 us _ZN5Mat4410SetProductERKS_S1_
    WHAT IT DOES: Sets the matrix to the product b * a (row-major, column vectors) and returns
    it, one column per pass.
-   Remaining difference: retail keeps a's row addresses as separate counters 16, 32, 48 (+4
-   per pass) added to a's base; this source steps one pointer into a (flat indexing tried).
-   Loop dump: here the i << 2 givs are rejected ("giv ... not worth while, 0 vs 70": benefit 4
-   minus the add cost 4), so nothing is strength-reduced; retail's givs must carry more benefit
-   (an index computed in more insns). a.m[0][i + 4], a float* p[i + 4] and int j1 = i + 4
-   locals all fold back to the same code. */
+   HOW: every element goes through the flat accessor At(row, column), so the column index is
+   shared by the two matrices and the rows of a keep their own counters. */
 Mat44 &Mat44::SetProduct(const Mat44 &a, const Mat44 &b)
 {
     for (int i = 0; i < 4; i++) {
-        m[0][i] = a.m[0][i] * b.m[0][0] + a.m[1][i] * b.m[0][1] + a.m[2][i] * b.m[0][2] + a.m[3][i] * b.m[0][3];
-        m[1][i] = a.m[0][i] * b.m[1][0] + a.m[1][i] * b.m[1][1] + a.m[2][i] * b.m[1][2] + a.m[3][i] * b.m[1][3];
-        m[2][i] = a.m[0][i] * b.m[2][0] + a.m[1][i] * b.m[2][1] + a.m[2][i] * b.m[2][2] + a.m[3][i] * b.m[2][3];
-        m[3][i] = a.m[0][i] * b.m[3][0] + a.m[1][i] * b.m[3][1] + a.m[2][i] * b.m[3][2] + a.m[3][i] * b.m[3][3];
+        At(0, i) = a.At(0, i) * b.At(0, 0) + a.At(1, i) * b.At(0, 1) + a.At(2, i) * b.At(0, 2) + a.At(3, i) * b.At(0, 3);
+        At(1, i) = a.At(0, i) * b.At(1, 0) + a.At(1, i) * b.At(1, 1) + a.At(2, i) * b.At(1, 2) + a.At(3, i) * b.At(1, 3);
+        At(2, i) = a.At(0, i) * b.At(2, 0) + a.At(1, i) * b.At(2, 1) + a.At(2, i) * b.At(2, 2) + a.At(3, i) * b.At(2, 3);
+        At(3, i) = a.At(0, i) * b.At(3, 0) + a.At(1, i) * b.At(3, 1) + a.At(2, i) * b.At(3, 2) + a.At(3, i) * b.At(3, 3);
     }
     return *this;
 }

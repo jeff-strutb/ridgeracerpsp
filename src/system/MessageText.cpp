@@ -153,9 +153,9 @@ extern "C" int AttachMessageFile(CMessageText *m, MsgHdr *h)
     return 0;
 }
 
-/* @implements 0x07d878 us f_07d878
+/* @implements 0x07d878 us MessageTextDetach
    WHAT IT DOES: Detaches the message file. */
-extern "C" void f_07d878(CMessageText *m)
+extern "C" void MessageTextDetach(CMessageText *m)
 {
     m->hdr = 0;
 }

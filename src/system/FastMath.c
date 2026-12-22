@@ -32,12 +32,12 @@ Angle *WrapAngleSplitTurn(Angle *p)
     return p;
 }
 
-/* @draft 0x099c30 us f_099c30
+/* @draft 0x099c30 us SinTable
    WHAT IT DOES: Sine from the 64 step table: wraps the angle to a half turn and keeps the
    sign separately.
    Remaining difference: the wrap loop: retail keeps the loop value in f0 through a branch with
    a plain delay slot; here pi has f0 and the loop closes with a branch likely. */
-float f_099c30(float x)
+float SinTable(float x)
 {
     int neg = 0;
     int i;

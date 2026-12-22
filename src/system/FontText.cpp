@@ -496,8 +496,9 @@ extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, int align, 
    style and the pen advances by each one's scaled width; other characters are skipped.
    Alignment 2 ends the text at x and 3 centres it on x (using the measured width). Returns 0
    when the style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: x and the alignment swap s2 and s3 (15 words); the instructions are
-   the same. */
+   Remaining difference: x and the alignment swap s2 and s3 (15 words): the alignment must live two
+   instructions less, so in retail the zeros of the two early returns moved above their tests only
+   after registers were given out. The same holds for the three other drafts of this family. */
 extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, int align, const char *s, float r, float g,
                         float b, float a)
 {
