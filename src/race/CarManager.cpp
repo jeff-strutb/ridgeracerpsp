@@ -66,7 +66,7 @@ unsigned int *WriteStencilEnd(unsigned int *p);
 unsigned int *BeginLightTrails(unsigned int *p);
 unsigned int *EndLightTrails(unsigned int *p, const Mat *v);
 unsigned int *BeginFlarePass(View *v, unsigned int *p);
-unsigned int *f_01f9a0(unsigned int *p);
+unsigned int *EndFlarePass(unsigned int *p) __asm__("_Z12EndFlarePassv");
 unsigned int *DrawLightTrails(void *t, const Mat *m, signed char visible, unsigned int *p);
 void ApplyPalettes(void *res);
 void ResetLights(void *table);
@@ -90,9 +90,9 @@ struct f_0e69c8 {
 
 class CDispName : public f_0e69a0, public f_0e69c8 {
 public:
-    void f_0e69e4(const char *name);
-    void f_0e6b1c();
-    unsigned int *f_0e6b88(View *cam, Vec4 *pos, unsigned int *dl);
+    void Regist(const char *name);
+    void FreeSprites();
+    unsigned int *Render(View *cam, Vec4 *pos, unsigned int *dl) __asm__("_ZN9CDispName6RenderEP10CameraViewP4Vec4Pj");
     char data[24];
 };
 
@@ -153,7 +153,7 @@ int CCarManager::CarListAllocate(int count)
 void CCarManager::CarListFree()
 {
     for (int i = 0; i < n; i++)
-        entries[i].name.f_0e6b1c();
+        entries[i].name.FreeSprites();
     ReleaseNameFont();
     if (order) {
         delete[] order;
@@ -175,7 +175,7 @@ void CCarManager::CarListSet(int i, CarModel *car, int kind, const char *name)
     if (e && i < n) {
         e[i].kind = kind;
         e[i].car = car;
-        e[i].name.f_0e69e4(name);
+        e[i].name.Regist(name);
     }
 }
 
@@ -369,7 +369,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
             continue;
         dl = car->DrawHeadLightFlares(dl);
     }
-    return f_01f9a0(dl);
+    return EndFlarePass(dl);
 }
 
 /* @implements 0x0cb114 us CarManagerDrawSubScreenCars
@@ -430,7 +430,7 @@ unsigned int *CCarManager::CarManagerDrawNames(int flags, View *view, unsigned i
             continue;
         if (order[i]->car->hiddenBits)
             continue;
-        dl = order[i]->name.f_0e6b88(view, &order[i]->car->model.box, dl);
+        dl = order[i]->name.Render(view, &order[i]->car->model.box, dl);
     }
     return (unsigned int *)EndNames(dl);
 }

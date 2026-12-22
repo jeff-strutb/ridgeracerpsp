@@ -73,9 +73,9 @@ void CarEffectsNitroOff(CarFxMgr *m, int i);
 /* The race effects: smoke particles first, the car flame effects at +44. */
 class CRaceEffects {
 public:
-    Particle *f_031d90(int type, const Vec4 *pos, const Vec4 *vel);
-    int f_031dac(int car, int wheel, const Vec4 *pos, Dir dir, float a, float b);
-    void f_031dfc(int car, int wheel);
+    Particle *EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel);
+    int FeedSkidTrack(int car, int wheel, const Vec4 *pos, Dir dir, float a, float b) __asm__("_ZN12CRaceEffects13FeedSkidTrackEiiPKvS1_ff");
+    void EndSkidTrack(int car, int wheel);
 
     CParticles *Particles() { return (CParticles *)particles; }
     CarFxMgr *fx() { return (CarFxMgr *)carEffects; }
@@ -337,7 +337,7 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
                 goto idle;
             if (g_smokePuffDistance <= c->dist[i]) {
                 c->puff[i] = 0;
-                Particle *p = g_raceEffects.f_031d90(0, &c->wheel[i], &c->vel);
+                Particle *p = g_raceEffects.EmitExhaust(0, &c->wheel[i], &c->vel);
                 cwe01_Tint(&p->col.r, &g_smokeTint.r, tint);
                 if (c->puff[i])
                     p->a = 0x8f;
@@ -350,7 +350,7 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
                 goto idle;
             if (g_dustPuffDistance <= c->dustDist) {
                 c->puff[i] = 1;
-                Particle *p = g_raceEffects.f_031d90(0, &c->wheel[2 + c->dustWheel], &c->vel);
+                Particle *p = g_raceEffects.EmitExhaust(0, &c->wheel[2 + c->dustWheel], &c->vel);
                 cwe01_Tint(&p->col.r, &p->col.r, tint);
                 float f = (c->speed - 10.0f) / 200.0f;
                 if (f < 0.0f)
@@ -402,7 +402,7 @@ void SkidMarks(RaceCar *c, int idx, int all)
             s = s - g_skidMinSlide;
             s = s / span;
             s = s * 0.7f;
-            if (!g_raceEffects.f_031dac(idx, i, &c->wheel[i], cwe01_Heading(c), t->skidWidth[i], s)) {
+            if (!g_raceEffects.FeedSkidTrack(idx, i, &c->wheel[i], cwe01_Heading(c), t->skidWidth[i], s)) {
                 c->skid[i] = 0;
                 c->skidWait[i] = 255;
             } else {
@@ -410,7 +410,7 @@ void SkidMarks(RaceCar *c, int idx, int all)
             }
         } else {
             if (c->skid[i]) {
-                g_raceEffects.f_031dfc(idx, i);
+                g_raceEffects.EndSkidTrack(idx, i);
                 c->skidWait[i] = 255;
             }
             c->skid[i] = 0;

@@ -129,7 +129,7 @@ struct TVCar {
     char p0[12];
     float courseHeight;
     float pos;
-    float side;             /* metres across the course from its line */
+    float side;             /* place across the course */
     char p24[60];
     int lapsDone;
 };
@@ -1003,7 +1003,7 @@ struct Mat43p {
 };
 class CCarBufferPSP {
 public:
-    Mat43p f_0ec724() const;
+    Mat43p GetMatrix() const __asm__("_ZNK3Car13CCarBufferPSP9GetMatrixEv");
 };
 }
 extern "C" void Vec3SetTransformedPointMat43pWrap(CamCtrl::Vec4 *out, Car::Mat43p *m, CamCtrl::Vec4 *v);
@@ -1019,7 +1019,7 @@ static inline Vec4 ctv01_Carry(const Car::Mat43p &m, const Vec4 &v)
 }
 
 /* Puts the matrix of the car at car in m (CCarBufferPSP::GetMatrix). */
-extern "C" void f_0ec724(Car::Mat43p *m, const void *car);
+extern "C" void CarBufferPSPGetMatrix(Car::Mat43p *m, const void *car) __asm__("_ZNK3Car13CCarBufferPSP9GetMatrixEv");
 
 /* @draft 0x080b50 us _ZN7CamCtrl6CCamTV9StepGlideEv
    WHAT IT DOES: Runs the shot's glide once its start time comes round (time wrapped by
@@ -1052,7 +1052,7 @@ void CCamTV::StepGlide()
             if (glideFrame == 0 && g->keep == 0) {
                 if (shot->fixed == 2) {
                     ctv01_SetPoint(p, shot->pos.x, shot->pos.y, shot->pos.z);
-                    f_0ec724(&m, (const void *)param.v[2]);
+                    CarBufferPSPGetMatrix(&m, (const void *)param.v[2]);
                     Vec3SetTransformedPointMat43pWrap(carried, &m, &p);
                     glidePos = v;
                 } else {
@@ -1072,7 +1072,7 @@ void CCamTV::StepGlide()
             v.y = (g->tgt.y - shot->pos.y) / n;
             v.z = (g->tgt.z - shot->pos.z) / n;
             if (shot->fixed == 2) {
-                f_0ec724(&m, (const void *)param.v[2]);
+                CarBufferPSPGetMatrix(&m, (const void *)param.v[2]);
                 Vec3SetTransformedPointMat43pWrap(&p, &m, carried);
                 v = p;
                 ctv01_Owner *o = (ctv01_Owner *)param.v[2];
@@ -1327,7 +1327,7 @@ void CCamTV::Step()
             shot->fixed = 0;
         } else if (s->fixed == 2) {
             Vec4 p = ctv01_Point(s->pos.x, s->pos.y, s->pos.z);
-            Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
+            Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->GetMatrix();
             Vec4 q = ctv01_Carry(m, p);
             shotPos = q;
         }
@@ -1352,7 +1352,7 @@ void CCamTV::Step()
     }
     if (shot->fixed == 2) {
         Vec4 p = ctv01_Point(shot->pos.x, shot->pos.y, shot->pos.z);
-        Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
+        Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->GetMatrix();
         Vec4 q = ctv01_Carry(m, p);
         shotPos = q;
     } else {

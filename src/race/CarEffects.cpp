@@ -23,8 +23,8 @@ void *memalign(unsigned int align, unsigned int size);
 void free(void *p);
 CInfo *FindTextureInfo(unsigned int id);
 unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
-char *f_021b38(unsigned int size);
-void f_0cdb2c(Matrix *m);
+char *AllocFrameData(unsigned int size) __asm__("_Z14AllocFrameDataj");
+void GetViewRotationTranspose(Matrix *m) __asm__("_Z24GetViewRotationTransposeP6Matrix");
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Sub(Vec4 *d, const Vec4 *a, const Vec4 *b);
 Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
@@ -262,7 +262,7 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *d
     Vec4 dir;
     int first;
 
-    f_0cdb2c(&rot);
+    GetViewRotationTranspose(&rot);
     for (int i = 0; i < m->ncars; i++) {
         CarFx *e = &m->cars[i];
         RaceCar *car = e->car;
@@ -507,7 +507,7 @@ extern "C" unsigned int *DrawSparks(CarFxMgr *m, CarFx *e, Spark *s, unsigned in
     int k, l;
 
     for (k = 0; k < 4; k++) {
-        LineVtx *v = (LineVtx *)f_021b38(2 * sizeof(LineVtx));
+        LineVtx *v = (LineVtx *)AllocFrameData(2 * sizeof(LineVtx));
         unsigned int base = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
         PutLineEnd(&v[0], (e->alpha << 24) | 0x236bff, &s->pos[k]);
         PutLineEnd(&v[1], 0x002593ff, &s->prev[k]);
@@ -583,7 +583,7 @@ extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigne
         r = f - q * 3;
         u = (float)r * (1.0f / 3.0f);
         v0 = (float)q * (1.0f / 3.0f);
-        v = (QuadVtx *)f_021b38(80);
+        v = (QuadVtx *)AllocFrameData(80);
         QuadVtx *quad = v;
         float u1 = u + (1.0f / 3.0f);
         float v1 = v0 + (1.0f / 3.0f);
@@ -715,7 +715,7 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
             r = f - q * 3;
             u = (float)r * (1.0f / 3.0f);
             v0 = (float)q * (1.0f / 3.0f);
-            v = (QuadVtx *)f_021b38(80);
+            v = (QuadVtx *)AllocFrameData(80);
             QuadVtx *quad = v;
             float u1 = u + (1.0f / 3.0f);
             float v1 = v0 + (1.0f / 3.0f);
