@@ -9,7 +9,7 @@
    SequenceBase.cpp gives its constructor. */
 
 /* Degrees to radians. */
-extern float D_1d5da4;
+extern float g_degToRad;
 
 /* An angle in radians, kept in range by WrapAngleSplitTurn. */
 union Angle {
@@ -20,8 +20,8 @@ union Angle {
 
 extern "C" {
 Angle *WrapAngleSplitTurn(Angle *a);
-void f_0a6f88(void *m);
-void f_0a6fac(void *m);
+void CarPhysConstruct(void *m);
+void CarPhysDestruct(void *m);
 }
 
 inline Angle::Angle(float r) : a(r)
@@ -60,8 +60,8 @@ struct CamSway {
 /* The car's motion state (made and destroyed elsewhere). */
 struct CMotion {
     char m0[624];
-    CMotion() { f_0a6f88(this); }
-    ~CMotion() { f_0a6fac(this); }
+    CMotion() { CarPhysConstruct(this); }
+    ~CMotion() { CarPhysDestruct(this); }
 } __attribute__((aligned(16)));
 
 namespace CamCtrl {
@@ -124,9 +124,9 @@ public:
     CCamCarCheck()
     {
         m28 = 5000.0f;
-        rot[0] = D_1d5da4 * 0.0f;
-        rot[1] = D_1d5da4 * 45.0f;
-        rot[2] = D_1d5da4 * 48.0f;
+        rot[0] = g_degToRad * 0.0f;
+        rot[1] = g_degToRad * 45.0f;
+        rot[2] = g_degToRad * 48.0f;
         m44 = 1;
         m48 = 0.005f;
         m52 = 1;

@@ -3,14 +3,14 @@
    list key written (-1 when none is recorded) and the word at 0x27f0b4 is the last part
    record written (0 when none). */
 
-extern "C" int D_27f0b0;
-extern "C" int D_27f0b4;
+extern "C" int g_lastMeshTexture;
+extern "C" int g_lastMaterialGroup;
 
-/* @implements 0x0fea38 us f_0fea38
+/* @implements 0x0fea38 us ResetLastMeshState
    WHAT IT DOES: Resets the two state words: the first to -1 (nothing recorded) and the second
    to 0. */
-extern "C" void f_0fea38(void)
+extern "C" void ResetLastMeshState(void)
 {
-    D_27f0b0 = -1;
-    D_27f0b4 = 0;
+    g_lastMeshTexture = -1;
+    g_lastMaterialGroup = 0;
 }

@@ -23,7 +23,7 @@ class CModeJob : public Ng::CJob {
 public:
     virtual void f_3(int);
     virtual void f_4();
-    int f_099948(int state, int event);
+    int ModeJobDeliverEvent(int state, int event);
 
     int sp;
     int pc;
@@ -36,7 +36,7 @@ public:
 };
 }
 
-/* @implements 0x099948 us _ZN8Sequence8CModeJob8f_099948Eii
+/* @implements 0x099948 us _ZN8Sequence8CModeJob19ModeJobDeliverEventEii
    WHAT IT DOES: Delivers one event to the script of the job's given state: finds the state's
    handler for the event and runs its commands. The commands (0xF0 to 0xF7) are: go to a state,
    call a state (remembering the current one), return to the remembered state, push a byte,
@@ -49,7 +49,7 @@ public:
    WAITS: no
    entry: state, event; the job's script fields. exit: 1 or 0; may change the job's state,
    stack and frame count. */
-int Sequence::CModeJob::f_099948(int s, int event)
+int Sequence::CModeJob::ModeJobDeliverEvent(int s, int event)
 {
     pc = table[s].start;
     while (pc < table[s].end) {

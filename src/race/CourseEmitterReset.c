@@ -1,5 +1,5 @@
 /* The course's sound emitter list (retail 0x0e764c to 0x0e767c): four emitters of 64 bytes
-   each, one per sound kind, at the global D_27eac0. The reset marks every emitter as unused,
+   each, one per sound kind, at the global g_courseEmitters. The reset marks every emitter as unused,
    and the two hooks that follow it on the course's start and stop paths do nothing. */
 
 struct Emitter {

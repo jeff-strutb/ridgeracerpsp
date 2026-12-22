@@ -30,9 +30,9 @@ void ResetFade(void)
     g_fadeLevel = 0;
 }
 
-/* @implements 0x100bbc us f_100bbc
+/* @implements 0x100bbc us StopFade
    WHAT IT DOES: Nothing (an empty step). */
-void f_100bbc(void)
+void StopFade(void)
 {
 }
 
@@ -130,8 +130,8 @@ unsigned int *WriteFadeFan(unsigned int *p)
     return p;
 }
 
-/* @implements 0x100ef0 us f_100ef0
+/* @implements 0x100ef0 us UpdateFade
    WHAT IT DOES: Nothing (an empty step). */
-void f_100ef0(void)
+void UpdateFade(void)
 {
 }

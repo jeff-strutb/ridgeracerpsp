@@ -1,0 +1,154 @@
+addr,name,evidence
+0x04dd0c,AnCSwgCallBackEndUpdate,"slot 6 of AnCSwgCallBackVtable, empty; Movie::Update (0x15bd20) calls slot 5 before and slot 6 after its frames"
+0x04dd14,AnCSwgCallBackRunCommand,"slot 7 of AnCSwgCallBackVtable: runs the movie commands _SWGKEYREPEATON, _SWGKEYREPEATOFF and _SWGEND, hands any other name to the hook's slot 10"
+0x04de00,AnCSwgCallBackPassActionData,"slot 8 of AnCSwgCallBackVtable, empty; called by Movie::PassActionData (0x15c13c)"
+0x04de08,AnCSwgCallBackDrawButton,"slot 9 of AnCSwgCallBackVtable, empty; called by MovieController::DrawButton (0x161950)"
+0x04de10,AnCSwgCallBackDrawPicture,"slot 10 of AnCSwgCallBackVtable, called by DrawLoaderList (0x1616d8): offers a picture item to the hook, else draws it on the target"
+0x04df90,AnCSwgCallBackLoadMovie,"slot 11 of AnCSwgCallBackVtable, returns 0; called by MovieController::LoadMovie (0x15fb94)"
+0x04df98,AnCSwgCallBackUnloadMovie,"slot 12 of AnCSwgCallBackVtable, empty; the MovieController destructor (0x15dcac) releases a clip's loaded sub-movie with it"
+0x04e1a0,ASContextConstruct,"constructor of swg::ASContext: ASContextVtable, empty keys, handles, registers, operand stack, scope chain and clip map"
+0x04e638,SwgHeapFreeIfSet,calls SwgHeapFree on a1 unless it is null; a0 (an allocator) is not used
+0x04e65c,ItemSelectorRangeDestroy,"destroys [first, last) of the 56-byte item selectors (their inner loop over 36-byte records has no body); used by the reserve 0x05c154 and the memory object's destructors"
+0x04e694,MovieCommandListConstruct,constructs an empty list: a 12-byte header node linked to itself; the command list (+44) of the memory object SwgMovieCreate and MovieLoad make
+0x04e6d0,ASMemberMapDestruct,destructor of a script object's member map: frees all nodes (0x04e930) and the header; run on +8 by the SObject destructors
+0x04e74c,AnCASContextSWGHandlerSetup,stores the host object at +60 and builds the table at +56 of the five functions SetIntData to GetIntData2 of the SWG handler
+0x04e930,ASMemberMapEraseSubtree,"tree _M_erase for a script object's member map: resets the handle at +32 of each node and frees it, with all below it"
+0x04ea4c,ASHookMapConstruct,"constructs an empty map from member key to built-in member entry: 36-byte header node (colour, links, key, entry); the property handlers' map at +24"
+0x04ebf4,SwgHeapAllocSized,"allocates n + 4 bytes, stores n + 4 in the first word and returns the address after it, like SwgObjectNew (0x05db08); a0 (an allocator) is not used"
+0x04ec74,SwgNameSetEraseSubtree,"tree _M_erase for the machine's set of names (+8): releases each node's string and frees the node, with all below it"
+0x04eda0,HandleListClear,"list clear(): resets the handle of every node, frees the node and links the header to itself; run on the operand stack (+328) and scope chain (+340) by 0x050cc4"
+0x04ee08,SwgClipMapEraseSubtree,"tree _M_erase for the machine's map from clip to name and script object (+348): resets the handle at +36 of each node and frees it, with all below it"
+0x04ee68,ASHookMapEraseSubtree,tree _M_erase: frees a node and all below it; called on the map of built-in members (+24) by the property handler destructors and 0x050018
+0x04f1cc,ASPropertyHandlerGetKind,slot 6 (kind) of ASPropertyHandlerVtable: returns 13
+0x04f1d4,ASPropertyHandlerGetTypeName,slot 7 (kind name) of ASPropertyHandlerVtable: returns propertyhandler
+0x04f1e0,ASSObjectClone,"slot 8 (clone) of ASSObjectVtable and all object classes: an object is not copied, a new Null is returned"
+0x04f228,ASVariableGetClip,slot 9 of the script values that are no clip: returns 0; ASMovieClip gives its clip there
+0x04f230,ASPropertyHandlerGetContext,slot 10 of ASPropertyHandlerVtable: returns the machine at +40
+0x04f238,ASVariableGetPrototype,slot 11 of all script values: returns the prototype at +4
+0x04f240,ASVariableSetPrototype,slot 12 of all script values: sets the prototype at +4
+0x04f248,ASPropertyHandlerGetProperty,"slot 44 of ASPropertyHandlerVtable: reads an own member or a built-in property (slot 43, how = 0) for the object that asks"
+0x04f35c,ASSObjectGetMember,"slot 13 of ASSObjectVtable: the prototype's answer for a key, else the object's own member"
+0x04f428,ASSObjectSetMember,slot 14 of ASSObjectVtable: stores a member unless the prototype takes it (slot 45); __proto__ also sets the prototype
+0x04f718,ASPropertyHandlerCallMethod,"slot 46 of ASPropertyHandlerVtable: looks a built-in method (kind 2) up by key and runs it (slot 43, how = 2)"
+0x04f7ec,ASSObjectCallMethod,"slot 15 of ASSObjectVtable: has the prototype call the method of that key, empty handle when it has none"
+0x04f858,ASSObjectDeleteMember,slot 16 of ASSObjectVtable: erases the key from the member map at +8 (0x05e2c4)
+0x04f874,ASSObjectCopyMembers,slot 17 of ASSObjectVtable: sets every member of another script object in this one (slot 14)
+0x04f940,ASSObjectEnumerateNames,"slot 18 of ASSObjectVtable: pushes null, then every member's name as a string; run by the Enumerate action (0x0540a0)"
+0x04fc40,ASSObjectEnumerateValues,"slot 19 of ASSObjectVtable: pushes null, then every member's value; run by 0x05414c"
+0x04fd68,ASSObjectToString,slot 21 of ASSObjectVtable: returns an empty string
+0x04fddc,ASVariableToKey,slot 20 of the script values without one of their own: the member key made from the value's text (slot 21)
+0x04ff50,ASVariableToBoolean,slot 22 (boolean) of the script values without one of their own: 0
+0x04ff58,ASVariableToInteger,slot 23 (integer) of the script values without one of their own: 0
+0x04ff60,ASVariableToNumber,slot 24 of the script values without one of their own: the integer value (slot 23) as a double
+0x04ff8c,ASVariableIncrement,"slot 25 of the script values without one of their own, empty; Integer adds one there"
+0x04ff94,ASVariableDecrement,"slot 26 of the script values without one of their own, empty; Integer subtracts one there"
+0x04ff9c,ASVariableAdd,"slot 27 of the script values without one of their own, empty; Integer adds the argument there"
+0x04ffa4,ASVariableSubtract,"slot 28 of the script values without one of their own, empty; Integer subtracts the argument there"
+0x04ffac,ASVariableMultiply,"slot 29 of the script values without one of their own, empty; Integer multiplies there"
+0x04ffb4,ASVariableDivide,"slot 30 of the script values without one of their own, empty; Integer divides there"
+0x04ffbc,ASVariableModulo,"slot 31 of the script values without one of their own, empty; Integer takes the remainder there"
+0x04ffc4,ASVariableBitAnd,"slot 32 of the script values without one of their own, empty; Integer ands there"
+0x04ffcc,ASVariableBitOr,"slot 33 of the script values without one of their own, empty; Integer ors there"
+0x04ffd4,ASVariableBitXor,"slot 34 of the script values without one of their own, empty; Integer takes the exclusive or there"
+0x04ffdc,ASVariableShiftLeft,"slot 35 of the script values without one of their own, empty; Integer shifts left there"
+0x04ffe4,ASVariableShiftRight,"slot 36 of the script values without one of their own, empty; Integer shifts right there"
+0x04ffec,ASVariableShiftRightUnsigned,"slot 37 of the script values without one of their own, empty; Integer divides by a power of two there"
+0x04fff4,ASSObjectEquals,slot 38 (equality) of ASSObjectVtable: the two are the same object
+0x050000,ASVariableLessThan,slot 39 (less than) of the script values without one of their own: 0
+0x050008,ASVariableGreaterThan,slot 40 (greater than) of the script values without one of their own: 0
+0x050010,AnCASContextSWGHandlerGetHooks,slot 41 of AnCASContextSWGHandlerVtable: returns the table of built-in members at +56
+0x050018,ASPropertyHandlerAttach,slot 42 of ASPropertyHandlerVtable and its handlers: remembers the machine (+40) and fills the map of built-in members from the table slot 41 gives
+0x0502a0,AnCASContextSWGHandlerAttach,slot 42 of AnCASContextSWGHandlerVtable: calls the base class's 0x050018
+0x0502bc,AnCASContextSWGHandlerInvoke,"slot 43 of AnCASContextSWGHandlerVtable: converts the script arguments, calls slot 2 to 6 of the host object and returns the answer as a new number"
+0x050650,ASPropertyHandlerSetProperty,"slot 45 of ASPropertyHandlerVtable: sets a built-in property (slot 43, how = 1) and says whether the key was one"
+0x050718,ASPropertyHandlerGetHooks,"slot 41 of ASPropertyHandlerVtable: the base class has no table of built-in members, returns 0"
+0x050720,ASPropertyHandlerInvoke,slot 43 of ASPropertyHandlerVtable: the base class runs nothing and returns an empty handle
+0x050738,ASSObjectGetKind,slot 6 (kind) of ASSObjectVtable: returns 8
+0x050740,ASSObjectGetTypeName,slot 7 (kind name) of ASSObjectVtable: returns object
+0x05074c,ASVariableGetContext,slot 10 of the script values that are no property handler: returns 0; a handler gives its machine there
+0x050754,AnCASContextStartMovie,slot 2 of AnCASContextVtable: starts the machine (0x05e980) once and enters its handler object as the global SWG
+0x05099c,ASContextEnterClip,"slot 10 of ASContextVtable, called by the SetTarget action (0x16237c) and 0x050af8: pushes the clip's object on the scope chain"
+0x050af8,ASContextBeginActions,"slot 3 of ASContextVtable, called before an action stream runs: makes the clip scope and this, pushes return position -1, new locals"
+0x050cc4,ASContextEndActions,"slot 4 of ASContextVtable, called after an action stream has run: empties locals, registers, operand stack, scope chain and this"
+0x050e04,ASContextRegisterClip,"slot 5 of ASContextVtable: makes the MovieClip object of a new clip, links it at +332, enters it in the clip map and in its parent's members"
+0x05152c,ASContextUnregisterClip,slot 6 of ASContextVtable: undoes 0x050e04: takes a clip out of its parent's levels and members and out of the clip map
+0x0517f8,ASContextCloneSprite,"slot 7 of ASContextVtable, called by action 0x23 of g_replayOps (0x162740), whose table keeps the order of the SWF actions: CloneSprite; pops level, name and clip and copies the clip"
+0x051df8,ASContextRemoveSprite,"slot 8 of ASContextVtable, called by action 0x24 of g_replayOps (0x162768), after CloneSprite: pops a clip and has MovieController::Release take it down later"
+0x051ecc,ASContextTargetPath,"slot 9 of ASContextVtable, called by action 0x43 of g_replayOps (0x162e30): pops a value, pushes the dotted path of its clip"
+0x0524dc,ASContextSetTarget2,"slot 11 of ASContextVtable, called by action 0x1f of g_replayOps (0x1626ec), after SetVariable: pops a name and enters the clip it names"
+0x0525f4,ASContextWith,"slot 12 of ASContextVtable, called by ReplayOpBeginWith (0x163208): pops an object, pushes it on the scope chain, returns its clip"
+0x052720,ASContextLeaveScope,"slot 13 of ASContextVtable, called by ReplayOpEndWith (0x163488) and SetTarget (0x16237c): pops the scope chain, returns the clip of the scope now on top"
+0x05280c,ASContextPushConstant,slot 15 of ASContextVtable: pushes a string value given by the movie's id for it; called by the Push action (0x1628e0)
+0x0529a4,ASContextPushNull,slot 16 of ASContextVtable: pushes a new null value; called by the Push action (0x1628e0)
+0x052a5c,ASContextPushUndefined,slot 17 of ASContextVtable: pushes a new Undefined; called by the Push action (0x1628e0)
+0x052b14,ASContextPushRegister,slot 18 of ASContextVtable: pushes the register at +296 + 8 * index; called by the Push action (0x1628e0)
+0x052b54,ASContextPushBoolean,slot 19 of ASContextVtable: pushes a new Boolean; called by the Push action (0x1628e0)
+0x052c1c,ASContextPushNumber,slot 20 of ASContextVtable: pushes a new Float; called by the Push action (0x1628e0)
+0x052cf4,ASContextPushInteger,"slot 21 of ASContextVtable: pushes a new Integer; called by the Push and GetTime actions (0x1628e0, 0x162870)"
+0x052dbc,ASContextPushDuplicate,"slot 22 of ASContextVtable, called by action 0x4a of g_replayOps (0x162f48): pushes the top value of the operand stack again"
+0x052dfc,ASContextStackSwap,"slot 23 of ASContextVtable, called by action 0x4b of g_replayOps (0x162f70): swaps the two top values of the operand stack"
+0x052f4c,ASContextPop,"slot 24 of ASContextVtable, called by action 0x1b of g_replayOps (0x16264c): erases the top of the operand stack"
+0x052f84,ASContextGetVariable,"slot 25 of ASContextVtable, called by action 0x1d of g_replayOps (0x16269c): replaces a name with the variable's value"
+0x0530a8,ASContextSetVariable,"slot 26 of ASContextVtable, called by action 0x1e of g_replayOps (0x1626c4): pops value and name, stores it where the name is found, else in the current scope"
+0x053534,ASContextGetMember,"slot 27 of ASContextVtable, called by action 0x4c of g_replayOps (0x162f98): pops member name and object, pushes the member's value or undefined"
+0x0539dc,ASContextSetMember,"slot 28 of ASContextVtable, called by action 0x4d of g_replayOps (0x162fc0): pops value, member name and object, sets the member"
+0x053e2c,ASContextDefineLocal,"slot 29 of ASContextVtable, called by actions 0x3a (DefineLocal) and 0x3f (DefineLocal2) of g_replayOps: sets a member of the locals object, a1 = value is on the stack"
+0x0540a0,ASContextEnumerate,"slot 30 of ASContextVtable, called by action 0x44 of g_replayOps (0x162e58): replaces a name with the member names of the object it names (slot 18)"
+0x05414c,ASContextEnumerate2,"slot 31 of ASContextVtable, called by action 0x5d of g_replayOps (0x1632f8), after InstanceOf: Enumerate2; as 0x0540a0 but pushes the members' values (slot 19)"
+0x0541f8,ASContextAdd2,"slot 32 of ASContextVtable, called by action 0x45 of g_replayOps (0x162e80), after Enumerate: binary operator slot 27 (add)"
+0x054218,ASContextSubtract,"slot 33 of ASContextVtable, called by action 0x10 of g_replayOps (0x1624f4): binary operator slot 28 (subtract)"
+0x054238,ASContextMultiply,"slot 34 of ASContextVtable, called by action 0x11 of g_replayOps (0x16251c): binary operator slot 29 (multiply)"
+0x054258,ASContextDivide,"slot 35 of ASContextVtable, called by action 0x12 of g_replayOps (0x162544): binary operator slot 30 (divide)"
+0x054278,ASContextModulo,"slot 36 of ASContextVtable, called by action 0x3d of g_replayOps (0x162d1c): binary operator slot 31 (remainder)"
+0x054298,ASContextBitAnd,"slot 37 of ASContextVtable, called by action 0x52 of g_replayOps (0x1630d0): binary operator slot 32 (and of integers)"
+0x0542b8,ASContextBitOr,"slot 38 of ASContextVtable, called by action 0x53 of g_replayOps (0x1630f8): binary operator slot 33 (or of integers)"
+0x0542d8,ASContextBitXor,"slot 39 of ASContextVtable, called by action 0x54 of g_replayOps (0x163120): binary operator slot 34 (exclusive or of integers)"
+0x0542f8,ASContextBitLShift,"slot 40 of ASContextVtable, called by action 0x55 of g_replayOps (0x163148): binary operator slot 35 (shift left)"
+0x054318,ASContextBitRShift,"slot 41 of ASContextVtable, called by action 0x56 of g_replayOps (0x163170): binary operator slot 36 (arithmetic shift right)"
+0x054338,ASContextBitURShift,"slot 42 of ASContextVtable, called by action 0x57 of g_replayOps (0x163198), after BitRShift: binary operator slot 37 (Integer divides by a power of two)"
+0x054358,ASContextEquals2,"slot 43 of ASContextVtable, called by action 0x47 of g_replayOps (0x162ed0), between Less2 and ToNumber: pops two values, pushes their slot 38 (equality)"
+0x054574,ASContextStrictEquals,"slot 44 of ASContextVtable, called by action 0x5e of g_replayOps (0x163320), between Enumerate2 and Greater: equal only when the table 0x1d2dc8 lets the two kinds be equal"
+0x0547d0,ASContextLess2,"slot 45 of ASContextVtable, called by action 0x46 of g_replayOps (0x162ea8): pops two values, pushes slot 39 (less than) of the second popped"
+0x0549ec,ASContextGreater,"slot 46 of ASContextVtable, called by action 0x5f of g_replayOps (0x163348): pops two values, pushes slot 40 (greater than) of the second popped"
+0x054c08,ASContextAnd,"slot 47 of ASContextVtable, called by action 0x15 of g_replayOps (0x16257c): pops two values, pushes the logical and of their slot 22 (boolean)"
+0x054e28,ASContextOr,"slot 48 of ASContextVtable, called by action 0x16 of g_replayOps (0x1625a4): pops two values, pushes the logical or of their slot 22 (boolean)"
+0x05504c,ASContextIncrement,"slot 49 of ASContextVtable, called by action 0x4e of g_replayOps (0x162fe8): one-operand operator slot 25 (add one)"
+0x05506c,ASContextDecrement,"slot 50 of ASContextVtable, called by action 0x4f of g_replayOps (0x163010): one-operand operator slot 26 (subtract one)"
+0x05508c,ASContextNot,"slot 51 of ASContextVtable, called by action 0x17 of g_replayOps (0x1625cc): pops a value, pushes whether its slot 22 is false"
+0x055220,ASContextPopBoolean,slot 52 of ASContextVtable: pops a value and returns its slot 22; the condition of the If action (0x162ac0)
+0x0552c4,ASContextTrace,"slot 53 of ASContextVtable, called by action 0x25 of g_replayOps (0x162790): pops a value, prints its kind name and text with TRACE:%s:%s"
+0x055444,ASContextToInteger,"slot 54 of ASContextVtable, called by actions 0x1c (ToInteger) and 0x48 (ToNumber) of g_replayOps: pops a value, pushes its integer value"
+0x161df8,ReplayAttach,"stores the owner in the replayer and takes the owner's target when the owner uses one, adding a reference (src/system/ReplayStream.cpp)"
+0x1a2d04,kSwgCommandKeyRepeatOn,"string ""_SWGKEYREPEATON"", a movie command run by 0x04dd14"
+0x1a2d14,kSwgCommandKeyRepeatOff,"string ""_SWGKEYREPEATOFF"", a movie command run by 0x04dd14"
+0x1a2d28,kSwgCommandEnd,"string ""_SWGEND"", a movie command run by 0x04dd14"
+0x1a2d30,kSwgHeapErrorHeader,"string ""lwalloc: ERROR: header(%08x) is out of pool\n"" (SwgHeapAlloc)"
+0x1a2d60,kSwgHeapErrorTooLarge,"string ""lwalloc: ERROR: malloc requested size %d too large\n"" (SwgHeapAlloc)"
+0x1a2d94,kSwgHeapErrorMallocZero,"string ""lwalloc: ERROR: malloc(0)"" (SwgHeapAlloc)"
+0x1a2db0,kSwgHeapErrorFreeAlign,"string ""lwalloc: ERROR: free not aligned (%08x)\n"" (SwgHeapFree)"
+0x1a2ddc,kSwgHeapErrorFreeRange,"string ""lwalloc: ERROR: free out of range (%08x < %08x < %08x)\n"" (SwgHeapFree)"
+0x1a2e14,kSwgHeapErrorFreePool,"string ""lwalloc: ERROR: free invalid pool ID (%d != %d)\n"" (SwgHeapFree)"
+0x1a2e60,kASNativeResultTypes,"five type strings (none, none, I, F, I): what each call SetIntData to GetIntData2 answers with (0x0502bc)"
+0x1a2e88,kASTypeNameObject,"string ""object"", returned by 0x050740"
+0x1a2e94,kASUnnamedClipFormat,"string ""_mc%p_"": the name of a clip without instance name (0x050e04)"
+0x1a2f6c,kASAddMethod,"pointer to member function {108, 1}: slot 27 of a script value, passed to 0x05fce4"
+0x1a2f74,kASSubtractMethod,"pointer to member function {112, 1}: slot 28 of a script value, passed to 0x05fce4"
+0x1a2f7c,kASMultiplyMethod,"pointer to member function {116, 1}: slot 29 of a script value, passed to 0x05fce4"
+0x1a2f84,kASDivideMethod,"pointer to member function {120, 1}: slot 30 of a script value, passed to 0x05fce4"
+0x1a2f8c,kASModuloMethod,"pointer to member function {124, 1}: slot 31 of a script value, passed to 0x05fce4"
+0x1a2f94,kASBitAndMethod,"pointer to member function {128, 1}: slot 32 of a script value, passed to 0x05fce4"
+0x1a2f9c,kASBitOrMethod,"pointer to member function {132, 1}: slot 33 of a script value, passed to 0x05fce4"
+0x1a2fa4,kASBitXorMethod,"pointer to member function {136, 1}: slot 34 of a script value, passed to 0x05fce4"
+0x1a2fac,kASShiftLeftMethod,"pointer to member function {140, 1}: slot 35 of a script value, passed to 0x05fce4"
+0x1a2fb4,kASShiftRightMethod,"pointer to member function {144, 1}: slot 36 of a script value, passed to 0x05fce4"
+0x1a2fbc,kASShiftRightUnsignedMethod,"pointer to member function {148, 1}: slot 37 of a script value, passed to 0x05fce4"
+0x1a2fdc,kASIncrementMethod,"pointer to member function {100, 1}: slot 25 of a script value, passed to 0x0602c0"
+0x1a2fe4,kASDecrementMethod,"pointer to member function {104, 1}: slot 26 of a script value, passed to 0x0602c0"
+0x1a2fec,kASTraceFormat,"string ""TRACE:%s:%s\n"" printed by the Trace action (0x0552c4)"
+0x1a2ffc,kSwgStringSubstrName,"string ""basic_string::substr"" passed to __throw_out_of_range"
+0x1a3014,kASToBooleanMethod,"pointer to member function {88, 1}: slot 22 (boolean) of a script value; new Boolean(x) in 0x05aaf8"
+0x1a301c,kASToNumberMethod,"pointer to member function {96, 1}: slot 24 (number) of a script value; new Number(x) in 0x05aaf8"
+0x1a3024,kASToStringMethod,"pointer to member function {84, 1}: slot 21 (text) of a script value; new String(x) in 0x05aaf8"
+0x1a302c,kASNewObjectWarning,"string ""ASContextImpl::NewInternal: WARN: constructed from name='%s' type=%s\n"" printed by 0x05aaf8"
+0x1a3234,kSwgStringNullError,"string ""attempt to create string with null pointer"" passed to __throw_logic_error"
+0x1d2d7c,kASClipPropertyNames,"table of the names _x, _y, _xscale to _soundbuftime a clip's numbered properties stand for (0x0539dc, 0x053534)"

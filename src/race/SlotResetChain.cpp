@@ -4,50 +4,50 @@
    is an empty stub; the last function is the fixed-pair call with arguments 1 and 0xffff. */
 
 extern "C" {
-void f_0bd39c(void *p);
-void f_0bd3d8(void *p);
-void f_0bd36c(void *p);
-void f_0bd3a4(void *p);
+void BodyRecordPartConstruct(void *p);
+void BodyContactConstruct(void *p);
+void BodyRecordConstruct(void *p);
+void BodyRecordConstructBase(void *p);
 void __static_initialization_and_destruction_0(int a, int b);
 }
 
-extern char D_2456e0[];
+extern char g_bodyRecordStorage[];
 
 /* @implements 0x0bd328 us __static_initialization_and_destruction_0
    WHAT IT DOES: The static initialiser of this object file (the compiler's test: initialise when a is 1
-   and the priority b is 0xffff): constructs the block at D_2456e0 through f_0bd36c. */
+   and the priority b is 0xffff): constructs the block at g_bodyRecordStorage through BodyRecordConstruct. */
 extern "C" void __static_initialization_and_destruction_0(int a, int b)
 {
     if (b == 0xffff && a == 1) {
-        f_0bd36c(D_2456e0);
+        BodyRecordConstruct(g_bodyRecordStorage);
     }
 }
 
-/* @implements 0x0bd36c us f_0bd36c
+/* @implements 0x0bd36c us BodyRecordConstruct
    WHAT IT DOES: resets the record at p+1632 and calls the sub-reset helper on the record. */
-extern "C" void f_0bd36c(void *p)
+extern "C" void BodyRecordConstruct(void *p)
 {
-    f_0bd3a4(p);
-    f_0bd39c((char *)p + 1632);
+    BodyRecordConstructBase(p);
+    BodyRecordPartConstruct((char *)p + 1632);
 }
 
-/* @implements 0x0bd39c us f_0bd39c
+/* @implements 0x0bd39c us BodyRecordPartConstruct
    WHAT IT DOES: empty stub. */
-extern "C" void f_0bd39c(void *p)
+extern "C" void BodyRecordPartConstruct(void *p)
 {
 }
 
-/* @implements 0x0bd3a4 us f_0bd3a4
+/* @implements 0x0bd3a4 us BodyRecordConstructBase
    WHAT IT DOES: calls the reset helper on p+576, then on the record at p+1056. */
-extern "C" void f_0bd3a4(void *p)
+extern "C" void BodyRecordConstructBase(void *p)
 {
-    f_0bd39c((char *)p + 576);
-    f_0bd3d8((char *)p + 1056);
+    BodyRecordPartConstruct((char *)p + 576);
+    BodyContactConstruct((char *)p + 1056);
 }
 
-/* @implements 0x0bd3d8 us f_0bd3d8
+/* @implements 0x0bd3d8 us BodyContactConstruct
    WHAT IT DOES: empty stub. */
-extern "C" void f_0bd3d8(void *p)
+extern "C" void BodyContactConstruct(void *p)
 {
 }
 

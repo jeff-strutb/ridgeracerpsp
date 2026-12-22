@@ -574,11 +574,11 @@ void GuBlendFunc(int, int, int, int, int);
 void SwgTextDrawerConstruct(void *);
 void SwgTextDrawerDestruct(void *);
 void ASVariableCallMethod(void *);
-void f_04e930(void *, char *);
+void ASMemberMapEraseSubtree(void *, char *);
 void SwgHandleReset(char *);
-void f_04e6d0(char *);
-void f_04ee08(char *, char *);
-void f_04ee68(char *, char *);
+void ASMemberMapDestruct(char *);
+void SwgClipMapEraseSubtree(char *, char *);
+void ASHookMapEraseSubtree(char *, char *);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern int g_swgHeapClassCount;
@@ -919,53 +919,53 @@ void AnCSwgCallBackBeginUpdate(void *self) {
     (void)self;
 }
 
-/* @implements 0x04dd0c us f_04dd0c
+/* @implements 0x04dd0c us AnCSwgCallBackEndUpdate
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04dd0c(void *self) {
+void AnCSwgCallBackEndUpdate(void *self) {
     (void)self;
 }
 
-/* @implements 0x04de00 us f_04de00
+/* @implements 0x04de00 us AnCSwgCallBackPassActionData
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04de00(void *self) {
+void AnCSwgCallBackPassActionData(void *self) {
     (void)self;
 }
 
-/* @implements 0x04de08 us f_04de08
+/* @implements 0x04de08 us AnCSwgCallBackDrawButton
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04de08(void *self) {
+void AnCSwgCallBackDrawButton(void *self) {
     (void)self;
 }
 
-/* @implements 0x04df90 us f_04df90
+/* @implements 0x04df90 us AnCSwgCallBackLoadMovie
    WHAT IT DOES: returns 0. */
-int f_04df90(void *self) {
+int AnCSwgCallBackLoadMovie(void *self) {
     (void)self;
     return 0;
 }
 
-/* @implements 0x04df98 us f_04df98
+/* @implements 0x04df98 us AnCSwgCallBackUnloadMovie
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04df98(void *self) {
+void AnCSwgCallBackUnloadMovie(void *self) {
     (void)self;
 }
 
-/* @implements 0x04e638 us f_04e638
+/* @implements 0x04e638 us SwgHeapFreeIfSet
    WHAT IT DOES: if the second argument is non-null, passes it to SwgHeapFree. */
-void f_04e638(void *self, void *a1) {
+void SwgHeapFreeIfSet(void *self, void *a1) {
     (void)self;
     if (a1) {
         SwgHeapFree(a1);
     }
 }
 
-/* @implements 0x04e65c us f_04e65c
+/* @implements 0x04e65c us ItemSelectorRangeDestroy
    WHAT IT DOES: destroys a range [first,last) of 56-byte elements: for each, runs the (trivial)
    element destructor loop over its inner vector of 36-byte records (words +12..+16).
    HOW: nested loops; the inner one has an empty body but the compiler keeps it.
    WAITS: no
    entry: a0 = first, a1 = last; exit: none. */
-void f_04e65c(char *a0, char *a1) {
+void ItemSelectorRangeDestroy(char *a0, char *a1) {
     for (; a0 != a1; a0 += 56) {
         char *e = FLD(char *, a0, 16);
         char *p = FLD(char *, a0, 12);
@@ -974,7 +974,7 @@ void f_04e65c(char *a0, char *a1) {
     }
 }
 
-/* @implements 0x04e694 us f_04e694
+/* @implements 0x04e694 us MovieCommandListConstruct
    WHAT IT DOES: allocates a 12-byte node, stores it in the object at +4, and makes it a
    self-linked node (its words at 0 and +4 point at itself).
    Remaining difference: 4/15 words differ, first at +0x24; size 52 vs 60. */
@@ -990,7 +990,7 @@ struct GuardC694 {
     }
 };
 inline void *operator new(unsigned, void *p) { return p; }
-void f_04e694(void *self) {
+void MovieCommandListConstruct(void *self) {
     new (self) GuardC694;
 }
 
@@ -1003,11 +1003,11 @@ void SwgVariableBase_base_dtor(void *self) {
     *(void **)self = SwgVariableBaseVtable;
 }
 
-/* @implements 0x04ebf4 us f_04ebf4
+/* @implements 0x04ebf4 us SwgHeapAllocSized
    WHAT IT DOES: allocates a node for the pointer a1+4, stores that pointer in the node and
    returns the node address plus 4.
    Remaining difference: 10/15 words differ, first at +0x0; size 52 vs 60. */
-char *f_04ebf4(void *a0, char *a1) {
+char *SwgHeapAllocSized(void *a0, char *a1) {
     (void)a0;
     GuardE g;
     char *s0 = a1 + 4;
@@ -1036,116 +1036,116 @@ void SwgHeapFreeNoThrow(void *self) throw() {
     SwgHeapFree(self);
 }
 
-/* @implements 0x04f1cc us f_04f1cc
+/* @implements 0x04f1cc us ASPropertyHandlerGetKind
    WHAT IT DOES: returns 13. */
-int f_04f1cc(void *self) {
+int ASPropertyHandlerGetKind(void *self) {
     (void)self;
     return 13;
 }
 
-/* @implements 0x04f1d4 us f_04f1d4
+/* @implements 0x04f1d4 us ASPropertyHandlerGetTypeName
    WHAT IT DOES: returns the string "propertyhandler".
    Remaining difference: the code matches, but in the whole object file the literal is followed by
    another part's "sound..." string where retail has a zero word; the literals between 0x04ffc4
    and 0x05c698 are not written yet. */
-const char *f_04f1d4(void *self) {
+const char *ASPropertyHandlerGetTypeName(void *self) {
     (void)self;
     return "propertyhandler";
 }
 
-/* @implements 0x04f228 us f_04f228
+/* @implements 0x04f228 us ASVariableGetClip
    WHAT IT DOES: returns 0. */
-int f_04f228(void *self) {
+int ASVariableGetClip(void *self) {
     (void)self;
     return 0;
 }
 
-/* @implements 0x04f230 us f_04f230
+/* @implements 0x04f230 us ASPropertyHandlerGetContext
    WHAT IT DOES: returns the word at offset 40 of the object. */
-int f_04f230(void *self) {
+int ASPropertyHandlerGetContext(void *self) {
     return FLD(int, self, 40);
 }
 
-/* @implements 0x04f238 us f_04f238
+/* @implements 0x04f238 us ASVariableGetPrototype
    WHAT IT DOES: returns the word at offset 4 of the object. */
-int f_04f238(void *self) {
+int ASVariableGetPrototype(void *self) {
     return FLD(int, self, 4);
 }
 
-/* @implements 0x04f240 us f_04f240
+/* @implements 0x04f240 us ASVariableSetPrototype
    WHAT IT DOES: stores the second argument at offset 4 of the object. */
-void f_04f240(void *self, int v) {
+void ASVariableSetPrototype(void *self, int v) {
     FLD(int, self, 4) = v;
 }
 
-/* @implements 0x04f858 us f_04f858
+/* @implements 0x04f858 us ASSObjectDeleteMember
    WHAT IT DOES: calls ASMemberMapEraseKey on the object's sub-object at offset 8. */
-void f_04f858(char *self) {
+void ASSObjectDeleteMember(char *self) {
     ASMemberMapEraseKey(self + 8);
 }
 
-/* @implements 0x04ff50 us f_04ff50
+/* @implements 0x04ff50 us ASVariableToBoolean
    WHAT IT DOES: returns 0. */
-int f_04ff50(void *self) {
+int ASVariableToBoolean(void *self) {
     (void)self;
     return 0;
 }
 
-/* @implements 0x04ff58 us f_04ff58
+/* @implements 0x04ff58 us ASVariableToInteger
    WHAT IT DOES: returns 0. */
-int f_04ff58(void *self) {
+int ASVariableToInteger(void *self) {
     (void)self;
     return 0;
 }
 
-/* @implements 0x04ff60 us f_04ff60
+/* @implements 0x04ff60 us ASVariableToNumber
    WHAT IT DOES: calls the virtual function in vtable slot 23 of the object and returns its
    int result converted to double. */
-double f_04ff60(void *self) {
+double ASVariableToNumber(void *self) {
     void **vt = *(void ***)self;
     int r = ((int (*)(void *))vt[23])(self);
     return (double)r;
 }
 
-/* @implements 0x04ff8c us f_04ff8c
+/* @implements 0x04ff8c us ASVariableIncrement
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ff8c(void *self) {
+void ASVariableIncrement(void *self) {
     (void)self;
 }
 
-/* @implements 0x04ff94 us f_04ff94
+/* @implements 0x04ff94 us ASVariableDecrement
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ff94(void *self) {
+void ASVariableDecrement(void *self) {
     (void)self;
 }
 
-/* @implements 0x04ff9c us f_04ff9c
+/* @implements 0x04ff9c us ASVariableAdd
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ff9c(void *self) {
+void ASVariableAdd(void *self) {
     (void)self;
 }
 
-/* @implements 0x04ffa4 us f_04ffa4
+/* @implements 0x04ffa4 us ASVariableSubtract
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ffa4(void *self) {
+void ASVariableSubtract(void *self) {
     (void)self;
 }
 
-/* @implements 0x04ffac us f_04ffac
+/* @implements 0x04ffac us ASVariableMultiply
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ffac(void *self) {
+void ASVariableMultiply(void *self) {
     (void)self;
 }
 
-/* @implements 0x04ffb4 us f_04ffb4
+/* @implements 0x04ffb4 us ASVariableDivide
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ffb4(void *self) {
+void ASVariableDivide(void *self) {
     (void)self;
 }
 
-/* @implements 0x04ffbc us f_04ffbc
+/* @implements 0x04ffbc us ASVariableModulo
    WHAT IT DOES: empty body (an empty virtual function). */
-void f_04ffbc(void *self) {
+void ASVariableModulo(void *self) {
     (void)self;
 }
 
@@ -1220,7 +1220,7 @@ void *swg04Alloc(unsigned) __asm__("SwgHeapAlloc");
 void swg04Free(void *) __asm__("SwgHeapFree");
 void swg04HandleReset(void *) __asm__("SwgHandleReset");
 void swg04ObjectEnd(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
-void swg04EraseHooks(void *, void *) __asm__("f_04ee68");
+void swg04EraseHooks(void *, void *) __asm__("ASHookMapEraseSubtree");
 extern char swg04PropertyHandlerVtable[] __asm__("ASPropertyHandlerVtable");
 extern char swg04SwgHandlerVtable[] __asm__("AnCASContextSWGHandlerVtable");
 struct swg04Allocator { ~swg04Allocator() {} };
@@ -1406,8 +1406,8 @@ int SwgHeapSizeClass(unsigned x) {
     return r;
 }
 
-/* @implements 0x04e6d0 us f_04e6d0
-   WHAT IT DOES: destroys a red-black tree: when the count at +8 is non-zero, erases the nodes below the header (f_04e930) and resets the header to the empty state; then frees the header node (SwgHeapFree).
+/* @implements 0x04e6d0 us ASMemberMapDestruct
+   WHAT IT DOES: destroys a red-black tree: when the count at +8 is non-zero, erases the nodes below the header (ASMemberMapEraseSubtree) and resets the header to the empty state; then frees the header node (SwgHeapFree).
    HOW: the base class (the header owner) has an empty-destructor base, which gives retail's second landing pad (a bare jump to the resume call); the header is freed through an inline function so the argument is a pseudo and sched1 hoists its load above the exception-pointer copy in the pad.
    WAITS: no
    entry: a0 = tree; exit: none */
@@ -1423,7 +1423,7 @@ struct Tree04e6d0 : TreeBase04e6d0 {
     int count;
     ~Tree04e6d0() {
         if (count != 0) {
-            f_04e930(this, (char *)header->parent);
+            ASMemberMapEraseSubtree(this, (char *)header->parent);
             header->left = header;
             header->parent = 0;
             header->right = header;
@@ -1431,19 +1431,19 @@ struct Tree04e6d0 : TreeBase04e6d0 {
         }
     }
 };
-void f_04e6d0(char *s) {
+void ASMemberMapDestruct(char *s) {
     ((Tree04e6d0 *)s)->~Tree04e6d0();
 }
 
 /* @implements 0x04e8d8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev
-   WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs f_04e6d0 on the sub-object at
+   WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs ASMemberMapDestruct on the sub-object at
    +8 and then the base destructor SwgVariableBase_base_dtor on the object. */
 struct Base8c0 {
     int vt, x;
     ~Base8c0() { SwgVariableBase_base_dtor(this); }
 };
 struct Mem6d0 {
-    ~Mem6d0() { f_04e6d0((char *)this); }
+    ~Mem6d0() { ASMemberMapDestruct((char *)this); }
 };
 struct Der8d8 : Base8c0 {
     Mem6d0 m;
@@ -1455,14 +1455,14 @@ void ASSObject_base_dtor(char *a0) {
     ((Der8d8 *)a0)->~Der8d8();
 }
 
-/* @implements 0x04e930 us f_04e930
+/* @implements 0x04e930 us ASMemberMapEraseSubtree
    WHAT IT DOES: walks a singly linked list of nodes starting at a1 (link at +8, child at +12): for each
    node recurses on its child, runs SwgHandleReset on the node's +32 sub-object and frees the node with
    SwgHeapFree. */
-void f_04e930(void *s2, char *s1) {
+void ASMemberMapEraseSubtree(void *s2, char *s1) {
     if (s1) {
         do {
-            f_04e930(s2, FLD(char *, s1, 12));
+            ASMemberMapEraseSubtree(s2, FLD(char *, s1, 12));
             char *s0 = FLD(char *, s1, 8);
             SwgHandleReset(s1 + 32);
             SwgHeapFree(s1);
@@ -1472,7 +1472,7 @@ void f_04e930(void *s2, char *s1) {
 }
 
 /* @implements 0x04e990 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD1Ev
-   WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs f_04e6d0 on the sub-object at +8
+   WHAT IT DOES: sets the vtable address ASSObjectVtable into the object, runs ASMemberMapDestruct on the sub-object at +8
    and then the base destructor SwgVariableBase_base_dtor on the object. */
 void ASSObject_dtor(char *a0) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD1Ev");
 void ASSObject_dtor(char *a0) {
@@ -1481,7 +1481,7 @@ void ASSObject_dtor(char *a0) {
 }
 
 /* @implements 0x04e9e8 us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD0Ev
-   WHAT IT DOES: sets the vtable address ASSObjectVtable, runs f_04e6d0 on the sub-object at +8, the base
+   WHAT IT DOES: sets the vtable address ASSObjectVtable, runs ASMemberMapDestruct on the sub-object at +8, the base
    destructor SwgVariableBase_base_dtor on the object and then frees the object at -4 with SwgHeapFree.
    The free call may throw and only an empty-dtor local is live around it: its landing pad is
    the _Unwind_Resume call itself (retail's LSDA), which leaves that call's delay slot a nop. */
@@ -1492,7 +1492,7 @@ void ASSObject_deleting_dtor(char *a0) {
     { GuardE g; SwgHeapFree(a0 - 4); }
 }
 
-/* @implements 0x04ea4c us f_04ea4c
+/* @implements 0x04ea4c us ASHookMapConstruct
    WHAT IT DOES: constructs an empty red-black tree header in place: allocates the 36-byte header
    node (stored at +4), sets the node count at +8 to 0 and makes the node empty (color 0, no
    parent, left and right pointing at itself).
@@ -1517,7 +1517,7 @@ struct TreeHdr04ea4c : TreeBase04ea4c {
         header->right = header;
     }
 };
-void f_04ea4c(char *a0) {
+void ASHookMapConstruct(char *a0) {
     new (a0) TreeHdr04ea4c;
 }
 
@@ -1561,7 +1561,7 @@ void SwgHandleReset(char *s) {
     }
 }
 
-/* @implements 0x04eda0 us f_04eda0
+/* @implements 0x04eda0 us HandleListClear
    WHAT IT DOES: clears a circular list whose header node is at +4 of the argument: for each node
    runs SwgHandleReset on its +8 sub-object and frees the node with SwgHeapFree; then makes the header
    self-linked.
@@ -1572,7 +1572,7 @@ void SwgHandleReset(char *s) {
 struct ListLinks04eda0 { ListLinks04eda0 *next; ListLinks04eda0 *prev; };
 struct ListNode04eda0 : ListLinks04eda0 { char data[1]; };
 struct List04eda0 { int pad; ListNode04eda0 *node; };
-void f_04eda0(List04eda0 *l) {
+void HandleListClear(List04eda0 *l) {
     ListLinks04eda0 *cur = l->node->next;
     while (cur != l->node) {
         ListLinks04eda0 *tmp = cur;
@@ -1584,13 +1584,13 @@ void f_04eda0(List04eda0 *l) {
     l->node->prev = l->node;
 }
 
-/* @implements 0x04ee08 us f_04ee08
+/* @implements 0x04ee08 us SwgClipMapEraseSubtree
    WHAT IT DOES: recursively destroys a tree of nodes (child at +12, link at +8): for each node in the
    chain it recurses on the child, runs SwgHandleReset on the node's +36 sub-object and frees the node. */
-void f_04ee08(char *s2, char *s1) {
+void SwgClipMapEraseSubtree(char *s2, char *s1) {
     if (s1) {
         do {
-            f_04ee08(s2, FLD(char *, s1, 12));
+            SwgClipMapEraseSubtree(s2, FLD(char *, s1, 12));
             char *s0 = FLD(char *, s1, 8);
             SwgHandleReset(s1 + 36);
             SwgHeapFree(s1);
@@ -1599,13 +1599,13 @@ void f_04ee08(char *s2, char *s1) {
     }
 }
 
-/* @implements 0x04ee68 us f_04ee68
+/* @implements 0x04ee68 us ASHookMapEraseSubtree
    WHAT IT DOES: recursively destroys a chain of nodes (child at +12, link at +8): recurses on the child,
    then frees the node with SwgHeapFree. */
-void f_04ee68(char *s2, char *s1) {
+void ASHookMapEraseSubtree(char *s2, char *s1) {
     if (s1) {
         do {
-            f_04ee68(s2, FLD(char *, s1, 12));
+            ASHookMapEraseSubtree(s2, FLD(char *, s1, 12));
             char *s0 = FLD(char *, s1, 8);
             SwgHeapFree(s1);
             s1 = s0;
@@ -1613,7 +1613,7 @@ void f_04ee68(char *s2, char *s1) {
     }
 }
 
-/* @implements 0x04f1e0 us f_04f1e0
+/* @implements 0x04f1e0 us ASSObjectClone
    WHAT IT DOES: allocates a 12-byte block whose first word is its size (12), builds an object in
    the rest (vtable address ASNullVtable, then a zero word) and returns the object.
    HOW: `new` of a class whose operator new keeps the size header; the empty-destructor local
@@ -1630,17 +1630,17 @@ struct Obj04f1e0 {
         return p + 1;
     }
 };
-void *f_04f1e0(void) {
+void *ASSObjectClone(void) {
     GuardE g;
     return new Obj04f1e0;
 }
 
-/* @implements 0x04f7ec us f_04f7ec
+/* @implements 0x04f7ec us ASSObjectCallMethod
    WHAT IT DOES: calls a method of a script object that has none of its own: asks the prototype (ASVariableCallMethod) and returns its answer, an empty handle when it has none.
    HOW: each return builds the result and then releases the local handle; the empty handle comes from the constructor that would allocate a count for an object.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = key, a3 = arguments; exit: v0 = a0 */
-swg04Handle f_04f7ec(swg04Object *self, const swg04Key &key, const void *args) {
+swg04Handle ASSObjectCallMethod(swg04Object *self, const swg04Key &key, const void *args) {
     swg04Handle result = swg04PrototypeCall(self, key, args);
     if (!result.isNull()) return result;
     return swg04Handle(0);
@@ -1664,12 +1664,12 @@ struct swg04EmptyText {
     ~swg04EmptyText();
 };
 
-/* @implements 0x04fd68 us f_04fd68
+/* @implements 0x04fd68 us ASSObjectToString
    WHAT IT DOES: the text of a value that has none: returns an empty string.
    HOW: the string's throw() constructor is expanded into the result: it counts one more user of the shared empty block at g_swgEmptyStringRep and points at its characters, 12 bytes in.
    WAITS: no
    entry: a0 = result string; exit: v0 = a0 */
-swg04EmptyText f_04fd68(void) { return swg04EmptyText(); }
+swg04EmptyText ASSObjectToString(void) { return swg04EmptyText(); }
 
 }  // extern "C"
 
@@ -1688,20 +1688,20 @@ namespace swgC {
 
 extern "C" {
 
-extern const char D_1a2e88[];
-extern const char D_1a2f6c[];
-extern const char D_1a2f74[];
-extern const char D_1a2f7c[];
-extern const char D_1a2f84[];
-extern const char D_1a2f8c[];
-extern const char D_1a2f94[];
-extern const char D_1a2f9c[];
-extern const char D_1a2fa4[];
-extern const char D_1a2fac[];
-extern const char D_1a2fb4[];
-extern const char D_1a2fbc[];
-extern const char D_1a2fdc[];
-extern const char D_1a2fe4[];
+extern const char kASTypeNameObject[];
+extern const char kASAddMethod[];
+extern const char kASSubtractMethod[];
+extern const char kASMultiplyMethod[];
+extern const char kASDivideMethod[];
+extern const char kASModuloMethod[];
+extern const char kASBitAndMethod[];
+extern const char kASBitOrMethod[];
+extern const char kASBitXorMethod[];
+extern const char kASShiftLeftMethod[];
+extern const char kASShiftRightMethod[];
+extern const char kASShiftRightUnsignedMethod[];
+extern const char kASIncrementMethod[];
+extern const char kASDecrementMethod[];
 
 void ASContextBinaryOperator(void *self, const char *name);
 void ASContextUnaryOperator(void *self, const char *name);
@@ -1710,7 +1710,7 @@ void SwgHeapFree(void *p);
 void *SwgHeapAlloc(void *p);
 void MovieCommandListRemoveFor(void *obj, void *pair);
 void MovieCommandListInsert(void *out, void *obj, int *a, void *b);
-void f_050018(void);
+void ASPropertyHandlerAttach(void);
 void HandleListErase(void *out, void *obj, int *a);
 void HandleListInsert(void *out, void *obj, int *a, void *b);
 void MovieCommandRangeDestroy(void *out, void *a, void *obj);
@@ -1718,108 +1718,108 @@ void MovieCommandListClear(void *obj);
 void *SwgStringConstructChars(char *s, char *end, int len, int z);
 unsigned int strlen(const char *s);
 
-/* @implements 0x04ffc4 us f_04ffc4
+/* @implements 0x04ffc4 us ASVariableBitAnd
    WHAT IT DOES: Empty hook (returns at once); the object is not used. */
-void f_04ffc4(void *p)
+void ASVariableBitAnd(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x04ffcc us f_04ffcc
+/* @implements 0x04ffcc us ASVariableBitOr
    WHAT IT DOES: Empty hook (returns at once); the object is not used. */
-void f_04ffcc(void *p)
+void ASVariableBitOr(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x04ffd4 us f_04ffd4
+/* @implements 0x04ffd4 us ASVariableBitXor
    WHAT IT DOES: Empty hook (returns at once); the object is not used. */
-void f_04ffd4(void *p)
+void ASVariableBitXor(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x04ffdc us f_04ffdc
+/* @implements 0x04ffdc us ASVariableShiftLeft
    WHAT IT DOES: Empty hook (returns at once); the object is not used. */
-void f_04ffdc(void *p)
+void ASVariableShiftLeft(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x04ffe4 us f_04ffe4
+/* @implements 0x04ffe4 us ASVariableShiftRight
    WHAT IT DOES: Empty hook (returns at once); the object is not used. */
-void f_04ffe4(void *p)
+void ASVariableShiftRight(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x04ffec us f_04ffec
+/* @implements 0x04ffec us ASVariableShiftRightUnsigned
    WHAT IT DOES: Empty hook (returns at once); the object is not used. */
-void f_04ffec(void *p)
+void ASVariableShiftRightUnsigned(void *p)
 {
     (void)p;
 }
 
-/* @implements 0x04fff4 us f_04fff4
+/* @implements 0x04fff4 us ASSObjectEquals
    WHAT IT DOES: Returns 1 when the two words are equal, else 0. */
-int f_04fff4(int a, int b)
+int ASSObjectEquals(int a, int b)
 {
     return a == b;
 }
 
-/* @implements 0x050000 us f_050000
+/* @implements 0x050000 us ASVariableLessThan
    WHAT IT DOES: Returns zero; the object is not used. */
-int f_050000(void *p)
+int ASVariableLessThan(void *p)
 {
     (void)p;
     return 0;
 }
 
-/* @implements 0x050008 us f_050008
+/* @implements 0x050008 us ASVariableGreaterThan
    WHAT IT DOES: Returns zero; the object is not used. */
-int f_050008(void *p)
+int ASVariableGreaterThan(void *p)
 {
     (void)p;
     return 0;
 }
 
-/* @implements 0x050010 us f_050010
+/* @implements 0x050010 us AnCASContextSWGHandlerGetHooks
    WHAT IT DOES: Returns the word at +56 of the object (a field read). */
-int f_050010(int *p)
+int AnCASContextSWGHandlerGetHooks(int *p)
 {
     return *(int *)((char *)p + 56);
 }
 
-/* @implements 0x050718 us f_050718
+/* @implements 0x050718 us ASPropertyHandlerGetHooks
    WHAT IT DOES: Returns zero; the object is not used. */
-int f_050718(void *p)
+int ASPropertyHandlerGetHooks(void *p)
 {
     (void)p;
     return 0;
 }
 
-/* @implements 0x050738 us f_050738
+/* @implements 0x050738 us ASSObjectGetKind
    WHAT IT DOES: Returns the constant 8; the object is not used. */
-int f_050738(void *p)
+int ASSObjectGetKind(void *p)
 {
     (void)p;
     return 8;
 }
 
-/* @implements 0x05074c us f_05074c
+/* @implements 0x05074c us ASVariableGetContext
    WHAT IT DOES: Returns zero; the object is not used. */
-int f_05074c(void *p)
+int ASVariableGetContext(void *p)
 {
     (void)p;
     return 0;
 }
 
-/* @implements 0x050740 us f_050740
+/* @implements 0x050740 us ASSObjectGetTypeName
    WHAT IT DOES: Returns the .rodata name "object" (the ActionScript type name). */
-const char *f_050740(void *p)
+const char *ASSObjectGetTypeName(void *p)
 {
     (void)p;
-    return D_1a2e88;
+    return kASTypeNameObject;
 }
 
 /* @implements 0x05a3e0 us SwgMemoryGetReplayer
@@ -1836,13 +1836,13 @@ struct Guard4 {
     ~Guard4() {}
 };
 
-/* @implements 0x050720 us f_050720
+/* @implements 0x050720 us ASPropertyHandlerInvoke
    WHAT IT DOES: Zeroes the two words of the object through a temporary and returns the object. */
 struct Pair2 {
     int a, b;
 };
 
-void *f_050720(Pair2 *p)
+void *ASPropertyHandlerInvoke(Pair2 *p)
 {
     Pair2 t = {0, 0};
     *p = t;
@@ -1857,11 +1857,11 @@ char *SwgMemoryGetItemSelector(char *p, int i)
     return *(char **)(p + 32) + i * 56;
 }
 
-/* @implements 0x0502a0 us f_0502a0
-   WHAT IT DOES: Calls f_050018 with no arguments. */
-void f_0502a0(void)
+/* @implements 0x0502a0 us AnCASContextSWGHandlerAttach
+   WHAT IT DOES: Calls ASPropertyHandlerAttach with no arguments. */
+void AnCASContextSWGHandlerAttach(void)
 {
-    f_050018();
+    ASPropertyHandlerAttach();
 }
 
 /* @implements 0x059188 us ASContextKeyDown
@@ -1878,95 +1878,95 @@ void ASContextKeyUp(void *p, void *arg)
     ASContextSendKeyEvent(p, arg, 0);
 }
 
-/* @implements 0x0541f8 us f_0541f8
-   WHAT IT DOES: Passes the name string D_1a2f6c to ASContextBinaryOperator for this object. */
-void f_0541f8(void *p)
+/* @implements 0x0541f8 us ASContextAdd2
+   WHAT IT DOES: Passes the name string kASAddMethod to ASContextBinaryOperator for this object. */
+void ASContextAdd2(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f6c);
+    ASContextBinaryOperator(p, kASAddMethod);
 }
 
-/* @implements 0x054218 us f_054218
-   WHAT IT DOES: Passes the name string D_1a2f74 to ASContextBinaryOperator for this object. */
-void f_054218(void *p)
+/* @implements 0x054218 us ASContextSubtract
+   WHAT IT DOES: Passes the name string kASSubtractMethod to ASContextBinaryOperator for this object. */
+void ASContextSubtract(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f74);
+    ASContextBinaryOperator(p, kASSubtractMethod);
 }
 
-/* @implements 0x054238 us f_054238
-   WHAT IT DOES: Passes the name string D_1a2f7c to ASContextBinaryOperator for this object. */
-void f_054238(void *p)
+/* @implements 0x054238 us ASContextMultiply
+   WHAT IT DOES: Passes the name string kASMultiplyMethod to ASContextBinaryOperator for this object. */
+void ASContextMultiply(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f7c);
+    ASContextBinaryOperator(p, kASMultiplyMethod);
 }
 
-/* @implements 0x054258 us f_054258
-   WHAT IT DOES: Passes the name string D_1a2f84 to ASContextBinaryOperator for this object. */
-void f_054258(void *p)
+/* @implements 0x054258 us ASContextDivide
+   WHAT IT DOES: Passes the name string kASDivideMethod to ASContextBinaryOperator for this object. */
+void ASContextDivide(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f84);
+    ASContextBinaryOperator(p, kASDivideMethod);
 }
 
-/* @implements 0x054278 us f_054278
-   WHAT IT DOES: Passes the name string D_1a2f8c to ASContextBinaryOperator for this object. */
-void f_054278(void *p)
+/* @implements 0x054278 us ASContextModulo
+   WHAT IT DOES: Passes the name string kASModuloMethod to ASContextBinaryOperator for this object. */
+void ASContextModulo(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f8c);
+    ASContextBinaryOperator(p, kASModuloMethod);
 }
 
-/* @implements 0x054298 us f_054298
-   WHAT IT DOES: Passes the name string D_1a2f94 to ASContextBinaryOperator for this object. */
-void f_054298(void *p)
+/* @implements 0x054298 us ASContextBitAnd
+   WHAT IT DOES: Passes the name string kASBitAndMethod to ASContextBinaryOperator for this object. */
+void ASContextBitAnd(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f94);
+    ASContextBinaryOperator(p, kASBitAndMethod);
 }
 
-/* @implements 0x0542b8 us f_0542b8
-   WHAT IT DOES: Passes the name string D_1a2f9c to ASContextBinaryOperator for this object. */
-void f_0542b8(void *p)
+/* @implements 0x0542b8 us ASContextBitOr
+   WHAT IT DOES: Passes the name string kASBitOrMethod to ASContextBinaryOperator for this object. */
+void ASContextBitOr(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2f9c);
+    ASContextBinaryOperator(p, kASBitOrMethod);
 }
 
-/* @implements 0x0542d8 us f_0542d8
-   WHAT IT DOES: Passes the name string D_1a2fa4 to ASContextBinaryOperator for this object. */
-void f_0542d8(void *p)
+/* @implements 0x0542d8 us ASContextBitXor
+   WHAT IT DOES: Passes the name string kASBitXorMethod to ASContextBinaryOperator for this object. */
+void ASContextBitXor(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2fa4);
+    ASContextBinaryOperator(p, kASBitXorMethod);
 }
 
-/* @implements 0x0542f8 us f_0542f8
-   WHAT IT DOES: Passes the name string D_1a2fac to ASContextBinaryOperator for this object. */
-void f_0542f8(void *p)
+/* @implements 0x0542f8 us ASContextBitLShift
+   WHAT IT DOES: Passes the name string kASShiftLeftMethod to ASContextBinaryOperator for this object. */
+void ASContextBitLShift(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2fac);
+    ASContextBinaryOperator(p, kASShiftLeftMethod);
 }
 
-/* @implements 0x054318 us f_054318
-   WHAT IT DOES: Passes the name string D_1a2fb4 to ASContextBinaryOperator for this object. */
-void f_054318(void *p)
+/* @implements 0x054318 us ASContextBitRShift
+   WHAT IT DOES: Passes the name string kASShiftRightMethod to ASContextBinaryOperator for this object. */
+void ASContextBitRShift(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2fb4);
+    ASContextBinaryOperator(p, kASShiftRightMethod);
 }
 
-/* @implements 0x054338 us f_054338
-   WHAT IT DOES: Passes the name string D_1a2fbc to ASContextBinaryOperator for this object. */
-void f_054338(void *p)
+/* @implements 0x054338 us ASContextBitURShift
+   WHAT IT DOES: Passes the name string kASShiftRightUnsignedMethod to ASContextBinaryOperator for this object. */
+void ASContextBitURShift(void *p)
 {
-    ASContextBinaryOperator(p, D_1a2fbc);
+    ASContextBinaryOperator(p, kASShiftRightUnsignedMethod);
 }
 
-/* @implements 0x05504c us f_05504c
-   WHAT IT DOES: Passes the name string D_1a2fdc to ASContextUnaryOperator for this object. */
-void f_05504c(void *p)
+/* @implements 0x05504c us ASContextIncrement
+   WHAT IT DOES: Passes the name string kASIncrementMethod to ASContextUnaryOperator for this object. */
+void ASContextIncrement(void *p)
 {
-    ASContextUnaryOperator(p, D_1a2fdc);
+    ASContextUnaryOperator(p, kASIncrementMethod);
 }
 
-/* @implements 0x05506c us f_05506c
-   WHAT IT DOES: Passes the name string D_1a2fe4 to ASContextUnaryOperator for this object. */
-void f_05506c(void *p)
+/* @implements 0x05506c us ASContextDecrement
+   WHAT IT DOES: Passes the name string kASDecrementMethod to ASContextUnaryOperator for this object. */
+void ASContextDecrement(void *p)
 {
-    ASContextUnaryOperator(p, D_1a2fe4);
+    ASContextUnaryOperator(p, kASDecrementMethod);
 }
 
 /* @implements 0x059cb0 us SwgMemoryFree
@@ -1989,11 +1989,11 @@ void SwgMemoryRemoveCommands(void *p, void *q)
     MovieCommandListRemoveFor((char *)p + 44, tmp);
 }
 
-/* @implements 0x052f4c us f_052f4c
+/* @implements 0x052f4c us ASContextPop
    WHAT IT DOES: Passes the sub-object at +328 and the value chain +328 -> +4 -> +4 to
    HandleListErase, with the output buffer at sp+16.
    */
-void f_052f4c(char *p)
+void ASContextPop(char *p)
 {
     char *q = p + 328;
     int buf[4];
@@ -2034,11 +2034,11 @@ void *SwgMemoryAlloc(void *p, char *q)
     return (char *)r + 4;
 }
 
-/* @implements 0x052b14 us f_052b14
+/* @implements 0x052b14 us ASContextPushRegister
    WHAT IT DOES: Passes the output buffer, obj+328, the word at obj+328+4 and the
    sub-object at obj+296+index*8 to HandleListInsert.    Remaining difference: argument setup order: retail sets a2 (sp+16) before a0 (sp); ours the reverse (2 of 16 words differ, first at +0x24).
    */
-void f_052b14(char *p, int idx)
+void ASContextPushRegister(char *p, int idx)
 {
     char *q = p + 328;
     int L1[4];
@@ -2047,11 +2047,11 @@ void f_052b14(char *p, int idx)
     HandleListInsert(L1, q, L2, p + 296 + idx * 8);
 }
 
-/* @implements 0x052dbc us f_052dbc
+/* @implements 0x052dbc us ASContextPushDuplicate
    WHAT IT DOES: Passes the chain obj+328 -> +4 -> +4 value and its advanced pointer to
    HandleListInsert.    Remaining difference: store/load order: retail loads the inner word before storing the outer one to sp+16; ours stores first (2 of 16 words differ, first at +0x20).
    */
-void f_052dbc(char *p)
+void ASContextPushDuplicate(char *p)
 {
     char *q = p + 328;
     int L1[4];
@@ -3554,7 +3554,7 @@ struct swg12MemberMap {
     int alloc;
     swg12Links *header;
     int count;
-    void eraseSubtree(swg12Links *n) __asm__("f_04e930");
+    void eraseSubtree(swg12Links *n) __asm__("ASMemberMapEraseSubtree");
     swg12TreeIter begin() { return swg12TreeIter(header->left); }
     swg12TreeIter end() { return swg12TreeIter(header); }
     void clear() {
@@ -5420,7 +5420,7 @@ void SwgStringLeakHard(char **s) {
 /* @implements 0x05f4d0 us ASLevelMapConstruct
    WHAT IT DOES: constructs an empty red-black tree header (the map's) in place: allocates the
    24-byte header node (stored at +4), sets the node count at +8 to 0 and makes the node empty
-   (color 0, no parent, left and right pointing at itself). Same as f_04ea4c with a bigger node.
+   (color 0, no parent, left and right pointing at itself). Same as ASHookMapConstruct with a bigger node.
    HOW: base class (empty-destructor guard base, allocates the node) plus derived constructor
    body; the guard base gives the _Unwind_Resume landing pad around the allocation.
    WAITS: no
@@ -6515,21 +6515,21 @@ static inline void dflt(char *s, int i) {
 }
 /* The command names live in the object file's string pool between literals of functions not
    yet written; named by their retail addresses so this file's own pool keeps retail's order. */
-extern char D_1a2d04[]; /* "_SWGKEYREPEATON" */
-extern char D_1a2d14[]; /* "_SWGKEYREPEATOFF" */
-extern char D_1a2d28[]; /* "_SWGEND" */
+extern char kSwgCommandKeyRepeatOn[]; /* "_SWGKEYREPEATON" */
+extern char kSwgCommandKeyRepeatOff[]; /* "_SWGKEYREPEATOFF" */
+extern char kSwgCommandEnd[]; /* "_SWGEND" */
 
-/* @implements 0x04dd14 us f_04dd14
+/* @implements 0x04dd14 us AnCSwgCallBackRunCommand
    WHAT IT DOES: handles the _SWGKEYREPEATON/_SWGKEYREPEATOFF/_SWGEND command names by setting the matching flag, else forwards the name to the default handler through the vtable. */
-void f_04dd14(char *s, int i) {
+void AnCSwgCallBackRunCommand(char *s, int i) {
     char **names = (char **)W(s, 12);
-    if (strcmp(names[i], D_1a2d04) == 0) {
+    if (strcmp(names[i], kSwgCommandKeyRepeatOn) == 0) {
         int p = W(s, 24);
         if (p) *(char*)p = 1; else dflt(s, i);
-    } else if (strcmp(((char **)W(s, 12))[i], D_1a2d14) == 0) {
+    } else if (strcmp(((char **)W(s, 12))[i], kSwgCommandKeyRepeatOff) == 0) {
         int p = W(s, 24);
         if (p) *(char*)p = 0; else dflt(s, i);
-    } else if (strcmp(((char **)W(s, 12))[i], D_1a2d28) == 0) {
+    } else if (strcmp(((char **)W(s, 12))[i], kSwgCommandEnd) == 0) {
         int p = W(s, 20);
         if (p) *(int*)p = 1; else dflt(s, i);
     } else dflt(s, i);
@@ -6540,9 +6540,9 @@ void f_04dd14(char *s, int i) {
 int iprintf(const char *, ...);
 extern unsigned g_swgHeapBase, g_swgHeapSize, g_swgHeapUsedBlocks, g_swgHeapClassCount, g_swgHeapClassShift, g_swgHeapTop, g_swgHeapBytesLeft, g_swgHeapLargeBlocks;
 extern unsigned *g_swgHeapFreeLists;
-extern char D_1a2db0[], D_1a2e14[], D_1a2ddc[];
+extern char kSwgHeapErrorFreeAlign[], kSwgHeapErrorFreePool[], kSwgHeapErrorFreeRange[];
 extern unsigned g_swgHeapLeastLeft;
-extern char D_1a2d30[], D_1a2d60[], D_1a2d94[];
+extern char kSwgHeapErrorHeader[], kSwgHeapErrorTooLarge[], kSwgHeapErrorMallocZero[];
 int puts(const char *);
 int SwgHeapSizeClass(unsigned);
 /* the player's heap: every block has this header; the free ones of a size class, the ones in use and the
@@ -6565,14 +6565,14 @@ extern swg04Block *swg04HeapTop __asm__("g_swgHeapTop");
    Remaining difference: 508 bytes against 512, 111 of 128 words: retail fills the slot of the test for an empty class list from the branch target (`li v0,-16`, which it then has twice), so that test was not taken for a pointer's; holding the block as a plain word does not give it. The block, its size and what is left of it are in a0, a1 and v1, in retail v1, a0 and a1. The second read of the heap top goes through a volatile pointer only because retail loads it again. */
 void *SwgHeapAlloc(unsigned n) {
     if (n == 0) {
-        puts(D_1a2d94);
+        puts(kSwgHeapErrorMallocZero);
         return 0;
     }
     int cls = SwgHeapSizeClass((n - 1) >> g_swgHeapClassShift);
     swg04Block *b;
     if (cls != -1 && (b = swg04FreeBlocks[cls]) != 0) {
         if ((unsigned)b < g_swgHeapBase || (unsigned)b >= g_swgHeapBase + g_swgHeapSize) {
-            iprintf(D_1a2d30, b);
+            iprintf(kSwgHeapErrorHeader, b);
             return 0;
         }
         swg04FreeBlocks[cls] = b->next;
@@ -6603,7 +6603,7 @@ void *SwgHeapAlloc(unsigned n) {
                 }
             }
             if (!f) {
-                iprintf(D_1a2d60, n);
+                iprintf(kSwgHeapErrorTooLarge, n);
                 return 0;
             }
         } else {
@@ -6632,11 +6632,11 @@ void SwgHeapFree(void *pp) {
     unsigned p = (unsigned)pp;
     if (p == 0) return;
     swg04Block *b = (swg04Block *)(p - 16);
-    if ((unsigned)b & 15) { iprintf(D_1a2db0, p); return; }
-    if (b->pool) { iprintf(D_1a2e14, b->pool, 0); return; }
+    if ((unsigned)b & 15) { iprintf(kSwgHeapErrorFreeAlign, p); return; }
+    if (b->pool) { iprintf(kSwgHeapErrorFreePool, b->pool, 0); return; }
     unsigned lo = g_swgHeapBase;
     unsigned hi = lo + g_swgHeapSize;
-    if (p < lo || !(p < hi)) { iprintf(D_1a2ddc, lo, p, hi); return; }
+    if (p < lo || !(p < hi)) { iprintf(kSwgHeapErrorFreeRange, lo, p, hi); return; }
     swg04Block *prev = b->prev;
     if (prev) prev->next = b->next;
     swg04Block *next = b->next;
@@ -6664,7 +6664,7 @@ void SwgHeapFree(void *pp) {
    WHAT IT DOES: destructor of a container object: stores its vtable, clears the list member, frees it and runs the base destructor. */
 
 extern char ASPropertyHandlerVtable[];
-void f_04ee68(void*,void*);
+void ASHookMapEraseSubtree(void*,void*);
 void ASSObject_base_dtor(void*) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void SwgHeapFree(void *);
 struct Base { int a; ~Base() { ASSObject_base_dtor(this);} };
@@ -6672,7 +6672,7 @@ struct Node { Node*l; Node*p; Node*r; Node*q; };
 struct Lst { int pad; Node *head; int size;
  void clear(){
   if (size) {
-    f_04ee68(this, head->p);
+    ASHookMapEraseSubtree(this, head->p);
     size=0;
     head->r = head;
     head->p = 0;
@@ -6737,14 +6737,14 @@ struct swg04Chars {
 };
 struct swg04NameNode { int colour; swg04NameNode *parent, *left, *right; swg04Chars name; };
 
-/* @implements 0x04ec74 us f_04ec74
+/* @implements 0x04ec74 us SwgNameSetEraseSubtree
    WHAT IT DOES: frees a subtree of the script machine's set of names: each node's string is released and the node freed.
    HOW: calls itself for the right side and goes on with the left one.
    WAITS: no
    entry: a0 = name set, a1 = subtree or 0; exit: none */
-void f_04ec74(void *set, swg04NameNode *n) {
+void SwgNameSetEraseSubtree(void *set, swg04NameNode *n) {
     while (n) {
-        f_04ec74(set, n->right);
+        SwgNameSetEraseSubtree(set, n->right);
         swg04NameNode *left = n->left;
         n->name.~swg04Chars();
         SwgHeapFree(n);
@@ -6808,12 +6808,12 @@ struct swg05Hooked {
     const void *args;           /* +52 */
 };
 
-/* @implements 0x050650 us f_050650
+/* @implements 0x050650 us ASPropertyHandlerSetProperty
    WHAT IT DOES: sets a built-in member of an object by key: when the member map holds the key and the entry is a value (kind 1), the caller and the new value (as the one argument) are remembered, the argument count checked (ASPropertyHookCheckArgNum) and the entry run (slot 43, how = 1). Says whether the key was such a member.
    HOW: the kind is tested through the entry's own predicate, so the comparison is made as a value; the handle that slot 43 returns is dropped at once.
    WAITS: no
    entry: a0 = object, a1 = caller, a2 = key, a3 = value handle; exit: v0 = 1 when the member was set, 0 otherwise */
-bool f_050650(swg05Hooked *self, void *caller, const void *key, const void *value) {
+bool ASPropertyHandlerSetProperty(swg05Hooked *self, void *caller, const void *key, const void *value) {
     swg05HookIter i = self->hooks.find(key);
     bool handled = false;
     if (i != self->hooks.end() && i->hook->isValue()) {
@@ -7434,15 +7434,15 @@ extern char Swg03HandlerVtable[] __asm__("AnCASContextSWGHandlerVtable");
 extern char Swg03MessageText[] __asm__("g_swgTextDrawer");
 extern char Swg03ContextBaseType[] __asm__("D_1a3b18");
 extern char Swg03ContextType[] __asm__("D_1a3b64");
-void Swg03ListInit(void *list, const Swg03ListAllocator *a) __asm__("f_04e694");
-void Swg03DestroyGroups(void *first, void *last, int) __asm__("f_04e65c");
-void Swg03FreeGroups(void *vector, void *first, int n) __asm__("f_04e638");
+void Swg03ListInit(void *list, const Swg03ListAllocator *a) __asm__("MovieCommandListConstruct");
+void Swg03DestroyGroups(void *first, void *last, int) __asm__("ItemSelectorRangeDestroy");
+void Swg03FreeGroups(void *vector, void *first, int n) __asm__("SwgHeapFreeIfSet");
 void Swg03MovieInit(void *movie, void *memory, void *file, void *renderer, void *sound, void *context, void *callBack,
                     int frameLength, int flag) __asm__("f_15b170");
-void Swg03ContextInit(void *) __asm__("f_04e1a0");
+void Swg03ContextInit(void *) __asm__("ASContextConstruct");
 void Swg03ValueEnd(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void Swg03ObjectEnd(void *) throw() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
-void Swg03MemberMapEnd(void *) __asm__("f_04e6d0");
+void Swg03MemberMapEnd(void *) __asm__("ASMemberMapDestruct");
 unsigned Swg03DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 
 /* the movie's memory (swg::Memory<>): two vectors and a list of blocks */
@@ -7612,7 +7612,7 @@ struct Swg03ObjectPart {
     ~Swg03ObjectPart() { Swg03ObjectEnd(this); }
 };
 struct Swg03HookLess { Swg03HookLess() {} };
-void Swg03HookMapInit(void *map, const Swg03HookLess &less, const Swg03HookAllocator &a) __asm__("f_04ea4c");
+void Swg03HookMapInit(void *map, const Swg03HookLess &less, const Swg03HookAllocator &a) __asm__("ASHookMapConstruct");
 struct Swg03HookMap {
     int w0[4];
     Swg03HookMap() { Swg03HookMapInit(this, Swg03HookLess(), Swg03HookAllocator()); }
@@ -7755,7 +7755,7 @@ int __eqdf2(double a, double b);
 int iprintf(const char *fmt, ...);
 int strtod(void *a, int b);
 int strtol(void *a, int b, int c);
-void f_04ee68(void *a, int b);
+void ASHookMapEraseSubtree(void *a, int b);
 void SwgHeapFree(void *p);
 void RbTreeIteratorDecrement(char **it);
 void *SwgHeapAlloc(unsigned n);
@@ -7971,7 +7971,7 @@ struct Tr65b30 : Base65b30 {
         vt = ASPropertyHandlerVtable;
         Hdr65b30 *mp = &m;
         if (mp->cnt) {
-            f_04ee68(mp, W(mp->hdr, 4));
+            ASHookMapEraseSubtree(mp, W(mp->hdr, 4));
             mp->cnt = 0;
             *(void **)((char *)mp->hdr + 8) = mp->hdr;
             *(void **)((char *)mp->hdr + 4) = 0;
@@ -8378,7 +8378,7 @@ struct D06357c : B04e8d8 {
 
 /* @implements 0x06357c us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipD1Ev
    WHAT IT DOES: destructor: stores vtable ASMovieClipVtable, empties the tree member at +48 (ASLevelMapEraseSubtree, reset header), frees its header (SwgHeapFree), destroys the member at +32 (SwgClipVectorDestruct) and the base (ASSObject_base_dtor).
-   HOW: the tree header owner has an empty-destructor base (retail's bare second landing pad) and frees through an inline function (the argument stays a pseudo, so sched1 hoists its load above the exception-pointer copy), as f_04e6d0.
+   HOW: the tree header owner has an empty-destructor base (retail's bare second landing pad) and frees through an inline function (the argument stays a pseudo, so sched1 hoists its load above the exception-pointer copy), as ASMemberMapDestruct.
    WAITS: no
    entry: a0 = object; exit: none */
 void ASMovieClip_dtor(void *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipD1Ev");
@@ -9223,7 +9223,7 @@ void SwgObjectDelete(void *);
 void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void ASSObject_base_dtor(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void SwgHeapFree(void *);
-void f_04ee68(void *, void *);
+void ASHookMapEraseSubtree(void *, void *);
 void SwgStringCopy(void *, void *);
 extern char ASStringVtable[];
 extern char ASPropertyHandlerVtable[];
@@ -9254,7 +9254,7 @@ struct Node1 { Node1*l; Node1*p; Node1*r; Node1*q; };
 struct Lst1 { int pad; Node1 *head; int size;
  void clear(){
   if (size) {
-    f_04ee68(this, head->p);
+    ASHookMapEraseSubtree(this, head->p);
     size=0;
     head->r = head;
     head->p = 0;
@@ -10229,10 +10229,10 @@ struct ObD {
 struct R { int *a; int *c; ~R(){ SwgHandleReset(this);} };
 struct It { int *p; It(){} It(const It&o){p=o.p;} };
 
-/* @implements 0x055220 us f_055220
+/* @implements 0x055220 us ASContextPopBoolean
    WHAT IT DOES: copies the counted handle found two links down the chain at +328 (bumping its refcount), calls HandleListErase with that chain, then calls virtual slot 22 on the handle's object and returns the result.
    The last scratch-slot store is a plain (non-volatile) store written before b, so sched2 puts it last and dbr can move it into the call's delay slot. */
-int f_055220(char *p) {
+int ASContextPopBoolean(char *p) {
   H h; volatile int t[4]; int out[4]; int b;
   char *q = p + 328;
   int a = *(int*)(q+4);
@@ -10255,12 +10255,12 @@ unsigned slen(const char*) __asm__("strlen");
 struct E { int a, b, c, d; };
 struct A5 { int v[5]; };
 struct B5 { const char *v[5]; };
-/* @implements 0x04f35c us f_04f35c
+/* @implements 0x04f35c us ASSObjectGetMember
    WHAT IT DOES: reads a member of a script object: what its prototype chain answers for the key (ASVariableGetMember), else its own member; an empty handle when there is none.
    HOW: each return copies the handle out and then releases the local one; the map's find cannot throw.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = key; exit: v0 = a0 */
-swgB::swg04Handle f_04f35c(swgB::swg04Object *self, const swgB::swg04Key &key) {
+swgB::swg04Handle ASSObjectGetMember(swgB::swg04Object *self, const swgB::swg04Key &key) {
     swgB::swg04Handle found = swgB::swg04PrototypeMember(self, key);
     if (!found.isNull()) return found;
     swgB::swg04MemberIter i = self->members.find(key);
@@ -10268,12 +10268,12 @@ swgB::swg04Handle f_04f35c(swgB::swg04Object *self, const swgB::swg04Key &key) {
     return swgB::swg04Handle(0);
 }
 
-/* @implements 0x04f874 us f_04f874
+/* @implements 0x04f874 us ASSObjectCopyMembers
    WHAT IT DOES: copies all members of another script object into this one, each through this object's own setter (slot 14). A value that is no script object, or none, is left alone.
    HOW: walks the other object's member map from the leftmost node to the header.
    WAITS: no
    entry: a0 = object, a1 = value to copy from, or 0; exit: none */
-void f_04f874(swgB::swg04Object *self, swgB::swg04Variable *value) {
+void ASSObjectCopyMembers(swgB::swg04Object *self, swgB::swg04Variable *value) {
     if (!value) return;
     swgB::swg04Object *from = (swgB::swg04Object *)__dynamic_cast(value, ASVariableTypeInfo, ASSObjectTypeInfo, 0);
     if (!from) return;
@@ -10315,11 +10315,11 @@ struct swg04FunctionTable {
     }
 };
 
-/* @implements 0x04e74c us f_04e74c
+/* @implements 0x04e74c us AnCASContextSWGHandlerSetup
    WHAT IT DOES: gives the handler of the game's own functions its host object and the table of the five functions scripts can call: each name with, as its argument count, the length of its argument type string; an entry of kind 1 ends the table.
    WAITS: no
    entry: a0 = handler, a1 = host object; exit: none */
-void f_04e74c(swg04FunctionTable *self, int host) {
+void AnCASContextSWGHandlerSetup(swg04FunctionTable *self, int host) {
     self->host = (void *)host;
     A5 names = *(A5 *)kSwgHandlerHookNames;
     B5 types = *(B5 *)kSwgHandlerHookArgTypes;
@@ -10352,7 +10352,7 @@ void *memcpy(void *, const void *, unsigned);
 char *SwgStringNewRep(unsigned, void *) throw();
 extern "C" void memcpy_v(void *, const void *, unsigned) throw() __asm__("memcpy");
 void f_1310e8(const char *);
-extern char D_1a3234[];
+extern char kSwgStringNullError[];
 extern char g_swgEmptyStringRep[];
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
@@ -10377,7 +10377,7 @@ char *SwgStringNewRepFromSubstring(char *b, char *e, void *a, int x) throw() {
         sceKernelCpuResumeIntr(st);
         return rp + 12;
     }
-    if (!b) f_1310e8(D_1a3234);
+    if (!b) f_1310e8(kSwgStringNullError);
     unsigned n = e - b;
     char *r = SwgStringNewRep(n, a);
     char *d = r + 12;
@@ -10401,7 +10401,7 @@ char *SwgStringConstructChars(char *b, char *e, void *a, int x) throw() {
         sceKernelCpuResumeIntr(st);
         return rp + 12;
     }
-    if (!b) f_1310e8(D_1a3234);
+    if (!b) f_1310e8(kSwgStringNullError);
     unsigned n = e - b;
     char *r = SwgStringNewRep(n, a);
     char *d = r + 12;
@@ -10410,7 +10410,7 @@ char *SwgStringConstructChars(char *b, char *e, void *a, int x) throw() {
     d[n] = 0;
     return d;
 }
-void f_04e930(void *, void *);
+void ASMemberMapEraseSubtree(void *, void *);
 void RbTreeIteratorIncrement(void *);
 char *RbTreeRebalanceForErase(void *, void *, void *, void *);
 struct It4 { int *p; int pad[3]; It4() {} It4(const It4 &o) { p = o.p; } It4 operator++(int) { It4 t(*this); RbTreeIteratorIncrement(this); return t; } };
@@ -10627,7 +10627,7 @@ void ASContextAttachMovie(swgF::swg13Vm *vm, swgF::swg13Variable *target, const 
 }
 /* @draft 0x06b0f0 us ASContextDuplicateMovieClip
    WHAT IT DOES: duplicates a clip under a new name and level: the copy is made for the current scope's clip, a clip already at that level of the copy's parent is released, and the copy gets its script object (prototype from the clip class), an entry in the machine's clip map and, when it has a parent, a member of the parent's object and a place in the parent's level tables. Levels from 16384 up count from there.
-   HOW: the method form of the "clone sprite" action f_0517f8.
+   HOW: the method form of the "clone sprite" action ASContextCloneSprite.
    WAITS: no
    entry: a0 = machine, a1 = clip to copy, a2 = new name, a3 = level; exit: none
    Remaining difference: 5 of 237 words, registers only: in scopes.back() the list's end is in v1 and the last node in v0, ours the other way round (a tie of
@@ -10706,7 +10706,7 @@ void *ASContextEnterFunction(void *, void *, void *, void *, int);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern char g_swgEmptyStringRep[];
-extern char D_1a3014[], D_1a301c[], D_1a3024[], D_1a302c[], ASBooleanVtable[], ASFloatVtable[], ASStringVtable[];
+extern char kASToBooleanMethod[], kASToNumberMethod[], kASToStringMethod[], kASNewObjectWarning[], ASBooleanVtable[], ASFloatVtable[], ASStringVtable[];
 extern char ASSObjectVtable[], ASSoundObjectVtable[], ASVariableTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE"), ASFunctionTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionE"), kSwgStringTerminal[];
 
 /* reference-counted pointer pair: object and a heap count; the destructor is SwgHandleReset */
@@ -10806,7 +10806,7 @@ struct Str6 {
     if (s1 <= 0) SwgHeapFreeNoThrow(s2, &g);
   }
 };
-/* the 68-byte object built by f_050e04: a vtable, a tree header, the owner key and a sub-object */
+/* the 68-byte object built by ASContextRegisterClip: a vtable, a tree header, the owner key and a sub-object */
 struct Obj6 {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
   static void operator delete(void *p) { SwgHeapFree((char *)p - 4); }
@@ -10851,7 +10851,7 @@ static inline char *slot6(char *tree, int *kp) {
   return it;
 }
 
-extern char D_1a2e94[]; /* "_mc%p_" */
+extern char kASUnnamedClipFormat[]; /* "_mc%p_" */
 
 void HandleListErase(void *, void *, void *); void HandleListInsert(void *, void *, void *, void *);
 void SwgStringCopy(void *, void *); int f_15c098(int, int);
@@ -10892,7 +10892,7 @@ static inline void grab6(Hd6 &h, char *q, void *out) {
 }
 
 
-void WordVectorReserve(void *, int); void WordVectorAssign(void *, void *); void WordVectorInsertAux(void *, void *, void *); void f_04ea4c(void *, void *, void *);
+void WordVectorReserve(void *, int); void WordVectorAssign(void *, void *); void WordVectorInsertAux(void *, void *, void *); void ASHookMapConstruct(void *, void *, void *);
 extern char ASFunctionVtable[], ASPropertyHandlerVtable[];
 struct Pt6 {
   void *p; int *cnt;
@@ -10941,12 +10941,12 @@ struct ObB6 {
     Q6(this, 0) = (int)ASPropertyHandlerVtable;
     nd[2] = (int)nd; Q6(this, 16) = 0; nd[3] = (int)nd; nd[0] = 0;
     int tag[16]; int junk;
-    f_04ea4c((char *)this + 24, &junk, tag);
+    ASHookMapConstruct((char *)this + 24, &junk, tag);
   }
 };
 
 
-int ASMemberKeyEqual(void *, void *); extern const char *D_1d2d7c[20]; extern char ASUndefinedVtable[];
+int ASMemberKeyEqual(void *, void *); extern const char *kASClipPropertyNames[20]; extern char ASUndefinedVtable[];
 struct Ob12 {
   void *vt; int x;
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
@@ -11174,13 +11174,13 @@ extern char ASSObjectVtable[];
 struct RbN { int color; RbN *parent, *left, *right; };
 void RbTreeRotateLeft(RbN *, RbN **);
 void RbTreeRotateRight(RbN *, RbN **);
-void f_04eda0(void *);
-void f_04ee08(void *, void *);
-void f_04ec74(void *, void *);
+void HandleListClear(void *);
+void SwgClipMapEraseSubtree(void *, void *);
+void SwgNameSetEraseSubtree(void *, void *);
 extern char ASContextVtable[], SwgASContextBaseVtable[];
 void ButtonRangeCopyNew(void *, void *, void *, int);
 void SelectorRangeCopyNew(void *, void *, void *, int);
-void f_04e65c2(void *, void *, int) __asm__("f_04e65c");
+void f_04e65c2(void *, void *, int) __asm__("ItemSelectorRangeDestroy");
 void HandleRangeCopyNew(void *, void *, void *, int);
 void f_1312d4(const char *);
 extern char kSwgVectorReserveText[]; /* "vector::reserve" */
@@ -11549,7 +11549,7 @@ struct E56 { char b[56]; };
 struct swg09RecordVector { int alloc; E56 *first, *last, *cap; };
 
 /* @implements 0x05c154 us SelectorVectorReserve
-   WHAT IT DOES: reserve of a vector of 56-byte records: as HandleVectorReserve, the old records destroyed by the out-of-line range function f_04e65c.
+   WHAT IT DOES: reserve of a vector of 56-byte records: as HandleVectorReserve, the old records destroyed by the out-of-line range function ItemSelectorRangeDestroy.
    HOW: the library's text; a failing copy frees the new block and is thrown on.
    WAITS: no
    entry: a0 = vector, a1 = n; exit: none */
@@ -11606,14 +11606,14 @@ static inline void init_map_(char *m) {
 }
 
 struct RefD { char *p; int *rc; ~RefD() { SwgHandleReset(this); } };
-struct VecD3 { int a, b, c; ~VecD3() { f_04eda0(this); SwgHeapFree((void *)b); } };
-struct VecD2 { int a, b; ~VecD2() { f_04eda0(this); SwgHeapFree((void *)b); } };
+struct VecD3 { int a, b, c; ~VecD3() { HandleListClear(this); SwgHeapFree((void *)b); } };
+struct VecD2 { int a, b; ~VecD2() { HandleListClear(this); SwgHeapFree((void *)b); } };
 struct MapE { int a; int *hdr; int cnt;
-    ~MapE() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
+    ~MapE() { if (cnt) SwgClipMapEraseSubtree(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct MapE16 { int a; int *hdr; int cnt; int d;
-    ~MapE16() { if (cnt) f_04ee08(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
+    ~MapE16() { if (cnt) SwgClipMapEraseSubtree(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct MapF { int a; int *hdr; int cnt;
-    ~MapF() { if (cnt) f_04ec74(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
+    ~MapF() { if (cnt) SwgNameSetEraseSubtree(this, (void *)hdr[1]); cnt = 0; hdr[2] = (int)hdr; hdr[1] = 0; hdr[3] = (int)hdr; SwgHeapFree(hdr); } };
 struct CtxBase { char *vt; ~CtxBase() { vt = SwgASContextBaseVtable; } };
 struct Ctx : CtxBase {
     int pad4;
@@ -11643,7 +11643,7 @@ struct Swg10CtxNames : Swg10CtxTreeBase {
     int compare;
     ~Swg10CtxNames() {
         if (count != 0) {
-            f_04ec74(this, header->parent);
+            SwgNameSetEraseSubtree(this, header->parent);
             header->left = header;
             header->parent = 0;
             header->right = header;
@@ -11656,7 +11656,7 @@ struct Swg10CtxClips : Swg10CtxTreeBase {
     int compare;
     ~Swg10CtxClips() {
         if (count != 0) {
-            f_04ee08(this, header->parent);
+            SwgClipMapEraseSubtree(this, header->parent);
             header->left = header;
             header->parent = 0;
             header->right = header;
@@ -11667,7 +11667,7 @@ struct Swg10CtxClips : Swg10CtxTreeBase {
 struct Swg10CtxList {
     int alloc;
     void *head;
-    ~Swg10CtxList() { f_04eda0(this); Swg10CtxFree(head); }
+    ~Swg10CtxList() { HandleListClear(this); Swg10CtxFree(head); }
 };
 struct Swg10CtxHandle { void *object; int *refs; ~Swg10CtxHandle() { SwgHandleReset(this); } };
 struct Swg10ContextBase { char *vtable; ~Swg10ContextBase() { vtable = SwgASContextBaseVtable; } };
@@ -11865,7 +11865,7 @@ int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *); int ASMemberKeyEqual(void *, void *);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
-extern int D_1d2d7c[];
+extern int kASClipPropertyNames[];
 struct Em7 { ~Em7() {} };
 struct Rc7 { int w[4]; };
 /* the virtual interface of the movie-clip / character objects (slot numbers are retail vtable slots) */
@@ -11939,9 +11939,9 @@ static inline void grab7(Hd7 &h, char *q, void *out) {
   HandleListErase(out, q, &b);
 }
 
-/* --- f_0502bc: native-call marshalling --- */
-void *f_04ebf4(void *, int);
-extern char *kSwgHandlerHookArgTypes[5]; extern char *D_1a2e60[5]; extern char ASIntegerVtable[]; extern char ASFloatVtable[];
+/* --- AnCASContextSWGHandlerInvoke: native-call marshalling --- */
+void *SwgHeapAllocSized(void *, int);
+extern char *kSwgHandlerHookArgTypes[5]; extern char *kASNativeResultTypes[5]; extern char ASIntegerVtable[]; extern char ASFloatVtable[];
 extern void *kASNativeCallCases[];
 struct T5 { char *w[5]; };
 struct Cb {
@@ -12013,23 +12013,23 @@ struct swg05NativeCall {
 static inline void swg05Put(long *words, int at, long value) { words[at] = value; }
 struct swg05NativeHook { const char *name; int kind; int count; unsigned call; };
 
-/* @draft 0x0502bc us f_0502bc
+/* @draft 0x0502bc us AnCASContextSWGHandlerInvoke
    WHAT IT DOES: runs an entry of a built-in object's member table on the native object behind it. The entry says which of five calls it is (set integer, set float, get integer, get float, get integer by index); a table of format strings per call says what each script argument becomes (I = integer, F = float) and another what the answer is, which is handed back as a new integer or float value; null for a call without answer or an unknown one.
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
    Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer, ours after; the clears are ready first whichever is declared first. */
-swg05Result f_0502bc(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
+swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
     T5 argumentTypes = *(T5 *)kSwgHandlerHookArgTypes;
-    T5 answerTypes = *(T5 *)D_1a2e60;
+    T5 answerTypes = *(T5 *)kASNativeResultTypes;
     float number = 0;
     swg05Word answer;
     answer.i = 0;
     long *words = 0;
     if (self->count > 0) {
-        words = (long *)f_04ebf4(self, self->count * 4);
+        words = (long *)SwgHeapAllocSized(self, self->count * 4);
         int i = 0, n = 0;
         while (i < self->count) {
             switch (argumentTypes.w[call][i]) {
@@ -12084,8 +12084,8 @@ swg05Result f_0502bc(swg05NativeCall *self, int how, const swg05NativeHook *hook
     return swg05Result();
 }
 
-/* --- f_04e1a0: constructor of the player core object --- */
-void f_04ec74(void *, void *); void f_04eda0(void *); void f_04ee08(void *, void *);
+/* --- ASContextConstruct: constructor of the player core object --- */
+void SwgNameSetEraseSubtree(void *, void *); void HandleListClear(void *); void SwgClipMapEraseSubtree(void *, void *);
 extern char ASContextVtable[]; extern char SwgASContextBaseVtable[];
 struct Hn { int *p; int *c; Hn() { p = 0; c = 0; } ~Hn() { SwgHandleReset(this); } };
 struct Ent7 { int a, b, c, d; Ent7() { a = 0; b = -1; c = 0; d = 0; } };
@@ -12094,20 +12094,20 @@ struct TrA {
   int pad; NdA *h; int n;
   TrA() { pad = 0; h = (NdA *)SwgHeapAlloc(20); h->b = 0; n = 0; h->c = (int)h; h->a = 0; h->d = (int)h; }
   ~TrA() {
-    if (n) { f_04ec74(this, (void *)h->b); n = 0; h->c = (int)h; h->b = 0; h->d = (int)h; }
+    if (n) { SwgNameSetEraseSubtree(this, (void *)h->b); n = 0; h->c = (int)h; h->b = 0; h->d = (int)h; }
     SwgHeapFree(h);
   }
 };
 struct TrB {
   int pad; int *h;
   TrB() { h = (int *)SwgHeapAlloc(16); h[1] = (int)h; h[0] = (int)h; }
-  ~TrB() { f_04eda0(this); SwgHeapFree((void *)h); }
+  ~TrB() { HandleListClear(this); SwgHeapFree((void *)h); }
 };
 struct TrC {
   int pad; int *h; int n;
   TrC() { h = 0; h = (int *)SwgHeapAlloc(44); h[1] = 0; n = 0; h[2] = (int)h; h[0] = 0; h[3] = (int)h; }
   ~TrC() {
-    if (n) { f_04ee08(this, (void *)h[1]); n = 0; h[2] = (int)h; h[1] = 0; h[3] = (int)h; }
+    if (n) { SwgClipMapEraseSubtree(this, (void *)h[1]); n = 0; h[2] = (int)h; h[1] = 0; h[3] = (int)h; }
     SwgHeapFree(h);
   }
 };
@@ -12125,7 +12125,7 @@ struct Core : CoreB {
 };
 inline void *operator new(unsigned, void *p) throw() { return p; }
 
-/* @draft 0x04e1a0 us f_04e1a0
+/* @draft 0x04e1a0 us ASContextConstruct
    WHAT IT DOES: constructs the script machine (swg::ASContext<>) in place: no names of its own, fifteen empty member keys, empty handles for the global, locals, root and "this" objects and the four registers, an empty operand stack and scope chain, no clips, an empty third list and empty handles for the clip and sound classes.
    HOW: the member constructors; when one runs out of memory the members built before it are taken down in reverse order.
    WAITS: no
@@ -12157,7 +12157,7 @@ struct swg04NameSet : swg04NameSetHeader {
     }
     inline __attribute__((always_inline)) ~swg04NameSet() {
         if (count) {
-            f_04ec74(this, header->parent);
+            SwgNameSetEraseSubtree(this, header->parent);
             count = 0;
             header->left = header;
             header->parent = 0;
@@ -12183,7 +12183,7 @@ struct swg04ClipMap : swg04ClipMapHeader {
     }
     inline __attribute__((always_inline)) ~swg04ClipMap() {
         if (count) {
-            f_04ee08(this, header->parent);
+            SwgClipMapEraseSubtree(this, header->parent);
             count = 0;
             header->left = header;
             header->parent = 0;
@@ -12203,7 +12203,7 @@ struct swg04HandleList {
         n->next = n;
         n->prev = n;
     }
-    ~swg04HandleList() { f_04eda0(this); SwgHeapFree(head); }
+    ~swg04HandleList() { HandleListClear(this); SwgHeapFree(head); }
 };
 struct swg04Register {
     void *object;
@@ -12232,9 +12232,9 @@ struct swg04Context : swg04ContextBase {
     inline __attribute__((always_inline)) swg04Context() : swg04ContextBase(ASContextVtable) {}
     static void *operator new(unsigned, void *p) { return p; }
 };
-void f_04e1a0(void *self) { new (self) swg04Context; }
+void ASContextConstruct(void *self) { new (self) swg04Context; }
 
-/* --- f_04f940: emits the dotted names of a list of owners --- */
+/* --- ASSObjectEnumerateNames: emits the dotted names of a list of owners --- */
 void HandleListInsert(void *, void *, void *, void *); void SwgStringCopy(void *, void *); int f_15c098(int, int);
 void RbTreeIteratorIncrement(void *);
 extern char ASNullVtable[]; extern char ASStringVtable[];
@@ -12255,7 +12255,7 @@ struct Ob37 {
   }
 };
 
-/* --- f_04f428: register a record with its owner, falling back to the local map --- */
+/* --- ASSObjectSetMember: register a record with its owner, falling back to the local map --- */
 void ASMemberMapLowerBound(void *, void *, void *); void ASMemberMapInsertHint(void *, void *, void *, void *); int TaggedIteratorLess(void *, void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
 extern char ASVariableTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE"); extern char ASPropertyHandlerTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE15PropertyHandlerE");
@@ -12275,11 +12275,11 @@ static inline bool swg04OfferMember(swgB::swg04Object *self, const swgB::swg04Ke
     return false;
 }
 
-/* @implements 0x04f428 us f_04f428
+/* @implements 0x04f428 us ASSObjectSetMember
    WHAT IT DOES: sets a member of a script object. The prototype is offered the value first (slot 45) and may take it; else it is stored in the object's own members. When the member is __proto__, the value also becomes the object's prototype (slot 12): the value itself when it is a property handler, else what its slot 11 gives.
    WAITS: no
    entry: a0 = object, a1 = key, a2 = value handle; exit: v0 = 1 */
-int f_04f428(swgB::swg04Object *self, const swgB::swg04Key &key, const swgB::swg04Handle &value) {
+int ASSObjectSetMember(swgB::swg04Object *self, const swgB::swg04Key &key, const swgB::swg04Handle &value) {
     if (swg04OfferMember(self, key, value)) return 1;
     self->members[key] = value;
     swgB::swg04Machine *machine = value->machine();
@@ -12350,7 +12350,7 @@ void SwgHeapDump(void) {
     iprintf(kSwgHeapDumpLeakBytes, leakBytes);
 }
 
-/* --- f_05152c: unregister an object from the player --- */
+/* --- ASContextUnregisterClip: unregister an object from the player --- */
 void SwgClipMapFind(void *, void *, void *); void SwgClipMapLowerBound(void *, void *, void *); void SwgClipMapInsertHint(void *, void *, void *, void *);
 void ASLevelMapFind(void *, void *, void *); void *RbTreeRebalanceForErase(void *, void *, void *, void *);
 extern char ASMovieClipTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipE");
@@ -12374,10 +12374,10 @@ static inline char *slot7(char *tree, int *kp) {
   return it;
 }
 
-/* --- f_050018: rebuild the name-to-id map from the owner's name table --- */
-void ASHookMapLowerBound(void *, void *, void *); void ASHookMapInsertHint(void *, void *, void *, void *); void f_04ee68(void *, void *);
+/* --- ASPropertyHandlerAttach: rebuild the name-to-id map from the owner's name table --- */
+void ASHookMapLowerBound(void *, void *, void *); void ASHookMapInsertHint(void *, void *, void *, void *); void ASHookMapEraseSubtree(void *, void *);
 
-/* --- f_053e2c --- */
+/* --- ASContextDefineLocal --- */
 extern char ASUndefinedVtable[];
 struct ObM {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
@@ -12387,7 +12387,7 @@ struct ObM {
 
 /* --- ASContextTypeOf --- */
 
-/* --- f_054574 --- */
+/* --- ASContextStrictEquals --- */
 extern char ASBooleanVtable[]; extern unsigned char g_asComparableKinds[];
 struct ObT {
   static void *operator new(unsigned n) { unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
@@ -12397,7 +12397,7 @@ struct ObT {
 
 /* --- ASContextToString --- */
 
-/* --- f_050754: first-use setup of the root clip --- */
+/* --- AnCASContextStartMovie: first-use setup of the root clip --- */
 void ASContextStartMovie(void); void SwgHandleCopy(void *, void *); void SwgHandleDestruct(void *); void ASMemberKeyFromName(void *, void *, void *);
 extern char ASSObjectVtable[]; extern char kASNameSWG[];
 struct ObR {
@@ -12421,9 +12421,9 @@ static inline Hd7 two7(Vo *h, char *self) {
 
 /* --- ASContextDelete --- */
 
-/* --- f_054e28 / f_054c08 --- */
+/* --- ASContextOr / ASContextAnd --- */
 
-/* --- f_054358 / f_0547d0 / f_0549ec: member-pointer predicate wrappers --- */
+/* --- ASContextEquals2 / ASContextLess2 / ASContextGreater: member-pointer predicate wrappers --- */
 extern char kASEqualMethod[], kASLessMethod[], kASGreaterMethod[];
 typedef char (Vo::*Pm7)(Vo *);
 struct Rf7 { void *p; int *c; Rf7(void *o) { SwgHandleInit(this, o); } ~Rf7() { SwgHandleReset(this); } };
@@ -12475,7 +12475,7 @@ void f_15fb50(void *, int);
 void SwgClipVectorResize(void *, unsigned, void *);
 void ASLevelMapLowerBound(void *, void *, void *);
 void ASLevelMapInsertHint(void *, void *, void *, void *);
-void f_04e6d0(void *);
+void ASMemberMapDestruct(void *);
 void WordVectorDestruct(void *);
 void WordVectorReserve(void *, int);
 void WordVectorInsertAux(void *, void *, void *);
@@ -12588,7 +12588,7 @@ struct M6d0 {
         hdr = nd; nd[1] = 0;
         nd[2] = (int)nd; cnt = 0; nd[3] = (int)nd; nd[0] = 0;
     }
-    ~M6d0() { f_04e6d0(this); }
+    ~M6d0() { ASMemberMapDestruct(this); }
 };
 struct Mid : B8c0 { M6d0 m; ~Mid() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev"); };
 struct VecM { int pad; int *b, *e, *c; ~VecM() { WordVectorDestruct(this); } };
@@ -12760,14 +12760,14 @@ extern "C" {
 void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
 int SwgDataIsValid(void *);
-void f_04e694(void *, void *);
+void MovieCommandListConstruct(void *, void *);
 void f_15b170(void *, void *, void *, void *, void *, void *, void *, int, int);
 void f_15ba88(void *);
 void f_15ba34(void *, void *);
-void f_04e1a0(void *);
+void ASContextConstruct(void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
-void f_04ea4c(void *, void *, void *);
-void *f_04ebf4(void *, int);
+void ASHookMapConstruct(void *, void *, void *);
+void *SwgHeapAllocSized(void *, int);
 unsigned strlen(const char *);
 extern int SwgMemoryVtable, AnCSwgRendererVtable, AnCSwgSoundControllerVtable, AnCSwgCallBackVtable, AnCASContextVtable, ASSObjectVtable, ASPropertyHandlerVtable, AnCASContextSWGHandlerVtable;
 extern int kSwgHandlerHookNames[5], kSwgHandlerHookArgTypes[5];
@@ -12867,7 +12867,7 @@ int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textur
         Swg03NameList name = *(Swg03NameList *)kSwgHandlerHookNames;
         Swg03NameList types = *(Swg03NameList *)kSwgHandlerHookArgTypes;
         handler->hook = hook;
-        handler->names = (swg3a::Swg03HookName *)f_04ebf4(handler, 6 * sizeof(swg3a::Swg03HookName));
+        handler->names = (swg3a::Swg03HookName *)SwgHeapAllocSized(handler, 6 * sizeof(swg3a::Swg03HookName));
         for (int i = 0; i < 5; i++)
             handler->names[i] = swg3a::Swg03HookName(name.text[i], 2, types.text[i] ? strlen(types.text[i]) : 0, i);
         swg3a::Swg03HookName *end = &handler->names[5];
@@ -13215,9 +13215,9 @@ static inline void ins8(It *out, char *t, It *pos, const RefN &h) {
 extern char SwgMemoryVtable[], SwgMemoryBaseVtable[];
 void MovieCommandRangeDestroy(void *, void *, void *);
 void MovieCommandListClear(void *);
-void f_04e65c(void *, void *, int);
+void ItemSelectorRangeDestroy(void *, void *, int);
 struct Lm { int pad; char *hd; ~Lm() { MovieCommandListClear(this); SwgHeapFree(hd); } };
-struct Vb { int pad; char *b, *e, *c; ~Vb() { f_04e65c(b, e, 0); if (b) SwgHeapFree(b); } };
+struct Vb { int pad; char *b, *e, *c; ~Vb() { ItemSelectorRangeDestroy(b, e, 0); if (b) SwgHeapFree(b); } };
 struct Vc {
     int pad; char *b, *e, *c;
     ~Vc() {
@@ -13355,7 +13355,7 @@ struct swg08Movies {
     ~swg08Movies() { clear(); SwgHeapFree(head); }
 };
 struct swg08Block { char data[4]; };
-void swg08DestroyBlocks(swg08Block *first, swg08Block *last, int) throw() __asm__("f_04e65c");
+void swg08DestroyBlocks(swg08Block *first, swg08Block *last, int) throw() __asm__("ItemSelectorRangeDestroy");
 struct swg08BlocksBase { int alloc; swg08Block *first, *last, *cap; static void release(swg08Block *p) { if (p) SwgHeapFree(p); } ~swg08BlocksBase() { release(first); } };
 struct swg08Blocks : swg08BlocksBase { ~swg08Blocks() { swg08DestroyBlocks(first, last, 0); } };
 struct swg08Element { virtual void destroy(); int w[10]; };                 /* 44 bytes */
@@ -13400,7 +13400,7 @@ struct swg08MoviesD {
     ~swg08MoviesD() { clear(); SwgHeapFree(head); }
 };
 struct swg08BlockD { char data[4]; };
-void swg08DestroyBlocksD(swg08BlockD *first, swg08BlockD *last, int) throw() __asm__("f_04e65c");
+void swg08DestroyBlocksD(swg08BlockD *first, swg08BlockD *last, int) throw() __asm__("ItemSelectorRangeDestroy");
 struct swg08BlocksBaseD { int alloc; swg08BlockD *first, *last, *cap; static void release(swg08BlockD *p) { if (p) SwgHeapFree(p); } ~swg08BlocksBaseD() { release(first); } };
 struct swg08BlocksD : swg08BlocksBaseD { ~swg08BlocksD() { swg08DestroyBlocksD(first, last, 0); } };
 struct swg08ElementD { virtual void destroy(); int w[10]; };                /* 44 bytes */
@@ -13450,7 +13450,7 @@ int f_15c0f0(int, int); int f_15c07c(int, int, void *);
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *); int ASMemberKeyEqual(void *, void *);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
-extern int D_1d2d7c[];
+extern int kASClipPropertyNames[];
 struct Em7 { ~Em7() {} };
 struct Rc7 { int w[4]; };
 /* the virtual interface of the movie-clip / character objects (slot numbers are retail vtable slots) */
@@ -13552,7 +13552,7 @@ struct Pq { void *p; int *cnt;
   ~Pq() { SwgHandleReset(this); } };
 struct Ik { int *n; Ik() {} Ik(const Ik &o) { n = o.n; } };
 extern char ASSObjectTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectE");
-void f_04eda0(void *);
+void HandleListClear(void *);
 struct Rz {
   int *p; int *c; int pad[6];
   Rz() { p = 0; c = 0; }
@@ -13562,12 +13562,12 @@ struct Rz {
     return *this;
   }
 };
-/* @draft 0x04f248 us f_04f248
+/* @draft 0x04f248 us ASPropertyHandlerGetProperty
    WHAT IT DOES: reads a member of an object with built-in methods: an own member first (slot 13); else, when the name is a built-in property, remembers who asks, with no arguments, and lets the object answer it (slot 43, how = 0). A name that is unknown or a method gives an empty handle.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0
    Remaining difference: 18 of 69 words, saved registers: retail has the map in s0, the key in s1, the result in s2 and the object in s3. Returning the empty result last gives the first two but not the others. */
-swgB::swg04Handle f_04f248(swgB::swg04Hooked *self, swgB::swg04Variable *caller, const swgB::swg04Key &key) {
+swgB::swg04Handle ASPropertyHandlerGetProperty(swgB::swg04Hooked *self, swgB::swg04Variable *caller, const swgB::swg04Key &key) {
     swgB::swg04Handle own = self->getMember(key);
     if (!own.isNull()) return own;
     swgB::swg04HookIter i = self->hooks.find(key);
@@ -13577,16 +13577,16 @@ swgB::swg04Handle f_04f248(swgB::swg04Hooked *self, swgB::swg04Variable *caller,
     return self->invoke(0, i->hook);
 }
 
-/* @implements 0x050cc4 us f_050cc4
-   WHAT IT DOES: resets the object: replaces the counted handle at +272 with an empty one, clears the container at +328 (f_04eda0), empties the four handles at +296 + 8*i, clears the container at +340 and empties the handle at +288. */
-void f_050cc4(char *self) {
+/* @implements 0x050cc4 us ASContextEndActions
+   WHAT IT DOES: resets the object: replaces the counted handle at +272 with an empty one, clears the container at +328 (HandleListClear), empties the four handles at +296 + 8*i, clears the container at +340 and empties the handle at +288. */
+void ASContextEndActions(char *self) {
   { Rz t; *(Rz *)(self + 272) = t; }
-  f_04eda0(self + 328);
+  HandleListClear(self + 328);
   for (int i = 0; i < 4; i++) { Rz t; *(Rz *)(self + 296 + i * 8) = t; }
-  f_04eda0(self + 340);
+  HandleListClear(self + 340);
   { Rz t; *(Rz *)(self + 288) = t; }
 }
-void f_04ee68(void *, void *); void ASSObject_base_dtor(void *);
+void ASHookMapEraseSubtree(void *, void *); void ASSObject_base_dtor(void *);
 extern char ASPropertyHandlerVtable[]; extern char AnCASContextSWGHandlerVtable[];
 /* @implements 0x04ef20 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev
    WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor). */
@@ -13665,14 +13665,14 @@ void f_126f1c(char *);
 void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
 int SwgDataIsValid(void *);
-void f_04e694(void *, void *);
+void MovieCommandListConstruct(void *, void *);
 void f_15b170(void *, void *, void *, void *, void *, void *, void *, int, int);
 void f_15ba88(void *);
 void f_15ba34(void *, void *);
-void f_04e1a0(void *);
+void ASContextConstruct(void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
-void f_04ea4c(void *, void *, void *);
-void f_04e74c(void *, int);
+void ASHookMapConstruct(void *, void *, void *);
+void AnCASContextSWGHandlerSetup(void *, int);
 
 
 /* @draft 0x04b9c4 us MovieLoad
@@ -13710,7 +13710,7 @@ int MovieLoad(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a
         void *hook = self->hook;
         swg3a::Swg03Handler *handler = new swg3a::Swg03Handler;
         ((swg3a::Swg03Context *)context)->handler = handler;
-        f_04e74c(handler, (int)hook);
+        AnCASContextSWGHandlerSetup(handler, (int)hook);
     }
     f_15ba88(movie);
     if (movie->sprites.size() > 0) {
@@ -14857,11 +14857,11 @@ void SwgHandleInit(void *, void *);
 void SwgHandleCopy(void *, const void *);
 void SwgHandleAssign(void *, void *);
 void *SwgObjectNew(unsigned);
-void f_050018(void *, void *);
-void f_04ea4c(void *, void *, void *);
-void f_04ec74(void *, int);
-void f_04ee08(void *, int);
-void f_04eda0(void *);
+void ASPropertyHandlerAttach(void *, void *);
+void ASHookMapConstruct(void *, void *, void *);
+void SwgNameSetEraseSubtree(void *, int);
+void SwgClipMapEraseSubtree(void *, int);
+void HandleListClear(void *);
 K16 ASMemberKeyFromName(void *, const char *);
 extern char ASSObjectVtable[];
 extern char ASPropertyHandlerVtable[];
@@ -15001,7 +15001,7 @@ struct Swg10Object {
     static void operator delete(void *p) { SwgObjectDelete(p); }
 };
 /* the tree under the map: the map takes the allocator and makes the comparison itself */
-void Swg10HookTreeInit(void *tree, const Swg10Less &less, const Swg10HookAlloc &a) __asm__("f_04ea4c");
+void Swg10HookTreeInit(void *tree, const Swg10Less &less, const Swg10HookAlloc &a) __asm__("ASHookMapConstruct");
 struct Swg10HookMap {
     int w[4];
     Swg10HookMap(const Swg10HookAlloc &a = Swg10HookAlloc()) { Swg10HookTreeInit(this, Swg10Less(), a); }
@@ -15017,7 +15017,7 @@ struct Swg10MathObject : Swg10Hooked { Swg10MathObject() { vtable = ASMathHandle
 /* the same with the movie it acts on (60 bytes) */
 struct Swg10MovieHooked : Swg10Hooked {
     void *movie;                    /* +56 */
-    void start(Swg10Machine *vm, void *m) { f_050018(this, vm); movie = m; }
+    void start(Swg10Machine *vm, void *m) { ASPropertyHandlerAttach(this, vm); movie = m; }
 };
 struct Swg10KeyObject : Swg10MovieHooked { Swg10KeyObject() { vtable = ASKeyHandlerVtable; } };
 struct Swg10ClipClass : Swg10MovieHooked { Swg10ClipClass() { vtable = ASMovieClipHandlerVtable; } };
@@ -15034,8 +15034,8 @@ struct Swg10Tree {
         count = 0;
     }
 };
-struct Swg10NameTree : Swg10Tree { void clear() { if (count != 0) { f_04ec74(this, (int)header->parent); reset(); } } };
-struct Swg10ClipTree : Swg10Tree { void clear() { if (count != 0) { f_04ee08(this, (int)header->parent); reset(); } } };
+struct Swg10NameTree : Swg10Tree { void clear() { if (count != 0) { SwgNameSetEraseSubtree(this, (int)header->parent); reset(); } } };
+struct Swg10ClipTree : Swg10Tree { void clear() { if (count != 0) { SwgClipMapEraseSubtree(this, (int)header->parent); reset(); } } };
 struct Swg10Machine {
     void *vtable;
     void *movie;                    /* +4 */
@@ -15101,7 +15101,7 @@ void ASContextStartMovie(char *s, int a1) {
         Swg10Ref proto(handler);
         vm->soundClass = proto;
     }
-    f_04eda0(vm->links);
+    HandleListClear(vm->links);
 }
 
 }
@@ -15162,15 +15162,15 @@ void SwgClipMapInsertHint(void *, void *, void *, void *);
 struct H2 : It4 { H2(const It4 &o) { p = o.p; } ~H2() {} };
 
 int f_126e54x(const char *, ...) __asm__("iprintf");
-extern char D_1a2fec[];
+extern char kASTraceFormat[];
 struct Hn { Vs *p; int *c; Hn() {} ~Hn() { SwgHandleReset(this); } };
 
-/* @implements 0x0552c4 us f_0552c4
-   WHAT IT DOES: takes the top node of the registry tree at +328, copies its counted handle (+8/+12), erases the node (HandleListErase), then asks the handle's object for an integer (virtual slot 7) and its name string (virtual slot 21), terminates the name and prints both with iprintf (D_1a2fec); releases the name and the handle.
+/* @implements 0x0552c4 us ASContextTrace
+   WHAT IT DOES: takes the top node of the registry tree at +328, copies its counted handle (+8/+12), erases the node (HandleListErase), then asks the handle's object for an integer (virtual slot 7) and its name string (virtual slot 21), terminates the name and prints both with iprintf (kASTraceFormat); releases the name and the handle.
    The iterator argument is a temporary It4(nxp) (no named copy: retail's 128-byte frame), h is declared before it (retail h at 0, it at 16), and the top-node link is read as int so the first it.p store survives flow's dead-store pass (41 -> 1 word).
    The free of the string cannot throw. */
 void f_05f64cv(void *, void *, It4) __asm__("HandleListErase");
-void f_0552c4(char *self) {
+void ASContextTrace(char *self) {
     char *t = self + 328;
     Hn h;
     It4 it;
@@ -15189,7 +15189,7 @@ void f_0552c4(char *self) {
     int n = h.p->s7();
     Str s = h.p->s21();
     s.p[*(int *)(s.p - 12)] = kSwgStringTerminal[0];
-    f_126e54x(D_1a2fec, n, s.p);
+    f_126e54x(kASTraceFormat, n, s.p);
 }
 }}
 
@@ -15211,7 +15211,7 @@ void f_160834(void *, void *);
 void SelectorVectorInsertAux(void *, void *, void *);
 void f_15fd18(void *, void *, void *, void *, int, void *);
 void SelectorVectorReserve(void *, unsigned);
-void f_161df8(void *, void *);
+void ReplayAttach(void *, void *);
 void SelectorVectorErase(void *, void *, void *);
 
 struct B44 { void *vt; ~B44() { vt = SwgControllerVtable; } };
@@ -15504,7 +15504,7 @@ void SwgMemorySetUpMovie(char *self, int a1, char *src) {
         swg08SelectorCtor(&selector, screen->owner, screen, screen->file, selectors.size(), r);
         selectors.push_back(selector);
     }
-    f_161df8(&screen->player, (void *)a1);
+    ReplayAttach(&screen->player, (void *)a1);
 }
 }
 }
@@ -15578,7 +15578,7 @@ struct ObI {
 
 /* @implements 0x05fce4 us ASContextBinaryOperator
    WHAT IT DOES: the script machine's binary operators: pops the right and the left operand, applies the operator to a copy of the left one and pushes the result.
-   HOW: the copy has the type the operator needs: a left operand that is no string (kind 7) becomes one when the right one is; an integer (5) becomes a float (16-byte object) when the right one is a float (6) or when the operator is the one at slot 30 (D_1a2f84); an undefined value (3) becomes the integer 0; anything else is cloned (slot 8). Each arm builds its own handle, runs the operator on it and pushes it.
+   HOW: the copy has the type the operator needs: a left operand that is no string (kind 7) becomes one when the right one is; an integer (5) becomes a float (16-byte object) when the right one is a float (6) or when the operator is the one at slot 30 (kASDivideMethod); an undefined value (3) becomes the integer 0; anything else is cloned (slot 8). Each arm builds its own handle, runs the operator on it and pushes it.
    WAITS: no
    entry: a0 = machine, a1 = operator (a pointer to member function passed by value: its address); exit: none */
 struct Variable05fce4 {
@@ -15820,12 +15820,12 @@ static inline void swg04DrawNumber(PictureTable *self, PictureTarget *target, co
     target->draw(&draw, arg, state);
 }
 
-/* @implements 0x04de10 us f_04de10
+/* @implements 0x04de10 us AnCSwgCallBackDrawPicture
    WHAT IT DOES: draws one picture item of a movie. When the table has a hook object it is told the item's blend and depth and offered the picture with its position and tinted colour (each byte over 255, times the state's tint); when there is none or it declines, a 24-byte draw record with the number the picture's name spells, its blend and colour goes to the target's slot 10.
    HOW: the record is written in both arms, with and without a hook; the compiler joins their tails.
    WAITS: no
    entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none */
-void f_04de10(PictureTable *self, PictureTarget *target, int unused, const PictureItem *item, int arg, DrawState *state) {
+void AnCSwgCallBackDrawPicture(PictureTable *self, PictureTarget *target, int unused, const PictureItem *item, int arg, DrawState *state) {
     unsigned hooked = (unsigned)self->hook;
     int index = item->index;
     if (hooked) {
@@ -15870,7 +15870,7 @@ void IntVectorDtor(void *) throw() __asm__("WordVectorDestructUnwind");
 void IntVectorBaseDtor(void *) throw() __asm__("WordVectorDestruct");
 void ElementVectorBaseDtor(void *) throw() __asm__("HandleVectorDestruct");
 void DestroyHandles(void *, void *, int) __asm__("HandleRangeDestroy");
-void HookMapCtor(void *, const void *, const void *) __asm__("f_04ea4c");
+void HookMapCtor(void *, const void *, const void *) __asm__("ASHookMapConstruct");
 void ClipVectorDtor(void *) throw() __asm__("SwgClipVectorDestruct");
 void LevelMapCtor(void *, const void *, const void *) __asm__("ASLevelMapConstruct");
 void TreeNext(void *) throw() __asm__("RbTreeIteratorIncrement");
@@ -15880,8 +15880,8 @@ void *DynamicCast(const void *, const void *, const void *, int) throw() __asm__
 extern "C" {
 extern char ASNullVtable[], ASUndefinedVtable[], ASBooleanVtable[], ASIntegerVtable[], ASFloatVtable[], ASStringVtable[];
 extern char ASSObjectVtable[], ASMovieClipVtable[], ASStackPosValueVtable[], ASFunctionVtable[], ASPropertyHandlerVtable[], ASSoundObjectVtable[], ASArrayVtable[];
-extern char kSwgStringTerminal[], D_1a2ffc[], kASNameSWG[], D_1a2e94[], kASTextEmpty[], kASPathDot[], D_1a302c[], g_swgEmptyStringRep[];
-extern const char *D_1d2d7c[];
+extern char kSwgStringTerminal[], kSwgStringSubstrName[], kASNameSWG[], kASUnnamedClipFormat[], kASTextEmpty[], kASPathDot[], kASNewObjectWarning[], g_swgEmptyStringRep[];
+extern const char *kASClipPropertyNames[];
 extern unsigned char g_asComparableKinds[14][14];
 extern char kASEqualMethod[], kASLessMethod[], kASGreaterMethod[];
 }
@@ -15926,7 +15926,7 @@ struct Str {
     unsigned length() const { return *(unsigned *)(p - 12); }
     const char *c_str() const { p[length()] = kSwgStringTerminal[0]; return p; }
     Str substr(unsigned pos, unsigned n) const {
-        if (pos > length()) ThrowOutOfRange(D_1a2ffc);
+        if (pos > length()) ThrowOutOfRange(kSwgStringSubstrName);
         return Str(*this, pos, n);
     }
     Str &operator=(const Str &o) __asm__("SwgStringAssign");
@@ -16423,7 +16423,7 @@ void ContextStart(ASContext *vm) __asm__("ASContextStartMovie");
 static inline PropertyKey memberKey(ASContext *vm, Variable *object, const VarHandle &name) {
     if (object->kind() == 10 && name->kind() != 7) {
         int i = name->toInteger();
-        if ((unsigned)i < 20) return PropertyKey(vm, D_1d2d7c[i]);
+        if ((unsigned)i < 20) return PropertyKey(vm, kASClipPropertyNames[i]);
     }
     return name->toKey(vm);
 }
@@ -16457,35 +16457,35 @@ struct swg04NewHandle {
     const VarHandle &handle() const { return *(const VarHandle *)this; }
 };
 
-/* @implements 0x0529a4 us f_0529a4
+/* @implements 0x0529a4 us ASContextPushNull
    WHAT IT DOES: pushes a null value onto the machine's operand stack.
    HOW: push_back of a temporary handle around a new null value. The word after the vtable has the vtable word's type, void *, so its store waits for that one; the handle writes the count through its own pointer.
    entry: a0 = machine; exit: none */
-void f_0529a4(ASContext *vm) { vm->stack.push_back(swg04NewHandle(new swg04Null).handle()); }
+void ASContextPushNull(ASContext *vm) { vm->stack.push_back(swg04NewHandle(new swg04Null).handle()); }
 
-/* @implements 0x052a5c us f_052a5c
+/* @implements 0x052a5c us ASContextPushUndefined
    WHAT IT DOES: pushes an undefined value onto the machine's operand stack.
-   HOW: as f_0529a4 with a new undefined value.
+   HOW: as ASContextPushNull with a new undefined value.
    entry: a0 = machine; exit: none */
-void f_052a5c(ASContext *vm) { vm->stack.push_back(swg04NewHandle(new swg04Undefined).handle()); }
+void ASContextPushUndefined(ASContext *vm) { vm->stack.push_back(swg04NewHandle(new swg04Undefined).handle()); }
 
-/* @implements 0x052b54 us f_052b54
+/* @implements 0x052b54 us ASContextPushBoolean
    WHAT IT DOES: pushes a boolean value onto the machine's operand stack.
-   HOW: as f_0529a4 with a new boolean.
+   HOW: as ASContextPushNull with a new boolean.
    entry: a0 = machine, a1 = value; exit: none */
-void f_052b54(ASContext *vm, bool v) { vm->stack.push_back(swg04NewHandle(new swg04Boolean(v)).handle()); }
+void ASContextPushBoolean(ASContext *vm, bool v) { vm->stack.push_back(swg04NewHandle(new swg04Boolean(v)).handle()); }
 
-/* @implements 0x052c1c us f_052c1c
+/* @implements 0x052c1c us ASContextPushNumber
    WHAT IT DOES: pushes a number onto the machine's operand stack.
-   HOW: as f_0529a4 with a new float (a double).
+   HOW: as ASContextPushNull with a new float (a double).
    entry: a0 = machine, a2/a3 = value; exit: none */
-void f_052c1c(ASContext *vm, double v) { vm->stack.push_back(swg04NewHandle(new swg04Float(v)).handle()); }
+void ASContextPushNumber(ASContext *vm, double v) { vm->stack.push_back(swg04NewHandle(new swg04Float(v)).handle()); }
 
-/* @implements 0x052cf4 us f_052cf4
+/* @implements 0x052cf4 us ASContextPushInteger
    WHAT IT DOES: pushes an integer onto the machine's operand stack.
-   HOW: as f_0529a4 with a new integer.
+   HOW: as ASContextPushNull with a new integer.
    entry: a0 = machine, a1 = value; exit: none */
-void f_052cf4(ASContext *vm, int v) { vm->stack.push_back(swg04NewHandle(new swg04Integer(v)).handle()); }
+void ASContextPushInteger(ASContext *vm, int v) { vm->stack.push_back(swg04NewHandle(new swg04Integer(v)).handle()); }
 
 /* The values these actions push. The allocator's size word is set before the heap call and stored
    after it, so it lives across the call. */
@@ -16581,25 +16581,25 @@ static inline swg06Object *swg06View(const VarHandle &h) { return (swg06Object *
 static inline swg06Key swg06MemberKey(ASContext *vm, swg06Object *object, const VarHandle &name) {
     if (object->kind() == 10 && swg06View(name)->kind() != 7) {
         int i = swg06View(name)->toInteger();
-        if ((unsigned)i < 20) return swg06Key(vm, D_1d2d7c[i]);
+        if ((unsigned)i < 20) return swg06Key(vm, kASClipPropertyNames[i]);
     }
     return swg06View(name)->toKey(vm);
 }
 
-/* @implements 0x05280c us f_05280c
+/* @implements 0x05280c us ASContextPushConstant
    WHAT IT DOES: pushes a string value that is given by the movie's id for it: the object keeps the key (machine, id) and an empty text.
    HOW: the key is a temporary copied into the new string value; the empty string shares the static empty rep, counted up with interrupts off inside a throw() constructor. The handle writes the count through its own pointer.
    WAITS: no
    entry: a0 = machine, a1 = name id; exit: none */
-void f_05280c(ASContext *vm, int id) {
+void ASContextPushConstant(ASContext *vm, int id) {
     vm->stack.push_back(swg06NewHandle(new swg06Text(PropertyKey(vm, id))).handle());
 }
 
-/* @implements 0x052dfc us f_052dfc
+/* @implements 0x052dfc us ASContextStackSwap
    WHAT IT DOES: swaps the two values on top of the operand stack.
    HOW: pops both, pushes the first popped, then the second.
    entry: a0 = machine; exit: none */
-void f_052dfc(ASContext *vm) {
+void ASContextStackSwap(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
@@ -16607,40 +16607,40 @@ void f_052dfc(ASContext *vm) {
     stack.push_back(b);
 }
 
-/* @implements 0x052f84 us f_052f84
+/* @implements 0x052f84 us ASContextGetVariable
    WHAT IT DOES: replaces the name on top of the operand stack with the value of the variable it names.
    HOW: pops the name, makes the member key from it (slot 20), looks it up with ASContextFindVariable and pushes the handle that returns.
    entry: a0 = machine; exit: none */
-void f_052f84(ASContext *vm) {
+void ASContextGetVariable(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
     stack.push_back(LookupVariable(vm, name->toKey(vm)));
 }
 
-/* @implements 0x0540a0 us f_0540a0
+/* @implements 0x0540a0 us ASContextEnumerate
    WHAT IT DOES: replaces the name on top of the operand stack with the member names of the object it refers to: resolves the variable (slot 25), pops it and has it enumerate itself onto the stack (slot 18).
    entry: a0 = machine; exit: none */
-void f_0540a0(ASContext *vm) {
+void ASContextEnumerate(ASContext *vm) {
     vm->getVariable();
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
     h->enumerate(&stack);
 }
 
-/* @implements 0x05414c us f_05414c
-   WHAT IT DOES: like f_0540a0 with the object's slot 19.
+/* @implements 0x05414c us ASContextEnumerate2
+   WHAT IT DOES: like ASContextEnumerate with the object's slot 19.
    entry: a0 = machine; exit: none */
-void f_05414c(ASContext *vm) {
+void ASContextEnumerate2(ASContext *vm) {
     vm->getVariable();
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
     h->enumerateValues(&stack);
 }
 
-/* @implements 0x052720 us f_052720
+/* @implements 0x052720 us ASContextLeaveScope
    WHAT IT DOES: leaves the innermost scope and returns the clip of the scope that is current again (slot 9).
    entry: a0 = machine; exit: v0 = clip */
-Clip *f_052720(ASContext *vm) {
+Clip *ASContextLeaveScope(ASContext *vm) {
     HandleList &scopes = vm->scopes;
     scopes.pop_back();
     return scopes.back()->clip();
@@ -16649,12 +16649,12 @@ Clip *f_052720(ASContext *vm) {
 /* the checked cast as a plain word: retail guesses nothing about the result, as it would about a pointer */
 unsigned swg05DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 
-/* @implements 0x051df8 us f_051df8
+/* @implements 0x051df8 us ASContextRemoveSprite
    WHAT IT DOES: pops a value and, when it is a movie clip, starts that clip playing (f_15fb50 with 1).
    HOW: the null test and the cast's result are joined in one condition; the result is a plain word, so the call is laid out of line.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_051df8(ASContext *vm) {
+void ASContextRemoveSprite(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
     unsigned clip;
@@ -16662,10 +16662,10 @@ void f_051df8(ASContext *vm) {
         PlayClip(((Variable *)clip)->clip(), 1);
 }
 
-/* @implements 0x0524dc us f_0524dc
+/* @implements 0x0524dc us ASContextSetTarget2
    WHAT IT DOES: pops a name, looks the variable up, and when it stands for a movie clip makes that clip the current scope (slot 10); returns the clip.
    entry: a0 = machine; exit: v0 = clip or null */
-Clip *f_0524dc(ASContext *vm) {
+Clip *ASContextSetTarget2(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
     VarHandle v = LookupVariable(vm, name->toKey(vm));
@@ -16674,13 +16674,13 @@ Clip *f_0524dc(ASContext *vm) {
     return c;
 }
 
-/* @draft 0x0525f4 us f_0525f4
+/* @draft 0x0525f4 us ASContextWith
    WHAT IT DOES: opens a "with" scope: pops a value and pushes it on the scope chain when it is an object with members, else pushes the current scope again; returns the value's clip (slot 9).
-   HOW: the null test and the cast's result, a plain word, are joined in one condition as in f_051df8.
+   HOW: the null test and the cast's result, a plain word, are joined in one condition as in ASContextRemoveSprite.
    WAITS: no
    entry: a0 = machine; exit: v0 = clip
    Remaining difference: 2 of 75 words: retail has `move a3,sp` in the slot of the closing jump, ours has it ahead of the jump with an empty slot; ours ranks the argument above the iterator's store. */
-Clip *f_0525f4(ASContext *vm) {
+Clip *ASContextWith(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
     if (h.object != 0 && swg05DynamicCast(h.object, VariableTypeInfo, SObjectTypeInfo, 0) != 0) vm->scopes.push_back(h);
@@ -16754,7 +16754,7 @@ struct swg07Text {
     unsigned length() const { return record()->length; }
     const char *c_str() const { p[length()] = kSwgStringTerminal[0]; return p; }
     swg07Text substr(unsigned pos, unsigned n) const {
-        if (pos > length()) ThrowOutOfRange(D_1a2ffc);
+        if (pos > length()) ThrowOutOfRange(kSwgStringSubstrName);
         return swg07Text(*this, pos, n);
     }
     const Str &str() const { return *(const Str *)this; }
@@ -16925,79 +16925,79 @@ static inline void swg06PushCompared(ASContext *vm, Compare op) {
     stack.push_back(swg06HeldValue(new Swg06Boolean((swg06Get(b)->*op)(swg06Get(a)))).handle());
 }
 
-/* @implements 0x054358 us f_054358
+/* @implements 0x054358 us ASContextEquals2
    WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with slot 38 (equality).
    HOW: a member function pointer goes by value to a shared inline function; both values are reached through an inline accessor, and the pushed handle is built by a direct call of its constructor.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_054358(ASContext *vm) { swg06PushCompared(vm, &Variable::compare38); }
+void ASContextEquals2(ASContext *vm) { swg06PushCompared(vm, &Variable::compare38); }
 
-/* @implements 0x0547d0 us f_0547d0
-   WHAT IT DOES: as f_054358 with slot 39.
-   HOW: as f_054358.
+/* @implements 0x0547d0 us ASContextLess2
+   WHAT IT DOES: as ASContextEquals2 with slot 39.
+   HOW: as ASContextEquals2.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_0547d0(ASContext *vm) { swg06PushCompared(vm, &Variable::compare39); }
+void ASContextLess2(ASContext *vm) { swg06PushCompared(vm, &Variable::compare39); }
 
-/* @implements 0x0549ec us f_0549ec
-   WHAT IT DOES: as f_054358 with slot 40.
-   HOW: as f_054358.
+/* @implements 0x0549ec us ASContextGreater
+   WHAT IT DOES: as ASContextEquals2 with slot 40.
+   HOW: as ASContextEquals2.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_0549ec(ASContext *vm) { swg06PushCompared(vm, &Variable::compare40); }
+void ASContextGreater(ASContext *vm) { swg06PushCompared(vm, &Variable::compare40); }
 
-/* @draft 0x054574 us f_054574
+/* @draft 0x054574 us ASContextStrictEquals
    WHAT IT DOES: the untyped equality action: pops two values and pushes whether they are equal, where the 14 by 14 table at g_asComparableKinds says which pairs of kinds can be equal at all and slot 38 of the second popped decides the rest.
    entry: a0 = machine; exit: none
    Remaining difference: 7 of 151 words: s6 and s7 (the constructor-running flag and the result) are exchanged, nothing else: a near tie in the register allocation (priorities 2.52 and 2.55). */
-void f_054574(ASContext *vm) {
+void ASContextStrictEquals(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
     stack.push_back(VarHandle(new Swg06Boolean(g_asComparableKinds[b->kind()][a->kind()] && b->compare38(a.object))));
 }
 
-/* @implements 0x054c08 us f_054c08
+/* @implements 0x054c08 us ASContextAnd
    WHAT IT DOES: the logical "and" action: pops two values and pushes whether both are true (slot 22), asking the second popped first.
    HOW: the new value is allocated before the two are asked; its size word is stored between the load of the object and that of its vtable.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_054c08(ASContext *vm) {
+void ASContextAnd(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
     stack.push_back(VarHandle(new Swg06Boolean(b->toBool() && a->toBool())));
 }
 
-/* @implements 0x054e28 us f_054e28
+/* @implements 0x054e28 us ASContextOr
    WHAT IT DOES: the logical "or" action: pops two values and pushes whether either is true (slot 22), asking the second popped first.
-   HOW: as f_054c08.
+   HOW: as ASContextAnd.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_054e28(ASContext *vm) {
+void ASContextOr(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
     stack.push_back(VarHandle(new Swg06Boolean(b->toBool() || a->toBool())));
 }
 
-/* @implements 0x05508c us f_05508c
+/* @implements 0x05508c us ASContextNot
    WHAT IT DOES: the logical "not" action: pops a value and pushes whether it is false (slot 22).
-   HOW: as f_054c08.
+   HOW: as ASContextAnd.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_05508c(ASContext *vm) {
+void ASContextNot(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     stack.push_back(VarHandle(new Swg06Boolean(!a->toBool())));
 }
 
-/* @implements 0x055444 us f_055444
+/* @implements 0x055444 us ASContextToInteger
    WHAT IT DOES: the "to integer" action: pops a value and pushes its integer value (slot 23).
-   HOW: as f_054c08.
+   HOW: as ASContextAnd.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_055444(ASContext *vm) {
+void ASContextToInteger(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     stack.push_back(VarHandle(new Swg06Integer(a->toInteger())));
@@ -17046,7 +17046,7 @@ static inline swg07KindSource *swg07KindOf(const VarHandle &h) { return (swg07Ki
 
 /* @implements 0x0555d4 us ASContextToString
    WHAT IT DOES: the "to string" action: pops a value and pushes its text (slot 21).
-   HOW: as f_054c08; the text is a temporary that the new value copies; its free is not declared throw().
+   HOW: as ASContextAnd; the text is a temporary that the new value copies; its free is not declared throw().
    WAITS: no
    entry: a0 = machine; exit: none */
 void ASContextToString(ASContext *vm) {
@@ -17117,10 +17117,10 @@ void ASContextInstanceOf(ASContext *vm) {
     stack.push_back(VarHandle(new swg04Boolean(ctor.object == made.object)));
 }
 
-/* @implements 0x053e2c us f_053e2c
+/* @implements 0x053e2c us ASContextDefineLocal
    WHAT IT DOES: defines a local variable: takes the value from the operand stack when the flag is set, else a new undefined value; pops the name and sets that member of the machine's locals object.
    entry: a0 = machine, a1 = value is on the stack; exit: none */
-void f_053e2c(ASContext *vm, bool hasValue) {
+void ASContextDefineLocal(ASContext *vm, bool hasValue) {
     VarHandle value;
     if (hasValue) { value = vm->stack.back(); vm->stack.pop_back(); }
     else value = VarHandle(handleCounted, new swg04Undefined);
@@ -17128,13 +17128,13 @@ void f_053e2c(ASContext *vm, bool hasValue) {
     vm->locals->setMember(name->toKey(vm), value);
 }
 
-/* @draft 0x0539dc us f_0539dc
-   WHAT IT DOES: the "set member" action: pops a value, a member name and an object and sets the member. An object given as the empty string stands for the current scope; for a clip (kind 10) a number below 20 picks one of the built-in property names at D_1d2d7c.
+/* @draft 0x0539dc us ASContextSetMember
+   WHAT IT DOES: the "set member" action: pops a value, a member name and an object and sets the member. An object given as the empty string stands for the current scope; for a clip (kind 10) a number below 20 picks one of the built-in property names at kASClipPropertyNames.
    HOW: the key is a temporary of the call; the value goes by value, copied after the key is made.
    WAITS: no
    entry: a0 = machine; exit: none
    Remaining difference: 5 of 276 words: at the table of built-in names retail scales the index before it forms the table's address, so v0 and v1 are exchanged; the address, used four times in a short life, gets its register first here. `[i]` and `*(table + i)` give the same. */
-void f_0539dc(ASContext *vm) {
+void ASContextSetMember(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
     VarHandle name = stack.back(); stack.pop_back();
@@ -17195,7 +17195,7 @@ struct Swg10KeyInit {
 
 /* @implements 0x05e6cc us ASMemberKeyFromName
    WHAT IT DOES: builds a member key from a name: the movie's id for it, or, when the movie does not know it (-1), a reference to the entry of the machine's own name set, where it is added if missing.
-   HOW: the constructor itself, built in place by a class operator new that is not throw() (no null test); f_0539dc and f_053534 hold the same constructor inlined. Here retail calls the string destructor (SwgStringRelease).
+   HOW: the constructor itself, built in place by a class operator new that is not throw() (no null test); ASContextSetMember and ASContextGetMember hold the same constructor inlined. Here retail calls the string destructor (SwgStringRelease).
    WAITS: no
    entry: a0 = key to build, a1 = machine, a2 = name; exit: none */
 void ASMemberKeyFromName(PropertyKey *key, ASContext *vm, const char *s) {
@@ -17240,17 +17240,17 @@ struct swg04NameKey {
     const PropertyKey &key() const { return *(const PropertyKey *)this; }
 };
 
-/* @implements 0x04fddc us f_04fddc
+/* @implements 0x04fddc us ASVariableToKey
    WHAT IT DOES: the member key a value stands for: its text (slot 21) looked up as in ASMemberKeyFromName.
    HOW: the key is built in the result straight from the temporary text; a text the movie does not know is entered in the machine's own names.
    WAITS: no
    entry: a0 = result, a1 = value, a2 = machine; exit: v0 = result */
-PropertyKey f_04fddc(Variable *self, ASContext *vm) { return PropertyKey(vm, ((swg04TextSource *)self)->toString().str()); }
+PropertyKey ASVariableToKey(Variable *self, ASContext *vm) { return PropertyKey(vm, ((swg04TextSource *)self)->toString().str()); }
 
-/* @implements 0x04fc40 us f_04fc40
+/* @implements 0x04fc40 us ASSObjectEnumerateValues
    WHAT IT DOES: enumerates an object's members onto the operand stack: pushes a null as end mark, then the handle at +32 of every node of the member map.
    entry: a0 = object, a1 = operand stack; exit: none */
-void f_04fc40(SObject *self, HandleList *out) {
+void ASSObjectEnumerateValues(SObject *self, HandleList *out) {
     out->push_back(swg04NewHandle(new swg04Null).handle());
     for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(i->value);
 }
@@ -17265,13 +17265,13 @@ struct __attribute__((may_alias)) swg05HandleArg {
     ~swg05HandleArg() { HandleDestroy(this); }
 };
 
-/* @draft 0x050754 us f_050754
+/* @draft 0x050754 us AnCASContextStartMovie
    WHAT IT DOES: makes the host's extension object available to scripts, once: starts the machine (ASContextStartMovie), attaches the object at +388, wraps it in a handle and installs it as the __proto__ of a new object that becomes the member "SWG" of the global object.
    HOW: both handles passed by value are copied by the out-of-line copy constructor and share one stack place; the first is destroyed in line, the second by the out-of-line destructor.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 568 bytes against 584: retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5), ours keeps one register; v0/v1 at that call as in f_0517f8. */
-void f_050754(ASContext *vm) {
+   Remaining difference: 568 bytes against 584: retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5), ours keeps one register; v0/v1 at that call as in ASContextCloneSprite. */
+void AnCASContextStartMovie(ASContext *vm) {
     if (vm->extension && !vm->extensionReady) {
         ContextStart(vm);
         vm->extension->attach(vm);
@@ -17285,10 +17285,10 @@ void f_050754(ASContext *vm) {
     }
 }
 
-/* @implements 0x050af8 us f_050af8
+/* @implements 0x050af8 us ASContextBeginActions
    WHAT IT DOES: starts a run of actions for a clip: makes the clip the current scope (slot 10) and "this", pushes the return position -1 (slot 21), marks the bottom of the frame and gives the run a new empty locals object.
    entry: a0 = machine, a1 = clip; exit: none */
-void f_050af8(ASContext *vm, Clip *clip) {
+void ASContextBeginActions(ASContext *vm, Clip *clip) {
     vm->enterClip(clip);
     vm->self = vm->scopes.back();
     vm->pushInteger(-1);
@@ -17296,12 +17296,12 @@ void f_050af8(ASContext *vm, Clip *clip) {
     vm->locals = VarHandle(new SObject);
 }
 
-/* @implements 0x0530a8 us f_0530a8
+/* @implements 0x0530a8 us ASContextSetVariable
    WHAT IT DOES: the "set variable" action: pops a value and a name and stores the value where the name is already a member, trying the locals, "this", each scope of the chain and the global object in turn; a new name goes into the current scope.
    HOW: one handle holds each lookup's result; the scope chain is taken by reference where its loop starts and used again for the last store; both iterators outlive the loop.
    WAITS: no
    entry: a0 = machine; exit: none */
-void f_0530a8(ASContext *vm) {
+void ASContextSetVariable(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
     VarHandle name = stack.back(); stack.pop_back();
@@ -17323,13 +17323,13 @@ void f_0530a8(ASContext *vm) {
     scopes.back()->setMember(key, value);
 }
 
-/* @draft 0x053534 us f_053534
-   WHAT IT DOES: the "get member" action: pops a member name and an object and pushes the member's value, or undefined when there is none; the object and key rules are those of f_0539dc.
+/* @draft 0x053534 us ASContextGetMember
+   WHAT IT DOES: the "get member" action: pops a member name and an object and pushes the member's value, or undefined when there is none; the object and key rules are those of ASContextSetMember.
    HOW: the key is a temporary of the lookup's own statement (it takes the place of the first key at sp+80, and the result at sp+96 comes before the key's working objects).
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 5 of 298 words: the table of built-in names, as in f_0539dc. */
-void f_053534(ASContext *vm) {
+   Remaining difference: 5 of 298 words: the table of built-in names, as in ASContextSetMember. */
+void ASContextGetMember(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
     VarHandle object = stack.back(); stack.pop_back();
@@ -17556,13 +17556,13 @@ struct swg05MovieClip : swg05ClipBase {
 struct swg05LinkedClip { char pad0[332]; swg05MovieClip *object; };
 static inline void swg05Link(Clip *clip, Variable *object) { ((swg05LinkedClip *)clip)->object = (swg05MovieClip *)object; }
 
-/* @draft 0x050e04 us f_050e04
+/* @draft 0x050e04 us ASContextRegisterClip
    WHAT IT DOES: gives a new clip its script object: a MovieClip object whose __proto__ is the clip class, linked from the clip (+332), entered in the clip map under its instance name (or "_mc<address>_" when it has none) and made a member of its parent's object under that name; a clip without parent becomes the root object.
    HOW: both map accesses go through one reference to the machine's clip map. The object part gets the clip object's vtable in a base constructor; the handle writes the count through its own pointer.
    WAITS: no
    entry: a0 = machine, a1 = clip; exit: none
-   Remaining difference: 107 of 458 words, size and block order are retail's. The frame is 16 bytes larger: the temporary key (sp+160) is not of the type the entry's constructor takes by value, so that copy gets a stack place of its own. s4/s6 and s7/s8 are exchanged, and v0/v1 at the first setMember as in f_0517f8. */
-void f_050e04(ASContext *vm, Clip *clip) {
+   Remaining difference: 107 of 458 words, size and block order are retail's. The frame is 16 bytes larger: the temporary key (sp+160) is not of the type the entry's constructor takes by value, so that copy gets a stack place of its own. s4/s6 and s7/s8 are exchanged, and v0/v1 at the first setMember as in ASContextCloneSprite. */
+void ASContextRegisterClip(ASContext *vm, Clip *clip) {
     swg06NewHandle object(new swg05MovieClip(clip, false));
     swg05Link(clip, object.object);
     object.object->setMember(vm->keyProto, vm->clipClass);
@@ -17571,7 +17571,7 @@ void f_050e04(ASContext *vm, Clip *clip) {
     if (clip->name != -1) {
         key = swg06Key(vm, NameToId(vm->movie, clip->name));
     } else {
-        FormatText(text, D_1a2e94, clip);
+        FormatText(text, kASUnnamedClipFormat, clip);
         key = swg06Key(vm, text);
     }
     swg05ClipMap &clips = (swg05ClipMap &)vm->clips;
@@ -17582,20 +17582,20 @@ void f_050e04(ASContext *vm, Clip *clip) {
     else vm->root = object.handle();
 }
 
-/* @implements 0x05099c us f_05099c
+/* @implements 0x05099c us ASContextEnterClip
    WHAT IT DOES: makes a clip the current scope: pushes its object, looked up in the clip map (an empty entry is added when there is none), on the scope chain.
    WAITS: no
    entry: a0 = machine, a1 = clip; exit: none */
-void f_05099c(ASContext *vm, Clip *clip) {
+void ASContextEnterClip(ASContext *vm, Clip *clip) {
     vm->scopes.push_back(((swg05ClipMap &)vm->clips)[clip].object);
 }
 
-/* @implements 0x05152c us f_05152c
+/* @implements 0x05152c us ASContextUnregisterClip
    WHAT IT DOES: forgets a clip that goes away: takes it out of its parent object's level tables, deletes the parent's member of its name when that still is this clip, and erases its entry from the clip map.
    HOW: the header of the clip map has the links' type, so a stored iterator may change it and it is read again for the erase.
    WAITS: no
    entry: a0 = machine, a1 = clip; exit: none */
-void f_05152c(ASContext *vm, Clip *clip) {
+void ASContextUnregisterClip(ASContext *vm, Clip *clip) {
     swg05ClipIter i = ((swg05ClipMap &)vm->clips).find(clip);
     if (i != ((swg05ClipMap &)vm->clips).end()) {
         Clip *parent = clip->parent;
@@ -17648,13 +17648,13 @@ inline swg05Text swg05ClipNode::name() const {
     return swg05CopyText(*value.second.key.name.key);
 }
 
-/* @draft 0x051ecc us f_051ecc
+/* @draft 0x051ecc us ASContextTargetPath
    WHAT IT DOES: the "target path" action: pops a value and pushes the dotted path of its clip, built from the clip's name outwards through its parents; empty for a value that is no clip.
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
    Remaining difference: 1556 bytes against 1552: retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; it also loads the parent in the slot of the map access, and s7/s8 and s2/s3 (last string destructor) are exchanged. Taking the movie's string first, or the name in place with ?:, is 8 bytes too long. */
-void f_051ecc(ASContext *vm) {
+void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
     swg05Text path;
@@ -17739,7 +17739,7 @@ typedef double (Variable::*ToNumber)();
 struct StrTemp : Str { StrTemp() {} };
 typedef swg09Text (Variable::*ToText)();
 extern "C" {
-extern char D_1a3014[], D_1a301c[], D_1a3024[];
+extern char kASToBooleanMethod[], kASToNumberMethod[], kASToStringMethod[];
 
 /* a clip map entry built and destroyed by calls; may_alias lets it take over the stack place of the empty entry the
    map access before it made */
@@ -17768,13 +17768,13 @@ struct SwgHandle {
 };
 }
 
-/* @draft 0x0517f8 us f_0517f8
+/* @draft 0x0517f8 us ASContextCloneSprite
    WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
    HOW: the first map access is in line, the second a call; from the new object on, the handles' copies, constructors and destructors are calls too. The key is held by reference, as the lookup returned it.
    WAITS: no
    entry: a0 = machine; exit: none
    Remaining difference: 7 of 384 words, all order: a0/a2 at the first map access, a0/a1 at the entry's constructor, and v0/v1 at the first setMember, where retail sets a1 to &vm->keyProto before it loads the slot, as in every setMember(vm->keyProto, ...). */
-void f_0517f8(ASContext *vm) {
+void ASContextCloneSprite(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle depth = stack.back(); stack.pop_back();
     VarHandle name = stack.back(); stack.pop_back();
@@ -17838,13 +17838,13 @@ int ASContextNewInternal(ASContext *vm, int ret, VarHandle ctor, VarHandle unuse
     if (key.equal(vm->keyArray)) {
         vm->makeArray();
     } else if (key.equal(vm->keyBoolean)) {
-        constructValue<ASBoolean, bool>(vm->stack, *(const ToBool *)D_1a3014);
+        constructValue<ASBoolean, bool>(vm->stack, *(const ToBool *)kASToBooleanMethod);
     } else if (key.equal(vm->keyNumber)) {
-        constructValue<ASFloat, double>(vm->stack, *(const ToNumber *)D_1a301c);
+        constructValue<ASFloat, double>(vm->stack, *(const ToNumber *)kASToNumberMethod);
     } else if (key.equal(vm->keyObject)) {
         vm->makeObject();
     } else if (key.equal(vm->keyString)) {
-        constructValue<ASString, swg09Text>(vm->stack, *(const ToText *)D_1a3024);
+        constructValue<ASString, swg09Text>(vm->stack, *(const ToText *)kASToStringMethod);
     } else if (key.equal(vm->keySound)) {
         HandleList &stack = vm->stack;
         int n = stack.back()->toInteger();
@@ -17861,7 +17861,7 @@ int ASContextNewInternal(ASContext *vm, int ret, VarHandle ctor, VarHandle unuse
             object->setMember(vm->keyProto, ((Variable *)fn)->getMember(vm->keyPrototype));
             ret = CallFunction(vm, object, (ASFunction *)fn, ret, true);
         } else {
-            PrintTrace(D_1a302c, key.c_str(), member->kindName());
+            PrintTrace(kASNewObjectWarning, key.c_str(), member->kindName());
             VarHandle count = vm->stack.back(); vm->stack.pop_back();
             int n = count->toInteger();
             for (int i = 0; i < n; i++) vm->stack.pop_back();
@@ -17895,7 +17895,7 @@ struct HookTable {
     TreeNode *header;
     int count;
     int compare;
-    void eraseSubtree(TreeNode *n) __asm__("f_04ee68");
+    void eraseSubtree(TreeNode *n) __asm__("ASHookMapEraseSubtree");
     HookIter find(const PropertyKey &k) __asm__("ASHookMapFind");
     HookIter lowerBound(const PropertyKey &k) __asm__("ASHookMapLowerBound");
     HookIter insertUnique(HookIter pos, const HookPair &v) __asm__("ASHookMapInsertHint");
@@ -18191,12 +18191,12 @@ struct swg04String : ValueBase {
     static void *operator new(unsigned n) { return swg04NewValue(n); }
 };
 
-/* @implements 0x04f940 us f_04f940
+/* @implements 0x04f940 us ASSObjectEnumerateNames
    WHAT IT DOES: enumerates an object's member names onto the operand stack: pushes a null as end mark, then each key's text as a string value.
    HOW: walks the member map in key order; a key the movie knows takes its text from the movie, any other from the machine's own names.
    WAITS: no
    entry: a0 = object, a1 = operand stack; exit: none */
-void f_04f940(SObject *self, HandleList *out) {
+void ASSObjectEnumerateNames(SObject *self, HandleList *out) {
     out->push_back(swg04NewHandle(new swg04Null).handle());
     for (MemberIter i = self->begin(), e = self->end(); i != e; ++i)
         out->push_back(swg04NewHandle(new swg04String(swg04NodeText((MemberNode *)i.node))).handle());
@@ -18220,13 +18220,13 @@ static inline void swg04ClearHooks(HookTable &t) {
     }
 }
 
-/* @draft 0x050018 us f_050018
+/* @draft 0x050018 us ASPropertyHandlerAttach
    WHAT IT DOES: attaches an object with built-in methods to a machine: remembers the machine, empties the object's method map and enters each name of its table (slot 41, 16-byte entries ended by a null name) under the machine's key for it.
    HOW: the map's operator[] adds a missing key with a null entry, which is then set.
    WAITS: no
    entry: a0 = object, a1 = machine; exit: none
    Remaining difference: 644 bytes against 648, 112 of 162 words, mostly branch distances: retail loads the new entry's node into v0, stores it and copies it to t2, ours loads it into t2; in the key's copy retail reads the owner first, ours the name. */
-void f_050018(HookedObject *self, ASContext *vm) {
+void ASPropertyHandlerAttach(HookedObject *self, ASContext *vm) {
     self->owner = vm;
     swg04ClearHooks(self->hooks);
     for (const HookName *h = ((Variable *)self)->hooks(); h && h->name; ++h) {
@@ -18239,11 +18239,11 @@ void f_050018(HookedObject *self, ASContext *vm) {
 
 static inline bool swg04IsCall(const HookName *hook) { return hook->kind == 2; }
 
-/* @implements 0x04f718 us f_04f718
+/* @implements 0x04f718 us ASPropertyHandlerCallMethod
    WHAT IT DOES: calls a built-in method by key: when the method map holds the key and the entry is a method (kind 2), the caller and the arguments are remembered, their count is checked (ASPropertyHookCheckArgNum) and the object runs it (slot 43, how = 2); an empty handle otherwise.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = caller, a3 = key, t0 = argument count, t1 = arguments; exit: v0 = a0 */
-VarHandle f_04f718(HookedObject *self, Variable *caller, const PropertyKey &key, int count, const VarHandle *args) {
+VarHandle ASPropertyHandlerCallMethod(HookedObject *self, Variable *caller, const PropertyKey &key, int count, const VarHandle *args) {
     HookIter i = self->hooks.find(key);
     if (i == self->hooks.end() || !swg04IsCall(i->hook)) return VarHandle(0);
     self->caller = caller;

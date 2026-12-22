@@ -122,42 +122,42 @@ void StepComcarPace(char *car)
     FIELD(unsigned, car, 7692) = set;
 }
 
-/* @implements 0x0fd6c4 us f_0fd6c4
+/* @implements 0x0fd6c4 us CarDriveBlockConstructBase
    WHAT IT DOES: An empty hook. */
-void f_0fd6c4(void)
+void CarDriveBlockConstructBase(void)
 {
 }
 
-/* @implements 0x0fd6cc us f_0fd6cc
+/* @implements 0x0fd6cc us CarDriveBlockConstruct
    WHAT IT DOES: An empty hook. */
-void f_0fd6cc(void)
+void CarDriveBlockConstruct(void)
 {
 }
 
-/* @implements 0x0fd6d4 us f_0fd6d4
+/* @implements 0x0fd6d4 us CarDriveBlockDestructBase
    WHAT IT DOES: An empty hook. */
-void f_0fd6d4(void)
+void CarDriveBlockDestructBase(void)
 {
 }
 
-/* @implements 0x0fd6dc us f_0fd6dc
+/* @implements 0x0fd6dc us CarDriveBlockDestruct
    WHAT IT DOES: An empty hook. */
-void f_0fd6dc(void)
+void CarDriveBlockDestruct(void)
 {
 }
 
-/* @implements 0x0fd6e4 us f_0fd6e4
+/* @implements 0x0fd6e4 us CarDriveBlockSetWords
    WHAT IT DOES: Stores the two words of its record: the second argument at +0 and the third
    at +4, the +4 store first. */
-void f_0fd6e4(int *rec, int a, int b)
+void CarDriveBlockSetWords(int *rec, int a, int b)
 {
     rec[0] = a;
     rec[1] = b;
 }
 
-/* @implements 0x0fd6f0 us f_0fd6f0
+/* @implements 0x0fd6f0 us CarDriveBlockFloat204
    WHAT IT DOES: Returns the float at +204 of its second argument (the first is unused). */
-float f_0fd6f0(void *unused, char *obj)
+float CarDriveBlockFloat204(void *unused, char *obj)
 {
     (void)unused;
     return *(float *)(obj + 204);

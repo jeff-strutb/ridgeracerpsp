@@ -3,8 +3,8 @@
 
 struct LeafLoop;
 
-/* @implements 0x0ec35c us f_0ec35c
+/* @implements 0x0ec35c us LeafLoopStop
    WHAT IT DOES: Nothing (the loop's stop hook). */
-void f_0ec35c(struct LeafLoop *s)
+void LeafLoopStop(struct LeafLoop *s)
 {
 }

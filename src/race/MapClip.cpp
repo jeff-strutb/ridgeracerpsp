@@ -87,9 +87,9 @@ struct ClipShade {
     FogBand *bands;
 };
 
-extern signed char D_254370;
+extern signed char g_clipFlag254370;
 extern signed char g_clipFrozen;      /* nonzero: keep the last section and cell */
-extern signed char D_254372;
+extern signed char g_clipDrawMask;
 extern ClipEvents *g_currentCourseEvents;      /* the course event data */
 
 class CMapClip {
@@ -136,8 +136,8 @@ void CMapClip::Init(ClipShade *s)
     shade = s;
     cell = 0;
     section = 0;
-    D_254372 = -1;
-    D_254370 = 0;
+    g_clipDrawMask = -1;
+    g_clipFlag254370 = 0;
     g_clipFrozen = 0;
 }
 

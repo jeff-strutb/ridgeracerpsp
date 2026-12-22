@@ -21,7 +21,7 @@ CCamTarget::CCamTarget()
     m8 = 0;
 }
 
-CCamTarget D_241754;
+CCamTarget g_replayDisplay;
 
 /* @implements 0x08290c us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the global camera target at start up. */

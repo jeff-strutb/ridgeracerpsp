@@ -7,10 +7,10 @@ extern unsigned int g_random1State;   /* the first generator's state */
 unsigned int sceKernelGetSystemTimeLow(void);
 }
 
-/* @implements 0x0c2a08 us f_0c2a08
+/* @implements 0x0c2a08 us SeedRandom1FromClock
    WHAT IT DOES: Seeds the first race generator and its restart seed with the low 16 bits of
    the system clock. */
-extern "C" void f_0c2a08(void)
+extern "C" void SeedRandom1FromClock(void)
 {
     volatile unsigned int t = sceKernelGetSystemTimeLow();
     g_random1State = g_random1Seed = t & 0xffff;

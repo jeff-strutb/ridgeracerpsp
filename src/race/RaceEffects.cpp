@@ -136,7 +136,7 @@ public:
     void EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel);
     int FeedSkidTrack(int i, int j, const void *pos, const void *ofs, float mark, float alpha);
     void EndSkidTrack(int i, int j);
-    void f_031e44();
+    void RaceEffectsNothing();
     void BlowLeaves(int a, const Vec4 *pos, int b);
     void LoadTextures();
 
@@ -232,9 +232,9 @@ void CRaceEffects::EndSkidTrack(int i, int j)
     SkidTrackEnd(&g->t[j], skidMarks.pool);
 }
 
-/* @implements 0x031e44 us f_031e44
+/* @implements 0x031e44 us RaceEffectsNothing
    WHAT IT DOES: Nothing. */
-void CRaceEffects::f_031e44()
+void CRaceEffects::RaceEffectsNothing()
 {
 }
 
