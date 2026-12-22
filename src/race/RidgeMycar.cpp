@@ -83,13 +83,16 @@ struct Pad {
 };
 
 struct SpecRef {
-    int mode;
+    union {             /* stored in order with the pointers and floats round it */
+        int mode;
+        float modeValue;
+    };
     char p4[44];
     union {             /* read and written in order with the floats round it */
-        Spec *spec;
+        Spec *volatile spec;
         float f48;
     };
-    void Set(Spec *s) { *(Spec *volatile *)&spec = s; }
+    void Set(Spec *s) { spec = s; }
 };
 
 /* The car's physics record (+5792, 1888 bytes). */
@@ -600,13 +603,12 @@ void CRidgeMycar::PlayerFrameStep()
     BuildDirectionVector();
 }
 
-/* @draft 0x0c071c us RidgeMycarLoadSpec
+/* @implements 0x0c071c us RidgeMycarLoadSpec
    WHAT IT DOES: Clears the physics record, loads the spec, and keeps the spec pointer.
-   HOW: the volatile store of the spec pointer is a device, not the real source: it only keeps
-   retail's two steps, this+7092 and then offset 48, which the compiler otherwise joins.
-   DIFFERS (16 of 28 words, same size): this has 6 uses and the spec 4, so this takes s0 here. In
-   retail the spec has s0, so it was used more often there; those uses are not found. A plain store
-   through Set or a pointer to the drive is always joined to 7140 of this. */
+   HOW: the drive's mode word is a union member, so the stores after the call stay in source order
+   and the epilogue's loads fall between them. The volatile on the drive's spec
+   pointer is a device, not known to be the real source: it keeps retail's two steps, this+7092 and
+   then offset 48, which the compiler otherwise joins. */
 void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;

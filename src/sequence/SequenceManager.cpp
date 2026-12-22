@@ -173,7 +173,8 @@ public:
         ResetSequence();
     }
     int GetSequenceNumber();
-    Param GetRival(int i);
+    /* Retail defines GetRival (0x0031dc, it only reads) earlier in this file, so the compiler knew it as pure. */
+    Param GetRival(int i) __attribute__((pure));
     void SetRival(int i, Param p);
 
     void EnterMenuSequence();
@@ -359,20 +360,15 @@ void ShowTestModeScene()
     }
 }
 
-/* @draft 0x003404 us _Z24RequestCarAndSoundScenesv
+/* @implements 0x003404 us _Z24RequestCarAndSoundScenesv
    WHAT IT DOES: Prepares the race scenes for the chosen car: looks up the car's course block
    and shows "Course<block>", copies the car's class record, and shows the engine sound scene
    for a plane-type car or for a truck-type car.
    HOW: the block name is copied to its buffer, the scene name is made from it; the class byte
-   chooses between the two sound scenes.
+   chooses between the two sound scenes. The first GetRival is a pure call, which puts the
+   saves and the kept addresses in front of it.
    WAITS: no
-   entry: nothing; exit: nothing
-   DIFFERS: 21 of 74 words, order only: retail has the four kept addresses in front of the first
-   call in the order their registers are saved, the call last; here the database's goes first and
-   the block name's comes after the call. Retail's first call ends its
-   block, as in a function with a cleanup region; a local with an empty destructor makes one but
-   leaves its code (one word longer). Naming the buffer in a local before the call, or
-   nesting the look-ups in the copies, is further off. */
+   entry: nothing; exit: nothing */
 void RequestCarAndSoundScenes()
 {
     char *block = ((DB::CDataBase *)g_carDataBase)->Field("CarGetBlock", (const char *)g_sequence.GetRival(0).a, -1);
