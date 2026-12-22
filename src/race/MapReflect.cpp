@@ -17,10 +17,10 @@ void f_02b854(int reflect, void *buf, unsigned int *p, void *mesh, void **bufp, 
 
 /* The game database's tables: records found by index or by name. */
 struct CTable {
-    int m0;
-    int m4;
+    int vtable;
+    int cols;
     int count;
-    int m12[3];
+    int p12[3];
     int *index;
 };
 extern CTable g_courseDataBase;
@@ -30,7 +30,7 @@ extern "C" char *DataBaseLookup(CTable *t, const char *key, int i, int *index, i
 /* A record found in a database table. */
 struct Rec {
     char *rec;
-    int m4;
+    int unread4;
 };
 
 /* The reflection settings. */
@@ -49,8 +49,8 @@ public:
     int lift;
     float aspect;
     int depth;
-    int m52;
-    int m56;
+    int setAtStart52;
+    int setAtStart56;
     int maskMode;
     float textureFov;
     float textureNear;
@@ -60,24 +60,24 @@ public:
     int ringAlpha;
     float ringInnerRadius;
     int drawRing;
-    float m96;
+    float setAtStart96;
     float viewDistance;
-    int m104;
-    float m108;
-    float m112;
-    void *m116;         /* cleared on the global settings by the constructor */
-    int m120;
+    int clearedAtStart104;
+    float setAtStart108;
+    float setAtStart112;
+    void *clearedAtStart116;         /* cleared on the global settings by the constructor */
+    int unset120;
     int texBiasOn;
     int texBias;
-    int m132;
-    int m136;
-    int m140;
-    int m144;
-    int m148;
-    int m152;
-    int m156;
-    int m160;
-    int m164;
+    int unset132;
+    int setAtStart136;
+    int clearedAtStart140;
+    int setAtStart144;
+    int clearedAtStart148;
+    int setAtStart152;
+    int clearedAtStart156;
+    int setAtStart160;
+    int clearedAtStart164;
 };
 extern MapReflect g_mapReflect;
 
@@ -153,20 +153,20 @@ struct ObjList {
     struct Mesh *mesh[1];
 };
 struct ObjLists {
-    int m0;
-    int m4;
+    int drawGroups;
+    int unread4;
     ObjList *lists[1];
 };
 struct ObjGroup {
-    int m0;
+    int name;
     unsigned int flags;
-    int m8;
-    int m12;
+    int fogOff;
+    int type;
     ObjLists *objs;
-    int m20[11];
+    int p20[11];
 };
 struct ModelData {
-    int m0;
+    int header;
     ObjGroup *group;
 };
 
@@ -190,11 +190,11 @@ struct MapMgr {
         return (r | g << 8 | b << 16) | 0x5c000000;
     }
 
-    char m0[12144];
+    char p0[12144];
     ModelData models;
-    char m12152[520];
+    char p12152[520];
     CourseColor colour;     /* +12672 */
-    char m12684[320];
+    char p12684[320];
     int frame;              /* +13004 */
 };
 extern MapMgr g_mapManager;
@@ -211,8 +211,8 @@ struct Scroll {
 /* One textured piece of a mesh: its texture and the offset of its vertex data. */
 struct Piece {
     unsigned int tex;   /* the texture's address, 0 for none */
-    int m4;
-    int m8;
+    int unread4;
+    int unread8;
     unsigned short data;
 };
 
@@ -220,7 +220,7 @@ struct Piece {
 struct Mesh {
     unsigned int list;
     Scroll *scroll;
-    int m8;
+    int unread8;
     unsigned int count;
     Piece *piece[1];
 };
@@ -422,8 +422,8 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
    the same body as the complete object constructor that follows).
    HOW: the word cleared by name on the global settings (0x23ff70) is g_mapReflect + 116. The
-   fields from m136 on are set in address order, then that word, then m8: the scheduler issues
-   the last user of each register (m152, m160, m108, m112, m116, and m8 for the object itself)
+   fields from setAtStart136 on are set in address order, then that word, then drawMirrored: the scheduler issues
+   the last user of each register (setAtStart152, setAtStart160, setAtStart108, setAtStart112, clearedAtStart116, and drawMirrored for the object itself)
    ahead of the others, which gives retail's order.
    WAITS: no */
 MapReflect::MapReflect()
@@ -438,8 +438,8 @@ MapReflect::MapReflect()
     lift = 0;
     aspect = 0.9f;
     depth = 300;
-    m52 = 64;
-    m56 = 64;
+    setAtStart52 = 64;
+    setAtStart56 = 64;
     textureFov = 100.0f;
     textureNear = 1.0f;
     textureFar = 4000.0f;
@@ -448,23 +448,23 @@ MapReflect::MapReflect()
     ringAlpha = 255;
     ringInnerRadius = 28.0f;
     drawRing = 1;
-    m96 = 1000.0f;
+    setAtStart96 = 1000.0f;
     maskMode = 0;
     texBiasOn = 0;
     texBias = 0;
-    m136 = 10;
-    m140 = 0;
-    m144 = 11;
-    m148 = 0;
-    m152 = 10;
-    m156 = 0;
-    m160 = 11;
-    m164 = 0;
+    setAtStart136 = 10;
+    clearedAtStart140 = 0;
+    setAtStart144 = 11;
+    clearedAtStart148 = 0;
+    setAtStart152 = 10;
+    clearedAtStart156 = 0;
+    setAtStart160 = 11;
+    clearedAtStart164 = 0;
     viewDistance = 1.0f;
-    m104 = 0;
-    m108 = 1.0f;
-    m112 = -1.0f;
-    g_mapReflect.m116 = 0;
+    clearedAtStart104 = 0;
+    setAtStart108 = 1.0f;
+    setAtStart112 = -1.0f;
+    g_mapReflect.clearedAtStart116 = 0;
     drawMirrored = 0;
 }
 

@@ -18,9 +18,9 @@ struct RoadPoint {
     short widthPos;    /* road width on each lateral side, in thousandths */
     short widthNeg;
     unsigned short section;
-    unsigned char m20[2];
-    signed char m22;
-    signed char m23;
+    unsigned char pad20[2];
+    signed char hiKind;
+    signed char loKind;
 };
 
 /* One cross section: 64 heights across the road. */
@@ -579,7 +579,7 @@ float CourseAreas::CourseAreas8f_0e2b38(Vec4 *n, float x, float z, float a, floa
     from = p0->widthNeg;
     float neg = ((float)p1->widthNeg - from) * t + from;
     float slope = (pos * unit - unit * neg) * 0.5f;
-    flag = a < slope ? p0->m23 : p0->m22;
+    flag = a < slope ? p0->loKind : p0->hiKind;
     float extra = f_0e2b2c_3(this, &u, &t, &flag);
     return h + extra;
 }

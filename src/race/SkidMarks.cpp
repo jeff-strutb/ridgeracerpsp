@@ -69,7 +69,7 @@ struct SkidPool {
 struct SkidPoint {
     Vec4 p;
     Vec4 d;
-    Vec4 m32;
+    Vec4 unread32;
     float mark;
     unsigned char alpha;
 };
@@ -88,7 +88,7 @@ struct SkidCar {
 
 struct SkidMarks {
     CInfo *tex;
-    int m4;
+    int setAtInit4;
     int nrec;
     int nvert;
     int keep;
@@ -348,7 +348,7 @@ extern "C" unsigned int SkidMarksInit(SkidMarks *m, int ncars, int nrec, int nve
     unsigned int size;
 
     m->keep = keep;
-    m->m4 = 400;
+    m->setAtInit4 = 400;
     m->nrec = nrec;
     m->nvert = nvert;
     m->ncars = ncars;

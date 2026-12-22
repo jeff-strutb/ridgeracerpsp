@@ -20,36 +20,36 @@ struct Mat {
 
 /* The race view: the part used here is the view matrix, the projection and the distance scale. */
 struct View {
-    char m0[288];
+    char p0[288];
     Mat view;
     Mat proj;
-    char m416[80];
+    char p416[80];
     float scale;
 };
 
 /* A car's model state as the draw reads it. */
 struct Model {
-    int m0;
+    int data;
     unsigned int *dl;
-    char m8[8];
+    char p8[8];
     Mat world;
-    char m80[112];
+    char p80[112];
     Vec4 box;
-    char m208[1420];
-    unsigned int m1628;
-    unsigned int m1632;
-    char m1636[76];
+    char p208[1420];
+    unsigned int boneCmd;
+    unsigned int envColour;
+    char p1636[76];
 };
 
 struct CarModel {
-    char m0[288];
+    char p0[288];
     Model model;
     char res[16];
     char table[709];
-    signed char m2725;
-    signed char m2726;
+    signed char lightsOn;
+    signed char detail;
     signed char hiddenBits;
-    signed char m2728;
+    signed char inJump;
     void UpdateWorldMatrix(Mat *world) __asm__("_ZN9CCarModel17UpdateWorldMatrixEP3Mat");
     void Draw() __asm__("_ZN9CCarModel4DrawEv");
     void DrawFirstPass() __asm__("_ZN9CCarModel13DrawFirstPassEv");
@@ -104,7 +104,7 @@ struct CarEntry {
 };
 
 struct CarSwitch {
-    char m0[664];
+    char p0[664];
     int on;
 };
 
@@ -273,7 +273,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
                          "vadd.s S302.s, S302.s, S101.s\n\t"
                          "sv.s S302.s, %0" VFPU_END
                          : "=m"(depth) : "r"(w));
-        m->m1628 = (depth >> 8) | 0x47000000;
+        m->boneCmd = (depth >> 8) | 0x47000000;
     }
     dl = WriteStencilBegin(dl);
     for (i = 0; i < n; i++) {
@@ -282,7 +282,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         car = e->car;
         if (car->hiddenBits)
             continue;
-        if (!car->m2728) {
+        if (!car->inJump) {
             if (!CViewInSphere(view, &car->model.box, 2500.0f)) {
                 car->hiddenBits = two;
                 continue;
@@ -303,7 +303,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
                 level += 2;
             }
         }
-        car->m2726 = level;
+        car->detail = level;
         unsigned int col = 0xffffff;
         if (amount < -14999) {
             if (amount < -29999) {
@@ -357,7 +357,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         if (car->hiddenBits)
             dl = DrawLightTrails(car->table, 0, 0, dl);
         else
-            dl = DrawLightTrails(car->table, w, car->m2725, dl);
+            dl = DrawLightTrails(car->table, w, car->lightsOn, dl);
     }
     dl = BeginFlarePass(view, EndLightTrails(dl, &view->view));
     for (i = 0; i < n; i++) {
@@ -401,7 +401,7 @@ unsigned int *CCarManager::CarManagerDrawSubScreenCars(View *view, unsigned int 
             level = d < -29999;
             level += 2;
         }
-        car->m2726 = level;
+        car->detail = level;
         Model *m = &car->model;
         SetModelTint(m, 0);
         m->dl = dl;

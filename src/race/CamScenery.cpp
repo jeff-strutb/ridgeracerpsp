@@ -8,7 +8,7 @@ struct CourseAreas {
     int WrapIndex(int pos);
     int FindNearestPointBetween(int a, int b, float x, float z);
     void ProjectOnRoad(int area, float *side, float *at, float x, float z);
-    int m0;
+    int road;
 };
 
 /* The camera sway (src/race/CamSway.cpp). */
@@ -135,7 +135,7 @@ struct SView {
     float fov;
     float lensParam;
     char p716[20];
-    int m736;
+    int lensValue736;
 };
 
 typedef ::CamSway CamSway;
@@ -316,7 +316,7 @@ void CCamScenery::Start(int *arg)
     t->cameraMode = 5;
     if (o)
         o->cameraMode = -1;
-    t->m736 = 0;
+    t->lensValue736 = 0;
     t->lensParam = cur->lensParam;
 }
 

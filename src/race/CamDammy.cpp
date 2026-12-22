@@ -135,8 +135,8 @@ struct DCar {
 /* The screen set up. */
 struct DScreen {
     char p0[12];
-    int m12, m16, m20;
-    float m24, m28, m32, m36, m40, m44;
+    int w, h, y;
+    float pitch, nearDistance, farDistance, fov, lift, aspect;
 };
 
 /* The view the cameras drive. */
@@ -148,8 +148,8 @@ struct DView {
     float nearDistance;    /* far distance */
     float farDistance;
     float lensScale;    /* lens scale */
-    int m500, width, height, screenX, screenY;
-    float halfWidth, halfHeight, m528, m532;
+    int widthSign, width, height, screenX, screenY;
+    float halfWidth, halfHeight, clipHalfWidth, clipHalfHeight;
     char p536[36];
     int lapsDone;
     char p576[32];
@@ -333,10 +333,10 @@ void CCamDammyEye1::ApplyToView()
     if (prev) {
         DView *q = (DView *)prev;
         DScreen *g = &g_mapReflect;
-        q->angleX.f = w->angleX.f + g->m24 / 180.0f * 3.14159f;
+        q->angleX.f = w->angleX.f + g->pitch / 180.0f * 3.14159f;
         q->angleY = w->angleY + 3.14159f;
         q->angleZ = -w->angleZ;
-        float lift = g->m40 * 1000.0f;
+        float lift = g->lift * 1000.0f;
         DPos a = w->eye;
         DPos b = w->eye;
         float y = b.y + lift;
@@ -353,25 +353,25 @@ void CCamDammyEye1::ApplyToView()
         q->followDistance = c->courseDistance;
         d = q->eye;
         q->eyeKept = d;
-        q->aspect = (float)g->m12 / (float)g->m16 * g->m44;
-        q->nearDistance = g->m28 * 1000.0f;
-        q->farDistance = g->m32 * 1000.0f;
-        float l2 = g->m36 / 180.0f * 3.14159f * half;
+        q->aspect = (float)g->w / (float)g->h * g->aspect;
+        q->nearDistance = g->nearDistance * 1000.0f;
+        q->farDistance = g->farDistance * 1000.0f;
+        float l2 = g->fov / 180.0f * 3.14159f * half;
         q->halfFov = l2;
         float s = 1.0f / TanRational(l2);
         DView *r = Prev();
-        int nw = -g->m12;
-        int h = g->m16;
-        int top = g->m20 + h / 2 + 1912;
-        r->width = nw * r->m500;
+        int nw = -g->w;
+        int h = g->h;
+        int top = g->y + h / 2 + 1912;
+        r->width = nw * r->widthSign;
         r->screenX = 2048;
         r->screenY = top;
         r->height = h;
         q->lensScale = s;
         r->halfWidth = (float)nw * half;
         r->halfHeight = (float)h * half;
-        r->m528 = (float)(g->m12 / 2 + 5);
-        r->m532 = (float)(g->m16 / 2 + 5);
+        r->clipHalfWidth = (float)(g->w / 2 + 5);
+        r->clipHalfHeight = (float)(g->h / 2 + 5);
     }
 }
 

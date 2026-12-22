@@ -83,7 +83,7 @@ struct CourseAreas {
 };
 struct MapMgr {
     CourseAreas *Areas() { return &areas; }
-    char m0[12240];
+    char p0[12240];
     CourseAreas areas;
 };
 extern MapMgr g_mapManager;
@@ -101,7 +101,7 @@ struct CarParam {
 
 /* A row of the computer car table (396 bytes). */
 struct CarRow {
-    int m0;
+    int unread0;
     CarParam param;
     char p364[28];
     float gripTime;
@@ -139,7 +139,7 @@ struct Phys {
     float roadMetres;
     float sideMetres;
     float segmentShare;
-    float m452;
+    float clearedAtTrack452;
     float roomShare;            /* 456 */
     char p460[12];
     int courseDistance;              /* 472: distance in 1/100 */
@@ -172,7 +172,7 @@ struct Drive {
     char p24[4];
     float idleTime;
     char p32[48];
-    float m80;
+    float setAtSetup80;
     char p84[40];
     float targetHeading;            /* heading */
     int headingWaveOn;     /* 128: the heading wave (slot 63) runs */
@@ -339,7 +339,7 @@ public:
     float boostFallGain;
     char p10088[28];
     CourseLine *courseLine;    /* 10116: the course line */
-    int m10120;
+    int clearedAtStart10120;
     float pace;
     float catchUpTime;
     int catchUp;
@@ -361,7 +361,7 @@ using namespace RRP;
 CRidgeComcar::CRidgeComcar()
 {
     g_playerCar = 0;
-    m10120 = 0;
+    clearedAtStart10120 = 0;
     lastStateTime = -1;
     waitingFirstState = 1;
 }
@@ -429,7 +429,7 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
     RidgeCarApplySpec(this, prm);
     d->paramInUse = prm;
     d->gripTime = r->gripTime;
-    d->m80 = 2.0f;
+    d->setAtSetup80 = 2.0f;
     *(WrappedAngle *)&phys.cur.heading = WrappedAngle(heading);
     WrappedAngle across(phys.cur.heading + 1.5707964f);
     d->targetHeading = across.v.a;
@@ -466,7 +466,7 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     RidgeCarApplySpec(this, &s->param);
     LoadSpec(s);
     d->gripTime = 0.0f;
-    d->m80 = 2.0f;
+    d->setAtSetup80 = 2.0f;
     spec = s;
     *(WrappedAngle *)&phys.cur.heading = WrappedAngle(g_mapManager.Areas()->GetPointHeading((int)startDist));
     WrappedAngle across(phys.cur.heading + 1.5707964f);
@@ -852,7 +852,7 @@ void CRidgeComcar::TrackCourse()
             p->odometerDistance = p->courseDistance;
         }
     }
-    p->m452 = 0.0f;
+    p->clearedAtTrack452 = 0.0f;
     p->roomShare = 0.0f;
     float share = courseDist - (float)(int)courseDist;
     p->prevDistanceHundredths = p->distanceHundredths;

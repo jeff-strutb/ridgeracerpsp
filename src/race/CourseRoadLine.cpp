@@ -38,19 +38,19 @@ struct RoadRec {
 
 /* A box with the two float bounds this object file reads (offsets 72 and 104). */
 struct Box {
-    char m0[72];
+    char p0[72];
     float low;
-    char m76[28];
+    char p76[28];
     float high;
 };
 
 struct FlagHolder {
-    char m0[7692];
+    char p0[7692];
     int flags;
 };
 
 struct EightBlock {
-    char m0[8];
+    char p0[8];
     float stepMax;              /* upper steering bound */
     float stepMin;             /* lower steering bound */
 };
@@ -72,14 +72,14 @@ struct CarBlock {
     float moveRate;
     int moving;
     int holding;
-    char m48[8];
+    char p48[8];
     float closingTime;
     float nearLateral0;
     float nearLateral1;
     int nearCount;
     float roomLeft;
     float roomRight;
-    char m80[8];
+    char p80[8];
     float lookAhead;
     float bendNeg;
     float bendPos;
@@ -143,7 +143,7 @@ struct Phys {
     char p228[4];
     float velZ;
     char p236[180];
-    int m416;
+    int notPlayerCar;
     char p420[8];
     int section;
     char p432[12];
@@ -194,7 +194,7 @@ struct Phys {
 
 struct MapOwner {
     void *vt;
-    char m4[2124];
+    char p4[2124];
     float posX;
     float posZ;
     char p2136[4];
@@ -692,7 +692,7 @@ extern "C" int FindNearCars(MapOwner *o)
         rate = (far - near) / 0.016666668f;
         if (rate < 0.0f)
             time[i] = gap[i] / -rate;
-        if (ph->firstCars[i]->m416 == 0) {
+        if (ph->firstCars[i]->notPlayerCar == 0) {
             if (time[i] != 0.0f)
                 c->closingTime = time[i];
             else if (gap[i] < ph->speed * 0.8f)

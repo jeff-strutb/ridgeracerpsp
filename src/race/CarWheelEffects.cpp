@@ -19,11 +19,11 @@ struct Matrix {
 /* The car's tyre state: its direction of travel, each wheel's skid mark width and the
    surface type under each wheel. */
 struct Tyres {
-    char m0[64];
+    char p0[64];
     float dir[3];
-    char m76[212];
+    char p76[212];
     float skidWidth[4];
-    char m304[192];
+    char p304[192];
     int surface[4];
 };
 
@@ -49,9 +49,9 @@ struct Colour {
 
 /* A smoke particle as the effects return it: its colour and alpha. */
 struct Particle {
-    char m0[4];
+    char p0[4];
     Colour col;
-    char m7[3];
+    char p7[3];
     unsigned char a;
 };
 
@@ -77,10 +77,10 @@ public:
     int f_031dac(int car, int wheel, const Vec4 *pos, Dir dir, float a, float b);
     void f_031dfc(int car, int wheel);
 
-    CParticles *Particles() { return (CParticles *)m0; }
-    CarFxMgr *fx() { return (CarFxMgr *)m44; }
-    char m0[44];
-    char m44[1];
+    CParticles *Particles() { return (CParticles *)particles; }
+    CarFxMgr *fx() { return (CarFxMgr *)carEffects; }
+    char particles[44];
+    char carEffects[1];
 };
 extern CRaceEffects g_raceEffects;
 
@@ -114,41 +114,41 @@ extern Col3 g_smokeTint;
 
 /* The parts of a race car this file reads and keeps. */
 struct RaceCar {
-    int m0;
+    int vtable;
     float slide[4];
     char puff[4];
     float dist[4];
-    char m40;
-    char m41[3];
+    char clearedWithSmoke40;
+    char p41[3];
     float dustDist;
     char dustWheel;
-    char m49[3];
+    char p49[3];
     float exhaustDist;
     unsigned char flameOn;
     unsigned char flameWait;
     char skid[4];
     short skidWait[4];
-    char m70[10];
+    char p70[10];
     int id;
-    char m84[44];
+    char p84[44];
     int onGrid;
-    char m132[28];
+    char p132[28];
     Vec4 vel;
-    char m176[16];
+    char p176[16];
     float speed;
-    char m196[124];
+    char p196[124];
     Vec4 wheel[4];
-    char m384[192];
+    char p384[192];
     Matrix mtx;
-    char m640[1152];
+    char p640[1152];
     float boost;
-    char m1796[268];
+    char p1796[268];
     float grip[4];
     float load[4];
-    char m2096[12];
+    char p2096[12];
     int boostState;
-    char m2112[8];
-    int m2120;
+    char p2112[8];
+    int shiftState;
     int flags;
     Tyres tyres;
 };
@@ -237,7 +237,7 @@ void ResetSmokeState(RaceCar *c)
         c->puff[i] = -1;
         c->dist[i] = 0;
     }
-    c->m40 = 0;
+    c->clearedWithSmoke40 = 0;
     c->exhaustDist = 0;
     c->dustDist = 0;
 }
@@ -437,7 +437,7 @@ void Flames(RaceCar *c, int idx)
     const Tyres *t;
     float sum, mean;
 
-    if (c->m2120 && !(c->flags & 2))
+    if (c->shiftState && !(c->flags & 2))
         CarEffectsBackfire(g_raceEffects.fx(), idx);
     FLAMES(c, idx);
     t = &c->tyres;

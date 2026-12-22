@@ -138,30 +138,30 @@ struct CCar {
     char p1752[84];
     float boostGauge;
     char p1840[256];
-    float m2096;
-    int m2100;
-    int m2104;
+    float rearBottomed;
+    int groundClearance;
+    int skidState;
     int boostState;
-    int m2112;
-    int m2116;
-    int m2120;
+    int lamp;
+    int wheelTurn;
+    int shiftState;
 };
 
 /* A car's state as exchanged between consoles. */
 struct CarState {
-    float m0;
-    float m4;
-    float m8;
-    float m12;
-    char m16[16];
+    float speed;
+    float rate;
+    float maxSpeed;
+    float minSpeed;
+    char p16[16];
     int frames;
     bool boosting;
-    bool m37;
-    bool m38;
+    bool rearBottomed;
+    bool skidding;
     bool brake;
     bool throttle;
-    bool m41;
-    bool m42;
+    bool shifting;
+    bool catchUpFast;
     Vec4 pos;
     Vec4 vel;
     Rot4 rot;
@@ -313,7 +313,7 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
     char *p = out;
     *(Bytes4 *)p = *(Bytes4 *)id;
     p += 4;
-    int posFlags = (st->boosting << 1) | st->m37;
+    int posFlags = (st->boosting << 1) | st->rearBottomed;
     unsigned int x = (unsigned int)(st->pos.x + 2097152.0f);
     unsigned int z = (unsigned int)(st->pos.z + 2097152.0f);
     unsigned int y = (unsigned int)((st->pos.y + 120000.0f) * 0.5f);
@@ -327,7 +327,7 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
     p[7] = ((y >> 12) & 0x3f) | ((posFlags & 3) << 6);
 
     p = out + 12;
-    int driveFlags = (st->m38 << 3) | (st->brake << 2) | (st->throttle << 1) | st->m41;
+    int driveFlags = (st->skidding << 3) | (st->brake << 2) | (st->throttle << 1) | st->shifting;
     unsigned int vx = (unsigned int)(st->vel.x * 16.0f + 32768.0f);
     unsigned int vz = (unsigned int)(st->vel.z * 16.0f + 32768.0f);
     unsigned int vy = (unsigned int)(st->vel.y * 16.0f + 2048.0f);
@@ -404,7 +404,7 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     int y = ((p[5] & 0xf0) >> 4) | ((unsigned char)p[6] << 4) | ((p[7] & 0x3f) << 12);
     unsigned int posFlags = (p[7] & 0xc0) >> 6;
     car->boosting = posFlags >> 1;
-    car->m37 = posFlags & 1;
+    car->rearBottomed = posFlags & 1;
     car->pos.x = (float)x;
     car->pos.z = (float)z;
     car->pos.y = (float)y * 2.0f - 120000.0f;
@@ -414,12 +414,12 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     unsigned int vz = (unsigned char)p[2] | ((unsigned char)p[3] << 8);
     unsigned int vy = (unsigned char)p[4] | ((p[5] & 0xf) << 8);
     unsigned int driveFlags = (p[5] & 0xf0) >> 4;
-    car->m38 = driveFlags >> 3;
+    car->skidding = driveFlags >> 3;
     int brake = driveFlags & 4;
     int throttle = driveFlags & 2;
     car->brake = brake != 0;
     car->throttle = throttle != 0;
-    car->m41 = driveFlags & 1;
+    car->shifting = driveFlags & 1;
     nrp01UnpackSpeed<32768>(car->vel.x, vx);
     nrp01UnpackSpeed<32768>(car->vel.z, vz);
     nrp01UnpackSpeed<2048>(car->vel.y, vy);
@@ -464,14 +464,14 @@ void CarState::FromCar(CCar *car)
         boosting = 1;
     else
         boosting = 0;
-    if (car->m2096 < 0.01f)
-        m37 = 0;
+    if (car->rearBottomed < 0.01f)
+        rearBottomed = 0;
     else
-        m37 = 1;
-    if (car->m2104)
-        m38 = 1;
+        rearBottomed = 1;
+    if (car->skidState)
+        skidding = 1;
     else
-        m38 = 0;
+        skidding = 0;
     if (car->brake < 0.01f)
         brake = 0;
     else
@@ -480,10 +480,10 @@ void CarState::FromCar(CCar *car)
         throttle = 0;
     else
         throttle = 1;
-    if (car->m2120)
-        m41 = 1;
+    if (car->shiftState)
+        shifting = 1;
     else
-        m41 = 0;
+        shifting = 0;
 }
 
 /* @implements 0x084ad0 us _ZN8CarState10ApplyToCarEP4CCar
@@ -496,14 +496,14 @@ void CarState::ApplyToCar(CCar *car)
         car->boostGauge = 100.0f;
     else
         car->boostGauge = 0;
-    if (m37)
-        car->m2096 = 1.0f;
+    if (rearBottomed)
+        car->rearBottomed = 1.0f;
     else
-        car->m2096 = 0;
-    if (m38)
-        car->m2104 = 1;
+        car->rearBottomed = 0;
+    if (skidding)
+        car->skidState = 1;
     else
-        car->m2104 = 0;
+        car->skidState = 0;
     if (brake)
         car->brake = 1.0f;
     else
@@ -512,10 +512,10 @@ void CarState::ApplyToCar(CCar *car)
         car->throttle = 1.0f;
     else
         car->throttle = 0;
-    if (m41)
-        car->m2120 = 1;
+    if (shifting)
+        car->shiftState = 1;
     else
-        car->m2120 = 0;
+        car->shiftState = 0;
 }
 
 /* @implements 0x084bd8 us _ZN8CarState11ExtrapolateEi

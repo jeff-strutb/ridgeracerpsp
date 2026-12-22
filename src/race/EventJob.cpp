@@ -46,13 +46,13 @@ void LoadTransform(const Matrix *m);
 struct EvObject {
     char *name;
     int flags;
-    int m8[2];
+    int fogOffAndType[2];
     void *data;         /* +16: its pack data */
     int nBoxes;
     Vec4 *boxes;
-    int m28[4];
+    int p28[4];
     float dist;
-    int m48[3];
+    int p48[3];
     float radius;
 };
 
@@ -83,19 +83,19 @@ struct MapMgr {
         seed = seed * 0x19660d + 0x3c6ef35f;
         return (seed >> 1) % 32768;
     }
-    char m0[12144];
+    char p0[12144];
     EvData eventData;
-    char m12152[96];
+    char p12152[96];
     int length;         /* +12248: the course's length */
-    char m12252[724];
+    char p12252[724];
     MapClass mapClass;    /* the course's model classes */
-    int m12992;
-    int m12996;
+    int clearedAtAllocate12992;
+    int clearedAtAllocate12996;
     char valid;
     signed char replay; /* +13001: a replay is running */
-    char m13002[2];
+    char p13002[2];
     int frame;          /* +13004 */
-    int m13008[3];
+    int p13008[3];
     unsigned int seed;  /* +13020 */
 };
 extern MapMgr g_mapManager;
@@ -179,7 +179,7 @@ extern "C" int WriteModelDisplayListAtScreenPoint(int obj, Matrix *m, int arg, i
 
 /* The course's effect manager and the replay flag it is told. */
 struct EffectMgr {
-    char m0[173156];
+    char p0[173156];
     int replay;
 };
 extern EffectMgr g_effectMgr;
@@ -187,7 +187,7 @@ extern "C" int FireworksDraw(EffectMgr *m, int arg, Vec4 *view, float x, float y
 
 /* A looping sound held by the shared object of type 33 (at +16). */
 struct EvLoop {
-    int m0[4];
+    int p0[4];
     int snd;
 };
 extern "C" char *CExcelDataAt(MapClass *c, int id);
@@ -232,16 +232,16 @@ struct EvSharedVt {
 };
 struct EvShared {
     EvSharedVt *vt;
-    int m4;
+    int ev;
     int ref;
-    int m12;
+    int animHdr;
     int *hidden;        /* +16: per part, nonzero to skip it */
     Vec4 *offsets;      /* +20: per part, its offset */
-    int m24[2];
+    int p24[2];
     int angle;          /* +32: a turning angle, 65536 to the turn */
-    int m36[3];
+    int p36[3];
     Vec4 placement[4];        /* its placement matrix, the last row its offset */
-    int m112[256];
+    int p112[256];
     int animTime;
     int animSpeed[2];
     int lapsDone;       /* the view's lap count it was last set up for */
@@ -251,26 +251,26 @@ struct EvShared {
 /* The shared object of type 34: a frame animation started once the camera passes a point. */
 struct EvTimer {
     EvSharedVt *vt;
-    int m4;
+    int ev;
     int ref;
     int period;
     int count;
     int time;
     int started;
-    int m28[2];
-    int m36;
+    int p28[2];
+    int clearedAtReset36;
 };
 
 /* An animation's parameter block (set up by SetupParamBlock in the event data's object file). */
 struct AnimHdr {
-    int m0;
+    int unread0;
     unsigned short frames;
 };
 struct AnimBlock {
     AnimHdr *hdr;
-    int m4[6];
+    int p4[6];
     float time;         /* +28: the frame shown */
-    int m32;
+    int unread32;
 };
 
 /* A sampled animation key: translation, scale and rotation (65536 to the turn). */
@@ -296,7 +296,7 @@ struct HatoBird {
     float range;        /* +16 */
     float rate;         /* +20 */
     AnimBlock anim;     /* +24 */
-    int m60;
+    int p60;
     Matrix m;           /* +64 */
 
     /* Back to rest at a random offset within its range, with a random speed. */
@@ -351,7 +351,7 @@ struct HatoBird {
 /* The shared flock of type 17 (Map::Event::CHatoWork). */
 struct EvHato {
     EvSharedVt *vt;
-    int m4;
+    int ev;
     int ref;
     int count;
     HatoBird *birds;
@@ -364,15 +364,15 @@ struct EvSharedHolder {
 
 /* The work record of a running event job. */
 struct EventWork {
-    int m0;
+    int vtable;
     Event *ev;
     EvSharedHolder *shared;
-    int m12;
+    int typeData;
     int frames;       /* frames since the event was taken */
-    int m20;
+    int index;
     int typeState;    /* per type: the start frame (types 17, 20) or the alpha (types 19, 23, 24) */
-    int m28;
-    int m32;
+    int stateWords;
+    int band;
 };
 
 class CEventHandler {
@@ -1741,7 +1741,7 @@ float CEvent34::Eval(EventWork *w)
     if (at >= start && t->started == 0) {
         t->started = 1;
         t->time = 0;
-        t->m36 = 0;
+        t->clearedAtReset36 = 0;
     }
     d = g_mapManager.Events();
     box = d->Obj(n)->boxes;
@@ -1875,7 +1875,7 @@ public:
 
     AnimBlock anim;     /* +12 */
     Vec4 matrix[4];
-    int m112[256];
+    int p112[256];
     float animTime;        /* the animation's start time */
     float animSpeed;        /* its speed */
     char loop;          /* +1144 */
@@ -1969,12 +1969,12 @@ public:
     CLeafWork() { active = 0; }
 
     int active;
-    int m16;
+    int frame;
     int count;
     float pos[3];
     float rot[3];
     unsigned char colour[3];
-    int m52;
+    int limit;
 };
 
 /* The pigeons. */
@@ -2003,7 +2003,7 @@ public:
     int state;
     int length;
     int cam;
-    int m36;
+    int clearedAtReset36;
     int frame;
 };
 
@@ -2466,7 +2466,7 @@ void CUshiWork::Setup(::Event *e)
         period = 32;
     int n = *GetEventParam(e, 0x40000, 0);
     cam = -9999;
-    m36 = 0;
+    clearedAtReset36 = 0;
     count = n;
     time = 0;
     state = 0;
@@ -2518,7 +2518,7 @@ void CUshiWork::Reset()
 {
     cam = -9999;
     time = 0;
-    m36 = 0;
+    clearedAtReset36 = 0;
     state = 0;
 }
 

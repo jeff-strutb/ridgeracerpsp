@@ -65,31 +65,31 @@ struct CRidgeCar {
 /* The car's spec record. */
 struct Spec {
     char p0[4];
-    float m4;
-    float m8;
-    float m12;
+    float sideGrip;
+    float slipLimit;
+    float driveGrip;
     char p16[12];
-    char m28[4];
+    char param[4];
 };
 
 /* The input record (input). */
 struct Pad {
     char p0[3108];
-    int m3108;
-    int m3112;
-    int m3116;
-    int m3120;
-    int m3124;
+    int gas;
+    int brake;
+    int handle;
+    int shift;
+    int sideBrake;
 };
 
 struct SpecRef {
-    int m0;
+    int mode;
     char p4[44];
     union {             /* read and written in order with the floats round it */
-        Spec *m48;
+        Spec *spec;
         float f48;
     };
-    void Set(Spec *s) { *(Spec *volatile *)&m48 = s; }
+    void Set(Spec *s) { *(Spec *volatile *)&spec = s; }
 };
 
 /* The car's physics record (+5792, 1888 bytes). */
@@ -106,7 +106,7 @@ struct Phys {
     char p240[144];
     Vec4 weight;             /* 384 */
     char p400[224];
-    char m624[144];        /* 624 */
+    char matGround[144];        /* 624 */
     char bodyMat[212];        /* 768: the body matrix */
     float groundHeight;            /* 980 */
     char p984[76];
@@ -118,21 +118,21 @@ struct Phys {
     float slipAngle;           /* 1136 */
     int sliding;             /* 1140 */
     char p1144[156];
-    SpecRef m1300;         /* 1300 */
+    SpecRef drive;         /* 1300 */
     char p1352[536];
 };
 
 /* The global body record (g_bodyRecord). */
 struct Body {
     char p0[64];
-    V4f m64;
+    V4f sideForce;
     char p80[224];
-    char m304[200];
-    float m504;
-    float m508;
-    float m512;
-    float m516;
-    float m520;
+    char slipMatrix[200];
+    float slipShare;
+    float sideForceSize;
+    float driveForceSize;
+    float excessForce;
+    float slipAngleAbs;
 };
 extern Body *g_bodyRecord;
 
@@ -204,7 +204,7 @@ public:
     char p7784[4];
     float boostMax;           /* 7788 */
     char p7792[48];
-    float m7840;           /* 7840 */
+    float followGrip;           /* 7840 */
     char p7844[112];
     float effectScale;           /* 7956 */
     char p7960[104];
@@ -363,31 +363,31 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
 }
 
 /* @implements 0x0bfe38 us RidgeMycarReadInput
-   WHAT IT DOES: Packs the input record into the control word: the steering byte, the brake and
-   throttle levels (7 when pressed), the two shift bits and (except while replayed) the nitro bit.
+   WHAT IT DOES: Packs the input record into the control word: the steering byte, the gas and
+   brake levels (7 when pressed), the two shift bits and (except while replayed) the nitro bit.
    HOW: both levels are shifted in place before the first test; the nitro bit is written in the
    first arm of the replay test and cleared in the second, which gives the mask's register. */
 void CRidgeMycar::RidgeMycarReadInput()
 {
     Pad *pad = input;
-    int brakeInput = pad->m3108;
-    int throttleInput = pad->m3112;
-    int shift = pad->m3120;
-    int nitro = pad->m3124;
-    int steer = MapInputTo127(pad->m3116, 64, 200);
+    int gasInput = pad->gas;
+    int brakeInput = pad->brake;
+    int shift = pad->shift;
+    int nitro = pad->sideBrake;
+    int steer = MapInputTo127(pad->handle, 64, 200);
+    int gas = MapInputTo127(gasInput, 0, 100);
     int brake = MapInputTo127(brakeInput, 0, 100);
-    int throttle = MapInputTo127(throttleInput, 0, 100);
+    gas >>= 4;
     brake >>= 4;
-    throttle >>= 4;
     int up = shift == 1;
     int down = shift == -1;
+    if (gas)
+        gas = 7;
     if (brake)
         brake = 7;
-    if (throttle)
-        throttle = 7;
     controls.b0 = steer;
-    controls.b8 = brake;
-    controls.b11 = throttle;
+    controls.b8 = gas;
+    controls.b11 = brake;
     controls.b14 = up;
     controls.b15 = down;
     if (replayState != 2)
@@ -505,8 +505,8 @@ void CRidgeMycar::UpdateBodyRecord()
 {
     Phys *p = &phys;
     Body *b = g_bodyRecord;
-    Spec *spec = p->m1300.m48;
-    V4f *up = &b->m64;
+    Spec *spec = p->drive.spec;
+    V4f *up = &b->sideForce;
     V4f t;
 
     up->Set(0.0f, 0.0f, 0.0f, 0.0f);
@@ -515,62 +515,62 @@ void CRidgeMycar::UpdateBodyRecord()
     p->localVel = *(Vec4 *)&t;
     float r = -Atan2Poly(phys.localVel.x, phys.localVel.z);
     p->slipAngle = r;
-    b->m504 = r;
+    b->slipShare = r;
     if (r < 0.0f)
-        b->m504 = -r;
-    if (1.5707964f <= b->m504)
-        b->m504 = 3.1415927f - b->m504;
-    b->m520 = b->m504;
-    float lim = spec->m8 * 3.1415927f / 180.0f;
-    if (b->m504 < lim) {
-        b->m504 = b->m504 / lim;
+        b->slipShare = -r;
+    if (1.5707964f <= b->slipShare)
+        b->slipShare = 3.1415927f - b->slipShare;
+    b->slipAngleAbs = b->slipShare;
+    float lim = spec->slipLimit * 3.1415927f / 180.0f;
+    if (b->slipShare < lim) {
+        b->slipShare = b->slipShare / lim;
         p->sliding = 0;
-        b->m508 = p->mass * 9.8f * b->m504 * spec->m4;
+        b->sideForceSize = p->mass * 9.8f * b->slipShare * spec->sideGrip;
     } else {
         p->sliding = 1;
-        b->m508 = p->mass * 9.8f * spec->m4;
+        b->sideForceSize = p->mass * 9.8f * spec->sideGrip;
     }
-    b->m508 = b->m508 * timeScale;
+    b->sideForceSize = b->sideForceSize * timeScale;
     if (p->slipAngle < 0.0f)
-        b->m508 = -b->m508;
+        b->sideForceSize = -b->sideForceSize;
     if (p->speed < 10.0f)
-        b->m508 = b->m508 * (p->speed * 0.1f);
+        b->sideForceSize = b->sideForceSize * (p->speed * 0.1f);
     up->v[VY] = 0.0f;
     up->v[VZ] = 0.0f;
     up->v[VW] = 0.0f;
-    b->m64.v[VX] = b->m508;
-    _ZN5Mat3411SetIdentityEv(b->m304);
+    b->sideForce.v[VX] = b->sideForceSize;
+    _ZN5Mat3411SetIdentityEv(b->slipMatrix);
     Angle a;
     a.a = p->slipAngle;
     WrapAngleSplitTurn(&a.a);
-    _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a, 2, 0);
-    Vec3TransformBankE100((Vec4 *)&t, b->m304, (Vec4 *)up);
+    _ZN5Mat3411RotatePlaneE5Angleii(b->slipMatrix, a, 2, 0);
+    Vec3TransformBankE100((Vec4 *)&t, b->slipMatrix, (Vec4 *)up);
     p->tyreForce = t;
     float half = 0.5f;
     float z = p->tyreForce.v[VZ];
     if (z < 0.0f)
         z = -z;
-    b->m512 = z;
-    b->m512 = b->m512 < p->mass * 9.8f ? b->m512 : p->mass * 9.8f;
-    if (p->mass * 9.8f * spec->m12 < b->m512) {
-        b->m520 = b->m520 + b->m520;
-        float c = CosPolyHalfTurn(b->m520);
-        b->m520 = c * c;
-        b->m516 = (b->m512 - p->mass * 9.8f * spec->m12) * b->m520;
-        b->m512 = b->m516 + p->mass * 9.8f * spec->m12;
+    b->driveForceSize = z;
+    b->driveForceSize = b->driveForceSize < p->mass * 9.8f ? b->driveForceSize : p->mass * 9.8f;
+    if (p->mass * 9.8f * spec->driveGrip < b->driveForceSize) {
+        b->slipAngleAbs = b->slipAngleAbs + b->slipAngleAbs;
+        float c = CosPolyHalfTurn(b->slipAngleAbs);
+        b->slipAngleAbs = c * c;
+        b->excessForce = (b->driveForceSize - p->mass * 9.8f * spec->driveGrip) * b->slipAngleAbs;
+        b->driveForceSize = b->excessForce + p->mass * 9.8f * spec->driveGrip;
         if (0.0f < p->tyreForce.v[VZ])
-            p->tyreForce.v[VZ] = b->m512 * half;
+            p->tyreForce.v[VZ] = b->driveForceSize * half;
         else
-            p->tyreForce.v[VZ] = -b->m512 * half;
+            p->tyreForce.v[VZ] = -b->driveForceSize * half;
     }
-    _ZN5Mat3411SetIdentityEv(b->m304);
+    _ZN5Mat3411SetIdentityEv(b->slipMatrix);
     Angle a2;
     a2.a = -p->slipAngle;
     WrapAngleSplitTurn(&a2.a);
-    _ZN5Mat3411RotatePlaneE5Angleii(b->m304, a2, 2, 0);
-    Vec3TransformBankE100((Vec4 *)&t, b->m304, (Vec4 *)&p->tyreForce);
+    _ZN5Mat3411RotatePlaneE5Angleii(b->slipMatrix, a2, 2, 0);
+    Vec3TransformBankE100((Vec4 *)&t, b->slipMatrix, (Vec4 *)&p->tyreForce);
     p->tyreForce = t;
-    Vec3TransformM100((Vec4 *)&t, p->m624, (Vec4 *)&p->tyreForce);
+    Vec3TransformM100((Vec4 *)&t, p->matGround, (Vec4 *)&p->tyreForce);
     p->tyreForce = t;
 }
 
@@ -610,11 +610,11 @@ void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;
     memset(p, 0, sizeof(Phys));
-    RidgeCarApplySpec(this, s->m28);
-    phys.m1300.Set(s);
+    RidgeCarApplySpec(this, s->param);
+    phys.drive.Set(s);
     spec = s;
-    p->m1300.m0 = 0;
-    m7840 = 1.0f;
+    p->drive.mode = 0;
+    followGrip = 1.0f;
 }
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];

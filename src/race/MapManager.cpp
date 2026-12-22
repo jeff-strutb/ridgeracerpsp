@@ -81,14 +81,14 @@ struct CoursePart {
 
 struct EventRecord {
     int name;
-    int m4[15];
+    int p4[15];
 };
 
 struct CourseEvents {
     CourseEvents() { reverseLength = -1; }
-    int m0;
+    int header;
     EventRecord *objects;
-    int m8[8];
+    int p8[8];
     int group;
     int reverseLength;
 };
@@ -96,11 +96,11 @@ struct CourseEvents {
 /* The pack file reader (src/system/PackFile.cpp). */
 struct Pack {
     Pack() { PackInit(this); }
-    void *m0;
-    const char *m4;
-    void *m8;
-    int m12;
-    int m16;
+    void *base;
+    const char *names;
+    void *entries;
+    int count;
+    int clearedAtStart16;
 };
 
 struct ShadeBase {
@@ -149,18 +149,18 @@ public:
     CourseEvents events;
     Pack motions;
     Pack classes;
-    int m12232[2];
+    int p12232[2];
     int drawSetup[52];
     Shade eventList[1];
-    int m12500[3];
+    int p12500[3];
     Motion env;
     MapClass mapClass;
-    int m12992;
-    int m12996;
+    int clearedAtAllocate12992;
+    int clearedAtAllocate12996;
     char m_isValid;
     char paused;
     int frameCount;
-    int m13008;
+    int clearedAtAllocate13008;
     int textureArea;
     char restartEvents;
     int seed;
@@ -236,10 +236,10 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     seed = 0x12dfc3e;
     m_isValid = 1;
     restartEvents = 1;
-    m12996 = 0;
+    clearedAtAllocate12996 = 0;
     frameCount = 0;
-    m13008 = 0;
-    m12992 = 0;
+    clearedAtAllocate13008 = 0;
+    clearedAtAllocate12992 = 0;
     BuildReflectionRing();
     Printf(g_logBuffer, 1024, "MapManager Allocate done\n");
 }

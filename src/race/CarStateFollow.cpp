@@ -74,15 +74,15 @@ struct CarState {
     float rate;
     float maxSpeed;
     float minSpeed;
-    char m16[16];
-    int m32;
-    bool m36;
-    bool m37;
-    bool m38;
-    bool m39;
-    bool m40;
-    bool m41;
-    bool m42;
+    char p16[16];
+    int frames;
+    bool boosting;
+    bool rearBottomed;
+    bool skidding;
+    bool brake;
+    bool throttle;
+    bool shifting;
+    bool catchUpFast;
     Vec4 pos;
     Vec4 vel;
     Rot4 rot;
@@ -136,7 +136,7 @@ void CarState::StepTowardsState(CarState *s)
     if (speed < minSpeed)
         speed = minSpeed;
     float k = speed;
-    if (m42)
+    if (catchUpFast)
         k = 7000.0f;
     if (k < 0.1f)
         k = 0.1f;
@@ -158,12 +158,12 @@ void CarState::StepTowardsState(CarState *s)
         f = 0.0f;
     vel = s->vel;
     d = f * d;
-    m36 = s->m36;
-    m37 = s->m37;
-    m38 = s->m38;
-    m39 = s->m39;
-    m40 = s->m40;
-    m41 = s->m41;
+    boosting = s->boosting;
+    rearBottomed = s->rearBottomed;
+    skidding = s->skidding;
+    brake = s->brake;
+    throttle = s->throttle;
+    shifting = s->shifting;
     pos = shown + d;
     rot = s->rot;
 }
@@ -179,12 +179,12 @@ void CarState::UpdateFollowRate(CarState *s)
 {
     Vec4 d, d2, target, a, b;
     float k = speed;
-    m36 = s->m36;
-    m37 = s->m37;
-    m38 = s->m38;
-    m39 = s->m39;
-    m40 = s->m40;
-    m41 = s->m41;
+    boosting = s->boosting;
+    rearBottomed = s->rearBottomed;
+    skidding = s->skidding;
+    brake = s->brake;
+    throttle = s->throttle;
+    shifting = s->shifting;
     if (k < 0.1f)
         k = 0.1f;
     d = Offset(s->pos);
@@ -198,9 +198,9 @@ void CarState::UpdateFollowRate(CarState *s)
     float len2 = Length(d2);
     rate = (len2 - k * t) * 2.0f / (t * t);
     if (100000.0f < l)
-        m42 = 1;
+        catchUpFast = 1;
     else
-        m42 = 0;
+        catchUpFast = 0;
     a = d;
     b = s->vel;
     float dot = Dot(a, b);

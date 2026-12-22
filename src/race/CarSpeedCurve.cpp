@@ -23,7 +23,7 @@ struct Obj {
 
 /* An engine's specification. */
 struct EngineSpec {
-    int m0;
+    int unread0;
     float torque[20];       /* 4: every 500 rpm */
     float ratio[8];         /* 84: per gear */
     float finalRatio;       /* 116 */
@@ -50,7 +50,7 @@ struct Engine {
     float clutch;           /* 20: 0 open, 1 closed */
     float grip;             /* 24 */
     float gas;              /* 28 */
-    int m32;
+    int unread32;
     float pedal;
     float rpm;              /* 40 */
     float tach;             /* 44 */
@@ -63,15 +63,15 @@ struct Engine {
     float force;            /* 72 */
     float wheelForce;       /* 76 */
     float axleSpeed;        /* 80: the engine's speed at the wheel */
-    int m84;
+    int unread84;
     float wheelSpeed;       /* 88 */
-    int m92;
-    float m96;
-    int m100[2];
+    int unread92;
+    float wheelAccel;
+    int spinTimers[2];
     float slip;             /* 108: how fast the wheel gains on the axle */
-    int m112[5];
+    int brakeWords[5];
     int mode;               /* 132 */
-    int m136;
+    int driveRadius;
     float scale;            /* 140: stretches the torque curve */
     float boostPressure;
     float boostPressureVel;
@@ -498,7 +498,7 @@ extern "C" void CarSpeedCurveFollow(Engine *e, float speed, float a)
     float omega, rpm, lower;
 
     e->wheelSpeed = speed / 0.32f;
-    e->m96 = a / 0.32f;
+    e->wheelAccel = a / 0.32f;
     omega = e->wheelSpeed * (c->ratio[e->gear] * c->finalRatio);
     rpm = omega * 60.0f / 6.2831855f + c->idleRpm;
     int old = e->gear;

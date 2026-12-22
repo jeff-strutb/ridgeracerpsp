@@ -109,7 +109,7 @@ public:
     void Init(struct ShakeCar *c);
     void Reset();
     void Update();
-    char m0[48];
+    char p0[48];
 };
 
 /* The player's car as the replay sees it: its distance along the course at +2144 and its
@@ -133,7 +133,7 @@ extern ReplayOverlay *g_currentOverlay;
 
 /* The replay's display choice (src/race/CamTarget.cpp constructs it as 0, -1, 0). */
 struct ReplayDisplay {
-    int m0;
+    int clearedAtStart0;
     int flags;          /* 0x8000: the first view is on, 0x10000: the same for the other set */
     int startView;      /* 1: start in view 0, 2: start in view 1 */
 };
@@ -155,16 +155,16 @@ struct ReplayView {
     int cameraMode;
     int cameraCut;      /* set to cameraCut it after a camera switch */
     char p668[20];
-    float m688;
-    float m692;
-    float m696;
+    float keptX;
+    float keptY;
+    float keptZ;
     char p700[4];
-    float m704;
+    float coursePos;
     float fov;
     char p712[12];
-    int m724;
+    int lensValue724;
     char p728[12];
-    int m740;
+    int shotValue740;
 };
 
 /* The second view: the course position that is copied to its follow distance. */
@@ -315,18 +315,18 @@ struct Replay {
     int cameraPlaced;
     int viewSettled;
     int caughtUp;
-    int m3220;
+    int clearedAtStart3220;
     int pointCamDone;
     int fellBehind;
-    int m3232;
-    int m3236;
-    int m3240;
-    int m3244;
+    int clearedAtStart3232;
+    int clearedAtStart3236;
+    int clearedAtStart3240;
+    int clearedAtStart3244;
     ReplayModes modes;
     CCamShake shake;
     ReplayView *drawView;
     ReplayView2 *drawView2;
-    int m3360;
+    int clearedAtStart3360;
 } __attribute__((aligned(16)));
 
 extern "C" void AdvanceReplayClock(Replay *r);
@@ -407,21 +407,21 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     }
     r->drawView2 = (ReplayView2 *)view2;
     r->caughtUp = 0;
-    r->m3220 = 0;
+    r->clearedAtStart3220 = 0;
     r->pointCamDone = 0;
     r->fellBehind = 0;
-    r->m3232 = 0;
-    r->m3236 = 0;
-    r->m3240 = 0;
-    r->m3244 = 0;
+    r->clearedAtStart3232 = 0;
+    r->clearedAtStart3236 = 0;
+    r->clearedAtStart3240 = 0;
+    r->clearedAtStart3244 = 0;
     r->drawView = view;
-    r->m3360 = 0;
+    r->clearedAtStart3360 = 0;
     if (info == 0)
         r->info = (ReplayInfo *)FindNamedData((CSequence *)g_sequence, "Replay");
     else
         r->info = info;
     view->lapsDone = 0;
-    view->m740 = 0;
+    view->shotValue740 = 0;
     r->cameraChanged = 0;
     r->list = 0;
     g_tvLap = 0;
@@ -430,15 +430,15 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     view->fov = 0.785375f;
     r->cameraPlaced = 0;
     unused.w = 1.0f;
-    view->m704 = 0;
-    view->m688 = 0;
-    view->m692 = 0;
-    view->m696 = 0;
+    view->coursePos = 0;
+    view->keptX = 0;
+    view->keptY = 0;
+    view->keptZ = 0;
     unused.x = 0;
     unused.y = 0;
     unused.z = 0;
     r->bestDistance = 0;
-    view->m724 = 0;
+    view->lensValue724 = 0;
     for (int i = 0; i < 9; i++) {
         if (r->cam[i])
             r->cam[i]->Set(&r->param);

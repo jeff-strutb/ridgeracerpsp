@@ -106,14 +106,14 @@ struct AnimRow {
         v[15] = 0;
     }
     int v[16];
-    int m64[4];
+    int p64[4];
 };
 
 /* The resource the model draws with (16 bytes). */
 struct CResource {
-    CResource() : m0(0) {}
-    int m0;
-    int m4[3];
+    CResource() : clearedAtStart0(0) {}
+    int clearedAtStart0;
+    int p4[3];
 };
 
 /* The model's animation table: whether it is on, and eight rows. */
@@ -124,33 +124,33 @@ struct CAnimTable {
             rows[i].Clear();
     }
     int on;
-    int m4[3];
+    int p4[3];
     AnimRow rows[8];
 };
 
 /* The car model header in the model data. */
 struct CModelHeader {
-    char m0[6];
+    char p0[6];
     short angle;
-    char m8[32];
-    int m40;
+    char p8[32];
+    int extraTable;
     float halfWidth;
     float frontX;
     float frontY;
-    float m56;
+    float unread56;
     float rearX;
     float rearY;
-    float m68;
+    float unread68;
     float axle[3];
-    float m84[3];
-    char m96[32];
+    float knuckle[3];
+    char p96[32];
     float light[3];
-    float m140;
-    unsigned char m144[3];
-    unsigned char m147;
+    float flareWidth;
+    unsigned char flareColour[3];
+    unsigned char npipes;
     unsigned char colour[3][4];
     unsigned int colour2[3];
-    unsigned char m172[3];
+    unsigned char envAlpha[3];
     signed char flags;
 };
 
@@ -159,7 +159,7 @@ struct CModel {
     CModel()
     {
         data = 0;
-        colour = 0;
+        texSet = 0;
         texture = 0;
         SET_IDENTITY(world);
         SET_IDENTITY(inverse);
@@ -167,78 +167,78 @@ struct CModel {
             SET_IDENTITY(part[k]);
         for (int i = 0; i < 15; i++)
             for (int j = 0; j < 6; j++)
-                m1232[i][j] = 0;
+                envMat[i][j] = 0;
         for (int n = 0; n < 12; n++)
             level[n] = 0;
         int i;
         level[0] = 255;
         level[9] = 255;
-        m1604[0] = 0xffffff;
-        m1604[1] = 0xffffff;
+        colour[0] = 0xffffff;
+        colour[1] = 0xffffff;
         level[11] = 128;
-        m1624 = 0x80000000;
-        m1620 = 255;
-        m1628 = 0x4746fffe;
-        m1604[2] = 0xffffff;
-        m1604[3] = 0xffffff;
-        m1632 = 0xffffff;
+        alphaCmd = 0x80000000;
+        envAlpha = 255;
+        boneCmd = 0x4746fffe;
+        colour[2] = 0xffffff;
+        colour[3] = 0xffffff;
+        envColour = 0xffffff;
         for (i = 0; i < 2; i++) {
-            m1648[i].x = 0;
-            m1648[i].y = 1.0f;
-            m1648[i].z = 0;
-            m1680[i] = 0;
-            m1688[i] = 0;
-            m1696[i] = 0;
+            lightDir[i].x = 0;
+            lightDir[i].y = 1.0f;
+            lightDir[i].z = 0;
+            lightAmbient[i] = 0;
+            lightDiffuse[i] = 0;
+            lightSpecular[i] = 0;
         }
-        m1706 = 1;
-        m1704 = 0;
+        lights = 1;
+        culled = 0;
     }
     void SetLevel(int i, unsigned int v) { level[i] = v; }
     CModelHeader *data;
-    int m4;
-    int colour;
+    int list;
+    int texSet;
     int texture;
     Mat world;
     Mat inverse;
     Mat part[17];
-    float m1232[15][6];
+    float envMat[15][6];
     unsigned char level[12];
-    unsigned int m1604[4];
-    unsigned char m1620;
-    unsigned int m1624;
-    unsigned int m1628;
-    unsigned int m1632;
-    int m1636[3];
-    Vec4 m1648[2];
-    int m1680[2];
-    int m1688[2];
-    int m1696[2];
-    short m1704;
-    unsigned char m1706;
-    unsigned char m1707[5];
+    unsigned int colour[4];
+    unsigned char envAlpha;
+    unsigned int alphaCmd;
+    unsigned int boneCmd;
+    unsigned int envColour;
+    int p1636[3];
+    Vec4 lightDir[2];
+    int lightAmbient[2];
+    int lightDiffuse[2];
+    int lightSpecular[2];
+    short culled;
+    unsigned char lights;
+    unsigned char p1707[5];
 };
 
 /* A car's physics state, as far as the model reads it. */
 struct CCarState {
-    char m0[128];
+    char p0[128];
     int hidden;
-    char m132[124];
+    char p132[124];
     Vec4 wheelPos[4];
-    char m320[64];
+    char p320[64];
     Vec4 wheelRot[4];
-    char m448[128];
+    char p448[128];
     Mat world;
-    char m640[1088];
+    char p640[1088];
     float brakeDiscGlow;
-    float m1732;
+    float brakeDiscGlowLow;
     float brakeGlow;
     float braking;
-    char m1744[12];
+    char p1744[12];
     float rpm;
-    char m1760[32];
+    char p1760[32];
     float boostShare;
     int jumpEvent;
-    char m1800[312];
+    char p1800[312];
     int lamp;
     float wheelTurn;
 
@@ -268,7 +268,7 @@ public:
         headLightLevel = 0;
         lampLevel = 0;
         headLightBright = 0;
-        anim = 0;
+        detail = 0;
         hiddenBits = 0;
         inJump = 0;
     }
@@ -307,7 +307,7 @@ public:
     float wheelTurn;
     float wheelSpeed;
     float wheelAngle;
-    int m212[3];
+    int p212[3];
     Vec4 wheelRot[4];
     CModel model;
     CResource res;
@@ -318,8 +318,8 @@ public:
     float light6Level;
     float light7Level;
     float light8Level;
-    float m2696;
-    float m2700;
+    float unread2696;
+    float unread2700;
     float lampLevel;
     float headLightLevel;
     float headLightBright;
@@ -328,10 +328,10 @@ public:
     signed char headLightFlag;
     signed char mode;
     signed char lightsOn;
-    signed char anim;
+    signed char detail;
     unsigned char hiddenBits;
     unsigned char inJump;
-    char m2729[7];
+    char p2729[7];
 };
 typedef char CCarModelSize[sizeof(CCarModel) == 2736 ? 1 : -1];
 typedef char CModelSize[sizeof(CModel) == 1712 ? 1 : -1];
@@ -355,11 +355,11 @@ extern float g_flareLook[];
 extern unsigned char g_bodyColours[][3];
 struct CColour12 {
     unsigned char r;
-    char m1[3];
+    char p1[3];
     unsigned char g;
-    char m5[3];
+    char p5[3];
     unsigned char b;
-    char m9[3];
+    char p9[3];
 };
 extern CColour12 g_lightColours[];
 unsigned char GetBodyColourRed(int i);
@@ -395,7 +395,7 @@ int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
     CModel *m = &model;
     if (!SetupModel(m))
         return 0;
-    table.on = model.data->m40;
+    table.on = model.data->extraTable;
     ResetLights(&table);
     CModelHeader *h = model.data;
     float hw = h->halfWidth;
@@ -430,10 +430,10 @@ int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
     light[1].x = -lx;
     light[1].y = ly;
     light[1].z = lz;
-    flareSize = h->m140 * 0.5f * 136.0f;
-    col[0] = h->m144[0];
-    col[1] = h->m144[1];
-    col[2] = h->m144[2];
+    flareSize = h->flareWidth * 0.5f * 136.0f;
+    col[0] = h->flareColour[0];
+    col[1] = h->flareColour[1];
+    col[2] = h->flareColour[2];
     float ax = h->axle[0];
     float ay = h->axle[1];
     float az = h->axle[2];
@@ -443,9 +443,9 @@ int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
     pivot[1].x = -ax;
     pivot[1].y = ay;
     pivot[1].z = az;
-    float kx = h->m84[0];
-    float ky = h->m84[1];
-    float kz = h->m84[2];
+    float kx = h->knuckle[0];
+    float ky = h->knuckle[1];
+    float kz = h->knuckle[2];
     knuckle[0].x = kx;
     knuckle[0].y = ky;
     knuckle[0].z = kz;
@@ -477,14 +477,14 @@ int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
     PaintBody(&res, h->colour[colour][0], h->colour[colour][1], h->colour[colour][2]);
     ApplyPalettes(&res);
     CModelHeader *d = model.data;
-    m->m1604[3] = m->m1604[2] = d->colour2[colour] & 0xffffff;
+    m->colour[3] = m->colour[2] = d->colour2[colour] & 0xffffff;
     unsigned int v = d->colour[colour][3];
-    m->m1604[0] = v | v << 8 | v << 16;
+    m->colour[0] = v | v << 8 | v << 16;
     v = d->colour2[colour] >> 24;
-    m->m1604[1] = v | v << 8 | v << 16;
-    unsigned char *mc = &d->m172[colour];
-    m->m1620 = *mc;
-    m->colour = colour;
+    m->colour[1] = v | v << 8 | v << 16;
+    unsigned char *mc = &d->envAlpha[colour];
+    m->envAlpha = *mc;
+    m->texSet = colour;
     return 1;
 }
 
@@ -1213,30 +1213,30 @@ void CCarModel::ComputeShadowVectors()
         "\tsv.s S411.s, 12(%0)\n"
         "\tsv.s S402.s, 16(%0)\n"
         "\tsv.s S412.s, 20(%0)"
-        : : "r"(model.m1232[0]) : "memory");
-    TransformShadowVectors(model.m1232[13], &model.part[13]);
-    TransformShadowVectors(model.m1232[14], &model.part[14]);
+        : : "r"(model.envMat[0]) : "memory");
+    TransformShadowVectors(model.envMat[13], &model.part[13]);
+    TransformShadowVectors(model.envMat[14], &model.part[14]);
 }
 
 /* @implements 0x01ee78 us _ZN9CCarModel4DrawEv
-   WHAT IT DOES: Starts the model's current animation. */
+   WHAT IT DOES: Draws the model's parts for the current detail level. */
 void CCarModel::Draw()
 {
-    DrawPart(&model, anim);
+    DrawPart(&model, detail);
 }
 
 /* @implements 0x01ee98 us _ZN9CCarModel13DrawFirstPassEv
-   WHAT IT DOES: Starts the second variant of the model's current animation. */
+   WHAT IT DOES: Draws the second pass of the model's parts for the current detail level. */
 void CCarModel::DrawFirstPass()
 {
-    DrawPart(&model, anim + 4);
+    DrawPart(&model, detail + 4);
 }
 
 /* @implements 0x01eebc us _ZN9CCarModel9DrawFadedEi
-   WHAT IT DOES: Passes a value to the model's current animation. */
+   WHAT IT DOES: Draws the model's parts for the current detail level with a fade value. */
 void CCarModel::DrawFaded(int arg)
 {
-    DrawPartFaded(&model, anim, arg);
+    DrawPartFaded(&model, detail, arg);
 }
 
 /* @implements 0x01eee4 us _ZN9CCarModel10StepLightsEv
@@ -1631,7 +1631,7 @@ FlarePoint g_flareCircleOutline[13] = {
    (the compiler emits it outside .text, in a link once section)
    WHAT IT DOES: The model's constructor: identity matrices, cleared shadow vectors and light
    levels, full colour and the default light settings.
-   The 0xffffff store to m1632 is last in the source: sched1 prefers the store where the
+   The 0xffffff store to envColour is last in the source: sched1 prefers the store where the
    constant's register dies, which pulls it up beside the other one-use constant stores. */
 
 /* @implements 0x01fb68 us __static_initialization_and_destruction_0

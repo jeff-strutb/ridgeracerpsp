@@ -13,8 +13,8 @@ struct CourseAreas {
     int FindNearestPointBetween(int a, int b, float x, float z);
     void GetRoadPosition(float fx, float fz, float *x, float *y, float *z) __asm__("_ZN11CourseAreas15GetRoadPositionEPfS0_S0_ff");
     void ProjectOnRoad(int n, float *side, float *pos, float x, float z);
-    int m0;
-    int m4;
+    int road;
+    int danmen;
     int length;
 };
 
@@ -22,7 +22,7 @@ struct CourseAreas {
 struct CamSway {
     void SetDefault();
     void Step(float t);
-    int m0;
+    int armCount;
 };
 
 namespace CamCtrl {
@@ -127,9 +127,10 @@ static inline Vec4 Plus(const Vec4 &a, float x, float y, float z)
 /* A car's replay camera data. */
 struct TVCar {
     char p0[12];
-    float m12;
+    float courseHeight;
     float pos;
-    char p20[64];
+    float side;             /* metres across the course from its line */
+    char p24[60];
     int lapsDone;
 };
 struct TVOwner {
@@ -139,8 +140,8 @@ struct TVOwner {
     char p160[48];
     struct {
         int v[4];
-    } m208;
-    void *State() { return &m208; }
+    } rot;
+    void *State() { return &rot; }
     char p224[1904];
     TVCar car;
 };
@@ -150,9 +151,9 @@ struct TVLook {
     int on;
     int mode;
     float start;
-    float m12;
+    float fov;
     float a, b;
-    float m24;
+    float startAngle;
 };
 
 /* A shot's eased move: frames to speed up, at speed and to slow down, its start time and
@@ -236,19 +237,19 @@ struct TVShot {
     float fovOffset;
     int keepLevel;
     float lensParam;
-    int m276;
+    int viewValue276;
     char p280[4];
-    int m284;
+    int cameraValue284;
     float followDistance;
     char p292[12];
-    int m304;
+    int cameraValue304;
     char p308[4];
 };
 
 typedef ::CourseAreas CourseAreas;
 struct MapMgr {
     CourseAreas *Areas() { return &areas; }
-    char m0[12240];
+    char p0[12240];
     CourseAreas areas;
 };
 
@@ -307,8 +308,8 @@ struct TVView {
     float lensParam;
     int keepLevel;
     char p720[16];
-    float m736;
-    int m740;
+    float lensValue736;
+    int shotValue740;
     float followDistance;
 };
 
@@ -366,16 +367,16 @@ public:
     float fieldOfView;
     float coursePos;
     float lensParam;
-    float m524;
+    float viewValue524;
     float fullFov;
     float shotCoursePos;
-    int m536;
-    int m540;
+    int clearedAtSet536;
+    int shotValue540;
     int lapsWrapped;
     int cut;
     char p552[4];
     int keepLevel;
-    int m560;
+    int shotValue560;
     char p564[12];
     Vec4 lookDir;
     float lookShare;
@@ -477,14 +478,14 @@ void CCamTV::Set(const CamParam *cp)
     ResetProgress();
     Aim();
     aimTarget = aimDir;
-    m524 = 1.0f;
+    viewValue524 = 1.0f;
     lensParam = 0;
     pos = (int)car->pos;
     shot = 0;
-    m540 = 0;
-    m536 = 0;
+    shotValue540 = 0;
+    clearedAtSet536 = 0;
     keepLevel = 0;
-    m560 = 0;
+    shotValue560 = 0;
     timedMode = 0;
     shotIndex = 0;
     fixedMode = 0;
@@ -675,7 +676,7 @@ void CCamTV::StepMove()
         d += period * 2.0f;
     if ((timedMode != 0 && m->start <= g_tvClock) || d <= period) {
         if (moveFrame == 0 && m->keep == 0)
-            lookAngle = lk->m24;
+            lookAngle = lk->startAngle;
         int total = m->cruise + m->accel + m->decel;
         if (moveFrame < total) {
             moveFrame += 5;
@@ -683,7 +684,7 @@ void CCamTV::StepMove()
                 moveFrame = total;
         }
         int t = moveFrame;
-        float sp = (m->target - lk->m24) /
+        float sp = (m->target - lk->startAngle) /
                    (((float)(m->accel + m->decel) * 0.5f + (float)m->cruise) / g_shotFrameStep);
         if (t < m->accel)
             lookAngle += sp * ((float)t / (float)m->accel);
@@ -826,7 +827,7 @@ static inline void ctv01_SetBack(Vec4 &v)
 void CCamTV::Aim()
 {
     aimDir = *((TVOwner *)param.v[2])->Pos();
-    aimDir.y = (aimDir.y + (g_cameraHeight + car->m12 + shot->lookHeight)) * 0.5f;
+    aimDir.y = (aimDir.y + (g_cameraHeight + car->courseHeight + shot->lookHeight)) * 0.5f;
     ctv01_Less(aimDir, shotPos.x, shotPos.y, shotPos.z);
     rampValue = Vec3LengthInl(&aimDir);
     TVLook *lk = &shot->look;
@@ -931,8 +932,8 @@ void CCamTV::StepLookBlend()
         float share = lookShare;
         aimDir = share * lookDir;
         aimDir += (1.0f - share) * dir;
-        lookAngle = lookShare * lk->m24;
-        fieldOfView = lk->m12 * 0.5f * lookShare + fieldOfView * (1.0f - lookShare);
+        lookAngle = lookShare * lk->startAngle;
+        fieldOfView = lk->fov * 0.5f * lookShare + fieldOfView * (1.0f - lookShare);
     } else {
         lookShare = 0.0f;
     }
@@ -1258,10 +1259,10 @@ void CCamTV::ApplyToView()
     u->lapsDone = lapsWrapped;
     u->keepLevel = keepLevel;
     u->fov = fullFov;
-    u->m740 = shot->m276;
+    u->shotValue740 = shot->viewValue276;
     u->lensParam = lensParam;
     u->followDistance = shot->followDistance < 0.0f ? ((TVOwner *)param.v[2])->car.pos : shotCoursePos;
-    u->m736 = m524;
+    u->lensValue736 = viewValue524;
     u->cameraCut = cut;
     if (g_tvLap != 0) {
         float x = u->halfFov * 2.0f;
@@ -1337,9 +1338,9 @@ void CCamTV::Step()
             g->retarget = 0;
         }
         lensParam = shot->lensParam;
-        m524 = 0;
-        m540 = shot->m284;
-        m560 = shot->m304;
+        viewValue524 = 0;
+        shotValue540 = shot->cameraValue284;
+        shotValue560 = shot->cameraValue304;
         InitTurn();
         StepTurn();
         Aim();
@@ -1390,7 +1391,7 @@ void CCamTV::Step()
     StepGlide();
     StepTurn();
     aimDir = *((TVOwner *)param.v[2])->Pos();
-    aimDir.y = g_cameraHeight + car->m12 + shot->lookHeight * (1.0f - progress);
+    aimDir.y = g_cameraHeight + car->courseHeight + shot->lookHeight * (1.0f - progress);
     ctv01_Less(aimDir, shotPos.x, shotPos.y, shotPos.z);
     Vec4 v = LookAheadOffset();
     aimDir += v;
@@ -1494,7 +1495,7 @@ void CCamTV::PlaceFixedShot()
         TVOwner *o = (TVOwner *)param.v[2];
         CourseAreas *areas = g_mapManager.Areas();
         float pos = o->car.pos;
-        float side = *(float *)o->car.p20 - 0.8f;
+        float side = o->car.side - 0.8f;
         if (pos < 0.0f)
             pos = 0.0f;
         areas->GetRoadPosition(side, pos, &g_tvFixedShots[0].pos.x, &g_tvFixedShots[0].pos.y,

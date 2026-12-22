@@ -39,36 +39,36 @@ extern float g_sparkSpread;
 /* The car model data: the exhaust pipes in model space (their fourth words hold the flame
    quad's half width and half height) and how many pipes the car has. */
 struct CarModelInfo {
-    char m0[96];
+    char p0[96];
     Vec4 pipe[2];
-    char m128[19];
+    char p128[19];
     signed char npipes;
 };
 
 /* The parts of a race car this file reads. */
 struct RaceCar {
-    char m0[144];
+    char p0[144];
     Vec4 pos;
-    char m160[192];
+    char p160[192];
     Vec4 wheelL;
     Vec4 wheelR;
-    char m384[192];
+    char p384[192];
     Matrix mtx;
-    char m640[1484];
+    char p640[1484];
     unsigned int flags;
-    char m2128[1200];
+    char p2128[1200];
     CarModelInfo *info;
-    char m3332[68];
+    char p3332[68];
     float dist;
-    char m3404[2363];
+    char p3404[2363];
     char hidden;
 };
 
 /* The camera: its position, and the distance the effects fade over. */
 struct View {
     Vec4 pos;
-    char m16[480];
-    float m496;
+    char p16[480];
+    float lensScale;
 };
 
 /* One burst of four sparks. */
@@ -113,16 +113,16 @@ struct CarFx {
     signed char flame[18];
     float fade;
     unsigned char alpha;
-    unsigned char m1273;
+    unsigned char clearedAtNitroOn1273;
     unsigned char nitroOn;
-    unsigned char m1275;
+    unsigned char nitroEverOn;
     unsigned char flameIdx;
 };
 
 struct CarFxMgr {
     int nsparks;
-    int m4;
-    int m8;
+    int clearedAtStart4;
+    int clearedAtStart8;
     void *sparks;
     CarFx *cars;
     int step;
@@ -176,8 +176,8 @@ extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
 
     m->sparks = memalign(64, sparkBytes);
     m->nsparks = nsparks;
-    m->m4 = 0;
-    m->m8 = 0;
+    m->clearedAtStart4 = 0;
+    m->clearedAtStart8 = 0;
     carBytes = ncars * (int)sizeof(CarFx);
     m->cars = (CarFx *)memalign(16, carBytes);
     bytes = sparkBytes + carBytes;
@@ -186,7 +186,7 @@ extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
         m->cars[i].backfire = 9;
         m->cars[i].car = 0;
         m->cars[i].nitroOn = 0;
-        m->cars[i].m1275 = 0;
+        m->cars[i].nitroEverOn = 0;
         m->cars[i].flameIdx = 0;
         for (j = 0; j < 18; j++)
             m->cars[i].flame[j] = 0;
@@ -268,7 +268,7 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *d
         RaceCar *car = e->car;
         if (car->hidden)
             continue;
-        float f = cfx01Fraction(car->dist / view->m496, -0.0f, -80000.0f);
+        float f = cfx01Fraction(car->dist / view->lensScale, -0.0f, -80000.0f);
         e->faded = 1;
         e->fade = f;
         if (f < 0)
@@ -630,9 +630,9 @@ extern "C" void CarEffectsNitroOn(CarFxMgr *m, int i)
     if (!e->nitroOn) {
         e->nitroOn = 1;
         e->backfire = 9;
-        m->cars[i].m1275 = 1;
+        m->cars[i].nitroEverOn = 1;
         m->cars[i].flameIdx = 0;
-        m->cars[i].m1273 = 0;
+        m->cars[i].clearedAtNitroOn1273 = 0;
         for (j = 0; j < 18; j++)
             m->cars[i].flame[j] = -1;
     }

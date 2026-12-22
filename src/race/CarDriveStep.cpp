@@ -201,7 +201,7 @@ struct cds01_SlideTuning {
 
 /* The slide state (+7092). */
 struct cds01_Slide {
-    int m0;
+    int mode;
     int sliding;              /* 4: 0 gripping, 1 sliding */
     char p8[40];
     cds01_SlideTuning *tuning; /* 48 */
@@ -230,7 +230,7 @@ struct cds01_Drive {
     char p84[16];
     float spinTime;           /* 100 */
     float spinLeft;           /* 104 */
-    float m108;
+    float slip;
     char p112[8];
     float brakeInput;         /* 120 */
     float brake;              /* 124 */
@@ -262,8 +262,8 @@ struct cds01_Steer {
 
 struct cds01_Car {
     char p0[1728];
-    float m1728;
-    float m1732;
+    float brakeDiscGlow;
+    float brakeDiscGlowLow;
     float brakeGlow;          /* 1736 */
     float braking;            /* 1740 */
     char p1744[60];
@@ -311,7 +311,7 @@ typedef char cds01_layout[CDS01_AT(brakeGlow) == 1736 && CDS01_AT(wheelSpin) == 
     CDS01_AT(slide.tuning) == 7092 + 48 && CDS01_AT(boostGain) == 7800 && CDS01_AT(drive) == 7816 &&
     CDS01_AT(drive.gear) == 7816 + 16 && CDS01_AT(drive.grip) == 7816 + 24 &&
     CDS01_AT(drive.revs) == 7816 + 40 && CDS01_AT(drive.wheelSpeed) == 7816 + 80 &&
-    CDS01_AT(drive.m108) == 7816 + 108 && CDS01_AT(drive.brakeForce) == 7816 + 128 &&
+    CDS01_AT(drive.slip) == 7816 + 108 && CDS01_AT(drive.brakeForce) == 7816 + 128 &&
     CDS01_AT(steer) == 7996 && CDS01_AT(steer.straightAngle) == 7996 + 24 &&
     CDS01_AT(steer.rightStep) == 7996 + 36 && CDS01_AT(steer.used) == 7996 + 44 &&
     CDS01_AT(steer.tuning) == 7996 + 52 && CDS01_AT(steerRate) == 9892 &&
@@ -666,7 +666,7 @@ extern "C" void CarWheelSpinStep(void *cp)
             drive->spinLeft = 0.0f;
             drive->grip = 1.0f;
         }
-        if (0.0f < drive->m108) {
+        if (0.0f < drive->slip) {
             drive->spinLeft = 0.0f;
             drive->grip = 1.0f;
         }
@@ -753,8 +753,8 @@ extern "C" void CarBrakeStep(void *cp, void *bp)
     hot = (car->brakeHeat - 50.0f) * 0.02f;
     level = hot < 0.0f ? 0.0f : hot;
     float glow = 1.0f < level ? 1.0f : level;
-    car->m1728 = glow * 0.8999999762f;
-    car->m1732 = glow * 0.3499999940f;
+    car->brakeDiscGlow = glow * 0.8999999762f;
+    car->brakeDiscGlowLow = glow * 0.3499999940f;
 
     if (drive->brake == 0.0f) {
         car->braking = 0.0f;

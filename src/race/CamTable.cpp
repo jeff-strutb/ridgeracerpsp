@@ -11,17 +11,17 @@ extern float g_degToRad;
 struct CamLens {
     float fov;
     float lensParam;
-    float m8;
+    float unread8;
     int keepLevel;
-    int m16;
-    int m20;
-    float m24;
+    int viewValue16;
+    int unread20;
+    float viewValue24;
     int lens;
-    float m32;
-    int m36;
-    float m40;
-    int m44;
-    int m48;
+    float unread32;
+    int unread36;
+    float viewValue40;
+    int viewValue44;
+    int viewValue48;
 };
 
 /* The parts of a replay camera that a lens sets. */
@@ -33,15 +33,15 @@ struct CamView {
     char p500[168];
     int lens;
     char p672[4];
-    int m676;
+    int clearedByLens676;
     char p680[32];
     float lensParam;
     int keepLevel;
-    int m720;
-    int m724;
-    float m728;
-    int m732;
-    float m736;
+    int lensValue720;
+    int lensValue724;
+    float lensValue728;
+    int lensValue732;
+    float lensValue736;
 };
 
 extern "C" float TanRational(float);
@@ -54,25 +54,25 @@ extern CamLens g_lensSettings[9];
 extern "C" void SetLensSetting(int n, CamView *__restrict v)
 {
     CamLens *l = &g_lensSettings[n];
-    v->m676 = 0;
+    v->clearedByLens676 = 0;
     v->halfFov = l->fov * 0.5f;
     float zoom = 1.0f / TanRational(v->halfFov);
     float a4 = l->lensParam;
     int a12 = l->keepLevel;
-    int a48 = l->m48;
-    int a16 = l->m16;
-    float a24 = l->m24;
+    int a48 = l->viewValue48;
+    int a16 = l->viewValue16;
+    float a24 = l->viewValue24;
     int a28 = l->lens;
-    int a44 = l->m44;
-    float a40 = l->m40; /* read last: sched1 issues the lens pointer's last use first */
-    v->m736 = a40;
+    int a44 = l->viewValue44;
+    float a40 = l->viewValue40; /* read last: sched1 issues the lens pointer's last use first */
+    v->lensValue736 = a40;
     v->lensParam = a4;
     v->keepLevel = a12;
-    v->m720 = a48;
-    v->m724 = a16;
-    v->m728 = a24;
+    v->lensValue720 = a48;
+    v->lensValue724 = a16;
+    v->lensValue728 = a24;
     v->lens = a28;
-    v->m732 = a44;
+    v->lensValue732 = a44;
     v->lensScale = zoom;
 }
 

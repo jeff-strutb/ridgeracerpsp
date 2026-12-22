@@ -59,20 +59,20 @@ namespace Fj {
 struct CMovie {
     CMovie() { MovieConstruct(this); }
     ~CMovie() { MovieDestruct(this); }
-    char m0[56];
+    char p0[56];
 };
 
 /* The subtitle player (its own object file). */
 struct CSubtitle {
     CSubtitle()
     {
-        m128 = 0;
-        m132 = 0;
+        count = 0;
+        owner = 0;
     }
-    char m0[128];
-    int m128;
-    int m132;
-    char m136[20];
+    char p0[128];
+    int count;
+    int owner;
+    char p136[20];
 };
 
 class CFadeMask {
@@ -95,14 +95,14 @@ public:
     int qualifyPosition;
     int tourNum;
     int tourSubNum;
-    int m24;
+    int clearedAtStart24;
     int type;
     int courseIndex;
     int courseMirrored;
-    int m40;
+    int clearedAtStart40;
     void *panelPart[128];
-    int m556[128];
-    int m1068[128];
+    int panelIds[128];
+    int panelTextures[128];
     void *panelFile;
     CMovie *movie;
     CFadeMask *fade;
@@ -144,13 +144,13 @@ extern const int s_cellSizeByte;
 /* The race being set up (its own object file). */
 struct RaceInfo {
     char *raceKey;
-    int m4;
+    int unread4;
     char *course;
-    int m12;
+    int unread12;
     int kind;
-    char m20[48];
+    char p20[48];
     int qualifyPlace;
-    char m72[24];
+    char p72[24];
     char *car;
 };
 extern RaceInfo *g_raceInfo;
@@ -168,8 +168,8 @@ int CRace2DNormal::Begin(int a, int b)
     SwgHeapInit(0x200000);
     for (int i = 0; i < 128; i++) {
         panelPart[i] = 0;
-        m556[i] = 0;
-        m1068[i] = 0;
+        panelIds[i] = 0;
+        panelTextures[i] = 0;
     }
     qualifyPosition = 4;
     raceKind = 1;
@@ -212,7 +212,7 @@ int CRace2DNormal::Begin(int a, int b)
         return -1;
     MovieInit(movie);
     if (panelFile) {
-        MovieLoad(movie, panelFile, m1068, 0, m556);
+        MovieLoad(movie, panelFile, panelTextures, 0, panelIds);
         MovieMakeEntries(movie);
     }
     sub = new CSubtitle;
@@ -355,7 +355,7 @@ int CRace2DNormal::LoadPanelParts(int arg)
             EnterTextureFile(obj, id);
         else
             LoadTexturesIntoArea(1, obj, id);
-        m556[i] = m1068[i] = id;
+        panelIds[i] = panelTextures[i] = id;
         panelPart[i] = obj;
     }
     return 0;

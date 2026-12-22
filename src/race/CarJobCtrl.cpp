@@ -15,10 +15,10 @@ extern char g_logBuffer[];
 /* A table of the game database (made elsewhere). */
 namespace DB {
 struct CDataBase {
-    int m0;
-    int m4;
+    int vtable;
+    int cols;
     int count;
-    int m12[3];
+    int p12[3];
     int *index;
     void *Get(const char *col, const char *row, int colAdd, int rowAdd);
 };
@@ -33,7 +33,7 @@ extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, i
 /* A row of a table as the lookups pass it on. */
 struct Row {
     char *rec;
-    int m4;
+    int unread4;
 };
 
 /* The time, read through a volatile local. */
@@ -46,8 +46,8 @@ static inline unsigned Now()
 /* A car's sub object (made elsewhere): a car points at the sub objects of the cars around it
    in the race order. */
 struct CarSub {
-    char m0[472];
-    int m472;
+    char p0[472];
+    int raceProgress;
 };
 
 struct Pad;
@@ -90,52 +90,52 @@ struct CCar {
     }
     /* Gives the car its input record. */
     void SetPad(Pad *p) { inputProxy = p; }
-    char m4[72];
+    char p4[72];
     int active;
     int type;
-    char m84[16];
+    char p84[16];
     int linkId;
-    char m104[6];
+    char p104[6];
     char name[14];         /* the player's name (net races) */
     int replayState;
-    char m128[2016];
+    char p128[2016];
     float progress;
-    char m2148[880];
+    char p2148[880];
     int dyn;
-    char m3032[2744];
+    char p3032[2744];
     int colour;
     int light;
-    char m5784[8];
-    char m5792[472];
+    char p5784[8];
+    char p5792[472];
     int raceProgress;
-    char m6268[668];
+    char p6268[668];
     CarSub *ahead1;
     CarSub *ahead2;
-    char m6944[20];
+    char p6944[20];
     int gapToAhead1;
     int gapToAhead2;
-    char m6972[20];
+    char p6972[20];
     CarSub *behind1;
     CarSub *behind2;
-    char m7000[20];
+    char p7000[20];
     int gapToBehind1;
     int gapToBehind2;
-    char m7028[792];
+    char p7028[792];
     CarSetting transmission;
-    char m7824[1880];
+    char p7824[1880];
     int nitroFreq;
-    char m9708[4];
+    char p9708[4];
     float boostTime;
     float boostFactor;
     int paceOn;
-    char m9724[196];
+    char p9724[196];
     float timeScaleBase;
     float speedFactor;
-    char m9928[160];
+    char p9928[160];
     CarSetting nitroSupply;
-    char m10092[24];
+    char p10092[24];
     Pad *inputProxy;           /* the input record */
-    Vec4 m10128;
+    Vec4 eyeOffset;
 } __attribute__((aligned(16)));
 
 /* The player's cars and the other cars. */
@@ -185,9 +185,9 @@ struct CarSetup {
 struct CarList {
     CarEntry my[2];
     int gridSlot;
-    int m20;
+    int unread20;
     int myLinkId;          /* the player's net member number */
-    int m28;
+    int unread28;
     CarSetting myTransmission[2];
     CarSetting myNitroSupply[2];
     CarEntry other[13];
@@ -311,32 +311,32 @@ extern char g_gamePacketProc[];
 
 /* A car's state as exchanged between consoles. */
 struct CarState {
-    float m0;
-    float m4;
-    float m8;
-    float m12;
-    int m16;
-    int m20;
-    char m24[8];
-    int m32;
-    bool m36;
-    bool m37;
-    bool m38;
-    bool m39;
-    bool m40;
-    bool m41;
-    bool m42;
+    float speed;
+    float rate;
+    float maxSpeed;
+    float minSpeed;
+    int clearedAtRestart16;
+    int clearedAtRestart20;
+    char p24[8];
+    int frames;
+    bool boosting;
+    bool rearBottomed;
+    bool skidding;
+    bool brake;
+    bool throttle;
+    bool shifting;
+    bool catchUpFast;
     Vec4 pos;
     Vec4 vel;
     Vec4 rot;
 
     void Init()
     {
-        m0 = 0;
-        m4 = 0;
-        m8 = 2000.0f;
-        m12 = 0;
-        m42 = 1;
+        speed = 0;
+        rate = 0;
+        maxSpeed = 2000.0f;
+        minSpeed = 0;
+        catchUpFast = 1;
     }
     void TakeCar(CCar *car);
 };
@@ -369,13 +369,13 @@ extern char g_ridgeMycarVtable[];
 struct CCarCopy {
     char m[10116];
     Pad *inputProxy;
-    Vec4 m10128;
+    Vec4 eyeOffset;
     CCarCopy(CCar *c)
     {
         _ZN3Car9CRidgeCarC2ERKS0_(this, c);
         *(void **)this = g_ridgeMycarVtable;
         inputProxy = c->inputProxy;
-        m10128 = c->m10128;
+        eyeOffset = c->eyeOffset;
     }
     ~CCarCopy() { _ZN3RRP11CRidgeMycarD1Ev(this); }
 } __attribute__((aligned(16)));
@@ -1101,12 +1101,12 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
 
 /* The net session (src/system/NetSession.cpp): its table of members after 168 bytes. */
 struct NetMember {
-    char m0[12];
+    char p0[12];
     char mac[6];
-    char m18[22];
+    char p18[22];
 };
 struct CNetSession {
-    char m0[168];
+    char p0[168];
     NetMember ent[8];
     NetMember *FindMemberByNumber(int n);
 };

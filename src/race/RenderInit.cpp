@@ -19,13 +19,13 @@ struct V4 {
    492. */
 struct DView {
     V4 pos;
-    char m16[192];
+    char p16[192];
     V4 planeB[4];
-    char m272[16];
+    char p272[16];
     u32 vm[16];
-    char m352[128];
+    char p352[128];
     float f480;
-    char m484[4];
+    char p484[4];
     float zNear;
     float zFar;
 };
@@ -35,7 +35,7 @@ struct DrawKind {
     short kind;
 };
 struct DrawObj {
-    int m0;
+    int unread0;
     DrawKind *info;
 };
 struct Band {
@@ -43,15 +43,15 @@ struct Band {
     float dist;
 };
 struct Shade {
-    int m0[12];
+    int p0[12];
     Band *bands;
 };
 
 /* The map clipper (src/race/MapClip.cpp) as far as the draw reads it. */
 struct Clip {
-    int m0[2];
+    int sectionAndCell[2];
     Shade *shade;
-    char m12[4028];
+    char p12[4028];
     char *scis;
     u32 *cyl;
 };
@@ -59,16 +59,16 @@ struct Clip {
 /* A drawable inside a part: a sphere (centre and radius) and the next record is in the
    texture group's queue. */
 struct Sphere {
-    int m0[4];
+    int p0[4];
     V4 c;
 };
 struct PartInfo {
     int w0;
 };
 struct Part {
-    int m0;
+    int list;
     PartInfo *info;
-    int m8;
+    int unread8;
     unsigned int count;
     Sphere *sub[1];
 };
@@ -79,7 +79,7 @@ struct PartList {
 struct DrawGroups;
 struct Holder {
     DrawGroups *group;
-    int m4;
+    int unread4;
     PartList *lists[1];
 };
 
@@ -87,15 +87,15 @@ struct Holder {
 struct Model {
     char *name;
     unsigned int flags;
-    int m8;
+    int fogOff;
     int type;
     Holder *holder;
-    int m20;
+    int nSpheres;
     V4 *spheres;
-    char m28[36];
+    char p28[36];
 };
 struct ModelTable {
-    int m0;
+    int header;
     Model *tab;
 
     Model *Get(int i)
@@ -111,9 +111,9 @@ struct Mat12 {
 
 /* The map manager (src/race/MapManager.cpp) as far as the draw reads it. */
 struct MapMgr {
-    char m0[12820];
+    char p0[12820];
     int fog;            /* +12820 */
-    char m12824[180];
+    char p12824[180];
     int frame;          /* +13004 */
 };
 
@@ -298,7 +298,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = 0x24000001;
             }
             g_clipModelSparkState = models->Get(idx)->flags & 2;
-            if (models->Get(idx)->m8 == 0)
+            if (models->Get(idx)->fogOff == 0)
                 *dl++ = (models->Get(idx)->flags & 0x10) ? 0x1f000001 : 0x1f000000;
             else
                 *dl++ = 0x1f000000;
@@ -525,8 +525,8 @@ struct SubObj;
 /* A queued draw of a texture bucket: the sub object, its two state bytes and the next one. */
 struct DrawRec {
     SubObj *obj;
-    signed char m4;
-    signed char m5;
+    signed char reflect;
+    signed char mode;
     DrawRec *next;
 };
 
@@ -556,7 +556,7 @@ struct DrawGroup {
     GroupInfo *owner;
     int n;
     DrawBucket *b;
-    int m12[3];
+    int p12[3];
 };
 
 struct DrawGroups {
@@ -647,7 +647,7 @@ extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **
                 }
                 r = bk->head;
                 do {
-                    DrawQueuedObject(r->obj, view, r->m4, r->m5, &dl, &cyl, &scis);
+                    DrawQueuedObject(r->obj, view, r->reflect, r->mode, &dl, &cyl, &scis);
                     r = r->next;
                 } while (r);
             }
@@ -663,7 +663,7 @@ extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **
 struct SubObj {
     int key;
     float f4;
-    int m8;
+    int unread8;
     unsigned short size;
     unsigned short flags;
     V4 c;
@@ -673,7 +673,7 @@ struct SubObj {
 
 /* The map manager's wrap state: a switch word at 124 and the value it selects at 128. */
 struct MapWrap {
-    char m0[124];
+    char p0[124];
     int on;
     float val;
 };

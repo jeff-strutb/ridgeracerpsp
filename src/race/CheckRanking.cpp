@@ -46,7 +46,7 @@ struct RaceLaps {
     char p0[1188];
     int bestTimes[298];  /* the best time per lap and sector, three sectors a lap */
     int sector;       /* current sector */
-    int m2384;
+    int playerLap;
     int lap;       /* current lap */
     float sectorEnd[3];  /* where each sector ends */
     int sectorCount;       /* sectors */
@@ -65,7 +65,7 @@ extern Race *g_raceInfoOwner;
 
 /* The race result (see src/sequence/SingleRaceModeJob.cpp). */
 struct RaceResult {
-    int m0;
+    int finalPhase;
     int count;
     Pair car[14];
     int time[14];
@@ -127,7 +127,7 @@ public:
     int carFinished;
     CCar **m_pStandingCarBuffer;
     CCarJobCtrlPSP *carCtrl;
-    float m32;
+    float courseLength;
 };
 
 }
@@ -301,7 +301,7 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
     }
     SortFirstOrder(0);
     carCtrl = ctrl;
-    m32 = f;
+    courseLength = f;
 }
 
 /* @implements 0x0ee178 us _ZN9Component13CCheckRanking10RefreshAllEv

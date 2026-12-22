@@ -10,7 +10,7 @@
 
 struct Event {
     short type;
-    short m2;
+    short scene;
     int flags;
     int start;
     int len;
@@ -18,15 +18,15 @@ struct Event {
 
 /* The camera: the lap at +572, its distance along the course at +704. */
 struct View {
-    char m0[572];
+    char p0[572];
     int lap;
-    char m576[128];
+    char p576[128];
     float dist;
 };
 
 /* The map manager (src/race/MapManager.cpp): its random seed at +13020. */
 struct MapMgr {
-    char m0[13020];
+    char p0[13020];
     unsigned int seed;
 
     int Rand()
@@ -51,7 +51,7 @@ public:
         index = -1;
         count = -1;
         state = 0;
-        m30 = 0;
+        clearedWithState30 = 0;
         typeState = 0;
         typeData = 0;
     }
@@ -63,7 +63,7 @@ public:
     int index;
     int typeState;      /* kept by the type's handlers (EventJob.cpp) */
     short state;
-    short m30;
+    short clearedWithState30;
     Band *band;
 };
 
@@ -82,7 +82,7 @@ struct Block {
     int *data;
     int file;           /* the event file it was loaded from, twice */
     int source;
-    int m20;
+    int unread20;
     void *table[18];
 };
 
@@ -488,7 +488,7 @@ extern "C" void EventListTakeBuffer(EventList *l, Event *e, int *data, int i)
     b->typeData = l->table[e->type];
     l->head = next;
     b->state = 0;
-    b->m30 = 0;
+    b->clearedWithState30 = 0;
     b->data = data;
 }
 
