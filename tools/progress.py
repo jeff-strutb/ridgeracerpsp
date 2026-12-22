@@ -15,7 +15,8 @@ words, so the same calls and the same global references; branches are PC-relativ
 A routine is done when any of its copies is.
 
     progress.py      grade every source (one process per core), print M1/M2, write
-                     build/progress/funcs.csv (addr,size,object,class,status,copy)
+                     build/progress/funcs.csv (addr,size,object,class,status,copy), and draw
+                     the README's pictures (tools/pictures.py)
 """
 import bisect
 import csv
@@ -102,6 +103,9 @@ def main():
         f.write('addr,size,object,class,status,copy\n')
         for r in rows:
             f.write(f'0x{r["addr"]:06x},{r["size"]},{r["tu"]},{r["cls"]},{r["st"]},{int(r["copy"])}\n')
+
+    import pictures
+    pictures.draw(rows)
 
     def line(label, xs):
         rt = [r for r in xs if not r['copy']]

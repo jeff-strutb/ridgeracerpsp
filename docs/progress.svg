@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="376" viewBox="0 0 760 376" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="760" height="376" fill="#ffffff"/>
+<text x="16" y="28" font-size="17" fill="#24292f" font-weight="600">Ridge Racer: M1 98.4%, M2 98.4%</text>
+<text x="16" y="48" font-size="12" fill="#57606a">897,740 B of game code, every copy counted once. Dark: M2. Light: M1 only. Grey: not yet byte exact. Support code is tracked apart.</text>
+<text x="182" y="82" font-size="12" fill="#24292f" text-anchor="end" font-weight="600">Game code</text>
+<rect x="190" y="70" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="70" width="433.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="70" width="433.0" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="82" font-size="11" fill="#57606a">98.4% of 876.7 KB</text>
+<text x="182" y="110" font-size="12" fill="#24292f" text-anchor="end">Flash player</text>
+<rect x="190" y="98" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="98" width="433.2" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="98" width="433.2" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="110" font-size="11" fill="#57606a">98.5% of 176.5 KB</text>
+<text x="182" y="132" font-size="12" fill="#24292f" text-anchor="end">Cars</text>
+<rect x="190" y="120" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="120" width="425.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="120" width="425.5" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="132" font-size="11" fill="#57606a">96.7% of 154.6 KB</text>
+<text x="182" y="154" font-size="12" fill="#24292f" text-anchor="end">Menus and saves</text>
+<rect x="190" y="142" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="142" width="440.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="142" width="440.0" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="154" font-size="11" fill="#57606a">100% of 126.1 KB</text>
+<text x="182" y="176" font-size="12" fill="#24292f" text-anchor="end">Course and events</text>
+<rect x="190" y="164" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="164" width="435.1" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="164" width="435.1" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="176" font-size="11" fill="#57606a">98.9% of 114.0 KB</text>
+<text x="182" y="198" font-size="12" fill="#24292f" text-anchor="end">Sound and radio</text>
+<rect x="190" y="186" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="186" width="440.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="186" width="440.0" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="198" font-size="11" fill="#57606a">100% of 69.6 KB</text>
+<text x="182" y="220" font-size="12" fill="#24292f" text-anchor="end">Race sequences</text>
+<rect x="190" y="208" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="208" width="426.9" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="208" width="426.9" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="220" font-size="11" fill="#57606a">97.0% of 65.0 KB</text>
+<text x="182" y="242" font-size="12" fill="#24292f" text-anchor="end">Race display</text>
+<rect x="190" y="230" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="230" width="432.1" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="230" width="432.1" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="242" font-size="11" fill="#57606a">98.2% of 49.3 KB</text>
+<text x="182" y="264" font-size="12" fill="#24292f" text-anchor="end">Movies and system</text>
+<rect x="190" y="252" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="252" width="440.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="252" width="440.0" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="264" font-size="11" fill="#57606a">100% of 36.2 KB</text>
+<text x="182" y="286" font-size="12" fill="#24292f" text-anchor="end">Race effects</text>
+<rect x="190" y="274" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="274" width="433.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="274" width="433.7" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="286" font-size="11" fill="#57606a">98.6% of 32.3 KB</text>
+<text x="182" y="308" font-size="12" fill="#24292f" text-anchor="end">Cameras</text>
+<rect x="190" y="296" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="296" width="428.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="296" width="428.7" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="308" font-size="11" fill="#57606a">97.4% of 29.2 KB</text>
+<text x="182" y="330" font-size="12" fill="#24292f" text-anchor="end">Rally-X</text>
+<rect x="190" y="318" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="318" width="426.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="318" width="426.7" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="330" font-size="11" fill="#57606a">97.0% of 23.9 KB</text>
+<text x="182" y="358" font-size="12" fill="#24292f" text-anchor="end" font-weight="600">Support code</text>
+<rect x="190" y="346" width="440" height="16" rx="3" fill="#e6e9ed"/>
+<rect x="190" y="346" width="430.9" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="346" width="430.9" height="16" rx="3" fill="#1f6feb"/>
+<text x="638" y="358" font-size="11" fill="#57606a">97.9% of 234.0 KB</text>
+</svg>

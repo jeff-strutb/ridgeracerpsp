@@ -14,8 +14,19 @@ Measured 2026-12-22 by `python3 tools/progress.py` at `06776ce`.
 | **M1** byte exact | 3,353 | 883,556 | **98.4%** |
 | **M2** byte exact and fully symbolic | 3,353 | 883,556 | **98.4%** |
 
-Unknown code (decompiled and tracked, not counted until identified): M1 97.9%, M2 97.9% of
+Support code (decompiled and tracked, not counted until its origin is proven): M1 97.9%, M2 97.9% of
 239,632 B. Library code is its own project. The image rebuilds with 0 differing bytes.
+
+![Progress by part of the game](docs/progress.svg)
+
+![Every routine by part of the game, coloured by status](docs/progress-map.svg)
+
+Every box is one routine, sized by its code bytes and grouped by part of the game: dark blue M2, light
+blue M1 only, amber written but not yet byte exact, grey not written. Open the picture and hover a box
+for its name and place. `tools/progress.py` draws both.
+
+The routines not yet byte exact are tagged `@draft` in the source, each with its remaining difference
+and the compiler cause; `python3 tools/todo.py` lists them.
 <!-- progress:end -->
 
 ## The standard
@@ -32,7 +43,7 @@ and **M2** counts the ones that are also fully named. See [docs/STANDARD.md](doc
 ./setup.sh                               # extract and verify the reference files
 python3 tools/toolchains/cc.py --setup   # unpack the compilers on the compile host
 python3 tools/image.py                   # rebuild BOOT.BIN: must be 0 differing bytes
-python3 tools/progress.py                # grade every source; M1 and M2
+python3 tools/progress.py                # grade every source; M1, M2 and the pictures
 ```
 
 The compilers are 32-bit Linux programs: on a Mac they run in a local Lima VM
