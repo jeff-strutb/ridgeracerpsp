@@ -581,10 +581,10 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
    before the end: the end, as the last user of the line's terms, is then issued first.
    The slope's variable also takes the span, which keeps it in f5; the colour parts are read
    blue first, so red ends the pointer's life and is issued ahead of blue.
-   DIFFERS: 34 words, the right size: retail forms the end command only after the colour is read
-   (reusing its a2), here it fills the wait for the divisions; the 0xcd000000 then stands late,
-   not at the block's start. The first difference is in f2 for f1. Where the end command stands
-   in the source, or its shift taken early, makes no difference.
+   DIFFERS: 34 words, the right size: the end command is moved up from the last block into the wait
+   for the divisions (a3); in retail its last step comes after the colour is read, in the a2 the
+   colour's pointer leaves. The distance has f2 for f1. The end command formed ahead of the colour,
+   shifted in a variable, or the end kept in the distance's variable: no better.
    WAITS: no
    entry: the fog, its colour; exit: its commands and the two distances */
 void CMapEnv::MakeFog(Fog *f, float *col)

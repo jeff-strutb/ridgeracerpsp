@@ -427,11 +427,10 @@ extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int
 
 /* @draft 0x0cee28 us EventListSortBands
    WHAT IT DOES: Sorts the first n bands by score (a heap sort, highest last).
-   DIFFERS: 29 of 112 words, registers only: the shared child offset j*8 has v1, in retail a0, in
-   both loops; the other registers of the second loop follow from that. Retail keeps the child's
-   address in a register of its own per loop (v1, then a1); a pointer to the child, a reference and
-   variables of each loop's own change nothing. Here j*8 is dead once the child's address is formed, so
-   both take v1; in retail the two overlap. */
+   DIFFERS: 29 of 112 words, registers only: j*8 is one value for both loops and has v1, in retail a0;
+   the other registers of the second loop follow from that. Here it dies where the child's address is
+   formed, so the two share v1; in retail they overlap (address v1, then a1). A pointer to the child,
+   variables of each loop's own and j taken from i change nothing or lose the second loop's order. */
 extern "C" void EventListSortBands(EventList *l, int n)
 {
     Band *a = l->bands - 1;
