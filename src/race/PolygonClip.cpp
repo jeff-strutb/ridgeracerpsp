@@ -36,7 +36,7 @@ struct TexVertex {
     float x, y, z;
 };
 
-/* @draft 0x029b58 us _Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i
+/* @implements 0x029b58 us _Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i
    WHAT IT DOES: The vector unit version of the strip clipper, for textured, coloured
    vertices, working in two polygon buffers in the fast on-chip memory at 0x10000. Clips a
    triangle strip against the enabled clip planes (bits 0 to 3 of planes) and writes what is
@@ -48,17 +48,9 @@ struct TexVertex {
    something left is written as vertices to out and as base, vertex address and fan commands
    to the display list; the ends of both outputs are returned through outEnd and dlEnd.
    HOW: the distance loop's vector code names the distances it writes, so it is not a volatile one and
-   the index is stepped ahead of it; two vertices are the first arm. Both distances and the vertices of
-   an edge are read before the first of them is copied. The distances the vector unit reads are volatile:
-   only then does the compiler know their slots from the array, and the second load passes the first store.
-   Still 56 of 437 words, all registers, in retail's order: retail has the edge loop's remainder in a1 and
-   the buffer's address in a2, here a0 and a1. The loop counter (a3, here a2), the edge's vertices (a0 and
-   a2, here a2 and a1) and the plane (a2, here a3) follow from those two. Both live in that block only, so
-   a third value of the block held a0 beside them, one that left no instruction. References to the vertices
-   give the same words; so does the polygon's address in a local; one count shared with the fan, the
-   other clippers' order and an inline function for the edge are worse. The two distances as an array of
-   two need no volatile, but take 8 bytes more of the frame.
-   WAITS: no
+   the index is stepped ahead of it; two vertices are the first arm. The two distances of an edge are
+   plain floats, in memory because the vector unit reads them there. As in the other clippers the next
+   vertex's index is worked out in place for the vertex and for its distance.
    entry: the plane bits, the output, the strip and its vertex count, the display list, the two ends to
    write, whether to take quads; exit: none */
 void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in, unsigned int *dl, int n,
@@ -136,19 +128,16 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
                 }
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    int j = (i + 1) % cnt[cur];
-                    TexVertex *kept = &buf[1 - cur][m];
                     const TexVertex *a = &buf[cur][i];
-                    float d = dist[i];
-                    volatile float di = d;  /* in memory for the vector unit */
-                    volatile float dj = dist[j];
-                    const TexVertex *b = &buf[cur][j];
-
-                    if (d >= 0.0f) {
+                    const TexVertex *b = &buf[cur][(i + 1) % cnt[cur]];
+                    TexVertex *kept = &buf[1 - cur][m];
+                    float di = dist[i];
+                    float dj = dist[(i + 1) % cnt[cur]];
+                    if (di >= 0.0f) {
                         *kept = *a;
                         m++;
                     }
-                    if (d * dj < 0.0f) {
+                    if (di * dj < 0.0f) {
                         /* t = |di| / max(|di| + |dj|, e); the new vertex is a + (b - a) t,
                            the colour converted to floats and back. */
                         __asm__ volatile(
@@ -259,8 +248,9 @@ struct TexNormVertex {
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
    One counter serves all the loops of a polygon. The one triangle comes first; each arm names its
-   vertex count ahead of the copies (the quad's is stored after the second vertex). One count serves
-   the edge loop's divisor and the fan.
+   vertex count ahead of the copies (the quad's is stored after the second vertex). The next vertex's
+   index is worked out in place for the vertex and for its distance: the second division goes, but its
+   zero trap still counts when the registers are given out.
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
 void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned int *dl, int n,
@@ -274,7 +264,6 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
 
     for (k = 0; k < n - 2; ) {
         int cur;
-        int c;
         int p;
 
         cnt[1] = 0;
@@ -308,13 +297,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
                     LitVertex *a = &buf[cur][i];
-                    int j;
-
-                    c = cnt[cur];
-                    j = (i + 1) % c;
+                    LitVertex *b = &buf[cur][(i + 1) % cnt[cur]];
                     float di = dist[i];
-                    LitVertex *b = &buf[cur][j];
-                    float dj = dist[j];
+                    float dj = dist[(i + 1) % cnt[cur]];
 
                     if (di >= 0.0f) {
                         buf[1 - cur][m] = *a;
@@ -350,7 +335,7 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
         {
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
-            c = cnt[cur];
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -361,7 +346,7 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
     *dlEnd = dl;
 }
 
-/* @draft 0x02a910 us _Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_
+/* @implements 0x02a910 us _Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_
    WHAT IT DOES: Clips a triangle strip of textured, coloured, lit vertices against the enabled clip planes (bits 0 to 3 of
    planes) and writes what is left as triangle fans. The strip is taken two triangles at a time
    as a quad (one triangle when only one is left). Each polygon is cut against each enabled
@@ -373,14 +358,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
    One counter serves all the loops of a polygon. The one triangle comes first; each arm names its
-   vertex count ahead of the copies (the quad's is stored after the second vertex). One count serves
-   the edge loop's divisor and the fan.
-   Open (6 of 483 words): the trap of the division comes after the address of the edge's first
-   vertex, in retail before it. Reading the distance after the division puts it there (a load waits for
-   a trap ahead of it) but swaps v0 and v1: with four uses each, the distance's address then lives four
-   steps and the vertex's three; retail has the distance's first, so one more step stood in the vertex's.
-   The count local to the edge, or j stepped and then reduced, does not add it.
-   WAITS: no
+   vertex count ahead of the copies (the quad's is stored after the second vertex). The next vertex's
+   index is worked out in place for the vertex and for its distance: the second division goes, but its
+   zero trap still counts when the registers are given out.
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
 void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVertex *in, unsigned int *dl,
@@ -394,7 +374,6 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
 
     for (k = 0; k < n - 2; ) {
         int cur;
-        int c;
         int p;
 
         cnt[1] = 0;
@@ -428,13 +407,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
                     TexLitVertex *a = &buf[cur][i];
+                    TexLitVertex *b = &buf[cur][(i + 1) % cnt[cur]];
                     float di = dist[i];
-                    int j;
-
-                    c = cnt[cur];
-                    j = (i + 1) % c;
-                    TexLitVertex *b = &buf[cur][j];
-                    float dj = dist[j];
+                    float dj = dist[(i + 1) % cnt[cur]];
 
                     if (di >= 0.0f) {
                         buf[1 - cur][m] = *a;
@@ -472,7 +447,7 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
         {
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
-            c = cnt[cur];
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -495,8 +470,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
    One counter serves all the loops of a polygon. The one triangle comes first; each arm names its
-   vertex count ahead of the copies (the quad's is stored after the second vertex). One count serves
-   the edge loop's divisor and the fan.
+   vertex count ahead of the copies (the quad's is stored after the second vertex). The next vertex's
+   index is worked out in place for the vertex and for its distance: the second division goes, but its
+   zero trap still counts when the registers are given out.
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
 void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
@@ -510,7 +486,6 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
 
     for (k = 0; k < n - 2; ) {
         int cur;
-        int c;
         int p;
 
         cnt[1] = 0;
@@ -544,13 +519,9 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
                     TexNormVertex *a = &buf[cur][i];
-                    int j;
-
-                    c = cnt[cur];
-                    j = (i + 1) % c;
+                    TexNormVertex *b = &buf[cur][(i + 1) % cnt[cur]];
                     float di = dist[i];
-                    TexNormVertex *b = &buf[cur][j];
-                    float dj = dist[j];
+                    float dj = dist[(i + 1) % cnt[cur]];
 
                     if (di >= 0.0f) {
                         buf[1 - cur][m] = *a;
@@ -584,7 +555,7 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
         {
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
-            c = cnt[cur];
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -657,7 +628,7 @@ struct StripVertex {
     float pos[3];
 };
 
-/* @draft 0x02b854 us _Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_
+/* @implements 0x02b854 us _Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_
    WHAT IT DOES: Copies a display list of triangle strips into a new list and a new vertex
    buffer, pushing every vertex away from the camera along the push direction by its distance
    from the camera times the push scale. The camera position used is first adjusted for the
@@ -668,14 +639,8 @@ struct StripVertex {
    matrices the routine uses are saved and restored around it.
    HOW: the three commands are read first; the count and the source address are taken out of them after
    the new base and address commands are written.
-   Still 3 of 219 words, the order of three steps in the last arm: retail steps the count, out and the
-   source, here out, the source and the count. Only the loop test, in a later block, uses the count's
-   step, which gives it priority 0 against 1. The other two arms end in a jump, which holds their order;
-   so did retail's last arm. A test of the count in each arm (continue, or goto the top) gives the order
-   but changes how often the outer loop is taken to run, and its four constants change registers; so
-   does a test in the last arm alone (the outer loop's frequency goes from 122 to 55). Neither a type nor
-   a value set earlier can raise the count's step, as only its place before a jump ranks it.
-   WAITS: no
+   As in the reflected mesh's writer, the vector unit code names the vertices it reads and writes as
+   operands instead of being volatile, so the count may be taken down across it.
    entry: the mode, the new vertices, the new list, the source list, the two ends to write; exit: none */
 void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,
               StripVertex **outEnd, unsigned int **dlEnd)
@@ -709,82 +674,88 @@ void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const un
         int left = n;
         do {
             if (left > 3) {
-                __asm__ volatile(
-                    "lv.s S000.s, 12(%0)\n\tlv.s S001.s, 16(%0)\n\tlv.s S002.s, 20(%0)\n"
-                    "\tlv.s S200.s, 36(%0)\n\tlv.s S201.s, 40(%0)\n\tlv.s S202.s, 44(%0)\n"
-                    "\tlv.s S400.s, 60(%0)\n\tlv.s S401.s, 64(%0)\n\tlv.s S402.s, 68(%0)\n"
+                __asm__(
+                    "lv.s S000.s, 12(%[in])\n\tlv.s S001.s, 16(%[in])\n\tlv.s S002.s, 20(%[in])\n"
+                    "\tlv.s S200.s, 36(%[in])\n\tlv.s S201.s, 40(%[in])\n\tlv.s S202.s, 44(%[in])\n"
+                    "\tlv.s S400.s, 60(%[in])\n\tlv.s S401.s, 64(%[in])\n\tlv.s S402.s, 68(%[in])\n"
                     "\tvsub.t C010.t, C000.t, C730.t\n"
                     "\tvsub.t C210.t, C200.t, C730.t\n"
                     "\tvsub.t C410.t, C400.t, C730.t\n"
-                    "\tlw $8, 0(%0)\n\tlw $9, 4(%0)\n"
+                    "\tlw $8, 0(%[in])\n\tlw $9, 4(%[in])\n"
                     "\tvdot.t S020.s, C010.t, C010.t\n"
-                    "\tlw $10, 8(%0)\n"
+                    "\tlw $10, 8(%[in])\n"
                     "\tvdot.t S220.s, C210.t, C210.t\n"
                     "\tvdot.t S420.s, C410.t, C410.t\n"
-                    "\tsw $8, 0(%1)\n\tsw $9, 4(%1)\n"
+                    "\tsw $8, 0(%[out])\n\tsw $9, 4(%[out])\n"
                     "\tvsqrt.s S020.s, S020.s\n"
-                    "\tsw $10, 8(%1)\n"
+                    "\tsw $10, 8(%[out])\n"
                     "\tvsqrt.s S220.s, S220.s\n"
                     "\tvsqrt.s S420.s, S420.s\n"
-                    "\tlw $8, 24(%0)\n\tlw $9, 28(%0)\n\tlw $10, 32(%0)\n"
+                    "\tlw $8, 24(%[in])\n\tlw $9, 28(%[in])\n\tlw $10, 32(%[in])\n"
                     "\tvmul.s S020.s, S020.s, S720.s\n"
                     "\tvmul.s S220.s, S220.s, S720.s\n"
                     "\tvmul.s S420.s, S420.s, S720.s\n"
-                    "\tsw $8, 24(%1)\n\tsw $9, 28(%1)\n\tsw $10, 32(%1)\n"
+                    "\tsw $8, 24(%[out])\n\tsw $9, 28(%[out])\n\tsw $10, 32(%[out])\n"
                     "\tvscl.t C100.t, C710.t, S020.s\n"
                     "\tvscl.t C300.t, C710.t, S220.s\n"
                     "\tvscl.t C500.t, C710.t, S420.s\n"
-                    "\tlw $8, 48(%0)\n\tlw $9, 52(%0)\n\tlw $10, 56(%0)\n"
+                    "\tlw $8, 48(%[in])\n\tlw $9, 52(%[in])\n\tlw $10, 56(%[in])\n"
                     "\tvadd.t C100.t, C000.t, C100.t\n"
                     "\tvadd.t C300.t, C200.t, C300.t\n"
                     "\tvadd.t C500.t, C400.t, C500.t\n"
-                    "\tsw $8, 48(%1)\n\tsw $9, 52(%1)\n\tsw $10, 56(%1)\n"
-                    "\tsv.s S100.s, 12(%1)\n\tsv.s S101.s, 16(%1)\n\tsv.s S102.s, 20(%1)\n"
-                    "\tsv.s S300.s, 36(%1)\n\tsv.s S301.s, 40(%1)\n\tsv.s S302.s, 44(%1)\n"
-                    "\tsv.s S500.s, 60(%1)\n\tsv.s S501.s, 64(%1)\n\tsv.s S502.s, 68(%1)"
-                    : : "r"(src), "r"(out) : "$8", "$9", "$10", "memory");
+                    "\tsw $8, 48(%[out])\n\tsw $9, 52(%[out])\n\tsw $10, 56(%[out])\n"
+                    "\tsv.s S100.s, 12(%[out])\n\tsv.s S101.s, 16(%[out])\n\tsv.s S102.s, 20(%[out])\n"
+                    "\tsv.s S300.s, 36(%[out])\n\tsv.s S301.s, 40(%[out])\n\tsv.s S302.s, 44(%[out])\n"
+                    "\tsv.s S500.s, 60(%[out])\n\tsv.s S501.s, 64(%[out])\n\tsv.s S502.s, 68(%[out])"
+                    : "=m"(out[0]), "=m"(out[1]), "=m"(out[2])
+                    : [in] "r"(src), [out] "r"(out), "m"(src[0]), "m"(src[1]), "m"(src[2])
+                    : "$8", "$9", "$10");
                 left -= 3;
                 out += 3;
                 src += 3;
             } else if (left > 2) {
-                __asm__ volatile(
-                    "lv.s S000.s, 12(%0)\n\tlv.s S001.s, 16(%0)\n\tlv.s S002.s, 20(%0)\n"
-                    "\tlv.s S200.s, 36(%0)\n\tlv.s S201.s, 40(%0)\n\tlv.s S202.s, 44(%0)\n"
+                __asm__(
+                    "lv.s S000.s, 12(%[in])\n\tlv.s S001.s, 16(%[in])\n\tlv.s S002.s, 20(%[in])\n"
+                    "\tlv.s S200.s, 36(%[in])\n\tlv.s S201.s, 40(%[in])\n\tlv.s S202.s, 44(%[in])\n"
                     "\tvsub.t C010.t, C000.t, C730.t\n"
                     "\tvsub.t C210.t, C200.t, C730.t\n"
-                    "\tlw $8, 0(%0)\n\tlw $9, 4(%0)\n\tlw $10, 8(%0)\n"
+                    "\tlw $8, 0(%[in])\n\tlw $9, 4(%[in])\n\tlw $10, 8(%[in])\n"
                     "\tvdot.t S020.s, C010.t, C010.t\n"
                     "\tvdot.t S220.s, C210.t, C210.t\n"
-                    "\tsw $8, 0(%1)\n\tsw $9, 4(%1)\n\tsw $10, 8(%1)\n"
+                    "\tsw $8, 0(%[out])\n\tsw $9, 4(%[out])\n\tsw $10, 8(%[out])\n"
                     "\tvsqrt.s S020.s, S020.s\n"
                     "\tvsqrt.s S220.s, S220.s\n"
-                    "\tlw $8, 24(%0)\n\tlw $9, 28(%0)\n\tlw $10, 32(%0)\n"
+                    "\tlw $8, 24(%[in])\n\tlw $9, 28(%[in])\n\tlw $10, 32(%[in])\n"
                     "\tvmul.s S020.s, S020.s, S720.s\n"
                     "\tvmul.s S220.s, S220.s, S720.s\n"
-                    "\tsw $8, 24(%1)\n\tsw $9, 28(%1)\n\tsw $10, 32(%1)\n"
+                    "\tsw $8, 24(%[out])\n\tsw $9, 28(%[out])\n\tsw $10, 32(%[out])\n"
                     "\tvscl.t C100.t, C710.t, S020.s\n"
                     "\tvscl.t C300.t, C710.t, S220.s\n"
                     "\tvadd.t C100.t, C000.t, C100.t\n"
                     "\tvadd.t C300.t, C200.t, C300.t\n"
-                    "\tsv.s S100.s, 12(%1)\n\tsv.s S101.s, 16(%1)\n\tsv.s S102.s, 20(%1)\n"
-                    "\tsv.s S300.s, 36(%1)\n\tsv.s S301.s, 40(%1)\n\tsv.s S302.s, 44(%1)"
-                    : : "r"(src), "r"(out) : "$8", "$9", "$10", "memory");
+                    "\tsv.s S100.s, 12(%[out])\n\tsv.s S101.s, 16(%[out])\n\tsv.s S102.s, 20(%[out])\n"
+                    "\tsv.s S300.s, 36(%[out])\n\tsv.s S301.s, 40(%[out])\n\tsv.s S302.s, 44(%[out])"
+                    : "=m"(out[0]), "=m"(out[1])
+                    : [in] "r"(src), [out] "r"(out), "m"(src[0]), "m"(src[1])
+                    : "$8", "$9", "$10");
                 left -= 2;
                 out += 2;
                 src += 2;
             } else {
-                __asm__ volatile(
-                    "lv.s S000.s, 12(%0)\n\tlv.s S001.s, 16(%0)\n\tlv.s S002.s, 20(%0)\n"
+                __asm__(
+                    "lv.s S000.s, 12(%[in])\n\tlv.s S001.s, 16(%[in])\n\tlv.s S002.s, 20(%[in])\n"
                     "\tvsub.t C010.t, C000.t, C730.t\n"
-                    "\tlw $8, 0(%0)\n\tlw $9, 4(%0)\n\tlw $10, 8(%0)\n"
+                    "\tlw $8, 0(%[in])\n\tlw $9, 4(%[in])\n\tlw $10, 8(%[in])\n"
                     "\tvdot.t S020.s, C010.t, C010.t\n"
                     "\tvsqrt.s S020.s, S020.s\n"
-                    "\tsw $8, 0(%1)\n\tsw $9, 4(%1)\n\tsw $10, 8(%1)\n"
+                    "\tsw $8, 0(%[out])\n\tsw $9, 4(%[out])\n\tsw $10, 8(%[out])\n"
                     "\tvmul.s S020.s, S020.s, S720.s\n"
                     "\tvscl.t C100.t, C710.t, S020.s\n"
                     "\tvadd.t C100.t, C000.t, C100.t\n"
-                    "\tsv.s S100.s, 12(%1)\n\tsv.s S101.s, 16(%1)\n\tsv.s S102.s, 20(%1)"
-                    : : "r"(src), "r"(out) : "$8", "$9", "$10", "memory");
+                    "\tsv.s S100.s, 12(%[out])\n\tsv.s S101.s, 16(%[out])\n\tsv.s S102.s, 20(%[out])"
+                    : "=m"(out[0])
+                    : [in] "r"(src), [out] "r"(out), "m"(src[0])
+                    : "$8", "$9", "$10");
                 left--;
                 out++;
                 src++;
