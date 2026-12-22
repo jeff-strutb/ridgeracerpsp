@@ -277,17 +277,12 @@ void CController::UpdateDigitalInput(int mask, int i, short v)
         timer[i] = delay;
 }
 
-/* @draft 0x0424a4 us _ZN10Controller11CController17UpdateAnalogInputEiiiii
+/* @implements 0x0424a4 us _ZN10Controller11CController17UpdateAnalogInputEiiiii
    WHAT IT DOES: updates an analog input from an axis value in the given direction: values the
    other way give level 0; past the dead zone (128) the value is boosted and clamped to 255,
    the input counts as held (and pressed if it was not held last frame) and repeats.
-   Remaining difference: retail stores the level before the 128 test (the test result reuses
-   the address register v0) and fills that branch's slot from the timer reset (bnezl); here
-   the test is hoisted above the store into v1 and the store fills the slot. The `slti` in v0
-   after `sh` is an anti dependence on the dying address register, so in retail the compare
-   came after the store when local-alloc ran; here sched1 hoists it first (priority 2 vs 1),
-   then it cannot share v0. What keeps sched1 from hoisting it in retail is open. Storing in both
-   arms of the clamp to split the block is not it: the 255 arm is then sent past the test. */
+   HOW: each sign of the axis has the whole boost, clamp and store in its own arm; the compiler
+   joins the two copies after it has given out the registers. */
 void CController::UpdateAnalogInput(int mask, int i, int v, int dir, int boost)
 {
     if (v >= 0) {
@@ -295,18 +290,23 @@ void CController::UpdateAnalogInput(int mask, int i, int v, int dir, int boost)
             level[i] = 0;
             return;
         }
+        if (boost != 0 && v > 128)
+            v += boost;
+        if (v >= 256)
+            v = 255;
+        level[i] = v;
     } else {
         if (dir >= 0) {
             level[i] = 0;
             return;
         }
         v = -v;
+        if (boost != 0 && v > 128)
+            v += boost;
+        if (v >= 256)
+            v = 255;
+        level[i] = v;
     }
-    if (boost != 0 && v > 128)
-        v += boost;
-    if (v >= 256)
-        v = 255;
-    level[i] = v;
     if (v > 128) {
         hold |= mask;
         if (!(last & mask))

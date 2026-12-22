@@ -117,11 +117,11 @@ void SendFileTexture(TexHeader *h)
    texture area's fill point; its pixels, every mipmap level, follow at the texture area's fill
    point, which then moves past them. The header's palette and pixel addresses are pointed at
    the copies. Stops when the area has no room left.
-   Remaining: 10 words: retail sets the level count before the test of the first copy, here it is set
-   after that copy; and in the level loop the trap for n of 0 comes before the copy's arguments.
-   Setting the count ahead of d, or between size and e, puts it in retail's place but swaps the saved
-   registers of n and size: size lives 30 steps and needs 31, which the trap issued earlier in the
-   loop would give. */
+   Remaining: 10 words: retail sets the level count before the test of the first copy, and in the
+   level loop the trap for n of 0 comes before the copy's arguments. The loop needs a block
+   boundary between the new size and the count that is gone after register allocation (a live
+   test placed there moves the trap to retail's place); with the count set early it must also
+   lengthen size's life by one step, or n and size swap registers. */
 int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end)
 {
     if (h->clutOfs) {

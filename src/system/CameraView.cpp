@@ -249,17 +249,18 @@ void CView::Apply()
     LoadClip();
 }
 
-/* @draft 0x0cc438 us _ZN5CView11PutViewport
+/* @implements 0x0cc438 us _ZN5CView11PutViewport
    WHAT IT DOES: Writes the viewport scale and offset commands into a display list; returns
    the next free word.
    HOW: the offset is h / -2, not -(h / 2): that gives the converted value its own register.
-   DIFFERS: 7 words, the order of the first loads and the registers that follow from it. */
+   The view's four numbers are read into locals first, the height before the width. */
 unsigned int *CView::PutViewport(unsigned int *p)
 {
-    float sw = (float)(w / 2);
-    float sh = (float)(h / -2);
-    float ox = (float)x;
-    float oy = (float)y;
+    int height = h, width = w, left = x, top = y;
+    float sw = (float)(width / 2);
+    float sh = (float)(height / -2);
+    float ox = (float)left;
+    float oy = (float)top;
     *p = (Bits(sw) >> 8) | 0x42000000;
     p++;
     *p = (Bits(sh) >> 8) | 0x43000000;
