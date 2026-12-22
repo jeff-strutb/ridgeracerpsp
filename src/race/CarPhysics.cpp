@@ -840,7 +840,12 @@ struct Sub64 {
    - the normal's stores waiting for the lap. This one is ruled out: with the lap in a union 2
      words are left, because in the second schedule the lap then has more dependents than the
      normal's address and goes ahead of it. In retail nothing waits for the lap.
-   One variable for both constants gives retail's order, but the address then takes v0 (8 words).
+   - the flag's store not ending the life of its 1 in the first schedule: it would then come after the
+     heading's and the normal's first store, as in retail.
+   One variable for both constants gives retail's order, but the address then takes v0 (8 words): a
+   variable that dies twice is left to the global pass, after the address has its register.
+   Same 18 words too: heading, course positions, lap and flags as objects of one member classes with
+   constructors, with the normal set by Vec4::Set.
    Same 18 words: setters for every part, one inline for the whole placing with lap and heading as
    parameters, the lap as a class of one int, the flag first, int, enum and long. A normal built
    with braces takes 16 bytes of stack that retail does not have. Only 18 memory accesses are

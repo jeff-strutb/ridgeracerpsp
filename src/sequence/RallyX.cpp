@@ -497,7 +497,12 @@ void RallyXDemoEnter(void)
      allocation; a copy of the pointer does not live that long;
    - the constant set two steps before its store. The allocator moves a constant used once right
      to its use, and a second use of this one does not show in retail.
-   No ordinary source was found for any of them. Block 0 has 23 memory accesses pending, below the
+   - one use of the pointer that the first life analysis counts and combine folds away (2547 against
+     2520 in the allocator's own numbers, where the two are 2465 and 2520 now).
+   No ordinary source was found for any of them. Measured: a field set again to the value it has, after
+   the speed is read (dir, or slideX and slideY, or rlx01Face(&g_rallyXPlayer, 0)), leaves no word in the
+   end, since postreload removes the second store, and gives the pointer its 16th use. That is too much:
+   3360 also beats the stage's index (3024), so the pointer takes v0 (25 words). Block 0 has 23 memory accesses pending, below the
    scheduler's limit of 32, and no arms that could have been merged.
    Tried, same words: inline setters for the speed, the place, the stop and the stage's numbers,
    one inline reset for the player and the enemies, a one pass loop or do/while around the player,
