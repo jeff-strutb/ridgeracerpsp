@@ -348,8 +348,10 @@ struct ce301_Road {
 /* Puts the eye and the look angles on a view. */
 static inline void ce301_Look(E3View *v, const Rot4 &at, const Vec4 &eye)
 {
-    v->angleX = at.X().f;
-    v->angleY = at.Y().f;
+    float angle = at.X().f;
+    v->angleX = angle;
+    angle = at.Y().f;
+    v->angleY = angle;
     v->angleZ = at.Z().f;
     v->x = eye.x;
     v->y = eye.y;
@@ -609,48 +611,16 @@ void CCamEye3::Start(int *arg)
     v->nearDistance = 300.0f;
 }
 
-/* @draft 0x0c5728 us _ZN7CamCtrl8CCamEye311ApplyToViewEv
+/* @implements 0x0c5728 us _ZN7CamCtrl8CCamEye311ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view: the eye and the point looked at, a 55 degree
    lens and its scale, the car's setting, speed and position, and the lens span.
    HOW: the angles looked along are a local set to zero and then copied over (retail's zero
    rotation and the copy share one stack slot, and the third angle's store is dead). All three angles
-   are handed over as values of the angle type: that alone gives retail's integer store of the first
-   one and float copies of the other two, with plain floats in the view.
-   REMAINING DIFFERENCE: 5 words: t0 and t1 are swapped between the first and the last word of the
-   angles' copy. local-alloc ranks the last word (2 references over 11 instructions) just above the
-   first (3 over 17). One more instruction between the last word's load and its store, leaving no code,
-   would level them, and the first, born first, would win; a store one place later would do too.
-   TRIED, same 5 words: the pose as a struct, or filled by a member through pointers or references,
-   turn and eye put by separate helpers, lens as locals or inline, the lens product written out twice,
-   the zero rotation's fields set in other ways, the view read before the copies.
-   TRIED, further off: the first angle copied as an angle (32), 1.0f in a local (15), lens set first
-   (16), the lens or its half declared at the top (16 to 27), eye copied first (17); longer: brace initialised eye or angles, getters by value or reference, setters.
-   The angles copied one by one in the function (20 to 33); their order copied once more gives t0 and
-   t1 as in retail but moves a1, a2, a3 and three stores (8).
-   A record filled with braces has such an instruction (a CLOBBER, dropped by reload), but eye has the
-   first stack slot, so it is declared ahead of the zero rotation and filled after it, and the angles
-   have a constructor. The angles or the whole pose in a braced record: a slot more (384, 404 bytes).
-   A memberwise operator= of the angles gives the registers but is one instruction too long and
-   breaks 0x0c4df4.
-   A one-float angle class: retail copies the zero angles as integers, the class as floats (356 bytes).
-   A braced position or angle triple in the view helper: its stores stay, as a call follows (368 to 396
-   bytes); a pose in braces after the zero rotation's scope (404, 412).
-   An angle made from the float of another one (b.f = a.f), for the first or for all three, in a helper or
-   in locals, or a second copy of the rotation: 344, 356 or 360 bytes.
-   The zero rotation need not be the variable copied to: in a scope of its own its stack slot is taken
-   again by a later local of the same type, so `const Rot4 at = look; const Vec4 eye = eyePos;` after
-   that scope gives the same 5 words, and eye need not be declared first. A local of another type gets a
-   slot of its own. Braced angles or a braced eye after such a scope: 364 to 384 bytes, since the braces
-   are filled in a temporary and copied, also from values already in locals.
-   From the index of vanishing instructions: a record's CLOBBER always comes from braces, which the slots
-   rule out here. An inline helper declared int that falls off its end leaves none (looked for in the dumps):
-   on the view helper the same 5 words, one that copies the angles or the pose 356 or 360 bytes.
-   The first angle put back into look, ahead of the copy or after it (as 0x02e704 does with a mark): the
-   store stays, since combine drops it only when the value has no other use: 356 bytes. The three angles
-   put back into the copy: the same 5 words. The lens halved in its own variable: 13.
-   The angles and their order copied by two statements in an operator= or a member: 356 bytes.
-   sched1 stores the angles' order word ahead of the eye's w only because it comes first in the source:
-   the two are level in everything else. */
+   are handed over as values of the angle type: that gives retail's integer store of the first one and
+   float copies of the other two, with plain floats in the view. The helper takes the first two
+   through one float variable: being set twice, its copy of the first angle is still an instruction of
+   its own when local-alloc runs, so the first word of the copied angles gets t0 and the last t1. With
+   the third angle through it as well the lens is scheduled otherwise (6 words). */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;
