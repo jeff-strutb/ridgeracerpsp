@@ -481,7 +481,7 @@ void CCheckRanking::UpdateTimeAttack()
     UpdateTimeAttackRanking();
 }
 
-/* @draft 0x0ee7a4 us _ZN9Component13CCheckRanking17UpdateRaceRankingEv
+/* @implements 0x0ee7a4 us _ZN9Component13CCheckRanking17UpdateRaceRankingEv
    WHAT IT DOES: The race ranking step. Refreshes the records and sorts the cars after the
    leading cars whose finish is already recorded. Once a car has finished, every unfinished
    car still running is given its finishing time (the race clock plus the time the position
@@ -494,14 +494,8 @@ void CCheckRanking::UpdateTimeAttack()
    gives every car on that lap reaching the line its finishing time, recording the first as
    the race's best and marking the ranking finished.
    HOW: four arms of one test chain, each with its own loop over the records; the tracker is
-   given the clock's remainder by 3 as the step within its interval.
-   Remaining difference (1200 of 1196 bytes, all from one place): in the last lap's loop the
-   record offset's step is moved up over the store of the time, where retail keeps it at the
-   loop's end. The step has priority 1 in the first scheduling pass, since nothing in the loop
-   follows the last branch, and the store, last before its branch, has 0; other forms of the
-   loop, of its test and of the call do not change that. With the finish written out in both arms
-   of the best time's test the step stays at the end, as the jump between the arms holds it, but
-   so does the count's, which retail does lift.
+   given the clock's remainder by 3 as the step within its interval. On the last lap the
+   finishing time is worked out where it is used, for the best time and again for the record.
    WAITS: no
    entry: this; exit: nothing */
 void CCheckRanking::UpdateRaceRanking()
@@ -541,15 +535,18 @@ void CCheckRanking::UpdateRaceRanking()
                 r = CrossingStep(c->posTracker, &at, 50, 3, step);
                 m_pSortBuffers[i].time = r;
                 if (r >= -2 && m_pSortBuffers[i].lap == race->laps && m_pSortBuffers[i].car->IsRunning()) {
-                    int t = clock + r;
                     if (r < best) {
                         RaceLaps *times = race->lapTimes;
                         best = r;
-                        times->bestTimes[lap * 3 + sector] = t;
+                        times->bestTimes[lap * 3 + sector] = clock + best;
                         times->sector = 0;
                         times->lap = race->laps;
                     }
-                    m_pSortBuffers[i].Finish(t);
+                    m_pSortBuffers[i].done = 1;
+                    m_pSortBuffers[i].time = clock + r;
+                    m_pSortBuffers[i].time2 = clock + r;
+                    m_pSortBuffers[i].dist = 0;
+                    m_pSortBuffers[i].car->finishRecorded = 1;
                     carFinished = 1;
                 }
             }
