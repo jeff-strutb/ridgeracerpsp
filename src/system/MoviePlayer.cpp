@@ -496,7 +496,10 @@ int GetMovieState(void)
    DRAFT (both): 1108 of 1112 bytes, 124 words, nearly all of them moved branches: retail keeps the
    hard subtitle arm in line, stores through the address of g_movieHardSub and reads it again for
    Load; ours puts the arm at the end (a block with a call is guessed at 30 percent). Storing through
-   an inline function's reference changes nothing; leaving by goto on the range test is worse. */
+   an inline function's reference changes nothing; leaving by goto on the range test is worse.
+   Retail's exception table gives the call of CMovieHardSub's constructor a landing pad, so that
+   class (0x08a3c0 to 0x08a71c) was compiled in a file of its own. With it split off and the store
+   in a one turn loop, the loop stays: 1136 bytes. */
 CMoviePlayer::CMoviePlayer(const char *name, int sound)
 {
     displayThread = 0;

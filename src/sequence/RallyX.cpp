@@ -29,7 +29,7 @@ float SeBankGetVolume(void *snd) __asm__("_ZN7CSeBank9GetVolumeEv");
 int sceDisplayWaitVblankStart(void);
 int SpriteCounterHigh(void);
 void ClearMazeMarks(void);
-void PlaceMazeMarks(void *map);
+void PlaceMazeMarks(void);
 void StepSpriteCounter(void);
 void AutopilotDrive(Car *car, Car *enemies);
 void MoveCar(Car *car);
@@ -379,14 +379,16 @@ void RallyXNewGame(void)
    HOW: the maze and the stage are read through their globals each time; the compiler lifts them
    out of the loop, which is where retail's second copies of both pointers come from. The start
    cell is split by a width held in a variable (retail divides).
-   REMAINING DIFFERENCE: 616 against 612 bytes: retail loads the maze straight into a0 and stores
-   it from there, here it goes through a1; and the player's pointer and x swap v1 and a0.
+   PlaceMazeMarks takes no argument: a0 only holds the maze on its way to g_rallyMap.
+   REMAINING DIFFERENCE: 30 of 153 words: the player's pointer and x swap v1 and a0 (x's four step
+   sum is served first, 1374 against 1314; the pointer lives two instructions too long), and the
+   cell's column and row are stored after the speed and the moved flag in retail.
    WAITS: no
    entry: g_rallyXStage and g_rallyXStageList chosen; exit: phase 1 (the count in) */
 void RallyXStartRound(void)
 {
     g_rallyMap = g_rallyXMaps[g_rallyXStageList[g_rallyXStage].map];
-    PlaceMazeMarks(g_rallyMap);
+    PlaceMazeMarks();
     short sy = g_rallyMap->startY;
     short sx = g_rallyMap->startX;
     int startCell = sy * 32 + sx;

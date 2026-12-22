@@ -249,15 +249,14 @@ void CCorneringJudge::Free()
     }
 }
 
-/* @draft 0x08f988 us _ZN15CCorneringJudge7ProcessEv
+/* @implements 0x08f988 us _ZN15CCorneringJudge7ProcessEv
    WHAT IT DOES: The cornering judge's state machine (its log line names it). State 0 waits for
    the player to enter the corner in turn (the debug screen shows the corner's start, its kind and
    the previous corner's limit and process times); state 1 shows the progress through the corner
    as dots, records the time of entry and, once past the corner's end, the time of exit, moving to
    state 2; state 2 goes back to 0. An unknown state is logged and reset. Returns the state.
-   HOW: the bar's width is named first.
-   DRAFT: 3 words: in the first line printed in state 0 retail moves the text buffer into a0 after
-   the two halves of the double, ours before; order of the scheduler. */
+   HOW: the bar's width is named first. The corner's start is a double of its own before the first
+   line printed in state 0, so the text buffer's address comes after the conversion. */
 int CCorneringJudge::Process()
 {
     CCar *p = g_raceInfo->player;
@@ -267,8 +266,8 @@ int CCorneringJudge::Process()
         return nState;
     }
     if (nState == 0) {
-        DebugPrint(g_debugText, 0x800000, 1, 18, 0xffffff, "Next Corner Rzp = %.1f",
-                 record[p->lapsDone][corner].start);
+        double start = record[p->lapsDone][corner].start;
+        DebugPrint(g_debugText, 0x800000, 1, 18, 0xffffff, "Next Corner Rzp = %.1f", start);
         if (record[p->lapsDone][corner].cornering && record[p->lapsDone][corner].drift)
             DebugPrint(g_debugText, 0x800000, 30, 18, 0xffffff, "(Cornering or Drift)");
         else if (record[p->lapsDone][corner].cornering)

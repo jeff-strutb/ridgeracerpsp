@@ -1596,7 +1596,7 @@ void CEvent17::Release(EventWork *w)
         puts("CEventJobWorkBase  Refrence Counter Overflow!!");
 }
 
-/* @draft 0x0d2790 us _ZN8CEvent194Eval
+/* @implements 0x0d2790 us _ZN8CEvent194Eval
    WHAT IT DOES: While the event's object is in view, sets the job's alpha by interpolating the
    event's (distance, alpha) keys at the camera's distance along the course (fading to 0 at the
    event's end distance), then scores like type 0; without keys it never runs.
@@ -1605,10 +1605,8 @@ void CEvent17::Release(EventWork *w)
    score. The event is read from the job at each use, as in the other types. The distance between
    the two keys is a local tested against 0, which leaves the plain arm in line, and the
    distance past the first key is worked out ahead of that test.
-   DIFFERS: s1 and s2 are swapped (retail: job in s2, map manager and key distance in s1), and
-   the "no keys" branch fills its delay slot from its target, one word more. Both come from one
-   thing: that branch is guessed taken here and not taken in retail. Testing n <= 0 gives retail's
-   registers but drops the key loop's own guard (12 bytes short).
+   Without keys it returns at once: a returned constant makes the compiler guess that branch not
+   taken, which settles s1, s2 and the branch's delay slot.
    WAITS: no
    entry: the job; exit: the score, -1 not to run */
 float CEvent19::Eval(EventWork *w)
@@ -1634,46 +1632,44 @@ float CEvent19::Eval(EventWork *w)
         w->typeState = 100;
         int n = (w->ev->flags >> 21) & 7;
         if (n == 0)
-            r = -1.0f;
-        else {
-            int len = g_mapManager.length;
-            int d = ((int)VIEW_DIST() + len - w->ev->rzpBegin) % len;
-            int nd = 0;
-            int na = 100;
-            int i;
-            for (i = 0; i < n; i++) {
-                pa = na;
-                pd = nd;
-                nd = *GetEventParam(w->ev, 0x700, i);
-                na = *GetEventParam(w->ev, 0xe00000, i);
-                if (d < nd)
-                    break;
-            }
-            if (i == n) {
-                pd = nd;
-                nd = w->ev->rzpEnd;
-                pa = na;
-                na = 0;
-            }
-            int span = nd - pd;
-            int past = d - pd;
-            if (span == 0)
-                w->typeState = na;
-            else
-                w->typeState = ((nd - d) * pa + past * na) / span;
-            o = &g_mapManager.eventData.objs[obj];
-            r2 = o->radius;
-            dist = o->dist;
-            r2 = r2 * r2;
-            Vec4 q = ToVec4(w->ev->pos);
-            c = q;
-            Vec3Sub(&q, &c, g_eventView);
-            l2 = Vec3Dot(&q, &q);
-            if (r2 < l2)
-                r = -1.0f;
-            else
-                r = (dist + 0.999f) - l2 / 2000.0f / 2000.0f / 1000.0f / 1000.0f;
+            return -1.0f;
+        int len = g_mapManager.length;
+        int d = ((int)VIEW_DIST() + len - w->ev->rzpBegin) % len;
+        int nd = 0;
+        int na = 100;
+        int i;
+        for (i = 0; i < n; i++) {
+            pa = na;
+            pd = nd;
+            nd = *GetEventParam(w->ev, 0x700, i);
+            na = *GetEventParam(w->ev, 0xe00000, i);
+            if (d < nd)
+                break;
         }
+        if (i == n) {
+            pd = nd;
+            nd = w->ev->rzpEnd;
+            pa = na;
+            na = 0;
+        }
+        int span = nd - pd;
+        int past = d - pd;
+        if (span == 0)
+            w->typeState = na;
+        else
+            w->typeState = ((nd - d) * pa + past * na) / span;
+        o = &g_mapManager.eventData.objs[obj];
+        r2 = o->radius;
+        dist = o->dist;
+        r2 = r2 * r2;
+        Vec4 q = ToVec4(w->ev->pos);
+        c = q;
+        Vec3Sub(&q, &c, g_eventView);
+        l2 = Vec3Dot(&q, &q);
+        if (r2 < l2)
+            r = -1.0f;
+        else
+            r = (dist + 0.999f) - l2 / 2000.0f / 2000.0f / 1000.0f / 1000.0f;
     }
     return r;
 }
