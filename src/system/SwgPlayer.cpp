@@ -3257,7 +3257,7 @@ int MovieControllerOnEvent(void *a, void *b) __asm__("_ZN3swg15MovieController7O
 int MovieControllerDrawSubClip(void *a, void *b) __asm__("_ZN3swg15MovieController11DrawSubClipEPS0_");
 int __eqdf2(double a, double b);
 int __gtdf2(double a, double b);
-int f_164c48(double a, double b);
+int __ltdf2(double a, double b);
 int MovieControllerRelease(void *a, int b) __asm__("_ZN3swg15MovieController7ReleaseEb");
 int sprintf(char *buf, const char *fmt, ...);
 int iprintf(const char *fmt, ...);
@@ -3725,7 +3725,7 @@ int ASFloatLessThan(void *o, void *a)
 {
     int res = 0;
     double r = ((dfn_t *)*(void **)a)[24](a);
-    if (f_164c48(DBL(o, 8), r) < 0)
+    if (__ltdf2(DBL(o, 8), r) < 0)
         res = 1;
     return res;
 }
@@ -9094,12 +9094,12 @@ static inline void Swg03Destroy(void *object) {
     SwgHeapFree(object);
 }
 
-/* @implements 0x04b724 us f_04b724
+/* @implements 0x04b724 us SwgMovieRelease
    WHAT IT DOES: takes a player's movie down and leaves the player without one.
    HOW: the callback object (with its two tables), the sound controller and the renderer are destroyed only when the player made them; the movie, its script machine and its memory always. The movie is kept as a plain word: retail guesses nothing about its null tests, so its destruction lies behind the function's end.
    WAITS: no
    entry: a0 = player; exit: none */
-void f_04b724(swg3a::Swg03Player *self) {
+void SwgMovieRelease(swg3a::Swg03Player *self) {
     unsigned movie = (unsigned)self->movie;
     if (movie) {
         swg3a::Swg03Memory *memory = ((swg3a::Swg03Movie *)movie)->memory;
@@ -12292,7 +12292,7 @@ int ASSObjectSetMember(swgB::swg04Object *self, const swgB::swg04Key &key, const
 }
 
 /* --- SwgHeapDump: allocator dump --- */
-int iprintf(const char *, ...); void f_126f1c(const char *);
+int iprintf(const char *, ...); int puts(const char *);
 extern char kSwgHeapDumpTitle[], kSwgHeapDumpFree[], kSwgHeapDumpUsed[], kSwgHeapDumpClass[], kSwgHeapDumpClassTotals[], kSwgHeapDumpFreeBlock[], kSwgHeapDumpBlock[], kSwgHeapDumpBlockBytes[], kSwgHeapDumpLeak[];
 extern char kSwgHeapDumpStat[], kSwgHeapDumpTotal[], kSwgHeapDumpMaxUsed[], kSwgHeapDumpHeaderBytes[], kSwgHeapDumpFreeBytes[], kSwgHeapDumpUsedBytes[], kSwgHeapDumpLeakBytes[];
 extern unsigned g_swgHeapClassCount; extern int g_swgHeapClassShift, g_swgHeapSize, g_swgHeapLeastLeft, g_swgHeapBytesLeft;
@@ -12314,8 +12314,8 @@ void SwgHeapDump(void) {
     unsigned i = 0;
     int freeBytes = 0, leakBytes = 0, usedBytes = 0;
     swg04HeapBlock *b;
-    f_126f1c(kSwgHeapDumpTitle);
-    f_126f1c(kSwgHeapDumpFree);
+    puts(kSwgHeapDumpTitle);
+    puts(kSwgHeapDumpFree);
     for (; i < g_swgHeapClassCount; i++) {
         iprintf(kSwgHeapDumpClass, i);
         int n = 0;
@@ -12325,21 +12325,21 @@ void SwgHeapDump(void) {
         iprintf(kSwgHeapDumpClassTotals, size, 16, n, (size + 16) * n);
         for (b = (swg04HeapBlock *)g_swgHeapFreeLists[i]; b; b = b->next) iprintf(kSwgHeapDumpFreeBlock, b);
     }
-    f_126f1c(kSwgHeapDumpUsed);
+    puts(kSwgHeapDumpUsed);
     for (b = (swg04HeapBlock *)g_swgHeapUsedBlocks; b; b = b->next) {
         iprintf(kSwgHeapDumpBlock, b, b->size);
         unsigned bytes = swg04BlockBytes(b->size);
         usedBytes = usedBytes + bytes + 16;
         iprintf(kSwgHeapDumpBlockBytes, bytes, 16);
     }
-    f_126f1c(kSwgHeapDumpLeak);
+    puts(kSwgHeapDumpLeak);
     for (b = (swg04HeapBlock *)g_swgHeapLargeBlocks; b; b = b->next) {
         iprintf(kSwgHeapDumpBlock, b, b->size);
         unsigned bytes = swg04BlockBytes(b->size);
         leakBytes = leakBytes + bytes + 16;
         iprintf(kSwgHeapDumpBlockBytes, bytes, 16);
     }
-    f_126f1c(kSwgHeapDumpStat);
+    puts(kSwgHeapDumpStat);
     iprintf(kSwgHeapDumpTotal, g_swgHeapSize);
     iprintf(kSwgHeapDumpMaxUsed, g_swgHeapSize - g_swgHeapLeastLeft);
     iprintf(kSwgHeapDumpHeaderBytes, g_swgHeapClassCount * 4);
@@ -12756,7 +12756,7 @@ static inline float VSin(float a) {
 }
 extern "C" {
 void *SwgHeapAlloc(unsigned);
-void f_04b724(void *);
+void SwgMovieRelease(void *);
 int SwgDataIsValid(void *);
 void MovieCommandListConstruct(void *, void *);
 void Movie_ctor(void *, void *, void *, void *, void *, void *, void *, int, int);
@@ -12817,7 +12817,7 @@ struct Swg03OpenHandler : swg3a::Swg03Sized {
    entry: a0 = player, a1 = SWG file, a2 = textures, a3 = unused, t0 = callback object, t1 = sound controller, t2 = renderer (each may be 0); exit: v0 = 1, or 0 when there is no valid file */
 int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textures, int unused, swg3a::Swg03CallBack *callBack,
                    swg3a::Swg03Sound *sound, swg3a::Swg03Renderer *renderer) {
-    f_04b724(self);
+    SwgMovieRelease(self);
     if (!file) return 0;
     if (!SwgDataIsValid(file)) return 0;
     swg3a::Swg03Memory *memory = new swg3a::Swg03Memory;
@@ -13659,9 +13659,9 @@ static inline unsigned cvq(float f) { return (unsigned)(f * kSwgQuadListColourSc
 extern char kSwgNotSwgFileText[]; /* "NotSWGFILE" */
 extern char ASContextBase_typeinfo[], ASContext_typeinfo[];
 extern int SwgMemoryVtable, AnCSwgRenderer2Vtable, AnCSwgSoundControllerVtable, AnCSwgCallBackVtable, AnCASContextVtable, ASSObjectVtable, ASPropertyHandlerVtable, AnCASContextSWGHandlerVtable, g_swgTextDrawer;
-void f_126f1c(char *);
+int puts(const char *);
 void *SwgHeapAlloc(unsigned);
-void f_04b724(void *);
+void SwgMovieRelease(void *);
 int SwgDataIsValid(void *);
 void MovieCommandListConstruct(void *, void *);
 void Movie_ctor(void *, void *, void *, void *, void *, void *, void *, int, int);
@@ -13680,10 +13680,10 @@ void AnCASContextSWGHandlerSetup(void *, int);
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = texture numbers, a3, t0 = two words kept in the player; exit: v0 = 1, or 0 when there is no valid file ("NotSWGFILE" is printed for a bad one) */
 int MovieLoad(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a4) {
-    f_04b724(self);
+    SwgMovieRelease(self);
     if (!file) return 0;
     if (!SwgDataIsValid(file)) {
-        f_126f1c(kSwgNotSwgFileText);
+        puts(kSwgNotSwgFileText);
         return 0;
     }
     swg3a::Swg03Memory *memory = new swg3a::Swg03Memory;
