@@ -9,10 +9,11 @@ void PushTransform();
 void PopTransform();
 
 extern "C" {
-void *f_021b38(unsigned int size);
+void *AllocFrameData(unsigned int size) __asm__("_Z14AllocFrameDataj");
 unsigned int *WriteTextureSelect(void *tex, unsigned int *p);
 unsigned int *WriteDitherCourse(unsigned int *p);
-void f_02b854(int reflect, void *buf, unsigned int *p, void *mesh, void **bufp, unsigned int **pp);
+void PushStripsFromCamera(int reflect, void *buf, unsigned int *p, void *mesh, void **bufp, unsigned int **pp)
+    __asm__("_Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_");
 }
 
 /* The game database's tables: records found by index or by name. */
@@ -225,10 +226,9 @@ struct Mesh {
     Piece *piece[1];
 };
 
-/* A 4 x 3 texture matrix: read as raw words, its translation written as floats. */
-union TexMtx {
+/* A 4 x 3 texture matrix as the raw words that go into the display list. */
+struct TexMtx {
     unsigned int w[12];
-    float f[12];
 };
 
 /* The two texture matrices the reflection uses. */
@@ -268,7 +268,7 @@ struct Vec4 {
         *(p)++ = MTX_WORD(m, 11);                                  \
     } while (0)
 
-/* @draft 0x02bdcc us DrawReflectedCourse
+/* @implements 0x02bdcc us DrawReflectedCourse
    WHAT IT DOES: Draws the reflective course part into the display list and returns the new
    end of the list. It moves the reflection texture matrix with the camera, sets the texture
    function and dither, then walks the part's command list: 0x8004 picks an object group,
@@ -276,20 +276,16 @@ struct Vec4 {
    mapping on for the meshes that follow), 0x8005 and 0x8006 skip a value, 0x8007 ends it, and
    any other number draws that object of the current group. Each mesh calls its display list,
    sets its (possibly scrolling) texture offset and the course colour, then each piece
-   selects its texture when it changes and has its vertices drawn by f_02b854. Finally the
+   selects its texture when it changes and has its vertices drawn by PushStripsFromCamera. Finally the
    ring list is called when enabled and the render state restored.
    HOW: the list's end is copied from the argument into a local ahead of the frame's vertex
-   buffer; f_02b854 moves both on, so both live in the frame, the buffer first. The two matrix
+   buffer; PushStripsFromCamera moves both on, so both live in the frame, the buffer first. The two matrix
    uploads are written out in full; the second reads its matrix through a reference, which gives
    its first word the shared address and keeps the two uploads apart. A piece's texture is an
    address kept as a number: it is read again after the select command is stored.
-   The texture matrix is written as plain floats: as a union it moves the first five commands.
-   DIFFERS: 24 words, the right size, order only: retail loads each textureScale one store later
-   than here, and stores the list's end one place later in two blocks. Written as two *p++ stores,
-   the two commands of a mesh with no scroll are stored off the same register as in retail, but
-   their constants still come after the store of the list's end (25 words):
-   reload forms the first constant in v0, behind that store, where retail's has v1. In the first
-   block retail's first scheduling pass has the store of pos.x ahead of the textureScale load. */
+   The texture matrix is only ever seen as raw words here: with floats beside them in a union it moves
+   the first five commands. The model table's address is taken after the frame's buffer is made,
+   and a mesh's scroll is tested the plain way round, the arm without one written last. */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
 {
     Vec4 pos;
@@ -299,9 +295,10 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
     unsigned short *c;
     unsigned int lastTex;
     int group, reflect, step;
-    ModelData *models = &g_mapManager.models;
+    ModelData *models;
 
-    buf = f_021b38(0x30000);
+    buf = AllocFrameData(0x30000);
+    models = &g_mapManager.models;
     PushTransform();
     *p++ = 0xc9010100;
     *p++ = 0x18000000;
@@ -361,24 +358,25 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                 Mesh *m = ol->mesh[i];
                 Scroll *s = m->scroll;
                 GE_CALL(p, m->list);
-                if (s == 0) {
-                    p[0] = 0x4a000000;
-                    p[1] = 0x4b000000;
-                    p += 2;
-                } else if (s->kind == 1) {
-                    int frame = g_mapManager.frame;
-                    float us = (float)(frame / (int)s->uFrames);
-                    float vs = (float)(frame / (int)s->vFrames);
-                    float u = s->u * us;
-                    float v = s->v * vs;
-                    u -= floorf(u);
-                    v -= floorf(v);
-                    if (u < 0)
-                        u += 1.0f;
-                    if (v < 0)
-                        v += 1.0f;
-                    *p++ = 0x4a000000 | (*(int *)&u >> 8);
-                    *p++ = 0x4b000000 | (*(int *)&v >> 8);
+                if (s) {
+                    if (s->kind == 1) {
+                        int frame = g_mapManager.frame;
+                        float us = (float)(frame / (int)s->uFrames);
+                        float vs = (float)(frame / (int)s->vFrames);
+                        float u = s->u * us;
+                        float v = s->v * vs;
+                        u -= floorf(u);
+                        v -= floorf(v);
+                        if (u < 0)
+                            u += 1.0f;
+                        if (v < 0)
+                            v += 1.0f;
+                        *p++ = 0x4a000000 | (*(int *)&u >> 8);
+                        *p++ = 0x4b000000 | (*(int *)&v >> 8);
+                    }
+                } else {
+                    *p++ = 0x4a000000;
+                    *p++ = 0x4b000000;
                 }
                 if (g->flags & 1)
                     *p++ = g_mapManager.ColourCommand();
@@ -395,7 +393,7 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                     } else {
                         *p++ = 0x1e000000;
                     }
-                    f_02b854(reflect, buf, p, (char *)pc + pc->data * 16 + 96, &buf, &p);
+                    PushStripsFromCamera(reflect, buf, p, (char *)pc + pc->data * 16 + 96, &buf, &p);
                 }
             }
         }
