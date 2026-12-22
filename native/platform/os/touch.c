@@ -24,9 +24,9 @@
  *               right, up is down. A value (os_touch_value_row) goes up with the finger.
  *   a finger    that rests while another taps holds SELECT, for the two things that the game asks that of.
  *   back        where a menu can go back (os_touch_back), a red band with an arrow at the lower right. There is none in
- *               a race; the dialogs and the page of the controls have it for their cancel, over a race too.
+ *               a race; the dialogs have it for their cancel, over a race too.
  *
- * Anywhere a tap with two fingers is START, and one with three opens the page of the controls. The phone's own back,
+ * Anywhere a tap with two fingers is START, and one with three opens the pause menu. The phone's own back,
  * where it has one, is pause in a race and goes on from there, and elsewhere does what the red band would.
  *
  * Nothing here is drawn or pressed until a finger has touched the screen, or, on a phone, a controller or keyboard
@@ -616,7 +616,7 @@ void os_touch_frame(void)
         os_touch_press((s_named_last & ~OS_PAD_CIRCLE) == OS_PAD_START ? OS_PAD_START : OS_PAD_CROSS);
     }
     if (s_taps) {
-        uint32_t button = os_dialog_open() || os_controls_open() ? 0 : box_at(to_game(s_tap[0]));
+        uint32_t button = os_dialog_open() || os_menu_open() ? 0 : box_at(to_game(s_tap[0]));
         if (button) {
             os_touch_press(button);
             feedback();
@@ -687,7 +687,7 @@ int os_touch_tap(float *x, float *y)
     Point p = to_game(s_tap_now);
     *x = p.x;
     *y = p.y;
-    return s_tap_live && !os_dialog_open() && !os_controls_open();
+    return s_tap_live && !os_dialog_open() && !os_menu_open();
 }
 
 int os_ui_tap(float *x, float *y)
@@ -739,6 +739,16 @@ void os_touch_set_drive_buttons(uint32_t nitro, uint32_t view, uint32_t gear_up,
     s_up = gear_up;
     s_down = gear_down;
 }
+
+void os_touch_drive_buttons(uint32_t b[4])
+{
+    b[0] = s_nitro;
+    b[1] = s_view;
+    b[2] = s_up;
+    b[3] = s_down;
+}
+
+int os_touch_in_race(void) { return s_driving; }
 
 /* What the game shows in the lower left corner of a race stands beside the pedals, small enough to leave the car
    in the middle free; in an upright window, above them. */

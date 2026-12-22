@@ -1,5 +1,6 @@
 /* view.c: the window's view: its size in pixels and the field of view, given to rr_view between
- * ticks, and settings.cfg in the save folder, which keeps the field of view and full screen. */
+ * ticks, and settings.cfg in the save folder, which keeps the field of view, full screen and whether
+ * the pictures a second are shown. */
 #include <math.h>
 #include <stdlib.h>
 
@@ -9,6 +10,7 @@
 
 static float s_fov = 1.0f, s_kept_fov = 1.0f;   /* in use; as the file has it */
 static int   s_full, s_kept_full;
+static int   s_fps, s_kept_fps;
 static int   s_fov_changed;             /* by the player: --fov alone changes nothing in the file */
 static int   s_opened;
 static int   s_w = 960, s_h = 544;
@@ -28,11 +30,14 @@ void os_view_init(void)
                 s_fov = (float)atof(value);
             else if (!strcmp(key, "fullscreen"))
                 s_full = atoi(value) != 0;
+            else if (!strcmp(key, "fps"))
+                s_fps = atoi(value) != 0;
         }
         fclose(f);
     }
     s_kept_fov = s_fov;
     s_kept_full = s_full;
+    s_kept_fps = s_fps;
     if (os_args.fov > 0)
         s_fov = os_args.fov;
     if (os_args.win_w) {
@@ -74,17 +79,23 @@ void os_view_fov_step(int dir)
 }
 
 float os_view_fov(void) { return s_fov; }
+int   os_view_fps(void) { return s_fps; }
+void  os_view_set_fps(int on) { s_fps = on; }
 
 void os_view_save(void)
 {
     char path[1200], b[512];
     float fov = s_fov_changed ? s_fov : s_kept_fov;
     int full = s_opened && !os_args.fullscreen ? host_window_is_fullscreen() : s_kept_full, n;
-    if (fov == s_kept_fov && full == s_kept_full)
+    if (fov == s_kept_fov && full == s_kept_full && s_fps == s_kept_fps)
         return;
     n = snprintf(b, sizeof b, "# Ridge Racer: settings. The keys are in keys.cfg.\n\n"
                               "# The field of view, as a multiple of the original's.\nfov = %.4f\n\n"
-                              "# 1: the window opens in full screen.\nfullscreen = %d\n", (double)fov, full);
+                              "# 1: the window opens in full screen.\nfullscreen = %d\n\n"
+                              "# 1: the pictures a second are shown.\nfps = %d\n", (double)fov, full, s_fps);
     settings_path(path);
     host_write_file(path, b, (size_t)n);
+    s_kept_fov = fov;
+    s_kept_full = full;
+    s_kept_fps = s_fps;
 }

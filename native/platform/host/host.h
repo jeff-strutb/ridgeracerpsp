@@ -97,7 +97,8 @@ enum {
     HOST_EV_CHAR,       /* ch: a character typed, Unicode; 8 backspace, 13 return, 27 escape */
     HOST_EV_FOCUS,      /* down: 1 gained, 0 lost */
     HOST_EV_CLOSE,
-    HOST_EV_TOUCH       /* id, phase, x, y: a finger on the screen */
+    HOST_EV_TOUCH,      /* id, phase, x, y: a finger on the screen */
+    HOST_EV_MOUSE       /* x, y: the pointer moved there; down 1: its main button went down */
 };
 typedef struct host_event {
     int type;
@@ -114,6 +115,8 @@ void host_window_close(void);
 int  host_window_visible(void);         /* 1 while any of it can be seen */
 void host_window_fullscreen(int on);    /* also the player's: Alt+Enter, F11, the View menu */
 int  host_window_is_fullscreen(void);
+/* The pointer is hidden over the picture in full screen; 1: something there can be pointed at, and it is not. */
+void host_window_pointer(int show);
 /* the refresh rate of the display the window is on now, its highest when it varies; 0 unknown */
 double host_display_hz(void);
 /* the next event, waiting up to wait_ms for one; 1 when *ev was filled. On a phone it hands on HOST_EV_FOCUS lost

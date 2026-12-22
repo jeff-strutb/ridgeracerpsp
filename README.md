@@ -13,7 +13,7 @@ everything below is added round it.
 | ![The Ridge Racer title](docs/native/shots/title.png)<br>The title | ![A red car on the machine selection screen](docs/native/shots/machines.png)<br>Machine selection |
 |---|---|
 | ![Racing past palm trees and huts under an orange sky](docs/native/shots/sunset-drive.png)<br>Sunset Drive | ![Side by side with a green car on a boulevard in an old town](docs/native/shots/union-hill.png)<br>Union Hill District |
-| ![Racing toward a bridge and a skyline at night](docs/native/shots/rave-city.png)<br>Downtown Rave City | ![The list of keys and controller buttons](docs/native/shots/controls.png)<br>The controls page |
+| ![Racing toward a bridge and a skyline at night](docs/native/shots/rave-city.png)<br>Downtown Rave City | ![The pause menu over a race, with every control and its key](docs/native/shots/controls.png)<br>The pause menu |
 
 The window's shape sets how much of the game is seen. This is 21:9:
 
@@ -41,7 +41,9 @@ On a phone it is played with the thumbs, held either way:
   widths, on true baselines, in all five languages.
 - **Controllers.** Xbox, PlayStation and Switch controllers, with gas and brake on the triggers. The one used last
   plays, and the game's texts name its buttons, or the keys when the keyboard was used last.
-- **A controls page,** opened anywhere with F1 or both sticks pressed in, that changes the keys and buttons.
+- **A pause menu** over anything the game shows, with the game blurred behind it: every control by what it does, to be
+  given another key or button; the usual ones again; full screen; a counter of the pictures a second; the way back to
+  the title.
 - **The original movies.** Their H.264 pictures are the disc's own, bit for bit. Music, voices and sounds are converted
   without loss.
 - **Touch controls.** A steering wheel under the right thumb, which holds the gas as well, and boost and
@@ -112,7 +114,7 @@ options.
 | View | LB | Q |
 | Gears, with manual transmission | B and Y | Z and A |
 | Start | Menu | Enter |
-| Controls page | both sticks pressed in | F1 |
+| Pause menu, with the controls | both sticks pressed in | Escape or F1 |
 | Full screen | | F11 or Alt+Enter |
 
 | On a touch screen | |
@@ -122,11 +124,12 @@ options.
 | Pause, view | the two signs at the top |
 | Gears, with manual transmission | the two pads beside the brake |
 | Menus | tap an entry, or swipe; the round button at the lower right goes back |
-| Controls page | tap with three fingers |
+| Pause menu | tap with three fingers; its controls can be changed while a controller is connected |
 
 The icon of all five systems is one picture, `native/icon/icon.jpg`; after changing it, run `native/tools/appicon.sh`.
 
-The keys are the usual ones with the game's first button layout. Yours are kept in `keys.cfg`, beside the saves.
+The keys are the usual ones with the game's first button layout. Yours are kept in `keys.cfg`, beside the saves; one
+from an earlier version is taken over.
 
 ### Checks
 

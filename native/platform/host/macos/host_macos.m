@@ -39,6 +39,8 @@ static void qpush(int type, int vk, int down, int ch)
     }
 }
 
+static void pointer_event(NSEvent *ev, int down);
+
 /* ---- process ---- */
 @interface RrAppDelegate : NSObject <NSApplicationDelegate>
 @end
@@ -181,21 +183,25 @@ static NSWindow *s_win;
 static RrView *s_view;
 static CAMetalLayer *s_layer;
 static RrWindowDelegate *s_delegate;
+static int s_pointer;                   /* host_window_pointer */
 static id s_awake;                      /* keeps the display on: a pad does not count as activity */
 
 @implementation RrView
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)ev { (void)ev; return YES; }
-/* no pointer over the picture in full screen */
+/* no pointer over the picture in full screen, but where a menu shows it */
 - (void)resetCursorRects
 {
     static NSCursor *blank;
-    if (!host_window_is_fullscreen())
+    if (!host_window_is_fullscreen() || s_pointer)
         return;
     if (!blank)
         blank = [[NSCursor alloc] initWithImage:[[NSImage alloc] initWithSize:NSMakeSize(1, 1)] hotSpot:NSZeroPoint];
     [self addCursorRect:[self bounds] cursor:blank];
 }
+- (void)mouseMoved:(NSEvent *)ev { pointer_event(ev, 0); }
+- (void)mouseDragged:(NSEvent *)ev { pointer_event(ev, 0); }
+- (void)mouseDown:(NSEvent *)ev { pointer_event(ev, 1); }
 - (BOOL)wantsUpdateLayer { return YES; }
 /* the layer's drawable follows the window's pixels, whoever draws into it */
 - (void)setFrameSize:(NSSize)size
@@ -349,6 +355,31 @@ void host_window_fullscreen(int on)
 {
     if (s_win && !on != !host_window_is_fullscreen())
         [s_win toggleFullScreen:nil];
+}
+
+void host_window_pointer(int show)
+{
+    s_pointer = show;
+    if (!s_win)
+        return;
+    if (show)
+        [NSCursor setHiddenUntilMouseMoves:NO];
+    [s_win setAcceptsMouseMovedEvents:show != 0];
+    [s_win invalidateCursorRectsForView:s_view];
+}
+
+static void pointer_event(NSEvent *ev, int down)
+{
+    NSPoint p = [s_view convertPoint:[ev locationInWindow] fromView:nil];
+    NSSize b = [s_view bounds].size;
+    int was = s_qt;
+    if (b.width < 1 || b.height < 1)
+        return;
+    qpush(HOST_EV_MOUSE, 0, down, 0);
+    if (s_qt != was) {
+        s_q[was].x = (float)(p.x / b.width);
+        s_q[was].y = (float)([s_view isFlipped] ? p.y / b.height : 1.0 - p.y / b.height);
+    }
 }
 
 double host_display_hz(void)

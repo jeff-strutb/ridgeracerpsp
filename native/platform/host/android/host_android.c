@@ -450,6 +450,7 @@ int host_window_visible(void)
 
 void  host_window_fullscreen(int on) { (void)on; }
 int   host_window_is_fullscreen(void) { return 1; }
+void host_window_pointer(int show) { (void)show; }
 void *host_window_handle(void)
 {
     void *w;

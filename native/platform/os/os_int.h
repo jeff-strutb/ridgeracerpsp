@@ -25,7 +25,7 @@ extern OsArgs os_args;
 int os_args_parse(int argc, char **argv, int *status);
 
 /* ---- os.c: time, frames, the window's events ---- */
-uint32_t os_input_clock(void);      /* ticks, with those of the controls' page, during which the game stands still */
+uint32_t os_input_clock(void);      /* ticks, with those of the pause menu, during which the game stands still */
 void os_time_init(void);
 void os_events(uint32_t wait_ms);   /* takes what the window has, waiting up to wait_ms */
 int  os_focused(void);
@@ -42,6 +42,9 @@ int  os_view_fullscreen(void);      /* the setting: the window opens so */
 void os_view_update(void);          /* between ticks: rr_view follows the window and the setting */
 void os_view_fov_step(int dir);     /* 1 wider, -1 narrower, 0 the original's */
 float os_view_fov(void);            /* a multiple of the original's */
+int  os_view_fps(void);             /* the setting: pictures a second are shown */
+void os_view_set_fps(int on);
+int  os_fps(void);                  /* pictures shown in the last second (os.c) */
 void os_view_save(void);            /* writes what the player has changed */
 
 /* ---- input.c ---- */
@@ -50,6 +53,8 @@ void os_input_key(int vk, int down);
 void os_input_char(int ch);
 void os_input_focus_lost(void);
 void os_input_frame(void);          /* the state for the tick that begins */
+int  os_input_device(void);         /* used last: 1 a controller, 0 the keyboard, 2 the screen; -1: nothing yet */
+int  os_input_has_pad(void);        /* a controller is connected */
 
 /* ---- touch.c: fingers ---- */
 void os_touch_event(const host_event *e);
@@ -61,7 +66,7 @@ void os_touch_draw(GfxList *l);     /* the wheel, pedals and buttons, over the g
 int  os_touch_screen(void);         /* there is one, or RR_TOUCH stands for it */
 void os_touch_begin(void);          /* touch is what plays until something else is used */
 void os_touch_leave(void);          /* a controller or key was used */
-int  os_touch_controls(void);       /* three fingers asked for the page of the controls */
+int  os_touch_controls(void);       /* three fingers asked for the pause menu */
 void os_touch_keyboard(int on);     /* the phone's own keyboard */
 int  os_touch_typing(void);         /* it is up */
 void os_touch_escape(void);         /* the phone's back, outside the dialogs */
@@ -70,6 +75,8 @@ void os_touch_foot(float *x, float *k, float *y);     /* rr_view_foot, for the p
 float os_touch_points(float n);      /* n points in game pixels */
 void os_touch_hints(GfxList *l, const char *text, float y);     /* os_ui_hints as buttons to tap */
 void os_pad_drive_buttons(uint32_t *gas, uint32_t *brake);      /* os_pad_set_drive_buttons' */
+void os_touch_drive_buttons(uint32_t b[4]);     /* os_touch_set_drive_buttons': nitrous, view, gear up, gear down */
+int  os_touch_in_race(void);        /* the player drives (os_touch_driving), with fingers or without */
 
 /* What the dialogs hear: the buttons that went down this frame, directions again while held. */
 enum { OS_UI_CONFIRM = 1 << 16, OS_UI_CANCEL = 1 << 17 };   /* Enter and Escape */
@@ -79,11 +86,19 @@ int  os_ui_char(void);                  /* the next character typed, 0: none */
 int  os_ui_tap(float *x, float *y);     /* a finger tapped there, and is done with; the game hears no taps meanwhile */
 void os_ui_flush(void);                 /* a dialog opens: what was pressed before is not for it */
 
-/* What is assigned, for the page of the controls: act is 0 .. os_bind_count() - 1. */
-int  os_bind_count(void);
-const char *os_bind_name(int act);      /* as keys.cfg has it */
-void os_bind_label(int act, int is_pad, char *buf, size_t n);   /* "X, Space"; "-": nothing */
-void os_bind_set(int act, int is_pad, int code);    /* a vk or a controller's button, taken from any other; 0: none */
+/* What the player does, which is what keys and buttons are assigned to: while driving, and in the menus. */
+enum {
+    OS_ACT_ACCELERATE, OS_ACT_BRAKE, OS_ACT_STEER_LEFT, OS_ACT_STEER_RIGHT, OS_ACT_NITROUS, OS_ACT_SHIFT_UP,
+    OS_ACT_SHIFT_DOWN, OS_ACT_VIEW, OS_ACT_DISPLAY, OS_ACT_PAUSE,
+    OS_ACT_FOV_NARROW, OS_ACT_FOV_WIDE, OS_ACT_FOV_RESET,       /* the port's own: the field of view, in both */
+    OS_ACT_UP, OS_ACT_DOWN, OS_ACT_LEFT, OS_ACT_RIGHT, OS_ACT_CONFIRM, OS_ACT_BACK, OS_ACT_START, OS_ACT_COLOUR,
+    OS_ACT_TEXT_BACK, OS_ACT_TEXT_ON, OS_ACT_SHUFFLE, OS_ACT_REPEAT,
+    OS_ACTS
+};
+void os_bind_label(int act, int is_pad, char *buf, size_t n);   /* "A  RT", the first two; empty: nothing */
+/* A vk or a controller's button in place of those it had. Where something else has it that counts at the same time, the
+   two change places. 0: it cannot be assigned. */
+int  os_bind_set(int act, int is_pad, int code);
 void os_bind_defaults(void);
 void os_bind_save(void);                /* to keys.cfg */
 int  os_ui_raw_key(void);               /* the key that went down this frame, 0: none */
@@ -93,6 +108,7 @@ int  os_pad_banner(char *buf, size_t n);    /* a controller came or went a momen
 /* ---- dialog.c ---- */
 enum { OS_DLG_FREE, OS_DLG_MSG, OS_DLG_TEXT, OS_DLG_SAVE };
 int  os_dialog_open(void);              /* one is up and hears the pad */
+int  os_dialog_busy(void);              /* one is under way, shown or not: a save by itself too */
 /* the common course of a dialog: kind is one of the above */
 int  os_dialog_begin(int kind, int visible);
 int  os_dialog_status(int kind);
@@ -105,12 +121,15 @@ void os_msg_draw(GfxList *l);
 void os_text_draw(GfxList *l);
 void os_save_draw(GfxList *l);
 
-/* ---- controls.c: the page of the controls, F1 or both sticks pressed in ---- */
-int  os_controls_due(void);             /* asked for this tick */
-int  os_controls_open(void);
-void os_controls_begin(void);
-void os_controls_step(void);            /* a tick of it */
-void os_controls_draw(GfxList *l);
+/* ---- pause.c: the pause menu: Escape, F1, both sticks pressed in, three fingers ---- */
+int  os_menu_due(void);                 /* asked for this tick */
+int  os_menu_open(void);
+void os_menu_begin(void);
+void os_menu_step(void);                /* a tick of it */
+void os_menu_draw(GfxList *l);
+void os_menu_mouse(float x, float y, int click);        /* the pointer, 0 to 1 across the picture and down it */
+int  os_title_shown(void);              /* the game is at its title (os_title_here) */
+void os_title_request(void);            /* it is to go there (os_title_requested) */
 
 /* ---- overlay.c ---- */
 void  os_ui_begin(GfxList *l);          /* the state everything here is drawn with */
@@ -125,6 +144,8 @@ void  os_ui_panel(GfxList *l, float x, float y, float w, float h);
 /* the line at the screen's foot that says what the buttons do; or below a panel that ends there */
 void  os_ui_hints(GfxList *l, const char *text);
 void  os_ui_hints_below(GfxList *l, const char *text, float y);
+/* such a line by itself, from x, y on; returns its width. draw 0: only that */
+float os_ui_hint_line(GfxList *l, float x, float y, float size, const char *text, int draw);
 /* In an upright window dialogs are this much larger, 1 elsewhere: their page is then 480 / that wide, about the same
    middle. os_ui_page draws so from there on, os_ui_on_page brings a tap to the page. */
 float os_ui_page_scale(void);

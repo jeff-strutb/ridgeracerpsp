@@ -415,7 +415,7 @@ void os_ui_panel(GfxList *l, float x, float y, float w, float h)
 
 /* A line of text in which the pad's buttons are shown as what the player presses for them: a name on a small key.
    draw 0: only its width. */
-static float hint_line(GfxList *l, float x, float y, float size, const char *text, int draw)
+float os_ui_hint_line(GfxList *l, float x, float y, float size, const char *text, int draw)
 {
     static const uint32_t bit[6] = { OS_PAD_CROSS, OS_PAD_CIRCLE, OS_PAD_SQUARE, OS_PAD_TRIANGLE, OS_PAD_START,
                                      OS_PAD_SELECT };
@@ -460,7 +460,7 @@ void os_ui_hints_below(GfxList *l, const char *text, float y)
         os_touch_hints(l, text, rr_view()->tall ? 136 + (y + 24 - 136) * k : y + 13);
         return;
     }
-    hint_line(l, 240 - hint_line(l, 0, 0, 13, text, 0) / 2, y + 5, 13, text, 1);
+    os_ui_hint_line(l, 240 - os_ui_hint_line(l, 0, 0, 13, text, 0) / 2, y + 5, 13, text, 1);
 }
 
 void os_ui_hints(GfxList *l, const char *text) { os_ui_hints_below(l, text, 244); }
@@ -511,9 +511,31 @@ void os_ui_begin(GfxList *l)
     gfx_object(l, NULL, 0);              /* it stands still between ticks */
 }
 
+/* The pictures a second, as the race's display writes: at the lower left, above the menus' line of help; between the
+   pedals and the wheel for fingers. */
+static void draw_fps(GfxList *l)
+{
+    const GfxColor core = GFX_RGBA(232, 246, 255, 255), glow = GFX_RGBA(40, 140, 255, 255);
+    const RrView *v = rr_view();
+    int fps = os_fps();
+    char text[24];
+
+    if (!os_view_fps() || !fps)
+        return;
+    snprintf(text, sizeof text, "%d FPS", fps);
+    os_ui_begin(l);
+    gfx_anchor(l, GFX_ANCHOR_CENTRE);
+    if (os_touch_active())
+        os_ui_neon(l, (v->x0 + v->x1) / 2, v->safe_y1 - 40, 11, core, glow, text);
+    else
+        os_ui_neon(l, v->safe_x0 + 34, v->safe_y1 - 40, 11, core, glow, text);
+    gfx_reset_state(l);
+}
+
 void os_overlay_draw(GfxList *l)
 {
     draw_banner(l);
+    draw_fps(l);
     os_touch_draw(l);
     if (!os_dialog_open())
         return;

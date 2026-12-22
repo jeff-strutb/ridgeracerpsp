@@ -54,6 +54,11 @@ void os_frame_resync(void);
    leaves by itself when the game has not ended after three seconds. */
 int  os_quit_requested(void);
 void os_request_quit(void);
+/* The pause menu's way back to the title. The game says each tick whether it is there, and goes there once
+   os_title_requested says 1 (never while a dialog or a save is under way), and then says so with os_title_done. */
+void os_title_here(int yes);
+int  os_title_requested(void);
+void os_title_done(void);
 /* 1 while the game stands still because its window has lost the focus. os_frame_wait does not
    return meanwhile, so the game itself never sees it. */
 int  os_paused(void);

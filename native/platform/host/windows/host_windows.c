@@ -148,6 +148,7 @@ static void key_event(int vk, int down)
 
 /* ---- the window ---- */
 static int s_full;
+static int s_pointer;                   /* host_window_pointer */
 static LONG_PTR s_full_style;
 static WINDOWPLACEMENT s_full_place;
 
@@ -178,6 +179,26 @@ void host_window_fullscreen(int on)
     }
 }
 
+void host_window_pointer(int show)
+{
+    s_pointer = show;
+    if (s_win && s_full)
+        SetCursor(show ? LoadCursorW(NULL, (LPCWSTR)IDC_ARROW) : NULL);
+}
+
+static void pointer_event(LPARAM lp, int down)
+{
+    RECT r;
+    int was = s_qt;
+    if (!GetClientRect(s_win, &r) || r.right < 1 || r.bottom < 1)
+        return;
+    qpush(HOST_EV_MOUSE, 0, down, 0);
+    if (s_qt != was) {
+        s_q[was].x = (float)(short)LOWORD(lp) / (float)r.right;
+        s_q[was].y = (float)(short)HIWORD(lp) / (float)r.bottom;
+    }
+}
+
 static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     int i;
@@ -196,6 +217,12 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     case WM_KEYUP:
     case WM_SYSKEYUP:
         key_event((int)wp, 0);
+        return 0;
+    case WM_MOUSEMOVE:
+        pointer_event(lp, 0);
+        return 0;
+    case WM_LBUTTONDOWN:
+        pointer_event(lp, 1);
         return 0;
     case WM_CHAR:
         if (wp == 8 || wp == 13 || wp == 27 || (wp >= 0x20 && wp != 0x7F && (wp < 0xD800 || wp >= 0xE000)))
@@ -225,7 +252,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     case WM_ERASEBKGND:
         return 1;
     case WM_SETCURSOR:
-        if (LOWORD(lp) == HTCLIENT && s_full) {
+        if (LOWORD(lp) == HTCLIENT && s_full && !s_pointer) {
             SetCursor(NULL);
             return TRUE;
         }

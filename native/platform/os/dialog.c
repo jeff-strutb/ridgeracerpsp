@@ -50,6 +50,7 @@ int os_dialog_shutdown(int kind)
 
 int os_dialog_running(int kind) { return s_kind == kind && s_status == OS_DIALOG_VISIBLE; }
 int os_dialog_open(void) { return s_kind != OS_DLG_FREE && s_visible && s_status < OS_DIALOG_SHUTDOWN; }
+int os_dialog_busy(void) { return s_kind != OS_DLG_FREE; }
 int os_dialog_shown(int kind) { return s_visible && os_dialog_running(kind); }
 
 int os_dialog_lang(int language)

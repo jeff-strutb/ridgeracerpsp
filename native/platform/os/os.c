@@ -38,7 +38,7 @@ static uint64_t s_away;                 /* ns that do not count: paused, the win
 static uint64_t s_virtual;              /* --fast: the time instead of the clock's */
 static uint64_t s_tick_at;              /* when the present tick began */
 static uint32_t s_ticks;
-static uint32_t s_page_ticks;          /* of the controls' page */
+static uint32_t s_page_ticks;          /* of the pause menu */
 static double   s_show, s_due;          /* see above, in ns of now_ns */
 static double   s_refresh = TICK_NS;    /* between two pictures */
 static double   s_hz;                   /* what the host says of the display */
@@ -147,6 +147,9 @@ void os_events(uint32_t wait_ms)
                     os_view_save();     /* the system may end the app without a word */
             }
             break;
+        case HOST_EV_MOUSE:
+            os_menu_mouse(e.x, e.y, e.down);
+            break;
         case HOST_EV_TOUCH:
             os_touch_event(&e);
             break;
@@ -182,6 +185,15 @@ static void pause_here(void)
     s_away += host_ticks_ns() - t0;
 }
 
+/* ---- the way back to the title, which the pause menu offers and the game goes ---- */
+static int s_title = 1, s_to_title;
+
+void os_title_here(int yes) { s_title = yes; }
+int  os_title_shown(void) { return s_title; }
+void os_title_request(void) { s_to_title = 1; }
+void os_title_done(void) { s_to_title = 0; }
+int  os_title_requested(void) { return s_to_title && !os_dialog_busy(); }
+
 /* ---- pictures ---- */
 /* The display's refresh as the host knows it, followed when the window moves to another one. */
 static void read_display(void)
@@ -208,6 +220,29 @@ static void wait_until(double t)
             return;
         if (left > 700000.0)
             host_sleep_ns((uint64_t)(left - 500000.0));
+    }
+}
+
+/* The pictures a second for the counter, of the last half of one. */
+static int s_fps;
+
+int os_fps(void) { return s_fps; }
+
+static void count_fps(double now)
+{
+    static double from;
+    static int n;
+
+    if (now - from > 2e9 || now < from) {       /* the first, or the game stood still */
+        from = now;
+        n = 0;
+        return;
+    }
+    n++;
+    if (now - from >= 5e8) {
+        s_fps = (int)(n * 1e9 / (now - from) + 0.5);
+        from = now;
+        n = 0;
     }
 }
 
@@ -246,6 +281,7 @@ static void show(float alpha)
     double now, lead;
     gfx_present(alpha);
     count_picture((double)now_ns());
+    count_fps((double)now_ns());
     s_show += s_refresh;
     now = (double)now_ns();
     lead = s_show - now;                /* one refresh, when presenting returned with the sync */
@@ -315,14 +351,14 @@ static void pictures(int fresh)
     }
 }
 
-/* The page of the controls, in place of the game, which stands still as it does without the focus. */
-static void controls_here(void)
+/* The pause menu, in place of the game, which stands still as it does without the focus. */
+static void menu_here(void)
 {
     uint64_t t0 = host_ticks_ns();
     aud_suspend(1);
-    os_controls_begin();
-    while (os_controls_open() && !s_quit) {
-        os_controls_draw(gfx_frame());
+    os_menu_begin();
+    while (os_menu_open() && !s_quit) {
+        os_menu_draw(gfx_frame());
         gfx_cut();
         gfx_submit();
         s_page_ticks++;
@@ -334,10 +370,10 @@ static void controls_here(void)
         os_events(0);
         check_quit();
         os_input_frame();
-        os_controls_step();
+        os_menu_step();
         os_view_update();
     }
-    gfx_cut();                          /* the game's next picture has nothing to do with the page */
+    gfx_cut();                          /* the game's next picture has nothing to do with the menu */
     aud_suspend(0);
     if (!os_args.fast)
         s_away += host_ticks_ns() - t0;
@@ -355,6 +391,7 @@ void os_frame_wait(void)
         s_due = s_show;                 /* the game's last frames go by at once */
     } else if (os_args.fast) {
         gfx_present(1.0f);
+        count_fps((double)now_ns());
     } else if (fresh && os_shot_due()) {
         s_due += TICK_NS;
         show(1.0f);
@@ -374,8 +411,8 @@ void os_frame_wait(void)
     aud_pump();
     os_net_poll();
     os_input_frame();
-    if (os_controls_due() && !os_net_busy())
-        controls_here();
+    if (os_menu_due() && !os_net_busy())
+        menu_here();
     os_view_update();
 }
 

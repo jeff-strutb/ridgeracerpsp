@@ -18,6 +18,7 @@
 #include "sound/StreamChannels.h"
 #include "sound/StreamManager.h"
 #include "swg/Swg.h"
+#include "system/BackToTitle.h"
 #include "system/CustomController.h"
 #include "system/DataBase.h"
 #include "system/Dither.h"
@@ -274,6 +275,7 @@ int CMainLoopJob_RunFrame(CMainLoopJob *self, bool first)
         EndCallList();
     }
     CPad_ReadPad(&g_padReader);
+    BackToTitle_Step();
     g_pad[0].base.vt->Update(&g_pad[0].base);
     if (!self->catchUp)
         StepMovie();

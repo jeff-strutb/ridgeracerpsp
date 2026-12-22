@@ -18,10 +18,11 @@ static void usage(FILE *f)
                "  --fast                do not wait: every frame counts as one sixtieth (RR_FAST=1)\n"
                "  --headless            no window and no sound (RR_HEADLESS=1)\n"
                "  --nopause             play on when the window loses the focus (RR_NOPAUSE=1)\n"
-               "In the game: F1, or both sticks pressed in, opens the page of the controls.\n"
+               "In the game: Escape, F1 or both sticks pressed in open the pause menu, where the controls are.\n"
                "Also: RR_SAVEDIR, RR_LANG (en, fr, es, de, it), RR_NICKNAME, RR_VSYNC=0, RR_NETPORT,\n"
                "      RR_NETLAG=\"60 10 2\" (a slow network: milliseconds, how much they vary, percent lost),\n"
-               "      RR_PRESS=\"120:START 300-420:CROSS+RIGHT\" (buttons at those frames), RR_WAV=FILE (the sound,\n"
+               "      RR_PRESS=\"120:START 300-420:CROSS+RIGHT\" (buttons at those frames; also MENU,\n"
+               "      KEY.Space, PAD.LB, MOUSE@0.5,0.5), RR_WAV=FILE (the sound,\n"
                "      in place of the speakers), RR_STATS=1 (how evenly the pictures came).\n");
 }
 

@@ -139,9 +139,15 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 
 - The controller used last plays; any other takes over once the first is let go. One that comes or goes is named on
   the screen for three seconds.
-- F1, or both sticks pressed in, opens the page of the controls over anything (`platform/os/controls.c`). The game
-  stands still behind it; in a network game it does not open. A key or button belongs to one action only. The page
-  has keys of its own, so no assignment can lock the player out. It writes `keys.cfg`.
+- Escape, F1, both sticks pressed in or three fingers open the pause menu over anything (`platform/os/pause.c`). The
+  game and its sound stand still behind it; in a network game it does not open. START in a race is still the game's own
+  pause. Behind the menu is the game's last picture, made small and blurred once, when it opens.
+- What is assigned is what the player does (`OS_ACT_*`): some while driving, some in the menus, the field of view in
+  both. A key or button does one thing at a time; given to another, the two change places. The menu has keys of its own,
+  so no assignment can lock the player out. Each change is written to `keys.cfg` at once.
+- A phone offers controls to change only while a controller is connected; until then the menu has the field of view.
+- "Quit to title" ends whatever runs, by what each part has for that itself (`src/system/BackToTitle.c`), and begins the
+  game again without its logos. It waits for a save, a dialog or loading to finish.
 - The game's texts name what the player really presses: the key, or what is printed on the controller's button when
   a controller was used last (`system/PromptText.c`). The texts in the data are not changed.
 - The game steers by the stick from a quarter to about four fifths of its way, for the PSP's loose nub. The

@@ -267,6 +267,31 @@ int host_linux_vk_surface(void *window, void *instance, void *surface)
     return 1;
 }
 
+static int s_pointer;                   /* host_window_pointer */
+
+void host_window_pointer(int show)
+{
+    s_pointer = show;
+    if (!s_win)
+        return;
+    if (show || !host_window_is_fullscreen())
+        SDL_ShowCursor();
+    else
+        SDL_HideCursor();
+}
+
+static void pointer_event(float x, float y, int down)
+{
+    int w = 0, h = 0, was = s_qt;
+    if (!s_win || !SDL_GetWindowSize(s_win, &w, &h) || w < 1 || h < 1)
+        return;
+    qpush(HOST_EV_MOUSE, 0, down, 0);
+    if (s_qt != was) {
+        s_q[was].x = x / (float)w;
+        s_q[was].y = y / (float)h;
+    }
+}
+
 static void translate(const SDL_Event *ev)
 {
     int i;
@@ -298,8 +323,16 @@ static void translate(const SDL_Event *ev)
                 qpush(HOST_EV_CHAR, 0, 1, (int)c);
         break;
     }
+    case SDL_EVENT_MOUSE_MOTION:
+        pointer_event(ev->motion.x, ev->motion.y, 0);
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (ev->button.button == SDL_BUTTON_LEFT)
+            pointer_event(ev->button.x, ev->button.y, 1);
+        break;
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
-        SDL_HideCursor();
+        if (!s_pointer)
+            SDL_HideCursor();
         break;
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         SDL_ShowCursor();

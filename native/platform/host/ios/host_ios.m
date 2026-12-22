@@ -148,6 +148,7 @@ int host_window_open(int width, int height, int fullscreen, const char *title)
 void host_window_close(void) {}
 void host_window_fullscreen(int on) { (void)on; }       /* the system gives the app its place */
 int host_window_is_fullscreen(void) { return 1; }
+void host_window_pointer(int show) { (void)show; }
 double host_display_hz(void) { return (double)atomic_load(&s_hz); }
 void *host_window_handle(void) { return (__bridge void *)s_layer; }
 
