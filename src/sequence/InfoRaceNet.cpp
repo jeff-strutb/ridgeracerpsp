@@ -327,7 +327,7 @@ struct InfoSetup {
     int m40;
     int recordTime;
     int recordLapTime;
-    int countdownSeconds;          /* seconds of countdown */
+    int replayLength;          /* the opening's length in frames, before the clock's zero */
     int m56[9];
     int mirrored;          /* the course is mirrored */
 };
@@ -575,7 +575,7 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
     ri->timeLeft = 10800000;
     ri->laps = s->laps;
     ri->clockBase = 0;
-    ri->clock = ri->clockBase - s->countdownSeconds * 50 - 3000;
+    ri->clock = ri->clockBase - s->replayLength * 50 - 3000;
     ri->cars = s->cars->myCarCount + s->cars->otherCarCount;
     ri->timeTrial = 0;
     ri->qualifyPlace = 0;

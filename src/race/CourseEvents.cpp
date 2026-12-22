@@ -16,21 +16,21 @@ struct EventHeader {
     int sections;       /* offset of the section table */
     int nSections;
     int firstRefsOffset;
-    int m28;
+    int unread28;
     int boxedRefsOffset;
-    int m36;
+    int unread36;
     int orderOffset;
-    int m44;
-    int m48;
+    int unread44;
+    int unread48;
     int names;          /* offset of the object names */
     int groups;         /* offset of the group records */
     int nGroups;
     int innerRefsOffset;
-    int m68;
+    int unread68;
     float cellW;
     float cellD;
-    int m80;
-    int m84;
+    int unread80;
+    int unread84;
     int originX;
     int originZ;
 };
@@ -39,19 +39,19 @@ struct EventHeader {
    the flag that marks it loaded. */
 struct EventObject {
     char *name;
-    int m4[3];
+    int p4[3];
     void *data;
-    int m20;
+    int nBoxes;
     char *boxes;
-    int m28[7];
+    int p28[7];
     int loaded;
-    int m60;
+    int radius;
 };
 
 /* One cell entry: the two grid coordinates it covers. */
 struct EventEntry {
-    int m0;
-    int m4;
+    int unread0;
+    int unread4;
     int x;
     int z;
 };
@@ -61,7 +61,7 @@ struct EventSection {
     int start;
     int first;
     int count;
-    int m12;
+    int unread12;
 };
 
 /* A group: four offsets fixed up into pointers, the last a list of further offsets. */
@@ -100,7 +100,7 @@ public:
     EventSection *sections;
     char *names;
     EventGroup *groups;
-    int m40;
+    int unread40;
     int reverseLength;
 };
 

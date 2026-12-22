@@ -1907,7 +1907,7 @@ struct menu03MainMenu {
     char pad1871[3652 - 1871];
     int nameSlot; /* +3652 */
     char pad3656[7236 - 3656];
-    int tune; /* +7236 */
+    int musicMode; /* +7236 */
     char pad7240[7508 - 7240];
     int keyboardResult;         /* +7508 */
     unsigned char keyboardOpen; /* +7512 */
@@ -1973,17 +1973,17 @@ int MainMenuStepKeyboard(menu03MainMenu *self)
     MenuBgmStepReserved(g_menuBgm);
     if (tune == 2)
         self->tunePart = 1;
-    if (self->tune != tune) {
-        if (self->tune != -1)
+    if (self->musicMode != tune) {
+        if (self->musicMode != -1)
             MenuBgmChange(g_menuBgm, tune, self->tunePart);
-        self->tune = tune;
+        self->musicMode = tune;
         if (tune == 6)
             g_wirelessMenuTuneOn = 1;
         else
             g_wirelessMenuTuneOn = 0;
     }
     if (self->tunePart != self->playingPart) {
-        MenuBgmChange(g_menuBgm, self->tune, self->tunePart);
+        MenuBgmChange(g_menuBgm, self->musicMode, self->tunePart);
         self->playingPart = self->tunePart;
     }
     return 0;
@@ -2989,7 +2989,7 @@ struct Menu01State {
     char pad6625[6732 - 6625];
     unsigned char minQualifyCP[3];
     char pad6735[7244 - 6735];
-    int musicTrack;
+    int disc;
     char pad7248[7252 - 7248];
     Menu01PrizeList distancePrizes;
     char pad7296[7304 - 7296];
@@ -3266,7 +3266,7 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
             return 1;
         return 0;
     case 85:
-        return OWNER->musicTrack;
+        return OWNER->disc;
     case 86:
         return OWNER->gameCompleted;
     case 87: /* there are more new cars to show */
@@ -3439,7 +3439,7 @@ struct Menu01Choices {
     int screenGroup;
     int musicMode;
     char pad7240[7244 - 7240];
-    int musicTrack;
+    int disc;
     int trackOnDisc;
     char pad7252[7496 - 7252];
     int *rowCar;
@@ -3503,7 +3503,7 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
     case 15:
         if (value == 0)
             value = 1;
-        OWNER->musicTrack = value;
+        OWNER->disc = value;
         break;
     case 61:
         OWNER->options.volume1 = value;
@@ -3792,7 +3792,7 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
         break;
     case 125: {
         Menu01Choices *menu = OWNER;
-        menu->bgmMenuNo = MusicTrackNumber(menu->music, menu->musicTrack);
+        menu->bgmMenuNo = MusicTrackNumber(menu->music, menu->disc);
         break;
     }
     case 126:
@@ -4019,9 +4019,9 @@ struct Menu02Owner {
     unsigned char minQualifyCP[3];
     char pad6735[1];
     char music[7236 - 6736];
-    int screenGroup;
+    int musicMode;
     char pad7240[7244 - 7240];
-    int musicTrack;
+    int disc;
     int trackOnDisc;
     Menu02PrizeList distancePrizes;
     char pad7296[7308 - 7296];
@@ -4086,7 +4086,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             SELECT_LINE_TEXT
             break;
         case 103003012:
-            if (OWNER->screenGroup == 6) {
+            if (OWNER->musicMode == 6) {
                 if ((OWNER->shownCar - 1) % 9 >= 3 || OWNER->shownCar == 57) {
                     if (!OWNER->carUnlocked[OWNER->shownCar])
                         return 1;
@@ -4098,7 +4098,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             SELECT_LINE_TEXT
             break;
         case 103004007:
-            t = OWNER->musicTrack + 117005000;
+            t = OWNER->disc + 117005000;
             if (t == 117005006)
                 t = 117005008;
             else if (t == 117005007)
@@ -4106,7 +4106,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             SELECT_LINE_TEXT
             break;
         case 103004008:
-            t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->trackOnDisc, 2);
+            t = MusicTrackTextId(OWNER->music, OWNER->disc, OWNER->trackOnDisc, 2);
             SELECT_LINE_TEXT
             break;
         case 104010011:
@@ -4239,13 +4239,13 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     case 6024001:
         return 0;
     case 3004005:
-        t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->trackOnDisc, 1);
+        t = MusicTrackTextId(OWNER->music, OWNER->disc, OWNER->trackOnDisc, 1);
         if (t == 0)
             return 1;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3004006:
-        t = OWNER->musicTrack + 17002000;
+        t = OWNER->disc + 17002000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 3005008:
@@ -4272,7 +4272,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     case 4003011:
         return 1;
     case 4008004:
-        t = OWNER->musicTrack + 17001000;
+        t = OWNER->disc + 17001000;
         SwgSetTextRef(h, 0, t);
         return 0;
     case 4010009:
@@ -4582,7 +4582,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgDrawTextScaled(h, (int)fx, (int)fy, 1.0f, 1.0f, f2, f3, f4, f5, 6061002, 480, OWNER->textures);
         return 1;
     case 17008001 ... 17008006:
-        t = OWNER->musicTrack;
+        t = OWNER->disc;
         t = n + t * 6 - 4999;
         SwgSetTextRef(h, 0, t);
         return 0;
@@ -4829,7 +4829,7 @@ struct menu03Menu {
     char pad6384[7228 - 6384];
     int screen; /* +7228 */
     int screenGroup;
-    int tune; /* +7236 */
+    int musicMode; /* +7236 */
     char pad7240[7513 - 7240];
     unsigned char sceneShown; /* +7513 */
     char pad7514[7532 - 7514];
@@ -4873,7 +4873,7 @@ void MainMenuDrawScene(menu03Layer *self, int mode)
             self->owner->unlocked[0] = -1;
             self->owner->viewerDone = true;
             self->owner->viewer = 0;
-            _Z14StartMenuMusicPvii(g_menuBgm, self->owner->tune, self->owner->tunePart);
+            _Z14StartMenuMusicPvii(g_menuBgm, self->owner->musicMode, self->owner->tunePart);
             return;
         }
         if (self->owner->viewerFrame >= 0.0f) {
@@ -4977,7 +4977,7 @@ void MainMenuDrawScene(menu03Layer *self, int mode)
     if (!self->owner->sceneShown)
         return;
     if (mode == 1) {
-        if (self->owner->screen != 555 && self->owner->tune == 3 && !self->owner->musicChanged) {
+        if (self->owner->screen != 555 && self->owner->musicMode == 3 && !self->owner->musicChanged) {
             menu03Menu *menu = self->owner;
             menu->tunePart = 2;
             menu->musicChanged = 1;

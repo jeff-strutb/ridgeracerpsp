@@ -11,7 +11,7 @@ void SaveVfpuMatrices(void *);
 void RestoreVfpuMatrices(const void *);
 
 extern "C" {
-int ErrorPrint(const char *fmt, ...);
+extern "C" int puts(const char *s);
 void DebugPrint(void *buf, int size, int x, int y, int color, const char *fmt, ...);
 }
 
@@ -231,7 +231,7 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
         SrcVert *v;
 
         if ((base & 0xff000000) == 0x12000000) {
-            ErrorPrint("Vetex Format Error!!");
+            puts("Vetex Format Error!!");
             base = *src;
         }
         src++;
@@ -415,7 +415,7 @@ extern "C" Vec4 *LightAtPoint(MapLight *l, Vec4 *out, Vec4 *pos, int max)
         int clamped;
 
         if (det == 0) {
-            ErrorPrint("Error!! Shadow Polygon det = 0");
+            puts("Error!! Shadow Polygon det = 0");
             return White(out);
         }
         clamped = 0;

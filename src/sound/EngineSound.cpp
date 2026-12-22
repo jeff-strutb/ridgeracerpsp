@@ -216,8 +216,8 @@ struct EngCar {
     char m160[32];
     float speed;
     char m196[1548];
+    float gas;
     float brake;
-    float throttle;
     int gear;
     float rpm;
     char m1760[4];
@@ -271,9 +271,9 @@ public:
     int id;
     int flags;              /* the car's: 1 the player's car */
     unsigned int view;
-    int brakeHist[8];
+    int gasHist[8];
+    int gasLevel;
     int brakeLevel;
-    int throttleLevel;
     int gear;
     int revHist[4];
     int revIndex;
@@ -304,7 +304,7 @@ public:
     short m198;
     Slot slot[2][16];
     int lastGear;
-    int lastBrakeLevel;
+    int lastGasLevel;
     int lastView;
     char m1876[12];
     Pos4 last;
@@ -586,26 +586,26 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
         r = 1.0f;
         break;
     case 1:
-        if (brakeLevel <= s->from)
+        if (gasLevel <= s->from)
             r = 0;
-        else if (brakeLevel < s->to)
-            r = (float)(brakeLevel - s->from) / (float)(s->to - s->from);
+        else if (gasLevel < s->to)
+            r = (float)(gasLevel - s->from) / (float)(s->to - s->from);
         else
             r = 1.0f;
         break;
     case 2:
-        if (brakeLevel <= s->from)
+        if (gasLevel <= s->from)
             r = 1.0f;
-        else if (brakeLevel < s->to)
-            r = 1.0f - (float)(brakeLevel - s->from) / (float)(s->to - s->from);
+        else if (gasLevel < s->to)
+            r = 1.0f - (float)(gasLevel - s->from) / (float)(s->to - s->from);
         else
             r = 0;
         break;
     case 3:
-        if (throttleLevel <= s->from)
+        if (brakeLevel <= s->from)
             r = 0;
-        else if (throttleLevel < s->to)
-            r = (float)(throttleLevel - s->from) / (float)(s->to - s->from);
+        else if (brakeLevel < s->to)
+            r = (float)(brakeLevel - s->from) / (float)(s->to - s->from);
         else
             r = 1.0f;
         break;
@@ -651,7 +651,7 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
     default:
         switch (kind) {
         case 19:
-            if ((s->from >= brakeLevel && s->from < lastBrakeLevel) || ended == 0)
+            if ((s->from >= gasLevel && s->from < lastGasLevel) || ended == 0)
                 r = 1.0f;
             break;
         case 20:
@@ -829,7 +829,7 @@ void CEngineSound::StepRow(int row, int add, int start)
         }
     }
     if (row == 0) {
-        lastBrakeLevel = brakeLevel;
+        lastGasLevel = gasLevel;
         lastGear = gear;
         *(Vec4 *)&last = *(Vec4 *)&pos;
     }
@@ -872,8 +872,8 @@ void CEngineSound::Setup(int c)
     }
     Run();
     flags = car->flags;
+    gasLevel = 0;
     brakeLevel = 0;
-    throttleLevel = 0;
     gear = 0;
     revIndex = 0;
     speedIndex = 0;
@@ -899,7 +899,7 @@ void CEngineSound::Setup(int c)
     wallSide = 0;
     surface[0] = surface[1] = 0;
     lastGear = 0;
-    lastBrakeLevel = 0;
+    lastGasLevel = 0;
     *(Vec4 *)&last = *(Vec4 *)&pos;
     wallVolume = 0;
     boostBlowLevel = 0;
@@ -943,16 +943,16 @@ void CEngineSound::Step(int start)
         for (k = 3; k > 0; k--)
             revHist[k] = revHist[k - 1];
         for (k = 7; k > 0; k--) {
-            brakeHist[k] = brakeHist[k - 1];
-            sum += brakeHist[k];
+            gasHist[k] = gasHist[k - 1];
+            sum += gasHist[k];
         }
         revHist[0] = (int)(car->rpm * revScale);
-        brakeHist[0] = (int)(car->brake * 127.0f);
+        gasHist[0] = (int)(car->gas * 127.0f);
         int revs = (revHist[0] + revHist[1] + revHist[2] + revHist[3]) / 4;
 
         revIndex = revs / 10;
-        brakeLevel = ClampLevel((brakeHist[0] + sum + brakeLevel * 8 + 10) / 16);
-        throttleLevel = ClampLevel((int)(car->throttle * 127.0f));
+        gasLevel = ClampLevel((gasHist[0] + sum + gasLevel * 8 + 10) / 16);
+        brakeLevel = ClampLevel((int)(car->brake * 127.0f));
         gear = car->gear;
         speedIndex = (int)(car->speed * 0.216f);
         wallIndex = (int)car->coursePos / 2;
@@ -1004,7 +1004,7 @@ void CEngineSound::Step(int start)
                 left = 481 - left;
                 if (left < 0)
                     left = 0;
-                brakeLevel = ClampLevel(g->idling[idling][left / 3].level);
+                gasLevel = ClampLevel(g->idling[idling][left / 3].level);
                 revIndex = (int)((float)((g->idling[idling][left / 3].revs * (3 - left % 3)
                                           + g->idling[idling][left / 3 + 1].revs * (left % 3)) * 100)
                                  / 3.0f * revScale) / 10;

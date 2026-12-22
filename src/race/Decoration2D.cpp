@@ -19,14 +19,14 @@ static inline float VSin(float a)
 
 /* The race in progress (null outside a race): its clock in milliseconds at +48. */
 struct RaceInfo {
-    char m0[48];
+    char p0[48];
     int clock;
 };
 extern RaceInfo *g_raceInfo;
 
 /* The race the piece belongs to: its clock in frames at +136. */
 struct Race {
-    char m0[136];
+    char p0[136];
     int clock;
 };
 /* The race's overlay list (src/race/Race2DParts.cpp), which is the same object. */

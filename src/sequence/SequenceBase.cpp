@@ -267,7 +267,7 @@ public:
     int Sent(int bit) { return sent & bit; }
     static CSequenceBase *CreateSequence(unsigned int kind);
 
-    char *courseRecord;
+    char *sequenceRow;
     int m8;
     int sequenceNumber;
     int seed;
@@ -366,10 +366,10 @@ void CSequenceBase::Initialize(SeqArgs *a)
 {
     char *name = a->course;
     if (name)
-        courseRecord = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
+        sequenceRow = _ZN2DB9CDataBase6LookupEPKciPij(&g_raceDataBase, name, 0, g_raceDataBase.index, g_raceDataBase.count);
     else
-        courseRecord = 0;
-    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", courseRecord, 0, 0);
+        sequenceRow = 0;
+    char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", sequenceRow, 0, 0);
     memcpy(g_cellCopy, f, s_cellSize[1]);
     sequenceNumber = g_cellCopy[0];
     seed = a->seed;

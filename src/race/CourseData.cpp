@@ -15,7 +15,7 @@ struct Pair {
 /* A data package or scene player: its entries are found by name. */
 struct CPackage {
     void *FindFile(const char *name);
-    int m0[70];
+    int p0[70];
 };
 
 /* The sequence manager, as far as its settings and scene players are concerned. */
@@ -29,9 +29,9 @@ extern CSequence g_sequence;
 /* A stream's settings, found by name. */
 struct FileEntry {
     const char *name;
-    int m4[2];
+    int p4[2];
     int arg;
-    int m16[2];
+    int p16[2];
 };
 extern FileEntry g_fileTable[];
 extern "C" int FindFileIndex(const char *name, const char *package);
@@ -50,7 +50,7 @@ struct MapMgr {
                   void *runOffPoly, void *roadPoly, void *wallHit, void *lightPoint,
                   void *shadePoly, int reverse);
     CourseAreas *Areas() { return &areas; }
-    char m0[12240];
+    char p0[12240];
     CourseAreas areas;
 };
 extern MapMgr g_mapManager;
@@ -58,7 +58,7 @@ extern MapMgr g_mapManager;
 /* The wall hit data. */
 struct WallHit {
     void Load(void *data);
-    int m0[8];
+    int p0[8];
     int count;
     int slot[128];
 };
@@ -82,8 +82,8 @@ public:
     int offset;
     int colName;
     int rowName;
-    int m28;
-    int m32;
+    int unread28;
+    int unread32;
     int table;
 };
 }

@@ -15,7 +15,7 @@ struct CInfo;
 
 /* A glyph record as Regist reads it: its place in the font texture and its size. */
 struct GlyphRec {
-    unsigned short m0;
+    unsigned short unread0;
     unsigned short u;
     unsigned short v;
     unsigned short width;
@@ -38,18 +38,18 @@ struct Matrix {
 
 /* The camera as Render reads it: its view rotation and projection. */
 struct CameraView {
-    char m0[288];
+    char p0[288];
     Matrix view;
-    char m160[64];
+    char p352[64];
     Matrix proj;
 };
 
 /* The part of the screen object used here (0x017970): an enable flag and the font texture
    file per language. */
 struct ScreenInfo {
-    int m0;
+    int unread0;
     int on;
-    char m8[36];
+    char p8[36];
     int font[1];
 };
 

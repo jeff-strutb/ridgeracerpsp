@@ -2090,13 +2090,13 @@ void SwgMemoryClearCommands(char *p)
    entry: a0 = object, a1 = index; exit: v0 = element or 0 */
 struct SwgE44 { char b[44]; };
 struct SwgVec44 {
-    int m0;
+    int alloc;
     SwgE44 *first;
     SwgE44 *last;
     int size() { return last - first; }
 };
 struct SwgHold44 {
-    int m0, m4, m8;
+    int vtable, w4, w8;
     SwgVec44 v;
 };
 extern "C" SwgE44 *SwgMemoryGetButtonController(SwgHold44 *p, int idx)
@@ -2667,12 +2667,12 @@ namespace swgE {
 typedef int (*vfn_t)(void *);
 typedef double (*dfn_t)(void *);
 
-/* Link node of the sibling list (the m0 word is the list head at *a1). */
+/* Node of the library's red-black tree. */
 struct Lnk {
-    Lnk *m0;
-    Lnk *m4;
-    Lnk *m8;
-    Lnk *m12;
+    Lnk *color;
+    Lnk *parent;
+    Lnk *left;
+    Lnk *right;
 };
 
 struct Tmp16 {
@@ -3615,49 +3615,49 @@ void ASIntegerModulo(void *o, void *a)
 }
 
 /* @implements 0x064cfc us RbTreeRotateLeft
-   WHAT IT DOES: Moves the sibling node at +12 of this node into the position of this node in the list whose head is at *a1, and relinks its child. */
+   WHAT IT DOES: Moves the right child (+12) of this node into its place in the tree whose root is at *a1; its left subtree becomes this node's right one. */
 void RbTreeRotateLeft(Lnk *self, Lnk **head)
 {
-    Lnk *n = self->m12;
-    Lnk *c = n->m8;
-    self->m12 = c;
+    Lnk *n = self->right;
+    Lnk *c = n->left;
+    self->right = c;
     if (c)
-        c->m4 = self;
-    n->m4 = self->m4;
+        c->parent = self;
+    n->parent = self->parent;
     if (self == *head) {
         *head = n;
     } else {
-        Lnk *p = self->m4;
-        if (self == p->m8)
-            p->m8 = n;
+        Lnk *p = self->parent;
+        if (self == p->left)
+            p->left = n;
         else
-            p->m12 = n;
+            p->right = n;
     }
-    n->m8 = self;
-    self->m4 = n;
+    n->left = self;
+    self->parent = n;
 }
 
 /* @implements 0x064d44 us RbTreeRotateRight
-   WHAT IT DOES: Mirror of RbTreeRotateLeft: moves the node at +8 of this node into its position in the list whose head is at *a1. */
+   WHAT IT DOES: Mirror of RbTreeRotateLeft: moves the left child (+8) of this node into its place in the tree whose root is at *a1. */
 void RbTreeRotateRight(Lnk *self, Lnk **head)
 {
-    Lnk *n = self->m8;
-    Lnk *c = n->m12;
-    self->m8 = c;
+    Lnk *n = self->left;
+    Lnk *c = n->right;
+    self->left = c;
     if (c)
-        c->m4 = self;
-    n->m4 = self->m4;
+        c->parent = self;
+    n->parent = self->parent;
     if (self == *head) {
         *head = n;
     } else {
-        Lnk *p = self->m4;
-        if (self == p->m12)
-            p->m12 = n;
+        Lnk *p = self->parent;
+        if (self == p->right)
+            p->right = n;
         else
-            p->m8 = n;
+            p->left = n;
     }
-    n->m12 = self;
-    self->m4 = n;
+    n->right = self;
+    self->parent = n;
 }
 
 /* @implements 0x0633a0 us ASBooleanLessThan
@@ -9278,7 +9278,7 @@ struct Lst2 { int pad; Node1 *head; int size;
   } }
  ~Lst2(){ Node1 *h = head; SwgHeapFree(h);} };
 struct M32 { int w[4]; ~M32() { SwgClipVectorDestruct(this); } };
-struct Tr2 : BaseT { int pad2[2]; M32 m32; Lst2 m; ~Tr2() { vt = ASMovieClipVtable; m.clear(); } };
+struct Tr2 : BaseT { int pad2[2]; M32 clips; Lst2 m; ~Tr2() { vt = ASMovieClipVtable; m.clear(); } };
 extern "C" {
 /* @implements 0x06646c us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE10KeyHandlerD1Ev
    WHAT IT DOES: destructor of a tree container: empties the tree and frees its header node. */
@@ -10142,20 +10142,20 @@ void SwgMovieSendPad(swg3a::Swg03Player *self) {
 void AnCSwgRendererDrawSprite(char *s2, char *s3, char *s1) {
     char *a1 = *(char **)(s2 + 4);
     char *rec = *(char **)(a1 + 40) + *(int *)(s3 + 12) * 12;
-    float m0 = *(float *)(s1 + 0), m1 = *(float *)(s1 + 4);
-    float m4 = *(float *)(s1 + 16), m5 = *(float *)(s1 + 20);
+    float xx = *(float *)(s1 + 0), xy = *(float *)(s1 + 4);
+    float yx = *(float *)(s1 + 16), yy = *(float *)(s1 + 20);
     float tx = *(float *)(s1 + 48), ty = *(float *)(s1 + 52);
     int w = *(short *)(rec + 4), h = *(short *)(rec + 6);
     float fw = (float)w, fh = (float)h;
     int X[4], Y[4], U[4], V[4];
     X[0] = (int)tx;
     Y[0] = (int)ty;
-    X[1] = (int)(fw * m0 + tx);
-    Y[1] = (int)(fw * m1 + ty);
-    X[2] = (int)(fw * m0 + fh * m4 + tx);
-    Y[2] = (int)(fw * m1 + fh * m5 + ty);
-    X[3] = (int)(fh * m4 + tx);
-    Y[3] = (int)(fh * m5 + ty);
+    X[1] = (int)(fw * xx + tx);
+    Y[1] = (int)(fw * xy + ty);
+    X[2] = (int)(fw * xx + fh * yx + tx);
+    Y[2] = (int)(fw * xy + fh * yy + ty);
+    X[3] = (int)(fh * yx + tx);
+    Y[3] = (int)(fh * yy + ty);
     U[0] = 0; V[0] = 0; U[1] = w; V[1] = 0; U[2] = w; V[2] = h; U[3] = 0; V[3] = h;
     int pal = ((signed char *)rec)[8];
     int *tab = *(int **)(a1 + 240);
@@ -11017,7 +11017,7 @@ struct Obj { void **vt; int x, y; };
 struct KObj { void **vt; };
 struct Er { char *p; Er() {} Er(const Er &o) { p = o.p; } };
 Er MovieCommandListErase(char *self, Itn it);
-class VK { public: virtual void m0(); virtual void m1(); virtual void m2(); virtual void m3(void *); };
+class VK { public: virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(void *); };
 class VE { public: virtual void d0(); };
 /* @implements 0x061458 us MovieCommandListRemoveFor
    WHAT IT DOES: list<Object *>::remove_if with a predicate that destroys: every object of the list that belongs to the given owner is destroyed, given back to the memory object and taken off the list.
@@ -11615,13 +11615,13 @@ struct MapF { int a; int *hdr; int cnt;
 struct CtxBase { char *vt; ~CtxBase() { vt = SwgASContextBaseVtable; } };
 struct Ctx : CtxBase {
     int pad4;
-    MapF m8;
+    MapF names;
     char pad20[244];
     RefD r264, r272, r280, r288;
     RefD ra[4];
     VecD3 v328;
     VecD2 v340;
-    MapE16 m348;
+    MapE16 clips;
     VecD2 v364;
     RefD r372, r380;
     ~Ctx() { vt = ASContextVtable; }
@@ -15705,13 +15705,13 @@ struct Str064454 {
     Str064454(const char *s, EmptyAlloc064454 &a) { SwgStringFromChars(this, s, &a); }
     Str064454(const Str064454 &o) { SwgStringCopy(this, (void *)&o); }
 };
-struct Owner064454 { int m0, m4; };
+struct Owner064454 { int vtable, movie; };
 struct Item064454 {
-    int m0, m4;
+    int vtable, tag;
     unsigned char flag;
     Owner064454 *owner;
     int idx;
-    int m20;
+    int names;
     Str064454 *shared;
     Str064454 inl;
 };
@@ -15729,7 +15729,7 @@ Str064454 ASStringToString(Item064454 *o) {
         return Str064454(*o->shared);
     }
     EmptyAlloc064454 a;
-    return Str064454(MovieGetString((void *)o->owner->m4, 7, idx), a);
+    return Str064454(MovieGetString((void *)o->owner->movie, 7, idx), a);
 }
 
 extern char kSwgStringTerminal[];
@@ -18854,7 +18854,7 @@ void AnCSwgRenderer2DrawSprite(QuadList *self, SpriteItem *item, float *m) {
     SpriteMovie *movie = self->movie;
     SpriteSize *sprite = &movie->sprites[item->index];
     int *textures = movie->textures;
-    float m0 = m[0], m1 = m[1], m4 = m[4], m5 = m[5];
+    float xx = m[0], xy = m[1], yx = m[4], yy = m[5];
     float tx = m[12], ty = m[13];
     int width = sprite->width, height = sprite->height;
     float fw = (float)width, fh = (float)height;
@@ -18863,12 +18863,12 @@ void AnCSwgRenderer2DrawSprite(QuadList *self, SpriteItem *item, float *m) {
     float colour[4];
     x[0] = tx;
     y[0] = ty;
-    x[1] = fw * m0 + tx;
-    y[1] = fw * m1 + ty;
-    x[2] = fw * m0 + fh * m4 + tx;
-    y[2] = fw * m1 + fh * m5 + ty;
-    x[3] = fh * m4 + tx;
-    y[3] = fh * m5 + ty;
+    x[1] = fw * xx + tx;
+    y[1] = fw * xy + ty;
+    x[2] = fw * xx + fh * yx + tx;
+    y[2] = fw * xy + fh * yy + ty;
+    x[3] = fh * yx + tx;
+    y[3] = fh * yy + ty;
     u[0] = 0; v[0] = 0; u[1] = width; v[1] = 0; u[2] = width; v[2] = height; u[3] = 0; v[3] = height;
     colour[0] = m[16]; colour[1] = m[17]; colour[2] = m[18]; colour[3] = m[19];
 #define QUAD self->quads[self->count]

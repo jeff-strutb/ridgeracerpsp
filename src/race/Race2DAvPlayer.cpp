@@ -20,7 +20,7 @@ class COwner;
 struct CMovie {
     CMovie() { MovieConstruct(this); }
     ~CMovie() { MovieDestruct(this); }
-    char m0[56];
+    char p0[56];
 };
 
 /* The list of 2D pieces that shows the movie's subtitles (Race2DParts.cpp). */
@@ -34,10 +34,10 @@ struct C2DList {
     int FreePieces();
     int StepPieces();
     void DrawPieces();
-    char m0[128];
+    char p0[128];
     int count;
     int owner;
-    char m136[20];
+    char p136[20];
 };
 
 class CFadeMask {
@@ -81,7 +81,7 @@ public:
     virtual int End();
     virtual int Step();
     virtual void Draw();
-    int m1596;
+    int unread1596;
 };
 
 }

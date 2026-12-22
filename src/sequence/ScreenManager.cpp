@@ -217,14 +217,14 @@ struct OptionMenuData : MenuData {
     int gamesWon;
     bool autoSave;
     bool titleMenuFlag;
-    bool m30;
+    bool saved15712;
     char playerName[8];
-    char m39[18];
-    char m57[18];
+    char playerText1[18];
+    char playerText2[18];
     bool useMiles;
     int padLayout;
-    int m80;
-    int m84[60];
+    int query11Answer;
+    int bodyColour[60];
 };
 struct MusicPlayerData : MenuData {
     MusicPlayerData() { _ZN6Select16CMusicPlayerDataC1Ev(this); }
@@ -242,8 +242,8 @@ struct PauseMenuData : MenuData {
     PauseMenuData() { _ZN6Select14CPauseMenuDataC1Ev(this); }
     ~PauseMenuData() { _ZN6Select14CPauseMenuDataD1Ev(this); }
     int answer;
-    int m12;
-    bool m16;
+    int passedWord12;
+    bool unusedFlag16;
     int role;
 };
 struct ResultMenuData : MenuData {

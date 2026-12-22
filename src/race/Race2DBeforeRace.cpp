@@ -23,16 +23,16 @@ public:
 
 /* The race the piece belongs to, which is the same object: its clock in frames at +136. */
 struct Race {
-    char m0[136];
+    char p0[136];
     int clock;
 };
 
 /* The race in progress (null outside a race). */
 struct RaceInfo {
-    char m0[24];
+    char p0[24];
     int recordTime;         /* the two times the overlay shows (thirds of a millisecond) */
     int recordLapTime;
-    char m32[56];
+    char p32[56];
     int titleNumber;        /* a title race: its text number and the race's number in it (-1 in
                                other races) */
     int titleRaceNumber;
@@ -128,7 +128,7 @@ extern const float g_beforeRaceBarColours[4][4][4] = {
 
 /* The overlay's 13 texts: position, text id and a base for the computed ids. */
 struct Item {
-    int x, y, text, base, m16;
+    int x, y, text, base, unread16;
 };
 extern const Item g_beforeRaceTexts[];
 extern const int g_raceNumberTexts[];        /* text ids by number */

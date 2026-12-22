@@ -46,7 +46,7 @@ extern "C" int DropTextureFile(void *file);
 extern "C" int _ZN2Fj7C2DList10FreePiecesEv(void *list);
 extern "C" void _ZN2Fj7C2DList10StepPiecesEv(void *list);
 extern "C" void _ZN2Fj7C2DList10DrawPiecesEv(void *list);
-extern "C" void MovieTeardown(void *movie);
+extern "C" void SwgMovieRelease(void *movie);
 extern "C" void MovieDestruct(void *movie);
 extern "C" void MovieDrawBegin(void *movie);
 extern "C" void MovieDrawState(void *movie);
@@ -242,7 +242,7 @@ int CRace2DNormal::End()
         sub = 0;
     }
     if (movie) {
-        MovieTeardown(movie);
+        SwgMovieRelease(movie);
         MovieFreeBlock(movie);
     }
     for (int i = 0; i < 36; i++) {

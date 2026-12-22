@@ -165,8 +165,8 @@ struct ScreenMgr {
     CLayer *layer;
     int m4[3];
     int phase;
-    int m20;
-    int m24;
+    int request;
+    int result;
     bool Ready() { return phase == 4; }
 };
 extern ScreenMgr g_screenManager;
@@ -337,11 +337,12 @@ struct Tri {
     int v[3];
 };
 struct RaceSettings {
-    int m0[6];
+    int m0[5];
+    int rallyXBonus;
     int courseRecord[336];
     int lapRecord[336];
     Tri courseRecordSectors[3][336];
-    int m14808;
+    int setOnNewGame14808;
     unsigned int m14812;
     int tourChoice[2];
     int singleRaceChoice[3];
@@ -367,8 +368,8 @@ struct RaceSettings {
     int m15696;
     int m15700;
     int m15704;
-    int m15708;
-    int m15712;
+    int titleMenuFlag;
+    int setOnNewGame15712;
     unsigned char name[8];
     int m15724;
     int useMiles;
@@ -381,7 +382,7 @@ struct Options {
     Options() { _ZN6Select15COptionMenuDataC1Ev(this); }
     ~Options() { _ZN6Select15COptionMenuDataD1Ev(this); }
     char p0[84];
-    int carEmblem[63];
+    int bodyColour[63];
 };
 
 /* The models of the car the player has picked, shown on the car select screen. */
@@ -993,7 +994,7 @@ void Sequence::CSingleRaceModeJob::StoreRaceSetup()
     g_gameSaveData.gameCompleted = gameCompleted;
     for (int i = 0; i < 48; i++)
         g_gameSaveData.tourProgress[i] = tourProgress[i];
-    if (g_gameSaveData.m0[5] && g_gameSaveData.gameCompleted)
+    if (g_gameSaveData.rallyXBonus && g_gameSaveData.gameCompleted)
         bonusUnlocked = 1;
     g_gameSaveData.bonusUnlocked = bonusUnlocked;
     g_gameSaveData.distanceDriven = distanceDriven;
@@ -1067,7 +1068,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    sequence that waits for something to load).
    Remaining difference: 7 of 817 words, the size is retail's, all from +0x66c where the two
    cars are set: retail loads the first car's option before the -1, stores it before the second
-   car's emblem and stores the number of players last; here the players come before the option.
+   car's colour and stores the number of players last; here the players come before the option.
    Only the order of these instructions is left; no other order of the eight statements, nor a
    local for the option, comes closer. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
@@ -1181,7 +1182,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
         queue.push(6);
         return;
     }
-    if (!g_screenManager.m24)
+    if (!g_screenManager.result)
         return;
 
     Settings o;
@@ -1193,7 +1194,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     {
         Options op;
         g_screenManager.layer->v3(&op, 0);
-        g_chosenEmblem[0] = op.carEmblem[selectedCar] - 1;
+        g_chosenEmblem[0] = op.bodyColour[selectedCar] - 1;
     }
     g_chosenUseMiles = useMiles;
     g_chosenMusicMenu = bgmMenuNo;
@@ -1668,7 +1669,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         queue.push(17);
         break;
     }
-    if (!g_screenManager.m24)
+    if (!g_screenManager.result)
         return;
 
     ScreenReq req;

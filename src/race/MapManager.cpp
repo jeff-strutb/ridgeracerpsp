@@ -7,7 +7,7 @@
 #include <string.h>
 
 extern "C" {
-int ErrorPrint(const char *fmt, ...);
+extern "C" int puts(const char *s);
 void Printf(char *buf, int size, const char *fmt);
 void PackInit(void *pack) __asm__("_ZN8PackFileC1Ev");
 void PackAttach(void *pack, void *data) __asm__("_ZN8PackFile6AttachEPv");
@@ -174,7 +174,7 @@ extern CourseEvents *g_currentCourseEvents;
 void MapManager::AllocateFree(void *data, int area)
 {
     if (m_isValid)
-        ErrorPrint("MapManager::Allocate  m_isValid == 0  in AllocateFree");
+        puts("MapManager::Allocate  m_isValid == 0  in AllocateFree");
     Pack pack;
     int i;
     PackAttach(&pack, data);
@@ -197,7 +197,7 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     int i;
 
     if (m_isValid)
-        ErrorPrint("MapManager::Allocate  m_isValid == 0  in Allocate");
+        puts("MapManager::Allocate  m_isValid == 0  in Allocate");
     Pack *motion = &motions;
     PackAttach(motion, motionPack);
     Pack *cls = &classes;
@@ -252,7 +252,7 @@ void MapManager::Delete()
     int i;
 
     if (!m_isValid)
-        ErrorPrint("MapManager::Allocate  m_isValid == 1  in Delete");
+        puts("MapManager::Allocate  m_isValid == 1  in Delete");
     for (i = 0; i < PackEntryCount(&classes); i++)
         FreeTexture(PackEntryData(&classes, i));
     for (i = 0; i < PackEntryCount(&motions); i++)

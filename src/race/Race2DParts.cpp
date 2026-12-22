@@ -20,7 +20,7 @@ extern GameFlags *g_mainLoopJob;
 
 /* The race in progress (null outside a race). */
 struct RaceInfo {
-    char m0[20];
+    char p0[20];
     int replay;   /* 1 in a replay, 2 in a movie replay */
 };
 extern RaceInfo *g_raceInfo;

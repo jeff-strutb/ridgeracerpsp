@@ -290,7 +290,7 @@ struct Movie {
     int selectorId;
     int frameLength;
     float frameClock;
-    unsigned char follow;
+    unsigned char currentFollowsHot;
     char pad269[3];
     int selectorClip;
     int selectorFrame;
@@ -714,13 +714,13 @@ void Movie::SetFrameLength(int v)
 }
 
 /* @implements 0x15ba80 us _ZN3swg5Movie15SetMovieByte268Eh
-   WHAT IT DOES: Sets the byte at +268.
+   WHAT IT DOES: Sets the byte at +268: whether the current item follows the hot one (SetHotItem).
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
 void Movie::SetMovieByte268(unsigned char v)
 {
-    follow = v;
+    currentFollowsHot = v;
 }
 
 /* @implements 0x15bfe4 us _ZN3swg5Movie14FindControllerEi

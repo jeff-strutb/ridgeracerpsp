@@ -49,11 +49,11 @@ public:
     CRace2DBase()
     {
         mode = 0;
-        m24 = 0;
-        m28 = 0;
-        m40 = 0;
-        m1580 = 0;
-        m1584 = 0;
+        clearedAtStart24 = 0;
+        type = 0;
+        clearedAtStart40 = 0;
+        panelFile = 0;
+        movie = 0;
         fade = 0;
     }
     virtual ~CRace2DBase() {}
@@ -67,14 +67,14 @@ public:
     void FadeToBlack(int frames);
 
     int mode;
-    int m8[4];
-    int m24;
-    int m28;
-    int m32[2];
-    int m40;
-    int m44[3][128];
-    int m1580;
-    int m1584;
+    int p8[4];
+    int clearedAtStart24;
+    int type;
+    int p32[2];
+    int clearedAtStart40;
+    int panelTables[3][128];
+    int panelFile;
+    int movie;
     CFadeMask *fade;
     void *pieceList;
 };
@@ -97,7 +97,7 @@ public:
     virtual void v3();
     virtual void v4();
     virtual void v5();
-    int m1596;
+    int unread1596;
 };
 
 }

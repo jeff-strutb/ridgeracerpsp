@@ -64,8 +64,8 @@ struct CCar {
     char pad196[12];
     int rot[4];             /* its orientation, a quaternion */
     char pad224[1520];
+    float gas;
     float brake;
-    float throttle;
     char pad1752[40];
     float boostStrength;    /* 0 to 1, above 0 while it boosts */
     int jumpState;          /* 1 in the air over a jump */
@@ -1023,7 +1023,7 @@ void CDjDetect::CheckTimes()
         }
         int wait = 300;
         CCar *p = PlayerCar();
-        if (p->brake == 0 && p->throttle == 0) {
+        if (p->gas == 0 && p->brake == 0) {
             if (++idleFrames > wait) {
                 RaiseEvent(79);
                 idleFrames = 0;

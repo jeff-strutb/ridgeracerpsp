@@ -82,7 +82,7 @@ struct Rec {
     int startTime;
 };
 
-/* A member table entry (40 bytes): the member's status, number, MAC address, car, emblem,
+/* A member table entry (40 bytes): the member's status, number, MAC address, car, colours,
    record, finishing time, gap and distance (the layout of NetEntry in WirelessBattleModeJob). */
 struct Entry {
     int m0;
@@ -94,7 +94,7 @@ struct Entry {
     char mac[6];
     char present;
     unsigned char car;
-    int emblem;
+    int colours;
     int record;
     int time;
     int gap;
@@ -103,7 +103,7 @@ struct Entry {
 
 /* The 8-byte member state packet. */
 struct StatePacket {
-    int emblem;
+    int colours;
     char status;
     char car;
 };
@@ -1038,7 +1038,7 @@ int CNetSession::BroadcastMemberEntry()
 int CNetSession::BroadcastMemberState()
 {
     StatePacket p;
-    p.emblem = ent[0].emblem;
+    p.colours = ent[0].colours;
     p.status = ent[0].status;
     p.car = ent[0].car;
     return SendPacket(g_broadcastMac, 4, &p, sizeof p);
@@ -1210,7 +1210,7 @@ void CNetSession::ReceiveMemberState(char *from, char *data, int len)
         if (ent[i].present && memcmp(ent[i].mac, from, 6) == 0) {
             ent[i].status = data[4];
             ent[i].car = data[5];
-            ent[i].emblem = *(int *)data;
+            ent[i].colours = *(int *)data;
             return;
         }
     }

@@ -85,7 +85,7 @@ public:
     virtual ~CSequenceBase();
     void SendFirstRaceMessage();
     void SendSecondRaceMessage();
-    char *course;
+    char *sequenceRow;
     int m8;
     int sequenceNumber;
     int seed;
@@ -99,7 +99,7 @@ public:
     void *djEvent;
     void *cameraControl;
     int state;
-    int m60;
+    int valueKeptAtEnd;
     int m64;
     int result;
     int m72;

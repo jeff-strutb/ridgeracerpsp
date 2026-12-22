@@ -21,7 +21,7 @@ struct Vec4 {
 };
 
 struct ClipView {
-    char m0[688];
+    char p0[688];
     Vec4 pos;
     float dist;
 };
@@ -33,25 +33,25 @@ struct ClipBox {
 
 struct ClipObject {
     char *name;
-    int m4[2];
+    int p4[2];
     int type;           /* 1: drawn inside a group of its own */
     void *data;
     int nBoxes;
     ClipBox *boxes;
-    int m28[4];
+    int p28[4];
     float dist;
-    int m48[2];
+    int p48[2];
     int loaded;
-    int m60;
+    int radius;
 };
 
 struct ClipRef {
     int obj;
-    int m4;
+    int unread4;
 };
 
 struct ClipGroup {
-    int m0[4];
+    int p0[4];
     int *first;         /* object references drawn first, ended by -1 */
     int *inner;         /* those drawn inside a type 1 run */
     int *boxed;         /* those drawn box by box */
@@ -59,19 +59,19 @@ struct ClipGroup {
 };
 
 struct ClipHeader {
-    int m0[12];
+    int p0[12];
     int nObjects;
 };
 
 struct ClipEvents {
     ClipHeader *header;
     ClipObject *objs;
-    int m8;
+    int entries;
     ClipRef *firstRefs;
     ClipRef *innerRefs;
     ClipRef *boxedRefs;
     ClipRef *order;
-    int m28[2];
+    int p28[2];
     ClipGroup *groups;
     int group;
 };
@@ -83,7 +83,7 @@ struct FogBand {
 };
 
 struct ClipShade {
-    int m0[12];
+    int p0[12];
     FogBand *bands;
 };
 
@@ -109,7 +109,7 @@ public:
     short list[2000];
     int finished[4];
     short *mark;
-    int m4040[2];
+    int p4040[2];
 };
 
 /* @implements 0x0d54c8 us _ZN8CMapClipC2Ev

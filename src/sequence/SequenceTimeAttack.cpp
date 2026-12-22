@@ -215,7 +215,7 @@ public:
     virtual void End();
     void Initialize(SeqArgs *a);
     int IsFinished();
-    const char *courseRecord;
+    const char *sequenceRow;
     int m8;
     int sequenceNumber;
     int seed;
@@ -229,7 +229,7 @@ public:
     void *djEvent;
     void *camera;
     int state;
-    int m60;
+    int valueKeptAtEnd;
     int finishFrame;
     int result;
     int ghostTime;
@@ -293,15 +293,15 @@ void CSequenceTimeAttack::Start(SeqArgs *a)
     else
         state = 1;
     {
-        CourseRow course = g_courseDataBase.FindCourse((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0));
+        CourseRow course = g_courseDataBase.FindCourse((const char *)g_raceDataBase.Get("CourseNumber", sequenceRow, 0));
         g_sequenceCourse = course;
     }
     seed = seed * 0x19660d + 0x3c6ef35f;
-    carCtrl->Init((CarSetup *)&courseRecord, seed, (CarList *)a->cars);
+    carCtrl->Init((CarSetup *)&sequenceRow, seed, (CarList *)a->cars);
     CInfoTimeAttack *created = new CInfoTimeAttack;
     {
         InfoSetup s;
-        s.sequence = g_raceDataBase.FindSequence(courseRecord);
+        s.sequence = g_raceDataBase.FindSequence(sequenceRow);
         seed = seed * 0x19660d + 0x3c6ef35f;
         s.seed = seed;
         s.laps = a->laps;
@@ -330,9 +330,9 @@ void CSequenceTimeAttack::Start(SeqArgs *a)
     views[1].Set(0, 3);
     ReplayControlStart(camera, views, &views[1], carCtrl->GetMyCar(0), carCtrl->SortedCars(), carCtrl->CarCount(),
                        mode != 0, 0, 0, 0, 0);
-    RaceSoundStart(g_raceSound, courseRecord, carCtrl->CarCount(), carCtrl->SortedCars(), views, 0);
+    RaceSoundStart(g_raceSound, sequenceRow, carCtrl->CarCount(), carCtrl->SortedCars(), views, 0);
     {
-        CourseRow course = g_courseDataBase.FindCourse((const char *)g_raceDataBase.Get("CourseNumber", courseRecord, 0));
+        CourseRow course = g_courseDataBase.FindCourse((const char *)g_raceDataBase.Get("CourseNumber", sequenceRow, 0));
         RadioInterfaceSetupCourse(g_radioInterface, course.name);
         BgmSetupCourse(g_bgm, course);
     }

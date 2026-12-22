@@ -55,7 +55,7 @@ public:
     virtual void End();
     int IsEndRequested();
     int GetResult() __asm__("_ZN7RacePSP13CSequenceBase9GetResultEv");
-    int m4;
+    int sequenceRow;
     int m8;
     int m12;
     int m16;
@@ -69,7 +69,7 @@ public:
     int m48;
     int m52;
     int state;
-    int m60;
+    int valueKeptAtEnd;
     int m64;
     int m68;
     int m72;

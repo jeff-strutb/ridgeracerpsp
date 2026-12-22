@@ -52,7 +52,7 @@ struct RaceInfo {
     char m168[8];
     float boost;
     char m180[12];
-    int m192;
+    int wrongWay;
     struct Player *player;
 };
 

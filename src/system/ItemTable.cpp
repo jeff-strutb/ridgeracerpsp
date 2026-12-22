@@ -119,7 +119,7 @@ struct ItemOwner {
     char p224[20];
     int rootClip;
     char p248[20];
-    bool follow;
+    bool currentFollowsHot;
 };
 
 struct Command {
@@ -217,7 +217,7 @@ void SetHotItem(ItemSelector *s, int index)
                 FireEventTable(t, 0x400);
         }
         s->hot = index;
-        if (s->owner->follow)
+        if (s->owner->currentFollowsHot)
             s->current = index;
     }
 }

@@ -166,7 +166,7 @@ struct Phys {
     Vec4 pos;              /* 0 */
     Rot3 rot;              /* 16: pitch, heading, roll */
     char p32[160];
-    Vec4 m192;
+    Vec4 worldVel;
     char p208[16];
     Vec4 velocity;         /* 224 */
     char p240[16];
@@ -199,7 +199,7 @@ struct Car {
     char p7680[384];
     CarWheels wheels;      /* 8064 */
     char p9536[360];
-    float m9896;
+    float groundDrop;
     char p9900[32];
     float timeScaleInv;    /* 9932 */
     char p9936[8];
@@ -546,9 +546,9 @@ extern "C" void CarLiftSunkWheels(Car *car)
         lift = Vec3TransformBankE100(phys->body, lift);
         phys->pos.Add(lift);
         if (lifted) {
-            float limit = car->m9896 * 0.06f * car->timeScaleInv;
-            if (limit < phys->m192.y)
-                phys->m192.y = limit;
+            float limit = car->groundDrop * 0.06f * car->timeScaleInv;
+            if (limit < phys->worldVel.y)
+                phys->worldVel.y = limit;
         }
     }
     phys->world.SetIdentity();
@@ -619,11 +619,11 @@ extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float
 /* The record offsets the listings use. */
 #define OFS(t, m) ((unsigned)&((t *)16)->m - 16)
 typedef char check_wheel[sizeof(Wheel) == 368 && OFS(Wheel, susp) == 272 && OFS(Wheel, tilt) == 160 ? 1 : -1];
-typedef char check_phys[OFS(Phys, m192) == 192 && OFS(Phys, spin) == 256 && OFS(Phys, weight) == 384 &&
+typedef char check_phys[OFS(Phys, worldVel) == 192 && OFS(Phys, spin) == 256 && OFS(Phys, weight) == 384 &&
     OFS(Phys, body) == 576 && OFS(Phys, world) == 768 && OFS(Phys, roadNormal) == 928 &&
     OFS(Phys, sunkCount) == 1016 && sizeof(Phys) == 1888 ? 1 : -1];
 typedef char check_car[OFS(Car, roadSurface) == 2624 && OFS(Car, phys) == 5792 && OFS(Car, wheels) == 8064 &&
-    OFS(Car, m9896) == 9896 && OFS(Car, timeScaleInv) == 9932 && OFS(Car, frameTime) == 9944 ? 1 : -1];
+    OFS(Car, groundDrop) == 9896 && OFS(Car, timeScaleInv) == 9932 && OFS(Car, frameTime) == 9944 ? 1 : -1];
 typedef char check_body[OFS(Body, attitude) == 304 && OFS(Body, mountSpeed) == 496 &&
     OFS(Body, normalLength) == 560 && OFS(Body, work.corner) == 752 && OFS(Body, work.across12) == 832 ? 1 : -1];
 

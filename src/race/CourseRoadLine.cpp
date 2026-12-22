@@ -108,8 +108,8 @@ struct CarBlock {
 /* The car's physics record (+5792 of the car, 1888 bytes); the road line block is part of it. */
 struct DriveBits {
     unsigned int flagLow : 8;
-    unsigned int belowLevel : 3;
-    unsigned int aboveLevel : 3;
+    unsigned int gas : 3;
+    unsigned int brake : 3;
     unsigned int b14 : 1;
     unsigned int b15 : 1;
     unsigned int flagHigh : 16;
@@ -203,8 +203,7 @@ struct MapOwner {
     char p2148[3644];
     Phys phys;
     char p7680[12];
-    /* The drive bits: two three-bit height bands (0x700: below the level, 0x3800: well above
-       it). A bitfield store is expanded on the outermost object (the car), so it carries the
+    /* The drive bits: the gas (0x700) and the brake (0x3800), three bits each. A bitfield store is expanded on the outermost object (the car), so it carries the
        car's alias set and float fields read through sub-object pointers reload after it
        (0x0fced0). */
     DriveBits bits;
@@ -1391,19 +1390,19 @@ extern "C" void StepWobble(MapOwner *o)
 }
 
 /* @implements 0x0fcec0 us SetBelowLevel
-   WHAT IT DOES: Sets the bits 0x700 in the flag word at +7692 of the object. */
+   WHAT IT DOES: Sets the gas bits (0x700) full in the flag word at +7692 of the object. */
 extern "C" void SetBelowLevel(FlagHolder *p)
 {
     p->flags |= 0x700;
 }
 
 /* @implements 0x0fced0 us UpdateBendLevel
-   WHAT IT DOES: Sorts the car's height (+116 of its road line block) against a level, the
-   time scale times the value at +8 of the block at +7996: below the level it sets the below
-   band; otherwise it clears it, sets the above band at twice the level or more and calls the
+   WHAT IT DOES: Works the pedals from the bend rate (+116 of its road line block) and a level, the
+   time scale times the value at +8 of the block at +7996: below the level it sets the gas
+   full; otherwise it clears it, sets the brake full at twice the level or more and calls the
    car's virtual step 62 at the level or more. Then, while the physics speed is under 5.5 and
-   the below band is clear, it sets the below band and clears the above band.
-   HOW: a bitfield store is expanded on the outermost object, so the band stores take the car's
+   the gas is clear, it sets the gas full and clears the brake.
+   HOW: a bitfield store is expanded on the outermost object, so the pedal stores take the car's
    alias set and the floats read through the sub-object pointers e and c reload after each (the
    time scale, read off the car pointer at a known offset, is not). c is declared before e
    (lower pseudo, so it wins the global-alloc tie and gets v1) but set after it.
@@ -1415,24 +1414,24 @@ extern "C" void UpdateBendLevel(MapOwner *o)
     CarBlock *c;
     EightBlock *e;
 
-    o->bits.belowLevel = 0;
-    o->bits.aboveLevel = 0;
+    o->bits.gas = 0;
+    o->bits.brake = 0;
     e = &o->e;
     c = &o->phys.car;
     if (c->bendRate < e->stepMax * o->timeScale) {
-        o->bits.belowLevel = 7;
+        o->bits.gas = 7;
     } else {
-        o->bits.belowLevel = 0;
+        o->bits.gas = 0;
         if (e->stepMax * o->timeScale + e->stepMax * o->timeScale <= c->bendRate)
-            o->bits.aboveLevel = 7;
+            o->bits.brake = 7;
         if (e->stepMax * o->timeScale <= c->bendRate)
             ((void (**)(void *))o->vt)[62](o);
     }
     if (!(ph->speed < 5.5f))
         return;
-    if (o->bits.belowLevel == 0) {
-        o->bits.belowLevel = 7;
-        o->bits.aboveLevel = 0;
+    if (o->bits.gas == 0) {
+        o->bits.gas = 7;
+        o->bits.brake = 0;
     }
 }
 

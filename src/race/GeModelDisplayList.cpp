@@ -130,8 +130,8 @@ struct CInfo;
    byte units; its command list follows the 96 byte header and the data. */
 struct GroupMesh {
     CInfo *texture;
-    int m4;
-    int m8;
+    int unread4;
+    int unread8;
     unsigned short size;
 };
 
@@ -149,7 +149,7 @@ struct GroupPlacement {
 struct MaterialGroup {
     int list;
     GroupPlacement *placement;
-    int m8;
+    int unread8;
     unsigned int count;
     GroupMesh *mesh[1];
 };
@@ -161,7 +161,7 @@ struct MaterialGroups {
 
 /* An object's pack data. */
 struct PackData {
-    int m0[2];
+    int p0[2];
     MaterialGroups *groups;
 };
 
@@ -169,9 +169,9 @@ struct PackData {
 struct EvObject {
     char *name;
     unsigned int flags;
-    int m8[2];
+    int fogOffAndType[2];
     PackData *data;
-    int m20[11];
+    int p20[11];
 };
 
 struct EvData {
@@ -182,9 +182,9 @@ struct EvData {
 /* The map manager (src/race/MapManager.cpp), holding the event data at +12144. */
 struct MapMgr {
     EvData *Events() { return &eventData; }
-    char m0[12144];
+    char p0[12144];
     EvData eventData;
-    char m12152[852];
+    char p12152[852];
     int frame;          /* +13004 */
 };
 extern MapMgr g_mapManager;

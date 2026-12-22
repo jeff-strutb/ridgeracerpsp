@@ -130,7 +130,7 @@ struct Setup {
 
 /* The map manager (src/race/MapManager.cpp): its random seed at +13020. */
 struct MapMgr {
-    char m0[13020];
+    char p0[13020];
     unsigned int seed;
 
     int Rand()

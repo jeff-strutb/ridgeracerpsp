@@ -70,8 +70,8 @@ struct CDataBase {
     int m16;
     int *colNames;
     int *rowNames;
-    int m28;
-    int m32;
+    int fifthList;
+    int sixthList;
     char *strings;
 
     const char *Lookup(const char *name, int add, int *names, unsigned int count);
@@ -122,17 +122,17 @@ struct RaceInfo {
     int m40;
     int m44;
     int clock;   /* race clock */
-    int m52;
+    int clockBase;
     int phase;   /* race phase */
     int cars;   /* cars racing */
     int timeTrial;   /* a time trial sequence */
     int qualifyPlace;   /* the qualifying place */
-    int m72;
+    int rubberBandLevel;
     int m76;
     int m80;
-    int m84;
-    int m88;
-    int m92;
+    int showGhost;
+    int customTourMinutes;
+    int customTourRace;
     Name car;  /* the player's car (its row in the car table) */
     int playerFinishKind;
     int lap;  /* the player's laps */
@@ -149,10 +149,10 @@ struct RaceInfo {
     int m164[8];
     InfoCar *playerCar; /* the player's car */
     RaceLaps *lapTimes;
-    InfoCar **m204; /* the cars in order */
-    InfoCar **m208; /* all the cars */
+    InfoCar **sortedCars; /* the cars in order */
+    InfoCar **allCars; /* all the cars */
     void *standing; /* the ranking's standing table */
-    int m216;
+    int carCount;
     CCar *cameraShot; /* the car the camera follows */
 };
 extern RaceInfo *g_raceInfoOwner;
@@ -223,11 +223,11 @@ struct InfoCar {
 /* The car job controller (src/race/CarJobCtrl.cpp). */
 struct CCarJobCtrlPSP {
     char pad0[12];
-    int playerCars;  /* the player's cars */
-    int otherCars;  /* the other cars */
+    int myCarCount;  /* the player's cars */
+    int otherCarCount;  /* the other cars */
     char pad20[8];
-    InfoCar **m28; /* all the cars */
-    InfoCar **m32; /* the cars in order */
+    InfoCar **allCars; /* all the cars */
+    InfoCar **sortedCars; /* the cars in order */
     InfoCar *GetMyCar(int i);
     InfoCar *GetOtherCar(int i);
 };
@@ -240,24 +240,24 @@ struct CPlayerInputProxy {
 
 /* What the race information is made from (the sequence's race setup). */
 struct InfoSetup {
-    const char *m0;   /* the race sequence's name */
+    const char *sequence;   /* the race sequence's name */
     int m4;
-    int m8;           /* the random seed */
-    int m12;          /* laps of the race */
-    int m16;          /* a replay */
-    int m20;          /* the frame the replay ends on */
-    CCarJobCtrlPSP *m24; /* the cars */
-    CPlayerInputProxy *m28; /* the player's inputs */
-    CPlayerInputProxy *m32;
+    int seed;           /* the random seed */
+    int laps;          /* laps of the race */
+    int replay;          /* a replay */
+    int endFrame;          /* the frame the replay ends on */
+    CCarJobCtrlPSP *cars; /* the cars */
+    CPlayerInputProxy *playerInput; /* the player's inputs */
+    CPlayerInputProxy *ghostInput;
     int m36[2];
-    int m44;
-    int m48;
-    int m52;          /* seconds of countdown */
-    int m56[3][3];    /* the target times of each lap's sectors (0x7fffffff: none) */
-    int m92;          /* the course is mirrored */
-    int m96;
-    int m100;
-    int m104;
+    int recordTime;
+    int recordLapTime;
+    int replayLength;          /* the opening's length in frames, before the clock's zero */
+    int targetTimes[3][3];    /* the target times of each lap's sectors (0x7fffffff: none) */
+    int mirrored;          /* the course is mirrored */
+    int showGhost;
+    int customTourMinutes;
+    int customTourRace;
 };
 
 extern "C" void InitCheckRanking(void *, CCarJobCtrlPSP *ctrl, Slot laps, int single, float f);
@@ -431,7 +431,7 @@ static inline bool irc01SequenceIs(int row, int number, int size)
 void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
 {
     ClearLapOffset();
-    const char *name = s->m0;
+    const char *name = s->sequence;
     if (name)
         sequenceRow = (int)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
     else
@@ -441,23 +441,23 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
         memcpy(g_cellCopy, rec, s_cellSize[1]);
         sequenceNumber = g_cellCopy[0];
     }
-    seed = s->m8;
+    seed = s->seed;
     frameCount = 0;
     state = 0;
-    replay = s->m16;
+    replay = s->replay;
     if (replay) {
-        endFrame = s->m20;
-        finishFrame = s->m20;
+        endFrame = s->endFrame;
+        finishFrame = s->endFrame;
         fadeOut = 0;
-        fadeOutFrame = s->m20 - 60;
+        fadeOutFrame = s->endFrame - 60;
     } else {
         endFrame = -1;
         finishFrame = -1;
         fadeOut = 0;
         fadeOutFrame = -1;
     }
-    playerInput = s->m28;
-    secondInput = s->m32;
+    playerInput = s->playerInput;
+    secondInput = s->ghostInput;
     startEventFrame = -1;
     raceRunning = 0;
     startEvent = 0;
@@ -465,9 +465,9 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
     lapKind = 0;
     started = 0;
     if (replay) {
-        playerInput->Open(1, s->m92);
+        playerInput->Open(1, s->mirrored);
     } else {
-        playerInput->Open(0, s->m92);
+        playerInput->Open(0, s->mirrored);
         secondInput->ResetChannels();
     }
     RaceInfo *seqInfo = g_raceInfoOwner;
@@ -480,16 +480,16 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
 
     RaceInfo *ri = g_raceInfoOwner;
     ri->sequenceNumber = sequenceNumber;
-    ri->replay = s->m16;
-    ri->recordTime = s->m44;
-    ri->recordLapTime = s->m48;
+    ri->replay = s->replay;
+    ri->recordTime = s->recordTime;
+    ri->recordLapTime = s->recordLapTime;
     ri->timeLeft = 10800000;
-    ri->laps = s->m12;
-    ri->m52 = -RandomTime();
+    ri->laps = s->laps;
+    ri->clockBase = -RandomTime();
 
     RaceInfo *clockInfo = g_raceInfoOwner;
-    clockInfo->clock = clockInfo->m52 - s->m52 * 50 - 3000;
-    clockInfo->cars = s->m24->playerCars + s->m24->otherCars;
+    clockInfo->clock = clockInfo->clockBase - s->replayLength * 50 - 3000;
+    clockInfo->cars = s->cars->myCarCount + s->cars->otherCarCount;
     void *number = g_raceDataBase.Get("SequenceNumber", (const char *)clockInfo->seq.a, 0);
     int size = s_cellSize[1];
     memcpy(g_cellCopy, number, size);
@@ -500,12 +500,12 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
                                     ? Qualify(size) : 0;
 
     RaceInfo *playerInfo = g_raceInfoOwner;
-    playerInfo->m72 = 0;
-    playerInfo->m84 = 0;
-    playerInfo->m88 = s->m100;
-    playerInfo->m92 = s->m104;
-    playerInfo->playerCar = s->m24->GetMyCar(0);
-    InfoCar *c = s->m24->GetMyCar(0);
+    playerInfo->rubberBandLevel = 0;
+    playerInfo->showGhost = 0;
+    playerInfo->customTourMinutes = s->customTourMinutes;
+    playerInfo->customTourRace = s->customTourRace;
+    playerInfo->playerCar = s->cars->GetMyCar(0);
+    InfoCar *c = s->cars->GetMyCar(0);
     c->finishKind = 2;
     car = c;
     RaceInfo *carInfo = g_raceInfoOwner;
@@ -548,10 +548,10 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
             g_raceInfoOwner->lapTimes->sectorTimes[k][j] = -1;
     }
     if (g_raceInfoOwner->replay == 0) {
-        if (s->m56[0][0] != 0x7fffffff) {
+        if (s->targetTimes[0][0] != 0x7fffffff) {
             for (int i = 0; i < 3; i++)
                 for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
-                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
+                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->targetTimes[i][j];
         } else {
             RaceLaps *l3 = g_raceInfoOwner->lapTimes;
             int t = 0;
@@ -575,19 +575,19 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
             }
         }
     }
-    CCarJobCtrlPSP *ctrl = s->m24;
+    CCarJobCtrlPSP *ctrl = s->cars;
     RaceInfo *raceInfo = g_raceInfoOwner;
-    raceInfo->m216 = ctrl->playerCars + ctrl->otherCars;
+    raceInfo->carCount = ctrl->myCarCount + ctrl->otherCarCount;
     raceInfo->phase = 0;
-    raceInfo->m204 = ctrl->m32;
-    raceInfo->m208 = ctrl->m28;
+    raceInfo->sortedCars = ctrl->sortedCars;
+    raceInfo->allCars = ctrl->allCars;
     g_racePhase = 0;
     InitCheckRanking(&director, ctrl, raceInfo->course, 0, g_courseAreas.ringLength);
     RaceInfo *rankInfo = g_raceInfoOwner;
     rankInfo->standing = director.Standing();
     rankInfo->cameraShot = director.GetPlayerCar();
-    for (int i = 0; i < s->m24->otherCars; i++)
-        g_raceInfoOwner->lapTimes->cars[i] = s->m24->GetOtherCar(i);
+    for (int i = 0; i < s->cars->otherCarCount; i++)
+        g_raceInfoOwner->lapTimes->cars[i] = s->cars->GetOtherCar(i);
 }
 
 /* @implements 0x03ed4c us _ZN7RacePSP22CInfoRaceNormalCircuit4StepEv

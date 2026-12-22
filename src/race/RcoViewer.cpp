@@ -58,9 +58,9 @@ struct MotionData {
    last key, and the position and angles found there. */
 struct Motion {
     MotionData *data;
-    int m4, m8, m12, m16, m20, m24;
+    int head, recs, nodes, tab, clearedAtStart20, frame;
     float time;             /* +28: the time asked for, at most the last key's */
-    int m32;
+    int clearedAtStart32;
     float wantedTime;       /* +36 */
     char p40[8];
     Vec4 pos;
@@ -88,12 +88,13 @@ struct Key {
 };
 extern "C" Key BuildKeyAtTime(Motion *s, int a, int b);
 
-/* The scene's lens settings, as far as the viewer reads them. */
+/* The car model's header (CModelHeader in CarModel.cpp), as far as the viewer reads it: the
+   heights of the front and rear axles, which are the wheels' radii. */
 struct Lens {
     char p0[52];
-    float m52;
+    float frontY;
     char p56[8];
-    float m64;
+    float rearY;
 };
 
 /* The scene object the viewer owns (2736 bytes). */
@@ -101,32 +102,32 @@ struct Scene {
     Vec4 pos;
     Vec4 rot;
     char p32[192];
-    float m224;
+    float wheelRot0X;
     char p228[12];
-    float m240;
+    float wheelRot1X;
     char p244[12];
-    float m256;
+    float wheelRot2X;
     char p260[12];
-    float m272;
+    float wheelRot3X;
     char p276[12];
-    Lens *m288;
-    int m292;
-    int m296;
-    int m300;
+    Lens *data;
+    int list;
+    int texSet;
+    int texture;
     char p304[64];
-    Matrix m368;
+    Matrix inverse;
     char p432[1504];
     Vec4 light;
     char p1952[16];
-    int m1968;
+    int lightAmbient;
     char p1972[4];
-    int m1976;
+    int lightDiffuse;
     char p1980[4];
-    int m1984;
+    int lightSpecular;
     char p1988[6];
-    unsigned char m1994;
+    unsigned char lights;
     char p1995[731];
-    unsigned char m2726;
+    unsigned char detail;
     char p2727[9];
 };
 
@@ -177,18 +178,18 @@ struct LightSetup {
     Vec4 c3;
     Vec4 c4;
     Vec4 c5;
-    float m144;
-    float m148;
+    float specularPower;
+    float carSpecularPower;
     char p152[80];
-    int m232;
-    float m236;
-    float m240;
+    int fogColour;
+    float fogNear;
+    float fogFar;
     char p244[136];
     int cls;
-    float m384;
+    float tireRot;
     char p388[104];
-    int m492;
-    float m496;
+    int frame;
+    float time;
 };
 
 /* The map manager, as far as the viewer uses it. */
@@ -217,27 +218,27 @@ public:
     float zNear;
     float zFar;
     float scale;
-    int m500;
+    int widthSign;
     int w;                  /* 504: the picture and its centre on the screen */
     int h;
     int x;
     int y;
     float halfW;
     float halfH;
-    float m528;
-    float m532;
+    float clipHalfWidth;
+    float clipHalfHeight;
     char p536[32];
-    int m568;
-    int m572;
+    int clearedAtReset568;
+    int lapsDone;
     char p576[32];
     float rx, ry, rz;       /* 608 */
     char p620[36];
     int m656;
     char p660[4];
-    int m664;
+    int cameraCut;
     char p668[20];
     Vec4 lastPos;           /* 688: where the motion put the camera */
-    float m704;
+    float coursePos;
     char p708[44];
     Scene *scene;           /* 752 */
     char p756[12];
@@ -270,10 +271,10 @@ static inline void SetScreen(RcoViewer *v, float half)
 {
     int h = 272, w = 480;
 
-    v->w = v->m500 * w;
+    v->w = v->widthSign * w;
     v->h = h;
-    v->m528 = 1400.0f;
-    v->m532 = 1400.0f;
+    v->clipHalfWidth = 1400.0f;
+    v->clipHalfHeight = 1400.0f;
     v->x = 2048;
     v->y = 2048;
     v->halfW = w * half;
@@ -302,7 +303,7 @@ RcoViewer::RcoViewer()
     float angle = 1.0471967f;
     float zero = 0.0f;
 
-    m500 = 1;
+    widthSign = 1;
     pos.x = zero;
     pos.y = zero;
     pos.z = zero;
@@ -390,7 +391,7 @@ extern "C" void RcoViewerInit(RcoViewer *v, void *p2, void *p3, void *p4, void *
         abort();
     }
     _ZN9CCarModel10SetupModelEPviS0_i(v->scene, p2, 2, p4, p18);
-    v->scene->m296 = (int)p18;
+    v->scene->texSet = (int)p18;
     MotionClear(&v->camera, (int)p17);
     MotionClear(&v->car, (int)p16);
     v->wheelTurn0 = v->wheelTurn1 = 0;
@@ -426,8 +427,8 @@ extern "C" void RcoViewerInit(RcoViewer *v, void *p2, void *p3, void *p4, void *
     Printf(g_logBuffer, 1024, "CarGet StaticEnvMap TexAddr : %p\n", v->envMap);
     PictureFadeStart(3);
 
-    MapMgr *m2 = &g_mapManager;
-    LightSetup *ls = &m2->light;
+    MapMgr *map = &g_mapManager;
+    LightSetup *ls = &map->light;
 
     g_pictureFadeOn = 1;
     SetupSpotLight(&v->spot1, 0, ls->cls);
@@ -495,9 +496,9 @@ static inline int Pack(const Vec4 *c)
    Aims the camera at the first sprite source, fits the second one with the given size
    setting and puts its position and angles, the course's light direction and the course's
    three colours (packed as bytes) on the scene. Works out how far the second source moved
-   since last frame and, when the course's light distance setting is below the given size,
-   turns the viewer's two angles back by that distance over the lens's two scales. Sets
-   the scene's angle fields, draws it through the model code (the scene's byte flags set,
+   since last frame and, when the course's tyre rotation setting is below the given size,
+   turns the front and rear wheels by that distance over their two radii. Sets the turns of
+   the scene's four wheels, draws it through the model code (the scene's byte flags set,
    the environment texture address passed on when found), then sets the graphics engine's
    three lights up from the course lighting and the viewer's two lights, records the course
    map's display list and the scene's two passes (the second one through the stencil end
@@ -528,20 +529,20 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     Vec4 *bp = &v->car.pos;
     Vec4 *rp = &v->car.rot;
     Vec4 *lp = &sc->light;
-    sc->m1968 = Pack(&ls->c0);
-    sc->m1976 = Pack(&ls->c3);
-    sc->m1984 = Pack(&ls->c5);
+    sc->lightAmbient = Pack(&ls->c0);
+    sc->lightDiffuse = Pack(&ls->c3);
+    sc->lightSpecular = Pack(&ls->c5);
     lp->x = dir->x;
     lp->y = dir->y;
     lp->z = dir->z;
     sc->pos = *bp;
     sc->rot = *rp;
-    k2 = sc->m288->m52 * 6.28318f;
-    k1 = sc->m288->m64 * 6.28318f;
+    k2 = sc->data->frontY * 6.28318f;
+    k1 = sc->data->rearY * 6.28318f;
     Vec3Sub(&tmp, bp, &v->lastCarPos);
     d = Vec3Length(&tmp);
     v->lastCarPos = *bp;
-    if (ls->m384 < t) {
+    if (ls->tireRot < t) {
         float turn0 = d / k2 * 3.14159f * 2.0f;
         float turn1 = d / k1 * 3.14159f * 2.0f;
 
@@ -551,18 +552,18 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
 
     Scene *model = v->scene;
 
-    model->m224 = v->wheelTurn0;
-    model->m240 = v->wheelTurn0;
-    model->m256 = v->wheelTurn1;
-    model->m272 = v->wheelTurn1;
+    model->wheelRot0X = v->wheelTurn0;
+    model->wheelRot1X = v->wheelTurn0;
+    model->wheelRot2X = v->wheelTurn1;
+    model->wheelRot3X = v->wheelTurn1;
     CarModelPlace(model, v->view);
-    v->scene->m2726 = 0;
-    v->scene->m1994 = 1;
+    v->scene->detail = 0;
+    v->scene->lights = 1;
     if (v->envMap)
-        v->scene->m300 = v->envMap;
+        v->scene->texture = v->envMap;
     BeginCallList();
     _ZN5CView5Apply(v);
-    GuSpecular(ls->m144);
+    GuSpecular(ls->specularPower);
     GuLightMode(1);
     Vec4 *c4 = &ls->c4;
     Vec4 *c1 = &ls->c1;
@@ -584,19 +585,19 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     GuDisable(13);
     GuDisable(14);
     SendSpotLight(&v->spot1, 3, 0);
-    GuFog(ls->m232, ls->m236, ls->m240);
+    GuFog(ls->fogColour, ls->fogNear, ls->fogFar);
     EndCallList();
-    mm->light.m492++;
-    mm->light.m496 += 1.0f;
+    mm->light.frame++;
+    mm->light.time += 1.0f;
     MapManager6Update(mm, 0, v);
     unsigned int *dl = NextCallListStart();
     dl = MapManager4Draw(mm, 0, v, dl);
     CloseCallList(dl);
     BeginCallList();
     GuAmbient(0xff000000);
-    GuSpecular(ls->m148);
-    SendSpotLight(&v->spot1, 2, &v->scene->m368);
-    SendSpotLight(&v->spot2, 3, &v->scene->m368);
+    GuSpecular(ls->carSpecularPower);
+    SendSpotLight(&v->spot1, 2, &v->scene->inverse);
+    SendSpotLight(&v->spot2, 3, &v->scene->inverse);
     GuEnable(11);
     GuEnable(10);
     GuDisable(12);
@@ -604,9 +605,9 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     GuEnable(14);
     EndCallList();
     unsigned int *r = WriteRenderState(NextCallListStart());
-    v->scene->m292 = (int)r;
+    v->scene->list = (int)r;
     CarModelStartAnimation(v->scene);
-    unsigned int *p = WriteStencilEnd((unsigned int *)v->scene->m292);
+    unsigned int *p = WriteStencilEnd((unsigned int *)v->scene->list);
     p[0] = 0xe2001d0c;
     p[1] = 0xe300f3e2;
     p[2] = 0xe4000c1d;
@@ -626,13 +627,13 @@ extern "C" void RcoViewerResetCamera(RcoViewer *unused, RcoViewer *v)
     p.y = z;
     p.z = z;
     v->pos = p;
-    v->m568 = 0;
+    v->clearedAtReset568 = 0;
     v->rx = z;
     v->ry = z;
     v->rz = z;
-    v->m572 = 0;
-    v->m704 = z;
-    v->m664 = 0;
+    v->lapsDone = 0;
+    v->coursePos = z;
+    v->cameraCut = 0;
 }
 
 extern float g_lensAngle;
@@ -714,14 +715,14 @@ extern "C" void MotionClear(Motion *p, int unused)
 {
     p->wantedTime = 0;
     p->data = 0;
-    p->m4 = 0;
-    p->m8 = 0;
-    p->m12 = 0;
-    p->m16 = 0;
-    p->m20 = 0;
-    p->m24 = 0;
+    p->head = 0;
+    p->recs = 0;
+    p->nodes = 0;
+    p->tab = 0;
+    p->clearedAtStart20 = 0;
+    p->frame = 0;
     p->time = 0;
-    p->m32 = 0;
+    p->clearedAtStart32 = 0;
     SetupParamBlock(p);
 }
 

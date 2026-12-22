@@ -129,7 +129,7 @@ struct Racer {
 };
 
 /* One console in the session: its player's name, state, colour, whether it is present, its
-   car, its emblem colours, games and win percentage, its finishing time, its gap to the winner
+   car, its body and light colours, games and win percentage, its finishing time, its gap to the winner
    (-1 when it did not finish) and its distance run. */
 struct NetEntry {
     char name[10];
@@ -138,7 +138,7 @@ struct NetEntry {
     char id[6];
     signed char active;
     unsigned char car;
-    unsigned int emblem;
+    unsigned int colours;
     unsigned int record;
     int time;
     int gap;
@@ -338,12 +338,12 @@ struct JoinReply {
     int index;
 };
 
-/* The emblem chosen for each car. */
+/* The body colour chosen for each car. */
 struct EmblemReply {
     EmblemReply() { _ZN6Select15COptionMenuDataC1Ev(this); }
     ~EmblemReply() { _ZN6Select15COptionMenuDataD1Ev(this); }
     int m0[21];
-    int emblem[63];
+    int bodyColour[63];
 };
 
 /* The car model to preview: its model, texture, palette and reflection data. */
@@ -1002,7 +1002,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState3Reset()
 
 /* @implements 0x00e238 us ResetSessionAndRaceData
    WHAT IT DOES: Ends any network session, clears the race data this mode exchanges, puts the
-   player's name into both name slots and sets the default emblem colours. */
+   player's name into both name slots and sets the default colours. */
 void Sequence::CWirelessBattleModeJob::ResetSessionAndRaceData()
 {
     EndNetSession((void *)&g_netSession);
@@ -1011,8 +1011,8 @@ void Sequence::CWirelessBattleModeJob::ResetSessionAndRaceData()
     ClearSession();
     strncpy(g_localRacer.name, playerName, 9);
     strncpy(g_localEntry.name, playerName, 9);
-    g_localEntry.emblem = (g_localEntry.emblem & 0xffff) + (0xfbe0 << 16);
-    g_localEntry.emblem = (g_localEntry.emblem & 0xffff8000) + 0x1ff;
+    g_localEntry.colours = (g_localEntry.colours & 0xffff) + (0xfbe0 << 16);
+    g_localEntry.colours = (g_localEntry.colours & 0xffff8000) + 0x1ff;
 }
 
 /* @implements 0x00e2c8 us IsLinkUsable
@@ -1304,19 +1304,19 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         NetEntry *me = g_netSession.Entries();
         EmblemReply q;
         g_screenManager.screen->v3(&q, 0);
-        int em = q.emblem[selectedCar];
+        int em = q.bodyColour[selectedCar];
         if (em) {
-            me->emblem &= ~0x8000;
+            me->colours &= ~0x8000;
             unsigned int c = _Z19GetBodyColourPackedi(em - 1);
-            me->emblem = (me->emblem & 0xffff)
+            me->colours = (me->colours & 0xffff)
                 + (((c >> 19) << 27) + (((c >> 10) & 0x3f) << 21) + (((c & 0xff) >> 3) << 16));
             unsigned int d = _Z20GetLightColourPackedi(em - 1);
             unsigned int red = (d >> 16) & 0xff;
             unsigned int green = (d >> 8) & 0xff;
             unsigned int blue = d & 0xff;
-            me->emblem = (me->emblem & 0xffff8000) + (((red >> 3) << 10) + ((green >> 3) << 5) + (blue >> 3));
+            me->colours = (me->colours & 0xffff8000) + (((red >> 3) << 10) + ((green >> 3) << 5) + (blue >> 3));
         } else {
-            me->emblem |= 0x8000;
+            me->colours |= 0x8000;
         }
         if (me->car != selectedCar)
             me->car = selectedCar;
@@ -1405,7 +1405,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     {
         EmblemReply q;
         g_screenManager.screen->v3(&q, 0);
-        g_chosenEmblem = q.emblem[selectedCar] - 1;
+        g_chosenEmblem = q.bodyColour[selectedCar] - 1;
     }
     g_chosenUseMiles = useMiles;
     g_chosenMusicMenu = bgmMenuNo;

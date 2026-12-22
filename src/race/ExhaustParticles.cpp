@@ -17,9 +17,9 @@ struct Vec4 {
 };
 
 struct View {
-    char m0[288];
+    char p0[288];
     float viewMatrix[16];
-    char m352[136];
+    char p352[136];
     float nearPlane;
 };
 
@@ -47,11 +47,11 @@ struct Particle {
     Particle *next;      /* next in its depth bucket */
     int color;
     unsigned char type;  /* which age table */
-    char m9;
+    char p9;
     unsigned char scale; /* opacity scale */
-    char m11;
+    char p11;
     unsigned short age;
-    char m14[2];
+    char p14[2];
     Vec4 pos;
     Vec4 vel;
     Vec4 screen;         /* the position in view space */

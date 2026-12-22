@@ -47,7 +47,7 @@ struct RaceInfo {
     int cars;
     int timeTrial;
     char m68[16];
-    int m84;
+    int showGhost;
     char m88[20];
     int lap;
     int position;
@@ -58,7 +58,7 @@ struct RaceInfo {
     int raceTime;
     char m136[44];
     float nitro[3];
-    int m192;
+    int wrongWay;
     struct InfoSub *sub;
     struct Records *rec;
     struct CarObj **list;
@@ -349,7 +349,7 @@ public:
     void ShowStock(int i, float x, float y, float z);
 
     int sprite[9];
-    int m60[3];
+    int stockState[3];
 };
 
 class C2DTotalTime : public C2DDecorationBase {
@@ -411,7 +411,7 @@ public:
     virtual int StepPiece();
 
     int sprite[1];
-    int m28;
+    int clearedAtBind28;
 };
 
 class C2DRaceInfo : public C2DDecorationBase {
@@ -816,7 +816,7 @@ int C2DCourseMapNormal::StepPiece()
 
     if (!r2p01IsWireless(race))
         PlaceMarker(s, 2, 1, mx, my);
-    else if (g_raceInfo->car->m76 == 0 || g_raceInfo->m84 == 0)
+    else if (g_raceInfo->car->m76 == 0 || g_raceInfo->showGhost == 0)
         PlaceMarker(s, 1, 0, mx, my);
     else
         PlaceMarker(s, 1, ((unsigned)(race->clk.t / 50) >> 3 ^ 1) & 1, mx, my);
@@ -975,9 +975,9 @@ int C2DNitro::BindPiece(Group *g, Race *r)
     ShowStock(0, z, z, z);
     ShowStock(1, z, z, z);
     ShowStock(2, z, z, z);
-    m60[2] = 0;
-    m60[1] = 0;
-    m60[0] = 0;
+    stockState[2] = 0;
+    stockState[1] = 0;
+    stockState[0] = 0;
     return 1;
 }
 
@@ -991,7 +991,7 @@ int C2DNitro::Draw()
 /* @draft 0x102ec4 us C2DNitro9StepPiece
    WHAT IT DOES: Steps the nitro gauge. During the start animation it places the three bars
    (ShowStock) from the race's nitro levels (scaled by one hundredth) and clears the race's
-   word at +140. After it, each bar starts a refill state (m60[i] = 1) when its level reaches
+   word at +140. After it, each bar starts a refill state (stockState[i] = 1) when its level reaches
    100; when the race flags a boost on bar i (kind 1 or 2 and i the selected bar) the bar is
    set to state 2 with a random shake offset (0 to 5, minus 2), and a state 2 bar otherwise
    returns to 0; then the bars are placed with their shake offsets and an alpha taken from
@@ -1019,19 +1019,19 @@ int C2DNitro::StepPiece()
     float lo = clk->lo;
 
     for (i = 0; i < 3; i++) {
-        if (m60[i] == 0) {
+        if (stockState[i] == 0) {
             if (g_raceInfo->nitro[i] >= 100.0f)
-                m60[i] = 1;
+                stockState[i] = 1;
         } else if (g_raceInfo->sub->Boosting() && i == g_raceInfo->sub->m10052) {
-            m60[i] = 2;
+            stockState[i] = 2;
             boost = 1;
             a[i] = rand() % 6 + -2.0f;
-        } else if (m60[i] == 2) {
-            m60[i] = 0;
+        } else if (stockState[i] == 2) {
+            stockState[i] = 0;
         }
     }
     for (i = 0; i < 3; i++) {
-        if (m60[i])
+        if (stockState[i])
             b[i] = boost ? hi : lo;
         ShowStock(i, g_raceInfo->nitro[i] * 0.01f, b[i], a[i]);
     }
@@ -1334,7 +1334,7 @@ int C2DFlag::BindPiece(Group *g, Race *r)
 {
     C2DDecorationBase::BindPiece(g, r);
     Show(0, 0);
-    m28 = 0;
+    clearedAtBind28 = 0;
     return 1;
 }
 
@@ -1372,7 +1372,7 @@ int C2DRaceInfo::Draw()
 
 /* @implements 0x1044fc us C2DRaceInfo9StepPiece
    WHAT IT DOES: The race info comment's step: picks the comment for the race state (the goal
-   comments by result in mode 2, the mode 4 comment, or comment 1 while the +192 flag is set,
+   comments by result in mode 2, the mode 4 comment, or comment 1 while the car goes the wrong way,
    blinking every 8 fiftieths of the clock) and shows or hides its sprite. Returns 0. */
 int C2DRaceInfo::StepPiece()
 {
@@ -1392,7 +1392,7 @@ int C2DRaceInfo::StepPiece()
     } else if (ri->mode == 4) {
         ShowComment(2);
         shown = 1;
-    } else if (ri->m192 != 0) {
+    } else if (ri->wrongWay != 0) {
         ShowComment(1);
         shown = (((unsigned)(race->clk.t / 50) >> 3) ^ 1) & 1;
     } else {
