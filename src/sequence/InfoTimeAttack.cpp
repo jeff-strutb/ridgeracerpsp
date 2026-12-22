@@ -398,30 +398,19 @@ CInfoTimeAttack::~CInfoTimeAttack()
 /* @implements 0x0eef78 us _ZN7RacePSP15CInfoTimeAttackD0Ev
    WHAT IT DOES: the deleting destructor. */
 
-/* @draft 0x0eefd8 us SetupTimeAttack
+/* @implements 0x0eefd8 us SetupTimeAttack
    WHAT IT DOES: sets the information up for the race from the sequence's race setup: looks
        up the race sequence and its number, clears the frame count, takes the replay flag and
        frames, the player's and the ghost's inputs, then fills the race information record
        (rows, laps, clock, cars, the ghost, the course record, the player's car, the lap and
        sector counters, the sector ends and target times), and starts the ranking checker;
        finally the standing table and the ghost car.
-   HOW: the record is read afresh after each call that may change it, each time into a pointer
-       of its own. The rows are found into named copies, then stored in the record. The car's
-       finish kind is read before the record's counters are set, the course row before the
-       sector and lap are cleared.
+   HOW: the race's part of the record is filled through g_raceInfoOwner and the setup's car
+       controller, each named at every use. The rows are found into named copies, then stored in
+       the record. The car's finish kind is read before the record's counters are set, the course
+       row before the sector and lap are cleared.
    WAITS: no
-   entry: this, the race setup; exit: none
-   Remaining difference (14 of 494 words): a3 and t0 swapped between the time left (8 / 44) and the
-   car controller (10 / 56), and the record is loaded after the sector count's cell for the first
-   loop test, before it in retail. Both would follow if the upper half of g_raceInfoOwner's address
-   were set inside these two blocks at sched1: its load then waits for the stores ahead of it and
-   falls into the time left's life, and at the loop test it goes first. Here gcse keeps one
-   register for it over the whole function. Another symbol for the first two records changes the
-   listing elsewhere, so it is not that.
-   Tried without change: the sector count through an inline, the controller read in place or through
-   inlines, the ghost as a conditional, one record for the laps, the loop counter outside. Further
-   off: the ghost with if and else, the float cleared later, the sequence number as long, the record's
-   address or the controller as an int, the setup's words as long, the rows as pointers. */
+   entry: this, the race setup; exit: none */
 void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();
@@ -475,27 +464,25 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
         (const char *)g_raceDataBase.Get("CourseNumber", (const char *)sequenceRow, 0));
     courseInfo->course = course;
 
-    RaceInfo *ri = g_raceInfoOwner;
     ghostEndFrame = 0;
-    ri->sequenceNumber = sequenceNumber;
-    ri->replay = s->m16;
-    ri->recordTime = s->m44;
-    ri->recordLapTime = s->m48;
-    ri->timeLeft = 10800000;
-    ri->laps = s->m12;
-    ri->clockBase = -9000;
-    ri->clock = ri->clockBase - s->m52 * 50 - 3000;
-    CCarJobCtrlPSP *ctrl = s->m24;
-    ri->cars = ctrl->m12 + ctrl->m16;
-    ri->qualifyPlace = 0;
-    ri->m72 = 0;
-    ghost = (ctrl->m12 == 2) - 1;
-    ri->courseRecord = s->m40;
-    ri->newRecord = 0;
-    ri->showGhost = s->m96;
-    ri->m88 = 0;
-    ri->m92 = 0;
-    ri->playerCar = s->m24->GetMyCar(0);
+    g_raceInfoOwner->sequenceNumber = sequenceNumber;
+    g_raceInfoOwner->replay = s->m16;
+    g_raceInfoOwner->recordTime = s->m44;
+    g_raceInfoOwner->recordLapTime = s->m48;
+    g_raceInfoOwner->timeLeft = 10800000;
+    g_raceInfoOwner->laps = s->m12;
+    g_raceInfoOwner->clockBase = -9000;
+    g_raceInfoOwner->clock = g_raceInfoOwner->clockBase - s->m52 * 50 - 3000;
+    g_raceInfoOwner->cars = s->m24->m12 + s->m24->m16;
+    g_raceInfoOwner->qualifyPlace = 0;
+    g_raceInfoOwner->m72 = 0;
+    ghost = (s->m24->m12 == 2) - 1;
+    g_raceInfoOwner->courseRecord = s->m40;
+    g_raceInfoOwner->newRecord = 0;
+    g_raceInfoOwner->showGhost = s->m96;
+    g_raceInfoOwner->m88 = 0;
+    g_raceInfoOwner->m92 = 0;
+    g_raceInfoOwner->playerCar = s->m24->GetMyCar(0);
     InfoCar *c = s->m24->GetMyCar(0);
     c->finishKind = 2;
     car = c;
