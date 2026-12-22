@@ -174,9 +174,9 @@ Vec4 Vec3TransformM100(const Mat34 &m, const Vec4 &v);
 /* The planes of a course area near a point, and the outline test against them
    (src/race/TrackGeometry.cpp). */
 int CollectPlanes(PlaneList *list, int area, float x, float z);
-extern "C" int PushOutlineFromWalls(PlaneList *list, const Vec4 *to, const Vec4 *from, Vec4 *out3, Vec4 *out4,
-                        float *angle, float *speed, Vec4 *dir, float toAngle, float fromAngle,
-                        Vec4 *endA, Vec4 *endB);
+extern "C" int PushOutlineFromWalls(PlaneList *const list, const Vec4 *to, float toAngle, const Vec4 *from,
+                                    float fromAngle, Vec4 *push, Vec4 *slide, float *contactAngle,
+                                    float *speed, Vec4 *edgeDir, Vec4 *end0, Vec4 *end1);
 
 /* The arc sine of s through the two argument arc tangent. */
 static inline float AsinPoly(float s)
@@ -250,8 +250,8 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
     Vec3ScaleSelf(&to, 1000.0f);
     from.SetYZ1(-from.v[VY], -from.v[VZ]);
     Vec3ScaleSelf(&from, 1000.0f);
-    int kind = PushOutlineFromWalls(walls, &to, &from, &push, &slide, &angle.a, &speed, &dir, toAngle,
-                                    fromAngle, &endA, &endB);
+    int kind = PushOutlineFromWalls(walls, &to, toAngle, &from, fromAngle, &push, &slide, &angle.a, &speed,
+                                    &dir, &endA, &endB);
 
     out.Set(0.0f, 0.0f, 0.0f, 0.0f);
     car->wallHitAngle.a = 0.0f;

@@ -518,14 +518,7 @@ static inline void SetWrapped(Angle *a, float ang)
     WrapAngleSplitTurn(a);
 }
 
-/* Turns a pair of coordinates, or a vector, by an angle, wrapped first. */
-static inline void TurnPair(float *x, float *y, float ang)
-{
-    Angle t;
-    SetWrapped(&t, ang);
-    Rotate2D(t, x, y);
-}
-
+/* Turns a vector by an angle, wrapped first. */
 static inline void Turn(Vec2 *v, float ang)
 {
     Angle t;
@@ -538,6 +531,46 @@ static inline void TurnBy(Vec2 *v, Angle by)
 {
     by.Wrap();
     Rotate2D(by, &v->x, &v->y);
+}
+
+/* The same with an angle of its own, set and then wrapped. */
+static inline void TurnTo(Vec2 *v, float ang)
+{
+    Angle t;
+    t.a = ang;
+    t.Wrap();
+    Rotate2D(t, &v->x, &v->y);
+}
+
+/* Turns a point or a direction on the ground by an angle, wrapped first. */
+static inline void TurnGround(Vec4 *v, float ang)
+{
+    Angle t;
+    SetWrapped(&t, ang);
+    Rotate2D(t, &v->z, &v->x);
+}
+
+/* The larger and the smaller of two values. */
+static inline float Larger(float a, float b)
+{
+    return a < b ? b : a;
+}
+
+static inline float Smaller(float a, float b)
+{
+    return a < b ? a : b;
+}
+
+/* Stores a value, or a pair, through the addresses of the coordinates. */
+static inline void SetCoord(float *p, float v)
+{
+    *p = v;
+}
+
+static inline void SetPair(float *px, float *py, float x, float y)
+{
+    *px = x;
+    *py = y;
 }
 
 /* @implements 0x0b2120 us FindWallSlide
@@ -852,7 +885,16 @@ static inline const Vec2 *SegmentEnd(const Segment *s, int i)
     return &s->p[i];
 }
 
-/* @draft 0x0b2f18 us PushOutlineFromWalls
+/* Takes the two ends of an edge into a frame: the way from its origin, turned by its angle. */
+static inline void TurnEdge(Vec2 *end, const Vec2 &from, float ang)
+{
+    end[0] -= from;
+    Turn(&end[0], ang);
+    end[1] -= from;
+    Turn(&end[1], ang);
+}
+
+/* @implements 0x0b2f18 us PushOutlineFromWalls
    WHAT IT DOES: Moves a car's outline from one position and heading to another against the wall
    edges of the list and gives the push that keeps it out of the walls, the slide along the wall
    and the contact.
@@ -881,15 +923,19 @@ static inline const Vec2 *SegmentEnd(const Segment *s, int i)
    or side tested against it (f4, f6) and the gap (f20) are such; the loops that flag the edges
    index the points with the vertex counter (s0), as does the flag loop inside stage 3. turn.a heads
    the chain that clears yMin and slip: retail reads it back for the four stores.
-   Left: 545 of 3582 words by position, 88 lines lined up; the size is right. 244 words differ only
-   in a stack offset or a branch distance: retail leaves two angle slots unused (sp+2128, sp+2132)
-   between the first outline loop and the second flag loop, so the later slots lie 8 bytes lower
-   here. The rest: pair (s8 in retail) is spilled in stage 2 in place of the vertex's offset; the
-   box's last limit is formed after the first load of the three loops that follow it; the registers
-   of rel and of the lower gap; the order of the two stores to pts[k] in two flag loops. */
-extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *from, Vec4 *push, Vec4 *slide,
-                                    float *contactAngle, float *speed, Vec4 *edgeDir, float toAngle,
-                                    float fromAngle, Vec4 *end0, Vec4 *end1)
+   Four loops here never run: those over `corners`, a count that is always 0, one after each box of
+   four limits. Retail holds no instruction of them, but they left traces. The bound of a loop keeps
+   the flag loop's first load below the last limit at each of the four boxes; two angle slots stay
+   unused (sp+2128, sp+2132) between the first outline loop and the flag loop after the first push,
+   so two turns by an angle were dropped there; and the loop in stage 3 read the number of walls. What
+   they went over is our reading (points added at the walls' corners, placed after the walls) and
+   cannot be proven from the binary: other bodies with the same turns and reads give the same words.
+   The order of the parameters (each angle after its position) is read from the order in which the
+   entry saves them; the list is const as `this` is in a method, which shows in one branch that skips
+   the reload of it. */
+extern "C" int PushOutlineFromWalls(PlaneList *const o, const Vec4 *to, float toAngle, const Vec4 *from,
+                                    float fromAngle, Vec4 *push, Vec4 *slide, float *contactAngle,
+                                    float *speed, Vec4 *edgeDir, Vec4 *end0, Vec4 *end1)
 {
     float side[4], depth[2], same[2];
     Vec4 contact;
@@ -898,7 +944,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
     Vec2 pts[128];
     float margin = 10.0f;
     unsigned short bestEdge, bestVert;
-    int result, hitAny;
+    int result, hitAny, end;
     float bestLen, ang, xMin, xMax, yMin, yMax, reach;
     float ex, ey, sx, sy, gap;
     const GroundPoint *wall;
@@ -939,11 +985,18 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
     xMin = -yMax;
     xMax = Length(d) - xMin;
     yMin = xMin;
+    /* No points are added at the walls' corners; they would follow the walls in the list. */
+    int corners = 0;
+    for (k = 0; k < corners; k++) {
+        pair = (o->count + k) * 2;
+        TurnEdge(&pts[pair], start, ang);
+        flags[o->count + k].v = 0;
+    }
     for (i = 0; i < o->count; i++) {
         wall = o->edge[i];
         k = i * 2;
 
-        pts[k].Set(wall[0].x, wall[0].y);
+        SetPair(&pts[k].x, &pts[k].y, wall[0].x, wall[0].y);
         d = pts[k];
         d -= start;
         Turn(&d, ang);
@@ -968,9 +1021,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         return 0;
 
     /* The outline at both ends of the move. */
-    bestLen = 0.0f;
     best.x = 0.0f;
     best.y = 0.0f;
+    bestLen = 0.0f;
     for (i = 0; i < o->outline->n; i++) {
         a = o->outline->v[i];
         TurnBy(&a, AngleOf(-fromAngle));
@@ -986,9 +1039,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
 
     /* Each vertex's path against each edge left. */
     for (i = 0; i < o->count; i++) {
+        pair = i * 2;
         if (flags[i].v)
             continue;
-        pair = i * 2;
         const Vec2 *edge = &pts[pair];
         ex = edge[0].x - edge[1].x;
         ey = edge[0].y - edge[1].y;
@@ -1060,6 +1113,11 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         xMax = Length(d) + o->outline->r + o->outline->CentreLength();
         yMax = o->outline->r + o->outline->CentreLength();
         yMin = -(o->outline->r + o->outline->CentreLength());
+        for (k = 0; k < corners; k++) {
+            pair = (o->count + k) * 2;
+            TurnEdge(&pts[pair], start, ang);
+            flags[o->count + k].v = 0;
+        }
         for (i = 0; i < o->count; i++) {
             k = i * 2;
 
@@ -1094,9 +1152,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
     back.y = 0.0f;
     reach = 0.0f;
     for (i = 0; i < o->count; i++) {
+        pair = i * 2;
         if (flags[i].v)
             continue;
-        pair = i * 2;
         const Vec2 *edge = &pts[pair];
         ex = edge[0].x - edge[1].x;
         ey = edge[0].y - edge[1].y;
@@ -1122,14 +1180,14 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
             /* The end of the edge that stands inside, and the bisector of the walls there. */
             b.Set(workX[k], workY[k]);
             c.Set(workX[next], workY[next]);
-            int end = TriangleCross2D(&b, &c, f) > 0.0f;
+            end = TriangleCross2D(&b, &c, f) > 0.0f;
             wall = o->edge[i];
             end ^= 1;
             wall += end;
             a.Set(wall[1].x - wall[0].x, wall[1].y - wall[0].y);
             d.Set(wall[-1].x - wall[0].x, wall[-1].y - wall[0].y);
             const Vec2 *p = &pts[pair + end];
-            b.Set(workX[k] - p->x, workY[k] - p->y);
+            SetPair(&b.x, &b.y, workX[k] - p->x, workY[k] - p->y);
             c.Set(workX[next] - p->x, workY[next] - p->y);
             best = Sum(&a, &d);
             ang = -Atan2Poly(best.y, best.x);
@@ -1160,8 +1218,8 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
                 continue;
             if (cut <= reach)
                 continue;
-            bestEdge = i;
             reach = cut;
+            bestEdge = i;
             if (end != 0) {
                 for (int j = 0; j < o->count; j++) {
                     const GroundPoint *q = o->edge[j];
@@ -1180,7 +1238,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         result = 2;
         best.x = margin;
         best.y = 0.0f;
-        Turn(&best, -backAng);
+        TurnBy(&best, AngleOf(-backAng));
         push->x = push->x + back.X();
         push->z = push->z + back.Y();
         contact.x = contact.x + (back.X() + best.X());
@@ -1198,6 +1256,10 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         xMax = at.x + o->outline->r + o->outline->CentreLength();
         yMax = at.y + o->outline->r + o->outline->CentreLength();
         yMin = at.y - (o->outline->r + o->outline->CentreLength());
+        for (k = 0; k < corners; k++) {
+            pair = o->count + k;
+            flags[pair].v = 0;
+        }
         for (i = 0; i < o->count; i++) {
             wall = o->edge[i];
             k = i * 2;
@@ -1336,6 +1398,8 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
                     xMax = at.x + o->outline->r + o->outline->CentreLength();
                     yMax = at.y + o->outline->r + o->outline->CentreLength();
                     yMin = -(at.y + o->outline->r + o->outline->CentreLength());
+                    for (next = 0; next < corners; next++)
+                        flags[i + 1 + next].v = 0;
 
                     /* Retail clears the flag in both places, so every later edge is tested. */
                     for (k = i + 1; k < o->count; k++) {
@@ -1447,9 +1511,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
             bestLen = 0.0f;
             for (i = 0; i < o->outline->n; i++) {
                 a = o->outline->v[i];
-                TurnBy(&a, AngleOf(-toAngle));
+                TurnTo(&a, -toAngle);
                 a += slip;
-                Turn(&a, ang);
+                TurnTo(&a, ang);
                 toX[i] = a.X();
                 toY[i] = a.Y();
             }
@@ -1480,7 +1544,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
                     gap = TriangleCross2D(&seg.p[0], &seg.p[1], &a);
                     if (gap > 0.0f)
                         continue;
-                    if (SegmentEnd(&seg, (next + 1) % 2)->y < bottom.y)
+                    if (bottom.y > SegmentEnd(&seg, (next + 1) % 2)->y)
                         continue;
                     if (top.y < SegmentEnd(&seg, next)->y)
                         continue;
@@ -1507,7 +1571,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
                         gapHigh = -((SegmentEnd(&seg, next)->x + (top.y - SegmentEnd(&seg, next)->y) * slope)
                                     - top.x);
                     }
-                    gap = gapHigh < gapLow ? gapLow : gapHigh;
+                    gap = Larger(gapHigh, gapLow);
                     if (bestLen < gap) {
                         if (gap <= Length(slip)) {
                             bestEdge = i;
@@ -1542,7 +1606,7 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
                 wall = o->edge[i];
                 k = i * 2;
 
-                pts[k].Set(wall[0].x, wall[0].y);
+                SetPair(&pts[k].x, &pts[k].y, wall[0].x, wall[0].y);
                 d = pts[k];
                 d -= base;
                 Turn(&d, ang);
@@ -1577,9 +1641,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
                     toY[i] = a.Y() + slip.Z();
                 }
                 for (i = first; i < count; i++) {
+                    pair = i * 2;
                     if (flags[i].v)
                         continue;
-                    pair = i * 2;
                     const Vec2 *edge = &pts[pair];
                     ex = edge[0].x - edge[1].x;
                     ey = edge[0].y - edge[1].y;
@@ -1648,15 +1712,15 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
         float pz = to->z + push->z;
         float height = g_mapManager.Areas()->GetHeightBelow(px, to->y + push->y, pz);
         same[0] = g_mapManager.Areas()->GetHeightBelow(to->x, to->y, to->z);
-        push->y = height - same[0];
-        contact.y = height - same[0];
+        SetCoord(&push->y, height - same[0]);
+        SetCoord(&contact.y, height - same[0]);
         Vec4 point = *to + contact;
         wall = o->edge[bestEdge];
         a.Set(wall[1].x - wall[0].x, wall[1].y - wall[0].y);
         float edgeAng = Atan2Poly(a.y, a.x);
         float edgeBack = -edgeAng;
         rel = point - *to;
-        TurnPair(&rel.z, &rel.x, edgeAng);
+        TurnGround(&rel, edgeAng);
         if (rel.x * rel.x + rel.z * rel.z < 9.999999747378752e-05f) {
             rel.y = 0.0f;
         } else {
@@ -1670,12 +1734,9 @@ extern "C" int PushOutlineFromWalls(PlaneList *o, const Vec4 *to, const Vec4 *fr
             same[1] = Length(travel) / Length(rel);
             rel *= same[1];
         }
-        float climb = rel.y;
-        if (!(climb < 163.3333740234375f))
-            climb = 163.3333740234375f;
-        rel.y = climb;
+        SetCoord(&rel.y, Smaller(rel.y, 163.3333740234375f));
         rel.x = 0.0f;
-        TurnPair(&rel.z, &rel.x, edgeBack);
+        TurnGround(&rel, edgeBack);
         *slide = rel;
         i = (bestVert + 1) % o->outline->n;
         a = OutlineVertex(o->outline, bestVert);
@@ -1703,7 +1764,7 @@ extern "C" int PushFromWallsNoEdge(PlaneList *o, const Vec4 *to, const Vec4 *fro
 {
     Vec4 end0, end1;
 
-    return PushOutlineFromWalls(o, to, from, push, slide, contactAngle, speed, edgeDir, toAngle, fromAngle,
+    return PushOutlineFromWalls(o, to, toAngle, from, fromAngle, push, slide, contactAngle, speed, edgeDir,
                                 &end0, &end1);
 }
 
