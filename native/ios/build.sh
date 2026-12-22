@@ -11,7 +11,7 @@
 #
 # The result is "build/native/ios/Ridge Racer.app". It is signed with your own certificate when this Mac has a
 # profile for com.strutb.ridgeracer or for any app, and is left unsigned otherwise. The disc is converted once: an
-# rrdata.bin made by native/build.sh is taken from there. The icon needs that build too.
+# rrdata.bin made by native/build.sh is taken from there.
 set -e
 cd "$(dirname "$0")/../.."
 sdk=iphoneos platform=iPhoneOS out=build/native/ios install="" device="" no_media=OFF provision=""
@@ -56,17 +56,15 @@ printf 'APPL????' > "$app/PkgInfo"
 # ---- the icon ----
 icon=$out/Assets.xcassets/AppIcon.appiconset
 mkdir -p $icon
-if [ -f $icon/icon.png ] || native/tools/appicon.sh $icon/icon.png 1024; then
-    printf '{ "info" : { "author" : "xcode", "version" : 1 } }\n' > $out/Assets.xcassets/Contents.json
-    printf '%s\n' '{ "images" : [ { "filename" : "icon.png", "idiom" : "universal", "platform" : "ios",' \
-        '"size" : "1024x1024" } ], "info" : { "author" : "xcode", "version" : 1 } }' > $icon/Contents.json
-    xcrun actool $out/Assets.xcassets --compile "$app" --platform $sdk --minimum-deployment-target 16.0 \
-        --app-icon AppIcon --target-device iphone --target-device ipad --output-partial-info-plist $out/icon.plist \
-        --errors --warnings --output-format human-readable-text > $out/actool.log || { cat $out/actool.log >&2; exit 1; }
-    /usr/libexec/PlistBuddy -c "Merge $out/icon.plist" "$app/Info.plist"
-else
-    echo "ios/build.sh: the app has no icon" >&2
-fi
+cp native/icon/ios.png $icon/icon.png
+printf '{ "info" : { "author" : "xcode", "version" : 1 } }\n' > $out/Assets.xcassets/Contents.json
+printf '%s\n' '{ "images" : [ { "filename" : "icon.png", "idiom" : "universal", "platform" : "ios",' \
+    '"size" : "1024x1024" } ], "info" : { "author" : "xcode", "version" : 1 } }' > $icon/Contents.json
+# (whole paths: actool works in a process that other builds share, and that one is in a folder of its own)
+xcrun actool "$PWD/$out/Assets.xcassets" --compile "$PWD/$app" --platform $sdk --minimum-deployment-target 16.0 \
+    --app-icon AppIcon --target-device iphone --target-device ipad --output-partial-info-plist "$PWD/$out/icon.plist" \
+    --errors --warnings --output-format human-readable-text > $out/actool.log || { cat $out/actool.log >&2; exit 1; }
+/usr/libexec/PlistBuddy -c "Merge $out/icon.plist" "$app/Info.plist"
 plutil -convert binary1 "$app/Info.plist"
 
 # ---- signing ----

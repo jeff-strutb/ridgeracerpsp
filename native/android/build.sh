@@ -8,7 +8,7 @@
 #   --install      put it on the connected phone with adb (its saves stay)
 #
 # The result is build/native/android/ridgeracer.apk. The disc is converted once: an rrdata.bin made by
-# native/build.sh is taken from there, and the icon needs that build too.
+# native/build.sh is taken from there.
 #
 # Needs the Android SDK (ANDROID_HOME, or ~/Library/Android/sdk, or ~/Android/Sdk) with a platform of 35 or later and
 # its build tools, the NDK (ANDROID_NDK_HOME, or the newest in the SDK's ndk folder), a JDK, CMake, Ninja, Python 3.
@@ -75,36 +75,14 @@ javac --release 11 -Xlint:all,-options -Werror -cp "$jar" -d "$w/classes" \
     native/android/java/com/strutb/ridgeracer/GameActivity.java
 find "$w/classes" -name '*.class' -exec "$tools/d8" --release --min-api $min_sdk --lib "$jar" --output "$w/files" {} +
 
-# ---- the icon: the picture in the middle of white, where every shape of icon leaves it whole ----
-icon=$out/icon.png res="" icons=""
-if [ -f "$icon" ] || native/tools/appicon.sh "$icon" 432; then
-    mkdir -p "$w/icon/drawable-nodpi" "$w/icon/mipmap-anydpi"
-    cp "$icon" "$w/icon/drawable-nodpi/title.png"
-    cat > "$w/icon/mipmap-anydpi/icon.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/white"/>
-    <foreground><inset android:drawable="@drawable/title" android:inset="17%"/></foreground>
-</adaptive-icon>
-XML
-    "$tools/aapt2" compile --dir "$w/icon" -o "$w/icon.zip"
-    icons=$w/icon.zip
-else
-    echo "android/build.sh: the app has no icon" >&2
-fi
-
 # ---- the package ----
+mkdir -p "$w/icon/drawable-nodpi"
+cp native/icon/android.png "$w/icon/drawable-nodpi/icon_picture.png"
+"$tools/aapt2" compile --dir "$w/icon" -o "$w/icon.zip"
 "$tools/aapt2" compile --dir native/android/res -o "$w/res.zip"
-manifest=$w/AndroidManifest.xml
-if [ -n "$icons" ]; then
-    sed 's|android:label="Ridge Racer"|& android:icon="@mipmap/icon"|' native/android/AndroidManifest.xml > "$manifest"
-else
-    cp native/android/AndroidManifest.xml "$manifest"
-fi
-# shellcheck disable=SC2086
-"$tools/aapt2" link -I "$jar" --manifest "$manifest" --min-sdk-version $min_sdk --target-sdk-version $target_sdk \
-    --version-code "$(git rev-list --count HEAD 2> /dev/null || echo 1)" --version-name $version \
-    -o "$w/base.apk" "$w/res.zip" $icons
+"$tools/aapt2" link -I "$jar" --manifest native/android/AndroidManifest.xml --min-sdk-version $min_sdk \
+    --target-sdk-version $target_sdk --version-code "$(git rev-list --count HEAD 2> /dev/null || echo 1)" \
+    --version-name $version -o "$w/base.apk" "$w/res.zip" "$w/icon.zip"
 "$tools/zipalign" -f 4 "$w/base.apk" "$w/unsigned.apk"
 # The data and the program lie in the package as they are, each at the start of a page of 16 KB: they are used from
 # there. The data goes in here and not with zip and zipalign, which would write its two gigabytes twice more.

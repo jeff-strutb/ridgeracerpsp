@@ -118,6 +118,8 @@ options.
 | Menus | tap an entry, or swipe; the round button at the lower right goes back |
 | Controls page | tap with three fingers |
 
+The icon of all five systems is one picture, `native/icon/icon.jpg`; after changing it, run `native/tools/appicon.sh`.
+
 The keys are the usual ones with the game's first button layout. Yours are kept in `keys.cfg`, beside the saves.
 
 ### Checks

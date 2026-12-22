@@ -1,6 +1,7 @@
-/* game.rc: what the Windows program says about itself: its name and version, and a manifest. */
+/* game.rc: what the Windows program says about itself: its icon, name and version, and a manifest. */
 #include <windows.h>
 
+1 ICON "windows.ico"
 1 RT_MANIFEST "game.manifest"
 
 VS_VERSION_INFO VERSIONINFO

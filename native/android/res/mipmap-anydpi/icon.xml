@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The whole icon is the picture behind; a launcher shows its middle two thirds. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_picture"/>
+    <foreground android:drawable="@android:color/transparent"/>
+</adaptive-icon>

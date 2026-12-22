@@ -1,31 +1,62 @@
 #!/bin/sh
-# Makes a picture for an app's icon: the two words of the game's own title one above the other, on white with the
-# menus' red. This system's build of the game draws them, which has to be there with its rrdata.bin
-# (native/build.sh). Nothing of it is kept in the source.
+# Makes every system's icon from the one picture, native/icon/icon.jpg (square). What it makes is kept beside the
+# picture, so that a build needs none of these tools: run this again only when the picture changes, on a Mac.
 #
-#   native/tools/appicon.sh OUT.png SIZE
+#   native/tools/appicon.sh
+#
+#   ios.png       1024, whole: the system rounds it
+#   macos.icns    16 to 1024, rounded with the margin that a Mac's icons have
+#   windows.ico   16 to 256, in the program
+#   linux.png     256, beside the program
+#   android.png   432, an adaptive icon's 108 units: the picture in the 72 that show, its edges mirrored around it
+#
+# Needs ffmpeg ($FFMPEG, or on the path), Python 3 and iconutil.
 set -e
-[ $# = 2 ] || { echo "usage: appicon.sh OUT.png SIZE" >&2; exit 2; }
-out=$1 size=$2
-root=$(cd "$(dirname "$0")/../.." && pwd)
-case $(uname -s) in
-    Darwin) here=macos ;;
-    *) here=linux ;;
-esac
-game=$root/build/native/$here/ridgeracer
-[ -x "$game" ] && [ -f "$(dirname "$game")/rrdata.bin" ] ||
-    { echo "appicon.sh: needs $game and its rrdata.bin: run native/build.sh" >&2; exit 1; }
+cd "$(dirname "$0")/../icon"
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
-# past the first pictures to the title, before its line of text has come up
-RR_SAVEDIR=$w RR_SCALE=8 RR_PRESS="500-505:SELECT 800-805:START" \
-    "$game" --headless --fast --window 2400x1104 --screenshot 900 "$w/title.png" 2> "$w/log" ||
-    { cat "$w/log" >&2; exit 1; }
-# the words' places in a title 1200 wide; the light pattern behind them is made white
-"${FFMPEG:-ffmpeg}" -v error -y -i "$w/title.png" -f lavfi -i "color=white:s=1200x1200" -filter_complex "
-    [0]scale=4800:-1:flags=lanczos,format=rgb24,curves=all='0/0 0.5/0.5 0.86/1 1/1',split[a][b];
-    [a]crop=1660:440:672:612,drawbox=1600:240:60:200:white:fill,drawbox=0:262:58:62:white:fill,scale=1038:-1:flags=lanczos[ridge];
-    [b]crop=1808:440:2280:612,drawbox=0:0:44:200:white:fill,drawbox=1680:256:90:56:white:fill,scale=1130:-1:flags=lanczos[racer];
-    [1]format=rgb24,drawbox=0:990:1200:210:0xc41212:fill[c];
-    [c][ridge]overlay=35:225[d];
-    [d][racer]overlay=35:575,scale=$size:$size:flags=lanczos,format=rgb24" -frames:v 1 "$out"
+ff() { "${FFMPEG:-ffmpeg}" -nostdin -v error -y "$@"; }
+to() { echo "scale=$1:$1:flags=lanczos+accurate_rnd+full_chroma_int"; }
+
+ff -i icon.jpg -vf "$(to 1024),format=rgb24" -frames:v 1 ios.png
+ff -i icon.jpg -vf "$(to 256),format=rgb24" -frames:v 1 linux.png
+ff -i icon.jpg -vf "$(to 288),format=gbrp,pad=432:432:72:72,fillborders=72:72:72:72:mirror,format=rgb24" \
+    -frames:v 1 android.png
+
+# the Mac's shape: 824 of 1024, straight sides and corners that begin 237 before the end, as Apple's radius of 185
+# with its soft start does; drawn at twice the size for a smooth edge
+ff -i icon.jpg -vf "$(to 1648),format=gbrap,pad=2048:2048:200:200:black@0,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':\
+a='255*lte(pow(max(abs(X-1023.5)-350,0)/474,2.67)+pow(max(abs(Y-1023.5)-350,0)/474,2.67),1)',format=rgba" -frames:v 1 "$w/mac.png"
+set="$w/macos.iconset"
+mkdir "$set"
+for n in 16 32 128 256 512; do
+    ff -i "$w/mac.png" -vf "$(to $n)" -frames:v 1 "$set/icon_${n}x$n.png"
+    ff -i "$w/mac.png" -vf "$(to $((n * 2)))" -frames:v 1 "$set/icon_${n}x$n@2x.png"
+done
+iconutil -c icns -o macos.icns "$set"
+
+# Windows: plain bitmaps, and PNG for the largest (ffmpeg's own .ico cuts the bitmaps' masks short)
+sizes="16 20 24 32 40 48 64 96"
+for s in $sizes; do
+    ff -i icon.jpg -vf "$(to "$s"),format=bgra,vflip" -frames:v 1 -f rawvideo "$w/$s.bgra"
+done
+ff -i icon.jpg -vf "$(to 256),format=rgba" -frames:v 1 "$w/256.png"
+# shellcheck disable=SC2086
+python3 - "$w" $sizes <<'PY'
+import struct, sys
+w, sizes = sys.argv[1], [int(s) for s in sys.argv[2:]]
+pics = []
+for s in sizes:
+    mask = bytes((s + 31) // 32 * 4 * s)
+    head = struct.pack('<IiiHHIIiiII', 40, s, s * 2, 1, 32, 0, s * s * 4 + len(mask), 0, 0, 0, 0)
+    pics.append((s, head + open('%s/%d.bgra' % (w, s), 'rb').read() + mask))
+pics.append((256, open(w + '/256.png', 'rb').read()))
+at = 6 + 16 * len(pics)
+with open('windows.ico', 'wb') as f:
+    f.write(struct.pack('<HHH', 0, 1, len(pics)))
+    for s, d in pics:
+        f.write(struct.pack('<BBBBHHII', s & 255, s & 255, 0, 0, 1, 32, len(d), at))
+        at += len(d)
+    for s, d in pics:
+        f.write(d)
+PY

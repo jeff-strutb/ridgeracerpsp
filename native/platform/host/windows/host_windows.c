@@ -276,14 +276,12 @@ int host_window_open(int width, int height, int fullscreen, const char *title)
                           r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
     if (!s_win)
         return 0;
-    {   /* the window's icon, when there is an icon.ico beside the game */
-        char p[1100];
-        WCHAR ico[1100];
+    {   /* the window's icon: the program's own (game.rc) */
         HANDLE big, small;
-        snprintf(p, sizeof p, "%s\\icon.ico", s_res);
-        wide(p, ico, 1100);
-        big = LoadImageW(NULL, ico, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_LOADFROMFILE);
-        small = LoadImageW(NULL, ico, IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
+        big = LoadImageW(wc.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON),
+                         GetSystemMetrics(SM_CYICON), LR_SHARED);
+        small = LoadImageW(wc.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                           GetSystemMetrics(SM_CYSMICON), LR_SHARED);
         if (big)
             SendMessageW(s_win, WM_SETICON, ICON_BIG, (LPARAM)big);
         if (small)

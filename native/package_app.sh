@@ -17,6 +17,7 @@ cp "$out/ridgeracer" "$app/Contents/MacOS/ridgeracer"
 # (a clone takes no room where the disk can make one)
 cp -c "$out/rrdata.bin" "$app/Contents/Resources/rrdata.bin" 2>/dev/null ||
     cp "$out/rrdata.bin" "$app/Contents/Resources/rrdata.bin"
+cp native/icon/macos.icns "$app/Contents/Resources/icon.icns"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -26,6 +27,7 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundleDisplayName</key><string>Ridge Racer</string>
     <key>CFBundleIdentifier</key><string>com.strutb.ridgeracer</string>
     <key>CFBundleExecutable</key><string>ridgeracer</string>
+    <key>CFBundleIconFile</key><string>icon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>

@@ -38,7 +38,8 @@ instruction set, no GE command words, no kernel calls, no memory map, no Sony co
 | `platform/audio/`, `platform/movie/` | voice mixer, streamed music, video playback |
 | `platform/os/` | threads, time, input, saves, dialogs, text entry, network, start-up |
 | `platform/host/` | one small interface per OS (window, input, audio out, files, UDP) |
-| `ios/`, `android/` | the two phone builds: packaging, signing, icon |
+| `ios/`, `android/` | the two phone builds: packaging, signing |
+| `icon/` | the icon's picture and every system's icon, made from it by `tools/appicon.sh` |
 | `convert/` | the disc converter, run by the build |
 | `tools/` | `viewdb.py` (what the decomp knows of each record), `liftdata.py` (tables out of BOOT.BIN), `coverage.py` |
 

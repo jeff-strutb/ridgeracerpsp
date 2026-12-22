@@ -141,8 +141,8 @@ endif()
 if(WIN32)
     list(APPEND host_src platform/host/windows/game.rc)
     set_source_files_properties(platform/host/windows/game.rc PROPERTIES
-        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/platform/host/windows"
-        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/platform/host/windows/game.manifest")
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/platform/host/windows;${CMAKE_CURRENT_SOURCE_DIR}/icon"
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/platform/host/windows/game.manifest;${CMAKE_CURRENT_SOURCE_DIR}/icon/windows.ico")
 endif()
 
 if(ANDROID)
@@ -191,4 +191,5 @@ else()
     find_package(Threads REQUIRED)
     target_link_libraries(ridgeracer PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m rt)
     target_link_options(ridgeracer PRIVATE -static-libgcc)
+    configure_file(icon/linux.png "${CMAKE_BINARY_DIR}/icon.png" COPYONLY)     # the window's, beside the game
 endif()
