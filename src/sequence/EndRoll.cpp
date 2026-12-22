@@ -31,7 +31,7 @@ class CEndRoll {
 public:
     int Start(CMenuLayer *menu);
     int Stop();
-    int f_088bd4();
+    int StepEndRoll();
     void DrawFrame();
     void DrawFontLineShadowed(int font, int x, int y);
     void DrawTextEntryShadowed(int text, int x, int y, int size);
@@ -78,9 +78,9 @@ int CEndRoll::Stop()
     return 1;
 }
 
-/* @implements 0x088bd4 us f_088bd4
+/* @implements 0x088bd4 us StepEndRoll
    WHAT IT DOES: Nothing (returns 1). */
-int CEndRoll::f_088bd4()
+int CEndRoll::StepEndRoll()
 {
     return 1;
 }

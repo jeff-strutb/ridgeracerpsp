@@ -199,7 +199,7 @@ using namespace RRBios::TextureManager;
 
 typedef CLinkList<CInfo>::Node InfoNode;
 
-extern signed char D_1d1a00[];
+extern signed char g_infoTexelsPer16Bytes[];
 CKeyLinkList<CInfo> g_textureInfoStore;
 
 /* The smallest power of two at least n (n up to 512). */
@@ -328,7 +328,7 @@ void TextureInfoBuild(CInfo *info, TexHeader *h)
         info->texList = 0;
         return;
     }
-    int n = D_1d1a00[h->format];
+    int n = g_infoTexelsPer16Bytes[h->format];
     int w = h->width;
     int levels = h->levels;
     info->tex[0] = (h->tmode << 8 | levels << 16) | 0xc2000001;

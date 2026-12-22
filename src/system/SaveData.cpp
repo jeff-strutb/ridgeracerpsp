@@ -387,9 +387,9 @@ int CSaveData::UpdateDialog()
     return r;
 }
 
-/* @implements 0x006728 us f_006728
+/* @implements 0x006728 us OnDialogClosed
    WHAT IT DOES: Does nothing. */
-void f_006728(void)
+void OnDialogClosed(void)
 {
 }
 

@@ -112,11 +112,11 @@ struct CarState {
     {
         return pos + Travel(t) / 16.0f;
     }
-    void f_084cf4(CarState *s);
-    void f_084ffc(CarState *s);
+    void StepTowardsState(CarState *s);
+    void UpdateFollowRate(CarState *s);
 };
 
-/* @draft 0x084cf4 us _ZN8CarState8f_084cf4EPS_
+/* @draft 0x084cf4 us _ZN8CarState16StepTowardsStateEPS_
    WHAT IT DOES: Moves the shown state one step towards the state received: the speed grows by
    its rate (kept between its two limits), the step is the smaller of the speed and half the
    distance to the received position (none when the received velocity points away), taken along
@@ -128,7 +128,7 @@ struct CarState {
    DRAFT: same size, 60 words, all in the last block: the order of the copies (velocity, flags,
    orientation) among the step and the position's sum, and f1/f2/f3 after it. Retail loads the
    orientation's first word before the last two sums are stored. */
-void CarState::f_084cf4(CarState *s)
+void CarState::StepTowardsState(CarState *s)
 {
     speed += rate;
     if (speed > maxSpeed)
@@ -168,14 +168,14 @@ void CarState::f_084cf4(CarState *s)
     rot = s->rot;
 }
 
-/* @implements 0x084ffc us _ZN8CarState8f_084ffcEPS_
+/* @implements 0x084ffc us _ZN8CarState16UpdateFollowRateEPS_
    WHAT IT DOES: Works out the spring rate and the lag flag from the state received: the rate is
    twice (distance from the shown position to where the received state will be in 10 time units,
    less the speed times 10) over 100; the flag says the received position is further than 100000
    away; the rate is zeroed when the received velocity points away from the shown position.
    HOW: the five vectors are named locals declared together; Travel reads the velocity's fields
    itself, so no pointer to it is made. */
-void CarState::f_084ffc(CarState *s)
+void CarState::UpdateFollowRate(CarState *s)
 {
     Vec4 d, d2, target, a, b;
     float k = speed;

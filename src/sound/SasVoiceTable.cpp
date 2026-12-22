@@ -67,28 +67,28 @@ public:
     unsigned int endMask;
 
     ~CSasVoices() {}
-    void f_10c948();
-    void f_10c9fc();
-    int f_10ca04();
-    SasVoice *f_10cd34(int a, int ch);
-    int f_10cd5c(int a, int key);
-    int f_10cd98(int a);
-    void f_10ce10();
-    void f_10ce80(char *out);
-    void f_10ceac(int ch);
-    void f_10cec4();
-    void f_10cf38(int ch);
-    void f_10cf50(int ch);
-    void f_10cf70();
-    void f_10cfd4(int ch);
-    void f_10cfec();
+    void ClearVoices();
+    void TermVoices();
+    int UpdateVoices();
+    SasVoice *GetVoice(int a, int ch);
+    int FindVoiceByKey(int a, int key);
+    int FindFreeVoice(int a);
+    void StepVoiceStates();
+    void CopyVoiceStates(char *out);
+    void MarkVoicePitch(int ch);
+    void SetMarkedVoicePitches();
+    void MarkVoiceKeyOn(int ch);
+    void UnmarkVoiceKeyOn(int ch);
+    void KeyOnVoices();
+    void MarkVoiceKeyOff(int ch);
+    void KeyOffVoices();
 };
 
 CSasVoices *g_sasVoices;
 
-/* @implements 0x10c948 us _ZN10CSasVoices8f_10c948Ev
+/* @implements 0x10c948 us _ZN10CSasVoices11ClearVoicesEv
    WHAT IT DOES: Clears the masks and every voice. */
-void CSasVoices::f_10c948()
+void CSasVoices::ClearVoices()
 {
     int i;
 
@@ -131,15 +131,15 @@ void CSasVoices::f_10c948()
     }
 }
 
-/* @implements 0x10c9fc us _ZN10CSasVoices8f_10c9fcEv
+/* @implements 0x10c9fc us _ZN10CSasVoices10TermVoicesEv
    WHAT IT DOES: Nothing. */
-void CSasVoices::f_10c9fc()
+void CSasVoices::TermVoices()
 {
 }
 
-/* @implements 0x10ca04 us _ZN10CSasVoices8f_10ca04Ev
+/* @implements 0x10ca04 us _ZN10CSasVoices12UpdateVoicesEv
    WHAT IT DOES: The per frame voice update. */
-int CSasVoices::f_10ca04()
+int CSasVoices::UpdateVoices()
 {
     int i;
 
@@ -214,18 +214,18 @@ int CSasVoices::f_10ca04()
     return 0;
 }
 
-/* @implements 0x10cd34 us _ZN10CSasVoices8f_10cd34Eii
+/* @implements 0x10cd34 us _ZN10CSasVoices8GetVoiceEii
    WHAT IT DOES: Returns voice ch, of the extra voices when a is set. */
-SasVoice *CSasVoices::f_10cd34(int a, int ch)
+SasVoice *CSasVoices::GetVoice(int a, int ch)
 {
     if (a)
         return &ext[ch];
     return &voice[ch];
 }
 
-/* @implements 0x10cd5c us _ZN10CSasVoices8f_10cd5cEii
+/* @implements 0x10cd5c us _ZN10CSasVoices14FindVoiceByKeyEii
    WHAT IT DOES: Returns the voice playing this key. */
-int CSasVoices::f_10cd5c(int a, int key)
+int CSasVoices::FindVoiceByKey(int a, int key)
 {
     int i;
 
@@ -237,10 +237,10 @@ int CSasVoices::f_10cd5c(int a, int key)
     return 0x80000000;
 }
 
-/* @implements 0x10cd98 us _ZN10CSasVoices8f_10cd98Ei
+/* @implements 0x10cd98 us _ZN10CSasVoices13FindFreeVoiceEi
    WHAT IT DOES: Returns a free voice (one of the first 29, or of the extra voices when a is
    1). */
-int CSasVoices::f_10cd98(int a)
+int CSasVoices::FindFreeVoice(int a)
 {
     unsigned int i;
 
@@ -257,10 +257,10 @@ int CSasVoices::f_10cd98(int a)
     return 0x80000012;
 }
 
-/* @implements 0x10ce10 us _ZN10CSasVoices8f_10ce10Ev
+/* @implements 0x10ce10 us _ZN10CSasVoices15StepVoiceStatesEv
    WHAT IT DOES: Moves each starting voice that is sounding to playing, and each playing
    voice that has stopped sounding to ending. */
-void CSasVoices::f_10ce10()
+void CSasVoices::StepVoiceStates()
 {
     unsigned int m = SasGetEndFlag();
     unsigned int i;
@@ -276,9 +276,9 @@ void CSasVoices::f_10ce10()
     }
 }
 
-/* @implements 0x10ce80 us _ZN10CSasVoices8f_10ce80EPc
+/* @implements 0x10ce80 us _ZN10CSasVoices15CopyVoiceStatesEPc
    WHAT IT DOES: Copies every voice's state out. */
-void CSasVoices::f_10ce80(char *out)
+void CSasVoices::CopyVoiceStates(char *out)
 {
     int i;
 
@@ -286,16 +286,16 @@ void CSasVoices::f_10ce80(char *out)
         out[i] = voice[i].state;
 }
 
-/* @implements 0x10ceac us _ZN10CSasVoices8f_10ceacEi
+/* @implements 0x10ceac us _ZN10CSasVoices14MarkVoicePitchEi
    WHAT IT DOES: Marks voice ch for a pitch update. */
-void CSasVoices::f_10ceac(int ch)
+void CSasVoices::MarkVoicePitch(int ch)
 {
     pitchMask |= 1 << ch;
 }
 
-/* @implements 0x10cec4 us _ZN10CSasVoices8f_10cec4Ev
+/* @implements 0x10cec4 us _ZN10CSasVoices21SetMarkedVoicePitchesEv
    WHAT IT DOES: Sets the pitch of every marked voice. */
-void CSasVoices::f_10cec4()
+void CSasVoices::SetMarkedVoicePitches()
 {
     int i;
 
@@ -306,24 +306,24 @@ void CSasVoices::f_10cec4()
     }
 }
 
-/* @implements 0x10cf38 us _ZN10CSasVoices8f_10cf38Ei
+/* @implements 0x10cf38 us _ZN10CSasVoices14MarkVoiceKeyOnEi
    WHAT IT DOES: Marks voice ch for a key off. */
-void CSasVoices::f_10cf38(int ch)
+void CSasVoices::MarkVoiceKeyOn(int ch)
 {
     offMask |= 1 << ch;
 }
 
-/* @implements 0x10cf50 us _ZN10CSasVoices8f_10cf50Ei
+/* @implements 0x10cf50 us _ZN10CSasVoices16UnmarkVoiceKeyOnEi
    WHAT IT DOES: Meant to unmark voice ch for a key off; as written (with ! for ~) it clears
    the whole mask but bit 0. */
-void CSasVoices::f_10cf50(int ch)
+void CSasVoices::UnmarkVoiceKeyOn(int ch)
 {
     offMask &= !(1 << ch);
 }
 
-/* @implements 0x10cf70 us _ZN10CSasVoices8f_10cf70Ev
+/* @implements 0x10cf70 us _ZN10CSasVoices11KeyOnVoicesEv
    WHAT IT DOES: Keys off every marked voice. */
-void CSasVoices::f_10cf70()
+void CSasVoices::KeyOnVoices()
 {
     int i;
 
@@ -334,17 +334,17 @@ void CSasVoices::f_10cf70()
     }
 }
 
-/* @implements 0x10cfd4 us _ZN10CSasVoices8f_10cfd4Ei
+/* @implements 0x10cfd4 us _ZN10CSasVoices15MarkVoiceKeyOffEi
    WHAT IT DOES: Marks voice ch for a key-off check. */
-void CSasVoices::f_10cfd4(int ch)
+void CSasVoices::MarkVoiceKeyOff(int ch)
 {
     endMask |= 1 << ch;
 }
 
-/* @implements 0x10cfec us _ZN10CSasVoices8f_10cfecEv
+/* @implements 0x10cfec us _ZN10CSasVoices12KeyOffVoicesEv
    WHAT IT DOES: Keys off every marked voice that is playing; starting voices stay marked for
    the next check. */
-void CSasVoices::f_10cfec()
+void CSasVoices::KeyOffVoices()
 {
     unsigned int keep = 0;
     int i;
@@ -367,21 +367,21 @@ extern "C" {
 void CreateSasVoices(void)
 {
     g_sasVoices = new CSasVoices;
-    g_sasVoices->f_10c948();
+    g_sasVoices->ClearVoices();
 }
 
 /* @implements 0x10d0d0 us ClearSasVoices
    WHAT IT DOES: Clears the voice table. */
 void ClearSasVoices(void)
 {
-    g_sasVoices->f_10c948();
+    g_sasVoices->ClearVoices();
 }
 
 /* @implements 0x10d0f4 us DeleteSasVoices
    WHAT IT DOES: Deletes the voice table. */
 void DeleteSasVoices(void)
 {
-    g_sasVoices->f_10c9fc();
+    g_sasVoices->TermVoices();
     delete g_sasVoices;
     g_sasVoices = 0;
 }
@@ -390,90 +390,90 @@ void DeleteSasVoices(void)
    WHAT IT DOES: The per frame voice update. */
 int UpdateSasVoices(void)
 {
-    return g_sasVoices->f_10ca04();
+    return g_sasVoices->UpdateVoices();
 }
 
 /* @implements 0x10d160 us GetSasVoice
    WHAT IT DOES: Returns voice ch, of the extra voices when a is set. */
 SasVoice *GetSasVoice(int a, int ch)
 {
-    return g_sasVoices->f_10cd34(a, ch);
+    return g_sasVoices->GetVoice(a, ch);
 }
 
 /* @implements 0x10d18c us FindSasVoiceByKey
    WHAT IT DOES: Returns the voice playing this key. */
 int FindSasVoiceByKey(int a, int key)
 {
-    return g_sasVoices->f_10cd5c(a, key);
+    return g_sasVoices->FindVoiceByKey(a, key);
 }
 
 /* @implements 0x10d1b8 us FindFreeSasVoice
    WHAT IT DOES: Returns a free voice. */
 int FindFreeSasVoice(int a)
 {
-    return g_sasVoices->f_10cd98(a);
+    return g_sasVoices->FindFreeVoice(a);
 }
 
 /* @implements 0x10d1dc us CopySasVoiceStates
    WHAT IT DOES: Copies every voice's state out. */
 void CopySasVoiceStates(char *out)
 {
-    g_sasVoices->f_10ce80(out);
+    g_sasVoices->CopyVoiceStates(out);
 }
 
 /* @implements 0x10d204 us StepSasVoiceStates
    WHAT IT DOES: Advances the voice states from what is sounding. */
 void StepSasVoiceStates(void)
 {
-    g_sasVoices->f_10ce10();
+    g_sasVoices->StepVoiceStates();
 }
 
 /* @implements 0x10d228 us MarkSasVoicePitch
    WHAT IT DOES: Marks voice ch for a pitch update. */
 void MarkSasVoicePitch(int ch)
 {
-    g_sasVoices->f_10ceac(ch);
+    g_sasVoices->MarkVoicePitch(ch);
 }
 
 /* @implements 0x10d250 us SetMarkedPitches
    WHAT IT DOES: Sets the pitch of every marked voice. */
 void SetMarkedPitches(void)
 {
-    g_sasVoices->f_10cec4();
+    g_sasVoices->SetMarkedVoicePitches();
 }
 
 /* @implements 0x10d274 us MarkSasVoiceKeyOn
    WHAT IT DOES: Marks voice ch for a key off. */
 void MarkSasVoiceKeyOn(int ch)
 {
-    g_sasVoices->f_10cf38(ch);
+    g_sasVoices->MarkVoiceKeyOn(ch);
 }
 
 /* @implements 0x10d29c us UnmarkSasVoiceKeyOn
    WHAT IT DOES: Unmarks voice ch for a key off (see 0x10cf50). */
 void UnmarkSasVoiceKeyOn(int ch)
 {
-    g_sasVoices->f_10cf50(ch);
+    g_sasVoices->UnmarkVoiceKeyOn(ch);
 }
 
 /* @implements 0x10d2c4 us KeyOnMarkedVoices
    WHAT IT DOES: Keys off every marked voice. */
 void KeyOnMarkedVoices(void)
 {
-    g_sasVoices->f_10cf70();
+    g_sasVoices->KeyOnVoices();
 }
 
 /* @implements 0x10d2e8 us MarkSasVoiceKeyOff
    WHAT IT DOES: Marks voice ch for a key-off check. */
 void MarkSasVoiceKeyOff(int ch)
 {
-    g_sasVoices->f_10cfd4(ch);
+    g_sasVoices->MarkVoiceKeyOff(ch);
 }
 
 /* @implements 0x10d310 us KeyOffMarkedVoices
    WHAT IT DOES: Keys off every marked voice that is playing. */
 void KeyOffMarkedVoices(void)
 {
-    g_sasVoices->f_10cfec();
+    g_sasVoices->KeyOffVoices();
 }
 }

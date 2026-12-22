@@ -272,7 +272,7 @@ public:
         hiddenBits = 0;
         m2728 = 0;
     }
-    int f_01dbc4(CModelHeader *data, int a, int b, int colour);
+    int SetupCarModel(CModelHeader *data, int a, int b, int colour);
     void Release();
     void PlaceModelWithLights(Mat *world, void *pos, void *vel, void *c);
     void PlaceModelDefaultLight(Mat *world);
@@ -380,12 +380,12 @@ struct FlarePoint {
 extern FlarePoint g_flareStarOutline[13];
 extern FlarePoint g_flareCircleOutline[13];
 
-/* @implements 0x01dbc4 us f_01dbc4
+/* @implements 0x01dbc4 us SetupCarModel
    WHAT IT DOES: Sets the model up from its model data: the resource it draws with, the wheel,
    light and axle positions (halved, mirrored left to right, then scaled from model units),
    the steering limit, the body colour (one of the car's colour sets) and the light flags.
    Returns 0 if the resource or the model data cannot be set up. */
-int CCarModel::f_01dbc4(CModelHeader *data, int a, int b, int colour)
+int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
 {
     CCarModel tmp;
 

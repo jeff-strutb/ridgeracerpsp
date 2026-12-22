@@ -17,7 +17,7 @@ struct StreamBuf {
     unsigned mode;      /* +44 */
 };
 
-/* @draft 0x156e4c us f_156e4c
+/* @draft 0x156e4c us _M_is_indeterminate
    WHAT IT DOES: tells whether the buffer has nothing in it: true when the object is set up
    (+4 not zero) and every area that the open mode uses (in: bit 3, out: bit 4) is empty,
    that is its beginning, current and end pointers are equal.
@@ -26,7 +26,7 @@ struct StreamBuf {
    entry: a0 = buffer; exit: 1 when empty, else 0
    Remaining difference: same branch tree, but ours keeps a second copy of the result in a2
    and is 4 bytes longer; retail uses v1 only. Cause not found. */
-extern "C" int f_156e4c(StreamBuf *self)
+extern "C" int _M_is_indeterminate(StreamBuf *self)
 {
     int r = 0;
     if (self->m4 == 0)

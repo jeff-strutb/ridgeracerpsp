@@ -109,17 +109,17 @@ public:
     void ResetLayout2();
     int ComboDownTriangleCircle();
     int ComboUpTriangleCircle();
-    void f_043eec();
-    int f_043ef4();
-    int f_043efc();
-    int f_043f04();
-    int f_043f0c();
-    int f_043f14();
-    int f_043f1c();
-    int f_043f24();
-    int f_043f2c();
-    int f_043f34();
-    int f_043f3c();
+    void UnusedPadHook();
+    int UnusedPadZero1();
+    int UnusedPadZero2();
+    int UnusedPadZero3();
+    int UnusedPadZero4();
+    int UnusedPadZero5();
+    int UnusedPadZero6();
+    int UnusedPadZero7();
+    int UnusedPadZero8();
+    int UnusedPadZero9();
+    int UnusedPadZero10();
 
     int Held(int mask) { return hold & mask; }
     int Trig(int mask) { return trig & mask; }
@@ -963,49 +963,49 @@ int CCustomController::ComboUpTriangleCircle()
     return Trig(4) && Held(0x400) && Held(0x800);
 }
 
-/* @implements 0x043eec us _ZN10Controller17CCustomController8f_043eecEv
+/* @implements 0x043eec us _ZN10Controller17CCustomController13UnusedPadHookEv
    WHAT IT DOES: Nothing. */
-void CCustomController::f_043eec() {}
+void CCustomController::UnusedPadHook() {}
 
-/* @implements 0x043ef4 us _ZN10Controller17CCustomController8f_043ef4Ev
+/* @implements 0x043ef4 us _ZN10Controller17CCustomController14UnusedPadZero1Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043ef4() { return 0; }
+int CCustomController::UnusedPadZero1() { return 0; }
 
-/* @implements 0x043efc us _ZN10Controller17CCustomController8f_043efcEv
+/* @implements 0x043efc us _ZN10Controller17CCustomController14UnusedPadZero2Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043efc() { return 0; }
+int CCustomController::UnusedPadZero2() { return 0; }
 
-/* @implements 0x043f04 us _ZN10Controller17CCustomController8f_043f04Ev
+/* @implements 0x043f04 us _ZN10Controller17CCustomController14UnusedPadZero3Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f04() { return 0; }
+int CCustomController::UnusedPadZero3() { return 0; }
 
-/* @implements 0x043f0c us _ZN10Controller17CCustomController8f_043f0cEv
+/* @implements 0x043f0c us _ZN10Controller17CCustomController14UnusedPadZero4Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f0c() { return 0; }
+int CCustomController::UnusedPadZero4() { return 0; }
 
-/* @implements 0x043f14 us _ZN10Controller17CCustomController8f_043f14Ev
+/* @implements 0x043f14 us _ZN10Controller17CCustomController14UnusedPadZero5Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f14() { return 0; }
+int CCustomController::UnusedPadZero5() { return 0; }
 
-/* @implements 0x043f1c us _ZN10Controller17CCustomController8f_043f1cEv
+/* @implements 0x043f1c us _ZN10Controller17CCustomController14UnusedPadZero6Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f1c() { return 0; }
+int CCustomController::UnusedPadZero6() { return 0; }
 
-/* @implements 0x043f24 us _ZN10Controller17CCustomController8f_043f24Ev
+/* @implements 0x043f24 us _ZN10Controller17CCustomController14UnusedPadZero7Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f24() { return 0; }
+int CCustomController::UnusedPadZero7() { return 0; }
 
-/* @implements 0x043f2c us _ZN10Controller17CCustomController8f_043f2cEv
+/* @implements 0x043f2c us _ZN10Controller17CCustomController14UnusedPadZero8Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f2c() { return 0; }
+int CCustomController::UnusedPadZero8() { return 0; }
 
-/* @implements 0x043f34 us _ZN10Controller17CCustomController8f_043f34Ev
+/* @implements 0x043f34 us _ZN10Controller17CCustomController14UnusedPadZero9Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f34() { return 0; }
+int CCustomController::UnusedPadZero9() { return 0; }
 
-/* @implements 0x043f3c us _ZN10Controller17CCustomController8f_043f3cEv
+/* @implements 0x043f3c us _ZN10Controller17CCustomController15UnusedPadZero10Ev
    WHAT IT DOES: Returns 0. */
-int CCustomController::f_043f3c() { return 0; }
+int CCustomController::UnusedPadZero10() { return 0; }
 
 /* The implicit destructor, emitted out of line for the vtable.
    @implements 0x043f44 us _ZN10Controller17CCustomControllerD1Ev

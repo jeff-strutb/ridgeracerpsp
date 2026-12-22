@@ -9,9 +9,9 @@ void SoundEmptyHook(void)
 {
 }
 
-/* @implements 0x10bd1c us f_10bd1c
+/* @implements 0x10bd1c us RadioCondInit
    WHAT IT DOES: Empty stub; returns at once. */
-void f_10bd1c(void)
+void RadioCondInit(void)
 {
 }
 
@@ -21,15 +21,15 @@ void SoundEmptyHook2(void)
 {
 }
 
-/* @implements 0x10bd2c us f_10bd2c
+/* @implements 0x10bd2c us RadioCondTerm
    WHAT IT DOES: Empty stub; returns at once. */
-void f_10bd2c(void)
+void RadioCondTerm(void)
 {
 }
 
-/* @implements 0x10bd34 us f_10bd34
+/* @implements 0x10bd34 us RadioCondRemapFileNumber
    WHAT IT DOES: Returns -1 (no value). */
-int f_10bd34(void)
+int RadioCondRemapFileNumber(void)
 {
     return -1;
 }

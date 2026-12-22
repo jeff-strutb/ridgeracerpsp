@@ -70,8 +70,8 @@ public:
     CDataBase() { Clear(); }
     virtual ~CDataBase() {}
     virtual int Set(void *data);
-    virtual int f_0368d8();
-    virtual int f_0368e0();
+    virtual int ReturnZeroSlot3();
+    virtual int ReturnZeroSlot4();
     virtual char *Data() { return (char *)table; }
     virtual void Clear();
     char *Get(const char *col, const char *row, int colAdd, int rowAdd);

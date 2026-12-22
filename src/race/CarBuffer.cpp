@@ -222,23 +222,23 @@ class CCarBufferPSP {
 public:
     CCarBufferPSP();
     virtual ~CCarBufferPSP();
-    virtual void f_0eda30();
-    virtual void f_0eda38();
-    virtual void f_0eda40();
-    virtual void f_0eda48();
-    virtual void f_0eda50();
-    virtual void f_0eda58();
-    virtual void f_0eda60();
-    virtual void f_0eda68();
-    virtual void f_0eda70();
-    virtual void f_0eda78();
-    virtual void f_0eda80();
-    virtual void f_0eda88();
-    virtual void f_0eda90();
-    virtual int f_0eda98();
-    virtual void f_0edaa0();
-    virtual int f_0edaa8();
-    virtual void f_0edab0();
+    virtual void Start();
+    virtual void Step();
+    virtual void UpdateWheels();
+    virtual void UpdateOrientation();
+    virtual void UpdateCoursePosition();
+    virtual void ApplySteering();
+    virtual void UpdateLimits();
+    virtual void UpdateBodyMatrix();
+    virtual void UpdateCourseZones();
+    virtual void UpdateHeading();
+    virtual void PlaceWheelsUnlessType1();
+    virtual void Stop();
+    virtual void EmptyCarSlot14();
+    virtual int GetHitFlag();
+    virtual void Move();
+    virtual int BuildDirections();
+    virtual void TrackPeakSpeed();
 
     void GetPosition(Vec3 &out) const;
     Mat43p GetMatrix() const;
@@ -763,57 +763,57 @@ void CCarBufferPSP::ReleaseModel()
     model.Release();
 }
 
-/* @implements 0x0eda30 us _ZN3Car13CCarBufferPSP8f_0eda30Ev
+/* @implements 0x0eda30 us _ZN3Car13CCarBufferPSP5StartEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda30() {}
-/* @implements 0x0eda38 us _ZN3Car13CCarBufferPSP8f_0eda38Ev
+void CCarBufferPSP::Start() {}
+/* @implements 0x0eda38 us _ZN3Car13CCarBufferPSP4StepEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda38() {}
-/* @implements 0x0eda40 us _ZN3Car13CCarBufferPSP8f_0eda40Ev
+void CCarBufferPSP::Step() {}
+/* @implements 0x0eda40 us _ZN3Car13CCarBufferPSP12UpdateWheelsEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda40() {}
-/* @implements 0x0eda48 us _ZN3Car13CCarBufferPSP8f_0eda48Ev
+void CCarBufferPSP::UpdateWheels() {}
+/* @implements 0x0eda48 us _ZN3Car13CCarBufferPSP17UpdateOrientationEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda48() {}
-/* @implements 0x0eda50 us _ZN3Car13CCarBufferPSP8f_0eda50Ev
+void CCarBufferPSP::UpdateOrientation() {}
+/* @implements 0x0eda50 us _ZN3Car13CCarBufferPSP20UpdateCoursePositionEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda50() {}
-/* @implements 0x0eda58 us _ZN3Car13CCarBufferPSP8f_0eda58Ev
+void CCarBufferPSP::UpdateCoursePosition() {}
+/* @implements 0x0eda58 us _ZN3Car13CCarBufferPSP13ApplySteeringEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda58() {}
-/* @implements 0x0eda60 us _ZN3Car13CCarBufferPSP8f_0eda60Ev
+void CCarBufferPSP::ApplySteering() {}
+/* @implements 0x0eda60 us _ZN3Car13CCarBufferPSP12UpdateLimitsEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda60() {}
-/* @implements 0x0eda68 us _ZN3Car13CCarBufferPSP8f_0eda68Ev
+void CCarBufferPSP::UpdateLimits() {}
+/* @implements 0x0eda68 us _ZN3Car13CCarBufferPSP16UpdateBodyMatrixEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda68() {}
-/* @implements 0x0eda70 us _ZN3Car13CCarBufferPSP8f_0eda70Ev
+void CCarBufferPSP::UpdateBodyMatrix() {}
+/* @implements 0x0eda70 us _ZN3Car13CCarBufferPSP17UpdateCourseZonesEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda70() {}
-/* @implements 0x0eda78 us _ZN3Car13CCarBufferPSP8f_0eda78Ev
+void CCarBufferPSP::UpdateCourseZones() {}
+/* @implements 0x0eda78 us _ZN3Car13CCarBufferPSP13UpdateHeadingEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda78() {}
-/* @implements 0x0eda80 us _ZN3Car13CCarBufferPSP8f_0eda80Ev
+void CCarBufferPSP::UpdateHeading() {}
+/* @implements 0x0eda80 us _ZN3Car13CCarBufferPSP22PlaceWheelsUnlessType1Ev
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda80() {}
-/* @implements 0x0eda88 us _ZN3Car13CCarBufferPSP8f_0eda88Ev
+void CCarBufferPSP::PlaceWheelsUnlessType1() {}
+/* @implements 0x0eda88 us _ZN3Car13CCarBufferPSP4StopEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda88() {}
-/* @implements 0x0eda90 us _ZN3Car13CCarBufferPSP8f_0eda90Ev
+void CCarBufferPSP::Stop() {}
+/* @implements 0x0eda90 us _ZN3Car13CCarBufferPSP14EmptyCarSlot14Ev
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0eda90() {}
-/* @implements 0x0eda98 us _ZN3Car13CCarBufferPSP8f_0eda98Ev
+void CCarBufferPSP::EmptyCarSlot14() {}
+/* @implements 0x0eda98 us _ZN3Car13CCarBufferPSP10GetHitFlagEv
    WHAT IT DOES: Empty query; returns 0. */
-int CCarBufferPSP::f_0eda98() { return 0; }
-/* @implements 0x0edaa0 us _ZN3Car13CCarBufferPSP8f_0edaa0Ev
+int CCarBufferPSP::GetHitFlag() { return 0; }
+/* @implements 0x0edaa0 us _ZN3Car13CCarBufferPSP4MoveEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0edaa0() {}
-/* @implements 0x0edaa8 us _ZN3Car13CCarBufferPSP8f_0edaa8Ev
+void CCarBufferPSP::Move() {}
+/* @implements 0x0edaa8 us _ZN3Car13CCarBufferPSP15BuildDirectionsEv
    WHAT IT DOES: Empty query; returns 0. */
-int CCarBufferPSP::f_0edaa8() { return 0; }
-/* @implements 0x0edab0 us _ZN3Car13CCarBufferPSP8f_0edab0Ev
+int CCarBufferPSP::BuildDirections() { return 0; }
+/* @implements 0x0edab0 us _ZN3Car13CCarBufferPSP14TrackPeakSpeedEv
    WHAT IT DOES: Empty hook. */
-void CCarBufferPSP::f_0edab0() {}
+void CCarBufferPSP::TrackPeakSpeed() {}
 
 /* A file scope object whose construction needs no code. */
 struct CEmpty {

@@ -167,8 +167,8 @@ struct CarState {
     void f_0849a4(CCar *car);
     void f_084ad0(CCar *car);
     void f_084bd8(int t);
-    void f_084cf4(CarState *s);
-    void f_084ffc(CarState *s);
+    void StepTowardsState(CarState *s);
+    void UpdateFollowRate(CarState *s);
 };
 
 /* The race packet object (g_netRacePacket) and the game packet processor (g_gamePacketProc). */
@@ -536,13 +536,13 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
                         car->m10140 = 0;
                     }
                     newest[i].f_084bd8(g_gamePacketProc - time);
-                    current[i].f_084ffc(&newest[i]);
+                    current[i].UpdateFollowRate(&newest[i]);
                 } else if (!car->m10140) {
                     newest[i] = previous[i];
                     newest[i].f_084bd8(g_gamePacketProc - car->m10136);
                 }
                 if (!car->m10140) {
-                    current[i].f_084cf4(&newest[i]);
+                    current[i].StepTowardsState(&newest[i]);
                     current[i].f_084ad0(car);
                 }
             }

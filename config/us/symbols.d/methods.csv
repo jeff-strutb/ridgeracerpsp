@@ -1,0 +1,84 @@
+addr,name,evidence
+0x0817d0,EndStepNothing1,empty; CCamTV::Step (0x07fa84) calls it first of two at its end; purpose not certain
+0x0817d8,EndStepNothing2,empty; CCamTV::Step (0x07fa84) calls it second of two at its end; purpose not certain
+0x0eda30,Start,"empty; slot 2 of the CCarBufferPSP vtable, overridden by CRidgeMycar, CRidgeComcar and CRidgeNetcar::Start"
+0x0eda38,Step,"empty; slot 3 of the CCarBufferPSP vtable, overridden by CRidgeComcar and CRidgeNetcar::Step"
+0x0eda40,UpdateWheels,"empty; slot 4 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateWheels, RidgeCarUpdateWheels"
+0x0eda48,UpdateOrientation,"empty; slot 5 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateOrientation, RidgeCarUpdateOrientation"
+0x0eda50,UpdateCoursePosition,"empty; slot 6 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateCoursePosition, RidgeCarUpdateCoursePosition"
+0x0eda58,ApplySteering,"empty; slot 7 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::ApplySteering, RidgeCarApplySteering"
+0x0eda60,UpdateLimits,"empty; slot 8 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateLimits, RidgeCarUpdateLimits"
+0x0eda68,UpdateBodyMatrix,"empty; slot 9 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateBodyMatrix, RidgeCarUpdateBodyMatrix"
+0x0eda70,UpdateCourseZones,"empty; slot 10 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateCourseZones, RidgeCarUpdateCourseZones"
+0x0eda78,UpdateHeading,"empty; slot 11 of the CCarBufferPSP vtable, overridden by CRidgeNetcar::UpdateHeading, RidgeCarUpdateHeading"
+0x0eda80,PlaceWheelsUnlessType1,"empty; slot 12 of the CCarBufferPSP vtable, overridden by RidgeCarPlaceWheelsUnlessType1 (0x0b6dd4)"
+0x0eda88,Stop,"empty; slot 13 of the CCarBufferPSP vtable, overridden by CRidgeMycar, CRidgeComcar and CRidgeNetcar::Stop"
+0x0eda90,EmptyCarSlot14,"empty; slot 14 of the CCarBufferPSP vtable, overridden by no car class; purpose not certain"
+0x0eda98,GetHitFlag,"returns 0; slot 15 of the CCarBufferPSP vtable, overridden by RidgeCarGetHitFlag (0x0b99c8)"
+0x0edaa0,Move,"empty; slot 16 of the CCarBufferPSP vtable, overridden by RidgeCarMove (0x0b99d0)"
+0x0edaa8,BuildDirections,"returns 0; slot 17 of the CCarBufferPSP vtable, overridden by RidgeCarBuildDirections and RidgeMycarBuildDirections"
+0x0edab0,TrackPeakSpeed,"empty; slot 18 of the CCarBufferPSP vtable, overridden by RidgeCarTrackPeakSpeed (0x0b9c78)"
+0x01dbc4,SetupCarModel,"sets the car model up from its model data; symbols.csv has CCarModel::SetupModel for it, but the body calls a global function SetupModel"
+0x084cf4,StepTowardsState,"moves the shown state one step towards the state received (speed by its rate, step at most half the distance); called by SyncRemoteCars"
+0x084ffc,UpdateFollowRate,works out the speed rate and the far-off flag from the state received; called by SyncRemoteCars
+0x0d5f70,UnusedEventHook,"empty CourseEvents method behind Setup, not called; purpose not certain"
+0x037d50,FinishRecording,symbols.csv has CPlayerInputProxy::FinishRecording for it: finishes a recording; called by the Finish methods of the race information
+0x037d6c,Open,symbols.csv has CPlayerInputProxy::Open for it: starts recording (mode 0) or playing back (mode 1)
+0x0386a8,ResetChannels,symbols.csv has CPlayerInputProxy::ResetChannels for it: resets the nine packer channels
+0x022c30,InitTextureMemory,symbols.csv has InitTextureMemory(int) for it: sets up texture memory for n textures
+0x088bd4,StepEndRoll,"empty, returns 1; ScreenMgr::StepMenu calls it every frame; symbols.csv has CEndRoll::Step for it"
+0x03e51c,SetupNormalCircuit,sets the information up from the race setup; symbols.d has CInfoRaceNormalCircuit::Setup for it
+0x0eefd8,SetupTimeAttack,sets the information up from the race setup; symbols.d has CInfoTimeAttack::Setup for it
+0x01ca78,UnusedSoundHook,"empty CRaceSound method in front of PlanEngineSamples, not called; purpose not certain"
+0x10c948,ClearVoices,clears the masks and every voice; called by CreateSasVoices and ClearSasVoices
+0x10c9fc,TermVoices,empty; DeleteSasVoices calls it just before it deletes the table
+0x10ca04,UpdateVoices,the per frame voice update; called by UpdateSasVoices
+0x10cd34,GetVoice,"returns voice ch, of the extra voices when a is set; called by GetSasVoice"
+0x10cd5c,FindVoiceByKey,"returns the voice playing the key, else 0x80000000; called by FindSasVoiceByKey"
+0x10cd98,FindFreeVoice,"returns a free voice, else 0x80000012; called by FindFreeSasVoice"
+0x10ce10,StepVoiceStates,starting to playing and playing to ending by the end flags; called by StepSasVoiceStates
+0x10ce80,CopyVoiceStates,copies the state byte of the 32 voices out; called by CopySasVoiceStates
+0x10ceac,MarkVoicePitch,sets the voice's bit in the pitch mask; called by MarkSasVoicePitch
+0x10cec4,SetMarkedVoicePitches,calls SasSetPitch for every voice in the pitch mask; called by SetMarkedPitches
+0x10cf38,MarkVoiceKeyOn,sets the voice's bit in the mask that 0x10cf70 keys on; called by MarkSasVoiceKeyOn
+0x10cf50,UnmarkVoiceKeyOn,"clears the key on mask (as written, every bit but 0); called by UnmarkSasVoiceKeyOn"
+0x10cf70,KeyOnVoices,calls SasSetKeyOn for every marked voice; called by KeyOnMarkedVoices
+0x10cfd4,MarkVoiceKeyOff,sets the voice's bit in the mask that 0x10cfec keys off; called by MarkSasVoiceKeyOff
+0x10cfec,KeyOffVoices,"calls SasSetKeyOff for every marked playing voice, starting ones stay marked; called by KeyOffMarkedVoices"
+0x0f6704,SetPlayerWord4,sets the word at CSePlayer +4 and returns 1; not called; purpose not certain
+0x0f6710,SetPlayerWord8,sets the word at CSePlayer +8 and returns 1; not called; purpose not certain
+0x10e7a8,OpenQueue,marks n entries free and sets the count; called by OpenDelayQueue
+0x10e7d8,CloseQueue,sets the count to -1; called by CloseDelayQueue
+0x10e7e8,StepQueue,counts the delays down by dt and starts the requests that are due; called by StepDelayQueue
+0x10e898,DropRequests,drops every pending request with the key of r; called by DropDelayedSounds
+0x10e8e4,DropAllRequests,marks every entry free; called by DropAllDelayedSounds
+0x10e918,CountRequests,counts the pending requests with the key; called by CountDelayedSounds
+0x10e958,AddRequest,"copies r into the first free entry, -1 when full; called by QueueDelayedSound"
+0x10e9e8,UpdateRequest,updates the volume and two settings of the first pending request with the key of r; called by UpdateDelayedSound
+0x1157f8,NuCPackFileConstruct,empty; the static constructor of SoundPack.cpp calls it on the pack reader; symbols.csv has the CNuCPackFile constructor for it
+0x10bd1c,RadioCondInit,empty; the Radio::CData constructor calls it; symbols.csv has Radio::CCond::Init for it
+0x10bd2c,RadioCondTerm,empty; the Radio::CData destructor calls it; symbols.csv has Radio::CCond::Term for it
+0x10bd34,RadioCondRemapFileNumber,returns -1; Radio::CData::GetFileNumbers calls it for file numbers from 30000; symbols.csv has Radio::CCond::RemapFileNumber for it
+0x043eec,UnusedPadHook,"empty CCustomController method behind ComboUpTriangleCircle, not called; purpose not certain"
+0x043ef4,UnusedPadZero1,"returns 0; number 1 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043efc,UnusedPadZero2,"returns 0; number 2 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f04,UnusedPadZero3,"returns 0; number 3 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f0c,UnusedPadZero4,"returns 0; number 4 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f14,UnusedPadZero5,"returns 0; number 5 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f1c,UnusedPadZero6,"returns 0; number 6 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f24,UnusedPadZero7,"returns 0; number 7 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f2c,UnusedPadZero8,"returns 0; number 8 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f34,UnusedPadZero9,"returns 0; number 9 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x043f3c,UnusedPadZero10,"returns 0; number 10 of ten such CCustomController methods in a row, not called; purpose not certain"
+0x0368d8,ReturnZeroSlot3,"returns 0; slot 3 of the CDataBase vtable, between Set and Data; no caller known; purpose not certain"
+0x0368e0,ReturnZeroSlot4,"returns 0; slot 4 of the CDataBase vtable, between Set and Data; no caller known; purpose not certain"
+0x156e4c,_M_is_indeterminate,libstdc++ basic_filebuf<char>::_M_is_indeterminate: true when the areas of the open mode are empty; tagged so in src/lib/FilebufInst.cpp
+0x002734,LoadPackage,"queues the read of a package from RRP.DAT and, unless told not to, waits for it; symbols.csv has CPackage::Load for it"
+0x006728,OnDialogClosed,empty; the Step functions of the memory stick call it when the dialog has closed; symbols.csv has CSaveData::OnDialogClosed for it
+0x15c0f0,GetMovieNameId,returns the word at an index of the file data list at +92; ASMovieClipGetName and ASContextRegisterClip turn a clip name number into a member id with it
+0x15ba80,SetMovieByte268,"sets the byte at +268 from the last constructor argument, 0 from the player; purpose not certain"
+0x15c174,ClearQueuedCommands,"calls slot 10 of the object at +220, the swg::Memory: SwgMemoryClearCommands; not called"
+0x15c19c,RemoveQueuedCommands,"calls slot 11 of the object at +220, the swg::Memory: SwgMemoryRemoveCommands; not called"
+0x04a560,AnCSwgSubConstructBase,stores the CSwgSub vtable; symbols.csv has the An::CSwgSub base object constructor for it
+0x04a580,AnCSwgSubDestructBase,stores the CSwgSub vtable; symbols.csv has the An::CSwgSub base object destructor for it
+0x04b724,SwgMovieRelease,symbols.csv and swg1.csv have this name for it (MovieTeardown is a second one): takes the movie of the player down and frees it

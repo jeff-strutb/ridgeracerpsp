@@ -2,23 +2,23 @@
    constructors, which set the default frame layout, and three empty methods. The whole
    object lives in the main loop's file (g_displayTiming). */
 
-struct f_0992fc_t {
-    f_0992fc_t();
+struct DisplayTimingSettings {
+    DisplayTimingSettings();
     int m0[15];
 };
 
-struct CDisplayTiming : f_0992fc_t {
+struct CDisplayTiming : DisplayTimingSettings {
     void DisplayTimingSetStub(int a, int b);
     void DisplayTimingEmptyHook();
     void DisplayTimingSecondEmptyHook();
     int m60;
 };
 
-/* @implements 0x0992fc us _ZN10f_0992fc_tC2Ev
+/* @implements 0x0992fc us _ZN21DisplayTimingSettingsC2Ev
    WHAT IT DOES: Sets the default settings (base object constructor). */
-/* @implements 0x099328 us _ZN10f_0992fc_tC1Ev
+/* @implements 0x099328 us _ZN21DisplayTimingSettingsC1Ev
    WHAT IT DOES: Same as the base object constructor (complete object constructor). */
-f_0992fc_t::f_0992fc_t()
+DisplayTimingSettings::DisplayTimingSettings()
 {
     m0[1] = 248;
     m0[2] = 4;

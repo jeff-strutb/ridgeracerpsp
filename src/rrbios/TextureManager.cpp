@@ -80,13 +80,13 @@ unsigned int g_areaStart[3];
 unsigned int g_areaFill[3];
 unsigned int g_areaEnd[3];
 
-/* @draft 0x022c30 us f_022c30
+/* @draft 0x022c30 us InitTextureMemory
    WHAT IT DOES: Sets up texture memory for n textures: the start and fill point of the palette
    area and of texture areas 1 and 2 in video memory (area 1 from 0xcc000, area 2 from
    0x154000, both ending at 0x1fe000), the info store and the id lists. Returns 1 on success.
    Remaining: 11 words, registers only: retail has area 2's start in t1 and the start and fill
    arrays in t0 and a3; here a3, t1 and t0. The order of the instructions is retail's. */
-int f_022c30(int n)
+int InitTextureMemory(int n)
 {
     unsigned int base = (unsigned int)sceGeEdramGetAddr();
     unsigned int a = base + 0xcc000;

@@ -283,8 +283,8 @@ void NuDebugEmptyHook(void)
 {
 }
 
-/* @implements 0x1157f8 us f_1157f8
+/* @implements 0x1157f8 us NuCPackFileConstruct
    WHAT IT DOES: Nothing. */
-void f_1157f8(void)
+void NuCPackFileConstruct(void)
 {
 }
