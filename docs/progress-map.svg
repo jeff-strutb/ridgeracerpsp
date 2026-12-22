@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.5%, M2 98.5%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.6%, M2 98.6%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -1552,7 +1552,7 @@
 <rect x="74.6" y="617.3" width="29.9" height="27.9" fill="#1f6feb"><title>SwgDrawTextScrollingLine  0x049188 src/system/SwgPlayer.cpp  1,144 B  M2  [Flash player]</title></rect>
 <rect x="74.6" y="645.7" width="29.9" height="27.6" fill="#1f6feb"><title>SwgDrawTextScrolling  0x048d1c src/system/SwgPlayer.cpp  1,132 B  M2  [Flash player]</title></rect>
 <rect x="74.6" y="673.8" width="29.9" height="27.5" fill="#1f6feb"><title>SwgDrawTextCentred  0x046de0 src/system/SwgPlayer.cpp  1,128 B  M2  [Flash player]</title></rect>
-<rect x="74.6" y="701.9" width="29.9" height="27.2" fill="#e3b341"><title>SelectorVectorInsertAux  0x060f8c src/system/SwgPlayer.cpp  1,116 B  written  [Flash player]</title></rect>
+<rect x="74.6" y="701.9" width="29.9" height="27.2" fill="#1f6feb"><title>SelectorVectorInsertAux  0x060f8c src/system/SwgPlayer.cpp  1,116 B  M2  [Flash player]</title></rect>
 <rect x="74.6" y="729.6" width="29.9" height="26.9" fill="#1f6feb"><title>ASContextSetMember  0x0539dc src/system/SwgPlayer.cpp  1,104 B  M2  [Flash player]</title></rect>
 <rect x="74.6" y="757.0" width="29.9" height="26.5" fill="#1f6feb"><title>ASContextStringExtract  0x05814c src/system/SwgPlayer.cpp  1,088 B  M2  [Flash player]</title></rect>
 <rect x="74.6" y="784.1" width="29.9" height="25.9" fill="#1f6feb"><title>SwgDrawTextFading  0x048410 src/system/SwgPlayer.cpp  1,064 B  M2  [Flash player]</title></rect>

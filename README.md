@@ -6,13 +6,13 @@ back to the original bytes.
 ## Progress
 
 <!-- progress:start -->
-Measured 2026-12-22 by `python3 tools/progress.py` at `b5eb9c4`.
+Measured 2026-12-22 by `python3 tools/progress.py` at `a71d24c`.
 
 | | Routines | Bytes | Share |
 |---|---|---|---|
 | Game code (the official count) | 3,369 | 897,740 | |
-| **M1** byte exact | 3,355 | 884,372 | **98.5%** |
-| **M2** byte exact and fully symbolic | 3,355 | 884,372 | **98.5%** |
+| **M1** byte exact | 3,356 | 885,488 | **98.6%** |
+| **M2** byte exact and fully symbolic | 3,356 | 885,488 | **98.6%** |
 
 Support code (decompiled and tracked, not counted until its origin is proven): M1 100.0%, M2 100.0% of
 239,632 B. Library code is its own project. The image rebuilds with 0 differing bytes.
