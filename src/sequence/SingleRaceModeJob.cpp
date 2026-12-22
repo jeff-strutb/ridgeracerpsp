@@ -226,7 +226,7 @@ struct CTable {
     int m4;
     int count;
     int m12[3];
-    int *index;
+    int index; /* the address of the row names' offsets, kept as a plain word */
     int m28[2];
     char *base;
 };
@@ -254,6 +254,20 @@ struct Row {
     do {                                                                               \
         int key_ = (num);                                                              \
         Row *o_ = (out);                                                               \
+        FIND_SELECT_ROW(o_, table, key_);                                              \
+    } while (0)
+
+/* The same with the place for the record taken before the number is read. */
+#define FIND_SELECT_INTO(out, table, num)                                              \
+    do {                                                                               \
+        Row *o_ = (out);                                                               \
+        int key_ = (num);                                                              \
+        FIND_SELECT_ROW(o_, table, key_);                                              \
+    } while (0)
+
+/* The search of both. */
+#define FIND_SELECT_ROW(o_, table, key_)                                               \
+    do {                                                                               \
         int i_;                                                                        \
         for (i_ = 0; i_ < (table).count; i_++) {                                       \
             char *f_ = ((DB::CDataBase *)&(table))->Get("SelectNum", 0, 0, i_);                      \
@@ -261,9 +275,9 @@ struct Row {
             if (key_ == g_cellValue[0])                                                   \
                 break;                                                                 \
         }                                                                              \
-        char *r_ = _ZN2DB9CDataBase6LookupEPKciPij(&(table), 0, i_, (table).index, (table).count);            \
+        char *r_ = _ZN2DB9CDataBase6LookupEPKciPij(&(table), 0, i_, (int *)(table).index, (table).count);            \
         if (r_)                                                                        \
-            o_->rec = _ZN2DB9CDataBase6LookupEPKciPij(&(table), r_, 0, (table).index, (table).count);         \
+            o_->rec = _ZN2DB9CDataBase6LookupEPKciPij(&(table), r_, 0, (int *)(table).index, (table).count);         \
         else                                                                           \
             o_->rec = 0;                                                               \
     } while (0)
@@ -432,11 +446,11 @@ struct ScreenReq {
     ~ScreenReq() { _ZN6Select15CResultMenuDataD1Ev(this); }
     void Reset() { _ZN6Select15CResultMenuData4InitEv(this); }
     int m0[2];
-    unsigned char m8;
+    bool m8;
     unsigned int m12;
     unsigned char m16;
-    unsigned char m17;
-    unsigned char m18;
+    bool m17;
+    bool m18;
     int m20[3];
 };
 /* The result of the race just run: the finishing times by position, the player's lap times,
@@ -520,7 +534,7 @@ inline Rec ChosenCourse(Param sel)
     Rec r;
     char *n = g_raceDataBase.Field("CourseNumber", (char *)sel.a);
     if (n)
-        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, (int *)g_courseDataBase.index, g_courseDataBase.count);
     else
         r.rec = 0;
     return r;
@@ -549,44 +563,49 @@ void _ZN9ScreenMgr11RequestMenuEi(ScreenMgr *, int);
 }
 
 /* The chosen sequence is of kind 2 (it waits for something to load before the race). */
-inline int LoadingSequence(Param sel)
+inline int LoadingSequence(const Param &sel)
 {
     char *f = g_raceDataBase.Field("SequenceNumber", (char *)sel.a);
     memcpy(g_cellValue, f, s_cellSize[1]);
     return g_cellValue[0] == 2;
 }
 
-/* The chosen sequence is of the given kind. */
-inline int SequenceIs(const Param &sel, int kind)
+/* The cell last read is the given kind. */
+inline int CellIs(int kind)
+{
+    return g_cellValue[0] == kind;
+}
+
+/* The chosen sequence is of the given kind (the cell size already read). */
+inline int SequenceIs(const Param &sel, int kind, int size)
 {
     char *f = g_raceDataBase.Field("SequenceNumber", (char *)sel.a);
-    int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
     return g_cellValue[0] == kind;
 }
 
 /* The place is good enough to qualify in the chosen race. */
-inline int Qualifies(const Param &sel, const int &place)
+inline int Qualifies(const Param &sel, const int &place, int size)
 {
     char *f = g_raceDataBase.Field("QualifyPos", (char *)sel.a);
-    int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
     return g_cellValue[0] >= place;
 }
 
 /* What qualifying in the chosen race of a tour opens. */
-inline int TourExtra(const Param &sel)
+inline int TourExtra(const Param &sel, int size)
 {
     char *f = g_raceDataBase.Field("TourExtra", (char *)sel.a);
-    int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
     return g_cellValue[0];
 }
 
-/* The course's index in the course table. */
+/* The course's index in the course table. The table is reached through a pointer: its fields
+   are then read after the row's copy is stored, as retail does. */
 inline int CourseIndex(Rec c)
 {
-    return ((DB::CDataBase *)&g_courseDataBase)->Find(c.rec, g_courseDataBase.index, g_courseDataBase.count);
+    CTable *t = &g_courseDataBase;
+    return ((DB::CDataBase *)t)->Find(c.rec, (int *)t->index, t->count);
 }
 
 /* The race mode the main menu selected, and this job's script. */
@@ -743,7 +762,7 @@ public:
     int useMiles;
     int m15996;
     unsigned char *m16000;
-    unsigned char customTour;
+    bool customTour;
     bool customTourDone;
     int randomA;
     int randomB;
@@ -1046,11 +1065,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    race kind (normal race, time attack or the others), fills in what the race needs (seeds,
    the course's records, car, colour and options) and starts the race (event 4, or 5 for a
    sequence that waits for something to load).
-   Remaining difference: one word longer than retail and about 90 lines of register choice:
-   the high halves of D_1dd7c4 and g_raceDataBase take s6 and s2 here, s2 and s6 in retail; the
-   race start stores load useMiles and bgmMenuNo into a2/a3 the other way round; retail loads
-   g_selectedMode before the second seed's store; and the course and race start block of
-   g_chosenCar/dc/e4 and g_chosenEmblem[1] is scheduled differently. */
+   Remaining difference: 24 of 817 words, the size is retail's; two spots at the race start.
+   At +0x5dc retail loads the lap and time records into v1 and a1 and stores them one and four
+   words later than here (a0 and a1). At +0x640 the addresses of g_chosenCarOption and
+   g_chosenEmblem are formed in the other order, and the option is stored last instead of
+   second; the source order of the option's load and store changes nothing. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
     randomA = g_gameModeJob.Rand();
@@ -1200,22 +1219,25 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     }
 
     Row carRow;
-    FIND_SELECT(&carRow, g_carDataBase, selectedCar);
+    FIND_SELECT_INTO(&carRow, g_carDataBase, selectedCar);
     char *f = g_carDataBase.Field("Class", carRow.rec);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
-    Rec crs = ChosenCourse(D_1dd7c4);
-    int k = cls * 24 + CourseIndex(crs);
+    int index = CourseIndex(ChosenCourse(D_1dd7c4));
+    int k = cls * 24 + index;
     if (m15788)
         k += 168;
-    g_chosenRecordLapTime = recordLapTime[k];
-    g_chosenRecordTime = recordTime[k];
+    int lapRecord = recordLapTime[k];
+    int timeRecord = recordTime[k];
+    g_chosenRecordLapTime = lapRecord;
+    g_chosenRecordTime = timeRecord;
     for (int i = 0; i < 3; i++)
         g_chosenRecordSplits[i] = recordSplits[i][k];
     g_chosenCar[0] = selectedCar;
     g_chosenCarColour[0] = carColour - 1;
+    int option = m15788;
     g_chosenCar[1] = 0;
-    g_chosenCarOption[0] = m15788;
+    g_chosenCarOption[0] = option;
     g_chosenEmblem[1] = -1;
     g_chosenCarColour[1] = 0;
     g_chosenCarOption[1] = 0;
@@ -1232,7 +1254,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
         D_1d1648 = -1;
     }
     g_bgmMenuNo = bgmMenuNo;
-    if (!LoadingSequence(D_1dd7c4) || IsReverseCourse())
+    if (!LoadingSequence(Param(D_1dd7c4)) || IsReverseCourse())
         queue.push(4);
     else
         queue.push(5);
@@ -1467,12 +1489,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
    tour (and the tour's extra reward), or the series progress. It adds the course length to
    the total distance driven when the race counts, hands the records to the race settings
    and moves the screen on (to the special page when a tour was completed).
-   Remaining difference: 520 of 645 words differ (2564 bytes against 2580). Up to the course
-   lookup it matches; then the course row copied for CourseIndex: retail loads its name
-   straight into a1 and stores the copy before the table's fields are read, this build loads
-   it into v0 and moves it to a1 late. SequenceIs reads the cell size after its Get, where
-   retail keeps it in s2 across both calls and takes the race record's address again before
-   each. */
+   Remaining difference: 46 of 645 words, the size is retail's. Retail's frame is 16 bytes
+   larger, which shifts 44 stack offsets: the race row passed to the last ChosenCourse has a
+   slot of its own there (224), while here it reuses the first one's (32). At +0x7cc the split
+   records' address is added one word early. */
 void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = g_raceResult.me;
@@ -1483,8 +1503,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         char *f = g_carDataBase.Field("Class", carRow.rec);
         memcpy(g_cellValue, f, s_cellSize[1]);
         int cls = g_cellValue[0] - 1;
-        Rec crs = ChosenCourse(D_1dd7c4);
-        int index = CourseIndex(crs);
+        int index = CourseIndex(ChosenCourse(D_1dd7c4));
         k = cls * 24 + index;
         if (m15788)
             k += 168;
@@ -1498,7 +1517,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     if (g_raceResult.time[me] <= 0)
         req.m17 = 0;
     req.m18 = 0;
-    if (LoadingSequence(D_1dd7c4) && IsNewGhost() && !IsReverseCourse() && !m15788) {
+    if (LoadingSequence(Param(D_1dd7c4)) && IsNewGhost() && !IsReverseCourse() && !m15788) {
         D_1edf68 = 1;
         req.m18 = 1;
     }
@@ -1506,12 +1525,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 
     ResultMsg m;
     m.Reset();
+    m.place = me + 1;
     m.car = selectedCar;
     m.color = selectedCourse;
     m.m20 = tour;
     m.m24 = tourRace;
     m.time = g_raceResult.time[me] / 3;
-    m.place = me + 1;
     for (int i = 0; i < 6; i++)
         m.laps[i] = 0;
     m.avg = 0;
@@ -1548,43 +1567,56 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     customTourDone = 0;
     int tourDone = 0;
     m.m93 = 0;
-    if (SequenceIs(Param(D_1dd7c4), 4) || SequenceIs(Param(D_1dd7c4), 5)) {
-        m.m112 = 0;
-        if (Qualifies(Param(D_1dd7c4), m.place)) {
-            switch (TourExtra(Param(D_1dd7c4))) {
-            case 1:
-                m.m112 = 2;
-                if (m15792[tour] < tourRace)
-                    m15792[tour] = tourRace;
-                break;
-            case 3:
-                tourDone = 1;
-            case 2:
-                m.m112 = 1;
-                m15792[tour] = 10;
-                break;
+    {
+        Param race = D_1dd7c4;
+        char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
+        int size = s_cellSize[1];
+        memcpy(g_cellValue, kind, size);
+        bool tourSequence = CellIs(4) || SequenceIs(Param(D_1dd7c4), 5, size);
+        if (tourSequence) {
+            m.m112 = 0;
+            if (Qualifies(Param(D_1dd7c4), m.place, size)) {
+                switch (TourExtra(Param(D_1dd7c4), size)) {
+                case 1:
+                    m.m112 = 2;
+                    if (m15792[tour] < tourRace)
+                        m15792[tour] = tourRace;
+                    break;
+                case 3:
+                    tourDone = 1;
+                case 2:
+                    m.m112 = 1;
+                    m15792[tour] = 10;
+                    break;
+                }
             }
+        } else if (tourRace < tourRaces) {
+            m.m112 = 2;
+        } else {
+            m.m112 = 1;
+            customTourDone = 1;
         }
-    } else if (tourRace < tourRaces) {
-        m.m112 = 2;
-    } else {
-        m.m112 = 1;
-        customTourDone = 1;
     }
 
-    if (m.time && (SequenceIs(Param(D_1dd7c4), 4) || SequenceIs(Param(D_1dd7c4), 5) || customTour)) {
-        Rec course = ChosenCourse(D_1dd7c4);
-        char *f = g_courseDataBase.Field("SelectLength", course.rec);
-        memcpy(g_cellValue, f, s_cellSize[2]);
-        distanceDriven += *(short *)g_cellValue * 3;
+    if (m.time) {
+        Param race = D_1dd7c4;
+        char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
+        int size = s_cellSize[1];
+        memcpy(g_cellValue, kind, size);
+        if (CellIs(4) || SequenceIs(Param(D_1dd7c4), 5, size) || customTour) {
+            Rec course = ChosenCourse(D_1dd7c4);
+            char *f = g_courseDataBase.Field("SelectLength", course.rec);
+            memcpy(g_cellValue, f, s_cellSize[2]);
+            distanceDriven += *(short *)g_cellValue * 3;
+        }
     }
     m.m116 = m15484;
     m.m120 = tourRaces;
     _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(&g_screenManager, &m);
     for (int i = 0; i < 3; i++)
         g_chosenRecordSplits[i] = recordSplits[i][k];
-    g_chosenRecordTime = recordTime[k];
     g_chosenRecordLapTime = recordLapTime[k];
+    g_chosenRecordTime = recordTime[k];
     if (tourDone) {
         m15785 = 1;
         _ZN9ScreenMgr11RequestMenuEi(&g_screenManager, 14);
@@ -1620,12 +1652,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
    frees the race data buffer and acts on it: back to the menus (the race kind's mode), to the
    series next race (moving on in the series, or preparing the next race of a time attack and
    its course records) or to retrying the race.
-   Remaining difference: 141 of 319 words differ, the first at +0xd0; the size is retail's. The screen's choice
-   is kept in s0 and the constant 2 in s2 (retail: choice in v1, 2 in s0, shared with
-   g_selectedCourse = 2 and the g_selectedMode switch). In case 2 cse replaces the inner
-   switch's constant 2 with the choice register (known equal on that edge), so the choice
-   lives across operator delete[]. At +0x360 the race time record is stored where this build
-   stores the lap record (the two stores come in the other order). */
+   Remaining difference: 82 of 319 words, 1268 bytes against 1276. Retail keeps the menu's
+   choice in v1 and the constant 2 in s0; here they are in s0 and s2, because cse replaces the
+   inner switch's constant 2 with the choice register (known equal on that edge), so the
+   choice lives across operator delete[]. The mode is then in a0 instead of v1, which makes
+   the ends of cases 2 and 3 equal, and they are joined two words earlier than in retail. One
+   variable for the choice and the mode puts 2 in s0 but the choice in a0. */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
     switch (g_screenManager.layer->v10(3)) {
@@ -1670,10 +1702,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         g_chosenMusicMenu = -1;
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
-        memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), s_cellSize[1]);
+        char *f = g_carDataBase.Field("Class", carRow.rec);
+        memcpy(g_cellValue, f, s_cellSize[1]);
         int cls = g_cellValue[0] - 1;
-        Rec crs = ChosenCourse(D_1dd7c4);
-        int k = cls * 24 + CourseIndex(crs);
+        int index = CourseIndex(ChosenCourse(D_1dd7c4));
+        int k = cls * 24 + index;
         if (m15788)
             k += 168;
         g_chosenRecordLapTime = recordLapTime[k];
@@ -1692,8 +1725,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     case 2: {
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
-        int mode;
-        switch (g_selectedMode) {
+        int mode = g_selectedMode;
+        switch (mode) {
         case 2:
             mode = 4;
             break;
@@ -1727,13 +1760,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState28Idle()
    naming the course, the car (and its class, unless it is a special car) and the finishing
    time in minutes, seconds and milliseconds, in the console's language.
    Remaining difference (5 words at +0x98): retail loads the car table's count (lw v0,8(a0))
-   before the course copy's first store (sw v1,0(sp)); here sched2 issues the store first
-   (it has the higher priority through the copy's second word and the selectedCar load). */
+   before the course copy's first store (sw v1,0(sp)); here the store comes first. A pointer
+   as the copy's second word, a reference to the copy, and the record's address taken before
+   selectedCar is read all leave it so. */
 void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
 {
     Rec course = ChosenCourse(D_1dd7c4);
     Row carRow;
-    FIND_SELECT(&carRow, g_carDataBase, selectedCar);
+    FIND_SELECT_INTO(&carRow, g_carDataBase, selectedCar);
     int time = g_raceResult.time[g_raceResult.me] / 3;
     int secs = time / 1000;
     int minutes = time / 60000;
