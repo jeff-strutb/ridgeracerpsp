@@ -86,6 +86,7 @@ void RallyXEnd(void);
 void RallyXSetState(int state);
 void RallyXNewGame(void);
 void RallyXStartRound(void);
+void RallyXClearTall(void);
 void RallyXResetRound(void);            /* after a start or a crash */
 /* The fuel left becomes points, 160 of it a frame; start on the first. 0 once it is all counted. */
 int  RallyXCountFuel(int start);

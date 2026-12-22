@@ -56,6 +56,7 @@ int RallyXFrame(void)
     gfx_tex_filter(l, GFX_NEAREST, GFX_NEAREST);
     gfx_enable(l, GFX_BLEND);
     SetSpriteListCursor(l);
+    RallyXClearTall();
     RallyXDraw();
     gfx_place(l, 1.0f, 0.0f, 1.0f, 0.0f);
     gfx_scissor(l, 0, 0, 479, 271);

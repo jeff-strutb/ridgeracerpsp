@@ -4,12 +4,14 @@
  * part of 224 x 224 and the panel of 64 beside it. */
 #include "sequence/RallyX.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "rr/rr_view.h"
 #include "sequence/SpriteQuad.h"
 #include "sequence/SpriteRect.h"
 #include "sound/SeBank.h"
+#include "swg/SwgPlayer.h"
 #include "sound/StreamChannels.h"
 #include "system/Graphics.h"
 #include "system/MainLoopJob.h"
@@ -812,6 +814,8 @@ static const uint8_t s_title[] = {
 /* In an upright window the panel is not beside the maze but below it, in three pieces: the map with the fuel gauge at
    the right, the scores and the cars left at the left. What is drawn from here on belongs to that one. */
 enum { PART_MAZE, PART_SCORES, PART_MAP, PART_CARS };
+/* The menu's line at the foot, which says how to begin and quit, stays free (SwgTall.c). */
+#define LINE_HIGH (26.0f * SWG_HELP_SCALE)
 static void BeginPart(int part)
 {
     enum { GAP = 8, HIGH = 224 + GAP + 136 };
@@ -820,13 +824,13 @@ static void BeginPart(int part)
         float toX, toY;                 /* from the maze's corner */
     } at[4] = { { 96, 10, 0, 0 }, { 320, 10, 24, 224 + GAP }, { 320, 66, 136, 224 + GAP }, { 320, 202, 24, HIGH - 24 } };
     const RrView *v = rr_view();
-    float k;
+    float k, foot = v->safe_y1 - LINE_HIGH;
 
     if (!v->tall)
         return;
-    k = rr_minf(464.0f / 224.0f, (v->safe_y1 - v->safe_y0 - 16.0f) / HIGH);
+    k = rr_minf(464.0f / 224.0f, (foot - v->safe_y0 - 16.0f) / HIGH);
     gfx_place(GetSpriteListCursor(), k, 240.0f + (at[part].toX - 112.0f - at[part].x) * k,
-              k, (v->safe_y0 + v->safe_y1) * 0.5f + (at[part].toY - HIGH * 0.5f - at[part].y) * k);
+              k, (v->safe_y0 + foot) * 0.5f + (at[part].toY - HIGH * 0.5f - at[part].y) * k);
 }
 
 static void DrawBox(int x, int y, int w, int h, uint32_t colour)
@@ -835,6 +839,16 @@ static void DrawBox(int x, int y, int w, int h, uint32_t colour)
     AppendSpriteColour(colour);
     SetSpriteSize(w, h);
     DrawSpriteQuad(x, y, 0, 0);
+}
+
+/* An upright window is black down to the menu's line. */
+void RallyXClearTall(void)
+{
+    const RrView *v = rr_view();
+    int top = (int)floorf(v->y0), foot = (int)(v->safe_y1 - LINE_HIGH);
+
+    if (v->tall)
+        DrawBox((int)floorf(v->x0) - 97, top - 10, (int)(v->x1 - v->x0) + 2, foot - top, BLACK);
 }
 
 /* The maze's part of the picture, in one colour. */
@@ -1050,7 +1064,8 @@ static void ClearPanel(void)
 {
     BeginPart(PART_SCORES);
     AppendRect(224, 0, 64, 224);
-    DrawBox(224, 0, 64, 224, BLACK);
+    if (!rr_view()->tall)               /* there all of it is black: RallyXClearTall */
+        DrawBox(224, 0, 64, 224, BLACK);
 }
 static void DrawHighScore(void)
 {
