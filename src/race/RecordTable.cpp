@@ -39,7 +39,8 @@ struct AnimHdr {
     unsigned short frames;  /* +4: frame count */
     unsigned short frameSize;
     int m8;
-    unsigned int mode;
+    unsigned int low : 28;
+    unsigned int format : 4; /* the frame divider */
 };
 
 struct AnimRec {
@@ -390,9 +391,9 @@ static inline void Diff(AngLerp *l)
    step for x and z (retail has it as an immediate there) and a 16-bit constant only for y.
    WAITS: no
    entry: a = the block, from and to set; exit: to, delta and dist set.
-   Remaining difference: 66 words (size equal), one register: retail reads the second copy through a0
-   and frees it for the new y, here every read goes through the copy of a0 and one more temporary is
-   used. Cause not found. */
+   Remaining difference: 66 words (size equal): retail reads the end of the second copy through a0
+   and frees it for the new y; here every read goes through the copy of a0 and one more temporary is
+   used. A second pointer for the final store changes nothing. Cause not found. */
 extern "C" void ChooseShorterAngleTriple(AngLerp *a)
 {
     AngLerp l0 = *a;
@@ -730,8 +731,8 @@ extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, Anim
    entry: from, to, pos = the animations, out = matrix array, weights = one per node; exit: out
    filled.
    Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
-   Remaining difference: 6 words, one register: z0 is $f3 in retail and $f0 here (both blends); retail
-   leaves $f0 free for all three first values. Cause not found. */
+   Remaining difference: 6 words, one register: z0 is $f3 in retail and $f0 here (both blends).
+   $f0 is free again when z0 is given its register; retail leaves it out. Cause not found. */
 extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
                                        const float *weights)
 {
@@ -897,7 +898,8 @@ extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *p
    entry: keys, pb, pos (second animation or null); exit: keys filled.
    Remaining difference: 73 words (size equal). The stack copies of the unions reload into other
    registers in kinds 7, 10 and 11 (retail stores each component after it has loaded the next union);
-   three pairs are the third component's order, as in 0x0dedd0. */
+   three pairs are the third component's order, as in 0x0dedd0. Storing the components from an int
+   member of the union keeps them in registers and is much further off. */
 extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
 {
     Key *keys = (Key *)a;
@@ -1539,9 +1541,9 @@ struct SegTab {
    between them, through the segment table (each passed segment adds its length to the frame base;
    the last frame of a segment does not blend forward) and the header's frame divider. Returns 0 when
    the animation has no segment table or fewer than two segments.
-   Remaining difference: 9 words, all in the k < 2 path. Retail keeps the first frame in t0, the
-   register of the 0/1 result, and moves it to v0 at the end, and leaves a delay slot empty; here
-   the frame gets a0 and the slot is filled. The source probably reuses the result variable. */
+   Remaining difference: 9 words, registers only: retail keeps the first frame in t0, the register
+   of the 0/1 result; here it gets a0. One variable for both, set to 0 at the top, gives t0 but moves
+   the loop's registers. */
 extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
 {
     int wrap = 0;
@@ -1569,7 +1571,7 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
         base += sg->len[i];
     }
     time = pb->time;
-    k = h->mode >> 28;
+    k = h->format;
     if (k < 2) {
         a = (int)time;
         fr = 0.0f;
@@ -1605,9 +1607,10 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
    WAITS: no
    entry: keys, pb, pos = the animation that supplies translations (may be null); exit: keys filled.
    Remaining difference: 86 words, 12 bytes short. Retail keeps the first frame in two registers (v1
-   for the frame store, a2 for the join), so its two fraction-1 tails are not merged; a second variable
-   for it changes nothing. In the lerp the two floats read through the upper-half pointer come too early:
-   its type is not the key's, so they wait for no store order; reading them as key fields is not tried. */
+   for the frame store, a2 for the join), so its two fraction-1 tails are not merged. Setting f1 before
+   f0 is further off, also with the second key read through its index. In the lerp the two
+   floats read through the upper-half pointer come too early: its type is not the key's, so they
+   wait for no store order. */
 extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
 {
     Key tmp[500];
@@ -1621,7 +1624,7 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
         return;
     }
     if (!SplitTime(pb, &f0, &f1, &frac)) {
-        unsigned int k = pb->hdr->mode >> 28;
+        unsigned int k = pb->hdr->format;
         float time = pb->time;
         if (k < 2) {
             int whole = (int)time;
@@ -1730,7 +1733,7 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, AnimData *pos, int idx)
     AngLerp l;
     int f0, f1;
     float frac;
-    unsigned int k = pb->hdr->mode >> 28;
+    unsigned int k = pb->hdr->format;
 
     if (!SplitTime(pb, &f0, &f1, &frac)) {
         float time = pb->time;
@@ -1806,16 +1809,17 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, AnimData *pos, int idx)
    the current time are found, the key is built at one frame when the fraction is 0 or 1, otherwise
    a second (reset) key is built at the second frame and blended into the first by the fraction, the
    angles the shorter way round.
-   Remaining difference: 11 words (size equal), first at +0x3c, in the reset of the key: the r[2] store
-   (sh zero,28) goes above the 1.0 load, retail issues it after the s stores. The frac == 1 test is written
-   in each arm, not once after both: a shared test costs the 1.0 of the reset its register (f21). */
+   Remaining difference: 4 words: retail loads the frame divider's word right after the header
+   pointer, here three insns later. The divider is a 4-bit field; as a shift the zero store of r[2]
+   also came too early (11 words). The frac == 1 test is written in each arm, not once after both:
+   a shared test costs the 1.0 of the reset its register (f21). */
 extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
 {
     int f0, f1;
     float frac;
     Key tmp;
     AngLerp l;
-    unsigned int k = pb->hdr->mode >> 28;
+    unsigned int k = pb->hdr->format;
 
     out->tx = out->ty = out->tz = 0.0f;
     out->sx = out->sy = out->sz = 1.0f;

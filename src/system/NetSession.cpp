@@ -661,8 +661,9 @@ int CNetSession::ReleaseSemaphore(char tag)
    answer starts (30 s) and the host is selected with this console's member entry.
    WAITS: no
    entry: r the host's record; exit: 1 asked, 0 not in a state to ask, or the library's error
-   Remaining difference: this and r have each other's saved register, and the address of
-   g_adhocControl is formed before the state >= 7 branch (one word more); retail forms it after. */
+   Remaining difference: 60 words, 288 bytes against 284: this and r have each other's saved
+   register (priorities 1234 and 1214), and the address of g_adhocControl is formed before the
+   state >= 7 branch; retail forms it after. */
 int CNetSession::RequestJoin(Rec *r)
 {
     int ret;
@@ -1114,9 +1115,8 @@ int CNetSession::UpdateHelloData()
    WHAT IT DOES: Updates the hello data and broadcasts the session record, at most once every
    180 frames.
    Remaining difference: 7 words, registers only: retail has 5000000 in v1 and recordThrottle in
-   v0. Here the load comes right after the call in the first scheduling pass (the li 180 between
-   them is moved back to its use), so it avoids v0; retail keeps something between the two.
-   Setting the timer before the flag did not grade better. */
+   v0. Here the load is the first insn after the call (the li 180 between them is moved back to
+   its use), so it avoids v0. Setting the timer before the flag did not grade better. */
 int CNetSession::AnnounceSessionRecord()
 {
     UpdateHelloData();
@@ -1152,9 +1152,8 @@ int CNetSession::AnnounceSessionStatus()
    are marked absent and each entry that is not this console's goes into a free one.
    WAITS: no
    entry: from the sender's address, data and len the packet; exit: none
-   Remaining difference: 8 words: retail copies the count for the loop after the n == 0 branch,
-   here the copy is made before it, which also swaps the s2 and s3 saves. Counting up to n
-   does not turn into a down-counter (396 bytes). */
+   Remaining difference: 2 words: the loop's count is copied before the address of this console's
+   mac is taken (s3), retail after it. Counting up to n does not turn into a down-counter. */
 void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
 {
     int n, i;
@@ -1170,6 +1169,8 @@ void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
     for (i = 1; i < 8; i++)
         ent[i].present = 0;
     Entry *e = (Entry *)data;
+    if (n == 0)
+        return;
     for (int left = n; left; left--, e++) {
         if (memcmp(ent[0].mac, e->mac, 6) == 0) {
             ent[0].number = e->number;
@@ -1478,8 +1479,10 @@ int CNetSession::WatchHost(bool quick)
    table each make their own refusal.
    WAITS: no
    entry: none; exit: 1
-   Remaining difference: 296 bytes against 292: the address set at the head of the shared
-   refusal stays, though every branch to it sets that address in its slot; retail drops it. */
+   Remaining difference: 7 words, 296 bytes against 292: the address set at the head of the shared
+   refusal stays, though every branch to it sets that address in its slot. In retail the full table's
+   refusal had its own address (from s1), the other two one from s0. An address taken before the
+   test of the free member, with or without early returns, loses the second pointer (71 words). */
 int CNetSession::HandleJoinRequests()
 {
     int i;
@@ -1568,7 +1571,8 @@ int CNetSession::StopTakingMembers(bool v)
    WAITS: no
    entry: none; exit: 0 not running, or the broadcast's result
    Remaining difference: 8 words, registers only: the result is in a1 and the state < 9 flag in
-   v0, retail a2 and a1. */
+   v0, retail a2 and a1. Here the flag is computed after the accepting store, when v0 is free
+   again; in retail v0 still holds the constant 1. */
 int CNetSession::ResumeTakingMembers()
 {
     accepting = 1;

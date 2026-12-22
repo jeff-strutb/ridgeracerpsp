@@ -270,7 +270,8 @@ void GamePacketProc::Put(PacketInfo info, int id, const void *src)
 
 /* @draft 0x083110 us _ZN14GamePacketProc3GetE10PacketInfoPiPv
    REMAINING DIFFERENCE: the result and the id pointer swap saved registers (retail keeps
-   id in s2 and the result in s1). Per-case result locals, a break/return layout and an
+   id in s2 and the result in s1), 8 words. The priorities are 466 for id and 425 for the result;
+   retail's are the other way round. Per-case result locals, a break/return layout and an
    inline helper were tried.
    WHAT IT DOES: Takes the oldest record of a type's queue, copying its data out and its
    sender id to *id; returns -1 when there is none. */

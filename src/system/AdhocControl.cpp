@@ -35,7 +35,7 @@ struct AdhocId {
 extern AdhocId g_adhocId;
 
 /* The group name joined. */
-extern char D_1d3d34[];
+extern char kAdhocGroupName[];
 
 /* The network session object (g_netSession, another object file): told about connection errors. */
 struct CNetSession {
@@ -292,7 +292,7 @@ int CAdhocControl::JoinGroup()
         return 0x80000021;
     SetState(4);
     joining = 1;
-    c = sceNetAdhocctlConnect(D_1d3d34);
+    c = sceNetAdhocctlConnect(kAdhocGroupName);
     if (c >= 0)
         return 1;
     joining = 0;
@@ -304,8 +304,10 @@ busy:
 /* @draft 0x0887a8 us _ZN13CAdhocControl10LeaveGroupEv
    WHAT IT DOES: Leaves the group and waits until the library reports the disconnection.
    Returns 1 after waiting, 0 when there was nothing to wait for, or a library error.
-   Remaining difference: retail returns through a0 and loads 0 in the first branch's slot; here
-   the result has v1 and the joining flag is cleared later. */
+   Remaining difference: 20 words: retail has the result in a0 and loads 0 in the slot of the
+   state 6 test; here the result has v1 and the joining flag is cleared later. Returning 0 early for
+   the other states gives that slot, but the result then takes a1: the 1 of the last return is set
+   while a0 holds the delay. A plain test in place of the switch is 4 bytes short. */
 int CAdhocControl::LeaveGroup()
 {
     if (GetState() == 9) {

@@ -2,7 +2,7 @@
    The only function here without source is the base-object constructor of
    swg::ButtonController (its vtable pointer is 0x1a4868 = _ZTVN3swg16ButtonControllerE + 8). */
 
-extern char D_1a4868[];
+extern char SwgButtonControllerVtable[];
 
 struct Pair8 {
     int a, b;
@@ -70,7 +70,7 @@ struct ButtonController {
    Also tried: a class with a real vtable, pointer fields and an enum flag: 22 words, not kept. */
 swg::ButtonController::ButtonController(SwgTable *t)
 {
-    vt = (int)D_1a4868;
+    vt = (int)SwgButtonControllerVtable;
     m4 = 0;
     m8 = 0;
     src = (int)t;

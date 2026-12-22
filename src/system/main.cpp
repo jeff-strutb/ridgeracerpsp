@@ -79,10 +79,9 @@ void SetDataDir(const char *dir)
    WHAT IT DOES: Loads and starts one system module from the data folder into the given memory
    partition. It returns the module's id; 0 if the file cannot be opened; or, after undoing
    whatever had already succeeded, the error code of the load or start that failed.
-   Remaining difference: 36 of 73 words differ (288 bytes against 292). Retail moves the
-   file id into a0 before it tests StartModule's result and fills the branch slot with that
-   move; here the slot takes the copy of the result, so the close call's slot takes the file
-   id. */
+   Remaining difference: 21 of 73 words, size equal: ret, fd and mod are in s1, s2 and s0, retail
+   s0, s1 and s2. Retail copies ret to mod right after the load call, as it does with fd, so mod
+   is probably set after the test of ret, with the failed load returning on its own; not graded. */
 SceUID LoadModule(const char *name, int partition)
 {
     SceKernelLMOption option;
@@ -99,25 +98,22 @@ SceUID LoadModule(const char *name, int partition)
     option.mpiddata = 0;
     option.position = 0;
     ret = sceIoOpen(path, 1, 0);
-    fd = ret;
     if (ret < 0)
         return 0;
+    fd = ret;
     ret = sceKernelLoadModuleByID(fd, 0, &option);
     mod = ret;
-    if (ret >= 0) {
-        ret = sceKernelStartModule(mod, 0, 0, &status, 0);
-        if (ret >= 0) {
-            sceIoClose(fd);
-            return mod;
-        }
+    if (ret < 0 || (ret = sceKernelStartModule(mod, 0, 0, &status, 0)) < 0) {
         if (mod > 0) {
             sceKernelStopModule(mod, 0, 0, &status, 0);
             sceKernelUnloadModule(mod);
         }
+        if (fd > 0)
+            sceIoClose(fd);
+        return ret;
     }
-    if (fd > 0)
-        sceIoClose(fd);
-    return ret;
+    sceIoClose(fd);
+    return mod;
 }
 
 /* @implements 0x0005c8 us LoadSystemModules

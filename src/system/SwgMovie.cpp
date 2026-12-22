@@ -308,7 +308,7 @@ struct Movie {
     void OnEvent(const Event *e);
     void Update(float dt);
     void DrawWithMode(Mode v);
-    int f_15c0f0(int i);
+    int GetMovieNameId(int i);
     const char *GetString(int k, int i);
     void ApplyMode(Obj96 *a, Obj96 *b, int c);
     void SetRenderer(Renderer *r);
@@ -318,7 +318,7 @@ struct Movie {
     void SetScriptContext(int v);
     void SetSound(SoundController *s);
     void SetFrameLength(int v);
-    void f_15ba80(unsigned char v);
+    void SetMovieByte268(unsigned char v);
     MovieController *FindController(int id);
     void FindObject();
     void GetSelector();
@@ -326,8 +326,8 @@ struct Movie {
     int FindName(int k, const char *name);
     void CallFunction();
     void PassActionData();
-    void f_15c174();
-    void f_15c19c();
+    void ClearQueuedCommands();
+    void RemoveQueuedCommands();
     void SetSelector(int a, int b);
     bool TestBit(signed char i);
     template <class A, class B>
@@ -391,7 +391,7 @@ Movie::Movie(Renderer *r, void *file, Hook *h224, Hook *h228, int v232, SoundCon
     SetSound(snd);
     LoadFile(file);
     SetFrameLength(v260);
-    f_15ba80(v268);
+    SetMovieByte268(v268);
 }
 
 /* @implements 0x15b170 us _ZN3swg5MovieC1EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih
@@ -580,12 +580,12 @@ void Movie::DrawWithMode(Mode v)
     }
 }
 
-/* @implements 0x15c0f0 us _ZN3swg5Movie8f_15c0f0Ei
+/* @implements 0x15c0f0 us _ZN3swg5Movie14GetMovieNameIdEi
    WHAT IT DOES: Returns word i of the file data's word list at +92 (data +100).
    HOW: one indexed load.
    WAITS: no
    entry: a0 this, a1 index; exit: v0 the word */
-int Movie::f_15c0f0(int i)
+int Movie::GetMovieNameId(int i)
 {
     return data.Word92(i);
 }
@@ -597,7 +597,7 @@ int Movie::f_15c0f0(int i)
    entry: a0 this, a1 list, a2 index; exit: v0 string
    Not exact (17 of 22 words): the same instructions, registers differ. Retail has data in v0, k * 12
    in v1 and the upper half of the "" address in a0; here that half is allocated first and takes v0,
-   data v1, k * 12 a0. Taking the list's address ahead of the range test is further off. */
+   data v1, k * 12 a0, because the first scheduling pass issues it before this + 8. Taking the list's address ahead of the range test is further off. */
 const char *Movie::GetString(int k, int i)
 {
     return data.StringOf(k, i);
@@ -713,12 +713,12 @@ void Movie::SetFrameLength(int v)
     frameLength = v;
 }
 
-/* @implements 0x15ba80 us _ZN3swg5Movie8f_15ba80Eh
+/* @implements 0x15ba80 us _ZN3swg5Movie15SetMovieByte268Eh
    WHAT IT DOES: Sets the byte at +268.
    HOW: one store.
    WAITS: no
    entry: a0 this, a1 value; exit: none */
-void Movie::f_15ba80(unsigned char v)
+void Movie::SetMovieByte268(unsigned char v)
 {
     m268 = v;
 }
@@ -799,22 +799,22 @@ void Movie::PassActionData()
         sound->v8();
 }
 
-/* @implements 0x15c174 us _ZN3swg5Movie8f_15c174Ev
+/* @implements 0x15c174 us _ZN3swg5Movie19ClearQueuedCommandsEv
    WHAT IT DOES: Calls the renderer's virtual slot 10.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c174()
+void Movie::ClearQueuedCommands()
 {
     renderer->v10();
 }
 
-/* @implements 0x15c19c us _ZN3swg5Movie8f_15c19cEv
+/* @implements 0x15c19c us _ZN3swg5Movie20RemoveQueuedCommandsEv
    WHAT IT DOES: Calls the renderer's virtual slot 11.
    HOW: virtual call on the renderer at +220.
    WAITS: no
    entry: a0 this; exit: none */
-void Movie::f_15c19c()
+void Movie::RemoveQueuedCommands()
 {
     renderer->v11();
 }

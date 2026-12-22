@@ -14,7 +14,7 @@ int sceMpegRingbufferAvailableSize(void *ring);
 int sceMpegRingbufferPut(void *ring, int packets, int available);
 }
 
-extern int D_242bdc;
+extern int g_mpegFeederState;
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
@@ -47,7 +47,7 @@ public:
 CMpegFeeder::CMpegFeeder(void *r)
 {
     ring = r;
-    state = &D_242bdc;
+    state = &g_mpegFeederState;
     sema = sceKernelCreateSema("decode_sleep_sema", 0, 0, 1, 0);
 }
 
@@ -69,24 +69,11 @@ int CMpegFeeder::Reset(int s)
     return 0;
 }
 
-/* Puts what the ring has room for, 32 packets at most; 0 when it is full or all is in. */
-static inline int PutPackets(void *ring, int done, int total)
-{
-    int avail = sceMpegRingbufferAvailableSize(ring);
-    if (avail <= 0)
-        return 0;
-    if (done < total)
-        return sceMpegRingbufferPut(ring, avail < 32 ? MIN(total - done, avail) : 32, avail);
-    return 0;
-}
-
-/* @draft 0x08d190 us f_08d190
+/* @implements 0x08d190 us MovieReadThread
    WHAT IT DOES: The feeder thread: until told to stop, puts as many packets of the stream as
    the ring buffer has room for (32 at most), signals the decoder, marks the stream complete
-   once it is all in, and sleeps 100 microseconds.
-   Remaining difference: 12 words: retail keeps the packet count in v0, here it has v1, and the
-   two arms of the 32 packet limit are the other way round. */
-int f_08d190(SceSize args, void *argp)
+   once it is all in, and sleeps 100 microseconds. */
+int MovieReadThread(SceSize args, void *argp)
 {
     FeedArgs *p = (FeedArgs *)argp;
     FeedArgs a = *p;
@@ -94,16 +81,18 @@ int f_08d190(SceSize args, void *argp)
     while (*p->state != 2) {
         int avail = sceMpegRingbufferAvailableSize(a.ring);
         int n;
-        if (avail > 0) {
-            if (done < a.total) {
-                n = a.total - done;
-                n = sceMpegRingbufferPut(a.ring, avail < 32 ? MIN(n, avail) : 32, avail);
-                if (n < 0)
-                    break;
-            } else
-                n = 0;
-        } else
+        if (avail > 0 && done < a.total) {
+            int want = 32;
+            if (avail < 32) {
+                int left = a.total - done;
+                want = MIN(avail, left);
+            }
+            n = sceMpegRingbufferPut(a.ring, want, avail);
+            if (n < 0)
+                break;
+        } else {
             n = 0;
+        }
         done += n << 11;
         sceKernelSignalSema(a.sema, 1);
         if (done == a.total) {
@@ -116,9 +105,9 @@ int f_08d190(SceSize args, void *argp)
     return 0;
 }
 
-/* @implements 0x08d2b0 us f_08d2b0
+/* @implements 0x08d2b0 us MovieFileOpenStub
    WHAT IT DOES: Nothing (returns 1). */
-int f_08d2b0()
+int MovieFileOpenStub()
 {
     return 1;
 }

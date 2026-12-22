@@ -126,7 +126,7 @@ public:
 /* The movie stream file (its own object file). */
 class CMovieFile {
 public:
-    int f_08d2b0(const char *name, int mode);
+    int MovieFileOpenStub(const char *name, int mode);
     int Open(const char *name, int mode) __asm__("_ZN10CMovieFile4OpenEPKc");
     int Close();
     int Read(void *buf, int size);
@@ -494,7 +494,9 @@ int GetMovieState(void)
 /* @draft 0x08ae24 us _ZN12CMoviePlayerC1EPKci
    WHAT IT DOES: The same constructor (complete object version).
    DRAFT (both): 1108 of 1112 bytes, 124 words, nearly all of them moved branches: retail keeps the
-   hard subtitle arm in line and reads g_movieHardSub again for Load; ours puts it at the end. */
+   hard subtitle arm in line, stores through the address of g_movieHardSub and reads it again for
+   Load; ours puts the arm at the end (a block with a call is guessed at 30 percent). Storing through
+   an inline function's reference changes nothing; leaving by goto on the range test is worse. */
 CMoviePlayer::CMoviePlayer(const char *name, int sound)
 {
     displayThread = 0;
@@ -598,7 +600,7 @@ CMoviePlayer::CMoviePlayer(const char *name, int sound)
     movieThread = sceKernelCreateThread("movieThread", MovieDecodeThread, 63, 2048, 0, 0);
     if (g_movieHasSound)
         soundThread = sceKernelCreateThread("soundThread", MovieSoundThread, 61, 2048, 0, 0);
-    if (file.f_08d2b0(name, 1) < 0) {
+    if (file.MovieFileOpenStub(name, 1) < 0) {
         g_movieError = 1;
         goto done;
     }
@@ -705,17 +707,18 @@ int CMoviePlayer::Start(const char *name)
     return 0;
 }
 
-/* @draft 0x08b910 us _ZN12CMoviePlayer5ReadyEv
+/* @implements 0x08b910 us _ZN12CMoviePlayer5ReadyEv
    WHAT IT DOES: Once every display buffer is filled and the stream is either fully read or
-   the ring buffer full, signals the display thread to start and returns 0; else -1.
-   Remaining difference: 9 words, size equal: g_movieDisplay is in a2 here, v0 in retail, and
-   the argument loads of the last call follow from it. */
+   the ring buffer full, signals the display thread to start and returns 0; else -1. */
 int CMoviePlayer::Ready()
 {
-    if (*g_movieDisplay->count == *g_movieDisplay->filled
-        && (*g_mpegFeeder->state == 1 || !sceMpegRingbufferAvailableSize(g_mpegFeeder->ring))) {
-        sceKernelSignalSema(g_movieDisplay->start, 1);
-        return 0;
+    if (g_movieDisplay->Space() == 0) {
+        bool idle = *g_mpegFeeder->state == 1 || sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) == 0;
+
+        if (idle) {
+            sceKernelSignalSema(g_movieDisplay->start, 1);
+            return 0;
+        }
     }
     return -1;
 }
@@ -784,8 +787,9 @@ static inline void mvp01WaitForPackets()
    WAITS: on the feeder's and the display ring's semaphores
    entry: rb is the ring buffer, s the registered streams; exit: the other threads are told to
    quit, unless the decoder failed.
-   DRAFT: 29 words, 900 of 904 bytes: retail sets the high half of g_movieDisplay before the test
-   for a drained ring buffer, ours after it, which also swaps this and that half in s4 and s5. */
+   DRAFT: 23 words, size equal: this and the high half of g_movieDisplay have each other's register
+   (s4, s5): their priorities are 62.6 and 61.9, retail's the other way round. In the last
+   sceMpegAvcDecode call the load of s->videoAu comes before the address of g_movieDecodeBuffer. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;
@@ -797,10 +801,9 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
     int status = g_movieRunStatus;
 
     while (status == 1) {
-        if (*g_mpegFeeder->state == 1) {
+        if (*g_mpegFeeder->state == 1 && sceMpegRingbufferAvailableSize(rb) == 320) {
             status = 0;
-            if (sceMpegRingbufferAvailableSize(rb) == 320)
-                break;
+            break;
         }
         if (g_movieHasSound == 1 && g_movieAudioQueue->Space() > 0
             && sceMpegGetAtracAu(this, s->audio, s->audioAu, &attr) == 0) {
