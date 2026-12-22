@@ -224,8 +224,11 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    Retail had a block boundary ahead of them at the first schedule: the copies' four words are in
    the registers of values that live across blocks, and the third copy's first store has moved up
    past wallHitDamage. A loop that never runs gives back the three instructions, but is folded too
-   early to split the block (368 words); a loop over z and w stays a loop. The registers follow:
-   retail has the edge pointer in s2 and the sum in s7, here the address of slide is kept in s8. */
+   early to split the block (368 words); a loop over z and w stays a loop. The same two stores in
+   both arms of a test bring them back too, but the rest then no longer reaches the edges from the
+   body's address (s6 + 1120) as retail does: the first pass saw through the boundary. The
+   registers follow: retail has the edge pointer in s2 and the sum in s7, here the address of
+   slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;

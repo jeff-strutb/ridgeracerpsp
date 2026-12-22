@@ -343,8 +343,8 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    Remaining difference (40 of 379 words, registers only; instructions, their order and the
    constants are retail's): in the first arm of the turn's share retail has 1.5708 in f1 and
    1 / 60 in f0, here f0 and f1, and the limit, the push, the zero and the turn follow from that.
-   Retail's order comes out when the load of 1 / 60 stays behind the division, where the first
-   schedule puts it; the local allocator moves it down to its use, as it has one use. */
+   No order of the arm as one block gives retail's registers; a block boundary ahead of the
+   division, gone after the register allocation, does. No natural source for it was found. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -610,9 +610,9 @@ extern "C" float CarAngleToRoadAhead(void *car, int k)
    the revs over it after; its 2000 is a variable that both the mark and the range test use.
    Remaining difference (2 of 140 words): retail works out the revs over the mark before the
    gear test's branch, here that is in the arm. Written before the test, the order is retail's but
-   the revs live shorter and rank above the 1000 (422 against 398), and the two swap registers
-   (11 words), also with one mark and one variable for the revs over it, or with
-   the limited revs in a variable of their own (12).
+   the revs rank above the 1000 (422 against 398) and the two swap registers (11 words). They rank
+   below it once they live 26 insns instead of 24: a limit written as a choice does that (390), but
+   then the revs over the mark have too few uses and lose their register (12).
    WAITS: no
    entry: the car; exit: nothing */
 extern "C" void CarWheelSpinStep(void *cp)
