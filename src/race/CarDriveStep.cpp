@@ -376,7 +376,20 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    and the turn's rate are function-wide and 1 - share is worked out before 1 / 60 is loaded in the first
    schedule. The arm written out for each sign, tried with that in mind: twelve statement orders (38 to 40
    words; the order alone changes nothing) and every sensible set of named values (38 to 45). Best, 38: those
-   three and the turn's step for the frame named, the blend after them. */
+   three and the turn's step for the frame named, the blend after them.
+   Nearest probe, 33 words, not kept because its test means nothing: after the limit (written in two steps)
+   1.5708, the turn's share, the turn's rate and 1 are read into locals, then the rest of the arm stands alike
+   in both arms of a test on the turn's sign, with share * turnShare worked out ahead of 1 - turnShare and
+   the share and the blend in one variable. flow2 removes that test without a word. The limit, 1.5708, the
+   share, 1 - share, the product from 1 / 60, 0.5 and 0.2 then have retail's registers. In the arm only
+   share * turnShare is wrong at the root (f1, retail f4): retail has it alive at the same time as 0.2. The
+   rate, the blend and the turn (f5, f6, f7) sit one too low because of it. The push and the zero before
+   the limit are wrong too: the turn's sign test keeps the zero alive too long.
+   Why the order turns: 1 - share is worked out before the turn's product once the turn's share dies there,
+   so the other product with it has to come first in the source.
+   Uses that combine removes do not explain it: in the model, more weight for the product from 1 / 60, 1.5708
+   or the share gives retail's registers only with a function-wide share, never with all values local. A
+   second boundary between the grip and the turn: 46 words or more. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
