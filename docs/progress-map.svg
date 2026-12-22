@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.4%, M2 98.4%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.5%, M2 98.5%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -2406,7 +2406,7 @@
 <rect x="778.8" y="148.4" width="20.1" height="21.1" fill="#1f6feb"><title>BoostGaugeStep  0x0bff98 src/race/RidgeMycar.cpp  592 B  M2  [Cars]</title></rect>
 <rect x="799.4" y="148.4" width="19.8" height="21.1" fill="#1f6feb"><title>RidgeCarCalcBodyMatrix  0x0b6e44 src/race/RidgeCarBase.cpp  584 B  M2  [Cars]</title></rect>
 <rect x="819.7" y="148.4" width="19.0" height="21.1" fill="#1f6feb"><title>EdgeProfileWidth  0x0ac400 src/race/CarPhysics.cpp  560 B  M2  [Cars]</title></rect>
-<rect x="839.1" y="148.4" width="19.0" height="21.1" fill="#e3b341"><title>CarWheelSpinStep  0x0fe674 src/race/CarDriveStep.cpp  560 B  written  [Cars]</title></rect>
+<rect x="839.1" y="148.4" width="19.0" height="21.1" fill="#1f6feb"><title>CarWheelSpinStep  0x0fe674 src/race/CarDriveStep.cpp  560 B  M2  [Cars]</title></rect>
 <rect x="651.9" y="170.0" width="18.5" height="21.1" fill="#1f6feb"><title>PlaceMatrixAlongDirection  0x0bef6c src/race/CarEventDispatch.cpp  548 B  M2  [Cars]</title></rect>
 <rect x="651.9" y="191.6" width="18.5" height="21.1" fill="#1f6feb"><title>LevelGroupedCars  0x0c32f0 src/race/CarGroupUpdate.cpp  548 B  M2  [Cars]</title></rect>
 <rect x="651.9" y="213.2" width="18.5" height="21.0" fill="#1f6feb"><title>_ZN3RRP12CRidgeNetcar14BoostGaugeStepEv  0x0c21b8 src/race/RidgeNetcar.cpp  544 B  M2  [Cars]</title></rect>
